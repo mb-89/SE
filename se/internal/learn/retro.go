@@ -240,9 +240,8 @@ func RunRetro(x sio.IO, ask Ask) (Retro, error) {
 	if err != nil {
 		return Retro{}, err
 	}
-	r := retro.Report{Number: last.Retro + 1, Since: last.At, Notes: -1, NoIssues: !sio.HasFlow(x.Files)}
+	r := retro.Report{Since: last.At, Notes: -1, NoIssues: !sio.HasFlow(x.Files)}
 	r.Skip("the field reports", "each one stands in the issue of its work, and SE does not read GitHub", "read the last chapter of each issue that is done")
-	private := readNotes(x, &r, clean)
 	for _, p := range bad {
 		r.Miss("the record "+p, "it cannot be read", "remove the folder of that retro")
 	}
@@ -288,9 +287,46 @@ func RunRetro(x sio.IO, ask Ask) (Retro, error) {
 			r.Skip("the files, the copies and the principles", noPaths.Error(), "make a first commit")
 		}
 	}
-	out, err := store(x, r, private, now, clean)
-	if err != nil || len(r.Noted) == 0 {
-		return out, err
+	// the folder ignores itself: a report holds the person's notes, and a project may lack the line of its .gitignore
+	const own = retrosDir + "/.gitignore"
+	if err := x.Files.Write(own, []byte("*\n"), ModuleName); err != nil {
+		return Retro{}, fmt.Errorf("%s cannot be written: %w", own, err)
+	}
+	// Another retro may have ended since the start, for an overhaul works for minutes. So the number and the notes are of now, and under
+	// one lock: no other retro takes them before this one has its report and deleted its notes.
+	var out Retro
+	taken := ""
+	if err := x.Files.Update(own, ModuleName, func([]byte) ([]byte, error) {
+		ns, err := numbers(x.Files)
+		if err != nil {
+			return nil, err
+		}
+		r.Number = 1
+		if len(ns) > 0 {
+			r.Number += ns[0]
+		}
+		private := readNotes(x, &r, clean)
+		if out, err = store(x, r, private, now, clean); err == nil {
+			taken = closeTaken(x, r, private, out.Dir)
+		}
+		return nil, err
+	}); err != nil {
+		return Retro{}, err
+	}
+	page, how := buildPage(x, out.Dir) // outside the lock, for obs takes its time
+	next := Blessed(x)
+	if !r.NoIssues {
+		next = append(next, unfiled(x.Files, r.Number)...)
+	}
+	out.Page = page
+	out.Text = clean(strings.Join(append([]string{fmt.Sprintf("%s #%d: %s\n%s", r.Kind(), r.Number, retro.BottomLine(r), how)}, next...), "\n")) + taken
+	return out, nil
+}
+
+// closeTaken deletes the notes that the stored report in dir has, and says so; private are those that held private words.
+func closeTaken(x sio.IO, r retro.Report, private []notes.Open, dir string) string {
+	if len(r.Noted) == 0 {
+		return ""
 	}
 	var took []notes.Open
 	for _, n := range r.Noted {
@@ -300,16 +336,14 @@ func RunRetro(x sio.IO, ask Ask) (Retro, error) {
 	if err == nil {
 		err = notes.Taken(p, took)
 	}
+	says := "\n" + count(len(took), "note is", "notes are") + " in the report now and open no longer"
 	if err != nil {
-		out.Text += "\nthe report holds " + count(len(took), "note", "notes") + ", and SE could not delete each of them, so the next retro may show them again: " + cause(err)
-	} else {
-		out.Text += "\n" + count(len(took), "note is", "notes are") + " in the report now and open no longer"
+		says = "\nthe report holds " + count(len(took), "note", "notes") + ", and SE could not delete each of them, so the next retro may show them again: " + cause(err)
 	}
 	if len(private) > 0 {
-		out.Text += "\n" + count(len(private), "note", "notes") + " held private words, which the report leaves out; " + out.Dir + "/" + retro.WordsFile + " has each one whole, for the person alone"
+		says += "\n" + count(len(private), "note", "notes") + " held private words, which the report leaves out; " + dir + "/" + retro.WordsFile + " has each one whole, for the person alone"
 	}
-	out.Text += "\n" + unanswered(r.Noted)
-	return out, nil
+	return says + "\n" + unanswered(r.Noted)
 }
 
 // unanswered says of which notes of a report nobody has said yet what became of them, and how one says it.
@@ -917,15 +951,11 @@ func modulesAbove(p string) []string {
 	}
 }
 
-// store scrubs the vault with the private check, writes it, lets obs build its page, and writes the record last:
+// store scrubs the vault with the private check, writes it, and writes the record last:
 // a retro that did not finish is no retro. The notes private stay whole in a file of their own (F54.b): the store deletes them after this.
 func store(x sio.IO, r retro.Report, private []notes.Open, now time.Time, clean func(string) string) (Retro, error) {
 	out := Retro{Report: r, Dir: folder(r.Number)}
 	files := retro.Vault(r)
-	// the folder ignores itself: a report holds the person's notes, and a project may lack the line of its .gitignore
-	if err := x.Files.Write(retrosDir+"/.gitignore", []byte("*\n"), ModuleName); err != nil {
-		return Retro{}, fmt.Errorf("%s/.gitignore cannot be written: %w", retrosDir, err)
-	}
 	for p := range files {
 		files[p] = clean(files[p])
 	}
@@ -941,19 +971,12 @@ func store(x sio.IO, r retro.Report, private []notes.Open, now time.Time, clean 
 			return Retro{}, err
 		}
 	}
-	page, how := buildPage(x, out.Dir)
-	out.Page = page
 	doc := record{Format: retroFormat, Retro: r.Number, At: now, Overhaul: r.Overhaul != nil, Facts: clean(retro.Facts(r)), Notes: r.Noted,
 		Classes:   retro.Each(retro.Classes(r), func(c retro.Class) retro.Class { return c.Each(clean) }),
 		Decisions: retro.Each(retro.Decisions(r), func(d retro.Decision) retro.Decision { return d.Each(clean) })}
 	if err := writeRecord(x.Files, out.Dir, doc); err != nil {
 		return Retro{}, err
 	}
-	next := Blessed(x)
-	if !r.NoIssues {
-		next = append(next, unfiled(x.Files, r.Number)...)
-	}
-	out.Text = clean(strings.Join(append([]string{fmt.Sprintf("%s #%d: %s\n%s", r.Kind(), r.Number, retro.BottomLine(r), how)}, next...), "\n"))
 	return out, nil
 }
 

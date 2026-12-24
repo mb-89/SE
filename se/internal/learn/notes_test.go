@@ -348,6 +348,79 @@ func TestARetroThatCannotKeepTheWordsDeletesNoNote(t *testing.T) {
 	openIs(t, b, 1)
 }
 
+// F54.c: an overhaul works for minutes before it writes. A retro that ends in between keeps its number, its report and the note that it
+// took. A note that comes in between is in the report of the overhaul, and none is lost.
+// serves: F54.c
+func TestARetroInsideAnotherLosesNoNote(t *testing.T) {
+	x, b, _ := noteWorld(t)
+	note := func(text string) {
+		t.Helper()
+		if err := take(t, b, "s-1", text); err != nil {
+			t.Fatal(err)
+		}
+	}
+	note("before")
+	var inner Retro
+	scratch := func(string, map[string]string) (sio.IO, string, error) {
+		if inner.Dir == "" { // the first of the live tests
+			inner = mustRetro(t, x, Ask{})
+			note("in between")
+		}
+		return sio.IO{}, "", errors.New("no folder")
+	}
+	outer := mustRetro(t, x, Ask{Overhaul: true, Live: LiveAsk{Scratch: scratch}})
+	openIs(t, b, 0)
+	if inner.Report.Number != 1 || outer.Report.Number != 2 {
+		t.Fatalf("the numbers %d and %d; want 1 and 2", inner.Report.Number, outer.Report.Number)
+	}
+	for r, want := range map[*Retro]string{&inner: "before", &outer: "in between"} {
+		doc, err := readRecord(x.Files, r.Report.Number)
+		if err != nil || len(doc.Notes) != 1 || doc.Notes[0].Text != want || doc.Overhaul != (r == &outer) {
+			t.Errorf("%s: %+v %v; want the note %q", r.Dir, doc.Notes, err, want)
+		}
+	}
+}
+
+// Retros that end at the same time each have a report of their own, and each note stands in one of them.
+// serves: F54.c
+func TestRetrosAtOnceLoseNoNote(t *testing.T) {
+	x, b, _ := noteWorld(t)
+	const many = 5
+	for i := range many {
+		if err := take(t, b, "s-1", fmt.Sprint("note ", i)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var all sync.WaitGroup
+	for i := range 4 {
+		all.Add(2)
+		go func() {
+			defer all.Done()
+			if _, err := RunRetro(x, Ask{}); err != nil {
+				t.Error(err)
+			}
+		}()
+		go func() { defer all.Done(); _ = take(t, b, "s-1", fmt.Sprint("late ", i)) }()
+	}
+	all.Wait()
+	mustRetro(t, x, Ask{}) // it takes what came last
+	openIs(t, b, 0)
+	var said []string
+	for n := range 5 {
+		doc, err := readRecord(x.Files, n+1)
+		if err != nil {
+			t.Fatalf("retro %d: %v", n+1, err)
+		}
+		for _, o := range doc.Notes {
+			said = append(said, o.Text)
+		}
+	}
+	slices.Sort(said)
+	if len(said) != many+4 || len(slices.Compact(said)) != many+4 {
+		t.Errorf("the notes of the reports: %q", said)
+	}
+}
+
 // failing is a project where no report can be written.
 type failing struct{ sio.Files }
 
