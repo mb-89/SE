@@ -3,9 +3,9 @@ template: work-item
 template_version: 2
 kind: fix
 element: se/internal/hub
-serves: Q17.f
+serves: Q17.f, F15.b
 blocked_by:
-where: anywhere
+where: se/internal
 refs:
 corrects:
 inherited:
@@ -19,27 +19,30 @@ design_model:
 implementation_model:
 estimate_min: 60
 ---
-# HUB1.14 The sentinel is back sooner after a crash of the hub
+# HUB1.14 SE goes on after a crash and after a failed release
 
 ## Versions
 
 | Version | Date | Event | By | What changed |
 | --- | --- | --- | --- | --- |
-| v1 | 2026-12-24 | Card |  | Draft with its build on the branch provisional/main-three |
+| v1 | 2026-12-24 | Card |  | Draft, built on provisional/main-three |
+| v2 | 2026-12-24 | Card |  | Fourth repair; switch for paid tests |
 
 ## Overview
 
-Outcome: After a crash of SE's hub, the first call gets its verdict in one to two seconds, also with many projects open.
+Outcome: After a failure, SE goes on by itself: the sentinel is back in one to two seconds, and a release can be tried again.
 
-What you see today: with 16 projects open, calls pass unchecked for about five seconds after a crash. A project list that holds only the word null ends the hub at each new project. After your machine slept, SE can say that a part is stuck, and nothing was wrong.
+What you see today: with 16 projects open, calls pass unchecked for about five seconds after a crash. A project list that holds only the word null ends the hub at each new project. After your machine slept, SE can say that a part is stuck, and nothing was wrong. After one failure of its own, se release refuses each later release.
+
+For who builds SE: the paid tests run only when switched on. Until now a run of the real tests started paid sessions of the agent without a word.
 
 | ID | Question | Met | ! | Evidence |
 | --- | --- | --- | --- | --- |
-| O1 | Is it one thing? | yes |  | The hub comes back soon, with no false alarm. |
-| O2 | Which checks show it is done? | yes |  | Four unit tests, red on main 4205a597e and green after. Null in workspaces.json (Q17.f): TestBook. A few projects open at a time (Q17.f): TestAfterACrashTheProjectsComeAFewAtATime. The door waits for no other project (Q17.f): TestTheDoorWaitsForNoOtherProject. A sleep marks no part as stuck (Q17.f): TestAStuckResponderIsTold. |
+| O1 | Is it one thing? | yes |  | SE goes on after its own failure. The change of the paid tests stands beside it, for a run of these tests costs money without it. |
+| O2 | Which checks show it is done? | yes |  | Five unit tests, red on main 4205a597e and green after. Null in workspaces.json (Q17.f): TestBook. A few projects open at a time (Q17.f): TestAfterACrashTheProjectsComeAFewAtATime. The door waits for no other project (Q17.f): TestTheDoorWaitsForNoOtherProject. A sleep marks no part as stuck (Q17.f): TestAStuckResponderIsTold. A release after a failed one (F15.b): TestReleaseAfterItsOwnFailure. No test finds the paid agent by itself: tests/paid_test.go. The full suite with the real tests on 0acdf791d: 2428 passed, 0 failed, 43 not run. |
 | O3 | Do the run flags follow the criteria? | yes |  | Not trivial: the order of a start changes. It needs no person: all tests run in a session. |
 
-Bottom line: Three small repairs make the time without a sentinel about four times shorter.
+Bottom line: Four small repairs. The time without a sentinel is about four times shorter, and a failed release blocks no later one.
 
 ## Design
 
@@ -59,10 +62,12 @@ Bottom line: Three small repairs make the time without a sentinel about four tim
 | CH1 | Two projects open at a time, and three start their parts at a time | All at once | The call in hand gets the disk and the processor first. |
 | CH2 | The limit of a part is cut into four waits | A clock that knows of sleep | It works the same on Linux and Windows. |
 | CH3 | Null counts as an empty list | A refusal | The hub writes the list itself; there is nothing for you to repair. |
+| CH4 | Only the notes of se push and se release do not stop a release | Each note of a failure of SE | A failed se check says that the checks did not run, and that must stop it. |
+| CH5 | A paid test needs a switch of its own, SE_PAID=1 | The switch of the real tests | A run of the real tests must cost nothing. |
 
 ### Open points
 
 | ID | Point | Problem | Needs | Why not you | Proposal | Disposition |
 | --- | --- | --- | --- | --- | --- | --- |
 
-Bottom line: No new page, setting or message; only the order of the start and two checks change.
+Bottom line: No new page, setting or message for you.
