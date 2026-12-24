@@ -91,7 +91,6 @@ func (e *Element) unhooked(rd line.Reading, rel func(string) (string, bool), at 
 		}
 	}
 	tagged := sync.OnceValue(func() []sio.Tag { ts, _ := at.VCS.Tags(); return ts })
-	sends := false
 	dev, _, err := at.VCS.DefaultBranch()
 	if err != nil {
 		dev = "main"
@@ -115,7 +114,6 @@ func (e *Element) unhooked(rd line.Reading, rel func(string) (string, bool), at 
 		if !ok {
 			continue
 		}
-		sends = true
 		tags := tagged()
 		if p.Tags && len(tags) > 0 {
 			act("push", "refs/tags/"+tags[0].Name)
@@ -135,9 +133,6 @@ func (e *Element) unhooked(rd line.Reading, rel func(string) (string, bool), at 
 			}
 			act("push", to)
 		}
-	}
-	if sends && at.Sends != nil {
-		out = append(out, at.Sends()...)
 	}
 	return out
 }

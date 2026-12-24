@@ -258,7 +258,6 @@ const NotesParse known = "log-005"
 const NotesPersonOnly known = "lrn-007"
 const NotesReportForm known = "lrn-009"
 const NotesReportIncomplete known = "lrn-010"
-const NotesReportIssue known = "lrn-011"
 const NotesReportUnreadable known = "lrn-008"
 const NotesTaken known = "log-003"
 const NotesUnknown known = "lrn-023"
@@ -365,6 +364,7 @@ const SettingsNoMark known = "cfg-002"
 const SettingsNoProject known = "cfg-003"
 const SettingsNoReason known = "cfg-005"
 const SettingsNotInForce known = "cfg-001"
+const SettingsOldName known = "cfg-056"
 const SettingsParamNoDefault known = "cfg-016"
 const SettingsParamSchema known = "cfg-015"
 const SettingsPersonOnly known = "cfg-006"
@@ -503,6 +503,7 @@ func Rules() []Entry {
 		{ID: SettingsLevelFixed, Name: "settings.level.fixed", Level: "warning"},
 		{ID: SettingsFiles, Name: "settings.files", Level: "block", Doors: []string{"write", "command"}, Expects: "a settings file changes only through se cfg"},
 		{ID: SettingsAgentChange, Name: "settings.agent-change", Level: "block", Doors: []string{"command"}, Expects: "the person changes settings"},
+		{ID: SettingsOldName, Name: "settings.old-name", Level: "error"},
 		{ID: RequirementExample, Name: "requirement.example", Level: "warning", Doors: []string{"write"}, Expects: "each requirement has an example: an input and the output you expect"},
 		{ID: LinksMissing, Name: "links.missing", Level: "error"},
 		{ID: TestAffected, Name: "test.affected", Level: "error", Expects: "each test that a change reaches passes on its inputs now"},
@@ -902,7 +903,6 @@ func Errors() []Entry {
 		{ID: NotesReportUnreadable, Name: "notes.report.unreadable", Level: "error", Fixed: "SE cannot read what it needs"},
 		{ID: NotesReportForm, Name: "notes.report.form", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: NotesReportIncomplete, Name: "notes.report.incomplete", Level: "error", Fixed: "the request lacks what SE needs to do it"},
-		{ID: NotesReportIssue, Name: "notes.report.issue", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: LearnBenchFailed, Name: "learn.bench.failed", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: LearnRetroFailed, Name: "learn.retro.failed", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: LearnRetroNone, Name: "learn.retro.none", Level: "error", Fixed: "what the command needs is not there"},

@@ -84,8 +84,6 @@ type Place struct {
 	// Home gives the cause and the remedy when the commit of the shell line rd takes a file which SE derived (PS2.4), or "". Both are
 	// nil where the hook of a commit looks at its files.
 	Home func(rd line.Reading) (cause, remedy string)
-	// Sends gives the refusals for the files that a push of the commit checked out sends, where no hook of SE judges the push (Unhooked).
-	Sends func() []line.Entry
 	// Document says whether the file p of the SE project at top ("": the project of the call) is a document of SE that se doc
 	// patch can change; nil: none is.
 	Document func(top, p string) bool
@@ -276,7 +274,10 @@ func (e *Element) Check(ask msg.Message) (out []msg.Message, err error) {
 		return []msg.Message{e.after(a, at)}, nil
 	}
 	if x := crowded(a, at.Env); x != nil {
-		return e.answer(a, []*msg.Verdict{e.refusal(*x, at)}, at), nil
+		v := e.refusal(*x, at) // no rule read the line, so no level of one lets it through
+		v.Override = ""
+		e.log("finding", v.Rule, "", a)
+		return []msg.Message{v}, nil
 	}
 	runs := simple(a, at.Env)
 	act, err := reserved(a, runs, at)
@@ -492,7 +493,11 @@ func (e *Element) breaks(a *msg.Action, at Place) (out []line.Entry) {
 	if len(names) == 0 {
 		return nil
 	}
-	for _, x := range at.Breaks(at.Path(a.Paths[0]), a.Text, slices.Sorted(maps.Keys(names))) {
+	p, err := at.Files.Rel(at.Path(a.Paths[0]))
+	if err != nil { // a file outside the project, where its rules do not look
+		return nil
+	}
+	for _, x := range at.Breaks(p, a.Text, slices.Sorted(maps.Keys(names))) {
 		x.Rule = names[x.Rule]
 		out = append(out, x)
 	}
@@ -571,5 +576,5 @@ func (e *Element) log(kind, rule, mark string, a *msg.Action) {
 
 // override is the command that switches the sentinel rule name off (DEC-U6).
 func (e *Element) override(name string) string {
-	return `se cfg set ` + api.LevelKey(e.rules[name].ID) + ` off --why "<why>"`
+	return `/se:cfg set ` + api.LevelKey(e.rules[name].ID) + ` off --why "<why>"`
 }

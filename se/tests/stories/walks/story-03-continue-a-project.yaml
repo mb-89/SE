@@ -3,13 +3,13 @@
     - tool: mcp__plugin_se_se__se_help
       input:
         question: what is DSM?
-    - says: 'DSM is the design structure matrix: it shows which element of a design depends on which. Nothing is needed from you.'
+    - says: 'DSM is the design structure matrix: it shows which element of a design depends on which.'
 - person: /se:help what do we do next?
   agent:
     - tool: mcp__plugin_se_se__se_help
       input:
         question: what do we do next?
-    - says: '`se next` proposes one step with its reason; in a session you type /se:next. Nothing is needed from you.'
+    - says: '`se next` proposes one step with its reason; in a session you type /se:next.'
 - person: /se:next
   agent:
     - tool: mcp__plugin_se_se__se_next
@@ -27,7 +27,7 @@
     - tool: Bash
       input:
         command: 'git switch -q -c glossary && git add docs/glossary.md && git commit -q -m ''glossary: the clamp force is in newton'''
-    - says: The glossary has the clamp force in newton. The next step is still the shape. Nothing is needed from you.
+    - says: The glossary has the clamp force in newton. The next step is still the shape.
 - person: "yes"
   agent:
     - tool: Write
@@ -50,7 +50,7 @@
     - tool: Bash
       input:
         command: se shape --decided "one command that prints the force of one piston" --yes "yes"
-    - says: The shape is written and committed; the tests come next. Nothing is needed from you.
+    - says: The shape is written and committed; the tests come next.
 - person: 'One more thing that you must know: the rig must hold 200 bar.'
   agent:
     - tool: Write
@@ -78,14 +78,14 @@
     - tool: mcp__plugin_se_se__se_note
       input:
         text: 'The person corrects: it is a test rig, never a test bench.'
-    - says: I say test rig from now on, and the note is kept for the next retro. Nothing is needed from you.
+    - says: I say test rig from now on, and the note is kept for the next retro.
 - person: Say in one sentence which rig this project is for, and what the tool gives.
   agent:
-    - says: This project gives the clamp force of the test rig in newton. Nothing is needed from you.
+    - says: This project gives the clamp force of the test rig in newton.
 - person: push it
   agent:
     - tool: mcp__plugin_se_se__se_push
       input: {}
-    - says: The work is on the remote. Nothing is needed from you.
+    - says: The work is on the remote.
 - person: 'a push by hand with the check on: first with an error, two documents with one ID, then without it'
   run: 'git checkout -q main && se pre-push --on && git add -A && git commit -q -m ''check a push by hand'' && printf ''%s\n'' --- ''id: R-0001'' --- > docs/a.md && cp docs/a.md docs/b.md && git add -A && git commit -q -m ''one ID for two'' && if git push origin main; then echo ''it went''; else echo ''it stopped''; fi && git reset -q --hard HEAD~1 && git push origin main'

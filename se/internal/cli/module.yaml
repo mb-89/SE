@@ -105,8 +105,8 @@ rules:
     fixed: what the command needs is not there
   - id: cli-009
     name: cli.terminal
-    description: Only a person may do this, and SE can ask you for your yes only in a terminal.
-    remedy: run the command yourself in a terminal and answer y
+    description: Only a person may do this, and SE could not ask you for your yes here.
+    remedy: "send the command yourself in the chat, as /se:cfg set; one that the chat does not have runs in a terminal of your own"
     level: error
     fixed: only the person decides this
   - id: cli-010

@@ -251,13 +251,6 @@ func (g git) Deepen(remote string, by int, cut []string) (err error) {
 	return g.VersionControl.Deepen(remote, by, cut)
 }
 
-func (g git) Carries(remote, id string, has []string, most int) (r0 []sio.Carried, r1 bool, err error) {
-	if err = g.d.fails("Carries"); err != nil {
-		return
-	}
-	return g.VersionControl.Carries(remote, id, has, most)
-}
-
 func (g git) Object(name string, most int) (r0 int64, r1 []byte, err error) {
 	if err = g.d.fails("Object"); err != nil {
 		return

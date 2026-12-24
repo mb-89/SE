@@ -216,7 +216,7 @@
   want:
     exit: 0
     files:
-      '{home}/.claude/skills/se/agents/se.md': [walk SE's process, skip the process, Nothing is needed from you]
+      '{home}/.claude/skills/se/agents/se.md': [walk SE's process, skip the process, name exactly one thing]
     files_not_contains:
       '{home}/.claude/skills/se/agents/se.md':
         - When the person tells you to do something now ("go ahead", "now"), do it.

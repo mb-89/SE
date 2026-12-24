@@ -245,7 +245,7 @@ func (o *Owner) leave() error {
 	var res Result
 	for _, p := range slices.Sorted(maps.Keys(o.files)) {
 		one := o.files[p].res
-		res.add(Result{Missed: one.Missed, Found: slices.DeleteFunc(slices.Clone(one.Found), func(f Finding) bool { return f.Remedy != noItem })})
+		res.add(Result{Missed: one.Missed, Found: slices.DeleteFunc(slices.Clone(one.Found), func(f Finding) bool { return !firstOf(f) })})
 	}
 	code, err := res.folded()
 	if err != nil {

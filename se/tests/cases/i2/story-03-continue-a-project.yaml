@@ -287,13 +287,13 @@
     story: story-03-continue-a-project
     look:
       - says: 5
-      - says: 7
+      - says: 6
       - says: 9
   want:
     stdout_contains: [from you]
-    stdout_not_contains: [leverage, utilize]
+    stdout_not_contains: [leverage, utilize, Nothing is needed]
   status: ready
-  note: 'It says whether it needs the person: "Nothing is needed from you" or "I need one thing from you". Both are right, as the work may wait for an answer.'
+  note: 'One of the three answers needs the person, and says so: "I need one thing from you". The others need nothing, and say nothing about it.'
 - id: S3.u9.e1
   source: stories/story-03-continue-a-project.md
   text: 'shell: se next / se status / git push # expect: the same results as through the agent'

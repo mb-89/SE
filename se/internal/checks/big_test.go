@@ -187,7 +187,7 @@ func TestWhatHidesABigFile(t *testing.T) {
 		_ = tree.Seed("my box.png", []byte(big))
 		_ = tree.Seed("b.png", []byte(big))
 		h, _ := Big(x, []string{"my box.png", "b.png"}, []string{"HEAD"}, quick)
-		if !strings.Contains(h.Remedy, "se cfg set process.large-files 'old one.png,my box.png,b.png' --project") || !strings.Contains(h.Remedy, "git rm --cached 'my box.png'") {
+		if !strings.Contains(h.Remedy, "/se:cfg set process.large-files 'old one.png,my box.png,b.png' --project") || !strings.Contains(h.Remedy, "git rm --cached 'my box.png'") {
 			t.Errorf("%s", h.Remedy)
 		}
 	})

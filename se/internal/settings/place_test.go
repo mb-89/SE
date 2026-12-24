@@ -1,6 +1,7 @@
 package settings
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -66,19 +67,44 @@ func TestOldPlaceRefused(t *testing.T) {
 	}
 }
 
-// An update leaves se.yaml as the person wrote it, and a warning names each key of an older SE that no longer counts. So a rule that
-// the project made stricter does not fall back in silence.
+// An update leaves se.yaml as the person wrote it. So a rule that the project or a chat made stricter must not fall back in silence: an
+// error names the old key and gives the line that repairs it, and that line takes the old key out.
 func TestAnOldKeyIsNamed(t *testing.T) {
-	x := owner(t, map[string]string{ProjectFile: "project:\n  name: a\nguard.git.dev-branch: block\nrule.chk-009.level: block\n"})
+	x := owner(t, map[string]string{ProjectFile: "project:\n  name: a\nrule.chk-009.level: block\ncomponents:\n  se:\n    config:\n" +
+		"      process:\n        guard.git.dev-branch: {value: warn, why: a test}\n      checks:\n        tests.command: make check\n",
+		ChatFile("c1"): "guard.git.many-binaries: {value: block, why: a test}\n"})
 	x.h.Given("registry/manifests", "item/manifests-built-into-se.yaml")
 	if err := x.s.Follow(); err != nil {
 		t.Fatal(err)
 	}
-	fs := x.h.Read(FindingsName).Messages
-	if len(fs) != 1 {
-		t.Fatalf("%d findings; want one, on the old key", len(fs))
+	open := func() (out []*msg.Finding) {
+		for _, m := range x.h.Read(FindingsName).Messages {
+			out = append(out, m.(*msg.Finding))
+		}
+		return out
 	}
-	if f := fs[0].(*msg.Finding); f.Severity != "warning" || !strings.Contains(f.Cause, "se.yaml sets guard.git.dev-branch, which no element registers") {
-		t.Errorf("%+v; want a warning that names the old key", f)
+	for _, want := range []string{
+		`/se:cfg set rule.prc-019.level warning --project --why "<why>"`,
+		`/se:cfg set tests.command 'make check' --project --why "<why>"`,
+		`/se:cfg set rule.prc-038.level block --why "<why>"`,
+	} {
+		if !slices.ContainsFunc(open(), func(f *msg.Finding) bool {
+			return f.Severity == "error" && f.Rule == errid.SettingsOldName.String() && strings.Contains(f.Remedy, want)
+		}) {
+			t.Errorf("no error gives the line %s: %+v", want, open())
+		}
+	}
+	set := func(key, value, scope string) {
+		t.Helper()
+		if _, err := x.s.set(&msg.Request{Kind: "cfg/set", Actor: "person", Proof: "typed command", Session: "c1",
+			Args: map[string]any{"key": key, "value": value, "scope": scope, "why": "moved"}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	set("rule.prc-019.level", "warning", "project")
+	set("tests.command", "make check", "project")
+	set("rule.prc-038.level", "block", "session")
+	if fs := open(); len(fs) > 0 {
+		t.Errorf("after the lines: %+v", fs[0])
 	}
 }

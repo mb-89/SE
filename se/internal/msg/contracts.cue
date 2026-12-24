@@ -772,40 +772,6 @@ package msg
 	guarantee: #Verdict
 }
 
-#requests: "work/send-back": {
-	asks:    "request"
-	answers: "answer"
-	does:    "sends a design input or an output back with the person's words"
-	assume: args: close({package: #Text, part: "input" | "output", note: #Text})
-	guarantee: #Answer
-}
-
-#requests: "plan/bless": {
-	asks:     "request"
-	answers:  "verdict"
-	does:     "blesses the plan; the tests start red"
-	reserved: true
-	act:      {}
-	assume: args: close({})
-	guarantee: #Verdict
-}
-
-#requests: "session/start": {
-	asks:    "request"
-	answers: "session"
-	does:    "starts an agent session through the best adapter (ACP, headless command line, a ticket for a person)"
-	assume: args: close({role: "main" | "worker", package?: #Text})
-	guarantee: #Session & {event: "start"}
-}
-
-#requests: "person/ask": {
-	asks:    "request"
-	answers: "answer"
-	does:    "puts a question to the person in the chat and returns the answer"
-	assume: args: close({question: #Text, choices?: [...#Text]})
-	guarantee: #Answer
-}
-
 #requests: "hub/services": {
 	asks:     "request"
 	answers:  "answer"
@@ -925,21 +891,6 @@ package msg
 		if op == "push" {expect!: #Text...} // push with the expected remote id
 	})
 	guarantee: #Answer
-}
-
-#requests: "host/issues": {
-	asks:    "request"
-	answers: "item"
-	does:    "reads and writes the host's issues and pull requests, with conditional requests (IF6); a write with hash is refused when the body changed since the caller read it; label adds and removes labels; comment adds a comment"
-	assume: args: close({
-		op:      "read" | "write" | "label" | "comment"
-		number?: int & >0
-		body?:   string
-		hash?:   #Text      // write: the hash of the body the caller read (the item's hash)
-		add?:    [...#Text] // label: the labels to add
-		remove?: [...#Text] // label: the labels to remove
-	})
-	guarantee: #Item
 }
 
 #requests: "log/append": {

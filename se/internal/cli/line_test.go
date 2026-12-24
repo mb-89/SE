@@ -107,12 +107,7 @@ func words(line string) []string {
 // the installed program.
 func TestStoryCommandsRunWithHelp(t *testing.T) {
 	reg := tools(t)
-	// The stories name commands that SE does not offer (the map removed of internal/resolve/stories_test.go).
-	removed := func(w []string) bool { return w[0] == "benchmark" || w[0] == "tool" }
 	for _, w := range shellLines(t) {
-		if removed(w) {
-			continue
-		}
 		l := cli.Line{Tools: reg}
 		if len(w) == 1 && w[0] == "-h" {
 			continue

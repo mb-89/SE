@@ -1,12 +1,20 @@
+// Package issues has the ports to a repository host: pull requests, releases and pages. The real door is se/internal/io/forge. The
+// flow tool reads and writes the issues.
 package issues
 
 import (
 	"errors"
 	"fmt"
+	"time"
 )
 
-// The ports of VC3.2: pull requests, releases and pages. They sit by Host because the fake Fake serves them and the
-// forge door imports this package; se/internal/io/forge names them again as Pulls, Releases and Pages.
+// RateLimited is the error of a write that the host refused for its rate limit (403 or 429). Wait is the time the
+// host asks for before the next write.
+type RateLimited struct{ Wait time.Duration }
+
+func (r *RateLimited) Error() string {
+	return fmt.Sprintf("the host refused the write for its rate limit; try again in %s", r.Wait)
+}
 
 // Pull is a pull request to open. Head is a branch of the repository itself. Issue, when it is not 0, is the issue
 // the pull request closes when it is merged: the body then ends with "Closes #<Issue>" (IF6.d).

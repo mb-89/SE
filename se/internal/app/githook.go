@@ -49,20 +49,12 @@ const NoVerdict = 2
 //
 // The act files is the look at what a commit takes: its files come on stdin, as git diff --cached --raw -z names them, and the commits that a
 // merge brings are the further words. This process looks, and the
-// sentinel hears only of what no commit takes: it knows the levels of the rules. The act sent is the same look at what a push sends.
+// sentinel hears only of what no commit takes: it knows the levels of the rules.
 func gitHook(x sio.IO, args []string, stdin io.Reader, stderr io.Writer) int {
 	if state.Mode(x) != "SE" {
 		return 0
 	}
 	chat := x.Env[harness.SessionVar]
-	if len(args) == 4 && args[0] == "sent" { // the remote, the commit, and the one that the branch has there
-		no, all, err := checks.PushTakes(x, args[1], args[2], checks.RemoteHas(x, args[1], args[3]), chat)
-		if err == nil && !all {
-			cause, remedy := checks.Unread()
-			fmt.Fprintln(stderr, "se: warning: "+cause+"; remedy: "+remedy)
-		}
-		return eachTaken(x, no, err, stderr)
-	}
 	if len(args) == 0 || args[0] != "files" {
 		return judged(x, args, stderr)
 	}
@@ -91,13 +83,17 @@ func stagedIn(raw string) (out []checks.Staged, err error) {
 		if len(f) != 5 || f[0][0] != ':' || i+1 == len(words) {
 			return nil, fmt.Errorf("git named the files of the commit in a form that SE does not know: %q", words[i])
 		}
+		is := checks.Staged{Path: words[i+1], Blob: f[3], Was: f[2]}
+		if f[0] == ":000000" {
+			is.Was = ""
+		}
 		switch f[1] {
 		case "160000": // a submodule
+			continue
 		case "000000":
-			out = append(out, checks.Staged{Path: words[i+1]})
-		default:
-			out = append(out, checks.Staged{Path: words[i+1], Blob: f[3]})
+			is.Blob = ""
 		}
+		out = append(out, is)
 	}
 	return out, nil
 }

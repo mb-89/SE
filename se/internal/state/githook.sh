@@ -11,7 +11,7 @@ if [ "$name" = pre-push ] && [ -z "$SE_PUSH" ] && [ "$(git config --get se.pre-p
 fi
 [ -n "$CLAUDECODE" ] || exit 0 # the person's own terminal, and SE's own Git
 ask() { # the sentinel of SE knows the rules and their levels; 1 is its refusal
-  [ -x "$se" ] || { echo "se: not checked: SE is not there ($se), so git goes on; remedy: RUNME setup install" >&2; return 0; }
+  [ -x "$se" ] || { echo "se: not checked: SE is not there ($se), so git goes on; remedy: RUNME setup install" >&2; [ "$1" != files ] || cat > /dev/null; return 0; } # else git diff breaks off
   unset SE_HUB_OFF
   if [ "$1" = files ]; then "$se" hook "$name" "$@"; else "$se" hook "$name" "$@" < /dev/null; fi
   case $? in 0) ;; 1) exit 1 ;; *) echo "se: not checked: SE gave no answer, so git goes on; remedy: se status" >&2 ;; esac
@@ -44,7 +44,6 @@ pre-push)
     none=0000000000000000000000000000000000000000 # 64 of them in a repository of sha256
     case $new in $none*) gone "$1" "$ref" "$old" || ask delete "$ref"; continue ;; esac
     case $old in $none*) old= ;; *) git merge-base --is-ancestor "$old" "$new" 2>/dev/null || ask force "$ref" ;; esac
-    ask sent "$1" "$new" "${old:-$none}"
     # Git reads the trailers, as SE does: SE-Blessed : x is one too
     yes=$(git log --format='%(trailers:only,unfold)' "$new" --not --remotes $old -- 2>/dev/null | grep -m 1 '^SE-Blessed *:') && ask blessed "$yes"
   done <<REFS

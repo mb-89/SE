@@ -565,7 +565,7 @@ rules:
   - id: chk-079
     name: testsel.stopped
     description: The tests could not run, so nobody knows whether they pass.
-    remedy: make them run as the line says, or name your own test command with se cfg set tests.command
+    remedy: make them run as the line says, or name your own test command with /se:cfg set tests.command "<command>" --project --why "<why>"
     level: error
     fixed: the command stopped here, and nothing after it ran
   - id: chk-080
@@ -811,7 +811,7 @@ rules:
     level: block
     description: Work reaches the default branch only while each requirement has an example, so that each requirement can be tested.
     expects: each requirement has an example before a push
-    remedy: add the example, or switch the rule off with se cfg set rule.chk-120.level off --project --why
+    remedy: add the example, or switch the rule off with /se:cfg set rule.chk-120.level off --project --why "<why>"
   - id: chk-121
     name: tests.direct
     doors: [command]

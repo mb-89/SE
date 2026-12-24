@@ -327,34 +327,12 @@ func deadCommand(line cli.Line, others []string, sign, first, rest string) strin
 	return ""
 }
 
-// Each command that a text of SE names is one that runs: a remedy that sends a person or an agent to a command
-// that does not exist is a dead end. The texts are the string literals of the program, the manifests and the agent
-// files.
-func TestTheCommandsOfTheTextsExist(t *testing.T) {
-	x, _ := world(t, true)
-	line, err := commandLine(x, false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	others := slices.Collect(maps.Keys(internalStarts())) // SE's own texts name them, as mcp in a refusal of se mcp
-	small, probs := process.Installed(process.Small)
-	if len(probs) > 0 {
-		t.Fatal(probs)
-	}
-	for _, u := range small.Uses() { // the agent file names the steps of a new project
-		others = append(others, u.ID)
-	}
-	seen := 0
-	check := func(where, text string) {
-		for _, m := range inText.FindAllStringSubmatch(text, -1) {
-			seen++
-			if why := deadCommand(line, others, m[2], m[3], m[4]); why != "" {
-				t.Errorf("%s names %q: %s", where, strings.TrimSpace(m[2]+m[3]+m[4]), why)
-			}
-		}
-	}
+// eachText gives check each text of SE with its place: the string literals of the program, the lines of the manifests and those of
+// the agent files.
+func eachText(t *testing.T, check func(where, text string)) {
+	t.Helper()
 	const root = "../.."
-	err = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
 		rel, _ := filepath.Rel(root, p)
 		rel = filepath.ToSlash(rel)
 		switch {
@@ -396,6 +374,35 @@ func TestTheCommandsOfTheTextsExist(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+}
+
+// Each command that a text of SE names is one that runs: a remedy that sends a person or an agent to a command
+// that does not exist is a dead end. The texts are the string literals of the program, the manifests and the agent
+// files.
+func TestTheCommandsOfTheTextsExist(t *testing.T) {
+	x, _ := world(t, true)
+	line, err := commandLine(x, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	others := slices.Collect(maps.Keys(internalStarts())) // SE's own texts name them, as mcp in a refusal of se mcp
+	small, probs := process.Installed(process.Small)
+	if len(probs) > 0 {
+		t.Fatal(probs)
+	}
+	for _, u := range small.Uses() { // the agent file names the steps of a new project
+		others = append(others, u.ID)
+	}
+	seen := 0
+	check := func(where, text string) {
+		for _, m := range inText.FindAllStringSubmatch(text, -1) {
+			seen++
+			if why := deadCommand(line, others, m[2], m[3], m[4]); why != "" {
+				t.Errorf("%s names %q: %s", where, strings.TrimSpace(m[2]+m[3]+m[4]), why)
+			}
+		}
+	}
+	eachText(t, check)
 	if seen < 100 {
 		t.Errorf("the scan met %d commands: it does not read the texts", seen)
 	}

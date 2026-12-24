@@ -57,7 +57,7 @@ You do something, and it breaks. You recover with help from the team and SE.
 Full story: [[story-09-develop-and-release-se|Story 9: develop and release SE]]
 
 **Side story · Story 9: develop and release SE**
-The story switches to the colleague who develops SE. They change it, release it and run the benchmark, while you work on.
+The story switches to the colleague who develops SE. They change it and release it, while you work on.
 
 **Side story · Story 16: use a tool with or without SE**
 
@@ -99,7 +99,7 @@ Full story: [[story-03.2-feed-forward-a-late-idea|Story 3.2: feed forward a late
 **Day 8**
 
 **Story 15: share for review and discuss in a call**
-You export your design as HTML and send it to two colleagues. The next day they send it back with comments, and SE puts each comment at its place. Some comments are unclear, so you invite them to a video call. In the call you start `se tool call-listener`; the agent follows the call and works the answers in. One change by hand breaks the build, and `se tool undo` goes one step back.
+You export your design as HTML and send it to two colleagues. The next day they send it back with comments, and SE puts each comment at its place. Some comments are unclear, so you invite them to a video call. In the call you start `se tool call-listener`; the agent follows the call and works the answers in. One change by hand breaks the build, and the agent goes one step back with Git.
 
 Full story: [[story-15-share-for-review-and-discuss-in-a-call|Story 15: share for review and discuss in a call]]
 

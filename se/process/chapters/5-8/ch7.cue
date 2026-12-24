@@ -140,23 +140,23 @@ uses: {
 			]
 			process: [
 				"1. Name it (agent): a test that looks wrong; a contract that lacks something. It can also be a design input that does not say; a part of the outside world that does not answer as assumed.",
-				"2. Route it (agent): a choice for the person -> a question, with the options and a recommendation. Also: a gap in an earlier chapter -> a change request (story 3.2). Also: a test defect -> a finding on the package, with the evidence.",
+				"2. Route it (agent): a choice for the person -> a question, with the options and a recommendation. Also: a gap in an earlier chapter -> a late idea: a note, and an issue when it waits (story 3.2). Also: a test defect -> a finding on the package, with the evidence.",
 				"3. Park it (tool): the package and what waits on it are parked; the work goes on with the next ready package.",
 				"4. Stop (tool): the run stops when no ready package is left, at a cap (time, cost, tries), or when main cannot be made green. It never stops to wait for an answer.",
 			]
 			outputs: [
 				"Questions for the person",
-				"Change requests",
+				"Gaps in earlier chapters, as notes or issues",
 				"Parked packages",
 			]
 			customers: [
 				"The person",
-				"Chapters 3 to 6: change requests",
+				"Chapters 3 to 6: the gaps",
 				"7.2: unparked packages",
 			]
 			enablers: [
 				"Write a note and go on (practitioner reports on unattended runs)",
-				"Change requests and feed forward (story 3.2, F37)",
+				"Late ideas and feed forward (story 3.2, F37)",
 			]
 			why: [
 				"An agent alone at night either waits, guesses or works around a test. A note keeps the work moving and the choices with the person.",

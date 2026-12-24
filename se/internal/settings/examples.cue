@@ -102,7 +102,7 @@ package msg
 		given: "registry/manifests": #Fixture & {fixture: "item/registry-finding-no-example.yaml"}
 		ask:            {args: {key: "rule.chk-001.level", value: "warning", scope: "project"}, actor: "agent", session: "s-41"}
 		outside_assume: false
-		reply: refused: {cause: "a project setting is set in the shell", expectation: "the person sets a project setting", remedy: "type the command in the shell, with --project"}
+		reply: refused: {cause: "only the person sets a project setting", expectation: "the person sets a project setting", remedy: "the person sends /se:cfg set <key> <value> --project --why <why> in the chat"}
 	}
 	errors: "two matches without --batch": {
 		from: {story: "story-03.1-change-how-se-behaves", line: "/se:cfg set rule.*.level warning"}

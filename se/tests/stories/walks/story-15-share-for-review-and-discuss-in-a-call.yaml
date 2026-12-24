@@ -20,3 +20,28 @@
     - says: Both copies are in. Ann and Ben gave different titles, and the first one stands. Which one do you want?
 - person: what is kept of it
   run: se note list && cat docs/pump.md
+- person: Work in the clear comments.
+  agent:
+    - tool: mcp__plugin_se_se__se_doc_get
+      input: {path: docs/pump.md}
+    - says: 'Ben says that the 200 bar pump has no margin. I propose that the margin counts 5 and not 3. Shall I write it in?'
+- person: the document before my yes
+  run: mkdir -p .se/scratch && se note list > .se/scratch/open.txt && cat .se/scratch/open.txt docs/pump.md
+- person: Yes.
+  agent:
+    - tool: mcp__plugin_se_se__se_doc_patch
+      input: {path: docs/pump.md, patch: '[{"op":"replace","path":"/criteria/0/weight","value":5}]'}
+    - tool: Bash
+      input: {command: 'se note done "$(grep -o "n-[0-9a-f]*" .se/scratch/open.txt | head -n 1)" --why "the margin counts 5 now"'}
+    - says: The margin counts 5 now, and the comment of Ben is closed.
+- person: what is left of it
+  run: se note list; cat docs/pump.md
+- person: the good state, and then a change of mine that breaks the page
+  run: git add docs && git commit -q -m "The margin counts 5" && echo broken > docs/pump.md && git status --short docs
+- person: My last change breaks the build. Go one step back.
+  agent:
+    - tool: Bash
+      input: {command: git restore docs/pump.md}
+    - says: docs/pump.md is as it was before your change. Nothing is pushed.
+- person: what stands there now
+  run: git status --short docs && cat docs/pump.md

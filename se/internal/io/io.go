@@ -154,12 +154,6 @@ type Added struct {
 	Text string
 }
 
-// Carried is a file as one commit of a push has it: the commit adds it, or changes it.
-type Carried struct {
-	Commit, Path string
-	Size         int64
-}
-
 // ErrTooMuch says that there is more to read than the caller wants to read.
 var ErrTooMuch = errors.New("more text than the limit")
 
@@ -257,10 +251,6 @@ type VersionControl interface {
 	// with a message comes first, as a commit of its own. More than most bytes of text give ErrTooMuch; most 0: no limit.
 	// Where wanted holds for none of the addresses, no commit is read; nil: they are read for each address.
 	Outgoing(remote, ref string, most int, wanted func(address string) bool) (addresses []string, sent []Sent, err error)
-	// Carries gives the files that a push of the commit id to the remote sends, each as each commit has it, newest commit first: those
-	// of the commits that no branch of the remote has here, and none of the commits has holds. Of a merge these are the files that no parent
-	// has so. It reads the newest most commits; all says whether these are all.
-	Carries(remote, id string, has []string, most int) (files []Carried, all bool, err error)
 
 	// Object gives the size of the file that name names, and its first most bytes at most, 0: none: name is the id of its blob, or
 	// "<commit>:<path>". A name that is not there gives ErrNotFound. It reads a file over 16 MB for its size alone.

@@ -117,6 +117,7 @@ func seed(t *testing.T, relies string) Source {
 }
 
 // A-2: a reader that relies on a field no example holds gives one failing case that names the field (Q11.c).
+// serves: Q11.c
 func TestUnmetRelianceFailsOneCase(t *testing.T) {
 	if got := Relies(seed(t, "rule, severity")); len(got) != 0 {
 		t.Fatalf("met reliance gives cases: %+v", got)
@@ -233,6 +234,7 @@ func state(rs []Result, id string) Result {
 
 // A-6: a test file that claims a contract case imports no other element's package and not the real hub; it
 // uses the stand-ins (msg, kit, hubkit) and doors (Q11.b).
+// serves: Q11.c
 func TestElementTestsImportNoOtherElement(t *testing.T) {
 	elems := Elements(load(t))
 	if elems["settings"] != "se/internal/settings" {
@@ -261,6 +263,7 @@ func TestElementTestsImportNoOtherElement(t *testing.T) {
 
 // TestContractCases gives each generated contract case as a case of the suite: claimed once it passes, not
 // claimed it is skipped "not built yet" (counted), claimed twice or an unmet reliance fails.
+// serves: Q11.c
 func TestContractCases(t *testing.T) {
 	s := load(t)
 	cl, err := ScanClaims(repo, "se/internal")

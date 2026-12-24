@@ -185,7 +185,7 @@ func Big(x sio.IO, files, bases []string, allowed Allowed) (big, many Heavy) {
 			"take it out in a call of its own (git rm --cached " + sio.Quote(first) + ") and write the line /" + first + " into .gitignore, or keep it in a cache outside Git; does it belong there, the person "}
 	}
 	allow := func(names ...string) string {
-		return "se cfg set " + LargeKey + " " + sio.Quote(strings.Join(append(slices.Clone(allowed.Large), names...), ",")) + ` --project --why "<why>"`
+		return "/se:cfg set " + LargeKey + " " + sio.Quote(strings.Join(append(slices.Clone(allowed.Large), names...), ",")) + ` --project --why "<why>"`
 	}
 	if len(large) > 0 {
 		var says, names []string

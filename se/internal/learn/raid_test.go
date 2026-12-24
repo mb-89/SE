@@ -129,6 +129,7 @@ func TestTheTableOfAnOlderSEIsNamed(t *testing.T) {
 }
 
 // C09 use 1, F22: the retro runs the check of each open entry (sh -c) and names those whose check exits 0: "R1 a".
+// serves: F22.c
 func TestRaidChecks(t *testing.T) {
 	x, tree := project()
 	progs := programs.NewFake()

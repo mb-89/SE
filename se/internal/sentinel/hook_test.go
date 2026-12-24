@@ -46,7 +46,7 @@ func newSite(t *testing.T) site {
 			t.Fatal(err)
 		}
 	}
-	write(filepath.Join(bin, "se"), "#!/bin/sh\nif [ \"$3\" = sent ]; then echo \"$3 $4 $5 $6\" >> '"+s.log+".sent'; elif [ \"$3\" = files ]; then { echo \"$3 $(($#-3))\"; tr '\\000' '\\n'; } >> '"+s.log+".files'; else echo \"$*\" >> '"+s.log+"'; fi\nexit $(cat '"+s.exit+"')\n", 0o755)
+	write(filepath.Join(bin, "se"), "#!/bin/sh\nif [ \"$3\" = files ]; then { echo \"$3 $(($#-3))\"; tr '\\000' '\\n'; } >> '"+s.log+".files'; else echo \"$*\" >> '"+s.log+"'; fi\nexit $(cat '"+s.exit+"')\n", 0o755)
 	s.answers("0")
 	s.git(root, "init", "-q", "--bare", "-b", "main", "origin.git")
 	s.git(root, "init", "-q", "-b", "main", "proj")
@@ -154,34 +154,6 @@ func TestTheHookOfACommitNamesItsFiles(t *testing.T) {
 	}
 }
 
-// The hook of a push names the remote, the commit that goes out and the one that the branch has there, for each branch: SE looks at the
-// files between them. It stops the push when SE refuses, and asks nothing for a branch that goes.
-func TestTheHookOfAPushNamesItsCommits(t *testing.T) {
-	const none = "0000000000000000000000000000000000000000"
-	s := newSite(t)
-	id := strings.TrimSpace(s.git(s.dir, "rev-parse", "work"))
-	sent := func(line, code string) (string, bool) {
-		_ = os.Remove(s.log + ".sent")
-		s.answers(code)
-		_, _, ok := s.run(line)
-		b, _ := os.ReadFile(s.log + ".sent")
-		return strings.TrimSpace(string(b)), ok
-	}
-	if got, ok := sent("git push -q origin work", "1"); ok || got != "sent origin "+id+" "+none {
-		t.Errorf("a refused push: it worked: %v, asked %q", ok, got)
-	}
-	if got, ok := sent("git push -q origin work", "0"); !ok || got != "sent origin "+id+" "+none {
-		t.Errorf("a new branch: it worked: %v, asked %q", ok, got)
-	}
-	got, ok := sent("git commit -q --allow-empty -m more; git push -q origin work", "0")
-	if now := strings.TrimSpace(s.git(s.dir, "rev-parse", "work")); !ok || got != "sent origin "+now+" "+id {
-		t.Errorf("a branch that the remote has: it worked: %v, asked %q", ok, got)
-	}
-	if got, ok := sent("git push -q origin :work", "0"); !ok || got != "" {
-		t.Errorf("a branch that goes: it worked: %v, asked %q", ok, got)
-	}
-}
-
 // The hooks ask SE about each act on a shared branch or a tag, whatever way the line takes to it, and about no other act.
 func TestGitHookJudgesTheAct(t *testing.T) {
 	for line, want := range map[string]string{
@@ -267,6 +239,9 @@ func TestGitHookStopsOnlyWhatSERefuses(t *testing.T) {
 			if err := os.RemoveAll(filepath.Join(filepath.Dir(s.dir), "se home")); err != nil {
 				t.Fatal(err)
 			}
+		}
+		if _, out, _ := s.run("for i in $(seq 9000); do echo $i > a-file-with-a-long-name-$i; done; git add .; git commit -qm x"); strings.Count(out, "not checked") != 1 || !strings.Contains(out, c.says) {
+			t.Errorf("%s: a commit says %q; want one line", c.name, out)
 		}
 		if _, out, ok := s.run(line); !ok || !strings.Contains(out, "not checked: "+c.says) || !strings.Contains(out, "remedy: ") {
 			t.Errorf("%s: the push worked: %v: %s", c.name, ok, out)

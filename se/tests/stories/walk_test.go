@@ -56,7 +56,7 @@ func Cases(t testing.TB, table string) []runner.Case {
 	if err := runner.Decode(runner.Filled(b), &cs); err != nil {
 		t.Fatal(err)
 	}
-	return cs
+	return slices.DeleteFunc(cs, func(c runner.Case) bool { return c.Run == nil }) // a line that Go tests hold has no run
 }
 
 // Walk walks the story of the table once with an agent in the folder dir, and judges each case of the table.

@@ -2,6 +2,7 @@ package part
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -254,6 +255,58 @@ func TestABlockedRuleStopsANewBreak(t *testing.T) {
 	} {
 		if d, reason, _ := decision(t, br.Route("claude", toolCall(c.tool, c.in), noHeader)); (d == "deny") != c.deny || c.deny && !strings.Contains(reason, "brings a new break") {
 			t.Errorf("%s: decision %q, reason %q; want a refusal: %v", c.what, d, reason, c.deny)
+		}
+	}
+}
+
+// liveWith is liveIn with the settings yaml in force.
+func liveWith(t *testing.T, yaml string) bridgehead.Bridge {
+	t.Helper()
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners)})
+	if err := tree.Seed("se.yaml", []byte(yaml)); err != nil {
+		t.Fatal(err)
+	}
+	br, _ := liveIn(t, tree, yaml)
+	return br
+}
+
+// A rule at block gets the path of the file in the project, as at a check: what it does not read there passes, and what it reads is stopped.
+func TestABlockedRuleReadsThePathInTheProject(t *testing.T) {
+	long := strings.Repeat("word ", 30) + "end.\n"
+	br := liveWith(t, "project:\n  name: proj\nrule.chk-009.level: block\nrule.chk-116.level: block\n")
+	at, _ := br.At("")
+	for p, c := range map[string]struct {
+		text string
+		deny bool
+	}{
+		"b.md":              {"# B\n\n" + long, true},
+		".se/scratch/x.md":  {"# B\n\n" + long, false},
+		"raid/R1.md":        {"---\nid: 7\n---\n", true},
+		"elsewhere/raid.md": {"---\nid: 7\n---\n", false},
+	} {
+		for _, name := range []string{p, filepath.Join(at.Files.(files.Real).Root, filepath.FromSlash(p))} { // an agent names it either way
+			if d, reason, _ := decision(t, br.Route("claude", toolCall("Write", map[string]any{"file_path": name, "content": c.text}), noHeader)); (d == "deny") != c.deny {
+				t.Errorf("%s: decision %q, reason %q; want a refusal: %v", name, d, reason, c.deny)
+			}
+		}
+	}
+}
+
+// No rule reads a line with too many places, so no level lets it through: else it would hide any act behind them.
+func TestALineWithTooManyPlacesPassesAtNoLevel(t *testing.T) {
+	for _, level := range []string{"off", "warning", "block"} {
+		br := liveWith(t, "project:\n  name: proj\nrule.prc-037.level: {value: \""+level+"\", why: a test}\n")
+		at, _ := br.At("")
+		var many []string
+		for i := range 101 {
+			many = append(many, fmt.Sprintf("/elsewhere/f%d", i))
+		}
+		for _, act := range []string{"git push --force origin main", "sed -i s/a/b/ se.yaml", "echo x > /etc/passwd", "true"} {
+			call := bash("touch " + strings.Join(many, " ") + "; " + act)
+			call = append([]byte(`{"cwd":"`+filepath.ToSlash(at.Files.(files.Real).Root)+`",`), call[1:]...)
+			if d, reason, _ := decision(t, br.Route("claude", call, noHeader)); d != "deny" || !strings.Contains(reason, "places") {
+				t.Errorf("shell.unparsed at %s, %s: decision %q, reason %q; want a refusal", level, act, d, reason)
+			}
 		}
 	}
 }

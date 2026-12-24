@@ -42,7 +42,7 @@ func Sentinel(port sio.HubPort, ms []*resolve.Manifest, at func(cwd string) (sio
 			// at each call: one can work where no session starts, and a tool can have put its own hook there since
 			v, _ := state.Read(x, keys, a.Session).Get(release.BranchKey)
 			branch, _ := v.Value.(string)
-			missing, _ = state.MissingHooks(x, branch)
+			missing = state.MissingHooks(x, branch)
 		}
 		type open struct{ untracked, changed []string }
 		uncommitted := sync.OnceValues(func() (open, error) { // asked once for the rules of a commit
@@ -84,20 +84,6 @@ func Sentinel(port sio.HubPort, ms []*resolve.Manifest, at func(cwd string) (sio
 				}
 				cause, remedy, _ = checks.Views(x, o.untracked, o.changed, rd) // Git that does not answer stops the commit itself
 				return cause, remedy
-			}
-		}
-		if none || slices.Contains(missing, "pre-push") {
-			p.Sends = func() []line.Entry {
-				id, err := x.VCS.Tip("HEAD")
-				if err != nil { // no commit, so no push
-					return nil
-				}
-				taken, all, err := checks.PushTakes(x, "origin", id, checks.RemoteHas(x, "origin", ""), a.Session)
-				if err == nil && !all {
-					cause, remedy := checks.Unread()
-					taken = append(taken, line.Entry{Rule: checks.ManyName, Cause: cause, Remedy: remedy}) // it warns
-				}
-				return taken // Git that does not answer stops the push itself
 			}
 		}
 		return p, done

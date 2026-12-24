@@ -24,3 +24,12 @@
       '{install}/apm.lock': '"se": "{version}"'
   status: ready
   note: 'The clone is the project of the case, with the mark of SE. RUNME.cmd builds the SE of its own folder before it installs: TestTheSectionStartsSE in internal/runme does that on a copy of SE.'
+- id: S9.u2.e1
+  source: stories/story-09-develop-and-release-se.md
+  text: 'shell: se release # expect: runs the release suite, then asks for your yes; nothing is released before it'
+  serves: [S9.r2]
+  proof:
+    - internal/land::TestReleaseNeedsAPerson
+    - internal/land::TestReleaseTags
+    - internal/land::TestReleaseStopsAtAFailedTest
+    - internal/land::TestNoFaultLetsAStoppedReleaseThrough

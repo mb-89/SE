@@ -183,13 +183,13 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 	project, file := r.Args["scope"] == FromProject, ChatFile(r.Session)
 	switch {
 	case project && (r.Actor != "person" || r.Proof == ""):
-		return nil, msg.Refuse(errid.SettingsPersonOnly, "a project setting is set in the shell",
+		return nil, msg.Refuse(errid.SettingsPersonOnly, "only the person sets a project setting",
 			"the person sets a project setting",
-			"type the command in the shell, with --project")
+			"the person sends /se:"+typedAs+` --project --why "<why>" in the chat`)
 	case r.Actor != "person":
-		way := `/se:` + typedAs + ` --why "<why>" in this chat, or the same with --project in the shell`
+		way := `/se:` + typedAs + ` --why "<why>" in this chat, with --project for the whole project`
 		if o.projectOnly(key) {
-			way = `se ` + typedAs + ` --project --why "<why>" in the shell`
+			way = `/se:` + typedAs + ` --project --why "<why>" in this chat`
 		}
 		return nil, msg.Refuse(errid.SettingsPersonOnly, "only the person changes settings (C39)", "a set that the person typed", "ask the person to type "+way)
 	case !project && file == "":
@@ -270,9 +270,10 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 				module = p.Module
 			}
 			var err error
-			if verb == "reset" {
+			b, err = without(b, oldNames(l.params, l.es, s.Key))
+			if err == nil && verb == "reset" {
 				b, err = Unset(b, module, s.Key)
-			} else {
+			} else if err == nil {
 				b, err = SetKey(b, module, s.Key, values[i])
 			}
 			if err != nil {
@@ -324,7 +325,7 @@ func byKey(l layers, chat string) map[string]*msg.Settings {
 // projectOnly refuses a value of where for a setting that only the project has.
 func projectOnly(key, where string) *msg.Refusal {
 	return msg.Refuse(errid.SettingsProjectOnly, key+" counts for the project only, and "+where+" sets it",
-		"a value in "+ProjectFile, "the person sets it for the project: se cfg set "+key+` <value> --project --why "<why>"`)
+		"a value in "+ProjectFile, "the person sets it for the project, in the chat: /se:cfg set "+key+` <value> --project --why "<why>"`)
 }
 
 // unkept refuses a change that cannot be written around what a person wrote in the file.

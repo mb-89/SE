@@ -32,21 +32,6 @@ func (l storyLine) String() string {
 
 var fence = regexp.MustCompile("(?s)```(\\w*)\n(.*?)```")
 
-// removed names the story commands that SE does not offer; the stories are not this package's to change. Remove an
-// entry once the story follows (UN1 Open), or once the command works.
-var removed = map[string]string{"se tool undo": "DEC-U83",
-	"se benchmark": "cli.Gone says what to do in its place", "/se:benchmark": "cli.Gone says what to do in its place"}
-
-// isRemoved says whether the line calls a removed command.
-func isRemoved(line string) bool {
-	for cmd := range removed {
-		if line == cmd || strings.HasPrefix(line, cmd+" ") {
-			return true
-		}
-	}
-	return false
-}
-
 // storyLines gives the lines of the stories that call se, and the lines that call se/RUNME.
 func storyLines(t *testing.T) (se, runme []storyLine) {
 	t.Helper()
@@ -78,9 +63,6 @@ func storyLines(t *testing.T) (se, runme []storyLine) {
 					continue
 				}
 				words := split(line)
-				if isRemoved(strings.Join(words, " ")) {
-					continue
-				}
 				switch {
 				case m[1] == "shell" && len(words) > 0 && words[0] == "se/RUNME":
 					runme = append(runme, storyLine{story, "shell", words[1:]})

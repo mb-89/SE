@@ -223,6 +223,12 @@
   v: 1
   value: block
 - by: se
+  key: rule.cfg-056.level
+  source: default
+  type: settings
+  v: 1
+  value: error
+- by: se
   key: rule.chk-001.level
   source: default
   type: settings
