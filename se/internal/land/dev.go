@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"se/internal/api"
 	"se/internal/checks"
 	"se/internal/cli"
 	"se/internal/derived"
@@ -474,6 +475,9 @@ func tested(x sio.IO, main, work, base, id string, changed []string) (said strin
 		own.stop = append(own.stop, cli.Note{Cause: n.Cause, Remedy: n.Remedy + ", commit, then se push"})
 	}
 	green, told, err := testsel.GreenPoint(x, run, changed, passed)
+	if id, cause, remedy, ok := api.AsRefusal(err); ok { // as of a process model that does not load
+		return stop(cli.Refuse(id, cause, remedy))
+	}
 	if err != nil {
 		return stop(cli.Fail(errid.TestselFailed, "cannot compare the code with the elements ("+err.Error()+")", "make go list ./... run in each Go module, then se push"))
 	}

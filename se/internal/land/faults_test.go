@@ -269,6 +269,14 @@ func TestNoFaultLetsAStoppedReleaseThrough(t *testing.T) {
 // A settings file that does not read stops a push and a release: the defaults would count, and a rule that the person made an error
 // would be none. A push by hand goes, and says it.
 func TestSettingsThatDoNotReadStopThePush(t *testing.T) {
+	y, _, h := world(t)
+	_ = y.Files.(*files.Fake).Seed("se.yaml", []byte("rule.chk-028.level: eror\n")) // it reads, and is no level
+	if _, err := h.Commit("settings", nil, []string{"se.yaml"}); err != nil {
+		t.Fatal(err)
+	}
+	if a := Push(y, schema(), ""); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "chk-028") {
+		t.Errorf("a level that is none: %+v", a)
+	}
 	broken := func(x sio.IO, g *vcs.Fake) {
 		t.Helper()
 		_ = x.Files.(*files.Fake).Seed("se.yaml", []byte("rule.chk-011.level: error\nproject: [\n"))

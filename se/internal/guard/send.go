@@ -191,16 +191,20 @@ func (e *Element) pushes(l *private.List, g sio.VersionControl, p line.Push, mad
 	}
 	remote := p.Remote
 	if remote == "" {
-		_, r, err := g.DefaultBranch()
-		if remote = r; err != nil || r == "" {
-			rs, err := g.Remotes()
-			if err != nil {
+		rs, err := g.Remotes()
+		if err != nil {
+			return err
+		}
+		if len(rs) == 0 {
+			return nil // git has no place to push to
+		}
+		if branch, no := g.Branch(); no == nil { // as git does: the remote of the branch, else origin
+			if remote, _, err = g.Upstream(branch); err != nil {
 				return err
 			}
-			if len(rs) == 0 {
-				return nil // git has no place to push to
-			}
-			remote = rs[0].Name
+		}
+		if remote == "" {
+			remote = rs[max(0, slices.IndexFunc(rs, func(r sio.Remote) bool { return r.Name == "origin" }))].Name
 		}
 	}
 	refs := p.Refs

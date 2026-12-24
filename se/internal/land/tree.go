@@ -165,7 +165,9 @@ func backWith(x sio.IO, u state.UnderWay, again string) (left []cli.Note, no *cl
 		return nil, &a
 	}
 	keep := func() {
-		if id, err := x.VCS.Commit("changed while "+again+" ran", nil, dirty); err == nil {
+		if id, err := x.VCS.Commit("changed while "+again+" ran", nil, dirty); err != nil {
+			left = append(left, cli.Note{Cause: testsel.Brief(dirty) + " changed while the push ran, and no commit holds that change (" + vcs.Line(err) + ")", Remedy: "look at them with git status"})
+		} else {
 			left = append(left, cli.Note{Cause: testsel.Brief(dirty) + " changed while the push ran; the tree is as before it, and the commit " + id[:7] + " holds that change",
 				Remedy: "git show " + id[:7] + ", and git checkout " + id[:7] + " -- <file> to take a file from it"})
 		}

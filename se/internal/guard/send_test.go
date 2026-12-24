@@ -276,6 +276,17 @@ func TestMadeUpNamesOfATestPass(t *testing.T) {
 	refusedSend(t, "an address in code", call(t, x, "git push origin work"), "a.go line 1 column 9: email-address")
 }
 
+// A plain git push goes to the remote of the branch, else to origin, whatever remote comes first by its name.
+func TestAPlainPushIsReadForTheRemoteThatGitTakes(t *testing.T) {
+	x, tree, g := sending(t, public, false)
+	g.InitBare("/w/backup.git")
+	if err := g.AddRemote("backup", "/w/backup.git"); err != nil {
+		t.Fatal(err)
+	}
+	commit(t, tree, g, "a.md", "by Jane Roe\n", "Fix")
+	refusedSend(t, "to origin", call(t, x, "git push"))
+}
+
 // A push from a folder that holds no repository sends nothing, so it passes, and git says why it fails.
 func TestPushFromNoRepositoryPasses(t *testing.T) {
 	x, _, _ := sending(t, public, false)

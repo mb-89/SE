@@ -1,6 +1,9 @@
 package state
 
 import (
+	"errors"
+	"path"
+	sio "se/internal/io"
 	"strings"
 	"testing"
 
@@ -120,5 +123,24 @@ func TestGateStates(t *testing.T) {
 		if got := (States{Of: of}).Gates(steps); len(got) != 1 || got["gate-1"] != want {
 			t.Errorf("%v gives %v, want %s", of, got, want)
 		}
+	}
+}
+
+// shut is a files port on which the folder docs is there and does not read.
+type shut struct{ sio.Files }
+
+func (s shut) List(p string) ([]string, error) {
+	if path.Base(p) == "docs" {
+		return nil, errors.New("no permission")
+	}
+	return s.Files.List(p)
+}
+
+// A folder that does not read is no folder without a text: the test command of a step would count as not needed yet.
+func TestAFolderThatDoesNotReadHasNoText(t *testing.T) {
+	f := files.NewFake(files.Rules{})
+	_ = f.Seed("docs/a.md", []byte("words\n"))
+	if text, err := Text(shut{f}, "docs"); err == nil {
+		t.Errorf("%q and no error", text)
 	}
 }

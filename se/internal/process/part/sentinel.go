@@ -53,7 +53,8 @@ func Sentinel(port sio.HubPort, ms []*resolve.Manifest, at func(cwd string) (sio
 			Adds: func(rd line.Reading) (out []line.Entry) {
 				o, err := uncommitted()
 				if err != nil {
-					return nil
+					return []line.Entry{{Rule: checks.GuardMany, Cause: "this commit was not checked for large files, a handover or a retro: Git does not list what changed (" + vcs.Line(err) + ")",
+						Remedy: "look at what it takes: git show --stat"}}
 				}
 				// what the commit can take: a file that Git does not track only when the line adds it; the others are staged or known
 				all := slices.Concat(slices.DeleteFunc(slices.Clone(o.untracked), func(p string) bool { return !line.Takes(rd.Adds, p) }), o.changed)
