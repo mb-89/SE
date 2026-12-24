@@ -155,3 +155,12 @@ func TestNoWalkIsKnownWhileGitIsSilent(t *testing.T) {
 		t.Errorf("a hash of a part of the tree: %s", loose)
 	}
 }
+
+// The process names the command that runs the tests. While it does not load, nobody knows the command: that is no "none".
+func TestNoCommandIsKnownWhileTheProcessDoesNotLoad(t *testing.T) {
+	x, tree, _, _ := goWorld(t)
+	_ = tree.Seed("process/steps.cue", []byte("package model\n\nuses: {\n"))
+	if command, err := Command(x); err == nil {
+		t.Errorf("%q and no error", command)
+	}
+}

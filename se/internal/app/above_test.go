@@ -121,15 +121,21 @@ func TestEachCommandHasItsPlaceAboveProjects(t *testing.T) {
 	}
 }
 
-// The entry stands in the project that the act was for, and in no other.
+// What an act writes stands in the project that it was for, and in no other.
 func TestAnActAboveProjectsStandsInItsProject(t *testing.T) {
 	x, projects, _ := aboveWorld(t)
-	if code, _, errs := run(x, "", "--in", "bee", "raid", "add", "issue", "The hall is taken"); code != 0 {
+	if code, _, errs := run(x, "", "--in", "bee", "bench"); code != 0 {
 		t.Fatal(errs)
 	}
-	if !strings.Contains(read(projects["bee"], "docs/raid.md"), "The hall is taken") || read(projects["ant"], "docs/raid.md") != "" {
-		t.Error("the entry does not stand in bee alone")
+	if bee, ant := records(projects["bee"]), records(projects["ant"]); len(bee) == 0 || len(ant) != 0 {
+		t.Errorf("bee has the records %q and ant %q", bee, ant)
 	}
+}
+
+// records names what se bench wrote into the project.
+func records(tree *files.Fake) []string {
+	names, _ := tree.List(".se/bench")
+	return names
 }
 
 // A file that the command names decides its project, and the project gets the path from its own top. Files of two projects go

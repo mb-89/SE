@@ -46,9 +46,6 @@ type (
 	seOf   struct{}
 )
 
-// Run runs a checked tree over one record. An error is a run error: the record does not match.
-func Run(n *Node, r Record) (bool, error) { return NewRunner(n).Match(r) }
-
 // Runner runs one checked tree over many records, one at a time. It reuses its memory between records.
 type Runner struct {
 	n *Node

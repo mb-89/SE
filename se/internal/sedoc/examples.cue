@@ -56,14 +56,6 @@ package msg
 	}
 }
 
-#requests: "doc/move": {
-	examples: "a project whose documents fit": {
-		outside: "se-documents": {"docs/transport.md": "the transport matrix"}
-		ask: {args: paths: ["docs/transport.md"], actor: "person", proof: "typed command"}
-		answer: {text: "0 of 1 documents are on another template than SE has", lines: []}
-	}
-}
-
 #requests: "doc/trust": {
 	commands: ["trust"]
 	examples: "the person asks for the hash of a company module": {

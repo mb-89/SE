@@ -79,10 +79,11 @@ type project struct {
 	mods0    []Module
 	modsErr  error
 	modsRead bool
-	model    []state.Step // the process model; none when it cannot be read
-	read     bool         // model is read
-	some     *bool        // whether the project holds an item; nil while nobody asked
-	whole    bool         // the run may read every file: a check of the tree, or the owner of the findings
+	model    []state.Step       // the process model; none when it does not load
+	fault    state.ProcessFault // why it does not
+	read     bool               // model is read
+	some     *bool              // whether the project holds an item; nil while nobody asked
+	whole    bool               // the run may read every file: a check of the tree, or the owner of the findings
 }
 
 // rests is what the findings of one file rest on, besides its own bytes and the project: a change of it alters them.
@@ -144,8 +145,14 @@ func (t *checkRun) steps() []state.Step {
 	if !t.project.read {
 		t.project.read = true
 		var err error
-		t.model, err = state.Model(t.x.Files, t.x.VCS)
-		t.miss("", err) // with no steps, the rules on their outputs would find nothing
+		if t.model, err = state.Model(t.x.Files, t.x.VCS); !errors.As(err, &t.fault) {
+			t.miss("", err)
+		}
+	}
+	if t.fault.Path != "" { // with no steps, the rules on their outputs find nothing: that is no "nothing wrong"
+		for _, rule := range []string{string(errid.StepHeading), ExampleRule} {
+			t.leave(rule, sio.NotChecked{Input: "a process model that loads (" + t.fault.Error() + ")", Remedy: t.fault.Remedy})
+		}
 	}
 	return t.model
 }
@@ -179,6 +186,11 @@ func (t *checkRun) miss(rule string, err error) {
 		t.broken = cmp.Or(t.broken, err)
 		return
 	}
+	t.leave(rule, n)
+}
+
+// leave notes that rule did not check, for the missing input n.
+func (t *checkRun) leave(rule string, n sio.NotChecked) {
 	i := slices.IndexFunc(t.missed, func(m Missed) bool { return m.Input == n.Input })
 	if i < 0 {
 		i, t.missed = len(t.missed), append(t.missed, Missed{NotChecked: n})

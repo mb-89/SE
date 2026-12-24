@@ -196,3 +196,12 @@ func TestEachFieldHasTheSizeForAPhone(t *testing.T) {
 		}
 	}
 }
+
+// V-11: the name of a page comes from the name of its template.
+func TestThePageHasTheNameOfItsTemplate(t *testing.T) {
+	for id, want := range map[string]string{"PG1.4": "pg1-4", "Work Package 7": "work-package-7", "--a__b--": "a-b", "pugh@v1": "pugh"} {
+		if got := form.PageOf(id); got != "form-"+want {
+			t.Errorf("PageOf(%q) = %q; want form-%s", id, got, want)
+		}
+	}
+}

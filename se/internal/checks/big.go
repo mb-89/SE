@@ -64,7 +64,9 @@ func (a Allowed) has(p string) bool {
 }
 
 // unread stands in for the size of a file that is there and does not read: nobody knows that it is small.
-func unread(err error) string { return ", which does not read (" + err.Error() + "), so nobody knows its size" }
+func unread(err error) string {
+	return ", which does not read (" + err.Error() + "), so nobody knows its size"
+}
 
 // Stops says whether the project lets GuardBig stop a push, as it does when nobody lowered it.
 func Stops(x sio.IO, chat string) bool {

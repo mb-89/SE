@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -19,6 +20,17 @@ import (
 	"se/internal/state"
 	"se/internal/testkit/faults"
 )
+
+// inLand has the fault tests fail a call below each line of this package, not one of each kind alone.
+const inLand = "se/internal/land"
+
+// lines is inLand for a push and a release, which fail at each call with SE_REAL=1.
+func lines() []string {
+	if os.Getenv("SE_REAL") == "1" {
+		return nil
+	}
+	return []string{inLand}
+}
 
 // Whatever call fails during a push, the person reads it, has every change, and the next push does the whole job.
 func TestPushWithAFault(t *testing.T) {
@@ -37,7 +49,7 @@ func TestPushWithAFault(t *testing.T) {
 			}
 			_ = tree.Seed("a.md", []byte("changed\n"))
 			return x, func(a cli.Answer) error { return pushed(x, g, a, remote) }
-		}, func(x sio.IO) cli.Answer { return Push(x, schema(), "") })
+		}, func(x sio.IO) cli.Answer { return Push(x, schema(), "") }, lines()...)
 	}
 }
 
@@ -222,7 +234,7 @@ func TestReleaseWithAFault(t *testing.T) {
 	}, func(x sio.IO) cli.Answer {
 		a, _ := release(x, "y\n")
 		return a
-	})
+	}, lines()...)
 }
 
 // No fault makes a release of a tree that is not good: an open warning, a failed test, and tests that did not run stop it.
@@ -274,7 +286,7 @@ func TestSettingsThatDoNotReadStopThePush(t *testing.T) {
 	}
 	x, _, g, _ = releaseWorld(t)
 	broken(x, g)
-	if a, said := release(x, "y\n"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "cannot read the settings (") || said != "" {
+	if a, said := release(x, "y\n"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "cannot read the settings of the project (") || said != "" {
 		t.Errorf("se release: %+v, said %q", a, said)
 	}
 }

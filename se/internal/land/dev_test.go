@@ -5,6 +5,7 @@ import (
 	"maps"
 	"se/internal/resolve"
 	"se/internal/testkit/hubkit"
+	"se/internal/testkit/itemindex"
 	"slices"
 	"strings"
 	"testing"
@@ -63,6 +64,23 @@ func world(t *testing.T) (sio.IO, *files.Fake, *vcs.Fake) {
 		t.Fatal(err)
 	}
 	return x, tree, g
+}
+
+// indexed gives x with a hub on which the item index of its project answers, as the daemon runs it.
+func indexed(t *testing.T, x sio.IO) sio.IO {
+	t.Helper()
+	c := clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))
+	m := hubkit.Machine(t, c)
+	b, err := m.Own(c, "test", hubkit.Contracts(t), hub.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(b.Close)
+	itemindex.Serve(t, b, x.Files, x.VCS)
+	h := hub.NewLazy(func() (*hub.Bus, error) { return hubkit.Open(t, m, c) })
+	t.Cleanup(h.Close)
+	x.Hub = h
+	return x
 }
 
 // testHub gives a hub on a local machine: the open findings live in it (CK1.5).

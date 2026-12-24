@@ -49,12 +49,27 @@ func Release(x sio.IO, schema state.Schema, t cli.Term) cli.Answer {
 	if err != nil {
 		return cli.Refuse(errid.VcDefaultNone, vcs.Line(err), state.NameDefault+", then se release")
 	}
-	if no := unread(x, schema, "se release"); no != nil {
-		return *no
+	branch, err := ofProject(state.Read(x, schema, ""), schema, "release.branch")
+	if err != nil {
+		return *noSettings(err)
 	}
-	v, _ := state.Read(x, schema, "").Get("release.branch")
-	branch, _ := v.Value.(string)
 	return inTree(x, "se release", func() cli.Answer { return toRelease(x, schema, t, main, branch, remote) })
+}
+
+// ofProject gives the text of the setting key, from the project or the default, never a chat's. An error says that the settings do not read:
+// on the defaults alone a release would go to another branch, get another number, or miss its places.
+func ofProject(ls state.Layers, schema state.Schema, key string) (string, error) {
+	if _, known := schema[key]; !known {
+		return "", nil
+	}
+	v, err := ls.Get(key)
+	s, _ := v.Value.(string)
+	return strings.TrimSpace(s), err
+}
+
+func noSettings(err error) *cli.Answer {
+	a := cli.Refuse(errid.SettingsFileUnreadable, "cannot read the settings of the project ("+err.Error()+")", "repair what the cause names, then se release")
+	return &a
 }
 
 // toRelease does the push to release from the branch of the call. It leaves the release tree checked out: inTree checks
@@ -145,7 +160,10 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		}
 		return cli.Refuse(errid.LandReleaseNothing, "nothing to release: no commit since "+last, fix)
 	}
-	file := versionFile(x, schema)
+	file, err := ofProject(state.Read(x, schema, ""), schema, VersionKey)
+	if err != nil {
+		return *noSettings(err)
+	}
 	var own [3]int // the project's own number, where a file holds it
 	if file != "" {
 		if own, err = versionAt(x.VCS, tip, file); err != nil {
@@ -243,7 +261,10 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	if err := x.VCS.FastForward(branch, tip); err != nil { // the release branch is prepared, also for a no (F15)
 		return stuck(branch, err, "se release")
 	}
-	out, places := declared(x, schema)
+	out, places, err := declared(x, schema)
+	if err != nil {
+		return *noSettings(err)
+	}
 	by := ""         // who said yes, for the record: a release cannot be taken back
 	if t.In == nil { // an agent or a pipe: the yes is a person's. In a terminal they get the question.
 		repo := repoOf(x, remote)
@@ -260,7 +281,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 			return *no
 		}
 		if yes == nil {
-			b := ask(x, version, branch, dev.ID, tip, remote, lines)
+			b := ask(x, version, branch, dev.ID, remote, lines, way)
 			b.Warnings = append(a.Warnings, b.Warnings...)
 			return b
 		}

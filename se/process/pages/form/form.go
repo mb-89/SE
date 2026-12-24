@@ -19,7 +19,6 @@ import (
 	"se/internal/pages/data"
 	"se/internal/pages/forms/widgets"
 	"se/internal/pages/frame"
-	"se/internal/pages/view"
 	"se/internal/sedoc"
 )
 
@@ -74,7 +73,7 @@ func Templates(in Input) ([]Template, error) {
 	}
 	for _, t := range in.Docs {
 		full, _, _ := strings.Cut(t.Ref(), "@")
-		if err := add(t.Name[strings.LastIndex(t.Name, "/")+1:], view.Slug(full), t.Ref(), t.Schema()); err != nil {
+		if err := add(t.Name[strings.LastIndex(t.Name, "/")+1:], slug(full), t.Ref(), t.Schema()); err != nil {
 			return nil, err
 		}
 	}
@@ -84,7 +83,7 @@ func Templates(in Input) ([]Template, error) {
 		if !t.Has("id") || body.LookupPath(cue.ParsePath("sections")).Exists() { // one with a mark, as in raid, may be left out
 			continue
 		}
-		if err := add(words(t.Def()), view.Slug(n), t.Ref(), t.Schema()); err != nil {
+		if err := add(words(t.Def()), slug(n), t.Ref(), t.Schema()); err != nil {
 			return nil, err
 		}
 	}
@@ -142,7 +141,25 @@ func short(ref string) string {
 const prefix = "form-"
 
 // PageOf gives the name of the form page of the template ref.
-func PageOf(ref string) string { return prefix + view.Slug(short(ref)) }
+func PageOf(ref string) string { return prefix + slug(short(ref)) }
+
+// slug gives the page name of an ID (V10): lower case, each run of other characters one hyphen.
+func slug(id string) string {
+	var b strings.Builder
+	hyphen := false
+	for _, r := range strings.ToLower(id) {
+		if r >= 'a' && r <= 'z' || r >= '0' && r <= '9' {
+			if hyphen && b.Len() > 0 {
+				b.WriteByte('-')
+			}
+			hyphen = false
+			b.WriteRune(r)
+			continue
+		}
+		hyphen = true
+	}
+	return b.String()
+}
 
 // rule asks for the item of a snapshot; the page draws what it holds.
 type rule struct{ name string }

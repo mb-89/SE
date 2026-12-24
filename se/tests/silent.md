@@ -31,7 +31,6 @@ Each of these must say one day that something was not checked.
 | `state/decided.go decide: keep.Replace` | the file is as before | The commit failed, and the decision stays in the file with no commit. The error of the commit is told. |
 | `state/decided.go decide: x.Files.Read` | the file is as before | The commit failed, and the decision stays in the file with no commit. The error of the commit is told. |
 | `state/decided.go decide: x.Files.Remove` | the file is as before | The commit failed, and the decision stays in the file with no commit. The error of the commit is told. |
-| `state/renew.go documents: x.Files.Read` | the document is not there | The renewal leaves it out and does not name it. |
 | `state/setting.go Restored: x.Harness.Transcript` | the person set nothing | The settings of the chat are gone after a restart, and no line says so. |
 | `state/status.go ReadStatus: ReadUnderWay` | everything is pushed, and no file is open | se state leaves the line out. se push and se release ask Git themselves, and stop. |
 | `state/status.go ReadStatus: changes` | everything is pushed, and no file is open | se state leaves the line out. se push and se release ask Git themselves, and stop. |
@@ -46,8 +45,6 @@ Each of these must say one day that something was not checked.
 | `vc/resume.go remote: g.Branch` | no other machine worked on it | The report of a new session does not say that the remote did not answer. |
 | `vc/resume.go remote: g.DefaultBranch` | no other machine worked on it | The report of a new session does not say that the remote did not answer. |
 | `vc/resume.go remote: sio.WithTrailer` | no other machine worked on it | The report of a new session does not say that the remote did not answer. |
-| `work/state/changes.go OpenRequests: f.List` | no change request is open | A request that does not read is missing in se state. |
-| `work/state/changes.go OpenRequests: f.Read` | no change request is open | A request that does not read is missing in se state. |
 
 ## Places that are right as they are
 
@@ -95,24 +92,21 @@ Each of these must say one day that something was not checked.
 | `guard/verdict.go simple: shell.Runs` | nothing wrong | The rule shell.unparsed refuses the same line. |
 | `land/byhand.go Beyond: g.DefaultBranch` | se push can do it | It is the strict side: the push by hand is refused. |
 | `land/byhand.go Beyond: g.Remotes` | se push can do it | It is the strict side: the push by hand is refused. |
-| `land/confirm.go confirmed: x.VCS.Head` | nothing wrong | It is refused, with another cause: the commit is not here. |
 | `land/confirm.go repoOf: x.VCS.Remotes` | the project is not on GitHub | The release asks the person in a terminal then. |
 | `land/dev.go chatRules: in.Get` | nothing wrong | The push stopped before at settings that do not read. |
 | `land/prepush.go releaseBranch: Get` | release is the release branch | The caller warns that the settings do not read. |
-| `land/publish.go declared: ls.Get` | the project names no place | The release stopped before at settings that do not read. |
 | `land/publish.go page: o.x.VCS.Remotes` | the page has no address | Only a line of the answer rests on it. |
 | `land/publish.go target: at.Rel` | the folder is outside the project | The question is just that: the error is the answer. |
 | `land/publish.go target: x.Files.Rel` | the folder is outside the project | The question is just that: the error is the answer. |
 | `land/publish.go target: x.Files.RemoveAll` | nothing wrong | It tidies the temp folder. The next release empties it first, and stops when it cannot. |
-| `land/release.go Release: Get` | nothing wrong | The line before stopped at settings that do not read. |
 | `land/release.go notesAt: x.VCS.Remotes` | the notes have no address | Only a line of the answer rests on it. |
 | `land/tree.go backWith: x.VCS.Commit` | nothing wrong | The checkout after it fails then, and that error is told. |
 | `land/tree.go publish: fetched` | nothing wrong | The push failed, and its own error is told. |
 | `land/tree.go putBack: x.VCS.Branch` | no branch is checked out | The commit that is checked out is read next, and its error stops the push. |
+| `land/version.go raise: x.Files.Read` | the file holds another number | It is the strict side: the raise is refused. |
 | `land/version.go versionFile: Get` | no file names the version | The push and the release stopped before at settings that do not read. |
 | `land/work.go PushWork: checks.First` | nothing wrong | The push itself refuses while the findings are not known, and names the check. |
 | `land/work.go PushWork: x.VCS.Branch` | nothing wrong | The push asks again and refuses. |
-| `land/work.go PushWork: x.VCS.Head` | there is no commit | It is refused, with another cause. |
 | `land/work.go left: local` | nothing wrong | The push is done. Only the words on what is left are missing. |
 | `land/work.go left: x.VCS.Branch` | nothing wrong | The push is done. Only the words on what is left are missing. |
 | `process/part/others.go besideOthers: p.Call` | nothing wrong | A line of the log is lost. A verdict does not wait for it. |
@@ -132,10 +126,6 @@ Each of these must say one day that something was not checked.
 | `process/part/steps.go Steps: f.Read` | the file is gone | The finding on what the output lacks names it. |
 | `process/part/steps.go Steps: p.Read` | the levels are those of before | The next change of the settings tells them again. |
 | `release/merge.go Run: write` | nothing wrong | The error of the run itself is told. |
-| `release/place.go commit: b.Git.Show` | nothing wrong | It is refused, with the cause of the commit. |
-| `release/place.go far: b.Git.Tip` | the place has no branch yet | The push is refused then when the place has one, for it is no fast-forward. |
-| `state/change.go Change: ReadStatus` | nothing wrong | Only the hint of a refusal rests on it. |
-| `state/change.go readChange: f.List` | nothing wrong | Only the hint of a refusal rests on it. |
 | `state/checkpoint.go CommitStep: dropped` | nothing is in doubt | The same question stopped the step before when it had no answer. |
 | `state/checkpoint.go OnDefault: Flow` | nothing wrong | It is refused in any case. Only its words rest on it. |
 | `state/checkpoint.go StepCmd: wstate.TestCommand` | nothing wrong | The run of the tests reads the same command, and refuses. |
@@ -152,7 +142,6 @@ Each of these must say one day that something was not checked.
 | `state/mode.go Flow: g.DefaultBranch` | nothing wrong | HEAD answers alone then. se push refuses without a default branch. |
 | `state/new.go Choice: Model` | nothing wrong | Only a name or a hint rests on it. |
 | `state/new.go projectName: x.Files.Rel` | nothing wrong | Only a name or a hint rests on it. |
-| `state/renew.go On: Get` | the documents have no version | Nothing is renewed. |
 | `state/setting.go Who: s.schema.value` | the default counts | The reader of the value has the error. |
 | `state/setting.go keyModules: resolve.Load` | nothing wrong | SE's own manifests are in the program, and a test loads them. |
 | `state/setting.go typedChange: cli.ParseCorrected` | the person typed no setting | The question is just that: the error is the answer. |
