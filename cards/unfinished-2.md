@@ -1,7 +1,7 @@
 # What still waits after the second sweep
 
-**In one line:** 24 entries are owed by the count: 9 wait for decision 2 or 3 of the owner, 4 for a yes of the owner to a test, 10 for a build,
-and one for a new measure. For 9 of these 10 an open issue holds the work, but does not name the line of the story.
+**In one line:** 24 entries are owed by the count. 9 wait for decision 2 or 3 of the owner, and 4 for a yes of the owner to a test.
+10 wait for a build, and one for a new measure. For 9 of these 10 an open issue holds the work, but does not name the line of the story.
 
 Longer paragraphs stand in `unfinished-cases-03.md`, `-07.md`, `-10.md`, `-11.md`, `-12.md` and `-16.md`. This page says what is new, and where each
 entry stands.
@@ -44,14 +44,14 @@ None of these issues names the line of the story, so the count calls the entries
 
 | Entry | Issue | What is missing |
 |---|---|---|
-| S3.1.u5.e1 | #2759 | `setup install cad`: SE fetches no component of another repository |
-| S7.u3 | #2517 | No program starts the collector of the notes. The issue has it for a gate. The part for a worker needs one more line there |
-| S7.u4.e2 | #2834, #2835 | The retro does not read the field reports, which stand in the issues |
-| S7.u5.e1 | #2614 | An answer of the retro becomes an issue, and later a tool that the step runs through |
-| S11.u7.e1 | #2601 | The check of the whole against the architecture |
-| S12.u3.e1 | #2526 | The button "Backlog". The issue gives it to #2568, which does not have it |
-| S12.u5.e1, S12.u5.e2 | #2567 | A row for a finished issue, and the colour of a green point from its own test. The design chose both otherwise |
-| S16.u7.e1 | #2936 | The issue says that the agent can write the lines into `se.yaml`. SE refuses that write |
+| S3.1.u5.e1 | #2759, the installer outside the system | `setup install cad`: SE fetches no component of another repository |
+| S7.u3 | #2517, the notes before a gate | No program starts the collector of the notes. The issue has it for a gate. The part for a worker needs one more line there |
+| S7.u4.e2 | #2834 and #2835, the retro as a batch on GitHub | The retro does not read the field reports, which stand in the issues |
+| S7.u5.e1 | #2614, bless and build after a retro | An answer of the retro becomes an issue, and later a tool that the step runs through |
+| S11.u7.e1 | #2601, the green points | The check of the whole against the architecture |
+| S12.u3.e1 | #2526, the backlog clip | The button "Backlog". The issue gives it to #2568, which does not have it |
+| S12.u5.e1, S12.u5.e2 | #2567, the progress map | A row for a finished issue, and the colour of a green point from its own test. The design chose both otherwise |
+| S16.u7.e1 | #2936, the tool files as modules | The issue says that the agent can write the lines into `se.yaml`. SE refuses that write |
 
 ## No open issue holds it
 
@@ -75,7 +75,7 @@ None of these issues names the line of the story, so the count calls the entries
 
 | Entry | Holds it |
 |---|---|
-| IT1, IT2, IT13, IT14, IT15, IT16, IT18, IT19, IT25, IT26 | #2962, decision 3 |
+| IT1, IT2, IT13, IT14, IT15, IT16, IT18, IT19, IT25, IT26 | #2962, the requirements name what the flow tool does: decision 3 |
 | IT3 | #2620, which names it |
 | IT12 | #2517, the notes before a gate. #2662 has only what keeps the notes |
 | IT17 | #2905, the times of a run |
