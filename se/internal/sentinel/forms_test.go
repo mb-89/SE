@@ -153,11 +153,11 @@ func TestEachRuleReadsEachForm(t *testing.T) {
 			if _, err := e.Check(action("agent", "hook", "bash", line)); err != nil {
 				t.Fatal(err)
 			}
-			log := logs(t, h)
-			if !slices.ContainsFunc(log[read:], func(l *msg.Log) bool { return l.Kind == kind && strings.HasPrefix(l.Text, name+" ") }) {
+			log := logsAfter(t, h, read)
+			if !slices.ContainsFunc(log, func(l *msg.Log) bool { return l.Kind == kind && strings.HasPrefix(l.Text, name+" ") }) {
 				t.Errorf("%s in %s: %q", name, f.name, line)
 			}
-			read = len(log)
+			read += len(log)
 		}
 	}
 }

@@ -60,11 +60,17 @@ func verdict(t *testing.T, h *hubkit.Hub, a *msg.Action) *msg.Verdict {
 }
 
 // logs gives the log/append asks the instance made.
-func logs(t *testing.T, h *hubkit.Hub) []*msg.Log {
+func logs(t *testing.T, h *hubkit.Hub) []*msg.Log { return logsAfter(t, h, 0) }
+
+// logsAfter gives them without the first n.
+func logsAfter(t *testing.T, h *hubkit.Hub, n int) []*msg.Log {
 	t.Helper()
 	var out []*msg.Log
 	for _, c := range h.Made() {
 		if c.Name != LogName {
+			continue
+		}
+		if n--; n >= 0 {
 			continue
 		}
 		m, err := msg.Decode(c.Ask)
