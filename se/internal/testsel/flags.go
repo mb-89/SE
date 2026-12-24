@@ -17,8 +17,7 @@ import (
 // extra is what a caller adds to a run of the tests.
 type extra struct {
 	flags  []string
-	partly bool     // only cases of a test run
-	loose  []string // the paths that differ from HEAD, when the caller knows them; nil: the run asks Git
+	partly bool // only cases of a test run
 }
 
 // flagsOf cuts the arguments of se test at --: what stands behind it is the runner's. -v is short for it.

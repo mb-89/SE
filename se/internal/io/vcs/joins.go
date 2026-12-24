@@ -55,7 +55,7 @@ func (r *Real) cuts() (map[string]bool, error) {
 	if err != nil {
 		return nil, err
 	}
-	b, err := os.ReadFile(filepath.Join(h.common, "shallow"))
+	b, err := r.read(filepath.Join(h.common, "shallow"))
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, nil
 	}

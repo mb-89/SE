@@ -239,6 +239,9 @@ func TestStoryParametersAreInOneManifest(t *testing.T) {
 			}
 			continue
 		}
+		if strings.HasPrefix(key, "component.") {
+			continue // the installation gives the key of each installed component (settings.Params)
+		}
 		if got := owners[key]; len(got) != 1 {
 			t.Errorf("%s: the key %q is declared by %v, want one manifest", l, key, got)
 		}

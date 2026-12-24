@@ -446,6 +446,13 @@ func (g files) Remove(path string, by string) (err error) {
 	return g.Files.Remove(path, by)
 }
 
+func (g files) Look(path string, most int) (int64, []byte, error) {
+	if err := g.may(Call{g.at.thing(path), "Look", false}); err != nil {
+		return 0, nil, err
+	}
+	return g.Files.Look(path, most)
+}
+
 func (g files) RemoveAll(dir, by string) error {
 	if err := g.may(Call{g.at.thing(dir), "RemoveAll", true}); err != nil {
 		return err

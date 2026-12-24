@@ -17,6 +17,7 @@ import (
 
 	"se/internal/install"
 	"se/internal/msg"
+	kit "se/internal/testkit/real"
 	"se/tests/runner"
 )
 
@@ -72,8 +73,8 @@ const (
 // started gives a replay on a clean machine, or skips t where no replay may run.
 func started(t *testing.T) *replay {
 	t.Helper()
-	if os.Getenv("SE_REPLAY") != "1" || os.Getenv("SE_REAL") != "1" {
-		t.Skip("agents walk the learning path, release tier: set SE_REPLAY=1 (it costs model calls)")
+	if os.Getenv("SE_REPLAY") != "1" || !kit.Paid() {
+		t.Skip("agents walk the learning path, release tier: SE_REPLAY=1. " + kit.PaidSkip)
 	}
 	m := NewMachine(t)
 	if !m.Real {
@@ -382,7 +383,7 @@ func (r *replay) ask(system, words string, chat *string) string {
 	if chat != nil && *chat != "" {
 		args = append(args, "--resume", *chat)
 	}
-	path, _ := exec.LookPath("claude")
+	path := kit.PaidAgent(r.t)
 	ctx, cancel := context.WithTimeout(context.Background(), realTurn)
 	defer cancel()
 	c := exec.CommandContext(ctx, path, args...)

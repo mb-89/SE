@@ -645,6 +645,16 @@ func (r *Real) Tip(ref string) (string, error) {
 
 // head asks git for the commit that at names, and keeps it for ref.
 func (r *Real) head(ref, at string) (sio.Commit, error) {
+	if isID(at) {
+		if o, err := r.object(at); err == nil && o.sure {
+			o.Trailers = slices.Clone(o.Trailers)
+			k := r.facts()
+			k.mu.Lock()
+			defer k.mu.Unlock()
+			k.heads[ref] = o.Commit
+			return o.Commit, nil
+		}
+	}
 	out, err := r.said(at, []string{"log", "-1", "--format=" + format}, []string{"--"})
 	if err != nil {
 		return sio.Commit{}, noCommit(ref, err)
@@ -750,7 +760,10 @@ func (r *Real) Changed(base string) ([]string, error) {
 	if err != nil {
 		return nil, err // git diff itself would compare two files, with no repository
 	}
-	if strings.Contains(base, "..") {
+	if from, to, ok := strings.Cut(base, ".."); ok {
+		if r.sameTree(from, to) { // such as a merge and the work that it merged
+			return nil, nil
+		}
 		d, err := r.said(base, []string{"diff", "--name-only", "--no-renames", "-z"}, r.all())
 		return names(d), err
 	}
@@ -1104,6 +1117,13 @@ func (r *Real) Remotes() ([]sio.Remote, error) {
 
 // Fetch: see sio.VersionControl.
 func (r *Real) Fetch(remote, branch string) error {
+	// Most of the time nobody pushed meanwhile. One question tells, and a fetch starts one or two programs more.
+	if here, err := r.tip("refs/remotes/" + remote + "/" + branch); err == nil {
+		out, err := r.git("", "ls-remote", remote, "refs/heads/"+branch)
+		if id, name, _ := strings.Cut(strings.TrimSpace(out), "\t"); err == nil && id == here && name == "refs/heads/"+branch {
+			return nil
+		}
+	}
 	_, err := r.git("", "fetch", "-q", "--no-tags", remote, "+refs/heads/"+branch+":refs/remotes/"+remote+"/"+branch)
 	if err != nil && strings.Contains(err.Error(), "couldn't find remote ref") {
 		return fmt.Errorf("%w: %w", err, sio.ErrNotFound)

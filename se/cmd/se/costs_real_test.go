@@ -2,10 +2,12 @@ package main
 
 import (
 	"fmt"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -37,22 +39,28 @@ func TestRealCostOfADay(t *testing.T) {
 		"the first prompt":                     {0, 5, 2, 110},
 		"the first shell call":                 {0, 3, 2, 55},
 		"the first edit of a text":             {0, 6, 2, 235},
-		"the first edit of a Go file":          {3, 900, 6, 14500},
-		"the first se status":                  {2, 13, 2, 75},
-		"the first se check of a file":         {2, 15, 3, 95},
-		"the first se check --all":             {5, 500, 4, 2200},
-		"the first git commit":                 {6, 110, 7, 1700},
-		"the first se push":                    {52, 1550, 70, 30000},
-		"the second prompt":                    {0, 5, 2, 110},
+		// The look at a fresh clone can fall in here, when git did not see each file at the start.
+		"the first edit of a Go file":  {5, 1400, 8, 16500},
+		"the first se status":          {2, 13, 2, 75},
+		"the first se check of a file": {3, 42, 3, 145},
+		"the first se check --all":     {5, 500, 4, 2200},
+		"the first se test":            {17, 858, 19, 19323},
+		"the first git commit":         {6, 110, 7, 1700},
+		// One start of each push is the hub's, which looks at the file of a step that the test changes after it.
+		"the first se push": {23, 570, 23, 9800},
+		// The look of the hub at what the push made can fall in here; the first prompt has none.
+		"the second prompt":                    {1, 22, 3, 190},
 		"the second shell call":                {0, 3, 2, 55},
-		"the second edit of a text":            {0, 6, 2, 240},
-		"the second edit of a Go file":         {3, 42, 4, 680},
+		"the second edit of a text":            {0, 12, 2, 240},
+		"the second edit of a Go file":         {3, 60, 4, 710},
 		"the second se status":                 {2, 13, 2, 75},
-		"the second se check of a file":        {2, 15, 3, 95},
+		"the second se check of a file":        {3, 42, 3, 145},
 		"the second se check --all":            {4, 65, 3, 1250},
+		"the second se test":                   {17, 893, 19, 19412},
 		"the second git commit":                {10, 200, 10, 2000},
-		"the second se push":                   {50, 1650, 70, 28500},
+		"the second se push":                   {22, 640, 22, 8800},
 		"a session start, no hub":              {12, 240, 20, 4700},
+		"the first edit of a Go file after it": {3, 66, 4, 2400},
 	})
 }
 
@@ -142,7 +150,7 @@ func newDay(t *testing.T, from string) day {
 	far := filepath.Join(tmp, "far.git")
 	git("init", "-q", "--bare", "-b", "main", far)
 	git("--git-dir="+far, "config", "receive.shallowUpdate", "true")
-	git("remote", "add", "origin", far)
+	git("remote", "add", "origin", served(t, far)) // what the remote starts is not on the person's machine
 	git("push", "-q", "-u", "origin", "main")
 	git("checkout", "-qb", "work")
 	return day{r, tmp, code, text, in, put, git}
@@ -168,8 +176,9 @@ func costOfADay(t *testing.T, from string, budget map[string]most) {
 		n := c.Row()
 		t.Logf("%-40s %4d starts %5d reads %4d writes %6d asks", what, n[0], n[1], n[2], n[3])
 		fmt.Fprintf(out, "## %-40s %4d starts %5d reads %4d writes %6d asks\n%s", what, n[0], n[1], n[2], n[3], c)
-		if m, ok := budget[what]; budget != nil && (!ok || n[0] > m.starts || n[1] > m.reads || n[2] > m.writes || n[3] > m.asks) {
-			t.Errorf("%s: %d starts, %d reads, %d writes, %d asks; want %+v at most. SE_COST_OUT=<folder> tells of what", what, n[0], n[1], n[2], n[3], m)
+		m, ok := budget[what]
+		if budget != nil && (!ok || n[0] > m.starts || n[1] > m.reads || n[2] > m.writes || n[3] > m.asks) {
+			t.Errorf("%s: %d starts, %d reads, %d writes, %d asks; want %+v at most. SE_COST_OUT=<folder> tells of what:\n%s", what, n[0], n[1], n[2], n[3], m, c)
 		}
 	}
 	run := func(want string, args ...string) func() {
@@ -226,6 +235,9 @@ func costOfADay(t *testing.T, from string, budget map[string]most) {
 		act("the "+n+" se status", run("Q ", "status"))
 		act("the "+n+" se check of a file", run("findings", "check", text))
 		act("the "+n+" se check --all", run("checked ", "check", "--all"))
+		if from == "" { // the tests of another project can take long, and cost what they cost
+			act("the "+n+" se test", run("selected", "test"))
+		}
 		if s := time.Now().Second(); s > 45 && from == "" { // no turn of a minute in the commit
 			time.Sleep(time.Duration(61-s) * time.Second)
 		}
@@ -239,4 +251,33 @@ func costOfADay(t *testing.T, from string, budget map[string]most) {
 	time.Sleep(6 * time.Second) // SE keeps what it knows once it is quiet: the next hub reads only what this one did not keep
 	real.StopHub(r.pid())
 	act("a session start, no hub", session("s-3"))
+	act("the first edit of a Go file after it", edit(code, "\n// More, after a start.\n"))
+}
+
+// served gives the address of the bare repository dir at a git server of its own, which ends with the test.
+func served(t *testing.T, dir string) string {
+	t.Helper()
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := strconv.Itoa(l.Addr().(*net.TCPAddr).Port)
+	_ = l.Close()
+	// the program itself: git daemon starts it as a child, which a kill of git leaves behind
+	c := exec.Command(filepath.Join(strings.TrimSpace(output(t, "git", "--exec-path")), "git-daemon"), "--export-all", "--enable=receive-pack", "--listen=127.0.0.1", "--port="+port,
+		"--base-path="+filepath.Dir(dir), dir)
+	if err := c.Start(); err != nil {
+		t.Skipf("no git daemon here: %v", err)
+	}
+	t.Cleanup(func() { _ = c.Process.Kill(); _ = c.Wait() })
+	for end := time.Now().Add(10 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+		x, err := net.Dial("tcp", "127.0.0.1:"+port)
+		if err == nil {
+			_ = x.Close()
+			return "git://127.0.0.1:" + port + "/" + filepath.Base(dir)
+		}
+		if time.Now().After(end) {
+			t.Skipf("no git daemon here: %v", err)
+		}
+	}
 }

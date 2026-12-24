@@ -173,8 +173,11 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 			"the person sets a project setting",
 			"type the command in the shell, with --project")
 	case r.Actor != "person":
-		return nil, msg.Refuse(errid.SettingsPersonOnly, "only the person changes settings (C39)", "a set that the person typed",
-			`ask the person to type /se:`+typedAs+` --why "<why>" in this chat, or the same with --project in the shell`)
+		way := `/se:` + typedAs + ` --why "<why>" in this chat, or the same with --project in the shell`
+		if o.projectOnly(key) {
+			way = `se ` + typedAs + ` --project --why "<why>" in the shell`
+		}
+		return nil, msg.Refuse(errid.SettingsPersonOnly, "only the person changes settings (C39)", "a set that the person typed", "ask the person to type "+way)
 	case !project && file == "":
 		return nil, msg.Refuse(errid.SettingsNoChat, "the shell has no chat; give --project", "a chat setting comes from a chat",
 			"give --project, or type the command in the chat")
@@ -382,4 +385,10 @@ func (o *Service) log(r *msg.Request, key string, guard bool, was string) {
 		e.Text += ": " + why
 	}
 	_, _ = o.Port.Call("log/append", e)
+}
+
+// projectOnly says whether key is the one of a setting that counts for the project only.
+func (o *Service) projectOnly(key string) bool {
+	l, err := o.layers(o.files())
+	return err == nil && slices.ContainsFunc(l.params, func(p Param) bool { return p.Key == key && p.Project })
 }

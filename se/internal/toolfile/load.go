@@ -264,7 +264,7 @@ func manifestOf(b []byte) (m manifest, broken string) {
 		case seen[c.Name]:
 			return m, "it has the command " + c.Name + " twice"
 		case strings.TrimSpace(c.Says) == "":
-			return m, "its command " + c.Name + " does not say what it does"
+			return m, "its command " + c.Name + ` does not say what it does: "says" is missing in the manifest`
 		}
 		seen[c.Name] = true
 	}

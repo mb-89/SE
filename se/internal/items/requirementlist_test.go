@@ -15,7 +15,7 @@ func pumps() map[string]string {
 		"requirements/F1.md": "---\nid: F1\ntitle: Pump\ntemplate: requirement\nkind: functional\nphases: ['4', 5a]\ntraces: [UC1, Efficiency]\n---\n",
 		"requirements/F2.md": "---\nid: F2\ntitle: Stop\ntemplate: requirement\nkind: functional\nphases: [5a]\nstate: backlogged\n" +
 			"facets:\n  - letter: a\n    name: Fast\n    text: it stops\n    traces: [Guardrails]\n---\n",
-		"requirements/F10.md": "---\nid: F10\ntitle: Start\ntemplate: requirement\nkind: functional\nphases: ['6']\n---\n",
+		"requirements/F10.md": "---\nid: F10\ntitle: Start\ntemplate: se-std/item/requirement@1.0.0\nkind: functional\nphases: ['6']\n---\n",
 		"requirements/Q1.md":  "---\nid: Q1\ntitle: Quiet\ntemplate: requirement\nkind: quality\nphases: ['6']\ntraces: [Efficiency]\n---\n",
 		"x/testdata/F1.md":    "---\nid: F1\ntitle: Planted\ntemplate: requirement\nkind: quality\n---\n",
 		"notes/n.md":          "---\nid: N1\ntitle: A quality note\ntemplate: note\nkind: quality\n---\n",

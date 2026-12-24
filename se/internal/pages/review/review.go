@@ -293,21 +293,41 @@ func textOf(ns []Node, id string) string {
 	return ""
 }
 
-// Shown gives the stored comments as vault files beside the manifest, named as obs names a principal's overlay file:
-// manifest.comments.<principal>.json (R11). Every build and every snapshot of the page gets them. A comment that nobody waits for any
-// more goes out as resolved: waits says it of the text of its note.
-func (in *Intake) Shown(p Page, waits func(note string) bool) (map[string]string, error) {
+// Waiting is a comment whose note is still open: the number of the note and its words.
+type Waiting struct{ ID, Text string }
+
+// Open gives the stored comments of the page that still wait, in the order of their numbers. number says the number of the open note
+// with a text, "" for none.
+func (in *Intake) Open(p Page, number func(note string) string) ([]Waiting, error) {
+	stored, all, err := in.stored()
+	if err != nil {
+		return nil, err
+	}
+	var out []Waiting
+	for _, o := range stored {
+		for _, e := range o.entries {
+			for _, changed := range []bool{false, true} {
+				text := noteText(p, e, changed, all)
+				if id := number(text); id != "" {
+					out = append(out, Waiting{id, strings.TrimPrefix(text, notePrefix)})
+				}
+			}
+		}
+	}
+	slices.SortFunc(out, func(a, b Waiting) int { return strings.Compare(a.ID, b.ID) })
+	return out, nil
+}
+
+// stored gives every stored overlay by principal, and the comments of them all by id.
+func (in *Intake) stored() (map[string]*overlay, map[string]entry, error) {
 	if in.Check == nil {
 		c, err := comments.New()
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		in.Check = c
 	}
 	stored, err := in.read()
-	if err != nil {
-		return nil, err
-	}
 	all := map[string]entry{}
 	for _, o := range stored {
 		for _, e := range o.entries {
@@ -315,6 +335,17 @@ func (in *Intake) Shown(p Page, waits func(note string) bool) (map[string]string
 				all[e.id] = e
 			}
 		}
+	}
+	return stored, all, err
+}
+
+// Shown gives the stored comments as vault files beside the manifest, named as obs names a principal's overlay file:
+// manifest.comments.<principal>.json (R11). Every build and every snapshot of the page gets them. A comment that nobody waits for any
+// more goes out as resolved: waits says it of the text of its note.
+func (in *Intake) Shown(p Page, waits func(note string) bool) (map[string]string, error) {
+	stored, all, err := in.stored()
+	if err != nil {
+		return nil, err
 	}
 	out := map[string]string{}
 	for pr, o := range stored {
@@ -367,13 +398,18 @@ func itemOf(p Page, e entry, comments map[string]entry) string {
 type HubNotes struct {
 	Port    sio.HubPort
 	Session string
+	Path    string // the document that the comments are on; "" for a page of SE
 }
 
 var noteID = regexp.MustCompile(`\bn-[0-9a-f]+\b`)
 
 // Add asks notes/add to keep text as a note.
 func (n HubNotes) Add(text string) (string, error) {
-	ms, err := n.Port.Call("notes/add", &msg.Request{Kind: "notes/add", Args: map[string]any{"text": text}, Actor: "agent", Session: n.Session})
+	args := map[string]any{"text": text}
+	if n.Path != "" {
+		args["path"] = n.Path
+	}
+	ms, err := n.Port.Call("notes/add", &msg.Request{Kind: "notes/add", Args: args, Actor: "agent", Session: n.Session})
 	for _, m := range ms {
 		if a, ok := m.(*msg.Answer); ok {
 			return noteID.FindString(a.Text), err

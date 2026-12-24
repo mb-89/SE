@@ -23,7 +23,9 @@ type Answer struct {
 	Reason string   // why Next is out of date; "" when the reason is not known
 	Then   []string // the steps that read from Next and are not green, in model order: they wait for it
 	Done   bool     // no step is out of date
-	Broken []Fault
+	// Comments says how many comments of a review wait, and on which documents; "" for none.
+	Comments string
+	Broken   []Fault
 	// Flow says that se-flow manages the project. It has the next step, so the text names none of SE: only what is broken.
 	Flow bool
 	// Foreign is the folder of a foreign project (no se.yaml marks it, C13): SE keeps no state there (WQ1.7).
@@ -201,6 +203,9 @@ func (a Answer) Text() string { return strings.Join(append(a.lines(), a.Need.Lin
 
 func (a Answer) lines() []string {
 	var lines []string
+	if a.Comments != "" && a.Foreign == "" {
+		lines = append(lines, a.Comments)
+	}
 	if a.Flow {
 		lines = append(lines, state.FlowNext, state.FlowRole)
 		for _, f := range a.Broken {

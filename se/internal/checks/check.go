@@ -142,6 +142,9 @@ func Check(x sio.IO, args []string) cli.Answer {
 	if changed || all || folder {
 		a = cli.Result(fmt.Sprintf("checked %d files: ", res.Read) + res.summary())
 	}
+	if unread := slices.DeleteFunc(slices.Clone(rules), func(id string) bool { return all || !slices.Contains(graphIDs(), id) }); len(unread) > 0 {
+		a.Result += "\nnot checked here, for it reads the whole project: " + strings.Join(unread, ", ") + "; se check " + strings.Join(unread, " ") + " does"
+	}
 	if all && len(rules) == 0 {
 		fs, err := beside(x)
 		if err != nil {
