@@ -125,7 +125,6 @@ Each of these must say one day that something was not checked.
 | `process/part/sentinel.go Sentinel: x.VCS.Branch` | the call is on no branch of a card | It is the strict side: the rules of the default branch hold. |
 | `process/part/steps.go Steps: f.Read` | the file is gone | The finding on what the output lacks names it. |
 | `process/part/steps.go Steps: p.Read` | the levels are those of before | The next change of the settings tells them again. |
-| `release/merge.go Run: write` | nothing wrong | The error of the run itself is told. |
 | `state/checkpoint.go CommitStep: dropped` | nothing is in doubt | The same question stopped the step before when it had no answer. |
 | `state/checkpoint.go OnDefault: Flow` | nothing wrong | It is refused in any case. Only its words rest on it. |
 | `state/checkpoint.go StepCmd: wstate.TestCommand` | nothing wrong | The run of the tests reads the same command, and refuses. |
@@ -198,7 +197,7 @@ Each of these must say one day that something was not checked.
 | `testsel/mutaterun.go tidy: f.Remove` | nothing wrong | It breaks a copy of the code to find weak tests. It decides nothing. |
 | `testsel/mutaterun.go try: w.disk.Read` | nothing wrong | It breaks a copy of the code to find weak tests. It decides nothing. |
 | `testsel/ossuite.go OSSuite: x.OS.Name` | nothing wrong | The record says no system. |
-| `testsel/rannothing.go files: x.VCS.Files` | nothing wrong | It is the strict side: the project has a test, so the run is no pass. |
+| `testsel/rannothing.go files: inTree` | nothing wrong | It is the strict side: the project has a test, so the run is no pass. |
 | `testsel/results.go keepSeen: ResultsFor` | no result is kept for this tree | The results are written anew. |
 | `testsel/suites.go moduleHash: x.Files.Read` | the module has another file | It is the strict side: the suite is stale. |
 | `testsel/tables.go goFiles: x.Files.List` | the test reads no such table | It is the strict side: the case has no result. |
@@ -208,7 +207,7 @@ Each of these must say one day that something was not checked.
 | `testsel/testsel.go effectiveMode: port.Read` | the default counts | It is the mode of the runs in the background, which decide nothing. |
 | `testsel/testsel.go effectiveMode: x.Hub.Port` | the default counts | It is the mode of the runs in the background, which decide nothing. |
 | `testsel/tools.go hasTests: x.Files.Read` | nothing wrong | It is the strict side: the project has a test of the language. |
-| `testsel/tools.go hasTests: x.VCS.Files` | nothing wrong | It is the strict side: the project has a test of the language. |
+| `testsel/tools.go hasTests: inTree` | nothing wrong | It is the strict side: the project has a test of the language. |
 | `testsel/tools.go jestTests: x.Files.Rel` | nothing wrong | Another way to the same tool or name is taken. |
 | `testsel/tools.go pyTests: x.Files.List` | nothing wrong | Another way to the same tool or name is taken. |
 | `testsel/tools.go runJest: x.Files.Read` | nothing wrong | Another way to the same tool or name is taken. |

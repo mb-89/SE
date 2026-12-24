@@ -209,14 +209,6 @@ func TestFlowDoors(t *testing.T) {
 			p.git("remote", "remove", "origin")
 			push(2, "no remote", "git remote add origin")(t, p)
 		}},
-		{door: "se release-run merges main into release, here only", do: func(t *testing.T, p flowProject) {
-			if a := releaseRun(p.x, nil, cli.Term{}); a.Kind != cli.Done {
-				t.Errorf("%+v", a)
-			}
-			if at := p.at("release"); at != "" {
-				t.Errorf("release is on the remote: %s", at)
-			}
-		}},
 		{door: "se release with a person's yes pushes release, and never main", do: func(t *testing.T, p flowProject) {
 			var out strings.Builder
 			if a := land.Release(p.x, schema(), cli.Term{In: strings.NewReader("y\n"), Out: &out, Err: &out}); a.Kind != cli.Done || !strings.Contains(a.Result, "pushed release") {
@@ -312,7 +304,7 @@ func TestPushWithoutTheFlow(t *testing.T) {
 // No other code of SE sends commits to a remote or moves a branch: a new caller of these calls of Git needs a line in
 // TestFlowDoors, and then a name here. RUNME takes a new version of a tool and never sends one.
 func TestFlowDoorsAreAll(t *testing.T) {
-	calls := regexp.MustCompile(`\.(Push|PushWithLease|FastForward|MergeInto)\(`)
+	calls := regexp.MustCompile(`\.(Push|PushWithLease|FastForward)\(`)
 	var got []string
 	err := filepath.WalkDir("..", func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go") {
@@ -330,7 +322,6 @@ func TestFlowDoorsAreAll(t *testing.T) {
 	want := []string{
 		"gate/doors.go", // the door itself, for the modules that name it
 		"land/dev.go", "land/release.go", "land/tree.go", "land/work.go",
-		"release/merge.go",
 		"release/place.go", // a branch for the files of a release alone: land/publish.go refuses the ones with work
 		"vc/gatepush.go",   // no program calls it (cmd/se/testdata/unreached.yaml)
 		"vc/serve.go",      // vc/write: no program answers it (the same file)

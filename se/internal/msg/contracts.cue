@@ -465,17 +465,6 @@ package msg
 	default:   #Empty // no result: every test counts as not run
 }
 
-#values: "release/status": {
-	type:  "state"
-	holds: "the state of a release run: merged, suite running, what passes and what fails, waiting for the person, shipped"
-	invariant: #State & {kind: "release", values: {
-		phase?:  "merged" | "suite running" | "waiting for the person" | "shipped"
-		passes?: [...#Text]
-		fails?:  [...#Text]
-	}}
-	default: {type: "state", v: 1, kind: "release", values: {}} // no release in work
-}
-
 #values: "work/packages": {
 	type:      "package"
 	many:      "set"
@@ -747,7 +736,7 @@ package msg
 #requests: "release/start": {
 	asks:     "request"
 	answers:  "answer"
-	does:     "merges into the release branch, runs the release suite and every monitor at full strictness, in the background; the result comes as release/status"
+	does:     "runs every check at full strictness, and then asks the person for the release"
 	assume: args: close({})
 	guarantee: #Answer
 }

@@ -9,9 +9,9 @@ pending:
   - card: "MOD2 #2863" # they act on the folder, the chat or the terminal of the caller (cli.Here); a module has none of the three
     commands: [new, push, release, retro]
     packages: [checks, land, learn, learn/notes, learn/retro, process, state, work, work/state]
-  - card: "MOD2 #2863" # and the starts that no person types: the server of the agent's tools, and the merge that se release starts
+  - card: "MOD2 #2863" # and the starts that no person types: the server of the agent's tools
     commands: ["step <id>"]
-    packages: [mcp, release, state]
+    packages: [mcp, state]
   - card: "MOD2 #2863" # the commands that read their words themselves
     commands: [bench, check, findings, fits, mode, pre-push, showcase, state, step, test, trace, update, version]
     packages: [checks, install, land, learn, state, testsel]

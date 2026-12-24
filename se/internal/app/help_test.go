@@ -35,7 +35,7 @@ func TestEveryCommandIsDeclared(t *testing.T) {
 			t.Errorf("se %s reads its words itself, and its module.yaml gives it a request or inputs", c.Name)
 		}
 	}
-	if got := slices.Sorted(maps.Keys(internalStarts())); !slices.Equal(got, []string{"lsp", "mcp", "release-run"}) {
+	if got := slices.Sorted(maps.Keys(internalStarts())); !slices.Equal(got, []string{"lsp", "mcp"}) {
 		t.Errorf("the starts that se -h does not list: %v; a command for a person belongs in a module.yaml", got)
 	}
 }

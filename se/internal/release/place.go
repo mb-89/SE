@@ -16,6 +16,9 @@ import (
 	sio "se/internal/io"
 )
 
+// BranchKey is the setting of the release branch.
+const BranchKey = "release.branch"
+
 // The two kinds of place (CK5.6): a folder, and a branch of a Git remote, such as the one that a website is made from. SE writes only
 // into a place that is empty or holds its mark. All in a place with the mark is SE's, and the folders of a release are made anew there.
 

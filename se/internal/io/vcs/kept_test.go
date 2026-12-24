@@ -232,9 +232,6 @@ func TestSHA256(t *testing.T) {
 	if c, err := big.Head("HEAD"); err != nil || c.ID != id {
 		t.Errorf("head: %+v %v", c, err)
 	}
-	if _, id, err := (big.MergeInto("main", "new", "m", nil)); err != nil {
-		t.Errorf("merge into a new branch: %v %v", id, err)
-	}
 	if err := big.Tag("v1", "one"); err != nil {
 		t.Fatal(err)
 	}

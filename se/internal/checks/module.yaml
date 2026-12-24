@@ -135,7 +135,7 @@ sentinel:
     remedy: copy the file into the repository, or leave it where it is
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
-gone: [24, 112]
+gone: [24, 86, 87, 89, 90, 91, 112]
 errors:
   - id: chk-001
     name: requirement.example
@@ -657,39 +657,9 @@ errors:
     remedy: check that the disk has room and that you may write in the folder .se, then run the command again
     level: error
     fixed: nothing was written, so there is nothing to go on with
-  - id: chk-086
-    name: release.bad-ask
-    description: A part of SE asked for a release in a form that does not work.
-    remedy: run RUNME setup install, so that all parts of SE have one version
-    level: error
-    fixed: the request lacks what SE needs to do it
-  - id: chk-087
-    name: release.running
-    description: A release runs already.
-    remedy: wait until it ends; se status shows it
-    level: error
-    fixed: the command stopped here, and nothing after it ran
   - id: chk-088
     name: release.no-start
     description: The release could not start.
-    remedy: do what the line says, then run se release again
-    level: error
-    fixed: the command stopped here, and nothing after it ran
-  - id: chk-089
-    name: release.bad-status
-    description: SE cannot tell how far the release is.
-    remedy: run se release again
-    level: error
-    fixed: the command stopped here, and nothing after it ran
-  - id: chk-090
-    name: release.newer-status
-    description: A newer SE than yours started the release.
-    remedy: update SE, then run se release again
-    level: error
-    fixed: the command stopped here, and nothing after it ran
-  - id: chk-091
-    name: release.merge-failed
-    description: Git could not join the main branch and the release branch.
     remedy: do what the line says, then run se release again
     level: error
     fixed: the command stopped here, and nothing after it ran
@@ -882,7 +852,6 @@ ports:
   shown: {port: in finding, name: "findings/*"}
   trace: {port: out trace, name: trace/current}
   results: {port: out result, name: results/tests}
-  release: {port: out state, name: release/status}
   items: {port: in item, name: items/changed}
   settings: {port: in settings, name: settings/effective}
   clock: {port: in state, name: clock/minute}
