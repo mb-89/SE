@@ -92,7 +92,13 @@ func (e *Element) sends(a *msg.Action, at Place) *line.Entry {
 		return at.Repo(at.Path(cmpDot(r.Dir)))
 	}
 	made := false
-	ran := line.Read(l, at.Env, func(string) (string, bool) { return "", false }, nil, nil).Ran
+	var ran []line.Ran
+	for _, r := range line.Read(l, at.Env, func(string) (string, bool) { return "", false }, nil, nil).Ran {
+		ran = append(ran, r)
+		if p, ok := r.Creates(); ok {
+			ran = append(ran, p)
+		}
+	}
 	from, each := map[string]bool{}, map[string]bool{} // the folders that something goes out of, and the pushes that differ
 	for _, r := range ran {
 		p, pushes := r.Pushed()
@@ -250,6 +256,9 @@ func given(at Place, list *private.List, r line.Ran, said []line.Said, address s
 			}
 			return nil, unread("the name of the " + s.Name)
 		}
+		if s.Named {
+			texts = append(texts, private.Text{At: "the name of a file", Body: path.Base(p.Texts[0])})
+		}
 		if err := file(inFolder(r.Dir, p.Texts[0]), s.Any, s.Text != ""); err != nil {
 			return nil, err
 		}
@@ -278,7 +287,7 @@ func matched(at Place, dir string, said []line.Said) (out []line.Said) {
 		n := len(out)
 		for _, name := range names {
 			if ok, _ := path.Match(pattern, name); ok && strings.HasPrefix(name, ".") == strings.HasPrefix(pattern, ".") {
-				out = append(out, line.Said{Name: s.Name, File: folder + name, Any: true})
+				out = append(out, line.Said{Name: s.Name, File: folder + name, Any: true, Named: s.Named})
 			}
 		}
 		if len(out) == n {

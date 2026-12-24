@@ -128,11 +128,11 @@ func (r Ran) Makes() bool {
 }
 
 // Said is one text that a command sends: its words, or the file that holds them ("-" for standard input), and the name of the
-// option that gives it. Any says that the file can be of any kind, such as a program: one that is no text holds none. Asks says
-// that the command only asks for something: a part that nobody can read stops it not.
+// option that gives it. Any says that the file can be of any kind, such as a program: one that is no text holds none. Named says that the
+// name of the file goes out too, and Asks that the command only asks for something: a part that nobody can read stops it not.
 type Said struct {
 	Name, Text, File string
-	Any, Asks        bool
+	Any, Named, Asks bool
 }
 
 // ghTexts gives the options of gh that take a text, each with the name of the text, and ghFiles those that take a file with one.
@@ -166,12 +166,58 @@ func assets(args []string) (out []Said) {
 	plain := grammar{short: "nFtR", long: "notes notes-file title target discussion-category notes-start-tag repo"}.read(args).plain
 	for _, w := range plain[min(1, len(plain)):] {
 		file, label, _ := strings.Cut(w, "#")
-		out = append(out, Said{Name: "file", File: file, Any: true})
+		out = append(out, Said{Name: "file", File: file, Any: true, Named: true})
 		if label != "" {
 			out = append(out, Said{Name: "the label of a file", Text: label})
 		}
 	}
 	return out
+}
+
+// gist gives what gh gist create and gh gist edit send, args being the words after gist. An edit names its gist first, then the file
+// that has the new text.
+func gist(args []string) (out []Said) {
+	c := grammar{short: "dfa", long: "desc filename add"}.read(args[1:])
+	if args[0] == "edit" {
+		c.plain = c.plain[min(1, len(c.plain)):]
+	} else if len(c.plain) == 0 {
+		c.plain = []string{"-"}
+	}
+	for _, v := range append(c.values("d", "desc"), c.values("f", "filename")...) {
+		out = append(out, Said{Name: "description or name", Text: v})
+	}
+	for _, f := range append(c.plain, c.values("a", "add")...) {
+		out = append(out, Said{Name: "file", File: f, Named: true})
+	}
+	return out
+}
+
+// Creates gives the push of a gh repo create that sends what stands in the folder: the new repository has nothing yet, so the whole
+// history goes. false: it sends none.
+func (r Ran) Creates() (Ran, bool) {
+	args := ghCommand(r.Args)
+	if shell.Program(args[0]) != "gh" || len(args) < 3 || args[1] != "repo" || args[2] != "create" {
+		return Ran{}, false
+	}
+	c := grammar{short: "dhlgprst", long: "description homepage license gitignore template remote source team"}.read(args[3:])
+	if !c.has("push") || !slices.Contains([]string{"", "true"}, c.last("push")) {
+		return Ran{}, false
+	}
+	host := cmp.Or(r.Host, "github.com")
+	name := "new"
+	if len(c.plain) > 0 && isKnown(c.plain[0]) {
+		if name = c.plain[0]; ghHost.MatchString(name) {
+			host = ghHost.FindStringSubmatch(name)[1]
+		}
+	}
+	from := cmp.Or(c.last("s", "source"), ".")
+	push := Ran{Args: []string{"git", "push", "https://" + host + "/" + name, "HEAD"}, Dir: r.Dir, Astray: r.Astray}
+	if !isKnown(from) || r.Astray && !isAbs(from) {
+		push.Dir, push.Astray = unknownDir, true
+	} else {
+		push.Dir, push.Astray = join(r.Dir, from), false
+	}
+	return push, true
 }
 
 // posted gives the texts that a curl or a wget sends to the API of GitHub, and the host. false: it goes elsewhere, or sends none.
@@ -263,13 +309,16 @@ func (r Ran) Says() (host string, texts []Said, ok bool) {
 	if release && oneOf("create upload", args[2]) {
 		texts = assets(args[3:])
 	}
+	if args[1] == "gist" {
+		return cmp.Or(host, "github.com"), gist(args[2:]), true
+	}
+	if args[1] == "repo" && args[2] == "create" { // the remote of the folder is another one
+		host = cmp.Or(host, "github.com")
+	}
 	method, query := "", ""
 	for i := 2; i < len(args); i++ {
 		name, v, eq := strings.Cut(args[i], "=")
 		if !strings.HasPrefix(name, "-") {
-			if args[1] == "gist" && i > 2 { // each word is a file that it sends
-				texts = append(texts, Said{Name: "file", File: args[i]})
-			}
 			continue
 		}
 		if len(name) > 2 && name[1] != '-' { // -fbody=x, -Rowner/repo

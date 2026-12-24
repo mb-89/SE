@@ -244,6 +244,45 @@ func TestEachWayOfATextIsRead(t *testing.T) {
 	}
 }
 
+// F54.d: a gh repo create that pushes sends the whole history, so it is read as a push is. One that sends nothing goes on.
+func TestANewRepositoryOnGitHubGetsNoPrivateHistory(t *testing.T) {
+	for _, address := range []string{public, "git@git.example.org:o/r.git"} { // where the folder pushes to today says nothing of the new place
+		x, _, _ := sending(t, address, false)
+		for _, line := range []string{"gh repo create o/x --public --source . --push", "gh repo create o/x --private --source=/w/proj --push", "gh repo new o/x -s . --push --remote up", "cd notes && gh repo create x --push -s .."} {
+			refusedSend(t, line, call(t, x, line), "github.com", "README.md line 1")
+		}
+		refusedSend(t, "a folder that nobody can read", call(t, x, `gh repo create o/x --push --source "$D"`), "cannot follow")
+		refusedSend(t, "a commit first", call(t, x, "git commit -qam more && gh repo create o/x --push --source ."), "second call")
+		for _, line := range []string{"gh repo create o/x --public", "gh repo create o/x --public --source .", "gh repo create o/x --source . --push=false", "gh repo view o/x", "gh repo create git.example.org/o/x --source . --push"} {
+			if a := call(t, x, line); a.Kind != cli.Done {
+				t.Errorf("%s: %+v", line, a)
+			}
+		}
+	}
+}
+
+// F54.d: the name of a file of a release or a gist goes out with it, and no refusal says a private name. The ID of a gist and the name
+// that -f gives are no files here.
+func TestNamesOfFilesAndGists(t *testing.T) {
+	x, tree, _ := sending(t, public, false)
+	for p, s := range map[string]string{"dist/Jane Roe.txt": "fine\n", "dist/of Jane Roe.md": "by Jane Roe\n", "bin/Jane Roe": "\x7fELF\x00", "a/Jane Roe/fine.md": "fine\n", "x.md": "fine\n", "body.md": "by Jane Roe\n"} {
+		_ = tree.Seed(p, []byte(s))
+	}
+	for _, line := range []string{"gh release upload v1 'dist/Jane Roe.txt'", "gh release create v1 dist/*.txt", "gh release upload v1 'bin/Jane Roe'", "gh gist create 'dist/Jane Roe.txt'", "gh gist edit 5f0a -a 'dist/Jane Roe.txt'"} {
+		refusedSend(t, line, call(t, x, line), "the name of a file column 1")
+	}
+	for _, line := range []string{"gh release upload v1 'dist/of Jane Roe.md'", "gh issue comment 7 --body-file 'dist/of Jane Roe.md'", "gh issue comment 7 --body-file 'no Jane Roe.md'", "gh gist create body.md",
+		"gh gist edit 5f0a -f a.md body.md", "gh gist edit 5f0a --add body.md", "gh gist create -f a.md - < body.md", "cat body.md | gh gist create", "gh gist create -d 'of Jane Roe' x.md", "gh gist create -f 'Jane Roe.md' - < x.md"} {
+		refusedSend(t, line, call(t, x, line))
+	}
+	for _, line := range []string{"gh gist edit 5f0a -f a.md x.md", "gh gist create -f a.md - < x.md", "echo fine | gh gist create -f a.md -", "gh gist edit 5f0a -f a.md", "gh gist create x.md -p", "gh gist edit 5f0a --add x.md",
+		"gh gist view 5f0a", "gh gist list", "gh release upload v1 'a/Jane Roe/fine.md'"} { // of a path only the name goes out
+		if a := call(t, x, line); a.Kind != cli.Done {
+			t.Errorf("%s: %+v", line, a)
+		}
+	}
+}
+
 // F54.d: a clean text goes as it is, a host of the person's own gets each text, and the log keeps no text of a tool.
 func TestCreateSendsAsGiven(t *testing.T) {
 	x, tree, _ := sending(t, public, true)
