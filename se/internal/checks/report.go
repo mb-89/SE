@@ -5,11 +5,12 @@ import (
 	"fmt"
 	"maps"
 	"path"
+	"slices"
+	"strings"
+
 	"se/internal/checks/finds"
 	"se/internal/checks/looks"
 	"se/internal/checks/say"
-	"slices"
-	"strings"
 )
 
 // The answer of a check with more findings than a reader takes in: a count for each rule in place of a list. A project that

@@ -6,6 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"slices"
+	"strings"
+
 	"se/internal/api"
 	"se/internal/cli"
 	"se/internal/errid"
@@ -14,11 +17,9 @@ import (
 	"se/internal/resolve"
 	"se/internal/sentinel/sentinelname"
 	"se/internal/state"
-	"slices"
-	"strings"
 )
 
-// owner is the element of the checks in the old element list (files.Default, settings).
+// Owner is the element of the checks in the old element list (files.Default, settings).
 const Owner = sentinelname.ModuleName
 
 // Instance is the element instance of the checks in the wiring: the one writer of findings/sentinel.
@@ -48,13 +49,13 @@ func call[A any](do func(x sio.IO, a A) (any, error)) func(x sio.IO, args json.R
 	}
 }
 
-// severities are the severities of a finding (F10), the most severe first.
+// Severities are the severities of a finding (F10), the most severe first.
 func Severities() []string { return []string{"critical", "error", "warning", "info"} }
 
 // Finding is one finding (C05). Severity is info, warning, error or critical (F10).
 type Finding = api.Finding
 
-// lockOf gives the name of the lock that makes the writes of the set name one at a time, also across processes: each is
+// LockOf gives the name of the lock that makes the writes of the set name one at a time, also across processes: each is
 // a read, a merge and a write. SE's own faults have a lock of their own: they do not wait for a check of the whole
 // tree. The files module keeps the locks in the system temp folder; it writes no file here.
 func LockOf(name string) string {
@@ -64,7 +65,7 @@ func LockOf(name string) string {
 	return ".se/findings"
 }
 
-// portOf gives the port of the checks on the hub of x; nil when x has no hub (a test that keeps no findings).
+// PortOf gives the port of the checks on the hub of x; nil when x has no hub (a test that keeps no findings).
 func PortOf(x sio.IO) (sio.HubPort, error) {
 	if x.Hub == nil {
 		return nil, nil
@@ -249,7 +250,7 @@ func Split(x sio.IO, fs []Finding) (in []Finding, off []string) {
 // faults, which each command writes, say nothing about the tree.
 func Open(x sio.IO) (OpenFindings, error) { return OpenAt(x, "") }
 
-// checked says whether the open findings are known (OpenFindings.Known). It reads no finding.
+// Checked says whether the open findings are known (OpenFindings.Known). It reads no finding.
 func Checked(x sio.IO) (bool, error) {
 	p, err := PortOf(x)
 	if p == nil || err != nil {
@@ -262,7 +263,7 @@ func Checked(x sio.IO) (bool, error) {
 // known says whether the set v is known: a run over the whole tree wrote it. One checked file does not make it known.
 func known(v sio.Value) bool { return v.Provided || !v.Unknown }
 
-// openAt is Open for a reader that needs less: with a rule, it reads the set of that rule only; with paths, the
+// OpenAt is Open for a reader that needs less: with a rule, it reads the set of that rule only; with paths, the
 // findings of these paths only.
 func OpenAt(x sio.IO, rule string, ps ...string) (OpenFindings, error) {
 	out := OpenFindings{Findings: []Finding{}}
@@ -358,7 +359,7 @@ func Worst(x sio.IO) ([]Finding, error) {
 	return out, nil
 }
 
-// remedyOf gives the remedy of a refusal of the hub.
+// RemedyOf gives the remedy of a refusal of the hub.
 func RemedyOf(err error) string {
 	var r *msg.Refusal
 	if errors.As(err, &r) && r.Remedy != "" {
@@ -367,7 +368,7 @@ func RemedyOf(err error) string {
 	return "run the command again; if it fails again, check that the hub runs"
 }
 
-// keepAll puts the findings of each entry of ks in place of the entry's earlier ones, with one change per set. whole is
+// KeepAll puts the findings of each entry of ks in place of the entry's earlier ones, with one change per set. whole is
 // that of flush.
 func KeepAll(x sio.IO, ks []KeptFile, whole bool) error {
 	var ps []string
@@ -395,14 +396,14 @@ func KeepAll(x sio.IO, ks []KeptFile, whole bool) error {
 	return nil
 }
 
-// keptFile is one keep of the run: the findings of path p by the rules ids (nil: every rule).
+// KeptFile is one keep of the run: the findings of path p by the rules ids (nil: every rule).
 type KeptFile struct {
 	Path   string
 	IDs    []string
 	Shaped []msg.Finding
 }
 
-// levels gives the default level of each rule, by its ID: each entry of the register that is not fixed (ER1.7). No rule is
+// Levels gives the default level of each rule, by its ID: each entry of the register that is not fixed (ER1.7). No rule is
 // locked (C04): each has rule.<id>.level, for the person. A person's level replaces the reporter's severity.
 func Levels() map[string]string {
 	out := map[string]string{}
@@ -412,7 +413,7 @@ func Levels() map[string]string {
 	return out
 }
 
-// level gives the severity of the rule id in force (C04), and false when the rule is off. reported is the
+// Level gives the severity of the rule id in force (C04), and false when the rule is off. reported is the
 // severity its reporter gave, which stands unless the person set the rule's level; "" takes the level in force.
 func Level(in state.Layers, id, reported string) (string, bool) {
 	v, _ := in.Get(api.LevelKey(id))
@@ -449,7 +450,7 @@ func LevelsOf(x sio.IO) func(rule, given string) (string, bool) {
 	return func(rule, given string) (string, bool) { return api.LevelOf(v, rule, given) }
 }
 
-// atLevel gives those of fs whose rule is on, at the level in force in in.
+// AtLevel gives those of fs whose rule is on, at the level in force in in.
 func AtLevel(in state.Layers, fs []Finding) []Finding {
 	out := []Finding{}
 	for _, f := range fs {
@@ -463,7 +464,7 @@ func AtLevel(in state.Layers, fs []Finding) []Finding {
 	return out
 }
 
-// graphChanges gives what to keep and to close so that the rules ids have the findings now and no other: a closed one for
+// GraphChanges gives what to keep and to close so that the rules ids have the findings now and no other: a closed one for
 // each file with an old or a new finding of a rule, then now.
 func GraphChanges(x sio.IO, ids []string, now []Finding) ([]Finding, error) {
 	o, err := OpenAt(x, ids[0]) // the rules of the graph share one set
@@ -512,5 +513,5 @@ func Renew(x sio.IO, ids []string, now []Finding) error {
 // out, with the reason. The status counts them (tally.Part).
 const TreePath = "the whole tree"
 
-// lookRule is the rule of an open look.
+// LookRule is the rule of an open look.
 const LookRule = string(errid.TraceLook)

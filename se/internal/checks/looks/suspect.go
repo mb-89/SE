@@ -44,7 +44,7 @@ type ReqVerdict struct {
 	again []string // of a state "not run": what se test takes
 }
 
-// verdicts gives each requirement with its tests: each listed one, and each other item that a test names. A suspect has
+// Verdicts gives each requirement with its tests: each listed one, and each other item that a test names. A suspect has
 // an open look at a test of it.
 func Verdicts(g *trace.Graph, open []Look) (out []ReqVerdict, tests [][]trace.Node) {
 	for i, n := range g.Nodes {
@@ -249,7 +249,7 @@ func headOf(vs []ReqVerdict) string {
 	return fmt.Sprintf("NOT fine: %d of %d %s (%s)", len(vs)-count[StateFine], len(vs), word, strings.Join(parts, ", "))
 }
 
-// traceCheck is `se check --trace [<id>...]`: what is open now. First the open looks in the order of work, then what each
+// TraceCheck is `se check --trace [<id>...]`: what is open now. First the open looks in the order of work, then what each
 // requirement of the project, or each named one, stands at, the worst first.
 func TraceCheck(x sio.IO, args []string) cli.Answer {
 	const usage = `se check --trace [<id>...]`

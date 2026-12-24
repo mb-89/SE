@@ -40,7 +40,7 @@ func (e *Element) acts(a *msg.Action, at Place) []line.Entry {
 		default:
 			add(record, "the message of the commit has a record of SE: "+ref, "")
 		}
-	case "files": // the hook has looked at the files that the commit takes (checks.CommitTakes)
+	case "files": // the hook has looked at the files that the commit takes (takes.CommitTakes)
 		if len(a.Args) == 4 {
 			add(ref, a.Args[2], a.Args[3])
 		}

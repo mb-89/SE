@@ -36,7 +36,7 @@ var (
 // IsTest says whether the code file p holds tests, by its name or its folder.
 func IsTest(p string) bool { return IsCode(p) && (testPath.MatchString(p) || namedEnd.MatchString(p)) }
 
-// testAt gives the reading of a test's first line for the language of p: the indent and the name; nil for a language
+// TestAt gives the reading of a test's first line for the language of p: the indent and the name; nil for a language
 // whose tests SE cannot tell apart.
 func TestAt(p string) *regexp.Regexp {
 	switch path.Ext(p) {
@@ -226,7 +226,7 @@ func solid(lines []string) string {
 	return strings.Join(out, "\n")
 }
 
-// ran says whether the result of the test id belongs to t: its id, a case of it (pytest: "[...]"), or a name of Jest,
+// Ran says whether the result of the test id belongs to t: its id, a case of it (pytest: "[...]"), or a name of Jest,
 // which puts the names of the describe blocks before it and fills the marks of a table test.
 func (t Node) Ran(id string) bool {
 	if id == t.ID || strings.HasPrefix(id, t.ID+"[") {

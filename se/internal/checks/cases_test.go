@@ -1,11 +1,12 @@
 package checks
 
 import (
-	"se/internal/checks/looks"
-	"se/internal/checks/trace"
 	"slices"
 	"strings"
 	"testing"
+
+	"se/internal/checks/looks"
+	"se/internal/checks/trace"
 )
 
 // The cases that a project keeps as YAML are tests of what they serve.

@@ -33,7 +33,7 @@ func graphRules() []graphRule {
 	return []graphRule{{TestRule, testsWithoutRequirement}, {ServedRule, Unserved}, {clippedRule, LinksIntoBacklog}}
 }
 
-// graphIDs are the IDs of the rules of the graph.
+// GraphIDs are the IDs of the rules of the graph.
 func GraphIDs() []string {
 	var out []string
 	for _, r := range graphRules() {
@@ -42,7 +42,7 @@ func GraphIDs() []string {
 	return out
 }
 
-// judged gives the findings of every rule of the graph.
+// Judged gives the findings of every rule of the graph.
 func (g *Graph) Judged() []api.Finding {
 	out := []api.Finding{}
 	for _, r := range graphRules() {
@@ -72,7 +72,7 @@ func perFile(nodes []Node, find func(ns []Node) api.Finding) []api.Finding {
 	return out
 }
 
-// linksIntoBacklog is trace.clipped: each link from the work to what is in the backlog. A link out of the backlog is no
+// LinksIntoBacklog is trace.clipped: each link from the work to what is in the backlog. A link out of the backlog is no
 // matter: the graph does not hold what makes it.
 func LinksIntoBacklog(g *Graph) []api.Finding {
 	if len(g.Clipped) == 0 {
@@ -139,7 +139,7 @@ func testsWithoutRequirement(g *Graph) []api.Finding {
 	})
 }
 
-// unserved is trace.unserved: the requirements that no design, no code and no test names. While the project has none that
+// Unserved is trace.unserved: the requirements that no design, no code and no test names. While the project has none that
 // is served, it says nothing: the requirements come before the design.
 func Unserved(g *Graph) []api.Finding {
 	var open []Node

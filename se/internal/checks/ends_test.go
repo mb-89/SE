@@ -2,10 +2,11 @@ package checks
 
 import (
 	"maps"
-	"se/internal/checks/finds"
 	"slices"
 	"strings"
 	"testing"
+
+	"se/internal/checks/finds"
 )
 
 // remedyTurn is one turn of who follows SE: the words of the remedy that it goes by, and the files as it then writes them.

@@ -2,6 +2,9 @@ package looks
 
 import (
 	"maps"
+	"slices"
+	"time"
+
 	"se/internal/checks/finds"
 	"se/internal/checks/trace"
 	"se/internal/cli"
@@ -9,8 +12,6 @@ import (
 	sio "se/internal/io"
 	"se/internal/items"
 	"se/internal/msg"
-	"slices"
-	"time"
 )
 
 // Reply is what the owner of the findings answers about the trace alone.
@@ -33,7 +34,7 @@ const TraceName = "trace/current"
 // disk some seconds.
 const stillFor = 20 * time.Second
 
-// askOwner asks the owner until it checked every file that the answer needs. Only the first ask takes in what changed: else
+// AskOwner asks the owner until it checked every file that the answer needs. Only the first ask takes in what changed: else
 // an index that follows no file would make each changed file due again at each ask, and on a slow disk there would be no end.
 // ok is false for an owner that comes no further: the caller then checks the files itself.
 func AskOwner[R interface{ due() int }](x sio.IO, chat string, args map[string]any) (res R, ok bool) {
@@ -90,7 +91,7 @@ func Begun(x sio.IO) (begun bool, why string) {
 	}
 }
 
-// publishTrace writes the trace on the hub: what each node rests on, the open looks as its suspects, as its orphans
+// PublishTrace writes the trace on the hub: what each node rests on, the open looks as its suspects, as its orphans
 // what nothing needs any more, and as bare the files that trace to nothing, as their open findings say. The status counts them (S).
 func PublishTrace(x sio.IO, g *trace.Graph, open []Look) error {
 	p, err := finds.PortOf(x)
@@ -110,7 +111,7 @@ func PublishTrace(x sio.IO, g *trace.Graph, open []Look) error {
 	return p.Write(TraceName, tr)
 }
 
-// traceOf gives the trace as it stands on the hub: what each node rests on, the open looks as its suspects, and what nothing
+// TraceOf gives the trace as it stands on the hub: what each node rests on, the open looks as its suspects, and what nothing
 // needs any more as its orphans.
 func TraceOf(g *trace.Graph, open []Look) *msg.Trace {
 	tr := &msg.Trace{Type: "trace", V: msg.Version("trace"), Links: map[string][]string{}, Orphans: []string{},
@@ -129,5 +130,5 @@ func TraceOf(g *trace.Graph, open []Look) *msg.Trace {
 	return tr
 }
 
-// codePath is the path of the one finding for all code of a project with no item.
+// CodePath is the path of the one finding for all code of a project with no item.
 const CodePath = "the code"

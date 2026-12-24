@@ -2,22 +2,22 @@ package checks
 
 import (
 	"errors"
-	"se/internal/checks/finds"
-	"se/internal/resolve"
-	"se/internal/testkit/hubkit"
-	"se/internal/testkit/itemindex"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"se/internal/checks/finds"
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
+	"se/internal/resolve"
+	"se/internal/testkit/hubkit"
+	"se/internal/testkit/itemindex"
 )
 
 // The suite of CK1.5: the open findings live in the hub value findings/sentinel, not in a file. It runs on the

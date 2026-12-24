@@ -3,6 +3,9 @@ package looks
 import (
 	"cmp"
 	"errors"
+	"slices"
+	"strings"
+
 	"se/internal/atonce"
 	"se/internal/checks/finds"
 	"se/internal/checks/say"
@@ -16,11 +19,9 @@ import (
 	"se/internal/state"
 	"se/internal/vc"
 	wstate "se/internal/work/state"
-	"slices"
-	"strings"
 )
 
-// trail is what a run read of a project: its files, its process, and what the item index said of the IDs that they name. The graph of the
+// Trail is what a run read of a project: its files, its process, and what the item index said of the IDs that they name. The graph of the
 // trace and the open looks come from it.
 type Trail struct {
 	X       sio.IO
@@ -38,7 +39,7 @@ type Trail struct {
 	*Ground
 }
 
-// ground is what the trail needs of the project as a whole, each part read at its first use.
+// Ground is what the trail needs of the project as a whole, each part read at its first use.
 type Ground struct {
 	mode  string // state.Mode; "" while nobody asked
 	chat  string // the chat of in
@@ -48,7 +49,7 @@ type Ground struct {
 	read  bool               // model is read
 }
 
-// newTrail gives a trail on x.
+// NewTrail gives a trail on x.
 func NewTrail(x sio.IO) *Trail { return TrailOn(x, &Ground{}) }
 
 func TrailOn(x sio.IO, g *Ground) *Trail {
@@ -63,7 +64,7 @@ type Missed struct {
 	Rules []string
 }
 
-// rests is what the findings of one file rest on, besides its own bytes and the project: a change of it alters them.
+// Rests is what the findings of one file rest on, besides its own bytes and the project: a change of it alters them.
 type Rests struct {
 	IDs   []string // the IDs that the index was asked for
 	Kinds []string // the letters of the IDs that no item has
@@ -73,7 +74,7 @@ type Rests struct {
 	None  bool     // whether the project holds any item
 	Uses  bool     // the contract uses that the code serves
 	Git   bool     // the history: the first commit of a file, or whether a file differs from HEAD
-	// doors is the folder of the package whose doors its errors use; "" for none
+	// Doors is the folder of the package whose doors its errors use; "" for none
 	Doors string
 }
 
@@ -85,7 +86,7 @@ func (t *Trail) IsSE() bool {
 	return t.mode == "SE"
 }
 
-// layers gives the settings in force in the chat.
+// Layers gives the settings in force in the chat.
 func (t *Trail) Layers(chat string) state.Layers {
 	if t.in == nil || t.chat != chat {
 		in := state.Read(t.X, finds.Settings(), chat)
@@ -94,7 +95,7 @@ func (t *Trail) Layers(chat string) state.Layers {
 	return *t.in
 }
 
-// steps gives the steps of the process model.
+// Steps gives the steps of the process model.
 func (t *Trail) Steps() []state.Step {
 	if !t.Ground.read {
 		t.Ground.read = true
@@ -111,7 +112,7 @@ func (t *Trail) Steps() []state.Step {
 	return t.model
 }
 
-// needs gives the places where the process of the project keeps the requirements; none outside an SE project, which has no
+// Needs gives the places where the process of the project keeps the requirements; none outside an SE project, which has no
 // process.
 func (t *Trail) Needs() []string {
 	if !t.IsSE() {
@@ -120,7 +121,7 @@ func (t *Trail) Needs() []string {
 	return wstate.Needs(t.Outputs())
 }
 
-// outputs gives what the outputs of the steps must hold.
+// Outputs gives what the outputs of the steps must hold.
 func (t *Trail) Outputs() []msg.Hold {
 	var holds []msg.Hold
 	for _, s := range t.Steps() {
@@ -129,7 +130,7 @@ func (t *Trail) Outputs() []msg.Hold {
 	return holds
 }
 
-// miss notes that rule did not check, for err: a missing input is told with the answer of the run, any other error
+// Miss notes that rule did not check, for err: a missing input is told with the answer of the run, any other error
 // stops the run. A nil error is no miss.
 func (t *Trail) Miss(rule string, err error) {
 	var n sio.NotChecked
@@ -156,7 +157,7 @@ func Leave(ms []Missed, n sio.NotChecked, rules ...string) []Missed {
 	return ms
 }
 
-// read gives the bytes of p: from the run when it read them, else from the files port.
+// Read gives the bytes of p: from the run when it read them, else from the files port.
 func (t *Trail) Read(p string) ([]byte, error) {
 	if b, ok := t.Texts[p]; ok {
 		return b, nil
@@ -167,7 +168,7 @@ func (t *Trail) Read(p string) ([]byte, error) {
 // batch is the most IDs of one ask: the answer stays far under the largest message of the hub.
 const batch = 5000
 
-// look asks the index for the IDs that it was not asked for yet.
+// Look asks the index for the IDs that it was not asked for yet.
 func (t *Trail) Look(ids []string) {
 	var ask []string
 	for _, id := range ids {
@@ -197,7 +198,7 @@ func (t *Trail) Look(ids []string) {
 	}
 }
 
-// noIndex is the missing input of a rule that asked the item index and got err.
+// NoIndex is the missing input of a rule that asked the item index and got err.
 func (t *Trail) NoIndex(err error) error {
 	if !t.IsSE() { // no program keeps an index there: to run it again gives the same
 		return sio.NotChecked{Input: "the item index of an SE project", Remedy: state.NewRemedy(t.X.VCS)}
@@ -210,7 +211,7 @@ func (t *Trail) NoIndex(err error) error {
 	return sio.NotChecked{Input: "the item index (" + cause + ")", Remedy: finds.RemedyOf(err), Later: true}
 }
 
-// tree gives the paths of the project's files, read once per run.
+// Tree gives the paths of the project's files, read once per run.
 func (t *Trail) Tree() []string {
 	if t.Listed == nil {
 		ps, err := worktree.Tree(t.X.VCS)
@@ -232,19 +233,19 @@ func (t *Trail) since(base string) ([]string, error) {
 	return ps, err
 }
 
-// shaped says whether a document of the process traces the code file p (wstate.Traced), and where it can be named.
+// Shaped says whether a document of the process traces the code file p (wstate.Traced), and where it can be named.
 func (t *Trail) Shaped(p string, b []byte) (doc string, ok bool) {
 	return wstate.Traced(t.Outputs(), p, string(b), t.Document)
 }
 
-// document gives the text of a document that the findings of the file in work rest on; "" for one that is not there.
+// Document gives the text of a document that the findings of the file in work rest on; "" for one that is not there.
 func (t *Trail) Document(p string) string {
 	t.Rests.Links = append(t.Rests.Links, p)
 	text, _ := t.Read(p)
 	return string(text)
 }
 
-// gone gives those of ids that name an item that is not there: they have the form of an ID, the index knows no such item,
+// Gone gives those of ids that name an item that is not there: they have the form of an ID, the index knows no such item,
 // and no document of the process defines it. A part of an item without parts is the item (R1.a). With no index nothing is
 // gone.
 func (t *Trail) Gone(ids []string) []string {
@@ -273,7 +274,7 @@ func (t *Trail) Gone(ids []string) []string {
 	})
 }
 
-// marks notes in the nodes ns of the file p which of the things that they name are gone. Code that a document of the
+// Marks notes in the nodes ns of the file p which of the things that they name are gone. Code that a document of the
 // process names is needed, whatever its own line says.
 func (t *Trail) Marks(p string, b []byte, ns []trace.Node) {
 	for i, n := range ns {
@@ -290,7 +291,7 @@ func (t *Trail) Marks(p string, b []byte, ns []trace.Node) {
 	}
 }
 
-// lookFor asks the index at once for what the nodes of the files name, so that marks asks it nothing.
+// LookFor asks the index at once for what the nodes of the files name, so that marks asks it nothing.
 func (t *Trail) LookFor(of map[string][]trace.Node) {
 	var ids []string
 	for _, ns := range of {
@@ -303,7 +304,7 @@ func (t *Trail) LookFor(of map[string][]trace.Node) {
 	t.Look(append(trace.TraceIDs(ids), trace.WholeIDs(ids)...))
 }
 
-// graph gives the trace of the project from the owner of the findings, which has read each file. While none answers, or its
+// Graph gives the trace of the project from the owner of the findings, which has read each file. While none answers, or its
 // first check of the tree still runs, this process reads the files: that is quicker than the check.
 func (t *Trail) Graph() *trace.Graph {
 	if t.X.Hub != nil {

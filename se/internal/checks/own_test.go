@@ -6,11 +6,12 @@ import (
 	"os"
 	"path"
 	"regexp"
-	"se/internal/checks/looks"
-	"se/internal/checks/trace"
 	"slices"
 	"strings"
 	"testing"
+
+	"se/internal/checks/looks"
+	"se/internal/checks/trace"
 )
 
 // SE is an SE project like any other: its own trace, and nothing in its code that asks whether the project is SE.

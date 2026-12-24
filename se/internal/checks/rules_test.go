@@ -3,14 +3,14 @@ package checks
 import (
 	"encoding/json"
 	"reflect"
-	"se/internal/checks/finds"
-	"se/internal/checks/trace"
-	"se/internal/errid"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"se/internal/checks/finds"
+	"se/internal/checks/trace"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"

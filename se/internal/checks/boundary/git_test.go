@@ -3,12 +3,12 @@ package boundary
 import (
 	"os"
 	"path/filepath"
-	"se/internal/msg/kit"
 	"strings"
 	"testing"
 	"testing/fstest"
 
 	"se/internal/msg"
+	"se/internal/msg/kit"
 )
 
 // module gives the folder of se's go.mod.

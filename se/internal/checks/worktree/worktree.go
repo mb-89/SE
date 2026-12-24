@@ -3,13 +3,14 @@ package worktree
 import (
 	"errors"
 	"regexp"
-	"se/internal/api"
-	sio "se/internal/io"
-	"se/internal/io/vcs/gitwords"
 	"slices"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
+
+	"se/internal/api"
+	sio "se/internal/io"
+	"se/internal/io/vcs/gitwords"
 )
 
 const (
@@ -17,7 +18,7 @@ const (
 	modulesFormat = "modules/1"
 )
 
-// manifestName is the file name of an element's manifest (manifest/1).
+// ManifestName is the file name of an element's manifest (manifest/1).
 const ManifestName = "module.yaml"
 
 // SuitesPath is the file of the passes of the I/O modules' suites, which chk-036 rests on.
@@ -37,7 +38,7 @@ func Tree(g sio.VersionControl) ([]string, error) {
 	return slices.Compact(slices.Sorted(slices.Values(append(committed, changed...)))), nil
 }
 
-// sinceHead gives the files changed since HEAD. In a repository with no commit yet, first is true and they are every
+// SinceHead gives the files changed since HEAD. In a repository with no commit yet, first is true and they are every
 // file Git would track. A folder with no repository gives sio.NotChecked.
 func SinceHead(g sio.VersionControl) (changed []string, first bool, err error) {
 	changed, err = g.Changed("HEAD")
@@ -56,13 +57,13 @@ func SinceHead(g sio.VersionControl) (changed []string, first bool, err error) {
 	return changed, first, err
 }
 
-// exists says whether the file p is there.
+// Exists says whether the file p is there.
 func Exists(f sio.Files, p string) bool {
 	_, err := f.Read(p)
 	return !errors.Is(err, sio.ErrNotFound)
 }
 
-// isDir says whether the folder p holds files.
+// IsDir says whether the folder p holds files.
 func IsDir(f sio.Files, p string) bool {
 	names, err := f.List(p)
 	return err == nil && len(names) > 0
@@ -102,7 +103,7 @@ func Modules(f sio.Files) ([]Module, error) {
 	return file.Module, nil
 }
 
-// otherModules says whether b is the modules.yaml of another tool: it reads, and has neither key of SE's list.
+// OtherModules says whether b is the modules.yaml of another tool: it reads, and has neither key of SE's list.
 func OtherModules(b []byte) bool {
 	var top any
 	err := yaml.Unmarshal(b, &top)

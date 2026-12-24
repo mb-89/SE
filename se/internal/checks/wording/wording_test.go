@@ -1,12 +1,13 @@
 package wording
 
 import (
-	"se/internal/checks/finds"
-	"se/internal/errid"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
+
+	"se/internal/checks/finds"
+	"se/internal/errid"
 )
 
 // tooLong is a sentence of 26 words; the 25 words after its first word are a sentence SE's rule allows.

@@ -3,13 +3,14 @@ package trace
 import (
 	"cmp"
 	"fmt"
-	"se/internal/checks/say"
-	"se/internal/resolve/spelling"
 	"slices"
 	"strings"
+
+	"se/internal/checks/say"
+	"se/internal/resolve/spelling"
 )
 
-// named gives the node that a person means: by its ID, by its path, or by the name of a test, and the letter of the facet
+// Named gives the node that a person means: by its ID, by its path, or by the name of a test, and the letter of the facet
 // where the ID is one (F31.a). near are the IDs that are close when there is none.
 func (g *Graph) Named(id string) (i int, part string, near []string) {
 	if i, part, ok := g.Find(id); ok {
@@ -31,7 +32,7 @@ func (g *Graph) Named(id string) (i int, part string, near []string) {
 	return -1, "", spelling.Closest(id, all)
 }
 
-// told is the answer about the node i, or about its facet part: what names another facet of it does not hang on this one, and
+// Told is the answer about the node i, or about its facet part: what names another facet of it does not hang on this one, and
 // what only another facet names is nothing that this one rests on.
 func (g *Graph) Told(i int, part string) string {
 	n := g.Nodes[i]
@@ -107,10 +108,10 @@ func (g *Graph) row(i int) string {
 	return fmt.Sprintf("  %-11s %s", KindName(g.Nodes[i].Kind), g.Nodes[i].label())
 }
 
-// shownRows is the number of nodes of one step of the work that se trace tells with their reason; it names the others.
+// ShownRows is the number of nodes of one step of the work that se trace tells with their reason; it names the others.
 const ShownRows = 8
 
-// shorts names the nodes, the first 30 of them.
+// Shorts names the nodes, the first 30 of them.
 func (g *Graph) Shorts(is []int) string {
 	var names []string
 	for _, i := range is {

@@ -1,12 +1,13 @@
 package trace
 
 import (
-	"se/internal/checks/finds"
-	"se/internal/items"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
+
+	"se/internal/checks/finds"
+	"se/internal/items"
 )
 
 // graphOf gives the graph of the files.

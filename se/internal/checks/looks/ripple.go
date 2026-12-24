@@ -90,7 +90,7 @@ type past struct {
 	words   func() ([]sio.Commit, error) // what somebody said of the looks since the base
 }
 
-// lastPush gives the commit up to which everything is settled: the newest commit of the work that the dev branch has, at
+// LastPush gives the commit up to which everything is settled: the newest commit of the work that the dev branch has, at
 // the remote or, without one, here. On the dev branch itself with no remote it is the last merge of se push, else the commit
 // of se new. Where the project was no SE project there, it is the commit from which SE looks (looksFrom). "" with no commit. A
 // remote with no dev branch yet got no push: the dev branch here counts then, and not the merge that se push is about to send. doubt says
@@ -153,7 +153,7 @@ func LastPush(x sio.IO) (id string, doubt, err error) {
 	return id, doubt, err
 }
 
-// lineFile keeps on this machine the commit at which SE first looked, for a project that SE did not make and that no push settled.
+// LineFile keeps on this machine the commit at which SE first looked, for a project that SE did not make and that no push settled.
 const LineFile = ".se/results/looks-from.txt"
 
 // looksFrom gives the commit from which a project looks that was no SE project before: the first one of ref that says so, as
@@ -424,7 +424,7 @@ func reasonIn(message string, at trace.Node) string {
 	return strings.TrimSuffix(what+": "+strings.TrimPrefix(why, rowMark), ": ")
 }
 
-// fitsValue is the value of FitsTrailer for the node with the ID at, and the text that on has now.
+// FitsValue is the value of FitsTrailer for the node with the ID at, and the text that on has now.
 func FitsValue(at string, on trace.Node) string {
 	return at + " " + on.ID + " " + trace.HashOf(trace.Plain(on.Says()))[:12]
 }
@@ -469,7 +469,7 @@ func quoted(id string) string {
 	return "'" + strings.ReplaceAll(id, "'", `'\''`) + "'"
 }
 
-// finding is the open finding of the look.
+// Finding is the open finding of the look.
 func (l Look) Finding() finds.Finding {
 	was, now := apart(l.Was, l.On.Says())
 	name := l.At.ID
@@ -765,7 +765,7 @@ func (p fitsPart) close(n string, open []Look, by string) (what string, tr sio.T
 // rowMark begins the line of one place in the message of the commit.
 const rowMark = "- "
 
-// preparedLines gives the looks that wait for the yes of the person: how many, and what the agent says of each, with its reason or
+// PreparedLines gives the looks that wait for the yes of the person: how many, and what the agent says of each, with its reason or
 // its issue. No line for none.
 func PreparedLines(ls []Look) (head string, rows []string) {
 	for _, l := range preparedOf(ls) {
@@ -796,7 +796,7 @@ func lookFindings(now, was []Look) []finds.Finding {
 	return append(say.Once(out...), LookFound(now)...)
 }
 
-// lookFound gives the finding of each look.
+// LookFound gives the finding of each look.
 func LookFound(ls []Look) []finds.Finding {
 	out := []finds.Finding{}
 	for _, l := range ls {

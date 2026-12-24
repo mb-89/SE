@@ -24,7 +24,7 @@ const Findings = "findings/*"
 const checksName = "findings/sentinel"
 
 // treePath is the path of the notes that a check of the whole tree leaves in checksName, one per rule that it left out
-// (checks.TreePath).
+// (finds.TreePath).
 const treePath = "the whole tree"
 
 // Part says why the counts of the findings are not those of the whole tree with every rule; "" when they are, and when

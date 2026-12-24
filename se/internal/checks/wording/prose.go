@@ -18,7 +18,7 @@ import (
 // after ASD-STE100: sentences of at most 25 words, and common words in place of the words of its list. Each table has a
 // header row (F32.d).
 
-// proseRules are the prose rules (F32), each with its own level.
+// ProseRules are the prose rules (F32), each with its own level.
 func ProseRules() []string {
 	return []string{string(errid.ProseSentence), string(errid.ProseWords), string(errid.ProseTable), string(errid.ReportAnswer)}
 }
@@ -71,7 +71,7 @@ func blank(re *regexp.Regexp, s string) string {
 	return re.ReplaceAllStringFunc(s, func(m string) string { return strings.Repeat(" ", len(m)) })
 }
 
-// codeless gives the lines of a Markdown text with its code spans blanked; a line of a fenced code block, and with
+// Codeless gives the lines of a Markdown text with its code spans blanked; a line of a fenced code block, and with
 // front one of the front matter, is "" and ok false.
 func Codeless(b []byte, front bool) (lines []string, ok []bool) {
 	lines = strings.Split(strings.ReplaceAll(string(b), "\r\n", "\n"), "\n")

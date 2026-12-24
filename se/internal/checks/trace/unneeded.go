@@ -21,7 +21,7 @@ type Unneeded struct {
 	Whole bool     // its file holds nothing else, so the file can go
 }
 
-// names gives the IDs that the node itself names.
+// Names gives the IDs that the node itself names.
 func (n Node) Names() []string {
 	var out []string
 	for _, l := range n.On {
@@ -32,7 +32,7 @@ func (n Node) Names() []string {
 	return out
 }
 
-// canGo says whether a thing of the kind can be one that nothing needs: a design item, code or a test. A story, a use case
+// CanGo says whether a thing of the kind can be one that nothing needs: a design item, code or a test. A story, a use case
 // and a requirement are what a person wants, a plan has more than its list, and an item of no kind can be one of these.
 func CanGo(kind string) bool {
 	return kind != "" && kind != kindPlan && Stage(kind) >= Stage(items.KindDesign)
@@ -113,7 +113,7 @@ func (u Unneeded) why() string {
 	return verb + strings.Join(parts, ", and ")
 }
 
-// unneededLines gives the list for se check --trace: each thing with its place and what it names that is gone. Only a line
+// UnneededLines gives the list for se check --trace: each thing with its place and what it names that is gone. Only a line
 // that does not say that the file stays is about the whole file, and such a file has one line.
 func UnneededLines(us []Unneeded) []string {
 	var out []string
