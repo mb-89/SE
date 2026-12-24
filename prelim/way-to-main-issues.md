@@ -55,13 +55,12 @@ What git says: the pieces collide with `main` in 2 to 45 files. After #3030 it i
 The owner said on 24 December that this stays on the trial branch: a faster check on GitHub, and SE on a slow laptop.
 
 - **Today:** GitHub's check of a change takes about 39 minutes. On a slow laptop an edit or a test makes you wait for many small programs.
-- **After:** GitHub's check takes about 10 minutes. `se test` and the first `/se:status` come sooner. `se push` takes about twice as long as in the
-  best state of the trial.
+- **After:** GitHub's check takes about 10 minutes. `se test`, `se push` and the first `/se:status` come sooner.
 - **Your yes:** an agent brings the built work into `main`. You see the result before it goes in.
-- **You decide:** may `se push` take that longer? My advice is yes: a kept answer once let a failing test out. With yes, SE asks Go at each push. With
-  no, the old speed comes back with that risk.
+- **You decide:** nothing more.
 
-The page prelim/slow-laptop.md has the times, simulated. The cost of a push in the trial went from 412 to 1,090 reads.
+The page prelim/slow-laptop.md has the times, simulated. For a time each push asked Go for its list of packages, because a kept list once let a failing
+test out. Now SE keeps the list again, with a proof that it is still right.
 
 What git says: by git alone the speed work goes over by itself. The other three collide with `main` in 7 to 21 files.
 

@@ -1,6 +1,6 @@
 # How each piece gets into main
 
-145 pieces of SE. 12 have a blessed design, and 4 of these go over with no file to solve and nothing to wait for. 54 wait for your yes to the design, 3 for your yes to the result, and 37 have no issue.
+145 pieces of SE. 9 have a blessed design, and 2 of these go over with no file to solve and nothing to wait for. 56 wait for your yes to the design, 6 for your yes to the result, and 37 have no issue.
 
 Main is 4205a597e, the trial branch is ce7949a98. way-to-main.py writes this page; way-to-main.yaml has the commits, the files that collide and the decisions of each.
 
@@ -8,68 +8,67 @@ Main is 4205a597e, the trial branch is ce7949a98. way-to-main.py writes this pag
 - **Links on GitHub** are the open "blocked by" ones, with what each holds; the reasons stand at the end. The flow holds a piece for each of them. **Frees**: so many pieces wait for this one, directly or through others.
 - A piece is as its own branch has it. Repairs that came later in another piece are not in it.
 
-## Design blessed (12)
+## Design blessed (9)
 
 These can go over with no further yes, but for what the column Needs says.
 
 | Piece | What | Goes over | Needs | Links on GitHub | Frees | Commits |
 | --- | --- | --- | --- | --- | --- | --- |
-| #2524 CK2.2 | Test branch | by hand: 4 files collide | - | - | 3 | 3 |
 | #2614 LN2.4 | Bless and build | by hand: 2 files collide | - | - | 2 | 6 |
 | #2760 MOD1.12 | Hook door as a module | by hand: 1 file collides | - | #2757 left over | 1 | 5 |
 | #2651 HUB1.6 | Modules as micro services | by hand: 16 files collide | - | #2757 left over | 1 | 3 |
-| #2918 CI1.6 | A platform leg runs only when its module or contract changed | alone; 219 tests green | - | #2917 left over | - | 1 |
-| #2637 BD1.3 | Board views covered | alone; 0 tests green | - | #2635 order<br>#2636 order<br>#2564 order | - | 3 |
-| #2734 AB5.6 | Writers for the band's counts Q, N and S | alone; 155 tests green | - | #2678 left over<br>#2662 left over | - | 1 |
-| #2543 CK6.2 | Completion per field | alone; not tested on this main | - | - | - | 2 |
+| #2637 BD1.3 | Board views covered | alone; 8 tests green | - | #2635 order<br>#2636 order<br>#2564 order | - | 3 |
+| #2734 AB5.6 | Writers for the band's counts Q, N and S | alone; 155 tests green | - | #2662 left over | - | 1 |
 | #2730 PS3.8 | Port the old guard to the sentinel and remove pre.sh | after others; not tested on this main | #2610 (no yes yet), #2617 (no yes yet), #2511 (no yes yet), #2902 (no yes yet) | #2511 needed | - | 2 |
 | #2636 BD1.2 | RAID as items | by hand: 4 files collide | - | #2644 needed | - | 4 |
 | #2653 HUB1.8 | Real NATS in tests | by hand: 6 files collide | - | #2651 unclear | - | 2 |
 | #2794 MOD1.15 | The echo test module and the acceptance tests | by hand: 5 files collide | #2760 | #2759 needed<br>#2760 needed | - | 4 |
 
-## Waits for your yes to the design (54)
+## Waits for your yes to the design (56)
 
 Each goes over as soon as you bless its design.
 
 | Piece | What | Goes over | Needs | Links on GitHub | Frees | Commits |
 | --- | --- | --- | --- | --- | --- | --- |
-| #2515 PS5.1 | Gate steps | alone; not tested on this main | - | #2503 left over | 8 | 3 |
-| #2816 PS2.12 | Every open point has a criticality and a disposition | alone; not tested on this main | - | - | 7 | 1 |
-| #2516 PS5.2 | Gate verdict | after others; not tested on this main | #2515 (no yes yet) | #2515 needed<br>#2512 left over | 7 | 8 |
-| #2517 PS5.3 | Notes before a gate | after others, at most these; not tested on this main | #2515 (no yes yet), #2516 (no yes yet) | #2515 needed<br>#2516 needed<br>#2816 needed | 6 | 2 |
-| #2519 PS5.5 | Pruning and process followed | after others, at most these; not tested on this main | #2515 (no yes yet), #2516 (no yes yet), #2517 (no yes yet), #2518 (no yes yet), #2712 (no yes yet) | #2515 needed | 5 | 1 |
-| #2712 TPL1.34 | Gate preparation template | after others, at most these; not tested on this main | #2515 (no yes yet), #2516 (no yes yet), #2517 (no yes yet), #2518 (no yes yet), #2519 (no yes yet) | #2558 left over | 5 | 1 |
-| #2518 PS5.4 | Delta reviews | after others; not tested on this main | #2515 (no yes yet), #2516 (no yes yet), #2517 (no yes yet), #2519 (no yes yet), #2712 (no yes yet) | #2515 needed<br>#2527 order<br>#2516 needed<br>#2517 needed | 5 | 2 |
-| #2617 LN2.7 | Scripts at the retro | after others, at most these; not tested on this main | #2610 (no yes yet) | #2610 needed | 4 | 0 |
-| #2610 LN1.5 | Scripts committed | after others; not tested on this main | #2617 (no yes yet) | - | 4 | 6 |
+| #2515 PS5.1 | Gate steps | alone; 1 red test | - | #2503 left over | 8 | 3 |
+| #2816 PS2.12 | Every open point has a criticality and a disposition | alone; 319 tests green | - | - | 7 | 1 |
+| #2516 PS5.2 | Gate verdict | after others; 1 red test | #2515 (no yes yet) | #2515 needed<br>#2512 left over | 7 | 8 |
+| #2517 PS5.3 | Notes before a gate | after others, at most these; 2 red tests | #2515 (no yes yet), #2516 (no yes yet) | #2515 needed<br>#2516 needed<br>#2816 needed | 6 | 2 |
+| #2519 PS5.5 | Pruning and process followed | after others, at most these; 2 red tests | #2515 (no yes yet), #2516 (no yes yet), #2517 (no yes yet), #2518 (no yes yet), #2712 (no yes yet) | #2515 needed | 5 | 1 |
+| #2712 TPL1.34 | Gate preparation template | after others, at most these; 2 red tests | #2515 (no yes yet), #2516 (no yes yet), #2517 (no yes yet), #2518 (no yes yet), #2519 (no yes yet) | #2558 left over | 5 | 1 |
+| #2518 PS5.4 | Delta reviews | after others; 1 red test | #2515 (no yes yet), #2516 (no yes yet), #2517 (no yes yet), #2519 (no yes yet), #2712 (no yes yet) | #2515 needed<br>#2527 order<br>#2516 needed<br>#2517 needed | 5 | 2 |
+| #2617 LN2.7 | Scripts at the retro | after others, at most these; 545 tests green | #2610 (no yes yet) | #2610 needed | 4 | 0 |
+| #2610 LN1.5 | Scripts committed | after others; 760 tests green | #2617 (no yes yet) | - | 4 | 6 |
 | #2510 PS3.3 | Tracked pre-push hook | by hand: 1 file collides | - | #2511 unclear | 3 | 3 |
-| #2643 PS2.7 | Requirement template | alone; not tested on this main | - | #2558 left over | 2 | 2 |
-| #2626 TL2.1 | Call listener as a side tool | alone; not tested on this main | - | - | 2 | 3 |
-| #2902 WQ4.4 | A push to a public host is always checked | after others; not tested on this main | #2610 (no yes yet), #2617 (no yes yet) | #2510 needed | 2 | 7 |
+| #2626 TL2.1 | Call listener as a side tool | alone; 98 tests green | - | - | 2 | 3 |
+| #2643 PS2.7 | Requirement template | alone; does not build | - | #2558 left over | 2 | 2 |
+| #2902 WQ4.4 | A push to a public host is always checked | after others; 3 red tests | #2610 (no yes yet), #2617 (no yes yet) | #2510 needed | 2 | 7 |
 | #2644 PS2.8 | RAID template | by hand: 1 file collides | - | - | 2 | 1 |
 | #2527 CK2.5 | Suspects and pruning | by hand: 6 files collide | - | #2524 needed | 2 | 2 |
-| #2917 CP1.14 | A red run on main reaches the person | alone; not tested on this main | - | - | 1 | 1 |
-| #2564 PG5 | Cockpit frame | alone; not tested on this main | - | - | 1 | 2 |
-| #2627 TL2.2 | Call microphone | after others; not tested on this main | #2626 (no yes yet) | #2626 needed | 1 | 1 |
-| #2985 | Every process step goes through an issue | after others; not tested on this main | #2515 (no yes yet), #2516 (no yes yet), #2517 (no yes yet), #2518 (no yes yet), #2519 (no yes yet), #2712 (no yes yet) | - | 1 | 3 |
+| #2917 CP1.14 | A red run on main reaches the person | alone; 283 tests green | - | - | 1 | 1 |
+| #2564 PG5 | Cockpit frame | alone; 106 tests green | - | - | 1 | 2 |
+| #2627 TL2.2 | Call microphone | after others; 98 tests green | #2626 (no yes yet) | #2626 needed | 1 | 1 |
+| #2985 | Every process step goes through an issue | after others; does not build | #2515 (no yes yet), #2516 (no yes yet), #2517 (no yes yet), #2518 (no yes yet), #2519 (no yes yet), #2712 (no yes yet) | - | 1 | 3 |
 | #2445 PL1.4 | Projection | by hand: 1 file collides | - | - | 1 | 1 |
 | #2768 SET1.5 | Item templates through the gate | by hand: 3 files collide | - | - | 1 | 5 |
 | #2559 PG2.2 | Returned form checked | by hand: 4 files collide | - | #2558 needed | 1 | 9 |
 | #2936 TF2 | Tool files as modules: one wrapper | by hand: 7 files collide | - | - | 1 | 3 |
-| #2899 MOD1.17 | A component's skills reach the agent on every host | alone; not tested on this main | - | #2500 left over | - | 1 |
-| #2521 PS7 | Ask and lead with the point | alone; not tested on this main | - | - | - | 2 |
-| #2911 VC2.8 | No pushed fix goes without a pull request | alone; not tested on this main | - | - | - | 1 |
-| #2579 WQ1.4 | The one thing | alone; not tested on this main | - | - | - | 1 |
-| #2634 DOC1.2 | Learning path | alone; not tested on this main | - | - | - | 3 |
-| #2819 | HND1 Handovers stay local, and standing rules load into the prompt | alone; not tested on this main | - | - | - | 1 |
-| #2906 LN2.13 | The overhaul runs the live tests | alone; not tested on this main | - | - | - | 2 |
-| #2632 BM1.3 | Fault stop and hub off | alone; not tested on this main | - | - | - | 3 |
-| #2903 | LN2.12 Retros stay out of version control | alone; not tested on this main | - | - | - | 3 |
-| #2528 CK2.6 | Late ideas into chapters | alone; not tested on this main | - | #2527 needed<br>#2597 needed | - | 1 |
-| #2500 ST1.7 | Editable mode | alone; not tested on this main | - | #2759 order<br>#2936 unclear | - | 3 |
-| #2622 IN1.6 | Project version and replay | alone; not tested on this main | - | #2619 left over | - | 4 |
-| #2915 CK3.5 | Rules and gates cost less than they save | alone; not tested on this main | - | - | - | 2 |
-| #2628 TL2.3 | Control and work-in | after others; not tested on this main | #2626 (no yes yet), #2627 (no yes yet) | #2627 needed | - | 1 |
+| #2899 MOD1.17 | A component's skills reach the agent on every host | alone; 39 tests green | - | #2500 left over | - | 1 |
+| #2521 PS7 | Ask and lead with the point | alone; 10 tests green | - | - | - | 2 |
+| #2911 VC2.8 | No pushed fix goes without a pull request | alone; 98 tests green | - | - | - | 1 |
+| #2579 WQ1.4 | The one thing | alone; 58 tests green | - | - | - | 1 |
+| #2634 DOC1.2 | Learning path | alone; 87 tests green | - | - | - | 3 |
+| #2819 | HND1 Handovers stay local, and standing rules load into the prompt | alone; 144 tests green | - | - | - | 1 |
+| #2906 LN2.13 | The overhaul runs the live tests | alone; 239 tests green | - | - | - | 2 |
+| #2632 BM1.3 | Fault stop and hub off | alone; 57 tests green | - | - | - | 3 |
+| #2903 | LN2.12 Retros stay out of version control | alone; 581 tests green | - | - | - | 3 |
+| #2528 CK2.6 | Late ideas into chapters | alone; 466 tests green | - | #2527 needed<br>#2597 needed | - | 1 |
+| #2500 ST1.7 | Editable mode | alone; 392 tests green | - | #2759 order<br>#2936 unclear | - | 3 |
+| #2622 IN1.6 | Project version and replay | alone; 407 tests green | - | #2619 left over | - | 4 |
+| #2915 CK3.5 | Rules and gates cost less than they save | alone; 566 tests green | - | - | - | 2 |
+| #3028 | No two test homes take one port | alone; not tested on this main | - | - | - | 1 |
+| #3030 VC2.9 | Safer push and release | alone; not tested on this main | - | - | - | 59 |
+| #2628 TL2.3 | Control and work-in | after others; 1 red test | #2626 (no yes yet), #2627 (no yes yet) | #2627 needed | - | 1 |
 | #2866 LN2.9 | A design names the records it touches | by hand: 1 file collides | - | #2597 order | - | 1 |
 | #2567 PG7 | Progress map | by hand: 1 file collides | - | #2445 needed<br>#2917 needed | - | 1 |
 | #2864 RG1.8 | Nothing old in the code | by hand: 1 file collides | - | - | - | 2 |
@@ -88,14 +87,17 @@ Each goes over as soon as you bless its design.
 | #2560 PG2.3 | Template form page | by hand: 9 files collide | - | #2559 needed<br>#2558 needed | - | 4 |
 | #2913 LN2.11 | A retro changes nothing and asks only contested findings | by hand: 10 files collide | - | #2614 needed | - | 6 |
 
-## Waits for your yes to the result (3)
+## Waits for your yes to the result (6)
 
 Your yes to the design is there.
 
 | Piece | What | Goes over | Needs | Links on GitHub | Frees | Commits |
 | --- | --- | --- | --- | --- | --- | --- |
-| #2904 CK5.7 | A one-file change reaches dev within 5 minutes | alone; not tested on this main | - | - | - | 2 |
-| #2914 PS7.1 | SE does its own work and owns its output | alone; not tested on this main | - | - | - | 2 |
+| #2524 CK2.2 | Test branch | by hand: 4 files collide | - | - | 3 | 3 |
+| #2918 CI1.6 | A platform leg runs only when its module or contract changed | alone; 219 tests green | - | - | - | 1 |
+| #2904 CK5.7 | A one-file change reaches dev within 5 minutes | alone; 42 tests green | - | - | - | 2 |
+| #2914 PS7.1 | SE does its own work and owns its output | alone; 11 tests green | - | - | - | 2 |
+| #2543 CK6.2 | Completion per field | alone; not tested on this main | - | - | - | 2 |
 | #2862 MSG2 | One source for the contracts | by hand: 4 files collide | - | - | - | 3 |
 
 ## Sent back or parked by you (3)
@@ -106,7 +108,7 @@ Your yes to the design is there.
 | #2558 PG2.1 | Widgets per field type | alone; not tested on this main | - | - | 2 | 5 |
 | #2757 MOD1.9 | Command line as a module | by hand: 1 file collides | - | - | - | 3 |
 
-## In the backlog, or with no step yet (34)
+## In the backlog, or with no step yet (32)
 
 Each needs its design first.
 
@@ -115,7 +117,6 @@ Each needs its design first.
 | #2990 | The tests of se build count for the trace | alone; not tested on this main | - | - | 2 | 1 |
 | #2993 | The trace finds the tests that SE has | alone; not tested on this main | - | - | 2 | 9 |
 | #2979 | PS2.5a A new file selects the tests that read the whole tree | after others, at most these; not tested on this main | #2990 (no yes yet), #2993 (no yes yet) | - | 1 | 2 |
-| #3028 | No two test homes take one port | alone; not tested on this main | - | - | - | 1 |
 | #2031 | obs-environment-rest | alone; not tested on this main | - | - | - | 1 |
 | #3000 MSG2.1 | No example of a finding that no writer writes | alone; not tested on this main | - | - | - | 1 |
 | #2991 | Remove the request that nobody answers | alone; not tested on this main | - | - | - | 1 |
@@ -134,13 +135,12 @@ Each needs its design first.
 | #2368 | refuse-unplanned-toolchain | alone; not tested on this main | - | - | - | 1 |
 | #2996 | An agent does the look, you see only what does not fit | alone; not tested on this main | - | - | - | 7 |
 | #2960 | MOD1.18 The command line reads the installed modules | alone; not tested on this main | - | - | - | 1 |
-| #3030 VC2.9 | Safer push and release | after others, at most these; not tested on this main | keep-hand (no yes yet), sentinel (no yes yet) | - | - | 59 |
 | #2359 | suite-options-for-workers | after others; not tested on this main | #2979 (no yes yet), #2990 (no yes yet), #2993 (no yes yet) | - | - | 1 |
 | #3006 | A join never loses work silently | by hand: 1 file collides | - | - | - | 6 |
 | #3011 | A function says that it is pure, and SE checks it | by hand: 1 file collides | - | - | - | 3 |
 | #2975 PS2.14 | The last JSON files that people edit become YAML | by hand: 1 file collides | - | - | - | 2 |
 | #3012 | What you set in a chat or a project shows in the bar and in the log | by hand: 2 files collide | - | - | - | 1 |
-| #2718 TPL1 | Every template written | by hand: 2 files collide | - | #2679 not looked at<br>#2680 not looked at<br>#2681 not looked at<br>#2682 not looked at<br>#2683 not looked at<br>#2684 not looked at | - | 27 |
+| #2718 TPL1 | Every template written | by hand: 2 files collide | - | all templates | - | 27 |
 | #3007 | A hub answers its own version of SE only | by hand: 3 files collide | - | - | - | 4 |
 | #3008 | You list the requirements by value, kind and phase | by hand: 3 files collide | - | - | - | 1 |
 | #3022 | SE takes nats.go 1.56.0, and the catch around the start of a service goes | by hand: 3 files collide | - | - | - | 1 |
@@ -212,13 +212,11 @@ Look whether something of it is left.
 
 ## What each link "blocked by" holds
 
-57 open links, without the 38 of #2718, which collects the templates. 31 are needed, 7 are only an order, 14 are left over, and 5 are unclear. Nobody changed a link.
+55 open links, without the 38 of #2718, which collects the templates. 31 are needed, 7 are only an order, 12 are left over, and 5 are unclear. Nobody changed a link.
 
 | Issue | Waits for | The link is | Why |
 | --- | --- | --- | --- |
-| #2734 | #2678 | left over | Its text: work.go hosts the counts until the hub starts the modules; nothing waits for MOD1. |
 | #2734 | #2662 | left over | The open notes after a stop are in main (its tests stand there); #2662 waits only for the yes to its result. |
-| #2918 | #2917 | left over | Its text names no use of #2917, and git needs none. |
 | #2651 | #2757 | left over | It waited for the commands that send requests; the three parts of #2757 are closed and in main. |
 | #2622 | #2619 | left over | Its text names #2619 only for the installation of programs, which is no part of it. |
 | #2760 | #2757 | left over | It uses the module host, which is in main; #2757 waits only for a yes to its result. |

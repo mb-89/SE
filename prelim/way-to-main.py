@@ -501,7 +501,7 @@ def table(d):
     def how(e):
         t = e.get('tried') or {}
         if e['applies'] in ('alone', 'after others'):
-            seen = 'not tested on this main' if not fresh(e) else 'does not build' if t['build'] != 'ok' else f"{len(t['fail'])} tests red" if t['fail'] else f"{t['pass']} tests green"
+            seen = 'not tested on this main' if not fresh(e) else 'does not build' if t['build'] != 'ok' else f"{len(t['fail'])} red test{'s' if len(t['fail']) > 1 else ''}" if t['fail'] else f"{t['pass']} tests green"
             return e['applies'] + (', at most these' if e.get('at_most') and e['needs'] else '') + '; ' + seen
         n = len(e['conflicts'])
         return f"by hand: {n} file{'s' if n != 1 else ''} collide" + ('s' if n == 1 else '')
@@ -534,7 +534,7 @@ def table(d):
         out += [f'## {title} ({len(rows)})', '', *([says, ''] if says else []), '| Piece | What | Goes over | Needs | Links on GitHub | Frees | Commits |', '| --- | --- | --- | --- | --- | --- | --- |']
         for e in rows:
             name = f"#{e['issue']} {e['id']}" if e.get('issue') and str(e['issue']) != e['id'] else word[e['id']]
-            out.append(f"| {name} | {e['title'].replace('|', '/')} | {how(e)} | {needs(e)} | {'<br>'.join('#%s %s' % (l['on'], l['holds']) for l in e.get('links', [])[:6]) or '-'} | {free(e) or '-'} | {e['commits']} |")
+            out.append(f"| {name} | {e['title'].replace('|', '/')} | {how(e)} | {needs(e)} | {'all templates' if e['id'] == 'TPL1' else '<br>'.join('#%s %s' % (l['on'], l['holds']) for l in e.get('links', [])[:6]) or '-'} | {free(e) or '-'} | {e['commits']} |")
         out.append('')
     kept = [e for e in d['issues'] if e.get('stays_out')]
     if kept:
