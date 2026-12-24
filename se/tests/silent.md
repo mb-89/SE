@@ -249,20 +249,19 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `testsel/treetests.go cameOrWent: x.Files.Read` | the file is gone | It is the strict side: more tests run. |
 | `vc/behind.go Behind: g.DefaultBranch` | nothing wrong | se push says that there is no default branch. |
 | `vc/behind.go Behind: g.Head` | nothing wrong | se push says that there is no default branch. |
-| `vc/create.go Create: v.Branch` | nothing wrong | The question is just that: the error is the answer. |
-| `vc/gatepush.go GateFinding: g.Unpushed` | nothing wrong | It is the strict side: the gate counts as not pushed. |
-| `vc/gatepush.go PushGate: g.Head, 2 times` | the remote has no such branch | The push is refused when it has one. |
-| `vc/ids.go workingTree: w.Files.Read` | the file is gone | Its text is read from the branch then. |
-| `vc/ids.go workingTree: w.VCS.Files` | nothing wrong | The files are read from the branch then. |
-| `vc/records.go Decide: w.Files.Read` | nothing wrong | It is refused. |
-| `vc/resume.go remote: g.Branch` | nothing wrong | With no default branch or no branch there is nothing to compare. |
-| `vc/resume.go remote: g.DefaultBranch` | nothing wrong | With no default branch or no branch there is nothing to compare. |
-| `vc/serve.go read: v.Head` | nothing wrong | It is refused, with another cause. |
-| `vc/serve.go write: v.Branch` | nothing wrong | It is refused, with another cause. |
+| `vc/serve/create.go Create: v.Branch` | nothing wrong | The question is just that: the error is the answer. |
+| `vc/serve/gatepush.go GateFinding: g.Unpushed` | nothing wrong | It is the strict side: the gate counts as not pushed. |
+| `vc/serve/gatepush.go PushGate: g.Head, 2 times` | the remote has no such branch | The push is refused when it has one. |
+| `vc/serve/ids.go workingTree: w.Files.Read` | the file is gone | Its text is read from the branch then. |
+| `vc/serve/ids.go workingTree: w.VCS.Files` | nothing wrong | The files are read from the branch then. |
+| `vc/serve/records.go Decide: w.Files.Read` | nothing wrong | It is refused. |
+| `vc/serve/resume.go remote: g.Branch` | nothing wrong | With no default branch or no branch there is nothing to compare. |
+| `vc/serve/resume.go remote: g.DefaultBranch` | nothing wrong | With no default branch or no branch there is nothing to compare. |
+| `vc/serve/serve.go read: v.Head` | nothing wrong | It is refused, with another cause. |
+| `vc/serve/serve.go write: v.Branch` | nothing wrong | It is refused, with another cause. |
 | `work/state/flow.go FlowIn: f.List` | se-flow does not manage the project | se push asks Git instead. A release asks the person in a terminal then. |
-| `work/state/holds.go Count: textOf` | there are fewer items | Only a count for the reader rests on it. |
-| `work/state/holds.go Files: f.List` | there are fewer items | Only a count for the reader rests on it. |
-| `work/state/holds.go Files: f.Read` | there are fewer items | Only a count for the reader rests on it. |
-| `work/state/holds.go Open: textOf` | nothing waits for the person | The end of the step read the same file, and stopped. |
+| `work/state/holds.go Count: Text` | there are fewer items | Only a count for the reader rests on it. |
+| `work/state/holds.go Files: eachFile` | there are fewer items | Only a count for the reader rests on it. |
+| `work/state/holds.go Open: Text` | nothing waits for the person | The end of the step read the same file, and stopped. |
 | `work/state/ingit.go load: t.g.Changed` | nothing wrong | The files of the folder count as they are. |
 | `work/state/ingit.go load: t.g.Files` | nothing wrong | The files of the folder count as they are. |

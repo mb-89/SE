@@ -17,3 +17,5 @@
 - **A list that got longer:** `se/tests/modules/testdata/between.yaml` names the packages of other modules that a module imports, and may only shrink. The modules
   sentinel and shell imported `internal/vc` for all of it. They have two lines more each now, `internal/vc/serve` and `internal/vc/toperson`, for the same
   code. In sentinel only the test kit needs `serve`. No module imports a function that it did not import before.
+- **The checks that name files:** they have the new places, and none looks at less: `se/tests/silent.md` with the packages in `silent_test.go`, which got
+  `vc/serve`, `vc/toperson` and `work/state/kept`; `se/internal/checks/boundary/history_test.go` and `se/internal/app/doors_test.go`.

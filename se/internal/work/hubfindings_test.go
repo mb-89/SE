@@ -6,6 +6,7 @@ import (
 	"se/internal/msg"
 	"se/internal/tally"
 	"se/internal/testkit/hubkit"
+	"se/internal/work/state"
 )
 
 // T4 (HUB1.9): a critical finding of the machine in findings/hub counts in the C slot of work/state, beside the
@@ -57,4 +58,10 @@ func TestCountsAreUnknownUntilEachWriterWrote(t *testing.T) {
 			h.GivenMessages(writers[i])
 		}
 	}
+}
+
+// statesOf gives derived states: of holds each step's state, and open are the steps with changed files. It stands here, for a
+// file that claims a contract case imports no package of an element.
+func statesOf(of map[string]string, open ...string) *state.States {
+	return &state.States{Of: of, Open: open, OutOfDate: open}
 }

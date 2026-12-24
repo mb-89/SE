@@ -9,7 +9,6 @@ import (
 	"se/internal/msg/kit"
 	"se/internal/tally"
 	"se/internal/testkit/hubkit"
-	"se/internal/work/state"
 )
 
 const instance = "work"
@@ -66,9 +65,8 @@ func TestContractWritesSeStatus(t *testing.T) {
 	h.Given("notes/open", "note/two-open.yaml")
 	h.Given("trace/current", "trace/four-issues.yaml")
 	h.Given("work/packages", "package/three-waiting.yaml")
-	states := state.States{Open: []string{"3.2"}, OutOfDate: []string{"3.2"}, Green: []string{"3.1"},
-		Of: map[string]string{"3.1": state.Green, "3.2": state.OutOfDate}}
-	s := write(t, h, Writer{States: &states, Project: "brake-test-rig"})
+	states := statesOf(map[string]string{"3.1": "green", "3.2": "out of date"}, "3.2")
+	s := write(t, h, Writer{States: states, Project: "brake-test-rig"})
 	got := values(t, s)
 	for k, want := range map[string]any{"Q": 3.0, "N": 2.0, "S": 4.0, "I": 2.0, "W": 1.0, "E": 0.0, "C": 0.0,
 		"project": "brake-test-rig", "step": "3.2"} {
@@ -77,7 +75,7 @@ func TestContractWritesSeStatus(t *testing.T) {
 		}
 	}
 	states.Next = "3.1" // one source: the bar shows the step that se next names, also when a later one changed
-	if got := values(t, write(t, hubkit.New(t, instance), Writer{States: &states})); got["step"] != "3.1" {
+	if got := values(t, write(t, hubkit.New(t, instance), Writer{States: states})); got["step"] != "3.1" {
 		t.Errorf("the step is %v; want the next one", got["step"])
 	}
 	if !reflect.DeepEqual(got["out_of_date"], []any{"3.2"}) ||
@@ -106,8 +104,9 @@ func TestContractWritesTheDefault(t *testing.T) {
 // work. With every step done there is none.
 func TestTheNextStepBetweenTwoSteps(t *testing.T) {
 	for next, want := range map[string]any{"3.2": "3.2", "": nil} {
-		states := state.States{Next: next, Green: []string{"3.1"}, Of: map[string]string{"3.1": state.Green}}
-		s := write(t, hubkit.New(t, instance), Writer{States: &states})
+		states := statesOf(map[string]string{"3.1": "green"})
+		states.Next = next
+		s := write(t, hubkit.New(t, instance), Writer{States: states})
 		if got := values(t, s)["step"]; got != want {
 			t.Errorf("next %q: step %v, want %v", next, got, want)
 		}

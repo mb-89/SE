@@ -5,3 +5,5 @@
 - **For whom:** a developer. Its tests are `se/internal/work/writer_test.go` and `hubfindings_test.go`.
 - **The harm it prevented:** none. **The one rule:** the one that writes a value has the writer. **What is lost:** nothing; a user does not notice it.
 - **How it comes back:** move the three files to `se/internal/work/state`.
+- **The tests:** a file that claims a contract case may import no package of an element, and the check takes `work/state` for one. So `statesOf`, which makes the states for
+  these tests, stands in `hubfindings_test.go`.

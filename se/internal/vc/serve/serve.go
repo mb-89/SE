@@ -19,13 +19,15 @@ import (
 	"se/internal/vc"
 )
 
-// readOps and writeOps are the ops of each name and the args it takes (contracts.cue, `assume`).
-var (
-	readOps  = strings.Fields("log head trailed show files changed unmerged remotes behind")
-	writeOps = strings.Fields("init commit branch merge fetch push tag")
-	readArgs = strings.Fields("op ref path")
-	writeArg = strings.Fields("op branch into name message expect")
-)
+// The ops of each name and the args they take (contracts.cue, `assume`).
+func readOps() []string {
+	return []string{"log", "head", "trailed", "show", "files", "changed", "unmerged", "remotes", "behind"}
+}
+func writeOps() []string {
+	return []string{"init", "commit", "branch", "merge", "fetch", "push", "tag"}
+}
+func readArgs() []string { return []string{"op", "ref", "path"} }
+func writeArg() []string { return []string{"op", "branch", "into", "name", "message", "expect"} }
 
 // remote is the remote of a push and a fetch: the asks name none.
 const remote = "origin"
@@ -48,11 +50,11 @@ func ServeWith(v sio.VersionControl, f Forge, ask []byte) (msg.Message, error) {
 	var out msg.Message
 	switch req.Kind {
 	case "vc/read":
-		if err = assume(req, readOps, readArgs, a); err == nil {
+		if err = assume(req, readOps(), readArgs(), a); err == nil {
 			out, err = read(v, a["op"], cmp.Or(a["ref"], "HEAD"), a["path"])
 		}
 	case "vc/write":
-		if err = assume(req, writeOps, writeArg, a); err == nil {
+		if err = assume(req, writeOps(), writeArg(), a); err == nil {
 			out, err = write(v, f, a)
 		}
 	default:

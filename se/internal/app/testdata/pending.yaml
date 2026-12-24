@@ -17,4 +17,4 @@ pending:
     packages: [checks, install, land, learn, state, testsel]
   - card: "MOD2 #2863" # no command of its own: the settings of every module in one table, which se new reads
     commands: ["the table of the settings"]
-    packages: [checks, delegate, land, learn, state, vc]
+    packages: [checks, delegate, land, learn, state, vc, vc/toperson]
