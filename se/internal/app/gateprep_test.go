@@ -66,6 +66,13 @@ func TestOpenNotesBlockTheGate(t *testing.T) {
 	if code, out, errs := run(x, "", "5.2"); code != 2 || !strings.Contains(errs, "2 notes open before gate-5: n-1; n-2") || strings.Contains(out+errs, "pump") || !strings.Contains(errs, "terminal of their own") {
 		t.Fatalf("an agent: %d %q %q; want the names of the notes and no text", code, out, errs)
 	}
+	if _, err := x.VCS.Commit("by hand", nil, []string{"ch5/gate-prep/p.md"}); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, errs := run(x, "", "step", "done", "5.2", "--reason", "it holds"); code != 2 || !strings.Contains(errs, "the notes before gate-5: the entry n-1") {
+		t.Fatalf("step done leaves the notes behind: %d %q", code, errs)
+	}
+	write("ch5/gate-prep/p.md", "the chapter is handed over now")
 	delete(x.Env, "SE_CHAT")
 	if err := x.Files.Remove(report, "process"); err != nil {
 		t.Fatal(err)
@@ -137,4 +144,42 @@ func TestPointsForALaterChapter(t *testing.T) {
 	}
 	write("ch6/gate-prep/p.md", "Points from earlier chapters\n- gate-5 OP2: done, in ch6/a/a.md")
 	ends(t, x, "", "6.2", "committed")
+}
+
+// A note is private, so an agent has its name only. It cannot drop what nobody read: a person reads the text in their terminal
+// first, also when an agent wrote the draft before them. The text of a settled note stays on this machine, with who settled it
+// and why.
+// serves: F61.g
+func TestADroppedNoteWasReadAndStays(t *testing.T) {
+	open := map[string]string{"n-1": "the pump is loud"}
+	x, write := gates(t, open, true)
+	const report = "docs/gates/notes-5.2.md"
+	write("ch5/a/a.md", "the text of the chapter")
+	ends(t, x, "", "5.1", "committed")
+	write("ch5/gate-prep/p.md", "the chapter is handed over")
+	x.Env["SE_CHAT"] = "c1"
+	refuses(t, x, "", "5.2", "1 note open before gate-5: n-1")
+	b, _ := x.Files.Read(report)
+	draft := string(b)
+	dropped := strings.Replace(draft, "## n-1\n\ndisposition:", "## n-1\n\ndisposition: dropped\nreason: not worth it", 1)
+	write(report, dropped)
+	refuses(t, x, "", "5.2", "n-1 is dropped, and nobody read its text", "terminal of their own")
+	if len(open) != 1 {
+		t.Fatal("the note is gone")
+	}
+	delete(x.Env, "SE_CHAT")
+	write(report, draft)
+	refuses(t, x, "", "5.2", "n-1: the pump is loud") // the draft is of the agent, and the person still gets the text
+	write(report, dropped)
+	x.Env["SE_CHAT"] = "c1"
+	ends(t, x, "", "5.2", "1 note settled, 0 open questions for gate-5; what they said stays on this machine, in .se/settled/notes.md")
+	kept, err := x.Files.Read(".se/settled/notes.md")
+	for _, w := range []string{"## n-1", "the pump is loud", "dropped", "not worth it", "agent c1", "gate-5"} {
+		if err != nil || !strings.Contains(string(kept), w) {
+			t.Errorf("no %q in what is kept: %v\n%s", w, err, kept)
+		}
+	}
+	if b, _ := x.Files.Read(report); len(open) != 0 || strings.Contains(string(b), "loud") {
+		t.Errorf("the note is still open (%v), or its text is in the repository:\n%s", open, b)
+	}
 }
