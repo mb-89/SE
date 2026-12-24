@@ -13,7 +13,6 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/vcs"
 	"se/internal/io/vcs/gitwords"
-	"se/internal/land"
 	"se/internal/learn/privacy"
 	"se/internal/msg"
 	"se/internal/private"
@@ -132,7 +131,7 @@ func HandWay(x sio.IO, s sentinel.Step, at sentinel.Place, answered func(request
 		case c.Request != "" && !slices.Contains(Callers(), c.Request) && !answered(c.Request):
 			why = "no part of SE answers " + c.Request + " now, so se " + c.Name + " does not work"
 		case c.Request == "push/package":
-			why = land.Beyond(at.VCS, s.Line)
+			why = beyond(at.VCS, s.Line)
 		default:
 			return ""
 		}

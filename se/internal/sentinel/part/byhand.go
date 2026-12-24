@@ -1,4 +1,4 @@
-package land
+package part
 
 import (
 	"slices"
@@ -7,9 +7,9 @@ import (
 	sio "se/internal/io"
 )
 
-// Beyond says why se push cannot do the git push of line, which writes the default branch: it pushes to one remote. ""
+// beyond says why se push cannot do the git push of line, which writes the default branch: it pushes to one remote. ""
 // where it can. The sentinel then lets the push by hand through, for the agent has no other way.
-func Beyond(g sio.VersionControl, line string) string {
+func beyond(g sio.VersionControl, line string) string {
 	main, remote, err := g.DefaultBranch()
 	if err != nil {
 		return ""
