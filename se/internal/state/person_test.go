@@ -35,8 +35,8 @@ func TestWhoActs(t *testing.T) {
 		p := programs.NewFake()
 		p.Over = c.above
 		x := sio.IO{Programs: p, Harness: harness.NewFake(nil), Env: c.own}
-		if got := Caller(x); (got.By == "person" && !got.Within) != (c.says == "") || (got.Below() == "") != (c.says == "") || !strings.Contains(got.Below(), c.says) {
-			t.Errorf("%s: %+v, %q; want %q", name, got, got.Below(), c.says)
+		if says := Caller(x).Below(); ByPerson(x) != (c.says == "") || (says == "") != (c.says == "") || !strings.Contains(says, c.says) {
+			t.Errorf("%s: the person %v, %q; want %q", name, ByPerson(x), says, c.says)
 		}
 	}
 }

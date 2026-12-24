@@ -12,43 +12,35 @@ import (
 	"se/internal/testkit/real"
 )
 
-// pushed is a rig with SE installed, whose project has a remote with its first commit. sh runs a line, for an agent when agent is not "", and
-// says whether it went well; must runs one for the person.
-func pushed(t *testing.T) (r *faultRig, sh func(agent, line string) (string, bool), must func(line string)) {
-	t.Helper()
-	r = newFaultRig(t)
-	bin := filepath.Join(filepath.Dir(r.se), "home", ".se", "bin")
+// SE_REAL=1: the daemon, the hooks of Git and a session together. The first call of a session brings the hooks into the project. An
+// agent's push of the release branch is then stopped where Git does it, from a script that no line shows; the rule at warn lets a push
+// of main through and tells why; the project's setting switches the stop off; the person's own terminal is not asked; and without the
+// daemon the hook finds one again.
+func TestRealAnActOfGitIsJudgedWhereItHappens(t *testing.T) {
+	r := newFaultRig(t)
+	home := filepath.Join(filepath.Dir(r.se), "home")
+	bin := filepath.Join(home, ".se", "bin")
 	if err := os.MkdirAll(bin, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Link(r.se, filepath.Join(bin, filepath.Base(r.se))); err != nil {
 		t.Fatal(err)
 	}
-	far := filepath.ToSlash(filepath.Join(filepath.Dir(r.se), "far.git"))
-	sh = func(agent, line string) (string, bool) {
+	far := filepath.Join(filepath.Dir(r.se), "far.git")
+	sh := func(agent, line string) (string, bool) {
 		c := exec.Command("sh", "-c", line)
 		c.Dir = r.proj
 		c.Env = append(slices.Clone(r.env), "CLAUDE_CODE_CHILD_SESSION="+agent, "CLAUDE_CODE_SESSION_ID=", "GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@example.com", "GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@example.com")
 		out, err := c.CombinedOutput()
 		return string(out), err == nil
 	}
-	must = func(line string) {
+	must := func(line string) {
 		t.Helper()
 		if out, ok := sh("", line); !ok {
 			t.Fatalf("%s: %s", line, out)
 		}
 	}
-	must("git checkout -q -B main && git add se.yaml && git commit -q -m first && git init -q --bare -b main '" + far + "' && git remote add origin '" + far + "' && git push -q origin main")
-	return r, sh, must
-}
-
-// SE_REAL=1: the daemon, the hooks of Git and a session together. The first call of a session brings the hooks into the project. An
-// agent's push of the release branch is then stopped where Git does it, from a script that no line shows; the rule at warn lets a push
-// of main through and tells why; the project's setting switches the stop off; the person's own terminal is not asked; and without the
-// daemon the hook finds one again.
-func TestRealAnActOfGitIsJudgedWhereItHappens(t *testing.T) {
-	r, sh, must := pushed(t)
-	must("git checkout -q -b work && git commit -q --allow-empty -m work")
+	must("git checkout -q -B main && git add se.yaml && git commit -q -m first && git init -q --bare -b main '" + filepath.ToSlash(far) + "' && git remote add origin '" + filepath.ToSlash(far) + "' && git push -q origin main && git checkout -q -b work && git commit -q --allow-empty -m work")
 	for _, n := range []string{"commit-msg", "post-merge", "pre-push"} {
 		if _, err := os.Stat(filepath.Join(r.proj, ".git", "hooks", n)); err != nil {
 			t.Errorf("no hook after the first call: %v", err)
@@ -76,68 +68,6 @@ func TestRealAnActOfGitIsJudgedWhereItHappens(t *testing.T) {
 	}
 	if out, ok := sh("1", "sh .git/x.sh"); !ok {
 		t.Errorf("the rule is off: %s", out)
-	}
-}
-
-// SE_REAL=1: an agent may release with the built program, and nothing red gets out, also with what it can set for its own call.
-//
-// serves: F15.e
-func TestRealAnAgentReleasesOnlyWhatIsGreen(t *testing.T) {
-	r, sh, must := pushed(t)
-	write := func(name, text string) {
-		t.Helper()
-		if err := os.WriteFile(filepath.Join(r.proj, name), []byte(text), 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	const settings = "project:\n  name: proj\ncomponents:\n  se:\n    config:\n      checks:\n        rule.chk-028.on: false\n" // it wants an item for the code
-	test := func(body string) string {
-		return "package m\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) {" + body + "}\n"
-	}
-	write("se.yaml", settings)
-	write("go.mod", "module m\n\ngo 1.27\n")
-	write("a_test.go", test(""))
-	must("git add se.yaml go.mod a_test.go && git commit -q -m 'feat: a' && git push -q origin main && git tag base")
-	release := "'" + filepath.ToSlash(r.se) + "' release"
-	const item = "---\nid: REQ-00001\nkind: requirement\n---\n# D\n\nThe text.\n" // one ID in two files
-	red := test(` t.Fatal("red") `)
-	short := test(` if testing.Short() { t.Skip("short") }; t.Fatal("red") `)
-	for _, c := range []struct {
-		name, line string // line makes what is red, as the person's work; then the agent runs run
-		files      map[string]string
-		run, says  string
-	}{
-		{"a finding, also a warning", "git add a.md b.md && git commit -q -m x && git push -q origin main", map[string]string{"a.md": item, "b.md": item}, release + " --yes", "1 open finding: chk-025"},
-		{"a rule with no answer", "git add a.md b.md && git commit -q -m x && git push -q origin main", map[string]string{"a.md": item, "b.md": item}, "SE_HUB_OFF=1 " + release + " --yes", "chk-025"},
-		{"a red test", "git commit -q -a -m x && git push -q origin main", map[string]string{"a_test.go": red}, release + " --yes", "the release suite failed: 1 of 1"},
-		{"a red test, with no hub", "git commit -q -a -m x && git push -q origin main", map[string]string{"a_test.go": red}, "SE_HUB_OFF=1 " + release + " --yes", "the release suite failed: 1 of 1"},
-		{"a red test that the call leaves out", "git commit -q -a -m x && git push -q origin main", map[string]string{"a_test.go": red}, "GOFLAGS=-run=x " + release + " --yes", "gave no result for 1 of 1"},
-		{"a red test that is long", "git commit -q -a -m x && git push -q origin main", map[string]string{"a_test.go": short}, "GOFLAGS=-short " + release + " --yes", "the release suite failed: 1 of 1"},
-		{"work that is not on main", "git checkout -q -b w && git add b.txt && git commit -q -m x", map[string]string{"b.txt": "b\n"}, release + " --yes", "not on main"},
-		{"settings that do not read", "git commit -q -a -m x && git push -q origin main", map[string]string{"se.yaml": "release: [\n"}, release + " --yes", "cannot read the settings"},
-		{"a slip in the setting", "git commit -q -a -m x && git push -q origin main", map[string]string{"se.yaml": settings + "        release.brunch: live\n"}, release + " --yes", "se.yaml sets release.brunch"},
-		{"a tag by hand", "git tag v9.0.0", nil, "git push -q origin v9.0.0", "se: git.push-release: "},
-	} {
-		for name, text := range c.files {
-			write(name, text)
-		}
-		must(c.line)
-		if out, ok := sh("1", c.run); ok || !strings.Contains(out, c.says) {
-			t.Errorf("%s: it worked: %v: %s", c.name, ok, out)
-		}
-		if out, _ := sh("", "git ls-remote -q --tags origin"); out != "" {
-			t.Fatalf("%s: a tag is out: %s", c.name, out)
-		}
-		must("git checkout -q main && git reset -q --hard base && git push -q -f origin main && { git tag -d v9.0.0 2>&1 || true; }")
-	}
-	if out, ok := sh("1", release); !ok || !strings.Contains(out, "se release --yes says yes") {
-		t.Errorf("without a yes: %v: %s", ok, out)
-	}
-	if out, ok := sh("1", release+" --yes"); !ok || !strings.Contains(out, "tagged v0.1.0 on release") {
-		t.Errorf("all is green: %v: %s", ok, out)
-	}
-	if out, _ := sh("", "git ls-remote -q --tags origin"); !strings.Contains(out, "refs/tags/v0.1.0") {
-		t.Errorf("the remote has no tag: %s", out)
 	}
 }
 

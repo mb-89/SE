@@ -217,9 +217,9 @@ func TestFlowDoors(t *testing.T) {
 				t.Errorf("release is on the remote: %s", at)
 			}
 		}},
-		{door: "se release with a yes pushes release, and never main", do: func(t *testing.T, p flowProject) {
+		{door: "se release with a person's yes pushes release, and never main", do: func(t *testing.T, p flowProject) {
 			var out strings.Builder
-			if a := land.Release(p.x, schema(), cli.Term{In: strings.NewReader("y\n"), Out: &out, Err: &out}, false); a.Kind != cli.Done || !strings.Contains(a.Result, "pushed release") {
+			if a := land.Release(p.x, schema(), cli.Term{In: strings.NewReader("y\n"), Out: &out, Err: &out}); a.Kind != cli.Done || !strings.Contains(a.Result, "pushed release") {
 				t.Errorf("%+v %s", a, out.String())
 			}
 			if p.at("release") == "" {

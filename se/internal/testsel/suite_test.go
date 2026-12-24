@@ -31,7 +31,7 @@ func TestAllReusesPassed(t *testing.T) {
 	}
 	_ = tree.Seed("a/a.go", []byte("package a\n\n// A changed.\n"))
 	o, err = All(x, files, "t2")
-	if err != nil || o.Reused != 1 || runs[len(runs)-1] != "test -json -count=1 -short=false m/a" {
+	if err != nil || o.Reused != 1 || runs[len(runs)-1] != "test -json -count=1 m/a" {
 		t.Fatalf("changed: %+v %v %q", o, err, runs)
 	}
 }

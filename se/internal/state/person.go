@@ -26,3 +26,6 @@ func Caller(x sio.IO) sio.Caller {
 	}
 	return c
 }
+
+// ByPerson says whether the person started the command, outside every session.
+func ByPerson(x sio.IO) bool { c := Caller(x); return c.By == "person" && !c.Within }

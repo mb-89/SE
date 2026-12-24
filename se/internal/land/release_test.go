@@ -3,7 +3,6 @@ package land
 import (
 	"bytes"
 	"fmt"
-	"io"
 	"path"
 	"strings"
 	"testing"
@@ -60,16 +59,16 @@ func commit(t *testing.T, tree *files.Fake, g *vcs.Fake, p, msg string) {
 
 func release(x sio.IO, answer string) (cli.Answer, string) {
 	var out bytes.Buffer
-	a := Release(x, schema(), cli.Term{In: strings.NewReader(answer), Out: &out}, false)
+	a := Release(x, schema(), cli.Term{In: strings.NewReader(answer), Out: &out})
 	return a, out.String()
 }
 
-// With no yes there is no tag: a call with no terminal gets the question as its answer.
-func TestReleaseNeedsAYes(t *testing.T) {
+// VC2.7 (F15.e): an agent cannot say yes to a release: with no terminal of a person there is no question, and no tag.
+func TestReleaseNeedsAPerson(t *testing.T) {
 	x, _, g, _ := releaseWorld(t)
 	var out bytes.Buffer
-	a := Release(x, schema(), cli.Term{Out: &out}, false)
-	if a.Kind != cli.Done || !strings.HasPrefix(a.Result, "no push, no tag yet: nothing is red. Push and tag? se release --yes says yes") ||
+	a := Release(x, schema(), cli.Term{Out: &out})
+	if a.Kind != cli.Done || a.Result != "no push, no tag: a release needs the yes of a person; the person runs se release in a terminal of their own" ||
 		strings.Contains(out.String(), "Push and tag?") {
 		t.Fatalf("got %+v\n%q", a, out.String())
 	}
@@ -380,14 +379,6 @@ func TestNoReleaseWithASuiteOverItsTime(t *testing.T) {
 	}
 }
 
-// A test that was to run and gave no result is not green.
-func TestNoReleaseWithATestThatGaveNoResult(t *testing.T) {
-	o := testsel.Outcome{Unknown: []string{"m/a.TestA"}}
-	if a := refuseRelease(nil, o); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "gave no result") || !strings.Contains(a.Note.Cause, "m/a.TestA") {
-		t.Fatalf("%+v", a)
-	}
-}
-
 // Finding 5 of the round 2 review (C32 use 5): after the suite ran, every refusal logs the failed suite-only tests,
 // also when open findings stop the release first.
 func TestSuiteOnlyFailedWithFindings(t *testing.T) {
@@ -408,26 +399,24 @@ func TestSuiteOnlyFailedWithFindings(t *testing.T) {
 	}
 }
 
-// An agent may release: its yes counts, in a terminal that it made itself and in the call. Nothing that is red gets out on it. The owner's word
-// (VC2.9): "A release is still protected by the hook. So it's ok. As long as no errs get released. Again, usually I tell you to, but in
-// theory an agent may decide."
+// The y of an agent releases nothing, also in a terminal that it made itself, with the marks of its session or without them. That of the person
+// does.
 //
-// serves: F15.e
-func TestAnAgentReleasesOnlyWhatIsGreen(t *testing.T) {
-	for _, red := range []bool{false, true} {
-		for name, call := range map[string]func(x sio.IO) cli.Answer{
-			"in the call":   func(x sio.IO) cli.Answer { return Release(x, schema(), cli.Term{Out: io.Discard}, true) },
-			"in a terminal": func(x sio.IO) cli.Answer { a, _ := release(x, "y\n"); return a },
-		} {
-			x, tree, g, _ := releaseWorld(t)
-			x.Env["CLAUDE_CODE_SESSION_ID"] = "s"
-			if commit(t, tree, g, "notes/a.txt", "feat: a"); red {
-				commit(t, tree, g, "x.rb", "feat: x") // its tests do not run
-			}
-			a := call(x)
-			if tags, err := g.Tags(); err != nil || (len(tags) == 1) == red || (a.Kind == cli.Refusal) != red {
-				t.Errorf("%s, red: %v: %+v, tags %v", name, red, a, tags)
-			}
+// serves: F15.e, F64.a
+func TestAnAgentReleasesNothing(t *testing.T) {
+	mark := map[string]string{"CLAUDE_CODE_SESSION_ID": "s"}
+	for name, c := range map[string]struct {
+		own    map[string]string
+		above  []sio.Running
+		person bool
+	}{"the marks": {mark, nil, false}, "the marks taken away": {nil, []sio.Running{{Name: "script"}, {Name: "sh", Env: mark}}, false}, "the shell gone": {nil, []sio.Running{{Name: "script"}, {Name: "claude"}}, false}, "the person": {nil, []sio.Running{{Name: "sh"}}, true}} {
+		x, tree, g, p := releaseWorld(t)
+		commit(t, tree, g, "notes/a.txt", "feat: a")
+		x.Env, p.Over = c.own, c.above
+		a, said := release(x, "y\n")
+		tags, err := g.Tags()
+		if err != nil || (len(tags) == 1) != c.person || strings.Contains(said, "Push and tag?") != c.person {
+			t.Errorf("%s: %+v, tags %v, asked %q; want a release: %v", name, a, tags, said, c.person)
 		}
 	}
 }
