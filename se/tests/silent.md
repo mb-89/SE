@@ -7,6 +7,13 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | Place | What a person would believe | Why it stands |
 | --- | --- | --- |
 | `checks/ahead.go ahead: t.x.Files.Read` | it was not read ahead | The check of the file reads it in its turn, and tells the error. |
+| `checks/again.go knows: Tree` | what the owner knows is kept | The next start checks each file. |
+| `checks/again.go knows: items.AskRecord[items.Changes]` | what the owner knows is kept | The next start checks each file. |
+| `checks/again.go knows: o.saidOf` | what the owner knows is kept | The next start checks each file. |
+| `checks/again.go read: k.Store.Read` | no start came before | It is the strict side: each file is checked. |
+| `checks/again.go recall: o.saidOf` | no start came before | It is the strict side: each file is checked. |
+| `checks/again.go recall: sinceHead` | no start came before | It is the strict side: each file is checked. |
+| `checks/again.go write: k.Store.Write` | what the owner knows is kept | The next start checks each file. |
 | `checks/before.go NewIn: x.Files.Read` | the file has no break yet | It is the strict side: each break of the new text counts as new. |
 | `checks/big.go AllowedIn: ls.Get, 2 times` | the default size counts | The default is the usual one, and se push stops at settings that do not read. |
 | `checks/big.go AtPush: Get` | the rule has its usual level | A large file stops the push then, and many small ones warn. |
@@ -35,9 +42,12 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `checks/olds.go List: f.Read` | the file was not there at the last push | A finding is new then, and counts. It is the strict side. |
 | `checks/olds.go old: run.read` | the place is new | It is the strict side: a new place has the level of the rule. |
 | `checks/owner.go Begun: items.AskRecord[Result]` | the owner did not begin | se state and se findings show ? and "not known" then, and no number. |
+| `checks/owner.go again: o.x.Files.Read` | the manifest says nothing | It is the strict side: at its next change each file is checked. |
+| `checks/owner.go again: o.x.VCS.Tip` | no commit came | The next look asks again, and checks what rests on the history. |
 | `checks/owner.go askOwner: items.AskRecord[Result]` | the owner did not answer | The caller checks the files itself. |
 | `checks/owner.go history: o.x.VCS.Tip` | no commit came | The next look asks again. |
 | `checks/owner.go look: o.x.VCS.Tip` | no commit came | The next look asks again. |
+| `checks/owner.go saysTheSame: o.x.Files.Read` | the manifest says something else | It is the strict side: each file is checked. |
 | `checks/owner.go sum: o.x.Files.Read` | the file is gone | The file is due again, and its check says why it does not read. |
 | `checks/owner.go tell: Apply` | the owner said it | It is tried again with the next change. |
 | `checks/rules.go document: t.read` | the document names no such file | It is the strict side: the file has a finding. |
@@ -230,6 +240,7 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `testsel/listkept.go listed: listReads` | go would read something else | It is the strict side: go is asked. |
 | `testsel/listkept.go saw: goSettings` | nobody knows the settings any more | No push takes the list then: go is asked. |
 | `testsel/listkept.go watch: goSettings` | nobody knows the settings | No push takes the list then: go is asked. |
+| `testsel/listkept.go watch: x.Files.Read` | no answer of go is kept | Go says its settings once more. |
 | `testsel/listkept.go watch: listReads` | nobody knows what go read | No push takes the list then: go is asked. |
 | `testsel/listreads.go agrees: x.Files.List` | the list is not that of the folder | It is the strict side: go is asked. |
 | `testsel/listreads.go goSettings: x.Files.Rel` | the go.work is outside | It is the strict side: go is asked. |
