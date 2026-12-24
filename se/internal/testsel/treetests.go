@@ -80,13 +80,9 @@ func walked(x sio.IO, base string, changed []string) (map[string]bool, error) {
 	if err != nil {
 		return nil, err
 	}
-	was := map[string]bool{}
-	for _, p := range had {
-		was[p] = true
-	}
 	out, err := treeTests(x, slices.DeleteFunc(slices.Clone(changed), func(p string) bool {
 		_, err := x.Files.Read(p)
-		return was[p] && err == nil
+		return err == nil && slices.Contains(had, p)
 	}))
 	if err != nil {
 		return nil, err

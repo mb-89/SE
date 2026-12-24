@@ -180,23 +180,14 @@ func GreenPoint(x sio.IO, run Outcome, changed []string, own bool) (found []api.
 		found[i].Cause += ", at green point " + Brief(points)
 	}
 	if slices.ContainsFunc(files, func(p string) bool { return Language(p) != "go" }) {
-		now, err := tellNow(x)
-		if err != nil {
-			return nil, nil, err
-		}
-		if now {
+		if was, err := x.Files.Read(greenSaid); err != nil || string(was) != releases.This()+"\n" { // once for each version of SE, on each machine
 			notes = append(notes, cli.Note{Cause: "which element uses which is compared for Go only", Remedy: "read the imports of the other code by hand"})
+			if err := x.Files.Write(greenSaid, []byte(releases.This()+"\n"), owner); err != nil {
+				return nil, nil, err
+			}
 		}
 	}
 	return checks.InForce(x, found), notes, nil
-}
-
-// tellNow says whether SE tells now that only Go is compared for its uses: once per version of SE, on each machine.
-func tellNow(x sio.IO) (bool, error) {
-	if was, err := x.Files.Read(greenSaid); err == nil && string(was) == releases.This()+"\n" {
-		return false, nil
-	}
-	return true, x.Files.Write(greenSaid, []byte(releases.This()+"\n"), owner)
 }
 
 // holdWith gives the step whose output has items with these labels, and what it must hold.

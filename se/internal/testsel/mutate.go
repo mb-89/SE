@@ -17,7 +17,7 @@ import (
 )
 
 // mutateVersion is part of the key of each kept try: a change of the breaks or of the driver makes it a new one.
-const mutateVersion = "mutate/4"
+const mutateVersion = "mutate/5"
 
 // Break is one fault put into the function Func ("Name" or "Type.Name") of the file File.
 type Break struct {
@@ -27,6 +27,9 @@ type Break struct {
 	id         string // its name in the kept tries: the same as long as the function is the same
 	n          int    // its number in the build
 }
+
+// at names the function of the break: "<file>::<Func>".
+func (b Break) at() string { return b.File + "::" + b.Func }
 
 // breakFunc is the switch each break asks, and breakField gives a value or, with the break on, none: functions that mutateSwitch
 // adds to the package.
@@ -459,24 +462,21 @@ func TestSEBreaks(t *setesting.T) {
 		}
 		all.Wait()
 	}
-	var unseen []string
+	if plan.Known == nil {
+		plan.Known = map[string]known{}
+	}
+	var unseen, cases []string
 	if len(plan.Unseen) > 0 {
-		if plan.Known == nil {
-			plan.Known = map[string]known{}
-		}
-		dir, files := t.TempDir(), 0
-		var cases []string
+		dir := t.TempDir()
 		firstLevel := seregexp.MustCompile("(?m)^    --- (?:PASS|SKIP): (\\S+) ")
-		see := func(test string) {
-			mu.Lock()
-			files++
-			to := sefilepath.Join(dir, sestrconv.Itoa(files))
+		see := func(test, file string) {
 			if late() {
+				mu.Lock()
+				defer mu.Unlock()
 				unseen = append(unseen, test)
-				mu.Unlock()
 				return
 			}
-			mu.Unlock()
+			to := sefilepath.Join(dir, file)
 			look := func(alone bool) (string, bool) { return run([]string{test}, 2*setime.Minute, alone, "REACHEDVAR="+to) }
 			second, start := make(chan bool), setime.Now()
 			go func() { _, ok := look(false); second <- ok }()
@@ -510,8 +510,8 @@ func TestSEBreaks(t *setesting.T) {
 			}
 			plan.Known[test] = k
 		}
-		each(len(plan.Unseen), func(i int) { see(plan.Unseen[i]) })
-		each(len(cases), func(i int) { see(cases[i]) })
+		each(len(plan.Unseen), func(i int) { see(plan.Unseen[i], sestrconv.Itoa(i)) })
+		each(len(cases), func(i int) { see(cases[i], "case"+sestrconv.Itoa(i)) })
 	}
 	tried := map[string]string{}
 	if len(unseen) == 0 {
@@ -537,16 +537,13 @@ func TestSEBreaks(t *setesting.T) {
 		each(len(plan.Try), func(i int) {
 			b := plan.Try[i]
 			tests, caught := by[b], ""
-			sesort.Slice(tests, func(i, j int) bool { // the cases of one test stand together, after the tests
-				a, b := tests[i], tests[j]
-				if x, y := parent(a) != a, parent(b) != b; x != y || x && parent(a) != parent(b) {
-					return x != y && y || x == y && a < b
+			order := func(n string) string { // the cases of one test stand together, after the tests; the fast ones first
+				if parent(n) == n {
+					return sefmt.Sprintf("0 %12d %s", plan.Known[n].Ms, n)
 				}
-				if x, y := plan.Known[a].Ms, plan.Known[b].Ms; x != y {
-					return x < y
-				}
-				return a < b
-			})
+				return sefmt.Sprintf("1 %s %12d %s", parent(n), plan.Known[n].Ms, n)
+			}
+			sesort.Slice(tests, func(i, j int) bool { return order(tests[i]) < order(tests[j]) })
 			for len(tests) > 0 && caught == "" {
 				if late() {
 					return

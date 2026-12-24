@@ -193,7 +193,7 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `testsel/golisted.go same: x.Files.Read` | nothing wrong | Go is asked again. |
 | `testsel/edits/edits.go view: testsel.Since` | nothing wrong | Go is asked again. |
 | `testsel/green.go generated: x.Files.Read` | nothing wrong | It is the strict side: the file must belong to an element. |
-| `testsel/green.go tellNow: x.Files.Read` | nothing wrong | The hint is told once more. |
+| `testsel/green.go GreenPoint: x.Files.Read` | nothing wrong | The hint is told once more. |
 | `testsel/green.go there: x.Files.Read` | the test is there | It is the strict side: the code is compared with the elements. |
 | `testsel/leg.go boundOf: f.List` | the folder is no module | Its own files count then, so more legs run. |
 | `testsel/leg.go boundOf: f.Read` | the folder is no module | Its own files count then, so more legs run. |

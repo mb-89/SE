@@ -93,39 +93,33 @@ type Mutation struct {
 // Mutate breaks the functions that the ask names, or for an ask with no name those that differ from HEAD (all of them
 // with Every), and gives the breaks that no test sees. One run at a time: a second one waits for the lock of the work
 // folder, and after its limit the files door names it.
-func Mutate(x sio.IO, ask Ask, changed []string) (out Mutation, err error) {
-	err = x.Files.Update(mutateDir+"lock", owner, func([]byte) ([]byte, error) {
+func Mutate(x sio.IO, ask Ask, changed []string) (Mutation, error) {
+	out, start := Mutation{NotAsked: map[string]bool{}}, x.Clock.Now()
+	err := x.Files.Update(mutateDir+"lock", owner, func([]byte) ([]byte, error) {
 		defer func() {
 			tidy(x.Files, mutateWork, nil)
 			_ = x.Files.Remove(path.Clean(mutateWork), owner)
 		}()
-		var err error
-		out, err = mutate(x, ask, changed)
-		return nil, err
-	})
-	return out, err
-}
-
-func mutate(x sio.IO, ask Ask, changed []string) (Mutation, error) {
-	out := Mutation{NotAsked: map[string]bool{}}
-	start := x.Clock.Now()
-	mods, err := GoModules(x, changed)
-	if err != nil {
-		return out, err
-	}
-	for _, m := range mods {
-		w, err := mutateWorldOf(x, m, changed)
+		mods, err := GoModules(x, changed)
 		if err != nil {
-			return out, err
+			return nil, err
 		}
-		for _, ip := range slices.Sorted(maps.Keys(w.Plain)) {
-			if err := w.breakPackage(ip, ask, start.Add(mutateLimit), &out); err != nil {
-				return out, err
+		start = x.Clock.Now() // the wait for the lock takes none of its time
+		for _, m := range mods {
+			w, err := mutateWorldOf(x, m, changed)
+			if err != nil {
+				return nil, err
+			}
+			for _, ip := range slices.Sorted(maps.Keys(w.Plain)) {
+				if err := w.breakPackage(ip, ask, start.Add(mutateLimit), &out); err != nil {
+					return nil, err
+				}
 			}
 		}
-	}
+		return nil, nil
+	})
 	out.Took = x.Clock.Now().Sub(start)
-	return out, nil
+	return out, err
 }
 
 // tidy removes what is below the folder dir, but the files that keep holds. It removes a link to a folder and does not
@@ -213,12 +207,9 @@ func (w *mutateWorld) copyTree() error {
 
 // chosen gives the breaks that the ask names; with no name, those in a function that differs from HEAD.
 func (w *mutateWorld) chosen(all []Break, files map[string][]byte, ask Ask) []Break {
-	if len(ask.Names) > 0 || ask.Every {
-		return slices.DeleteFunc(slices.Clone(all), func(b Break) bool { return !ask.Wants(b.File + "::" + b.Func) })
-	}
 	touched := map[string]bool{}
 	for p, now := range files {
-		if slices.Contains(w.changed, p) {
+		if len(ask.Names) == 0 && !ask.Every && slices.Contains(w.changed, p) {
 			before, _ := w.x.VCS.Show("HEAD", p) // a new file has none: all its functions are new
 			old := funcTexts(p, before)
 			for name, text := range funcTexts(p, now) {
@@ -226,7 +217,9 @@ func (w *mutateWorld) chosen(all []Break, files map[string][]byte, ask Ask) []Br
 			}
 		}
 	}
-	return slices.DeleteFunc(slices.Clone(all), func(b Break) bool { return !touched[b.File+"::"+b.Func] })
+	return slices.DeleteFunc(slices.Clone(all), func(b Break) bool {
+		return !touched[b.at()] && (len(ask.Names) == 0 && !ask.Every || !ask.Wants(b.at()))
+	})
 }
 
 // breakPackage tries the chosen breaks of the package ip on the tests of each package that builds from it, the
@@ -251,7 +244,7 @@ func (w *mutateWorld) breakPackage(ip string, ask Ask, until time.Time, out *Mut
 	}
 	funcs := map[string]bool{}
 	for _, b := range todo {
-		funcs[b.File+"::"+b.Func] = true
+		funcs[b.at()] = true
 	}
 	out.Funcs, out.Breaks = out.Funcs+len(funcs), out.Breaks+len(todo)
 	var users []string
@@ -269,8 +262,7 @@ func (w *mutateWorld) breakPackage(ip string, ask Ask, until time.Time, out *Mut
 		}
 		return cmp.Or(rank(a)-rank(b), strings.Compare(a, b))
 	})
-	reached, later := map[int]int{}, map[int]bool{}
-	notAsked := map[string]bool{}
+	reached, later, notAsked := map[int]int{}, map[int]bool{}, map[string]bool{}
 	for _, u := range users {
 		if len(todo) == 0 {
 			break
@@ -434,10 +426,7 @@ func (w *mutateWorld) drive(ip, u string, files map[string][]byte, all []Break, 
 				return ran, nil, err
 			}
 		}
-		if err := w.overlay(replace); err != nil {
-			return ran, nil, err
-		}
-		if r, err = w.goTest(u); err != nil {
+		if r, err = w.goTest(u, replace); err != nil {
 			return ran, nil, err
 		}
 		if _, answer, ok := strings.Cut(r.Stdout, "\n"+mutateMark); ok {
@@ -451,24 +440,19 @@ func (w *mutateWorld) drive(ip, u string, files map[string][]byte, all []Break, 
 	return ran, nil, errors.New(strings.Join(strings.Fields(strings.Join(tail(r.Stdout+"\n"+r.Stderr), " ")), " "))
 }
 
-// overlay writes the file that tells go which file stands for which file of the copy of the tree.
-func (w *mutateWorld) overlay(replace map[string]string) error {
+// goTest runs the driver in the test binary of the package u: sealed, but for the suite of an I/O module (run). It
+// has no limit of go's own, which would cost all results: the driver limits each run and starts none after its time. replace says
+// which file stands for which file of the copy of the tree.
+func (w *mutateWorld) goTest(u string, replace map[string]string) (sio.Result, error) {
 	abs := map[string]string{}
 	for place, p := range replace {
 		abs[w.root+"/"+mutateTree+place] = w.root + "/" + p
 	}
 	b, err := json.Marshal(map[string]any{"Replace": abs})
-	if err != nil {
-		return err
+	if err = errors.Join(err, w.disk.Write(mutateWork+"overlay.json", b, owner)); err != nil {
+		return sio.Result{}, err
 	}
-	return w.disk.Write(mutateWork+"overlay.json", b, owner)
-}
-
-// goTest runs the driver in the test binary of the package u: sealed, but for the suite of an I/O module (run). It
-// has no limit of go's own, which would cost all results: the driver limits each run and starts none after its time.
-func (w *mutateWorld) goTest(u string) (sio.Result, error) {
-	run := w.x.Programs.Sealed
-	g := goPkg{tests: w.tests[u]}
+	run, g := w.x.Programs.Sealed, goPkg{tests: w.tests[u]}
 	if w.x.Env[RealVar] == "1" || slices.ContainsFunc(w.modules, func(md checks.Module) bool { return md.IO && g.runs(md.Suite) }) {
 		run = w.x.Programs.Run
 	}
@@ -540,14 +524,10 @@ func (o Mutation) lines() []string {
 	}
 	out := []string{head + fmt.Sprintf(", in %.0f s", o.Took.Seconds())}
 	var unseen, uncalled, order []string
-	called := map[string]bool{}       // false: no test calls the function
+	noCall := map[string]bool{}       // no test calls the function: its first break says so
 	places := map[string][]Survivor{} // per function: the breaks no test reaches
 	for _, s := range o.Survivors {
-		at := s.File + "::" + s.Func
-		if _, met := called[at]; !met {
-			called[at] = true
-		}
-		switch {
+		switch at := s.at(); {
 		case s.Reached > 0:
 			tests := "1 test gets there, and it passes"
 			if s.Reached > 1 {
@@ -555,9 +535,9 @@ func (o Mutation) lines() []string {
 			}
 			unseen = append(unseen, fmt.Sprintf("%s:%d %s: %s; %s", s.File, s.Line, s.Func, s.What, tests))
 		case s.id == s.File+" "+s.Func+" nothing 1":
-			called[at] = false
+			noCall[at] = true
 			uncalled = append(uncalled, fmt.Sprintf("%s:%d %s: no test calls it", s.File, s.Line, s.Func))
-		default:
+		case !noCall[at]:
 			if places[at] == nil {
 				order = append(order, at)
 			}
@@ -566,9 +546,7 @@ func (o Mutation) lines() []string {
 	}
 	out = append(append(out, unseen...), uncalled...)
 	for _, at := range order {
-		if called[at] {
-			out = append(out, unreachedLine(places[at]))
-		}
+		out = append(out, unreachedLine(places[at]))
 	}
 	if n := len(o.NotAsked); n > 0 {
 		out = append(out, fmt.Sprintf("not asked, for it is suite-only or skips itself: %d %s (%s); a break that no other test sees is listed too",
