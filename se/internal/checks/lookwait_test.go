@@ -257,3 +257,26 @@ func TestALookThatEndsWithTheWaitForItIsKnown(t *testing.T) {
 	w.o.mu.Unlock()
 	w.until("the look is known", func() bool { return !w.leftOut() })
 }
+
+// A text goes back while a look runs, and comes again before the next look: the disturbed look compared other bytes, so it is no word on
+// this text. Else "0 findings" stays until the next commit.
+func TestALookAtOtherBytesIsNoWordOnTheText(t *testing.T) {
+	w, goOn := looking(t)
+	write := func(euros string) {
+		_ = w.disk().Seed("docs/requirements.md", []byte("- R1: a day costs at most "+euros+" euros\n"))
+		w.src.Emit("docs/requirements.md")
+		if _, ok := asked(w.x, "", []string{"docs/requirements.md"}, false); !ok {
+			t.Fatal("the ask got no answer")
+		}
+	}
+	write("15")
+	w.x.Clock.(*clock.Fake).Advance(allWait) // the rest after a look is as long as the look
+	goOn()
+	for over := false; !over; time.Sleep(time.Millisecond) {
+		w.o.mu.Lock()
+		over = w.o.looking == nil
+		w.o.mu.Unlock()
+	}
+	write("20")
+	w.until("the look is open", func() bool { return !w.leftOut() && slices.Contains(w.open(), theLook) })
+}

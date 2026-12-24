@@ -369,6 +369,9 @@ func (o *Owner) look() <-chan struct{} {
 			now := newGraph(o.nodes())
 			s.open, all = g.since(now, s.open)
 			g, all = now, all && len(o.due) == 0 && s.at != looked
+			if !all { // it can have compared other bytes than those of its texts
+				s.still = ""
+			}
 		}
 		if err == nil && s.at != looked {
 			err = o.see(g, s)
