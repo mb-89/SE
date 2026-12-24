@@ -247,7 +247,7 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `testsel/traced.go held: x.Files.Read` | the test is gone | Its old pass does not count. |
 | `testsel/traced.go runs: ResultsFor` | no run is kept | An older pass counts for the same code alone. The finding of a test that failed stays open, and stops the push. |
 | `testsel/traced.go runs: f.List` | no run is kept | An older pass counts for the same code alone. The finding of a test that failed stays open, and stops the push. |
-| `testsel/treetests.go cameOrWent: x.Files.Read` | the file is gone | It is the strict side: more tests run. |
+| `testsel/treetests.go walked: x.Files.Read` | the file is gone | It is the strict side: more tests run. |
 | `vc/behind.go Behind: g.DefaultBranch` | nothing wrong | se push says that there is no default branch. |
 | `vc/behind.go Behind: g.Head` | nothing wrong | se push says that there is no default branch. |
 | `vc/create.go Create: v.Branch` | nothing wrong | The question is just that: the error is the answer. |

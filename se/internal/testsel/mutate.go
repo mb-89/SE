@@ -585,17 +585,6 @@ func TestSEBreaks(t *setesting.T) {
 }
 `
 
-// touchedFuncs gives the functions of the file p that differ between two sources, as "<file>::<Func>".
-func touchedFuncs(p string, before, now []byte) map[string]bool {
-	out, old := map[string]bool{}, funcTexts(p, before)
-	for name, text := range funcTexts(p, now) {
-		if old[name] != text {
-			out[p+"::"+name] = true
-		}
-	}
-	return out
-}
-
 // switchFile and driverFile are the names of the two files a run adds to a package; no file has them on disk.
 func switchFile(dir string) string { return path.Join(dir, "se_breaks_switch.go") }
 func driverFile(dir string) string { return path.Join(dir, "se_breaks_test.go") }

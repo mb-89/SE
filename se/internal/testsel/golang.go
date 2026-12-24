@@ -478,7 +478,9 @@ func goModuleTests(x sio.IO, s selection, m string, l listing) (Outcome, error) 
 				}
 			}
 		}
-		report.explain(sel)
+		for _, t := range sel { // only a test that the answer names explains the fail of its package
+			report.failed[t.pkg] = report.failed[t.pkg] || report.result[t.key()] == "fail"
+		}
 		out.Printed += report.printed.String()
 		for ip, before := range inputs {
 			if now, _, err := g.inputs(ip); !s.dry && (err != nil || now != before) {
@@ -903,7 +905,7 @@ func below(f sio.Files, dir string, depth int) ([]string, error) {
 type goReport struct {
 	result, skipped map[string]string
 	output          map[string][]string
-	failed          map[string]bool // the packages with a failed test that the answer names (explain)
+	failed          map[string]bool // the packages with a failed test that the answer names (goModuleTests)
 	stderr          string
 	took            map[string]float64           // the seconds of each test
 	stopped         map[string]string            // each package that go stopped at its time limit -> the limit
@@ -1009,14 +1011,6 @@ func (g goReport) overTime(ip, dir string, sel []goTest) string {
 		s += "; then ran " + Brief(running)
 	}
 	return s
-}
-
-// explain notes the packages where a test of sel failed: only a test that the answer names explains the fail of its
-// package.
-func (g goReport) explain(sel []goTest) {
-	for _, t := range sel {
-		g.failed[t.pkg] = g.failed[t.pkg] || g.result[t.key()] == "fail"
-	}
 }
 
 // of gives the result of the test and, for a fail, what it printed. A failed package fails its test when the test has

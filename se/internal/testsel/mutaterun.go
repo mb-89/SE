@@ -220,7 +220,10 @@ func (w *mutateWorld) chosen(all []Break, files map[string][]byte, ask Ask) []Br
 	for p, now := range files {
 		if slices.Contains(w.changed, p) {
 			before, _ := w.x.VCS.Show("HEAD", p) // a new file has none: all its functions are new
-			maps.Copy(touched, touchedFuncs(p, before, now))
+			old := funcTexts(p, before)
+			for name, text := range funcTexts(p, now) {
+				touched[p+"::"+name] = old[name] != text
+			}
 		}
 	}
 	return slices.DeleteFunc(slices.Clone(all), func(b Break) bool { return !touched[b.File+"::"+b.Func] })
