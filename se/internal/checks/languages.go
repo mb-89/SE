@@ -1,6 +1,7 @@
 package checks
 
 import (
+	"cmp"
 	"path"
 	"regexp"
 	"slices"
@@ -20,25 +21,12 @@ const languagesKey = "checks.languages"
 
 // languagesOf gives the languages of which the file at p needs one, by its ending or as the build file of a tool; none for any other.
 func languagesOf(p string) []string {
-	switch path.Base(p) {
-	case "CMakeLists.txt":
-		return []string{"c", "c++"}
-	case "build.zig":
-		return []string{"zig"}
-	case "Cargo.toml":
-		return []string{"rust"}
-	case "pom.xml", "build.gradle", "build.gradle.kts":
-		return []string{"java", "kotlin"}
-	}
-	if path.Ext(p) == ".h" {
-		return []string{"c", "c++"}
-	}
-	if l := map[string]string{".go": "go", ".py": "python", ".js": "javascript", ".jsx": "javascript", ".mjs": "javascript", ".cjs": "javascript",
+	needs := map[string]string{"CMakeLists.txt": "c c++", "build.zig": "zig", "Cargo.toml": "rust", "pom.xml": "java kotlin",
+		"build.gradle": "java kotlin", "build.gradle.kts": "java kotlin",
+		".h": "c c++", ".go": "go", ".py": "python", ".js": "javascript", ".jsx": "javascript", ".mjs": "javascript", ".cjs": "javascript",
 		".ts": "typescript", ".tsx": "typescript", ".rs": "rust", ".java": "java", ".kt": "kotlin", ".c": "c", ".cc": "c++", ".cpp": "c++",
-		".hpp": "c++", ".zig": "zig", ".cs": "csharp", ".rb": "ruby", ".swift": "swift", ".php": "php"}[path.Ext(p)]; l != "" {
-		return []string{l}
-	}
-	return nil
+		".hpp": "c++", ".zig": "zig", ".cs": "csharp", ".rb": "ruby", ".swift": "swift", ".php": "php"}
+	return strings.Fields(cmp.Or(needs[path.Base(p)], needs[path.Ext(p)]))
 }
 
 // languages gives the languages that the project names, read once for a run; a value of a chat does not count.

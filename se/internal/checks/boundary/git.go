@@ -45,12 +45,6 @@ func starters() []string {
 		"Sealed", "Interactive", "Detach"}
 }
 
-// call is one Git call in a file.
-type call struct {
-	line int
-	why  string
-}
-
 // Git gives an error finding for each Git call in the module's Go files outside the version control port and the
 // doors, and for each door that runs no git any more. fsys is the module's top folder; doors maps a file to its
 // reason. Test files and the folders testdata, vendor and hidden folders are not read. A file that does not parse is
@@ -59,17 +53,10 @@ func Git(fsys fs.FS, doors map[string]string) ([]msg.Finding, error) {
 	var out []msg.Finding
 	runs := map[string]bool{}
 	err := walkGo(fsys, "the Git boundary check", func(fset *token.FileSet, p string, f *ast.File) {
-		calls := gitCalls(fset, f)
-		if len(calls) > 0 {
-			runs[p] = true
-		}
-		if strings.HasPrefix(p, VCSPort) || doors[p] != "" {
-			return
-		}
-		for _, c := range calls {
-			out = append(out, store.New(GitRule, "error", p, c.line, "", p+" runs git directly: "+c.why,
-				"only the version control port se/"+VCSPort+" runs git (DEC28, VC1.3)",
-				"call the port sio.VersionControl (vc/read, vc/write) instead, or name a door with its reason in the git: of its door's module.yaml"))
+		calls := gitCalls(fset, p, f)
+		runs[p] = len(calls) > 0
+		if !strings.HasPrefix(p, VCSPort) && doors[p] == "" {
+			out = append(out, calls...)
 		}
 	})
 	if err != nil {
@@ -115,20 +102,22 @@ func walkGo(fsys fs.FS, check string, each func(fset *token.FileSet, p string, f
 	})
 }
 
-// gitCalls gives the Git calls of a parsed file (VC1.3 G2): an import of a Git library; a call of a starter whose
+// gitCalls gives a finding for each Git call of the parsed file p (VC1.3 G2): an import of a Git library; a call of a starter whose
 // first text argument names git; and, in a file that starts a process, the text "git" anywhere.
-func gitCalls(fset *token.FileSet, f *ast.File) []call {
-	var out []call
-	line := func(n ast.Node) int { return fset.Position(n.Pos()).Line }
+func gitCalls(fset *token.FileSet, p string, f *ast.File) []msg.Finding {
+	var out []msg.Finding
+	call := func(n ast.Node, why string) {
+		out = append(out, store.New(GitRule, "error", p, fset.Position(n.Pos()).Line, "", p+" runs git directly: "+why,
+			"only the version control port se/"+VCSPort+" runs git (DEC28, VC1.3)",
+			"call the port sio.VersionControl (vc/read, vc/write) instead, or name a door with its reason in the git: of its door's module.yaml"))
+	}
 	starts := false
 	for _, im := range f.Imports {
-		p, _ := strconv.Unquote(im.Path.Value)
-		if p == "os/exec" {
-			starts = true
-		}
+		ip, _ := strconv.Unquote(im.Path.Value)
+		starts = starts || ip == "os/exec"
 		for _, lib := range gitLibraries() {
-			if strings.HasPrefix(p, lib) {
-				out = append(out, call{line(im), "imports the Git library " + p})
+			if strings.HasPrefix(ip, lib) {
+				call(im, "imports the Git library "+ip)
 			}
 		}
 	}
@@ -142,9 +131,7 @@ func gitCalls(fset *token.FileSet, f *ast.File) []call {
 			}
 		case *ast.CallExpr:
 			name := callee(n)
-			if slices.Contains([]string{"StartProcess", "ForkExec", "Exec"}, name) {
-				starts = true
-			}
+			starts = starts || slices.Contains([]string{"StartProcess", "ForkExec", "Exec"}, name)
 			if !slices.Contains(starters(), name) {
 				return true
 			}
@@ -155,7 +142,7 @@ func gitCalls(fset *token.FileSet, f *ast.File) []call {
 				}
 				if isGit(lit) {
 					named[lit] = true
-					out = append(out, call{line(lit), "calls " + name + " with the program " + lit.Value})
+					call(lit, "calls "+name+" with the program "+lit.Value)
 				}
 				break // the first text argument names the program
 			}
@@ -165,11 +152,11 @@ func gitCalls(fset *token.FileSet, f *ast.File) []call {
 	if starts {
 		for _, lit := range texts {
 			if !named[lit] {
-				out = append(out, call{line(lit), "starts a process and names the program " + lit.Value})
+				call(lit, "starts a process and names the program "+lit.Value)
 			}
 		}
 	}
-	slices.SortFunc(out, func(a, b call) int { return a.line - b.line })
+	slices.SortFunc(out, func(a, b msg.Finding) int { return a.Line - b.Line })
 	return out
 }
 

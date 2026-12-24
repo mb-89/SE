@@ -130,9 +130,7 @@ func Tidy(p sio.Programs, env map[string]string) ([]msg.Finding, error) {
 }
 
 // changes reads the +/- lines of the diff of go.mod, one change for each module, in the order of the diff.
-func changes(diff string) []change {
-	var order []string
-	by := map[string]*change{}
+func changes(diff string) (out []*change) {
 	for _, l := range strings.Split(diff, "\n") {
 		if strings.HasPrefix(l, "---") || strings.HasPrefix(l, "+++") || len(l) < 2 || (l[0] != '-' && l[0] != '+') {
 			continue
@@ -144,12 +142,11 @@ func changes(diff string) []change {
 		if f[0] == "require" {
 			f = f[1:]
 		}
-		c := by[f[0]]
-		if c == nil {
-			c = &change{module: f[0]}
-			by[f[0]] = c
-			order = append(order, f[0])
+		i := slices.IndexFunc(out, func(c *change) bool { return c.module == f[0] })
+		if i < 0 {
+			i, out = len(out), append(out, &change{module: f[0]})
 		}
+		c := out[i]
 		if l[0] == '-' {
 			c.gone = true
 			if !c.added {
@@ -159,14 +156,10 @@ func changes(diff string) []change {
 			c.added, c.indirect = true, ind
 		}
 	}
-	out := make([]change, 0, len(order))
-	for _, m := range order {
-		out = append(out, *by[m])
-	}
 	return out
 }
 
-func tidyFinding(c change) msg.Finding {
+func tidyFinding(c *change) msg.Finding {
 	var cause, remedy string
 	switch {
 	case c.gone && c.added && c.indirect:
