@@ -7,7 +7,7 @@ commands:
   - name: doc create
     purpose: create an SE document from a template, through the write gate
     replaces: ["copy an older document and empty it"]
-    help: Creates a document, such as a Pugh matrix, from a template of se-std. The gate checks every value. A wrong value is refused with the place, the values the template allows there and a remedy; nothing is written. A draft may miss values; a complete document has them all. The document lives as a Markdown file in the project, with a history beside it. A template of the form front-matter, such as se-std/item/card, has its fields as the front matter of the file, as a work item has them.
+    help: Creates a document, such as a Pugh matrix, from a template of se-std. SE checks every value. When one is wrong, it writes nothing and gives the place, the values that the template allows there and a remedy. A draft may miss values; a complete document has them all. The document is a Markdown file in the project, with a history beside it. With a template such as se-std/item/card, the fields stand in the front matter of the file.
     by-hand: {free: "a new file is no document of SE yet, and doc get checks each one that it reads"}
     places:
       shell: creates the document from JSON and prints its hash, or the wrong fields
@@ -21,7 +21,7 @@ commands:
         required: true
       - name: path
         type: text
-        help: the Markdown home in the project, for example docs/transport.md
+        help: the Markdown file in the project, for example docs/transport.md
         positional: true
         required: true
       - name: state
@@ -36,7 +36,7 @@ commands:
   - name: doc patch
     purpose: change an SE document by a JSON Patch, all or nothing
     replaces: ["edit the data of a document by hand"]
-    help: Applies a JSON Patch (RFC 6902) - add, remove, replace and test - through the write gate. One wrong operation changes nothing. A test of /_hash with the hash from doc get checks that nobody changed the document since. --state complete moves a draft on once every value is there.
+    help: Applies a JSON Patch (RFC 6902) - add, remove, replace and test. One wrong operation changes nothing. A test of /_hash with the hash from doc get checks that nobody changed the document since. --state complete moves a draft on once every value is there.
     by-hand: {refused-by: [docs.by-hand]}
     places:
       shell: applies the patch and prints the new hash, or the wrong fields
@@ -45,7 +45,7 @@ commands:
     inputs:
       - name: path
         type: text
-        help: the Markdown home of the document
+        help: the Markdown file of the document
         positional: true
         required: true
       - name: patch
@@ -59,7 +59,7 @@ commands:
   - name: doc get
     purpose: read an SE document with its hash
     replaces: ["open the file and work out its hash"]
-    help: Reads a document through the write gate and gives it with its hash. A home that a person edited to a wrong value is refused with the wrong fields and the last good snapshot. --from reads a page that doc render wrote.
+    help: Gives a document with its hash. When somebody edited its file to a wrong value, SE refuses it and gives the wrong fields and the last good snapshot. --from reads a page that doc render wrote.
     by-hand: {free: "it only reads"}
     places:
       shell: prints the document as JSON with its hash
@@ -68,7 +68,7 @@ commands:
     inputs:
       - name: path
         type: text
-        help: the Markdown home of the document
+        help: the Markdown file of the document
         positional: true
       - name: from
         type: text
@@ -76,7 +76,7 @@ commands:
   - name: doc render
     purpose: write the standalone HTML page of an SE document
     replaces: ["export a document with another program"]
-    help: Writes one HTML page that opens from disk with no network, or a Markdown file with --adapter markdown. The page holds the document in a data block, so it reads back to the same document. A part the adapter cannot draw shows as a table of its fields, and the answer names each such part.
+    help: Writes one HTML page that opens from disk with no network, or a Markdown file with --adapter markdown. The page holds the document in a data block, so it reads back to the same document. A part that it cannot draw shows as a table of its fields, and the answer names each.
     by-hand: {free: "no page is there before, and a commit takes none (templates.home)"}
     places:
       shell: writes the page and prints its path
@@ -85,12 +85,12 @@ commands:
     inputs:
       - name: path
         type: text
-        help: the Markdown home of the document
+        help: the Markdown file of the document
         positional: true
         required: true
       - name: out
         type: text
-        help: the file to write; without it, the home's path with .html, or .render.md for markdown
+        help: the file to write; without it, the path of the document with .html, or .render.md for markdown
       - name: adapter
         type: text
         help: the adapter that writes it
@@ -99,7 +99,7 @@ commands:
   - name: trust
     purpose: trust the code of a template module, by its version and content hash
     replaces: ["write the hash of a module into the settings by hand"]
-    help: Gives the hash of the module's tree at the version that se.yaml names for it, as <module>@<version>. The person records it in se.yaml under the module's entry as trust (version and hash). A code part of the module loads only while both match the tree. A change of the tree at the same version lapses the trust. Only the person trusts code; an agent cannot.
+    help: Gives the hash of the module's tree at the version that se.yaml names for it, as <module>@<version>. You record it in se.yaml under the module's entry as trust (version and hash). A code part of the module loads only while both match the tree. A change of the tree at the same version ends the trust. Only you can trust code.
     by-hand: {free: "the hash stands in se.yaml, which settings.files guards"}
     places:
       shell: prints the version and the hash to record
@@ -245,7 +245,7 @@ rules:
     name: templates.home
     doors: [write, command]
     level: block
-    description: A page that SE derives from an item is out of date at the next change of the item, so no commit takes it (PS2.4).
+    description: A page that SE derives from an item is out of date at the next change of the item, so no commit takes it.
     expects: each item has one home; SE derives views, forms and tool schemas and commits none (F44.c)
     remedy: remove the derived file from the commit (delete it, or git rm --cached <file>); SE derives it again when needed
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml

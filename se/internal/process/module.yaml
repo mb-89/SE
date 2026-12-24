@@ -82,7 +82,7 @@ rules:
     level: warning
   - id: prc-008
     name: sentinel.unanswered
-    description: A tool call runs with no verdict when SE gives no answer in time or is down, so that SE never stalls the agent (DEC-U84). SE counts such calls of the open sessions.
+    description: A tool call runs with no verdict when SE gives no answer in time or is down, so that SE never stalls the agent. se help limits of the sentinel says when.
     remedy: read what the calls changed; se status starts SE when it is down
     level: warning
   - id: prc-009
@@ -192,7 +192,7 @@ rules:
   - id: prc-022
     name: git.flow-new
     doors: [command]
-    description: In a project that se-flow manages, an issue and a pull request come only from the tool of the flow, which checks them first. Work past it has no plan, and nobody picks it up. The rule is off in any other project.
+    description: In a project that se-flow manages, an issue and a pull request come only from the tool of the flow, which checks them first. Nobody picks up work past it. The rule is off in any other project.
     level: "off"
     expects: a project without se-flow files its issues and pull requests as it wants
     remedy: go on
@@ -204,7 +204,7 @@ rules:
     name: git.handover
     doors: [command]
     level: block
-    description: A handover is private. In version control it is a leak (HND1).
+    description: A handover is private. In version control it is a leak.
     expects: a commit adds no handover file
     remedy: take it out of the commit (git rm --cached <file>); SE keeps its handover in .se/handover.md, which Git ignores
   - id: prc-024
@@ -224,7 +224,7 @@ rules:
   - id: prc-026
     name: tools.replaced
     doors: [command]
-    description: A tool of SE does this step, so the step by hand is refused, and the refusal names the tool (C28).
+    description: A tool of SE does this step, so the step by hand is refused, and the refusal names the tool.
     level: block
     expects: a step that a tool replaces runs through the tool
     remedy: use the tool that the cause names
@@ -290,14 +290,14 @@ rules:
     name: card.direct-write
     doors: [command]
     level: block
-    description: "A card that fails a check must not leave the box: its body goes to GitHub only through se-flow (node flow.html new or push), which checks it first (TR1)."
+    description: A card that fails a check must not leave this machine. Its body goes to GitHub only through se-flow (node flow.html new or push), which checks it first.
     expects: "a card's body goes to GitHub only through se-flow (node flow.html new or push), which writes nothing while a check fails (TR1)"
     remedy: "write the card to a file and run node flow.html push CARD FILE (a new card: node flow.html new KIND FILE); get flow.html from {cockpit}"
   - id: prc-036
     name: private.send
     doors: [command]
     level: block
-    description: "Everybody can read what stands at a public host, so SE reads each text before it goes there: a push, a pull request, an issue or a comment."
+    description: Everybody can read what stands at a public host. So SE reads each text before it goes there, such as a push, a pull request, an issue or a comment.
     expects: "nothing private leaves this computer for a host that everybody can read (F54.d)"
     remedy: "take it out, or write a neutral example such as user or example.org, then send it again"
   - id: prc-037
@@ -352,7 +352,7 @@ help:
     text: "A worker is an agent session that does one issue. The flow tool, se-flow, starts workers in a project that it manages. SE alone starts none."
   - topic: call listener
     kind: term
-    text: "It plays your microphone and the sound of the call into one recording device, on Windows only. Start it with se tool call-listener start. Your dictation app listens there, and the agent reads its text. On any other system, write the answers down, or say them to the agent afterwards."
+    text: With it your dictation app hears both sides of a call, and the agent reads its text. It runs on Windows only. Start it with se tool call-listener start. On any other system, write the answers down, or say them to the agent afterwards.
     see: [form]
   - topic: house rules
     kind: term
@@ -403,7 +403,7 @@ help:
     see: [cockpit]
   - topic: limits of the sentinel
     kind: topic
-    text: "SE judges each tool call of an agent before it runs. A call waits for the answer for two seconds at most. When SE starts again after a crash and is not back in that time, the call passes, and the agent is told that SE did not check it. Nothing that an agent writes in a call causes such a crash: a call that SE cannot read is refused. SE counts each call that passed, and the retro names each time."
+    text: 'SE judges each tool call of an agent before it runs. A call waits for the answer for two seconds at most. When SE is not back in that time after a crash, the call passes, and the agent is told that SE did not check it. Nothing that an agent writes in a call causes such a crash: a call that SE cannot read is refused. The retro names each call that passed.'
     see: [status, retro]
   - topic: DSM
     kind: term

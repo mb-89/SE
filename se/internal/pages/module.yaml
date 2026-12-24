@@ -6,7 +6,7 @@ commands:
   - name: cockpit
     purpose: open the cockpit
     replaces: ["look for the address of the page"]
-    help: Gives the link of the cockpit, se-flow's page for the project's cards ({cockpit}). It shows the queue, the plan and what waits for you.
+    help: Gives the link of the cockpit ({cockpit}).
     by-hand: {free: "it only opens a page"}
     places:
       shell: prints the link of the cockpit
@@ -16,7 +16,7 @@ commands:
   - name: snapshot
     purpose: make a page of SE as one file
     replaces: ["write a form with its fields and rules by hand"]
-    help: Writes a page of SE as one HTML file, which opens without a network, also on a phone. A Markdown document of the project, for example docs/shape.md, becomes a review copy - whoever gets it writes a comment beside each paragraph, without SE, and se form puts the comments of the returned file at their places. The page docs is the documentation of SE. The page process shows the state of each step and each gate. A page such as form-requirement is the form of a template. Whoever gets a form opens it in a browser, fills it without SE and without a network, and presses Save. SE asks first which item it is for, or new for something that is not there yet; --choices answers that. se form reads the filled file.
+    help: Writes a page of SE as one HTML file, which opens without a network, also on a phone. A Markdown document of the project, for example docs/shape.md, becomes a review copy; se help review copy says what to do with it. The page docs is the documentation of SE. The page process shows the state of each step and each gate. A page such as form-requirement is the form of a template. Whoever gets a form fills it in a browser, without SE, and presses Save. SE asks first which item it is for, or new for something that is not there yet; --choices answers that. se form reads the filled file.
     by-hand: {free: "a page by hand is a file like any other, so the sentinel cannot tell it"}
     places:
       shell: writes the file and prints its path, or what it needs to know first
@@ -34,7 +34,7 @@ commands:
   - name: form
     purpose: take the answers of a form, or the comments of a review copy, that came back
     replaces: ["copy the answers of a form into the document"]
-    help: Reads a review copy or a filled form page that came back. Each comment on a review copy becomes a note with the words that it is on, and stands at its place in the next copy. It names each comment whose place is gone, with the nearest one. No text of the document changes. Of a form, each good answer goes into the document or item that the form was made for, and each bad one is named with what is allowed there. A form for something new needs --to with its file. When somebody else changed the file since the form went out, each answer that they did not touch goes in; a value that both changed stays, and is named. A comment on the form is kept as a note. The same form can come back with its answers corrected.
+    help: Reads a review copy or a filled form page that came back. Each comment on a review copy becomes a note with the words that it is on, and stands at its place in the next copy. It names each comment whose place is gone, with the nearest one. No text of the document changes. Of a form, each good answer goes into the document or item that the form was made for. Each bad one is named, with what is allowed there. A form for something new needs --to with its file. When somebody else changed the file since the form went out, a value that both changed stays, and is named. A comment on the form is kept as a note. The same form can come back with its answers corrected.
     by-hand: {free: "an answer goes into a file that the agent may also write for another reason"}
     places:
       shell: saves the good answers and prints a line for each bad one
@@ -99,7 +99,7 @@ rules:
     fixed: what the command needs is not there
   - id: pag-009
     name: pages.form.changed
-    description: Somebody else changed the document or item since the form went out, so SE wrote none of the answers.
+    description: The document or item has another template now than its form, so SE wrote none of the answers.
     remedy: make a new form of it, and copy the answers over
     level: error
     fixed: the command stopped here, and nothing after it ran
@@ -146,7 +146,7 @@ help:
     see: [snapshot, form]
   - topic: cockpit
     kind: term
-    text: The cockpit is the set of pages where you read and decide. Its pages are the queue, the trace, the plan, the progress map, the reviews and the settings view.
+    text: The cockpit is se-flow's page for the cards of your project, where you read and decide. It shows the queue, the plan and what waits for you.
     see: [cockpit]
 
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml

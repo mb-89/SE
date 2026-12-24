@@ -16,7 +16,7 @@ commands:
     needs-agent: true # AB6 T1: the typed /se:next needs the agent's judgement or context
   - name: push
     purpose: push the committed work, once the checks pass
-    help: A project's work goes to its default branch on the remote. In a project that se-flow manages, the work of a card goes to the card's branch work/<id>, never to the default branch. SE checks the branch merged with the remote's default branch, pushes the branch as it is, and names the hand-in of the flow. When the remote's branch has other commits, it refuses and names the merge. The sentinel refuses a raw push of an agent to the default branch.
+    help: A project's work goes to its default branch on the remote. In a project that se-flow manages, the work of a card goes to the card's branch work/<id>, never to the default branch. SE checks the branch merged with the remote's default branch, pushes the branch as it is, and names the hand-in of the flow. When the remote's branch has other commits, it refuses and names the merge.
     by-hand: {refused-by: [git.push-dev]}
     places:
       shell: checks the committed work and pushes it to the remote
@@ -31,7 +31,7 @@ commands:
   - name: status
     purpose: print the status summary, or the counts and items a filter selects
     replaces: ["count the open steps and findings by hand"]
-    help: "Prints the status summary that the status bar shows - the items that wait for you (Q), the open notes (N) and the specification issues (S). It also shows the open findings by severity (I W E C), and what is in work. A filter lists what is behind the counts it selects, one line each - for example kind: S, or S for short. The filter is the one filter language of SE. It has words, name: value, and, or, not, brackets, * and /patterns/. In a session, type /se:status or /se:status S."
+    help: 'Prints the status summary that the status bar shows; se help status bar says what each count is. A filter lists what is behind the counts it selects, one line each - for example kind: S, or S for short. se help filter says what a filter can be. In a session, type /se:status or /se:status S.'
     by-hand: {free: "it only reads"}
     places:
       shell: prints the status summary as one line; with a filter, one line per count and item
@@ -82,7 +82,7 @@ rules:
 help:
   - topic: status bar
     kind: term
-    text: The status bar above the prompt shows that SE runs. It has its version, the items that wait for you (Q), the open notes (N) and the specification issues (S). It also has the open findings (I W E C) and what is in work. The digits are the number of items, and ?? means that SE does not know the number yet. SE does not ask GitHub for Q. It shows the queue that se-flow read last on this machine, and says how old it is. Without one, Q is not known.
+    text: The status bar above the prompt shows that SE runs. It shows the version of SE, the items that wait for you (Q), the open notes (N) and the specification issues (S). It also shows the open findings by severity (I W E C) and what is in work. The digits are the number of items, and ?? means that SE does not know the number yet. Q is the queue that se-flow read last on this machine, with its age. Without one, Q is not known.
     see: [status]
   - topic: filter
     kind: term

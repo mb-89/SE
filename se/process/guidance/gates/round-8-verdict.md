@@ -5,9 +5,10 @@ kind: rule
 tags: [review]
 ---
 
-The person decides, by the bless of the gate's issue, or in their terminal where the project has no issues. Say what you found in the line `Verdict:`, with your role as the name.
-- Passed: the gate goes to the person as an issue.
-- Passed with fixes: small repairs before the person sees the gate; the next review reads only the change. Write a line `Fix: ...` for each, with its place.
-- Failed: the chapter is repaired, handed over again and reviewed a second time. Name the repairs that block.
+The person decides. Say what you found in a line `Verdict: <word>, by <your role>`, with one of these words:
 
-Failed means that the work very likely misses its goals, or that it is too incomplete to judge.
+- `passed`: the gate goes to the person.
+- `passed with fixes`: small repairs come before the person sees the gate. Write a line `Fix: ...` for each, with its place.
+- `failed`: the work very likely misses its goals, or it is too incomplete to judge. Name the repairs that block.
+
+After the last two the chapter is repaired and handed over again. Then a reviewer with a fresh context reviews the whole chapter.
