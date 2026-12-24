@@ -162,7 +162,7 @@ func TestRealSetupBringsObs(t *testing.T) {
 		}
 		return strings.TrimSpace(string(out))
 	}
-	if got := setup("install", "obs"); got != "installed obs, which draws SE's pages" {
+	if got := setup("install", "obs"); !strings.HasSuffix(got, "260 MB, once\ninstalled obs, which draws SE's pages") {
 		t.Errorf("%q", got)
 	}
 	env := map[string]string{"HOME": home, "USERPROFILE": home}

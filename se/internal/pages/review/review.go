@@ -6,14 +6,13 @@ package review
 
 import (
 	"bytes"
-	"encoding/json"
+	"cmp"
 	"errors"
 	"fmt"
 	"io/fs"
 	"regexp"
 	"slices"
 	"strings"
-	"unicode"
 
 	"golang.org/x/text/unicode/norm"
 
@@ -34,7 +33,7 @@ type Page struct {
 // Node is one block of today's page: its id, as a comment's target names it, and its text.
 type Node struct{ ID, Text string }
 
-// Result counts the entries of one model: new, changed, removed by the author, and the same as stored.
+// Result counts the entries of one model: new, changed, and the same as stored.
 type Result struct{ Added, Changed, Same int }
 
 // Store keeps the overlay files of a page, by file name, in the page's private state folder (R8). Read of a
@@ -64,63 +63,33 @@ const notePrefix = "Outside comment, not checked. "
 
 func refuse(format string, a ...any) error { return &sio.Refused{Msg: fmt.Sprintf(format, a...)} }
 
-// told is what a reader did, in words. It is a note too, but for a comment that they resolved: that one waits for nobody.
-type told struct {
-	text string
-	note bool
-}
-
 // same says whether nobody changed the entry: a comment with the words of before is the same one, also at a new place and where the
 // copy that went out showed it as resolved.
 func same(before, now entry) bool {
 	return bytes.Equal(before.raw, now.raw) || now.kind == "comments" && before.kind == now.kind && before.text == now.text && before.inReplyTo == now.inReplyTo
 }
 
-// diffEntries counts the entries of m against the author's stored set own (nil if none) and gives the words for each added or
-// changed entry. union holds every set, for the notes' items.
-func diffEntries(p Page, own, m *overlay, union []*overlay) (Result, []told) {
-	old := map[string]entry{}
-	if own != nil {
-		for _, e := range own.entries {
-			old[e.id] = e
-		}
+// checker builds the check of the comment format once.
+func (in *Intake) checker() (err error) {
+	if in.Check == nil {
+		in.Check, err = comments.New()
 	}
-	comments := map[string]entry{}
-	for _, o := range union {
-		for _, e := range o.entries {
-			if e.kind == "comments" {
-				comments[e.id] = e
-			}
-		}
-	}
-	var res Result
-	var texts []told
-	for _, e := range m.entries {
-		before, known := old[e.id]
-		switch {
-		case !known:
-			res.Added++
-			texts = append(texts, told{noteText(p, e, false, comments), e.kind != "states" || e.state != "resolved"})
-		case !same(before, e):
-			res.Changed++
-			texts = append(texts, told{noteText(p, e, true, comments), true})
-		default:
-			res.Same++
-		}
-	}
-	return res, texts
+	return err
 }
 
 // read gives every stored overlay by principal.
 func (in *Intake) read() (map[string]*overlay, error) {
+	if err := in.checker(); err != nil {
+		return nil, err
+	}
 	names, err := in.Store.List()
 	if err != nil {
 		return nil, err
 	}
 	out := map[string]*overlay{}
 	for _, name := range names {
-		pr, ok := principalOf(name)
-		if !ok {
+		pr := strings.TrimSuffix(strings.TrimPrefix(name, "comments."), ".json")
+		if name != fileName(pr) || !principalRE.MatchString(pr) {
 			continue
 		}
 		b, err := in.Store.Read(name)
@@ -142,35 +111,17 @@ func (in *Intake) read() (map[string]*overlay, error) {
 // fileName is the store's file of a principal; Feed adds the manifest's stem.
 func fileName(principal string) string { return "comments." + principal + ".json" }
 
-func principalOf(name string) (string, bool) {
-	if !strings.HasPrefix(name, "comments.") || !strings.HasSuffix(name, ".json") {
-		return "", false
-	}
-	pr := strings.TrimSuffix(strings.TrimPrefix(name, "comments."), ".json")
-	return pr, principalRE.MatchString(pr)
-}
-
 // fileNameForm is an author's principal, as obs-html forms it: no accents, lower case, other characters runs of "-".
 func fileNameForm(author string) string {
-	var b strings.Builder
-	dash := false
-	for _, r := range norm.NFKD.String(author) {
-		if unicode.Is(unicode.Mn, r) {
-			continue
-		}
-		r = unicode.ToLower(r)
-		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
-			b.WriteRune(r)
-			dash = false
-		} else if !dash {
-			b.WriteByte('-')
-			dash = true
-		}
-	}
-	return strings.Trim(b.String(), "-")
+	plain := strings.ToLower(accents.ReplaceAllString(norm.NFKD.String(author), ""))
+	return strings.Trim(noName.ReplaceAllString(plain, "-"), "-")
 }
 
-var principalRE = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
+var (
+	accents     = regexp.MustCompile(`\p{Mn}`)
+	noName      = regexp.MustCompile(`[^a-z0-9]+`)
+	principalRE = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
+)
 
 // noteText is the note of an added or changed entry: who did what on which page and item, and the comment's text.
 func noteText(p Page, e entry, changed bool, comments map[string]entry) string {
@@ -183,29 +134,22 @@ func noteText(p Page, e entry, changed bool, comments map[string]entry) string {
 		of = comments[e.stateOf]
 	}
 	if of.target != nil {
-		quote := of.target.Quote
-		if quote == "" {
-			quote = textOf(p.Nodes, of.target.Node)
-		}
-		if quote != "" {
+		if quote := cmp.Or(of.target.Quote, textOf(p.Nodes, of.target.Node)); quote != "" {
 			where += `, at "` + shorten(quote) + `"`
 		}
 	}
-	switch e.kind {
-	case "decisions":
-		return fmt.Sprintf("%s%s %s what stands on %s.", notePrefix, e.author, e.state, where)
-	case "states":
-		verb := map[string]string{"resolved": "resolved", "open": "reopened"}[e.state]
-		return fmt.Sprintf("%s%s %s a comment on %s: %s", notePrefix, e.author, verb, where, of.text)
-	}
 	verb := "on"
 	switch {
+	case e.kind == "decisions":
+		return fmt.Sprintf("%s%s %s what stands on %s.", notePrefix, e.author, e.state, where)
+	case e.kind == "states":
+		verb = map[string]string{"resolved": "resolved", "open": "reopened"}[e.state] + " a comment on"
 	case changed:
 		verb = "changed a comment on"
 	case e.inReplyTo != "":
 		verb = "replied on"
 	}
-	return fmt.Sprintf("%s%s %s %s: %s", notePrefix, e.author, verb, where, e.text)
+	return fmt.Sprintf("%s%s %s %s: %s", notePrefix, e.author, verb, where, of.text)
 }
 
 // textOf gives the words of the node id, "" for none.
@@ -219,15 +163,12 @@ func textOf(ns []Node, id string) string {
 // Waiting is a comment whose note is still open: the number of the note and its words.
 type Waiting struct{ ID, Text string }
 
-// Open gives the stored comments of the page that still wait, in the order of their numbers. number says the number of the open note
+// open gives the comments of the sets that still wait, in the order of their numbers. number says the number of the open note
 // with a text, "" for none.
-func (in *Intake) Open(p Page, number func(note string) string) ([]Waiting, error) {
-	stored, all, err := in.stored()
-	if err != nil {
-		return nil, err
-	}
+func open(p Page, sets map[string]*overlay, number func(note string) string) []Waiting {
+	all := commentsOf(sets)
 	var out []Waiting
-	for _, o := range stored {
+	for _, o := range sets {
 		for _, e := range o.entries {
 			for _, changed := range []bool{false, true} {
 				text := noteText(p, e, changed, all)
@@ -238,58 +179,39 @@ func (in *Intake) Open(p Page, number func(note string) string) ([]Waiting, erro
 		}
 	}
 	slices.SortFunc(out, func(a, b Waiting) int { return strings.Compare(a.ID, b.ID) })
-	return out, nil
+	return out
 }
 
-// stored gives every stored overlay by principal, and the comments of them all by id.
-func (in *Intake) stored() (map[string]*overlay, map[string]entry, error) {
-	if in.Check == nil {
-		c, err := comments.New()
-		if err != nil {
-			return nil, nil, err
-		}
-		in.Check = c
-	}
-	stored, err := in.read()
+// commentsOf gives the comments of all sets by id.
+func commentsOf(sets map[string]*overlay) map[string]entry {
 	all := map[string]entry{}
-	for _, o := range stored {
+	for _, o := range sets {
 		for _, e := range o.entries {
 			if e.kind == "comments" {
 				all[e.id] = e
 			}
 		}
 	}
-	return stored, all, err
+	return all
 }
 
 // Shown gives the stored comments as vault files beside the manifest, named as obs names a principal's overlay file:
 // manifest.comments.<principal>.json (R11). Every build and every snapshot of the page gets them. A comment that nobody waits for any
 // more goes out as resolved: waits says it of the text of its note.
 func (in *Intake) Shown(p Page, waits func(note string) bool) (map[string]string, error) {
-	stored, all, err := in.stored()
+	stored, err := in.read()
 	if err != nil {
 		return nil, err
 	}
+	all := commentsOf(stored)
 	out := map[string]string{}
 	for pr, o := range stored {
 		for i, e := range o.entries {
-			if e.kind != "comments" || waits(noteText(p, e, false, all)) || waits(noteText(p, e, true, all)) {
-				continue
-			}
-			var m map[string]any
-			if err := json.Unmarshal(e.raw, &m); err != nil {
-				return nil, err
-			}
-			m["state"] = "resolved"
-			if o.entries[i].raw, err = json.Marshal(m); err != nil {
-				return nil, err
+			if e.kind == "comments" && !waits(noteText(p, e, false, all)) && !waits(noteText(p, e, true, all)) {
+				o.entries[i] = e.with(func(m map[string]any) { m["state"] = "resolved" })
 			}
 		}
-		b, err := o.file()
-		if err != nil {
-			return nil, err
-		}
-		out["manifest."+fileName(pr)] = string(b)
+		out["manifest."+fileName(pr)] = string(o.file())
 	}
 	return out, nil
 }
@@ -309,12 +231,8 @@ func itemOf(p Page, e entry, comments map[string]entry) string {
 		seen[next] = true
 		e = c
 	}
-	if i := strings.IndexByte(e.target.Node, ':'); i >= 0 {
-		if item, ok := p.Items[e.target.Node[i+1:]]; ok {
-			return item
-		}
-	}
-	return p.Items[e.target.Chapter]
+	_, row, _ := strings.Cut(e.target.Node, ":")
+	return cmp.Or(p.Items[row], p.Items[e.target.Chapter])
 }
 
 // HubNotes is Notes through the hub: Pages calls the request notes/add on its port add (R9).

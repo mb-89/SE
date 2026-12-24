@@ -55,10 +55,17 @@ func retro(x sio.IO, args map[string]any, t cli.Term) cli.Answer {
 	}
 	link := cmp.Or(r.Page, r.Dir+"/manifest.md")
 	if t.In == nil {
+		if !judged && r.Report.Overhaul != nil {
+			lines = append(lines, readsTheProse)
+		}
 		lines = append(lines, asking(x)...)
 	}
 	return cli.Result(strings.Join(append(lines, link), "\n"))
 }
+
+// readsTheProse is the part of the overhaul that only an agent can do (F22.g, F32): a program finds the same sentence, and no other words for it.
+const readsTheProse = "An overhaul reads the prose too. The session starts the agent se-prose-review for it, with the word overhaul and the folder of this report, " +
+	"and gives its findings to se_retro."
 
 // asking gives the agent what comes next: it shows the report, and writes the issue in which the person decides. Without
 // se-flow no issue can be read, and the person decides in the chat.

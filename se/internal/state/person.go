@@ -10,7 +10,8 @@ import (
 )
 
 // This file says who acts, and which yes the person gave here. All programs of a machine run as one user, so neither is a proof:
-// they stop a slip and a short cut. Only a yes on GitHub is one, for GitHub asks who signs in.
+// they stop a slip and a short cut. A yes on GitHub is
+// stronger, but an agent that uses the sign-in of the person writes there as the person.
 
 // sessionProgram is the name of Claude Code as the system lists it. A shell that replaced itself (exec) takes its marks along, and Claude
 // Code itself has none.

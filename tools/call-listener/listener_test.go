@@ -6,8 +6,12 @@ import (
 	"encoding/json"
 	"errors"
 	"go/ast"
+	"go/build"
+	"go/constant"
 	"go/parser"
 	"go/token"
+	"go/types"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -358,7 +362,125 @@ func TestSetsNothing(t *testing.T) {
 			t.Errorf("%s: %s", p, m)
 		}
 	}
+	onlyReads(t)
 }
+
+// onlyReads holds each call of a method of Windows to the lists below. Windows knows a method by its number alone, so no
+// name in the code shows that a call sets something. It reads the source of Windows, so it runs on every system.
+func onlyReads(t *testing.T) {
+	t.Helper()
+	may := map[string][]int64{ // the numbers that the tool calls, by the header files of Windows; 0 to 2 are those of IUnknown
+		"each":                 {2},                   // Release
+		"IMMDeviceEnumerator":  {3, 4, 5},             // EnumAudioEndpoints, GetDefaultAudioEndpoint, GetDevice
+		"IMMDeviceCollection":  {3, 4},                // GetCount, Item
+		"IMMDevice":            {3, 4, 5, 6},          // Activate, OpenPropertyStore, GetId, GetState
+		"IPropertyStore":       {5},                   // GetValue; 6 is SetValue
+		"IAudioClient":         {3, 4, 6, 10, 11, 14}, // Initialize, GetBufferSize, GetCurrentPadding, Start, Stop, GetService
+		"IAudioCaptureClient":  {3, 4, 5},             // GetBuffer, ReleaseBuffer, GetNextPacketSize
+		"IAudioRenderClient":   {3, 4},                // GetBuffer, ReleaseBuffer
+		"IAudioEndpointVolume": {9, 15},               // GetMasterVolumeLevelScalar, GetMute; 6, 7, 10, 11, 14, 17 and 18 set
+	}
+	is := map[string]string{ // the interface of each object that a function calls
+		"release o":       "each",
+		"usual c.enum":    "IMMDeviceEnumerator",
+		"activate c.enum": "IMMDeviceEnumerator",
+		"devices c.enum":  "IMMDeviceEnumerator",
+		"devices all":     "IMMDeviceCollection",
+		"usual o":         "IMMDevice",
+		"activate o":      "IMMDevice",
+		"describe o":      "IMMDevice",
+		"property store":  "IPropertyStore",
+		"stream client":   "IAudioClient",
+		"close s.client":  "IAudioClient",
+		"record s.client": "IAudioClient",
+		"play s.client":   "IAudioClient",
+		"room p.client":   "IAudioClient",
+		"read r.service":  "IAudioCaptureClient",
+		"write p.service": "IAudioRenderClient",
+		"silent o":        "IAudioEndpointVolume",
+	}
+
+	windows := build.Default
+	windows.GOOS, windows.GOARCH, windows.CgoEnabled = "windows", "amd64", false
+	pkg, err := windows.ImportDir(".", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fset := token.NewFileSet()
+	var files []*ast.File
+	for _, name := range pkg.GoFiles {
+		f, err := parser.ParseFile(fset, name, nil, parser.SkipObjectResolution)
+		if err != nil {
+			t.Fatal(err)
+		}
+		files = append(files, f)
+	}
+	info := types.Info{Types: map[ast.Expr]types.TypeAndValue{}, Uses: map[*ast.Ident]types.Object{}}
+	// The packages of Go are not read, so there are errors; the numbers and the names of the tool itself are known.
+	p, _ := (&types.Config{Importer: none{}, Error: func(error) {}}).Check("main", fset, files, &info)
+	object, _ := p.Scope().Lookup("object").(*types.TypeName)
+	if object == nil {
+		t.Fatal("the tool has no type object")
+	}
+	call, _, _ := types.LookupFieldOrMethod(object.Type(), true, p, "call")
+	methods, _, _ := types.LookupFieldOrMethod(object.Type(), true, p, "methods")
+	volume := p.Scope().Lookup("endpointVolume")
+	if call == nil || methods == nil || volume == nil {
+		t.Fatalf("the tool has no call %v, methods %v or endpointVolume %v", call, methods, volume)
+	}
+
+	got := map[string]map[int64]bool{}
+	for _, f := range files {
+		for _, d := range f.Decls {
+			fn, ok := d.(*ast.FuncDecl)
+			if !ok {
+				continue
+			}
+			called := map[*ast.Ident]bool{}
+			ast.Inspect(fn, func(n ast.Node) bool {
+				switch n := n.(type) {
+				case *ast.CallExpr:
+					s, ok := n.Fun.(*ast.SelectorExpr)
+					if !ok || info.Uses[s.Sel] != call {
+						return true
+					}
+					called[s.Sel] = true
+					who := fn.Name.Name + " " + types.ExprString(s.X)
+					of, m := is[who], info.Types[n.Args[0]].Value
+					if of == "" || m == nil {
+						t.Errorf("%s: %q calls the method %s: say in is which interface it is, and give a constant number", fset.Position(n.Pos()), who, types.ExprString(n.Args[0]))
+						return true
+					}
+					i, _ := constant.Int64Val(m)
+					if !slices.Contains(may[of], i) {
+						t.Errorf("%s: %q calls the method %d of %s, which is not in the list of what the tool may call", fset.Position(n.Pos()), who, i, of)
+					}
+					if got[of] == nil {
+						got[of] = map[int64]bool{}
+					}
+					got[of][i] = true
+				case *ast.Ident:
+					switch o := info.Uses[n]; {
+					case o == nil:
+					case o == call && !called[n], o == methods && fn.Name.Name != "call", o == volume && fn.Name.Name != "silent":
+						t.Errorf("%s: %s uses %s past the list of what the tool may call", fset.Position(n.Pos()), fn.Name.Name, n.Name)
+					}
+				}
+				return true
+			})
+		}
+	}
+	for of, want := range may {
+		if n := slices.Sorted(maps.Keys(got[of])); !slices.Equal(n, want) {
+			t.Errorf("the tool calls the methods %d of %s, and the list has %d", n, of, want)
+		}
+	}
+}
+
+// none gives no package.
+type none struct{}
+
+func (none) Import(string) (*types.Package, error) { return nil, errors.New("not read") }
 
 // T8 (DEC-U81): each ID stands once in the code of the tool.
 func TestToolIDsWrittenOnce(t *testing.T) {

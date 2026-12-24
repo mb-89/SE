@@ -8,7 +8,7 @@ commands:
     purpose: list the requirements that a filter matches, by value, kind or phase
     by-hand: {free: "it only reads"}
     replaces: ["search the requirement files yourself"]
-    help: 'Reads the pages with the template requirement. The filter is the one of se status and the cockpit. The value stands in the field traces, the kind in kind, the phase in phases. An example is se requirements "kind: quality phases: 5a traces: Efficiency". Without a filter it lists all.'
+    help: 'Reads the pages with the template requirement. The value stands in the field traces, the kind in kind, the phase in phases. An example is se requirements "kind: quality phases: 5a traces: Efficiency". Without a filter it lists all. se help filter says what a filter can be.'
     places:
       shell: prints the ID and the title of each, or every field with --json
     request: items/requirements
@@ -131,7 +131,7 @@ rules:
     fixed: SE cannot read what it needs
   - id: itm-025
     name: items.facet
-    description: Each facet of a requirement has its own letter, a name and a text, so that a card or a test can name it, such as F31.a. A requirement of one sentence has one facet with no letter.
+    description: Each facet of a requirement has its own letter, a name and a text. So a card or a test can name it, such as R3.a. A requirement of one sentence has one facet with no letter.
     remedy: give the facet the next letter, never one that was used before, and write its name and its text
     level: error
   - id: itm-026

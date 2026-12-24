@@ -9,7 +9,9 @@ package sedoc
 import (
 	"fmt"
 	"io/fs"
+	"iter"
 	"path"
+	"slices"
 	"strings"
 
 	"cuelang.org/go/cue"
@@ -17,6 +19,7 @@ import (
 	"cuelang.org/go/cue/format"
 	"cuelang.org/go/cue/parser"
 
+	"se/internal/docpath"
 	"se/internal/errid"
 )
 
@@ -36,15 +39,26 @@ func (e *ConflictError) Error() string {
 		errid.DocTemplateConflict, Module, e.Template, e.Field, e.Ancestor, e.Detail)
 }
 
+// named gives the fields among the declarations ds with their names, in their order.
+func named(ds []ast.Decl) iter.Seq2[string, *ast.Field] {
+	return func(yield func(string, *ast.Field) bool) {
+		for _, d := range ds {
+			if f, ok := d.(*ast.Field); ok {
+				if n, _, err := ast.LabelName(f.Label); err == nil && !yield(n, f) {
+					return
+				}
+			}
+		}
+	}
+}
+
 // defName gives the name of the definition of the template name in the declarations of its file: item/card gives Card, and
 // form/prior-art gives PriorArt. The file writes the name with its large letters: item/stepitem gives StepItem.
 func defName(decls []ast.Decl, name string) string {
 	words := strings.Split(path.Base(name), "-")
-	for _, d := range decls {
-		if f, ok := d.(*ast.Field); ok {
-			if n, _, err := ast.LabelName(f.Label); err == nil && strings.EqualFold(n, "#"+strings.Join(words, "")) {
-				return n[1:]
-			}
+	for n := range named(decls) {
+		if strings.EqualFold(n, "#"+strings.Join(words, "")) {
+			return n[1:]
 		}
 	}
 	for i, w := range words {
@@ -65,65 +79,62 @@ func parsed(std fs.FS, p string) (*ast.File, error) {
 }
 
 // metaOf gives the template field of f and the other declarations.
-func metaOf(f *ast.File) (*ast.Field, []ast.Decl) {
-	var meta *ast.Field
-	var rest []ast.Decl
-	for _, d := range f.Decls {
-		if fl, ok := d.(*ast.Field); ok {
-			if n, _, err := ast.LabelName(fl.Label); err == nil && n == "template" {
-				meta = fl
-				continue
-			}
+func metaOf(f *ast.File) (meta *ast.Field, rest []ast.Decl) {
+	for n, fl := range named(f.Decls) {
+		if n == "template" {
+			meta = fl
 		}
-		rest = append(rest, d)
 	}
-	return meta, rest
+	return meta, slices.DeleteFunc(slices.Clone(f.Decls), func(d ast.Decl) bool { return d == ast.Decl(meta) })
+}
+
+// header reads the header of a template at where: its name, its version, its ancestors, its steps and the form of its home. It gives
+// the templates that this one uses inside.
+func (t *Template) header(v cue.Value, where string) (uses []string, err error) {
+	if err := v.Decode(&struct {
+		Name     *string   `json:"name"`
+		Version  *string   `json:"version"`
+		Ancestry *[]string `json:"ancestry"`
+		Steps    *[]string `json:"steps"`
+		Home     *string   `json:"home"`
+		Uses     *[]string `json:"uses"`
+	}{&t.Name, &t.Version, &t.Ancestry, &t.Steps, &t.HomeForm, &uses}); err != nil || t.Version == "" && t.Mod == Module {
+		return nil, fmt.Errorf("%s: content.cue names no template version", where)
+	}
+	if t.HomeForm != HomeFenced && t.HomeForm != HomeFrontMatter {
+		return nil, fmt.Errorf("%s: the home form %q is neither %s nor %s", where, t.HomeForm, HomeFenced, HomeFrontMatter)
+	}
+	return uses, nil
 }
 
 // compile builds the content of the template name from its own file and the files of its ancestors, fills in the
 // template's header (name, version, ancestry, home) and checks that the child only narrows.
 func compile(ctx *cue.Context, std fs.FS, t *Template, name string, content []byte) (cue.Value, error) {
+	where := Module + "/" + name
 	file, err := parser.ParseFile(name+"/content.cue", content, parser.ParseComments)
 	if err != nil {
-		return cue.Value{}, fmt.Errorf("%s/%s: %w", Module, name, err)
+		return cue.Value{}, fmt.Errorf("%s: %w", where, err)
 	}
 	meta, own := metaOf(file)
 	if meta == nil {
-		return cue.Value{}, fmt.Errorf("%s/%s: content.cue names no template version", Module, name)
+		return cue.Value{}, fmt.Errorf("%s: content.cue names no template version", where)
 	}
-	hdr := ctx.BuildExpr(meta.Value)
-	var head struct {
-		Name     *string   `json:"name"`
-		Version  *string   `json:"version"`
-		Ancestry *[]string `json:"ancestry"`
-		Steps    *[]string `json:"steps"`
-		Home     string    `json:"home"`
-		Uses     []string  `json:"uses"`
-	}
-	head.Name, head.Version, head.Ancestry, head.Steps = &t.Name, &t.Version, &t.Ancestry, &t.Steps
-	if err := hdr.Decode(&head); err != nil || t.Version == "" {
-		return cue.Value{}, fmt.Errorf("%s/%s: content.cue names no template version", Module, name)
-	}
-	t.HomeForm = head.Home
-	if t.HomeForm == "" {
-		t.HomeForm = HomeFenced
-	}
-	if t.HomeForm != HomeFenced && t.HomeForm != HomeFrontMatter {
-		return cue.Value{}, fmt.Errorf("%s/%s: the home form %q is neither %s nor %s", Module, name, t.HomeForm, HomeFenced, HomeFrontMatter)
+	uses, err := t.header(ctx.BuildExpr(meta.Value), where)
+	if err != nil {
+		return cue.Value{}, err
 	}
 	t.def = defName(own, name)
-	t.sources = map[string]string{}
 	if t.fields = fieldsBy(t.sources, own, t.def); t.fields == nil { // it has no open shape
 		t.fields = fieldsOfDef(t.sources, own, t.def)
 	}
 	other := func(id, what string) (string, []ast.Decl, error) {
 		dir, ok := strings.CutPrefix(id, Module+"/")
 		if !ok {
-			return "", nil, fmt.Errorf("%s/%s: the %s %s is no template of %s", Module, name, what, id, Module)
+			return "", nil, fmt.Errorf("%s: the %s %s is no template of %s", where, what, id, Module)
 		}
 		f, err := parsed(std, dir+"/content.cue")
 		if err != nil {
-			return "", nil, fmt.Errorf("%s/%s: the %s %s: %w", Module, name, what, id, err)
+			return "", nil, fmt.Errorf("%s: the %s %s: %w", where, what, id, err)
 		}
 		_, decls := metaOf(f)
 		return dir, decls, nil
@@ -145,7 +156,7 @@ func compile(ctx *cue.Context, std fs.FS, t *Template, name string, content []by
 			return cue.Value{}, err
 		}
 	}
-	for _, id := range head.Uses { // a template that stands inside this one: no parent, only a name that this one uses
+	for _, id := range uses { // a template that stands inside this one: no parent, only a name that this one uses
 		_, decls, err := other(id, "used template")
 		if err != nil {
 			return cue.Value{}, err
@@ -155,14 +166,14 @@ func compile(ctx *cue.Context, std fs.FS, t *Template, name string, content []by
 	all := &ast.File{Decls: importsFirst(append(append(anc, meta), own...))}
 	c := ctx.BuildFile(all)
 	if c.Err() != nil {
-		return cue.Value{}, fmt.Errorf("%s/%s: %w", Module, name, c.Err())
+		return cue.Value{}, fmt.Errorf("%s: %w", where, c.Err())
 	}
 	if err := c.Validate(); err != nil && len(anc) > 0 {
 		return cue.Value{}, &ConflictError{Template: name, Ancestor: strings.Join(t.Parents, ", "), Field: "?", Detail: firstLine(err)}
 	}
 	if len(anc) > 0 { // a company template that extends this one needs the ancestors too (SET1.3)
 		if t.content, err = format.Node(all); err != nil {
-			return cue.Value{}, fmt.Errorf("%s/%s: %w", Module, name, err)
+			return cue.Value{}, fmt.Errorf("%s: %w", where, err)
 		}
 	}
 	return c, nil
@@ -171,15 +182,14 @@ func compile(ctx *cue.Context, std fs.FS, t *Template, name string, content []by
 // importsFirst gives the declarations ds with the imports in front, as CUE asks: those of a child come after the fields
 // of its ancestors.
 func importsFirst(ds []ast.Decl) []ast.Decl {
-	var imports, rest []ast.Decl
-	for _, d := range ds {
+	order := func(d ast.Decl) int {
 		if _, ok := d.(*ast.ImportDecl); ok {
-			imports = append(imports, d)
-		} else {
-			rest = append(rest, d)
+			return 0
 		}
+		return 1
 	}
-	return append(imports, rest...)
+	slices.SortStableFunc(ds, func(a, b ast.Decl) int { return order(a) - order(b) })
+	return ds
 }
 
 // fieldsOfDef notes def as the source of each field that the definition #def of a template writes: in the struct that it closes,
@@ -201,11 +211,9 @@ func fieldsOfDef(sources map[string]string, decls []ast.Decl, def string) (names
 			names = append(names, fieldsBy(sources, []ast.Decl{&ast.Field{Label: ast.NewIdent(def), Value: v}}, def)...)
 		}
 	}
-	for _, d := range decls {
-		if f, ok := d.(*ast.Field); ok {
-			if n, _, err := ast.LabelName(f.Label); err == nil && n == "#"+def {
-				in(f.Value)
-			}
+	for n, f := range named(decls) {
+		if n == "#"+def {
+			in(f.Value)
 		}
 	}
 	return names
@@ -217,13 +225,9 @@ type ancestor struct{ name, def string }
 // openShape gives the declarations of the open shape of the definition def, such as Card: {Item, ...}; none when the
 // template has none.
 func openShape(decls []ast.Decl, def string) []ast.Decl {
-	for _, d := range decls {
-		if f, ok := d.(*ast.Field); ok {
-			if n, _, err := ast.LabelName(f.Label); err == nil && n == def {
-				if lit, ok := f.Value.(*ast.StructLit); ok {
-					return lit.Elts
-				}
-			}
+	for n, f := range named(decls) {
+		if lit, ok := f.Value.(*ast.StructLit); ok && n == def {
+			return lit.Elts
 		}
 	}
 	return nil
@@ -232,16 +236,10 @@ func openShape(decls []ast.Decl, def string) []ast.Decl {
 // fieldsBy notes def as the source of each field that its open shape writes and no template before it wrote. It gives the
 // fields of the shape in their order.
 func fieldsBy(sources map[string]string, decls []ast.Decl, def string) (names []string) {
-	for _, d := range openShape(decls, def) {
-		if f, ok := d.(*ast.Field); ok {
-			n, _, err := ast.LabelName(f.Label)
-			if err != nil {
-				continue
-			}
-			names = append(names, n)
-			if sources[n] == "" {
-				sources[n] = def
-			}
+	for n := range named(openShape(decls, def)) {
+		names = append(names, n)
+		if sources[n] == "" {
+			sources[n] = def
 		}
 	}
 	return names
@@ -254,21 +252,13 @@ func narrows(ctx *cue.Context, name, def string, ancNames []ancestor, anc, own [
 	if parent.Err() != nil {
 		return nil // reported when the whole is built
 	}
-	for _, e := range openShape(own, def) {
-		f, ok := e.(*ast.Field)
-		if !ok {
-			continue
-		}
-		fname, _, err := ast.LabelName(f.Label)
-		if err != nil {
-			continue
-		}
+	for fname, f := range named(openShape(own, def)) {
 		mine := ctx.BuildExpr(f.Value)
 		if mine.Err() != nil {
 			continue // it refers to a name of its own; unification judges it
 		}
 		for _, a := range ancNames {
-			pv := constraint(parent.LookupPath(cue.MakePath(cue.Def(a.def))), cue.MakePath(cue.Str(fname)))
+			pv := docpath.At(parent.LookupPath(cue.MakePath(cue.Def(a.def))), []any{fname})
 			if !pv.Exists() {
 				continue
 			}

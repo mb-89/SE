@@ -240,7 +240,7 @@ func TestSchemaIsGenerated(t *testing.T) {
 		`"key":{"description":"the key, or a pattern with * together with --batch","type":"string"},` +
 		`"scope":{"default":"session","description":"where the setting holds - the chat (session), or the project in se.yaml; --project is short for --scope project","enum":["session","project"],"type":"string"},` +
 		`"value":{"description":"the new value","type":"string"},` +
-		`"why":{"description":"the reason; a project setting and a rule need it","type":"string"}},` +
+		`"why":{"description":"the reason; a project setting needs it, and in a chat a rule that blocks by default","type":"string"}},` +
 		`"required":["key","value"],"type":"object"}`
 	if got := asJSON(t, mcp.Schema(set)); got != want {
 		t.Errorf("cfg set:\n got %s\nwant %s", got, want)

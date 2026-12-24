@@ -20,7 +20,7 @@ import (
 	"se/internal/io/vcs"
 	"se/internal/msg"
 	"se/internal/resolve"
-	"se/internal/settings"
+	settings "se/internal/settings/component"
 )
 
 // machine is a Linux machine with apt, the harness claude and the default release source.

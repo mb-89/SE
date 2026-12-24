@@ -4,16 +4,13 @@
 package frame
 
 import (
+	"cmp"
 	"crypto/rand"
-	"encoding/hex"
 	"errors"
 	"fmt"
-	"maps"
-	"path"
+	"io/fs"
 	"path/filepath"
 	"regexp"
-	"slices"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -53,9 +50,6 @@ type Runner interface {
 	Sealed(name string, args []string, stdin string) (sio.Result, error)
 }
 
-// Clock gives the time.
-type Clock interface{ Now() time.Time }
-
 // Frame builds pages. It reaches the files, the programs and the clock through doors that a main builds (AT1.5
 // B9): the frame is no door.
 type Frame struct {
@@ -63,7 +57,7 @@ type Frame struct {
 	Programs func(env []string) Runner
 	// Files is the files door: it reads the style folder and the page, and writes the temporary vault in Temp.
 	Files sio.Files
-	Clock Clock
+	Clock interface{ Now() time.Time }
 	Style string // a style folder: a checkout of obs-html-style-generic (DEC-U92); "" is the style that obs-html has
 	Temp  string // the folder for the temporary vault: an absolute path in the temp folder of Files
 }
@@ -82,9 +76,7 @@ var slugRE = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
 
 // Own gives a path in the temp folder that no other page has, also one that another project makes at the same time.
 func (f Frame) Own() string {
-	var name [8]byte
-	_, _ = rand.Read(name[:]) // it never fails (crypto/rand)
-	return filepath.Join(f.Temp, "se-page-"+hex.EncodeToString(name[:]))
+	return filepath.Join(f.Temp, "se-page-"+strings.ToLower(rand.Text()))
 }
 
 func refuse(format string, a ...any) error { return &sio.Refused{Msg: fmt.Sprintf(format, a...)} }
@@ -108,41 +100,11 @@ func checkNote(n Note, seen map[string]bool) error {
 
 // frontMatter writes the title first, then the other fields in name order.
 func frontMatter(title string, fields map[string]any) (string, error) {
-	keys := make([]string, 0, len(fields))
-	for k := range fields {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	doc := &yaml.Node{Kind: yaml.MappingNode}
-	put := func(k string, v any) error {
-		n := &yaml.Node{}
-		if err := n.Encode(v); err != nil {
-			return fmt.Errorf("front-matter field %s: %w", k, err)
-		}
-		doc.Content = append(doc.Content, &yaml.Node{Kind: yaml.ScalarNode, Value: k}, n)
-		return nil
-	}
-	if err := put("title", title); err != nil {
-		return "", err
-	}
-	for _, k := range keys {
-		if err := put(k, fields[k]); err != nil {
-			return "", err
-		}
-	}
-	b, err := yaml.Marshal(doc)
-	if err != nil {
-		return "", err
-	}
-	return "---\n" + string(b) + "---\n", nil
-}
-
-func noteFile(n Note) (string, error) {
-	fm, err := frontMatter(n.Title, n.Fields)
-	if err != nil {
-		return "", fmt.Errorf("note %s: %w", n.Slug, err)
-	}
-	return fm + "\n# " + n.Title + "\n\n" + strings.TrimSpace(n.Body) + "\n", nil
+	b, err := yaml.Marshal(struct {
+		Title  string
+		Fields map[string]any `yaml:",inline"`
+	}{title, fields})
+	return "---\n" + string(b) + "---\n", err
 }
 
 // Vault gives the files of the page's vault, by path in the vault: the manifest with the app layout and the views
@@ -157,47 +119,26 @@ func Vault(p Page) (map[string]string, error) {
 	files := map[string]string{}
 	seen := map[string]bool{}
 	var order strings.Builder
-	add := func(n Note, indent string) error {
-		if err := checkNote(n, seen); err != nil {
-			return err
-		}
-		f, err := noteFile(n)
-		if err != nil {
-			return err
-		}
-		files[n.Slug+".md"] = f
-		fmt.Fprintf(&order, "%s- [[%s|%s]]\n", indent, n.Slug, n.Title)
-		return nil
-	}
+	var notes, unlisted []Note
 	for _, v := range p.Views {
-		if err := add(v.Note, ""); err != nil {
+		notes, unlisted = append(append(notes, v.Note), v.Items...), append(unlisted, v.Unlisted...)
+		fmt.Fprintf(&order, "- [[%s|%s]]\n", v.Slug, v.Title)
+		for _, n := range v.Items {
+			fmt.Fprintf(&order, "  - [[%s|%s]]\n", n.Slug, n.Title)
+		}
+	}
+	for _, n := range append(notes, unlisted...) { // the unlisted ones last, so a refusal names the listed note first
+		if err := checkNote(n, seen); err != nil {
 			return nil, err
 		}
-		for _, it := range v.Items {
-			if err := add(it, "  "); err != nil {
-				return nil, err
-			}
+		fm, err := frontMatter(n.Title, n.Fields)
+		if err != nil {
+			return nil, fmt.Errorf("note %s: %w", n.Slug, err)
 		}
-	}
-	// Unlisted notes after the listed ones, so a refusal names the listed note first.
-	for _, v := range p.Views {
-		for _, n := range v.Unlisted {
-			if err := checkNote(n, seen); err != nil {
-				return nil, err
-			}
-			f, err := noteFile(n)
-			if err != nil {
-				return nil, err
-			}
-			files[n.Slug+".md"] = f
-		}
-	}
-	layout := p.Layout
-	if layout == "" {
-		layout = "app"
+		files[n.Slug+".md"] = fm + "\n# " + n.Title + "\n\n" + strings.TrimSpace(n.Body) + "\n"
 	}
 	fm, err := frontMatter(p.Title, map[string]any{
-		"obsHtml": map[string]any{"layout": layout, "appearance": "system", "cssSnippets": []string{snippetName}},
+		"obsHtml": map[string]any{"layout": cmp.Or(p.Layout, "app"), "appearance": "system", "cssSnippets": []string{snippetName}},
 	})
 	if err != nil {
 		return nil, err
@@ -205,13 +146,11 @@ func Vault(p Page) (map[string]string, error) {
 	files["manifest.md"] = fm + "\n" + order.String()
 	files[".obsidian/snippets/"+snippetName+".css"] = Snippet
 	for name, body := range p.Files {
-		clean := path.Clean(name)
-		_, taken := files[clean]
-		if name == "" || clean != name || path.IsAbs(clean) || clean == ".." || strings.HasPrefix(clean, "../") || taken {
+		if _, taken := files[name]; taken || !fs.ValidPath(name) {
 			return nil, refuse("the file %q cannot go into the vault: it leaves the vault or replaces a file of the "+
 				"frame; remedy: give a clean relative path that no view or item uses", name)
 		}
-		files[clean] = body
+		files[name] = body
 	}
 	return files, nil
 }
@@ -219,11 +158,11 @@ func Vault(p Page) (map[string]string, error) {
 // CheckStyle refuses a folder that is no style folder: it must hold the files style.css and assets.json (F4).
 func CheckStyle(files sio.Files, dir string) error {
 	for _, f := range []string{"style.css", "assets.json"} {
-		if _, err := files.Read(filepath.Join(dir, f)); err != nil && !errors.Is(err, sio.ErrNotFound) {
-			return err
-		} else if err != nil {
+		if _, err := files.Read(filepath.Join(dir, f)); errors.Is(err, sio.ErrNotFound) {
 			return refuse("the style folder %s has no %s; remedy: %s brings the style; a folder that %s names needs "+
 				"the files of obs-html-style-generic", dir, f, sio.GetObs, sio.ObsStyleEnv)
+		} else if err != nil {
+			return err
 		}
 	}
 	return nil
@@ -233,7 +172,7 @@ func CheckStyle(files sio.Files, dir string) error {
 // runs obs-document and obs-html sealed with the clock's time as the build time, and refuses a page that loads
 // from outside its file (F4 to F11). On a failure no page stays at out.
 func (f Frame) Build(p Page, out string) (err error) {
-	args := []string{}
+	var args []string
 	if f.Style != "" {
 		if err := CheckStyle(f.Files, f.Style); err != nil {
 			return err
@@ -247,17 +186,14 @@ func (f Frame) Build(p Page, out string) (err error) {
 	tmp := f.Own()
 	root := filepath.Join(tmp, "vault")
 	doc := filepath.Join(tmp, "document.json")
-	written := []string{doc}
-	defer func() { f.remove(tmp, written) }()
+	defer func() { _ = f.Files.RemoveAll(tmp, writer) }()
 	defer func() {
 		if err != nil {
 			_ = f.Files.Remove(out, writer)
 		}
 	}()
 	for name, body := range files {
-		path := filepath.Join(root, filepath.FromSlash(name))
-		written = append(written, path)
-		if err := f.Files.Write(path, []byte(body), writer); err != nil {
+		if err := f.Files.Write(filepath.Join(root, filepath.FromSlash(name)), []byte(body), writer); err != nil {
 			return err
 		}
 	}
@@ -279,33 +215,13 @@ func (f Frame) Build(p Page, out string) (err error) {
 	return nil
 }
 
-// remove removes the temporary vault: the files written, then their folders from the deepest up, then tmp.
-func (f Frame) remove(tmp string, written []string) {
-	dirs := map[string]bool{}
-	for _, p := range written {
-		_ = f.Files.Remove(p, writer)
-		for d := filepath.Dir(p); len(d) > len(tmp); d = filepath.Dir(d) {
-			dirs[d] = true
-		}
-	}
-	deep := slices.Collect(maps.Keys(dirs))
-	slices.SortFunc(deep, func(a, b string) int { return len(b) - len(a) })
-	for _, d := range append(deep, tmp) {
-		_ = f.Files.Remove(d, writer)
-	}
-}
-
 func run(r Runner, name string, args ...string) error {
 	res, err := r.Sealed(name, args, "")
 	if err != nil {
 		return err
 	}
 	if res.Exit != 0 {
-		msg := strings.TrimSpace(res.Stderr)
-		if msg == "" {
-			msg = strings.TrimSpace(res.Stdout)
-		}
-		return errors.New(name + " failed (exit " + strconv.Itoa(res.Exit) + "): " + msg)
+		return fmt.Errorf("%s failed (exit %d): %s", name, res.Exit, cmp.Or(strings.TrimSpace(res.Stderr), strings.TrimSpace(res.Stdout)))
 	}
 	return nil
 }
