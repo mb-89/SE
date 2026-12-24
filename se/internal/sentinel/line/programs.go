@@ -38,7 +38,7 @@ func effects(args []string) effect {
 	case "tee", "truncate", "touch", "mkdir", "rmdir", "shred":
 		ef.writes = c.plain
 	case "rm":
-		ef.writes, ef.trees, ef.gone = c.plain, folders(nil, false, c.plain...), c.plain
+		ef.writes, ef.trees, ef.gone = c.plain, folders(nil, c.plain...), c.plain
 	case "chmod", "chown", "chgrp":
 		if len(c.plain) > 0 {
 			ef.writes = c.plain[1:] // the mode or the owner
@@ -55,11 +55,7 @@ func effects(args []string) effect {
 	case "curl":
 		ef.writes = curl(c)
 	case "wget", "tar", "unzip":
-		files, into := fetched(prog, c)
-		ef.writes = files
-		if into != "" {
-			ef.writes = append(ef.writes, into)
-		}
+		ef.writes = fetched(prog, c)
 	case "find":
 		ef = found(args)
 	case "sort":
@@ -102,14 +98,14 @@ func copied(prog string, c command) effect {
 	}
 	switch prog {
 	case "mv":
-		ef.writes, ef.trees, ef.gone = append(ef.writes, sources...), folders(nil, false, sources...), sources
+		ef.writes, ef.trees, ef.gone = append(ef.writes, sources...), folders(nil, sources...), sources
 	case "rsync":
 		if c.has("remove-source-files") {
-			ef.trees = folders(nil, false, sources...)
+			ef.trees = folders(nil, sources...)
 		}
 		for _, o := range c.opts {
 			if strings.HasPrefix(o.name, "del") {
-				ef.trees = append(ef.trees, folders(nil, false, dest)...)
+				ef.trees = append(ef.trees, folders(nil, dest)...)
 				break
 			}
 		}
@@ -135,10 +131,10 @@ func copied(prog string, c command) effect {
 }
 
 // folders gives a tree for each folder.
-func folders(names []string, untracked bool, dirs ...string) []tree {
+func folders(names []string, dirs ...string) []tree {
 	var out []tree
 	for _, d := range dirs {
-		out = append(out, tree{d, names, untracked})
+		out = append(out, tree{dir: d, names: names})
 	}
 	return out
 }
@@ -183,16 +179,16 @@ func curl(c command) []string {
 	return out
 }
 
-// fetched gives what wget, tar and unzip write: files they name, and the folder they fill (into, "" for none).
+// fetched gives what wget, tar and unzip write: files they name, and the folder they fill.
 // wget writes -O/--output-document, the logs of -o and -a, the cookies of --save-cookies; else each URL's file
 // (index.html for none) in -P/--directory-prefix; a recursive download fills that folder. tar writes the archive it
 // creates, appends to or changes (-f/--file; "-" is stdout), or extracts into -C/--directory, else its own folder;
 // listing and comparing write nothing. unzip extracts into -d, else its own folder; listing, testing and writing to
 // stdout (-l, -t, -v, -z, -Z, -p, -c) write nothing.
-func fetched(prog string, c command) (files []string, into string) {
+func fetched(prog string, c command) []string {
 	switch prog {
 	case "wget":
-		files = c.values("o", "a", "output-file", "append-output", "save-cookies")
+		files := c.values("o", "a", "output-file", "append-output", "save-cookies")
 		prefix := c.last("P", "directory-prefix")
 		switch doc := c.last("O", "output-document"); {
 		case doc != "":
@@ -200,13 +196,13 @@ func fetched(prog string, c command) (files []string, into string) {
 				files = append(files, doc)
 			}
 		case c.has("r", "m", "p", "recursive", "mirror", "page-requisites"):
-			return files, join(prefix, ".")
+			return append(files, join(prefix, "."))
 		default:
 			for _, u := range c.plain {
 				files = append(files, join(prefix, cmp.Or(remote(u), "index.html")))
 			}
 		}
-		return files, ""
+		return files
 	case "tar":
 		mode := ""
 		for _, o := range c.opts {
@@ -222,16 +218,16 @@ func fetched(prog string, c command) (files []string, into string) {
 		file := c.last("f", "file")
 		switch {
 		case mode == "x":
-			return nil, cmp.Or(c.last("C", "directory"), ".")
+			return []string{cmp.Or(c.last("C", "directory"), ".")}
 		case mode == "write" && file != "" && file != "-":
-			return []string{file}, ""
+			return []string{file}
 		}
-		return nil, ""
+		return nil
 	}
 	if c.has("l", "t", "v", "z", "Z", "p", "c") { // unzip
-		return nil, ""
+		return nil
 	}
-	return nil, cmp.Or(c.last("d"), ".")
+	return []string{cmp.Or(c.last("d"), ".")}
 }
 
 // unbundled gives the arguments of tar with the letters of a first word without a dash as options, each value in
@@ -318,7 +314,7 @@ func found(args []string) effect {
 	}
 	if del {
 		ef.writes = append(starts, ef.writes...)
-		ef.trees = folders(names, false, starts...)
+		ef.trees = folders(names, starts...)
 	}
 	return ef
 }
@@ -392,29 +388,24 @@ func sedScript(sc string) (files []string) {
 	const space, digits = " \t", "0123456789"
 	address := func() {
 		skip(space)
-		switch {
-		case !more():
-		case rs[i] == '$':
-			i++
-		case rs[i] >= '0' && rs[i] <= '9' || rs[i] == '+' || rs[i] == '~':
-			i++
-			skip(digits)
-			if more() && rs[i] == '~' {
+		if !more() {
+			return
+		}
+		i++
+		switch d := rs[i-1]; {
+		case strings.ContainsRune("+~"+digits, d):
+			if skip(digits); more() && rs[i] == '~' {
 				i++
 				skip(digits)
 			}
-		case rs[i] == '/' || rs[i] == '\\':
-			d := rs[i]
-			if d == '\\' {
-				i++
-				if !more() {
-					return
-				}
-				d = rs[i]
-			}
+		case d == '\\' && more(): // the next one is the delimiter
 			i++
-			until(d)
+			fallthrough
+		case d == '/':
+			until(rs[i-1])
 			skip("IM")
+		case d != '$' && d != '\\': // no address
+			i--
 		}
 	}
 	for more() {

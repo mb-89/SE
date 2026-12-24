@@ -303,6 +303,9 @@ func (e *Element) Check(ask msg.Message) (out []msg.Message, err error) {
 	return out, nil
 }
 
+// levelWarning is the level of a rule that lets the action through and says why.
+const levelWarning = "warning"
+
 // answer gives the one verdict of the refusals found, each at the level of its rule, and logs them.
 func (e *Element) answer(a *msg.Action, found []*msg.Verdict, at Place) []msg.Message {
 	if len(found) == 0 { // no rule to look up
@@ -314,13 +317,12 @@ func (e *Element) answer(a *msg.Action, found []*msg.Verdict, at Place) []msg.Me
 
 // answerBy is answer with the settings sw of the rules; unknown says why there are none.
 func (e *Element) answerBy(a *msg.Action, found []*msg.Verdict, at Place, sw map[string]*msg.Settings, unknown error) []msg.Message {
-	var blocks, warns, offs []*msg.Verdict
+	by := map[string][]*msg.Verdict{} // by the level
 	for _, v := range found {
 		if unknown != nil { // the rule's own level holds, and the verdict says that a setting would not
 			v.Cause += " (the level of the rule is its default; " + unknown.Error() + ")"
 		}
-		name := v.Rule
-		level, s := e.level(name, sw, at)
+		level, s := e.level(v.Rule, sw, at)
 		switch level {
 		case resolve.LevelOff:
 			from := "default, by se"
@@ -329,35 +331,31 @@ func (e *Element) answerBy(a *msg.Action, found []*msg.Verdict, at Place, sw map
 					from += ", by " + s.By
 				}
 			}
-			offs = append(offs, &msg.Verdict{Allow: true, Rule: name, Reason: "sentinel rule " + name + " is off (" + from + ")"})
+			v = &msg.Verdict{Allow: true, Rule: v.Rule, Reason: "sentinel rule " + v.Rule + " is off (" + from + ")"}
 		case resolve.LevelBlock:
-			blocks = append(blocks, v)
 		default:
-			v.Allow = true
+			level, v.Allow = levelWarning, true
 			v.Reason = fmt.Sprintf("sentinel rule %s warns and lets the action through: %s. Expected: %s. Remedy: %s.",
-				name, v.Cause, v.Expectation, v.Remedy)
-			warns = append(warns, v)
+				v.Rule, v.Cause, v.Expectation, v.Remedy)
+		}
+		by[level] = append(by[level], v)
+	}
+	for _, l := range [][3]string{{resolve.LevelBlock, "finding", ""}, {resolve.LevelOff, "override", ""}, {levelWarning, "finding", " (warn)"}} {
+		for _, v := range by[l[0]] { // each refusal of the line has its log line (SH1.3 G3)
+			e.log(l[1], v.Rule, l[2], a)
 		}
 	}
-	for _, v := range blocks { // each refusal of the line has its log line (SH1.3 G3)
-		e.log("finding", v.Rule, "", a)
-	}
-	for _, v := range offs {
-		e.log("override", v.Rule, "", a)
-	}
-	for _, v := range warns {
-		e.log("finding", v.Rule, " (warn)", a)
-	}
+	said, warns := by[resolve.LevelOff], by[levelWarning]
 	switch {
-	case len(blocks) > 0:
-		return []msg.Message{blocks[0]}
+	case len(by[resolve.LevelBlock]) > 0:
+		said = by[resolve.LevelBlock]
 	case len(warns) > 0: // one verdict tells every warning
 		for _, v := range warns[1:] {
 			warns[0].Reason += "\n" + v.Reason
 		}
-		return []msg.Message{warns[0]}
+		said = warns
 	}
-	return []msg.Message{offs[0]}
+	return []msg.Message{said[0]}
 }
 
 // level gives the level of the rule name: the setting rule.<id>.level, else the default of its manifest at the place. A

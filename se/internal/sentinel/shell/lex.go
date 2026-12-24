@@ -331,27 +331,31 @@ func End(rs []rune, i int, ps bool) (int, bool) {
 // escapes, comments, substitutions inside it and the bodies of here-documents.
 func closing(rs []rune, i int, ps bool) (int, bool) { return closes(rs, i, ps, 0) }
 
-// closes is closing inside so many substitutions.
+// closes gives the index of what closes the parenthesis, or the double quote, at i, inside so many substitutions.
 func closes(rs []rune, i int, ps bool, nested int) (int, bool) {
 	if nested > maxNested {
 		return 0, false
 	}
-	arithmetic := i+1 < len(rs) && rs[i+1] == '('
-	depth := 0
+	quote, arithmetic := rs[i] == '"', i+1 < len(rs) && rs[i+1] == '('
+	depth := 1
 	var pending []delimiter
-	for j := i; j < len(rs); j++ {
+	for j := i + 1; j < len(rs); j++ {
 		ok := true
 		switch r := rs[j]; {
 		case !ps && r == '\\' || ps && r == '`':
 			j++
-		case r == '\'':
-			j, ok = next(rs, j, '\'')
 		case r == '`':
 			j, ok = backtick(rs, j)
-		case r == '"':
-			j, ok = endOfDouble(rs, j, ps, nested)
 		case r == '$' && j+1 < len(rs) && rs[j+1] == '(':
 			j, ok = closes(rs, j+1, ps, nested+1)
+		case quote:
+			if r == '"' {
+				return j, true
+			}
+		case r == '\'':
+			j, ok = next(rs, j, '\'')
+		case r == '"':
+			j, ok = closes(rs, j, ps, nested)
 		case r == '#' && !arithmetic && strings.ContainsRune(" \t\n(;", rs[j-1]):
 			for j+1 < len(rs) && rs[j+1] != '\n' {
 				j++
@@ -391,27 +395,6 @@ func backtick(rs []rune, i int) (int, bool) {
 			j++
 		case '`':
 			return j, true
-		}
-	}
-	return 0, false
-}
-
-// endOfDouble gives the index of the quote that closes the double quote at i.
-func endOfDouble(rs []rune, i int, ps bool, nested int) (int, bool) {
-	for j := i + 1; j < len(rs); j++ {
-		ok := true
-		switch r := rs[j]; {
-		case !ps && r == '\\' || ps && r == '`':
-			j++
-		case r == '`':
-			j, ok = backtick(rs, j)
-		case r == '$' && j+1 < len(rs) && rs[j+1] == '(':
-			j, ok = closes(rs, j+1, ps, nested+1)
-		case r == '"':
-			return j, true
-		}
-		if !ok {
-			return 0, false
 		}
 	}
 	return 0, false

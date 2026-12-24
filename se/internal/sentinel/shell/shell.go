@@ -151,16 +151,14 @@ func prefixValues() map[string]string {
 		"command": "", "time": "fo", "setsid": "", "xargs": "IndLPsaE", "stdbuf": "ioe", "wsl": "deu"}
 }
 
-// longValue says whether the long option w of a prefix takes its value in the next word.
-func longValue(w string) bool {
-	return slices.Contains(strings.Fields("unset chdir split-string signal kill-after adjustment user group "+
-		"max-args max-lines max-procs delimiter arg-file eof replace output distribution exec"), w)
-}
+// longValues are the long options of the prefixes that take their value in the next word.
+const longValues = "unset chdir split-string signal kill-after adjustment user group max-args max-lines max-procs delimiter arg-file eof replace " +
+	"output distribution exec"
 
-// assignment says whether w is a variable assignment NAME=value.
-func assignment(w word) bool {
-	name, _, ok := strings.Cut(w.text, "=")
-	return ok && varForm.MatchString(name)
+// assignment gives the variable that the word NAME=value sets.
+func assignment(w word) (name, value string, ok bool) {
+	name, value, ok = strings.Cut(w.text, "=")
+	return name, value, ok && varForm.MatchString(name)
 }
 
 // varForm is the name of a shell variable.
@@ -173,83 +171,72 @@ var varForm = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 func stripVars(c command) (command, map[string]string) {
 	vars := map[string]string{}
 	for len(c) > 0 {
-		if ws := wordsOf(c); Looked(ws) {
-			return c, vars
-		} else if n := Opening(ws); n > 0 {
+		ws := wordsOf(c)
+		if Looked(ws) {
+			break
+		}
+		if n := Opening(ws); n > 0 {
 			c = c[n:]
 			continue
 		}
-		t := c[0].text
-		if t == "&" || t == "." && len(c) > 1 {
-			c = c[1:]
-			continue
-		}
-		if assignment(c[0]) {
-			k, v, _ := strings.Cut(t, "=")
+		if k, v, ok := assignment(c[0]); ok {
 			vars[k] = v
-			c = c[1:]
+		} else if ws[0] != "&" && (ws[0] != "." || len(c) == 1) {
+			p := Program(ws[0])
+			letters, ok := prefixValues()[p]
+			if !ok {
+				break
+			}
+			c = unprefixed(p, letters, c[1:], vars)
 			continue
-		}
-		p := Program(t)
-		letters, ok := prefixValues()[p]
-		if !ok {
-			return c, vars
 		}
 		c = c[1:]
-		for len(c) > 0 {
-			w := c[0].text
-			switch {
-			case p == "timeout" && (duration(w) || strings.HasPrefix(w, "$")):
-				c = c[1:]
-				goto next
-			case p == "env" && assignment(c[0]):
-				k, v, _ := strings.Cut(w, "=")
-				vars[k] = v
-				c = c[1:]
-			case p == "env" && (w == "-" || w == "-i" || w == "--ignore-environment"):
-				for _, m := range sio.Marks() {
-					vars[m] = ""
-				}
-				c = c[1:]
-			case p == "env" && (w == "-S" || w == "--split-string") && len(c) > 1: // its value is the words of the command
-				var in command
-				for _, f := range strings.Fields(c[1].text) {
-					in = append(in, word{text: f})
-				}
-				c = append(in, c[2:]...)
-			case p == "env" && strings.HasPrefix(w, "-u"), p == "env" && strings.HasPrefix(w, "--unset"):
-				c = c[1:]
-				if n := strings.TrimLeft(strings.TrimPrefix(strings.TrimPrefix(w, "--unset"), "-u"), "="); n != "" {
-					vars[n] = ""
-				} else if len(c) > 0 {
-					vars[c[0].text] = ""
-					c = c[1:]
-				}
-			case strings.HasPrefix(w, "--"):
-				name, _, eq := strings.Cut(w[2:], "=")
-				c = c[1:]
-				if !eq && longValue(name) && len(c) > 0 {
-					c = c[1:]
-				}
-			case strings.HasPrefix(w, "-") && len(w) > 1:
-				c = c[1:]
-				if strings.ContainsRune(letters, rune(w[len(w)-1])) && len(c) > 0 {
-					c = c[1:] // the value of the option's last letter
-				}
-			default:
-				goto next
-			}
-		}
-	next:
 	}
 	return c, vars
 }
 
-// durationForm is a duration of timeout (60, 1.5m).
-var durationForm = regexp.MustCompile(`^[0-9.]+[smhd]?$`)
+// unprefixed gives what follows the options and the assignments of the prefix program p; letters are its short options with a value.
+func unprefixed(p, letters string, c command, vars map[string]string) command {
+	for env := p == "env"; len(c) > 0; {
+		w, rest, valued := c[0].text, c[1:], false
+		k, v, isSet := assignment(c[0])
+		switch {
+		case p == "timeout" && (duration.MatchString(w) || strings.HasPrefix(w, "$")):
+			return rest
+		case env && isSet:
+			vars[k] = v
+		case env && (w == "-" || w == "-i" || w == "--ignore-environment"):
+			for _, m := range sio.Marks() {
+				vars[m] = ""
+			}
+		case env && (w == "-S" || w == "--split-string") && len(rest) > 0: // its value is the words of the command
+			var in command
+			for _, f := range strings.Fields(rest[0].text) {
+				in = append(in, word{text: f})
+			}
+			rest = append(in, rest[1:]...)
+		case env && (strings.HasPrefix(w, "-u") || strings.HasPrefix(w, "--unset")):
+			n := strings.TrimLeft(strings.TrimPrefix(strings.TrimPrefix(w, "--unset"), "-u"), "=")
+			if valued = n == ""; valued && len(rest) > 0 {
+				n = rest[0].text
+			}
+			vars[n] = ""
+		case strings.HasPrefix(w, "--"):
+			valued = slices.Contains(strings.Fields(longValues), w[2:])
+		case strings.HasPrefix(w, "-") && len(w) > 1:
+			valued = strings.ContainsRune(letters, rune(w[len(w)-1])) // the value of the option's last letter
+		default:
+			return c
+		}
+		if c = rest; valued && len(c) > 0 {
+			c = c[1:]
+		}
+	}
+	return c
+}
 
-// duration is whether w is a duration of timeout.
-func duration(w string) bool { return durationForm.MatchString(w) }
+// duration is a duration of timeout (60, 1.5m).
+var duration = regexp.MustCompile(`^[0-9.]+[smhd]?$`)
 
 // nested gives the cause for a shell that runs an inline script (DEC-U28 rule 2), as inline and wrongShell do for their rules.
 func nested(prog string, c command) string {
