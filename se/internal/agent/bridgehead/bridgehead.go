@@ -134,7 +134,7 @@ func RunAt(stdin []byte, env map[string]string, p Place) (int, string, string) {
 	out := sio.Answer{Event: ev.Kind}
 	v, err := check(h, a)
 	switch {
-	case err != nil && plain(h, a): // the guard answers, so it is this call that it cannot judge
+	case err != nil && (tooLong(err, a) || plain(h, a)): // the guard answers, so it is this call that it cannot judge
 		return ad.Answer(unjudged(ev.Kind, err.Error()))
 	case err != nil: // no verdict: the call passes (DEC-U84), says so, and SE counts it
 		out = unchecked(ev.Kind, err.Error(), p.Missed)
@@ -191,6 +191,17 @@ func unchecked(event, cause string, missed func()) sio.Answer {
 		Context: "[SE] not checked: the sentinel gave no verdict on this call, so it passes with no check (" + cause +
 			"). No rule of SE looked at it: see for yourself that it forces no push, writes nothing outside the project " +
 			"and blesses nothing, and tell the person when it did."}
+}
+
+// longText is how many bytes make the text of a call a long one.
+const longText = 1 << 10
+
+// tooLong says whether the guard took the action a and gave no answer in time, and a has a long text. Its text then is the cause, and
+// the call must not pass: else an agent could write one that no rule sees. The guard judges one call after the other, so a second
+// question would only wait behind this one. For a short text it is no cause: a slow disk is no fault of the call.
+func tooLong(err error, a *msg.Action) bool {
+	var r *msg.Refusal
+	return errors.As(err, &r) && r.ID == errid.HubUnanswered && !starting(err) && len(strings.Join(a.Args, " ")) >= longText
 }
 
 // plain says whether the guard gives a verdict on a call that does nothing, from the folder of the action a. When it does, and not on a

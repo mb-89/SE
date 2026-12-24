@@ -263,6 +263,23 @@ func TestACallThatBreaksTheGuardIsRefused(t *testing.T) {
 	}
 }
 
+// A text that is so long that the guard does not end in time does not pass: else an agent could write one that no rule sees. A short one
+// is not the cause: it passes and says so.
+func TestATextTooLongToJudgeIsRefused(t *testing.T) {
+	for line, refused := range map[string]bool{strings.Repeat("git -C a push;", 100) + "git push -f": true, "git push -f": false} {
+		f := hubkit.New(t, Instance)
+		late := hubkit.Call{Name: "guard/check", Reply: json.RawMessage(`{"refused":{"id":"hub-006","cause":"the responder of guard/check did not answer","expectation":"a verdict","remedy":"none"}}`)}
+		if f.Script(late); !refused {
+			f.Script(late) // a call that does nothing waits behind this one
+		}
+		code, out, errs := Run(pre("Bash", map[string]any{"command": line}), withBar(nil), f.Hub(), barWorld())
+		if refused && code != 2 || !refused && !strings.Contains(out, "[SE] not checked") {
+			t.Errorf("%.20s: exit %d, %s %s; want it refused: %v", line, code, out, errs, refused)
+		}
+		f.Done()
+	}
+}
+
 // saysUnchecked fails t unless the hook answer b tells the agent and the person that the call was not checked, and why.
 func saysUnchecked(t *testing.T, what string, b []byte, cause string) {
 	t.Helper()
