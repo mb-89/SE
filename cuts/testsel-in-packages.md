@@ -11,7 +11,7 @@
 | `testsel/green` | The green point of a push | `testsel/part` |
 | `testsel/byhand` | Whether se test can do a test command by hand, and the line that does it | `testsel/part` |
 
-- **`goreport` is new code:** one record for each test in place of ten maps by the same key. The rules are the same: a fail stays a fail, and a package that failed fails its tests.
+- **`goreport` is new code:** one record for each test in place of nine maps by the same key. The rules are the same: a fail stays a fail, and a package that failed fails its tests.
 - **`byhand` is shorter:** the type `NoRunner` had a remedy that nobody read. `testsel.Starts` asks the tool, and gives an error with the reason.
 - **The harm** of one package: each change of one part could break all of them, and all that imports them.
 - **The one rule:** a part that asks nothing of the rest does not stand in it.

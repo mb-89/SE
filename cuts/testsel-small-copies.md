@@ -14,9 +14,11 @@
 
 **Tried by hand** with a se of the start and one of this branch, on a small Go project, 17 runs each. The answers are the same but for the times:
 
-- **A kept result holds no longer than its inputs:** the same again, an input that changed, back to the commit, and a new import, for the list of the packages is kept too.
-- **No test is left out without a word:** a test that skips itself, a case that does, a case that is not there, a flag, and `--dry-run`.
-- **Nothing is green that did not run:** a fail, a package that does not build, one with no test that does not build, a `TestMain` that fails, and a package over its time.
+- **A kept result holds no longer than its inputs.** Tried: the same again, an input that changed, and back to the commit. The list of the packages is kept too, so a new import
+  was tried.
+- **No test is left out without a word.** Tried: a test that skips itself, a case that does, a case that is not there, a flag, and `--dry-run`.
+- **Nothing is green that did not run.** Tried: a test that fails, and a package that does not build. Then the same with no test in it, a `TestMain` that fails, and a package over
+  its time.
 
-**One mistake on the way, and the test that found it:** the hook after an edit asked for the list of packages in goroutines of its own. A fault there would end the daemon, for
-`Soon` catches only its own. `TestAnEditDoesNotWaitForASlowGo` stopped, and the hook asks in its own goroutine again.
+**One mistake on the way, and the test that found it.** The hook after an edit asked for the list of packages in goroutines of its own. A fault there would end the daemon, for
+`Soon` catches only its own goroutine. `TestAnEditDoesNotWaitForASlowGo` stopped at it. So the hook asks in its own goroutine again.

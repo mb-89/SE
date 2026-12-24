@@ -140,15 +140,13 @@ func (b *Background) Minute(m Mode) ([]string, []api.Finding) {
 		if seen[p] = b.seen[p]; seen[p].hash != h { // a file not seen yet has no hash
 			seen[p] = touch{hash: h, at: now}
 		}
-	}
-	b.seen = seen
-	for _, p := range gos {
-		if now.Sub(b.seen[p].at) >= m.Quiet {
+		if now.Sub(seen[p].at) >= m.Quiet {
 			quiet = append(quiet, p)
 		} else {
 			busy = append(busy, p)
 		}
 	}
+	b.seen = seen
 	if len(quiet) == 0 {
 		return nil, nil
 	}
