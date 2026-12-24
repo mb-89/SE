@@ -73,8 +73,10 @@ type SuperviseConfig struct {
 // The supervisor's times (S11, S13).
 const (
 	startingWait = 200 * time.Millisecond // a request waits this long for a module that starts
-	faultWindow  = time.Minute            // three faults within it make a module broken
-	brokenFor    = time.Minute            // a broken module waits this long before the next start
+	faultWindow  = time.Minute            // three crashes of the hub within it hold back its next start
+	soundRun     = time.Hour              // a module that ran for so long is sound: its faults before count no more
+	brokenFor    = time.Minute            // a broken module waits this long before the next start, and twice as long after each further fault
+	brokenMost   = 30 * time.Minute       // the longest of these waits
 	maxFaults    = 3
 	heldMost     = 10 * time.Second // the longest wait before the next start of a copy that another one holds out
 )
@@ -86,6 +88,11 @@ func heldWait(held int) time.Duration {
 		return 0
 	}
 	return min(time.Second<<min(held-1, 8), heldMost)
+}
+
+// brokenWait gives the wait of a module after faults in a row: a cause that stays, such as too little memory, costs less each time.
+func brokenWait(faults int) time.Duration {
+	return min(brokenFor<<min(faults-maxFaults, 8), brokenMost)
 }
 
 // Supervisor runs the module processes of one hub.
@@ -104,7 +111,7 @@ type mod struct {
 	token     string
 	conn      Conn
 	run       *run
-	faults    []time.Time
+	faults    int          // the faults in a row, each before a run was sound (soundRun)
 	lastExit  string       // the exit text of the last fault
 	refusal   *msg.Refusal // a failed handshake or start: no restart until the installer repairs it
 	held      int          // how many starts in a row found another copy
@@ -286,7 +293,7 @@ func (s *Supervisor) hello(m *mod, b []byte) {
 }
 
 // exited takes the exit of m's process r: an exit the hub did not ask for is a fault, and the hub starts the
-// module again, up to three faults within a minute (S13). A held copy (exit code 4) is no fault. The next process starts
+// module again at once up to the third fault in a row (S13), then after a wait. A held copy (exit code 4) is no fault. The next process starts
 // first: the word of the fault waits for the hub.
 func (s *Supervisor) exited(m *mod, r *run, code int, text string) {
 	s.mu.Lock()
@@ -312,10 +319,13 @@ func (s *Supervisor) exited(m *mod, r *run, code int, text string) {
 		text = "exit code " + strconv.Itoa(code)
 	}
 	m.lastExit = text
-	m.faults = append(recent(m.faults, now), now)
+	if now.Sub(r.started) >= soundRun {
+		m.faults = 0
+	}
+	m.faults++
 	broken := m.broken()
 	if broken {
-		m.next = now.Add(brokenFor)
+		m.next = now.Add(brokenWait(m.faults))
 	} else {
 		s.start(m)
 	}
@@ -343,19 +353,8 @@ func (s *Supervisor) End(name string, held time.Time, first func()) {
 	}
 }
 
-// broken says whether m failed too often: it waits until next, and starts again with no fault.
-func (m *mod) broken() bool { return len(m.faults) >= maxFaults }
-
-// recent gives the times of ts within the fault window before now.
-func recent(ts []time.Time, now time.Time) []time.Time {
-	var out []time.Time
-	for _, t := range ts {
-		if now.Sub(t) < faultWindow {
-			out = append(out, t)
-		}
-	}
-	return out
-}
+// broken says whether m failed too often: after a fault it waits until next.
+func (m *mod) broken() bool { return m.faults >= maxFaults }
 
 // Register answers the module names in workspace's account. modules is the folder of the workspace's own module
 // builds, or "" (S6): for those modules the workspace uses its own version, which the hub starts now. A folder with no
@@ -540,9 +539,9 @@ func (s *Supervisor) serving(m *mod) (*run, *msg.Refusal) {
 	case m.refusal != nil:
 		return nil, m.refusal
 	case m.broken() && s.c.Clock.Now().Before(m.next):
-		return nil, refused(errid.HubModuleBroken, fmt.Sprintf("%s is broken: it failed %d times within a minute; last exit: %s", m.comp.Name,
-			len(m.faults), m.lastExit), "a module runs until the hub stops it",
-			"ask again in a minute; if it fails again, run the installer again to repair "+m.comp.Name)
+		return nil, refused(errid.HubModuleBroken, fmt.Sprintf("%s is broken: it failed %d times in a row; last exit: %s", m.comp.Name,
+			m.faults, m.lastExit), "a module runs until the hub stops it",
+			fmt.Sprintf("ask again in %d min; if it fails again, run the installer again to repair %s", int(math.Ceil(m.next.Sub(s.c.Clock.Now()).Minutes())), m.comp.Name))
 	case r == nil || !r.hello: // it can say hello in its last start time, rounded up
 		n := max(int(math.Ceil(m.lastStart.Seconds())), 1)
 		return nil, refused(errid.HubModuleStarting, fmt.Sprintf("%s is starting, ask again in %d s", m.comp.Name, n),
@@ -562,9 +561,6 @@ func (s *Supervisor) Tick() {
 	for _, m := range s.mods {
 		if m.refusal != nil || m.next.IsZero() || now.Before(m.next) {
 			continue
-		}
-		if m.broken() {
-			m.faults = nil
 		}
 		s.start(m)
 	}

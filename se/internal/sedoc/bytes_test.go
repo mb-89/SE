@@ -55,9 +55,26 @@ func TestALongDocumentIsCheckedInTime(t *testing.T) {
 	if mb := wild.Takes(func() { es = tp.Check(long("x", 100), Complete) }); mb > 100 || len(es) == 0 {
 		t.Errorf("a wrong field: %d MB, %+v; want 100 MB at most", mb, es)
 	}
-	es = tp.Check(long(3.0, mostErrors+50), Complete)
-	if last := es[len(es)-1]; len(es) != mostErrors+1 || last.Path != "" || !strings.Contains(last.Remedy, "SE then names the others") {
-		t.Errorf("too many wrong fields: %d errors, the last %+v; want %d and a word about the others", len(es), last, mostErrors)
+	names := 0
+	for _, e := range tp.Check(long(3.0, 120), Complete) {
+		if strings.HasSuffix(e.Path, "/name") {
+			names++
+		}
+	}
+	if names != 120 {
+		t.Errorf("120 wrong names: %d are told; want each one", names)
+	}
+	var last uint64
+	for _, n := range []int{250, 750} { // the longer the text, the fewer places: the work stays the same
+		inst := long(3.0, n)
+		mb := wild.Takes(func() { es = tp.Check(inst, Complete) })
+		if end := es[len(es)-1]; len(es) != most(inst)+1 || end.Path != "" || !strings.Contains(end.Remedy, "SE then names the others") {
+			t.Errorf("%d wrong facets: %d errors, the last %+v; want %d and a word about the others", n, len(es), end, most(inst))
+		}
+		if last > 0 && mb > last*3/2 {
+			t.Errorf("%d wrong facets take %d MB, and a third of them %d MB", n, mb, last)
+		}
+		last = mb
 	}
 	if mb := wild.Takes(func() { Parts(strings.Repeat("## Entry\nx\n", 5000)) }); mb > 100 {
 		t.Errorf("%d MB for a heading that comes 5000 times", mb)

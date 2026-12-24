@@ -60,6 +60,19 @@ const rounds = 6
 // mostErrors is how many wrong places one check names: for each, CUE reads the whole instance again.
 const mostErrors = 200
 
+// The work of a check is at most mostWork: the bytes of the instance times the places that it names, a few seconds on a slow machine. The check
+// of a long instance names fewer places, and at least leastErrors.
+const (
+	mostWork    = 3 << 20
+	leastErrors = 3
+)
+
+// most is how many wrong places the check of root names.
+func most(root map[string]any) int {
+	b, _ := json.Marshal(root)
+	return min(max(mostWork/max(len(b), 1), leastErrors), mostErrors)
+}
+
 // Check gives the errors of the instance inst under t in the state state, sorted by path. A draft gives no error
 // for a missing required value: only a complete instance is validated as concrete.
 func (t *Template) Check(inst any, state string) []Error {
@@ -78,7 +91,8 @@ func (t *Template) Check(inst any, state string) []Error {
 	seen, clean := map[string]bool{}, any(root)
 	out := []Error{}
 	var bad [][]any
-	full := func() bool { return len(out) >= mostErrors }
+	many := most(root)
+	full := func() bool { return len(out) >= many }
 	add := func(e Error) {
 		if !seen[e.Path] && !full() {
 			seen[e.Path] = true

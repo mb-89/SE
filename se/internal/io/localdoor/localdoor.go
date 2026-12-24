@@ -274,6 +274,8 @@ type Setup struct {
 	Again bool
 	// Patience is how long a port that is taken may take to get free: the door of a hub that crashed closes.
 	Patience time.Duration
+	// Ours says whether a hub of SE holds the port; nil: no. That one lets go soon, for this one took its place: the port may take ourWait.
+	Ours func(port int) bool
 	// Refuse takes what the person must know: a door that moved, for its port was taken; no free port; a broken hook.json. nil drops it.
 	Refuse func(*msg.Refusal)
 }
@@ -308,7 +310,10 @@ func (s Setup) socket() (net.Listener, Config, error) {
 		}
 	}
 	ln, err := s.Listen(addr(cfg.Port))
-	for end := time.Now().Add(s.Patience); err != nil && time.Now().Before(end); ln, err = s.Listen(addr(cfg.Port)) {
+	for from := time.Now(); err != nil; ln, err = s.Listen(addr(cfg.Port)) {
+		if took := time.Since(from); took >= s.Patience && (took >= ourWait || s.Ours == nil || !s.Ours(cfg.Port)) {
+			break
+		}
 		clock.Real{}.Sleep(handPause)
 	}
 	if err != nil && !isolated {
@@ -519,8 +524,21 @@ func OpenReal(env map[string]string, s *Socket, write func(string, []byte) error
 // freeWait is Setup.Patience on a real machine: long, for a door that moves is lost to the sessions that are open.
 const freeWait = 3 * time.Second
 
+// ourWait is the longest wait for a port that another hub of SE holds. It sees within a second that it lost its place, and then ends its work.
+const ourWait = 12 * time.Second
+
+// ours says whether a hub of SE holds the port: its door says so, or nobody takes the caller, as between two hubs.
+func ours(port int) bool {
+	res, err := newClient(aliveWait).Get("http://" + addr(port) + Alive)
+	if err != nil {
+		var e net.Error
+		return errors.As(err, &e) && e.Timeout()
+	}
+	return res.Body.Close() == nil && res.StatusCode == http.StatusNoContent && res.Header.Get(MarkHeader) != ""
+}
+
 // onMachine gives what the socket s needs of this machine.
 func onMachine(env map[string]string, s *Socket, write func(string, []byte) error) Setup {
 	home, _ := os.UserHomeDir()
-	return Setup{Env: env, GOOS: runtime.GOOS, Home: home, Read: os.ReadFile, Write: write, Listen: s.listen, Patience: freeWait, Again: s.File != nil, Mark: s.mark}
+	return Setup{Env: env, GOOS: runtime.GOOS, Home: home, Read: os.ReadFile, Write: write, Listen: s.listen, Patience: freeWait, Ours: ours, Again: s.File != nil, Mark: s.mark}
 }

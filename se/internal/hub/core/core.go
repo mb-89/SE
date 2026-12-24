@@ -80,6 +80,11 @@ func Serve(p Program) int {
 	}
 	doors.Ends = ends
 	doors.Procs = door
+	doors.Yield = func() {
+		if f := door.Take(); f != nil {
+			_ = f.Close()
+		}
+	}
 	mem := files.NewMemory()
 	doors.Folder = func(top string) string { return folderStamp(mem, top) }
 	table := resolve.BuiltinTable()

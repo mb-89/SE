@@ -52,6 +52,7 @@ type Standing struct {
 	URL   string `json:"url"`
 	Pid   int    `json:"pid"`
 	Admin string `json:"admin"`
+	Since int64  `json:"since"` // when it stood, as Unix seconds
 }
 
 // Conn is one connection to the hub, in one account. HUB1.2 builds the message port over it.

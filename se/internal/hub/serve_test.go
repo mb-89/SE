@@ -500,3 +500,23 @@ func TestRealTheWatchesShareOneConsumer(t *testing.T) {
 	close(done)
 	_ = ended(t, end)
 }
+
+// A hub that is ended just after its start leaves nobody who starts the next one and knows of the crash. The next one, which a client starts, tells
+// it all the same: the standing file is still there. An old file can be from before a restart of the machine, and says nothing.
+func TestTheNextHubKnowsOfOneThatDiedYoung(t *testing.T) {
+	l, c := localMachine(t)
+	put := func(ago time.Duration) {
+		t.Helper()
+		if err := l.Real.files(l.Dir).Write(standingFile, mustJSON(Standing{URL: "nats://gone", Since: c.Now().Add(-ago).Unix()}), owner); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if l.diedYoung() {
+		t.Error("no file, and a hub died")
+	}
+	for ago, want := range map[time.Duration]bool{0: true, 50 * time.Second: true, 2 * time.Minute: false, -time.Hour: false} {
+		if put(ago); l.diedYoung() != want {
+			t.Errorf("the hub stood %v ago: died young %v; want %v", ago, !want, want)
+		}
+	}
+}

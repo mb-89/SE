@@ -143,8 +143,8 @@ func Count(fs []Finding, severity string) int {
 const sureFor = 30 * time.Second
 
 // sure gives the answer of run, once each rule that counts did check. A rule that got no answer in time says nothing, and a gate
-// must not take that for no finding: after sureFor the error says what did not check. An input that the project does not have
-// holds nothing up.
+// must not take that for no finding: after sureFor the error says what did not check. A rule that broke breaks again, so it is told at once.
+// An input that the project does not have holds nothing up.
 func sure(x sio.IO, run func() (Result, error), counts func(rule string) bool) (Result, error) {
 	var end time.Time
 	for {
@@ -152,13 +152,13 @@ func sure(x sio.IO, run func() (Result, error), counts func(rule string) bool) (
 		if err != nil {
 			return res, err
 		}
-		i := slices.IndexFunc(res.Missed, func(m Missed) bool { return m.Later && slices.ContainsFunc(m.Rules, counts) })
+		i := slices.IndexFunc(res.Missed, func(m Missed) bool { return (m.Later || m.Broke) && slices.ContainsFunc(m.Rules, counts) })
 		if i < 0 {
 			return res, nil
 		}
 		no := res.Missed[i].NotChecked
 		no.Input = strings.Join(res.Missed[i].Rules, ", ") + " needs " + no.Input
-		if x.Clock == nil {
+		if x.Clock == nil || no.Broke {
 			return res, no
 		}
 		if now := x.Clock.Now(); end.IsZero() {

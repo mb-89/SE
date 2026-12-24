@@ -468,3 +468,30 @@ func (c *tickClock) Sleep(d time.Duration) {
 		c.at()
 	}
 }
+
+// Projects on disks that do not answer hold their places for a moment only: the others open.
+func TestAProjectOnADeadDiskHoldsNoOther(t *testing.T) {
+	r := newMachineRig(t)
+	never := make(chan struct{})
+	t.Cleanup(func() { close(never) })
+	dead := []string{"/w/dead1", "/w/dead2"} // as many as open at a time
+	go r.ph.reopen(append(dead, "/w/a"), func(top string) bool {
+		if slices.Contains(dead, top) {
+			<-never
+		}
+		return true
+	})
+	if err := waitFor(func() bool { return slices.Contains(r.ph.starts.tops(), "/w/a") }); err != nil {
+		t.Errorf("open are %v; want /w/a", r.ph.starts.tops())
+	}
+}
+
+// A claim counts for a while from its time on. One from the future is of a clock that went back since, and holds nobody.
+func TestAClaimOfAnotherTimeHoldsNobody(t *testing.T) {
+	l, c := localMachine(t)
+	for ago, want := range map[time.Duration]bool{0: true, claimStale / 2: true, 2 * claimStale: false, -time.Hour: false} {
+		if got := l.fresh(claimLine(c.Now().Add(-ago), "")); got != want {
+			t.Errorf("a claim of %v ago counts: %v; want %v", ago, got, want)
+		}
+	}
+}

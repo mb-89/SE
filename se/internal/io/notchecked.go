@@ -9,9 +9,13 @@ type NotChecked struct {
 	Err    error  `json:"-"` // why it cannot be read; nil, or ErrNotFound: it is missing
 	Remedy string // what makes the input
 	Later  bool   `json:",omitempty"` // the input is there, and who has it did not answer in time: a gate asks again
+	Broke  bool   `json:",omitempty"` // the step met the input and broke at it, which Input tells: a gate refuses at once
 }
 
 func (n NotChecked) Error() string {
+	if n.Broke {
+		return "not checked: " + n.Input
+	}
 	if n.Later {
 		return "not checked: " + n.Input + " gave no answer in time"
 	}

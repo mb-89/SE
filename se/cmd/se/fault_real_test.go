@@ -487,6 +487,19 @@ func TestRealACrashOfTheHubLeavesItsReason(t *testing.T) {
 	}
 }
 
+// A hub that is killed as soon as it stands leaves its reason too: its module host does not know yet what is open, so a command starts the next one.
+func TestRealAHubThatIsKilledAtItsStartLeavesItsReason(t *testing.T) {
+	r := newFaultRig(t)
+	first := r.pid()
+	kill(t, first)
+	r.until("the next hub stands", 15*time.Second, func() bool { p := r.pid(); return p != first && p != 0 })
+	second := r.pid()
+	kill(t, second)
+	r.until("the third hub says that the second left no word", 15*time.Second, func() bool {
+		return strings.Contains(r.run("status", "W"), "left no word") && r.pid() != second
+	})
+}
+
 // A command that starts a hub in the wait, as the MCP server of a session does, gets the port of the hooks for it: the open session is checked again.
 func TestRealAHubThatIsStartedInTheWaitGetsThePort(t *testing.T) {
 	r := newFaultRig(t)

@@ -8,7 +8,7 @@ import (
 
 // What only the tests of the hub ask of it.
 
-// Faults gives the faults of a module version within the last minute.
+// Faults gives the faults in a row of a module version.
 func (s *Supervisor) Faults(name, version string) int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -16,7 +16,7 @@ func (s *Supervisor) Faults(name, version string) int {
 	if !ok {
 		return 0
 	}
-	return len(recent(m.faults, s.c.Clock.Now()))
+	return m.faults
 }
 
 // Workspace gives the bus's workspace.

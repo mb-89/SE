@@ -35,12 +35,16 @@ import (
 
 // openDoor runs SE's local door (AB1.5) with the agent's hook route and the route of the language server, on socket, and
 // gives its stop. notes are the band's, also when a hook writes the feed (AB5.7).
-func (c Commands) openDoor(h host.Host, socket *localdoor.Socket, above *statusbar.Above, notes func(top string) func() statusbar.Notes, pages localdoor.Page) (func(), error) {
+func (c Commands) openDoor(h host.Host, socket *localdoor.Socket, runs *runs, above *statusbar.Above, notes func(top string) func() statusbar.Notes, pages localdoor.Page) (func(), error) {
 	env := h.Env
 	var mu sync.Mutex
-	places := map[string]bridgehead.Place{} // by cwd: git and the state folder are read once per folder
-	tops := map[string]string{}             // by cwd, also for a folder of no workspace
-	desks := map[string]Desk{}              // by top folder: the sessions of a project share it
+	type place struct {
+		bridgehead.Place
+		run int
+	}
+	places := map[string]place{} // by cwd: git and the state folder are read once per folder and run of its workspace
+	tops := map[string]string{}  // by cwd, also for a folder of no workspace
+	desks := map[string]Desk{}   // by top folder: the sessions of a project share it
 	deskOf := func(top string) Desk {
 		mu.Lock()
 		defer mu.Unlock()
@@ -58,12 +62,14 @@ func (c Commands) openDoor(h host.Host, socket *localdoor.Socket, above *statusb
 			return bridgehead.Place{}, false
 		}
 		mu.Lock()
-		p, ok := places[cwd]
+		was, ok := places[cwd]
 		top, seen := tops[cwd]
 		mu.Unlock()
-		if ok {
-			return p, true
+		run := runs.of(top)
+		if ok && was.run == run {
+			return was.Place, true
 		}
+		ok = false
 		if !seen {
 			at := vcs.In(h.Memory, cwd)
 			if top, seen = at.Dir, at.Known(); seen {
@@ -74,7 +80,10 @@ func (c Commands) openDoor(h host.Host, socket *localdoor.Socket, above *statusb
 		}
 		var hb sio.Hub
 		if seen { // else git did not say in time which workspace it is, and the next event asks again
-			hb, ok = h.Workspace(top)
+			run = runs.of(top)
+			if hb, ok = h.Workspace(top); run == 0 { // it opened just now, or its folder is gone
+				run = runs.of(top)
+			}
 		}
 		if !ok && top == "" {
 			return bridgehead.Place{}, false
@@ -89,7 +98,7 @@ func (c Commands) openDoor(h host.Host, socket *localdoor.Socket, above *statusb
 			return x
 		})
 		named := func() sio.IO { return gate.For(agent.ModuleName, x()) }
-		p = bridgehead.Place{Top: filepath.ToSlash(top), Files: fs, InRepo: untilYes(func() bool { return state.InRepo(x().VCS) }),
+		p := bridgehead.Place{Top: filepath.ToSlash(top), Files: fs, InRepo: untilYes(func() bool { return state.InRepo(x().VCS) }),
 			Foreign: func(a *msg.Action) *msg.Verdict { return foreign()(a) }, Mark: c.Mark,
 			Work: func(ev sio.Event, env map[string]string) sio.Answer {
 				y := x()
@@ -112,7 +121,9 @@ func (c Commands) openDoor(h host.Host, socket *localdoor.Socket, above *statusb
 			return resolve.RegistryOf(world.Modules(env), project)
 		}
 		mu.Lock()
-		places[cwd] = p
+		if run > 0 { // else no part runs there: the next call asks again
+			places[cwd] = place{p, run}
+		}
 		mu.Unlock()
 		return p, true
 	}
