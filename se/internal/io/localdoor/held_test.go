@@ -44,7 +44,7 @@ func (s started) serve(t *testing.T, env map[string]string, name string) func() 
 	socket := &Socket{File: d}
 	stop, err := OpenReal(env, socket, files.WritePrivate, map[string]Route{"hook": func(string, []byte, func(string) string) []byte {
 		return []byte(strconv.Quote(name))
-	}}, nil, nil)
+	}}, nil, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

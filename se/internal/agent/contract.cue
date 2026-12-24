@@ -10,3 +10,9 @@ package msg
 	invariant: #Sessions
 	default:   #Empty // no session
 }
+
+#requests: "door/page": #Question & {
+	does:     "opens one address on this computer for the browser of the person, with a key of its own as the text; the door asks pages/served what it shows, and forgets the address once the page is closed (DEC-U91)"
+	assume: args: close({})
+	guarantee: {text: #Text, link: =~"^http://127\\.0\\.0\\.1:[0-9]+/form/"}
+}

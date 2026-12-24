@@ -28,3 +28,4 @@ What a person does with SE, step by step: a main path, its variations and its fa
 - [[UC18-work-with-copilot|UC18 Work with Copilot]]
 - [[UC19-build-a-cad-design|UC19 Build a CAD design]]
 - [[UC20-use-a-tool-with-or-without-se|UC20 Use a tool with or without SE]]
+- [[UC21-fill-in-a-form|UC21 Fill in a form]]

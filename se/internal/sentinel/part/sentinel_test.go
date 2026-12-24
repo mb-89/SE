@@ -328,11 +328,11 @@ func TestALineWithTooManyPlacesPassesAtNoLevel(t *testing.T) {
 	}
 }
 
-// A test run by hand is refused in each form, and SE changes no call. The refusal has the line to run in its place, ready to copy: the
-// whole line of the agent, and se test alone for what names no test that is there.
+// A test run by hand is refused in each form where the project sets the rule to block, and SE changes no call. The refusal has the line to run
+// in its place, ready to copy: the whole line of the agent, and se test alone for what names no test that is there.
 // serves: F29.a
 func TestAGoTestByHandIsRefusedWithTheLineToRun(t *testing.T) {
-	br, _ := liveIn(t, nil, "components: {se: {config: {sentinel: {rule.chk-121.level: block}}}}\n") // the rule holds with no Go here
+	br := liveWith(t, "components: {se: {config: {sentinel: {rule.chk-121.level: {value: block, why: a test}}}}}\n") // the rule holds with no Go here
 	for call, want := range map[string]string{
 		"go test ./...":                 "se test",
 		"go test -v ./...":              "se test -v",
@@ -369,8 +369,8 @@ func TestTheLineIsThatOfTheFolderOfTheCall(t *testing.T) {
 	}
 }
 
-// In a project with no setting for it, the real part refuses or replaces a test by hand where se test can run the tests, and lets it
-// pass where it cannot: with SE's own programs and Git, and with the doors that the manifest of the module names.
+// In a project with no setting for it, the real part names se test for a test by hand where se test can run the tests, and lets it pass
+// with no word where it cannot: with SE's own programs and Git, and with the doors that the manifest of the module names.
 // serves: F29.a
 func TestATestByHandInAnOrdinaryProject(t *testing.T) {
 	if os.Getenv("SE_REAL") != "1" {
@@ -382,7 +382,7 @@ func TestATestByHandInAnOrdinaryProject(t *testing.T) {
 	}
 	for name, c := range map[string]struct {
 		files map[string]string
-		stops bool
+		names bool
 	}{
 		"with a Go test": {map[string]string{"go.mod": "module m\n\ngo 1.24\n", "a_test.go": "package m\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) {}\n"}, true},
 		"with no test":   {map[string]string{"a.md": "text\n"}, false},
@@ -401,8 +401,8 @@ func TestATestByHandInAnOrdinaryProject(t *testing.T) {
 			t.Fatal(err)
 		}
 		answer := string(br.Route("claude", bash("go test ./..."), noHeader))
-		if stops := strings.Contains(answer, "deny") || strings.Contains(answer, `"command":"se --chat s-1 test"`); stops != c.stops {
-			t.Errorf("a project %s: go test ./... gets %s; want it stopped: %v", name, answer, c.stops)
+		if names := strings.Contains(answer, "tests.direct warns") && strings.Contains(answer, "Remedy: se test"); names != c.names || strings.Contains(answer, "deny") {
+			t.Errorf("a project %s: go test ./... gets %s; want it to pass, and se test named: %v", name, answer, c.names)
 		}
 	}
 }

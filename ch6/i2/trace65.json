@@ -63,7 +63,7 @@
   "F26.c": "Test with a deliberately flaky test",
   "F26.d": "Test: a push by hand from a terminal is refused while an error is open, with the counts",
   "F26.e": "Test: an agent's raw `git push` is refused and names the push tool; the tool pushes",
-  "F29.a": "Test: a direct test command is refused; after a one-file change, asking for all tests runs a small subset",
+  "F29.a": "Test: SE answers a direct test command with the name of its test tool, and refuses it where the project sets so; after a one-file change, asking for all tests runs a small subset",
   "F29.b": "Test with a change of unclear reach",
   "F29.c": "Test: a helper change with unchanged contract results leaves its users closed",
   "F29.d": "Test both settings",

@@ -15,9 +15,19 @@ func TestTheDoorsAreThoseOfTheRulesThatLookBefore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var said []string
+	var said, byHand []string
+	for _, m := range ms { // the sentinel itself judges what a command does better, at any level: no check looks there
+		for _, c := range m.Commands {
+			if c.ByHand != nil {
+				byHand = append(byHand, c.ByHand.RefusedBy...)
+			}
+		}
+	}
 	for _, m := range ms {
 		for _, r := range m.Rules {
+			if slices.Contains(byHand, r.Name) {
+				continue
+			}
 			if r.Level != resolve.LevelBlock && len(r.Match)+len(r.Writes) == 0 && slices.Contains(r.Doors, "write") {
 				said = append(said, r.ID)
 			}

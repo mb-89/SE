@@ -19,6 +19,7 @@ import (
 	"se/internal/io/vcs"
 	"se/internal/land"
 	"se/internal/msg"
+	"se/internal/release"
 	"se/internal/resolve"
 	"se/internal/vc"
 )
@@ -229,7 +230,7 @@ func TestFlowDoors(t *testing.T) {
 			fs.Temp = p.x.Temp
 			p.x.Files = fs
 			p.x.Folder = func(d string) sio.Files {
-				return files.Real{Root: d, Rules: files.Rules{Owners: files.Owners{files.Root: "sentinel"}}}
+				return files.Real{Root: d, Rules: files.Rules{Owners: files.Owners{files.Root: release.Owner}}}
 			}
 			p.x.Repository = func(d string) sio.VersionControl { return vcs.Beside(p.x.Dir, d) }
 			p.git("checkout", "-q", "main")

@@ -70,7 +70,7 @@ func TestOneFileChangeRunsSmallSubset(t *testing.T) {
 }
 
 // S-2 (the card, F29.a): the sentinel rule of a direct test command loads, names se test and matches the runners; the
-// sentinel's own tests refuse the commands.
+// sentinel's own tests judge the commands.
 func TestDirectTestCommandRule(t *testing.T) {
 	fsys, root := resolve.Builtin() // the sentinel rule tests.direct of the Checks manifest (PS3.1)
 	ms, err := resolve.Load(fsys, root)
@@ -83,7 +83,7 @@ func TestDirectTestCommandRule(t *testing.T) {
 			if r.Name != "tests.direct" {
 				continue
 			}
-			if m.Element != "sentinel" || r.Remedy != "se test" || r.Expects == "" || r.Level != "block" {
+			if m.Element != "sentinel" || r.Remedy != "se test" || r.Expects == "" || r.Level != "warning" {
 				t.Errorf("rule %+v of %s", r, m.Element)
 			}
 			for _, p := range r.Match {

@@ -22,9 +22,10 @@ held() { # an amend, or a squash, keeps the records of the commits that it takes
   for c in HEAD ORIG_HEAD REBASE_HEAD; do git log -1 --format=%B "$c" -- 2>/dev/null; done | grep -qxF -e "$1"
 }
 head() { read -r _ at < "${GIT_DIR:-.git}/HEAD" && usual "$at"; }
-gone() { # an agent takes its own branch away once its work is in the default branch
-  case $2 in refs/heads/work/* | refs/heads/provisional/*) git merge-base --is-ancestor "$3" "refs/remotes/$1/"@dev@ 2>/dev/null && return 0 ;; esac
-  return 1
+merged() { ! usual "$2" && git merge-base --is-ancestor "$3" "refs/remotes/$1/"@dev@ 2>/dev/null; } # nothing goes with such a branch
+why() { # the reason that git -c se.why=... gives this one push; a setting that stays gives none
+  is=$(git config --show-scope --get se.why 2>/dev/null)
+  case $is in command?*) printf %s "${is#command?}" ;; esac
 }
 case $name in
 commit-msg)
@@ -40,17 +41,29 @@ commit-msg)
 post-merge) # 1: --squash moved no branch
   [ "$1" != 1 ] && head && ! git merge-base --is-ancestor HEAD "refs/remotes/origin/${at#refs/heads/}" 2>/dev/null && ask merge "$at" ;;
 pre-push)
+  gone=
   while read -r _ new ref old; do
     case $ref in '') continue ;; refs/tags/*) ask push "$ref" ;; *) usual "$ref" && ask push "$ref" "$1" ;; esac
     none=0000000000000000000000000000000000000000 # 64 of them in a repository of sha256
-    case $new in $none*) gone "$1" "$ref" "$old" || ask delete "$ref"; continue ;; esac
-    case $old in $none*) old= ;; *) git merge-base --is-ancestor "$old" "$new" 2>/dev/null || ask force "$ref" ;; esac
+    case $new in
+    $none*)
+      if merged "$1" "$ref" "$old"; then git update-ref -d "refs/se/gone/${ref#refs/heads/}"; else gone="$gone $ref $old"; fi # with nothing lost, the name is free
+      continue ;;
+    esac
+    case $old in $none*) old= # a branch that an agent deleted with a reason comes back with its history: else both pushes are a forced one
+      was=$(git rev-parse -q --verify "refs/se/gone/${ref#refs/heads/}") && ! git merge-base --is-ancestor "$was" "$new" && ask force "$ref" "$was" ;;
+    *) git merge-base --is-ancestor "$old" "$new" 2>/dev/null || ask force "$ref" ;; esac
     # Git reads the trailers, as SE does: SE-Blessed : x is one too
     ask sent "$1" "$new" "$old"
     yes=$(git log --format='%(trailers:only,unfold)' "$new" --not --remotes $old -- 2>/dev/null | grep -m 1 '^SE-Blessed *:') && ask blessed "$yes"
   done <<REFS
 $refs
 REFS
-  ;;
+  [ -n "$gone" ] || exit 0
+  why=$(why)
+  ask delete "$1" "$why" $gone # last: what stops the push is asked before SE notes that a branch goes
+  [ -n "$why" ] || exit 0
+  set -- $gone
+  while [ $# -gt 1 ]; do git update-ref "refs/se/gone/${1#refs/heads/}" "$2" || echo "se: this clone does not keep the commit $2 of $1" >&2; shift 2; done ;;
 esac
 exit 0

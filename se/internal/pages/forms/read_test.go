@@ -35,6 +35,7 @@ type world struct {
 	pages *Workspace
 	agent sio.HubPort // that of somebody who asks the pages
 	learn sio.HubPort // that of the notes
+	shell sio.HubPort // that of the command line
 }
 
 func newWorld(t *testing.T, project map[string]string) *world {
@@ -76,7 +77,7 @@ func newWorld(t *testing.T, project map[string]string) *world {
 		t.Fatal(err)
 	}
 	t.Cleanup(stop)
-	w := &world{t: t, tree: tree, agent: port("agent"), learn: port("learn"), pages: &Workspace{Port: port(pages.ModuleName), Files: tree, Clock: now}}
+	w := &world{t: t, tree: tree, agent: port("agent"), learn: port("learn"), shell: port("shell"), pages: &Workspace{Port: port(pages.ModuleName), Files: tree, Clock: now}}
 	if err := w.pages.load(); err != nil {
 		t.Fatal(err)
 	}
