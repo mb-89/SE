@@ -83,6 +83,7 @@ func (e *Element) sends(a *msg.Action, at Place) *line.Entry {
 	}
 	ran := alone(a, at.Env).Ran
 	made := false
+	var list *private.List                             // it is there when a push is read
 	from, each := map[string]bool{}, map[string]bool{} // the folders that something goes out of, and the pushes that differ
 	of := map[string][]func() error{}                  // the pushes that are read of each folder: one after a commit of the line is another one
 	read := map[string]bool{}
@@ -100,10 +101,7 @@ func (e *Element) sends(a *msg.Action, at Place) *line.Entry {
 		if key += fmt.Sprint(made); !read[key] {
 			read[key] = true
 			made := made
-			of[r.Dir] = append(of[r.Dir], func() error {
-				list, _ := given() // it is there: see below
-				return e.pushes(list, repo(r), p, made)
-			})
+			of[r.Dir] = append(of[r.Dir], func() error { return e.pushes(list, repo(r), p, made) })
 		}
 	}
 	if len(from) > mostFolders {
@@ -114,7 +112,8 @@ func (e *Element) sends(a *msg.Action, at Place) *line.Entry {
 			"push several branches with one git push, or make several calls"))
 	}
 	if len(of) > 0 {
-		if _, err := given(); err != nil {
+		var err error
+		if list, err = given(); err != nil {
 			return refuse(err)
 		}
 	}

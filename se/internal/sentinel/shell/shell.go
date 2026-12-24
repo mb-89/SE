@@ -10,7 +10,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 
 	"se/internal/errid"
 	sio "se/internal/io"
@@ -67,7 +66,7 @@ func (r Rules) CheckAll(a *msg.Action) []*msg.Verdict {
 	var out []*msg.Verdict
 	refuse := func(rule, cause string) {
 		if cause != "" && !slices.ContainsFunc(out, func(v *msg.Verdict) bool { return v.Rule == rule }) {
-			g := registered()[rule]
+			g := registered(rule)
 			out = append(out, &msg.Verdict{Cause: cause, Expectation: g.Expects, Remedy: cmp.Or(g.Remedy, FileRoute), Reason: g.Description, Rule: rule})
 		}
 	}
@@ -105,17 +104,18 @@ func (r Rules) CheckAll(a *msg.Action) []*msg.Verdict {
 	return out
 }
 
-// registered gives the rules of the manifests by name: they have the texts of each refusal.
-var registered = sync.OnceValue(func() map[string]resolve.Rule {
-	out := map[string]resolve.Rule{}
+// registered gives the rule of the name as its manifest has it: that has the texts of each refusal.
+func registered(name string) resolve.Rule {
 	ms, _ := resolve.Load(resolve.Builtin()) // none: the refusal stands, with the file route
 	for _, m := range ms {
 		for _, r := range m.Rules {
-			out[r.Name] = r
+			if r.Name == name {
+				return r
+			}
 		}
 	}
-	return out
-})
+	return resolve.Rule{}
+}
 
 // risks looks at one simple command, its prefixes stripped, against every rule. A cause that is "" is none.
 func risks(c command, ps bool, refuse func(rule, cause string)) {
