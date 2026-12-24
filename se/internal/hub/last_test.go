@@ -190,8 +190,22 @@ func TestAClientOutlastsAHubThatDoesNotCome(t *testing.T) {
 	}
 	f.Silent = false
 	f.Kill()
+	other, _, err := Start(f, c, "ws-one") // another command starts the hub, in the rest of this one (lostRest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	other.Close()
 	if err := write(); err != nil {
 		t.Errorf("a write after the hub came back: %v", err)
+	}
+	f.Silent = true
+	f.Kill()
+	_ = write()
+	f.Silent = false
+	f.Kill()
+	c.Advance(lostRest)
+	if err := write(); err != nil {
+		t.Errorf("a write after the rest, which starts a hub: %v", err)
 	}
 	f.Silent = true
 	f.Kill()
@@ -273,6 +287,7 @@ func TestAnAskWaitsForAResponderThatStarts(t *testing.T) {
 	if took := c.Now().Sub(began); took < startsWait || took > 2*startsWait {
 		t.Errorf("the refusal came after %v; want about %v", took, startsWait)
 	}
+	c.Advance(lostRest)
 	tries := 0
 	l := b.conn.(*lasting)
 	l.conn = lateConn{Conn: l.conn, tried: func() {
