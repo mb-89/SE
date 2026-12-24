@@ -336,3 +336,22 @@ func TestFacetsOfARequirement(t *testing.T) {
 		}
 	}
 }
+
+// Any item can name values (F63.a): its template need not know the field, and the rules of the values check it.
+func TestAnItemOfATemplateNamesValues(t *testing.T) {
+	w := newWorld(t)
+	const item = "---\nid: F1\ntitle: T\ntemplate: requirement\nvalues:\n  max-load: 1200 kg\n%s---\nBody.\n"
+	w.seed("docs/F1.md", fmt.Sprintf(item, ""))
+	w.seed("docs/F2.md", strings.Replace(fmt.Sprintf(item, "color: red\n"), "F1", "F2", 1))
+	w.commit()
+	r, _ := templateRig(t, w)
+	v, _ := r.findings()
+	for id := range v {
+		if strings.Contains(id, "values") || strings.HasPrefix(id, "itm-006@docs/F1.md") {
+			t.Errorf("the values of an item: %s", id)
+		}
+	}
+	if v["itm-006@docs/F2.md#color"] == nil {
+		t.Errorf("another field that the template does not have: %v", ids(v))
+	}
+}

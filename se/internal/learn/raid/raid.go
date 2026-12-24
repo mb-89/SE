@@ -29,6 +29,7 @@ const (
 type entry struct {
 	ID, Type, Probability, Impact, Tripwire, Check, State, Template string
 
+	Path   string `yaml:"-"`
 	Text   string `yaml:"-"`
 	Closed bool   `yaml:"-"`
 }
@@ -60,11 +61,19 @@ func wrongRegister(cause, remedy string) error { return &unread{cause, remedy} }
 // entryName is the name of a file that is an entry: R1, DEC14.
 var entryName = regexp.MustCompile(`^[A-Z]+-?[0-9]+$`)
 
+// oldTable refuses the table of an older SE: no risk is left out in silence, and no number is given twice.
+func oldTable(f sio.Files) error {
+	if b, err := f.Read(table); err == nil && strings.Contains(string(b), tableFormat) {
+		return wrongRegister(table+" is the table of an older SE, which is read no more", "write each open entry into a file of its own, such as "+
+			Folder+"/R1.md, by the template se-std/item/raid, and delete the table")
+	}
+	return nil
+}
+
 // load reads the register from f; no folder: no entries. A file with another name, such as README.md, is none.
 func load(f sio.Files) ([]entry, error) {
-	if b, err := f.Read(table); err == nil && strings.Contains(string(b), tableFormat) { // no risk is left out in silence
-		return nil, wrongRegister(table+" is the table of an older SE, which is read no more", "write each open entry into a file of its own, such as "+
-			Folder+"/R1.md, by the template se-std/item/raid, and delete the table")
+	if err := oldTable(f); err != nil {
+		return nil, err
 	}
 	names, err := f.List(Folder)
 	if errors.Is(err, sio.ErrNotFound) {
@@ -94,7 +103,7 @@ func load(f sio.Files) ([]entry, error) {
 		if err := yaml.Unmarshal([]byte(c.Head), &e); err != nil {
 			return nil, wrongRegister(p+": "+err.Error(), "correct the front matter of "+p)
 		}
-		e.ID = cmp.Or(e.ID, id)
+		e.ID, e.Path = cmp.Or(e.ID, id), p
 		text, _, _ := strings.Cut(strings.TrimSpace(keep.LF(c.Body)), "\n\n")
 		e.Text = strings.Join(strings.Fields(text), " ")
 		e.Closed = e.State != "" && e.State != "open" && e.State != "accepted"

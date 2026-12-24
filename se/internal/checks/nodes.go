@@ -10,6 +10,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"se/internal/items"
+	wstate "se/internal/work/state"
 )
 
 // The trace as one graph: a story, a use case, a requirement, an element of the design, a code file and a test are nodes,
@@ -26,11 +27,14 @@ type Node struct {
 	Text  string   `json:"text,omitempty"` // of an item: what it says, on one line
 	Hash  string   `json:"hash"`           // of its text and its links, or of the lines of a test
 	On    []Link   `json:"on,omitempty"`
-	Name  string   `json:"name,omitempty"`  // of a test: its name in its file
-	Gone  []string `json:"gone,omitempty"`  // those of the IDs that it names that nobody has (marks)
-	Own   bool     `json:"own,omitempty"`   // of an item: it is the page itself
-	Later bool     `json:"later,omitempty"` // it is in the backlog
-	List  bool     `json:"list,omitempty"`  // its place says what it is: it wins from another place that names its ID
+	Name  string   `json:"name,omitempty"` // of a test: its name in its file
+	Gone  []string `json:"gone,omitempty"` // those of the IDs that it names that nobody has (marks)
+	// Changes are the items that an open change request names. They are no links: a change request is nothing to look at
+	// again.
+	Changes []string `json:"changes,omitempty"`
+	Own     bool     `json:"own,omitempty"`   // of an item: it is the page itself
+	Later   bool     `json:"later,omitempty"` // it is in the backlog
+	List    bool     `json:"list,omitempty"`  // its place says what it is: it wins from another place that names its ID
 	// Facets are those of a requirement in front matter. Any other item has its facets in its text alone.
 	Facets []items.Facet `json:"facets,omitempty"`
 	part   string        // of a node that another rests on: the facets that this one names (R1.a), "" for the whole
@@ -193,6 +197,17 @@ func planOf(p string, b []byte) []Node {
 	return []Node{n}
 }
 
+// changedBy gives the items that the change request id at p changes while it is open, else none.
+func changedBy(p, id string, b []byte) []string {
+	if !wstate.IsRequest(p) {
+		return nil
+	}
+	if c, _ := wstate.ParseRequest(id, b); c.State == "open" {
+		return c.Changes
+	}
+	return nil
+}
+
 // whyServes is the Why of a link that the node itself names.
 const whyServes = "serves"
 
@@ -239,6 +254,9 @@ func nodesOf(p string, b []byte, needs []string) []Node {
 			}
 			n.rests(r.Under, "stands under")
 			n.Hash = hashOf(plain(r.Text) + "\n" + strings.Join(r.On, ","))
+			if r.Own {
+				n.Changes = changedBy(p, r.ID, b)
+			}
 			out = append(out, n)
 		}
 		return out

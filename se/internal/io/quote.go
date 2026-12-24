@@ -1,6 +1,7 @@
 package io
 
 import (
+	"regexp"
 	"strings"
 	"unicode"
 )
@@ -40,4 +41,14 @@ func Words(names []string) string {
 		out[i] = Word(n)
 	}
 	return strings.Join(out, " ")
+}
+
+var (
+	webLogin = regexp.MustCompile(`(?i)(https?://)[^/@\s'"]+@`)
+	password = regexp.MustCompile(`(://[^/@:\s'"]*):[^/@\s'"]*@`)
+)
+
+// NoLogin takes the sign-in out of the addresses in s: all of it for the web, where the name can be a token, and the password of any other.
+func NoLogin(s string) string {
+	return password.ReplaceAllString(webLogin.ReplaceAllString(s, "$1"), "$1@")
 }

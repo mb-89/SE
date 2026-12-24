@@ -49,7 +49,8 @@ func MakeForm(x sio.IO, s Step) (file string, asks []string, err error) {
 	for _, q := range tp.Questions() {
 		asks = append(asks, "  "+q)
 	}
-	asks = append(asks, `fill it: se doc patch `+sio.PathWord(file)+` --patch '[{"op": "add", "path": "/<field>", "value": <JSON>}]'`)
+	asks = append(asks, `fill it: se doc patch `+sio.PathWord(file)+` --patch '[{"op": "add", "path": "/<field>", "value": <JSON>}]'`,
+		"what only the person knows, they fill in themselves: se form "+sio.PathWord(file)+" gives them the form (UC21)")
 	if one {
 		asks = append(asks, "one file for each: se doc create "+sedoc.Module+"/"+s.Form+" "+h.In+strings.ToLower(h.Items.Prefix)+`2.md --instance '{"id": "`+h.Items.Prefix+`2"}'`)
 	}

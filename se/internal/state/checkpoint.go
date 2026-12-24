@@ -38,6 +38,7 @@ func CommitStep(x sio.IO, stepID string, with ...Ending) cli.Answer {
 	if len(with) > 0 {
 		end = with[0]
 	}
+	late := end.Late
 	changed, err := changes(x.VCS)
 	if err != nil {
 		return cli.Refuse(errid.VcNoRepository, err.Error(), "run se "+sio.Word(stepID)+" in a Git repository")
@@ -97,6 +98,11 @@ func CommitStep(x sio.IO, stepID string, with ...Ending) cli.Answer {
 		return cli.Fail(errid.StateRead, "cannot read the files of step "+step.ID+" ("+err.Error()+")", "run se "+step.ID+" again")
 	}
 	ts = append(ts, ran...)
+	for _, l := range late {
+		if l.Size != SizeTools {
+			ts = append(ts, sio.Trailer{Key: wstate.TrailerReview, Value: l.Says()})
+		}
+	}
 	id, err := x.VCS.Commit("step "+step.ID, ts, changed)
 	if err != nil {
 		if no := undo(); no != nil {
@@ -104,11 +110,25 @@ func CommitStep(x sio.IO, stepID string, with ...Ending) cli.Answer {
 		}
 		return cli.Fail(errid.VcGit, "checkpoint commit failed ("+err.Error()+")", "run se "+step.ID+" again")
 	}
+	var stands []string
+	for _, l := range late {
+		if l.Size != SizeTools {
+			if wstate.HasFlow(x.Files) { // after names no step of SE there
+				stands = append(stands, l.Gate.ID+": "+l.Says())
+			}
+			continue
+		}
+		line, a := l.Carry(x, model)
+		if a != nil {
+			return *a
+		}
+		stands = append(stands, line)
+	}
 	n := fmt.Sprintf("%d files", len(changed))
 	if len(changed) == 1 {
 		n = "1 file"
 	}
-	done := cli.Result(strings.Join(append([]string{fmt.Sprintf("committed %.6s: step %s (%s)", id, step.ID, n) + notMine(model, left)}, after(x)...), "\n"))
+	done := cli.Result(strings.Join(append([]string{fmt.Sprintf("committed %.6s: step %s (%s)", id, step.ID, n) + notMine(model, left)}, append(stands, after(x)...)...), "\n"))
 	if _, maybe, err := dropped(x, model, step); err == nil && len(maybe) > 0 { // the end stands: only a reader can say whether it belongs to it
 		done = done.Warn(strings.Join(maybe, "; "), "take it out where it belongs to what went; leave it where it is another thing, or says why it went")
 	}
@@ -417,7 +437,8 @@ const GateNotes = "docs/gates/"
 func elementOnly(model []Step, p string) bool {
 	if p != "AGENTS.md" && p != ".gitignore" && p != ".se/corrections.yaml" && p != manifestPath && !strings.HasPrefix(p, "docs/decisions/") &&
 		!strings.HasPrefix(p, GateNotes) && // the notes of a gate, and what the person decided
-		!strings.HasPrefix(p, ".se/frozen/") { // the template versions of the documents (PS2.3)
+		!strings.HasPrefix(p, ".se/frozen/") && // the template versions of the documents (PS2.3)
+		!strings.HasPrefix(p, wstate.ChangesDir+"/") { // the change records of se change add (C34)
 		return false
 	}
 	return !slices.ContainsFunc(model, func(s Step) bool { return s.owned(p) })

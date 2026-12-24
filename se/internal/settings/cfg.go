@@ -251,8 +251,7 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 				b, err = SetKey(b, module, s.Key, values[i])
 			}
 			if err != nil {
-				return nil, msg.Refuse(errid.SettingsFileForm, file+": "+err.Error(), "a change of a setting keeps all else in the file",
-					"change the setting in "+file+" by hand")
+				return nil, unkept(file, err)
 			}
 		}
 		return b, nil
@@ -278,6 +277,12 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 		}
 	}
 	return messages(append(out, hides...)), nil
+}
+
+// unkept refuses a change that cannot be written around what a person wrote in the file.
+func unkept(file string, err error) error {
+	return msg.Refuse(errid.SettingsFileForm, file+": "+err.Error(), "a change of a setting keeps all else in the file",
+		"change the setting in "+file+" by hand")
 }
 
 // byKey gives the settings that l has in the chat, "" for the project, by their keys.

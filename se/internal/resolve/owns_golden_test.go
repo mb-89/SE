@@ -52,6 +52,7 @@ func TestOwnsKeepsTodaysTable(t *testing.T) {
 		".se/frozen/":       "sedoc",   // the kept versions of the templates (PS2.3)
 		"docs/manifest.md":  "work",    // the list of the documents (Story 8)
 		".se/scratch/":      "learn",   // the one-off scripts of a session (F54.e)
+		"raid/":             "learn",   // the register of risks (C09), a file for each entry
 		".se/size.said.txt": "work",    // SE told the project's size
 		"skills/.gitkeep":   "process", // the folder of a module's skills (PS6.1)
 		".gitattributes":    "work",

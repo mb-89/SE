@@ -32,6 +32,17 @@ func (l storyLine) String() string {
 
 var fence = regexp.MustCompile("(?s)```(\\w*)\n(.*?)```")
 
+// waits says whether the line calls a command of the benchmark, which no program runs yet (BM1.3 #2632). It goes once the
+// command works.
+func waits(line string) bool {
+	for _, cmd := range []string{"se benchmark", "/se:benchmark"} {
+		if line == cmd || strings.HasPrefix(line, cmd+" ") {
+			return true
+		}
+	}
+	return false
+}
+
 // storyLines gives the lines of the stories that call se, and the lines that call se/RUNME.
 func storyLines(t *testing.T) (se, runme []storyLine) {
 	t.Helper()
@@ -63,6 +74,9 @@ func storyLines(t *testing.T) (se, runme []storyLine) {
 					continue
 				}
 				words := split(line)
+				if waits(strings.Join(words, " ")) {
+					continue
+				}
 				switch {
 				case m[1] == "shell" && len(words) > 0 && words[0] == "se/RUNME":
 					runme = append(runme, storyLine{story, "shell", words[1:]})

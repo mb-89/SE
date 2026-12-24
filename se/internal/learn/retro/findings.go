@@ -9,6 +9,7 @@ import (
 	"se/internal/errid/register"
 	sio "se/internal/io"
 	"se/internal/learn/live"
+	"se/internal/learn/principles"
 )
 
 // Finding is one thing the retro found, with its evidence and the one planned action (F22.d, LN2.11).
@@ -156,6 +157,9 @@ func overhaulClasses(o Overhaul) []Class {
 	if n := len(o.of(Old)); n > 0 {
 		add("Old names", plan(count(n, "file has an old name", "files have old names"), "see the table of the overhaul", "rename each, or remove what is old"))
 	}
+	add("Design principles", Each(Those(o.Principles, func(t principles.Table) bool { return t.Open() > 0 && !strings.EqualFold(t.Name, "locality") }), func(t principles.Table) Finding {
+		return plan(t.Name, count(t.Open(), "place without a written reason", "places without a written reason"), "fix the first rows of its table; write the reason where one holds")
+	})...)
 	add("Budgets that are exceeded", Each(o.OverBudget, func(w string) Finding {
 		return plan(w, "the note of its test", "one work item: make it cheaper, or change the budget and say why")
 	})...)

@@ -35,8 +35,8 @@ func TestTheOldCasesArePorted(t *testing.T) {
 	} {
 		h := served(t, "")
 		v := verdict(t, h, action("agent", "hook", "bash", c.line))
-		if v.Allow || (c.rule != "" && v.Rule != c.rule) {
-			t.Errorf("%q: allow %v by %q; want refused by %q", c.line, v.Allow, v.Rule, c.rule)
+		if v.Allow != (c.rule == "tests.direct") || (c.rule != "" && v.Rule != c.rule) {
+			t.Errorf("%q: allow %v by %q; want it judged by %q", c.line, v.Allow, v.Rule, c.rule)
 		}
 	}
 }

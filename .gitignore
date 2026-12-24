@@ -12,4 +12,13 @@ __pycache__/
 
 # files SE keeps on this machine only; do not commit them
 se.local.yaml
-
+# written by the scripts of the old plan
+/ch5/i2/5.1-pugh.md
+/ch5/i2/fit/cases.md
+/ch5/i2/fit/trace.md
+/ch6/i2/integration.md
+/ch6/i2/red.md
+/ch6/i2/verification.md
+/prelim/plan.md
+/prelim/reuse.md
+/prelim/schedule.svg

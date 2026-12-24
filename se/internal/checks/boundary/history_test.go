@@ -23,6 +23,8 @@ func readers() map[string]string {
 	)
 	return map[string]string{
 		"internal/checks/lost.go LostInJoins Joins": push, "internal/checks/lost.go LostInJoins Log": push + ", and only after a join that lost something",
+		"internal/checks/lost.go LostByDeletion Log":           push + ", and only after a deletion that took something from somebody",
+		"internal/checks/lost.go Lost Meet":                    push + ": " + meet,
 		"internal/checks/handover.go PushTakes Carries":        push + ", at each way to push, and their newest 1,000",
 		"internal/checks/check.go sinceCheckpoint WithTrailer": "se check with no path; " + search,
 		"internal/checks/ripple.go lastPush Meet":              "by itself: " + meet,
@@ -32,6 +34,8 @@ func readers() map[string]string {
 		"internal/checks/ripple.go at WithTrailer":             "by itself, while a look is open: the commits that are not pushed; " + search,
 		"internal/sentinel/send.go pushes Outgoing":            push + ", at a git push of an agent",
 		"internal/land/send.go kept Outgoing":                  push,
+		"internal/sentinel/gone.go unhookedDeletes Meet":       "a push of an agent that deletes a branch, past hooks of the repository: whether it is merged",
+		"internal/sentinel/gone.go losses Lost":                "a push of an agent that deletes a branch, and only when the branch is not merged: the commits that no other branch has",
 		"internal/land/send.go unproven Trailed":               push + " by an agent; " + search,
 		"internal/land/send.go unproven Outgoing":              push + " by an agent, and only when one of them has a yes that SE does not know",
 		"internal/private/send.go Outgoing Outgoing":           push,
@@ -54,6 +58,7 @@ func readers() map[string]string {
 		"internal/app/handin.go issueID Trailed":               "the end of a gate: which issues it had",
 		"internal/state/decided.go decidedThis WithTrailer":    "se step done; " + search,
 		"internal/state/dropped.go goneItems Trailed":          "the end of a step: what its output had before",
+		"internal/state/review.go Base Trailed":                "a gate: where it was last reviewed",
 		"internal/vc/behind.go Behind Log":                     "by itself, in the status: the commits of the last git fetch that are not here, none in a clone that is not behind; it counts them",
 		"internal/state/status.go unpushed Meet":               "by itself: " + meet,
 		"internal/process/steps.go GoesOn Trailed":             steps,
@@ -77,7 +82,7 @@ func readers() map[string]string {
 func TestWhoReadsTheHistory(t *testing.T) {
 	asks := map[string][2]int{ // each question of the door, with the least and the most arguments
 		"Log": {1, 1}, "LogSince": {2, 2}, "Newest": {2, 2}, "Trailed": {2, 2}, "Search": {3, 3}, "WithTrailer": {4, 4},
-		"Joins": {4, 4}, "Outgoing": {4, 6}, "Carries": {4, 4}, "Unpushed": {2, 2}, "Meet": {2, 2},
+		"Joins": {4, 4}, "Lost": {3, 3}, "Outgoing": {4, 6}, "Carries": {4, 4}, "Unpushed": {2, 2}, "Meet": {2, 2},
 	}
 	left := readers()
 	err := walkGo(os.DirFS(module(t)), "the list of who reads the history", func(fset *token.FileSet, p string, f *ast.File) {

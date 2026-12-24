@@ -21,8 +21,8 @@ import (
 	"se/internal/testkit/real"
 )
 
-// The real suite (SE_REAL=1) meets obs, obs-html, Node and Chromium. It needs obs-html of the branch
-// claude/se-ui-provisional with obs's programs on the PATH and SE_OBS_STYLE, as PG1.1's real suite says, and Node
+// The real suite (SE_REAL=1) meets obs, obs-html, Node and Chromium. It needs the obs that SE
+// installed, as PG1.1's real suite says, and Node
 // with the pre-installed Playwright and its Chromium (PG3.2 C9). browser.cjs drives the page; Go makes the snapshot
 // before and reads the saved files after.
 
@@ -260,13 +260,16 @@ func TestRealSavedCopyKeepsMarker(t *testing.T) {
 // B-6: the embedded schema is obs's, byte for byte (C8).
 func TestRealSchemaCopyIsObs(t *testing.T) {
 	needReal(t)
-	dir, err := exec.Command("uv", "tool", "dir").Output()
-	if err != nil {
-		t.Fatalf("uv tool dir: %v", err)
+	at, err := exec.LookPath("obs-html")
+	if err == nil {
+		at, err = filepath.EvalSymlinks(at) // uv links the program out of the folder of the tool
 	}
-	found, _ := filepath.Glob(filepath.Join(strings.TrimSpace(string(dir)), "obs-html", "lib", "python*", "site-packages", "obs", "comments.schema.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	found, _ := filepath.Glob(filepath.Join(filepath.Dir(at), "..", "lib", "python*", "site-packages", "obs", "comments.schema.json"))
 	if len(found) != 1 {
-		t.Fatalf("obs's comments.schema.json is not found in the obs-html tool (%d found)", len(found))
+		t.Fatalf("obs's comments.schema.json is not found in the tool of %s (%d found)", at, len(found))
 	}
 	theirs, err := os.ReadFile(found[0])
 	if err != nil {

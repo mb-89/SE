@@ -753,7 +753,7 @@ rules:
   - id: chk-116
     name: stored.entry
     doors: [write]
-    description: An entry of the register of risks, a file such as raid/R1.md, holds what its template allows. A person writes it by hand, and the release and the retro read it. A finding names what is wrong in it.
+    description: An entry of the register of risks, a file such as raid/R1.md, holds what its template allows. se raid writes it, or a person by hand, and the release and the retro read it. A finding names what is wrong in it.
     remedy: correct the entry as the finding says
     level: error
     expects: each entry of the register of risks holds what its template allows
@@ -785,8 +785,8 @@ rules:
   - id: chk-121
     name: tests.direct
     doors: [command]
-    level: block
-    description: A test run by hand runs every test; se test runs only the tests that the change touches. The rule holds where se test can run the language in the project now, and always where the project itself sets rule.chk-121.level to block.
+    level: warning
+    description: A test run by hand runs every test; se test runs only the tests that the change touches. The run goes through, and SE names the command that does it. At block SE refuses it. The rule holds where se test can run the language in the project now, and always where the project itself sets rule.chk-121.level to block.
     match:
       - {pattern: go test, cause: "go test by hand, a test run outside SE's test tool"}
       - {pattern: pytest, cause: "pytest by hand, a test run outside SE's test tool"}
@@ -807,6 +807,12 @@ rules:
     description: A link in the repository to a file outside it lets a later write leave the repository.
     expects: a link in the repository leads to a file of the repository
     remedy: copy the file into the repository, or leave it where it is
+  - id: chk-124
+    name: trace.lost
+    description: Who deletes something hears what is lost with it. A push compares the project with what the remote has. It names each part of the plan, command, output, requirement and last test that went, what it was for, and the use cases, the stories and the values that counted on it.
+    remedy: bring back what the finding names; for a part that was built anew, name its new place in the plan (where in packages.yaml); or say in the message of a commit, with its name, that it goes on purpose
+    level: error
+    expects: "what the change deletes serves nobody, or a message of the push names what goes"
 help:
   - topic: finding
     kind: term
@@ -839,7 +845,7 @@ title: "Sentinel"
 note: "the language server is the one I/O module of the sentinel; the rest of it is pure"
 io: # each outside thing that the module reads or changes, and what for
   editor: the texts that the person edits now, to show findings on their lines
-  go: the tests of the project that a change touches, and whether se test can run them before it refuses a test by hand
+  go: the tests of the project that a change touches, and whether se test can run them before it warns of a test by hand, or refuses it
   programs: the tests of the project that are no Go tests
   project-files: the texts that it checks; it keeps the results of tests
   se-yaml read-only: whether this is a project of SE, and its settings
@@ -874,6 +880,7 @@ ports:
   vc-read: {port: call request item, name: vc/read}
   vc-write: {port: call request answer, name: vc/write}
   log: {port: call log answer, name: log/append}
+  note: {port: call request answer, name: notes/add}
 
 # The paths the module owns (MOD1.5): format (C41), local (never committed), items (items/put writes it).
 owns:

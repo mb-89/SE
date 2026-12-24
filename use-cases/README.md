@@ -21,6 +21,7 @@ What a person does with SE, step by step: a main path, its variations and its fa
 - [[UC10-read-the-work-without-se|UC10 Read the work without SE]]
 - [[UC11-feed-forward-a-late-idea|UC11 Feed forward a late idea]]
 - [[UC12-develop-and-release-se|UC12 Develop and release SE]]
+- [[UC13-benchmark-a-version|UC13 Benchmark a version]]
 - [[UC14-bless-a-work-item|UC14 Bless a work item]]
 - [[UC15-build-on-two-fronts|UC15 Build on two fronts]]
 - [[UC16-run-streams-and-backlog-work|UC16 Run streams and backlog work]]
@@ -28,3 +29,4 @@ What a person does with SE, step by step: a main path, its variations and its fa
 - [[UC18-work-with-copilot|UC18 Work with Copilot]]
 - [[UC19-build-a-cad-design|UC19 Build a CAD design]]
 - [[UC20-use-a-tool-with-or-without-se|UC20 Use a tool with or without SE]]
+- [[UC21-fill-in-a-form|UC21 Fill in a form]]

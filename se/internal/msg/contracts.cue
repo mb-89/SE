@@ -146,6 +146,7 @@ package msg
 	parameters:   {...}
 	templates:    {[string]: #Text} @go(,type=map[string]string)
 	open_points?: [...#OpenPoint]    @go(OpenPoints,type=[]OpenPoint) // of a gate: what its review left open (PS2.12)
+	changes?:     [...#Text]        @go(,type=[]string)      // the change requests placed in this step
 	fixes?:       [...#Text]        @go(,type=[]string)      // a gate passed with fixes: what the author repairs and logs; the note "round 8 verdict" says what follows
 	holds?:       [...#Hold]        @go(,type=[]Hold)        // what its output must say: a step whose output does not say it is not green
 }
@@ -242,6 +243,16 @@ package msg
 	tokens?: int & >=0 @go(,type=*int)
 }
 
+// A question to the notes artifact that names no note: refresh asks for a new read of it (LN1.6). Go writes the id and
+// the session of such an ask empty.
+#NoteQuery: {
+	#Stamp...
+	type:     "note"
+	id?:      ""
+	session?: string
+	op:       "refresh"
+} @go(-)
+
 #Note: {
 	#Stamp...
 	type:         "note"
@@ -280,7 +291,7 @@ package msg
 	result:  #Result
 	package: #Package
 	log:     #Log
-	note:    #Note
+	note:    #Note | #NoteQuery
 } @go(-)
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -372,6 +383,7 @@ package msg
 #Results:     {[string]~(K,_): #Result & {test: K}} @go(-)
 #Packages:    {[string]~(K,_): #Package & {id: K}} @go(-)
 #Notes:       {[string]~(K,_): #Note & {id: K}} @go(-)
+#NoteAsk:     #Note & {op: "keep" | "return" | "delete", if op == "keep" {text!: #Text}} @go(-)
 
 // ---------------------------------------------------------------------------------------------------------------
 // Values (17: one of them the family findings/*)
@@ -514,6 +526,14 @@ package msg
 	default:   #Unknown                                                       // shown as "N?"
 }
 
+#values: "notes/mirror": #Set & {
+	type:      "note"
+	key:       "id"
+	holds:     "the notes the agent binding saw in the project's notes artifact, with their sessions; never the text (LN1.6)"
+	invariant: #Notes & {[string]: {text?: _|_, op?: _|_, disposition?: _|_}}
+	default:   #Unknown // shown as unknown until the binding has read the artifact
+}
+
 #values: "install/record": {
 	type:  "item"
 	holds: "the installed SE version, whether an update is out, the installed components with their versions, and the editable ones of this clone"
@@ -601,6 +621,14 @@ package msg
 	guarantee: #SettingsSet
 }
 
+#requests: "cfg/renew": #Question & {
+	does:     "writes each old key of se.yaml as SE names it now, with its value and its reason; a key that SE cannot name stays, and the answer names it"
+	reserved: true
+	act: args: scope: "project" // F64.a
+	assume: args: close({scope: "project"})
+	guarantee: {text: =~"^renewed "}
+}
+
 #requests: "help/ask": #Question & {
 	does:     "answers a question about SE from the registered help entries; names the command that does what is asked; runs nothing"
 	assume: args: close({question?: string}) // no question: the general help, as -h gives for every command
@@ -613,6 +641,12 @@ package msg
 	does:     "creates an SE document from a template through the write gate: its Markdown home and its first snapshot; a wrong value is refused with the values the template allows there (SET1.1)"
 	assume: args: close({template: #Text, path: #DocPath, state?: "draft" | "complete", instance: {...} | string})
 	guarantee: {text: =~"^created ", lines: [string]}
+}
+
+#requests: "doc/move": #Question & {
+	does:     "names the documents among the paths that are on another template than SE has, one JSON line each; with write, brings each one that fits to the template of now, and keeps its old text in the history (IN1.6)"
+	assume: args: close({paths: [...#DocPath], write?: bool})
+	guarantee: {text: =~" documents are on another template than SE has$", lines: [...string]}
 }
 
 #requests: "doc/patch": #Question & {
@@ -701,6 +735,16 @@ package msg
 	assume: args: close({})
 }
 
+#requests: "benchmark/run": #Question & {
+	does:     "runs the benchmark on the person's yes, in its own sessions; writes each result into the history"
+	assume: args: close({no_ask?: true})
+}
+
+#requests: "benchmark/history": #Question & {
+	does:     "lists and compares the benchmark history; takes the filter language"
+	assume: args: close({filter?: #Text, head?: int & >0})
+}
+
 #requests: "push/package": {
 	asks:     "request"
 	answers:  "verdict"
@@ -734,7 +778,7 @@ package msg
 }
 
 #requests: "pages/open": #Question & {
-	does:     "gives the link of the cockpit, se-flow's page; SE serves no page of its own, so another page is refused"
+	does:     "gives the link of the cockpit, se-flow's page; SE opens no other page this way"
 	assume: args: close({page?: #Text})
 	guarantee: {link: #Text}
 }
@@ -745,9 +789,28 @@ package msg
 }
 
 #requests: "pages/form": #Question & {
-	does:     "takes the answers of a returned form page: each good one goes into the document or item, and each bad one is named with what is allowed there; a file that somebody else changed since the form went out is refused (PG2.2)"
+	does:     "a form on its way to a person and back. Of a returned page it takes the answers: each good one goes into the document or item, and each bad one is named with what is allowed there; a file that somebody else changed since the form went out is refused (PG2.2). Of a document, an item or a template it gives the form to fill in: a link on this computer, or a file where the browser of the person does not reach SE (IF4.h)"
 	assume: args: close({file: #Text, to?: #DocPath})
-	guarantee: {text: =~"^Saved "}
+	guarantee: {text: =~"^(Saved|Fill in) "}
+}
+
+#requests: "pages/filled": #Question & {
+	does:     "ends when the person presses Save on the form with this name of a wait, which opens no page, and says what was saved and what is still open; the page is then still open for a correction, and the answer gives the name to wait for that (IF4.h)"
+	wait:     7200 // a person fills it in; the form ends by itself before
+	each:     true // it waits for one person
+	assume: args: close({key: #Text})
+}
+
+#requests: "pages/served": #Question & {
+	does:     "what the browser of the person gets at the address of the form with this key: the page, or with the filled page what became of its answers, as JSON for the script of the page (IF4.h)"
+	wait:     60 // a large form on a busy machine
+	assume: args: close({key: #Text, page?: #Text})
+}
+
+#requests: "door/page": #Question & {
+	does:     "opens one address on this computer for the browser of the person, with a key of its own as the text; the door asks pages/served what it shows, and forgets the address once the page is closed (DEC-U91)"
+	assume: args: close({})
+	guarantee: {text: #Text, link: =~"^http://127\\.0\\.0\\.1:[0-9]+/form/"}
 }
 
 #requests: "items/get": {
@@ -790,11 +853,12 @@ package msg
 	answers: "item"
 	does:    "writes an item in a path the caller owns, or the answer fields of a returned form, checked against the template (PG2)"
 	assume: {
-		source: "learn" | "pages" | "process"
+		source: "learn" | "pages" | "process" | "benchmark"
 		// was: the hash of the file that the caller read, "" for no file; a file that is another one now is refused
 		args: close({path: #Text, template: #Text, fields: {...}, body?: string, was?: string})
-		// the owners of the paths (packages.yaml `where`, LN1, PG2)
+		// the owners of the paths (packages.yaml `where`, LN1, BM1.2, PG2)
 		if source == "learn" {args: path: =~"^(docs/findings|[.]se/retros)/"}
+		if source == "benchmark" {args: path: =~"^tools/benchmark/history/"}
 		if source == "process" {args: path: =~"^docs/" & !~"^docs/findings/"}
 		if source == "pages" {args: {was: string, body?: _|_}} // only the answer fields of a returned form
 	}
@@ -838,6 +902,14 @@ package msg
 	guarantee: [...#Log]
 }
 
+#requests: "notes/artifact": {
+	asks:      "note"
+	answers:   "note"
+	does:      "keeps, returns and deletes private notes in the project's notes artifact, one document per note, through the agent's artifact tools; refuses where the harness has none (DEC-U9). Learn's first adapter. refresh queues a read of the project's notes in the agent's next hint and answers nothing; the binding writes what it reads to the value notes/mirror"
+	assume:    #NoteAsk | #NoteQuery & {op: "refresh"}
+	guarantee: #Note
+}
+
 #requests: "notes/local": {
 	asks:      "note"
 	answers:   "note"
@@ -863,19 +935,20 @@ choices: [
 	"Errors and warnings: the agent writes each refusal in the Q5 form; where a story gives the refusal text, it is the cause.",
 	"settings: `was` gives the value before a change (story 3.1, \"was error\").",
 	"action: `proof` carries the proof of a person; sentinel/check refuses a reserved act without it.",
-	"note: `op` (keep, return, delete, list) on an ask to a note store. list has the id and the session \"*\". notes/open never carries `text`.",
+	"note: `op` (keep, return, delete, list, refresh) on an ask to a note store. list has the id and the session \"*\", refresh has none. notes/open and notes/mirror never carry `text`.",
 	"finding: `id` and `step`; each findings value is a set keyed by `id`.",
 	"package: `since` (the age in its state), `stream`, `reviewer`, `sync_points`, `green_points`; no estimate (DEC-U26).",
-	"step: `fixes`. A step is not started, in work, green, out of date or unknown. A gate is not ready, open, passed or failed.",
+	"step: `changes` (the change requests placed in it) and `fixes`. A step is not started, in work, green, out of date or unknown. A gate is not ready, open, passed or failed.",
 	"answer: `lines` holds a list, one line per entry (se help gate).",
 	"Shapes: trace links and suspects per requirement, orphans and clipped as lists. result.duration is in seconds. state.values of release are phase, passes and fails. state.values of status are Q N S I W E C, project and step. item.fields of the manifests and the install record.",
 	"Request args: as in each `assume`, from the story lines, names.yaml and the command line.",
 	"Calls: the order in each example is the contract.",
-	"items/put owners: learn writes docs/findings/ and .se/retros/. process writes the rest of docs/. pages writes only the answer fields of a returned form.",
+	"items/put owners: learn writes docs/findings/ and .se/retros/. benchmark writes tools/benchmark/history/. process writes the rest of docs/. pages writes only the answer fields of a returned form.",
 	"vc/read gives its result as an item: `fields` hold the log, the files or the remotes.",
 	"An error case may end in an answer, not a refusal. This holds for main moved (fetch, merge, retest) and for a form answer the template does not allow (a finding).",
 	"log/append: the fake hub answers it for every caller; a listed log/append call must happen.",
 	"A chat setting from the shell is outside assume (a session setting needs a session), so the shell does not send it.",
+	"benchmark/run without --no-ask answers with needs_person and the question \"Run the benchmark on 0.4.0?\".",
 	"\"Needs you:\" at the end of each answer is the agent's prose, not a contract.",
 	"Test data: the session/events example names its harness; fixture files are written by the owning packages.",
 ]
@@ -884,7 +957,7 @@ open: []
 
 // ---------------------------------------------------------------------------------------------------------------
 // The concrete view of the catalog, as `cue export` writes it. internal/msg/examples.cue adds each name's examples to it
-// for the tests.
+// for the tests. The scripts of chapter 6 read it (tests/contracts/write -view).
 
 types: {for t, _ in #types {(t): v: 1}}
 

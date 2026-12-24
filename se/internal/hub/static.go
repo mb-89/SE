@@ -1,6 +1,6 @@
 package hub
 
-// Hub off (HUB1.3, DEC17, CR-17): a switch that turns the hub off for the tests. With the hub off, the bus of
+// Hub off (HUB1.3, DEC17, CR-17): a switch that turns the hub off for the benchmark. With the hub off, the bus of
 // HUB1.2 runs on a static router, a Conn inside the process, and se starts and joins no hub daemon. The port, the
 // wiring checks, the defaults, the stamps and the refusals stay the bus's code; only the transport changes.
 
@@ -15,7 +15,7 @@ import (
 	sio "se/internal/io"
 )
 
-// OffEnv is the switch: SE_HUB_OFF=1 turns the hub off (S1). The normal tests set it.
+// OffEnv is the switch: SE_HUB_OFF=1 turns the hub off (S1). The benchmark sets it for its run with the hub off.
 const OffEnv = "SE_HUB_OFF"
 
 // Off says whether env switches the hub off. Only the value 1 does.

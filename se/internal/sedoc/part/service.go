@@ -53,7 +53,7 @@ func (s *Service) Serve(p sio.HubPort) (func(), error) {
 		}
 	}
 	for name, fn := range map[string]func(*msg.Request) (*msg.Answer, error){
-		sedoc.CreateName: s.Create, sedoc.PatchName: s.Patch, sedoc.GetName: s.Get, sedoc.RenderName: s.Render, sedoc.TrustName: s.Trust} {
+		sedoc.CreateName: s.Create, sedoc.PatchName: s.Patch, sedoc.GetName: s.Get, sedoc.RenderName: s.Render, sedoc.TrustName: s.Trust, sedoc.MoveName: s.Move} {
 		st, err := p.Answer(name, func(ask msg.Message) ([]msg.Message, error) {
 			r, ok := ask.(*msg.Request)
 			if !ok {
@@ -76,16 +76,18 @@ func (s *Service) Serve(p sio.HubPort) (func(), error) {
 
 // docArgs are the arguments of the requests; each request reads the ones it takes.
 type docArgs struct {
-	Template string `json:"template"`
-	Path     string `json:"path"`
-	State    string `json:"state"`
-	Instance any    `json:"instance"`
-	Patch    any    `json:"patch"`
-	From     string `json:"from"`
-	Out      string `json:"out"`
-	Adapter  string `json:"adapter"`
-	Module   string `json:"module"`
-	Version  string `json:"version"`
+	Template string   `json:"template"`
+	Path     string   `json:"path"`
+	State    string   `json:"state"`
+	Instance any      `json:"instance"`
+	Patch    any      `json:"patch"`
+	From     string   `json:"from"`
+	Out      string   `json:"out"`
+	Adapter  string   `json:"adapter"`
+	Module   string   `json:"module"`
+	Version  string   `json:"version"`
+	Paths    []string `json:"paths"`
+	Write    bool     `json:"write"`
 }
 
 // args reads the request's arguments.
