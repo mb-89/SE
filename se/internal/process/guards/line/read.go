@@ -140,9 +140,6 @@ type Line struct {
 	Kind shell.Kind
 }
 
-// Bash says that a POSIX shell reads the line.
-func (l Line) Bash() bool { return l.Kind == shell.Bash }
-
 // Of gives the line that the action runs, whatever shell tool it is; false: it runs none.
 func Of(a *msg.Action) (Line, bool) {
 	k, ok := shell.KindOf(a.Tool)

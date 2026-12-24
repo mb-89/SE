@@ -2555,21 +2555,21 @@
       hook_event_name: PreToolUse
       tool_name: Bash
       tool_input:
-        command: go test -race ./...
+        command: go test ./...
       tool_use_id: toolu_test
   want:
     exit: 2
     remedy: se test
     unchanged: [.se]
   status: ready
-  note: 'Block is the default too. A plain go test runs as se test: F29.vb.'
+  note: 'Block is the default too: F29.vb.'
   wave: 3
 - id: F29.vb
   source: F29.v
   text: 'Test: a direct test command is refused; after a one-file change, asking for all tests runs a small subset; a helper change with unchanged contract results leaves its users closed'
   serves: [F29.v, C29.u2]
   claims:
-    - 'F29.a: a plain go test of an agent runs as se test, which runs the affected tests only (CK3.1)'
+    - 'F29.a: a direct test command is refused and names se test (CK3.1)'
   level: system
   reqs: [F29]
   needs: [E6]
@@ -2601,8 +2601,8 @@
         command: go test ./...
       tool_use_id: toolu_test
   want:
-    exit: 0
-    stdout_contains: ['"updatedInput"', 'se --chat c1 test', 'SE runs the tests here']
+    exit: 2
+    stderr_contains: [se test]
     unchanged: [.se]
   status: ready
   wave: 3

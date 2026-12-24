@@ -436,7 +436,7 @@ func TestCommandsAskTheOwner(t *testing.T) {
 	_ = w.disk().Seed("docs/a.md", []byte("---\nid: A\nkind: note\ntraces: [X]\n---\n"))
 	w.src.Emit("docs/a.md")
 	clear(w.reads.reads)
-	a := After(w.x, sio.Event{Name: "Edit", Args: `{"file_path": "docs/a.md"}`}, nil)
+	a := After(w.x, sio.Event{Name: "Edit", Args: `{"file_path": "docs/a.md"}`}, nil, nil)
 	if !strings.Contains(a.Result, "chk-028") {
 		t.Errorf("the hook gives %+v; want the finding of the trace rule", a)
 	}

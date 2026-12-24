@@ -774,7 +774,7 @@ func TestNoStepLogWritten(t *testing.T) {
 	h.Chats["c1"] = []string{`{"type":"assistant","timestamp":"2026-12-08T10:01:00Z","message":{"role":"assistant",` +
 		`"usage":{"input_tokens":12,"output_tokens":3},"content":[{"type":"tool_use","name":"Bash",` +
 		`"input":{"command":"go vet ./..."}}]}}`}
-	answer(x, sio.Event{Kind: "agent-end", Chat: "c1"}, nil)
+	answer(x, sio.Event{Kind: "agent-end", Chat: "c1"}, nil, nil)
 	if _, err := tree.Read(".se/step.log"); err == nil {
 		t.Errorf("the agent's end wrote .se/step.log")
 	}
