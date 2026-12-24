@@ -216,7 +216,7 @@ func TestProjectTemplateComesLast(t *testing.T) {
 // again, and the kind of item that the project had is unknown.
 func TestProjectSetRemoved(t *testing.T) {
 	s, f := itemsOf(t, own())
-	if tp, err := s.ItemTemplate("requirement"); err != nil || tp.module() != ProjectSet {
+	if tp, err := s.ItemTemplate("requirement"); err != nil || tp.Mod != ProjectSet {
 		t.Fatalf("the project's template: %v", err)
 	}
 	f.Delete("templates/module.yaml")

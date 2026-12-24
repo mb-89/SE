@@ -23,32 +23,23 @@ func genericMachines() []string {
 		"wsl$", "wsl.localhost"}
 }
 
-// serviceEmails are the fixed addresses services write themselves; they name no person.
-func serviceEmails() []string {
-	return []string{"noreply@github.com", "noreply@anthropic.com"}
-}
-
 // notPlaceholder accepts a match whose name (group g) is no placeholder and no generic name.
 func notPlaceholder(g int, generic []string) func([]string) bool {
 	return func(groups []string) bool {
 		name := groups[g]
-		for _, s := range placeholderStarts() {
-			if strings.HasPrefix(name, s) {
-				return false
-			}
-		}
-		return !slices.Contains(generic, strings.ToLower(name))
+		return !slices.ContainsFunc(placeholderStarts(), func(s string) bool { return strings.HasPrefix(name, s) }) &&
+			!slices.Contains(generic, strings.ToLower(name))
 	}
 }
 
 // exampleDomain is a domain under example.<tld>.
 var exampleDomain = regexp.MustCompile(`^(?:[\w-]+\.)*example\.[a-z]+$`)
 
-// personalEmail accepts an address that is no service address, no GitHub noreply address, no example address and
-// not the git@ of an SSH remote.
+// personalEmail accepts an address that is no service address (a service writes those itself, and they name no person), no GitHub
+// noreply address, no example address and not the git@ of an SSH remote.
 func personalEmail(groups []string) bool {
 	local, domain := strings.ToLower(groups[1]), strings.ToLower(groups[2])
-	if local == "git" || domain == "users.noreply.github.com" || slices.Contains(serviceEmails(), local+"@"+domain) {
+	if local == "git" || domain == "users.noreply.github.com" || slices.Contains([]string{"noreply@github.com", "noreply@anthropic.com"}, local+"@"+domain) {
 		return false
 	}
 	return !exampleDomain.MatchString(domain)

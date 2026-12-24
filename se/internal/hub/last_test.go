@@ -331,3 +331,40 @@ func TestStoredRecordsOutlastTheHub(t *testing.T) {
 		t.Errorf("the values after the handover: %v %v", v.Messages, err)
 	}
 }
+
+// leavesAtTheDial is a machine whose hub leaves its place to another one at the moment a client has joined it.
+type leavesAtTheDial struct {
+	*Local
+	left bool
+}
+
+func (m *leavesAtTheDial) Dial(url, token string) (Conn, error) {
+	defer func() { m.left = true }()
+	return m.Local.Dial(url, token)
+}
+
+func (m *leavesAtTheDial) Standing() (Standing, error) {
+	st, err := m.Local.Standing()
+	if m.left {
+		st.URL = "nats://the-next-hub"
+	}
+	return st, err
+}
+
+// A client knows the hub of its own connection, also when the standing file is already that of the next hub: it then
+// sees that its hub has left.
+func TestAClientKnowsTheHubOfItsConnection(t *testing.T) {
+	f, c := localMachine(t)
+	m := &leavesAtTheDial{Local: f}
+	l, err := lastingOver(m, c, func(until time.Time) (Conn, error) {
+		conn, _, err := startAt(m, c, "ws-one", "", "", until)
+		return conn, err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	if st, _ := f.Standing(); l.url != st.URL || !l.moved() {
+		t.Errorf("the client takes %s for its hub, moved %v; want %s, which has left", l.url, l.moved(), st.URL)
+	}
+}

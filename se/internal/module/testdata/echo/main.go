@@ -8,6 +8,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/module"
+	"se/internal/module/host"
 	"se/internal/msg"
 )
 
@@ -20,7 +21,7 @@ const (
 )
 
 func main() {
-	os.Exit(module.MainPart(name, func(h module.Host) (func(), error) {
+	os.Exit(module.MainPart(name, func(h host.Host) (func(), error) {
 		h.Each(func(_ string, hb sio.Hub) func() {
 			p, err := hb.Port(name)
 			if err != nil {

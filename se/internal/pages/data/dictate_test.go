@@ -10,7 +10,7 @@ import (
 // F-9 (PG2.3, IF4.g): a page gets the dictation once, and it loads nothing from outside.
 func TestDictateOnce(t *testing.T) {
 	w := newWorld(t)
-	page := []byte("<!doctype html>\n<html><head></head><body><main>\n<textarea></textarea></main></body></html>")
+	page := []byte("<!doctype html>\n<html><head></head><body><main>\n<textarea></textarea><script>'</body>'</script></main></body></html>")
 	must(t, w.list.Register(Page{Name: "form", Kind: Ready, Rule: HoldsAll{}, Bytes: func(Ask, map[string]string) ([]byte, error) { return page, nil }}))
 	r, err := Snapshot(w.list, w.doors(), Ask{}, "form", nil)
 	must(t, err)
