@@ -204,11 +204,8 @@ func (m *Local) gone(nc *nats.Conn) func() {
 	if up == nil || err != nil {
 		return func() {}
 	}
-	return func() {
-		c := clock.Real{}
-		for end := c.Now().Add(startWait); up.srv.GetClient(id) != nil && c.Now().Before(end); { // a hang guard only
-			c.Sleep(time.Millisecond)
-		}
+	return func() { // a hang guard only
+		looks(clock.Real{}, startWait, time.Millisecond, func() bool { return up.srv.GetClient(id) == nil })
 	}
 }
 

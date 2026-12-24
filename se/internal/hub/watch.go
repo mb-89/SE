@@ -6,6 +6,7 @@ package hub
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -13,6 +14,7 @@ import (
 	"github.com/nats-io/nats.go/jetstream"
 
 	sio "se/internal/io"
+	"se/internal/module"
 )
 
 // watches are the watches of a bucket on one connection, by the pattern of their consumer.
@@ -69,7 +71,7 @@ func (s *watches) run(pattern string, c *consumer, in <-chan jetstream.KeyValueE
 		s.mu.Lock()
 		for w := range c.watchers {
 			if e != nil && w.key == e.Key() {
-				w.put(e)
+				w.queue.Put(e)
 			}
 		}
 		s.mu.Unlock()
@@ -77,7 +79,7 @@ func (s *watches) run(pattern string, c *consumer, in <-chan jetstream.KeyValueE
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for w := range c.watchers {
-		w.put(nil)
+		w.queue.Put(nil)
 	}
 	if s.on[pattern] == c {
 		delete(s.on, pattern)
@@ -88,7 +90,7 @@ func (s *watches) run(pattern string, c *consumer, in <-chan jetstream.KeyValueE
 func (s *watches) drop(w *watcher) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	w.put(nil)
+	w.queue.Put(nil)
 	pattern := patternOf(w.key)
 	if c := s.on[pattern]; c != nil {
 		if delete(c.watchers, w); len(c.watchers) == 0 {
@@ -100,39 +102,9 @@ func (s *watches) drop(w *watcher) {
 
 // watcher holds the entries of one watch until its function takes them: a slow one holds no other watch.
 type watcher struct {
-	key    string
-	mu     sync.Mutex
-	more   sync.Cond // the queue got an entry, or the watch ended
-	queue  []jetstream.KeyValueEntry
-	closed bool
-	done   atomic.Uint64 // the revision that the function came back from last, or that the key had at the start
-}
-
-func newWatcher(key string) *watcher {
-	w := &watcher{key: key}
-	w.more.L = &w.mu
-	return w
-}
-
-// put adds e; nil ends the watch.
-func (w *watcher) put(e jetstream.KeyValueEntry) {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	if w.queue = append(w.queue, e); e == nil {
-		w.closed = true
-	}
-	w.more.Signal()
-}
-
-// take waits for entries and gives them; ok is false once the watch ended.
-func (w *watcher) take() (es []jetstream.KeyValueEntry, ok bool) {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	for len(w.queue) == 0 {
-		w.more.Wait()
-	}
-	es, w.queue = w.queue, nil
-	return es, !w.closed
+	key   string
+	queue *module.Queue[jetstream.KeyValueEntry] // nil in it: the watch ended
+	done  atomic.Uint64                          // the revision that the function came back from last, or that the key had at the start
 }
 
 // Watch watches key for the puts after the watch began (V7, HUB1.13). The watch takes the updates first, then notes the
@@ -140,7 +112,7 @@ func (w *watcher) take() (es []jetstream.KeyValueEntry, ok bool) {
 // value from before the watch is not delivered. Puts reach fn in order, from one goroutine; writes close together may
 // reach it as one, the last. A delete or a purge does not reach it.
 func (b jsBucket) Watch(key string, fn func([]byte)) (func(), error) {
-	w := newWatcher(key)
+	w := &watcher{key: key, queue: module.NewQueue[jetstream.KeyValueEntry]()}
 	if err := b.watches.add(w); err != nil {
 		return nil, closed(err)
 	}
@@ -152,8 +124,8 @@ func (b jsBucket) Watch(key string, fn func([]byte)) (func(), error) {
 	w.done.Store(start)
 	go func() {
 		for {
-			es, ok := w.take()
-			if !ok {
+			es := w.queue.Take(nil)
+			if slices.Contains(es, nil) {
 				return
 			}
 			for _, e := range es {

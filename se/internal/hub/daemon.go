@@ -15,7 +15,6 @@ import (
 	"github.com/nats-io/nats.go"
 
 	"se/internal/errid"
-	sio "se/internal/io"
 	"se/internal/module"
 	"se/internal/msg"
 	"se/internal/resolve"
@@ -95,7 +94,8 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		url = func() string { return d.inside.url }
 	}
 	defer func() { s.Shutdown(); s.WaitForShutdown() }()
-	if !ready(s, c) {
+	// ReadyForConnections sleeps 25 ms between its looks (SP1 finding).
+	if !looks(c, startWait, 200*time.Microsecond, func() bool { return s.ReadyForConnections(time.Millisecond) }) {
 		return errors.New("the hub did not get ready in " + startWait.String())
 	}
 	nc, err := nats.Connect(s.ClientURL(), nats.Token(a.admin), nats.InProcessServer(s))
@@ -411,18 +411,6 @@ func waitIn(ask []byte) time.Duration {
 		return d
 	}
 	return hostUpWait
-}
-
-// ready polls the server every 200 µs: ReadyForConnections sleeps 25 ms between its looks (SP1 finding).
-func ready(s *server.Server, c sio.Clock) bool {
-	end := c.Now().Add(startWait)
-	for c.Now().Before(end) {
-		if s.ReadyForConnections(time.Millisecond) {
-			return true
-		}
-		c.Sleep(200 * time.Microsecond)
-	}
-	return false
 }
 
 // auth binds a connection to the account of its token; an unknown token is refused. A module token goes to its

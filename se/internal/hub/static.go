@@ -134,9 +134,7 @@ func (c *memConn) Request(subject string, data []byte, timeout time.Duration) ([
 	if slices.Contains(claimSubjects(), subject) { // the hub answers the claims, with the connection as holder
 		return c.r.claims.answer(subject, data, c.holder()), nil
 	}
-	got := make(chan []byte, 1)
-	go func() { // every subscriber gets the request, as on the real hub, and one responder
-		var first []byte
+	r, err := awaited(nil, c.r.clock, timeout, func() (first []byte, err error) { // every subscriber gets the request, as on the real hub, and one responder
 		answered := false
 		for _, s := range subs {
 			if s.group && answered {
@@ -147,17 +145,15 @@ func (c *memConn) Request(subject string, data []byte, timeout time.Duration) ([
 				first = r
 			}
 		}
-		got <- first
-	}()
-	select {
-	case r := <-got:
-		if r == nil {
-			return nil, ErrNoResponders
-		}
-		return r, nil
-	case <-c.r.clock.After(timeout):
+		return first, nil
+	})
+	if late := (*sio.Late)(nil); errors.As(err, &late) {
 		return nil, fmt.Errorf("no answer on %s within %v", subject, timeout)
 	}
+	if r == nil {
+		return nil, ErrNoResponders
+	}
+	return r, nil
 }
 
 func (c *memConn) Flush() error {

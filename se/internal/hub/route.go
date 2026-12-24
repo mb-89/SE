@@ -693,8 +693,11 @@ func (p *port) Call(name string, ask msg.Message) ([]msg.Message, error) {
 	var raw []byte
 	if own == nil {
 		raw, err = p.b.conn.Request(subject, data, limit)
-	} else { // each session answers for itself: the end of the hub cuts nothing
-		raw, err = p.b.askSelf(own, data, limit)
+	} else { // each session answers for itself: the end of the hub cuts nothing, and that of the bus ends the wait
+		raw, err = awaited(p.b.gone, clock.Real{}, limit, func() ([]byte, error) { return own(data), nil })
+		if errors.Is(err, errGone) {
+			err = errCut
+		}
 	}
 	if err != nil {
 		lead, _ := p.b.wiring.Lead(name)
@@ -707,20 +710,6 @@ func (p *port) Call(name string, ask msg.Message) ([]msg.Message, error) {
 			first+"run the command again; if it fails again, run RUNME setup install, which starts a new hub")
 	}
 	return p.b.reply(name, n.Answers, raw)
-}
-
-// askSelf asks the responder own of this bus. The end of the bus ends the wait, as it does for an ask over the hub.
-func (b *Bus) askSelf(own func([]byte) []byte, data []byte, limit time.Duration) ([]byte, error) {
-	answer := make(chan []byte, 1)
-	go func() { answer <- own(data) }()
-	select {
-	case raw := <-answer:
-		return raw, nil
-	case <-b.gone:
-		return nil, errCut
-	case <-clock.Real{}.After(limit):
-		return nil, errors.New("no answer within " + limit.String())
-	}
 }
 
 func (p *port) Answer(name string, fn func(ask msg.Message) ([]msg.Message, error)) (func(), error) {

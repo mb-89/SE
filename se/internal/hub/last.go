@@ -52,14 +52,21 @@ func (b *Bus) leave(c sio.Clock) {
 	b.mu.Lock()
 	b.leaving = true
 	b.mu.Unlock()
-	for end := c.Now().Add(leaveWait); c.Now().Before(end); c.Sleep(poll) {
+	looks(c, leaveWait, poll, func() bool {
 		b.mu.Lock()
-		n := b.working
-		b.mu.Unlock()
-		if n == 0 {
-			return
+		defer b.mu.Unlock()
+		return b.working == 0
+	})
+}
+
+// looks calls there again and again, with a pause between two looks, until it says true: then it gives true, and false after limit.
+func looks(c sio.Clock, limit, pause time.Duration, there func() bool) bool {
+	for end := c.Now().Add(limit); c.Now().Before(end); c.Sleep(pause) {
+		if there() {
+			return true
 		}
 	}
+	return false
 }
 
 // begin counts an ask that a responder of b takes; false: b leaves and takes none from outside.

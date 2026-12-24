@@ -309,7 +309,7 @@ func (f *forward) ask(id string, ask msg.Message, limit time.Duration, gone chan
 	if err != nil {
 		return nil, err
 	}
-	b, err = orGone(gone, func() ([]byte, error) { return f.conn.Request(module.AskSubject(id), b, limit) })
+	b, err = awaited(gone, nil, 0, func() ([]byte, error) { return f.conn.Request(module.AskSubject(id), b, limit) })
 	if errors.Is(err, errGone) {
 		return nil, refused(errid.HubModuleStopped, "the module stopped while it answered; ask again", "a module answers each ask it takes",
 			"ask again; the hub starts the module again")
@@ -330,10 +330,15 @@ func (f *forward) ask(id string, ask msg.Message, limit time.Duration, gone chan
 // errGone: the process that was asked ended before it answered.
 var errGone = errors.New("the process ended before it answered")
 
-// orGone gives what ask gives, or errGone once gone closes: nobody answers then, and the ask would wait for its whole time.
-func orGone(gone <-chan struct{}, ask func() ([]byte, error)) ([]byte, error) {
+// awaited gives what ask gives. It gives errGone once gone closes: nobody answers then, and the ask would wait for its whole
+// time. After limit by the clock c it gives sio.Late; 0: it has none.
+func awaited(gone <-chan struct{}, c sio.Clock, limit time.Duration, ask func() ([]byte, error)) ([]byte, error) {
 	var b []byte
 	var err error
+	var late <-chan time.Time
+	if limit > 0 {
+		late = c.After(limit)
+	}
 	done := make(chan struct{})
 	go func() { b, err = ask(); close(done) }()
 	select {
@@ -341,6 +346,8 @@ func orGone(gone <-chan struct{}, ask func() ([]byte, error)) ([]byte, error) {
 		return b, err
 	case <-gone:
 		return nil, errGone
+	case <-late:
+		return nil, &sio.Late{Limit: limit}
 	}
 }
 

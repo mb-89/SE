@@ -498,8 +498,7 @@ func (s *starts) opened(top string, h sio.Hub) {
 	s.mu.Lock()
 	s.opens = append(s.opens, o)
 	s.mu.Unlock()
-	o.stamp = s.stampOf(top)
-	s.run(o)
+	s.follow(o, true)
 }
 
 // renew stops the starters of the workspace of top when its folder is another one now, and runs them anew when there

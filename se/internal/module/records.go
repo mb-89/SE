@@ -3,7 +3,6 @@ package module
 import (
 	"encoding/json"
 	"errors"
-	"sync"
 
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -66,21 +65,13 @@ func (r remoteRecords) Append(subject, data string) (uint64, error) {
 // Read gets the lines in pieces, for all of them do not fit in one message.
 func (r remoteRecords) Read(subject string, fn func(data string) error) error {
 	id := r.p.r.newID()
-	var mu sync.Mutex
-	var got []Lines
-	more := make(chan struct{}, 1)
+	got := NewQueue[Lines]()
 	stop, err := r.p.r.l.Subscribe(EventSubject(id), func(b []byte) []byte {
 		var l Lines
 		if err := json.Unmarshal(b, &l); err != nil {
 			l = Lines{End: true, Error: err.Error()}
 		}
-		mu.Lock()
-		got = append(got, l)
-		mu.Unlock()
-		select {
-		case more <- struct{}{}:
-		default:
-		}
+		got.Put(l)
 		return nil
 	})
 	if err != nil {
@@ -91,10 +82,10 @@ func (r remoteRecords) Read(subject string, fn func(data string) error) error {
 		return err
 	}
 	for {
-		mu.Lock()
-		ls := got
-		got = nil
-		mu.Unlock()
+		ls := got.Take(clock.Real{}.After(HostWait))
+		if ls == nil {
+			return errors.New("the hub gives no more lines")
+		}
 		for _, l := range ls {
 			for _, line := range l.Lines {
 				if err := fn(line); err != nil {
@@ -108,18 +99,5 @@ func (r remoteRecords) Read(subject string, fn func(data string) error) error {
 				return nil
 			}
 		}
-		if len(ls) == 0 && !waits(more) {
-			return errors.New("the hub gives no more lines")
-		}
-	}
-}
-
-// waits waits for more as long as for an answer of the hub, and says whether it came.
-func waits(more <-chan struct{}) bool {
-	select {
-	case <-more:
-		return true
-	case <-clock.Real{}.After(HostWait):
-		return false
 	}
 }

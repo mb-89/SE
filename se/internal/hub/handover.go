@@ -116,21 +116,19 @@ type crash struct {
 // of the hub before for a moment more. The values go first, each workspace by itself: one that is too big for a message
 // is lost alone.
 func (r Real) tell(k crash) {
-	for end := r.Clock.Now().Add(claimStale); r.Clock.Now().Before(end); r.Clock.Sleep(10 * poll) {
+	looks(r.Clock, claimStale, 10*poll, func() bool {
 		_, c, err := reach(r, "")
 		if err != nil {
-			continue
+			return false
 		}
+		defer c.Close()
 		for ws, es := range k.Values {
 			_, _ = c.Request(crashSubject, mustJSON(crash{Left: Left{Values: map[string]map[string][]byte{ws: es}}}), leaveWait)
 		}
 		k.Values = nil
 		_, err = c.Request(crashSubject, mustJSON(k), leaveWait)
-		c.Close()
-		if err == nil {
-			return
-		}
-	}
+		return err == nil
+	})
 }
 
 // putAll writes the entries into the bucket bk, the seed last: a bucket that got only a part of them has no seed, and

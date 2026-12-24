@@ -109,17 +109,15 @@ type Supervisor struct {
 // mod is one module version: its account, the hub's connection into it, its process and its faults.
 type mod struct {
 	comp      Component
-	account   string
 	token     string
 	conn      Conn
 	run       *run
 	faults    []time.Time
-	broken    time.Time    // broken until this time; zero when it is not broken
+	broken    bool         // it failed too often, and starts again with no fault
 	lastExit  string       // the exit text of the last fault
 	refusal   *msg.Refusal // a failed handshake or start: no restart until the installer repairs it
-	retry     bool         // a held copy: start again at the first Tick from next on
 	held      int          // how many starts in a row found another copy
-	next      time.Time
+	next      time.Time    // a broken one or a held copy starts again at the first Tick from then on; zero: none waits
 	lastStart time.Duration
 }
 
@@ -171,9 +169,9 @@ func (s *Supervisor) ensure(comp Component) (*mod, error) {
 	if s.stopped {
 		return nil, errors.New("the hub stops")
 	}
-	m := &mod{comp: comp, account: ModuleAccount(comp.Name, comp.Version), token: newToken()}
-	s.c.Grant(m.token, m.account)
-	conn, err := s.c.Dial(m.account)
+	m, account := &mod{comp: comp, token: newToken()}, ModuleAccount(comp.Name, comp.Version)
+	s.c.Grant(m.token, account)
+	conn, err := s.c.Dial(account)
 	if err != nil {
 		return nil, err
 	}
@@ -194,7 +192,7 @@ func (s *Supervisor) ensure(comp Component) (*mod, error) {
 // start starts a process of m (s.mu held).
 func (s *Supervisor) start(m *mod) {
 	r := &run{started: s.c.Clock.Now(), ready: make(chan struct{}), gone: make(chan struct{})}
-	m.run, m.retry = r, false
+	m.run, m.next = r, time.Time{}
 	env := map[string]string{module.NameEnv: m.comp.Name, module.VersionEnv: m.comp.Version,
 		module.TokenEnv: m.token, module.URLEnv: s.c.URL, module.LocksEnv: s.c.Locks}
 	p, err := s.c.Procs.Start(m.comp.Program, m.comp.Args, env, func(code int, text string) { s.exited(m, r, code, text) })
@@ -312,12 +310,12 @@ func (s *Supervisor) ended(m *mod, r *run, code int, text string) (fault, broken
 	now := s.c.Clock.Now()
 	if code == module.ExitHeld {
 		m.held++
-		m.retry, m.next = true, now.Add(heldWait(m.held))
+		m.next = now.Add(heldWait(m.held))
 		return false, false
 	}
 	m.lastExit, m.faults = text, append(recent(m.faults, now), now)
 	if len(m.faults) >= maxFaults {
-		m.broken = now.Add(brokenFor)
+		m.broken, m.next = true, now.Add(brokenFor)
 		return true, true
 	}
 	s.start(m)
@@ -506,7 +504,7 @@ func (s *Supervisor) forward(workspace, name string, comp Component, m *mod, ask
 			"enable "+comp.Name+", or install it"))
 	}
 	s.mu.Lock()
-	r, broken := m.run, s.c.Clock.Now().Before(m.broken)
+	r, broken := m.run, m.broken && s.c.Clock.Now().Before(m.next)
 	starts := r != nil && !r.done
 	s.mu.Unlock()
 	if starts {
@@ -530,7 +528,7 @@ func (s *Supervisor) forward(workspace, name string, comp Component, m *mod, ask
 	if no != nil {
 		return refusedReply(no)
 	}
-	b, err := orGone(r.gone, func() ([]byte, error) {
+	b, err := awaited(r.gone, nil, 0, func() ([]byte, error) {
 		return m.conn.Request(module.Subject(workspace, name), ask, max(wait, s.c.Wait(name)))
 	})
 	if err == nil {
@@ -552,19 +550,14 @@ func (s *Supervisor) Tick() {
 	if s.stopped {
 		return
 	}
-	now := s.c.Clock.Now()
 	for _, m := range s.mods {
-		if m.run != nil || m.refusal != nil {
+		if m.run != nil || m.refusal != nil || m.next.IsZero() || s.c.Clock.Now().Before(m.next) {
 			continue
 		}
-		if m.retry {
-			if !now.Before(m.next) {
-				s.start(m)
-			}
-		} else if !m.broken.IsZero() && !now.Before(m.broken) {
-			m.broken, m.faults = time.Time{}, nil
-			s.start(m)
+		if m.broken {
+			m.broken, m.faults = false, nil
 		}
+		s.start(m)
 	}
 }
 
