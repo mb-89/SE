@@ -415,12 +415,7 @@ func (w *mutateWorld) drive(ip, u string, files map[string][]byte, all []Break, 
 		}
 		return w.disk.Write(replace[place], text, owner)
 	}
-	name, first := "", w.pkgs[u].tests[0].file
-	for p, b := range files {
-		if name, err = golist.PackageName(p, b); err != nil {
-			return ran, nil, err
-		}
-	}
+	first := w.pkgs[u].tests[0].file
 	src, err := w.x.Files.Read(first)
 	if err != nil {
 		return ran, nil, err
@@ -433,7 +428,7 @@ func (w *mutateWorld) drive(ip, u string, files map[string][]byte, all []Break, 
 	if err != nil {
 		return ran, nil, err
 	}
-	if err = errors.Join(put(switchFile(w.dirs[ip]), driver.Switch(name, len(all))), put(driverFile(w.dirs[u]), driver.Test(testName, text))); err != nil {
+	if err = errors.Join(put(switchFile(w.dirs[ip]), driver.Switch(w.plain[ip].Name, len(all))), put(driverFile(w.dirs[u]), driver.Test(testName, text))); err != nil {
 		return ran, nil, err
 	}
 	leaveOut := map[string]bool{}

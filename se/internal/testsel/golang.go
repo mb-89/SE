@@ -151,13 +151,11 @@ func goReach(x sio.IO, changed []string) (bool, error) {
 		return false, err
 	}
 	for _, m := range mods {
-		if _, err := x.Files.Read(path.Join(m, "go.mod")); errors.Is(err, sio.ErrNotFound) {
+		if !slices.ContainsFunc(changed, func(c string) bool { return contracts.Under(c, m) }) {
 			continue
-		} else if err != nil {
-			return false, err
 		}
-		if m == "." && len(changed) > 0 || slices.ContainsFunc(changed, func(c string) bool { return strings.HasPrefix(c, m+"/") }) {
-			return true, nil
+		if _, err := x.Files.Read(path.Join(m, "go.mod")); !errors.Is(err, sio.ErrNotFound) {
+			return err == nil, err
 		}
 	}
 	return false, nil

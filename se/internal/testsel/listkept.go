@@ -203,20 +203,14 @@ func (l listing) remember(x sio.IO, m, head, mark string) {
 	}
 	k := l.toKeep()
 	k.At, k.Asked, k.Head, k.Loose = x.Clock.Now(), asking(x, m), head, slices.Concat(loose, during.Paths)
-	committed, err := x.VCS.Files("HEAD")
-	if err != nil {
-		return
+	of := l.files()
+	known, err := inTree(x, k.Loose)
+	for _, p := range known {
+		delete(of, p)
 	}
-	seen := map[string]bool{}
-	for _, p := range slices.Concat(committed, k.Loose) {
-		seen[p] = true
+	if err == nil && len(of) == 0 { // else Git does not know one of them
+		k.write(x, m)
 	}
-	for f := range l.files() {
-		if !seen[f] {
-			return
-		}
-	}
-	k.write(x, m)
 }
 
 // remembered gives the listing that is kept for the module in the folder m, for the hook after an edit, and the files that can have
