@@ -45,10 +45,11 @@ type Reading struct {
 
 	Unread bool // the line has too much to read
 
-	paths    []Entry // the paths of the repository a rule guards
-	commands []Entry // the commands the rules match: here those with a target, which count the folder
-	start    string  // the absolute folder that the line starts in; "": not known
-	left     int     // the text that the sentinel still puts into the line
+	wrote    []string // the files whose text the line has changed so far, as targets are given
+	paths    []Entry  // the paths of the repository a rule guards
+	commands []Entry  // the commands the rules match: here those with a target, which count the folder
+	start    string   // the absolute folder that the line starts in; "": not known
+	left     int      // the text that the sentinel still puts into the line
 	// rel gives the path in the repository of a path as targets are given; false outside the repository
 	rel func(t string) (string, bool)
 }
@@ -146,6 +147,19 @@ func Read(l Line, env map[string]string, rel func(string) (string, bool), paths,
 // maxText bounds the text that the sentinel reads of one line, with all the values that it puts in: variables can hold variables.
 const maxText = 1 << 22
 
+// value is expandWith, and counts the text that it puts in.
+func (rd *Reading) value(w string, lookup func(string) (string, bool), sub func(raw string) string) (string, bool) {
+	if rd.left < 0 {
+		rd.Unread = true
+		return unknown, false
+	}
+	v, ok := expandWith(w, lookup, sub)
+	if rd.left -= len(w) + len(v); v == tooLong {
+		rd.left = -1
+	}
+	return v, ok
+}
+
 // line reads a shell line into rd. dir is the folder the line runs in, relative to the call's folder ("" for that
 // folder, unknownDir after a cd the sentinel cannot follow); depth counts the shells (-c), evals and substitutions around it.
 func (rd *Reading) line(line string, vars map[string]string, dir string, depth int) {
@@ -158,15 +172,7 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 		return
 	}
 	expand := func(w string, lookup func(string) (string, bool)) (string, bool) {
-		if rd.left < 0 {
-			rd.Unread = true
-			return unknown, false
-		}
-		v, ok := expand(w, lookup)
-		if rd.left -= len(w) + len(v); v == tooLong {
-			rd.left = -1
-		}
-		return v, ok
+		return rd.value(w, lookup, func(string) string { return unknown })
 	}
 	lookup := func(n string) (string, bool) {
 		v, ok := vars[n]
@@ -176,6 +182,8 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 		dir  string
 		vars map[string]string
 	}
+	var pipe Given // what the command before gives on its standard output
+	sends := sender.MatchString(line)
 	var left []string     // the folders that pushd left
 	var subshells []frame // the folder and the variables before each open subshell: they come back at its end
 	for _, c := range turned(cmds) {
@@ -184,11 +192,13 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 		}
 		if n := len(subshells); c.Sub > 0 {
 			subshells = append(subshells, frame{dir, maps.Clone(vars)})
+			pipe = Given{Unread: true}
 			continue
 		} else if c.Sub < 0 {
 			if n > 0 {
 				dir, vars, subshells = subshells[n-1].dir, subshells[n-1].vars, subshells[:n-1]
 			}
+			pipe = Given{Unread: true}
 			continue
 		}
 		for _, w := range slices.Concat(c.Words, c.Redirects) { // the shell runs their substitutions first
@@ -199,6 +209,18 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 			}
 		}
 		words := c.Words
+		if len(words) > 0 {
+			if n, v, ok := strings.Cut(words[0], "+="); ok { // it puts more behind the value
+				if _, _, is := assignment(n + "="); is {
+					if more, _ := expand(v, lookup); vars[n] != "" {
+						vars[n] += more
+					} else {
+						delete(vars, n) // what stood there is not known
+					}
+					words = words[1:]
+				}
+			}
+		}
 		for len(words) > 0 {
 			n, _, ok := assignment(words[0])
 			if !ok {
@@ -221,6 +243,7 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 			}
 			args = append(args, v)
 		}
+		all := args
 		var targets []string
 		for _, t := range c.Redirects {
 			if v, ok := expand(t, lookup); ok && !quiet(v) {
@@ -228,6 +251,21 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 			}
 		}
 		args = args[shell.Opening(args):]
+		in := Given{Unread: true}
+		if sends {
+			in = rd.input(c, pipe, vars, dir, depth)
+		}
+		if !sends {
+			pipe = in
+		} else if len(args) > 0 { // an assignment alone stands between the turns of a loop too
+			if out := rd.given(args, in, dir); c.Again {
+				pipe = pipe.and(out)
+			} else {
+				pipe = out
+			}
+		} else if len(words)+len(c.In) > 0 { // the end of a group or a loop: each command in it wrote
+			pipe = Given{Unread: true}
+		}
 		args, chdirs, outs := strip(args, vars)
 		at := dir // the folder the command runs in: env -C and sudo -D move it for the command alone
 		for _, d := range chdirs {
@@ -276,8 +314,8 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 			}
 		}
 		gitAt, moved := gitFolder(at, args)
-		if len(args) > 1 && slices.Contains([]string{"git", "gh", "node", "curl"}, shell.Program(args[0])) {
-			rd.Ran = append(rd.Ran, Ran{Args: args, Dir: gitAt, Astray: gitAt == unknownDir, Host: vars["GH_HOST"], Line: line})
+		if len(args) > 1 && slices.Contains([]string{"git", "gh", "node", "curl", "wget"}, shell.Program(args[0])) {
+			rd.Ran = append(rd.Ran, Ran{Args: args, Dir: gitAt, Astray: gitAt == unknownDir, Host: vars["GH_HOST"], In: in, wrote: rd.wrote[:len(rd.wrote):len(rd.wrote)]}.filled(rd, c, words, all, vars, dir, depth))
 		}
 		if len(args) > 0 && shell.Program(args[0]) == "git" {
 			writesIn := gitWritesIn(args)
@@ -298,6 +336,9 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 			if at != unknownDir && gitEmpties(args) { // the untracked files git stash --all and git clean -dx take
 				trees = append(trees, tree{dir: gitAt, untracked: true})
 			}
+		}
+		if len(args) == 0 || !oneOf("mkdir rmdir rm touch chmod chown chgrp", shell.Program(args[0])) { // these leave the text of a file
+			rd.wrote = append(rd.wrote, written...)
 		}
 		var back []string
 		for _, t := range gitWrites(args) { // the settings check only: git's own changes elsewhere stay allowed
@@ -328,13 +369,18 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 		if gitAt != unknownDir && !slices.Contains(rd.Places, gitAt) {
 			rd.Places = append(rd.Places, gitAt)
 		}
-		if args[0] == "export" {
+		if oneOf("export declare local readonly typeset", args[0]) {
 			for _, a := range args[1:] {
 				if n, v, ok := assignment(a); ok {
 					vars[n] = v
 				}
 			}
 			continue
+		}
+		if oneOf("read mapfile readarray", args[0]) || args[0] == "printf" && len(args) > 2 && args[1] == "-v" { // it gives them a value that nobody reads
+			for _, a := range args[1:] {
+				delete(vars, a)
+			}
 		}
 		if inner, ok := shell.Wrapped(args); ok {
 			if depth < maxDepth {
@@ -371,8 +417,9 @@ func turned(cmds []shell.Simple) []shell.Simple {
 			out = append(out, c)
 			continue
 		}
-		for _, v := range values[name] {
+		for i, v := range values[name] {
 			set(name, v)
+			c.Again = i > 0
 			out = append(out, c)
 		}
 		set(name, "$(")

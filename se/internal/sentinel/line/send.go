@@ -12,14 +12,18 @@ import (
 // This file reads what a command sends to another computer (WQ4.4): the refs of a git push, and the texts that gh, curl
 // and the tool of se-flow write there.
 
-// Ran is a command of the line that can send: git, gh, node or curl. Dir is the folder that it works in, as targets are given; Astray
-// says that the sentinel cannot follow the line there. Line is the line that holds it, with its here-documents.
+// Ran is a command of the line that can send: git, gh, node, curl or wget. Dir is the folder that it works in, as targets are given; Astray
+// says that the sentinel cannot follow the line there. In is what it reads on its standard input.
 type Ran struct {
 	Args   []string
 	Dir    string
 	Astray bool
 	Host   string // GH_HOST in force for it
-	Line   string
+	In     Given
+
+	said  []string // Args with a hole for each substitution that the sentinel can read (Text); nil: there is none
+	holes []Given
+	wrote []string // the files that the line changed before it
 }
 
 // Push is what a git push sends: the remote ("" for that of the branch) and the refs, here and as they are named. All is each
@@ -124,10 +128,11 @@ func (r Ran) Makes() bool {
 }
 
 // Said is one text that a command sends: its words, or the file that holds them ("-" for standard input), and the name of the
-// option that gives it. Any says that the file can be of any kind, such as a program: one that is no text holds none.
+// option that gives it. Any says that the file can be of any kind, such as a program: one that is no text holds none. Asks says
+// that the command only asks for something: a part that nobody can read stops it not.
 type Said struct {
 	Name, Text, File string
-	Any              bool
+	Any, Asks        bool
 }
 
 // ghTexts gives the options of gh that take a text, each with the name of the text, and ghFiles those that take a file with one.
@@ -163,15 +168,15 @@ func assets(args []string) (out []Said) {
 		file, label, _ := strings.Cut(w, "#")
 		out = append(out, Said{Name: "file", File: file, Any: true})
 		if label != "" {
-			out = append(out, Said{Name: "the name of " + file, Text: label})
+			out = append(out, Said{Name: "the label of a file", Text: label})
 		}
 	}
 	return out
 }
 
-// posted gives the texts that a curl sends to the API of GitHub, and the host. false: it goes elsewhere, or sends none.
-func posted(args []string) (host string, texts []Said, ok bool) {
-	c := grammars()["curl"].read(args)
+// posted gives the texts that a curl or a wget sends to the API of GitHub, and the host. false: it goes elsewhere, or sends none.
+func posted(prog string, args []string) (host string, texts []Said, ok bool) {
+	c := grammars()[prog].read(args)
 	for _, u := range append(c.values("url"), c.plain...) {
 		if _, rest, scheme := strings.Cut(u, "://"); scheme {
 			u = rest
@@ -185,10 +190,17 @@ func posted(args []string) (host string, texts []Said, ok bool) {
 	if host == "" {
 		return "", nil, false
 	}
-	file := func(name, f string) { texts = append(texts, Said{Name: name, File: f, Any: true}) }
-	text := func(name, t string) { texts = append(texts, Said{Name: name, Text: t}) }
+	asks := prog == "curl" && (c.has("G", "get") || strings.EqualFold(c.last("X", "request"), "GET"))
+	file := func(name, f string) { texts = append(texts, Said{Name: name, File: f, Any: true, Asks: asks}) }
+	text := func(name, t string) { texts = append(texts, Said{Name: name, Text: t, Asks: asks}) }
 	for _, o := range c.opts {
 		switch {
+		case prog == "wget":
+			if oneOf("post-data body-data", o.name) {
+				text("data", o.value)
+			} else if oneOf("post-file body-file", o.name) {
+				file("data", o.value)
+			}
 		case oneOf("d data data-ascii data-binary json", o.name):
 			if f, is := strings.CutPrefix(o.value, "@"); is {
 				file("data", f)
@@ -221,9 +233,13 @@ func posted(args []string) (host string, texts []Said, ok bool) {
 // Says gives the texts that the command sends, and the host that it names ("" for that of the repository). false: it is no
 // command of gh, of curl to GitHub or of se-flow that sends a text.
 func (r Ran) Says() (host string, texts []Said, ok bool) {
-	args := ghCommand(r.Args)
-	if shell.Program(args[0]) == "curl" {
-		return posted(args[1:])
+	args := r.said
+	if args == nil {
+		args = r.Args
+	}
+	args = ghCommand(args)
+	if prog := shell.Program(args[0]); prog == "curl" || prog == "wget" {
+		return posted(prog, args[1:])
 	}
 	if shell.Program(args[0]) == "node" && len(args) > 2 && flowTool.MatchString(args[1]) {
 		for _, w := range args[2:] { // a card's file, or a text: the sentinel reads the file when there is one
@@ -231,7 +247,7 @@ func (r Ran) Says() (host string, texts []Said, ok bool) {
 			if !eq || !strings.HasPrefix(w, "--") {
 				v = w
 			}
-			texts = append(texts, Said{Name: args[2], Text: v, File: v})
+			texts = append(texts, Said{Name: args[2], Text: v, File: v, Asks: oneOf("help how look waiting moves template settings check watch", args[2])})
 		}
 		return "", texts, true
 	}
@@ -247,6 +263,7 @@ func (r Ran) Says() (host string, texts []Said, ok bool) {
 	if release && oneOf("create upload", args[2]) {
 		texts = assets(args[3:])
 	}
+	method, query := "", ""
 	for i := 2; i < len(args); i++ {
 		name, v, eq := strings.Cut(args[i], "=")
 		if !strings.HasPrefix(name, "-") {
@@ -272,8 +289,13 @@ func (r Ran) Says() (host string, texts []Said, ok bool) {
 			if m := ghHost.FindStringSubmatch(value()); m != nil {
 				host = m[1]
 			}
+		case api && slices.Contains([]string{"-X", "--method"}, name):
+			method = strings.ToUpper(strings.TrimPrefix(value(), "="))
 		case api && slices.Contains([]string{"-f", "--raw-field"}, name):
 			k, text, _ := strings.Cut(value(), "=")
+			if k == "query" {
+				query = text
+			}
 			texts = append(texts, Said{Name: k, Text: text})
 		case api && slices.Contains([]string{"-F", "--field"}, name):
 			k, text, _ := strings.Cut(value(), "=")
@@ -286,6 +308,11 @@ func (r Ran) Says() (host string, texts []Said, ok bool) {
 			texts = append(texts, Said{Name: ghFiles()[name], File: value()})
 		case ghTexts()[name] != "" && !api && !(release && name == "-d"): // -d makes the release a draft
 			texts = append(texts, Said{Name: ghTexts()[name], Text: value()})
+		}
+	}
+	if api && (method == "GET" || slices.Contains(args, "graphql") && query != "" && isKnown(query) && !strings.Contains(query, "mutation")) {
+		for i := range texts { // a look at GitHub
+			texts[i].Asks = true
 		}
 	}
 	return host, texts, true

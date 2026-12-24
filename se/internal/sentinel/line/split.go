@@ -25,6 +25,11 @@ func isKnown(v string) bool { return !strings.Contains(v, unknown) }
 // command too: `dd of=~/x`). An unknown variable, a substitution, a special parameter and another user's home folder give
 // unknown in their place, and ok is false.
 func expand(w string, vars func(string) (string, bool)) (string, bool) {
+	return expandWith(w, vars, func(string) string { return unknown })
+}
+
+// expandWith is expand with what sub gives for a substitution: its raw text.
+func expandWith(w string, vars func(string) (string, bool), sub func(raw string) string) (string, bool) {
 	var b strings.Builder
 	rs := []rune(w)
 	_, _, assign := assignment(w)
@@ -77,7 +82,7 @@ func expand(w string, vars func(string) (string, bool)) (string, bool) {
 			if !ok {
 				return unknown, false
 			}
-			b.WriteString(unknown)
+			b.WriteString(sub(string(rs[i : end+1])))
 			i = end
 			continue
 		case r == '$' && i+1 < len(rs):

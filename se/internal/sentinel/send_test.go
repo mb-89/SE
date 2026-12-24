@@ -207,6 +207,43 @@ func TestFilesOfAReleaseAndCurlAreRead(t *testing.T) {
 	}
 }
 
+// F54.d: a text reaches gh and curl in many ways. What stands in the line, a file and a cat are read; what nobody can read before the line
+// runs is refused, and the remedy is a second call. Neither holds up a clean text, a line that sends nothing, and a host that is not public.
+func TestEachWayOfATextIsRead(t *testing.T) {
+	x, tree, _ := sending(t, public, false)
+	for p, s := range map[string]string{"body.md": "fine\nby Jane Roe\n", "fine.md": "fine\n", "q.graphql": "query { viewer { login } }\n"} {
+		_ = tree.Seed(p, []byte(s))
+	}
+	const c, f, post = "gh issue comment 7 ", "gh issue comment 7 --body-file ", "curl https://api.github.com/repos/o/r/issues "
+	for _, line := range []string{f + "- < body.md", "cat body.md | " + f + "-", "cat fine.md body.md | " + f + "-", "cat < body.md | " + f + "-", "cat fine.md | cat - body.md | " + f + "-",
+		c + `-b "$(cat body.md)"`, c + `-b "$(< body.md)"`, c + "-b \"`cat body.md`\"", c + `-b "$(cat fine.md | cat - body.md)"`, "cd /w/proj && " + f + "- < body.md",
+		post + "-d @- < body.md", "cat body.md | " + post + "-d @-", post + `-d "$(cat body.md)"`, "wget --post-file=body.md https://api.github.com/x", "wget --post-data='Jane Roe' https://api.github.com/x",
+		"for p in body.md fine.md; do cat $p | " + f + "-; done", "for p in fine.md body.md; do " + f + "$p; done",
+		"echo 'by Jane Roe' | " + f + "-", `printf 'by %s\n' 'Jane Roe' | ` + f + "-", f + "- <<< 'by Jane Roe'", c + "-b \"$(cat <<'EOF'\nby Jane Roe\nEOF\n)\"",
+		"cat <<'EOF' | " + f + "-\nby Jane Roe\nEOF", "N='Jane Roe'; " + f + "- <<EOF\nby $N\nEOF", "sudo env A=1 " + c + `-b "$(cat body.md)"`} {
+		refusedSend(t, line, call(t, x, line), "column")
+	}
+	for _, line := range []string{"cp body.md fine.md && " + f + "fine.md", "cat > fine.md <<'EOF'\nsecond\nEOF\n" + f + "fine.md", "echo more >> fine.md; " + f + "fine.md",
+		"sed -i s/a/b/ fine.md && " + f + "fine.md", "cp body.md fine.md && " + f + "/w/proj/fine.md", "cp body.md fine.md; cat fine.md | " + f + "-", "echo x | tee fine.md; " + c + `-b "$(cat fine.md)"`,
+		c + `-b "$BODY"`, c + `-b "$(sh make.sh)"`, "BODY=$(cat body.md); " + c + `-b "$BODY"`, `B=x; B+=$(cat body.md); ` + c + `-b "$B"`, "B=x; read B < body.md; " + c + `-b "$B"`,
+		"export B=$(cat body.md); " + c + `-b "$B"`, "sort body.md | " + f + "-", f + "-", "(cat fine.md; cat body.md) | " + f + "-", "{ cat body.md; cat fine.md; } | " + f + "-", "for p in fine.md body.md; do cat $p; done | " + f + "-",
+		f + "- <<EOF\nby $(cat body.md)\nEOF", post + "-d @- < $F", post + `-d "$BODY"`, f + `"$F"`, "cp body.md card.md; node .flow/flow.html new work-item card.md",
+		"node .flow/flow.html push 7 $F", "while read l; do " + c + `-b "$l"; done < body.md`} {
+		refusedSend(t, line, call(t, x, line), "second call")
+	}
+	for _, line := range []string{f + "- < fine.md", "cat fine.md | " + f + "-", c + `-b "$(cat fine.md)"`, "echo fine | " + f + "-", c + "-b \"$(cat <<'EOF'\nit's $5 and `x`\nEOF\n)\"",
+		f + "- <<'EOF'\nfine $X\nEOF", f + "- <<EOF\na \"quoted\" text\nEOF", "mkdir -p dist && chmod +x fine.md && " + f + "fine.md", "cp body.md other.md && " + f + "fine.md", f + "fine.md > out.txt",
+		"git add -A && git commit -qm x && " + f + "fine.md", "V=1.2; gh release create v$V --title \"v$V\" --notes-file fine.md", c + `-b "$((1+2)) places"`, "N=7; gh issue comment $N -b fine",
+		"gh issue view $N", `gh issue list --search "$Q"`, `gh pr view "$(git branch --show-current)"`, `gh api -X GET repos/o/r/issues -f state="$S"`, `gh api "repos/$R/issues"`,
+		`gh api graphql -f query='query($o: String!) { x }' -f o="$OWNER"`, "gh api graphql -F query=@q.graphql", `curl -G https://api.github.com/search/issues -d q="$Q"`,
+		"cat body.md | sort", `echo "$(cat body.md)" > other.md`, "cat body.md | curl https://git.example.org/x -d @-", "gh pr list | cat - body.md", "node .flow/flow.html look $N",
+		`gh issue comment 7 -R git.example.org/o/r -b "$(cat body.md)"`, "cp body.md fine.md && gh issue comment 7 -R git.example.org/o/r --body-file fine.md"} {
+		if a := call(t, x, line); a.Kind != cli.Done && strings.Contains(a.Note.Cause, "private.send") {
+			t.Errorf("%s: %+v; want it to pass", line, a)
+		}
+	}
+}
+
 // F54.d: a clean text goes as it is, a host of the person's own gets each text, and the log keeps no text of a tool.
 func TestCreateSendsAsGiven(t *testing.T) {
 	x, tree, _ := sending(t, public, true)

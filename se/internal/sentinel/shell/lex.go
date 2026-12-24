@@ -30,11 +30,21 @@ type line struct {
 
 // Simple is one simple command of a shell line: its raw words (quotes kept) and the raw targets of its redirects that
 // write; Ends gives where each word ends in the line (in runes). A mark of a subshell has no words: Sub is 1 where a
-// subshell starts, -1 where it ends.
+// subshell starts, -1 where it ends. In is what the redirects give it on its standard input, the last one at the end, and Piped says
+// that it reads the output of the command before it. Again is for a reader that takes one command several times.
 type Simple struct {
 	Words, Redirects []string
 	Ends             []int
 	Sub              int
+	In               []Input
+	Piped, Again     bool
+}
+
+// Input is a redirect that a command reads: the raw word of a file (<) or of a text (<<<), or the body of a here-document. Plain says of
+// a body that the shell takes it as it is.
+type Input struct {
+	File, Text, Body string
+	Doc, Plain       bool
 }
 
 // Split gives the simple commands of a line as they are written; pwsh: it is one of PowerShell.
@@ -75,6 +85,7 @@ func lex(s string, ps bool) (line, error) {
 		i       int
 		inWord  bool
 		pending []delimiter
+		piped   bool
 		again   int // the runes that were read more than once
 	)
 	rs := []rune(s)
@@ -90,8 +101,15 @@ func lex(s string, ps bool) (line, error) {
 			raw.Words, raw.Ends = append(raw.Words, text), append(raw.Ends, i)
 			cur = append(cur, w)
 		default:
-			if op[0] != '<' || op == "<>" {
-				raw.Redirects = append(raw.Redirects, text)
+			switch op {
+			case "<":
+				raw.In = append(raw.In, Input{File: text})
+			case "<<<":
+				raw.In = append(raw.In, Input{Text: text})
+			default:
+				if op[0] != '<' || op == "<>" {
+					raw.Redirects = append(raw.Redirects, text)
+				}
 			}
 			cur = append(cur, w)
 		}
@@ -103,7 +121,8 @@ func lex(s string, ps bool) (line, error) {
 		if len(cur) > 0 {
 			out.commands = append(out.commands, cur)
 		}
-		if len(raw.Words)+len(raw.Redirects) > 0 {
+		if len(raw.Words)+len(raw.Redirects)+len(raw.In) > 0 {
+			raw.Piped, piped = piped, false
 			out.simple = append(out.simple, raw)
 		}
 		cur, raw, op = nil, Simple{}, ""
@@ -187,6 +206,8 @@ func lex(s string, ps bool) (line, error) {
 			out.heredoc = true
 			var d delimiter
 			d, i = heredoc(rs, i)
+			d.of, d.in = len(out.simple), len(raw.In)
+			raw.In = append(raw.In, Input{Doc: true, Plain: d.plain})
 			pending = append(pending, d)
 		case r == '<' || r == '>' || !ps && r == '&' && i+1 < len(rs) && rs[i+1] == '>':
 			if text := b.String(); inWord && strings.Trim(text, "0123456789") == "" || ps && text == "*" {
@@ -205,13 +226,23 @@ func lex(s string, ps bool) (line, error) {
 		case r == ';' || r == '&' || r == '|' || r == '\n' || r == '(' || r == ')' || ps && (r == '{' || r == '}'):
 			flush()
 			switch r {
+			case '|':
+				piped = rs[i-min(i, 1)] != '|' && (i+1 >= len(rs) || rs[i+1] != '|')
+			case ';':
+				piped = false
 			case '\n':
-				i = skipBodies(rs, i, pending)
+				for _, d := range pending {
+					at := i
+					i = skipBodies(rs, i, []delimiter{d})
+					if d.of < len(out.simple) && d.in < len(out.simple[d.of].In) { // else no command reads it, such as a subshell
+						out.simple[d.of].In[d.in].Body = d.body(string(rs[min(at+1, i):i]))
+					}
+				}
 				pending = nil
 			case '(':
-				out.simple = append(out.simple, Simple{Sub: 1})
+				piped, out.simple = false, append(out.simple, Simple{Sub: 1})
 			case ')':
-				out.simple = append(out.simple, Simple{Sub: -1})
+				piped, out.simple = false, append(out.simple, Simple{Sub: -1})
 			}
 		default:
 			b.WriteRune(r)
@@ -436,13 +467,24 @@ func heredoc(rs []rune, i int) (delimiter, int) {
 	for j < len(rs) && !strings.ContainsRune(" \t\n;&|<>()", rs[j]) {
 		j++
 	}
-	return delimiter{strings.NewReplacer(`'`, "", `"`, "", `\`, "").Replace(string(rs[i+1 : j])), tabs}, j - 1
+	word := string(rs[i+1 : j])
+	return delimiter{word: strings.NewReplacer(`'`, "", `"`, "", `\`, "").Replace(word), tabs: tabs, plain: strings.ContainsAny(word, `'"\`)}, j - 1
 }
 
-// delimiter is the word that ends a here-document; tabs: its lines may start with tabs (`<<-`).
+// delimiter is the word that ends a here-document; tabs: its lines may start with tabs (`<<-`); plain: its word is quoted, so the shell
+// puts nothing into the body. of and in are the places of its command in the line, and of the redirect in that.
 type delimiter struct {
-	word string
-	tabs bool
+	word        string
+	tabs, plain bool
+	of, in      int
+}
+
+// body gives what the command reads of the lines s, which end with the delimiter.
+func (d delimiter) body(s string) string {
+	if cut, ok := strings.CutSuffix(s, d.word); ok {
+		s = strings.TrimRight(cut, "\t")
+	}
+	return s
 }
 
 // skipBodies skips the bodies of the here-documents ds that start after the line break at i, and gives the index

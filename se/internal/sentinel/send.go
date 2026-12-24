@@ -156,45 +156,105 @@ func (e *Element) sends(a *msg.Action, at Place) *line.Entry {
 				}
 			}
 		}
-		var texts []private.Text
-		left := int64(mostSent)
-		for _, s := range matched(at, r.Dir, said) {
-			if s.File == "-" {
-				texts = append(texts, private.Text{At: s.Name, Body: r.Line})
-				continue
+		if list == nil {
+			l, err := at.Private()
+			if err != nil {
+				return refuse(err)
 			}
-			if s.Text != "" {
-				texts = append(texts, private.Text{At: s.Name, Body: s.Text})
-			}
-			if s.File == "" {
-				continue
-			}
-			p := inFolder(r.Dir, s.File)
-			if s.Any {
-				size, start, err := at.Files.Look(at.Path(p), 8000)
-				if err == nil && bytes.IndexByte(start, 0) >= 0 { // as git tells a program or a picture from a text
-					continue
-				}
-				if left -= size; err == nil && left < 0 {
-					return refuse(msg.Refuse(errid.PrivateUnread, fmt.Sprintf("the call sends more than %d MB of text in files, too much to read before the call", mostSent>>20), readable,
-						"send fewer files, or smaller ones, in one call"))
-				}
-			}
-			b, err := at.Files.Read(at.Path(p))
-			_, _, gone := at.Files.Look(at.Path(p), 0)
-			switch {
-			case err == nil:
-				texts = append(texts, private.Text{At: s.File, Line: 1, Body: string(b)})
-			case s.Text == "", gone == nil: // the option takes a file, and nothing else; or the word names one that is there
-				return refuse(msg.Refuse(errid.PrivateUnread, "the sentinel cannot read the file "+s.File+", which goes to "+address, readable,
-					"write the file first, and send it in a second call"))
-			}
+			list = l
+		}
+		if !list.Public(private.HostOf(address)) {
+			continue
+		}
+		texts, err := given(at, list, r, said, address)
+		if err != nil {
+			return refuse(err)
 		}
 		if x := check(address, texts); x != nil {
 			return x
 		}
 	}
 	return nil
+}
+
+// given gives the texts of said that the command r sends to the address. The error names the first that the sentinel cannot read before
+// the line runs, and never a private word.
+func given(at Place, list *private.List, r line.Ran, said []line.Said, address string) (texts []private.Text, err error) {
+	left := int64(mostSent)
+	named := func(p string) string {
+		if len(list.Hits(private.Text{Body: p})) > 0 {
+			return "a file whose name is private"
+		}
+		return p
+	}
+	unread := func(what string) error {
+		return msg.Refuse(errid.PrivateUnread, "the sentinel cannot read "+what+", which goes to "+address, readable,
+			"write the file first, and send it in a second call")
+	}
+	// file reads the file at the path p; optional: the word can be a text too
+	file := func(p string, whole, optional bool) error {
+		if r.Wrote(p, at.Path) {
+			return unread("the file " + named(p) + " as the line leaves it")
+		}
+		if whole {
+			size, start, err := at.Files.Look(at.Path(p), 8000)
+			if err == nil && bytes.IndexByte(start, 0) >= 0 { // as git tells a program or a picture from a text
+				return nil
+			}
+			if left -= size; err == nil && left < 0 {
+				return msg.Refuse(errid.PrivateUnread, fmt.Sprintf("the call sends more than %d MB of text in files, too much to read before the call", mostSent>>20), readable,
+					"send fewer files, or smaller ones, in one call")
+			}
+		}
+		b, err := at.Files.Read(at.Path(p))
+		if err == nil {
+			texts = append(texts, private.Text{At: named(p), Line: 1, Body: string(b)})
+			return nil
+		}
+		if _, _, gone := at.Files.Look(at.Path(p), 0); optional && gone != nil {
+			return nil
+		}
+		return unread("the file " + named(p))
+	}
+	// all takes what a word or the standard input gives
+	all := func(s line.Said, g line.Given) error {
+		if g.Unread && !s.Asks {
+			return unread("the " + s.Name + " of the command: it comes from another command or from a variable")
+		}
+		for _, t := range g.Texts {
+			texts = append(texts, private.Text{At: s.Name, Body: t})
+		}
+		for _, f := range g.Files {
+			if err := file(f, s.Any, false); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	for _, s := range matched(at, r.Dir, said) {
+		if s.File == "-" {
+			err = all(s, r.In)
+		} else if s.Text != "" {
+			err = all(s, r.Text(s.Text))
+		}
+		if err != nil {
+			return nil, err
+		}
+		if s.File == "-" || s.File == "" {
+			continue
+		}
+		p := r.Text(s.File)
+		if p.Unread || len(p.Files) > 0 {
+			if s.Asks {
+				continue
+			}
+			return nil, unread("the name of the " + s.Name)
+		}
+		if err := file(inFolder(r.Dir, p.Texts[0]), s.Any, s.Text != ""); err != nil {
+			return nil, err
+		}
+	}
+	return texts, nil
 }
 
 // inFolder gives the path of a word that a program in the folder dir reads as a file.
