@@ -100,13 +100,20 @@ func TestWhereAPushGoes(t *testing.T) {
 		"a card that the remote refuses": {onCard, refuses, false, "not pushed, work/12 is as before: remote: denied by policy", "fix what the remote names, then se push; a file that it refuses stays in its commit: git reset --soft "},
 		"a card with an open error":      {onCard, open("x", "critical"), false, "critical chk-029 in x: c", "r"},
 		"a card, private list broken":    {onCard, unread, false, "the private list", "then se push"},
-		"main":                           {onMain, nil, true, "pushed ", " to origin/main: no open error\norigin/main holds every commit of main; you are on main; every file is committed"},
-		"main, to an empty remote":       {onMain, func(_ *testing.T, c *clone) { delete(c.at.Refs, "main"); c.g.DropRef("origin/main") }, true, "pushed ", done},
-		"main with no news":              {onMain, again, true, "nothing to push\n", done},
-		"main with an error":             {onMain, open("d.md", "error"), false, "error chk-029 in d.md: c", "r"},
-		"main with an old error":         {onMain, open("b.md", "error"), true, "pushed ", done},
-		"main that is refused":           {onMain, refuses, false, "origin does not take main: remote: denied by policy", "fix what the remote names, then se push"},
-		"main, private list broken":      {onMain, unread, false, "the private list", "then se push"},
+		"a card, to an empty remote":     {onCard, func(_ *testing.T, c *clone) { delete(c.at.Refs, "main"); c.g.DropRef("origin/main") }, true, "pushed ", state.HandIn},
+		"a card with no remote": {func(t *testing.T) *clone {
+			x, tree, g := world(t)
+			put(t, tree, g, state.FlowTool, "the flow tool\n")
+			mustDo(t, g.CheckoutNew("work/12"))
+			return &clone{x, tree, g, &vcs.Bare{}}
+		}, nil, false, "the project has no remote", state.RemoteOffer},
+		"main":                      {onMain, nil, true, "pushed ", " to origin/main: no open error\norigin/main holds every commit of main; you are on main; every file is committed"},
+		"main, to an empty remote":  {onMain, func(_ *testing.T, c *clone) { delete(c.at.Refs, "main"); c.g.DropRef("origin/main") }, true, "pushed ", done},
+		"main with no news":         {onMain, again, true, "nothing to push\n", done},
+		"main with an error":        {onMain, open("d.md", "error"), false, "error chk-029 in d.md: c", "r"},
+		"main with an old error":    {onMain, open("b.md", "error"), true, "pushed ", done},
+		"main that is refused":      {onMain, refuses, false, "origin does not take main: remote: denied by policy", "fix what the remote names, then se push"},
+		"main, private list broken": {onMain, unread, false, "the private list", "then se push"},
 		"main with no remote": {func(t *testing.T) *clone {
 			x, tree, g := world(t)
 			mustDo(t, g.Checkout("main"))
@@ -137,7 +144,12 @@ func TestWhereAPushGoes(t *testing.T) {
 
 // Whatever call fails, such a push says why, and one that says "done" is done. The next one does the whole job.
 func TestTheOtherPushesWithAFault(t *testing.T) {
-	for branch, from := range map[string]func(*testing.T) *clone{"work/12": onCard, "main": onMain} {
+	raises := func(t *testing.T) *clone {
+		x, tree, g := versionWorld(t)
+		return &clone{x, tree, g, g.Bare("/far")}
+	}
+	for branch, from := range map[string]func(*testing.T) *clone{"work/12": onCard, "main": onMain, "work": raises} {
+		bump := map[string]string{"work": "minor"}[branch]
 		faults.Command(t, func() (sio.IO, func(cli.Answer) error) {
 			c := from(t)
 			_ = c.tree.Seed("a.md", []byte("changed\n"))
@@ -146,17 +158,54 @@ func TestTheOtherPushesWithAFault(t *testing.T) {
 				text, _ := c.tree.Read("a.md")
 				on, _ := c.g.Branch()
 				_, half, _ := state.ReadUnderWay(c.tree)
+				if raised := versionOn(c.g, "origin/main"); bump != "" { // after a push that went out, the next one may raise again
+					if raised < "1.4.0" || on != branch || half {
+						return errors.New("the version is " + raised + "; on " + on)
+					}
+					return nil
+				}
 				if c.at.Refs[branch] != mustLog(t, c.g, branch) || branch != "main" && c.at.Refs["main"] != main || string(text) != "changed\n" || on != branch || half {
 					return errors.New("the remote, the change or the branch is not as it has to be: on " + on + ", a.md " + string(text))
 				}
 				return nil
 			}
 		}, func(x sio.IO) cli.Answer {
-			a := PushWork(x, schema(), "")
+			a := PushWork(x, versioned(), bump)
 			if a.Note.Cause == "on main: no work branch to push" { // the branch did not read, and Push, which can put it back, read it
 				a.Note.Cause += ": " + faults.Err.Error()
 			}
 			return a
 		}, inLand)
+	}
+}
+
+// Commits that a person made on main by hand were never checked: se push of a branch with nothing of its own does not bring them out.
+//
+// serves: F26.a
+func TestCommitsOnMainByHandDoNotSlipOut(t *testing.T) {
+	c := onMain(t)
+	mustDo(t, c.g.CheckoutNew("idle"))
+	was := c.at.Refs["main"]
+	refusedDev(t, c.x, "nothing to push: idle has no commit that main lacks", "commit the work on idle")
+	if c.at.Refs["main"] != was {
+		t.Error("the remote has them")
+	}
+}
+
+// In a project that is none of SE, no command pushes or tags: the answer names Git's own command.
+//
+// serves: F15.e
+func TestNoPushFromAProjectOfNobody(t *testing.T) {
+	for name, run := range map[string]func(x sio.IO) cli.Answer{
+		"push with git":  func(x sio.IO) cli.Answer { return PushWork(x, schema(), "") },
+		"push with git;": func(x sio.IO) cli.Answer { return Push(x, schema(), "") },
+		"tag with git":   func(x sio.IO) cli.Answer { a, _ := release(x, "y\n"); return a },
+	} {
+		c := onMain(t)
+		c.tree.Delete("se.yaml")
+		was := c.at.Refs["main"]
+		if a := run(c.x); a.Kind != cli.Refusal || !strings.HasPrefix(a.Note.Remedy, name) || c.at.Refs["main"] != was || len(c.at.Tags) > 0 {
+			t.Errorf("%s: %+v", name, a)
+		}
 	}
 }

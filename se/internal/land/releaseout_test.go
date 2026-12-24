@@ -12,7 +12,6 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
-	pub "se/internal/release"
 	"se/internal/state"
 	"se/internal/testkit/faults"
 )
@@ -180,10 +179,10 @@ func TestPublishWithAFault(t *testing.T) {
 	for _, later := range []bool{false, true} {
 		faults.Each(t, func(d *faults.Doors) {
 			s := newShop(t, "origin#pages, ../down")
-			own := map[string]*files.Fake{} // each run has its own folders: some run at once
+			rules, own := s.down.Rules, map[string]*files.Fake{} // each run has its own folders: some run at once
 			work := func(dir string) *files.Fake {
 				if own[dir] == nil {
-					own[dir] = files.NewFake(s.down.Rules)
+					own[dir] = files.NewFake(rules)
 				}
 				return own[dir]
 			}
@@ -212,7 +211,7 @@ func TestPublishWithAFault(t *testing.T) {
 			if later {
 				s.down.Rules.Owners = nil // nobody can write there
 				release(plain, "y\n")
-				s.down.Rules.Owners = files.Owners{files.Root: pub.Owner}
+				s.down.Rules = rules
 				clear(own)
 			}
 			a, said := release(bad, "y\n")

@@ -409,6 +409,12 @@ func TestReportSaysWhatIsOpen(t *testing.T) {
 			t.Errorf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 		}
 	}
+	o := testsel.Outcome{SuiteOnly: []string{"m/a.TestBig"}, Skips: "1 test skipped itself: real git"}
+	o.Tests = []testsel.Result{{ID: "m/a.TestBig", Result: "fail"}}
+	got := strings.Join(report("1.2.0", "minor", "release", "main", nil, o, nil, nil, nil), "\n")
+	if !strings.Contains(got, "\nsuite-only test failed: m/a.TestBig; overhaul due: run se retro\n1 test skipped itself: real git\n") {
+		t.Errorf("the suite: %s", got)
+	}
 }
 
 // Two version tags on one commit: the higher number counts, not the later letter (0.10 comes after 0.9).
