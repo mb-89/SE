@@ -301,10 +301,19 @@ func TestChangedStoryChangesItsCase(t *testing.T) {
 // G7: the tables in se/tests/cases/i2 are what the generator gives from the stories and integration.yaml now.
 func TestTablesAreCurrent(t *testing.T) {
 	disk := files.Real{Root: "../../../.."} // the repository, from se/tests/cases/casegen
-	tables, gone, rep, err := Tables(disk)
+	all, old, rep, err := Tables(disk)
 	if err != nil {
 		t.Fatal(err)
 	}
+	tables, gone, err := OnDisk(all, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gone = slices.DeleteFunc(gone, func(p string) bool { // a table with no written case has no file
+		_, err := disk.Read(p)
+		return errors.Is(err, sio.ErrNotFound)
+	})
+	gone = append(gone, old...)
 	if len(tables) == 0 {
 		t.Fatal("no tables")
 	}
@@ -321,6 +330,36 @@ func TestTablesAreCurrent(t *testing.T) {
 	}
 	for _, p := range gone {
 		t.Errorf("%s: no source gives it any more; run go run ./tests/cases/casegen/write in se/", p)
+	}
+}
+
+// The tables on disk hold no pending case; the runner still gets each of them, made from its line.
+func TestThePendingCasesAreNotKept(t *testing.T) {
+	a, b := Line{ID: "S2.u1.e1", Text: "a"}, Line{ID: "S2.u1.e2", Text: "b"}
+	written := "- id: S2.u1.e1\n  source: \"\"\n  text: a\n  serves: []\n  run:\n    cmd: se a\n"
+	full, _, err := Merge([]Line{a, b}, []byte(written))
+	if err != nil {
+		t.Fatal(err)
+	}
+	none, _, _ := Merge([]Line{b}, nil)
+	p, q := TablesDir+"/t.yaml", TablesDir+"/u.yaml"
+	disk, gone, err := OnDisk(map[string][]byte{p: full, q: none}, nil)
+	if err != nil || len(disk) != 1 || string(disk[p]) != written || !slices.Equal(gone, []string{q}) {
+		t.Errorf("on disk: %s, gone %v, %v", disk[p], gone, err)
+	}
+	again, _, _ := Merge([]Line{a, b}, disk[p])
+	if !bytes.Equal(again, full) {
+		t.Errorf("made again:\n%s\nwant\n%s", again, full)
+	}
+	all := All{p: again}
+	if ns, _ := all.List("cases/i2"); !slices.Equal(ns, []string{"t.yaml"}) {
+		t.Errorf("tables %v", ns)
+	}
+	if got, err := all.Read("cases/i2/t.yaml"); err != nil || len(read(t, got)) != 2 {
+		t.Errorf("the runner gets %s, %v", got, err)
+	}
+	if _, err := all.Read("cases/i2/x.yaml"); !errors.Is(err, sio.ErrNotFound) {
+		t.Errorf("no table: %v", err)
 	}
 }
 

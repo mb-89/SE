@@ -100,13 +100,17 @@ func (t *checkRun) graph() *graph {
 	var all []Node
 	of := map[string][]Node{}
 	ps := slices.DeleteFunc(slices.Clone(t.tree()), func(p string) bool { return !hasNodes(p) })
-	needs, texts, nodes := t.needs(), make([][]byte, len(ps)), make([][]Node, len(ps))
+	needs, texts, nodes, errs := t.needs(), make([][]byte, len(ps)), make([][]Node, len(ps)), make([]error, len(ps))
 	atonce.Each(len(ps), func(i int) {
-		if b, err := t.read(ps[i]); err == nil {
+		var b []byte
+		if b, errs[i] = t.read(ps[i]); errs[i] == nil {
 			texts[i], nodes[i] = b, nodesOf(ps[i], b, needs)
 		}
 	})
 	for i, p := range ps {
+		if !errors.Is(errs[i], sio.ErrNotFound) {
+			t.miss("", errs[i])
+		}
 		if texts[i] != nil {
 			t.texts[p], of[p] = texts[i], nodes[i]
 		}
@@ -270,6 +274,9 @@ func (t *checkRun) at(base string) (*past, error) {
 	nodes := func(p string) []Node {
 		b, err := t.x.VCS.Show(base, p)
 		if err != nil { // the file came since
+			if !errors.Is(err, sio.ErrNotFound) {
+				t.miss("", err)
+			}
 			return nil
 		}
 		return nodesOf(p, b, t.needs())
@@ -284,6 +291,9 @@ func (t *checkRun) at(base string) (*past, error) {
 				h.texts[n.ID] = n
 			}
 		}
+	}
+	if t.broken != nil {
+		return nil, t.broken
 	}
 	h.tests = sync.OnceValue(func() map[string]bool {
 		out := map[string]bool{}

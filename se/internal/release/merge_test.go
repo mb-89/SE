@@ -68,6 +68,26 @@ func (h held) MergeInto(branch, into, message string, tr sio.Trailers) (string, 
 	return h.Fake.MergeInto(branch, into, message, tr)
 }
 
+// silent is a port whose settings do not read.
+type silent struct{ sio.HubPort }
+
+func (silent) Read(string, ...string) (sio.Value, error) {
+	return sio.Value{}, errors.New("no answer")
+}
+
+// The settings name the release branch. While they do not read, nothing is merged: the branch of the default can be another one.
+func TestNoMergeWithoutTheSettings(t *testing.T) {
+	g, _ := repo(t)
+	h := hubkit.New(t, Instance)
+	err := Run(silent{h.Port()}, g)
+	if err == nil || !strings.Contains(err.Error(), "no answer") {
+		t.Errorf("%v; want why it stops", err)
+	}
+	if _, err := g.Head(DefaultBranch); err == nil {
+		t.Error("it merged into the release branch of the default")
+	}
+}
+
 // M-1: work goes on during the merge (the card, F15.a): while the merge is held, a commit on the work branch and an
 // edit in the work tree succeed; the checkout is unchanged; then the merge ends with phase merged.
 func TestWorkGoesOnDuringMerge(t *testing.T) {

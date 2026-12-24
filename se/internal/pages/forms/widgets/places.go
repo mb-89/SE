@@ -77,21 +77,6 @@ func with(v any, p []any, x any) any {
 	return out
 }
 
-// place reads the JSON Pointer ptr as a path of doc, and says whether doc holds something there.
-func place(doc any, ptr string) ([]any, bool) {
-	if ptr == "" {
-		return nil, true
-	}
-	unescape := strings.NewReplacer("~1", "/", "~0", "~")
-	var names []string
-	for _, s := range strings.Split(strings.TrimPrefix(ptr, "/"), "/") {
-		names = append(names, unescape.Replace(s))
-	}
-	p := pathIn(doc, names)
-	_, ok := get(doc, p)
-	return p, ok
-}
-
 // pathIn gives the path of doc that names spells, without the definition that a CUE path starts with.
 func pathIn(doc any, names []string) []any {
 	var p []any

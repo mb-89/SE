@@ -150,6 +150,9 @@ func seconds(x sio.IO, f func()) float64 {
 	return x.Clock.Now().Sub(t).Seconds()
 }
 
+// benchFile is the file of the scratch repository that each run changes.
+const benchFile = "commit.md"
+
 // BenchCommit is the checkpoint use of the bench: one commit of one changed file with the trailers of a
 // checkpoint (C02), in a scratch repository in .se/bench/ (made on the first run).
 func BenchCommit(x sio.IO) error {
@@ -157,16 +160,12 @@ func BenchCommit(x sio.IO) error {
 	if err != nil {
 		return err
 	}
-	f, err := x.Files.In(benchRepo)
-	if err != nil {
-		return err
-	}
-	const p = raidPath  // a path E9 owns, also in the scratch repository
-	old, _ := f.Read(p) // none on the first run
+	const p = benchRepo + "/" + benchFile
+	old, _ := x.Files.Read(p) // none on the first run
 	n, _ := strconv.Atoi(strings.TrimSpace(string(old)))
-	if err := f.Write(p, []byte(strconv.Itoa(n+1)+"\n"), owner); err != nil {
+	if err := x.Files.Write(p, []byte(strconv.Itoa(n+1)+"\n"), owner); err != nil {
 		return err
 	}
-	_, err = g.Commit("step bench", sio.Trailers{{Key: "SE-Step", Value: "bench"}}, []string{p})
+	_, err = g.Commit("step bench", sio.Trailers{{Key: "SE-Step", Value: "bench"}}, []string{benchFile})
 	return err
 }

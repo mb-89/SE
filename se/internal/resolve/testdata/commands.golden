@@ -12,7 +12,6 @@ learn|bench|time SE's overhead per use against its limits|shell=prints each time
 learn|note done|close a note, with what became of it|shell=closes the notes and says how many stay open;tool=closes the notes and says how many stay open
 learn|note list|show the open notes with their text|shell=prints a line for each open note
 learn|note|record a note with its source, and go on|session=records the note from this chat and says "noted";shell=records the note from the shell;tool=records a note for the agent
-learn|raid|add or close an entry of the RAID register docs/raid.md|shell=writes the entry
 learn|retro answer|write the person's answers into the report of the retro|tool=writes the answers of the person into the report, names what is still open, and gives what each new issue must say
 learn|retro|run the retro, and the overhaul first when one is due|session=runs the retro and gives the link to the report;shell=writes the report and prints its bottom line and its place;tool=runs the retro for the agent
 pages|cockpit|open the cockpit|session=gives the link of the cockpit in the chat;shell=prints the link of the cockpit;tool=gives the agent the link of the cockpit
@@ -27,7 +26,6 @@ sedoc|trust|trust the code of a template module, by its version and content hash
 settings|cfg get|show settings with their value and source|session=prints the settings of this chat and their sources;shell=prints the project's settings and their sources;tool=gives the agent the settings of its chat
 settings|cfg reset|take a setting back, for the chat or the project|session=takes back a setting of this chat, or of the project when the person typed it;shell=takes a project setting back; the shell has no chat
 settings|cfg set|change a setting for the chat or the project|session=changes a setting for this chat, or for the project when the person typed it;shell=changes a project setting; the shell has no chat;tool=refuses the agent, because only the person changes settings, and gives the command that the person types
-settings|change|keep an idea for an earlier step as a change request|shell=writes the change request, or lists what it makes suspect
 settings|mode|say whether this is an SE project|shell=prints SE or foreign
 settings|state|show the steps done, open and next|shell=prints the steps
 settings|step|mark a step done without its tool|shell=makes the checkpoint of the step, with your reason

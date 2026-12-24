@@ -137,4 +137,3 @@ package msg
 		answer: "rule.chk-001.level": {value: "error", source: "default"}
 	}
 }
-

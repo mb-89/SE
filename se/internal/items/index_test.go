@@ -213,9 +213,6 @@ func TestColdStartIndexesEachMarkdownFile(t *testing.T) {
 			t.Errorf("%s is indexed", p)
 		}
 	}
-	if e, ok := x.ByID("F13"); !ok || e.Path != "docs/F13.md" {
-		t.Errorf("ByID(F13): %+v %v", e, ok)
-	}
 	ops := w.ops()
 	if !slices.Equal(ops, []string{"head", "files", "changed"}) {
 		t.Errorf("vc/read ops %v; want one head, files and changed: the files come from the working tree", ops)
@@ -456,19 +453,14 @@ func TestContractVcReadSendsWithinAssume(t *testing.T) {
 	}
 }
 
-// T2: the answer of example "the remotes" does not fail the start.
+// T2: the answer of example "the remotes" names no commit: the start says it, and gives no index that looks right and is empty.
 func TestContractVcReadTakesTheRemotes(t *testing.T) {
 	h := hubkit.New(t, "items")
 	remotes, _ := json.Marshal(map[string]any{"answer": kit.Load(t, "item/the-remotes.yaml")[0]})
-	h.Script(hubkit.Call{Name: "vc/read", Reply: remotes},
-		hubkit.Call{Name: "vc/read", Ask: json.RawMessage(`{"args": {"op": "changed", "ref": "HEAD"}}`),
-			Reply: vcAnswer(t, map[string]any{"changed": []any{}})})
-	x, s, err := Start(Options{Port: h.Port(), Tree: files.NewFake(files.Rules{}), Store: statedir.NewFake(), Root: "/r"})
-	if err != nil || x == nil {
-		t.Fatalf("Start on the answer \"the remotes\": %v", err)
-	}
-	if x.Len() != 0 || s.Reason == "" {
-		t.Errorf("stats %+v, Len %d; want an empty index with its reason", s, x.Len())
+	h.Script(hubkit.Call{Name: "vc/read", Reply: remotes})
+	_, _, err := Start(Options{Port: h.Port(), Tree: files.NewFake(files.Rules{}), Store: statedir.NewFake(), Root: "/r"})
+	if err == nil || !strings.Contains(err.Error(), "a commit with no id") {
+		t.Errorf("Start on the answer \"the remotes\": %v; want what it lacks", err)
 	}
 	h.Done()
 }

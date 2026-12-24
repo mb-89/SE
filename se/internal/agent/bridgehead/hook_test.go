@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"se/internal/agent/start"
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -424,4 +425,9 @@ func TestACallWaitsForASentinelThatStarts(t *testing.T) {
 	if code != 2 || !strings.Contains(errs, v.Cause) {
 		t.Errorf("exit %d, stdout %q, stderr %q; want the refusal of the sentinel", code, out, errs)
 	}
+}
+
+// Run answers one hook event on h, with fs to read the files of the identity at a session start (AB1.3).
+func Run(stdin []byte, env map[string]string, h sio.Hub, fs start.Reader) (int, string, string) {
+	return RunAt(stdin, env, Place{Hub: h, Files: fs})
 }

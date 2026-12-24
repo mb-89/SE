@@ -1,6 +1,8 @@
 package land
 
 import (
+	"cmp"
+	"errors"
 	"regexp"
 	"slices"
 	"strings"
@@ -18,20 +20,22 @@ const NoteLine = "Release-Note"
 // wants gives a line for each requirement of the small process that is new, changed or gone since the tag last; "" compares with
 // nothing. Git has both texts. While a step is not done, nobody knows whether the project does what they say: then there are none,
 // and the report names the steps (undone). The full process says what changed with NoteLine, for each issue.
-func wants(x sio.IO, last string) []string {
+func wants(x sio.IO, last string) ([]string, error) {
 	if process.SizeOf(x.Files, x.VCS) != process.Small {
-		return nil
+		return nil, nil
 	}
 	model, err := state.Model(x.Files, x.VCS)
-	if err != nil || len(undone(x)) > 0 {
-		return nil // the release goes on: its report says what is wrong with the process
+	if err != nil {
+		return nil, err
+	}
+	if left, err := undone(x); err != nil || len(left) > 0 {
+		return nil, err
 	}
 	return asChanged(x.VCS, model, last)
 }
 
 // asChanged compares the requirements of HEAD with those of the tag last.
-func asChanged(g sio.VersionControl, model []state.Step, last string) []string {
-	var out []string
+func asChanged(g sio.VersionControl, model []state.Step, last string) (out []string, err error) {
 	for _, s := range model {
 		for _, h := range s.Holds {
 			if h.Items == nil || h.Items.Results {
@@ -39,7 +43,10 @@ func asChanged(g sio.VersionControl, model []state.Step, last string) []string {
 			}
 			at := func(ref string) (ids []string, texts map[string]string) {
 				texts = map[string]string{}
-				b, _ := g.Show(ref, h.In) // none there: every requirement is new
+				b, no := g.Show(ref, h.In)
+				if no != nil && !errors.Is(no, sio.ErrNotFound) { // none there: every requirement is new
+					err = cmp.Or(err, no)
+				}
 				for _, i := range wstate.ItemTexts(h, string(b)) {
 					t := i.Text
 					for _, l := range h.Items.Labels {
@@ -70,19 +77,16 @@ func asChanged(g sio.VersionControl, model []state.Step, last string) []string {
 			}
 		}
 	}
-	return out
+	return out, err
 }
 
 // undone gives the steps of the small process that are not done.
-func undone(x sio.IO) []string {
+func undone(x sio.IO) ([]string, error) {
 	if process.SizeOf(x.Files, x.VCS) != process.Small {
-		return nil
+		return nil, nil
 	}
 	st, err := state.ReadStatus(x)
-	if err != nil {
-		return nil
-	}
-	return st.OutOfDate
+	return st.OutOfDate, err
 }
 
 // notes gives the release notes: the lines of wants, then those of the commits since the last tag, which come newest first: one

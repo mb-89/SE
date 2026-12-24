@@ -109,7 +109,7 @@ func GoesOn(f sio.Files, g wstate.Git) bool {
 	if err != nil || len(marks) == 0 {
 		return false
 	}
-	steps := ids(processfiles.Full) // no id of it is one of the small process
+	steps := builtin().steps() // no id of it is one of the small process
 	named := slices.DeleteFunc(vc.Marks(marks), func(c sio.Commit) bool { return !slices.Contains(steps, c.Trailers.Get(vc.TrailerStep)) })
 	if len(named) == 0 {
 		return false
@@ -125,17 +125,15 @@ func GoesOn(f sio.Files, g wstate.Git) bool {
 	})
 }
 
-// Installed loads the process of the installation of the size, embedded in the binary (C42).
+// Installed gives the process of the installation of the size, embedded in the binary (C42). It never changes, so a program loads each
+// size once: every caller gets the same model, which nobody changes.
 func Installed(size string) (*Model, []msg.Finding) {
-	files, other := processfiles.Small, processfiles.Full
+	of := builtin().small
 	if size == Full {
-		files, other = other, files
+		of = builtin().installed
 	}
-	m, fs := Load(files)
-	if !hasError(fs) {
-		m = knowsSteps(m, ids(other))
-	}
-	return m, fs
+	m, fs := of()
+	return m, slices.Clone(fs)
 }
 
 // knowsSteps gives m with a first step that takes the checkpoints of the steps others of the other size: a project that grew
@@ -178,26 +176,14 @@ func ProjectSteps(f sio.Files, g wstate.Git) ([]msg.Step, []Use, []msg.Finding) 
 		for _, u := range r.Uses() {
 			uses = append(uses, u.Use)
 		}
-		return withRequests(r.Steps(), f), uses, nil
+		return r.Steps(), uses, nil
 	}
 	m, fs := Load(project)
 	if hasError(fs) {
 		return nil, nil, fs
 	}
 	r, _ := Resolve(m, project)
-	return withRequests(r.Steps(), f), m.Uses(), nil
-}
-
-// withRequests puts the ID of each open change request at the step that it enters (F37.b). A request that enters at a step
-// the process does not have stands nowhere: se change says so.
-func withRequests(steps []msg.Step, f sio.Files) []msg.Step {
-	for _, r := range wstate.OpenRequests(f) {
-		i := slices.IndexFunc(steps, func(s msg.Step) bool { return s.ID == r.Enters || slices.Contains(s.RenamedFrom, r.Enters) })
-		if i >= 0 {
-			steps[i].Changes = append(steps[i].Changes, r.ID)
-		}
-	}
-	return steps
+	return r.Steps(), m.Uses(), nil
 }
 
 // ProjectGuidance gives the process of the project whose files and history f and g reach, with the installed notes that the tags of its

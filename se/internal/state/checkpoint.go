@@ -37,7 +37,6 @@ func CommitStep(x sio.IO, stepID string, with ...Ending) cli.Answer {
 	if len(with) > 0 {
 		end = with[0]
 	}
-	late := end.Late
 	changed, err := changes(x.VCS)
 	if err != nil {
 		return cli.Refuse(errid.VcNoRepository, err.Error(), "run se "+stepID+" in a Git repository")
@@ -97,35 +96,16 @@ func CommitStep(x sio.IO, stepID string, with ...Ending) cli.Answer {
 		return cli.Fail(errid.StateRead, "cannot read the files of step "+step.ID+" ("+err.Error()+")", "run se "+step.ID+" again")
 	}
 	ts = append(ts, ran...)
-	for _, l := range late {
-		if l.Size != SizeTools {
-			ts = append(ts, sio.Trailer{Key: wstate.TrailerReview, Value: l.Says()})
-		}
-	}
 	id, err := x.VCS.Commit("step "+step.ID, ts, changed)
 	if err != nil {
 		undo()
 		return cli.Fail(errid.VcGit, "checkpoint commit failed ("+err.Error()+")", "run se "+step.ID+" again")
 	}
-	var stands []string
-	for _, l := range late {
-		if l.Size != SizeTools {
-			if wstate.HasFlow(x.Files) { // after names no step of SE there
-				stands = append(stands, l.Gate.ID+": "+l.Says())
-			}
-			continue
-		}
-		line, a := l.Carry(x, model)
-		if a != nil {
-			return *a
-		}
-		stands = append(stands, line)
-	}
 	n := fmt.Sprintf("%d files", len(changed))
 	if len(changed) == 1 {
 		n = "1 file"
 	}
-	done := cli.Result(strings.Join(append([]string{fmt.Sprintf("committed %.6s: step %s (%s)", id, step.ID, n) + notMine(model, left)}, append(stands, after(x)...)...), "\n"))
+	done := cli.Result(strings.Join(append([]string{fmt.Sprintf("committed %.6s: step %s (%s)", id, step.ID, n) + notMine(model, left)}, after(x)...), "\n"))
 	if _, maybe, err := dropped(x, model, step); err == nil && len(maybe) > 0 { // the end stands: only a reader can say whether it belongs to it
 		done = done.Warn(strings.Join(maybe, "; "), "take it out where it belongs to what went; leave it where it is another thing, or says why it went")
 	}
@@ -398,8 +378,10 @@ const NameDefault = "name a branch that is here with git config init.defaultBran
 // The fix is the first half of the remedy.
 func OnDefault(g sio.VersionControl) (cause, fix string, ok bool) {
 	const work = "switch to a work branch (git checkout -b <name>)"
-	if _, err := g.Head("HEAD"); err != nil {
+	if _, err := g.Head("HEAD"); errors.Is(err, sio.ErrNotFound) || vcs.None(err) {
 		return "", "", false // no commit yet, or no repository
+	} else if err != nil {
+		return "Git does not say what is checked out (" + vcs.Line(err) + ")", "make git status work", true
 	}
 	cur, err := g.Branch()
 	if err != nil {
@@ -413,7 +395,7 @@ func OnDefault(g sio.VersionControl) (cause, fix string, ok bool) {
 		return "", "", false // no remote: nobody else works on it, so the default branch is the work branch
 	case cur == def:
 		by, to := "se push", work
-		if Flow(g) {
+		if flow, _ := Flow(g); flow { // the words of the refusal alone
 			by, to = "the merge of the flow", ToCard
 		}
 		return def + " is the default branch; only " + by + " writes it", to, true
@@ -432,8 +414,7 @@ const GateNotes = "docs/gates/"
 func elementOnly(model []Step, p string) bool {
 	if p != "AGENTS.md" && p != ".gitignore" && p != ".se/corrections.yaml" && p != manifestPath && !strings.HasPrefix(p, "docs/decisions/") &&
 		!strings.HasPrefix(p, GateNotes) && // the notes of a gate, and what the person decided
-		!strings.HasPrefix(p, ".se/frozen/") && // the template versions of the documents (PS2.3)
-		!strings.HasPrefix(p, wstate.ChangesDir+"/") { // the change records of se change add (C34)
+		!strings.HasPrefix(p, ".se/frozen/") { // the template versions of the documents (PS2.3)
 		return false
 	}
 	return !slices.ContainsFunc(model, func(s Step) bool { return s.owned(p) })

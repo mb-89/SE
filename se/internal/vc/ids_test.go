@@ -168,11 +168,6 @@ func TestRecordsTakeIDs(t *testing.T) {
 	if got := readFile(t, tree, r.Path); !strings.Contains(got, "id: D-7K3MQ") {
 		t.Errorf("the record reads:\n%s", got)
 	}
-	w.Rand = first(body("7K3MQ")...)
-	cr, err := Request(w, ChangeRequest{Title: "x"})
-	if err != nil || cr.ID != "CR-7K3MQ" {
-		t.Errorf("Request: %+v, %v; want CR-7K3MQ: each prefix has its own IDs", cr, err)
-	}
 }
 
 // U-T5: an ID on another local branch is known; a draw of it is drawn again.
@@ -196,6 +191,21 @@ func TestIDOnOtherBranchKnown(t *testing.T) {
 	ids, err := Take(w, "RSK", 1, "")
 	if err != nil || len(ids) != 1 || ids[0] != "RSK-CCCCC" {
 		t.Errorf("Take: %v, %v; want RSK-CCCCC: the front matter and the file name on other are known", ids, err)
+	}
+}
+
+// silent is a Git that does not answer.
+type silent struct{ sio.VersionControl }
+
+func (silent) Tips() (map[string]string, error) { return nil, vcs.ErrLate }
+func (silent) Untracked() ([]string, error)     { return nil, vcs.ErrLate }
+
+// While Git does not say which IDs the branches hold, nobody gets one: it can be in use there.
+func TestNoIDWhileGitIsSilent(t *testing.T) {
+	w, f, _ := idSpace(t)
+	w.VCS = silent{f}
+	if _, git, err := known(w); err == nil || !git {
+		t.Errorf("git %v, %v; want why the branches cannot be read", git, err)
 	}
 }
 

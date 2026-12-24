@@ -1,13 +1,10 @@
-// Command write writes the page of the contracts, ch6/i2/contracts.md, and the table of the contract test cases (AT1.4),
-// se/tests/contracts/cases.yaml, from the contracts that SE runs. Run it in se/: go run ./tests/contracts/write. It keeps
-// each written case whose text is the same, puts a changed case back to pending, and removes the cases that are gone
-// (AT1.2's rules). It ends with 1 on a new error of the contracts. With -view it writes only the concrete view of the
-// contracts, to standard output.
+// Command write checks the contracts that SE runs. It takes the errors that are gone out of the list of the known ones, and ends with 1
+// on a new one. With the name of a file it writes the page of the contracts into it: go run ./tests/contracts/write contracts.md.
+// Run it in se/.
 package main
 
 import (
 	"errors"
-	"flag"
 	"fmt"
 	"os"
 	"slices"
@@ -20,25 +17,16 @@ import (
 )
 
 func main() {
-	view := flag.Bool("view", false, "write the concrete view of the contracts as JSON to standard output, and no file")
-	flag.Parse()
 	disk := files.Real{Root: ".."} // the repository, from se/
-	if err := run(disk, *view); err != nil {
+	if err := run(disk, strings.Join(os.Args[1:], " ")); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 }
 
-func run(disk files.Real, view bool) error {
+func run(disk files.Real, page string) error {
 	s, err := contracts.Load(disk)
 	if err != nil {
-		return err
-	}
-	if view {
-		b, err := contracts.View(s)
-		if err == nil {
-			_, err = os.Stdout.Write(b)
-		}
 		return err
 	}
 	read := func(p string) ([]byte, error) {
@@ -48,23 +36,11 @@ func run(disk files.Real, view bool) error {
 		}
 		return b, err
 	}
-	old, err := read(contracts.TablePath)
-	if err != nil {
-		return err
-	}
 	list, err := read(contracts.KnownPath)
 	if err != nil {
 		return err
 	}
 	cs := contracts.Generate(s)
-	table, err := contracts.Table(cs, old)
-	if err != nil && len(old) > 0 { // a join of two branches keeps the lines of both, and no table reads that
-		fmt.Printf("%s: written from nothing, for it cannot be read: %v\n", contracts.TablePath, err)
-		table, err = contracts.Table(cs, nil)
-	}
-	if err != nil {
-		return err
-	}
 	faults, known := contracts.Check(s), contracts.Known(list)
 	fresh, gone := contracts.Sort(faults, known)
 	if len(gone) > 0 {
@@ -79,11 +55,10 @@ func run(disk files.Real, view bool) error {
 		}
 		fmt.Printf("%s: %d errors are gone and left the list\n", contracts.KnownPath, len(gone))
 	}
-	if err := disk.Write(contracts.TablePath, table, ""); err != nil {
-		return err
-	}
-	if err := disk.Write(contracts.ContractsMD, []byte(contracts.Page(s, cs, faults, known)), ""); err != nil {
-		return err
+	if page != "" {
+		if err := os.WriteFile(page, []byte(contracts.Page(s, cs, faults, known)), 0o644); err != nil {
+			return err
+		}
 	}
 	n := 0
 	for _, c := range cs {
@@ -91,7 +66,7 @@ func run(disk files.Real, view bool) error {
 			n++
 		}
 	}
-	fmt.Printf("%s and %s: %d contract cases\n", contracts.ContractsMD, contracts.TablePath, n)
+	fmt.Printf("%d contract cases\n", n)
 	told, broken, err := released(vcs.At(disk.Root), s)
 	if err != nil {
 		return err

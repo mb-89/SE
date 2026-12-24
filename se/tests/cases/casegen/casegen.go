@@ -3,15 +3,18 @@
 // test of ch6/i2/integration.yaml gives one. A new case is pending: its run is the call "pending", which no element
 // registers, so the runner sees it red for the right reason ("not implemented") until the package that turns it
 // green writes its setup, run and want. A written case is kept while its text stays the same; a changed line puts
-// it back to pending, and a line that is gone removes it.
+// it back to pending, and a line that is gone removes it. The tables on disk hold the written cases only: the pending
+// ones are made from their lines at each run (Tables), so no copy of them is kept.
 //
-//	go run ./tests/cases/casegen/write    writes the tables in se/tests/cases/i2 (run it in se/)
+//	go run ./tests/cases/casegen/write          writes the tables in se/tests/cases/i2 (run it in se/)
+//	go run ./tests/cases/casegen/write IT1      prints the pending case IT1, to write it into its table
 package casegen
 
 import (
 	"bytes"
 	"errors"
 	"fmt"
+	"path"
 	"regexp"
 	"slices"
 	"sort"
@@ -49,7 +52,7 @@ var (
 	reFence   = regexp.MustCompile("(?ms)^```(\\S*)\n(.*?)^```")
 )
 
-// Story reads the lines of one story file, with the rules of ch6/i2/usage61.py, which it replaces. name is the file
+// Story reads the lines of one story file. name is the file
 // name without ".md". Each row of the story's table has one usage under "## Usage", with the row's "You do" text as
 // its heading; a row where SE does nothing needs none. A usage with a fenced block gives one line per "# expect:"
 // line, a usage with no block (prose) one line. A story with "backlogged:" in its front matter gives none.
@@ -271,13 +274,75 @@ func Merge(lines []Line, old []byte) ([]byte, Report, error) {
 			rep.Pending = append(rep.Pending, l.ID)
 		}
 	}
+	b, err := encode(out)
+	return b, rep, err
+}
+
+// Written gives a table without its pending cases, as it stands on disk; nil when it has no written case.
+func Written(table []byte) ([]byte, error) {
+	var all []yaml.Node
+	if err := yaml.Unmarshal(table, &all); err != nil {
+		return nil, err
+	}
+	var cs []*yaml.Node
+	for i := range all {
+		if !IsPending(&all[i]) {
+			cs = append(cs, &all[i])
+		}
+	}
+	if len(cs) == 0 {
+		return nil, nil
+	}
+	return encode(cs)
+}
+
+// encode gives the text of a table.
+func encode(cs []*yaml.Node) ([]byte, error) {
 	var b bytes.Buffer
 	e := yaml.NewEncoder(&b)
 	e.SetIndent(2)
-	if err := errors.Join(e.Encode(out), e.Close()); err != nil {
-		return nil, Report{}, err
+	err := errors.Join(e.Encode(cs), e.Close())
+	return b.Bytes(), err
+}
+
+// OnDisk gives the tables as they stand on disk, from Tables' answer: without the pending cases. A table with no
+// written case is gone.
+func OnDisk(tables map[string][]byte, gone []string) (map[string][]byte, []string, error) {
+	out := map[string][]byte{}
+	for p, b := range tables {
+		w, err := Written(b)
+		switch {
+		case err != nil:
+			return nil, nil, fmt.Errorf("%s: %w", p, err)
+		case w == nil:
+			gone = append(gone, p)
+		default:
+			out[p] = w
+		}
 	}
-	return b.Bytes(), rep, nil
+	return out, gone, nil
+}
+
+// All reads the tables with every case, the pending ones too: a Reader of the folder TablesDir for the runner.
+type All map[string][]byte
+
+// List gives the names of the tables.
+func (a All) List(string) ([]string, error) {
+	var ns []string
+	for p := range a {
+		ns = append(ns, path.Base(p))
+	}
+	sort.Strings(ns)
+	return ns, nil
+}
+
+// Read gives the table of the name.
+func (a All) Read(p string) ([]byte, error) {
+	b, ok := a[TablesDir+"/"+path.Base(p)]
+	if !ok {
+		return nil, fmt.Errorf("%s: %w", p, sio.ErrNotFound)
+	}
+	return b, nil
 }
 
 // Reader reads the sources and the tables; files.Real fits it.

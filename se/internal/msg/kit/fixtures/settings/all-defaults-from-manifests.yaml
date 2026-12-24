@@ -73,6 +73,12 @@
   v: 1
   value: 1024
 - by: se
+  key: process.large-files
+  source: default
+  type: settings
+  v: 1
+  value: ""
+- by: se
   key: process.size
   source: default
   type: settings
@@ -727,36 +733,6 @@
   v: 1
   value: error
 - by: se
-  key: rule.itm-011.level
-  source: default
-  type: settings
-  v: 1
-  value: error
-- by: se
-  key: rule.itm-012.level
-  source: default
-  type: settings
-  v: 1
-  value: error
-- by: se
-  key: rule.itm-013.level
-  source: default
-  type: settings
-  v: 1
-  value: error
-- by: se
-  key: rule.itm-014.level
-  source: default
-  type: settings
-  v: 1
-  value: error
-- by: se
-  key: rule.itm-015.level
-  source: default
-  type: settings
-  v: 1
-  value: error
-- by: se
   key: rule.itm-025.level
   source: default
   type: settings
@@ -881,7 +857,7 @@
   source: default
   type: settings
   v: 1
-  value: warning
+  value: block
 - by: se
   key: rule.prc-025.level
   source: default
@@ -960,6 +936,12 @@
   type: settings
   v: 1
   value: block
+- by: se
+  key: rule.prc-038.level
+  source: default
+  type: settings
+  v: 1
+  value: warning
 - by: se
   key: rule.tlf-001.level
   source: default

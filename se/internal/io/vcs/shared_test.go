@@ -357,6 +357,14 @@ func TestWhatIsKnownStartsNoGit(t *testing.T) {
 	if err := r.FastForward("dev", apart); err == nil || !strings.Contains(err.Error(), "not a fast-forward") {
 		t.Errorf("a commit that does not go on from the branch: %v", err)
 	}
+	if _, err := r.Meet("dev", apart); !errors.Is(err, sio.ErrNotFound) {
+		t.Errorf("two histories: %v", err)
+	}
+	for _, a := range r.facts().told { // a git that another program ends can say the same
+		if strings.HasPrefix(a.asked, "merge-base") && a.said == "" {
+			t.Errorf("it is kept that two commits share no history: %q", a.asked)
+		}
+	}
 }
 
 // What Files gave of a part of a tree starts no git again, also that it is not there, until the ref names another commit.

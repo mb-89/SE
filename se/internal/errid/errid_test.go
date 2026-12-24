@@ -85,7 +85,7 @@ func register(t *testing.T) []registered {
 func source(es []registered) ([]byte, error) {
 	var b bytes.Buffer
 	b.WriteString("// Code generated from the errors: lists of the module manifests by se test --update se/internal/errid. DO NOT EDIT.\n\n" +
-		"package errid\n\nconst (\n")
+		"package errid\n\n// Each constant is the ID of an entry. What it means stands beside this ID in the module.yaml that registers it; se help <ID> shows it.\n\n")
 	slices.SortFunc(es, func(a, b registered) int { return strings.Compare(Name(a.Name), Name(b.Name)) })
 	ids := map[string]registered{}
 	for i, e := range es {
@@ -96,9 +96,8 @@ func source(es []registered) ([]byte, error) {
 		if i > 0 && Name(es[i-1].Name) == Name(e.Name) {
 			return nil, fmt.Errorf("%s and %s name an error %s: a name is that of one constant", es[i-1].in, e.in, e.Name)
 		}
-		fmt.Fprintf(&b, "\t// %s: %s\n\t%[1]s known = %[3]q\n", Name(e.Name), strings.Join(strings.Fields(e.Description), " "), e.ID)
+		fmt.Fprintf(&b, "const %s known = %q\n", Name(e.Name), e.ID)
 	}
-	b.WriteString(")\n")
 	slices.SortFunc(es, func(a, b registered) int { return strings.Compare(a.ID, b.ID) })
 	for _, part := range []struct {
 		name, says string
@@ -221,13 +220,13 @@ func TestANumberThatTwoBranchesTook(t *testing.T) {
 
 // TestTheConstantsAreCurrent can fail: a new entry changes the file, and one ID or one name for two entries is refused.
 func TestTheRegister(t *testing.T) {
-	es := []registered{{ID: "chk-002", Name: "land.nothing", Description: "Nothing\n is new.", Level: "error", Fixed: "no", in: "a"},
-		{ID: "hub-001", Name: "hub.key-gone", Description: "No key.", Level: "warning", in: "b"}}
+	es := []registered{{ID: "chk-002", Name: "land.nothing", Level: "error", Fixed: "no", in: "a"},
+		{ID: "hub-001", Name: "hub.key-gone", Level: "warning", in: "b"}}
 	b, err := source(es)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"// LandNothing: Nothing is new.\n\tLandNothing known = \"chk-002\"", "HubKeyGone",
+	for _, want := range []string{"const LandNothing known = \"chk-002\"\n", "HubKeyGone",
 		`{ID: LandNothing, Name: "land.nothing", Level: "error", Fixed: "no"},`} {
 		if !strings.Contains(string(b), want) {
 			t.Errorf("no %q in\n%s", want, b)

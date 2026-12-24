@@ -7,6 +7,8 @@ import (
 
 	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/io/programs"
+	"se/internal/io/vcs"
 	"se/internal/testkit/faults"
 )
 
@@ -15,7 +17,7 @@ import (
 func TestNoFalseGreenWithAFault(t *testing.T) {
 	const failed = "b/b_test.go::TestB: fail"
 	for _, args := range [][]string{nil, {"--all"}, {"b"}} {
-		faults.Command(t, func() (sio.IO, func(cli.Answer) error) {
+		world := func() (sio.IO, func(cli.Answer) error) {
 			x, tree, p, _ := goWorld(t)
 			var runs []string
 			fail := map[string]bool{}
@@ -31,14 +33,41 @@ func TestNoFalseGreenWithAFault(t *testing.T) {
 				}
 				return nil
 			}
-		}, func(x sio.IO) cli.Answer {
+		}
+		run := func(x sio.IO) cli.Answer {
 			a := Test(x, args, nil)
 			if a.Kind == cli.Done && !strings.Contains(a.Result, failed) && !strings.Contains(warned(a), faults.Err.Error()) {
 				t.Errorf("se test %v: no failed test and no fault: %+v", args, a)
 			}
 			return a
+		}
+		faults.Command(t, world, run)
+		faults.Lasting(t, func(d *faults.Doors) {
+			x, _ := world()
+			run(d.Wrap(x))
 		})
 	}
+}
+
+// A new file lies in a folder that a test walks, and the test fails now. No build names that test, so SE has to look for it: whatever
+// fails, the answer names the test or the fault.
+func TestNoFaultHidesATestThatWalks(t *testing.T) {
+	faults.Lasting(t, func(d *faults.Doors) {
+		x, tree, p, _ := goWorld(t)
+		_ = tree.Seed("a/walk_test.go", []byte("package a\n\nimport \"testing\"\n\nfunc TestWalk(t *testing.T) { filepath.WalkDir(\"../data\", look) }\n"))
+		_ = tree.Seed("data/old.yaml", []byte("a: 1\n"))
+		if _, err := x.VCS.(*vcs.Fake).CommitAll("walk", false); err != nil {
+			t.Fatal(err)
+		}
+		var runs []string
+		p.Teach(programs.Line("go", goListArgs()), sio.Result{Stdout: strings.Replace(goList, `"a_test.go"`, `"a_test.go", "walk_test.go"`, 1)})
+		p.TeachProgram("go", goPasses(&runs, map[string]bool{"m/a.TestWalk": true}))
+		_ = tree.Seed("data/new.yaml", []byte("b: 1\n"))
+		a := Test(d.Wrap(x), nil, nil)
+		if a.Kind == cli.Done && !strings.Contains(a.Result, "a/walk_test.go::TestWalk: fail") && !strings.Contains(warned(a), faults.Err.Error()) {
+			t.Errorf("%s fails, and the answer names no failed test and no fault: %+v", d.Last, a)
+		}
+	})
 }
 
 func warned(a cli.Answer) string {

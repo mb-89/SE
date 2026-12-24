@@ -1,7 +1,6 @@
 // Package data is the Pages module's way to make a page (PG1.2, DEC-U54, DEC-U90). A page of SE is a file, made by
 // pages/snapshot: SE serves no page and opens no browser, and pages/open only gives the link of the cockpit. All pages
-// share one snapshot mechanism; each page gives the rule of what its snapshot holds. The comments of a returned snapshot
-// come back as private notes (ReadBack, DEC-U64).
+// share one snapshot mechanism; each page gives the rule of what its snapshot holds.
 package data
 
 import (

@@ -2,6 +2,7 @@ package testsel
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 	"path"
 	"regexp"
@@ -144,7 +145,10 @@ func lostFiles(els []Element, files []string) []string {
 // the test of an integration test passes on it. run is what the tests of the push gave, and own says that the test command of the project
 // passed. It gives nothing for a project that lists no elements, or for a push that is no green point.
 func GreenPoint(x sio.IO, run Outcome, changed []string, own bool) (found []checks.Finding, notes []cli.Note, err error) {
-	steps, _ := state.Model(x.Files, x.VCS) // none when the model cannot be read: that has a finding of its own
+	steps, err := state.Model(x.Files, x.VCS)
+	if err != nil {
+		return nil, nil, err
+	}
 	at, arch := holdWith(steps, "Files", "Uses")
 	_, tests := holdWith(steps, "Test", "Needs")
 	if arch.Items == nil || tests.Items == nil {
@@ -258,11 +262,11 @@ func testID(v string) string {
 	return ""
 }
 
-// there says whether the file of the test id is there.
+// there says whether the file of the test id is there, also when it does not read.
 func there(x sio.IO, id string) bool {
 	file, _, _ := strings.Cut(id, "::")
 	_, err := x.Files.Read(file)
-	return err == nil
+	return !errors.Is(err, sio.ErrNotFound)
 }
 
 // paths gives the files and folders of the tree that a value names. "./" is the whole tree.
@@ -319,7 +323,11 @@ func goUses(x sio.IO, listed []listing, files []string) ([]Use, error) {
 		return nil, nil
 	}
 	if len(listed) == 0 {
-		for _, m := range goModules(x, nil) {
+		mods, err := goModules(x, nil)
+		if err != nil {
+			return nil, err
+		}
+		for _, m := range mods {
 			plain, _, dirs, err := goPackages(x, m)
 			if err != nil {
 				return nil, err

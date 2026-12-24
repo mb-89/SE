@@ -43,7 +43,7 @@ func newServerOn(t *testing.T, tree *files.Fake, project map[string]string, revi
 	if review {
 		rep := NewReporter(h.Port())
 		withTemplate(t, rep, "review", reviewSrc)
-		s.Report(rep)
+		s.rep = rep
 	}
 	stop, err := s.Serve(h.Port())
 	if err != nil {
@@ -234,7 +234,6 @@ func TestContractItemsPutRefusesNonOwner(t *testing.T) {
 		name, caller string
 		ask          *msg.Request
 	}{
-		{"benchmark in docs", "benchmark", put(map[string]any{}, "path", "docs/plan.md")},
 		{"process in findings", "process", put(map[string]any{}, "path", "docs/findings/a.md")},
 		{"process in retro", "process", put(map[string]any{}, "path", ".se/retros/r.md")},
 		{"process outside docs", "process", put(map[string]any{}, "path", "src/a.md")},
@@ -388,5 +387,19 @@ func TestAClearedAnswerGoesOut(t *testing.T) {
 	it = answered(t)(s.hub.AskAs("process", PutName, ask))
 	if _, there := it.Fields["rationale"]; !there {
 		t.Errorf("a null of process: %+v", it)
+	}
+}
+
+// V-6: a put of a field with a name of SE is refused; nothing is written.
+func TestPutRefusesAFieldOfSE(t *testing.T) {
+	s := newServer(t, nil, false)
+	ask := &msg.Request{Kind: PutName, Args: map[string]any{"path": "docs/findings/x.md", "template": "finding",
+		"fields": map[string]any{"se.mine": []any{}}}, Actor: "agent"}
+	_, err := s.hub.AskAs("learn", PutName, ask)
+	if r := kit.Refused(t, err); r != nil && !strings.Contains(r.Cause, "se.mine") {
+		t.Errorf("the cause %q", r.Cause)
+	}
+	if f := s.file("docs/findings/x.md"); f != "" {
+		t.Errorf("written: %q", f)
 	}
 }

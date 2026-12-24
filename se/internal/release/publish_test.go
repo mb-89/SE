@@ -30,6 +30,9 @@ func TestPublishChecksFirst(t *testing.T) {
 		`the version "dev"`:                func(r *Release) { r.Version = "dev" },
 		`the name ""`:                      func(r *Release) { r.Artifacts[""] = nil },
 		`the name "../x"`:                  func(r *Release) { r.Pages["../x"] = nil },
+		`the name "/x"`:                    func(r *Release) { r.Dev["/x"] = nil },
+		`the name ".."`:                    func(r *Release) { r.Pages[".."] = nil },
+		`the name "a//b"`:                  func(r *Release) { r.Pages["a//b"] = nil },
 		"the name Notes.md":                func(r *Release) { r.Artifacts["Notes.md"] = nil },
 		"the release has no pages":         func(r *Release) { r.Pages = nil },
 		"the version in work has no pages": func(r *Release) { r.Dev = nil },
@@ -43,7 +46,8 @@ func TestPublishChecksFirst(t *testing.T) {
 	}
 	r := sample("v0.2.0")
 	r.WithPages, r.Pages, r.Dev = false, nil, nil
-	if err := r.Check(); err != nil {
-		t.Errorf("a project with no pages: %v", err)
+	at := fakeFolder()
+	if err := Publish(&Folder{"../down", at}, r); err != nil || content(t, at) != "artifacts/v0.2.0/notes.md=# v0.2.0 artifacts/v0.2.0/se.zip=zip v0.2.0" {
+		t.Errorf("a project with no pages: %v, the place has %s", err, content(t, at))
 	}
 }

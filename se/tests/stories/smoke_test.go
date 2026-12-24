@@ -23,7 +23,6 @@ func shellSmoke() map[string][]string {
 		"cfg get":                   {"process.size"},
 		"cfg reset":                 {"tests.quiet", "--project"},
 		"cfg set":                   {"tests.quiet", "6", "--project"},
-		"change":                    {"add", "a quieter pump", "--enters", "need"},
 		"check":                     {"--all"},
 		"cockpit":                   {},
 		"doc create":                {"pugh", "docs/pump.md", "--draft", "--instance", pugh},
@@ -43,7 +42,6 @@ func shellSmoke() map[string][]string {
 		"note done":                 {"n-000000000000", "--why", "it is worked in"},
 		"pre-push":                  {},
 		"push":                      {},
-		"raid":                      {"add", "risk", "the pump is late", "--p", "2", "--i", "3"},
 		"requirements":              {"kind: functional"},
 		"retro":                     {},
 		"release":                   {},
@@ -129,7 +127,11 @@ func TestEachCommandAndToolAnswers(t *testing.T) {
 		}
 	}
 
-	for name, text := range map[string]string{"items.json": `[{"id": "R1", "text": "The pump is quiet."}]`, "call.txt": "The pump should be quiet.\n"} {
+	for name, text := range map[string]string{"items.json": `[{"id": "R1", "text": "The pump is quiet."}]`, "call.txt": "The pump should be quiet.\n",
+		"raid/R1.md": "---\nid: R1\ntemplate: se-std/item/raid\ntype: risk\nprobability: 2\nimpact: 3\n---\n\nThe pump is late\n"} {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, name)), 0o755); err != nil {
+			t.Fatal(err)
+		}
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644); err != nil {
 			t.Fatal(err)
 		}

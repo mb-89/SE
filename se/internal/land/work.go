@@ -1,6 +1,7 @@
 package land
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 
@@ -26,7 +27,10 @@ func PushWork(x sio.IO, schema state.Schema, bump string) cli.Answer {
 		return cli.Refuse(errid.VcDefaultNone, vcs.Line(err), "name it with git config init.defaultBranch <branch>, then se push")
 	}
 	work, err := x.VCS.Branch()
-	flow := state.Flow(x.VCS)
+	flow, no := state.Flow(x.VCS)
+	if no != nil {
+		return noFlow(no)
+	}
 	if err != nil || work != main || flow {
 		_ = checks.First(x, checks.SmallTree) // Push refuses while the findings are not known, and names the check
 		a := Push(x, schema, bump)
@@ -43,11 +47,17 @@ func PushWork(x sio.IO, schema state.Schema, bump string) cli.Answer {
 	}
 	head, err := x.VCS.Head("HEAD")
 	if err != nil {
-		return cli.Refuse(errid.LandNothing, "no commit to push", "end a step with se <step>, then se push")
+		return cli.Refuse(errid.LandNothing, "no commit to push ("+vcs.Line(err)+")", "end a step with se <step>, then se push")
 	}
 	far, err := x.VCS.Head(remote + "/" + main)
-	if err == nil && far.ID == head.ID {
+	if err != nil && !errors.Is(err, sio.ErrNotFound) {
+		return cli.Fail(errid.VcGit, "cannot read "+remote+"/"+main+" ("+vcs.Line(err)+")", "se push again")
+	}
+	if far.ID == head.ID {
 		return left(x, cli.Result("nothing to push"), remote, main, done)
+	}
+	if no := unread(x, schema, "se push"); no != nil {
+		return *no
 	}
 	paths, err := x.VCS.Files("HEAD")
 	if err == nil && far.ID != "" {
@@ -89,6 +99,21 @@ func PushWork(x sio.IO, schema state.Schema, bump string) cli.Answer {
 		a = a.Warn(checks.NotCompared(unseen, remote))
 	}
 	return left(x, r.Tell(a), remote, main, done)
+}
+
+// noFlow answers that nobody knows whether se-flow manages the project: then nobody knows which branch a push may write.
+func noFlow(err error) cli.Answer {
+	return cli.Fail(errid.VcGit, "cannot read whether se-flow manages this project ("+vcs.Line(err)+")", "se push again")
+}
+
+// unread refuses an act that counts on the settings in force when one of their files does not read: the defaults would count then, and
+// a rule that the person made an error would be none.
+func unread(x sio.IO, schema state.Schema, again string) *cli.Answer {
+	if err := state.Read(x, schema, x.Harness.Caller(x.Env).Chat).Unread(); err != nil {
+		a := cli.Refuse(errid.SettingsFileUnreadable, "cannot read the settings ("+err.Error()+")", "fix the file that the line names, then "+again)
+		return &a
+	}
+	return nil
 }
 
 // done says that a push is the whole push.

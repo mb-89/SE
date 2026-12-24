@@ -367,3 +367,12 @@ func TestTheArchiveIsNotIgnored(t *testing.T) {
 		}
 	}
 }
+
+func text(t *testing.T, fs *files.Fake, p string) string {
+	t.Helper()
+	b, err := fs.Read(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}

@@ -46,7 +46,7 @@ func note(t *testing.T, h *hubkit.Hub, op string) (*msg.Note, error) {
 	return a[0].(*msg.Note), nil
 }
 
-// N-1, contract test 1: notes/local answers example "a session without artifact tools": id n-1; the answer meets
+// N-1, contract test 1: notes/local answers example "a note is kept": id n-1; the answer meets
 // guarantee and the kit; the element makes no call.
 func TestContractNotesAnswersTheExample(t *testing.T) {
 	h := notesOn(t, newBucket(t))
