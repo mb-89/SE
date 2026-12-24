@@ -1,6 +1,7 @@
 package lsp
 
 import (
+	"cmp"
 	"strings"
 
 	sio "se/internal/io"
@@ -48,13 +49,7 @@ func diagnosticOf(f msg.Finding, lines []string) diagnostic {
 
 // severity gives the severity of the protocol: 1 is an error, 2 a warning, 3 an information.
 func severity(s string) int {
-	switch s {
-	case "critical", "error":
-		return 1
-	case "warning":
-		return 2
-	}
-	return 3
+	return cmp.Or(map[string]int{"critical": 1, "error": 1, "warning": 2}[s], 3)
 }
 
 // slashed gives a path with slashes, without one at its end.

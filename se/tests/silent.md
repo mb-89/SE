@@ -52,13 +52,14 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `items/part/index.go Start: c.list` | the index is of the last commit | The index is right on the old base too. The next start reads some more files. |
 | `items/part/item.go put: s.rep.Index` | nothing wrong | The search has its answer. Only the findings of the items wait for the next change. |
 | `items/part/item.go merge: setKey` | nothing wrong | The value is a text that SE wrote, and each such text is YAML. |
+| `items/part/keep.go open: k.o.Source` | nothing is watched | It is tried again after a wait, and each ask reads the disk meanwhile. |
 | `items/part/keep.go open: src.Close` | nothing wrong | It ends a watch. |
 | `items/part/query.go Query: run.Match` | the item does not match | The query was read before, and each item has the same fields. |
 | `items/part/watch.go Fresh: src.Mark` | the index knows each change | The index reads the disk then, or tells it with the next change. |
 | `items/part/watch.go Watch: o.Reporter.Index` | the index knows each change | The index reads the disk then, or tells it with the next change. |
 | `items/part/watch.go flush: tree.Read` | the index knows each change | The index reads the disk then, or tells it with the next change. |
-| `items/part/watch.go opened: open` | nothing is watched | It is tried again after a wait, and each ask reads the disk meanwhile. |
 | `items/part/watch.go run: src.Close, 2 times` | nothing wrong | It ends a watch. |
+| `items/part/watch.go run: w.o.Source` | nothing is watched | It is tried again after a wait, and each ask reads the disk meanwhile. |
 | `land/byhand.go Beyond: g.DefaultBranch` | se push can do it | It is the strict side: the push by hand is refused. |
 | `land/byhand.go Beyond: g.Remotes` | se push can do it | It is the strict side: the push by hand is refused. |
 | `land/confirm.go repoOf: x.VCS.Remotes` | the project is not on GitHub | The release asks the person in a terminal then. |

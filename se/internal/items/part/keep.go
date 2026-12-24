@@ -100,7 +100,7 @@ func (k *keeper) start() *run {
 func (k *keeper) open(r *run) (err error) {
 	var src sio.Watcher
 	if k.o.Source != nil {
-		src = opened(k.o.Source) // when it does not open, the watcher tries again
+		src, _ = k.o.Source() // nil when it does not open: the watcher tries again
 	}
 	defer func() {
 		if err != nil && src != nil {

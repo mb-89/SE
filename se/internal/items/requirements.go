@@ -98,16 +98,11 @@ func pageKind(name string) string {
 }
 
 // restsOn gives the IDs that a text of a serves line names: each part between commas, and each ID in it.
-func restsOn(s string) []string {
-	var out []string
+func restsOn(s string) (out []string) {
 	for _, f := range strings.FieldsFunc(s, func(r rune) bool { return strings.ContainsRune(",;[]", r) }) {
 		if f = strings.Trim(f, " \t\"'`*_."); f != "" {
 			out = append(out, f)
-			for _, id := range anID.FindAllString(f, -1) {
-				if id != f {
-					out = append(out, id)
-				}
-			}
+			out = append(out, slices.DeleteFunc(anID.FindAllString(f, -1), func(id string) bool { return id == f })...)
 		}
 	}
 	return out

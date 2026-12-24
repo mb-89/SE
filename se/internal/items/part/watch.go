@@ -182,7 +182,7 @@ func (w *Watcher) run() {
 			return
 		case <-w.o.Clock.After(openWait):
 		}
-		src = opened(w.o.Source)
+		src, _ = w.o.Source() // nil when it does not open: the next minute tries again
 		w.use(src)
 		if b := w.flush(nil, true, false); w.o.OnBurst != nil {
 			w.o.OnBurst(b)
@@ -198,14 +198,6 @@ func (w *Watcher) stopped() bool {
 	default:
 		return false
 	}
-}
-
-// opened gives the watcher door that open opens; nil when it does not open.
-func opened(open func() (sio.Watcher, error)) sio.Watcher {
-	if src, err := open(); err == nil {
-		return src
-	}
-	return nil
 }
 
 // use makes src the watcher door in use.
