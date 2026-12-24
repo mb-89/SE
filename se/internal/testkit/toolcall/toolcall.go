@@ -16,6 +16,7 @@ import (
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/harness"
 	"se/internal/items"
 	selog "se/internal/log"
 	"se/internal/msg"
@@ -121,8 +122,13 @@ func (s *SE) Hook(t testing.TB, x sio.IO, event string) (code int, out, errs str
 	}
 	defer stop()
 	missed := func() { t.Errorf("the sentinel gave no verdict on %s", event) }
-	code, out, errs = bridgehead.RunAt([]byte(event), x.Env, bridgehead.Place{Hub: bus{b}, Files: x.Files, InRepo: func() bool { return state.InRepo(x.VCS) },
-		Foreign: sentinelpart.Foreign(x), Mark: items.Mark, Missed: missed})
+	ad := harness.Real{}
+	ev, err := ad.Event([]byte(event))
+	if err != nil { // no event SE reads: it passes (C29)
+		return 0, "", "", log
+	}
+	code, out, errs = ad.Answer(bridgehead.Answer(ev, x.Env, bridgehead.Place{Hub: bus{b}, Files: x.Files, InRepo: func() bool { return state.InRepo(x.VCS) },
+		Foreign: sentinelpart.Foreign(x), Mark: items.Mark, Missed: missed}))
 	return code, out, errs, log
 }
 
