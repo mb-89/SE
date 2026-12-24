@@ -1,0 +1,13 @@
+title: "\nBrake test, <wet> \"road\" & rain\r\nsecond line"
+result: passed
+site: test track
+runs: 3
+distance: 38.5
+repeat: false
+people: [Ana Lima, "", "Berg, Tom"]
+levels: [2, 3]
+weather: {sky: rain, temperature: -6}
+town: Rome
+marks: [{grade: 1, note_text: "a </script> in a text"}, {grade: -1}]
+readings: {front-left: 412, "rear/left~": 398}
+step: "1.3"
