@@ -31,6 +31,9 @@ type Rules struct {
 // Prefix starts the name of each shell rule.
 const Prefix = "shell."
 
+// FileRoute is what a refusal says when the manifest of its rule does not load (DEC-U28 rule 1).
+const FileRoute = "write the script to a file in the scratch folder " + sio.ScratchDir + " and run it by its path"
+
 // dialect gives the dialect of a shell tool: "bash", "ps", "old" for a shell with the old argument passing, or ""
 // for a tool that is no shell.
 func dialect(tool string) string {
@@ -375,7 +378,7 @@ func old(v string) bool {
 
 // refuse gives the refusal of a rule with its cause. The manifest of the rule holds its texts.
 func refuse(rule, cause string) *msg.Verdict {
-	v := &msg.Verdict{Cause: cause, Rule: Prefix + rule}
+	v := &msg.Verdict{Cause: cause, Rule: Prefix + rule, Remedy: FileRoute}
 	if rule == CardGuard {
 		v.Rule = rule
 	}
