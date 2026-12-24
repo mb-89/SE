@@ -159,17 +159,16 @@ func (u Unneeded) why() string {
 		verb = "stands under "
 	}
 	var parts []string
-	are := func(ids []string, one, more string) {
-		switch len(ids) {
-		case 0:
-		case 1:
-			parts = append(parts, ids[0]+", "+one)
-		default:
-			parts = append(parts, few(ids)+", "+more)
-		}
+	switch len(u.Gone) {
+	case 0:
+	case 1:
+		parts = append(parts, u.Gone[0]+", which is gone")
+	default:
+		parts = append(parts, few(u.Gone)+", which are gone")
 	}
-	are(u.Gone, "which is gone", "which are gone")
-	are(u.On, "which nothing needs any more", "which nothing needs any more")
+	if len(u.On) > 0 {
+		parts = append(parts, few(u.On)+", which nothing needs any more")
+	}
 	return verb + strings.Join(parts, ", and ")
 }
 
