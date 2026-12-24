@@ -14,6 +14,8 @@ Each of these must say one day that something was not checked.
 | `checks/findings.go Critical: critical` | no critical finding is open | se state shows none. se push and se release read the same set with its error, and stop. |
 | `checks/ripple.go looksFrom: x.Files.Read` | SE never looked here | The looks begin anew at this commit, and an old open look is gone. The file is of this machine alone. |
 | `checks/suspect.go ExitsRed: Get` | tests.exit is off | A job reads exit 0 where the project wants another one. A failed test gives 1 in any case. |
+| `guard/acts.go acts: at.VCS.DefaultBranch` | the branch is not the default one | In a project with no se-flow a push to main passes while nobody can tell the default branch. The hook asks for main and master all the same. |
+| `guard/verdict.go breaks: e.switches` | no rule of a text is at block | The edit goes on while the settings do not read. The finding after the edit tells the break. |
 | `land/tree.go lock: door.TryLock` | no other push runs | Some disks know no lock, and a push must work there. The answer could say that nothing was locked. |
 | `land/tree.go lock: x.Files.Head` | no other push runs | Some disks know no lock, and a push must work there. The answer could say that nothing was locked. |
 | `land/tree.go putBack: local` | every change is back | The note on changes that are missing is left out. |
@@ -50,6 +52,7 @@ Each of these must say one day that something was not checked.
 
 | Place | What a person would believe | Why it stands |
 | --- | --- | --- |
+| `checks/before.go NewIn: x.Files.Read` | the file has no break yet | It is the strict side: each break of the new text counts as new. |
 | `checks/big.go AllowedIn: ls.Get` | the default size counts | The default is the usual one, and se push stops at settings that do not read. |
 | `checks/big.go Stops: Get` | the rule stops the push | It is the strict side. |
 | `checks/big.go filtered: x.Files.Read` | Git keeps the content itself | It is the strict side: a large file is refused. |
@@ -79,6 +82,7 @@ Each of these must say one day that something was not checked.
 | `checks/run.go same: t.x.Files.Read` | nothing wrong | It looks at the past, where another file can have had the ID. |
 | `checks/run.go serves: t.read` | no code serves the use | It is the strict side: the use has a finding. |
 | `checks/traces.go backlogIn: f.Read` | it is a folder | The list of the folder fails then, and that error is told. |
+| `guard/look.go named: shell.Split` | nothing wrong | The line counts as one that can change the file, and the look after the call compares it. |
 | `guard/place.go outside: at.Files.Rel` | the path is outside the project | The question is just that: the error is the answer. |
 | `guard/place.go read: at.Files.Rel` | the path is outside the project | The question is just that: the error is the answer. |
 | `guard/send.go pushes: g.DefaultBranch` | Git names no default branch | The first remote counts then, and its own error stops the push. |
@@ -137,6 +141,7 @@ Each of these must say one day that something was not checked.
 | `state/config.go Start: ReadUnderWay` | nothing wrong | The start of a session never fails for its report. se state says the same with the error. |
 | `state/config.go Start: learn.Log` | nothing wrong | The start of a session never fails for its report. se state says the same with the error. |
 | `state/form.go ToForm: wstate.Documents` | the step has a document | Only a hint rests on it. |
+| `state/githooks.go SetHooks: x.VCS.DefaultBranch` | main is the default branch | The hooks look at main and master in any case. |
 | `state/handover.go Handover: x.VCS.Head` | there is no commit | The handover names the commit only for the reader. |
 | `state/handover.go tellShown: keep.Replace` | nothing wrong | The handover is shown once more. |
 | `state/mode.go Flow: g.DefaultBranch` | nothing wrong | HEAD answers alone then. se push refuses without a default branch. |

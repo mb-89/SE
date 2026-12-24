@@ -82,6 +82,11 @@ func main() {
 		}
 	} else {
 		_ = run(os.Stdin, os.Stdout)
+		if code == app.NoVerdict && !hub.Off(env) && app.IsGitHook(os.Args[1:]) { // this process judges the act of Git by itself, with no hub
+			env[hub.OffEnv] = "1"
+			x = modules(dir, env, &opened, hub.NewStatic(clock.Real{}), mem, time.Time{})
+			_ = run(strings.NewReader(""), os.Stdout)
+		}
 	}
 	mem.End()
 	for _, g := range opened {
@@ -216,6 +221,7 @@ func seHub(env map[string]string, top string, static *hub.Static, mem *files.Mem
 			if err == nil { // no daemon: this process runs the daemon's parts of one workspace itself (PS1.5)
 				startSettings(disk(mem, env, top), b, clock.Real{})
 				processpart.Steps(disk(mem, env, top), gitOf(mem, top), b)
+				processpart.Guard(mem, env, top, b, nil)
 				_, _ = hub.ServeServices(b, releases.This(), nil)
 				startVCRead(gitOf(mem, top), mem, env, top, b, vc.NewIDs())
 				for _, a := range append(app.Answerers(), pagesAnswers(), helpAnswers()) {

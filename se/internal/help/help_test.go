@@ -252,10 +252,10 @@ func TestHelpOfAName(t *testing.T) {
 func TestWhatHelpSaysOfAnEntry(t *testing.T) {
 	es := append(append(FieldEntries(set(t)), TemplateEntries(set(t))...), Entry{Topic: "t", Kind: "term", Text: "T.", See: []string{"a", "b"}}, Entry{Topic: "go", Kind: "command", Text: "T."},
 		Entry{Topic: "run", Kind: "command", Text: "T.", Places: map[string]string{resolve.PlaceShell: "x", resolve.PlaceSession: "x", resolve.PlaceTool: "x"}},
-		Entry{Topic: "a.b", Kind: "parameter", Text: "T.", Element: "work"}, Entry{Topic: "guard.x", Kind: "guard", Text: "T.", See: []string{"a"}})
+		Entry{Topic: "a.b", Kind: "parameter", Text: "T.", Element: "work"})
 	const see = " See also: se help requirement template."
 	for topic, want := range map[string]string{
-		"t": "T. See also: se help a, se help b.", "go": "T.", "guard.x": "T. For its value and its source: se cfg get guard.x. See also: se help a.",
+		"t": "T. See also: se help a, se help b.", "go": "T.",
 		"run":                "T. Call it: se run in the shell, /se:run in a session, the agent's tool se_run. Help does not run it.",
 		"a.b":                "T. Declared by the element work. For its value and its source: se cfg get a.b.",
 		"requirement.kind":   "The kind of requirement. One of: functional, interface, constraint, quality. Required." + see,

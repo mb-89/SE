@@ -2,6 +2,7 @@ package guard
 
 import (
 	"bytes"
+	"errors"
 	"maps"
 	"path"
 	"slices"
@@ -82,7 +83,8 @@ func (e *Element) named(a *msg.Action, runs []shell.Run) []line.Entry {
 // nameRunes are the characters that go on with the name of a file.
 const nameRunes = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-"
 
-// texts gives the text of each file of the guarded path w; no entry for one that is not there. The files port opens a file only when its
+// texts gives the text of each file of the guarded path w; no entry for one that is not there, and nil for one, or a folder, that does
+// not read: nobody can say then whether the call changed it. The files port opens a file only when its
 // size or time is another one than at the last look.
 func texts(f sio.Files, w line.Entry) map[string][]byte {
 	out := map[string][]byte{}
@@ -90,6 +92,9 @@ func texts(f sio.Files, w line.Entry) map[string][]byte {
 	if strings.HasSuffix(w.Match, "/") {
 		ns, err := f.List(path.Clean(w.Match))
 		if err != nil {
+			if !errors.Is(err, sio.ErrNotFound) {
+				out[w.Match] = nil
+			}
 			return out
 		}
 		ps = nil
@@ -98,8 +103,11 @@ func texts(f sio.Files, w line.Entry) map[string][]byte {
 		}
 	}
 	for _, p := range ps {
-		if b, err := f.Read(p); err == nil {
-			out[p] = b
+		switch b, err := f.Read(p); {
+		case err == nil:
+			out[p] = append([]byte{}, b...)
+		case !errors.Is(err, sio.ErrNotFound):
+			out[p] = nil
 		}
 	}
 	return out
@@ -143,13 +151,20 @@ func (e *Element) after(a *msg.Action, at Place) *msg.Verdict {
 	for _, w := range e.named(a, runs) {
 		is := texts(at.Files, w)
 		own := func(p string) bool { return p == w.Match || strings.HasPrefix(p, w.Match) }
+		unread := func(p string) bool {
+			return slices.ContainsFunc([]map[string][]byte{was, is}, func(m map[string][]byte) bool {
+				one, there := m[p]
+				all, folder := m[w.Match]
+				return there && one == nil || folder && all == nil
+			})
+		}
 		for _, p := range slices.Sorted(maps.Keys(is)) {
-			if b, there := was[p]; !there || !bytes.Equal(b, is[p]) {
+			if b, there := was[p]; !unread(p) && (!there || !bytes.Equal(b, is[p])) {
 				back[p] = b
 			}
 		}
 		for p, b := range was {
-			if _, there := is[p]; own(p) && !there {
+			if _, there := is[p]; own(p) && !there && !unread(p) {
 				back[p] = b
 			}
 		}
@@ -178,14 +193,17 @@ func (e *Element) after(a *msg.Action, at Place) *msg.Verdict {
 // putBack gives the guarded file p its text of before, nil for no file, and says so. The refused text stays in refusedFolder.
 func (e *Element) putBack(f sio.Files, p string, was []byte) string {
 	kept := ""
-	if b, err := f.Read(p); err == nil {
+	b, err := f.Read(p)
+	if err != nil && !errors.Is(err, sio.ErrNotFound) {
+		return "SE cannot read the refused text (" + err.Error() + "), so " + p + " stays as the call left it: tell the person"
+	}
+	if err == nil {
 		to := refusedFolder + path.Base(p)
 		if err := f.Write(to, b, process.ModuleName); err != nil {
 			return "SE cannot keep the refused text (" + err.Error() + "), so " + p + " stays as the call left it: tell the person"
 		}
 		kept = ", and the refused text is in " + to
 	}
-	var err error
 	if was == nil {
 		err = f.Remove(p, settings.ModuleName)
 	} else {
