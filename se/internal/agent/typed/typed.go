@@ -55,8 +55,7 @@ func (h Hook) Typed(ev sio.Event) (sio.Answer, bool) {
 		return sio.Answer{}, false
 	}
 	words := append(strings.Fields(name), cli.Fields(ev.Args)...)
-	line := cli.Line{Tools: h.Tools}
-	found, ok := line.Find(words)
+	found, ok := cli.Line{Tools: h.Tools}.Find(words)
 	if !ok {
 		return h.group(ev, words)
 	}
@@ -64,31 +63,29 @@ func (h Hook) Typed(ev sio.Event) (sio.Answer, bool) {
 	rest := words[len(strings.Fields(found)):]
 	switch {
 	case !t.In(resolve.PlaceSession):
-		return block(ev, cli.RefusedLine(msg.Refuse(errid.AgentCommandPlace, "/se:"+t.Name+" is no session command",
-			"a command runs only in the places its manifest declares",
-			"run se "+t.Name+" in the shell, or ask the agent"))), true
+		return says(ev, msg.Refuse(errid.AgentCommandPlace, "/se:"+t.Name+" is no session command",
+			"a command runs only in the places its manifest declares", "run se "+t.Name+" in the shell, or ask the agent"))
 	case t.NeedsAgent:
 		return sio.Answer{}, false
-	case slices.ContainsFunc(rest, func(w string) bool { return w == "-h" || w == "--help" }):
+	case slices.ContainsFunc(rest, cli.HelpWord):
 		return block(ev, strings.TrimSuffix(cli.Help(t), "\n")), true
 	}
 	args, fixes, err := cli.ParseCorrected(t, rest)
 	if err != nil {
-		return block(ev, cli.RefusedLine(err)), true
+		return says(ev, err)
 	}
 	if h.Used != nil {
 		h.Used(t.Name)
 	}
 	text, warnings, err := h.call(t, args, ev.Chat)
 	if err != nil {
-		return block(ev, cli.RefusedLine(err)), true
+		return says(ev, err)
 	}
 	var lines []string
 	for _, f := range fixes {
 		lines = append(lines, f.Line())
 	}
-	lines = append(lines, text)
-	lines = append(lines, warnings...)
+	lines = append(append(lines, text), warnings...)
 	if t.Request == addNote { // private: the agent learns that the person took a note, not its words (F54.b)
 		ev.Args = ""
 	}
@@ -130,8 +127,8 @@ func (h Hook) group(ev sio.Event, words []string) (sio.Answer, bool) {
 	if len(names) == 0 {
 		return sio.Answer{}, false
 	}
-	return block(ev, cli.RefusedLine(msg.Refuse(errid.AgentCommandGroup, "/se:"+words[0]+" needs a command",
-		"one of "+strings.Join(names, ", "), "type one of them; add -h for its usage"))), true
+	return says(ev, msg.Refuse(errid.AgentCommandGroup, "/se:"+words[0]+" needs a command",
+		"one of "+strings.Join(names, ", "), "type one of them; add -h for its usage"))
 }
 
 // call sends the tool's request as the person and gives the answer as the shell shows it, and the warning lines of
@@ -161,13 +158,12 @@ func (h Hook) call(t resolve.Tool, args map[string]any, session string) (string,
 			out = append(out, s)
 		}
 	}
-	if len(ms) == 0 { // a list with nothing in it, as in the shell
-		return "none", warnings, nil
-	}
-	if len(out) == 0 {
-		return "done", warnings, nil
-	}
-	if more != "" {
+	switch {
+	case len(ms) == 0: // a list with nothing in it, as in the shell
+		out = []string{"none"}
+	case len(out) == 0:
+		out = []string{"done"}
+	case more != "":
 		out = append(out, more)
 	}
 	return strings.Join(out, "\n"), warnings, nil
@@ -177,6 +173,9 @@ func (h Hook) call(t resolve.Tool, args map[string]any, session string) (string,
 func block(ev sio.Event, text string) sio.Answer {
 	return sio.Answer{Event: ev.Kind, Block: true, Reason: text}
 }
+
+// says is the block that shows why the command did not run.
+func says(ev sio.Event, err error) (sio.Answer, bool) { return block(ev, cli.RefusedLine(err)), true }
 
 // noteName gives the state file of the session's note; "" for no session.
 func noteName(session string) string {
@@ -197,12 +196,11 @@ func (h Hook) note(ev sio.Event, text string, warnings []string) error {
 		return err
 	}
 	first, _, _ := strings.Cut(text, "\n")
-	typed := strings.TrimSpace("/" + ev.Name + " " + ev.Args)
-	entry := "- the person typed " + typed + ": " + first + "\n"
+	entry := "- the person typed " + strings.TrimSpace("/"+ev.Name+" "+ev.Args) + ": " + first + "\n"
 	for _, w := range warnings {
 		entry += "  " + w + "\n"
 	}
-	return h.Notes.Write(n, append(old, []byte(entry)...))
+	return h.Notes.Write(n, append(old, entry...))
 }
 
 // Prompt gives the agent's note of a prompt event as context and removes it, so the agent is told once. false: no

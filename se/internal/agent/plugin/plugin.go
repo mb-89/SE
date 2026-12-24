@@ -56,17 +56,14 @@ type Hook struct {
 // installation folder. An installed program {install}/bin/<name> gets the suffix exe (CI1.2). A row with door posts
 // its event to the local door as an HTTP hook.
 func Hooks(rows []resolve.Hook, install, exe string) []Hook {
+	program := regexp.MustCompile(`\{install\}/bin/[A-Za-z0-9-]+`)
 	out := make([]Hook, 0, len(rows))
 	for _, r := range rows {
-		c := installed().ReplaceAllString(r.Command, "${1}"+exe)
-		out = append(out, Hook{Event: r.Event, Matcher: r.Matcher, HTTP: r.Door,
-			Command: strings.ReplaceAll(c, "{install}", install)})
+		c := program.ReplaceAllString(r.Command, "${0}"+exe)
+		out = append(out, Hook{Event: r.Event, Matcher: r.Matcher, HTTP: r.Door, Command: strings.ReplaceAll(c, "{install}", install)})
 	}
 	return out
 }
-
-// installed finds an installed program in a hook command: {install}/bin/<name>.
-func installed() *regexp.Regexp { return regexp.MustCompile(`(\{install\}/bin/[A-Za-z0-9-]+)`) }
 
 // Generate gives the plugin's files: path in the plugin folder to bytes. The same input gives the same bytes. A
 // hook entry that fails the check gives the error and no files (H13).
@@ -120,12 +117,6 @@ func events() []string {
 		"PostToolUseFailure", "PreCompact", "Stop", "SessionEnd"}
 }
 
-// httpEvents gives the events that take an HTTP hook (SP13: SessionStart and Setup take only command hooks).
-func httpEvents() []string {
-	return []string{"UserPromptExpansion", "UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure", "PreCompact",
-		"Stop", "SessionEnd"}
-}
-
 // entry is one hook of hooks.json.
 type entry struct {
 	Type           string            `json:"type"`
@@ -149,6 +140,7 @@ func HooksFile(table []Hook, d Door) ([]byte, error) {
 			"each hook entry of the plugin is one that the harness takes",
 			"fix the hook table of the plugin (se/internal/agent/plugin) or run RUNME setup install --new-port")
 	}
+	token, err := hex.DecodeString(d.Token)
 	out := map[string][]group{}
 	for _, h := range table {
 		if !slices.Contains(events(), h.Event) {
@@ -160,11 +152,11 @@ func HooksFile(table []Hook, d Door) ([]byte, error) {
 		e := entry{Type: "command", Command: h.Command}
 		if h.HTTP {
 			switch {
-			case !slices.Contains(httpEvents(), h.Event):
+			case h.Event == "SessionStart" || h.Event == "Setup": // they take only command hooks (SP13)
 				return nil, bad(h, "Claude Code takes no HTTP hook on "+h.Event)
 			case d.Port < localdoor.First || d.Port > localdoor.Last:
 				return nil, bad(h, "the port "+strconv.Itoa(d.Port)+" is out of the door's range")
-			case !isToken(d.Token):
+			case err != nil || len(token) != 32:
 				return nil, bad(h, "the token is no 64 hex")
 			}
 			e = entry{Type: "http", URL: "http://127.0.0.1:" + strconv.Itoa(d.Port) + "/hook/claude", Timeout: int(localdoor.Wait(h.Event).Seconds()),
@@ -179,12 +171,6 @@ func HooksFile(table []Hook, d Door) ([]byte, error) {
 		out[h.Event] = append(out[h.Event], group{h.Matcher, []entry{e}})
 	}
 	return jsonFile(map[string]any{"hooks": out, "modules": []string{"./register.tsx"}}), nil
-}
-
-// isToken says whether t is 32 bytes as hex.
-func isToken(t string) bool {
-	b, err := hex.DecodeString(t)
-	return err == nil && len(b) == 32
 }
 
 // skill gives the SKILL.md of the session command word w: its commands' purposes, the MCP tool of each and what the
