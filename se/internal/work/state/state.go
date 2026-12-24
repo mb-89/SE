@@ -249,6 +249,10 @@ func sinceCommit(g Git, steps []Step, cp, head string, tree []string) ([]string,
 // proposed.
 func (st *States) derive(steps []Step, f sio.Files, done map[string]bool) error {
 	green, f := map[string]bool{}, sio.Still(f) // many steps read the same files
+	free := map[string]bool{}                   // the repeatable steps
+	for _, s := range steps {
+		free[s.ID] = s.Repeatable
+	}
 	for _, s := range steps {
 		_, hash, err := InputHash(steps, s, f)
 		if err != nil {
@@ -269,7 +273,7 @@ func (st *States) derive(steps []Step, f sio.Files, done map[string]bool) error 
 		switch {
 		case !done[s.ID] || len(st.Changed[s.ID]) > 0 || len(st.Missing[s.ID]) > 0 || st.Waits[s.ID] != "" || compare && st.Inputs[s.ID] != hash:
 			is = OutOfDate
-		case slices.ContainsFunc(s.Inputs, func(in string) bool { return !green[in] && !repeatable(steps, in) }):
+		case slices.ContainsFunc(s.Inputs, func(in string) bool { return !green[in] && !free[in] }):
 			is = Unknown
 		}
 		green[s.ID] = is == Green
@@ -320,12 +324,6 @@ func (st States) Gates(steps []Step) map[string]string {
 		}
 	}
 	return out
-}
-
-// repeatable says whether the step id is repeatable.
-func repeatable(steps []Step, id string) bool {
-	i := slices.IndexFunc(steps, func(s Step) bool { return s.ID == id })
-	return i >= 0 && steps[i].Repeatable
 }
 
 // Holds says whether the commit holds an owned path of the step: a file, or a folder with a file (C42: a checkpoint counts
@@ -408,26 +406,23 @@ func walk(f sio.Files, p string) ([]string, error) {
 		return []string{p + " sha256=" + sum(b)}, nil
 	}
 	names, lerr := f.List(p)
-	switch {
-	case errors.Is(lerr, sio.ErrNotFound) && errors.Is(err, sio.ErrNotFound):
-		return []string{p + " missing"}, nil
-	case lerr != nil && errors.Is(err, sio.ErrNotFound):
-		return nil, lerr
-	case lerr != nil:
+	if lerr != nil && !errors.Is(err, sio.ErrNotFound) {
 		return nil, err
+	}
+	if errors.Is(lerr, sio.ErrNotFound) {
+		return []string{p + " missing"}, nil
 	}
 	var out []string
 	for _, n := range names {
-		if slices.Contains(output.Junk(), path.Base(n)) { // a test run writes them: they are no input
-			continue
+		if !slices.Contains(output.Junk(), path.Base(n)) { // a test run writes them: they are no input
+			got, err := walk(f, p+"/"+n)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, got...)
 		}
-		got, err := walk(f, p+"/"+n)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, got...)
 	}
-	return out, nil
+	return out, lerr
 }
 
 // sum is the SHA-256 of data in hex.

@@ -44,24 +44,20 @@ func each(f sio.Files, p string, do func(p, text string)) error {
 		return nil
 	}
 	names, lerr := f.List(p)
-	if lerr != nil {
-		switch {
-		case !errors.Is(err, sio.ErrNotFound):
-			return err
-		case !errors.Is(lerr, sio.ErrNotFound): // it is a folder, and it does not read
-			return lerr
-		}
+	if lerr != nil && !errors.Is(err, sio.ErrNotFound) {
+		return err
+	}
+	if errors.Is(lerr, sio.ErrNotFound) {
 		return nil
 	}
 	for _, n := range names {
-		if slices.Contains(Junk(), path.Base(n)) {
-			continue
-		}
-		if err := each(f, p+"/"+path.Base(n), do); err != nil {
-			return err
+		if n = path.Base(n); !slices.Contains(Junk(), n) {
+			if err := each(f, p+"/"+n, do); err != nil {
+				return err
+			}
 		}
 	}
-	return nil
+	return lerr // it is a folder, and it does not read
 }
 
 // HistorySuffix ends the name of the file beside a document that holds its history. It is no output of a step: it says what
@@ -133,12 +129,12 @@ func formText(text string) (string, bool) {
 			continue
 		}
 		fmt.Fprintf(&b, "\n## %s\n\n", FieldName(k))
-		if v.Kind != yaml.SequenceNode {
+		if v.Kind == yaml.SequenceNode {
+			for _, e := range v.Content {
+				b.WriteString("- " + lineOf(e) + "\n")
+			}
+		} else {
 			b.WriteString(lineOf(v) + "\n")
-			continue
-		}
-		for _, e := range v.Content {
-			b.WriteString("- " + lineOf(e) + "\n")
 		}
 	}
 	return b.String(), true
@@ -156,15 +152,14 @@ func value(n *yaml.Node, k string) string {
 
 // lineOf gives n in one line: a mapping starts with its ID and its name, then "<Field>: <value>" for each other field.
 func lineOf(n *yaml.Node) string {
+	var parts []string
 	switch n.Kind {
 	case yaml.SequenceNode:
-		var parts []string
 		for _, e := range n.Content {
 			parts = append(parts, lineOf(e))
 		}
 		return strings.Join(parts, ", ")
 	case yaml.MappingNode:
-		var parts []string
 		heads := []string{"id", "name", "title"}
 		for _, k := range heads {
 			if v := value(n, k); v != "" {

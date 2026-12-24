@@ -94,12 +94,11 @@ package msg
 
 #requests: "work/bless": {
 	actions:  ["press \"Bless\"", "press \"Backlog\"", "keep each switch at its proposal", "press \"Bless input\"", "on the architecture, press \"Bless\""]
+	examples: [string]: {ask: {actor: "person", proof: "page button"}, acts: true, answer: allow: true}
 	examples: "the design input of WP-12": {
 		from: {story: "story-10-bless-a-work-item", line: "WP-12: keep each switch at its proposal, then press \"Bless\""}
 		given: "steps/resolved": #Fixture & {fixture: "step/plan-with-wp-12-input-waiting.yaml"}
-		ask:  {args: {part: "input", hashes: "WP-12": "c0ffee"}, actor: "person", proof: "page button"}
-		acts: true
-		answer: allow: true
+		ask:  {args: {part: "input", hashes: "WP-12": "c0ffee"}}
 		writes: "work/packages": "WP-12": state: "input blessed"
 	}
 	examples: "the output of WP-12": {
@@ -108,46 +107,34 @@ package msg
 		calls: [
 			{name: "vc/write", ask: {args: {op: "merge", into: "main"}}, reply: answer: {text: "4f2a1c", needs_person: false}},
 		]
-		ask:  {args: {part: "output", hashes: "WP-12": "d00d"}, actor: "person", proof: "page button"}
-		acts: true
-		answer: allow: true
+		ask:  {args: {part: "output", hashes: "WP-12": "d00d"}}
 		writes: "work/packages": "WP-12": state: "merged"
 	}
 	examples: "the issue that puts F12 into the backlog": {
 		from: {story: "story-12-run-the-build-in-streams", line: "cockpit: on F12, press \"Backlog\", reason \"not needed for the first customer\""}
 		given: "steps/resolved": #Fixture & {fixture: "step/plan-with-wp-12-output-waiting.yaml"}
-		ask:  {args: {part: "output", hashes: "F12": "b10c"}, actor: "person", proof: "page button"}
-		acts: true
-		answer: allow: true
+		ask:  {args: {part: "output", hashes: "F12": "b10c"}}
 	}
 	examples: "the issue of gate 6": {
 		from: {story: "story-12-run-the-build-in-streams", line: "cockpit: on gate 6, press \"Bless\""}
 		given: "steps/resolved": #Fixture & {fixture: "step/plan-with-wp-12-output-waiting.yaml"}
-		ask:  {args: {part: "output", hashes: "gate-6": "9a1b"}, actor: "person", proof: "page button"}
-		acts: true
-		answer: allow: true
+		ask:  {args: {part: "output", hashes: "gate-6": "9a1b"}}
 	}
 	examples: "the issue of the plan": {
 		from: {story: "story-11-build-your-product-on-two-fronts", line: "cockpit: on the plan, press \"Bless\""}
 		given: "steps/resolved": #Fixture & {fixture: "step/plan-with-wp-12-output-waiting.yaml"}
-		ask:  {args: {part: "output", hashes: "plan": "7c2e"}, actor: "person", proof: "page button"}
-		acts: true
-		answer: allow: true
+		ask:  {args: {part: "output", hashes: "plan": "7c2e"}}
 	}
 	examples: "the architecture": {
 		from: {story: "story-11-build-your-product-on-two-fronts", line: "cockpit: on the architecture, press \"Bless\""}
 		given: "steps/resolved": #Fixture & {fixture: "step/architecture-waiting.yaml"}
-		ask:  {args: {part: "architecture", hashes: architecture: "a7"}, actor: "person", proof: "page button"}
-		acts: true
-		answer: allow: true
+		ask:  {args: {part: "architecture", hashes: architecture: "a7"}}
 		writes: "work/packages": [string]: state: "planned"
 	}
 	examples: "the inputs of WP-15 to WP-19": {
 		from: {story: "story-11-build-your-product-on-two-fronts", line: "cockpit: on WP-15 to WP-19, press \"Bless input\""}
 		given: "steps/resolved": #Fixture & {fixture: "step/plan-with-wp-15-to-wp-19-input-waiting.yaml"}
-		ask:  {args: {part: "input", hashes: {"WP-15": "e1", "WP-16": "e2", "WP-17": "e3", "WP-18": "e4", "WP-19": "e5"}}, actor: "person", proof: "page button"}
-		acts: true
-		answer: allow:           true
+		ask:  {args: {part: "input", hashes: {"WP-15": "e1", "WP-16": "e2", "WP-17": "e3", "WP-18": "e4", "WP-19": "e5"}}}
 		writes: "work/packages": {"WP-15": state: "input blessed", "WP-19": state: "input blessed"}
 	}
 }

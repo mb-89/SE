@@ -215,10 +215,12 @@ func (b *BranchIDs) read(w Workspace, tips map[string]string) error {
 				return err
 			}
 		}
+		unread := func(what string, err error) error {
+			return msg.Refuse(errid.VcGit, what+" cannot be read: "+firstLine(err), "an ID is unique in every local branch", "check the branch with git log "+br)
+		}
 		ps, err := w.VCS.Files(tip)
 		if err != nil {
-			return msg.Refuse(errid.VcGit, "the branch "+br+" cannot be read: "+firstLine(err), "an ID is unique in every local branch",
-				"check the branch with git log "+br)
+			return unread("the branch "+br, err)
 		}
 		for _, p := range ps {
 			if id := idform.NameID(p); id != "" {
@@ -227,8 +229,7 @@ func (b *BranchIDs) read(w Workspace, tips map[string]string) error {
 			if path.Ext(p) == ".md" && !here[p] {
 				text, err := w.VCS.Show(tip, p)
 				if err != nil && !errors.Is(err, sio.ErrNotFound) {
-					return msg.Refuse(errid.VcGit, p+" of the branch "+br+" cannot be read: "+firstLine(err), "an ID is unique in every local branch",
-						"check the branch with git log "+br)
+					return unread(p+" of the branch "+br, err)
 				}
 				if id := idform.ItemID(text); id != "" {
 					b.ids[idform.NormalID(id)] = true
