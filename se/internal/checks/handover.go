@@ -62,15 +62,7 @@ func HandoverRefusal(ps []string) (cause, remedy string) {
 
 // RetroRefusal gives the cause and the remedy of a commit that adds the retro reports ps.
 func RetroRefusal(ps []string) (cause, remedy string) {
-	return "the commit adds a retro (" + strings.Join(ps, ", ") + "): a retro and its times are private and never committed (F57.h)", retroOut
-}
-
-// retroOut is the remedy for a retro report in the repository.
-const retroOut = "take it out of the commit (git rm --cached <file>); SE keeps its retros in .se/retros/, which Git ignores"
-
-// aRetro is the rule retro.tracked: a file that is a retro report is a finding.
-func aRetro(sio.IO, *checkRun, string, []byte) []Finding {
-	return []Finding{{Cause: "a retro report is in the repository", Remedy: retroOut}}
+	return "the commit adds a retro (" + strings.Join(ps, ", ") + "): a retro and its times are private and never committed (F57.h)", retro.Out
 }
 
 // Taken is a refusal of one of the looks at the files of a commit or a push.

@@ -40,40 +40,6 @@ func TestTheTraceReadsCases(t *testing.T) {
 	want(t, x, "the case follows", "R1 fine, R2 not run")
 }
 
-// serves: F31.b
-func TestOtherYAMLIsNoCase(t *testing.T) {
-	one := `[{"id": "a", "serves": ["R1"], "status": "ready"`
-	for name, c := range map[string]struct {
-		p, text string
-		n       int
-	}{
-		"a case":                    {"se/tests/cases/a.yaml", one + "}]", 1},
-		"a case on its own lines":   {"tests/a.yaml", "# why\n- id: a\n  serves: [R1]\n  status: ready\n", 1},
-		"outside a test folder":     {"src/a.yaml", one + "}]", 0},
-		"planted data":              {"tests/testdata/a.yaml", one + "}]", 0},
-		"an object":                 {"tests/a.yaml", `{"cases": ` + one + "}]}", 0},
-		"another list":              {"tests/a.yaml", `["serves", 1, null]`, 0},
-		"another type of the field": {"tests/a.yaml", `[{"id": 7, "serves": "R1", "status": "ready"}]`, 0},
-		"no id":                     {"tests/a.yaml", `[{"serves": ["R1"], "status": "ready"}]`, 0},
-		"it serves nothing":         {"tests/a.yaml", `[{"id": "a", "serves": [], "status": "ready"}]`, 0},
-		"a judged case":             {"tests/a.yaml", `[{"id": "a", "serves": ["R1"], "status": "judged"}]`, 0},
-		"not written yet":           {"tests/a.yaml", one + `, "run": {"call": "pending"}}]`, 0},
-		"still to do":               {"tests/a.yaml", one + `, "todo": "later"}]`, 0},
-		"no YAML":                   {"tests/a.yaml", one, 0},
-	} {
-		if got := nodesOf(c.p, []byte(c.text), nil); len(got) != c.n {
-			t.Errorf("%s: %+v", name, got)
-		}
-	}
-	ns := nodesOf("tests/a.yaml", []byte(feeCases), nil)
-	if len(ns) != 2 || ns[0].Line != 2 || ns[1].Line != 7 {
-		t.Errorf("the lines: %+v", ns)
-	}
-	if other := nodesOf("tests/a.yaml", []byte(strings.ReplaceAll(feeCases, "\n  ", "\n      ")), nil); len(other) != 2 || other[0].Hash != ns[0].Hash {
-		t.Error("another indent is no change of a case")
-	}
-}
-
 // F31.c: an ID that nothing defines is one line with its count, whatever number of tests names it.
 // serves: F31.c
 func TestUnknownIDsAreOneLine(t *testing.T) {
@@ -126,5 +92,39 @@ func TestWhatIsNoRequirement(t *testing.T) {
 	}
 	if strings.Join(got, " ") != "F1 F3" {
 		t.Error(got)
+	}
+}
+
+// serves: F31.b
+func TestOtherYAMLIsNoCase(t *testing.T) {
+	one := `[{"id": "a", "serves": ["R1"], "status": "ready"`
+	for name, c := range map[string]struct {
+		p, text string
+		n       int
+	}{
+		"a case":                    {"se/tests/cases/a.yaml", one + "}]", 1},
+		"a case on its own lines":   {"tests/a.yaml", "# why\n- id: a\n  serves: [R1]\n  status: ready\n", 1},
+		"outside a test folder":     {"src/a.yaml", one + "}]", 0},
+		"planted data":              {"tests/testdata/a.yaml", one + "}]", 0},
+		"an object":                 {"tests/a.yaml", `{"cases": ` + one + "}]}", 0},
+		"another list":              {"tests/a.yaml", `["serves", 1, null]`, 0},
+		"another type of the field": {"tests/a.yaml", `[{"id": 7, "serves": "R1", "status": "ready"}]`, 0},
+		"no id":                     {"tests/a.yaml", `[{"serves": ["R1"], "status": "ready"}]`, 0},
+		"it serves nothing":         {"tests/a.yaml", `[{"id": "a", "serves": [], "status": "ready"}]`, 0},
+		"a judged case":             {"tests/a.yaml", `[{"id": "a", "serves": ["R1"], "status": "judged"}]`, 0},
+		"not written yet":           {"tests/a.yaml", one + `, "run": {"call": "pending"}}]`, 0},
+		"still to do":               {"tests/a.yaml", one + `, "todo": "later"}]`, 0},
+		"no YAML":                   {"tests/a.yaml", one, 0},
+	} {
+		if got := nodesOf(c.p, []byte(c.text), nil); len(got) != c.n {
+			t.Errorf("%s: %+v", name, got)
+		}
+	}
+	ns := nodesOf("tests/a.yaml", []byte(feeCases), nil)
+	if len(ns) != 2 || ns[0].Line != 2 || ns[1].Line != 7 {
+		t.Errorf("the lines: %+v", ns)
+	}
+	if other := nodesOf("tests/a.yaml", []byte(strings.ReplaceAll(feeCases, "\n  ", "\n      ")), nil); len(other) != 2 || other[0].Hash != ns[0].Hash {
+		t.Error("another indent is no change of a case")
 	}
 }

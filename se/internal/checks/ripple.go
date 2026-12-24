@@ -11,12 +11,10 @@ import (
 	"sync"
 
 	"se/internal/api"
-	"se/internal/atonce"
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/items"
-	"se/internal/resolve/spelling"
 	"se/internal/state"
 )
 
@@ -29,9 +27,6 @@ import (
 // itself is what it was at the last push. So a place that changed before the text did, in the same work, counts as looked at. Nothing
 // is stored: Git has both states, and the word "it still fits" is a commit. An agent gives it too, with a reason for each place that
 // it read. A place that does not fit goes into an issue for the person, and the commit names the issue.
-
-// lookRule is the rule of an open look.
-const lookRule = string(errid.TraceLook)
 
 // FitsTrailer is the commit trailer of a node that still fits a changed text: "<node> <what it rests on> <hash of the
 // text>". The message of the commit gives the reason.
@@ -60,8 +55,6 @@ type Look struct {
 // textHash is the short hash of a text, as the trailer names it.
 func textHash(text string) string { return hashOf(plain(text))[:12] }
 
-func itoa(n int) string { return strconv.Itoa(n) }
-
 // Looks gives the open looks of the project now, in the order of work; none outside an SE project (C13).
 func Looks(x sio.IO) ([]Look, error) {
 	_, ls, err := looksIn(x)
@@ -70,7 +63,7 @@ func Looks(x sio.IO) ([]Look, error) {
 
 // looksIn is Looks with the trace that they are in.
 func looksIn(x sio.IO) (*graph, []Look, error) {
-	t := newRun(x)
+	t := newTrail(x)
 	if !t.se() {
 		return nil, nil, nil
 	}
@@ -88,40 +81,6 @@ func looksIn(x sio.IO) (*graph, []Look, error) {
 	}
 	ls, _, err := looks(t, g)
 	return g, ls, err
-}
-
-// graph gives the trace of the project from the owner of the findings, which has read each file. While none answers, or its
-// first check of the tree still runs, this process reads the files: that is quicker than the check.
-func (t *checkRun) graph() *graph {
-	if t.x.Hub != nil {
-		if res, ok := askOwner(t.x, "", map[string]any{"trace": true}); ok {
-			return newGraph(res.Nodes)
-		}
-	}
-	var all []Node
-	of := map[string][]Node{}
-	ps := slices.DeleteFunc(slices.Clone(t.tree()), func(p string) bool { return !hasNodes(p) })
-	needs, texts, nodes, errs := t.needs(), make([][]byte, len(ps)), make([][]Node, len(ps)), make([]error, len(ps))
-	atonce.Each(len(ps), func(i int) {
-		var b []byte
-		if b, errs[i] = t.read(ps[i]); errs[i] == nil {
-			texts[i], nodes[i] = b, nodesOf(ps[i], b, needs)
-		}
-	})
-	for i, p := range ps {
-		if !errors.Is(errs[i], sio.ErrNotFound) {
-			t.miss("", errs[i])
-		}
-		if texts[i] != nil {
-			t.texts[p], of[p] = texts[i], nodes[i]
-		}
-	}
-	t.lookFor(of)
-	for p, ns := range of {
-		t.marks(p, t.texts[p], ns)
-		all = append(all, ns...)
-	}
-	return newGraph(all)
 }
 
 // past is the project as it was at the base, the state of the last push.
@@ -242,7 +201,7 @@ func had(g sio.VersionControl, rev string) (bool, error) {
 
 // looks gives the open looks of the graph g. still says that no text of the graph is another one than before: then no
 // change of a test or of code can open a look. Where nothing has a text, nothing can be open.
-func looks(t *checkRun, g *graph) (open []Look, still bool, err error) {
+func looks(t *trail, g *graph) (open []Look, still bool, err error) {
 	texts := slices.ContainsFunc(g.nodes, Node.wants)
 	base, _, err := lastPush(t.x) // also with no text: a project that SE did not make gets its line at the first look
 	if err != nil || base == "" || !texts {
@@ -268,7 +227,7 @@ func looks(t *checkRun, g *graph) (open []Look, still bool, err error) {
 }
 
 // at gives the project as it was at the commit base. Only the files that changed since are read there.
-func (t *checkRun) at(base string) (*past, error) {
+func (t *trail) at(base string) (*past, error) {
 	ps, err := t.since(base)
 	if err != nil {
 		return nil, err
@@ -540,7 +499,7 @@ func Trace(x sio.IO, args []string) cli.Answer {
 	if len(args) != 1 {
 		return cli.Refuse(errid.CliUsage, "name one item, code file or test", "se trace <id>")
 	}
-	t := newRun(x)
+	t := newTrail(x)
 	g := t.graph()
 	if t.broken != nil {
 		return cli.Fail(errid.ChecksTraceUnread, "cannot read the trace ("+t.broken.Error()+")", "se trace "+args[0])
@@ -565,167 +524,6 @@ func Trace(x sio.IO, args []string) cli.Answer {
 		}
 	}
 	return cli.Result(g.told(i, part))
-}
-
-// named gives the node that a person means: by its ID, by its path, or by the name of a test, and the letter of the facet
-// where the ID is one (F31.a). near are the IDs that are close when there is none.
-func (g *graph) named(id string) (i int, part string, near []string) {
-	if i, part, ok := g.find(id); ok {
-		return i, part, nil
-	}
-	var all, tests []string
-	for _, n := range g.nodes {
-		all = append(all, n.ID)
-		if n.Kind == kindTest && (n.Name == id || strings.HasSuffix(n.Name, "::"+id) || n.Path == id) {
-			tests = append(tests, n.ID)
-		}
-	}
-	if len(tests) == 1 {
-		return g.at[tests[0]], "", nil
-	}
-	if len(tests) > 1 {
-		return -1, "", tests[:min(len(tests), 3)]
-	}
-	return -1, "", spelling.Closest(id, all)
-}
-
-// told is the answer about the node i, or about its facet part: what names another facet of it does not hang on this one, and
-// what only another facet names is nothing that this one rests on.
-func (g *graph) told(i int, part string) string {
-	n := g.nodes[i]
-	head := n.label()
-	if n.ID == n.Path || n.Kind == kindTest {
-		head += " (" + kindName(n.Kind) + ")"
-	} else {
-		head = strings.Replace(head, "("+n.Path, "("+kindName(n.Kind)+", "+n.Path, 1)
-	}
-	above, below := g.above, g.below
-	if part != "" {
-		head = n.ID + "." + part + " of " + head
-		below = slices.Clone(below)
-		below[i] = slices.DeleteFunc(slices.Clone(below[i]), func(e edge) bool { return e.part != "" && !strings.Contains(e.part, part) })
-		if f, _ := n.facet(part); len(n.Facets) > 0 {
-			above = slices.Clone(above)
-			above[i] = slices.DeleteFunc(slices.Clone(above[i]), func(e edge) bool {
-				return e.why == "serves" && !slices.ContainsFunc(f.On, func(id string) bool { to, _, ok := g.find(id); return ok && to == e.to })
-			})
-		}
-	}
-	lines := []string{head}
-	up := g.reach(i, above)
-	slices.Reverse(up)
-	if len(up) == 0 {
-		lines = append(lines, "rests on: nothing")
-	} else {
-		slices.SortStableFunc(up, func(a, b int) int { return stage(g.nodes[b].Kind) - stage(g.nodes[a].Kind) })
-		slices.SortStableFunc(up, func(a, b int) int {
-			if d := stage(g.nodes[b].Kind) - stage(g.nodes[a].Kind); d != 0 {
-				return d
-			}
-			return a - b
-		})
-		lines = append(lines, fmt.Sprintf("rests on %d, the nearest first:", len(up)))
-		in := append(slices.Clone(up), i)
-		for _, u := range up {
-			lines = append(lines, g.row(u)+": "+g.because(g.below[u], in, u, true))
-		}
-	}
-	down := g.reach(i, below)
-	if len(down) == 0 {
-		gap := ""
-		if n.Kind == items.KindRequirement || n.Kind == items.KindUseCase || n.Kind == items.KindStory {
-			gap = " (a gap: nothing serves it)"
-		}
-		return strings.Join(append(lines, "a change touches: nothing"+gap), "\n")
-	}
-	lines = append(lines, fmt.Sprintf("a change touches %d, in the order of work:", len(down)))
-	in := append(slices.Clone(down), i)
-	for len(down) > 0 { // the nodes of one step of the work stand together
-		kind := g.nodes[down[0]].Kind
-		n := slices.IndexFunc(down, func(d int) bool { return stage(g.nodes[d].Kind) != stage(kind) })
-		if n < 0 {
-			n = len(down)
-		}
-		for k, d := range down[:n] {
-			if k == shownRows && n > shownRows+1 {
-				lines = append(lines, fmt.Sprintf("  %-11s %d more: %s", kindName(kind), n-k, g.shorts(down[k:n])))
-				break
-			}
-			lines = append(lines, g.row(d)+": "+g.because(g.above[d], in, d, false))
-		}
-		down = down[n:]
-	}
-	switch alone := g.alone(i, in[:len(in)-1]); {
-	case part != "": // the other facets stay
-	case len(alone) == len(in)-1:
-		lines = append(lines, "without "+g.short(i)+" nothing needs them")
-	case len(alone) > 0:
-		lines = append(lines, "without "+g.short(i)+" nothing needs: "+g.shorts(alone))
-	}
-	return strings.Join(lines, "\n")
-}
-
-// row is the start of the line of a node: its kind and its label.
-func (g *graph) row(i int) string {
-	return fmt.Sprintf("  %-11s %s", kindName(g.nodes[i].Kind), g.nodes[i].label())
-}
-
-// shownRows is the number of nodes of one step of the work that se trace tells with their reason; it names the others.
-const shownRows = 8
-
-// shorts names the nodes, the first 30 of them.
-func (g *graph) shorts(is []int) string {
-	var names []string
-	for k, i := range is {
-		if k == 30 {
-			names = append(names, fmt.Sprintf("and %d more", len(is)-k))
-			break
-		}
-		names = append(names, g.short(i))
-	}
-	return strings.Join(names, ", ")
-}
-
-// short is the name of a node inside a line.
-func (g *graph) short(i int) string {
-	if n := g.nodes[i]; n.Kind == kindTest {
-		return n.Name
-	}
-	return g.nodes[i].ID
-}
-
-// because gives the reason of the links es of a line, of those that stay among the nodes in: "serves R1, R2", or from the
-// other side "R1, R2 serve it".
-func (g *graph) because(es []edge, in []int, _ int, other bool) string {
-	by := map[string][]string{}
-	var whys []string
-	for _, e := range es {
-		if !slices.Contains(in, e.to) {
-			continue
-		}
-		if by[e.why] == nil {
-			whys = append(whys, e.why)
-		}
-		name := g.short(e.to)
-		if !other {
-			name = g.nodes[e.to].as(e).name()
-		}
-		by[e.why] = append(by[e.why], name)
-	}
-	var parts []string
-	for _, w := range whys {
-		names := strings.Join(by[w], ", ")
-		switch {
-		case !other:
-			parts = append(parts, w+" "+names)
-		case len(by[w]) == 1:
-			parts = append(parts, names+" "+w+" it")
-		default:
-			first, rest, _ := strings.Cut(w, " ")
-			parts = append(parts, strings.TrimRight(names+" "+strings.TrimSuffix(first, "s")+" "+rest, " ")+" it")
-		}
-	}
-	return strings.Join(parts, "; ")
 }
 
 // fitsUsage is how se fits is typed: a reason for each place that fits, and an issue for each place that does not.

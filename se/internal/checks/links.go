@@ -100,9 +100,3 @@ func above(f sio.Files, t *checkRun, p, target string) bool {
 		}
 	}
 }
-
-// isDir says whether the folder p holds files.
-func isDir(f sio.Files, p string) bool {
-	names, err := f.List(p)
-	return err == nil && len(names) > 0
-}

@@ -108,8 +108,14 @@ func (tooMany) Carries(string, string, string, int) (sio.Cargo, error) {
 
 // Where a push has more commits than SE reads, the look says so, and what it found in the others counts.
 func TestAPushWithTooManyCommitsIsNotSilent(t *testing.T) {
-	x, _ := proseWorld(t, "", "# A\n")
-	x.VCS = tooMany{x.VCS}
+	tree := files.NewFake(files.Rules{})
+	g := vcs.NewFake(tree)
+	g.Init("main")
+	_ = tree.Seed("docs/a.md", []byte("# A\n"))
+	if _, err := g.CommitAll("start", false); err != nil {
+		t.Fatal(err)
+	}
+	x := sio.IO{Files: tree, VCS: tooMany{g}}
 	id, _ := x.VCS.Tip("HEAD")
 	s, err := PushTakes(x, "origin", id, "", "")
 	if err != nil || len(s.Taken) != 1 || !strings.Contains(s.Taken[0].Cause, "a/HANDOVER.md in the commit 1234567") {

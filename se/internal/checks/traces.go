@@ -13,7 +13,7 @@ import (
 // Items gives the nodes of the trace, each with what it rests on (C30). A decision
 // has the gate that its front matter names.
 func Items(x sio.IO) ([]state.Item, error) {
-	t := newRun(x)
+	t := newTrail(x)
 	g := t.graph()
 	if t.broken != nil {
 		return nil, t.broken
@@ -47,7 +47,7 @@ func Items(x sio.IO) ([]state.Item, error) {
 // Clipped gives the IDs of what is in the backlog, and of what hangs on it alone, as trace/current names them; and cut, which
 // gives a file without them (items.Without).
 func Clipped(x sio.IO) (ids []string, cut func(p string, b []byte) (out []byte, keep bool), err error) {
-	t := newRun(x)
+	t := newTrail(x)
 	g := t.graph()
 	if t.broken != nil {
 		return nil, nil, t.broken

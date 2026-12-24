@@ -7,124 +7,21 @@ import (
 	"fmt"
 	"maps"
 	"path"
-	"regexp"
 	"slices"
 	"strings"
-
-	"go.yaml.in/yaml/v3"
 
 	"se/internal/api"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/items"
+	"se/internal/learn/retro"
 	"se/internal/state"
 	"se/internal/vc"
 	wstate "se/internal/work/state"
 )
 
-// Module is one module of `modules.yaml` (C17, modules/1): its folder, whether it is an I/O module, its contract
-// suite, and its block list (texts that only code in its folder may hold).
-type Module struct {
-	Name   string   `yaml:"name"`
-	Folder string   `yaml:"folder"`
-	Suite  string   `yaml:"suite"`
-	IO     bool     `yaml:"io"`
-	Blocks []string `yaml:"blocks"`
-}
-
-const (
-	templatesDir  = "templates/" // the templates of the steps' outputs (C15)
-	modulesPath   = "modules.yaml"
-	modulesFormat = "modules/1"
-)
-
-// Modules reads `modules.yaml` (ST1.9): `format`, then `module:`, a list of modules in order. No file, or one that does
-// not read, gives sio.NotChecked: the project named no modules, and that is not the same as a project with none. Other tools
-// have a modules.yaml too: a file that reads and has neither key is theirs, and SE's own is missing.
-func Modules(f sio.Files) ([]Module, error) {
-	not := sio.NotChecked{Input: modulesPath, Remedy: "list the project's modules in " + modulesPath + " (format: " + modulesFormat + ")"}
-	b, err := f.Read(modulesPath)
-	if err != nil {
-		not.Err = err
-		return nil, not
-	}
-	var file struct {
-		Format string   `yaml:"format"`
-		Module []Module `yaml:"module"`
-	}
-	if not.Err = api.YAML(modulesPath, modulesFormat, b, &file); not.Err != nil {
-		if otherModules(b) {
-			return nil, sio.NotChecked{Input: "SE's list of the modules (" + modulesPath + " is of another tool)",
-				Remedy: "nothing to do while the project has no modules of SE; the rules can be switched off (/se:cfg set rule.<id>.level off --project --why <why>)"}
-		}
-		return nil, not
-	}
-	return file.Module, nil
-}
-
-// otherModules says whether b is the modules.yaml of another tool: it reads, and has neither key of SE's list.
-func otherModules(b []byte) bool {
-	var top any
-	err := yaml.Unmarshal(b, &top)
-	keys, _ := top.(map[string]any)
-	return err == nil && top != nil && keys["format"] == nil && keys["module"] == nil
-}
-
-// ModuleOf gives the module whose folder holds p.
-func ModuleOf(ms []Module, p string) (Module, bool) {
-	for _, m := range ms {
-		if strings.HasPrefix(p, strings.TrimSuffix(m.Folder, "/")+"/") {
-			return m, true
-		}
-	}
-	return Module{}, false
-}
-
-// isCode: a source file of a language (the trace and block-list rules read it).
-func isCode(p string) bool {
-	return slices.Contains([]string{".go", ".py", ".js", ".jsx", ".ts", ".tsx", ".rs", ".java", ".kt", ".c", ".h",
-		".cpp", ".cs", ".rb", ".swift", ".php"}, path.Ext(p))
-}
-
-var (
-	facetOf   = regexp.MustCompile(`^(.*\d)\.?([a-z])$`) // a facet of an item: F31.a
-	commentAt = regexp.MustCompile(`(?m)^\s*(?://|#|--|/?\*)\s*((?i:traces|serves)):\s*(.+?)\s*(?:\*/)?\s*$`)
-)
-
-// item is the front matter of a Markdown item (C30): id, kind, state, template, and what it traces to (`traces` or `serves`, D2).
-type item struct {
-	id, kind, state, template string
-	traces                    []string
-}
-
-// itemOf reads the front matter of a Markdown file; false when it is no item (vc.ItemID).
-func itemOf(b []byte) (item, bool) {
-	var it item
-	for k, v := range vc.FrontKeys(b) {
-		switch k {
-		case "id":
-			it.id = v
-		case "kind":
-			it.kind = v
-		case "state":
-			it.state = v
-		case "template":
-			it.template = v
-		case "traces", "serves":
-			it.traces = append(it.traces, wstate.List(v)...)
-		}
-	}
-	return it, vc.ItemID(b) != ""
-}
-
-// ids splits a list of ids: "R1, R2" or "R1 R2", quotes taken off.
-func ids(s string) []string {
-	var out []string
-	for _, f := range strings.FieldsFunc(s, func(r rune) bool { return r == ',' || r == ' ' }) {
-		out = append(out, strings.Trim(f, `"'`))
-	}
-	return out
-}
+// templatesDir holds the templates of the steps' outputs (C15).
+const templatesDir = "templates/"
 
 // untraced is chk-028 (C30): an item, code file or test that traces to nothing. A story is the top of the trace; a
 // backlogged item is clipped from it (F53.b). A code file in a module's folder traces to its module: a module of
@@ -194,6 +91,11 @@ func untraced(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
 	return []Finding{{Cause: cause, Remedy: remedy}}
 }
 
+// aRetro is the rule retro.tracked: a file that is a retro report is a finding.
+func aRetro(sio.IO, *checkRun, string, []byte) []Finding {
+	return []Finding{{Cause: "a retro report is in the repository", Remedy: retro.Out}}
+}
+
 // firstItem gives the remedy of the code of a project with no item: a line in the document of the process that defines its
 // items, else a page.
 func (t *checkRun) firstItem() string {
@@ -213,9 +115,6 @@ func (t *checkRun) inModule(p string) bool {
 	_, in := ModuleOf(append(t.modules(""), t.elements()...), p)
 	return in
 }
-
-// noItemHas is in the cause of chk-028 for a file that serves something, and names what nobody has beside it.
-const noItemHas = ", and no item has the ID"
 
 // unknown is the part of chk-028 for a file that serves something: the IDs of its line to that no item has (gone). An ID is
 // silent while the project holds none of its kind, for nothing tells then that it is wrong.
@@ -241,79 +140,6 @@ func (t *checkRun) unknown(p string, to []string) []Finding {
 	list := strings.Join(out, ", ")
 	return []Finding{{Cause: p + ":" + word + list + noItemHas + s + " " + list,
 		Remedy: "write the ID of the item it serves; or drop the link"}}
-}
-
-// wholeIDs gives for each of to that is a part of an item (R1.b) the ID of the item, and of its first part, which says
-// whether the item has parts.
-func wholeIDs(to []string) []string {
-	var out []string
-	for _, id := range to {
-		if m := facetOf.FindStringSubmatch(id); m != nil {
-			out = append(out, m[1], m[1]+".a")
-		}
-	}
-	return out
-}
-
-// shaped says whether a document of the process traces the code file p (wstate.Traced), and where it can be named.
-func (t *checkRun) shaped(p string, b []byte) (doc string, ok bool) {
-	return wstate.Traced(t.outputs(), p, string(b), t.document)
-}
-
-// document gives the text of a document that the findings of the file in work rest on; "" for one that is not there.
-func (t *checkRun) document(p string) string {
-	t.rests.links = append(t.rests.links, p)
-	text, _ := t.read(p)
-	return string(text)
-}
-
-// tracesOf gives the name of the item or the code file p and what it traces to; a name of "" when p needs no trace. A
-// code file with no serves line has none (nil).
-func tracesOf(p string, b []byte) (name string, to []string) {
-	if path.Ext(p) == ".md" {
-		it, ok := itemOf(b)
-		if !ok || it.kind == "story" || it.state == "backlogged" || items.IsRaid(it.template) { // a risk serves nothing
-			return "", nil
-		}
-		return it.id, it.traces
-	}
-	lines := comments(b, "serves", "traces")
-	if len(lines) == 0 {
-		return p, nil
-	}
-	to = []string{}
-	for _, l := range lines {
-		to = append(to, ids(l)...)
-	}
-	return p, to
-}
-
-// traceIDs gives the IDs that make a trace to one of to good: each itself, and a facet in its form with a dot, as the
-// text of its item gives it (F31a is F31.a).
-func traceIDs(to []string) []string {
-	out := slices.Clone(to)
-	for _, id := range to {
-		if m := facetOf.FindStringSubmatch(id); m != nil {
-			out = append(out, m[1]+"."+m[2])
-		}
-	}
-	return out
-}
-
-// comments gives the values of the comment lines `<key>: ...` of a code file, in any letter case. The word that SE's
-// messages use is serves; traces counts as well.
-func comments(b []byte, keys ...string) []string {
-	low := bytes.ToLower(b) // most files name none, and the pattern below is slow
-	if !slices.ContainsFunc(keys, func(k string) bool { return bytes.Contains(low, []byte(k)) }) {
-		return nil
-	}
-	var out []string
-	for _, m := range commentAt.FindAllSubmatch(b, -1) {
-		if slices.Contains(keys, strings.ToLower(string(m[1]))) {
-			out = append(out, string(m[2]))
-		}
-	}
-	return out
 }
 
 // headings gives the heading lines of a Markdown text.

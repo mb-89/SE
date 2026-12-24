@@ -92,7 +92,7 @@ func TestACommandLeavesAnOwnerThatComesToNoEnd(t *testing.T) {
 					return items.Record(RunName, Result{}) // else the test would hang
 				}
 				x.Clock.(*clock.Fake).Advance(allWait)
-				return items.Record(RunName, Result{Due: c.due(n)})
+				return items.Record(RunName, Result{Reply: Reply{Due: c.due(n)}})
 			})
 			if err != nil {
 				t.Fatal(err)
@@ -149,7 +149,7 @@ func TestBegunWaitsForTheFirstLook(t *testing.T) {
 				}
 				stop, err := p.Answer(RunName, func(msg.Message) ([]msg.Message, error) {
 					n++
-					res := Result{Due: c.due(n)}
+					res := Result{Reply: Reply{Due: c.due(n)}}
 					if c.lost != nil {
 						res.Lost = c.lost(n)
 					}

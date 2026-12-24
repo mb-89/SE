@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"se/internal/cli"
+	"se/internal/errid"
 )
 
 // branch is a project whose requirement F12 has a branch below it: D4 and D5, pump.py and its test. D6 also serves F13, and
@@ -23,12 +24,21 @@ func branch(f12 string) map[string]string {
 	}
 }
 
+// graphFrom gives the graph of the files.
+func graphFrom(fs map[string]string) *graph {
+	var ns []Node
+	for p, s := range fs {
+		ns = append(ns, nodesOf(p, []byte(s), nil)...)
+	}
+	return newGraph(ns)
+}
+
 const backlogged = "state: backlogged\nreason: not for the first customer\n"
 
 // F53.b, "Demonstration": the branch of a backlogged item is missing from se trace, se check --trace, the looks and the links
 // of trace/current; the rest is there. trace/current names what is clipped.
 func TestClipRemovesBranch(t *testing.T) {
-	g := graphOf(branch(backlogged))
+	g := graphFrom(branch(backlogged))
 	want := []string{"D4", "D5", "F12", "lamp.py", "tests/test_lamp.py::test_lamp"}
 	tr := traceOf(g, nil)
 	if !slices.Equal(tr.Clipped, want) {
@@ -55,7 +65,7 @@ func TestClipRemovesBranch(t *testing.T) {
 			t.Errorf("se check --trace names %s:\n%s", id, a)
 		}
 	}
-	if got := traceOf(graphOf(branch("")), nil).Clipped; len(got) != 0 {
+	if got := traceOf(graphFrom(branch("")), nil).Clipped; len(got) != 0 {
 		t.Errorf("nothing is in the backlog: %v", got)
 	}
 }
@@ -67,7 +77,7 @@ func TestLinkInIsError(t *testing.T) {
 	fs["docs/design/D6.md"] = "---\nid: D6\nkind: element\nserves: [F13, F12]\n---\n\nThe switch.\n"
 	fs["both.py"] = "# serves: D7, D4\n"
 	var got []string
-	for _, f := range linksIntoBacklog(graphOf(fs)) {
+	for _, f := range linksIntoBacklog(graphFrom(fs)) {
 		got = append(got, f.Cause+"; "+f.Remedy)
 	}
 	want := []string{
@@ -77,8 +87,8 @@ func TestLinkInIsError(t *testing.T) {
 	if !slices.Equal(got, want) {
 		t.Errorf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
-	if levels()[clippedRule] != "error" {
-		t.Errorf("the level is %s", levels()[clippedRule])
+	if levels()[string(errid.TraceClipped)] != "error" {
+		t.Errorf("the level is %s", levels()[string(errid.TraceClipped)])
 	}
 	x := ruleWorld(t, fs)
 	tree, err := Tree(x.VCS)
@@ -89,13 +99,13 @@ func TestLinkInIsError(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n := len(res.of([]string{clippedRule}).Found); n != 2 {
+	if n := len(res.of([]string{string(errid.TraceClipped)}).Found); n != 2 {
 		t.Errorf("a check of the tree gives %d errors; want 2", n)
 	}
 }
 
 func TestLinkOutIsIgnored(t *testing.T) {
-	if got := linksIntoBacklog(graphOf(branch(backlogged))); len(got) != 0 {
+	if got := linksIntoBacklog(graphFrom(branch(backlogged))); len(got) != 0 {
 		t.Errorf("%+v", got)
 	}
 }
@@ -104,8 +114,8 @@ func TestLinkOutIsIgnored(t *testing.T) {
 func TestUnbacklogAParentKeepsTheChild(t *testing.T) {
 	fs := branch("")
 	fs["docs/design/D5.md"] = strings.Replace(fs["docs/design/D5.md"], "serves:", backlogged+"serves:", 1)
-	g := graphOf(fs)
-	if got := traceOf(g, nil).Clipped; !slices.Equal(got, []string{"D5", "lamp.py"}) {
+	g := graphFrom(fs)
+	if got := g.clipped; !slices.Equal(got, []string{"D5", "lamp.py"}) {
 		t.Errorf("clipped %v", got)
 	}
 	if _, _, ok := g.find("D4"); !ok {
@@ -118,9 +128,9 @@ func TestClipOfACircle(t *testing.T) {
 	item := func(id, on string) string {
 		return "---\nid: " + id + "\nkind: element\nserves: [" + on + "]\n---\n\nx\n"
 	}
-	g := graphOf(map[string]string{"docs/F12.md": "---\nid: F12\nkind: requirement\n" + backlogged + "---\n",
+	g := graphFrom(map[string]string{"docs/F12.md": "---\nid: F12\nkind: requirement\n" + backlogged + "---\n",
 		"docs/A1.md": item("A1", "A2, F12"), "docs/A2.md": item("A2", "A1"), "docs/B1.md": item("B1", "B2"), "docs/B2.md": item("B2", "B1")})
-	if got := traceOf(g, nil).Clipped; !slices.Equal(got, []string{"F12"}) {
+	if got := g.clipped; !slices.Equal(got, []string{"F12"}) {
 		t.Errorf("clipped %v; want F12 alone: A1 and A2 hold each other", got)
 	}
 }

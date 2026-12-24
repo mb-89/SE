@@ -7,9 +7,7 @@ import (
 
 	"se/internal/api"
 	"se/internal/errid"
-	sio "se/internal/io"
 	"se/internal/items"
-	"se/internal/state"
 )
 
 // The rules that read the trace as a whole: only the graph knows what an ID is and what hangs on it. The owner of the
@@ -26,7 +24,7 @@ const (
 // graphRule is one rule of the graph. Its findings have no severity: atLevel gives it.
 type graphRule struct {
 	id   string
-	find func(g *graph) []Finding
+	find func(g *graph) []api.Finding
 }
 
 // graphRules are the rules of the graph; the open looks are a rule of their own, for they ask Git (looks).
@@ -44,8 +42,8 @@ func graphIDs() []string {
 }
 
 // judged gives the findings of every rule of the graph.
-func (g *graph) judged() []Finding {
-	out := []Finding{}
+func (g *graph) judged() []api.Finding {
+	out := []api.Finding{}
 	for _, r := range graphRules() {
 		for _, f := range r.find(g) {
 			f.Rule = r.id
@@ -55,62 +53,8 @@ func (g *graph) judged() []Finding {
 	return out
 }
 
-// atLevel gives those of fs whose rule is on, at the level in force in in.
-func atLevel(in state.Layers, fs []Finding) []Finding {
-	out := []Finding{}
-	for _, f := range fs {
-		if severity, on := level(in, f.Rule, ""); on {
-			if f.Severity != "info" { // a prepared look waits for the person, and stops nothing on the way there
-				f.Severity = severity
-			}
-			out = append(out, f)
-		}
-	}
-	return out
-}
-
-// graphChanges gives what to keep and to close so that the rules ids have the findings now and no other: a closed one for
-// each file with an old or a new finding of a rule, then now.
-func graphChanges(x sio.IO, ids []string, now []Finding) ([]Finding, error) {
-	o, err := openAt(x, ids[0]) // the rules of the graph share one set
-	if err != nil {
-		return nil, err
-	}
-	var out []Finding
-	seen := map[[2]string]bool{}
-	for _, f := range slices.Concat(now, o.Findings) {
-		if at := [2]string{f.Rule, f.Path}; slices.Contains(ids, f.Rule) && !seen[at] {
-			seen[at] = true
-			out = append(out, api.Closed(f.Rule, f.Path))
-		}
-	}
-	return append(out, now...), nil
-}
-
-// keptGraph gives the changes fs of graphChanges as they are kept: of each file, the findings of the rules ids.
-func keptGraph(ids []string, fs []Finding) (out []keptFile, err error) {
-	by, order := map[string][]Finding{}, []string{}
-	for _, f := range fs {
-		if _, ok := by[f.Path]; !ok {
-			order = append(order, f.Path)
-		}
-		if by[f.Path] = by[f.Path]; f.Severity != "" {
-			by[f.Path] = append(by[f.Path], f)
-		}
-	}
-	slices.Sort(order)
-	for _, p := range order {
-		shaped, err := ShapeAll(by[p])
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, keptFile{p: p, ids: ids, shaped: shaped})
-	}
-	return out, nil
-}
-
 // perFile gives one finding for each file of the nodes, in the order of the graph, at the line of its first node.
-func perFile(nodes []Node, find func(ns []Node) Finding) []Finding {
+func perFile(nodes []Node, find func(ns []Node) api.Finding) []api.Finding {
 	by, order := map[string][]Node{}, []string{}
 	for _, n := range nodes {
 		if by[n.Path] == nil {
@@ -118,7 +62,7 @@ func perFile(nodes []Node, find func(ns []Node) Finding) []Finding {
 		}
 		by[n.Path] = append(by[n.Path], n)
 	}
-	var out []Finding
+	var out []api.Finding
 	for _, p := range order {
 		f := find(by[p])
 		f.Path, f.Line = p, by[p][0].Line
@@ -129,11 +73,11 @@ func perFile(nodes []Node, find func(ns []Node) Finding) []Finding {
 
 // linksIntoBacklog is trace.clipped: each link from the work to what is in the backlog. A link out of the backlog is no
 // matter: the graph does not hold what makes it.
-func linksIntoBacklog(g *graph) []Finding {
+func linksIntoBacklog(g *graph) []api.Finding {
 	if len(g.clipped) == 0 {
 		return nil
 	}
-	var out []Finding
+	var out []api.Finding
 	for _, n := range g.nodes {
 		for _, l := range n.On {
 			if _, _, ok := g.find(l.ID); ok || !g.inBacklog(l.ID) {
@@ -143,7 +87,7 @@ func linksIntoBacklog(g *graph) []Finding {
 			if n.ID != n.Path && n.Kind != kindTest { // an item can go into the backlog too, code and a test cannot
 				name, too = n.ID+" ("+n.Path+")", " backlog "+n.ID+" too,"
 			}
-			out = append(out, Finding{Path: n.Path, Line: n.Line, Cause: fmt.Sprintf("%s traces to %s, which is backlogged", name, l.ID),
+			out = append(out, api.Finding{Path: n.Path, Line: n.Line, Cause: fmt.Sprintf("%s traces to %s, which is backlogged", name, l.ID),
 				Remedy: "drop the link," + too + " or unbacklog " + l.ID})
 		}
 	}
@@ -153,7 +97,7 @@ func linksIntoBacklog(g *graph) []Finding {
 // testsWithoutRequirement is trace.test-not-requirement: the tests of a file with a trace line that name no requirement. A
 // test that names what the graph does not know is silent: chk-028 and nameless tell of it, and chk-035 of a contract use.
 // So is one that names an item of no kind, for it can be a requirement, and one with no line in a module, which is its trace.
-func testsWithoutRequirement(g *graph) []Finding {
+func testsWithoutRequirement(g *graph) []api.Finding {
 	names := func(n Node) (others []string, bare bool) {
 		for _, l := range n.On {
 			i, _, ok := g.find(l.ID)
@@ -176,7 +120,7 @@ func testsWithoutRequirement(g *graph) []Finding {
 			bare = append(bare, n)
 		}
 	}
-	return perFile(bare, func(ns []Node) Finding {
+	return perFile(bare, func(ns []Node) api.Finding {
 		var said []string
 		for _, n := range ns {
 			s := n.Name
@@ -192,7 +136,7 @@ func testsWithoutRequirement(g *graph) []Finding {
 		if len(ns) > 1 {
 			head = fmt.Sprintf("%d tests name", len(ns))
 		}
-		return Finding{Cause: fmt.Sprintf("%s: %s no requirement: %s", ns[0].Path, head, few(said)),
+		return api.Finding{Cause: fmt.Sprintf("%s: %s no requirement: %s", ns[0].Path, head, few(said)),
 			Remedy: "write above each test the comment line serves: <id>, with the ID of its requirement"}
 	})
 }
@@ -204,7 +148,7 @@ func (g *graph) requires(id string) bool {
 
 // unserved is trace.unserved: the requirements that no design, no code and no test names. While the project has none that
 // is served, it says nothing: the requirements come before the design.
-func unserved(g *graph) []Finding {
+func unserved(g *graph) []api.Finding {
 	var open []Node
 	some := false
 	for i, n := range g.nodes {
@@ -222,7 +166,7 @@ func unserved(g *graph) []Finding {
 	if !some {
 		return nil
 	}
-	return perFile(open, func(ns []Node) Finding {
+	return perFile(open, func(ns []Node) api.Finding {
 		var ids []string
 		for _, n := range ns {
 			ids = append(ids, n.ID)
@@ -231,7 +175,7 @@ func unserved(g *graph) []Finding {
 		if len(ns) > 1 {
 			head = fmt.Sprintf("%d requirements have", len(ns))
 		}
-		return Finding{Cause: fmt.Sprintf("%s: %s no design, no code and no test: %s", ns[0].Path, head, few(ids)),
+		return api.Finding{Cause: fmt.Sprintf("%s: %s no design, no code and no test: %s", ns[0].Path, head, few(ids)),
 			Remedy: "add serves: <id> to what serves it; or drop the requirement, or put it into the backlog"}
 	})
 }

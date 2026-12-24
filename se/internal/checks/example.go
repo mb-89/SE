@@ -3,7 +3,6 @@ package checks
 import (
 	"strings"
 
-	"se/internal/api"
 	"se/internal/errid"
 	sio "se/internal/io"
 	wstate "se/internal/work/state"
@@ -40,16 +39,4 @@ func (t *checkRun) level(rule, given string) (string, bool) {
 		t.levels = LevelsOf(t.x)
 	}
 	return t.levels(rule, given)
-}
-
-// LevelsOf reads the settings of the project of x once. It gives a function that says the level of a rule in them
-// (rule.<id>.level), else the given one, and false for off.
-func LevelsOf(x sio.IO) func(rule, given string) (string, bool) {
-	var v sio.Value
-	if p, err := portOf(x); err == nil && p != nil {
-		if now, err := p.Read("settings/effective"); err == nil {
-			v = now
-		}
-	}
-	return func(rule, given string) (string, bool) { return api.LevelOf(v, rule, given) }
 }

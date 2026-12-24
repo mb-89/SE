@@ -50,3 +50,36 @@ func TestHashOfATest(t *testing.T) {
 		t.Error("a value the test does not use changed the hash")
 	}
 }
+
+// A decorator over several lines belongs to its test, with the comment above it: the ID is of that test alone.
+func TestADecoratorOverSeveralLines(t *testing.T) {
+	page := "import pytest\n\n\ndef test_a():\n    pass\n\n\n# serves: R1\n@pytest.mark.slow\n@pytest.mark.parametrize(\"n\", [1, 2], ids=[\n" +
+		"    \"one\", \"two\",\n])\ndef test_b(n):\n    pass\n\n\nLIST = [\n    1,\n]\ndef test_c():\n    pass\n"
+	var got []string
+	for _, s := range testsIn("test/test_x.py", []byte(page)) {
+		got = append(got, s.Name+"="+strings.Join(s.Serves, ","))
+	}
+	if g := strings.Join(got, " "); g != "test_a= test_b=R1 test_c=" {
+		t.Errorf("%s", g)
+	}
+}
+
+// A comma, a capital, a wrap or a mark-up is no change of a text; a value, a sign and a word are.
+func TestWhatIsAChangeOfAText(t *testing.T) {
+	for _, c := range []struct {
+		was, now string
+		same     bool
+	}{
+		{"Each hour after the first, costs 2 euros.", "each hour after the first costs **2 euros**", true},
+		{"the fee:<br>a. Free: one hour", "the fee: a. Free: one hour.", true},
+		{"at most 15 euros", "at most 20 euros", false},
+		{"at least 5 degrees", "at least -5 degrees", false},
+		{"below 1.5 seconds", "below 15 seconds", false},
+		{"< 5 ms", "> 5 ms", false},
+		{"the door opens", "the door never opens", false},
+	} {
+		if got := plain(c.was) == plain(c.now); got != c.same {
+			t.Errorf("%q and %q: the same %v; want %v", c.was, c.now, got, c.same)
+		}
+	}
+}

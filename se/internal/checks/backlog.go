@@ -41,7 +41,7 @@ func BacklogMoves(x sio.IO, from, work string) ([]string, error) {
 			out = append(out, id+" has another reason")
 		default:
 			if g == nil {
-				t := newRun(x)
+				t := newTrail(x)
 				if g = t.graph(); t.broken != nil {
 					return nil, t.broken
 				}

@@ -78,7 +78,7 @@ func verdicts(g *graph, open []Look) (out []ReqVerdict, tests [][]Node) {
 // Serving gives what a run of the tests sees, for its kept results: the hash of each test that serves a requirement, and the IDs of
 // these requirements. Nil maps: no test names one.
 func Serving(x sio.IO) (tests map[string]string, serves map[string][]string, err error) {
-	t := newRun(x)
+	t := newTrail(x)
 	g := t.graph()
 	if t.broken != nil {
 		return nil, nil, t.broken
@@ -101,7 +101,7 @@ func Serving(x sio.IO) (tests map[string]string, serves map[string][]string, err
 // Requirements gives what each requirement of the project stands at, and the ids that a test names and no requirement
 // has. The results are the ones that hold for the files as they are now (E7.holds).
 func Requirements(x sio.IO) ([]ReqVerdict, []Look, []string, error) {
-	t := newRun(x)
+	t := newTrail(x)
 	g := t.graph()
 	if t.broken != nil {
 		return nil, nil, nil, t.broken
@@ -110,7 +110,7 @@ func Requirements(x sio.IO) ([]ReqVerdict, []Look, []string, error) {
 }
 
 // requirements is Requirements in the trace g.
-func (t *checkRun) requirements(g *graph) ([]ReqVerdict, []Look, []string, error) {
+func (t *trail) requirements(g *graph) ([]ReqVerdict, []Look, []string, error) {
 	x := t.x
 	var open []Look
 	var err error
@@ -185,7 +185,7 @@ func (r *ReqVerdict) judge(tests []Node, results map[string]string) {
 
 // nameless gives one line for each ID that a test names and that nothing of the project has: a slip, or a requirement that
 // is gone. An ID that a case has is that of a story or of an integration test, which the case itself defines.
-func (t *checkRun) nameless(g *graph) []string {
+func (t *trail) nameless(g *graph) []string {
 	cases := map[string]bool{}
 	for _, n := range g.nodes {
 		if n.Kind == kindTest && CaseOf(n.ID) != "" {
@@ -252,9 +252,6 @@ func headOf(vs []ReqVerdict) string {
 	return fmt.Sprintf("NOT fine: %d of %d %s (%s)", len(vs)-count[StateFine], len(vs), word, strings.Join(parts, ", "))
 }
 
-// shownReqs is the number of requirements of one state up to which se check --trace names each.
-const shownReqs = 30
-
 // traceCheck is `se check --trace [<id>...]`: what is open now. First the open looks in the order of work, then what each
 // requirement of the project, or each named one, stands at, the worst first.
 func traceCheck(x sio.IO, args []string) cli.Answer {
@@ -266,7 +263,7 @@ func traceCheck(x sio.IO, args []string) cli.Answer {
 		}
 		names = append(names, strings.TrimSuffix(a, ","))
 	}
-	t := newRun(x)
+	t := newTrail(x)
 	g := t.graph()
 	if t.broken != nil {
 		return cli.Fail(errid.ChecksTraceUnread, "cannot check the requirements ("+t.broken.Error()+")", "se check --trace")
@@ -289,7 +286,7 @@ func traceCheck(x sio.IO, args []string) cli.Answer {
 	free := unneededLines(unneeded(g))
 	if len(all) == 0 && len(open) == 0 && len(free) == 0 {
 		place := "docs/requirements.md"
-		if at := newRun(x).needs(); len(at) > 0 {
+		if at := newTrail(x).needs(); len(at) > 0 {
 			place = strings.Join(at, ", ")
 		}
 		return cli.Result("no requirement found: SE reads the lines, table rows and headings with an ID on the Markdown pages of " +
@@ -441,13 +438,6 @@ func lookLines(ls []Look, shown int) []string {
 	return append(out, fmt.Sprintf(`  if only the wording of %s changed, the person can close all that rests on it: se fits %s --why "<reason>"`, ls[0].On.ID, quoted(ls[0].On.ID)))
 }
 
-func place(f Finding) string {
-	if f.Line > 0 {
-		return f.Path + ":" + itoa(f.Line)
-	}
-	return f.Path
-}
-
 // lines are the two texts of a look and the ways out, below a line that says what is open.
 func (l Look) lines() []string {
 	was, now := l.Was, l.On.says()
@@ -514,18 +504,10 @@ func LookText(x sio.IO) string {
 	if x.Hub == nil {
 		return ""
 	}
-	res, ok := askOwner(x, "", map[string]any{"looks": true})
+	res, ok := askOwner[Reply](x, "", map[string]any{"looks": true})
 	if !ok || len(todo(res.Looks)) == 0 { // what waits for the person is no work of the agent
 		return ""
 	}
 	return "se: a text changed, and what rests on it was not looked at again. Do these with what the person asks for, one after the " +
 		"other, and tell the person. The next step opens when one is done.\n" + strings.Join(lookLines(todo(res.Looks), looksPrompt), "\n")
-}
-
-// few names the first three of the ids and counts the rest.
-func few(ids []string) string {
-	if len(ids) <= 3 {
-		return strings.Join(ids, ", ")
-	}
-	return fmt.Sprintf("%s and %d more", strings.Join(ids[:3], ", "), len(ids)-3)
 }
