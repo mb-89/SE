@@ -852,6 +852,13 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		if s, err := r.g.Staged(); err != nil || strings.Join(s, "|") != "a b.md|new.md" {
 			t.Fatalf("both are staged: %q %v", s, err)
 		}
+		if err := r.g.Unstage([]string{"new.md"}); err != nil {
+			t.Fatal(err)
+		}
+		u, ch, err := r.g.Uncommitted()
+		if s, no := r.g.Staged(); err != nil || no != nil || strings.Join(s, "|") != "a b.md" || strings.Join(u, "|") != "new.md" || strings.Join(ch, "|") != "a b.md" {
+			t.Fatalf("one is taken out again: staged %q %v, untracked %q, changed %q, %v", s, no, u, ch, err)
+		}
 	})
 	t.Run("uncommitted before the first commit: each file, and no error", func(t *testing.T) {
 		r := make(t)

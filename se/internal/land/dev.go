@@ -69,11 +69,15 @@ func push(x sio.IO, schema state.Schema, bump string) cli.Answer {
 	if err := x.VCS.FastForward(main, base); err != nil { // before the work: nothing may hold the branch at the end
 		return stuck(main, err, "se push")
 	}
-	number, no := raise(x, schema, work, base, bump)
+	file, err := versionFile(x, schema)
+	if err != nil {
+		return *noSettings(err, strings.TrimSuffix("se push --bump "+bump, " --bump "))
+	}
+	number, no := raise(x, file, work, base, bump)
 	if no != nil {
 		return *no
 	}
-	to := target{main: main, remote: remote, far: far, base: base, version: versionFile(x, schema)}
+	to := target{main: main, remote: remote, far: far, base: base, version: file}
 	none, no := to.leave(x.VCS, work)
 	if none && remote != "" && far != base {
 		if tip, err := x.VCS.Head(base); err != nil {
