@@ -1,6 +1,7 @@
 package testsel
 
 import (
+	"os"
 	"regexp"
 	"slices"
 	"strings"
@@ -18,6 +19,13 @@ import (
 // package lies below a folder testdata. Where a rule goes, its case fails.
 func TestEachRuleOfAKeptList(t *testing.T) {
 	const embeds = "package a\n\nimport \"embed\"\n\nvar (\n\t//go:embed testdata/*.txt web\n\tF embed.FS\n)\n"
+	read := func(name string) string {
+		b, err := os.ReadFile("testdata/" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
 	l := listing{
 		plain: map[string]goPackage{
 			"m/a": {Name: "a", GoFiles: []string{"a.go"}, Imports: []string{"embed"}, EmbedPatterns: []string{"testdata/*.txt", "web"}, EmbedFiles: []string{"testdata/1.txt", "web/x.html"}},
@@ -54,8 +62,8 @@ func TestEachRuleOfAKeptList(t *testing.T) {
 		"an import of a test":                   {file: "b/b_test.go", text: "package b\n\nimport \"os\"\n"},
 		"an import of an outer test":            {file: "b/x_test.go", text: "package b_test\n\nimport \"os\"\n"},
 		"the name of a package":                 {file: "b/b.go", text: "package c\n"},
-		"a build line":                          {file: "b/b.go", text: "//go:build windows\n\npackage b\n"},
-		"an old build line":                     {file: "b/b.go", text: "// +build windows\n\npackage b\n"},
+		"a build line":                          {file: "b/b.go", text: strings.Replace(read("constrained.txt"), "package a", "package b", 1)},
+		"an old build line":                     {file: "b/b.go", text: read("constrained_old.txt")},
 		"a file that does not parse":            {file: "b/b.go", text: "packag b\n"},
 		"go.mod":                                {file: "go.mod", text: "module m\n"},
 		"go.sum":                                {file: "go.sum", text: "x"},
