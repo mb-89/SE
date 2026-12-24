@@ -89,10 +89,7 @@ func (r Ran) Pushed() (Push, bool) {
 
 // Deletes gives the branches that the command deletes on the remote, as they are named; none: it deletes none, or sends nothing.
 func (r Ran) Deletes() (remote string, names []string) {
-	if shell.Program(r.Args[0]) != "git" {
-		return "", nil
-	}
-	sub, rest, _ := gitSub(r.Args[1:])
+	sub, rest, _ := gitSub(r.Args)
 	c := grammar{short: "o", long: "push-option repo receive-pack exec"}.read(rest)
 	plain := c.plain
 	if sub != "push" || c.has("n", "dry-run") {
