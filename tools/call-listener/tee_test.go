@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -255,6 +256,85 @@ func planned(ds []device, w wish, mic, call string) string {
 		out += " near"
 	}
 	return out
+}
+
+// cableOf gives a virtual cable of its own: both devices, named with the letter.
+func cableOf(letter string, plays state) []device {
+	card := "VB-Audio Cable " + letter
+	return []device{{id: "out" + letter, name: "CABLE-" + letter + " Output (" + card + ")", card: card, records: true},
+		{id: "in" + letter, name: "CABLE-" + letter + " Input (" + card + ")", card: card, state: plays}}
+}
+
+// Of two virtual cables the one that --into names is the way: start names its recording device, and refuses it as the
+// microphone, for it would hear itself without end. No other cable, and no Stereo Mix, takes its place.
+func TestTwoCables(t *testing.T) {
+	ds := board(append(cableOf("A", isOn), cableOf("B", isOn)...)...)
+	s, err := plan(ds, wish{into: "CABLE-B"}, "hmic", "hear")
+	if err != nil || s.into.id != "inB" || s.records != "\"CABLE-B Output (VB-Audio Cable B)\"" {
+		t.Errorf("the second cable: %+v %v", s, err)
+	}
+	for _, c := range []struct{ mic, into, want string }{{"CABLE-B", "CABLE-B", errLoop}, {"CABLE-A", "CABLE-A", errLoop}, {"CABLE-A", "CABLE-B", "outA hear inB"}} {
+		if got := planned(ds, wish{mic: c.mic, into: c.into}, "hmic", "hear"); got != c.want {
+			t.Errorf("--mic %s --into %s: %s; want %s", c.mic, c.into, got, c.want)
+		}
+	}
+	if s, err := plan(ds, wish{into: "Lautsprecher"}, "hmic", "hear"); err != nil || !strings.Contains(s.records, "Stereomix") {
+		t.Errorf("the card of Stereo Mix beside a cable: %+v %v", s, err)
+	}
+	off := cableOf("B", isOn)
+	off[0].state = switchedOff
+	_, err = plan(board(off...), wish{into: "CABLE-B"}, "hmic", "hear")
+	if err == nil || !strings.Contains(err.Error(), `"CABLE-B Output (VB-Audio Cable B)", the other end of the cable, is not on. Remedy: `) {
+		t.Errorf("a cable whose recording device is off: %v", err)
+	}
+	const card = "Virtual Audio Cable" // a driver that gives its cables one card, and both ends one name
+	var lines []device
+	for _, n := range []string{"Line 1", "Line 2"} {
+		lines = append(lines, device{id: "rec " + n, name: n + " (" + card + ")", card: card, records: true}, device{id: "play " + n, name: n + " (" + card + ")", card: card})
+	}
+	if s, err := plan(board(lines...), wish{into: "Line 2"}, "hmic", "hear"); err != nil || s.records != "\"Line 2 (Virtual Audio Cable)\"" {
+		t.Errorf("two cables of one card: %+v %v", s, err)
+	}
+	if got := planned(board(lines...), wish{into: "Line 2", mic: "Line 2"}, "hmic", "hear"); got != errLoop {
+		t.Errorf("both ends of the second line: %s", got)
+	}
+}
+
+// start takes a way that is ready: a cable without its playback device gives way to one that is whole, or to Stereo Mix.
+func TestAHalfCableIsNoWay(t *testing.T) {
+	half := cableOf("A", switchedOff)
+	for name, c := range map[string]struct {
+		ds   []device
+		want string
+	}{
+		"beside a whole one": {append(slices.Clone(half), board(cableOf("B", isOn)...)...), "hmic hear inB"},
+		"beside Stereo Mix":  {append(slices.Clone(half), board()...), "hmic hear speaker"},
+		"with no other way":  {append(slices.Clone(half), device{id: "m", name: "m", records: true}, device{id: "s", name: "s"}), errNoRoute},
+	} {
+		mic, call := "hmic", "hear"
+		if c.want == errNoRoute {
+			mic, call = "m", "s"
+		}
+		if got := planned(c.ds, wish{}, mic, call); got != c.want {
+			t.Errorf("%s: %s; want %s", name, got, c.want)
+		}
+	}
+	if _, err := plan(append(half, device{id: "m", name: "m", records: true}, device{id: "s", name: "s"}), wish{}, "m", "s"); err == nil || !strings.Contains(err.Error(), "Remedy: run se tool call-listener check") {
+		t.Errorf("the remedy: %v", err)
+	}
+}
+
+// When the call plays on the card of Stereo Mix, your voice goes to the device of the call: headphones there, and not the
+// speaker beside the microphone. On a speaker the others hear an echo, and start says so.
+func TestYourVoiceStaysInTheHeadphones(t *testing.T) {
+	ds := board(device{id: "phones", name: "Kopfhörer (Realtek(R) Audio)", card: "Realtek(R) Audio"})
+	if got := planned(ds, wish{}, "mic", "phones"); got != "mic phones phones near" {
+		t.Errorf("the headphones of the card: %s", got)
+	}
+	s, _ := plan(ds, wish{}, "mic", "speaker")
+	if say := strings.Join(s.say, " "); !strings.Contains(say, "you will hear your own voice") || !strings.Contains(say, "the others hear an echo") {
+		t.Errorf("start says: %q", say)
+	}
 }
 
 // The choice of the devices: a cable before Stereo Mix, because it makes no sound; the ones that Windows uses for calls; and
