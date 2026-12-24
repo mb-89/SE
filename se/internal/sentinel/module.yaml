@@ -81,6 +81,10 @@ parameters:
     schema: '"off" | *"on"'
     project: true
     help: whether the tests of a release run in a clean copy of the commit, without what Git ignores and what nobody committed. off runs them in your folder, for a project that needs files there which Git does not have; the report of the release then names these files
+  - key: release.env
+    schema: 'string | *""'
+    project: true
+    help: the names of further environment variables that the tests of a release need, such as DATABASE_URL, with commas between them. They get the usual ones, such as PATH and HOME; any other one is left out, for it could leave tests out. The report of the release names these
   - key: checks.background
     schema: '"off" | *"on"'
     project: true

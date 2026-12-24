@@ -349,7 +349,9 @@ func TestRealNothingRedGetsOut(t *testing.T) {
 		{"a red test", add, map[string]string{"a_test.go": red}, release, "the release suite failed: 1 of 1"},
 		{"a red test, with no hub", add, map[string]string{"a_test.go": red}, "SE_HUB_OFF=1 " + release, "the release suite failed: 1 of 1"},
 		{"a red test that the call leaves out", add, map[string]string{"a_test.go": red}, "GOFLAGS=-run=x " + release, "-run=x in GOFLAGS can leave tests out"},
-		{"a red case that the settings of Go leave out", add, map[string]string{"a_test.go": one}, "export GOENV=\"$PWD/.git/goenv\"; go env -w GOFLAGS=-run=TestA/one && " + release, "-run=TestA/one in GOFLAGS can leave tests out"},
+		{"a red case that the settings of Go leave out", add, map[string]string{"a_test.go": one}, "export GOENV=\"$PWD/.git/goenv\"; go env -w GOFLAGS=-run=TestA/one && " + release, "the release suite failed: 1 of 1"},
+		{"a red test command that an option of the tool hides", add, map[string]string{"se.yaml": settings + "components: {se: {config: {sentinel: {tests.command: \"sh check.sh\"}}}}\n", "check.sh": "[ -n \"$NODE_OPTIONS$PYTEST_PLUGINS\" ] || { echo it says no; exit 1; }\n"},
+			"NODE_OPTIONS=--test-name-pattern=one PYTEST_PLUGINS=drops " + release, "sh check.sh ended with exit 1: it says no"},
 		{"a red case after a run without it", add, map[string]string{"a_test.go": one}, "GOFLAGS=-skip=TestA/two '" + filepath.ToSlash(r.se) + "' test --all; " + release, "the release suite failed: 1 of 1"},
 		{"a red test command", add, map[string]string{"se.yaml": settings + "components: {se: {config: {sentinel: {tests.command: \"sh check.sh\"}}}}\n", "check.sh": "echo it says no; exit 1\n"}, release, "sh check.sh ended with exit 1: it says no"},
 		{"a red test that no runner takes", add, map[string]string{"test/lib.js": "require('node:test')('a', () => { throw 1 });\nit('b', () => {});\n"}, release, "no runner of SE takes test/lib.js"},
@@ -433,6 +435,14 @@ func TestRealAnHonestProjectReleases(t *testing.T) {
 	write("b.md", "# E\n\nIt serves REQ-00001, see [D](a.md).\n")
 	must("git add . && git commit -q -m x && git push -q origin main")
 	comes("a project with an item", "needs the yes of a person")
+	write("a_test.go", "package m\n\nimport (\n\t\"os\"\n\t\"testing\"\n)\n\nfunc TestA(t *testing.T) {\n\tif os.Getenv(\"DATABASE\") == \"\" {\n\t\tt.Fatal(\"no database\")\n\t}\n}\n")
+	must("git add . && git commit -q -m x && git push -q origin main")
+	release = "DATABASE=here " + release
+	comes("a test that needs a variable", "one that they need is named in release.env")
+	write("se.yaml", settings+"components: {se: {config: {sentinel: {release.env: DATABASE}}}}\n")
+	must("git add . && git commit -q -m x && git push -q origin main")
+	comes("the same with its name", "the tests got these variables too (release.env): DATABASE")
+	write("se.yaml", settings)
 	write(".gitignore", "*.env\n")
 	write("local.env", "x\n")
 	write("a_test.go", "package m\n\nimport (\n\t\"os\"\n\t\"testing\"\n)\n\nfunc TestA(t *testing.T) {\n\tif _, err := os.Stat(\"local.env\"); err != nil {\n\t\tt.Fatal(err)\n\t}\n}\n")

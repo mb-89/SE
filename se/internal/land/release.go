@@ -271,8 +271,10 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		}
 		items = append(items, "tested on: "+name)
 	}
-	if ran.inPlace != "" {
-		items = append(items, ran.inPlace)
+	for _, l := range []string{ran.inPlace, ran.env} {
+		if l != "" {
+			items = append(items, l)
+		}
 	}
 	for _, m := range run.Missed { // the person reads which rules said nothing
 		items = append(items, strings.Join(m.Rules, ", ")+" "+m.Error())
