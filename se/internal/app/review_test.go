@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	sio "se/internal/io"
+	"se/internal/io/files"
 	"se/internal/state"
 	"se/internal/testkit/fivesteps"
 )
@@ -61,27 +62,126 @@ func pass(t *testing.T, x sio.IO, write func(p, text string), chapter, prep stri
 	blesses(t, x, "gate-"+chapter)
 }
 
-// F61.d: a late change takes the bless of the person away. The fresh reviewer gets the whole chapter again, and the person blesses it again.
-func TestALateChangeIsReviewedAsAWhole(t *testing.T) {
+// F37.e: what the change touches decides the size of the review, and no line of the steps with decisions, budgets and
+// contracts is too small for one.
+func TestSizeOfAReview(t *testing.T) {
+	x, write := threePassed(t) // one project for all cases: each takes its change back
+	model, err := state.Model(x.Files, x.VCS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct{ name, gate, path, text, want string }{
+		{"a new layout", "gate-3", "ch3/reqs/r.md", "# Requirements\r\n\r\n\r\n- F1: It counts\r\n  the photos.\r\n- F2: It opens the   exit.\r\n", "checks only, the text of the chapter is the one of the last review"},
+		{"a text with no item", "gate-3", "ch3/notes/n.md", "How we all work on it.\n", "checks only, no requirement, interface, budget or decision was touched"},
+		{"a requirement", "gate-3", "ch3/reqs/r.md", "# Requirements\n\n- F1: It counts the films.\n- F2: It opens the exit.\n", "review of the change only, F1 changed since the last review"},
+		{"a new requirement", "gate-3", "ch3/reqs/r.md", "# Requirements\n\n- F1: It counts the photos.\n- F2: It opens the exit.\n- F3: It prints.\n", "review of the change only, F3 changed since the last review"},
+		{"a requirement that goes", "gate-3", "ch3/reqs/r.md", "# Requirements\n\n- F1: It counts the photos.\n", "review of the change only, F2 changed since the last review"},
+		{"a story in its place", "gate-3", "ch3/notes/s.md", "---\nid: S1\nkind: story\n---\n\nA day at the desk.\n", "checks only, no requirement, interface, budget or decision was touched"},
+		{"a file of no known form", "gate-3", "ch3/notes/x.yaml", "a: 1\n", "review of the change only, ch3/notes/x.yaml changed since the last review"},
+		{"a decision of the gate", "gate-5", "ch5/dec/d.md", "- D1: One hub for each.\n- D2: Files stay local (serves F1).\n", "review of the whole chapter, the decision D1 changed"},
+		{"a budget", "gate-5", "ch5/fit/f.md", "It starts in 3 seconds.\n", "review of the change only, ch5/fit/f.md changed since the last review"},
+		{"a contract", "gate-6", "ch6/contracts/c.md", "It takes a folder and gives a number.\n", "review of the change only, ch6/contracts/c.md changed since the last review"},
+		{"another chapter", "gate-6", "ch5/fit/f.md", "It starts in 3 seconds.\n", "checks only, the text of the chapter is the one of the last review"},
+	} {
+		was, no := x.Files.Read(c.path)
+		write(c.path, c.text)
+		for _, g := range model {
+			if g.ID != c.gate {
+				continue
+			}
+			r, ok, err := reviewOf(x, g)
+			if err != nil || !ok || r.Says() != c.want {
+				t.Errorf("%s: %q %v %v; want %q", c.name, r.Says(), ok, err, c.want)
+			}
+		}
+		if no != nil {
+			x.Files.(*files.Fake).Delete(c.path)
+		} else {
+			write(c.path, string(was))
+		}
+	}
+	x, write = gates(t, nil, true) // a gate that was never reviewed has no smaller review
+	write("ch5/a/a.md", "the text of the chapter")
+	model, _ = state.Model(x.Files, x.VCS)
+	for _, g := range model {
+		if _, ok, err := reviewOf(x, g); ok || err != nil {
+			t.Errorf("%s was never reviewed: %v %v", g.ID, ok, err)
+		}
+	}
+}
+
+// F37.e: when nothing that asks for a review changed, the bless of the person stands after the checks of SE, and with an
+// error it does not.
+func TestChecksOnlyLetsTheBlessStand(t *testing.T) {
 	x, write := threePassed(t)
+	x.Env["SE_CHAT"] = "c1" // an agent works: no person is needed
+	write("se.yaml", "project: {}\ncomponents: {se: {config: {process: {process.with-person: 0}}}}\n")
 	write("ch3/notes/n.md", "How we all work on it.\n")
 	ends(t, x, "", "3.1", "committed")
 	write("ch3/gate-prep/p.md", "The chapter is handed over again.\n")
-	ends(t, x, "", "3.5", "committed")
-	if _, out, _ := run(x, "", "gate-3"); !strings.Contains(out, "Review gate-3. Read only these files of the chapter: ch3/notes/, ch3/reqs/") {
-		t.Errorf("the brief of the whole chapter:\n%s", out)
+	write("se.yaml", "project: {}\ncomponents: {se: {config: {process: {process.with-person: 0}}}}\nrule.chk-030.level: error\n")
+	write("ch3/notes/n.md", "How we all work on [it](gone.md).\n")
+	ends(t, x, "", "3.1", "committed")
+	if code, _, errs := run(x, "", "3.5"); code == 0 || !strings.Contains(errs, "gate-3 needs only SE's checks, and they find: ") {
+		t.Errorf("with an error: %d %q", code, errs)
 	}
-	write("ch3/gate/r.md", "The second review.\n\n## Open points\n\nnone\n\nVerdict: passed, by the second reviewer\n")
-	ends(t, x, "", "gate-3", "gate-3: ready for the person, as an issue")
-	if st, err := state.ReadStatus(x); err != nil || st.Gate["gate-3"] == "passed" {
-		t.Errorf("the gate is %q before the bless, %v", st.Gate["gate-3"], err)
+	if st, _ := state.ReadStatus(x); st.Gate["gate-3"] == "passed" && len(st.Changed["3.5"]) == 0 {
+		t.Errorf("the gate passed with an error")
 	}
-	blesses(t, x, "gate-3")
+	write("ch3/notes/n.md", "How we all work on it.\n")
+	ends(t, x, "", "3.1", "committed")
+	ends(t, x, "", "3.5", "gate-3: no new review, no requirement, interface, budget or decision was touched")
+	st, err := state.ReadStatus(x)
+	if b := st.Blessed["gate-3"]; err != nil || st.Gate["gate-3"] != "passed" || b.By != "kim" {
+		t.Errorf("the gate after the checks: %q %+v %v", st.Gate["gate-3"], b, err)
+	}
 }
 
-// se step done gives a lost checkpoint back, and no word of the person: a gate stays with them, and a chapter that
-// changed is reviewed again.
-// serves: F61.d, F64.c
+// F61.f, F37.e: a late change of a requirement is reviewed at each gate that it reaches, each against the text that the person
+// blessed there. The reviewer gets the change alone, its report needs a part on it, and the person blesses it again.
+func TestLateChangeIsReviewedAtEachGate(t *testing.T) {
+	x, write := threePassed(t)
+	write("ch3/reqs/r.md", "# Requirements\n\n- F1: It counts the films.\n- F2: It opens the exit.\n")
+	ends(t, x, "", "3.2", "committed")
+	write("ch3/gate-prep/p.md", "The chapter is handed over again.\n")
+	ends(t, x, "", "3.5", "gate-3: review of the change only, F1 changed since the last review")
+	_, out, _ := run(x, "", "gate-3")
+	for _, w := range []string{"Review the change of gate-3 since the last review", "Read only these files: ch3/reqs/r.md, ch3/gate/.", "F1 was:\n> It counts the photos.", "F1 is now:\n> It counts the films."} {
+		if !strings.Contains(out, w) {
+			t.Errorf("the brief lacks %q:\n%s", w, out)
+		}
+	}
+	for _, w := range []string{"F2", "ch3/notes/"} {
+		if strings.Contains(out[strings.Index(out, "Review the change"):], w) {
+			t.Errorf("the brief holds %q, which did not change:\n%s", w, out)
+		}
+	}
+	write("ch3/gate/r.md", "The review.\n\n## Open points\n\nnone\n\nVerdict: passed, by the second reviewer\n")
+	refuses(t, x, "", "gate-3", `has no part "Change since `, "F1 changed since the last review")
+	model, _ := state.Model(x.Files, x.VCS)
+	i := 0
+	for model[i].ID != "gate-3" {
+		i++
+	}
+	r, _, _ := reviewOf(x, model[i])
+	write("ch3/gate/r.md", "The review.\n\n## "+r.Part()+"\n\nNo finding on films.\n\n## Open points\n\nnone\n\nVerdict: passed, by the second reviewer\n")
+	ends(t, x, "", "gate-3", "gate-3: ready for the person, as an issue")
+	blesses(t, x, "gate-3")
+	// the change goes on into chapter 5, whose gate is measured from its own review
+	write("ch5/dec/d.md", "- D1: One hub for all.\n- D2: Films stay local (serves F1).\n")
+	ends(t, x, "", "5.4", "committed")
+	write("ch5/fit/f.md", "It starts in 2 seconds, with films too.\n")
+	ends(t, x, "", "5.6", "committed")
+	write("ch5/gate-prep/p.md", "The chapter is handed over again.\n")
+	ends(t, x, "", "5.7", "gate-5: review of the whole chapter, the decision D2 changed")
+	if _, out, _ = run(x, "", "gate-5"); !strings.Contains(out, "Review gate-5. Read only these files of the chapter: ch5/dec/, ch5/fit/") {
+		t.Errorf("the brief of the whole chapter:\n%s", out)
+	}
+}
+
+// se step done gives a lost checkpoint back, and no word of the person: a gate stays with them, and a decision that changed since
+// the last review is reviewed.
+// serves: F61.d, F37.e, F64.c
 func TestStepDoneIsNoReviewOfAGate(t *testing.T) {
 	x, write := threePassed(t)
 	x.Env["SE_CHAT"] = "c1"
@@ -97,7 +197,7 @@ func TestStepDoneIsNoReviewOfAGate(t *testing.T) {
 	}
 	code, out, errs := run(x, "", "gate-5")
 	st, err := state.ReadStatus(x)
-	if err != nil || st.Gate["gate-5"] == "passed" {
+	if err != nil || st.Gate["gate-5"] == "passed" || strings.Contains(out, "no new review") {
 		t.Errorf("the gate is %q after se gate-5: %d %q %q %v", st.Gate["gate-5"], code, out, errs, err)
 	}
 }

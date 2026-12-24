@@ -7,6 +7,7 @@ pins: {
 		"gate preparation": "7c6291be5ac2"
 	}
 	"gate-1": {
+		"review of a change": "6aaaa0f0200e"
 		"round 1 understand": "e1347f74eabc"
 		"round 2 verify": "cac0e4529799"
 		"round 3 validate": "edae1c30544f"
@@ -20,6 +21,7 @@ pins: {
 		"gate preparation": "7c6291be5ac2"
 	}
 	"gate-2": {
+		"review of a change": "6aaaa0f0200e"
 		"round 1 understand": "e1347f74eabc"
 		"round 2 verify": "cac0e4529799"
 		"round 3 validate": "edae1c30544f"
@@ -33,6 +35,7 @@ pins: {
 		"gate preparation": "7c6291be5ac2"
 	}
 	"gate-3": {
+		"review of a change": "6aaaa0f0200e"
 		"round 1 understand": "e1347f74eabc"
 		"round 2 verify": "cac0e4529799"
 		"round 3 validate": "edae1c30544f"
@@ -46,6 +49,7 @@ pins: {
 		"gate preparation": "7c6291be5ac2"
 	}
 	"gate-4": {
+		"review of a change": "6aaaa0f0200e"
 		"round 1 understand": "e1347f74eabc"
 		"round 2 verify": "cac0e4529799"
 		"round 3 validate": "edae1c30544f"
@@ -59,6 +63,7 @@ pins: {
 		"gate preparation": "7c6291be5ac2"
 	}
 	"gate-5": {
+		"review of a change": "6aaaa0f0200e"
 		"round 1 understand": "e1347f74eabc"
 		"round 2 verify": "cac0e4529799"
 		"round 3 validate": "edae1c30544f"
@@ -78,6 +83,7 @@ pins: {
 		"gate preparation": "7c6291be5ac2"
 	}
 	"gate-6": {
+		"review of a change": "6aaaa0f0200e"
 		"round 1 understand": "e1347f74eabc"
 		"round 2 verify": "cac0e4529799"
 		"round 3 validate": "edae1c30544f"
@@ -91,6 +97,7 @@ pins: {
 		"gate preparation": "7c6291be5ac2"
 	}
 	"gate-7": {
+		"review of a change": "6aaaa0f0200e"
 		"round 1 understand": "e1347f74eabc"
 		"round 2 verify": "cac0e4529799"
 		"round 3 validate": "edae1c30544f"
