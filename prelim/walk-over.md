@@ -1,6 +1,6 @@
 # The walk-over
 
-You answer 37 questions with yes or no, in less than an hour. Each question stands for itself. Nobody asks you about the rest: it is in [walk-over-small.md](walk-over-small.md). If the time is short, take list A alone: 13 questions, about 15 minutes.
+You answer 39 questions with yes or no, in less than an hour. Each question stands for itself. Nobody asks you about the rest: it is in [walk-over-small.md](walk-over-small.md). If the time is short, take list A alone: 15 questions, about 20 minutes.
 
 Under each question stand the reason, what a no costs (or a yes, where the yes changes something), and my advice. The names in brackets are for the agent that writes your answer down.
 
@@ -82,108 +82,120 @@ Why: you could open the file and see it. But the requirement says that SE stores
 A no: nothing changes, and nothing is lost, for none of it is built.  
 My advice: no. [#3020, F4.f]
 
+**14. SE marks its findings in your editor while you type. Is it enough when they come only when you save?**  
+Why: the part of SE that does it while you type has about 1,500 lines. A save could start a check that has about thirty.  
+A yes: that part goes, and with it the values that the editor offers you in a field. A no: it stays, and grows as planned.  
+My advice: yes, if you seldom write requirements by hand in an editor. [DEC-8b, F44.e; nothing is built for it]
+
+**15. You try out a part of SE from a folder on your own computer. SE builds that part for you today. Is it enough when you build it yourself, and SE only starts it?**  
+Why: about four hundred lines go, and no such part exists yet in this project. Your requirement says that SE builds it.  
+A yes: SE no longer keeps the last good build when a new one breaks. A no: nothing changes.  
+My advice: yes. [F11.j; nothing is built for it]
+
 ## B. What you will notice
 
-**14. At the end of a chapter there is a gate. Is it enough when you bless one small issue, with the report of a reviewer in it?**  
+**16. At the end of a chapter there is a gate. Is it enough when you bless one small issue, with the report of a reviewer in it?**  
 You see: one more issue in the cockpit. A gate that did not pass its review does not come to you.  
 A no: a gate gets its own page and its own verdict again. [PS5.2 #2516]
 
-**15. In the first four chapters, shall the agent stop after each step and wait for your yes?**  
+**17. In the first four chapters, shall the agent stop after each step and wait for your yes?**  
 You see: questions and drafts in the chat. The bless itself comes once, at the end of the chapter.  
 A no: the agent does several steps alone and shows you the result. That is one number in the settings. [#2985, process.with-person]
 
-**16. You change a requirement. Some issues that you blessed before rest on it. Shall each of these ask you again whether your yes still holds?**  
+**18. You change a requirement. Some issues that you blessed before rest on it. Shall each of these ask you again whether your yes still holds?**  
 You see: old issues again in your list, each with that one question. Issues that do not rest on your change stay quiet.  
 A no: the agent decides it and leaves a note. [flow CK2.6]
 
-**17. You blessed a result. Then an agent has to solve a merge conflict in it, in code that you never see. Shall your yes still count?**  
+**19. You blessed a result. Then an agent has to solve a merge conflict in it, in code that you never see. Shall your yes still count?**  
 You said: "The more dependencies it has, or the more deviations or open points, we should know."  
 You see: one line on the issue that says so, and no second question.  
 A no: each such issue comes to you once more. [flow-52]
 
-**18. An agent hands in a result with a change that your yes did not cover. Must you bless it again?**  
+**20. An agent hands in a result with a change that your yes did not cover. Must you bless it again?**  
 You see: now and then a result that you read a second time. Before that, a worker looks at it once more.  
 A no: it stays blessed, and the change goes in without your yes. [se-flow, list of 24 December, 9]
 
-**19. You say yes to a new version in the chat only. Shall that be enough to release it?**  
+**21. You say yes to a new version in the chat only. Shall that be enough to release it?**  
 You see now: an issue with the report of the release. Only your own press on its button counts, or a yes that you type in your own terminal.  
 A yes: the chat is enough, and then any agent could release.  
 My advice: no. [#2574]
 
-**20. A row in the list of the flow page is folded, and you cannot see its text. May its button "Bless" work all the same?**  
+**22. A row in the list of the flow page is folded, and you cannot see its text. May its button "Bless" work all the same?**  
 You see: you can bless without opening the row.  
 A no: the row opens first. That is one more tap each time, and a small change. [se-flow, list of 24 December, 3]
 
-**21. Your phone has no network. Shall you still be able to read and bless the issues that it has already loaded?**  
+**23. Your phone has no network. Shall you still be able to read and bless the issues that it has already loaded?**  
 You see: your answers go out by themselves as soon as the network is back.  
 A no: the button stays grey until you have network again. [se-flow, list of 24 December, 1 and 4]
 
-**22. A retro finds many things. Where only one way is good, may the agent decide alone, and ask you only about the rest?**  
+**24. A retro finds many things. Where only one way is good, may the agent decide alone, and ask you only about the rest?**  
 You see: one short issue with the open questions. The rest becomes issues, and you bless each before it is built.  
 A no: you answer in the report itself. [PG12 #2572, LN2.11]
 
-**23. An agent wants to do something by hand that SE has a command for, for example a push. Shall SE stop it?**  
+**25. An agent wants to do something by hand that SE has a command for, for example a push. Shall SE stop it?**  
 You see: now and then an agent that is stopped and then takes the right command.  
 A no: a warning, and the agent goes on. That is one word for each rule. [block lists #2511, tools.replaced]
 
-**24. SE reads each text before it goes to GitHub. When it finds something private, shall it stop the text, even if it is wrong now and then?**  
+**26. SE reads each text before it goes to GitHub. When it finds something private, shall it stop the text, even if it is wrong now and then?**  
 You see: a refusal that says where the private word stands. You can take a word off the list.  
 A no: only a warning, and then the text is public. [WQ4.4]
 
-**25. The work of two people is merged, and a requirement or a test gets lost. Shall SE stop the push until somebody confirms that this was intended?**  
+**27. The work of two people is merged, and a requirement or a test gets lost. Shall SE stop the push until somebody confirms that this was intended?**  
 You see: a push that stops and names what is missing.  
 A no: a warning. [CK5.9]
 
-**26. You put a requirement into the backlog. Shall it then disappear from all reviews until you take it out again?**  
+**28. You put a requirement into the backlog. Shall it then disappear from all reviews until you take it out again?**  
 You see: shorter reviews. A test that serves only this requirement goes with it. If something still points at a backlogged item, that is an error.  
 A no: backlogged items stand in each review again. [CK2.4 #2526]
 
-**27. From chapter five on, an agent fills in a form for each step. Shall it ask you only the points that it cannot answer?**  
+**29. From chapter five on, an agent fills in a form for each step. Shall it ask you only the points that it cannot answer?**  
 You see: the agent makes a file, asks you what is missing, and ends the step when the form is complete.  
 A no: the agent writes free text again. [TPL1 #2718]
 
-**28. SE can give you a form to fill in as a file. You open it, press Save, and put the file into the chat. Is that good enough for you?**  
+**30. SE can give you a form to fill in as a file. You open it, press Save, and put the file into the chat. Is that good enough for you?**  
 You see: a page without a send button, because SE has no web server.  
 A no: the agent asks you the fields one by one in the chat. [PG2.2, PG2.3]
 
-**29. Shall the agent give you only the point, and explain more only when you ask?** If it has a question for you, the question comes last.  
+**31. Shall the agent give you only the point, and explain more only when you ask?** If it has a question for you, the question comes last.  
 You see: shorter answers, in every project with SE.  
 A no: tell the agent what you miss; it is a text of a few lines. [PS7]
 
-**30. You make a remark while an agent works. Shall the agent only write it down, and do nothing until you tell it to?**  
+**32. You make a remark while an agent works. Shall the agent only write it down, and do nothing until you tell it to?**  
 You see: "noted" in place of a change that you did not order. This holds in every project with SE. A clear task is still done at once.  
 A no: it works on each remark at once. [#2382]
 
-**31. The old board goes. Your old list of ideas is only there. Shall we save it before the board is deleted?**  
+**33. The old board goes. Your old list of ideas is only there. Shall we save it before the board is deleted?**  
 You see: an agent brings the list over, as ideas for later. Eight more pieces are only on the board: why the work began anew, open points and answers of three old gates, and a private handover. They go with the board, unless you name one.  
 A no: the list goes too. [ch7/board-retirement.md]
 
-**32. The pages of SE stay light, also when your phone is set to dark. Is that good enough for now?**  
-You see: a white page at night.  
-A no: one more set of colours for the pages that SE draws. [PG2.3]
+**34. GitHub can delete a branch by itself once it is merged. Will you switch that on in the settings of the repository?**  
+You see: old branches go right after a merge. It is one click, and only you can do it: Settings, General, Pull Requests.  
+A yes: about three hundred lines of SE go. A branch that was merged without a pull request then stays, until somebody deletes it.  
+A no: SE cleans up as today.  
+My advice: yes. [F22.f; nothing is built for it]
 
-**33. Five small parts of the flow page may be of no use to you, for example dictation. Shall we go through them now?**  
+**35. Five small parts of the flow page may be of no use to you, for example dictation. Shall we go through them now?**  
 You say "keep" or "away" to each: the end day of the plan; the documents on the page, which GitHub shows too; the estimates beside the lists; the dictation, for your keyboard has its own; swiping through what waits for you.  
 A no: all five stay. [se-flow; 693, 323, 190, 219 and 179 lines]
 
 ## C. Costs and money
 
-**34. Most tests run without a paid model. Six times a test started a paid agent, and nobody had asked for it. Shall such a test run only after somebody switches paid runs on?**  
+**36. Most tests run without a paid model. Six times a test started a paid agent, and nobody had asked for it. Shall such a test run only after somebody switches paid runs on?**  
 You see: a release that runs its paid tests only when somebody says so.  
 A no: each run of the real tests can cost money. It is not in yet. [SE_PAID, provisional/test-speed]
 
-**35. Every third retro runs two small tasks with a paid agent, to test SE. May it do that without asking you each time?**  
+**37. Every third retro runs two small tasks with a paid agent, to test SE. May it do that without asking you each time?**  
 Why: only a real agent shows that SE starts cleanly. Nobody has measured the price of the two tasks yet.  
 A no: the report says "not run" there, until you order it. [LN2.13 #2906]
 
-**36. The big overhaul would run about fourteen paid agents at once for a day. Nobody knows the price yet. Shall you get an estimate first, and nothing starts before your yes?**  
+**38. The big overhaul would run about fourteen paid agents at once for a day. Nobody knows the price yet. Shall you get an estimate first, and nothing starts before your yes?**  
 Why: one agent alone took off fifteen to forty percent in an hour, and nobody knows the price in advance. Several agents get the same task, and the best result wins.  
 A no: it starts without an estimate. The other way, one agent after the other, takes about five days.  
 My advice: yes. [prelim/overhaul-2/tournament.md]
 
 ## The last question
 
-**37. In these two weeks agents built about 750 small things before you had blessed their design. May they all count as blessed, although you have not heard about them?**  
+**39. In these two weeks agents built about 750 small things before you had blessed their design. May they all count as blessed, although you have not heard about them?**  
 Why: else more than a hundred issues come to you once more, one by one. They are in the list of the small ones, and each can be changed later. What you rejected today stays rejected.  
 A no: what is built stays built, and these issues wait for your bless one by one.  
 My advice: yes. [DEC-U76]
