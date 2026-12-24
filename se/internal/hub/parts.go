@@ -380,8 +380,8 @@ func (p *partHost) clear(id string) {
 // handover hooks already wait for the next one.
 const stopWait = time.Second
 
-// partStopWait is stopWait for a part of the program: the door answers the hooks it took, which wait 2 s at most.
-const partStopWait = 5 * time.Second
+// partStopWait is stopWait for a part of the program.
+const partStopWait = module.StopWait
 
 // within runs stop and goes on after limit when it has not come back: a daemon that waits for a part that does not
 // stop would keep its place for ever, and nobody would notice.

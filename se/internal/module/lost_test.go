@@ -10,6 +10,14 @@ import (
 type gone struct {
 	link
 	closed chan struct{}
+	stop   chan func([]byte) []byte // gets what serves StopSubject; nil: nobody asks
+}
+
+func (g gone) Subscribe(subject string, fn func([]byte) []byte) (func(), error) {
+	if subject == StopSubject && g.stop != nil {
+		g.stop <- fn
+	}
+	return func() {}, nil
 }
 
 func (g gone) Closed() <-chan struct{} { return g.closed }
@@ -49,7 +57,7 @@ func TestTheModuleHostStartsTheNextHub(t *testing.T) {
 		"the last host still ends":            {func(end func()) error { end(); return nil }, nil, 3, ExitNoHub, true},
 		"a part breaks and the hub lives":     {func(func()) error { return broke }, nil, 0, ExitNoHub, false},
 	} {
-		g := gone{link{served: map[string]func([]byte) []byte{}}, make(chan struct{})}
+		g := gone{link{served: map[string]func([]byte) []byte{}}, make(chan struct{}), nil}
 		tries, orphans := 0, 0
 		s := Sys{Env: map[string]string{NameEnv: HostName}, TryLock: func(string) (func(), bool, error) { tries++; return func() {}, tries <= c.held, nil },
 			Dial: func(string, string, string, string) (Endpoints, error) { return g, c.dial }}
@@ -61,4 +69,29 @@ func TestTheModuleHostStartsTheNextHub(t *testing.T) {
 			t.Errorf("%s: exit code %d, the next hub started %d times; want %d, and a start: %v", name, code, orphans, c.code, c.again)
 		}
 	}
+}
+
+// The hub asks the parts to stop, and goes before they did. The host waits for the stops all the same: the door must be closed before the next hub
+// opens it.
+func TestTheNextHubWaitsForTheStopsOfTheParts(t *testing.T) {
+	g := gone{link{served: map[string]func([]byte) []byte{}}, make(chan struct{}), make(chan func([]byte) []byte, 1)}
+	s := Sys{Env: map[string]string{NameEnv: HostName}, TryLock: func(string) (func(), bool, error) { return func() {}, false, nil },
+		Dial: func(string, string, string, string) (Endpoints, error) { return g, nil }}
+	stopping, closed := make(chan struct{}), make(chan struct{})
+	parts := map[string]Part{"door": func(Host) (func(), error) {
+		return func() { close(stopping); time.Sleep(200 * time.Millisecond); close(closed) }, nil
+	}}
+	go func() {
+		stop := <-g.stop
+		go stop(nil)
+		<-stopping
+		close(g.closed)
+	}()
+	RunHost(s, parts, []string{"door"}, func([]byte) {
+		select {
+		case <-closed:
+		default:
+			t.Error("the next hub starts while a part still stops")
+		}
+	})
 }

@@ -499,12 +499,15 @@ func ValueReply(v sio.Value) OpReply {
 	return OpReply{Messages: raw, Counts: v.Counts, Provided: v.Provided, Unknown: v.Unknown, Missing: v.Missing, Fixture: v.Fixture}
 }
 
+// StopWait is how long the parts of a program may take to stop: the door answers the hooks that it took, which wait 2 s at most, and is closed before
+// the next hub opens it.
+const StopWait = 5 * time.Second
+
 // The waits of a module host at its start and at its end.
 const (
 	heldFor   = 3 * time.Second // for the lock that the host of the last hub holds
 	heldPause = 50 * time.Millisecond
-	lostFor   = time.Second     // for the end of the connection, which a part can see first
-	lostStop  = 3 * time.Second // for the stops of the parts: the door must be closed before the next hub opens it
+	lostFor   = time.Second // for the end of the connection, which a part can see first
 )
 
 // errLost ends the start of a module host whose hub went.
@@ -569,15 +572,15 @@ func RunHost(s Sys, parts map[string]Part, names []string, orphan func(stand []b
 		var mu sync.Mutex // the parts start beside the look at the connection
 		var stops []func()
 		over := false
-		stopAll := func() {
+		stopAll := sync.OnceFunc(func() { // who comes second waits for the first
 			mu.Lock()
 			all := stops
-			stops, over = nil, true
+			over = true
 			mu.Unlock()
 			for _, stop := range slices.Backward(all) {
 				stop()
 			}
-		}
+		})
 		add := func(stop func(), err error) error {
 			if err != nil {
 				return err
@@ -613,7 +616,7 @@ func RunHost(s Sys, parts map[string]Part, names []string, orphan func(stand []b
 				return e.Publish(HelloSubject, mustJSON(hello))
 			}()
 		}()
-		stop := func() { host.AtMost(lostStop, stopAll) }
+		stop := func() { host.AtMost(StopWait, stopAll) }
 		select {
 		case err := <-started:
 			return stop, err
