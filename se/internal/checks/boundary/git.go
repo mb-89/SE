@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 
+	"se/internal/errid"
 	"se/internal/msg"
 )
 
@@ -21,7 +22,7 @@ import (
 const VCSPort = "internal/io/vcs/"
 
 // GitRule is the rule of the findings of the Git boundary check.
-const GitRule = "boundary.git"
+const GitRule = string(errid.BoundaryGit)
 
 // GitDoors gives the files outside the version control port that may run git, each with its reason (VC1.3 G3):
 // the git: of the doors' module.yaml (MOD1.5). A door that runs no git any more gives a finding, so the list only

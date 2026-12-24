@@ -161,6 +161,13 @@ func (g git) LogSince(ref string, since time.Time) (r0 []sio.Commit, err error) 
 	return g.VersionControl.LogSince(ref, since)
 }
 
+func (g git) Newest(ref string, n int) (r0 []sio.Commit, err error) {
+	if err = g.d.fails("Newest"); err != nil {
+		return
+	}
+	return g.VersionControl.Newest(ref, n)
+}
+
 func (g git) Head(ref string) (r0 sio.Commit, err error) {
 	if err = g.d.fails("Head"); err != nil {
 		return
@@ -208,6 +215,13 @@ func (g git) Untracked() (r0 []string, err error) {
 		return
 	}
 	return g.VersionControl.Untracked()
+}
+
+func (g git) Staged() (r0 []string, err error) {
+	if err = g.d.fails("Staged"); err != nil {
+		return
+	}
+	return g.VersionControl.Staged()
 }
 
 func (g git) Unmerged() (r0 []string, err error) {

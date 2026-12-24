@@ -26,7 +26,7 @@ package model
 		]
 		inputs: [
 			"Every Markdown output of those steps",
-			"The levels `finding.prose.*`",
+			"The levels `rule.<id>.level`",
 		]
 		process: [
 			"1. Check (tool): `se check` on the outputs reports each break that a tool can decide.",

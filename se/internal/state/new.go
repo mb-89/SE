@@ -11,6 +11,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"se/internal/cli"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/vcs"
 	"se/internal/process"
@@ -38,15 +39,15 @@ func New(x sio.IO, args []string, starters ...Starter) cli.Answer {
 		return here(x, starters)
 	}
 	if len(args) != 1 || strings.HasPrefix(args[0], "-") {
-		return cli.Refuse("se new takes one name", "se new <name>")
+		return cli.Refuse(errid.CliUsage, "se new takes one name", "se new <name>")
 	}
 	inRepo := InRepo(x.VCS)
 	mark, err := x.Files.Read(sio.ProjectFile)
 	if err != nil && !errors.Is(err, sio.ErrNotFound) {
-		return cli.Fail("cannot tell whether this folder is an SE project ("+err.Error()+")", "se new "+args[0]+" again")
+		return cli.Fail(errid.StateRead, "cannot tell whether this folder is an SE project ("+err.Error()+")", "se new "+args[0]+" again")
 	}
 	if err == nil && inRepo && sio.MarkOf(mark) != sio.Foreign {
-		return cli.Refuse("this folder is an SE project already", "go on with se next; for another project, se new "+args[0]+" in another folder")
+		return cli.Refuse(errid.StateNewAlready, "this folder is an SE project already", "go on with se next; for another project, se new "+args[0]+" in another folder")
 	}
 	return Make(x, args[0], !inRepo && empty(x.Files), starters...)
 }
@@ -54,15 +55,15 @@ func New(x sio.IO, args []string, starters ...Starter) cli.Answer {
 // Make is New for the project name: here, in the folder of the call, or in the new folder name.
 func Make(x sio.IO, name string, here bool, starters ...Starter) cli.Answer {
 	if strings.ContainsAny(name, `/\`) || name == "." || name == ".." || strings.TrimSpace(name) == "" {
-		return cli.Refuse(name+" is not a folder name", "se new <name>, with a name and no path")
+		return cli.Refuse(errid.StateNewName, name+" is not a folder name", "se new <name>, with a name and no path")
 	}
 	if x.Identity != nil { // before anything is written: a project with no first commit helps nobody
 		who, mail, err := x.Identity.Identity()
 		if err != nil {
-			return cli.Fail("cannot read who you are from Git ("+err.Error()+")", "se new "+name+" again")
+			return cli.Fail(errid.VcGit, "cannot read who you are from Git ("+err.Error()+")", "se new "+name+" again")
 		}
 		if who == "" || mail == "" {
-			return cli.Refuse("Git does not know who you are, so it cannot commit",
+			return cli.Refuse(errid.StateNewWho, "Git does not know who you are, so it cannot commit",
 				`git config --global user.name "<your name>"; git config --global user.email "<your email>"; then se new `+name)
 		}
 	}
@@ -78,28 +79,28 @@ func Make(x sio.IO, name string, here bool, starters ...Starter) cli.Answer {
 		_, folder := x.Files.List(name)
 		switch {
 		case file == nil || folder == nil:
-			return cli.Refuse(name+" exists", "se new <name> with a new name")
+			return cli.Refuse(errid.StateNewTaken, name+" exists", "se new <name> with a new name")
 		case !errors.Is(file, sio.ErrNotFound) || !errors.Is(folder, sio.ErrNotFound):
 			why := file
 			if errors.Is(file, sio.ErrNotFound) {
 				why = folder
 			}
-			return cli.Fail("cannot tell whether "+name+" exists ("+why.Error()+")", "se new "+name+" again")
+			return cli.Fail(errid.StateRead, "cannot tell whether "+name+" exists ("+why.Error()+")", "se new "+name+" again")
 		}
 		if g, err = x.VCS.New(name); err == nil {
 			fs, err = x.Files.In(name)
 		}
 	}
 	if err != nil {
-		return cli.Fail("cannot make the repository of "+name+" ("+err.Error()+")", "se new "+name+" again")
+		return cli.Fail(errid.VcGit, "cannot make the repository of "+name+" ("+err.Error()+")", "se new "+name+" again")
 	}
 	paths, err := missing(fs, name, starters, true)
 	if err != nil {
-		return cli.Fail("cannot write the files of "+name+" ("+err.Error()+")", "se new, which writes what is missing")
+		return cli.Fail(errid.StateWrite, "cannot write the files of "+name+" ("+err.Error()+")", "se new, which writes what is missing")
 	}
 	id, err := g.Commit("se new "+name, sio.Trailers{{Key: "SE-Version", Value: Version}, {Key: LookLine, Value: Here}}, paths)
 	if err != nil {
-		return cli.Fail("cannot commit the files of "+name+" ("+err.Error()+")", "commit "+strings.Join(paths, ", "))
+		return cli.Fail(errid.VcGit, "cannot commit the files of "+name+" ("+err.Error()+")", "commit "+strings.Join(paths, ", "))
 	}
 	where, next := "in this folder", ""
 	if !here {
@@ -113,7 +114,7 @@ func Make(x sio.IO, name string, here bool, starters ...Starter) cli.Answer {
 	return a
 }
 
-// LookLine is the commit trailer that records from where a project looks again at what rests on a changed text (trc-002):
+// LookLine is the commit trailer that records from where a project looks again at what rests on a changed text (chk-027):
 // a commit, or Here for the commit that says it. Git keeps the first one, so a later one moves nothing.
 const (
 	LookLine = "SE-Looks-From"
@@ -142,15 +143,15 @@ func Choice(f sio.Files, g wstate.Git) string {
 // here is `se new` with no name: the missing files of an SE project in the repository of the call.
 func here(x sio.IO, starters []Starter) cli.Answer {
 	if !InRepo(x.VCS) {
-		return cli.Refuse("not in a Git repository", "se new <name> makes a new project in a new folder")
+		return cli.Refuse(errid.VcNoRepository, "not in a Git repository", "se new <name> makes a new project in a new folder")
 	}
 	name := projectName(x)
 	paths, err := missing(x.Files, name, starters, false)
 	switch {
 	case errors.Is(err, sio.ErrNoPlace):
-		return cli.Refuse("se new cannot add the key project: to se.yaml: "+err.Error(), "add the key project: to se.yaml by hand, and in it name: "+name)
+		return cli.Refuse(errid.StateNewMark, "se new cannot add the key project: to se.yaml: "+err.Error(), "add the key project: to se.yaml by hand, and in it name: "+name)
 	case err != nil:
-		return cli.Fail("cannot write the files of the project ("+err.Error()+")", "se new again")
+		return cli.Fail(errid.StateWrite, "cannot write the files of the project ("+err.Error()+")", "se new again")
 	case len(paths) == 0:
 		return cli.Result("SE project: nothing is missing")
 	}

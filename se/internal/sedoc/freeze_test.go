@@ -109,7 +109,7 @@ func TestFrozenUntilMoved(t *testing.T) {
 	// The move: a person writes the new version into the document.
 	_ = f.Seed(matrix, []byte(strings.Replace(string(home), "pugh@1.0.0", "pugh@1.1.0", 1)))
 	_, err := s2.Get(req(GetName, map[string]any{"path": matrix}))
-	if r := refusal(t, err, "doc.refused"); !strings.Contains(r.Cause, "/criteria/0/weight is 4") {
+	if r := refusal(t, err, "doc-105"); !strings.Contains(r.Cause, "/criteria/0/weight is 4") {
 		t.Fatalf("the moved document is not judged by 1.1.0: %+v", r)
 	}
 }
@@ -149,7 +149,7 @@ func mustTemplate(t *testing.T, s *Service, ref string) *Template {
 func TestVersionMissing(t *testing.T) {
 	s, _ := service(t)
 	_, err := s.template("se-std/pugh@0.9.0")
-	if r := refusal(t, err, "doc.template"); !strings.Contains(r.Cause, "the document needs se-std/pugh@0.9.0; SE has se-std/pugh@1.0.0") {
+	if r := refusal(t, err, "doc-106"); !strings.Contains(r.Cause, "the document needs se-std/pugh@0.9.0; SE has se-std/pugh@1.0.0") {
 		t.Fatalf("%+v", r)
 	}
 	if v := s.Standing("se-std/pugh@0.9.0"); v.State != VersionMissing || v.Now != "se-std/pugh@1.0.0" {
@@ -200,7 +200,7 @@ func TestFrozenEdited(t *testing.T) {
 		t.Fatalf("the archive with the line ends of Windows: %v", err)
 	}
 	_ = f.Seed(p, []byte(strings.Replace(string(b), "<=5", "<=9", 1)))
-	refusal(t, reweigh(s2, matrix, 5), "doc.template")
+	refusal(t, reweigh(s2, matrix, 5), "doc-106")
 	v := s2.Standing("se-std/pugh@1.0.0")
 	if v.State != VersionMissing || !slices.Equal(v.Edited, []string{strings.TrimSuffix(p, "/se-std/pugh/content.cue")}) {
 		t.Fatalf("standing %+v", v)
@@ -213,7 +213,7 @@ func TestArchiveRoundTrip(t *testing.T) {
 	a := archive{s.Files}
 	for _, ref := range []string{"se-std/pugh", "se-std/item", "se-std/item/card", "acme/risk", "acme/pugh"} {
 		tp := mustTemplate(t, s, ref)
-		if err := a.keep(tp); err != nil {
+		if _, err := a.keep(tp); err != nil {
 			t.Fatal(err)
 		}
 		old, edited := a.load(tp.Ref(), std.FS)
@@ -271,6 +271,57 @@ func TestPin(t *testing.T) {
 	} {
 		if got := Pin(c[0], c[1]); got != c[2] {
 			t.Errorf("Pin(%q, %q) = %q; want %q", c[0], c[1], got, c[2])
+		}
+	}
+}
+
+// PS2.3: the archive belongs into Git. Where Git ignores it, SE writes the lines that bring it in, as few as help; when
+// no line helps, .gitignore stays as it was and the answer says it once. Git is asked only when a version is new.
+func TestTheArchiveIsNotIgnored(t *testing.T) {
+	short, long := exceptions()[0], exceptions()[1]
+	for name, c := range map[string]struct {
+		was, needs string // Git takes the archive once .gitignore holds needs
+		want       string // what .gitignore ends with; "" as it was
+		asks       int
+		said       bool
+	}{
+		"not ignored":   {was: "*.log\n", needs: "", asks: 1},
+		"a pattern":     {was: "*.json", needs: short[1], want: strings.Join(short, "\n") + "\n", asks: 2},
+		"the whole .se": {was: ".se/\n", needs: long[1], want: strings.Join(long, "\n") + "\n", asks: 3},
+		"another file":  {was: ".se/\n", needs: "nothing helps", asks: 3, said: true},
+		"no .gitignore": {was: "", needs: "nothing helps", asks: 3, said: true},
+	} {
+		s, f := service(t)
+		if c.was != "" {
+			_ = f.Seed(".gitignore", []byte(c.was))
+		}
+		asks := 0
+		s.Changed = func() ([]string, error) {
+			asks++
+			b, _ := f.Read(".gitignore")
+			all := archived(t, f)
+			if !strings.Contains(string(b), c.needs) {
+				all = all[1:]
+			}
+			return all, nil
+		}
+		a, err := s.Create(req(CreateName, map[string]any{"template": "pugh", "path": matrix, "state": Complete, "instance": transport(t)}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if said := strings.Contains(a.Text, "Git ignores .se/frozen/"); said != c.said {
+			t.Errorf("%s: the answer is %q", name, a.Text)
+		}
+		b, err := f.Read(".gitignore")
+		if c.want == "" && (string(b) != c.was || c.was == "" && err == nil) || !strings.HasPrefix(string(b), c.was) || !strings.HasSuffix(string(b), c.want) {
+			t.Errorf("%s: .gitignore is now %q", name, b)
+		}
+		if strings.Count(string(b), short[1]) > 1 {
+			t.Errorf("%s: a line stands there twice: %q", name, b)
+		}
+		create(t, s, "pugh", "docs/b.md", transport(t))
+		if asks != c.asks {
+			t.Errorf("%s: Git asked %d times; want %d", name, asks, c.asks)
 		}
 	}
 }

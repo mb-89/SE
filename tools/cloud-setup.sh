@@ -1,7 +1,8 @@
 #!/bin/sh
 # SE's cloud setup (MS1.5): the cloud environment's setup script calls this file, fetched from main, as root after
 # the clone, from the folder that holds the checkouts. It installs SE from main, whatever branch the session's
-# checkout is on, and removes the old status band
+# checkout is on, out of a clone of its own in ~/.se/src. The cloud keeps this home for days: later sessions see in the bar
+# that main has moved, and se update takes it there. The script also removes the old status band
 # se-band (AB5.3), so a session shows one band: SE's. It never fails the container start: every failure is a line
 # on standard error, and the exit code is 0.
 #
@@ -28,25 +29,23 @@ setup() {
 		say "no clone of SE in $repo; SE is not installed"
 		return 0
 	fi
-	# No --depth here: it would cut the history of the branch in the session's clone.
-	if ! git -C "$repo" fetch -q origin "$branch"; then
+	# SE keeps a clone of its own, on the branch: the session's clone is new each time and stands on a work branch. There SE
+	# looks for a newer SE, and se update takes it.
+	src="$HOME/.se/src"
+	rm -rf "$src"
+	if ! git clone -q --depth 1 --branch "$branch" "$(git -C "$repo" remote get-url origin)" "$src" 2>/dev/null; then
 		say "cannot fetch $branch; SE is not installed"
 		return 0
 	fi
-	# The branch's tree goes into a folder of its own: the session's checkout stays on its branch, untouched.
-	tree=$(mktemp -d "${TMPDIR:-/tmp}/se-install.XXXXXX") || {
-		say "no folder in ${TMPDIR:-/tmp} for $branch; SE is not installed"
+	if [ ! -f "$src/RUNME.cmd" ]; then
+		say "no RUNME.cmd in $branch; SE is not installed"
+	elif (cd "$src" && sh RUNME.cmd setup install </dev/null); then # sh can read this script from its input
+		say "SE from $branch ($(git -C "$src" rev-parse --short HEAD)) is installed"
 		return 0
-	}
-	git -C "$repo" archive FETCH_HEAD | tar -x -C "$tree"
-	if [ ! -f "$tree/RUNME.cmd" ]; then # sh does not see a failure of git before the pipe
-		say "cannot unpack $branch; SE is not installed"
-	elif (cd "$tree" && sh RUNME.cmd setup install </dev/null); then # sh can read this script from its input
-		say "SE from $branch ($(git -C "$repo" rev-parse --short FETCH_HEAD)) is installed"
 	else
 		say "the install of SE from $branch failed; the session starts without SE"
 	fi
-	rm -rf "$tree"
+	rm -rf "$src"
 }
 
 setup

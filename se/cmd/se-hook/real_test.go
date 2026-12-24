@@ -32,7 +32,7 @@ import (
 
 // R-2 (card, SE_REAL=1): with the real daemon, a PreToolUse by HTTP passes or is denied as guard/check says, a
 // SessionStart through the built forwarder names SE and reaches session/events, and the forwarder runs under 5 ms,
-// counted in instructions under Cachegrind (DEC-U38). The daemon's own cost per call is TestRouteCost.
+// counted in instructions under Callgrind (DEC-U38). The daemon's own cost per call is TestRouteCost.
 func TestRealCallCost(t *testing.T) {
 	if os.Getenv("SE_REAL") != "1" {
 		t.Skip("the real daemon and the built programs: SE_REAL=1")

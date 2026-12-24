@@ -49,8 +49,6 @@ func TestListEqualsContracts63(t *testing.T) {
 		return readers[inst] && msg.Family(name) == "findings/*" && !(ok && lead.Instance == inst)
 	})
 	got = without(got, func(inst, name string) bool { return name == "findings/*" })
-	// an instance that reads the family since then (checks, CK6.1) has more cases than the script counted
-	want, got = uncounted(want, readers), uncounted(got, readers)
 	// MOD1.2: the instances come in the order of the modules, not of wiring.yaml: compare them in one order
 	want, got = byInstance(want), byInstance(got)
 	wl, gl := strings.Split(want, "\n"), strings.Split(got, "\n")
@@ -79,17 +77,6 @@ func TestListEqualsContracts63(t *testing.T) {
 	if n < 500 {
 		t.Errorf("%d contract test cases; contracts.md counts 558", n)
 	}
-}
-
-// uncounted gives the list md without the count in the heading of each instance of in.
-func uncounted(md string, in map[string]bool) string {
-	lines := strings.Split(md, "\n")
-	for i, l := range lines {
-		if inst, _, _ := strings.Cut(strings.TrimPrefix(l, "### "), " "); strings.HasPrefix(l, "### ") && in[inst] {
-			lines[i], _, _ = strings.Cut(l, ":")
-		}
-	}
-	return strings.Join(lines, "\n")
 }
 
 // byInstance gives the list md with its instance blocks sorted by the instance's name.
@@ -198,8 +185,8 @@ const seedJSON = `{
 // seedModules are the two modules of the seed: items writes item/changed; pages reads it and relies on fields.
 func seedModules(relies string) []contract.File {
 	return []contract.File{
-		{Name: "se/internal/items/module.yaml", Src: "template: manifest/1\nelement: items\ntitle: Items\nports:\n  out: {port: out finding, name: item/changed}\n"},
-		{Name: "se/internal/pages/module.yaml", Src: "template: manifest/1\nelement: pages\ntitle: Pages\nports:\n  in: {port: in finding, name: item/changed, relies: [" + relies + "]}\n"},
+		{Name: "se/internal/items/module.yaml", Src: "template: manifest/1\nelement: items\nshort: itm\ntitle: Items\nports:\n  out: {port: out finding, name: item/changed}\n"},
+		{Name: "se/internal/pages/module.yaml", Src: "template: manifest/1\nelement: pages\nshort: pag\ntitle: Pages\nports:\n  in: {port: in finding, name: item/changed, relies: [" + relies + "]}\n"},
 	}
 }
 

@@ -64,10 +64,10 @@ func TestCommandsWithAFault(t *testing.T) {
 			check: func(_ sio.IO, g *vcs.Fake) error { return headAdds(g, "step s3 (marked done)") }},
 		"a setting of the project": {
 			command: func(x sio.IO) cli.Answer {
-				return config(x, schema, "", "cli", "se config set", []string{"set", "rule.tst-002.level", "warning", "--project", "--reason", "r"})
+				return config(x, schema, "", "cli", "se config set", []string{"set", "rule.chk-035.level", "warning", "--project", "--reason", "r"})
 			},
 			check: func(x sio.IO, g *vcs.Fake) error {
-				return errors.Join(holds(x, "se.yaml", "rule.tst-002.level"), headAdds(g, "settings: rule.tst-002.level = warning", "se.yaml"))
+				return errors.Join(holds(x, "se.yaml", "rule.chk-035.level"), headAdds(g, "settings: rule.chk-035.level = warning", "se.yaml"))
 			}},
 		"a setting of the chat": {
 			command: func(x sio.IO) cli.Answer {
@@ -85,7 +85,7 @@ func TestCommandsWithAFault(t *testing.T) {
 			given:   func(tree *files.Fake, _ *vcs.Fake) { _ = tree.Seed(".gitignore", []byte("mine")) },
 			command: func(x sio.IO) cli.Answer { return New(x, nil) },
 			check: func(x sio.IO, _ *vcs.Fake) error {
-				return errors.Join(holds(x, ".gitignore", "mine\n# files SE"), holds(x, "se.yaml", "rule.doc-003.on: false"))
+				return errors.Join(holds(x, ".gitignore", "mine\n# files SE"), holds(x, "se.yaml", "rule.chk-031.on: false"))
 			}},
 		"a change request": {
 			given: func(tree *files.Fake, _ *vcs.Fake) { _ = tree.Seed("docs/changes/CR-4.md", []byte("theirs\n")) },

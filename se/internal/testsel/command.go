@@ -67,7 +67,7 @@ func covered(command string, o Outcome) bool {
 	for _, c := range []string{"pytest", "python -m pytest", "python3 -m pytest"} {
 		bare = append(bare, c, c+" -q")
 	}
-	return slices.Contains(bare, command) && o.Passed > 0 && o.Failed == 0 && o.silent() == ""
+	return slices.Contains(bare, command) && o.Passed > 0 && o.Failed == 0 && len(o.OverTime) == 0 && o.silent() == ""
 }
 
 // everyTest runs the test command after a run of every test, so that the push of the same code need not run it again.

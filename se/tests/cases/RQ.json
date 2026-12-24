@@ -273,7 +273,7 @@
    "C22.u2"
   ],
   "claims": [
-   "Q6.v: update across releases: a project made with 7.1.0 works with 7.2.0 at the next session start, without a manual migration"
+   "Q6.v: update across releases: a project made with 7.1.0 works with 7.4.0 at the next session start, without a manual migration"
   ],
   "level": "system",
   "reqs": [
@@ -295,7 +295,7 @@
     "releases": {
      "se": [
       "7.1.0",
-      "7.2.0"
+      "7.4.0"
      ]
     }
    },
@@ -348,7 +348,7 @@
     "a systematic engineering agent"
    ],
    "files": {
-    "{install}/apm.lock": "\"se\": \"7.2.0\""
+    "{install}/apm.lock": "\"se\": \"7.4.0\""
    }
   },
   "status": "ready",
@@ -364,7 +364,7 @@
    "C22.u2"
   ],
   "claims": [
-   "Q6.v: fall back across releases: the same project works with 7.1.0 after a fallback from 7.2.0"
+   "Q6.v: fall back across releases: the same project works with 7.1.0 after a fallback from 7.4.0"
   ],
   "level": "system",
   "reqs": [
@@ -386,7 +386,7 @@
     "releases": {
      "se": [
       "7.1.0",
-      "7.2.0"
+      "7.4.0"
      ]
     }
    },
@@ -409,7 +409,7 @@
     }
    },
    {
-    "commit": "step a\n\nSE-Step: a\nSE-Version: 7.2.0"
+    "commit": "step a\n\nSE-Step: a\nSE-Version: 7.4.0"
    }
   ],
   "run": {
@@ -480,17 +480,17 @@
    {
     "file": {
      "path": "se.yaml",
-     "text": "rule.doc-003.on: false\n"
+     "text": "rule.chk-031.on: false\n"
     }
    },
    {
-    "commit": "settings: rule.doc-003.on = false\n\nSE-Setting: rule.doc-003.on=false\nSE-Reason: half-built"
+    "commit": "settings: rule.chk-031.on = false\n\nSE-Setting: rule.chk-031.on=false\nSE-Reason: half-built"
    },
    {
     "chat": {
      "id": "c1",
      "set": {
-      "rule.doc-001.on": "false"
+      "rule.chk-030.on": "false"
      }
     }
    },
@@ -526,16 +526,16 @@
   "want": {
    "exit": 2,
    "stdout_contains": [
-    "project settings off default: rule.doc-003.on = false",
+    "project settings off default: rule.chk-031.on = false",
     "pushes to dev under chat settings since the last tag: 1"
    ],
    "stderr_contains": [
-    "doc-001"
+    "chk-030"
    ],
    "remedy": "",
    "branch_log": {
     "main": [
-     "SE-Chat-Setting: rule.doc-001.on=false"
+     "SE-Chat-Setting: rule.chk-030.on=false"
     ]
    },
    "tags": {
@@ -555,7 +555,7 @@
    ]
   },
   "status": "ready",
-  "note": "The push to release runs from the work branch; it reads the committed dev branch. doc-001 (a broken link) is a warning, which stops a release (F16).",
+  "note": "The push to release runs from the work branch; it reads the committed dev branch. chk-030 (a broken link) is a warning, which stops a release (F16).",
   "wave": 3
  },
  {
@@ -927,7 +927,7 @@
    "exit": 0,
    "stdout_not_contains": [
     "critical",
-    "se-008",
+    "chk-043",
     "a systematic engineering agent"
    ]
   },

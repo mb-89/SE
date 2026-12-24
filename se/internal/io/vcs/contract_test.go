@@ -34,7 +34,7 @@ type rig struct {
 	refuse  func(name, reason string)             // a bare remote whose pre-receive hook refuses
 	norepo  func(t *testing.T) sio.VersionControl // the module on a folder that is not a repository
 	config  func(key, value string)               // git config in the repository
-	stage   func(path string)                     // git add of the path (the fake has no index: nothing to do)
+	stage   func(path string)                     // git add of the path (the fake: Fake.Stage)
 	orphan  func(name string)                     // a new branch with no commit, checked out
 	join    func(ref string) string               // a merge of ref, whose history is another one: its id
 	head    func(remote, branch string)           // the branch the remote's HEAD names (origin/HEAD)
@@ -233,6 +233,25 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		all, _ := r.g.Log("HEAD")
 		if l, err = r.g.LogSince("HEAD", time.Time{}); err != nil || len(l) != len(all) {
 			t.Fatalf("since the zero time: %d commits %v; want all %d", len(l), err, len(all))
+		}
+	})
+	t.Run("the newest commits: so many and no more, with their trailers and no files", func(t *testing.T) {
+		r := make(t)
+		for _, n := range []string{"two", "three"} {
+			r.write(n+".md", n+"\n")
+			if _, err := r.g.Commit(n, sio.Trailers{{Key: "Key", Value: n}}, []string{n + ".md"}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		l, err := r.g.Newest("HEAD", 2)
+		if err != nil || len(l) != 2 || l[0].Trailers.Get("Key") != "three" || !strings.HasPrefix(l[1].Message, "two") || len(l[0].Files) > 0 {
+			t.Fatalf("the newest two: %+v %v", l, err)
+		}
+		if l, err = r.g.Newest("HEAD", 9); err != nil || len(l) != 3 {
+			t.Fatalf("more than there are: %d commits %v; want 3", len(l), err)
+		}
+		if _, err = r.g.Newest("no-such-branch", 2); !errors.Is(err, sio.ErrNotFound) {
+			t.Fatalf("no such branch: %v", err)
 		}
 	})
 	t.Run("the commits with a trailer, of a ref and of a range, and where they begin", func(t *testing.T) {
@@ -477,7 +496,7 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		if tags, err := r.g.Tags(); err != nil || len(tags) != 0 {
 			t.Fatalf("%v %v", tags, err)
 		}
-		if err := r.g.Tag("v0.1.0", "release 0.1.0\n\nrule.des-004.on = false\n"); err != nil {
+		if err := r.g.Tag("v0.1.0", "release 0.1.0\n\nrule.chk-029.on = false\n"); err != nil {
 			t.Fatal(err)
 		}
 		l, _ := r.g.Log("HEAD")
@@ -618,6 +637,26 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		}
 		if ch, err := r.g.Changed(l[1].ID); err != nil || strings.Join(ch, "|") != "new.txt|old.txt|ü n.txt" {
 			t.Fatalf("changed: %q %v", ch, err)
+		}
+	})
+	t.Run("staged files: what a commit with no path takes", func(t *testing.T) {
+		r := make(t)
+		r.write("a b.md", "a\n")
+		if _, err := r.g.Commit("a", nil, []string{"a b.md"}); err != nil {
+			t.Fatal(err)
+		}
+		r.write("a b.md", "changed\n")
+		r.write("new.md", "n\n")
+		if s, err := r.g.Staged(); err != nil || len(s) != 0 {
+			t.Fatalf("nothing is staged: %q %v", s, err)
+		}
+		r.stage("new.md")
+		if s, err := r.g.Staged(); err != nil || strings.Join(s, "|") != "new.md" {
+			t.Fatalf("a new file is staged: %q %v", s, err)
+		}
+		r.stage("a b.md")
+		if s, err := r.g.Staged(); err != nil || strings.Join(s, "|") != "a b.md|new.md" {
+			t.Fatalf("both are staged: %q %v", s, err)
 		}
 	})
 	t.Run("untracked files; the local paths of C41 count as ignored with no .gitignore", func(t *testing.T) {
@@ -1346,7 +1385,7 @@ func TestFake(t *testing.T) {
 			},
 			norepo: func(*testing.T) sio.VersionControl { return NewFake(files.NewFake(files.Rules{})) },
 			config: f.SetConfig,
-			stage:  func(string) {},
+			stage:  f.Stage,
 			orphan: func(b string) { _ = f.Init(b) },
 			join: func(ref string) string {
 				id, _, err := f.Merge(ref, "join", nil)

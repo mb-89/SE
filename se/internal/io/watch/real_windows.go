@@ -16,6 +16,7 @@ import (
 	"golang.org/x/sys/windows"
 
 	sio "se/internal/io"
+	"se/internal/io/files"
 )
 
 // Real is the watcher on the real file system. Windows watches a whole tree with one handle, on its top folder. A
@@ -40,8 +41,8 @@ type Real struct {
 	ov   windows.Overlapped
 }
 
-// marks begins the name of a mark's file in its folder.
-const marks = "se-mark-"
+// marks begins the name of a mark's file in its folder. The name is that of a temp file: git add does not take it.
+const marks = ".se-mark-"
 
 // shortName is a part of a path that may be the short form of a longer name.
 var shortName = regexp.MustCompile(`~\d`)
@@ -84,7 +85,7 @@ func Open(root string) (*Real, error) {
 	}
 	for _, d := range []string{".git", ".se"} {
 		if fi, err := os.Stat(filepath.Join(abs, d)); err == nil && fi.IsDir() {
-			r.mark = fmt.Sprintf("%s/%s%d-%d-", d, marks, os.Getpid(), uintptr(r.h))
+			r.mark = fmt.Sprintf("%s/%s%d-%d"+files.TempMark, d, marks, os.Getpid(), uintptr(r.h))
 			break
 		}
 	}

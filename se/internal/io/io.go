@@ -138,6 +138,9 @@ type VersionControl interface {
 	// LogSince is Log for the commits made at since or later: the read stops at the first older one, whatever the
 	// length of the history. The zero time gives them all.
 	LogSince(ref string, since time.Time) ([]Commit, error)
+	// Newest gives the newest n commits of ref, newest first, with no files: git reads n commits, whatever the length
+	// of the history. A ref with no commit gives ErrNotFound.
+	Newest(ref string, n int) ([]Commit, error)
 	// Head gives the newest commit of ref, with no files: one commit, whatever the length of the history (VC1.5). A
 	// ref with no commit gives ErrNotFound.
 	Head(ref string) (Commit, error)
@@ -157,8 +160,11 @@ type VersionControl interface {
 	// Changed gives the paths where the working tree differs from base, untracked files included. For a base "a..b" it
 	// gives the paths where the commit b differs from the commit a, and does not look at the working tree.
 	Changed(base string) ([]string, error)
-	// Untracked gives the files of the working tree that Git does not track.
+	// Untracked gives the files of the working tree that Git does not track; with no commit on HEAD, every file that Git
+	// would track, the added ones too.
 	Untracked() ([]string, error)
+	// Staged gives the paths whose staged state differs from HEAD: what a git commit with no path takes.
+	Staged() ([]string, error)
 	// Unmerged gives the files of a merge that Git could not join and that nobody has added since.
 	Unmerged() ([]string, error)
 	// Uncommitted gives what is not committed: the files that Git does not track, and the others that differ from HEAD.
@@ -523,13 +529,25 @@ type IO struct {
 	Answers func(port int) bool
 }
 
-// Path gives a path as the call names it: a relative path is taken from the working folder Dir (C17, C29).
+// Path gives a path as the call names it: a relative path is taken from the working folder Dir (C17, C29). Where Dir has a
+// drive, /c/a is the name that Git Bash has for C:/a.
 func (x IO) Path(p string) string {
-	if x.Dir == "" || p == "" || path.IsAbs(p) || filepath.IsAbs(p) {
+	if len(p) > 1 && p[0] == '/' && letter(p[1]) && (len(p) == 2 || p[2] == '/') && Drive(x.Dir) {
+		return strings.ToUpper(p[1:2]) + ":" + p[2:] + strings.Repeat("/", 3-min(3, len(p)))
+	}
+	if x.Dir == "" || p == "" || path.IsAbs(p) || Drive(p) || filepath.IsAbs(p) {
 		return p
 	}
 	return filepath.ToSlash(filepath.Join(x.Dir, p))
 }
+
+// Drive says whether p starts with the drive of a Windows path and a slash of either kind, on any system: SE's paths come
+// from the person's machine (CI1.1: a Windows install path read as a project path).
+func Drive(p string) bool {
+	return len(p) > 2 && letter(p[0]) && p[1] == ':' && (p[2] == '/' || p[2] == '\\')
+}
+
+func letter(c byte) bool { return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' }
 
 // Calls maps a call name ("E2.setting") to its function.
 type Calls map[string]func(x IO, args json.RawMessage) (any, error)
@@ -541,9 +559,6 @@ func WingetID(pkg string) string {
 	}
 	return pkg
 }
-
-// Unanswered is the ID of the refusal of a call that got no answer: nobody answers the request, or not in time.
-const Unanswered = "hub.unanswered"
 
 // The variables that tie a program to a person's hub.
 const (

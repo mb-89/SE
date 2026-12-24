@@ -11,12 +11,14 @@ import (
 	"sync"
 	"time"
 
+	"se/internal/api"
 	sio "se/internal/io"
 	"se/internal/io/localdoor"
 	"se/internal/items"
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/sedoc"
+	"se/internal/settings"
 	"se/internal/templates"
 	"se/std"
 )
@@ -311,6 +313,18 @@ func (sp *space) of(p string) []msg.Finding {
 	sp.mu.Lock()
 	defer sp.mu.Unlock()
 	return sp.by[p]
+}
+
+// leveled gives the findings of a text at the levels that the person set, as the daemon writes those of the file (ER1.7).
+func (sp *space) leveled(fs []msg.Finding) []msg.Finding {
+	sp.mu.Lock()
+	port := sp.port
+	sp.mu.Unlock()
+	if port == nil || len(fs) == 0 {
+		return fs
+	}
+	levels, _ := port.Read(settings.Name) // not to be read: the levels as they were found
+	return api.Leveled(fs, levels)
 }
 
 // paths gives every path with a finding.
@@ -643,6 +657,7 @@ func (c *session) publish(sp *space, p string) {
 		// daemon alone says that a template is unknown.
 		unknown := func(rule string) bool { return rule == items.RuleTemplateUnknown }
 		own = slices.DeleteFunc(own, func(f msg.Finding) bool { return unknown(f.Rule) })
+		own = sp.leveled(own)
 		rules := slices.DeleteFunc(items.TextRules(), unknown)
 		fs = append(slices.DeleteFunc(slices.Clone(fs), func(f msg.Finding) bool { return slices.Contains(rules, f.Rule) }), own...)
 		slices.SortStableFunc(fs, cmpFinding)

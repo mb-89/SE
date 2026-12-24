@@ -145,7 +145,7 @@ func TestContractLogAppend(t *testing.T) {
 	}
 	kit.Expects(t, func(m msg.Message) error {
 		if _, ok := m.(*msg.Answer); !ok {
-			return &msg.Refusal{Cause: "not an answer", Expectation: "an answer", Remedy: "-"}
+			return msg.Refuse(nil, "not an answer", "an answer", "-")
 		}
 		return nil
 	}, "answer/a-log-line-appended.yaml")

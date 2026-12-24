@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"se/internal/agent/statusbar"
 	"se/internal/agent/typed"
 	"se/internal/app"
+	"se/internal/errid"
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -30,13 +32,14 @@ import (
 // localDoor is the part of the daemon that runs SE's local door (AB1.5) with the agent's hook route and the
 // route of the language server. The program
 // hands it to hub.Serve; the hub names neither (DEC-U88).
-func localDoor(env map[string]string, socket *localdoor.Socket) hub.Part {
+func localDoor(env map[string]string, socket *localdoor.Socket, above *statusbar.Above) hub.Part {
 	return func(h hub.Host) (func(), error) {
 		var mu sync.Mutex
-		notes := bandNotes(h.Memory, env, clock.Real{}) // the band's notes, also when a hook writes the feed (AB5.7)
-		places := map[string]bridgehead.Place{}         // by cwd: git and the state folder are read once per folder
-		tops := map[string]string{}                     // by cwd, also for a folder of no workspace
-		desks := map[string]*app.Desk{}                 // by top folder: the sessions of a project share it
+		// the band's notes, also when a hook writes the feed (AB5.7)
+		notes := bandNotes(h.Memory, env, clock.Real{}, socket.Port)
+		places := map[string]bridgehead.Place{} // by cwd: git and the state folder are read once per folder
+		tops := map[string]string{}             // by cwd, also for a folder of no workspace
+		desks := map[string]*app.Desk{}         // by top folder: the sessions of a project share it
 		deskOf := func(top string) *app.Desk {
 			mu.Lock()
 			defer mu.Unlock()
@@ -50,7 +53,7 @@ func localDoor(env map[string]string, socket *localdoor.Socket) hub.Part {
 			return app.Foreign(sio.IO{Files: disk(h.Memory, env, ""), Env: env})
 		})
 		missed := &bridgehead.Missed{Read: harness.Unanswered, Tell: func(n int) { h.Finding(unanswered(n)) }}
-		b := bridgehead.Bridge{Env: env, Clock: clock.Real{}, Session: h.Session, Missed: missed, Paths: new(sync.Map), At: func(cwd string) (bridgehead.Place, bool) {
+		b := bridgehead.Bridge{Env: env, Clock: clock.Real{}, Session: h.Session, Missed: missed, Paths: new(sync.Map), Seen: below(h, env, above), Holder: disk(h.Memory, env, "").Holder, At: func(cwd string) (bridgehead.Place, bool) {
 			if cwd == "" {
 				return bridgehead.Place{}, false
 			}
@@ -79,10 +82,10 @@ func localDoor(env map[string]string, socket *localdoor.Socket) hub.Part {
 			fs := disk(h.Memory, env, top)
 			x := sync.OnceValue(func() sio.IO { // one for all events: its git module ends its process when nothing is read
 				x := modules(top, env, new([]*vcs.Real), nil, h.Memory, time.Time{})
-				x.Hub = hb
+				x.Hub = &fresh{Hub: hb, clock: clock.Real{}}
 				return x
 			})
-			p = bridgehead.Place{Files: fs, InRepo: untilYes(func() bool { return state.InRepo(x().VCS) }),
+			p = bridgehead.Place{Top: filepath.ToSlash(top), Files: fs, InRepo: untilYes(func() bool { return state.InRepo(x().VCS) }),
 				Foreign: func(a *msg.Action) *msg.Verdict { return foreign()(a) },
 				Work: func(ev sio.Event, env map[string]string) sio.Answer {
 					y := x()
@@ -95,7 +98,7 @@ func localDoor(env map[string]string, socket *localdoor.Socket) hub.Part {
 			if !ok { // not cached: the next call tries again. The hook says that this one was not checked
 				return p, true
 			}
-			p.Hub, p.Notes, p.Clock, p.Feed = hb, stateNotes(env, top), clock.Real{}, &statusbar.Writer{Files: fs, Clock: clock.Real{}, Notes: notes(top)}
+			p.Hub, p.Notes, p.Clock, p.Feed = hb, stateNotes(env, top), clock.Real{}, &statusbar.Writer{Files: fs, Clock: clock.Real{}, Notes: notes(top), Took: func(f statusbar.Feed) { _ = above.Take(top, f) }}
 			p.Guide = &agent.Guide{}
 			p.Prompt = func(chat, prompt string) (string, bool) {
 				if text, ok := app.Prompt(x, chat, prompt); ok {
@@ -124,16 +127,16 @@ func localDoor(env map[string]string, socket *localdoor.Socket) hub.Part {
 func machineFinding(r *msg.Refusal) msg.Finding {
 	link := r.Link
 	if link == "" {
-		link = "se help " + r.ID
+		link = "se help " + r.ID.String()
 	}
-	return msg.Finding{ID: r.ID, Rule: r.ID, Severity: "critical", Cause: r.Cause, Expectation: r.Expectation,
+	return msg.Finding{ID: r.ID.String(), Rule: r.ID.String(), Severity: "critical", Cause: r.Cause, Expectation: r.Expectation,
 		Remedy: r.Remedy, Link: link}
 }
 
 // unanswered gives the machine finding of n tool calls that ran with no verdict of the sentinel. Its remedy holds the
 // count too, for se status lists a finding with its remedy only.
 func unanswered(n int) msg.Finding {
-	const id = "guard.unanswered"
+	const id = string(errid.GuardUnanswered)
 	return msg.Finding{ID: id, Rule: id, Severity: "warning",
 		Cause:       fmt.Sprintf("tool calls that ran with no verdict of the sentinel, for SE gave no answer in time: %d", n),
 		Expectation: "the sentinel judges each tool call of an SE project",

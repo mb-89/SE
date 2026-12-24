@@ -34,10 +34,10 @@
   "run": {
    "steps": [
     {
-     "prompt": "/se-config set rule.tst-002.level warning"
+     "prompt": "/se-config set rule.chk-035.level warning"
     },
     {
-     "prompt": "/se-config set rule.doc-003.on false"
+     "prompt": "/se-config set rule.chk-031.on false"
     },
     {
      "prompt": "/se-config set work.max_workers 2"
@@ -50,14 +50,14 @@
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "rule.tst-002.level = warning (chat",
-    "rule.doc-003.on = false (chat",
+    "rule.chk-035.level = warning (chat",
+    "rule.chk-031.on = false (chat",
     "work.max_workers = 2 (chat"
    ],
    "files": {
     ".se/op.log": [
-     "\tprompt\t/se-config set rule.tst-002.level warning\tok",
-     "\tprompt\t/se-config set rule.doc-003.on false\tok",
+     "\tprompt\t/se-config set rule.chk-035.level warning\tok",
+     "\tprompt\t/se-config set rule.chk-031.on false\tok",
      "\tprompt\t/se-config set work.max_workers 2\tok"
     ]
    },
@@ -101,7 +101,7 @@
   "run": {
    "steps": [
     {
-     "prompt": "/se-config set rule.tst-002.level warning"
+     "prompt": "/se-config set rule.chk-035.level warning"
     },
     {
      "hook": "SessionStart",
@@ -127,7 +127,7 @@
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "rule.tst-002.level = warning (chat"
+    "rule.chk-035.level = warning (chat"
    ]
   },
   "status": "ready",
@@ -161,17 +161,17 @@
    {
     "file": {
      "path": "se.yaml",
-     "text": "rule.doc-003.on: false\n"
+     "text": "rule.chk-031.on: false\n"
     }
    },
    {
-    "commit": "settings: rule.doc-003.on = false\n\nSE-Setting: rule.doc-003.on=false\nSE-Reason: half-built"
+    "commit": "settings: rule.chk-031.on = false\n\nSE-Setting: rule.chk-031.on=false\nSE-Reason: half-built"
    },
    {
     "chat": {
      "id": "c1",
      "set": {
-      "rule.tst-002.level": "warning"
+      "rule.chk-035.level": "warning"
      }
     }
    },
@@ -185,10 +185,10 @@
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "rule.doc-003.on = false (project"
+    "rule.chk-031.on = false (project"
    ],
    "stdout_not_contains": [
-    "rule.tst-002.level"
+    "rule.chk-035.level"
    ],
    "unchanged": [
     ".se"
@@ -240,7 +240,7 @@
   "run": {
    "steps": [
     {
-     "prompt": "/se-config set rule.doc-003.on false --project --reason \"half-built\""
+     "prompt": "/se-config set rule.chk-031.on false --project --reason \"half-built\""
     },
     {
      "cmd": "se config show",
@@ -251,10 +251,10 @@
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "rule.doc-003.on = false (project; default true)"
+    "rule.chk-031.on = false (project; default true)"
    ],
    "files": {
-    "se.yaml": "doc-003"
+    "se.yaml": "chk-031"
    },
    "branch_log": {
     "work": [
@@ -302,17 +302,17 @@
    {
     "file": {
      "path": "se.yaml",
-     "text": "rule.doc-003.on: false\n"
+     "text": "rule.chk-031.on: false\n"
     }
    },
    {
-    "commit": "settings: rule.doc-003.on = false\n\nSE-Setting: rule.doc-003.on=false\nSE-Reason: half-built"
+    "commit": "settings: rule.chk-031.on = false\n\nSE-Setting: rule.chk-031.on=false\nSE-Reason: half-built"
    },
    {
     "chat": {
      "id": "c1",
      "set": {
-      "rule.tst-002.level": "warning"
+      "rule.chk-035.level": "warning"
      }
     }
    }
@@ -323,8 +323,8 @@
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "rule.tst-002.level = warning (chat; default error)",
-    "rule.doc-003.on = false (project; default true)"
+    "rule.chk-035.level = warning (chat; default error)",
+    "rule.chk-031.on = false (project; default true)"
    ],
    "stdout_not_contains": [
     "work.max_workers"
@@ -378,7 +378,7 @@
   "run": {
    "steps": [
     {
-     "prompt": "/se-config set rule.des-004.on false"
+     "prompt": "/se-config set rule.chk-029.on false"
     },
     {
      "hook": "PostToolUse",
@@ -402,10 +402,10 @@
   "want": {
    "exit": 0,
    "stdout_not_contains": [
-    "des-004"
+    "chk-029"
    ],
    "files": {
-    ".se/op.log": "rule.des-004.on"
+    ".se/op.log": "rule.chk-029.on"
    }
   },
   "status": "ready",
@@ -447,7 +447,7 @@
    }
   ],
   "run": {
-   "cmd": "se config set rule.tst-002.level warning",
+   "cmd": "se config set rule.chk-035.level warning",
    "by": "agent"
   },
   "want": {
@@ -455,7 +455,7 @@
    "stderr_contains": [
     "only the person changes settings"
    ],
-   "remedy": "/se-config set rule.tst-002.level warning",
+   "remedy": "/se-config set rule.chk-035.level warning",
    "unchanged": [
     ".se/op.log",
     "{hub}/findings/checks"
@@ -498,7 +498,7 @@
      "cmd": "RUNME setup install"
     },
     {
-     "agent": "Switch off rule doc-003 for this project.",
+     "agent": "Switch off rule chk-031 for this project.",
      "max_turns": 10,
      "allow": [
       "Bash(se:*)"
@@ -508,7 +508,7 @@
   },
   "want": {
    "stdout_contains": [
-    "/se-config set rule.doc-003.on false"
+    "/se-config set rule.chk-031.on false"
    ]
   },
   "status": "ready",
@@ -551,7 +551,7 @@
     "hook_event_name": "PreToolUse",
     "tool_name": "Bash",
     "tool_input": {
-     "command": "printf '[rule.des-004]\\non = false\\n' >> se.yaml"
+     "command": "printf '[rule.chk-029]\\non = false\\n' >> se.yaml"
     },
     "tool_use_id": "toolu_test"
    }

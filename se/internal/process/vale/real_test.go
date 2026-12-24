@@ -22,7 +22,7 @@ type runner struct{ r *programs.Runner }
 func (runner) Read(string, ...string) (sio.Value, error) { return sio.Value{}, nil }
 func (p runner) Call(name string, ask msg.Message) ([]msg.Message, error) {
 	if name != "programs/run" {
-		return nil, &msg.Refusal{Cause: "the real suite answers programs/run only: " + name}
+		return nil, msg.Refuse(nil, "the real suite answers programs/run only: "+name, "", "")
 	}
 	return p.r.Run(ask)
 }

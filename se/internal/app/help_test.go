@@ -41,7 +41,7 @@ func TestHelp(t *testing.T) {
 	if code, out, errs := run(x, "", "help", "-h"); code != 0 || !strings.HasPrefix(out, "usage: se help [<question>]\n") || errs != "" {
 		t.Errorf("se help -h: %d %q %q", code, out, errs)
 	}
-	if code, _, errs := run(x, "", "nosuch"); code != 2 || !strings.HasPrefix(errs, "se: refused: unknown command nosuch; remedy: ") {
+	if code, _, errs := run(x, "", "nosuch"); code != 2 || !strings.HasPrefix(errs, "se: refused: cli-006: unknown command nosuch; remedy: ") {
 		t.Errorf("se nosuch: %d %q", code, errs)
 	}
 	x.Hub = nil // help and status read the hub; this world has none
@@ -59,7 +59,7 @@ func TestHelpAnswersInTheShell(t *testing.T) {
 	daemon(t, x)
 	for q, want := range map[string]string{
 		"":                     "cockpit: open the cockpit",
-		"links.missing":        "Every link names an existing item",
+		"chk-002":              "Every link names an existing item",
 		"what is a guardrail?": "A guardrail is a check that SE runs on your work",
 		"guard.files.outside":  "A write outside the repository is refused",
 		"zebra":                "no help entry for",
@@ -69,7 +69,7 @@ func TestHelpAnswersInTheShell(t *testing.T) {
 		"red step":             "the tests, before the code",
 		"uninstall":            "RUNME setup remove",
 	} {
-		if code, out, errs := run(x, "", append([]string{"help"}, strings.Fields(q)...)...); code != 0 || !strings.Contains(out, want) || errs != "" {
+		if code, out, errs := run(x, "", append([]string{"help"}, strings.Fields(q)...)...); code != 0 || !strings.Contains(out, want) || errs != "" && !strings.HasPrefix(errs, "se: progress: help") { // a busy machine takes over a second
 			t.Errorf("se help %s: %d %q %q; want %q", q, code, out, errs, want)
 		}
 	}
@@ -79,8 +79,8 @@ func TestHelpAnswersInTheShell(t *testing.T) {
 func TestHelpAnswersTheAgent(t *testing.T) {
 	x := hubWorld(t)
 	daemon(t, x)
-	text, isErr := callTool(t, x, "se_help", `{"question": "links.missing"}`)
-	if isErr || !strings.Contains(text, "Every link names an existing item") || !strings.Contains(text, "se help links.missing") {
+	text, isErr := callTool(t, x, "se_help", `{"question": "chk-002"}`)
+	if isErr || !strings.Contains(text, "Every link names an existing item") || !strings.Contains(text, "se help chk-002") {
 		t.Errorf("se_help: %v %q", isErr, text)
 	}
 }

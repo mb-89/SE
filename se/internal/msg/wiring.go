@@ -12,17 +12,20 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"se/internal/errid"
 )
 
 // FaultKind is the kind of a fault of the wiring. A test checks the kind, not the words.
 type FaultKind string
 
 const (
-	Unbound    FaultKind = "unbound port"
-	Mismatch   FaultKind = "type mismatch"
-	NotOneLead FaultKind = "not one writer or responder"
-	NoSuch     FaultKind = "no such port, name or instance"
-	BadPort    FaultKind = "bad port"
+	Unbound  FaultKind = "unbound port"
+	Mismatch FaultKind = "type mismatch"
+	TwoLeads FaultKind = "two writers or responders"
+	NoLead   FaultKind = "no writer or responder"
+	NoSuch   FaultKind = "no such port, name or instance"
+	BadPort  FaultKind = "bad port"
 )
 
 // Dir is the direction of a port: a value is written (out) and read (in); a request is answered and called.
@@ -203,7 +206,7 @@ type PortDecl struct {
 func BuildWiring(decls []Decl, names Names) (*Wiring, error) {
 	var faults []Fault
 	fault := func(k FaultKind, at, cause, want, remedy string) {
-		faults = append(faults, Fault{Kind: k, At: at, Refusal: Refusal{Cause: cause, Expectation: want, Remedy: remedy}})
+		faults = append(faults, Fault{Kind: k, At: at, Refusal: *Refuse(errid.ResolvePortBad, cause, want, remedy)})
 	}
 	w := &Wiring{ports: map[PortRef]Port{}, names: map[PortRef][]string{}, lead: map[string]PortRef{},
 		followers: map[string][]PortRef{}}
@@ -243,7 +246,7 @@ func BuildWiring(decls []Decl, names Names) (*Wiring, error) {
 				if p.Dir == DirOut || p.Dir == DirAnswer {
 					if prev, twice := w.lead[n]; twice {
 						what := map[Dir]string{DirOut: "writers", DirAnswer: "responders"}[p.Dir]
-						fault(NotOneLead, n, fmt.Sprintf("two %s: %s and %s", what, prev, ref),
+						fault(TwoLeads, n, fmt.Sprintf("two %s: %s and %s", what, prev, ref),
 							"a value has one writer; a request has one responder", "remove one module from components, or move one port with connect:")
 						continue
 					}
@@ -274,7 +277,7 @@ func BuildWiring(decls []Decl, names Names) (*Wiring, error) {
 				need = append(need, r)
 			}
 		}
-		fault(NotOneLead, n, fmt.Sprintf("no %s; %s need it", what, refs(need)),
+		fault(NoLead, n, fmt.Sprintf("no %s; %s need it", what, refs(need)),
 			"a value has one writer; a request has one responder",
 			"add the module that "+map[string]string{KindValue: "writes", KindRequest: "answers"}[spec.Kind]+" "+n+" to components, or make the ports optional")
 	}

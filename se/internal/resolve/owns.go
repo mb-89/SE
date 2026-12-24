@@ -7,11 +7,9 @@ import (
 	"slices"
 	"strings"
 
+	"se/internal/errid"
 	"se/internal/msg"
 )
-
-// IDOwnedTwice is the refusal of a path that two modules own (MOD1.5 O2).
-const IDOwnedTwice = "resolve.owns.two"
 
 // Table is the merge of every module's owns: and door: (MOD1.5): the owner, format and local flag of each path, the
 // paths items/put writes for a module, and the door map of the boundary check.
@@ -39,10 +37,10 @@ func Owns(ms []*Manifest) (Table, []*msg.Refusal) {
 		Doors: map[string][]string{}, Agents: map[string]string{}, NoDoor: map[string]string{}, Git: map[string]string{}}
 	var errs []*msg.Refusal
 	twice := func(p, a, b string) {
-		errs = append(errs, &msg.Refusal{ID: IDOwnedTwice,
-			Cause:       fmt.Sprintf("%s is owned by %s and by %s", p, a, b),
-			Expectation: "each path has one owner",
-			Remedy:      "remove the path from the owns: of one of the two modules"})
+		errs = append(errs, msg.Refuse(errid.ResolveOwnsTwo,
+			fmt.Sprintf("%s is owned by %s and by %s", p, a, b),
+			"each path has one owner",
+			"remove the path from the owns: of one of the two modules"))
 	}
 	for _, m := range ms {
 		for _, o := range m.Owns {

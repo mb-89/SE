@@ -2,6 +2,7 @@ package stories
 
 import (
 	"encoding/json"
+	"errors"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -11,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"se/internal/install"
 	"se/tests/runner"
 )
 
@@ -24,6 +26,7 @@ type Look struct {
 	Calls  *int   `json:"calls,omitempty"`
 	Given  *int   `json:"given,omitempty"`
 	Answer string `json:"answer,omitempty"`
+	Turn   int    `json:"turn,omitempty"` // Answer looks at each such call of this turn, and not at the first of all
 	// Ran is what the command of a turn printed; Started how it started the agent (the stand-in records it).
 	Ran     *int `json:"ran,omitempty"`
 	Started *int `json:"started,omitempty"`
@@ -98,6 +101,9 @@ func Walk(t *testing.T, m *Machine, dir, table string) Agent {
 			if turn.Older != "" {
 				m.older(t, turn.Older)
 			}
+			if turn.Newer {
+				m.newer(t)
+			}
 			if turn.Run == "session" {
 				c.session(t, m, dir, i+1)
 			} else {
@@ -108,6 +114,9 @@ func Walk(t *testing.T, m *Machine, dir, table string) Agent {
 				t.Fatalf("%s: %d\n%s", turn.Run, code, out)
 			}
 		} else {
+			if turn.In != "" {
+				a.Open(t, i+1, filepath.Join(dir, turn.In))
+			}
 			a.Say(t, i+1, turn.Person)
 		}
 		look(string(rune('1' + i)))
@@ -203,15 +212,19 @@ func sight(t testing.TB, m *Machine, dir string, a Agent, l Look) (string, int) 
 		return of("given", l.Given), 0
 	case l.Answer != "":
 		log := a.Log()
-		i := slices.IndexFunc(log, func(e Event) bool {
-			return e.Kind == "call" && strings.Contains(strings.ReplaceAll(e.Text, l.Answer+" --help", ""), l.Answer)
-		})
-		for i >= 0 && i+1 < len(log) {
-			if i++; log[i].Kind == "answer" {
-				return log[i].Text, 0
+		var out []string
+		for i, e := range log {
+			if e.Kind != "call" || l.Turn != 0 && l.Turn != e.Turn || !strings.Contains(strings.ReplaceAll(e.Text, l.Answer+" --help", ""), l.Answer) {
+				continue
+			}
+			if n := slices.IndexFunc(log[i:], func(e Event) bool { return e.Kind == "answer" }); n >= 0 {
+				out = append(out, log[i+n].Text)
+			}
+			if l.Turn == 0 {
+				break
 			}
 		}
-		return "", 0
+		return strings.Join(out, "\n"), 0
 	}
 	t.Fatalf("a look with nothing to look at: %+v", l)
 	return "", 0
@@ -223,9 +236,10 @@ var showcase = regexp.MustCompile(`showcase project: (.*)`)
 // commands is a walk with no agent: the person runs commands.
 type commands struct{ log []Event }
 
-func (c *commands) Log() []Event                { return c.log }
-func (c *commands) Say(testing.TB, int, string) {}
-func (c *commands) End(testing.TB)              {}
+func (c *commands) Log() []Event                 { return c.log }
+func (c *commands) Say(testing.TB, int, string)  {}
+func (c *commands) Open(testing.TB, int, string) {}
+func (c *commands) End(testing.TB)               {}
 func (c *commands) run(t testing.TB, m *Machine, dir string, turn int, line string) {
 	t.Helper()
 	words := strings.Fields(line)
@@ -247,8 +261,8 @@ func (c *commands) run(t testing.TB, m *Machine, dir string, turn int, line stri
 	c.log = append(c.log, Event{turn, "ran", out})
 }
 
-// session makes a project in a new folder and opens an agent session there. Its log gets what the status bar reads, once
-// the update is in it or after 20 s.
+// session makes a project in a new folder and opens an agent session there. Its log gets what the status bar reads of
+// the updates, once it is there or after 20 s.
 func (c *commands) session(t testing.TB, m *Machine, dir string, turn int) {
 	t.Helper()
 	dir = filepath.Join(dir, "later")
@@ -261,10 +275,45 @@ func (c *commands) session(t testing.TB, m *Machine, dir string, turn int) {
 	a := newStandIn(t, m, dir, nil)
 	defer a.End(t)
 	var b []byte
-	for end := time.Now().Add(20 * time.Second); !strings.Contains(string(b), `"update"`) && time.Now().Before(end); time.Sleep(100 * time.Millisecond) {
-		b, _ = os.ReadFile(filepath.Join(dir, ".se", "status.json"))
+	for end := time.Now().Add(20 * time.Second); len(b) == 0 && time.Now().Before(end); time.Sleep(100 * time.Millisecond) {
+		b, _ = os.ReadFile(filepath.Join(m.Home, ".se", install.UpdatesFile))
 	}
-	c.log = append(c.log, Event{turn, "ran", string(b)})
+	c.log = append(c.log, Event{turn, "ran", "the bar reads: " + string(b)})
+}
+
+// newer puts a clone in the home as the one that SE was installed from. Its install is that of the SE under test, and its
+// branch has a newer version. The next hub asks its RUNME what is new.
+func (m *Machine) newer(t testing.TB) {
+	t.Helper()
+	top, err := filepath.Abs("../../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(filepath.Join(top, "RUNME.cmd"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	src, clone := filepath.Join(m.Home, "origin"), filepath.Join(m.Home, "clone")
+	section := "runme:\n  need: git\n  prepare: test -z \"$RUNME_WORD\" || " + filepath.ToSlash(filepath.Join(top, ".build", "runme"+exe)) + " setup upgrade\n  run: true\n"
+	for p, text := range map[string]string{"RUNME.cmd": string(b), "se.yaml": section, "v": "1"} {
+		if err := errors.Join(os.MkdirAll(src, 0o755), os.WriteFile(filepath.Join(src, p), []byte(text), 0o755)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	git := func(dir string, args ...string) {
+		if out, code := m.Run(t, dir, "", append([]string{"git", "-c", "user.name=t", "-c", "user.email=t@example.com"}, args...)...); code != 0 {
+			t.Fatalf("git %v: %s", args, out)
+		}
+	}
+	git(src, "init", "-q", "-b", "main")
+	git(src, "add", ".")
+	git(src, "commit", "-q", "-m", "1")
+	git(m.Home, "clone", "-q", src, clone)
+	git(src, "commit", "-q", "--allow-empty", "-m", "2")
+	if out, code := m.Run(t, clone, "", "sh", "RUNME.cmd", "install"); code != 0 {
+		t.Fatalf("RUNME install: %s", out)
+	}
+	m.stopHub()
 }
 
 // older makes the release the installed one, as the lock of the installation names it.

@@ -305,7 +305,6 @@ func TestFlowDoorsAreAll(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{
-		"io/vcs/fake.go",
 		"land/dev.go", "land/release.go", "land/tree.go", "land/work.go",
 		"release/merge.go",
 		"testkit/faults/faults.go",

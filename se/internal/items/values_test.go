@@ -96,9 +96,9 @@ func TestLinkToMissingNameIsAnError(t *testing.T) {
 	p := valueProject()
 	p["docs/C.md"] = "---\nid: C\n---\nline one\n\nC needs [[F12#min-pressure]] and [[F12#min-pressure]].\n"
 	fs := findingsOf(t, p)
-	f, ok := fs["values.missing@docs/C.md#F12#min-pressure"]
+	f, ok := fs["itm-011@docs/C.md#F12#min-pressure"]
 	if !ok || len(fs) != 1 {
-		t.Fatalf("findings %v; want one values.missing", fs)
+		t.Fatalf("findings %v; want one itm-011", fs)
 	}
 	q5(t, &f)
 	if f.Rule != RuleValueMissing || f.Path != "docs/C.md" || f.Line != 6 ||
@@ -113,9 +113,9 @@ func TestClashWithHeading(t *testing.T) {
 	fs := findingsOf(t, map[string]string{
 		"docs/F12.md": "---\nid: F12\nvalues:\n  context: 3\n---\n## Context\n",
 	})
-	f, ok := fs["values.clash@docs/F12.md#context"]
+	f, ok := fs["itm-012@docs/F12.md#context"]
 	if !ok || len(fs) != 1 {
-		t.Fatalf("findings %v; want one values.clash", fs)
+		t.Fatalf("findings %v; want one itm-012", fs)
 	}
 	q5(t, &f)
 	if f.Rule != RuleValueClash || f.Path != "docs/F12.md" {
@@ -130,9 +130,9 @@ func TestBadDefinitionKeepsOthersInItems(t *testing.T) {
 		"docs/A.md":   "---\ntemplate: req\n---\nA uses [[F12#good]].\n",
 	}
 	fs := findingsOf(t, p)
-	f, ok := fs["values.bad@docs/F12.md#Bad Name"]
+	f, ok := fs["itm-013@docs/F12.md#Bad Name"]
 	if !ok || len(fs) != 1 {
-		t.Fatalf("findings %v; want one values.bad", fs)
+		t.Fatalf("findings %v; want one itm-013", fs)
 	}
 	q5(t, &f)
 	s := newServer(t, p, nil)

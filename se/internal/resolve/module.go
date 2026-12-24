@@ -14,6 +14,7 @@ import (
 	cueerrors "cuelang.org/go/cue/errors"
 	"go.yaml.in/yaml/v3"
 
+	"se/internal/errid"
 	"se/internal/msg"
 )
 
@@ -23,12 +24,8 @@ import (
 //go:embed manifest.cue
 var moduleCUE string
 
-const (
-	// IDManifest is the refusal of a manifest that breaks a rule of #Module.
-	IDManifest = "resolve.manifest"
-	// noRemedy is the remedy of a rule with no @remedy.
-	noRemedy = "correct the field as #Module defines it"
-)
+// noRemedy is the remedy of a rule with no @remedy.
+const noRemedy = "correct the field as #Module defines it"
 
 // Checker checks manifests against #Module. It compiles #Module at the first one, so whoever reads many keeps one. It is
 // safe for use by several goroutines.
@@ -72,7 +69,8 @@ func (c *Checker) Parse(path string, data []byte) (*Manifest, error) {
 			if slices.ContainsFunc(found, func(f broken) bool { return f.field == field }) {
 				continue // it is not there
 			}
-			id, bad := IDParamSchema, (*SchemaError)(nil)
+			var bad *SchemaError
+			var id errid.ID = errid.SettingsParamSchema
 			if errors.As(err, &bad) {
 				id = bad.ID
 			}
@@ -85,14 +83,18 @@ func (c *Checker) Parse(path string, data []byte) (*Manifest, error) {
 	return m, nil
 }
 
-// broken is a rule that a field of a manifest breaks. id is the ID of a rule that has its own, or "".
-type broken struct{ id, field, cause, remedy string }
+// broken is a rule that a field of a manifest breaks. id is the ID of a rule that has its own, or nil.
+type broken struct {
+	id                   errid.ID
+	field, cause, remedy string
+}
 
 // refuse gives the refusal of the file at path with every fault, and each remedy once.
 func refuse(path string, found []broken) error {
-	id, causes, fixes := "", []string(nil), []string(nil)
+	var id errid.ID
+	causes, fixes := []string(nil), []string(nil)
 	for _, f := range found {
-		if id == "" {
+		if id == nil {
 			id = f.id
 		}
 		causes = append(causes, f.field+": "+f.cause)
@@ -100,11 +102,11 @@ func refuse(path string, found []broken) error {
 			fixes = append(fixes, f.remedy)
 		}
 	}
-	if id == "" {
-		id = IDManifest
+	if id == nil {
+		id = errid.ResolveManifest
 	}
-	return &msg.Refusal{ID: id, Cause: path + ": " + strings.Join(causes, "; "), Expectation: expectation,
-		Remedy: strings.Join(fixes, "; ") + " (see " + example + ")"}
+	return msg.Refuse(id, path+": "+strings.Join(causes, "; "), expectation,
+		strings.Join(fixes, "; ")+" (see "+example+")")
 }
 
 // written gives the manifest for CUE: each field that the file has, with the value that m has for it. So YAML decides

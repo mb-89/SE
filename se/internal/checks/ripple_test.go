@@ -351,7 +351,7 @@ func TestTheFindingOfALook(t *testing.T) {
 		t.Fatalf("%v %v", ls, err)
 	}
 	f := ls[0].finding()
-	want := Finding{Rule: "trc-002", Path: "docs/requirements.md", Line: 3, Severity: "error",
+	want := Finding{Rule: "chk-027", Path: "docs/requirements.md", Line: 3, Severity: "error",
 		Cause:  `look again at R1: it serves UC1, whose text changed from "pays at most 15 euros." to "pays at most 20 euros."`,
 		Remedy: `change R1, or say that it still fits: se fits R1 --why "<reason>"`}
 	if f != want {
@@ -511,7 +511,7 @@ func TestTheCheckKeepsTheLooks(t *testing.T) {
 		}
 		var out []string
 		for _, f := range o.Findings {
-			if f.Rule == "trc-002" {
+			if f.Rule == "chk-027" {
 				out = append(out, f.Path)
 			}
 		}
@@ -544,7 +544,7 @@ func TestAPushStopsForEveryLook(t *testing.T) {
 	for _, f := range r.Blocking {
 		got = append(got, f.Rule+" "+f.Path)
 	}
-	if strings.Join(got, ", ") != "trc-002 docs/requirements.md, trc-002 docs/requirements.md" {
+	if strings.Join(got, ", ") != "chk-027 docs/requirements.md, chk-027 docs/requirements.md" {
 		t.Errorf("blocking: %v", got)
 	}
 }

@@ -107,8 +107,8 @@ func TestNoIndexIsTold(t *testing.T) {
 	if err != nil || len(res.Found) != 0 {
 		t.Fatalf("a run with no index: %v, %v; want no finding", res.Found, err)
 	}
-	if len(res.Missed) != 1 || !slices.Equal(res.Missed[0].Rules, []string{"trc-001", "ids-001"}) || res.Missed[0].Remedy == "" {
-		t.Errorf("missed: %+v; want trc-001 and ids-001 not checked, with a remedy", res.Missed)
+	if len(res.Missed) != 1 || !slices.Equal(res.Missed[0].Rules, []string{"chk-028", "chk-025"}) || res.Missed[0].Remedy == "" {
+		t.Errorf("missed: %+v; want chk-028 and chk-025 not checked, with a remedy", res.Missed)
 	}
 }
 
@@ -175,7 +175,7 @@ func TestTwoRunsDoNotShare(t *testing.T) {
 		}()
 	}
 	wg.Wait()
-	if got[0] != "trc-001:A traces to nothing (no item B)" || got[1] != "" {
+	if got[0] != "chk-028:A traces to nothing (no item B)" || got[1] != "" {
 		t.Errorf("runs gave %q and %q; want the missing B in the first only", got[0], got[1])
 	}
 }

@@ -9,6 +9,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"se/internal/cli"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/vcs"
 	"se/internal/state"
@@ -23,7 +24,7 @@ import (
 func inTree(x sio.IO, again string, do func() cli.Answer) cli.Answer {
 	free, held := lock(x)
 	if held {
-		return cli.Refuse("another se push or se release works in this folder", "wait until it ends, then "+again)
+		return cli.Refuse(errid.LandBusy, "another se push or se release works in this folder", "wait until it ends, then "+again)
 	}
 	defer free()
 	told, left, no := putBack(x, again)
@@ -103,7 +104,7 @@ func putBack(x sio.IO, again string) (told string, left []cli.Note, no *cli.Answ
 	refuse := func(a cli.Answer) (string, []cli.Note, *cli.Answer) { return "", left, &a }
 	u, ok, err := state.ReadUnderWay(x.Files)
 	if err != nil {
-		return refuse(cli.Fail(err.Error(), again))
+		return refuse(cli.Fail(errid.StateRead, err.Error(), again))
 	}
 	if !ok {
 		return "", nil, nil
@@ -112,15 +113,15 @@ func putBack(x sio.IO, again string) (told string, left []cli.Note, no *cli.Answ
 	if err != nil { // no branch is checked out
 		c, err := x.VCS.Head("HEAD")
 		if err != nil {
-			return refuse(cli.Fail("cannot read HEAD ("+vcs.Line(err)+")", again))
+			return refuse(cli.Fail(errid.VcGit, "cannot read HEAD ("+vcs.Line(err)+")", again))
 		}
 		if first, _, _ := strings.Cut(c.Message, "\n"); c.ID != u.At && first != u.Making {
-			return refuse(cli.Refuse("a push was ended half way, and the commit "+c.ID[:7]+" was made since then on no branch",
+			return refuse(cli.Refuse(errid.LandHalfWay, "a push was ended half way, and the commit "+c.ID[:7]+" was made since then on no branch",
 				"git branch <name> "+c.ID[:7]+", git checkout "+u.Branch+", then "+again))
 		}
 		_, dirty, err := local(x.VCS)
 		if err != nil {
-			return refuse(cli.Fail("cannot list the local changes ("+vcs.Line(err)+")", again))
+			return refuse(cli.Fail(errid.VcGit, "cannot list the local changes ("+vcs.Line(err)+")", again))
 		}
 		keep := func() {
 			if id, err := x.VCS.Commit("changed while "+again+" ran", nil, dirty); err == nil {
@@ -139,7 +140,7 @@ func putBack(x sio.IO, again string) (told string, left []cli.Note, no *cli.Answ
 			err = x.VCS.Checkout(u.Branch)
 		}
 		if err != nil {
-			return refuse(cli.Fail("cannot check out "+u.Branch+" again ("+vcs.Line(err)+")",
+			return refuse(cli.Fail(errid.LandPutBack, "cannot check out "+u.Branch+" again ("+vcs.Line(err)+")",
 				"git merge --abort, if a merge is open; git checkout "+u.Branch+"; then "+again))
 		}
 		on = u.Branch
@@ -150,7 +151,7 @@ func putBack(x sio.IO, again string) (told string, left []cli.Note, no *cli.Answ
 		case err == nil:
 			told += ", and the uncommitted changes of " + u.Branch + " are back"
 		case !errors.Is(err, sio.ErrNotFound):
-			return refuse(cli.Fail("cannot give back the uncommitted changes of "+u.Branch+" ("+vcs.Line(err)+")",
+			return refuse(cli.Fail(errid.LandPutBack, "cannot give back the uncommitted changes of "+u.Branch+" ("+vcs.Line(err)+")",
 				"commit the changed files, then git stash pop; after a conflict solve it, commit, then git stash drop; then "+again))
 		default: // they never left, or the person took them back, or the folder has another name now
 			_, dirty, err := local(x.VCS)
@@ -162,7 +163,7 @@ func putBack(x sio.IO, again string) (told string, left []cli.Note, no *cli.Answ
 		}
 	}
 	if err := x.Files.Remove(state.UnderWayPath, owner); err != nil {
-		return refuse(cli.Fail("cannot remove "+state.UnderWayPath+" ("+err.Error()+")", again))
+		return refuse(cli.Fail(errid.StateWrite, "cannot remove "+state.UnderWayPath+" ("+err.Error()+")", again))
 	}
 	return told, left, nil
 }

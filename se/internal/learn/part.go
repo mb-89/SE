@@ -5,6 +5,7 @@ import (
 	"sync"
 	"time"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/learn/notes"
@@ -66,8 +67,8 @@ func Starter(project func(top string) bool) func(string, sio.Hub) func() {
 		}
 		stop, err := p.Answer(notes.AddName, func(ask msg.Message) ([]msg.Message, error) {
 			if !project(top) {
-				return nil, &msg.Refusal{Cause: "this folder is no SE project, so SE keeps no note here",
-					Expectation: "a note in an SE project", Remedy: "se new makes the folder an SE project; then send the note again"}
+				return nil, msg.Refuse(errid.NotesNoProject, "this folder is no SE project, so SE keeps no note here",
+					"a note in an SE project", "se new makes the folder an SE project; then send the note again")
 			}
 			return add(l, ask)
 		})
@@ -90,7 +91,7 @@ func add(l *notes.Learn, ask msg.Message) ([]msg.Message, error) {
 	for end := c.Now().Add(noteWait); ; <-c.After(countEvery) {
 		ms, err := l.Add(ask)
 		var r *msg.Refusal
-		if err == nil || errors.As(err, &r) && r.ID != sio.Unanswered || !c.Now().Before(end) {
+		if err == nil || errors.As(err, &r) && r.ID != errid.HubUnanswered || !c.Now().Before(end) {
 			return ms, err
 		}
 	}

@@ -1,12 +1,12 @@
-package app
+package data
 
 import (
 	"strings"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/issues"
 	"se/internal/msg"
-	"se/internal/pages/data"
 )
 
 // The cockpit is se-flow's page: se cockpit, /se:cockpit and the agent's se_cockpit get its link for the project's
@@ -15,16 +15,16 @@ import (
 // ServeCockpit answers pages/open on the port p of the module pages with the cockpit's link for the repository of vc,
 // until stop. Another page is refused: no element of this build serves it.
 func ServeCockpit(p sio.HubPort, vc sio.VersionControl) (stop func(), err error) {
-	return p.Answer(data.OpenName, func(ask msg.Message) ([]msg.Message, error) {
+	return p.Answer(OpenName, func(ask msg.Message) ([]msg.Message, error) {
 		page := ""
 		if r, ok := ask.(*msg.Request); ok {
 			page, _ = r.Args["page"].(string)
 		}
 		if p := strings.TrimSpace(page); p != "" && p != "cockpit" {
-			return nil, &msg.Refusal{Cause: "no page " + p + " in this build", Expectation: "the page cockpit",
-				Remedy: "se cockpit"}
+			return nil, msg.Refuse(errid.PagesUnknown, "no page "+p+" in this build", "the page cockpit",
+				"se cockpit")
 		}
 		repo, _ := issues.Origin(vc) // with no answer of git the link has no repository
-		return data.OpenCockpit(repo), nil
+		return OpenCockpit(repo), nil
 	})
 }

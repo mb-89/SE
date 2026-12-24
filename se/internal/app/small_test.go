@@ -507,7 +507,7 @@ func TestFromSmallToFull(t *testing.T) {
 	}
 	write("se.yaml", "project: {}\nprocess:\n  size: full\n")
 	code, out, errs := run(x, "", "state")
-	if code != 0 || errs != "" || !strings.Contains(out, "next: 1.0") || strings.Contains(findingsOf(x), "se-005") {
+	if code != 0 || errs != "" || !strings.Contains(out, "next: 1.0") || strings.Contains(findingsOf(x), "chk-040") {
 		t.Errorf("after the change: %d %q %q %s", code, out, errs, findingsOf(x))
 	}
 }
@@ -561,7 +561,7 @@ func TestTheEndOfAStepNamesAMissingExample(t *testing.T) {
 	if err != nil || !slices.ContainsFunc(o.Findings, func(f checks.Finding) bool { return f.Rule == checks.ExampleRule }) {
 		t.Errorf("open findings %v %v; want the one of R3", o.Findings, err)
 	}
-	if strings.Contains(out, "trc-001") { // a rule of the whole tree is for the push and se check
+	if strings.Contains(out, "chk-028") { // a rule of the whole tree is for the push and se check
 		t.Errorf("se need: %q; want no finding of the trace", out)
 	}
 }
@@ -608,7 +608,7 @@ func TestTheShapeIsTheTraceOfASmallProject(t *testing.T) {
 	}
 	var got []string
 	for _, f := range o.Findings {
-		if f.Rule == "trc-001" {
+		if f.Rule == "chk-028" {
 			got = append(got, f.Path+": "+f.Remedy)
 		}
 	}

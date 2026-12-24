@@ -3,9 +3,12 @@ package msg
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"reflect"
 	"strings"
 	"testing"
+
+	"se/internal/errid"
 )
 
 func intp(i int) *int { return &i }
@@ -24,9 +27,9 @@ func samples() map[string]Message {
 			Proof: "page button", Session: "s1"},
 		"answer": &Answer{At: at, Source: src, Text: "done", NeedsPerson: true, Link: "se help x", Choices: []string{"yes", "no"},
 			Lines: []string{"one", "two"}},
-		"finding": &Finding{At: at, Source: src, ID: "f1", Rule: "links.missing", Severity: "error", Path: "docs/plan.md", Line: 14,
+		"finding": &Finding{At: at, Source: src, ID: "f1", Rule: "chk-002", Severity: "error", Path: "docs/plan.md", Line: 14,
 			Step: "6.3", Cause: "link [[F99]] names no item", Expectation: "every link names an existing item",
-			Remedy: "fix the link or add F99", Link: "se help links.missing"},
+			Remedy: "fix the link or add F99", Link: "se help chk-002"},
 		"item": &Item{At: at, Source: src, Path: "F12.md", Template: "feature/1", Hash: "abc",
 			Fields: map[string]any{"id": "F12", "tags": []any{"a"}}, Body: "text"},
 		"state":    &State{At: at, Source: src, Kind: "status", Values: map[string]any{"green": 3.0}},
@@ -237,7 +240,7 @@ func TestRequiredListsNotNull(t *testing.T) {
 }
 
 func TestReplyAndRefusalShape(t *testing.T) {
-	r := &Refusal{Cause: "c", Expectation: "e", Remedy: "r"}
+	r := Refuse(nil, "c", "e", "r")
 	if !strings.Contains(r.Error(), "c") || !strings.Contains(r.Error(), "r") {
 		t.Errorf("Error() = %q", r.Error())
 	}
@@ -249,14 +252,19 @@ func TestReplyAndRefusalShape(t *testing.T) {
 
 // E-5 (TL1.2, DEC-U81): a refusal with an ID gives the ID first, in its text and in JSON; one with none is as before.
 func TestRefusalWithID(t *testing.T) {
-	r := &Refusal{ID: "tool-no-go", Cause: "c", Expectation: "e", Remedy: "r"}
-	if got := r.Error(); got != "refused: tool-no-go: c. Expected: e. Remedy: r." {
+	r := Refuse(errid.ToolsNoGo, "c", "e", "r")
+	if got := r.Error(); got != "refused: cli-003: c. Expected: e. Remedy: r." {
 		t.Errorf("Error() = %q; want the ID first", got)
 	}
-	if b, _ := json.Marshal(r); !strings.HasPrefix(string(b), `{"id":"tool-no-go","cause":"c"`) {
+	if b, _ := json.Marshal(r); !strings.HasPrefix(string(b), `{"id":"cli-003","cause":"c"`) {
 		t.Errorf("JSON %s; want the id first", b)
 	}
-	r.ID = ""
+	var back Refusal
+	if err := json.Unmarshal([]byte(`{"id":"other.new","cause":"c","expectation":"e","remedy":"r","link":"l"}`), &back); err != nil ||
+		back.ID.String() != "other.new" || back.Cause != "c" || back.Link != "l" {
+		t.Errorf("the refusal of another program: %+v %v", back, err)
+	}
+	r.ID = nil
 	if got, b := r.Error(), mustJSON(t, r); got != "refused: c. Expected: e. Remedy: r." || strings.Contains(b, `"id"`) {
 		t.Errorf("without an ID: %q %s; want no ID", got, b)
 	}
@@ -269,4 +277,12 @@ func mustJSON(t *testing.T, v any) string {
 		t.Fatal(err)
 	}
 	return string(b)
+}
+
+// The ID says which refusal it is, also behind another error, and the words do not.
+func TestIsAsksTheID(t *testing.T) {
+	if !Is(fmt.Errorf("read: %w", Refuse(errid.HubRuns, "other words", "e", "r")), errid.HubRuns) || Is(Refuse(errid.HubLock, "another hub runs", "e", "r"), errid.HubRuns) ||
+		Is(errors.New("another hub runs"), errid.HubRuns) || Is(nil, errid.HubRuns) {
+		t.Error("the refusal is not known by its ID")
+	}
 }

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/programs"
@@ -152,8 +153,8 @@ func TestConflictFails(t *testing.T) {
 	commit(t, g, tree, "app.go", "package main\n")
 	err := Run(h.Port(), g)
 	var r *msg.Refusal
-	if !errors.As(err, &r) || r.Detail["id"] != "release.conflict" {
-		t.Fatalf("Run: %v; want the refusal release.conflict", err)
+	if !errors.As(err, &r) || r.ID != errid.VcConflict {
+		t.Fatalf("Run: %v; want the refusal vc.conflict", err)
 	}
 	v := status(t, h)
 	fails, _ := v["fails"].([]any)

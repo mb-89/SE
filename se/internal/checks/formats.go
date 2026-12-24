@@ -23,7 +23,7 @@ func formatOf(formats map[string]string, p string) string {
 // a first line `# format: ...`.
 const formatLine = `(?m)(^\s*(#\s*)?format\s*[:=]\s*"?|"format"\s*:\s*")%s/[0-9]+`
 
-// noFormat is se-002 (C41 error 1): a file SE writes that has no format line naming its format. Other tools have a
+// noFormat is chk-038 (C41 error 1): a file SE writes that has no format line naming its format. Other tools have a
 // modules.yaml too.
 func noFormat(formats map[string]string, p string, b []byte) []Finding {
 	f := formatOf(formats, p)
