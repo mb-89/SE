@@ -99,14 +99,15 @@ func Hotspots(t Tree, l Limits) []Hotspot {
 	}
 	var out []Hotspot
 	parsed := map[string]*ast.File{}
-	for _, p := range slices.Sorted(maps.Keys(files)) {
+	order := slices.Sorted(maps.Keys(files))
+	for _, p := range order {
 		if path.Ext(p) == ".go" {
 			if a, err := parser.ParseFile(token.NewFileSet(), p, files[p], parser.SkipObjectResolution); err == nil {
 				parsed[p] = a
 			}
 		}
 	}
-	for _, p := range slices.Sorted(maps.Keys(files)) {
+	for _, p := range order {
 		if t.Packages != nil && len(cards[p]) >= l.Cards && reach[p]*100 >= float64(l.ReachPct) {
 			out = append(out, row(Central, p, owners(p, files[p], parsed, t.Packages)))
 		}
@@ -114,10 +115,10 @@ func Hotspots(t Tree, l Limits) []Hotspot {
 	slices.SortStableFunc(out, func(a, b Hotspot) int {
 		return cmp.Compare(b.Reach*float64(b.Cards), a.Reach*float64(a.Cards))
 	})
-	for _, c := range copies(files, parsed, l.CopyPct) {
+	for _, c := range copies(order, files, parsed, l.CopyPct) {
 		out = append(out, row(Copy, c[0], c[1]))
 	}
-	for _, o := range oldNames(files, parsed, l.OldWords) {
+	for _, o := range oldNames(order, files, parsed, l.OldWords) {
 		out = append(out, row(Old, o[0], o[1]))
 	}
 	return out
@@ -141,34 +142,35 @@ var generatedLine = regexp.MustCompile(`(?m)^// Code generated .* DO NOT EDIT\.\
 // Generated says whether a program writes the text.
 func Generated(b []byte) bool { return generatedLine.Match(b) }
 
+// sets holds a set of names for each key.
+type sets map[string]map[string]bool
+
+func (s sets) add(key, name string) {
+	if s[key] == nil {
+		s[key] = map[string]bool{}
+	}
+	s[key][name] = true
+}
+
 // Reach gives, for each file a package builds from, the share of the packages of its Go module that rebuild when it
 // changes.
 func Reach(ps []Package) map[string]float64 {
-	dependents := map[string]map[string]bool{}
-	in := map[string]int{}  // the packages of each module
-	all := map[string]int{} // for each file, those of its module
+	dependents, rebuilt := sets{}, sets{}
+	in := map[string]int{} // the packages of each module
 	for _, p := range ps {
 		in[p.Module]++
 		for _, d := range append([]string{p.Path}, p.Deps...) {
-			if dependents[d] == nil {
-				dependents[d] = map[string]bool{}
-			}
-			dependents[d][p.Path] = true
-		}
-	}
-	sets := map[string]map[string]bool{}
-	for _, p := range ps {
-		for _, f := range p.Files {
-			if sets[f] == nil {
-				sets[f] = map[string]bool{}
-			}
-			maps.Copy(sets[f], dependents[p.Path])
-			all[f] = in[p.Module]
+			dependents.add(d, p.Path)
 		}
 	}
 	out := map[string]float64{}
-	for f, s := range sets {
-		out[f] = float64(len(s)) / float64(all[f])
+	for _, p := range ps {
+		for _, f := range p.Files {
+			for d := range dependents[p.Path] {
+				rebuilt.add(f, d)
+			}
+			out[f] = float64(len(rebuilt[f])) / float64(in[p.Module])
+		}
 	}
 	return out
 }
@@ -195,18 +197,15 @@ func CardOf(c Change) string {
 }
 
 // churn gives the commits and the distinct cards of each file. A bulk change counts for no file.
-func churn(cs []Change) (commits map[string]int, cards map[string]map[string]bool) {
-	commits, cards = map[string]int{}, map[string]map[string]bool{}
+func churn(cs []Change) (commits map[string]int, cards sets) {
+	commits, cards = map[string]int{}, sets{}
 	for _, c := range cs {
 		if len(c.Files) >= Bulk {
 			continue
 		}
 		for _, f := range c.Files {
 			commits[f]++
-			if cards[f] == nil {
-				cards[f] = map[string]bool{}
-			}
-			cards[f][CardOf(c)] = true
+			cards.add(f, CardOf(c))
 		}
 	}
 	return commits, cards
@@ -262,7 +261,7 @@ func owners(p string, b []byte, parsed map[string]*ast.File, ps []Package) strin
 			own[k.Path] = true
 		}
 	}
-	users := map[string]map[string]bool{} // part -> the folders that use it
+	users := sets{} // part -> the folders that use it
 	for f, a := range parsed {
 		if strings.HasSuffix(f, "_test.go") || path.Dir(f) == path.Dir(p) {
 			continue
@@ -273,11 +272,11 @@ func owners(p string, b []byte, parsed map[string]*ast.File, ps []Package) strin
 			if !own[at] {
 				continue
 			}
+			name := path.Base(at)
 			if im.Name != nil {
-				alias[im.Name.Name] = true
-			} else {
-				alias[path.Base(at)] = true
+				name = im.Name.Name
 			}
+			alias[name] = true
 		}
 		if len(alias) == 0 {
 			continue
@@ -288,10 +287,7 @@ func owners(p string, b []byte, parsed map[string]*ast.File, ps []Package) strin
 				return true
 			}
 			if x, ok := s.X.(*ast.Ident); ok && alias[x.Name] {
-				if users[s.Sel.Name] == nil {
-					users[s.Sel.Name] = map[string]bool{}
-				}
-				users[s.Sel.Name][path.Dir(f)] = true
+				users.add(s.Sel.Name, path.Dir(f))
 			}
 			return true
 		})
@@ -349,9 +345,8 @@ const (
 
 // copies gives each group of files that are copies of each other, with its first file and the others. A file of a chapter's record, such as
 // a spike, is compared as any other: a copy is a copy.
-func copies(files map[string][]byte, parsed map[string]*ast.File, pct int) [][2]string {
+func copies(order []string, files map[string][]byte, parsed map[string]*ast.File, pct int) [][2]string {
 	kept, in := map[string][]string{}, map[string][]string{} // file -> its lines; line -> its files
-	order := slices.Sorted(maps.Keys(files))
 	for _, p := range order {
 		if strings.HasSuffix(p, ".md") || strings.HasSuffix(p, ".csv") { // text repeats its forms by intent
 			continue
@@ -369,11 +364,6 @@ func copies(files map[string][]byte, parsed map[string]*ast.File, pct int) [][2]
 		kept[p] = slices.DeleteFunc(kept[p], func(l string) bool { return len(in[l]) >= commonFrom })
 	}
 	g := groups{}
-	pair := func(a, b, how string, both, fewer int) {
-		if share := float64(both) / float64(fewer); share*100 >= float64(pct) {
-			g.join(a, b, fmt.Sprintf("%s %.0f %%", how, math.Floor(share*100)))
-		}
-	}
 	count := func(sets map[string][]string, least int, how string) {
 		holds := map[string][]string{}
 		for _, p := range order {
@@ -399,7 +389,9 @@ func copies(files map[string][]byte, parsed map[string]*ast.File, pct int) [][2]
 				}
 			}
 			for _, b := range slices.Sorted(maps.Keys(both)) {
-				pair(a, b, how, both[b], min(len(sets[a]), len(sets[b])))
+				if share := 100 * (float64(both[b]) / float64(min(len(sets[a]), len(sets[b])))); share >= float64(pct) {
+					g.join(a, b, fmt.Sprintf("%s %.0f %%", how, math.Floor(share)))
+				}
 			}
 		}
 	}
@@ -422,21 +414,16 @@ type group struct {
 	how   string
 }
 
+// join puts a and b, each with its group, into one.
 func (g groups) join(a, b, how string) {
-	x, y := g[a], g[b]
-	switch {
-	case x == nil && y == nil:
-		n := &group{[]string{a, b}, how}
-		g[a], g[b] = n, n
-	case x == nil:
-		y.files, g[a] = append(y.files, a), y
-	case y == nil:
-		x.files, g[b] = append(x.files, b), x
-	case x != y:
-		x.files = append(x.files, y.files...)
-		for _, f := range y.files {
-			g[f] = x
-		}
+	x, y := of(g, a, group{files: []string{a}}), of(g, b, group{files: []string{b}})
+	if x == y {
+		return
+	}
+	x.how = cmp.Or(x.how, y.how, how)
+	x.files = append(x.files, y.files...)
+	for _, f := range y.files {
+		g[f] = x
 	}
 }
 
@@ -489,41 +476,39 @@ func isOld(name string, words []string) bool {
 
 // oldNames gives each path with an old word, and each package-level name, method or field of Go and definition of
 // CUE with one. A file whose path is old gets one row: its names follow from it.
-func oldNames(files map[string][]byte, parsed map[string]*ast.File, words []string) [][2]string {
+func oldNames(order []string, files map[string][]byte, parsed map[string]*ast.File, words []string) [][2]string {
 	var out [][2]string
-	for _, p := range slices.Sorted(maps.Keys(files)) {
+	for _, p := range order {
 		if isOld(p, words) {
 			out = append(out, [2]string{p, "the path has an old name"})
 			continue
 		}
-		var names []string
-		add := func(n string) {
-			if isOld(n, words) && !slices.Contains(names, "`"+n+"`") {
-				names = append(names, "`"+n+"`")
-			}
-		}
-		for _, n := range parts(p, files[p], parsed[p]) {
-			add(n)
-		}
+		names := parts(p, files[p], parsed[p])
 		if a := parsed[p]; a != nil && !strings.HasSuffix(p, "_test.go") {
 			for _, d := range a.Decls {
 				if f, ok := d.(*ast.FuncDecl); ok && f.Recv != nil {
-					add(f.Name.Name)
+					names = append(names, f.Name.Name)
 				}
 			}
 			ast.Inspect(a, func(n ast.Node) bool {
 				if s, ok := n.(*ast.StructType); ok {
 					for _, f := range s.Fields.List {
 						for _, n := range f.Names {
-							add(n.Name)
+							names = append(names, n.Name)
 						}
 					}
 				}
 				return true
 			})
 		}
-		if len(names) > 0 {
-			out = append(out, [2]string{p, "old names: " + strings.Join(names, ", ")})
+		var old []string
+		for _, n := range names {
+			if isOld(n, words) && !slices.Contains(old, "`"+n+"`") {
+				old = append(old, "`"+n+"`")
+			}
+		}
+		if len(old) > 0 {
+			out = append(out, [2]string{p, "old names: " + strings.Join(old, ", ")})
 		}
 	}
 	return out

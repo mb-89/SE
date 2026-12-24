@@ -110,17 +110,15 @@ func back(before []step, s step) []step {
 	return nil
 }
 
-// told gives those that the retro tells one by one, and costly those that it asks the person about.
+// told gives those that the retro tells one by one.
 func told(ds []Redone) []Redone { return ds[:min(len(ds), mostTold)] }
 
-func costly(ds []Redone) []Finding {
-	var out []Finding
-	for _, d := range told(ds) {
-		if d.Costs() {
-			out = append(out, d.finding())
-		}
+// costly gives one that the person is asked about.
+func (d Redone) costly() Finding {
+	if !d.Costs() {
+		return Finding{}
 	}
-	return out
+	return d.finding()
 }
 
 // mostPlaces is the most commits that a finding names; the count says how many there are.

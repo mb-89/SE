@@ -20,20 +20,45 @@ type Share struct {
 // Thinking is the share of the agent's own thinking and writing.
 const Thinking = "the agent thinks and writes"
 
+// ranked gives the values of by as compare orders them, and by their key where two are alike.
+func ranked[T any](by map[string]*T, compare func(a, b T) int) []T {
+	var out []T
+	for _, k := range slices.Sorted(maps.Keys(by)) {
+		out = append(out, *by[k])
+	}
+	slices.SortStableFunc(out, compare)
+	return out
+}
+
+// of gives the value of the key k; the first time it is made.
+func of[T any](by map[string]*T, k string, made T) *T {
+	if by[k] == nil {
+		by[k] = &made
+	}
+	return by[k]
+}
+
+// working gives the working time of all chats, by which a time becomes a share: never zero.
+func working(chats []Chat) float64 {
+	var d time.Duration
+	for _, c := range chats {
+		d += c.Work()
+	}
+	return float64(max(d, 1))
+}
+
 // Shares gives each kind of work with its part of the working time of all chats, the largest first, and the part of
 // the whole time that the sessions waited for a message.
 func Shares(chats []Chat) (shares []Share, wait float64) {
 	by := map[string]*Share{}
-	var work, waited time.Duration
+	work := working(chats)
+	var waited time.Duration
 	add := func(what string, d time.Duration) *Share {
-		if by[what] == nil {
-			by[what] = &Share{What: what}
-		}
-		by[what].Part += float64(d)
-		return by[what]
+		s := of(by, what, Share{What: what})
+		s.Part += float64(d)
+		return s
 	}
 	for _, c := range chats {
-		work += c.Work()
 		waited += c.Wait
 		if c.Think > 0 {
 			add(Thinking, c.Think)
@@ -46,18 +71,11 @@ func Shares(chats []Chat) (shares []Share, wait float64) {
 			}
 		}
 	}
-	for _, k := range slices.Sorted(maps.Keys(by)) {
-		s := *by[k]
-		if work > 0 {
-			s.Part /= float64(work)
-		}
-		shares = append(shares, s)
+	shares = ranked(by, func(a, b Share) int { return cmp.Or(cmp.Compare(b.Part, a.Part), b.Runs-a.Runs) })
+	for i := range shares {
+		shares[i].Part /= work
 	}
-	slices.SortStableFunc(shares, func(a, b Share) int { return cmp.Or(cmp.Compare(b.Part, a.Part), b.Runs-a.Runs) })
-	if work+waited > 0 {
-		wait = float64(waited) / float64(work+waited)
-	}
-	return shares, wait
+	return shares, float64(waited) / (work + float64(waited))
 }
 
 // Slow is one slow call: the call, its chat and its part of the working time of all chats.
@@ -70,27 +88,21 @@ type Slow struct {
 // Slowest gives the n calls that took longest, the slowest first. A call that took no time is none.
 func Slowest(chats []Chat, n int) []Slow {
 	var all []Slow
-	var work time.Duration
+	work := working(chats)
 	for _, c := range chats {
-		work += c.Work()
 		for _, k := range c.Calls {
 			if k.Took > 0 {
-				all = append(all, Slow{k, c.ID, float64(k.Share)})
+				all = append(all, Slow{k, c.ID, float64(k.Share) / work})
 			}
 		}
 	}
 	slices.SortStableFunc(all, func(a, b Slow) int { return cmp.Compare(b.Took, a.Took) })
-	all = all[:min(n, len(all))]
-	for i := range all {
-		all[i].Part /= float64(max(work, 1))
-	}
-	return all
+	return all[:min(n, len(all))]
 }
 
 // Again is one command that ran several times in the same words.
 type Again struct {
 	Text         string
-	Verb         string
 	Runs, Failed int
 	Part         float64 // of the working time
 }
@@ -98,40 +110,31 @@ type Again struct {
 // Repeats gives the shell commands that ran at least atLeast times in the same words within one chat, the costliest
 // first, and the sequences of steps that repeat.
 func Repeats(chats []Chat, atLeast int) (same []Again, seqs []Sequence) {
-	var work time.Duration
+	work := working(chats)
 	var verbs [][]string
+	costly := func(a, b Again) int { return cmp.Or(cmp.Compare(b.Part, a.Part), b.Runs-a.Runs) }
 	for _, c := range chats {
-		work += c.Work()
 		var vs []string
 		by := map[string]*Again{}
-		var order []string
 		for _, k := range c.Calls {
 			vs = append(vs, k.Verb)
 			if k.Text == k.Verb && !strings.Contains(k.Text, " ") { // a tool call that shows no words of its own
 				continue
 			}
-			if by[k.Text] == nil {
-				by[k.Text] = &Again{Text: k.Text, Verb: k.Verb}
-				order = append(order, k.Text)
-			}
-			a := by[k.Text]
+			a := of(by, k.Text, Again{Text: k.Text})
 			a.Runs++
 			a.Part += float64(k.Share)
 			if k.Failed {
 				a.Failed++
 			}
 		}
-		for _, t := range order {
-			if by[t].Runs >= atLeast {
-				same = append(same, *by[t])
-			}
-		}
+		same = append(same, slices.DeleteFunc(ranked(by, costly), func(a Again) bool { return a.Runs < atLeast })...)
 		verbs = append(verbs, vs)
 	}
+	slices.SortStableFunc(same, costly)
 	for i := range same {
-		same[i].Part /= float64(max(work, 1))
+		same[i].Part /= work
 	}
-	slices.SortStableFunc(same, func(a, b Again) int { return cmp.Or(cmp.Compare(b.Part, a.Part), b.Runs-a.Runs) })
 	return same, mine(verbs)
 }
 
@@ -241,11 +244,7 @@ func Worths(chats []Chat) []Worth {
 				continue
 			}
 			if k.Refused != Permission {
-				w := by[k.Refused]
-				if w == nil {
-					w = &Worth{Name: k.Refused}
-					by[k.Refused] = w
-				}
+				w := of(by, k.Refused, Worth{Name: k.Refused})
 				w.Refusals++
 				w.Lost += k.Lost
 				if ran[k.Text] && strings.Contains(k.Text, " ") { // else the call shows no words of its own
@@ -258,31 +257,14 @@ func Worths(chats []Chat) []Worth {
 			next = k.Refused
 		}
 	}
-	var out []Worth
-	for _, n := range slices.Sorted(maps.Keys(by)) {
-		out = append(out, *by[n])
-	}
-	slices.SortStableFunc(out, func(a, b Worth) int { return cmp.Compare(b.Lost, a.Lost) })
-	return out
+	return ranked(by, func(a, b Worth) int { return cmp.Compare(b.Lost, a.Lost) })
 }
 
 type tally map[string]*Rule
 
-func (t tally) add(name, sample string) {
-	if t[name] == nil {
-		t[name] = &Rule{Name: name, Sample: sample}
-	}
-	t[name].Count++
-}
+func (t tally) add(name, sample string) { of(t, name, Rule{Name: name, Sample: sample}).Count++ }
 
-func (t tally) sorted() []Rule {
-	var out []Rule
-	for _, k := range slices.Sorted(maps.Keys(t)) {
-		out = append(out, *t[k])
-	}
-	slices.SortStableFunc(out, func(a, b Rule) int { return b.Count - a.Count })
-	return out
-}
+func (t tally) sorted() []Rule { return ranked(t, func(a, b Rule) int { return b.Count - a.Count }) }
 
 // total counts the calls of gs.
 func total(gs []Rule) int {

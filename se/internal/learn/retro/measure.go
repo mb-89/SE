@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"maps"
 	"slices"
-	"sort"
 	"strings"
 	"time"
 
@@ -33,12 +32,6 @@ type StepMeasure struct {
 	Runs       int
 }
 
-// run is one stretch of a step: from its first line to the first line of another step.
-type run struct {
-	step       string
-	start, end time.Time
-}
-
 // Measure gives the measures of one session's log lines, one per step, in the order the steps first ran (M1).
 // A step runs from its first line to the first line of another step, or to the session's last line; a step that
 // comes back adds a run (M2). Lines with tokens are cost lines: they add tokens (M4), not time. A line whose time
@@ -46,76 +39,52 @@ type run struct {
 func Measure(lines []*msg.Log) []StepMeasure {
 	type timed struct {
 		at time.Time
-		l  *msg.Log
+		*msg.Log
 	}
 	var ts []timed
 	for _, l := range lines {
 		if l == nil {
 			continue
 		}
-		at, err := time.Parse(time.RFC3339Nano, l.At)
-		if err != nil {
-			continue
+		if at, err := time.Parse(time.RFC3339Nano, l.At); err == nil {
+			ts = append(ts, timed{at.UTC(), l})
 		}
-		ts = append(ts, timed{at.UTC(), l})
 	}
-	sort.SliceStable(ts, func(i, j int) bool { return ts[i].at.Before(ts[j].at) })
-
-	var runs []run
-	var last time.Time
-	for _, t := range ts {
-		if t.l.Tokens != nil || t.l.Step == "" {
-			continue
-		}
-		last = t.at
-		if len(runs) > 0 && runs[len(runs)-1].step == t.l.Step {
-			continue
-		}
-		if len(runs) > 0 {
-			runs[len(runs)-1].end = t.at
-		}
-		runs = append(runs, run{step: t.l.Step, start: t.at})
-	}
-	if len(runs) > 0 {
-		runs[len(runs)-1].end = last
-	}
+	slices.SortStableFunc(ts, func(a, b timed) int { return a.at.Compare(b.at) })
 
 	by := map[string]*StepMeasure{}
-	var order []string
-	session := ""
+	var order []*StepMeasure
+	var now *StepMeasure // the step that runs
+	var last time.Time
 	for _, t := range ts {
-		session = t.l.Session
-		break
-	}
-	for _, r := range runs {
-		m := by[r.step]
-		if m == nil {
-			m = &StepMeasure{Session: session, Step: r.step, Start: r.start, Tokens: -1}
-			by[r.step] = m
-			order = append(order, r.step)
-		}
-		m.End = r.end
-		m.Duration += r.end.Sub(r.start)
-		m.Runs++
-	}
-	for _, t := range ts {
-		m := by[t.l.Step]
-		if m == nil {
+		if t.Tokens != nil || t.Step == "" {
 			continue
 		}
-		switch {
-		case t.l.Tokens != nil:
-			if m.Tokens < 0 {
-				m.Tokens = 0
+		if now != nil {
+			now.End = t.at
+			now.Duration += t.at.Sub(last)
+		}
+		if last = t.at; now == nil || now.Step != t.Step {
+			if now = by[t.Step]; now == nil {
+				now = &StepMeasure{Session: ts[0].Session, Step: t.Step, Start: t.at, Tokens: -1}
+				by[t.Step], order = now, append(order, now)
 			}
-			m.Tokens += *t.l.Tokens
-		case t.l.Kind == "operation" && (strings.HasPrefix(t.l.Text, "se ") || strings.HasPrefix(t.l.Text, "/se:")):
-			m.Commands = append(m.Commands, t.l.Text) // M3
+			now.End = t.at
+			now.Runs++
 		}
 	}
-	out := make([]StepMeasure, 0, len(order))
-	for _, s := range order {
-		out = append(out, *by[s])
+	for _, t := range ts {
+		switch m := by[t.Step]; {
+		case m == nil:
+		case t.Tokens != nil:
+			m.Tokens = max(m.Tokens, 0) + *t.Tokens
+		case t.Kind == "operation" && (strings.HasPrefix(t.Text, "se ") || strings.HasPrefix(t.Text, "/se:")):
+			m.Commands = append(m.Commands, t.Text) // M3
+		}
+	}
+	out := make([]StepMeasure, len(order))
+	for i, m := range order {
+		out[i] = *m
 	}
 	return out
 }

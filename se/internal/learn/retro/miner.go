@@ -7,6 +7,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"se/internal/sentinel/shell"
 )
 
 // The sequence miner (E9, F23): each tool call of a transcript is normalized to its verb, and sequences of 3 to 5
@@ -86,78 +88,22 @@ func quickPrograms() []string {
 		"cp", "mv", "rm", "mkdir", "touch", "chmod", "test", "[", "diff", "tee", "date", "pwd", "gofmt", "jq", "sleep"}
 }
 
-var heredoc = regexp.MustCompile(`<<-?\s*["']?([A-Za-z_][A-Za-z0-9_]*)["']?`)
+// quoting matches what a shell takes out of a word: an escape, and the quotes around a part.
+var quoting = regexp.MustCompile(`(?s)\\(.)|'([^']*)'|"((?:\\.|[^"\\])*)"`)
 
-// noDocuments gives a shell text without the bodies of its here-documents.
-func noDocuments(text string) string {
-	var out []string
-	end := ""
-	for _, l := range strings.Split(text, "\n") {
-		if end != "" {
-			if strings.TrimSpace(l) == end {
-				end = ""
+// simple gives the simple commands of a shell text as their words, in order, those of a substitution before the command that holds
+// it. It keeps quoted text together, and leaves out redirections and here-documents. It only names what ran: it expands nothing.
+func simple(text string) (out [][]string) {
+	cs, _ := shell.Split(text, false) // of a text that no shell can read, what stands before the fault
+	for _, c := range cs {
+		var words []string
+		for _, w := range c.Words {
+			for _, in := range shell.Substitutions(w) {
+				out = append(out, simple(in)...)
 			}
-			continue
+			words = append(words, quoting.ReplaceAllString(w, "$1$2$3"))
 		}
-		out = append(out, l)
-		if m := heredoc.FindStringSubmatch(l); m != nil {
-			end = m[1]
-		}
-	}
-	return strings.Join(out, "\n")
-}
-
-// simple gives the simple commands of a shell text as their words, in order. It keeps quoted text together and
-// drops redirections. It only names what ran: it expands nothing.
-func simple(text string) [][]string {
-	var out [][]string
-	var cur []string
-	word, has, quote, drop := "", false, rune(0), false // drop: the next word is the target of a redirection
-	end := func() {
-		if has && !drop {
-			cur = append(cur, word)
-		}
-		if has {
-			drop = false
-		}
-		word, has = "", false
-	}
-	rs := []rune(noDocuments(text))
-	for i := 0; i < len(rs); i++ {
-		switch r := rs[i]; {
-		case quote != 0 && r == quote:
-			quote = 0
-		case quote != 0:
-			word += string(r)
-		case r == '\'' || r == '"':
-			quote, has = r, true
-		case r == '\\' && i+1 < len(rs):
-			i++
-			word, has = word+string(rs[i]), true
-		case r == '<' || r == '>':
-			if strings.Trim(word, "0123456789") == "" { // the file number of 2>
-				word, has = "", false
-			}
-			end()
-			drop = true
-			for i+1 < len(rs) && strings.ContainsRune("<>&", rs[i+1]) {
-				i++
-			}
-		case strings.ContainsRune(";|&\n()", r):
-			end()
-			drop = false
-			if len(cur) > 0 {
-				out, cur = append(out, cur), nil
-			}
-		case r == ' ' || r == '\t':
-			end()
-		default:
-			word, has = word+string(r), true
-		}
-	}
-	end()
-	if len(cur) > 0 {
-		out = append(out, cur)
+		out = append(out, words)
 	}
 	return out
 }
@@ -166,9 +112,7 @@ func simple(text string) [][]string {
 func program(w []string) []string {
 	for len(w) > 0 {
 		switch {
-		case strings.HasPrefix(w[0], "#"):
-			return nil
-		case assignment(w[0]), slices.Contains([]string{"do", "then", "else", "if", "!", "time", "sudo", "nohup", "{", "}"}, w[0]):
+		case assignment.MatchString(w[0]), slices.Contains([]string{"do", "then", "else", "if", "!", "time", "sudo", "nohup", "{", "}"}, w[0]):
 			w = w[1:]
 		case w[0] == "timeout" && len(w) > 2:
 			w = w[2:]
@@ -179,19 +123,8 @@ func program(w []string) []string {
 	return nil
 }
 
-// assignment says whether a shell word is a variable assignment (NAME=value).
-func assignment(w string) bool {
-	name, _, ok := strings.Cut(w, "=")
-	if !ok || name == "" {
-		return false
-	}
-	for i, r := range name {
-		if !(r == '_' || r >= 'A' && r <= 'Z' || r >= 'a' && r <= 'z' || i > 0 && r >= '0' && r <= '9') {
-			return false
-		}
-	}
-	return true
-}
+// assignment is the start of a shell word that sets a variable (NAME=value).
+var assignment = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*=`)
 
 // mine gives the repeated sequences of the chats' verbs, the most frequent first, then the longest. A sequence is
 // counted within a chat, each place it starts; one verb repeated is no sequence; a sequence that is part of a

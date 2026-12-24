@@ -17,7 +17,7 @@ import (
 )
 
 const (
-	File       = ".se/op.log"
+	File        = ".se/op.log"
 	opLogFormat = "op-log/1"
 	formatLine  = "# format: "
 	owner       = ModuleName

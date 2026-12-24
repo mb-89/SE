@@ -15,7 +15,6 @@ type Chat struct {
 	ID, Version string
 	Entries     int   // without those that another chat holds, too
 	Bad         []int // the lines that are not JSON
-	Start, End  time.Time
 	Calls       []Call
 	Think, Wait time.Duration // the agent thinks and writes; nothing runs until the next message
 }
@@ -40,15 +39,27 @@ func (c Chat) Work() time.Duration {
 	return d
 }
 
-// entry is what the measure reads of one transcript line (Claude Code, JSONL).
+// entry is what the measure reads of one transcript line (Claude Code, JSONL). A forked session starts with the entries of the
+// first session, under their ids: UUID and From tell an entry from its copy in another transcript.
 type entry struct {
 	Type      string    `json:"type"`
 	Timestamp time.Time `json:"timestamp"`
 	Version   string    `json:"version"`
 	Meta      bool      `json:"isMeta"`
-	Message   struct {
+	UUID      string    `json:"uuid"`
+	From      struct {
+		Entry string `json:"messageUuid"`
+	} `json:"forkedFrom"`
+	Message struct {
 		Content json.RawMessage `json:"content"`
 	} `json:"message"`
+}
+
+// parse reads one line and the blocks of its message.
+func parse(line string) (e entry, bs []block, err error) {
+	err = json.Unmarshal([]byte(line), &e)
+	_ = json.Unmarshal(e.Message.Content, &bs) // a text message has a string as its content
+	return e, bs, err
 }
 
 type block struct {
@@ -78,18 +89,6 @@ type moment struct {
 // Sub says whether the chat is a subagent's.
 func (c Chat) Sub() bool { return strings.Contains(c.ID, "/") }
 
-// origin is what tells an entry of a transcript from its copy in another one: a forked session starts with the
-// entries of the first session, under their ids.
-type origin struct {
-	UUID string `json:"uuid"`
-	From struct {
-		Entry string `json:"messageUuid"`
-	} `json:"forkedFrom"`
-	Message struct {
-		Content json.RawMessage `json:"content"`
-	} `json:"message"`
-}
-
 // ReadChats measures the transcripts, by chat. An entry that several chats hold counts once, for the chat it comes
 // from; a chat with no entry of its own is left out. clean takes private data out of each text that the report may
 // show, before any cut of it.
@@ -98,17 +97,9 @@ func ReadChats(chats map[string][]string, clean func(string) string) []Chat {
 	keys := map[string][][]string{}
 	for id, ls := range chats {
 		for _, l := range ls {
-			var o origin
-			var bs []block
-			_ = json.Unmarshal([]byte(l), &o)
-			_ = json.Unmarshal(o.Message.Content, &bs)
-			var ks []string
-			for _, k := range []string{o.UUID, o.From.Entry} {
-				if k != "" {
-					ks = append(ks, k)
-				}
-			}
-			if o.From.Entry != "" {
+			e, bs, _ := parse(l)
+			ks := slices.DeleteFunc([]string{e.UUID, e.From.Entry}, func(k string) bool { return k == "" })
+			if e.From.Entry != "" {
 				copied[id]++
 			}
 			for _, b := range bs {
@@ -171,8 +162,8 @@ func readChat(id string, lines []string, clean func(string) string) Chat {
 	start := map[int]time.Time{}
 	var ms []moment
 	for i, l := range lines {
-		var e entry
-		if json.Unmarshal([]byte(l), &e) != nil {
+		e, bs, err := parse(l)
+		if err != nil {
 			c.Bad = append(c.Bad, i+1)
 			continue
 		}
@@ -182,8 +173,6 @@ func readChat(id string, lines []string, clean func(string) string) Chat {
 		if e.Type != "assistant" && e.Type != "user" {
 			continue
 		}
-		var bs []block
-		_ = json.Unmarshal(e.Message.Content, &bs) // a text message has a string as its content
 		results := false
 		for _, b := range bs {
 			switch b.Type {
@@ -244,9 +233,7 @@ func readChat(id string, lines []string, clean func(string) string) Chat {
 func (c *Chat) divide(ms []moment, done map[int]time.Time) {
 	var open []int
 	for i, m := range ms {
-		if i == 0 {
-			c.Start = m.at
-		} else if d := m.at.Sub(ms[i-1].at); d > 0 {
+		if d := m.at.Sub(ms[max(i-1, 0)].at); d > 0 {
 			switch {
 			case len(open) > 0:
 				c.Calls[open[0]].Share += d
@@ -256,7 +243,6 @@ func (c *Chat) divide(ms []moment, done map[int]time.Time) {
 				c.Think += d
 			}
 		}
-		c.End = m.at
 		switch m.kind {
 		case atStart:
 			if _, ok := done[m.call]; ok {

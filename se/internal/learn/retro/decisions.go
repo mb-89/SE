@@ -84,13 +84,13 @@ func Decisions(r Report) []Decision {
 			out = append(out, Decision{ID: fmt.Sprintf(idForm, len(out)+1), Title: title, Says: says, Findings: fs})
 		}
 	}
-	ask(scriptsClass, "Each script goes the way that stands beside it.", moving(r.Scripts))
+	ask(scriptsClass, "Each script goes the way that stands beside it.", each(Dispositions(r.Scripts), all, Disposed.moving))
 	says := "One work item settles each file: it finds the cause, and a test or a rule holds what is right."
 	if n := len(r.Redone); n > mostTold {
 		says += fmt.Sprintf(" These cost the most of %d files.", n)
 	}
-	ask(redoneClass, says, costly(r.Redone))
-	ask(unusedClass, "Each command leaves the project, with its help and its tests. Name the ones that stay.", dropping(r.Unused))
+	ask(redoneClass, says, each(told(r.Redone), all, Redone.costly))
+	ask(unusedClass, "Each command leaves the project, with its help and its tests. Name the ones that stay.", each(r.Unused, all, Unused.finding))
 	return append(out, Decision{ID: AnythingElse, Title: "Anything else?", Says: anything(r)})
 }
 

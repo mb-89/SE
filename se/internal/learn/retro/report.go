@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"encoding/csv"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -16,7 +17,6 @@ type Report struct {
 	Since  time.Time // the last retro; zero: none
 	// NoIssues says that the project has no issues that SE knows of: no finding waits for one.
 	NoIssues bool
-	Window   int // the days of history read when there is no last retro
 	Chats    []Chat
 	Ops      []OpLine
 	OpLog    bool // the operation log was there
@@ -51,6 +51,15 @@ type Repo struct {
 
 // Missing is something the retro could not read or check: what, why, and what makes it work next time.
 type Missing struct{ What, Why, Remedy string }
+
+// Lacks names a source that the retro has not, and Unchecked a part that it did not check.
+func (r *Report) Lacks(what, why, remedy string) {
+	r.Missing = append(r.Missing, Missing{what, why, remedy})
+}
+
+func (r *Report) Unchecked(what, why, remedy string) {
+	r.NotChecked = append(r.NotChecked, Missing{what, why, remedy})
+}
 
 // Noted is an open note: where it came from and its words, without private data. It is open until Became says what became of it.
 type Noted struct {
@@ -256,63 +265,58 @@ func Facts(r Report) string {
 // live is the chapter of the live tests: each with its result, what it measured and its limit.
 func (b *book) live(ts []live.Test) note {
 	n := map[string]int{}
-	var rows [][]string
-	for _, t := range ts {
+	cells := rows(ts, func(t live.Test) []string {
 		n[t.Result]++
-		record := "-" // a test that did not start has none
-		if t.Record != "" {
-			record = code(t.Record)
-		}
-		rows = append(rows, []string{t.Name, t.Result, cmp.Or(cell(t.Measured), "-"), t.Limit, cmp.Or(cell(t.Cause), "-"), record})
-	}
+		// a test that did not start has no record
+		return []string{t.Name, t.Result, cmp.Or(cell(t.Measured), "-"), t.Limit, cmp.Or(cell(t.Cause), "-"), cmp.Or(code(t.Record), "-")}
+	})
 	var says []string
-	for _, k := range []string{live.Pass, live.Fail, live.NotRun} {
-		if n[k] > 0 {
-			says = append(says, fmt.Sprintf("%d %s", n[k], map[string]string{live.Pass: "passed", live.Fail: "failed", live.NotRun: "did not run"}[k]))
+	for _, k := range [][2]string{{live.Pass, "passed"}, {live.Fail, "failed"}, {live.NotRun, "did not run"}} {
+		if n[k[0]] > 0 {
+			says = append(says, fmt.Sprintf("%d %s", n[k[0]], k[1]))
 		}
 	}
 	return note{slug: "live-tests", title: "Live tests", body: bluf(fmt.Sprintf("Of %d live tests %s.", len(ts), strings.Join(says, " and "))) +
 		"Each one starts your own agent in a new scratch project. `se bench --live` runs them again.\n\n" +
-		b.table("", []string{"Test", "Result", "Measured", "Limit", "Cause", "Record"}, rows)}
+		b.table("", []string{"Test", "Result", "Measured", "Limit", "Cause", "Record"}, cells)}
 }
 
 // noted is the chapter of the notes. A note closes when a finding or a line says what became of it (F54.c), so the chapter holds
 // each one whole.
 func (b *book) noted(ns []Noted) note {
-	var rows [][]string
 	open := 0
-	for i, n := range ns {
+	flat := strings.NewReplacer("|", "\\|", "\n", "<br>")
+	cells := rows(ns, func(n Noted) []string {
 		if n.Became == "" {
 			open++
 		}
-		flat := strings.NewReplacer("|", "\\|", "\n", "<br>")
-		rows = append(rows, []string{fmt.Sprint(i + 1), flat.Replace(strings.TrimSpace(n.Text)), cmp.Or(flat.Replace(n.Became), "open: nothing says it yet"), code(n.Session), n.ID})
+		return []string{flat.Replace(strings.TrimSpace(n.Text)), cmp.Or(flat.Replace(n.Became), "open: nothing says it yet"), code(n.Session), n.ID}
+	})
+	for i := range cells {
+		cells[i] = append([]string{fmt.Sprint(i + 1)}, cells[i]...)
 	}
 	says := " here, and each has its answer."
 	if open > 0 {
 		says = fmt.Sprintf(" here. %d stay open until a finding says what became of them.", open)
 	}
-	return note{slug: "notes", title: "Your notes", body: bluf(sentenceStart(count(len(rows), "note is", "notes are"))+says) +
-		b.table("", []string{"No.", "Note", "What became of it", "Session", "ID"}, rows)}
+	return note{slug: "notes", title: "Your notes", body: bluf(sentenceStart(count(len(ns), "note is", "notes are"))+says) +
+		b.table("", []string{"No.", "Note", "What became of it", "Session", "ID"}, cells)}
 }
 
 func (b *book) actions(facts string, cs []Class) note {
-	var s strings.Builder
-	s.WriteString(bluf(withCount(facts, cs, b.issues)))
+	body := bluf(withCount(facts, cs, b.issues))
 	if len(cs) == 0 {
-		s.WriteString("There is nothing to change.\n")
-		return note{slug: "what-we-change", title: "What we change", body: s.String()}
+		body += "There is nothing to change.\n"
+	} else {
+		body += "Each class has one cause. One work item per class finds and fixes every instance of it. " +
+			"This report changed nothing. What waits for you is in [[" + decideSlug + "|The person decides]].\n"
 	}
-	s.WriteString("Each class has one cause. One work item per class finds and fixes every instance of it. " +
-		"This report changed nothing. What waits for you is in [[" + decideSlug + "|The person decides]].\n")
 	for _, c := range cs {
-		var rows [][]string
-		for _, f := range c.Findings {
-			rows = append(rows, []string{cell(f.What), cell(f.Evidence), cell(f.Action) + where(f.Issue)})
-		}
-		s.WriteString("\n## " + c.Name + "\n\n" + b.table("", []string{"Finding", "Evidence", "Action"}, rows))
+		body += "\n## " + c.Name + "\n\n" + b.table("", []string{"Finding", "Evidence", "Action"}, rows(c.Findings, func(f Finding) []string {
+			return []string{cell(f.What), cell(f.Evidence), cell(f.Action) + where(f.Issue)}
+		}))
 	}
-	return note{slug: "what-we-change", title: "What we change", body: s.String()}
+	return note{slug: "what-we-change", title: "What we change", body: body}
 }
 
 // where names the issue that a finding went to.
@@ -329,10 +333,7 @@ func cell(s string) string {
 }
 
 func (b *book) overhaul(o Overhaul) []note {
-	kinds := map[string]int{}
-	for _, h := range o.Hotspots {
-		kinds[h.Kind]++
-	}
+	kinds := o.kinds()
 	var s strings.Builder
 	reach := "No file is central."
 	if n := kinds[Central]; n > 0 {
@@ -344,41 +345,29 @@ func (b *book) overhaul(o Overhaul) []note {
 	fmt.Fprintf(&s, "A file is central when %d %% of the packages rebuild after a change and %d cards changed it in %d days. "+
 		"Two files are copies when %d %% of their lines or names are the same. A commit of %d files or more counts for no file.\n",
 		o.Limits.ReachPct, o.Limits.Cards, o.Limits.Days, o.Limits.CopyPct, Bulk)
-	for _, k := range []struct{ kind, title, none string }{{Central, "Central files", "No file is central."}, {Copy, "Copies", "No file is a copy."}, {Old, "Old names", "No name is old."}} {
-		var rows [][]string
-		for _, h := range o.Hotspots {
-			if h.Kind == k.kind {
-				reach := "?"
-				if h.Reach >= 0 {
-					reach = fmt.Sprintf("%.0f %%", h.Reach*100)
-				}
-				row := []string{code(h.File), h.Finding}
-				if k.kind == Central { // its reach and its cards make it central; a copy or an old name is one at any reach
-					row = []string{code(h.File), reach, fmt.Sprint(h.Commits), fmt.Sprint(h.Cards), h.Finding}
-				}
-				rows = append(rows, row)
-			}
+	list := func(kind, title, none string, head []string, row func(h Hotspot) []string) {
+		s.WriteString("\n## " + title + "\n\n")
+		hs := slices.DeleteFunc(slices.Clone(o.Hotspots), func(h Hotspot) bool { return h.Kind != kind })
+		if len(hs) == 0 {
+			s.WriteString(none + "\n")
+			return
 		}
-		s.WriteString("\n## " + k.title + "\n\n")
-		if len(rows) == 0 {
-			s.WriteString(k.none + "\n")
-			continue
-		}
-		head := []string{"File", "Finding"}
-		if k.kind == Central {
-			head = []string{"File", "Reach", "Commits", "Cards", "Finding"}
-		}
-		s.WriteString(b.table(strings.ReplaceAll(strings.ToLower(k.title), " ", "-"), head, rows))
+		s.WriteString(b.table(slug(title), head, rows(hs, row)))
 	}
+	list(Central, "Central files", "No file is central.", []string{"File", "Reach", "Commits", "Cards", "Finding"}, func(h Hotspot) []string {
+		return []string{code(h.File), fmt.Sprintf("%.0f %%", h.Reach*100), fmt.Sprint(h.Commits), fmt.Sprint(h.Cards), h.Finding}
+	})
+	// a copy or an old name is one at any reach and with any number of cards
+	found := func(h Hotspot) []string { return []string{code(h.File), h.Finding} }
+	list(Copy, "Copies", "No file is a copy.", []string{"File", "Finding"}, found)
+	list(Old, "Old names", "No name is old.", []string{"File", "Finding"}, found)
 	out := []note{{slug: "central-files", title: "Central files, copies and old names", body: s.String()}}
-	if len(o.NeverFired) > 0 {
-		var rows [][]string
-		for _, id := range o.NeverFired {
-			rows = append(rows, []string{cell(ruleWords(id)), code(id)})
-		}
-		out = append(out, note{slug: slug(neverClass), title: neverClass, body: bluf(sentenceStart(count(len(rows), "rule", "rules"))+" refused nothing and found nothing.") +
+	if n := len(o.NeverFired); n > 0 {
+		out = append(out, note{slug: slug(neverClass), title: neverClass, body: bluf(sentenceStart(count(n, "rule", "rules"))+" refused nothing and found nothing.") +
 			"Most of them guard against what did not happen yet, and stay on. One that has nothing to guard in this project goes off with the setting " +
-			code("rule.<ID>.level") + ".\n\n" + b.table(slug(neverClass), []string{"What it expects", "ID"}, rows)})
+			code("rule.<ID>.level") + ".\n\n" + b.table(slug(neverClass), []string{"What it expects", "ID"}, rows(o.NeverFired, func(id string) []string {
+			return []string{cell(ruleWords(id)), code(id)}
+		}))})
 	}
 	return out
 }
@@ -403,41 +392,32 @@ func (b *book) time(r Report) note {
 	}
 	fmt.Fprintf(&s, "These shares are of the working time of %s. ", of)
 	fmt.Fprintf(&s, "The sessions also waited for a message in %s of their whole time. When calls run side by side, the one that started first gets the time.\n\n", percent(wait))
-	var rows [][]string
-	for _, x := range shares {
-		runs, failed := "", ""
-		if x.Runs > 0 {
-			runs = fmt.Sprint(x.Runs)
-			failed = fmt.Sprint(x.Failed)
+	s.WriteString(b.table("time", []string{"Work", "Share", "Runs", "Failed or refused"}, rows(shares, func(x Share) []string {
+		if x.Runs == 0 {
+			return []string{mark(x.What), percent(x.Part), "", ""}
 		}
-		rows = append(rows, []string{mark(x.What), percent(x.Part), runs, failed})
-	}
-	s.WriteString(b.table("time", []string{"Work", "Share", "Runs", "Failed or refused"}, rows))
+		return []string{mark(x.What), percent(x.Part), fmt.Sprint(x.Runs), fmt.Sprint(x.Failed)}
+	})))
 	s.WriteString("\n## The slowest steps\n\nA shell line with several commands is named by the one that takes its time.\n\n")
-	rows = nil
-	for _, x := range Slowest(r.Chats, 10) {
-		rows = append(rows, []string{code(short(x.Text, 110)), took(x.Took), percent(x.Part), x.Chat[:min(8, len(x.Chat))]})
-	}
-	if len(rows) == 0 {
+	if slow := Slowest(r.Chats, 10); len(slow) == 0 {
 		s.WriteString("No step has a start and an end.\n")
 	} else {
-		s.WriteString(b.table("", []string{"Step", "Time", "Share", "Session"}, rows))
+		s.WriteString(b.table("", []string{"Step", "Time", "Share", "Session"}, rows(slow, func(x Slow) []string {
+			return []string{code(short(x.Text, 110)), took(x.Took), percent(x.Part), x.Chat[:min(8, len(x.Chat))]}
+		})))
 	}
 	if len(r.Steps) > 0 {
-		s.WriteString("\n## The steps of the process\n\n")
-		rows = nil
 		var all time.Duration
 		for _, m := range r.Steps {
 			all += m.Duration
 		}
-		for _, m := range r.Steps {
+		s.WriteString("\n## The steps of the process\n\n" + b.table("steps", []string{"Step", "Share", "Runs", "Tokens"}, rows(r.Steps, func(m StepMeasure) []string {
 			tokens := "?"
 			if m.Tokens >= 0 {
 				tokens = fmt.Sprint(m.Tokens)
 			}
-			rows = append(rows, []string{m.Step, percent(float64(m.Duration) / float64(max(all, 1))), fmt.Sprint(m.Runs), tokens})
-		}
-		s.WriteString(b.table("steps", []string{"Step", "Share", "Runs", "Tokens"}, rows))
+			return []string{m.Step, percent(float64(m.Duration) / float64(max(all, 1))), fmt.Sprint(m.Runs), tokens}
+		})))
 	}
 	n.body = s.String()
 	return n
@@ -454,30 +434,23 @@ func mark(what string) string {
 func (b *book) repeats(r Report) note {
 	n := note{slug: "repeats", title: "What repeated"}
 	same, seqs := Repeats(r.Chats, RepeatMin)
-	var often [][]string
-	for _, q := range seqs {
-		if q.Count >= RepeatMin {
-			often = append(often, []string{sequence(q), fmt.Sprint(q.Count)})
-		}
-	}
+	often := slices.DeleteFunc(seqs, func(q Sequence) bool { return q.Count < RepeatMin })
 	if len(same) == 0 && len(often) == 0 {
 		n.body = bluf("Nothing repeated three times or more.")
 		return n
 	}
-	var s strings.Builder
-	s.WriteString(bluf(fmt.Sprintf("%s ran three times or more in the same words, and %s of steps came back as often.",
-		count(len(same), "command", "commands"), count(len(often), "sequence", "sequences"))))
+	n.body = bluf(fmt.Sprintf("%s ran three times or more in the same words, and %s of steps came back as often.",
+		count(len(same), "command", "commands"), count(len(often), "sequence", "sequences")))
 	if len(same) > 0 {
-		var rows [][]string
-		for _, a := range same {
-			rows = append(rows, []string{code(short(a.Text, 110)), fmt.Sprint(a.Runs), fmt.Sprint(a.Failed), percent(a.Part)})
-		}
-		s.WriteString("## The same words again\n\n" + b.table("same-command", []string{"Command", "Runs", "Failed", "Share"}, rows) + "\n")
+		n.body += "## The same words again\n\n" + b.table("same-command", []string{"Command", "Runs", "Failed", "Share"}, rows(same, func(a Again) []string {
+			return []string{code(short(a.Text, 110)), fmt.Sprint(a.Runs), fmt.Sprint(a.Failed), percent(a.Part)}
+		})) + "\n"
 	}
 	if len(often) > 0 {
-		s.WriteString("## The same sequence again\n\n" + b.table("sequences", []string{"Sequence", "Times"}, often))
+		n.body += "## The same sequence again\n\n" + b.table("sequences", []string{"Sequence", "Times"}, rows(often, func(q Sequence) []string {
+			return []string{sequence(q), fmt.Sprint(q.Count)}
+		}))
 	}
-	n.body = s.String()
 	return n
 }
 
@@ -496,11 +469,9 @@ func (b *book) rules(r Report) note {
 		if what == "Program" { // its name says it all
 			head = head[:2]
 		}
-		var rows [][]string
-		for _, g := range gs {
-			rows = append(rows, []string{code(g.Name), fmt.Sprint(g.Count), code(short(g.Sample, 120))}[:len(head)])
-		}
-		s.WriteString(b.table(file, head, rows) + "\n")
+		s.WriteString(b.table(file, head, rows(gs, func(g Rule) []string {
+			return []string{code(g.Name), fmt.Sprint(g.Count), code(short(g.Sample, 120))}[:len(head)]
+		})) + "\n")
 	}
 	list("Refusals", "refusals", "Rule", "No rule refused a call.", refusals)
 	if len(refusals) > 0 {
@@ -508,20 +479,16 @@ func (b *book) rules(r Report) note {
 	}
 	if ws := Worths(r.Chats); len(ws) > 0 {
 		s.WriteString("## What the refusals cost\n\nThe time lost goes from the refused call to the start of the next one. A refused call that ran later in the same words was not kept away.\n\n")
-		var rows [][]string
-		for _, w := range ws {
-			rows = append(rows, []string{code(w.Name), fmt.Sprint(w.Refusals), took(w.Lost), fmt.Sprint(w.Same), fmt.Sprint(w.Again)})
-		}
-		s.WriteString(b.table("refusal-cost", []string{"Rule", "Refused", "Time lost", "Ran later unchanged", "Refused again at once"}, rows) + "\n")
+		s.WriteString(b.table("refusal-cost", []string{"Rule", "Refused", "Time lost", "Ran later unchanged", "Refused again at once"}, rows(ws, func(w Worth) []string {
+			return []string{code(w.Name), fmt.Sprint(w.Refusals), took(w.Lost), fmt.Sprint(w.Same), fmt.Sprint(w.Again)}
+		})) + "\n")
 	}
 	list("Overrides", "overrides", "Rule", "The operation log holds no override.", overrides)
 	if times, calls := Passed(r.Ops); calls > 0 {
 		s.WriteString("## Calls that passed with no check\n\nThe sentinel was down, or gave no verdict in time. Read what these calls did.\n\n")
-		var rows [][]string
-		for _, l := range times {
-			rows = append(rows, []string{l.At.Format(time.DateTime), l.Details[0], l.Details[1]})
-		}
-		s.WriteString(b.table("unchecked", []string{"Seen at", "Calls", "Why"}, rows) + "\n")
+		s.WriteString(b.table("unchecked", []string{"Seen at", "Calls", "Why"}, rows(times, func(l OpLine) []string {
+			return []string{l.At.Format(time.DateTime), l.Details[0], l.Details[1]}
+		})) + "\n")
 	}
 	list("Calls that the sentinel could not read", "unread", "Program", "The sentinel read every call.", unseen)
 	n.body = s.String()
@@ -538,19 +505,10 @@ func (b *book) sessions(r Report) note {
 	s.WriteString(bluf(fmt.Sprintf("This report read %s. %s missing.", sources(r), sentenceStart(count(len(r.Missing), "source is", "sources are")))))
 	s.WriteString("It read from " + from + ".\n\n")
 	if len(r.Chats) > 0 {
-		var work time.Duration
-		for _, c := range r.Chats {
-			work += c.Work()
-		}
-		var rows [][]string
-		for _, c := range r.Chats {
-			v := c.Version
-			if v == "" {
-				v = "?"
-			}
-			rows = append(rows, []string{c.ID, percent(float64(c.Work()) / float64(max(work, 1))), fmt.Sprint(len(c.Calls)), fmt.Sprint(c.Entries), v})
-		}
-		s.WriteString("## Sessions\n\n" + b.table("sessions", []string{"Session", "Share of the working time", "Calls", "Lines", "Harness"}, rows) + "\n")
+		work := working(r.Chats)
+		s.WriteString("## Sessions\n\n" + b.table("sessions", []string{"Session", "Share of the working time", "Calls", "Lines", "Harness"}, rows(r.Chats, func(c Chat) []string {
+			return []string{c.ID, percent(float64(c.Work()) / work), fmt.Sprint(len(c.Calls)), fmt.Sprint(c.Entries), cmp.Or(c.Version, "?")}
+		})) + "\n")
 	}
 	s.WriteString(repository(r.Repo))
 	s.WriteString("## Missing\n\n" + b.missing(r.Missing, "No log is missing."))
@@ -578,11 +536,7 @@ func (b *book) missing(ms []Missing, none string) string {
 	if len(ms) == 0 {
 		return none + "\n"
 	}
-	var rows [][]string
-	for _, m := range ms {
-		rows = append(rows, []string{m.What, m.Why, m.Remedy})
-	}
-	return b.table("", []string{"What", "Why", "What helps"}, rows)
+	return b.table("", []string{"What", "Why", "What helps"}, rows(ms, func(m Missing) []string { return []string{m.What, m.Why, m.Remedy} }))
 }
 
 func (b *book) unchecked(r Report) note {
@@ -636,6 +590,15 @@ func subagents(chats []Chat) int {
 	return n
 }
 
+// rows gives a row of cells for each of ts.
+func rows[T any](ts []T, row func(T) []string) [][]string {
+	var out [][]string
+	for _, t := range ts {
+		out = append(out, row(t))
+	}
+	return out
+}
+
 // table gives a Markdown table of at most mostRows rows. A longer one is cut, says so, and goes whole into
 // rows/<file>.csv; with no file name it is never cut.
 func (b *book) table(file string, head []string, rows [][]string) string {
@@ -651,13 +614,10 @@ func (b *book) table(file string, head []string, rows [][]string) string {
 	if len(shown) < len(rows) {
 		var all strings.Builder
 		w := csv.NewWriter(&all)
+		plain := strings.NewReplacer("\\|", "|", "`", "")
 		_ = w.Write(head)
 		for _, r := range rows {
-			plain := make([]string, len(r))
-			for i, c := range r {
-				plain[i] = strings.ReplaceAll(strings.ReplaceAll(c, "\\|", "|"), "`", "")
-			}
-			_ = w.Write(plain)
+			_ = w.Write(strings.Split(plain.Replace(strings.Join(r, "\x00")), "\x00"))
 		}
 		w.Flush()
 		name := "rows/" + file + ".csv"
@@ -679,6 +639,9 @@ func code(s string) string {
 func slug(title string) string {
 	return strings.Join(splitName(strings.ToLower(title)), "-")
 }
+
+// Counted is count, for who writes a sentence beside the report.
+func Counted(n int, one, more string) string { return count(n, one, more) }
 
 func sentenceStart(s string) string { return strings.ToUpper(s[:1]) + s[1:] }
 

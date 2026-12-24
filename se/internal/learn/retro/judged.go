@@ -164,7 +164,7 @@ func (j *judged) settle() (faults []string) {
 // better than the others and than today.
 func (j judged) asDecision(id string) Decision {
 	d := Decision{ID: id, Title: j.What, Says: "The recommended option is done, or the one that you pick.", Today: j.Decision.Today, Criteria: j.Decision.Criteria,
-		Findings: []Finding{plan(j.What, j.Evidence, "the chosen option")}}
+		Findings: []Finding{{What: j.What, Evidence: j.Evidence, Action: "the chosen option"}}}
 	best, ties := 0, 0
 	for i, w := range j.Decision.Ways {
 		o := Option{ID: string(rune('A' + i)), Text: w.Name + ": " + w.Action, Marks: w.Marks}
@@ -301,26 +301,22 @@ func next(ds []Decision) int {
 // pugh gives the decision matrix of d for obs: today is the datum, each option a candidate.
 func pugh(d Decision) string {
 	type criterion struct {
-		Key    string `yaml:"key"`
-		Label  string `yaml:"label"`
-		Weight int    `yaml:"weight"`
-		Better string `yaml:"better"`
-		Kind   string `yaml:"kind"`
+		Criterion    `yaml:",inline"`
+		Better, Kind string
 	}
 	type candidate struct {
-		Key   string         `yaml:"key"`
-		Label string         `yaml:"label"`
-		Marks map[string]int `yaml:"marks"`
+		Key, Label string
+		Marks      map[string]int
 	}
-	m := struct {
-		Title      string              `yaml:"title"`
-		Criteria   []criterion         `yaml:"criteria"`
-		Datum      map[string][]string `yaml:"datum"`
-		Candidates []candidate         `yaml:"candidates"`
+	m := struct { // YAML writes each name in small letters
+		Title      string
+		Criteria   []criterion
+		Datum      map[string][]string
+		Candidates []candidate
 	}{Title: d.Title, Datum: map[string][]string{"prefer": {"today"}}}
 	none := map[string]int{}
 	for _, k := range d.Criteria {
-		m.Criteria = append(m.Criteria, criterion{k.Key, k.Label, k.Weight, "higher", "judged"})
+		m.Criteria = append(m.Criteria, criterion{k, "higher", "judged"})
 		none[k.Key] = 0
 	}
 	m.Candidates = []candidate{{"today", "Today: " + d.Today, none}}

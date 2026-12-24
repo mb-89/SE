@@ -108,13 +108,10 @@ func (d Disposed) action() string {
 // finding gives the script as a finding of the report.
 func (d Disposed) finding() Finding { return plan(code(d.Path), d.Reason, d.action()) }
 
-// moving gives the scripts that a yes of the person changes: one that stays as it is asks nobody.
-func moving(scripts []Script) []Finding {
-	var out []Finding
-	for _, d := range Dispositions(scripts) {
-		if d.Disposition != Freeze {
-			out = append(out, d.finding())
-		}
+// moving gives a script that a yes of the person changes: one that stays as it is asks nobody.
+func (d Disposed) moving() Finding {
+	if d.Disposition == Freeze {
+		return Finding{}
 	}
-	return out
+	return d.finding()
 }
