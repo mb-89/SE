@@ -73,6 +73,15 @@ type comparing struct {
 	sio.VersionControl
 	n    atomic.Int32
 	hold atomic.Pointer[func()] // called at each such compare; nil: nothing
+	read atomic.Pointer[func()] // called once git gave a log; nil: nothing
+}
+
+func (g *comparing) Log(ref string) ([]sio.Commit, error) {
+	cs, err := g.VersionControl.Log(ref)
+	if read := g.read.Load(); read != nil {
+		(*read)()
+	}
+	return cs, err
 }
 
 func (g *comparing) Changed(base string) ([]string, error) {

@@ -43,6 +43,7 @@ const hubPort = ModuleName
 type partHost struct {
 	s        *server.Server
 	a        *auth
+	clock    sio.Clock
 	register func(ask []byte) []byte       // the daemon's answer on hub.register
 	open     func(ws string) (*Bus, error) // a test's bus of the workspace ws; nil: dial
 	once     sync.Once
@@ -63,12 +64,16 @@ type partHost struct {
 	again    chan stuck                 // the parts of this daemon that are stuck: it starts again
 }
 
-// stuck is a part of the daemon that does not come back: the workspace it served, why, and a channel that closes when
-// it comes back after all.
+// stuck is a part of the daemon that does not come back: its name with the workspace it served, why, and a channel that
+// closes when it comes back after all. It is the error of a daemon that ends for it.
 type stuck struct {
-	workspace, why string
-	back           <-chan struct{}
+	part, workspace, why string
+	back                 <-chan struct{}
 }
+
+func (s stuck) Error() string { return ErrStuck.Error() + ": " + s.why }
+
+func (s stuck) Unwrap() error { return ErrStuck }
 
 // recovered says whether the part came back.
 func (s stuck) recovered() bool {
@@ -82,8 +87,8 @@ func (s stuck) recovered() bool {
 
 // fault gives the listener of the faults in the workspace ws. A fault is a finding of the machine. A stuck part is
 // ended with its process: the module host, or this daemon, and the hub or the program starts it again. A part that is
-// stuck again within againAfter keeps its process, for the other parts of it and for slow work. The finding names the
-// workspace: the same part can be stuck in two of them, and come back in one.
+// stuck again within againAfter keeps its process until then, for the other parts of it and for slow work. The finding
+// names the workspace: the same part can be stuck in two of them, and come back in one.
 func (p *partHost) fault(ws string) func(Fault) {
 	return func(f Fault) {
 		id, part := f.Name+"@"+ws, "the part that serves "+f.Name+" in "+ws
@@ -94,41 +99,60 @@ func (p *partHost) fault(ws string) func(Fault) {
 		why := part + " is stuck: " + f.Cause
 		told := faultFinding(string(errid.HubPartStuck), id, "critical", why)
 		hosted := p.hosted != nil && p.hosted(ws, f.Name)
-		if hosted && p.mayEnd(id, clock.Real{}.Now()) {
+		s := stuck{id, ws, why, f.Back}
+		if !hosted {
+			p.finding(told)
+			go func() {
+				select {
+				case p.again <- s: // it waits: the daemon takes one at a time
+				case <-f.Back:
+				}
+				<-f.Back
+				p.cameBack(told)
+			}()
+			return
+		}
+		wait := p.mayEnd(id)
+		if wait == 0 {
 			p.untilUp(told) // before the end of the process: the next one takes the finding back
 			p.endHost()
 			return
 		}
-		if hosted {
-			told.Cause += "; SE started it again once today, and now waits for its end"
-		}
+		told.Cause += "; SE started it again less than " + againAfter.String() + " ago, so it waits " + wait.Round(time.Second).String() + " for its end"
 		p.finding(told)
 		go func() {
-			if !hosted {
-				select {
-				case p.again <- stuck{ws, why, f.Back}: // it waits: the daemon takes one at a time
-				case <-f.Back:
-				}
+			select {
+			case <-f.Back:
+			case <-p.clock.After(wait):
 			}
-			<-f.Back
-			told.Severity, told.Cause = "warning", told.Cause+"; it came back later"
-			p.finding(told)
+			if s.recovered() {
+				p.cameBack(told)
+				return
+			}
+			p.fault(ws)(f)
 		}()
 	}
 }
 
-// mayEnd says whether the stuck part id may end the module host at now, and notes that it does.
-func (p *partHost) mayEnd(id string, now time.Time) bool {
+// cameBack makes f, the finding of a stuck part, a warning: the part serves again.
+func (p *partHost) cameBack(f msg.Finding) {
+	f.Severity, f.Cause = "warning", f.Cause+"; it serves again now"
+	p.finding(f)
+}
+
+// mayEnd gives how long the stuck part id must wait until it may end the module host; 0: it may now, and that is noted.
+func (p *partHost) mayEnd(id string) time.Duration {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	now := p.clock.Now()
 	if last, ok := p.ended[id]; ok && now.Sub(last) < againAfter {
-		return false
+		return againAfter - now.Sub(last)
 	}
 	if p.ended == nil {
 		p.ended = map[string]time.Time{}
 	}
 	p.ended[id] = now
-	return true
+	return 0
 }
 
 // down tells that the module name ended by itself; broken: it stays down for now.

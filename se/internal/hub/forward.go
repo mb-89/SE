@@ -261,8 +261,8 @@ func (f *forward) do(op, ws string, o module.Op, h sio.Hub) (module.OpReply, err
 }
 
 // ask gives an ask to a part of the module host and waits for its answer, or for the end of its process. How long a
-// caller waits is the caller's matter; the bus tells when a part is stuck, and the daemon then ends the process, or waits
-// on for slow work (partHost.fault).
+// caller waits is the caller's matter; the bus tells when a part is stuck, and the daemon then ends the process, at
+// once or after againAfter at most (partHost.fault). So the time here is only longer than that.
 func (f *forward) ask(subject string, b []byte, gone chan struct{}) ([]byte, error) {
 	type result struct {
 		b   []byte
@@ -270,7 +270,7 @@ func (f *forward) ask(subject string, b []byte, gone chan struct{}) ([]byte, err
 	}
 	got := make(chan result, 1)
 	go func() {
-		b, err := f.conn.Request(subject, b, againAfter)
+		b, err := f.conn.Request(subject, b, 2*againAfter)
 		got <- result{b, err}
 	}()
 	select {

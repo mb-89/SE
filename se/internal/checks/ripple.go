@@ -1,9 +1,11 @@
 package checks
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"path"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -300,6 +302,38 @@ func looks(t *checkRun, g *graph) (open []Look, still bool, err error) {
 	}
 	open, err = h.open(g, moved)
 	return open, still, err
+}
+
+// since gives those of the looks ls, which were open in g, that are still open in the graph now: neither the text, nor what
+// rests on it, changed since g. A test that changed can stand for the others of its text. same says that no node changed at all.
+// A node that only stands on another line now did not.
+func (g *graph) since(now *graph, ls []Look) (open []Look, same bool) {
+	changed := func(i int) bool {
+		n := now.nodes[i]
+		k, ok := g.at[n.ID]
+		if !ok {
+			return true
+		}
+		was := g.nodes[k]
+		was.Line = n.Line
+		return !reflect.DeepEqual(was, n)
+	}
+	for _, l := range ls {
+		at, there := now.at[l.At.ID]
+		on, stands := now.at[l.On.ID]
+		from, via := now.at[cmp.Or(l.Via, l.On.ID)]
+		if !there || !stands || !via || changed(at) || changed(on) || changed(from) ||
+			slices.ContainsFunc(now.below[from], func(e edge) bool { return changed(e.to) }) {
+			continue
+		}
+		l.At.Line, l.On.Line = now.nodes[at].Line, now.nodes[on].Line
+		open = append(open, l)
+	}
+	same = len(now.nodes) == len(g.nodes)
+	for i := range now.nodes {
+		same = same && !changed(i)
+	}
+	return open, same
 }
 
 // wants says whether the node is a text that others can rest on, and no code or test.
