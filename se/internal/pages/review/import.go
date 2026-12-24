@@ -2,20 +2,18 @@ package review
 
 import (
 	"bytes"
+	"cmp"
 	"compress/gzip"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"html"
-	"io"
 	"io/fs"
 	"maps"
 	"regexp"
 	"slices"
-	"sort"
 	"strings"
-	"time"
 
 	sio "se/internal/io"
 	"se/internal/pages/review/comments"
@@ -46,10 +44,10 @@ type Placed struct {
 
 // Report is the answer of Import: each copy, the counts of entries, and each comment that moved or lost its place.
 type Report struct {
-	Copies               []CopyResult
-	Added, Changed, Same int
-	Moved, Gone          []Placed
-	Said                 []string // each added or changed entry in words, with the number of its note
+	Result
+	Copies      []CopyResult
+	Moved, Gone []Placed
+	Said        []string // each added or changed entry in words, with the number of its note
 }
 
 // place is the record of a lost place, as places.json keeps it.
@@ -73,145 +71,114 @@ func (in *Intake) Import(p Page, copies [][]byte) (Report, error) {
 	if len(copies) == 0 {
 		return rep, refuse("no copy is given; expected one or more saved copies of %s; remedy: give the files as the browser saved them", p.Name)
 	}
-	if in.Check == nil {
-		c, err := comments.New()
-		if err != nil {
+	if err := in.checker(); err != nil {
+		return rep, err
+	}
+	var order, refused []string // the ids, first seen first; and why a copy is not taken
+	merged := map[string]item{}
+	differ := map[string]bool{} // the ids that two copies hold in two versions
+	for i, c := range copies {
+		es, authors, err := readCopy(in.Check, p, c)
+		cr := CopyResult{Index: i, Authors: authors}
+		var r *sio.Refused
+		if errors.As(err, &r) {
+			cr.Refusal = r.Msg
+			refused = append(refused, fmt.Sprintf("copy %d: %s", i+1, r.Msg))
+		} else if err != nil {
 			return rep, err
 		}
-		in.Check = c
-	}
-	var order []string // ids, first seen first
-	merged := map[string]*item{}
-	conflicts := map[string]bool{}
-	for i, c := range copies {
-		items, authors, err := readCopy(in.Check, p, c)
-		cr := CopyResult{Index: i, Authors: authors}
-		if err != nil {
-			var r *sio.Refused
-			if !errors.As(err, &r) {
-				return rep, err
-			}
-			cr.Authors, cr.Refusal = nil, r.Msg
-			rep.Copies = append(rep.Copies, cr)
-			continue
-		}
 		rep.Copies = append(rep.Copies, cr)
-		for _, it := range items {
-			old, ok := merged[it.e.id]
-			switch {
-			case !ok:
-				order = append(order, it.e.id)
-			case !bytes.Equal(old.e.raw, it.e.raw):
-				conflicts[it.e.id] = true
+		snapshot := snapshotNodes(c)
+		for _, e := range es {
+			old, ok := merged[e.id]
+			if !ok {
+				order = append(order, e.id)
 			}
-			if !ok || !entryTime(it.e.raw).Before(entryTime(old.e.raw)) {
-				merged[it.e.id] = it
+			differ[e.id] = differ[e.id] || ok && !bytes.Equal(old.e.raw, e.raw)
+			if !ok || !e.at.Before(old.e.at) {
+				merged[e.id] = item{e, snapshot}
 			}
 		}
 	}
-	if len(order) == 0 && !slices.ContainsFunc(rep.Copies, func(c CopyResult) bool { return c.Refusal == "" }) {
-		var why []string
-		for _, c := range rep.Copies {
-			why = append(why, fmt.Sprintf("copy %d: %s", c.Index+1, c.Refusal))
-		}
+	if len(refused) == len(copies) {
 		return rep, refuse("no copy was taken (%s); expected saved copies of %s; remedy: give the copies of this page, as the browser saved them",
-			strings.Join(why, "; "), p.Name)
+			strings.Join(refused, "; "), p.Name)
 	}
 
 	stored, err := in.read()
 	if err != nil {
 		return rep, err
 	}
-	places, err := in.readPlaces()
+	places, oldPlaces, err := in.readPlaces()
 	if err != nil {
 		return rep, err
 	}
-	owner := map[string]string{}
+	owner, known := map[string]string{}, map[string]entry{} // of each stored entry, by id
 	for pr, o := range stored {
 		for _, e := range o.entries {
-			owner[e.id] = pr
+			owner[e.id], known[e.id] = pr, e
 		}
 	}
-	inStore := map[string]bool{}
-	for id := range owner {
-		inStore[id] = true
-	}
 
-	// Place each comment, then add the entries to their authors' stored sets.
-	final := map[string]*overlay{}
-	touched := map[string]bool{}
+	// Place each comment, then add the entries to their authors' sets. The stored sets stay as they are.
+	all, touched := maps.Clone(stored), map[string]bool{}
 	for _, id := range order {
-		it := merged[id]
-		pr := fileNameForm(it.e.author)
+		e, pr := merged[id].e, fileNameForm(merged[id].e.author)
 		if o, ok := owner[id]; ok && o != pr {
 			return rep, refuse("the entry %s is %s's; expected only entries of %s; remedy: give a new entry a new id", id, o, pr)
 		}
-		if _, ok := final[pr]; !ok {
-			final[pr] = &overlay{principal: pr, names: []string{it.e.author}}
-			if o := stored[pr]; o != nil {
-				final[pr] = &overlay{principal: pr, names: slices.Clone(o.names), entries: slices.Clone(o.entries)}
-			}
+		o := all[pr]
+		if o == nil {
+			o = &overlay{principal: pr}
+		} else if o == stored[pr] {
+			o = &overlay{pr, slices.Clone(o.names), slices.Clone(o.entries)}
 		}
-		o := final[pr]
-		if !slices.Contains(o.names, it.e.author) {
-			o.names = append(o.names, it.e.author)
+		all[pr] = o
+		if !slices.Contains(o.names, e.author) {
+			o.names = append(o.names, e.author)
 		}
-		at := slices.IndexFunc(o.entries, func(e entry) bool { return e.id == id })
-		if at >= 0 && entryTime(o.entries[at].raw).After(entryTime(it.e.raw)) {
+		if known[id].at.After(e.at) {
 			continue // the stored version is later
 		}
-		e, moved, err := placeEntry(p, it)
-		if err != nil {
-			return rep, err
+		touched[pr] = true
+		e, moved := placeEntry(p, merged[id])
+		delete(places, id)
+		if moved != nil && moved.Gone {
+			rep.Gone = append(rep.Gone, *moved)
+			places[id] = place{Gone: true, Nearest: moved.To}
+		} else if moved != nil {
+			rep.Moved = append(rep.Moved, *moved)
 		}
-		if moved != nil {
-			if moved.Gone {
-				rep.Gone = append(rep.Gone, *moved)
-				places[id] = place{Gone: true, Nearest: moved.To}
-			} else {
-				rep.Moved = append(rep.Moved, *moved)
-				delete(places, id)
-			}
-		} else if e.kind == "comments" {
-			delete(places, id)
-		}
-		if at >= 0 {
+		if at := slices.IndexFunc(o.entries, func(e entry) bool { return e.id == id }); at >= 0 {
 			o.entries[at] = e
 		} else {
 			o.entries = append(o.entries, e)
 		}
-		touched[pr] = true
 	}
-	for _, o := range final {
-		sortEntries(o)
-	}
-
-	all := make([]*overlay, 0, len(stored)+len(final))
-	for pr, o := range stored {
-		if final[pr] == nil {
-			all = append(all, o)
+	var principals []string // of the authors of the copies
+	var files [][]byte
+	for _, pr := range slices.Sorted(maps.Keys(all)) {
+		if all[pr] != stored[pr] {
+			principals = append(principals, pr)
+			slices.SortStableFunc(all[pr].entries, func(a, b entry) int { return slices.Index(kinds(), a.kind) - slices.Index(kinds(), b.kind) }) // as the model has them
 		}
+		files = append(files, all[pr].file())
 	}
-	principals := make([]string, 0, len(final))
-	for pr, o := range final {
-		all = append(all, o)
-		principals = append(principals, pr)
-	}
-	sort.Strings(principals)
-	if err := checkUnion(in.Check, all); err != nil {
+	if err := in.Check.CheckSets(files); err != nil { // the sets of all authors together, as obs does at the build
 		return rep, err
 	}
 
 	var texts []told
+	comments := commentsOf(all)
 	for _, pr := range principals {
-		res, t := diffEntries(p, stored[pr], final[pr], all)
+		res, t := diff(p, known, all[pr], comments)
 		rep.Added += res.Added
 		rep.Changed += res.Changed
 		rep.Same += res.Same
 		texts = append(texts, t...)
 	}
-	for id := range conflicts { // two copies disagree: the later version is a change, as the stored set sees it
-		if !inStore[id] && rep.Added > 0 {
+	for id, two := range differ { // two copies disagree: the later version is a change, as the stored set sees it
+		if two && owner[id] == "" && rep.Added > 0 {
 			rep.Added--
 			rep.Changed++
 		}
@@ -228,168 +195,80 @@ func (in *Intake) Import(p Page, copies [][]byte) (Report, error) {
 		rep.Said = append(rep.Said, says)
 	}
 	for _, pr := range principals {
-		if !touched[pr] || bytes.Equal(mustFile(final[pr]), mustFile(stored[pr])) {
-			continue
+		if b := all[pr].file(); touched[pr] && !bytes.Equal(b, stored[pr].file()) {
+			if err := in.Store.Write(fileName(pr), b); err != nil {
+				return rep, err
+			}
 		}
-		if err := in.Store.Write(fileName(pr), mustFile(final[pr])); err != nil {
-			return rep, err
-		}
 	}
-	return rep, in.writePlaces(places)
-}
-
-// mustFile gives the overlay's file; a nil overlay gives nothing.
-func mustFile(o *overlay) []byte {
-	if o == nil {
-		return nil
+	b, err := json.Marshal(places)
+	if b = append(b, '\n'); err != nil || bytes.Equal(b, oldPlaces) || len(places) == 0 && oldPlaces == nil {
+		return rep, err
 	}
-	b, _ := o.file() // the entries are checked JSON, so the marshal cannot fail
-	return b
-}
-
-// sortEntries keeps comments, then decisions, then states, each in the order it came, as the model does.
-func sortEntries(o *overlay) {
-	rank := map[string]int{"comments": 0, "decisions": 1, "states": 2}
-	sort.SliceStable(o.entries, func(i, j int) bool { return rank[o.entries[i].kind] < rank[o.entries[j].kind] })
-}
-
-// entryTime is the time of an entry's last version: its modified time, else its created time.
-func entryTime(raw []byte) time.Time {
-	var t struct{ Created, Modified string }
-	_ = json.Unmarshal(raw, &t)
-	s := t.Modified
-	if s == "" {
-		s = t.Created
-	}
-	at, _ := time.Parse(time.RFC3339Nano, s)
-	return at
+	return rep, in.Store.Write(placesFile, b)
 }
 
 // readCopy reads one saved copy: it must be of the page, and every author needs a file name. It gives the entries
 // and the authors, first seen first.
-func readCopy(c *comments.Checker, p Page, page []byte) ([]*item, []string, error) {
+func readCopy(c *comments.Checker, p Page, page []byte) (es []entry, authors []string, err error) {
 	is, err := c.Read(page)
 	if err != nil {
 		return nil, nil, err
 	}
 	if p.File != "" && !slices.Contains(is.Files, p.File) {
 		return nil, nil, refuse("the copy is of %s; expected a copy of %s; remedy: give the copy of %s",
-			listFiles(is.Files), p.File, p.File)
+			cmp.Or(strings.Join(is.Files, ", "), "no page file"), p.File, p.File)
 	}
-	snap := snapshotNodes(page)
-	var items []*item
-	var authors []string
-	add := func(kind string, raw []byte, author string) error {
-		if !principalRE.MatchString(fileNameForm(author)) {
-			return refuse("the name %q gives no file name; expected a name with a letter or digit%s", author, remedy)
-		}
-		if !slices.Contains(authors, author) {
-			authors = append(authors, author)
-		}
-		e, err := decodeEntry(kind, raw)
-		if err != nil {
-			return err
-		}
-		e.author = author
-		items = append(items, &item{e: e, snapshot: snap})
-		return nil
-	}
+	var cs []json.RawMessage
 	for _, cm := range is.Comments {
-		if err := add("comments", cm.Raw, cm.Author); err != nil {
-			return nil, nil, err
+		cs = append(cs, cm.Raw)
+	}
+	if es, err = decode(cs, is.Decisions, is.States); err != nil {
+		return nil, nil, err
+	}
+	for _, e := range es {
+		if !principalRE.MatchString(fileNameForm(e.author)) {
+			return nil, nil, refuse("the name %q gives no file name; expected a name with a letter or digit%s", e.author, remedy)
+		}
+		if !slices.Contains(authors, e.author) {
+			authors = append(authors, e.author)
 		}
 	}
-	for _, d := range is.Decisions {
-		var r struct{ Reviewer string }
-		if err := json.Unmarshal(d, &r); err != nil {
-			return nil, nil, err
-		}
-		if err := add("decisions", d, r.Reviewer); err != nil {
-			return nil, nil, err
-		}
-	}
-	for _, s := range is.States {
-		var r struct{ Author string }
-		if err := json.Unmarshal(s, &r); err != nil {
-			return nil, nil, err
-		}
-		if err := add("states", s, r.Author); err != nil {
-			return nil, nil, err
-		}
-	}
-	return items, authors, nil
-}
-
-func listFiles(files []string) string {
-	if len(files) == 0 {
-		return "no page file"
-	}
-	return strings.Join(files, ", ")
+	return es, authors, nil
 }
 
 // placeEntry puts a comment on today's page. It gives the entry as it is stored and, when the comment moved or lost
 // its place, the record for the report (nil otherwise). Only a comment with a node is placed (I3, I4, I5).
-func placeEntry(p Page, it *item) (entry, *Placed, error) {
+func placeEntry(p Page, it item) (entry, *Placed) {
 	e := it.e
-	if e.kind != "comments" || e.target == nil || e.target.Node == "" || len(p.Nodes) == 0 && p.File == "" {
-		return e, nil, nil
+	if e.kind != "comments" || e.target == nil || e.target.Node == "" || len(p.Nodes) == 0 && p.File == "" || has(p.Nodes, e.target.Node) {
+		return e, nil
 	}
-	today := map[string]bool{}
-	for _, n := range p.Nodes {
-		today[n.ID] = true
-	}
-	if today[e.target.Node] {
-		return e, nil, nil
-	}
-	from := e.target.Node
-	quote := e.target.Quote
-	if quote == "" {
-		for _, n := range it.snapshot {
-			if n.ID == from {
-				quote = n.Text
-			}
-		}
-	}
-	rec := Placed{ID: e.id, Author: e.author, Quote: shorten(quote), From: from}
-	to := ""
+	quote := cmp.Or(e.target.Quote, textOf(it.snapshot, e.target.Node))
+	rec := Placed{ID: e.id, Author: e.author, Quote: shorten(quote), From: e.target.Node}
 	if q := squeeze(quote); q != "" {
-		for _, n := range p.Nodes {
-			if strings.Contains(squeeze(n.Text), q) {
-				to = n.ID
-				break
-			}
+		if i := slices.IndexFunc(p.Nodes, func(n Node) bool { return strings.Contains(squeeze(n.Text), q) }); i >= 0 {
+			rec.To = p.Nodes[i].ID
 		}
 	}
-	if to == "" {
-		to = reworded(p.Nodes, quote)
+	if rec.To = cmp.Or(rec.To, reworded(p.Nodes, quote)); rec.To == "" {
+		rec.Gone, rec.To = true, nearest(p, it.snapshot, rec.From)
 	}
-	if to == "" {
-		rec.Gone, to = true, nearest(p, it.snapshot, from)
-	}
-	rec.To, rec.Near = to, shorten(textOf(p.Nodes, to))
-	var m map[string]any
-	if err := json.Unmarshal(e.raw, &m); err != nil {
-		return e, nil, err
-	}
-	t, _ := m["target"].(map[string]any)
-	if to == "" {
-		delete(t, "node")
-		delete(t, "field")
-	} else {
-		t["node"] = to
-	}
-	delete(t, "start")
-	delete(t, "end")
-	raw, err := json.Marshal(m)
-	if err != nil {
-		return e, nil, err
-	}
-	moved, err := decodeEntry("comments", raw)
-	if err != nil {
-		return e, nil, err
-	}
-	moved.author = e.author
-	return moved, &rec, nil
+	rec.Near = shorten(textOf(p.Nodes, rec.To))
+	return e.with(func(m map[string]any) {
+		t, _ := m["target"].(map[string]any)
+		t["node"] = rec.To
+		if rec.To == "" {
+			delete(t, "node")
+			delete(t, "field")
+		}
+		delete(t, "start")
+		delete(t, "end")
+	}), &rec
+}
+
+func has(ns []Node, id string) bool {
+	return slices.ContainsFunc(ns, func(n Node) bool { return n.ID == id })
 }
 
 // reworded gives the node that has most of the words of quote, where it has at least half of them: the paragraph was written anew.
@@ -420,22 +299,15 @@ func reworded(ns []Node, quote string) string {
 // nearest is the closest earlier node of the snapshot that today's page still has, else the closest later one, else
 // "" for the top of the page (I4).
 func nearest(p Page, snap []Node, from string) string {
-	today := map[string]bool{}
-	for _, n := range p.Nodes {
-		today[n.ID] = true
-	}
 	at := slices.IndexFunc(snap, func(n Node) bool { return n.ID == from })
 	if at < 0 {
 		return ""
 	}
-	for i := at - 1; i >= 0; i-- {
-		if today[snap[i].ID] {
-			return snap[i].ID
-		}
-	}
-	for i := at + 1; i < len(snap); i++ {
-		if today[snap[i].ID] {
-			return snap[i].ID
+	near := slices.Clone(snap[:at])
+	slices.Reverse(near)
+	for _, n := range append(near, snap[at+1:]...) {
+		if has(p.Nodes, n.ID) {
+			return n.ID
 		}
 	}
 	return ""
@@ -499,20 +371,12 @@ func artifactHTML(page []byte) string {
 	if m == nil {
 		return ""
 	}
-	raw, err := base64.StdEncoding.DecodeString(strings.TrimSpace(string(m[1])))
-	if err != nil {
-		return ""
-	}
-	zr, err := gzip.NewReader(bytes.NewReader(raw))
-	if err != nil {
-		return ""
-	}
-	data, err := io.ReadAll(zr)
+	zr, err := gzip.NewReader(base64.NewDecoder(base64.StdEncoding, bytes.NewReader(bytes.TrimSpace(m[1]))))
 	if err != nil {
 		return ""
 	}
 	var v any
-	if json.Unmarshal(data, &v) != nil {
+	if json.NewDecoder(zr).Decode(&v) != nil {
 		return ""
 	}
 	var b strings.Builder
@@ -538,38 +402,18 @@ func artifactHTML(page []byte) string {
 	return b.String()
 }
 
-// readPlaces reads places.json: the comments whose place is gone, by id.
-func (in *Intake) readPlaces() (map[string]place, error) {
+// readPlaces reads places.json: the comments whose place is gone, by id, and its bytes, nil for no file.
+func (in *Intake) readPlaces() (map[string]place, []byte, error) {
 	out := map[string]place{}
 	b, err := in.Store.Read(placesFile)
 	if errors.Is(err, fs.ErrNotExist) {
-		return out, nil
+		return out, nil, nil
 	}
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if err := json.Unmarshal(b, &out); err != nil {
-		return nil, fmt.Errorf("the stored places %s: %w", placesFile, err)
+		return nil, nil, fmt.Errorf("the stored places %s: %w", placesFile, err)
 	}
-	return out, nil
-}
-
-// writePlaces writes places.json when it changed.
-func (in *Intake) writePlaces(places map[string]place) error {
-	old, err := in.Store.Read(placesFile)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return err
-	}
-	if len(places) == 0 && old == nil {
-		return nil
-	}
-	b, err := json.Marshal(places)
-	if err != nil {
-		return err
-	}
-	b = append(b, '\n')
-	if bytes.Equal(b, old) {
-		return nil
-	}
-	return in.Store.Write(placesFile, b)
+	return out, b, nil
 }

@@ -43,16 +43,6 @@ const (
 	FormOverlay
 )
 
-func (f Form) expected() string {
-	switch f {
-	case FormIsland:
-		return "obs-html's comment island, version 1"
-	case FormReturned:
-		return "one reader's comments in obs's returned form, version 1"
-	}
-	return "obs's overlay file of one principal, version 1"
-}
-
 const remedy = "remedy: send the comments as obs-html writes them (obs's comments.schema.json)"
 
 // Island is what a saved copy's comment island holds. Decisions and states are kept as obs writes them.
@@ -73,7 +63,6 @@ type Comment struct {
 // longer than a check.
 type Checker struct {
 	ctx     *cue.Context
-	schema  cue.Value
 	forms   map[Form]cue.Value
 	setForm cue.Value
 }
@@ -89,8 +78,8 @@ func New() (*Checker, error) {
 	if err != nil {
 		return nil, fmt.Errorf("CUE cannot read obs's comment schema: %w", err)
 	}
-	c.schema = c.ctx.BuildFile(f)
-	r := c.ctx.CompileString(rules, cue.Filename("comments.cue"), cue.Scope(c.schema))
+	schema := c.ctx.BuildFile(f)
+	r := c.ctx.CompileString(rules, cue.Filename("comments.cue"), cue.Scope(schema))
 	if err := r.Err(); err != nil {
 		return nil, fmt.Errorf("comments.cue: %w", err)
 	}
@@ -99,7 +88,7 @@ func New() (*Checker, error) {
 	c.forms = map[Form]cue.Value{
 		FormIsland:   def("#Island"),
 		FormReturned: def("#Returned"),
-		FormOverlay:  c.schema.Unify(def("#Authored")).Unify(def("#Own")),
+		FormOverlay:  schema.Unify(def("#Authored")).Unify(def("#Own")),
 	}
 	for _, v := range c.forms {
 		if err := v.Err(); err != nil {
@@ -110,7 +99,12 @@ func New() (*Checker, error) {
 }
 
 func refuse(f Form, cause string) error {
-	return &sio.Refused{Msg: cause + "; expected " + f.expected() + "; " + remedy}
+	expected := map[Form]string{
+		FormIsland:   "obs-html's comment island, version 1",
+		FormReturned: "one reader's comments in obs's returned form, version 1",
+		FormOverlay:  "obs's overlay file of one principal, version 1",
+	}
+	return &sio.Refused{Msg: cause + "; expected " + expected[f] + "; " + remedy}
 }
 
 // Check checks one comment set as the form f. A set that obs's schema or SE's rules refuse gives *io.Refused with
@@ -122,27 +116,22 @@ func (c *Checker) Check(f Form, b []byte) error {
 	if err := c.unify(c.forms[f], b); err != nil {
 		return refuse(f, err.Error())
 	}
-	return loops(f, [][]byte{b})
+	return loops(f, b)
 }
 
 // CheckSets checks the sets of several authors together, each one checked alone before: an id is used once, a reply
 // answers a comment and a state names a comment of all of them, a reviewer decides a target once, and no reply
 // chain loops.
 func (c *Checker) CheckSets(sets [][]byte) error {
-	var all struct {
-		Comments  []json.RawMessage `json:"comments"`
-		Decisions []json.RawMessage `json:"decisions"`
-		States    []json.RawMessage `json:"states"`
-	}
-	all.Comments, all.Decisions, all.States = []json.RawMessage{}, []json.RawMessage{}, []json.RawMessage{}
+	all := map[string][]json.RawMessage{"comments": {}, "decisions": {}, "states": {}}
 	for _, b := range sets {
 		var s struct{ Comments, Decisions, States []json.RawMessage }
 		if err := json.Unmarshal(b, &s); err != nil {
 			return refuse(FormOverlay, "the comments are not JSON")
 		}
-		all.Comments = append(all.Comments, s.Comments...)
-		all.Decisions = append(all.Decisions, s.Decisions...)
-		all.States = append(all.States, s.States...)
+		all["comments"] = append(all["comments"], s.Comments...)
+		all["decisions"] = append(all["decisions"], s.Decisions...)
+		all["states"] = append(all["states"], s.States...)
 	}
 	b, err := json.Marshal(all)
 	if err != nil {
@@ -151,7 +140,7 @@ func (c *Checker) CheckSets(sets [][]byte) error {
 	if err := c.unify(c.setForm, b); err != nil {
 		return refuse(FormOverlay, "together with the stored comments, "+err.Error())
 	}
-	return loops(FormOverlay, sets)
+	return loops(FormOverlay, b)
 }
 
 // unify checks the JSON b against the form v and gives the first error in plain words.
@@ -258,18 +247,16 @@ func place(p []string) string {
 }
 
 // loops refuses a reply chain that never reaches a root (C4): CUE cannot follow a chain of any length.
-func loops(f Form, sets [][]byte) error {
+func loops(f Form, set []byte) error {
+	var s struct {
+		Comments []struct{ ID, InReplyTo string }
+	}
+	if err := json.Unmarshal(set, &s); err != nil {
+		return refuse(f, "the comments are not JSON")
+	}
 	answers := map[string]string{}
-	for _, b := range sets {
-		var s struct {
-			Comments []struct{ ID, InReplyTo string } `json:"comments"`
-		}
-		if err := json.Unmarshal(b, &s); err != nil {
-			return refuse(f, "the comments are not JSON")
-		}
-		for _, c := range s.Comments {
-			answers[c.ID] = c.InReplyTo
-		}
+	for _, c := range s.Comments {
+		answers[c.ID] = c.InReplyTo
 	}
 	for id := range answers {
 		seen := map[string]bool{id: true}
@@ -315,39 +302,27 @@ func (c *Checker) Read(page []byte) (Island, error) {
 	if err := c.Check(FormIsland, found[0]); err != nil {
 		return Island{}, err
 	}
-	var raw struct {
-		Files, Names      []string
-		Comments          []json.RawMessage
-		Decisions, States []json.RawMessage
-	}
-	if err := json.Unmarshal(found[0], &raw); err != nil {
+	var whole bytes.Buffer
+	if err := json.Compact(&whole, found[0]); err != nil {
 		return Island{}, err
 	}
-	is := Island{Files: raw.Files, Names: raw.Names, Decisions: raw.Decisions, States: raw.States}
+	var raw struct {
+		Island
+		Comments []json.RawMessage
+	}
+	if err := json.Unmarshal(whole.Bytes(), &raw); err != nil {
+		return Island{}, err
+	}
 	for _, entry := range raw.Comments {
 		var c struct {
-			ID, Author, Created, Modified, State, InReplyTo string
-			Body                                            struct{ MediaType, Text string }
-			Target                                          json.RawMessage
+			Comment
+			Body struct{ MediaType, Text string }
 		}
 		if err := json.Unmarshal(entry, &c); err != nil {
 			return Island{}, err
 		}
-		var whole bytes.Buffer
-		if err := json.Compact(&whole, entry); err != nil {
-			return Island{}, err
-		}
-		var target json.RawMessage
-		if len(c.Target) > 0 {
-			var buf bytes.Buffer
-			if err := json.Compact(&buf, c.Target); err != nil {
-				return Island{}, err
-			}
-			target = buf.Bytes()
-		}
-		is.Comments = append(is.Comments, Comment{ID: c.ID, Author: c.Author, Created: c.Created, Modified: c.Modified,
-			State: c.State, MediaType: c.Body.MediaType, Text: c.Body.Text, InReplyTo: c.InReplyTo, Target: target,
-			Raw: whole.Bytes()})
+		c.MediaType, c.Text, c.Raw = c.Body.MediaType, c.Body.Text, entry
+		raw.Island.Comments = append(raw.Island.Comments, c.Comment)
 	}
-	return is, nil
+	return raw.Island, nil
 }
