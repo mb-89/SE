@@ -147,7 +147,7 @@ func prepared(x sio.IO, s state.Step, model []state.Step, t cli.Term) (done func
 		return refuse(count(len(show), "note")+" open before "+g.ID+": "+strings.Join(texts, "; "), "fill "+notesPath(s.ID))
 	case len(blank) > 0:
 		return refuse(count(len(blank), "note")+" open before "+g.ID+": "+strings.Join(blank, "; "),
-			"the person types se "+s.ID+" in a terminal of their own and reads the texts there; fill "+notesPath(s.ID)+" with them")
+			"the person types se "+s.ID+" in a terminal of their own and reads the texts there; fill "+notesPath(s.ID)+" with them"+state.Caller(x).Below())
 	}
 	for _, e := range now.Entries {
 		if e.Disposition == dropped && unread[e.Note] {
@@ -155,7 +155,7 @@ func prepared(x sio.IO, s state.Step, model []state.Step, t cli.Term) (done func
 		}
 	}
 	if len(texts) > 0 {
-		return refuse(strings.Join(texts, ", ")+" is dropped, and nobody read its text", "the person types se "+s.ID+" in a terminal of their own and reads it there; then drop it, or give it another answer")
+		return refuse(strings.Join(texts, ", ")+" is dropped, and nobody read its text", "the person types se "+s.ID+" in a terminal of their own and reads it there; then drop it, or give it another answer"+state.Caller(x).Below())
 	}
 	if fs := notes.Check(now, list); len(fs) > 0 {
 		var causes []string

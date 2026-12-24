@@ -3,7 +3,7 @@ package bridgehead
 import (
 	"sync"
 
-	"se/internal/module"
+	"se/internal/module/host"
 )
 
 // Missed counts the tool calls that passed with no verdict (DEC-U84: SE never stalls the agent), so that the person
@@ -16,7 +16,7 @@ type Missed struct {
 	// Read counts the calls of a transcript from an offset on, and gives the files edited with no answer and the next
 	// offset (harness.Unanswered).
 	Read func(path string, from int64) (n int, edited []string, next int64, err error)
-	// Broke gets a panic of the work what, which no hook waits for (module.Host.Broke); nil: nobody.
+	// Broke gets a panic of the work what, which no hook waits for (host.Host.Broke); nil: nobody.
 	Broke func(what string, err error)
 
 	mu    sync.Mutex // one count at a time, so that Tell gets the largest last
@@ -83,7 +83,7 @@ func (m *Missed) scan(transcript, event string, passed func(n int), edit func(fi
 
 // caught runs fn, the work what beside the hooks: a panic of it does not end the door, and Broke gets it.
 func (m *Missed) caught(what string, fn func()) error {
-	err := module.Caught(fn)
+	err := host.Caught(fn)
 	if err != nil && m != nil && m.Broke != nil {
 		m.Broke(what, err)
 	}

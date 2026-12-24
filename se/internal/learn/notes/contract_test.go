@@ -2,15 +2,17 @@ package notes
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 
+	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/testkit/hubkit"
 )
 
-// The contract tests of the instance learn for LN1.1 (verification.md, notes/add C1-C3, notes/local C4-C5,
+// The contract tests of the instance learn for LN1.1 (notes/add C1-C3, notes/local C4-C5,
 // log/append C6-C7).
 
 const (
@@ -21,15 +23,17 @@ const (
 	localAnswer = "note/a-note-kept-locally.yaml"
 )
 
-// learnOn serves notes/add on a test hub as the instance learn, with the saved notes/open and the store of this machine.
-func learnOn(t *testing.T, saved ...msg.Message) *hubkit.Hub {
+// learnOn serves the part on a test hub as the instance learn.
+func learnOn(t *testing.T) *hubkit.Hub {
 	t.Helper()
 	h := hubkit.New(t, instance)
-	stop, err := New(h.Port(), Local{Port: h.Port()}, saved).Serve()
-	if err != nil {
-		t.Fatalf("Serve: %v", err)
+	for name, answer := range map[string]func(sio.HubPort, msg.Message) ([]msg.Message, error){AddName: Add, ListName: ListLocal} {
+		stop, err := h.Port().Answer(name, func(ask msg.Message) ([]msg.Message, error) { return answer(h.Port(), ask) })
+		if err != nil {
+			t.Fatalf("Answer: %v", err)
+		}
+		t.Cleanup(stop)
 	}
-	t.Cleanup(stop)
 	return h
 }
 
@@ -37,14 +41,32 @@ func askOf(t *testing.T, fixture string) *msg.Request { return kit.Load(t, fixtu
 
 func textOf(r *msg.Request) string { s, _ := r.Args["text"].(string); return s }
 
-// keepCall is the scripted notes/local call that keeps text of session, with the reply of LOG1.3 (no text).
-func keepCall(t *testing.T, session, text string) hubkit.Call {
-	t.Helper()
+// local is the scripted notes/local call with the fields of ask, and its answer: a note, or the list of the store.
+func local(ask map[string]any, answer any) hubkit.Call {
+	a, _ := json.Marshal(ask)
+	reply, _ := json.Marshal(map[string]any{"answer": answer})
+	return hubkit.Call{Name: LocalName, Ask: a, Reply: reply}
+}
+
+// wire gives a note as the store answers it (LOG1.3): without its text.
+func wire(id, session string) map[string]any {
+	return map[string]any{"type": "note", "v": 1, "id": id, "session": session}
+}
+
+// holds are n scripted lists of a store that holds the notes.
+func holds(n int, notes ...*msg.Note) []hubkit.Call {
+	list := []any{}
+	for _, x := range notes {
+		list = append(list, wire(x.ID, x.Session))
+	}
+	return slices.Repeat([]hubkit.Call{local(map[string]any{"op": "list"}, list)}, n)
+}
+
+// keepCalls are the scripted calls that keep text of session in a store that holds had, and count what it holds then.
+func keepCalls(session, text string, had ...*msg.Note) []hubkit.Call {
 	id := ID(session, text)
-	ask, _ := json.Marshal(map[string]any{"op": "keep", "id": id, "session": session, "text": text})
-	reply, _ := json.Marshal(map[string]any{"answer": map[string]any{"type": "note", "v": 1, "id": id,
-		"session": session}})
-	return hubkit.Call{Name: "notes/local", Ask: ask, Reply: reply}
+	keep := local(map[string]any{"op": "keep", "id": id, "session": session, "text": text}, wire(id, session))
+	return append([]hubkit.Call{keep}, holds(2, append(had, &msg.Note{ID: id, Session: session})...)...)
 }
 
 // open gives notes/open as a reader reads it, by id.
@@ -66,7 +88,7 @@ func open(t *testing.T, h *hubkit.Hub) map[string]*msg.Note {
 func example(t *testing.T, fixture string) {
 	h := learnOn(t)
 	ask := askOf(t, fixture)
-	h.Script(keepCall(t, ask.Session, textOf(ask)))
+	h.Script(keepCalls(ask.Session, textOf(ask))...)
 	a, err := h.Ask(AddName, ask)
 	if err != nil || len(a) != 1 {
 		t.Fatalf("Ask: %v %v", a, err)
@@ -103,7 +125,7 @@ func TestContractAddRefusesNewer(t *testing.T) {
 func TestContractLocalAskAndAnswer(t *testing.T) {
 	h := learnOn(t)
 	ask := askOf(t, climateAsk)
-	h.Script(keepCall(t, ask.Session, textOf(ask)))
+	h.Script(keepCalls(ask.Session, textOf(ask))...)
 	if _, err := h.Ask(AddName, ask); err != nil {
 		t.Fatalf("Ask: %v", err)
 	}
@@ -114,7 +136,9 @@ func TestContractLocalAskAndAnswer(t *testing.T) {
 			if err != nil {
 				t.Fatalf("the notes/local ask: %v", err)
 			}
-			sent = m.(*msg.Note)
+			if n := m.(*msg.Note); n.Op == "keep" {
+				sent = n
+			}
 		}
 	}
 	if sent == nil {
@@ -124,7 +148,7 @@ func TestContractLocalAskAndAnswer(t *testing.T) {
 	if sent.Op != "keep" || sent.Text == "" || sent.ID == "" || sent.Session == "" {
 		t.Errorf("the keep: %+v; want op keep with id, session and text (assume)", sent)
 	}
-	kit.Expects(t, func(m msg.Message) error { _, err := kept(m); return err }, localAnswer, "id", "session")
+	kit.Expects(t, func(m msg.Message) error { return kept(noteOf([]msg.Message{m})) }, localAnswer, "id", "session")
 }
 
 // C6, C7: the log/append ask is within assume (kind note, a text, the session); the answer of "an operation" is
@@ -132,7 +156,7 @@ func TestContractLocalAskAndAnswer(t *testing.T) {
 func TestContractLogAppend(t *testing.T) {
 	h := learnOn(t)
 	ask := askOf(t, climateAsk)
-	h.Script(keepCall(t, ask.Session, textOf(ask)))
+	h.Script(keepCalls(ask.Session, textOf(ask))...)
 	if _, err := h.Ask(AddName, ask); err != nil {
 		t.Fatalf("Ask: %v", err)
 	}

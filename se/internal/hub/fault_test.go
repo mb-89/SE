@@ -7,7 +7,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/clock"
-	"se/internal/module"
+	"se/internal/module/host"
 	"se/internal/msg"
 )
 
@@ -230,7 +230,7 @@ func TestAPanicInTheModuleHostIsARefusal(t *testing.T) {
 	if _, err := p.Answer("ids/take", func(msg.Message) ([]msg.Message, error) { panic("planted") }); err != nil {
 		t.Fatal(err)
 	}
-	if err := module.Caught(func() { _, err = h.port("agent").Call("ids/take", takeID()) }); err != nil {
+	if err := host.Caught(func() { _, err = h.port("agent").Call("ids/take", takeID()) }); err != nil {
 		t.Fatalf("the panic reached the process: %v", err)
 	}
 	if err == nil || !strings.Contains(err.Error(), "planted") {

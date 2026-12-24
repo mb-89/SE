@@ -46,7 +46,7 @@ func (t *checkRun) doorsIn(dir string) map[string]map[string]errshape.Door {
 	for _, n := range names {
 		if p := path.Join(dir, n); isGo(p) {
 			if b, err := t.read(p); err == nil {
-				fs[p] = errshape.Doors(p, b)
+				fs[p] = t.doorsOf(p, b)
 			}
 		}
 	}
@@ -54,14 +54,21 @@ func (t *checkRun) doorsIn(dir string) map[string]map[string]errshape.Door {
 	return fs
 }
 
-// doorsChanged takes the bytes of the Go file p in (nil: it is gone), and says whether findings can rest on a door of it that
+// doorsOf gives the doors that the Go file p with the text b declares.
+func (t *checkRun) doorsOf(p string, b []byte) map[string]errshape.Door {
+	if a := t.told(p, b); a != nil {
+		return a.doors
+	}
+	return errshape.Doors(p, b)
+}
+
+// doorsChanged takes in the doors now of the Go file p (none: it is gone), and says whether findings can rest on a door of it that
 // is another now.
-func (p *project) doorsChanged(file string, b []byte) bool {
+func (p *project) doorsChanged(file string, now map[string]errshape.Door) bool {
 	fs, held := p.doors[path.Dir(file)]
 	if !held || !isGo(file) {
 		return false
 	}
-	now := errshape.Doors(file, b)
 	if maps.Equal(fs[file], now) {
 		return false
 	}

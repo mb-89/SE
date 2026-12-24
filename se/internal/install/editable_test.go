@@ -13,7 +13,7 @@ import (
 	"se/internal/io/osdoor"
 	"se/internal/io/programs"
 	"se/internal/io/releases"
-	"se/internal/settings"
+	settings "se/internal/settings/component"
 )
 
 // echoModule is the manifest of a component that answers one request.
@@ -187,7 +187,7 @@ func TestTagDroppedCleansUp(t *testing.T) {
 	if a := p.done("install", "echo"); !strings.Contains(a.Result, "echo is not editable any more") || !warned(a, "echo is missing, and this project needs it") {
 		t.Errorf("the way back: %+v", a)
 	}
-	for _, f := range []string{recordPath, settings.LocalFile} {
+	for _, f := range []string{recordPath, sio.LocalFile} {
 		if b, err := p.x.Files.Read(f); err == nil {
 			t.Errorf("%s is still there: %s", f, b)
 		}
@@ -213,7 +213,7 @@ func TestEditableRefusals(t *testing.T) {
 			t.Errorf("%v: %+v", args, a)
 		}
 	}
-	if _, err := p.x.Files.Read(settings.LocalFile); err == nil || len(p.built) != 0 {
+	if _, err := p.x.Files.Read(sio.LocalFile); err == nil || len(p.built) != 0 {
 		t.Errorf("a refusal left a tag, or built: %v", p.built)
 	}
 }

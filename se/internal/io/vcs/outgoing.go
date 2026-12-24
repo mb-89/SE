@@ -11,6 +11,7 @@ import (
 	"time"
 
 	sio "se/internal/io"
+	"se/internal/io/vcs/gitwords"
 )
 
 // This file tells what a push sends (WQ4.4): sio.VersionControl, Outgoing.
@@ -89,7 +90,7 @@ func (r *Real) pushAddresses(remote string) (addresses, known []string, err erro
 		return nil, nil, err
 	}
 	at := map[string][]string{}
-	for _, l := range lines(out) {
+	for _, l := range gitwords.Lines(out) {
 		name, address, _ := strings.Cut(l, "\t")
 		if address, ok := strings.CutSuffix(address, " (push)"); ok {
 			at[name] = append(at[name], address)
@@ -195,7 +196,7 @@ func pathOf(s string) string {
 // Outgoing: see sio.VersionControl. A line that is in no parent is one that the commit adds.
 func (f *Fake) Outgoing(remote, ref string, most int, wanted func(string) bool) ([]string, []sio.Sent, error) {
 	if !f.repo {
-		return nil, nil, ErrNoRepo
+		return nil, nil, gitwords.ErrNoRepo
 	}
 	address, isRemote := f.RemoteURL(remote)
 	if !isRemote {

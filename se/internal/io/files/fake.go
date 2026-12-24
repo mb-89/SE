@@ -2,6 +2,7 @@ package files
 
 import (
 	"bytes"
+	"fmt"
 	"maps"
 	"path"
 	"slices"
@@ -18,6 +19,7 @@ type Fake struct {
 	Rules
 	m     map[string][]byte
 	dirs  map[string]bool
+	ticks map[string]int    // how often each file and folder changed: Stamp
 	links map[string]string // absolute link path to its absolute target: Link
 	base  string            // the folder of the repository in the map ("" for the root): At
 	mu    *sync.Mutex       // Update's lock; its change may call the fake
@@ -27,10 +29,12 @@ type Fake struct {
 	Repos map[string]bool
 	// Missing are absolute paths that are not on the disk (Folder), nor is what is below them: any other path is a folder. The test sets them before the first call.
 	Missing []string
+	// Over names the files in the folders above the repository (Above).
+	Over []string
 }
 
 func NewFake(r Rules) *Fake {
-	f := &Fake{Rules: r, m: map[string][]byte{}, dirs: map[string]bool{}, links: map[string]string{}, mu: &sync.Mutex{},
+	f := &Fake{Rules: r, m: map[string][]byte{}, dirs: map[string]bool{}, ticks: map[string]int{}, links: map[string]string{}, mu: &sync.Mutex{},
 		disk: &sync.RWMutex{}}
 	f.real = f.resolve
 	return f
@@ -101,7 +105,7 @@ func (f *Fake) At(dir string) (*Fake, error) {
 	if r.Repo != "" {
 		r.Repo = path.Join(r.Repo, q)
 	}
-	return &Fake{Rules: r, m: f.m, dirs: f.dirs, links: f.links, base: f.key(q, a), mu: f.mu, disk: f.disk, Repos: f.Repos, Missing: f.Missing}, nil
+	return &Fake{Rules: r, m: f.m, dirs: f.dirs, ticks: f.ticks, links: f.links, base: f.key(q, a), mu: f.mu, disk: f.disk, Repos: f.Repos, Missing: f.Missing, Over: f.Over}, nil
 }
 
 func (f *Fake) In(dir string) (sio.Files, error) { return f.At(dir) }
@@ -119,6 +123,9 @@ func (f *Fake) Holder(p string) (sio.Holder, bool) {
 		return ok, se
 	})
 }
+
+// Above: see sio.Files. Over names the files that stand above the repository.
+func (f *Fake) Above(name string) bool { return slices.Contains(f.Over, name) }
 
 func (f *Fake) Folder(p string) bool {
 	if q, err := f.at(p); err == nil {
@@ -152,6 +159,28 @@ func (f *Fake) Look(p string, most int) (int64, []byte, error) {
 	}
 	b, err := f.Read(p)
 	return int64(len(b)), b[:min(len(b), most)], err
+}
+
+// Stamp: see sio.Files.
+func (f *Fake) Stamp(p string) (string, error) {
+	q, err := f.at(p)
+	if err != nil {
+		return "", err
+	}
+	f.disk.RLock()
+	defer f.disk.RUnlock()
+	if _, file := f.m[q]; !file && q != "." && !f.isDir(q) {
+		return "", fmt.Errorf("stamp %s: %w", p, sio.ErrNotFound)
+	}
+	return fmt.Sprint(f.ticks[q], " ", len(f.m[q])), nil
+}
+
+// changes counts a change of the file or the folder q, and one of each folder above it where the name came or went (f.disk held).
+func (f *Fake) changes(q string, name bool) {
+	for f.ticks[q]++; name && q != "." && q != "/"; {
+		q = parent(q)
+		f.ticks[q]++
+	}
 }
 
 func (f *Fake) Write(p string, data []byte, by string) error {
@@ -224,6 +253,8 @@ func (f *Fake) put(q string, data []byte) error {
 	if f.isDir(q) {
 		return &sio.Refused{Msg: q + " is a directory"}
 	}
+	_, was := f.m[q]
+	f.changes(q, !was)
 	f.m[q] = append([]byte(nil), data...)
 	return nil
 }
@@ -292,6 +323,7 @@ func (f *Fake) Mkdir(p string) error {
 	if _, ok := f.m[q]; ok {
 		return &sio.Refused{Msg: q + " is a file"}
 	}
+	f.changes(q, true)
 	for d := q; d != "." && d != "/"; d = parent(d) {
 		f.dirs[d] = true
 	}
@@ -313,6 +345,7 @@ func (f *Fake) Remove(p, by string) error {
 		}
 		delete(f.dirs, k)
 	}
+	f.changes(k, true)
 	delete(f.m, k)
 	return nil
 }
@@ -326,6 +359,12 @@ func (f *Fake) RemoveAll(dir, by string) error {
 	in := func(q string) bool { return q == k || strings.HasPrefix(q, k+"/") }
 	f.disk.Lock()
 	defer f.disk.Unlock()
+	for q := range f.m {
+		if in(q) {
+			f.changes(q, true)
+		}
+	}
+	f.changes(k, true)
 	maps.DeleteFunc(f.m, func(q string, _ []byte) bool { return in(q) })
 	maps.DeleteFunc(f.dirs, func(q string, _ bool) bool { return in(q) })
 	return nil
@@ -336,6 +375,7 @@ func (f *Fake) Delete(p string) {
 	if q, err := f.at(p); err == nil {
 		f.disk.Lock()
 		defer f.disk.Unlock()
+		f.changes(q, true)
 		delete(f.m, q)
 	}
 }

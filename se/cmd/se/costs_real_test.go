@@ -42,7 +42,8 @@ func TestRealCostOfADay(t *testing.T) {
 		"the first shell call":     {0, 3, 2, 95},
 		"the first edit of a text": {0, 6, 2, 235},
 		// The look at a fresh clone can fall in here, when git did not see each file at the start.
-		"the first edit of a Go file": {5, 1400, 8, 16500},
+		// Go is asked for its packages and its settings, and SE notes what it read before and after: a push saves that later.
+		"the first edit of a Go file": {6, 1400, 8, 18500},
 		"the first se status":         {2, 13, 2, 75},
 		// The lasting reader of Git rests after a minute with no ask, and its new start, with 11 reads, can fall in here.
 		"the first se check of a file": {2, 30, 3, 165},
@@ -50,6 +51,7 @@ func TestRealCostOfADay(t *testing.T) {
 		"the first se test":            {17, 858, 19, 19323},
 		"the first git commit":         {6, 110, 7, 1700},
 		// One start of each push is the hub's, which looks at the file of a step that the test changes after it.
+		// A push asks go for its packages only where go would read something else than for its last answer (testsel/listreads.go).
 		"the first se push": {23, 570, 23, 9800},
 		// The look of the hub at what the push made can fall in here; the first prompt has none.
 		"the second prompt":             {1, 22, 3, 190},
@@ -61,7 +63,7 @@ func TestRealCostOfADay(t *testing.T) {
 		"the second se check --all":     {4, 65, 3, 1250},
 		"the second se test":            {17, 893, 19, 19412},
 		"the second git commit":         {10, 200, 10, 2000},
-		"the second se push":            {22, 640, 22, 8800},
+		"the second se push":            {23, 640, 24, 8800},
 		// The sentinel runs in a program of its own, and its git tells it before the first push what it needs.
 		"a session start, no hub":              {14, 240, 20, 4700},
 		"the first edit of a Go file after it": {3, 66, 4, 2400},
@@ -132,7 +134,7 @@ func newDay(t *testing.T, from string) day {
 		}
 		git("checkout", "-qB", "main")
 		git("remote", "remove", "origin")
-		code, text = "se/internal/items/watch.go", "STORY.md"
+		code, text = "se/internal/items/index/watch.go", "STORY.md"
 	} else {
 		put(in(".gitignore"), "/.se/\n/tests/now\n")
 		put(in("tests/now"), "start")

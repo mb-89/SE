@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/api"
+	"se/internal/errid/register"
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/msg/kit"
@@ -13,7 +13,7 @@ import (
 	"se/internal/testkit/hubkit"
 )
 
-// The contract tests of the instance process for PS3.1 (verification.md: sentinel/check 4, log/append 2,
+// The contract tests of the instance process for PS3.1 (sentinel/check 4, log/append 2,
 // settings/effective 3).
 
 const session = "s-41"
@@ -196,4 +196,4 @@ func TestContractSettingsRefusesNewer(t *testing.T) {
 }
 
 // ruleOf gives the ID of the rule name.
-func ruleOf(name string) string { return api.RuleID(name) }
+func ruleOf(name string) string { return register.RuleID(name) }

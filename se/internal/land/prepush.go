@@ -12,7 +12,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/io/vcs"
+	"se/internal/io/vcs/gitwords"
 	"se/internal/state"
 )
 
@@ -130,6 +130,17 @@ func judge(x sio.IO, remote, main, release string, lines []string) cli.Answer {
 		}
 		branch, isBranch := strings.CutPrefix(f[2], "refs/heads/")
 		if isBranch {
+			sends, err := checks.PushTakes(x, remote, f[1], f[3], "")
+			if err != nil {
+				return unchecked(err)
+			}
+			stop, warns := goesOut(x, sends, "", "; then push again")
+			if len(stop) > 0 {
+				return cli.RefuseAll(errid.LandPushBlocked, "stop the push", "fix each one below, then push again", stop)
+			}
+			for _, w := range warns {
+				said = said.Warn(w.Cause, w.Remedy)
+			}
 			a := losses(x, remote, main, f[1], f[3], branch != main && branch != release)
 			if a.Kind != cli.Done {
 				return a
@@ -200,8 +211,15 @@ func verdict(x sio.IO, branch string, release bool, id, far string) cli.Answer {
 	if err != nil {
 		return unchecked(err)
 	}
-	if open := slices.DeleteFunc(slices.Clone(files), func(p string) bool { return !slices.Contains(dirty, p) }); len(open) > 0 {
-		return cli.Refuse(errid.LandUncommitted, "the push to "+branch+" is not checked: pushed files have changes that are not committed ("+strings.Join(open[:min(3, len(open))], ", ")+")",
+	open, which := slices.DeleteFunc(slices.Clone(files), func(p string) bool { return !slices.Contains(dirty, p) }), "pushed files"
+	if release { // its check reads every file from the disk, so a change of any file can hide an error that goes out
+		if _, open, err = local(x.VCS); err != nil {
+			return unchecked(err)
+		}
+		which = "files"
+	}
+	if len(open) > 0 {
+		return cli.Refuse(errid.LandUncommitted, "the push to "+branch+" is not checked: "+which+" have changes that are not committed ("+strings.Join(open[:min(3, len(open))], ", ")+")",
 			"commit them, or put them aside with git stash; then push again")
 	}
 	if err := Machinery(x); err != nil {
@@ -210,7 +228,7 @@ func verdict(x sio.IO, branch string, release bool, id, far string) cli.Answer {
 	var stop []checks.Finding
 	var run checks.Result
 	if release {
-		if run, err = checks.Release(x, files); err != nil {
+		if run, err = checks.Release(x); err != nil {
 			return unchecked(err)
 		}
 		o, err := checks.Open(x)
@@ -276,7 +294,7 @@ func hookOn(x sio.IO, release string) cli.Answer {
 		return cli.Refuse(errid.LandHookOther, missing, `call SE from the hook pre-push there: se pre-push "$1" --refs -; exit code 2 stops the push`)
 	}
 	if err := x.VCS.SetConfig(OnKey, "true"); err != nil {
-		return cli.Fail(errid.LandHookFailed, "cannot switch the check on ("+vcs.Line(err)+")", "se pre-push --on again")
+		return cli.Fail(errid.LandHookFailed, "cannot switch the check on ("+gitwords.Line(err)+")", "se pre-push --on again")
 	}
 	return cli.Result(strings.TrimPrefix(moved+"\n", "\n") + "SE checks each push by hand from this clone: one to the default branch or the release branch for open errors, and one to a public host for private data. " +
 		"Off again: git config --unset " + OnKey)

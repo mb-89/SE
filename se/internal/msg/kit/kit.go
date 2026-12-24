@@ -12,14 +12,15 @@ import (
 	"encoding/json"
 	"errors"
 	"path"
-	"sort"
+	"slices"
+	"strconv"
 	"strings"
 
 	"se/internal/msg"
 	"se/internal/msg/contract"
 )
 
-// T is the part of a test that the kit uses. *testing.T and *testing.B fit it.
+// T is the part of a test that the kit uses. *testing.T and *testing.B fit it. Fatalf ends the goroutine, as theirs does.
 type T interface {
 	Helper()
 	Errorf(format string, args ...any)
@@ -33,26 +34,24 @@ type T interface {
 // `at` and `source` are not compared: the hub sets them.
 func Sends(t T, sent any, fixture string) {
 	t.Helper()
+	var m msg.Message
 	var data []byte
+	var err error
 	switch s := sent.(type) {
 	case msg.Message:
-		b, err := msg.Encode(s)
-		if err != nil {
-			t.Errorf("kit: the element sends a message that msg.Encode refuses: %v", err)
-			return
-		}
-		data = b
+		data, err = msg.Encode(s)
 	case []byte:
 		data = s
 	case json.RawMessage:
 		data = s
 	default:
 		t.Fatalf("kit: Sends takes a msg.Message or JSON bytes, not %T", sent)
-		return
 	}
-	m, err := msg.Decode(data)
 	if err == nil {
-		err = checkBytes(data)
+		m, err = msg.Decode(data)
+	}
+	if err == nil {
+		err = contracts(t).Check(data)
 	}
 	if err != nil {
 		t.Errorf("kit: the element sends a message that its readers refuse: %v", err)
@@ -68,8 +67,8 @@ func Sends(t T, sent any, fixture string) {
 	var closest []string
 	for i, w := range want {
 		var missing []string
-		for f := range carried(t, w) {
-			if !got[f] {
+		for f, is := range carried(t, w) {
+			if is && !got[f] {
 				missing = append(missing, f)
 			}
 		}
@@ -80,7 +79,7 @@ func Sends(t T, sent any, fixture string) {
 			closest = missing
 		}
 	}
-	sort.Strings(closest)
+	slices.Sort(closest)
 	t.Errorf("kit: the element's %s message lacks the fields %s that the fixture %s carries; a reader tested "+
 		"against the fixture may rely on them. Send them, or record a fixture without them if no reader needs them",
 		name, strings.Join(closest, ", "), fixture)
@@ -117,23 +116,23 @@ func Expects(t T, read func(msg.Message) error, fixture string, relies ...string
 func Newer(t T, fixture string) []byte {
 	t.Helper()
 	m := Load(t, fixture)[0]
-	data, err := msg.Encode(m)
-	if err != nil {
-		t.Fatalf("kit: the fixture %s does not encode: %v", fixture, err)
-		return nil
-	}
-	var raw map[string]any
-	if err := json.Unmarshal(data, &raw); err != nil {
-		t.Fatalf("kit: the fixture %s: %v", fixture, err)
-		return nil
-	}
-	raw["v"] = msg.Version(msg.NameOf(m)) + 1
-	out, err := json.Marshal(raw)
-	if err != nil {
-		t.Fatalf("kit: the fixture %s: %v", fixture, err)
-		return nil
-	}
+	raw := members(t, m)
+	raw["v"] = json.RawMessage(strconv.Itoa(msg.Version(msg.NameOf(m)) + 1))
+	out, _ := json.Marshal(raw) // members read it, so it can be written
 	return out
+}
+
+// members gives the JSON fields of m, as a sender writes them.
+func members(t T, m msg.Message) (raw map[string]json.RawMessage) {
+	t.Helper()
+	data, err := msg.Encode(m)
+	if err == nil {
+		err = json.Unmarshal(data, &raw)
+	}
+	if err != nil {
+		t.Fatalf("kit: %v", err)
+	}
+	return raw
 }
 
 // Refused checks that err is, or wraps, a *msg.Refusal with a cause, an expectation and a remedy (Q5), and gives
@@ -149,16 +148,11 @@ func Refused(t T, err error) *msg.Refusal {
 		t.Errorf("kit: want a refusal with cause, expectation and remedy (Q5), got the plain error %v", err)
 		return nil
 	}
-	var empty []string
-	for _, p := range []struct{ name, v string }{{"cause", r.Cause}, {"expectation", r.Expectation},
-		{"remedy", r.Remedy}} {
-		if strings.TrimSpace(p.v) == "" {
-			empty = append(empty, p.name)
+	for _, p := range [][2]string{{"cause", r.Cause}, {"expectation", r.Expectation}, {"remedy", r.Remedy}} {
+		if strings.TrimSpace(p[1]) == "" {
+			t.Errorf("kit: the refusal has no %s (Q5): %v", p[0], err)
+			return nil
 		}
-	}
-	if len(empty) > 0 {
-		t.Errorf("kit: the refusal has no %s (Q5): %v", strings.Join(empty, ", "), err)
-		return nil
 	}
 	return r
 }
@@ -166,23 +160,9 @@ func Refused(t T, err error) *msg.Refusal {
 // carried gives the JSON fields that m carries, without the hub's optional stamp fields.
 func carried(t T, m msg.Message) map[string]bool {
 	t.Helper()
-	data, err := json.Marshal(m)
-	if err != nil {
-		t.Fatalf("kit: %v", err)
-		return nil
-	}
-	var raw map[string]json.RawMessage
-	if err := json.Unmarshal(data, &raw); err != nil {
-		t.Fatalf("kit: %v", err)
-		return nil
-	}
-	fields := msg.Fields(m)
-	out := map[string]bool{}
-	for f := range raw {
-		if optional := fields[f]; optional && (f == "at" || f == "source") {
-			continue
-		}
-		out[f] = true
+	fields, out := msg.Fields(m), map[string]bool{}
+	for f := range members(t, m) {
+		out[f] = !fields[f] || f != "at" && f != "source"
 	}
 	return out
 }
@@ -190,17 +170,19 @@ func carried(t T, m msg.Message) map[string]bool {
 // inSomeFixture tells whether some fixture of the type name carries the field f.
 func inSomeFixture(t T, name, f string) bool {
 	t.Helper()
-	for _, p := range Fixtures() {
-		if path.Dir(p) != name {
-			continue
-		}
-		for _, m := range Load(t, p) {
-			if carried(t, m)[f] {
-				return true
-			}
-		}
+	return slices.ContainsFunc(Fixtures(), func(p string) bool {
+		return path.Dir(p) == name && slices.ContainsFunc(Load(t, p), func(m msg.Message) bool { return carried(t, m)[f] })
+	})
+}
+
+// contracts compiles the contracts SE is built with.
+func contracts(t T) *contract.Checker {
+	t.Helper()
+	c, err := contract.New()
+	if err != nil {
+		t.Fatalf("kit: %v", err)
 	}
-	return false
+	return c
 }
 
 // Check checks messages against the rules of their types in contracts.cue, as every receiver does (MSG1.4). It
@@ -216,23 +198,10 @@ func Check(t T, ms ...msg.Message) error {
 	return nil
 }
 
-// checkBytes checks one encoded message against the contracts.
-func checkBytes(data []byte) error {
-	c, err := contract.New()
-	if err != nil {
-		return err
-	}
-	return c.Check(data)
-}
-
-// Checker gives a check of one message against contracts.cue that compiles the contracts once: for a test that
-// checks many messages.
+// Checker gives a check of one message against contracts.cue that compiles the contracts once: for a test that checks many messages.
 func Checker(t T) func(msg.Message) error {
 	t.Helper()
-	c, err := contract.New()
-	if err != nil {
-		t.Fatalf("kit: %v", err)
-	}
+	c := contracts(t)
 	return func(m msg.Message) error {
 		b, err := msg.Encode(m)
 		if err != nil {

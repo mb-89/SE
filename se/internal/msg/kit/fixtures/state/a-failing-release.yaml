@@ -1,7 +1,0 @@
-# release/status, example "a failing release": the merge passed, the release suite failed (CK5.1).
-type: state
-v: 1
-kind: release
-values:
-  passes: [merge of main into release]
-  fails: ["suite: FAIL"]

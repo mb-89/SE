@@ -18,7 +18,7 @@ import (
 	"se/internal/resolve"
 )
 
-// The element tests of CK3.1 (ch7/i2/packages/CK3.1.md, "Tests").
+// The element tests of CK3.1.
 
 // goPasses answers each `go test -json` with a pass for each test of -run in each package, except the tests in
 // fail ("<import path>.<test>"), and records each run.
@@ -248,6 +248,7 @@ func contractWorld(t *testing.T) (sio.IO, *files.Fake, *programs.Fake) {
 {"ImportPath": "m/b.test", "Dir": "/tmp/go-build", "Deps": ["m/b", "m/b_test [m/b.test]", "m/c", "testing"]}
 `})
 	p.Teach(programs.Line("go", goBuildArgs([]string{"m/b"})), sio.Result{Stdout: `{"ImportPath": "m/b"}`}) // stopped at c's contract
+	p.Teach(programs.Line("go", goEnvArgs()), sio.Result{Stdout: `{"GOVERSION": "go1.27.5"}`})
 	x := sio.IO{Files: tree, VCS: g, Programs: p, Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)),
 		Harness: harness.NewFake(nil)}
 	return x, tree, p

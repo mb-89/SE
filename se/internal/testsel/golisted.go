@@ -2,10 +2,11 @@ package testsel
 
 import (
 	"bytes"
+	"errors"
 	"go/parser"
 	"go/token"
 	"path"
-	"se/internal/sentinel"
+	"se/internal/sentinel/sentinelname"
 	"slices"
 	"strconv"
 	"strings"
@@ -14,7 +15,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/items"
-	"se/internal/module"
+	"se/internal/module/host"
 )
 
 // This file keeps the last answer of go list for the hook after an edit. An edit inside a function changes nothing that
@@ -24,7 +25,7 @@ import (
 
 // Kept keeps the listing of each module of one project between two edits.
 type Kept struct {
-	turn module.Turn        // go starts for one edit at a time
+	turn host.Turn          // go starts for one edit at a time
 	mu   sync.Mutex         // held for a moment only
 	by   map[string]listing // by the folder of the module
 	look sync.Mutex         // held by view
@@ -54,15 +55,16 @@ func (k *Kept) view(x sio.IO, p string) sio.Files {
 	return k.seen
 }
 
-// ListTurn is how long an edit waits for the go list of the one before: as long as the hook of that one does. A start of
-// go that never ends then costs one hook.
-const ListTurn = 12 * time.Second
+// ListTurn is how long an edit waits for the go list of the one before: longer than the first list takes on a slow machine,
+// so that the edits after it start no second one. No agent waits for it (Soon).
+const ListTurn = 2 * time.Minute
 
 // listing is an answer of go list, and the mark of the index before it.
 type listing struct {
 	mark         string
 	plain, mains map[string]goPackage
 	dirs         map[string]string
+	kept         bool // a run took it from an earlier one, and asked go nothing
 }
 
 // packages is goPackages for the hook after the edit of the files edited: it starts go only when the listing that k
@@ -78,13 +80,14 @@ func (k *Kept) packages(x sio.IO, m string, edited []string) (plain, mains map[s
 	}
 	if !ok || c.New { // SE started since
 		var changed []string
-		l, changed, ok = remembered(x, m)
+		l, changed, ok = remembered(x, m, x.VCS.Changed)
 		ok = ok && l.holds(x, slices.Concat(changed, edited))
 	} else {
 		ok = !c.All && l.holds(x, slices.Concat(c.Paths, edited))
 	}
 	if !ok {
 		head, no := x.VCS.Tip("HEAD")
+		w := watch(x, m, nil)
 		if l.plain, l.mains, l.dirs, err = goPackages(x, m); err != nil {
 			k.mu.Lock()
 			delete(k.by, m)
@@ -95,7 +98,7 @@ func (k *Kept) packages(x sio.IO, m string, edited []string) (plain, mains map[s
 			k.saving.Add(1)
 			go func(l listing) { // the hook does not wait for it
 				defer k.saving.Done()
-				l.remember(x, m, head, c.Mark)
+				l.remember(x, m, head, c.Mark, w)
 			}(l)
 		}
 	}
@@ -114,7 +117,7 @@ func since(x sio.IO, mark string) (items.Changes, error) {
 	if x.Hub == nil {
 		return items.Changes{}, sio.ErrNotFound
 	}
-	return items.AskRecord[items.Changes](x.Hub, sentinel.ModuleName, "", items.SinceName, map[string]any{items.FieldMark: mark})
+	return items.AskRecord[items.Changes](x.Hub, sentinelname.ModuleName, "", items.SinceName, map[string]any{items.FieldMark: mark})
 }
 
 // files gives each file that a package or its tests are built from, with its package.
@@ -137,8 +140,17 @@ func (l listing) holds(x sio.IO, changed []string) bool {
 			return false
 		}
 		_, err := x.Files.Read(c)
+		if err != nil && !errors.Is(err, sio.ErrNotFound) { // nobody knows what it says
+			return false
+		}
 		ip, known := of[c]
 		switch {
+		case err != nil && !known: // it came and went; or it is a folder that went, with what was in it
+			for f := range of {
+				if strings.HasPrefix(f, c+"/") {
+					return false
+				}
+			}
 		case (err == nil) != known:
 			if l.near(c, of) {
 				return false
@@ -150,19 +162,12 @@ func (l listing) holds(x sio.IO, changed []string) bool {
 	return true
 }
 
-// near says whether go list can take the file c, which came, or went: a Go file, a file in the folder of a package or
-// below one that embeds files, or a folder with such files.
+// near says whether go list can take the file c, which came, or went: a Go file, or a file in the folder of a package or
+// below one that embeds files.
 func (l listing) near(c string, of map[string]string) bool {
-	if slices.Contains(strings.Split(c, "/"), "testdata") {
-		return false
-	}
-	if _, known := of[c]; known || path.Ext(c) == ".go" {
+	// a folder testdata is no package by itself: a file there counts where a package embeds it, or where one is imported from there
+	if _, known := of[c]; known || path.Ext(c) == ".go" && !slices.Contains(strings.Split(c, "/"), "testdata") {
 		return true
-	}
-	for f := range of {
-		if strings.HasPrefix(f, c+"/") {
-			return true
-		}
 	}
 	for ip, dir := range l.dirs {
 		if p := l.plain[ip]; path.Dir(c) == dir || (dir == "." || strings.HasPrefix(c, dir+"/")) && p.embeds() {
@@ -189,6 +194,23 @@ func (p goPackage) same(x sio.IO, dir, c string) bool {
 	case !slices.Contains(files, f):
 		return false // cgo's, or left out by a build line
 	}
+	b, err := x.Files.Read(path.Join(dir, path.Base(c)))
+	if err != nil {
+		return false
+	}
+	file, err := parser.ParseFile(token.NewFileSet(), "", b, parser.PackageClauseOnly)
+	if err != nil {
+		return false
+	}
+	if head := b[:file.Name.Pos()-1]; bytes.Contains(head, []byte("//go:build")) || bytes.Contains(head, []byte("+build")) {
+		return false
+	}
+	p.Name = name
+	return p.told(x, dir, files, imports, patterns)
+}
+
+// told says whether the Go files of p in the folder dir have its name, these imports and these lines of embedded files.
+func (p goPackage) told(x sio.IO, dir string, files, imports, patterns []string) bool {
 	var now, embeds []string
 	for _, f := range files {
 		b, err := x.Files.Read(path.Join(dir, f))
@@ -196,15 +218,11 @@ func (p goPackage) same(x sio.IO, dir, c string) bool {
 			return false
 		}
 		file, err := parser.ParseFile(token.NewFileSet(), f, b, parser.ImportsOnly)
-		if err != nil || file.Name.Name != name {
-			return false
-		}
-		if head := b[:file.Name.Pos()-1]; f == path.Base(c) && (bytes.Contains(head, []byte("//go:build")) ||
-			bytes.Contains(head, []byte("+build"))) {
+		if err != nil || file.Name.Name != p.Name {
 			return false
 		}
 		for l := range strings.Lines(string(b)) {
-			if names, ok := strings.CutPrefix(l, "//go:embed"); ok { // a quoted name is another one here: then go is asked
+			if names, ok := strings.CutPrefix(strings.TrimLeft(l, " \t"), "//go:embed"); ok { // a quoted name is another one here: then go is asked
 				embeds = append(embeds, strings.Fields(names)...)
 			}
 		}

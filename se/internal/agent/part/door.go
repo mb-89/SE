@@ -2,7 +2,10 @@ package part
 
 import (
 	"fmt"
+	"maps"
 	"path/filepath"
+	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 
@@ -22,7 +25,7 @@ import (
 	"se/internal/io/programs"
 	"se/internal/io/statedir"
 	"se/internal/io/vcs"
-	"se/internal/module"
+	"se/internal/module/host"
 	"se/internal/module/world"
 	"se/internal/msg"
 	"se/internal/resolve"
@@ -32,7 +35,7 @@ import (
 
 // openDoor runs SE's local door (AB1.5) with the agent's hook route and the route of the language server, on socket, and
 // gives its stop. notes are the band's, also when a hook writes the feed (AB5.7).
-func (c Commands) openDoor(h module.Host, socket *localdoor.Socket, above *statusbar.Above, notes func(top string) func() statusbar.Notes) (func(), error) {
+func (c Commands) openDoor(h host.Host, socket *localdoor.Socket, above *statusbar.Above, notes func(top string) func() statusbar.Notes) (func(), error) {
 	env := h.Env
 	var mu sync.Mutex
 	places := map[string]bridgehead.Place{} // by cwd: git and the state folder are read once per folder
@@ -120,7 +123,20 @@ func (c Commands) openDoor(h module.Host, socket *localdoor.Socket, above *statu
 		}},
 		Clock: clock.Real{}, Session: h.Session, Paths: new(sync.Map), Seen: below(h, above),
 		Missed: &bridgehead.Missed{Read: harness.Unanswered, Tell: func(n int) { h.Finding(unanswered(n)) }, Broke: h.Broke},
-		Holder: world.Disk(h.Memory, env, "").Holder, At: at}
+		Holder: world.Disk(h.Memory, env, "").Holder, At: at,
+		Late: func(chat, agent string, every bool) string { // the next call of the chat can be in another project
+			mu.Lock()
+			all := slices.Collect(maps.Values(desks))
+			mu.Unlock()
+			var out []string
+			for _, d := range all {
+				if text := d.Late(chat, agent, every); text != "" {
+					out = append(out, text)
+				}
+			}
+			slices.Sort(out)
+			return strings.Join(out, "\n")
+		}}
 	editors := languageServer(h)
 	stop, err := localdoor.OpenReal(env, socket, files.WritePrivate, map[string]localdoor.Route{"hook": b.Route, "lsp": editors.Route}, h.Touch,
 		func(r *msg.Refusal) { h.Finding(machineFinding(r)) })

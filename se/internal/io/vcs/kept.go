@@ -120,7 +120,7 @@ func (k *kept) start(r *Real) error {
 	}
 	k.errs = &bytes.Buffer{}
 	c.Stderr, c.WaitDelay = k.errs, time.Second
-	if err := c.Start(); err != nil {
+	if err := started(c); err != nil {
 		return err
 	}
 	k.cmd, k.in, k.out = c, in, bufio.NewReaderSize(o, 1<<16)

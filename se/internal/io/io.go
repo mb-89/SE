@@ -5,6 +5,7 @@
 package io
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	stdio "io"
@@ -62,6 +63,9 @@ type Files interface {
 	// file. A link, a folder, a pipe or a device is refused: only a file has a size, and a pipe would never answer.
 	Look(path string, most int) (size int64, start []byte, err error)
 	List(dir string) ([]string, error)
+	// Stamp tells one state of the file or the folder from another without reading it: a change of a file, also one that was put back, gives
+	// another one, and so does a name that comes into a folder or goes. An error where nobody can tell: nothing is there, or it changes just now.
+	Stamp(path string) (string, error)
 	// Owner gives the module that owns the path p by the owns: of the modules (MOD1.5), or "" for the person's.
 	Owner(p string) string
 	// Remove removes the file or the empty folder; a missing one is no error, a folder with files in it is. The same
@@ -85,6 +89,8 @@ type Files interface {
 	Holder(p string) (r Holder, ok bool)
 	// Folder says whether the absolute path p is a folder now, in this repository or not. It tells nothing of what is in it.
 	Folder(p string) bool
+	// Above says whether a file of the name stands in a folder above this repository: some tools take their settings from there.
+	Above(name string) bool
 }
 
 // Holder is a Git repository that holds a path outside this repository (Files.Holder).
@@ -152,6 +158,24 @@ type Added struct {
 	Path string
 	Line int
 	Text string
+}
+
+// Carried is a file as one commit of a push brings it: a text that the remote does not have.
+type Carried struct {
+	Commit, Path, Blob string
+	Size               int64
+	Was                int64 // the size that it had before the commit, the largest of the parents; -1: it was not there
+	Last               bool  // the last commit of the push has it so
+	Elsewhere          bool  // another remote that this clone knows has the commit; looked at only where the Cargo is not Known
+}
+
+// Cargo is what the commits of a push bring.
+type Cargo struct {
+	Files []Carried // from the oldest commit on
+	All   bool      // no commit was left out
+	Known bool      // this clone knows a commit of the remote below them: else nobody here knows what the remote has
+	Joins bool      // a join of branches is among the commits
+	From  string    // the commit of the remote on which they stand, where they are one line with no join; else ""
 }
 
 // ErrTooMuch says that there is more to read than the caller wants to read.
@@ -252,6 +276,11 @@ type VersionControl interface {
 	// Where wanted holds for none of the addresses, no commit is read; nil: they are read for each address.
 	Outgoing(remote, ref string, most int, wanted func(address string) bool) (addresses []string, sent []Sent, err error)
 
+	// Carries gives what a push of the commit id to the remote brings, where far is the commit that the branch has there, "" or zeros for
+	// none: the files that the commits change which no branch of the remote has here, and not far. A text that the remote has under another
+	// name is not among them. Of a join these are the files that no parent has so. It reads the newest most commits. Where this clone does
+	// not know what the remote has, each file says whether another remote has its commit.
+	Carries(remote, id, far string, most int) (Cargo, error)
 	// Object gives the size of the file that name names, and its first most bytes at most, 0: none: name is the id of its blob, or
 	// "<commit>:<path>". A name that is not there gives ErrNotFound. It reads a file over 16 MB for its size alone.
 	Object(name string, most int) (size int64, start []byte, err error)
@@ -287,11 +316,6 @@ type VersionControl interface {
 	// Merge merges ref into HEAD with a merge commit (never a fast-forward) and answers its id. On a conflict
 	// nothing changes, and it answers the conflicting paths.
 	Merge(ref, message string, trailers Trailers) (id string, conflicts []string, err error)
-	// MergeInto merges branch onto into with no checkout: the working tree, the index and HEAD stay (CK5.1). into
-	// must not be checked out in any working tree. A missing into starts at the tip of branch; an into that holds
-	// branch already gives its tip. On a conflict nothing changes, and it answers the conflicting paths. It needs Git
-	// 2.38 or later (git merge-tree --write-tree).
-	MergeInto(branch, into, message string, trailers Trailers) (id string, conflicts []string, err error)
 	// SameContent says whether a merge of branch into base would change no file: base has the content of branch, whatever
 	// its commits, as after a merge by squash. A conflict gives false. It changes no branch, and needs Git 2.38 or later.
 	SameContent(base, branch string) (bool, error)
@@ -330,6 +354,9 @@ type VersionControl interface {
 	// ShowRemote gives the bytes of a file of the commit that tag names in the repository at url: one commit, no
 	// history, and nothing left in this repository. A file the commit lacks: ErrNotFound.
 	ShowRemote(url, tag, path string) ([]byte, error)
+	// Setting gives a setting of Git as it is in force here, "" for none; all working trees of the repository share those of this clone.
+	Setting(key string) (string, error)
+
 	// SetConfig writes a setting of Git for this clone; "" takes it away.
 	SetConfig(key, value string) error
 	// Tracked says whether Git tracks the file (it is in the index), whatever .gitignore says.
@@ -431,6 +458,9 @@ type Programs interface {
 	// Terminal says whether stdin is a terminal: false headless (a pipe, a file, a benchmark), where no person can
 	// answer and no interactive program can run.
 	Terminal(stdin stdio.Reader) bool
+	// Above gives each program above this one, the nearest first: the shell, and what started it. A system that does not tell
+	// them gives none.
+	Above() []Running
 	// OnPath says whether the program name is found on the PATH that env gives (its PATH variable), as a shell
 	// finds it. Any program: this runs nothing.
 	OnPath(name string, env map[string]string) bool
@@ -480,6 +510,38 @@ type Caller struct {
 	// Within says that a session of the harness started the call and no chat is named: a script of the agent, or the
 	// person's own shell in the session. SE cannot tell which. By stays "person" there, for the rules.
 	Within bool
+	// Above is the program that brought the session's marks here, "bash (PID 12)"; "" where they are on the call alone.
+	Above string
+}
+
+// Below says how the person gets on in a terminal that counts as one of a session: a tmux server or an editor that a session once started
+// passes its marks on. "" for any other caller. It goes behind a remedy.
+func (c Caller) Below() string {
+	if c.By != "person" || !c.Within {
+		return ""
+	}
+	what := "this terminal has the marks of an agent's session"
+	if c.Above != "" {
+		what = "this terminal hangs below " + c.Above + " of an agent's session"
+	}
+	return "; " + what + ": a login by ssh, a new console, or a tmux server started there is free of it"
+}
+
+// Running is a program that runs, with the variables that it was started with; nil where the system does not tell them.
+type Running struct {
+	PID  int
+	Name string
+	Env  map[string]string
+}
+
+// Marks are the variables that Claude Code sets in what a tool call or a hook starts, and nowhere else. CLAUDECODE is none of them: an
+// extension of an editor sets it in the terminal of the person too (code.claude.com/docs/en/env-vars).
+func Marks() []string { return []string{"CLAUDE_CODE_SESSION_ID", "CLAUDE_CODE_CHILD_SESSION"} }
+
+// SameText says whether a and b are one text. Git gives a file other ends of lines than its commit has, where core.autocrlf says so.
+func SameText(a, b []byte) bool {
+	lf := func(t []byte) []byte { return bytes.ReplaceAll(t, []byte("\r\n"), []byte("\n")) }
+	return bytes.Equal(lf(a), lf(b))
 }
 
 // Said gives who a record names, "agent" or "person". It names the person only for a call that no session started.

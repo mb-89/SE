@@ -3,7 +3,7 @@ package checks
 import (
 	"encoding/json"
 	"reflect"
-	"se/internal/errid"
+	"se/internal/errid/register"
 	"slices"
 	"strings"
 	"testing"
@@ -115,7 +115,7 @@ func TestANewerManifestStillOwnsItsCode(t *testing.T) {
 		}
 	}
 	r := newRun(x)
-	if r.elements(); !r.errs[errid.Name("pump.dry")] {
+	if r.elements(); !r.errs[register.Name("pump.dry")] {
 		t.Error("the error of the newer manifest is not registered")
 	}
 }

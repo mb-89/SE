@@ -14,6 +14,7 @@ import (
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/msg"
 	"se/internal/msg/kit"
@@ -119,6 +120,19 @@ func TestARefusalIsTheAnswer(t *testing.T) {
 		t.Errorf("a refusal: exit %d, stdout %q, stderr %q; want exit 2 with cause and remedy", code, out, errs)
 	}
 	h.Done()
+}
+
+// What the look after a call found reaches the agent, at block and at warning, and also when the call took se.yaml away.
+func TestTheLookAfterACallReachesTheAgent(t *testing.T) {
+	for _, allow := range []bool{false, true} {
+		h := hubkit.New(t, Instance)
+		h.Script(hubkit.Call{Name: "sentinel/check", Reply: reply(&msg.Verdict{Allow: allow, Rule: "settings.files", Cause: "se.yaml changed", Expectation: "e", Remedy: "tell the person", Reason: "r"})})
+		ev := bytes.Replace(pre("Bash", map[string]any{"command": "tool se.yaml"}), []byte("PreToolUse"), []byte("PostToolUse"), 1)
+		if _, out, _ := Run(ev, map[string]string{}, h.Hub(), files.NewFake(files.Rules{})); !strings.Contains(out, "se.yaml changed") || !strings.Contains(out, "tell the person") {
+			t.Errorf("allow %v: %q", allow, out)
+		}
+		h.Done()
+	}
 }
 
 // T2b (PS3.1): a verdict that lets the call through with a warning passes, and its reason reaches the agent as the

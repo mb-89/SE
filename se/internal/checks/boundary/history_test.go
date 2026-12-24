@@ -23,6 +23,7 @@ func readers() map[string]string {
 	)
 	return map[string]string{
 		"internal/checks/lost.go LostInJoins Joins": push, "internal/checks/lost.go LostInJoins Log": push + ", and only after a join that lost something",
+		"internal/checks/handover.go PushTakes Carries":        push + ", at each way to push, and their newest 1,000",
 		"internal/checks/check.go sinceCheckpoint WithTrailer": "se check with no path; " + search,
 		"internal/checks/ripple.go lastPush Meet":              "by itself: " + meet,
 		"internal/checks/ripple.go lastPush Trailed":           "by itself, in a shallow clone alone that is cut after the last push: the commits of the branch that it has",
@@ -31,6 +32,8 @@ func readers() map[string]string {
 		"internal/checks/ripple.go at WithTrailer":             "by itself, while a look is open: the commits that are not pushed; " + search,
 		"internal/sentinel/send.go pushes Outgoing":            push + ", at a git push of an agent",
 		"internal/land/send.go kept Outgoing":                  push,
+		"internal/land/send.go unproven Trailed":               push + " by an agent; " + search,
+		"internal/land/send.go unproven Outgoing":              push + " by an agent, and only when one of them has a yes that SE does not know",
 		"internal/private/send.go Outgoing Outgoing":           push,
 		"internal/private/send.go Goes Outgoing":               push,
 		"internal/land/dev.go leave Meet":                      "se push: " + meet,
@@ -74,7 +77,7 @@ func readers() map[string]string {
 func TestWhoReadsTheHistory(t *testing.T) {
 	asks := map[string][2]int{ // each question of the door, with the least and the most arguments
 		"Log": {1, 1}, "LogSince": {2, 2}, "Newest": {2, 2}, "Trailed": {2, 2}, "Search": {3, 3}, "WithTrailer": {4, 4},
-		"Joins": {4, 4}, "Outgoing": {4, 6}, "Unpushed": {2, 2}, "Meet": {2, 2},
+		"Joins": {4, 4}, "Outgoing": {4, 6}, "Carries": {4, 4}, "Unpushed": {2, 2}, "Meet": {2, 2},
 	}
 	left := readers()
 	err := walkGo(os.DirFS(module(t)), "the list of who reads the history", func(fset *token.FileSet, p string, f *ast.File) {

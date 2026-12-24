@@ -16,17 +16,17 @@ import (
 	"strings"
 	"time"
 
-	"se/internal/agent"
+	"se/internal/agent/agentname"
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/module"
+	"se/internal/module/host"
 	"se/internal/msg"
 	"se/internal/resolve"
 )
 
 // Instance is the agent's instance in the wiring.
-const Instance = agent.ModuleName
+const Instance = agentname.ModuleName
 
 // Versions are the MCP protocol versions the server speaks, newest first.
 func Versions() []string { return []string{"2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"} }
@@ -126,7 +126,7 @@ func (s Server) answer(line []byte, enc *json.Encoder) error {
 	}
 	var result any
 	if e == nil {
-		if broke := module.Caught(func() { result, e = s.serve(m, func(n any) error { return enc.Encode(n) }) }); broke != nil {
+		if broke := host.Caught(func() { result, e = s.serve(m, func(n any) error { return enc.Encode(n) }) }); broke != nil {
 			result, e = nil, &rpcError{-32603, "internal error: SE broke at this request: " + broke.Error()}
 		}
 	}
@@ -136,7 +136,7 @@ func (s Server) answer(line []byte, enc *json.Encoder) error {
 // caught runs op, which can run in a goroutine of its own, and gives a panic of it as its error.
 func caught(op func() error) error {
 	var err error
-	if broke := module.Caught(func() { err = op() }); broke != nil {
+	if broke := host.Caught(func() { err = op() }); broke != nil {
 		return fmt.Errorf("SE broke at this call: %w", broke)
 	}
 	return err
