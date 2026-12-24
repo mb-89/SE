@@ -3,6 +3,7 @@ package install
 import (
 	"cmp"
 	"errors"
+	"slices"
 	"strings"
 
 	"se/internal/cli"
@@ -80,7 +81,7 @@ func (s *setup) fetchObs() error {
 		return err
 	}
 	if err := run(uv, "tool", "install", "--force", "git+"+obsHTMLFrom+"@"+sio.ObsHTMLCommit, "--with-executables-from", "obs",
-		"--overrides", pins, "--exclude-newer", sio.ObsPackages); err != nil {
+		"--overrides", pins, "--exclude-newer", sio.ObsPackages, "--python", sio.ObsPython); err != nil {
 		return err
 	}
 	style := dir + "/style"
@@ -129,9 +130,14 @@ func (s *setup) uv(run func(string, ...string) error) (string, error) {
 	return "", errors.New("uv, which installs obs, is missing: " + why)
 }
 
+// lastLine gives the last line that names a cause: uv can put hints below it.
 func lastLine(text string) string {
-	ls := strings.Split(strings.TrimSpace(text), "\n")
-	return strings.TrimSpace(ls[len(ls)-1])
+	for _, l := range slices.Backward(strings.Split(strings.TrimSpace(text), "\n")) {
+		if l = strings.TrimSpace(l); l != "" && !strings.HasPrefix(l, "hint:") {
+			return l
+		}
+	}
+	return ""
 }
 
 // noObs is the warning of an install that could not get obs: with no network, SE is installed all the same.

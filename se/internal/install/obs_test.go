@@ -25,7 +25,7 @@ func (o told) Start(program string, args []string, env map[string]string, dir st
 	line := program + " " + strings.Join(args, " ")
 	*o.lines, *o.env = append(*o.lines, line), env
 	if o.no != nil && o.no(line) {
-		return sio.Result{Exit: 1, Stderr: "one\ncould not connect\n"}, nil
+		return sio.Result{Exit: 1, Stderr: "one\ncould not connect\n\nhint: look at your network\n"}, nil
 	}
 	if strings.Contains(program, "/uv") || program == "sh" {
 		return sio.Result{}, nil
@@ -49,7 +49,7 @@ func TestTheSetupBringsObsAtItsVersions(t *testing.T) {
 		t.Fatalf("%+v", a)
 	}
 	all := strings.Join(*o.lines, "\n")
-	for _, want := range []string{"git+https://github.com/mb-89/obs-html@" + sio.ObsHTMLCommit + " --with-executables-from obs --overrides /h/.se/obs/pins.txt --exclude-newer " + sio.ObsPackages,
+	for _, want := range []string{"git+https://github.com/mb-89/obs-html@" + sio.ObsHTMLCommit + " --with-executables-from obs --overrides /h/.se/obs/pins.txt --exclude-newer " + sio.ObsPackages + " --python " + sio.ObsPython,
 		"git -C /h/.se/obs/style fetch -q --depth 1 https://github.com/mb-89/obs-html-style-generic " + sio.ObsStyleCommit,
 		"git -C /h/.se/obs/style checkout -q -f " + sio.ObsStyleCommit} {
 		if !strings.Contains(all, want) {

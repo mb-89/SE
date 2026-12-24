@@ -1755,7 +1755,7 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   - All of it lies in `~/.se/obs`. An obs that the person has stays as it is, and a removal of SE leaves nothing.
   - uv installs it. The sources are the repositories of mb-89 on GitHub and the package index of Python. Where uv is missing,
     it comes from its own release channel, `https://astral.sh/uv/install.sh`, and on Windows from winget. uv brings a Python
-    where the machine has none that fits.
+    where the machine has none from 3.11 to 3.14.
   - obs is a component of its own: `RUNME setup install obs`, `remove obs`, and a line in `RUNME setup list`.
   - SE works without it. With no network the setup installs SE, warns, and exits with 0; only a page then says what it needs.
     A session start installs nothing and asks no network.
