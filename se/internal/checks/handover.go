@@ -1,6 +1,8 @@
 package checks
 
 import (
+	"errors"
+	"fmt"
 	"slices"
 	"strings"
 
@@ -89,16 +91,17 @@ func CommitTakes(x sio.IO, files []string, merge bool, chat string) ([]line.Entr
 	return Takes(x, base, files, allowed)
 }
 
-// PushTakes gives what CommitTakes gives for the files that the push of the commit id brings to a remote. It is the second net: a commit
-// can come from a clone where no hook of SE stands. has are commits that the remote holds (RemoteHas): a file that one of them holds as
-// it is does not count. It reads the files of the commit, for another one can be checked out.
-func PushTakes(x sio.IO, id string, has []string, chat string) ([]line.Entry, error) {
+// PushTakes gives what CommitTakes gives for the files that the push of the commit id brings to the remote, and what Passed gives. It is
+// the second net: a commit can come from a clone where no hook of SE stands. has are commits that the remote holds (RemoteHas): a file
+// that one of them holds as it is does not count. It reads the files of the commit, for another one can be checked out. all is false when
+// there are more commits than it read (Unread).
+func PushTakes(x sio.IO, remote, id string, has []string, chat string) (taken []line.Entry, all bool, err error) {
 	var files []string
 	base := ""
 	for _, old := range has {
 		ps, err := x.VCS.Changed(old + ".." + id)
 		if err != nil {
-			return nil, err
+			return nil, false, err
 		}
 		if base == "" {
 			base, files = old, ps
@@ -107,13 +110,84 @@ func PushTakes(x sio.IO, id string, has []string, chat string) ([]line.Entry, er
 		files = slices.DeleteFunc(files, func(p string) bool { return !slices.Contains(ps, p) })
 	}
 	if base == "" {
-		var err error
 		if files, err = x.VCS.Files(id); err != nil {
-			return nil, err
+			return nil, false, err
 		}
 	}
-	x.Files = committed{x.Files, x.VCS, id}
-	return Takes(x, base, files, AllowedIn(x, chat))
+	allowed := AllowedIn(x, chat)
+	now := x
+	now.Files = committed{x.Files, x.VCS, id}
+	if taken, err = Takes(now, base, files, allowed); err != nil {
+		return nil, false, err
+	}
+	passed, all, err := Passed(x, remote, id, has, allowed)
+	return append(taken, passed...), all, err
+}
+
+// mostSent is how many commits of a push Passed reads: more than one work has, and fewer than the first push of an old repository.
+const mostSent = 1000
+
+// Unread gives the cause and the remedy of a push with more commits than Passed read.
+func Unread() (cause, remedy string) {
+	return fmt.Sprintf("not checked: the push sends more than %d commits, and SE looked for private and large files in the newest %d of them only", mostSent, mostSent),
+		"git log --name-only --diff-filter=A names the files of the others: look there for a handover, a retro and a large file"
+}
+
+// Passed gives the refusals for a file that a commit of the push adds and a later one takes out, or makes small: the push sends it all the
+// same, and the history of the remote keeps it for good. It counts for a handover, a retro and a file over the size; a derived file or many
+// small ones in the history are no harm. What stands in the commit id itself is for Takes, and what the remote holds is too late.
+func Passed(x sio.IO, remote, id string, has []string, allowed Allowed) (out []line.Entry, all bool, err error) {
+	sent, all, err := x.VCS.Carries(remote, id, has, mostSent)
+	if err != nil {
+		return nil, false, err
+	}
+	large := func(p string, size int64) bool { return !allowed.has(p) && (size > allowed.Size || archive(p)) }
+	hit := map[string][]sio.Carried{}
+	for _, f := range sent {
+		private := state.IsHandoverFile(f.Path) || retro.IsFile(f.Path)
+		if !private && !large(f.Path, f.Size) {
+			continue
+		}
+		known := false
+		for _, at := range append([]string{id}, has...) { // few files come here
+			b, err := x.VCS.Show(at, f.Path)
+			if err != nil && !errors.Is(err, sio.ErrNotFound) {
+				return nil, false, err
+			}
+			known = known || err == nil && (private || large(f.Path, int64(len(b))))
+		}
+		if known {
+			continue
+		}
+		rule := GuardBig
+		switch {
+		case state.IsHandoverFile(f.Path):
+			rule = GuardHandover
+		case private:
+			rule = GuardRetro
+		}
+		hit[rule] = append(hit[rule], f)
+	}
+	for _, rule := range []string{GuardHandover, GuardRetro, GuardBig} {
+		fs := hit[rule]
+		if len(fs) == 0 {
+			continue
+		}
+		var names []string
+		for _, f := range fs[:min(3, len(fs))] {
+			names = append(names, fmt.Sprintf("%s in the commit %.7s", f.Path, f.Commit))
+		}
+		if n := len(fs) - 3; n > 0 {
+			names = append(names, fmt.Sprintf("%d more", n))
+		}
+		first := fs[len(fs)-1] // the oldest: the way out goes from there on
+		what := map[string]string{GuardHandover: "a handover", GuardRetro: "a retro", GuardBig: "a large file"}[rule]
+		out = append(out, line.Entry{Rule: rule,
+			Cause: "the push sends " + what + " in its history, which a later commit took out (" + strings.Join(names, ", ") + "): the remote keeps it for good",
+			Remedy: fmt.Sprintf("take it out of the commit itself: GIT_SEQUENCE_EDITOR=\"sed -i.bak 's/^pick %.7[1]s/edit %.7[1]s/'\" git rebase -i --empty=drop %.7[1]s^, then git rm --cached %[2]s, git commit --amend --no-edit --allow-empty, git rebase --continue",
+				first.Commit, sio.Quote(first.Path))})
+	}
+	return out, all, nil
 }
 
 // RemoteHas gives commits that the remote holds, as this clone knows it: far, where the branch of a push stands there, and its default

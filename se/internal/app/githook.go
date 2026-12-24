@@ -45,7 +45,11 @@ func gitHook(x sio.IO, args []string, stdin io.Reader, stderr io.Writer) int {
 	}
 	chat := x.Env[harness.SessionVar]
 	if len(args) == 4 && args[0] == "sent" { // the remote, the commit, and the one that the branch has there
-		no, err := checks.PushTakes(x, args[2], checks.RemoteHas(x, args[1], args[3]), chat)
+		no, all, err := checks.PushTakes(x, args[1], args[2], checks.RemoteHas(x, args[1], args[3]), chat)
+		if err == nil && !all {
+			cause, remedy := checks.Unread()
+			fmt.Fprintln(stderr, "se: warning: "+cause+"; remedy: "+remedy)
+		}
 		return eachTaken(x, no, err, stderr)
 	}
 	if len(args) == 0 || args[0] != "files" {

@@ -293,9 +293,17 @@ func checked(x sio.IO, work string, to target, id string, untracked []string) (c
 	var details []string
 	changed = slices.DeleteFunc(changed, func(p string) bool { return slices.Contains(untracked, p) })
 	chat := x.Harness.Caller(x.Env).Chat
+	unread := false
 	taken, err := checks.Takes(x, base, changed, checks.AllowedIn(x, chat)) // a commit that no guard saw
 	if err != nil {
 		return cli.Fail(errid.VcGit, "cannot list the files of the merge ("+vcs.Line(err)+")", "se push again"), ""
+	}
+	if to.remote != "" { // else nothing goes out
+		passed, all, err := checks.Passed(x, to.remote, id, []string{base}, checks.AllowedIn(x, chat))
+		if err != nil {
+			return cli.Fail(errid.VcGit, "cannot list the files of the commits ("+vcs.Line(err)+")", "se push again"), ""
+		}
+		taken, unread = append(taken, passed...), !all
 	}
 	refused, warns := goesOut(x, taken, chat, "; commit, then se push")
 	stop = append(stop, refused...)
@@ -316,6 +324,10 @@ func checked(x sio.IO, work string, to target, id string, untracked []string) (c
 		return cli.Fail(errid.ChecksFailed, "cannot check the merged tree ("+err.Error()+")", "se push again"), ""
 	}
 	said, own, notes, no := tested(x, main, work, base, id, changed)
+	if unread {
+		cause, remedy := checks.Unread()
+		notes = append(notes, cli.Note{Cause: cause, Remedy: remedy})
+	}
 	notes = append(notes, warns...)
 	stop = append(stop, blocking(lost)...)
 	if unseen > 0 {

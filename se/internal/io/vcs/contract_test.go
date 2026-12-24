@@ -131,6 +131,54 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			t.Error("a ref that is not there gives no error")
 		}
 	})
+	t.Run("carries: each file of each commit that goes out, also one that a later commit takes out", func(t *testing.T) {
+		r := make(t)
+		r.remote("origin")
+		if err := errors.Join(r.g.Push("origin", "main"), r.g.Fetch("origin", "main")); err != nil {
+			t.Fatal(err)
+		}
+		base, _ := r.g.Tip("HEAD")
+		commit := func(m string, ps ...string) string {
+			t.Helper()
+			id, err := r.g.Commit(m, nil, ps)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return id
+		}
+		r.write("a ü b.md", "one\n")
+		r.write("same.md", "one\n") // two names, one text
+		first := commit("first", "a ü b.md", "same.md")
+		r.write("a ü b.md", "one and more\n")
+		second := commit("second", "a ü b.md")
+		r.remove("a ü b.md")
+		third := commit("third", "a ü b.md")
+		says := func(has []string, most int) string {
+			t.Helper()
+			fs, all, err := r.g.Carries("origin", third, has, most)
+			if err != nil {
+				t.Fatal(err)
+			}
+			out := []string{fmt.Sprint(all)}
+			for _, f := range fs {
+				at := map[string]string{first: "first", second: "second", third: "third"}[f.Commit]
+				out = append(out, fmt.Sprintf("%s %s %d", at, f.Path, f.Size))
+			}
+			return strings.Join(out, "; ")
+		}
+		if got, want := says(nil, 100), "true; second a ü b.md 13; first a ü b.md 4; first same.md 4"; got != want {
+			t.Errorf("all: %s; want %s", got, want)
+		}
+		if got, want := says([]string{base, first}, 100), "true; second a ü b.md 13"; got != want {
+			t.Errorf("beside what is there: %s; want %s", got, want)
+		}
+		if got, want := says(nil, 2), "false; second a ü b.md 13"; got != want {
+			t.Errorf("with a limit: %s; want %s", got, want)
+		}
+		if _, _, err := r.g.Carries("origin", strings.Repeat("1", 40), nil, 9); err == nil {
+			t.Error("a commit that is not there gives no error")
+		}
+	})
 	t.Run("outgoing: of a merge, the lines that no parent has", func(t *testing.T) { // WQ4.4
 		r := make(t)
 		r.write("a.md", "base\n")
