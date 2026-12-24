@@ -142,7 +142,7 @@ func TestWhatAPushByHandHears(t *testing.T) {
 // serves: F26.d
 func TestPrePushWithAFault(t *testing.T) {
 	for _, branch := range []string{"main", "release"} {
-		faults.Each(t, func(d *faults.Doors) {
+		faults.Each(t, func(t *testing.T, d *faults.Doors) {
 			x, tree, g := world(t)
 			w := &clone{x, tree, g, far(t, g)}
 			opens("chk-029", "notes/a.md", "error")(t, w)
@@ -151,7 +151,7 @@ func TestPrePushWithAFault(t *testing.T) {
 			}
 		}, inLand)
 	}
-	faults.Command(t, func() (sio.IO, func(cli.Answer) error) {
+	faults.Command(t, func(t *testing.T) (sio.IO, func(cli.Answer) error) {
 		x, tree, g := world(t)
 		_ = tree.Seed(attributes, []byte("*.png binary"))
 		return x, func(cli.Answer) error {
@@ -191,7 +191,7 @@ func TestAPushThatSePushCannotDo(t *testing.T) {
 func TestTheQuestionAndTheBlessWithAFault(t *testing.T) {
 	asks := regexp.MustCompile(`waits for the bless[\s\S]*git push origin [0-9a-f]{40}:refs/heads/work/release-0\.1\.0,`)
 	for _, blessed := range []bool{false, true} {
-		faults.Command(t, func() (sio.IO, func(cli.Answer) error) {
+		faults.Command(t, func(t *testing.T) (sio.IO, func(cli.Answer) error) {
 			var s *shop
 			var h *hosted
 			if blessed {
@@ -226,7 +226,7 @@ func TestTheQuestionAndTheBlessWithAFault(t *testing.T) {
 //
 // serves: F15.e, F64.a
 func TestNoFaultStretchesABless(t *testing.T) {
-	faults.Each(t, func(d *faults.Doors) {
+	faults.Each(t, func(t *testing.T, d *faults.Doors) {
 		s, h, tags := askedFor(t)
 		h.answers("bless", nil)
 		s.commit(t, "notes/a.txt", "a", "fix: a")

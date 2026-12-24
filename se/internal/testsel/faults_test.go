@@ -17,7 +17,7 @@ import (
 func TestNoFalseGreenWithAFault(t *testing.T) {
 	const failed = "b/b_test.go::TestB: fail"
 	for _, args := range [][]string{nil, {"--all"}, {"b"}} {
-		world := func() (sio.IO, func(cli.Answer) error) {
+		world := func(t *testing.T) (sio.IO, func(cli.Answer) error) {
 			x, tree, p, _ := goWorld(t)
 			var runs []string
 			fail := map[string]bool{}
@@ -43,7 +43,7 @@ func TestNoFalseGreenWithAFault(t *testing.T) {
 		}
 		faults.Command(t, world, run)
 		faults.Lasting(t, func(t *testing.T, d *faults.Doors) {
-			x, _ := world()
+			x, _ := world(t)
 			run(d.Wrap(x))
 		})
 	}

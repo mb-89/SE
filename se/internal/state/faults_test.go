@@ -80,7 +80,7 @@ func TestCommandsWithAFault(t *testing.T) {
 			check:   func(x sio.IO, _ *vcs.Fake) error { return holds(x, ".se/handover.md", "Next: kickoff") }},
 	} {
 		t.Run(name, func(t *testing.T) {
-			faults.Command(t, func() (sio.IO, func(cli.Answer) error) {
+			faults.Command(t, func(t *testing.T) (sio.IO, func(cli.Answer) error) {
 				x, tree, g := project(t, "work")
 				if c.given != nil {
 					c.given(tree, g)
