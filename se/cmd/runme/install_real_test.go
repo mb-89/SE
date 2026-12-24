@@ -175,10 +175,12 @@ func TestRealSetupBringsObs(t *testing.T) {
 		t.Error(err)
 	}
 	left := []string{}
-	for _, name := range []string{".se", ".cache", ".local", ".config", ".profile", ".bashrc"} {
-		if _, err := os.Stat(filepath.Join(home, name)); err == nil {
-			left = append(left, name)
-		}
+	names, err := os.ReadDir(home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range names {
+		left = append(left, n.Name())
 	}
 	if strings.Join(left, " ") != ".se" {
 		t.Errorf("the setup of obs writes into %q of the home folder; want .se alone", left)

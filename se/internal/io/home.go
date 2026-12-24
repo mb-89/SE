@@ -24,7 +24,6 @@ const (
 	ObsHTMLCommit  = "dd2f58d1e31bb4807c52b442c0a98f6a1ca13fd7" // mb-89/obs-html
 	ObsStyleCommit = "f272fefef8bd6e4205ca737ee7be16188cfd875e" // mb-89/obs-html-style-generic
 	ObsPackages    = "2026-12-17"
-	ObsPython      = ">=3.11,<3.15" // those packages come ready to use for these; for a newer one uv builds some, and fails
 )
 
 // ObsVersion names these versions in one word, short enough for a person.

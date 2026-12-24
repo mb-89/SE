@@ -166,12 +166,12 @@ func TestTheSectionStartsSE(t *testing.T) {
 }
 
 // Each address in the code that installs SE is one of an official source: SE's own repositories, or the release channel of
-// uv, which obs needs. All else comes from the package manager of the system, by the names of its packages.
+// uv or of Node, which the install of obs needs (DEC-U91). All else comes from the package manager of the system, by the names of its packages.
 // serves: Q7
 func TestInstallSourcesAreOfficial(t *testing.T) {
 	address := regexp.MustCompile(`https?://[^\s"'\x60)<>|;]+`)
 	official := func(u string) bool {
-		return strings.HasPrefix(u, "https://github.com/mb-89/") || u == "https://astral.sh/uv/install.sh"
+		return strings.HasPrefix(u, "https://github.com/mb-89/") || u == "https://astral.sh/uv/install.sh" || strings.HasPrefix(u, "https://nodejs.org/dist/v")
 	}
 	texts := map[string]string{scriptName: read(t, scriptName)}
 	for _, dir := range []string{"install", "runme", "tools"} {

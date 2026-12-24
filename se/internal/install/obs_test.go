@@ -49,7 +49,7 @@ func TestTheSetupBringsObsAtItsVersions(t *testing.T) {
 		t.Fatalf("%+v", a)
 	}
 	all := strings.Join(*o.lines, "\n")
-	for _, want := range []string{"git+https://github.com/mb-89/obs-html@" + sio.ObsHTMLCommit + " --with-executables-from obs --overrides /h/.se/obs/pins.txt --exclude-newer " + sio.ObsPackages + " --python " + sio.ObsPython,
+	for _, want := range []string{"git+https://github.com/mb-89/obs-html@" + sio.ObsHTMLCommit + " --with-executables-from obs --overrides /h/.se/obs/pins.txt --exclude-newer " + sio.ObsPackages,
 		"git -C /h/.se/obs/style fetch -q --depth 1 https://github.com/mb-89/obs-html-style-generic " + sio.ObsStyleCommit,
 		"git -C /h/.se/obs/style checkout -q -f " + sio.ObsStyleCommit} {
 		if !strings.Contains(all, want) {
@@ -154,5 +154,28 @@ func TestObsOfADevelopmentSEAndItsRepair(t *testing.T) {
 	}
 	if a, _ := run(x, "", "remove", "obs"); a.Note.ID != errid.InstallComponentNone {
 		t.Errorf("a removal of nothing: %+v", a)
+	}
+}
+
+// The build of obs-html needs npm: a machine without it gets a Node into the folder of obs for the build, and on Windows from
+// winget. Where that fails, the warning says why.
+func TestAMachineWithoutNpmGetsIt(t *testing.T) {
+	x, o := obsMachine(t)
+	x.Env = map[string]string{"PATH": "/bin"}
+	o.no = func(line string) bool { return line == "npm --version" }
+	if a, _ := run(x, "", "install"); len(a.Warnings) > 0 || !hasObs(x) || (*o.env)["PATH"] != "/h/.se/obs/node/bin:/bin" ||
+		!slices.Contains(*o.lines, "sh -c "+getNode+" /h/.se/obs/node "+nodeFrom) {
+		t.Errorf("%+v, %q", a, (*o.env)["PATH"])
+	}
+	x, o = obsMachine(t)
+	o.no = func(line string) bool { return line == "npm --version" || strings.Contains(line, nodeFrom) }
+	if a, _ := run(x, "", "install"); a.Kind != cli.Done || !warned(a, "obs, which draws SE's pages, is not installed (npm, which the build of obs-html needs, is missing: sh: could not connect); all else works", sio.GetObs+", once the cause is fixed") {
+		t.Errorf("%+v", a.Warnings)
+	}
+	x, o = obsMachine(t)
+	o.OS = "windows"
+	o.no = func(line string) bool { return line == "npm --version" }
+	if a, _ := run(x, "", "install", "obs"); a.Kind != cli.Done || o.Installed["npm"] == "" {
+		t.Errorf("Windows: %+v, %v", a, o.Installed)
 	}
 }

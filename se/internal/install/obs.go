@@ -23,7 +23,25 @@ const (
 	obsHTMLFrom  = "https://github.com/mb-89/obs-html"
 	obsStyleFrom = "https://github.com/mb-89/obs-html-style-generic"
 	uvFrom       = "https://astral.sh/uv/install.sh"
+	nodeFrom     = "https://nodejs.org/dist/v26.15.1/node-v26.15.1-"
 )
+
+// getNode unpacks the Node at the address $1 for this system into the folder $0. The sums are those of its release (SHASUMS256.txt).
+const getNode = `set -eu
+case "$(uname -s) $(uname -m)" in
+"Linux x86_64") at=linux-x64 sum=1866b4e5a0116e006cdffd40c32980429760613406df18fa5e8900efd0a662cd ;;
+"Linux aarch64") at=linux-arm64 sum=445cbe20f8dd106dabd470c81bcb0f7758684dac81dc2b68dffcb8af6de927b5 ;;
+"Darwin x86_64") at=darwin-x64 sum=e03baed9ebdf74d98987bff133984d3546458ace517fe6669c6e995ff0c61a32 ;;
+"Darwin arm64") at=darwin-arm64 sum=61736b6519adcc3142aba5a7cffe0763cd750f96b58a27ea4c95f109d9fe6515 ;;
+*) echo "no Node for $(uname -s) $(uname -m)" >&2; exit 1 ;;
+esac
+rm -rf "$0"
+mkdir -p "$0"
+curl -fsSL --retry 2 --max-time 300 -o "$0/tgz" "$1$at.tar.gz"
+got=$( (sha256sum "$0/tgz" 2>/dev/null || shasum -a 256 "$0/tgz") | cut -d " " -f 1)
+[ "$got" = "$sum" ] || { echo "the Node of $1$at.tar.gz is not the one that SE knows" >&2; exit 1; }
+tar -xzf "$0/tgz" -C "$0" --strip-components 1
+rm "$0/tgz"`
 
 // optional are the components that SE installs beside the packages, and lives without.
 func optional() []string { return []string{obs} }
@@ -58,7 +76,7 @@ func (s *setup) putObs() (line string, err error) {
 func (s *setup) fetchObs() error {
 	dir := sio.ObsIn(s.x.Install)
 	env := map[string]string{
-		"UV_TOOL_DIR": dir + "/tools", "UV_TOOL_BIN_DIR": dir + "/bin", "UV_PYTHON_INSTALL_DIR": dir + "/python", "UV_CACHE_DIR": dir + "/cache", "UV_CREDENTIALS_DIR": dir + "/uv-own",
+		"UV_TOOL_DIR": dir + "/tools", "UV_TOOL_BIN_DIR": dir + "/bin", "UV_PYTHON_INSTALL_DIR": dir + "/python", "UV_CACHE_DIR": dir + "/cache", "npm_config_cache": dir + "/cache/npm", "UV_CREDENTIALS_DIR": dir + "/uv-own",
 		"UV_HTTP_TIMEOUT": "20", "GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never", "GIT_HTTP_LOW_SPEED_LIMIT": "1", "GIT_HTTP_LOW_SPEED_TIME": "20",
 	}
 	run := func(program string, args ...string) error {
@@ -75,13 +93,16 @@ func (s *setup) fetchObs() error {
 	if err != nil {
 		return err
 	}
+	if err := s.npm(run, dir, env); err != nil {
+		return err
+	}
 	// obs-html names a branch of obs, which moves: the override gives the one commit.
 	pins := dir + "/pins.txt"
 	if err := s.x.Files.Write(pins, []byte("obs @ git+"+obsFrom+"@"+sio.ObsCommit+"\n"), files.Installer); err != nil {
 		return err
 	}
 	if err := run(uv, "tool", "install", "--force", "git+"+obsHTMLFrom+"@"+sio.ObsHTMLCommit, "--with-executables-from", "obs",
-		"--overrides", pins, "--exclude-newer", sio.ObsPackages, "--python", sio.ObsPython); err != nil {
+		"--overrides", pins, "--exclude-newer", sio.ObsPackages); err != nil {
 		return err
 	}
 	style := dir + "/style"
@@ -91,7 +112,32 @@ func (s *setup) fetchObs() error {
 			return err
 		}
 	}
-	return s.x.Files.RemoveAll(dir+"/cache", files.Installer) // some 50 MB that nothing reads any more
+	for _, once := range []string{"/cache", "/node"} { // unbatched: two folders that nothing reads any more
+		if err := s.x.Files.RemoveAll(dir+once, files.Installer); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// npm sees that the build of obs-html finds npm, with which it fetches its maths library, once. Where the machine has none, a Node
+// comes from its release channel into the folder of obs for that build, and on Windows from winget, where it stays.
+func (s *setup) npm(run func(string, ...string) error, dir string, env map[string]string) error {
+	if run("npm", "--version") == nil {
+		return nil
+	}
+	var err error
+	if s.source == "winget" { // it changes the PATH of the next terminal only
+		err = s.x.OS.Install("npm")
+		env["PATH"] = cmp.Or(s.x.Env["PATH"], s.x.Env["Path"]) + ";" + s.x.Env["ProgramFiles"] + `\nodejs`
+	} else {
+		err = run("sh", "-c", getNode, dir+"/node", nodeFrom)
+		env["PATH"] = dir + "/node/bin:" + s.x.Env["PATH"]
+	}
+	if err != nil {
+		return errors.New("npm, which the build of obs-html needs, is missing: " + err.Error())
+	}
+	return nil
 }
 
 // uv gives the program uv: the one of the machine, else the one that SE installs, from the package manager on Windows and
