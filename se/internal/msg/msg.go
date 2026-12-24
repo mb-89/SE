@@ -190,13 +190,15 @@ func body(data []byte, name string, m Message) error {
 		if f, ok := strings.CutPrefix(err.Error(), "json: unknown field "); ok {
 			cause = fmt.Sprintf("the %s message has the field %s, which %s v%d lacks", name, f, name, Version(name))
 		}
-		return Refuse(errid.MsgRuleField,
-			cause,
-			fmt.Sprintf("the fields of %s v%d, as %s defines them", name, Version(name), Contracts),
-			fmt.Sprintf("fix the sender of %s; a new field needs a new version of %s in %s and in se",
-				name, name, Contracts)).See(Contracts)
+		return WrongField(name, cause)
 	}
 	return nil
+}
+
+// WrongField is the refusal of a message of the type name with a field that the type does not have, or not like that.
+func WrongField(name, cause string) *Refusal {
+	return Refuse(errid.MsgRuleField, cause, fmt.Sprintf("the fields of %s v%d, as %s defines them", name, Version(name), Contracts),
+		fmt.Sprintf("fix the sender of %s; a new field needs a new version of %s in %s and in se", name, name, Contracts)).See(Contracts)
 }
 
 // fillRequired sets each nil slice or map of v that is not optional (no omitempty or omitzero) to an empty one, so that it

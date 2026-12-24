@@ -12,7 +12,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -46,10 +46,13 @@ type Checker struct {
 	ctx   *cue.Context
 	root  cue.Value
 	types cue.Value
-	keeps map[string][2][]string // type -> the stamp fields it keeps: always, in an answer (MOD1.10)
-	hash  string                 // of the source it was compiled from
-	runs  atomic.Int64           // how many messages were checked
+	keeps map[string]kept // by type
+	hash  string          // of the source it was compiled from
+	runs  atomic.Int64    // how many messages were checked
 }
+
+// kept are the stamp fields that a type keeps: always, and in an answer (MOD1.10).
+type kept struct{ Always, Answer []string }
 
 // Runs gives the number of messages checked so far: a test holds the cost of a step with it.
 func (c *Checker) Runs() int64 { return c.runs.Load() }
@@ -73,15 +76,9 @@ func Compile(src string) (*Checker, error) {
 			"fix se/internal/msg/contracts.cue or the examples.cue the cause names, and run go generate ./internal/msg").See(msg.Contracts)
 	}
 	sum := sha256.Sum256([]byte(src))
-	c := &Checker{src: src, next: make(chan *Checker, 1), ctx: ctx, root: root, types: root.LookupPath(cue.ParsePath("#types")), keeps: map[string][2][]string{},
+	c := &Checker{src: src, next: make(chan *Checker, 1), ctx: ctx, root: root, types: root.LookupPath(cue.ParsePath("#types")),
 		hash: hex.EncodeToString(sum[:])}
-	it, _ := root.LookupPath(cue.ParsePath("keeps")).Fields()
-	for it != nil && it.Next() {
-		var k [2][]string
-		_ = it.Value().LookupPath(cue.ParsePath("always")).Decode(&k[0])
-		_ = it.Value().LookupPath(cue.ParsePath("answer")).Decode(&k[1])
-		c.keeps[it.Selector().Unquoted()] = k
-	}
+	_ = c.read("keeps", &c.keeps) // a planted catalog may have none
 	return c, nil
 }
 
@@ -194,13 +191,9 @@ func (c *Checker) explain(typ string, def, plain cue.Value, fields []string, opt
 			extra = append(extra, k)
 		}
 	}
-	sort.Strings(extra)
+	slices.Sort(extra)
 	if len(extra) > 0 {
-		return msg.Refuse(errid.MsgRuleField,
-			fmt.Sprintf("the %s message has the field %q, which %s v%d lacks", typ, extra[0], typ, msg.Version(typ)),
-			fmt.Sprintf("the fields of %s v%d, as %s defines them", typ, msg.Version(typ), msg.Contracts),
-			fmt.Sprintf("fix the sender of %s; a new field needs a new version of %s in %s and in se",
-				typ, typ, msg.Contracts)).See(msg.Contracts)
+		return msg.WrongField(typ, fmt.Sprintf("the %s message has the field %q, which %s v%d lacks", typ, extra[0], typ, msg.Version(typ)))
 	}
 	return frame(fmt.Sprintf("the %s message breaks a rule of its type that no field shows", typ))
 }
@@ -224,33 +217,26 @@ func (c *Checker) describe(typ, f string, eff cue.Value, val json.RawMessage, pr
 		if c.refuses(eff, `""`) {
 			return fail(errid.MsgRuleText, "is empty or missing", "text that is not empty")
 		}
+	case k == cue.ListKind && isNull, k == cue.StructKind && isNull:
+		return fail(errid.MsgRuleGiven, "is null or missing", "a list or a map, which may be empty")
 	case k == cue.ListKind:
-		if isNull {
-			return fail(errid.MsgRuleGiven, "is null or missing", "a list or a map, which may be empty")
-		}
 		if e := eff.LookupPath(cue.MakePath(cue.AnyIndex)); e.IncompleteKind() == cue.StructKind {
 			return fail(errid.MsgRuleEntry, "has an entry of another form", "a list of entries with the fields that the type of its entries has")
 		} else if c.refuses(e, `""`) {
 			return fail(errid.MsgRuleEntry, "has an empty entry", "a list of texts that are not empty")
 		}
 	case k == cue.StructKind:
-		if isNull {
-			return fail(errid.MsgRuleGiven, "is null or missing", "a list or a map, which may be empty")
-		}
-		elem := eff.LookupPath(cue.MakePath(cue.AnyString))
-		switch elem.IncompleteKind() {
+		switch eff.LookupPath(cue.MakePath(cue.AnyString)).IncompleteKind() {
 		case cue.StringKind:
 			return fail(errid.MsgRuleEntry, "has an empty entry", "a map of texts that are not empty")
 		case cue.ListKind:
 			return fail(errid.MsgRuleEntry, "has an empty entry", "a list of texts that are not empty")
 		}
-	case k&cue.NumberKind != 0 && k&^cue.NumberKind == 0:
-		if !isNull {
-			if op, bound := lowerBound(eff); op != "" {
-				var n float64
-				_ = json.Unmarshal(val, &n)
-				return fail(errid.MsgRuleBound, fmt.Sprintf("is %v", n), "a number "+op+" "+bound)
-			}
+	case k&cue.NumberKind != 0 && k&^cue.NumberKind == 0 && !isNull:
+		if op, bound := lowerBound(eff); op != "" {
+			var n float64
+			_ = json.Unmarshal(val, &n)
+			return fail(errid.MsgRuleBound, fmt.Sprintf("is %v", n), "a number "+op+" "+bound)
 		}
 	}
 	if !present {
@@ -352,41 +338,37 @@ func frame(cause string) error {
 // Names gives the standard names of the contracts: each value with its type, each request with the types it asks
 // and answers.
 func (c *Checker) Names() (msg.Names, error) {
-	var doc struct {
-		Values map[string]struct {
-			Type, Group, Count string
-			Event              bool
-		} `json:"values"`
-		Requests map[string]struct {
-			Asks, Answers string
-			Wait, Stuck   int
-			Each          bool
-		} `json:"requests"`
-	}
-	for _, part := range []string{"values", "requests"} {
-		b, err := c.root.LookupPath(cue.ParsePath(part)).MarshalJSON()
-		if err == nil {
-			err = json.Unmarshal(b, map[string]any{"values": &doc.Values, "requests": &doc.Requests}[part])
+	out := msg.Names{}
+	for part, kind := range map[string]string{"values": msg.KindValue, "requests": msg.KindRequest} {
+		var entries map[string]struct {
+			Type, Asks, Answers, Group, Count string
+			Event, Each                       bool
+			Wait, Stuck                       int // seconds
 		}
-		if err != nil {
+		if err := c.read(part, &entries); err != nil {
 			return nil, msg.Refuse(errid.MsgContractNames, "the "+part+" of the contracts do not read: "+err.Error(),
 				"every "+part+" entry of contracts.cue is concrete",
 				"fix it in se/internal/msg/contracts.cue, or in the examples.cue the cause names").See(msg.Contracts)
 		}
-	}
-	out := msg.Names{}
-	for n, v := range doc.Values {
-		out[n] = msg.Name{Kind: msg.KindValue, Type: v.Type, Group: v.Group, Count: v.Count, Event: v.Event}
-	}
-	for n, r := range doc.Requests {
-		if _, twice := out[n]; twice {
-			return nil, msg.Refuse(errid.MsgContractNames, n+" is a value and a request",
-				"a name is either a value or a request", "rename one of the two in contracts.cue").See(msg.Contracts)
+		for n, e := range entries {
+			if _, twice := out[n]; twice {
+				return nil, msg.Refuse(errid.MsgContractNames, n+" is a value and a request",
+					"a name is either a value or a request", "rename one of the two in contracts.cue").See(msg.Contracts)
+			}
+			out[n] = msg.Name{Kind: kind, Type: e.Type + e.Asks, Answers: e.Answers, Group: e.Group, Count: e.Count, Event: e.Event,
+				Each: e.Each, Wait: time.Duration(e.Wait) * time.Second, Stuck: time.Duration(e.Stuck) * time.Second}
 		}
-		out[n] = msg.Name{Kind: msg.KindRequest, Type: r.Asks, Answers: r.Answers, Each: r.Each,
-			Wait: time.Duration(r.Wait) * time.Second, Stuck: time.Duration(r.Stuck) * time.Second}
 	}
 	return out, nil
+}
+
+// read reads the list name of the concrete view into v.
+func (c *Checker) read(name string, v any) error {
+	b, err := c.root.LookupPath(cue.ParsePath(name)).MarshalJSON()
+	if err != nil {
+		return err
+	}
+	return json.Unmarshal(b, v)
 }
 
 // Defaults gives the default of each value as JSON; a value without one is left out.
@@ -408,12 +390,33 @@ func (c *Checker) Defaults() map[string]json.RawMessage {
 // Keeps gives the stamp fields the type typ keeps (MOD1.10): always on every send, answer in an answer when all of
 // them are set. A type with no entry keeps none.
 func (c *Checker) Keeps(typ string) (always, answer []string) {
-	k := c.keeps[typ]
-	return k[0], k[1]
+	return c.keeps[typ].Always, c.keeps[typ].Answer
 }
 
 // Export gives the concrete view of the contracts as JSON, as `cue export` writes it: the names, their examples
 // and their error cases. The contract tests read it (tests/contracts).
 func (c *Checker) Export() ([]byte, error) {
 	return c.root.MarshalJSON()
+}
+
+// File is one CUE file to join to the catalog, such as the examples of a module: its path below se/ and its source.
+type File struct{ Name, Src string }
+
+// Source gives the source of a catalog joined with files.
+func Source(catalog string, files []File) string {
+	for _, f := range files {
+		catalog += "\n" + Join(f.Name, f.Src)
+	}
+	return catalog
+}
+
+// CompileWith compiles a catalog joined with files.
+func CompileWith(catalog string, files []File) (*Checker, error) {
+	return Compile(Source(catalog, files))
+}
+
+// Join gives the source of a file to join to the catalog: its package clause becomes a comment that names the file, so
+// that the joined source has one package clause.
+func Join(name, src string) string {
+	return strings.Replace(src, "\npackage msg\n", "\n// "+name+"\n", 1)
 }

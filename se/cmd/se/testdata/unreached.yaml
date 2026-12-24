@@ -3,7 +3,7 @@
 # An RD1 card or RG1.8 beside a part means that no card calls it: that card rewrites its folder and leaves the part out.
 
 # Code that only tests use, by folder. A fake beside its door is known by its name.
-test-tools: [internal/checks/boundary, internal/checks/datalang, internal/checks/deps, internal/msg/kit, internal/testkit, tests]
+test-tools: [internal/checks/boundary, internal/checks/datalang, internal/checks/deps, internal/msg/contract/examples, internal/msg/kit, internal/testkit, tests]
 
 # A package (internal/items) or a function (internal/vc.Commit), with all that only it reaches.
 waiting:
