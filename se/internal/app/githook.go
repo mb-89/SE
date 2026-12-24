@@ -30,8 +30,14 @@ func setHooks(x sio.IO, chat string) string {
 		return ""
 	}
 	branch := releaseBranch(x, schema(), chat)
-	moved := state.AdoptHooks(x, branch)
-	return strings.Trim(moved+"\n"+state.SetHooks(x, branch), "\n")
+	missing := state.SetHooks(x, branch)
+	if missing == "" {
+		return ""
+	}
+	if moved := state.AdoptHooks(x, branch); moved != "" {
+		return strings.Trim(moved+"\n"+state.SetHooks(x, branch), "\n")
+	}
+	return missing
 }
 
 // IsGitHook says whether args are the call of a hook of Git: se hook <name> <act>.

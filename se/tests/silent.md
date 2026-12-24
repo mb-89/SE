@@ -14,7 +14,6 @@ Each of these must say one day that something was not checked.
 | `checks/findings.go Critical: critical` | no critical finding is open | se state shows none. se push and se release read the same set with its error, and stop. |
 | `checks/ripple.go looksFrom: x.Files.Read` | SE never looked here | The looks begin anew at this commit, and an old open look is gone. The file is of this machine alone. |
 | `checks/suspect.go ExitsRed: Get` | tests.exit is off | A job reads exit 0 where the project wants another one. A failed test gives 1 in any case. |
-| `sentinel/acts.go unhooked: at.VCS.Branch` | the work is on no default branch | A commit, or a push of HEAD, passes with no word while Git does not say the branch. In a repository with hooks of its own only. The hook of Git judges it in every other one. |
 | `sentinel/verdict.go breaks: e.switches` | no rule of a text is at block | The edit goes on while the settings do not read. The finding after the edit tells the break. |
 | `land/tree.go lock: door.TryLock` | no other push runs | Some disks know no lock, and a push must work there. The answer could say that nothing was locked. |
 | `land/tree.go lock: x.Files.Head` | no other push runs | Some disks know no lock, and a push must work there. The answer could say that nothing was locked. |
