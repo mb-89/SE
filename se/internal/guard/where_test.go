@@ -2,6 +2,7 @@ package guard_test
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -84,5 +85,23 @@ func TestWhereACallWorksOnWindows(t *testing.T) {
 	}
 	if got := guard.Where(&msg.Action{Tool: "bash", Args: []string{"cd /c/w && git push"}, Cwd: "/w"}, nil); !slices.Equal(got, []string{"/c/w"}) {
 		t.Errorf("on Linux: %q", got)
+	}
+}
+
+// The cost before a call has a bound: a line that works in very many places is refused, and no place is looked at. A place counts
+// once, and those below the folder of the call do not count.
+func TestALineWithTooManyPlacesIsRefused(t *testing.T) {
+	many := func(n int, one string) string {
+		var b strings.Builder
+		for i := range n {
+			b.WriteString(strings.ReplaceAll(one, "#", strconv.Itoa(i)))
+		}
+		return b.String()
+	}
+	for line, want := range map[string]bool{many(900, "git -C /x# status;"): true, many(300, "git -C /x status;"): false, "rm" + many(300, " a#"): false, "rm" + many(60, " /tmp/a#"): false} {
+		a := &msg.Action{Tool: "bash", Args: []string{line}, Cwd: "/w"}
+		if got := guard.Crowded(a, guard.Where(a, nil)); got != want {
+			t.Errorf("%.40s: too many places %v; want %v", line, got, want)
+		}
 	}
 }

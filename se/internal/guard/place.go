@@ -2,8 +2,10 @@ package guard
 
 import (
 	"cmp"
+	"fmt"
 	"path"
 	"slices"
+	"strings"
 
 	sio "se/internal/io"
 	"se/internal/msg"
@@ -20,9 +22,19 @@ func (e *Element) read(a *msg.Action, at Place) []line.Entry {
 	if at.Files == nil {
 		return nil
 	}
+	type place struct {
+		path string
+		in   bool
+	}
+	known := map[string]place{} // a line can name one place many times
 	rel := func(t string) (string, bool) {
-		p, err := at.Files.Rel(at.Path(t))
-		return p, err == nil
+		p, ok := known[t]
+		if !ok {
+			q, err := at.Files.Rel(at.Path(t))
+			p = place{q, err == nil}
+			known[t] = p
+		}
+		return p.path, p.in
 	}
 	var rd line.Reading
 	switch l, sh := line.Of(a); {
@@ -143,8 +155,31 @@ func Calls(a *msg.Action, env map[string]string) []line.Call {
 	return cs
 }
 
-// Where gives the folders and files, absolute, that the action a works in or writes, with the environment env. The project
-// that holds one of them judges the action.
+// mostPlaces is how many folders and files outside its own folder a call may work in or write: the disk is asked about each before the
+// call, to find the repository that holds it, and on a slow disk the call would run out of its time.
+const mostPlaces = 100
+
+// Crowded says whether the places that Where gives for the action a are too many to look at. The guard refuses such a call.
+func Crowded(a *msg.Action, places []string) bool {
+	n := 0
+	for _, p := range places {
+		if !strings.HasPrefix(p+"/", strings.TrimSuffix(a.Cwd, "/")+"/") {
+			n++
+		}
+	}
+	return n > mostPlaces
+}
+
+// crowded gives the entry for an action with too many places; nil: it has not.
+func crowded(a *msg.Action, env map[string]string) *line.Entry {
+	if !Crowded(a, Where(a, env)) {
+		return nil
+	}
+	return &line.Entry{Rule: unparsed, Cause: fmt.Sprintf("the line works in more than %d places outside its folder, too many to look at before the call", mostPlaces), Remedy: plainer}
+}
+
+// Where gives the folders and files, absolute and each once, that the action a works in or writes, with the environment env. The
+// project that holds one of them judges the action.
 func Where(a *msg.Action, env map[string]string) []string {
 	var out []string
 	switch l, sh := line.Of(a); {
@@ -158,14 +193,15 @@ func Where(a *msg.Action, env map[string]string) []string {
 	for i, p := range out {
 		out[i] = x.Path(cmp.Or(p, "."))
 	}
-	return out
+	seen := map[string]bool{}
+	return slices.DeleteFunc(out, func(p string) bool { was := seen[p]; seen[p] = true; return was })
 }
 
 // Foreign judges the action a from a folder of no SE project, at the place at: the SE project that holds a file the
 // action writes guards it (#2943), so its settings stay the person's; and nothing private goes to a public host (WQ4.4). The
 // folder has no rules of its own, so any other call passes and nothing is logged (C13). A refusal here has no level: no project of the call could set one.
 func (e *Element) Foreign(a *msg.Action, at Place) *msg.Verdict {
-	if x := personAct(a, simple(a, at.Env), at); x != nil { // the flow tool and gh work from any folder, also for another repository
+	if x := cmp.Or(crowded(a, at.Env), personAct(a, simple(a, at.Env), at)); x != nil { // the flow tool and gh work from any folder, also for another repository
 		v := e.refusal(*x, at)
 		v.Override = ""
 		return v

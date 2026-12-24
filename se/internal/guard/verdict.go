@@ -271,6 +271,9 @@ func (e *Element) Check(ask msg.Message) (out []msg.Message, err error) {
 	if a.Act == After {
 		return []msg.Message{e.after(a, at)}, nil
 	}
+	if x := crowded(a, at.Env); x != nil {
+		return e.answer(a, []*msg.Verdict{e.refusal(*x, at)}, at), nil
+	}
 	runs := simple(a, at.Env)
 	act, err := reserved(a, runs, at)
 	if err != nil {

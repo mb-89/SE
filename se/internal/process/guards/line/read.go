@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 
 	"se/internal/cli"
 	sio "se/internal/io"
@@ -73,6 +74,15 @@ func Of(a *msg.Action) (Line, bool) {
 // happen, by the hooks of Git.
 func (rd Reading) Standing(g sio.VersionControl, rel string, flow func() bool) []Hit {
 	var out []Hit
+	devs := sync.OnceValue(func() []string { // asked once for all the pushes of the line
+		if d, _, err := g.DefaultBranch(); err == nil {
+			return []string{d}
+		}
+		if flow() {
+			return []string{"main", "master"}
+		}
+		return nil
+	})
 	for _, h := range rd.Hits {
 		if h.Line == "" && h.Path == "" {
 			h.Line = strings.Join(h.words, " ")
@@ -80,12 +90,7 @@ func (rd Reading) Standing(g sio.VersionControl, rel string, flow func() bool) [
 		if h.target != "" {
 			defs, what := []string{rel}, "the release branch"
 			if h.target == devBranch {
-				defs, what = nil, "the default branch"
-				if d, _, err := g.DefaultBranch(); err == nil {
-					defs = []string{d}
-				} else if flow() {
-					defs = []string{"main", "master"}
-				}
+				defs, what = devs(), "the default branch"
 			}
 			i := slices.IndexFunc(defs, func(d string) bool { return slices.ContainsFunc(h.words, func(w string) bool { return pushes(w, d) }) })
 			if i < 0 {

@@ -370,6 +370,10 @@ func (b Bridge) places(ev sio.Event, env map[string]string, p Place) []Place {
 	if !ok {
 		return []Place{p}
 	}
+	where := guard.Where(a, env)
+	if guard.Crowded(a, where) { // no look at any: the guard refuses it
+		return []Place{p}
+	}
 	var out []Place
 	var tops []string
 	own := false
@@ -379,7 +383,7 @@ func (b Bridge) places(ev sio.Event, env map[string]string, p Place) []Place {
 			b.Above.Take(ev.Chat, last)
 		}
 	}()
-	for _, abs := range guard.Where(a, env) {
+	for _, abs := range where {
 		if p.Top != "" && strings.HasPrefix(abs+"/", p.Top+"/") && p.project() { // no look at the disk
 			own, last = true, p.Top
 			continue

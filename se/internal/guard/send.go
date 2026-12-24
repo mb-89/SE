@@ -178,8 +178,8 @@ func cmpDot(dir string) string {
 	return dir
 }
 
-// mostFolders is from how many folders one call may send: git is asked about each, and the call waits.
-const mostFolders = 10
+// mostFolders is from how many folders one call may send: git starts three times for each, and the call waits.
+const mostFolders = 3
 
 // mostPushes is how many pushes that differ one call may have: git is asked about each too.
 const mostPushes = 40
