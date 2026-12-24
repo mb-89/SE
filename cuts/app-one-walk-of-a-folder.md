@@ -13,4 +13,4 @@ Both did so before, and the caller now says which of the two it wants (`skip`).
   A folder that is not there has no files, as before.
 - **How it comes back:** `source` in `se/internal/tools/launch.go` and `below` in `se/internal/install/harness.go`, at 8fad1a13.
 
-The walk stands in `se/internal/io/files/owns` and not in the setup, for the setup and the launcher are of two modules. So 27 of the lines that left the two folders stand there.
+The walk stands in `se/internal/io/files/owns` and not in the setup, for the setup and the launcher are of two modules. So 34 of the lines that left the two folders stand there.

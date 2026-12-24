@@ -11,5 +11,5 @@ The door says itself that a missing file is no error, so these checks are gone.
 - **The order is the one of before:** the file of the release, `se-hub`, `se`, `se-hook`, then the rest. While the hub cannot be removed, the other programs stay.
 - **What is lost:** nothing. The files of SE's release go also where the lockfile does not name them, as before.
 - **A door that fails.** A file that cannot be removed stopped the setup, and the lockfile on the disk stayed. Both still hold.
-- **New:** a lockfile with the word null for its files is one with no files. Before, an install, a repair of it or an upgrade ended with a crash.
+- **New:** a lockfile with the word null for its files is one with no files. Before, an install over it ended with a crash.
 - **How it comes back:** `drop` and `dropTools` in `se/internal/install/install.go` at 8fad1a13.
