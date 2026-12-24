@@ -108,11 +108,8 @@ func InShell(x sio.IO, command string) (r sio.Result, why string) {
 
 // covered says whether the run o of every test did what the command does: a bare call of a runner of SE, and all passed.
 func covered(command string, o Outcome) bool {
-	bare := []string{"go test ./..."}
-	for _, c := range []string{"pytest", "python -m pytest", "python3 -m pytest"} {
-		bare = append(bare, c, c+" -q")
-	}
-	return slices.Contains(bare, command) && o.Passed > 0 && o.Failed == 0 && len(o.OverTime) == 0 && o.silent() == ""
+	bare := command == "go test ./..." || slices.Contains([]string{"pytest", "python -m pytest", "python3 -m pytest"}, strings.TrimSuffix(command, " -q"))
+	return bare && o.Passed > 0 && o.Failed == 0 && len(o.OverTime) == 0 && o.silent() == ""
 }
 
 // everyTest runs the test command after a run of every test, so that the push of the same code need not run it again. Its pass

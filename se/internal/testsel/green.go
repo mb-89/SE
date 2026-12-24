@@ -311,7 +311,7 @@ func goUses(x sio.IO, listed []listing, files []string) ([]Use, error) {
 		return nil, nil
 	}
 	if len(listed) == 0 {
-		mods, err := goModules(x, nil)
+		mods, err := GoModules(x, nil)
 		if err != nil {
 			return nil, err
 		}

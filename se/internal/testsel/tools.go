@@ -28,7 +28,7 @@ func pyTests(x sio.IO, s selection) (Outcome, error) {
 		return Outcome{}, nil
 	}
 	r, err := x.Programs.Run("pytest", slices.Concat(args, s.flags, names), "")
-	if err := pytestStopped(r, err); err != nil {
+	if err := PytestStopped(r, err); err != nil {
 		return Outcome{}, err
 	}
 	out := pytestRan(r.Stdout)
@@ -38,8 +38,8 @@ func pyTests(x sio.IO, s selection) (Outcome, error) {
 	return out, unnamed("pytest", r.Exit, r.Stdout+"\n"+r.Stderr, out)
 }
 
-// pytestStopped gives why pytest ran no test: err, a missing plugin, or a stop of its own; nil for a run.
-func pytestStopped(r sio.Result, err error) error {
+// PytestStopped gives why pytest ran no test: err, a missing plugin, or a stop of its own; nil for a run.
+func PytestStopped(r sio.Result, err error) error {
 	switch {
 	case err != nil:
 		return err
@@ -115,14 +115,14 @@ func jestTests(x sio.IO, s selection) (Outcome, error) {
 	}
 	if !s.proves() { // some flags print beside the answer in JSON, so SE reads the exit alone
 		args = slices.DeleteFunc(args, func(a string) bool { return a == "--json" })
-		r, err := runJest(x, slices.Concat(args, s.flags)...)
+		r, err := RunJest(x, slices.Concat(args, s.flags)...)
 		out := Outcome{Printed: r.Stdout + r.Stderr}
 		if err == nil {
 			out.Total, out.Tests = 1, []Result{{ID: "jest", Result: map[bool]string{true: "pass", false: "fail"}[r.Exit == 0]}}
 		}
 		return out, err
 	}
-	r, err := runJest(x, args...)
+	r, err := RunJest(x, args...)
 	if err != nil {
 		return Outcome{}, err
 	}
@@ -174,9 +174,9 @@ func jestTests(x sio.IO, s selection) (Outcome, error) {
 // ownJest is the jest of the project, as npm installs it.
 const ownJest = "node_modules/jest/bin/jest.js"
 
-// runJest runs the jest of the project through node: npm puts it on no PATH, and what it puts there on Windows is a batch
+// RunJest runs the jest of the project through node: npm puts it on no PATH, and what it puts there on Windows is a batch
 // file, which SE does not run. A project with none, or a machine with no node, takes the jest of the PATH.
-func runJest(x sio.IO, args ...string) (sio.Result, error) {
+func RunJest(x sio.IO, args ...string) (sio.Result, error) {
 	if _, err := x.Files.Read(ownJest); err == nil {
 		if r, err := x.Programs.Run("node", append([]string{ownJest}, args...), ""); !errors.Is(err, sio.ErrNotInstalled) {
 			return r, err
@@ -234,34 +234,4 @@ func askedFor(a Ask, lang string) ([]string, bool) {
 		}
 	}
 	return out, len(out) > 0
-}
-
-// Starts says why the test tool of the language does not start in the project with the files tree; nil when it does. No test runs.
-func Starts(x sio.IO, lang string, tree []string) error {
-	switch lang {
-	case "go":
-		mods, err := goModules(x, tree)
-		for _, m := range mods {
-			if err == nil {
-				r, no := x.Programs.Run("go", inModule(m, goListArgs()), "")
-				err = ended(r, no, "go list")
-			}
-		}
-		return err
-	case "python": // with --version twice pytest reads every option, starts no test and tells its plugins
-		return pytestStopped(x.Programs.Run("pytest", []string{"--testmon", "--version", "--version"}, ""))
-	case "javascript":
-		r, err := runJest(x, "--version")
-		return ended(r, err, "jest")
-	}
-	return nil
-}
-
-// ended is nil for a run that ended with 0, else its error or the first line it printed as an error of what.
-func ended(r sio.Result, err error, what string) error {
-	if err != nil || r.Exit == 0 {
-		return err
-	}
-	line, _, _ := strings.Cut(strings.TrimSpace(r.Stderr), "\n")
-	return fmt.Errorf("%s: %s", what, line)
 }

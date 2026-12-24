@@ -3,6 +3,7 @@
 package byhand
 
 import (
+	"fmt"
 	"strings"
 
 	"se/internal/api"
@@ -44,7 +45,7 @@ func ByHand(x sio.IO, match string) string {
 	why := "the project has no " + lang + " test that se test sees"
 	tree, err := checks.Tree(x.VCS)
 	if err == nil && testsel.HasTestFile(x, tree, lang) {
-		if err = testsel.Starts(x, lang, tree); err == nil {
+		if err = starts(x, lang, tree); err == nil {
 			return ""
 		}
 	}
@@ -55,4 +56,32 @@ func ByHand(x sio.IO, match string) string {
 		return ""
 	}
 	return "se test cannot run the " + lang + " tests here (" + why + ")"
+}
+
+// starts says why the test tool of the language does not start in the project with the files tree; nil when it does. No test runs.
+func starts(x sio.IO, lang string, tree []string) error {
+	switch lang {
+	case "go":
+		mods, err := testsel.GoModules(x, tree)
+		for _, m := range mods {
+			if err == nil {
+				r, no := testsel.GoList(x, m)
+				err = ended(r, no, "go list")
+			}
+		}
+		return err
+	case "python": // with --version twice pytest reads every option, starts no test and tells its plugins
+		return testsel.PytestStopped(x.Programs.Run("pytest", []string{"--testmon", "--version", "--version"}, ""))
+	}
+	r, err := testsel.RunJest(x, "--version")
+	return ended(r, err, "jest")
+}
+
+// ended is nil for a run that ended with 0, else its error or the first line it printed as an error of what.
+func ended(r sio.Result, err error, what string) error {
+	if err != nil || r.Exit == 0 {
+		return err
+	}
+	line, _, _ := strings.Cut(strings.TrimSpace(r.Stderr), "\n")
+	return fmt.Errorf("%s: %s", what, line)
 }

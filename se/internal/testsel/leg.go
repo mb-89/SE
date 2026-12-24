@@ -167,7 +167,7 @@ func leg(x sio.IO, paths []string, since string) cli.Answer {
 		return cli.Result("run\nGit does not know the commit " + since + ", so SE cannot say what changed")
 	}
 	modules, err := checks.Modules(x.Files) // none: the folders with a module.yaml
-	mods, gone := goModules(x, changed)
+	mods, gone := GoModules(x, changed)
 	if err != nil && !errors.Is(err, sio.ErrNotFound) || gone != nil {
 		return cli.Result("run\nSE cannot say what the leg reaches (" + cmp.Or(gone, err).Error() + ")")
 	}

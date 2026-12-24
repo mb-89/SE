@@ -53,6 +53,11 @@ func goListArgs() []string {
 		"SwigFiles,SwigCXXFiles,SysoFiles", "./..."}
 }
 
+// GoList runs go list for the module in the folder m.
+func GoList(x sio.IO, m string) (sio.Result, error) {
+	return x.Programs.Run("go", inModule(m, goListArgs()), "")
+}
+
 // goBuildArgs compile the packages and their tests, and give the error of each one that does not build.
 func goBuildArgs(pkgs []string) []string {
 	return append([]string{"list", "-e", "-export", "-test", "-json=ImportPath,ForTest,Error"}, pkgs...)
@@ -66,9 +71,9 @@ func inModule(dir string, args []string) []string {
 	return append([]string{"-C", dir}, args...)
 }
 
-// goModules gives the folders of the Go modules of the repository: each folder with a go.mod, committed or changed,
+// GoModules gives the folders of the Go modules of the repository: each folder with a go.mod, committed or changed,
 // but under vendor/ or testdata/ (Go reads no module there). None: the root, where go names the missing go.mod.
-func goModules(x sio.IO, changed []string) ([]string, error) {
+func GoModules(x sio.IO, changed []string) ([]string, error) {
 	files, err := inTree(x, changed)
 	if err != nil {
 		return nil, err
@@ -130,7 +135,7 @@ func goTests(x sio.IO, s selection) (out Outcome, err error) {
 			}
 		}()
 	}
-	mods, err := goModules(x, s.changed)
+	mods, err := GoModules(x, s.changed)
 	if err != nil {
 		return out, err
 	}
@@ -170,7 +175,7 @@ func goTests(x sio.IO, s selection) (out Outcome, err error) {
 // goReach says whether a changed file that is not Go's can touch Go tests: it lies in the folder of a Go module (an
 // embedded file, a testdata file, a C file; CK3.1 S3). The Go adapter then decides which tests it touches.
 func goReach(x sio.IO, changed []string) (bool, error) {
-	mods, err := goModules(x, changed)
+	mods, err := GoModules(x, changed)
 	if err != nil {
 		return false, err
 	}
@@ -219,7 +224,7 @@ func (e noStart) Unwrap() error { return e.error }
 // goPackages reads `go list` of the module in the folder m. Of what a package builds from it takes the packages of the project only: those of
 // go itself are most of them, and nobody asks for them.
 func goPackages(x sio.IO, m string) (l listing, err error) {
-	r, err := x.Programs.Run("go", inModule(m, goListArgs()), "")
+	r, err := GoList(x, m)
 	if err != nil {
 		return l, noStart{err}
 	}
