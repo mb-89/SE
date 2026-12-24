@@ -12,30 +12,41 @@ type Fake struct {
 	now    func() time.Time
 	issues map[string][]string // repo -> the state of each issue by number: open or closed
 	log    []string
-	fs     *forgeState // pull requests, releases and pages (VC3.2)
+	// VC3.2, by repository.
+	pulls  map[string][]*fakePull
+	tags   map[string][]string
+	rels   map[string][]*ReleaseRef
+	pages  map[string]Site
+	lastID int64 // of a release or a file
 }
 
 // NewFake gives an empty host whose writes take the time of now.
-func NewFake(now func() time.Time) *Fake { return &Fake{now: now, issues: map[string][]string{}} }
+func NewFake(now func() time.Time) *Fake {
+	return &Fake{now: now, issues: map[string][]string{}, pulls: map[string][]*fakePull{}, tags: map[string][]string{},
+		rels: map[string][]*ReleaseRef{}, pages: map[string]Site{}, lastID: 5000}
+}
+
+// lock holds the fake until the function it gives is called: defer f.lock()().
+func (f *Fake) lock() func() {
+	f.mu.Lock()
+	return f.mu.Unlock
+}
 
 // Add puts an open issue into the host, with the next number of its repository.
 func (f *Fake) Add(repo string) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
+	defer f.lock()()
 	f.issues[repo] = append(f.issues[repo], "open")
 }
 
 // State gives the state of an issue as it is now: open or closed.
 func (f *Fake) State(repo string, number int) string {
-	f.mu.Lock()
-	defer f.mu.Unlock()
+	defer f.lock()()
 	return f.issues[repo][number-1]
 }
 
 // Writes gives the log, one line per write: "<time> <op> <repo>#<n> ...".
 func (f *Fake) Writes() []string {
-	f.mu.Lock()
-	defer f.mu.Unlock()
+	defer f.lock()()
 	return append([]string(nil), f.log...)
 }
 

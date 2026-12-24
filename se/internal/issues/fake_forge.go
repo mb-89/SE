@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 )
 
 // The fake's side of VC3.2: pull requests, releases with files, and pages. The ports (OpenPull, MakeRelease, Attach,
@@ -15,28 +16,6 @@ import (
 type fakePull struct {
 	Pull
 	ref PullRef
-}
-
-type fakeRelease struct {
-	ref ReleaseRef
-}
-
-// forgeState is the fake's pull requests, tags, releases and pages, by repository.
-type forgeState struct {
-	pulls   map[string][]*fakePull
-	tags    map[string][]string
-	rels    map[string][]*fakeRelease
-	pages   map[string]Site
-	nextRel int64
-	nextAst int64
-}
-
-func (f *Fake) forge() *forgeState {
-	if f.fs == nil {
-		f.fs = &forgeState{pulls: map[string][]*fakePull{}, tags: map[string][]string{}, rels: map[string][]*fakeRelease{},
-			pages: map[string]Site{}, nextRel: 5000, nextAst: 9000}
-	}
-	return f.fs
 }
 
 // ErrPullExists is GitHub's refusal of a second open pull request for one head.
@@ -49,31 +28,47 @@ var closesLine = regexp.MustCompile(`(?m)^Closes #(\d+)\s*$`)
 
 // AddTag puts a tag on the remote, as a gate's push does.
 func (f *Fake) AddTag(repo, tag string) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	fs := f.forge()
-	if !slices.Contains(fs.tags[repo], tag) {
-		fs.tags[repo] = append(fs.tags[repo], tag)
+	defer f.lock()()
+	f.addTag(repo, tag)
+}
+
+func (f *Fake) addTag(repo, tag string) {
+	if !slices.Contains(f.tags[repo], tag) {
+		f.tags[repo] = append(f.tags[repo], tag)
 	}
 }
 
 // HasTag says whether the remote has the tag.
 func (f *Fake) HasTag(repo, tag string) bool {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	return slices.Contains(f.forge().tags[repo], tag)
+	defer f.lock()()
+	return slices.Contains(f.tags[repo], tag)
+}
+
+// pull gives the pull request with the number.
+func (f *Fake) pull(repo string, number int) (*fakePull, error) {
+	if ps := f.pulls[repo]; number >= 1 && number <= len(ps) {
+		return ps[number-1], nil
+	}
+	return nil, fmt.Errorf("%s pull request %d: %w", repo, number, ErrNotFound)
+}
+
+// open gives the open pull request of the head, nil for none.
+func (f *Fake) open(repo, head string) *fakePull {
+	i := slices.IndexFunc(f.pulls[repo], func(p *fakePull) bool { return p.Head == head && p.ref.State == "open" })
+	if i < 0 {
+		return nil
+	}
+	return f.pulls[repo][i]
 }
 
 // Merge merges the pull request, as a person does: no log line. It closes each issue that the body names with a
 // line "Closes #n" (IF6.d). A pull request that is closed already is ErrNotFound.
 func (f *Fake) Merge(repo string, number int) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	ps := f.forge().pulls[repo]
-	if number < 1 || number > len(ps) || ps[number-1].ref.State != "open" {
+	defer f.lock()()
+	p, err := f.pull(repo, number)
+	if err != nil || p.ref.State != "open" {
 		return fmt.Errorf("%s pull request %d: %w", repo, number, ErrNotFound)
 	}
-	p := ps[number-1]
 	p.ref.State, p.ref.Merged = "closed", true
 	p.ref.MergeCommit = fmt.Sprintf("%040x", 0xabc000+number)
 	for _, m := range closesLine.FindAllStringSubmatch(p.Body, -1) {
@@ -87,52 +82,43 @@ func (f *Fake) Merge(repo string, number int) error {
 
 // NewPull opens a pull request as GitHub does: no check of the body, and ErrPullExists when the head has an open one.
 func (f *Fake) NewPull(repo string, p Pull) (PullRef, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
+	defer f.lock()()
 	return f.newPull(repo, p)
 }
 
 func (f *Fake) newPull(repo string, p Pull) (PullRef, error) {
-	fs := f.forge()
-	for _, o := range fs.pulls[repo] {
-		if o.Head == p.Head && o.ref.State == "open" {
-			return PullRef{}, ErrPullExists
-		}
+	if f.open(repo, p.Head) != nil {
+		return PullRef{}, ErrPullExists
 	}
-	n := len(fs.pulls[repo]) + 1
+	n := len(f.pulls[repo]) + 1
 	f.write("pull", repo, n, p.Head)
 	ref := PullRef{Number: n, URL: fmt.Sprintf("https://github.com/%s/pull/%d", repo, n), State: "open"}
-	fs.pulls[repo] = append(fs.pulls[repo], &fakePull{Pull: p, ref: ref})
+	f.pulls[repo] = append(f.pulls[repo], &fakePull{Pull: p, ref: ref})
 	return ref, nil
 }
 
 func (f *Fake) OpenPull(repo string, p Pull) (PullRef, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	for _, o := range f.forge().pulls[repo] {
-		if o.Head == p.Head && o.ref.State == "open" {
-			return o.ref, nil
-		}
+	defer f.lock()()
+	if o := f.open(repo, p.Head); o != nil {
+		return o.ref, nil
 	}
 	p.Body = Closes(p.Body, p.Issue)
 	return f.newPull(repo, p)
 }
 
 func (f *Fake) GetPull(repo string, number int) (PullRef, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	ps := f.forge().pulls[repo]
-	if number < 1 || number > len(ps) {
-		return PullRef{}, fmt.Errorf("%s pull request %d: %w", repo, number, ErrNotFound)
+	defer f.lock()()
+	p, err := f.pull(repo, number)
+	if err != nil {
+		return PullRef{}, err
 	}
-	return ps[number-1].ref, nil
+	return p.ref, nil
 }
 
 func (f *Fake) ListPulls(repo, head string) ([]PullRef, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
+	defer f.lock()()
 	var out []PullRef
-	for _, p := range f.forge().pulls[repo] {
+	for _, p := range f.pulls[repo] {
 		if head == "" || p.Head == head {
 			out = append(out, p.ref)
 		}
@@ -140,149 +126,125 @@ func (f *Fake) ListPulls(repo, head string) ([]PullRef, error) {
 	return out, nil
 }
 
-func (f *Fake) release(repo string, id int64) *fakeRelease {
-	for _, r := range f.forge().rels[repo] {
-		if r.ref.ID == id {
-			return r
-		}
+// release gives the release that is the one asked for, nil for none.
+func (f *Fake) release(repo string, is func(*ReleaseRef) bool) *ReleaseRef {
+	if i := slices.IndexFunc(f.rels[repo], is); i >= 0 {
+		return f.rels[repo][i]
 	}
 	return nil
+}
+
+func ofID(id int64) func(*ReleaseRef) bool { return func(r *ReleaseRef) bool { return r.ID == id } }
+func ofTag(tag string) func(*ReleaseRef) bool {
+	return func(r *ReleaseRef) bool { return r.Tag == tag }
 }
 
 // NewRelease makes a release as GitHub does: it makes the tag when the remote has none, and refuses a second release
 // of one tag.
 func (f *Fake) NewRelease(repo string, r Release) (ReleaseRef, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
+	defer f.lock()()
 	return f.newRelease(repo, r)
 }
 
 func (f *Fake) newRelease(repo string, r Release) (ReleaseRef, error) {
-	fs := f.forge()
-	for _, o := range fs.rels[repo] {
-		if o.ref.Tag == r.Tag {
-			return ReleaseRef{}, fmt.Errorf("release of %s: already exists", r.Tag)
-		}
+	if f.release(repo, ofTag(r.Tag)) != nil {
+		return ReleaseRef{}, fmt.Errorf("release of %s: already exists", r.Tag)
 	}
 	f.write("release", repo, 0, r.Tag)
-	if !slices.Contains(fs.tags[repo], r.Tag) {
-		fs.tags[repo] = append(fs.tags[repo], r.Tag)
-	}
-	fs.nextRel++
-	ref := ReleaseRef{ID: fs.nextRel, Tag: r.Tag, URL: fmt.Sprintf("https://github.com/%s/releases/tag/%s", repo, r.Tag)}
-	fs.rels[repo] = append(fs.rels[repo], &fakeRelease{ref: ref})
+	f.addTag(repo, r.Tag)
+	f.lastID++
+	ref := ReleaseRef{ID: f.lastID, Tag: r.Tag, URL: fmt.Sprintf("https://github.com/%s/releases/tag/%s", repo, r.Tag)}
+	f.rels[repo] = append(f.rels[repo], &ref)
 	return ref, nil
 }
 
 // ReleaseByID gives the release with the id.
 func (f *Fake) ReleaseByID(repo string, id int64) (ReleaseRef, bool) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if r := f.release(repo, id); r != nil {
-		return r.ref, true
+	defer f.lock()()
+	if r := f.release(repo, ofID(id)); r != nil {
+		return *r, true
 	}
 	return ReleaseRef{}, false
 }
 
 // ReleaseCount gives the number of releases of the repository.
 func (f *Fake) ReleaseCount(repo string) int {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	return len(f.forge().rels[repo])
+	defer f.lock()()
+	return len(f.rels[repo])
 }
 
 func (f *Fake) MakeRelease(repo string, r Release) (ReleaseRef, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	for _, o := range f.forge().rels[repo] {
-		if o.ref.Tag == r.Tag {
-			return o.ref, nil
-		}
+	defer f.lock()()
+	if o := f.release(repo, ofTag(r.Tag)); o != nil {
+		return *o, nil
 	}
-	if !slices.Contains(f.forge().tags[repo], r.Tag) {
+	if !slices.Contains(f.tags[repo], r.Tag) {
 		return ReleaseRef{}, fmt.Errorf("release of %s in %s: %w", r.Tag, repo, ErrNoTag)
 	}
 	return f.newRelease(repo, r)
 }
 
 func (f *Fake) GetRelease(repo, tag string) (ReleaseRef, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	for _, o := range f.forge().rels[repo] {
-		if o.ref.Tag == tag {
-			return o.ref, nil
-		}
+	defer f.lock()()
+	if o := f.release(repo, ofTag(tag)); o != nil {
+		return *o, nil
 	}
 	return ReleaseRef{}, fmt.Errorf("release of %s in %s: %w", tag, repo, ErrNotFound)
 }
 
 // NewAsset puts a file on a release as GitHub does: a second file of one name is refused.
 func (f *Fake) NewAsset(repo string, id int64, name string, data []byte) (Asset, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
+	defer f.lock()()
 	return f.newAsset(repo, id, name, data)
 }
 
 func (f *Fake) newAsset(repo string, id int64, name string, data []byte) (Asset, error) {
-	r := f.release(repo, id)
+	r := f.release(repo, ofID(id))
 	if r == nil {
 		return Asset{}, fmt.Errorf("%s release %d: %w", repo, id, ErrNotFound)
 	}
-	for _, a := range r.ref.Assets {
-		if a.Name == name {
-			return Asset{}, ErrAssetExists
-		}
+	if slices.ContainsFunc(r.Assets, func(a Asset) bool { return a.Name == name }) {
+		return Asset{}, ErrAssetExists
 	}
-	f.write("asset", repo, 0, r.ref.Tag+"/"+name)
-	fs := f.forge()
-	fs.nextAst++
-	a := Asset{ID: fs.nextAst, Name: name, Size: len(data), URL: fmt.Sprintf("https://github.com/%s/releases/download/%s/%s", repo, r.ref.Tag, name)}
-	r.ref.Assets = append(r.ref.Assets, a)
+	f.write("asset", repo, 0, r.Tag+"/"+name)
+	f.lastID++
+	a := Asset{ID: f.lastID, Name: name, Size: len(data), URL: fmt.Sprintf("https://github.com/%s/releases/download/%s/%s", repo, r.Tag, name)}
+	r.Assets = append(r.Assets, a)
 	return a, nil
 }
 
 // DeleteAsset removes a file from its release.
 func (f *Fake) DeleteAsset(repo string, assetID int64) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
+	defer f.lock()()
 	return f.deleteAsset(repo, assetID)
 }
 
 func (f *Fake) deleteAsset(repo string, assetID int64) error {
-	for _, r := range f.forge().rels[repo] {
-		for i, a := range r.ref.Assets {
-			if a.ID == assetID {
-				f.write("unasset", repo, 0, r.ref.Tag+"/"+a.Name)
-				r.ref.Assets = slices.Delete(slices.Clone(r.ref.Assets), i, i+1)
-				return nil
-			}
+	for _, r := range f.rels[repo] {
+		if i := slices.IndexFunc(r.Assets, func(a Asset) bool { return a.ID == assetID }); i >= 0 {
+			f.write("unasset", repo, 0, r.Tag+"/"+r.Assets[i].Name)
+			r.Assets = slices.Delete(slices.Clone(r.Assets), i, i+1)
+			return nil
 		}
 	}
 	return fmt.Errorf("%s file %d: %w", repo, assetID, ErrNotFound)
 }
 
 func (f *Fake) Attach(repo string, id int64, name string, data []byte) (Asset, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	r := f.release(repo, id)
-	if r == nil {
-		return Asset{}, fmt.Errorf("%s release %d: %w", repo, id, ErrNotFound)
-	}
-	for _, a := range r.ref.Assets {
-		if a.Name == name {
-			if err := f.deleteAsset(repo, a.ID); err != nil {
+	defer f.lock()()
+	if r := f.release(repo, ofID(id)); r != nil {
+		if i := slices.IndexFunc(r.Assets, func(a Asset) bool { return a.Name == name }); i >= 0 {
+			if err := f.deleteAsset(repo, r.Assets[i].ID); err != nil {
 				return Asset{}, err
 			}
-			break
 		}
 	}
 	return f.newAsset(repo, id, name, data)
 }
 
 func (f *Fake) PagesSite(repo string) (Site, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	s, ok := f.forge().pages[repo]
+	defer f.lock()()
+	s, ok := f.pages[repo]
 	if !ok {
 		return Site{}, fmt.Errorf("pages of %s: %w", repo, ErrNotFound)
 	}
@@ -290,21 +252,11 @@ func (f *Fake) PagesSite(repo string) (Site, error) {
 }
 
 func (f *Fake) SetPagesSource(repo, branch, path string) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
+	defer f.lock()()
 	f.write("pages", repo, 0, branch+path)
-	owner, name, _ := cutRepo(repo)
-	f.forge().pages[repo] = Site{URL: fmt.Sprintf("https://%s.github.io/%s/", owner, name), Branch: branch, Path: path}
+	owner, name, _ := strings.Cut(repo, "/")
+	f.pages[repo] = Site{URL: fmt.Sprintf("https://%s.github.io/%s/", owner, name), Branch: branch, Path: path}
 	return nil
-}
-
-func cutRepo(repo string) (string, string, bool) {
-	for i := 0; i < len(repo); i++ {
-		if repo[i] == '/' {
-			return repo[:i], repo[i+1:], true
-		}
-	}
-	return repo, "", false
 }
 
 var (

@@ -793,11 +793,7 @@ func (r *Real) Tags() ([]sio.Tag, error) {
 		if len(f) != 3 {
 			continue
 		}
-		id := f[1]
-		if id == "" {
-			id = f[2]
-		}
-		tags = append(tags, sio.Tag{Name: f[0], ID: id})
+		tags = append(tags, sio.Tag{Name: f[0], ID: cmp.Or(f[1], f[2])})
 	}
 	return tags, nil
 }
@@ -831,8 +827,7 @@ func (r *Real) Unstage(paths []string) error {
 	if spec == nil {
 		return nil
 	}
-	_, err := r.git("", append([]string{"reset", "-q"}, spec...)...)
-	return err
+	return r.run("", append([]string{"reset", "-q"}, spec...)...)
 }
 
 func (r *Real) Unmerged() ([]string, error) {
@@ -907,26 +902,20 @@ func (r *Real) seen() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var is []string
-	add := func(name string, b []byte, err error) error {
-		if errors.Is(err, os.ErrNotExist) || err == nil && len(b) == 0 {
-			return nil
-		}
-		is = append(is, name+" "+string(b))
-		return err
-	}
-	for _, name := range []string{"shallow", "info/grafts", "reftable/tables.list"} { // the last one holds the refs, where no files do
-		b, err := r.read(filepath.Join(h.common, filepath.FromSlash(name)))
-		if err := add(name, b, err); err != nil {
-			return "", err
-		}
-	}
 	const replaced = "refs/replace/"
+	files := []string{"shallow", "info/grafts", "reftable/tables.list"} // the last one holds the refs, where no files do
 	es, _ := os.ReadDir(filepath.Join(h.common, filepath.FromSlash(replaced)))
 	for _, e := range es {
-		b, err := r.read(filepath.Join(h.common, filepath.FromSlash(replaced), e.Name()))
-		if err := add(replaced+e.Name(), b, err); err != nil {
+		files = append(files, replaced+e.Name())
+	}
+	var is []string
+	for _, name := range files {
+		b, err := r.read(filepath.Join(h.common, filepath.FromSlash(name)))
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
 			return "", err
+		}
+		if len(b) > 0 {
+			is = append(is, name+" "+string(b))
 		}
 	}
 	packed, err := r.read(filepath.Join(h.common, "packed-refs"))
@@ -942,6 +931,8 @@ func (r *Real) seen() (string, error) {
 	}
 	return fmt.Sprintf("%x", sha256.Sum256([]byte(strings.Join(is, "\x00")))), nil
 }
+
+var errNoDefault = errors.New("no default branch: no origin/HEAD, no init.defaultBranch, no main or master")
 
 // DefaultBranch: see sio.VersionControl.
 func (r *Real) DefaultBranch() (string, string, error) {
@@ -963,15 +954,16 @@ func (r *Real) DefaultBranch() (string, string, error) {
 		far, err = r.git("", "symbolic-ref", "-q", remotes+"origin/HEAD")
 		far = "ref: " + strings.TrimSpace(far)
 	}
-	branch, init := "", c.get("init.defaultbranch")
+	branch := ""
 	if b, ok := strings.CutPrefix(far, "ref: "+remotes); ok && err == nil {
 		branch = strings.TrimPrefix(strings.TrimSpace(b), "origin/")
-	} else if exists(init) {
-		branch = init
-	} else if i := slices.IndexFunc([]string{"main", "master"}, exists); i >= 0 {
-		branch = []string{"main", "master"}[i]
 	} else {
-		return "", "", errors.New("no default branch: no origin/HEAD, no init.defaultBranch, no main or master")
+		own := []string{c.get("init.defaultbranch"), "main", "master"}
+		i := slices.IndexFunc(own, exists)
+		if i < 0 {
+			return "", "", errNoDefault
+		}
+		branch = own[i]
 	}
 	remote := c.get("branch." + branch + ".remote")
 	if rs := c.remotes(); remote == "" && len(rs) == 1 {
@@ -1012,14 +1004,12 @@ func (r *Real) on(dir string) *Real { return &Real{Dir: dir, Env: r.Env, Local: 
 
 // Init: see sio.VersionControl.
 func (r *Real) Init(branch string) error {
-	_, err := r.git("", "init", "-q", "-b", branch)
-	return err
+	return r.run("", "init", "-q", "-b", branch)
 }
 
 // AddRemote: see sio.VersionControl.
 func (r *Real) AddRemote(name, url string) error {
-	_, err := r.git("", "remote", "add", name, url)
-	return err
+	return r.run("", "remote", "add", name, url)
 }
 
 // RealIdentity is the identity door (sio.Identity) on the git program. Env is added to the process environment.
@@ -1064,11 +1054,10 @@ func (r RealIdentity) Identity() (string, string, error) {
 // SetIdentity: see sio.Identity.
 func (r RealIdentity) SetIdentity(name, email string) error {
 	g := &Real{Dir: ".", Env: r.Env}
-	if _, err := g.git("", "config", "--global", "user.name", name); err != nil {
+	if err := g.run("", "config", "--global", "user.name", name); err != nil {
 		return err
 	}
-	_, err := g.git("", "config", "--global", "user.email", email)
-	return err
+	return g.run("", "config", "--global", "user.email", email)
 }
 
 // folder checks that dir names a folder below the working folder.
@@ -1200,12 +1189,8 @@ func (r *Real) FastForward(branch, id string) error {
 	case old == id: // it is there
 		return nil
 	}
-	if !r.childOf(id, old) { // the merge of a push has the old commit as a parent
-		_, err = r.git("", "merge-base", "--is-ancestor", old, id)
-	} else {
-		err = nil
-	}
-	if err != nil {
+	// The merge of a push has the old commit as a parent: that needs no start of git.
+	if !r.childOf(id, old) && r.run("", "merge-base", "--is-ancestor", old, id) != nil {
 		return fmt.Errorf("not a fast-forward: %s is not an ancestor of %s", branch, id)
 	}
 	return r.run("", "update-ref", "refs/heads/"+branch, id, old)
@@ -1272,18 +1257,13 @@ func (r *Real) RemoteTags(url string) ([]sio.Tag, error) {
 		return nil, err
 	}
 	ids := map[string]string{}
-	peeled := map[string]bool{}
 	for _, l := range gitwords.Lines(out) {
 		id, ref, ok := strings.Cut(l, "\t")
 		name, isTag := strings.CutPrefix(ref, "refs/tags/")
 		if !ok || !isTag {
 			continue
 		}
-		if n, p := strings.CutSuffix(name, "^{}"); p {
-			ids[n], peeled[n] = id, true
-		} else if !peeled[name] {
-			ids[name] = id
-		}
+		ids[strings.TrimSuffix(name, "^{}")] = id
 	}
 	return tagList(ids, []sio.Tag{}), nil
 }

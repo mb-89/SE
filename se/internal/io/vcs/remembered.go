@@ -30,14 +30,31 @@ const (
 // Keep makes each Real of the memory mem keep in the folder dir where its repository is. dir is SE's own, for this user.
 func Keep(mem *files.Memory, dir string) { mem.Beside(keptHomes, func() any { return dir }) }
 
+// keptHead says when git gave an answer, in the file that keeps it, and in which form it stands there.
+type keptHead struct {
+	Version int
+	Asked   time.Time
+}
+
+func (h *keptHead) head() *keptHead { return h }
+
+// recall reads the answer of the file into k; false for one of another form, or one that is too old.
+func recall(file string, k interface{ head() *keptHead }) bool {
+	b, err := os.ReadFile(file)
+	if err != nil || json.Unmarshal(b, k) != nil || k.head().Version != keptVersion {
+		return false
+	}
+	age := time.Since(k.head().Asked)
+	return age >= 0 && age <= keptFor
+}
+
 // keptHome is one answer of git, in a file of its own.
 type keptHome struct {
-	Version          int
+	keptHead
 	Dir              string // the folder asked for
 	Top, Git, Common string // home
 	At, Tree         keptPlace
 	Settings         map[string]string // the files of the person's settings, each as it was
-	Asked            time.Time
 }
 
 // keptPlace is a place without the open file system: the number of the folder on the disk.
@@ -100,11 +117,7 @@ func (r *Real) personal() map[string]string {
 // recalled gives the answer that is kept, when it still holds.
 func (r *Real) recalled(file string) (home, bool) {
 	var k keptHome
-	b, err := os.ReadFile(file)
-	if err != nil || json.Unmarshal(b, &k) != nil || k.Version != keptVersion || k.Dir != r.Dir {
-		return home{}, false
-	}
-	if age := time.Since(k.Asked); age < 0 || age > keptFor {
+	if !recall(file, &k) || k.Dir != r.Dir {
 		return home{}, false
 	}
 	h := home{top: k.Top, dir: k.Git, common: k.Common, at: placeOf(k.Dir), tree: placeOf(k.Top)}
@@ -113,18 +126,13 @@ func (r *Real) recalled(file string) (home, bool) {
 	if !ok || !yes || at != k.At || tree != k.Tree || !between(k.Dir, k.Top) || stamp(h.dir) == "" || stamp(h.common) == "" {
 		return home{}, false
 	}
-	for p, was := range k.Settings {
-		if stamp(p) != was {
-			return home{}, false
-		}
-	}
-	return h, len(k.Settings) > 0
+	return h, len(k.Settings) > 0 && asTheyWere(k.Settings)
 }
 
 // remember keeps the answer h of git, for an SE project only: SE keeps nothing of a folder that is not its own. A failed
 // write costs the next program its question.
 func (r *Real) remember(file string, h home) {
-	k := keptHome{Version: keptVersion, Dir: r.Dir, Top: h.top, Git: h.dir, Common: h.common, Settings: r.personal(), Asked: time.Now()}
+	k := keptHome{keptHead: keptHead{keptVersion, time.Now()}, Dir: r.Dir, Top: h.top, Git: h.dir, Common: h.common, Settings: r.personal()}
 	var ok, yes bool
 	k.At, ok = keptPlaceOf(h.at)
 	k.Tree, yes = keptPlaceOf(h.tree)
@@ -141,19 +149,14 @@ const configEnding = ".config"
 
 // keptConfig are the settings, and each file that they rest on as it was.
 type keptConfig struct {
-	Version int
-	Values  map[string][]string
-	Files   map[string]string
-	Asked   time.Time
+	keptHead
+	Values map[string][]string
+	Files  map[string]string
 }
 
 func recalledConfig(file string) (config, bool) {
 	var k keptConfig
-	b, err := os.ReadFile(file)
-	if err != nil || json.Unmarshal(b, &k) != nil || k.Version != keptVersion || len(k.Files) == 0 {
-		return config{}, false
-	}
-	if age := time.Since(k.Asked); age < 0 || age > keptFor {
+	if !recall(file, &k) || len(k.Files) == 0 {
 		return config{}, false
 	}
 	c := config{values: k.Values, files: k.Files}
@@ -169,7 +172,7 @@ func (c config) remember(file string) {
 			return
 		}
 	}
-	if b, err := json.Marshal(keptConfig{keptVersion, c.values, c.files, time.Now()}); err == nil {
+	if b, err := json.Marshal(keptConfig{keptHead{keptVersion, time.Now()}, c.values, c.files}); err == nil {
 		_ = files.WritePrivate(file, b)
 	}
 }

@@ -5,7 +5,6 @@ import (
 	"cmp"
 	"crypto/sha1"
 	"encoding/hex"
-	"errors"
 	"fmt"
 	"maps"
 	"path"
@@ -853,7 +852,7 @@ func (f *Fake) DefaultBranch() (string, string, error) {
 		}
 	}
 	if branch == "" {
-		return "", "", errors.New("no default branch: no origin/HEAD, no init.defaultBranch, no main or master")
+		return "", "", errNoDefault
 	}
 	remote := f.config["branch."+branch+".remote"]
 	if remote == "" && len(f.remotes) == 1 {

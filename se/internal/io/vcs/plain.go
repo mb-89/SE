@@ -205,13 +205,16 @@ type config struct {
 }
 
 // holds says whether each file that the settings rest on is as it was.
-func (c config) holds() bool {
-	for p, was := range c.files {
+func (c config) holds() bool { return c.files != nil && asTheyWere(c.files) }
+
+// asTheyWere says whether each of the files has the stamp that was.
+func asTheyWere(files map[string]string) bool {
+	for p, was := range files {
 		if stamp(p) != was {
 			return false
 		}
 	}
-	return c.files != nil
+	return true
 }
 
 // stamp tells one state of a file from another; "" for no file.
