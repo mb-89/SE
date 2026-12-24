@@ -10,11 +10,9 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
-	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -383,12 +381,18 @@ func (r Real) Version(env map[string]string, chat, at string) string {
 	if v, err := newest(at); err == nil {
 		return v
 	}
-	for _, d := range r.folders("") {
-		if v, err := newest(filepath.Join(d, chat+".jsonl")); err == nil && chat != "" {
-			return v
-		}
+	if v, err := newest(r.file(chat)); err == nil {
+		return v
 	}
 	return named(env)
+}
+
+// file gives the transcript of the chat in the project's folder; "" where nothing says where that is.
+func (r Real) file(chat string) string {
+	if chat == "" || r.Config == "" || r.Root == "" {
+		return ""
+	}
+	return filepath.Join(r.Config, "projects", ProjectFolder(r.Root), chat+".jsonl")
 }
 
 // tail is the part of a transcript that newest reads first, in bytes.
@@ -422,12 +426,11 @@ func newest(p string) (string, error) {
 }
 
 func (r Real) Transcript(chat string) ([]string, error) {
-	for _, d := range r.folders("") {
-		if b, err := os.ReadFile(filepath.Join(d, chat+".jsonl")); err == nil && chat != "" {
-			return lines(string(b)), nil
-		}
+	b, err := os.ReadFile(r.file(chat))
+	if err != nil {
+		return nil, ErrNoTranscript
 	}
-	return nil, ErrNoTranscript
+	return lines(string(b)), nil
 }
 
 func (r Real) Transcripts(since time.Time, at string) (map[string][]string, error) {
@@ -591,11 +594,6 @@ func (f *Fake) Make(name string, fields map[string]any) ([]byte, error) {
 		ev["hook_event_name"] = name
 	}
 	return json.Marshal(ev)
-}
-
-// Names lists the recorded events.
-func (f *Fake) Names() []string {
-	return slices.Sorted(maps.Keys(f.Recorded))
 }
 
 func (f *Fake) Answer(a sio.Answer) (int, string, string) {

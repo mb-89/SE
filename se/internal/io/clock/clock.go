@@ -32,7 +32,7 @@ func (Real) Reference() time.Duration {
 	return time.Since(start)
 }
 
-// Fake is a clock that stands still until Advance, Set or Sleep. Its reference task does no work: it moves the clock
+// Fake is a clock that stands still until Advance or Sleep. Its reference task does no work: it moves the clock
 // by the reference time (2 s unless SetReference changes it).
 type Fake struct {
 	mu    sync.Mutex
@@ -89,14 +89,6 @@ func (f *Fake) fire() {
 
 // Sleep moves the clock forward by d at once.
 func (f *Fake) Sleep(d time.Duration) { f.Advance(d) }
-
-// Set puts the clock at t (in UTC).
-func (f *Fake) Set(t time.Time) {
-	f.mu.Lock()
-	f.t = t.UTC()
-	f.fire()
-	f.mu.Unlock()
-}
 
 // SetReference sets the time the reference task takes.
 func (f *Fake) SetReference(d time.Duration) {

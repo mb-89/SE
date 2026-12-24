@@ -5,7 +5,10 @@ package watch
 
 import (
 	"errors"
+	"fmt"
+	"io/fs"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -17,10 +20,71 @@ import (
 // overflow, which reaches the reader as Lost.
 const buffer = 4096
 
-// here says whether root still leads to the folder that was was read from.
-func here(root string, was os.FileInfo) bool {
-	fi, err := os.Stat(root)
-	return err == nil && os.SameFile(fi, was)
+// tree is what the real watcher of each system has: the folder that it follows, and the channel of its changes.
+type tree struct {
+	root string
+	was  os.FileInfo // the folder at root when the watch began
+	gone atomic.Bool // it went: the system can give its number to the next folder there
+	// dirs are the folders under the root, by their path. Only run reads and changes them after Open.
+	dirs map[string]bool
+	out  chan sio.Change
+	done chan struct{}
+}
+
+// treeOf gives the tree of the folder root.
+func treeOf(root string) (*tree, error) {
+	abs, err := filepath.Abs(root)
+	if err != nil {
+		return nil, err
+	}
+	fi, err := os.Stat(abs)
+	if err != nil || !fi.IsDir() {
+		return nil, fmt.Errorf("watch: %s is not a folder", root)
+	}
+	return &tree{root: abs, was: fi, dirs: map[string]bool{}, out: make(chan sio.Change, buffer), done: make(chan struct{})}, nil
+}
+
+// Here says whether the folder is still the one that is watched.
+func (t *tree) Here() bool {
+	fi, err := os.Stat(t.root)
+	return err == nil && !t.gone.Load() && os.SameFile(fi, t.was)
+}
+
+// Changes gives the changes; the channel closes at Close.
+func (t *tree) Changes() <-chan sio.Change { return t.out }
+
+func (t *tree) send(c sio.Change) {
+	select {
+	case t.out <- c:
+	case <-t.done:
+	}
+}
+
+// walk gives folder dir and each folder in it, by its path on the disk and the one relative to the root, "" for the root itself. With
+// found, it reports each file in them: one written before its new folder was watched.
+func (t *tree) walk(dir string, folder func(abs, rel string), found bool) error {
+	return filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			if p == dir {
+				return err
+			}
+			return nil // a folder that went away while the walk ran
+		}
+		rel, err := filepath.Rel(t.root, p)
+		if rel = filepath.ToSlash(rel); err != nil || rel == "." {
+			rel = ""
+		}
+		switch {
+		case skip(rel) && d.IsDir():
+			return filepath.SkipDir
+		case skip(rel): // the .git of a linked worktree is a file: SkipDir would skip the rest of its folder
+		case d.IsDir():
+			folder(p, rel)
+		case found && rel != "":
+			t.send(sio.Change{Path: rel})
+		}
+		return nil
+	})
 }
 
 // skip tells whether a path relative to the root is not watched: .git, a folder or a file, and everything in it.
@@ -99,21 +163,15 @@ func (f *Fake) Lose(err error) {
 	f.send(sio.Change{Lost: true, Err: err})
 }
 
-// report reports p unless the real watcher would skip it.
-func (f *Fake) report(p string) {
+// Write reports a write of p, unless the real watcher would skip it.
+func (f *Fake) Write(p string) {
 	if !skip(p) {
 		f.Emit(p)
 	}
 }
 
-// Write reports a write of p.
-func (f *Fake) Write(p string) { f.report(p) }
-
 // Remove reports a remove of p.
-func (f *Fake) Remove(p string) { f.report(p) }
+func (f *Fake) Remove(p string) { f.Write(p) }
 
 // Rename reports both paths of a rename.
-func (f *Fake) Rename(from, to string) {
-	f.report(from)
-	f.report(to)
-}
+func (f *Fake) Rename(from, to string) { f.Write(from); f.Write(to) }

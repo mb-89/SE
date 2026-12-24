@@ -16,8 +16,8 @@ func Number(fi fs.FileInfo) uint64 {
 	return node
 }
 
-// Files gives the door of the folder top that reads through m.
+// Files: see files.Memory.
 func (m *Memory) Files(top string) sio.Files { return Real{Root: top, Memory: m} }
 
-// File gives the bytes of the file at the absolute path full: from the memory while the stamp of the file is the same.
+// File: see files.Memory.
 func (m *Memory) File(full string) ([]byte, error) { return m.read(full, false) }

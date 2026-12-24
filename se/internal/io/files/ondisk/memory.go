@@ -102,8 +102,7 @@ func NewMemory() *Memory {
 	return &Memory{files: map[string]Known{}, loads: map[string]*load{}, born: time.Now().UnixNano()}
 }
 
-// Beside gives what another door keeps in this process under name. make makes it the first time; nil: the answer is nil
-// then.
+// Beside: see files.Memory.
 func (m *Memory) Beside(name string, make func() any) any {
 	m.mu.Lock()
 	defer m.mu.Unlock()

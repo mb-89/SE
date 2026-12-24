@@ -16,9 +16,7 @@ type Writer struct {
 	stop  chan struct{}
 	done  chan struct{}
 	once  sync.Once
-
-	mu   sync.Mutex
-	last string
+	last  string // only start and then run touch it
 }
 
 // Start writes the minute of c on port at once, then again each time the minute turns, until Stop. An error of the
@@ -38,14 +36,11 @@ func start(c sio.Clock, port sio.HubPort, ready func(minute string)) (*Writer, e
 
 // write writes the minute of now when it differs from the last write.
 func (w *Writer) write(now time.Time) error {
-	m := Message(now)
-	minute := m.Values["minute"].(string)
-	w.mu.Lock()
-	defer w.mu.Unlock()
+	minute := Minute(now)
 	if minute == w.last {
 		return nil
 	}
-	if err := w.port.Write(Name, m); err != nil {
+	if err := w.port.Write(Name, Message(now)); err != nil {
 		return err
 	}
 	w.last = minute
@@ -60,10 +55,7 @@ func (w *Writer) run(now time.Time) {
 		next := now.Truncate(time.Minute).Add(time.Minute)
 		wake := w.c.After(next.Sub(now))
 		if w.ready != nil {
-			w.mu.Lock()
-			last := w.last
-			w.mu.Unlock()
-			w.ready(last)
+			w.ready(w.last)
 		}
 		select {
 		case <-w.stop:

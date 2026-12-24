@@ -59,12 +59,7 @@ type rpc struct {
 	ID     json.RawMessage `json:"id"`
 	Method string          `json:"method"`
 	Params struct {
-		Doc struct {
-			URI     string          `json:"uri"`
-			Lang    string          `json:"languageId"`
-			Version json.RawMessage `json:"version"`
-			Text    string          `json:"text"`
-		} `json:"textDocument"`
+		Doc     openDoc `json:"textDocument"`
 		Changes []struct {
 			Text string `json:"text"`
 		} `json:"contentChanges"`
@@ -118,10 +113,7 @@ func ForwardLSP(w LSPWorld, in io.Reader, out io.Writer) error {
 		}
 	}
 	close(f.end)
-	f.mu.Lock()
-	id := f.session
-	f.mu.Unlock()
-	if id != "" {
+	if id := f.now(); id != "" {
 		_, _ = w.Post(id, []byte(lspClose)) // it ends the post that waits too
 	}
 	both.Wait()
@@ -187,11 +179,10 @@ func (f *lspForward) take(b []byte) bool {
 	case "initialized":
 		f.ready = b
 	case "textDocument/didOpen":
-		d := openDoc{m.Params.Doc.URI, m.Params.Doc.Lang, m.Params.Doc.Version, m.Params.Doc.Text}
 		if at >= 0 {
-			f.docs[at] = d
+			f.docs[at] = m.Params.Doc
 		} else {
-			f.docs = append(f.docs, d)
+			f.docs = append(f.docs, m.Params.Doc)
 		}
 	case "textDocument/didChange":
 		if n := len(m.Params.Changes); at >= 0 && n > 0 {
@@ -237,6 +228,9 @@ func (f *lspForward) ask(id string, ms []json.RawMessage, wait bool) (out []json
 	}
 	return a.Messages, a.Known
 }
+
+// now gives the session; "" while no daemon knows one.
+func (f *lspForward) now() string { f.mu.Lock(); defer f.mu.Unlock(); return f.session }
 
 // lost notes that no daemon knows the session id any more.
 func (f *lspForward) lost(id string) {
@@ -357,9 +351,7 @@ func (f *lspForward) alone() {
 // listen keeps one post open that waits for messages to the editor, and writes them in their order.
 func (f *lspForward) listen() {
 	for {
-		f.mu.Lock()
-		id := f.session
-		f.mu.Unlock()
+		id := f.now()
 		if f.ended() {
 			return
 		}

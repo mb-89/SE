@@ -304,11 +304,14 @@ func (s *Socket) listen(a string) (net.Listener, error) {
 		if open == nil {
 			open = Listener
 		}
-		var err error
-		ln, err = open(s.File)
-		for n := 1; err != nil && n < handTries; n++ {
-			clock.Real{}.Sleep(handPause)
-			ln, err = open(s.File)
+		for n := range handTries {
+			if n > 0 {
+				clock.Real{}.Sleep(handPause)
+			}
+			var err error
+			if ln, err = open(s.File); err == nil {
+				break
+			}
 		}
 		_ = s.File.Close()
 		s.File = nil

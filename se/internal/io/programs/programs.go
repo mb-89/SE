@@ -35,7 +35,11 @@ func List() []string {
 // into the person's workspace.
 func joins(name string) bool { return slices.Contains([]string{"claude", "copilot", "sh"}, name) }
 
+// onList refuses a program that is not on list; nil: List.
 func onList(list []string, name string) error {
+	if list == nil {
+		list = List()
+	}
 	if slices.Contains(list, name) {
 		return nil
 	}
@@ -132,14 +136,7 @@ func (r Real) Run(name string, args []string, stdin string) (sio.Result, error) 
 // Interactive: see sio.Programs. The streams are the caller's: a terminal the caller hands over (os.Stdin and
 // os.Stdout) reaches the program as it is.
 func (r Real) Interactive(name string, args []string, stdin io.Reader, stdout, stderr io.Writer) (int, error) {
-	if err := onList(r.list(), name); err != nil {
-		return 0, err
-	}
-	p, err := r.look(name)
-	if err != nil {
-		return 0, missing(name)
-	}
-	c, err := r.command(name, p, args, nil, joins(name))
+	c, err := r.listed(name, args, nil)
 	if err != nil {
 		return 0, err
 	}
@@ -248,7 +245,7 @@ const NoRoute = "http://127.0.0.1:9"
 // NoRoute and cgo off (C9). Programs that open sockets without a proxy are not cut off: the sandbox is the sentinel.
 func (r Real) Sealed(name string, args []string, stdin string) (sio.Result, error) {
 	p, err := r.look(name)
-	if err != nil || onList(r.list(), name) != nil {
+	if err != nil || onList(r.List, name) != nil {
 		return r.Run(name, args, stdin) // the same refusal or missing program as Run
 	}
 	dir, err := os.MkdirTemp("", "se-sealed-")
@@ -328,23 +325,21 @@ func (r Real) command(name, path string, args []string, env []string, joins bool
 	return c, nil
 }
 
-func (r Real) list() []string {
-	if r.List == nil {
-		return List()
+// listed gives the command of the program name of the list.
+func (r Real) listed(name string, args, env []string) (*exec.Cmd, error) {
+	if err := onList(r.List, name); err != nil {
+		return nil, err
 	}
-	return r.List
+	p, err := r.look(name)
+	if err != nil {
+		return nil, missing(name)
+	}
+	return r.command(name, p, args, env, joins(name))
 }
 
 // run runs the program; env, if set, is its whole environment.
 func (r Real) run(name string, args []string, stdin string, env []string) (sio.Result, error) {
-	if err := onList(r.list(), name); err != nil {
-		return sio.Result{}, err
-	}
-	p, err := r.look(name)
-	if err != nil {
-		return sio.Result{}, missing(name)
-	}
-	c, err := r.command(name, p, args, env, joins(name))
+	c, err := r.listed(name, args, env)
 	if err != nil {
 		return sio.Result{}, err
 	}
@@ -516,11 +511,7 @@ func (f *Fake) Detach(args []string) error {
 }
 
 func (f *Fake) Run(name string, args []string, stdin string) (sio.Result, error) {
-	list := f.List
-	if list == nil {
-		list = List()
-	}
-	if err := onList(list, name); err != nil {
+	if err := onList(f.List, name); err != nil {
 		return sio.Result{}, err
 	}
 	line := Line(name, args)
