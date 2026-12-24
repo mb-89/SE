@@ -10,6 +10,7 @@ package resolve
 
 import (
 	"bytes"
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -465,16 +466,12 @@ func Items(ms []*Manifest) []*msg.Item {
 	var out []*msg.Item
 	for _, m := range ms {
 		c := *m
-		c.Commands = orEmpty(c.Commands)
-		c.Parameters = orEmpty(c.Parameters)
-		c.Rules = orEmpty(c.Rules)
+		c.Commands = append([]Command{}, c.Commands...)
+		c.Parameters = append([]Parameter{}, c.Parameters...)
+		c.Rules = append([]Rule{}, c.Rules...)
 		c.Help = []Entry{}
 		for _, cmd := range m.Commands {
-			text := cmd.Help
-			if text == "" {
-				text = cmd.Purpose
-			}
-			c.Help = append(c.Help, Entry{Topic: cmd.Name, Kind: "command", Text: text})
+			c.Help = append(c.Help, Entry{Topic: cmd.Name, Kind: "command", Text: cmp.Or(cmd.Help, cmd.Purpose)})
 		}
 		for _, prm := range m.Parameters {
 			c.Help = append(c.Help, Entry{Topic: prm.Key, Kind: "parameter", Text: prm.Help})
@@ -499,13 +496,6 @@ func Items(ms []*Manifest) []*msg.Item {
 		})
 	}
 	return out
-}
-
-func orEmpty[T any](s []T) []T {
-	if s == nil {
-		return []T{}
-	}
-	return s
 }
 
 // Value reads the manifests of fsys and gives the value registry/manifests.

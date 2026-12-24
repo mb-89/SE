@@ -25,16 +25,13 @@ func Complete(p Project, names msg.Names, modules []*Manifest, key string) []str
 	if !found {
 		return nil
 	}
-	value := spec.Dir == msg.DirOut || spec.Dir == msg.DirIn
-	matches := func(n msg.Name) bool {
-		if value {
-			return n.Kind == msg.KindValue && n.Type == spec.Type
-		}
-		return n.Kind == msg.KindRequest && n.Type == spec.Type && n.Answers == spec.Answers
+	kind := msg.KindRequest
+	if spec.Dir == msg.DirOut || spec.Dir == msg.DirIn {
+		kind = msg.KindValue
 	}
 	var cands []string
 	for _, n := range slices.Sorted(maps.Keys(names)) {
-		if matches(names[n]) && (!msg.IsFamily(n) || spec.Dir == msg.DirIn) {
+		if d := names[n]; d.Kind == kind && d.Type == spec.Type && (kind == msg.KindValue || d.Answers == spec.Answers) && (!msg.IsFamily(n) || spec.Dir == msg.DirIn) {
 			cands = append(cands, n)
 		}
 	}
@@ -56,12 +53,10 @@ func Complete(p Project, names msg.Names, modules []*Manifest, key string) []str
 	}
 	var out []string
 	for _, c := range cands {
-		q := Project{Connect: maps.Clone(p.Connect)}
-		if q.Connect == nil {
-			q.Connect = map[string]string{}
-		}
-		q.Connect[key] = c
-		if _, errs := Check(q, names, modules); len(errs) == 0 {
+		connect := map[string]string{}
+		maps.Copy(connect, p.Connect)
+		connect[key] = c
+		if _, errs := Check(Project{Connect: connect}, names, modules); len(errs) == 0 {
 			out = append(out, c)
 		}
 	}

@@ -38,28 +38,14 @@ func (r row) SE(name string) (any, bool) {
 	return nil, false
 }
 
-// keyChars says whether q holds only the characters of a key and *.
-func keyChars(q string) bool {
-	return !strings.ContainsFunc(q, func(c rune) bool {
-		return !strings.ContainsRune("*.-_", c) && (c < 'a' || c > 'z') && (c < 'A' || c > 'Z') && (c < '0' || c > '9')
-	})
-}
+// keyForm is a text that holds only the characters of a key and *.
+var keyForm = regexp.MustCompile(`^[a-zA-Z0-9*._-]*$`)
 
-// like says whether the key matches the pattern, where * stands for any run of characters, dots included.
-func like(pattern, key string) bool {
-	parts := strings.Split(pattern, "*")
-	if len(parts) == 1 {
-		return pattern == key
-	}
-	key, ok := strings.CutPrefix(key, parts[0])
-	for _, p := range parts[1 : len(parts)-1] {
-		i := strings.Index(key, p)
-		if i < 0 {
-			return false
-		}
-		key = key[i+len(p):]
-	}
-	return ok && strings.HasSuffix(key, parts[len(parts)-1])
+func keyChars(q string) bool { return keyForm.MatchString(q) }
+
+// like gives the check whether a key matches the pattern, where * stands for any run of characters, dots included.
+func like(pattern string) func(key string) bool {
+	return regexp.MustCompile("(?s)^" + strings.ReplaceAll(regexp.QuoteMeta(pattern), `\*`, ".*") + "$").MatchString
 }
 
 // helpSource finds a source by the name that the help gives it, where the value has another word.
@@ -76,14 +62,15 @@ func Match(es []errid.Entry, ss []*msg.Settings, query string) ([]*msg.Settings,
 		return out, nil
 	}
 	if name, ok := strings.CutPrefix(query, "sentinel."); ok && keyChars(query) {
-		keys := map[string]bool{}
+		keys, named := map[string]bool{}, like(name)
 		for _, e := range es {
-			keys[api.LevelKey(e.ID.String())] = slices.Contains(e.Doors, "command") && (like(name, e.Name) || like(name, e.Name[strings.Index(e.Name, ".")+1:]))
+			keys[api.LevelKey(e.ID.String())] = slices.Contains(e.Doors, "command") && (named(e.Name) || named(e.Name[strings.Index(e.Name, ".")+1:]))
 		}
 		return pick(func(s *msg.Settings) bool { return keys[s.Key] }), nil
 	}
 	if keyChars(query) && strings.Contains(query, "*") {
-		return pick(func(s *msg.Settings) bool { return like(query, s.Key) }), nil
+		matches := like(query)
+		return pick(func(s *msg.Settings) bool { return matches(s.Key) }), nil
 	}
 	n, err := filter.Box(helpSource.ReplaceAllStringFunc(query, func(s string) string {
 		if strings.HasSuffix(strings.ToLower(s), "chat") {

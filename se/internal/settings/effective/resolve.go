@@ -50,15 +50,8 @@ func (p Param) compile(c *resolve.Compiler) (Param, *msg.Refusal) {
 	return p, nil
 }
 
-// Default gives the value SE uses when nobody sets the key: the * value of its schema; nil for a schema that does
-// not compile (Params refuses such a schema).
-func (p Param) Default() any {
-	p, r := p.compile(resolve.NewCompiler())
-	if r != nil {
-		return nil
-	}
-	return p.compiled.Default()
-}
+// Default gives the value SE uses when nobody sets the key: the * value of its schema. p is one that Params gave.
+func (p Param) Default() any { return p.compiled.Default() }
 
 // Override is one session (chat) setting.
 type Override struct {
@@ -72,17 +65,7 @@ type Override struct {
 // one component.<name> for each installed component that no manifest declares, and for each of own, the components that the project
 // names. The switch of those counts for the project: the setup reads it (On).
 func Params(manifests, install sio.Value, own ...string) ([]Param, error) {
-	var out []Param
-	seen := map[string]bool{}
-	schemas := resolve.NewCompiler()
-	add := func(p Param) {
-		if !seen[p.Key] {
-			p, _ = p.compile(schemas) // the schemas of the manifests compiled already; the others are fixed text
-
-			seen[p.Key] = true
-			out = append(out, p)
-		}
-	}
+	var all []Param
 	for _, m := range manifests.Messages {
 		it, err := item(manifestsName, m)
 		if err != nil {
@@ -96,19 +79,14 @@ func Params(manifests, install sio.Value, own ...string) ([]Param, error) {
 			}
 			core, _ := p["core"].(bool)
 			project, _ := p["project"].(bool)
-			if _, err := schemas.Compile(settings.Text(p["schema"])); err != nil {
-				return nil, schemaRefusal(key, err)
-			}
-			add(Param{Key: key, Schema: settings.Text(p["schema"]), Module: settings.Text(it.Fields["element"]), Core: core, Project: project})
+			all = append(all, Param{Key: key, Schema: settings.Text(p["schema"]), Module: settings.Text(it.Fields["element"]), Core: core, Project: project})
 		}
 	}
 	es, err := register(manifests)
 	if err != nil {
 		return nil, err
 	}
-	for _, p := range levelParams(es) {
-		add(p)
-	}
+	all = append(all, levelParams(es)...)
 	for _, m := range install.Messages {
 		it, err := item(installName, m)
 		if err != nil {
@@ -116,11 +94,24 @@ func Params(manifests, install sio.Value, own ...string) ([]Param, error) {
 		}
 		cs, _ := it.Fields["components"].(map[string]any)
 		for _, name := range slices.Sorted(maps.Keys(cs)) {
-			add(Param{Key: "component." + name, Schema: `*"on" | "off"`})
+			all = append(all, Param{Key: "component." + name, Schema: `*"on" | "off"`})
 		}
 	}
 	for _, name := range own {
-		add(Param{Key: "component." + name, Schema: `*"on" | "off"`, Project: true})
+		all = append(all, Param{Key: "component." + name, Schema: `*"on" | "off"`, Project: true})
+	}
+	var out []Param
+	seen := map[string]bool{}
+	schemas := resolve.NewCompiler()
+	for _, p := range all { // the first of a key counts
+		p, r := p.compile(schemas)
+		if r != nil {
+			return nil, r
+		}
+		if !seen[p.Key] {
+			seen[p.Key] = true
+			out = append(out, p)
+		}
 	}
 	return out, nil
 }
@@ -311,10 +302,6 @@ const setCommand = "se cfg set"
 // take checks a value of a layer against the parameter's schema and gives it in its type, or a refusal that names
 // what the schema allows. A rule away from its default needs a reason.
 func (p Param) take(v any, why, where string) (any, *msg.Refusal) {
-	p, r := p.compile(resolve.NewCompiler())
-	if r != nil {
-		return nil, r
-	}
 	sc := p.compiled
 	got, err := sc.Check(v)
 	if err != nil {

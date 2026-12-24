@@ -59,9 +59,10 @@ func Parse(name string, data []byte) (map[string]Entry, []*msg.Refusal) {
 				continue // the mark alone (sio.MarkOf)
 			}
 			sub, isMap := v.(map[string]any)
+			value, long := sub["value"]
 			switch {
-			case isMap && hasValue(sub):
-				e := Entry{Value: sub["value"], Why: Text(sub["why"]), By: Text(sub["by"]), Module: module}
+			case long:
+				e := Entry{Value: value, Why: Text(sub["why"]), By: Text(sub["by"]), Module: module}
 				for f := range sub {
 					if f != "value" && f != "why" && f != "by" {
 						probs = append(probs, msg.Refuse(errid.SettingsFileField,
@@ -90,8 +91,6 @@ func Parse(name string, data []byte) (map[string]Entry, []*msg.Refusal) {
 	}
 	return out, probs
 }
-
-func hasValue(m map[string]any) bool { _, ok := m["value"]; return ok }
 
 // put adds one entry; a key written twice (nested and dotted) is a problem, and the first one stays.
 func put(name string, out map[string]Entry, key string, e Entry, probs *[]*msg.Refusal) {

@@ -34,10 +34,7 @@ func (t Tool) Use() string {
 }
 
 // In says whether the tool declares the place.
-func (t Tool) In(place string) bool {
-	_, ok := t.Places[place]
-	return ok
-}
+func (t Tool) In(place string) bool { _, ok := t.Places[place]; return ok }
 
 // Registry holds every tool of the manifests once, sorted by name. RG1.2 generates the commands and RG1.3 the MCP
 // tools from it.

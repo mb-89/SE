@@ -41,12 +41,6 @@ func Owns(ms []*Manifest) (Table, []*msg.Refusal) {
 	t := Table{Owners: map[string]string{}, Formats: map[string]string{}, Items: map[string]string{}, Remedy: map[string]string{},
 		Doors: map[string][]string{}, Agents: map[string]string{}, NoDoor: map[string]string{}, Git: map[string]string{}}
 	var errs []*msg.Refusal
-	twice := func(p, a, b string) {
-		errs = append(errs, msg.Refuse(errid.ResolveOwnsTwo,
-			fmt.Sprintf("%s is owned by %s and by %s", p, a, b),
-			"each path has one owner",
-			"remove the path from the owns: of one of the two modules"))
-	}
 	for _, m := range ms {
 		for _, o := range m.Owns {
 			table := t.Owners
@@ -54,7 +48,8 @@ func Owns(ms []*Manifest) (Table, []*msg.Refusal) {
 				table = t.Items
 			}
 			if prev, ok := table[o.Path]; ok {
-				twice(o.Path, prev, m.Element)
+				errs = append(errs, msg.Refuse(errid.ResolveOwnsTwo, fmt.Sprintf("%s is owned by %s and by %s", o.Path, prev, m.Element),
+					"each path has one owner", "remove the path from the owns: of one of the two modules"))
 				continue
 			}
 			table[o.Path] = m.Element
@@ -72,6 +67,9 @@ func Owns(ms []*Manifest) (Table, []*msg.Refusal) {
 		for _, a := range m.Agents {
 			t.Agents[path.Base(a)] = path.Join(path.Dir(strings.TrimPrefix(m.Path(), "se/")), a)
 		}
+		for _, name := range m.Apart {
+			t.Apart = append(t.Apart, Apart{name, m.Element})
+		}
 		if m.Door != nil {
 			t.Doors[m.Element] = slices.Clone(m.Door.Leads)
 			for f, why := range m.Door.Git {
@@ -86,11 +84,6 @@ func Owns(ms []*Manifest) (Table, []*msg.Refusal) {
 	}
 	slices.Sort(t.Local)
 	t.Parts = partsInOrder(ms)
-	for _, m := range ms {
-		for _, name := range m.Apart {
-			t.Apart = append(t.Apart, Apart{name, m.Element})
-		}
-	}
 	return t, errs
 }
 
