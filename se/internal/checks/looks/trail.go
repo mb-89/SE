@@ -49,7 +49,7 @@ type Ground struct {
 }
 
 // newTrail gives a trail on x.
-func newTrail(x sio.IO) *Trail { return TrailOn(x, &Ground{}) }
+func NewTrail(x sio.IO) *Trail { return TrailOn(x, &Ground{}) }
 
 func TrailOn(x sio.IO, g *Ground) *Trail {
 	x.Files = sio.Still(x.Files) // each rule on each file asks for the same documents

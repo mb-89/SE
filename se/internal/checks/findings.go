@@ -171,25 +171,22 @@ func Findings(x sio.IO, args []string) cli.Answer {
 		return cli.Refuse(errid.CliUsage, "se findings lists the open findings; it takes no "+strings.Join(args, " "), "se findings --open")
 	}
 	o, err := finds.Open(x)
+	lacks := ""
+	if err == nil && !o.Known { // the first command after a start of the hub
+		var begun bool
+		if begun, lacks = looks.Begun(x); begun {
+			o, err = finds.Open(x)
+		}
+	}
 	if err != nil {
 		return cli.Fail(errid.ChecksFindings, "cannot read the findings ("+err.Error()+")", "run se findings --open again: se starts the hub")
-	}
-	n := unknown()
-	lacks := n.Error() + "; " + n.Remedy
-	if !o.Known { // the first command after a start of the hub
-		begun, why := looks.Begun(x)
-		if begun {
-			if o, err = finds.Open(x); err != nil {
-				return cli.Fail(errid.ChecksFindings, "cannot read the findings ("+err.Error()+")", "run se findings --open again: se starts the hub")
-			}
-		}
-		lacks = cmp.Or(why, lacks)
 	}
 	in, off := finds.Split(x, o.Findings)
 	o.Findings = in
 	head := fmt.Sprintf("%d open", len(o.Findings))
 	if !o.Known { // SE's own faults are known before any check ran
-		head = "? open: " + lacks
+		n := unknown()
+		head = "? open: " + cmp.Or(lacks, n.Error()+"; "+n.Remedy)
 	}
 	var counts []string
 	for _, s := range finds.Severities() {
@@ -202,10 +199,7 @@ func Findings(x sio.IO, args []string) cli.Answer {
 	}
 	head += leftOut(len(o.Left))
 	said := append(append([]string{head}, leftLines(o.Left)...), lines(o.Findings)...)
-	for _, f := range off {
-		said = append(said, f.Line())
-	}
-	return cli.Result(strings.Join(said, "\n"))
+	return cli.Result(strings.Join(append(said, off...), "\n"))
 }
 
 // leftLines gives one line per rule that the check of the whole tree left out.

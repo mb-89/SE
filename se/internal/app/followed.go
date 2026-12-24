@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strings"
 
-	"se/internal/checks/looks"
+	"se/internal/checks/itemlist"
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
@@ -61,7 +61,7 @@ func unneeded(x sio.IO) ([]state.Item, error) {
 	if err != nil || len(ids) == 0 {
 		return nil, err
 	}
-	all, err := looks.Items(x)
+	all, err := itemlist.Items(x)
 	return slices.DeleteFunc(all, func(it state.Item) bool { return !slices.Contains(ids, it.ID) }), err
 }
 

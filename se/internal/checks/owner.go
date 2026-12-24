@@ -668,18 +668,15 @@ func (o *Owner) answer(ask msg.Message) ([]msg.Message, error) {
 		return nil, msg.Refuse(errid.MsgType, looks.RunName+" got a "+msg.NameOf(ask), "a request with paths",
 			"send a request message")
 	}
-	all, _ := r.Args["all"].(bool)
-	trace, _ := r.Args["trace"].(bool)
-	open, _ := r.Args["looks"].(bool)
-	more, _ := r.Args["more"].(bool)
-	var ps []string
-	list, _ := r.Args["paths"].([]any)
-	for _, v := range list {
-		if p, _ := v.(string); p != "" {
-			ps = append(ps, p)
-		}
+	var is struct {
+		Paths                         []string
+		All, Trace, Looks, More, Kept bool
 	}
-	if kept, _ := r.Args["kept"].(bool); kept { // the run waits for no check
+	args, _ := json.Marshal(r.Args)
+	_ = json.Unmarshal(args, &is) // what does not read asks for nothing, and the ask is refused below
+	all, trace, open := is.All, is.Trace, is.Looks
+	ps := slices.DeleteFunc(is.Paths, func(p string) bool { return p == "" })
+	if is.Kept { // the run waits for no check
 		o.besides.Lock()
 		o.theirs = append(o.theirs, ps...)
 		o.besides.Unlock()
@@ -706,7 +703,7 @@ func (o *Owner) answer(ask msg.Message) ([]msg.Message, error) {
 		defer func() { o.x.Files = fs }()
 	}
 	o.after()
-	if !more || o.mark == "" { // what changed before the ask counts; for one that goes on, what changed before its first ask
+	if !is.More || o.mark == "" { // what changed before the ask counts; for one that goes on, what changed before its first ask
 		if err := o.pull(); err != nil {
 			return nil, err
 		}

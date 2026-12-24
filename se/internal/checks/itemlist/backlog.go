@@ -1,9 +1,10 @@
-package looks
+package itemlist
 
 import (
 	"errors"
 	"strings"
 
+	"se/internal/checks/looks"
 	"se/internal/checks/trace"
 	sio "se/internal/io"
 	"se/internal/items"
@@ -42,7 +43,7 @@ func BacklogMoves(x sio.IO, from, work string) ([]string, error) {
 			out = append(out, id+" has another reason")
 		default:
 			if g == nil {
-				t := newTrail(x)
+				t := looks.NewTrail(x)
 				if g = t.Graph(); t.Broken != nil {
 					return nil, t.Broken
 				}

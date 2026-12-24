@@ -65,7 +65,7 @@ func Looks(x sio.IO) ([]Look, error) {
 
 // looksIn is Looks with the trace that they are in.
 func looksIn(x sio.IO) (*trace.Graph, []Look, error) {
-	t := newTrail(x)
+	t := NewTrail(x)
 	if !t.IsSE() {
 		return nil, nil, nil
 	}
@@ -500,7 +500,7 @@ func Trace(x sio.IO, args []string) cli.Answer {
 	if len(args) != 1 {
 		return cli.Refuse(errid.CliUsage, "name one item, code file or test", "se trace <id>")
 	}
-	t := newTrail(x)
+	t := NewTrail(x)
 	g := t.Graph()
 	if t.Broken != nil {
 		return cli.Fail(errid.ChecksTraceUnread, "cannot read the trace ("+t.Broken.Error()+")", "se trace "+args[0])
@@ -794,11 +794,9 @@ func openLine(all []Look) string {
 func lookFindings(now, was []Look) []finds.Finding {
 	var out []finds.Finding
 	for _, l := range was {
-		if !slices.ContainsFunc(out, func(f finds.Finding) bool { return f.Path == l.At.Path }) {
-			out = append(out, api.Closed(finds.LookRule, l.At.Path))
-		}
+		out = append(out, api.Closed(finds.LookRule, l.At.Path))
 	}
-	return append(out, LookFound(now)...)
+	return append(say.Once(out...), LookFound(now)...)
 }
 
 // lookFound gives the finding of each look.

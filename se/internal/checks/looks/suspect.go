@@ -81,7 +81,7 @@ func Verdicts(g *trace.Graph, open []Look) (out []ReqVerdict, tests [][]trace.No
 // Serving gives what a run of the tests sees, for its kept results: the hash of each test that serves a requirement, and the IDs of
 // these requirements. Nil maps: no test names one.
 func Serving(x sio.IO) (tests map[string]string, serves map[string][]string, err error) {
-	t := newTrail(x)
+	t := NewTrail(x)
 	g := t.Graph()
 	if t.Broken != nil {
 		return nil, nil, t.Broken
@@ -104,7 +104,7 @@ func Serving(x sio.IO) (tests map[string]string, serves map[string][]string, err
 // Requirements gives what each requirement of the project stands at, and the ids that a test names and no requirement
 // has. The results are the ones that hold for the files as they are now (E7.holds).
 func Requirements(x sio.IO) ([]ReqVerdict, []Look, []string, error) {
-	t := newTrail(x)
+	t := NewTrail(x)
 	g := t.Graph()
 	if t.Broken != nil {
 		return nil, nil, nil, t.Broken
@@ -260,7 +260,7 @@ func TraceCheck(x sio.IO, args []string) cli.Answer {
 		}
 		names = append(names, strings.TrimSuffix(a, ","))
 	}
-	t := newTrail(x)
+	t := NewTrail(x)
 	g := t.Graph()
 	if t.Broken != nil {
 		return cli.Fail(errid.ChecksTraceUnread, "cannot check the requirements ("+t.Broken.Error()+")", "se check --trace")
@@ -283,7 +283,7 @@ func TraceCheck(x sio.IO, args []string) cli.Answer {
 	free := trace.UnneededLines(trace.Leftovers(g))
 	if len(all) == 0 && len(open) == 0 && len(free) == 0 {
 		place := "docs/requirements.md"
-		if at := newTrail(x).Needs(); len(at) > 0 {
+		if at := NewTrail(x).Needs(); len(at) > 0 {
 			place = strings.Join(at, ", ")
 		}
 		return cli.Result("no requirement found: SE reads the lines, table rows and headings with an ID on the Markdown pages of " +

@@ -169,21 +169,18 @@ func (t *checkRun) same(rule, id string) []string {
 		return ps
 	}
 	ps = slices.Clone(ps)
-	old := func(p string) bool {
+	old := func(p string) int { // the first ones held it
 		b, err := was.X.Files.Read(p)
 		if err != nil && !errors.Is(err, sio.ErrNotFound) {
 			t.Miss(rule, err)
 		}
-		return err == nil && vc.NormalID(vc.ItemID(b)) == vc.NormalID(id)
+		if err == nil && vc.NormalID(vc.ItemID(b)) == vc.NormalID(id) {
+			return 0
+		}
+		return 1
 	}
 	slices.SortStableFunc(ps, func(a, b string) int {
-		switch x, y := old(a), old(b); {
-		case x && !y:
-			return -1
-		case y && !x:
-			return 1
-		}
-		return 0
+		return old(a) - old(b)
 	})
 	return ps
 }

@@ -459,6 +459,25 @@ func (t *checkRun) check(chat, p string, tree bool) (res Result, err error) {
 	return res, nil
 }
 
+// Breaks gives the look of one run at a text before it is written: the breaks of those of the rules that can look then (rule.before). It
+// keeps nothing.
+func Breaks(x sio.IO) func(p string, b []byte, rules []string) []finds.Finding {
+	t := newRun(x)
+	return func(p string, b []byte, rules []string) (out []finds.Finding) {
+		for _, r := range fileRules(t.formats) {
+			if !r.before() || !slices.ContainsFunc(r.ids(), func(id string) bool { return slices.Contains(rules, id) }) || !r.reads(p) {
+				continue
+			}
+			for _, f := range r.find(t.X, t, p, b) {
+				if f.Rule = cmp.Or(f.Rule, r.id); slices.Contains(rules, f.Rule) {
+					out = append(out, f)
+				}
+			}
+		}
+		return out
+	}
+}
+
 // isProse: the person's Markdown files are prose (F32); a Markdown file an element owns, and test data, is not.
 func isProse(x sio.IO, p string) bool {
 	return path.Ext(p) == ".md" && x.Files.Owner(p) == "" && !items.Planted(p)

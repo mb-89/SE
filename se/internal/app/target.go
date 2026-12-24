@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	"se/internal/checks"
-	"se/internal/checks/looks"
+	"se/internal/checks/itemlist"
 	"se/internal/checks/worktree"
 	"se/internal/cli"
 	"se/internal/errid"
@@ -128,7 +128,7 @@ func brief(x sio.IO, s state.Step, early bool) (string, error) {
 	if err != nil {
 		return "", nil
 	}
-	clipped, cut, err := looks.Clipped(x)
+	clipped, cut, err := itemlist.Clipped(x)
 	if err != nil {
 		return "", err
 	}

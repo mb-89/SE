@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	"se/internal/checks/looks"
+	"se/internal/checks/itemlist"
 	"se/internal/checks/trace"
 	"se/internal/state"
 )
@@ -20,7 +20,7 @@ func TestItems(t *testing.T) {
 		"tests/a.py":  "# serves: F11\ndef test_a():\n    pass\n",
 		"ch3/note.md": "# no front matter\n",
 	})
-	got, err := looks.Items(x)
+	got, err := itemlist.Items(x)
 	if err != nil {
 		t.Fatal(err)
 	}

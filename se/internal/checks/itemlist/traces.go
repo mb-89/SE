@@ -1,9 +1,10 @@
-package looks
+package itemlist
 
 import (
 	"errors"
 	"strings"
 
+	"se/internal/checks/looks"
 	sio "se/internal/io"
 	"se/internal/items"
 	"se/internal/state"
@@ -13,7 +14,7 @@ import (
 // Items gives the nodes of the trace, each with what it rests on (C30). A decision
 // has the gate that its front matter names.
 func Items(x sio.IO) ([]state.Item, error) {
-	t := newTrail(x)
+	t := looks.NewTrail(x)
 	g := t.Graph()
 	if t.Broken != nil {
 		return nil, t.Broken
@@ -47,7 +48,7 @@ func Items(x sio.IO) ([]state.Item, error) {
 // Clipped gives the IDs of what is in the backlog, and of what hangs on it alone, as trace/current names them; and cut, which
 // gives a file without them (items.Without).
 func Clipped(x sio.IO) (ids []string, cut func(p string, b []byte) (out []byte, keep bool), err error) {
-	t := newTrail(x)
+	t := looks.NewTrail(x)
 	g := t.Graph()
 	if t.Broken != nil {
 		return nil, nil, t.Broken

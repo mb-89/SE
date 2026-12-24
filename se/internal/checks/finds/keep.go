@@ -208,31 +208,26 @@ func merge(in state.Layers, fs []Finding) func([]msg.Finding) ([]msg.Finding, er
 // nothing when none is open.
 func Resolve(x sio.IO, rule, p string) error { return Apply(x, []Finding{api.Closed(rule, p)}) }
 
-// Off is an open finding of a rule that a setting switched off: it counts nowhere the setting is in force.
-type Off struct {
-	Finding
-	Key            string // the setting
-	Scope, By, Why string // chat or project, with who set it and why
+// offLine shows the finding f of a rule that a setting of set switched off, with who switched it off and why: it counts nowhere the
+// setting is in force.
+func offLine(set state.Layers, f Finding) string {
+	at, key := f.Path, api.LevelKey(f.Rule)
+	if f.Line > 0 {
+		at += fmt.Sprintf(":%d", f.Line)
+	}
+	scope, by, why := set.Who(key)
+	who := "for the " + scope
+	if by != "" {
+		who += ", by the " + by
+	}
+	if why != "" {
+		who += ": " + why
+	}
+	return fmt.Sprintf("off: %s in %s (%s off %s)", f.Rule, at, key, who)
 }
 
-// Line shows the finding as off, with who switched it off and why.
-func (o Off) Line() string {
-	at := o.Path
-	if o.Finding.Line > 0 {
-		at += fmt.Sprintf(":%d", o.Finding.Line)
-	}
-	who := "for the " + o.Scope
-	if o.By != "" {
-		who += ", by the " + o.By
-	}
-	if o.Why != "" {
-		who += ": " + o.Why
-	}
-	return fmt.Sprintf("off: %s in %s (%s off %s)", o.Rule, at, o.Key, who)
-}
-
-// split gives the findings at the levels in force in the chat of the caller, and apart those of a rule that is off there.
-func Split(x sio.IO, fs []Finding) (in []Finding, off []Off) {
+// Split gives the findings at the levels in force in the chat of the caller, and apart a line for each of a rule that is off there.
+func Split(x sio.IO, fs []Finding) (in []Finding, off []string) {
 	if len(fs) == 0 {
 		return fs, nil
 	}
@@ -244,9 +239,7 @@ func Split(x sio.IO, fs []Finding) (in []Finding, off []Off) {
 			in = append(in, f)
 			continue
 		}
-		o := Off{Finding: f, Key: api.LevelKey(f.Rule)}
-		o.Scope, o.By, o.Why = set.Who(o.Key)
-		off = append(off, o)
+		off = append(off, offLine(set, f))
 	}
 	return in, off
 }
