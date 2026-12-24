@@ -4,6 +4,11 @@
 format: datalang/1
 rows:
   - {path: .mcp.json, kind: protocol, reason: the MCP servers of a project as Claude Code reads them}
+  - {path: ch4/i2/v2/model.json, kind: generated, reason: ch4/i2/v2/model.py writes it}
+  - {path: ch5/i2/pugh.out.json, kind: generated, reason: ch5/i2/note51.py writes it}
+  - {path: ch5/i2/optimal.json, kind: generated, reason: ch5/i2/facets.py writes it}
+  - {path: ch5/i2/elements/dl.json, kind: generated, reason: ch5/i2/elements/dl55.py writes it}
+  - {path: ch5/i2/fit/trace.json, kind: generated, reason: ch5/i2/fit/trace56.py writes it}
   - {path: ch6/i2/trace65.json, kind: generated, reason: ch6/i2/trace.py writes it}
   - {path: se/internal/agent/bridgehead/testdata/*.jsonl, kind: protocol, reason: a transcript as Claude Code writes it}
   - {path: se/internal/agent/testdata/*.jsonl, kind: protocol, reason: a transcript as Claude Code writes it}

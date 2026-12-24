@@ -1009,7 +1009,7 @@ open: []
 
 // ---------------------------------------------------------------------------------------------------------------
 // The concrete view of the catalog, as `cue export` writes it. internal/msg/examples.cue adds each name's examples to it
-// for the tests.
+// for the tests. The scripts of chapter 6 read it (tests/contracts/write -view).
 
 types: {for t, _ in #types {(t): v: 1}}
 

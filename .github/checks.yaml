@@ -45,3 +45,9 @@ checks:
     touches: [ch6/i2/trace.py, ch6/i2/trace65.json, board-export/, use-cases/, stories/, raid/, requirements/]
     can: python3 -c "import yaml"
     with: push
+  # The cut of the first build: each sentence of a requirement and each contract test still has its package.
+  - name: plan
+    run: python3 ch6/i2/verify65.py
+    touches: [ch6/i2/verify65.py, ch6/i2/verify65-stories.yaml, ch6/i2/packages.yaml, ch5/i2/fit/]
+    can: python3 -c "import yaml"
+    with: push

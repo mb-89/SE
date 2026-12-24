@@ -10,6 +10,7 @@
 //
 //	go run ./tests/contracts/write                  checks the contracts (run it in se/)
 //	go run ./tests/contracts/write contracts.md     writes the page too, into that file: nobody keeps it, for it follows the contracts
+//	go run ./tests/contracts/write -view            writes the concrete view of the contracts to standard output, and checks nothing
 package contracts
 
 import (
