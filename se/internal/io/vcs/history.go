@@ -35,7 +35,14 @@ func (r *Real) said(ref string, args, more []string) (string, error) {
 	if err != nil {
 		return r.git("", slices.Concat(args, []string{ids}, more)...)
 	}
-	asked, k := asking(args, ids, cut, more), r.facts()
+	return r.remembered(asking(args, ids, cut, more), func() (string, error) {
+		return r.git("", slices.Concat(args, []string{ids}, more)...)
+	})
+}
+
+// remembered gives the answer to asked (asking) that is kept, here or by another program, else the one of ask, which it keeps.
+func (r *Real) remembered(asked string, ask func() (string, error)) (string, error) {
+	k := r.facts()
 	if said, ok := k.answered(asked); ok {
 		return said, nil
 	}
@@ -49,7 +56,7 @@ func (r *Real) said(ref string, args, more []string) (string, error) {
 			said, ok = readTold(file, asked)
 		}
 		if !ok {
-			said, err = r.git("", slices.Concat(args, []string{ids}, more)...)
+			said, err = ask()
 			if err == nil && len(said) <= toldSize && file != "" {
 				writeTold(file, asked, said)
 			}

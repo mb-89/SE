@@ -44,11 +44,11 @@ func (f *Fake) Meet(a, b string) (string, error) {
 	defer f.lock()()
 	x, err := f.resolve(a)
 	if err != nil {
-		return "", err
+		return "", noCommit(a, err)
 	}
 	y, err := f.resolve(b)
 	if err != nil {
-		return "", err
+		return "", noCommit(b, err)
 	}
 	in, all := f.ancestors(y), f.sorted(f.ancestors(x))
 	for _, c := range slices.Backward(all) {

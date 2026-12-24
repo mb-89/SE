@@ -492,6 +492,9 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		if _, err := r.g.Meet("main", "apart"); !errors.Is(err, sio.ErrNotFound) {
 			t.Errorf("nothing in common: %v", err)
 		}
+		if _, err := r.g.Meet("main", strings.Repeat("12", 20)); !errors.Is(err, sio.ErrNotFound) {
+			t.Errorf("a commit that is not there: %v", err)
+		}
 	})
 	t.Run("a commit some steps back, and none before the first", func(t *testing.T) {
 		r := make(t)
