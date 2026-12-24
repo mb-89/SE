@@ -5,10 +5,12 @@ page is the text of both, as a proposal. Nothing is filed. The owner's word: fin
 
 | Part | What you get | Needs | Serves |
 |---|---|---|---|
-| Dependents checked again (CK6.3) | You change a text, and the editor also shows what the change breaks in other files | The language server and the item index, both built | F44.e |
+| Dependents checked again (CK6.5) | You change a text, and the editor also shows what the change breaks in other files | The language server and the item index, both built | F44.e |
 | Hover, definition and references (CK6.4) | You point at an ID and read its text, jump to it, or list what names it | The same | F44.e |
 
-Build CK6.4 first: it only reads the index. CK6.3 also has to say when a finding in a file that is not open goes away.
+The plan (`ch6/i2/packages.yaml`) calls the first part CK6.3. An issue on another matter has that ID now, so it is CK6.5 here.
+
+Build CK6.4 first: it only reads the index. CK6.5 also has to say when a finding in a file that is not open goes away.
 
 ## Dependents checked again
 
