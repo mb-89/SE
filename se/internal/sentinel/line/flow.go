@@ -59,7 +59,7 @@ func flowFile(w string) bool {
 // --no-verify, which can stand in a cluster (-anm); and a git update-ref of what the hooks take for the state of the remote, or of the
 // commit before.
 func SkipsHooks(words []string) string {
-	sub, rest, _ := gitSub(words)
+	sub, rest, _ := gitVerb(words)
 	switch c := (grammar{short: "mFCct", optional: "uS", long: "message file author date template reuse-message " +
 		"reedit-message fixup squash cleanup trailer pathspec-from-file"}).read(rest); {
 	case sub == "commit" && c.has("n"):
@@ -73,7 +73,7 @@ func SkipsHooks(words []string) string {
 // Records gives the records of SE (SE-Step: ...) that the simple command, in the line that holds it, writes by its words where no hook of
 // Git reads them: in the message of a tag, in a note, and in a commit of commit-tree; with commits, for no hook is there, also of a commit.
 func Records(words []string, line string, commits bool) []string {
-	sub, _, _ := gitSub(words)
+	sub, _, _ := gitVerb(words)
 	if !oneOf("tag notes commit-tree", sub) && (!commits || sub != "commit") {
 		return nil
 	}
@@ -111,6 +111,6 @@ func Unmasks(words []string, vars map[string]string) bool {
 
 // Sets says whether the simple command names a setting of Git whose name begins with section, in lower case.
 func Sets(words []string, section string) bool {
-	sub, rest, _ := gitSub(words)
+	sub, rest, _ := gitVerb(words)
 	return sub == "config" && slices.ContainsFunc(rest, func(w string) bool { return strings.HasPrefix(strings.ToLower(w), section) })
 }

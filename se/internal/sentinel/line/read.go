@@ -470,14 +470,14 @@ func (rd *Reading) git(at string, args []string, vars map[string]string) {
 			rd.Hits = append(rd.Hits, Hit{Entry: e, words: args, target: target})
 		}
 	}
-	sub, _, _ := gitSub(args)
+	sub, _, _ := gitVerb(args)
 	rd.Commits = rd.Commits || sub == "commit"
 }
 
 // adds keeps what a git add or a git commit takes beside what is staged already: the paths it names, from the folder at,
 // or all with --all and no path. A path that the sentinel cannot read is left out.
 func (rd *Reading) adds(at string, args []string) {
-	sub, rest, _ := gitSub(args)
+	sub, rest, _ := gitVerb(args)
 	to, g, all := &rd.Adds, grammar{long: "chmod pathspec-from-file"}, []string{"A", "all"}
 	switch sub {
 	case "add", "stage":

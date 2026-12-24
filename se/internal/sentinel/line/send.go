@@ -34,7 +34,7 @@ type Push struct {
 
 // Pushed reads the command as a git push; false: it is none, or it sends nothing (--delete, --dry-run).
 func (r Ran) Pushed() (Push, bool) {
-	sub, rest, configs := gitSub(r.Args)
+	sub, rest, configs := gitVerb(r.Args)
 	if sub != "push" {
 		return Push{}, false
 	}
@@ -89,7 +89,7 @@ func (r Ran) Pushed() (Push, bool) {
 
 // Deletes gives the branches that the command deletes on the remote, as they are named; none: it deletes none, or sends nothing.
 func (r Ran) Deletes() (remote string, names []string) {
-	sub, rest, _ := gitSub(r.Args)
+	sub, rest, _ := gitVerb(r.Args)
 	c := grammar{short: "o", long: "push-option repo receive-pack exec"}.read(rest)
 	plain := c.plain
 	if sub != "push" || c.has("n", "dry-run") {
@@ -109,7 +109,7 @@ func (r Ran) Deletes() (remote string, names []string) {
 
 // Makes says whether the command makes a commit or moves a branch or a tag: what a push after it sends is not there yet.
 func (r Ran) Makes() bool {
-	sub, rest, _ := gitSub(r.Args)
+	sub, rest, _ := gitVerb(r.Args)
 	return oneOf("commit am rebase commit-tree update-ref fast-import filter-branch merge cherry-pick revert pull reset", sub) ||
 		oneOf("branch checkout switch tag", sub) && gitWritesIn(r.Args) && len(rest) > 0
 }
@@ -205,14 +205,14 @@ func (r Ran) Says() (host string, texts []Said, ok bool) {
 
 // Commits says whether the command is a git commit.
 func (r Ran) Commits() bool {
-	sub, _, _ := gitSub(r.Args)
+	sub, _, _ := gitVerb(r.Args)
 	return sub == "commit"
 }
 
 // Branch gives the branch that is checked out after the command, where on was before it. is says whether a branch is there. A
 // branch that the sentinel cannot read is dev, the default branch.
 func (r Ran) Branch(on, dev string, is func(string) bool) string {
-	sub, rest, _ := gitSub(r.Args)
+	sub, rest, _ := gitVerb(r.Args)
 	c := grammar{short: "bBcC", long: "orphan create force-create conflict pathspec-from-file"}.read(rest)
 	switch {
 	case sub == "symbolic-ref" && len(c.plain) > 1:

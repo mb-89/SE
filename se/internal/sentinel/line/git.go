@@ -63,9 +63,9 @@ func gitOf(args []string) gitCall {
 	return g
 }
 
-// gitSub gives the subcommand of the git command args, the arguments after it, and the settings that -c and --config-env give. Any
+// gitVerb gives the subcommand of the git command args, the arguments after it, and the settings that -c and --config-env give. Any
 // other program has none.
-func gitSub(args []string) (sub string, rest, configs []string) {
+func gitVerb(args []string) (sub string, rest, configs []string) {
 	if !isGit(args) {
 		return "", nil, nil
 	}
@@ -104,7 +104,7 @@ func gitPlaces(args []string, vars map[string]string) []string {
 // folder git works in): the folder of git init and its --separate-git-dir, the file git config changes
 // (--global, --system, --file), the file of --output (diff, log, show).
 func gitTargets(args []string, vars map[string]string) []string {
-	sub, rest, _ := gitSub(args)
+	sub, rest, _ := gitVerb(args)
 	g := grammar{long: "output"}
 	switch sub {
 	case "init":
@@ -138,7 +138,7 @@ func gitTargets(args []string, vars map[string]string) []string {
 // gitWritesIn says whether a git command may write in the folder it works in: any subcommand but those that only
 // read, and the forms of branch, tag, remote, config and stash that list or read.
 func gitWritesIn(args []string) bool {
-	sub, rest, _ := gitSub(args)
+	sub, rest, _ := gitVerb(args)
 	switch {
 	case gitReads(sub):
 		return false
@@ -213,7 +213,7 @@ func configWrites(rest []string) bool {
 // --cached) and git mv. A ref's change of the whole tree (switch, merge, pull, reset) is not a write of SE's
 // settings outside se config (C04: a pull of a committed se.yaml is not flagged).
 func gitWrites(args []string) []string {
-	sub, rest, _ := gitSub(args)
+	sub, rest, _ := gitVerb(args)
 	short, ok := map[string]string{"checkout": "bB", "restore": "s", "rm": "", "mv": ""}[sub]
 	if !ok {
 		return nil
@@ -228,7 +228,7 @@ func gitWrites(args []string) []string {
 // gitEmpties says whether a git command takes the untracked files of its folder: git stash --all, git clean -d
 // with -x or -X (not --dry-run).
 func gitEmpties(args []string) bool {
-	sub, rest, _ := gitSub(args)
+	sub, rest, _ := gitVerb(args)
 	c := grammar{}.read(rest)
 	stash := sub == "stash" && (len(rest) == 0 || oneOf("push save", rest[0]) || strings.HasPrefix(rest[0], "-"))
 	return stash && c.has("a", "all") || sub == "clean" && c.has("d") && c.has("x", "X") && !c.has("n", "dry-run")
