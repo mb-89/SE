@@ -42,10 +42,7 @@ func Root(o sio.OS, workspace string) (string, error) {
 		return "", err
 	}
 	env := func(k string) string {
-		v, ok, _ := o.Env(k)
-		if !ok {
-			return ""
-		}
+		v, _, _ := o.Env(k)
 		return v
 	}
 	var base []string

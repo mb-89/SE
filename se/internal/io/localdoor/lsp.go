@@ -110,10 +110,7 @@ func ForwardLSP(w LSPWorld, in io.Reader, out io.Writer) error {
 		}
 	}
 	close(f.end)
-	f.mu.Lock()
-	id := f.session
-	f.mu.Unlock()
-	if id != "" {
+	if id := f.now(); id != "" {
 		_, _ = w.Post(id, []byte(lspClose)) // it ends the post that waits too
 	}
 	both.Wait()
@@ -122,6 +119,9 @@ func ForwardLSP(w LSPWorld, in io.Reader, out io.Writer) error {
 	}
 	return err
 }
+
+// locked does do with the lock held.
+func (f *lspForward) locked(do func()) { f.mu.Lock(); defer f.mu.Unlock(); do() }
 
 // frame reads one message: its headers up to an empty line, then as many bytes as Content-Length says.
 func frame(r *bufio.Reader) ([]byte, error) {
@@ -229,14 +229,17 @@ func (f *lspForward) ask(id string, ms []json.RawMessage, wait bool) (out []json
 	return a.Messages, a.Known
 }
 
+// now gives the session; "" while no daemon knows one.
+func (f *lspForward) now() (id string) { f.locked(func() { id = f.session }); return id }
+
 // lost notes that no daemon knows the session id any more.
 func (f *lspForward) lost(id string) {
 	f.mu.Lock()
+	defer f.mu.Unlock()
 	if f.session == id {
 		f.session = ""
 		nudge(f.wake)
 	}
-	f.mu.Unlock()
 }
 
 // send posts what the editor says, in its order, and begins the session: at first, and again when the daemon lost it.
@@ -264,9 +267,7 @@ func (f *lspForward) send() {
 			continue
 		}
 		if _, known := f.ask(id, ms, false); known {
-			f.mu.Lock()
-			f.session = id
-			f.mu.Unlock()
+			f.locked(func() { f.session = id })
 			down = time.Time{}
 			nudge(f.live)
 			if f.ended() { // the editor went while the session began
@@ -275,9 +276,7 @@ func (f *lspForward) send() {
 			continue
 		}
 		f.lost(id)
-		f.mu.Lock()
-		f.pending = append(asks(ms), f.pending...) // the documents are kept as they are; a request would be lost
-		f.mu.Unlock()
+		f.locked(func() { f.pending = append(asks(ms), f.pending...) }) // the documents are kept as they are; a request would be lost
 		now := f.w.Clock.Now()
 		if down.IsZero() {
 			down = now
@@ -351,9 +350,7 @@ func (f *lspForward) alone() {
 // listen keeps one post open that waits for messages to the editor, and writes them in their order.
 func (f *lspForward) listen() {
 	for {
-		f.mu.Lock()
-		id := f.session
-		f.mu.Unlock()
+		id := f.now()
 		if f.ended() {
 			return
 		}
@@ -365,13 +362,13 @@ func (f *lspForward) listen() {
 			continue
 		}
 		ms, known := f.ask(id, []json.RawMessage{}, true)
-		f.mu.Lock()
-		if f.session == id {
-			for _, b := range ms {
-				f.pass(b)
+		f.locked(func() {
+			if f.session == id {
+				for _, b := range ms {
+					f.pass(b)
+				}
 			}
-		}
-		f.mu.Unlock()
+		})
 		if !known {
 			f.lost(id)
 		}

@@ -64,20 +64,12 @@ func ConfigPath(env map[string]string, goos, home string) string {
 	if d := env[sio.HubDirEnv]; d != "" {
 		return d + "/hook.json"
 	}
-	var dir string
+	dir := cmp.Or(env["XDG_CONFIG_HOME"], home+"/.config")
 	switch goos {
 	case "windows":
-		dir = env["APPDATA"]
-		if dir == "" {
-			dir = home + "/AppData/Roaming"
-		}
+		dir = cmp.Or(env["APPDATA"], home+"/AppData/Roaming")
 	case "darwin", "ios":
 		dir = home + "/Library/Application Support"
-	default:
-		dir = env["XDG_CONFIG_HOME"]
-		if dir == "" {
-			dir = home + "/.config"
-		}
 	}
 	return dir + "/se/hook.json"
 }
