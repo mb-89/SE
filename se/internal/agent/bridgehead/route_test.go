@@ -144,22 +144,23 @@ func TestRefusalIsADeny(t *testing.T) {
 	}
 }
 
-// The command answer of AB1.2 in its HTTP form: a block, a context and a plain context.
+// The answer in its HTTP form: a block, a context, a notice and a refusal. A tool that failed has an event of its own.
 func TestHTTPForm(t *testing.T) {
+	no := sio.Answer{Refuse: true, Reason: "a force push", Remedy: "push a branch"}
 	for _, c := range []struct {
-		event     string
-		code      int
-		out, errs string
-		want      string
+		event string
+		a     sio.Answer
+		want  string
 	}{
-		{"PreToolUse", 0, "", "", `{}`},
-		{"UserPromptExpansion", 0, `{"decision":"block","reason":"done"}` + "\n", "", `{"decision":"block","reason":"done"}`},
-		{"UserPromptSubmit", 2, "", "no\n", `{"decision":"block","reason":"no"}`},
-		{"SessionStart", 0, "plain", "", `{"hookSpecificOutput":{"additionalContext":"plain","hookEventName":"SessionStart"}}`},
-		{"PreToolUse", 2, "", "a force push; remedy: push a branch\n", `{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"a force push; remedy: push a branch"}}`},
+		{"PreToolUse", sio.Answer{}, `{}`},
+		{"UserPromptExpansion", sio.Answer{Block: true, Reason: "done"}, `{"decision":"block","reason":"done"}`},
+		{"UserPromptSubmit", no, `{"decision":"block","reason":"a force push; remedy: push a branch"}`},
+		{"SessionStart", sio.Answer{Context: "plain <a>\n"}, `{"hookSpecificOutput":{"additionalContext":"plain <a>","hookEventName":"SessionStart"}}`},
+		{"PreToolUse", no, `{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"a force push; remedy: push a branch"}}`},
+		{"PostToolUseFailure", sio.Answer{Event: "post-tool", Context: "x", Notice: "m"}, `{"hookSpecificOutput":{"additionalContext":"x","hookEventName":"PostToolUseFailure"},"systemMessage":"m"}`},
 	} {
-		if got := string(httpForm(c.event, c.code, c.out, c.errs)); got != c.want {
-			t.Errorf("%s exit %d: %s; want %s", c.event, c.code, got, c.want)
+		if got := string(httpForm(c.event, c.a)); got != c.want {
+			t.Errorf("%s %+v: %s; want %s", c.event, c.a, got, c.want)
 		}
 	}
 }

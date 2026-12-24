@@ -11,7 +11,6 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
-	harnessio "se/internal/io/harness"
 	"se/internal/msg"
 	"se/internal/sentinel"
 	"se/internal/sentinel/line"
@@ -46,22 +45,17 @@ func (b Bridge) project(chat, cwd string) (Place, bool) {
 }
 
 // step gives the step context of the project in which the session works, at a prompt and at a start in the folder above it;
-// "" for none. The first line names the project.
-func (b Bridge) step(ev sio.Event) string {
+// nothing for none. The first line names the project.
+func (b Bridge) step(ev sio.Event) (a sio.Answer) {
 	if ev.Kind != "prompt" && ev.Kind != "session-start" {
-		return ""
+		return a
 	}
-	q, ok := b.project(ev.Chat, ev.Cwd)
-	if !ok {
-		return ""
+	if q, ok := b.project(ev.Chat, ev.Cwd); ok {
+		if a = q.guide(ev); a.Context != "" {
+			a.Context = "[SE] the project " + path.Base(q.Top) + ", in which this session worked last:\n" + a.Context
+		}
 	}
-	lines := guide(ev, q.Hub, q.Guide)
-	if len(lines) == 0 {
-		return ""
-	}
-	_, out, _ := harnessio.Real{}.Answer(sio.Answer{Event: ev.Kind,
-		Context: join("[SE] the project "+path.Base(q.Top)+", in which this session worked last:", lines)})
-	return out
+	return a
 }
 
 // acts gives the projects for which the call ev runs se from a folder above them, by their top folders, and the call with that
