@@ -1,0 +1,104 @@
+- class: Facts in two places
+  what: 'The languages of the file endings stand in four lists, and they differ already: .mjs, .cjs, .cc, .hpp and .zig are a language for one check only, .cs is csharp or c#, and .ts is typescript or javascript; so a test in a .mjs file is no test for SE, and nobody says that it did not run'
+  evidence: se/internal/checks/languages.go:35, se/internal/checks/rules.go:85, se/internal/testsel/testsel.go:33, se/internal/learn/retro.go:749
+  action: 'keep one table of ending and language in se/internal/checks/languages.go; isCode, language of testsel and readable of the retro ask it, with the runner as a second column (typescript runs in jest)'
+- class: Facts in two places
+  what: 'The comment of elementOnly says that .gitignore stays uncommitted at the end of a step, and the code commits it; the list stands a third time above CommitStep, with fewer entries'
+  evidence: se/internal/state/checkpoint.go:23, se/internal/state/checkpoint.go:411, se/internal/state/checkpoint.go:415
+  action: 'find out which one is right for .gitignore; keep the list in the code of elementOnly in se/internal/state/checkpoint.go, as a slice with a reason for each entry; both comments lose the list'
+- class: Facts in two places
+  what: 'The programs that are a POSIX shell stand in five lists, and they differ: ash and mksh are missing in the check for an inline script, fish stands only there, and ksh and dash are no shell for the script count of the retro'
+  evidence: se/internal/process/guards/shell/shell.go:41, se/internal/process/guards/shell/shell.go:244, se/internal/process/guards/shell/runs.go:276, se/internal/process/guards/shell/runs.go:433, se/internal/learn/retro/scripts.go:42
+  action: 'keep one list of the shells in se/internal/process/guards/shell/shell.go; the other places ask it'
+- class: Facts in two places
+  what: 'The programs that run the rest of a line (env, sudo, xargs), with their options that take a value, stand in two tables, and they differ: doas and builtin are only in the guard of the line, wsl only in the guard of the shell'
+  evidence: se/internal/process/guards/shell/shell.go:153, se/internal/process/guards/shell/shell.go:158, se/internal/process/guards/line/options.go:23, se/internal/process/guards/line/options.go:28
+  action: 'keep the table in se/internal/process/guards/shell, which package line imports already; grammars() takes its prefix rows from there'
+- class: Facts in two places
+  what: 'The tools of the harness that write a file stand in four lists, and only the guard has NotebookEdit: a changed notebook passes the guard and gets no check after the edit'
+  evidence: se/internal/guard/place.go:14, se/internal/checks/check.go:487, se/internal/agent/bridgehead/route.go:221, se/internal/agent/module.yaml:124
+  action: 'keep one Go list in a package that the guard, the checks and the agent module can read; a test compares the matcher of the hook table with it; decide whether SE checks a notebook'
+- class: Facts in two places
+  what: 'Defaults of the settings stand in the schema of a manifest and again as Go constants, for a read that gets no value: the limits of the overhaul, process.with-person, process.file-limit-kb, tests.quiet and release.branch; no test compares the two'
+  evidence: se/internal/learn/module.yaml:98, se/internal/learn/retro/hotspots.go:36, se/internal/process/module.yaml:33, se/internal/process/steps.go:42, se/internal/process/module.yaml:36, se/internal/checks/big.go:34, se/internal/checks/module.yaml:93, se/internal/testsel/background.go:33, se/internal/checks/module.yaml:57, se/internal/release/merge.go:28, se/internal/process/part/sentinel.go:35
+  action: 'keep each default in the schema of its module.yaml; the Go code asks the built-in manifests (Parameter.Default), or one test compares each constant with its schema'
+- class: Facts in two places
+  what: 'The remedy that sends an agent to a script file stands in the program and eight times in the manifest; a test holds only the name of the folder together, not the commands and options'
+  evidence: se/internal/process/guards/shell/shell.go:33, se/internal/process/module.yaml:148, se/internal/process/module.yaml:152, se/internal/process/module.yaml:156, se/internal/process/module.yaml:160, se/internal/process/module.yaml:164, se/internal/process/module.yaml:168, se/internal/process/module.yaml:172, se/internal/process/module.yaml:191
+  action: 'keep the text once in se/internal/process/module.yaml, as a field that a rule names; the verdicts of shell.go and the other rules take it from there'
+- class: Facts in two places
+  what: 'The remedy for a folder that is no SE project stands in four forms, and three of them give se new alone, which SE refuses in a folder that has files and no repository'
+  evidence: se/internal/state/mode.go:73, se/internal/work/next.go:198, se/internal/log/part.go:93, se/internal/learn/part.go:71, se/internal/state/new.go:170
+  action: 'keep it in NewRemedy in se/internal/state/mode.go; the three others get it from there or from their caller; correct its comment, because se new needs no name in an empty folder'
+- class: Facts in two places
+  what: 'The columns of the table of open points stand in the message package and again as text in three places that write or explain the table; Points reads only the exact header, so a new column breaks the tables that SE itself writes'
+  evidence: se/internal/msg/openpoint.go:20, se/internal/vc/ask.go:52, se/internal/learn/retro/issue.go:36, se/internal/work/state/verdict.go:97
+  action: 'keep them in pointHead in se/internal/msg/openpoint.go; vc/ask.go and learn/retro/issue.go write their rows through msg.PointTable; pointsSay takes the header from there'
+- class: Facts in two places
+  what: 'The time limit of a command of a tool file is 590 seconds in the code, and two messages to the person say 10 minutes'
+  evidence: se/internal/toolfile/run.go:32, se/internal/toolfile/run.go:226, se/internal/toolfile/module.yaml:83
+  action: 'keep callLimit in se/internal/toolfile/run.go; the expectation in run.go uses it; the description in module.yaml loses the number, because the refusal names the time'
+- class: Facts in two places
+  what: 'The time limit of a package with the real modules is realLimit, and the workflow repeats it as 30 in a comment, with a job limit that must stay above it'
+  evidence: se/internal/testsel/golang.go:602, .github/workflows/check.yml:127
+  action: 'keep it in se/internal/testsel/golang.go; the comment in .github/workflows/check.yml says that the job limit stays above realLimit, without the number'
+- class: Counts and states that go out of step
+  what: 'The register of the errors has a rule of at most 6 sentences for a paragraph, and the same entry says that no program checks it yet'
+  evidence: se/internal/checks/module.yaml:197, se/internal/checks/module.yaml:200
+  action: 'build the check, or take the entry out of se/internal/checks/module.yaml and put its number in gone'
+- class: Facts in two places
+  what: 'The limit of 25 words for a sentence is a constant, and its message, two comments and two texts of the manifest write the number again'
+  evidence: se/internal/checks/prose.go:25, se/internal/checks/prose.go:16, se/internal/checks/prose.go:125, se/internal/checks/prose.go:271, se/internal/checks/module.yaml:190, se/internal/checks/module.yaml:193
+  action: 'keep maxWords in se/internal/checks/prose.go; the message uses it and the comments lose the number; one test holds the texts of se/internal/checks/module.yaml to it'
+- class: Facts in two places
+  what: 'The levels of a finding and their order stand in three Go lists and two contracts'
+  evidence: se/internal/checks/findings.go:57, se/internal/settings/levels.go:17, se/internal/land/prepush.go:267, se/internal/msg/contracts.cue:86, se/internal/resolve/manifest.cue:158
+  action: 'keep them in se/internal/msg/contracts.cue as the source, and one Go list in se/internal/msg that a test compares with it; the three Go lists ask that one'
+- class: Facts in two places
+  what: 'The name of the lock file of the hub is a constant of the hub and a text of the installation; after a rename, a removal does not wait for the hub'
+  evidence: se/internal/hub/hublock.go:15, se/internal/install/install.go:949
+  action: 'keep it as an exported name in a package that both can import, such as se/internal/io/statedir; hub and install refer to it'
+- class: Facts in two places
+  what: 'The folder of SE''s plugin in the config folder of Claude Code is worked out in two places, and the module register.tsx of the band is named in two; when they differ, SE takes the band for missing and says its identity again'
+  evidence: se/internal/install/harness.go:33, se/internal/agent/start/identify.go:34, se/internal/agent/start/identify.go:67, se/internal/agent/plugin/plugin.go:27, se/internal/agent/plugin/plugin.go:181
+  action: 'keep the name, the module and the folder in se/internal/agent/plugin/plugin.go; install and start ask it'
+- class: Facts in two places
+  what: 'The trailer SE-Push-Dev has a constant, and many places in the program write it as text; SE-Chat-Setting has no constant, and SE-Step stands as text beside its own'
+  evidence: se/internal/vc/behind.go:12, se/internal/checks/ripple.go:189, se/internal/land/dev.go:91, se/internal/land/dev.go:201, se/internal/land/dev.go:205, se/internal/land/dev.go:547, se/internal/land/release.go:538, se/internal/learn/retro.go:168, se/internal/learn/retro.go:181, se/internal/learn/livetests.go:124, se/internal/land/dev.go:211, se/internal/land/release.go:545, se/internal/checks/check.go:251, se/internal/learn/bench.go:169
+  action: 'keep all trailers in se/internal/vc; the other packages use its constants'
+- class: Facts in two places
+  what: 'The guard of the line has its own copy of the names of two trailers, SE-Decision and SE-Blessed; after a rename it refuses the decision of a retro, or no longer names a bless by hand'
+  evidence: se/internal/process/guards/line/record.go:27, se/internal/process/guards/line/record.go:30, se/internal/learn/retro/decisions.go:182, se/internal/vc/checkpoint.go:27
+  action: 'keep both names in one low package that the guard can import, such as se/internal/io; the three places refer to it'
+- class: Facts in two places
+  what: 'The version check of a request, with its cause and its remedy, is written three times beside the one of the message package'
+  evidence: se/internal/items/item.go:112, se/internal/learn/notes/collect.go:69, se/internal/log/append.go:177, se/internal/msg/msg.go:200
+  action: 'keep one function in se/internal/msg that checks the type and the version of an ask; the three answerers call it'
+- class: Facts in two places
+  what: 'The folder of the release records and the path of the handover note are each written in more than one package'
+  evidence: se/internal/land/release.go:32, se/internal/learn/retro.go:632, se/internal/checks/check.go:578, se/internal/state/handover.go:21, se/internal/work/module.go:561
+  action: 'keep the paths beside ScratchDir in se/internal/io/io.go; the packages refer to them'
+- class: Facts in two places
+  what: 'The depth to which the guard reads shells within shells is 8 in two packages, for the same line'
+  evidence: se/internal/process/guards/shell/runs.go:25, se/internal/process/guards/line/read.go:27
+  action: 'keep it as an exported constant in se/internal/process/guards/shell; se/internal/process/guards/line/read.go refers to it'
+- class: Facts in two places
+  what: 'The level block of a sentinel rule that gives none stands in the comment of the contract and in the resolver of the settings, and two readers of a level write it once more'
+  evidence: se/internal/resolve/manifest.cue:131, se/internal/settings/resolve.go:145, se/internal/testsel/canrun.go:33, se/internal/checks/big.go:73
+  action: 'keep it as the default of level in se/internal/resolve/manifest.cue; settings/resolve.go loses its own, and canrun.go and big.go use resolve.LevelBlock'
+- class: Counts and states that go out of step
+  what: 'Comments say that there are 15 message types; the count goes stale with the next type of the catalog'
+  evidence: se/internal/msg/contracts.cue:17, se/internal/msg/message.go:1, se/internal/msg/message.go:23
+  action: 'delete the number in each place: the types stand below'
+- class: Counts and states that go out of step
+  what: 'Comments say that the band has seven counts, and the list of its letters shows them'
+  evidence: se/internal/agent/statusbar/statusbar.go:44, se/internal/work/state/writer.go:176, se/internal/work/state/writer.go:180, se/internal/cli/line.go:748
+  action: 'delete the number; Letters in se/internal/agent/statusbar/statusbar.go is the list'
+- class: Text on what it does not own
+  what: 'Comments name the file that some code was ported from, and that file is not there any more'
+  evidence: se/internal/process/guards/shell/lex.go:62, se/internal/process/guards/shell/lex.go:472, se/internal/agent/transcript.go:81
+  action: 'delete these clauses: Git knows where the code came from'
+- class: Text its reader cannot use
+  what: 'Comments name parts of SE by codes such as E2, E6, E8 and E9, and the code explains no such code to its reader'
+  evidence: se/internal/learn/oplog.go:1, se/internal/learn/oplog.go:30, se/internal/land/release.go:28, se/internal/land/release.go:36, se/internal/state/checkpoint.go:25, se/internal/checks/check.go:479
+  action: 'write the name of the module in place of the code; grep -rnE ''//.*\bE[1-9]\b'' se/internal shows all of them'

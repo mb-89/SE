@@ -79,6 +79,7 @@ type Overhaul struct {
 	NeverFired []string
 	OverBudget []string // the tests that pass over their budget of cost, each with what it counted
 	Limits     Limits
+	Prose      Prose // the facts that stand in two places
 }
 
 // of gives the hotspots of the kind.
@@ -339,7 +340,7 @@ func (b *book) overhaul(o Overhaul) []note {
 	row := func(h Hotspot) []string { return []string{code(h.File), h.Finding} }
 	s.WriteString("\n## Copies\n\n" + b.list("No file is a copy.", "copies", []string{"File", "Finding"}, Each(o.of(Copy), row)))
 	s.WriteString("\n## Old names\n\n" + b.list("No name is old.", "old-names", []string{"File", "Finding"}, Each(o.of(Old), row)))
-	out := []note{{slug: "central-files", title: "Central files, copies and old names", body: s.String()}}
+	out := []note{{slug: "central-files", title: "Central files, copies and old names", body: s.String()}, b.prose(o.Prose)}
 	if len(o.NeverFired) > 0 {
 		rows := Each(o.NeverFired, func(id string) []string { return []string{cell(ruleWords(id)), code(id)} })
 		out = append(out, note{slug: slug(neverClass), title: neverClass, body: bluf(sentenceStart(count(len(rows), "rule", "rules"))+" refused nothing and found nothing.") +

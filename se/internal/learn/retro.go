@@ -668,12 +668,22 @@ func overhaul(x sio.IO, ask Ask, why string, now time.Time, r *retro.Report, ops
 		r.Skip("the churn of the files", err.Error(), "make a first commit")
 	}
 	t := retro.Tree{Files: map[string][]byte{}, Changes: changes(log)}
+	texts := map[string][]byte{}
 	for _, p := range paths {
 		t.Files[p] = nil // its path is checked, too
 		if readable(p) {
 			if b, err := x.Files.Read(p); err == nil { // a file removed since the commit has no text
 				t.Files[p] = b
 			}
+		}
+		if path.Ext(p) != ".md" && path.Ext(p) != ".go" {
+			continue
+		}
+		if _, _, err := x.Files.Look(p, 0); err != nil { // a link is no second home of its text, and what it leads to may be outside
+			continue
+		}
+		if texts[p] = t.Files[p]; path.Ext(p) == ".md" {
+			texts[p], _ = x.Files.Read(p)
 		}
 	}
 	if on, err := x.VCS.Shallow(); err == nil && on {
@@ -683,7 +693,7 @@ func overhaul(x sio.IO, ask Ask, why string, now time.Time, r *retro.Report, ops
 	if err != nil {
 		r.Skip("the reach of the files", err.Error(), "repair the Go tool or the module; then no central file stays hidden")
 	}
-	o.Hotspots = retro.Hotspots(t, o.Limits)
+	o.Hotspots, o.Prose = retro.Hotspots(t, o.Limits), retro.Texts(texts, o.Limits.Ignore)
 	return o
 }
 

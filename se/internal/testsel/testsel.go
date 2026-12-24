@@ -763,7 +763,7 @@ func Line(o Outcome) string {
 	return s + fmt.Sprintf(" in %.0f s", o.Took.Seconds()) + o.silent()
 }
 
-// byKept says that the tests were chosen by a list of the packages that go gave to an earlier run; "" when go was asked. A push asks go.
+// byKept says that the tests were chosen by a list of the packages that go gave to an earlier run; "" when go was asked.
 func (o Outcome) byKept() string {
 	if slices.ContainsFunc(o.listed, func(l listing) bool { return l.kept }) {
 		return "; chosen by the list of packages that go gave before"

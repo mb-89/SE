@@ -207,6 +207,34 @@ func (r Real) Look(p string, most int) (int64, []byte, error) {
 	return fi.Size(), start, err
 }
 
+// Stamp: see sio.Files. For what changed within the last tick of the clock of the disk it waits until that is over.
+func (r Real) Stamp(p string) (string, error) {
+	q, a, err := r.rules().Where(p)
+	if err != nil {
+		return "", err
+	}
+	for wait := true; ; wait = false {
+		at := time.Now().UnixNano() // before the look: a change after it gives a new stamp
+		fi, err := os.Stat(r.full(q, a))
+		if gone(err) {
+			return "", fmt.Errorf("stamp %s: %w", p, sio.ErrNotFound)
+		}
+		if err != nil {
+			return "", err
+		}
+		s := Stamp{Size: fi.Size(), Time: fi.ModTime().UnixNano()}
+		s.Changed, s.Node = changed(fi)
+		rest := s.young(at)
+		if rest < 0 {
+			return fmt.Sprint(s), nil
+		}
+		if !wait || rest > tick {
+			return "", fmt.Errorf("stamp %s: it changes just now", p)
+		}
+		time.Sleep(rest + time.Millisecond)
+	}
+}
+
 // target checks a write of p by the element by and gives the file on the disk. It makes no folder: a write that
 // does not happen changes nothing (C43).
 func (r Real) target(p, by string) (string, error) {
