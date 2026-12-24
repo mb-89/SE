@@ -43,6 +43,17 @@ func (f *Fake) Link(link, target string) {
 	f.links[clean(link)] = clean(target)
 }
 
+// linked says whether p is a link that Link made.
+func (f *Fake) linked(p string) bool {
+	q := clean(p)
+	if !abs(q) {
+		q = path.Join(f.Repo, q)
+	}
+	f.disk.RLock()
+	defer f.disk.RUnlock()
+	return f.links[q] != ""
+}
+
 // resolve gives the absolute path p with the links resolved (a link to a link too, up to 40, as the disk does).
 func (f *Fake) resolve(p string) string {
 	f.disk.RLock()
@@ -136,7 +147,7 @@ func (f *Fake) Read(p string) ([]byte, error) {
 
 // Look: see sio.Files.
 func (f *Fake) Look(p string, most int) (int64, []byte, error) {
-	if f.Linked(p) {
+	if f.linked(p) {
 		return 0, nil, &sio.Refused{Msg: p + " is no regular file"}
 	}
 	b, err := f.Read(p)
