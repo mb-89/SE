@@ -14,11 +14,12 @@ import (
 
 	"se/internal/api"
 	"se/internal/errid"
+	"se/internal/errid/register"
 	sio "se/internal/io"
 	"se/internal/items/filter"
 	"se/internal/msg"
 	"se/internal/resolve"
-	wstate "se/internal/work/state"
+	"se/internal/tally"
 )
 
 // Line is the command line generated from the registry (RG1.2). Each tool that declares the place shell is the
@@ -162,11 +163,9 @@ func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
 	if err != nil {
 		return refuse(stderr, err), true
 	}
-	var caller sio.Caller
-	if l.Caller != nil {
-		caller = l.Caller()
-	}
-	if caller.Within && proof == ProofTyped { // a session started this shell: that a command was typed there is no proof of a person
+	caller := l.caller()
+	dropped := caller.Within && proof == ProofTyped
+	if dropped { // a session started this shell: that a command was typed there is no proof of a person
 		proof = ""
 	}
 	var ms []msg.Message
@@ -178,6 +177,12 @@ func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
 		return err
 	})
 	if err != nil {
+		var r *msg.Refusal
+		if dropped && errors.As(err, &r) {
+			told := *r
+			told.Remedy += caller.Below()
+			err = &told
+		}
 		return refuse(stderr, err), true
 	}
 	if len(ms) == 0 { // a list with nothing in it
@@ -222,6 +227,14 @@ func Fold(ms []msg.Message) (left []msg.Message, more string) {
 		return ms, ""
 	}
 	return left, fmt.Sprintf("and %d levels of rules that nobody set: cfg get %s shows one, cfg get 'rule.*' all, and se help <ID> says what a rule is about", n, first)
+}
+
+// caller gives who made the call; nobody where the line has no harness.
+func (l Line) caller() (c sio.Caller) {
+	if l.Caller != nil {
+		c = l.Caller()
+	}
+	return c
 }
 
 func (l Line) used(name string) {
@@ -629,7 +642,7 @@ func noHub(name string) *msg.Refusal {
 func VerdictLine(v *msg.Verdict) string {
 	id := errid.ProcessRefused.String()
 	if v.Rule != "" {
-		id = api.RuleID(v.Rule)
+		id = register.RuleID(v.Rule)
 	}
 	return "se: refused: " + msg.Line(id, v.Cause, v.Expectation, v.Remedy)
 }
@@ -667,7 +680,7 @@ func (l Line) status(f string, stdout, stderr io.Writer) int {
 	if err != nil {
 		return refuse(stderr, err)
 	}
-	if err := wstate.Critical(p, s); err != nil {
+	if err := tally.Critical(p, s); err != nil {
 		return refuse(stderr, err)
 	}
 	if err := l.inChat(p, s); err != nil {
@@ -675,7 +688,7 @@ func (l Line) status(f string, stdout, stderr io.Writer) int {
 	}
 	age := ""
 	if l.Clock != nil {
-		age, _ = wstate.QueueAge(s, l.Clock.Now())
+		age, _ = tally.QueueAge(s, l.Clock.Now())
 	}
 	if n, err := l.guardsOff(p); err != nil {
 		return refuse(stderr, err)
@@ -709,7 +722,7 @@ const (
 func (l Line) workState(p sio.HubPort, stderr io.Writer) (sio.Value, *msg.State, error) {
 	read := func() (sio.Value, *msg.State, error) {
 		s := &msg.State{Values: map[string]any{}}
-		v, err := p.Read(wstate.Name)
+		v, err := p.Read(tally.Name)
 		for _, m := range v.Messages {
 			if st, ok := m.(*msg.State); ok {
 				s = st
@@ -947,7 +960,7 @@ func (l Line) guardsOff(p sio.HubPort) (n int, err error) {
 		return 0, nil
 	}
 	blocks := map[string]bool{} // the rules that refuse by their default
-	for _, e := range errid.Rules() {
+	for _, e := range register.Rules() {
 		blocks[api.LevelKey(e.ID.String())] = e.Level == "block"
 	}
 	v, err := p.Read("settings/effective")

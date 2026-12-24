@@ -10,6 +10,7 @@ package resolve
 
 import (
 	"bytes"
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -25,7 +26,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"se"
-	"se/internal/api"
+	"se/internal/api/phrase"
 	"se/internal/errid"
 	"se/internal/msg"
 )
@@ -150,17 +151,10 @@ type Names []string
 // UnmarshalYAML reads one name or a list.
 func (n *Names) UnmarshalYAML(v *yaml.Node) error {
 	if v.Kind == yaml.SequenceNode {
-		var l []string
-		err := v.Decode(&l)
-		*n = l
-		return err
+		return v.Decode((*[]string)(n))
 	}
-	var one string
-	if err := v.Decode(&one); err != nil {
-		return err
-	}
-	*n = Names{one}
-	return nil
+	*n = Names{""}
+	return v.Decode(&(*n)[0])
 }
 
 // Command is one command: the words after `se`, its purpose (C5) and what it does in each place it declares.
@@ -331,11 +325,11 @@ func decode(path string, data []byte) (*Manifest, error) {
 	bad := func(cause, remedy string) (*Manifest, error) {
 		return nil, refuse(path, []broken{{field: "the file", cause: cause, remedy: remedy}})
 	}
-	dec := yaml.NewDecoder(bytes.NewReader(bytes.ReplaceAll(data, []byte("{cockpit}"), []byte(api.Cockpit))))
+	dec := yaml.NewDecoder(bytes.NewReader(bytes.ReplaceAll(data, []byte("{cockpit}"), []byte(phrase.Cockpit))))
 	dec.KnownFields(true)
 	var m Manifest
 	if err := dec.Decode(&m); err != nil {
-		cause := api.YAMLCause(err)
+		cause := phrase.YAMLCause(err)
 		if errors.Is(err, io.EOF) {
 			cause = "the file is empty"
 		}
@@ -385,10 +379,9 @@ func Load(fsys fs.FS, root string) ([]*Manifest, error) {
 var builtin = sync.OnceValues(func() ([]*Manifest, error) { return load(Builtin()) })
 
 func load(fsys fs.FS, root string) ([]*Manifest, error) {
-	names := Files(fsys)
 	var ms []*Manifest
 	var errs []error
-	for _, n := range names { // Files gives them sorted
+	for _, n := range Files(fsys) { // sorted
 		p := path.Join(root, n)
 		data, err := fs.ReadFile(fsys, n)
 		if err != nil {
@@ -403,11 +396,8 @@ func load(fsys fs.FS, root string) ([]*Manifest, error) {
 		}
 		ms = append(ms, m)
 	}
-	if err := together(ms); err != nil {
-		errs = append(errs, err)
-	}
-	if len(errs) > 0 {
-		return nil, errors.Join(errs...)
+	if err := errors.Join(append(errs, together(ms))...); err != nil {
+		return nil, err
 	}
 	return ms, nil
 }
@@ -465,16 +455,10 @@ func Items(ms []*Manifest) []*msg.Item {
 	var out []*msg.Item
 	for _, m := range ms {
 		c := *m
-		c.Commands = orEmpty(c.Commands)
-		c.Parameters = orEmpty(c.Parameters)
-		c.Rules = orEmpty(c.Rules)
+		c.Commands, c.Parameters, c.Rules = orEmpty(c.Commands), orEmpty(c.Parameters), orEmpty(c.Rules)
 		c.Help = []Entry{}
 		for _, cmd := range m.Commands {
-			text := cmd.Help
-			if text == "" {
-				text = cmd.Purpose
-			}
-			c.Help = append(c.Help, Entry{Topic: cmd.Name, Kind: "command", Text: text})
+			c.Help = append(c.Help, Entry{Topic: cmd.Name, Kind: "command", Text: cmp.Or(cmd.Help, cmd.Purpose)})
 		}
 		for _, prm := range m.Parameters {
 			c.Help = append(c.Help, Entry{Topic: prm.Key, Kind: "parameter", Text: prm.Help})
@@ -490,22 +474,13 @@ func Items(ms []*Manifest) []*msg.Item {
 		b, _ := json.Marshal(c) // plain data; it cannot fail
 		var fields map[string]any
 		_ = json.Unmarshal(b, &fields)
-		out = append(out, &msg.Item{
-			Type: "item", V: msg.Version("item"),
-			Path:     m.path,
-			Template: Template,
-			Hash:     m.hash,
-			Fields:   fields,
-		})
+		out = append(out, &msg.Item{Type: "item", V: msg.Version("item"), Path: m.path, Template: Template, Hash: m.hash, Fields: fields})
 	}
 	return out
 }
 
 func orEmpty[T any](s []T) []T {
-	if s == nil {
-		return []T{}
-	}
-	return s
+	return append([]T{}, s...)
 }
 
 // Value reads the manifests of fsys and gives the value registry/manifests.

@@ -10,7 +10,7 @@ import (
 	"sync"
 
 	"se/internal/errid"
-	"se/internal/hub"
+	"se/internal/hub/known"
 	sio "se/internal/io"
 	"se/internal/msg"
 )
@@ -22,7 +22,7 @@ const Name = "log/append"
 const TimeFormat = "2006-01-02T15:04:05.000Z"
 
 // StreamLimit is the size of a workspace's log stream: the oldest lines go past it, never by age (LOG1.4 L1).
-const StreamLimit = hub.StreamMax
+const StreamLimit = known.StreamMax
 
 // StreamName is the stream of the log of workspace (LOG1.4 L1).
 func StreamName(workspace string) string { return "LOG_" + workspace }
@@ -74,16 +74,6 @@ func (l *Log) Serve(p sio.HubPort) (stop func(), err error) {
 		return nil, err
 	}
 	return func() { stopAppend(); stopRead() }, nil
-}
-
-// AppendRaw reads a log message strictly from JSON, as the hub does, and appends it. A newer version, an unknown
-// field or another type is refused with Q5 before anything is written.
-func (l *Log) AppendRaw(data []byte) ([]msg.Message, error) {
-	var e msg.Log
-	if err := msg.DecodeInto(data, &e); err != nil {
-		return nil, err
-	}
-	return l.Append(&e)
 }
 
 // Append writes the log message ask as one entry of its session's subject, and answers an empty answer. When lines of
@@ -174,10 +164,8 @@ func checkAsk(name, want, what string, ask msg.Message) error {
 		return msg.Refuse(errid.MsgType, fmt.Sprintf("%s got a %s message", name, got),
 			"a "+want+" message", "send "+what+" on "+name)
 	}
-	if v, w := msg.StampOf(ask).V, msg.Version(want); v != 0 && v != w {
-		return msg.Refuse(errid.MsgVersion, fmt.Sprintf("%s v%d is not the version this se reads (v%d)", want, v, w),
-			fmt.Sprintf("%s with v %d", want, w),
-			"update se on this machine, so that every process on the hub reads the same versions").See(msg.Contracts)
+	if v := msg.StampOf(ask).V; v != 0 {
+		return msg.CheckVersion(want, v)
 	}
 	return nil
 }

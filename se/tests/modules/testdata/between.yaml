@@ -8,7 +8,6 @@ imports:
     - internal/install
     - internal/learn
     - internal/lsp
-    - internal/private
     - internal/sentinel
     - internal/sentinel/line
     - internal/settings
@@ -27,7 +26,6 @@ imports:
     - internal/cli
   items:
     - internal/sedoc
-    - internal/settings
     - internal/vc
     - std
   learn:
@@ -37,17 +35,17 @@ imports:
     - internal/sentinel/shell
   pages:
     - internal/help
-    - internal/process
+    - internal/process/processname
     - internal/sedoc
     - std
   process:
     - internal/sedoc
-    - internal/settings
+    - internal/settings/settingsfile
     - internal/vc
     - internal/work/state
     - std
   sedoc:
-    - internal/settings
+    - internal/settings/component
     - internal/work/state
   sentinel:
     - internal/agent

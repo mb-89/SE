@@ -103,11 +103,28 @@ func TestRealAKeptGoListIsThatOfGo(t *testing.T) {
 		if (gotErr == nil) != (wantErr == nil) {
 			t.Fatalf("%s: %v; go says %v", what, gotErr, wantErr)
 		}
-		a, b := plainJSON(t, got.kept()), plainJSON(t, want.kept())
+		a, b := plainJSON(t, got.toKeep()), plainJSON(t, want.toKeep())
 		if a != b {
 			t.Fatalf("%s:\n%s\ngo says\n%s", what, a, b)
 		}
 		return started
+	}
+	command := func(what string) { // as se test and se push ask, with what the step before kept
+		t.Helper()
+		s, err := selection{}, error(nil)
+		if s.loose, s.whole, s.tree, s.differ, err = treeHashes(x); err != nil {
+			t.Fatal(err)
+		}
+		var got, want listing
+		var gotErr, wantErr error
+		got, gotErr = s.listed(x, ".")
+		want.plain, want.mains, want.dirs, wantErr = goPackages(x, ".")
+		if (gotErr == nil) != (wantErr == nil) {
+			t.Fatalf("a command, %s: %v; go says %v", what, gotErr, wantErr)
+		}
+		if a, b := plainJSON(t, got.toKeep()), plainJSON(t, want.toKeep()); a != b {
+			t.Fatalf("a command, %s:\n%s\ngo says\n%s", what, a, b)
+		}
 	}
 	for _, step := range []struct {
 		what string
@@ -164,7 +181,13 @@ func TestRealAKeptGoListIsThatOfGo(t *testing.T) {
 			git("commit", "-qm", "step", "--allow-empty")
 			did = append(did, "commit")
 		}
-		compare(fmt.Sprintf("seed %d, step %d, %v", seed, step, did))
+		what := fmt.Sprintf("seed %d, step %d, %v", seed, step, did)
+		if step%3 != 0 { // some steps of the hook alone come between
+			command(what)
+		}
+		if step%3 != 1 {
+			compare(what)
+		}
 	}
 
 	tests := func() (started bool) { // as se test and se push ask
@@ -174,7 +197,7 @@ func TestRealAKeptGoListIsThatOfGo(t *testing.T) {
 		if s.loose, s.whole, s.tree, s.differ, err = treeHashes(x); err != nil {
 			t.Fatal(err)
 		}
-		if _, _, _, err := s.listed(x, "."); err != nil {
+		if _, err := s.listed(x, "."); err != nil {
 			t.Fatal(err)
 		}
 		return starts != was
@@ -182,15 +205,19 @@ func TestRealAKeptGoListIsThatOfGo(t *testing.T) {
 	git("checkout", "-q", "--", ".")
 	git("clean", "-fdq")
 	put("a/new.go", "package a\n")
-	if !compare("a new file") || !tests() {
-		t.Error("the tests took the answer that the hook kept: it is of no tree")
+	if !compare("a new file") || tests() {
+		t.Error("the tests ask go for what the hook kept")
 	}
 	put("a/new.go", "package a\n\nfunc New() {}\n")
 	if compare("the hook after the tests") {
 		t.Error("the hook asks go for what the tests kept")
 	}
+	if tests() {
+		t.Error("the tests ask go after an edit in a function")
+	}
+	put("a/new.go", "package a\n\nimport _ \"os\"\n")
 	if !tests() {
-		t.Error("the tests took the answer of another tree")
+		t.Error("the tests took the answer from before a new import")
 	}
 	if tests() {
 		t.Error("the tests ask go twice for one tree")

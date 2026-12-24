@@ -2,7 +2,7 @@ package testsel
 
 import (
 	"maps"
-	"se/internal/sentinel"
+	"se/internal/sentinel/sentinelname"
 	"slices"
 	"strings"
 
@@ -196,10 +196,14 @@ func findings(tests []Result) []api.Finding {
 // leveled gives fs with the rules of the tests, but a failed test, at the levels that the project sets (rule.<id>.level); one that is off is
 // left out.
 func leveled(x sio.IO, fs []api.Finding) []api.Finding {
+	if len(fs) == 0 {
+		return nil
+	}
 	var out []api.Finding
+	level := checks.LevelsOf(x)
 	for _, f := range fs {
 		if on := true; f.Severity != "" && f.Rule != TestRule {
-			if f.Severity, on = checks.LevelOf(x, f.Rule, f.Severity); !on {
+			if f.Severity, on = level(f.Rule, f.Severity); !on {
 				continue
 			}
 		}
@@ -252,7 +256,7 @@ func publish(x sio.IO, tests []Result) error {
 	if x.Hub == nil || state.Mode(x) != "SE" {
 		return nil
 	}
-	port, err := x.Hub.Port(sentinel.ModuleName)
+	port, err := x.Hub.Port(sentinelname.ModuleName)
 	if err != nil {
 		return err
 	}

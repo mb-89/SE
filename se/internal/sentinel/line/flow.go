@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	sio "se/internal/io"
 	"se/internal/sentinel/shell"
 )
 
@@ -93,3 +94,32 @@ func Records(words []string, line string, commits bool) []string {
 
 // recordForm is a record at the start of a line, or of a text in quotes. \n is the line break of printf.
 var recordForm = regexp.MustCompile(`(?m)(?:^|["']|\\n)(SE-[A-Z][A-Za-z-]*[ \t]*:[^\n"']*)`)
+
+// Unmasks says whether the line takes the mark of the session away from a program that asks who acts: se, one that gives se a terminal, and
+// a shell with a script, which can hold either. What a shell runs with -c is a command of its own here.
+func Unmasks(words []string, vars map[string]string) bool {
+	gone := func(n string) bool { v, set := vars[n]; return set && v == "" }
+	if len(words) == 0 {
+		return false
+	}
+	marks := slices.ContainsFunc(sio.Marks(), gone)
+	switch p := shell.Program(words[0]); {
+	case oneOf("script expect unbuffer tmux screen dtach abduco winpty se", p):
+		return marks
+	case p == "node": // the flow tool takes CLAUDECODE for the mark
+		return gone("CLAUDECODE")
+	case oneOf("sh bash zsh dash ksh pwsh", p):
+		_, inline := shell.Wrapped(words)
+		return (marks || gone("CLAUDECODE")) && !inline && slices.ContainsFunc(words[1:], func(w string) bool { return !strings.HasPrefix(w, "-") })
+	}
+	return false
+}
+
+// Sets says whether the simple command names a setting of Git whose name begins with section, in lower case.
+func Sets(words []string, section string) bool {
+	if len(words) == 0 || shell.Program(words[0]) != "git" {
+		return false
+	}
+	sub, rest, _ := gitSub(words[1:])
+	return sub == "config" && slices.ContainsFunc(rest, func(w string) bool { return strings.HasPrefix(strings.ToLower(w), section) })
+}

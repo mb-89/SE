@@ -257,7 +257,7 @@ func TestAReleaseWaitsForEveryRule(t *testing.T) {
 	x, _ := twoOfOneID(t)
 	_ = x.Files.(*files.Fake).Seed("se.yaml", []byte("rule.chk-025.level: \"warning\"\n"))
 	var not sio.NotChecked
-	if _, err := Release(x, []string{"docs/a.md", "docs/b.md"}); !errors.As(err, &not) {
+	if _, err := Release(x); !errors.As(err, &not) {
 		t.Errorf("a release with no index: %v; want what did not check", err)
 	}
 }

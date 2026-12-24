@@ -17,7 +17,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/io/vcs"
+	"se/internal/io/vcs/gitwords"
 	"se/internal/learn/privacy"
 	"se/internal/private"
 	pub "se/internal/release"
@@ -74,7 +74,7 @@ func (o *outgoing) open(places []string) *cli.Answer {
 	for _, p := range places {
 		t, err := o.target(p)
 		if err != nil {
-			a := cli.Refuse(errid.LandPublishPlace, "no release to the place "+p+": "+vcs.Line(err), "correct "+placesKey+", or make the place answer, then se release")
+			a := cli.Refuse(errid.LandPublishPlace, "no release to the place "+p+": "+gitwords.Line(err), "correct "+placesKey+", or make the place answer, then se release")
 			return &a
 		}
 		o.targets = append(o.targets, t)
@@ -158,7 +158,7 @@ func (o *outgoing) make(version, notes, dev, tip string, way state.UnderWay) *cl
 			return &a
 		}
 		if err := x.VCS.Checkout(id); err != nil {
-			a := cli.Refuse(errid.LandCheckout, "cannot check out "+id[:min(7, len(id))]+" ("+vcs.Line(err)+")", "se release again")
+			a := cli.Refuse(errid.LandCheckout, "cannot check out "+id[:min(7, len(id))]+" ("+gitwords.Line(err)+")", "se release again")
 			return &a
 		}
 		return nil
@@ -167,7 +167,7 @@ func (o *outgoing) make(version, notes, dev, tip string, way state.UnderWay) *cl
 	if o.pages != "" {
 		diff, err := x.VCS.Changed(dev + ".." + tip)
 		if err != nil {
-			a := cli.Fail(errid.VcGit, "cannot compare the release with the version in work ("+vcs.Line(err)+")", "se release again")
+			a := cli.Fail(errid.VcGit, "cannot compare the release with the version in work ("+gitwords.Line(err)+")", "se release again")
 			return &a
 		}
 		apart = slices.ContainsFunc(diff, func(p string) bool { return !strings.HasPrefix(p, releases) })
@@ -208,7 +208,7 @@ func (o *outgoing) make(version, notes, dev, tip string, way state.UnderWay) *cl
 	for _, t := range o.targets { // a place that is not SE's takes nothing, and each file arrives as it is
 		changed, err := t.Takes(o.release)
 		if err != nil {
-			a := cli.Refuse(errid.LandPublishPlace, "no release to the place "+t.Name()+": "+vcs.Line(err), "do that, or correct "+placesKey+", then se release")
+			a := cli.Refuse(errid.LandPublishPlace, "no release to the place "+t.Name()+": "+gitwords.Line(err), "do that, or correct "+placesKey+", then se release")
 			return &a
 		}
 		for _, dir := range changed {
@@ -237,7 +237,7 @@ func (o *outgoing) run() *cli.Answer {
 	}
 	untracked, changed, err := local(o.x.VCS)
 	if err != nil {
-		a := cli.Fail(errid.VcGit, "cannot list the local changes ("+vcs.Line(err)+")", "se release again")
+		a := cli.Fail(errid.VcGit, "cannot list the local changes ("+gitwords.Line(err)+")", "se release again")
 		return &a
 	}
 	if made := append(untracked, changed...); len(made) > 0 {
@@ -318,7 +318,7 @@ func (o *outgoing) send(a cli.Answer) cli.Answer {
 			if i > 0 {
 				a.Result += "; published to " + strings.Join(o.names()[:i], ", ")
 			}
-			return a.Warn(o.release.Version+" is tagged; publish "+t.Name()+": "+vcs.Line(err), o.again())
+			return a.Warn(o.release.Version+" is tagged; publish "+t.Name()+": "+gitwords.Line(err), o.again())
 		}
 	}
 	a.Result += "; published to " + strings.Join(o.names(), ", ")
@@ -357,7 +357,7 @@ func (o *outgoing) tagged(remote, last string, tags []sio.Tag) *cli.Answer {
 		far, err = o.x.VCS.RemoteTags(rs[i].URL)
 	}
 	if err != nil {
-		a := cli.Refuse(errid.LandRemoteSilent, "cannot read the tags of "+remote+" ("+vcs.Line(err)+")", "make it answer, then se release")
+		a := cli.Refuse(errid.LandRemoteSilent, "cannot read the tags of "+remote+" ("+gitwords.Line(err)+")", "make it answer, then se release")
 		return &a
 	}
 	same := func(g sio.Tag) bool {
@@ -394,7 +394,7 @@ func publishAgain(x sio.IO, schema state.Schema, t cli.Term, remote, last string
 	for _, p := range o.targets {
 		there, err := p.Has(last)
 		if err != nil {
-			a := cli.Refuse(errid.LandPublishPlace, "cannot read the place "+p.Name()+": "+vcs.Line(err), "make it answer, then se release")
+			a := cli.Refuse(errid.LandPublishPlace, "cannot read the place "+p.Name()+": "+gitwords.Line(err), "make it answer, then se release")
 			return &a
 		}
 		if !there {

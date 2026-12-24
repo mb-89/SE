@@ -277,6 +277,9 @@ func TestASearchOffersWhatSEMakes(t *testing.T) {
 		t.Errorf("%+v", a)
 	}
 	for _, e := range docs {
+		if e.Topic == "form document" {
+			t.Error("the base form is no document")
+		}
 		ref := strings.Fields(e.Text[strings.Index(e.Text, "se doc create ")+len("se doc create "):])[0]
 		name, whole := strings.CutPrefix(ref, "se-std/") // a name with a folder needs its module, else the folder is read as one
 		if _, err := sedoc.Load(std.FS, name); err != nil || !whole {

@@ -110,6 +110,16 @@
     - internal/checks/boundary::TestPlantedOsImportIsError
     - internal/checks/boundary::TestEachDoorHasAnOutsideThing
     - internal/checks/boundary::TestTodaysTree
+- id: IT31
+  source: ch6/i2/integration.yaml
+  text: 'IT31 (Q17.b): given a machine with SE and every component installed, and a project in use; when every component is removed; then only the RUNME script and the folders in use remain'
+  serves: [IT31, Q17.b]
+  proof:
+    - internal/install::TestRemoveAsksAndTakesEveryFolder
+    - internal/install::TestSideToolsAreInstalled
+    - internal/install::TestRemoveTakesThePluginAway
+    - tests/cases/i2/story-06-remove-se.yaml::S6.u1.e2
+  note: 'the components are SE, its side tools and what it adds to the agent; none comes from another repository yet (#2759)'
 - id: IT32
   source: ch6/i2/integration.yaml
   text: 'IT32 (Q17.c): given components A and B, where B needs A; when A is removed; then B is used; then at the removal and at B''s use, SE names A and B in the Q5 form: A is missing for B'

@@ -2,6 +2,7 @@ package checks
 
 import (
 	"errors"
+	"fmt"
 	"math"
 	"slices"
 	"strings"
@@ -139,6 +140,156 @@ func (s staged) Look(p string, most int) (int64, []byte, error) {
 	default:
 		return s.git.Object(id, most)
 	}
+}
+
+// mostSent is how many commits of a push Sends reads: more than one work has, and fewer than the first push of an old repository.
+const mostSent = 1000
+
+// Sends is a look at what a push sends.
+type Sends struct {
+	Taken []Taken // what is new there
+	Maybe []Taken // what the place of the push can have already, for this clone does not know what it has: it is told, and stops nothing
+	All   bool    // it read each commit
+}
+
+// Doubt gives what SE did not check, and the way to look by hand; "" for nothing.
+func (s Sends) Doubt() (cause, remedy string) {
+	switch {
+	case !s.All:
+		return fmt.Sprintf("not checked: the push sends more than %d commits, and SE looked for private and large files in the newest %d of them only", mostSent, mostSent),
+			"git log --name-only --diff-filter=A names the files of the others: look there for a handover, a retro and a large file"
+	case len(s.Maybe) > 0:
+		return "not checked: this clone never fetched from the place of the push, so SE does not know what is there already, and stops only a handover and a retro that no remote has",
+			"git fetch from it; then push again"
+	}
+	return "", ""
+}
+
+// PushTakes gives the refusals for what the push of the commit id to the remote brings, where far is the commit that the branch has there
+// ("" or zeros: none): the same five things as CommitTakes. It is the second net: a commit can come from a clone where no hook of SE stands. The
+// remote keeps each commit for good, so a handover, a retro and a large file count in each of them, also when a later one takes it out. A
+// derived file and many small binary files count as the last commit has them: in the history they are no harm.
+func PushTakes(x sio.IO, remote, id, far, chat string) (Sends, error) {
+	c, err := x.VCS.Carries(remote, id, far, mostSent)
+	if err != nil {
+		return Sends{}, err
+	}
+	out := Sends{All: c.All}
+	allowed := AllowedIn(x, chat)
+	now := x
+	now.Files = committed{x.Files, x.VCS, id}
+	hit := map[string][]sio.Carried{}
+	var last, fresh []string // of the last commit: the texts that are new, and the files among them that are
+	for _, f := range c.Files {
+		isNew := f.Was < 0
+		if f.Last {
+			if last = append(last, f.Path); isNew {
+				fresh = append(fresh, f.Path)
+			}
+		}
+		switch {
+		case isNew && state.IsHandoverFile(f.Path):
+			hit[HandoverName] = append(hit[HandoverName], f)
+			continue
+		case isNew && tracked.IsFile(f.Path):
+			hit[RetroName] = append(hit[RetroName], f)
+			continue
+		case allowed.has(f.Path) || filtered(now, f.Path):
+			continue
+		}
+		large := f.Size > allowed.Size && f.Was <= allowed.Size || isNew && archive(f.Path)
+		if isNew && !large {
+			_, start, err := x.VCS.Object(f.Blob, 1000)
+			if err != nil {
+				return Sends{}, err
+			}
+			large = compiled(start)
+		}
+		if large {
+			hit[BigName] = append(hit[BigName], f)
+		}
+	}
+	for _, rule := range []string{HandoverName, RetroName, BigName} {
+		var fresh, maybe []sio.Carried
+		for _, f := range hit[rule] {
+			if c.Known || rule != BigName && !f.Elsewhere { // a private text that no remote has is new wherever it goes
+				fresh = append(fresh, f)
+			} else {
+				maybe = append(maybe, f)
+			}
+		}
+		if len(fresh) > 0 {
+			out.Taken = append(out.Taken, inHistory(rule, fresh, c, allowed))
+		}
+		if len(maybe) > 0 {
+			out.Maybe = append(out.Maybe, inHistory(rule, maybe, c, allowed))
+		}
+	}
+	at := &out.Taken
+	if !c.Known {
+		at = &out.Maybe
+	}
+	if _, many := Big(now, fresh, nil, allowed); many.Cause != "" {
+		*at = append(*at, Taken{Rule: ManyName, Cause: many.Cause, Remedy: many.Remedy})
+	}
+	if cause, remedy := derived.Home(now.Files, last); cause != "" {
+		*at = append(*at, Taken{Rule: HomeName, Cause: cause, Remedy: remedy})
+	}
+	return out, nil
+}
+
+// inHistory gives the refusal of the rule for the files fs of the commits of the push c. It gives a command where they stand in one line on a
+// commit of the remote. The way out changes nothing when one of its steps fails.
+func inHistory(rule string, fs []sio.Carried, c sio.Cargo, allowed Allowed) Taken {
+	what := map[string]string{HandoverName: "a handover", RetroName: "a retro", BigName: "a large file"}[rule]
+	var says, paths []string
+	for _, f := range fs {
+		if p := sio.Quote(f.Path); !slices.Contains(paths, p) {
+			paths = append(paths, p)
+			says = append(says, fmt.Sprintf("%s in the commit %.7s", f.Path, f.Commit))
+		}
+	}
+	if n := len(says) - 5; n > 0 {
+		says = append(says[:5], fmt.Sprintf("%d more", n))
+	}
+	out := Taken{Rule: rule, Cause: "the push adds " + what + " (" + strings.Join(says, ", ") + "): the remote keeps it for good, also when a later commit takes it out"}
+	switch from := c.From; {
+	case from != "":
+		out.Remedy = "make one commit of these commits without it; what SE wrote into them goes with them: git diff --cached --quiet && git reset -q --soft " + from[:min(12, len(from))] +
+			" && git rm -rq --cached --ignore-unmatch " + strings.Join(paths, " ") + ` && git commit -m "<what the work does>"`
+	case !c.Joins:
+		out.Remedy = "take it out of the commit that brings it, before the push, or ask the person"
+	default:
+		out.Remedy = "take it out of the commit that brings it, before the push; a join of branches stands in between, so make the joins again after it, or ask the person"
+	}
+	if rule == BigName {
+		out.Remedy += "; does it belong there, the person allows it: " + allowed.with(fs)
+	}
+	return out
+}
+
+// with gives the command that allows the files fs too.
+func (a Allowed) with(fs []sio.Carried) string {
+	names := slices.Clone(a.Large)
+	for _, f := range fs {
+		if !slices.Contains(names, f.Path) {
+			names = append(names, f.Path)
+		}
+	}
+	return "/se:cfg set " + LargeKey + " " + sio.Quote(strings.Join(names, ",")) + ` --project --why "<why>"`
+}
+
+// committed gives the files as the commit id has them.
+type committed struct {
+	sio.Files
+	git sio.VersionControl
+	id  string
+}
+
+func (c committed) Read(p string) ([]byte, error) { return c.git.Show(c.id, p) }
+
+func (c committed) Look(p string, most int) (int64, []byte, error) {
+	return c.git.Object(c.id+":"+p, most)
 }
 
 // LineTakes gives the refusals of the commit of the shell line rd, before it runs: what CommitTakes gives, as far as the line

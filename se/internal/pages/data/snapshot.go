@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"html"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -18,16 +19,12 @@ import (
 // ReviewDir is the folder of the snapshot files at the project top. SE keeps it out of Git (D16, DEC-U55).
 const ReviewDir = "review/"
 
-// Excluder is the version control door's Exclude: it adds a pattern to .git/info/exclude once; a pattern there
-// already is kept.
-type Excluder interface{ Exclude(pattern string) error }
-
 // Doors are what the snapshot mechanism reaches through the hub: the frame's sealed build, the files door to write
 // the declared output, the version control door, and the clock.
 type Doors struct {
 	Build func(p frame.Page) ([]byte, error)
 	Write func(path string, data []byte) error
-	VCS   Excluder
+	VCS   interface{ Exclude(pattern string) error } // keeps the folder pattern out of Git, also when it is asked again
 	Clock interface{ Now() time.Time }
 }
 
@@ -42,9 +39,10 @@ type Result struct {
 // marker, builds one static file, checks it offline, and writes it into review/, out of Git. A page with no rule is
 // refused (D12). A rule's question without a choice gives the questions and builds nothing (D13).
 func Snapshot(l *List, d Doors, ask Ask, name string, choices map[string]string) (Result, error) {
-	p, ok := l.Get(name)
+	p, ok := l.pages[name]
 	if !ok {
-		return Result{}, l.unknown(name)
+		return Result{}, msg.Refuse(errid.PagesUnknown, "no page "+name, "a page of SE's page list",
+			"ask for one of: "+fmt.Sprint(slices.Sorted(maps.Keys(l.pages))))
 	}
 	if p.Rule == nil {
 		return Result{}, msg.Refuse(errid.PagesSnapshotNone, "the page "+name+" has no snapshot rule",
@@ -104,13 +102,11 @@ func keep(d Doors, m Marker, b []byte) (Result, error) {
 			"embed the resource or remove it from the page")
 	}
 	path := ReviewDir + strings.ReplaceAll(strings.TrimSuffix(name, ".md"), "/", "-") + "-" + m.ID + ".html" // a document has its path as its name
-	if err := d.VCS.Exclude(ReviewDir); err != nil {
-		return Result{}, err
+	err := d.VCS.Exclude(ReviewDir)
+	if err == nil {
+		err = d.Write(path, page)
 	}
-	if err := d.Write(path, page); err != nil {
-		return Result{}, err
-	}
-	return Result{Path: path}, nil
+	return Result{Path: path}, err
 }
 
 // id is a snapshot's ID: the time it was made and the start of the hash of its content.

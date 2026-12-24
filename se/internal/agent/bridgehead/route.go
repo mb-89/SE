@@ -18,7 +18,7 @@ import (
 	sio "se/internal/io"
 	harnessio "se/internal/io/harness"
 	"se/internal/io/localdoor"
-	"se/internal/module"
+	"se/internal/module/host"
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/sentinel"
@@ -100,6 +100,9 @@ type Bridge struct {
 	// Paths keeps the PATH of each open session, by its id: only the start of a session brings it, and an edit needs its
 	// programs. nil: an edit has the daemon's.
 	Paths *sync.Map
+	// Late gives what SE found for the agent of the chat after its answers to the edits, once: it goes to the agent with the next answer. agent
+	// is the subagent, "" for the agent of the session; all takes that of each subagent too. "" for nothing; nil: SE says all at once.
+	Late func(chat, agent string, all bool) string
 }
 
 // pass gives the default answer: the call goes on.
@@ -129,22 +132,22 @@ func (b Bridge) Route(harness string, body []byte, header func(key string) strin
 	missed := sync.OnceFunc(func() {
 		b.Missed.add(1)
 		if b.Missed != nil { // no answer waits for the line, and none breaks with it
-			b.Missed.scans.Go(func() { _ = module.Caught(func() { b.passed(body) }) })
+			b.Missed.scans.Go(func() { _ = host.Caught(func() { b.passed(body) }) })
 		}
 	})
 	go func() {
 		var r result
-		r.broke = module.Caught(func() { r.answer = b.route(harness, body, header, missed) })
+		r.broke = host.Caught(func() { r.answer = b.route(harness, body, header, missed) })
 		got <- r
 	}()
 	cause := "no answer within " + answerWait(event).String()
 	select {
 	case r := <-got:
 		if r.broke == nil {
-			return r.answer
+			return b.withLate(harness, event, body, r.answer)
 		}
 		cause = r.broke.Error()
-		if event == "PreToolUse" && harness == "claude" && module.Caught(func() { b.route(harness, still(body), header, func() {}) }) == nil {
+		if event == "PreToolUse" && harness == "claude" && host.Caught(func() { b.route(harness, still(body), header, func() {}) }) == nil {
 			return refused(cause) // SE judges a call that does nothing, so this one is the cause
 		}
 	case <-late:
@@ -158,6 +161,33 @@ func (b Bridge) Route(harness string, body []byte, header func(key string) strin
 	}
 	code, out, errs := harnessio.Real{}.Answer(a)
 	return httpForm(event, code, out, errs)
+}
+
+// withLate gives the answer to the event of body with what Late has for its chat. Only an answer that the agent reads takes
+// it: one to a call that goes on, or to a prompt. The answer is on its way then, so it is not lost with one that came too late. At a
+// prompt no subagent works in the foreground, so the agent of the session hears what is left of theirs.
+func (b Bridge) withLate(harness, event string, body, answer []byte) []byte {
+	if b.Late == nil || harness != "claude" || !slices.Contains([]string{"PreToolUse", "PostToolUse", "UserPromptSubmit", "SessionStart"}, event) {
+		return answer
+	}
+	var m struct {
+		Session string `json:"session_id"`
+		Agent   string `json:"agent_id"`
+	}
+	var a struct {
+		Decision string `json:"decision"`
+		Spec     struct {
+			Permission string `json:"permissionDecision"`
+		} `json:"hookSpecificOutput"`
+	}
+	if json.Unmarshal(body, &m) != nil || m.Session == "" || json.Unmarshal(answer, &a) != nil || a.Decision != "" || a.Spec.Permission != "" {
+		return answer
+	}
+	text := b.Late(m.Session, m.Agent, event == "UserPromptSubmit")
+	if text == "" {
+		return answer
+	}
+	return []byte(both(string(httpForm(event, 0, text, "")), string(answer)))
 }
 
 // refused is the answer to a tool call that SE cannot judge, because of cause, while it judges others.

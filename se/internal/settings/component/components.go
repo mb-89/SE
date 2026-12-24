@@ -1,0 +1,656 @@
+// This file is ST1.6: the components a project needs (F11.h) and the editable mode (F11.j). It reads the
+// components list of se.yaml and the editable tags of se.local.yaml, finds each component on the clone's remotes,
+// chooses the release its pin admits, keeps the choice in se.lock, and gives the install plan. It installs nothing:
+// only `RUNME setup` installs (IN1.8). The design is old SE's docs/components.md, in YAML (DEC-U11).
+
+package component
+
+import (
+	"errors"
+	"fmt"
+	"maps"
+	"math"
+	"path"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+
+	"go.yaml.in/yaml/v3"
+
+	"se/internal/api/phrase"
+	"se/internal/errid"
+	sio "se/internal/io"
+	"se/internal/msg"
+	"se/internal/settings/settingsfile"
+)
+
+// The files of the components (DEC-U11).
+const (
+	// LocalFile is the clone's own file: the editable tags. Git never takes it (files.Local).
+	LocalFile = sio.LocalFile
+	// LockFile holds the release each pin chose. It is committed.
+	LockFile = "se.lock"
+	// MarkFile marks a release, or a working copy, as a component.
+	MarkFile = "component.yaml"
+	// self is SE: an entry of every tree, so SE's own clone can run SE from its working tree (Story 9).
+	self = "se"
+)
+
+// Locked is the release a pin chose: its version, its commit and the repository it came from.
+type Locked struct {
+	Version string `yaml:"version"`
+	Commit  string `yaml:"commit"`
+	Remote  string `yaml:"remote"`
+}
+
+// Lock is the content of se.lock.
+type Lock struct {
+	Components map[string]Locked `yaml:"components"`
+}
+
+// Item is one component of the install plan. An editable one has Path and no Version or Commit.
+type Item struct {
+	Name string
+	Locked
+	Editable      bool
+	Path          string // the working copy, absolute
+	Dev, Optional bool
+	Via           []string // the hosts that reached the name, the root first
+}
+
+// Plan is what `RUNME setup` installs: the items sorted by name, what stops the install (Refused) and what does not
+// (Warnings). Each problem has cause, expectation and remedy (Q5).
+type Plan struct {
+	Items    []Item
+	Refused  []*msg.Refusal
+	Warnings []*msg.Refusal
+}
+
+// Components gives the install plan of the clone at root (absolute): se.lock where it meets the pins, else a new
+// choice, and each editable component from its working copy. It writes nothing.
+func Components(x sio.IO, root string) Plan {
+	r, p := newResolver(x, root)
+	if p != nil {
+		return Plan{Refused: []*msg.Refusal{p}}
+	}
+	return r.tagged()
+}
+
+// Editable gives the plan of the editable components of the clone at root alone: each tag of se.local.yaml that a list of
+// the project, or of another editable component, names. It asks no remote.
+func Editable(x sio.IO, root string) Plan { return (&resolver{x: x, root: root, here: true}).tagged() }
+
+// tagged resolves the root's list with the editable tags.
+func (r *resolver) tagged() Plan {
+	tags, probs := Tags(r.x)
+	r.editable = tags
+	plan := Plan{}
+	if len(tags) > 0 || !r.here {
+		plan = r.run()
+	}
+	plan.Refused = append(probs, plan.Refused...)
+	return plan
+}
+
+// Pin resolves the pins that se.lock does not meet and writes se.lock, then gives the install plan. The editable
+// tags have no effect on se.lock (C12). A tree with a refusal writes no lock.
+func Pin(x sio.IO, root string) (Plan, error) {
+	r, p := newResolver(x, root)
+	if p != nil {
+		return Plan{Refused: []*msg.Refusal{p}}, nil
+	}
+	rel := r.run()
+	if len(rel.Refused) == 0 {
+		l := Lock{Components: map[string]Locked{}}
+		for _, it := range rel.Items {
+			l.Components[it.Name] = it.Locked
+		}
+		b, _ := yaml.Marshal(l)
+		if err := x.Files.Write(LockFile, b, settingsfile.ModuleName); err != nil {
+			return Plan{}, err
+		}
+	}
+	plan := Components(x, root)
+	for _, q := range rel.Refused {
+		if !slices.ContainsFunc(plan.Refused, func(o *msg.Refusal) bool { return o.Cause == q.Cause }) {
+			plan.Refused = append(plan.Refused, q)
+		}
+	}
+	return plan, nil
+}
+
+// ReadLock reads se.lock; a missing file is an empty lock.
+func ReadLock(f sio.Files) (Lock, error) {
+	l := Lock{Components: map[string]Locked{}}
+	b, err := f.Read(LockFile)
+	if err != nil && !errors.Is(err, sio.ErrNotFound) {
+		return l, err
+	}
+	if err := yaml.Unmarshal(b, &l); err != nil { // no text: it stays empty
+		return l, fmt.Errorf("%s is no YAML lock: %s", LockFile, phrase.YAMLCause(err))
+	}
+	return l, nil
+}
+
+// Spec is one entry of a components list. Rest has the fields that are not of the list.
+type Spec struct {
+	Name     string `yaml:"-"`
+	Version  string
+	Optional bool
+	Dev      bool
+	Rest     map[string]any `yaml:",inline"`
+}
+
+// ReadList reads the components list of a se.yaml. where names the file in a problem. A field the list does not
+// take is a problem, and the entry is skipped.
+func ReadList(data []byte, where string) (out []Spec, probs []*msg.Refusal) {
+	var file struct{ Components map[string]Spec }
+	bad := func(cause string) {
+		probs = append(probs, msg.Refuse(errid.SettingsComponentList, where+": "+cause,
+			"components: {<name>: {version: <pin>, optional: <bool>, dev: <bool>}}", "fix the components list of "+where))
+	}
+	if err := yaml.Unmarshal(data, &file); err != nil {
+		bad(phrase.YAMLCause(err))
+		return nil, probs
+	}
+	for _, name := range slices.Sorted(maps.Keys(file.Components)) {
+		e := file.Components[name]
+		// SE's own ports and settings are no component that the project asks for; a tool file the module toolfile reads
+		if _, file := e.Rest["sha256"]; file || name == self {
+			continue
+		}
+		before := len(probs)
+		for _, f := range slices.Sorted(maps.Keys(e.Rest)) {
+			switch f {
+			case "remote", "path", "trust": // of a module with templates (sedoc.Component)
+			case "editable":
+				probs = append(probs, msg.Refuse(errid.SettingsLocalEditable, where+" tags "+name+" editable",
+					"the editable tag is per clone: it goes into "+LocalFile+", which Git never takes",
+					"move editable of "+name+" from "+where+" to "+LocalFile))
+			default:
+				bad("the entry " + name + " has the field " + f)
+			}
+		}
+		if len(probs) == before && e.Version == "" {
+			bad("the entry " + name + " has no version (its pin)")
+		}
+		if len(probs) == before {
+			e.Name = name
+			out = append(out, e)
+		}
+	}
+	return out, probs
+}
+
+// Tags reads the editable tags of se.local.yaml: name to the path as written. It holds nothing else (C11).
+func Tags(x sio.IO) (map[string]string, []*msg.Refusal) {
+	data, err := x.Files.Read(LocalFile)
+	if errors.Is(err, sio.ErrNotFound) {
+		return nil, nil
+	}
+	only := LocalFile + " holds only components.<name>.editable: <path> (the per-clone tags)"
+	refused := func(id errid.ID, cause, exp, remedy string) (map[string]string, []*msg.Refusal) {
+		return nil, []*msg.Refusal{msg.Refuse(id, cause, exp, remedy)}
+	}
+	if err != nil {
+		return refused(errid.SettingsFileUnreadable, LocalFile+" cannot be read: "+err.Error(), LocalFile+" is readable",
+			"check the file's rights; until then every component comes from its release")
+	}
+	if x.VCS != nil { // a caller with no Git: the setup, which has it, refuses a tracked file
+		if tracked, err := x.VCS.Tracked(LocalFile); err == nil && tracked {
+			return refused(errid.SettingsLocalTracked, "Git tracks "+LocalFile,
+				LocalFile+" is per clone and never committed: its paths are true on one machine only",
+				"git rm --cached "+LocalFile+", add it to .gitignore, and commit that")
+		}
+	}
+	var top map[string]any
+	if err := yaml.Unmarshal(data, &top); err != nil {
+		return refused(errid.SettingsFileForm, LocalFile+" is no YAML map: "+phrase.YAMLCause(err), only, "fix the line the cause names in "+LocalFile)
+	}
+	tags := map[string]string{}
+	var probs []*msg.Refusal
+	for _, k := range slices.Sorted(maps.Keys(top)) {
+		if k != "components" {
+			probs = append(probs, msg.Refuse(errid.SettingsLocalKey, LocalFile+" sets "+k, only,
+				"move "+k+" to "+sio.ProjectFile+" (or set it for this chat with cfg set), and remove it from "+LocalFile))
+		}
+	}
+	comps, _ := top["components"].(map[string]any)
+	for _, name := range slices.Sorted(maps.Keys(comps)) {
+		entry, _ := comps[name].(map[string]any)
+		for _, f := range slices.Sorted(maps.Keys(entry)) {
+			if f != "editable" {
+				probs = append(probs, msg.Refuse(errid.SettingsLocalKey, LocalFile+": the entry "+name+" has the field "+f, only,
+					"set "+f+" of "+name+" in "+sio.ProjectFile+", and remove it from "+LocalFile))
+			}
+		}
+		written, has := entry["editable"]
+		if p, _ := written.(string); p != "" {
+			tags[name] = p
+		} else if has || len(entry) == 0 {
+			probs = append(probs, msg.Refuse(errid.SettingsLocalPath, LocalFile+": the entry "+name+" has no path",
+				"editable: <path> of the working copy", "write the path, or remove the entry "+name))
+		}
+	}
+	return tags, probs
+}
+
+// use is one pin on a name, from one place of the tree.
+type use struct {
+	pin  pin
+	text string
+	via  []string
+}
+
+func (u use) path(name string) string { return strings.Join(append(slices.Clone(u.via), name), " > ") }
+
+// choice is what a name of the tree got.
+type choice struct {
+	item    Item
+	v       version
+	uses    []use
+	missing bool // found nowhere, or its working copy was refused
+}
+
+// resolver resolves one tree. A run starts again when a name needs a release that every pin admits (C5).
+type resolver struct {
+	x        sio.IO
+	root     string
+	remotes  []sio.Remote // origin first, then the others in Git's order
+	lock     Lock
+	editable map[string]string // name to the path as written; nil for se.lock's run
+	tags     map[string]tagsOf // by url
+	extra    map[string][]use  // pins a name must also meet, from an earlier run
+	here     bool              // take the editable components alone: a released one is left out, and no remote is asked
+	chosen   map[string]*choice
+	plan     Plan
+}
+
+type tagsOf struct {
+	tags []sio.Tag
+	err  error
+}
+
+func newResolver(x sio.IO, root string) (*resolver, *msg.Refusal) {
+	rs, err := x.VCS.Remotes()
+	if err != nil {
+		return nil, msg.Refuse(errid.SettingsComponentRemotes, "the remotes cannot be read: "+firstLine(err),
+			"a clone with Git remotes: components are found on them", "run setup in a Git clone")
+	}
+	if i := slices.IndexFunc(rs, func(r sio.Remote) bool { return r.Name == "origin" }); i > 0 {
+		rs = slices.Insert(slices.Delete(slices.Clone(rs), i, i+1), 0, rs[i])
+	}
+	lock, err := ReadLock(x.Files)
+	if err != nil {
+		return nil, msg.Refuse(errid.SettingsComponentLock, firstLine(err), LockFile+" as Pin writes it",
+			"remove "+LockFile+" and run setup again: it chooses each release again")
+	}
+	return &resolver{x: x, root: root, remotes: rs, lock: lock,
+		tags: map[string]tagsOf{}, extra: map[string][]use{}}, nil
+}
+
+// run resolves the root's list, with the editable tags when the resolver has them.
+func (r *resolver) run() Plan {
+	data, err := r.x.Files.Read(sio.ProjectFile)
+	if err != nil && !errors.Is(err, sio.ErrNotFound) {
+		return Plan{Refused: []*msg.Refusal{msg.Refuse(errid.SettingsFileUnreadable, sio.ProjectFile+" cannot be read: "+err.Error(),
+			sio.ProjectFile+" at the top of the project is readable", "check the file's rights")}}
+	}
+	list, probs := ReadList(data, sio.ProjectFile)
+	for range 20 { // each start again adds a pin to a name, so it ends; 20 is far above a real tree
+		r.chosen, r.plan = map[string]*choice{}, Plan{}
+		if !r.walk(list, []string{r.name()}, true) {
+			break
+		}
+	}
+	r.tagsNotMet()
+	for _, n := range slices.Sorted(maps.Keys(r.chosen)) {
+		if c := r.chosen[n]; !c.missing {
+			r.plan.Items = append(r.plan.Items, c.item)
+		}
+	}
+	r.plan.Refused = append(probs, r.plan.Refused...)
+	return r.plan
+}
+
+// walk resolves one list of the tree. It answers true when the run must start again.
+func (r *resolver) walk(list []Spec, via []string, isRoot bool) bool {
+	for _, s := range list {
+		if (s.Dev && !isRoot) || slices.Contains(via, s.Name) { // C4; a name on the path is that host itself
+			continue
+		}
+		p, err := parsePin(s.Version)
+		if err != nil {
+			r.refuse(errid.SettingsComponentPin, via[len(via)-1]+" pins "+s.Name+" to "+s.Version+": "+err.Error(),
+				"a pin as ^1.4, ~1.4.2, 1.4, 1.4.2 or >=1.2,<2", "fix the pin of "+s.Name)
+			continue
+		}
+		u := use{pin: p, text: s.Version, via: slices.Clone(via)}
+		if c, ok := r.chosen[s.Name]; ok {
+			c.uses = append(c.uses, u)
+			if c.missing || c.item.Editable || p.admits(c.v) {
+				continue
+			}
+			if r.common(s.Name, c) {
+				r.extra[s.Name] = slices.Clone(c.uses)
+				return true
+			}
+			first := c.uses[0]
+			r.refuse(errid.SettingsComponentConflict, fmt.Sprintf("%s: no release fits every pin: %s wants %s, %s wants %s", s.Name,
+				first.path(s.Name), first.text, u.path(s.Name), u.text),
+				"one version per name: a name the tree reaches twice has one release that every pin admits",
+				"change one of the two pins so that one release of "+s.Name+" fits both")
+			continue
+		}
+		if path, ok := r.editable[s.Name]; ok {
+			if r.fromWorkingCopy(s, u, path) {
+				return true
+			}
+			continue
+		}
+		if r.here {
+			continue
+		}
+		c := &choice{uses: []use{u}, item: Item{Name: s.Name, Dev: s.Dev, Optional: s.Optional, Via: u.via}}
+		r.chosen[s.Name] = c
+		pins := append([]use{u}, r.extra[s.Name]...)
+		l := r.lock.Components[s.Name]
+		if v, ok := parseVersion("v" + l.Version); ok && admitsAll(pins, v) {
+			c.v, c.item.Locked = v, l
+		} else if !r.find(c, pins) {
+			c.missing = true
+			continue
+		}
+		deps, err := r.x.VCS.ShowRemote(c.item.Remote, "v"+c.item.Version, sio.ProjectFile)
+		if err != nil && !errors.Is(err, sio.ErrNotFound) {
+			r.refuse(errid.SettingsComponentRelease, s.Name+" v"+c.item.Version+": its "+sio.ProjectFile+" cannot be read from "+c.item.Remote+": "+firstLine(err),
+				"the release se.lock or the pin names can be read", "check the remote; or remove "+s.Name+" from "+LockFile)
+			continue
+		}
+		if r.below(deps, s.Name+" v"+c.item.Version, append(slices.Clone(via), s.Name)) {
+			return true
+		}
+	}
+	return false
+}
+
+// fromWorkingCopy puts the component from its working copy into the plan, and walks its own list (C13).
+func (r *resolver) fromWorkingCopy(s Spec, u use, written string) bool {
+	abs := r.abs(written)
+	c := &choice{uses: []use{u}, item: Item{Name: s.Name, Editable: true, Path: abs, Dev: s.Dev,
+		Optional: s.Optional, Via: u.via}}
+	r.chosen[s.Name] = c
+	if !r.checkWorkingCopy(s.Name, written, abs) {
+		c.missing = true
+		return false
+	}
+	if abs == filepath.ToSlash(r.root) { // the root itself (SE in its own clone): its list is the root's
+		return false
+	}
+	data, err := r.x.Files.Read(abs + "/" + sio.ProjectFile)
+	if err != nil && !errors.Is(err, sio.ErrNotFound) {
+		r.refuse(errid.SettingsComponentCopy, s.Name+" (editable "+written+"): its "+sio.ProjectFile+" cannot be read: "+err.Error(),
+			"the working copy is readable", "check the folder's rights")
+		return false
+	}
+	me := s.Name + " (editable " + written + ")"
+	return r.below(data, me, append(slices.Clone(u.via), me))
+}
+
+// below walks the list in data, the se.yaml of the component me, which via reached.
+func (r *resolver) below(data []byte, me string, via []string) bool {
+	list, probs := ReadList(data, me+"'s "+sio.ProjectFile)
+	r.plan.Refused = append(r.plan.Refused, probs...)
+	return r.walk(list, via, false)
+}
+
+// checkWorkingCopy checks that the path holds the mark of the component name (C15). There is no quiet release.
+func (r *resolver) checkWorkingCopy(name, written, abs string) bool {
+	refuse := func(cause, exp string) bool {
+		r.refuse(errid.SettingsComponentCopy, name+" is editable from "+written+", "+cause, exp,
+			"fix the path of "+name+" in "+LocalFile+", or remove its tag there to use the release")
+		return false
+	}
+	switch b, err := r.x.Files.Read(abs + "/" + MarkFile); {
+	case errors.Is(err, sio.ErrNotFound):
+		return refuse("which holds no "+MarkFile+" (the folder is missing, or it is no component)", "the working copy of "+name+" at the path, with its "+MarkFile)
+	case err != nil:
+		return refuse("which cannot be read: "+err.Error(), "a working copy that SE can read")
+	case marked(b) != name:
+		return refuse("whose "+MarkFile+" names "+strconv.Quote(marked(b)), "the working copy of "+name+": its "+MarkFile+" names "+name)
+	}
+	return true
+}
+
+// marked gives the name of the component that the mark b names, "" for none.
+func marked(b []byte) string {
+	var mark struct{ Name string }
+	_ = yaml.Unmarshal(b, &mark)
+	return mark.Name
+}
+
+// tagsNotMet handles the editable tags that the tree did not reach: SE itself is an entry of every tree (C14);
+// any other is refused.
+func (r *resolver) tagsNotMet() {
+	for _, name := range slices.Sorted(maps.Keys(r.editable)) {
+		if _, ok := r.chosen[name]; ok {
+			continue
+		}
+		if name == self {
+			r.fromWorkingCopy(Spec{Name: self}, use{via: []string{r.name()}}, r.editable[name])
+			continue
+		}
+		r.refuse(errid.SettingsComponentUnused, LocalFile+" tags "+name+" editable, but no components list of the tree names "+name,
+			"an editable tag replaces a component the tree needs",
+			"add "+name+" to the components of "+sio.ProjectFile+", or remove its tag from "+LocalFile)
+	}
+}
+
+// name is the root's name: the base of its folder.
+func (r *resolver) name() string { return filepath.Base(filepath.FromSlash(r.root)) }
+
+func (r *resolver) abs(written string) string {
+	p := filepath.ToSlash(written)
+	if !path.IsAbs(p) && !sio.Drive(p) {
+		p = path.Join(filepath.ToSlash(r.root), p)
+	}
+	return path.Clean(p)
+}
+
+// find looks for the component on each remote's owner, origin first; the first owner with a marked release that
+// every pin admits wins (C1). Found nowhere: a refusal for a required one, a warning for an optional one (C7).
+func (r *resolver) find(c *choice, pins []use) bool {
+	name := c.item.Name
+	var tried []string
+	seen := map[string]bool{}
+	for _, rm := range r.remotes {
+		url := sibling(rm.URL, name)
+		if seen[url] {
+			continue
+		}
+		seen[url] = true
+		ts, err := r.remoteTags(url)
+		if err != nil {
+			tried = append(tried, rm.Name+" ("+url+"): "+firstLine(err))
+			continue
+		}
+		if v, t, ok := r.best(url, name, ts, pins); ok {
+			c.v, c.item.Locked = v, Locked{v.String(), t.ID, url}
+			return true
+		}
+		tried = append(tried, rm.Name+" ("+url+"): no marked release fits "+pinsText(pins))
+	}
+	if len(tried) == 0 {
+		tried = append(tried, "the clone has no remote")
+	}
+	cause := name + " (" + pinsText(pins) + ", from " + pins[0].path(name) + ") is found on no remote's owner: " + strings.Join(tried, "; ")
+	exp := "a repository named " + name + " beside a remote's repository, with a release v<major>.<minor>.<patch> that holds " +
+		MarkFile + " and that the pin admits"
+	remedy := "git remote add <name> <the url of any repository of an owner that has " + name + ">"
+	if c.item.Optional {
+		r.plan.Warnings = append(r.plan.Warnings, msg.Refuse(errid.SettingsComponentNotFound, cause, exp,
+			remedy+"; "+name+" is optional, so SE works without it"))
+	} else {
+		r.refuse(errid.SettingsComponentNotFound, cause, exp, remedy)
+	}
+	return false
+}
+
+// common says whether the repository of the chosen release has one that every pin on the name admits.
+func (r *resolver) common(name string, c *choice) bool {
+	ts, err := r.remoteTags(c.item.Remote)
+	if err != nil || len(r.extra[name]) >= len(c.uses) { // this run had these pins already
+		return false
+	}
+	_, _, ok := r.best(c.item.Remote, name, ts, c.uses)
+	return ok
+}
+
+// best gives the newest release of the tags that every pin admits and that carries the mark of name (C1, C4).
+func (r *resolver) best(url, name string, ts []sio.Tag, pins []use) (version, sio.Tag, bool) {
+	fits := map[version]sio.Tag{}
+	for _, t := range ts {
+		if v, ok := parseVersion(t.Name); ok && admitsAll(pins, v) {
+			fits[v] = t
+		}
+	}
+	for _, v := range slices.SortedFunc(maps.Keys(fits), func(a, b version) int { return slices.Compare(b[:], a[:]) }) {
+		if b, err := r.x.VCS.ShowRemote(url, fits[v].Name, MarkFile); err == nil && marked(b) == name {
+			return v, fits[v], true
+		}
+	}
+	return version{}, sio.Tag{}, false
+}
+
+func (r *resolver) remoteTags(url string) ([]sio.Tag, error) {
+	t, ok := r.tags[url]
+	if !ok {
+		t.tags, t.err = r.x.VCS.RemoteTags(url)
+		r.tags[url] = t
+	}
+	return t.tags, t.err
+}
+
+func (r *resolver) refuse(id errid.ID, cause, exp, remedy string) {
+	r.plan.Refused = append(r.plan.Refused, msg.Refuse(id, cause, exp, remedy))
+}
+
+func admitsAll(pins []use, v version) bool {
+	return !slices.ContainsFunc(pins, func(u use) bool { return !u.pin.admits(v) })
+}
+
+func pinsText(pins []use) string {
+	var out []string
+	for _, u := range pins {
+		if !slices.Contains(out, u.text) {
+			out = append(out, u.text)
+		}
+	}
+	return strings.Join(out, " and ")
+}
+
+// sibling gives the address of the repository name beside the repository at url: the last part of the address
+// replaced, its .git kept (old SE's finding, step 3).
+func sibling(url, name string) string {
+	u, git := strings.CutSuffix(strings.TrimRight(url, "/\\"), ".git")
+	u = u[:strings.LastIndexAny(u, "/\\:")+1] + name
+	if git {
+		u += ".git"
+	}
+	return u
+}
+
+func firstLine(err error) string {
+	l, _, _ := strings.Cut(strings.TrimSpace(err.Error()), "\n")
+	return l
+}
+
+// version is a release version: major, minor, patch.
+type version [3]int
+
+func (v version) String() string { return fmt.Sprintf("%d.%d.%d", v[0], v[1], v[2]) }
+
+// parseVersion reads a release tag v<major>.<minor>.<patch>, written as String writes it: so no two tags are of one version.
+func parseVersion(tag string) (version, bool) {
+	v, _, err := partial(tag)
+	return v, err == nil && tag == "v"+v.String()
+}
+
+// partial reads 1 to 3 dotted numbers, an optional v first; the missing ones are 0. n is how many were given.
+func partial(s string) (version, int, error) {
+	var v version
+	parts := strings.Split(strings.TrimPrefix(strings.TrimSpace(s), "v"), ".")
+	if len(parts) > 3 {
+		return v, 0, fmt.Errorf("%q has more than three numbers", s)
+	}
+	for i, p := range parts {
+		n, err := strconv.Atoi(p)
+		if err != nil || n < 0 || p != strconv.Itoa(n) {
+			return v, 0, fmt.Errorf("%q is no version", s)
+		}
+		v[i] = n
+	}
+	return v, len(parts), nil
+}
+
+// pin is a range of release versions: from from up to below, which it does not admit (old SE's docs/modules.md, "version").
+type pin struct{ from, below version }
+
+// parsePin reads ^1.4 (1.4.0 up to 2.0.0), ~1.4.2 (up to 1.5.0), 1.4 (any 1.4.x), 1.4.2 (exactly) and >=1.2,<2.
+func parsePin(s string) (pin, error) {
+	all := pin{below: version{math.MaxInt}}
+	for _, part := range strings.Split(s, ",") {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			return pin{}, errors.New("an empty pin")
+		}
+		number := strings.TrimLeft(part, "<>=^~")
+		v, n, err := partial(number)
+		if err != nil {
+			return pin{}, err
+		}
+		next := func(i int) version { // the first version above v at the place i
+			var w version
+			copy(w[:], v[:i+1])
+			w[i]++
+			return w
+		}
+		p := all
+		switch strings.TrimSuffix(part, number) {
+		case "^":
+			i := 0
+			for i < n-1 && v[i] == 0 {
+				i++
+			}
+			p = pin{v, next(i)}
+		case "~":
+			p = pin{v, next(min(1, n-1))}
+		case "":
+			p = pin{v, next(n - 1)}
+		case "=":
+			p = pin{v, next(2)}
+		case ">=":
+			p.from = v
+		case ">":
+			p.from = next(2)
+		case "<=":
+			p.below = next(2)
+		case "<":
+			p.below = v
+		default:
+			return pin{}, fmt.Errorf("%q is no version", part)
+		}
+		if slices.Compare(p.from[:], all.from[:]) > 0 {
+			all.from = p.from
+		}
+		if slices.Compare(p.below[:], all.below[:]) < 0 {
+			all.below = p.below
+		}
+	}
+	return all, nil
+}
+
+func (p pin) admits(v version) bool {
+	return slices.Compare(p.from[:], v[:]) <= 0 && slices.Compare(v[:], p.below[:]) < 0
+}

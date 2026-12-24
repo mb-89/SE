@@ -12,6 +12,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
+	"se/internal/io/vcs/gitwords"
 	"se/internal/land"
 	"se/internal/learn/privacy"
 	"se/internal/msg"
@@ -93,7 +94,7 @@ func Sentinel(port sio.HubPort, ms []*resolve.Manifest, at func(cwd string) (sio
 
 // unseen says that nobody looked at the files of the act, for Git did not answer; look is the command that shows them. It warns.
 func unseen(act string, err error, look string) line.Entry {
-	return line.Entry{Rule: checks.ManyName, Cause: "this " + act + " was not checked for large files, a handover or a retro: Git does not say what it takes (" + vcs.Line(err) + ")",
+	return line.Entry{Rule: checks.ManyName, Cause: "this " + act + " was not checked for large files, a handover or a retro: Git does not say what it takes (" + gitwords.Line(err) + ")",
 		Remedy: "look at what it takes: " + look}
 }
 

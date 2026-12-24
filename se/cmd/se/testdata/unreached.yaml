@@ -3,16 +3,14 @@
 # An RD1 card or RG1.8 beside a part means that no card calls it: that card rewrites its folder and leaves the part out.
 
 # Code that only tests use, by folder. A fake beside its door is known by its name.
-test-tools: [internal/checks/boundary, internal/checks/datalang, internal/checks/deps, internal/msg/kit, internal/testkit, tests]
+test-tools: [internal/checks/boundary, internal/checks/datalang, internal/checks/deps, internal/msg/contract/examples, internal/msg/kit, internal/testkit, tests]
 
 # A package (internal/items) or a function (internal/vc.Commit), with all that only it reaches.
 waiting:
   - card: "RD1.1 #2800"
     parts:
-      - internal/hub.Bus.Workspace
       - internal/hub.Contracts.Plan
       - internal/hub.Start
-      - internal/hub.Supervisor.Faults
       - internal/msg.Wiring.Ports
       - internal/msg/contract.Checker.Runs
   - card: "RD1.2 #2801"
@@ -41,11 +39,9 @@ waiting:
       - internal/work.Module.Serve
   - card: "RD1.6 #2805"
     parts:
-      - internal/help.ReadSettings
       - internal/process.Resolution.Pins
   - card: "RD1.8 #2807"
     parts:
-      - internal/log.Log.AppendRaw
       - internal/sedoc.Template.Render
   - {card: "HUB1.6 #2651", parts: [internal/module.Main]}
   - {card: "MOD2 #2863", parts: [internal/module.MainPart]}
@@ -56,7 +52,7 @@ waiting:
       - internal/hub.Claims.Count
       - internal/hub.Claims.Release
       - internal/hub.Claims.Watch
-  - {card: "ST1.7 #2500", parts: [internal/settings.Pin]}
+  - {card: "ST1.7 #2500", parts: [internal/settings/component.Pin]}
   - {card: "LN1.7 #2905", parts: [internal/agent.LogLines, internal/agent.PerStep, internal/agent.Read, internal/learn/retro.MostTime]}
   - {card: "PS5.3 #2517", parts: [internal/learn/notes.Collector.Serve, internal/learn/notes.NewCollector]}
   - card: "VC3.2, the forge door for pull requests and releases"
@@ -79,11 +75,9 @@ waiting:
       - internal/io/forge.notFound
       - internal/io/forge.owner
       - internal/io/forge.releaseOf
-  # From the packages that only this branch holds.
-  - card: "none yet"
+  # Code of a template module runs once a person trusts the module. The issue says that nothing writes that record yet (its DV3).
+  - card: "SET1.3 #2744"
     parts:
-      - internal/msg.Wiring.NamesOf
-      - internal/msg.Wiring.Port
       - internal/sedoc.Registry.Code
       - internal/sedoc.SetTrust
       - internal/sedoc.Template.Accepts

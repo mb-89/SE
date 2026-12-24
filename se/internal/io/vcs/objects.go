@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	sio "se/internal/io"
+	"se/internal/io/vcs/gitwords"
 )
 
 // mostRead is the size of the largest file that Object reads: the kept process gives a file whole.
@@ -36,7 +37,7 @@ func (r *Real) Object(name string, most int) (int64, []byte, error) {
 // Object: see sio.VersionControl. A blob is found by its content in the commits and in the tree.
 func (f *Fake) Object(name string, most int) (int64, []byte, error) {
 	if !f.repo {
-		return 0, nil, ErrNoRepo
+		return 0, nil, gitwords.ErrNoRepo
 	}
 	at := func(b []byte) (int64, []byte, error) { return int64(len(b)), b[:min(most, len(b))], nil }
 	if ref, p, ok := strings.Cut(name, ":"); ok {

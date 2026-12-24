@@ -67,7 +67,7 @@ func TestReleaseNeedsAPerson(t *testing.T) {
 	x, _, g, _ := releaseWorld(t)
 	var out bytes.Buffer
 	a := Release(x, schema(), cli.Term{Out: &out})
-	if a.Kind != cli.Done || a.Result != "no push, no tag: a release needs the yes of a person; the person runs se release in a terminal" ||
+	if a.Kind != cli.Done || a.Result != "no push, no tag: a release needs the yes of a person; the person runs se release in a terminal of their own" ||
 		strings.Contains(out.String(), "Push and tag?") {
 		t.Fatalf("got %+v\n%q", a, out.String())
 	}
@@ -194,6 +194,7 @@ func TestReleaseChecksWithProjectSettings(t *testing.T) {
 	if err := g.CheckoutNew("work"); err != nil {
 		t.Fatal(err)
 	}
+	delete(x.Env, "SE_CHAT") // the yes is the person's
 	if a, _ := release(x, "y\n"); a.Kind != cli.Done || a.Result != "tagged v0.1.0 on release; not pushed: no remote" {
 		t.Fatalf("got %+v", a)
 	}

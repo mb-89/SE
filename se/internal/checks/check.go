@@ -17,12 +17,14 @@ import (
 	"se/internal/checks/issuerefs"
 	"se/internal/cli"
 	"se/internal/errid"
+	"se/internal/errid/register"
 	sio "se/internal/io"
-	"se/internal/io/vcs"
+	"se/internal/io/vcs/gitwords"
 	"se/internal/items"
 	"se/internal/learn/retro/tracked"
 	"se/internal/msg"
 	"se/internal/resolve"
+	"se/internal/resolve/spelling"
 	"se/internal/state"
 )
 
@@ -78,7 +80,7 @@ func Check(x sio.IO, args []string) cli.Answer {
 		if isDir(x.Files, p) {
 			tree, err := Tree(x.VCS)
 			if err != nil {
-				return cli.Fail(errid.VcGit, "cannot list the files to check ("+vcs.Line(err)+")", "se check <path>")
+				return cli.Fail(errid.VcGit, "cannot list the files to check ("+gitwords.Line(err)+")", "se check <path>")
 			}
 			folder = true
 			paths = slices.DeleteFunc(paths, func(q string) bool { return q == p })
@@ -108,7 +110,7 @@ func Check(x sio.IO, args []string) cli.Answer {
 		paths, err = Tree(x.VCS)
 	}
 	if err != nil {
-		return cli.Fail(errid.VcGit, "cannot list the files to check ("+vcs.Line(err)+")", "se check <path>")
+		return cli.Fail(errid.VcGit, "cannot list the files to check ("+gitwords.Line(err)+")", "se check <path>")
 	}
 	chat := x.Harness.Caller(x.Env).Chat
 	if release {
@@ -182,7 +184,7 @@ func nearest(x sio.IO, p, usage string) string {
 	if err != nil {
 		cwd = "."
 	}
-	near := cli.Near(path.Base(p), names)
+	near := spelling.Near(path.Base(p), names)
 	if len(near) == 0 {
 		return usage
 	}
@@ -221,7 +223,7 @@ func sinceHead(g sio.VersionControl) (changed []string, first bool, err error) {
 		changed, none = g.Untracked()
 		err = none
 	}
-	if errors.Is(none, vcs.ErrNoRepo) {
+	if errors.Is(none, gitwords.ErrNoRepo) {
 		err = sio.NotChecked{Input: "the Git repository", Remedy: "git init makes this folder a repository"}
 	}
 	return changed, first, err
@@ -296,7 +298,7 @@ func (r *Result) add(more Result) {
 }
 
 // TreePath is the path of the notes that a check of the whole tree leaves in the open findings: one per rule that it left
-// out, with the reason. The status counts them (state.Part).
+// out, with the reason. The status counts them (tally.Part).
 const TreePath = "the whole tree"
 
 // left gives the rules that a check of the whole tree left out, in place of those of the check before.
@@ -339,6 +341,11 @@ func Whole(x sio.IO, chat string, ps []string) (Result, error) {
 	if res, ok := asked(x, chat, nil, true); ok {
 		return res, nil
 	}
+	return anew(x, chat, ps)
+}
+
+// anew is Whole by this process alone: it reads each file, and asks the owner for nothing.
+func anew(x sio.IO, chat string, ps []string) (Result, error) {
 	gone, err := gone(x, ps)
 	if err != nil {
 		return Result{}, err
@@ -505,10 +512,8 @@ func After(x sio.IO, ev sio.Event, said *Said, more func(x sio.IO, chat, p strin
 	if more != nil && err == nil {
 		var fs []Finding
 		fs, line = more(x, ev.Chat, p)
-		found, err = append(found, fs[:min(len(fs), maxMore)]...), apply(x, ev.Chat, fs)
-		if n := len(fs) - maxMore; n > 0 {
-			line = strings.TrimSuffix(fmt.Sprintf("and %d more of %s; remedy: %s\n%s", n, fs[0].Rule, fs[maxMore].Remedy, line), "\n")
-		}
+		fs, line, err = others(x, ev.Chat, fs, line)
+		found = append(found, fs...)
 	}
 	if err != nil {
 		return cli.Result("").Warn("cannot check "+p+" ("+err.Error()+")", "se check "+p)
@@ -527,6 +532,51 @@ func After(x sio.IO, ev sio.Event, said *Said, more func(x sio.IO, chat, p strin
 	return cli.Result(strings.Join(out, "\n"))
 }
 
+// others keeps the findings fs of another element, and gives those that the answer names, with the line that counts the rest.
+func others(x sio.IO, chat string, fs []Finding, line string) ([]Finding, string, error) {
+	if len(fs) > maxMore {
+		line = more(fs, line)
+	}
+	return fs[:min(len(fs), maxMore)], line, apply(x, chat, fs)
+}
+
+// more gives the line that counts the findings fs beyond those that an answer names, before line.
+func more(fs []Finding, line string) string {
+	return strings.TrimSuffix(fmt.Sprintf("and %d more of %s; remedy: %s\n%s", len(fs)-maxMore, fs[0].Rule, fs[maxMore].Remedy, line), "\n")
+}
+
+// Late keeps the findings fs of a check that ended after the answer to the change of the file p (After), and gives the text for the agent,
+// which waits for it: so it speaks with no finding too. The text is made when it is told. The agent can have repaired what the check found
+// meanwhile, so it names only what is open then.
+func Late(x sio.IO, chat, p string, fs []Finding, line string) (tell func() string) {
+	kept := apply(x, chat, fs)
+	return func() string {
+		now, line := fs, line
+		if o, err := Open(x); err == nil && kept == nil {
+			now = slices.DeleteFunc(slices.Clone(fs), func(f Finding) bool {
+				return !slices.ContainsFunc(o.Findings, func(g Finding) bool { return g.Rule == f.Rule && g.Path == f.Path && g.Cause == f.Cause })
+			})
+			if len(now) < len(fs) { // it counts those of then
+				line = ""
+			}
+		}
+		if n := len(now) - maxMore; n > 0 {
+			line, now = more(now, line), now[:maxMore]
+		}
+		if kept != nil {
+			line = strings.TrimSuffix("warning: the findings are not kept ("+kept.Error()+"); remedy: se check "+p+"\n"+line, "\n")
+		}
+		head := "[SE] checked now, after the change of " + p + ": "
+		switch {
+		case len(now) > 0:
+			return head + strings.TrimSuffix(summary(now)+"\n"+line, "\n")
+		case line != "":
+			return head + line
+		}
+		return head + "no finding"
+	}
+}
+
 // prose runs the prose rules on the person's Markdown file in the chat (E6, F32, CR-13 #829): each break is a
 // finding of its rule at the level in force (warnings now). They replace the file's earlier findings of these rules, and
 // of chk-037 (Vale's, CR-13 #829: no tool runs); a deleted file's findings are removed, and the error is
@@ -541,7 +591,12 @@ func (t *checkRun) prose(chat, p string) ([]Finding, error) {
 	}
 	in := t.layers(chat)
 	found := []Finding{}
-	for _, f := range t.costs.timed(proseGroup(), func() []Finding { return Prose(b) }) {
+	for _, f := range t.costs.timed(proseGroup(), func() []Finding {
+		if a := t.told(p, b); a != nil {
+			return a.prose
+		}
+		return Prose(b)
+	}) {
 		if severity, on := level(in, f.Rule, ""); on {
 			f.Path, f.Severity = p, severity
 			found = append(found, f)
@@ -616,7 +671,7 @@ const FailRule = string(errid.SeFailed)
 // locked (C04): each has rule.<id>.level, for the person. A person's level replaces the reporter's severity.
 func levels() map[string]string {
 	out := map[string]string{}
-	for _, e := range errid.Rules() {
+	for _, e := range register.Rules() {
 		out[e.ID.String()] = e.Level
 	}
 	return out
@@ -698,7 +753,12 @@ func (t *checkRun) checkFile(chat, p string, tree bool) (found []Finding, ok boo
 func issueRefs(rule string) func(x sio.IO, _ *checkRun, p string, b []byte) []Finding {
 	return func(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
 		if t.refs.path != p || !bytes.Equal(t.refs.text, b) { // the two rules read the file in one go
-			t.refs.path, t.refs.text, t.refs.found = p, b, issuerefs.Check(p, b)
+			t.refs.path, t.refs.text = p, b
+			if a := t.told(p, b); a != nil {
+				t.refs.found = a.refs
+			} else {
+				t.refs.found = issuerefs.Check(p, b)
+			}
 		}
 		var out []Finding
 		for _, f := range t.refs.found {

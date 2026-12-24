@@ -3,6 +3,8 @@ package resolve
 import (
 	"slices"
 	"strings"
+
+	"se/internal/resolve/spelling"
 )
 
 // Correction is one input read as another (F33): the input it is (a flag, or "" for a name), the word given and the
@@ -22,56 +24,21 @@ func Readings(word string, choices []string) []string {
 	if slices.Contains(choices, word) {
 		return []string{word}
 	}
-	if found := readings(choices, func(c string) bool { return strings.EqualFold(c, word) }); len(found) > 0 {
-		return found
+	var folded, near []string
+	for _, c := range choices {
+		switch {
+		case slices.Contains(folded, c) || slices.Contains(near, c):
+		case strings.EqualFold(c, word):
+			folded = append(folded, c)
+		case spelling.Distance(word, c) == 1 || len([]rune(word)) >= 2 && strings.HasPrefix(c, word):
+			near = append(near, c)
+		}
 	}
-	return nearReadings(word, choices)
+	if len(folded) > 0 {
+		return folded
+	}
+	return near
 }
 
 // Ambiguous gives the words of a refusal for two or more readings: could mean a or b.
 func Ambiguous(found []string) string { return "could mean " + strings.Join(found, " or ") }
-
-// nearReadings gives the choices at edit distance 1 from word, and those that word starts with two or more letters of.
-func nearReadings(word string, choices []string) []string {
-	return readings(choices, func(c string) bool {
-		return Distance(word, c) == 1 || (len([]rune(word)) >= 2 && strings.HasPrefix(c, word))
-	})
-}
-
-// readings gives the choices that meet ok, once each, in their order.
-func readings(choices []string, ok func(string) bool) []string {
-	var out []string
-	for _, c := range choices {
-		if ok(c) && !slices.Contains(out, c) {
-			out = append(out, c)
-		}
-	}
-	return out
-}
-
-// Distance is the optimal string alignment distance of a and b: the edits that turn a into b, where one edit adds,
-// removes or changes a letter, or swaps two neighbour letters.
-func Distance(a, b string) int {
-	x, y := []rune(a), []rune(b)
-	d := make([][]int, len(x)+1)
-	for i := range d {
-		d[i] = make([]int, len(y)+1)
-		d[i][0] = i
-	}
-	for j := range d[0] {
-		d[0][j] = j
-	}
-	for i := 1; i <= len(x); i++ {
-		for j := 1; j <= len(y); j++ {
-			cost := 1
-			if x[i-1] == y[j-1] {
-				cost = 0
-			}
-			d[i][j] = min(d[i-1][j]+1, d[i][j-1]+1, d[i-1][j-1]+cost)
-			if i > 1 && j > 1 && x[i-1] == y[j-2] && x[i-2] == y[j-1] {
-				d[i][j] = min(d[i][j], d[i-2][j-2]+1)
-			}
-		}
-	}
-	return d[len(x)][len(y)]
-}

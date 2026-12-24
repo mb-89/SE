@@ -33,19 +33,23 @@ func noExample(x sio.IO, t *checkRun, p string, b []byte) []Finding {
 	return out
 }
 
-// level gives the level of the rule in the settings of the project (rule.<id>.level), else the given one, and false for off.
-func (t *checkRun) level(rule, given string) (string, bool) { return LevelOf(t.x, rule, given) }
+// level gives the level of the rule in the settings of the project (rule.<id>.level), else the given one, and false for off. The
+// run reads the settings once.
+func (t *checkRun) level(rule, given string) (string, bool) {
+	if t.levels == nil {
+		t.levels = LevelsOf(t.x)
+	}
+	return t.levels(rule, given)
+}
 
-// LevelOf gives the level of the rule in the settings of the project of x (rule.<id>.level), else the given one, and false
-// for off.
-func LevelOf(x sio.IO, rule, given string) (string, bool) {
-	p, err := portOf(x)
-	if err != nil || p == nil {
-		return given, true
+// LevelsOf reads the settings of the project of x once. It gives a function that says the level of a rule in them
+// (rule.<id>.level), else the given one, and false for off.
+func LevelsOf(x sio.IO) func(rule, given string) (string, bool) {
+	var v sio.Value
+	if p, err := portOf(x); err == nil && p != nil {
+		if now, err := p.Read("settings/effective"); err == nil {
+			v = now
+		}
 	}
-	v, err := p.Read("settings/effective")
-	if err != nil {
-		return given, true
-	}
-	return api.LevelOf(v, rule, given)
+	return func(rule, given string) (string, bool) { return api.LevelOf(v, rule, given) }
 }
