@@ -24,7 +24,7 @@ func TestEachMethodOfADoorAsksTheGate(t *testing.T) {
 		free string // the methods that ask nothing
 	}{
 		{git{nil, may}, "Close"},
-		{files{nil, may, at}, "Folder Holder In Linked Owner Rel Within"},
+		{files{nil, may, at}, "Folder Holder In Owner Rel Within"},
 		{system{nil, may}, "Abs Env Join Lines Lock Name Start Users"},
 		{programs{nil, may}, "Detach File OnPath Terminal Tool Where"},
 		{chats{nil, may}, "Answer Caller Door Event Folders Path SpawnDepth Starter Version WorkFolders"},
