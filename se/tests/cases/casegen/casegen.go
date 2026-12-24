@@ -44,6 +44,7 @@ type Line struct {
 	Source string   // the source file
 	Text   string   // what the case checks; a change of it puts a written case back to pending
 	Serves []string // the story row (S2.r1), or the integration test and its sentence (IT1, C1.a)
+	Idle   bool     // SE does nothing here: the line has a case only when somebody wrote one
 }
 
 var (
@@ -106,7 +107,7 @@ func Story(name, text string) ([]Line, error) {
 		case !ok:
 		case !strings.Contains(b, "```"):
 			out = append(out, Line{ID: fmt.Sprintf("%s.u%d", sid, i+1), Table: name, Source: src,
-				Text: "you: " + you + " | SE: " + se, Serves: []string{row}})
+				Text: "you: " + you + " | SE: " + se, Serves: []string{row}, Idle: strings.HasPrefix(se, "Nothing;")})
 		default:
 			k := 0
 			for _, f := range reFence.FindAllStringSubmatch(b, -1) {
@@ -257,7 +258,9 @@ func Merge(lines []Line, old []byte) ([]byte, Report, error) {
 			rep.Kept = append(rep.Kept, l.ID)
 			continue
 		}
-		out = append(out, Pending(l))
+		if !l.Idle {
+			out = append(out, Pending(l))
+		}
 	}
 	reset := map[string]bool{}
 	for i := range olds {
@@ -271,7 +274,7 @@ func Merge(lines []Line, old []byte) ([]byte, Report, error) {
 		}
 	}
 	for _, l := range lines {
-		if !reset[l.ID] && !slices.Contains(rep.Kept, l.ID) {
+		if !l.Idle && !reset[l.ID] && !slices.Contains(rep.Kept, l.ID) {
 			rep.Pending = append(rep.Pending, l.ID)
 		}
 	}

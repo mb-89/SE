@@ -294,7 +294,7 @@ The sentences and the generated contract tests each package must pass; they go o
 |---|---|---|
 | SB1 | - | `items/ids` 3, `log/append` 2 |
 | SH1.1 | - | `hub/services` 2, `install/record` 3, `items/changed` 3 |
-| PC1 | F54.d, Q8 | `items/put` 4, `notes/done` 2, `person/ask` 2, `retro/decide` 2, `settings/effective` 3 |
+| PC1 | F54.d, Q8 | `items/put` 4, `notes/done` 2, `retro/decide` 2, `settings/effective` 3 |
 | DI1.1 | - | `checks/run` 3, `files/changed` 3, `files/since` 2, `findings/*` 20, `findings/se` 3, `items/changed` 3, `items/ids` 3, `items/query` 2, `joins/compared` 6 |
 | PL1.1 | - | `findings/*` 10, `items/changed` 3, `items/query` 2, `notes/collect` 2, `notes/open` 3, `results/tests` 3, `session/events` 3, `steps/gates` 5, `steps/resolved` 4 |
 | PL1.2 | - | `plan/schedule` 4 |
@@ -386,10 +386,9 @@ The sentences and the generated contract tests each package must pass; they go o
 | AB1.3 | F1.b | - |
 | AB1.4 | IF1.c | `steps/resolved` 4 |
 | AB1.5 | IF1.b | - |
-| AB2.1 | C1.e, IF1.d | `session/start` 2 |
+| AB2.1 | C1.e, IF1.d | - |
 | AB2.3 | - | `log/append` 2 |
 | AB2.4 | IF1.e | - |
-| AB3.2 | - | `person/ask` 2 |
 | AB4.1 | - | `guard/check` 5, `settings/effective` 3 |
 | AB4.3 | F4.c | - |
 | AB5 | IF4.a | `work/state` 3 |
@@ -400,12 +399,11 @@ The sentences and the generated contract tests each package must pass; they go o
 | PG3.2 | F59.b | - |
 | PG3.3 | F59.c, F59.d | - |
 | PG4 | F56.e | `log/append` 2, `settings/effective` 3 |
-| PG6 | - | `plan/bless` 3 |
 | PG7 | F58.b | `plan/schedule` 4 |
 | PG8 | F61.d, F7.b | `steps/gates` 5, `work/state` 3 |
 | PG9 | F31.c | `trace/current` 4 |
 | PG10 | F11.a, F11.f | `cfg/get` 3, `cfg/set` 12, `items/query` 2 |
-| PG11 | F56.d | `work/bless` 8, `work/packages` 4, `work/send-back` 2 |
+| PG11 | F56.d | `work/bless` 8, `work/packages` 4 |
 | PG12 | F22.b, F22.e | `notes/add` 3, `notes/list` 2, `notes/open` 3 |
 | PG13 | F55.a | `benchmark/advice` 3 |
 | PG14 | F15.e | `release/confirm` 4, `release/status` 3 |
@@ -415,16 +413,13 @@ The sentences and the generated contract tests each package must pass; they go o
 | WQ1.4 | F7.e | - |
 | WQ2.1 | - | `host/issues` 5 |
 | WQ2.3 | - | `guard/check` 5, `settings/effective` 3 |
-| WQ3.1 | - | `session/start` 2 |
 | WQ4.2 | C13 | `push/package` 4 |
 | WQ4.3 | C1.b | - |
 | WQ5.1 | - | `work/packages` 8 |
 | WQ5.2 | - | `work/bless` 13 |
-| WQ5.4 | - | `work/send-back` 2 |
 | WQ5.5 | F56.f | - |
 | WQ5.6 | F57.e | - |
 | WQ5.8 | F56.g | - |
-| WQ7.1 | - | `plan/bless` 3 |
 | WQ7.2 | F57.f | - |
 | WQ7.3 | F57.g | - |
 | WQ7.4 | F53.e | - |

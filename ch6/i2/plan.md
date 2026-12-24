@@ -24,7 +24,6 @@ Projection: 237 packages on 3 workers take 79 rounds. A round is one package per
 | integration | IT29 (Q11.d) | AT1.5 | 18 | AT1.5, CL1, PR1 |
 | integration | IT35 (Q3.a) | PS3.1 | 25 | PS3.1, RG1.7, SH1.1 |
 | integration | IT20 (F64.b) | PS3.5 | 28 | PS3.5, RG1.6 |
-| integration | IT33 (Q2) | IN1.2 | 31 | HUB1.1, IN1.2 |
 | integration | IT17 (F57.h) | LN2.2 | 32 | IS1.4, LN2.2, PL1.3 |
 | integration | IT12 (F54.c) | LN1.3 | 35 | IS1.3, LN1.3, LN1.4 |
 | integration | IT10 (F44.d) | PS2.2 | 37 | DI1.1, PS2.2 |

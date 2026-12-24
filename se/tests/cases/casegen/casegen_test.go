@@ -333,6 +333,22 @@ func TestTablesAreCurrent(t *testing.T) {
 	}
 }
 
+// Where SE does nothing there is nothing to build: the line gets no pending case, and a case that somebody wrote stays.
+func TestALineWhereSEDoesNothing(t *testing.T) {
+	ls, err := Story("story-02-start", strings.Replace(story, "| Works on its own |", "| Nothing; the call is outside SE |", 1))
+	if err != nil || len(ls) != 5 || !ls[2].Idle || ls[1].Idle {
+		t.Fatalf("%+v %v", ls, err)
+	}
+	b, rep, err := Merge(ls, nil)
+	if err != nil || len(read(t, b)) != 4 || slices.Contains(rep.Pending, "S2.u3") {
+		t.Errorf("no case written: %v %v\n%s", err, rep.Pending, b)
+	}
+	b, _, err = Merge(ls, []byte("- id: S2.u3\n  source: a\n  text: '"+ls[2].Text+"'\n  serves: []\n  run: {cmd: se a}\n"))
+	if err != nil || len(read(t, b)) != 5 {
+		t.Errorf("a written case: %v\n%s", err, b)
+	}
+}
+
 // The tables on disk hold no pending case; the runner still gets each of them, made from its line.
 func TestThePendingCasesAreNotKept(t *testing.T) {
 	a, b := Line{ID: "S2.u1.e1", Text: "a"}, Line{ID: "S2.u1.e2", Text: "b"}

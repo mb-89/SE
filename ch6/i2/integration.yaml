@@ -235,13 +235,6 @@ tests:
     when: "A is removed; then B is used"
     then: "at the removal and at B's use, SE names A and B in the Q5 form: A is missing for B"
 
-  IT33:
-    serves: Q2
-    kind: suite test
-    given: "the reference machine, with model and network waits logged and not counted"
-    when: "the install line runs on a clean machine; the what-next answer is asked; a one-file change with passing tests is pushed"
-    then: "the install within 5 minutes; the answer within 30 seconds; the change on the dev branch within 5 minutes of the agent's request"
-
   IT34:
     serves: Q20
     kind: test

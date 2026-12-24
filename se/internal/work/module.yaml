@@ -118,10 +118,7 @@ ports:
   next: {port: answer request answer, name: next/get}
   push: {port: answer request verdict, name: push/package}
   bless: {port: answer request verdict, name: work/bless}
-  send-back: {port: answer request answer, name: work/send-back}
-  plan-bless: {port: answer request verdict, name: plan/bless}
   guard: {port: call action verdict, name: guard/check}
-  start: {port: call request session, name: session/start}
   collect: {port: call request answer, name: notes/collect}
   query: {port: call request item, name: items/query}
   vc-read: {port: call request item, name: vc/read}

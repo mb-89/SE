@@ -771,40 +771,6 @@ package msg
 	guarantee: #Verdict
 }
 
-#requests: "work/send-back": {
-	asks:    "request"
-	answers: "answer"
-	does:    "sends a design input or an output back with the person's words"
-	assume: args: close({package: #Text, part: "input" | "output", note: #Text})
-	guarantee: #Answer
-}
-
-#requests: "plan/bless": {
-	asks:     "request"
-	answers:  "verdict"
-	does:     "blesses the plan; the tests start red"
-	reserved: true
-	act:      {}
-	assume: args: close({})
-	guarantee: #Verdict
-}
-
-#requests: "session/start": {
-	asks:    "request"
-	answers: "session"
-	does:    "starts an agent session through the best adapter (ACP, headless command line, a ticket for a person)"
-	assume: args: close({role: "main" | "worker", package?: #Text})
-	guarantee: #Session & {event: "start"}
-}
-
-#requests: "person/ask": {
-	asks:    "request"
-	answers: "answer"
-	does:    "puts a question to the person in the chat and returns the answer"
-	assume: args: close({question: #Text, choices?: [...#Text]})
-	guarantee: #Answer
-}
-
 #requests: "hub/services": {
 	asks:     "request"
 	answers:  "answer"
