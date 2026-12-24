@@ -8,5 +8,6 @@
 - **What is lost:** nothing. The type `NoRunner` is gone, with its field `Remedy`: no program read it. Why se test cannot run is in the answer as before.
 - **Two lists that only get shorter have one more line each,** for the package that was parted: `between.yaml` (shell, `internal/testsel/edits`) and `pending.yaml` (hook,
   `testsel/edits`). The shell asks for the same things of the same module as before; no command and no module came in.
+- **The table of dropped errors,** `se/tests/silent.md`, names the new places with the reasons of the old ones, and its test now reads `testsel/byhand` and `testsel/edits` too.
 - **Tests:** the tests of both parts went along, with worlds of their own. New is `TestAnEditReadsOnlyWhatChanged`: the memory of files between two edits had no test alone.
 - **How it comes back:** move the files into `testsel` and drop the two lines.

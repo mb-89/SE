@@ -166,22 +166,23 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `state/underway.go Now: m.Git.Branch` | no push is under way | The next push reads the record itself, and stops. |
 | `testsel/again.go KeepFindings: x.Files.Read, 2 times` | the test is there | It is the strict side: it runs again, or its finding stays open. |
 | `testsel/again.go again: x.Files.Read` | the test is there | It is the strict side: it runs again, or its finding stays open. |
-| `testsel/background.go Minute: b.x.VCS.Changed` | no test waits | The runs in the background decide nothing: the push runs the tests itself. |
-| `testsel/background.go Start: p.Read` | no test waits | The runs in the background decide nothing: the push runs the tests itself. |
-| `testsel/background.go hash: b.x.Files.Read` | no test waits | The runs in the background decide nothing: the push runs the tests itself. |
-| `testsel/background.go open: goTests` | no test waits | The runs in the background decide nothing: the push runs the tests itself. |
-| `testsel/canrun.go CanRun: Get` | the default counts | It is asked for a test command by hand alone. |
-| `testsel/canrun.go CanRun: x.Files.Read` | the default counts | It is asked for a test command by hand alone. |
+| `testsel/edits/background.go Minute: b.x.VCS.Changed` | no test waits | The runs in the background decide nothing: the push runs the tests itself. |
+| `testsel/edits/background.go Start: p.Read` | no test waits | The runs in the background decide nothing: the push runs the tests itself. |
+| `testsel/edits/background.go look: b.x.Files.Read` | no test waits | The runs in the background decide nothing: the push runs the tests itself. |
+| `testsel/testsel.go Open: goTests` | no test waits | The runs in the background decide nothing: the push runs the tests itself. |
+| `testsel/byhand/canrun.go ByHand: Get` | the default counts | It is asked for a test command by hand alone. |
+| `testsel/byhand/canrun.go ByHand: x.Files.Read` | the default counts | It is asked for a test command by hand alone. |
 | `testsel/command.go RunCommand: x.Files.Read` | nothing wrong | The command runs again. |
 | `testsel/findings.go holdAll: ResultsFor` | no result is kept for this tree | The results are written anew. |
-| `testsel/flags.go stands: x.Files.List` | the word names no file | The word is a name then, and the run says that no test matches. |
-| `testsel/flags.go stands: x.Files.Read` | the word names no file | The word is a name then, and the run says that no test matches. |
-| `testsel/flags.go testNamed: x.Files.Read` | the word names no file | The word is a name then, and the run says that no test matches. |
-| `testsel/flags.go with: x.Files.List` | the word names no file | The word is a name then, and the run says that no test matches. |
+| `testsel/byhand/instead.go stands: x.Files.List` | the word names no file | The word is a name then, and the run says that no test matches. |
+| `testsel/byhand/instead.go stands: x.Files.Read` | the word names no file | The word is a name then, and the run says that no test matches. |
+| `testsel/byhand/instead.go testNamed: x.Files.List` | the word names no file | The word is a name then, and the run says that no test matches. |
+| `testsel/byhand/instead.go testNamed: x.Files.Read` | the word names no file | The word is a name then, and the run says that no test matches. |
+| `testsel/select.go with: x.Files.List` | the word names no file | The word is a name then, and the run says that no test matches. |
 | `testsel/golang.go below: f.List` | it is a file | The read of it fails then, and that error is told. |
-| `testsel/golang.go goModuleTests: goInputs` | nothing wrong | The result says nothing of the files then, so nothing is kept. |
+| `testsel/golang.go goModuleTests: g.inputs` | nothing wrong | The result says nothing of the files then, so nothing is kept. |
 | `testsel/golang.go goModuleTests: x.Files.Read` | the file is there | It is the strict side: go reads it itself, and says why it cannot. |
-| `testsel/golang.go goModules: x.Files.Read` | the file is there | It is the strict side: go reads it itself, and says why it cannot. |
+| `testsel/golang.go GoModules: x.Files.Read` | the file is there | It is the strict side: go reads it itself, and says why it cannot. |
 | `testsel/golang.go goPackages: x.Files.Rel` | nothing wrong | The package is outside the project. |
 | `testsel/golang.go goTests: treeHashes` | nothing wrong | No pass is kept for another run. |
 | `testsel/golang.go goneFiles: x.Files.Read` | the file is there | It is the strict side: go reads it itself, and says why it cannot. |
@@ -190,31 +191,31 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `testsel/golang.go testdata: x.Files.List` | nothing wrong | The folder testdata itself is asked for, and its error is told. |
 | `testsel/golisted.go packages: x.VCS.Tip` | nothing wrong | Go is asked again. |
 | `testsel/golisted.go same: x.Files.Read` | nothing wrong | Go is asked again. |
-| `testsel/golisted.go view: since` | nothing wrong | Go is asked again. |
+| `testsel/edits/edits.go view: testsel.Since` | nothing wrong | Go is asked again. |
 | `testsel/green.go generated: x.Files.Read` | nothing wrong | It is the strict side: the file must belong to an element. |
 | `testsel/green.go tellNow: x.Files.Read` | nothing wrong | The hint is told once more. |
 | `testsel/green.go there: x.Files.Read` | the test is there | It is the strict side: the code is compared with the elements. |
 | `testsel/leg.go boundOf: f.List` | the folder is no module | Its own files count then, so more legs run. |
 | `testsel/leg.go boundOf: f.Read` | the folder is no module | Its own files count then, so more legs run. |
-| `testsel/leg.go contractOf: f.Read` | the folder is no module | Its own files count then, so more legs run. |
+| `testsel/leg.go contractsOf: f.Read` | the folder is no module | Its own files count then, so more legs run. |
 | `testsel/leg.go leg: x.Files.List` | there is no such file | It is refused, with another cause. |
 | `testsel/leg.go leg: x.Files.Read` | there is no such file | It is refused, with another cause. |
 | `testsel/leg.go leg: x.VCS.Head` | there is no such file | It is refused, with another cause. |
 | `testsel/list.go Checks: x.Files.Read` | nothing wrong | The check runs again. |
 | `testsel/list.go readers: listOf` | the list names no test | The run of the checks reads the same list, and stops. |
 | `testsel/listkept.go fromOutside: x.Files.Read` | nothing wrong | Go is asked again. |
-| `testsel/listkept.go listed: x.Files.Read` | nothing wrong | Go is asked again. |
+| `testsel/listkept.go listed: x.VCS.Changed` | nothing wrong | Go is asked again. |
 | `testsel/listkept.go listed: s.beside, 2 times` | nothing wrong | Go is asked again, and its answer is not kept. |
 | `testsel/listkept.go listed: treeHashes` | nothing wrong | The answer of go is not kept. |
 | `testsel/listkept.go listed: x.VCS.Tip` | nothing wrong | Go is asked again. |
 | `testsel/listkept.go others: x.Files.Read` | nothing wrong | The file counts as changed, and go is asked. |
-| `testsel/listkept.go remember: since` | nothing wrong | Go is asked again. |
+| `testsel/listkept.go remember: Since` | nothing wrong | Go is asked again. |
 | `testsel/listkept.go sums: x.Files.Read` | the file has no hash | Git tells of its change, as it did before there was a hash. |
 | `testsel/listkept.go remember: x.VCS.Changed` | nothing wrong | Go is asked again. |
 | `testsel/listkept.go remember: x.VCS.Files` | nothing wrong | Go is asked again. |
 | `testsel/listkept.go remember: x.VCS.Tip` | nothing wrong | Go is asked again. |
-| `testsel/listkept.go remembered: x.Files.Read` | nothing wrong | Go is asked again. |
-| `testsel/listkept.go remembered: differ` | nothing wrong | Go is asked again. |
+| `testsel/listkept.go keptFor: x.Files.Read` | nothing wrong | Go is asked again. |
+| `testsel/golisted.go packages: x.VCS.Changed` | nothing wrong | Go is asked again. |
 | `testsel/listkept.go write: x.Files.Write` | nothing wrong | Go is asked again. |
 | `testsel/mutaterun.go Mutate: x.Files.Remove` | nothing wrong | It breaks a copy of the code to find weak tests. It decides nothing. |
 | `testsel/mutaterun.go chosen: w.x.VCS.Show` | nothing wrong | It breaks a copy of the code to find weak tests. It decides nothing. |
@@ -225,23 +226,23 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `testsel/mutaterun.go try: w.disk.Read` | nothing wrong | It breaks a copy of the code to find weak tests. It decides nothing. |
 | `testsel/ossuite.go OSSuite: x.OS.Name` | nothing wrong | The record says no system. |
 | `testsel/rannothing.go files: inTree` | nothing wrong | It is the strict side: the project has a test, so the run is no pass. |
-| `testsel/rannothing.go testFile: x.Files.Read` | nothing wrong | It is the strict side: the project has a test, so the run is no pass. |
-| `testsel/results.go keepSeen: ResultsFor` | no result is kept for this tree | The results are written anew. |
+| `testsel/rannothing.go HasTestFile: x.Files.Read` | nothing wrong | It is the strict side: the project has a test, so the run is no pass. |
+| `testsel/results.go keepResults: ResultsFor` | no result is kept for this tree | The results are written anew. |
 | `testsel/suites.go moduleHash: x.Files.Read` | the module has another file | It is the strict side: the suite is stale. |
-| `testsel/tables.go goFiles: x.Files.List` | the test reads no such table | It is the strict side: the case has no result. |
+| `testsel/tables.go reads: r.x.Files.List` | the test reads no such table | It is the strict side: the case has no result. |
 | `testsel/tables.go reads: r.x.Files.Read` | the test reads no such table | It is the strict side: the case has no result. |
-| `testsel/testsel.go AfterChange: k.afterChange` | no line on the tests | A tree in the middle of an edit often does not list. It only tells the agent early: se push runs the tests itself. |
+| `testsel/edits/edits.go AfterChange: k.afterChange` | no line on the tests | A tree in the middle of an edit often does not list. It only tells the agent early: se push runs the tests itself. |
 | `testsel/testsel.go Test: checks.Open` | no test has an open finding | The end of the run keeps its findings in the same set, and says when it cannot. |
 | `testsel/testsel.go Test: x.Hub.Port` | no test has an open finding | The end of the run keeps its findings in the same set, and says when it cannot. |
 | `testsel/testsel.go Test: x.VCS.Tip` | there is a commit | It is refused, with the error of the question before. |
 | `testsel/testsel.go added: x.VCS.Show` | the test is an old one | It is the strict side: the test counts as not run. |
-| `testsel/testsel.go effectiveMode: port.Read` | the default counts | It is the mode of the runs in the background, which decide nothing. |
-| `testsel/testsel.go effectiveMode: x.Hub.Port` | the default counts | It is the mode of the runs in the background, which decide nothing. |
+| `testsel/edits/edits.go effectiveMode: port.Read` | the default counts | It is the mode of the runs in the background, which decide nothing. |
+| `testsel/edits/edits.go effectiveMode: x.Hub.Port` | the default counts | It is the mode of the runs in the background, which decide nothing. |
 | `testsel/tools.go hasTests: x.Files.Read` | nothing wrong | It is the strict side: the project has a test of the language. |
 | `testsel/tools.go hasTests: inTree` | nothing wrong | It is the strict side: the project has a test of the language. |
 | `testsel/tools.go jestTests: x.Files.Rel` | nothing wrong | Another way to the same tool or name is taken. |
 | `testsel/tools.go pyTests: x.Files.List` | nothing wrong | Another way to the same tool or name is taken. |
-| `testsel/tools.go runJest: x.Files.Read` | nothing wrong | Another way to the same tool or name is taken. |
+| `testsel/tools.go RunJest: x.Files.Read` | nothing wrong | Another way to the same tool or name is taken. |
 | `testsel/traced.go HoldsCall: goTests` | nothing wrong | It is the strict side: the tests have no result. |
 | `testsel/traced.go held: x.Files.Read` | the test is gone | Its old pass does not count. |
 | `testsel/traced.go runs: ResultsFor` | no run is kept | An older pass counts for the same code alone. The finding of a test that failed stays open, and stops the push. |

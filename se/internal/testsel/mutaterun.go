@@ -461,7 +461,7 @@ func (w *mutateWorld) overlay(replace map[string]string) error {
 	return w.disk.Write(mutateWork+"overlay.json", b, owner)
 }
 
-// goTest runs the driver in the test binary of the package u: sealed, but for the suite of an I/O module (goRun). It
+// goTest runs the driver in the test binary of the package u: sealed, but for the suite of an I/O module (run). It
 // has no limit of go's own, which would cost all results: the driver limits each run and starts none after its time.
 func (w *mutateWorld) goTest(u string) (sio.Result, error) {
 	run := w.x.Programs.Sealed
