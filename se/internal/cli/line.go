@@ -415,12 +415,7 @@ func ParseCorrected(t resolve.Tool, words []string) (map[string]any, []resolve.C
 func parse(t resolve.Tool, words []string, src *Input) (map[string]any, []resolve.Correction, error) {
 	args := map[string]any{}
 	var fixes []resolve.Correction
-	var pos []resolve.Input
-	for _, in := range t.Inputs {
-		if in.Positional {
-			pos = append(pos, in)
-		}
-	}
+	pos := slices.DeleteFunc(slices.Clone(t.Inputs), func(in resolve.Input) bool { return !in.Positional })
 	usage := "the inputs of se " + t.Name + ": " + strings.TrimPrefix(strings.SplitN(Help(t), "\n", 2)[0], "usage: ")
 	bad := func(cause string) error {
 		return msg.Refuse(errid.CliUsage, cause, usage, "se "+t.Name+" -h gives the inputs")
@@ -862,35 +857,29 @@ func counts(s *msg.State, fs map[string][]msg.Finding, sel *filter.Node, f, age 
 		if x, err := strconv.Atoi(n); err == nil {
 			cell = fmt.Sprintf("%02d", x)
 		}
-		more := k.more
-		if more == "" {
-			more = "the findings below"
-		}
-		fmt.Fprintf(&b, "%s%s  %s; more: %s\n", k.letter, cell, k.what, more)
-		if k.more == "" { // a finding count: its items are in the findings family
-			list := fs[k.letter]
-			switch {
-			case len(list) == 0 && cell == "??":
-				b.WriteString("     not known: no check of the whole tree ran; se check --all runs it\n")
-			case len(list) == 0:
-				b.WriteString("     no findings\n")
-			}
-			for _, x := range list {
-				fmt.Fprintf(&b, "     %s  %s: %s; remedy: %s\n", x.Rule, place(x), msg.First(x.Cause), msg.First(x.Remedy))
-			}
-			continue
-		}
+		fmt.Fprintf(&b, "%s%s  %s; more: %s\n", k.letter, cell, k.what, cmp.Or(k.more, "the findings below"))
+		_, foreign := s.Values["foreign"]
+		found, list, says := k.more == "", fs[k.letter], "" // found: a finding count, whose items are in the findings family
 		switch {
+		case found && len(list) > 0:
+		case found && cell == "??":
+			says = "not known: no check of the whole tree ran; se check --all runs it"
+		case found:
+			says = "no findings"
+		case k.letter == "Q" && cell == "??" && foreign:
+			says = "not known: this is a foreign project: SE counts no queue there"
 		case k.letter == "Q" && cell == "??":
-			why := "SE found no saved queue of se-flow for the GitHub origin of this project; run se-flow's command waiting; if that does not help, update se-flow and SE"
-			if _, ok := s.Values["foreign"]; ok {
-				why = "this is a foreign project: SE counts no queue there"
-			}
-			b.WriteString("     not known: " + why + "\n")
+			says = "not known: SE found no saved queue of se-flow for the GitHub origin of this project; run se-flow's command waiting; if that does not help, update se-flow and SE"
 		case k.letter == "Q" && age != "":
-			b.WriteString("     " + age + ": se-flow read the cards then\n")
+			says = age + ": se-flow read the cards then"
 		case cell == "??":
-			b.WriteString("     not known: no part of SE gave this count\n")
+			says = "not known: no part of SE gave this count"
+		}
+		if says != "" {
+			b.WriteString("     " + says + "\n")
+		}
+		for _, x := range list {
+			fmt.Fprintf(&b, "     %s  %s: %s; remedy: %s\n", x.Rule, place(x), msg.First(x.Cause), msg.First(x.Remedy))
 		}
 	}
 	if b.Len() == 0 {
