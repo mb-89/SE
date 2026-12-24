@@ -193,15 +193,14 @@ func PerStep(entries []Entry, marks []*msg.Log) []StepCost {
 		steps = append([]StepCost{{Step: NoStep, Start: es[0].At}}, steps...)
 	}
 	for i := range steps {
-		switch {
-		case i+1 < len(steps):
-			steps[i].End = steps[i+1].Start
-		case len(es) > 0 && es[len(es)-1].At.After(steps[i].Start):
-			steps[i].End = es[len(es)-1].At
-		default:
-			steps[i].End = steps[i].Start
+		s := &steps[i]
+		s.End = s.Start
+		if i+1 < len(steps) {
+			s.End = steps[i+1].Start
+		} else if n := len(es); n > 0 && es[n-1].At.After(s.Start) {
+			s.End = es[n-1].At
 		}
-		steps[i].Duration = steps[i].End.Sub(steps[i].Start)
+		s.Duration = s.End.Sub(s.Start)
 	}
 	k := 0
 	for _, e := range es {

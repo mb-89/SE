@@ -463,12 +463,12 @@ func parse(t resolve.Tool, words []string, src *Input) (map[string]any, []resolv
 			if at < 0 {
 				return nil, nil, bad("se " + t.Name + " has no input " + w)
 			}
-			args[key(t.Inputs[at])] = flag
+			args[Key(t.Inputs[at])] = flag
 			continue
 		}
 		in := t.Inputs[at]
 		if in.Type == "bool" {
-			args[key(in)] = true
+			args[Key(in)] = true
 			continue
 		}
 		if i+1 >= len(words) {
@@ -486,12 +486,12 @@ func parse(t resolve.Tool, words []string, src *Input) (map[string]any, []resolv
 				last = w
 			}
 		}
-		v, fix, err := corrected(in, w, word)
+		v, fix, err := Corrected(in, w, word)
 		if err != nil {
 			return nil, nil, bad(w + " " + err.Error())
 		}
 		fixes = append(fixes, fix...)
-		args[key(in)] = v
+		args[Key(in)] = v
 	}
 	for i, in := range pos {
 		if len(loose) == 0 {
@@ -509,25 +509,25 @@ func parse(t resolve.Tool, words []string, src *Input) (map[string]any, []resolv
 			word = strings.Join(append([]string{word}, loose...), " ")
 			loose = nil
 		}
-		v, fix, err := corrected(in, "<"+in.Name+">", word)
+		v, fix, err := Corrected(in, "<"+in.Name+">", word)
 		if err != nil {
 			return nil, nil, bad("<" + in.Name + "> " + err.Error())
 		}
 		fixes = append(fixes, fix...)
-		args[key(in)] = v
+		args[Key(in)] = v
 	}
 	if len(loose) > 0 {
 		return nil, nil, bad("se " + t.Name + " does not take " + strings.Join(loose, " "))
 	}
 	for _, in := range t.Inputs {
-		_, given := args[key(in)]
+		_, given := args[Key(in)]
 		switch {
 		case !given && in.Default != nil:
-			args[key(in)] = in.Default
+			args[Key(in)] = in.Default
 		case !given && in.Required:
 			return nil, nil, bad("se " + t.Name + " needs <" + in.Name + ">")
 		case given && in.Path && src != nil && src.Path != nil:
-			args[key(in)] = src.Path(args[key(in)].(string))
+			args[Key(in)] = src.Path(args[Key(in)].(string))
 		}
 	}
 	return args, fixes, nil
@@ -548,9 +548,9 @@ func flags(t resolve.Tool) []string {
 	return out
 }
 
-// corrected reads a word as the input's value, and first corrects it to one of the input's values (RG1.4): one
+// Corrected reads a word as the input's value, and first corrects it to one of the input's values (RG1.4): one
 // certain reading is taken, two or more are refused, none leaves the word to value.
-func corrected(in resolve.Input, label, word string) (any, []resolve.Correction, error) {
+func Corrected(in resolve.Input, label, word string) (any, []resolve.Correction, error) {
 	var fixes []resolve.Correction
 	if len(in.Values) > 0 {
 		switch found := resolve.Readings(word, in.Values); {
@@ -565,8 +565,8 @@ func corrected(in resolve.Input, label, word string) (any, []resolve.Correction,
 	return v, fixes, err
 }
 
-// key gives the args key of an input: its name with _ for -.
-func key(in resolve.Input) string { return strings.ReplaceAll(in.Name, "-", "_") }
+// Key gives the args key of an input: its name with _ for -.
+func Key(in resolve.Input) string { return strings.ReplaceAll(in.Name, "-", "_") }
 
 // value reads a word as the input's type and checks it against the input's values.
 func value(in resolve.Input, word string) (any, error) {

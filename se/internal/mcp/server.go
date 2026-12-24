@@ -254,9 +254,6 @@ func Description(t resolve.Tool) string {
 	return strings.Join(parts, " ")
 }
 
-// key gives the args key of an input: its name with _ for - (RG1.2 L4).
-func key(in resolve.Input) string { return strings.ReplaceAll(in.Name, "-", "_") }
-
 // jsonTypes give the JSON schema type of each input type; any has none.
 func jsonTypes() map[string]string {
 	return map[string]string{"text": "string", "int": "integer", "number": "number", "bool": "boolean", "list": "array"}
@@ -281,9 +278,9 @@ func Schema(t resolve.Tool) map[string]any {
 		if in.Default != nil {
 			p["default"] = in.Default
 		}
-		props[key(in)] = p
+		props[cli.Key(in)] = p
 		if in.Required {
-			required = append(required, key(in))
+			required = append(required, cli.Key(in))
 		}
 	}
 	s := map[string]any{"type": "object", "properties": props, "additionalProperties": false}
@@ -304,7 +301,7 @@ func Args(t resolve.Tool, given map[string]any) (map[string]any, []resolve.Corre
 	}
 	byKey := map[string]resolve.Input{}
 	for _, in := range t.Inputs {
-		byKey[key(in)] = in
+		byKey[cli.Key(in)] = in
 	}
 	names := slices.Sorted(maps.Keys(given))
 	keys := slices.Sorted(maps.Keys(byKey))
@@ -322,47 +319,42 @@ func Args(t resolve.Tool, given map[string]any) (map[string]any, []resolve.Corre
 				return nil, nil, bad(t.AgentName() + " has no input " + k)
 			}
 			in = byKey[found[0]]
-			if _, twice := given[key(in)]; twice {
-				return nil, nil, bad(k + " and " + key(in) + " are the same input")
+			if _, twice := given[cli.Key(in)]; twice {
+				return nil, nil, bad(k + " and " + cli.Key(in) + " are the same input")
 			}
-			fixes = append(fixes, resolve.Correction{From: k, To: key(in)})
+			fixes = append(fixes, resolve.Correction{From: k, To: cli.Key(in)})
 		}
-		if s, ok := v.(string); ok && in.Type == "text" && len(in.Values) > 0 {
-			switch found := resolve.Readings(s, in.Values); {
-			case len(found) > 1:
-				return nil, nil, bad(fmt.Sprintf("%s %q %s; write it in full", key(in), s, resolve.Ambiguous(found)))
-			case len(found) == 1 && found[0] != s:
-				fixes = append(fixes, resolve.Correction{Input: key(in), From: s, To: found[0]})
-				v = found[0]
+		if s, ok := v.(string); ok && in.Type == "text" {
+			word, fix, err := cli.Corrected(in, cli.Key(in), s)
+			if err != nil {
+				return nil, nil, bad(cli.Key(in) + " " + err.Error())
 			}
+			v, fixes = word, append(fixes, fix...)
 		}
 		v, err := value(in, v)
 		if err != nil {
-			return nil, nil, bad(key(in) + " " + err.Error())
+			return nil, nil, bad(cli.Key(in) + " " + err.Error())
 		}
-		args[key(in)] = v
+		args[cli.Key(in)] = v
 	}
 	for _, in := range t.Inputs {
-		_, ok := args[key(in)]
+		_, ok := args[cli.Key(in)]
 		switch {
 		case !ok && in.Default != nil:
-			args[key(in)] = in.Default
+			args[cli.Key(in)] = in.Default
 		case !ok && in.Required:
-			return nil, nil, bad(t.AgentName() + " needs " + key(in))
+			return nil, nil, bad(t.AgentName() + " needs " + cli.Key(in))
 		}
 	}
 	return args, fixes, nil
 }
 
-// value checks one argument against its input's type and values.
+// value checks one argument against its input's type. cli.Corrected checked the values.
 func value(in resolve.Input, v any) (any, error) {
 	ok, what := true, ""
 	switch in.Type {
 	case "text":
-		var s string
-		if s, ok = v.(string); ok && len(in.Values) > 0 && !slices.Contains(in.Values, s) {
-			return nil, fmt.Errorf("takes one of %s, not %q", strings.Join(in.Values, ", "), s)
-		}
+		_, ok = v.(string)
 		what = "a text"
 	case "int":
 		var n float64

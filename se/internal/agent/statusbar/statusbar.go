@@ -28,7 +28,7 @@ const Instance = agentname.ModuleName
 // Owner is the element that writes the feed (files.Default).
 const Owner = agentname.ModuleName
 
-// File is the feed: the band's input, in the project. The mod reads it; only Refresh writes it.
+// File is the feed: the band's input, in the project. The mod reads it; only Writer.Refresh writes it.
 const File = ".se/status.json"
 
 // The values the band reads.
@@ -173,11 +173,20 @@ func (n Notes) apply(f *Feed) {
 	}
 }
 
-// Refresh reads work/state and install/record on h, writes the feed to fs and gives it, with the notes n on the band (AB5.7), as
-// it is at now. It writes only a feed that is not the one in fs: a write costs more than a read, most of all where a
+// Writer writes the feed with the daemon's clock (AB5.4). Notes, when set, gives the
+// band's notes (AB5.7). Took, when set, gets each feed.
+type Writer struct {
+	Files Files
+	Clock interface{ Now() time.Time }
+	Notes func() Notes
+	Took  func(Feed)
+}
+
+// Refresh reads work/state and install/record on h and writes the feed with the notes, as it is at the writer's time. It writes only a
+// feed that is not the one in Files: a write costs more than a read, most of all where a
 // virus scanner reads each written file. With no hub, or a value it cannot read, the feed still holds SE's version, so
 // the band shows from the session start; the error says what failed.
-func Refresh(h sio.Hub, fs Files, now time.Time, n Notes) (Feed, error) {
+func (w *Writer) Refresh(h sio.Hub) error {
 	var state, record sio.Value
 	var errs []error
 	if h == nil {
@@ -196,43 +205,25 @@ func Refresh(h sio.Hub, fs Files, now time.Time, n Notes) (Feed, error) {
 		}
 	}
 	f, err := Render(state, record)
-	n.apply(&f)
-	if s := stateOf(state); s != nil {
-		if text, age := tally.QueueAge(s, now); age >= oldQueue {
-			f.Step = strings.TrimPrefix(f.Step+"; "+text, "; ")
-		}
-	}
 	errs = append(errs, err)
-	b, _ := json.Marshal(f)
-	if old, err := fs.Read(File); err == nil && bytes.Equal(old, b) {
-		return f, errors.Join(errs...)
-	}
-	if err := fs.Write(File, b, Owner); err != nil {
-		errs = append(errs, err)
-	}
-	return f, errors.Join(errs...)
-}
-
-// Writer writes the feed with the daemon's clock (AB5.4). A nil Writer writes nothing. Notes, when set, gives the
-// band's notes (AB5.7). Took, when set, gets each feed.
-type Writer struct {
-	Files Files
-	Clock interface{ Now() time.Time }
-	Notes func() Notes
-	Took  func(Feed)
-}
-
-// Refresh writes the feed from h at the writer's time.
-func (w *Writer) Refresh(h sio.Hub) error {
 	var n Notes
 	if w.Notes != nil {
 		n = w.Notes()
 	}
-	f, err := Refresh(h, w.Files, w.Clock.Now(), n)
+	n.apply(&f)
+	if s := stateOf(state); s != nil {
+		if text, age := tally.QueueAge(s, w.Clock.Now()); age >= oldQueue {
+			f.Step = strings.TrimPrefix(f.Step+"; "+text, "; ")
+		}
+	}
+	b, _ := json.Marshal(f)
+	if old, err := w.Files.Read(File); err != nil || !bytes.Equal(old, b) {
+		errs = append(errs, w.Files.Write(File, b, Owner))
+	}
 	if w.Took != nil {
 		w.Took(f)
 	}
-	return err
+	return errors.Join(errs...)
 }
 
 // count gives a count of work/state as a number; "?" or anything else is not known.

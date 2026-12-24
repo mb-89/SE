@@ -173,7 +173,7 @@ func withInput(ev sio.Event, key, value string) sio.Event {
 // name the project (cli.InOption; a person who types has no cd); or the refusal that names the choices. A command of no
 // project, and one that the agent does, stay with p.
 func (b Bridge) typedAbove(ev sio.Event, p Place) (Place, sio.Event, *sio.Answer) {
-	if b.Above == nil || ev.Kind != "typed-command" || !typed.Asks(ev.Name, p.Tools) {
+	if b.Above == nil || ev.Kind != "typed-command" || !typed.Asks(ev.Name, p.tools()) {
 		return p, ev, nil
 	}
 	dir, ps := b.above(ev.Cwd)
