@@ -18,7 +18,3 @@ no loss beats a half with one.
 
 - **a:** Pure first: hand the content in, keep the doors at the edge, then make the tests small.
 - **b:** Tests first: one table in place of many tests, one proof in place of three, then make pure what still needs a set-up.
-
-**Seen by others, checked by nobody:**
-
-- kept answers (listkept.go 196 lines, baseline.go 177): baseline is off by default and nobody has such a note

@@ -22,6 +22,5 @@ no loss beats a half with one.
 
 **Seen by others, checked by nobody:**
 
-- one-off scripts (scripts.go, 469 lines): the move out of .se/scratch, the links and the renames are the cost of a second folder. A script written into docs/scripts/<branch>/ and committed like any file needs none of it
 - learn/notes has 27 functions that no program reaches
 - the retro and the overhaul have 11,400 lines, the second biggest place in SE

@@ -18,7 +18,3 @@ no loss beats a half with one.
 
 - **a:** Pure first: hand the content in, keep the doors at the edge, then make the tests small.
 - **b:** Tests first: one table in place of many tests, one proof in place of three, then make pure what still needs a set-up.
-
-**Seen by others, checked by nobody:**
-
-- places of a release (publish.go, 422 lines, with release/ledger.go and place.go, 510): SE could write only into a folder or branch that is empty or holds its mark file

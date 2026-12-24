@@ -21,6 +21,9 @@ All files named here lie in `prelim/overhaul-2` on `origin/provisional/overhaul-
 - **Name it.** One small file for each cut that changes anything somebody can see, `cuts/<name>.md` at the root: what is different, for whom, how it comes back.
   With one file for all, no cut can be taken back alone.
   A user would not notice it? Say so. A cut that is not named counts against you.
+- **How to find a cut:** ask of each mechanism three things, and write the answers into its file under `cuts/`. **The harm** that it prevents, in one sentence.
+  **The one rule** that would do, in one sentence. **What is lost** with it, in one sentence. Much code against little harm is where you win. If what is lost is
+  something that a person has today, it is no cut for you: it goes on the list for the owner.
 - **No feature goes.** The features that nobody needs went before the contests (`features.md`). What a user, an agent or a later developer can do
   today, they can do after you, with the same words. You win by a simpler way to the same: what stands twice, what no program reaches, a layer that only
   hands on, three ways where one is enough, fewer starts of programs, fewer functions that touch the world, less time of tests.

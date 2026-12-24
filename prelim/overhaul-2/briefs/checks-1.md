@@ -22,5 +22,4 @@ no loss beats a half with one.
 
 **Seen by others, checked by nobody:**
 
-- a join that lost work (lost.go 406 lines, io/vcs/joins.go 155): git show --remerge-diff says what a hand changed against the merge of Git
 - the rule chk-028 says that parts such as F54.e are not there, though they are
