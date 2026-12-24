@@ -113,7 +113,7 @@ func GoesOn(f sio.Files, g wstate.Git) bool {
 	if err != nil || len(marks) == 0 {
 		return false
 	}
-	steps := builtin().steps() // no id of it is one of the small process
+	steps := fullSteps() // no id of it is one of the small process
 	named := slices.DeleteFunc(vc.Marks(marks), func(c sio.Commit) bool { return !slices.Contains(steps, c.Trailers.Get(vc.TrailerStep)) })
 	if len(named) == 0 {
 		return false
@@ -132,11 +132,10 @@ func GoesOn(f sio.Files, g wstate.Git) bool {
 // Installed gives the process of the installation of the size, embedded in the binary (C42). It never changes, so a program loads each
 // size once: every caller gets the same model, which nobody changes.
 func Installed(size string) (*Model, []msg.Finding) {
-	of := builtin().small
-	if size == Full {
-		of = builtin().installed
+	if size != Full {
+		size = Small
 	}
-	m, fs := of()
+	m, fs := installed[size]()
 	return m, slices.Clone(fs)
 }
 

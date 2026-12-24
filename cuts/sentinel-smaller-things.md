@@ -1,0 +1,11 @@
+# Smaller things in the reader of lines
+
+Nobody notices any of them.
+
+- `gitSub` asks itself whether the command is one of git. Before, each caller asked first.
+- `expand` takes the variables as they are, and no function that looks into them.
+- `Repository` and `GitHub` read an input of a tool with one function.
+- The options of a prefix such as `env` or `timeout` are read in a function of their own, `options`, with no jump.
+- `held` says first that a repository which is not SE's judges nothing.
+- **What is lost:** nothing. The comparison of 34,121 lines (see the message of the last commit) found no other verdict.
+- **How it comes back:** revert the file.

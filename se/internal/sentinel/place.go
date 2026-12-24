@@ -126,20 +126,21 @@ func (e *Element) outside(at Place, abs string, gone bool) *line.Entry {
 // held judges a write to the place h in the repository that holds it: nil unless that is an SE project and the place is
 // one of the guarded paths.
 func (e *Element) held(at Place, h sio.Holder, gone bool) *line.Entry {
-	x := line.Named(e.writes, path.Clean(h.Path))
-	if x != nil && gone && (x.Edits || at.scratch(path.Join(h.Top, h.Path))) {
+	if !h.SE {
 		return nil
 	}
-	if x == nil && h.SE && !gone && at.document(h.Top, h.Path) {
-		y := patched(h.Path, path.Join(h.Top, h.Path))
-		x = &y
-		x.Cause += " (in the SE project " + h.Top + ")"
-		return x
-	}
-	if !h.SE || x == nil {
+	x, name := line.Named(e.writes, path.Clean(h.Path)), path.Join(h.Top, h.Path)
+	var y line.Entry
+	switch {
+	case x != nil && gone && (x.Edits || at.scratch(name)):
+		return nil
+	case x != nil:
+		y = x.At(name)
+	case !gone && at.document(h.Top, h.Path):
+		y = patched(h.Path, name)
+	default:
 		return nil
 	}
-	y := x.At(path.Join(h.Top, h.Path))
 	y.Cause += " (in the SE project " + h.Top + ")"
 	return &y
 }

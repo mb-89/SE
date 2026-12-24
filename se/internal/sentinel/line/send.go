@@ -146,15 +146,12 @@ func (r Ran) Says() (host string, texts []Said, ok bool) {
 		return "", nil, false
 	}
 	for i := 2; i < len(args); i++ {
-		name, v, eq := strings.Cut(args[i], "=")
-		if !strings.HasPrefix(name, "-") {
+		name, v, eq := option(args[i])
+		if name == "" {
 			if args[1] == "gist" && i > 2 { // each word is a file that it sends
 				texts = append(texts, Said{Name: "file", File: args[i]})
 			}
 			continue
-		}
-		if len(name) > 2 && name[1] != '-' { // -fbody=x, -Rowner/repo
-			v, eq, name = args[i][2:], true, name[:2]
 		}
 		value := func() string {
 			if !eq && i+1 < len(args) {
@@ -170,12 +167,9 @@ func (r Ran) Says() (host string, texts []Said, ok bool) {
 			if m := ghHost.FindStringSubmatch(value()); m != nil {
 				host = m[1]
 			}
-		case api && slices.Contains([]string{"-f", "--raw-field"}, name):
+		case api && slices.Contains([]string{"-f", "--raw-field", "-F", "--field"}, name):
 			k, text, _ := strings.Cut(value(), "=")
-			texts = append(texts, Said{Name: k, Text: text})
-		case api && slices.Contains([]string{"-F", "--field"}, name):
-			k, text, _ := strings.Cut(value(), "=")
-			if f, file := strings.CutPrefix(text, "@"); file {
+			if f, file := strings.CutPrefix(text, "@"); file && (name == "-F" || name == "--field") {
 				texts = append(texts, Said{Name: k, File: f})
 			} else {
 				texts = append(texts, Said{Name: k, Text: text})

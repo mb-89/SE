@@ -113,34 +113,33 @@ const schemaFile = "model/step.cue"
 // built into SE never changes, so a program loads it once: every caller gets the same model, which nobody changes.
 func Load(fsys fs.FS) (*Model, []msg.Finding) {
 	if fsys == processfiles.Full {
-		m, fs := builtin().full()
+		m, fs := full()
 		return m, slices.Clone(fs)
 	}
 	return loadAll(fsys)
 }
 
-// builtIn is what is worked out from the processes built into SE, each part once, when somebody asks for it.
-type builtIn struct {
-	full, installed, small func() (*Model, []msg.Finding) // the full process as it is written, and each size as it is installed
-	steps                  func() []string                // the ids of the full process
-}
-
-var builtin = sync.OnceValue(func() *builtIn {
-	b := &builtIn{steps: sync.OnceValue(func() []string { return ids(processfiles.Full) })}
-	b.full = sync.OnceValues(func() (*Model, []msg.Finding) { return loadAll(processfiles.Full) })
-	knows := func(load func() (*Model, []msg.Finding), others func() []string) func() (*Model, []msg.Finding) {
-		return sync.OnceValues(func() (*Model, []msg.Finding) {
-			m, found := load()
-			if !hasError(found) {
-				m = knowsSteps(m, others())
-			}
-			return m, found
-		})
+// What is worked out from the processes built into SE, each once, when somebody asks for it: the full process as it is written, the ids of
+// its steps, and each size as it is installed.
+var (
+	full      = sync.OnceValues(func() (*Model, []msg.Finding) { return loadAll(processfiles.Full) })
+	fullSteps = sync.OnceValue(func() []string { return ids(processfiles.Full) })
+	installed = map[string]func() (*Model, []msg.Finding){
+		Full:  knowing(full, func() []string { return ids(processfiles.Small) }),
+		Small: knowing(func() (*Model, []msg.Finding) { return loadAll(processfiles.Small) }, fullSteps),
 	}
-	b.installed = knows(b.full, func() []string { return ids(processfiles.Small) })
-	b.small = knows(func() (*Model, []msg.Finding) { return loadAll(processfiles.Small) }, b.steps)
-	return b
-})
+)
+
+// knowing gives the model of load once, with the steps others of the other size (knowsSteps).
+func knowing(load func() (*Model, []msg.Finding), others func() []string) func() (*Model, []msg.Finding) {
+	return sync.OnceValues(func() (*Model, []msg.Finding) {
+		m, found := load()
+		if !hasError(found) {
+			m = knowsSteps(m, others())
+		}
+		return m, found
+	})
+}
 
 func loadAll(fsys fs.FS) (*Model, []msg.Finding) {
 	files, err := read(fsys)

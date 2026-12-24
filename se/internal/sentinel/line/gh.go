@@ -1,6 +1,7 @@
 package line
 
 import (
+	"cmp"
 	"regexp"
 	"slices"
 	"strings"
@@ -40,6 +41,18 @@ func ghCommand(args []string) []string {
 	return slices.Concat(args[:1], named, rest)
 }
 
+// option gives the option of gh in the word w, and the value that stands in the word too: --name=value, -XPOST, -Ro/r. "": w is no option.
+func option(w string) (name, value string, inline bool) {
+	name, value, inline = strings.Cut(w, "=")
+	switch {
+	case !strings.HasPrefix(name, "-"):
+		return "", "", false
+	case len(name) > 2 && name[1] != '-':
+		return name[:2], strings.TrimPrefix(w[2:], "="), true
+	}
+	return name, value, inline
+}
+
 var (
 	// filedAt is the path of the API at which an issue or a pull request is filed. The braces, or a colon, stand for the
 	// repository of the folder.
@@ -59,15 +72,10 @@ func Filed(args []string, vars map[string]string) (what, repo string) {
 	repo = vars["GH_REPO"]
 	method, sends, at := "", false, ""
 	for i := 2; i < len(args); i++ {
-		name, v, eq := strings.Cut(args[i], "=")
-		if !strings.HasPrefix(name, "-") {
-			if at == "" {
-				at = args[i]
-			}
+		name, v, eq := option(args[i])
+		if name == "" {
+			at = cmp.Or(at, args[i])
 			continue
-		}
-		if len(name) > 2 && name[1] != '-' { // -XPOST, -Ro/r
-			name, v, eq = name[:2], strings.TrimPrefix(args[i][2:], "="), true
 		}
 		if !eq && slices.Contains([]string{"-R", "--repo", "-X", "--method", "-f", "--raw-field", "-F", "--field", "--input", "-H", "--header",
 			"-q", "--jq", "-t", "--template", "-p", "--preview", "--hostname", "--cache"}, name) && i+1 < len(args) {

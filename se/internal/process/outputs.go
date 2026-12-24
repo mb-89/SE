@@ -40,19 +40,14 @@ func Outputs(uses []Use, states map[string]string, f sio.Files, made MadeFrom) [
 		if !Done(states[u.ID]) {
 			continue
 		}
-		var missing []string
-		for _, own := range u.Owns {
-			if !some(f, own) {
-				missing = append(missing, own)
-			}
+		warn := func(rule, at, p, cause, expectation, remedy string) {
+			out = append(out, msg.Finding{ID: rule + "@" + u.ID + at, Rule: rule, Severity: "warning", Step: u.ID, Path: p,
+				Cause: cause, Expectation: expectation, Remedy: remedy, Link: "se help " + rule})
 		}
-		if len(missing) > 0 {
-			out = append(out, msg.Finding{ID: RuleOutputMissing + "@" + u.ID, Rule: RuleOutputMissing,
-				Severity: "warning", Step: u.ID,
-				Cause:       "step " + u.ID + " is " + states[u.ID] + ", but nothing is at the paths it owns: " + strings.Join(missing, ", "),
-				Expectation: "a finished step has an output at each path it owns",
-				Remedy:      "write " + strings.Join(missing, ", ") + ", or start step " + u.ID + " again",
-				Link:        "se help " + RuleOutputMissing})
+		missing := slices.DeleteFunc(slices.Clone(u.Owns), func(own string) bool { return some(f, own) })
+		if none := strings.Join(missing, ", "); len(missing) > 0 {
+			warn(RuleOutputMissing, "", "", "step "+u.ID+" is "+states[u.ID]+", but nothing is at the paths it owns: "+none,
+				"a finished step has an output at each path it owns", "write "+none+", or start step "+u.ID+" again")
 		}
 		if u.Template == "" {
 			continue
@@ -75,12 +70,9 @@ func Outputs(uses []Use, states map[string]string, f sio.Files, made MadeFrom) [
 			if got == "" {
 				has = "no template"
 			}
-			out = append(out, msg.Finding{ID: RuleOutputTemplate + "@" + u.ID + "#" + p, Rule: RuleOutputTemplate,
-				Severity: "warning", Step: u.ID, Path: p,
-				Cause:       "the output " + p + " of step " + u.ID + " has " + has + "; the step makes " + u.Template + " items",
-				Expectation: "each output of a step has the step's template",
-				Remedy:      "set template: " + strings.ToLower(u.Template) + " in " + p + ", or move the file out of " + wstate.OwnerOf(u.Owns, p),
-				Link:        "se help " + RuleOutputTemplate})
+			warn(RuleOutputTemplate, "#"+p, p, "the output "+p+" of step "+u.ID+" has "+has+"; the step makes "+u.Template+" items",
+				"each output of a step has the step's template",
+				"set template: "+strings.ToLower(u.Template)+" in "+p+", or move the file out of "+wstate.OwnerOf(u.Owns, p))
 		}
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
