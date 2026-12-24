@@ -10,6 +10,9 @@
 | 4 | Decisions 2 and 3 of `unfinished.md`: the words for what is gone, and for what the flow tool does | Left alone, nothing changed | 9 of the 24 entries that no open issue holds leave the count with an answer |
 | 5 | May a test press Bless and Send back, or type a setting for the project, on stand-ins only? | No such test was written | A yes closes 4 entries (`cards/unfinished-2.md` on contest-wins) |
 | 6 | Five cases of story 15 rest on tests in `tools/call-listener`, and the check on GitHub runs only the tests in `se/` | `se test` runs them here; the workflow is not touched | One entry in `.github/checks.yaml` lets GitHub run them too |
+| 7 | A push by hand (`se pre-push`) stops now at a join that lost something, also where the project set that rule to the level `block`. Before, `block` let it through without a word, and `se push` stopped at it | Repaired by the winner of the push and release (land) | One line goes back |
+| 8 | Four things of the agent's part that nobody can see today, such as the start of a worker by SE, which says "not built" (`cuts/agent-for-the-owner.md` on contest-next) | They stay | Yes to a cut: about 300 lines go |
+| 9 | The first push of the default branch does not ask for a look that waits for a yes, and it stops at a lost join also where the project made that rule a warning (`cuts/for-the-owner-land.md`) | As it was | The first push asks as every other one does |
 
 ## Finds beside the contests, not checked yet
 
