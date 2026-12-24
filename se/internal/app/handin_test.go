@@ -10,6 +10,7 @@ import (
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
 	"se/internal/msg"
+	"se/internal/msg/kit"
 	"se/internal/state"
 	"se/internal/testkit/fivesteps"
 	"se/internal/testkit/outputs"
@@ -187,7 +188,7 @@ func review(word string, points ...string) string {
 		ps = append(ps, msg.OpenPoint{ID: fmt.Sprintf("OP%d", i/2+1), Point: points[i], Problem: "it is not settled", Needs: "decision",
 			WhyNot: "this or that", Proposal: "this", Criticality: "medium", Disposition: points[i+1]})
 	}
-	return "The review.\n\n## Open points\n\n" + msg.PointTable(ps) + "\n## Verdict\n\nVerdict: " + word + ", by the reviewer\n"
+	return "The review.\n\n## Open points\n\n" + kit.PointTable(ps) + "\n## Verdict\n\nVerdict: " + word + ", by the reviewer\n"
 }
 
 // aGateWithDecisions is a process whose first chapter is done with the person, and whose step 5.1 is a real choice of theirs.

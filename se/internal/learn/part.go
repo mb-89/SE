@@ -38,7 +38,6 @@ func Starter(project func(top string) bool) func(string, sio.Hub) func() {
 		if err != nil {
 			return func() {}
 		}
-		l := notes.New(p, notes.Listed{Local: notes.Local{Port: p}}, nil)
 		done, counts := make(chan struct{}), make(chan struct{}, 1)
 		var wg sync.WaitGroup
 		wg.Go(func() {
@@ -70,7 +69,7 @@ func Starter(project func(top string) bool) func(string, sio.Hub) func() {
 				return nil, msg.Refuse(errid.NotesNoProject, "this folder is no SE project, so SE keeps no note here",
 					"a note in an SE project", "se new makes the folder an SE project; then send the note again")
 			}
-			return add(l, ask)
+			return add(p, ask)
 		})
 		if err != nil {
 			stop = func() {}
@@ -94,12 +93,12 @@ func Starter(project func(top string) bool) func(string, sio.Hub) func() {
 	}
 }
 
-// add gives the note to l. While the store of this machine starts anew, it asks again for up to noteWait: the same note
+// add keeps the note. While the store of this machine starts anew, it asks again for up to noteWait: the same note
 // twice is one note.
-func add(l *notes.Learn, ask msg.Message) ([]msg.Message, error) {
+func add(p sio.HubPort, ask msg.Message) ([]msg.Message, error) {
 	c := clock.Real{}
 	for end := c.Now().Add(noteWait); ; <-c.After(countEvery) {
-		ms, err := l.Add(ask)
+		ms, err := notes.Add(p, ask)
 		var r *msg.Refusal
 		if err == nil || errors.As(err, &r) && r.ID != errid.HubUnanswered || !c.Now().Before(end) {
 			return ms, err

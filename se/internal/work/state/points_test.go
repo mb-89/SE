@@ -6,6 +6,7 @@ import (
 
 	"se/internal/io/files"
 	"se/internal/msg"
+	"se/internal/msg/kit"
 )
 
 // T4 and T5 of PS2.12 (F61.g, F57.e): a review that lets the chapter pass has no open point without a place to go. The message
@@ -15,7 +16,7 @@ func TestAPassingReviewSettlesItsPoints(t *testing.T) {
 	const in = "ch6/gate/"
 	holds := []msg.Hold{{In: in, Verdict: true}}
 	point := func(goes string) string {
-		return msg.PointTable([]msg.OpenPoint{{ID: "OP2", Point: "who pays", Problem: "no budget", Needs: "decision", WhyNot: "we or they", Proposal: "they",
+		return kit.PointTable([]msg.OpenPoint{{ID: "OP2", Point: "who pays", Problem: "no budget", Needs: "decision", WhyNot: "we or they", Proposal: "they",
 			Criticality: "high", Disposition: goes}})
 	}
 	for what, c := range map[string]struct{ points, verdict, says string }{

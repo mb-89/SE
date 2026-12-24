@@ -15,8 +15,8 @@ const (
 	NoPoints      = "none"
 )
 
-// pointHead gives the columns of the table. How much a point matters stands in the cell Problem.
-func pointHead() []string {
+// PointHead gives the columns of the table. How much a point matters stands in the cell Problem.
+func PointHead() []string {
 	return []string{"ID", "Point", "Problem", "Needs", "Why not you", "Proposal", "Disposition"}
 }
 
@@ -69,33 +69,10 @@ func (p OpenPoint) Faults() []string {
 	return out
 }
 
-// PointTable gives the table of the points, or the word none.
-func PointTable(ps []OpenPoint) string {
-	if len(ps) == 0 {
-		return NoPoints + "\n"
-	}
-	row := func(cells []string) string {
-		for i, c := range cells {
-			cells[i] = strings.ReplaceAll(strings.Join(strings.Fields(c), " "), "|", `\|`)
-		}
-		return "| " + strings.Join(cells, " | ") + " |\n"
-	}
-	head := pointHead()
-	out := row(head) + strings.Repeat("|---", len(head)) + "|\n"
-	for _, p := range ps {
-		problem := p.Problem
-		if p.Criticality != "" {
-			problem = "Criticality: " + p.Criticality + ". " + problem
-		}
-		out += row([]string{p.ID, p.Point, problem, p.Needs, p.WhyNot, p.Proposal, p.Disposition})
-	}
-	return out
-}
-
 // Points reads the table in a section: its points, and the faults of the section itself, such as a row with a cell too few.
 // A section that says none has no point and no fault. The faults of a point are its own (OpenPoint.Faults).
 func Points(section string) (ps []OpenPoint, faults []string) {
-	head := "| " + strings.Join(pointHead(), " | ") + " |"
+	head := "| " + strings.Join(PointHead(), " | ") + " |"
 	inTable, text := false, ""
 	for _, l := range strings.Split(section, "\n") {
 		l = strings.TrimSpace(l)
@@ -109,12 +86,12 @@ func Points(section string) (ps []OpenPoint, faults []string) {
 		cells := cellsOf(l)
 		switch {
 		case !inTable:
-			if inTable = slices.EqualFunc(cells, pointHead(), strings.EqualFold); !inTable {
+			if inTable = slices.EqualFunc(cells, PointHead(), strings.EqualFold); !inTable {
 				faults = append(faults, "has a table with another header; the header is "+head)
 				return ps, faults
 			}
 		case strings.Trim(strings.Join(cells, ""), "-: ") == "":
-		case len(cells) != len(pointHead()):
+		case len(cells) != len(PointHead()):
 			faults = append(faults, "has a row of "+cells[0]+` with another number of cells; the header is `+head+` and a | in a cell is \|`)
 		default:
 			p := OpenPoint{ID: cells[0], Point: cells[1], Problem: cells[2], Needs: strings.ToLower(cells[3]), WhyNot: cells[4], Proposal: cells[5],

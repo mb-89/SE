@@ -1147,7 +1147,7 @@ func cleaner(x sio.IO) (func(string) string, error) {
 		home = func(text string) string { return h.ReplaceAllString(text, "$1~") }
 	}
 	return func(text string) string {
-		out, _ := list.Scrub(home(text))
+		out, _, _ := list.Check(private.KindFinding, home(text)) // it knows this kind; with an error no text would leave
 		return out
 	}, nil
 }

@@ -7,7 +7,6 @@ import (
 
 	"se/internal/msg"
 	"se/internal/msg/kit"
-	"se/internal/testkit/hubkit"
 )
 
 // A-1, the card: a note mid-step is recorded with its source (the session), and notes/open lists it without its
@@ -15,7 +14,7 @@ import (
 func TestNoteMidStepRecordedWithSource(t *testing.T) {
 	h := learnOn(t)
 	ask := askOf(t, climateAsk)
-	h.Script(keepCall(t, "s-41", textOf(ask)))
+	h.Script(keepCalls("s-41", textOf(ask))...)
 	a, err := h.Ask(AddName, ask)
 	if err != nil {
 		t.Fatalf("Ask: %v", err)
@@ -31,11 +30,14 @@ func TestNoteMidStepRecordedWithSource(t *testing.T) {
 	h.Done()
 }
 
-// A-2: the note goes to notes/local with the hash id.
+// A-2: the note goes to notes/local with the hash id, and with the file that it is on: a comment of a review names it.
 func TestKeptLocallyOnly(t *testing.T) {
 	h := learnOn(t)
 	ask := askOf(t, examplesAsk)
-	h.Script(keepCall(t, "s-41", textOf(ask)))
+	ask.Args["path"] = "docs/need.md"
+	calls := keepCalls("s-41", textOf(ask))
+	calls[0].Ask, _ = json.Marshal(map[string]any{"op": "keep", "id": ID("s-41", textOf(ask)), "path": "docs/need.md"})
+	h.Script(calls...)
 	if _, err := h.Ask(AddName, ask); err != nil {
 		t.Fatalf("Ask: %v", err)
 	}
@@ -48,10 +50,9 @@ func TestKeptLocallyOnly(t *testing.T) {
 
 // A-3: a refusal of the local store reaches the caller with Q5; notes/open is unchanged.
 func TestLocalStoreRefuses(t *testing.T) {
-	saved := &msg.Note{ID: "n-000000000001", Session: "s-40"}
-	h := learnOn(t, saved)
+	h := learnOn(t)
 	ask := askOf(t, climateAsk)
-	c := keepCall(t, "s-41", textOf(ask))
+	c := keepCalls("s-41", textOf(ask))[0]
 	c.Reply, _ = json.Marshal(map[string]any{"refused": map[string]any{"cause": "the disk is full",
 		"expectation": "the notes folder is writable", "remedy": "free some space"}})
 	h.Script(c)
@@ -59,8 +60,8 @@ func TestLocalStoreRefuses(t *testing.T) {
 	if r := kit.Refused(t, err); r != nil && !strings.Contains(r.Cause, "the disk is full") {
 		t.Errorf("the cause %q; want the store's cause", r.Cause)
 	}
-	if o := open(t, h); len(o) != 1 || o[saved.ID] == nil {
-		t.Errorf("notes/open: %+v; want only the saved note", o)
+	if v := h.Read(OpenName); v.Provided {
+		t.Errorf("notes/open: %+v; want no write", v)
 	}
 	h.Done()
 }
@@ -69,8 +70,8 @@ func TestLocalStoreRefuses(t *testing.T) {
 func TestSameNoteSameId(t *testing.T) {
 	h := learnOn(t)
 	ask := askOf(t, climateAsk)
-	c := keepCall(t, "s-41", textOf(ask))
-	h.Script(c, c)
+	c := keepCalls("s-41", textOf(ask))
+	h.Script(append(c, c...)...)
 	a1, err1 := h.Ask(AddName, ask)
 	a2, err2 := h.Ask(AddName, ask)
 	if err1 != nil || err2 != nil {
@@ -99,12 +100,12 @@ func TestNoSessionOrBlankTextRefused(t *testing.T) {
 	noText := askOf(t, climateAsk)
 	delete(noText.Args, "text")
 	for name, ask := range map[string]*msg.Request{"no session": noSession, "blank": blank, "no text": noText} {
-		_, err := New(h.Port(), Local{Port: h.Port()}, nil).Add(ask)
+		_, err := Add(h.Port(), ask)
 		if r := kit.Refused(t, err); r == nil {
 			t.Errorf("%s: not refused", name)
 		}
 	}
-	if _, err := New(h.Port(), Local{Port: h.Port()}, nil).Add(&msg.Note{ID: "n-1", Session: "s-41"}); kit.Refused(t, err) == nil {
+	if _, err := Add(h.Port(), &msg.Note{ID: "n-1", Session: "s-41"}); kit.Refused(t, err) == nil {
 		t.Error("a note message was not refused")
 	}
 	if m := h.Made(); len(m) != 0 {
@@ -117,7 +118,7 @@ func TestNoteFromTheShell(t *testing.T) {
 	h := learnOn(t)
 	ask := askOf(t, climateAsk)
 	ask.Session = ""
-	h.Script(keepCall(t, ShellSession, textOf(ask)))
+	h.Script(keepCalls(ShellSession, textOf(ask))...)
 	if _, err := h.Ask(AddName, ask); err != nil {
 		t.Fatal(err)
 	}
@@ -128,7 +129,7 @@ func TestNoteFromTheShell(t *testing.T) {
 func TestLogLineHasNoText(t *testing.T) {
 	h := learnOn(t)
 	ask := askOf(t, climateAsk)
-	h.Script(keepCall(t, "s-41", textOf(ask)))
+	h.Script(keepCalls("s-41", textOf(ask))...)
 	a, err := h.Ask(AddName, ask)
 	if err != nil {
 		t.Fatalf("Ask: %v", err)
@@ -143,12 +144,13 @@ func TestLogLineHasNoText(t *testing.T) {
 	}
 }
 
-// A-7: Learn starts from the saved notes/open; two adds give three entries.
-func TestOpenSetStartsFromSavedValue(t *testing.T) {
+// A-7: notes/open is what the store holds: a note from before and two adds give three entries.
+func TestOpenSetIsTheStores(t *testing.T) {
 	saved := &msg.Note{ID: "n-000000000001", Session: "s-40"}
-	h := learnOn(t, saved)
+	h := learnOn(t)
 	c1, c2 := askOf(t, climateAsk), askOf(t, examplesAsk)
-	h.Script(keepCall(t, "s-41", textOf(c1)), keepCall(t, "s-41", textOf(c2)))
+	h.Script(keepCalls("s-41", textOf(c1), saved)...)
+	h.Script(keepCalls("s-41", textOf(c2), saved, &msg.Note{ID: ID("s-41", textOf(c1)), Session: "s-41"})...)
 	for _, ask := range []*msg.Request{c1, c2} {
 		if _, err := h.Ask(AddName, ask); err != nil {
 			t.Fatalf("Ask: %v", err)
@@ -164,38 +166,4 @@ func TestOpenSetStartsFromSavedValue(t *testing.T) {
 		}
 	}
 	h.Done()
-}
-
-// fakeStore is a store that is not notes/local: it keeps the notes in memory.
-type fakeStore struct{ kept []*msg.Note }
-
-func (f *fakeStore) Keep(n *msg.Note) (Kept, error) {
-	f.kept = append(f.kept, n)
-	return Kept{Note: &msg.Note{ID: n.ID, Session: n.Session}, Where: "in the test store"}, nil
-}
-
-// A-8: the store is behind one interface: another store gets the note, notes/local is not called, and the log line
-// names the store.
-func TestStoreBehindOneInterface(t *testing.T) {
-	h := hubkit.New(t, instance)
-	f := &fakeStore{}
-	stop, err := New(h.Port(), f, nil).Serve()
-	if err != nil {
-		t.Fatalf("Serve: %v", err)
-	}
-	t.Cleanup(stop)
-	ask := askOf(t, climateAsk)
-	if _, err := h.Ask(AddName, ask); err != nil {
-		t.Fatalf("Ask: %v", err)
-	}
-	if len(f.kept) != 1 || f.kept[0].Text != textOf(ask) || f.kept[0].Session != "s-41" {
-		t.Errorf("the store kept %+v; want the note with its text and session", f.kept)
-	}
-	id := ID("s-41", textOf(ask))
-	if l := logLine(t, h); l.Text != id+" kept in the test store" {
-		t.Errorf("the log line %q", l.Text)
-	}
-	if o := open(t, h); len(o) != 1 || o[id] == nil {
-		t.Errorf("notes/open: %+v", o)
-	}
 }

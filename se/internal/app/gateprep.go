@@ -157,11 +157,7 @@ func prepared(x sio.IO, s state.Step, model []state.Step, t cli.Term) (done func
 	if len(texts) > 0 {
 		return refuse(strings.Join(texts, ", ")+" is dropped, and nobody read its text", "the person types se "+s.ID+" in a terminal of their own and reads it there; then drop it, or give it another answer")
 	}
-	if fs := notes.Check(now, list); len(fs) > 0 {
-		var causes []string
-		for _, f := range fs {
-			causes = append(causes, f.Cause)
-		}
+	if causes := notes.Check(now, list, notes.Dispositions()); len(causes) > 0 {
 		return refuse("the notes before "+g.ID+": "+strings.Join(causes, "; "), "fill "+notesPath(s.ID))
 	}
 	asks := questions(r)
