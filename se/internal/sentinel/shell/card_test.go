@@ -49,8 +49,8 @@ func TestCardDirectWrite(t *testing.T) {
 		for _, v := range vs {
 			if v.Rule == CardGuard {
 				hit = true
-				if v.Allow || v.Cause == "" || v.Expectation == "" || v.Reason == "" {
-					t.Errorf("%q: the refusal lacks its texts: %+v", c.line, v)
+				if v.Allow || v.Cause == "" { // the manifest has the other texts: TestAFormHasTheTextsOfItsManifest
+					t.Errorf("%q: the refusal lacks its cause: %+v", c.line, v)
 				}
 			}
 		}

@@ -88,9 +88,7 @@ func (r Rules) CheckAll(a *msg.Action) []*msg.Verdict {
 	}
 	runs, err := Runs(line, d == "ps", r.Env)
 	for _, x := range runs {
-		for _, v := range r.command(x.c, d == "ps") {
-			add(v)
-		}
+		r.command(x.c, d == "ps", add)
 		add(r.cardWrite(x.c, x.Line))
 		if what := x.Unread(d == "ps"); what != "" {
 			add(refuse("unparsed", "the sentinel cannot see what "+what+" runs"))
@@ -102,48 +100,33 @@ func (r Rules) CheckAll(a *msg.Action) []*msg.Verdict {
 	return out
 }
 
-// command checks one simple command, its prefixes stripped, against every rule: one refusal per rule.
-func (r Rules) command(c command, ps bool) []*msg.Verdict {
-	if len(c) == 0 {
-		return nil
-	}
-	var out []*msg.Verdict
-	add := func(v *msg.Verdict) {
-		if v != nil {
-			out = append(out, v)
-		}
-	}
+// command checks one simple command, its prefixes stripped, against every rule: add gets each refusal, nil for none.
+func (r Rules) command(c command, ps bool, add func(*msg.Verdict)) {
 	prog := Program(c[0].text)
 	add(nested(prog, c))
 	if prog == "powershell" || prog == "cmd" {
 		add(refuse("old-shell", prog+" is started as a program"))
 	}
 	add(inline(prog, c))
-	for _, w := range c {
-		if w.hereExp {
-			add(refuse("here-string", "an expanding here-string (@\"...\"@) in "+prog))
-			break
-		}
+	if slices.ContainsFunc(c, func(w word) bool { return w.hereExp }) {
+		add(refuse("here-string", "an expanding here-string (@\"...\"@) in "+prog))
 	}
 	add(wrongShell(c, ps))
 	for _, w := range c {
-		var v *msg.Verdict
 		switch {
 		case w.newline:
-			v = refuse("long-text", "a quoted argument of "+prog+" holds a line break")
+			add(refuse("long-text", "a quoted argument of "+prog+" holds a line break"))
 		case !ps && w.dqTick:
-			v = refuse("long-text", "a backtick inside double quotes in an argument of "+prog+
-				" (bash runs it as a command)")
+			add(refuse("long-text", "a backtick inside double quotes in an argument of "+prog+
+				" (bash runs it as a command)"))
 		case ps && (w.dqDollar || w.dqTick):
-			v = refuse("ps-expanding", "a $ or a backtick inside double quotes in an argument of "+prog+
-				" (PowerShell expands it)")
+			add(refuse("ps-expanding", "a $ or a backtick inside double quotes in an argument of "+prog+
+				" (PowerShell expands it)"))
+		default:
+			continue
 		}
-		if v != nil {
-			add(v)
-			break
-		}
+		return // the first one tells it
 	}
-	return out
 }
 
 // assignment says whether w is a variable assignment NAME=value.

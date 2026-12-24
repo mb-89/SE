@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"se/internal/msg"
-	"se/internal/msg/kit"
 )
 
 // call is a shell call of the agent through the hook: the shell tool and the command line.
@@ -164,32 +163,21 @@ func TestFileRunsPass(t *testing.T) {
 	}
 }
 
-// T4: every refusal has Q5 cause, expectation and remedy, and the remedy names the file route.
+// T4: every refusal has a cause, and the remedy names the file route. The manifest has the other texts:
+// TestAFormHasTheTextsOfItsManifest.
 func TestRemedyNamesTheFileRoute(t *testing.T) {
 	for _, f := range failures() {
 		v := check(Rules{}, call(f.tool, f.line))
 		if v == nil || v.Allow {
 			continue // T1 reports it
 		}
-		if v.Cause == "" || v.Expectation == "" || v.Reason == "" {
-			t.Errorf("%q: the refusal lacks a cause, an expectation or a reason: %+v", f.line, v)
+		if v.Cause == "" {
+			t.Errorf("%q: the refusal lacks a cause: %+v", f.line, v)
 		}
 		if !strings.Contains(v.Remedy, "scratch folder") || !strings.Contains(v.Remedy, "file") {
 			t.Errorf("%q: the remedy names no file route: %q", f.line, v.Remedy)
 		}
 	}
-}
-
-// T5: a refusal meets the verdict type and the recorded verdict of sentinel/check.
-func TestVerdictMeetsTheType(t *testing.T) {
-	v := check(Rules{}, call("bash", `bash -c "ls"`))
-	if v == nil {
-		t.Fatal("no verdict")
-	}
-	if err := kit.Check(t, v); err != nil {
-		t.Fatalf("Check: %v", err)
-	}
-	kit.Sends(t, v, "verdict/a-force-push-refused.yaml")
 }
 
 // T6: shell words inside a quoted argument are text, not a nested shell.

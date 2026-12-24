@@ -77,7 +77,13 @@ func Steps(f sio.Files, g wstate.Git, h sio.Hub) func() {
 		}
 	}
 	write(true) // before the bus is given out: a reader finds the steps at once
-	stop, err := p.Watch("items/changed", func(v sio.Value) {
+	var stops []func()
+	watch := func(name string, then func(sio.Value)) {
+		if stop, err := p.Watch(name, then); err == nil {
+			stops = append(stops, stop)
+		}
+	}
+	watch("items/changed", func(v sio.Value) {
 		if len(v.Messages) == 0 { // the index starts to follow the files: they may have changed before
 			write(false)
 			return
@@ -100,11 +106,8 @@ func Steps(f sio.Files, g wstate.Git, h sio.Hub) func() {
 			judge()
 		}
 	})
-	if err != nil {
-		return func() {}
-	}
 	// The person sets the size or a level: the steps and the findings follow. The settings that come at the start bring no new size.
-	quiet, err := p.Watch(settingsName, func(sio.Value) {
+	watch(settingsName, func(sio.Value) {
 		mu.Lock()
 		now, _ := process.SizeSet(f)
 		same := now == size
@@ -116,10 +119,7 @@ func Steps(f sio.Files, g wstate.Git, h sio.Hub) func() {
 			write(true)
 		}
 	})
-	if err != nil {
-		return stop
-	}
-	still, err := p.Watch(tally.Name, func(v sio.Value) {
+	watch(tally.Name, func(v sio.Value) {
 		now, gates := tally.StepsOf(v)
 		maps.Copy(now, gates)
 		mu.Lock()
@@ -129,10 +129,11 @@ func Steps(f sio.Files, g wstate.Git, h sio.Hub) func() {
 			judge()
 		}
 	})
-	if err != nil {
-		return func() { quiet(); stop() }
+	return func() {
+		for _, stop := range slices.Backward(stops) {
+			stop()
+		}
 	}
-	return func() { still(); quiet(); stop() }
 }
 
 // modelSum is a digest of the model's files: their names and bytes, or why they cannot be read, so that a later good read

@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"se/internal/msg"
+	"se/internal/msg/kit"
 )
 
 const twoRules = `bash -c "ls" ; python -c "print(1)"`
@@ -62,5 +63,21 @@ func TestHooksPathThroughGitConfig(t *testing.T) {
 		if v := verdict(t, h, action("agent", "hook", "bash", line)); v.Allow || v.Rule != "git.hooks-path" {
 			t.Errorf("%s: %+v; want refused by git.hooks-path", line, v)
 		}
+	}
+}
+
+// Each refusal of a form of the shell, and of a card, has the texts that the manifest registers for its rule, the remedy of a form names the
+// file route, and the verdict meets its type and the recorded one of sentinel/check.
+func TestAFormHasTheTextsOfItsManifest(t *testing.T) {
+	for _, c := range [][3]string{{"shell.nested", "bash", `bash -c "ls"`}, {"shell.inline-code", "bash", "python3 -c 'print(1)'"},
+		{"shell.ps-expanding", "pwsh", `Write-Output "the price is $5"`}, {"shell.here-string", "pwsh", "$s = @\"\nline $x\n\"@"},
+		{"shell.long-text", "bash", "git commit -m 'one\n\ntwo'"}, {"shell.wrong-shell", "bash", "echo $env:PATH"}, {"shell.old-shell", "cmd", "dir"},
+		{"shell.unparsed", "bash", `echo "open`}, {"card.direct-write", "bash", "gh issue edit 7 --body 'template: work-item'"}} {
+		v, g := verdict(t, served(t, ""), action("agent", "hook", c[1], c[2])), registered(t, c[0])
+		if v.Allow || v.Rule != c[0] || v.Cause == "" || v.Expectation == "" || v.Expectation != g.Expects || v.Remedy != g.Remedy || v.Reason != g.Description ||
+			v.Override == "" || strings.HasPrefix(c[0], "shell.") && !strings.Contains(v.Remedy, "scratch folder") {
+			t.Errorf("%s %q: %+v; want a refusal of %s with the texts of its manifest", c[1], c[2], v, c[0])
+		}
+		kit.Sends(t, v, "verdict/a-force-push-refused.yaml")
 	}
 }

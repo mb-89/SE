@@ -32,19 +32,25 @@ import (
 // levels of the rules come from settings/effective: WithSettings names its owner. ms are the manifests with the rules; nil:
 // SE's own.
 func Sentinel(port sio.HubPort, ms []*resolve.Manifest, at func(cwd string) (sio.IO, func())) (*sentinel.Element, error) {
-	e, err := element(port, ms)
-	if err != nil {
-		return nil, err
+	if ms == nil {
+		var err error
+		if ms, err = resolve.Load(resolve.Builtin()); err != nil {
+			return nil, err
+		}
 	}
+	e := sentinel.NewFrom(port, sentinel.ModuleName, ms) // its log session is its instance (LOG1.1)
 	keys := state.Schema{release.BranchKey: "release"}
 	return e.In(func(a *msg.Action) (sentinel.Place, func()) {
 		x, done := at(a.Cwd)
+		released := sync.OnceValue(func() string {
+			v, _ := state.Read(x, keys, a.Session).Get(release.BranchKey)
+			branch, _ := v.Value.(string)
+			return branch
+		})
 		var missing []string // the hooks of SE that do not stand
 		if a.Tool != sio.GitHook && a.Act != sentinel.After && shell.Shell(a.Tool) && state.Mode(x) == "SE" {
 			// at each call: one can work where no session starts, and a tool can have put its own hook there since
-			v, _ := state.Read(x, keys, a.Session).Get(release.BranchKey)
-			branch, _ := v.Value.(string)
-			missing = state.MissingHooks(x, branch)
+			missing = state.MissingHooks(x, released())
 		}
 		type open struct{ untracked, changed []string }
 		uncommitted := sync.OnceValues(func() (open, error) { // asked once for the rules of a commit
@@ -56,11 +62,7 @@ func Sentinel(port sio.HubPort, ms []*resolve.Manifest, at func(cwd string) (sio
 			return is || err != nil && wstate.HasFlow(x.Files) // where Git does not say it, the folder does
 		})
 		p := sentinel.Place{IO: x, Unhooked: len(missing) > 0,
-			Release: func() string {
-				v, _ := state.Read(x, keys, a.Session).Get(release.BranchKey)
-				branch, _ := v.Value.(string)
-				return branch
-			},
+			Release: released,
 			Private: sync.OnceValues(func() (*private.List, error) { return privacy.PrivateList(x) }), Repo: repo(x),
 			Document: documents(x),
 			Breaks:   func(p, text string, rules []string) []line.Entry { return breaks(x, p, text, rules) },
@@ -164,14 +166,6 @@ func repo(x sio.IO) func(dir string) sio.VersionControl {
 		}
 		return gate.For(sentinel.ModuleName, sio.IO{Env: x.Env, Refused: x.Refused, VCS: vcs.At(filepath.FromSlash(dir))}).VCS
 	}
-}
-
-// element gives the sentinel on port with the rules of ms, or of SE's own manifests. Its log session is its instance (LOG1.1).
-func element(port sio.HubPort, ms []*resolve.Manifest) (*sentinel.Element, error) {
-	if ms == nil {
-		return sentinel.New(port, sentinel.ModuleName)
-	}
-	return sentinel.NewFrom(port, sentinel.ModuleName, ms), nil
 }
 
 // Foreign gives the judge of a call from a folder of no SE project (sentinel.Foreign), with the I/O parts x: nil when the

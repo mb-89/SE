@@ -31,167 +31,153 @@ func reads(name string, of ...string) Call  { return Call{"vcs", name, false, of
 func writes(name string, of ...string) Call { return Call{"vcs", name, true, of} }
 func past(name string, of ...string) Call   { return Call{"history", name, false, of} }
 
+// one, two and change make a call of Git that takes one text or two: change is a call that gives nothing back.
+func one[T any](g git, kind func(string, ...string) Call, name string, call func(string) (T, error), a string) (T, error) {
+	return ask(g.may, kind(name, a), func() (T, error) { return call(a) })
+}
+
+func two[T any](g git, kind func(string, ...string) Call, name string, call func(a, b string) (T, error), a, b string) (T, error) {
+	return ask(g.may, kind(name, a, b), func() (T, error) { return call(a, b) })
+}
+
+func change(g git, name string, call func(a, b string) error, a, b string) error {
+	return do(g.may, writes(name, a, b), func() error { return call(a, b) })
+}
+
+// git names its door, and does not embed it: a new method of the port has no way past the gate.
 type git struct {
-	sio.VersionControl
+	v   sio.VersionControl
 	may May
 }
 
 func (g git) Commit(message string, trailers sio.Trailers, paths []string) (string, error) {
-	return ask(g.may, writes("Commit", paths...), func() (string, error) { return g.VersionControl.Commit(message, trailers, paths) })
+	return ask(g.may, writes("Commit", paths...), func() (string, error) { return g.v.Commit(message, trailers, paths) })
 }
 func (g git) CommitEmpty(message string, trailers sio.Trailers) (string, error) {
-	return ask(g.may, writes("CommitEmpty"), func() (string, error) { return g.VersionControl.CommitEmpty(message, trailers) })
+	return ask(g.may, writes("CommitEmpty"), func() (string, error) { return g.v.CommitEmpty(message, trailers) })
 }
-func (g git) Stash() error   { return do(g.may, writes("Stash"), g.VersionControl.Stash) }
-func (g git) Unstash() error { return do(g.may, writes("Unstash"), g.VersionControl.Unstash) }
+func (g git) Stash() error   { return do(g.may, writes("Stash"), g.v.Stash) }
+func (g git) Unstash() error { return do(g.may, writes("Unstash"), g.v.Unstash) }
 func (g git) Unstage(paths []string) error {
-	return do(g.may, writes("Unstage", paths...), func() error { return g.VersionControl.Unstage(paths) })
+	return do(g.may, writes("Unstage", paths...), func() error { return g.v.Unstage(paths) })
 }
 func (g git) New(dir string) (sio.VersionControl, error) {
-	v, err := ask(g.may, writes("New", dir), func() (sio.VersionControl, error) { return g.VersionControl.New(dir) })
+	v, err := ask(g.may, writes("New", dir), func() (sio.VersionControl, error) { return g.v.New(dir) })
 	return git{v, g.may}, err
 }
-func (g git) Log(ref string) ([]sio.Commit, error) {
-	return ask(g.may, past("Log", ref), func() ([]sio.Commit, error) { return g.VersionControl.Log(ref) })
-}
+func (g git) Log(ref string) ([]sio.Commit, error) { return one(g, past, "Log", g.v.Log, ref) }
 func (g git) LogSince(ref string, since time.Time) ([]sio.Commit, error) {
-	return ask(g.may, past("LogSince", ref), func() ([]sio.Commit, error) { return g.VersionControl.LogSince(ref, since) })
+	return ask(g.may, past("LogSince", ref), func() ([]sio.Commit, error) { return g.v.LogSince(ref, since) })
 }
 func (g git) Newest(ref string, n int) ([]sio.Commit, error) {
-	return ask(g.may, past("Newest", ref), func() ([]sio.Commit, error) { return g.VersionControl.Newest(ref, n) })
+	return ask(g.may, past("Newest", ref), func() ([]sio.Commit, error) { return g.v.Newest(ref, n) })
 }
 func (g git) Search(ref string, line string, most int) ([]sio.Commit, error) {
-	return ask(g.may, past("Search", ref, line), func() ([]sio.Commit, error) { return g.VersionControl.Search(ref, line, most) })
+	return ask(g.may, past("Search", ref, line), func() ([]sio.Commit, error) { return g.v.Search(ref, line, most) })
 }
 
 // one commit: where two states part
-func (g git) Meet(a string, b string) (string, error) {
-	return ask(g.may, reads("Meet", a, b), func() (string, error) { return g.VersionControl.Meet(a, b) })
-}
-func (g git) Head(ref string) (sio.Commit, error) {
-	return ask(g.may, reads("Head", ref), func() (sio.Commit, error) { return g.VersionControl.Head(ref) })
-}
-func (g git) Tip(ref string) (string, error) {
-	return ask(g.may, reads("Tip", ref), func() (string, error) { return g.VersionControl.Tip(ref) })
-}
+func (g git) Meet(a, b string) (string, error)    { return two(g, reads, "Meet", g.v.Meet, a, b) }
+func (g git) Head(ref string) (sio.Commit, error) { return one(g, reads, "Head", g.v.Head, ref) }
+func (g git) Tip(ref string) (string, error)      { return one(g, reads, "Tip", g.v.Tip, ref) }
 func (g git) Joins(from, to, remote string, names sio.Names) ([]sio.Join, error) {
-	return ask(g.may, past("Joins", from, to, remote), func() ([]sio.Join, error) { return g.VersionControl.Joins(from, to, remote, names) })
+	return ask(g.may, past("Joins", from, to, remote), func() ([]sio.Join, error) { return g.v.Joins(from, to, remote, names) })
 }
 func (g git) Deepen(remote string, by int, cut []string) error {
-	return do(g.may, past("Deepen", remote), func() error { return g.VersionControl.Deepen(remote, by, cut) })
+	return do(g.may, past("Deepen", remote), func() error { return g.v.Deepen(remote, by, cut) })
 }
 func (g git) Carries(remote, id, far string, most int) (sio.Cargo, error) {
-	return ask(g.may, past("Carries", remote), func() (sio.Cargo, error) { return g.VersionControl.Carries(remote, id, far, most) })
+	return ask(g.may, past("Carries", remote), func() (sio.Cargo, error) { return g.v.Carries(remote, id, far, most) })
 }
 func (g git) Outgoing(remote string, ref string, most int, wanted func(string) bool) ([]string, []sio.Sent, error) {
-	return ask2(g.may, past("Outgoing", remote, ref), func() ([]string, []sio.Sent, error) { return g.VersionControl.Outgoing(remote, ref, most, wanted) })
+	return ask2(g.may, past("Outgoing", remote, ref), func() ([]string, []sio.Sent, error) { return g.v.Outgoing(remote, ref, most, wanted) })
 }
 func (g git) Trailed(ref string, key string) ([]sio.Commit, []string, error) {
-	return ask2(g.may, past("Trailed", ref, key), func() ([]sio.Commit, []string, error) { return g.VersionControl.Trailed(ref, key) })
+	return ask2(g.may, past("Trailed", ref, key), func() ([]sio.Commit, []string, error) { return g.v.Trailed(ref, key) })
 }
-func (g git) Show(ref string, path string) ([]byte, error) {
-	return ask(g.may, reads("Show", ref, path), func() ([]byte, error) { return g.VersionControl.Show(ref, path) })
+func (g git) Show(ref, path string) ([]byte, error) {
+	return two(g, reads, "Show", g.v.Show, ref, path)
 }
 func (g git) PushRemote(b string) (string, error) {
-	return ask(g.may, reads("PushRemote", b), func() (string, error) { return g.VersionControl.PushRemote(b) })
+	return one(g, reads, "PushRemote", g.v.PushRemote, b)
 }
 func (g git) Object(name string, most int) (int64, []byte, error) {
-	return ask2(g.may, reads("Object", name), func() (int64, []byte, error) { return g.VersionControl.Object(name, most) })
+	return ask2(g.may, reads("Object", name), func() (int64, []byte, error) { return g.v.Object(name, most) })
 }
-func (g git) Files(ref string) ([]string, error) {
-	return ask(g.may, reads("Files", ref), func() ([]string, error) { return g.VersionControl.Files(ref) })
-}
+func (g git) Files(ref string) ([]string, error) { return one(g, reads, "Files", g.v.Files, ref) }
 func (g git) Changed(base string) ([]string, error) {
-	return ask(g.may, reads("Changed", base), func() ([]string, error) { return g.VersionControl.Changed(base) })
+	return one(g, reads, "Changed", g.v.Changed, base)
 }
-func (g git) Untracked() ([]string, error) {
-	return ask(g.may, reads("Untracked"), g.VersionControl.Untracked)
-}
-func (g git) Staged() ([]string, error) { return ask(g.may, reads("Staged"), g.VersionControl.Staged) }
-func (g git) Unmerged() ([]string, error) {
-	return ask(g.may, reads("Unmerged"), g.VersionControl.Unmerged)
-}
+func (g git) Untracked() ([]string, error) { return ask(g.may, reads("Untracked"), g.v.Untracked) }
+func (g git) Staged() ([]string, error)    { return ask(g.may, reads("Staged"), g.v.Staged) }
+func (g git) Unmerged() ([]string, error)  { return ask(g.may, reads("Unmerged"), g.v.Unmerged) }
 func (g git) Uncommitted() ([]string, []string, error) {
-	return ask2(g.may, reads("Uncommitted"), g.VersionControl.Uncommitted)
+	return ask2(g.may, reads("Uncommitted"), g.v.Uncommitted)
 }
-func (g git) Unpushed(base string, branch string) ([]string, error) {
-	return ask(g.may, past("Unpushed", base, branch), func() ([]string, error) { return g.VersionControl.Unpushed(base, branch) })
+func (g git) Unpushed(base, branch string) ([]string, error) {
+	return two(g, past, "Unpushed", g.v.Unpushed, base, branch)
 }
-func (g git) Branch() (string, error) { return ask(g.may, reads("Branch"), g.VersionControl.Branch) }
-func (g git) Branches() ([]string, error) {
-	return ask(g.may, reads("Branches"), g.VersionControl.Branches)
-}
-func (g git) Tips() (map[string]string, error) {
-	return ask(g.may, reads("Tips"), g.VersionControl.Tips)
-}
+func (g git) Branch() (string, error)          { return ask(g.may, reads("Branch"), g.v.Branch) }
+func (g git) Branches() ([]string, error)      { return ask(g.may, reads("Branches"), g.v.Branches) }
+func (g git) Tips() (map[string]string, error) { return ask(g.may, reads("Tips"), g.v.Tips) }
 func (g git) DefaultBranch() (string, string, error) {
-	return ask2(g.may, reads("DefaultBranch"), g.VersionControl.DefaultBranch)
+	return ask2(g.may, reads("DefaultBranch"), g.v.DefaultBranch)
 }
-func (g git) Shallow() (bool, error) { return ask(g.may, reads("Shallow"), g.VersionControl.Shallow) }
-func (g git) Cut() (string, error)   { return ask(g.may, reads("Cut"), g.VersionControl.Cut) }
+func (g git) Shallow() (bool, error) { return ask(g.may, reads("Shallow"), g.v.Shallow) }
+func (g git) Cut() (string, error)   { return ask(g.may, reads("Cut"), g.v.Cut) }
 func (g git) Checkout(ref string) error {
-	return do(g.may, writes("Checkout", ref), func() error { return g.VersionControl.Checkout(ref) })
+	return do(g.may, writes("Checkout", ref), func() error { return g.v.Checkout(ref) })
 }
 func (g git) CheckoutNew(branch string) error {
-	return do(g.may, writes("CheckoutNew", branch), func() error { return g.VersionControl.CheckoutNew(branch) })
+	return do(g.may, writes("CheckoutNew", branch), func() error { return g.v.CheckoutNew(branch) })
 }
 func (g git) BranchDelete(name string) error {
-	return do(g.may, writes("BranchDelete", name), func() error { return g.VersionControl.BranchDelete(name) })
+	return do(g.may, writes("BranchDelete", name), func() error { return g.v.BranchDelete(name) })
 }
 func (g git) Merge(ref string, message string, trailers sio.Trailers) (string, []string, error) {
-	return ask2(g.may, writes("Merge", ref), func() (string, []string, error) { return g.VersionControl.Merge(ref, message, trailers) })
+	return ask2(g.may, writes("Merge", ref), func() (string, []string, error) { return g.v.Merge(ref, message, trailers) })
 }
 
-func (g git) SameContent(base string, branch string) (bool, error) {
-	return ask(g.may, reads("SameContent", base, branch), func() (bool, error) { return g.VersionControl.SameContent(base, branch) })
+func (g git) SameContent(base, branch string) (bool, error) {
+	return two(g, reads, "SameContent", g.v.SameContent, base, branch)
 }
-func (g git) FastForward(branch string, id string) error {
-	return do(g.may, writes("FastForward", branch, id), func() error { return g.VersionControl.FastForward(branch, id) })
+func (g git) FastForward(branch, id string) error {
+	return change(g, "FastForward", g.v.FastForward, branch, id)
 }
-func (g git) Remotes() ([]sio.Remote, error) {
-	return ask(g.may, reads("Remotes"), g.VersionControl.Remotes)
-}
-func (g git) Fetch(remote string, branch string) error {
-	return do(g.may, writes("Fetch", remote, branch), func() error { return g.VersionControl.Fetch(remote, branch) })
-}
-func (g git) Push(remote string, ref string) error {
-	return do(g.may, writes("Push", remote, ref), func() error { return g.VersionControl.Push(remote, ref) })
-}
+func (g git) Remotes() ([]sio.Remote, error)    { return ask(g.may, reads("Remotes"), g.v.Remotes) }
+func (g git) Fetch(remote, branch string) error { return change(g, "Fetch", g.v.Fetch, remote, branch) }
+func (g git) Push(remote, ref string) error     { return change(g, "Push", g.v.Push, remote, ref) }
 func (g git) PushWithLease(remote string, branch string, expect string) error {
-	return do(g.may, writes("PushWithLease", remote, branch, expect), func() error { return g.VersionControl.PushWithLease(remote, branch, expect) })
+	return do(g.may, writes("PushWithLease", remote, branch, expect), func() error { return g.v.PushWithLease(remote, branch, expect) })
 }
-func (g git) Tags() ([]sio.Tag, error) { return ask(g.may, reads("Tags"), g.VersionControl.Tags) }
+func (g git) Tags() ([]sio.Tag, error) { return ask(g.may, reads("Tags"), g.v.Tags) }
 func (g git) Tag(name string, message string) error {
-	return do(g.may, writes("Tag", name), func() error { return g.VersionControl.Tag(name, message) })
+	return do(g.may, writes("Tag", name), func() error { return g.v.Tag(name, message) })
 }
 func (g git) RemoteTags(url string) ([]sio.Tag, error) {
-	return ask(g.may, reads("RemoteTags", url), func() ([]sio.Tag, error) { return g.VersionControl.RemoteTags(url) })
+	return one(g, reads, "RemoteTags", g.v.RemoteTags, url)
 }
 func (g git) ShowRemote(url string, tag string, path string) ([]byte, error) {
-	return ask(g.may, reads("ShowRemote", url, tag, path), func() ([]byte, error) { return g.VersionControl.ShowRemote(url, tag, path) })
+	return ask(g.may, reads("ShowRemote", url, tag, path), func() ([]byte, error) { return g.v.ShowRemote(url, tag, path) })
 }
-func (g git) Tracked(path string) (bool, error) {
-	return ask(g.may, reads("Tracked", path), func() (bool, error) { return g.VersionControl.Tracked(path) })
-}
+func (g git) Tracked(path string) (bool, error) { return one(g, reads, "Tracked", g.v.Tracked, path) }
 func (g git) Init(branch string) error {
-	return do(g.may, writes("Init", branch), func() error { return g.VersionControl.Init(branch) })
+	return do(g.may, writes("Init", branch), func() error { return g.v.Init(branch) })
 }
 func (g git) SetHooks(script string, names ...string) (map[string]string, error) {
-	return ask(g.may, writes("SetHooks"), func() (map[string]string, error) { return g.VersionControl.SetHooks(script, names...) })
+	return ask(g.may, writes("SetHooks"), func() (map[string]string, error) { return g.v.SetHooks(script, names...) })
 }
-func (g git) Setting(key string) (string, error) {
-	return ask(g.may, reads("Setting", key), func() (string, error) { return g.VersionControl.Setting(key) })
-}
+func (g git) Setting(key string) (string, error) { return one(g, reads, "Setting", g.v.Setting, key) }
 func (g git) SetConfig(key, value string) error {
-	return do(g.may, writes("SetConfig", key), func() error { return g.VersionControl.SetConfig(key, value) })
+	return do(g.may, writes("SetConfig", key), func() error { return g.v.SetConfig(key, value) })
 }
-func (g git) AddRemote(name string, url string) error {
-	return do(g.may, writes("AddRemote", name, url), func() error { return g.VersionControl.AddRemote(name, url) })
+func (g git) AddRemote(name, url string) error {
+	return change(g, "AddRemote", g.v.AddRemote, name, url)
 }
 
 // Close ends the Git behind, where it has something to end.
 func (g git) Close() error {
-	if c, ok := g.VersionControl.(io.Closer); ok {
+	if c, ok := g.v.(io.Closer); ok {
 		return c.Close()
 	}
 	return nil

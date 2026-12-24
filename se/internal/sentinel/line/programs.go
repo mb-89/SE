@@ -55,11 +55,7 @@ func effects(args []string) effect {
 	case "curl":
 		ef.writes = curl(c)
 	case "wget", "tar", "unzip":
-		files, into := fetched(prog, c)
-		ef.writes = files
-		if into != "" {
-			ef.writes = append(ef.writes, into)
-		}
+		ef.writes = fetched(prog, c)
 	case "find":
 		ef = found(args)
 	case "sort":
@@ -183,30 +179,28 @@ func curl(c shell.Command) []string {
 	return out
 }
 
-// fetched gives what wget, tar and unzip write: files they name, and the folder they fill (into, "" for none).
+// fetched gives what wget, tar and unzip write: files they name, and the folder they fill.
 // wget writes -O/--output-document, the logs of -o and -a, the cookies of --save-cookies; else each URL's file
 // (index.html for none) in -P/--directory-prefix; a recursive download fills that folder. tar writes the archive it
 // creates, appends to or changes (-f/--file; "-" is stdout), or extracts into -C/--directory, else its own folder;
 // listing and comparing write nothing. unzip extracts into -d, else its own folder; listing, testing and writing to
 // stdout (-l, -t, -v, -z, -Z, -p, -c) write nothing.
-func fetched(prog string, c shell.Command) (files []string, into string) {
+func fetched(prog string, c shell.Command) (files []string) {
 	switch prog {
 	case "wget":
 		files = c.Values("o", "a", "output-file", "append-output", "save-cookies")
 		prefix := c.Last("P", "directory-prefix")
 		switch doc := c.Last("O", "output-document"); {
+		case doc == "-":
 		case doc != "":
-			if doc != "-" {
-				files = append(files, doc)
-			}
+			files = append(files, doc)
 		case c.Has("r", "m", "p", "recursive", "mirror", "page-requisites"):
-			return files, join(prefix, ".")
+			files = append(files, join(prefix, "."))
 		default:
 			for _, u := range c.Plain {
 				files = append(files, join(prefix, cmp.Or(remote(u), "index.html")))
 			}
 		}
-		return files, ""
 	case "tar":
 		mode := ""
 		for _, o := range c.Opts {
@@ -219,19 +213,17 @@ func fetched(prog string, c shell.Command) (files []string, into string) {
 				mode = "read"
 			}
 		}
-		file := c.Last("f", "file")
-		switch {
-		case mode == "x":
-			return nil, cmp.Or(c.Last("C", "directory"), ".")
-		case mode == "write" && file != "" && file != "-":
-			return []string{file}, ""
+		if file := c.Last("f", "file"); mode == "x" {
+			files = []string{cmp.Or(c.Last("C", "directory"), ".")}
+		} else if mode == "write" && file != "" && file != "-" {
+			files = []string{file}
 		}
-		return nil, ""
+	case "unzip":
+		if !c.Has("l", "t", "v", "z", "Z", "p", "c") {
+			files = []string{cmp.Or(c.Last("d"), ".")}
+		}
 	}
-	if c.Has("l", "t", "v", "z", "Z", "p", "c") { // unzip
-		return nil, ""
-	}
-	return nil, cmp.Or(c.Last("d"), ".")
+	return files
 }
 
 // unbundled gives the arguments of tar with the letters of a first word without a dash as options, each value in

@@ -103,7 +103,7 @@ func Files(module string, env map[string]string, f sio.Files, told func(error)) 
 
 // Behind gives the door behind the gate where the module may make the call (behind.As).
 func (g git) Behind(thing, name string, changes bool) (any, bool) {
-	return g.VersionControl, g.may(Call{thing, name, changes, nil}) == nil
+	return g.v, g.may(Call{thing, name, changes, nil}) == nil
 }
 
 func (g system) Behind(thing, name string, changes bool) (any, bool) {
