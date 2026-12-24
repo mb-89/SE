@@ -12,3 +12,5 @@ A user notices none of them.
 - **One type for the files of a place** (`release.Folder`). A place that is a branch holds one. Before, a type `site` stood between, and each place handed three calls on to it.
 - **The harm it prevents:** a repair at one of two places. **The one rule:** one question, one function. **What is lost:** nothing.
 - **How it comes back:** each is a function of its own in the commits of this branch; revert them together with `land-one-way-to-stop.md`.
+- **In a list that others share:** three rows of `se/tests/silent.md` follow. Two have the new name of the function (`pushWork`). The one of `notesAt` went into the one of `repoOf`, for one
+  function finds the repository on GitHub now. No other error is dropped.
