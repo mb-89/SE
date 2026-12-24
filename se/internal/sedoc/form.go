@@ -15,8 +15,6 @@ import (
 	"cuelang.org/go/cue"
 
 	"se/internal/work/state"
-
-	"se/internal/sedoc/within"
 )
 
 // drawForm draws each field of the instance but the title, which the layout has.
@@ -114,7 +112,7 @@ func valueHTML(v any) string {
 }
 
 // IsItem says whether a document of t is one item, such as a spike: it has an ID of its own among its fields.
-func (t *Template) IsItem() bool { return slices.Contains(within.Names(t.schema), "id") }
+func (t *Template) IsItem() bool { return slices.Contains(Names(t.schema), "id") }
 
 // Questions gives what the template asks, a line for each field at the top: its name, its question and what may stand there.
 // A step shows them when it makes its file.
@@ -138,7 +136,7 @@ func (t *Template) questions(v cue.Value, p []any) []string {
 		may := allowedOf(field)
 		if op, _ := field.Eval().Expr(); op == cue.OrOp {
 			notes = append(notes, "One of "+may+".")
-		} else if x := t.example(at); x != "" && !strings.Contains(strings.Join(notes, " "), strings.Trim(x, `"`)) && (strings.Contains(may, `=~"^`) || strings.HasPrefix(x, "{") && len(within.Names(field)) == 0) {
+		} else if x := t.example(at); x != "" && !strings.Contains(strings.Join(notes, " "), strings.Trim(x, `"`)) && (strings.Contains(may, `=~"^`) || strings.HasPrefix(x, "{") && len(Names(field)) == 0) {
 			notes = append(notes, "Such as "+x+".") // a pattern says nothing to a reader: an example does
 		}
 		if it.Selector().ConstraintType() == cue.OptionalConstraint {
@@ -177,9 +175,9 @@ func (t *Template) Next(d Doc) string {
 	if len(open) == 0 {
 		return "; nothing is open: doc/patch with the state complete ends it"
 	}
-	order := within.Names(t.schema) // a field can rest on one that the template has before it
+	order := Names(t.schema) // a field can rest on one that the template has before it
 	e := slices.MinFunc(open, func(a, b Error) int {
-		return slices.Index(order, within.Tokens(a.Path)[0]) - slices.Index(order, within.Tokens(b.Path)[0])
+		return slices.Index(order, Tokens(a.Path)[0]) - slices.Index(order, Tokens(b.Path)[0])
 	})
 	text := "; next: " + e.Path + ", which takes " + e.Allowed
 	if e.Example != "" {

@@ -1,6 +1,7 @@
-// Package within reads the places of a document and of its template. A path has the keys and the list indices of a JSON
+package sedoc
+
+// The places of a document and of its template. A path has the keys and the list indices of a JSON
 // Pointer (RFC 6901). No function changes the document that it gets: what does not change is shared with the result.
-package within
 
 import (
 	"encoding/json"

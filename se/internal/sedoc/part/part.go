@@ -1,6 +1,7 @@
 package part
 
 import (
+	"encoding/json"
 	"errors"
 
 	"se/internal/errid"
@@ -65,16 +66,10 @@ func changed(p sio.HubPort) ([]string, error) {
 		return nil, err
 	}
 	if len(ms) == 1 {
-		if it, ok := ms[0].(*msg.Item); ok {
-			if all, ok := it.Fields["changed"].([]any); ok {
-				out := make([]string, 0, len(all))
-				for _, f := range all {
-					s, _ := f.(string)
-					out = append(out, s)
-				}
-				return out, nil
-			}
-			if all, ok := it.Fields["changed"].([]string); ok {
+		if it, ok := ms[0].(*msg.Item); ok && it.Fields["changed"] != nil {
+			b, _ := json.Marshal(it.Fields["changed"]) // from another process the list has any values
+			var all []string
+			if err := json.Unmarshal(b, &all); err == nil {
 				return all, nil
 			}
 		}

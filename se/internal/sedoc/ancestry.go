@@ -20,7 +20,6 @@ import (
 	"cuelang.org/go/cue/parser"
 
 	"se/internal/errid"
-	"se/internal/sedoc/within"
 )
 
 // The forms of a home (W2).
@@ -258,7 +257,7 @@ func narrows(ctx *cue.Context, name, def string, ancNames []ancestor, anc, own [
 			continue // it refers to a name of its own; unification judges it
 		}
 		for _, a := range ancNames {
-			pv := within.At(parent.LookupPath(cue.MakePath(cue.Def(a.def))), []any{fname})
+			pv := At(parent.LookupPath(cue.MakePath(cue.Def(a.def))), []any{fname})
 			if !pv.Exists() {
 				continue
 			}
