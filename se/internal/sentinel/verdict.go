@@ -27,6 +27,7 @@ import (
 	"se/internal/sentinel/line"
 	"se/internal/sentinel/shell"
 	"se/internal/settings"
+	"se/internal/vc"
 )
 
 // The standard names the element uses (contracts.json).
@@ -308,6 +309,11 @@ func (e *Element) answer(a *msg.Action, found []*msg.Verdict, at Place) []msg.Me
 		return []msg.Message{&msg.Verdict{Allow: true, Reason: "no sentinel rule matches the action"}}
 	}
 	sw, unknown := e.switches(a.Session)
+	return e.answerBy(a, found, at, sw, unknown)
+}
+
+// answerBy is answer with the settings sw of the rules; unknown says why there are none.
+func (e *Element) answerBy(a *msg.Action, found []*msg.Verdict, at Place, sw map[string]*msg.Settings, unknown error) []msg.Message {
 	var blocks, warns, offs []*msg.Verdict
 	for _, v := range found {
 		if unknown != nil { // the rule's own level holds, and the verdict says that a setting would not
@@ -453,6 +459,12 @@ func (e *Element) verdicts(a *msg.Action, runs []shell.Run, at Place) []*msg.Ver
 		}
 		if what, repo := line.Filed(r.Words, r.Vars); what != "" && at.owns(repo) {
 			add(line.Entry{Rule: flowNew, Match: "gh", Cause: "gh files the " + what + " past the checks of the flow"})
+		}
+		if line.Sets(r.Words, vc.YesSection) {
+			add(line.Entry{Rule: Reserved, Cause: "only the prompt of SE keeps which yes the person gave here"})
+		}
+		if line.Unmasks(r.Words, r.Vars) {
+			add(line.Entry{Rule: Reserved, Cause: "without the marks of its session " + shell.Program(r.Words[0]) + " takes the agent for the person"})
 		}
 		if how := line.SkipsHooks(r.Words); how != "" {
 			add(line.Entry{Rule: noVerify, Cause: how})

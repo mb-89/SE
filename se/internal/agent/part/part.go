@@ -12,7 +12,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/localdoor"
-	"se/internal/module"
+	"se/internal/module/host"
 	"se/internal/module/world"
 	"se/internal/msg"
 )
@@ -42,12 +42,14 @@ type Commands struct {
 // Desk answers the start and the end of a session, a compaction and an edit in one project.
 type Desk interface {
 	Answer(x sio.IO, ev sio.Event) sio.Answer
+	// Late gives what was found for the agent of the chat after the answers to its edits, once, with all that of each agent of it; "" for nothing.
+	Late(chat, agent string, all bool) string
 }
 
 // Run gives the part. socket is that of the door, with the handle that the hub gave. The door opens last, for its first
 // hook asks the sentinel, and closes first.
-func Run(c Commands, socket *localdoor.Socket) module.Part {
-	return func(h module.Host) (func(), error) {
+func Run(c Commands, socket *localdoor.Socket) host.Part {
+	return func(h host.Host) (func(), error) {
 		x := world.Installation(h.Env)
 		x.Refused = h.Refused
 		x = gate.For(agent.ModuleName, x)

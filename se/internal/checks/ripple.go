@@ -16,6 +16,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/items"
+	"se/internal/resolve/spelling"
 	"se/internal/state"
 )
 
@@ -585,7 +586,7 @@ func (g *graph) named(id string) (i int, part string, near []string) {
 	if len(tests) > 1 {
 		return -1, "", tests[:min(len(tests), 3)]
 	}
-	return -1, "", cli.Closest(id, all)
+	return -1, "", spelling.Closest(id, all)
 }
 
 // told is the answer about the node i, or about its facet part: what names another facet of it does not hang on this one, and
@@ -878,8 +879,8 @@ func yesUsage(id string) string { return "se fits " + yesOption + " " + quoted(i
 // sayYes is `se fits --yes [<id>...]`: the person takes the answers that an agent prepared, of the named places or of all. Each
 // keeps the reason of the agent. No agent can say it.
 func sayYes(x sio.IO, names []string) cli.Answer {
-	if by := x.Harness.Caller(x.Env).Said(); by == "agent" {
-		return cli.Refuse(errid.ProcessPersonOnly, "only the person says yes to a prepared look", "the person runs se fits "+yesOption+" in a terminal of their own; se check --trace lists what waits")
+	if by := state.Caller(x); by.Said() == "agent" {
+		return cli.Refuse(errid.ProcessPersonOnly, "only the person says yes to a prepared look", "the person runs se fits "+yesOption+" in a terminal of their own; se check --trace lists what waits"+by.Below())
 	}
 	open, err := Looks(x)
 	if err != nil {

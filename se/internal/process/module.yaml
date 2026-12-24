@@ -149,7 +149,8 @@ rules:
       - {pattern: git -c core.hooksPath, cause: core.hooksPath set for one command skips the hooks and the pre-push checks}
       - {pattern: git config core.hooksPath *, cause: git config core.hooksPath moves the hooks and skips the pre-push checks}
       - {pattern: git config set core.hooksPath *, cause: git config set core.hooksPath moves the hooks and skips the pre-push checks}
-      - {pattern: git CLAUDECODE=, cause: without the variable CLAUDECODE the hooks take the agent for the person and judge nothing}
+      - {pattern: git CLAUDE_CODE_SESSION_ID=, cause: without the marks of its session the hooks take the agent for the person and judge nothing}
+      - {pattern: git CLAUDE_CODE_CHILD_SESSION=, cause: without the marks of its session the hooks take the agent for the person and judge nothing}
       - {pattern: git config se.pre-push *, cause: only the person switches the check of their own pushes}
       - {pattern: git send-pack, cause: git send-pack pushes past the pre-push hook}
     writes:
@@ -297,7 +298,7 @@ rules:
     name: private.send
     doors: [command]
     level: block
-    description: Everybody can read what stands at a public host. So SE reads each text before it goes there: a push, a pull request, an issue or a comment.
+    description: Everybody can read what stands at a public host. So SE reads each text of a push, a pull request, an issue or a comment before it goes there.
     expects: "nothing private leaves this computer for a host that everybody can read (F54.d)"
     remedy: "take it out, or write a neutral example such as user or example.org, then send it again"
   - id: prc-037
@@ -399,7 +400,7 @@ help:
     see: [cockpit]
   - topic: reserved act
     kind: term
-    text: A reserved act is one that only you do. Examples are a project setting, a bless, the backlog, a release or the close of an issue. An agent that tries one is refused, and the refusal names the place where you do it.
+    text: A reserved act is one that only you do. Examples are a project setting, a bless, the backlog, a release or the close of an issue. An agent that tries one is refused, and the refusal names the place where you do it. This stops slips and short cuts. It is no proof, for every program on your machine runs as you. Only a yes on GitHub is a proof, because you sign in there.
     see: [cockpit]
   - topic: limits of the sentinel
     kind: topic

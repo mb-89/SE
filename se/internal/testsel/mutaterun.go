@@ -195,11 +195,11 @@ func mutateWorldOf(x sio.IO, m string, changed []string) (*mutateWorld, error) {
 	if w.loose, _, _, _, err = treeHashes(x); err != nil {
 		return nil, err
 	}
-	committed, err := x.VCS.Files("HEAD")
+	files, err := inTree(x, changed)
 	if err != nil {
 		return nil, err
 	}
-	inTree := slices.Concat(committed, changed, moduleFiles(m))
+	inTree := slices.Concat(files, moduleFiles(m))
 	for ip, p := range plain {
 		abs := strings.ReplaceAll(p.Dir, `\`, "/")
 		w.root = strings.TrimSuffix(strings.TrimSuffix(abs, dirs[ip]), "/")

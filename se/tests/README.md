@@ -31,7 +31,7 @@ To write one:
 3. Put the fault in once, and see the case turn red.
 
 Do Go tests hold the line already? Then write `proof` in place of `setup`, `kind`, `run` and `want`, so that no test runs twice. It is a
-list, and names Go tests (`internal/work::TestX`) or cases of another table (`tests/cases/RF.yaml::F22.vd`). A proof that cannot
+list, and names Go tests (`internal/work::TestX`, or `../tools/call-listener::TestX` of a side tool) or cases of another table (`tests/cases/RF.yaml::F22.vd`). A proof that cannot
 fail is refused, but the check sees only the plain cases. Put the fault in once here too, and see the proof turn red.
 
 `go run ./tests/cases/casegen/write` brings the tables up to date, and `se test se/tests/cases/casegen` fails when one is not:
@@ -95,6 +95,15 @@ for each act of a normal day, and holds each number under its budget. It needs `
 - `SE_COST_OUT=<folder>` writes what each act started and touched.
 - `SE_REAL=1 SE_COST_PROJECT=<repository> se test se/cmd/se/costs_real_test.go::TestRealCostOfADayElsewhere` counts in a clone of that
   project, with no budget.
+
+`TestRealWaitsOnASlowLaptop` says how long a person and an agent wait on such a machine. `strace` makes each start of a program and
+each open of a file longer, for the programs of the test only.
+
+- `SE_OVERHAUL=1 SE_REAL=1 SE_SLOW=300ms,10ms SE_COST_OUT=<folder> se test se/cmd/se/overhaul_test.go` measures; `waits.txt` has the table, and
+  the logs name each call with its time.
+- `SE_SLOW=0s,0s` shows what `strace` itself costs, and `SE_SLOW=plain` is this machine.
+- An open that finds no file, and one of a folder, waits too, though a scanner has nothing to look at there. The table counts them
+  (in vain). A second run with a shorter open shows how much they weigh.
 
 ## Runs
 

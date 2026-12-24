@@ -69,6 +69,5 @@ func TestContractSettingsReadsTheExample(t *testing.T) {
 
 // C14, settings/effective: the example with v: 2 is refused with Q5.
 func TestContractSettingsRefusesNewer(t *testing.T) {
-	_, err := ReadSettings(kit.Newer(t, sessionSetting))
-	kit.Refused(t, err)
+	kit.Refused(t, msg.DecodeInto(kit.Newer(t, sessionSetting), &msg.Settings{}))
 }

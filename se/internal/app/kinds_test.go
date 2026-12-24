@@ -61,13 +61,12 @@ func TestAToolAboveProjectsIsOfOne(t *testing.T) {
 	}
 }
 
-// A start that is the harness's, an editor's or SE's own says who makes it, and takes no words of a person. What it needs and does not
-// have is a refusal.
+// A start that is the harness's, an editor's or SE's own says who makes it, and takes no words of a person.
 //
 // serves: F8.g
 func TestTheStartsOfNoPerson(t *testing.T) {
 	x, _ := world(t, true)
-	for name, who := range map[string]string{"lsp": "the editor starts it", "mcp": "the harness starts it", "release-run": "se release starts it"} {
+	for name, who := range map[string]string{"lsp": "the editor starts it", "mcp": "the harness starts it"} {
 		if code, out, _ := run(x, "", name, "-h"); code != 0 || !strings.HasPrefix(out, "usage: se "+name+"\n") || !strings.Contains(out, who) {
 			t.Errorf("se %s -h: %d %q", name, code, out)
 		}
@@ -75,17 +74,7 @@ func TestTheStartsOfNoPerson(t *testing.T) {
 			t.Errorf("se %s now: %d %q %q", name, code, out, errs)
 		}
 	}
-	x.Hub = nil
-	if code, _, errs := run(x, "", "release-run"); code != 2 || !strings.Contains(errs, "no hub or no repository in this run; remedy: run se release in the project") {
-		t.Errorf("no hub: %d %q", code, errs)
-	}
-	x.Hub = deaf{}
-	if code, _, errs := run(x, "", "release-run"); code != 1 || !strings.Contains(errs, "deaf; remedy: run se release again") {
-		t.Errorf("a hub that does not answer: %d %q", code, errs)
-	}
 }
-
-func (deaf) Close() {}
 
 // The showcase makes its project in the temp folder and starts the agent there, each agent with its own words; the person reads the
 // folder first. With no agent and with one that does not start they read what to do.

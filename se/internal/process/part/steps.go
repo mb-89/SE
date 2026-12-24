@@ -12,10 +12,12 @@ import (
 	"se/internal/msg"
 	"se/internal/process"
 	"se/internal/sedoc"
-	"se/internal/settings"
+	"se/internal/tally"
 	wstate "se/internal/work/state"
 	"se/std"
 )
+
+const settingsName = "settings/effective"
 
 // Steps writes the steps of the project whose files and history f and g reach on h at once, then after each items/changed that
 // names a file of the model, when the item index starts, and when the project sets another process.size.
@@ -40,7 +42,7 @@ func Steps(f sio.Files, g wstate.Git, h sio.Hub) func() {
 	var states map[string]string   // each step's state (work/state); nil before the first
 	var faults, outs []msg.Finding // of the model, and of the outputs of the finished steps
 	tell := func() {
-		levels, _ := p.Read(settings.Name) // not to be read: the levels as they are
+		levels, _ := p.Read(settingsName) // not to be read: the levels as they are
 		var fs []msg.Message
 		for _, x := range api.Leveled(slices.Concat(faults, outs), levels) {
 			fs = append(fs, &x)
@@ -102,7 +104,7 @@ func Steps(f sio.Files, g wstate.Git, h sio.Hub) func() {
 		return func() {}
 	}
 	// The person sets the size or a level: the steps and the findings follow. The settings that come at the start bring no new size.
-	quiet, err := p.Watch(settings.Name, func(sio.Value) {
+	quiet, err := p.Watch(settingsName, func(sio.Value) {
 		mu.Lock()
 		now, _ := process.SizeSet(f)
 		same := now == size
@@ -117,8 +119,8 @@ func Steps(f sio.Files, g wstate.Git, h sio.Hub) func() {
 	if err != nil {
 		return stop
 	}
-	still, err := p.Watch(wstate.Name, func(v sio.Value) {
-		now, gates := wstate.StepsOf(v)
+	still, err := p.Watch(tally.Name, func(v sio.Value) {
+		now, gates := tally.StepsOf(v)
 		maps.Copy(now, gates)
 		mu.Lock()
 		defer mu.Unlock()

@@ -3,7 +3,7 @@
   text: 'IT4 (F22.c): given a sandbox project with RAID entries R1 and R2, where R2''s tripwire fired; one session log missing and one session without a field report; when the retro runs; then the report lists R2 as come true and not R1; it names the missing log and the session without a field report, and still finishes'
   serves: [IT4, F22.c]
   proof:
-    - internal/learn::TestRaidChecks
+    - internal/learn/raid::TestRaidChecks
     - internal/learn::TestRetroNamesTheSessionsOfOtherMachines
     - tests/cases/RF.yaml::F22.vd
   note: 'the clause on a session without a field report has no test'
@@ -69,7 +69,7 @@
   text: 'IT10 (F44.d): given a requirement item with a wrong type, an unknown field and a missing required field; when the item check runs from the shell, from a hook and from the language server; then each gives the same three errors, one per field, with Q5'
   serves: [IT10, F44.d]
   proof:
-    - internal/items::TestItemFindingsPerField
+    - internal/items/index::TestItemFindingsPerField
     - cmd/se::TestRealTheLanguageServer
   note: 'the editor, se status and the hook of a session name the same three faults of one file'
 - id: IT11
@@ -78,7 +78,7 @@
   serves: [IT11, F53.a]
   proof:
     - internal/agent/doors::TestAnAgentCannotSetTheMark
-    - internal/sedoc::TestAPatchMovesNoMarkOfTheBacklog
+    - internal/sedoc/part::TestAPatchMovesNoMarkOfTheBacklog
     - internal/checks::TestClipRemovesBranch
   note: 'the mark by the person goes through an issue (#2985); no button is tested'
 - id: IT20
@@ -110,6 +110,16 @@
     - internal/checks/boundary::TestPlantedOsImportIsError
     - internal/checks/boundary::TestEachDoorHasAnOutsideThing
     - internal/checks/boundary::TestTodaysTree
+- id: IT31
+  source: ch6/i2/integration.yaml
+  text: 'IT31 (Q17.b): given a machine with SE and every component installed, and a project in use; when every component is removed; then only the RUNME script and the folders in use remain'
+  serves: [IT31, Q17.b]
+  proof:
+    - internal/install::TestRemoveAsksAndTakesEveryFolder
+    - internal/install::TestSideToolsAreInstalled
+    - internal/install::TestRemoveTakesThePluginAway
+    - tests/cases/i2/story-06-remove-se.yaml::S6.u1.e2
+  note: 'the components are SE, its side tools and what it adds to the agent; none comes from another repository yet (#2759)'
 - id: IT32
   source: ch6/i2/integration.yaml
   text: 'IT32 (Q17.c): given components A and B, where B needs A; when A is removed; then B is used; then at the removal and at B''s use, SE names A and B in the Q5 form: A is missing for B'

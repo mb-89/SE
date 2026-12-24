@@ -93,26 +93,35 @@ func (e *natsEnds) Closed() <-chan struct{} { return e.closed }
 func (e *natsEnds) Close() { e.nc.Close() }
 
 func (e *natsEnds) Subscribe(subject string, fn func(data []byte) []byte) (func(), error) {
-	return e.subscribe(subject, func(work func()) { work() }, fn)
+	return e.flushed(Subscribe(e.nc, subject, false, fn))
 }
 
 // SubscribeEach is Subscribe with each message in a goroutine of its own.
 func (e *natsEnds) SubscribeEach(subject string, fn func(data []byte) []byte) (func(), error) {
-	return e.subscribe(subject, func(work func()) { go work() }, fn)
+	return e.flushed(Subscribe(e.nc, subject, true, fn))
 }
 
-func (e *natsEnds) subscribe(subject string, run func(work func()), fn func(data []byte) []byte) (func(), error) {
-	sub, err := e.nc.Subscribe(subject, func(m *nats.Msg) {
-		run(func() {
-			if b := fn(m.Data); b != nil && m.Reply != "" {
-				_ = m.Respond(b)
-			}
-		})
-	})
-	if err != nil {
-		return nil, err
+func (e *natsEnds) flushed(stop func(), err error) (func(), error) {
+	if err == nil {
+		err = e.nc.Flush()
 	}
-	return func() { _ = sub.Unsubscribe() }, e.nc.Flush()
+	return stop, err
+}
+
+// Subscribe gives fn the messages on subject, and answers a request with what fn gives, when it is not nil. each runs each
+// message in a goroutine of its own: one that takes long holds no other.
+func Subscribe(nc *nats.Conn, subject string, each bool, fn func(data []byte) []byte) (stop func(), err error) {
+	answer := func(m *nats.Msg) {
+		if b := fn(m.Data); b != nil && m.Reply != "" {
+			_ = m.Respond(b)
+		}
+	}
+	take := answer
+	if each {
+		take = func(m *nats.Msg) { go answer(m) }
+	}
+	s, err := nc.Subscribe(subject, take)
+	return func() { _ = s.Unsubscribe() }, err
 }
 
 func (e *natsEnds) Request(subject string, data []byte, timeout time.Duration) ([]byte, error) {

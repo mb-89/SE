@@ -191,12 +191,12 @@ const SessionVar = "CLAUDE_CODE_SESSION_ID"
 // takes the agent for the person (TF2).
 func AgentEnv(env map[string]string, session string) map[string]string {
 	out := WithChat(env, session)
-	out[SessionVar], out[withinVar] = session, "1"
+	for _, m := range sio.Marks() {
+		out[m] = "1"
+	}
+	out[SessionVar], out["CLAUDECODE"] = session, "1" // tools of a project ask for the second
 	return out
 }
-
-// withinVar is set in each program that a Claude Code session starts.
-const withinVar = "CLAUDECODE"
 
 // caller gives who made a CLI call: a call with the chat variable is the agent's, any other the person's. One that a
 // session started with no chat says so (Within).
@@ -204,7 +204,7 @@ func caller(env map[string]string) sio.Caller {
 	if c := env[chatVar]; c != "" {
 		return sio.Caller{Chat: c, By: "agent"}
 	}
-	return sio.Caller{By: "person", Within: env[SessionVar] != "" || env[withinVar] != ""}
+	return sio.Caller{By: "person", Within: slices.ContainsFunc(sio.Marks(), func(m string) bool { return env[m] != "" })}
 }
 
 // spawnDepth gives the spawn depth: the setting's whole number, else 1.

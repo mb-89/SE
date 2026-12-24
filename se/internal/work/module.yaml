@@ -82,7 +82,7 @@ rules:
 help:
   - topic: status bar
     kind: term
-    text: The status bar above the prompt shows that SE runs. It shows the version of SE, the items that wait for you (Q), the open notes (N) and the specification issues (S). It also shows the open findings by severity (I W E C) and what is in work. The digits are the number of items, and ?? means that SE does not know the number yet. Q is the queue that se-flow read last on this machine, with its age: SE does not ask GitHub for it. Without one, Q is not known.
+    text: The status bar above the prompt shows that SE runs. It shows the version of SE, the items that wait for you (Q), the open notes (N) and the specification issues (S). It also shows the open findings by severity (I W E C) and what is in work. The digits are the number of items, and ?? means that SE does not know the number yet. Q is the queue that se-flow read last on this machine, with its age. SE does not ask GitHub for it. Without one, Q is not known.
     see: [status]
   - topic: filter
     kind: term

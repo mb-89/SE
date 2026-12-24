@@ -54,6 +54,7 @@ commands:
       shell: prints one line for each route
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
+gone: [14]
 rules:
   - id: cli-001
     name: se.unexpected
@@ -133,12 +134,6 @@ rules:
     remedy: nothing to do once; if the line comes again and again, run RUNME setup repair
     level: error
     fixed: the command stopped here, and nothing after it ran
-  - id: cli-014
-    name: app.release.place
-    description: The background part of a release was started in a place where it cannot work.
-    remedy: run se release in the folder of your project
-    level: error
-    fixed: the command stopped here, and nothing after it ran
   - id: cli-015
     name: app.showcase.agent
     description: The showcase runs with an AI agent, and SE finds none on this machine.
@@ -178,7 +173,6 @@ ports:
   status: {port: in state, name: work/state, relies: [values]}
   findings: {port: in finding, name: "findings/*"}
   settings: {port: in settings, name: settings/effective}
-  release: {port: in state, name: release/status}
   next: {port: call request answer, name: next/get}
   cfg-get: {port: call request settings, name: cfg/get}
   cfg-set: {port: call request settings, name: cfg/set}

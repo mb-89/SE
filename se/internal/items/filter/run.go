@@ -6,6 +6,7 @@ package filter
 // operation on the wrong type is a run error, so the record does not match.
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -306,12 +307,8 @@ func (e *env) reach(v any) string {
 	if r, ok := e.reached[p]; ok {
 		return r
 	}
-	r := e.r.Resolve(p)
-	if r == "" {
-		r = p
-	}
-	e.reached[p] = r
-	return r
+	e.reached[p] = cmp.Or(e.r.Resolve(p), p)
+	return e.reached[p]
 }
 
 // call runs a global function or a method from the table of functions. if() and the methods of a list that run an
@@ -392,10 +389,8 @@ func (e *env) perElement(l []any, name string, ns []*Node, at Pos) (any, error) 
 	// The variables of an outer filter, map or reduce stay seen; its own are back when this one ends.
 	outer := e.vars
 	defer func() { e.vars = outer }()
-	e.vars = maps.Clone(outer)
-	if e.vars == nil {
-		e.vars = map[string]any{}
-	}
+	e.vars = map[string]any{}
+	maps.Copy(e.vars, outer)
 	out := []any{}
 	for i, el := range l {
 		e.vars["value"], e.vars["index"], e.vars["acc"] = el, float64(i), acc
@@ -462,17 +457,8 @@ func compare(a, b any) (int, error) {
 
 // truthy is JavaScript's truth: null, false, 0, NaN and the empty text are false.
 func truthy(v any) bool {
-	switch v := v.(type) {
-	case nil:
-		return false
-	case bool:
-		return v
-	case float64:
-		return v != 0 && !math.IsNaN(v)
-	case string:
-		return v != ""
-	}
-	return true
+	f, _ := v.(float64)
+	return v != nil && v != false && v != "" && v != 0.0 && !math.IsNaN(f)
 }
 
 // typeOf names the Bases type of a value, as isType() takes it.
@@ -521,10 +507,7 @@ func toString(v any) string {
 	case []any:
 		return strings.Join(texts(v), ", ")
 	case Link:
-		if v.Display != "" {
-			return v.Display
-		}
-		return v.Path
+		return cmp.Or(v.Display, v.Path)
 	case fileAt:
 		return v.path
 	case *regexp.Regexp:
@@ -568,12 +551,7 @@ func plain(v any) bool {
 	case []any:
 		return !slices.ContainsFunc(v, func(x any) bool { return !plain(x) })
 	case map[string]any:
-		for _, x := range v {
-			if !plain(x) {
-				return false
-			}
-		}
-		return true
+		return plain(slices.Collect(maps.Values(v)))
 	}
 	return false
 }

@@ -4,6 +4,7 @@
 package app
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -27,10 +28,13 @@ import (
 	"se/internal/io/releases"
 	"se/internal/land"
 	"se/internal/learn"
+	"se/internal/learn/oplog"
 	retrospect "se/internal/learn/retro"
-	"se/internal/module"
+	"se/internal/module/host"
 	"se/internal/msg"
 	"se/internal/resolve"
+	"se/internal/resolve/spelling"
+	"se/internal/settings"
 	"se/internal/state"
 	"se/internal/testsel"
 	side "se/internal/tools"
@@ -138,9 +142,8 @@ func lspWords(sio.IO, []string, cli.Term) cli.Answer {
 
 func internalStarts() map[string]internalStart {
 	return map[string]internalStart{
-		"lsp":         {"show SE's findings in an editor; the editor starts it as a language server (se help lsp)", lspWords},
-		"mcp":         {"serve the agent tools to the agent over MCP on stdin and stdout; the harness starts it", serveMCP},
-		"release-run": {"merge the default branch into the release branch in the background; se release starts it", releaseRun},
+		"lsp": {"show SE's findings in an editor; the editor starts it as a language server (se help lsp)", lspWords},
+		"mcp": {"serve the agent tools to the agent over MCP on stdin and stdout; the harness starts it", serveMCP},
 	}
 }
 
@@ -229,7 +232,7 @@ func calls() sio.Calls {
 		"E7.holds":       testsel.HoldsCall,
 		"E7.os_suite":    testsel.OSSuiteCall,
 		"E9.log": func(x sio.IO, args json.RawMessage) (any, error) {
-			found, err := learn.LogCall(x, args)
+			found, err := oplog.LogCall(x, args)
 			return nil, errors.Join(err, checks.Apply(x, found))
 		},
 	}
@@ -348,7 +351,7 @@ func commandLine(x sio.IO, files bool) (cli.Line, error) {
 	l := cli.Line{Tools: reg, Hub: x.Hub, Clock: x.Clock, Here: here(x, "cli"), Own: own(x),
 		Used: func(name string) { Used(x, "cli", name) }, Theirs: func() bool { return state.Theirs(x) }, Begun: func() (bool, string) { return checks.Begun(x) }}
 	if x.Harness != nil { // an agent's shell call is the agent's
-		l.Caller = func() sio.Caller { return x.Harness.Caller(x.Env) }
+		l.Caller = func() sio.Caller { return state.Caller(x) }
 	}
 	if x.Copy != "" && x.CopyFiles != nil && x.Programs != nil { // se tool: the side tools of SE's copy (TL1.1)
 		l.Side = side.Launcher{Copy: x.Copy, Files: x.CopyFiles, Programs: x.Programs}.Launch
@@ -387,7 +390,7 @@ func other(x sio.IO, args []string, stdin io.Reader, stdout, stderr io.Writer, l
 			return cli.Refuse(errid.CliCommandUnknown, says, way).Write(cmd, stdout, stderr)
 		}
 		if !ok {
-			return cli.Refuse(errid.CliCommandUnknown, "unknown command "+args[0], "use "+strings.Join(cli.Closest(args[0], names), " or ")+
+			return cli.Refuse(errid.CliCommandUnknown, "unknown command "+args[0], "use "+strings.Join(spelling.Closest(args[0], names), " or ")+
 				"; se -h lists the commands").Write(cmd, stdout, stderr)
 		}
 		fmt.Fprintln(stderr, "se: corrected: "+args[0]+" -> "+fixed)
@@ -439,7 +442,7 @@ func logged(x sio.IO, a cli.Answer, source, cmd string) cli.Answer {
 	if a.Logged || state.Mode(x) != "SE" {
 		return a
 	}
-	found, _ := learn.Log(x, source, "se "+cmd, results()[a.Kind], a.Details...)
+	found, _ := oplog.Log(x, source, "se "+cmd, results()[a.Kind], a.Details...)
 	a.Logged = true
 	return a.Report(found...)
 }
@@ -450,13 +453,13 @@ func Used(x sio.IO, source, name string) {
 	if state.Mode(x) != "SE" {
 		return
 	}
-	found, _ := learn.Log(x, source, "se "+name, "asked")
+	found, _ := oplog.Log(x, source, "se "+name, "asked")
 	report(x, cli.Answer{Findings: found})
 }
 
 // Passed writes into the op log that n tool calls passed with no verdict of the sentinel, because of cause: the retro shows each time.
 func Passed(x sio.IO, n int, cause string) {
-	found, _ := learn.Log(x, "hook", "tool calls", retrospect.Unchecked, fmt.Sprint(n), cause)
+	found, _ := oplog.Log(x, "hook", "tool calls", retrospect.Unchecked, fmt.Sprint(n), cause)
 	report(x, cli.Answer{Findings: found})
 }
 
@@ -485,7 +488,7 @@ func hook(x sio.IO, cmd string, stdin io.Reader) (cli.Answer, string, sio.IO) {
 		// A payload in no dialect SE reads is allowed and logged: a rule that blocks all work is worse (C29).
 		a := cli.Result("")
 		if state.Mode(x) == "SE" {
-			found, _ := learn.Log(x, "hook", "se "+cmd, err.Error())
+			found, _ := oplog.Log(x, "hook", "se "+cmd, err.Error())
 			a = a.Report(found...)
 		}
 		return a, ev.Kind, x
@@ -539,9 +542,10 @@ func hooked(x sio.IO, a cli.Answer, cmd string) cli.Answer {
 // started before the project's plugin was renewed still calls that. The start after a clear reads the handover that the
 // end before it writes, so these events go one after the other. A start whose end takes too long writes its own.
 type Desk struct {
-	turn  module.Turn
+	turn  host.Turn
 	noted atomic.Bool // this daemon wrote the handover for the next start
 	kept  testsel.Kept
+	late  later
 	said  checks.Said // what each chat heard of the findings
 	back  sync.Map    // the chats whose settings are there, or were restored
 }
@@ -553,7 +557,7 @@ func (d *Desk) restored(x sio.IO, ev sio.Event) sio.Answer {
 	if _, ok := d.back.Load(ev.Chat); ok || ev.Kind == "session-start" && state.Source(ev) != "resume" { // the machine may have started again since the last turn
 		return out
 	}
-	lost, err := state.Restored(x, ev.Chat)
+	lost, err := state.Restored(x, ev.Chat, settings.Replay)
 	switch {
 	case err == nil:
 		d.back.Store(ev.Chat, true)
@@ -567,6 +571,56 @@ func (d *Desk) restored(x sio.IO, ev sio.Event) sio.Answer {
 	return out
 }
 
+// later keeps what SE found after its answer to an edit, until an answer to the same agent takes it.
+type later struct {
+	mu sync.Mutex
+	by map[string]map[lateOf]func() string // by the chat; each gives its text when it is told
+}
+
+// lateOf is the edit that a late text is of: the agent of the chat, "" for the one of the session, and the file. The last word on a file counts.
+type lateOf struct{ agent, path string }
+
+// edited gives what the tests say to the change of the file p (testsel.Kept.Soon); what comes late waits for Late.
+func (d *Desk) edited(x sio.IO, chat, agent, p string) ([]checks.Finding, string) {
+	return d.kept.Soon(x, p, func(found []checks.Finding, line string) {
+		tell := checks.Late(x, chat, p, found, line)
+		d.late.mu.Lock()
+		defer d.late.mu.Unlock()
+		if d.late.by == nil {
+			d.late.by = map[string]map[lateOf]func() string{}
+		}
+		if d.late.by[chat] == nil {
+			d.late.by[chat] = map[lateOf]func() string{}
+		}
+		d.late.by[chat][lateOf{agent, p}] = tell
+	})
+}
+
+// Late gives what SE found for the agent of the chat after its answers to the edits, and forgets it: the caller tells it. all takes that of
+// each other agent of the chat too: a subagent that has ended hears nothing more. "" for nothing.
+func (d *Desk) Late(chat, agent string, all bool) string {
+	d.late.mu.Lock()
+	var tell []func() string
+	of := d.late.by[chat]
+	for _, k := range slices.SortedFunc(maps.Keys(of), func(a, b lateOf) int {
+		return cmp.Or(strings.Compare(a.path, b.path), strings.Compare(a.agent, b.agent))
+	}) {
+		if all || k.agent == agent {
+			tell = append(tell, of[k])
+			delete(of, k)
+		}
+	}
+	if len(of) == 0 {
+		delete(d.late.by, chat)
+	}
+	d.late.mu.Unlock()
+	var out []string
+	for _, f := range tell { // it asks the hub, so nobody waits for it
+		out = append(out, f())
+	}
+	return strings.Join(out, "\n")
+}
+
 // deskTurn is how long an event waits for the one before it: longer than the hook of that one, so that a program that
 // never ends costs one hook.
 const deskTurn = 12 * time.Second
@@ -576,7 +630,12 @@ const deskTurn = 12 * time.Second
 func (d *Desk) Answer(x sio.IO, ev sio.Event) sio.Answer {
 	x = WithCalls(x)
 	if ev.Kind == "post-tool" {
-		return hooked(x, answer(x, ev, &d.kept, &d.said), "hook "+ev.Kind).Event(ev.Kind)
+		who := struct {
+			Agent string `json:"agent_id"` // of a subagent; "" for the agent of the session
+		}{}
+		_ = json.Unmarshal(ev.Raw, &who)
+		edited := func(x sio.IO, chat, p string) ([]checks.Finding, string) { return d.edited(x, chat, who.Agent, p) }
+		return hooked(x, checks.After(x, ev, &d.said, edited), "hook "+ev.Kind).Event(ev.Kind)
 	}
 	if ev.Kind == "prompt" || ev.Kind == "typed-command" {
 		return d.restored(x, ev)

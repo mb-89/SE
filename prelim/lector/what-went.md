@@ -22,12 +22,3 @@ are repaired too, and nobody has compared the texts after that.
 | help texts | The numbers of the records behind a rule | Its reader cannot use them |
 | help texts | How `se cockpit` shows the trace, the map and the settings | The cockpit is one page of se-flow now |
 | gate guidance | No second review follows | The program starts one after "passed with fixes". `RULES.md` and `se/internal/msg/contracts.cue` still say the old rule: proposal 14 for the owner |
-
-## Still open
-
-The help of `se retro`, of `se note` and of the answers to a retro lost small facts too. They follow when the contests on
-`learn` are judged:
-
-- `se retro` says that the agent condenses the prose. It only proposes what to cut.
-- `se note` does not say that the next retro lists the notes.
-- The report names what came "through the session", and the text says only "so".

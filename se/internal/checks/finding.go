@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"se/internal/errid"
+	"se/internal/errid/register"
 	"se/internal/msg"
 	"se/internal/resolve"
 )
@@ -76,7 +77,7 @@ func New(rule, severity, p string, line int, part, cause, expectation, remedy st
 
 // Expectation gives what the rule id expects, as its entry in the register says, and false for a rule that says nothing.
 func Expectation(rule string) (string, bool) {
-	for _, e := range errid.Rules() {
+	for _, e := range register.Rules() {
 		if e.ID.String() == rule {
 			return e.Expects, e.Expects != ""
 		}

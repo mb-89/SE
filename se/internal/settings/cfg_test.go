@@ -566,3 +566,18 @@ func TestResetGivesTheLayerBelow(t *testing.T) {
 		t.Errorf("se.yaml holds %q", got)
 	}
 }
+
+// A reset of a key that the file does not hold writes nothing, so a file that SE cannot rewrite is no fault there; where the key stands
+// in it, the reset is refused.
+func TestAResetWithNothingToTakeOut(t *testing.T) {
+	odd := "tests.quiet: 9 # an odd\u2028# end of line\n"
+	x, _ := serving(t, map[string]string{ProjectFile: "", ChatFile("s-1"): odd})
+	if _, err := x.ask("s-1", ResetName, map[string]any{"key": "finding.level", "scope": "session"}); err != nil {
+		t.Error(err)
+	}
+	_, err := x.ask("s-1", ResetName, map[string]any{"key": "tests.quiet", "scope": "session"})
+	refused(t, err, "end of line")
+	if got := x.file(ChatFile("s-1")); got != odd {
+		t.Errorf("the file is %q", got)
+	}
+}

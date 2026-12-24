@@ -6,7 +6,7 @@ commands:
   - name: note
     purpose: record a note with its source, and go on
     replaces: ["keep a note in a file of your own"]
-    help: Records your words as a note, with where it came from. Nothing else happens, and the work goes on. The status bar counts the open notes (N).
+    help: Records your words as a note, with where it came from. Nothing else happens, and the work goes on. The status bar counts the open notes (N), and the next retro lists them.
     by-hand: {free: "a note in a file of the agent is a file like any other, so the sentinel cannot tell it"}
     places:
       shell: records the note from the shell
@@ -49,7 +49,7 @@ commands:
   - name: retro
     purpose: run the retro, and the overhaul first when one is due
     replaces: ["read the logs and the chats of the sessions"]
-    help: Measures the sessions since the last retro and writes the report. The report says what to change, where the time went, what repeated, what rules refused, and what it could not check. It names the files that were corrected twice or changed back and forth. It asks you only about those that cost a further piece of work. It proposes what becomes of each one-off script; se help scratch says more. Every third retro is an overhaul, which also measures central files, copies, old names and facts that stand in two places. It proposes to drop each command that nobody ran for 90 days. After it, an agent reads all prose and condenses it. An overhaul also runs your agent twice in a scratch project, as se bench --live does, which costs the tokens of two small runs. A retro changes nothing in the project. The report stays in .se/retros/, which Git ignores.
+    help: Measures the sessions since the last retro and writes the report. The report says what to change, where the time went, what repeated, what rules refused, and what it could not check. It names the files that were corrected twice or changed back and forth, with the commits. It asks you only about those that cost a further piece of work. It proposes what becomes of each one-off script; se help scratch says more. Every third retro is an overhaul, which also measures central files, copies, old names and facts that stand in two places. It proposes to drop each command that nobody ran for 90 days. After it, an agent reads all prose and proposes what to cut; it changes no text. An overhaul also runs your agent twice in a scratch project, as se bench --live does, which costs the tokens of two small runs. A retro changes nothing in the project. The report stays in .se/retros/, which Git ignores.
     by-hand: {free: "it only reads the logs, and the report is new"}
     places:
       shell: writes the report and prints its bottom line and its place
@@ -75,7 +75,7 @@ commands:
   - name: retro answer
     purpose: write the person's answers into the report of the retro
     replaces: ["copy the answers of the person into the report of the retro"]
-    help: Writes what the person answered on the issue of the newest retro into its report, each answer with its source. It takes the number of the issue and no answer - SE reads the answers from the issue, as se-flow read it last. Only a key that the person pressed there, or a comment that they wrote, counts. A project without se-flow has no such issue. There it takes the words of the person from the chat, with the number of the decision or of the note. The report says so. A note with an answer is closed. It gives what the issue of each blessed decision must say.
+    help: Writes what the person answered on the issue of the newest retro into its report, each answer with its source. It takes the number of the issue and no answer - SE reads the answers from the issue, as se-flow read it last. Only a key that the person pressed there, or a comment that they wrote, counts. A project without se-flow has no such issue. There it takes the words of the person from the chat, with the number of the decision or of the note. The report then says that the answers came through the session. What an agent wrote is no answer. A note with an answer is closed. It gives what the issue of each blessed decision must say.
     by-hand: {refused-by: [retro.report]}
     places:
       tool: writes the answers of the person into the report, names what is still open, and gives what each new issue must say
@@ -154,7 +154,7 @@ rules:
   - id: lrn-007
     name: notes.person-only
     description: The list of your open notes is for you alone. An agent does not read it.
-    remedy: look at the notes in the cockpit; se status N gives their number
+    remedy: type se note list in a terminal of your own; se status N gives their number
     level: error
     fixed: only the person decides this
   - id: lrn-008
@@ -256,7 +256,7 @@ help:
     see: [retro]
   - topic: scratch
     kind: term
-    text: The scratch folder .se/scratch/ is the place for a script that you run once and need no more. Git ignores it. A script that made a result of a step goes with its output into docs/scripts/<branch>/ and is committed like each other file, so that you can find later what made the result. The next retro proposes for each of those whether it becomes a tool, stays as evidence or goes. It proposes a tool for each other script too that ran three times or more, when no file of the project names it. It waits for your yes.
+    text: The scratch folder .se/scratch/ is the place for a script that you run once and need no more. Git ignores it. A script that made a result of a step goes with its output into docs/scripts/<branch>/ and is committed like each other file, so that you can find later what made the result. The next retro proposes for each of those whether it becomes a tool, stays as evidence or goes. It proposes a tool for each other script too that ran three times or more, when no file of the project names it. Nothing happens to a script before your yes.
     see: [push]
 
 agents: [agents/se-retro.md]
