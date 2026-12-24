@@ -16,6 +16,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/items"
 	"se/internal/module/host"
+	"se/internal/state"
 )
 
 // This file keeps the last answer of go list for the hook after an edit. An edit inside a function changes nothing that
@@ -32,7 +33,75 @@ type Kept struct {
 	seen sio.Files          // the files as the last edit saw them (view)
 	mark string             // of the index, before seen
 
+	sets map[string]heldSet // the settings of go, by the folder of the module; held by mu
+
 	saving sync.WaitGroup // the listings on their way to the disk
+}
+
+// heldSet is what go said of its settings, and the state of all that they come from.
+type heldSet struct {
+	set   goSet
+	state string
+}
+
+// settings gives the settings of go in the module in the folder m, with the state of all that they come from. It starts go only where that
+// state is another one than when go was asked last: SE holds one answer for all edits. The proof of a list needs them twice.
+func (k *Kept) settings(x sio.IO, m string) (goSet, string, error) {
+	k.mu.Lock()
+	h, ok := k.sets[m]
+	k.mu.Unlock()
+	if ok {
+		if now, err := h.set.state(x, m, time.Time{}); err == nil && now == h.state {
+			return h.set, h.state, nil
+		}
+	}
+	began := x.Clock.Now()
+	set, err := goSettings(x, m)
+	if err != nil {
+		return goSet{}, "", err
+	}
+	state, err := set.state(x, m, began)
+	if err != nil {
+		return set, "", nil // nobody knows of which state it is: go is asked again
+	}
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	if k.sets == nil {
+		k.sets = map[string]heldSet{}
+	}
+	k.sets[m] = heldSet{set, state}
+	return set, state, nil
+}
+
+// aheadMost is the most modules whose settings Ahead asks for: each is a start of go. An edit in another one asks by itself, once.
+const aheadMost = 4
+
+// Ahead asks go for its settings in the background, at the start of a session, so that the first edit of a Go file does not. An edit
+// that comes meanwhile waits for this answer, ListTurn at most, and asks nothing twice. It looks for the modules at the top and one folder
+// below, and asks Git nothing: at that moment the other parts ask it. Where SE holds an answer already, there is nothing to do.
+func (k *Kept) Ahead(x sio.IO) {
+	k.mu.Lock()
+	held := k.sets != nil
+	k.mu.Unlock()
+	if held || state.Mode(x) != "SE" {
+		return
+	}
+	k.saving.Add(1)
+	go func() {
+		defer k.saving.Done()
+		defer k.turn.Take(x.Clock, ListTurn)()
+		names, _ := x.Files.List(".") // the first edit says what is wrong with the files, or with go
+		asked := 0
+		for _, m := range append([]string{"."}, names...) {
+			if asked == aheadMost || m != "." && (path.Ext(m) != "" || m == "vendor" || m == "testdata") {
+				continue
+			}
+			if _, err := x.Files.Read(path.Join(m, "go.mod")); err == nil {
+				asked++
+				_, _, _ = k.settings(x, m)
+			}
+		}
+	}()
 }
 
 // view gives the files of x after the edit of the file p, for one look at the tests that it affects. The packages build from
@@ -87,7 +156,7 @@ func (k *Kept) packages(x sio.IO, m string, edited []string) (plain, mains map[s
 	}
 	if !ok {
 		head, no := x.VCS.Tip("HEAD")
-		w := watch(x, m, nil)
+		w := watchBy(x, m, nil, func(x sio.IO) (goSet, string, error) { return k.settings(x, m) })
 		if l.plain, l.mains, l.dirs, err = goPackages(x, m); err != nil {
 			k.mu.Lock()
 			delete(k.by, m)
