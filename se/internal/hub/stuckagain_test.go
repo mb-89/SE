@@ -1,11 +1,12 @@
 package hub
 
 import (
+	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
-	"se/internal/io/clock"
 	"se/internal/module"
 	"se/internal/msg"
 )
@@ -15,6 +16,7 @@ type stuckRig struct {
 	*hostRig
 	ph     *partHost
 	starts int
+	hang   atomic.Bool    // the process of now answers no more; the next one does
 	done   chan time.Time // the answers that a process gave
 }
 
@@ -23,6 +25,7 @@ func newStuckRig(t *testing.T, ready func(r *stuckRig, n int) <-chan time.Time) 
 	t.Helper()
 	r = &stuckRig{hostRig: newHostRig(t), ph: newMachineRig(t).ph, done: make(chan time.Time, 1000)}
 	h := r.hostRig
+	r.ph.clock = h.c
 	r.ph.hosted, r.ph.endHost = h.fwd.serves, func() { h.sup.End(module.HostName) }
 	h.bus.o.Fault = r.ph.fault(Workspace(h.top))
 	h.sup.c.Gone = func(string) { h.fwd.reset() }
@@ -30,6 +33,7 @@ func newStuckRig(t *testing.T, ready func(r *stuckRig, n int) <-chan time.Time) 
 	h.sup.c.Up = func(string) { r.ph.up() }
 	return r, func() {
 		r.starts++
+		r.hang.Store(false)
 		hb := h.part()
 		work, killed := ready(r, r.starts), h.procs.Last(hostBin).Dead()
 		ended := make(chan struct{})
@@ -48,6 +52,10 @@ func newStuckRig(t *testing.T, ready func(r *stuckRig, n int) <-chan time.Time) 
 			select {
 			case <-ended:
 			case <-killed:
+				return nil, nil
+			}
+			if r.hang.Load() {
+				<-killed
 				return nil, nil
 			}
 			r.done <- h.c.Now()
@@ -124,42 +132,100 @@ func TestAPartThatIsTrulyStuckIsStartedAgain(t *testing.T) {
 	r.becomes("warning")
 }
 
-// A part that is stuck in each process does not keep the hub at work: the process is started again once, and the finding stays
-// critical and says that SE waits. A day later the hub tries it once more.
+// A part that is stuck in each process does not keep the hub at work: the process is started again once, and then at most once
+// in againAfter. Until then the finding is critical and says that SE waits.
 func TestTheRepeatsOfAStuckPartEnd(t *testing.T) {
 	r, serve := newStuckRig(t, func(*stuckRig, int) <-chan time.Time { return nil })
 	serve()
 	if r.run(5*time.Minute, serve) || r.starts != 2 {
 		t.Errorf("a part that never answers: the process was started %d times in 5 minutes; want 2", r.starts)
 	}
-	if f := r.told(); f.Severity != "critical" || !strings.Contains(f.Cause, "now waits for its end") || f.Remedy == "" {
+	if f := r.told(); f.Severity != "critical" || !strings.Contains(f.Cause, "so it waits") || f.Remedy == "" {
 		t.Errorf("the finding is %+v; want a critical one that says that SE waits", f)
 	}
-	id, now := "ids/take@"+Workspace(r.top), clock.Real{}.Now()
-	if r.ph.mayEnd(id, now) || !r.ph.mayEnd("ids/take@other", now) || !r.ph.mayEnd(id, now.Add(againAfter+time.Minute)) {
-		t.Error("the same part ends the process again before a day is over, or another part does not, or it never does again")
+	if r.run(againAfter, serve) || r.starts != 3 {
+		t.Errorf("a part that never answers: the process was started %d times in 65 minutes; want 3", r.starts)
+	}
+	if r.ph.mayEnd("ids/take@other") != 0 {
+		t.Error("another part waits for this one")
 	}
 }
 
-// The hub starts again for a stuck part of its own three times a day at most: each part takes its limit before it counts as
-// stuck, so a count by the minute has no end.
-func TestTheHubStartsAgainForAStuckPartThreeTimesADay(t *testing.T) {
+// A part that serves well between two hangs is started again for the second one too: at once when the first is againAfter ago,
+// else as soon as it is.
+func TestAPartThatHangsTwiceServesAgain(t *testing.T) {
+	for _, good := range []time.Duration{againAfter / 6, againAfter} {
+		first := make(chan time.Time)
+		close(first)
+		r, serve := newStuckRig(t, func(_ *stuckRig, n int) <-chan time.Time {
+			if n == 1 {
+				return nil
+			}
+			return first
+		})
+		serve()
+		if !r.run(time.Minute, serve) {
+			t.Fatal("no answer after the first hang")
+		}
+		began := r.c.Now()
+		for r.c.Now().Sub(began) < good {
+			if !r.run(time.Minute, serve) {
+				t.Fatal("a part that works gave no answer")
+			}
+		}
+		r.hang.Store(true)
+		for len(r.done) > 0 {
+			<-r.done
+		}
+		left := max(againAfter-r.c.Now().Sub(began), 0) + 2*time.Minute
+		if !r.run(left, serve) || r.starts != 3 {
+			t.Errorf("a second hang after %s: %d starts and no answer within %s; want the third start and its answer", good, r.starts, left)
+		}
+		r.becomes("warning")
+	}
+}
+
+// The hub starts again for the same stuck part of its own three times in againAfter at most: each part takes its limit before it
+// counts as stuck, so a count by the minute has no end.
+func TestTheHubStartsAgainForAStuckPartThreeTimes(t *testing.T) {
 	now := time.Date(2026, 1, 1, 9, 0, 0, 0, time.UTC)
+	slow := stuck{part: "vc/read@a", why: "it is stuck"}
 	var env []string
 	starts := 0
-	for at := time.Duration(0); at < 23*time.Hour; at += time.Minute {
-		next, ok := StuckEnv(env, "it is stuck", now.Add(at))
+	for at := time.Duration(0); at < againAfter; at += time.Minute {
+		next, ok := StuckEnv(env, slow, now.Add(at))
 		if ok {
 			env, starts = next, starts+1
 		}
 	}
 	if starts != maxFaults {
-		t.Errorf("%d starts in a day; want %d", starts, maxFaults)
+		t.Errorf("%d starts in %s; want %d", starts, againAfter, maxFaults)
 	}
-	if _, ok := AgainEnv(env, "it crashed", now.Add(time.Hour)); !ok {
-		t.Error("no start after a crash: the starts for a stuck part of an hour ago do not count there")
+	if _, ok := StuckEnv(env, slow, now.Add(againAfter+time.Minute)); !ok {
+		t.Error("no start once the first is over")
 	}
-	if _, ok := StuckEnv(env, "it is stuck", now.Add(25*time.Hour)); !ok {
-		t.Error("no start a day later")
+}
+
+// The starts for slow reads of Git and those after crashes do not use up the starts of a guard that hangs: without it each tool
+// call passes with no check. Nor do those for a stuck part use up the starts after a crash.
+func TestEachStuckPartHasItsOwnStarts(t *testing.T) {
+	now := time.Date(2026, 1, 1, 9, 0, 0, 0, time.UTC)
+	var env []string
+	for i := range maxFaults {
+		at, ok, crashed := now.Add(time.Duration(i)*time.Second), false, false
+		if env, ok = StuckEnv(env, stuck{part: "vc/read@a", why: "slow"}, at); ok {
+			env, crashed = AgainEnv(env, "it crashed", at)
+		}
+		if !ok || !crashed {
+			t.Fatalf("round %d: started for the stuck part %v, after the crash %v; want both", i+1, ok, crashed)
+		}
+	}
+	guard := stuck{part: "guard/check@a", why: "the guard is stuck"}
+	next, ok := StuckEnv(env, guard, now.Add(5*time.Second))
+	if !ok || !slices.Contains(next, WhyEnv+"="+guard.Error()) {
+		t.Errorf("the first hang of the guard: a start %v with %v; want one that says why", ok, next)
+	}
+	if _, ok := StuckEnv(env, stuck{part: "vc/read@a"}, now.Add(5*time.Second)); ok {
+		t.Error("a fourth start for the slow part")
 	}
 }

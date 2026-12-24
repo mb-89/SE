@@ -1,11 +1,15 @@
 package checks
 
 import (
+	"fmt"
 	"slices"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"se/internal/cli"
 	"se/internal/io/clock"
 	"se/internal/items"
 )
@@ -13,15 +17,21 @@ import (
 // looking is a project whose text R1 changed, while the owner makes the look at the test of R1: that look waits for goOn.
 func looking(t *testing.T) (w *owned, goOn func()) {
 	t.Helper()
+	return lookingAt(t, func(w *owned, hold *func()) { w.git.hold.Store(hold) })
+}
+
+// lookingAt is looking with a look that waits where at puts its hold.
+func lookingAt(t *testing.T, at func(w *owned, hold *func())) (w *owned, goOn func()) {
+	t.Helper()
 	w = newOwned(t, map[string]string{"docs/requirements.md": "- R1: a day costs at most 15 euros\n",
 		"tests/test_fee.py": "# serves: R1\ndef test_max():\n    assert fee(24) == 15\n"})
 	began, release := make(chan struct{}), make(chan struct{})
 	hold := func() {
-		w.git.hold.Store(nil) // the looks after it go on, as that of a command
+		at(w, nil) // the looks after it go on, as that of a command
 		close(began)
 		<-release
 	}
-	w.git.hold.Store(&hold)
+	at(w, &hold)
 	_ = w.disk().Seed("docs/requirements.md", []byte("- R1: a day costs at most 20 euros\n"))
 	w.src.Emit("docs/requirements.md")
 	w.until("a look begins", func() bool {
@@ -32,7 +42,9 @@ func looking(t *testing.T) (w *owned, goOn func()) {
 			return false
 		}
 	})
-	return w, func() { close(release) }
+	goOn = sync.OnceFunc(func() { close(release) })
+	t.Cleanup(goOn) // the end of the owner waits for the look
+	return w, goOn
 }
 
 // until moves the clock until ok. The wait is a hang guard.
@@ -142,4 +154,67 @@ func TestThePlacesOfANodeAreWorkedOutOnce(t *testing.T) {
 	if again := h.places(n); !slices.Equal(first, []string{"a_test.go", "b_test.go"}) || !slices.Equal(first, again) {
 		t.Errorf("the places are %v, then %v; want the two test files, worked out once", first, again)
 	}
+}
+
+// Someone saves a test file during each look, for an hour. What the look saw of the other files is kept, so its finding is open
+// meanwhile, with the rule as not checked. And the background rests between its looks: a look at each change is a core at full load
+// for as long as the work goes on.
+func TestTheLooksAreToldWhileFilesChange(t *testing.T) {
+	const slow = 45 * time.Second
+	w := newOwned(t, map[string]string{"docs/requirements.md": "- R1: a day costs at most 15 euros\n- R2: an hour costs 2 euros\n",
+		"tests/test_fee.py": "# serves: R1\ndef test_max():\n    assert fee(24) == 15\n", "tests/test_hour.py": ""})
+	c := w.x.Clock.(*clock.Fake)
+	var looks atomic.Int32
+	save := func(n int) {
+		_ = w.disk().Seed("tests/test_hour.py", []byte(fmt.Sprintf("# serves: R2\ndef test_hour():\n    assert fee(1) == %d\n", n)))
+		w.src.Emit("tests/test_hour.py")
+		if _, ok := asked(w.x, "", []string{"tests/test_hour.py"}, false); !ok { // the hook after an edit
+			t.Error("the ask got no answer")
+		}
+	}
+	during := func() {
+		save(-int(looks.Add(1)))
+		c.Advance(slow)
+	}
+	w.git.hold.Store(&during)
+	_ = w.disk().Seed("docs/requirements.md", []byte("- R1: a day costs at most 20 euros\n- R2: an hour costs 2 euros\n"))
+	w.src.Emit("docs/requirements.md")
+	w.until("the look is open while the next change waits", func() bool { return w.leftOut() && slices.Contains(w.open(), theLook) })
+	for n := range 360 {
+		save(n)
+		c.Advance(10 * time.Second)
+		time.Sleep(time.Millisecond)
+	}
+	w.git.hold.Store(nil)
+	w.until("all is known once the work rests", func() bool { return !w.leftOut() && slices.Contains(w.open(), theLook) })
+	if n, most := int(looks.Load()), int(time.Hour/(lookRest*slow))+2; n < 2 || n > most {
+		t.Errorf("%d looks in an hour of changes; want 2 to %d", n, most)
+	}
+}
+
+// A person closes a look while an older one runs, which read the history before. An ask that comes then gets the looks as they are
+// after the commit.
+func TestAnAskAfterACommitGetsNoOlderLook(t *testing.T) {
+	w, goOn := lookingAt(t, func(w *owned, hold *func()) {
+		w.git.read.Store(nil)
+		if hold != nil { // the look reads the log since the last push after its compare
+			first := func() { w.git.hold.Store(nil); w.git.read.Store(hold) }
+			w.git.hold.Store(&first)
+		}
+	})
+	if a := Fits(w.x, []string{"test_max", "--why", "the cap is the same"}); a.Kind != cli.Done {
+		t.Fatalf("se fits: %+v", a)
+	}
+	got := make(chan Result, 1)
+	go func() { res, _ := asked(w.x, "", nil, true); got <- res }()
+	for asks := false; !asks; time.Sleep(time.Millisecond) { // the clock stands: the ask waits until the look ends
+		w.o.mu.Lock()
+		asks = w.o.anew
+		w.o.mu.Unlock()
+	}
+	goOn()
+	if res := <-got; slices.Contains(words(res.Found), theLook) {
+		t.Error("the answer has a look that the commit before the ask closed")
+	}
+	w.until("the look is closed", func() bool { return !w.leftOut() && !slices.Contains(w.open(), theLook) })
 }

@@ -3,7 +3,6 @@ package hub
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -110,7 +109,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	}
 	values := func(ws string) (Conn, error) { return into(accountOf(ws)) }
 	var stand Left // what the daemon has open at a handover
-	ph := &partHost{s: s, a: a, buses: map[string]*Bus{}, again: make(chan stuck, 1), starts: starts{folder: d.Folder}}
+	ph := &partHost{s: s, a: a, clock: c, buses: map[string]*Bus{}, again: make(chan stuck, 1), starts: starts{folder: d.Folder}}
 	defer func() { // after every part has ended, and before the server does
 		if d.Left != nil && HandsOver(end) {
 			dropClients(s) // the standing file is gone: they wait for the next hub, and write no value that is lost
@@ -301,13 +300,13 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 			}
 		}
 		broken = slices.DeleteFunc(broken, stuck.recovered)
-		if len(broken) > 0 { // else the tries of the day are used up: the finding stays, and a later tick tries again
-			if _, ok := StuckEnv([]string{againEnv + "=" + d.Env[againEnv]}, broken[0].why, c.Now()); ok {
+		for _, s := range broken { // one whose tries are used up waits: its finding stays, and a later tick tries again
+			if _, ok := StuckEnv([]string{againEnv + "=" + d.Env[againEnv]}, s, c.Now()); ok {
 				go func() { // once the door takes no more hooks: each one that then waits for the stuck part is told
 					<-c.After(dropAfter)
 					ph.drop(broken)
 				}()
-				return fmt.Errorf("%w: %s", ErrStuck, broken[0].why)
+				return s
 			}
 		}
 	}
