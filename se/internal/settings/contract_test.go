@@ -36,7 +36,7 @@ type harness struct {
 func owner(t *testing.T, given map[string]string) *harness {
 	t.Helper()
 	h := hubkit.New(t, instance)
-	x := &harness{h: h, tree: files.NewFake(files.Rules{Owners: files.Owners{ProjectFile: instance, chats: instance}})}
+	x := &harness{h: h, tree: files.NewFake(files.Rules{Owners: files.Owners{ProjectFile: instance, Chats: instance, Kept: instance}})}
 	for p, text := range given {
 		x.put(t, p, text)
 	}

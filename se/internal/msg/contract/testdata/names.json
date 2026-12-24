@@ -4,6 +4,16 @@
     "Type": "request",
     "Answers": "settings"
   },
+  "cfg/hold": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "answer"
+  },
+  "cfg/put-back": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "item"
+  },
   "cfg/reset": {
     "Kind": "request",
     "Type": "request",

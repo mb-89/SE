@@ -6,7 +6,6 @@ import (
 
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/keep"
 	"se/internal/msg"
 	registry "se/internal/resolve"
 	"se/internal/settings"
@@ -30,15 +29,10 @@ func Module(name string) (func(f sio.Files) ([]string, error), error) {
 			"lower-case letters, digits and -, with a letter first", "se new --module <name>, with a name such as my-module")
 	}
 	return func(f sio.Files) ([]string, error) {
-		b, err := f.Read(sio.ProjectFile)
-		if err != nil {
+		if _, err := f.Read(sio.ProjectFile); err != nil {
 			return nil, err
 		}
-		now, err := sio.AddKeys(b, section)
-		if err != nil {
-			return nil, err
-		}
-		if err := keep.Replace(f, sio.ProjectFile, settings.ModuleName, b, now); err != nil {
+		if err := settings.Change(f, sio.ProjectFile, settings.ModuleName, settings.Step{Do: settings.DoAdd, Text: []byte(section)}); err != nil {
 			return nil, err
 		}
 		const skills = "skills/.gitkeep"

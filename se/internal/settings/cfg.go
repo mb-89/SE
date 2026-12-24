@@ -4,6 +4,7 @@ package settings
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 	"maps"
 	"regexp"
@@ -231,7 +232,7 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 		layer = ""
 	}
 	old := byKey(l, layer)
-	values := make([]*yaml.Node, len(matched))
+	steps := make([]Step, len(matched))
 	params := map[string]Param{}
 	for _, p := range l.params {
 		params[p.Key] = p
@@ -247,41 +248,32 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 			return nil, msg.Refuse(errid.SettingsNoReason, "the sentinel "+s.Key+" needs a reason", "a set of a rule with --why",
 				`type it again with --why "<why>"`)
 		}
-		if verb == "reset" {
+		steps[i] = Step{Do: verb, Key: s.Key, Old: oldNames(l.params, l.es, s.Key)}
+		if project && !p.Core {
+			steps[i].Module = p.Module
+		}
+		if verb == DoReset {
 			continue
 		}
 		v, refused := p.take(typed(p, r.Args["value"]), why, setCommand)
 		if refused != nil {
 			return nil, refused
 		}
-		values[i] = &yaml.Node{}
-		if err := values[i].Encode(v); err != nil {
+		n := &yaml.Node{}
+		if err := n.Encode(v); err != nil {
 			return nil, err
 		}
-		values[i] = Long(values[i], why)
+		if steps[i].Text, err = yaml.Marshal(Long(n, why)); err != nil {
+			return nil, err
+		}
 	}
 	if project {
 		file = ProjectFile
 	}
-	err = o.Files.Update(file, ModuleName, func(b []byte) ([]byte, error) {
-		for i, s := range matched {
-			module := ""
-			if p := params[s.Key]; project && !p.Core {
-				module = p.Module
-			}
-			var err error
-			b, err = without(b, oldNames(l.params, l.es, s.Key))
-			if err == nil && verb == "reset" {
-				b, err = Unset(b, module, s.Key)
-			} else if err == nil {
-				b, err = SetKey(b, module, s.Key, values[i])
-			}
-			if err != nil {
-				return nil, unkept(file, err)
-			}
-		}
-		return b, nil
-	})
+	err = Change(o.Files, file, ModuleName, steps...)
+	if errors.As(err, new(unrecorded)) { // the person's change counts all the same
+		err = o.unrecorded(file, steps)
+	}
 	if err != nil {
 		return nil, err
 	}

@@ -51,6 +51,7 @@ type Element struct {
 	instead  func(rule string, words []string, at Place) string
 	place    func(a *msg.Action) (Place, func())
 	looks    looks
+	owner    func(name string, r *msg.Request) ([]msg.Message, error) // of the settings (Holding)
 }
 
 // Instead gives the element the line of SE that does what a refused command does, ready to copy, or "". It stands in the remedy of the

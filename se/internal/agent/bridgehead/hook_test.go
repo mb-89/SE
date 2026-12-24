@@ -135,6 +135,25 @@ func TestTheLookAfterACallReachesTheAgent(t *testing.T) {
 	}
 }
 
+// serves: F51.e
+//
+// The line of a verdict for the person comes as a message that the harness shows, beside the context of the agent, also after a call that failed.
+func TestTheLookAfterACallReachesThePerson(t *testing.T) {
+	for _, event := range []string{"PostToolUse", "PostToolUseFailure"} {
+		h := hubkit.New(t, Instance)
+		h.Script(hubkit.Call{Name: "sentinel/check", Reply: reply(&msg.Verdict{Rule: "settings.files", Cause: "c", Expectation: "e", Remedy: "tell the person", Reason: "r",
+			Person: "SE put se.yaml back; the other text is in .se/settings/kept/se.yaml.1"})})
+		b := Bridge{At: func(string) (Place, bool) { return Place{Hub: h.Hub(), Files: barWorld()}, true }}
+		m := answerOf(t, event, b.Route("claude", bytes.Replace(pre("Bash", map[string]any{"command": "tool se.yaml"}), []byte("PreToolUse"), []byte(event), 1), noHeader))
+		spec, _ := m["hookSpecificOutput"].(map[string]any)
+		agent, _ := spec["additionalContext"].(string)
+		if m["systemMessage"] != "SE put se.yaml back; the other text is in .se/settings/kept/se.yaml.1" || spec["hookEventName"] != event || !strings.Contains(agent, "tell the person") {
+			t.Errorf("%s: %v", event, m)
+		}
+		h.Done()
+	}
+}
+
 // T2b (PS3.1): a verdict that lets the call through with a warning passes, and its reason reaches the agent as the
 // context of the tool event.
 func TestAWarningReachesTheAgent(t *testing.T) {

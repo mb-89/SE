@@ -1,6 +1,7 @@
 package bridgehead
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -508,6 +509,9 @@ func httpForm(event string, code int, out, errs string) []byte {
 	case out == "":
 		return pass()
 	case json.Valid([]byte(out)):
+		if event == "PostToolUseFailure" { // the adapter names every end of a call PostToolUse, and Claude Code takes only the name it asked with
+			return bytes.Replace([]byte(out), []byte(`"hookEventName":"PostToolUse"`), []byte(`"hookEventName":"`+event+`"`), 1)
+		}
 		return []byte(out)
 	default:
 		v = map[string]any{"hookSpecificOutput": map[string]any{"hookEventName": event, "additionalContext": out}}

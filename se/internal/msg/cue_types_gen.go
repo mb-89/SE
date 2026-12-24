@@ -90,6 +90,8 @@ type Verdict struct {
 	Rule string `json:"rule,omitzero"`
 
 	Override string `json:"override,omitzero"`
+
+	Person string `json:"person,omitzero"`
 }
 
 type Request struct {

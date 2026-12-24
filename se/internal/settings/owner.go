@@ -53,18 +53,18 @@ const Pace = time.Minute
 // again is how soon the owner tries a failed look again.
 const again = time.Second
 
-// chats is the folder of the chat layers: <chat>.yaml.
-const chats = ".se/sessions/"
+// Chats is the folder of the chat layers: <chat>.yaml.
+const Chats = ".se/sessions/"
 
 // ChatFile is the file of the chat layer, or "" when the chat names no file.
 func ChatFile(chat string) string {
 	if chat == "" || chat == "." || chat == ".." || strings.ContainsAny(chat, `/\`) {
 		return ""
 	}
-	return chats + chat + ".yaml"
+	return Chats + chat + ".yaml"
 }
 
-// Service is the owner: it writes settings/effective of one workspace and answers cfg/get, cfg/set and cfg/reset there.
+// Service is the owner: it writes settings/effective of one workspace and answers the requests cfg/* there.
 type Service struct {
 	Port  sio.HubPort
 	Files sio.Files
@@ -75,6 +75,10 @@ type Service struct {
 	once   sync.Once // the manifests built into se (builtin)
 	own    []*msg.Item
 	ownErr error
+
+	holding sync.Mutex // the texts from before the calls that run (putback.go)
+	held    []*hold
+	clock   sio.Clock
 }
 
 // layers are the settings of the workspace as its files hold them now.
@@ -89,6 +93,9 @@ type layers struct {
 // Serve writes the value, answers cfg/get and cfg/set, and follows the files until stop: a look after each word of a
 // change, and one each Pace on the clock c.
 func (o *Service) Serve(c sio.Clock) (stop func(), err error) {
+	o.holding.Lock()
+	o.clock = c
+	o.holding.Unlock()
 	var stops []func()
 	done := make(chan struct{})
 	stop = func() {
@@ -98,7 +105,7 @@ func (o *Service) Serve(c sio.Clock) (stop func(), err error) {
 		}
 	}
 	next := pace(o.Follow())
-	for name, fn := range map[string]func(*msg.Request) ([]msg.Message, error){GetName: o.get, SetName: o.set, ResetName: o.set} {
+	for name, fn := range map[string]func(*msg.Request) ([]msg.Message, error){GetName: o.get, SetName: o.set, ResetName: o.set, HoldName: o.hold, PutBackName: o.putBack} {
 		s, err := o.Port.Answer(name, func(ask msg.Message) ([]msg.Message, error) {
 			r, ok := ask.(*msg.Request)
 			if !ok {
@@ -216,14 +223,14 @@ func (o *Service) files() []file {
 		return nil
 	}
 	out := []file{f}
-	names, err := o.Files.List(chats)
+	names, err := o.Files.List(Chats)
 	if err != nil && !errors.Is(err, sio.ErrNotFound) { // no folder: no chat has a setting
-		out = append(out, file{path: chats, err: err})
+		out = append(out, file{path: Chats, err: err})
 	}
 	slices.Sort(names)
 	for _, n := range names {
 		if chat, ok := strings.CutSuffix(n, ".yaml"); ok {
-			if f, ok := read(chats+n, chat); ok {
+			if f, ok := read(Chats+n, chat); ok {
 				out = append(out, f)
 			}
 		}

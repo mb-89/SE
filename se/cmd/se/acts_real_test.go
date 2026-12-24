@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -133,8 +134,10 @@ func TestRealGitStopsWhatADeadSentinelLetsPass(t *testing.T) {
 	}
 }
 
-// SE_REAL=1: a program that no reader of a line knows changes the settings, and the hook after the call tells it; after a call that
-// failed too.
+// SE_REAL=1: a program that no reader of a line knows changes the settings. The hook after the call puts them back and tells the person where
+// the other text is; after a call that failed too.
+//
+// serves: F51.e
 func TestRealTheLookAfterACall(t *testing.T) {
 	r := newFaultRig(t)
 	p := filepath.Join(r.proj, "se.yaml")
@@ -148,11 +151,17 @@ func TestRealTheLookAfterACall(t *testing.T) {
 			t.Fatal(err)
 		}
 		got := r.post(r.proj, event, "Bash", in)
-		if b, _ := os.ReadFile(p); string(b) == string(was) || !strings.Contains(got, "settings.files") || !strings.Contains(got, event) || !strings.Contains(got, "tell the person") {
+		if b, _ := os.ReadFile(p); string(b) != string(was) || !strings.Contains(got, "settings.files") || !strings.Contains(got, event) || !strings.Contains(got, "tell the person") {
 			t.Errorf("%s: %s; se.yaml: %s", event, got, b)
 		}
-		if err := os.WriteFile(p, was, 0o600); err != nil {
-			t.Fatal(err)
+		var a struct {
+			Person string `json:"systemMessage"`
+		}
+		_ = json.Unmarshal([]byte(got), &a)
+		_, kept, _ := strings.Cut(a.Person, "the other text is in ")
+		kept, _, _ = strings.Cut(kept, ". Was it")
+		if b, err := os.ReadFile(filepath.Join(r.proj, filepath.FromSlash(kept))); err != nil || string(b) != "project:\n  name: other\n" {
+			t.Errorf("%s: the person reads %q; the text there: %q, %v", event, a.Person, b, err)
 		}
 	}
 	o := real.NewOpens(t, r.proj) // a call that names the file and changes nothing opens it no more: its size and time are enough

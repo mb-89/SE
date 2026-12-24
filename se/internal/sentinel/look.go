@@ -2,6 +2,7 @@ package sentinel
 
 import (
 	"bytes"
+	"cmp"
 	"errors"
 	"maps"
 	"path"
@@ -11,8 +12,10 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/msg"
+	"se/internal/resolve"
 	"se/internal/sentinel/line"
 	"se/internal/sentinel/shell"
+	"se/internal/settings"
 )
 
 // The reader of lines knows the common programs that write a file. For any other one, the guarded files themselves tell what a call
@@ -32,6 +35,7 @@ type look struct {
 	texts   map[string][]byte
 	sw      map[string]*msg.Settings
 	unknown error
+	held    bool // the owner of the settings keeps their texts, to put them back
 }
 
 // maxOpen bounds the calls whose end nobody told.
@@ -51,6 +55,9 @@ func (e *Element) named(a *msg.Action, runs []shell.Run) []line.Entry {
 	}
 	var out []line.Entry
 	for _, w := range e.writes {
+		if w.Match == settings.Kept { // SE itself writes there while a call runs
+			continue
+		}
 		in := func(text string) bool { return names(text, w.Match) }
 		if !slices.ContainsFunc(slices.Collect(maps.Keys(lines)), in) {
 			continue
@@ -142,17 +149,120 @@ func (e *Element) before(a *msg.Action, runs []shell.Run, at Place) {
 		return
 	}
 	sw, unknown := e.switches(a.Session)
+	held := e.hold(a, ws, sw, at)
 	e.looks.mu.Lock()
 	defer e.looks.mu.Unlock()
 	if e.looks.open == nil || len(e.looks.open) >= maxOpen {
 		e.looks.open = map[string]look{}
 	}
-	e.looks.open[callOf(a)] = look{was, sw, unknown}
+	e.looks.open[callOf(a)] = look{was, sw, unknown, held}
 }
 
-// after looks at the guarded files that the call a named, now that it ended, and tells what changed, at the level that the rule had before it. It puts
-// nothing back: the person can have changed the file while the call ran, by se cfg or in an editor. A text that HEAD has is Git's,
-// which brought another branch.
+// Holding gives the element the owner of the settings, which keeps their texts before a call and puts them back after it. nil: none does,
+// and the look after a call only tells.
+func (e *Element) Holding(ask func(name string, r *msg.Request) ([]msg.Message, error)) *Element {
+	e.owner = ask
+	return e
+}
+
+// ask sends the request name on the call a, which names the settings files ws, to the owner of the settings.
+func (e *Element) ask(name string, a *msg.Action, ws []line.Entry, at Place, args map[string]any) ([]msg.Message, error) {
+	args["call"], args["head"] = callOf(a), ""
+	if at.VCS != nil && slices.ContainsFunc(ws, func(w line.Entry) bool { return w.Match == settings.ProjectFile }) {
+		if b, err := at.VCS.Show("HEAD", settings.ProjectFile); err == nil {
+			args["head"] = settings.Sum(b)
+		}
+	}
+	ms, err := e.owner(name, &msg.Request{Type: "request", V: 1, Kind: name, Args: args, Actor: "agent", Session: a.Session})
+	var r *msg.Refusal
+	if errors.As(err, &r) {
+		err = errors.New(r.Cause)
+	}
+	return ms, err
+}
+
+// hold asks the owner of the settings to keep the texts of its files that are in ws, where their rule stands at block, and says whether it does.
+func (e *Element) hold(a *msg.Action, ws []line.Entry, sw map[string]*msg.Settings, at Place) bool {
+	var paths []any
+	for _, w := range ws {
+		if l, _ := e.level(w.Rule, sw, at); settings.Holds(w.Match) && l == resolve.LevelBlock {
+			paths = append(paths, w.Match)
+		}
+	}
+	if e.owner == nil || len(paths) == 0 {
+		return false
+	}
+	_, err := e.ask(settings.HoldName, a, ws, at, map[string]any{"paths": paths})
+	return err == nil
+}
+
+// looksAgain is how often the element looks when the settings files change under its look.
+const looksAgain = 3
+
+// putBack asks the owner of the settings to put back what the call a changed in its files among ws, and gives the verdict of that; nil: they are as they may be.
+// An error says why the owner told nothing of the call.
+func (e *Element) putBack(a *msg.Action, ws []line.Entry, at Place) (v *msg.Verdict, err error) {
+	ws = slices.DeleteFunc(slices.Clone(ws), func(w line.Entry) bool { return !settings.Holds(w.Match) })
+	if e.owner == nil || len(ws) == 0 {
+		return nil, nil
+	}
+	did := map[string]*msg.Item{}
+	for range looksAgain {
+		seen := map[string]any{}
+		for _, w := range ws {
+			for p, b := range texts(at.Files, w) {
+				seen[p] = settings.Sum(b)
+			}
+		}
+		ms, err := e.ask(settings.PutBackName, a, ws, at, map[string]any{"seen": seen})
+		if err != nil {
+			return nil, err
+		}
+		again := false
+		maps.DeleteFunc(did, func(_ string, x *msg.Item) bool { return x.Fields["did"] == settings.Again })
+		for _, m := range ms {
+			if x, ok := m.(*msg.Item); ok {
+				did[x.Path] = x
+				again = again || x.Fields["did"] == settings.Again
+			}
+		}
+		if !again {
+			break
+		}
+	}
+	if len(did) == 0 {
+		return nil, nil
+	}
+	ps := slices.Sorted(maps.Keys(did))
+	v = e.refusal(ws[max(0, slices.IndexFunc(ws, func(w line.Entry) bool { return strings.HasPrefix(ps[0], w.Match) }))].At(ps[0]), at)
+	var says, person []string
+	for _, p := range ps {
+		field := func(k string) string { s, _ := did[p].Fields[k].(string); return s }
+		kept := field("kept")
+		switch {
+		case field("did") != settings.Back:
+			why := cmp.Or(field("why"), "it changes again and again")
+			says = append(says, p+" changed while the call ran, and stays so ("+why+"): the person may have made the change")
+			person = append(person, p+" changed while a command of the agent ran, and stays so; look at it")
+		case did[p].Fields["gone"] == true:
+			says = append(says, "SE took "+p+" away, for it was not there before the call; its text is in "+kept)
+			person = append(person, "SE took "+p+" away, which came while a command of the agent ran; its text is in "+kept)
+		case kept == "":
+			says = append(says, "SE put "+p+" back, which was gone after the call")
+			person = append(person, "SE put "+p+" back, which was gone after a command of the agent")
+		default:
+			says = append(says, "SE put "+p+" back as it was before the call, with each change that the person made with se cfg since; the other text is in "+kept+". An edit that the person made in an editor meanwhile comes back when they copy that file over "+p)
+			person = append(person, "SE put "+p+" back, which changed while a command of the agent ran; the other text is in "+kept+". Was it your edit? Then copy that file over "+p)
+		}
+	}
+	v.Cause += "; " + strings.Join(says, "; ") + "; tell the person"
+	v.Person = strings.Join(person, "; ")
+	return v, nil
+}
+
+// after looks at the guarded files that the call a named, now that it ended, at the level that the rule had before it. What changed in a
+// settings file the owner of the settings puts back (putBack). For every other file it tells the change: the person can have made it. A
+// text that HEAD has is Git's, which brought another branch.
 func (e *Element) after(a *msg.Action, at Place) *msg.Verdict {
 	pass := &msg.Verdict{Allow: true, Reason: "the call changed no guarded file"}
 	e.looks.mu.Lock()
@@ -160,7 +270,22 @@ func (e *Element) after(a *msg.Action, at Place) *msg.Verdict {
 	was := from.texts
 	delete(e.looks.open, callOf(a))
 	e.looks.mu.Unlock()
-	if !ok || at.Files == nil {
+	if !shell.Shell(a.Tool) || at.Files == nil {
+		return pass
+	}
+	ws := e.named(a, simple(a, at.Env))
+	var found []*msg.Verdict
+	var lost error        // why nobody put a settings file back
+	if from.held || !ok { // no look: this process started while the call ran, or two calls have one line. The owner may know the call
+		var v *msg.Verdict
+		if v, lost = e.putBack(a, ws, at); v != nil {
+			found = append(found, v)
+		}
+	}
+	if !ok && len(found) > 0 { // it kept the texts, so the rule stood at block
+		return e.answerBy(a, found, at, nil, nil)[0].(*msg.Verdict)
+	}
+	if !ok {
 		return pass
 	}
 	gits := func(p string, is []byte) bool {
@@ -170,8 +295,10 @@ func (e *Element) after(a *msg.Action, at Place) *msg.Verdict {
 		b, err := at.VCS.Show("HEAD", p)
 		return err == nil && sio.SameText(b, is)
 	}
-	var found []*msg.Verdict
-	for _, w := range e.named(a, simple(a, at.Env)) {
+	for _, w := range ws {
+		if from.held && lost == nil && settings.Holds(w.Match) {
+			continue
+		}
 		is := texts(at.Files, w)
 		unknown := func(p string) bool { // before the call, or after it
 			for _, ts := range []map[string][]byte{was, is} {
@@ -199,6 +326,10 @@ func (e *Element) after(a *msg.Action, at Place) *msg.Verdict {
 		}
 		v := e.refusal(w.At(changed[0]), at)
 		v.Cause += "; " + strings.Join(changed, ", ") + " changed while the call ran, and stays so: tell the person, who may have made the change"
+		if from.held && settings.Holds(w.Match) {
+			v.Cause += "; SE could not say that it put it back (" + lost.Error() + ")"
+			v.Person = strings.Join(changed, ", ") + " changed while a command of the agent ran, and SE cannot say that it put it back; look at it"
+		}
 		found = append(found, v)
 	}
 	if len(found) == 0 {

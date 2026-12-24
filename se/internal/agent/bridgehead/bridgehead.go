@@ -111,7 +111,11 @@ func RunAt(stdin []byte, env map[string]string, p Place) (int, string, string) {
 				if v.Allow {
 					what = "warning"
 				}
-				return 0, "[SE] " + what + " after the call: " + r.Reason + "; remedy: " + r.Remedy, ""
+				said := "[SE] " + what + " after the call: " + r.Reason + "; remedy: " + r.Remedy
+				if v.Person == "" {
+					return 0, said, ""
+				}
+				return ad.Answer(sio.Answer{Event: ev.Kind, Context: said, Notice: v.Person}) // the person sees this line
 			}
 		}
 		return ad.Answer(p.work(ev, env))

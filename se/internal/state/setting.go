@@ -315,7 +315,7 @@ func Restored(x sio.IO, chat string) (lost string, err error) {
 	if len(b) == 0 {
 		return "", nil
 	}
-	err = keep.Replace(x.Files, p, settings.ModuleName, nil, b)
+	err = settings.Change(x.Files, p, settings.ModuleName, settings.Step{Do: settings.DoNew, Text: b})
 	if errors.Is(err, keep.ErrChanged) {
 		return "", nil // another call made it meanwhile
 	}

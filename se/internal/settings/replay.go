@@ -53,11 +53,14 @@ func (f *oneChat) Read(p string) ([]byte, error) {
 }
 
 func (f *oneChat) List(dir string) ([]string, error) {
-	if dir != chats {
+	if dir != Chats {
 		return f.Files.List(dir)
 	}
 	return []string{path.Base(f.path)}, nil
 }
+
+// Write writes nothing: the record of the changes is no part of the text.
+func (f *oneChat) Write(string, []byte, string) error { return nil }
 
 func (f *oneChat) Update(p, _ string, change func([]byte) ([]byte, error)) error {
 	if p != f.path {

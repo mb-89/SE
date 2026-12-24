@@ -1,6 +1,7 @@
 package part
 
 import (
+	"errors"
 	"sync/atomic"
 	"time"
 
@@ -24,6 +25,8 @@ const (
 	logRoom  = 1000                   // the lines that wait for a log that does not answer; more are lost
 	lookWait = 300 * time.Millisecond // how long a verdict waits for the owner of the settings
 	readWait = 500 * time.Millisecond // the same after a start of SE, when no settings are written yet: then the defaults hold
+	holdWait = 600 * time.Millisecond // how long a call waits until the texts of the settings files are kept; later nothing goes back
+	backWait = time.Second            // how long the end of a call waits for a settings file to go back: the hook has 1.8 s
 	lateFor  = 5 * time.Second        // how long no verdict asks an owner that did not answer in time
 )
 
@@ -78,3 +81,27 @@ func (o *others) look() error {
 	}
 	return nil
 }
+
+// settings asks the owner of the settings to keep their texts before a call, or to put them back after it.
+func (o *others) settings(name string, r *msg.Request) (ms []msg.Message, err error) {
+	c, wait := clock.Real{}, holdWait
+	if name == settings.PutBackName {
+		wait = backWait
+	} else if c.Now().UnixNano() < o.late.Load() {
+		return nil, errLate
+	}
+	type answer struct {
+		ms  []msg.Message
+		err error
+	}
+	got := make(chan answer, 1)
+	if !module.AtMost(wait, func() { ms, err := o.HubPort.Call(name, r); got <- answer{ms, err} }) {
+		o.late.Store(c.Now().Add(lateFor).UnixNano())
+		return nil, errLate
+	}
+	a := <-got
+	return a.ms, a.err
+}
+
+// errLate says that the owner of the settings did not answer in time.
+var errLate = errors.New("the owner of the settings does not answer")

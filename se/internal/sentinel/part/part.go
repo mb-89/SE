@@ -56,7 +56,7 @@ func Start(mem *files.Memory, env map[string]string, top string, h sio.Hub, ms [
 	tests := x // what se test needs to say whether it can run the tests here
 	tests.VCS, tests.Programs = world.Git(mem, top), programs.Real{Dir: top}
 	tests = gate.For(sentinel.ModuleName, tests)
-	stop, err := e.WithSettings(o.look).
+	stop, err := e.WithSettings(o.look).Holding(o.settings).
 		Unless(func(s sentinel.Step, at sentinel.Place) string {
 			return HandWay(tests, s, at, func(request string) bool { return answered(p, request) })
 		}).

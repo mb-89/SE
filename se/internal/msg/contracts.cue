@@ -57,6 +57,7 @@ package msg
 	reason:      string
 	rule?:       #Text @go(,type=string)
 	override?:   #Text @go(,type=string)
+	person?:     #Text @go(,type=string) // a line that the person sees, not only the agent
 }
 
 #Request: {
@@ -605,6 +606,28 @@ package msg
 		if args.scope == "session" {session!: #Text}
 	}
 	guarantee: #SettingsSet
+}
+
+#requests: "cfg/hold": {
+	asks:     "request"
+	answers:  "answer"
+	does:     "keeps the texts that the settings files have before a call of an agent, each with the last change that the person confirmed; only the sentinel asks, and it sends no text"
+	assume: {
+		source: "sentinel"
+		args: close({call: #Text, paths: [...("se.yaml" | ".se/sessions/")], head: string}) // head: the sum of se.yaml in the last commit
+	}
+	guarantee: #Answer
+}
+
+#requests: "cfg/put-back": {
+	asks:     "request"
+	answers:  "item"
+	does:     "puts each settings file that a call of an agent changed back to its text before the call, with the changes that the person confirmed since, and keeps the other text; in doubt it changes nothing and says why; only the sentinel asks, after cfg/hold of the same call"
+	assume: {
+		source: "sentinel"
+		args: close({call: #Text, head: string, seen: {[string]: string}}) // seen: the sum of each text that the sentinel saw after the call
+	}
+	guarantee: #Items & {[string]: fields: close({did: "back" | "stays" | "again", why?: #Text, kept?: #Text, gone?: true})}
 }
 
 #requests: "help/ask": {

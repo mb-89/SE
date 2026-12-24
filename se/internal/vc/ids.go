@@ -24,6 +24,7 @@ import (
 	"se/internal/io/vcs/gitwords"
 	"se/internal/keep"
 	"se/internal/msg"
+	"se/internal/settings"
 )
 
 // crockford is the alphabet of an ID's body: no I, L, O or U.
@@ -268,9 +269,7 @@ func addPrefix(w Workspace, prefix, description string) error {
 		return err
 	}
 	line := PrefixKeys + prefix + ": " + strings.TrimSpace(string(v)) + "\n"
-	err = w.Files.Update(settingsFile, w.By, func(old []byte) ([]byte, error) {
-		return sio.AddKeys(old, line)
-	})
+	err = settings.Change(w.Files, settingsFile, w.By, settings.Step{Do: settings.DoAdd, Text: []byte(line)})
 	if err != nil {
 		return refuse(errid.StateWrite, "the prefix "+prefix+" cannot be added to "+settingsFile+": "+firstLine(err),
 			"a new prefix is kept in "+settingsFile, "call with the owner of "+settingsFile+", or add the prefix there")

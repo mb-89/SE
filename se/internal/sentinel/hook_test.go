@@ -8,13 +8,16 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"se/internal/api"
 	sio "se/internal/io"
+	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
 	"se/internal/msg"
 	"se/internal/resolve"
+	"se/internal/settings"
 	"se/internal/state"
 	"se/internal/testkit/hubkit"
 )
@@ -416,63 +419,229 @@ func TestTheWordsThatSwitchTheHooksOff(t *testing.T) {
 	}
 }
 
-// watched gives a project with a sentinel that keeps its looks from call to call, and its files.
+// watched gives a project with a sentinel that keeps its looks from call to call, and its files. No owner of the settings answers.
 func watched(t *testing.T) (call func(act, line string) *msg.Verdict, tree *files.Fake, g *vcs.Fake) {
 	t.Helper()
-	tree = files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
-	_ = tree.Seed("se.yaml", []byte("a: 1\n"))
-	_ = tree.Seed(".se/sessions/c1.yaml", []byte("b: 1\n"))
-	g = vcs.NewFake(tree)
-	g.Init("main")
-	e, err := New(hubkit.New(t, ModuleName).Port(), "s-guard")
+	p := project(t)
+	return p.call, p.tree, p.git
+}
+
+// rig is a project with its files, and a sentinel.
+type rig struct {
+	t    *testing.T
+	x    table
+	tree *files.Fake
+	git  *vcs.Fake
+	own  *hubkit.Hub // of the owner of the settings
+}
+
+// call asks the sentinel before the line, or with the act After after it.
+func (p *rig) call(act, line string) *msg.Verdict {
+	p.t.Helper()
+	a := action("agent", "hook", "bash", line)
+	a.Act, a.Session = act, "c1"
+	return p.x.verdict(p.t, a)
+}
+
+// start starts the sentinel, or starts it again.
+func (p *rig) start() {
+	p.t.Helper()
+	e, err := New(hubkit.New(p.t, ModuleName).Port(), "s-guard")
+	if err != nil {
+		p.t.Fatal(err)
+	}
+	if p.own != nil {
+		e.Holding(func(name string, r *msg.Request) ([]msg.Message, error) { return p.own.AskAs(ModuleName, name, r) })
+	}
+	p.x.e = e
+}
+
+// sets is a project setting that the person confirms.
+func (p *rig) sets(key, value string) {
+	p.t.Helper()
+	if _, err := p.own.Ask(settings.SetName, &msg.Request{Kind: settings.SetName, Actor: "person", Proof: "shell prompt",
+		Args: map[string]any{"key": key, "value": value, "scope": "project", "why": "a test"}}); err != nil {
+		p.t.Fatal(err)
+	}
+}
+
+// has fails the test unless the file p has the text; "none" for no file.
+func (p *rig) has(name, text string) {
+	p.t.Helper()
+	is := "none"
+	if b, err := p.tree.Read(name); err == nil {
+		is = string(b)
+	}
+	if is != text {
+		p.t.Errorf("%s is %q, want %q", name, is, text)
+	}
+}
+
+// markedText is the se.yaml of an SE project.
+const markedText = "project: {name: x}\na: 1\n"
+
+// owned gives a project whose settings have their owner.
+func owned(t *testing.T) *rig {
+	t.Helper()
+	p := project(t)
+	_ = p.tree.Seed("se.yaml", []byte(markedText))
+	p.own = hubkit.New(t, settings.ModuleName)
+	stop, err := (&settings.Service{Port: p.own.Port(), Files: p.tree}).Serve(clock.NewFake(time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC)))
 	if err != nil {
 		t.Fatal(err)
 	}
-	x := table{e, Place{IO: sio.IO{Files: tree, VCS: g, Harness: nobody{}, Dir: "/w/proj", Env: map[string]string{}}}}
-	return func(act, line string) *msg.Verdict {
-		a := action("agent", "hook", "bash", line)
-		a.Act, a.Session = act, "c1"
-		return x.verdict(t, a)
-	}, tree, g
+	t.Cleanup(stop)
+	p.start()
+	return p
 }
 
-// What a program that nobody knows writes into a guarded file is told after the call, and stays: it can be the person's change.
-func TestTheLookAfterACallTellsTheChange(t *testing.T) {
-	for _, c := range []struct{ line, path, text string }{
-		{"python3 set.py se.yaml", "se.yaml", "a: 2\n"},
-		{"perl -pi -e s/1/2/ se.yaml", "se.yaml", "a: 2\n"},
-		{"tool .se/sessions/", ".se/sessions/c1.yaml", "b: 2\n"},
-		{"tool .se/sessions/", ".se/sessions/new.yaml", "c: 2\n"},
-		{"tool .se/", ".se/sessions/c1.yaml", "c: 2\n"},
-		{"[ -d x ] || cd /tmp/se; cat a.txt > se.yaml; cat se.yaml", "se.yaml", "a: 2\n"}, // the reader of the folders takes another one
-		{"cd $X; rm -rf .se", ".se/sessions/c1.yaml", "b: 2\n"},
+func project(t *testing.T) *rig {
+	t.Helper()
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
+	_ = tree.Seed("se.yaml", []byte("a: 1\n"))
+	_ = tree.Seed(".se/sessions/c1.yaml", []byte("b: 1\n"))
+	g := vcs.NewFake(tree)
+	g.Init("main")
+	p := &rig{t: t, tree: tree, git: g, x: table{place: Place{IO: sio.IO{Files: tree, VCS: g, Harness: nobody{}, Dir: "/w/proj", Env: map[string]string{}}}}}
+	p.start()
+	return p
+}
+
+// serves: F51.e
+//
+// What a program that nobody knows writes into a settings file goes after the call: the old text comes back, the other one is kept, and
+// the agent and the person hear where.
+func TestTheLookAfterACallPutsTheSettingsBack(t *testing.T) {
+	const chat = "b: 1\n"
+	for _, c := range []struct{ line, path, text, was string }{
+		{"python3 set.py se.yaml", "se.yaml", "a: 2\n", markedText},
+		{"perl -pi -e s/1/2/ se.yaml", "se.yaml", "a: 2\n", markedText},
+		{"tool .se/sessions/", ".se/sessions/c1.yaml", "b: 2\n", chat},
+		{"tool .se/sessions/", ".se/sessions/new.yaml", "c: 2\n", "none"},
+		{"tool .se/", ".se/sessions/c1.yaml", "c: 2\n", chat},
+		{"[ -d x ] || cd /tmp/se; cat a.txt > se.yaml; cat se.yaml", "se.yaml", "a: 2\n", markedText}, // the reader of the folders takes another one
+		{"cd $X; rm -rf .se", ".se/sessions/c1.yaml", "b: 2\n", chat},
 	} {
-		call, tree, _ := watched(t)
-		if v := call("", c.line); !v.Allow {
+		p := owned(t)
+		if v := p.call("", c.line); !v.Allow {
 			t.Fatalf("%s: %+v", c.line, v)
 		}
-		_ = tree.Seed(c.path, []byte(c.text))
-		if v := call(After, c.line); v.Allow || v.Rule != "settings.files" || !strings.Contains(v.Cause, c.path+" changed") || !strings.Contains(v.Cause, "tell the person") {
+		_ = p.tree.Seed(c.path, []byte(c.text))
+		v := p.call(After, c.line)
+		if v.Allow || v.Rule != "settings.files" || !strings.Contains(v.Cause, c.path) || !strings.Contains(v.Cause, "tell the person") {
 			t.Errorf("%s: %+v", c.line, v)
 		}
-		if b, _ := tree.Read(c.path); string(b) != c.text {
-			t.Errorf("%s: %q is there, want the change", c.line, b)
+		p.has(c.path, c.was)
+		_, kept, _ := strings.Cut(v.Person, " is in ")
+		kept, _, _ = strings.Cut(kept, ". Was it")
+		if p.has(kept, c.text); !strings.Contains(v.Cause, kept) || strings.Contains(v.Person, "\n") {
+			t.Errorf("%s: the person reads %q, the agent %q", c.line, v.Person, v.Cause)
 		}
 	}
-	call, tree, _ := watched(t)
-	call("", "python3 set.py se.yaml")
-	_ = tree.Remove("se.yaml", "settings")
-	if v := call(After, "python3 set.py se.yaml"); v.Allow || !strings.Contains(v.Cause, "se.yaml changed") {
+	p := owned(t)
+	p.call("", "python3 set.py se.yaml")
+	_ = p.tree.Remove("se.yaml", "settings")
+	if v := p.call(After, "python3 set.py se.yaml"); v.Allow || !strings.Contains(v.Person, "SE put se.yaml back") {
 		t.Errorf("a file that the call took away: %+v", v)
 	}
-	call, tree, g := watched(t) // Git brings the file of another branch
-	call("", "sh switch.sh se.yaml")
-	_ = tree.Seed("se.yaml", []byte("a: 3\n"))
-	if _, err := g.CommitAll("other", true); err != nil {
+	p.has("se.yaml", markedText)
+	p = owned(t) // Git brings the file of another branch
+	p.call("", "sh switch.sh se.yaml")
+	_ = p.tree.Seed("se.yaml", []byte("project: {name: x}\na: 3\n"))
+	if _, err := p.git.CommitAll("other", true); err != nil {
 		t.Fatal(err)
 	}
-	if v := call(After, "sh switch.sh se.yaml"); !v.Allow {
+	if v := p.call(After, "sh switch.sh se.yaml"); !v.Allow {
 		t.Errorf("a file that Git brought: %+v", v)
+	}
+	p.has("se.yaml", "project: {name: x}\na: 3\n")
+}
+
+// serves: F51.e
+//
+// A setting that the person confirms while the call runs is no change of the call, and it stays when the call writes over it.
+func TestTheLookKeepsAConfirmedSetting(t *testing.T) {
+	const line = "python3 set.py se.yaml"
+	for _, over := range []bool{false, true} {
+		p := owned(t)
+		p.call("", line)
+		p.sets("rule.chk-035.level", "warning")
+		b, _ := p.tree.Read("se.yaml")
+		if over {
+			_ = p.tree.Seed("se.yaml", []byte("a: 2\n"))
+		}
+		if v := p.call(After, line); v.Allow == over {
+			t.Errorf("over %v: %+v", over, v)
+		}
+		p.has("se.yaml", string(b))
+	}
+}
+
+// serves: F51.e
+//
+// The program of the sentinel can start again while the call runs, and two calls can have one line: the owner of the settings has the texts.
+func TestTheLookAfterARestartOfTheSentinel(t *testing.T) {
+	const line = "python3 set.py se.yaml"
+	p := owned(t)
+	p.call("", line)
+	p.start()
+	_ = p.tree.Seed("se.yaml", []byte("a: 2\n"))
+	if v := p.call(After, line); v.Allow || !strings.Contains(v.Person, "SE put se.yaml back") {
+		t.Errorf("%+v", v)
+	}
+	p.has("se.yaml", markedText)
+	p.call("", line)
+	p.call("", line)
+	if v := p.call(After, line); !v.Allow {
+		t.Errorf("the first end: %+v", v)
+	}
+	_ = p.tree.Seed("se.yaml", []byte("a: 2\n"))
+	if v := p.call(After, line); v.Allow {
+		t.Errorf("the second end: %+v", v)
+	}
+	p.has("se.yaml", markedText)
+}
+
+// serves: F51.e
+//
+// SE tells a change, and leaves it: of a file of Git, of a settings file where the rule only warns, and where no owner of the settings answers.
+func TestTheLookAfterACallTellsTheChange(t *testing.T) {
+	tells := func(p *rig, path, line string) *msg.Verdict {
+		t.Helper()
+		p.call("", line)
+		_ = p.tree.Seed(path, []byte("a: 2\n"))
+		v := p.call(After, line)
+		if !strings.Contains(v.Cause, path+" changed") || !strings.Contains(v.Cause, "tell the person") {
+			t.Errorf("%s: %+v", path, v)
+		}
+		p.has(path, "a: 2\n")
+		return v
+	}
+	tells(owned(t), ".git/config", "python3 set.py .git/config")
+	tells(project(t), "se.yaml", "python3 set.py se.yaml")
+	p := owned(t)
+	h := hubkit.New(t, ModuleName)
+	h.GivenMessages(SettingsName, &msg.Settings{Key: api.LevelKey(api.RuleID("settings.files")), Value: "warning", Source: "project", By: "person"})
+	e, err := New(h.Port(), "s-guard")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.x.e = e.Holding(func(string, *msg.Request) ([]msg.Message, error) {
+		t.Error("a rule that warns asks for the texts")
+		return nil, nil
+	})
+	if v := tells(p, "se.yaml", "python3 set.py se.yaml"); !v.Allow {
+		t.Errorf("a rule that warns: %+v", v)
+	}
+	p = owned(t) // the owner goes while the call runs
+	p.x.e.Holding(func(name string, r *msg.Request) ([]msg.Message, error) {
+		if name == settings.HoldName {
+			return nil, nil
+		}
+		return nil, errors.New("it does not answer")
+	})
+	if v := tells(p, "se.yaml", "python3 set.py se.yaml"); v.Allow || !strings.Contains(v.Person, "cannot say that it put it back") {
+		t.Errorf("an owner that does not answer: %+v", v)
 	}
 }
 
@@ -519,6 +688,18 @@ func TestTheLookLeavesThePersonsEdit(t *testing.T) {
 	call("", "python3 set.py se.yaml")
 	if v := call(After, "python3 set.py se.yaml"); !v.Allow {
 		t.Errorf("an edit before the call: %+v", v)
+	}
+	// An edit during a call that can write the file looks as the one of the call: it goes back, and the person reads how it comes again.
+	p := owned(t)
+	p.call("", "python3 set.py se.yaml")
+	_ = p.tree.Seed("se.yaml", []byte("a: person\n"))
+	v := p.call(After, "python3 set.py se.yaml")
+	p.has("se.yaml", markedText)
+	if _, kept, ok := strings.Cut(v.Person, "the other text is in "); !ok || !strings.Contains(kept, "Was it your edit? Then copy that file over se.yaml") {
+		t.Errorf("the person reads %q", v.Person)
+	} else {
+		kept, _, _ = strings.Cut(kept, ". Was it")
+		p.has(kept, "a: person\n")
 	}
 }
 

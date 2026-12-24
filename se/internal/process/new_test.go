@@ -46,6 +46,7 @@ func TestModuleRepository(t *testing.T) {
 	want["se.yaml"] = append(want["se.yaml"], "module:\n  template: manifest/1\n  short: dem\n"...)
 	want["skills/.gitkeep"] = nil
 	got := tree.Snapshot()
+	delete(got, ".se/settings/se.yaml.json") // the record of the writes, which stays on this machine
 	if !slices.Equal(slices.Sorted(maps.Keys(got)), slices.Sorted(maps.Keys(want))) {
 		t.Errorf("a module holds %v, want %v", slices.Sorted(maps.Keys(got)), slices.Sorted(maps.Keys(want)))
 	}

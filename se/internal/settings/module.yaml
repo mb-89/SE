@@ -417,12 +417,13 @@ rules:
     name: settings.files
     doors: [write, command]
     level: block
-    description: Only se cfg changes the settings files, so that each change is the person's and is logged (C04).
+    description: Only se cfg changes the settings files, so that each change is the person's and is logged (C04). When a command of the agent changed one all the same, SE puts the old text back and tells the person. Each change that the person made with se cfg meanwhile stays, and the other text is kept in .se/settings/kept/. An edit that the person made in an editor during that command goes back too, for SE cannot tell the two apart.
     writes:
       - {pattern: se.yaml, cause: only se cfg changes the settings (C04)}
       - {pattern: .se/sessions/, cause: only se cfg changes the settings (C04)}
+      - {pattern: .se/settings/, cause: only SE writes its record of the changes that the person confirmed}
     expects: a settings file changes only through se cfg
-    remedy: "for a setting, tell the person to type /se:cfg set <key> <value> --why \"<why>\"; any other line of se.yaml, such as a component, the person writes in an editor: give them the line"
+    remedy: "for a setting, tell the person to type /se:cfg set <key> <value> --why \"<why>\"; any other line of se.yaml, such as a component, the person writes in an editor: give them the line. Where SE put a file back, tell the person where the other text is"
   - id: cfg-055
     name: settings.agent-change
     doors: [command]
@@ -440,6 +441,12 @@ rules:
     description: A setting stands under a name of an older SE, so it does not count. A rule that you made stricter has its usual level then.
     remedy: send the line that the finding gives; it writes the setting under its new name and takes the old one out
     level: error
+  - id: cfg-057
+    name: settings.no-hold
+    description: SE has no text of the settings files from before a command of the agent, so it cannot put one back. This happens when SE started again while the command ran.
+    remedy: look at the settings files yourself
+    level: error
+    fixed: the command stopped here, and nothing after it ran
 help:
   - topic: add flow tool
     kind: topic
@@ -487,7 +494,7 @@ help:
 # changes it with components.se.connect.<element>.<port>.
 title: "Settings"
 io: # each outside thing that the module reads or changes, and what for
-  se-yaml: the settings of the project; it writes what the person sets
+  se-yaml: the settings of the project; it writes what the person sets, and puts back what a command of an agent changed
   project-files: what the steps own and what is written there, to say where the work stands
   vcs: the branch and what changed, to say where the work stands; it commits a step that is done
   history read-only: which steps a commit records
@@ -505,6 +512,8 @@ ports:
   get: {port: answer request settings, name: cfg/get}
   set: {port: answer request settings, name: cfg/set}
   reset: {port: answer request settings, name: cfg/reset}
+  hold: {port: answer request answer, name: cfg/hold}
+  put-back: {port: answer request item, name: cfg/put-back}
   # a step makes its file from its form and closes it (TPL1)
   form-create: {port: call request answer, name: doc/create}
   form-get: {port: call request answer, name: doc/get}
@@ -516,6 +525,7 @@ ports:
 owns:
   - {path: "se.yaml"}
   - {path: ".se/sessions/", local: true}
+  - {path: ".se/settings/", local: true}
   - {path: "se.lock"}
   - {path: "se.local.yaml", local: true}
 

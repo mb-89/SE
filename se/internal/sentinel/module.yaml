@@ -867,6 +867,8 @@ ports:
   start: {port: answer request answer, name: release/start}
   install: {port: in item, name: install/record}
   cfg-get: {port: call request settings, name: cfg/get}
+  cfg-hold: {port: call request answer, name: cfg/hold}
+  cfg-put-back: {port: call request item, name: cfg/put-back}
   services: {port: call request answer, name: hub/services}
   judge: {port: answer action verdict, name: sentinel/check}
   query: {port: call request item, name: items/query}

@@ -137,3 +137,30 @@ package msg
 		answer: "rule.chk-001.level": {value: "error", source: "default"}
 	}
 }
+
+#requests: "cfg/hold": {
+	examples: "a command names se.yaml": {
+		outside: "se-yaml": {project: name: "x"}
+		ask: {source: "sentinel", args: {call: "s-41 python3 set.py se.yaml", paths: ["se.yaml"], head: ""}, actor: "agent", session: "s-41"}
+		answer: {text: "SE holds the settings files", needs_person: false}
+	}
+	errors: "an agent asks": {
+		ask:            {source: "agent", args: {call: "s-41 python3 set.py se.yaml", paths: ["se.yaml"], head: ""}, actor: "agent", session: "s-41"}
+		outside_assume: true
+		reply: refused: {cause: "agent calls cfg/hold, but no port of agent is bound to it", expectation: "an instance calls only the names its ports are bound to in its module.yaml", remedy: "type /se:cfg set in the chat"}
+	}
+}
+
+#requests: "cfg/put-back": {
+	examples: "the command changed se.yaml": {
+		outside: "se-yaml": {project: name: "x"}
+		before: [{name: "cfg/hold", ask: {source: "sentinel", args: {call: "s-41 python3 set.py se.yaml", paths: ["se.yaml"], head: ""}, actor: "agent", session: "s-41"}}]
+		ask: {source: "sentinel", args: {call: "s-41 python3 set.py se.yaml", head: "", seen: "se.yaml": "0f3c9a7be2d14c55"}, actor: "agent", session: "s-41"}
+		answer: "se.yaml": fields: {did: "back", kept: ".se/settings/kept/se.yaml.0f3c9a7b"}
+	}
+	errors: "SE started again while the command ran": {
+		ask:            {source: "sentinel", args: {call: "s-41 python3 set.py se.yaml", head: "", seen: {}}, actor: "agent", session: "s-41"}
+		outside_assume: false
+		reply: refused: {cause: "SE has no text of the settings files from before the call", expectation: "the sentinel tells the start of a call before its end", remedy: "look at the settings files yourself"}
+	}
+}

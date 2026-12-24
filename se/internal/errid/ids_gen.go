@@ -355,6 +355,7 @@ const SettingsLocalPath known = "cfg-022"
 const SettingsLocalTracked known = "cfg-020"
 const SettingsModuleUnknown known = "cfg-013"
 const SettingsNoChat known = "cfg-004"
+const SettingsNoHold known = "cfg-057"
 const SettingsNoMark known = "cfg-002"
 const SettingsNoProject known = "cfg-003"
 const SettingsNoReason known = "cfg-005"
@@ -682,6 +683,7 @@ func Errors() []Entry {
 		{ID: StateNewWho, Name: "state.new.who", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: StateNewMark, Name: "state.new.mark", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: SettingsProjectOnly, Name: "settings.project-only", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: SettingsNoHold, Name: "settings.no-hold", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: ProseParagraph, Name: "prose.paragraph", Level: "warning", Fixed: "no program checks this rule yet"},
 		{ID: ProseGuess, Name: "prose.guess", Level: "warning", Fixed: "no program checks this rule yet"},
 		{ID: ProseEnumeration, Name: "prose.enumeration", Level: "warning", Fixed: "no program checks this rule yet"},

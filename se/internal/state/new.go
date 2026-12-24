@@ -206,14 +206,14 @@ func projectName(x sio.IO) string {
 	return strings.TrimSuffix(name, ".git")
 }
 
-// marked gives se.yaml with the key project:, which marks an SE project (sio.MarkOf), with its name and its SE. What the
-// file holds stays as it is: it can hold sections of other tools.
-func marked(old []byte, name string) ([]byte, error) {
+// mark gives the key project:, which marks an SE project (sio.MarkOf), with its name and its SE. What se.yaml holds stays as it is
+// beside it: it can hold sections of other tools.
+func mark(name string) ([]byte, error) {
 	v, err := yaml.Marshal(name)
 	if err != nil {
 		return nil, err
 	}
-	return sio.AddKeys(old, "project:\n  name: "+string(v)+"  se: "+releases.This()+"\n")
+	return []byte("project:\n  name: " + string(v) + "  se: " + releases.This() + "\n"), nil
 }
 
 // missing writes what the project name in f lacks: the key project: of se.yaml, the .gitignore with the machine-local
@@ -222,9 +222,9 @@ func marked(old []byte, name string) ([]byte, error) {
 func missing(f sio.Files, name string, starters []Starter, fresh bool) ([]string, error) {
 	var paths []string
 	if b, err := f.Read(projectFile); err == nil && sio.MarkOf(b) != sio.Marked || errors.Is(err, sio.ErrNotFound) {
-		now, err := marked(b, name)
+		text, err := mark(name)
 		if err == nil {
-			err = keep.Replace(f, projectFile, settings.ModuleName, b, now)
+			err = settings.Change(f, projectFile, settings.ModuleName, settings.Step{Do: settings.DoAdd, Text: text})
 		}
 		if err != nil {
 			return nil, err
