@@ -226,9 +226,13 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `testsel/ossuite.go OSSuite: x.OS.Name` | nothing wrong | The record says no system. |
 | `testsel/rannothing.go files: inTree` | nothing wrong | It is the strict side: the project has a test, so the run is no pass. |
 | `testsel/rannothing.go testFile: x.Files.Read` | nothing wrong | It is the strict side: the project has a test, so the run is no pass. |
+| `testsel/part/part.go startChecks: b.Start` | no test waits | The runs in the background decide nothing: the push runs the tests itself. |
+| `testsel/part/part.go startChecks: checks.Apply` | no test waits | It is the finding that a run in the background did not start. The push runs the tests itself. |
+| `testsel/part/part.go startChecks: checks.Own` | no finding is open | With no owner that answers, the caller runs the checks itself (checks/owner.go). |
+| `testsel/part/part.go startChecks: h.Port` | no test waits | The runs in the background decide nothing: the push runs the tests itself. |
 | `testsel/results.go keepSeen: ResultsFor` | no result is kept for this tree | The results are written anew. |
 | `testsel/suites.go moduleHash: x.Files.Read` | the module has another file | It is the strict side: the suite is stale. |
-| `testsel/tables.go goFiles: x.Files.List` | the test reads no such table | It is the strict side: the case has no result. |
+| `testsel/tables.go GoFiles: x.Files.List` | the test reads no such table | It is the strict side: the case has no result. |
 | `testsel/tables.go reads: r.x.Files.Read` | the test reads no such table | It is the strict side: the case has no result. |
 | `testsel/testsel.go AfterChange: k.afterChange` | no line on the tests | A tree in the middle of an edit often does not list. It only tells the agent early: se push runs the tests itself. |
 | `testsel/testsel.go Test: checks.Open` | no test has an open finding | The end of the run keeps its findings in the same set, and says when it cannot. |

@@ -14,6 +14,7 @@ import (
 	"se/internal/settings"
 	"se/internal/testkit/cost"
 	"se/internal/testkit/hubkit"
+	"se/internal/testsel/goreport"
 )
 
 // The element tests of CK3.4. chk-034 failed, chk-003 affected with no pass,
@@ -67,8 +68,8 @@ func TestDeliberatelyFlakyIsNote(t *testing.T) {
 // F10.a: a test over its budget of cost passes, and gives one note with the count and the budget; no error, so it stops
 // no push and no release. A run within the budget closes the note.
 func TestOverBudgetIsANote(t *testing.T) {
-	if overBudget != cost.Over {
-		t.Fatalf("the line of a test over its budget: read as %q, written as %q", overBudget, cost.Over)
+	if goreport.OverBudget != cost.Over {
+		t.Fatalf("the line of a test over its budget: read as %q, written as %q", goreport.OverBudget, cost.Over)
 	}
 	x, tree, p, _ := goWorld(t)
 	var runs []string

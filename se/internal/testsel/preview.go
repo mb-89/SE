@@ -13,6 +13,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/testsel/words"
 )
 
 // This file is what se test tells about its cost: which tests a call would run, before it runs, and the slow ones after it.
@@ -44,20 +45,19 @@ func preview(x sio.IO, ask Ask, changed []string) cli.Answer {
 			return cli.Fail(errid.TestselFailed, "cannot read the open findings, whose tests run too ("+err.Error()+")", "se test --dry-run again")
 		}
 		for _, id := range openIDs(open.Findings) {
-			if file, _, _ := strings.Cut(id, "::"); language(file) == "go" && !slices.Contains(ids, id) {
+			if language(fileOf(id)) == "go" && !slices.Contains(ids, id) {
 				ids = append(ids, id)
 			}
 		}
 	}
 	slices.Sort(ids)
-	lines := []string{fmt.Sprintf("%d Go %s would run, and none ran", len(ids), plural(len(ids), "test"))}
+	lines := []string{fmt.Sprintf("%d Go %s would run, and none ran", len(ids), words.Plural(len(ids), "test"))}
 	if len(ids) <= listed {
 		return cli.Result(strings.Join(append(lines, ids...), "\n"))
 	}
 	count := map[string]int{}
 	for _, id := range ids {
-		file, _, _ := strings.Cut(id, "::")
-		count[path.Dir(file)]++
+		count[path.Dir(fileOf(id))]++
 	}
 	folders := slices.SortedFunc(maps.Keys(count), func(a, b string) int { return cmp.Or(count[b]-count[a], strings.Compare(a, b)) })
 	for i, f := range folders {

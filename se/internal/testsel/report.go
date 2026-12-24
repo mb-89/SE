@@ -6,6 +6,8 @@ import (
 	"maps"
 	"slices"
 	"strings"
+
+	"se/internal/testsel/words"
 )
 
 // The bounds of what se test prints of the failed tests; the full output is in the file of keepOutput.
@@ -108,10 +110,10 @@ func skipLine(skipped map[string]string) string {
 	}
 	var head []string
 	if n := len(skipped) - cases; n > 0 {
-		head = append(head, fmt.Sprintf("%d %s not run", n, plural(n, "test")))
+		head = append(head, fmt.Sprintf("%d %s not run", n, words.Plural(n, "test")))
 	}
 	if cases > 0 {
-		head = append(head, fmt.Sprintf("%d %s of other tests not run", cases, plural(cases, "case")))
+		head = append(head, fmt.Sprintf("%d %s of other tests not run", cases, words.Plural(cases, "case")))
 	}
 	return strings.Join(head, ", ") + ": " + strings.Join(parts, ", ")
 }

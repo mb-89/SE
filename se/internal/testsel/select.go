@@ -17,6 +17,12 @@ type Ask struct {
 	Cases      map[string]string // the name of a test -> the pattern of go for its cases that are asked for
 }
 
+// fileOf gives the file in the id of a test.
+func fileOf(id string) string {
+	file, _, _ := strings.Cut(id, "::")
+	return file
+}
+
 // AskAll is the ask for every test: only the touched ones run.
 func AskAll() Ask { return Ask{All: true} }
 

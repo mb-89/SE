@@ -110,7 +110,7 @@ func fromOutside(x sio.IO, m string) bool {
 // listed is goPackages, from the kept answer when that still holds: the listing says so.
 func (s selection) listed(x sio.IO, m string) (listing, error) {
 	if fromOutside(x, m) {
-		return asked(x, m)
+		return goPackages(x, m)
 	}
 	var k keptListing
 	key, beside := hash([]byte("1 "+m+" "+s.whole)), map[string]string(nil)
@@ -127,7 +127,7 @@ func (s selection) listed(x sio.IO, m string) (listing, error) {
 	var err0 error // of the look at the files that Git ignores: then nothing is taken, and nothing is kept
 	if b, err := x.Files.Read(listFile(m)); err == nil && !s.sure && json.Unmarshal(b, &k) == nil {
 		beside, err0 = s.beside(x, k.Dirs)
-		if age := x.Clock.Now().Sub(k.At); err0 == nil && age >= 0 && age < goListFor && sameBeside(k.Beside, beside) {
+		if age := x.Clock.Now().Sub(k.At); err0 == nil && age >= 0 && age < goListFor && maps.Equal(k.Beside, beside) {
 			if k.Key == key {
 				return listing{plain: k.Plain, mains: k.Mains, dirs: k.Dirs, kept: true}, nil
 			}
@@ -144,7 +144,7 @@ func (s selection) listed(x sio.IO, m string) (listing, error) {
 			}
 		}
 	}
-	l, err := asked(x, m)
+	l, err := goPackages(x, m)
 	if err != nil {
 		return l, err
 	}
@@ -163,12 +163,6 @@ func (s selection) listed(x sio.IO, m string) (listing, error) {
 		}
 	}
 	return l, nil
-}
-
-// asked is goPackages as a listing.
-func asked(x sio.IO, m string) (l listing, err error) {
-	l.plain, l.mains, l.dirs, err = goPackages(x, m)
-	return l, err
 }
 
 // asking names the question of go list as x asks it for the module in the folder m.
@@ -252,18 +246,4 @@ func (s selection) beside(x sio.IO, dirs map[string]string) (map[string]string, 
 		}
 	}
 	return out, nil
-}
-
-func sameBeside(a, b map[string]string) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	return !slices.ContainsFunc(keysOf(a), func(p string) bool { return a[p] != b[p] })
-}
-
-func keysOf(m map[string]string) (out []string) {
-	for k := range m {
-		out = append(out, k)
-	}
-	return out
 }

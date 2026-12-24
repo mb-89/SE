@@ -34,3 +34,11 @@ func Brief(ids []string) string {
 	}
 	return fmt.Sprintf("%s and %d more", strings.Join(ids[:3], ", "), len(ids)-3)
 }
+
+// Plural gives the word for n things.
+func Plural(n int, word string) string {
+	if n == 1 {
+		return word
+	}
+	return word + "s"
+}

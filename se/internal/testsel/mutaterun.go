@@ -181,10 +181,11 @@ type mutateWorld struct {
 func mutateWorldOf(x sio.IO, m string, changed []string) (*mutateWorld, error) {
 	disk := x.Files
 	x.Files = frozen{disk, map[string][]byte{}}
-	plain, mains, dirs, err := goPackages(x, m)
+	l, err := goPackages(x, m)
 	if err != nil {
 		return nil, err
 	}
+	plain, mains, dirs := l.plain, l.mains, l.dirs
 	modules, err := checks.Modules(x.Files)
 	if err != nil && !errors.Is(err, sio.ErrNotFound) {
 		return nil, err
@@ -345,7 +346,7 @@ func (w *mutateWorld) breakPackage(ip string, ask Ask, until time.Time, out *Mut
 		if len(alone) > 0 {
 			slices.Sort(alone)
 			out.Notes = append(out.Notes, cli.Note{Cause: fmt.Sprintf("%d %s of %s left out, for they do not pass with no break in a copy of the tree (it keeps no file modes): %s",
-				len(alone), plural(len(alone), "test"), u, words.Brief(alone)), Remedy: "se test " + w.dirs[u]})
+				len(alone), words.Plural(len(alone), "test"), u, words.Brief(alone)), Remedy: "se test " + w.dirs[u]})
 		}
 		todo = slices.DeleteFunc(todo, func(b breaks.Break) bool {
 			if slices.Contains(kept.Unbuilt, b.ID) {
@@ -570,7 +571,7 @@ func mutateAnswer(x sio.IO, ask Ask, update bool, changed []string, progress io.
 	}
 	if o.Later > 0 {
 		a = a.Warn(fmt.Sprintf("%d %s not tried to the end: the time of one call was over, or a test failed without the break too",
-			o.Later, plural(o.Later, "break")), "the same command again: it goes on from here")
+			o.Later, words.Plural(o.Later, "break")), "the same command again: it goes on from here")
 	}
 	return a
 }
@@ -578,8 +579,8 @@ func mutateAnswer(x sio.IO, ask Ask, update bool, changed []string, progress io.
 // lines gives the counts, then what no test sees, the most telling first: a break that tests reach, a function no test
 // calls, and per function the places that no test gets to.
 func (o Mutation) lines() []string {
-	head := fmt.Sprintf("%d %s in %d %s: %d caught, %d survived", o.Breaks, plural(o.Breaks, "break"), o.Funcs,
-		plural(o.Funcs, "function"), o.Caught, len(o.Survivors))
+	head := fmt.Sprintf("%d %s in %d %s: %d caught, %d survived", o.Breaks, words.Plural(o.Breaks, "break"), o.Funcs,
+		words.Plural(o.Funcs, "function"), o.Caught, len(o.Survivors))
 	if o.Later > 0 {
 		head += fmt.Sprintf(", %d not tried", o.Later)
 	}
@@ -620,7 +621,7 @@ func (o Mutation) lines() []string {
 	}
 	if n := len(o.NotAsked); n > 0 {
 		out = append(out, fmt.Sprintf("not asked, for it is suite-only or skips itself: %d %s (%s); a break that no other test sees is listed too",
-			n, plural(n, "test"), words.Brief(slices.Sorted(maps.Keys(o.NotAsked)))))
+			n, words.Plural(n, "test"), words.Brief(slices.Sorted(maps.Keys(o.NotAsked)))))
 	}
 	return out
 }
@@ -638,7 +639,7 @@ func unreachedLine(ss []Survivor) string {
 	var parts []string
 	for _, k := range [][2]string{{"never", "true in no test"}, {"always", "false in no test"}, {"call", "called in no test"}} {
 		if ls := lines[k[0]]; len(ls) > 0 {
-			parts = append(parts, k[1]+": "+plural(len(ls), "line")+" "+strings.Join(ls, ", "))
+			parts = append(parts, k[1]+": "+words.Plural(len(ls), "line")+" "+strings.Join(ls, ", "))
 		}
 	}
 	return fmt.Sprintf("%s:%d %s: %s", ss[0].File, ss[0].Line, ss[0].Func, strings.Join(parts, "; "))

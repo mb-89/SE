@@ -5,7 +5,7 @@
 pending:
   - card: "MOD1.12 #2760" # the hook door
     commands: [hook]
-    packages: [checks, learn, settings, state, testsel]
+    packages: [checks, learn, settings, state]
   - card: "MOD2 #2863" # they act on the folder, the chat or the terminal of the caller (cli.Here); a module has none of the three
     commands: [new, push, release, retro]
     packages: [checks, land, learn, learn/notes, learn/retro, process, state, work, work/state]
@@ -14,7 +14,7 @@ pending:
     packages: [mcp, release, state]
   - card: "MOD2 #2863" # the commands that read their words themselves
     commands: [bench, check, findings, fits, mode, pre-push, showcase, state, step, test, trace, update, version]
-    packages: [checks, install, land, learn, state, testsel]
+    packages: [checks, install, land, learn, state]
   - card: "MOD2 #2863" # no command of its own: the settings of every module in one table, which se new reads
     commands: ["the table of the settings"]
     packages: [checks, delegate, land, learn, state, vc]

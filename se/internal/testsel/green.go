@@ -1,22 +1,21 @@
 package testsel
 
 import (
-	"cmp"
 	"errors"
-	"fmt"
 	"path"
 	"regexp"
 	"slices"
 	"strings"
 
+	"se/internal/api"
 	"se/internal/checks"
 	"se/internal/cli"
-	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/releases"
 	"se/internal/items"
 	"se/internal/msg"
 	"se/internal/state"
+	"se/internal/testsel/elements"
 	"se/internal/testsel/words"
 	wstate "se/internal/work/state"
 )
@@ -24,128 +23,13 @@ import (
 // This file compares the code of a project with its elements at a green point: a push in which an integration test
 // passes. The step that lists the elements says where the code of each one is and which others it may use.
 
-// GreenRule is the rule of code that differs from the elements.
-const GreenRule = string(errid.BuildDeparts)
-
 // greenSaid holds the version of SE that told that only Go is compared for its uses.
 const greenSaid = resultsDir + "green.said.txt"
-
-// Element is one element of the project: its id, the paths of its code that are there, and the elements that it may use.
-type Element struct {
-	ID          string
-	Paths, Uses []string
-}
-
-// Use says that the code in the folder From imports the code in the folder To.
-type Use struct{ From, To string }
-
-// Departures gives what differs from the elements els of the step (its id) whose output is in the folder in: a use that
-// no element allows, and a code file that belongs to no element. files are the code files, uses the uses of the code.
-func Departures(step, in string, els []Element, files []string, uses []Use) []checks.Finding {
-	found := func(p, cause, remedy string) checks.Finding {
-		return checks.Finding{Rule: GreenRule, Path: p, Severity: "error", Cause: cause, Remedy: remedy + in + " and run se " + step}
-	}
-	var out []checks.Finding
-	said := map[Use]bool{}
-	uses = slices.Clone(uses)
-	slices.SortFunc(uses, func(a, b Use) int { return cmp.Or(cmp.Compare(a.From, b.From), cmp.Compare(a.To, b.To)) })
-	for _, u := range uses {
-		from, to := ofFolder(els, files, u.From), ofFolder(els, files, u.To)
-		if from == nil || to == nil || from.ID == to.ID || slices.Contains(from.Uses, to.ID) || said[u] {
-			continue
-		}
-		said[u] = true
-		out = append(out, found(u.From, fmt.Sprintf("forbidden dependency: %s imports %s (%s may not use %s)", u.From, u.To, from.ID, to.ID),
-			"change the code, or change "+from.ID+" in "))
-	}
-	lost := lostFiles(els, files)
-	for _, p := range lost {
-		out = append(out, found(p, p+" belongs to no element of "+step, "move it, or name it in the Files of an element in "))
-	}
-	for _, e := range els {
-		if len(lost) > 0 && len(e.Paths) == 0 {
-			out = append(out, found(in, e.ID+" names no code that is there", "correct the Files of "+e.ID+" in "))
-		}
-	}
-	slices.SortStableFunc(out, func(a, b checks.Finding) int { return cmp.Compare(a.Path, b.Path) })
-	return out
-}
-
-// holds gives the length of the path of the element that holds the file or folder p, the longest one; -1 for none.
-func (e Element) holds(p string) int {
-	n := -1
-	for _, o := range e.Paths {
-		switch {
-		case o == ".":
-			n = max(n, 0)
-		case p == o || strings.HasPrefix(p, o+"/"):
-			n = max(n, len(o))
-		}
-	}
-	return n
-}
-
-// ofPath gives the element with the longest path that holds p; nil for none.
-func ofPath(els []Element, p string) *Element {
-	var best *Element
-	n := -1
-	for i, e := range els {
-		if l := e.holds(p); l > n {
-			best, n = &els[i], l
-		}
-	}
-	return best
-}
-
-// ofFolder gives the element of the Go package in the folder dir: the one that all its files belong to, else the one that
-// holds the folder.
-func ofFolder(els []Element, files []string, dir string) *Element {
-	var of *Element
-	for _, f := range files {
-		if path.Dir(f) != dir || path.Ext(f) != ".go" {
-			continue
-		}
-		e := ofPath(els, f)
-		if e == nil || of != nil && of != e {
-			return ofPath(els, dir)
-		}
-		of = e
-	}
-	return cmp.Or(of, ofPath(els, dir))
-}
-
-// lostFiles gives the files that no element holds, in order. A folder with two or more code files, all of them such ones,
-// stands for them, with a "/" at its end.
-func lostFiles(els []Element, files []string) []string {
-	all, none := map[string]int{}, map[string]int{} // per folder: its code files, and those of no element
-	var lost []string
-	for _, f := range files {
-		no := ofPath(els, f) == nil
-		if no {
-			lost = append(lost, f)
-		}
-		for d := path.Dir(f); d != "."; d = path.Dir(d) {
-			all[d]++
-			if no {
-				none[d]++
-			}
-		}
-	}
-	for i, f := range lost {
-		for d := path.Dir(f); d != "." && none[d] == all[d]; d = path.Dir(d) {
-			if all[d] > 1 {
-				lost[i] = d + "/"
-			}
-		}
-	}
-	slices.Sort(lost)
-	return slices.Compact(lost)
-}
 
 // GreenPoint compares the code of the project with its elements when the push with the changed files is a green point:
 // the test of an integration test passes on it. run is what the tests of the push gave, and own says that the test command of the project
 // passed. It gives nothing for a project that lists no elements, or for a push that is no green point.
-func GreenPoint(x sio.IO, run Outcome, changed []string, own bool) (found []checks.Finding, notes []cli.Note, err error) {
+func GreenPoint(x sio.IO, run Outcome, changed []string, own bool) (found []api.Finding, notes []cli.Note, err error) {
 	steps, err := state.Model(x.Files, x.VCS)
 	if err != nil {
 		return nil, nil, err
@@ -176,18 +60,18 @@ func GreenPoint(x sio.IO, run Outcome, changed []string, own bool) (found []chec
 	if err != nil {
 		return nil, nil, err
 	}
-	var els []Element
+	var els []elements.Element
 	for _, i := range list {
-		els = append(els, Element{ID: i.ID, Paths: paths(i.Labels["Files"], tree), Uses: usesOf(i.Labels["Uses"], arch.Items.Prefix)})
+		els = append(els, elements.Element{ID: i.ID, Paths: paths(i.Labels["Files"], tree), Uses: usesOf(i.Labels["Uses"], arch.Items.Prefix)})
 	}
 	files := slices.DeleteFunc(slices.Clone(tree), func(p string) bool {
-		return !isCode(p) || checks.IsTest(p) || besides(steps, p) || ofPath(els, p) == nil && generated(x, p)
+		return !isCode(p) || checks.IsTest(p) || besides(steps, p) || elements.Of(els, p) == nil && generated(x, p)
 	})
 	uses, err := goUses(x, run.listed, files)
 	if err != nil {
 		return nil, nil, err
 	}
-	found = Departures(at.ID, arch.In, els, files, uses)
+	found = elements.Departures(at.ID, arch.In, els, files, uses)
 	for i := range found {
 		found[i].Cause += ", at green point " + words.Brief(points)
 	}
@@ -265,8 +149,7 @@ func testID(v string) string {
 
 // there says whether the file of the test id is there, also when it does not read.
 func there(x sio.IO, id string) bool {
-	file, _, _ := strings.Cut(id, "::")
-	_, err := x.Files.Read(file)
+	_, err := x.Files.Read(fileOf(id))
 	return !errors.Is(err, sio.ErrNotFound)
 }
 
@@ -319,7 +202,7 @@ func generated(x sio.IO, p string) bool {
 
 // goUses gives which folder of Go code imports which, over all modules of the project. listed is what the tests of the
 // push learned from go list; with none, it asks go.
-func goUses(x sio.IO, listed []listing, files []string) ([]Use, error) {
+func goUses(x sio.IO, listed []listing, files []string) ([]elements.Use, error) {
 	if !slices.ContainsFunc(files, func(p string) bool { return language(p) == "go" }) {
 		return nil, nil
 	}
@@ -329,11 +212,11 @@ func goUses(x sio.IO, listed []listing, files []string) ([]Use, error) {
 			return nil, err
 		}
 		for _, m := range mods {
-			plain, _, dirs, err := goPackages(x, m)
+			l, err := goPackages(x, m)
 			if err != nil {
 				return nil, err
 			}
-			listed = append(listed, listing{plain: plain, dirs: dirs})
+			listed = append(listed, l)
 		}
 	}
 	dirs := map[string]string{}
@@ -346,12 +229,12 @@ func goUses(x sio.IO, listed []listing, files []string) ([]Use, error) {
 	for _, f := range files {
 		code[path.Dir(f)] = true
 	}
-	var out []Use
+	var out []elements.Use
 	for _, l := range listed {
 		for ip, p := range l.plain {
 			for _, to := range p.Imports {
 				if d, ok := dirs[to]; ok && code[dirs[ip]] && code[d] {
-					out = append(out, Use{dirs[ip], d})
+					out = append(out, elements.Use{From: dirs[ip], To: d})
 				}
 			}
 		}

@@ -116,8 +116,8 @@ func (b *breaker) function(fn *ast.FuncDecl) {
 	in := b.offset(fn.Body.Lbrace) + 1
 	if types, ok := b.results(fn); ok && !givesNothing(fn.Body) {
 		back := "return"
-		for i, t := range types {
-			back += sep(i) + "*new(" + t + ")"
+		if len(types) > 0 {
+			back += " *new(" + strings.Join(types, "), *new(") + ")"
 		}
 		if on, ok := b.add(fn.Pos(), "nothing", "gives nothing at once"); ok {
 			b.edits = append(b.edits, edit{in, " if " + on + " { " + back + " };"})
@@ -260,26 +260,16 @@ func (b *breaker) results(fn *ast.FuncDecl) ([]string, bool) {
 
 // funcName gives "Name", or "Type.Name" of a method.
 func funcName(fn *ast.FuncDecl) string {
-	if fn.Recv == nil || len(fn.Recv.List) == 0 {
-		return fn.Name.Name
+	name := ""
+	if fn.Recv != nil && len(fn.Recv.List) > 0 {
+		ast.Inspect(fn.Recv.List[0].Type, func(n ast.Node) bool { // the first word: a type parameter stands behind it
+			if t, ok := n.(*ast.Ident); ok && name == "" {
+				name = t.Name + "."
+			}
+			return true
+		})
 	}
-	t := fn.Recv.List[0].Type
-	for {
-		switch x := t.(type) {
-		case *ast.StarExpr:
-			t = x.X
-			continue
-		case *ast.IndexExpr:
-			t = x.X
-			continue
-		case *ast.IndexListExpr:
-			t = x.X
-			continue
-		case *ast.Ident:
-			return x.Name + "." + fn.Name.Name
-		}
-		return fn.Name.Name
-	}
+	return name + fn.Name.Name
 }
 
 // givesNothing says whether the body does nothing but give the zero value of each result: a break of it is no fault.
@@ -622,11 +612,3 @@ func Touched(p string, before, now []byte) map[string]bool {
 // SwitchFile and DriverFile are the names of the two files a run adds to a package; no file has them on disk.
 func SwitchFile(dir string) string { return path.Join(dir, "se_breaks_switch.go") }
 func DriverFile(dir string) string { return path.Join(dir, "se_breaks_test.go") }
-
-// sep gives what stands before the i-th value of a return.
-func sep(i int) string {
-	if i == 0 {
-		return " "
-	}
-	return ", "
-}

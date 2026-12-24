@@ -168,17 +168,6 @@ func Told(run testsel.Outcome) cli.Answer {
 	return a
 }
 
-// Test is se test.
-func (Tests) Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
-	return testsel.Test(x, args, progress)
-}
-
-// Code is the hash of the files that a test can depend on.
-func (Tests) Code(x sio.IO) (string, error) { return testsel.Code(x) }
-
-// AllPass closes the findings that wait for a pass, for the test command of the project passed on the code with the hash code.
-func (Tests) AllPass(x sio.IO, code string) (*cli.Note, error) { return testsel.AllPass(x, code) }
-
 // Edits gives what the tests say to an edit: at once, and for a daemon, which can tell what comes later. Both use again what the edits
 // before them read.
 func (Tests) Edits() (after func(x sio.IO, chat, p string) ([]api.Finding, string), soon func(x sio.IO, p string, late func([]api.Finding, string)) ([]api.Finding, string)) {
@@ -191,10 +180,14 @@ func Calls() sio.Calls {
 	return sio.Calls{"E7.results_for": testsel.ResultsCall, "E7.io_stale": testsel.IOStaleCall, "E7.holds": testsel.HoldsCall, "E7.os_suite": testsel.OSSuiteCall}
 }
 
-// ByHand gives why the test command match passes by hand in the project of x now, or "".
-func (Tests) ByHand(x sio.IO, match string) string { return byhand.Why(x, match) }
+// What the command line and the sentinel ask beside that, as their interfaces say it.
 
-// Instead gives the line of se test that does what the test command words does in the folder dir, or "".
+func (Tests) Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
+	return testsel.Test(x, args, progress)
+}
+func (Tests) Code(x sio.IO) (string, error)                    { return testsel.Code(x) }
+func (Tests) AllPass(x sio.IO, code string) (*cli.Note, error) { return testsel.AllPass(x, code) }
+func (Tests) ByHand(x sio.IO, match string) string             { return byhand.Why(x, match) }
 func (Tests) Instead(x sio.IO, dir string, words []string) string {
 	return byhand.Instead(x, dir, words)
 }

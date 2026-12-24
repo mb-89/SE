@@ -3,6 +3,7 @@ package testsel
 import (
 	"bytes"
 	"errors"
+	"maps"
 	"slices"
 
 	"se/internal/checks"
@@ -41,29 +42,24 @@ func (o Outcome) ranNothing(x sio.IO, ask Ask, changed []string) string {
 		return "NO TEST RAN: each test skipped itself; "
 	case len(changed) == 0 && ask.All && !ask.Every:
 		return "NO TEST RAN: no file changed since HEAD, and se test takes what a change touches; se test --all runs every test; "
-	case ask.All && !ask.Every && !slices.Contains(o.reasons(), ReasonSuiteOnly):
+	case ask.All && !ask.Every && !o.left(ReasonSuiteOnly):
 		return "NO TEST RAN: the change touches no test; "
 	}
 	return "NO TEST RAN: "
 }
 
-// reasons gives the reasons of the tests left out.
-func (o Outcome) reasons() []string {
-	var out []string
-	for _, r := range o.Left {
-		out = append(out, r)
-	}
-	return out
-}
-
 // stillPassed gives the end of the first line of a run with nothing to run, because each test it would run passed before
 // on the same inputs; "" for every other run.
 func (o Outcome) stillPassed() string {
-	rs := o.reasons()
-	if o.Selected > 0 || !slices.Contains(rs, ReasonPassed) && !slices.Contains(rs, ReasonContract) {
+	if o.Selected > 0 || !o.left(ReasonPassed) && !o.left(ReasonContract) {
 		return ""
 	}
 	return ": each passed before on the same inputs"
+}
+
+// left says whether a test did not run for the reason.
+func (o Outcome) left(reason string) bool {
+	return slices.Contains(slices.Collect(maps.Values(o.Left)), reason)
 }
 
 // any says whether the project has a test: one the run met, or a test file.
@@ -79,10 +75,7 @@ func (o Outcome) files(x sio.IO, changed []string, lang string) bool {
 
 // exit gives the exit code of a run with no failed test, with tests.exit on.
 func (o Outcome) exit(x sio.IO, ask Ask, changed []string) int {
-	switch {
-	case len(o.failed) > 0 || o.ranNothing(x, ask, changed) != "":
-		return exitNotRun
-	case slices.ContainsFunc(o.none, func(l string) bool { return o.files(x, changed, l) }):
+	if len(o.failed) > 0 || o.ranNothing(x, ask, changed) != "" || slices.ContainsFunc(o.none, func(l string) bool { return o.files(x, changed, l) }) {
 		return exitNotRun
 	}
 	return 0

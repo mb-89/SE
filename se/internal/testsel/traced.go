@@ -1,7 +1,6 @@
 package testsel
 
 import (
-	"cmp"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -13,6 +12,7 @@ import (
 	"se/internal/checks"
 	sio "se/internal/io"
 	"se/internal/state"
+	"se/internal/testsel/goreport"
 	"se/internal/testsel/words"
 )
 
@@ -107,7 +107,7 @@ func HoldsCall(x sio.IO, args json.RawMessage) (any, error) {
 			if _, ok := out[t.ID]; !ok {
 				out[t.ID] = t.Result
 				for id, res := range t.Cases {
-					cases[id] = worse(cases[id], res)
+					cases[id] = goreport.Worse(cases[id], res)
 				}
 			}
 		}
@@ -124,16 +124,14 @@ func HoldsCall(x sio.IO, args json.RawMessage) (any, error) {
 	var open []string // the Go tests whose pass can hold for their inputs
 	wants := map[string]bool{}
 	for _, id := range a.Tests {
-		file, _, _ := strings.Cut(id, "::")
 		wants[id] = checks.CaseOf(id) != "" && (cases[id] == "" || cases[id] == "skip")
-		if out[id] == "" && language(file) == "go" {
+		if out[id] == "" && language(fileOf(id)) == "go" {
 			open = append(open, id)
 		}
 	}
 	for _, r := range kept {
 		for _, t := range r.Tests {
-			file, _, _ := strings.Cut(t.ID, "::")
-			if out[t.ID] == "" && language(file) == "go" && !slices.Contains(open, t.ID) && slices.ContainsFunc(slices.Collect(maps.Keys(t.Cases)), func(id string) bool { return wants[id] }) {
+			if out[t.ID] == "" && language(fileOf(t.ID)) == "go" && !slices.Contains(open, t.ID) && slices.ContainsFunc(slices.Collect(maps.Keys(t.Cases)), func(id string) bool { return wants[id] }) {
 				open = append(open, t.ID)
 			}
 		}
@@ -180,20 +178,10 @@ func keptCases(x sio.IO, kept []Results, t Result, cases map[string]string) erro
 	}
 	for id, sum := range now {
 		if res := kept[i].Tests[j].Cases[id]; res != "" && kept[i].Traced[id] == sum {
-			cases[id] = worse(cases[id], res)
+			cases[id] = goreport.Worse(cases[id], res)
 		}
 	}
 	return nil
-}
-
-// worse gives the result of a case that two runs gave a result: a fail wins, and a skip says nothing beside a pass.
-func worse(a, b string) string {
-	for _, r := range []string{"fail", "pass"} {
-		if a == r || b == r {
-			return r
-		}
-	}
-	return cmp.Or(a, b)
 }
 
 // Code is the hash of the files a test can depend on: every file of the tree but the pages, which hold no code, and
@@ -225,7 +213,7 @@ func held(x sio.IO, now []Result) []string {
 	known := map[string]bool{}
 	for _, r := range runs(x.Files) {
 		for _, t := range r.Tests {
-			file, _, _ := strings.Cut(t.ID, "::")
+			file := fileOf(t.ID)
 			if known[t.ID] || language(file) != "python" {
 				continue
 			}

@@ -177,7 +177,7 @@ func (o Outcome) suiteLeft() string {
 	if n == 0 {
 		return ""
 	}
-	return fmt.Sprintf("%d suite-only %s left for the release suite", n, plural(n, "test"))
+	return fmt.Sprintf("%d suite-only %s left for the release suite", n, words.Plural(n, "test"))
 }
 
 // Quiet gives the notes of the run without those of the languages that did not run: the test command stands for them.

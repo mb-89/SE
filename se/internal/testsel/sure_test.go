@@ -233,7 +233,7 @@ func TestEachPartOfTheKeyOfAKeptList(t *testing.T) {
 		starts := listsOf(&x, nil)
 		for range 2 { // each is a new start of SE
 			k := new(Kept)
-			if _, _, _, err := k.packages(x, ".", nil); err != nil {
+			if _, err := k.packages(x, ".", nil); err != nil {
 				t.Fatal(err)
 			}
 			k.saving.Wait()

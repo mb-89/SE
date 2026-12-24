@@ -69,7 +69,7 @@ type listing struct {
 
 // packages is goPackages for the hook after the edit of the files edited: it starts go only when the listing that k
 // keeps does not hold.
-func (k *Kept) packages(x sio.IO, m string, edited []string) (plain, mains map[string]goPackage, dirs map[string]string, err error) {
+func (k *Kept) packages(x sio.IO, m string, edited []string) (listing, error) {
 	defer k.turn.Take(x.Clock, ListTurn)()
 	k.mu.Lock()
 	l, ok := k.by[m]
@@ -87,11 +87,11 @@ func (k *Kept) packages(x sio.IO, m string, edited []string) (plain, mains map[s
 	}
 	if !ok {
 		head, no := x.VCS.Tip("HEAD")
-		if l.plain, l.mains, l.dirs, err = goPackages(x, m); err != nil {
+		if l, err = goPackages(x, m); err != nil {
 			k.mu.Lock()
 			delete(k.by, m)
 			k.mu.Unlock()
-			return nil, nil, nil, err
+			return l, err
 		}
 		if no == nil {
 			k.saving.Add(1)
@@ -108,7 +108,7 @@ func (k *Kept) packages(x sio.IO, m string, edited []string) (plain, mains map[s
 		k.by = map[string]listing{}
 	}
 	k.by[m] = l
-	return l.plain, l.mains, l.dirs, nil
+	return l, nil
 }
 
 // since asks the index of the workspace what changed after mark.
