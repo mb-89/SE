@@ -35,6 +35,7 @@ import (
 	"se/internal/resolve/spelling"
 	"se/internal/settings"
 	"se/internal/state"
+	"se/internal/state/githook"
 	"se/internal/state/session"
 	"se/internal/testsel"
 	side "se/internal/tools"
@@ -49,7 +50,9 @@ func commands() map[string]command {
 		"bench": func(x sio.IO, args []string, _ cli.Term) cli.Answer {
 			return learn.Bench(x, args, foreign(x), benchUses(), liveAsk(x))
 		},
-		"pre-push": func(x sio.IO, args []string, t cli.Term) cli.Answer { return land.PrePush(x, schema(), args, t.In) },
+		"pre-push": func(x sio.IO, args []string, t cli.Term) cli.Answer {
+			return land.PrePush(x, schema(), args, t.In, githook.StartHooks)
+		},
 		"update":   func(x sio.IO, args []string, t cli.Term) cli.Answer { return install.Update(x, args, t.Err) },
 		"trace":    func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Trace(x, args) },
 		"fits":     func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Fits(x, args) },

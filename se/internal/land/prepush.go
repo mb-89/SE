@@ -14,7 +14,6 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/state"
-	"se/internal/state/githook"
 	"se/internal/state/session"
 )
 
@@ -30,10 +29,14 @@ const PrePushUsage = "se pre-push [<remote>] [--refs -], or se pre-push --on"
 // refsLimit is the size of the lines of Git that are read.
 const refsLimit = 1 << 20
 
+// MakeHooks makes SE's hooks of Git in the clone, with release as its release branch. It says what moved, and what nobody judges where a hook
+// is missing (githook.StartHooks, which the caller hands in: a change of the hooks then reaches no other part of the push).
+type MakeHooks func(x sio.IO, release string) (moved, missing string)
+
 // PrePush is `se pre-push`. With --refs - the lines of Git's hook come on in: "<local ref> <commit> <remote ref> <commit>"
 // each. Without it the commit that is checked out is judged against the default branch of the remote. --on switches the
-// hook on in this clone. Only a refusal stops a push: a verdict that SE cannot give is a warning.
-func PrePush(x sio.IO, schema state.Schema, args []string, in io.Reader) cli.Answer {
+// hook on in this clone, with hooks. Only a refusal stops a push: a verdict that SE cannot give is a warning.
+func PrePush(x sio.IO, schema state.Schema, args []string, in io.Reader, hooks MakeHooks) cli.Answer {
 	remote, refs, on := "", false, false
 	for i := 0; i < len(args); i++ {
 		switch a := args[i]; {
@@ -51,7 +54,7 @@ func PrePush(x sio.IO, schema state.Schema, args []string, in io.Reader) cli.Ans
 		return cli.Result("")
 	}
 	if on {
-		return hookOn(x, releaseBranch(x, schema))
+		return hookOn(x, releaseBranch(x, schema), hooks)
 	}
 	a := asOne(x, schema, cmp.Or(remote, "origin"), refs, in)
 	if err := state.Read(x, schema, "").Unread(); err != nil && a.Kind == cli.Done { // which branch is the release branch, and what is an error
@@ -290,8 +293,8 @@ func Machinery(x sio.IO) error {
 }
 
 // hookOn switches the check on in this clone. A clone with hooks of its own stays as it is.
-func hookOn(x sio.IO, release string) cli.Answer {
-	moved, missing := githook.StartHooks(x, release)
+func hookOn(x sio.IO, release string, hooks MakeHooks) cli.Answer {
+	moved, missing := hooks(x, release)
 	if missing != "" {
 		return cli.Refuse(errid.LandHookOther, missing, `call SE from the hook pre-push there: se pre-push "$1" --refs -; exit code 2 stops the push`)
 	}

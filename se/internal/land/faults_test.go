@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"os"
+	"se/internal/state/githook"
 	"slices"
 	"strings"
 	"testing"
@@ -214,7 +215,7 @@ func TestAPushByHandSaysWhatWasNotChecked(t *testing.T) {
 					t.Errorf("%s, to %s: %s fails, and the push goes without a word", name, branch, d.Last)
 				}
 				if branch == "main" {
-					if a := PrePush(d.Wrap(x), schema(), nil, nil); a.Kind == cli.Done && len(a.Warnings) == 0 {
+					if a := PrePush(d.Wrap(x), schema(), nil, nil, githook.StartHooks); a.Kind == cli.Done && len(a.Warnings) == 0 {
 						t.Errorf("%s, asked by a person: %s fails, and the push may go", name, d.Last)
 					}
 				}

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"se/internal/api"
+	"se/internal/state/githook"
 	"strings"
 	"testing"
 
@@ -171,7 +172,7 @@ func TestAPushByHandIsJudgedByItsCommit(t *testing.T) {
 		t.Errorf("the remote has it: %+v", a)
 	}
 	elsewhere := func() cli.Answer {
-		return PrePush(x, schema(), []string{"/r/elsewhere.git", "--refs", "-"}, strings.NewReader(line(none)))
+		return PrePush(x, schema(), []string{"/r/elsewhere.git", "--refs", "-"}, strings.NewReader(line(none)), githook.StartHooks)
 	}
 	if a := elsewhere(); a.Kind != cli.Refusal || !strings.Contains(fmt.Sprintf("%+v", a), "the push adds a handover (handover.md in the commit ") || strings.Contains(fmt.Sprintf("%+v", a), "a join") {
 		t.Errorf("no remote has it, so it is new at any place: %+v", a)
