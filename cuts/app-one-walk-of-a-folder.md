@@ -12,4 +12,4 @@ The launcher now takes that walk and `owns.TreeHash`, which hashes the same byte
   A folder that is not there has no files, as before.
 - **How it comes back:** `source` in `se/internal/tools/launch.go` and `below` in `se/internal/install/harness.go`, at 8fad1a13.
 
-The walk stands in `se/internal/io/files/owns` and not in the setup, for the setup and the launcher are of two modules. So 25 of the lines that left the two folders stand there.
+The walk stands in `se/internal/io/files/owns` and not in the setup, for the setup and the launcher are of two modules. So 27 of the lines that left the two folders stand there.
