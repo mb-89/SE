@@ -2,6 +2,7 @@ package testsel
 
 import (
 	"bytes"
+	"errors"
 	"go/parser"
 	"go/token"
 	"path"
@@ -137,6 +138,9 @@ func (l listing) holds(x sio.IO, changed []string) bool {
 			return false
 		}
 		_, err := x.Files.Read(c)
+		if err != nil && !errors.Is(err, sio.ErrNotFound) { // nobody knows what it says
+			return false
+		}
 		ip, known := of[c]
 		switch {
 		case (err == nil) != known:

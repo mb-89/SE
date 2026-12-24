@@ -68,22 +68,25 @@ func inModule(dir string, args []string) []string {
 
 // goModules gives the folders of the Go modules of the repository: each folder with a go.mod, committed or changed,
 // but under vendor/ or testdata/ (Go reads no module there). None: the root, where go names the missing go.mod.
-func goModules(x sio.IO, changed []string) []string {
-	files, _ := x.VCS.Files("HEAD")
+func goModules(x sio.IO, changed []string) ([]string, error) {
+	files, err := x.VCS.Files("HEAD")
+	if err != nil {
+		return nil, err
+	}
 	var dirs []string
 	for _, p := range slices.Concat(files, changed) {
 		if path.Base(p) != "go.mod" || slices.ContainsFunc(strings.Split(p, "/"), func(e string) bool { return e == "vendor" || e == "testdata" }) {
 			continue
 		}
-		if _, err := x.Files.Read(p); err == nil {
+		if _, err := x.Files.Read(p); !errors.Is(err, sio.ErrNotFound) { // go says why it cannot read one
 			dirs = append(dirs, path.Dir(p))
 		}
 	}
 	slices.Sort(dirs)
 	if dirs = slices.Compact(dirs); len(dirs) == 0 {
-		return []string{"."}
+		return []string{"."}, nil
 	}
-	return dirs
+	return dirs, nil
 }
 
 // moduleFiles gives the paths of the files that rule the build of every package of the module in the folder m: its
@@ -110,22 +113,28 @@ func goTests(x sio.IO, s selection) (ran, error) {
 		x.Files = sio.Still(x.Files) // each package builds from hundreds of files, and most of them share these
 	}
 	if !s.dry {
-		s.loose, s.whole, s.tree, s.differ = treeHashes(x)
+		var err error
+		if s.loose, s.whole, s.tree, s.differ, err = treeHashes(x); err != nil {
+			return out, err
+		}
 		defer func() {
 			if !out.started {
 				return // no program ran since: the tree of before is that of now
 			}
 			after := x
 			after.Files = sio.Still(x.Files)
-			loose, whole, _, _ := treeHashes(after)
+			loose, whole, _, _, err := treeHashes(after)
 			for i, r := range out.tests {
-				if r.Rest != loose && r.Rest != whole {
+				if err != nil || r.Rest != loose && r.Rest != whole {
 					out.tests[i].Rest = ""
 				}
 			}
 		}()
 	}
-	mods := goModules(x, s.changed)
+	mods, err := goModules(x, s.changed)
+	if err != nil {
+		return out, err
+	}
 	lists := make([]func() (listing, error), len(mods))
 	if s.kept == nil { // go lists every module at the same time
 		atonce.Each(len(mods), func(i int) {
@@ -158,14 +167,14 @@ func goTests(x sio.IO, s selection) (ran, error) {
 
 // goReach says whether a changed file that is not Go's can touch Go tests: it lies in the folder of a Go module (an
 // embedded file, a testdata file, a C file; CK3.1 S3). The Go adapter then decides which tests it touches.
-func goReach(x sio.IO, changed []string) bool {
-	mods := goModules(x, changed)
+func goReach(x sio.IO, changed []string) (bool, error) {
+	mods, err := goModules(x, changed)
 	return slices.ContainsFunc(changed, func(c string) bool {
 		return slices.ContainsFunc(mods, func(m string) bool {
 			_, err := x.Files.Read(path.Join(m, "go.mod"))
-			return err == nil && (m == "." || strings.HasPrefix(c, m+"/"))
+			return !errors.Is(err, sio.ErrNotFound) && (m == "." || strings.HasPrefix(c, m+"/"))
 		})
-	})
+	}), err
 }
 
 // goTest is one test function (a Test, a Fuzz function, or an Example with an output): its package, name, file and line, and whether its file is suite-only (C6).
@@ -276,7 +285,11 @@ func goModuleTests(x sio.IO, s selection, m string, list func() (listing, error)
 	if err != nil && !errors.Is(err, sio.ErrNotFound) {
 		return ran{}, err
 	}
-	data, gone := testdata(x, s, dirs), goneFiles(x, s.changed, dirs)
+	data, err := testdata(x, s, dirs)
+	if err != nil {
+		return ran{}, err
+	}
+	gone := goneFiles(x, s.changed, dirs)
 	var contracts map[string]string
 	if !s.dry { // the hook after an edit opens no test of a user
 		contracts = contractsOf(x.Files, modules, s.changed)
@@ -763,9 +776,14 @@ func buildFiles(plain map[string]goPackage, dirs map[string]string, deps []strin
 // treeHashes gives two hashes of the files of the tree, committed at HEAD or changed: of the loose ones, which are not
 // Go's and which any test can read; and of all, for the tests that leave their folder (leavesFolder). Both hold the
 // settings of go; and the paths in them, and those that differ from HEAD. SE's own files in .se/ are not the project's. A file that cannot be read counts as its error.
-func treeHashes(x sio.IO) (loose, whole string, tree map[string]bool, differ []string) {
-	committed, _ := x.VCS.Files("HEAD")
-	differ, _ = x.VCS.Changed("HEAD")
+func treeHashes(x sio.IO) (loose, whole string, tree map[string]bool, differ []string, err error) {
+	committed, err := x.VCS.Files("HEAD")
+	if err == nil {
+		differ, err = x.VCS.Changed("HEAD")
+	}
+	if err != nil { // a hash of a part of the tree would let a pass hold for another tree
+		return "", "", nil, nil, err
+	}
 	var a, b strings.Builder
 	tree = map[string]bool{}
 	for _, k := range slices.Sorted(maps.Keys(x.Env)) {
@@ -793,13 +811,16 @@ func treeHashes(x sio.IO) (loose, whole string, tree map[string]bool, differ []s
 		fmt.Fprintf(to, "%s\x00%s\x00", p, sum)
 	}
 	loose = hash([]byte(a.String()))
-	return loose, hash([]byte(loose + b.String())), tree, differ
+	return loose, hash([]byte(loose + b.String())), tree, differ, nil
 }
 
 // testdata gives per package the files of its testdata folder: committed at HEAD, changed, or in the folder though Git
 // ignores them.
-func testdata(x sio.IO, s selection, dirs map[string]string) map[string][]string {
-	committed, _ := x.VCS.Files("HEAD")
+func testdata(x sio.IO, s selection, dirs map[string]string) (map[string][]string, error) {
+	committed, err := x.VCS.Files("HEAD")
+	if err != nil {
+		return nil, err
+	}
 	out := map[string][]string{}
 	for _, f := range slices.Concat(committed, s.changed) {
 		for ip, dir := range dirs {
@@ -809,29 +830,36 @@ func testdata(x sio.IO, s selection, dirs map[string]string) map[string][]string
 		}
 	}
 	for ip, dir := range dirs {
-		if names, err := x.Files.List(dir); err == nil && !slices.Contains(names, "testdata") {
+		if in, err := x.Files.List(dir); err == nil && !slices.Contains(in, "testdata") {
 			continue
 		}
-		for _, f := range below(x.Files, path.Join(dir, "testdata"), maxDepth) {
+		names, err := below(x.Files, path.Join(dir, "testdata"), maxDepth)
+		if err != nil {
+			return nil, err
+		}
+		for _, f := range names {
 			if slices.Contains(out[ip], f) {
 				continue
 			}
-			if _, err := x.Files.Read(f); err == nil {
+			if _, err := x.Files.Read(f); !errors.Is(err, sio.ErrNotFound) { // the hash of the inputs says why one does not read
 				out[ip] = append(out[ip], f)
 			}
 		}
 	}
-	return out
+	return out, nil
 }
 
 // maxDepth is the number of folders below each other that below reads: a link to its own parent has no end.
 const maxDepth = 10
 
 // below gives the paths of the files in the folder dir and in its folders, down to depth; none for no such folder.
-func below(f sio.Files, dir string, depth int) []string {
+func below(f sio.Files, dir string, depth int) ([]string, error) {
 	names, err := f.List(dir)
-	if err != nil || depth == 0 {
-		return nil
+	if errors.Is(err, sio.ErrNotFound) || depth == 0 {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
 	}
 	var out []string
 	for _, n := range names {
@@ -839,10 +867,14 @@ func below(f sio.Files, dir string, depth int) []string {
 		if _, err := f.List(p); err != nil { // no folder
 			out = append(out, p)
 		} else {
-			out = append(out, below(f, p, depth-1)...)
+			more, err := below(f, p, depth-1)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, more...)
 		}
 	}
-	return out
+	return out, nil
 }
 
 // goReport is what `go test -json` says. The keys are "<import path>.<Test>" and "<import path>": result holds pass,

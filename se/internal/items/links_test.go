@@ -48,15 +48,12 @@ func TestLinksBothWays(t *testing.T) {
 		{"notes/lonely.md", nil, []Link{l("docs/b.md", "lonely", "notes/lonely.md")}},
 		{"docs/missing.md", nil, nil},
 	} {
-		from, to := x.Linked(c.path)
+		from, to := x.Links(c.path), x.Backlinks(c.path)
 		if !reflect.DeepEqual(norm(from), norm(c.from)) {
 			t.Errorf("links from %s:\n got %v\nwant %v", c.path, from, c.from)
 		}
 		if !reflect.DeepEqual(norm(to), norm(c.to)) {
 			t.Errorf("links to %s:\n got %v\nwant %v", c.path, to, c.to)
-		}
-		if b := x.Backlinks(c.path); !reflect.DeepEqual(norm(b), norm(c.to)) {
-			t.Errorf("Backlinks(%s) = %v, Linked gives %v", c.path, b, to)
 		}
 	}
 }
@@ -153,12 +150,11 @@ type query struct {
 func linkQueries(x *Index, hub int) []query {
 	return []query{
 		{"links from an item", func() bool {
-			from, _ := x.Linked("docs/R49999.md")
+			from := x.Links("docs/R49999.md")
 			return len(from) == 3 && from[0].To == "docs/R0.md"
 		}},
 		{"links to an item", func() bool {
-			_, to := x.Linked("docs/R4242.md")
-			return len(to) >= 2
+			return len(x.Backlinks("docs/R4242.md")) >= 2
 		}},
 		{"links to the item with 5,000 backlinks", func() bool {
 			return len(x.Backlinks("docs/R0.md")) >= hub

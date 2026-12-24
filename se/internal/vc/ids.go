@@ -21,6 +21,7 @@ import (
 
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/vcs"
 	"se/internal/keep"
 	"se/internal/msg"
 )
@@ -300,7 +301,7 @@ func known(w Workspace) (ids map[string]bool, git bool, err error) {
 	}
 	tips, err := w.VCS.Tips()
 	if err != nil {
-		if _, err := w.VCS.Untracked(); err != nil {
+		if _, no := w.VCS.Untracked(); vcs.None(no) {
 			return out, false, nil
 		}
 		return nil, true, refuse(errid.VcGit, "the branches cannot be read: "+firstLine(err), "an ID is unique in every local branch",

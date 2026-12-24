@@ -20,6 +20,7 @@ import (
 	"se/internal/resolve"
 	"se/internal/state"
 	"se/internal/testsel"
+	wstate "se/internal/work/state"
 )
 
 // Sentinel gives the sentinel (PS3.1) on port, the one guard of a tool call. at gives the I/O parts of the project of a
@@ -31,7 +32,7 @@ func Sentinel(port sio.HubPort, ms []*resolve.Manifest, at func(cwd string) (sio
 	if err != nil {
 		return nil, err
 	}
-	keys := state.Schema{release.BranchKey: "release", checks.LimitKey: 1024}
+	keys := state.Schema{release.BranchKey: "release"}
 	return e.In(func(a *msg.Action) (guard.Place, func()) {
 		x, done := at(a.Cwd)
 		type open struct{ untracked, changed []string }
@@ -39,7 +40,10 @@ func Sentinel(port sio.HubPort, ms []*resolve.Manifest, at func(cwd string) (sio
 			u, c, err := x.VCS.Uncommitted()
 			return open{u, c}, err
 		})
-		flow := sync.OnceValue(func() bool { return state.Flow(x.VCS) })
+		flow := sync.OnceValue(func() bool {
+			is, err := state.Flow(x.VCS)
+			return is || err != nil && wstate.HasFlow(x.Files) // where Git does not say it, the folder does
+		})
 		return guard.Place{IO: x,
 			Release: func() string {
 				v, _ := state.Read(x, keys, a.Session).Get(release.BranchKey)
@@ -61,8 +65,18 @@ func Sentinel(port sio.HubPort, ms []*resolve.Manifest, at func(cwd string) (sio
 					cause, _ := checks.RetroRefusal(ps)
 					out = append(out, line.Entry{Rule: checks.GuardRetro, Cause: cause})
 				}
-				if cause, remedy := checks.Big(x, o.untracked, o.changed, rd, limit(state.Read(x, keys, a.Session))); cause != "" {
-					out = append(out, line.Entry{Rule: checks.GuardBig, Cause: cause, Remedy: remedy})
+				takes := slices.DeleteFunc(slices.Clone(o.untracked), func(p string) bool { return !line.Takes(rd.Adds, p) })
+				named := slices.DeleteFunc(slices.Clone(rd.Forced), func(p string) bool { // git add -f takes a file that Git ignores
+					return slices.Contains(o.untracked, p) || slices.Contains(o.changed, p)
+				})
+				allowed := checks.AllowedIn(x, a.Session)
+				allowed.Quick = true
+				big, many := checks.Big(x, slices.Concat(takes, o.changed, named), "HEAD", allowed)
+				if big.Cause != "" {
+					out = append(out, line.Entry{Rule: checks.GuardBig, Cause: big.Cause, Remedy: big.Remedy})
+				}
+				if many.Cause != "" {
+					out = append(out, line.Entry{Rule: checks.GuardMany, Cause: many.Cause, Remedy: many.Remedy})
 				}
 				return out
 			},
@@ -82,13 +96,6 @@ func Sentinel(port sio.HubPort, ms []*resolve.Manifest, at func(cwd string) (sio
 				return err == nil && state.CardBranch(branch) && flow()
 			}}, done
 	}), nil
-}
-
-// limit gives the bytes from which a new file in a commit is large (checks.Big).
-func limit(ls state.Layers) int64 {
-	v, _ := ls.Get(checks.LimitKey)
-	kb, _ := v.Value.(int)
-	return int64(kb) << 10
 }
 
 // documents gives guard.Place.Document over the files of x, and over the disk for another project.

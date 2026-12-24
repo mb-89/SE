@@ -25,7 +25,10 @@ func preview(x sio.IO, ask Ask, changed []string) cli.Answer {
 		s.passed = passed(x.Files)
 	}
 	if !s.all {
-		s.walk = walked(x, "HEAD", changed)
+		var err error
+		if s.walk, err = walked(x, "HEAD", changed); err != nil {
+			return cli.Fail(errid.TestselFailed, "cannot select the tests ("+err.Error()+")", "se test")
+		}
 	}
 	r, err := goTests(x, s)
 	if err != nil {
@@ -36,7 +39,10 @@ func preview(x sio.IO, ask Ask, changed []string) cli.Answer {
 		ids[i] = t.ID
 	}
 	if ask.All { // a test with an open finding runs too, changed or not
-		open, _ := checks.Open(x)
+		open, err := checks.Open(x)
+		if err != nil {
+			return cli.Fail(errid.TestselFailed, "cannot read the open findings, whose tests run too ("+err.Error()+")", "se test --dry-run again")
+		}
 		for _, id := range openIDs(open.Findings) {
 			if file, _, _ := strings.Cut(id, "::"); language(file) == "go" && !slices.Contains(ids, id) {
 				ids = append(ids, id)

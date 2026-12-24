@@ -411,12 +411,12 @@ func TestTheOldSettingsCommandNamesTheNew(t *testing.T) {
 	x, tree := world(t, true)
 	before := tree.Snapshot()
 	for _, args := range [][]string{{"config"}, {"config", "set", "rule.chk-035.level", "off", "--project", "--reason", "r"}} {
-		if code, _, errs := run(x, "", args...); code != 2 || !strings.Contains(errs, "remedy: it is se cfg now: se cfg get '*'") {
+		if code, _, errs := run(x, "", args...); code != 2 || !strings.Contains(errs, "remedy: se cfg get '*'") {
 			t.Errorf("se %v: %d %q", args, code, errs)
 		}
 	}
 	open := func() sio.IO { return x }
-	if got, ok := PromptText(open, "s", "/se-config set learn.retro_every 7"); !ok || !strings.HasPrefix(got, "/se-config is se cfg now") || !strings.Contains(got, "/se:cfg") {
+	if got, ok := PromptText(open, "s", "/se-config set learn.retro_every 7"); !ok || !strings.HasPrefix(got, "/se-config is gone; ") || !strings.Contains(got, "/se:cfg") {
 		t.Errorf("in a chat: %q %v", got, ok)
 	}
 	if got, ok := PromptText(open, "s", "what does /se-config do?"); ok {

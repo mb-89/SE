@@ -136,10 +136,10 @@ func TestTheWholeListRunsToItsEnd(t *testing.T) {
 // A test that reads the code of other packages goes along with a change of that code, once the list names its file.
 func TestTheListBringsTheReadersOfTheCode(t *testing.T) {
 	x, _, _ := listWorld(t, "a/a.go", nil)
-	if got := walked(x, "HEAD", []string{"a/a.go"}); !got["b/b_test.go"] {
+	if got, err := walked(x, "HEAD", []string{"a/a.go"}); err != nil || !got["b/b_test.go"] {
 		t.Errorf("%v; want b/b_test.go", got)
 	}
-	if got := walked(x, "HEAD", []string{"docs/a.md"}); got["b/b_test.go"] {
+	if got, err := walked(x, "HEAD", []string{"docs/a.md"}); err != nil || got["b/b_test.go"] {
 		t.Errorf("%v; a page touches no code", got)
 	}
 	a := Test(x, []string{"--dry-run"}, nil)

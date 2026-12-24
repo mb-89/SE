@@ -6,7 +6,7 @@ commands:
   - name: new
     purpose: make a new SE project
     replaces: ["run git init, and write se.yaml by hand"]
-    help: Makes a Git repository with se.yaml and names the first step of the process. In an empty folder the project is made there, else in a new folder with its name. In a project of another SE it brings the documents and the settings to the SE that is here, after one yes, and writes the version into se.yaml. It needs no server; its answer says how to add one.
+    help: Makes a Git repository with se.yaml and names the first step of the process. In an empty folder the project is made there, else in a new folder with its name. It needs no server; its answer says how to add one.
     by-hand: {free: "the folder is no project of SE before, so no module is live there"}
     places:
       shell: makes the project here, or in a new folder
@@ -23,9 +23,6 @@ commands:
         help: what the repository holds, a project or a module of SE
         values: [project, module]
         default: project
-      - name: "yes"
-        type: bool
-        help: the person agreed to the changes that se new listed; without it, se new asks in a terminal, and lists them in a session
 parameters:
   - key: process.size
     project: true
@@ -37,7 +34,11 @@ parameters:
     help: the last chapter whose every step is done with the person - 0 is never, 7 is always; after it the agent asks only at a gate and at a real choice
   - key: process.file-limit-kb
     schema: "*1024 | (int & >=1)"
-    help: the size in KB from which SE warns about a new file in a commit, and about all generated and binary files that it adds together
+    help: the size in KB over which a commit may add no file; SE warns when all new generated and binary files of a commit are larger together
+  - key: process.large-files
+    schema: 'string | *""'
+    project: true
+    help: the files that Git may hold at any size, as paths, folders or patterns with *, with a comma between two; the tool of se-flow needs no entry
 sentinel:
   - name: git.force-push
     help: A force push is refused so that no worker loses another's work.
@@ -123,10 +124,15 @@ sentinel:
     expectation: a commit adds no handover file
     remedy: take it out of the commit (git rm --cached <file>); SE keeps its handover in .se/handover.md, which Git ignores
   - name: git.big-files
-    help: Git keeps each version of a file for good, so a compiled program or a large file makes every clone slow, also after it is gone. At block the commit stops.
-    level: warn
-    expectation: a commit adds no compiled program, no file over process.file-limit-kb, and not more than that in all of generated and binary files
+    help: Git keeps each version of a file for good, so a compiled program, an archive or a large file makes every clone slow, also after it is gone. It stops a commit, and also a push with se push. At warn both go on.
+    level: block
+    expectation: Git holds no compiled program, no archive and no file over process.file-limit-kb (DEC-U60)
     remedy: "take it out (git rm --cached <file>) and write its path into .gitignore, or keep it in a cache outside Git"
+  - name: git.many-binaries
+    help: Many small generated or binary files, such as recordings, make every clone slow as one large file does.
+    level: warn
+    expectation: a commit adds not more than process.file-limit-kb in all of generated and binary files
+    remedy: "take them out (git rm --cached <file>) and write their path into .gitignore, or keep them in a cache outside Git"
   - name: git.record
     help: "SE writes its records into a commit as lines such as SE-Step and SE-Fits, and reads them as its own word or as the yes of the person. Written by hand they say what nobody did."
     expectation: only SE writes its records into a commit
@@ -199,6 +205,7 @@ errors:
     description: The files of the process model load, so that SE knows the steps. The finding names the file, the line and what is wrong.
     remedy: correct the file at the line that the finding names
     level: error
+    expects: the files of the process model load
   - id: prc-003
     name: process.param
     description: A step gets only the parameters that it declares.
@@ -342,10 +349,6 @@ help:
     kind: term
     text: At a gate, you review the outputs of the steps before it and bless them, or send them back with a note.
     see: [cockpit]
-  - topic: delta review
-    kind: term
-    text: A delta review is a second look at a gate that you passed before, when a late change crosses it. You see what changed, and not the whole chapter again. A change that touches no requirement, interface, budget or decision gets only the checks of the tools.
-    see: [change]
   - topic: reserved act
     kind: term
     text: A reserved act is one that only you do. Examples are a project setting, a bless, the backlog, a release or the close of an issue. An agent that tries one is refused, and the refusal names the place where you do it.

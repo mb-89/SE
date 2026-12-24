@@ -570,6 +570,9 @@ func (f *Fake) Files(ref string) ([]string, error) {
 	below = path.Clean(below)
 	part = part && below != "."
 	id, err := f.resolve(at)
+	if err != nil && part && f.repo { // as git does, for a commit or a folder that is not there
+		return nil, fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -666,6 +669,9 @@ func (f *Fake) Tip(ref string) (string, error) {
 func (f *Fake) Uncommitted() (untracked, changed []string, err error) {
 	if untracked, err = f.Untracked(); err != nil {
 		return nil, nil, err
+	}
+	if _, no := f.Tip("HEAD"); no != nil { // no commit yet
+		return untracked, nil, nil
 	}
 	changed, err = f.Changed("HEAD")
 	return untracked, slices.DeleteFunc(changed, func(p string) bool { return slices.Contains(untracked, p) }), err

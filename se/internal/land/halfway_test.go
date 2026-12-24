@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"se/internal/api"
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/files"
@@ -520,15 +521,19 @@ func theTreeIsBack(t *testing.T, p string, said cli.Note, w *writer) {
 
 // What was put aside is nowhere any more, as after the folder was moved: the answer names the files.
 func TestPushNamesWhatDoesNotComeBack(t *testing.T) {
-	x, _, g := half(t)
-	if err := g.Unstash(); err != nil {
-		t.Fatal(err)
-	}
-	if err := x.Files.(*files.Fake).Seed("a.md", []byte("a\n")); err != nil {
-		t.Fatal(err)
-	}
-	a := Push(x, schema(), "")
-	if a.Kind != cli.Done || len(a.Warnings) == 0 || !strings.HasPrefix(a.Warnings[len(a.Warnings)-1].Cause, "a.md ") {
-		t.Errorf("%+v", a)
+	for _, stops := range []bool{false, true} { // a refusal prints no warning, so its own line says it
+		x, tree, g := half(t)
+		mustDo(t, g.Unstash(), tree.Seed("a.md", []byte("a\n")))
+		if stops {
+			given(t, x, api.Finding{Rule: "chk-039", Path: "x", Severity: "critical", Cause: "c", Remedy: "r"})
+		}
+		a := Push(x, schema(), "")
+		said := a.Note.Cause
+		if !stops && len(a.Warnings) > 0 {
+			said = "; " + a.Warnings[len(a.Warnings)-1].Cause
+		}
+		if (a.Kind == cli.Done) == stops || !strings.Contains(said, "; a.md had uncommitted changes that this folder does not show") {
+			t.Errorf("%+v", a)
+		}
 	}
 }

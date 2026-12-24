@@ -12,8 +12,9 @@ one case (`S2.u1.e2`: story 2, the usage of row 1, expect line 2). A row with a 
 each test of `ch6/i2/integration.yaml` gives one (`IT1`). `go run ./tests/cases/casegen/write` writes them;
 `go test ./tests/cases/casegen/` fails when a table is not current. A new case is pending: it runs the call
 `pending`, which no element registers. So it is red for the right reason ("not implemented") and, in normal mode,
-not built yet. The package that turns the line green writes its `setup`, `kind`, `run` and `want`, and keeps `id`,
-`source`, `text` and `serves`. The generator keeps a written case while its `text` is the same (under a new id if
+not built yet. The tables hold the written cases only: each run makes the pending ones from their lines. The package that
+turns the line green prints its case (`go run ./tests/cases/casegen/write S2.u1.e2`) and puts it into the table. It writes
+`setup`, `kind`, `run` and `want`, and keeps `id`, `source`, `text` and `serves`. The generator keeps a written case while its `text` is the same (under a new id if
 the line moved). A changed line puts it back to pending; a line that is gone removes it. A case that is not built yet
 is red once every package it needs is merged. `ch6/i2/plan.md` and the `needs:` of `ch6/i2/integration.yaml` name the
 packages. A merged package has its design record in

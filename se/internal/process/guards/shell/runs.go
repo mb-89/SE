@@ -5,6 +5,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	sio "se/internal/io"
 )
 
 // Run is one simple command that a shell line runs, wherever the line holds it: its words with the variables of the
@@ -363,21 +365,13 @@ func executed(args []string) (string, bool) {
 		}
 		var ws []string
 		for i++; i < len(args) && args[i] != ";" && args[i] != "+"; i++ {
-			ws = append(ws, Quote(args[i]))
+			ws = append(ws, sio.Quote(args[i]))
 		}
 		if len(ws) > 0 {
 			lines = append(lines, strings.Join(ws, " "))
 		}
 	}
 	return strings.Join(lines, "; "), len(lines) > 0
-}
-
-// Quote gives s as one shell word: as it is when it has only safe characters, else in single quotes.
-func Quote(s string) string {
-	if s != "" && strings.Trim(s, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_./{}") == "" {
-		return s
-	}
-	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 
 // Opening gives how many words at the start of args run nothing: the words of the shell's grammar before a command

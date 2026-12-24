@@ -2,9 +2,6 @@
 # will move it to its module. Every other command sends its request on the hub. requests_test.go reads this file.
 # The list only gets shorter: take a command off when it sends a request, and a package when no command calls it.
 
-# The number of commands.
-most: 22
-
 pending:
   - card: "MOD1.12 #2760" # the hook door
     commands: [hook]
@@ -16,7 +13,7 @@ pending:
     commands: ["step <id>"]
     packages: [mcp, release, state]
   - card: "MOD2 #2863" # the commands that read their words themselves
-    commands: [bench, change, check, findings, fits, mode, pre-push, raid, showcase, state, step, test, trace, update, version]
+    commands: [bench, check, findings, fits, mode, pre-push, showcase, state, step, test, trace, update, version]
     packages: [checks, install, land, learn, state, testsel]
   - card: "MOD2 #2863" # no command of its own: the settings of every module in one table, which se new reads
     commands: ["the table of the settings"]

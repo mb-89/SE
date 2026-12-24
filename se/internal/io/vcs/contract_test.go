@@ -853,6 +853,17 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			t.Fatalf("both are staged: %q %v", s, err)
 		}
 	})
+	t.Run("uncommitted before the first commit: each file, and no error", func(t *testing.T) {
+		r := make(t)
+		g, err := r.g.New("fresh")
+		if err != nil || g.Init("main") != nil {
+			t.Fatal(err)
+		}
+		r.write("fresh/a.md", "a\n")
+		if u, ch, err := g.Uncommitted(); err != nil || strings.Join(u, " ") != "a.md" || len(ch) != 0 {
+			t.Errorf("%v %v %v; want a.md alone", u, ch, err)
+		}
+	})
 	t.Run("untracked files; the local paths of C41 count as ignored with no .gitignore", func(t *testing.T) {
 		r := make(t)
 		r.write("a.md", "a\n")

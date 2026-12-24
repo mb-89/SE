@@ -13,22 +13,6 @@
     stdout_contains: ['rule.chk-001.level = warning (session, person)']
   status: ready
   note: 'SE answers the typed command itself, and names the value, the chat and who set it.'
-- id: S3.1.u1.e2
-  source: stories/story-03.1-change-how-se-behaves.md
-  text: 'session: /se:cfg set rule.chk-001.level warning # expect: the findings move from E to W in the status bar; the operation log has the change'
-  serves: [S3.1.r1]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: S3.1.u1.e2
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: S3.1.u1.e3
   source: stories/story-03.1-change-how-se-behaves.md
   text: 'session: /se:cfg set rule.*.level warning # expect: a warning that the key matches 12 settings and that a batch write needs `--batch`; nothing changes'
@@ -60,22 +44,6 @@
     stdout_contains: ['rule.chk-001.level = warning', 'rule.chk-002.level = warning']
   status: ready
   note: 'Each setting has its line.'
-- id: S3.1.u2.e1
-  source: stories/story-03.1-change-how-se-behaves.md
-  text: 'shell: se cfg set rule.chk-001.level warning --project --why "the old requirements have no examples yet" # expect: `se.yaml` holds the value with who, when and why'
-  serves: [S3.1.r2]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: S3.1.u2.e1
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: S3.1.u2.e2
   source: stories/story-03.1-change-how-se-behaves.md
   text: 'shell: se cfg set rule.chk-001.level warning # expect: refused: "the shell has no chat; give --project"'
@@ -91,22 +59,6 @@
     stdout_contains: ['the shell has no chat; give --project']
   status: ready
   note: 'The refusal has its cause and its remedy.'
-- id: S3.1.u2.e3
-  source: stories/story-03.1-change-how-se-behaves.md
-  text: 'session: /se:cfg set rule.chk-001.level warning --project # expect: refused: "a project setting is set in the shell or on the cockpit''s settings view"'
-  serves: [S3.1.r2]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: S3.1.u2.e3
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: S3.1.u3.e1
   source: stories/story-03.1-change-how-se-behaves.md
   text: 'session: /se:cfg get rule.chk-001.level # expect: "rule.chk-001.level = warning (chat, set by you, with the time)"'
@@ -167,67 +119,3 @@
     stdout_contains: ['only the person changes settings']
   status: ready
   note: 'The remedy names what the person types.'
-- id: S3.1.u4.e3
-  source: stories/story-03.1-change-how-se-behaves.md
-  text: 'shell: se cfg set guard.no-example off --project --why "the old requirements have no examples yet" # expect: the guard is off for the project; `se.yaml` and the log have who, when and why'
-  serves: [S3.1.r4]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: S3.1.u4.e3
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: S3.1.u5.e1
-  source: stories/story-03.1-change-how-se-behaves.md
-  text: 'shell: se/RUNME setup install cad # expect: installs the component cad, built if it needs a build, with one progress line'
-  serves: [S3.1.r5]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: S3.1.u5.e1
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: S3.1.u5.e2
-  source: stories/story-03.1-change-how-se-behaves.md
-  text: 'shell: se/RUNME setup list # expect: SE and each installed component with its version; cad is in it'
-  serves: [S3.1.r5]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: S3.1.u5.e2
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: S3.1.u5.e3
-  source: stories/story-03.1-change-how-se-behaves.md
-  text: 'shell: se cfg set component.release-notes off --project --why "we release no notes" # expect: the next session does not load release-notes'
-  serves: [S3.1.r5]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: S3.1.u5.e3
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'

@@ -4,7 +4,6 @@ import (
 	"reflect"
 	"testing"
 
-	"se/internal/cli"
 	"se/internal/state"
 )
 
@@ -32,21 +31,5 @@ func TestItems(t *testing.T) {
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got  %+v\nwant %+v", got, want)
-	}
-}
-
-// se change suspects reads the one trace: the table row, the code and the test are in it, and a chapter that the change does
-// not reach is named (F37.c, F37.f).
-func TestChangeReadsTheOneTrace(t *testing.T) {
-	x := ruleWorld(t, map[string]string{
-		"process/steps.cue": "package model\n\nuses: {\n\ts2: #Step & {name: \"Stories\", owns: [\"ch2/\"]}\n\ts3: #Step & {name: \"Needs\", inputs: [\"s2\"], owns: [\"ch3/\"]}\n" +
-			"\ts7: #Step & {name: \"Code\", inputs: [\"s3\"], owns: [\"src/\"]}\n\ts8: #Step & {name: \"Tests\", inputs: [\"s7\"], owns: [\"tests/\"]}\n}\n",
-		"ch2/S31.md":           "---\nid: S3.1\nkind: story\n---\n\nIt pumps.\n",
-		"ch3/F.md":             "# Requirements\n\n| ID | Text | Serves |\n|---|---|---|\n| F11 | It pumps. | S3.1 |\n",
-		"src/a.py":             "# serves: F11\n",
-		"docs/changes/CR-1.md": "---\nformat: change/1\nid: CR-1\nenters: s2\nchanges: [S3.1]\nstate: open\n---\n\nAn idea.\n",
-	})
-	if a := state.Change(x, []string{"suspects", "CR-1"}, Items); a.Kind != cli.Done || a.Result != "s3: F11 (rework); s7: src/a.py (check); not reached: s8" {
-		t.Errorf("%+v", a)
 	}
 }

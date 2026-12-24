@@ -10,7 +10,7 @@ import (
 )
 
 // reversed builds the reverse map of the links of the items at ps, which are sorted: for each item, the links that
-// reach it, sorted by the item they come from, then by target. A link to no item is in no list (Broken gives it).
+// reach it, sorted by the item they come from, then by target. A link to no item is in no list.
 func (x *Index) reversed(ps []string) map[string][]Link {
 	back := make(map[string][]Link, len(ps))
 	for _, p := range ps {
@@ -29,17 +29,4 @@ func (x *Index) reversed(ps []string) map[string][]Link {
 		})
 	}
 	return back
-}
-
-// Backlinks gives the links that reach the item at path: a copy, sorted by the item they come from, then by
-// target. A link stands once per place in the text, so two links from one item give two.
-func (x *Index) Backlinks(p string) []Link {
-	x.mu.RLock()
-	defer x.mu.RUnlock()
-	return slices.Clone(x.backlinks()[p])
-}
-
-// Linked gives the links from the item at path (Links) and the links to it (Backlinks).
-func (x *Index) Linked(p string) (from, to []Link) {
-	return x.Links(p), x.Backlinks(p)
 }

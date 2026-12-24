@@ -111,8 +111,10 @@ func TestRealAKeptGoListIsThatOfGo(t *testing.T) {
 	}
 	command := func(what string) { // as se test and se push ask, with what the step before kept
 		t.Helper()
-		s := selection{}
-		s.loose, s.whole, s.tree, s.differ = treeHashes(x)
+		s, err := selection{}, error(nil)
+		if s.loose, s.whole, s.tree, s.differ, err = treeHashes(x); err != nil {
+			t.Fatal(err)
+		}
 		var got, want listing
 		var gotErr, wantErr error
 		got.plain, got.mains, got.dirs, gotErr = s.listed(x, ".")
@@ -191,7 +193,10 @@ func TestRealAKeptGoListIsThatOfGo(t *testing.T) {
 	tests := func() (started bool) { // as se test and se push ask
 		t.Helper()
 		was, s := starts, selection{}
-		s.loose, s.whole, s.tree, s.differ = treeHashes(x)
+		var err error
+		if s.loose, s.whole, s.tree, s.differ, err = treeHashes(x); err != nil {
+			t.Fatal(err)
+		}
 		if _, _, _, err := s.listed(x, "."); err != nil {
 			t.Fatal(err)
 		}

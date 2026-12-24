@@ -1,6 +1,7 @@
 package vc
 
 import (
+	"errors"
 	"path"
 	"slices"
 	"strings"
@@ -127,8 +128,11 @@ func Commit(g sio.VersionControl, c Checkpoint, owner func(path string) string) 
 // error 4). A repository with no commit yet takes the first commit of a new project.
 func onDefault(g sio.VersionControl) *msg.Refusal {
 	const remedy = "switch to a work branch (git checkout -b <name>), then checkpoint again"
-	if _, err := g.Head("HEAD"); err != nil {
+	if _, err := g.Head("HEAD"); errors.Is(err, sio.ErrNotFound) {
 		return nil
+	} else if err != nil {
+		return msg.Refuse(errid.VcGit, "what is checked out cannot be read: "+firstLine(err),
+			"a checkpoint is a commit on a work branch", "make git status work, then checkpoint again")
 	}
 	cur, err := g.Branch()
 	if err != nil {

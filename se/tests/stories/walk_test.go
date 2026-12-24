@@ -66,7 +66,7 @@ func Walk(t *testing.T, m *Machine, dir, table string) Agent {
 }
 
 // walkOf is Walk for a story with more than one walk: it judges the cases of the table that name this walk. The walk with the
-// name of the table also reports the cases with no run yet.
+// name of the table also names the cases that look at no walk.
 func walkOf(t *testing.T, m *Machine, dir, walk, table string) Agent {
 	t.Helper()
 	b, err := os.ReadFile("walks/" + walk + ".yaml")
@@ -157,7 +157,7 @@ func walkOf(t *testing.T, m *Machine, dir, walk, table string) Agent {
 				t.Fatal(err)
 			}
 			if s.Story == "" {
-				t.Skip("pending: the case has no run yet")
+				t.Skip("the case looks at no walk: the runner of the tables runs it")
 			}
 			out, ok := seen[c.ID]
 			if !ok {

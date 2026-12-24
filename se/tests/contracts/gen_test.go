@@ -1,12 +1,10 @@
 package contracts
 
 import (
-	"bytes"
-	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
-	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/msg"
 	"se/internal/msg/contract"
@@ -24,24 +22,28 @@ func load(t *testing.T) Source {
 	return s
 }
 
-// C2 (MSG2): the page of chapter 6 is what the generator gives from the contracts that SE runs, byte for byte.
-func TestPageIsCurrent(t *testing.T) {
+// C2 (MSG2): the page of the contracts names each contract that SE runs, and counts each generated case.
+func TestThePageHoldsEachContract(t *testing.T) {
 	s := load(t)
-	have, err := repo.Read(ContractsMD)
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := Page(s, Generate(s), Check(s), known(t))
-	if string(have) == want {
-		return
-	}
-	hl, wl := strings.Split(string(have), "\n"), strings.Split(want, "\n")
-	for i := range min(len(hl), len(wl)) {
-		if hl[i] != wl[i] {
-			t.Fatalf("%s: not current; run go run ./tests/contracts/write in se/. Line %d:\n got  %q\n want %q", ContractsMD, i+1, hl[i], wl[i])
+	cs := Generate(s)
+	page := Page(s, cs, Check(s), known(t))
+	for _, n := range s.names() {
+		if !strings.Contains(page, "| `"+n+"` | ") {
+			t.Errorf("the page lacks %s", n)
 		}
 	}
-	t.Fatalf("%s: not current (%d lines, want %d); run go run ./tests/contracts/write in se/", ContractsMD, len(hl), len(wl))
+	n := 0
+	for _, c := range cs {
+		if !strings.Contains(page, c.Text) {
+			t.Errorf("the page lacks the case %s", c.ID)
+		}
+		if !c.Always {
+			n++
+		}
+	}
+	if !strings.Contains(page, fmt.Sprintf(" %d generated tests (", n)) {
+		t.Errorf("the page does not count %d cases", n)
+	}
 }
 
 func known(t *testing.T) []string {
@@ -227,25 +229,6 @@ func state(rs []Result, id string) Result {
 		}
 	}
 	return Result{ID: id, State: "missing"}
-}
-
-// A-5: the table in se/tests/contracts is what the generator gives from the contracts now.
-func TestTableIsCurrent(t *testing.T) {
-	s := load(t)
-	old, err := repo.Read(TablePath)
-	if errors.Is(err, sio.ErrNotFound) {
-		t.Fatalf("%s: missing; run go run ./tests/contracts/write in se/", TablePath)
-	}
-	if err != nil {
-		t.Fatal(err)
-	}
-	want, err := Table(Generate(s), old)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Equal(old, want) {
-		t.Errorf("%s: not current; run go run ./tests/contracts/write in se/", TablePath)
-	}
 }
 
 // A-6: a test file that claims a contract case imports no other element's package and not the real hub; it

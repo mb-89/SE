@@ -2,6 +2,7 @@ package testsel
 
 import (
 	"encoding/json"
+	"errors"
 	"maps"
 	"path"
 	"regexp"
@@ -77,7 +78,7 @@ var outsideModule = regexp.MustCompile(`(?m)(?:=>|^\s*use|^\s*)\s*"?(?:\.\.[/\\]
 func fromOutside(x sio.IO, m string) bool {
 	return slices.ContainsFunc(moduleFiles(m), func(p string) bool {
 		b, err := x.Files.Read(p)
-		return err == nil && path.Ext(p) != ".sum" && outsideModule.Match(b)
+		return path.Ext(p) != ".sum" && !errors.Is(err, sio.ErrNotFound) && (err != nil || outsideModule.Match(b)) // one that does not read may name one
 	})
 }
 
@@ -97,9 +98,10 @@ func (s selection) listed(x sio.IO, m string) (plain, mains map[string]goPackage
 		}
 		k.write(x, m)
 	}
+	var err0 error // of the look at the files that Git ignores: then nothing is taken, and nothing is kept
 	if b, err := x.Files.Read(listFile(m)); err == nil && json.Unmarshal(b, &k) == nil {
-		beside = s.beside(x, k.Dirs)
-		if age := x.Clock.Now().Sub(k.At); age >= 0 && age < goListFor && sameBeside(k.Beside, beside) {
+		beside, err0 = s.beside(x, k.Dirs)
+		if age := x.Clock.Now().Sub(k.At); err0 == nil && age >= 0 && age < goListFor && sameBeside(k.Beside, beside) {
 			if k.Key == key {
 				return k.Plain, k.Mains, k.Dirs, nil
 			}
@@ -118,8 +120,15 @@ func (s selection) listed(x sio.IO, m string) (plain, mains map[string]goPackage
 	if plain, mains, dirs, err = goPackages(x, m); err != nil {
 		return nil, nil, nil, err
 	}
-	beside = s.beside(x, dirs)
-	keep(listing{plain: plain, mains: mains, dirs: dirs}, x.Clock.Now())
+	if beside, err0 = s.beside(x, dirs); err0 == nil {
+		during, err := x.VCS.Changed("HEAD")
+		if !slices.Equal(during, s.differ) { // a file changed while go looked, so the answer is of no tree that has a key
+			key, s.differ = "", slices.Concat(s.differ, during)
+		}
+		if err == nil {
+			keep(listing{plain: plain, mains: mains, dirs: dirs}, x.Clock.Now())
+		}
+	}
 	return plain, mains, dirs, nil
 }
 
@@ -183,19 +192,27 @@ func remembered(x sio.IO, m string, differ func(from string) ([]string, error)) 
 }
 
 // beside gives the Go files in the folders dirs that are not in the hash of the tree, for Git ignores them, each with its hash.
-func (s selection) beside(x sio.IO, dirs map[string]string) map[string]string {
+func (s selection) beside(x sio.IO, dirs map[string]string) (map[string]string, error) {
 	out := map[string]string{}
 	for _, dir := range dirs {
-		names, _ := x.Files.List(dir)
+		names, err := x.Files.List(dir)
+		if err != nil && !errors.Is(err, sio.ErrNotFound) {
+			return nil, err
+		}
 		for _, n := range names {
 			if p := path.Join(dir, n); path.Ext(n) == ".go" && !s.tree[p] {
-				if b, err := x.Files.Read(p); err == nil {
-					out[p] = hash(b)
+				b, err := x.Files.Read(p)
+				if errors.Is(err, sio.ErrNotFound) {
+					continue
 				}
+				if err != nil {
+					return nil, err
+				}
+				out[p] = hash(b)
 			}
 		}
 	}
-	return out
+	return out, nil
 }
 
 func sameBeside(a, b map[string]string) bool {
