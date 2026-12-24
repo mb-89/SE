@@ -120,12 +120,6 @@ func thingAt(p, line string) (name, words string) {
 
 // names says whether the text names the thing as a word of its own.
 func names(text, name string) bool {
-	const word = `[A-Za-z0-9_]`
-	for _, m := range regexp.MustCompile(regexp.QuoteMeta(name)).FindAllStringIndex(text, -1) {
-		before, after := text[:m[0]], text[m[1]:]
-		if !regexp.MustCompile(word+`$`).MatchString(before) && !regexp.MustCompile(`^`+word+`|^\.[a-z0-9]`).MatchString(after) {
-			return true
-		}
-	}
-	return false
+	const word = `A-Za-z0-9_`
+	return regexp.MustCompile(`(?:^|[^` + word + `])` + regexp.QuoteMeta(name) + `(?:$|[^.` + word + `]|\.(?:$|[^a-z0-9]))`).MatchString(text)
 }

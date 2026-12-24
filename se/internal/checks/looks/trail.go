@@ -262,12 +262,7 @@ func (t *Trail) Document(p string) string {
 // and no document of the process defines it. A part of an item without parts is the item (R1.a). With no index nothing is
 // gone.
 func (t *Trail) Gone(ids []string) []string {
-	var out []string
-	for _, id := range ids {
-		if vc.ItemForm(id) && !trace.ContractUse.MatchString(id) && !slices.Contains(out, id) {
-			out = append(out, id)
-		}
-	}
+	out := say.Once(slices.DeleteFunc(slices.Clone(ids), func(id string) bool { return !vc.ItemForm(id) || trace.ContractUse.MatchString(id) })...)
 	if len(out) == 0 {
 		return nil
 	}
