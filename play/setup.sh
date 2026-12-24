@@ -9,7 +9,7 @@ sed "s#/tmp/se-play#$P#g" "$here/rig.sh" > "$P/flow/rig.sh"; sed "s#/tmp/se-play
 sed "s#path.join(__dirname, 'flow')#__dirname#" "$here/seed.js" > "$P/flow/seed.js"
 (cd "$top/se" && go build -o "$P/bin/claude" ./tests/fake); echo '2.1.0 (Claude Code)' > "$P/bin/claude.version"
 [ -d "$P/SE.git" ] || git init -q --bare -b main "$P/SE.git"
-git -C "$P/SE.git" fetch -q -f --update-shallow "$top" "$(git -C "$top" rev-parse "refs/heads/$B" 2>/dev/null || git -C "$top" rev-parse "refs/remotes/origin/$B"):refs/heads/tmp"
+git -C "$P/SE.git" fetch -q -f --update-shallow "$top" "$(git -C "$top" rev-parse -q --verify "refs/heads/$B" || git -C "$top" rev-parse -q --verify "refs/remotes/origin/$B"):refs/heads/tmp"
 for b in main release; do git -C "$P/SE.git" update-ref "refs/heads/$b" refs/heads/tmp; done; git -C "$P/SE.git" update-ref -d refs/heads/tmp
 git -C "$P/SE.git" log --oneline -1 main
 sh "$here/probe.sh" "$P"
