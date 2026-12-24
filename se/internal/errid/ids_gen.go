@@ -587,6 +587,8 @@ const (
 	SeFailed known = "chk-041"
 	// SeUnexpected: SE met an error that no part of it names.
 	SeUnexpected known = "cli-001"
+	// SettingsChanged: A settings file changed while a command of the agent ran. It can be your own change, so SE leaves it. The finding goes when the change is committed or taken back.
+	SettingsChanged known = "cfg-053"
 	// SettingsComponentConflict: Two parts of the project ask for versions of one component that do not fit together.
 	SettingsComponentConflict known = "cfg-026"
 	// SettingsComponentCopy: The folder that you named as your copy of a component is not a copy that SE can use.
@@ -856,6 +858,7 @@ func Rules() []Entry {
 		{ID: SettingsFileField, Name: "settings.file.field", Level: "warning"},
 		{ID: SettingsLocalKey, Name: "settings.local.key", Level: "warning"},
 		{ID: SettingsLevelFixed, Name: "settings.level.fixed", Level: "warning"},
+		{ID: SettingsChanged, Name: "settings.changed", Level: "warning", Expects: "only you change the settings"},
 		{ID: RequirementExample, Name: "requirement.example", Level: "warning", Expects: "each requirement has an example: an input and the output you expect", Was: "no-example"},
 		{ID: LinksMissing, Name: "links.missing", Level: "error"},
 		{ID: TestAffected, Name: "test.affected", Level: "error", Expects: "each test that a change reaches passes on its inputs now", Was: "tst-004"},

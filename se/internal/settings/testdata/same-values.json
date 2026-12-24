@@ -315,6 +315,13 @@
   "Why": ""
  },
  {
+  "Key": "rule.cfg-053.level",
+  "Value": "warning",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
   "Key": "rule.chk-001.level",
   "Value": "warning",
   "Source": "default",

@@ -70,6 +70,8 @@ type Place struct {
 	Home func(rd line.Reading) (cause, remedy string)
 	// Flow says whether se-flow manages the project; nil: it does not.
 	Flow func() bool
+	// Changed tells the person that these guarded files changed while a call of the agent ran; nil: nobody hears it.
+	Changed func(paths []string)
 }
 
 func (p Place) flow() bool { return p.Flow != nil && p.Flow() }

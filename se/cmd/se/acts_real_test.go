@@ -71,8 +71,8 @@ func TestRealAnActOfGitIsJudgedWhereItHappens(t *testing.T) {
 	}
 }
 
-// SE_REAL=1: a program that no reader of a line knows changes the settings, and the hook after the call puts them back; the call that
-// failed too.
+// SE_REAL=1: a program that no reader of a line knows changes the settings, and the hook after the call tells it, and leaves the change; after a
+// call that failed too.
 func TestRealTheLookAfterACall(t *testing.T) {
 	r := newFaultRig(t)
 	p := filepath.Join(r.proj, "se.yaml")
@@ -86,8 +86,11 @@ func TestRealTheLookAfterACall(t *testing.T) {
 			t.Fatal(err)
 		}
 		got := r.post(r.proj, event, "Bash", in)
-		if b, _ := os.ReadFile(p); string(b) != string(was) || !strings.Contains(got, "settings.files") || !strings.Contains(got, event) || !strings.Contains(got, ".se/refused/se.yaml") {
+		if b, _ := os.ReadFile(p); string(b) == string(was) || !strings.Contains(got, "settings.files") || !strings.Contains(got, event) || !strings.Contains(got, "tell the person") {
 			t.Errorf("%s: %s; se.yaml: %s", event, got, b)
+		}
+		if err := os.WriteFile(p, was, 0o600); err != nil {
+			t.Fatal(err)
 		}
 	}
 	o := real.NewOpens(t, r.proj) // a call that names the file and changes nothing opens it no more: its size and time are enough

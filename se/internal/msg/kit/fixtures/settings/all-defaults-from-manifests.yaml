@@ -271,6 +271,12 @@
   v: 1
   value: warning
 - by: se
+  key: rule.cfg-053.level
+  source: default
+  type: settings
+  v: 1
+  value: warning
+- by: se
   key: rule.chk-001.level
   source: default
   type: settings
