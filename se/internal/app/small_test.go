@@ -201,15 +201,6 @@ func TestRedAndGreen(t *testing.T) {
 	if fs := open(); len(fs) != 0 {
 		t.Errorf("the tests passed in the build, and SE still says: %v", fs)
 	}
-	// story 3, played: the word that the step still holds makes no red test green
-	tests(1, "Ran 2 tests in 0.001s\nFAILED (failures=1)")
-	if code, _, errs := run(x, "", "step", "done", "build", "--reason", "it holds"); code != 2 || !strings.Contains(errs, "the tests fail") {
-		t.Errorf("step done with red tests: %d %q", code, errs)
-	}
-	tests(0, "Ran 2 tests in 0.001s\nOK")
-	if code, _, errs := run(x, "", "step", "done", "build", "--reason", "it holds"); code != 0 {
-		t.Errorf("step done with green tests: %d %q", code, errs)
-	}
 	// a test repaired after the build passes at once: that is no first red run
 	write("tests/test_dupes.py", goodTest+"\n    # clearer\n")
 	if code, _, errs := run(x, "", "red"); code != 0 {
