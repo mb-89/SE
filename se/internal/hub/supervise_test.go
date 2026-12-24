@@ -501,6 +501,11 @@ func TestRestartLimit(t *testing.T) {
 	if r.procs.Started(echoBin) != 4 {
 		t.Fatalf("started %d; want a start one minute after the third fault", r.procs.Started(echoBin))
 	}
+	r.c.Advance(time.Second)
+	r.sup.Tick()
+	if r.procs.Started(echoBin) != 4 {
+		t.Fatalf("started %d; want no second process beside one that runs", r.procs.Started(echoBin))
+	}
 	answered(t, conn, "ws-a", "echo/ask", `"hi"`)
 }
 

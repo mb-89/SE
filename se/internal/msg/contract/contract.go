@@ -85,7 +85,14 @@ func CompileWith(catalog string, files []File) (*Checker, error) {
 	sum := sha256.Sum256([]byte(src))
 	c := &Checker{src: src, next: make(chan *Checker, 1), ctx: ctx, root: root, types: root.LookupPath(cue.ParsePath("#types")),
 		hash: hex.EncodeToString(sum[:])}
-	_ = c.read("keeps", &c.keeps) // a planted catalog may have none
+	if root.LookupPath(cue.ParsePath("keeps")).Exists() { // a planted catalog may have none
+		if err := c.read("keeps", &c.keeps); err != nil {
+			return nil, msg.Refuse(errid.MsgContractCompile,
+				"keeps, the stamp fields that a type keeps, does not read: "+err.Error()+at(err, catalog, files),
+				"each entry of keeps has lists of fields, as always: [\"source\"]",
+				"fix the file that the cause names, and run go generate ./internal/msg").See(msg.Contracts)
+		}
+	}
 	return c, nil
 }
 

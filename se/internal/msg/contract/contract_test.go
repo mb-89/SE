@@ -301,3 +301,13 @@ func TestTheRefusalNamesTheFileAndTheLine(t *testing.T) {
 		}
 	}
 }
+
+// One half-written entry of keeps is a refusal. Without it no type would keep its stamp fields, and nobody would know.
+func TestAHalfWrittenKeepsIsRefused(t *testing.T) {
+	for name, src := range map[string]string{"no value": "keeps: more: always: [string]\n", "no list": "keeps: more: always: \"source\"\n"} {
+		_, err := contract.CompileWith(msg.ContractsCUE, append(contract.Own(), contract.File{Name: "contract.cue", Src: src}))
+		if ref, ok := err.(*msg.Refusal); !ok || !strings.Contains(ref.Cause, "keeps, the stamp fields") {
+			t.Errorf("%s: %v; want a refusal that names keeps", name, err)
+		}
+	}
+}
