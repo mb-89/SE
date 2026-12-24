@@ -19,14 +19,39 @@ import (
 
 // This file keeps the last answer of go list for the hook after an edit. An edit inside a function changes nothing that
 // go list says, and a start of go is slow on some machines. The index says which files changed since the answer; an
-// answer holds as long as none of them has another package, import, build line or embedded file. A run of the tests asks
-// go each time.
+// answer holds as long as none of them has another package, import, build line or embedded file. The answer stays on this
+// machine when SE stops: then Git says which files changed since. A run of the tests asks go each time.
 
 // Kept keeps the listing of each module of one project between two edits.
 type Kept struct {
 	turn module.Turn        // go starts for one edit at a time
 	mu   sync.Mutex         // held for a moment only
 	by   map[string]listing // by the folder of the module
+	look sync.Mutex         // held by view
+	seen sio.Files          // the files as the last edit saw them (view)
+	mark string             // of the index, before seen
+
+	saving sync.WaitGroup // the listings on their way to the disk
+}
+
+// view gives the files of x after the edit of the file p, for one look at the tests that it affects. The packages build from
+// most of the code, and each look would ask the disk for each file of it. The index names what changed since the last
+// look: only these are asked for again. Without an index each file is.
+func (k *Kept) view(x sio.IO, p string) sio.Files {
+	k.look.Lock()
+	defer k.look.Unlock()
+	c, err := since(x, k.mark)
+	if err != nil {
+		k.seen, k.mark = nil, ""
+		return sio.Still(x.Files)
+	}
+	if k.seen == nil || c.New || c.All {
+		k.seen = sio.Still(x.Files)
+	} else {
+		sio.Forget(k.seen, append(c.Paths, p)...)
+	}
+	k.mark = c.Mark
+	return k.seen
 }
 
 // ListTurn is how long an edit waits for the go list of the one before: as long as the hook of that one does. A start of
@@ -51,12 +76,27 @@ func (k *Kept) packages(x sio.IO, m string, edited []string) (plain, mains map[s
 	if err != nil { // no index tells what changed
 		return goPackages(x, m)
 	}
-	if !ok || c.New || c.All || !l.holds(x, slices.Concat(c.Paths, edited)) {
+	if !ok || c.New { // SE started since
+		var changed []string
+		l, changed, ok = remembered(x, m)
+		ok = ok && l.holds(x, slices.Concat(changed, edited))
+	} else {
+		ok = !c.All && l.holds(x, slices.Concat(c.Paths, edited))
+	}
+	if !ok {
+		head, no := x.VCS.Tip("HEAD")
 		if l.plain, l.mains, l.dirs, err = goPackages(x, m); err != nil {
 			k.mu.Lock()
 			delete(k.by, m)
 			k.mu.Unlock()
 			return nil, nil, nil, err
+		}
+		if no == nil {
+			k.saving.Add(1)
+			go func(l listing) { // the hook does not wait for it
+				defer k.saving.Done()
+				l.remember(x, m, head, c.Mark)
+			}(l)
 		}
 	}
 	l.mark = c.Mark
@@ -77,14 +117,20 @@ func since(x sio.IO, mark string) (items.Changes, error) {
 	return items.AskRecord[items.Changes](x.Hub, checks.ModuleName, "", items.SinceName, map[string]any{items.FieldMark: mark})
 }
 
-// holds says whether go list would say the same now, after a change of the files changed. When it is not sure, it says no.
-func (l listing) holds(x sio.IO, changed []string) bool {
-	of := map[string]string{} // by file: its package
+// files gives each file that a package or its tests are built from, with its package.
+func (l listing) files() map[string]string {
+	of := map[string]string{}
 	for ip, p := range l.plain {
 		for _, f := range slices.Concat(p.sources(), p.TestGoFiles, p.XTestGoFiles, p.TestEmbedFiles, p.XTestEmbedFiles) {
 			of[path.Join(l.dirs[ip], f)] = ip
 		}
 	}
+	return of
+}
+
+// holds says whether go list would say the same now, after a change of the files changed. When it is not sure, it says no.
+func (l listing) holds(x sio.IO, changed []string) bool {
+	of := l.files()
 	slices.Sort(changed)
 	for _, c := range slices.Compact(changed) {
 		if slices.Contains([]string{"go.mod", "go.sum", "go.work", "go.work.sum", "modules.txt"}, path.Base(c)) {

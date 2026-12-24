@@ -31,9 +31,11 @@ func run(env map[string]string) int {
 	if err != nil {
 		self = os.Args[0]
 	}
+	se := programs.SEBeside(self)
+	statedir.Settle(env, se)
 	done, sig := make(chan struct{}), make(chan os.Signal, 1)
 	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
 	go func() { <-sig; close(done) }()
-	return core.Serve(core.Program{SE: programs.SEBeside(self), Hub: self, Dir: statedir.Run(env, runtime.GOOS, os.UserCacheDir, os.TempDir()),
+	return core.Serve(core.Program{SE: se, Hub: self, Dir: statedir.Run(env, runtime.GOOS, os.UserCacheDir, os.TempDir()),
 		Env: env, Done: done, Errs: os.Stderr})
 }

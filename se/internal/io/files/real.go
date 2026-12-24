@@ -50,6 +50,11 @@ func (r Real) place(full string) (os.FileMode, error) {
 	if r.Private {
 		return 0o600, privateFolder(filepath.Dir(full))
 	}
+	// A daemon can write a moment after the person deleted the project: that brings no folder back. (A new project has no
+	// Memory yet, and its folder comes with the first file.)
+	if _, err := os.Stat(r.Root); r.Memory != nil && errors.Is(err, fs.ErrNotExist) && strings.HasPrefix(full, r.Root+string(filepath.Separator)) {
+		return 0, err
+	}
 	return 0o644, os.MkdirAll(filepath.Dir(full), 0o755)
 }
 
@@ -103,7 +108,7 @@ func (r Real) full(q string, a area) string {
 	return filepath.FromSlash(q)
 }
 
-// In is the module of the folder dir of the repository, with the same rules.
+// In is the module of the folder dir of the repository. All but the folder is as in r.
 func (r Real) In(dir string) (sio.Files, error) {
 	q, a, err := r.rules().where(dir)
 	if err == nil && (a != repo || q == ".") {
@@ -112,9 +117,8 @@ func (r Real) In(dir string) (sio.Files, error) {
 	if err != nil {
 		return nil, err
 	}
-	in := Real{Root: r.full(q, a), Rules: r.Rules, Clock: r.Clock}
-	in.Repo = ""
-	return in, nil
+	r.Root, r.Repo = r.full(q, a), ""
+	return r, nil
 }
 
 func (r Real) Rel(p string) (string, error) { return r.rules().rel(p) }
