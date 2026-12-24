@@ -1075,6 +1075,7 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
 - **Why:** The person: one door test meets the real world, and a GitHub sandbox solves no problem that the local
   bare repository does not. Nothing should wait for a release step of the person.
 - **Applies to:** SB1, AT1.1, WE1.1, PG1, obs-html-style-generic.
+- **Changed by:** DEC-U92. The setup installs the style at a fixed commit of that branch.
 
 ### DEC-U41 Elements run in the hub, started on first use
 
@@ -1764,3 +1765,26 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
 - **Rejected:** the server of before (one `obs-html serve` for each page, with a port and a list of servers of its own). A form is drawn by
   SE and not by obs, and one door to the network is enough.
 - **Applies to:** IF4.h, UC21, Pages, Agent binding, DEC-U54, DEC-U86, DEC-U90, PG1.6, PG2.2, PG2.3.
+
+### DEC-U92 The setup of SE brings obs
+
+- **Change:** `RUNME setup install` and `upgrade` also install obs, obs-html and the style of the pages. They draw the
+  documentation, the process page, the review copies and the report of a retro. SE has no drawing code of its own for these.
+  - Each of the three has one fixed commit, in `se/internal/io/home.go`, and one day fixes the versions of their Python
+    packages. To take a newer obs, change those lines.
+  - All of it lies in `~/.se/obs`. An obs that the person has stays as it is, and a removal of SE leaves nothing.
+  - uv installs it. The sources are the repositories of mb-89 on GitHub and the package index of Python. Where uv is missing,
+    it comes at a fixed version and checksum from its own release channel, `https://astral.sh/uv/`, and on Windows from
+    winget. uv brings a Python where the machine has none that fits. The build of obs-html fetches its maths library with npm, once. Where npm is missing,
+    a Node of a fixed version and checksum comes from its release channel, `https://nodejs.org/dist/`, and goes after the
+    build. On Windows it comes from winget, and stays.
+  - obs is a component of its own: `RUNME setup install obs`, `remove obs`, and a line in `RUNME setup list`.
+  - The folder has some 260 MB, and 380 where it needs a Python of its own. The setup says so before it starts.
+  - The settings of uv that the person has, such as a mirror of their company, hold here too. They can change where a package
+    comes from.
+  - SE works without it. With no network the setup installs SE, warns, and exits with 0; only a page then says what it needs.
+    A session start installs nothing and asks no network. A network that does not answer holds up the setup for some
+    seconds, and the setup that opens a session tries once a day.
+- **Why:** The person said yes to "Shall SE use obs to draw its documentation pages, as you once wanted?". Before, no session
+  could make a page until somebody typed two long commands.
+- **Applies to:** Installation, Pages, PG15, DEP6, Q7.

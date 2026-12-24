@@ -1090,11 +1090,11 @@ func buildPage(x sio.IO, dir string) (page, how string) {
 		return "", byHand
 	}
 	if !x.Files.Folder(sio.ObsStyle(x.Env)) {
-		byHand += "\nobs-html needs its style, and " + sio.ObsStyle(x.Env) + " is no folder: " + sio.GetObs
+		byHand += "\nobs-html needs its style, and " + sio.ObsStyle(x.Env) + " is no folder; remedy: " + sio.GetObs
 	}
 	for _, s := range steps { // unbatched: two look-ups on this machine
 		if !x.Programs.OnPath(s[0], x.Env) {
-			return "", byHand + "\n" + s[0] + " is not installed here."
+			return "", byHand + "\n" + s[0] + " is not installed here; remedy: " + sio.GetObs
 		}
 	}
 	for _, s := range steps { // unbatched: the second program reads what the first one wrote
