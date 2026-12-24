@@ -249,6 +249,9 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 		}
 	}
 	if len(langs) == 0 {
+		if !s.proves() { // a run with flags proves nothing, also where no language is left for it
+			return o, nil
+		}
 		return o, keepResults(x, o.Results)
 	}
 	if slices.ContainsFunc(langs, func(l string) bool { return l != "go" }) { // a Go test has the hash of its inputs instead
