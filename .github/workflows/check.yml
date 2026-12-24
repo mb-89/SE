@@ -29,7 +29,9 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: se/go.mod
-          cache-dependency-path: se/go.sum
+          cache-dependency-path: | # with this file too: the cache of go.sum alone is nearly empty, and no run writes it again
+            se/go.sum
+            .github/workflows/check.yml
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -77,7 +79,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: se/go.mod
-          cache-dependency-path: se/go.sum
+          cache: false # this job ends first: it would save a nearly empty cache, and all the others would take that one
       - name: The packages with tests of the real modules
         id: packages
         working-directory: se
@@ -124,7 +126,7 @@ jobs:
       matrix:
         part: ${{ fromJSON(needs.select.outputs.parts) }}
     runs-on: ${{ matrix.part.os }}
-    timeout-minutes: 35 # a package has 30, and then go says which test hangs
+    timeout-minutes: 14 # a battery has 15; a package has 10, and then go says which test hangs
     env:
       PLAYWRIGHT: 1.66.1
     defaults:
@@ -142,7 +144,21 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: se/go.mod
-          cache-dependency-path: se/go.sum
+          cache: false # the next two steps keep one for each kind of part
+      - name: Where go keeps what it built
+        id: go
+        run: |
+          echo "built=$(go env GOCACHE)" >> "$GITHUB_OUTPUT"
+          echo "modules=$(go env GOMODCACHE)" >> "$GITHUB_OUTPUT"
+      - name: What an earlier run built
+        id: built
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ${{ steps.go.outputs.built }}
+            ${{ steps.go.outputs.modules }}
+          key: built-${{ runner.os }}-${{ matrix.part.kind }}-${{ hashFiles('se/go.sum') }}-${{ github.sha }}
+          restore-keys: built-${{ runner.os }}-${{ matrix.part.kind }}-${{ hashFiles('se/go.sum') }}-
       - name: Git identity for the tests' repositories
         run: git config --global user.name "SE CI" && git config --global user.email "ci@example.com"
       # The checkout does not say which branch is the default one, and se then takes an older state for the last push.
@@ -189,13 +205,21 @@ jobs:
           PART: ${{ matrix.part.name }}
           KIND: ${{ matrix.part.kind }}
         run: |
-          limit=10m # as go has it: a test that hangs ends then, and go says where it hangs
-          if [ "$KIND" != plain ]; then
-            export SE_REAL=1
-            limit=$(sed -n 's/^const realLimit = "\(.*\)"$/\1/p' internal/testsel/golang.go) # the limit of se test
-          fi
+          if [ "$KIND" != plain ]; then export SE_REAL=1; fi
           go build -o "$RUNNER_TEMP/parts.exe" ./internal/testkit/parts/cmd
-          "$RUNNER_TEMP/parts.exe" run "$RUNNER_TEMP/plan.json" "$PART" "$RUNNER_TEMP/results.json" "$limit"
+          "$RUNNER_TEMP/parts.exe" run "$RUNNER_TEMP/plan.json" "$PART" "$RUNNER_TEMP/results.json" 10m
+      # One part of each kind keeps it, on the default branch or where there was none: a branch can read what the default branch has.
+      - name: Keep what this run built
+        if: >-
+          ${{ success() && startsWith(matrix.part.name, format('{0} 1 ', matrix.part.kind))
+          && (steps.built.outputs.cache-matched-key == '' || github.ref_name == github.event.repository.default_branch) }}
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ${{ steps.go.outputs.built }}
+            ${{ steps.go.outputs.modules }}
+          key: ${{ steps.built.outputs.cache-primary-key }}
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
@@ -229,6 +253,9 @@ jobs:
     needs: [still, select, tests]
     if: ${{ always() }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
     steps:
       - name: Each job ran
         run: |
@@ -240,7 +267,7 @@ jobs:
         if: ${{ !cancelled() }}
         with:
           go-version-file: se/go.mod
-          cache-dependency-path: se/go.sum
+          cache: false
       - uses: actions/download-artifact@v4
         if: ${{ !cancelled() }}
         with:
@@ -258,3 +285,13 @@ jobs:
           name: test-times
           path: ${{ runner.temp }}/times.json
           overwrite: true
+      # A full battery has 15 minutes. A longer one is a finding and makes nothing red: no test failed.
+      - name: The time of the battery
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        working-directory: se
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" > "$RUNNER_TEMP/jobs.json"
+          "$RUNNER_TEMP/parts" slow "$RUNNER_TEMP/jobs.json" | tee -a "$GITHUB_STEP_SUMMARY"

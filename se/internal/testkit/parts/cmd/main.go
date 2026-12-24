@@ -4,6 +4,7 @@
 //	parts plan <plan> <times> [windows]           writes the plan, and gives the parts as the matrix of a job
 //	parts run <plan> <name> <results> <limit>     runs one part, with the time limit of a package, and writes its results
 //	parts judge <plan> <folder> <times>           compares the results in the folder with the plan, and writes the times
+//	parts slow <jobs>                             says when the run took longer than a battery may; <jobs> is what GitHub says of its jobs
 package main
 
 import (
@@ -47,8 +48,17 @@ func do(args []string) error {
 		return run(args[1], args[2], args[3], args[4])
 	case len(args) == 4 && args[0] == "judge":
 		return judge(args[1], args[2], args[3])
+	case len(args) == 2 && args[0] == "slow":
+		var said struct{ Jobs []parts.Job }
+		if err := read(args[1], &said); err != nil {
+			return err
+		}
+		if s := parts.Slow(said.Jobs); s != "" {
+			fmt.Printf("::warning::%s. Remedy: split its slowest tests, or make them faster\n", s)
+		}
+		return nil
 	}
-	return errors.New("usage: parts paths, plan, run or judge; see the top of main.go")
+	return errors.New("usage: parts paths, plan, run, judge or slow; see the top of main.go")
 }
 
 // code gives the Go files below the working folder.
