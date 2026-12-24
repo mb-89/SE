@@ -61,7 +61,7 @@
   serves: [IT9, F44.c]
   proof:
     - internal/land::TestPushDevRefusesADerivedPage
-    - internal/guard::TestGuardRefusesACommitOfADerivedPage
+    - internal/sentinel::TestGuardRefusesACommitOfADerivedPage
     - internal/state::TestCheckpointTakesNoDerivedPage
   note: 'what stands in an issue is the flow tool''s; the view, the form and the schema after a changed data field have no test'
 - id: IT10
@@ -86,7 +86,7 @@
   text: 'IT20 (F64.b): given the shipped defaults; when the autonomy settings are read; then only a person is at the top rung; no agent role (SE agent, worker, reviewer, researcher) is at the top rung'
   serves: [IT20, F64.b]
   proof:
-    - internal/guard::TestOnlyThePersonAtTheTop
+    - internal/sentinel::TestOnlyThePersonAtTheTop
 - id: IT24
   source: ch6/i2/integration.yaml
   text: 'IT24 (IF5.b): given a requirement template sent as one HTML form; when a headless browser with the network off fills it, saves the file, and SE reads the returned file; then SE takes the valid answers and gives one finding per answer that does not match the template'
@@ -123,10 +123,10 @@
   serves: [IT34, Q20]
   proof:
     - internal/resolve::TestStoryCommandsAreInOneManifest
-    - internal/guard::TestAgentRefusedEachAct
-    - internal/guard::TestPersonActApplies
-    - internal/guard::TestActWithProofAllowed
-    - internal/guard::TestUnknownActorAndAct
+    - internal/sentinel::TestAgentRefusedEachAct
+    - internal/sentinel::TestPersonActApplies
+    - internal/sentinel::TestActWithProofAllowed
+    - internal/sentinel::TestUnknownActorAndAct
 - id: IT35
   source: ch6/i2/integration.yaml
   text: 'IT35 (Q3.a): given a sample session on a clean machine, with a file tree snapshot outside SE''s installation and the project; when the session runs a full step with a note and a log line, a check and a push; then the check result is in the project, the note and the log line are in the person''s state folder of SE (LOG1 D1), and the push is on the remote; the rest of the file tree outside SE''s installation and the project''s repository is unchanged'
