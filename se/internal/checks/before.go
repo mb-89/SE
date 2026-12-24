@@ -3,6 +3,7 @@ package checks
 import (
 	"cmp"
 	"slices"
+	"strings"
 
 	"se/internal/checks/store"
 	sio "se/internal/io"
@@ -22,9 +23,12 @@ func NewIn(x sio.IO, p, text string, rules []string) (out []store.Finding) {
 		was = t.breaks(p, b, rules)
 	}
 	had, more := map[string]int{}, map[string]int{}
-	at := func(b []byte, f store.Finding) string { return f.Rule + byText(b, f) } // the break with its line: one that only moved is no new one
+	at := func(text string, f store.Finding) string { // the break with its line: one that only moved is no new one
+		ls := strings.Split(text, "\n")
+		return f.Rule + f.Cause + "\n" + ls[max(0, min(f.Line, len(ls))-1)]
+	}
 	for _, f := range was {
-		had[at(b, f)]++
+		had[at(string(b), f)]++
 		more[f.Rule+f.Cause]--
 	}
 	now := t.breaks(p, []byte(text), rules)
@@ -32,7 +36,7 @@ func NewIn(x sio.IO, p, text string, rules []string) (out []store.Finding) {
 		more[f.Rule+f.Cause]++
 	}
 	for _, f := range now {
-		if k := at([]byte(text), f); had[k] > 0 {
+		if k := at(text, f); had[k] > 0 {
 			had[k]--
 		} else if more[f.Rule+f.Cause] > 0 { // a line that broke the rule before may still do so
 			more[f.Rule+f.Cause]--

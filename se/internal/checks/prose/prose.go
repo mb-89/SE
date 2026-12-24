@@ -9,7 +9,6 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-	"sync"
 	"unicode"
 	"unicode/utf8"
 
@@ -50,9 +49,9 @@ var (
 	quotedText = regexp.MustCompile(`(?m)(^|[\s(\[*_/-])("[^\s"|](?:[^"\n|]*(?:\n[ \t]*(?:[^\s"|*+#>\d-]|\d+[^\s"|\d.)])[^"\n|]*)*[^\s"|])?"|“[^”\n|]+”)`)
 )
 
-// commonWords is SE's word list, worked out once, for a pattern costs more than a text: a word (a pattern, any case, a whole word) and the
+// commonWords gives SE's word list, which a text asks for once, for a pattern costs more than a line: a word (a pattern, any case, a whole word) and the
 // common word to use in its place.
-var commonWords = sync.OnceValue(func() map[string]*regexp.Regexp {
+func commonWords() map[string]*regexp.Regexp {
 	out := map[string]*regexp.Regexp{}
 	for use, re := range map[string]string{
 		"this": "aforementioned", "despite": "notwithstanding", "use": "leverages?|utili[sz]es?", "joined": "consolidated",
@@ -62,7 +61,7 @@ var commonWords = sync.OnceValue(func() map[string]*regexp.Regexp {
 		out[use] = regexp.MustCompile(`(?i)\b(?:` + re + `)\b`)
 	}
 	return out
-})
+}
 
 // blank gives s with each match of re replaced by spaces: the columns of the rest stay.
 func blank(re *regexp.Regexp, s string) string {
@@ -120,10 +119,11 @@ type at struct {
 func Find(b []byte) []store.Finding {
 	lines, ok := Codeless(b, true)
 	found := tables(strings.Split(strings.ReplaceAll(string(b), "\r\n", "\n"), "\n"), lines, ok)
+	words := commonWords()
 	for i, l := range lines {
 		l = blank(linkTarget, l)
 		lines[i] = l
-		for use, re := range commonWords() {
+		for use, re := range words {
 			for _, m := range re.FindAllStringIndex(l, -1) {
 				match := l[m[0]:m[1]]
 				found = append(found, at{store.Finding{Rule: string(errid.ProseWords), Line: i + 1,

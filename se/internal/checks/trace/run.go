@@ -241,13 +241,11 @@ func Tree(g sio.VersionControl) ([]string, error) {
 // SinceHead gives the files changed since HEAD. In a repository with no commit yet, first is true and they are every
 // file Git would track. A folder with no repository gives sio.NotChecked.
 func SinceHead(g sio.VersionControl) (changed []string, first bool, err error) {
-	changed, err = g.Changed("HEAD")
-	if err == nil {
+	if changed, err = g.Changed("HEAD"); err == nil {
 		return changed, false, nil
 	}
 	_, none := g.Tip("HEAD")
-	if errors.Is(none, sio.ErrNotFound) {
-		first = true
+	if first = errors.Is(none, sio.ErrNotFound); first {
 		changed, none = g.Untracked()
 		err = none
 	}

@@ -148,9 +148,6 @@ func Apply(x sio.IO, fs []Finding) error { return ApplyIn(x, x.Harness.Caller(x.
 // InForce gives fs at the levels in force in the chat (rule.<id>), as Apply keeps them, for a finding that is told and
 // not kept; one of a rule that is off is left out.
 func InForce(x sio.IO, fs []Finding) []Finding {
-	if len(fs) == 0 {
-		return nil
-	}
 	in, _ := Split(x, fs)
 	return in
 }

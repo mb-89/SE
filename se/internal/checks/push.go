@@ -75,18 +75,9 @@ func Release(x sio.IO) (Result, error) {
 func Blocking(x sio.IO, changed []string) (Report, error) {
 	var r Report
 	chat := x.Harness.Caller(x.Env).Chat
-	ok, err := store.Checked(x)
+	err := known(x, chat, 0)
 	if err != nil {
 		return r, err
-	}
-	if !ok {
-		tree, err := trace.Tree(x.VCS)
-		if err != nil {
-			return r, err
-		}
-		if _, err := Whole(x, chat, tree); err != nil {
-			return r, err
-		}
 	}
 	in := state.Read(x, store.Settings(), chat)
 	if r.Result, err = sure(x, func() (Result, error) { return Paths(x, chat, changed) }, func(id string) bool {
@@ -146,6 +137,11 @@ func First(x sio.IO, most int) error {
 	if state.Mode(x) != "SE" {
 		return nil
 	}
+	return known(x, "", most)
+}
+
+// known is First at the levels in force in the chat.
+func known(x sio.IO, chat string, most int) error {
 	if ok, err := store.Checked(x); ok || err != nil {
 		return err
 	}
@@ -153,7 +149,7 @@ func First(x sio.IO, most int) error {
 	if err != nil || most > 0 && len(ps) > most {
 		return err
 	}
-	_, err = Whole(x, "", ps)
+	_, err = Whole(x, chat, ps)
 	return err
 }
 
