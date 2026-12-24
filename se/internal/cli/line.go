@@ -245,7 +245,11 @@ func Warning(v *msg.Verdict) string {
 
 // Find gives the registered tool that the words start with: the longest run of words that names one, in any place.
 func (l Line) Find(words []string) (string, bool) {
-	for n := len(words); n > 0; n-- {
+	most := 0 // the words of the longest name: behind a command can stand a long text
+	for _, t := range l.Tools.Tools() {
+		most = max(most, len(strings.Fields(t.Name)))
+	}
+	for n := min(len(words), most); n > 0; n-- {
 		name := strings.Join(words[:n], " ")
 		if _, ok := l.Tools.Get(name); ok {
 			return name, true

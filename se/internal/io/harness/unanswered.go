@@ -1,8 +1,10 @@
 package harness
 
 import (
+	"bufio"
 	"bytes"
 	"encoding/json"
+	"errors"
 	"io"
 	"os"
 	"slices"
@@ -21,22 +23,31 @@ func Unanswered(path string, from int64) (n int, edited []string, next int64, er
 		return 0, nil, from, err
 	}
 	defer f.Close()
-	read := func(from int64) ([]byte, error) {
+	// each gives fn every whole line from an offset on, one at a time: the transcript of a long session is larger than what this program needs.
+	each := func(from int64, fn func(l []byte)) (next int64, err error) {
 		if _, err := f.Seek(from, io.SeekStart); err != nil {
-			return nil, err
+			return from, err
 		}
-		b, err := io.ReadAll(f)
-		return b[:bytes.LastIndexByte(b, '\n')+1], err
+		var l []byte
+		for r := bufio.NewReaderSize(f, 1<<16); ; {
+			part, err := r.ReadSlice('\n')
+			l = append(l, part...)
+			switch {
+			case errors.Is(err, bufio.ErrBufferFull):
+				continue
+			case errors.Is(err, io.EOF):
+				return from, nil
+			case err != nil:
+				return from, err
+			}
+			fn(l)
+			from, l = from+int64(len(l)), l[:0]
+		}
 	}
-	b, err := read(from)
-	if err != nil {
-		return 0, nil, from, err
-	}
-	next = from + int64(len(b))
 	calls := map[string]bool{} // the edits whose end SE did not hear of
-	for l := range bytes.Lines(b) {
+	next, err = each(from, func(l []byte) {
 		if !bytes.Contains(l, []byte(`"hook_`)) {
-			continue
+			return
 		}
 		switch event, call := unanswered(l); event {
 		case "PreToolUse":
@@ -44,21 +55,21 @@ func Unanswered(path string, from int64) (n int, edited []string, next int64, er
 		case "PostToolUse":
 			calls[call] = true
 		}
+	})
+	if err != nil {
+		return 0, nil, from, err
 	}
 	if len(calls) == 0 {
 		return n, nil, next, nil
 	}
-	if from > 0 { // a call can stand before the last read, and its hook after it
-		if b, err = read(0); err != nil {
-			return 0, nil, from, err
-		}
-	}
-	for l := range bytes.Lines(b) {
+	if _, err := each(0, func(l []byte) { // a call can stand before the last read, and its hook after it
 		for call, file := range edits(l) {
 			if calls[call] && !slices.Contains(edited, file) {
 				edited = append(edited, file)
 			}
 		}
+	}); err != nil {
+		return 0, nil, from, err
 	}
 	return n, edited, next, nil
 }
