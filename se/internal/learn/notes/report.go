@@ -6,6 +6,7 @@ package notes
 // when a forge is there, and its notes are deleted from the note stores and from notes/open.
 
 import (
+	"cmp"
 	"fmt"
 	"maps"
 	"slices"
@@ -14,7 +15,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"se/internal/errid"
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 	"se/internal/keep"
 	"se/internal/msg"
 	"se/internal/private"
@@ -102,14 +103,6 @@ func (r Report) notes() []string {
 		ids = append(ids, e.Note)
 	}
 	return ids
-}
-
-// name gives the package or the gate or retro of r, for the title.
-func (r Report) name() string {
-	if r.Package == "" {
-		return r.At
-	}
-	return r.Package
 }
 
 // Draft gives the draft of the report of pkg: one empty entry per note, in note order. With no notes there is no
@@ -218,7 +211,7 @@ type front struct {
 func (r Report) Render() string {
 	fm, _ := yaml.Marshal(front{Package: r.Package, At: r.At, Notes: r.notes()})
 	var b strings.Builder
-	b.WriteString("---\n" + string(fm) + "---\n\n# Notes report of " + r.name() + "\n\n")
+	b.WriteString("---\n" + string(fm) + "---\n\n# Notes report of " + cmp.Or(r.Package, r.At) + "\n\n")
 	b.WriteString("Give each note one disposition and the fields it needs:\n\n")
 	for _, d := range Dispositions() {
 		b.WriteString("- " + d.Name + " (" + d.Says + "): " + strings.Join(d.Needs, ", "))
@@ -364,12 +357,10 @@ func parseRefusal(line int, what string) error {
 		"keep the headings of the draft; write one \"key: value\" line per field")
 }
 
-// Reporter files field reports on port. List is the private check (PC1); Learn, when set, loses the reported notes
-// from notes/open.
+// Reporter files field reports on port. List is the private check (PC1).
 type Reporter struct {
-	Port  sio.HubPort
-	List  *private.List
-	Learn *Learn
+	Port sio.HubPort
+	List *private.List
 }
 
 // File checks r against the worker's notes. A report with findings is not written: File gives the findings. A
@@ -384,7 +375,15 @@ func (rp Reporter) File(r Report, notes []*msg.Note) ([]msg.Finding, error) {
 	if err := rp.put(r); err != nil {
 		return nil, err
 	}
-	return nil, rp.close(r, notes)
+	session := map[string]string{}
+	for _, n := range notes {
+		session[n.ID] = n.Session
+	}
+	var done []Open
+	for _, e := range r.Entries {
+		done = append(done, Open{ID: e.Note, Session: session[e.Note]})
+	}
+	return nil, Taken(rp.Port, done) // no note is left (LN1.4)
 }
 
 // put scrubs the file of r with the private check (PC1) and writes it through items/put.
@@ -402,33 +401,4 @@ func (rp Reporter) put(r Report) error {
 	_, err = rp.Port.Call(PutName, &msg.Request{Kind: PutName, Actor: "worker", Args: map[string]any{
 		"path": r.Path(), "template": "finding", "fields": fields, "body": body}})
 	return err
-}
-
-// close deletes every reported note from notes/local, then from notes/open: no note is left (LN1.4).
-func (rp Reporter) close(r Report, notes []*msg.Note) error {
-	session := map[string]string{}
-	for _, n := range notes {
-		session[n.ID] = n.Session
-	}
-	var done []string
-	for _, e := range r.Entries {
-		if _, err := rp.Port.Call(LocalName, &msg.Note{Op: "delete", ID: e.Note, Session: session[e.Note]}); err != nil {
-			return err
-		}
-		done = append(done, e.Note)
-	}
-	if rp.Learn != nil {
-		return rp.Learn.Close(done...)
-	}
-	return nil
-}
-
-// Close removes the notes ids from notes/open and writes it.
-func (l *Learn) Close(ids ...string) error {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	for _, id := range ids {
-		delete(l.open, id)
-	}
-	return l.write()
 }

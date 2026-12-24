@@ -11,6 +11,8 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/harness/chatwords"
+	"se/internal/io/port"
 )
 
 // recorded reads the events recorded from the real harness (wave 0).
@@ -177,7 +179,7 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			t.Fatalf("no chat: %q %v", in, err)
 		}
 		e.Chat, e.Dialect = "c1", "copilot"
-		if _, err := h.Door(e, "se cfg get process.size"); !errors.Is(err, sio.ErrNoRewrite) {
+		if _, err := h.Door(e, "se cfg get process.size"); !errors.Is(err, port.ErrNoRewrite) {
 			t.Fatalf("copilot: %v", err)
 		}
 	})
@@ -257,7 +259,7 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 	})
 	t.Run("transcripts: every chat of the project since a time", func(t *testing.T) {
 		r := make(t)
-		if _, err := r.h.Transcripts(time.Time{}, ""); !errors.Is(err, ErrNoTranscript) {
+		if _, err := r.h.Transcripts(time.Time{}, ""); !errors.Is(err, sio.ErrNoTranscript) {
 			t.Fatalf("none: %v", err)
 		}
 		entry := func(chat, at string) string {
@@ -273,7 +275,7 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		if got, err := r.h.Transcripts(time.Time{}, ""); err != nil || len(got) != 3 || len(got["c1"]) != 3 {
 			t.Fatalf("since ever: %v %v", got, err)
 		}
-		if _, err := r.h.Transcripts(time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC), ""); !errors.Is(err, ErrNoTranscript) {
+		if _, err := r.h.Transcripts(time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC), ""); !errors.Is(err, sio.ErrNoTranscript) {
 			t.Fatalf("none since 9 Dec: %v", err)
 		}
 	})
@@ -358,7 +360,7 @@ func TestRealFolders(t *testing.T) {
 	if os.Getenv("SE_REAL") != "1" {
 		t.Skip("real module: set SE_REAL=1")
 	}
-	if got := ProjectFolder("/home/user/SE"); got != "-home-user-SE" {
+	if got := chatwords.ProjectFolder("/home/user/SE"); got != "-home-user-SE" {
 		t.Fatalf("project folder %q", got)
 	}
 	config, other := t.TempDir(), t.TempDir()
@@ -396,7 +398,7 @@ func TestFakeMakeAndRecord(t *testing.T) {
 // answers ErrNoEnvFile (pilot finding: se was not on the agent's PATH).
 func TestFakePath(t *testing.T) {
 	f := NewFake(nil)
-	if err := f.Path(map[string]string{}, "/h/.se/bin"); !errors.Is(err, sio.ErrNoEnvFile) {
+	if err := f.Path(map[string]string{}, "/h/.se/bin"); !errors.Is(err, port.ErrNoEnvFile) {
 		t.Fatalf("no file: %v", err)
 	}
 	if err := f.Path(map[string]string{"CLAUDE_ENV_FILE": "/t/env.sh"}, "/h/.se/bin"); err != nil {
@@ -412,7 +414,7 @@ func TestRealPath(t *testing.T) {
 		t.Skip("real module: set SE_REAL=1")
 	}
 	h := NewReal("/work", map[string]string{})
-	if err := h.Path(map[string]string{}, "/h/.se/bin"); !errors.Is(err, sio.ErrNoEnvFile) {
+	if err := h.Path(map[string]string{}, "/h/.se/bin"); !errors.Is(err, port.ErrNoEnvFile) {
 		t.Fatalf("no file: %v", err)
 	}
 	p := filepath.Join(t.TempDir(), "env.sh")

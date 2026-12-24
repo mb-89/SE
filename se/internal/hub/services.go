@@ -18,7 +18,7 @@ import (
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/micro"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 	"se/internal/module"
 	"se/internal/msg"
 )
@@ -50,8 +50,7 @@ type services struct {
 
 type service struct {
 	srv  micro.Service
-	ends map[string]*endpoint // by the subject
-	ids  sync.Map             // the same by the name in micro, which reads it at any time
+	ends sync.Map // of *endpoint, by the name in micro, which reads it at any time
 }
 
 // endpoint is an endpoint with its responder. Micro takes no single endpoint away, so one whose responder stopped stays,
@@ -67,7 +66,7 @@ func (s *services) answer(nc *nats.Conn, e Endpoint, fn func([]byte) []byte) (st
 	defer s.mu.Unlock()
 	v := s.of[e.Service]
 	if v == nil {
-		v = &service{ends: map[string]*endpoint{}}
+		v = &service{}
 		if v.srv, err = micro.AddService(nc, micro.Config{Name: e.Service, Version: module.Semantic(s.version),
 			Description: "a module of SE", StatsHandler: v.counted}); err != nil {
 			return nil, err
@@ -77,17 +76,15 @@ func (s *services) answer(nc *nats.Conn, e Endpoint, fn func([]byte) []byte) (st
 		}
 		s.of[e.Service] = v
 	}
-	end := v.ends[e.Subject]
-	if end == nil {
-		end = &endpoint{Endpoint: e}
-		id := strings.ReplaceAll(e.Name, "/", "-")
-		v.ids.Store(id, end)
+	id := strings.ReplaceAll(e.Name, "/", "-") // a connection is of one workspace, so a name has one subject
+	x, there := v.ends.LoadOrStore(id, &endpoint{Endpoint: e})
+	end := x.(*endpoint)
+	if !there {
 		if err := v.srv.AddEndpoint(id, end, micro.WithEndpointSubject(e.Subject),
 			micro.WithEndpointMetadata(map[string]string{"name": e.Name})); err != nil {
-			v.ids.Delete(id)
+			v.ends.Delete(id)
 			return nil, err
 		}
-		v.ends[e.Subject] = end
 	}
 	mine := &fn
 	end.fn.Store(mine)
@@ -96,7 +93,7 @@ func (s *services) answer(nc *nats.Conn, e Endpoint, fn func([]byte) []byte) (st
 
 // counted gives what SE counted of an endpoint.
 func (v *service) counted(e *micro.Endpoint) any {
-	if end, ok := v.ids.Load(e.Name); ok && end.(*endpoint).Stats != nil {
+	if end, ok := v.ends.Load(e.Name); ok && end.(*endpoint).Stats != nil {
 		return end.(*endpoint).Stats()
 	}
 	return nil
@@ -141,55 +138,63 @@ type Served struct {
 	Now     bool          `json:"answers"` // a responder answers it now
 }
 
-// count counts one ask that the module answered.
-func (b *Bus) count(module, name string, took time.Duration, refused bool) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	countAsk(b.served, module, name, took, refused)
+// asked are the counts of requests, by name.
+type asked struct {
+	mu sync.Mutex
+	by map[string]Served
 }
 
-// countAsk counts one ask of the request name in served.
-func countAsk(served map[string]*Served, module, name string, took time.Duration, refused bool) {
-	s := served[name]
-	if s == nil {
-		s = &Served{Module: module, Name: name}
-		served[name] = s
-	}
+// count counts one ask that the module answered.
+func (a *asked) count(module, name string, took time.Duration, refused bool) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	s := a.by[name]
+	s.Module, s.Name = module, name
 	s.Asks++
 	s.Took += took
 	if refused {
 		s.Refused++
 	}
+	if a.by == nil {
+		a.by = map[string]Served{}
+	}
+	a.by[name] = s
 }
 
+// all gives the counts of names and of each other request that was counted, in the order of the names.
+func (a *asked) all(names ...string) []Served {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	names = slices.AppendSeq(names, maps.Keys(a.by))
+	slices.Sort(names)
+	var out []Served
+	for _, n := range slices.Compact(names) {
+		s := a.by[n]
+		s.Name = n
+		out = append(out, s)
+	}
+	return out
+}
+
+// servedOf gives the counts of one request.
 func (b *Bus) servedOf(name string) Served {
+	b.served.mu.Lock()
+	s := b.served.by[name]
+	b.served.mu.Unlock()
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	s := Served{Name: name}
-	if x := b.served[name]; x != nil {
-		s = *x
-	}
-	s.Now = b.answering[name] != nil
+	s.Name, s.Now = name, b.answering[name] != nil
 	return s
 }
 
 // Services gives each request that a module answers on this bus, or answered, by module and name.
 func (b *Bus) Services() []Served {
 	b.mu.Lock()
-	names := map[string]bool{}
-	for n := range b.answering {
-		names[n] = true
-	}
-	for n := range b.served {
-		names[n] = true
-	}
-	b.mu.Unlock()
-	out := make([]Served, 0, len(names))
-	for _, n := range slices.Sorted(maps.Keys(names)) {
-		s := b.servedOf(n)
-		l, _ := b.wiring.Lead(n)
-		s.Module = l.Instance
-		out = append(out, s)
+	defer b.mu.Unlock()
+	out := b.served.all(slices.Collect(maps.Keys(b.answering))...)
+	for i, s := range out {
+		l, _ := b.wiring.Lead(s.Name)
+		out[i].Module, out[i].Now = l.Instance, b.answering[s.Name] != nil
 	}
 	return byModule(out)
 }

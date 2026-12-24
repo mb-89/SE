@@ -25,11 +25,10 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/io/files"
+	"se/internal/io/port"
 	"se/internal/items"
 	"se/internal/msg"
 	"se/internal/sentinel/sentinelname"
-	"se/internal/settings"
 	"se/internal/state"
 )
 
@@ -376,7 +375,7 @@ func (o *Owner) nodes() []trace.Node {
 // the modules, the process with its templates, and what Git ignores.
 func restsOn(p string) bool {
 	dir, base := path.Dir(p)+"/", path.Base(p)
-	return !items.Planted(p) && (p == settings.ProjectFile || p == worktree.ModulesPath || base == worktree.ManifestName || base == ".gitignore" ||
+	return !items.Planted(p) && (p == sio.ProjectFile || p == worktree.ModulesPath || base == worktree.ManifestName || base == ".gitignore" ||
 		dir == state.ModelPath && path.Ext(p) == ".cue" || dir == templatesDir && path.Ext(p) == ".md")
 }
 
@@ -392,7 +391,7 @@ func (o *Owner) pull() error {
 	if err != nil {
 		return err
 	}
-	files.Learn(o.x.Files, ch.Files)
+	port.Learn(o.x.Files, ch.Files)
 	inTree := sync.OnceValues(func() (map[string]bool, error) { // the files of the tree, asked at the first need
 		ps, err := worktree.Tree(o.x.VCS)
 		return setOfAll(ps), err
@@ -696,7 +695,7 @@ func (o *Owner) answer(ask msg.Message) ([]msg.Message, error) {
 	defer o.mu.Unlock()
 	if !all && !nodes { // a hook waits, after an edit or with a prompt
 		fs := o.x.Files
-		o.x.Files = files.Hurried(fs)
+		o.x.Files = port.Hurried(fs)
 		defer func() { o.x.Files = fs }()
 	}
 	o.after()

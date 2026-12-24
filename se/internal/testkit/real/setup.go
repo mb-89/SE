@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"se/internal/io/localdoor"
+	"se/internal/io/localdoor/talk"
 	"se/internal/io/osdoor"
 )
 
@@ -29,7 +29,7 @@ func Setup(t testing.TB, install func() (config string)) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	door, err := localdoor.Decode(b)
+	door, err := talk.Decode(b)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,7 +43,7 @@ func Setup(t testing.TB, install func() (config string)) {
 }
 
 // asks posts to a route that no door has: only the door with this token looks for the route and finds none. "" means it did.
-func asks(c localdoor.Config) string {
+func asks(c talk.Config) string {
 	r, err := http.NewRequest(http.MethodPost, "http://127.0.0.1:"+strconv.Itoa(c.Port)+"/none", strings.NewReader("{}"))
 	if err != nil {
 		return err.Error()

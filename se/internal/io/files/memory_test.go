@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	sio "se/internal/io"
 	"se/internal/io/clock"
+	sio "se/internal/io/port"
 	"se/internal/testkit/real"
 )
 
@@ -243,7 +243,7 @@ func TestRealMemoryIsShared(t *testing.T) {
 	if _, err := f.Read("a.md"); err != nil {
 		t.Fatal(err)
 	}
-	b := Share(f, []string{"a.md", "gone.md"})
+	b := sio.Share(f, []string{"a.md", "gone.md"})
 	forget := func() { delete(f.Memory.files, file) }
 	opened := func() int {
 		was := f.Memory.grew
@@ -253,16 +253,16 @@ func TestRealMemoryIsShared(t *testing.T) {
 		return f.Memory.grew - was
 	}
 	forget()
-	if Learn(f, b); opened() != 0 {
+	if sio.Learn(f, b); opened() != 0 {
 		t.Error("a file that is learned was opened")
 	}
 	forget()
 	put(t, file, "two")
 	time.Sleep(2 * tick)
-	if Learn(f, b); opened() != 1 {
+	if sio.Learn(f, b); opened() != 1 {
 		t.Error("the bytes of an older file were taken")
 	}
-	if Learn(f, b); opened() != 0 {
+	if sio.Learn(f, b); opened() != 0 {
 		t.Error("an older share took the place of a newer read")
 	}
 	for p, n := range map[string]int{"big1": shareMost / 2, "big2": shareMost, "small": 9} {
@@ -275,17 +275,17 @@ func TestRealMemoryIsShared(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if got := slices.Sorted(slices.Values(Opened(f))); !slices.Equal(got, []string{"a.md", "big1", "big2", "small"}) {
+	if got := slices.Sorted(slices.Values(sio.Opened(f))); !slices.Equal(got, []string{"a.md", "big1", "big2", "small"}) {
 		t.Errorf("this process opened %v", got)
 	}
-	b = Share(f, ps)
+	b = sio.Share(f, ps)
 	clear(f.Memory.files)
-	Learn(f, b)
+	sio.Learn(f, b)
 	if len(f.Memory.files) != 2 {
 		t.Errorf("a share holds %d files; want the two that fit in a message", len(f.Memory.files))
 	}
-	Learn(f, []byte("no share"))
-	if Share(f, []string{"gone.md"}) != nil || Share(NewFake(Rules{}), []string{"a.md"}) != nil {
+	sio.Learn(f, []byte("no share"))
+	if sio.Share(f, []string{"gone.md"}) != nil || sio.Share(NewFake(Rules{}), []string{"a.md"}) != nil {
 		t.Error("a share of nothing")
 	}
 }
@@ -418,7 +418,7 @@ func TestRealMemoryRemovesTheRestOfASave(t *testing.T) {
 // A patient reader waits until the bytes of a file that changed just now stand for its stamp, so nobody opens it again.
 func TestRealPatientReaderOpensANewFileOnce(t *testing.T) {
 	top, file := project(t)
-	f := Patient(Real{Root: top, Memory: NewMemory()}).(Real)
+	f := sio.Patient(Real{Root: top, Memory: NewMemory()}).(Real)
 	put(t, file, "two")
 	for range 3 {
 		if b, err := f.Read("a.md"); err != nil || string(b) != "two" {
@@ -434,7 +434,7 @@ func TestRealPatientReaderOpensANewFileOnce(t *testing.T) {
 // for that read only: the next change in the same tick is not missed.
 func TestRealHurriedReaderWaitsForNothing(t *testing.T) {
 	top, file := project(t)
-	f := Hurried(Patient(Real{Root: top, Memory: NewMemory()})).(Real)
+	f := sio.Hurried(sio.Patient(Real{Root: top, Memory: NewMemory()})).(Real)
 	if f.patient {
 		t.Error("the hurried reader is patient")
 	}

@@ -5,7 +5,7 @@
 pending:
   - card: "MOD1.12 #2760" # the hook door
     commands: [hook]
-    packages: [checks, checks/prose, checks/looks, checks/store, learn, state, testsel]
+    packages: [checks, checks/prose, checks/looks, checks/store, learn, learn/oplog, settings, state, testsel]
   - card: "MOD2 #2863" # they act on the folder, the chat or the terminal of the caller (cli.Here); a module has none of the three
     commands: [new, push, release, retro]
     packages: [checks, checks/store, checks/itemlist, checks/testfile, checks/worktree, land, learn, learn/notes, learn/retro, process, state, work, work/state]

@@ -13,7 +13,7 @@ import (
 	"se/internal/checks/testfile"
 	"se/internal/checks/trace"
 	"se/internal/checks/worktree"
-	"se/internal/errid"
+	"se/internal/errid/register"
 	sio "se/internal/io"
 	"se/internal/items"
 	"se/internal/resolve"
@@ -248,7 +248,7 @@ func (t *checkRun) element(p string) []worktree.Module {
 		return nil
 	}
 	for _, e := range m.Rules {
-		t.errs[errid.Name(e.Name)] = true
+		t.errs[register.Name(e.Name)] = true
 	}
 	dir := path.Dir(p)
 	out := []worktree.Module{{Name: m.Element, Folder: dir}}

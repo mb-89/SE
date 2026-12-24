@@ -4,7 +4,6 @@ import (
 	"errors"
 
 	"se/internal/errid"
-	sio "se/internal/io"
 	gf "se/internal/io/forge"
 	"se/internal/msg"
 )
@@ -28,7 +27,7 @@ const (
 
 // Create answers vc/write {op: init, name} (VC1.4): a private GitHub repository <owner>/<name> first, then a local
 // repository on main with the remote origin. Nothing is pushed. A nil f means no GitHub token.
-func Create(v sio.VersionControl, f Forge, name string) (*msg.Answer, error) {
+func Create(v Git, f Forge, name string) (*msg.Answer, error) {
 	if name == "" {
 		return nil, refuse(errid.VcAsk, "init names no project", "init makes the repository of the project name", "give the name")
 	}

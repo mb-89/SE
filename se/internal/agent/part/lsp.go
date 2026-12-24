@@ -9,10 +9,11 @@ import (
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/files"
 	"se/internal/io/releases"
 	"se/internal/io/vcs"
 	"se/internal/lsp"
-	"se/internal/module"
+	"se/internal/module/host"
 	"se/internal/module/world"
 	"se/internal/msg"
 	"se/internal/resolve"
@@ -37,7 +38,7 @@ func catalog(installed fs.FS) (msg.Names, []*resolve.Manifest, error) {
 const readPause = 250 * time.Millisecond
 
 // languageServer is the server of the route lsp of the host h.
-func languageServer(h module.Host) *lsp.Server {
+func languageServer(h host.Host) *lsp.Server {
 	return lsp.New(lsp.Options{Version: releases.This(), Clock: clock.Real{}, Pause: readPause, Catalog: func() (msg.Names, []*resolve.Manifest, error) { return catalog(world.Modules(h.Env)) },
 		At: func(dir string) (lsp.Place, bool, bool) {
 			at := vcs.At(dir)
@@ -47,7 +48,7 @@ func languageServer(h module.Host) *lsp.Server {
 			if at.Dir == "" {
 				return lsp.Place{}, false, false
 			}
-			fs := gate.Files(agent.ModuleName, h.Env, world.Disk(h.Memory, h.Env, at.Dir), h.Refused)
+			fs := gate.Files(agent.ModuleName, h.Env, world.Disk(files.Of(files.Of(h.Memory)), h.Env, at.Dir), h.Refused)
 			if !sio.IsProject(fs) { // SE keeps no findings there (C13)
 				return lsp.Place{}, false, false
 			}

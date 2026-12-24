@@ -26,6 +26,9 @@ const ImportRule = string(errid.BoundaryImport)
 // (DEC-U63); the hub is no door. Test support meets the world on purpose and is never in a shipped program.
 const DoorFolder = "internal/io/"
 
+// contracts holds the contracts of the doors, in their folder. It is no door: it leads nowhere, and touches nothing outside.
+const contracts = "port"
+
 // testSupport are the folders of test support (B4).
 func testSupport() []string { return []string{"tests/", "internal/testkit/"} }
 
@@ -106,7 +109,7 @@ func breaks(fset *token.FileSet, f *ast.File, p, module string) []msg.Finding {
 			}
 		}
 	}
-	if support || strings.HasPrefix(p, DoorFolder) {
+	if support || strings.HasPrefix(p, DoorFolder) && !strings.HasPrefix(p, DoorFolder+contracts+"/") {
 		return out
 	}
 	main, wires := f.Name.Name == "main", ""
@@ -237,7 +240,7 @@ func doors(fsys fs.FS, table map[string][]string, noDoor map[string]string) ([]m
 	const here = "se/internal/checks/boundary/imports.go"
 	folders := map[string]bool{}
 	for _, e := range es {
-		if e.IsDir() {
+		if e.IsDir() && e.Name() != contracts {
 			folders[e.Name()] = true
 			if _, ok := table[e.Name()]; !ok {
 				add(DoorFolder+e.Name(), "the door "+DoorFolder+e.Name()+" leads to no outside thing",

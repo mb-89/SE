@@ -4,7 +4,6 @@ import (
 	"errors"
 	"testing"
 
-	"se/internal/api"
 	sio "se/internal/io"
 	"se/internal/io/harness"
 )
@@ -21,7 +20,7 @@ func TestDepthFromTheHarness(t *testing.T) {
 	} {
 		_, err := Delegate(sio.IO{Harness: harness.NewFake(nil), Env: c.env}, Order{})
 		switch {
-		case c.want == "" && !errors.Is(err, api.ErrNotImplemented):
+		case c.want == "" && !errors.Is(err, sio.ErrNoCall):
 			t.Errorf("%v: %v", c.env, err)
 		case c.want != "" && (err == nil || len(err.Error()) < len(c.want) || err.Error()[:len(c.want)] != c.want):
 			t.Errorf("%v: %v, want %q", c.env, err, c.want)

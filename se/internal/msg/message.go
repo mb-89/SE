@@ -12,7 +12,6 @@ package msg
 import (
 	_ "embed"
 	"reflect"
-	"strings"
 )
 
 // ContractsCUE is the catalog that SE is built with. msg/contract compiles it. SE does not embed the examples.
@@ -57,10 +56,9 @@ func SetStamp(m Message, s Stamp) {
 
 // Field gives the text field of m whose JSON name is field; "" when m has none.
 func Field(m Message, field string) string {
-	v := reflect.ValueOf(m).Elem()
-	for i := range v.NumField() {
-		if name, _, _ := strings.Cut(v.Type().Field(i).Tag.Get("json"), ","); name == field && v.Field(i).Kind() == reflect.String {
-			return v.Field(i).String()
+	for f, v := range reflect.ValueOf(m).Elem().Fields() {
+		if name, _ := jsonField(f); name == field && v.Kind() == reflect.String {
+			return v.String()
 		}
 	}
 	return ""

@@ -21,7 +21,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/module"
+	"se/internal/module/host"
 	"se/internal/sentinel/sentinelname"
 	"se/internal/state"
 )
@@ -670,7 +670,7 @@ func (k *Kept) Soon(x sio.IO, p string, late func(found []api.Finding, line stri
 		err   error
 	}
 	look := func() (s said) {
-		if broke := module.Caught(func() { s.found, s.line, s.err = k.afterChange(x, p) }); broke != nil {
+		if broke := host.Caught(func() { s.found, s.line, s.err = k.afterChange(x, p) }); broke != nil {
 			s.err = broke
 		}
 		return s

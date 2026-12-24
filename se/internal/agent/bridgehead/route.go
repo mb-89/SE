@@ -15,10 +15,10 @@ import (
 	"se/internal/agent/start"
 	"se/internal/agent/statusbar"
 	"se/internal/agent/typed"
-	sio "se/internal/io"
 	harnessio "se/internal/io/harness"
-	"se/internal/io/localdoor"
-	"se/internal/module"
+	"se/internal/io/localdoor/talk"
+	sio "se/internal/io/port"
+	"se/internal/module/host"
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/sentinel"
@@ -109,14 +109,14 @@ type Bridge struct {
 func pass() []byte { return []byte(`{}`) }
 
 // answerWait is how long a hook waits for the route: a little less than the harness waits for the answer
-// (localdoor.Wait, AB1.5 H14), so that it always gets one that says what happened. The work goes on after it.
-func answerWait(event string) time.Duration { return localdoor.Wait(event) - 200*time.Millisecond }
+// (talk.Wait, AB1.5 H14), so that it always gets one that says what happened. The work goes on after it.
+func answerWait(event string) time.Duration { return talk.Wait(event) - 200*time.Millisecond }
 
 // Route answers one hook post of the harness (route). A tool call whose answer does not come, because something in
 // the daemon is stuck or breaks, passes, and its answer says that nobody checked it. Such a call counts once, also when
 // the late route ends with no verdict after the answer.
 func (b Bridge) Route(harness string, body []byte, header func(key string) string) []byte {
-	event := localdoor.Event(body)
+	event := talk.Event(body)
 	if event == "" && harness == "claude" && len(body) > 0 {
 		return refused("the call cannot be read: it is no JSON that names its event, or it is nested too deep")
 	}
@@ -132,12 +132,12 @@ func (b Bridge) Route(harness string, body []byte, header func(key string) strin
 	missed := sync.OnceFunc(func() {
 		b.Missed.add(1)
 		if b.Missed != nil { // no answer waits for the line, and none breaks with it
-			b.Missed.scans.Go(func() { _ = module.Caught(func() { b.passed(body) }) })
+			b.Missed.scans.Go(func() { _ = host.Caught(func() { b.passed(body) }) })
 		}
 	})
 	go func() {
 		var r result
-		r.broke = module.Caught(func() { r.answer = b.route(harness, body, header, missed) })
+		r.broke = host.Caught(func() { r.answer = b.route(harness, body, header, missed) })
 		got <- r
 	}()
 	cause := "no answer within " + answerWait(event).String()
@@ -147,7 +147,7 @@ func (b Bridge) Route(harness string, body []byte, header func(key string) strin
 			return b.withLate(harness, event, body, r.answer)
 		}
 		cause = r.broke.Error()
-		if event == "PreToolUse" && harness == "claude" && module.Caught(func() { b.route(harness, still(body), header, func() {}) }) == nil {
+		if event == "PreToolUse" && harness == "claude" && host.Caught(func() { b.route(harness, still(body), header, func() {}) }) == nil {
 			return refused(cause) // SE judges a call that does nothing, so this one is the cause
 		}
 	case <-late:
@@ -319,17 +319,17 @@ func (b Bridge) route(harness string, body []byte, header func(key string) strin
 	p.Missed = missed
 	env := map[string]string{}
 	maps.Copy(env, b.Env)
-	for hd, v := range localdoor.Headers() {
-		if hd != localdoor.PathHeader { // every other one is of the session that started the daemon
+	for hd, v := range talk.Headers() {
+		if hd != talk.PathHeader { // every other one is of the session that started the daemon
 			delete(env, v)
 		}
 		if s := header(hd); s != "" && !strings.HasPrefix(s, "$") { // "$SE_ROLE": the variable was not set
-			set(env, v, localdoor.Unescape(s))
+			set(env, v, talk.Unescape(s))
 		}
 	}
 	if b.Paths != nil {
-		if path := header(localdoor.PathHeader); path != "" {
-			b.Paths.Store(m.Session, localdoor.Unescape(path))
+		if path := header(talk.PathHeader); path != "" {
+			b.Paths.Store(m.Session, talk.Unescape(path))
 		} else if path, ok := b.Paths.Load(m.Session); ok {
 			set(env, "PATH", path.(string))
 		}

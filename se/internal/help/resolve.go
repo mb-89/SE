@@ -6,9 +6,10 @@ package help
 // a setting and why.
 
 import (
+	"cmp"
 	"fmt"
 	"maps"
-	"path"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -17,7 +18,8 @@ import (
 
 	"se/internal/api"
 	"se/internal/errid"
-	sio "se/internal/io"
+	"se/internal/errid/register"
+	sio "se/internal/io/port"
 	"se/internal/msg"
 	"se/internal/resolve/spelling"
 	"se/internal/sedoc"
@@ -26,17 +28,6 @@ import (
 
 // SettingsName is the value of the effective settings that help reads (the wiring, help.settings).
 const SettingsName = settings.Name
-
-// label gives the one-word source label of a source of settings/effective.
-func label(source string) string {
-	switch source {
-	case settings.FromProject:
-		return settings.ProjectFile
-	case settings.FromSession:
-		return "chat"
-	}
-	return source
-}
 
 // SettingsOf gives the settings of the project from a value of settings/effective. Help keeps no copy (DEC-U46), and an
 // ask names no chat, so a chat's own value is left out.
@@ -63,23 +54,14 @@ func SettingsOf(v sio.Value, chat string) ([]*msg.Settings, error) {
 	return out, nil
 }
 
-// ReadSettings reads one settings message from its bytes. A newer major version is refused with Q5.
-func ReadSettings(data []byte) (*msg.Settings, error) {
-	s := &msg.Settings{}
-	if err := msg.DecodeInto(data, s); err != nil {
-		return nil, err
-	}
-	return s, nil
-}
-
 // Resolve answers a question that names a setting key or a template field (EX1.3 bless: se help <name>). It says
 // false for any other question; EX1.1's search answers that. The rule for a dotted word, in this order: a setting key
 // is a setting; a help entry's topic is that entry; a first part that names a template of ts is a field; a first part
 // of a setting key is a mistyped setting; else the near keys and fields, if any.
 func Resolve(ss []*msg.Settings, es []Entry, ts Templates, question string) (*msg.Answer, bool) {
 	var ws []string
-	for _, w := range tokens(question) {
-		if dotted(w) {
+	for _, f := range strings.Fields(strings.ToLower(question)) {
+		if w := strings.Trim(f, "`'\"?!,;:.()"); dotted.MatchString(w) { // without quotes and end marks
 			ws = append(ws, w)
 		}
 	}
@@ -88,9 +70,9 @@ func Resolve(ss []*msg.Settings, es []Entry, ts Templates, question string) (*ms
 			return value(ss[i], es), true
 		}
 	}
-	keys, firsts := names(ss, ts)
+	keys := names(ss, ts)
 	for _, w := range ws {
-		if slices.ContainsFunc(es, func(e Entry) bool { return strings.EqualFold(e.Topic, api.RuleID(w)) }) {
+		if slices.ContainsFunc(es, func(e Entry) bool { return strings.EqualFold(e.Topic, register.RuleID(w)) }) {
 			continue
 		}
 		first, rest, _ := strings.Cut(w, ".")
@@ -100,7 +82,7 @@ func Resolve(ss []*msg.Settings, es []Entry, ts Templates, question string) (*ms
 			}
 			return closest("field "+rest+" in the template "+t.Def()+" ("+w+")", settings.Closest(fieldsOf(t), w)), true
 		}
-		if firsts[first] {
+		if slices.ContainsFunc(ss, func(s *msg.Settings) bool { return strings.HasPrefix(s.Key+".", first+".") }) {
 			return closest("setting "+w, settings.Closest(keys, w)), true
 		}
 		if near := spelling.Near(w, keys); len(near) > 0 {
@@ -110,18 +92,16 @@ func Resolve(ss []*msg.Settings, es []Entry, ts Templates, question string) (*ms
 	return nil, false
 }
 
-// names gives every setting key and every <template>.<field> name, and the first parts of the setting keys.
-func names(ss []*msg.Settings, ts Templates) ([]string, map[string]bool) {
+// names gives every setting key and every <template>.<field> name.
+func names(ss []*msg.Settings, ts Templates) []string {
 	var keys []string
-	firsts := map[string]bool{}
 	for _, s := range ss {
 		keys = append(keys, s.Key)
-		firsts[strings.SplitN(s.Key, ".", 2)[0]] = true
 	}
 	for _, n := range ts.Names() {
 		keys = append(keys, fieldsOf(ts.Get(n))...)
 	}
-	return keys, firsts
+	return keys
 }
 
 // closest answers an unknown key or field, what, with the closest names, if any is close.
@@ -146,24 +126,22 @@ func value(s *msg.Settings, es []Entry) *msg.Answer {
 			lines = append(lines, e.Text)
 		}
 	}
-	return &msg.Answer{Text: fmt.Sprintf("%s: %s, source: %s", s.Key, v, label(s.Source)),
+	source := cmp.Or(map[string]string{settings.FromProject: settings.ProjectFile, settings.FromSession: "chat"}[s.Source], s.Source) // in one word
+	return &msg.Answer{Text: fmt.Sprintf("%s: %s, source: %s", s.Key, v, source),
 		Link: "se help " + s.Key, Lines: lines}
 }
 
 // field answers a field path of template t: its value in the merged template and the template that set its top
 // field, named in the link. It gives nil for no such field.
 func field(t *sedoc.Template, path string) *msg.Answer {
-	parts := strings.Split(path, ".")
 	v, ok := t.Schema(), true
-	for _, p := range parts {
+	for p := range strings.SplitSeq(path, ".") {
 		if v, ok = child(v, p); !ok {
 			return nil
 		}
 	}
-	src := t.Source(parts[0])
-	if src == "" {
-		src = t.Def()
-	}
+	top, _, _ := strings.Cut(path, ".")
+	src := cmp.Or(t.Source(top), t.Def())
 	return &msg.Answer{
 		Text: fmt.Sprintf("%s.%s: %s, source: template", strings.ToLower(t.Def()), path, oneLine(v)),
 		Link: "se help " + strings.ToLower(src) + " template"}
@@ -231,17 +209,13 @@ func TemplateEntries(ts Templates) []Entry {
 			}
 		}
 		var fields []string
-		for _, f := range fieldsOf(t) {
-			f = strings.TrimPrefix(f, name+".")
+		for _, f := range t.Fields() {
 			if src := t.Source(f); src != "" && src != t.Def() {
 				f += " (from " + src + ")"
 			}
 			fields = append(fields, f)
 		}
-		var parts []string
-		if text != "" {
-			parts = append(parts, text)
-		}
+		parts := []string{text}
 		if len(t.Parents) > 0 {
 			parts = append(parts, "Parents: "+strings.Join(t.Parents, ", ")+".")
 		}
@@ -262,8 +236,7 @@ func FieldEntries(ts Templates) []Entry {
 		for _, e := range t.Check(map[string]any{}, sedoc.Complete) {
 			must[e.Field()] = true // an empty item lacks what every item must have
 		}
-		for _, topic := range fieldsOf(t) {
-			f := topic[strings.Index(topic, ".")+1:]
+		for _, f := range t.Fields() {
 			var parts []string
 			c, listed := t.Choices(f)
 			if c.Doc != "" {
@@ -282,46 +255,13 @@ func FieldEntries(ts Templates) []Entry {
 			if src := t.Source(f); src != "" && src != t.Def() {
 				parts = append(parts, "From the template "+src+".")
 			}
-			out = append(out, Entry{Topic: topic, Kind: "field", Text: strings.Join(parts, " "),
+			out = append(out, Entry{Topic: strings.ToLower(t.Def()) + "." + f, Kind: "field", Text: strings.Join(parts, " "),
 				See: []string{strings.ToLower(n) + " template"}})
 		}
 	}
 	return out
 }
 
-// tokens gives the words of a question in lower case, with quotes and end marks cut off.
-func tokens(q string) []string {
-	var out []string
-	for _, f := range strings.Fields(strings.ToLower(q)) {
-		if w := strings.Trim(f, "`'\"?!,;:.()"); w != "" {
-			out = append(out, w)
-		}
-	}
-	return out
-}
-
-// dotted says whether w has the form of a key or a field: two or more parts joined by dots, each part a letter
-// first, then letters, digits or hyphens.
-func dotted(w string) bool {
-	parts := strings.Split(w, ".")
-	if len(parts) < 2 {
-		return false
-	}
-	for _, p := range parts {
-		if p == "" || p[0] < 'a' || p[0] > 'z' || strings.Trim(p, "abcdefghijklmnopqrstuvwxyz0123456789-") != "" {
-			return false
-		}
-	}
-	return true
-}
-
-// DocumentEntries gives one help entry for each document that se doc create makes, kind document, topic "<name> document":
-// what its template says of itself, and the command that makes it.
-func DocumentEntries() []Entry {
-	var out []Entry
-	for _, d := range documents() {
-		out = append(out, Entry{Topic: strings.ReplaceAll(path.Base(d.Name), "-", " ") + " document", Kind: "document",
-			Text: d.Says + " se doc create se-std/" + d.Name + " <file.md> --instance '{}' starts one, and its answer names each field."})
-	}
-	return out
-}
+// dotted has the form of a key or a field: two or more parts joined by dots, each part a letter first, then letters, digits
+// or hyphens.
+var dotted = regexp.MustCompile(`^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+$`)

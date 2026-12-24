@@ -3,19 +3,19 @@ package app
 import (
 	"errors"
 	"fmt"
-	"se/internal/checks/takes"
-	sentinelpart "se/internal/sentinel/part"
 	"strings"
 	"testing"
 
+	"se/internal/checks/takes"
 	views "se/internal/derived"
 	sio "se/internal/io"
 	"se/internal/io/files"
-	"se/internal/io/harness"
+	"se/internal/io/harness/chatwords"
 	"se/internal/io/vcs"
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/sentinel"
+	sentinelpart "se/internal/sentinel/part"
 	"se/internal/settings"
 )
 
@@ -50,7 +50,7 @@ func guarded(t *testing.T, yaml string) (x sio.IO, tree *files.Fake, git *vcs.Fa
 	}
 	looks = new(int)
 	x.Files, x.VCS, x.Install, x.Dir = tree, walks{git, looks}, "/se", "/r"
-	x.Env = map[string]string{harness.SessionVar: "c1"}
+	x.Env = map[string]string{chatwords.SessionVar: "c1"}
 	port, err := x.Hub.Port(sentinel.ModuleName)
 	if err != nil {
 		t.Fatal(err)

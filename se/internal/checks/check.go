@@ -24,7 +24,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/items"
-	"se/internal/learn/retro"
+	"se/internal/learn/retro/tracked"
 	"se/internal/msg"
 	"se/internal/resolve/spelling"
 	"se/internal/state"
@@ -550,7 +550,7 @@ func fileRules(formats map[string]string) []rule {
 		{id: string(errid.TestMissing), reads: contracts, find: untested, tree: true, place: byCause},
 		{id: string(errid.IdTwice), reads: md, find: duplicateID, tree: true, place: byItem},
 		{id: string(errid.IdByHand), reads: md, find: notTaken, tree: true},
-		{id: string(errid.RetroTracked), reads: retro.IsFile, find: aRetro, place: byCause, late: true},
+		{id: string(errid.RetroTracked), reads: tracked.IsFile, find: aRetro, place: byCause, late: true},
 		{id: ExampleRule, reads: md, find: noExample},
 		{id: issuerefs.Defers, reads: md, find: issueRefs(issuerefs.Defers)},
 		{id: issuerefs.Bare, reads: md, find: issueRefs(issuerefs.Bare)},

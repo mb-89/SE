@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"strings"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 // Finding is one fault of a page: the check that found it, where it is, and what is wrong.

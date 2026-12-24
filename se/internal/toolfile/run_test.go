@@ -14,8 +14,8 @@ import (
 	"time"
 
 	"se/internal/errid"
-	sio "se/internal/io"
 	"se/internal/io/files"
+	sio "se/internal/io/port"
 	"se/internal/msg"
 	"se/internal/testkit/hubkit"
 )
@@ -325,5 +325,35 @@ func TestRealFlowFileIsAToolFile(t *testing.T) {
 	m, broken := manifestOf(b)
 	if broken != "" || len(m.Commands) < 10 {
 		t.Errorf("%s, %d commands", broken, len(m.Commands))
+	}
+}
+
+// readsOnce counts how often the module reads se.yaml through its door.
+type readsOnce struct {
+	*memDoor
+	reads int
+}
+
+type countedFiles struct {
+	sio.Files
+	d *readsOnce
+}
+
+func (d *readsOnce) Files() sio.Files { return countedFiles{d.f, d} }
+
+func (f countedFiles) Read(p string) ([]byte, error) {
+	if p == projectFile {
+		f.d.reads++
+	}
+	return f.Files.Read(p)
+}
+
+// What the hub hears of a project is of one state of its se.yaml: one look reads the file once.
+func TestTheProjectFileIsReadOnce(t *testing.T) {
+	h := hubkit.New(t, ModuleName)
+	d := &readsOnce{memDoor: &memDoor{f: tree(t, map[string]string{"greeter": sample(t)})}}
+	t.Cleanup(Start(h.Hub(), d, nil))
+	if d.reads != 1 || !elements(h)["greeter"] {
+		t.Errorf("%d reads of se.yaml, and the tools of %v; want one read and the tool greeter", d.reads, elements(h))
 	}
 }

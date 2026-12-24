@@ -41,19 +41,14 @@ func (t Tool) In(place string) bool {
 
 // Registry holds every tool of the manifests once, sorted by name. RG1.2 generates the commands and RG1.3 the MCP
 // tools from it.
-type Registry struct {
-	tools   []Tool
-	byName  map[string]int
-	byAgent map[string]int
-}
+type Registry struct{ tools []Tool }
 
 const registered = "each command of the manifests is registered once, with a purpose and at least one place"
 
 // New registers the commands of the manifests. It refuses a command declared twice, a command with no purpose and a
 // command with no place.
 func New(ms []*Manifest) (*Registry, error) {
-	r := &Registry{byName: map[string]int{}, byAgent: map[string]int{}}
-	owner := map[string]string{}
+	r, owner := &Registry{}, map[string]string{}
 	var errs []error
 	for _, m := range ms {
 		for _, c := range m.Commands {
@@ -78,10 +73,6 @@ func New(ms []*Manifest) (*Registry, error) {
 		return nil, errors.Join(errs...)
 	}
 	slices.SortFunc(r.tools, func(a, b Tool) int { return strings.Compare(a.Name, b.Name) })
-	for i, t := range r.tools {
-		r.byName[t.Name] = i
-		r.byAgent[t.AgentName()] = i
-	}
 	return r, nil
 }
 
@@ -98,17 +89,20 @@ func Default() (*Registry, error) {
 func (r *Registry) Tools() []Tool { return slices.Clone(r.tools) }
 
 // Get gives the tool with the name (the words after se).
-func (r *Registry) Get(name string) (Tool, bool) { return r.at(r.byName, name) }
+func (r *Registry) Get(name string) (Tool, bool) {
+	return r.find(func(t Tool) bool { return t.Name == name })
+}
 
 // Agent gives the tool with the agent tool name (se_cfg_set).
-func (r *Registry) Agent(name string) (Tool, bool) { return r.at(r.byAgent, name) }
+func (r *Registry) Agent(name string) (Tool, bool) {
+	return r.find(func(t Tool) bool { return t.AgentName() == name })
+}
 
-func (r *Registry) at(index map[string]int, key string) (Tool, bool) {
-	i, ok := index[key]
-	if !ok {
-		return Tool{}, false
+func (r *Registry) find(ok func(Tool) bool) (Tool, bool) {
+	if i := slices.IndexFunc(r.tools, ok); i >= 0 {
+		return r.tools[i], true
 	}
-	return r.tools[i], true
+	return Tool{}, false
 }
 
 // In gives the tools that declare the place, sorted by name.

@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"se/internal/errid"
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 	"se/internal/msg"
 )
 
@@ -87,12 +87,8 @@ func (l *List) Send(address string, texts []Text) error {
 		return nil
 	}
 	var hits []string
-	n := 0
 	for _, t := range texts {
 		for _, h := range l.Hits(t) {
-			if n++; n > maxShown {
-				continue
-			}
 			at := t.At
 			if t.Line > 0 {
 				at = fmt.Sprintf("%s line %d", at, t.Line+h.Line-1)
@@ -102,11 +98,12 @@ func (l *List) Send(address string, texts []Text) error {
 			hits = append(hits, fmt.Sprintf("%s column %d: %s", at, h.Column, h.Label))
 		}
 	}
+	n := len(hits)
 	if n == 0 {
 		return nil
 	}
 	if n > maxShown {
-		hits = append(hits, fmt.Sprintf("and %d more", n-maxShown))
+		hits = append(hits[:maxShown], fmt.Sprintf("and %d more", n-maxShown))
 	}
 	places := "1 place"
 	if n > 1 {
@@ -130,9 +127,14 @@ func (c Config) Where(home string) string {
 	return p
 }
 
+// Git is what this package asks of version control (sio.VersionControl says what it answers).
+type Git interface {
+	Outgoing(remote, ref string, most int, wanted func(address string) bool) (addresses []string, sent []sio.Sent, err error)
+}
+
 // Outgoing is Send for a push of ref to the remote with the port g: it reads the commits that the remote does not have, and the
 // texts more. For a host that is not public it reads none. most bounds the bytes that it reads (sio.ErrTooMuch); 0: all.
-func Outgoing(g sio.VersionControl, l *List, remote, ref string, most int, more ...Text) error {
+func Outgoing(g Git, l *List, remote, ref string, most int, more ...Text) error {
 	addresses, sent, err := g.Outgoing(remote, ref, most, l.open)
 	if err != nil {
 		return err
@@ -153,7 +155,7 @@ func Outgoing(g sio.VersionControl, l *List, remote, ref string, most int, more 
 func (l *List) open(address string) bool { return l.Public(HostOf(address)) }
 
 // Goes says whether a push to the remote with the port g goes to a public host. It reads no commit.
-func Goes(g sio.VersionControl, l *List, remote string) (bool, error) {
+func Goes(g Git, l *List, remote string) (bool, error) {
 	addresses, _, err := g.Outgoing(remote, "HEAD", 0, func(string) bool { return false })
 	return slices.ContainsFunc(addresses, l.open), err
 }

@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	sio "se/internal/io"
-	"se/internal/io/harness"
+	"se/internal/io/harness/chatwords"
 	"se/internal/io/programs"
 	"se/internal/msg"
 	"se/internal/toolfile"
@@ -116,7 +116,7 @@ func TestCommandsInEachPlace(t *testing.T) {
 	if names, _, _ := agentTools(t, x, call); slices.ContainsFunc(names, func(n string) bool { return strings.HasPrefix(n, "se_tool_greeter") }) {
 		t.Errorf("the agent has the commands twice: %v", names)
 	}
-	x.Env = harness.WithChat(x.Env, "c1")
+	x.Env = chatwords.WithChat(x.Env, "c1")
 	if code, out, errs := run(x, "", "tool", "greeter", "sign"); code == 0 || code == 5 || !strings.Contains(errs, "only the person runs se tool greeter sign") {
 		t.Errorf("an agent signs: %d %q %q", code, out, errs)
 	}

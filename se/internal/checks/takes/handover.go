@@ -12,7 +12,8 @@ import (
 	"se/internal/checks/testfile"
 	"se/internal/derived"
 	sio "se/internal/io"
-	"se/internal/learn/retro"
+	"se/internal/io/programs/quote"
+	"se/internal/learn/retro/tracked"
 	"se/internal/sentinel/line"
 	"se/internal/state"
 )
@@ -37,7 +38,7 @@ func private(x sio.IO, base string, files []string) (out []Taken, err error) {
 	}{
 		{HandoverName, "handover", "a handover is private and never committed (HND1)",
 			"take it out of the commit (git rm --cached <file>); SE keeps its handover in .se/handover.md, which Git ignores", state.IsHandoverFile},
-		{RetroName, "retro", "a retro and its times are private and never committed (F57.h)", testfile.RetroOut, retro.IsFile},
+		{RetroName, "retro", "a retro and its times are private and never committed (F57.h)", testfile.RetroOut, tracked.IsFile},
 	} {
 		ps := slices.DeleteFunc(slices.Clone(files), func(p string) bool {
 			if !k.is(p) {
@@ -185,7 +186,7 @@ func PushTakes(x sio.IO, remote, id, far, chat string) (Sends, error) {
 		case isNew && state.IsHandoverFile(f.Path):
 			hit[HandoverName] = append(hit[HandoverName], f)
 			continue
-		case isNew && retro.IsFile(f.Path):
+		case isNew && tracked.IsFile(f.Path):
 			hit[RetroName] = append(hit[RetroName], f)
 			continue
 		case allowed.has(f.Path) || filtered(now, f.Path):
@@ -232,7 +233,7 @@ func inHistory(rule string, fs []sio.Carried, c sio.Cargo, allowed Allowed) Take
 	var says, paths, names []string
 	for _, f := range fs {
 		names = append(names, f.Path)
-		if p := sio.Quote(f.Path); !slices.Contains(paths, p) {
+		if p := quote.Word(f.Path); !slices.Contains(paths, p) {
 			paths = append(paths, p)
 			says = append(says, fmt.Sprintf("%s in the commit %.7s", f.Path, f.Commit))
 		}

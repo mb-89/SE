@@ -11,7 +11,9 @@ import (
 
 	"se/internal/api"
 	"se/internal/checks/testfile"
+	"se/internal/errid/register"
 	sio "se/internal/io"
+	"se/internal/io/programs/quote"
 	"se/internal/state"
 )
 
@@ -72,7 +74,7 @@ func (a Allowed) with(names ...string) string {
 			all = append(all, n)
 		}
 	}
-	return "/se:cfg set " + LargeKey + " " + sio.Quote(strings.Join(all, ",")) + ` --project --why "<why>"`
+	return "/se:cfg set " + LargeKey + " " + quote.Word(strings.Join(all, ",")) + ` --project --why "<why>"`
 }
 
 // firstFive gives the first five of says, and how many more there are.
@@ -94,7 +96,7 @@ func AtPush(x sio.IO, rule, chat string) string {
 	if rule == ManyName {
 		given = "warning"
 	}
-	key := api.LevelKey(api.RuleID(rule))
+	key := api.LevelKey(register.RuleID(rule))
 	v, _ := state.Read(x, state.Schema{key: given}, chat).Get(key)
 	level, _ := v.Value.(string)
 	return level
@@ -197,7 +199,7 @@ func Big(x sio.IO, files, bases []string, allowed Allowed) (big, many Taken) {
 	}
 	heavy := func(rule, says, first string) Taken {
 		return Taken{Rule: rule, Cause: "the commit adds " + says + ": Git keeps it for good, also after a later commit takes it out",
-			Remedy: "take it out in a call of its own (git rm --cached " + sio.Quote(first) + ") and write the line /" + first + " into .gitignore, or keep it in a cache outside Git; does it belong there, the person "}
+			Remedy: "take it out in a call of its own (git rm --cached " + quote.Word(first) + ") and write the line /" + first + " into .gitignore, or keep it in a cache outside Git; does it belong there, the person "}
 	}
 	if len(large) > 0 {
 		var says, names []string

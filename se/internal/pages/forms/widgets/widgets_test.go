@@ -381,3 +381,32 @@ func TestErrorsHaveIDs(t *testing.T) {
 		}
 	}
 }
+
+// A wrong entry in a list takes no field from the entries beside it.
+func TestAWrongEntryLeavesTheOthersTheirFields(t *testing.T) {
+	e := shipped(t)["se-std/form/modules"]
+	for _, doc := range e.docs {
+		doc := doc.(map[string]any)
+		doc["modules"] = append(doc["modules"].([]any), 0.0)
+		d, err := Form(e.schema, doc, nil)
+		if err != nil || strings.Contains(d.HTML, "The template has no field here") || !strings.Contains(d.HTML, `<p class="fall">The template does not allow this value here. The document holds: 0</p>`) {
+			t.Errorf("%v\n%s", err, d.HTML)
+		}
+	}
+}
+
+// CUE puts quotes around a key with a hyphen. A wrong value there takes no option from the choices of the other fields.
+func TestAWrongValueAtAKeyWithAHyphenKeepsTheOptions(t *testing.T) {
+	e := shipped(t)["se-std/pugh"]
+	doc := e.docs["bike-light.json"].(map[string]any)
+	doc["candidates"].([]any)[0].(map[string]any)["marks"].(map[string]any)["no-work"] = "cost"
+	fs, err := Fields(e.schema, doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range fs {
+		if f.Name == "winner" && !reflect.DeepEqual(f.Fields[0].Options, []any{"today", "sensor", "dynamo", "sensor-screw"}) {
+			t.Errorf("the choice of the winner has the options %v", f.Fields[0].Options)
+		}
+	}
+}

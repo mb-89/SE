@@ -3,13 +3,13 @@ package checks
 import (
 	"encoding/json"
 	"reflect"
-	"se/internal/checks/store"
-	"se/internal/errid"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"se/internal/checks/store"
+	"se/internal/errid/register"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
@@ -116,7 +116,7 @@ func TestANewerManifestStillOwnsItsCode(t *testing.T) {
 		}
 	}
 	r := newRun(x)
-	if r.elements(); !r.errs[errid.Name("pump.dry")] {
+	if r.elements(); !r.errs[register.Name("pump.dry")] {
 		t.Error("the error of the newer manifest is not registered")
 	}
 }

@@ -19,7 +19,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
-	"se/internal/io/localdoor"
+	"se/internal/io/localdoor/talk"
 	"se/internal/io/programs"
 	"se/internal/io/releases"
 	"se/internal/io/vcs"
@@ -80,7 +80,7 @@ func TestRealClaudeAcceptsHooks(t *testing.T) {
 	}
 	dir := t.TempDir()
 	out, err := plugin.Generate(plugin.Input{Tools: reg.Tools(), Version: releases.This(), Install: dir,
-		Door: plugin.Door{Port: localdoor.First, Token: strings.Repeat("ab", 32)}, Hooks: resolve.BuiltinTable().Hooks})
+		Door: plugin.Door{Port: talk.First, Token: strings.Repeat("ab", 32)}, Hooks: resolve.BuiltinTable().Hooks})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -129,7 +129,7 @@ type realRig struct {
 	bin, proj string
 	exe       string
 	env       []string
-	door      localdoor.Config
+	door      talk.Config
 	got       chan string
 	daemon    hub.Real // the daemon's machine: its standing file names its pid
 	client    *hub.Bus // the test's own connection: a workspace client, which holds the hub up
@@ -205,11 +205,11 @@ func newRealRig(t *testing.T) *realRig {
 		t.Fatal(err)
 	}
 	t.Cleanup(stop)
-	var c localdoor.Config
+	var c talk.Config
 	end := time.Now().Add(5 * time.Second) // the daemon writes hook.json once its door listens
 	for {
 		bs, err := os.ReadFile(filepath.Join(run, "hook.json"))
-		if c, err = localdoor.Decode(bs); err == nil || time.Now().After(end) {
+		if c, err = talk.Decode(bs); err == nil || time.Now().After(end) {
 			break
 		}
 		time.Sleep(10 * time.Millisecond)
@@ -226,7 +226,7 @@ func (r *realRig) http(in []byte) string {
 	req, _ := http.NewRequest(http.MethodPost, "http://127.0.0.1:"+itoa(r.door.Port)+"/hook/claude", bytes.NewReader(in))
 	req.Header.Set("Authorization", "Bearer "+r.door.Token)
 	req.Header.Set("Content-Type", "application/json")
-	res, err := (&http.Client{Timeout: localdoor.Wait(localdoor.Event(in)), Transport: &http.Transport{Proxy: nil}}).Do(req)
+	res, err := (&http.Client{Timeout: talk.Wait(talk.Event(in)), Transport: &http.Transport{Proxy: nil}}).Do(req)
 	if err != nil {
 		r.t.Fatal(err)
 	}

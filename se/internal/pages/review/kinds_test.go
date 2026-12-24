@@ -2,6 +2,8 @@ package review
 
 import (
 	"bytes"
+	"compress/gzip"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"maps"
@@ -117,6 +119,7 @@ func TestTheLaterVersionIsTaken(t *testing.T) {
 		"a late copy of an old page":      {at("16", "new"), [][]byte{one(at("15", "old"))}, "new", 0, 0},
 		"two copies after the stored one": {at("14", "old"), [][]byte{one(at("16", "new")), one(at("15", "older")), one(ana("c-ana-2", "n1"))}, "new", 1, 1},
 		"two copies of one time":          {ana("c-ana-2", "n1"), [][]byte{one(at("15", "first")), one(at("15", "second"))}, "second", 0, 1},
+		"a time before the year 1":        {ana("c-ana-2", "n1"), [][]byte{one(strings.Replace(ana("c-ana-1", "n2"), "2026-12", "0000-12", 1))}, "Ana on n2", 1, 0},
 		"the same in two copies":          {ana("c-ana-2", "n1"), [][]byte{one(at("15", "one")), one(at("15", "one"))}, "one", 1, 0},
 	} {
 		in, s, _ := rig()
@@ -141,6 +144,41 @@ func TestTheLaterVersionIsTaken(t *testing.T) {
 	}
 }
 
+// What is already known is not written again, also when an old copy has another way to write the name, or a place is still gone. A state that
+// changed is told with a note. Entries that fit in each copy, and make a circle with the stored ones, are refused.
+//
+// serves: F59.c
+func TestACopyMeetsWhatIsStored(t *testing.T) {
+	at := func(id, author, day, answers string) string {
+		return strings.Replace(comment(id, author, "2026-12-14T09:00:00Z", "T", "n2", "", answers), `"state"`, `"modified":"2026-12-`+day+`T09:00:00Z","state"`, 1)
+	}
+	of := func(comments ...string) []byte { return savedCopy(`"queue.md"`, snap, comments...) }
+	in, s, n := rig()
+	doImport(t, in, today, of(at("c-1", "Ana Lima", "16", ""), at("c-2", "Ben Ray", "16", "c-1")))
+	writes := s.writes
+	if r := doImport(t, in, today, of(at("c-1", "ana lima", "15", ""))); s.writes != writes || r.Result != (Result{Same: 1}) {
+		t.Errorf("an old copy: %+v and %d writes", r, s.writes-writes)
+	}
+	if _, err := in.Import(today, [][]byte{of(at("c-2", "Ben Ray", "15", ""), at("c-1", "Ana Lima", "17", "c-2"))}); err == nil || !strings.Contains(err.Error(), "reaches no root") || s.writes != writes {
+		t.Errorf("a circle of replies: %v and %d writes", err, s.writes-writes)
+	}
+	gone := Page{Name: "queue", File: "queue.md", Nodes: today.Nodes[:1]}
+	doImport(t, in, gone, of(at("c-1", "Ana Lima", "18", "")))
+	writes = s.writes
+	if r := doImport(t, in, gone, of(at("c-1", "Ana Lima", "18", ""))); len(r.Gone) != 1 || s.writes != writes {
+		t.Errorf("the place is still gone: %+v and %d writes", r, s.writes-writes)
+	}
+	state := func(day, to string) []byte {
+		return []byte(strings.Replace(string(of(at("c-1", "Ana Lima", "18", ""))), `"decisions":[]`,
+			`"decisions":[],"states":[{"id":"s-1","author":"Ana Lima","created":"2026-12-`+day+`T09:00:00Z","target":"c-1","state":"`+to+`"}]`, 1))
+	}
+	doImport(t, in, today, state("18", "open"))
+	told := len(n.texts)
+	if r := doImport(t, in, today, state("19", "resolved")); len(n.texts) != told+1 || r.Changed != 1 {
+		t.Errorf("a state that changed: %+v and %d notes", r, len(n.texts)-told)
+	}
+}
+
 // Where a comment stands after its page changed: the target that is stored, and what SE remembers of a place that is gone. A place that
 // is found again is gone no more.
 //
@@ -157,6 +195,7 @@ func TestWhereACommentStands(t *testing.T) {
 		{"nothing changed", `"node":"n2","quote":"second","start":4,"end":10`, today, `{"chapter":"queue","end":10,"node":"n2","quote":"second","start":4}`, ""},
 		{"nobody knows the places", `"node":"n7"`, Page{Name: "queue"}, `{"chapter":"queue","node":"n7"}`, ""},
 		{"it moved, and its quote is elsewhere in it", `"node":"n2","quote":"second","start":4,"end":10`, page(n1, n8), `{"chapter":"queue","node":"n8","quote":"second"}`, ""},
+		{"its quote has other spaces", `"node":"n2","quote":"second  paragraph"`, page(n1, n8), `{"chapter":"queue","node":"n8","quote":"second  paragraph"}`, ""},
 		{"it has no quote: the words of its paragraph", `"node":"n2"`, page(n1, n8), `{"chapter":"queue","node":"n8"}`, ""},
 		{"it was written anew", `"node":"n2"`, page(n1, Node{"n9", "A second paragraph now says it."}), `{"chapter":"queue","node":"n9"}`, ""},
 		{"gone", `"node":"n2","quote":"second"`, page(n1), `{"chapter":"queue","node":"n1","quote":"second"}`, `{"c-1":{"gone":true,"nearest":"n1"}}`},
@@ -223,6 +262,17 @@ Each number is an open note, also where a reader resolved the comment. `
 	}
 }
 
+// packed gives the data of a page as obs-html packs it, with off added to its checksum.
+func packed(html string, off byte) string {
+	var gz bytes.Buffer
+	w := gzip.NewWriter(&gz)
+	_ = json.NewEncoder(w).Encode(html)
+	w.Close()
+	b := gz.Bytes()
+	b[len(b)-8] += off
+	return `<script id="artifact-data">` + base64.StdEncoding.EncodeToString(b) + `</script>`
+}
+
 // The blocks of a copy are what a reader sees, whatever the page has around them; data that cannot be read gives the blocks of the page.
 // What a reader gets of a document is its title, the name of its note, and its text.
 //
@@ -233,6 +283,7 @@ func TestTheBlocksOfACopyAndTheTextOfADocument(t *testing.T) {
 	for page, want := range map[string][]Node{
 		`<script id="s">var a</script><style id="t">b{}</style><div id="obs-comments">x</div>` + p: a, `<P ID="a">Never closed`: {{"a", "Never closed"}}, p + row: {{"t:row-1", "Row"}},
 		p + `<script id="artifact-data">no base64!</script>`: a, p + `<script id="artifact-data">bm8gZ3ppcA==</script>`: a, p + `<script id="artifact-data">H4sIAAAAAAAA/w==</script>`: a,
+		p + packed(row, 0): {{"t:row-1", "Row"}}, p + packed(row, 1): a, // the second one is broken at its end
 	} {
 		if got := snapshotNodes([]byte(page)); !slices.Equal(got, want) {
 			t.Errorf("%s: %+v; want %+v", page, got, want)

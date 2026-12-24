@@ -10,7 +10,6 @@ import (
 	"slices"
 	"strings"
 
-	"se/internal/api"
 	"se/internal/checks/store"
 	"se/internal/checks/trace"
 	"se/internal/checks/worktree"
@@ -267,7 +266,7 @@ func staleSuite(x sio.IO, t *checkRun, p string, _ []byte) []store.Finding {
 	stale, asked := t.stale[m.Name]
 	if !asked {
 		args, _ := json.Marshal(map[string]string{"module": m.Name, "folder": m.Folder})
-		v, err := api.Call(x, "E7.io_stale", args)
+		v, err := x.Call("E7.io_stale", args)
 		t.Miss(string(errid.TestRealOld), err)
 		stale = v == true
 		if err == nil { // else the next file of the module tells it too

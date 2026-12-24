@@ -15,9 +15,10 @@ import (
 
 	"se/internal/cli"
 	"se/internal/errid"
-	"se/internal/hub"
+	"se/internal/hub/known"
 	sio "se/internal/io"
-	"se/internal/io/files"
+	"se/internal/io/files/owns"
+	"se/internal/io/port"
 	"se/internal/msg"
 	"se/internal/resolve"
 )
@@ -29,19 +30,19 @@ import (
 // Tags is what the setup asks about the editable tags of the clone, which the settings keep. Its caller brings it, for the
 // setup runs with no hub that it could ask.
 type Tags struct {
-	Read    func(x sio.IO) (map[string]string, []*msg.Refusal)                         // each tagged component, with its folder as written
-	Folders func(x sio.IO, root string) ([]Folder, []*msg.Refusal)                     // those that the project uses, sorted by name
-	Set     func(x sio.IO, root, path, written string) (name string, r *msg.Refusal)   // tags the component in the folder path
-	Drop    func(x sio.IO, name string) (had bool, r *msg.Refusal)                     // takes the tag away
-	Run     func(x sio.IO, dir string) (words []string, ok bool, refused *msg.Refusal) // the program that starts the component in dir
-	On      func(x sio.IO, name string) bool                                           // the setting component.<name>
+	Read    func(in port.InRepo) (map[string]string, []*msg.Refusal)                         // each tagged component, with its folder as written
+	Folders func(x sio.IO, root string) ([]Folder, []*msg.Refusal)                           // those that the project uses, sorted by name
+	Set     func(in port.InRepo, root, path, written string) (name string, r *msg.Refusal)   // tags the component in the folder path
+	Drop    func(in port.InRepo, name string) (had bool, r *msg.Refusal)                     // takes the tag away
+	Run     func(in port.InRepo, dir string) (words []string, ok bool, refused *msg.Refusal) // the program that starts the component in dir
+	On      func(in port.InRepo, name string) bool                                           // the setting component.<name>
 }
 
 // Folder is an editable component and the folder it comes from, absolute.
 type Folder struct{ Name, Path string }
 
-// recordPath is the project's own install record, in the form of the machine's one (hub.Record).
-const recordPath = hub.OwnModules + "/" + hub.RecordFile
+// recordPath is the project's own install record, in the form of the machine's one (known.Record).
+const recordPath = known.OwnModules + "/" + known.RecordFile
 
 // editableWord is the version of an editable component before the hash of its folder.
 const editableWord = "editable"
@@ -93,11 +94,11 @@ func (s *setup) build() (out builds, err error) {
 	for _, p := range refused {
 		out.say(p)
 	}
-	was := map[string]hub.Component{}
+	was := map[string]known.Component{}
 	for _, c := range old.Components {
 		was[c.Name] = c
 	}
-	var now hub.Record
+	var now known.Record
 	for _, it := range folders { // sorted by name
 		if it.Name == "se" { // one SE serves the machine: its RUNME.cmd installs it
 			continue
@@ -125,10 +126,10 @@ func (s *setup) build() (out builds, err error) {
 }
 
 // ready lets the RUNME.cmd of the component's folder get it ready, and gives its entry for the record.
-func (s *setup) ready(it Folder) (hub.Component, *msg.Refusal) {
+func (s *setup) ready(it Folder) (known.Component, *msg.Refusal) {
 	x := s.x
-	c := hub.Component{Name: it.Name, Names: []string{}, Dependencies: []string{}, Enabled: s.tags.On(x, it.Name)}
-	refuse := func(cause, expects, remedy string) (hub.Component, *msg.Refusal) {
+	c := known.Component{Name: it.Name, Names: []string{}, Dependencies: []string{}, Enabled: s.tags.On(x, it.Name)}
+	refuse := func(cause, expects, remedy string) (known.Component, *msg.Refusal) {
 		return c, msg.Refuse(errid.InstallEditable, it.Name+", editable from "+it.Path+": "+cause, expects, remedy)
 	}
 	words, runs, bad := s.tags.Run(x, it.Path)
@@ -203,7 +204,7 @@ func contentOf(x sio.IO, dir string) (string, error) {
 	if x.At != nil {
 		y := x.At(dir)
 		if ps, ok := tracked(y, dir); ok {
-			return files.TreeHash(y.Files.Read, ps)
+			return owns.TreeHash(y.Files.Read, ps)
 		}
 	}
 	ps, err := below(x, dir+"/")
@@ -212,7 +213,7 @@ func contentOf(x sio.IO, dir string) (string, error) {
 	}
 	ps = slices.DeleteFunc(ps, func(p string) bool { return strings.HasPrefix(p, ".git/") })
 	slices.Sort(ps)
-	return files.TreeHash(func(p string) ([]byte, error) { return x.Files.Read(dir + "/" + p) }, ps)
+	return owns.TreeHash(func(p string) ([]byte, error) { return x.Files.Read(dir + "/" + p) }, ps)
 }
 
 // tracked gives the files of the folder dir that Git tracks or would track, as the repository of y names them; false with
@@ -295,9 +296,9 @@ func toolFiles(x sio.IO) []string {
 
 // missing names each component that the project or one of its editable ones asks for and that is not here, with the one that
 // needs it (Q17.c). SE installs no released component yet, so the way out is a folder.
-func missing(x sio.IO, rec hub.Record) []cli.Note {
+func missing(x sio.IO, rec known.Record) []cli.Note {
 	have := func(n string) bool {
-		return slices.ContainsFunc(rec.Components, func(c hub.Component) bool { return c.Name == n })
+		return slices.ContainsFunc(rec.Components, func(c known.Component) bool { return c.Name == n })
 	}
 	users := map[string][]string{}
 	for _, n := range needs(x, "") {
@@ -318,31 +319,31 @@ func missing(x sio.IO, rec hub.Record) []cli.Note {
 	return out
 }
 
-func readRecord(x sio.IO) (r hub.Record, there bool, err error) {
+func readRecord(x sio.IO) (r known.Record, there bool, err error) {
 	b, err := x.Files.Read(recordPath)
 	if errors.Is(err, sio.ErrNotFound) {
 		return r, false, nil
 	}
 	if err == nil {
-		r, err = hub.ReadRecord(b)
+		r, err = known.ReadRecord(b)
 	}
 	return r, true, err
 }
 
 // writeRecord writes the record of the project, or takes it away when it names nothing. The same record is not written.
-func writeRecord(x sio.IO, r hub.Record) error {
+func writeRecord(x sio.IO, r known.Record) error {
 	old, err := x.Files.Read(recordPath)
 	if len(r.Components) == 0 {
 		if errors.Is(err, sio.ErrNotFound) {
 			return nil
 		}
-		return x.Files.Remove(recordPath, files.Installer)
+		return x.Files.Remove(recordPath, owns.Installer)
 	}
 	b, _ := json.MarshalIndent(r, "", " ")
 	if b = append(b, '\n'); err == nil && bytes.Equal(old, b) {
 		return nil
 	}
-	return x.Files.Write(recordPath, b, files.Installer)
+	return x.Files.Write(recordPath, b, owns.Installer)
 }
 
 // editable is `RUNME setup install --editable <folder>`: it tags the component of the folder and gets it ready.
@@ -371,7 +372,7 @@ func (s *setup) editable(typed string) cli.Answer {
 		return unkept(err)
 	}
 	rec, _, _ := readRecord(x)
-	if !slices.ContainsFunc(rec.Components, func(c hub.Component) bool { return c.Name == name }) { // its first build failed
+	if !slices.ContainsFunc(rec.Components, func(c known.Component) bool { return c.Name == name }) { // its first build failed
 		_, _ = s.tags.Drop(x, name)
 		_, _ = s.build()
 		return cli.Refuse(errid.InstallEditable, b.notes[0].Cause, b.notes[0].Remedy)
@@ -444,7 +445,7 @@ func (s *setup) removeEditable(name string) (cli.Answer, bool) {
 	if !had {
 		return cli.Answer{}, false
 	}
-	rec.Components = slices.DeleteFunc(rec.Components, func(c hub.Component) bool { return c.Name == name })
+	rec.Components = slices.DeleteFunc(rec.Components, func(c known.Component) bool { return c.Name == name })
 	if err := writeRecord(s.x, rec); err != nil {
 		return unkept(err), true
 	}
@@ -468,7 +469,7 @@ func (s *setup) editables() (lines []string, notes []cli.Note) {
 	rec, _, _ := readRecord(x)
 	for _, n := range slices.Sorted(maps.Keys(tags)) {
 		l := n + " editable, from " + tags[n]
-		i := slices.IndexFunc(rec.Components, func(c hub.Component) bool { return c.Name == n })
+		i := slices.IndexFunc(rec.Components, func(c known.Component) bool { return c.Name == n })
 		switch {
 		case n == "se":
 			l += " (for every project of this machine)"

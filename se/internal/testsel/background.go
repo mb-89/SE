@@ -51,7 +51,7 @@ type Mode struct {
 func ReadMode(settings sio.Value) Mode {
 	m := Mode{Quiet: DefaultQuiet, Checks: true}
 	var notes []string
-	if err := settings.Need(""); err != nil {
+	if err := sio.Need(settings, ""); err != nil {
 		notes = append(notes, "background runs are at their default: "+err.Error())
 	}
 	for _, x := range settings.Messages {

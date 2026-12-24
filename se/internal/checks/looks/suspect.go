@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strings"
 
-	"se/internal/api"
 	"se/internal/checks/say"
 	"se/internal/checks/store"
 	"se/internal/checks/trace"
@@ -132,7 +131,7 @@ func requirements(t *worktree.Run, g *trace.Graph) ([]ReqVerdict, []Look, []stri
 		return vs, open, nil, nil
 	}
 	args, _ := json.Marshal(map[string][]string{"tests": slices.Compact(slices.Sorted(slices.Values(asked)))})
-	got, err := api.Call(x, "E7.holds", args)
+	got, err := x.Call("E7.holds", args)
 	if err != nil {
 		return nil, nil, nil, err
 	}

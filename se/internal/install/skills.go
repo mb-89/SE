@@ -11,7 +11,7 @@ import (
 
 	"se/internal/cli"
 	sio "se/internal/io"
-	"se/internal/io/files"
+	"se/internal/io/files/owns"
 )
 
 // A component brings a skill as skills/<skill>/SKILL.md in its folder of the installation, with more files beside it. SE's
@@ -144,7 +144,7 @@ func emptied(x sio.IO, dir string, gone []string, want map[string][]byte) error 
 			used = used || strings.HasPrefix(w, top)
 		}
 		if !used {
-			if err := x.Files.RemoveAll(dir+strings.TrimSuffix(top, "/"), files.Installer); err != nil {
+			if err := x.Files.RemoveAll(dir+strings.TrimSuffix(top, "/"), owns.Installer); err != nil {
 				return err
 			}
 		}

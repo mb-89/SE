@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	sio "se/internal/io"
 	"se/internal/io/files"
+	sio "se/internal/io/port"
 )
 
 // This file answers from Git's own files what needs no git program: where the repository is, the branch, the commit of a
