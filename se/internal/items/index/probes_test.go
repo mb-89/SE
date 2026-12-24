@@ -1,12 +1,11 @@
 package index
 
 import (
-	"cmp"
-	"slices"
 	"sort"
 	"strings"
 
 	sio "se/internal/io"
+	"se/internal/items/filter"
 	"se/internal/msg"
 )
 
@@ -45,22 +44,25 @@ type Link struct {
 	From, Target, To string
 }
 
-// Backlinks gives the links that reach the item at path: a copy, sorted by the item they come from, then by
-// target. A link stands once per place in the text, so two links from one item give two.
-func (x *Index) Backlinks(p string) []Link {
+// Backlinks gives file.backlinks of the item at path, as a filter reads it: a link for each place in a text that reaches it,
+// sorted by the item it comes from. So two links from one item give two.
+func (x *Index) Backlinks(p string) []any {
 	x.mu.RLock()
 	defer x.mu.RUnlock()
-	var out []Link
-	for _, from := range slices.Compact(slices.Clone(x.now.links().back[p])) {
-		for _, t := range x.entries[from].Links {
-			if x.resolve(t) == p {
-				out = append(out, Link{From: from, Target: t, To: p})
-			}
-		}
+	e, ok := x.entries[p]
+	if !ok {
+		return nil
 	}
-	slices.SortStableFunc(out, func(a, b Link) int {
-		return cmp.Or(strings.Compare(a.From, b.From), strings.Compare(a.Target, b.Target))
-	})
+	v, _ := (&entryRecord{x: x, e: e}).File("backlinks")
+	return v.([]any)
+}
+
+// linksOf gives a link to each of the paths, as file.backlinks has them.
+func linksOf(paths ...string) []any {
+	out := []any{}
+	for _, p := range paths {
+		out = append(out, filter.Link{Path: p})
+	}
 	return out
 }
 

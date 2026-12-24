@@ -287,7 +287,7 @@ func TestOutsideEditReachesTheAnswers(t *testing.T) {
 	if got := r.x.Search("quokka"); !slices.Equal(got, []string{"docs/F12.md"}) {
 		t.Errorf("Search gives %v", got)
 	}
-	if got := r.x.Backlinks("docs/F14.md"); len(got) != 1 || got[0].From != "docs/F12.md" {
+	if got := r.x.Backlinks("docs/F14.md"); !slices.Equal(got, linksOf("docs/F12.md")) {
 		t.Errorf("links to docs/F14.md: %v; want the one of docs/F12.md", got)
 	}
 	if got := r.x.Backlinks("docs/F13.md"); len(got) != 0 {
@@ -476,6 +476,12 @@ func TestStateComputesOnce(t *testing.T) {
 	r.burst()
 	if c := state(); len(c) != 1 || !strings.Contains(c[0].Cause, "lost") {
 		t.Errorf("after an edit: %v; want the new link", c)
+	}
+	// Each part that is kept has its own value, and is kept too.
+	es, err := Query(r.x, "", "se.downstreamOf: F12")
+	now := r.x.now
+	if ps := now.paths(); err != nil || len(es) != 0 || !slices.Equal(ps, []string{"docs/F12.md"}) || &ps[0] != &r.x.now.paths()[0] || r.x.now != now {
+		t.Errorf("another state gives %v %v", ps, err)
 	}
 }
 

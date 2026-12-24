@@ -598,7 +598,8 @@ func (c *session) publish(sp *space, p string) {
 		// An item can name a template that nothing reads yet, and se check does not mark it: the daemon alone says that a
 		// template is unknown.
 		ofText := func(f msg.Finding) bool {
-			return slices.Contains([]string{string(errid.ItemsUnreadable), string(errid.ItemsFieldValue), string(errid.ItemsFieldUnknown), string(errid.ItemsFieldMissing)}, f.Rule)
+			return slices.Contains([]string{string(errid.ItemsUnreadable), string(errid.ItemsFieldValue), string(errid.ItemsFieldUnknown),
+				string(errid.ItemsFieldMissing), string(errid.ItemsFacet)}, f.Rule)
 		}
 		fs = slices.DeleteFunc(slices.Clone(fs), ofText)
 		for _, f := range items.CheckText(p, []byte(d.text), sp.docs) {

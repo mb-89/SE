@@ -237,6 +237,16 @@ func TestTraceFields(t *testing.T) {
 		}
 	}
 	first := x.now
+	kept := first.reached[true]["test.md"]
+	if _, err := Query(x, "", "se.upstreamOf: X"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Query(x, "", "se.downstreamOf: X"); err != nil {
+		t.Fatal(err)
+	}
+	if again := x.now.reached[true]["test.md"]; len(kept) == 0 || len(again) == 0 || &kept[0] != &again[0] {
+		t.Errorf("two queries with no change between them computed the trace twice: %v %v", kept, again)
+	}
 	first.reached[true]["test.md"] = []any{"kept"}
 	if es, err := Query(x, "", "se.downstreamOf: kept"); err != nil || strings.Join(pathsOf(es), " ") != "test.md" || x.now != first {
 		t.Errorf("two queries with no change between them computed the trace twice: %v %v", pathsOf(es), err)

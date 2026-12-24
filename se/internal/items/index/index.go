@@ -68,7 +68,7 @@ type Stats struct {
 	Read    int    // files read in this start
 	Rebuilt bool   // true: a full build; false: a reconcile
 	Reason  string // why a full build happened, or why the index is empty
-	Warning string // a log/append or a save that failed
+	Warning string // a new base, a log/append or a save that failed
 }
 
 // saved is the index on disk.
@@ -168,7 +168,7 @@ func Start(o Options) (*Index, Stats, error) {
 	s.Items = len(x.entries)
 	if x.base != "" && (s.Rebuilt || s.Read > 0) {
 		if err := c.save(x); err != nil {
-			s.Warning = "the index was not saved: " + err.Error()
+			s.Warning = join(s.Warning, "the index was not saved: "+err.Error())
 		}
 	}
 	text := fmt.Sprintf("items: reconciled %d items (%d reread)", s.Items, s.Read)
@@ -232,13 +232,16 @@ func (c *client) load(s *Stats) (*Index, error) {
 	}
 	if n := len(x.working); n > rebaseMin && n > len(x.entries)/rebaseShare {
 		// The base moves to the head commit: the working-tree paths become those that differ from the head. No file is read.
-		if x.base, err = c.head(); err == nil {
-			moved, err = c.list("changed", x.base)
+		// Without Git the old base stays, which is right too, and the next start moves it.
+		base, err := c.head()
+		if err == nil {
+			moved, err = c.list("changed", base)
 		}
 		if err != nil {
-			return rebuild("the new base failed: %v", err)
+			s.Warning = "the base did not move: " + err.Error()
+			return x, nil
 		}
-		x.working = markdownOf(moved)
+		x.base, x.working = base, markdownOf(moved)
 	}
 	return x, nil
 }
