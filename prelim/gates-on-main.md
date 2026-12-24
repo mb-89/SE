@@ -30,9 +30,12 @@ counts below are of the state before these repairs.
 | #2518 PS5.4 | c92611d95 918473bac | a small late change gets a small review; `se step done` passes no gate |
 | #2519 PS5.5 | fd275ca90 47ce39b37 | a gate waits until each step of the chapter gave its output |
 | #2712 TPL1.34 | f7e55e9db | the gate preparation has a checked form |
-| #2626 TL2.1 | 7bd78e643 e7916829f ab045226e | `se tool call-listener check` names the way to hear a call |
-| #2627 TL2.2 | 9683cfde9 394244b22 05061d5e9 | start, stop and status play both sides of a call into one device |
-| #2628 TL2.3 | 16f8cf1ce 39ccd5b41 | tasks for VS Code, and `map` ties what was said to the open items |
+| #2626 TL2.1 | 7bd78e643 e7916829f ab045226e, repair 4b15bd4ab | `se tool call-listener check` names the way to hear a call |
+| #2627 TL2.2 | 9683cfde9 394244b22 05061d5e9, repair c81490027 | start, stop and status play both sides of a call into one device |
+| #2628 TL2.3 | 16f8cf1ce 39ccd5b41, repair 3f2d6d516 | tasks for VS Code, and `map` ties what was said to the open items |
+
+The call repairs stand on `provisional/TL2.3-on-main` 3f2d6d516. #2626 with its repair alone conflicts in routes.go: take the side of the repair. The first lines
+of the three repairs begin with `#`, and a cherry-pick with an editor drops such a line.
 
 ## What is left out, and why
 
