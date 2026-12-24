@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"se/internal/learn/live"
+	"se/internal/learn/principles"
 )
 
 // Report is all that one retro read and measured. Vault writes it; nothing in it is a model's judgement.
@@ -76,6 +77,7 @@ func (n Noted) Open() bool { return n.Became == "" }
 type Overhaul struct {
 	Why        string // why this retro is an overhaul
 	Hotspots   []Hotspot
+	Principles []principles.Table
 	NeverFired []string
 	OverBudget []string // the tests that pass over their budget of cost, each with what it counted
 	Limits     Limits
@@ -217,6 +219,15 @@ func Facts(r Report) string {
 		if central := o.of(Central); len(central) > 0 {
 			out = append(out, fmt.Sprintf("A change reaches too far from %s, first of all %s.", count(len(central), "file", "files"), code(central[0].File)))
 		}
+		n := 0
+		for _, t := range o.Principles {
+			if !strings.EqualFold(t.Name, "locality") {
+				n += t.Open()
+			}
+		}
+		if n > 0 {
+			out = append(out, fmt.Sprintf("The code leaves the design principles in %s without a written reason.", count(n, "place", "places")))
+		}
 	}
 	shares, _ := Shares(r.Chats)
 	if i := slices.IndexFunc(shares, func(s Share) bool { return s.What != Thinking && s.Part >= CostlyAt }); i >= 0 {
@@ -347,7 +358,84 @@ func (b *book) overhaul(o Overhaul) []note {
 			"Most of them guard against what did not happen yet, and stay on. One that has nothing to guard in this project goes off with the setting " +
 			code("rule.<ID>.level") + ".\n\n" + b.table(slug(neverClass), []string{"What it expects", "ID"}, rows)})
 	}
-	return out
+	if len(o.Principles) == 0 {
+		return out
+	}
+	var sum [][]string
+	most := o.Principles[0]
+	var under []note
+	for _, t := range o.Principles {
+		if t.Open() > most.Open() {
+			most = t
+		}
+		sum = append(sum, []string{"[[" + slug(t.Name) + "\\|" + t.Name + "]]", fmt.Sprint(len(t.Rows)), fmt.Sprint(len(t.Rows) - t.Open())})
+		under = append(under, b.principle(t))
+	}
+	line := "The code keeps every principle that this report can measure."
+	if most.Open() > 0 {
+		line = fmt.Sprintf("%s is broken most: %s without a written reason.", most.Name, count(most.Open(), "place", "places"))
+	}
+	out = append(out, note{slug: "principles", title: "Design principles", body: bluf(line) +
+		"The principles are those of `PRINCIPLES.md`, in its order; a project that has none is measured by those of SE. Each one has its own table. A place may be right as it is: then " +
+		"the code states the reason, and the table shows it.\n\n" +
+		b.table("", []string{"Principle", "Places", "With a written reason"}, sum)})
+	return append(out, under...)
+}
+
+// marker gives the comment that states the reason for a principle.
+func marker(principle string) string {
+	return map[string]string{"many by default": "one", "batch by default": "unbatched", "read once, share the answer": "uncached",
+		"pure functions": "impure"}[strings.ToLower(principle)]
+}
+
+// broken says in words how n places do not keep the principle.
+func broken(principle string, n int) string {
+	switch strings.ToLower(principle) {
+	case "many by default":
+		return count(n, "place fixes a count of one", "places fix a count of one")
+	case "batch by default":
+		return count(n, "loop calls an outside service once per item", "loops call an outside service once per item")
+	case "read once, share the answer":
+		return count(n, "read is made again or apart", "reads are made again or apart")
+	case "pure functions":
+		return count(n, "function outside a door computes and does I/O", "functions outside a door compute and do I/O")
+	case "locality":
+		return count(n, "file reaches too far or is a copy", "files reach too far or are copies")
+	}
+	return count(n, "place does not keep it", "places do not keep it")
+}
+
+func (b *book) principle(t principles.Table) note {
+	var s strings.Builder
+	line := "No place was found."
+	if n := len(t.Rows); n > 0 {
+		line = broken(t.Name, n) + "."
+		if with := n - t.Open(); with > 0 {
+			line += " " + sentenceStart(count(with, "of them states its reason", "of them state their reason")) + "."
+		}
+	}
+	s.WriteString(bluf(line))
+	if t.Share != "" {
+		s.WriteString(t.Share + "\n\n")
+	}
+	if len(t.Rows) > 0 {
+		head := []string{"Place", "Finding", "Reason"}
+		if t.Open() == len(t.Rows) { // no place has a reason: no column for it
+			head = head[:2]
+		}
+		var rows [][]string
+		for _, r := range t.Rows {
+			rows = append(rows, []string{code(r.Place), strings.ReplaceAll(r.Finding, "|", "\\|"), strings.ReplaceAll(r.Reason, "|", "\\|")}[:len(head)])
+		}
+		s.WriteString(b.table(slug(t.Name), head, rows))
+	}
+	if m := marker(t.Name); m != "" && t.Open() > 0 {
+		s.WriteString("\nTo keep a place as it is, write the reason there: " + code("// "+m+": <reason>") + ".\n")
+	}
+	if t.Unchecked != "" {
+		s.WriteString("\nNot checked: " + t.Unchecked + ".\n")
+	}
+	return note{slug: slug(t.Name), title: t.Name, body: s.String(), under: true}
 }
 
 func (b *book) time(r Report) note {

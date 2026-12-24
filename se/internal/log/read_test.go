@@ -16,7 +16,7 @@ const readAsk = "request/the-overrides-since-the-last-retro.yaml"
 
 // file is a session's file of s-41 with an operation, two overrides and a finding.
 const file = "2026-12-14T09:12:03.120Z\ts-41\tguard\toperation\tpush dev refused\tstep=6.3\ttokens=1200\n" +
-	"2026-12-14T09:13:40.002Z\ts-41\tperson\toverride\tguard=push.dev why=\"hotfix for the demo\"\n" +
+	"2026-12-14T09:13:40.002Z\ts-41\tperson\toverride\tgit.no-verify git push --no-verify origin work\n" +
 	"2026-12-14T09:14:00.000Z\ts-41\tsettings\tfinding\tlinks.missing\n" +
 	"2026-12-14T09:15:00.500Z\ts-41\tperson\toverride\tguard=push.main why=\"release\"\n"
 

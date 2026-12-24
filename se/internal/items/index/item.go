@@ -108,7 +108,7 @@ func (s *Server) get(r *msg.Request) ([]msg.Message, error) {
 		return nil, msg.Refuse(errid.ItemsUnknown, p+" is no item in the index", "items/get reads an item that the warm index holds",
 			"check the path; items/query lists the items")
 	}
-	return []msg.Message{answer(e)}, nil
+	return []msg.Message{s.x.derived(e)}, nil
 }
 
 // answer gives the item message of an entry (#Item).
@@ -153,7 +153,7 @@ func (s *Server) put(r *msg.Request) ([]msg.Message, error) {
 	}
 	for _, k := range slices.Sorted(maps.Keys(fields)) {
 		if strings.HasPrefix(k, ownPrefix) {
-			return nil, msg.Refuse(errid.ItemsAsk, "the field "+k+" has a name of SE", "the names that start with "+ownPrefix+" are SE's own, for its queries", "leave out "+k)
+			return nil, msg.Refuse(errid.ItemsAsk, "the field "+k+" is derived by SE", "a put writes inputs only; fields that start with "+ownPrefix+" are computed on read (C11)", "leave out "+k)
 		}
 	}
 	body, hasBody := r.Args["body"].(string)
@@ -237,14 +237,14 @@ func (s *Server) owner(source, p string, hasBody bool) (string, error) {
 			cmp.Or(s.table.Remedy[source], "write under "+strings.Join(mine, " or ")))
 	case len(mine) > 0:
 	case source != "pages":
-		return "", msg.Refuse(errid.ItemsOwner, cmp.Or(source, "an ask with no source")+" is no writer of items/put", "learn, pages and process write items",
+		return "", msg.Refuse(errid.ItemsOwner, cmp.Or(source, "an ask with no source")+" is no writer of items/put", "learn, pages, process and benchmark write items",
 			"put through the element that owns the path")
 	case hasBody:
 		return "", msg.Refuse(errid.ItemsForm, "pages sends a body for "+p, "pages writes only the answer fields of a returned form",
 			"send the answers as fields, without a body")
 	case o == "":
 		return "", msg.Refuse(errid.ItemsOwner, "pages does not own "+p, "a form lies in a path that an element owns",
-			"answer a form under docs/")
+			"answer a form under docs/ or tools/benchmark/history/")
 	}
 	return o, nil
 }

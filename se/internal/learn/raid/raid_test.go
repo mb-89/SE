@@ -7,6 +7,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/harness"
 	"se/internal/io/programs"
 	"se/internal/resolve"
 	"se/internal/sedoc"
@@ -15,7 +16,7 @@ import (
 
 func world() (sio.IO, *files.Fake) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
-	return sio.IO{Files: tree}, tree
+	return sio.IO{Files: tree, Harness: harness.NewFake(nil), Env: map[string]string{}}, tree
 }
 
 // raids seeds one entry of the register for each text of fields and body, with the ID in front: "R1: type: risk; impact: 5 | It breaks".
