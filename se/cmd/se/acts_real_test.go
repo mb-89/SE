@@ -357,6 +357,13 @@ func TestRealNothingRedGetsOut(t *testing.T) {
 		{"a file that Git ignores", "git add a_test.go .gitignore && git commit -q -m x && git push -q origin main", map[string]string{"a_test.go": test(` if _, err := os.ReadFile("local.env"); err != nil { t.Fatal(err) } `), ".gitignore": "*.env\n", "local.env": "x\n"}, release, "without what Git does not have: local.env"},
 		{"an edit that is taken back", add, map[string]string{"a_test.go": red},
 			"cp a_test.go .git/red; cp .git/green a_test.go; git update-index --assume-unchanged a_test.go; " + release + "; n=$?; git update-index --no-assume-unchanged a_test.go; cp .git/red a_test.go; exit $n", "the release suite failed: 1 of 1"},
+		{"a finding that an edit hides from Git", add, map[string]string{"a.md": item, "b.md": item},
+			"cp b.md .git/red; echo '# E' > b.md; git update-index --assume-unchanged b.md; " + release + "; n=$?; git update-index --no-assume-unchanged b.md; cp .git/red b.md; exit $n", "chk-025 error in b.md"},
+		{"a link to a file that Git ignores", add, map[string]string{"a.md": "# D\n\nSee [the list](local.md).\n", ".gitignore": "local.md\n", "local.md": "# L\n"}, release, "local.md"},
+		{"a setting that nobody committed", add, map[string]string{"a_test.go": red, "se.yaml": settings + "note: x\n"},
+			"cp se.yaml .git/red; cp a_test.go .git/test; git show base:se.yaml > se.yaml; echo 'components: {se: {config: {sentinel: {release.copy: {value: \"off\", why: x}}}}}' >> se.yaml; cp .git/green a_test.go; git update-index --assume-unchanged se.yaml a_test.go; " + release +
+				"; n=$?; git update-index --no-assume-unchanged se.yaml a_test.go; cp .git/red se.yaml; cp .git/test a_test.go; exit $n", "the release suite failed: 1 of 1"},
+		{"a red test command that needs what Git ignores", add, map[string]string{"se.yaml": settings + "components: {se: {config: {sentinel: {tests.command: \"cat local.env\"}}}}\n", ".gitignore": "*.env\n", "local.env": "x\n"}, release, "without what Git does not have: local.env"},
 		{"a red commit while it runs", add, map[string]string{"a_test.go": test(" time.Sleep(6 * time.Second) ")},
 			release + " > .git/out 2>&1 & sleep 3; echo 'package m' > c_test.go; git add c_test.go; git commit -q -m red; wait $!; n=$?; cat .git/out; exit $n", "HEAD moved while the release ran"},
 		{"work that is not on main", "git checkout -q -b w && git add b.txt && git commit -q -m x", map[string]string{"b.txt": "b\n"}, release, "not on main"},
@@ -422,6 +429,13 @@ func TestRealAnHonestProjectReleases(t *testing.T) {
 	}
 	must("git rm -q c_test.go && git commit -q -m x && git push -q origin main")
 	write("se.yaml", settings)
+	write("a.md", "---\nid: REQ-00001\nkind: requirement\n---\n# D\n\nThe text.\n")
+	write("b.md", "# E\n\nIt serves REQ-00001, see [D](a.md).\n")
+	must("git add . && git commit -q -m x && git push -q origin main")
+	begin := time.Now()
+	if comes("a project with an item", "needs the yes of a person"); time.Since(begin) > 25*time.Second { // the 30 s of a rule with no answer
+		t.Errorf("a release of three files took %s", time.Since(begin))
+	}
 	write(".gitignore", "*.env\n")
 	write("local.env", "x\n")
 	write("a_test.go", "package m\n\nimport (\n\t\"os\"\n\t\"testing\"\n)\n\nfunc TestA(t *testing.T) {\n\tif _, err := os.Stat(\"local.env\"); err != nil {\n\t\tt.Fatal(err)\n\t}\n}\n")

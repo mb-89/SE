@@ -251,6 +251,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 			open = append(open, f)
 		}
 	}
+	open = ran.also(open)
 	risks, err := raid.HighRisks(x.Files)
 	if err != nil {
 		return stopped(err, "read the RAID register")
@@ -396,7 +397,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		if out != nil {
 			fix += ", then se release"
 		}
-		return a.Warn("tagged "+name+"; tag not pushed: "+gitwords.Line(err), fix)
+		return cli.Refuse(errid.LandRemoteRefused, "the release is not out: "+branch+" is pushed, and its tag "+name+" is only here: "+gitwords.Line(err), fix)
 	} else {
 		a.Result += notesAt(x, remote, name)
 	}
@@ -703,6 +704,9 @@ func refuseRelease(open []checks.Finding, suite ran) cli.Answer {
 		a = cli.Refuse(errid.TestselStopped, "the release suite did not end: "+strings.Join(suite.OverTime, "; "), testsel.OverTimeRemedy+"; then se release")
 	case len(suite.Unknown) == 1:
 		a = cli.Refuse(errid.LandReleaseFailed, suite.Unknown[0].Cause, suite.Unknown[0].Remedy+", then se release")
+		if suite.RedCommand {
+			a.Note.Remedy += suite.missing
+		}
 	case len(suite.Unknown) > 0:
 		a = cli.RefuseAll(errid.LandReleaseFailed, "stop the release", "fix each one below, then se release", suite.Unknown)
 	default:

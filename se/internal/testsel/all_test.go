@@ -1,9 +1,11 @@
 package testsel
 
 import (
+	"errors"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	sio "se/internal/io"
 	"se/internal/io/files"
@@ -104,8 +106,8 @@ func TestTheCommandOfTheProjectRunsInARelease(t *testing.T) {
 		}
 	}
 	exit = 1
-	if got := red(All(x, fs, "t2")); !strings.Contains(got, "the project's tests fail: sh check.sh ended with exit 1: it says no") {
-		t.Errorf("the command is red: %q", got)
+	if o, err := All(x, fs, "t2"); red(o, err) != "the project's tests fail: sh check.sh ended with exit 1: it says no" || !o.RedCommand { // and no word to name a command
+		t.Errorf("the command is red: %+v, %v", o, err)
 	}
 }
 
@@ -182,5 +184,38 @@ func TestDeselectedTestsAreCounted(t *testing.T) {
 	})
 	if o, err := All(x, committed(t, x, tree, map[string]string{"tests/test_x.py": "def test_x():\n    pass\n"}), "t1"); red(o, err) != "" || o.Deselected != 2 {
 		t.Errorf("%q, %d", red(o, err), o.Deselected)
+	}
+}
+
+// limited is a machine whose programs hang: with a limit, each is ended after it.
+type limited struct {
+	*programs.Fake
+	at time.Duration
+}
+
+func (l limited) Within(limit time.Duration) sio.Programs { l.at = limit; return l }
+
+func (l limited) Run(name string, args []string, stdin string) (sio.Result, error) {
+	if name != "sh" {
+		return l.Fake.Run(name, args, stdin)
+	}
+	if l.at == 0 {
+		return sio.Result{}, errors.New("it hangs for ever")
+	}
+	return sio.Result{Stdout: "at test 7\n"}, &sio.Late{Limit: l.at}
+}
+
+// A test command that hangs is ended at the limit of the tests of a package, or at the one that GOFLAGS gives them, and is no pass.
+func TestATestCommandThatHangsIsEnded(t *testing.T) {
+	for flags, says := range map[string]string{"": "did not end within " + realLimit + "0s: make check", "-v -timeout=2h": "did not end within 2h0m0s: make check", "-timeout=0": "it hangs for ever"} {
+		x, _, p, _ := goWorld(t)
+		x.Programs, x.Env = limited{Fake: p}, map[string]string{"GOFLAGS": flags}
+		_, _, no, err := RunCommand(x, "make check", true)
+		if err != nil || no == nil || !strings.HasSuffix(no.Cause, says) {
+			t.Errorf("GOFLAGS=%s: %+v, %v; want %q", flags, no, err, says)
+		}
+		if b, _ := x.Files.Read(commandOutput); flags != "-timeout=0" && string(b) != "at test 7\n" {
+			t.Errorf("GOFLAGS=%s: what it said is kept as %q", flags, b)
+		}
 	}
 }

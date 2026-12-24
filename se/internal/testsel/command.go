@@ -5,8 +5,10 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"se/internal/cli"
+	doors "se/internal/gate"
 	sio "se/internal/io"
 	"se/internal/state"
 	wstate "se/internal/work/state"
@@ -75,7 +77,20 @@ func RunCommand(x sio.IO, command string, again bool) (ran bool, code string, no
 	if was, err := x.Files.Read(commandGreen); err == nil && !again && slices.Equal(was, key) {
 		return false, code, nil, nil
 	}
+	limit := commandLimit(x)
+	if g, ok := doors.As[interface {
+		Within(limit time.Duration) sio.Programs
+	}](x.Programs, doors.Call{Thing: "programs", Name: "Within of sh", Changes: true}); ok && limit > 0 {
+		x.Programs = g.Within(limit)
+	}
 	r, why := InShell(x, command)
+	if why != "" && strings.Contains(why, (&sio.Late{Limit: limit}).Error()) {
+		if err := x.Files.Write(commandOutput, []byte(r.Stdout+r.Stderr), owner); err != nil {
+			return true, code, nil, err
+		}
+		return true, code, &cli.Note{Cause: "the project's tests did not end within " + limit.String() + ": " + command,
+			Remedy: "read " + commandOutput + " for where it stopped; a test that hangs needs a fix; GOFLAGS=-timeout=60m in the environment gives the command more time"}, nil
+	}
 	if why != "" {
 		return true, code, &cli.Note{Cause: "the project's tests cannot run: " + command + ": " + why,
 			Remedy: "install what the command needs, or correct it: " + SetCommand}, nil
@@ -91,6 +106,20 @@ func RunCommand(x sio.IO, command string, again bool) (ran bool, code string, no
 		return true, code, nil, err
 	}
 	return true, code, nil, x.Files.Write(commandGreen, key, owner)
+}
+
+// commandLimit is the time that the test command of the project has: that of the tests of one package (realLimit), or what GOFLAGS gives them;
+// 0 for no limit.
+func commandLimit(x sio.IO) time.Duration {
+	limit, _ := time.ParseDuration(realLimit)
+	for _, f := range strings.Fields(x.Env["GOFLAGS"]) {
+		if v, ok := strings.CutPrefix(strings.TrimLeft(f, "-"), "timeout="); ok {
+			if d, err := time.ParseDuration(v); err == nil {
+				limit = d
+			}
+		}
+	}
+	return limit
 }
 
 // InShell runs a command that the project declares, as a person types it. why says why it cannot run at all, "" when it ran. It

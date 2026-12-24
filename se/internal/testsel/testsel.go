@@ -135,6 +135,8 @@ type Outcome struct {
 	OverTime []string
 	// Unknown says of what a suite of a release nobody knows whether it is green, each with its remedy.
 	Unknown []cli.Note
+	// RedCommand says that Unknown holds the test command of the project, which ran and did not pass.
+	RedCommand bool
 	// Elsewhere names the test files of Go that are for another system or a build tag.
 	Elsewhere []string
 	// Untested names the languages with code of which no test ran, each with a file.

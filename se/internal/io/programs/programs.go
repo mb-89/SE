@@ -69,6 +69,14 @@ type Real struct {
 	// Hub, if set, gives SE_WORKSPACE_TOKEN and SE_WORKSPACE of the open bus; every program that joins the hub gets
 	// them in place of inherited ones (HUB1.2 finding, PR1 P6).
 	Hub func() map[string]string
+	// limit is the time that a program of Run has; 0: none.
+	limit time.Duration
+}
+
+// Within gives r with a limit for each program of Run: one that takes longer is ended with the programs that it started (*sio.Late).
+func (r Real) Within(limit time.Duration) sio.Programs {
+	r.limit = limit
+	return r
 }
 
 // On gives r with the PATH path: its programs are found on it, and get it.
@@ -362,6 +370,9 @@ func (r Real) list() []string {
 	return r.List
 }
 
+// afterEnd is how long a program with a limit is read after its end: one that it left behind can hold its output open for ever.
+const afterEnd = 10 * time.Second
+
 // run runs the program; env, if set, is its whole environment.
 func (r Real) run(name string, args []string, stdin string, env []string) (sio.Result, error) {
 	if err := onList(r.list(), name); err != nil {
@@ -378,10 +389,21 @@ func (r Real) run(name string, args []string, stdin string, env []string) (sio.R
 	c.Stdin = strings.NewReader(stdin)
 	var o, e bytes.Buffer
 	c.Stdout, c.Stderr = &o, &e
+	if r.limit > 0 {
+		c.WaitDelay = afterEnd
+	}
 	if err := c.Start(); err != nil { // no right to run it, or its interpreter is not there
 		return sio.Result{}, noStart{fmt.Errorf("%s does not start: %w", name, err)}
 	}
+	late := func() bool { return false }
+	if r.limit > 0 {
+		t := time.AfterFunc(r.limit, func() { endTree(c.Process) })
+		late = func() bool { return !t.Stop() }
+	}
 	exit, err := exitOf(c.Wait())
+	if late() {
+		err = &sio.Late{Limit: r.limit}
+	}
 	return sio.Result{Exit: exit, Stdout: o.String(), Stderr: e.String()}, err
 }
 

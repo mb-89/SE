@@ -43,7 +43,7 @@ func All(x sio.IO, files []string, tree string) (Outcome, error) {
 			return o, err
 		}
 		if no != nil {
-			o.Unknown = append(o.Unknown, *no)
+			o.Unknown, o.RedCommand = append(o.Unknown, *no), true
 		} else {
 			o.Command = command
 		}
@@ -67,7 +67,7 @@ func All(x sio.IO, files []string, tree string) (Outcome, error) {
 	}
 	for _, s := range slices.Concat(skipped, o.failed, quiet) {
 		o.NotRun = append(o.NotRun, s.lang)
-		if o.Command != "" { // it stands for them, and the report names them
+		if command != "" { // it stands for them, and the report names them; when it is red, that stops the release
 			continue
 		}
 		i := slices.IndexFunc(files, func(p string) bool { return p == s.lang || language(p) == s.lang })

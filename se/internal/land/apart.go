@@ -5,14 +5,17 @@ import (
 	"slices"
 	"strings"
 
+	"se/internal/checks"
 	doors "se/internal/gate"
 	sio "se/internal/io"
+	"se/internal/items"
+	"se/internal/items/index"
 	"se/internal/state"
 	"se/internal/testsel"
 )
 
-// The tests of a release run in a clean copy of the commit, beside the folder of the person. What Git does not know, an edit, and what comes
-// while they run touch no test there, and the person goes on working.
+// The tests of a release run in a clean copy of the commit, beside the folder of the person, and the checks run there once more. What Git does
+// not know, and an edit that Git does not show, make nothing green there. A commit or an edit that comes meanwhile stops the release (moved).
 
 // resultsDir is the folder in which the runs of the tests keep what they found.
 const resultsDir = ".se/results/"
@@ -41,31 +44,22 @@ const CopyKey = "release.copy"
 // ran is what the tests of a release gave, and where they ran.
 type ran struct {
 	testsel.Outcome
-	missing string // for the remedy of a red test: what stands in the folder and not in the copy; "" for nothing
-	inPlace string // for the report: they ran in the folder itself, with what Git does not have; "" for a copy
+	open    []checks.Finding // what the checks found in the copy
+	missing string           // for the remedy of a red test: what stands in the folder and not in the copy; "" for nothing
+	inPlace string           // for the report: they ran in the folder itself, with what Git does not have; "" for a copy
 }
 
-// suite runs the tests of a release on the files of the commit tip in a clean copy; with the setting off, and where Git makes no copy, as in a
-// world in memory, in the folder itself.
+// suite runs the tests of a release, and the checks, on the files of the commit tip in a clean copy. With the setting off in that commit, and
+// where Git makes no copy, as in a world in memory, the tests run in the folder itself, where the checks ran already.
 func suite(x sio.IO, schema state.Schema, files []string, tip string) (r ran, err error) {
 	left, err := unknown(x, files)
-	if err != nil {
-		return r, err
-	}
-	way, err := ofProject(state.Read(x, schema, ""), schema, CopyKey)
 	if err != nil {
 		return r, err
 	}
 	g, ok := doors.As[interface {
 		Apart(id string) (dir string, end func() error, err error)
 	}](x.VCS, doors.Call{Thing: "vcs", Name: "Apart", Changes: true})
-	if way == "off" || !ok || x.At == nil {
-		if way == "off" {
-			r.inPlace = "the tests ran in the folder itself (" + CopyKey + ")"
-			if len(left) > 0 {
-				r.inPlace += ", with what Git does not have: " + strings.Join(left, ", ")
-			}
-		}
+	if !ok || x.At == nil {
 		r.Outcome, err = testsel.All(x, files, tip)
 		return r, err
 	}
@@ -76,6 +70,18 @@ func suite(x sio.IO, schema state.Schema, files []string, tip string) (r ran, er
 	defer func() { err = errors.Join(err, end()) }()
 	t := NoChat(x.At(dir))
 	t.Files, t.Hub = copied{t.Files, x.Files}, nil // the copy is no project of its own for the hub
+	way, err := ofProject(state.Read(t, schema, ""), schema, CopyKey)
+	if err != nil {
+		return r, err
+	}
+	if way == "off" {
+		r.inPlace = "the tests ran in the folder itself (" + CopyKey + ")"
+		if len(left) > 0 {
+			r.inPlace += ", with what Git does not have: " + strings.Join(left, ", ")
+		}
+		r.Outcome, err = testsel.All(x, files, tip)
+		return r, err
+	}
 	if slices.Contains(files, ".gitmodules") {
 		left = append(left, "the files of the submodules")
 	}
@@ -83,8 +89,28 @@ func suite(x sio.IO, schema state.Schema, files []string, tip string) (r ran, er
 		r.missing = "; the tests ran in a clean copy of the commit, without what Git does not have: " + strings.Join(left, ", ") +
 			"; does the project need that, let a test make it, or run them in the folder: /se:cfg set " + CopyKey + ` off --project --why "<why>"`
 	}
+	ids, err := index.Of(t.Files, files)
+	if err != nil {
+		return r, err
+	}
+	seen, err := checks.Copied(t, files, func(ask []string) items.IDs { return ids.IDs("", ask) })
+	if err != nil {
+		return r, err
+	}
+	r.open = seen.Found
 	r.Outcome, err = testsel.All(t, files, tip)
 	return r, err
+}
+
+// also adds to the open findings of the folder those that only the copy has: Git does not show there what hides them.
+func (r ran) also(open []checks.Finding) []checks.Finding {
+	for _, f := range r.open {
+		if f.Severity != "info" && !slices.ContainsFunc(open, func(o checks.Finding) bool { return o.Rule == f.Rule && o.Path == f.Path && o.Line == f.Line }) {
+			f.Remedy += "; the folder does not show it: an edit there that Git does not tell of, or a file that Git ignores, hides it"
+			open = append(open, f)
+		}
+	}
+	return open
 }
 
 // unknown gives what stands at the top of the folder and in no commit: what Git ignores, and what nobody committed. SE's own state is none,
