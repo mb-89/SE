@@ -60,8 +60,8 @@ func readAsk(ask []byte) (a registerAsk) {
 
 // registered says whether the reply on hub.register gave a token.
 func registered(reply []byte) bool {
-	var r msg.Reply
-	return json.Unmarshal(reply, &r) == nil && r.Refused == nil
+	var token string
+	return answerIn(registerSubject, reply, &token) == nil
 }
 
 // register answers an ask on hub.register with a msg.Reply: the workspace's token, made with

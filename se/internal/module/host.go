@@ -168,26 +168,22 @@ func SubscribeEach(l Link, subject string, fn func(data []byte) []byte) (stop fu
 
 // EncodeAll writes ms as raw JSON messages.
 func EncodeAll(ms []msg.Message) ([]json.RawMessage, error) {
-	out := make([]json.RawMessage, 0, len(ms))
-	for _, m := range ms {
-		b, err := msg.Encode(m)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, b)
-	}
-	return out, nil
+	return all(ms, func(m msg.Message) (json.RawMessage, error) { return msg.Encode(m) })
 }
 
 // DecodeAll reads raw JSON messages.
 func DecodeAll(raw []json.RawMessage) ([]msg.Message, error) {
-	out := make([]msg.Message, 0, len(raw))
-	for _, b := range raw {
-		m, err := msg.Decode(b)
-		if err != nil {
+	return all(raw, func(b json.RawMessage) (msg.Message, error) { return msg.Decode(b) })
+}
+
+// all gives what fn makes of each of in, or its first error.
+func all[A, B any](in []A, fn func(A) (B, error)) ([]B, error) {
+	out := make([]B, len(in))
+	for i, a := range in {
+		var err error
+		if out[i], err = fn(a); err != nil {
 			return nil, err
 		}
-		out = append(out, m)
 	}
 	return out, nil
 }

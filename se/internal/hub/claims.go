@@ -212,15 +212,7 @@ func (c *Claims) ask(subject, resource string) (int, error) {
 		return 0, refused(errid.HubClaimUnanswered, "the hub did not answer "+subject+" for "+resource+": "+err.Error(),
 			"the machine's hub counts the users of each resource while se runs", "run the command again: se starts a new hub")
 	}
-	var r struct {
-		Answer  countAnswer  `json:"answer"`
-		Refused *msg.Refusal `json:"refused"`
-	}
-	if err := json.Unmarshal(data, &r); err != nil {
-		return 0, brokenReply(subject, err)
-	}
-	if r.Refused != nil {
-		return 0, r.Refused
-	}
-	return r.Answer.Count, nil
+	var a countAnswer
+	err = answerIn(subject, data, &a)
+	return a.Count, err
 }

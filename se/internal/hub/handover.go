@@ -117,8 +117,7 @@ type crash struct {
 // is lost alone.
 func (r Real) tell(k crash) {
 	for end := r.Clock.Now().Add(claimStale); r.Clock.Now().Before(end); r.Clock.Sleep(10 * poll) {
-		st, err := r.Standing()
-		c, err := dialIf(r, st, err, st.Admin)
+		_, c, err := reach(r, "")
 		if err != nil {
 			continue
 		}

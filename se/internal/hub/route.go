@@ -849,19 +849,32 @@ func brokenDefault(name string, err error) *msg.Refusal {
 		"a default of "+msg.Contracts+" that its type takes", "update se")
 }
 
-// reply reads a reply (#Reply) on name whose answer has type typ: one message or a list.
-func (b *Bus) reply(name, typ string, raw []byte) ([]msg.Message, error) {
+// answerIn reads the answer of the reply raw (#Reply) on name into answer, or gives its refusal.
+func answerIn(name string, raw []byte, answer any) error {
 	var r struct {
 		Answer  json.RawMessage `json:"answer"`
 		Refused *msg.Refusal    `json:"refused"`
 	}
-	if err := json.Unmarshal(raw, &r); err != nil {
-		return nil, brokenReply(name, err)
+	err := json.Unmarshal(raw, &r)
+	if err == nil && r.Refused != nil {
+		return r.Refused
 	}
-	if r.Refused != nil {
-		return nil, r.Refused
+	if err == nil && len(r.Answer) > 0 {
+		err = json.Unmarshal(r.Answer, answer)
 	}
-	ms, err := decode(r.Answer, typ, b.checker.Check) // another party sent it
+	if err != nil {
+		return brokenReply(name, err)
+	}
+	return nil
+}
+
+// reply reads a reply on name whose answer has type typ: one message or a list.
+func (b *Bus) reply(name, typ string, raw []byte) ([]msg.Message, error) {
+	var answer json.RawMessage
+	if err := answerIn(name, raw, &answer); err != nil {
+		return nil, err
+	}
+	ms, err := decode(answer, typ, b.checker.Check) // another party sent it
 	if err != nil {
 		return nil, causedBy("the answer on "+name+": ", err)
 	}

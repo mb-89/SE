@@ -102,8 +102,7 @@ func (g *Guard) look() {
 		}
 		g.close()
 	}
-	st, err := g.Machine.Standing()
-	if conn, err := dialIf(g.Machine, st, err, st.Admin); err == nil {
+	if _, conn, err := reach(g.Machine, ""); err == nil {
 		g.conn, g.gone, g.failed = conn, time.Time{}, ""
 		return
 	}
@@ -120,7 +119,8 @@ func (g *Guard) look() {
 	if !may {
 		return
 	}
-	if _, g.conn, err = ensure(m, g.Clock, time.Time{}); err != nil {
+	_, conn, err := ensure(m, g.Clock, time.Time{})
+	if g.conn = conn; err != nil {
 		g.conn, g.gone, g.failed = nil, now, file
 		if g.Clock.Now().Sub(now) >= startWait { // else the system did not start the file, which costs nothing
 			g.gone = now.Add(guardAgain)

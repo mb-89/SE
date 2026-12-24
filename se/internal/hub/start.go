@@ -5,7 +5,7 @@
 package hub
 
 import (
-	"encoding/json"
+	"cmp"
 	"errors"
 	"strconv"
 	"time"
@@ -118,14 +118,10 @@ func startAt(m Machine, c sio.Clock, workspace, modules, top string, until time.
 			"the hub registers each workspace", "run the command again; if it fails again, stop the hub process "+
 				strconv.Itoa(st.Pid)+" and run it once more")
 	}
-	var r msg.Reply
-	if err := json.Unmarshal(b, &r); err != nil {
-		return nil, "", brokenReply(registerSubject, err)
+	var token string
+	if err := answerIn(registerSubject, b, &token); err != nil {
+		return nil, "", err
 	}
-	if r.Refused != nil {
-		return nil, "", r.Refused
-	}
-	token, _ := r.Answer.(string)
 	conn, err := m.Dial(st.URL, token)
 	if err != nil {
 		return nil, "", noHub(st, err)
@@ -142,33 +138,34 @@ func Join(m Machine, c sio.Clock, env map[string]string, until time.Time) (Conn,
 			"a program joins the hub with the token of its workspace, which se gives to the programs it starts",
 			"start this program from se, or from a shell of the workspace")
 	}
-	st, err := m.Standing()
-	conn, derr := dialIf(m, st, err, token)
-	if derr != nil && !errors.Is(derr, ErrUnknownToken) { // no hub answers: start one; it reads its book
+	st, conn, err := reach(m, token)
+	if err != nil && !errors.Is(err, ErrUnknownToken) { // no hub answers: start one; it reads its book
 		var admin Conn
 		if st, admin, err = ensure(m, c, until); err != nil {
 			return nil, err
 		}
 		admin.Close()
-		conn, derr = m.Dial(st.URL, token)
+		conn, err = m.Dial(st.URL, token)
 	}
-	if errors.Is(derr, ErrUnknownToken) {
+	if errors.Is(err, ErrUnknownToken) {
 		return nil, refused(errid.HubTokenUnknown, "the hub does not know the workspace token in "+TokenEnv,
 			"a program joins with the token se gave it; the hub knows the token of each workspace it registered",
 			"start this program again from se in its workspace, so it gets the current token")
 	}
-	if derr != nil {
-		return nil, noHub(st, derr)
+	if err != nil {
+		return nil, noHub(st, err)
 	}
 	return conn, nil
 }
 
-// dialIf dials the hub of the standing file st when there is one.
-func dialIf(m Machine, st Standing, err error, token string) (Conn, error) {
+// reach dials the hub of the standing file with token; "": with the token of the hub's admin.
+func reach(m Machine, token string) (Standing, Conn, error) {
+	st, err := m.Standing()
 	if err != nil {
-		return nil, err
+		return st, nil, err
 	}
-	return m.Dial(st.URL, token)
+	conn, err := m.Dial(st.URL, cmp.Or(token, st.Admin))
+	return st, conn, err
 }
 
 // ensure gives the standing file of a hub that answers, and a connection with its admin token. When no hub
@@ -186,8 +183,7 @@ func ensure(m Machine, c sio.Clock, until time.Time) (Standing, Conn, error) {
 		}
 	}()
 	for {
-		st, err := m.Standing()
-		admin, why := dialIf(m, st, err, st.Admin)
+		st, admin, why := reach(m, "")
 		if why == nil {
 			return st, admin, nil
 		}
