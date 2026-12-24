@@ -10,7 +10,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"path"
 	"slices"
 	"strings"
 
@@ -397,32 +396,22 @@ func linesOf(paths []string, f sio.Files) (lines []string, err error) {
 }
 
 // walk gives the lines of the files at p (a folder: each file below it).
-func walk(f sio.Files, p string) ([]string, error) {
-	b, err := f.Read(p)
-	if err == nil {
+func walk(f sio.Files, p string) (lines []string, err error) {
+	err = output.EachFile(f, p, func(p string, b []byte, err error) error {
+		switch {
+		case errors.Is(err, sio.ErrNotFound):
+			lines = append(lines, p+" missing")
+			return nil
+		case err != nil:
+			return err
+		}
 		if !bytes.Contains(b, []byte{0}) { // git takes a file with a NUL for no text, too
 			b = bytes.ReplaceAll(b, []byte("\r\n"), []byte("\n"))
 		}
-		return []string{p + " sha256=" + sum(b)}, nil
-	}
-	names, lerr := f.List(p)
-	if lerr != nil && !errors.Is(err, sio.ErrNotFound) {
-		return nil, err
-	}
-	if errors.Is(lerr, sio.ErrNotFound) {
-		return []string{p + " missing"}, nil
-	}
-	var out []string
-	for _, n := range names {
-		if !slices.Contains(output.Junk(), path.Base(n)) { // a test run writes them: they are no input
-			got, err := walk(f, p+"/"+n)
-			if err != nil {
-				return nil, err
-			}
-			out = append(out, got...)
-		}
-	}
-	return out, lerr
+		lines = append(lines, p+" sha256="+sum(b))
+		return nil
+	})
+	return lines, err
 }
 
 // sum is the SHA-256 of data in hex.

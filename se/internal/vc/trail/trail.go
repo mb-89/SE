@@ -3,6 +3,7 @@
 package trail
 
 import (
+	"regexp"
 	"slices"
 
 	sio "se/internal/io"
@@ -25,6 +26,14 @@ const (
 
 // YesSection begins the name of each setting of Git that says which yes the person gave in a terminal here.
 const YesSection = "se-yes."
+
+// AskRelease begins the step of the question that comes before a release; the version stands behind it.
+const AskRelease = "release-"
+
+var askStep = regexp.MustCompile(`^` + AskRelease + `\d+\.\d+\.\d+$`)
+
+// IsAsk says whether the step of a trailer is a question that no process has, and so no step of a process.
+func IsAsk(step string) bool { return askStep.MatchString(step) }
 
 // Marks gives each checkpoint and each bless of commits as a commit of its own, newest first, with the ID of the commit that
 // holds it. A squash drops the commits of a branch, so its message holds their checkpoints, oldest first, and then the bless.

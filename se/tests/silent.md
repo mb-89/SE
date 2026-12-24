@@ -261,8 +261,7 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `vc/serve.go write: v.Branch` | nothing wrong | It is refused, with another cause. |
 | `work/state/flow.go FlowIn: f.List` | se-flow does not manage the project | se push asks Git instead. A release asks the person in a terminal then. |
 | `work/state/holds.go Count: output.Text` | there are fewer items | Only a count for the reader rests on it. |
-| `work/state/holds.go Files: f.List` | there are fewer items | Only a count for the reader rests on it. |
-| `work/state/holds.go Files: f.Read` | there are fewer items | Only a count for the reader rests on it. |
+| `work/state/holds.go Files: output.EachFile` | there are fewer items | Only a count for the reader rests on it. |
 | `work/state/holds.go Open: output.Text` | nothing waits for the person | The end of the step read the same file, and stopped. |
 | `work/state/ingit.go load: t.g.Changed` | nothing wrong | The files of the folder count as they are. |
 | `work/state/ingit.go load: t.g.Files` | nothing wrong | The files of the folder count as they are. |

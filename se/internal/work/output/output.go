@@ -35,29 +35,39 @@ func Text(f sio.Files, p string) (string, error) {
 
 // each calls do with the text of the file p, or of every text file below the folder p, by its path.
 func each(f sio.Files, p string, do func(p, text string)) error {
-	p = strings.TrimSuffix(p, "/")
-	b, err := f.Read(p)
-	if err == nil {
-		if !slices.Contains(b, 0) && !strings.HasSuffix(p, HistorySuffix) {
+	return EachFile(f, strings.TrimSuffix(p, "/"), func(p string, b []byte, err error) error {
+		if errors.Is(err, sio.ErrNotFound) {
+			return nil
+		}
+		if err == nil && !slices.Contains(b, 0) && !strings.HasSuffix(p, HistorySuffix) {
 			do(p, strings.ReplaceAll(string(b), "\r\n", "\n"))
 		}
-		return nil
+		return err
+	})
+}
+
+// EachFile calls do with the file p, or with every file below the folder p, but for what a build or a test run makes: that is no
+// output and no input. For what is not there, or does not read, do gets the error. An error of do ends it.
+func EachFile(f sio.Files, p string, do func(p string, b []byte, err error) error) error {
+	b, err := f.Read(p)
+	if err == nil {
+		return do(p, b, nil)
 	}
 	names, lerr := f.List(p)
-	if lerr != nil && !errors.Is(err, sio.ErrNotFound) {
-		return err
-	}
-	if errors.Is(lerr, sio.ErrNotFound) {
-		return nil
+	switch {
+	case lerr != nil && errors.Is(err, sio.ErrNotFound): // nothing is there, or it is a folder that does not read
+		return do(p, nil, lerr)
+	case lerr != nil:
+		return do(p, nil, err)
 	}
 	for _, n := range names {
 		if n = path.Base(n); !slices.Contains(Junk(), n) {
-			if err := each(f, p+"/"+n, do); err != nil {
+			if err := EachFile(f, p+"/"+n, do); err != nil {
 				return err
 			}
 		}
 	}
-	return lerr // it is a folder, and it does not read
+	return nil
 }
 
 // HistorySuffix ends the name of the file beside a document that holds its history. It is no output of a step: it says what

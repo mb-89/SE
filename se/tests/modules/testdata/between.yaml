@@ -13,7 +13,7 @@ imports:
     - internal/sentinel/line
     - internal/settings
     - internal/state
-    - internal/work
+    - internal/work/known
     - internal/work/state
   help:
     - internal/cli
@@ -66,8 +66,9 @@ imports:
     - internal/state
     - internal/vc
     - internal/vc/idform
+    - internal/vc/toperson
     - internal/vc/trail
-    - internal/work
+    - internal/work/known
     - internal/work/output
     - internal/work/state
     - std
@@ -110,8 +111,10 @@ imports:
     - internal/testsel/part
     - internal/toolfile
     - internal/vc
+    - internal/vc/toperson
     - internal/vc/trail
     - internal/work
+    - internal/work/known
     - internal/work/output
     - internal/work/state
   work:

@@ -1,10 +1,11 @@
-# vc in three parts
+# vc in four parts
 
 A user notices nothing. A developer finds some names at another place, and an import of `vc` for one word is now an import of a small package.
 
 | Before | Now | Who needs it |
 | --- | --- | --- |
-| `vc.TrailerStep` and the other trailers, `vc.YesSection`, `vc.Marks`, `vc.Ask`, `vc.AskPath`, `vc.AskRelease`, `vc.IsAsk`, `vc.Behind` | `trail.…` in `se/internal/vc/trail` | who reads what stands in a commit |
+| `vc.TrailerStep` and the other trailers, `vc.YesSection`, `vc.Marks`, `vc.AskRelease`, `vc.IsAsk`, `vc.Behind` | `trail.…` in `se/internal/vc/trail` | who reads what stands in a commit |
+| `vc.Ask`, `vc.AskPath` | `toperson.Issue`, `toperson.Path` in `se/internal/vc/toperson` | the hand-in of a step and the release, which write a question to the person |
 | `vc.ItemID`, `vc.NameID`, `vc.NormalID`, `vc.ItemForm`, `vc.IDText`, `vc.SitePage`, `vc.FrontKeys`, `vc.Ledger`, `vc.Taken`, `vc.TakenPrefix`, `vc.PrefixKeys` | `idform.…` in `se/internal/vc/idform` | who reads an ID and takes none |
 | `vc.Prefixes()` | `idform.Own()`; `idform.Known(files)` has those of the project too | the same |
 

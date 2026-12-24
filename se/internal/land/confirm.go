@@ -18,8 +18,9 @@ import (
 	"se/internal/io/vcs/gitwords"
 	"se/internal/process"
 	"se/internal/state"
+	"se/internal/vc/toperson"
 	"se/internal/vc/trail"
-	"se/internal/work"
+	"se/internal/work/known"
 	wstate "se/internal/work/state"
 )
 
@@ -27,14 +28,14 @@ import (
 // runs se release; the checks pass, and SE writes the text of the issue. After the bless, se release on the same content
 // releases with no other question. A person in a terminal gets the question there, always.
 //
-// The commits only name the issue. Whether the person said yes stands on GitHub, and SE reads it there (work.AskIssue): an agent
+// The commits only name the issue. Whether the person said yes stands on GitHub, and SE reads it there (known.AskIssue): an agent
 // can write each word of a commit, and each file here.
 
 // question gives the lines of the issue on which the person decides, as SE writes them: which version, of which commit, and what the
 // yes does.
-func question(version, branch, dev string) trail.Ask {
+func question(version, branch, dev string) toperson.Issue {
 	step := trail.AskRelease + version
-	return trail.Ask{ID: step, Step: step, Name: "Release " + version, Event: "the release tree passed every check",
+	return toperson.Issue{ID: step, Step: step, Name: "Release " + version, Event: "the release tree passed every check",
 		Outcome: version + " is on the branch " + branch + " with its tag, and everybody who updates gets it.",
 		Result:  "the content of " + dev + " passed every check and the release suite",
 		Check:   "`se release` ended with no open finding and no failed test",
@@ -105,8 +106,8 @@ func questionOf(body, version, branch string, lines []string) (from string, whol
 // confirmed gives who blessed on GitHub the release of the version, for the content that the dev branch has at the commit dev: the
 // answer of the owner. The merge of the issue is a commit of its own, so the content counts and not the commit. no is why a
 // named issue is no yes; both nil: no issue is named, or the content or the report (lines) is another one now, so the person is asked.
-func confirmed(x sio.IO, version, branch, dev, repo string, lines []string) (yes *work.SavedComment, no *cli.Answer) {
-	refuse := func(id errid.ID, cause, remedy string) (*work.SavedComment, *cli.Answer) {
+func confirmed(x sio.IO, version, branch, dev, repo string, lines []string) (yes *known.SavedComment, no *cli.Answer) {
+	refuse := func(id errid.ID, cause, remedy string) (*known.SavedComment, *cli.Answer) {
 		a := cli.Refuse(id, "no tag: "+cause, remedy)
 		return nil, &a
 	}
@@ -123,7 +124,7 @@ func confirmed(x sio.IO, version, branch, dev, repo string, lines []string) (yes
 	if i < 0 {
 		return nil, nil
 	}
-	issue, err := work.AskIssue(x, repo, marks[i].Trailers.Get(trail.TrailerIssue))
+	issue, err := known.AskIssue(x, repo, marks[i].Trailers.Get(trail.TrailerIssue))
 	if err != nil {
 		return refuse(errid.LandRemoteSilent, "GitHub did not say who blessed "+version+" ("+err.Error()+")", "se release again when it answers, or "+terminal)
 	}
@@ -160,8 +161,8 @@ func ask(x sio.IO, version, branch, dev, remote string, items []string, way stat
 	q := question(version, branch, dev)
 	q.ID, q.Lines = id, items
 	text := q.Text(x.Clock.Now())
-	if err := x.Files.Write(trail.AskPath(id), []byte(text), process.ModuleName); err != nil {
-		return cli.Fail(errid.StateWrite, "cannot write "+trail.AskPath(id)+" ("+err.Error()+")", "se release again")
+	if err := x.Files.Write(toperson.Path(id), []byte(text), process.ModuleName); err != nil {
+		return cli.Fail(errid.StateWrite, "cannot write "+toperson.Path(id)+" ("+err.Error()+")", "se release again")
 	}
 	way.At = dev
 	unwritten := func(err error) cli.Answer {
@@ -183,8 +184,8 @@ func ask(x sio.IO, version, branch, dev, remote string, items []string, way stat
 	if err != nil {
 		return cli.Fail(errid.VcGit, "cannot commit the question of "+step+" ("+gitwords.Line(err)+")", "se release again")
 	}
-	return cli.Result("no push, no tag: " + version + " waits for the bless of the person, as an issue; its text is in " + trail.AskPath(id) + "\n" +
-		"when it is not handed in yet: git push " + cmp.Or(remote, "origin") + " " + c + ":refs/heads/work/" + id + ", then new step " + trail.AskPath(id) + " with the flow tool\n" +
+	return cli.Result("no push, no tag: " + version + " waits for the bless of the person, as an issue; its text is in " + toperson.Path(id) + "\n" +
+		"when it is not handed in yet: git push " + cmp.Or(remote, "origin") + " " + c + ":refs/heads/work/" + id + ", then new step " + toperson.Path(id) + " with the flow tool\n" +
 		"after the bless: git pull, then se release")
 }
 
@@ -192,7 +193,7 @@ func ask(x sio.IO, version, branch, dev, remote string, items []string, way stat
 // gives each ID to one issue only.
 func askID(f sio.Files, step, dev string) (string, error) {
 	for n, id := 2, step; ; n, id = n+1, fmt.Sprintf("%s.%d", step, n) {
-		b, err := f.Read(trail.AskPath(id))
+		b, err := f.Read(toperson.Path(id))
 		if err != nil || strings.Contains(string(b), dev) {
 			if err != nil && !errors.Is(err, sio.ErrNotFound) {
 				return "", err
@@ -203,7 +204,7 @@ func askID(f sio.Files, step, dev string) (string, error) {
 }
 
 // asks says whether the project can take the yes of the person from an issue of the repository.
-func asks(x sio.IO, repo string) bool { return wstate.HasFlow(x.Files) && work.CanAsk(x, repo) }
+func asks(x sio.IO, repo string) bool { return wstate.HasFlow(x.Files) && known.CanAsk(x, repo) }
 
 // repoOf gives owner/name on GitHub of the remote that a release goes to; "" for none.
 func repoOf(x sio.IO, remote string) string {

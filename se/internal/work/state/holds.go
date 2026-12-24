@@ -569,23 +569,12 @@ func Count(f sio.Files, p, prefix string) int {
 }
 
 // Files gives how many files are below the folder p, without the folders that a build makes.
-func Files(f sio.Files, p string) int {
-	p = strings.TrimSuffix(p, "/")
-	names, err := f.List(p)
-	if err != nil {
-		return 0
-	}
-	n := 0
-	for _, name := range names {
-		name = path.Base(name)
-		if slices.Contains(output.Junk(), name) {
-			continue
-		}
-		if _, err := f.Read(p + "/" + name); err == nil {
+func Files(f sio.Files, p string) (n int) {
+	_ = output.EachFile(f, strings.TrimSuffix(p, "/"), func(_ string, _ []byte, err error) error {
+		if err == nil { // one that does not read does not count
 			n++
-		} else {
-			n += Files(f, p+"/"+name)
 		}
-	}
+		return nil
+	})
 	return n
 }

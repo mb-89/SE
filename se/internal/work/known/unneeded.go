@@ -1,4 +1,4 @@
-package work
+package known
 
 import (
 	"errors"
@@ -17,22 +17,23 @@ func Unneeded(h sio.Hub) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	return unneeded(p)
+	return UnneededOn(p)
 }
 
-// unneeded gives what the trace names as needed by nothing. While a look at a changed text is open it gives none: the rework
+// UnneededOn gives what the trace names as needed by nothing. While a look at a changed text is open it gives none: the rework
 // can give one of them its link back. No trace is an error, for "nothing" would be a guess.
-func unneeded(p sio.HubPort) ([]string, error) {
+func UnneededOn(p sio.HubPort) ([]string, error) {
 	v, err := p.Read("trace/current")
 	if err != nil {
 		return nil, err
 	}
-	tr := of[*msg.Trace](v)
-	switch {
-	case !v.Provided || len(tr) == 0:
-		return nil, errors.New("the trace of the project is not read yet")
-	case len(tr[0].Suspects) > 0:
-		return nil, nil
+	for _, m := range v.Messages {
+		if tr, ok := m.(*msg.Trace); ok && v.Provided {
+			if len(tr.Suspects) > 0 {
+				return nil, nil
+			}
+			return tr.Orphans, nil
+		}
 	}
-	return tr[0].Orphans, nil
+	return nil, errors.New("the trace of the project is not read yet")
 }
