@@ -391,6 +391,9 @@ func (t *checkRun) tree() []string {
 	if t.listed == nil {
 		ps, err := Tree(t.x.VCS)
 		t.miss("", err)
+		if t.before != nil { // a file that came since does not read
+			ps = slices.Compact(slices.Sorted(slices.Values(append(ps, t.before.changed...))))
+		}
 		t.listed = ps
 	}
 	return slices.DeleteFunc(slices.Clone(t.listed), items.Planted)

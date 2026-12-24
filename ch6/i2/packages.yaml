@@ -254,11 +254,11 @@ groups:
     phase: enabler
     review: agent
     packages:
-      IT1.1: {title: Warm index, kind: feature, serves: [Q21.a, Q21.c, IF3.a, IF3.b, DEC-4a], in: [HUB1.2, VC1.1], estimate_min: 120, do: "Index the project's items at start and keep it on disk.", out: warm index, where: [se/internal/items/index.go], test: "2,000 items index within the Q2 budget; a restart reconciles, not rebuilds"}
-      IT1.2: {title: Fresh within a second, kind: feature, serves: [Q21.d, Q21.e], in: [IT1.1], estimate_min: 75, do: "Watch files and publish each change within a second.", out: file watcher, where: [se/internal/items/watch.go], test: "an outside edit reaches the hub within a second", names: [items/changed]}
-      IT1.3: {title: Get and put an item, kind: feature, serves: [C10], in: [IT1.1], estimate_min: 60, do: "Read and write an item; refuse a writer that is not its owner.", out: item get and put, where: [se/internal/items/item.go], test: "a write by a non-owner is refused", names: [items/get, items/put]}
-      IT1.4: {title: Link index, kind: feature, serves: [Q21.b], in: [IT1.1], estimate_min: 75, do: "Answer the links to and from an item from the index.", out: link index, where: [se/internal/items/links.go], test: "links both ways within the Q21 budget on 50,000 items"}
-      IT1.5: {title: Item findings, kind: feature, serves: [F31.e], in: [IT1.4], estimate_min: 30, do: "Report a link to a missing item as an error.", out: item findings, where: [se/internal/items/findings.go], test: "a link to a deleted item gives an error finding", names: [findings/items]}
+      IT1.1: {title: Warm index, kind: feature, serves: [Q21.a, Q21.c, IF3.a, IF3.b, DEC-4a], in: [HUB1.2, VC1.1], estimate_min: 120, do: "Index the project's items at start and keep it on disk.", out: warm index, where: [se/internal/items/index/index.go], test: "2,000 items index within the Q2 budget; a restart reconciles, not rebuilds"}
+      IT1.2: {title: Fresh within a second, kind: feature, serves: [Q21.d, Q21.e], in: [IT1.1], estimate_min: 75, do: "Watch files and publish each change within a second.", out: file watcher, where: [se/internal/items/index/watch.go], test: "an outside edit reaches the hub within a second", names: [items/changed]}
+      IT1.3: {title: Get and put an item, kind: feature, serves: [C10], in: [IT1.1], estimate_min: 60, do: "Read and write an item; refuse a writer that is not its owner.", out: item get and put, where: [se/internal/items/index/item.go], test: "a write by a non-owner is refused", names: [items/get, items/put]}
+      IT1.4: {title: Link index, kind: feature, serves: [Q21.b], in: [IT1.1], estimate_min: 75, do: "Answer the links to and from an item from the index.", out: link index, where: [se/internal/items/index/index.go], test: "links both ways within the Q21 budget on 50,000 items"}
+      IT1.5: {title: Item findings, kind: feature, serves: [F31.e], in: [IT1.4], estimate_min: 30, do: "Report a link to a missing item as an error.", out: item findings, where: [se/internal/items/index/findings.go], test: "a link to a deleted item gives an error finding", names: [findings/items]}
       IT1.6: {title: Index as its own module, kind: feature, serves: [DEC-U57, Q21.c], in: [HUB1.5, IT1.1], estimate_min: 90, do: "Run the index in its own module process behind items/*, with a query cache and the watcher.", out: index module, where: [se/internal/items/], test: "a restart reconciles from the saved index; a watcher sees an item change once"}
 
   PG1:
@@ -359,7 +359,7 @@ groups:
     review: person
     packages:
       IT3.1: {title: Filter parser, kind: feature, serves: [IF4.e], in: [], estimate_min: 75, do: "Parse words, name: value, and, or, not, brackets, wildcards, regex.", out: filter parser, where: [se/internal/items/filter/], test: "each form parses; a bad filter names the place of the error"}
-      IT3.2: {title: Queries over the index, kind: feature, serves: [IF4.e, Q21.b], in: [IT3.1, IT1.4], estimate_min: 60, do: "Answer a filter over the index.", out: item queries, where: [se/internal/items/query.go], test: "one filter gives the same items in the shell, the session and a page", names: [items/query]}
+      IT3.2: {title: Queries over the index, kind: feature, serves: [IF4.e, Q21.b], in: [IT3.1, IT1.4], estimate_min: 60, do: "Answer a filter over the index.", out: item queries, where: [se/internal/items/index/query.go], test: "one filter gives the same items in the shell, the session and a page", names: [items/query]}
 
   ST1:
     title: Settings

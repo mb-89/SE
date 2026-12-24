@@ -160,7 +160,15 @@ func brief(x sio.IO, s state.Step, early bool) (string, error) {
 		}
 		b = b.Without(gone, copies)
 	}
-	return "\nstart a reviewer with a fresh context, and give it only this:\n" + b.Text(), nil
+	lost, err := checks.LostSincePush(x)
+	if err != nil {
+		return "", err
+	}
+	text := b.Text()
+	if len(lost) > 0 {
+		text += "\nThe work since the last push takes something away. Say of each line, in the round on the goals, whether the project can do without it:\n" + strings.Join(lost, "\n")
+	}
+	return "\nstart a reviewer with a fresh context, and give it only this:\n" + text, nil
 }
 
 // cutPages is the folder with the pages of a gate without what is in the backlog. Each brief makes those of its gate anew.

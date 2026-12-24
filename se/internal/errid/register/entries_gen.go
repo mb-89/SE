@@ -84,6 +84,7 @@ func Rules() []Entry {
 		{ID: errid.TestsDirect, Name: "tests.direct", Level: "warning", Doors: []string{"command"}, Expects: "tests run through se test, which runs only the tests the change touches; se test --all runs every test"},
 		{ID: errid.FilesOutside, Name: "files.outside", Level: "block", Doors: []string{"write", "command"}, Expects: "an agent writes only where the session works, or into the temp folder"},
 		{ID: errid.FilesLinkOutside, Name: "files.link-outside", Level: "block", Doors: []string{"write", "command"}, Expects: "a link in the repository leads to a file of the repository"},
+		{ID: errid.TraceLost, Name: "trace.lost", Level: "error", Expects: "what the change deletes serves nobody, or a message of the push names what goes"},
 		{ID: errid.DocValue, Name: "doc.value", Level: "error"},
 		{ID: errid.DocUnknown, Name: "doc.unknown", Level: "error"},
 		{ID: errid.DocMissing, Name: "doc.missing", Level: "error"},
