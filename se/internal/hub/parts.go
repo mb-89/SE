@@ -624,10 +624,9 @@ func (s *sessions) live(now time.Time) bool {
 func (s *sessions) kept() map[string]time.Time {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.last == nil {
-		return map[string]time.Time{}
-	}
-	return maps.Clone(s.last)
+	out := map[string]time.Time{}
+	maps.Copy(out, s.last)
+	return out
 }
 
 func (s *sessions) take(last map[string]time.Time) {

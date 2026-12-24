@@ -437,18 +437,16 @@ type auth struct {
 
 func (a *auth) Check(c server.ClientAuthentication) bool {
 	o := c.GetOpts()
-	t := o.Token
-	acc, ok := a.of(t)
-	var may *server.Permissions
-	if strings.HasPrefix(acc, "ws-") { // a client asks and does not answer: only the hub hears a request (MOD1 D15)
-		may = &server.Permissions{Subscribe: &server.SubjectPermission{Deny: []string{Requests}}}
-	}
-	if t == a.sys && a.sys != "" {
+	if a.sys != "" && o.Token == a.sys {
 		c.RegisterUser(&server.User{Username: "se-hub-sys", Account: a.srv.SystemAccount()})
 		return true
 	}
+	var may *server.Permissions
+	acc, ok := a.of(o.Token)
 	if own, found := strings.CutPrefix(o.Username, hubUser); found && o.Password == a.admin && own != "" {
-		acc, ok, may = own, true, nil
+		acc, ok = own, true
+	} else if strings.HasPrefix(acc, "ws-") { // a client asks and does not answer: only the hub hears a request (MOD1 D15)
+		may = &server.Permissions{Subscribe: &server.SubjectPermission{Deny: []string{Requests}}}
 	}
 	if !ok {
 		return false

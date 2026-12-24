@@ -6,6 +6,7 @@ package hub
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -74,13 +75,13 @@ type SuperviseConfig struct {
 	URL    string // where the hub listens, for the module programs
 	Locks  string // the folder of the module version locks
 	// Gone is called when a process of a module ended by itself, before the next one starts: what it served on the
-	// hub ends with it. nil: nothing to end.
+	// hub ends with it.
 	Gone func(name string)
 	// Down hears that a module ended by itself, with its exit text, or could not start. broken: it stays down for now.
 	Down func(name, text string, broken bool)
 	// Up hears that a module said hello: it serves, for the first time or again.
 	Up func(name string)
-	// Wait gives the wait that the contracts declare for a request, 0 for none; nil: no request declares one.
+	// Wait gives the wait that the contracts declare for a request, 0 for none.
 	Wait func(name string) time.Duration
 }
 
@@ -130,10 +131,10 @@ type mod struct {
 type run struct {
 	proc     Proc
 	started  time.Time
-	ready    chan struct{} // closed at the hello, at a failed handshake, or at the exit
-	gone     chan struct{} // closed at the exit
+	ready    context.Context // done at the hello, at a failed handshake, or at the exit
+	settled  func()          // ends ready
+	gone     chan struct{}   // closed at the exit
 	hello    bool
-	done     bool // ready is closed
 	stopping bool // the hub stops it: its exit is no fault
 }
 
@@ -196,7 +197,8 @@ func (s *Supervisor) ensure(comp Component) (*mod, error) {
 
 // start starts a process of m (s.mu held).
 func (s *Supervisor) start(m *mod) {
-	r := &run{started: s.c.Clock.Now(), ready: make(chan struct{}), gone: make(chan struct{})}
+	r := &run{started: s.c.Clock.Now(), gone: make(chan struct{})}
+	r.ready, r.settled = context.WithCancel(context.Background())
 	m.run, m.next, m.broken = r, time.Time{}, false
 	env := map[string]string{module.NameEnv: m.comp.Name, module.VersionEnv: m.comp.Version,
 		module.TokenEnv: m.token, module.URLEnv: s.c.URL, module.LocksEnv: s.c.Locks}
@@ -205,7 +207,7 @@ func (s *Supervisor) start(m *mod) {
 		m.run = nil
 		m.refusal = refused(errid.HubModuleStart, m.comp.Name+" "+m.comp.Version+" does not start: "+err.Error(),
 			"the program of each installed module runs", "run the installer again to repair "+m.comp.Name)
-		r.close()
+		r.settled()
 		close(r.gone)
 		s.tellRefused(m)
 		return
@@ -216,11 +218,11 @@ func (s *Supervisor) start(m *mod) {
 // Await waits until the process of the module name that starts now serves, or cannot start: at most until it runs for up, and
 // at most for most. It does not wait for one that nobody starts.
 func (s *Supervisor) Await(name string, up, most time.Duration) {
-	var starting []chan struct{}
+	var starting []context.Context
 	left := time.Duration(0)
 	s.mu.Lock()
 	for _, m := range s.mods {
-		if m.comp.Name == name && m.run != nil && !m.run.done {
+		if m.comp.Name == name && m.run != nil && m.run.ready.Err() == nil {
 			starting, left = append(starting, m.run.ready), max(left, up-s.c.Clock.Now().Sub(m.run.started))
 		}
 	}
@@ -231,7 +233,7 @@ func (s *Supervisor) Await(name string, up, most time.Duration) {
 	limit := s.c.Clock.After(left)
 	for _, ready := range starting {
 		select {
-		case <-ready:
+		case <-ready.Done():
 		case <-limit:
 			return
 		}
@@ -240,17 +242,7 @@ func (s *Supervisor) Await(name string, up, most time.Duration) {
 
 // tellRefused tells that m stays down until the installer repairs it (s.mu held, so the word goes by itself).
 func (s *Supervisor) tellRefused(m *mod) {
-	if s.c.Down != nil {
-		go s.c.Down(m.comp.Name, m.refusal.Cause, true)
-	}
-}
-
-// close closes ready once (s.mu held).
-func (r *run) close() {
-	if !r.done {
-		r.done = true
-		close(r.ready)
-	}
+	go s.c.Down(m.comp.Name, m.refusal.Cause, true)
 }
 
 // hello takes the hello of m's process: a match makes it ready; another protocol or other names stop it (S10).
@@ -266,14 +258,12 @@ func (s *Supervisor) hello(m *mod, b []byte) {
 		s.mu.Unlock()
 		return
 	}
-	r.close()
+	r.settled()
 	if fits {
 		r.hello, m.held = true, 0
 		m.lastStart = s.c.Clock.Now().Sub(r.started)
 		s.mu.Unlock()
-		if s.c.Up != nil {
-			s.c.Up(m.comp.Name)
-		}
+		s.c.Up(m.comp.Name)
 		return
 	}
 	said := fmt.Sprintf("protocol %d, module %s %s and names %s", h.Protocol, h.Module, h.Version, strings.Join(got, ", "))
@@ -287,32 +277,21 @@ func (s *Supervisor) hello(m *mod, b []byte) {
 	r.stopping = true
 	s.tellRefused(m)
 	s.mu.Unlock()
-	kill([]Proc{r.proc})
-}
-
-// kill ends each of procs that there is.
-func kill(procs []Proc) {
-	for _, p := range procs {
-		if p != nil {
-			p.Kill()
-		}
-	}
+	r.proc.Kill()
 }
 
 // exited takes the exit of m's process r: an exit the hub did not ask for is a fault, and the hub starts the
 // module again, up to three faults within a minute (S13). A held copy (exit code 4) is no fault.
 func (s *Supervisor) exited(m *mod, r *run, code int, text string) {
 	s.mu.Lock()
-	r.close()
+	r.settled()
 	close(r.gone)
 	if m.run != r || r.stopping || s.stopped {
 		s.mu.Unlock()
 		return
 	}
 	m.run = nil
-	if s.c.Gone != nil {
-		s.c.Gone(m.comp.Name)
-	}
+	s.c.Gone(m.comp.Name)
 	now := s.c.Clock.Now()
 	if code == module.ExitHeld {
 		m.held++
@@ -332,9 +311,7 @@ func (s *Supervisor) exited(m *mod, r *run, code int, text string) {
 		s.start(m)
 	}
 	s.mu.Unlock()
-	if s.c.Down != nil { // after the next start: the word waits for the hub
-		s.c.Down(m.comp.Name, text, broken)
-	}
+	s.c.Down(m.comp.Name, text, broken) // after the next start: the word waits for the hub
 }
 
 // End ends the process of the module name, which is stuck with what it got at held: its exit is a fault, so the hub starts it again. first
@@ -343,7 +320,7 @@ func (s *Supervisor) End(name string, held time.Time, first func()) {
 	s.mu.Lock()
 	var procs []Proc
 	for _, m := range s.mods {
-		if m.comp.Name == name && m.run != nil && m.run.proc != nil && !m.run.started.After(held) {
+		if m.comp.Name == name && m.run != nil && !m.run.started.After(held) {
 			procs = append(procs, m.run.proc)
 		}
 	}
@@ -351,7 +328,9 @@ func (s *Supervisor) End(name string, held time.Time, first func()) {
 	if len(procs) > 0 {
 		first()
 	}
-	kill(procs)
+	for _, p := range procs {
+		p.Kill()
+	}
 }
 
 // recent gives the times of ts within the fault window before now.
@@ -425,7 +404,7 @@ func (s *Supervisor) Register(workspace, account, modules string) error {
 	}
 	for _, m := range unused {
 		if m.run != nil {
-			kill([]Proc{m.run.proc})
+			m.run.proc.Kill()
 		}
 		m.conn.Close()
 	}
@@ -517,11 +496,9 @@ func (s *Supervisor) forward(workspace, name string, comp Component, m *mod, ask
 	}
 	r, no := s.running(m)
 	if no == nil {
-		select {
-		case <-r.ready:
-		default:
+		if r.ready.Err() == nil {
 			select {
-			case <-r.ready:
+			case <-r.ready.Done():
 			case <-s.c.Clock.After(startingWait):
 			}
 		}
@@ -530,10 +507,7 @@ func (s *Supervisor) forward(workspace, name string, comp Component, m *mod, ask
 	if no != nil {
 		return refusedReply(no)
 	}
-	most := wait
-	if s.c.Wait != nil {
-		most = max(most, s.c.Wait(name))
-	}
+	most := max(wait, s.c.Wait(name))
 	b, cut, err := askUntil(r.gone, func() ([]byte, error) { return m.conn.Request(module.Subject(workspace, name), ask, most) })
 	if err == nil && !cut {
 		return b
@@ -623,7 +597,7 @@ func (s *Supervisor) Tick() {
 func (s *Supervisor) Stop() {
 	s.mu.Lock()
 	s.stopped = true
-	mods := slices.Collect(maps.Values(s.mods))
+	mods, wss := slices.Collect(maps.Values(s.mods)), slices.Collect(maps.Values(s.wss))
 	var procs []Proc
 	for _, m := range mods {
 		if m.run != nil {
@@ -631,9 +605,10 @@ func (s *Supervisor) Stop() {
 			procs = append(procs, m.run.proc)
 		}
 	}
-	wss := slices.Collect(maps.Values(s.wss))
 	s.mu.Unlock()
-	kill(procs)
+	for _, p := range procs {
+		p.Kill()
+	}
 	for _, m := range mods {
 		m.conn.Close()
 	}
