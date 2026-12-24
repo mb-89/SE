@@ -6,7 +6,7 @@ package msg
 	examples: "a link that names no item": {
 		member: "findings/checks"
 		given: "items/changed":                #Fixture & {fixture: "item/plan-links-f99.yaml"}
-		then: "links.missing@docs/plan.md:14": {rule: "links.missing", severity: "error", path: "docs/plan.md", line: 14, cause: "link [[F99]] names no item", expectation: "every link names an existing item", remedy: "fix the link or add F99", link: "se help links.missing"}
+		then: "chk-002@docs/plan.md:14": {rule: "chk-002", severity: "error", path: "docs/plan.md", line: 14, cause: "link [[F99]] names no item", expectation: "every link names an existing item", remedy: "fix the link or add F99", link: "se help chk-002"}
 	}
 }
 
@@ -60,7 +60,7 @@ package msg
 	examples: "a link to a file that is not there": {
 		outside: "project-files": {"docs/plan.md": "See [the budget](budget.md)."}
 		ask: {args: paths: ["docs/plan.md"], actor: "agent", session: "s-41"}
-		answer: fields: {read: 1, due: 0, found: [{rule: "doc-001", path: "docs/plan.md", line: 1, ...}]}
+		answer: fields: {read: 1, due: 0, found: [{rule: "chk-030", path: "docs/plan.md", line: 1, ...}]}
 	}
 	errors: "the item index does not answer": {
 		ask:            {args: paths: ["docs/plan.md"], actor: "agent", session: "s-41"}

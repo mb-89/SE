@@ -97,8 +97,8 @@ const seedJSON = `{
 // seedModules are the two modules of the seed: items writes item/changed; pages reads it and relies on fields.
 func seedModules(relies string) []contract.File {
 	return []contract.File{
-		{Name: "se/internal/items/module.yaml", Src: "template: manifest/1\nelement: items\ntitle: Items\nports:\n  out: {port: out finding, name: item/changed}\n"},
-		{Name: "se/internal/pages/module.yaml", Src: "template: manifest/1\nelement: pages\ntitle: Pages\nports:\n  in: {port: in finding, name: item/changed, relies: [" + relies + "]}\n"},
+		{Name: "se/internal/items/module.yaml", Src: "template: manifest/1\nelement: items\nshort: itm\ntitle: Items\nports:\n  out: {port: out finding, name: item/changed}\n"},
+		{Name: "se/internal/pages/module.yaml", Src: "template: manifest/1\nelement: pages\nshort: pag\ntitle: Pages\nports:\n  in: {port: in finding, name: item/changed, relies: [" + relies + "]}\n"},
 	}
 }
 

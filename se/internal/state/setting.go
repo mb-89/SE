@@ -50,7 +50,7 @@ func choices(key string) []string {
 	}
 	switch key[strings.LastIndex(key, ".")+1:] {
 	case "level":
-		return []string{"info", "warning", "error"}
+		return settings.Levels()
 	}
 	return nil
 }
@@ -161,6 +161,9 @@ func (s Schema) value(key, text, why string) (any, error) {
 }
 
 func (s Schema) unknown(key string) error {
+	if r := settings.NoLevel(errid.Entries(), key, "se.yaml"); r != nil {
+		return errors.New(r.Cause + "; " + r.Remedy)
+	}
 	return fmt.Errorf("no setting %s; closest: %s", key, strings.Join(s.closest(key), " or "))
 }
 

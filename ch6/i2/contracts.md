@@ -2,9 +2,9 @@
 
 Generated from the contracts that SE runs: `se/internal/msg/contracts.cue`, and the `examples.cue` and `module.yaml` of each module. Do not edit it: run `go run ./tests/contracts/write` in `se/`. A value has one writer and any number of readers; a request has any number of callers and one responder. Every message crosses the hub; no element names another. Each contract test runs in the element's own suite with the kit of MSG1, against the CUE contract of its name. No test needs judgement: each line below comes from a fixed rule per port direction (contract-language-research.md section 5).
 
-Check: 0 errors, 16 known errors, 6 warnings. 25 values, 48 requests, 15 types, 18 instances, 17 outside things.
+Check: 0 errors, 16 known errors, 7 warnings. 25 values, 49 requests, 15 types, 18 instances, 17 outside things.
 
-Counts: 117 examples, 26 error cases, 710 generated tests (180 responder, 272 caller, 54 writer, 204 reader), and 133 checks that are always on.
+Counts: 118 examples, 26 error cases, 729 generated tests (183 responder, 274 caller, 54 writer, 218 reader), and 134 checks that are always on.
 
 ## Check
 
@@ -12,6 +12,7 @@ A known error stood there before this page read the contracts that SE runs. A ne
 
 - known error: story-09-develop-and-release-se.md: the command "benchmark" reaches no name
 - known error: story-16-use-a-tool-with-or-without-se.md: the page action "flow: open the file, give a token and the repository of the side project" reaches no name
+- warning: the command "cfg renew" (cfg/renew) is in no story
 - warning: the command "doc create" (doc/create) is in no story
 - warning: the command "doc get" (doc/get) is in no story
 - warning: the command "doc patch" (doc/patch) is in no story
@@ -76,6 +77,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `benchmark/history` | request | request → answer | benchmark | agent, shell | 3 | 0 |
 | `benchmark/run` | request | request → answer | benchmark | agent, shell | 3 | 0 |
 | `cfg/get` | request | request → settings | settings | agent, pages, shell | 2 | 0 |
+| `cfg/renew` | request (act) | request → answer | settings | shell | 1 | 0 |
 | `cfg/set` | request (act) | request → settings | settings | agent, pages, shell | 7 | 3 |
 | `checks/run` | request | request → item | checks | shell | 1 | 1 |
 | `checks/verdict` | request | request → verdict | checks | process, work | 1 | 1 |
@@ -87,13 +89,13 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `doc/trust` | request (act) | request → answer | sedoc | shell | 1 | 0 |
 | `files/changed` | value | state | items | checks, settings | 1 | 0 |
 | `files/since` | request | request → item | items | checks | 1 | 0 |
-| `findings/checks` | value | finding | checks | agent, pages, shell, work | 1 | 0 |
-| `findings/hub` | value | finding | hub | agent, pages, shell, work | 1 | 0 |
-| `findings/install` | value | finding | install | agent, pages, shell, work | 1 | 0 |
-| `findings/items` | value | finding | items | agent, pages, shell, work | 1 | 0 |
-| `findings/process` | value | finding | process | agent, pages, shell, work | 1 | 0 |
-| `findings/se` | value | finding | checks | agent, pages, shell, work | 0 | 0 |
-| `findings/settings` | value | finding | settings | agent, pages, shell, work | 0 | 0 |
+| `findings/checks` | value | finding | checks | agent, checks, pages, shell, work | 1 | 0 |
+| `findings/hub` | value | finding | hub | agent, checks, pages, shell, work | 1 | 0 |
+| `findings/install` | value | finding | install | agent, checks, pages, shell, work | 1 | 0 |
+| `findings/items` | value | finding | items | agent, checks, pages, shell, work | 1 | 0 |
+| `findings/process` | value | finding | process | agent, checks, pages, shell, work | 1 | 0 |
+| `findings/se` | value | finding | checks | agent, checks, pages, shell, work | 0 | 0 |
+| `findings/settings` | value | finding | settings | agent, checks, pages, shell, work | 0 | 0 |
 | `gate/verdict` | request (act) | request → verdict | process | pages | 3 | 1 |
 | `guard/check` | request | action → verdict | process | agent, checks, settings, shell, work | 2 | 2 |
 | `help/ask` | request | request → answer | help | agent, shell | 6 | 0 |
@@ -133,7 +135,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `retro/run` | request | request → answer | learn | agent, shell | 1 | 0 |
 | `session/events` | value | session | agent | learn, work | 1 | 0 |
 | `session/start` | request | request → session | agent | benchmark, work | 1 | 0 |
-| `settings/effective` | value | settings | settings | agent, checks, help, learn, pages, process, work | 1 | 0 |
+| `settings/effective` | value | settings | settings | agent, checks, help, hub, items, learn, pages, process, work | 1 | 0 |
 | `steps/gates` | value | step | process | pages, work | 3 | 0 |
 | `steps/resolved` | value | step | process | agent, items, pages, work | 2 | 0 |
 | `trace/current` | value | trace | checks | pages, work | 2 | 0 |
@@ -319,7 +321,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads example "se status" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 
-### checks (Checks): 59 tests
+### checks (Checks): 67 tests
 
 - `checks/run`
   - Answers example "a link to a file that is not there": the answer meets guarantee and the example; the calls are the scripted ones, in order
@@ -340,6 +342,15 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 - `files/since`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "an item that another names goes": the fake responder gives it; the caller does not fail
+- `findings/*`
+  - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
+  - Reads example "a link that names no item" (MSG1 `Expects`)
+  - Reads example "the port of the local door is taken" (MSG1 `Expects`)
+  - Reads example "the project needs SE 0.10" (MSG1 `Expects`)
+  - Reads example "bad YAML in F12" (MSG1 `Expects`)
+  - Reads example "an output of step 6.3 is missing" (MSG1 `Expects`)
+  - Reads example "a waiting item with two state labels" (MSG1 `Expects`)
+  - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 - `findings/checks`
   - Writes example "a link that names no item": the value holds a message that meets then and the invariant
   - Writes the default: with only the inputs of the default, the value equals the default
@@ -415,7 +426,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Passes on the refusal of error case "the repository name is taken": its cause, expectation and remedy reach the output unchanged (Q5)
   - Passes on the refusal of error case "the remote moved": its cause, expectation and remedy reach the output unchanged (Q5)
 
-### shell (Command line): 86 tests
+### shell (Command line): 88 tests
 
 - `benchmark/advice`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -435,6 +446,10 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "one key": the fake responder gives it; the caller does not fail
   - Takes the answer of example "every key": the fake responder gives it; the caller does not fail
+- `cfg/renew`
+  - Sends within assume: the kit checks every ask the instance sends against assume
+  - Sends proof for an act: an ask that meets act carries proof (shell prompt, typed command)
+  - Takes the answer of example "no old key": the fake responder gives it; the caller does not fail
 - `cfg/set`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Sends proof for an act: an ask that meets act carries proof (shell prompt, typed command)
@@ -577,12 +592,16 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads example "a session setting" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 
-### hub (Hub): 2 tests
+### hub (Hub): 5 tests
 
 - `findings/hub`
   - Writes example "the port of the local door is taken": the value holds a message that meets then and the invariant
   - Writes the default: with only the inputs of the default, the value equals the default
   - Writes within the invariant: the kit checks every message the instance writes
+- `settings/effective`
+  - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
+  - Reads example "a session setting" (MSG1 `Expects`)
+  - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 
 ### install (Installation): 7 tests
 
@@ -600,7 +619,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Takes the answer of example "the newest commit": the fake responder gives it; the caller does not fail
   - Passes on the refusal of error case "a ref with no commit": its cause, expectation and remedy reach the output unchanged (Q5)
 
-### items (Items): 30 tests
+### items (Items): 33 tests
 
 - `files/changed`
   - Writes example "an edit of a.go": the value holds a message that meets then and the invariant
@@ -638,6 +657,10 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 - `log/append`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "an operation": the fake responder gives it; the caller does not fail
+- `settings/effective`
+  - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
+  - Reads example "a session setting" (MSG1 `Expects`)
+  - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 - `steps/resolved`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "step 6.3 in work" (MSG1 `Expects`)
@@ -996,11 +1019,15 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Takes the answer of example "the newest commit": the fake responder gives it; the caller does not fail
   - Passes on the refusal of error case "a ref with no commit": its cause, expectation and remedy reach the output unchanged (Q5)
 
-### settings (Settings): 36 tests
+### settings (Settings): 39 tests
 
 - `cfg/get`
   - Answers example "one key": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Answers example "every key": the answer meets guarantee and the example; the calls are the scripted ones, in order
+  - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
+- `cfg/renew`
+  - Answers example "no old key": the answer meets guarantee and the example; the calls are the scripted ones, in order
+  - Refuses an agent (F64): example "no old key" with actor agent and no proof. It gives a refusal with Q5. Its remedy names `se cfg renew`. Nothing is written
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `cfg/set`
   - Answers example "a chat setting": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes settings/effective
@@ -1364,7 +1391,7 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Command line | Learn | notes/add, retro/run |
 | Command line | Pages | pages/import, pages/open, pages/snapshot |
 | Command line | Process steps | guard/check, project/new |
-| Command line | Settings | cfg/get, cfg/set |
+| Command line | Settings | cfg/get, cfg/renew, cfg/set |
 | Command line | Version control | ids/take |
 | Command line | Work queue | next/get, push/package |
 | Documents | Agent binding | doc/create (answer), doc/get (answer), doc/patch (answer), doc/render (answer) |
@@ -1374,10 +1401,12 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Help | Command line | help/ask (answer) |
 | Help | Items | items/query |
 | Hub | Agent binding | findings/hub |
+| Hub | Checks | findings/hub |
 | Hub | Command line | findings/hub |
 | Hub | Pages | findings/hub |
 | Hub | Work queue | findings/hub |
 | Installation | Agent binding | findings/install, install/record |
+| Installation | Checks | findings/install |
 | Installation | Command line | findings/install |
 | Installation | Pages | findings/install |
 | Installation | Process steps | install/record |
@@ -1386,7 +1415,7 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Installation | Work queue | findings/install |
 | Items | Agent binding | findings/items |
 | Items | Benchmark | items/put (answer), items/query (answer) |
-| Items | Checks | files/changed, files/since (answer), items/changed, items/ids (answer), items/query (answer) |
+| Items | Checks | files/changed, files/since (answer), findings/items, items/changed, items/ids (answer), items/query (answer) |
 | Items | Command line | findings/items |
 | Items | Help | items/query (answer) |
 | Items | Learn | items/put (answer) |
@@ -1426,7 +1455,7 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Pages | Settings | cfg/get, cfg/set |
 | Pages | Work queue | plan/bless, work/backlog, work/bless, work/send-back, work/unbacklog |
 | Process steps | Agent binding | findings/process, guard/check (answer), project/new (answer), registry/manifests, steps/resolved |
-| Process steps | Checks | checks/verdict, guard/check (answer) |
+| Process steps | Checks | checks/verdict, findings/process, guard/check (answer) |
 | Process steps | Command line | findings/process, guard/check (answer), project/new (answer), registry/manifests |
 | Process steps | Help | registry/manifests |
 | Process steps | Items | items/put, items/query, steps/resolved |
@@ -1440,9 +1469,11 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Programs | Learn | programs/run (answer) |
 | Programs | Log | log/append |
 | Settings | Agent binding | cfg/get (answer), cfg/set (answer), findings/settings, settings/effective |
-| Settings | Checks | settings/effective |
-| Settings | Command line | cfg/get (answer), cfg/set (answer), findings/settings |
+| Settings | Checks | findings/settings, settings/effective |
+| Settings | Command line | cfg/get (answer), cfg/renew (answer), cfg/set (answer), findings/settings |
 | Settings | Help | settings/effective |
+| Settings | Hub | settings/effective |
+| Settings | Items | settings/effective |
 | Settings | Learn | settings/effective |
 | Settings | Log | log/append |
 | Settings | Pages | cfg/get (answer), cfg/set (answer), findings/settings, settings/effective |
@@ -1468,7 +1499,7 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Work queue | Process steps | guard/check |
 | Work queue | Version control | host/issues, vc/read, vc/write |
 
-New against 5.5 (59), from each element to the elements listed:
+New against 5.5 (61), from each element to the elements listed:
 
 - Agent binding to Documents
 - Benchmark to Command line, Items
@@ -1477,7 +1508,7 @@ New against 5.5 (59), from each element to the elements listed:
 - Command line to Benchmark, Checks, Documents, Help, Learn, Pages, Process steps, Settings, Version control, Work queue
 - Documents to Agent binding, Command line, Version control
 - Help to Command line, Items
-- Hub to Agent binding, Command line, Pages, Work queue
+- Hub to Agent binding, Checks, Command line, Pages, Work queue
 - Installation to Command line, Settings, Version control
 - Items to Benchmark, Command line, Learn, Log, Settings
 - Learn to Command line, Log, Programs
@@ -1485,23 +1516,22 @@ New against 5.5 (59), from each element to the elements listed:
 - Pages to Command line
 - Process steps to Command line, Help, Items, Version control
 - Programs to Checks, Learn, Log
-- Settings to Command line, Learn, Log
+- Settings to Command line, Hub, Learn, Log
 - Version control to Agent binding, Command line, Documents, Installation, Learn, Log
 - Work queue to Command line
 
-Dropped against 5.5 (40), from each element to the elements listed:
+Dropped against 5.5 (38), from each element to the elements listed:
 
 - Agent binding to Installation, Items, Undo
 - Benchmark to Learn, Work queue
 - Checks to Help, Undo
 - Help to Pages, Work queue
-- Installation to Checks
 - Items to Undo
 - Learn to Checks, Help, Undo
 - Log to Help, Undo
 - Pages to Benchmark, Help, Installation, Undo, Version control
 - Process steps to Benchmark
-- Settings to Items, Undo, Version control
+- Settings to Undo, Version control
 - Undo to Checks, Help, Items, Pages, Process steps, Version control, Work queue
 - Version control to Help, Pages, Undo
 - Work queue to Benchmark, Help, Installation, Settings, Undo

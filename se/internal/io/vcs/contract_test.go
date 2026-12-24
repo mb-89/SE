@@ -496,7 +496,7 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		if tags, err := r.g.Tags(); err != nil || len(tags) != 0 {
 			t.Fatalf("%v %v", tags, err)
 		}
-		if err := r.g.Tag("v0.1.0", "release 0.1.0\n\nrule.des-004.on = false\n"); err != nil {
+		if err := r.g.Tag("v0.1.0", "release 0.1.0\n\nrule.chk-029.on = false\n"); err != nil {
 			t.Fatal(err)
 		}
 		l, _ := r.g.Log("HEAD")

@@ -10,6 +10,7 @@ import (
 	"se/internal/api"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/msg"
 )
 
 // Note is one line of cause and remedy. The ID of an error, <module>.<what>, comes first on the line (ER1.0); se help <id>
@@ -29,7 +30,7 @@ func note(id errid.ID, cause, remedy string) Note {
 
 // hint is note for a warning, which has no ID.
 func hint(cause, remedy string) Note {
-	n := Note{Cause: first(cause), Remedy: first(remedy)}
+	n := Note{Cause: msg.First(cause), Remedy: msg.First(remedy)}
 	if sio.NoIdentity(cause) && !strings.Contains(remedy, IdentityRemedy) {
 		n.Remedy = IdentityRemedy + "; then " + n.Remedy
 	}
@@ -40,32 +41,8 @@ func hint(cause, remedy string) Note {
 // whose cause is Git's word about it names this first.
 const IdentityRemedy = `git config --global user.name "<your name>"; git config --global user.email "<your email>"`
 
-// first gives the first line of s that is not blank. A parenthesis that the cut leaves open is closed, so the line
-// reads whole: "cannot commit in p (Author identity unknown)" (CR-13 #845).
-func first(s string) string {
-	for _, l := range strings.Split(s, "\n") {
-		if strings.TrimSpace(l) == "" {
-			continue
-		}
-		l = strings.TrimRight(l, " \t\r")
-		if l != strings.TrimSpace(s) {
-			l += strings.Repeat(")", max(0, strings.Count(l, "(")-strings.Count(l, ")")))
-		}
-		return l
-	}
-	return ""
-}
-
 func (n Note) line(kind string) string {
-	return "se: " + kind + ": " + named(errid.Text(n.ID), n.Cause) + "; remedy: " + n.Remedy
-}
-
-// named puts the ID of an error before its cause; "" is no ID.
-func named(id, cause string) string {
-	if id == "" {
-		return cause
-	}
-	return id + ": " + cause
+	return "se: " + kind + ": " + msg.WithID(errid.Text(n.ID), n.Cause) + "; remedy: " + n.Remedy
 }
 
 // Kind is the kind of an answer. Its exit code is in exits.
@@ -88,7 +65,7 @@ type Answer struct {
 	Warnings []Note   // Done: stderr
 	Note     Note     // Refusal, Critical
 	Each     []Note   // Refusal: every cause that stops it, each with its remedy; Note says how many
-	Details  []string // what the op log keeps with the command ("rule=tst-002"), C06
+	Details  []string // what the op log keeps with the command ("rule=chk-035"), C06
 	// Logged: the command wrote its op-log line itself, with what only it knows (C06); none is added
 	Logged bool
 	// Findings are the findings the command met, to keep or to close (C05): E4 reports them after the command
@@ -163,7 +140,7 @@ func (a Answer) Write(cmd string, stdout, stderr io.Writer) int {
 	case Refusal:
 		fmt.Fprintln(stderr, a.Note.line("refused"))
 		for i, n := range a.Each {
-			fmt.Fprintf(stderr, "  %d. %s; remedy: %s\n", i+1, named(errid.Text(n.ID), n.Cause), n.Remedy)
+			fmt.Fprintf(stderr, "  %d. %s; remedy: %s\n", i+1, msg.WithID(errid.Text(n.ID), n.Cause), n.Remedy)
 		}
 	case Critical:
 		fmt.Fprintln(stderr, a.Note.line("critical"))
@@ -191,7 +168,7 @@ func (a Answer) Event(event string) sio.Answer {
 		}
 		ans.Context = strings.Join(lines, "\n")
 	case Refusal:
-		ans.Refuse, ans.Reason, ans.Remedy = true, "se: refused: "+named(errid.Text(a.Note.ID), a.Note.Cause), a.Note.Remedy
+		ans.Refuse, ans.Reason, ans.Remedy = true, "se: refused: "+msg.WithID(errid.Text(a.Note.ID), a.Note.Cause), a.Note.Remedy
 	case Critical:
 		ans.Notice = a.Note.line("critical")
 	}

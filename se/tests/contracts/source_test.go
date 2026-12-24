@@ -100,6 +100,7 @@ open: []
 `
 	yaml := `template: manifest/1
 element: items
+short: itm
 title: Items
 io: [project-files]
 outside: {project-files: {readers: []}}
@@ -109,6 +110,7 @@ ports:
 ---
 template: manifest/1
 element: pages
+short: pag
 title: Pages
 proof: [click]
 ports:
@@ -226,7 +228,7 @@ values: "a/value": {type: "answer", default: {}, examples: v: then: ` + then + `
 requests: "a/ask": {asks: "action", answers: "answer", examples: r: {ask: ` + ask + `, answer: ` + answer + `}}
 `
 		s, err := Parse([]byte(src), []contract.File{
-			{Name: "se/internal/items/module.yaml", Src: "template: manifest/1\nelement: items\ntitle: Items\nports:\n  out: {port: out answer, name: a/value}\n  ans: {port: \"answer action answer\", name: a/ask}\n"}})
+			{Name: "se/internal/items/module.yaml", Src: "template: manifest/1\nelement: items\nshort: itm\ntitle: Items\nports:\n  out: {port: out answer, name: a/value}\n  ans: {port: \"answer action answer\", name: a/ask}\n"}})
 		if err != nil {
 			t.Fatal(err)
 		}

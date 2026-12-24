@@ -92,7 +92,7 @@
    {
     "releases": {
      "se": [
-      "7.3.0"
+      "7.4.0"
      ],
      "git": [
       "2.43",
@@ -122,7 +122,7 @@
    ]
   },
   "status": "ready",
-  "note": "The OS door's fake names the packages already on the machine; the release source offers Git 2.50, which SE 7.3.0 requires (CR-13 part 2 #26, #27). That the list of upgrades is shown and asked is S1.r3b.",
+  "note": "The OS door's fake names the packages already on the machine; the release source offers Git 2.50, which SE 7.4.0 requires (CR-13 part 2 #26, #27). That the list of upgrades is shown and asked is S1.r3b.",
   "wave": 3
  },
  {
@@ -162,7 +162,7 @@
    {
     "releases": {
      "se": [
-      "7.3.0"
+      "7.4.0"
      ],
      "git": [
       "2.43",
@@ -431,7 +431,7 @@
     }
    },
    {
-    "commit": "step a\n\nSE-Step: a\nSE-Version: 7.3.0"
+    "commit": "step a\n\nSE-Step: a\nSE-Version: 7.4.0"
    },
    {
     "file": {
@@ -512,7 +512,7 @@
     }
    },
    {
-    "commit": "step a\n\nSE-Step: a\nSE-Version: 7.3.0"
+    "commit": "step a\n\nSE-Step: a\nSE-Version: 7.4.0"
    },
    {
     "file": {
@@ -889,7 +889,7 @@
    "F8.v"
   ],
   "claims": [
-   "F8: in an SE project, a gap between a step's output and its template is a finding (tpl-001, a warning)"
+   "F8: in an SE project, a gap between a step's output and its template is a finding (chk-032, a warning)"
   ],
   "level": "system",
   "reqs": [
@@ -932,7 +932,7 @@
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "tpl-001",
+    "chk-032",
     "warning",
     "Result"
    ],
@@ -942,7 +942,7 @@
    ]
   },
   "status": "ready",
-  "note": "tpl-001 and the template path are CR-13 part 2 #29. The step model names its template as C15 does (\"template\").",
+  "note": "chk-032 and the template path are CR-13 part 2 #29. The step model names its template as C15 does (\"template\").",
   "wave": 3
  },
  {
@@ -997,7 +997,7 @@
    "exit": 0,
    "within": 60,
    "stdout_contains": [
-    "des-004",
+    "chk-029",
     "error",
     "ch6/contracts.json",
     "remedy"
@@ -1145,7 +1145,7 @@
   "want": {
    "exit": 0,
    "stdout_not_contains": [
-    "se-008",
+    "chk-043",
     "critical",
     "a systematic engineering agent"
    ]
@@ -1215,7 +1215,7 @@
     "RUNME setup repair"
    ],
    "files": {
-    "{hub}/findings/checks": "se-008"
+    "{hub}/findings/checks": "chk-043"
    }
   },
   "status": "ready",
@@ -1283,7 +1283,7 @@
     "RUNME setup repair"
    ],
    "files": {
-    "{hub}/findings/checks": "se-008"
+    "{hub}/findings/checks": "chk-043"
    }
   },
   "status": "ready",
@@ -1352,7 +1352,7 @@
     "RUNME setup repair"
    ],
    "files": {
-    "{hub}/findings/checks": "se-008"
+    "{hub}/findings/checks": "chk-043"
    }
   },
   "status": "ready",
@@ -1421,7 +1421,7 @@
     "RUNME setup repair"
    ],
    "files": {
-    "{hub}/findings/checks": "se-008"
+    "{hub}/findings/checks": "chk-043"
    }
   },
   "status": "ready",
@@ -1458,7 +1458,7 @@
     "transcript": {
      "chat": "c1",
      "lines": [
-      "{\"type\":\"user\",\"sessionId\":\"c1\",\"timestamp\":\"2026-12-08T10:01:00Z\",\"version\":\"2.1.339\",\"message\":{\"role\":\"user\",\"content\":\"/se-config set rule.tst-002.level warning\"}}"
+      "{\"type\":\"user\",\"sessionId\":\"c1\",\"timestamp\":\"2026-12-08T10:01:00Z\",\"version\":\"2.1.339\",\"message\":{\"role\":\"user\",\"content\":\"/se-config set rule.chk-035.level warning\"}}"
      ]
     }
    }
@@ -1469,7 +1469,7 @@
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "rule.tst-002.level = warning (chat"
+    "rule.chk-035.level = warning (chat"
    ]
   },
   "status": "ready",
@@ -1508,7 +1508,7 @@
     "tool_name": "Write",
     "tool_input": {
      "file_path": "{root}/se.yaml",
-     "content": "format = \"settings/1\"\n\n[rule.des-004]\non = false\n"
+     "content": "format = \"settings/1\"\n\n[rule.chk-029]\non = false\n"
     },
     "tool_use_id": "toolu_test"
    }
@@ -1769,7 +1769,7 @@
    ]
   },
   "status": "ready",
-  "note": "The programs fake answers as go does (the go step, CR-13 #836). On the default branch TestEndToEnd fails (no fixed.txt); on the merged release branch it passes. The calc code is a module of the project (modules.yaml), so it traces to its module (C30 trc-001, C8).",
+  "note": "The programs fake answers as go does (the go step, CR-13 #836). On the default branch TestEndToEnd fails (no fixed.txt); on the merged release branch it passes. The calc code is a module of the project (modules.yaml), so it traces to its module (C30 chk-028, C8).",
   "wave": 3
  },
  {
@@ -1869,7 +1869,7 @@
    ]
   },
   "status": "ready",
-  "note": "The programs fake answers as go does (the go step, CR-13 #836). C32.u5 is CR-13 part 2 #32. The calc code is a module of the project (modules.yaml), so it traces to its module (C30 trc-001, C8).",
+  "note": "The programs fake answers as go does (the go step, CR-13 #836). C32.u5 is CR-13 part 2 #32. The calc code is a module of the project (modules.yaml), so it traces to its module (C30 chk-028, C8).",
   "wave": 3
  },
  {
@@ -1946,7 +1946,7 @@
    ]
   },
   "status": "ready",
-  "note": "The programs fake answers as go does (the go step, CR-13 #836). C32.u4 is CR-13 part 2 #33. The calc code is a module of the project (modules.yaml), so it traces to its module (C30 trc-001, C8).",
+  "note": "The programs fake answers as go does (the go step, CR-13 #836). C32.u4 is CR-13 part 2 #33. The calc code is a module of the project (modules.yaml), so it traces to its module (C30 chk-028, C8).",
   "wave": 3
  },
  {
@@ -1958,7 +1958,7 @@
    "C32.e1"
   ],
   "claims": [
-   "F15: every monitor runs on the release branch, and each open finding is reported: a broken link (doc-001, a warning) named with its file"
+   "F15: every monitor runs on the release branch, and each open finding is reported: a broken link (chk-030, a warning) named with its file"
   ],
   "level": "system",
   "reqs": [
@@ -1990,7 +1990,7 @@
   "want": {
    "exit": 2,
    "stderr_contains": [
-    "doc-001",
+    "chk-030",
     "docs/a.md"
    ],
    "remedy": "",
@@ -2225,7 +2225,7 @@
   "want": {
    "exit": 2,
    "stderr_contains": [
-    "doc-001"
+    "chk-030"
    ],
    "remedy": "",
    "remote": {
@@ -2403,11 +2403,11 @@
    {
     "file": {
      "path": "se.yaml",
-     "text": "learn.retro_every: 2\nrule.doc-003.on: false\n"
+     "text": "learn.retro_every: 2\nrule.chk-031.on: false\n"
     }
    },
    {
-    "commit": "settings: rule.doc-003.on = false"
+    "commit": "settings: rule.chk-031.on = false"
    },
    {
     "commit": "Push to dev 1\n\nSE-Push-Dev: 1"
@@ -2435,7 +2435,7 @@
    "files": {
     ".se/retros/retro-1/what-we-change.md": [
      "Rules that are switched off",
-     "rule.doc-003.on (project)"
+     "rule.chk-031.on (project)"
     ]
    }
   },
@@ -2979,7 +2979,7 @@
    ]
   },
   "status": "ready",
-  "note": "doc-001 is a warning (C05). An error blocks it: S2.r3c.",
+  "note": "chk-030 is a warning (C05). An error blocks it: S2.r3c.",
   "wave": 3
  },
  {
@@ -3057,7 +3057,7 @@
   "want": {
    "exit": 2,
    "stderr_contains": [
-    "se-008"
+    "chk-043"
    ],
    "remedy": "RUNME setup repair",
    "unchanged": [
@@ -3219,7 +3219,7 @@
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "tst-004 error"
+    "chk-003 error"
    ],
    "files": {
     "{hub}/findings/checks": "TestAdd"
@@ -3340,7 +3340,7 @@
    "F27.v"
   ],
   "claims": [
-   "F27.v: a test that fails in one run is an open error finding (tst-001); SE runs each test once and does not look for flaky tests (CR-13 #827)"
+   "F27.v: a test that fails in one run is an open error finding (chk-034); SE runs each test once and does not look for flaky tests (CR-13 #827)"
   ],
   "level": "system",
   "reqs": [
@@ -3398,7 +3398,7 @@
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "1 error"
+    "chk-034 error"
    ],
    "files": {
     "{hub}/findings/checks": "TestFails failed"
@@ -4135,7 +4135,7 @@
    "F31.v"
   ],
   "claims": [
-   "F31.v: an untraced test is reported as a warning (trc-001)"
+   "F31.v: an untraced test is reported as a warning (chk-028)"
   ],
   "level": "system",
   "reqs": [
@@ -4183,7 +4183,7 @@
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "trc-001",
+    "chk-028",
     "warning",
     "src/a_test.go"
    ],
@@ -4246,7 +4246,7 @@
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "trc-001",
+    "chk-028",
     "design/D1.md"
    ],
    "unchanged": [
@@ -4382,7 +4382,7 @@
    ],
    "stdout_not_contains": [
     "error",
-    "se-001"
+    "chk-037"
    ]
   },
   "status": "ready",
@@ -4822,17 +4822,17 @@
    {
     "file": {
      "path": "se.yaml",
-     "text": "rule.tst-002.level: warning\nwork.max_workers: 2\n"
+     "text": "rule.chk-035.level: warning\nwork.max_workers: 2\n"
     }
    },
    {
-    "commit": "settings: rule.tst-002.level = warning, work.max_workers = 2"
+    "commit": "settings: rule.chk-035.level = warning, work.max_workers = 2"
    },
    {
     "chat": {
      "id": "c1",
      "set": {
-      "rule.tst-002.level": "info"
+      "rule.chk-035.level": "info"
      }
     }
    }
@@ -4844,7 +4844,7 @@
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "rule.tst-002.level = info (chat; default error)"
+    "rule.chk-035.level = info (chat; default error)"
    ],
    "unchanged": [
     ".se"
@@ -4880,11 +4880,11 @@
    {
     "file": {
      "path": "se.yaml",
-     "text": "rule.tst-002.level: warning\nwork.max_workers: 2\n"
+     "text": "rule.chk-035.level: warning\nwork.max_workers: 2\n"
     }
    },
    {
-    "commit": "settings: rule.tst-002.level = warning, work.max_workers = 2"
+    "commit": "settings: rule.chk-035.level = warning, work.max_workers = 2"
    },
    {
     "chat": "c1"
@@ -4897,7 +4897,7 @@
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "rule.tst-002.level = warning (project; default error)"
+    "rule.chk-035.level = warning (project; default error)"
    ],
    "unchanged": [
     ".se"
@@ -4952,7 +4952,7 @@
     "work.max_workers = 2 (project; default 1)"
    ],
    "stdout_not_contains": [
-    "rule.tst-002.level"
+    "rule.chk-035.level"
    ],
    "unchanged": [
     ".se"
@@ -4989,11 +4989,11 @@
    {
     "file": {
      "path": "se.yaml",
-     "text": "rule.tst-002.level: warning\nwork.max_workers: 2\n"
+     "text": "rule.chk-035.level: warning\nwork.max_workers: 2\n"
     }
    },
    {
-    "commit": "settings: rule.tst-002.level = warning, work.max_workers = 2"
+    "commit": "settings: rule.chk-035.level = warning, work.max_workers = 2"
    },
    {
     "chat": "c1"
@@ -5008,7 +5008,7 @@
     {
      "file": {
       "path": "se.yaml",
-      "text": "rule.tst-002.level: info\nwork.max_workers: 2\n"
+      "text": "rule.chk-035.level: info\nwork.max_workers: 2\n"
      }
     },
     {
@@ -5020,7 +5020,7 @@
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "rule.tst-002.level = info (project; default error)"
+    "rule.chk-035.level = info (project; default error)"
    ],
    "unchanged": [
     "se.yaml",
@@ -5321,7 +5321,7 @@
   "want": {
    "exit": 0,
    "files": {
-    "{hub}/findings/checks": "se-009"
+    "{hub}/findings/checks": "chk-044"
    },
    "stdout_not_contains": [
     "critical",
@@ -5450,7 +5450,7 @@
    "C25.u4"
   ],
   "claims": [
-   "F40.v: a pass of the OS tests gives an info finding: se-009 at the info level"
+   "F40.v: a pass of the OS tests gives an info finding: chk-044 at the info level"
   ],
   "level": "system",
   "reqs": [
@@ -5488,7 +5488,7 @@
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "se-009",
+    "chk-044",
     "info"
    ],
    "stdout_not_contains": [
@@ -5509,7 +5509,7 @@
    "C25.u4"
   ],
   "claims": [
-   "F40.v: a failed test of the OS door's suite gives a warning that names it: se-009 at the warning level, naming C44.u7"
+   "F40.v: a failed test of the OS door's suite gives a warning that names it: chk-044 at the warning level, naming C44.u7"
   ],
   "level": "system",
   "reqs": [
@@ -5552,7 +5552,7 @@
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "se-009",
+    "chk-044",
     "warning",
     "C44.u7"
    ]

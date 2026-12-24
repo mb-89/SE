@@ -16,6 +16,7 @@ import (
 
 	"se/internal/app"
 	"se/internal/checks"
+	"se/internal/help"
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -25,6 +26,8 @@ import (
 	"se/internal/io/programs"
 	"se/internal/io/releases"
 	"se/internal/io/vcs"
+	"se/internal/pages"
+	"se/internal/pages/data"
 	"se/internal/runme"
 	"se/internal/settings"
 	"se/tests/sandbox"
@@ -133,7 +136,9 @@ func (m *memory) io(c *Case, vars map[string]string) sio.IO {
 func (m *memory) answer(x sio.IO) {
 	m.quiet()
 	x.Hub = hub.Kept(m.daemon)
-	for _, a := range app.Answerers() {
+	for _, a := range append(app.Answerers(), // and those that the daemon adds
+		app.On(pages.ModuleName, func(p sio.HubPort, x sio.IO) (func(), error) { return data.ServeCockpit(p, x.VCS) }),
+		app.On(help.ModuleName, func(p sio.HubPort, _ sio.IO) (func(), error) { return help.Serve(p) })) {
 		if a.Module == checks.ModuleName { // the daemon's first check of a project: a case counts the findings of its own run
 			continue
 		}
@@ -519,7 +524,7 @@ func TestMemoryWorld(t *testing.T) {
 		{"commit", "work change"},
 		{"sh", "git checkout -q main"},
 		{"sh", "git init -q --bare .git/remote.git && printf '#!/bin/sh\\nexit 1\\n' > .git/remote.git/hooks/pre-receive && chmod +x .git/remote.git/hooks/pre-receive && git remote add origin .git/remote.git"},
-		{"chat", map[string]any{"id": "c1", "set": map[string]any{"rule.tst-002.level": "warning"}}},
+		{"chat", map[string]any{"id": "c1", "set": map[string]any{"rule.chk-035.level": "warning"}}},
 		{"sh", "mkdir -p .se/op.log.d"},
 	}
 	for _, s := range steps {
@@ -537,10 +542,10 @@ func TestMemoryWorld(t *testing.T) {
 	if err := m.git.Push("origin", "main"); err == nil || !strings.Contains(err.Error(), "pre-receive hook declined") {
 		t.Errorf("push: %v", err)
 	}
-	if s, ok := st.Files[".se/sessions/c1.yaml"]; !ok || s != "rule.tst-002.level: warning\n" {
+	if s, ok := st.Files[".se/sessions/c1.yaml"]; !ok || s != "rule.chk-035.level: warning\n" {
 		t.Errorf("chat file %q", s)
 	}
-	if s := st.Files[".se/op.log"]; !strings.Contains(s, "/se-config set rule.tst-002.level warning") || !strings.Contains(s, "sha256=") {
+	if s := st.Files[".se/op.log"]; !strings.Contains(s, "/se-config set rule.chk-035.level warning") || !strings.Contains(s, "sha256=") {
 		t.Errorf("op log %q", s)
 	}
 	if c.Chat != "c1" || len(c.Extra) != 0 {

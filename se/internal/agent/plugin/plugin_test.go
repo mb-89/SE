@@ -35,7 +35,7 @@ func input(t *testing.T) Input {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return Input{Tools: reg.Tools(), Version: "7.3.0", Install: "/h/.se", Updates: "/h/.se/updates", Folders: "/h/.se/folders.json", Door: Door{Port: 27190, Token: token}, Hooks: resolve.BuiltinTable().Hooks,
+	return Input{Tools: reg.Tools(), Version: "7.4.0", Install: "/h/.se", Updates: "/h/.se/updates", Folders: "/h/.se/folders.json", Door: Door{Port: 27190, Token: token}, Hooks: resolve.BuiltinTable().Hooks,
 		Agents: map[string][]byte{"se.md": []byte("---\nname: se\n---\nthe agent\n"), "se-prose-review.md": []byte("---\nname: se-prose-review\n---\nx\n")}}
 }
 
@@ -65,7 +65,7 @@ func TestThePluginIsGeneratedFromTheRegistry(t *testing.T) {
 	if err := json.Unmarshal(out[".claude-plugin/plugin.json"], &manifest); err != nil {
 		t.Fatalf("plugin.json: %v: %s", err, out[".claude-plugin/plugin.json"])
 	}
-	if manifest.Name != "se" || manifest.Version != "7.3.0" || manifest.Description == "" {
+	if manifest.Name != "se" || manifest.Version != "7.4.0" || manifest.Description == "" {
 		t.Errorf("plugin.json: %+v", manifest)
 	}
 	if s := manifest.MCPServers["se"]; s.Command != "/h/.se/bin/se" || !slices.Equal(s.Args, []string{"mcp"}) {

@@ -1,248 +1,486 @@
 # The manifest of the element Hub (manifest/1, MF1.2). The format is in se/internal/resolve/manifest.go.
 template: manifest/1
 element: hub
-help:
-  - topic: hub.part.panic
-    kind: rule
-    text: A part of SE broke while it worked on one request. SE refused that request and went on. Report the text of the finding as a fault of SE.
-  - topic: hub.part.stuck
-    kind: rule
-    text: A part of SE did not come back from a request in its time. SE ends the process of the part and starts it again. A tool call that the part should check passes until then, and its answer says that it was not checked. Report the text of the finding as a fault of SE.
-  - topic: hub.module.down
-    kind: rule
-    text: The process that runs some parts of SE ended. SE starts it again. When it ends three times in a minute, SE waits a minute, and those parts do not answer. If it stays down, run the setup of SE again.
-  - topic: hub.again
-    kind: rule
-    text: SE's hub ended by itself, or a part of it was stuck, and it started again. The finding says why, and whether the values of SE were lost; SE makes them again as you work.
+short: hub # the prefix of all that the module registers
 
-# The errors of the module (ER1.0): each ID starts with a word of the module.
+# The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
+# goes stands in gone.
 errors:
-  - id: hub.none
+  - id: hub-001
+    name: hub.part.panic
+    description: A part of SE broke while it worked on one request. SE refused that request and went on.
+    remedy: report the text of the finding as a fault of SE
+    level: critical
+  - id: hub-002
+    name: hub.part.stuck
+    description: A part of SE did not come back from a request in its time.
+    remedy: report the text of the finding as a fault of SE
+    level: critical
+  - id: hub-003
+    name: hub.module.down
+    description: The process that runs some parts of SE ended.
+    remedy: if it stays down, run the setup of SE again
+    level: critical
+  - id: hub-004
+    name: hub.again
+    description: SE's hub ended by itself, or a part of it was stuck, and it started again. The finding says why, and whether the values of SE were lost; SE makes them again as you work.
+    remedy: go on; SE makes the values again as you work
+    level: warning
+  - id: hub-005
+    name: hub.none
     description: The hub of this machine does not answer.
     remedy: run the command again; se starts a new hub
-  - id: hub.unanswered
+    level: error
+    fixed: what the command needs is not there
+  - id: hub-006
+    name: hub.unanswered
     description: No part of SE answered the request, or not in time. The part may still do the request.
     remedy: look whether the change is there. If it is not, run the command again; if it fails again, run RUNME setup install
-  - id: hub.runs
+    level: error
+    fixed: what the command needs is not there
+  - id: hub-007
+    name: hub.runs
     description: A hub runs on this machine already, and one is enough.
     remedy: use the hub that runs; stop its process first to start a new one
-  - id: hub.leaves
+    level: error
+    fixed: the part that answers cannot go on
+  - id: hub-008
+    name: hub.leaves
     description: The hub makes place for a new one.
     remedy: run the command again
-  - id: hub.lock
+    level: error
+    fixed: the part that answers cannot go on
+  - id: hub-009
+    name: hub.lock
     description: The hub cannot take its lock in the runtime folder of SE.
     remedy: check that the runtime folder of SE belongs to you and has room
-  - id: hub.connection
+    level: error
+    fixed: the part that answers cannot go on
+  - id: hub-010
+    name: hub.connection
     description: The connection to the hub failed.
     remedy: run the command again; se starts or joins the hub
-  - id: hub.register
+    level: error
+    fixed: the part that answers cannot go on
+  - id: hub-011
+    name: hub.register
     description: The hub gave no token for this workspace.
     remedy: run the command again; if it fails again, stop the hub process that the line names and run it once more
-  - id: hub.start.late
+    level: error
+    fixed: the part that answers cannot go on
+  - id: hub-012
+    name: hub.start.late
     description: The hub started and did not answer in time.
     remedy: run the command again; if it fails again, remove the runtime folder of SE and run it once more
-  - id: hub.start.claim
+    level: error
+    fixed: the part that answers cannot go on
+  - id: hub-013
+    name: hub.start.claim
     description: SE cannot write in its runtime folder, so it starts no hub.
     remedy: check that the runtime folder of SE belongs to you and has room
-  - id: hub.start.failed
+    level: error
+    fixed: the part that answers cannot go on
+  - id: hub-014
+    name: hub.start.failed
     description: The program of the hub did not start.
     remedy: check that the se program can run, then run the command again
-  - id: hub.token.none
+    level: error
+    fixed: the part that answers cannot go on
+  - id: hub-015
+    name: hub.token.none
     description: The program was started without the token of its workspace.
     remedy: start the program from se, or from a shell of the workspace
-  - id: hub.token.unknown
+    level: error
+    fixed: what the command needs is not there
+  - id: hub-016
+    name: hub.token.unknown
     description: The hub does not know the token that the program has. The token is an old one.
     remedy: start the program again from se in its workspace
-  - id: hub.workspace.invalid
+    level: error
+    fixed: what the command needs is not there
+  - id: hub-017
+    name: hub.workspace.invalid
     description: The variable SE_WORKSPACE holds a name that is no workspace.
     remedy: start the program from se
-  - id: hub.ask.invalid
+    level: error
+    fixed: the request lacks what SE needs to do it
+  - id: hub-018
+    name: hub.ask.invalid
     description: A request to the hub lacks a field that it needs.
     remedy: send the field that the line names
-  - id: hub.claim.unknown
+    level: error
+    fixed: the request lacks what SE needs to do it
+  - id: hub-019
+    name: hub.claim.unknown
     description: The hub cannot tell which workspace uses the resource.
     remedy: claim it from a workspace connection
-  - id: hub.claim.unanswered
+    level: error
+    fixed: what the command needs is not there
+  - id: hub-020
+    name: hub.claim.unanswered
     description: The hub did not count the users of a resource.
     remedy: run the command again; se starts a new hub
-  - id: hub.reply.broken
+    level: error
+    fixed: what the command needs is not there
+  - id: hub-021
+    name: hub.reply.broken
     description: The programs of SE on the two sides of the hub do not read each other.
     remedy: update se on both sides
-  - id: hub.contracts.none
+    level: error
+    fixed: SE cannot read what it needs
+  - id: hub-022
+    name: hub.contracts.none
     description: The hub was opened without the contracts of SE.
     remedy: open it with hub.Embedded()
-  - id: hub.default.broken
+    level: error
+    fixed: what the command needs is not there
+  - id: hub-023
+    name: hub.default.broken
     description: The start value of a name in the contracts of SE does not read.
     remedy: update se
-  - id: hub.values.closed
+    level: error
+    fixed: SE cannot read what it needs
+  - id: hub-024
+    name: hub.values.closed
     description: The hub cannot open the values of the workspace.
     remedy: run the command again; se starts or joins the hub
-  - id: hub.values.none
+    level: error
+    fixed: the part that answers cannot go on
+  - id: hub-025
+    name: hub.values.none
     description: The hub holds no entry of the value. A newer se may have reset the values.
     remedy: run the command again
-  - id: hub.values.broken
+    level: error
+    fixed: what the command needs is not there
+  - id: hub-026
+    name: hub.values.broken
     description: The entry of the value does not read. Two versions of se may write it.
     remedy: run the command again with the same se on both sides
-  - id: hub.values.write
+    level: error
+    fixed: SE cannot read what it needs
+  - id: hub-027
+    name: hub.values.write
     description: The hub refuses to take a value again and again, though nobody else writes it.
     remedy: run the command again; if it fails again, it is a fault of SE, so report the line
-  - id: hub.name.unknown
+    level: error
+    fixed: nothing was written, so there is nothing to go on with
+  - id: hub-028
+    name: hub.name.unknown
     description: The contracts of SE define no value or request of this name.
     remedy: use a name that contracts.cue defines
-  - id: hub.name.kind
+    level: error
+    fixed: what the command needs is not there
+  - id: hub-029
+    name: hub.name.kind
     description: The name is of another kind than the operation, such as a value that is called like a request.
     remedy: use the operation of its kind
-  - id: hub.name.family
+    level: error
+    fixed: the part that answers cannot go on
+  - id: hub-030
+    name: hub.name.family
     description: A module wrote a whole family of values. It writes one member.
     remedy: write the member that its module.yaml binds
-  - id: hub.name.unbound
+    level: error
+    fixed: the part that answers cannot go on
+  - id: hub-031
+    name: hub.name.unbound
     description: A module used a name that no port of its module.yaml is bound to.
     remedy: bind a port of the module to the name in its module.yaml
-  - id: hub.name.lead
+    level: error
+    fixed: the part that answers cannot go on
+  - id: hub-032
+    name: hub.name.lead
     description: A module used a name that another module leads. Each name has one lead.
     remedy: bind a port of the module to the name in place of the other one
-  - id: hub.module.unknown
+    level: error
+    fixed: the part that answers cannot go on
+  - id: hub-033
+    name: hub.module.unknown
     description: The project has no module of this name.
     remedy: use the name of a module, or add the module to the project
-  - id: hub.message.type
+    level: error
+    fixed: what the command needs is not there
+  - id: hub-034
+    name: hub.message.type
     description: A module sent a message of another type than the name carries.
     remedy: send a message of the type that the line names
-  - id: hub.message.size
+    level: error
+    fixed: the part that answers cannot go on
+  - id: hub-035
+    name: hub.message.size
     description: The message is larger than the hub takes.
     remedy: send less, or split the value
-  - id: hub.set.whole
+    level: error
+    fixed: the part that answers cannot go on
+  - id: hub-036
+    name: hub.set.whole
     description: The value has no groups, so it is read and written as a whole.
     remedy: read or write the whole value
-  - id: hub.set.group
+    level: error
+    fixed: the part that answers cannot go on
+  - id: hub-037
+    name: hub.set.group
     description: A change gave a member of a group that it did not name.
     remedy: name the group in the change
-  - id: hub.responder.twice
+    level: error
+    fixed: the part that answers cannot go on
+  - id: hub-038
+    name: hub.responder.twice
     description: Two responders answer one request.
     remedy: stop the first responder before a second one answers
-  - id: hub.responder.failed
+    level: error
+    fixed: the part that answers cannot go on
+  - id: hub-039
+    name: hub.responder.failed
     description: The module that answers the request failed.
     remedy: fix the fault that the line names, then ask again
-  - id: hub.module.start
+    level: error
+    fixed: the part that answers cannot go on
+  - id: hub-040
+    name: hub.module.start
     description: The program of a module does not start.
     remedy: run the installer again
-  - id: hub.module.hello
+    level: error
+    fixed: the part that answers cannot go on
+  - id: hub-041
+    name: hub.module.hello
     description: The program of a module is of another version than the hub and the install record.
     remedy: run the installer again
-  - id: hub.module.disabled
+    level: error
+    fixed: the part that answers cannot go on
+  - id: hub-042
+    name: hub.module.disabled
     description: The module is switched off.
     remedy: enable the module, or install it
-  - id: hub.module.stopped
+    level: error
+    fixed: the part that answers cannot go on
+  - id: hub-043
+    name: hub.module.stopped
     description: The module stopped while it answered.
     remedy: ask again; the hub starts the module again
-  - id: hub.module.starting
+    level: error
+    fixed: the part that answers cannot go on
+  - id: hub-044
+    name: hub.module.starting
     description: The module starts and cannot answer yet.
     remedy: ask again after the seconds that the line names
-  - id: hub.module.broken
+    level: error
+    fixed: what the command needs is not there
+  - id: hub-045
+    name: hub.module.broken
     description: The module failed three times within a minute, so the hub waits a minute.
     remedy: ask again in a minute; if it fails again, run the installer again
-  - id: hub.modules.none
+    level: error
+    fixed: SE cannot read what it needs
+  - id: hub-046
+    name: hub.modules.none
     description: The folder with the workspace's own modules has no install record.
     remedy: build the workspace's modules into the folder, or register without a module folder
-  - id: hub.modules.broken
+    level: error
+    fixed: what the command needs is not there
+  - id: hub-047
+    name: hub.modules.broken
     description: The install record of the workspace's own modules does not read.
     remedy: build the workspace's modules again
-  - id: hub.port.taken
+    level: error
+    fixed: SE cannot read what it needs
+  - id: hub-048
+    name: hub.port.taken
     description: The hooks of SE reach it on one port of this machine. Another program holds the port, so the hooks do not run and SE does not check your work.
     remedy: stop that program, or run RUNME setup install --new-port
-  - id: hub.port.none
+    level: error
+    fixed: the part that answers cannot go on
+  - id: hub-049
+    name: hub.port.none
     description: The hooks of SE reach it on one port of this machine. Every port of its range is in use.
     remedy: stop a program that holds one, then run RUNME setup install --new-port
-  - id: hub.port.config
+    level: error
+    fixed: what the command needs is not there
+  - id: hub-050
+    name: hub.port.config
     description: The hooks of SE read their port from the file hook.json, which cannot be read.
     remedy: run RUNME setup install --new-port; it writes the file
-  - id: resolve.manifest
+    level: error
+    fixed: the part that answers cannot go on
+  - id: hub-051
+    name: resolve.manifest
     description: A module.yaml breaks a rule of its form, so SE does not use the module.
     remedy: correct the fields that the line names; se/internal/resolve/testdata/example.yaml shows a right one
-  - id: resolve.manifest.unreadable
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: hub-052
+    name: resolve.manifest.unreadable
     description: SE cannot open a module.yaml.
     remedy: check that the file is there and that you may read it
-  - id: resolve.declared-twice
+    level: error
+    fixed: SE cannot read what it needs
+  - id: hub-053
+    name: resolve.declared-twice
     description: Two modules declare the same command, setting, guard, error or name.
     remedy: keep it in one of the two files that the line names
-  - id: resolve.help.see
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: hub-054
+    name: resolve.help.see
     description: A help text points to a command that no module has.
     remedy: correct the name of the command in the module.yaml that the line names
-  - id: resolve.command.purpose
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: hub-055
+    name: resolve.command.purpose
     description: A module declares a command and does not say what the command is for.
     remedy: write its purpose in the module.yaml
-  - id: resolve.command.place
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: hub-056
+    name: resolve.command.place
     description: A module declares a command and does not say where it can be typed.
     remedy: give it at least one of the places shell, session and tool in the module.yaml
-  - id: resolve.project
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: hub-057
+    name: resolve.project
     description: SE cannot read se.yaml, so it does not know how the modules of the project connect.
     remedy: correct the line of se.yaml that the message names
-  - id: resolve.owns.two
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: hub-058
+    name: resolve.owns.two
     description: Two modules say that the same file or folder is theirs.
     remedy: "remove the path from owns: in one of the two modules"
-  - id: resolve.writer.two
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: hub-059
+    name: resolve.writer.two
     description: Two modules give the same value, or answer the same request. Only one may.
     remedy: remove one of the two modules, or give its port another name in se.yaml under components.se.connect
-  - id: resolve.link.unknown
+    level: error
+    fixed: nothing was written, so there is nothing to go on with
+  - id: hub-060
+    name: resolve.link.unknown
     description: The file se.yaml connects a module or a port that the project does not have.
     remedy: correct the name in se.yaml, or add the module to components
-  - id: resolve.link.direct
+    level: error
+    fixed: what the command needs is not there
+  - id: hub-061
+    name: resolve.link.direct
     description: The file se.yaml connects two modules directly. It works, but a third module cannot join.
     remedy: use a standard name in se.yaml in place of the port, if you can
-  - id: resolve.name.missing
+    level: info
+  - id: hub-062
+    name: resolve.name.missing
     description: A module needs something that no module of the project gives.
     remedy: add a module that gives it, or connect the port in se.yaml to one that does
-  - id: resolve.name.unknown
+    level: error
+    fixed: what the command needs is not there
+  - id: hub-063
+    name: resolve.name.unknown
     description: A port of a module names something that SE's list of standard names does not have.
     remedy: correct the name in the module.yaml or in se.yaml
-  - id: resolve.type.mismatch
+    level: error
+    fixed: what the command needs is not there
+  - id: hub-064
+    name: resolve.type.mismatch
     description: A port of a module has another type than the name that it is connected to.
     remedy: connect the port to a name of its type, or correct its type in the module.yaml
-  - id: resolve.port.bad
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: hub-065
+    name: resolve.port.bad
     description: SE cannot connect the port of a module, because its declaration is wrong.
     remedy: correct the port in the module.yaml that the line names
-  - id: msg.type
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: hub-066
+    name: msg.type
     description: A part of SE got a message of a kind that it does not take.
     remedy: run RUNME setup install, so that all parts of SE have one version; if the line comes again, report it as a fault of SE
-  - id: msg.version
+    level: error
+    fixed: the request lacks what SE needs to do it
+  - id: hub-067
+    name: msg.version
     description: Two parts of SE of different versions talk to each other, and one does not read the messages of the other.
     remedy: run RUNME setup install, so that all parts of SE have one version
-  - id: msg.contract.compile
+    level: error
+    fixed: the request lacks what SE needs to do it
+  - id: hub-068
+    name: msg.contract.compile
     description: The descriptions of SE's messages, which are built into SE, do not load. This copy of SE is broken.
     remedy: update SE; if you build SE yourself, correct the file that the line names
-  - id: msg.contract.names
+    level: error
+    fixed: the request lacks what SE needs to do it
+  - id: hub-069
+    name: msg.contract.names
     description: The list of the names that SE's parts use to talk to each other does not load. This copy of SE is broken.
     remedy: update SE; if you build SE yourself, correct contracts.cue
-  - id: msg.contract.frame
+    level: error
+    fixed: the request lacks what SE needs to do it
+  - id: hub-070
+    name: msg.contract.frame
     description: A part of SE got something that is no message of SE.
     remedy: run RUNME setup install, so that all parts of SE have one version; if the line comes again, report it as a fault of SE
-  - id: msg.rule.text
+    level: error
+    fixed: the request lacks what SE needs to do it
+  - id: hub-071
+    name: msg.rule.text
     description: A message between two parts of SE lacks a text that it must have.
     remedy: report the line as a fault of SE; if you sent the message yourself, give the text that the line names
-  - id: msg.rule.enum
+    level: error
+    fixed: the request lacks what SE needs to do it
+  - id: hub-072
+    name: msg.rule.enum
     description: A message between two parts of SE has a value that is not allowed there.
     remedy: report the line as a fault of SE; if you sent the message yourself, use one of the values that the line names
-  - id: msg.rule.entry
+    level: error
+    fixed: the request lacks what SE needs to do it
+  - id: hub-073
+    name: msg.rule.entry
     description: A message between two parts of SE has a list with a wrong entry.
     remedy: report the line as a fault of SE; if you sent the message yourself, correct the entry that the line names
-  - id: msg.rule.given
+    level: error
+    fixed: the request lacks what SE needs to do it
+  - id: hub-074
+    name: msg.rule.given
     description: A message between two parts of SE lacks a list that it must have.
     remedy: report the line as a fault of SE; if you sent the message yourself, give the list, even an empty one
-  - id: msg.rule.bound
+    level: error
+    fixed: the request lacks what SE needs to do it
+  - id: hub-075
+    name: msg.rule.bound
     description: A message between two parts of SE has a number that is too small or too large.
     remedy: report the line as a fault of SE; if you sent the message yourself, use a number that the line allows
-  - id: msg.rule.missing
+    level: error
+    fixed: the request lacks what SE needs to do it
+  - id: hub-076
+    name: msg.rule.missing
     description: A message between two parts of SE lacks a field that it must have.
     remedy: report the line as a fault of SE; if you sent the message yourself, give the field that the line names
-  - id: msg.rule.kind
+    level: error
+    fixed: the request lacks what SE needs to do it
+  - id: hub-077
+    name: msg.rule.kind
     description: A message between two parts of SE has a value of the wrong kind, such as a text in place of a number.
     remedy: report the line as a fault of SE; if you sent the message yourself, correct the value that the line names
-  - id: msg.rule.absent
+    level: error
+    fixed: the request lacks what SE needs to do it
+  - id: hub-078
+    name: msg.rule.absent
     description: A message between two parts of SE has a field that does not belong to it.
     remedy: report the line as a fault of SE; if you sent the message yourself, leave out the field that the line names
-  - id: msg.rule.field
+    level: error
+    fixed: the request lacks what SE needs to do it
+  - id: hub-079
+    name: msg.rule.field
     description: A message between two parts of SE has a field that nobody knows.
     remedy: run RUNME setup install, so that all parts of SE have one version; if you sent the message yourself, leave out the field
-
+    level: error
+    fixed: the request lacks what SE needs to do it
+  - id: hub-080
+    name: hub.module.other
+    description: A part of SE acted as a module that its program does not run.
+    remedy: open the port of a module that the module host runs, or give the module a part of its own
+    level: error
+    fixed: the part that answers cannot go on
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Hub"
@@ -252,6 +490,7 @@ outside:
   local-door: {what: "the loopback port of SE's local door, from hook.json, that the hub daemon listens on (AB1.5)"}
 ports:
   findings: {port: out finding, name: findings/hub}
+  settings: {port: in settings, name: settings/effective}
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.
 code: [internal/hub, cmd/se-hub, internal/api, internal/errid, internal/io, internal/module, internal/msg, internal/resolve]

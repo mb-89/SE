@@ -606,6 +606,16 @@ package msg
 	guarantee: #SettingsSet
 }
 
+#requests: "cfg/renew": {
+	asks:     "request"
+	answers:  "answer"
+	does:     "writes each old key of se.yaml as SE names it now, with its value and its reason; a key that SE cannot name stays, and the answer names it"
+	reserved: true
+	act: args: scope: "project" // F64.a
+	assume: args: close({scope: "project"})
+	guarantee: #Answer & {text: =~"^renewed "}
+}
+
 #requests: "help/ask": {
 	asks:     "request"
 	answers:  "answer"

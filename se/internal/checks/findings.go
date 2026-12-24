@@ -1,6 +1,7 @@
 package checks
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -397,6 +398,29 @@ func openAt(x sio.IO, rule string, ps ...string) (OpenFindings, error) {
 			}
 			out.Findings = append(out.Findings, old(f))
 		}
+	}
+	return out, nil
+}
+
+// beside gives the open findings of the parts of SE beside the checks, such as the item index: the status bar counts them,
+// and a push does not read them.
+func beside(x sio.IO) ([]Finding, error) {
+	p, err := portOf(x)
+	if p == nil || err != nil {
+		return nil, err
+	}
+	v, err := p.Read(familyName)
+	if err != nil {
+		return nil, err
+	}
+	var out []Finding
+	for _, f := range findingsIn(v.Messages) {
+		if f.Source == Instance {
+			continue
+		}
+		o := old(f)
+		o.Path = cmp.Or(o.Path, "this machine")
+		out = append(out, o)
 	}
 	return out, nil
 }

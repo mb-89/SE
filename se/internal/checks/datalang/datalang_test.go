@@ -43,8 +43,8 @@ func valid(t *testing.T, f msg.Finding) {
 // PS2.5 (C10): a planted TOML file is one error finding.
 func TestPlantedTOMLIsAFinding(t *testing.T) {
 	fs := check(t, map[string]string{"a/b.toml": "x = 1\n", "a/b.yaml": "x: 1\n"})
-	if len(fs) != 1 || fs[0].ID != "datalang.other@a/b.toml" || fs[0].Path != "a/b.toml" || !strings.Contains(fs[0].Cause, "TOML") {
-		t.Fatalf("%+v; want datalang.other@a/b.toml", fs)
+	if len(fs) != 1 || fs[0].ID != "chk-098@a/b.toml" || fs[0].Path != "a/b.toml" || !strings.Contains(fs[0].Cause, "TOML") {
+		t.Fatalf("%+v; want chk-098@a/b.toml", fs)
 	}
 	valid(t, fs[0])
 }

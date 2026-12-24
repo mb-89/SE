@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"se/internal/agent/statusbar"
 	"se/internal/agent/typed"
 	"se/internal/app"
+	"se/internal/errid"
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -50,7 +52,7 @@ func localDoor(env map[string]string, socket *localdoor.Socket, above *statusbar
 			return app.Foreign(sio.IO{Files: disk(h.Memory, env, ""), Env: env})
 		})
 		missed := &bridgehead.Missed{Read: harness.Unanswered, Tell: func(n int) { h.Finding(unanswered(n)) }}
-		b := bridgehead.Bridge{Env: env, Clock: clock.Real{}, Session: h.Session, Missed: missed, Paths: new(sync.Map), Seen: below(h, env, above), At: func(cwd string) (bridgehead.Place, bool) {
+		b := bridgehead.Bridge{Env: env, Clock: clock.Real{}, Session: h.Session, Missed: missed, Paths: new(sync.Map), Seen: below(h, env, above), Holder: disk(h.Memory, env, "").Holder, At: func(cwd string) (bridgehead.Place, bool) {
 			if cwd == "" {
 				return bridgehead.Place{}, false
 			}
@@ -82,7 +84,7 @@ func localDoor(env map[string]string, socket *localdoor.Socket, above *statusbar
 				x.Hub = &fresh{Hub: hb, clock: clock.Real{}}
 				return x
 			})
-			p = bridgehead.Place{Files: fs, InRepo: untilYes(func() bool { return state.InRepo(x().VCS) }),
+			p = bridgehead.Place{Top: filepath.ToSlash(top), Files: fs, InRepo: untilYes(func() bool { return state.InRepo(x().VCS) }),
 				Foreign: func(a *msg.Action) *msg.Verdict { return foreign()(a) },
 				Work: func(ev sio.Event, env map[string]string) sio.Answer {
 					y := x()
@@ -128,7 +130,7 @@ func machineFinding(r *msg.Refusal) msg.Finding {
 // unanswered gives the machine finding of n tool calls that ran with no verdict of the sentinel. Its remedy holds the
 // count too, for se status lists a finding with its remedy only.
 func unanswered(n int) msg.Finding {
-	const id = "guard.unanswered"
+	const id = string(errid.GuardUnanswered)
 	return msg.Finding{ID: id, Rule: id, Severity: "warning",
 		Cause:       fmt.Sprintf("tool calls that ran with no verdict of the sentinel, for SE gave no answer in time: %d", n),
 		Expectation: "the sentinel judges each tool call of an SE project",
