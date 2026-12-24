@@ -43,27 +43,18 @@ type Input struct {
 type Door = localdoor.Config
 
 // Hook is one row of the hook table: on Event, for the tools that Matcher names ("" for all), Claude Code runs
-// Command, or with HTTP posts the event to the local door (AB1.5).
-type Hook struct {
-	Event, Matcher, Command string
-	HTTP                    bool
-}
+// Command, or with Door posts the event to the local door as an HTTP hook (AB1.5).
+type Hook = resolve.Hook
 
 // Hooks gives the hook table H (AB1.1, AB1.5) from the rows of the modules' hooks: (MOD1.7), with {install} the
-// installation folder. An installed program {install}/bin/<name> gets the suffix exe (CI1.2). A row with door posts
-// its event to the local door as an HTTP hook.
-func Hooks(rows []resolve.Hook, install, exe string) []Hook {
-	out := make([]Hook, 0, len(rows))
-	for _, r := range rows {
-		c := installed().ReplaceAllString(r.Command, "${1}"+exe)
-		out = append(out, Hook{Event: r.Event, Matcher: r.Matcher, HTTP: r.Door,
-			Command: strings.ReplaceAll(c, "{install}", install)})
+// installation folder. An installed program {install}/bin/<name> gets the suffix exe (CI1.2).
+func Hooks(rows []Hook, install, exe string) []Hook {
+	program, out := regexp.MustCompile(`(\{install\}/bin/[A-Za-z0-9-]+)`), slices.Clone(rows)
+	for i, r := range out {
+		out[i].Command = strings.ReplaceAll(program.ReplaceAllString(r.Command, "${1}"+exe), "{install}", install)
 	}
 	return out
 }
-
-// installed finds an installed program in a hook command: {install}/bin/<name>.
-func installed() *regexp.Regexp { return regexp.MustCompile(`(\{install\}/bin/[A-Za-z0-9-]+)`) }
 
 // Generate gives the plugin's files: path in the plugin folder to bytes. The same input gives the same bytes. A
 // hook entry that fails the check gives the error and no files (H13).
@@ -149,7 +140,7 @@ func HooksFile(table []Hook, d Door) ([]byte, error) {
 			return nil, bad(h, "the matcher is no regular expression")
 		}
 		e := entry{Type: "command", Command: h.Command}
-		if h.HTTP {
+		if h.Door {
 			switch {
 			case h.Event == "SessionStart" || h.Event == "Setup": // SP13
 				return nil, bad(h, "Claude Code takes no HTTP hook on "+h.Event)

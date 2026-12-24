@@ -73,10 +73,6 @@ type StepCost struct {
 	Calls      []Call
 }
 
-// kept says whether Read keeps an entry of kind k; it skips other kinds silently, so that a new kind does not break
-// it (T5).
-func kept(k string) bool { return k == "user" || k == "assistant" || k == "system" }
-
 // line is what Read takes from one line of Claude Code's JSONL (T3; ported from learn/miner.go).
 type line struct {
 	Type      string `json:"type"`
@@ -107,7 +103,7 @@ func Read(harness string, lines []string) ([]Entry, []Skip, error) {
 			skips = append(skips, Skip{n, "not JSON: " + err.Error()})
 			continue
 		}
-		if !kept(x.Type) {
+		if !slices.Contains([]string{"user", "assistant", "system"}, x.Type) { // silently, so that a new kind does not break it (T5)
 			continue
 		}
 		if x.Timestamp == "" {

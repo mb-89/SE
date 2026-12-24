@@ -163,16 +163,16 @@ func TestHooksFileChecked(t *testing.T) {
 		rows []Hook
 		door Door
 	}{
-		{"an HTTP SessionStart", []Hook{{Event: "SessionStart", HTTP: true}}, good},
-		{"an HTTP Setup", []Hook{{Event: "Setup", HTTP: true}}, good},
-		{"an unknown event", []Hook{{Event: "PreToolUsed", HTTP: true}}, good},
+		{"an HTTP SessionStart", []Hook{{Event: "SessionStart", Door: true}}, good},
+		{"an HTTP Setup", []Hook{{Event: "Setup", Door: true}}, good},
+		{"an unknown event", []Hook{{Event: "PreToolUsed", Door: true}}, good},
 		{"an unknown command event", []Hook{{Event: "Nope", Command: "/h/.se/bin/se-hook"}}, good},
 		{"a command hook with no command", []Hook{{Event: "Stop"}}, good},
-		{"no port", []Hook{{Event: "PreToolUse", HTTP: true}}, Door{Token: token}},
-		{"a port out of the range", []Hook{{Event: "PreToolUse", HTTP: true}}, Door{Port: 8080, Token: token}},
-		{"a short token", []Hook{{Event: "PreToolUse", HTTP: true}}, Door{Port: 27190, Token: "0f"}},
-		{"a variable in the token", []Hook{{Event: "PreToolUse", HTTP: true}}, Door{Port: 27190, Token: "$SE_TOKEN" + token[9:]}},
-		{"a bad matcher", []Hook{{Event: "PreToolUse", Matcher: "(", HTTP: true}}, good},
+		{"no port", []Hook{{Event: "PreToolUse", Door: true}}, Door{Token: token}},
+		{"a port out of the range", []Hook{{Event: "PreToolUse", Door: true}}, Door{Port: 8080, Token: token}},
+		{"a short token", []Hook{{Event: "PreToolUse", Door: true}}, Door{Port: 27190, Token: "0f"}},
+		{"a variable in the token", []Hook{{Event: "PreToolUse", Door: true}}, Door{Port: 27190, Token: "$SE_TOKEN" + token[9:]}},
+		{"a bad matcher", []Hook{{Event: "PreToolUse", Matcher: "(", Door: true}}, good},
 	} {
 		b, err := HooksFile(c.rows, c.door)
 		if err == nil || b != nil || !strings.Contains(err.Error(), errid.AgentHookInvalid.String()) {

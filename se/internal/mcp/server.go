@@ -254,11 +254,6 @@ func Description(t resolve.Tool) string {
 	return strings.Join(parts, " ")
 }
 
-// jsonTypes give the JSON schema type of each input type; any has none.
-func jsonTypes() map[string]string {
-	return map[string]string{"text": "string", "int": "integer", "number": "number", "bool": "boolean", "list": "array"}
-}
-
 // Schema gives the MCP input schema of a tool, generated from its inputs (M2): one property per input, by its args
 // key, with its type, its values, its default and its help.
 func Schema(t resolve.Tool) map[string]any {
@@ -266,7 +261,7 @@ func Schema(t resolve.Tool) map[string]any {
 	var required []string
 	for _, in := range t.Inputs {
 		p := map[string]any{"description": in.Help}
-		if typ, ok := jsonTypes()[in.Type]; ok {
+		if typ, ok := map[string]string{"text": "string", "int": "integer", "number": "number", "bool": "boolean", "list": "array"}[in.Type]; ok { // any has none
 			p["type"] = typ
 		}
 		if in.Type == "list" {

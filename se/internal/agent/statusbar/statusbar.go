@@ -111,10 +111,13 @@ func Render(state, record sio.Value) (Feed, error) {
 	} else if allGreen(values["steps"]) {
 		f.Step = "every step is green"
 	}
-	old, _ := values["out_of_date"].([]any)
-	before := "; out of date: "
-	for _, step := range old {
-		f.Step, before = strings.TrimPrefix(f.Step+before+fmt.Sprint(step), "; "), ", "
+	var old []string
+	steps, _ := values["out_of_date"].([]any)
+	for _, step := range steps {
+		old = append(old, fmt.Sprint(step))
+	}
+	if len(old) > 0 {
+		f.say("out of date: " + strings.Join(old, ", "))
 	}
 	return f, nil
 }
@@ -163,15 +166,16 @@ func (n Notes) apply(f *Feed) {
 	if f.Step == msg.NoMarker {
 		return
 	}
-	for _, due := range []struct {
-		on   bool
-		what string
-	}{{n.ReleaseDue, "release due"}, {n.RetroDue, "retro due"}} {
-		if due.on {
-			f.Step = strings.TrimPrefix(f.Step+"; "+due.what, "; ")
-		}
+	if n.ReleaseDue {
+		f.say("release due")
+	}
+	if n.RetroDue {
+		f.say("retro due")
 	}
 }
+
+// say adds the text to the state text of line 2.
+func (f *Feed) say(text string) { f.Step = strings.TrimPrefix(f.Step+"; "+text, "; ") }
 
 // Writer writes the feed with the daemon's clock (AB5.4). Notes, when set, gives the
 // band's notes (AB5.7). Took, when set, gets each feed.
@@ -213,7 +217,7 @@ func (w *Writer) Refresh(h sio.Hub) error {
 	n.apply(&f)
 	if s := stateOf(state); s != nil {
 		if text, age := tally.QueueAge(s, w.Clock.Now()); age >= oldQueue {
-			f.Step = strings.TrimPrefix(f.Step+"; "+text, "; ")
+			f.say(text)
 		}
 	}
 	b, _ := json.Marshal(f)

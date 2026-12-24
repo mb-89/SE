@@ -157,6 +157,7 @@ func TestHTTPForm(t *testing.T) {
 		{"SessionStart", sio.Answer{Context: "plain"}, `{"hookSpecificOutput":{"additionalContext":"plain","hookEventName":"SessionStart"}}`},
 		{"PostToolUseFailure", sio.Answer{Context: "<a>", Notice: "n", Input: "{}"}, `{"hookSpecificOutput":{"additionalContext":"<a>","hookEventName":"PostToolUseFailure"},"systemMessage":"n"}`},
 		{"PreToolUse", sio.Answer{Input: `{"command":"x"}`}, `{"hookSpecificOutput":{"hookEventName":"PreToolUse","updatedInput":{"command":"x"}}}`},
+		{"PreToolUse", sio.Answer{Input: "{}", Notice: "not checked"}, `{"hookSpecificOutput":{"hookEventName":"PreToolUse","updatedInput":{}},"systemMessage":"not checked"}`},
 		{"PreToolUse", sio.Answer{Refuse: true, Reason: "a force push", Remedy: "push a branch"}, `{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"a force push; remedy: push a branch"}}`},
 	} {
 		if got := string(httpForm(c.event, c.a)); got != c.want {
