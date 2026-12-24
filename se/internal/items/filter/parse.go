@@ -176,20 +176,21 @@ func read(text string, short bool, words func(string) (string, string, bool)) (*
 		return node("bool", Pos{Column: 1}, "true"), nil
 	}
 	p := &parser{toks: toks, short: short, words: words, binds: bindings()}
-	n, err := p.expr(1)
-	if t := p.peek(); err == nil && t.kind != "end" {
-		switch {
-		case p.is(")") || p.is("]"):
-			err = fail(t.at, "this bracket closes nothing", "a bracket opened before it",
-				"remove it, or open a bracket before it")
-		case short:
-			err = misplaced(t)
-		default:
-			err = fail(t.at, "the statement should end here, but goes on with "+quote(t.text),
-				"the end, or an operator such as && or ||", "join the two parts with && or ||")
-		}
+	n := p.expr(1)
+	switch t := p.peek(); {
+	case t.kind == "end":
+	case p.is(")") || p.is("]"):
+		p.fail(t.at, "this bracket closes nothing", "a bracket opened before it", "remove it, or open a bracket before it")
+	case short:
+		p.misplaced(t)
+	default:
+		p.fail(t.at, "the statement should end here, but goes on with "+quote(t.text),
+			"the end, or an operator such as && or ||", "join the two parts with && or ||")
 	}
-	if err == nil && !short {
+	if p.err != nil {
+		return nil, p.err
+	}
+	if !short {
 		err = known(n)
 	}
 	if err != nil {
@@ -198,16 +199,26 @@ func read(text string, short bool, words func(string) (string, string, bool)) (*
 	return n, nil
 }
 
-func misplaced(t token) error {
-	return fail(t.at, quote(t.text)+" cannot stand here", "a word, a name: value, or a bracket", "remove it, or put it in quotes")
-}
-
+// parser reads the tokens into a tree. At the first error it is at the end, so each call comes back; what they give then is
+// thrown away.
 type parser struct {
 	toks  []token
 	i     int
+	err   error // the first one
 	short bool
 	words func(word string) (field, value string, ok bool)
 	binds map[string]int
+}
+
+func (p *parser) fail(at Pos, cause, expectation, remedy string) *Node {
+	if p.err == nil {
+		p.err, p.i = fail(at, cause, expectation, remedy), len(p.toks)
+	}
+	return nil
+}
+
+func (p *parser) misplaced(t token) *Node {
+	return p.fail(t.at, quote(t.text)+" cannot stand here", "a word, a name: value, or a bracket", "remove it, or put it in quotes")
 }
 
 // peek gives the next token; past the end, the end.
@@ -227,9 +238,9 @@ func (p *parser) noun() string {
 
 // expr reads a binary expression whose operators bind at least min. In the short form, an operand right after
 // another is joined with and.
-func (p *parser) expr(min int) (*Node, error) {
-	left, err := p.unary()
-	for err == nil {
+func (p *parser) expr(min int) *Node {
+	left := p.unary()
+	for {
 		t := p.peek()
 		strength, ok := p.binds[t.op]
 		implicit := t.kind != "op" || t.op == "!"
@@ -238,156 +249,118 @@ func (p *parser) expr(min int) (*Node, error) {
 			strength = p.binds["&&"]
 		}
 		if !ok || strength < min {
-			return left, nil
+			return left
 		}
 		op := "&&"
 		if !implicit {
 			op = t.op
 			p.i++
-			err = p.after(t)
+			p.after(t)
 		}
-		var right *Node
-		if err == nil {
-			right, err = p.expr(strength + 1)
-		}
-		left = node("binary", t.at, op, left, right)
+		left = node("binary", t.at, op, left, p.expr(strength+1))
 	}
-	return nil, err
 }
 
 // after refuses an operator with nothing after it.
-func (p *parser) after(op token) error {
+func (p *parser) after(op token) {
 	if t := p.peek(); t.kind == "end" || p.short && t.text == ")" {
-		return fail(op.at, "the operator "+quote(op.text)+" has nothing after it", p.noun()+" after it",
+		p.fail(op.at, "the operator "+quote(op.text)+" has nothing after it", p.noun()+" after it",
 			"add "+p.noun()+" after it, or remove it")
 	}
-	return nil
 }
 
-func (p *parser) unary() (*Node, error) {
+func (p *parser) unary() *Node {
 	t := p.peek()
 	if t.kind != "op" || t.op != "!" && (p.short || t.op != "-") {
 		return p.postfix()
 	}
 	p.i++
-	if err := p.after(t); err != nil {
-		return nil, err
-	}
-	x, err := p.unary()
-	if err != nil {
-		return nil, err
-	}
-	return node("unary", t.at, t.op, x), nil
+	p.after(t)
+	return node("unary", t.at, t.op, p.unary())
 }
 
-func (p *parser) postfix() (*Node, error) {
-	n, err := p.primary()
-	for err == nil && !p.short {
+func (p *parser) postfix() *Node {
+	n := p.primary()
+	for !p.short && p.err == nil {
 		t := p.peek()
-		if t.kind != "punct" {
-			return n, nil
-		}
-		switch t.text {
-		case ".":
+		switch {
+		case p.is("."):
 			p.i++
 			name := p.next()
 			if name.kind != "name" {
-				return nil, fail(name.at, "a name should follow the dot", "a property or function name",
-					"write a name after the dot")
+				return p.fail(name.at, "a name should follow the dot", "a property or function name", "write a name after the dot")
 			}
 			n = node("member", name.at, name.text, n)
-		case "[":
+		case p.is("["):
 			p.i++
-			key, err := p.expr(1)
-			if err == nil {
-				err = p.closing(t, "]")
-			}
-			if err != nil {
-				return nil, err
-			}
-			n = node("index", t.at, "", n, key)
-		case "(":
+			n = node("index", t.at, "", n, p.expr(1))
+			p.closing(t, "]")
+		case p.is("("):
 			p.i++
-			args, err := p.items(t, ")")
-			if err != nil {
-				return nil, err
-			}
 			at := t.at
 			if n.Kind == "ident" || n.Kind == "member" {
 				at = n.At // the place of the function's name
 			}
-			n = node("call", at, "", append([]*Node{n}, args...)...)
+			n = node("call", at, "", append([]*Node{n}, p.items(t, ")")...)...)
 		default:
-			return n, nil
+			return n
 		}
 	}
-	return n, err
+	return n
 }
 
 // items reads expressions separated by commas up to close; open is the opening bracket.
-func (p *parser) items(open token, close string) ([]*Node, error) {
-	var out []*Node
-	if p.is(close) {
-		p.i++
-		return out, nil
-	}
-	for {
-		n, err := p.expr(1)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, n)
-		if !p.is(",") {
-			return out, p.closing(open, close)
-		}
-		p.i++
-	}
-}
-
-func (p *parser) closing(open token, close string) error {
+func (p *parser) items(open token, close string) (out []*Node) {
 	if p.is(close) {
 		p.i++
 		return nil
 	}
-	return fail(open.at, "this bracket is not closed", "a closing "+close, "close it with "+close)
+	for {
+		out = append(out, p.expr(1))
+		if !p.is(",") {
+			p.closing(open, close)
+			return out
+		}
+		p.i++
+	}
 }
 
-func (p *parser) primary() (*Node, error) {
+func (p *parser) closing(open token, close string) {
+	if !p.is(close) {
+		p.fail(open.at, "this bracket is not closed", "a closing "+close, "close it with "+close)
+	}
+	p.i++
+}
+
+func (p *parser) primary() *Node {
 	t := p.next()
 	switch {
 	case t.kind == "punct" && t.text == "(":
-		n, err := p.expr(1)
-		if err != nil {
-			return nil, err
-		}
-		return n, p.closing(t, ")")
+		n := p.expr(1)
+		p.closing(t, ")")
+		return n
 	case t.kind == "punct" && (t.text == ")" || t.text == "]"):
-		return nil, fail(t.at, "this bracket closes nothing", p.noun(), "remove it, or open a bracket before it")
+		return p.fail(t.at, "this bracket closes nothing", p.noun(), "remove it, or open a bracket before it")
 	case t.kind == "end" && p.short:
-		last := p.toks[p.i-2]
-		return nil, fail(last.at, quote(last.text)+" has nothing after it", "a word after it",
+		last := p.toks[len(p.toks)-2]
+		return p.fail(last.at, quote(last.text)+" has nothing after it", "a word after it",
 			"add a word after it, or remove it")
 	case t.kind == "end":
-		return nil, fail(t.at, "the statement ends too early", "a value", "complete the statement")
+		return p.fail(t.at, "the statement ends too early", "a value", "complete the statement")
 	case p.short && (t.kind == "name" || t.kind == "string" || t.kind == "regexp"):
 		return p.clause(t)
 	case p.short:
-		return nil, misplaced(t)
+		return p.misplaced(t)
 	case t.kind == "name" && (t.text == "true" || t.text == "false"):
-		return node("bool", t.at, t.text), nil
+		return node("bool", t.at, t.text)
 	case t.kind == "name":
-		return node("ident", t.at, t.text), nil
+		return node("ident", t.at, t.text)
 	case t.kind == "number" || t.kind == "string":
-		return node(t.kind, t.at, t.text), nil
+		return node(t.kind, t.at, t.text)
 	case t.kind == "regexp":
-		return &Node{At: t.at, Kind: "regexp", Text: t.text, Flags: t.flags}, nil
+		return &Node{At: t.at, Kind: "regexp", Text: t.text, Flags: t.flags}
 	case t.kind == "punct" && t.text == "[":
-		elems, err := p.items(t, "]")
-		if err != nil {
-			return nil, err
-		}
-		return node("list", t.at, "", elems...), nil
+		return node("list", t.at, "", p.items(t, "]")...)
 	}
-	return nil, fail(t.at, quote(t.text)+" cannot stand here", "a value: a name, a text, a number or a bracket",
-		"put a value here")
+	return p.fail(t.at, quote(t.text)+" cannot stand here", "a value: a name, a text, a number or a bracket", "put a value here")
 }
