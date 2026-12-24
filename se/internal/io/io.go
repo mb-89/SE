@@ -182,7 +182,7 @@ type Cargo struct {
 var ErrTooMuch = errors.New("more text than the limit")
 
 // GitHook is the tool of an action that a hook of Git asks about. Its arguments are the act and what it writes: push and force
-// with the ref of the remote, delete with the remote, the reason, and the ref and the commit of each branch that goes, commit and merge with the branch here, record with the line of the message.
+// with the ref of the remote, delete as sentinel.deletes has it, commit and merge with the branch here, record with the line of the message.
 const GitHook = "git hook"
 
 // VersionControl is the one version control port (C37, VC1, DEC28): no other code runs git. The machine-local
@@ -352,6 +352,10 @@ type VersionControl interface {
 	// Tag makes an annotated tag with the message on HEAD's commit. A tag of that name already there: an error.
 	Tag(name, message string) error
 
+	// Pulls gives the pull requests of the remote by the commit of their branch, as GitHub keeps them: refs/pull/<n>/head for each one, also when
+	// it is closed. One that has a refs/pull/<n>/merge is Open; an open one with a conflict has none. It asks the remote once, and fails when the
+	// answer does not come in some seconds. A remote that is not GitHub has none.
+	Pulls(remote string) (map[string][]Pull, error)
 	// RemoteTags gives the tags of the repository at url, each with the commit it names (peeled), sorted by name.
 	// It fetches nothing (git ls-remote --tags). A url that cannot be read: git's error.
 	RemoteTags(url string) ([]Tag, error)
@@ -389,6 +393,12 @@ type Identity interface {
 	Identity() (name, email string, err error)
 	// SetIdentity saves name and email in Git's global settings (git config --global user.name, user.email).
 	SetIdentity(name, email string) error
+}
+
+// Pull is a pull request of a remote (VersionControl.Pulls). Open false: it is closed, or it has a conflict.
+type Pull struct {
+	Number int
+	Open   bool
 }
 
 // Tag is a tag and the commit it names (C37).

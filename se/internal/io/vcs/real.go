@@ -64,6 +64,8 @@ func (r *Real) limitOf(name string) time.Duration {
 		return cmp.Or(r.limit, 20*time.Second)
 	case "diff", "log", "ls-files", "status", "for-each-ref", "cherry", "merge-base", "merge-tree":
 		return cmp.Or(r.limit, 10*time.Minute)
+	case "ls-remote": // it waits for a remote: only who gives a limit has one (Pulls)
+		return r.limit
 	}
 	return 0
 }

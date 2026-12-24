@@ -32,6 +32,7 @@ func readers() map[string]string {
 		"internal/checks/ripple.go at WithTrailer":             "by itself, while a look is open: the commits that are not pushed; " + search,
 		"internal/sentinel/send.go pushes Outgoing":            push + ", at a git push of an agent",
 		"internal/land/send.go kept Outgoing":                  push,
+		"internal/sentinel/gone.go unhookedDeletes Meet":       "a push of an agent that deletes a branch, past hooks of the repository: whether it is merged",
 		"internal/sentinel/gone.go losses Lost":                "a push of an agent that deletes a branch, and only when the branch is not merged: the commits that no other branch has",
 		"internal/land/send.go unproven Trailed":               push + " by an agent; " + search,
 		"internal/land/send.go unproven Outgoing":              push + " by an agent, and only when one of them has a yes that SE does not know",

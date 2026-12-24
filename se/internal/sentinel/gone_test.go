@@ -76,13 +76,19 @@ func newFar(t *testing.T, flow bool) far {
 // push gives the verdict on a push that deletes the branches.
 func (f far) push(why string, branches ...string) *msg.Verdict {
 	f.t.Helper()
-	args := []string{"delete", "origin", why}
+	return f.pushTo("origin", why, "", nil, branches...)
+}
+
+// pushTo is push to a remote. silent says why it does not tell its pull requests; pulls are those of the branches.
+func (f far) pushTo(remote, why, silent string, pulls map[string]string, branches ...string) *msg.Verdict {
+	f.t.Helper()
+	args := []string{"delete", remote, why, silent}
 	for _, b := range branches {
 		id := f.ids[b]
 		if id == "" {
 			id = strings.Repeat("a", 40)
 		}
-		args = append(args, "refs/heads/"+b, id)
+		args = append(args, "refs/heads/"+b, id, pulls[b])
 	}
 	a := &msg.Action{Type: "action", V: 1, Actor: "agent", Via: "hook", Tool: sio.GitHook, Args: args, Paths: []string{}, Session: "s-1"}
 	out, err := f.e.In(func(*msg.Action) (Place, func()) { return f.at, func() {} }).Check(a)
@@ -118,12 +124,12 @@ func (f far) notes(replies ...string) func() []string {
 func TestADeletionStopsForWorkThatIsNowhereElse(t *testing.T) {
 	f := newFar(t, false)
 	noted := f.notes()
-	if v := f.push("", "old"); !v.Allow || !strings.Contains(v.Reason, "on another branch") || !strings.Contains(v.Reason, "pull request") {
-		t.Errorf("the work is on copy too: %+v; want it to pass, with the word that nobody looked for a pull request", v)
+	if v := f.push("", "old"); !v.Allow || !strings.Contains(v.Reason, "on another branch") {
+		t.Errorf("the work is on copy too: %+v; want it to pass", v)
 	}
 	v := f.push("", "own")
 	if v.Allow || v.Rule != "git.delete-branch" || !strings.Contains(v.Cause, "own has 1 commit by SE Fake, 30 days old") ||
-		!strings.Contains(v.Remedy, `git -c se.why="<why>" push origin --delete own`) || !strings.Contains(v.Remedy, "pull request") {
+		!strings.Contains(v.Remedy, `git -c se.why="<why>" push origin --delete own`) {
 		t.Errorf("work that is nowhere else: %+v", v)
 	}
 	f.at.Release = func() string { return "" }
@@ -152,7 +158,7 @@ func TestADeletionWithAReasonIsNoted(t *testing.T) {
 	if len(n) != 1 {
 		t.Fatalf("the notes %q; want one for the push", n)
 	}
-	for _, want := range []string{"own", f.ids["own"], "the idea was dropped", "git push origin " + f.ids["own"] + ":refs/heads/own"} {
+	for _, want := range []string{"own", f.ids["own"], "the idea was dropped", "git push origin '" + f.ids["own"] + ":refs/heads/own'"} {
 		if !strings.Contains(n[0], want) {
 			t.Errorf("the note %q lacks %q", n[0], want)
 		}
@@ -219,6 +225,88 @@ func TestALocalBranchGoesFreely(t *testing.T) {
 	for _, l := range []string{"git branch -D old", "git branch -d old", "git -c se.why='not needed; an old try' push origin --delete old", `git -c se.why="not needed" push origin :old`} {
 		if got := x.rules("Bash", l); got != "" {
 			t.Errorf("%s: refused by %s before Git runs", l, got)
+		}
+	}
+}
+
+// A branch with a pull request: an open one stays, whatever the reason. One that is perhaps open stops once, also where its work is on
+// another branch. A remote that does not answer stops the push.
+func TestABranchWithAPullRequest(t *testing.T) {
+	f := newFar(t, false)
+	noted := f.notes(`{"answer":{"type":"answer","v":1,"text":"noted n-1","needs_person":false}}`)
+	if v := f.pushTo("origin", "a reason", "", map[string]string{"old": "open 12"}, "own", "old"); v.Allow || !strings.Contains(v.Cause, "old, the branch of the open pull request #12") || strings.Contains(v.Remedy, "se.why") {
+		t.Errorf("an open one: %+v; want it refused with its number", v)
+	}
+	perhaps := map[string]string{"old": "7, 9"}
+	v := f.pushTo("origin", "", "", perhaps, "old", "own")
+	for _, want := range []string{"old is the branch of pull request #7, 9, perhaps open: look first", "refs/pull/7/head", "own has 1 commit"} {
+		if v.Allow || !strings.Contains(v.Cause, want) {
+			t.Errorf("perhaps open: %+v; want %q", v, want)
+		}
+	}
+	if v := f.pushTo("origin", "it was closed", "", perhaps, "old"); !v.Allow {
+		t.Errorf("perhaps open, with a reason: %+v", v)
+	}
+	if n := noted(); len(n) != 1 || !strings.Contains(n[0], "pull request #7, 9") || !strings.Contains(n[0], "An agent asked origin to delete") {
+		t.Errorf("the note: %q", n)
+	}
+	if v := f.pushTo("origin", "a reason", "no answer in 10 s", nil, "old"); v.Allow || !strings.Contains(v.Cause, "no answer in 10 s") || !strings.Contains(v.Remedy, "git ls-remote origin 'refs/pull/*'") {
+		t.Errorf("a remote that does not answer: %+v; want it refused", v)
+	}
+}
+
+// Git takes names that a shell reads as commands. Each line that SE proposes holds them as one word.
+func TestANameIsOneWordOfTheProposedLine(t *testing.T) {
+	const name, remote = "a;touch${IFS}pwned", "o;rigin"
+	bare := func(text string) string { // the text without its quoted words
+		for i, part := range strings.Split(text, "'") {
+			if i%2 == 0 && strings.Contains(part, ";touch") {
+				return part
+			}
+		}
+		return ""
+	}
+	f := newFar(t, false)
+	noted := f.notes(`{"answer":{"type":"answer","v":1,"text":"noted n-1","needs_person":false}}`)
+	f.ids[name] = f.ids["own"]
+	unknown := f.push("", name+"2")
+	stop, silent := f.pushTo(remote, "", "", nil, name, "own"), f.pushTo(remote, "", "no", nil, name)
+	pass := f.pushTo(remote, "why", "", nil, name, "own")
+	if !pass.Allow || len(noted()) != 1 {
+		t.Fatalf("%+v", pass)
+	}
+	back := noted()[0][strings.Index(noted()[0], "git push"):]
+	for of, line := range map[string]string{"the fetch": unknown.Remedy, "the stop": stop.Remedy, "the silent remote": silent.Remedy, "the note": back, "the answer": pass.Reason[strings.Index(pass.Reason, "git push"):]} {
+		if bad := bare(line); bad != "" || !strings.Contains(line, "'") {
+			t.Errorf("%s: %q has a name out of quotes", of, line)
+		}
+	}
+	if got := patched("a;touch${IFS}pwned.md", "x").Remedy; bare(got) != "" {
+		t.Errorf("a document: %q", got)
+	}
+}
+
+// Where the repository has hooks of its own, SE judges the words: what is merged goes, and for the rest nobody can note a reason.
+func TestADeletionPastHooksOfTheRepository(t *testing.T) {
+	f := newFar(t, false)
+	x := table{f.e, f.at}
+	x.place.Unhooked = true
+	x.place.Env = map[string]string{"HOME": "/home/p"}
+	if err := f.at.VCS.(*vcs.Fake).Push("origin", "main"); err != nil {
+		t.Fatal(err)
+	}
+	for l, want := range map[string]string{
+		"git push origin --delete own": deleted, "git push origin :own": deleted, "git push -d origin old own": deleted, "git push origin main:x :own": deleted,
+		"git push origin --delete $B": deleted, "git push origin --delete release": "git.delete-branch git.push-release", "git push origin --delete main": "git.delete-branch git.flow-merge git.push-dev",
+		"git push origin --delete same": "", "git push --dry-run origin --delete own": "", "git push origin own": "", "git branch -D own": "",
+	} {
+		if l == "git push origin --delete same" {
+			if err := errors.Join(f.at.VCS.Checkout("main"), f.at.VCS.CheckoutNew("same"), f.at.VCS.Push("origin", "same"), f.at.VCS.Fetch("origin", "same")); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if got := x.rules("Bash", l); got != want {
+			t.Errorf("%s: %q; want %q", l, got, want)
 		}
 	}
 }

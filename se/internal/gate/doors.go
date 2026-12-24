@@ -167,6 +167,9 @@ func (g git) Tags() ([]sio.Tag, error) { return ask(g.may, reads("Tags"), g.Vers
 func (g git) Tag(name string, message string) error {
 	return do(g.may, writes("Tag", name), func() error { return g.VersionControl.Tag(name, message) })
 }
+func (g git) Pulls(remote string) (map[string][]sio.Pull, error) {
+	return ask(g.may, reads("Pulls", remote), func() (map[string][]sio.Pull, error) { return g.VersionControl.Pulls(remote) })
+}
 func (g git) RemoteTags(url string) ([]sio.Tag, error) {
 	return ask(g.may, reads("RemoteTags", url), func() ([]sio.Tag, error) { return g.VersionControl.RemoteTags(url) })
 }

@@ -215,6 +215,8 @@ func TestGitHookJudgesTheAct(t *testing.T) {
 		"git push -q origin w2:work2; git push -q origin :work2; git push -q origin work:work2":                   "hook pre-push delete origin  refs/heads/work2 W2", // it lost nothing, or SE had asked for the reason
 		"git push -q origin w2:x; git -c se.why=y push -q origin :x; git push -q origin work:x":                   "hook pre-push delete origin y refs/heads/x W2,hook pre-push force refs/heads/x W2",
 		"git push -q origin w2:x; git -c se.why=y push -q origin :x && git push -q origin w2:x":                   "hook pre-push delete origin y refs/heads/x W2", // it comes back
+		"git push -q origin w2:x; git -c se.why=y push -q --dry-run origin :x; git push -q origin w2~1:refs/heads/z w2:x; git checkout -q w2; git commit -q --allow-empty -m n; git push -q origin w2:x": "hook pre-push delete origin y refs/heads/x W2~1",                                         // it still stands
+		"git push -q origin w2:x; git -c se.why=y push -q --dry-run origin :x; git push -q origin w2:main; git push -q origin :x; git push -q origin work:x":                                             "hook pre-push delete origin y refs/heads/x W2,hook pre-push push refs/heads/main origin", // a merged one takes the mark away
 		"git push -q origin main:work/7; git push -q origin -d work/7":                                            "",
 		"git push -q origin work:work/7; git push -q origin :work/7":                                              "hook pre-push delete origin  refs/heads/work/7 WORK",
 		"git push -q origin main:other; git push -q origin :other":                                                "", // its work is in main
@@ -228,7 +230,7 @@ func TestGitHookJudgesTheAct(t *testing.T) {
 	} {
 		s := newSite(t)
 		id := func(b string) string { return strings.TrimSpace(s.git(s.dir, "rev-parse", b)) }
-		want = strings.NewReplacer(" MAIN", " "+id("main"), " W2", " "+id("w2"), " WORK", " "+id("work")).Replace(want)
+		want = strings.NewReplacer(" MAIN", " "+id("main"), " W2~1", " "+id("w2"), " W2", " "+id("w2"), " WORK", " "+id("work")).Replace(want)
 		asked, out, ok := s.run(line)
 		if strings.Join(asked, ",") != want || !ok {
 			t.Errorf("%s:\nasked %q, want %q; it worked: %v\n%s", line, asked, want, ok, out)

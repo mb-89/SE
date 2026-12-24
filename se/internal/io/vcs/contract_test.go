@@ -56,6 +56,8 @@ type rig struct {
 	beside func(dir, branch string)
 	// tagElsewhere is another worker's tag on the remote's main, pushed there not through the module
 	tagElsewhere func(remote, name string)
+	// pull is a pull request at the remote's main, as GitHub keeps one: refs/pull/<n>/head, and a merge while it is open
+	pull func(remote string, n int, open bool)
 	// clone is a new machine: a clone of the remote's repository (git clone), as a module of its own
 	clone func(remote string) sio.VersionControl
 }
@@ -187,6 +189,27 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		}
 		if _, err := r.g.Lost("origin", strings.Repeat("a", 40), []string{"a"}); !errors.Is(err, sio.ErrNotFound) {
 			t.Errorf("a commit that is not here: %v; want ErrNotFound", err)
+		}
+	})
+	t.Run("pulls: the pull requests of the remote by the commit of their branch", func(t *testing.T) {
+		r := make(t)
+		url := r.remote("origin")
+		if err := r.g.Push("origin", "main"); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := r.g.Pulls("origin"); err != nil || len(got) > 0 {
+			t.Errorf("a remote with none: %v %v", got, err)
+		}
+		r.pull("origin", 7, false)
+		r.pull("origin", 12, true)
+		id, _ := r.g.Tip("HEAD")
+		for _, to := range []string{"origin", url} {
+			if got, err := r.g.Pulls(to); err != nil || len(got) != 1 || !slices.Equal(got[id], []sio.Pull{{Number: 7}, {Number: 12, Open: true}}) {
+				t.Errorf("of %s: %v %v; want 7, and 12 that is open, at %s", to, got, err, id)
+			}
+		}
+		if _, err := r.g.Pulls(url + "-none"); err == nil {
+			t.Error("a remote that does not answer has no error")
 		}
 	})
 	t.Run("carries: each text of each commit that the remote does not have", func(t *testing.T) {
@@ -1774,6 +1797,12 @@ func TestFake(t *testing.T) {
 				b := f.Bare(url)
 				b.Tags[name] = b.Refs["main"]
 			},
+			pull: func(remote string, n int, open bool) {
+				url, _ := f.RemoteURL(remote)
+				b := f.Bare(url)
+				id := b.Refs["main"]
+				b.Pulls[id] = append(b.Pulls[id], sio.Pull{Number: n, Open: open})
+			},
 			clone: func(remote string) sio.VersionControl {
 				url, _ := f.RemoteURL(remote)
 				c, err := f.Clone(url, files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local}))
@@ -1932,6 +1961,13 @@ func realSuite(t *testing.T, env []string) {
 				sh(d, "clone", "-q", "-b", "main", filepath.Join(d, remote+".git"), w)
 				sh(w, "tag", "-a", "-m", name, name)
 				sh(w, "push", "-q", "origin", name)
+			},
+			pull: func(remote string, n int, open bool) {
+				bare := filepath.Join(d, remote+".git")
+				sh(bare, "update-ref", fmt.Sprintf("refs/pull/%d/head", n), "refs/heads/main")
+				if open {
+					sh(bare, "update-ref", fmt.Sprintf("refs/pull/%d/merge", n), "refs/heads/main")
+				}
 			},
 			clone: func(remote string) sio.VersionControl {
 				w := filepath.Join(t.TempDir(), "clone")

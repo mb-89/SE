@@ -45,7 +45,11 @@ pre-push)
   while read -r _ new ref old; do
     case $ref in '') continue ;; refs/tags/*) ask push "$ref" ;; *) usual "$ref" && ask push "$ref" "$1" ;; esac
     none=0000000000000000000000000000000000000000 # 64 of them in a repository of sha256
-    case $new in $none*) merged "$1" "$ref" "$old" || gone="$gone $ref $old"; continue ;; esac
+    case $new in
+    $none*)
+      if merged "$1" "$ref" "$old"; then git update-ref -d "refs/se/gone/${ref#refs/heads/}"; else gone="$gone $ref $old"; fi # with nothing lost, the name is free
+      continue ;;
+    esac
     case $old in $none*) old= # a branch that an agent deleted with a reason comes back with its history: else both pushes are a forced one
       was=$(git rev-parse -q --verify "refs/se/gone/${ref#refs/heads/}") && ! git merge-base --is-ancestor "$was" "$new" && ask force "$ref" "$was" ;;
     *) git merge-base --is-ancestor "$old" "$new" 2>/dev/null || ask force "$ref" ;; esac

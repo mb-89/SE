@@ -262,7 +262,7 @@ func (e *Element) Check(ask msg.Message) (out []msg.Message, err error) {
 		defer done()
 		at = p
 	}
-	if a.Tool == sio.GitHook && len(a.Args) > 4 && a.Args[0] == "delete" && at.VCS != nil {
+	if a.Tool == sio.GitHook && len(a.Args) > 6 && a.Args[0] == "delete" && at.VCS != nil {
 		return e.deletes(a, at), nil
 	}
 	if a.Tool == sio.GitHook {

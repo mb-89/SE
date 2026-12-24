@@ -56,7 +56,7 @@ func (e *Element) acts(a *msg.Action, at Place) []line.Entry {
 		add(flowActs, "the push sends a commit whose message has the yes of the person: "+ref, "se push, which knows the yes that it took from the person here; any other one the person pushes themselves")
 	case "force":
 		if len(a.Args) > 2 { // an agent deleted the branch with a reason, and the new one lacks what it had
-			add("git.force-push", "the push gives "+branch+" another history: an agent deleted it at "+a.Args[2]+", and the push lacks that commit", "push it under another name")
+			add("git.force-push", "the push gives "+branch+" another history: an agent of this clone deleted it at "+a.Args[2]+", and the push lacks that commit", "push it under another name")
 			break
 		}
 		add("git.force-push", "the push overwrites "+path.Base(ref)+" on the remote", "")
@@ -111,6 +111,7 @@ func (e *Element) unhooked(rd line.Reading, rel func(string) (string, bool), at 
 		if on = r.Branch(on, dev, is); r.Commits() {
 			act("commit", "refs/heads/"+on)
 		}
+		out = append(out, e.unhookedDeletes(r, dev, at)...)
 		p, ok := r.Pushed()
 		if !ok {
 			continue
