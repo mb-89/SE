@@ -2,6 +2,13 @@
 # alone (MOD2 #2863) once it has none: what it needs of another module it asks over the hub, and what is no behaviour goes
 # to the kit (se/internal/module, msg, io). TestTheImportsBetweenModulesOnlyShrink holds the list to the code.
 
+# circle: the links that still close a circle of folders (TestNoFoldersNeedEachOther). Never add one: move the question into a package below
+# both, or hand the answer in where cmd/se puts the parts together. A link that is gone comes off.
+circle:
+  - {from: internal/work, to: internal/checks}
+  - {from: internal/work, to: internal/process}
+  - {from: internal/work, to: internal/state}
+
 imports:
   agent:
     - internal/cli
