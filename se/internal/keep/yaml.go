@@ -48,19 +48,17 @@ func YAML(old []byte, to *yaml.Node) ([]byte, error) {
 	}
 	var out []string
 	switch {
-	case from == nil:
+	case from == nil || from.Kind == yaml.MappingNode && len(from.Content) == 0: // {}: as an empty file
 		add, err := lines(to, 0, t.eol)
 		if err != nil {
 			return nil, err
 		}
-		out = append(slices.Clone(t.lines), add...)
-	case from.Kind == yaml.MappingNode && len(from.Content) == 0: // {}: as an empty file
-		add, err := lines(to, 0, t.eol)
-		if err != nil {
-			return nil, err
+		head := t.lines
+		if from != nil {
+			at := from.Line - 1
+			head = slices.Concat(t.lines[:at], t.left(at, at+1, 0), t.lines[at+1:])
 		}
-		at := from.Line - 1
-		out = slices.Concat(t.lines[:at], t.left(at, at+1, 0), t.lines[at+1:], add)
+		out = slices.Concat(head, add)
 	case !deep(from) || from.Kind != yaml.MappingNode || to.Kind != yaml.MappingNode:
 		return nil, Lost{Cause: "the text is no YAML map with a line for each key"}
 	default:
@@ -414,7 +412,7 @@ func render(key, val *yaml.Node, col int, eol string) ([]string, error) {
 
 // lines gives a value as YAML lines at the column col.
 func lines(n *yaml.Node, col int, eol string) ([]string, error) {
-	s, err := Text(unsaid(n))
+	s, err := Text(copied(n, unsaid))
 	if err != nil {
 		return nil, err
 	}
@@ -428,15 +426,20 @@ func lines(n *yaml.Node, col int, eol string) ([]string, error) {
 	return out, nil
 }
 
-// unsaid gives n without the comments of the nodes that were read from a text: they stand there already.
-func unsaid(n *yaml.Node) *yaml.Node {
-	c := *n
+// unsaid takes the comments of a node that was read from a text: they stand there already.
+func unsaid(n *yaml.Node) {
 	if n.Line > 0 {
-		c.HeadComment, c.LineComment, c.FootComment = "", "", ""
+		n.HeadComment, n.LineComment, n.FootComment = "", "", ""
 	}
+}
+
+// copied gives a copy of the tree n, with change made to each node of it.
+func copied(n *yaml.Node, change func(*yaml.Node)) *yaml.Node {
+	c := *n
+	change(&c)
 	c.Content = make([]*yaml.Node, len(n.Content))
 	for i, e := range n.Content {
-		c.Content[i] = unsaid(e)
+		c.Content[i] = copied(e, change)
 	}
 	return &c
 }
@@ -447,20 +450,14 @@ func Text(n *yaml.Node) (string, error) {
 	var b bytes.Buffer
 	enc := yaml.NewEncoder(&b)
 	enc.SetIndent(2)
-	err := errors.Join(enc.Encode(quoted(n)), enc.Close())
+	err := errors.Join(enc.Encode(copied(n, quoted)), enc.Close())
 	return b.String(), err
 }
 
-func quoted(n *yaml.Node) *yaml.Node {
-	c := *n
+func quoted(n *yaml.Node) {
 	if n.Kind == yaml.ScalarNode && (strings.Contains(n.Value, "\n") && strings.TrimLeft(n.Value, " \t\r\n") != n.Value || strings.ContainsAny(n.Value, "\r\u0085\u2028\u2029")) {
-		c.Style = yaml.DoubleQuotedStyle
+		n.Style = yaml.DoubleQuotedStyle
 	}
-	c.Content = make([]*yaml.Node, len(n.Content))
-	for i, e := range n.Content {
-		c.Content[i] = quoted(e)
-	}
-	return &c
 }
 
 // end gives the line behind the last line of an entry's own: the empty lines and the comments behind it are not its own.

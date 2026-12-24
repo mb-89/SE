@@ -63,7 +63,7 @@ func scratch(x sio.IO, name string, starters ...session.Starter) (here sio.IO, f
 		}
 		here = at(x, x.Temp)
 	}
-	if a := session.Make(here, name, false, starters...); a.Kind != cli.Done {
+	if a := session.Make(here, name, false, "", starters...); a.Kind != cli.Done {
 		return here, "", &a
 	}
 	if x.At != nil && folder != name {

@@ -40,7 +40,7 @@ type Starter func(f sio.Files) ([]string, error)
 func New(x sio.IO, args []string, starters ...Starter) cli.Answer {
 	if len(args) == 0 {
 		if !state.InRepo(x.VCS) && state.Empty(x.Files) { // as with a name: the project is made in the empty folder, and has its name
-			return Make(x, projectName(x), true, starters...)
+			return Make(x, projectName(x), true, "", starters...)
 		}
 		return here(x, starters)
 	}
@@ -52,7 +52,7 @@ func New(x sio.IO, args []string, starters ...Starter) cli.Answer {
 		if inRepo || !state.Empty(x.Files) {
 			return cli.Refuse(errid.StateNewName, "this says what the project is for, and is no name: "+args[0], "se new <a short name>; then say to the agent what you want to build")
 		}
-		return create(x, projectName(x), true, args[0], starters)
+		return Make(x, projectName(x), true, args[0], starters...)
 	}
 	mark, err := x.Files.Read(sio.ProjectFile)
 	if err != nil && !errors.Is(err, sio.ErrNotFound) {
@@ -61,19 +61,15 @@ func New(x sio.IO, args []string, starters ...Starter) cli.Answer {
 	if err == nil && inRepo && sio.MarkOf(mark) != sio.Foreign {
 		return cli.Refuse(errid.StateNewAlready, "this folder is an SE project already", "go on with se next; for another project, se new "+args[0]+" in another folder")
 	}
-	return Make(x, args[0], !inRepo && state.Empty(x.Files), starters...)
+	return Make(x, args[0], !inRepo && state.Empty(x.Files), "", starters...)
 }
 
 // sentence says whether the person said what they want where a name goes: more words than a name has.
 func sentence(name string) bool { return len(strings.Fields(name)) > 3 }
 
-// Make is New for the project name: here, in the folder of the call, or in the new folder name.
-func Make(x sio.IO, name string, here bool, starters ...Starter) cli.Answer {
-	return create(x, name, here, "", starters)
-}
-
-// create is Make with the goal of the project in the words of the person, "" for none: the first commit keeps it.
-func create(x sio.IO, name string, here bool, goal string, starters []Starter) cli.Answer {
+// Make is New for the project name: here, in the folder of the call, or in the new folder name. goal is that of the project in the words
+// of the person, "" for none: the first commit keeps it.
+func Make(x sio.IO, name string, here bool, goal string, starters ...Starter) cli.Answer {
 	if strings.ContainsAny(name, `/\`) || name == "." || name == ".." || strings.TrimSpace(name) == "" {
 		return cli.Refuse(errid.StateNewName, name+" is not a folder name", "se new <name>, with a name and no path")
 	}
@@ -97,15 +93,13 @@ func create(x sio.IO, name string, here bool, goal string, starters []Starter) c
 	} else {
 		_, file := x.Files.Read(name)
 		_, folder := x.Files.List(name)
-		switch {
-		case file == nil || folder == nil:
+		if file == nil || folder == nil {
 			return cli.Refuse(errid.StateNewTaken, name+" exists", "se new <name> with a new name")
-		case !errors.Is(file, sio.ErrNotFound) || !errors.Is(folder, sio.ErrNotFound):
-			why := file
-			if errors.Is(file, sio.ErrNotFound) {
-				why = folder
+		}
+		for _, why := range []error{file, folder} {
+			if !errors.Is(why, sio.ErrNotFound) {
+				return cli.Fail(errid.StateRead, "cannot tell whether "+name+" exists ("+why.Error()+")", "se new "+name+" again")
 			}
-			return cli.Fail(errid.StateRead, "cannot tell whether "+name+" exists ("+why.Error()+")", "se new "+name+" again")
 		}
 		if g, err = x.VCS.New(name); err == nil {
 			fs, err = x.Files.In(name)
@@ -164,15 +158,14 @@ func here(x sio.IO, starters []Starter) cli.Answer {
 	case err != nil:
 		return cli.Fail(errid.StateWrite, "cannot write the files of the project ("+err.Error()+")", "se new again")
 	}
-	a := cli.Result("SE project: nothing is missing")
-	if len(paths) > 0 {
-		them := "them"
-		if len(paths) == 1 {
-			them = "it"
-		}
-		a.Result = "SE project: wrote " + strings.Join(paths, ", ") + "; commit " + them + "\n" + Choice(x.Files, x.VCS)
+	if len(paths) == 0 {
+		return cli.Result("SE project: nothing is missing")
 	}
-	return a
+	them := "them"
+	if len(paths) == 1 {
+		them = "it"
+	}
+	return cli.Result("SE project: wrote " + strings.Join(paths, ", ") + "; commit " + them + "\n" + Choice(x.Files, x.VCS))
 }
 
 // projectName gives the name of the repository's top folder, from the folder of the call and its path in the repository. A
@@ -220,31 +213,21 @@ func missing(f sio.Files, name string, starters []Starter, fresh bool) ([]string
 	} else if err != nil {
 		return nil, err
 	}
-	var junk []string
 	old, err := f.Read(".gitignore")
 	if err != nil && !errors.Is(err, sio.ErrNotFound) {
 		return nil, err
 	}
-	have := strings.Split(strings.ReplaceAll(string(old), "\r\n", "\n"), "\n")
-	var lack []string
-	if fresh { // a new project: no test run of it may stand in the way of a checkpoint
-		for _, d := range wstate.Junk() {
-			junk = append(junk, d+"/")
-		}
-	}
-	for _, l := range resolve.BuiltinTable().Local { // the local paths of the modules' owns: (MOD1.5)
-		if !slices.Contains(have, l) {
-			lack = append(lack, l)
-		}
-	}
+	have := strings.Split(keep.LF(string(old)), "\n")
+	// the local paths of the modules' owns: (MOD1.5)
+	lack := slices.DeleteFunc(slices.Clone(resolve.BuiltinTable().Local), func(l string) bool { return slices.Contains(have, l) })
 	if len(lack) > 0 {
 		text := string(old)
 		if text != "" && !strings.HasSuffix(text, "\n") {
 			text += "\n"
 		}
 		text += "# files SE keeps on this machine only; do not commit them\n" + strings.Join(lack, "\n") + "\n"
-		if len(junk) > 0 {
-			text += "# files that a build or a test run makes\n" + strings.Join(junk, "\n") + "\n"
+		if fresh { // a new project: no test run of it may stand in the way of a checkpoint
+			text += "# files that a build or a test run makes\n" + strings.Join(wstate.Junk(), "/\n") + "/\n"
 		}
 		if err := keep.Replace(f, ".gitignore", owner, old, []byte(text)); err != nil {
 			return nil, err
