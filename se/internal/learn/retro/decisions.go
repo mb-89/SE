@@ -122,7 +122,7 @@ func (d Decision) Version(retro int) string {
 
 // Decided says whether the person closed the decision.
 func (d Decision) Decided() bool {
-	return d.Answer != nil && (d.Answer.Act == Bless || d.Answer.Act == Decline || d.Answer.Act == Pick)
+	return d.Answer != nil && slices.Contains([]string{Bless, Decline, Pick}, d.Answer.Act)
 }
 
 // Chosen gives the option that the answer takes: the picked one, or the recommended one of a bless.
@@ -225,35 +225,24 @@ func Titled(number int, d Decision) string { return fmt.Sprintf("%d. %s", number
 // decide gives the last chapters of the vault: what the person decides, with a chapter for each decision.
 func decide(retro int, ds []Decision) []note {
 	var under []note
-	var rows strings.Builder
-	open := 0
+	rows := ""
 	for i, d := range ds {
-		n := note{slug: d.ID, title: d.Title, under: true}
+		n := note{slug: d.ID, title: d.Title, under: true, body: d.Says + "\n"}
 		if d.ID != AnythingElse {
-			n.title = Titled(i+1, d) // the person names it by this number in the chat
-		}
-		var s strings.Builder
-		if d.ID != AnythingElse {
-			s.WriteString(bluf(d.Says))
+			n.title, n.body = Titled(i+1, d), bluf(d.Says) // the person names it by this number in the chat
 			for _, f := range d.Findings {
-				way := ""
+				n.body += "- " + f.What + ": " + f.Evidence
 				if len(d.Options) == 0 {
-					way = "; " + f.Action
+					n.body += "; " + f.Action
 				}
-				fmt.Fprintf(&s, "- %s: %s%s\n", f.What, f.Evidence, way)
+				n.body += "\n"
 			}
 			for _, o := range d.Options {
-				mark := ""
-				if o.ID == d.Suggest {
-					mark = " (recommended)"
-				}
-				fmt.Fprintf(&s, "- **%s**%s: %s\n", o.ID, mark, o.Text)
+				n.body += "- **" + o.ID + "**" + map[bool]string{true: " (recommended)"}[o.ID == d.Suggest] + ": " + o.Text + "\n"
 			}
 			if len(d.Criteria) > 0 {
-				s.WriteString("\n" + pugh(d))
+				n.body += "\n" + pugh(d)
 			}
-		} else {
-			s.WriteString(d.Says + "\n")
 		}
 		state := "open"
 		if a := d.Answer; a != nil {
@@ -261,30 +250,26 @@ func decide(retro int, ds []Decision) []note {
 			if o, ok := d.Chosen(); ok && a.Act == Pick {
 				state += " " + o.Text
 			}
-			s.WriteString("\n**" + state + "**")
+			n.body += "\n**" + state + "**"
 			if a.Text != "" {
-				s.WriteString(" “" + a.Text + "”")
+				n.body += " “" + a.Text + "”"
 			}
 			if a.Source != "" {
-				s.WriteString(" ([on the issue](" + a.Source + "))")
+				n.body += " ([on the issue](" + a.Source + "))"
 			}
 			if a.By == BySession {
-				s.WriteString(" (through the session)")
+				n.body += " (through the session)"
 			}
-			s.WriteString("\n")
+			n.body += "\n"
 		}
-		if d.ID != AnythingElse && !d.Decided() {
-			open++
-		}
-		n.body = s.String()
 		under = append(under, n)
-		fmt.Fprintf(&rows, "- [[%s|%s]]: %s\n", d.ID, n.title, state)
+		rows += fmt.Sprintf("- [[%s|%s]]: %s\n", d.ID, n.title, state)
 	}
 	line := "Nothing waits for your decision."
-	if open > 0 {
+	if open := len(where(ds, Decision.waits)); open > 0 {
 		line = sentenceStart(learn.Count(open, "decision waits", "decisions wait")) + " for you."
 	}
-	return append([]note{{slug: decideSlug, title: "The person decides", body: bluf(line) + rows.String()}}, under...)
+	return append([]note{{slug: decideSlug, title: "The person decides", body: bluf(line) + rows}}, under...)
 }
 
 const decideSlug = "the-person-decides"

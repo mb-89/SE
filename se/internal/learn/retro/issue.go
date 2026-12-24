@@ -35,33 +35,28 @@ func Rows(retro int, ds []Decision) string {
 	var s strings.Builder
 	s.WriteString("| ID | Point | Problem | Needs | Why not you | Proposal | Disposition |\n| --- | --- | --- | --- | --- | --- | --- |\n")
 	for i, d := range ds {
-		if d.ID == AnythingElse || d.Decided() {
-			continue
+		if d.waits() {
+			found := strings.Join(each(d.Findings, func(f Finding) string { return f.What }), ", ")
+			fmt.Fprintf(&s, "| OP%d | %s | Found: %s. The retro names it %s. | decision | The retro only proposes; what SE changes is the person's to decide. | %s | |\n",
+				i+1, cell.Replace(d.Title), cell.Replace(found), d.Ref(retro), cell.Replace(d.asked()))
 		}
-		var found []string
-		for _, f := range d.Findings {
-			found = append(found, f.What)
-		}
-		fmt.Fprintf(&s, "| OP%d | %s | Found: %s. The retro names it %s. | decision | The retro only proposes; what SE changes is the person's to decide. | %s | |\n",
-			i+1, cell.Replace(d.Title), cell.Replace(strings.Join(found, ", ")), d.Ref(retro), cell.Replace(strings.Join(append([]string{d.Says}, d.ways()...), " ")))
 	}
 	return s.String()
 }
 
 // Asks gives the text that asks every decision of ds, decided or not: that of a chat, which has no issue.
 func Asks(retro int, ds []Decision) string {
-	var refs []string
-	for _, d := range ds {
-		refs = append(refs, d.Ref(retro))
-	}
-	return strings.Join(refs, "\n")
+	return strings.Join(each(ds, func(d Decision) string { return d.Ref(retro) }), "\n")
 }
+
+// waits says whether the person still has to decide it. The last question is no decision.
+func (d Decision) waits() bool { return d.ID != AnythingElse && !d.Decided() }
 
 // Open gives a line for each decision that still waits, with the number by which the person names it.
 func Open(ds []Decision) []string {
 	var out []string
 	for i, d := range ds {
-		if d.ID != AnythingElse && !d.Decided() {
+		if d.waits() {
 			out = append(out, Titled(i+1, d))
 		}
 	}
@@ -72,10 +67,10 @@ func Open(ds []Decision) []string {
 func Questions(ds []Decision) string {
 	var s strings.Builder
 	for i, d := range ds {
-		if d.ID == AnythingElse || d.Decided() {
+		if !d.waits() {
 			continue
 		}
-		s.WriteString(Titled(i+1, d) + ": " + strings.Join(append([]string{d.Says}, d.ways()...), " ") + "\n")
+		s.WriteString(Titled(i+1, d) + ": " + d.asked() + "\n")
 		for _, f := range d.Findings {
 			if len(d.Options) == 0 { // the options say what is done
 				s.WriteString("  - " + f.What + ": " + f.Evidence + "; " + f.Action + "\n")
@@ -85,17 +80,11 @@ func Questions(ds []Decision) string {
 	return s.String()
 }
 
-// ways gives the options of the decision in words.
-func (d Decision) ways() []string {
-	var out []string
-	for _, o := range d.Options {
-		way := o.ID + ": " + o.Text
-		if o.ID == d.Suggest {
-			way += " (recommended)"
-		}
-		out = append(out, way)
-	}
-	return out
+// asked gives in words what a yes does, and the options of the decision.
+func (d Decision) asked() string {
+	return strings.Join(append([]string{d.Says}, each(d.Options, func(o Option) string {
+		return o.ID + ": " + o.Text + map[bool]string{true: " (recommended)"}[o.ID == d.Suggest]
+	})...), " ")
 }
 
 // NoteQuestions names the open notes for a chat, each with the number by which the person answers it. A note is private: the agent
@@ -103,7 +92,7 @@ func (d Decision) ways() []string {
 func NoteQuestions(ns []Noted) string {
 	var open []string
 	for i, n := range ns {
-		if n.Became == "" {
+		if n.open() {
 			open = append(open, fmt.Sprintf("note %d (%s)", i+1, n.ID))
 		}
 	}
@@ -145,7 +134,7 @@ func Numbered(ds []Decision, words string) string {
 	if len(Open(ds)) != 1 || strings.Contains(strings.TrimSpace(words), "\n") || numbers.MatchString(words) {
 		return words
 	}
-	i := slices.IndexFunc(ds, func(d Decision) bool { return d.ID != AnythingElse && !d.Decided() })
+	i := slices.IndexFunc(ds, Decision.waits)
 	if ds[i].word(words).Act == AskBack {
 		return words
 	}
@@ -154,10 +143,9 @@ func Numbered(ds []Decision, words string) string {
 
 // Unread says that words are no answer to the decision, and in which form SE reads one.
 func (d Decision) Unread(number int) string {
-	said := []string{fmt.Sprintf("%d yes", number), fmt.Sprintf("%d no", number)}
-	for _, o := range d.Options {
-		said = append(said, fmt.Sprintf("%d %s", number, o.ID))
-	}
+	said := each(append([]string{"yes", "no"}, each(d.Options, func(o Option) string { return o.ID })...), func(w string) string {
+		return fmt.Sprintf("%d %s", number, w)
+	})
 	if len(d.Options) > 0 && d.Suggest == "" {
 		said = said[1:]
 	}

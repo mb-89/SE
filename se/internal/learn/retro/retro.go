@@ -733,7 +733,8 @@ func TakeAnswers(x sio.IO, by, body string, said []Said) (out []Outcome, page st
 		return nil, "", err
 	}
 	var closing []notes.Open
-	if by == BySession { // the words are of one chat: those on a note answer the note, and the rest the decisions
+	chat := by == BySession
+	if chat { // the words are of one chat: those on a note answer the note, and the rest the decisions
 		body = Asks(n, last.Decisions)
 		words := ""
 		for _, s := range said {
@@ -753,7 +754,7 @@ func TakeAnswers(x sio.IO, by, body string, said []Said) (out []Outcome, page st
 		said = []Said{{Body: rest, At: said[0].At}}
 	}
 	replies := Answers(n, last.Decisions, body, said)
-	if by == BySession && len(last.Decisions) == 1 { // nothing to decide: what the person says answers the last question, all of it
+	if chat && len(last.Decisions) == 1 { // nothing to decide: what the person says answers the last question, all of it
 		for _, s := range said {
 			if text := strings.TrimSpace(s.Body); text != "" {
 				d := last.Decisions[0]
@@ -761,36 +762,37 @@ func TakeAnswers(x sio.IO, by, body string, said []Said) (out []Outcome, page st
 			}
 		}
 	}
-	if len(replies) == 0 && by == BySession && len(closing) == 0 {
+	if len(replies) == 0 && chat && len(closing) == 0 {
 		return nil, "", msg.Refuse(errid.LearnRetroUnanswered, "there are no words of the person", "the words of the person, a line for each decision, such as 1 yes", "ask the person in the chat, and give their words")
 	}
-	if len(replies) == 0 && by != BySession {
+	if len(replies) == 0 && !chat {
 		return nil, "", msg.Refuse(errid.LearnRetroUnanswered, fmt.Sprintf("the issue has no answer of the person to a decision of retro #%d", n),
 			"a key that the person pressed on the issue, or a comment that they wrote there", "the person answers on the issue in the cockpit; nobody answers for them")
 	}
 	wrote := len(closing) > 0
-	for _, r := range replies {
+	for _, r := range replies { // each names one of the decisions
+		i := slices.IndexFunc(last.Decisions, func(d Decision) bool { return d.ID == r.ID })
+		d, o := &last.Decisions[i], Outcome{ID: r.ID}
 		r.By, r.Text = by, clean(r.Text)
-		o, before, words := Outcome{ID: r.ID}, answerOf(last.Decisions, r.ID), r.Text
-		if by == BySession && r.ID == AnythingElse && before != nil && before.By == by { // a chat says one thing after the other: the first words stay
-			if slices.Contains(strings.Split(before.Text, "\n"), words) || before.Text == words {
-				r.Text = before.Text
-			} else {
-				r.Text = before.Text + "\n" + words
+		before, words := d.Answer, r.Text
+		if chat && r.ID == AnythingElse && before != nil && before.By == by { // a chat says one thing after the other: the first words stay
+			r.Text = before.Text
+			if words != before.Text && !slices.Contains(strings.Split(before.Text, "\n"), words) {
+				r.Text += "\n" + words
 			}
 		}
 		if o.Text, err = Decide(n, last.Decisions, r.ID, r.Answer); err != nil && !errors.As(err, &o.Refusal) {
 			return nil, "", err
 		}
-		wrote = wrote || o.Refusal == nil
-		if now := answerOf(last.Decisions, r.ID); r.ID == AnythingElse && now != before {
-			o.Words = words
-		}
-		if i := slices.IndexFunc(last.Decisions, func(d Decision) bool { return d.ID == r.ID }); i >= 0 && o.Refusal == nil {
-			o.Title, o.Brief = last.Decisions[i].Title, Brief(n, last.Decisions[i])
-			if by == BySession && r.Act == AskBack {
-				o.Text = last.Decisions[i].Unread(i + 1)
+		if o.Refusal == nil {
+			wrote = true
+			o.Title, o.Brief = d.Title, Brief(n, *d)
+			if chat && r.Act == AskBack {
+				o.Text = d.Unread(i + 1)
 			}
+		}
+		if r.ID == AnythingElse && d.Answer != before {
+			o.Words = words
 		}
 		out = append(out, o)
 	}
@@ -892,13 +894,6 @@ func unfiled(f sio.Files, n int) (out []string) {
 		}
 	}
 	return out
-}
-
-func answerOf(ds []Decision, id string) *Answer {
-	if i := slices.IndexFunc(ds, func(d Decision) bool { return d.ID == id }); i >= 0 {
-		return ds[i].Answer
-	}
-	return nil
 }
 
 func writeRecord(f sio.Files, dir string, r record) error {
