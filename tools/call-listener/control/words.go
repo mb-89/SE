@@ -16,9 +16,11 @@ func referenceWords() []string { return []string{"comment", "item", "point", "ko
 // issueWords stand before the number of an issue. That is an ID, and no place in the list.
 func issueWords() []string { return []string{"issue", "ticket"} }
 
-// pointers stand before a word such as "point" that names no item: "at this point one could".
-func pointers() []string {
-	return []string{"this", "that", "some", "any", "diesem", "dieser", "diesen", "jedem", "jeder"}
+// pointed says whether "point" names no item after the word before it: "at this point one could". Any other word names one there:
+// "I think that comment two can go".
+func pointed(before, ref string) bool {
+	return slices.Contains([]string{"point", "punkt"}, ref) &&
+		slices.Contains([]string{"this", "that", "some", "any", "dieser", "diesem", "diesen", "jeder", "jedem", "jeden"}, before)
 }
 
 // number gives the number that the word is, 0 for none.
