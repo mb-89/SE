@@ -29,6 +29,9 @@ type (
 	Part = sdk.Part
 )
 
+// Caught is that of package sdk.
+var Caught = sdk.Caught
+
 // HostName is the name of the module host in the install record and in its account (MOD1.9.2).
 const HostName = "modules"
 
@@ -438,7 +441,7 @@ func (p remotePort) Answer(name string, fn func(ask msg.Message) ([]msg.Message,
 		var ms []msg.Message
 		ask, err := msg.Decode(b)
 		if err == nil {
-			if broke := sdk.Caught(func() { ms, err = fn(ask) }); broke != nil { // one bad ask ends no other part
+			if broke := Caught(func() { ms, err = fn(ask) }); broke != nil { // one bad ask ends no other part
 				err = broke
 			}
 		}
