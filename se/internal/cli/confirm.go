@@ -16,7 +16,7 @@ const (
 
 // proof gives the proof of a person for a shell command (RG1.6, F64.b). A command that is a reserved act with its
 // args needs a person's y at a y/N prompt on a terminal; the proof is then the shell prompt. stdin that is no
-// terminal (a pipe, a file, an agent's shell tool) is refused before any prompt, so no program can answer it. Every
+// terminal (a pipe, a file, an agent's shell tool), and a command below a session, is refused before any prompt. Every
 // other command keeps the typed command.
 func (l Line) proof(t resolve.Tool, args map[string]any, stderr io.Writer) (string, error) {
 	if !t.ReservedFor(args) {
@@ -26,6 +26,11 @@ func (l Line) proof(t resolve.Tool, args map[string]any, stderr io.Writer) (stri
 		return "", msg.Refuse(errid.CliTerminal, "se "+t.Name+" is a reserved act of a person, and stdin is no terminal",
 			"a person answers y at the y/N prompt of se in a terminal (F64.b)",
 			"run it yourself in a terminal and answer y, or act on the SE page; piped input cannot answer")
+	}
+	if l.Caller != nil && l.Caller().Within { // an agent can give a program a terminal too (script)
+		return "", msg.Refuse(errid.CliTerminal, "se "+t.Name+" is a reserved act of a person, and a session of an agent started this command",
+			"a person answers y at the y/N prompt of se in a terminal of their own (F64.b)",
+			"run it yourself in a terminal that no session started, or act on the SE page")
 	}
 	if !(Term{In: l.Stdin, Out: stderr}).Confirm("se: " + t.Name + " is a reserved act: " + t.Purpose + ". Go on?") {
 		fmtNewline(stderr)

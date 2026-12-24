@@ -44,6 +44,9 @@ const releases = ".se/releases/"
 // on yes it commits the record (.se/releases/<version>.yaml), pushes the release branch and tags its tip, with the release
 // notes in the tag's message (notes), and pushes the tag. At the end the branch of the call is checked out again.
 func Release(x sio.IO, schema state.Schema, t cli.Term) cli.Answer {
+	if t.In != nil && !state.ByPerson(x) { // an agent can give a program a terminal (script): its y is no yes
+		t.In = nil
+	}
 	x = NoChat(x)
 	if state.Mode(x) != "SE" {
 		return state.Foreign(x, "SE does not release here", "tag with git")
@@ -203,7 +206,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		return stuck(branch, err, "se release")
 	}
 	if t.In == nil { // an agent or a pipe: the yes is a person's
-		a.Result = "no push, no tag: a release needs the yes of a person; the person runs se release in a terminal"
+		a.Result = "no push, no tag: a release needs the yes of a person; the person runs se release in a terminal of their own"
 		return a
 	}
 	if !t.Confirm("Push and tag?") {

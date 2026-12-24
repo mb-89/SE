@@ -68,7 +68,7 @@ func TestReleaseNeedsAPerson(t *testing.T) {
 	x, _, g, _ := releaseWorld(t)
 	var out bytes.Buffer
 	a := Release(x, schema(), cli.Term{Out: &out})
-	if a.Kind != cli.Done || a.Result != "no push, no tag: a release needs the yes of a person; the person runs se release in a terminal" ||
+	if a.Kind != cli.Done || a.Result != "no push, no tag: a release needs the yes of a person; the person runs se release in a terminal of their own" ||
 		strings.Contains(out.String(), "Push and tag?") {
 		t.Fatalf("got %+v\n%q", a, out.String())
 	}
@@ -156,6 +156,7 @@ func TestReleaseChecksWithProjectSettings(t *testing.T) {
 	if err := g.CheckoutNew("work"); err != nil {
 		t.Fatal(err)
 	}
+	delete(x.Env, "SE_CHAT") // the yes is the person's
 	if a, _ := release(x, "y\n"); a.Kind != cli.Done || a.Result != "tagged v0.1.0 on release; not pushed: no remote" {
 		t.Fatalf("got %+v", a)
 	}
@@ -395,5 +396,27 @@ func TestSuiteOnlyFailedWithFindings(t *testing.T) {
 	o.Tests[0].Result = "pass"
 	if a := refuseRelease(nil, o); a.Kind != cli.Done {
 		t.Fatalf("%+v", a)
+	}
+}
+
+// The y of an agent releases nothing, also in a terminal that it made itself, with the marks of its session or without them. That of the person
+// does.
+//
+// serves: F15.e, F64.a
+func TestAnAgentReleasesNothing(t *testing.T) {
+	mark := map[string]string{"CLAUDE_CODE_SESSION_ID": "s"}
+	for name, c := range map[string]struct {
+		own    map[string]string
+		above  []map[string]string
+		person bool
+	}{"the marks": {mark, nil, false}, "the marks taken away": {nil, []map[string]string{{}, mark}, false}, "the person": {nil, []map[string]string{{"TERM": "xterm"}}, true}} {
+		x, tree, g, p := releaseWorld(t)
+		commit(t, tree, g, "notes/a.txt", "feat: a")
+		x.Env, p.Over = c.own, c.above
+		a, said := release(x, "y\n")
+		tags, err := g.Tags()
+		if err != nil || (len(tags) == 1) != c.person || strings.Contains(said, "Push and tag?") != c.person {
+			t.Errorf("%s: %+v, tags %v, asked %q; want a release: %v", name, a, tags, said, c.person)
+		}
 	}
 }

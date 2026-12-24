@@ -323,6 +323,9 @@ type Programs interface {
 	// Terminal says whether stdin is a terminal: false headless (a pipe, a file, a benchmark), where no person can
 	// answer and no interactive program can run.
 	Terminal(stdin stdio.Reader) bool
+	// Above gives the variables that each program above this one was started with, the nearest first: the shell, and what started
+	// it. A system that does not tell them gives none.
+	Above() []map[string]string
 	// OnPath says whether the program name is found on the PATH that env gives (its PATH variable), as a shell
 	// finds it. Any program: this runs nothing.
 	OnPath(name string, env map[string]string) bool
