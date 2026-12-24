@@ -810,7 +810,7 @@ rules:
   - id: chk-124
     name: trace.lost
     description: Who deletes something hears what is lost with it. A push compares the project with what the remote has. It names each part of the plan, command, output, requirement and last test that went, what it was for, and the use cases, the stories and the values that counted on it.
-    remedy: bring back what the finding names; or say in the message of a commit, with its name, that it goes on purpose
+    remedy: bring back what the finding names; for a part that was built anew, name its new place in the plan (where in packages.yaml); or say in the message of a commit, with its name, that it goes on purpose
     level: error
     expects: "what the change deletes serves nobody, or a message of the push names what goes"
 help:

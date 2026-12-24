@@ -294,6 +294,9 @@ func LostByDeletion(x sio.IO, from, to string, lacks ...string) ([]Finding, erro
 	for _, th := range things {
 		f := Finding{Rule: GoneRule, Path: th.path, Severity: "error", Cause: th.says(was, now),
 			Remedy: "bring it back; or, where it goes on purpose, say so with its name (" + th.id + ") in the message of a commit: then the push goes on, and still tells the person what is lost"}
+		if th.kind == aPart {
+			f.Remedy = "where it was built anew, name its new place in the plan (`where` in " + planFile + "); else " + f.Remedy
+		}
 		for _, f := range InForce(x, []Finding{f}) {
 			if i := slices.IndexFunc(cs, func(c sio.Commit) bool { return th.named(was, now, c) }); i >= 0 {
 				title, _, _ := strings.Cut(cs[i].Message, "\n")

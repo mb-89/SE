@@ -250,7 +250,8 @@ func TestADeletionSaysWhatIsLost(t *testing.T) {
 			continue
 		}
 		for i, w := range c.want {
-			if got := fs[i].Severity + " " + fs[i].Cause; !strings.HasPrefix(got, w) || fs[i].Rule != GoneRule || fs[i].Path == "" || fs[i].Remedy == "" {
+			if got := fs[i].Severity + " " + fs[i].Cause; !strings.HasPrefix(got, w) || fs[i].Rule != GoneRule || fs[i].Path == "" ||
+				strings.Contains(fs[i].Remedy, "name its new place in the plan") != strings.Contains(w, " the part ") { // only the plan says where a part stands
 				t.Errorf("%s: %+v\nwant %q", name, fs[i], w)
 			}
 		}
