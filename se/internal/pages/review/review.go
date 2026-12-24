@@ -163,16 +163,12 @@ func textOf(ns []Node, id string) string {
 // Waiting is a comment whose note is still open: the number of the note and its words.
 type Waiting struct{ ID, Text string }
 
-// Open gives the stored comments of the page that still wait, in the order of their numbers. number says the number of the open note
+// open gives the comments of the sets that still wait, in the order of their numbers. number says the number of the open note
 // with a text, "" for none.
-func (in *Intake) Open(p Page, number func(note string) string) ([]Waiting, error) {
-	stored, err := in.read()
-	if err != nil {
-		return nil, err
-	}
-	all := commentsOf(stored)
+func open(p Page, sets map[string]*overlay, number func(note string) string) []Waiting {
+	all := commentsOf(sets)
 	var out []Waiting
-	for _, o := range stored {
+	for _, o := range sets {
 		for _, e := range o.entries {
 			for _, changed := range []bool{false, true} {
 				text := noteText(p, e, changed, all)
@@ -183,7 +179,7 @@ func (in *Intake) Open(p Page, number func(note string) string) ([]Waiting, erro
 		}
 	}
 	slices.SortFunc(out, func(a, b Waiting) int { return strings.Compare(a.ID, b.ID) })
-	return out, nil
+	return out
 }
 
 // commentsOf gives the comments of all sets by id.

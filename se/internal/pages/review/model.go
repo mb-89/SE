@@ -114,11 +114,8 @@ func (e entry) with(change func(m map[string]any)) entry {
 	return e
 }
 
-// file gives the overlay as obs's overlay file; no overlay gives nothing.
+// file gives the overlay as obs's overlay file.
 func (o *overlay) file() []byte {
-	if o == nil {
-		return nil
-	}
 	of := map[string][]json.RawMessage{"comments": {}, "decisions": {}, "states": {}}
 	for _, e := range o.entries {
 		of[e.kind] = append(of[e.kind], e.raw)

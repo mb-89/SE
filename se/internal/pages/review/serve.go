@@ -148,16 +148,16 @@ func (m *Importer) Answer(ask msg.Message) ([]msg.Message, error) {
 	}
 	waiting := len(rep.Said) > 0
 	if m.Number != nil {
-		var open []Waiting
 		number, err := m.Number()
-		if err == nil && number != nil {
-			open, err = m.Intake.Open(page, number)
-		}
 		if err != nil {
 			return nil, err
 		}
+		var still []Waiting
+		if number != nil {
+			still = open(page, rep.sets, number)
+		}
 		said := strings.Join(lines, "\n")
-		for _, o := range open {
+		for _, o := range still {
 			if !strings.Contains(said, o.ID) { // the ones of this copy stand above
 				lines, waiting = append(lines, "still open, "+o.ID+": "+o.Text), true
 			}

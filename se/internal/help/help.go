@@ -237,8 +237,11 @@ func nearest(es []Entry, qw []string) []Entry {
 				n++
 			}
 		}
-		score[e.Kind+" "+e.Topic] = n
-		return n > 0 && e.Kind != "template" // SE's own items: no command makes one, so a search offers the documents only
+		if n == 0 || e.Kind == "template" { // SE's own items: no command makes one, so a search offers the documents only
+			return false
+		}
+		score[e.Kind+" "+e.Topic] = n // two modules can have the topic: one that does not fit takes nothing from the other
+		return true
 	})), func(a, b Entry) int { return score[b.Kind+" "+b.Topic] - score[a.Kind+" "+a.Topic] })
 }
 

@@ -5,8 +5,6 @@ package data
 
 import (
 	"fmt"
-	"maps"
-	"slices"
 
 	"se/internal/api/phrase"
 	"se/internal/pages/frame"
@@ -69,15 +67,6 @@ func (l *List) Register(p Page) error {
 	l.pages[p.Name] = p
 	return nil
 }
-
-// Get gives the page name.
-func (l *List) Get(name string) (Page, bool) {
-	p, ok := l.pages[name]
-	return p, ok
-}
-
-// Names gives the names of the registered pages, sorted.
-func (l *List) Names() []string { return slices.Sorted(maps.Keys(l.pages)) }
 
 // CockpitLink gives the cockpit's link for the repository owner/name, which stands after # (repos); with none, the bare
 // page, which shows the person's stored list.

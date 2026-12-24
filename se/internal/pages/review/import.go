@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"html"
+	"io"
 	"io/fs"
 	"maps"
 	"regexp"
@@ -29,7 +30,6 @@ const placesFile = "places.json"
 
 // CopyResult is what became of one copy: its authors, or why it was refused.
 type CopyResult struct {
-	Index   int
 	Authors []string
 	Refusal string
 }
@@ -47,7 +47,8 @@ type Report struct {
 	Result
 	Copies      []CopyResult
 	Moved, Gone []Placed
-	Said        []string // each added or changed entry in words, with the number of its note
+	Said        []string            // each added or changed entry in words, with the number of its note
+	sets        map[string]*overlay // the store after the import, by principal
 }
 
 // place is the record of a lost place, as places.json keeps it.
@@ -79,7 +80,7 @@ func (in *Intake) Import(p Page, copies [][]byte) (Report, error) {
 	differ := map[string]bool{} // the ids that two copies hold in two versions
 	for i, c := range copies {
 		es, authors, err := readCopy(in.Check, p, c)
-		cr := CopyResult{Index: i, Authors: authors}
+		cr := CopyResult{Authors: authors}
 		var r *sio.Refused
 		if errors.As(err, &r) {
 			cr.Refusal = r.Msg
@@ -108,37 +109,36 @@ func (in *Intake) Import(p Page, copies [][]byte) (Report, error) {
 			strings.Join(refused, "; "), p.Name)
 	}
 
-	stored, err := in.read()
+	sets, err := in.read()
 	if err != nil {
 		return rep, err
 	}
+	rep.sets = sets
 	places, oldPlaces, err := in.readPlaces()
 	if err != nil {
 		return rep, err
 	}
-	owner, known := map[string]string{}, map[string]entry{} // of each stored entry, by id
-	for pr, o := range stored {
+	owner, known, before := map[string]string{}, map[string]entry{}, map[string][]byte{} // each stored entry by id, and each file
+	for pr, o := range sets {
+		before[pr] = o.file()
 		for _, e := range o.entries {
 			owner[e.id], known[e.id] = pr, e
 		}
 	}
 
-	// Place each comment, then add the entries to their authors' sets. The stored sets stay as they are.
-	all, touched := maps.Clone(stored), map[string]bool{}
+	// Place each comment, then add the entries to their authors' sets.
+	came, touched := map[string]bool{}, map[string]bool{} // the authors of the copies, and those with an entry that is taken
 	for _, id := range order {
 		e, pr := merged[id].e, fileNameForm(merged[id].e.author)
 		if o, ok := owner[id]; ok && o != pr {
 			return rep, refuse("the entry %s is %s's; expected only entries of %s; remedy: give a new entry a new id", id, o, pr)
 		}
-		o := all[pr]
-		if o == nil {
-			o = &overlay{principal: pr}
-		} else if o == stored[pr] {
-			o = &overlay{pr, slices.Clone(o.names), slices.Clone(o.entries)}
+		if came[pr] = true; sets[pr] == nil {
+			sets[pr] = &overlay{principal: pr}
 		}
-		all[pr] = o
+		o := sets[pr]
 		o.names = add(o.names, e.author)
-		if known[id].at.After(e.at) {
+		if old, ok := known[id]; ok && old.at.After(e.at) {
 			continue // the stored version is later
 		}
 		touched[pr] = true
@@ -156,24 +156,20 @@ func (in *Intake) Import(p Page, copies [][]byte) (Report, error) {
 			o.entries = append(o.entries, e)
 		}
 	}
-	var principals []string // of the authors of the copies
 	var files [][]byte
-	for _, pr := range slices.Sorted(maps.Keys(all)) {
-		if all[pr] != stored[pr] {
-			principals = append(principals, pr)
-			slices.SortStableFunc(all[pr].entries, func(a, b entry) int { return slices.Index(kinds(), a.kind) - slices.Index(kinds(), b.kind) }) // as the model has them
-		}
-		files = append(files, all[pr].file())
+	for _, pr := range slices.Sorted(maps.Keys(sets)) {
+		slices.SortStableFunc(sets[pr].entries, func(a, b entry) int { return slices.Index(kinds(), a.kind) - slices.Index(kinds(), b.kind) }) // as the model has them
+		files = append(files, sets[pr].file())
 	}
 	if err := in.Check.CheckSets(files); err != nil { // the sets of all authors together, as obs does at the build
 		return rep, err
 	}
 
-	comments := commentsOf(all)
+	comments, principals := commentsOf(sets), slices.Sorted(maps.Keys(came))
 	for _, pr := range principals {
-		for _, e := range all[pr].entries {
-			before, was := known[e.id]
-			if was && same(before, e) {
+		for _, e := range sets[pr].entries {
+			old, was := known[e.id]
+			if was && same(old, e) {
 				rep.Same++
 				continue
 			}
@@ -198,7 +194,7 @@ func (in *Intake) Import(p Page, copies [][]byte) (Report, error) {
 		}
 	}
 	for _, pr := range principals {
-		if b := all[pr].file(); touched[pr] && !bytes.Equal(b, stored[pr].file()) {
+		if b := sets[pr].file(); touched[pr] && !bytes.Equal(b, before[pr]) {
 			if err := in.Store.Write(fileName(pr), b); err != nil {
 				return rep, err
 			}
@@ -389,7 +385,8 @@ func artifactHTML(page []byte) string {
 		return ""
 	}
 	var v any
-	if json.NewDecoder(zr).Decode(&v) != nil {
+	data, err := io.ReadAll(zr) // to its end, where the checksum stands
+	if err != nil || json.Unmarshal(data, &v) != nil {
 		return ""
 	}
 	var b strings.Builder

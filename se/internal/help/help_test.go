@@ -298,6 +298,10 @@ func TestHowASearchRanks(t *testing.T) {
 			t.Errorf("%q: %q %q\n%q\nwant %q", q, a.Text, a.Link, strings.Join(a.Lines, "|"), want)
 		}
 	}
+	twice := []Entry{{Topic: "pipe", Kind: "term", Text: "Holds a valve and a wheel."}, {Topic: "lamp", Kind: "term", Text: "Has a wheel."}, {Topic: "pipe", Kind: "term", Text: "Another module says nothing of it."}}
+	if a := Answer(twice, "valve wheel"); len(a.Lines) != 2 || !strings.HasPrefix(a.Lines[0], "pipe (term): Holds") {
+		t.Errorf("two modules with one topic, and only the first one fits: %q", a.Lines)
+	}
 	if a := Answer(es, "tank"); a.Text != "Holds the pump, the valve and the pipe. More.\n\nFills it. More." {
 		t.Errorf("one topic of two entries: %q", a.Text)
 	}

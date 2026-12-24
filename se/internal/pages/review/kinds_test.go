@@ -2,6 +2,8 @@ package review
 
 import (
 	"bytes"
+	"compress/gzip"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"maps"
@@ -117,6 +119,7 @@ func TestTheLaterVersionIsTaken(t *testing.T) {
 		"a late copy of an old page":      {at("16", "new"), [][]byte{one(at("15", "old"))}, "new", 0, 0},
 		"two copies after the stored one": {at("14", "old"), [][]byte{one(at("16", "new")), one(at("15", "older")), one(ana("c-ana-2", "n1"))}, "new", 1, 1},
 		"two copies of one time":          {ana("c-ana-2", "n1"), [][]byte{one(at("15", "first")), one(at("15", "second"))}, "second", 0, 1},
+		"a time before the year 1":        {ana("c-ana-2", "n1"), [][]byte{one(strings.Replace(ana("c-ana-1", "n2"), "2026-12", "0000-12", 1))}, "Ana on n2", 1, 0},
 		"the same in two copies":          {ana("c-ana-2", "n1"), [][]byte{one(at("15", "one")), one(at("15", "one"))}, "one", 1, 0},
 	} {
 		in, s, _ := rig()
@@ -259,6 +262,17 @@ Each number is an open note, also where a reader resolved the comment. `
 	}
 }
 
+// packed gives the data of a page as obs-html packs it, with off added to its checksum.
+func packed(html string, off byte) string {
+	var gz bytes.Buffer
+	w := gzip.NewWriter(&gz)
+	_ = json.NewEncoder(w).Encode(html)
+	w.Close()
+	b := gz.Bytes()
+	b[len(b)-8] += off
+	return `<script id="artifact-data">` + base64.StdEncoding.EncodeToString(b) + `</script>`
+}
+
 // The blocks of a copy are what a reader sees, whatever the page has around them; data that cannot be read gives the blocks of the page.
 // What a reader gets of a document is its title, the name of its note, and its text.
 //
@@ -269,6 +283,7 @@ func TestTheBlocksOfACopyAndTheTextOfADocument(t *testing.T) {
 	for page, want := range map[string][]Node{
 		`<script id="s">var a</script><style id="t">b{}</style><div id="obs-comments">x</div>` + p: a, `<P ID="a">Never closed`: {{"a", "Never closed"}}, p + row: {{"t:row-1", "Row"}},
 		p + `<script id="artifact-data">no base64!</script>`: a, p + `<script id="artifact-data">bm8gZ3ppcA==</script>`: a, p + `<script id="artifact-data">H4sIAAAAAAAA/w==</script>`: a,
+		p + packed(row, 0): {{"t:row-1", "Row"}}, p + packed(row, 1): a, // the second one is broken at its end
 	} {
 		if got := snapshotNodes([]byte(page)); !slices.Equal(got, want) {
 			t.Errorf("%s: %+v; want %+v", page, got, want)
