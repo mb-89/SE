@@ -54,7 +54,7 @@ def analyzer():
 
 def go_functions(d):
     """Each function of SE's program: path, lines, whether it is in a door, whether it touches the outside by itself, whether it calls a function that it was given."""
-    said = subprocess.run([analyzer(), '-dir', os.path.join(d, 'se'), '-json', '.', './internal/...', './cmd/...'], capture_output=True, text=True, check=True).stdout
+    said = subprocess.run([analyzer(), '-dir', os.path.join(d, 'se'), '-doors', 'se/internal/io,se/internal/io/port', '-json', '.', './internal/...', './cmd/...'], capture_output=True, text=True, check=True).stdout
     out = []
     for f in json.loads(said):
         own = set(f['Own'].split('+'))
