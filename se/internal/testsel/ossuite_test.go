@@ -10,12 +10,12 @@ import (
 	"se/internal/io/osdoor"
 )
 
-// F40: se-009 is info when the OS door's suite passes, a warning naming the failed case when it fails.
+// F40: chk-044 is info when the OS door's suite passes, a warning naming the failed case when it fails.
 func TestOSSuite(t *testing.T) {
 	win := osdoor.NewFake("windows")
 	got, err := OSSuiteCall(sio.IO{OS: win}, json.RawMessage(`{"tested_on": ["linux"]}`))
 	f, _ := got.(api.Finding)
-	if err != nil || f.Rule != "se-009" || f.Severity != "info" || f.Remedy == "" || strings.Contains(f.Cause, "warning") ||
+	if err != nil || f.Rule != "chk-044" || f.Severity != "info" || f.Remedy == "" || strings.Contains(f.Cause, "warning") ||
 		!strings.Contains(f.Cause, "windows 11 24H2") || !strings.Contains(f.Cause, "tested on linux") {
 		t.Fatalf("pass: %+v %v", f, err)
 	}

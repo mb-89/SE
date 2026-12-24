@@ -16,12 +16,12 @@ const (
 )
 
 // testLines gives one line per test that ran, "<id>: <result>", and under a failed one the last lines it printed. A
-// skipped test is in the line of what did not run. More than `listed` passed tests are a count only.
+// skipped test is in the line of what did not run, and one that had not finished is in the warning of its package. More than `listed` passed tests are a count only.
 func testLines(o Outcome) []string {
 	var out []string
 	shown, last := 0, ""
 	for _, t := range o.Tests {
-		if t.Result == "skip" || t.Result == "pass" && o.Passed > listed {
+		if t.Result == "skip" || t.Result == "stopped" || t.Result == "pass" && o.Passed > listed {
 			continue
 		}
 		out = append(out, t.ID+": "+t.Result)

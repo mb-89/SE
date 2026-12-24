@@ -530,7 +530,7 @@ func TestTheStatusSaysWhatItsFindingsLack(t *testing.T) {
 		t.Errorf("nothing is known: %v; want no words beside the ?", got)
 	}
 	if err := p.Change("findings/checks", []string{"a.md"}, func([]msg.Message) ([]msg.Message, error) {
-		return []msg.Message{finding("doc-001", "a.md")}, nil
+		return []msg.Message{finding("chk-030", "a.md")}, nil
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -540,10 +540,10 @@ func TestTheStatusSaysWhatItsFindingsLack(t *testing.T) {
 	for _, c := range []struct {
 		want string
 		left []msg.Message
-	}{{"1 rule not checked", []msg.Message{finding("mod-001", "the whole tree")}},
-		{"2 rules not checked", []msg.Message{finding("mod-001", "the whole tree"), finding("tst-003", "the whole tree")}},
+	}{{"1 rule not checked", []msg.Message{finding("chk-033", "the whole tree")}},
+		{"2 rules not checked", []msg.Message{finding("chk-033", "the whole tree"), finding("chk-036", "the whole tree")}},
 		{"<nil>", nil}} {
-		if err := p.Write("findings/checks", append(c.left, finding("doc-001", "a.md"))...); err != nil {
+		if err := p.Write("findings/checks", append(c.left, finding("chk-030", "a.md"))...); err != nil {
 			t.Fatal(err)
 		}
 		if got := fmt.Sprint(part()); got != c.want {
@@ -567,6 +567,39 @@ func TestTheWriterFollowsACommit(t *testing.T) {
 	x.minute()
 	if got := x.status(); got["3.3"] != state.Green {
 		t.Fatalf("steps after the commit: %v", got)
+	}
+}
+
+// merges is a se push of a test.
+type merges struct {
+	now   bool
+	heard []string
+}
+
+func (m *merges) Heard(p string) { m.heard = append(m.heard, p) }
+func (m *merges) Now() bool      { return m.now }
+
+// While a se push has its merge checked out, no change and no minute derives the states. The end of the push does, at once.
+func TestTheWriterWaitsForTheEndOfAPush(t *testing.T) {
+	r := newRig(t)
+	r.checkpoint("3.1", "# 3.1\n")
+	r.checkpoint("3.2", "# 3.2\n")
+	x := newBus(t, r)
+	push := &merges{}
+	x.m.Merges = push
+	x.resolved()
+	x.start()
+	push.now, x.vcOps = true, nil
+	r.checkpoint("3.3", "# 3.3\n")
+	x.minute()
+	x.changed("3.1.md")
+	if got := x.status(); got["3.3"] != state.OutOfDate || len(x.vcOps) != 0 {
+		t.Errorf("during the push: %v, and Git was asked %v; want the states from before it, and no ask", got, x.vcOps)
+	}
+	push.now = false
+	x.changed("push.yaml") // a file of no step
+	if got := x.status(); got["3.3"] != state.Green || !slices.Equal(push.heard, []string{"3.1.md", "push.yaml"}) {
+		t.Errorf("after the push: %v; it heard of %v", got, push.heard)
 	}
 }
 

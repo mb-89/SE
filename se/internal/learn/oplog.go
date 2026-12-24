@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"se/internal/api"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/learn/retro"
 )
@@ -29,7 +30,7 @@ var flat = strings.NewReplacer("\t", `\t`, "\n", `\n`, "\r", `\r`)
 // Log appends one line to the operation log (C06): the time (ISO 8601 UTC), the source, the operation, the result
 // and any details ("findings=1"), separated by tabs. It appends through files.append (C36) and never rewrites the
 // log; a new log starts with its format line. E2, E4 and E6 log through Log; nothing else writes the log. The
-// caller goes on when Log fails, and reports the finding Log gives: the warning se-003 (C05) with the time
+// caller goes on when Log fails, and reports the finding Log gives: the warning chk-039 (C05) with the time
 // of the first line not written, which the next `se state` shows (C06 error 1). The next line written gives the
 // finding that closes it, after a gap line that names it.
 func Log(x sio.IO, source, operation, result string, details ...string) ([]api.Finding, error) {
@@ -45,7 +46,7 @@ func Log(x sio.IO, source, operation, result string, details ...string) ([]api.F
 		remedy := "make " + opLogPath + " a file SE can append to"
 		var nw api.Newer
 		if errors.As(err, &nw) {
-			_, remedy = nw.Refusal()
+			_, _, remedy = nw.Refusal()
 		}
 		return []api.Finding{{Rule: unwrittenRule, Path: opLogPath, Severity: "warning",
 			Cause: "op-log not written since " + now + " (" + err.Error() + ")", Remedy: remedy}}, err
@@ -56,7 +57,7 @@ func Log(x sio.IO, source, operation, result string, details ...string) ([]api.F
 }
 
 // unwrittenRule is the rule of the finding of a log that cannot be written (C06 error 1).
-const unwrittenRule = "se-003"
+const unwrittenRule = string(errid.LogGap)
 
 // gapSource and gapOperation name a gap line: the log was not written before it (C06 error 1).
 const (
@@ -64,7 +65,7 @@ const (
 	gapOperation = "op-log gap"
 )
 
-// unwritten gives the cause of each open se-003 finding (E6, C05): the log has lines that were not written.
+// unwritten gives the cause of each open chk-039 finding (E6, C05): the log has lines that were not written.
 func unwritten(x sio.IO) []string {
 	var fs []struct{ Cause string }
 	if callInto(x, "E6.open_findings", `{"rule": "`+unwrittenRule+`"}`, &fs) != nil {

@@ -85,9 +85,9 @@ func settled(reason string) bool {
 	return reason == ReasonPassed || reason == ReasonContract || reason == ReasonSuiteOnly
 }
 
-// keepFindings reports the run to E6. A close is for a whole file, so an open finding of the file that this run says
+// KeepFindings reports the run to E6. A close is for a whole file, so an open finding of the file that this run says
 // nothing of is reported again.
-func keepFindings(x sio.IO, o Outcome) error {
+func KeepFindings(x sio.IO, o Outcome) error {
 	open, err := checks.Open(x)
 	if err != nil {
 		return err
@@ -111,7 +111,7 @@ func keepFindings(x sio.IO, o Outcome) error {
 			return false
 		}
 		if r := result[id]; r != "" {
-			return r == "skip"
+			return r == "skip" || r == "stopped"
 		}
 		if why := o.Left[id]; why != "" {
 			return !settled(why)
@@ -121,7 +121,7 @@ func keepFindings(x sio.IO, o Outcome) error {
 	}
 	var closed, kept []api.Finding
 	for _, f := range open.Findings {
-		if !Waits(f.Rule) && f.Rule != FlakyRule {
+		if !Judged(f.Rule) {
 			continue
 		}
 		if stays(f) {

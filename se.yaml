@@ -3,9 +3,9 @@
 project:
   name: SE
 
-# The start file RUNME.cmd reads this section: its head says what the lines mean. After --runme update it renews the build
-# here only: setup list then says when the installed SE is another build, and names the command that replaces it.
+# The start file RUNME.cmd reads this section: its head says what the lines mean. RUNME.cmd install and
+# update also install the SE that they built here. The first build takes minutes, so prepare says so before it starts.
 runme:
   need: git go
-  prepare: cd se && GOTOOLCHAIN=auto go build -buildvcs=false -o ../.build/ ./cmd/runme ./cmd/se ./cmd/se-hook && { [ -z "$RUNME_WORD" ] || ../.build/runme setup list || true; }
+  prepare: cd se && { [ -e ../.build/se ] || [ -e ../.build/se.exe ] || echo RUNME builds SE, which takes some minutes the first time; } && GOTOOLCHAIN=auto go build -buildvcs=false -o ../.build/ ./cmd/runme ./cmd/se ./cmd/se-hook && { [ -z "$RUNME_WORD" ] || ../.build/runme setup upgrade; }
   run: $here/.build/runme

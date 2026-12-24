@@ -16,8 +16,8 @@ import (
 
 	"se/internal/checks"
 	"se/internal/cli"
+	"se/internal/errid"
 	"se/internal/help"
-	"se/internal/io/localdoor"
 	"se/internal/msg"
 	"se/internal/process"
 	"se/internal/resolve"
@@ -134,7 +134,7 @@ func (s source) remedies() []string {
 // each package that writes such a link, the rules of the check levels and the refusals of the local door.
 func (s source) rules() []string {
 	named := regexp.MustCompile(`^[rR]ule[A-Z]|[a-z]Rule$`)
-	out := []string{localdoor.IDNone, localdoor.IDTaken, localdoor.IDConfig}
+	out := []string{errid.HubPortNone.String(), errid.HubPortTaken.String(), errid.HubPortConfig.String()}
 	for k := range checks.Settings() {
 		if id, ok := strings.CutPrefix(k, "rule."); ok && strings.HasSuffix(id, ".on") && id != "all.on" {
 			out = append(out, strings.TrimSuffix(id, ".on"))
@@ -222,6 +222,9 @@ func TestEachCommandOfARemedyRuns(t *testing.T) {
 	for _, m := range reg {
 		for _, g := range m.Sentinel {
 			remedies = append(remedies, g.Remedy)
+		}
+		for _, e := range m.Errors {
+			remedies = append(remedies, e.Remedy)
 		}
 	}
 	command := regexp.MustCompile(`(?:^|[^-\w/.~])se ([a-z][^;,()]*)`)
@@ -395,5 +398,16 @@ func TestTheCommandsOfTheTextsExist(t *testing.T) {
 	}
 	if seen < 100 {
 		t.Errorf("the scan met %d commands: it does not read the texts", seen)
+	}
+}
+
+// ER1.3, new 6.5 sentence: an error about a setting starts with its ID, which se help explains.
+func TestSettingsRefusalShowsItsID(t *testing.T) {
+	x, _ := world(t, true)
+	daemon(t, x)
+	defer answering(t, x)()
+	code, _, errs := run(x, "", "cfg", "get", "no.such.key")
+	if want := "se: refused: cfg-008: no setting has the key no.such.key"; code != 2 || !strings.HasPrefix(errs, want) {
+		t.Errorf("%d %q; want 2 and %q", code, errs, want)
 	}
 }

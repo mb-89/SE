@@ -17,6 +17,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	sio "se/internal/io"
@@ -520,6 +521,7 @@ type Fake struct {
 	Exports  map[string]bool
 	EnvFiles map[string][]string // the lines Path wrote, by file
 	Work     []string            // the working folders the person added to the session (WorkFolders)
+	mu       sync.Mutex          // held while Answers or EnvFiles grows: two hooks may come at the same time
 }
 
 // WorkFolders gives Work.
@@ -535,6 +537,8 @@ func (f *Fake) Path(env map[string]string, dir string) error {
 	if p == "" {
 		return sio.ErrNoEnvFile
 	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.EnvFiles[p] = append(f.EnvFiles[p], pathLine(dir))
 	return nil
 }
@@ -597,6 +601,8 @@ func (f *Fake) Names() []string {
 }
 
 func (f *Fake) Answer(a sio.Answer) (int, string, string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.Answers = append(f.Answers, a)
 	return answer(a)
 }

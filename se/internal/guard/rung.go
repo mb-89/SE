@@ -2,6 +2,7 @@ package guard
 
 import (
 	"se/internal/api"
+	"se/internal/errid"
 	"se/internal/msg"
 	"se/internal/process/guards/line"
 	"se/internal/process/guards/shell"
@@ -45,6 +46,7 @@ const cockpit = "in the cockpit (" + api.Cockpit + "), "
 func Acts() []Act {
 	return []Act{
 		{"cfg/set", "se cfg set in a terminal"},
+		{"cfg/renew", "se cfg renew in a terminal"},
 		{"doc/trust", "se trust in a terminal"},
 		{"work/backlog", cockpit + `press "Backlog" on the item`},
 		{"work/unbacklog", cockpit + `press "Work on it" on the item`},
@@ -66,13 +68,13 @@ func Permit(actor, proof, act string) *msg.Refusal {
 		return r
 	}
 	if proof == "" {
-		return &msg.Refusal{Cause: "a reserved act without the proof of a person",
-			Expectation: "a reserved act carries a page button, a shell prompt or a typed command",
-			Remedy:      "press the button on the page, or answer the shell prompt"}
+		return msg.Refuse(errid.ProcessPersonOnly, "a reserved act without the proof of a person",
+			"a reserved act carries a page button, a shell prompt or a typed command",
+			"press the button on the page, or answer the shell prompt")
 	}
 	if place(act) == "" {
-		return &msg.Refusal{Cause: act + " is no reserved act", Expectation: "the act of an action is a reserved act",
-			Remedy: "send the name of a reserved request as the act"}
+		return msg.Refuse(errid.ProcessAct, act+" is no reserved act", "the act of an action is a reserved act",
+			"send the name of a reserved request as the act")
 	}
 	return nil
 }
@@ -87,8 +89,8 @@ func below(actor, act string) *msg.Refusal {
 	if p := place(act); p != "" {
 		remedy += ": " + p
 	}
-	return &msg.Refusal{Cause: act + " is a reserved act, and the " + actor + " is at the rung " + rung.String() +
-		", below " + Top.String(), Expectation: "only a person does a reserved act (F64)", Remedy: remedy}
+	return msg.Refuse(errid.ProcessPersonOnly, act+" is a reserved act, and the "+actor+" is at the rung "+rung.String()+
+		", below "+Top.String(), "only a person does a reserved act (F64)", remedy)
 }
 
 // place gives the place where the person does the act; "" for no reserved act.

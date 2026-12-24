@@ -6,16 +6,19 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
+	"se/internal/io/vcs"
 	"se/internal/module"
 	"se/internal/msg"
+	pstate "se/internal/state"
 )
 
 // Run is the part of the Work module (MOD1.9.2 H2): in each workspace it runs the module (Start), with the person's
 // queue that se-flow saved on this machine.
 func Run(h module.Host) (func(), error) {
 	h.Each(func(top string, hb sio.Hub) func() {
-		return start(&Module{Files: files.Real{Root: top, Clock: clock.Real{}, Memory: h.Memory}, Queue: savedQueue(h.Env,
-			func() string { return gitSettings(top) }, func() (string, error) { return originOf(top) })}, top, hb)
+		fs, git := files.Real{Root: top, Clock: clock.Real{}, Memory: h.Memory}, &vcs.Real{Dir: top, Memory: h.Memory}
+		return start(&Module{Files: fs, Queue: SavedQueue(h.Memory, h.Env, top),
+			Merges: &pstate.Merges{Files: fs, Git: git}}, top, hb)
 	})
 	return func() {}, nil
 }

@@ -16,10 +16,9 @@ import (
 	"cuelang.org/go/cue/ast"
 	"cuelang.org/go/cue/format"
 	"cuelang.org/go/cue/parser"
-)
 
-// The rule of a template that breaks the ancestry's law.
-const RuleConflict = "doc.template.conflict"
+	"se/internal/errid"
+)
 
 // The forms of a home (W2).
 const (
@@ -34,7 +33,7 @@ type ConflictError struct {
 
 func (e *ConflictError) Error() string {
 	return fmt.Sprintf("%s: %s/%s sets the field %s of %s to something wider than the ancestor allows (%s); a child template only narrows",
-		RuleConflict, Module, e.Template, e.Field, e.Ancestor, e.Detail)
+		errid.DocTemplateConflict, Module, e.Template, e.Field, e.Ancestor, e.Detail)
 }
 
 // defName gives the name of the definition of the template name: item/card gives Card.

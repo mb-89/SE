@@ -165,3 +165,48 @@ func TestALeavingHubBringsTheNextOne(t *testing.T) {
 		}
 	}
 }
+
+// While a hub stands, the guard waits for the end of its connection: it asks no clock, and nothing of the hub.
+func TestTheGuardWaitsForTheEndOfTheConnection(t *testing.T) {
+	f, c := fakeMachine()
+	if err := f.Spawn(); err != nil {
+		t.Fatal(err)
+	}
+	asked := asking{c, make(chan struct{}, 9)}
+	g := Guard{Machine: f, Clock: asked, Program: func() string { return "100 1" }, Again: func(string) (Machine, bool) { return f, true }}
+	g.look()
+	waits, over := make(chan struct{}, 9), make(chan struct{})
+	g.conn = telling{g.conn, waits, over}
+	done, end := make(chan struct{}), make(chan struct{})
+	go func() { defer close(end); g.Run(done) }()
+	select {
+	case <-waits:
+	case <-asked.after:
+		t.Error("the guard waits for the clock while the hub stands")
+	}
+	close(over)
+	<-asked.after // the new connection of the fake machine does not tell its end
+	close(done)
+	<-end
+}
+
+// asking is a clock that tells each After.
+type asking struct {
+	*clock.Fake
+	after chan struct{}
+}
+
+func (a asking) After(d time.Duration) <-chan time.Time {
+	a.after <- struct{}{}
+	return a.Fake.After(d)
+}
+
+// telling is a connection that tells its end, and refuses each use after it.
+type telling struct {
+	Conn
+	waits, over chan struct{}
+}
+
+func (c telling) Ended() <-chan struct{} { c.waits <- struct{}{}; return c.over }
+
+func (telling) Flush() error { return ErrClosed }

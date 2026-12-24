@@ -13,12 +13,13 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"se/internal/errid"
 	"se/internal/msg"
 	"se/internal/resolve"
 )
 
 // ImportRule is the rule of the findings of the import check (AT1.5).
-const ImportRule = "boundary.import"
+const ImportRule = string(errid.BoundaryImport)
 
 // The folders of the rules (AT1.5 B3, B4), from the module's top. Only a door touches the outside world
 // (DEC-U63); the hub is no door. Test support meets the world on purpose and is never in a shipped program.

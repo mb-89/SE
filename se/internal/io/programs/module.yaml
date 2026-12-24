@@ -1,6 +1,29 @@
 # The manifest of the element Programs (manifest/1, MF1.2). The format is in se/internal/resolve/manifest.go.
 template: manifest/1
 element: programs
+short: prg # the prefix of all that the module registers
+
+# The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
+# goes stands in gone.
+errors:
+  - id: prg-001
+    name: programs.ask.invalid
+    description: The request names a program that SE does not run, or gives its arguments in a wrong form.
+    remedy: send the program and its arguments as the line says
+    level: error
+    fixed: the request lacks what SE needs to do it
+  - id: prg-002
+    name: programs.ask.newer
+    description: The request is of another version than this se reads.
+    remedy: update se on this machine
+    level: error
+    fixed: the request lacks what SE needs to do it
+  - id: prg-003
+    name: programs.run.failed
+    description: The program did not start.
+    remedy: do what the line says, or run the program by hand to see why
+    level: error
+    fixed: the command stopped here, and nothing after it ran
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Programs"

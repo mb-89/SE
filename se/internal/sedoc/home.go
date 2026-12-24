@@ -25,6 +25,8 @@ type Doc struct {
 	ID       string `json:"id"`
 	State    string `json:"state"`
 	Instance any    `json:"instance"`
+
+	note string // what the answer says beside its text (Service.keep)
 }
 
 // Hash gives the hash of an instance: of its canonical JSON (keys sorted), as 16 hex digits.

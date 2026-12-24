@@ -1,6 +1,7 @@
 package checks
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -10,6 +11,7 @@ import (
 
 	"se/internal/api"
 	"se/internal/cli"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/state"
@@ -293,11 +295,11 @@ func Resolve(x sio.IO, rule, p string) error { return Apply(x, []Finding{api.Clo
 // Findings is `se findings --open` (C05): the count of the open findings by severity, then one line each.
 func Findings(x sio.IO, args []string) cli.Answer {
 	if len(args) > 1 || len(args) == 1 && args[0] != "--open" { // the open findings are the only list (C05)
-		return cli.Refuse("se findings lists the open findings; it takes no "+strings.Join(args, " "), "se findings --open")
+		return cli.Refuse(errid.CliUsage, "se findings lists the open findings; it takes no "+strings.Join(args, " "), "se findings --open")
 	}
 	o, err := Open(x)
 	if err != nil {
-		return cli.Fail("cannot read the findings ("+err.Error()+")", "run se findings --open again: se starts the hub")
+		return cli.Fail(errid.ChecksFindings, "cannot read the findings ("+err.Error()+")", "run se findings --open again: se starts the hub")
 	}
 	head := fmt.Sprintf("%d open", len(o.Findings))
 	if !o.Known { // SE's own faults are known before any check ran
@@ -396,6 +398,29 @@ func openAt(x sio.IO, rule string, ps ...string) (OpenFindings, error) {
 			}
 			out.Findings = append(out.Findings, old(f))
 		}
+	}
+	return out, nil
+}
+
+// beside gives the open findings of the parts of SE beside the checks, such as the item index: the status bar counts them,
+// and a push does not read them.
+func beside(x sio.IO) ([]Finding, error) {
+	p, err := portOf(x)
+	if p == nil || err != nil {
+		return nil, err
+	}
+	v, err := p.Read(familyName)
+	if err != nil {
+		return nil, err
+	}
+	var out []Finding
+	for _, f := range findingsIn(v.Messages) {
+		if f.Source == Instance {
+			continue
+		}
+		o := old(f)
+		o.Path = cmp.Or(o.Path, "this machine")
+		out = append(out, o)
 	}
 	return out, nil
 }

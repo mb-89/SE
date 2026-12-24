@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/module"
@@ -303,7 +304,7 @@ func TestForwardRefusesAnotherInstance(t *testing.T) {
 		"call":   func() error { _, err := agent.Call("ids/take", takeID()); return err }(),
 	} {
 		var r *msg.Refusal
-		if !errors.As(err, &r) || !strings.Contains(r.Cause, "the module host runs no module") || !strings.Contains(r.Expectation, "clock, vc") || r.Remedy == "" {
+		if !errors.As(err, &r) || r.ID != errid.HubModuleOther || !strings.Contains(r.Cause, "the module host runs no module") || !strings.Contains(r.Expectation, "clock, vc") || r.Remedy == "" {
 			t.Errorf("%s as another module: %v; want the refusal that names the modules of the module host", op, err)
 		}
 	}

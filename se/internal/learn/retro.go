@@ -427,7 +427,7 @@ func setting(x sio.IO, key string) (value any, scope string) {
 	return v.Value, v.Scope
 }
 
-// switchedOff names each rule switched off in the project (F22): "rule.doc-003.on (project)".
+// switchedOff names each rule switched off in the project (F22): "rule.chk-031.on (project)".
 func switchedOff(x sio.IO, rules []string) []string {
 	var out []string
 	for _, id := range rules {
@@ -675,10 +675,10 @@ var moduleLine = regexp.MustCompile(`(?m)^module\s+(\S+)`)
 // support and mains. With no door anywhere, every Go module.
 func principleSource(files map[string][]byte) principles.Source {
 	s := principles.Source{Principles: string(files[principlesFile]), Modules: map[string]string{}}
-	mods := map[string]bool{}
+	mods, manifests := map[string]bool{}, resolve.NewChecker()
 	for p, b := range files {
 		if path.Base(p) == "module.yaml" {
-			if m, err := resolve.Parse(p, b); err == nil && m.Door != nil {
+			if m, err := manifests.Parse(p, b); err == nil && m.Door != nil {
 				s.Doors = append(s.Doors, path.Dir(p))
 			}
 		}

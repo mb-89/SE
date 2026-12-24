@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/module"
@@ -307,7 +308,7 @@ func busSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 			if ask.(*msg.Action).Tool == "rm" {
 				return nil, errors.New("disk full")
 			}
-			return nil, &msg.Refusal{Cause: "no proof", Expectation: "a proof", Remedy: "ask the person"}
+			return nil, msg.Refuse(nil, "no proof", "a proof", "ask the person")
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -538,8 +539,8 @@ func TestOpenRefusesABadMember(t *testing.T) {
 func TestOpenRefusesBadWiring(t *testing.T) {
 	_, err := embedded(t).ForProject([]byte("components:\n  se:\n    connect:\n      process.guard: guard/nothing\n"))
 	var r *resolve.Refused
-	if !errors.As(err, &r) || r.Errors[0].ID != resolve.IDNameUnknown {
-		t.Fatalf("a port moved to an unknown name: %v; want a *resolve.Refused with %s", err, resolve.IDNameUnknown)
+	if !errors.As(err, &r) || r.Errors[0].ID != errid.ResolveNameUnknown {
+		t.Fatalf("a port moved to an unknown name: %v; want a *resolve.Refused with %s", err, errid.ResolveNameUnknown)
 	}
 }
 
@@ -661,14 +662,14 @@ func TestReceiverRefusesABadMessage(t *testing.T) {
 	defer stop()
 	_, err = portOf(t, b, "agent").Call("guard/check", one(t, "action/a-force-push-by-the-agent.yaml"))
 	var r *msg.Refusal
-	if !errors.As(err, &r) || r.ID != "msg.rule.text" || !strings.Contains(r.Cause, `"cause"`) {
+	if !errors.As(err, &r) || r.ID != errid.MsgRuleText || !strings.Contains(r.Cause, `"cause"`) {
 		t.Errorf("an answer with an empty cause: %v", err)
 	}
 	raw, err := b.Raw("guard/check", []byte(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"","args":[],"paths":[]}`))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(raw), `"refused"`) || !strings.Contains(string(raw), "msg.rule.text") ||
+	if !strings.Contains(string(raw), `"refused"`) || !strings.Contains(string(raw), "hub-071") ||
 		!strings.Contains(string(raw), `\"tool\"`) {
 		t.Errorf("an ask with an empty tool: %s", raw)
 	}
