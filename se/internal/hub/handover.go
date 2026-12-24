@@ -56,7 +56,7 @@ func AgainEnv(env []string, why string, now time.Time) ([]string, bool) {
 	out := slices.DeleteFunc(slices.Clone(env), func(kv string) bool {
 		if v, ok := strings.CutPrefix(kv, againEnv+"="); ok {
 			for _, at := range strings.Split(v, ",") {
-				if n, err := strconv.ParseInt(at, 10, 64); err == nil && now.Sub(time.Unix(n, 0)) < faultWindow {
+				if n, err := strconv.ParseInt(at, 10, 64); err == nil && now.Sub(time.Unix(n, 0)).Abs() < faultWindow { // one far in the future is of a clock that was set back
 					past = append(past, at)
 				}
 			}

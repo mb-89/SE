@@ -163,17 +163,41 @@ func (n *nextHub) Spawn() error {
 	return err
 }
 
-// Revive gives what starts the hub again after a crash: with only hooks open, nothing else would, and each call would pass with
-// no check. Its values are gone (DEC-U73): stand says what it had open, so the new hub opens it and the writers derive
+// Revive gives what starts the hub again after a crash (hub.Reviver). Its values are gone (DEC-U73): stand says what it had open, so the new hub opens it and the writers derive
 // their values again. A client that starts one at the same moment is no matter: one hub gets the lock.
 //
-// door is the socket of the local door in this program: the new hub gets it, so the calls that come meanwhile wait there.
-func Revive(se string, door *localdoor.Socket) func(stand []byte) {
+// door is the socket of the local door in this program: the new hub gets it, so the calls that come meanwhile wait there. Where the hub
+// must wait, they hear that nobody checked them.
+func Revive(se, dir string, env map[string]string, door *localdoor.Socket) func(stand []byte) {
 	return func(stand []byte) {
-		if env, ok := hub.AgainEnv(osdoor.Real{}.Environ(), "it crashed; its values are derived again", clock.Real{}.Now()); ok {
-			exe, args := programs.HubOf(se)
-			_ = programs.Process{}.Successor(exe, args, env, stand, door.File, nil)
+		shut := func() {
+			if door.File != nil {
+				_ = door.File.Close()
+				door.File = nil
+			}
 		}
+		m, err := Machine(se, dir, env)
+		if err != nil {
+			return
+		}
+		hub.Reviver{Machine: m, Clock: clock.Real{}, Env: osdoor.Real{}.Environ(),
+			Removed: func() bool { return m.Program() == "" && m.Gone() },
+			Away: func() func() {
+				quiet, err := localdoor.Away(door.File)
+				if err != nil { // a hook gets an error at once: it does not wait in a socket that nobody serves
+					shut()
+					return func() {}
+				}
+				return quiet
+			},
+			Yield: shut, Starting: m.Starting,
+			Start: func(env []string, alone bool) error {
+				if alone {
+					shut()
+				}
+				exe, args := programs.HubOf(se)
+				return programs.Process{}.Successor(exe, args, env, stand, door.File, nil)
+			}}.Run(stand)
 	}
 }
 
