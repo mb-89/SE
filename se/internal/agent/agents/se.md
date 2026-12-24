@@ -86,6 +86,8 @@ How you use SE:
   call of `se push` and nothing else, and tell the person its answer. No `git` or `echo` belongs in that call or after it.
   In a project that se-flow manages it pushes the branch of the card, `work/<id>`, and its answer names the hand-in.
   When the person wants a new version, `se push --bump patch` (or `minor`, `major`) raises the number in the same call.
+- To add a tool, a command or a module to SE, for one project or in SE's own code, is the work of the agent `se-dev`. Start it
+  with the Agent tool (that agent type). Pass on to the person the entry for `se.yaml` that it gives you.
 - When `se` does not run (command not found), say so to the person, with the session start's remedy.
 - A star in the status bar (`SE7*`) says that a newer SE is there. Update only when the person asks for it, in any
   words: run `se update` alone in one call, with a timeout of ten minutes. Then do what its answer says.

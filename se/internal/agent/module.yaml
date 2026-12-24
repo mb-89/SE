@@ -131,4 +131,4 @@ hooks:
   - {event: PreCompact, door: true}
   - {event: SessionEnd, door: true}
 # The agent files of the module (E5), from its folder.
-agents: [agents/se.md]
+agents: [agents/se.md, agents/se-dev.md]

@@ -17,7 +17,7 @@ As a user, I want to change how SE behaves while I work, for this chat or for th
 | Set it for the project, in the shell or on the cockpit's settings view | Writes it into `se.yaml`, and records who changed it, when and why. `cfg get` and the settings view show it as long as it differs from the default |
 | Ask what is set | Shows each setting that differs from SE's default, and where it comes from |
 | Change any setting, also to override a rule of the sentinel, or every rule that stops a command at once | Does it. Only your command changes a setting, never the agent. The defaults are SE's advice; a change is your call. Each override is logged, and the retro reads it |
-| Add a component for the project, or switch one off that it does not use | Runs your tool file in the shell and in a session, and loads only the components the project chose. Your own tools stay in your own repository |
+| Add a component for the project, or switch one off that it does not use | Loads only the components the project chose. Your own components stay in your own repository |
 
 ## Usage
 
@@ -76,11 +76,7 @@ must be able to switch rules off in a live chat. If SP7 fails, that needs anothe
 is not enough.
 
 ### Add a component for the project, or switch one off that it does not use
-Your own tool is a tool file: one HTML file in your repository, with an entry under `components` in `se.yaml`. Then
-`se tool <name>` runs it in the shell, `/se:<name>` in a session, and the agent has its commands as tools.
-The help entry **tool file** holds a whole one to start from. To take it away, take its entry out.
-
-A component in a folder, as `cad` below, is for a program that lives in the hub: it runs beside SE and answers requests.
+`se help tool file` says how you add a tool of your own.
 ```shell
 se/RUNME setup install cad
 # expect: installs the component cad, built if it needs a build, with one progress line

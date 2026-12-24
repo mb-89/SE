@@ -26,6 +26,11 @@ package msg
 		ask: {args: question: "DSM", actor: "person", proof: "typed command"}
 		answer: link: #Text
 	}
+	examples: "how to add a tool of your own": {
+		from: {story: "story-03.1-change-how-se-behaves", line: "se help tool file"}
+		given: "registry/manifests": #Fixture & {fixture: "item/registry-help-entries.yaml"}
+		ask: {args: question: "tool file", actor: "person", proof: "typed command"}
+	}
 	examples: "gate has no exact entry": {
 		from: {story: "story-03-continue-a-project", line: "se help gate"}
 		given: "registry/manifests": #Fixture & {fixture: "item/registry-help-entries.yaml"}

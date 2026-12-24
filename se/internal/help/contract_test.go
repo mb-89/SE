@@ -67,6 +67,7 @@ var examples = []example{
 			t.Errorf("se help gate: %+v; want no link and gate review first", a)
 		}
 	}},
+	{"how to add a tool of your own", "tool file", "", func(*testing.T, *msg.Answer) {}}, // the fixture has no entry of it
 	{"what do we do next", "what do we do next?", "s-41", func(t *testing.T, a *msg.Answer) {
 		if !strings.Contains(a.Text, "se next") {
 			t.Errorf("what do we do next: %q; want it to name se next", a.Text)

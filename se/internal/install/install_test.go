@@ -310,7 +310,7 @@ func TestAgentFiles(t *testing.T) {
 	x.Programs.(*programs.Fake).TeachProgram("copilot", func([]string, string) sio.Result { return sio.Result{} })
 	run(x, "", "install")
 	for _, dir := range []string{"/h/.claude/skills/se/agents/", "/h/.copilot/agents/"} {
-		for _, f := range []string{"se.md", "se-prose-review.md", "se-retro.md"} {
+		for _, f := range []string{"se.md", "se-dev.md", "se-prose-review.md", "se-retro.md"} {
 			if b, err := x.Files.Read(dir + f); err != nil || !strings.Contains(string(b), "name: "+strings.TrimSuffix(f, ".md")+"\n") {
 				t.Errorf("%s%s after install: %v %q", dir, f, err, b)
 			}
