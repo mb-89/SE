@@ -28,34 +28,30 @@ const Instance = sentinelname.ModuleName
 // Calls are the calls E6 offers (C05): report_finding, resolve_finding, and open_findings {rule}: the open findings
 // of the rule, every open finding for none (the read of se findings --open).
 func Calls() map[string]func(x sio.IO, args json.RawMessage) (any, error) {
+	about := func(do func(x sio.IO, f Finding) (any, error)) func(x sio.IO, args json.RawMessage) (any, error) {
+		return func(x sio.IO, args json.RawMessage) (any, error) {
+			var f Finding
+			if err := json.Unmarshal(args, &f); err != nil {
+				return nil, err
+			}
+			return do(x, f)
+		}
+	}
 	return map[string]func(x sio.IO, args json.RawMessage) (any, error){
-		"E6.report_finding": func(x sio.IO, args json.RawMessage) (any, error) {
-			var f Finding
-			if err := json.Unmarshal(args, &f); err != nil {
-				return nil, err
-			}
-			return nil, ReportFinding(x, f)
-		},
-		"E6.resolve_finding": func(x sio.IO, args json.RawMessage) (any, error) {
-			var f Finding
-			if err := json.Unmarshal(args, &f); err != nil {
-				return nil, err
-			}
-			return nil, Resolve(x, f.Rule, f.Path)
-		},
-		"E6.open_findings": func(x sio.IO, args json.RawMessage) (any, error) {
-			var a struct{ Rule string }
-			if err := json.Unmarshal(args, &a); err != nil {
-				return nil, err
-			}
+		"E6.report_finding":  about(func(x sio.IO, f Finding) (any, error) { return nil, ReportFinding(x, f) }),
+		"E6.resolve_finding": about(func(x sio.IO, f Finding) (any, error) { return nil, Resolve(x, f.Rule, f.Path) }),
+		"E6.open_findings": about(func(x sio.IO, a Finding) (any, error) {
 			o, err := openAt(x, a.Rule)
 			return slices.DeleteFunc(o.Findings, func(f Finding) bool { return a.Rule != "" && f.Rule != a.Rule }), err
-		},
+		}),
 	}
 }
 
 // severities are the severities of a finding (F10), the most severe first.
 func severities() []string { return []string{"critical", "error", "warning", "info"} }
+
+// stops says whether a finding of the severity stops a push.
+func stops(severity string) bool { return severity == "error" || severity == "critical" }
 
 // Finding is one finding (C05). Severity is info, warning, error or critical (F10).
 type Finding = api.Finding
@@ -205,7 +201,7 @@ func Blocking(x sio.IO, changed []string) (Report, error) {
 	in := state.Read(x, Settings(), chat)
 	if r.Result, err = sure(x, func() (Result, error) { return Paths(x, chat, changed) }, func(id string) bool {
 		l, on := level(in, id, "")
-		return on && (l == "error" || l == "critical")
+		return on && stops(l)
 	}); err != nil {
 		return r, err
 	}
@@ -230,7 +226,7 @@ func Blocking(x sio.IO, changed []string) (Report, error) {
 	if head, rows := preparedLines(open); len(rows) > 0 {
 		r.Waits = head + ": " + strings.Join(rows, "; ")
 	}
-	if severity, on := level(state.Read(x, Settings(), chat), lookRule, ""); on {
+	if severity, on := level(in, lookRule, ""); on {
 		for _, l := range open {
 			f := l.finding()
 			if l.Prepared != "" { // it waits for the person, who reads it with the work
@@ -238,25 +234,25 @@ func Blocking(x sio.IO, changed []string) (Report, error) {
 				continue
 			}
 			f.Severity = severity
-			if severity == "error" || severity == "critical" {
+			if stops(severity) {
 				r.Blocking = append(r.Blocking, f)
 			}
 			r.Found = append(r.Found, f)
 		}
 	}
 	for _, f := range r.Found { // the code of a project with no item, when a person made that an error: it is kept for the whole tree
-		if f.Path == codePath && (f.Severity == "error" || f.Severity == "critical") {
+		if f.Path == codePath && stops(f.Severity) {
 			r.Blocking = append(r.Blocking, f)
 		}
 	}
 	stop = slices.DeleteFunc(stop, func(f Finding) bool { return slices.Contains(changed, f.Path) })
 	for _, f := range append(o.Findings, stop...) {
 		mine := slices.Contains(changed, f.Path)
-		if f.Severity != "critical" && f.Severity != "error" {
+		if !stops(f.Severity) {
 			continue
 		}
 		if _, err := x.Files.Read(f.Path); mine && errors.Is(err, sio.ErrNotFound) {
-			if err := keepFindings(x, f.Path, nil, nil); err != nil {
+			if err := keepAll(x, []keptFile{{p: f.Path}}, false); err != nil {
 				return r, err
 			}
 			continue
@@ -499,7 +495,6 @@ func First(x sio.IO, most int) error {
 	return err
 }
 
-// known says whether a writer gave the set v.
 // known says whether the set v is known: a run over the whole tree wrote it. One checked file does not make it known.
 func known(v sio.Value) bool { return v.Provided || !v.Unknown }
 
@@ -597,16 +592,6 @@ func critical(x sio.IO) ([]Finding, error) {
 		}
 	}
 	return out, nil
-}
-
-// keepFindings puts found in the open findings in place of the open findings of path p by the rules ids; ids nil stands
-// for every rule.
-func keepFindings(x sio.IO, p string, ids []string, found []Finding) error {
-	shaped, err := ShapeAll(found)
-	if err != nil {
-		return err
-	}
-	return keepAll(x, []keptFile{{p: p, ids: ids, shaped: shaped}}, false)
 }
 
 // keepAll puts the findings of each entry of ks in place of the entry's earlier ones, with one change per set. whole is

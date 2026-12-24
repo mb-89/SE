@@ -44,22 +44,16 @@ func Check(x sio.IO, args []string) cli.Answer {
 	}
 	var paths, rules []string
 	var changed, all, release, folder bool
+	options := map[string]*bool{"--changed": &changed, "--all": &all, "--release": &release}
 	for _, a := range args {
-		switch a {
-		case "--changed":
-			changed = true
-		case "--all":
-			all = true
-		case "--release":
-			release = true
+		switch option := options[a]; {
+		case option != nil:
+			*option = true
+		case strings.HasPrefix(a, "-"):
+			return cli.Refuse(errid.CliUsage, "unknown option "+a, usage)
+		case levels()[a] != "": // the ID of a rule: only its findings
+			rules = append(rules, a)
 		default:
-			if strings.HasPrefix(a, "-") {
-				return cli.Refuse(errid.CliUsage, "unknown option "+a, usage)
-			}
-			if levels()[a] != "" { // the ID of a rule: only its findings
-				rules = append(rules, a)
-				continue
-			}
 			p, err := x.Files.Rel(x.Path(a))
 			if err != nil {
 				return cli.Refuse(errid.ChecksOutside, err.Error(), "check a file of the repository: "+usage)
@@ -68,7 +62,7 @@ func Check(x sio.IO, args []string) cli.Answer {
 		}
 	}
 	all = all || len(rules) > 0 && !changed && len(paths) == 0
-	if n := len(slices.DeleteFunc([]bool{changed, all, len(paths) > 0}, func(b bool) bool { return !b })); n != 1 {
+	if changed && all || (changed || all) == (len(paths) > 0) { // one of the three ways to name files
 		return cli.Refuse(errid.CliUsage, "name the files to check once", usage)
 	}
 	for _, p := range slices.Clone(paths) {
@@ -79,7 +73,7 @@ func Check(x sio.IO, args []string) cli.Answer {
 		if isDir(x.Files, p) {
 			tree, err := Tree(x.VCS)
 			if err != nil {
-				return cli.Fail(errid.VcGit, "cannot list the files to check ("+gitwords.Line(err)+")", "se check <path>")
+				return unlisted(err, "se check <path>")
 			}
 			folder = true
 			paths = slices.DeleteFunc(paths, func(q string) bool { return q == p })
@@ -109,7 +103,7 @@ func Check(x sio.IO, args []string) cli.Answer {
 		paths, err = Tree(x.VCS)
 	}
 	if err != nil {
-		return cli.Fail(errid.VcGit, "cannot list the files to check ("+gitwords.Line(err)+")", "se check <path>")
+		return unlisted(err, "se check <path>")
 	}
 	chat := x.Harness.Caller(x.Env).Chat
 	if release {
@@ -158,6 +152,11 @@ func Check(x sio.IO, args []string) cli.Answer {
 		}
 	}
 	return res.Tell(a)
+}
+
+// unlisted is the answer when Git does not give the files.
+func unlisted(err error, remedy string) cli.Answer {
+	return cli.Fail(errid.VcGit, "cannot list the files to check ("+gitwords.Line(err)+")", remedy)
 }
 
 // of gives the part of r that the rules made.
@@ -283,16 +282,7 @@ type Result struct {
 func (r *Result) add(more Result) {
 	r.Found, r.Read = append(r.Found, more.Found...), r.Read+more.Read
 	for _, m := range more.Missed {
-		i := slices.IndexFunc(r.Missed, func(o Missed) bool { return o.Input == m.Input })
-		if i < 0 {
-			r.Missed = append(r.Missed, Missed{NotChecked: m.NotChecked, Rules: slices.Clone(m.Rules)})
-			continue
-		}
-		for _, id := range m.Rules {
-			if !slices.Contains(r.Missed[i].Rules, id) {
-				r.Missed[i].Rules = append(r.Missed[i].Rules, id)
-			}
-		}
+		r.Missed = missing(r.Missed, m.NotChecked, m.Rules...)
 	}
 }
 
@@ -374,33 +364,33 @@ func unfolded(x sio.IO, chat string, ps []string, tree, whole bool) (Result, err
 	t := newRun(x)
 	t.whole = whole
 	res, err := t.checkAll(chat, ps, tree)
+	if whole = whole && err == nil && t.se(); whole { // only an SE project keeps findings (C13)
+		err = t.looked(chat, &res)
+	}
 	if err != nil {
 		return Result{}, errors.Join(err, t.flush(false))
-	}
-	if whole = whole && t.se(); whole { // only an SE project keeps findings (C13)
-		fs, err := t.looked(chat, &res)
-		if err != nil {
-			return Result{}, errors.Join(err, t.flush(false))
-		}
-		code, err := res.folded()
-		if err != nil {
-			return Result{}, errors.Join(err, t.flush(false))
-		}
-		t.kept = append(append(t.kept, fs...), code, res.left())
 	}
 	return res, t.flush(whole)
 }
 
-// looked adds the open looks and the findings of the rules of the graph to those of a check of the whole tree, and gives
-// what to keep of them: those of each file, and none of a file that had one.
-func (t *checkRun) looked(chat string, res *Result) ([]keptFile, error) {
+// looked adds the open looks and the findings of the rules of the graph to those of a check of the whole tree, and notes for the flush
+// what is of the tree and not of one file: these, the finding of all code, and the rules that were left out.
+func (t *checkRun) looked(chat string, res *Result) error {
 	rules := append(graphIDs(), lookRule)
 	now, err := t.onTrace(chat, rules)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	res.Found = append(res.Found, now...)
-	return keptGraph(t.x, rules, now)
+	fs, err := keptGraph(t.x, rules, now)
+	if err != nil {
+		return err
+	}
+	code, err := res.folded()
+	if err == nil {
+		t.kept = append(append(t.kept, fs...), code, res.left())
+	}
+	return err
 }
 
 // onTrace gives the open looks and the findings of the rules of the graph, at the levels in force in the chat.
@@ -507,37 +497,28 @@ func After(x sio.IO, ev sio.Event, said *Said, more func(x sio.IO, chat, p strin
 	if more != nil && err == nil {
 		var fs []Finding
 		fs, line = more(x, ev.Chat, p)
-		fs, line, err = others(x, ev.Chat, fs, line)
+		err = apply(x, ev.Chat, fs)
+		fs, line = short(fs, line)
 		found = append(found, fs...)
 	}
 	if err != nil {
 		return cli.Result("").Warn("cannot check "+p+" ("+err.Error()+")", "se check "+p)
 	}
 	fresh, open := said.sift(ev.Chat, p, found)
-	var out []string
+	told := ""
 	if len(fresh) > 0 {
-		out = append(out, summary(fresh))
+		told = summary(fresh)
 	}
-	if open != "" {
-		out = append(out, open)
-	}
-	if line != "" {
-		out = append(out, line)
-	}
-	return cli.Result(strings.Join(out, "\n"))
+	return cli.Result(strings.Join(slices.DeleteFunc([]string{told, open, line}, func(s string) bool { return s == "" }), "\n"))
 }
 
-// others keeps the findings fs of another element, and gives those that the answer names, with the line that counts the rest.
-func others(x sio.IO, chat string, fs []Finding, line string) ([]Finding, string, error) {
-	if len(fs) > maxMore {
-		line = more(fs, line)
+// short gives those of the findings fs that an answer names, and the line that counts the others, before line.
+func short(fs []Finding, line string) ([]Finding, string) {
+	n := len(fs) - maxMore
+	if n <= 0 {
+		return fs, line
 	}
-	return fs[:min(len(fs), maxMore)], line, apply(x, chat, fs)
-}
-
-// more gives the line that counts the findings fs beyond those that an answer names, before line.
-func more(fs []Finding, line string) string {
-	return strings.TrimSuffix(fmt.Sprintf("and %d more of %s; remedy: %s\n%s", len(fs)-maxMore, fs[0].Rule, fs[maxMore].Remedy, line), "\n")
+	return fs[:maxMore], strings.TrimSuffix(fmt.Sprintf("and %d more of %s; remedy: %s\n%s", n, fs[0].Rule, fs[maxMore].Remedy, line), "\n")
 }
 
 // Late keeps the findings fs of a check that ended after the answer to the change of the file p (After), and gives the text for the agent,
@@ -555,9 +536,7 @@ func Late(x sio.IO, chat, p string, fs []Finding, line string) (tell func() stri
 				line = ""
 			}
 		}
-		if n := len(now) - maxMore; n > 0 {
-			line, now = more(now, line), now[:maxMore]
-		}
+		now, line = short(now, line)
 		if kept != nil {
 			line = strings.TrimSuffix("warning: the findings are not kept ("+kept.Error()+"); remedy: se check "+p+"\n"+line, "\n")
 		}

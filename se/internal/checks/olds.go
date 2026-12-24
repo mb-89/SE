@@ -22,7 +22,7 @@ import (
 // no such thing, or its level in force stops no push. A place that moved to another file is old while the changed files hold no
 // more of its kind than they did.
 func (t *checkRun) old(r rule, severity, p string, b []byte, found []Finding) []bool {
-	if r.places == nil || len(found) == 0 || severity != "error" && severity != "critical" {
+	if r.places == nil || len(found) == 0 || !stops(severity) {
 		return nil
 	}
 	t.rests.git = true

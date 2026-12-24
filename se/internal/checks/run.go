@@ -1,7 +1,6 @@
 package checks
 
 import (
-	"bytes"
 	"cmp"
 	"errors"
 	"path"
@@ -182,13 +181,21 @@ func (t *checkRun) miss(rule string, err error) {
 
 // leave notes that rule did not check, for the missing input n.
 func (t *checkRun) leave(rule string, n sio.NotChecked) {
-	i := slices.IndexFunc(t.missed, func(m Missed) bool { return m.Input == n.Input })
+	t.missed = missing(t.missed, n, rule)
+}
+
+// missing gives all with the rules that did not check for the missing input n: one entry for each input, and each rule once in it.
+func missing(all []Missed, n sio.NotChecked, rules ...string) []Missed {
+	i := slices.IndexFunc(all, func(m Missed) bool { return m.Input == n.Input })
 	if i < 0 {
-		i, t.missed = len(t.missed), append(t.missed, Missed{NotChecked: n})
+		i, all = len(all), append(all, Missed{NotChecked: n})
 	}
-	if !slices.Contains(t.missed[i].Rules, rule) {
-		t.missed[i].Rules = append(t.missed[i].Rules, rule)
+	for _, id := range rules {
+		if !slices.Contains(all[i].Rules, id) {
+			all[i].Rules = append(all[i].Rules, id)
+		}
 	}
+	return all
 }
 
 // read gives the bytes of p: from the run when it read them, else from the files port.
@@ -410,9 +417,6 @@ func (t *checkRun) serves() map[string]bool {
 
 // servedBy gives the contract uses that the code b names in `serves:` lines.
 func servedBy(b []byte) []string {
-	if low := bytes.ToLower(b); !bytes.Contains(low, []byte("serves:")) && !bytes.Contains(low, []byte("traces:")) { // the search of a line costs more
-		return nil
-	}
 	var out []string
 	for _, l := range comments(b, "serves", "traces") {
 		out = append(out, ids(l)...)

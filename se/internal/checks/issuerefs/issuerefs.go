@@ -6,7 +6,7 @@ package issuerefs
 import (
 	"fmt"
 	"regexp"
-	"sort"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -41,8 +41,9 @@ var (
 	mdLink = regexp.MustCompile(`!?\[([^\]]*)\]\(\s*<?[^)\s>]*>?(?:\s+"[^"]*")?\s*\)`)
 	// fence opens or closes a fenced code block.
 	fence = regexp.MustCompile("^\\s{0,3}(```+|~~~+)")
-	// marker is what opens a block line and is no text: a heading, a quote, a list marker, a task box.
-	marker = regexp.MustCompile(`^\s*(?:>\s*)*(?:#{1,6}\s+|(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?)?`)
+	// marker is what opens a block line and is no text: a heading, a quote, a list marker, a task box. A heading is one to six # and a
+	// space: a wrapped line that begins with a reference such as "#116561" is none.
+	marker = regexp.MustCompile(`^\s*(?:>\s*)*(?:#{1,6}(?:\s+|$)|(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?)?`)
 	// deferral is a phrase that sends the reader away, then the reference (placeholder \x00) (R2).
 	deferral = regexp.MustCompile(`(?i)\b(?:see(?:\s+also)?|cf\.?|per|as\s+in|as\s+discussed\s+in|details\s+in|described\s+in|from|tracked\s+in)[\s:]*[(\[]?\x00`)
 	// abbrev ends in a full stop and does not end a sentence.
@@ -78,19 +79,23 @@ func Check(p string, data []byte) []msg.Finding {
 		seen[f.ID] = true
 		out = append(out, f)
 	}
-	sort.SliceStable(out, func(i, j int) bool { return out[i].Line < out[j].Line })
+	slices.SortStableFunc(out, func(a, b msg.Finding) int { return a.Line - b.Line })
 	return out
 }
 
 // judge says which rule a unit breaks, "" for none, and why. loc are the places of its references.
 func judge(u unit, loc [][]int) (rule, cause string) {
 	first := u.text[loc[0][0]:loc[0][1]]
-	masked, bare := mask(u.text, loc)
+	masked, at := "", 0 // the text with each reference as \x00
+	for _, l := range loc {
+		masked, at = masked+u.text[at:l[0]]+"\x00", l[1]
+	}
+	masked += u.text[at:]
 	sentence := strings.TrimSpace(u.text)
 	if deferral.MatchString(masked) {
 		return Defers, fmt.Sprintf("the sentence %q sends the reader to %s", clip(sentence), first)
 	}
-	if words(bare) < minWords {
+	if words(strings.ReplaceAll(masked, "\x00", "")) < minWords {
 		return Bare, fmt.Sprintf("the sentence %q says nothing without %s", clip(sentence), first)
 	}
 	return "", ""
@@ -106,7 +111,7 @@ func find(s string) [][]int {
 			loc = append(loc, m[4:6])
 		}
 	}
-	sort.Slice(loc, func(i, j int) bool { return loc[i][0] < loc[j][0] })
+	slices.SortFunc(loc, func(a, b []int) int { return a[0] - b[0] })
 	var out [][]int
 	for _, l := range loc {
 		if len(out) == 0 || l[0] >= out[len(out)-1][1] { // a reference inside an earlier one is dropped
@@ -114,22 +119,6 @@ func find(s string) [][]int {
 		}
 	}
 	return out
-}
-
-// mask gives the text with each reference as \x00 (to find a deferral), and with each reference cut out (to count
-// the words that are left).
-func mask(s string, loc [][]int) (masked, bare string) {
-	var m, b strings.Builder
-	at := 0
-	for _, l := range loc {
-		m.WriteString(s[at:l[0]])
-		b.WriteString(s[at:l[0]])
-		m.WriteByte(0)
-		at = l[1]
-	}
-	m.WriteString(s[at:])
-	b.WriteString(s[at:])
-	return m.String(), b.String()
 }
 
 // words counts the words of s: runs with a letter or a digit.
@@ -215,22 +204,16 @@ func units(doc string) []unit {
 			out = append(out, cells(t, n)...)
 		default:
 			body := marker.ReplaceAllString(l, "")
-			if body != l || isBlockStart(l) {
+			if body != l {
 				flush()
 			}
-			block = append(block, unit{text: strings.TrimSpace(body), lines: fill(len(strings.TrimSpace(body)), n)})
+			body = strings.TrimSpace(body)
+			block = append(block, unit{text: body, lines: fill(len(body), n)})
 		}
 	}
 	flush()
 	return out
 }
-
-// heading is a heading line: one to six # and a space. A wrapped line that begins with a reference such as
-// "#116561" is no heading.
-var heading = regexp.MustCompile(`^\s*#{1,6}(?:\s|$)`)
-
-// isBlockStart tells whether a line begins its own block: a heading.
-func isBlockStart(l string) bool { return heading.MatchString(l) }
 
 // strip takes code spans out of a line (they are quoted, not prose; a span counts as one word) and turns links
 // into their text.
@@ -239,13 +222,7 @@ func strip(l string) string {
 	return mdLink.ReplaceAllString(l, "$1")
 }
 
-func fill(n, line int) []int {
-	out := make([]int, n)
-	for i := range out {
-		out[i] = line
-	}
-	return out
-}
+func fill(n, line int) []int { return slices.Repeat([]int{line}, n) }
 
 // cells gives the cells of a table row at line n; the separator row gives none.
 func cells(t string, n int) []unit {
@@ -282,14 +259,12 @@ func sentences(u unit) []unit {
 		c := u.text[i]
 		if (c == '.' || c == '!' || c == '?') && (i+1 == len(u.text) || u.text[i+1] == ' ') &&
 			!abbrev.MatchString(u.text[from:i+1]) {
-			out = append(out, slice(u, from, i+1))
+			out = append(out, unit{u.text[from : i+1], u.lines[from : i+1]})
 			from = i + 1
 		}
 	}
 	if from < len(u.text) {
-		out = append(out, slice(u, from, len(u.text)))
+		out = append(out, unit{u.text[from:], u.lines[from:]})
 	}
 	return out
 }
-
-func slice(u unit, a, b int) unit { return unit{text: u.text[a:b], lines: u.lines[a:b]} }

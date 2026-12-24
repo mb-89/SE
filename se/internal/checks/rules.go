@@ -298,7 +298,7 @@ func traceIDs(to []string) []string {
 // messages use is serves; traces counts as well.
 func comments(b []byte, keys ...string) []string {
 	low := bytes.ToLower(b) // most files name none, and the pattern below is slow
-	if !slices.ContainsFunc(keys, func(k string) bool { return bytes.Contains(low, []byte(k)) }) {
+	if !slices.ContainsFunc(keys, func(k string) bool { return bytes.Contains(low, []byte(k+":")) }) {
 		return nil
 	}
 	var out []string

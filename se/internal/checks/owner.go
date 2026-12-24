@@ -440,31 +440,19 @@ func (o *Owner) pull() error {
 		return err
 	}
 	files.Learn(o.x.Files, ch.Files)
-	var tree map[string]bool // the files of the tree, asked at the first need
-	inTree := func() (map[string]bool, error) {
-		if tree != nil {
-			return tree, nil
-		}
+	inTree := sync.OnceValues(func() (map[string]bool, error) { // the files of the tree, asked at the first need
 		ps, err := Tree(o.x.VCS)
-		if err != nil {
-			return nil, err
-		}
-		tree = make(map[string]bool, len(ps))
-		for _, p := range ps {
-			tree[p] = true
-		}
-		return tree, nil
-	}
+		return setOfAll(ps), err
+	})
 	for _, p := range ch.Paths {
 		o.merges.Heard(p)
 		delete(o.early, p)
 	}
-	if ch.All || ch.New {
-		o.early = nil
-	}
 	if ch.All || ch.New { // it names no file that Git ignores, as the record of a push
+		o.early = nil
 		o.merges.Heard(state.UnderWayPath)
-		if _, err := inTree(); err != nil {
+		tree, err := inTree()
+		if err != nil {
 			return err
 		}
 		ch.Paths = slices.Concat(slices.Collect(maps.Keys(tree)), slices.Collect(maps.Keys(o.files)), slices.Collect(maps.Keys(o.inputs)))
@@ -473,7 +461,8 @@ func (o *Owner) pull() error {
 	for _, p := range ch.Paths {
 		if was, in := o.inputs[p]; !anew && restsOn(p) && o.sum(p) != was {
 			if anew = in; !in { // a new file, which Git can ignore
-				if _, err := inTree(); err != nil {
+				tree, err := inTree()
+				if err != nil {
 					return err
 				}
 				anew = tree[p]
@@ -481,14 +470,14 @@ func (o *Owner) pull() error {
 		}
 	}
 	if anew {
-		if _, err := inTree(); err != nil {
-			return err
+		tree, err := inTree()
+		if err == nil {
+			err = o.again(tree)
 		}
-		if err := o.again(tree); err != nil {
-			return err
+		if err == nil {
+			o.mark = ch.Mark
 		}
-		o.mark = ch.Mark
-		return nil
+		return err
 	}
 	for _, p := range ch.Paths {
 		if p == SuitesPath {
@@ -499,7 +488,8 @@ func (o *Owner) pull() error {
 			if !o.reads(p) || o.outside[p] || !exists(o.x.Files, p) {
 				continue
 			}
-			if _, err := inTree(); err != nil {
+			tree, err := inTree()
+			if err != nil {
 				return err
 			}
 			if !tree[p] {
@@ -527,7 +517,8 @@ func (o *Owner) pull() error {
 		kinds[items.Letters(id)] = true
 	}
 	o.dueWhere(func(f followed) bool {
-		return twice[f.rests.twice] || slices.ContainsFunc(f.rests.kinds, func(k string) bool { return kinds[k] }) || slices.ContainsFunc(f.rests.ids, func(id string) bool { return ids[id] })
+		return twice[f.rests.twice] || slices.ContainsFunc(f.rests.kinds, func(k string) bool { return kinds[k] }) ||
+			slices.ContainsFunc(f.rests.ids, func(id string) bool { return ids[id] })
 	})
 	if head := o.history(); head != o.head {
 		o.head = head

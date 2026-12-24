@@ -1,6 +1,7 @@
 package checks
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strings"
@@ -9,7 +10,6 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/io/vcs/gitwords"
 )
 
 // ruleCost is what one rule cost in one check of the whole tree, and what it found.
@@ -57,7 +57,7 @@ func proseGroup() string { return strings.Join(proseRules(), " ") }
 func Costs(x sio.IO) cli.Answer {
 	ps, err := Tree(x.VCS)
 	if err != nil {
-		return cli.Fail(errid.VcGit, "cannot list the files to check ("+gitwords.Line(err)+")", "se check --cost")
+		return unlisted(err, "se check --cost")
 	}
 	t := newRun(x)
 	t.costs = &costs{clock: x.Clock, of: map[string]*ruleCost{}}
@@ -71,7 +71,7 @@ func Costs(x sio.IO) cli.Answer {
 	}
 	t.costs.timed(looksAgain, func() []Finding {
 		var res Result
-		_, err = t.looked(chat, &res)
+		err = t.looked(chat, &res)
 		return res.Found
 	})
 	if err != nil {
@@ -86,12 +86,7 @@ func (c *costs) table(files int, all time.Duration) string {
 	for _, r := range c.of {
 		rs = append(rs, r)
 	}
-	slices.SortFunc(rs, func(a, b *ruleCost) int {
-		if a.took != b.took {
-			return int(b.took - a.took)
-		}
-		return strings.Compare(a.rule, b.rule)
-	})
+	slices.SortFunc(rs, func(a, b *ruleCost) int { return cmp.Or(cmp.Compare(b.took, a.took), strings.Compare(a.rule, b.rule)) })
 	names := map[string]string{}
 	for _, e := range errid.Rules() {
 		names[e.ID.String()] = e.Name

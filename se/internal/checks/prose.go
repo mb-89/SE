@@ -1,6 +1,7 @@
 package checks
 
 import (
+	"cmp"
 	"fmt"
 	"regexp"
 	"slices"
@@ -143,12 +144,7 @@ func Prose(b []byte) []Finding {
 	}
 	found = append(found, answerFirst(b, lines, ok)...)
 	found = append(found, sentences(lines, ok)...)
-	slices.SortStableFunc(found, func(a, b at) int {
-		if a.Line != b.Line {
-			return a.Line - b.Line
-		}
-		return a.col - b.col
-	})
+	slices.SortStableFunc(found, func(a, b at) int { return cmp.Or(a.Line-b.Line, a.col-b.col) })
 	var out []Finding
 	for _, f := range found {
 		out = append(out, f.Finding)
