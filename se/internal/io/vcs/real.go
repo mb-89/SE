@@ -301,32 +301,38 @@ func (r *Real) pathspec(paths []string) []string {
 // what else is staged stays staged and uncommitted.
 func (r *Real) Commit(message string, trailers sio.Trailers, paths []string) (string, error) {
 	spec := r.pathspec(paths)
-	st := ""
-	if spec != nil {
-		var err error
-		if st, err = r.git("", append([]string{"status", "--porcelain"}, spec...)...); err != nil {
-			return "", err
-		}
+	if spec == nil {
+		return "", errNothing
 	}
-	if strings.TrimSpace(st) == "" {
-		return "", errors.New("nothing to commit, working tree clean")
-	}
-	there, err := r.git("", append([]string{"ls-files", "-z", "--cached", "--others", "--exclude-standard"}, spec...)...)
+	out, err := r.git("", append([]string{"status", "--porcelain", "--no-renames", "-z"}, spec...)...)
 	if err != nil {
 		return "", err
 	}
-	fs := names(there)
-	// a deletion that is staged leaves nothing to add, and git add refuses a path that is nowhere
+	st := names(out) // "<state in the index><state of the file> <path>"; a new folder is one path with "/" at its end
+	if len(st) == 0 {
+		return "", errNothing
+	}
+	// what is staged whole needs no git add, which refuses a path that is nowhere
 	add := r.pathspec(slices.DeleteFunc(slices.Clone(paths), func(p string) bool {
-		p = path.Clean(p)
-		return p != "." && !slices.ContainsFunc(fs, func(f string) bool { return f == p || strings.HasPrefix(f, p+"/") })
+		p = path.Clean(p) + "/"
+		return p != "./" && !slices.ContainsFunc(st, func(l string) bool {
+			at := strings.TrimSuffix(l[3:], "/") + "/"
+			return l[1] != ' ' && (strings.HasPrefix(at, p) || strings.HasPrefix(p, at))
+		})
 	}))
 	if add != nil { // git add -A with no path takes the whole tree
-		if _, err := r.git("", append([]string{"add", "-A"}, add...)...); err != nil {
+		if err := r.run("", append([]string{"add", "-A"}, add...)...); err != nil {
 			return "", err
 		}
 	}
-	if _, err := r.git(Message(message, trailers), append([]string{"commit", "-q", "-F", "-"}, spec...)...); err != nil {
+	return r.committed(message, trailers, spec...)
+}
+
+var errNothing = errors.New("nothing to commit, working tree clean")
+
+// committed makes a commit with the message, of what args name, and gives its ID.
+func (r *Real) committed(message string, trailers sio.Trailers, args ...string) (string, error) {
+	if err := r.run(Message(message, trailers), append([]string{"commit", "-q", "-F", "-"}, args...)...); err != nil {
 		return "", err
 	}
 	return r.id("HEAD")
@@ -334,10 +340,7 @@ func (r *Real) Commit(message string, trailers sio.Trailers, paths []string) (st
 
 // CommitEmpty commits nothing but the message ("git commit --allow-empty --only" with no paths).
 func (r *Real) CommitEmpty(message string, trailers sio.Trailers) (string, error) {
-	if _, err := r.git(Message(message, trailers), "commit", "-q", "--allow-empty", "--only", "-F", "-"); err != nil {
-		return "", err
-	}
-	return r.id("HEAD")
+	return r.committed(message, trailers, "--allow-empty", "--only")
 }
 
 // format is the log format of a commit: id, date, author, message and trailers, each closed by \x1f.
@@ -357,9 +360,7 @@ func (r *Real) Log(ref string) ([]sio.Commit, error) { return r.LogSince(ref, ti
 
 // LogSince gives the commits of ref made at since or later (git log --since).
 func (r *Real) LogSince(ref string, since time.Time) ([]sio.Commit, error) {
-	if ref == "" {
-		ref = "HEAD"
-	}
+	ref = cmp.Or(ref, "HEAD")
 	args := []string{"log", "--format=%x1e" + format, "--raw", "--no-abbrev", "--no-renames", "-z"}
 	if !since.IsZero() {
 		args = append(args, "--since="+since.UTC().Format(time.RFC3339))
@@ -499,8 +500,8 @@ func (r *Real) bases(ids ...string) ([]string, error) {
 // range builds on, each with the mark "-", and a commit with no parent is where a history begins.
 func (r *Real) Trailed(ref, key string) (cs []sio.Commit, from []string, err error) {
 	args := []string{"log", "--boundary", "--format=%m%H%x1f%P%x1f%aI%x1f%(trailers:only,unfold)%x1e"}
-	if out, ok := r.within(ref, args); ok {
-		if cs, from, err = trailed(out, ref, key); err == nil && len(cs) < 2 && len(from) < 2 { // their order is git's
+	if ls := r.within(ref, args); ls != nil {
+		if cs, from, err = trailed(ls, ref, key); err == nil && len(cs) < 2 && len(from) < 2 { // their order is git's
 			return cs, from, nil
 		}
 	}
@@ -508,81 +509,85 @@ func (r *Real) Trailed(ref, key string) (cs []sio.Commit, from []string, err err
 	if err != nil {
 		return nil, nil, err
 	}
-	return trailed(out, ref, key)
+	return trailed(linksOf(out), ref, key)
 }
 
-// within gives the answer of git for the range ref, "<a>..<b>", from its answer for the whole history of b, when that is
-// known and holds a. The commits of the range are in the order of that answer, and the ones that it builds on come last.
-func (r *Real) within(ref string, args []string) (string, bool) {
-	ids, err := r.fixed(ref)
-	a, b, isRange := strings.Cut(ids, "..")
-	if err != nil || !isRange || a == b {
-		return "", false
-	}
-	cut, err := r.seen()
-	if err != nil {
-		return "", false
-	}
-	all, ok := r.facts().answered(asking(args, b, cut, []string{"--"}))
-	if !ok {
-		return "", false
-	}
-	parts, line, parents := strings.Split(all, "\x1e"), map[string]string{}, map[string][]string{}
-	for _, part := range parts {
+// link is a commit as Trailed reads it. outside: the range builds on it.
+type link struct {
+	id, date, trailers string
+	parents            []string
+	outside            bool
+}
+
+func linksOf(out string) (ls []link) {
+	for _, part := range strings.Split(out, "\x1e") {
 		if f := strings.Split(strings.TrimSpace(part), "\x1f"); len(f) >= 4 {
-			line[f[0][1:]], parents[f[0][1:]] = part, strings.Fields(f[1])
+			ls = append(ls, link{f[0][1:], f[2], f[3], strings.Fields(f[1]), f[0][0] == '-'})
 		}
 	}
-	if line[a] == "" {
-		return "", false
+	return ls
+}
+
+// within gives the commits of the range ref, "<a>..<b>", from the answer of git for the whole history of b, when that is
+// known and holds a; else nil. They are in the order of that answer, and the ones that the range builds on come last.
+func (r *Real) within(ref string, args []string) (in []link) {
+	ids, err := r.fixed(ref)
+	a, b, isRange := strings.Cut(ids, "..")
+	cut, cerr := r.seen()
+	if err != nil || cerr != nil || !isRange || a == b {
+		return nil
+	}
+	all, _ := r.facts().answered(asking(args, b, cut, []string{"--"}))
+	ls, at := linksOf(all), map[string]link{}
+	for _, l := range ls {
+		at[l.id] = l
+	}
+	if at[a].id == "" {
+		return nil
 	}
 	behind := map[string]bool{} // a, and what it builds on
 	for next := []string{a}; len(next) > 0; {
 		id := next[len(next)-1]
 		if next = next[:len(next)-1]; !behind[id] {
-			behind[id], next = true, append(next, parents[id]...)
+			behind[id], next = true, append(next, at[id].parents...)
 		}
 	}
-	var out, edge []string
-	for _, part := range parts {
-		id, _, _ := strings.Cut(strings.TrimSpace(part), "\x1f")
-		if id == "" || behind[id[1:]] {
+	var edge []string
+	for _, l := range ls {
+		if behind[l.id] {
 			continue
 		}
-		out = append(out, part)
-		for _, p := range parents[id[1:]] {
+		in = append(in, l)
+		for _, p := range l.parents {
 			if behind[p] && !slices.Contains(edge, p) {
 				edge = append(edge, p)
-				if line[p] == "" { // a shallow clone names it, and does not have it
-					return "", false
-				}
 			}
 		}
 	}
 	for _, p := range edge {
-		out = append(out, "-"+strings.TrimSpace(line[p])[1:])
+		l := at[p]
+		if l.id == "" { // a shallow clone names it, and does not have it
+			return nil
+		}
+		l.outside = true
+		in = append(in, l)
 	}
-	return strings.Join(out, "\x1e"), true
+	return in
 }
 
-// trailed reads the answer out of git for Trailed.
-func trailed(out, ref, key string) (cs []sio.Commit, from []string, err error) {
+// trailed gives the answer of Trailed for the commits ls of ref.
+func trailed(ls []link, ref, key string) (cs []sio.Commit, from []string, err error) {
 	oldest := ""
-	for _, part := range strings.Split(out, "\x1e") {
-		f := strings.Split(strings.TrimSpace(part), "\x1f")
-		if len(f) < 4 {
+	for _, l := range ls {
+		if l.outside || len(l.parents) == 0 { // the range goes on from it, or a history begins in it
+			from = append(from, l.id)
+		}
+		if l.outside {
 			continue
 		}
-		id, outside := f[0][1:], f[0][0] == '-'
-		if outside || f[1] == "" { // the range goes on from it, or a history begins in it
-			from = append(from, id)
-		}
-		if outside {
-			continue
-		}
-		oldest = id
-		if c := (sio.Commit{ID: id, Trailers: trailers(f[3])}); c.Trailers.Get(key) != "" {
-			if c.Date, err = time.Parse(time.RFC3339, f[2]); err != nil {
+		oldest = l.id
+		if c := (sio.Commit{ID: l.id, Trailers: trailers(l.trailers)}); c.Trailers.Get(key) != "" {
+			if c.Date, err = time.Parse(time.RFC3339, l.date); err != nil {
 				return nil, nil, err
 			}
 			cs = append(cs, c)
@@ -625,9 +630,7 @@ func (r *Real) Head(ref string) (sio.Commit, error) {
 
 // Tip: see sio.VersionControl.
 func (r *Real) Tip(ref string) (string, error) {
-	if ref == "" {
-		ref = "HEAD"
-	}
+	ref = cmp.Or(ref, "HEAD")
 	id, err := r.id(ref)
 	if errors.Is(err, errMissing) || errors.Is(err, gitwords.ErrNoRepo) {
 		return "", fmt.Errorf("%s: %w", ref, sio.ErrNotFound)

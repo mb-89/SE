@@ -340,7 +340,7 @@ func (f *Fake) commit(message string, tree map[string][]byte, allowEmpty bool) (
 	parent := f.tip()
 	changed := diff(f.treeOf(parent), tree)
 	if len(changed) == 0 && !allowEmpty {
-		return "", fmt.Errorf("nothing to commit, working tree clean")
+		return "", errNothing
 	}
 	var parents []string
 	if parent != "" {
