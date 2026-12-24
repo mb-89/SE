@@ -11,17 +11,18 @@ The numbers are those of the first version of `features.md`. The commits are "Ba
 | Number | Feature | Commit | What the owner sees again | To take it out again |
 |---|---|---|---|---|
 | 1 | Table of old refusals | 34dccee5e | Nothing | Revert |
-| 2 | Scripts and records of the old plan | 9b9c35e01 | A push that changes the old plan checks it, in 4 seconds | Revert; three texts need a hand |
-| 3 | Moving a project to a newer SE | 7029b79d6 | `se new` brings an old project along. Its settings change only in your own terminal or by `/se:cfg renew` | Revert; one file needs a hand |
-| 5 | Principles measured by a command | c34ddc264 | The overhaul has its chapter on the principles | Revert |
-| 6 | Notes in an artifact | df5d73d03 | Nothing yet: no program uses it before #2662 | Revert |
-| 7 | Risks by a command | a3514b1c6 | `se raid` writes the files in `raid/` | Revert; its own file goes by hand |
-| 8 | Late ideas by a command | 54c5df269 | `se change` keeps a late idea as a change request in Git | Revert; seven lists need a hand, and its own file goes by hand |
-| 10 | Named values | 944234586 | A value in several documents is changed in one place | Revert; one generated page goes by hand |
-| 11 | Benchmark of SE | 888f61a64 | Story 9 names the benchmark again. No command starts it before #2632 | Revert; one list needs a hand, and three pages go by hand |
-| 12, in part | Smaller review of a late change | 57b897d6a | A late change in a chapter gets a small review, not a whole one. It gets none where it touches no requirement, interface, budget or decision: then the checks run, and your bless stands. So a changed sentence of plain text, such as "must stop" into "must not stop", comes to you without a review (F37.e) | 8 needs it: take 8 out first. Two files need a hand |
+| 2 | Scripts and records of the old plan | 9b9c35e01 | A push that changes the old plan checks it, in 4 seconds | Revert, and 3 files by hand |
+| 3 | Moving a project to a newer SE | 7029b79d6 | `se new` brings an old project along. Its settings change only in your own terminal or by `/se:cfg renew` | Revert, and 13 files by hand |
+| 5 | Principles measured by a command | c34ddc264 | The overhaul has its chapter on the principles | Revert, and 4 files by hand |
+| 6 | Notes in an artifact | df5d73d03 | Nothing yet: no program uses it before #2662 | Revert, and 13 files by hand |
+| 7 | Risks by a command | a3514b1c6 | `se raid` writes the files in `raid/` | Revert, and 8 files by hand |
+| 8 | Late ideas by a command | 54c5df269 | `se change` keeps a late idea as a change request in Git | Revert, and 11 files by hand |
+| 10 | Named values | 944234586 | A value in several documents is changed in one place | Revert, and 18 files by hand |
+| 11 | Benchmark of SE | 888f61a64 | Story 9 names the benchmark again. No command starts it before #2632 | Revert, and 12 files by hand |
+| 12, in part | Smaller review of a late change | 57b897d6a | A late change in a chapter gets a small review, not a whole one. It gets none where it touches no requirement, interface, budget or decision: then the checks run, and your bless stands. So a changed sentence of plain text, such as "must stop" into "must not stop", comes to you without a review (F37.e) | Take 8 out first. Revert, and 7 files by hand |
 
-Each revert was tried alone on this branch; Git names the files that need a hand. 7 and 8 share one function,
+Each revert was tried alone on this branch. The trial branch moved many folders since the features went, so most need a hand, and Git names those files.
+The small review (12) is needed by 8. 7 and 8 share one function,
 in the commit dbe453ae0; it stays while one of them does. After a revert, renew the generated files: run the test that is red with
 `se test --update <test>`.
 
