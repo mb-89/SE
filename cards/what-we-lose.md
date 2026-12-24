@@ -78,7 +78,7 @@ The branch `provisional/overhaul-2` has a script with the same aim, `prelim/over
 - The script named one thing that SE did not: the lines of a story or use case that lose their last test. SE names them now, and items with fewer tests.
 - The script says nothing of the web server and of numbers 3, 5, 6 and 7, for it reads only the lines "serves:" and "traces:". SE also reads the plan, the
   manifests of the modules and who asks for what.
-- The script counts the page of a design as a support. So it calls nothing the last support of F55 or F63. SE counts programs and tests.
+- The script counts the words of the plan and of a design page as a support. So for it F55 and F63 still have one. SE counts programs and tests.
 
 So the script adds nothing, and can go when its branch joins. It was left alone here.
 

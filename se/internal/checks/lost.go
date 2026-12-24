@@ -394,6 +394,9 @@ func LostByDeletion(x sio.IO, from, to string) ([]Finding, error) {
 	if err != nil || len(changed) == 0 {
 		return nil, err
 	}
+	if gone, err := t.took(from, to, changed); err != nil || !gone {
+		return nil, err
+	}
 	since := changed // the files that are another one now
 	if to != "" {
 		if since, err = x.VCS.Changed(to); err != nil {
@@ -407,9 +410,6 @@ func LostByDeletion(x sio.IO, from, to string) ([]Finding, error) {
 	now, err := t.asAt(to, since)
 	if err != nil {
 		return nil, err
-	}
-	if !took(was, now, changed) {
-		return nil, cmp.Or(was.t.broken, now.t.broken)
 	}
 	if err := cmp.Or(was.load(), now.load()); err != nil {
 		return nil, err
@@ -450,20 +450,29 @@ func LostByDeletion(x sio.IO, from, to string) ([]Finding, error) {
 	return out, nil
 }
 
-// took says whether the change took a file away, or a line that defines something: with neither, nothing is lost.
-func took(was, now *side, changed []string) bool {
+// took says whether the change took a file away, or a line that defines something: with neither, nothing is lost. It reads the changed files
+// alone, for nearly each push ends here.
+func (t *checkRun) took(from, to string, changed []string) (bool, error) {
+	at := func(rev string) *side {
+		x := t.x
+		if x.Hub = nil; rev != "" {
+			x.Files = before{Files: x.Files, git: x.VCS, rev: rev, changed: changed}
+		}
+		return &side{t: newRun(x)}
+	}
+	was, now := at(from), at(to)
 	for _, p := range changed {
-		if !slices.Contains(was.names, p) {
+		a, ok := was.text(p)
+		if !ok || items.Planted(p) {
 			continue
 		}
-		if !slices.Contains(now.names, p) {
-			return true
+		b, ok := now.text(p)
+		if !ok {
+			return true, nil
 		}
 		if !hasNodes(p) && path.Base(p) != manifestName {
 			continue
 		}
-		a, _ := was.text(p)
-		b, _ := now.text(p)
 		left := map[string]bool{}
 		for l := range strings.Lines(string(b)) {
 			left[strings.TrimSpace(l)] = true
@@ -472,12 +481,12 @@ func took(was, now *side, changed []string) bool {
 			if l = strings.TrimSpace(l); l == "" || left[l] {
 				continue
 			}
-			if n, _ := thingAt(p, l); n != "" || strings.Contains(l, "serves") || path.Base(p) == manifestName {
-				return true
+			if n, _ := thingAt(p, l); n != "" || strings.Contains(l, "serves") || path.Base(p) == manifestName || publicAt.MatchString(l+"\n") {
+				return true, nil
 			}
 		}
 	}
-	return false
+	return false, cmp.Or(was.t.broken, now.t.broken)
 }
 
 // goneItems are the stories, the use cases and the requirements that nobody defines any more, and the facets.
