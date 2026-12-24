@@ -4,11 +4,13 @@ They build and are green on main 4205a597e. Each goes over by its own issue, aft
 
 - `provisional/gates-on-main` f7e55e9db, 17 commits: full suite 2166 passed, 0 failed, 235 not run.
 - `provisional/TL2.3-on-main` 39ccd5b41, 8 commits: full suite 2164 passed, 0 failed, 234 not run. One change of layout came after it.
-- **Before #2516 goes in, the flow tool on main has to know the kind `step`.** Build 3fa845eae5 refuses `template step`, and `se gate-6` tells the agent
-  to call `new step`. Until then no gate can pass in a project with the flow tool.
+- **Before #2516 and #2985 go in, the flow tool that SE uses has to know the kind `step`.** Build 3fa845eae5 on main and d1ec82761, which #3029 (FLOW4) copies into
+  SE, refuse `template step`, and `se gate-6` tells the agent to call `new step`. The tool of se-flow 552c821ac knows both. So #3035 (FLOW5, SE holds no
+  copy) or a newer copy goes in first. Until then no gate can pass in a project with the flow tool.
 
 ## Order
 
+- First #3035, or a newer copy of the flow tool: before #2516 and #2985.
 - Alone: #2515 and #2626.
 - One after the other: #2816, #2516, #2517, #2518, #2519, #2712. One can stop after each. #2816 without #2516 leaves functions that nothing calls.
 - #2627 needs #2626, and #2628 needs both.
