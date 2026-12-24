@@ -126,8 +126,9 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 			return unknown, false
 		}
 		v, ok := expand(w, lookup)
-		if rd.left -= len(w) + len(v); v == tooLong {
+		if rd.left -= len(w) + len(v); len(v) > maxWord {
 			rd.left = -1
+			return unknown, false
 		}
 		return v, ok
 	}

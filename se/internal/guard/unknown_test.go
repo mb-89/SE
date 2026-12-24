@@ -35,6 +35,10 @@ func TestAnUnknownWordHidesNoOther(t *testing.T) {
 		{"while read -r l; do echo \"$l\" >> out.txt; done < in.txt", ""},
 		{"if [ \"$X\" == y ]; then echo == ${X:-z} $? $1 \"a$\"; fi", ""},
 		{"echo $((1<<2)) $(( (3 > 2) * 2 ))", ""},
+		{`test -n "$GH_TOKEN$GITHUB_TOKEN" && echo token`, ""}, // two unknown variables side by side
+		{`[ -n "$GH_TOKEN$GITHUB_TOKEN" ] && echo "a token variable is set" || echo "no token variable"`, ""},
+		{"cp a.txt $A$B$C; echo ${A}${B} > $X$Y; cd $A$B && ls", ""},
+		{`[ -n "$A$B" ] && git push --no-verify`, "git.no-verify"},
 		{"mkdir -p $OUT/logs && cp a.txt $OUT/se.yaml && rm -rf \"$OUT\" && mv $A $B && ln -s $A l && ln -s /etc/x $L", ""},
 		{"git -C $DIR commit -m x && git -C \"$DIR\" init $B && git --work-tree=$W status", ""},
 		{"find $D -name se.yaml -delete", ""},
