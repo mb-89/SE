@@ -69,7 +69,7 @@ func Run(c Commands, installed func(x sio.IO) bool, date func(x sio.IO) string, 
 			return stop
 		})
 		h.Last(func() (func(), error) {
-			notes := c.bandNotes(files.Of(files.Of(h.Memory)), h.Env, clock.Real{}, socket.Port, date, h.Refused)
+			notes := c.bandNotes(files.Of(h.Memory), h.Env, clock.Real{}, socket.Port, date, h.Refused)
 			stop, err := c.openDoor(h, socket, above, notes, forms.Page)
 			band(h, notes, above) // after the door: the feed names the one that opened
 			return stop, err      // the socket stays open: after a crash of the hub the next one gets it (core.Revive)

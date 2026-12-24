@@ -31,7 +31,7 @@ const (
 // is written. The notes name the port of the local door: the band asks there whether SE lives, so no write has to say it.
 func band(h host.Host, notes func(top string) func() statusbar.Notes, above *statusbar.Above) {
 	h.Each(func(top string, hb sio.Hub) func() {
-		fs := gate.Files(agent.ModuleName, h.Env, world.Disk(files.Of(files.Of(h.Memory)), h.Env, top), h.Refused) // once, not at each look: it parses the manifests of the modules
+		fs := gate.Files(agent.ModuleName, h.Env, world.Disk(files.Of(h.Memory), h.Env, top), h.Refused) // once, not at each look: it parses the manifests of the modules
 		return feeder(clock.Real{}, notes, feedOf(fs, above.Left), above.Take)(top, hb)
 	})
 	_ = above.Start()
@@ -59,7 +59,7 @@ func below(h host.Host, above *statusbar.Above) func(event, cwd string) {
 		if len(names) == 0 {
 			return
 		}
-		list := gate.Files(agent.ModuleName, h.Env, files.Real{Root: folder, Memory: files.Of(files.Of(h.Memory))}, h.Refused)
+		list := gate.Files(agent.ModuleName, h.Env, files.Real{Root: folder, Memory: files.Of(h.Memory)}, h.Refused)
 		var ps []statusbar.Below
 		var se []string
 		all := sio.Below(list, func(string) bool { return true })
@@ -75,11 +75,11 @@ func below(h host.Host, above *statusbar.Above) func(event, cwd string) {
 			switch {
 			case !ok || x.Path != ".":
 			case x.SE:
-				hubs := vcs.In(files.Of(files.Of(h.Memory)), filepath.FromSlash(x.Top)).Dir // the name that git gives, by which the hub knows a project
+				hubs := vcs.In(files.Of(h.Memory), filepath.FromSlash(x.Top)).Dir // the name that git gives, by which the hub knows a project
 				ps, se = append(ps, statusbar.Below{Top: hubs, Name: n}), append(se, hubs)
 			case wstate.FlowIn(list, n):
 				b := statusbar.Below{Top: x.Top, Name: n, Step: statusbar.Flow}
-				queue, _ := queues.LoadOrStore(x.Top, known.SavedQueue(files.Of(files.Of(h.Memory)), h.Env, filepath.FromSlash(x.Top)))
+				queue, _ := queues.LoadOrStore(x.Top, known.SavedQueue(files.Of(h.Memory), h.Env, filepath.FromSlash(x.Top)))
 				if q := queue.(func() known.Waiting)(); !q.Read.IsZero() {
 					b.Counts = map[string]int{"Q": len(q.Packages)}
 				}
