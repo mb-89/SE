@@ -287,10 +287,8 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	if err != nil {
 		return stopped(err, "read what the release promises")
 	}
-	for _, l := range promised { // the person reads what the release will promise before the question
-		fmt.Fprintln(t.Out, l)
-	}
-	fmt.Fprintln(t.Out, strings.Join(items, "\n")) // what passes and what does not, also when it stops (S5)
+	// before the question the person reads what the release will promise, then what passes and what does not, also when it stops (S5)
+	fmt.Fprintln(t.Out, strings.Join(slices.Concat(promised, items), "\n"))
 	if a := refuseRelease(open, suite); a.Kind != cli.Done {
 		return a
 	}
@@ -313,10 +311,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 			a.Result = "no push, no tag: a release needs the yes of a person; the person runs se release in a terminal of their own" + state.Caller(x).Below()
 			return a
 		}
-		lines := askedLines(items, nil)
-		if out != nil { // the bless is the yes for the places too
-			lines = askedLines(items, places)
-		}
+		lines := askedLines(items, places) // the bless is the yes for the places too
 		yes, no := confirmed(x, version, branch, dev.ID, repo, lines)
 		if no != nil {
 			return *no
@@ -409,13 +404,9 @@ func unkept(x sio.IO, untracked []string) ([]string, error) {
 	}
 	var out []string
 	for _, id := range st.Open {
-		for _, p := range st.Changed[id] {
-			if slices.Contains(untracked, p) {
-				out = append(out, p)
-			}
-		}
+		out = append(out, st.Changed[id]...)
 	}
-	return out, nil
+	return slices.DeleteFunc(out, func(p string) bool { return !slices.Contains(untracked, p) }), nil
 }
 
 // NoChat gives x as a release sees it: the caller has no chat, so no level and no on/off of any rule, SE's own
@@ -479,9 +470,15 @@ func newest(tags []sio.Tag) (best string) {
 	return best
 }
 
+var (
+	versionForm = regexp.MustCompile(`^v?(\d+)\.(\d+)\.(\d+)$`)
+	// conventional is the header of a Conventional Commits 1.0 message: "type(scope)!: description"
+	conventional = regexp.MustCompile(`^(\w+)(\([^)]*\))?(!)?: `)
+)
+
 // semver reads "v1.2.3" or "1.2.3".
 func semver(s string) ([3]int, bool) {
-	m := regexp.MustCompile(`^v?(\d+)\.(\d+)\.(\d+)$`).FindStringSubmatch(strings.TrimSpace(s))
+	m := versionForm.FindStringSubmatch(strings.TrimSpace(s))
 	if m == nil {
 		return [3]int{}, false
 	}
@@ -504,8 +501,6 @@ func nextVersion(last string, since []sio.Commit) (string, string) {
 		return "0.1.0", "first release"
 	}
 	from := mustSemver(last)
-	// the header of a Conventional Commits 1.0 message: "type(scope)!: description"
-	conventional := regexp.MustCompile(`^(\w+)(\([^)]*\))?(!)?: `)
 	level := 2 // 0 major, 1 minor, 2 patch
 	for _, c := range since {
 		m := conventional.FindStringSubmatch(c.Message)

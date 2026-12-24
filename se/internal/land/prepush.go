@@ -133,9 +133,7 @@ func judge(x sio.IO, remote, main, release string, lines []string) cli.Answer {
 			if len(stop) > 0 {
 				return cli.RefuseAll(errid.LandPushBlocked, "stop the push", "fix each one below, then push again", stop)
 			}
-			for _, w := range warns {
-				said = said.Warn(w.Cause, w.Remedy)
-			}
+			said = tell(said, warns)
 			a := losses(x, remote, main, f[1], f[3], branch != main && branch != release)
 			if a.Kind != cli.Done {
 				return a
@@ -172,17 +170,14 @@ func losses(x sio.IO, remote, main, id, far string, work bool) cli.Answer {
 	if err != nil {
 		return unchecked(err)
 	}
-	fs, unseen, err := checks.LostInJoins(x, checks.Span{Remote: remote, From: far, To: id, New: work})
+	lost, unseen, err := joined(x, checks.Span{Remote: remote, From: far, To: id, New: work})
 	if err != nil {
 		return unchecked(err)
 	}
-	if fs = slices.DeleteFunc(fs, func(f checks.Finding) bool { return f.Severity != "error" }); len(fs) == 0 {
-		if unseen > 0 {
-			return cli.Result("").Warn(checks.NotCompared(unseen, remote))
-		}
-		return cli.Result("")
+	if len(lost) > 0 {
+		return cli.RefuseAll(errid.LandPushBlocked, "stop the push", "fix each one below, commit, then push again", lost)
 	}
-	return cli.RefuseAll(errid.LandPushBlocked, "stop the push", "fix each one below, commit, then push again", bySeverity(fs, "critical", "error"))
+	return tell(cli.Result(""), unseen)
 }
 
 // verdict judges the push of the commit id to the branch, which the remote has at far. SE looks at the files in the folder,

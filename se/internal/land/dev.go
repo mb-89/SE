@@ -331,7 +331,7 @@ func checked(x sio.IO, work string, to target, id string, untracked []string) (c
 	}
 	refused, warns := goesOut(x, look, chat, "; then se push")
 	stop = append(stop, refused...)
-	lost, unseen, err := checks.LostInJoins(x, checks.Span{Remote: to.remote, From: base, To: id})
+	lost, unseen, err := joined(x, checks.Span{Remote: to.remote, From: base, To: id})
 	if err != nil {
 		return cli.Fail(errid.VcGit, "cannot compare the joins of "+work+" with their parents ("+gitwords.Line(err)+")", "se push again"), ""
 	}
@@ -348,12 +348,8 @@ func checked(x sio.IO, work string, to target, id string, untracked []string) (c
 		return cli.Fail(errid.ChecksFailed, "cannot check the merged tree ("+err.Error()+")", "se push again"), ""
 	}
 	said, own, red, notes, no := tested(x, main, work, base, id, changed)
-	notes = append(notes, warns...)
-	stop = append(stop, bySeverity(lost, "critical", "error")...)
-	if unseen > 0 {
-		cause, remedy := checks.NotCompared(unseen, to.remote)
-		notes = append(notes, cli.Note{Cause: cause, Remedy: remedy})
-	}
+	notes = slices.Concat(notes, warns, unseen)
+	stop = append(stop, lost...)
 	if r.Blocking, err = still(x, r.Blocking); err != nil {
 		return cli.Fail(errid.StateRead, "cannot read the findings of the tests ("+err.Error()+")", "se push again"), ""
 	}
@@ -388,14 +384,22 @@ func checked(x sio.IO, work string, to target, id string, untracked []string) (c
 	if r.Waits != "" {
 		a = a.Warn(r.Waits, "the person reads them with the work; the bless of the card is the yes, or se fits --yes")
 	}
-	for _, n := range notes {
-		a = a.Warn(n.Cause, n.Remedy)
-	}
+	a = tell(a, notes)
 	if set := chatRules(x); len(set) > 0 {
 		a = a.Warn("this push counted settings of the chat: "+strings.Join(set, "; ")+". The merge commit names them, and a release counts only the settings of the project",
 			"repair what they hide before the release, or let the person set the rule for the project, with --project")
 	}
 	return r.Tell(a), id
+}
+
+// joined gives what stops a push for what a join of its commits lost, and what it tells of the joins that this clone cannot compare.
+func joined(x sio.IO, s checks.Span) (lost, unseen []cli.Note, err error) {
+	fs, n, err := checks.LostInJoins(x, s)
+	if n > 0 {
+		cause, remedy := checks.NotCompared(n, s.Remote)
+		unseen = []cli.Note{{Cause: cause, Remedy: remedy}}
+	}
+	return bySeverity(fs, "critical", "error"), unseen, err
 }
 
 // chatRules gives the settings of the rules that hold for this chat only, each with who set it and why.

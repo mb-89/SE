@@ -76,17 +76,17 @@ func PushWork(x sio.IO, schema state.Schema, bump string) cli.Answer {
 	if err != nil {
 		return cli.Fail(errid.ChecksFailed, "cannot check the work ("+err.Error()+")", "se push again")
 	}
-	unseen := 0
+	stop := bySeverity(r.Blocking, "critical", "error")
+	var unseen []cli.Note
 	if far.ID != "" {
-		var lost []checks.Finding
-		lost, unseen, err = checks.LostInJoins(x, checks.Span{Remote: remote, From: far.ID, To: head.ID})
-		if err != nil {
+		var lost []cli.Note
+		if lost, unseen, err = joined(x, checks.Span{Remote: remote, From: far.ID, To: head.ID}); err != nil {
 			return cli.Fail(errid.VcGit, "cannot compare the joins of "+main+" with their parents ("+gitwords.Line(err)+")", "se push again")
 		}
-		r.Blocking = append(r.Blocking, lost...)
+		stop = append(stop, lost...)
 	}
-	if len(r.Blocking) > 0 {
-		return cli.RefuseAll(errid.LandPushBlocked, "stop the push", "fix each one below, commit, then se push", bySeverity(r.Blocking, "critical", "error"))
+	if len(stop) > 0 {
+		return cli.RefuseAll(errid.LandPushBlocked, "stop the push", "fix each one below, commit, then se push", stop)
 	}
 	if no := kept(x, remote, main, "se push"); no != nil {
 		return *no
@@ -94,10 +94,7 @@ func PushWork(x sio.IO, schema state.Schema, bump string) cli.Answer {
 	if err := x.VCS.Push(remote, main); err != nil {
 		return cli.Refuse(errid.LandRemoteRefused, fmt.Sprintf("%s does not take %s: %s", remote, main, gitwords.Line(err)), "fix what the remote names, then se push")
 	}
-	a := cli.Result(fmt.Sprintf("pushed %.7s to %s/%s: no open error", head.ID, remote, main))
-	if unseen > 0 {
-		a = a.Warn(checks.NotCompared(unseen, remote))
-	}
+	a := tell(cli.Result(fmt.Sprintf("pushed %.7s to %s/%s: no open error", head.ID, remote, main)), unseen)
 	return left(x, r.Tell(a), remote, main, done)
 }
 
