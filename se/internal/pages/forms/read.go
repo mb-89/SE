@@ -17,9 +17,9 @@ import (
 	"se/internal/docpath"
 	"se/internal/errid"
 	"se/internal/msg"
+	"se/internal/pages/form"
 	"se/internal/pages/forms/widgets"
 	"se/internal/sedoc"
-	"se/process/pages/form"
 )
 
 // Module reads returned forms in one workspace.
@@ -239,7 +239,7 @@ func answersOf(page []byte, was map[string]any) (map[string]any, error) {
 	return out, nil
 }
 
-// What a person wrote beside the fields (the page of process/pages/form).
+// What a person wrote beside the fields (the page of internal/pages/form).
 var (
 	whoField     = regexp.MustCompile(`<input id="se-who"[^>]*? value="([^"]*)"`)
 	commentField = regexp.MustCompile(`(?s)<textarea id="se-comment"[^>]*>(.*?)</textarea>`)

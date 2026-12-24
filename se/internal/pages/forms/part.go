@@ -20,11 +20,11 @@ import (
 	"se/internal/msg"
 	"se/internal/pages"
 	"se/internal/pages/data"
+	"se/internal/pages/form"
 	"se/internal/pages/frame"
 	"se/internal/pages/review"
 	"se/internal/resolve"
 	"se/internal/sedoc"
-	"se/process/pages/form"
 	"se/std"
 )
 

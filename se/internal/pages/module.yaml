@@ -195,7 +195,7 @@ ports:
   log: {port: call log answer, name: log/append}
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.
-code: [internal/pages, process/pages]
+code: [internal/pages]
 
 # The paths the module owns (MOD1.5): the files of its pages. A .gitignore in the folder keeps them out of Git.
 owns:

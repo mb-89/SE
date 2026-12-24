@@ -12,8 +12,8 @@ import (
 	"se/internal/io/programs"
 	"se/internal/msg"
 	"se/internal/pages/data"
+	"se/internal/pages/form"
 	"se/internal/sedoc"
-	"se/process/pages/form"
 	"se/tests/pages"
 )
 
