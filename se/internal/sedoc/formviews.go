@@ -13,37 +13,44 @@ import (
 	"cuelang.org/go/cue"
 )
 
+// flow is what goes between the product and one that is outside; the way out goes to that one.
+type flow struct{ Outside, What, Way string }
+
 // drawContext draws the product in the middle, what gives on the left and what gets on the right, with an arrow for each
 // flow. The table below has the same flows in full.
-func drawContext(b *bytes.Buffer, _ *Template, _ Node, inst any) {
+func drawContext(b *bytes.Buffer, _ *Template, inst any) {
 	const lane, gap, textMost = 30, 14, 11 // the height of an arrow, the space between two names, the letters above an arrow
-	outside, _ := getAs[[]any](inst, "/outside")
-	flows, _ := getAs[[]any](inst, "/flows")
-	system, _ := getAs[string](inst, "/system")
 	type name struct {
-		text  string
-		flows []any
+		Name    string
+		Stories any
+		flows   []flow
 	}
+	flows, system := in[[]flow](inst, "/flows"), in[string](inst, "/system")
 	var sides [2][]name // left, right
 	var high [2]int
 	var rows []map[string]any
-	for _, o := range outside {
-		n := name{}
-		n.text, _ = getAs[string](o, "/name")
-		side, row := 0, map[string]any{"outside": n.text}
-		row["stories"], _ = get(o, "/stories")
+	for _, n := range in[[]name](inst, "/outside") {
+		side, gives, gets := 0, []any{}, []any{}
 		for _, f := range flows {
-			if to, _ := getAs[string](f, "/outside"); to != n.text {
+			switch {
+			case f.Outside != n.Name:
 				continue
+			case f.Way == "out":
+				side, gets = 1, append(gets, f.What)
+			default:
+				gives = append(gives, f.What)
 			}
 			n.flows = append(n.flows, f)
-			what, _ := getAs[string](f, "/what")
-			col := "gives"
-			if way, _ := getAs[string](f, "/way"); way == "out" {
-				side, col = 1, "gets"
-			}
-			had, _ := row[col].([]any)
-			row[col] = append(had, what)
+		}
+		row := map[string]any{"outside": n.Name}
+		if n.Stories != nil { // a draft may lack them
+			row["stories"] = n.Stories
+		}
+		if len(gives) > 0 {
+			row["gives"] = gives
+		}
+		if len(gets) > 0 {
+			row["gets"] = gets
 		}
 		rows = append(rows, row)
 		if len(n.flows) > 0 { // a draft may lack them
@@ -67,14 +74,13 @@ func drawContext(b *bytes.Buffer, _ *Template, _ Node, inst any) {
 		y := (h-high[side])/2 + gap/2
 		for _, n := range names {
 			tall := lane * len(n.flows)
-			fmt.Fprintf(b, "<rect x=\"%d\" y=\"%d\" width=\"74\" height=\"%d\" rx=\"5\"/><text x=\"%d\" y=\"%d\">%s</text>\n", x, y, tall, x+37, y+tall/2+5, html.EscapeString(cut(n.text, textMost)))
+			fmt.Fprintf(b, "<rect x=\"%d\" y=\"%d\" width=\"74\" height=\"%d\" rx=\"5\"/><text x=\"%d\" y=\"%d\">%s</text>\n", x, y, tall, x+37, y+tall/2+5, html.EscapeString(cut(n.Name, textMost)))
 			for i, f := range n.flows {
 				from, to, at := near, far, y+lane*i+lane-8
-				if way, _ := getAs[string](f, "/way"); way == "out" {
+				if f.Way == "out" {
 					from, to = far, near
 				}
-				what, _ := getAs[string](f, "/what")
-				fmt.Fprintf(b, "<path d=\"M%d %dH%d\" marker-end=\"url(#se-tip)\"/><text x=\"%d\" y=\"%d\">%s</text>\n", from, at, to, (near+far)/2, at-5, html.EscapeString(cut(what, textMost)))
+				fmt.Fprintf(b, "<path d=\"M%d %dH%d\" marker-end=\"url(#se-tip)\"/><text x=\"%d\" y=\"%d\">%s</text>\n", from, at, to, (near+far)/2, at-5, html.EscapeString(cut(f.What, textMost)))
 			}
 			y += tall + gap
 		}
@@ -92,28 +98,28 @@ func cut(s string, most int) string {
 }
 
 // drawApplies draws a mark where a use case or a quality matters in a phase. The template has the names of the phases.
-func drawApplies(b *bytes.Buffer, t *Template, _ Node, inst any) {
-	rows, _ := getAs[[]any](inst, "/matrix")
-	out, _ := getAs[[]any](inst, "/left_out")
+func drawApplies(b *bytes.Buffer, t *Template, inst any) {
+	out := in[[]string](inst, "/left_out")
 	var phases, key []string
 	if it, err := t.schema.LookupPath(cue.MakePath(cue.Hid("_names", "_"))).Fields(); err == nil {
 		for it.Next() {
 			p := it.Selector().Unquoted()
 			name, _ := it.Value().String()
 			phases = append(phases, p)
-			if name = p + " " + name; slices.Contains(out, any(p)) {
+			if name = p + " " + name; slices.Contains(out, p) {
 				name = "<s>" + name + "</s>"
 			}
 			key = append(key, name)
 		}
 	}
 	b.WriteString("<table class=\"se-grid se-marks\">\n<thead><tr><td></td><th>" + strings.Join(phases, "</th><th>") + "</th></tr></thead>\n<tbody>\n")
-	for _, r := range rows {
-		what, _ := getAs[string](r, "/what")
-		in, _ := getAs[[]any](r, "/phases")
-		fmt.Fprintf(b, "<tr><td>%s</td>", html.EscapeString(what))
+	for _, r := range in[[]struct {
+		What   string
+		Phases []string
+	}](inst, "/matrix") {
+		fmt.Fprintf(b, "<tr><td>%s</td>", html.EscapeString(r.What))
 		for _, p := range phases {
-			b.WriteString(map[bool]string{true: "<td>✓</td>", false: "<td></td>"}[slices.Contains(in, any(p))])
+			b.WriteString(map[bool]string{true: "<td>✓</td>", false: "<td></td>"}[slices.Contains(r.Phases, p)])
 		}
 		b.WriteString("</tr>\n")
 	}
@@ -122,24 +128,22 @@ func drawApplies(b *bytes.Buffer, t *Template, _ Node, inst any) {
 
 // drawOptions draws the box: a row for each function, with its options and where each comes from. A dropped one is struck
 // through, and says why.
-func drawOptions(b *bytes.Buffer, t *Template, _ Node, inst any) {
-	box, _ := getAs[[]any](inst, "/box")
+func drawOptions(b *bytes.Buffer, t *Template, inst any) {
 	var functions []string
-	cells := map[string]string{}
-	for _, o := range box {
-		at := func(k string) string { s, _ := getAs[string](o, "/"+k); return html.EscapeString(s) }
-		f, option, source := at("function"), at("option"), at("source")
-		if _, ok := cells[f]; !ok {
-			functions = append(functions, f)
+	cells, esc := map[string]string{}, html.EscapeString
+	for _, o := range in[[]struct{ ID, Function, Option, Source, Dropped string }](inst, "/box") {
+		if _, ok := cells[o.Function]; !ok {
+			functions = append(functions, o.Function)
 		}
-		if why := at("dropped"); why != "" {
-			option, source = "<s>"+option+"</s>", source+"<br>"+why
+		option, source := esc(o.Option), esc(o.Source)
+		if o.Dropped != "" {
+			option, source = "<s>"+option+"</s>", source+"<br>"+esc(o.Dropped)
 		}
-		cells[f] += "<td><b>" + at("id") + "</b> " + option + "<br><small>" + source + "</small></td>"
+		cells[o.Function] += "<td><b>" + esc(o.ID) + "</b> " + option + "<br><small>" + source + "</small></td>"
 	}
 	b.WriteString("<h2>Box</h2>\n<table class=\"se-grid\">\n<tbody>\n")
 	for _, f := range functions {
-		b.WriteString("<tr><th>" + f + "</th>" + cells[f] + "</tr>\n")
+		b.WriteString("<tr><th>" + esc(f) + "</th>" + cells[f] + "</tr>\n")
 	}
 	b.WriteString("</tbody>\n</table>\n")
 	t.formFields(b, inst, "title", "box")

@@ -8,6 +8,7 @@ import (
 
 	"cuelang.org/go/cue"
 
+	"se/internal/docpath"
 	"se/internal/errid"
 	"se/internal/msg"
 	"se/internal/pages/forms/widgets"
@@ -105,8 +106,7 @@ func (k kind) write(m *Module, home string, was stored, answers map[string]any, 
 		}
 		fields := map[string]any{}
 		for _, o := range diff(was.Instance, answers) {
-			f := strings.NewReplacer("~1", "/", "~0", "~").Replace(strings.TrimPrefix(o["path"].(string), "/"))
-			fields[f] = o["value"] // none for a cleared answer: null takes the field out
+			fields[docpath.Tokens(o["path"].(string))[0]] = o["value"] // none for a cleared answer: null takes the field out
 		}
 		_, err := m.Call("items/put", map[string]any{"path": home, "template": name, "fields": fields, "was": was.Hash})
 		return err
@@ -134,15 +134,14 @@ func (k kind) write(m *Module, home string, was stored, answers map[string]any, 
 // diff gives the operations that make the top fields of was those of now.
 func diff(was, now map[string]any) []map[string]any {
 	var ops []map[string]any
-	esc := strings.NewReplacer("~", "~0", "/", "~1")
 	for _, k := range slices.Sorted(maps.Keys(was)) {
 		if _, ok := now[k]; !ok {
-			ops = append(ops, map[string]any{"op": "remove", "path": "/" + esc.Replace(k)})
+			ops = append(ops, map[string]any{"op": "remove", "path": "/" + docpath.Escape(k)})
 		}
 	}
 	for _, k := range slices.Sorted(maps.Keys(now)) {
 		if old, ok := was[k]; !ok || sedoc.Hash(old) != sedoc.Hash(now[k]) {
-			ops = append(ops, map[string]any{"op": "add", "path": "/" + esc.Replace(k), "value": now[k]})
+			ops = append(ops, map[string]any{"op": "add", "path": "/" + docpath.Escape(k), "value": now[k]})
 		}
 	}
 	return ops

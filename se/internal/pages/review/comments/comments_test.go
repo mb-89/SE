@@ -125,17 +125,19 @@ func TestBadSetsRefused(t *testing.T) {
 		model string
 		want  string
 	}{
-		"no JSON":             {FormReturned, "not json", "the comments are not JSON; expected"},
-		"wrong version":       {FormReturned, strings.Replace(one, `"version": 1`, `"version": 2`, 1), "version"},
-		"no names":            {FormReturned, strings.Replace(one, `"names": ["Ana Lima"],`, ``, 1), "names"},
-		"author not in names": {FormReturned, strings.Replace(one, `"author": "Ana Lima"`, `"author": "Ben Okafor"`, 1), "comments[0] is by an author not in names"},
-		"unknown field":       {FormReturned, strings.Replace(one, `"state": "open"`, `"state": "open", "colour": "red"`, 1), "comments[0].colour: field not allowed; expected"},
-		"bad state":           {FormReturned, strings.Replace(one, `"state": "open"`, `"state": "done"`, 1), "comments[0].state: has a value that obs does not allow; expected one reader's comments in obs's returned form"},
-		"bad time":            {FormReturned, strings.Replace(one, `2026-12-14T09:00:00Z`, `yesterday`, 1), "created"},
-		"reply with target":   {FormReturned, strings.Replace(all, `"inReplyTo": "c-ana-2"`, `"inReplyTo": "c-ana-2", "target": {"chapter": "queue"}`, 1), "comments[2]: does not have obs's shape: "},
-		"reply to no comment": {FormReturned, strings.Replace(all, `"inReplyTo": "c-ana-2"`, `"inReplyTo": "c-none"`, 1), "the reply c-ana-3 answers no comment of the set"},
-		"state of no comment": {FormReturned, strings.Replace(all, `"target": "c-ana-1"`, `"target": "c-none"`, 1), "the state s-ana-1 names no comment of the set"},
-		"id twice":            {FormReturned, strings.Replace(all, `"id": "c-ana-2"`, `"id": "c-ana-1"`, 1), "the id c-ana-1 is used twice"},
+		"no JSON":                     {FormReturned, "not json", "the comments are not JSON; expected"},
+		"wrong version":               {FormReturned, strings.Replace(one, `"version": 1`, `"version": 2`, 1), "version"},
+		"no names":                    {FormReturned, strings.Replace(one, `"names": ["Ana Lima"],`, ``, 1), "names"},
+		"author not in names":         {FormReturned, strings.Replace(one, `"author": "Ana Lima"`, `"author": "Ben Okafor"`, 1), "comments[0] is by an author not in names"},
+		"reviewer not in names":       {FormReturned, strings.Replace(all, `"reviewer": "Ana Lima"`, `"reviewer": "Ben Okafor"`, 1), "decisions[0] is by an author not in names"},
+		"state's author not in names": {FormReturned, strings.Replace(all, `"id": "s-ana-1", "author": "Ana Lima"`, `"id": "s-ana-1", "author": "Ben Okafor"`, 1), "states[0] is by an author not in names"},
+		"unknown field":               {FormReturned, strings.Replace(one, `"state": "open"`, `"state": "open", "colour": "red"`, 1), "comments[0].colour: field not allowed; expected"},
+		"bad state":                   {FormReturned, strings.Replace(one, `"state": "open"`, `"state": "done"`, 1), "comments[0].state: has a value that obs does not allow; expected one reader's comments in obs's returned form"},
+		"bad time":                    {FormReturned, strings.Replace(one, `2026-12-14T09:00:00Z`, `yesterday`, 1), "created"},
+		"reply with target":           {FormReturned, strings.Replace(all, `"inReplyTo": "c-ana-2"`, `"inReplyTo": "c-ana-2", "target": {"chapter": "queue"}`, 1), "comments[2]: does not have obs's shape: "},
+		"reply to no comment":         {FormReturned, strings.Replace(all, `"inReplyTo": "c-ana-2"`, `"inReplyTo": "c-none"`, 1), "the reply c-ana-3 answers no comment of the set"},
+		"state of no comment":         {FormReturned, strings.Replace(all, `"target": "c-ana-1"`, `"target": "c-none"`, 1), "the state s-ana-1 names no comment of the set"},
+		"id twice":                    {FormReturned, strings.Replace(all, `"id": "c-ana-2"`, `"id": "c-ana-1"`, 1), "the id c-ana-1 is used twice"},
 		"second decision": {FormReturned, strings.Replace(all, `"state": "accepted"}`,
 			`"state": "accepted"}, {"id": "d-ana-2", "reviewer": "Ana Lima", "created": "2026-12-14T09:07:00Z", "target": {"quote": "paged", "chapter": "pg3-1"}, "state": "rejected"}`, 1),
 			"Ana Lima decides one target twice"},
@@ -177,6 +179,8 @@ func TestCheckSetsAcrossAuthors(t *testing.T) {
 		t.Errorf("a reply to another author's comment: %v", err)
 	}
 	refused(t, "a reply to no comment", chk(t).CheckSets([][]byte{reply}), "answers no comment")
+	state := []byte(strings.Replace(string(ana), `"target": "c-ana-1"`, `"target": "c-none"`, 1))
+	refused(t, "a state of no comment", chk(t).CheckSets([][]byte{ben, state}), "the state s-ana-1 names no comment")
 }
 
 // C-5: a saved page gives its island's comments, with author, text and target.

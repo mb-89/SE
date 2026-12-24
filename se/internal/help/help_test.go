@@ -200,21 +200,21 @@ func TestHelpShowsAnError(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	n := 0
+	n, es := 0, builtin(t)
 	for _, it := range items {
 		errs, _ := it.Fields["rules"].([]any)
 		for _, e := range errs {
 			n++
 			id, says, remedy := e.(map[string]any)["id"].(string), e.(map[string]any)["description"].(string), e.(map[string]any)["remedy"].(string)
-			if a, ok := Resolve(nil, builtin(t), ts, id); ok {
+			if a, ok := Resolve(nil, es, ts, id); ok {
 				t.Errorf("se help %s is taken for a setting or a field: %+v", id, a)
 			}
-			if a := Answer(builtin(t), id); a.Link != "se help "+id || !strings.Contains(a.Text, says) || !strings.Contains(a.Text, remedy) {
+			if a := Answer(es, id); a.Link != "se help "+id || !strings.Contains(a.Text, says) || !strings.Contains(a.Text, remedy) {
 				t.Errorf("se help %s: %+v", id, a)
 			}
 		}
 	}
-	if a := Answer(builtin(t), errid.ToolsNotBuilt.String()); n < 4 || a.Text != "This copy of SE does not hold the side tool. Remedy: update SE; se -h lists the commands." {
+	if a := Answer(es, errid.ToolsNotBuilt.String()); n < 4 || a.Text != "This copy of SE does not hold the side tool. Remedy: update SE; se -h lists the commands." {
 		t.Errorf("%d errors; se help cli-002: %+v", n, a)
 	}
 }
@@ -297,6 +297,10 @@ func TestHowASearchRanks(t *testing.T) {
 		if a := Answer(es, q); strings.Join(a.Lines, "|")+a.Link != want {
 			t.Errorf("%q: %q %q\n%q\nwant %q", q, a.Text, a.Link, strings.Join(a.Lines, "|"), want)
 		}
+	}
+	twice := []Entry{{Topic: "pipe", Kind: "term", Text: "Holds a valve and a wheel."}, {Topic: "lamp", Kind: "term", Text: "Has a wheel."}, {Topic: "pipe", Kind: "term", Text: "Another module says nothing of it."}}
+	if a := Answer(twice, "valve wheel"); len(a.Lines) != 2 || !strings.HasPrefix(a.Lines[0], "pipe (term): Holds") {
+		t.Errorf("two modules with one topic, and only the first one fits: %q", a.Lines)
 	}
 	if a := Answer(es, "tank"); a.Text != "Holds the pump, the valve and the pipe. More.\n\nFills it. More." {
 		t.Errorf("one topic of two entries: %q", a.Text)

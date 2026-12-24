@@ -246,14 +246,14 @@ func TestBuildTimeComesFromTheClock(t *testing.T) {
 
 // T8: a tool that fails fails the build with its message; no page stays behind.
 func TestBuildFailsOnAToolError(t *testing.T) {
-	for _, tool := range []string{"obs-document", "obs-html"} {
+	for tool, said := range map[string]sio.Result{ // a program that says nothing on its error output says it on the other one
+		"obs-document": {Exit: 1, Stderr: "manifest.md: broken link", Stdout: "one note"}, "obs-html": {Exit: 1, Stderr: "\n", Stdout: "manifest.md: broken link"},
+	} {
 		t.Run(tool, func(t *testing.T) {
 			r := newRig(t)
-			r.fake.TeachProgram(tool, func([]string, string) sio.Result {
-				return sio.Result{Exit: 1, Stderr: tool + ": manifest.md: broken link"}
-			})
+			r.fake.TeachProgram(tool, func([]string, string) sio.Result { return said })
 			out, err := r.build(t)
-			if err == nil || !strings.Contains(err.Error(), "broken link") || !strings.Contains(err.Error(), tool) {
+			if err == nil || err.Error() != tool+" failed (exit 1): manifest.md: broken link" {
 				t.Fatalf("got %v; want the tool's message", err)
 			}
 			if _, err := os.Stat(out); !errors.Is(err, os.ErrNotExist) {
@@ -278,7 +278,7 @@ func TestOfflineFindsEachLoad(t *testing.T) {
 		`<video poster=" a.png ">`:                                       "a.png", `<object data="a.pdf">`: "a.pdf", `<body background="a.png">`: "a.png", `<svg><use xlink:href="a.svg#x"/></svg>`: "a.svg#x",
 		`<svg><image href="a.png"/></svg>`: "a.png", `<style>@import 'a.css'; b{background:url('b.png')}</style>`: "b.png a.css", `<style>b{background:url( c.png )}</style>`: "c.png",
 		`<img srcset="a.png, b.png 2x, data:image/png;base64,AA 3x,c.png">`: "a.png b.png c.png", `<img src="FILE:///a"><img src="ws://a"><img src="a b:c.png">`: "FILE:///a ws://a a b:c.png",
-		`<a href="a.html" xlink:href="b">x</a><style>b{background:url(#a) url()}</style><p style="color:red" title="url(a.png)">url(a.png)</p><img src=""><img src="#a"><img src="blob:x">`: "",
+		`<a href="a.html" xlink:href="b">x</a><style>b{background:url(#a) url()}</style><p style="color:red" title="url(a.png)">url(a.png)</p><img src=""><img src="#a"><img src="blob:x"><img src="DATA:,x">`: "",
 	}
 	for tag, want := range loads {
 		var got []string

@@ -35,13 +35,13 @@ func raw() map[string]string {
 }
 
 // A module gets the doors through the gate, which lets through what its manifest names (se/internal/gate). So no module opens one
-// by itself: the call stands in a call of the gate, or its file is in raw.
+// by itself: the call stands in a call of the gate, or its file is in raw. The same holds for code that is of no module.
 func TestNoModuleOpensADoorPastTheGate(t *testing.T) {
 	doors := map[string][]string{"files": {"Real", "Folder"}, "vcs": {"Real", "In", "At", "Beside"}, "programs": {"Real"}, "harness": {"NewReal"}, "world": {"Disk", "Git", "IO", "Installation"}}
 	code, open := codeOf(t), raw()
 	root, all := goFiles(t)
 	for _, f := range all {
-		if d := filepath.ToSlash(f); code.of(filepath.ToSlash(filepath.Dir(f))) == "" || strings.HasPrefix(d, "tests/") || strings.HasPrefix(d, "internal/testkit/") {
+		if d, dir := filepath.ToSlash(f), filepath.ToSlash(filepath.Dir(f)); code.of(dir) == "" && !code.shared(dir) || strings.HasPrefix(d, "tests/") || strings.HasPrefix(d, "internal/testkit/") {
 			continue
 		}
 		x, err := parser.ParseFile(token.NewFileSet(), filepath.Join(root, filepath.FromSlash(f)), nil, parser.SkipObjectResolution)

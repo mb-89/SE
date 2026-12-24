@@ -1,7 +1,6 @@
 package resolve
 
 import (
-	"fmt"
 	"maps"
 	"path"
 	"slices"
@@ -41,12 +40,6 @@ func Owns(ms []*Manifest) (Table, []*msg.Refusal) {
 	t := Table{Owners: map[string]string{}, Formats: map[string]string{}, Items: map[string]string{}, Remedy: map[string]string{},
 		Doors: map[string][]string{}, Agents: map[string]string{}, NoDoor: map[string]string{}, Git: map[string]string{}}
 	var errs []*msg.Refusal
-	twice := func(p, a, b string) {
-		errs = append(errs, msg.Refuse(errid.ResolveOwnsTwo,
-			fmt.Sprintf("%s is owned by %s and by %s", p, a, b),
-			"each path has one owner",
-			"remove the path from the owns: of one of the two modules"))
-	}
 	for _, m := range ms {
 		for _, o := range m.Owns {
 			table := t.Owners
@@ -54,7 +47,8 @@ func Owns(ms []*Manifest) (Table, []*msg.Refusal) {
 				table = t.Items
 			}
 			if prev, ok := table[o.Path]; ok {
-				twice(o.Path, prev, m.Element)
+				errs = append(errs, msg.Refuse(errid.ResolveOwnsTwo, o.Path+" is owned by "+prev+" and by "+m.Element,
+					"each path has one owner", "remove the path from the owns: of one of the two modules"))
 				continue
 			}
 			table[o.Path] = m.Element
@@ -69,6 +63,9 @@ func Owns(ms []*Manifest) (Table, []*msg.Refusal) {
 			}
 		}
 		t.Hooks = append(t.Hooks, m.Hooks...)
+		for _, name := range m.Apart {
+			t.Apart = append(t.Apart, Apart{name, m.Element})
+		}
 		for _, a := range m.Agents {
 			t.Agents[path.Base(a)] = path.Join(path.Dir(strings.TrimPrefix(m.Path(), "se/")), a)
 		}
@@ -78,19 +75,14 @@ func Owns(ms []*Manifest) (Table, []*msg.Refusal) {
 				t.Git["internal/io/"+m.Element+"/"+f] = why
 			}
 		}
-		for _, thing := range slices.Sorted(maps.Keys(m.Outside)) {
-			if why := m.Outside[thing].NoDoor; why != "" {
-				t.NoDoor[thing] = why
+		for thing, o := range m.Outside {
+			if o.NoDoor != "" {
+				t.NoDoor[thing] = o.NoDoor
 			}
 		}
 	}
 	slices.Sort(t.Local)
 	t.Parts = partsInOrder(ms)
-	for _, m := range ms {
-		for _, name := range m.Apart {
-			t.Apart = append(t.Apart, Apart{name, m.Element})
-		}
-	}
 	return t, errs
 }
 
@@ -132,8 +124,7 @@ func partsInOrder(ms []*Manifest) []string {
 // BuiltinTable gives the table of the modules built into SE. The built-in modules own each path once, so it has no
 // error; a module.yaml that does not load is a broken build.
 func BuiltinTable() Table {
-	fsys, root := Builtin()
-	ms, err := Load(fsys, root)
+	ms, err := Load(Builtin())
 	if err != nil {
 		panic("the built-in modules do not load: " + err.Error())
 	}

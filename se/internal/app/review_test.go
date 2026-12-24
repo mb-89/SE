@@ -7,6 +7,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/state"
 	"se/internal/testkit/fivesteps"
+	"se/internal/vc"
 )
 
 // threeGates is a process with the steps of SE that hold requirements, decisions, budgets and contracts, and their gates.
@@ -99,5 +100,28 @@ func TestStepDoneIsNoReviewOfAGate(t *testing.T) {
 	st, err := state.ReadStatus(x)
 	if err != nil || st.Gate["gate-5"] == "passed" {
 		t.Errorf("the gate is %q after se gate-5: %d %q %q %v", st.Gate["gate-5"], code, out, errs, err)
+	}
+}
+
+// serves: F61.d
+// After "passed with fixes", se <gate> asks the author for the log and starts no second reviewer. The issue shows each fix to the person.
+func TestFixesAreLoggedAndNotReviewedAgain(t *testing.T) {
+	x, write := threePassed(t)
+	const review = "The review.\n\n## Open points\n\nnone\n\nVerdict: passed with fixes, by the reviewer\nFix: name the unit"
+	write("ch3/notes/n.md", "How we all work on it.\n")
+	ends(t, x, "", "3.1", "committed")
+	write("ch3/gate-prep/p.md", "Handed over again.\n")
+	ends(t, x, "", "3.5", "committed")
+	write("ch3/gate/r.md", review+"\n")
+	ends(t, x, "", "gate-3", "committed")
+	write("ch3/gate-prep/p.md", "Handed over after the fix.\n")
+	ends(t, x, "", "3.5", "committed")
+	if code, out, errs := run(x, "", "gate-3"); code != 0 || !strings.Contains(out, "not logged: name the unit") || strings.Contains(out, "reviewer with a fresh context") {
+		t.Errorf("se gate-3 after the repair: %d %q %q", code, out, errs)
+	}
+	write("ch3/gate/r.md", review+". Done: n.md names it\n")
+	ends(t, x, "", "gate-3", "ready for the person, as an issue")
+	if text, err := x.Files.Read(vc.AskPath("gate-3.2")); err != nil || !strings.Contains(string(text), "name the unit. Done: n.md names it") {
+		t.Errorf("the issue does not show the fix: %v\n%s", err, text)
 	}
 }
