@@ -64,7 +64,7 @@ func handIn(x sio.IO, s state.Step, flow bool, t cli.Term) cli.Answer {
 		add = "add a row to its table Choices for each choice, with what stood against it and why\n"
 	}
 	return cli.Result(s.ID + ": ready for the person, as an issue; its text is in " + vc.AskPath(id) + "\n" + add +
-		"hand it in: git push " + remote + " " + branch + ":work/" + id + ", then new step " + vc.AskPath(id) + " with the flow tool\n" +
+		"hand it in: git push " + sio.Word(remote) + " " + sio.Word(branch+":work/"+id) + ", then new step " + vc.AskPath(id) + " with the flow tool\n" +
 		"the bless of the person comes back with the merge of the branch; a send back is work on this branch")
 }
 

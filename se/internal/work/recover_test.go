@@ -195,7 +195,7 @@ func TestTheFilesOfAConflict(t *testing.T) {
 	x.resolved()
 	x.start()
 	got := strings.Split(x.ask(), "\n")
-	if len(got) != 4 || !strings.HasSuffix(got[1], ` -- "my notes/a b.md", then git commit`) ||
+	if len(got) != 4 || !strings.HasSuffix(got[1], ` -- 'my notes/a b.md', then git commit`) ||
 		got[2] != "broken: conflict marker in my notes/new.md (step 3.1); no checkpoint of the step holds it without one" ||
 		got[3] != "remedy: solve the conflict, then git commit" {
 		t.Errorf("got %q", got)

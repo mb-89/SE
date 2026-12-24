@@ -42,7 +42,7 @@ func push(x sio.IO, schema state.Schema, bump string) cli.Answer {
 	if err := Machinery(x); err != nil {
 		return cli.Fail(errid.ChecksFailed, "cannot keep what SE found of its own files ("+err.Error()+")", "se push again")
 	}
-	if no := unread(x, schema, strings.TrimSuffix("se push --bump "+bump, " --bump ")); no != nil {
+	if no := unread(x, schema, bumping(bump)); no != nil {
 		return *no
 	}
 	work, err := x.VCS.Branch()
@@ -71,14 +71,14 @@ func push(x sio.IO, schema state.Schema, bump string) cli.Answer {
 		return cli.Refuse(errid.LandRemoteSilent, "cannot read "+main+" of "+cmp.Or(remote, "this repository")+" ("+gitwords.Line(err)+")", "make it answer, then se push")
 	case apart:
 		return cli.Refuse(errid.LandApart, fmt.Sprintf("%s and %s/%s each have commits that the other lacks", main, remote, main),
-			"git merge "+remote+"/"+main+", then se push")
+			"git merge "+sio.Word(remote+"/"+main)+", then se push")
 	}
 	if err := x.VCS.FastForward(main, base); err != nil { // before the work: nothing may hold the branch at the end
 		return stuck(main, err, "se push")
 	}
 	file, err := versionFile(x, schema)
 	if err != nil {
-		return *noSettings(err, strings.TrimSuffix("se push --bump "+bump, " --bump "))
+		return *noSettings(err, bumping(bump))
 	}
 	number, stop := raise(x, file, work, base, bump)
 	if stop != nil {
@@ -178,8 +178,8 @@ func (to target) publish(x sio.IO, id string) *cli.Answer {
 			fix += fmt.Sprintf("; a file that it refuses stays in its commit: git reset --soft %.7s, then commit again without it", to.from)
 		}
 		if to.far != "" && to.far != to.base { // commits from before this push
-			fix += fmt.Sprintf("; what it names in %s itself goes when a person runs git branch -f %s %s/%s: that drops the commits %s/%s..%s",
-				to.main, to.main, to.remote, to.main, to.remote, to.main, to.main)
+			fix += fmt.Sprintf("; what it names in %s itself goes when a person runs git branch -f %s %s: that drops the commits %s/%s..%s",
+				to.main, sio.Word(to.main), sio.Word(to.remote+"/"+to.main), to.remote, to.main, to.main)
 		}
 	}
 	a := cli.Refuse(errid.LandRemoteRefused, "not pushed, "+to.main+" is as before: "+cause, fix)
@@ -229,6 +229,12 @@ func pushDev(x sio.IO, schema state.Schema, work string, to target, untracked []
 	a, id := merged(x, schema, work, to, untracked)
 	if a.Kind != cli.Done {
 		return a
+	}
+	switch _, dirty, err := local(x.VCS); { // the push sends id; a release checks all of it again
+	case err != nil:
+		a = a.Warn("cannot see whether a file changed while the push ran ("+gitwords.Line(err)+")", "se test")
+	case len(dirty) > 0:
+		a = a.Warn(testsel.Brief(dirty)+" changed while the push ran, so its tests can speak of that change", "se test, then se push it")
 	}
 	if to.remote == "" {
 		if err := x.VCS.FastForward(to.main, id); err != nil {
@@ -475,7 +481,7 @@ func tested(x sio.IO, main, work, base, id string, changed []string) (said strin
 	}
 	code := "" // the code on which the command passed
 	if command != "" {
-		ran, on, red, err := testsel.RunCommand(x, command)
+		ran, on, red, err := testsel.RunCommand(x, command, false)
 		code = on
 		switch {
 		case err != nil:
@@ -513,6 +519,10 @@ func tested(x sio.IO, main, work, base, id string, changed []string) (said strin
 	if len(run.OverTime) > 0 {
 		return stop(cli.Refuse(errid.TestselStopped, strings.Join(run.OverTime, "; ")+" (on the merged tree)", run.Read(testsel.OverTimeRemedy+"; then se push")))
 	}
+	left, err := testsel.Filtered(x, changed)
+	if err != nil {
+		return stop(cli.Fail(errid.TestselFailed, "cannot read what the environment leaves out of the tests ("+err.Error()+")", "se push again"))
+	}
 	passed := command != "" && len(own.stop) == 0
 	listed, err := testsel.Checks(x, changed, testsel.WithChange, testsel.WithPush)
 	if err != nil {
@@ -531,6 +541,7 @@ func tested(x sio.IO, main, work, base, id string, changed []string) (said strin
 	if err != nil {
 		return stop(cli.Fail(errid.TestselFailed, "cannot compare the code with the elements ("+err.Error()+")", "make go list ./... run in each Go module, then se push"))
 	}
+	told = append(told, left...)
 	own.stop = append(own.stop, blocking(green)...)
 	for _, f := range green {
 		if f.Severity == "warning" {

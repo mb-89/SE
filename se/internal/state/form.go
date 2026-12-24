@@ -49,10 +49,10 @@ func MakeForm(x sio.IO, s Step) (file string, asks []string, err error) {
 	for _, q := range tp.Questions() {
 		asks = append(asks, "  "+q)
 	}
-	asks = append(asks, `fill it: se doc patch `+file+` --patch '[{"op": "add", "path": "/<field>", "value": <JSON>}]'`,
-		"what only the person knows, they fill in themselves: se form "+file+" gives them the form (UC21)")
+	asks = append(asks, `fill it: se doc patch `+sio.PathWord(file)+` --patch '[{"op": "add", "path": "/<field>", "value": <JSON>}]'`,
+		"what only the person knows, they fill in themselves: se form "+sio.PathWord(file)+" gives them the form (UC21)")
 	if one {
-		asks = append(asks, "one file for each: se doc create "+sedoc.Module+"/"+s.Form+" "+h.In+strings.ToLower(h.Items.Prefix)+`2.md --instance '{"id": "`+h.Items.Prefix+`2"}'`)
+		asks = append(asks, "one file for each: se doc create "+sedoc.Module+"/"+s.Form+" "+sio.PathWord(h.In+strings.ToLower(h.Items.Prefix)+"2.md")+` --instance '{"id": "`+h.Items.Prefix+`2"}'`)
 	}
 	if h.Skip {
 		asks = append(asks, `to leave the step out: remove `+file+` with its history, and write "Skipped: <why>" in `+h.In+"skipped.md")

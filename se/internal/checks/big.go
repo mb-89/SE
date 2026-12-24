@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"se/internal/api"
+	"se/internal/cli"
 	"se/internal/errid/register"
 	sio "se/internal/io"
 	"se/internal/state"
@@ -182,10 +183,10 @@ func Big(x sio.IO, files, bases []string, allowed Allowed) (big, many Heavy) {
 	}
 	heavy := func(says, first string) Heavy {
 		return Heavy{"the commit adds " + says + ": Git keeps it for good, also after a later commit takes it out",
-			"take it out in a call of its own (git rm --cached " + sio.Quote(first) + ") and write the line /" + first + " into .gitignore, or keep it in a cache outside Git; does it belong there, the person "}
+			"take it out in a call of its own (git rm --cached " + sio.PathWord(first) + ") and write the line /" + first + " into .gitignore, or keep it in a cache outside Git; does it belong there, the person "}
 	}
 	allow := func(names ...string) string {
-		return "/se:cfg set " + LargeKey + " " + sio.Quote(strings.Join(append(slices.Clone(allowed.Large), names...), ",")) + ` --project --why "<why>"`
+		return "/se:cfg set " + LargeKey + " " + cli.Join([]string{strings.Join(append(slices.Clone(allowed.Large), names...), ",")}) + ` --project --why "<why>"`
 	}
 	if len(large) > 0 {
 		var says, names []string

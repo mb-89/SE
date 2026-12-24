@@ -442,6 +442,14 @@ func useFindings(root cue.Value, s useSite, err error) []msg.Finding {
 			}
 			continue
 		}
+		if len(p) == 3 && p[2] == "_id" {
+			if !seen["id"] {
+				seen["id"] = true
+				out = append(out, finding(ruleModel, s.pos.File, s.pos.Line, fmt.Sprintf("the step %q has no ID that people can type", s.id),
+					"the ID of a step is one word of the shell", "give the step an ID of letters, digits, '.', '_', '-' and '/'"))
+			}
+			continue
+		}
 		if len(p) == 4 && p[2] == "_inputs" { // the schema's input check (PS1.3 C9)
 			if in := strings.Trim(p[3], `"`); !seen["in:"+in] {
 				seen["in:"+in] = true

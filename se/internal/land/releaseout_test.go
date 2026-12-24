@@ -139,8 +139,8 @@ func TestPublishWithAFault(t *testing.T) {
 			if out := s.at("dev/index.html") != "" || s.bare.Refs["pages"] != ""; out && s.bare.Tags["v0.1.0"] == "" {
 				t.Errorf("%s fails: something went out with no tag: %+v", d.Last, a)
 			}
-			if tag := s.bare.Tags["v0.1.0"]; a.Kind == cli.Done && tag == "" && (len(a.Warnings) != 1 || !strings.HasPrefix(a.Warnings[0].Cause, "tagged v0.1.0; tag not pushed: ") || a.Warnings[0].Remedy != "a person runs git push origin v0.1.0, then se release") {
-				t.Errorf("%s fails, the remote has no tag, and the answer does not say it: %+v", d.Last, a)
+			if a.Kind == cli.Done && s.bare.Tags["v0.1.0"] == "" {
+				t.Errorf("%s fails, the remote has no tag, and the release ends as done: %+v", d.Last, a)
 			}
 			if a.Kind == cli.Done && len(a.Warnings) == 0 && all() != "" {
 				t.Errorf("%s fails, a place lacks %s, and the answer does not say it: %+v", d.Last, all(), a)
@@ -158,5 +158,30 @@ func TestPublishWithAFault(t *testing.T) {
 				t.Errorf("%s failed: after the next release a place lacks %q, the remote has the tags %v: %+v", d.Last, lacks, s.bare.Tags, a)
 			}
 		}, inLand)
+	}
+}
+
+// tagless is a remote that takes the branch and refuses the tag.
+type tagless struct{ *vcs.Fake }
+
+func (g tagless) Push(remote, ref string) error {
+	if strings.HasPrefix(ref, "v") {
+		return &sio.Refused{Msg: "remote: no tags here"}
+	}
+	return g.Fake.Push(remote, ref)
+}
+
+// A release whose tag the remote does not take did not go out: it does not end as done, and says how the tag gets there.
+//
+// serves: F15.e
+func TestAReleaseWithNoTagAtTheRemoteIsNotDone(t *testing.T) {
+	x, tree, g, _ := releaseWorld(t)
+	g.InitBare("https://github.com/o/r.git")
+	mustDo(t, g.AddRemote("origin", "https://github.com/o/r.git"), g.Push("origin", "main"), g.Push("origin", "release"))
+	commit(t, tree, g, "notes/a.txt", "feat: a")
+	x.VCS = tagless{g}
+	a, _ := release(x, "y\n")
+	if a.Kind != cli.Refusal || a.Note.Cause != "the release is not out: release is pushed, and its tag v0.1.0 is only here: remote: no tags here" || a.Note.Remedy != "a person runs git push origin v0.1.0" {
+		t.Errorf("%+v", a)
 	}
 }

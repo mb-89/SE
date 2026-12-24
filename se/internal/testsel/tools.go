@@ -85,7 +85,9 @@ func pytestRan(stdout string) ran {
 	summary := regexp.MustCompile(`(\d+) (deselected|skipped)`) // "1 failed, 2 passed, 3 deselected in 0.03s"
 	for _, m := range summary.FindAllStringSubmatch(LastLine(stdout), -1) {
 		n, _ := strconv.Atoi(m[1])
-		out.total += n
+		if out.total += n; m[2] == "deselected" {
+			out.deselected = n
+		}
 	}
 	return out
 }

@@ -18,9 +18,9 @@ type messages struct {
 	tags []string
 }
 
-func (m *messages) Tag(name, message string) error {
+func (m *messages) Tag(name, at, message string) error {
 	m.tags = append(m.tags, message)
-	return m.Fake.Tag(name, message)
+	return m.Fake.Tag(name, at, message)
 }
 
 // noted commits with a line of the release notes.
@@ -94,7 +94,7 @@ func TestTheNotesSayWhatTheProjectDoesNow(t *testing.T) {
 	if got, want := notes(nil, changed("")), "- New: It counts pumps. (R1)\n- New: It counts valves. (R2)\n\n"; got != want {
 		t.Errorf("the first release: %q, want %q", got, want)
 	}
-	if err := g.Tag("v0.1.0", "x"); err != nil {
+	if err := g.Tag("v0.1.0", "HEAD", "x"); err != nil {
 		t.Fatal(err)
 	}
 	need("- R1: It counts each pump. Check: run it and see `4 pumps`.\n- R3: It prints a table. Check: run it with `-t` and see `2 | pumps`.\n")
@@ -186,7 +186,7 @@ func TestGitReadsTheNotes(t *testing.T) {
 	}
 	git("config", "user.name", "SE Test")
 	git("config", "user.email", "se@example.com")
-	if err := g.Tag("v0.1.0", "release 0.1.0\n\n"+want+"high risks: none\n"); err != nil {
+	if err := g.Tag("v0.1.0", "HEAD", "release 0.1.0\n\n"+want+"high risks: none\n"); err != nil {
 		t.Fatal(err)
 	}
 	if got := git("tag", "-l", "--format=%(contents)", "v0.1.0"); !strings.HasPrefix(got, "release 0.1.0\n\n"+want+"high risks: none\n") {

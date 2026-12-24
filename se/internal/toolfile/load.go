@@ -326,7 +326,7 @@ func (t Tool) places(c Command) map[string]string {
 	if c.forNobody() {
 		return nil
 	}
-	out := map[string]string{resolve.PlaceShell: "runs the tool in your folder, as node " + t.Source + " " + c.Name + " does"}
+	out := map[string]string{resolve.PlaceShell: "runs the tool in your folder, as node " + sio.PathWord(t.Source) + " " + c.Name + " does"}
 	if !c.ForAgent() {
 		return out
 	}
@@ -343,7 +343,7 @@ func (t Tool) command(c Command) (resolve.Command, bool) {
 	says := strings.TrimSuffix(strings.TrimSpace(c.Says), ".")
 	out := resolve.Command{Name: "tool " + t.Name + " " + c.Name, Purpose: says, Help: says + ". Usage: " + c.Usage + ". " + t.Name + " is a tool of this project, " + t.Source + ".",
 		Places:   places,
-		Replaces: []string{"write node " + t.Source + " " + c.Name + " by hand"}}
+		Replaces: []string{"write node " + sio.PathWord(t.Source) + " " + c.Name + " by hand"}}
 	if _, agent := places[resolve.PlaceTool]; agent {
 		out.Request = RunName
 		out.Fixed = map[string]any{"tool": t.Name, "command": c.Name}

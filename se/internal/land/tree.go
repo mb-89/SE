@@ -122,7 +122,7 @@ func putBack(x sio.IO, again string) (told string, left []cli.Note, no *cli.Answ
 		}
 		if first, _, _ := strings.Cut(c.Message, "\n"); c.ID != u.At && first != u.Making && !onBranch(x.VCS, c.ID) {
 			return refuse(cli.Refuse(errid.LandHalfWay, "a push was ended half way, and the commit "+c.ID[:7]+" was made since then on no branch",
-				"git branch <name> "+c.ID[:7]+", git checkout "+u.Branch+", then "+again))
+				"git branch <name> "+c.ID[:7]+", git checkout "+sio.Word(u.Branch)+", then "+again))
 		}
 		// With nothing put aside no local change can be in the way of one: git moves no file that has a change, and says so.
 		if len(u.Aside) > 0 || !ofAPush(u) || x.VCS.Checkout(u.Branch) != nil {
@@ -201,7 +201,7 @@ func backWith(x sio.IO, u state.UnderWay, again string) (left []cli.Note, no *cl
 	}
 	if err != nil {
 		a := cli.Fail(errid.LandPutBack, "cannot check out "+u.Branch+" again ("+gitwords.Line(err)+")",
-			"git merge --abort, if a merge is open; git checkout "+u.Branch+"; then "+again)
+			"git merge --abort, if a merge is open; git checkout "+sio.Word(u.Branch)+"; then "+again)
 		return left, &a
 	}
 	return left, nil

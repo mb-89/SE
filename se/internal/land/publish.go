@@ -340,7 +340,7 @@ func (o *outgoing) page(a cli.Answer, remote string) cli.Answer {
 	github := slices.ContainsFunc(rs, func(r sio.Remote) bool { return r.Name == remote && private.HostOf(r.URL) == "github.com" })
 	if github && len(o.release.Artifacts) > 0 {
 		a.Result += "; for a page of the release on GitHub a person runs gh release create " + o.release.Version + " " +
-			path.Clean(filepath.ToSlash(o.artifacts)) + "/* --verify-tag --notes-from-tag"
+			sio.PathWord(path.Clean(filepath.ToSlash(o.artifacts))) + "/* --verify-tag --notes-from-tag"
 	}
 	return a
 }
@@ -366,7 +366,7 @@ func (o *outgoing) tagged(remote, last string, tags []sio.Tag) *cli.Answer {
 	if slices.ContainsFunc(far, same) {
 		return nil
 	}
-	a := cli.Refuse(errid.LandPublishPlace, "nothing published: "+remote+" does not have the tag "+last, "a person runs git push "+remote+" "+last+", then se release in a terminal")
+	a := cli.Refuse(errid.LandPublishPlace, "nothing published: "+remote+" does not have the tag "+last, "a person runs git push "+sio.Word(remote)+" "+sio.Word(last)+", then se release in a terminal")
 	return &a
 }
 

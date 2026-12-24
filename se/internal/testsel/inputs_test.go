@@ -53,11 +53,11 @@ func TestAllSeesWhatATestReads(t *testing.T) {
 	if got := ranNow(x, &runs, "--all"); !slices.Equal(got, a) {
 		t.Errorf("a test of the whole tree: %q", got)
 	}
+	files, _ := x.VCS.Files("HEAD")
 	if _, err := x.VCS.(*vcs.Fake).CommitAll("the same files", false); err != nil {
 		t.Fatal(err)
 	}
-	files, _ := x.VCS.Files("HEAD")
-	if o, err := All(x, files, "t1"); err != nil || o.Reused != 2 {
+	if o, err := All(x, files, "t1"); err != nil || o.Reused != 0 || o.Passed != 2 { // no pass of se test is a word for a release
 		t.Errorf("the release suite after the commit: %+v %v", o, err)
 	}
 }
@@ -122,12 +122,11 @@ func TestAFailEndsTheKeptPass(t *testing.T) {
 	p.TeachProgram("go", goPasses(&runs, fail))
 	ranNow(x, &runs, "--all")
 	fail["m/b.TestB"] = true
-	files, _ := x.VCS.Files("HEAD")
 	if o, err := selectTests(x, Ask{Names: []string{"b"}}, "HEAD", nil, nil, "another tree", nil, extra{}); err != nil || o.Failed != 1 {
 		t.Fatalf("%+v %v", o, err)
 	}
-	if o, err := All(x, files, "t2"); err != nil || o.Failed != 1 || o.Reused != 2 {
-		t.Errorf("%+v %v", o, err)
+	if got := ranNow(x, &runs, "--all"); !slices.Equal(got, []string{"test -json -count=1 -run ^(TestB)$ m/b"}) {
+		t.Errorf("after the fail: %q; want the failed test alone", got)
 	}
 }
 
@@ -188,15 +187,11 @@ func TestUserOfAContractBuilds(t *testing.T) {
 	p.TeachProgram("go", func([]string, string) sio.Result {
 		return sio.Result{Stdout: `{"Action":"pass","Package":"m/c","Test":"TestContract"}` + "\n" + `{"Action":"pass","Package":"m/b","Test":"TestB"}`}
 	})
-	files, _ := x.VCS.Files("HEAD")
-	if o, err := All(x, files, "t1"); err != nil || o.Passed != 2 {
+	if o, err := selectTests(x, Ask{Every: true}, "HEAD", nil, nil, "t1", nil, extra{}); err != nil || o.Passed != 2 {
 		t.Fatalf("%+v %v", o, err)
 	}
 	_ = tree.Seed("c/c.go", []byte("package c\n\n// Max is gone.\n"))
 	p.Teach(programs.Line("go", goBuildArgs([]string{"m/b"})), sio.Result{Stdout: `{"ImportPath": "m/b", "ForTest": "m/b", "Error": {"Err": "# m/b [m/b.test]\nb/b.go:5:27: undefined: c.Max\n"}}`})
-	if o, err := All(x, files, "t2"); err != nil || !slices.Equal(o.FailedIDs(), []string{"b/b.go::build"}) {
-		t.Errorf("release: %+v %v", o, err)
-	}
 	if o, err := SelectAsk(x, AskAll(), "HEAD", []string{"c/c.go"}, "t3"); err != nil || !slices.Equal(o.FailedIDs(), []string{"b/b.go::build"}) {
 		t.Errorf("a change: %+v %v", o, err)
 	}
@@ -249,5 +244,26 @@ func TestRunnerFailsWithNoTest(t *testing.T) {
 	p.Teach("pytest -q -rA", sio.Result{Exit: 1, Stdout: "PASSED t/test_p.py::test_p\nFAIL Required test coverage of 90% not reached\n"})
 	if _, err := pyTests(x, selection{all: true}); err == nil || !strings.HasSuffix(err.Error(), "coverage of 90% not reached") {
 		t.Errorf("pytest: %v", err)
+	}
+}
+
+// A module changes, and the suite of its contract stays green: a release runs the tests of its users all the same, for the contract does not
+// say all that they rest on.
+//
+// serves: F15.b
+func TestAReleaseTakesNoContractForTheCode(t *testing.T) {
+	x, tree, p := contractWorld(t)
+	b := "pass"
+	p.TeachProgram("go", func([]string, string) sio.Result {
+		return sio.Result{Stdout: `{"Action":"pass","Package":"m/c","Test":"TestContract"}` + "\n" + `{"Action":"` + b + `","Package":"m/b","Test":"TestB"}`}
+	})
+	files, _ := x.VCS.Files("HEAD")
+	if o, err := All(x, files, "t1"); err != nil || o.Passed != 2 {
+		t.Fatalf("%+v %v", o, err)
+	}
+	_ = tree.Seed("c/c.go", []byte("package c\n\n// It does another thing.\n"))
+	b = "fail"
+	if o, err := All(x, files, "t2"); err != nil || !slices.Equal(o.FailedIDs(), []string{"b/b_test.go::TestB"}) {
+		t.Errorf("the failed tests are %q, %v; want the one of the user", o.FailedIDs(), err)
 	}
 }

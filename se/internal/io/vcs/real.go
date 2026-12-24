@@ -871,8 +871,8 @@ func (r *Real) Tags() ([]sio.Tag, error) {
 	return tags, nil
 }
 
-func (r *Real) Tag(name, message string) error {
-	return r.run(message, "tag", "-a", "-F", "-", name)
+func (r *Real) Tag(name, at, message string) error {
+	return r.run(message, "tag", "-a", "-F", "-", name, at)
 }
 
 // Untracked: see sio.VersionControl.

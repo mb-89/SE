@@ -271,7 +271,7 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 	cmd := strings.Join(args, " ")
 	if i := slices.Index(args, "--chat"); i > 0 && i+1 < len(args) {
 		rest := slices.Delete(slices.Clone(args), i, i+2)
-		return cli.Refuse(errid.CliUsage, "--chat after the command", "se --chat "+args[i+1]+" "+strings.Join(rest, " ")).Write(cmd, stdout, stderr)
+		return cli.Refuse(errid.CliUsage, "--chat after the command", "se --chat "+sio.Word(args[i+1])+" "+sio.Words(rest)).Write(cmd, stdout, stderr)
 	}
 	if len(args) == 0 {
 		return cli.Refuse(errid.CliUsage, "no command", "se -h lists the commands").Write(cmd, stdout, stderr)

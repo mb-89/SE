@@ -46,6 +46,14 @@ func raised(v [3]int, part int) [3]int {
 	return v
 }
 
+// bumping gives the line that pushes with the word of --bump, "" for none.
+func bumping(word string) string {
+	if word == "" {
+		return "se push"
+	}
+	return "se push --bump " + sio.Word(word)
+}
+
 // raise raises the version by the word of se push --bump and commits its file on the branch work, which is checked out. ""
 // raises nothing. It counts from the commit where work left the default branch at base, not from the newest number: two
 // branches from one commit get the same number, which Git merges with no conflict, and a second push of a branch raises
@@ -59,7 +67,7 @@ func raise(x sio.IO, p, work, base, word string) (string, *cli.Answer) {
 	if part < 0 {
 		return stop(cli.Refuse(errid.CliUsage, "no raise is called "+word, "se push --bump patch, minor or major"))
 	}
-	again := "se push --bump " + word
+	again := bumping(word)
 	if p == "" {
 		return stop(cli.Refuse(errid.LandVersionNone, "no setting names the file with the version of the project",
 			"the person sends /se:cfg set "+VersionKey+" <file> --project --why <reason> in the chat; or leave --bump out"))
@@ -75,7 +83,7 @@ func raise(x sio.IO, p, work, base, word string) (string, *cli.Answer) {
 	next := raised(old, part)
 	switch now, err := versionAt(x.VCS, work, p); {
 	case err != nil:
-		return stop(unreadable(p, work, err, "se push --bump "+word))
+		return stop(unreadable(p, work, err, bumping(word)))
 	case !less(now, next):
 		return format(now), nil
 	}

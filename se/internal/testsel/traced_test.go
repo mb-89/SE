@@ -202,7 +202,7 @@ func TestEveryTestRunsTheTestCommand(t *testing.T) {
 		if runs != c.runs || red != (c.exit != 0) || !strings.Contains(a.Result, c.tells) {
 			t.Errorf("%q with exit %d: %d runs, %+v", c.command, c.exit, runs, a)
 		}
-		if ran, _, no, err := RunCommand(x, c.command); c.command != "" && c.exit == 0 && (ran || no != nil || err != nil) {
+		if ran, _, no, err := RunCommand(x, c.command, false); c.command != "" && c.exit == 0 && (ran || no != nil || err != nil) {
 			t.Errorf("%q: the push runs it again: %v %v %v", c.command, ran, no, err)
 		}
 	}
@@ -304,7 +304,7 @@ func TestAnEditDuringTheTestsKeepsNoPass(t *testing.T) {
 		t.Errorf("after an edit during the command: %s", got)
 	}
 	edit = false
-	if ran, _, no, err := RunCommand(x, "make check"); !ran || no != nil || err != nil {
+	if ran, _, no, err := RunCommand(x, "make check", false); !ran || no != nil || err != nil {
 		t.Errorf("the next run: %v %v %v; want the command to run again", ran, no, err)
 	}
 

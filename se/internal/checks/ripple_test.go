@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -782,6 +783,54 @@ func TestNoChangeOpensNoFile(t *testing.T) {
 	write = func(p, text string) { _ = d.Files.(*files.Fake).Seed(p, []byte(text)) }
 	write("docs/use-cases.md", strings.Replace(useCases, "at most 15 euros", "at most 20 euros", 1))
 	wantOpen(t, x, "a text changed", "R1<UC1 R2<UC1")
+}
+
+// A look compares the last push with now, so it costs what differs, and not what happened in between: after 300 commits it asks Git the same
+// questions as after 3, and opens the same. Once it asked for each commit, and a long branch kept a processor busy for minutes.
+func TestALongHistoryCostsALookNothing(t *testing.T) {
+	look := func(commits int) (asked []string) {
+		x, write, commit := chain(t)
+		for i := range commits {
+			price := strconv.Itoa(20 + i%5)
+			if i == commits-1 {
+				price = "20"
+			}
+			write("docs/use-cases.md", strings.Replace(useCases, "at most 15 euros", "at most "+price+" euros", 1))
+			write("fee.py", chainSrc+"\n# "+strconv.Itoa(i)+"\n")
+			commit("commit " + strconv.Itoa(i))
+		}
+		d := &everyAsk{askedGit: askedGit{VersionControl: x.VCS}}
+		x.VCS = d
+		wantOpen(t, x, strconv.Itoa(commits)+" commits", "R1<UC1 R2<UC1")
+		return d.asked
+	}
+	few, many := look(3), look(300)
+	if len(few) == 0 || len(few) != len(many) {
+		t.Errorf("after 3 commits a look asks Git %q; after 300 commits %d times: %.20q", few, len(many), many)
+	}
+}
+
+// everyAsk is askedGit for each question that reads a file, a list or the history.
+type everyAsk struct{ askedGit }
+
+func (g *everyAsk) Show(ref, p string) ([]byte, error) {
+	g.asked = append(g.asked, "show "+p)
+	return g.VersionControl.Show(ref, p)
+}
+
+func (g *everyAsk) Files(ref string) ([]string, error) {
+	g.asked = append(g.asked, "files")
+	return g.VersionControl.Files(ref)
+}
+
+func (g *everyAsk) Changed(ref string) ([]string, error) {
+	g.asked = append(g.asked, "changed")
+	return g.VersionControl.Changed(ref)
+}
+
+func (g *everyAsk) Trailed(ref, key string) ([]sio.Commit, []string, error) {
+	g.asked = append(g.asked, "trailed "+key)
+	return g.VersionControl.Trailed(ref, key)
 }
 
 // openedFiles notes the files that are read.

@@ -14,6 +14,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"se/internal/api"
+	"se/internal/cli"
 	"se/internal/errid"
 	"se/internal/errid/register"
 	"se/internal/items/filter"
@@ -154,7 +155,12 @@ func (o *Service) get(r *msg.Request) ([]msg.Message, error) {
 // setting carries the proof that a person asked for it.
 func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 	verb := strings.TrimPrefix(r.Kind, "cfg/")
-	typedAs := strings.TrimSpace("cfg " + verb + " " + fmt.Sprint(cmp.Or(r.Args["key"], any(""))) + " " + fmt.Sprint(cmp.Or(r.Args["value"], any(""))))
+	typedAs := "cfg " + verb
+	for _, w := range []string{"key", "value"} {
+		if v := fmt.Sprint(cmp.Or(r.Args[w], any(""))); v != "" {
+			typedAs += " " + cli.Join([]string{v})
+		}
+	}
 	key, why := strings.TrimSpace(fmt.Sprint(r.Args["key"])), ""
 	if w, ok := r.Args["why"].(string); ok {
 		why = strings.TrimSpace(w)

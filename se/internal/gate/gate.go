@@ -119,8 +119,9 @@ func As[T any](door any, c Call) (t T, ok bool) {
 	return t, ok
 }
 
-func (g git) behind() (any, May)    { return g.VersionControl, g.may }
-func (g system) behind() (any, May) { return g.OS, g.may }
+func (g git) behind() (any, May)      { return g.VersionControl, g.may }
+func (g system) behind() (any, May)   { return g.OS, g.may }
+func (g programs) behind() (any, May) { return g.Programs, g.may }
 
 // ReadOnly ends the name of a thing that a module only reads.
 const ReadOnly = " read-only"

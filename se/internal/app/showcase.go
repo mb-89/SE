@@ -46,7 +46,7 @@ func showcase(x sio.IO, _ []string, t cli.Term) cli.Answer {
 	}
 	exit, err := here.Programs.Interactive(found[0], args, t.In, t.Out, t.Err)
 	if err != nil {
-		return cli.Result("").Warn("cannot start "+found[0]+" ("+err.Error()+")", "cd "+folder+", then "+found[0]+" --agent "+agent)
+		return cli.Result("").Warn("cannot start "+found[0]+" ("+err.Error()+")", "cd "+sio.PathWord(folder)+", then "+found[0]+" --agent "+agent)
 	}
 	return cli.Answer{Exit: exit} // the agent had the terminal: its exit code is the command's (C38 use 6)
 }

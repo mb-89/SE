@@ -289,26 +289,69 @@ func TestContractArtifactCaller(t *testing.T) {
 	h.Done()
 }
 
-// The list gives each text from the artifact, else from the local store, and to a person alone. Closed notes go from both stores, also where
-// the session has no artifact tools.
+// The list gives each text from the artifact, and to a person alone. Closed notes go from both stores.
 func TestListAndCloseOfBothStores(t *testing.T) {
-	h, s := sharedOn(t, &msg.Note{ID: "n-1", Session: "s-41"}, &msg.Note{ID: "n-2", Session: "s-41"})
+	h, s := sharedOn(t, &msg.Note{ID: "n-1", Session: "s-41"})
 	if _, err := s.List(&msg.Request{Kind: ListName, Args: map[string]any{}, Actor: "agent"}); kit.Refused(t, err) == nil || len(h.Made()) != 0 {
 		t.Errorf("an agent gets the list: %v", err)
 	}
-	h.Script(artReturn("n-1", "s-41", "the text there", ""), artReturn("n-2", "", "", noArtifacts), localReturn("n-2", "s-41", "the local text"))
+	h.Script(artReturn("n-1", "s-41", "the text there", ""))
+	listed(t, s, "the text there")
+	h.Script(artDelete("n-1", ""), localDelete("n-1", "s-41"))
+	closed(t, h, s, "n-1")
+}
+
+// A note that the artifact does not hold is read from the local store.
+func TestListFallsBackToLocal(t *testing.T) {
+	h, s := sharedOn(t, &msg.Note{ID: "n-1", Session: "s-41"})
+	h.Script(artReturn("n-1", "", "", noArtifacts), localReturn("n-1", "s-41", "the local text"))
+	listed(t, s, "the local text")
+	h.Done()
+}
+
+// A session with no artifact tools: the refusal of notes/artifact does not stop the local delete.
+func TestNoArtifactsStillDeletesLocal(t *testing.T) {
+	h, s := sharedOn(t, &msg.Note{ID: "n-1", Session: "s-41"})
+	h.Script(artDelete("n-1", noArtifacts), localDelete("n-1", "s-41"))
+	closed(t, h, s, "n-1")
+}
+
+// C-T3: a note in both stores counts once.
+func TestNoteInBothStoresCountsOnce(t *testing.T) {
+	h, s := sharedOn(t, &msg.Note{ID: "n-1", Session: "s-41"}, &msg.Note{ID: "n-1", Session: "s-41"})
+	if o := open(t, h); len(o) != 1 {
+		t.Errorf("notes/open: %v; want the note once", o)
+	}
+	h.Script(artReturn("n-1", "s-41", "the text there", "")) // and the local store is not asked
+	listed(t, s, "the text there")
+	h.Done()
+}
+
+// listed asks for the list as the person, and wants the notes with these texts.
+func listed(t *testing.T, s *Shared, texts ...string) {
+	t.Helper()
 	a, err := s.List(&msg.Request{Kind: ListName, Args: map[string]any{}, Actor: "person", Proof: "page button"})
-	if err != nil || len(a) != 2 || a[0].(*msg.Note).Text != "the text there" || a[1].(*msg.Note).Text != "the local text" {
-		t.Errorf("the list: %v, %v", a, err)
+	var got []string
+	for _, m := range a {
+		got = append(got, m.(*msg.Note).Text)
 	}
-	gone := func(id, refused string) hubkit.Call {
-		c := localDelete(id, "s-41")
-		c.Name, c.Reply = ArtifactName, reply(noteAnswer(id, "s-41", ""), refused)
-		return c
+	if err != nil || !slices.Equal(got, texts) {
+		t.Errorf("the list has the texts %q, %v; want %q", got, err, texts)
 	}
-	h.Script(gone("n-1", ""), localDelete("n-1", "s-41"), gone("n-2", noArtifacts), localDelete("n-2", "s-41"))
-	if err := s.Close([]Open{{ID: "n-1", Session: "s-41"}, {ID: "n-2", Session: "s-41"}}); err != nil || len(open(t, h)) != 0 || len(s.Moving()) != 0 {
+}
+
+// closed closes the note id, and wants no note after it.
+func closed(t *testing.T, h *hubkit.Hub, s *Shared, id string) {
+	t.Helper()
+	if err := s.Close([]Open{{ID: id, Session: "s-41"}}); err != nil || len(open(t, h)) != 0 || len(s.Moving()) != 0 {
 		t.Errorf("after the close: %v, open %v, moving %v", err, open(t, h), s.Moving())
 	}
 	h.Done()
+}
+
+// artDelete is the delete of a note in the artifact; refused is the cause of its refusal, "" for none.
+func artDelete(id, refused string) hubkit.Call {
+	c := localDelete(id, "s-41")
+	c.Name, c.Reply = ArtifactName, reply(noteAnswer(id, "s-41", ""), refused)
+	return c
 }

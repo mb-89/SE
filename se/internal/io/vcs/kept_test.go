@@ -232,7 +232,7 @@ func TestSHA256(t *testing.T) {
 	if c, err := big.Head("HEAD"); err != nil || c.ID != id {
 		t.Errorf("head: %+v %v", c, err)
 	}
-	if err := big.Tag("v1", "one"); err != nil {
+	if err := big.Tag("v1", "HEAD", "one"); err != nil {
 		t.Fatal(err)
 	}
 	if b, err := r.ShowRemote(from, "v1", "a.md"); err != nil || string(b) != "a\n" { // from a repository with short IDs

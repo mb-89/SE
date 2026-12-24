@@ -52,8 +52,8 @@ func PushGate(g sio.VersionControl, gate string) Pushed {
 	if errors.As(err, &moved) && moved.Now != expect {
 		err = g.PushWithLease(remote, branch, moved.Now) // the remote moved to a commit this branch may hold (G4)
 	}
-	pull := "git fetch " + remote + " " + branch + ", merge " + remote + "/" + branch + " into " + branch +
-		", then push it with git push " + remote + " " + branch
+	pull := "git fetch " + sio.Word(remote) + " " + sio.Word(branch) + ", merge " + remote + "/" + branch + " into " + branch +
+		", then push it with git push " + sio.Word(remote) + " " + sio.Word(branch)
 	switch {
 	case err == nil:
 	case errors.Is(err, sio.ErrNotMerged):
@@ -65,7 +65,7 @@ func PushGate(g sio.VersionControl, gate string) Pushed {
 		return p
 	default:
 		p.Finding = finding(gate, RuleRefused, remote+" refused the push of "+branch+": "+firstLine(err),
-			"fix what the remote names, then push it with git push "+remote+" "+branch)
+			"fix what the remote names, then push it with git push "+sio.Word(remote)+" "+sio.Word(branch))
 		return p
 	}
 	if c, err := g.Head("refs/heads/" + branch); err == nil {
@@ -85,7 +85,7 @@ func GateFinding(g sio.VersionControl, gate, id string) *msg.Finding {
 		return nil
 	}
 	return finding(gate, RuleMissing, remote+"/"+branch+" does not hold the commit "+short(id)+" of gate "+gate,
-		"push "+branch+" with git push "+remote+" "+branch+"; when it is refused, fetch and merge "+remote+"/"+branch+" first")
+		"push "+branch+" with git push "+sio.Word(remote)+" "+sio.Word(branch)+"; when it is refused, fetch and merge "+remote+"/"+branch+" first")
 }
 
 // target gives the branch checked out and the remote of the default branch, or the finding why there is none.

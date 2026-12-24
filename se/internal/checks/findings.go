@@ -14,6 +14,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/items"
 	"se/internal/msg"
 	"se/internal/sentinel/sentinelname"
 	"se/internal/state"
@@ -180,6 +181,17 @@ func Release(x sio.IO) (Result, error) {
 	}
 	in := state.Read(x, Settings(), "")
 	return sure(x, func() (Result, error) { return anew(x, "", files) }, func(id string) bool { l, on := level(in, id, ""); return on && l != "info" })
+}
+
+// Copied is Release for a checkout x of the files that no hub follows: ids is the index of its items. It keeps no finding.
+func Copied(x sio.IO, files []string, ids func(ids []string) items.IDs) (Result, error) {
+	t := newRun(x)
+	t.x.Hub, t.whole, t.ask = nil, true, func(ask []string) (items.IDs, error) { return ids(ask), nil }
+	res, err := t.checkAll("", files, true)
+	if err == nil && t.se() {
+		_, err = t.looked("", &res)
+	}
+	return res, err
 }
 
 // Blocking runs the rules on the changed files at the levels in force (the prose rules too: a person may raise

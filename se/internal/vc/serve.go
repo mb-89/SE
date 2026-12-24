@@ -327,7 +327,7 @@ func write(v sio.VersionControl, f Forge, args map[string]any) (msg.Message, err
 		if message == "" {
 			message = name
 		}
-		if err := v.Tag(name, message); err != nil {
+		if err := v.Tag(name, "HEAD", message); err != nil {
 			return nil, failed(op, err)
 		}
 	}

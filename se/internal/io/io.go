@@ -354,7 +354,7 @@ type VersionControl interface {
 	// Tags gives the tags of the repository, each with the commit it names.
 	Tags() ([]Tag, error)
 	// Tag makes an annotated tag with the message on HEAD's commit. A tag of that name already there: an error.
-	Tag(name, message string) error
+	Tag(name, at, message string) error
 
 	// Pulls gives the pull requests of the remote by the commit of their branch, as GitHub keeps them: refs/pull/<n>/head for each one, also when
 	// it is closed. One that has a refs/pull/<n>/merge is Open; an open one with a conflict has none. It asks the remote once, and fails when the

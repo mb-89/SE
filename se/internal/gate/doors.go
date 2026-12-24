@@ -164,8 +164,8 @@ func (g git) PushWithLease(remote string, branch string, expect string) error {
 	return do(g.may, writes("PushWithLease", remote, branch, expect), func() error { return g.VersionControl.PushWithLease(remote, branch, expect) })
 }
 func (g git) Tags() ([]sio.Tag, error) { return ask(g.may, reads("Tags"), g.VersionControl.Tags) }
-func (g git) Tag(name string, message string) error {
-	return do(g.may, writes("Tag", name), func() error { return g.VersionControl.Tag(name, message) })
+func (g git) Tag(name string, at string, message string) error {
+	return do(g.may, writes("Tag", name), func() error { return g.VersionControl.Tag(name, at, message) })
 }
 func (g git) Pulls(remote string) (map[string][]sio.Pull, error) {
 	return ask(g.may, reads("Pulls", remote), func() (map[string][]sio.Pull, error) { return g.VersionControl.Pulls(remote) })

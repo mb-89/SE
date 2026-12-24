@@ -83,9 +83,11 @@ func TestHomeRefusesDerivedView(t *testing.T) {
 	if cause != "1 derived file in the commit: docs/a.html (from docs/a.md)" || !strings.Contains(remedy, "docs/a.html") {
 		t.Fatalf("%s; %s", cause, remedy)
 	}
-	_ = f.Seed("docs/a b.html", []byte(page))
-	if _, remedy := Home(f, []string{"docs/a b.html"}); !strings.Contains(remedy, `git rm --cached "docs/a b.html")`) {
-		t.Fatalf("a path with a space: %s", remedy)
+	for p, word := range map[string]string{"docs/a b.html": "'docs/a b.html'", "a;touch${IFS}pwned.html": "'a;touch${IFS}pwned.html'", "$(x).html": "'$(x).html'", "-r.html": "./-r.html"} {
+		_ = f.Seed(p, []byte(page))
+		if _, remedy := Home(f, []string{p}); !strings.Contains(remedy, "git rm --cached "+word+")") {
+			t.Errorf("the path %s: %s", p, remedy)
+		}
 	}
 	cause, _ = Home(f, []string{"docs/a.html", "b.html", "c.html", "d.html"})
 	if !strings.HasPrefix(cause, "4 derived files in the commit: ") || !strings.HasSuffix(cause, "and 1 more") {

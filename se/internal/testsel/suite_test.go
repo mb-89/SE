@@ -7,32 +7,32 @@ import (
 	sio "se/internal/io"
 )
 
-// C32 use 4 (F15): a second release suite on the same inputs runs no test again: the passed results are reused.
-// A test that failed, or whose inputs changed, runs again.
+// C32 use 4 (F15): a second release suite on the same files takes the passes of the first. It takes none of another run, or of another
+// environment: what a test reads there no hash of its files says.
+//
+// serves: F15.b
 func TestAllReusesPassed(t *testing.T) {
 	x, tree, p, _ := goWorld(t)
 	var runs []string
-	p.TeachProgram("go", func(args []string, _ string) sio.Result {
-		runs = append(runs, strings.Join(args, " "))
-		out := `{"Action":"pass","Package":"m/a","Test":"TestA"}
-{"Action":"pass","Package":"m/a","Test":"TestA2"}
-{"Action":"pass","Package":"m/b","Test":"TestB"}
-`
-		return sio.Result{Stdout: out}
-	})
+	p.TeachProgram("go", goPasses(&runs, nil))
+	ranNow(x, &runs, "--all")
 	files, _ := x.VCS.Files("HEAD")
-	o, err := All(x, files, "t1")
-	if err != nil || o.Selected != 3 || o.Reused != 0 {
-		t.Fatalf("first: %+v %v", o, err)
-	}
-	o, err = All(x, files, "t1")
-	if err != nil || o.Selected != 3 || o.Passed != 3 || o.Reused != 3 || len(runs) != 1 {
-		t.Fatalf("second: %+v %v %q", o, err, runs)
-	}
-	_ = tree.Seed("a/a.go", []byte("package a\n\n// A changed.\n"))
-	o, err = All(x, files, "t2")
-	if err != nil || o.Reused != 1 || runs[len(runs)-1] != "test -json -count=1 m/a" {
-		t.Fatalf("changed: %+v %v %q", o, err, runs)
+	x.Env = map[string]string{"DB": "1"}
+	for _, c := range []struct {
+		what   string
+		change func()
+		reused int
+	}{
+		{"after se test", func() {}, 0},
+		{"a second one", func() {}, 3},
+		{"with no database", func() { x.Env = map[string]string{} }, 0},
+		{"with it again", func() { x.Env = map[string]string{"DB": "1"} }, 0}, // the last run on a tree is the one that is kept
+		{"after a change", func() { _ = tree.Seed("a/a.go", []byte("package a\n\n// A changed.\n")) }, 1},
+	} {
+		c.change()
+		if o, err := All(x, files, "t1"); err != nil || o.Passed != 3 || o.Reused != c.reused {
+			t.Errorf("%s: %d reused of %d, %v; want %d", c.what, o.Reused, o.Passed, err, c.reused)
+		}
 	}
 }
 

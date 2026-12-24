@@ -36,6 +36,7 @@ type checkRun struct {
 	twice   map[string][]string // an ID in its normal form -> the items that name it, when they are two or more
 	kinds   map[string]bool     // the letters of the IDs that were asked for and that an ID of the project has (items.Letters)
 	index   error               // why the index did not answer; nil: it did
+	ask     askIDs              // the index
 	ages    map[string]int      // the first commit of each file, read once per run and only for an ID that two items name
 	kept    []keptFile          // the findings the run keeps, written once at its end (flush)
 	stale   map[string]bool     // the I/O modules that were asked for, by name: whether the suite of each is stale
@@ -110,10 +111,14 @@ type Missed struct {
 	Rules []string
 }
 
+// askIDs asks an item index which of ids the project holds, and how many items.
+type askIDs func(ids []string) (items.IDs, error)
+
 // newRun gives a run on x.
 func newRun(x sio.IO) *checkRun {
 	x.Files = sio.Still(x.Files) // each rule on each file asks for the same documents
-	return &checkRun{x: x, texts: map[string][]byte{}, asked: map[string]bool{}, known: map[string]bool{}, kinds: map[string]bool{},
+	ask := func(ids []string) (items.IDs, error) { return items.AskIDs(x.Hub, sentinelname.ModuleName, ids) }
+	return &checkRun{x: x, ask: ask, texts: map[string][]byte{}, asked: map[string]bool{}, known: map[string]bool{}, kinds: map[string]bool{},
 		twice: map[string][]string{}, stale: map[string]bool{}, was: map[string]*checkRun{}, project: newProject()}
 }
 
@@ -249,7 +254,7 @@ func (t *checkRun) look(ids []string) {
 		if t.index != nil {
 			return
 		}
-		got, err := items.AskIDs(t.x.Hub, sentinelname.ModuleName, part)
+		got, err := t.ask(part)
 		if err != nil {
 			t.index = t.noIndex(err)
 			return
@@ -314,9 +319,9 @@ func (t *checkRun) anItem(rule string) (some, ok bool) {
 	}
 	if t.some == nil {
 		if t.index == nil {
-			n, err := items.AskItems(t.x.Hub, sentinelname.ModuleName)
+			got, err := t.ask(nil)
 			if err == nil {
-				some = n > 0
+				some = got.Items > 0
 				t.some = &some
 				return some, true
 			}

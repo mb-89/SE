@@ -34,7 +34,7 @@ func pushCard(x sio.IO, schema state.Schema, work, main, remote, bump string) cl
 	}
 	file, err := versionFile(x, schema)
 	if err != nil {
-		return *noSettings(err, strings.TrimSuffix("se push --bump "+bump, " --bump "))
+		return *noSettings(err, bumping(bump))
 	}
 	to := target{main: main, base: cmp.Or(onMain, near), version: file, blessed: true}
 	if onMain != "" {
@@ -62,7 +62,7 @@ func pushCard(x sio.IO, schema state.Schema, work, main, remote, bump string) cl
 		if in, err := holds(x.VCS, work, far); err != nil {
 			return cli.Fail(errid.VcGit, "cannot read "+work+" ("+gitwords.Line(err)+")", "se push again")
 		} else if !in {
-			return cli.Refuse(errid.LandApart, remote+"/"+work+" has commits that "+work+" lacks", "git merge "+remote+"/"+work+", then se push")
+			return cli.Refuse(errid.LandApart, remote+"/"+work+" has commits that "+work+" lacks", "git merge "+sio.Word(remote+"/"+work)+", then se push")
 		}
 	}
 	moves, err := checks.BacklogMoves(x, to.from, work)

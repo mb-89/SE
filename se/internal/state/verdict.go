@@ -15,7 +15,7 @@ import (
 // of a blessed issue has, so that the state of a gate reads one form (wstate.BlessIn). The caller asked the person in a terminal
 // of their own. Who is the name that Git commits with, and when is SE's clock.
 func BlessStep(x sio.IO, id string) cli.Answer {
-	model, step, refused := stepFor(x, id, "se "+id)
+	model, step, refused := stepFor(x, id, "se "+sio.Word(id))
 	if refused != nil {
 		return *refused
 	}

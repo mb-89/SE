@@ -208,7 +208,7 @@ func (c check) run(x sio.IO) (red *cli.Note, printed string, err error) {
 	if why == "" {
 		why = fmt.Sprintf("exit %d: %s", r.Exit, LastLine(printed))
 	}
-	remedy := "correct it, then se test --checks " + quoted(c.Name)
+	remedy := "correct it, then se test --checks " + sio.Word(c.Name)
 	if state.Mode(x) == "SE" {
 		at := c.file("output.txt")
 		if err := x.Files.Write(at, []byte(printed), owner); err != nil {
@@ -217,14 +217,6 @@ func (c check) run(x sio.IO) (red *cli.Note, printed string, err error) {
 		remedy = "read " + at + ", " + remedy
 	}
 	return &cli.Note{Cause: "the check " + c.Name + " of " + ListPath + " is red: " + why, Remedy: remedy}, printed, nil
-}
-
-// quoted gives a name as one word of the shell.
-func quoted(name string) string {
-	if strings.Contains(name, " ") {
-		return `"` + name + `"`
-	}
-	return name
 }
 
 // runList is `se test --checks [<name>...]`: it runs each check of the list but the tests, or the named ones, to the end. A red one

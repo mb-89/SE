@@ -78,7 +78,7 @@ func TestAFailingGitIsAnError(t *testing.T) {
 		"Push": func(r *Real) (any, error) { return nil, r.Push("origin", "main") },
 		"Tags": func(r *Real) (any, error) { ts, err := r.Tags(); return len(ts), err },
 		"Tag": func(r *Real) (any, error) {
-			err := r.Tag("v2", "two")
+			err := r.Tag("v2", "HEAD", "two")
 			c := clean(r)
 			defer c.Close()
 			ts, _ := c.Tags()
