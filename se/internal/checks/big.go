@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"se/internal/api"
+	"se/internal/errid/register"
 	sio "se/internal/io"
 	"se/internal/state"
 )
@@ -75,7 +76,7 @@ func AtPush(x sio.IO, rule, chat string) string {
 	if rule == ManyName {
 		given = "warning"
 	}
-	key := api.LevelKey(api.RuleID(rule))
+	key := api.LevelKey(register.RuleID(rule))
 	v, _ := state.Read(x, state.Schema{key: given}, chat).Get(key)
 	level, _ := v.Value.(string)
 	return level

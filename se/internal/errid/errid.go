@@ -6,8 +6,6 @@
 // se test --update se/internal/errid, and give the constant to msg.Refuse, cli.Refuse or cli.Fail.
 package errid
 
-import "strings"
-
 // ID is the ID of an error. Only the constants of this package are one: a text, or a type of another package, is none. nil is
 // no ID: that of a warning, or of an answer from a program with no IDs.
 type ID interface {
@@ -36,13 +34,4 @@ func Text(i ID) string {
 		return ""
 	}
 	return i.String()
-}
-
-// Name gives the name of the constant of the error id: LandPushBlocked for land.push.blocked.
-func Name(id string) string {
-	name := ""
-	for _, w := range strings.FieldsFunc(id, func(r rune) bool { return r == '.' || r == '-' }) {
-		name += strings.ToUpper(w[:1]) + w[1:]
-	}
-	return name
 }

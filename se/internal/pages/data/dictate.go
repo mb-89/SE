@@ -14,9 +14,5 @@ func Dictate(page []byte) []byte {
 	if bytes.Contains(page, []byte(`id="se-dictate"`)) {
 		return page
 	}
-	i := bytes.LastIndex(page, []byte("</body>"))
-	if i < 0 {
-		i = len(page)
-	}
-	return bytes.Join([][]byte{page[:i], []byte("<script id=\"se-dictate\">\n" + dictation + "</script>\n"), page[i:]}, nil)
+	return before(page, "</body>", "<script id=\"se-dictate\">\n"+dictation+"</script>\n")
 }

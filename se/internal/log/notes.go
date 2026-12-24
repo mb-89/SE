@@ -1,6 +1,7 @@
 package log
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"slices"
@@ -14,13 +15,10 @@ import (
 // NotesName is the request notes.go answers.
 const NotesName = "notes/local"
 
-// noteKey is the key of the note id in the bucket: the id itself (LOG1.4 L4).
-func noteKey(id string) string { return id }
-
 // NoNote stands for the id and the session of an ask that names no note: a list.
 const NoNote = "*"
 
-// Notes is the Log element's local notes (LOG1.3), in a bucket of the hub: the one store of Learn's notes.
+// Notes is the Log element's local notes (LOG1.3), in a bucket of the hub with the id of a note as its key (LOG1.4 L4): the one store of Learn's notes.
 type Notes struct {
 	bucket sio.Bucket
 	told   func(n int) // learns how many notes are kept; nil: nobody asks
@@ -48,16 +46,14 @@ func (n *Notes) Local(ask msg.Message) ([]msg.Message, error) {
 		return nil, err
 	}
 	a := ask.(*msg.Note)
+	n.mu.Lock()
+	defer n.mu.Unlock()
 	if a.Op == "list" {
-		n.mu.Lock()
-		defer n.mu.Unlock()
 		return n.list()
 	}
 	if err := noteID(a.ID); err != nil {
 		return nil, err
 	}
-	n.mu.Lock()
-	defer n.mu.Unlock()
 	switch a.Op {
 	case "keep":
 		return n.keep(a)
@@ -68,7 +64,7 @@ func (n *Notes) Local(ask msg.Message) ([]msg.Message, error) {
 		}
 		return []msg.Message{kept}, nil
 	case "delete":
-		if err := n.bucket.Delete(noteKey(a.ID)); err != nil {
+		if err := n.bucket.Delete(a.ID); err != nil {
 			return nil, storeRefusal(a.ID, err)
 		}
 		n.count()
@@ -91,15 +87,20 @@ func (n *Notes) keep(a *msg.Note) ([]msg.Message, error) {
 		return nil, err
 	}
 	old, err := n.load(a.ID)
-	switch {
-	case err != nil:
+	if err != nil {
 		return nil, err
-	case old == nil:
-		if _, err := n.bucket.Put(noteKey(a.ID), data); err != nil {
+	}
+	same := *note // the same words of a session are one note, on the file that it named first
+	if old != nil {
+		same.Path, note.Path = old.Path, cmp.Or(old.Path, note.Path)
+	}
+	switch {
+	case old == nil || *old == same && old.Path != note.Path: // one that was kept without its file gets it now
+		if _, err := n.bucket.Put(a.ID, data); err != nil {
 			return nil, storeRefusal(a.ID, err)
 		}
 		n.count()
-	case *old != *note:
+	case *old != same:
 		return nil, msg.Refuse(errid.NotesTaken, "notes/local keeps another note under the id "+a.ID,
 			"one note per id", "give the new note a new id; the kept note stays")
 	}
@@ -141,7 +142,7 @@ func (n *Notes) get(id string) (*msg.Note, error) {
 
 // load reads the kept note id, without its op; nil when there is none.
 func (n *Notes) load(id string) (*msg.Note, error) {
-	data, _, err := n.bucket.Get(noteKey(id))
+	data, _, err := n.bucket.Get(id)
 	if errors.Is(err, sio.ErrNoKey) {
 		return nil, nil
 	}

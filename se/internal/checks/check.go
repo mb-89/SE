@@ -17,10 +17,11 @@ import (
 	"se/internal/checks/issuerefs"
 	"se/internal/cli"
 	"se/internal/errid"
+	"se/internal/errid/register"
 	sio "se/internal/io"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/items"
-	"se/internal/learn/retro"
+	"se/internal/learn/retro/tracked"
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/resolve/spelling"
@@ -651,7 +652,7 @@ func fileRules(formats map[string]string) []rule {
 		{id: string(errid.TestMissing), reads: contracts, find: untested, tree: true, places: byCause},
 		{id: string(errid.IdTwice), reads: md, find: duplicateID, tree: true, places: byItem},
 		{id: string(errid.IdByHand), reads: md, find: notTaken, tree: true},
-		{id: string(errid.RetroTracked), reads: retro.IsFile, find: aRetro, places: byCause, late: true},
+		{id: string(errid.RetroTracked), reads: tracked.IsFile, find: aRetro, places: byCause, late: true},
 		{id: ExampleRule, reads: md, find: noExample},
 		{id: issuerefs.Defers, reads: md, find: issueRefs(issuerefs.Defers)},
 		{id: issuerefs.Bare, reads: md, find: issueRefs(issuerefs.Bare)},
@@ -670,7 +671,7 @@ const FailRule = string(errid.SeFailed)
 // locked (C04): each has rule.<id>.level, for the person. A person's level replaces the reporter's severity.
 func levels() map[string]string {
 	out := map[string]string{}
-	for _, e := range errid.Rules() {
+	for _, e := range register.Rules() {
 		out[e.ID.String()] = e.Level
 	}
 	return out

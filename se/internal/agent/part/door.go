@@ -25,7 +25,7 @@ import (
 	"se/internal/io/programs"
 	"se/internal/io/statedir"
 	"se/internal/io/vcs"
-	"se/internal/module"
+	"se/internal/module/host"
 	"se/internal/module/world"
 	"se/internal/msg"
 	"se/internal/resolve"
@@ -35,7 +35,7 @@ import (
 
 // openDoor runs SE's local door (AB1.5) with the agent's hook route and the route of the language server, on socket, and
 // gives its stop. notes are the band's, also when a hook writes the feed (AB5.7).
-func (c Commands) openDoor(h module.Host, socket *localdoor.Socket, above *statusbar.Above, notes func(top string) func() statusbar.Notes) (func(), error) {
+func (c Commands) openDoor(h host.Host, socket *localdoor.Socket, above *statusbar.Above, notes func(top string) func() statusbar.Notes) (func(), error) {
 	env := h.Env
 	var mu sync.Mutex
 	places := map[string]bridgehead.Place{} // by cwd: git and the state folder are read once per folder

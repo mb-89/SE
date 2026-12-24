@@ -1,8 +1,8 @@
 package resolve
 
 import (
+	"cmp"
 	_ "embed"
-	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -69,12 +69,7 @@ func (c *Checker) Parse(path string, data []byte) (*Manifest, error) {
 			if slices.ContainsFunc(found, func(f broken) bool { return f.field == field }) {
 				continue // it is not there
 			}
-			var bad *SchemaError
-			var id errid.ID = errid.SettingsParamSchema
-			if errors.As(err, &bad) {
-				id = bad.ID
-			}
-			found = append(found, broken{id: id, field: field, cause: err.Error(), remedy: remedyAt(v, []string{"parameters", strconv.Itoa(i), "schema"})})
+			found = append(found, broken{id: err.ID, field: field, cause: err.Msg, remedy: remedyAt(v, []string{"parameters", strconv.Itoa(i), "schema"})})
 		}
 	}
 	if len(found) > 0 {
@@ -201,21 +196,15 @@ func cause(es []cueerrors.Error) string {
 
 // fieldName writes a path as the field of a manifest: commands[0].purpose.
 func fieldName(p []string) string {
-	var b strings.Builder
+	out := ""
 	for _, s := range p {
 		if _, err := strconv.Atoi(s); err == nil {
-			b.WriteString("[" + s + "]")
-			continue
+			out += "[" + s + "]"
+		} else {
+			out += "." + strings.Trim(s, `"`)
 		}
-		if b.Len() > 0 {
-			b.WriteString(".")
-		}
-		b.WriteString(strings.Trim(s, `"`))
 	}
-	if b.Len() == 0 {
-		return "the file"
-	}
-	return b.String()
+	return cmp.Or(strings.TrimPrefix(out, "."), "the file")
 }
 
 // remedyAt gives the @remedy of the nearest field on the path p that has one.

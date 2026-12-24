@@ -123,26 +123,7 @@ func seed(bk Bucket, contracts string, defaults map[string]json.RawMessage) erro
 	return err
 }
 
-// memBuckets are the buckets of a static router.
-type memBuckets struct {
-	mu sync.Mutex
-	m  map[string]*memBucket
-}
-
-// get gives the bucket name, made on first use.
-func (b *memBuckets) get(name string) *memBucket {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	if b.m == nil {
-		b.m = map[string]*memBucket{}
-	}
-	if b.m[name] == nil {
-		b.m[name] = &memBucket{entries: map[string]memEntry{}, watchers: map[string][]*memWatcher{}}
-	}
-	return b.m[name]
-}
-
-// memBucket is a bucket in memory. Watchers are called at once, in the order of the puts.
+// memBucket is a bucket in the memory of a static router. Watchers are called at once, in the order of the puts.
 type memBucket struct {
 	mu       sync.Mutex
 	rev      uint64
@@ -163,17 +144,26 @@ type memView struct {
 	open func() error
 }
 
-func (v memView) Get(key string) ([]byte, uint64, error) {
+// do runs fn on the bucket of an open connection.
+func (v memView) do(fn func(b *memBucket) error) error {
 	if err := v.open(); err != nil {
-		return nil, 0, err
+		return err
 	}
 	v.b.mu.Lock()
 	defer v.b.mu.Unlock()
-	e, ok := v.b.entries[key]
-	if !ok {
-		return nil, 0, sio.ErrNoKey
-	}
-	return slices.Clone(e.data), e.rev, nil
+	return fn(v.b)
+}
+
+func (v memView) Get(key string) (data []byte, rev uint64, err error) {
+	err = v.do(func(b *memBucket) error {
+		e, ok := b.entries[key]
+		if !ok {
+			return sio.ErrNoKey
+		}
+		data, rev = slices.Clone(e.data), e.rev
+		return nil
+	})
+	return data, rev, err
 }
 
 func (v memView) Put(key string, data []byte) (uint64, error) { return v.put(key, data, nil) }
@@ -183,90 +173,61 @@ func (v memView) Swap(key string, data []byte, rev uint64) (uint64, error) {
 }
 
 // put writes the entry of key; with was, only while the entry has that revision.
-func (v memView) put(key string, data []byte, was *uint64) (uint64, error) {
-	if err := v.open(); err != nil {
-		return 0, err
-	}
-	v.b.mu.Lock()
-	if was != nil && v.b.entries[key].rev != *was {
-		v.b.mu.Unlock()
-		return 0, ErrMoved
-	}
-	v.b.rev++
-	rev := v.b.rev
-	v.b.entries[key] = memEntry{data: slices.Clone(data), rev: rev}
-	ws := slices.Clone(v.b.watchers[key])
-	v.b.mu.Unlock()
+func (v memView) put(key string, data []byte, was *uint64) (rev uint64, err error) {
+	var ws []*memWatcher
+	err = v.do(func(b *memBucket) error {
+		if was != nil && b.entries[key].rev != *was {
+			return ErrMoved
+		}
+		b.rev++
+		rev = b.rev
+		b.entries[key] = memEntry{data: slices.Clone(data), rev: rev}
+		ws = slices.Clone(b.watchers[key])
+		return nil
+	})
 	for _, w := range ws {
 		w.fn(slices.Clone(data))
 	}
-	return rev, nil
+	return rev, err
 }
 
 func (v memView) Delete(key string) error {
-	if err := v.open(); err != nil {
-		return err
-	}
-	v.b.mu.Lock()
-	defer v.b.mu.Unlock()
-	delete(v.b.entries, key)
-	return nil
+	return v.do(func(b *memBucket) error { delete(b.entries, key); return nil })
 }
 
 func (v memView) Keys() ([]string, error) {
-	if err := v.open(); err != nil {
-		return nil, err
-	}
-	v.b.mu.Lock()
-	defer v.b.mu.Unlock()
-	keys := make([]string, 0, len(v.b.entries))
-	for k := range v.b.entries {
-		keys = append(keys, k)
-	}
-	slices.Sort(keys)
-	return keys, nil
+	all, err := v.All()
+	return slices.Sorted(maps.Keys(all)), err
 }
 
-func (v memView) Under(key string) (map[string][]byte, error) {
-	if err := v.open(); err != nil {
-		return nil, err
-	}
-	v.b.mu.Lock()
-	defer v.b.mu.Unlock()
-	out := map[string][]byte{}
-	for k, e := range v.b.entries {
-		if strings.HasPrefix(k, key+".") {
-			out[k] = slices.Clone(e.data)
+func (v memView) Under(key string) (map[string][]byte, error) { return v.from(key + ".") }
+
+func (v memView) All() (map[string][]byte, error) { return v.from("") }
+
+// from gives the entries whose key begins with start.
+func (v memView) from(start string) (out map[string][]byte, err error) {
+	err = v.do(func(b *memBucket) error {
+		out = map[string][]byte{}
+		for k, e := range b.entries {
+			if strings.HasPrefix(k, start) {
+				out[k] = slices.Clone(e.data)
+			}
 		}
-	}
-	return out, nil
-}
-
-func (v memView) All() (map[string][]byte, error) {
-	if err := v.open(); err != nil {
-		return nil, err
-	}
-	v.b.mu.Lock()
-	defer v.b.mu.Unlock()
-	out := map[string][]byte{}
-	for k, e := range v.b.entries {
-		out[k] = slices.Clone(e.data)
-	}
-	return out, nil
+		return nil
+	})
+	return out, err
 }
 
 func (v memView) Watch(key string, fn func([]byte)) (func(), error) {
-	if err := v.open(); err != nil {
-		return nil, err
-	}
 	w := &memWatcher{fn: func(data []byte) {
 		if v.open() == nil { // a closed connection gets nothing more
 			fn(data)
 		}
 	}}
-	v.b.mu.Lock()
-	v.b.watchers[key] = append(v.b.watchers[key], w)
-	v.b.mu.Unlock()
+	err := v.do(func(b *memBucket) error { b.watchers[key] = append(b.watchers[key], w); return nil })
+	if err != nil {
+		return nil, err
+	}
 	return func() {
 		v.b.mu.Lock()
 		defer v.b.mu.Unlock()

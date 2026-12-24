@@ -16,7 +16,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
-	"sort"
 	"strings"
 	"unicode/utf8"
 
@@ -114,14 +113,8 @@ func ParseList(text string) (*List, error) {
 		}
 		terms = append(terms, pattern{label: LabelPrivate, re: re})
 	}
-	l := &List{hosts: hosts}
-	for _, p := range pub {
-		if !off[p.label] {
-			l.patterns = append(l.patterns, p)
-		}
-	}
-	l.patterns = append(l.patterns, terms...)
-	return l, nil
+	pub = slices.DeleteFunc(pub, func(p pattern) bool { return off[p.label] })
+	return &List{patterns: append(pub, terms...), hosts: hosts}, nil
 }
 
 // listRefusal refuses a line of the private list. It names the line, never its text.
@@ -160,13 +153,7 @@ func (l *List) scrub(text string, counts func(pattern, []string) bool) (string, 
 	if len(spans) == 0 {
 		return text, nil
 	}
-	sort.Slice(spans, func(i, j int) bool {
-		a, b := spans[i], spans[j]
-		if a.start != b.start {
-			return a.start < b.start
-		}
-		return a.end > b.end
-	})
+	slices.SortStableFunc(spans, func(a, b span) int { return cmp.Or(a.start-b.start, b.end-a.end) }) // of two at one place the longer one first
 	var out strings.Builder
 	var hits []Hit
 	at := 0
