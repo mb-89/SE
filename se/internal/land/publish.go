@@ -50,36 +50,29 @@ type outgoing struct {
 }
 
 // declared gives what the project declares, nil when it names no place: then a release sends nothing.
-func declared(x sio.IO, schema state.Schema) (o *outgoing, places []string, err error) {
+func declared(x sio.IO, schema state.Schema) (o *outgoing, places []string) {
 	ls := state.Read(x, schema, "")
-	text := func(key string) string {
-		s, no := ofProject(ls, schema, key)
-		err = errors.Join(err, no)
-		return s
-	}
+	text := func(key string) string { return ofProject(ls, schema, key, "se release") }
 	for _, p := range strings.Split(text(placesKey), ",") {
 		if p = strings.TrimSpace(p); p != "" && !slices.Contains(places, p) {
 			places = append(places, p)
 		}
 	}
 	if len(places) == 0 {
-		return nil, nil, err
+		return nil, nil
 	}
-	o = &outgoing{x: x, branch: text("release.branch"), build: text(buildKey), artifacts: text(artifactsKey), pages: text(pagesKey)}
-	return o, places, err
+	return &outgoing{x: x, branch: text("release.branch"), build: text(buildKey), artifacts: text(artifactsKey), pages: text(pagesKey)}, places
 }
 
 // open opens each place, so that one that cannot take the release stops it before the question. close ends their work.
-func (o *outgoing) open(places []string) *cli.Answer {
+func (o *outgoing) open(places []string) {
 	for _, p := range places {
 		t, err := o.target(p)
 		if err != nil {
-			a := cli.Refuse(errid.LandPublishPlace, "no release to the place "+p+": "+gitwords.Line(err), "correct "+placesKey+", or make the place answer, then se release")
-			return &a
+			halt(cli.Refuse(errid.LandPublishPlace, "no release to the place "+p+": "+gitwords.Line(err), "correct "+placesKey+", or make the place answer, then se release"))
 		}
 		o.targets = append(o.targets, t)
 	}
-	return nil
 }
 
 func (o *outgoing) close() {
@@ -148,126 +141,87 @@ func (o *outgoing) target(place string) (pub.Target, error) {
 
 // make builds what goes out. dev is the commit of the default branch, and tip the one of the release, which is checked out;
 // way is the record of the release under way. The release is built last, so its files stay in the folders of the build.
-func (o *outgoing) make(version, notes, dev, tip string, way state.UnderWay) *cli.Answer {
+func (o *outgoing) make(version, notes, dev, tip string, way state.UnderWay) {
+	const again = "se release"
 	x := o.x
 	o.release = pub.Release{Version: version, WithPages: o.pages != "", Notes: notes}
-	at := func(id string) *cli.Answer {
+	at := func(id string) {
 		way.At = id
-		if err := mark(x, way); err != nil {
-			a := cli.Fail(errid.StateWrite, "cannot write "+state.UnderWayPath+" ("+err.Error()+")", "se release again")
-			return &a
-		}
-		if err := x.VCS.Checkout(id); err != nil {
-			a := cli.Refuse(errid.LandCheckout, "cannot check out "+id[:min(7, len(id))]+" ("+gitwords.Line(err)+")", "se release again")
-			return &a
-		}
-		return nil
+		wrote(mark(x, way), state.UnderWayPath, again)
+		must(x.VCS.Checkout(id), cli.Refuse, errid.LandCheckout, "cannot check out "+id[:min(7, len(id))], "se release again")
 	}
 	apart := false
 	if o.pages != "" {
 		diff, err := x.VCS.Changed(dev + ".." + tip)
-		if err != nil {
-			a := cli.Fail(errid.VcGit, "cannot compare the release with the version in work ("+gitwords.Line(err)+")", "se release again")
-			return &a
-		}
+		git(err, "compare the release with the version in work", again)
 		apart = slices.ContainsFunc(diff, func(p string) bool { return !strings.HasPrefix(p, releases) })
 	}
-	var no *cli.Answer
 	if apart {
-		if no = at(dev); no != nil {
-			return no
-		}
-		if no = o.run(); no != nil {
-			return no
-		}
-		if o.release.Dev, no = o.folder(pagesKey, o.pages); no != nil {
-			return no
-		}
-		if no = at(tip); no != nil {
-			return no
-		}
+		at(dev)
+		o.run()
+		o.release.Dev = o.folder(pagesKey, o.pages)
+		at(tip)
 	}
-	if no = o.run(); no != nil {
-		return no
-	}
-	if o.release.Artifacts, no = o.folder(artifactsKey, o.artifacts); no != nil {
-		return no
-	}
-	if o.release.Pages, no = o.folder(pagesKey, o.pages); no != nil {
-		return no
-	}
+	o.run()
+	o.release.Artifacts, o.release.Pages = o.folder(artifactsKey, o.artifacts), o.folder(pagesKey, o.pages)
 	if !apart {
 		o.release.Dev = o.release.Pages
 	}
 	if err := o.release.Check(); err != nil {
-		return stop("the build of the release is not whole: "+err.Error(), "correct "+buildKey+", "+artifactsKey+" or "+pagesKey+", then se release")
+		badBuild("the build of the release is not whole: "+err.Error(), "correct "+buildKey+", "+artifactsKey+" or "+pagesKey+", then se release")
 	}
-	if no := o.private(); no != nil {
-		return no
-	}
+	o.private()
 	for _, t := range o.targets { // a place that is not SE's takes nothing, and each file arrives as it is
 		changed, err := t.Takes(o.release)
 		if err != nil {
-			a := cli.Refuse(errid.LandPublishPlace, "no release to the place "+t.Name()+": "+gitwords.Line(err), "do that, or correct "+placesKey+", then se release")
-			return &a
+			halt(cli.Refuse(errid.LandPublishPlace, "no release to the place "+t.Name()+": "+gitwords.Line(err), "do that, or correct "+placesKey+", then se release"))
 		}
 		for _, dir := range changed {
 			o.changed = append(o.changed, dir+" of "+t.Name())
 		}
 	}
-	return nil
 }
 
-func stop(cause, remedy string) *cli.Answer {
-	a := cli.Refuse(errid.LandPublishBuild, cause, remedy)
-	return &a
-}
+func badBuild(cause, remedy string) { halt(cli.Refuse(errid.LandPublishBuild, cause, remedy)) }
 
 // run runs the build of the project. What it makes is no work to commit, so Git has to ignore it.
-func (o *outgoing) run() *cli.Answer {
+func (o *outgoing) run() {
 	if o.build == "" {
-		return nil
+		return
 	}
 	r, why := testsel.InShell(o.x, o.build)
 	if why == "" && r.Exit != 0 {
 		why = fmt.Sprintf("it ended with exit %d: %s", r.Exit, testsel.LastLine(r.Stdout+"\n"+r.Stderr))
 	}
 	if why != "" {
-		return stop("the build of the release failed: "+o.build+": "+why, "make it pass on a work branch, se push, then se release")
+		badBuild("the build of the release failed: "+o.build+": "+why, "make it pass on a work branch, se push, then se release")
 	}
 	untracked, changed, err := local(o.x.VCS)
-	if err != nil {
-		a := cli.Fail(errid.VcGit, "cannot list the local changes ("+gitwords.Line(err)+")", "se release again")
-		return &a
-	}
+	git(err, "list the local changes", "se release")
 	if made := append(untracked, changed...); len(made) > 0 {
-		return stop("the build of the release changed files that Git takes: "+testsel.Brief(made), "name what the build makes in .gitignore, commit it, then se release")
+		badBuild("the build of the release changed files that Git takes: "+testsel.Brief(made), "name what the build makes in .gitignore, commit it, then se release")
 	}
-	return nil
 }
 
 // folder reads the folder that the setting key names; none for "".
-func (o *outgoing) folder(key, dir string) (pub.Files, *cli.Answer) {
+func (o *outgoing) folder(key, dir string) pub.Files {
 	if dir == "" {
-		return nil, nil
+		return nil
 	}
 	fs, err := pub.Tree(o.x.Files, dir)
 	if errors.Is(err, sio.ErrNotFound) {
-		return nil, stop("there is no folder "+dir+" after the build of the release", "correct "+key+" or "+buildKey+", then se release")
+		badBuild("there is no folder "+dir+" after the build of the release", "correct "+key+" or "+buildKey+", then se release")
 	}
-	if err != nil {
-		return nil, stop("cannot read "+dir+" ("+err.Error()+")", "correct "+key+", then se release")
-	}
-	return fs, nil
+	must(err, cli.Refuse, errid.LandPublishBuild, "cannot read "+dir, "correct "+key+", then se release")
+	return fs
 }
 
 // private reads each text before the question, as the private check does for a push: a public host gets none with something
 // private in it (F54.d).
-func (o *outgoing) private() *cli.Answer {
+func (o *outgoing) private() {
 	if len(o.urls) == 0 {
-		return nil
+		return
 	}
-	again := "se release"
 	list, err := privacy.PrivateList(o.x)
 	texts := []private.Text{{At: "the notes of the release", Body: o.release.Notes}}
 	for _, part := range []struct {
@@ -285,15 +239,12 @@ func (o *outgoing) private() *cli.Answer {
 			err = list.Send(u, texts)
 		}
 	}
-	return refused(err, again)
+	clean(err, "se release")
 }
 
 // line tells the person what goes where.
 func (o *outgoing) line() string {
-	files := "1 file"
-	if n := len(o.release.Artifacts); n != 1 {
-		files = fmt.Sprintf("%d files", n)
-	}
+	files := counted(len(o.release.Artifacts), "file", "files")
 	if o.release.WithPages {
 		files += ", pages " + o.release.Version + " and " + pub.DevPages + ","
 	}
@@ -345,10 +296,10 @@ func (o *outgoing) page(a cli.Answer, remote string) cli.Answer {
 	return a
 }
 
-// tagged refuses to publish a version whose tag the remote of the project does not have: the push of the tag can have failed.
-func (o *outgoing) tagged(remote, last string, tags []sio.Tag) *cli.Answer {
+// tagged halts where the remote of the project does not have the tag of the version to publish: the push of the tag can have failed.
+func (o *outgoing) tagged(remote, last string, tags []sio.Tag) {
 	if remote == "" {
-		return nil
+		return
 	}
 	rs, err := o.x.VCS.Remotes()
 	i := slices.IndexFunc(rs, func(r sio.Remote) bool { return r.Name == remote })
@@ -356,18 +307,11 @@ func (o *outgoing) tagged(remote, last string, tags []sio.Tag) *cli.Answer {
 	if err == nil && i >= 0 {
 		far, err = o.x.VCS.RemoteTags(rs[i].URL)
 	}
-	if err != nil {
-		a := cli.Refuse(errid.LandRemoteSilent, "cannot read the tags of "+remote+" ("+gitwords.Line(err)+")", "make it answer, then se release")
-		return &a
-	}
-	same := func(g sio.Tag) bool {
+	must(err, cli.Refuse, errid.LandRemoteSilent, "cannot read the tags of "+remote, "make it answer, then se release")
+	when(!slices.ContainsFunc(far, func(g sio.Tag) bool {
 		return g.Name == last && slices.ContainsFunc(tags, func(h sio.Tag) bool { return h.Name == last && h.ID == g.ID })
-	}
-	if slices.ContainsFunc(far, same) {
-		return nil
-	}
-	a := cli.Refuse(errid.LandPublishPlace, "nothing published: "+remote+" does not have the tag "+last, "a person runs git push "+remote+" "+last+", then se release in a terminal")
-	return &a
+	}), cli.Refuse(errid.LandPublishPlace, "nothing published: "+remote+" does not have the tag "+last,
+		"a person runs git push "+remote+" "+last+", then se release in a terminal"))
 }
 
 // told gives the notes of a release as a page: the notes of its commits and the lines of its report.
@@ -378,56 +322,33 @@ func told(version, notes string, items []string) string {
 // publishAgain publishes the last release, which the tag last names and whose tree is checked out, to each place that does not
 // have all of it. nil: no place lacks it.
 func publishAgain(x sio.IO, schema state.Schema, t cli.Term, remote, last string, log []sio.Commit, tags []sio.Tag, dev, tip string, way state.UnderWay) *cli.Answer {
-	o, places, err := declared(x, schema)
-	if err != nil {
-		return noSettings(err, "se release")
-	}
+	o, places := declared(x, schema)
 	if o == nil {
 		return nil
 	}
 	o.agent = t.In == nil
 	defer o.close()
-	if no := o.open(places); no != nil {
-		return no
-	}
-	var lack []pub.Target
-	for _, p := range o.targets {
+	o.open(places)
+	o.targets = slices.DeleteFunc(o.targets, func(p pub.Target) bool {
 		there, err := p.Has(last)
 		if err != nil {
-			a := cli.Refuse(errid.LandPublishPlace, "cannot read the place "+p.Name()+": "+gitwords.Line(err), "make it answer, then se release")
-			return &a
+			halt(cli.Refuse(errid.LandPublishPlace, "cannot read the place "+p.Name()+": "+gitwords.Line(err), "make it answer, then se release"))
 		}
-		if !there {
-			lack = append(lack, p)
-		}
-	}
-	if len(lack) == 0 {
+		return there
+	})
+	if len(o.targets) == 0 {
 		return nil
 	}
-	o.targets = lack
-	if no := o.tagged(remote, last, tags); no != nil {
-		return no
-	}
-	if o.agent {
-		a := cli.Refuse(errid.LandPublishPlace, last+" is released, but not published to "+strings.Join(o.names(), ", "), o.again())
-		return &a
-	}
+	o.tagged(remote, last, tags)
+	when(o.agent, cli.Refuse(errid.LandPublishPlace, last+" is released, but not published to "+strings.Join(o.names(), ", "), o.again()))
 	before, since := lastTag(slices.DeleteFunc(slices.Clone(tags), func(g sio.Tag) bool { return g.ID == log[0].ID }), log)
 	var rec struct {
 		Report []string `yaml:"report"`
 	}
-	b, err := x.VCS.Show("HEAD", releases+format(mustSemver(last))+".yaml")
-	if errors.Is(err, sio.ErrNotFound) { // a tag that a person made has no record: its notes are those of its commits
-		err = nil
-	}
+	b, err := x.VCS.Show("HEAD", releases+format(mustSemver(last))+".yaml") // a tag that a person made has no record: its notes are those of its commits
 	promised, no := wants(x, before)
-	if err = errors.Join(err, yaml.Unmarshal(b, &rec), no); err != nil {
-		a := stopped(err, "read what "+last+" says")
-		return &a
-	}
-	if no := o.make(last, told(last, notes(since, promised), rec.Report), dev, tip, way); no != nil {
-		return no
-	}
+	able(errors.Join(found(err), yaml.Unmarshal(b, &rec), no), "read what "+last+" says")
+	o.make(last, told(last, notes(since, promised), rec.Report), dev, tip, way)
 	fmt.Fprintln(t.Out, last+" is released; "+o.line())
 	a := cli.Result("nothing published")
 	if t.Confirm("Publish it?") {

@@ -51,7 +51,7 @@ func PrePush(x sio.IO, schema state.Schema, args []string, in io.Reader) cli.Ans
 	if on {
 		return hookOn(x, releaseBranch(x, schema))
 	}
-	a := asOne(x, schema, cmp.Or(remote, "origin"), refs, in)
+	a := answered(func() cli.Answer { return asOne(x, schema, cmp.Or(remote, "origin"), refs, in) })
 	if err := state.Read(x, schema, "").Unread(); err != nil && a.Kind == cli.Done { // which branch is the release branch, and what is an error
 		a = a.Warn("pre-push: the settings of the project do not read ("+err.Error()+"); the push was checked with the defaults", "repair the file that the line names, then push")
 	}
@@ -61,34 +61,23 @@ func PrePush(x sio.IO, schema state.Schema, args []string, in io.Reader) cli.Ans
 // asOne gives the verdict on all that a push sends: the lines of Git's hook, or with no refs what is checked out.
 func asOne(x sio.IO, schema state.Schema, remote string, refs bool, in io.Reader) cli.Answer {
 	main, _, err := x.VCS.DefaultBranch()
-	if err != nil {
-		return unchecked(err)
-	}
+	known(err)
 	var lines []string
 	if !refs {
 		head, err := x.VCS.Head("HEAD")
-		if err != nil {
-			return unchecked(err)
-		}
-		far := none
-		c, err := x.VCS.Head("refs/remotes/" + remote + "/" + main)
-		if err == nil {
-			far = c.ID
-		} else if !errors.Is(err, sio.ErrNotFound) {
-			return unchecked(err)
-		}
-		lines = []string{"HEAD " + head.ID + " refs/heads/" + main + " " + far}
+		known(err)
+		far, err := x.VCS.Head("refs/remotes/" + remote + "/" + main)
+		known(found(err))
+		lines = []string{"HEAD " + head.ID + " refs/heads/" + main + " " + cmp.Or(far.ID, none)}
 	} else if in != nil {
 		b, err := io.ReadAll(io.LimitReader(in, refsLimit))
-		if err != nil {
-			return unchecked(err)
-		}
+		known(err)
 		if text := strings.TrimSpace(string(b)); text != "" {
 			lines = strings.Split(text, "\n")
 		}
 	}
 	a := judge(x, remote, main, releaseBranch(x, schema), lines)
-	if !refs && a.Kind == cli.Done && a.Result == "" { // a person asked; Git's hook hears a refusal and a warning alone
+	if !refs && a.Result == "" { // a person asked; Git's hook hears a refusal and a warning alone
 		a.Result = "a push of this commit to " + main + " may go"
 	}
 	return a
@@ -104,57 +93,51 @@ func releaseBranch(x sio.IO, schema state.Schema) string {
 	return name
 }
 
-// unchecked answers that SE has no verdict: the push goes on, so a broken SE keeps nobody from it.
-func unchecked(err error) cli.Answer {
-	return cli.Result("").Warn("pre-push: no verdict ("+err.Error()+"); the push goes unchecked", "se push, which checks first")
+// known halts where SE has no verdict, with a warning alone: the push goes on, so a broken SE keeps nobody from it.
+func known(err error) {
+	if err != nil {
+		halt(cli.Result("").Warn("pre-push: no verdict ("+err.Error()+"); the push goes unchecked", "se push, which checks first"))
+	}
 }
 
-// judge gives the verdict on the lines of a push to the remote: the first refusal, or nothing. What each line sends is read for
+// judge gives the verdict on the lines of a push to the remote: it halts with the first refusal. What each line sends is read for
 // private data, and the findings count for the branches main and release.
 func judge(x sio.IO, remote, main, release string, lines []string) cli.Answer {
 	said := cli.Result("")
+	look := func(do func() cli.Answer) {
+		a := answered(do)
+		when(a.Kind != cli.Done, a)
+		said.Warnings = append(said.Warnings, a.Warnings...) // a warning ends nothing: the next look can hold what stops the push
+	}
 	for _, l := range lines {
 		f := strings.Fields(l)
-		if len(f) != 4 {
-			return cli.Refuse(errid.CliUsage, fmt.Sprintf("pre-push cannot read the line %q", l), `give the lines of Git's pre-push hook: "<local ref> <commit> <remote ref> <commit>"`)
-		}
-		if strings.Trim(f[1], "0") == "" { // a delete sends nothing
+		when(len(f) != 4, cli.Refuse(errid.CliUsage, fmt.Sprintf("pre-push cannot read the line %q", l),
+			`give the lines of Git's pre-push hook: "<local ref> <commit> <remote ref> <commit>"`))
+		id, far := f[1], f[3]
+		if strings.Trim(id, "0") == "" { // a delete sends nothing
 			continue
 		}
-		ref := f[1]
+		ref := id
 		if strings.HasPrefix(f[0], "refs/tags/") {
 			ref = f[0] // a tag has a message of its own
 		}
-		if no := kept(x, remote, ref, "git push"); no != nil {
-			return *no
-		}
+		kept(x, remote, ref, "git push")
 		branch, isBranch := strings.CutPrefix(f[2], "refs/heads/")
-		if isBranch {
-			sends, err := checks.PushTakes(x, remote, f[1], f[3], "")
-			if err != nil {
-				return unchecked(err)
-			}
-			stop, warns := goesOut(x, sends, "", "; then push again")
-			if len(stop) > 0 {
-				return cli.RefuseAll(errid.LandPushBlocked, "stop the push", "fix each one below, then push again", stop)
-			}
-			for _, w := range warns {
-				said = said.Warn(w.Cause, w.Remedy)
-			}
-			a := losses(x, remote, main, f[1], f[3], branch != main && branch != release)
-			if a.Kind != cli.Done {
-				return a
-			}
-			said.Warnings = append(said.Warnings, a.Warnings...)
-		}
-		if !isBranch || branch != main && branch != release {
+		if !isBranch {
 			continue
 		}
-		a := verdict(x, branch, branch == release && branch != main, f[1], f[3])
-		if a.Kind != cli.Done {
-			return a
+		sends, err := checks.PushTakes(x, remote, id, far, "")
+		known(err)
+		stop, warns := goesOut(x, sends, "", "; then push again")
+		when(len(stop) > 0, cli.RefuseAll(errid.LandPushBlocked, "stop the push", "fix each one below, then push again", stop))
+		for _, w := range warns {
+			said = said.Warn(w.Cause, w.Remedy)
 		}
-		said.Warnings = append(said.Warnings, a.Warnings...) // a warning ends nothing: the next line can hold what stops the push
+		ofWork := branch != main && branch != release
+		look(func() cli.Answer { return losses(x, remote, main, id, far, ofWork) })
+		if !ofWork {
+			look(func() cli.Answer { return verdict(x, branch, branch != main, id, far) })
+		}
 	}
 	return said
 }
@@ -174,73 +157,52 @@ func losses(x sio.IO, remote, main, id, far string, work bool) cli.Answer {
 		}
 		far = c.ID
 	}
-	if err != nil {
-		return unchecked(err)
-	}
+	known(err)
 	fs, unseen, err := checks.LostInJoins(x, checks.Span{Remote: remote, From: far, To: id, New: work})
-	if err != nil {
-		return unchecked(err)
+	known(err)
+	if stop := of(fs, "error"); len(stop) > 0 {
+		return cli.RefuseAll(errid.LandPushBlocked, "stop the push", "fix each one below, commit, then push again", stop)
 	}
-	if fs = slices.DeleteFunc(fs, func(f checks.Finding) bool { return f.Severity != "error" }); len(fs) == 0 {
-		if unseen > 0 {
-			return cli.Result("").Warn(checks.NotCompared(unseen, remote))
-		}
-		return cli.Result("")
+	if unseen > 0 {
+		return cli.Result("").Warn(checks.NotCompared(unseen, remote))
 	}
-	return cli.RefuseAll(errid.LandPushBlocked, "stop the push", "fix each one below, commit, then push again", blocking(fs))
+	return cli.Result("")
 }
 
 // verdict judges the push of the commit id to the branch, which the remote has at far. SE looks at the files in the folder,
 // so they must be those of the commit.
 func verdict(x sio.IO, branch string, release bool, id, far string) cli.Answer {
 	head, err := x.VCS.Head("HEAD")
-	if err != nil {
-		return unchecked(err)
-	}
-	if head.ID != id {
-		return cli.Refuse(errid.LandCheckout, fmt.Sprintf("the push of %.7s to %s is not checked: another commit is checked out", id, branch),
-			"check that commit out, then push again; or se push")
-	}
+	known(err)
+	when(head.ID != id, cli.Refuse(errid.LandCheckout, fmt.Sprintf("the push of %.7s to %s is not checked: another commit is checked out", id, branch),
+		"check that commit out, then push again; or se push"))
 	files, err := x.VCS.Changed(far + ".." + id)
 	if err != nil { // the remote has no such branch, or a commit that this clone does not know: each file counts
-		if files, err = x.VCS.Files("HEAD"); err != nil {
-			return unchecked(err)
-		}
+		files, err = x.VCS.Files("HEAD")
+		known(err)
 	}
 	dirty, err := x.VCS.Changed("HEAD")
-	if err != nil {
-		return unchecked(err)
-	}
+	known(err)
 	open, which := slices.DeleteFunc(slices.Clone(files), func(p string) bool { return !slices.Contains(dirty, p) }), "pushed files"
 	if release { // its check reads every file from the disk, so a change of any file can hide an error that goes out
-		if _, open, err = local(x.VCS); err != nil {
-			return unchecked(err)
-		}
+		_, open, err = local(x.VCS)
+		known(err)
 		which = "files"
 	}
-	if len(open) > 0 {
-		return cli.Refuse(errid.LandUncommitted, "the push to "+branch+" is not checked: "+which+" have changes that are not committed ("+strings.Join(open[:min(3, len(open))], ", ")+")",
-			"commit them, or put them aside with git stash; then push again")
-	}
-	if err := Machinery(x); err != nil {
-		return unchecked(err)
-	}
+	when(len(open) > 0, cli.Refuse(errid.LandUncommitted, "the push to "+branch+" is not checked: "+which+" have changes that are not committed ("+strings.Join(open[:min(3, len(open))], ", ")+")",
+		"commit them, or put them aside with git stash; then push again"))
+	known(Machinery(x))
 	var stop []checks.Finding
 	var run checks.Result
 	if release {
-		if run, err = checks.Release(x); err != nil {
-			return unchecked(err)
-		}
+		run, err = checks.Release(x)
+		known(err)
 		o, err := checks.Open(x)
-		if err != nil {
-			return unchecked(err)
-		}
+		known(err)
 		stop = slices.DeleteFunc(o.Findings, func(f checks.Finding) bool { return f.Severity == "info" })
 	} else {
 		r, err := checks.Blocking(x, files)
-		if err != nil {
-			return unchecked(err)
-		}
+		known(err)
 		stop, run = r.Blocking, r.Result
 	}
 	// what se push kept of its own failure does not stop the push that repairs it
@@ -248,13 +210,7 @@ func verdict(x sio.IO, branch string, release bool, id, far string) cli.Answer {
 	if len(stop) == 0 {
 		return run.Tell(cli.Result(""))
 	}
-	each := blocking(stop)
-	for _, f := range stop {
-		if f.Severity == "warning" {
-			each = append(each, cli.Note{Cause: "warning " + f.Rule + " in " + at(f) + ": " + f.Cause, Remedy: f.Remedy})
-		}
-	}
-	a := cli.RefuseAll(errid.LandPushBlocked, "stop the push", "fix each one below, commit, then push again", each)
+	a := cli.RefuseAll(errid.LandPushBlocked, "stop the push", "fix each one below, commit, then push again", append(blocking(stop), of(stop, "warning")...))
 	a.Note.Cause = "the push to " + branch + " stops: " + counts(stop) + "; " + a.Note.Cause
 	return a
 }
@@ -262,19 +218,9 @@ func verdict(x sio.IO, branch string, release bool, id, far string) cli.Answer {
 // counts gives the findings by severity: "1 critical, 2 errors".
 func counts(fs []checks.Finding) string {
 	var out []string
-	for _, s := range []string{"critical", "error", "warning"} {
-		n := 0
-		for _, f := range fs {
-			if f.Severity == s {
-				n++
-			}
-		}
-		switch {
-		case n > 1 && s != "critical":
-			s += "s"
-			fallthrough
-		case n > 0:
-			out = append(out, fmt.Sprintf("%d %s", n, s))
+	for _, s := range [][2]string{{"critical", "critical"}, {"error", "errors"}, {"warning", "warnings"}} {
+		if n := len(of(fs, s[0])); n > 0 {
+			out = append(out, counted(n, s[0], s[1]))
 		}
 	}
 	return strings.Join(out, ", ")

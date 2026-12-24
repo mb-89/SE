@@ -1,7 +1,6 @@
 package land
 
 import (
-	"errors"
 	"fmt"
 	"strings"
 
@@ -19,18 +18,17 @@ import (
 // files that the remote lacks and pushes the branch. With no remote it says how to add one.
 // bump, "" for none, raises the version, on a work branch only.
 func PushWork(x sio.IO, schema state.Schema, bump string) cli.Answer {
+	return answered(func() cli.Answer { return pushWork(x, schema, bump) })
+}
+
+func pushWork(x sio.IO, schema state.Schema, bump string) cli.Answer {
 	if state.Mode(x) != "SE" {
 		return state.Foreign(x, "SE does not push here", "push with git")
 	}
 	main, remote, err := x.VCS.DefaultBranch()
-	if err != nil {
-		return cli.Refuse(errid.VcDefaultNone, gitwords.Line(err), "name it with git config init.defaultBranch <branch>, then se push")
-	}
+	must(err, cli.Refuse, errid.VcDefaultNone, "", "name it with git config init.defaultBranch <branch>, then se push")
 	work, err := x.VCS.Branch()
-	flow, no := state.Flow(x.VCS)
-	if no != nil {
-		return noFlow(no)
-	}
+	flow := managed(x)
 	if err != nil || work != main || flow {
 		_ = checks.First(x, checks.SmallTree) // Push refuses while the findings are not known, and names the check
 		a := Push(x, schema, bump)
@@ -39,58 +37,34 @@ func PushWork(x sio.IO, schema state.Schema, bump string) cli.Answer {
 		}
 		return left(x, a, remote, main, done)
 	}
-	if bump != "" {
-		return cli.Refuse(errid.VcBranchDefault, "on "+main+": the version rises on a work branch only", "git switch -c <name>, then se push --bump "+bump)
-	}
-	if remote == "" {
-		return cli.Refuse(errid.LandRemoteNone, "the project has no remote: the work is committed on this machine only", state.RemoteOffer)
-	}
+	when(bump != "", cli.Refuse(errid.VcBranchDefault, "on "+main+": the version rises on a work branch only", "git switch -c <name>, then se push --bump "+bump))
+	when(remote == "", noRemote())
 	head, err := x.VCS.Head("HEAD")
-	if err != nil {
-		return cli.Refuse(errid.LandNothing, "no commit to push ("+gitwords.Line(err)+")", "end a step with se <step>, then se push")
-	}
+	must(err, cli.Refuse, errid.LandNothing, "no commit to push", "end a step with se <step>, then se push")
 	far, err := x.VCS.Head(remote + "/" + main)
-	if err != nil && !errors.Is(err, sio.ErrNotFound) {
-		return cli.Fail(errid.VcGit, "cannot read "+remote+"/"+main+" ("+gitwords.Line(err)+")", "se push again")
-	}
+	git(found(err), "read "+remote+"/"+main, "se push")
 	if far.ID == head.ID {
 		return left(x, cli.Result("nothing to push"), remote, main, done)
 	}
-	if no := unread(x, schema, "se push"); no != nil {
-		return *no
-	}
+	readable(x, schema, "se push")
 	paths, err := x.VCS.Files("HEAD")
 	if err == nil && far.ID != "" {
 		paths, err = x.VCS.Changed(far.ID)
 	}
-	if err != nil {
-		return cli.Fail(errid.VcGit, "cannot list the files to push ("+gitwords.Line(err)+")", "se push again")
-	}
-	if err := checks.First(x, 0); err != nil {
-		return cli.Fail(errid.ChecksFailed, "cannot check the project ("+err.Error()+")", "se check --all, then se push")
-	}
-	if err := Machinery(x); err != nil {
-		return cli.Fail(errid.ChecksFailed, "cannot keep what SE found of its own files ("+err.Error()+")", "se push again")
-	}
+	git(err, "list the files to push", "se push")
+	must(checks.First(x, 0), cli.Fail, errid.ChecksFailed, "cannot check the project", "se check --all, then se push")
+	must(Machinery(x), cli.Fail, errid.ChecksFailed, "cannot keep what SE found of its own files", "se push again")
 	r, err := checks.Blocking(x, paths)
-	if err != nil {
-		return cli.Fail(errid.ChecksFailed, "cannot check the work ("+err.Error()+")", "se push again")
-	}
-	unseen := 0
+	must(err, cli.Fail, errid.ChecksFailed, "cannot check the work", "se push again")
+	stop, unseen := r.Blocking, 0
 	if far.ID != "" {
 		var lost []checks.Finding
 		lost, unseen, err = checks.LostInJoins(x, checks.Span{Remote: remote, From: far.ID, To: head.ID})
-		if err != nil {
-			return cli.Fail(errid.VcGit, "cannot compare the joins of "+main+" with their parents ("+gitwords.Line(err)+")", "se push again")
-		}
-		r.Blocking = append(r.Blocking, lost...)
+		git(err, "compare the joins of "+main+" with their parents", "se push")
+		stop = append(stop, lost...)
 	}
-	if len(r.Blocking) > 0 {
-		return cli.RefuseAll(errid.LandPushBlocked, "stop the push", "fix each one below, commit, then se push", blocking(r.Blocking))
-	}
-	if no := kept(x, remote, main, "se push"); no != nil {
-		return *no
-	}
+	when(len(stop) > 0, cli.RefuseAll(errid.LandPushBlocked, "stop the push", "fix each one below, commit, then se push", blocking(stop)))
+	kept(x, remote, main, "se push")
 	if err := x.VCS.Push(remote, main); err != nil {
 		return cli.Refuse(errid.LandRemoteRefused, fmt.Sprintf("%s does not take %s: %s", remote, main, gitwords.Line(err)), "fix what the remote names, then se push")
 	}
@@ -101,19 +75,22 @@ func PushWork(x sio.IO, schema state.Schema, bump string) cli.Answer {
 	return left(x, r.Tell(a), remote, main, done)
 }
 
-// noFlow answers that nobody knows whether se-flow manages the project: then nobody knows which branch a push may write.
-func noFlow(err error) cli.Answer {
-	return cli.Fail(errid.VcGit, "cannot read whether se-flow manages this project ("+gitwords.Line(err)+")", "se push again")
+// managed says whether se-flow manages the project. It halts where nobody knows it: then nobody knows which branch a push may write.
+func managed(x sio.IO) bool {
+	flow, err := state.Flow(x.VCS)
+	git(err, "read whether se-flow manages this project", "se push")
+	return flow
 }
 
-// unread refuses an act that counts on the settings in force when one of their files does not read: the defaults would count then, and
+func noRemote() cli.Answer {
+	return cli.Refuse(errid.LandRemoteNone, "the project has no remote: the work is committed on this machine only", state.RemoteOffer)
+}
+
+// readable halts an act that counts on the settings in force when one of their files does not read: the defaults would count then, and
 // a rule that the person made an error would be none.
-func unread(x sio.IO, schema state.Schema, again string) *cli.Answer {
-	if err := state.Read(x, schema, x.Harness.Caller(x.Env).Chat).Unread(); err != nil {
-		a := cli.Refuse(errid.SettingsFileUnreadable, "cannot read the settings ("+err.Error()+")", "fix the file that the line names, then "+again)
-		return &a
-	}
-	return nil
+func readable(x sio.IO, schema state.Schema, again string) {
+	must(state.Read(x, schema, x.Harness.Caller(x.Env).Chat).Unread(), cli.Refuse, errid.SettingsFileUnreadable,
+		"cannot read the settings", "fix the file that the line names, then "+again)
 }
 
 // done says that a push is the whole push.
@@ -126,11 +103,8 @@ func left(x sio.IO, a cli.Answer, remote, to, next string) cli.Answer {
 		return a
 	}
 	work, err := x.VCS.Branch()
-	if err != nil {
-		return a
-	}
-	untracked, dirty, err := local(x.VCS)
-	if err != nil {
+	untracked, dirty, no := local(x.VCS)
+	if err != nil || no != nil {
 		return a
 	}
 	files := "every file is committed"

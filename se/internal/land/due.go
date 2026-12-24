@@ -1,7 +1,6 @@
 package land
 
 import (
-	"errors"
 	"time"
 
 	sio "se/internal/io"
@@ -20,11 +19,8 @@ type Waiting struct {
 // a breaking change, so that the next version is a major one. A project with no release yet has none due.
 func (w *Waiting) ReleaseDue(x sio.IO) (bool, error) {
 	head, err := x.VCS.Tip("HEAD")
-	if errors.Is(err, sio.ErrNotFound) {
-		return false, nil
-	}
 	if err != nil {
-		return false, err
+		return false, found(err)
 	}
 	if head != w.head {
 		since, err := majorSince(x)
@@ -45,12 +41,7 @@ func majorSince(x sio.IO) (time.Time, error) {
 	if err != nil {
 		return time.Time{}, err
 	}
-	last := ""
-	for _, t := range tags {
-		if v, ok := semver(t.Name); ok && (last == "" || less(mustSemver(last), v)) {
-			last = t.Name
-		}
-	}
+	last := newest(tags, "")
 	if last == "" {
 		return time.Time{}, nil
 	}
