@@ -497,6 +497,13 @@ func (s *Supervisor) Register(workspace, account, modules string) error {
 		return err
 	}
 	s.mu.Lock()
+	for _, m := range w.names {
+		if m != nil && s.mods[m.comp.key()] != m { // another workspace gave this build up meanwhile, and it ended
+			s.mu.Unlock()
+			conn.Close()
+			return s.Register(workspace, account, modules)
+		}
+	}
 	old := s.wss[workspace]
 	s.wss[workspace] = w
 	unused := s.unused(old)
