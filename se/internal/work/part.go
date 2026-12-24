@@ -3,25 +3,20 @@ package work
 import (
 	"path/filepath"
 
-	"se/internal/gate"
 	sio "se/internal/io"
-	"se/internal/io/clock"
-	"se/internal/io/files"
 	"se/internal/module/host"
 	"se/internal/msg"
 	"se/internal/work/known"
 )
 
 // Part gives the part of the Work module (MOD1.9.2 H2): in each workspace it runs the module (Start), with the person's
-// queue that se-flow saved on this machine. git opens the Git of a workspace, and origin asks one for its origin (vcs.Origin).
-func Part(model Model, merges func(f sio.Files, g sio.VersionControl) Merges, git func(mem *files.Memory, top string) sio.VersionControl,
-	origin func(mem *files.Memory, top string) (string, error)) host.Part {
+// queue that se-flow saved on this machine. doors gives the doors of a workspace.
+func Part(model Model, merges func(f sio.Files, g sio.VersionControl) Merges, doors func(h host.Host, top string) sio.IO) host.Part {
 	return func(h host.Host) (func(), error) {
 		h.Each(func(top string, hb sio.Hub) func() {
-			mem := files.Of(h.Memory)
-			x := gate.For(ModuleName, sio.IO{Env: h.Env, Refused: h.Refused, Files: files.Real{Root: top, Clock: clock.Real{}, Memory: mem}, VCS: git(mem, top)})
+			x := doors(h, top)
 			m := New(nil, x.Files, model, merges(x.Files, x.VCS))
-			m.Queue = known.SavedQueue(h.Env, top, func(top string) (string, error) { return origin(mem, top) })
+			m.Queue = known.SavedQueue(h.Env, top, x.Origin)
 			return start(m, top, hb)
 		})
 		return func() {}, nil

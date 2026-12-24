@@ -6,6 +6,7 @@ import (
 
 	agentpart "se/internal/agent/part"
 	"se/internal/app"
+	"se/internal/gate"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	clockpart "se/internal/io/clock/part"
@@ -34,7 +35,7 @@ func hostParts(door *localdoor.Socket) map[string]host.Part {
 	keeps := remembers(mem, memoryFile)
 	parts := map[string]host.Part{"agent": agentpart.Run(agentCommands(), door), "sentinel": part.Run, "help": answers(helpAnswers()), "install": func(h host.Host) (func(), error) { return updatesPart(h, door.News) },
 		"items": itemsPart, "learn": learn.Run, "log": log.Part(openCount), "pages": both(answers(pagesAnswers()), forms.Run), "process": processpart.Run, "sedoc": sedocpart.Run,
-		"settings": settingsPart, "shell": answers(app.Answerers()...), "toolfile": toolFiles(), "vc": vcPart, "work": work.Part(process.Source{}, merges, workGit, vcs.Origin)}
+		"settings": settingsPart, "shell": answers(app.Answerers()...), "toolfile": toolFiles(), "vc": vcPart, "work": work.Part(process.Source{}, merges, workDoors)}
 	for name, p := range parts {
 		parts[name] = keeps(p)
 	}
@@ -42,9 +43,11 @@ func hostParts(door *localdoor.Socket) map[string]host.Part {
 	return parts
 }
 
-// workGit opens the Git of the workspace at top for the work, which asks it for its merges.
-func workGit(mem *files.Memory, top string) sio.VersionControl {
-	return &vcs.Real{Dir: top, Memory: mem}
+// workDoors gives the doors of the work for the workspace at top.
+func workDoors(h host.Host, top string) sio.IO {
+	mem := files.Of(h.Memory)
+	return gate.For(work.ModuleName, sio.IO{Env: h.Env, Refused: h.Refused, Files: files.Real{Root: top, Clock: clock.Real{}, Memory: mem}, VCS: &vcs.Real{Dir: top, Memory: mem},
+		Origin: func(top string) (string, error) { return vcs.Origin(mem, top) }})
 }
 
 // merges says for the work whether a se push has the tree of the project with the files f and the Git g.

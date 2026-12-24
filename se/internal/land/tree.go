@@ -67,6 +67,9 @@ func topOf(x sio.IO) string {
 	if g, ok := doors.As[interface{ Top() string }](x.VCS, doors.Call{Thing: "vcs", Name: "Top"}); ok {
 		return g.Top()
 	}
+	if x.Top != nil {
+		return x.Top(x.Dir)
+	}
 	return x.Dir // a Git in memory
 }
 

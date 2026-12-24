@@ -195,6 +195,7 @@ func modules(dir string, env map[string]string, opened *[]*vcs.Real, static *hub
 		},
 		Repository: func(d string) sio.VersionControl { return vcs.Beside(top, d) },
 		Origin:     func(d string) (string, error) { return vcs.Origin(nil, d) },
+		Top:        vcs.Top,
 		Copy:       copyDir,
 		CopyFiles: files.Real{Root: copyDir, Rules: files.Rules{Owners: files.Owners{tools.Cache: tools.Owner},
 			Temp: os.TempDir()}, Clock: clock.Real{}},

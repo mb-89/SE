@@ -327,6 +327,8 @@ type IO struct {
 	Repository func(dir string) VersionControl
 	// Origin gives owner/name of the origin on GitHub of the repository whose top folder is top, "" for none. nil where the caller hands none.
 	Origin func(top string) (string, error)
+	// Top gives the top folder of the work tree that holds the folder dir, or dir when none does. nil where the caller hands none.
+	Top func(dir string) string
 	// Refused hears each door that a manifest does not name (se/internal/gate); nil: nobody does.
 	Refused func(error)
 	// Calls are the calls the elements offer each other (package api), built once by `se` main's app.
