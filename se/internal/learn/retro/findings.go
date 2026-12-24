@@ -218,8 +218,17 @@ func overhaulClasses(o Overhaul) []Class {
 	if n := kinds[Old]; n > 0 {
 		out = append(out, Class{"Old names", []Finding{plan(count(n, "file has an old name", "files have old names"), "see the table of the overhaul", "rename each, or remove what is old")}})
 	}
+	var fs []Finding
+	for _, t := range o.Principles {
+		if n := t.Open(); n > 0 && !strings.EqualFold(t.Name, "locality") {
+			fs = append(fs, plan(t.Name, count(n, "place without a written reason", "places without a written reason"), "fix the first rows of its table; write the reason where one holds"))
+		}
+	}
+	if len(fs) > 0 {
+		out = append(out, Class{"Design principles", fs})
+	}
 	if len(o.OverBudget) > 0 {
-		var fs []Finding
+		fs = nil
 		for _, w := range o.OverBudget {
 			fs = append(fs, plan(w, "the note of its test", "one work item: make it cheaper, or change the budget and say why"))
 		}

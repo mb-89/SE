@@ -22,9 +22,11 @@ import (
 	"se/internal/io/harness"
 	"se/internal/learn/live"
 	"se/internal/learn/notes"
+	"se/internal/learn/principles"
 	"se/internal/learn/retro"
 	"se/internal/msg"
 	"se/internal/private"
+	"se/internal/resolve"
 )
 
 const (
@@ -659,7 +661,7 @@ func count(n int, one, more string) string {
 	return strconv.Itoa(n) + " " + more
 }
 
-// overhaul measures what an overhaul adds (F22.g): the live tests, the hotspots and the rules that never
+// overhaul measures what an overhaul adds (F22.g): the live tests, the hotspots, the design principles and the rules that never
 // fired, which are the ones that are due to end. It reads the committed files once, for both measures.
 func overhaul(x sio.IO, ask Ask, why string, now time.Time, r *retro.Report) *retro.Overhaul {
 	o := &retro.Overhaul{Why: why, Limits: limits(x), NeverFired: neverFired(x, ask.Rules), OverBudget: overBudget(x)}
@@ -686,7 +688,7 @@ func overhaul(x sio.IO, ask Ask, why string, now time.Time, r *retro.Report) *re
 	r.Live = tests
 	paths, err := x.VCS.Files("HEAD")
 	if err != nil {
-		not("the files and the copies", err.Error(), "make a first commit")
+		not("the files, the copies and the principles", err.Error(), "make a first commit")
 		return o
 	}
 	log, err := x.VCS.LogSince("HEAD", now.AddDate(0, 0, -o.Limits.Days))
@@ -710,6 +712,24 @@ func overhaul(x sio.IO, ask Ask, why string, now time.Time, r *retro.Report) *re
 		not("the reach of the files", err.Error(), "repair the Go tool or the module; then no central file stays hidden")
 	}
 	o.Hotspots = retro.Hotspots(t, o.Limits)
+	src := principleSource(t.Files)
+	if len(principles.Names(src.Principles)) == 0 {
+		src.Principles = principles.Own
+	}
+	for _, h := range o.Hotspots {
+		if h.Kind != retro.Old {
+			f := h.Finding
+			if h.Kind == retro.Central {
+				f = fmt.Sprintf("central: %.0f %% of the packages rebuild, %s changed it", h.Reach*100, count(h.Cards, "card", "cards"))
+			}
+			src.Locality = append(src.Locality, principles.Row{Place: h.File, Finding: f, Weight: h.Cards})
+		}
+	}
+	tables, broken := principles.Check(src)
+	o.Principles = tables
+	for _, p := range broken {
+		not("the principles in "+p, "the file does not parse", "fix the file")
+	}
 	return o
 }
 
@@ -738,10 +758,12 @@ func limits(x sio.IO) retro.Limits {
 	return l
 }
 
-// readable says whether the overhaul reads the text of the file: code, contracts and settings.
+// readable says whether the overhaul reads the text of the file: code, contracts, settings and PRINCIPLES.md.
 func readable(p string) bool {
-	return path.Base(p) == "go.mod" || slices.Contains([]string{".go", ".cue", ".yaml", ".yml", ".py", ".js", ".ts", ".sh", ".css", ".ps1", ".cmd"}, path.Ext(p))
+	return p == principlesFile || path.Base(p) == "go.mod" || slices.Contains([]string{".go", ".cue", ".yaml", ".yml", ".py", ".js", ".ts", ".sh", ".css", ".ps1", ".cmd"}, path.Ext(p))
 }
+
+const principlesFile = "PRINCIPLES.md"
 
 // changes gives the commits as the hotspots read them.
 func changes(log []sio.Commit) []retro.Change {
@@ -836,6 +858,66 @@ func listed(module, out string, rel func(string) (string, error)) ([]retro.Packa
 		ps = append(ps, k)
 	}
 	return ps, nil
+}
+
+var moduleLine = regexp.MustCompile(`(?m)^module\s+(\S+)`)
+
+// principleSource picks what the principles are checked on: the Go modules that hold a door, without tests, test
+// support and mains. With no door anywhere, every Go module.
+func principleSource(files map[string][]byte) principles.Source {
+	s := principles.Source{Principles: string(files[principlesFile]), Modules: map[string]string{}}
+	mods, manifests := map[string]bool{}, resolve.NewChecker()
+	for p, b := range files {
+		if path.Base(p) == "module.yaml" {
+			if m, err := manifests.Parse(p, b); err == nil && m.Door != nil {
+				s.Doors = append(s.Doors, path.Dir(p))
+			}
+		}
+	}
+	slices.Sort(s.Doors)
+	for p := range files {
+		if path.Base(p) != "go.mod" {
+			continue
+		}
+		d := path.Dir(p)
+		if len(s.Doors) == 0 || slices.ContainsFunc(s.Doors, func(door string) bool { return d == "." || strings.HasPrefix(door, d+"/") }) {
+			mods[d] = true
+		}
+	}
+	for d := range mods {
+		if m := moduleLine.FindSubmatch(files[path.Join(d, "go.mod")]); m != nil {
+			s.Modules[d] = string(m[1])
+		}
+	}
+	for p, b := range files {
+		if path.Ext(p) != ".go" || strings.HasSuffix(p, "_test.go") || len(b) == 0 || aside(p) || mainPackage.Match(b) ||
+			!slices.ContainsFunc(modulesAbove(p), func(d string) bool { return mods[d] }) {
+			continue
+		}
+		s.Files = append(s.Files, principles.File{Path: p, Text: b})
+	}
+	slices.SortFunc(s.Files, func(a, b principles.File) int { return cmp.Compare(a.Path, b.Path) })
+	return s
+}
+
+var mainPackage = regexp.MustCompile(`(?m)^package main\r?$`)
+
+// aside says whether p is test data or test support, which meets the world on purpose.
+func aside(p string) bool {
+	return slices.ContainsFunc(strings.Split(path.Dir(p), "/"), func(d string) bool {
+		return d == "testdata" || d == "vendor" || d == "tests" || d == "testkit"
+	})
+}
+
+// modulesAbove gives the folders above the file p, the nearest first.
+func modulesAbove(p string) []string {
+	var out []string
+	for d := path.Dir(p); ; d = path.Dir(d) {
+		out = append(out, d)
+		if d == "." || d == "/" {
+			return out
+		}
+	}
 }
 
 // store scrubs the vault with the private check, writes it, lets obs build its page, and writes the record last:
