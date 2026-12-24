@@ -6,7 +6,6 @@ package hub
 
 import (
 	"bytes"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -559,34 +558,20 @@ func (s *Supervisor) forward(workspace, name string, comp Component, m *mod, ask
 	if !hello {
 		return refusedReply(s.starting(m))
 	}
-	type result struct {
-		b   []byte
-		err error
-	}
-	res := make(chan result, 1)
 	most := wait
 	if s.c.Wait != nil {
 		most = max(most, s.c.Wait(name))
 	}
-	go func() {
-		b, err := m.conn.Request(module.Subject(workspace, name), ask, most)
-		res <- result{b, err}
-	}()
-	stopped := refused(errid.HubModuleStopped, comp.Name+" stopped while it answered; ask again",
-		"a module answers each ask it takes", "ask again; the hub starts "+comp.Name+" again")
+	b, err := orGone(r.gone, func() ([]byte, error) { return m.conn.Request(module.Subject(workspace, name), ask, most) })
+	if err == nil {
+		return b
+	}
 	select {
-	case x := <-res:
-		if x.err == nil {
-			return x.b
-		}
-		select {
-		case <-r.gone:
-			return refusedReply(stopped)
-		default:
-		}
-		return refusedReply(asRefusal(x.err, name, comp.Name))
 	case <-r.gone:
-		return refusedReply(stopped)
+		return refusedReply(refused(errid.HubModuleStopped, comp.Name+" stopped while it answered; ask again",
+			"a module answers each ask it takes", "ask again; the hub starts "+comp.Name+" again"))
+	default:
+		return refusedReply(asRefusal(err, name, comp.Name))
 	}
 }
 
@@ -693,25 +678,6 @@ func workspaceClients(users []string) int {
 		}
 	}
 	return n
-}
-
-// registered reads a register ask and its reply: the workspace, its own module folder, which is the one below its top folder
-// when the ask names no other, and the token given.
-func registered(ask, reply []byte) (workspace, modules, token string, ok bool) {
-	var a struct {
-		Workspace string `json:"workspace"`
-		Modules   string `json:"modules"`
-		Top       string `json:"top"`
-	}
-	var r msg.Reply
-	if json.Unmarshal(ask, &a) != nil || json.Unmarshal(reply, &r) != nil || r.Refused != nil {
-		return "", "", "", false
-	}
-	token, _ = r.Answer.(string)
-	if a.Modules == "" && a.Top != "" {
-		a.Modules = filepath.Join(a.Top, filepath.FromSlash(OwnModules))
-	}
-	return a.Workspace, a.Modules, token, token != ""
 }
 
 // The user names of the hub's connections that are no clients (S14).

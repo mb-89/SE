@@ -427,6 +427,12 @@ func (b *lastBucket) do(op func(bk Bucket, epoch int) error) error {
 	return err
 }
 
+// on is b.do for an op that gives something.
+func on[T any](b *lastBucket, op func(bk Bucket, epoch int) (T, error)) (out T, err error) {
+	err = b.do(func(bk Bucket, epoch int) (err error) { out, err = op(bk, epoch); return err })
+	return out, err
+}
+
 // saw notes that a caller got a revision of key from the hub of epoch.
 func (b *lastBucket) saw(key string, epoch int) { b.mu.Lock(); b.read[key] = epoch; b.mu.Unlock() }
 
@@ -439,46 +445,39 @@ func (b *lastBucket) Get(key string) (data []byte, rev uint64, err error) {
 	return data, rev, err
 }
 
-func (b *lastBucket) Put(key string, data []byte) (rev uint64, err error) {
-	err = b.do(func(bk Bucket, epoch int) (err error) {
+func (b *lastBucket) Put(key string, data []byte) (uint64, error) {
+	return on(b, func(bk Bucket, epoch int) (uint64, error) {
 		b.saw(key, epoch)
-		rev, err = bk.Put(key, data)
-		return err
+		return bk.Put(key, data)
 	})
-	return rev, err
 }
 
-func (b *lastBucket) Swap(key string, data []byte, rev uint64) (now uint64, err error) {
-	err = b.do(func(bk Bucket, epoch int) (err error) {
+func (b *lastBucket) Swap(key string, data []byte, rev uint64) (uint64, error) {
+	return on(b, func(bk Bucket, epoch int) (uint64, error) {
 		b.mu.Lock()
 		same := b.read[key] == epoch
 		b.mu.Unlock()
 		if !same { // rev is of another hub
-			return ErrMoved
+			return 0, ErrMoved
 		}
-		now, err = bk.Swap(key, data, rev)
-		return err
+		return bk.Swap(key, data, rev)
 	})
-	return now, err
 }
 
 func (b *lastBucket) Delete(key string) error {
 	return b.do(func(bk Bucket, _ int) error { return bk.Delete(key) })
 }
 
-func (b *lastBucket) Keys() (ks []string, err error) {
-	err = b.do(func(bk Bucket, _ int) (err error) { ks, err = bk.Keys(); return err })
-	return ks, err
+func (b *lastBucket) Keys() ([]string, error) {
+	return on(b, func(bk Bucket, _ int) ([]string, error) { return bk.Keys() })
 }
 
-func (b *lastBucket) Under(key string) (es map[string][]byte, err error) {
-	err = b.do(func(bk Bucket, _ int) (err error) { es, err = bk.Under(key); return err })
-	return es, err
+func (b *lastBucket) Under(key string) (map[string][]byte, error) {
+	return on(b, func(bk Bucket, _ int) (map[string][]byte, error) { return bk.Under(key) })
 }
 
-func (b *lastBucket) All() (es map[string][]byte, err error) {
-	err = b.do(func(bk Bucket, _ int) (err error) { es, err = bk.All(); return err })
-	return es, err
+func (b *lastBucket) All() (map[string][]byte, error) {
+	return on(b, func(bk Bucket, _ int) (map[string][]byte, error) { return bk.All() })
 }
 
 func (b *lastBucket) Watch(key string, fn func([]byte)) (func(), error) {

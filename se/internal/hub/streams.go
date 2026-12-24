@@ -33,29 +33,6 @@ type Stream interface {
 	Read(subject string, fn func(data string) error) error
 }
 
-// memStreams are the streams of a static router, by name.
-type memStreams struct {
-	mu sync.Mutex
-	m  map[string]*memStream
-}
-
-// get gives the stream name, made on first use; a later call sets the limits again.
-func (s *memStreams) get(name string, l StreamLimits) *memStream {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.m == nil {
-		s.m = map[string]*memStream{}
-	}
-	if s.m[name] == nil {
-		s.m[name] = &memStream{}
-	}
-	st := s.m[name]
-	st.mu.Lock()
-	st.limit = l.MaxBytes
-	st.mu.Unlock()
-	return st
-}
-
 // memStream is a stream in memory.
 type memStream struct {
 	mu    sync.Mutex
@@ -65,9 +42,7 @@ type memStream struct {
 	msgs  []memMsg
 }
 
-type memMsg struct {
-	subject, data string
-}
+type memMsg struct{ subject, data string }
 
 // memStreamView is a stream in memory as one connection sees it: open checks the connection before each use.
 type memStreamView struct {
@@ -102,11 +77,10 @@ func (v memStreamView) Read(subject string, fn func(string) error) error {
 	msgs := slices.Clone(v.s.msgs)
 	v.s.mu.Unlock()
 	for _, m := range msgs {
-		if m.subject != subject {
-			continue
-		}
-		if err := fn(m.data); err != nil {
-			return err
+		if m.subject == subject {
+			if err := fn(m.data); err != nil {
+				return err
+			}
 		}
 	}
 	return nil

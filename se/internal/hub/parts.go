@@ -1,7 +1,6 @@
 package hub
 
 import (
-	"encoding/json"
 	"maps"
 	"slices"
 	"sync"
@@ -9,7 +8,6 @@ import (
 
 	"github.com/nats-io/nats-server/v2/server"
 
-	"se/internal/api"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -33,7 +31,7 @@ const PartWait = 1500 * time.Millisecond
 const MachineFindings = "findings/hub"
 
 // settingsName is the value with the levels that the person set for the findings.
-const settingsName = "settings/effective"
+const settingsName = sdk.Settings
 
 // hubPort is the instance of ports.yaml that the daemon writes MachineFindings as.
 const hubPort = ModuleName
@@ -243,9 +241,7 @@ func (p *partHost) workspace(top string) (sio.Hub, bool) {
 	_, known := p.a.book[ws]
 	p.a.mu.Unlock()
 	if !known {
-		ask, _ := json.Marshal(map[string]string{"workspace": ws})
-		var r msg.Reply
-		if json.Unmarshal(p.register(ask), &r) != nil || r.Refused != nil {
+		if !registered(p.register(mustJSON(registerAsk{Workspace: ws}))) {
 			return nil, false
 		}
 	}
@@ -269,7 +265,7 @@ func (p *partHost) workspace(top string) (sio.Hub, bool) {
 	case <-clock.Real{}.After(PartWait):
 		return nil, false
 	}
-	if !sdk.AtMost(PartWait, func() { p.starts.renew(top) }) { // no ask reaches the parts of the folder that was there
+	if !sdk.AtMost(PartWait, func() { p.starts.renew(top, false) }) { // no ask reaches the parts of the folder that was there
 		return nil, false
 	}
 	p.mu.Lock()
@@ -297,7 +293,7 @@ func (p *partHost) begin(ws, top string, ready chan struct{}) {
 	if err := sdk.Caught(func() { p.starts.opened(top, keptBus{b}) }); err != nil {
 		p.fault(ws)(Fault{Name: "the project " + top, Cause: err.Error()})
 	}
-	b.onReset(func() { p.starts.again(top) })
+	b.onReset(func() { p.starts.renew(top, true) })
 	p.stands()
 	_ = b.conn.Flush() // a client asks on another connection: its first ask finds the responders
 }
@@ -335,18 +331,9 @@ func (p *partHost) dial(ws string) (*Bus, error) {
 // written also while the port of the local door is taken. Only a top folder whose workspace is the one asked
 // opens; workspace opens each workspace once.
 func opens(ask, reply []byte, workspace func(top string) (sio.Hub, bool)) {
-	var a struct {
-		Workspace string `json:"workspace"`
-		Top       string `json:"top"`
+	if a := readAsk(ask); a.Top != "" && Workspace(a.Top) == a.Workspace && registered(reply) {
+		_, _ = workspace(a.Top)
 	}
-	var r msg.Reply
-	if json.Unmarshal(ask, &a) != nil || json.Unmarshal(reply, &r) != nil || r.Refused != nil {
-		return
-	}
-	if a.Top == "" || Workspace(a.Top) != a.Workspace {
-		return
-	}
-	_, _ = workspace(a.Top)
 }
 
 // findings holds the daemon's machine findings (HUB1.9) and writes them into each open workspace.
@@ -374,16 +361,7 @@ func (m *findings) starter(_ string, h sio.Hub) func() {
 	return stop
 }
 
-// set keeps f, replacing the finding of its ID, and writes the list into each of hubs.
-func (m *findings) set(f msg.Finding, hubs []sio.Hub) {
-	m.change(func(l map[string]msg.Finding) { l[f.ID] = f }, hubs)
-}
-
-// clear removes the finding id and writes the list into each of hubs.
-func (m *findings) clear(id string, hubs []sio.Hub) {
-	m.change(func(l map[string]msg.Finding) { delete(l, id) }, hubs)
-}
-
+// change changes the list by fn and writes it into each of hubs.
 func (m *findings) change(fn func(map[string]msg.Finding), hubs []sio.Hub) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -403,30 +381,22 @@ func (m *findings) write(h sio.Hub) {
 	if err != nil {
 		return
 	}
-	ids := make([]string, 0, len(m.list))
-	for id := range m.list {
-		ids = append(ids, id)
+	fs := make([]msg.Finding, 0, len(m.list))
+	for _, id := range slices.Sorted(maps.Keys(m.list)) {
+		fs = append(fs, m.list[id])
 	}
-	slices.Sort(ids)
-	fs := make([]msg.Finding, 0, len(ids))
-	for _, id := range ids {
-		f := m.list[id]
-		f.Type, f.V = "finding", msg.Version("finding")
-		fs = append(fs, f)
-	}
-	levels, _ := port.Read(settingsName) // not to be read: the levels as they are
-	ms := make([]msg.Message, 0, len(fs))
-	for _, f := range api.Leveled(fs, levels) {
-		ms = append(ms, &f)
-	}
-	_ = port.Write(MachineFindings, ms...)
+	_ = sdk.WriteFindings(port, MachineFindings, fs)
 }
 
-// finding keeps f as a machine finding and writes it into every open workspace.
-func (p *partHost) finding(f msg.Finding) { p.machine.set(f, p.starts.hubs()) }
+// finding keeps f as a machine finding, replacing the one of its ID, and writes it into every open workspace.
+func (p *partHost) finding(f msg.Finding) {
+	p.machine.change(func(l map[string]msg.Finding) { l[f.ID] = f }, p.starts.hubs())
+}
 
 // clear removes the machine finding id from every open workspace.
-func (p *partHost) clear(id string) { p.machine.clear(id, p.starts.hubs()) }
+func (p *partHost) clear(id string) {
+	p.machine.change(func(l map[string]msg.Finding) { delete(l, id) }, p.starts.hubs())
+}
 
 // stopWait is how long the daemon waits at its end for its parts to stop. The process ends anyway, and with a
 // handover hooks already wait for the next one.
@@ -545,23 +515,12 @@ func (s *starts) opened(top string, h sio.Hub) {
 	s.run(o)
 }
 
-// again stops the starters of the workspace of top and runs them anew.
-func (s *starts) again(top string) {
-	for _, o := range s.of(top) {
-		o.mu.Lock()
-		o.stop()
-		o.stamp = s.stampOf(top)
-		s.run(o)
-		o.mu.Unlock()
-	}
-}
-
 // renew stops the starters of the workspace of top when its folder is another one now, and runs them anew when there
-// is a folder.
-func (s *starts) renew(top string) {
+// is a folder; always: it does both in any case.
+func (s *starts) renew(top string, always bool) {
 	for _, o := range s.of(top) {
 		o.mu.Lock()
-		s.follow(o)
+		s.follow(o, always)
 		o.mu.Unlock()
 	}
 }
@@ -573,30 +532,28 @@ func (s *starts) renewAll() {
 		go func() {
 			if o.mu.TryLock() {
 				defer o.mu.Unlock()
-				s.follow(o)
+				s.follow(o, false)
 			}
 		}()
 	}
 }
 
 // follow is renew for o (o.mu held).
-func (s *starts) follow(o *opened) {
+func (s *starts) follow(o *opened, always bool) {
 	now := s.stampOf(o.top)
-	if now == o.stamp {
+	if now == o.stamp && !always {
 		return
 	}
 	o.stop()
-	if o.stamp = now; now != "" {
+	if o.stamp = now; now != "" || always {
 		s.run(o)
 	}
 }
 
 // tops gives the top folder of every workspace that is open.
 func (s *starts) tops() []string {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	out := make([]string, 0, len(s.opens))
-	for _, o := range s.opens {
+	out := []string{}
+	for _, o := range s.of("") {
 		out = append(out, o.top)
 	}
 	return out
@@ -604,11 +561,8 @@ func (s *starts) tops() []string {
 
 // hubs gives the hub of every workspace that is open. A workspace that opens after the call gets the machine
 // findings from its starter.
-func (s *starts) hubs() []sio.Hub {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	out := make([]sio.Hub, 0, len(s.opens))
-	for _, o := range s.opens {
+func (s *starts) hubs() (out []sio.Hub) {
+	for _, o := range s.of("") {
 		out = append(out, o.h)
 	}
 	return out
@@ -640,15 +594,20 @@ type sessions struct {
 	last map[string]time.Time
 }
 
+// all gives the map of the sessions (s.mu held).
+func (s *sessions) all() map[string]time.Time {
+	if s.last == nil {
+		s.last = map[string]time.Time{}
+	}
+	return s.last
+}
+
 // seen notes an event of the session id at now: open (true) keeps it open, false ends it. It says whether the open
 // sessions are others now, or the hour of an event is: the hub after a crash counts SessionLimit from what was told.
 func (s *sessions) seen(id string, open bool, now time.Time) (changed bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.last == nil {
-		s.last = map[string]time.Time{}
-	}
-	at, was := s.last[id]
+	at, was := s.all()[id]
 	if !open {
 		delete(s.last, id)
 		return was
@@ -661,11 +620,7 @@ func (s *sessions) seen(id string, open bool, now time.Time) (changed bool) {
 func (s *sessions) live(now time.Time) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for id, t := range s.last {
-		if now.Sub(t) >= SessionLimit {
-			delete(s.last, id)
-		}
-	}
+	maps.DeleteFunc(s.last, func(_ string, t time.Time) bool { return now.Sub(t) >= SessionLimit })
 	return len(s.last) > 0
 }
 
@@ -674,20 +629,14 @@ func (s *sessions) live(now time.Time) bool {
 func (s *sessions) kept() map[string]time.Time {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.last == nil {
-		return map[string]time.Time{}
-	}
-	return maps.Clone(s.last)
+	return maps.Clone(s.all())
 }
 
 func (s *sessions) take(last map[string]time.Time) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.last == nil {
-		s.last = map[string]time.Time{}
-	}
 	for id, t := range last {
-		if t.After(s.last[id]) {
+		if t.After(s.all()[id]) {
 			s.last[id] = t
 		}
 	}

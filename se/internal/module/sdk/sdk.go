@@ -6,6 +6,7 @@ import (
 	"errors"
 	"strings"
 
+	"se/internal/api"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/msg"
@@ -58,3 +59,17 @@ func (h Host) IsProject(top string) bool {
 
 // Part is a module's part: its entry point Run(h Host) (MOD1.9.2 H2). stop ends the part with its process.
 type Part func(h Host) (stop func(), err error)
+
+// Settings is the value with the levels that the person set for the findings.
+const Settings = "settings/effective"
+
+// WriteFindings writes fs as the value name of the port p, at the levels that the person set.
+func WriteFindings(p sio.HubPort, name string, fs []msg.Finding) error {
+	levels, _ := p.Read(Settings) // not to be read: the levels as they are
+	ms := make([]msg.Message, 0, len(fs))
+	for _, f := range api.Leveled(fs, levels) {
+		f.Type, f.V = "finding", msg.Version("finding")
+		ms = append(ms, &f)
+	}
+	return p.Write(name, ms...)
+}

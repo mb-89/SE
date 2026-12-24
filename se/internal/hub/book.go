@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"path/filepath"
 	"sync"
 
 	"se/internal/errid"
@@ -43,24 +44,39 @@ func (k book) account(token string) (string, bool) {
 	return "", false
 }
 
-// register answers an ask {"workspace": ...} on hub.register with a msg.Reply: the workspace's token, made with
+// registerAsk is the ask on hub.register.
+type registerAsk struct {
+	Workspace string `json:"workspace"`
+	Modules   string `json:"modules,omitempty"` // the workspace's own module folder (S6)
+	Top       string `json:"top,omitempty"`     // its top folder, when it is known (HUB1.9 F4)
+	Wait      string `json:"wait,omitempty"`    // how long the client can wait for the module host
+}
+
+// readAsk reads an ask on hub.register; one that does not read names no workspace.
+func readAsk(ask []byte) (a registerAsk) {
+	_ = json.Unmarshal(ask, &a)
+	return a
+}
+
+// registered says whether the reply on hub.register gave a token.
+func registered(reply []byte) bool {
+	var r msg.Reply
+	return json.Unmarshal(reply, &r) == nil && r.Refused == nil
+}
+
+// register answers an ask on hub.register with a msg.Reply: the workspace's token, made with
 // newToken the first time. changed says whether the book got a new token.
 func (k book) register(ask []byte, newToken func() string) (reply []byte, changed bool) {
-	var a struct {
-		Workspace string `json:"workspace"`
+	ws := readAsk(ask).Workspace
+	if ws == "" {
+		return refusedReply(refused(errid.HubAskInvalid, "the ask on "+registerSubject+" names no workspace",
+			`an ask {"workspace": "<the workspace's folder>"}`, "send the workspace's folder")), false
 	}
-	if json.Unmarshal(ask, &a) != nil || a.Workspace == "" {
-		r, _ := json.Marshal(msg.Reply{Refused: refused(errid.HubAskInvalid, "the ask on "+registerSubject+" names no workspace",
-			`an ask {"workspace": "<the workspace's folder>"}`, "send the workspace's folder")})
-		return r, false
+	_, known := k[ws]
+	if !known {
+		k[ws] = newToken()
 	}
-	t, ok := k[a.Workspace]
-	if !ok {
-		t = newToken()
-		k[a.Workspace] = t
-	}
-	r, _ := json.Marshal(msg.Reply{Answer: t})
-	return r, !ok
+	return mustJSON(msg.Reply{Answer: k[ws]}), !known
 }
 
 // newToken gives 32 random bytes in hex (HUB1 D3).
@@ -76,15 +92,6 @@ func newToken() string {
 func accountOf(ws string) string {
 	h := sha256.Sum256([]byte(ws))
 	return "ws-" + hex.EncodeToString(h[:8])
-}
-
-// workspaceOf reads the workspace of an ask on hub.register; "" when it names none.
-func workspaceOf(ask []byte) string {
-	var a struct {
-		Workspace string `json:"workspace"`
-	}
-	_ = json.Unmarshal(ask, &a)
-	return a.Workspace
 }
 
 // accounts are the accounts of one hub: the token book, the admin token and the grants of module tokens. The
@@ -123,7 +130,8 @@ func (a *accounts) grant(token, account string) {
 
 // register answers an ask on hub.register. keep runs while the book is held, after the register: it keeps a
 // changed book, and its error gives no answer, so that no token is given that a restart would lose. The
-// supervisor sup, when there is one, then answers the workspace's module names.
+// supervisor sup, when there is one, then answers the workspace's module names: those of its own module folder too, which is
+// the one below its top folder when the ask names no other.
 func (a *accounts) register(ask []byte, keep func(changed bool) error, sup *Supervisor) []byte {
 	a.mu.Lock()
 	reply, changed := a.book.register(ask, newToken)
@@ -132,9 +140,11 @@ func (a *accounts) register(ask []byte, keep func(changed bool) error, sup *Supe
 	if err != nil {
 		return nil
 	}
-	if ws, modules, token, ok := registered(ask, reply); ok && sup != nil {
-		acc, _ := a.of(token)
-		if err := sup.Register(ws, acc, modules); err != nil {
+	if x := readAsk(ask); sup != nil && registered(reply) {
+		if x.Modules == "" && x.Top != "" {
+			x.Modules = filepath.Join(x.Top, filepath.FromSlash(OwnModules))
+		}
+		if err := sup.Register(x.Workspace, accountOf(x.Workspace), x.Modules); err != nil {
 			return refusedReply(asRefusal(err, registerSubject, "the hub"))
 		}
 	}

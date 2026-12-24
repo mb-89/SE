@@ -11,7 +11,6 @@ import (
 	"sync"
 	"time"
 
-	"se/internal/api"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/module/sdk"
@@ -24,7 +23,6 @@ const (
 	RunName       = "tool/run"
 	manifestsName = "registry/manifests"
 	findingsName  = "findings/toolfile"
-	settingsName  = "settings/effective"
 	changedName   = "files/changed"
 )
 
@@ -146,18 +144,13 @@ func (x *project) write() {
 		}
 		_ = x.port.Write(manifestsName, items...)
 	}
-	levels, _ := x.port.Read(settingsName) // not to be read: the level as it is
 	fs := make([]msg.Finding, 0, len(x.now.Refused))
 	for _, r := range x.now.Refused {
 		rule := errid.ToolfileRefused.String()
-		fs = append(fs, msg.Finding{Type: "finding", V: msg.Version("finding"), ID: rule + "@" + r.Name, Rule: rule, Severity: "warning",
+		fs = append(fs, msg.Finding{ID: rule + "@" + r.Name, Rule: rule, Severity: "warning",
 			Path: cmp.Or(r.Source, projectFile), Cause: r.Why.Cause, Expectation: r.Why.Expectation, Remedy: r.Why.Remedy, Link: "se help " + rule})
 	}
-	var out []msg.Message
-	for _, f := range api.Leveled(fs, levels) {
-		out = append(out, &f)
-	}
-	_ = x.port.Write(findingsName, out...)
+	_ = sdk.WriteFindings(x.port, findingsName, fs)
 }
 
 // ask is the ask of tool/run.

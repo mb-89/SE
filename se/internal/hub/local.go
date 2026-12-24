@@ -341,13 +341,9 @@ func watching(bk Bucket) map[string][]*watcher {
 	defer b.watches.mu.Unlock()
 	out := map[string][]*watcher{}
 	for _, c := range b.watches.on {
-		c.mu.Lock()
-		for key, ws := range c.watchers {
-			for w := range ws {
-				out[key] = append(out[key], w)
-			}
+		for w := range c.watchers {
+			out[w.key] = append(out[w.key], w)
 		}
-		c.mu.Unlock()
 	}
 	return out
 }

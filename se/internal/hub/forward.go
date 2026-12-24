@@ -8,6 +8,7 @@ package hub
 import (
 	"encoding/json"
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -23,38 +24,36 @@ import (
 // forwards are the forwards of the programs that run parts, by the component: the module host, and a program for each
 // installed module.
 type forwards struct {
-	mu    sync.Mutex
-	names []string // in the order of their start
-	by    map[string]*forward
+	mu   sync.Mutex
+	list []*forward // in the order of their start
 }
 
 func (s *forwards) add(name string, f *forward) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.by == nil {
-		s.by = map[string]*forward{}
-	}
-	s.names, s.by[name] = append(s.names, name), f
+	f.name, s.list = name, append(s.list, f)
 }
 
-func (s *forwards) of(name string) *forward { s.mu.Lock(); defer s.mu.Unlock(); return s.by[name] }
-
-func (s *forwards) all() (out []*forward) {
+func (s *forwards) all() []*forward {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for _, n := range s.names {
-		out = append(out, s.by[n])
+	return slices.Clone(s.list)
+}
+
+// reset resets the forward of the component name, when it has one.
+func (s *forwards) reset(name string) {
+	for _, f := range s.all() {
+		if f.name == name {
+			f.reset()
+		}
 	}
-	return out
 }
 
 // serves gives the component that answers name in the workspace ws, "" for none of them.
 func (s *forwards) serves(ws, name string) string {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for n, f := range s.by {
+	for _, f := range s.all() {
 		if f.serves(ws, name) {
-			return n
+			return f.name
 		}
 	}
 	return ""
@@ -88,32 +87,34 @@ func unfit(r *msg.Refusal) msg.Finding {
 
 // forward serves the module host's account conn for the daemon's host h.
 type forward struct {
+	name    string // the component of its program
 	conn    Conn
 	host    Host
 	modules []string              // the modules that the module host runs: an operation acts as one of them
 	wants   func(top string) bool // says whether the parts start in the workspace of top; nil: in each
 	mu      sync.Mutex
-	wss     map[string]*opened  // workspace -> its top folder and bus
-	runs    map[string]int      // workspace -> how often its starters ran
-	stops   map[string]func()   // the id of a watch or a responder -> its stop
-	subs    map[string][]func() // workspace -> the stops of its subscriptions
-	names   map[string]string   // the id of a responder -> its workspace and name
+	wss     map[string]module.Opened // the workspaces open now, by name
+	runs    map[string]int           // workspace -> how often its starters ran
+	serving map[string]serving       // by the id of the watch or the responder
 	records openRecords
 	gone    chan struct{} // closed when the module host's process ended
+}
+
+// serving is a watch or a responder of the module host: its stop, and of a responder its workspace and name.
+type serving struct {
+	name string
+	stop func()
 }
 
 // newForward serves the subjects of the module host, which runs modules, on conn, for the daemon's host h; the starter of each
 // workspace comes from f.starter, which the caller gives h.Each.
 func newForward(conn Conn, h Host, modules []string) (*forward, error) {
-	f := &forward{conn: conn, host: h, modules: modules, wss: map[string]*opened{}, runs: map[string]int{}, stops: map[string]func(){},
-		subs: map[string][]func(){}, names: map[string]string{}, gone: make(chan struct{})}
+	f := &forward{conn: conn, host: h, modules: modules, wss: map[string]module.Opened{}, runs: map[string]int{},
+		serving: map[string]serving{}, gone: make(chan struct{})}
 	serve := map[string]func([]byte) []byte{
-		module.ListSubject: func([]byte) []byte { return mustJSON(f.list()) },
-		module.OpenSubject: f.openTop,
-		module.TouchSubject: func([]byte) []byte {
-			h.Touch()
-			return nil
-		},
+		module.ListSubject:  func([]byte) []byte { return mustJSON(f.list()) },
+		module.OpenSubject:  f.openTop,
+		module.TouchSubject: func([]byte) []byte { h.Touch(); return nil },
 		module.FindingSubject: func(b []byte) []byte {
 			var x msg.Finding
 			if json.Unmarshal(b, &x) == nil && x.ID != "" {
@@ -147,54 +148,41 @@ func (f *forward) stopParts(limit time.Duration) {
 func (f *forward) list() []module.Opened {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	out := make([]module.Opened, 0, len(f.wss))
-	for ws, o := range f.wss {
-		out = append(out, module.Opened{Top: o.top, Workspace: ws, Run: f.runs[ws], Waits: waitsOf(o.h), Each: eachOf(o.h)})
-	}
-	return out
+	return slices.AppendSeq([]module.Opened{}, maps.Values(f.wss))
 }
 
 // openTop opens the workspace of the top folder the ask names.
 func (f *forward) openTop(b []byte) []byte {
 	var o module.Opened
-	if json.Unmarshal(b, &o) != nil || o.Top == "" {
-		return mustJSON(module.Opened{})
+	if json.Unmarshal(b, &o) == nil && o.Top != "" {
+		if h, ok := f.host.Workspace(o.Top); ok {
+			return mustJSON(openedAt(o.Top, h, 0))
+		}
 	}
-	h, ok := f.host.Workspace(o.Top)
-	if !ok {
-		return mustJSON(module.Opened{})
-	}
-	return mustJSON(module.Opened{Top: o.Top, Workspace: Workspace(o.Top), Waits: waitsOf(h), Each: eachOf(h)})
+	return mustJSON(module.Opened{})
 }
 
-// waitsOf gives the waits that the contracts of the hub h declare, by request.
-func waitsOf(h sio.Hub) map[string]time.Duration {
-	k, ok := h.(keptBus)
-	if !ok {
-		return nil
-	}
-	out := map[string]time.Duration{}
-	for name, n := range k.b.names {
+// openedAt names the workspace of top and its hub h to the module host: the waits that its contracts declare, by request, and
+// the requests whose asks run beside each other.
+func openedAt(top string, h sio.Hub, run int) module.Opened {
+	o := module.Opened{Top: top, Workspace: Workspace(top), Run: run, Waits: map[string]time.Duration{}}
+	for name, n := range namesOf(h) {
 		if n.Wait > 0 {
-			out[name] = n.Wait
+			o.Waits[name] = n.Wait
+		}
+		if n.Each {
+			o.Each = append(o.Each, name)
 		}
 	}
-	return out
+	return o
 }
 
-// eachOf gives the requests of the hub h whose asks run beside each other.
-func eachOf(h sio.Hub) []string {
-	k, ok := h.(keptBus)
-	if !ok {
-		return nil
+// namesOf gives the names of the hub h; none for a hub that is no bus of the daemon.
+func namesOf(h sio.Hub) msg.Names {
+	if k, ok := h.(keptBus); ok {
+		return k.b.names
 	}
-	var out []string
-	for name, n := range k.b.names {
-		if n.Each {
-			out = append(out, name)
-		}
-	}
-	return out
+	return nil
 }
 
 // starter serves the operations of the workspace of top on its bus h, then names the workspace to the module host
@@ -212,26 +200,22 @@ func (f *forward) starter(top string, h sio.Hub) func() {
 				return module.SubscribeEach(f.conn, subject, fn)
 			}
 		}
-		stop, err := serve(module.OpSubject(op, ws), f.handler(op, ws, h))
-		if err == nil {
+		if stop, err := serve(module.OpSubject(op, ws), f.handler(op, ws, h)); err == nil {
 			stops = append(stops, stop)
 		}
 	}
 	_ = f.conn.Flush()
 	f.mu.Lock()
-	f.wss[ws] = &opened{top: top, h: h}
-	f.subs[ws] = stops
 	f.runs[ws]++
-	o := module.Opened{Top: top, Workspace: ws, Run: f.runs[ws], Waits: waitsOf(h), Each: eachOf(h)}
+	o := openedAt(top, h, f.runs[ws])
+	f.wss[ws] = o
 	f.mu.Unlock()
 	_, _ = f.conn.Request(module.WorkspacesSubject, mustJSON(o), module.HostWait)
 	return func() {
 		f.mu.Lock()
-		subs := f.subs[ws]
-		delete(f.subs, ws)
 		delete(f.wss, ws)
 		f.mu.Unlock()
-		for _, s := range subs {
+		for _, s := range stops {
 			s()
 		}
 	}
@@ -241,10 +225,11 @@ func (f *forward) starter(top string, h sio.Hub) func() {
 func (f *forward) handler(op, ws string, h sio.Hub) func([]byte) []byte {
 	return func(b []byte) []byte {
 		var o module.Op
-		if err := json.Unmarshal(b, &o); err != nil {
-			return mustJSON(module.ErrorReply(err))
+		var r module.OpReply
+		err := json.Unmarshal(b, &o)
+		if err == nil {
+			r, err = f.do(op, ws, o, h)
 		}
-		r, err := f.do(op, ws, o, h)
 		if err != nil {
 			return mustJSON(module.ErrorReply(err))
 		}
@@ -253,23 +238,16 @@ func (f *forward) handler(op, ws string, h sio.Hub) func([]byte) []byte {
 }
 
 // do does the operation op of the ask o on the bus h of the workspace ws, as the instance o names.
-func (f *forward) do(op, ws string, o module.Op, h sio.Hub) (module.OpReply, error) {
+func (f *forward) do(op, ws string, o module.Op, h sio.Hub) (none module.OpReply, err error) {
 	if op == module.OpUnwatch || op == module.OpUnanswer {
-		f.mu.Lock()
-		stop := f.stops[o.ID]
-		delete(f.stops, o.ID)
-		delete(f.names, o.ID)
-		f.mu.Unlock()
-		if stop != nil {
-			stop()
-		}
-		return module.OpReply{}, nil
+		f.end(func(id string, _ serving) bool { return id == o.ID })
+		return none, nil
 	}
 	if !slices.Contains(f.modules, o.Instance) { // no part speaks for another module
 		// Whoever asked may take the refusal for "no answer", so the person hears of the fault too.
 		f.host.Finding(faultFinding(string(errid.HubModuleOther), o.Instance, "warning",
 			"a part of the module host asked for "+o.Name+" as the module "+o.Instance+", which does not run there"))
-		return module.OpReply{}, refused(errid.HubModuleOther, "the module host runs no module "+o.Instance,
+		return none, refused(errid.HubModuleOther, "the module host runs no module "+o.Instance,
 			"a forwarded operation acts as a module of the module host: "+strings.Join(f.modules, ", "),
 			"open the port of a module that the module host runs, or give the module a part (module.yaml part: true)")
 	}
@@ -278,156 +256,138 @@ func (f *forward) do(op, ws string, o module.Op, h sio.Hub) (module.OpReply, err
 	}
 	p, err := h.Port(o.Instance)
 	if err != nil {
-		return module.OpReply{}, err
+		return none, err
+	}
+	ms, err := module.DecodeAll(o.Messages)
+	if err != nil {
+		return none, err
 	}
 	switch op {
-	case module.OpRead, module.OpCount:
-		read := p.Count
-		if op == module.OpRead {
-			read = func(name string) (sio.Value, error) { return p.Read(name, o.Groups...) }
-		}
-		v, err := read(o.Name)
-		if err != nil {
-			return module.OpReply{}, err
-		}
-		return module.ValueReply(v), nil
-	case module.OpWrite, module.OpChange:
-		ms, err := module.DecodeAll(o.Messages)
-		if err != nil {
-			return module.OpReply{}, err
-		}
-		if op == module.OpChange {
-			return module.OpReply{}, p.Change(o.Name, o.Groups, func([]msg.Message) ([]msg.Message, error) { return ms, nil })
-		}
-		return module.OpReply{}, p.Write(o.Name, ms...)
+	case module.OpRead:
+		v, err := p.Read(o.Name, o.Groups...)
+		return module.ValueReply(v), err
+	case module.OpCount:
+		v, err := p.Count(o.Name)
+		return module.ValueReply(v), err
+	case module.OpWrite:
+		return none, p.Write(o.Name, ms...)
+	case module.OpChange:
+		return none, p.Change(o.Name, o.Groups, func([]msg.Message) ([]msg.Message, error) { return ms, nil })
 	case module.OpCall:
-		ms, err := module.DecodeAll(o.Messages)
-		if err != nil {
-			return module.OpReply{}, err
-		}
 		if len(ms) != 1 {
-			return module.OpReply{}, errors.New("a call takes one ask")
+			return none, errors.New("a call takes one ask")
 		}
 		out, err := p.Call(o.Name, ms[0])
 		if err != nil {
-			return module.OpReply{}, err
+			return none, err
 		}
 		raw, err := module.EncodeAll(out)
 		return module.OpReply{Messages: raw}, err
 	case module.OpWatch:
-		id := o.ID
 		stop, err := p.Watch(o.Name, func(v sio.Value) {
-			_ = f.conn.Publish(module.EventSubject(id), mustJSON(module.ValueReply(v)))
+			_ = f.conn.Publish(module.EventSubject(o.ID), mustJSON(module.ValueReply(v)))
 		})
-		if err != nil {
-			return module.OpReply{}, err
+		if err == nil {
+			f.keep(o.ID, serving{stop: stop})
 		}
-		f.keep(id, stop)
-		return module.OpReply{}, nil
+		return none, err
 	case module.OpAnswer:
-		id := o.ID
 		f.mu.Lock()
 		gone := f.gone // the process that asks for this responder
 		f.mu.Unlock()
-		f.drop(ws, o.Name) // a late word of a process that ended does not keep the new one out
+		name := ws + " " + o.Name
+		f.end(func(_ string, s serving) bool { return s.name == name }) // a late word of a process that ended does not keep the new one out
 		stop, err := p.Answer(o.Name, func(ask msg.Message) ([]msg.Message, error) {
-			b, err := msg.Encode(ask)
-			if err != nil {
-				return nil, err
-			}
-			rb, err := f.ask(module.AskSubject(id), b, askLimit(h, o.Name), gone)
-			if err != nil {
-				return nil, err
-			}
-			var r module.OpReply
-			if err := json.Unmarshal(rb, &r); err != nil {
-				return nil, err
-			}
-			if err := r.Err(); err != nil {
-				return nil, err
-			}
-			return module.DecodeAll(r.Messages)
+			return f.ask(o.ID, ask, askLimit(h, o.Name), gone)
 		})
-		if err != nil {
-			return module.OpReply{}, err
+		if err == nil {
+			f.keep(o.ID, serving{name, stop})
 		}
-		f.keep(id, stop)
-		f.mu.Lock()
-		f.names[id] = ws + " " + o.Name
-		f.mu.Unlock()
-		return module.OpReply{}, nil
+		return none, err
 	}
-	return module.OpReply{}, errors.New("no operation " + op)
+	return none, errors.New("no operation " + op)
 }
 
-// ask gives an ask to a part of the module host and waits for its answer, or for the end of its process. How long a
+// ask gives an ask to the responder id of the module host and waits for its answer, or for the end of its process. How long a
 // caller waits is the caller's matter; the bus tells when a part is stuck, and the daemon then ends the process.
-func (f *forward) ask(subject string, b []byte, limit time.Duration, gone chan struct{}) ([]byte, error) {
-	type result struct {
-		b   []byte
-		err error
+func (f *forward) ask(id string, ask msg.Message, limit time.Duration, gone chan struct{}) ([]msg.Message, error) {
+	b, err := msg.Encode(ask)
+	if err != nil {
+		return nil, err
 	}
-	got := make(chan result, 1)
-	go func() {
-		b, err := f.conn.Request(subject, b, limit)
-		got <- result{b, err}
-	}()
-	select {
-	case r := <-got:
-		return r.b, r.err
-	case <-gone:
+	b, err = orGone(gone, func() ([]byte, error) { return f.conn.Request(module.AskSubject(id), b, limit) })
+	if errors.Is(err, errGone) {
 		return nil, refused(errid.HubModuleStopped, "the module stopped while it answered; ask again", "a module answers each ask it takes",
 			"ask again; the hub starts the module again")
+	}
+	var r module.OpReply
+	if err == nil {
+		err = json.Unmarshal(b, &r)
+	}
+	if err == nil {
+		err = r.Err()
+	}
+	if err != nil {
+		return nil, err
+	}
+	return module.DecodeAll(r.Messages)
+}
+
+// errGone: the process that was asked ended before it answered.
+var errGone = errors.New("the process ended before it answered")
+
+// orGone gives what ask gives, or errGone once gone closes: nobody answers then, and the ask would wait for its whole time.
+func orGone(gone <-chan struct{}, ask func() ([]byte, error)) ([]byte, error) {
+	var b []byte
+	var err error
+	done := make(chan struct{})
+	go func() { b, err = ask(); close(done) }()
+	select {
+	case <-done:
+		return b, err
+	case <-gone:
+		return nil, errGone
 	}
 }
 
 // askLimit gives how long the hub waits for a part of the module host that answers name on the hub h: a little longer
 // than the part may take, so the watch on the responder says first that it is stuck.
-func askLimit(h sio.Hub, name string) time.Duration {
-	var n msg.Name
-	if k, ok := h.(keptBus); ok {
-		n = k.b.names[name]
-	}
-	return stuckAfter(n) + PartWait
-}
-
-// drop ends the responder of name in ws that the module host has.
-func (f *forward) drop(ws, name string) {
-	f.mu.Lock()
-	var stop func()
-	for id, n := range f.names {
-		if n == ws+" "+name {
-			stop = f.stops[id]
-			delete(f.stops, id)
-			delete(f.names, id)
-		}
-	}
-	f.mu.Unlock()
-	if stop != nil {
-		stop()
-	}
-}
+func askLimit(h sio.Hub, name string) time.Duration { return stuckAfter(namesOf(h)[name]) + PartWait }
 
 // serves says whether the module host answers name in the workspace ws.
 func (f *forward) serves(ws, name string) bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	for _, n := range f.names {
-		if n == ws+" "+name {
+	for _, s := range f.serving {
+		if s.name == ws+" "+name {
 			return true
 		}
 	}
 	return false
 }
 
-// keep keeps the stop of the watch or responder id; an id given twice stops the first.
-func (f *forward) keep(id string, stop func()) {
+// keep keeps the watch or responder id; an id given twice stops the first.
+func (f *forward) keep(id string, s serving) {
+	f.end(func(x string, _ serving) bool { return x == id })
 	f.mu.Lock()
-	old := f.stops[id]
-	f.stops[id] = stop
+	defer f.mu.Unlock()
+	f.serving[id] = s
+}
+
+// end stops each watch and responder that is meant.
+func (f *forward) end(meant func(id string, s serving) bool) {
+	var stops []func()
+	f.mu.Lock()
+	maps.DeleteFunc(f.serving, func(id string, s serving) bool {
+		if !meant(id, s) {
+			return false
+		}
+		stops = append(stops, s.stop)
+		return true
+	})
 	f.mu.Unlock()
-	if old != nil {
-		old()
+	for _, stop := range stops {
+		stop()
 	}
 }
 
@@ -437,12 +397,8 @@ func (f *forward) reset() {
 	f.mu.Lock()
 	close(f.gone)
 	f.gone = make(chan struct{})
-	stops := f.stops
-	f.stops, f.names = map[string]func(){}, map[string]string{}
 	f.mu.Unlock()
-	for _, s := range stops {
-		s()
-	}
+	f.end(func(string, serving) bool { return true })
 }
 
 // close stops every watch and responder of the module host.

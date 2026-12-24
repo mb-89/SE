@@ -15,6 +15,7 @@ import (
 	"github.com/nats-io/nats.go/jetstream"
 
 	sio "se/internal/io"
+	"se/internal/module"
 	"se/internal/resolve"
 )
 
@@ -128,14 +129,14 @@ func (d Doors) read(path string) ([]byte, error) {
 
 // ForSE gives the real machine of SE: the runtime folder dir (see Dir), and exe with args as the daemon.
 func ForSE(dir, exe string, args []string, env map[string]string, d Doors) (Real, error) {
+	r := Real{Dir: dir, Exe: exe, Args: args, Doors: d}
 	if exe == "" {
-		return Real{}, errors.New("no program of the hub")
+		return r, errors.New("no program of the hub")
 	}
-	var vars []string
 	for k, v := range env {
-		vars = append(vars, k+"="+v)
+		r.Env = append(r.Env, k+"="+v)
 	}
-	return Real{Dir: dir, Exe: exe, Args: args, Env: vars, Doors: d}, nil
+	return r, nil
 }
 
 // The hub's files in the runtime folder, and their owner.
@@ -256,7 +257,14 @@ func (c natsConn) Publish(subject string, data []byte) error {
 }
 
 func (c natsConn) Subscribe(subject string, fn func([]byte) []byte) (func(), error) {
-	return c.subscribe(subject, fn, false)
+	stop, err := module.Listen(c.nc, subject, false, fn)
+	return stop, closed(err)
+}
+
+// SubscribeEach is Subscribe with each message in a goroutine of its own: one that takes long holds no other.
+func (c natsConn) SubscribeEach(subject string, fn func([]byte) []byte) (func(), error) {
+	stop, err := module.Listen(c.nc, subject, true, fn)
+	return stop, closed(err)
 }
 
 func (c natsConn) Answer(e Endpoint, fn func([]byte) []byte) (func(), error) {
@@ -270,43 +278,17 @@ func (c natsConn) Answer(e Endpoint, fn func([]byte) []byte) (func(), error) {
 	return stop, closed(err)
 }
 
-// SubscribeEach is Subscribe with each message in a goroutine of its own: one that takes long holds no other.
-func (c natsConn) SubscribeEach(subject string, fn func([]byte) []byte) (func(), error) {
-	return c.subscribe(subject, fn, true)
-}
-
-// subscribe gives fn the messages on subject.
-func (c natsConn) subscribe(subject string, fn func([]byte) []byte, each bool) (func(), error) {
-	answer := func(m *nats.Msg) {
-		if r := fn(m.Data); r != nil && m.Reply != "" {
-			_ = m.Respond(r)
-		}
-	}
-	s, err := c.nc.Subscribe(subject, func(m *nats.Msg) {
-		if each {
-			go answer(m)
-		} else {
-			answer(m)
-		}
-	})
-	if err != nil {
-		return nil, closed(err)
-	}
-	return func() { _ = s.Unsubscribe() }, nil
-}
-
 func (c natsConn) Request(subject string, data []byte, timeout time.Duration) ([]byte, error) {
 	if c.nc.IsClosed() {
 		return nil, ErrClosed
 	}
 	m, err := c.nc.Request(subject, data, timeout)
-	if errors.Is(err, nats.ErrNoResponders) {
+	switch {
+	case errors.Is(err, nats.ErrNoResponders):
 		return nil, ErrNoResponders
-	}
-	if errors.Is(err, nats.ErrConnectionClosed) {
+	case errors.Is(err, nats.ErrConnectionClosed):
 		return nil, errCut
-	}
-	if err != nil {
+	case err != nil:
 		return nil, err
 	}
 	return m.Data, nil
@@ -332,26 +314,25 @@ func (c natsConn) Bucket(name string, st Storage) (Bucket, error) {
 	if err != nil {
 		return nil, err
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), wait)
+	cx, cancel := ctx()
 	defer cancel()
-	kv, err := js.KeyValue(ctx, name)
+	kv, err := js.KeyValue(cx, name)
 	if errors.Is(err, jetstream.ErrBucketNotFound) {
-		if st == File {
-			if _, err = js.CreateStream(ctx, recordsOf(name)); err == nil {
-				kv, err = js.KeyValue(ctx, name)
-			}
-		} else {
-			kv, err = js.CreateKeyValue(ctx, jetstream.KeyValueConfig{Bucket: name, History: 1,
+		if st == Memory {
+			kv, err = js.CreateKeyValue(cx, jetstream.KeyValueConfig{Bucket: name, History: 1,
 				Storage: jetstream.MemoryStorage})
+		} else if _, err = js.CreateStream(cx, recordsOf(name)); err == nil {
+			kv, err = js.KeyValue(cx, name)
 		}
 	}
 	if err != nil {
 		return nil, fmt.Errorf("the bucket %s: %w", name, closed(err))
 	}
+	b := jsBucket{kv: kv, watches: &watches{kv: kv}}
 	if st == File {
-		return jsBucket{kv: kv, watches: &watches{kv: kv}, js: js, records: recordsOf(name).Name}, nil
+		b.js, b.records = js, recordsOf(name).Name
 	}
-	return jsBucket{kv: kv, watches: &watches{kv: kv}}, nil
+	return b, nil
 }
 
 // recordsOf is the stream of the bucket name on disk: what CreateKeyValue makes, but a record can be erased. The streams
@@ -375,49 +356,47 @@ func ctx() (context.Context, context.CancelFunc) {
 	return context.WithTimeout(context.Background(), wait)
 }
 
-func (b jsBucket) Get(key string) ([]byte, uint64, error) {
+// timed runs one call with such a context.
+func timed[T any](call func(c context.Context) (T, error)) (T, error) {
 	c, cancel := ctx()
 	defer cancel()
-	e, err := b.kv.Get(c, key)
+	out, err := call(c)
+	return out, closed(err)
+}
+
+func (b jsBucket) Get(key string) ([]byte, uint64, error) {
+	e, err := timed(func(c context.Context) (jetstream.KeyValueEntry, error) { return b.kv.Get(c, key) })
 	if errors.Is(err, jetstream.ErrKeyNotFound) {
 		return nil, 0, sio.ErrNoKey
 	}
 	if err != nil {
-		return nil, 0, closed(err)
+		return nil, 0, err
 	}
 	return e.Value(), e.Revision(), nil
 }
 
 func (b jsBucket) Put(key string, data []byte) (uint64, error) {
-	c, cancel := ctx()
-	defer cancel()
-	rev, err := b.kv.Put(c, key, data)
-	return rev, closed(err)
+	return timed(func(c context.Context) (uint64, error) { return b.kv.Put(c, key, data) })
 }
 
 func (b jsBucket) Swap(key string, data []byte, rev uint64) (uint64, error) {
-	c, cancel := ctx()
-	defer cancel()
-	write := b.kv.Update
-	if rev == 0 { // no entry: also where a deleted one left its marker, which has a revision that Get does not give
-		write = func(c context.Context, key string, data []byte, _ uint64) (uint64, error) {
+	got, err := timed(func(c context.Context) (uint64, error) {
+		if rev == 0 { // no entry: also where a deleted one left its marker, which has a revision that Get does not give
 			return b.kv.Create(c, key, data)
 		}
-	}
-	got, err := write(c, key, data, rev)
+		return b.kv.Update(c, key, data, rev)
+	})
 	if errors.Is(err, jetstream.ErrKeyExists) { // the server's answer to a wrong revision
 		return 0, ErrMoved
 	}
-	return got, closed(err)
+	return got, err
 }
 
 func (b jsBucket) Delete(key string) error {
 	c, cancel := ctx()
 	defer cancel()
-	if b.records != "" {
-		if err := b.erase(c, key); err != nil {
-			return closed(err)
-		}
+	if err := b.erase(c, key); err != nil {
+		return closed(err)
 	}
 	return closed(b.kv.Purge(c, key))
 }
@@ -425,6 +404,9 @@ func (b jsBucket) Delete(key string) error {
 // erase overwrites the record under key on the disk: a purge alone leaves its text in the file of the stream until the
 // server packs that file.
 func (b jsBucket) erase(c context.Context, key string) error {
+	if b.records == "" {
+		return nil // in memory
+	}
 	e, err := b.kv.Get(c, key)
 	if errors.Is(err, jetstream.ErrKeyNotFound) {
 		return nil
@@ -443,13 +425,11 @@ func (b jsBucket) erase(c context.Context, key string) error {
 }
 
 func (b jsBucket) Keys() ([]string, error) {
-	c, cancel := ctx()
-	defer cancel()
-	keys, err := b.kv.Keys(c)
+	keys, err := timed(func(c context.Context) ([]string, error) { return b.kv.Keys(c) })
 	if errors.Is(err, jetstream.ErrNoKeysFound) {
 		return nil, nil
 	}
-	return keys, closed(err)
+	return keys, err
 }
 
 // Under reads the entries in one stream, not one request for each: a set can have hundreds of groups.

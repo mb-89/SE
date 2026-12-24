@@ -103,11 +103,11 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		return err
 	}
 	defer nc.Close()
-	stopClaims, err := serveClaims(s, nc, a.sys)
+	sys, err := serveClaims(s, nc, a.sys)
 	if err != nil {
 		return err
 	}
-	defer stopClaims()
+	defer sys.Close()
 	into := func(account string) (Conn, error) { return into(s, a, account) }
 	values := func(ws string) (Conn, error) { return into(accountOf(ws)) }
 	var stand Left             // what the daemon has open at a handover
@@ -154,11 +154,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	sup := NewSupervisor(SuperviseConfig{Clock: c, Procs: d.Procs, Record: rec,
 		URL: url(), Locks: dir, Read: d.read,
 		Dial: into, Grant: a.grant, Wait: ph.waitOf,
-		Gone: func(name string) {
-			if f := fwd.of(name); f != nil {
-				f.reset()
-			}
-		},
+		Gone: fwd.reset,
 		Down: ph.down,
 		Up: func(name string) {
 			ph.up(name)
@@ -179,7 +175,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 					return err
 				}
 			}
-			if ws := workspaceOf(data); ws != "" {
+			if ws := readAsk(data).Workspace; ws != "" {
 				return a.values(ws)
 			}
 			return nil
@@ -419,15 +415,10 @@ func readRecordFile(d Doors, path string) Record {
 
 // waitIn gives how long the client that asks can wait for the module host: hostUpWait where it does not say it.
 func waitIn(ask []byte) time.Duration {
-	var a struct{ Wait string }
-	if json.Unmarshal(ask, &a) != nil || a.Wait == "" {
-		return hostUpWait
+	if d, err := time.ParseDuration(readAsk(ask).Wait); err == nil {
+		return d
 	}
-	d, err := time.ParseDuration(a.Wait)
-	if err != nil {
-		return hostUpWait
-	}
-	return d
+	return hostUpWait
 }
 
 // ready polls the server every 200 µs: ReadyForConnections sleeps 25 ms between its looks (SP1 finding).

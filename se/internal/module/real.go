@@ -92,27 +92,40 @@ func (e *natsEnds) Closed() <-chan struct{} { return e.closed }
 
 func (e *natsEnds) Close() { e.nc.Close() }
 
+// Listen gives fn the messages on subject; what it gives is the answer, if one is asked for. each runs fn for each message in a
+// goroutine of its own.
+func Listen(nc *nats.Conn, subject string, each bool, fn func(data []byte) []byte) (stop func(), err error) {
+	answer := func(m *nats.Msg) {
+		if b := fn(m.Data); b != nil && m.Reply != "" {
+			_ = m.Respond(b)
+		}
+	}
+	take := answer
+	if each {
+		take = func(m *nats.Msg) { go answer(m) }
+	}
+	s, err := nc.Subscribe(subject, take)
+	if err != nil {
+		return nil, err
+	}
+	return func() { _ = s.Unsubscribe() }, nil
+}
+
 func (e *natsEnds) Subscribe(subject string, fn func(data []byte) []byte) (func(), error) {
-	return e.subscribe(subject, func(work func()) { work() }, fn)
+	return e.subscribe(subject, false, fn)
 }
 
 // SubscribeEach is Subscribe with each message in a goroutine of its own.
 func (e *natsEnds) SubscribeEach(subject string, fn func(data []byte) []byte) (func(), error) {
-	return e.subscribe(subject, func(work func()) { go work() }, fn)
+	return e.subscribe(subject, true, fn)
 }
 
-func (e *natsEnds) subscribe(subject string, run func(work func()), fn func(data []byte) []byte) (func(), error) {
-	sub, err := e.nc.Subscribe(subject, func(m *nats.Msg) {
-		run(func() {
-			if b := fn(m.Data); b != nil && m.Reply != "" {
-				_ = m.Respond(b)
-			}
-		})
-	})
-	if err != nil {
-		return nil, err
+func (e *natsEnds) subscribe(subject string, each bool, fn func(data []byte) []byte) (func(), error) {
+	stop, err := Listen(e.nc, subject, each, fn)
+	if err == nil {
+		err = e.nc.Flush()
 	}
-	return func() { _ = sub.Unsubscribe() }, e.nc.Flush()
+	return stop, err
 }
 
 func (e *natsEnds) Request(subject string, data []byte, timeout time.Duration) ([]byte, error) {

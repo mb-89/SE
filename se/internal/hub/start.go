@@ -91,7 +91,7 @@ type Machine interface {
 // Start starts the machine's hub, or joins the one that runs, and connects to the account of workspace. It gives
 // the workspace token, which the programs se starts inherit as SE_WORKSPACE_TOKEN.
 func Start(m Machine, c sio.Clock, workspace string) (Conn, string, error) {
-	return StartModules(m, c, workspace, "")
+	return startAt(m, c, workspace, "", "", time.Time{})
 }
 
 // StartModules is Start for a workspace in editable mode: modules is the folder of its own module builds, with
@@ -107,18 +107,11 @@ func startAt(m Machine, c sio.Clock, workspace, modules, top string, until time.
 	if err != nil {
 		return nil, "", err
 	}
-	a := map[string]string{"workspace": workspace}
-	if modules != "" {
-		a["modules"] = modules
-	}
-	if top != "" {
-		a["top"] = top
-	}
+	ask := registerAsk{Workspace: workspace, Modules: modules, Top: top}
 	if !until.IsZero() { // half of what is left: the call that comes after it needs the rest
-		a["wait"] = max(until.Sub(c.Now())/2, 0).String()
+		ask.Wait = max(until.Sub(c.Now())/2, 0).String()
 	}
-	ask, _ := json.Marshal(a)
-	b, err := admin.Request(registerSubject, ask, startWait)
+	b, err := admin.Request(registerSubject, mustJSON(ask), startWait)
 	admin.Close()
 	if err != nil {
 		return nil, "", refused(errid.HubRegister, "the hub at "+st.URL+" gave no token for workspace "+workspace+": "+err.Error(),

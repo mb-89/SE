@@ -38,44 +38,41 @@ type openRecords struct {
 const linesSize = 256 << 10
 
 // record does the operation o on the records of the workspace ws of h.
-func (f *forward) record(ws string, o module.Op, h sio.Hub) (module.OpReply, error) {
+func (f *forward) record(ws string, o module.Op, h sio.Hub) (r module.OpReply, err error) {
 	rec, ok := h.(sio.Recorder)
 	if !ok || o.Records == nil {
-		return module.OpReply{}, errors.New("no records here")
+		return r, errors.New("no records here")
 	}
-	if n := o.Records; n.Bucket != "" {
-		b, err := once(&f.records.mu, &f.records.buckets, ws+" "+n.Bucket, func() (sio.Bucket, error) { return rec.Bucket(o.Instance, *n) })
-		if err != nil {
-			return module.OpReply{}, err
-		}
-		var r module.OpReply
-		switch o.Name {
-		case module.RecordGet:
-			r.Data, r.Number, err = b.Get(o.Key)
-		case module.RecordPut:
-			r.Number, err = b.Put(o.Key, o.Data)
-		case module.RecordDelete:
-			err = b.Delete(o.Key)
-		case module.RecordKeys:
-			r.Keys, err = b.Keys()
-		}
-		if errors.Is(err, sio.ErrNoKey) {
-			return module.OpReply{None: true}, nil
+	n := *o.Records
+	if n.Bucket == "" {
+		s, err := once(&f.records.mu, &f.records.streams, ws+" "+n.Stream, func() (sio.Stream, error) { return rec.Stream(o.Instance, n) })
+		switch {
+		case err != nil:
+		case o.Name == module.RecordAppend:
+			r.Number, err = s.Append(o.Key, string(o.Data))
+		case o.Name == module.RecordRead:
+			go f.lines(s, o.Key, o.ID)
 		}
 		return r, err
 	}
-	s, err := once(&f.records.mu, &f.records.streams, ws+" "+o.Records.Stream, func() (sio.Stream, error) { return rec.Stream(o.Instance, *o.Records) })
+	b, err := once(&f.records.mu, &f.records.buckets, ws+" "+n.Bucket, func() (sio.Bucket, error) { return rec.Bucket(o.Instance, n) })
 	if err != nil {
-		return module.OpReply{}, err
+		return r, err
 	}
 	switch o.Name {
-	case module.RecordAppend:
-		n, err := s.Append(o.Key, string(o.Data))
-		return module.OpReply{Number: n}, err
-	case module.RecordRead:
-		go f.lines(s, o.Key, o.ID)
+	case module.RecordGet:
+		r.Data, r.Number, err = b.Get(o.Key)
+	case module.RecordPut:
+		r.Number, err = b.Put(o.Key, o.Data)
+	case module.RecordDelete:
+		err = b.Delete(o.Key)
+	case module.RecordKeys:
+		r.Keys, err = b.Keys()
 	}
-	return module.OpReply{}, nil
+	if errors.Is(err, sio.ErrNoKey) {
+		return module.OpReply{None: true}, nil
+	}
+	return r, err
 }
 
 // lines sends the lines of the stream s on subject to the reader id.
