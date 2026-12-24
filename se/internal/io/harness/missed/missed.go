@@ -1,4 +1,5 @@
-package harness
+// Package missed reads from the transcript of a chat which tool calls the hook of SE did not hear of.
+package missed
 
 import (
 	"bytes"
@@ -11,11 +12,11 @@ import (
 	"se/internal/io/localdoor/talk"
 )
 
-// Unanswered counts the tool calls in the transcript at path that ran with no answer of SE's hook, or with the word of
+// Read counts the tool calls in the transcript at path that ran with no answer of SE's hook, or with the word of
 // the hub that nobody checked them, from the offset from on, and gives the files of the edits whose end SE did not hear of, each once; next is the offset of the next
 // read. Claude Code lets a call through when an HTTP hook gives no answer, and writes that to the transcript. SE is then
 // not running, so only this record can tell it later. A line that is not complete waits for the next read.
-func Unanswered(path string, from int64) (n int, edited []string, next int64, err error) {
+func Read(path string, from int64) (n int, edited []string, next int64, err error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return 0, nil, from, err

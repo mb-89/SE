@@ -34,7 +34,7 @@ import (
 	"se/internal/io/releases"
 	"se/internal/io/statedir"
 	"se/internal/io/vcs"
-	"se/internal/mcp"
+	"se/internal/mcp/follow"
 	"se/internal/module"
 	"se/internal/module/host"
 	"se/internal/module/world"
@@ -82,7 +82,7 @@ func main() {
 		return nil
 	}
 	if len(os.Args) == 2 && os.Args[1] == "mcp" {
-		if err := follow().Serve(os.Stdin, os.Stdout, run); err != nil && code == 0 {
+		if err := following().Serve(os.Stdin, os.Stdout, run); err != nil && code == 0 {
 			fmt.Fprintln(os.Stderr, cli.RefusedLine(err))
 			code = 1
 		}
@@ -121,11 +121,11 @@ func newMemory(env map[string]string) *files.Memory {
 	return mem
 }
 
-// follow keeps the MCP server of an open session the one of the installed SE (mcp.Follow).
-func follow() mcp.Follow {
+// following keeps the MCP server of an open session the one of the installed SE (package follow of internal/mcp).
+func following() follow.Follow {
 	start := self()
 	door := programs.Real{Tools: filepath.Dir(start)}
-	return mcp.Follow{Runs: programs.Process{}.Stamp(), Stamp: func() string { return programs.StampOf(start) }, Every: 2 * time.Second, Clock: clock.Real{},
+	return follow.Follow{Runs: programs.Process{}.Stamp(), Stamp: func() string { return programs.StampOf(start) }, Every: 2 * time.Second, Clock: clock.Real{},
 		Start: func(in io.Reader, out io.Writer) error {
 			_, err := door.Tool(start, []string{"mcp"}, in, out, os.Stderr)
 			return err

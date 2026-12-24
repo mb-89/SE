@@ -1,4 +1,5 @@
-package mcp
+// Package follow keeps the MCP server of an open session the one of the installed SE. The server itself is package mcp.
+package follow
 
 import (
 	"bufio"
