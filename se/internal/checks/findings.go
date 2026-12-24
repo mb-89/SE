@@ -322,12 +322,22 @@ func Findings(x sio.IO, args []string) cli.Answer {
 	if err != nil {
 		return cli.Fail(errid.ChecksFindings, "cannot read the findings ("+err.Error()+")", "run se findings --open again: se starts the hub")
 	}
+	n := unknown()
+	lacks := n.Error() + "; " + n.Remedy
+	if !o.Known { // the first command after a start of the hub
+		begun, why := Begun(x)
+		if begun {
+			if o, err = Open(x); err != nil {
+				return cli.Fail(errid.ChecksFindings, "cannot read the findings ("+err.Error()+")", "run se findings --open again: se starts the hub")
+			}
+		}
+		lacks = cmp.Or(why, lacks)
+	}
 	in, off := split(x, o.Findings)
 	o.Findings = in
 	head := fmt.Sprintf("%d open", len(o.Findings))
 	if !o.Known { // SE's own faults are known before any check ran
-		n := unknown()
-		head = "? open: " + n.Error() + "; " + n.Remedy
+		head = "? open: " + lacks
 	}
 	var counts []string
 	for _, s := range severities() {
