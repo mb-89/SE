@@ -479,6 +479,7 @@ const VcNoRepository known = "vc-009"
 const VcOwner known = "vc-008"
 const VcPathUnknown known = "vc-017"
 const VcRefUnknown known = "vc-016"
+const VoiceUnchecked known = "vce-001"
 const WorkAsk known = "wrk-001"
 const WorkIssue known = "wrk-002"
 
@@ -629,6 +630,7 @@ func Rules() []Entry {
 		{ID: VcGateFailed, Name: "vc.gate.failed", Level: "warning"},
 		{ID: VcGateMissing, Name: "vc.gate.missing", Level: "warning"},
 		{ID: IdsLedger, Name: "ids.ledger", Level: "block", Doors: []string{"write", "command"}, Expects: "a new ID comes from se id, which gives none twice"},
+		{ID: VoiceUnchecked, Name: "voice.unchecked", Level: "warning", Expects: "a message that says done, green or live follows a look, or says \"not checked\""},
 		{ID: GitPushDev, Name: "git.push-dev", Level: "block", Doors: []string{"command"}, Expects: "the default branch moves only through se push"},
 	}
 }

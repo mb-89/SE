@@ -641,8 +641,8 @@ package msg
 #requests: "voice/check": {
 	asks:     "request"
 	answers:  "finding"
-	does:     "gives the findings of a message of the agent to the person, by the prose rules that a program can judge, at the levels in force in the chat; it keeps nothing. known holds the numbers and the IDs that the person wrote"
-	assume: args: close({text: string, known?: [...#Text]})
+	does:     "gives the findings of a message of the agent to the person, by the prose rules that a program can judge, at the levels in force in the chat; it keeps nothing. known holds the numbers and the IDs that the person wrote; looked is false when no test, check or look ran since the last change"
+	assume: args: close({text: string, known?: [...#Text], looked?: bool})
 	guarantee: [...#Finding]
 }
 

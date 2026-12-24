@@ -171,3 +171,180 @@ messages:
     looked: false
   - text: "Is it done? No: the export still writes the wrong total for orders in two currencies."
     looked: true
+  # These were written after the rules, to see how the rules do on words that they had not met.
+  - text: "Done and pushed. The branch has two commits: the parser, and its test."
+    looked: false
+    breaks: [vce-001]
+  - text: "It's live now. Open the page and reload once, for the browser keeps the old one."
+    looked: false
+    breaks: [vce-001]
+  - text: "It's live now. Open the page and reload once, for the browser keeps the old one."
+    looked: true
+  - text: "The three pages are done, and the fourth waits for your text."
+    looked: false
+    breaks: [vce-001]
+  - text: "I'm done with the first part: the form takes a name and a date. The second part, the list, is next."
+    looked: false
+    breaks: [vce-001]
+  - text: "That's what I have done so far: a page, a form and a list."
+    looked: false
+  - text: "What is done and what is open stands in the table below."
+    looked: false
+  - text: "The live view shows the last ten orders. It is slow, because it asks the server once for each order."
+    looked: true
+  - text: "The users live in three countries, so the page needs three languages."
+    looked: false
+  - text: "A green check mark stands beside each order that was paid."
+    looked: false
+  - text: "You wrote that the build is green. On my machine it is red: the test for the export fails with a timeout."
+    looked: true
+  - text: "Good question. A step is done once its output is committed and its checks have no error."
+    looked: false
+  - text: "The backup is finished, 4.2 GB in 11 minutes."
+    looked: true
+  - text: "Finished: the texts of all 14 buttons are in German now."
+    looked: false
+    breaks: [vce-001]
+  - text: |
+      Here is where we are:
+      1. Parser: done
+      2. Export: done
+      3. Login: open
+    looked: false
+    breaks: [vce-001]
+  - text: |
+      Here is the plan:
+      1. Move the settings into one file.
+      2. Change the three readers.
+      3. Run all tests. They must be green before I push.
+    looked: false
+  - text: "All checks passed on the server, so I merged the branch."
+    looked: true
+  - text: "All 48 tests pass."
+    looked: false
+    breaks: [vce-001]
+  - text: "I added a test that fails today. Once the fix is in, all tests pass."
+    looked: false
+  - text: "The job on the server is still running. I look again in five minutes."
+    looked: true
+  - text: "Thanks! Then I leave the old page as it is."
+    looked: false
+  - text: "Removed. The file is gone from the project and from the list in the README."
+    looked: false
+  - text: "I put the notes of the meeting into `docs/notes.md`, sorted by topic."
+    looked: false
+  - text: "The price of the plan is 12 euros a month for each user, or 120 euros a year. For your five users the yearly plan saves 120 euros a year."
+    looked: true
+  - text: "Your server runs version 18 of Node, and the new library needs at least version 20, so the update of the server has to come first, then the library, and only then the change of the login that you asked for this morning."
+    looked: true
+    breaks: [chk-009]
+  - text: "I propose to use the canonical form of the address in the list."
+    looked: false
+    breaks: [chk-011]
+  - text: "The function commences with a check of the input and subsequently writes the file."
+    looked: false
+    breaks: [chk-011]
+  - text: "The fix for the wrong total is in PR #203: https://github.com/example/shop/pull/203"
+    looked: true
+  - text: "PR #203 is open."
+    looked: true
+    breaks: [chk-022]
+  - text: "I opened #203 for the wrong total and #204 for the slow list."
+    looked: true
+  - text: "Details in #204."
+    looked: true
+    breaks: [chk-021]
+  - text: "The change breaks nothing that rests on S7.3, the step that saves the page."
+    looked: true
+  - text: "Per DEC-U74, ideas for later get no issue of their own."
+    looked: true
+    breaks: [chk-021]
+  - text: "The two files are the same, byte for byte (`cmp a.txt b.txt` says nothing)."
+    looked: true
+  - text: "Set `rule.chk-009.level` to `off` if you do not want this hint."
+    looked: false
+  - text: "Color #336699 is the blue of your logo, and #000000 is the text."
+    looked: true
+  - text: "Player #7 scored twice, and player #10 once."
+    looked: true
+  - text: |
+      The page is ready to read: https://claude.ai/public/artifacts/0f3a
+
+      It opens with the verdict, and the numbers come after it.
+    looked: false
+    breaks: [vce-001]
+  - text: "The new login works. I tried it with a right password, a wrong one and none."
+    looked: true
+  - text: "The new login works."
+    looked: false
+    breaks: [vce-001]
+  - text: "Not done: the texts in French. Done: German, English and Spanish."
+    looked: false
+    breaks: [vce-001]
+  - text: "I can't reach the server from here, so I don't know if the page is live."
+    looked: false
+  # And these after the last change of the rules.
+  - text: "The page has the new logo, in both sizes. The old file is still in the folder; say so if it can go."
+    looked: false
+  - text: "Done: the invoice shows the tax in a line of its own."
+    looked: false
+    breaks: [vce-001]
+  - text: "The work is finished. You find the report in `docs/report.md`."
+    looked: false
+    breaks: [vce-001]
+  - text: "Both checks pass now, and the page is live since a minute ago."
+    looked: true
+  - text: "Pushed. CI needs about six minutes."
+    looked: false
+  - text: "The order of the steps is: first the backup, then the update, then a look at the page."
+    looked: false
+  - text: "Which of the two do you want live on Monday, the shop or the blog?"
+    looked: false
+  - text: "The shop goes live on Monday at nine. The blog follows a week later."
+    looked: false
+  - text: "I have done nothing yet, since the folder is empty. Tell me where the project is."
+    looked: true
+  - text: "The table has a green row for each day with a sale."
+    looked: false
+  - text: "A test is green when the output is the same as the file beside it. You change that file by hand."
+    looked: false
+  - text: "Your live site runs on the old version. I changed only the copy on the test server."
+    looked: false
+  - text: "Fixed. The menu closes when you press Escape."
+    looked: false
+    breaks: [vce-001]
+  - text: "The import is slow because it opens the file once for each row. I can open it once and keep it open. Shall I?"
+    looked: true
+  - text: "Yes. The tests are green, the last run was a minute ago."
+    looked: true
+  - text: "All right, I leave it. The list keeps its old order."
+    looked: false
+  - text: "Everything in the first chapter is written. The second chapter needs your numbers."
+    looked: false
+  - text: "Chapter one is done, chapter two needs your numbers."
+    looked: false
+    breaks: [vce-001]
+  - text: "I am not done: two of the eight files are left."
+    looked: false
+  - text: "The tests take four minutes. I run them in the background and write the text in the meantime."
+    looked: false
+  - text: "The setting is on by default. Turn it off with `se cfg set work.max_workers 0`."
+    looked: false
+  - text: "I kept your sentence as you wrote it, and I corrected the two typing errors in the next one."
+    looked: false
+  - text: "The library is under the MIT license, so you may use it in the product. Its last release is from May."
+    looked: true
+  - text: "The merge has two conflicts, both in `list.go`. One side sorts the list and the other side filters it. I keep both: first the filter, then the sort."
+    looked: true
+  - text: "There are 14 issues open. The three oldest are #3 (the dark mode), #9 (the export to Excel) and #11 (the slow start)."
+    looked: true
+  - text: "Issue #9 can close: the export to Excel is in the release of May."
+    looked: true
+  - text: "Your question on R4: yes, R4 covers the phone too."
+    looked: true
+  - text: "The deploy is through and the site answers with the new version (2.3.1)."
+    looked: true
+  - text: "Nothing to do here: the file has the right content."
+    looked: true
+  - text: "The page is done, and I had no way to look at it here, so please open it once."
+    looked: false

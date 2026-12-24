@@ -7,6 +7,10 @@ package msg
 		ask: {args: text: "The page utilizes a cache.", actor: "agent", session: "s-41"}
 		answer: [...{rule: "chk-011", severity: "warning"}]
 	}
+	examples: "a claim with no look": {
+		ask: {args: {text: "Done. The page is live.", looked: false}, actor: "agent", session: "s-41"}
+		answer: [...{rule: "vce-001", severity: "warning"}]
+	}
 	examples: "a message that breaks nothing": {
 		ask: {args: {text: "The page has a cache now.", known: ["#12"]}, actor: "agent", session: "s-41"}
 	}

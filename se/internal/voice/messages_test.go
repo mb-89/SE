@@ -11,7 +11,7 @@ import (
 
 // The rules on invented messages of an agent, which a reader judged before (testdata/messages.yaml): a hint that is wrong costs more
 // than a break that nobody sees, so at most one message of twenty may have a finding of a rule that the reader does not share.
-// serves: F32.h
+// serves: F32.h, F32.i
 func TestFewFalseAlarms(t *testing.T) {
 	b, err := os.ReadFile("testdata/messages.yaml")
 	if err != nil {
@@ -28,10 +28,14 @@ func TestFewFalseAlarms(t *testing.T) {
 		t.Fatalf("%d messages, %v; want at least 30", len(doc.Messages), err)
 	}
 	type count struct{ right, wrong, unseen int }
-	rules := map[string]*count{"chk-009": {}, "chk-011": {}, "chk-021": {}, "chk-022": {}}
+	rules := map[string]*count{"chk-009": {}, "chk-011": {}, "chk-021": {}, "chk-022": {}, "vce-001": {}}
 	for i, m := range doc.Messages {
 		got := map[string]string{}
-		for _, f := range Check(m.Text, nil) {
+		fs := Check(m.Text, nil)
+		if !m.Looked {
+			fs = append(fs, Unchecked(m.Text)...)
+		}
+		for _, f := range fs {
 			got[f.Rule] = f.Cause
 		}
 		for rule, n := range rules {

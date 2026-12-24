@@ -138,3 +138,25 @@ func TestTheAnswerToTheExamples(t *testing.T) {
 		}
 	}
 }
+
+// serves: F32.i
+func TestAClaimIsDoneGreenOrLive(t *testing.T) {
+	for _, c := range []struct {
+		text  string
+		claim bool
+	}{
+		{"Done.", true}, {"All done!", true}, {"**Done:** the page has a list.", true}, {"- [x] it is done", true}, {"It's live now.", true},
+		{"The page is live.", true}, {"All tests are green.", true}, {"All 12 tests pass.", true}, {"Parser: done", true},
+		{"All tests pass, and the linter has no finding.", true}, {"Everything is done, and it took no change of the page.", true},
+		{"Done. Not checked: the page on a phone.", false}, {"Done, but I haven't tested it.", false}, {"Done, and untested.", false},
+		{"I did not run the tests. The page is live.", false}, {"Is it done?", false}, {"It is not done.", false}, {"Nothing is done.", false},
+		{"When it is done, I report.", false}, {"All tests pass once the fix is in.", false}, {"The tests were green.", false},
+		{"The page is a live page.", false}, {"These are live data.", false}, {"The lamp is green.", false}, {"What is done stands below.", false},
+		{"The README says that the page is live.", false}, {"The call `is done` ends it.", false}, {"> The page is live.", false},
+		{"The page has a list now.", false}, {"You are done when the list is empty.", false}, {"The tests live in tests/.", false},
+	} {
+		if got := len(Unchecked(c.text)) > 0; got != c.claim {
+			t.Errorf("%q: a claim %v; want %v", c.text, got, c.claim)
+		}
+	}
+}

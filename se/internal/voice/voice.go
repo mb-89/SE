@@ -50,6 +50,9 @@ func Serve(p sio.HubPort) (stop func(), err error) {
 		}
 		text, _ := r.Args["text"].(string)
 		found := Check(text, texts(r.Args["known"]))
+		if looked, ok := r.Args["looked"].(bool); ok && !looked {
+			found = append(found, Unchecked(text)...)
+		}
 		if len(found) == 0 {
 			return nil, nil
 		}

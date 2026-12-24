@@ -36,8 +36,8 @@ session and each worker. To add or change a rule, edit it here: there is no seco
 - **Merge and rerun before the report.** Every worker brief keeps this step: merge the integration branch, run all
   checks again, then report. A test must not depend on which fixtures or files other packages add.
 - **A worker checks before it claims.** The newest words of the person beat an old text in an issue. Evidence is checked
-  against the newest base. Lint and type checks run before the full run. A long text goes into a file, not into the
-  shell. Each note goes into the field report.
+  against the newest base. A message says done, green or live only after a look, and else "not checked". Lint and
+  type checks run before the full run. A long text goes into a file, not into the shell. Each note goes into the field report.
 - **The cockpit holds only what needs the person.** Every package's design input and output reach the cockpit,
   except boilerplate. Boilerplate is the packages the plan marks trivial (DEC-U32), which the agent blesses and merges. Each item
   opens with an executive summary of exactly what the person blesses, in their terms; the documents are

@@ -1003,6 +1003,12 @@
   v: 1
   value: block
 - by: se
+  key: rule.vce-001.level
+  source: default
+  type: settings
+  v: 1
+  value: warning
+- by: se
   key: rule.wrk-003.level
   source: default
   type: settings

@@ -28,6 +28,13 @@ func newTalk(t *testing.T, level string, fs start.Reader) *talk {
 	if _, err := voice.Serve(p); err != nil {
 		t.Fatal(err)
 	}
+	judge, err := bus.Port("sentinel")
+	if err == nil {
+		_, err = judge.Answer(CheckName, func(msg.Message) ([]msg.Message, error) { return []msg.Message{allow()}, nil })
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
 	set, err := bus.Port("settings")
 	if err == nil {
 		err = set.Write(voice.SettingsName, &msg.Settings{Key: "rule.chk-011.level", Value: level, Source: "project", By: "person"})
@@ -165,5 +172,51 @@ func TestTheTurnsAreBounded(t *testing.T) {
 	k.send("SessionEnd", map[string]any{"reason": "exit"})
 	if k.b.Turns.of["s-1"] != nil {
 		t.Error("SE keeps a chat that ended")
+	}
+}
+
+// Done, green and live need a look since the last change. In doubt, such as after a restart of the daemon, SE says nothing.
+// serves: F32.i
+func TestAClaimNeedsALook(t *testing.T) {
+	start, clear := [2]string{"SessionStart", "startup"}, [2]string{"SessionStart", "clear"}
+	resume := [2]string{"SessionStart", "resume"}
+	edit, test, commit := [2]string{"Write", ""}, [2]string{"Bash", "go test ./..."}, [2]string{"Bash", "git commit -am x"}
+	next := [2]string{"UserPromptSubmit", "go on"}
+	for _, c := range []struct {
+		name string
+		did  [][2]string
+		text string
+		hint bool
+	}{
+		{"an edit and no look", [][2]string{start, next, edit}, "Done. The page is live.", true},
+		{"nothing at all in a new chat", [][2]string{clear, next}, "The tests are green.", true},
+		{"a test after the edit", [][2]string{start, next, edit, test}, "Done. The tests are green.", false},
+		{"a test before a last edit", [][2]string{start, next, test, edit}, "Done. The tests are green.", false},
+		{"a test in the turn before", [][2]string{start, next, edit, test, next}, "Yes, the tests are green.", false},
+		{"a test, then an edit in the next turn", [][2]string{start, next, test, next, edit}, "Done.", true},
+		{"a commit after the test", [][2]string{start, next, edit, test, next, commit}, "Done.", false},
+		{"it says so", [][2]string{start, next, edit}, "Done, not checked.", false},
+		{"no claim", [][2]string{start, next, edit}, "I changed the page.", false},
+		{"a chat that SE does not know", [][2]string{next}, "Done.", false},
+		{"a chat that goes on", [][2]string{resume, next}, "Done.", false},
+		{"an edit in a chat that SE does not know", [][2]string{next, edit}, "Done.", true},
+	} {
+		k := newTalk(t, "warning", barWorld())
+		for _, d := range c.did {
+			switch d[0] {
+			case "SessionStart":
+				k.send(d[0], map[string]any{"source": d[1]})
+			case "UserPromptSubmit":
+				k.prompt(d[1])
+			default:
+				k.send("PreToolUse", map[string]any{"tool_name": d[0], "tool_input": map[string]any{"command": d[1], "file_path": "/work/proj/a.go"}})
+			}
+		}
+		if got := k.end(c.text); got != "{}" {
+			t.Errorf("%s: %s; want the message to stand", c.name, got)
+		}
+		if got := k.prompt("next"); strings.Contains(got, "vce-001") != c.hint {
+			t.Errorf("%s: %s; want a hint: %v", c.name, got, c.hint)
+		}
 	}
 }

@@ -1,6 +1,7 @@
 package bridgehead
 
 import (
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -9,6 +10,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/prose/issuerefs"
+	"se/internal/sentinel"
 )
 
 // VoiceName is the request that checks a message of the agent (F32.h).
@@ -17,17 +19,20 @@ const VoiceName = "voice/check"
 // maxAgain is how often SE lets the agent write one message again. After that the message stands, with a hint: no message loops.
 const maxAgain = 2
 
-// Turns keeps what SE knows of the turn of each chat: what the person named, how often the agent wrote its message again, and
-// the hint for the next prompt. It is in the daemon only, and it holds no message and no prompt. The zero value is ready.
+// Turns keeps what SE knows of the turn of each chat: what the person named, whether the agent looked at its work, how
+// often it wrote its message again, and the hint for the next prompt. It is in the daemon only, and it holds no prompt and no message but
+// the first words of a sentence that the hint names. The zero value is ready.
 type Turns struct {
 	mu sync.Mutex
 	of map[string]*turn
 }
 
 type turn struct {
-	known []string // the numbers and the IDs in the prompt of the person
-	again int      // how often the agent was told to write the message of this turn again
-	hint  string   // what the next prompt brings to the agent, once
+	known  []string // the numbers and the IDs in the prompt of the person
+	looked bool     // a test, a check or a look ran since the last change, or SE cannot know it
+	now    bool     // one of them ran in this turn
+	again  int      // how often the agent was told to write the message of this turn again
+	hint   string   // what the next prompt brings to the agent, once
 }
 
 // turnsMost is how many chats Turns keeps: a daemon runs for weeks. A chat that goes loses a hint.
@@ -39,7 +44,7 @@ func (t *Turns) at(chat string) *turn {
 		if t.of == nil || len(t.of) >= turnsMost {
 			t.of = map[string]*turn{}
 		}
-		t.of[chat] = &turn{}
+		t.of[chat] = &turn{looked: true} // the daemon can be younger than the chat
 	}
 	return t.of[chat]
 }
@@ -56,8 +61,34 @@ func (t *Turns) heard(ev sio.Event) {
 		delete(t.of, ev.Chat)
 	case "prompt":
 		n := t.at(ev.Chat)
-		n.known, n.again = issuerefs.Refs(ev.Args), 0
+		n.known, n.again, n.now = issuerefs.Refs(ev.Args), 0, false
+	case "session-start":
+		if src := source(ev); src == "startup" || src == "clear" {
+			t.at(ev.Chat).looked = false
+		}
+	case "pre-tool":
+		a, ok := Action(ev)
+		if !ok {
+			return
+		}
+		switch n := t.at(ev.Chat); sentinel.Shows(a) {
+		case sentinel.Looked:
+			n.looked, n.now = true, true
+		case sentinel.Changed:
+			// The report of a subagent is a look of the agent at what it did. An edit after a look of the same turn is mostly a small one.
+			if !n.now && !ofSubagent(ev) {
+				n.looked = false
+			}
+		}
 	}
+}
+
+// ofSubagent says whether an agent below the one of the session makes the call.
+func ofSubagent(ev sio.Event) bool {
+	var m struct {
+		Agent string `json:"agent_id"`
+	}
+	return json.Unmarshal(ev.Raw, &m) == nil && m.Agent != ""
 }
 
 // Hint gives what SE says to the agent of its last message, and forgets it; "" for nothing.
@@ -84,13 +115,13 @@ func (t *Turns) ended(ev sio.Event, h sio.Hub) sio.Answer {
 		return out
 	}
 	t.mu.Lock()
-	known := t.at(ev.Chat).known
+	known, looked := t.at(ev.Chat).known, t.at(ev.Chat).looked
 	t.mu.Unlock()
 	p, err := h.Port(Instance)
 	if err != nil {
 		return out
 	}
-	args := map[string]any{"text": ev.Args}
+	args := map[string]any{"text": ev.Args, "looked": looked}
 	if len(known) > 0 {
 		args["known"] = known
 	}
