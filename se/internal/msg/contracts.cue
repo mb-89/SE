@@ -316,8 +316,8 @@ package msg
 
 #RequestContract: {
 	#name:    string
-	asks:     *"request" | string
-	answers:  *"answer" | string
+	asks:     string
+	answers:  string
 	does:     string // text for people (was responder_does)
 	reserved: *false | true
 	wait?:    int & >0 // seconds a caller waits for the answer, for a request whose work takes longer than the hub's wait
@@ -329,7 +329,6 @@ package msg
 	assume: #types[asks]
 	if asks == "request" {assume: kind: #name...}
 	guarantee: _
-	if answers == "answer" {guarantee: #Answer}
 	// The examples, error cases and story lists of a name: in its module's examples.cue (MOD1.4), shaped by
 	// se/internal/msg/examples.cue.
 	commands?: _
@@ -343,7 +342,6 @@ package msg
 	holds:     string                  // text for people
 	many:      *"one" | "set" | "list" // open point 2: a value of many records is a set keyed by its ID field
 	key?:      string
-	if key != _|_ {many: "set"}
 	group?:    string // the field that groups the members of a set: the hub keeps each group as an entry of its own
 	count?:    string // the field whose values the hub counts: who needs the numbers reads no member
 	event?:    true   // each write is news: the hub publishes an equal one too
@@ -355,6 +353,10 @@ package msg
 	actions?:  _
 	examples?: _
 } @go(-)
+
+// What most names are: a request that an answer answers, and a set keyed by its ID field. A contract says which it is.
+#Question: {asks: "request", answers: "answer", guarantee: #Answer, ...} @go(-)
+#Set: {many: "set", key: string, ...} @go(-)
 
 // Each name meets its shape. The examples of a name are in the examples.cue of its module (MOD1.4).
 #requests: [string]~(N,_): #RequestContract & {#name: N}
@@ -374,7 +376,7 @@ package msg
 // ---------------------------------------------------------------------------------------------------------------
 // Values (17: one of them the family findings/*)
 
-#values: "session/events": {
+#values: "session/events": #Set & {
 	type:      "session"
 	key:       "session"
 	event:     true
@@ -383,7 +385,7 @@ package msg
 	default:   #Empty // no session
 }
 
-#values: "items/changed": {
+#values: "items/changed": #Set & {
 	type:      "item"
 	key:       "path"
 	event:     true
@@ -399,7 +401,7 @@ package msg
 	default:   #Empty // the index did not start yet
 }
 
-#values: "settings/effective": {
+#values: "settings/effective": #Set & {
 	type:  "settings"
 	key:   "key"
 	holds: "every registered parameter with its effective value, its source (default, project, session) and who set it; after them, each chat's own values, with their session"
@@ -410,7 +412,7 @@ package msg
 	default: #Fixture & {fixture: "settings/all-defaults-from-manifests.yaml"}
 }
 
-#values: "registry/manifests": {
+#values: "registry/manifests": #Set & {
 	type:      "item"
 	key:       "path"
 	holds:     "the element manifests of the installed SE and its components; each declares its commands with their places, its help entries and its parameters (DEC-U21)"
@@ -418,7 +420,7 @@ package msg
 	default:   #Fixture & {fixture: "item/manifests-built-into-se.yaml"}
 }
 
-#values: "steps/resolved": {
+#values: "steps/resolved": #Set & {
 	type:      "step"
 	key:       "id"
 	holds:     "each step of the process as it is defined: guidance, tools, parameters, template versions, inputs, owned paths and definition hash; no state (WQ1.1)"
@@ -426,7 +428,7 @@ package msg
 	default:   #Empty // no step in work
 }
 
-#values: "steps/gates": {
+#values: "steps/gates": #Set & {
 	type:      "step"
 	key:       "id"
 	holds:     "each gate of steps/resolved as it is defined: what it reads, the folder of its report, and its rounds; its state stands in work/state (PS5.1)"
@@ -439,7 +441,7 @@ package msg
 
 // A family (MOD1 D13): each writer writes the member findings/<its module>; a reader of findings/* gets every
 // member that is present. Each member's example is in its writer's examples.cue and names the member.
-#values: "findings/*": {
+#values: "findings/*": #Set & {
 	type:      "finding"
 	key:       "id"
 	group:     "path"
@@ -456,7 +458,7 @@ package msg
 	default:   #Unknown
 }
 
-#values: "results/tests": {
+#values: "results/tests": #Set & {
 	type:      "result"
 	key:       "test"
 	holds:     "each test result for its inputs' hash, with the green points it serves"
@@ -475,7 +477,7 @@ package msg
 	default: {type: "state", v: 1, kind: "release", values: {}} // no release in work
 }
 
-#values: "work/packages": {
+#values: "work/packages": #Set & {
 	type:      "package"
 	key:       "id"
 	holds:     "the work packages that wait for the person, each with its state (input waiting, output waiting) and its issue, as se-flow read them last"
@@ -483,7 +485,7 @@ package msg
 	default:   #Empty // no package
 }
 
-#values: "plan/schedule": {
+#values: "plan/schedule": #Set & {
 	type:      "package"
 	key:       "id"
 	holds:     "the plan: each package with its stream, reviewer, start and end, the sync points and green points, and the projection against the deadline (F58.b, PL1)"
@@ -515,7 +517,7 @@ package msg
 	default: {type: "state", v: 1, kind: "status", values: {Q: "?", N: "?", S: "?", I: "?", W: "?", E: "?", C: "?"}}
 }
 
-#values: "notes/open": {
+#values: "notes/open": #Set & {
 	type:      "note"
 	key:       "id"
 	holds:     "the open notes the collectors can reach, with their count; never the text outside the private store"
@@ -555,7 +557,7 @@ package msg
 	guarantee: #Verdict
 }
 
-#requests: "next/get": {
+#requests: "next/get": #Question & {
 	does:     "the next action toward the goal for this role, computed, nothing written"
 	wait:     30 // it reads the history and compares the tree with the checkpoint of each step
 	assume: args: close({})
@@ -563,6 +565,7 @@ package msg
 }
 
 #requests: "cfg/get": {
+	asks:     "request"
 	answers:  "settings"
 	does:     "shows each setting that differs from its default, with its source, or the ones a query matches"
 	assume: args: close({query: #Text})
@@ -570,6 +573,7 @@ package msg
 }
 
 #requests: "cfg/set": {
+	asks:     "request"
 	answers:  "settings"
 	does:     "changes a setting for the session, or for the project (a reserved act); a query that matches more than one needs --batch; a rule needs --why"
 	reserved: true
@@ -590,6 +594,7 @@ package msg
 }
 
 #requests: "cfg/reset": {
+	asks:     "request"
 	answers:  "settings"
 	does:     "takes the value of a setting out of the session, or out of the project (a reserved act), so that the one below it holds again; the rest is as in cfg/set"
 	reserved: true
@@ -607,7 +612,7 @@ package msg
 	guarantee: #SettingsSet
 }
 
-#requests: "help/ask": {
+#requests: "help/ask": #Question & {
 	does:     "answers a question about SE from the registered help entries; names the command that does what is asked; runs nothing"
 	assume: args: close({question?: string}) // no question: the general help, as -h gives for every command
 	guarantee: {text: #Text}
@@ -615,31 +620,31 @@ package msg
 
 #DocPath: =~"\\.md$"
 
-#requests: "doc/create": {
+#requests: "doc/create": #Question & {
 	does:     "creates an SE document from a template through the write gate: its Markdown home and its first snapshot; a wrong value is refused with the values the template allows there (SET1.1)"
 	assume: args: close({template: #Text, path: #DocPath, state?: "draft" | "complete", instance: {...} | string})
 	guarantee: {text: =~"^created ", lines: [string]}
 }
 
-#requests: "doc/patch": {
+#requests: "doc/patch": #Question & {
 	does:     "changes an SE document by a JSON Patch (RFC 6902), all or nothing, through the write gate; a test of /_hash checks the base (SET1.1)"
 	assume: args: close({path: #DocPath, patch: [...{...}] | string, state?: "draft" | "complete"})
 	guarantee: {text: =~"^patched ", lines: [string]}
 }
 
-#requests: "doc/get": {
+#requests: "doc/get": #Question & {
 	does:     "gives an SE document with its hash, read through the write gate; a home that a person broke is refused with the last good snapshot (SET1.1)"
 	assume: args: close({path?: #DocPath, from?: =~"\\.(html|md)$"}) // the home, or a page that doc/render wrote
 	guarantee: {text: =~"^read ", lines: [string]}
 }
 
-#requests: "doc/render": {
+#requests: "doc/render": #Question & {
 	does:     "writes the standalone HTML page of an SE document; the page holds the document in a data block, and the answer lists what the page does not show (SET1.1)"
 	assume: args: close({path: #DocPath, out?: =~"\\.(html|md)$", adapter?: "html" | "markdown"})
 	guarantee: {text: =~"^rendered ", link: =~"\\.(html|md)$"} // lines: the coverage report (SET1.2)
 }
 
-#requests: "doc/trust": {
+#requests: "doc/trust": #Question & {
 	does:     "gives the SHA-256 of a template module's tree at the version se.yaml names, for the person to record as the module's trust; a code part loads only while version and hash match (SET1.3)"
 	reserved: true
 	act:      {} // M7: only the person trusts code (F64)
@@ -647,65 +652,68 @@ package msg
 	guarantee: {text: =~"^trust ", lines: [string]}
 }
 
-#requests: "ids/take": {
+#requests: "ids/take": #Question & {
 	does:     "gives 1 to 100 new IDs of a prefix, unique on this machine and its branches, with no network (VC2.5, VC2.6); a new prefix needs for, what it names"
 	assume: args: close({prefix: #Text, n?: int & >=1 & <=100, for?: #Text})
 	guarantee: {lines: [_, ...]}
 }
 
-#requests: "project/new": {
+#requests: "project/new": #Question & {
 	does:     "makes a new SE project: a Git repository with se.yaml and the process's first items"
 	wait:     60 // Git makes the repository and the first commit
 	assume: args: close({name?: #Text, kind?: "project" | "module", yes?: bool}) // no name: the repository of the call becomes an SE project, on the SE that is here
 }
 
-#requests: "notes/add": {
+#requests: "notes/add": #Question & {
 	does:     "records a note with its source in the notes store and returns at once"
 	assume: args: close({text: #Text, path?: #Text}) // path: the file that the note is on, such as the document of a review
 }
 
 #requests: "notes/list": {
+	asks:    "request"
 	answers: "note"
 	does:    "returns the open notes the person may read, from the private store"
 	assume: args: close({})
 	guarantee: #Note
 }
 
-#requests: "notes/done": {
+#requests: "notes/done": #Question & {
 	does:    "closes the open notes that ids names, with what became of them; with one wrong number it closes none"
 	assume: args: close({ids: #Text, why: #Text})
 }
 
-#requests: "notes/collect": {
+#requests: "notes/collect": #Question & {
 	does:    "drafts a report with one entry per open note (for a worker, its field report); asked again, checks the filled report, gives every note its disposition from the Learn element's table and deletes every collected note"
 	assume: args: close({package?: #Text, at?: #Text}) // at: the gate's step or the retro, for the report's name
 }
 
-#requests: "retro/run": {
+#requests: "retro/run": #Question & {
 	does:     "runs the overhaul first when one is due or asked for, then the retro; writes the retro report as a vault in the local store"
 	wait:     600 // the overhaul lists the packages with the Go tool and builds the page
 	assume: args: close({overhaul?: bool, findings?: #Text})
 }
 
-#requests: "retro/decide": {
+#requests: "retro/decide": #Question & {
 	does:    "writes the person's answers to the decisions of the newest retro into its document: it reads them from the issue, and an answer that an agent wrote is none; without se-flow the words come from the chat (F22.e)"
 	wait:    600 // it builds the page again
 	assume: args: close({issue: int & >0} | {words: #Text})
 }
 
 #requests: "checks/run": {
+	asks:     "request"
 	answers:  "item"
 	does:     "gives the findings of the named files, or with all of every file of the project, as the files are now; the owner of the workspace's findings checks only what changed since it last checked. With all, due counts the files that it did not check yet: ask again, with more, which takes in no change that came after the first ask. With trace, nodes holds what each file gives to the trace instead. With kept, a process that checked the files itself says that it kept their findings: the owner checks them again, soon, and the answer has none. The session is the chat whose rule levels count"
 	assume: args: close({paths: [#Text, ...#Text], kept?: true} | {all: true, more?: true} | {trace: true})
 	guarantee: #Item & {fields: {read: int, due: int, found: _, missed: _, nodes?: _}}
 }
 
-#requests: "release/start": {
+#requests: "release/start": #Question & {
 	does:     "merges into the release branch, runs the release suite and every monitor at full strictness, in the background; the result comes as release/status"
 	assume: args: close({})
 }
 
 #requests: "push/package": {
+	asks:     "request"
 	answers:  "verdict"
 	does:     "the agent's push (DEC-U10): in a project that se-flow manages, checks the card's branch work/<id> merged with the remote's default branch, pushes work/<id> as it is, never the default branch, and names the hand-in (DEC26, DEC-U24, DEC-U75); in any other project, pushes the checked work to the default branch; bump raises the project's version first"
 	wait:     600 // the affected tests run before the push
@@ -714,6 +722,7 @@ package msg
 }
 
 #requests: "work/bless": {
+	asks:     "request"
 	answers:  "verdict"
 	does:     "blesses a design input, an output or the architecture, bound to its content hash; the architecture's bless cuts it into packages (F57.a)"
 	reserved: true
@@ -722,37 +731,38 @@ package msg
 	guarantee: #Verdict
 }
 
-#requests: "hub/services": {
+#requests: "hub/services": #Question & {
 	does:     "lists each module that answers in the workspace, its requests, how often each was asked since the hub started, how long an answer took and how many were refused"
 	assume: args: close({})
 	guarantee: {text: #Text}
 }
 
-#requests: "tool/run": {
+#requests: "tool/run": #Question & {
 	does:     "runs a command of a tool file of the project (se help tool file) for the agent, in a process of the agent's session, and gives what the tool answers; a command that is only the person's is refused"
 	wait:     600 // a round of a tool may take minutes; the module ends it before
 	each:     true
 	assume: args: close({tool: #Text, command: #Text, args?: [...string], stdin?: string})
 }
 
-#requests: "pages/open": {
+#requests: "pages/open": #Question & {
 	does:     "gives the link of the cockpit, se-flow's page; SE serves no page of its own, so another page is refused"
 	assume: args: close({page?: #Text})
 	guarantee: {link: #Text}
 }
 
-#requests: "pages/snapshot": {
+#requests: "pages/snapshot": #Question & {
 	does:     "makes a page as one file in the review folder, such as the form of a template; the page's own rule decides what it holds (DEC-U54)"
 	assume: args: close({page: #Text, choices?: #Text})
 }
 
-#requests: "pages/form": {
+#requests: "pages/form": #Question & {
 	does:     "takes the answers of a returned form page: each good one goes into the document or item, and each bad one is named with what is allowed there; a file that somebody else changed since the form went out is refused (PG2.2)"
 	assume: args: close({file: #Text, to?: #DocPath})
 	guarantee: {text: =~"^Saved "}
 }
 
 #requests: "items/get": {
+	asks:    "request"
 	answers: "item"
 	does:    "reads one item by path from the warm index"
 	assume: args: close({path: #Text})
@@ -760,16 +770,18 @@ package msg
 }
 
 #requests: "items/query": {
+	asks:    "request"
 	answers: "item"
 	does:    "the items of a template that a filter matches (the filter language, DEC-U5)"
 	assume: args: close({template?: #Text, filter?: #Text})
 	guarantee: #Items
 }
-#requests: "items/requirements": {
+#requests: "items/requirements": #Question & {
 	does:    "lists the requirements that a filter matches, one line each with the ID and the title; with json, every field of them as one JSON list"
 	assume: args: close({filter?: #Text, json?: bool})
 }
 #requests: "items/ids": {
+	asks:    "request"
 	answers: "item"
 	does:    "says which of the IDs asked for the project holds, which of them two items name, of which of their letters the project holds an ID (F of F31, DEC of DEC-U81), and how many items there are; with a prefix, also which are in use and how many IDs the prefix has"
 	assume: args: close({ids?: [...string], prefix?: #Text})
@@ -777,6 +789,7 @@ package msg
 }
 
 #requests: "files/since": {
+	asks:    "request"
 	answers: "item"
 	does:    "says which files of the project changed after the mark of an earlier answer, and which IDs came or went with them; all stands for more files than it names, and new for a mark that this start of the index did not give; files holds the bytes of these files, as the files door shares them, so that the asker opens none of them again"
 	assume: args: close({mark?: string})
@@ -784,6 +797,7 @@ package msg
 }
 
 #requests: "items/put": {
+	asks:    "request"
 	answers: "item"
 	does:    "writes an item in a path the caller owns, or the answer fields of a returned form, checked against the template (PG2)"
 	assume: {
@@ -799,6 +813,7 @@ package msg
 }
 
 #requests: "vc/read": {
+	asks:    "request"
 	answers: "item"
 	does:    "log, trailed (the commits with an SE-Step trailer, without their files), show, files, changed, unmerged (the files of a merge with a conflict), remotes (DEC-U11)"
 	wait:    10 // git reads each file of a big or cold tree
@@ -806,7 +821,7 @@ package msg
 	guarantee: #Item
 }
 
-#requests: "vc/write": {
+#requests: "vc/write": #Question & {
 	does:    "init, commit, branch, merge, fetch, push with the expected remote id, tag (VC1 D1)"
 	assume: args: close({
 		op:       "init" | "commit" | "branch" | "merge" | "fetch" | "push" | "tag"
@@ -821,10 +836,13 @@ package msg
 
 #requests: "log/append": {
 	asks:      "log"
+	answers:   "answer"
 	does:      "appends an operation, finding, override or note to the session's log"
+	guarantee: #Answer
 }
 
 #requests: "log/read": {
+	asks:    "request"
 	answers: "log"
 	does:    "reads a session's log; takes the filter language"
 	assume: args: close({session?: #Text, filter?: #Text})
@@ -890,12 +908,15 @@ keeps: {
 
 requests: {for n, r in #requests {
 	(n): {
-		for w in ["asks", "answers", "does", "reserved", "wait", "stuck", "each"] if r[w] != _|_ {(w): r[w]}
+		for w in ["asks", "answers", "does", "reserved"] {(w): r[w]}
+		for w in ["wait", "stuck", "each"] if r[w] != _|_ {(w): r[w]}
 	}
 }}
 
 values: {for n, v in #values {
 	(n): {
-		for w in ["type", "holds", "many", "key", "group", "count", "event", "default"] if v[w] != _|_ {(w): v[w]}
+		for w in ["type", "holds", "many", "default"] {(w): v[w]}
+		if v.many == "set" {key: v.key}
+		for w in ["group", "count", "event"] if v[w] != _|_ {(w): v[w]}
 	}
 }}

@@ -226,3 +226,43 @@ func checkerKeepsNoMessage(t *testing.T, checks int, ask []byte, most uint64) {
 	}
 	runtime.KeepAlive(c) // else Go frees the checker before the heap is read, and the test passes without the renewal
 }
+
+// A contract that lacks a word is refused, and not read with a word that nobody wrote: the author of a module learns it here.
+// A key on a value that is no set is taken, and has no effect.
+func TestAContractThatLacksAWordIsRefused(t *testing.T) {
+	const ask, answers, does = `asks: "request", `, `answers: "answer", `, `does: "x", `
+	for src, taken := range map[string]bool{
+		`#requests: "zoo/a": {` + ask + answers + does + `}`:                   true,
+		`#requests: "zoo/a": {` + answers + does + `}`:                         false,
+		`#requests: "zoo/a": {` + ask + does + `}`:                             false,
+		`#requests: "zoo/a": {` + ask + answers + `}`:                          false,
+		`#values: "zoo/v": {type: "item", holds: "x"}`:                         true,
+		`#values: "zoo/v": {type: "item"}`:                                     false,
+		`#values: "zoo/v": {holds: "x"}`:                                       false,
+		`#values: "zoo/v": {type: "item", holds: "x", many: "set"}`:            false,
+		`#values: "zoo/v": {type: "item", holds: "x", many: "set", key: "k"}`:  true,
+		`#values: "zoo/v": {type: "item", holds: "x", many: "list", key: "k"}`: true,
+		`#values: "zoo/v": {type: "item", holds: "x", key: "k"}`:               true,
+	} {
+		c, err := contract.CompileWith(msg.ContractsCUE, []contract.File{{Name: "zoo/contract.cue", Src: "\n" + src}})
+		if err == nil {
+			_, err = c.Names()
+		}
+		if (err == nil) != taken {
+			t.Errorf("%s: %v; want it taken: %v", src, err, taken)
+		}
+	}
+}
+
+// Of two broken lists the refusal names the same one each time: the values.
+func TestTheFirstBrokenListIsNamed(t *testing.T) {
+	c, err := contract.Compile("values: a: string\nrequests: b: string\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 50 {
+		if _, err := c.Names(); err == nil || !strings.Contains(err.Error(), "the values of the contracts do not read") {
+			t.Fatalf("%v; want the values named", err)
+		}
+	}
+}

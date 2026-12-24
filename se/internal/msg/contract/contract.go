@@ -327,7 +327,8 @@ func frame(cause string) error {
 // and answers.
 func (c *Checker) Names() (msg.Names, error) {
 	out := msg.Names{}
-	for part, kind := range map[string]string{"values": msg.KindValue, "requests": msg.KindRequest} {
+	for _, k := range [][2]string{{"values", msg.KindValue}, {"requests", msg.KindRequest}} { // in this order, so that a refusal is the same each time
+		part, kind := k[0], k[1]
 		var entries map[string]struct {
 			Type, Asks, Answers, Group, Count string
 			Event, Each                       bool
