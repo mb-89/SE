@@ -1,6 +1,7 @@
 package hub
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -15,6 +16,7 @@ import (
 	"github.com/nats-io/nats.go/jetstream"
 
 	sio "se/internal/io"
+	"se/internal/module"
 	"se/internal/resolve"
 )
 
@@ -110,7 +112,7 @@ func (d Doors) installed() (Contracts, []Component, error) {
 	var out []Component
 	for _, m := range c.Installed.Modules {
 		program, stamp := d.Modules.Program(m.Element)
-		out = append(out, Component{Name: m.Element, Version: VersionOf(hostVersion, []byte(stamp)), Program: program, Hub: true, Enabled: true, parts: []string{m.Element}})
+		out = append(out, Component{Name: m.Element, Version: VersionOf(hostVersion, []byte(stamp)), Program: program, Hub: true, Enabled: true, Parts: []string{m.Element}})
 	}
 	return c, out, err
 }
@@ -150,8 +152,6 @@ const (
 	folderMark = "hub.folder"
 	// jsMark is the same for the store folder of a hub with no Doors.Store, by the hub that has the lock.
 	jsMark = jsFolder + "/.made"
-	// StreamMax is the size of the log stream of a workspace: 1 GB (LOG1.4 L1).
-	StreamMax = 1 << 30
 	// FileBucketMax is the size of a bucket of file storage: the local notes are small (LOG1.4 L4).
 	FileBucketMax = 64 << 20
 	// MaxStore is what a workspace may keep on disk in the hub: its log stream and one bucket of file storage. A
@@ -251,16 +251,20 @@ func dial(url, token string, o ...nats.Option) (Conn, error) {
 		}
 		return nil, fmt.Errorf("dial %s: %w", url, err)
 	}
-	return natsConn{nc: nc, ended: ended}, nil
+	return natsConn{nc: nc, url: url, ended: ended}, nil
 }
 
 // natsConn is a Conn over a NATS connection.
 type natsConn struct {
 	nc    *nats.Conn
+	url   string        // where its hub listens; "": a connection of the hub's own
 	ended chan struct{} // closes with the connection; nil: nobody asked for it (Dial)
 	// services are what the hub answers on this connection of its own; nil: a client's connection, which answers nothing.
 	services *services
 }
+
+// At gives where the hub of the connection listens.
+func (c natsConn) At() string { return c.url }
 
 // Ended gives a channel that closes when the connection ended for good.
 func (c natsConn) Ended() <-chan struct{} { return c.ended }
@@ -284,29 +288,14 @@ func (c natsConn) Answer(e Endpoint, fn func([]byte) []byte) (func(), error) {
 	return stop, closed(err)
 }
 
-// SubscribeEach is Subscribe with each message in a goroutine of its own: one that takes long holds no other.
+// SubscribeEach is Subscribe with each message in a goroutine of its own.
 func (c natsConn) SubscribeEach(subject string, fn func([]byte) []byte) (func(), error) {
 	return c.subscribe(subject, fn, true)
 }
 
-// subscribe gives fn the messages on subject.
 func (c natsConn) subscribe(subject string, fn func([]byte) []byte, each bool) (func(), error) {
-	answer := func(m *nats.Msg) {
-		if r := fn(m.Data); r != nil && m.Reply != "" {
-			_ = m.Respond(r)
-		}
-	}
-	s, err := c.nc.Subscribe(subject, func(m *nats.Msg) {
-		if each {
-			go answer(m)
-		} else {
-			answer(m)
-		}
-	})
-	if err != nil {
-		return nil, closed(err)
-	}
-	return func() { _ = s.Unsubscribe() }, nil
+	stop, err := module.Subscribe(c.nc, subject, each, fn)
+	return stop, closed(err)
 }
 
 func (c natsConn) Request(subject string, data []byte, timeout time.Duration) ([]byte, error) {
@@ -362,10 +351,11 @@ func (c natsConn) Bucket(name string, st Storage) (Bucket, error) {
 	if err != nil {
 		return nil, fmt.Errorf("the bucket %s: %w", name, closed(err))
 	}
+	b := jsBucket{kv: kv, watches: &watches{kv: kv}, js: js}
 	if st == File {
-		return jsBucket{kv: kv, watches: &watches{kv: kv}, js: js, records: recordsOf(name).Name}, nil
+		b.records = recordsOf(name).Name
 	}
-	return jsBucket{kv: kv, watches: &watches{kv: kv}}, nil
+	return b, nil
 }
 
 // recordsOf is the stream of the bucket name on disk: what CreateKeyValue makes, but a record can be erased. The streams
@@ -506,23 +496,18 @@ func (c natsConn) Stream(name string, subjects []string, l StreamLimits) (Stream
 	}
 	cx, cancel := ctx()
 	defer cancel()
-	cfg := jetstream.StreamConfig{Name: name, Subjects: subjects, Storage: jetstream.FileStorage,
-		Retention: jetstream.LimitsPolicy, Discard: jetstream.DiscardOld, MaxBytes: -1}
-	if l.MaxBytes > 0 {
-		cfg.MaxBytes = l.MaxBytes
-	}
-	st, err := js.CreateOrUpdateStream(cx, cfg)
+	st, err := js.CreateOrUpdateStream(cx, jetstream.StreamConfig{Name: name, Subjects: subjects, Storage: jetstream.FileStorage,
+		Retention: jetstream.LimitsPolicy, Discard: jetstream.DiscardOld, MaxBytes: cmp.Or(l.MaxBytes, -1)})
 	if err != nil {
 		return nil, fmt.Errorf("the stream %s: %w", name, closed(err))
 	}
-	return jsStream{js: js, st: st, name: name}, nil
+	return jsStream{js: js, st: st}, nil
 }
 
 // jsStream is a Stream in JetStream.
 type jsStream struct {
-	js   jetstream.JetStream
-	st   jetstream.Stream
-	name string
+	js jetstream.JetStream
+	st jetstream.Stream
 }
 
 func (s jsStream) Append(subject, data string) (uint64, error) {

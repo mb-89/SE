@@ -18,7 +18,7 @@ import (
 	"se/internal/keep"
 	"se/internal/process"
 	"se/internal/resolve"
-	"se/internal/settings"
+	"se/internal/settings/settingsfile"
 	wstate "se/internal/work/state"
 )
 
@@ -224,7 +224,7 @@ func missing(f sio.Files, name string, starters []Starter, fresh bool) ([]string
 	if b, err := f.Read(projectFile); err == nil && sio.MarkOf(b) != sio.Marked || errors.Is(err, sio.ErrNotFound) {
 		now, err := marked(b, name)
 		if err == nil {
-			err = keep.Replace(f, projectFile, settings.ModuleName, b, now)
+			err = keep.Replace(f, projectFile, settingsfile.ModuleName, b, now)
 		}
 		if err != nil {
 			return nil, err

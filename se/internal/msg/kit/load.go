@@ -57,7 +57,6 @@ func Load(t T, fixture string) []msg.Message {
 		raws, err := built()
 		if err != nil {
 			t.Fatalf("kit: the manifests built into SE give no fixture %s: %v", fixture, err)
-			return nil
 		}
 		return decode(t, raws, fixture)
 	}
@@ -70,12 +69,10 @@ func loadFrom(t T, store fs.FS, fixture string) []msg.Message {
 	data, err := fs.ReadFile(store, path.Join("fixtures", fixture))
 	if err != nil {
 		t.Fatalf("kit: no fixture %s: %v; add it under se/internal/msg/kit/fixtures/", fixture, err)
-		return nil
 	}
 	raws, err := messages(data)
 	if err != nil {
 		t.Fatalf("kit: the fixture %s is not YAML of a message or a list of messages: %v", fixture, err)
-		return nil
 	}
 	return decode(t, raws, fixture)
 }
@@ -88,7 +85,6 @@ func decode(t T, raws [][]byte, fixture string) []msg.Message {
 		m, err := msg.Decode(raw)
 		if err != nil {
 			t.Fatalf("kit: message %d of the fixture %s: %v", i+1, fixture, err)
-			return nil
 		}
 		out = append(out, m)
 	}

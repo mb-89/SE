@@ -18,7 +18,7 @@ import (
 	sio "se/internal/io"
 	harnessio "se/internal/io/harness"
 	"se/internal/io/localdoor"
-	"se/internal/module"
+	"se/internal/module/host"
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/sentinel"
@@ -132,12 +132,12 @@ func (b Bridge) Route(harness string, body []byte, header func(key string) strin
 	missed := sync.OnceFunc(func() {
 		b.Missed.add(1)
 		if b.Missed != nil { // no answer waits for the line, and none breaks with it
-			b.Missed.scans.Go(func() { _ = module.Caught(func() { b.passed(body) }) })
+			b.Missed.scans.Go(func() { _ = host.Caught(func() { b.passed(body) }) })
 		}
 	})
 	go func() {
 		var r result
-		r.broke = module.Caught(func() { r.answer = b.route(harness, body, header, missed) })
+		r.broke = host.Caught(func() { r.answer = b.route(harness, body, header, missed) })
 		got <- r
 	}()
 	cause := "no answer within " + answerWait(event).String()
@@ -147,7 +147,7 @@ func (b Bridge) Route(harness string, body []byte, header func(key string) strin
 			return b.withLate(harness, event, body, r.answer)
 		}
 		cause = r.broke.Error()
-		if event == "PreToolUse" && harness == "claude" && module.Caught(func() { b.route(harness, still(body), header, func() {}) }) == nil {
+		if event == "PreToolUse" && harness == "claude" && host.Caught(func() { b.route(harness, still(body), header, func() {}) }) == nil {
 			return refused(cause) // SE judges a call that does nothing, so this one is the cause
 		}
 	case <-late:

@@ -23,6 +23,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/msg"
 	"se/internal/msg/contract"
+	"se/internal/msg/contract/examples"
 	"se/internal/msg/kit"
 )
 
@@ -486,7 +487,7 @@ func Contracts(t kit.T) hub.Contracts {
 // examples.cue (MOD1.4), read from the module root se/ of the test's working folder.
 func ContractsJSON(t kit.T) []byte {
 	t.Helper()
-	c, err := contract.Full(os.DirFS(ModuleRoot(t)))
+	c, err := examples.Full(os.DirFS(ModuleRoot(t)))
 	if err == nil {
 		var b []byte
 		if b, err = c.Export(); err == nil {

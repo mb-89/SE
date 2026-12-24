@@ -1,8 +1,11 @@
 package review
 
 import (
+	"cmp"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"time"
 
 	"se/internal/pages/review/comments"
 )
@@ -17,23 +20,13 @@ type target struct {
 	Quote   string `json:"quote"`
 }
 
-// raw is one entry of any kind, checked before, as JSON gives it.
-type raw struct {
-	ID        string                `json:"id"`
-	Author    string                `json:"author"`
-	Reviewer  string                `json:"reviewer"`
-	Body      struct{ Text string } `json:"body"`
-	State     string                `json:"state"`
-	Target    json.RawMessage       `json:"target"`
-	InReplyTo string                `json:"inReplyTo"`
-}
-
 // entry is one checked entry: its kind (comments, decisions, states), its id, its JSON in one canonical form, and
-// what the notes need.
+// what the notes and the merge need.
 type entry struct {
 	kind, id, author, state, text string
 	target                        *target // nil for a reply or a state
 	inReplyTo, stateOf            string
+	at                            time.Time // of its last version
 	raw                           []byte
 }
 
@@ -46,17 +39,9 @@ type overlay struct {
 
 func kinds() []string { return []string{"comments", "decisions", "states"} }
 
-// canonical gives b with sorted keys and no spaces, so two equal payloads give equal bytes.
-func canonical(b []byte) ([]byte, error) {
-	var v any
-	if err := json.Unmarshal(b, &v); err != nil {
-		return nil, err
-	}
-	return json.Marshal(v)
-}
-
-// lists is a model's three lists and its names, as decoded after the check.
+// lists is obs's overlay file, as it is read after the check, and written.
 type lists struct {
+	Version   int               `json:"version"`
 	Principal string            `json:"principal"`
 	Names     []string          `json:"names"`
 	Comments  []json.RawMessage `json:"comments"`
@@ -73,85 +58,68 @@ func parseStored(c *comments.Checker, b []byte) (*overlay, error) {
 	if err := json.Unmarshal(b, &m); err != nil {
 		return nil, err
 	}
-	o, err := build(m)
-	if err != nil {
-		return nil, err
+	if pr := fileNameForm(m.Names[0]); pr != m.Principal {
+		return nil, fmt.Errorf("the principal %q is not %q, its names' form", m.Principal, pr)
 	}
-	if o.principal != m.Principal {
-		return nil, fmt.Errorf("the principal %q is not %q, its names' form", m.Principal, o.principal)
-	}
-	return o, nil
-}
-
-func build(m lists) (*overlay, error) {
-	o := &overlay{principal: fileNameForm(m.Names[0]), names: m.Names}
-	if !principalRE.MatchString(o.principal) {
-		return nil, refuse("the name %q gives no file name; expected a name with a letter or digit%s", m.Names[0], remedy)
-	}
-	for k, list := range [][]json.RawMessage{m.Comments, m.Decisions, m.States} {
-		for _, b := range list {
-			e, err := decodeEntry(kinds()[k], b)
-			if err != nil {
-				return nil, err
-			}
-			o.entries = append(o.entries, e)
-		}
-	}
-	return o, nil
+	es, err := decode(m.Comments, m.Decisions, m.States)
+	return &overlay{m.Principal, m.Names, es}, err
 }
 
 const remedy = "; remedy: send the comments as obs-html writes them (obs's comments.schema.json)"
 
+// decode gives the checked entries of a model, one list for each of the kinds.
+func decode(lists ...[]json.RawMessage) (out []entry, err error) {
+	for i, list := range lists {
+		for _, b := range list {
+			e, err := decodeEntry(kinds()[i], b)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, e)
+		}
+	}
+	return out, nil
+}
+
 // decodeEntry gives one checked entry of kind as an entry.
 func decodeEntry(kind string, b []byte) (entry, error) {
-	var r raw
-	if err := json.Unmarshal(b, &r); err != nil {
+	var r struct {
+		ID, Author, Reviewer, State, InReplyTo, Created, Modified string
+		Body                                                      struct{ Text string }
+		Target                                                    json.RawMessage
+	}
+	var whole any
+	err := errors.Join(json.Unmarshal(b, &r), json.Unmarshal(b, &whole))
+	if err != nil {
 		return entry{}, err
 	}
-	e := entry{kind: kind, id: r.ID, author: r.Author, state: r.State, text: r.Body.Text, inReplyTo: r.InReplyTo}
-	if kind == "decisions" {
-		e.author = r.Reviewer
-	}
-	var err error
-	if e.raw, err = canonical(b); err != nil {
-		return entry{}, err
-	}
-	switch {
-	case kind == "states":
+	e := entry{kind: kind, id: r.ID, author: cmp.Or(r.Author, r.Reviewer), state: r.State, text: r.Body.Text, inReplyTo: r.InReplyTo}
+	e.at, _ = time.Parse(time.RFC3339Nano, cmp.Or(r.Modified, r.Created))
+	e.raw, _ = json.Marshal(whole) // sorted keys and no spaces, so two equal payloads give equal bytes
+	if kind == "states" {
 		err = json.Unmarshal(r.Target, &e.stateOf)
-	case len(r.Target) > 0:
-		e.target = &target{}
-		err = json.Unmarshal(r.Target, e.target)
+	} else if len(r.Target) > 0 {
+		err = json.Unmarshal(r.Target, &e.target)
 	}
 	return e, err
 }
 
-// checkUnion checks the sets of all authors together, as obs does at the build (comments.CheckSets).
-func checkUnion(c *comments.Checker, sets []*overlay) error {
-	var files [][]byte
-	for _, o := range sets {
-		b, err := o.file()
-		if err != nil {
-			return err
-		}
-		files = append(files, b)
-	}
-	return c.CheckSets(files)
+// with gives the entry with its JSON changed. That is checked JSON, so no step can fail.
+func (e entry) with(change func(m map[string]any)) entry {
+	var m map[string]any
+	_ = json.Unmarshal(e.raw, &m)
+	change(m)
+	b, _ := json.Marshal(m)
+	e, _ = decodeEntry(e.kind, b)
+	return e
 }
 
-// file gives the overlay as obs's overlay file: version, principal, names, comments, decisions and states.
-func (o *overlay) file() ([]byte, error) {
-	lists := map[string][]json.RawMessage{"comments": {}, "decisions": {}, "states": {}}
+// file gives the overlay as obs's overlay file.
+func (o *overlay) file() []byte {
+	of := map[string][]json.RawMessage{"comments": {}, "decisions": {}, "states": {}}
 	for _, e := range o.entries {
-		lists[e.kind] = append(lists[e.kind], json.RawMessage(e.raw))
+		of[e.kind] = append(of[e.kind], e.raw)
 	}
-	b, err := json.MarshalIndent(struct {
-		Version   int               `json:"version"`
-		Principal string            `json:"principal"`
-		Names     []string          `json:"names"`
-		Comments  []json.RawMessage `json:"comments"`
-		Decisions []json.RawMessage `json:"decisions"`
-		States    []json.RawMessage `json:"states"`
-	}{1, o.principal, o.names, lists["comments"], lists["decisions"], lists["states"]}, "", "  ")
-	return append(b, '\n'), err
+	b, _ := json.MarshalIndent(lists{1, o.principal, o.names, of["comments"], of["decisions"], of["states"]}, "", "  ") // checked JSON cannot fail
+	return append(b, '\n')
 }

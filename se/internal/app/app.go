@@ -28,11 +28,13 @@ import (
 	"se/internal/io/releases"
 	"se/internal/land"
 	"se/internal/learn"
+	"se/internal/learn/oplog"
 	retrospect "se/internal/learn/retro"
-	"se/internal/module"
+	"se/internal/module/host"
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/resolve/spelling"
+	"se/internal/settings"
 	"se/internal/state"
 	"se/internal/testsel"
 	side "se/internal/tools"
@@ -230,7 +232,7 @@ func calls() sio.Calls {
 		"E7.holds":       testsel.HoldsCall,
 		"E7.os_suite":    testsel.OSSuiteCall,
 		"E9.log": func(x sio.IO, args json.RawMessage) (any, error) {
-			found, err := learn.LogCall(x, args)
+			found, err := oplog.LogCall(x, args)
 			return nil, errors.Join(err, checks.Apply(x, found))
 		},
 	}
@@ -440,7 +442,7 @@ func logged(x sio.IO, a cli.Answer, source, cmd string) cli.Answer {
 	if a.Logged || state.Mode(x) != "SE" {
 		return a
 	}
-	found, _ := learn.Log(x, source, "se "+cmd, results()[a.Kind], a.Details...)
+	found, _ := oplog.Log(x, source, "se "+cmd, results()[a.Kind], a.Details...)
 	a.Logged = true
 	return a.Report(found...)
 }
@@ -451,13 +453,13 @@ func Used(x sio.IO, source, name string) {
 	if state.Mode(x) != "SE" {
 		return
 	}
-	found, _ := learn.Log(x, source, "se "+name, "asked")
+	found, _ := oplog.Log(x, source, "se "+name, "asked")
 	report(x, cli.Answer{Findings: found})
 }
 
 // Passed writes into the op log that n tool calls passed with no verdict of the sentinel, because of cause: the retro shows each time.
 func Passed(x sio.IO, n int, cause string) {
-	found, _ := learn.Log(x, "hook", "tool calls", retrospect.Unchecked, fmt.Sprint(n), cause)
+	found, _ := oplog.Log(x, "hook", "tool calls", retrospect.Unchecked, fmt.Sprint(n), cause)
 	report(x, cli.Answer{Findings: found})
 }
 
@@ -486,7 +488,7 @@ func hook(x sio.IO, cmd string, stdin io.Reader) (cli.Answer, string, sio.IO) {
 		// A payload in no dialect SE reads is allowed and logged: a rule that blocks all work is worse (C29).
 		a := cli.Result("")
 		if state.Mode(x) == "SE" {
-			found, _ := learn.Log(x, "hook", "se "+cmd, err.Error())
+			found, _ := oplog.Log(x, "hook", "se "+cmd, err.Error())
 			a = a.Report(found...)
 		}
 		return a, ev.Kind, x
@@ -540,7 +542,7 @@ func hooked(x sio.IO, a cli.Answer, cmd string) cli.Answer {
 // started before the project's plugin was renewed still calls that. The start after a clear reads the handover that the
 // end before it writes, so these events go one after the other. A start whose end takes too long writes its own.
 type Desk struct {
-	turn  module.Turn
+	turn  host.Turn
 	noted atomic.Bool // this daemon wrote the handover for the next start
 	kept  testsel.Kept
 	late  later
@@ -555,7 +557,7 @@ func (d *Desk) restored(x sio.IO, ev sio.Event) sio.Answer {
 	if _, ok := d.back.Load(ev.Chat); ok || ev.Kind == "session-start" && state.Source(ev) != "resume" { // the machine may have started again since the last turn
 		return out
 	}
-	lost, err := state.Restored(x, ev.Chat)
+	lost, err := state.Restored(x, ev.Chat, settings.Replay)
 	switch {
 	case err == nil:
 		d.back.Store(ev.Chat, true)

@@ -6,6 +6,7 @@ import (
 	"os"
 	"path"
 	"slices"
+	"strings"
 	"testing"
 	"testing/fstest"
 
@@ -145,4 +146,36 @@ func TestAnUnraisedVersionIsFound(t *testing.T) {
 			t.Errorf("%s changed: %v; want %v", p, changed, want)
 		}
 	}
+}
+
+// copyStd gives the files of se-std, to change.
+func copyStd(t *testing.T) fstest.MapFS {
+	t.Helper()
+	out := fstest.MapFS{}
+	err := fs.WalkDir(std.FS, ".", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		b, err := fs.ReadFile(std.FS, p)
+		out[p] = &fstest.MapFile{Data: b}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+// newer is se-std with version 1.2.0 of pugh, whose weights are words and no numbers.
+func newer(t *testing.T) fs.FS {
+	t.Helper()
+	out := copyStd(t)
+	c := out["pugh/content.cue"]
+	for old, now := range map[string]string{`version: "1.1.0"`: `version: "1.2.0"`, `weight!: int & >=1 & <=5`: `weight!: "low" | "high"`} {
+		if !strings.Contains(string(c.Data), old) {
+			t.Fatalf("pugh/content.cue has no %s", old)
+		}
+		c.Data = []byte(strings.Replace(string(c.Data), old, now, 1))
+	}
+	return out
 }
