@@ -14,17 +14,12 @@ import (
 // This file is the rule of the one form of a text file: UTF-8 without a mark at its start, and one kind of line end. A tool that
 // writes another form breaks each check that compares bytes, and the reader sees no difference.
 
-// texts gives the endings of the files that people and agents write as text.
-func texts() []string {
-	return []string{".md", ".yaml", ".yml", ".json", ".cue", ".txt", ".html", ".css", ".sh", ".xml", ".svg", ".mod"}
-}
-
-// needsMark gives the endings of files whose own tools want the mark at the start: PowerShell 5.1, Visual Studio and Excel.
-func needsMark() []string { return []string{".cs", ".ps1", ".psm1", ".csv"} }
-
-// isText says whether the rule reads the file at p. A planted file of a test keeps its form.
+// isText says whether the rule reads the file at p: what people and agents write as text, but C#, where Visual Studio wants the mark at the
+// start, as other tools do in a .ps1 or a .csv. A planted file of a test keeps its form.
 func isText(p string) bool {
-	return (trace.IsCode(p) || slices.Contains(texts(), path.Ext(p))) && !slices.Contains(needsMark(), path.Ext(p)) && !items.Planted(p)
+	texts := []string{".md", ".yaml", ".yml", ".json", ".cue", ".txt", ".html", ".css", ".sh", ".xml", ".svg", ".mod"}
+	ext := path.Ext(p)
+	return (trace.IsCode(p) && ext != ".cs" || slices.Contains(texts, ext)) && !items.Planted(p)
 }
 
 // otherForm gives the finding of a text file in another form; none for a right one.

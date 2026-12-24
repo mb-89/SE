@@ -451,7 +451,7 @@ func AfterTests(x sio.IO) (lines []string, fs []finds.Finding, err error) {
 	if err != nil || len(vs) == 0 {
 		return nil, nil, err
 	}
-	if fs, err = lookChanges(x, open); err != nil {
+	if fs, err = finds.GraphChanges(x, []string{finds.LookRule}, LookFound(open)); err != nil {
 		return nil, nil, err
 	}
 	traced := slices.DeleteFunc(slices.Clone(vs), func(v ReqVerdict) bool { return len(v.Tests) == 0 })
@@ -476,11 +476,6 @@ func AfterTests(x sio.IO) (lines []string, fs []finds.Finding, err error) {
 		lines = append(lines, lookLines(ls, looksTests)...)
 	}
 	return lines, fs, nil
-}
-
-// lookChanges gives the findings to keep and to close so that the rule chk-027 has the open looks and no other.
-func lookChanges(x sio.IO, open []Look) ([]finds.Finding, error) {
-	return finds.GraphChanges(x, []string{finds.LookRule}, LookFound(open))
 }
 
 // LookText is what SE tells the agent of the open looks with the person's prompt; "" for none. The owner of the findings

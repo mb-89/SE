@@ -102,7 +102,7 @@ func testsWithoutRequirement(g *Graph) []api.Finding {
 	names := func(n Node) (others []string, bare bool) {
 		for _, l := range n.On {
 			i, _, ok := g.Find(l.ID)
-			if !ok || g.Nodes[i].Kind == "" || g.requires(g.Nodes[i].ID) {
+			if !ok || g.Nodes[i].Kind == "" || slices.ContainsFunc(g.Nodes, func(n Node) bool { return n.ID == g.Nodes[i].ID && n.Kind == items.KindRequirement }) {
 				return nil, false
 			}
 			others = append(others, l.ID)
@@ -137,11 +137,6 @@ func testsWithoutRequirement(g *Graph) []api.Finding {
 		return api.Finding{Cause: fmt.Sprintf("%s: %s no requirement: %s", ns[0].Path, head, say.Few(said)),
 			Remedy: "write above each test the comment line serves: <id>, with the ID of its requirement"}
 	})
-}
-
-// requires says whether a requirement has the ID, also when another item, such as a contract, has it too.
-func (g *Graph) requires(id string) bool {
-	return slices.ContainsFunc(g.Nodes, func(n Node) bool { return n.ID == id && n.Kind == items.KindRequirement })
 }
 
 // unserved is trace.unserved: the requirements that no design, no code and no test names. While the project has none that

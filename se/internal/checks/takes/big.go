@@ -199,7 +199,8 @@ func Big(x sio.IO, files, bases []string, allowed Allowed) (big, many Taken) {
 		many = heavy(ManyName, fmt.Sprintf("%s in %d generated or binary files, the largest %s", Megabytes(all), len(made), made[0].path), made[0].path)
 		many.Remedy += "allows its folder: " + allowed.with(path.Dir(made[0].path))
 	case left > 0:
-		many = Taken{Rule: ManyName, Cause: fmt.Sprintf("the commit adds %d files more than the sentinel looks at in the time that it has", left), Remedy: "the push looks at all of them"}
+		many = Taken{Rule: ManyName, Cause: fmt.Sprintf("the commit adds %d files more than the sentinel looks at in the time that it has", left),
+			Remedy: "the push looks at all of them"}
 	}
 	return big, many
 }

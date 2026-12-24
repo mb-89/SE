@@ -232,7 +232,8 @@ func inHistory(rule string, fs []sio.Carried, c sio.Cargo, allowed Allowed) Take
 			says = append(says, fmt.Sprintf("%s in the commit %.7s", f.Path, f.Commit))
 		}
 	}
-	out := Taken{Rule: rule, Cause: "the push adds " + what + " (" + strings.Join(say.First(says, 5, "%d more"), ", ") + "): the remote keeps it for good, also when a later commit takes it out"}
+	out := Taken{Rule: rule, Cause: "the push adds " + what + " (" + strings.Join(say.First(says, 5, "%d more"), ", ") +
+		"): the remote keeps it for good, also when a later commit takes it out"}
 	switch from := c.From; {
 	case from != "":
 		out.Remedy = "make one commit of these commits without it; what SE wrote into them goes with them: git diff --cached --quiet && git reset -q --soft " + from[:min(12, len(from))] +

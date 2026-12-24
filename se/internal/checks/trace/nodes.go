@@ -38,10 +38,7 @@ type Node struct {
 }
 
 // says is what the text of the node says, of the named facets alone.
-func (n Node) Says() string { return n.facetsOf(n.Text) }
-
-// facetsOf gives of a text of the node, of today or of before, the part that says() gives.
-func (n Node) facetsOf(text string) string { return facets(text, n.Part, n.Facets) }
+func (n Node) Says() string { return facets(n.Text, n.Part, n.Facets) }
 
 // as gives the node as the edge names it.
 func (n Node) As(e Edge) Node {

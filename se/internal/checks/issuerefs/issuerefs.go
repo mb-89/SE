@@ -90,12 +90,12 @@ func Check(p string, data []byte) []msg.Finding {
 // judge says which rule a unit breaks, "" for none, and why. loc are the places of its references.
 func judge(u unit, loc [][]int) (rule, cause string) {
 	first := u.text[loc[0][0]:loc[0][1]]
-	masked, bare := mask(u.text, loc)
+	masked := mask(u.text, loc)
 	sentence := strings.TrimSpace(u.text)
 	if deferral.MatchString(masked) {
 		return Defers, fmt.Sprintf("the sentence %q sends the reader to %s", clip(sentence), first)
 	}
-	if words(bare) < minWords {
+	if words(strings.ReplaceAll(masked, "\x00", "")) < minWords {
 		return Bare, fmt.Sprintf("the sentence %q says nothing without %s", clip(sentence), first)
 	}
 	return "", ""
@@ -121,20 +121,15 @@ func find(s string) [][]int {
 	return out
 }
 
-// mask gives the text with each reference as \x00 (to find a deferral), and with each reference cut out (to count
-// the words that are left).
-func mask(s string, loc [][]int) (masked, bare string) {
-	var m, b strings.Builder
+// mask gives the text with each reference as \x00.
+func mask(s string, loc [][]int) string {
+	var out strings.Builder
 	at := 0
 	for _, l := range loc {
-		m.WriteString(s[at:l[0]])
-		b.WriteString(s[at:l[0]])
-		m.WriteByte(0)
+		out.WriteString(s[at:l[0]] + "\x00")
 		at = l[1]
 	}
-	m.WriteString(s[at:])
-	b.WriteString(s[at:])
-	return m.String(), b.String()
+	return out.String() + s[at:]
 }
 
 // words counts the words of s: runs with a letter or a digit.

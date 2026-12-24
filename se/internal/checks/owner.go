@@ -464,7 +464,8 @@ func (o *Owner) pull() error {
 		kinds[items.Letters(id)] = true
 	}
 	o.dueWhere(func(f followed) bool {
-		return twice[f.rests.Twice] || slices.ContainsFunc(f.rests.Kinds, func(k string) bool { return kinds[k] }) || slices.ContainsFunc(f.rests.IDs, func(id string) bool { return ids[id] })
+		return twice[f.rests.Twice] ||
+			slices.ContainsFunc(f.rests.Kinds, func(k string) bool { return kinds[k] }) || slices.ContainsFunc(f.rests.IDs, func(id string) bool { return ids[id] })
 	})
 	if head := o.history(); head != o.head {
 		o.head = head

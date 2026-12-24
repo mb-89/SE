@@ -181,7 +181,7 @@ func Findings(x sio.IO, args []string) cli.Answer {
 	o.Findings = in
 	head := fmt.Sprintf("%d open", len(o.Findings))
 	if !o.Known { // SE's own faults are known before any check ran
-		n := unknown()
+		n := sio.NotChecked{Input: "a check of the whole tree", Remedy: "run se check --all"}
 		head = "? open: " + cmp.Or(lacks, n.Error()+"; "+n.Remedy)
 	}
 	var counts []string
@@ -200,11 +200,6 @@ func Findings(x sio.IO, args []string) cli.Answer {
 	}
 	said = append(said, lines(o.Findings)...)
 	return cli.Result(strings.Join(append(said, off...), "\n"))
-}
-
-// unknown is the answer of a reader of the open findings while no check of the whole tree ran since the hub started.
-func unknown() sio.NotChecked {
-	return sio.NotChecked{Input: "a check of the whole tree", Remedy: "run se check --all"}
 }
 
 // SmallTree is the most files of a tree that SE checks unasked: well under a second of work.

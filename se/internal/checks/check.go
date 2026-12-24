@@ -310,7 +310,8 @@ func paths(x sio.IO, chat string, ps []string, tree, whole bool) (Result, error)
 		var r *msg.Refusal
 		_, no := items.AskRecord[Result](x.Hub, cli.ModuleName, chat, looks.RunName, map[string]any{"paths": ps, "kept": true})
 		if errors.As(no, &r) && !(r.ID == errid.HubUnanswered && strings.HasPrefix(r.Cause, "no responder")) {
-			res.Missed = append(res.Missed, looks.Missed{NotChecked: sio.NotChecked{Input: "the word of the owner of the findings (" + r.Cause + ")", Remedy: "se check --all"}, Rules: []string{"the open findings"}})
+			res.Missed = looks.Leave(res.Missed, sio.NotChecked{Input: "the word of the owner of the findings (" + r.Cause + ")", Remedy: "se check --all"},
+				"the open findings")
 		}
 	}
 	res.fold()
@@ -512,36 +513,24 @@ func After(x sio.IO, ev sio.Event, said *Said, more func(x sio.IO, chat, p strin
 	if more != nil && err == nil {
 		var fs []finds.Finding
 		fs, line = more(x, ev.Chat, p)
-		fs, line, err = others(x, ev.Chat, fs, line)
-		found = append(found, fs...)
+		if len(fs) > maxMore {
+			line = moreOf(fs, line)
+		}
+		found, err = append(found, fs[:min(len(fs), maxMore)]...), finds.ApplyIn(x, ev.Chat, fs) // all are kept
 	}
 	if err != nil {
 		return cli.Result("").Warn("cannot check "+p+" ("+err.Error()+")", "se check "+p)
 	}
 	fresh, open := said.sift(ev.Chat, p, found)
-	var out []string
+	told := ""
 	if len(fresh) > 0 {
-		out = append(out, summary(fresh))
+		told = summary(fresh)
 	}
-	if open != "" {
-		out = append(out, open)
-	}
-	if line != "" {
-		out = append(out, line)
-	}
-	return cli.Result(strings.Join(out, "\n"))
+	return cli.Result(strings.Join(slices.DeleteFunc([]string{told, open, line}, func(s string) bool { return s == "" }), "\n"))
 }
 
-// others keeps the findings fs of another element, and gives those that the answer names, with the line that counts the rest.
-func others(x sio.IO, chat string, fs []finds.Finding, line string) ([]finds.Finding, string, error) {
-	if len(fs) > maxMore {
-		line = more(fs, line)
-	}
-	return fs[:min(len(fs), maxMore)], line, finds.ApplyIn(x, chat, fs)
-}
-
-// more gives the line that counts the findings fs beyond those that an answer names, before line.
-func more(fs []finds.Finding, line string) string {
+// moreOf gives the line that counts the findings fs beyond those that an answer names, before line.
+func moreOf(fs []finds.Finding, line string) string {
 	return strings.TrimSuffix(fmt.Sprintf("and %d more of %s; remedy: %s\n%s", len(fs)-maxMore, fs[0].Rule, fs[maxMore].Remedy, line), "\n")
 }
 
@@ -561,7 +550,7 @@ func Late(x sio.IO, chat, p string, fs []finds.Finding, line string) (tell func(
 			}
 		}
 		if n := len(now) - maxMore; n > 0 {
-			line, now = more(now, line), now[:maxMore]
+			line, now = moreOf(now, line), now[:maxMore]
 		}
 		if kept != nil {
 			line = strings.TrimSuffix("warning: the findings are not kept ("+kept.Error()+"); remedy: se check "+p+"\n"+line, "\n")

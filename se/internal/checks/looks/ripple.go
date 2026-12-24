@@ -54,9 +54,6 @@ type Look struct {
 	Issue    string `json:"issue,omitempty"`
 }
 
-// textHash is the short hash of a text, as the trailer names it.
-func textHash(text string) string { return trace.HashOf(trace.Plain(text))[:12] }
-
 // Looks gives the open looks of the project now, in the order of work; none outside an SE project (C13).
 func Looks(x sio.IO) ([]Look, error) {
 	_, ls, err := looksIn(x)
@@ -87,8 +84,6 @@ func looksIn(x sio.IO) (*trace.Graph, []Look, error) {
 
 // past is the project as it was at the base, the state of the last push.
 type past struct {
-	x       sio.IO
-	base    string
 	changed map[string]bool              // the files that differ from the base now
 	texts   map[string]trace.Node        // the texts of these files at the base, by ID
 	tests   func() map[string]bool       // their tests at the base (sameTest), read when a look asks for them
@@ -234,7 +229,7 @@ func (t *Trail) at(base string) (*past, error) {
 	if err != nil {
 		return nil, err
 	}
-	h := &past{x: t.X, base: base, changed: map[string]bool{}, texts: map[string]trace.Node{}}
+	h := &past{changed: map[string]bool{}, texts: map[string]trace.Node{}}
 	nodes := func(p string) []trace.Node {
 		b, err := t.X.VCS.Show(base, p)
 		if err != nil { // the file came since
@@ -430,7 +425,9 @@ func reasonIn(message string, at trace.Node) string {
 }
 
 // fitsValue is the value of FitsTrailer for the node with the ID at, and the text that on has now.
-func FitsValue(at string, on trace.Node) string { return at + " " + on.ID + " " + textHash(on.Says()) }
+func FitsValue(at string, on trace.Node) string {
+	return at + " " + on.ID + " " + trace.HashOf(trace.Plain(on.Says()))[:12]
+}
 
 // wordOf gives the trailer that says that the node with the ID at fits the text that on has now, or that its new text waits in the issue.
 func wordOf(at string, on trace.Node, issue string) sio.Trailer {
