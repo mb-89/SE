@@ -28,6 +28,7 @@ func TestAMentionIsNoDefinition(t *testing.T) {
 		"a row with no table head":      {"| F31 | trace |\n", nil},
 		"decisions counted from 1":      {"| # | Decision |\n|---|---|\n| D1 | doors |\n", nil},
 		"a table in a code block":       {"```\n| ID | Text |\n|---|---|\n| F31 | trace |\n### F32 Link\n```\n", nil},
+		"a block of code in a block":    {"~~~\n```\n| ID | Text |\n|---|---|\n| F31 | trace |\n~~~\n### DEC-U1 Link\n", []string{"DEC-U1"}},
 		"a register with Windows lines": {"| ID | Text |\r\n|---|---|\r\n| F31 | trace |\r\n### DEC-U1 Link\r\n", []string{"DEC-U1", "F31"}},
 	} {
 		if got := Parts("docs/a.md", "", []byte(c.text)); !slices.Equal(got, c.want) {
