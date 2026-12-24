@@ -44,7 +44,7 @@ const RuleFacet = string(errid.ItemsFacet)
 
 // TextRules are the rules of CheckText: what one text says of itself.
 func TextRules() []string {
-	return []string{RuleUnreadable, RuleTemplateUnknown, RuleFieldValue, RuleFieldUnknown, RuleFieldMissing}
+	return []string{RuleUnreadable, RuleTemplateUnknown, RuleFieldValue, RuleFieldUnknown, RuleFieldMissing, RuleFacet}
 }
 
 // CheckText gives the findings of one item from its text alone, for an editor whose text is not saved yet (CK6.1): front

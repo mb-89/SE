@@ -10,7 +10,6 @@ import (
 	"math"
 	"regexp"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -168,17 +167,14 @@ func functions() map[key]function {
 		{"list", "sort"}: {0, 0, func(e *env, x any, a []any) (any, error) {
 			out := slices.Clone(x.([]any))
 			var bad error
-			sort.SliceStable(out, func(i, j int) bool {
-				c, err := compare(out[i], out[j])
+			slices.SortStableFunc(out, func(a, b any) int {
+				c, err := compare(a, b)
 				if bad == nil {
 					bad = err
 				}
-				return c < 0
+				return c
 			})
-			if bad != nil {
-				return nil, bad
-			}
-			return out, nil
+			return out, bad
 		}},
 		{"list", "unique"}: {0, 0, func(e *env, x any, a []any) (any, error) {
 			out := []any{}

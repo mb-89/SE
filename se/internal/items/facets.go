@@ -12,9 +12,6 @@ import (
 // requirement, a dot and its letter. The rules between two facets are here, for the check of a template sees one field at a
 // time.
 
-// requirementTemplate is the template whose items have facets.
-const requirementTemplate = "requirement"
-
 // facet is one unit of a requirement as the front matter has it; Letter is "" where the requirement is one sentence.
 type facet struct {
 	Letter string   `yaml:"letter"`
@@ -43,23 +40,18 @@ func unitsOf(head string) (statement string, fs []facet) {
 // IsRequirement says whether the reference of an item to its template names the requirement template.
 func IsRequirement(ref string) bool {
 	name, _ := sedoc.ItemName(ref)
-	return name == requirementTemplate
+	return name == KindRequirement
 }
 
-// saidOf gives the text of a requirement item on one line, in the form in which a table has it: the statement, then "a. Name:
+// saidIn gives the text of a requirement item on one line, in the form in which a table has it: the statement, then "a. Name:
 // text" for each facet. So a change of a facet is a change of what the requirement says.
-func saidOf(head string) string {
-	statement, fs := unitsOf(head)
-	var parts []string
-	if statement != "" {
-		parts = append(parts, statement)
-	}
+func saidIn(statement string, fs []facet) string {
 	for _, f := range fs {
 		if f.Letter != "" {
-			parts = append(parts, f.Letter+". "+f.Name+": "+f.Text)
+			statement += " " + f.Letter + ". " + f.Name + ": " + f.Text
 		}
 	}
-	return strings.Join(parts, " ")
+	return strings.TrimPrefix(statement, " ")
 }
 
 // Facet is a lettered facet of a requirement: the words that begin it in the text of the requirement ("a. Design:"), and the
@@ -68,24 +60,4 @@ type Facet struct {
 	Letter string   `json:"letter"`
 	Begins string   `json:"begins"`
 	On     []string `json:"on,omitempty"`
-}
-
-// lettered gives the lettered facets of a requirement item, each with the IDs that it names itself.
-func lettered(head string) (out []Facet) {
-	_, fs := unitsOf(head)
-	for _, f := range fs {
-		if f.Letter != "" {
-			out = append(out, Facet{f.Letter, plain(f.Letter + ". " + f.Name + ":"), f.Traces})
-		}
-	}
-	return out
-}
-
-// tracedOf gives what the facets of a requirement item name as their own source.
-func tracedOf(head string) (on []string) {
-	_, fs := unitsOf(head)
-	for _, f := range fs {
-		on = append(on, f.Traces...)
-	}
-	return on
 }

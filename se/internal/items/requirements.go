@@ -2,6 +2,7 @@ package items
 
 import (
 	"cmp"
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -82,7 +83,7 @@ var (
 // Requirements gives the requirements of the Markdown page p, in their order, and each other thing with an ID that the page
 // defines and that is no item of its own.
 func Requirements(p string, b []byte) []Requirement {
-	if _, _, state, _, _ := itemHead(b); state == Backlogged {
+	if headOf(b).state == Backlogged {
 		return nil
 	}
 	return slices.DeleteFunc(Definitions(p, b), func(r Requirement) bool { return r.Own && r.Kind != KindRequirement })
@@ -132,7 +133,8 @@ func Definitions(p string, b []byte, needs ...string) []Requirement {
 		page = KindRequirement
 	}
 	judges := page != KindRequirement && matrix.Match(b) // a page of requirements stays one, whatever else it shows
-	id, kind, state, title, on := itemHead(b)
+	head := headOf(b)
+	id, kind := head.id, head.kind
 	if id != "" {
 		for first = 1; first < len(lines) && !strings.HasPrefix(lines[first], "---"); first++ {
 		}
@@ -155,43 +157,28 @@ func Definitions(p string, b []byte, needs ...string) []Requirement {
 		if judges {
 			return ""
 		}
-		k, at := page, 0
-		for lv, a := range above {
-			if a != "" && lv > at {
-				k, at = a, lv
-			}
-		}
-		if k == "" && slices.Contains([]string{KindRequirement, KindUseCase, KindStory}, kind) {
+		k := cmp.Or(deepest(above, ""), page)
+		if k == "" && isNeed(kind) {
 			k = kind
 		}
 		return k
 	}
 	listed := func() bool { return place() != "" }
 	add := func(id string, line int, text string) {
-		q := Requirement{ID: id, Path: p, Line: line + 1, End: line + 1, Text: text, Listed: listed(), Kind: place()}
-		at := 0
-		for lv, u := range under {
-			if u != "" && u != id && lv > at {
-				q.Under, at = u, lv
-			}
-		}
-		out = append(out, q)
+		out = append(out, Requirement{ID: id, Path: p, Line: line + 1, End: line + 1, Text: text, Listed: listed(), Kind: place(), Under: deepest(under, id)})
 	}
 	if id != "" {
 		at := first
 		for at+1 < len(lines) && strings.TrimSpace(lines[at]) == "" {
 			at++
 		}
-		head := headOf(b)
-		said := saidOf(head)
-		if said != "" {
+		if head.said != "" {
 			at = 1 // its text is in the front matter
 		}
-		add(id, at, said)
+		add(id, at, head.said)
 		item = 0
-		out[0].Kind, out[0].Title, out[0].Own, out[0].On = kind, title, true, on
-		out[0].Facets = lettered(head)
-		out[0].Listed = kind == KindRequirement || kind == KindUseCase || kind == KindStory
+		out[0].Kind, out[0].Title, out[0].Own, out[0].Listed = kind, head.title, true, isNeed(kind)
+		out[0].On, out[0].Facets = slices.Concat(head.on, head.traced), head.facets
 	}
 	for i := first; i < len(lines); i++ {
 		l := lines[i]
@@ -200,16 +187,9 @@ func Definitions(p string, b []byte, needs ...string) []Requirement {
 		}
 		blank := strings.TrimSpace(l) == ""
 		if h := headingAt.FindStringSubmatch(l); h != nil {
-			for lv := range above {
-				if lv >= len(h[1]) {
-					delete(above, lv)
-				}
-			}
-			for lv := range under {
-				if lv >= len(h[1]) {
-					delete(under, lv)
-				}
-			}
+			ends := func(lv int, _ string) bool { return lv >= len(h[1]) }
+			maps.DeleteFunc(above, ends)
+			maps.DeleteFunc(under, ends)
 			if n := len(h[1]); n < len(record) {
 				record[n] = aRecord.MatchString(h[2])
 				clear(record[n+1:])
@@ -300,8 +280,7 @@ func Definitions(p string, b []byte, needs ...string) []Requirement {
 		}
 	}
 	if item == 0 { // what the requirement itself rests on holds for each facet that names nothing of its own
-		traced := len(tracedOf(headOf(b)))
-		whole := slices.Concat(on[:len(on)-traced], out[0].On[len(on):])
+		whole := slices.Concat(head.on, out[0].On[len(head.on)+len(head.traced):])
 		for i := range out[0].Facets {
 			if f := &out[0].Facets[i]; len(f.On) == 0 {
 				f.On = whole
@@ -316,7 +295,7 @@ func Definitions(p string, b []byte, needs ...string) []Requirement {
 			}
 		}
 		out[i].Text = plain(out[i].Text)
-		out[i].Later = state == Backlogged || later.MatchString(out[i].Text)
+		out[i].Later = head.state == Backlogged || later.MatchString(out[i].Text)
 		if out[i].Own { // with no text below its front matter, its line is behind the last one
 			out[i].End = len(lines)
 		} else if h := headingAt.FindStringSubmatch(lines[out[i].Line-1]); h != nil {
@@ -324,6 +303,21 @@ func Definitions(p string, b []byte, needs ...string) []Requirement {
 		}
 	}
 	return out
+}
+
+// isNeed says whether an item of the kind says what somebody needs, and not what SE is built of.
+func isNeed(kind string) bool {
+	return kind == KindRequirement || kind == KindUseCase || kind == KindStory
+}
+
+// deepest gives what the deepest of the headings holds, by their level: a text other than but, or "".
+func deepest(headings map[int]string, but string) (text string) {
+	for _, lv := range slices.Sorted(maps.Keys(headings)) {
+		if t := headings[lv]; t != "" && t != but {
+			text = t
+		}
+	}
+	return text
 }
 
 // sectionEnd gives the last line of the section that begins with the heading of the level in the line at: the one before the
@@ -408,26 +402,28 @@ func headKind(title string) string {
 // IsRaid says whether the reference of an item to its template names the one of an entry of a RAID register.
 func IsRaid(ref string) bool { name, _ := sedoc.ItemName(ref); return name == "raid" }
 
-// headOf gives the front matter of a page, or "".
-func headOf(b []byte) string {
-	head, _, _ := Fenced(string(b))
-	return head
+// itemHead is what the front matter of a page says of the item that the page is.
+type itemHead struct {
+	id, state, title string
+	kind             string   // that of the template when the item names none
+	said             string   // its text, where the front matter has it (saidIn)
+	on               []string // the IDs that it serves or traces to
+	traced           []string // those that its facets name as their own
+	facets           []Facet  // the lettered ones, each with the IDs that it names itself
 }
 
-// itemHead gives the ID, the kind, the state and the title that the front matter of a page names, and the IDs that it
-// serves or traces to. The kind is that of the template when the item names none.
-func itemHead(b []byte) (id, kind, state, title string, on []string) {
-	head := headOf(b)
+func headOf(b []byte) (h itemHead) {
+	head, _, _ := Fenced(string(b))
 	template, entry, from, raid := "", "", "", false
 	for l := range strings.Lines(head) {
 		k, v, _ := strings.Cut(l, ":")
 		switch v = strings.Trim(strings.TrimSpace(v), `"'`); k {
 		case "kind":
-			kind = v
+			h.kind = v
 		case "state":
-			state = v
+			h.state = v
 		case "title":
-			title = v
+			h.title = v
 		case "type":
 			entry = v
 		case "template":
@@ -439,14 +435,23 @@ func itemHead(b []byte) (id, kind, state, title string, on []string) {
 		case "from":
 			from = v
 		case "serves", "traces":
-			on = append(on, restsOn(v)...)
+			h.on = append(h.on, restsOn(v)...)
 		}
 	}
 	if raid { // its type says what it is, and from where it comes
-		kind, on = entry, append(on, restsOn(from)...)
+		h.kind, h.on = entry, append(h.on, restsOn(from)...)
 	}
 	if template == KindRequirement { // its field kind says which kind of requirement it is
-		kind = ""
+		h.kind = ""
 	}
-	return vc.ItemID(b), cmp.Or(kind, template), state, title, append(on, tracedOf(head)...)
+	h.id, h.kind = vc.ItemID(b), cmp.Or(h.kind, template)
+	statement, fs := unitsOf(head)
+	h.said = saidIn(statement, fs)
+	for _, f := range fs {
+		h.traced = append(h.traced, f.Traces...)
+		if f.Letter != "" {
+			h.facets = append(h.facets, Facet{f.Letter, plain(f.Letter + ". " + f.Name + ":"), f.Traces})
+		}
+	}
+	return h
 }
