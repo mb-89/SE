@@ -23,6 +23,28 @@ func here(root string, was os.FileInfo) bool {
 	return err == nil && os.SameFile(fi, was)
 }
 
+// tree is what Real has on each system.
+type tree struct {
+	root string
+	was  os.FileInfo // the folder at root when the watch began
+	gone atomic.Bool // it went: the system can give its number to the next folder there
+	out  chan sio.Change
+	done chan struct{}
+}
+
+func (r *tree) send(c sio.Change) {
+	select {
+	case r.out <- c:
+	case <-r.done:
+	}
+}
+
+// Here says whether the folder is still the one that is watched.
+func (r *tree) Here() bool { return !r.gone.Load() && here(r.root, r.was) }
+
+// Changes gives the changes; the channel closes at Close.
+func (r *tree) Changes() <-chan sio.Change { return r.out }
+
 // skip tells whether a path relative to the root is not watched: .git, a folder or a file, and everything in it.
 func skip(rel string) bool {
 	return rel == ".git" || strings.HasPrefix(rel, ".git/")

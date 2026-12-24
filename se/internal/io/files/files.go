@@ -5,6 +5,7 @@ package files
 
 import (
 	"fmt"
+	"io/fs"
 	"path"
 	"strings"
 
@@ -25,7 +26,7 @@ const (
 )
 
 // Folder is owns.Folder.
-var Folder = owns.Folder
+func Folder(dir string) fs.FS { return owns.Folder(dir) }
 
 // IsLocal says whether p is one of the local paths: a path that ends in "/" is a folder.
 func IsLocal(local []string, p string) bool {

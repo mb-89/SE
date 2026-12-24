@@ -59,8 +59,8 @@ func name(kind string) string {
 	return ""
 }
 
-// parse reads a Claude Code hook payload.
-func parse(stdin []byte) (sio.Event, error) {
+// Event reads a Claude Code hook payload.
+func (dialect) Event(stdin []byte) (sio.Event, error) {
 	ev := sio.Event{Dialect: "claude", Kind: "unknown", Raw: stdin}
 	var m struct {
 		Session   string          `json:"session_id"`
@@ -98,11 +98,11 @@ func parse(stdin []byte) (sio.Event, error) {
 	return ev, nil
 }
 
-// answer gives the Claude Code form: a block is exit 0 with {"decision":"block","reason":…} on stdout; a refusal is
+// Answer gives the Claude Code form: a block is exit 0 with {"decision":"block","reason":…} on stdout; a refusal is
 // exit 2 with the reason on stderr; otherwise exit 0 and the
 // context on stdout. Claude Code passes plain stdout of a tool event only to the transcript view, so the context
 // of a tool event goes to the agent as JSON `hookSpecificOutput.additionalContext` (C43).
-func answer(a sio.Answer) (int, string, string) {
+func (dialect) Answer(a sio.Answer) (int, string, string) {
 	if a.Block { // a typed command's answer: shown to the person, no model turn (AB6 T4, SP7 t7 and t12)
 		return 0, encode(map[string]any{"decision": "block", "reason": a.Reason}), ""
 	}
@@ -142,11 +142,11 @@ func encode(v any) string {
 	return out.String()
 }
 
-// door gives the input of the agent's shell call of a pre-tool Bash event with the command cmd in place of its own,
+// Door gives the input of the agent's shell call of a pre-tool Bash event with the command cmd in place of its own,
 // the other fields as they are. No chat, not a shell call, or cmd the call's own command: "" (no rewrite). The
 // answer sets no permission decision: the person's rules of the harness stay in force. Copilot's preToolUse hook
 // cannot change a call: ErrNoRewrite.
-func door(ev sio.Event, cmd string) (string, error) {
+func (dialect) Door(ev sio.Event, cmd string) (string, error) {
 	var in map[string]any
 	if ev.Kind != "pre-tool" || ev.Name != "Bash" || ev.Chat == "" || json.Unmarshal([]byte(ev.Args), &in) != nil {
 		return "", nil
@@ -181,14 +181,14 @@ const withinVar = "CLAUDECODE"
 // caller gives who made a CLI call: a call with the chat variable is the agent's, any other the person's. One that a
 // session started with no chat says so (Within).
 func caller(env map[string]string) sio.Caller {
-	if c := env[chatwords.ChatVar]; c != "" {
+	if c := env[chatVar]; c != "" {
 		return sio.Caller{Chat: c, By: "agent"}
 	}
 	return sio.Caller{By: "person", Within: env[SessionVar] != "" || env[withinVar] != ""}
 }
 
-// spawnDepth gives the spawn depth: the setting's whole number, else 1.
-func spawnDepth(env map[string]string) (int, string) {
+// SpawnDepth gives the spawn depth: the setting's whole number, else 1.
+func (dialect) SpawnDepth(env map[string]string) (int, string) {
 	if d, err := strconv.Atoi(env[depthVar]); err == nil && d >= 0 {
 		return d, depthVar
 	}
@@ -211,8 +211,8 @@ func version(entries []string) string {
 // configVar names the folder of Claude Code's own files when it is not ~/.claude.
 const configVar = "CLAUDE_CONFIG_DIR"
 
-// folders gives Claude Code's own folders under env: CLAUDE_CONFIG_DIR when set, and ~/.claude.
-func folders(env map[string]string) []string {
+// Folders gives Claude Code's own folders under env: CLAUDE_CONFIG_DIR when set, and ~/.claude.
+func (dialect) Folders(env map[string]string) []string {
 	var out []string
 	if c := env[configVar]; c != "" {
 		out = append(out, c)
@@ -224,25 +224,24 @@ func folders(env map[string]string) []string {
 }
 
 // The words of package chatwords, for who reads this package too.
-const SessionVar = chatwords.SessionVar
-
-var (
+const (
+	SessionVar      = chatwords.SessionVar
+	chatVar         = chatwords.ChatVar
 	ErrNoTranscript = chatwords.ErrNoTranscript
-	WithChat        = chatwords.WithChat
-	ProjectFolder   = chatwords.ProjectFolder
 )
+
+func WithChat(env map[string]string, chat string) map[string]string {
+	return chatwords.WithChat(env, chat)
+}
+func ProjectFolder(root string) string { return chatwords.ProjectFolder(root) }
 
 // dialect holds the calls that Real and Fake answer alike, through the Claude Code adapter.
 type dialect struct{}
 
-func (dialect) Event(stdin []byte) (sio.Event, error)   { return parse(stdin) }
 func (dialect) Caller(env map[string]string) sio.Caller { return caller(env) }
 func (dialect) Starter(env map[string]string) string {
-	return cmp.Or(env[chatwords.ChatVar], env[SessionVar])
+	return cmp.Or(env[chatVar], env[SessionVar])
 }
-func (dialect) Door(ev sio.Event, cmd string) (string, error)  { return door(ev, cmd) }
-func (dialect) SpawnDepth(env map[string]string) (int, string) { return spawnDepth(env) }
-func (dialect) Folders(env map[string]string) []string         { return folders(env) }
 
 // Real is the Claude Code adapter of the repository with the top folder Root (absolute). Config is Claude Code's
 // folder (~/.claude); the transcripts of a project are <Config>/projects/<folder>/<chat>.jsonl (C39).
@@ -272,8 +271,6 @@ func (r Real) folders(at string) []string {
 	}
 	return out
 }
-
-func (Real) Answer(a sio.Answer) (int, string, string) { return answer(a) }
 
 func (Real) Export(env map[string]string) (string, error) {
 	p := env[exportVar]
@@ -595,7 +592,7 @@ func (f *Fake) Answer(a sio.Answer) (int, string, string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.Answers = append(f.Answers, a)
-	return answer(a)
+	return f.dialect.Answer(a)
 }
 
 func (f *Fake) Version(env map[string]string, chat, _ string) string {

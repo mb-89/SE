@@ -16,10 +16,22 @@ const ProjectFile = "se.yaml"
 // LocalFile is the clone's own file: the editable tags (ST1.7). Git never takes it (files.Local).
 const LocalFile = "se.local.yaml"
 
+// The parts of Files that the functions of this package ask for.
+type (
+	Lister interface {
+		List(dir string) ([]string, error)
+	}
+	Reader interface {
+		Read(path string) ([]byte, error)
+	}
+	Tree interface {
+		Lister
+		Reader
+	}
+)
+
 // Below gives the folders in the folder of f that is says yes to: one deep, in their order, with no hidden one.
-func Below(f interface {
-	List(dir string) ([]string, error)
-}, is func(dir string) bool) []string {
+func Below(f Lister, is func(dir string) bool) []string {
 	names, _ := f.List(".") // a folder that cannot be listed has none to name
 	return slices.DeleteFunc(slices.Clone(names), func(n string) bool { return strings.HasPrefix(n, ".") || !is(n) })
 }
@@ -63,7 +75,7 @@ func MarkOf(data []byte) Mark {
 }
 
 // ErrNoPlace says that keys do not fit at the end of a se.yaml.
-var ErrNoPlace = errors.New("a line at the end of the file is not read as one of its keys")
+const ErrNoPlace = Err("a line at the end of the file is not read as one of its keys")
 
 // emptyMap is an empty map that is a whole file: a comment may stand around it.
 var emptyMap = regexp.MustCompile(`(?m)^\{[ \t]*\}[ \t]*\r?\n?`)
@@ -127,9 +139,7 @@ func pin(e any) bool {
 // IsProject says whether the files f are those of an SE project: its se.yaml says so (MarkOf). A se.yaml that cannot be read
 // now, as when another program holds it, counts as one: the rules of the project stay, and the command that needs the file
 // says why.
-func IsProject(f interface {
-	Read(path string) ([]byte, error)
-}) bool {
+func IsProject(f Reader) bool {
 	b, err := f.Read(ProjectFile)
 	return err == nil && MarkOf(b) != Foreign || err != nil && !errors.Is(err, ErrNotFound)
 }

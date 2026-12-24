@@ -66,7 +66,7 @@ type realProc struct{ p *os.Process }
 
 func (r realProc) Kill() { _ = r.p.Kill() }
 
-// tailBuffer keeps the last 4 KB a process wrote to its error stream.
+// tailBuffer keeps the last 8 to 16 KB that a process wrote to its error stream.
 type tailBuffer struct {
 	mu sync.Mutex
 	b  []byte
@@ -76,8 +76,8 @@ func (t *tailBuffer) Write(p []byte) (int, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.b = append(t.b, p...)
-	if len(t.b) > 4096 {
-		t.b = t.b[len(t.b)-4096:]
+	if len(t.b) > 1<<14 {
+		t.b = append([]byte(nil), t.b[len(t.b)-1<<13:]...)
 	}
 	return len(p), nil
 }

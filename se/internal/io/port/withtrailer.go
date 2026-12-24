@@ -6,12 +6,15 @@ import (
 	"strings"
 )
 
+// Searcher is the Git that WithTrailer asks.
+type Searcher interface {
+	Search(ref, line string, most int) ([]Commit, error)
+}
+
 // WithTrailer gives the commits of ref and its ancestors with a trailer whose key begins with key, newest first, with no files. most is
 // how many are wanted, 0 for all. A message can have such a line that is no trailer: where it took the place of a commit that is
 // wanted, Git searches once more, with no limit.
-func WithTrailer(g interface {
-	Search(ref, line string, most int) ([]Commit, error)
-}, ref, key string, most int) ([]Commit, error) {
+func WithTrailer(g Searcher, ref, key string, most int) ([]Commit, error) {
 	line := "^" + regexp.QuoteMeta(key)
 	found, err := g.Search(ref, line, most)
 	out := trailing(found, key)

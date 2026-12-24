@@ -57,11 +57,14 @@ func (f *Fake) Now() time.Time {
 }
 
 // Advance moves the clock forward by d.
-func (f *Fake) Advance(d time.Duration) {
+func (f *Fake) Advance(d time.Duration) { f.move(func(t time.Time) time.Time { return t.Add(d) }) }
+
+// move puts the clock where to says, and wakes who waits for that time.
+func (f *Fake) move(to func(time.Time) time.Time) {
 	f.mu.Lock()
-	f.t = f.t.Add(d)
+	defer f.mu.Unlock()
+	f.t = to(f.t)
 	f.fire()
-	f.mu.Unlock()
 }
 
 // After gives a channel that receives the time once the clock has moved by d.
@@ -91,12 +94,7 @@ func (f *Fake) fire() {
 func (f *Fake) Sleep(d time.Duration) { f.Advance(d) }
 
 // Set puts the clock at t (in UTC).
-func (f *Fake) Set(t time.Time) {
-	f.mu.Lock()
-	f.t = t.UTC()
-	f.fire()
-	f.mu.Unlock()
-}
+func (f *Fake) Set(t time.Time) { f.move(func(time.Time) time.Time { return t.UTC() }) }
 
 // SetReference sets the time the reference task takes.
 func (f *Fake) SetReference(d time.Duration) {

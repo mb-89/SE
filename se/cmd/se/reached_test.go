@@ -532,7 +532,7 @@ func (c *code) given() map[string]bool {
 	givers, names := map[*types.Func]bool{}, map[string]bool{}
 	gives := func(f *types.Func) bool {
 		n := f.FullName()
-		return givers[f] || n == "(se/internal/io.HubPort).Answer" || n == "(se/internal/io.HubPort).Write"
+		return givers[f] || n == "(se/internal/io/port.HubPort).Answer" || n == "(se/internal/io/port.HubPort).Write"
 	}
 	for n := -1; n != len(givers); { // a giver of a giver is one too
 		n = len(givers)

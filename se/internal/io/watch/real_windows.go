@@ -10,7 +10,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -22,9 +21,7 @@ import (
 // Real is the watcher on the real file system. Windows watches a whole tree with one handle, on its top folder. A
 // watch of each folder would hold each one open, and then nobody can rename a folder that has folders.
 type Real struct {
-	root string
-	was  os.FileInfo // the folder at root when the watch began
-	gone atomic.Bool // it went: the system can give its number to the next folder there
+	tree
 	h    windows.Handle
 	stop windows.Handle // the event that ends run
 	// mark is the start of the path of a mark's file, in the .git of the root, else in its .se (a linked worktree has a
@@ -34,8 +31,6 @@ type Real struct {
 	// dirs are the folders under the root, by their path: a folder that goes or moves names no file in it. Only run
 	// reads and changes them after Open.
 	dirs map[string]bool
-	out  chan sio.Change
-	done chan struct{}
 	once sync.Once
 	buf  [1 << 14]uint32 // the system wants the entries at a multiple of 4 bytes
 	ov   windows.Overlapped
@@ -66,7 +61,7 @@ func Open(root string) (*Real, error) {
 	if err != nil {
 		return nil, fmt.Errorf("watch: %w", err)
 	}
-	r := &Real{root: abs, was: was, dirs: map[string]bool{}, out: make(chan sio.Change, buffer), done: make(chan struct{})}
+	r := &Real{tree: tree{root: abs, was: was, out: make(chan sio.Change, buffer), done: make(chan struct{})}, dirs: map[string]bool{}}
 	r.h, err = windows.CreateFile(name, windows.FILE_LIST_DIRECTORY,
 		windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE|windows.FILE_SHARE_DELETE, nil, windows.OPEN_EXISTING,
 		windows.FILE_FLAG_BACKUP_SEMANTICS|windows.FILE_FLAG_OVERLAPPED, 0)
@@ -136,13 +131,6 @@ func (r *Real) add(rel string, found func(string)) {
 		}
 		return nil
 	})
-}
-
-func (r *Real) send(c sio.Change) {
-	select {
-	case r.out <- c:
-	case <-r.done:
-	}
 }
 
 func (r *Real) run() {
@@ -216,9 +204,6 @@ func (r *Real) change(action uint32, rel string) {
 	}
 }
 
-// Here says whether the folder is still the one that is watched.
-func (r *Real) Here() bool { return !r.gone.Load() && here(r.root, r.was) }
-
 // Mark makes the file of the mark n; its event becomes the mark. In another folder at the root its event never comes.
 func (r *Real) Mark(n uint64) error {
 	select {
@@ -232,9 +217,6 @@ func (r *Real) Mark(n uint64) error {
 	f := filepath.Join(r.root, filepath.FromSlash(r.mark)+strconv.FormatUint(n, 10))
 	return errors.Join(os.WriteFile(f, nil, 0o600), os.Remove(f)) // the system has noted it by now
 }
-
-// Changes gives the changes; the channel closes at Close.
-func (r *Real) Changes() <-chan sio.Change { return r.out }
 
 // Close stops the watcher and waits until the system lets the folder go.
 func (r *Real) Close() error {

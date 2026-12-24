@@ -23,7 +23,7 @@ import (
 )
 
 // Root is where.Root.
-var Root = where.Root
+func Root(o sio.OS, workspace string) (string, error) { return where.Root(o, workspace) }
 
 // Outside refuses dir when it is repo or lies below it, also through a link. what names the folder in the refusal.
 func Outside(dir, repo, what string) error {

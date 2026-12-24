@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net/http"
 	"os"
 	"runtime"
 	"slices"
@@ -419,17 +418,10 @@ func RealLSPWorld(env map[string]string, spawn func() error) LSPWorld {
 			return id[:32]
 		},
 		Post: func(session string, body []byte) ([]byte, error) {
-			b, err := os.ReadFile(ConfigPath(env, runtime.GOOS, home)) // a new install, and each test hub, has another port
-			if err != nil {
-				return nil, errNoConfig
-			}
-			c, err := Decode(b)
+			c, h, err := doorOf(os.ReadFile, env, runtime.GOOS, home) // a new install, and each test hub, has another port
 			if err != nil {
 				return nil, err
 			}
-			h := http.Header{}
-			h.Set("Authorization", "Bearer "+c.Token)
-			h.Set("Content-Type", "application/json")
 			return post(client, "http://"+addr(c.Port)+"/lsp/"+session, h, body)
 		}}
 }

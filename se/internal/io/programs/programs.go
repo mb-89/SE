@@ -36,6 +36,9 @@ func List() []string {
 func joins(name string) bool { return slices.Contains([]string{"claude", "copilot", "sh"}, name) }
 
 func onList(list []string, name string) error {
+	if list == nil {
+		list = List()
+	}
 	if slices.Contains(list, name) {
 		return nil
 	}
@@ -76,15 +79,19 @@ func (r Real) On(path string) Real {
 	if r.Env == nil {
 		r.Env = os.Environ()
 	}
-	r.Env = append(slices.DeleteFunc(slices.Clone(r.Env), isPath), "PATH="+path)
+	r.Env = append(without(r.Env, isPath), "PATH="+path)
 	return r
 }
 
-// isPath says whether kv is the PATH of an environment: Windows writes the name as Path too.
-func isPath(kv string) bool {
-	k, _, _ := strings.Cut(kv, "=")
-	return strings.EqualFold(k, "PATH")
+// isPath says whether k is the name of the PATH: Windows writes it as Path too.
+func isPath(k string) bool { return strings.EqualFold(k, "PATH") }
+
+// without gives the environment env with no variable whose name drop says yes to.
+func without(env []string, drop func(name string) bool) []string {
+	return slices.DeleteFunc(slices.Clone(env), func(kv string) bool { return drop(nameOf(kv)) })
 }
+
+func nameOf(kv string) string { k, _, _ := strings.Cut(kv, "="); return k }
 
 // look finds the program name on the PATH of Env, else on that of this process; a name with a folder is its path. On
 // Windows, Git brings sh and leaves it off the PATH.
@@ -94,7 +101,7 @@ func (r Real) look(name string) (string, error) {
 	}
 	path := os.Getenv("PATH")
 	find := exec.LookPath
-	if i := slices.IndexFunc(r.Env, isPath); i >= 0 {
+	if i := slices.IndexFunc(r.Env, func(kv string) bool { return isPath(nameOf(kv)) }); i >= 0 {
 		_, path, _ = strings.Cut(r.Env[i], "=")
 		find = func(name string) (string, error) { return on(path, name) }
 	}
@@ -127,7 +134,7 @@ func (r Real) Run(name string, args []string, stdin string) (sio.Result, error) 
 // Interactive: see sio.Programs. The streams are the caller's: a terminal the caller hands over (os.Stdin and
 // os.Stdout) reaches the program as it is.
 func (r Real) Interactive(name string, args []string, stdin io.Reader, stdout, stderr io.Writer) (int, error) {
-	if err := onList(r.list(), name); err != nil {
+	if err := onList(r.List, name); err != nil {
 		return 0, err
 	}
 	p, err := r.look(name)
@@ -161,8 +168,12 @@ func (r Real) Tool(path string, args []string, stdin io.Reader, stdout, stderr i
 	if err != nil {
 		return 0, err
 	}
-	c.Dir = "" // the caller's own folder: a side tool runs where the person called it (F62.a)
-	c.Stdin, c.Stdout, c.Stderr = stdin, stdout, stderr
+	return asCaller(c, stdin, stdout, stderr) // a side tool runs where the person called it (F62.a)
+}
+
+// asCaller runs c in the caller's own folder, with the caller's streams.
+func asCaller(c *exec.Cmd, stdin io.Reader, stdout, stderr io.Writer) (int, error) {
+	c.Dir, c.Stdin, c.Stdout, c.Stderr = "", stdin, stdout, stderr
 	c.WaitDelay = time.Second // a reader that is no file may give nothing more, and hold the end of the program
 	return exitOf(c.Run())
 }
@@ -239,7 +250,7 @@ const NoRoute = "http://127.0.0.1:9"
 // NoRoute and cgo off (C9). Programs that open sockets without a proxy are not cut off: the sandbox is the sentinel.
 func (r Real) Sealed(name string, args []string, stdin string) (sio.Result, error) {
 	p, err := r.look(name)
-	if err != nil || onList(r.list(), name) != nil {
+	if err != nil || onList(r.List, name) != nil {
 		return r.Run(name, args, stdin) // the same refusal or missing program as Run
 	}
 	dir, err := os.MkdirTemp("", "se-sealed-")
@@ -254,8 +265,7 @@ func (r Real) Sealed(name string, args []string, stdin string) (sio.Result, erro
 	if env == nil {
 		env = os.Environ()
 	}
-	env = slices.DeleteFunc(slices.Clone(env), func(kv string) bool {
-		k, _, _ := strings.Cut(kv, "=")
+	env = without(env, func(k string) bool {
 		return k == "PATH" || k == "CGO_ENABLED" || strings.HasSuffix(strings.ToLower(k), "_proxy")
 	})
 	env = append(env, "PATH="+dir, "CGO_ENABLED=0", "NO_PROXY=", "no_proxy=")
@@ -302,15 +312,11 @@ func (r Real) command(name, path string, args []string, env []string, joins bool
 	}
 	c.Env = env
 	if slices.Contains([]string{"claude", "copilot"}, name) { // a session of its own, also where a session starts it
-		c.Env = slices.DeleteFunc(c.Environ(), func(kv string) bool {
-			k, _, _ := strings.Cut(kv, "=")
-			return slices.Contains(sessionVars(), k)
-		})
+		c.Env = without(c.Environ(), func(k string) bool { return slices.Contains(sessionVars(), k) })
 	}
 	switch {
 	case !joins:
-		c.Env = slices.DeleteFunc(c.Environ(), func(kv string) bool {
-			k, _, _ := strings.Cut(kv, "=")
+		c.Env = without(c.Environ(), func(k string) bool {
 			return slices.Contains([]string{sio.HubTokenEnv, sio.HubWorkspaceEnv, sio.HubDirEnv}, k)
 		})
 	case r.Hub != nil:
@@ -324,16 +330,9 @@ func (r Real) command(name, path string, args []string, env []string, joins bool
 	return c, nil
 }
 
-func (r Real) list() []string {
-	if r.List == nil {
-		return List()
-	}
-	return r.List
-}
-
 // run runs the program; env, if set, is its whole environment.
 func (r Real) run(name string, args []string, stdin string, env []string) (sio.Result, error) {
-	if err := onList(r.list(), name); err != nil {
+	if err := onList(r.List, name); err != nil {
 		return sio.Result{}, err
 	}
 	p, err := r.look(name)
@@ -390,25 +389,19 @@ func Line(name string, args []string) string {
 }
 
 // Teach gives the answer to one command line ("go version").
-func (f *Fake) Teach(line string, r sio.Result) {
+func (f *Fake) Teach(line string, r sio.Result) { set(f, f.lines, line, r) }
+
+func set[V any](f *Fake, in map[string]V, key string, v V) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.lines[line] = r
+	in[key] = v
 }
 
 // TeachProgram gives a program that answers every command line of that name.
-func (f *Fake) TeachProgram(name string, p Program) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.programs[name] = p
-}
+func (f *Fake) TeachProgram(name string, p Program) { set(f, f.programs, name, p) }
 
 // Missing marks a program as not installed.
-func (f *Fake) Missing(name string) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.missing[name] = true
-}
+func (f *Fake) Missing(name string) { set(f, f.missing, name, true) }
 
 func (f *Fake) Sealed(name string, args []string, stdin string) (sio.Result, error) {
 	seal := func(n int) {
@@ -468,11 +461,7 @@ func write(r sio.Result, stdout, stderr io.Writer) {
 }
 
 // TeachTool gives the program that answers Tool for every built program of that file name (a path ends in /name).
-func (f *Fake) TeachTool(name string, p Program) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.tools[name] = p
-}
+func (f *Fake) TeachTool(name string, p Program) { set(f, f.tools, name, p) }
 
 // Tool answers as the taught tool does, with the stdin Terminal, and keeps the command line in ToolLines. It
 // refuses a path outside Tools as Real does. Calls at the same time are safe.
@@ -521,11 +510,7 @@ func (f *Fake) Detach(args []string) error {
 }
 
 func (f *Fake) Run(name string, args []string, stdin string) (sio.Result, error) {
-	list := f.List
-	if list == nil {
-		list = List()
-	}
-	if err := onList(list, name); err != nil {
+	if err := onList(f.List, name); err != nil {
 		return sio.Result{}, err
 	}
 	line := Line(name, args)

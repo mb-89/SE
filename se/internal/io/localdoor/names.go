@@ -1,6 +1,8 @@
 package localdoor
 
 import (
+	"time"
+
 	"se/internal/io/inprocess"
 	"se/internal/io/localdoor/talk"
 	sio "se/internal/io/port"
@@ -27,15 +29,15 @@ const (
 	Nobody           = talk.Nobody
 )
 
-var (
-	Decode     = talk.Decode
-	ConfigPath = talk.ConfigPath
-	StartAt    = talk.StartAt
-	Choose     = talk.Choose
-	Wait       = talk.Wait
-	Headers    = talk.Headers
-	Event      = talk.Event
-	Unescape   = talk.Unescape
-	PathOf     = talk.PathOf
-	URIOf      = talk.URIOf
-)
+func Decode(b []byte) (Config, error)                    { return talk.Decode(b) }
+func StartAt(user string) int                            { return talk.StartAt(user) }
+func Wait(event string) time.Duration                    { return talk.Wait(event) }
+func Headers() map[string]string                         { return talk.Headers() }
+func Event(in []byte) string                             { return talk.Event(in) }
+func Unescape(s string) string                           { return talk.Unescape(s) }
+func PathOf(uri string) string                           { return talk.PathOf(uri) }
+func URIOf(top, p string) string                         { return talk.URIOf(top, p) }
+func Choose(from int, taken func(int) bool) (int, error) { return talk.Choose(from, taken) }
+func ConfigPath(env map[string]string, goos, home string) string {
+	return talk.ConfigPath(env, goos, home)
+}
