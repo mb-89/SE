@@ -144,33 +144,38 @@ func Generated(b []byte) bool { return generatedLine.Match(b) }
 // Reach gives, for each file a package builds from, the share of the packages of its Go module that rebuild when it
 // changes.
 func Reach(ps []Package) map[string]float64 {
-	dependents := map[string]map[string]bool{}
-	in := map[string]int{}  // the packages of each module
-	all := map[string]int{} // for each file, those of its module
+	dependents, rebuilt := sets{}, sets{}
+	in := map[string]int{}        // the packages of each module
+	module := map[string]string{} // of each file
 	for _, p := range ps {
 		in[p.Module]++
 		for _, d := range append([]string{p.Path}, p.Deps...) {
-			if dependents[d] == nil {
-				dependents[d] = map[string]bool{}
-			}
-			dependents[d][p.Path] = true
+			dependents.add(d, p.Path)
 		}
 	}
-	sets := map[string]map[string]bool{}
 	for _, p := range ps {
 		for _, f := range p.Files {
-			if sets[f] == nil {
-				sets[f] = map[string]bool{}
+			module[f] = p.Module
+			for d := range dependents[p.Path] {
+				rebuilt.add(f, d)
 			}
-			maps.Copy(sets[f], dependents[p.Path])
-			all[f] = in[p.Module]
 		}
 	}
 	out := map[string]float64{}
-	for f, s := range sets {
-		out[f] = float64(len(s)) / float64(all[f])
+	for f, s := range rebuilt {
+		out[f] = float64(len(s)) / float64(in[module[f]])
 	}
 	return out
+}
+
+// sets holds a set of names for each name.
+type sets map[string]map[string]bool
+
+func (s sets) add(of, name string) {
+	if s[of] == nil {
+		s[of] = map[string]bool{}
+	}
+	s[of][name] = true
 }
 
 var (
@@ -195,18 +200,15 @@ func CardOf(c Change) string {
 }
 
 // churn gives the commits and the distinct cards of each file. A bulk change counts for no file.
-func churn(cs []Change) (commits map[string]int, cards map[string]map[string]bool) {
-	commits, cards = map[string]int{}, map[string]map[string]bool{}
+func churn(cs []Change) (commits map[string]int, cards sets) {
+	commits, cards = map[string]int{}, sets{}
 	for _, c := range cs {
 		if len(c.Files) >= Bulk {
 			continue
 		}
 		for _, f := range c.Files {
 			commits[f]++
-			if cards[f] == nil {
-				cards[f] = map[string]bool{}
-			}
-			cards[f][CardOf(c)] = true
+			cards.add(f, CardOf(c))
 		}
 	}
 	return commits, cards
@@ -262,7 +264,7 @@ func owners(p string, b []byte, parsed map[string]*ast.File, ps []Package) strin
 			own[k.Path] = true
 		}
 	}
-	users := map[string]map[string]bool{} // part -> the folders that use it
+	users := sets{} // part -> the folders that use it
 	for f, a := range parsed {
 		if strings.HasSuffix(f, "_test.go") || path.Dir(f) == path.Dir(p) {
 			continue
@@ -288,10 +290,7 @@ func owners(p string, b []byte, parsed map[string]*ast.File, ps []Package) strin
 				return true
 			}
 			if x, ok := s.X.(*ast.Ident); ok && alias[x.Name] {
-				if users[s.Sel.Name] == nil {
-					users[s.Sel.Name] = map[string]bool{}
-				}
-				users[s.Sel.Name][path.Dir(f)] = true
+				users.add(s.Sel.Name, path.Dir(f))
 			}
 			return true
 		})
@@ -369,24 +368,15 @@ func copies(files map[string][]byte, parsed map[string]*ast.File, pct int) [][2]
 		kept[p] = slices.DeleteFunc(kept[p], func(l string) bool { return len(in[l]) >= commonFrom })
 	}
 	g := groups{}
-	pair := func(a, b, how string, both, fewer int) {
-		if share := float64(both) / float64(fewer); share*100 >= float64(pct) {
-			g.join(a, b, fmt.Sprintf("%s %.0f %%", how, math.Floor(share*100)))
-		}
-	}
 	count := func(sets map[string][]string, least int, how string) {
 		holds := map[string][]string{}
-		for _, p := range order {
-			if len(sets[p]) >= least {
-				for _, l := range sets[p] {
-					holds[l] = append(holds[l], p)
-				}
+		large := where(order, func(p string) bool { return len(sets[p]) >= least })
+		for _, p := range large {
+			for _, l := range sets[p] {
+				holds[l] = append(holds[l], p)
 			}
 		}
-		for _, a := range order {
-			if len(sets[a]) < least {
-				continue
-			}
+		for _, a := range large {
 			both := map[string]int{}
 			for _, l := range sets[a] {
 				if len(holds[l]) >= commonFrom { // a name that many files have, such as main
@@ -399,7 +389,10 @@ func copies(files map[string][]byte, parsed map[string]*ast.File, pct int) [][2]
 				}
 			}
 			for _, b := range slices.Sorted(maps.Keys(both)) {
-				pair(a, b, how, both[b], min(len(sets[a]), len(sets[b])))
+				share := math.Floor(float64(both[b]) / float64(min(len(sets[a]), len(sets[b]))) * 100)
+				if share >= float64(pct) {
+					g.join(a, b, fmt.Sprintf("%s %.0f %%", how, share))
+				}
 			}
 		}
 	}
@@ -423,20 +416,18 @@ type group struct {
 }
 
 func (g groups) join(a, b, how string) {
-	x, y := g[a], g[b]
-	switch {
-	case x == nil && y == nil:
-		n := &group{[]string{a, b}, how}
-		g[a], g[b] = n, n
-	case x == nil:
-		y.files, g[a] = append(y.files, a), y
-	case y == nil:
-		x.files, g[b] = append(x.files, b), x
-	case x != y:
-		x.files = append(x.files, y.files...)
-		for _, f := range y.files {
-			g[f] = x
+	for _, f := range []string{a, b} {
+		if g[f] == nil {
+			g[f] = &group{files: []string{f}}
 		}
+	}
+	x, y := g[a], g[b]
+	if x == y {
+		return
+	}
+	x.files, x.how = append(x.files, y.files...), cmp.Or(x.how, y.how, how)
+	for _, f := range y.files {
+		g[f] = x
 	}
 }
 
@@ -448,15 +439,11 @@ func (g groups) rows() [][2]string {
 		if fs[0] != p {
 			continue
 		}
-		var others []string
-		for _, f := range fs[1:min(4, len(fs))] {
-			others = append(others, "`"+f+"`")
-		}
 		more := ""
 		if n := len(fs) - 4; n > 0 {
 			more = fmt.Sprintf(" and %d more", n)
 		}
-		out = append(out, [2]string{p, "same as " + strings.Join(others, ", ") + more + " (" + g[p].how + ")"})
+		out = append(out, [2]string{p, "same as " + strings.Join(each(fs[1:min(4, len(fs))], code), ", ") + more + " (" + g[p].how + ")"})
 	}
 	return out
 }

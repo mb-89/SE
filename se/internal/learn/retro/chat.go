@@ -46,7 +46,11 @@ type entry struct {
 	Timestamp time.Time `json:"timestamp"`
 	Version   string    `json:"version"`
 	Meta      bool      `json:"isMeta"`
-	Message   struct {
+	UUID      string    `json:"uuid"` // with From, it tells an entry from its copy: a forked session starts with those of the first one
+	From      struct {
+		Entry string `json:"messageUuid"`
+	} `json:"forkedFrom"`
+	Message struct {
 		Content json.RawMessage `json:"content"`
 	} `json:"message"`
 }
@@ -78,18 +82,6 @@ type moment struct {
 // Sub says whether the chat is a subagent's.
 func (c Chat) Sub() bool { return strings.Contains(c.ID, "/") }
 
-// origin is what tells an entry of a transcript from its copy in another one: a forked session starts with the
-// entries of the first session, under their ids.
-type origin struct {
-	UUID string `json:"uuid"`
-	From struct {
-		Entry string `json:"messageUuid"`
-	} `json:"forkedFrom"`
-	Message struct {
-		Content json.RawMessage `json:"content"`
-	} `json:"message"`
-}
-
 // ReadChats measures the transcripts, by chat. An entry that several chats hold counts once, for the chat it comes
 // from; a chat with no entry of its own is left out. clean takes private data out of each text that the report may
 // show, before any cut of it.
@@ -98,16 +90,11 @@ func ReadChats(chats map[string][]string, clean func(string) string) []Chat {
 	keys := map[string][][]string{}
 	for id, ls := range chats {
 		for _, l := range ls {
-			var o origin
+			var o entry
 			var bs []block
 			_ = json.Unmarshal([]byte(l), &o)
 			_ = json.Unmarshal(o.Message.Content, &bs)
-			var ks []string
-			for _, k := range []string{o.UUID, o.From.Entry} {
-				if k != "" {
-					ks = append(ks, k)
-				}
-			}
+			ks := where([]string{o.UUID, o.From.Entry}, func(k string) bool { return k != "" })
 			if o.From.Entry != "" {
 				copied[id]++
 			}
@@ -276,11 +263,7 @@ func resultText(raw json.RawMessage) string {
 	}
 	var bs []struct{ Text string }
 	_ = json.Unmarshal(raw, &bs)
-	var out []string
-	for _, b := range bs {
-		out = append(out, b.Text)
-	}
-	return strings.Join(out, "\n")
+	return strings.Join(each(bs, func(b struct{ Text string }) string { return b.Text }), "\n")
 }
 
 // hookError is the head of a hook's refusal in Claude Code: "PreToolUse:Bash hook error: <rule>: <cause>".
