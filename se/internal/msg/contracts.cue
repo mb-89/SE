@@ -809,16 +809,6 @@ package msg
 	guarantee: #Answer
 }
 
-#requests: "release/confirm": {
-	asks:     "request"
-	answers:  "verdict"
-	does:     "pushes the release branch and tags it, when no warning, error or critical finding is open"
-	reserved: true
-	act:      {}
-	assume: args: close({version: #Text})
-	guarantee: #Verdict
-}
-
 #requests: "benchmark/run": {
 	asks:     "request"
 	answers:  "answer"

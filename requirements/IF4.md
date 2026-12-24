@@ -24,7 +24,7 @@ facets:
       pass: Test per facet
   - letter: c
     name: Pages
-    text: 'HTML pages on one base page template. They have one style everywhere, each template rendered as a view and a form, usable offline, saved with its data. The pages: cockpit, work item page, template form, retro report, benchmark ask, release confirmation, documentation. The cockpit holds the plan and its bless, backlogging, the progress map and the queue. The cockpit also holds the process view with the gates and their bless, the trace, the settings (F11). Each page''s usage is in the stories (6.1).'
+    text: 'HTML pages on one base page template. They have one style everywhere, each template rendered as a view and a form, usable offline, saved with its data. The pages: cockpit, work item page, template form, retro report, benchmark ask, documentation. The cockpit holds the plan and its bless, backlogging, the progress map and the queue. The cockpit also holds the process view with the gates and their bless, the trace, the settings (F11). Each page''s usage is in the stories (6.1).'
     traces: [UC4, Without an agent, every]
     verification:
       methods: [test, demonstration]
