@@ -319,9 +319,16 @@ func (w *Watcher) flush(pending map[string]bool, lost, waited bool) Burst {
 	base := w.x.base
 	before := slices.AppendSeq(slices.Collect(maps.Keys(w.x.working)), maps.Keys(w.x.journal.paths))
 	w.x.mu.RUnlock()
-	atBase := sync.OnceValue(func() map[string]bool { return w.c.pathSet("changed", at(base), fail) }) // the paths that differ from the base
+	differ := sync.OnceValue(func() map[string]bool { return w.c.pathSet("changed", at(base), fail) }) // the paths that differ from the base
+	atBase := sync.OnceValue(func() map[string]bool {
+		return w.c.pathSet("files", at(base), func(err error) {
+			if base != "" { // without one, the first commit can come with the file in one burst, or there is none yet
+				fail(err)
+			}
+		})
+	})
 	if lost {
-		take(maps.Keys(atBase()))
+		take(maps.Keys(differ()))
 		take(slices.Values(before))
 		for p := range w.seen { // a file that is as in the base again is in no list of Git
 			if !markdown(p) {
@@ -331,7 +338,6 @@ func (w *Watcher) flush(pending map[string]bool, lost, waited bool) Burst {
 	}
 
 	var put []Entry
-	var fresh []Entry // paths not in the index: Git decides whether they are items (not ignored)
 	for _, p := range slices.Sorted(maps.Keys(paths)) {
 		data, err := tree.Read(p)
 		_, known := w.x.Get(p)
@@ -350,19 +356,9 @@ func (w *Watcher) flush(pending map[string]bool, lost, waited bool) Burst {
 			continue
 		}
 		b.Read++
-		if e := parse(p, data); known || atBase()[p] {
-			put = append(put, e)
-		} else {
-			fresh = append(fresh, e)
+		if known || differ()[p] || atBase()[p] { // Git says whether a new file is an item (not ignored)
+			put = append(put, parse(p, data))
 		}
-	}
-	if len(fresh) > 0 {
-		said := fail
-		if base == "" { // the first commit can come with the file in one burst, or there is none yet
-			said = func(error) {}
-		}
-		there := w.c.pathSet("files", at(base), said)
-		put = append(put, slices.DeleteFunc(fresh, func(e Entry) bool { return !there[e.Path] })...)
 	}
 
 	var apply []Entry
@@ -377,7 +373,6 @@ func (w *Watcher) flush(pending map[string]bool, lost, waited bool) Burst {
 			changed = append(changed, answer(e)) // a file with no template is an item too (IT3.2)
 		}
 	}
-	slices.Sort(b.Changed)
 	for _, p := range slices.Sorted(maps.Keys(also)) {
 		data, err := tree.Read(p) // a file that is gone has the hash of no bytes
 		at := items.Hash(data)

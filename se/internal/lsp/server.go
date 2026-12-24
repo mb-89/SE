@@ -431,6 +431,8 @@ func (c *session) take(ms []message) {
 
 // request answers a request of the editor. The caller holds c.mu.
 func (c *session) request(m message) {
+	var result any
+	var no *fault
 	switch m.Method {
 	case "initialize":
 		var p struct {
@@ -448,11 +450,9 @@ func (c *session) request(m message) {
 		if len(p.Folders) == 0 { // an older editor
 			c.folders = []*folder{{dir: cmp.Or(localdoor.PathOf(p.Root), slashed(p.Path))}}
 		}
-		info, _ := json.Marshal(map[string]any{"capabilities": json.RawMessage(localdoor.LSPCapabilities),
-			"serverInfo": map[string]string{"name": "se", "version": c.s.o.Version}})
-		c.send(message{ID: m.ID, Result: info})
-	case "shutdown":
-		c.send(message{ID: m.ID, Result: json.RawMessage("null")})
+		result = map[string]any{"capabilities": json.RawMessage(localdoor.LSPCapabilities),
+			"serverInfo": map[string]string{"name": "se", "version": c.s.o.Version}}
+	case "shutdown": // it answers null
 	case "textDocument/completion":
 		var p struct {
 			Doc struct {
@@ -469,15 +469,17 @@ func (c *session) request(m message) {
 				list, err = c.s.offers.complete(d.uri, d.text, p.Position)
 			}
 		}
-		if err != nil {
-			c.send(message{ID: m.ID, Error: &fault{Code: badParams, Message: m.Method + ": " + err.Error()}})
-			return
+		if result = list; err != nil {
+			no = &fault{Code: badParams, Message: m.Method + ": " + err.Error()}
 		}
-		b, _ := json.Marshal(list)
-		c.send(message{ID: m.ID, Result: b})
 	default:
-		c.send(message{ID: m.ID, Error: &fault{Code: noMethod, Message: "SE's language server does not know " + m.Method}})
+		no = &fault{Code: noMethod, Message: "SE's language server does not know " + m.Method}
 	}
+	answer := message{ID: m.ID, Error: no}
+	if no == nil {
+		answer.Result, _ = json.Marshal(result)
+	}
+	c.send(answer)
 }
 
 // notice takes a notification of the editor in; an unknown one is nothing to the server. The caller holds c.mu.
