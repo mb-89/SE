@@ -34,8 +34,8 @@ counts below are of the state before these repairs.
 | #2627 TL2.2 | 9683cfde9 394244b22 05061d5e9, repair c81490027 | start, stop and status play both sides of a call into one device |
 | #2628 TL2.3 | 16f8cf1ce 39ccd5b41, repair 3f2d6d516 | tasks for VS Code, and `map` ties what was said to the open items |
 
-**The call pieces in their order, each with its repair:** `provisional/calls-in-order-2` on main 4205a597e. #2626 ends at 44b86a4f6, #2627 at e6019a5a1 and #2628 at
-a06188d5d. Take the pieces from there. The commits in the table are older; the last repairs stand on that branch only.
+**The call pieces in their order, each with its repair:** `provisional/calls-in-order-3` on main 4205a597e. #2626 ends at 44b86a4f6, #2627 at 77105aad3 and #2628 at
+e35446340. Take the pieces from there. The commits in the table are older; the last repairs stand on that branch only.
 
 ## What is left out, and why
 
