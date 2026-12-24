@@ -677,6 +677,7 @@ package msg
 
 #requests: "ids/take": #Question & {
 	does:     "gives 1 to 100 new IDs of a prefix, unique on this machine and its branches, with no network (VC2.5, VC2.6); a new prefix needs for, what it names"
+	wait:     60 // the first take of a clone reads the trees of all its branches
 	assume: args: close({prefix: #Text, n?: int & >=1 & <=100, for?: #Text})
 	guarantee: {lines: [_, ...]}
 }

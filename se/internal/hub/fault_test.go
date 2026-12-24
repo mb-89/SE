@@ -16,6 +16,11 @@ func takeID() msg.Message {
 	return &msg.Request{Kind: "ids/take", Args: map[string]any{"prefix": "REQ"}, Actor: "agent", Session: "s-41"}
 }
 
+// getDoc is an ask of doc/get, which the instance agent calls and sedoc answers. Its contract gives no wait of its own.
+func getDoc() msg.Message {
+	return &msg.Request{Kind: "doc/get", Args: map[string]any{"path": "docs/a.md"}, Actor: "agent", Session: "s-41"}
+}
+
 // line is the answer of a responder that works.
 func line(s string) ([]msg.Message, error) {
 	return []msg.Message{&msg.Answer{Lines: []string{s}}}, nil
@@ -132,7 +137,7 @@ func TestAStuckResponderIsTold(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for name, want := range map[string]time.Duration{"sentinel/check": 3 * time.Second, "ids/take": 30 * time.Second,
+	for name, want := range map[string]time.Duration{"sentinel/check": 3 * time.Second, "doc/get": 30 * time.Second,
 		"retro/run": 10*time.Minute + 30*time.Second} {
 		if got := stuckAfter(names[name]); got != want {
 			t.Errorf("%s is stuck after %s; want %s", name, got, want)
@@ -150,10 +155,10 @@ func TestAStuckResponderIsTold(t *testing.T) {
 	b, c, told := faultBus(t)
 	never := make(chan struct{})
 	defer close(never)
-	if _, err := portOf(t, b, "vc").Answer("ids/take", func(msg.Message) ([]msg.Message, error) { <-never; return nil, nil }); err != nil {
+	if _, err := portOf(t, b, "sedoc").Answer("doc/get", func(msg.Message) ([]msg.Message, error) { <-never; return nil, nil }); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := portOf(t, b, "agent").Call("ids/take", takeID()); err == nil {
+	if _, err := portOf(t, b, "agent").Call("doc/get", getDoc()); err == nil {
 		t.Error("a stuck responder answered")
 	}
 	select {
@@ -166,8 +171,8 @@ func TestAStuckResponderIsTold(t *testing.T) {
 		t.Error("told as stuck before its limit")
 	}
 	c.Advance(2 * time.Second)
-	if f := fault(t, told); f.Name != "ids/take" || !f.Stuck {
-		t.Errorf("told %+v; want ids/take stuck", f)
+	if f := fault(t, told); f.Name != "doc/get" || !f.Stuck {
+		t.Errorf("told %+v; want doc/get stuck", f)
 	}
 }
 

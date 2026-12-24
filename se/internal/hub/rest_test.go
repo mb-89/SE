@@ -20,7 +20,7 @@ func TestWhatDoesNotAnswerCostsOneWait(t *testing.T) {
 		return portOf(t, b, "clock").Write(clock.Name, clock.Message(c.Now()))
 	}
 	ask := func(b *Bus, _ *clock.Fake) error {
-		_, err := portOf(t, b, "agent").Call("ids/take", takeID())
+		_, err := portOf(t, b, "agent").Call("doc/get", getDoc())
 		return err
 	}
 	for _, one := range []struct {
