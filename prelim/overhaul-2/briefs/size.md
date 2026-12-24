@@ -4,13 +4,13 @@
 
 Read first: `play.md` in this folder's parent, then the part "7. Half the size" of `contests.md` beside it. Then work, and ask nobody.
 
-- **Repository:** mb-89/SE. **Start at:** `a515e3637`.
+- **Repository:** mb-89/SE. **Start at:** `2af93f6e3`.
 - **Your branch:** `provisional/ovh-size-<your letter>`. **Time:** three hours.
 - The biggest: `.flow/flow.html` 1.5 MB, which the flow tool writes and which stays; `ch4/i2/box/box.png` 1.3 MB, which goes; the folders `ch4` to `ch7`. The table in that part of `contests.md` says what goes and what comes first. That brings 1.7 MB: the rest is yours to find.
 
 | Number | Today | Goal |
 |---|---|---|
-| All files that Git holds at the last commit | 14.8 MB | 7.4 MB |
+| All files that Git holds at the last commit | 15.4 MB | 7.7 MB |
 
 **Measured with** `python3 prelim/overhaul-2/debt.py <your checkout> --flow <checkout of mb-89/se-flow>`, the line `size_mb`, in a clone of `provisional/overhaul-2`.
 The history (`clone_mb`) may not grow by more than your commits.

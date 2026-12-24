@@ -1,19 +1,19 @@
-# runner, stage 2: half the functions that are not pure, half the tests
+# sentinel, stage 2: half the functions that are not pure, half the tests
 
 **A cut needs a reason why nothing is lost, not only green tests.** They may only show that a test is missing.
 
 Read first: `play.md` in this folder's parent. It has the rules for each entry. Then work, and ask nobody.
 
-- **Repository:** mb-89/se-flow. **Start at:** the commit that the keeper names for this group; it holds the winner of stage 1. The numbers below are of 39d312d56, before stage 1. Name the commit in your last commit.
-- **Your folders:** `src/node/runner`. Outside them change only what must follow a change of yours, such as the call of a function.
-- **Your branch:** `provisional/ovh-runner-2-<your letter>`. **Wave:** 5. **Time:** one hour.
+- **Repository:** mb-89/SE. **Start at:** the commit that the keeper names for this group; it holds the winner of stage 1. The numbers below are of 2af93f6e3, before stage 1. Name the commit in your last commit.
+- **Your folders:** `se/internal/sentinel`, `se/internal/gate`, `se/internal/process`. Outside them change only what must follow a change of yours, such as the call of a function.
+- **Your branch:** `provisional/ovh-sentinel-2-<your letter>`. **Wave:** 2. **Time:** one hour.
 
 | Number | At the start | Goal |
 |---|---|---|
-| Functions that are not pure | 69 | 34 |
-| Lines of tests | 0 | 0 |
+| Functions that are not pure | 94 | 47 |
+| Lines of tests | 8,422 | 4,211 |
 
-**Measured with** `python3 prelim/overhaul-2/judge.py measure <checkout of the start> <your checkout> --flow <checkout of mb-89/se-flow> --group runner --stage 2`,
+**Measured with** `python3 prelim/overhaul-2/judge.py measure <checkout of the start> <your checkout> --flow <checkout of mb-89/se-flow> --group sentinel --stage 2`,
 in a clone of `provisional/overhaul-2` of mb-89/SE. It also says when another measure got worse. Commit first: it reads the last commit.
 
 **What nobody may touch**
@@ -31,11 +31,14 @@ no loss beats a half with one.
 - **a:** Pure first: hand the content in, keep the doors at the edge, then make the tests small.
 - **b:** Tests first: one table in place of many tests, one proof in place of three, then make pure what still needs a set-up.
 
+**Seen by others, checked by nobody:**
+
+- process/guidance.go has its own way to split front matter, beside keep.Cut
 
 **How the judge proves the winner**
 
 1. The table above, measured again by the judge with the same command. A number of your own does not count.
 2. **The same made faults, in the start and in your branch.** A smaller share caught: out. A set of tests that is smaller or faster must catch as many.
 3. The tests of the start run on your branch: each red one is a loss until you show where its case went.
-4. `se test --all` (`npm test` in the flow tool) is green at your last commit, and `SE_REAL=1 se test se/cmd/se/costs_real_test.go` shows no more starts and reads than before.
+4. `se test --all` is green at your last commit. The judge alone runs `se/cmd/se/costs_real_test.go` with real programs: no more starts and reads than before.
 5. One reader who took no part goes through your changes against `cuts/`. What is not named there counts as hidden.

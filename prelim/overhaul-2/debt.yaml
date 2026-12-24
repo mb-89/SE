@@ -1,43 +1,41 @@
 # What each repository owes. debt.py writes this file; its head says how it counts.
 SE:
-  commit: a515e3637
-  code: 123683
-  tests: 123475
-  number_of_tests: 3049
-  size_mb: 14.8
-  clone_mb: 72.8
-  reach_pct: 38.8
+  commit: 2af93f6e3
+  code: 125612
+  tests: 126990
+  number_of_tests: 3144
+  size_mb: 15.4
+  clone_mb: 62.7
+  reach_pct: 47.7
   not_pure: counted by gopure, see judge.py
   unfinished:
-    all: 215
-    functions_that_no_program_reaches: 74
-    names_that_nobody_answers: 10
+    all: 168
+    functions_that_no_program_reaches: 66
+    names_that_nobody_answers: 5
     commands_not_on_the_hub: 20
-    known_faults_of_contracts: 2
-    requirements_without_a_test: 7
-    cases_that_run_nothing: 102
-    of_cases: 420
+    known_faults_of_contracts: 0
+    requirements_without_a_test: 4
+    cases_that_run_nothing: 73
+    of_cases: 410
     planned:
-      all: 68
+      all: 67
       functions: 33
       names: 5
       commands: 20
-      cases: 10
+      cases: 9
     later:
-      all: 45
-      functions: 27
+      all: 46
+      functions: 28
       cases: 18
     maybe:
-      all: 35
+      all: 25
       functions: 5
-      cases: 30
+      cases: 20
     owed:
-      all: 67
-      functions: 9
-      names: 5
-      cases: 44
-      faults: 2
-      requirements: 7
+      all: 30
+      cases: 26
+      faults: 0
+      requirements: 4
   places:
     size:
     - '.flow: 1.5 MB'
@@ -46,17 +44,17 @@ SE:
     - 'se/internal/hub: 0.5 MB'
     - 'se/internal/testsel: 0.5 MB'
     reach:
-    - 'se/internal/io: 12 commits, 93 %'
-    - 'se/internal/checks: 23 commits, 24 %'
-    - 'se/internal/io/files: 9 commits, 61 %'
-    - 'se/internal/cli: 9 commits, 53 %'
-    - 'se/internal/settings: 11 commits, 43 %'
-    - 'se/internal/learn: 14 commits, 29 %'
-    - 'se/internal/hub: 9 commits, 39 %'
-    - 'se/internal/io/vcs: 10 commits, 34 %'
+    - 'se/internal/io: 17 commits, 94 %'
+    - 'se/internal/io/vcs: 15 commits, 63 %'
+    - 'se/internal/cli: 14 commits, 53 %'
+    - 'se/internal/checks: 32 commits, 23 %'
+    - 'se/internal/io/files: 8 commits, 75 %'
+    - 'se/internal/settings: 13 commits, 45 %'
+    - 'se/internal/resolve: 7 commits, 65 %'
+    - 'se/internal/state: 16 commits, 26 %'
     not_pure: []
     unfinished:
-    - 'internal/io/forge: 27'
+    - 'internal/io/forge: 18'
     - 'internal/hub: 9'
     - 'internal/vc: 8'
     - 'internal/sedoc: 4'
@@ -64,45 +62,41 @@ SE:
     - 'internal/learn/notes: 3'
     - 'internal/msg: 3'
     - 'internal/resolve: 3'
-    - 'AB2.1 #2547: its card is closed, session/start'
-    - 'AB3.2 #2551: its card is closed, person/ask'
-    - 'PG6 #2566: its card is closed, plan/bless'
-    - 'WQ5.4 #2595: its card is closed, work/send-back'
 se-flow:
-  commit: 39d312d56
-  code: 22749
-  tests: 21309
-  number_of_tests: 1172
-  size_mb: 3.9
-  clone_mb: 5.1
-  reach_pct: 37.0
+  commit: 2f41a3895
+  code: 19291
+  tests: 18419
+  number_of_tests: 1012
+  size_mb: 3.4
+  clone_mb: 3.0
+  reach_pct: 32.6
   not_pure:
-    functions: 4617
-    not_pure: 385
+    functions: 3577
+    not_pure: 350
   unfinished:
     all: 0
   places:
     size:
-    - 'test: 1.0 MB'
-    - 'test/fixtures: 0.7 MB'
+    - 'test: 0.8 MB'
+    - 'test/fixtures: 0.6 MB'
     - 'test/page: 0.5 MB'
     - 'src/page: 0.4 MB'
-    - 'src: 0.3 MB'
+    - 'src/node/runner: 0.2 MB'
     reach:
-    - 'src/acts.js: 32 commits, 45 %'
-    - 'src/merge.js: 19 commits, 63 %'
-    - 'src/template/checks.js: 14 commits, 69 %'
-    - 'src/page/cockpit.js: 55 commits, 16 %'
-    - 'src/settings.js: 20 commits, 41 %'
-    - 'src/template/index.js: 9 commits, 64 %'
-    - 'src/engine.js: 10 commits, 55 %'
-    - 'src/pull.js: 10 commits, 55 %'
+    - 'src/acts.js: 25 commits, 43 %'
+    - 'src/page/cockpit.js: 57 commits, 18 %'
+    - 'src/merge.js: 16 commits, 49 %'
+    - 'src/settings.js: 16 commits, 44 %'
+    - 'src/engine.js: 10 commits, 48 %'
+    - 'src/card.js: 7 commits, 66 %'
+    - 'src/answers.js: 6 commits, 72 %'
+    - 'src/template/checks.js: 7 commits, 59 %'
     not_pure:
-    - 'src/page/cockpit.js: 64'
-    - 'src/node/runner/run.js: 15'
-    - 'src/node/project.js: 11'
+    - 'src/page/cockpit.js: 61'
+    - 'src/node/runner/run.js: 13'
     - 'src/page/docs.js: 11'
     - 'src/commands/run.js: 10'
+    - 'src/node/project.js: 10'
     - 'src/node/runner/batch.js: 10'
     - 'contract/run.js: 9'
     - 'src/node/cache.js: 9'

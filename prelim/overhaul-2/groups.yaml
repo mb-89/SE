@@ -4,8 +4,7 @@ SE:
   hub:       {folders: [se/internal/hub, se/internal/module, se/internal/toolfile, se/cmd/se-hub]}
   checks:    {folders: [se/internal/checks], hints: ["the rule chk-028 says that parts such as F54.e are not there, though they are"]}
   learn:     {folders: [se/internal/learn], blank: the retro and the overhaul, hints: ["the retro and the overhaul are most of these lines, the second biggest place in SE"]}
-  # guards waits: the work on Git's own hooks and on the sentinel changes that folder. The briefs are written anew when both are joined.
-  guard:     {folders: [se/internal/process, se/internal/guard], but: [se/internal/process/guards], hints: ["process/guidance.go has its own way to split front matter, beside keep.Cut"]}
+  sentinel:  {folders: [se/internal/sentinel, se/internal/gate, se/internal/process], hints: ["process/guidance.go has its own way to split front matter, beside keep.Cut"]}
   items:     {folders: [se/internal/items, se/internal/lsp], hints: ["items/put stands beside doc/patch of sedoc: two stores"]}
   testsel:   {folders: [se/internal/testsel]}
   pages:     {folders: [se/internal/pages, se/internal/help], but: [se/internal/pages/forms], hints: ["pages/view: a program uses only Slug of it (#2564 plans more)", "dictate.js stands in the flow tool too"]}
@@ -30,6 +29,13 @@ tests:
     cases:   {folders: [se/tests, se/internal/testkit], hints: ["TestCases runs its cases one after the other: 109 to 160 s"]}
   se-flow:
     suite:   {folders: [test], but: [test/page]}
+# The waves, set by hand: the first five are the groups that cuts 1 and 2 of the reach and the branches that join later touch least.
+# The groups of se-flow play not: that repository is only read here.
+waves:
+  - [hub, learn, sedoc, items, words]
+  - [settings, pages, work, sentinel, doors]
+  - [app, checks, testsel, agent, state]
+  - [land, git-door]
 # The lines of the sweep (play.md): one worker each. take: a card, or the beginning of a part; the first line that fits takes it.
 # after: branches that change the same files, so the line starts when they are joined. wait: what else must come first.
 sweep:

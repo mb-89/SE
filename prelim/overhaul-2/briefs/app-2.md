@@ -4,14 +4,14 @@
 
 Read first: `play.md` in this folder's parent. It has the rules for each entry. Then work, and ask nobody.
 
-- **Repository:** mb-89/SE. **Start at:** the commit that the keeper names for this group; it holds the winner of stage 1. The numbers below are of a515e3637, before stage 1. Name the commit in your last commit.
+- **Repository:** mb-89/SE. **Start at:** the commit that the keeper names for this group; it holds the winner of stage 1. The numbers below are of 2af93f6e3, before stage 1. Name the commit in your last commit.
 - **Your folders:** `se/internal/app`, `se/internal/cli`, `se/internal/api`, `se/internal/install`, `se/internal/runme`, `se/internal/tools`, `se/cmd/se`, `se/cmd/runme`, `se/cmd/se-hook`, `se/modules.go`. Outside them change only what must follow a change of yours, such as the call of a function.
-- **Your branch:** `provisional/ovh-app-2-<your letter>`. **Wave:** 5. **Time:** one hour.
+- **Your branch:** `provisional/ovh-app-2-<your letter>`. **Wave:** 3. **Time:** one hour.
 
 | Number | At the start | Goal |
 |---|---|---|
-| Functions that are not pure | 101 | 50 |
-| Lines of tests | 17,237 | 8,618 |
+| Functions that are not pure | 103 | 52 |
+| Lines of tests | 17,987 | 8,994 |
 
 **Measured with** `python3 prelim/overhaul-2/judge.py measure <checkout of the start> <your checkout> --flow <checkout of mb-89/se-flow> --group app --stage 2`,
 in a clone of `provisional/overhaul-2` of mb-89/SE. It also says when another measure got worse. Commit first: it reads the last commit.
@@ -40,5 +40,5 @@ no loss beats a half with one.
 1. The table above, measured again by the judge with the same command. A number of your own does not count.
 2. **The same made faults, in the start and in your branch.** A smaller share caught: out. A set of tests that is smaller or faster must catch as many.
 3. The tests of the start run on your branch: each red one is a loss until you show where its case went.
-4. `se test --all` (`npm test` in the flow tool) is green at your last commit, and `SE_REAL=1 se test se/cmd/se/costs_real_test.go` shows no more starts and reads than before.
+4. `se test --all` is green at your last commit. The judge alone runs `se/cmd/se/costs_real_test.go` with real programs: no more starts and reads than before.
 5. One reader who took no part goes through your changes against `cuts/`. What is not named there counts as hidden.

@@ -9,6 +9,8 @@ All files named here lie in `prelim/overhaul-2` on `origin/provisional/overhaul-
 
 ## Before you cut
 
+0. **Your se:** build it from the commit where you begin (`go build -o <folder outside>/se ./cmd/se` in `se/`) and put it first in PATH. Each test runs with `GH_TOKEN` and
+   `GITHUB_TOKEN` empty, and never with `SE_REAL` or `SE_PAID`. No test may start a real claude. Start no check on GitHub.
 1. Take the repository at the commit of your brief, on a new branch. Run the tests of your folders once: `se test <folder>` in SE,
    `node build.js && node run-tests.js test/<file>` in the flow tool. What is red now is not your fault: note it.
    Its verdict is the line with `passed` or `failed`; under it stands old text about places to look at again, which is not yours.
@@ -65,6 +67,7 @@ You get one review. Repair what it names and show the proof for each point, or s
 **When two tries in a row bring less than 1 %,** do not stop: take the way of another letter for the rest of the time. In the rehearsal the first
 entry stopped after 26 minutes with 15 % less. The second one went on through all ways and had fast tests: 40 % after 42 minutes. But nearly all of
 that were features. What went with no loss was about 100 of 4,937 lines. So the goal of half is very hard now, and a tenth that loses nothing is a good result.
+**Commits** end with the two lines that `session.md` names. New texts say sentinel and not guard, issue and not card, in short, simple English.
 **When the time is over,** hand in what is green. Ask nobody and wait for
 nothing. If a guard refuses something, do not go around it: leave it out and say so.
 
@@ -87,4 +90,4 @@ For the lines of `briefs/unfinished.md`. This is no contest: one worker for each
 - Never change the words of a user story. A case whose line no longer holds is the third answer.
 - Do not write a case so weak that it proves nothing.
 - Paragraphs for cards go into `cards/<your name>.md` on your branch. File no issue yourself.
-- Branch: `provisional/ovh-unfinished-<your line>`. Handing in is as above.
+- Branch: `provisional/ovh-unfinished-<your line>`, from the commit of the brief. Handing in is as above.

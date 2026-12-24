@@ -1,19 +1,19 @@
-# core, stage 2: half the functions that are not pure, half the tests
+# sentinel, stage 1: half the code, half the reach
 
 **A cut needs a reason why nothing is lost, not only green tests.** They may only show that a test is missing.
 
 Read first: `play.md` in this folder's parent. It has the rules for each entry. Then work, and ask nobody.
 
-- **Repository:** mb-89/se-flow. **Start at:** the commit that the keeper names for this group; it holds the winner of stage 1. The numbers below are of 39d312d56, before stage 1. Name the commit in your last commit.
-- **Your folders:** `src` without `src/page`, `src/node`, `src/commands`. Outside them change only what must follow a change of yours, such as the call of a function.
-- **Your branch:** `provisional/ovh-core-2-<your letter>`. **Wave:** 2. **Time:** one hour.
+- **Repository:** mb-89/SE. **Start at:** the head of `provisional/contest-wins` when you begin. The numbers below are of 2af93f6e3. Name the commit in your last commit.
+- **Your folders:** `se/internal/sentinel`, `se/internal/gate`, `se/internal/process`. Outside them change only what must follow a change of yours, such as the call of a function.
+- **Your branch:** `provisional/ovh-sentinel-1-<your letter>`. **Wave:** 2. **Time:** two hours.
 
 | Number | At the start | Goal |
 |---|---|---|
-| Functions that are not pure | 11 | 6 |
-| Lines of tests | 0 | 0 |
+| Lines of code | 8,683 | 4,342 |
+| Reach: share of the code that a change here can break | 30.9 % | 15 % |
 
-**Measured with** `python3 prelim/overhaul-2/judge.py measure <checkout of the start> <your checkout> --flow <checkout of mb-89/se-flow> --group core --stage 2`,
+**Measured with** `python3 prelim/overhaul-2/judge.py measure <checkout of the start> <your checkout> --flow <checkout of mb-89/se-flow> --group sentinel --stage 1`,
 in a clone of `provisional/overhaul-2` of mb-89/SE. It also says when another measure got worse. Commit first: it reads the last commit.
 
 **What nobody may touch**
@@ -28,17 +28,18 @@ no loss beats a half with one.
 
 **Ways:** each entry takes its own.
 
-- **a:** Pure first: hand the content in, keep the doors at the edge, then make the tests small.
-- **b:** Tests first: one table in place of many tests, one proof in place of three, then make pure what still needs a set-up.
+- **a:** Join first: what stands twice, what only hands on, what no program reaches. Rewrite nothing that you can remove.
+- **b:** Write it new: read what the callers and the tests ask for, and write the smallest thing that gives it.
+- **c:** Order first: decide what the callers may see, hide the rest, and take out what then has no use.
 
 **Seen by others, checked by nobody:**
 
-- acts.js, merge.js and template/checks.js: 42 to 69 % of the code hangs on each
+- process/guidance.go has its own way to split front matter, beside keep.Cut
 
 **How the judge proves the winner**
 
 1. The table above, measured again by the judge with the same command. A number of your own does not count.
-2. **The same made faults, in the start and in your branch.** A smaller share caught: out. A set of tests that is smaller or faster must catch as many.
+2. **The same made faults, in the start and in your branch.** A smaller share caught: out. The judge puts them into new code by hand where yours is written anew.
 3. The tests of the start run on your branch: each red one is a loss until you show where its case went.
-4. `se test --all` (`npm test` in the flow tool) is green at your last commit, and `SE_REAL=1 se test se/cmd/se/costs_real_test.go` shows no more starts and reads than before.
+4. `se test --all` is green at your last commit. The judge alone runs `se/cmd/se/costs_real_test.go` with real programs: no more starts and reads than before.
 5. One reader who took no part goes through your changes against `cuts/`. What is not named there counts as hidden.

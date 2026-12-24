@@ -3,7 +3,7 @@
 **In one line:** one contest for each measure of `debt.md`, each with half as its goal, under one rule for the judge. `tournament.md` cuts
 them into small groups that overlap, so that all fits into two days. A last one gives a new look. Nothing starts before the owner says so.
 **Each contest has its page in `briefs/`:** what is measured and with which command, the number of today, the goal, what nobody may touch, and how the judge proves
-the winner. `start.py` writes them. The numbers here and there are of `a515e3637`; they are taken again when the work on Git's hooks and on the sentinel is joined.
+the winner. `start.py` writes them. The numbers here and there are of the start, `2af93f6e3`.
 
 ## Rules for all
 
@@ -87,8 +87,8 @@ This is what depends on what. In the tournament each group of folders goes throu
 
 ## 1. Half of what is unfinished
 
-- **Number:** `unfinished.owed`: what no open card holds any more. At the start 67 of 215 in SE. 68 more are the plan of this
-  iteration, and 45 wait in the backlog. These two are not debt, and the contest leaves them alone. Another 35 may be planned: an open card names their file, or serves the
+- **Number:** `unfinished.owed`: what no open card holds any more. At the start 30 of 168 in SE. 67 more are the plan of this
+  iteration, and 46 wait in the backlog. These two are not debt, and the contest leaves them alone. Another 25 may be planned: an open card names their file, or serves the
   requirement of an integration test. `unfinished.md` proposes an answer for each of the 97 that no card surely holds. On 23 December it was 268 of 489. Not
   all of that is work done: SE no longer counts what only a listed function calls, so 53 functions left the count without a change.
 - **The list is worked out again at the start** with the cards of that day. A card that is closed without its part makes debt, and a new
@@ -99,7 +99,7 @@ This is what depends on what. In the tournament each group of folders goes throu
 
 ## 2. Half the lines of code
 
-- **Number:** `code`. At the start 123,683 in SE and 22,749 in the flow tool. `count.py` shows beside it what is data.
+- **Number:** `code`. At the start 125,612 in SE and 19,291 in the flow tool. `count.py` shows beside it what is data.
 - **No feature goes in the contest.** Those that nobody needs went before, once, by one agent (`features.md`). So the number at the start is taken after that.
 - **Allowed:** what stands twice, what no program reaches, one table for many small rules, one page maker, one kit, a layer that only hands on, a library of
   Go in place of our own code.
@@ -109,8 +109,8 @@ This is what depends on what. In the tournament each group of folders goes throu
 
 ## 3. Half the reach of a change
 
-- **Number:** `reach_pct`, over the 200 commits before the start. The list stays the same for all entries. At the start 39 in SE,
-  37 in the flow tool. Two heads compare only over the same commits: 16 of 115 commits make a third of the number, so another window gives another number.
+- **Number:** `reach_pct`, over the 200 commits before the start. The list stays the same for all entries. At the start 47.7 in SE,
+  32.6 in the flow tool. Two heads compare only over the same commits: 16 of 115 commits make a third of the number, so another window gives another number.
 - **The goal is half.** Ten known cuts bring a third (`reach.md`, simulated, two of them tried). Half needs a change of the shape, such as parting `sio.IO`: `ports.md`
   has what that brings and costs. So an entry is rated by the points it gains, and not by whether it reaches half.
 - **Allowed:** cut an import that is not needed, turn one round, split what changes often from what everybody needs, join two
@@ -122,7 +122,7 @@ This is what depends on what. In the tournament each group of folders goes throu
 
 ## 4. Half the functions that are not pure
 
-- **Number:** `not_pure`, in SE by the analyzer `gopure`. At the start 693 functions with 27 % of the lines outside the doors in SE, and 385 in the flow tool. The lines
+- **Number:** `not_pure`, in SE by the analyzer `gopure`. At the start 775 functions with 28 % of the lines outside the doors in SE, and 385 in the flow tool. The lines
   must fall too.
 - **A door that moves into a caller helps** only when one place asks it and the rest computes.
 - **The flow tool names no layer for I/O yet.** Of its 385 functions 177 stand in `src/node`, 112 in the page and 53 in the commands. The
@@ -132,7 +132,7 @@ This is what depends on what. In the tournament each group of folders goes throu
 
 ## 5. Half the lines of tests
 
-- **Number:** `tests`. At the start 123,475 in SE and 21,309 in the flow tool.
+- **Number:** `tests`. At the start 126,990 in SE and 18,419 in the flow tool.
 - **Allowed:** one table in place of many tests, one kit, one proof in place of three, a test in memory in place of a set-up, old
   test data that nothing needs.
 - **Not allowed:** a sentence of a requirement that loses its last test.
@@ -150,7 +150,7 @@ This is what depends on what. In the tournament each group of folders goes throu
 
 ## 7. Half the size
 
-- **Number:** `size_mb`. At the start 14.8 in SE. obs-html is done: 8.6 in place of 55.7. `clone_mb` may not grow by more than the commits of the overhaul.
+- **Number:** `size_mb`. At the start 15.4 in SE. obs-html is done: 8.6 in place of 55.7. `clone_mb` may not grow by more than the commits of the overhaul.
 - **What is left**, from `size.md` on provisional/less-weight (14.7 MB there). Chosen provisionally; each goes in one commit that can be taken back alone:
 
 | What | KB | Choice | Why, and what comes first |

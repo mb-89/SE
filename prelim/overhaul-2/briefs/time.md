@@ -4,7 +4,7 @@
 
 Read first: `play.md` in this folder's parent, then the part "6. Half the time of the check" of `contests.md` beside it. Then work, and ask nobody.
 
-- **Repository:** mb-89/SE. **Start at:** `a515e3637`.
+- **Repository:** mb-89/SE. **Start at:** `2af93f6e3`.
 - **Your branch:** `provisional/ovh-time-<your letter>`. **Time:** until the end of the first day.
 - Change how tests run, not what they test: the groups change that at the same time.
 

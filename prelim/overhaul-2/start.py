@@ -27,6 +27,9 @@ A_WAVE = 5   # groups at once
 
 def waves(groups, links):
     """Groups that lean on each other much do not play at the same time: the biggest first, each into the wave where it is linked least."""
+    set_ = yaml.safe_load(open(os.path.join(HERE, 'groups.yaml'), encoding='utf-8')).get('waves')
+    if set_:   # set by hand
+        return [[g for g in w if g in groups] for w in set_ if any(g in groups for g in w)]
     n = -(-len(groups) // A_WAVE)
     out = [[] for _ in range(n)]
     for g in sorted(groups, key=lambda g: (-groups[g], g)):
@@ -78,7 +81,7 @@ def proof(n, stage):
 1. The table above, measured again by the judge with the same command. A number of your own does not count.
 2. **The same made faults, in the start and in your branch.**{today} A smaller share caught: out. {'A set of tests that is smaller or faster must catch as many.' if stage == 2 else 'The judge puts them into new code by hand where yours is written anew.'}
 3. The tests of the start run on your branch: each red one is a loss until you show where its case went.
-4. `se test --all` (`npm test` in the flow tool) is green at your last commit, and `SE_REAL=1 se test se/cmd/se/costs_real_test.go` shows no more starts and reads than before.
+4. `se test --all` is green at your last commit. The judge alone runs `se/cmd/se/costs_real_test.go` with real programs: no more starts and reads than before.
 5. One reader who took no part goes through your changes against `cuts/`. What is not named there counts as hidden.
 """
 
@@ -95,7 +98,7 @@ def brief(n, g, r, stage, base, wave):
         title = 'half the functions that are not pure, half the tests' if 'not_pure' in goals else 'half the tests'
     hints = ''.join(f'\n- {h}' for h in g.get('hints', []))
     first = stage == 1 and wave == 1
-    start = f'`{base[:9]}`' if first else f'the head of `provisional/ovh-joined` when you begin. The numbers below are of {base[:9]}' if stage == 1 else f"the commit that the keeper names for this group; it holds the winner of stage 1. The numbers below are of {base[:9]}, before stage 1"
+    start = f'`{base[:9]}`' if first else f'the head of `provisional/contest-wins` when you begin. The numbers below are of {base[:9]}' if stage == 1 else f"the commit that the keeper names for this group; it holds the winner of stage 1. The numbers below are of {base[:9]}, before stage 1"
     return f"""# {n}, stage {stage}: {title}
 
 **A cut needs a reason why nothing is lost, not only green tests.** They may only show that a test is missing.
@@ -247,7 +250,7 @@ def sweep(parts, cases, base, owes):
 
 Read first: the part "The sweep" in `play.md`. It is no contest, and it finishes work: one worker for each line, and each entry gets its answer.
 
-- **Repository:** mb-89/SE. **Start at:** the head of `provisional/dev` when you begin. The entries below are those of {base[:9]}.
+- **Repository:** mb-89/SE. **Start at:** the head of `provisional/contest-start`. The entries below are those of {base[:9]}.
 - **Branch:** `provisional/ovh-unfinished-<name of your line>`.
 - **Measured with** `python3 prelim/overhaul-2/debt.py <your checkout> --flow <checkout of mb-89/se-flow> --issues <file>`, the part `unfinished: owed`. Today: {owes}. Goal: none is left without one of the three answers.
 - **Nobody may touch** the words of a user story, a requirement, or the lines of others in the lists.
@@ -271,8 +274,10 @@ def main(a):
     put = lambda name, text: open(os.path.join(out, name), 'w', encoding='utf-8').write(text.rstrip() + '\n')
     rows, links = facts(dirs, dirs['se-flow'])
     gs = judge.groups()
+    rows = {n: r for n, r in rows.items() if gs[n]['repo'] == 'SE'}   # the flow tool is only read here
     ws = waves({n: rows[n]['code'] for n in rows if 1 in gs[n]['stages']}, links)
     press, total = [], 0
+    lead = lambda n, s: f'Read prelim/overhaul-2/session.md, play.md beside it, and briefs/{n}-{s}.md on origin/provisional/overhaul-2 of mb-89/SE. You lead this one contest. Work to the end and ask nobody.'
     say = lambda n, s, l: f'Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/{n}-{s}.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry {l}. Work to the end and ask nobody.'
     for i, w in enumerate(ws, 1):
         press.append(f'\n## Wave {i}: {", ".join(w)}\n')
@@ -280,9 +285,8 @@ def main(a):
             press.append(f'\n**Stage {stage}**' + (', each group as soon as the keeper has joined its stage 1:\n' if stage == 2 else ', all at once:\n'))
             for n in w:
                 put(f'{n}-{stage}.md', brief(n, gs[n], rows[n], stage, base[gs[n]['repo']], i))
-                for l in letters(rows[n], stage):
-                    total += 1
-                    press.append(f'- `{n}-{stage}-{l}`: {say(n, stage, l)}')
+                total += len(letters(rows[n], stage))
+                press.append(f'- `{n}-{stage}` ({len(letters(rows[n], stage))} entries): {lead(n, stage)}')
     side = ['\n## Beside the waves, from the start\n']
     for n, x in BESIDE.items():
         put(f'{n}.md', beside(n, base[x[1]], debt.size(dirs[x[1]])[0]))
@@ -292,9 +296,8 @@ def main(a):
     press.append(f'\n## After the last wave: {", ".join(late)}\n')
     for n in late:
         put(f'{n}-2.md', brief(n, gs[n], rows[n], 2, base[gs[n]['repo']], 'after the last'))
-        for l in letters(rows[n], 2):
-            total += 1
-            press.append(f'- `{n}-2-{l}`: {say(n, 2, l)}')
+        total += len(letters(rows[n], 2))
+        press.append(f'- `{n}-2` ({len(letters(rows[n], 2))} entries): {lead(n, 2)}')
     parts, cases = owed(dirs['SE'], issues)
     owes = debt.unfinished(dirs['SE'], issues)[0]['owed']['all']
     put('unfinished.md', sweep(parts, cases, base['SE'], owes)[0])

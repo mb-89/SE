@@ -83,7 +83,7 @@ Under 3 points apart, the one that a new reader understands sooner wins.
 
 ## The keeper
 
-One session joins all winners into `provisional/ovh-joined`, and nobody else pushes there. Up to five groups of a wave go in together, then
+One session joins all winners into `provisional/contest-wins`, and nobody else pushes there. Up to five groups of a wave go in together, then
 one full run. Red: take the groups out one by one. Then it names the commit for stage 2 of each group. No push to `provisional/dev` or main.
 
 ## When a contest stops early
@@ -93,9 +93,9 @@ one full run. Red: take the groups out one by one. Then it names the commit for 
 3. **The first review finds something that the owner would lose, and it was not named:** the entry is out, no matter its score.
 4. **The keeper needs more than 45 minutes to join a winner:** leave it out. A cut that nobody can join is not finished.
 5. **Three groups wait for the judge:** start nothing new until one is left.
-6. **The full run of `ovh-joined` is red for an hour:** all starts stop. Go back to the last green commit.
+6. **The full run of `contest-wins` is red for an hour:** all starts stop. Go back to the last green commit.
 7. **Two waves in a row bring less than 15 % together:** stop the waves. Go to the tests and to the end.
-8. **More than 3 in 10 of the faults that were found at the start are unseen on `ovh-joined`:** stop, and win them back first.
+8. **More than 3 in 10 of the faults that were found at the start are unseen on `contest-wins`:** stop, and win them back first.
 9. **30 hours after the start** nothing new begins, whatever is open. Part 4 needs the rest of the time.
 10. **The owner says a word that changes the goal:** finish the running hour, then ask what is still wanted.
 
@@ -103,7 +103,7 @@ No contest goes on because it has cost much already.
 
 ## What the owner gets at the end
 
-- `provisional/ovh-joined`, green, with the seven numbers before and after.
+- `provisional/contest-wins`, green, with the seven numbers before and after.
 - One list of the cuts that somebody would notice, the biggest first, each with how it comes back. The cuts that nobody would notice are one number.
 - The paragraphs for cards from the sweep, and the four looks to choose from.
 - The list of the old faults that no test found, as findings.
