@@ -55,7 +55,7 @@ func Modules(f sio.Files) ([]Module, error) {
 	if not.Err = api.YAML(modulesPath, modulesFormat, b, &file); not.Err != nil {
 		if otherModules(b) {
 			return nil, sio.NotChecked{Input: "SE's list of the modules (" + modulesPath + " is of another tool)",
-				Remedy: "nothing to do while the project has no modules of SE; the rules can be switched off (se cfg set rule.<id>.level off --project --why <why>)"}
+				Remedy: "nothing to do while the project has no modules of SE; the rules can be switched off (/se:cfg set rule.<id>.level off --project --why <why>)"}
 		}
 		return nil, not
 	}
@@ -154,7 +154,7 @@ func untraced(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
 			case !ok:
 				return nil
 			case !some:
-				remedy = noItem
+				remedy = t.firstItem()
 			}
 		}
 		return []Finding{{Cause: p + " has no serves line", Remedy: remedy}}
@@ -176,21 +176,36 @@ func untraced(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
 		return nil
 	}
 	if code {
-		if _, ok := t.shaped(p, b); ok { // R1 of docs/need.md: a line in a document, and no item of its own
-			return nil
+		read := t.document
+		if _, ok := t.shaped(p, b); ok || slices.ContainsFunc(to, func(id string) bool { return wstate.Defines(t.outputs(), id, read) }) {
+			return t.unknown(p, to) // R1 of docs/need.md: a line in a document, and no item of its own
 		}
 	}
 	if code && !slices.ContainsFunc(to, vc.ItemForm) { // words that are no trace: serves: static files
 		return bare()
 	}
-	cause, remedy := name+" traces to nothing", "name an existing item in its traces"
+	cause, remedy := name+" traces to nothing", "name an existing item in its traces; an item with nothing above it is a story: write kind: story"
 	if code {
-		cause, remedy = name+" serves nothing", "name an existing item in its comment line serves: <id>"
+		cause, remedy = name+" serves nothing", "name an existing item in its comment line serves: <id>, or write the first one: "+storyPage
 	}
 	if len(to) > 0 {
 		cause += " (no item " + strings.Join(to, ", ") + ")"
 	}
 	return []Finding{{Cause: cause, Remedy: remedy}}
+}
+
+// firstItem gives the remedy of the code of a project with no item: a line in the document of the process that defines its
+// items, else a page.
+func (t *checkRun) firstItem() string {
+	for _, h := range t.outputs() {
+		for _, n := range h.Names {
+			if strings.HasSuffix(n.From, "/") { // the items of the full process are pages
+				continue
+			}
+			return noItem + "a line - " + n.Prefix + "1: <what it must do> in " + n.From + "; then name it in the code with the comment line serves: " + n.Prefix + "1"
+		}
+	}
+	return noItem + storyPage + "; then name it in the code with the comment line serves: S1, or name the folder in the code: of a module.yaml"
 }
 
 // inModule says whether a module of the project holds the file p: it is the trace of its files.

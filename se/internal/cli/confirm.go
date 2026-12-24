@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"io"
 
 	"se/internal/errid"
@@ -22,15 +23,23 @@ func (l Line) proof(t resolve.Tool, args map[string]any, stderr io.Writer) (stri
 	if !t.ReservedFor(args) {
 		return ProofTyped, nil
 	}
+	chat := "" // the typed line is the yes there, and a person in the cloud has no terminal
+	if t.In(resolve.PlaceSession) && !t.NeedsAgent {
+		chat = "send it yourself in the chat, as /se:" + t.Name + " with the same words"
+	}
 	if l.Stdin == nil || l.Terminal == nil || !l.Terminal(l.Stdin) {
+		remedy := "run it yourself in a terminal and answer y, or act on the SE page; piped input cannot answer"
+		if chat != "" {
+			remedy = chat + "; piped input cannot answer"
+		}
 		return "", msg.Refuse(errid.CliTerminal, "se "+t.Name+" is a reserved act of a person, and stdin is no terminal",
-			"a person answers y at the y/N prompt of se in a terminal (F64.b)",
-			"run it yourself in a terminal and answer y, or act on the SE page; piped input cannot answer")
+			"a person sends it in the chat, or answers y at the y/N prompt of se in a terminal (F64.b)",
+			remedy)
 	}
 	if c := l.caller(); c.Within { // an agent can give a program a terminal too (script)
 		return "", msg.Refuse(errid.CliTerminal, "se "+t.Name+" is a reserved act of a person, and a session of an agent started this command",
-			"a person answers y at the y/N prompt of se in a terminal of their own (F64.b)",
-			"run it yourself in a terminal that no session started, or act on the SE page"+c.Below())
+			"a person sends it in the chat, or answers y at the y/N prompt of se in a terminal of their own (F64.b)",
+			cmp.Or(chat, "act on the SE page, or run it yourself in a terminal that no session started")+c.Below())
 	}
 	if !(Term{In: l.Stdin, Out: stderr}).Confirm("se: " + t.Name + " is a reserved act: " + t.Purpose + ". Go on?") {
 		fmtNewline(stderr)

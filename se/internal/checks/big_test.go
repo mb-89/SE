@@ -53,7 +53,7 @@ func TestACommitAddsNoBigFile(t *testing.T) {
 		}
 		rd := line.Read(line.Line{Text: c.call}, nil, func(p string) (string, bool) { return strings.TrimPrefix(p, "/w/"), true }, nil, nil)
 		files := slices.Concat(slices.DeleteFunc(untracked, func(p string) bool { return !line.Takes(rd.Adds, p) }), changed)
-		big, many := Big(x, files, "HEAD", Allowed{Size: 1024, Large: []string{"./kept/", "data/*.zip", "pages/[id].bin", "**/*.psd"}, Quick: true})
+		big, many := Big(x, files, []string{"HEAD"}, Allowed{Size: 1024, Large: []string{"./kept/", "data/*.zip", "pages/[id].bin", "**/*.psd"}, Quick: true})
 		cause, remedy := big.Cause+many.Cause, big.Remedy+many.Remedy
 		if small := strings.Contains(strings.Join(c.want, " "), "in 2 generated"); (many.Cause != "") != small || (big.Cause != "") != (len(c.want) > 0 && !small) {
 			t.Errorf("%s: big %+v, many %+v", c.what, big, many)
@@ -82,7 +82,7 @@ func TestOldBigFilesAreLeftAlone(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		big, many := Big(sio.IO{Files: tree, VCS: g, Dir: "/w"}, slices.Concat(untracked, changed), "HEAD", Allowed{Size: 1024, Large: []string{"./kept/", "data/*.zip", "pages/[id].bin", "**/*.psd"}, Quick: true})
+		big, many := Big(sio.IO{Files: tree, VCS: g, Dir: "/w"}, slices.Concat(untracked, changed), []string{"HEAD"}, Allowed{Size: 1024, Large: []string{"./kept/", "data/*.zip", "pages/[id].bin", "**/*.psd"}, Quick: true})
 		cause := big.Cause + many.Cause
 		if (cause != "") != (want != "") || !strings.Contains(cause, want) || want != "" && strings.Contains(cause, "old") {
 			t.Errorf("%s: %q; want %q", what, cause, want)
@@ -148,7 +148,7 @@ func TestACommitOfManyFilesOpensFew(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, many := Big(sio.IO{Files: opens{tree, &n}, VCS: g, Dir: "/w"}, slices.Concat(untracked, changed), "HEAD", Allowed{Size: 100 << 10, Quick: true})
+	_, many := Big(sio.IO{Files: opens{tree, &n}, VCS: g, Dir: "/w"}, slices.Concat(untracked, changed), []string{"HEAD"}, Allowed{Size: 100 << 10, Quick: true})
 	cause := many.Cause
 	if n > 20 || !strings.Contains(cause, "150 KB in 300 generated or binary files") {
 		t.Errorf("%d files opened, and %q; want 20 at most, and the 300 recordings", n, cause)
@@ -175,10 +175,10 @@ func TestWhatHidesABigFile(t *testing.T) {
 		_ = tree.Seed("z.zip", []byte("x"))
 		_ = tree.Seed("tool", []byte("\x7fELF"))
 		names = append(names, "z.zip", "tool")
-		if h, many := Big(x, names, "HEAD", quick); !strings.Contains(h.Cause, "z.zip") || !strings.Contains(many.Cause, "3 files more than the guard looks at") {
+		if h, many := Big(x, names, []string{"HEAD"}, quick); !strings.Contains(h.Cause, "z.zip") || !strings.Contains(many.Cause, "3 files more than the guard looks at") {
 			t.Errorf("the guard: %+v %+v", h, many)
 		}
-		if h, _ := Big(x, names, "HEAD", push); !strings.Contains(h.Cause, "z.zip") || !strings.Contains(h.Cause, "tool") {
+		if h, _ := Big(x, names, []string{"HEAD"}, push); !strings.Contains(h.Cause, "z.zip") || !strings.Contains(h.Cause, "tool") {
 			t.Errorf("the push: %+v", h)
 		}
 	})
@@ -186,8 +186,8 @@ func TestWhatHidesABigFile(t *testing.T) {
 		tree, _, x := world()
 		_ = tree.Seed("my box.png", []byte(big))
 		_ = tree.Seed("b.png", []byte(big))
-		h, _ := Big(x, []string{"my box.png", "b.png"}, "HEAD", quick)
-		if !strings.Contains(h.Remedy, "se cfg set process.large-files 'old one.png,my box.png,b.png' --project") || !strings.Contains(h.Remedy, "git rm --cached 'my box.png'") {
+		h, _ := Big(x, []string{"my box.png", "b.png"}, []string{"HEAD"}, quick)
+		if !strings.Contains(h.Remedy, "/se:cfg set process.large-files 'old one.png,my box.png,b.png' --project") || !strings.Contains(h.Remedy, "git rm --cached 'my box.png'") {
 			t.Errorf("%s", h.Remedy)
 		}
 	})
@@ -200,17 +200,17 @@ func TestWhatHidesABigFile(t *testing.T) {
 		}
 		tree.Delete("held.txt")
 		_ = tree.Seed("moved.txt", []byte(big))
-		if h, _ := Big(x, []string{"held.txt", "moved.txt"}, "HEAD", quick); h.Cause != "" {
+		if h, _ := Big(x, []string{"held.txt", "moved.txt"}, []string{"HEAD"}, quick); h.Cause != "" {
 			t.Errorf("a file under another name: %+v", h)
 		}
 		_ = tree.Seed("small.txt", []byte(big))
-		if h, _ := Big(x, []string{"small.txt"}, "HEAD", quick); !strings.Contains(h.Cause, "small.txt (3 KB)") {
+		if h, _ := Big(x, []string{"small.txt"}, []string{"HEAD"}, quick); !strings.Contains(h.Cause, "small.txt (3 KB)") {
 			t.Errorf("a file that grew: %+v", h)
 		}
 		_ = tree.Seed(".gitattributes", []byte("*.psd filter=lfs diff=lfs -text\n"))
 		_ = tree.Seed("a/b.psd", []byte(big))
 		tree.Link("/w/l", "/w/moved.txt")
-		if h, _ := Big(x, []string{"a/b.psd", "l"}, "HEAD", quick); h.Cause != "" {
+		if h, _ := Big(x, []string{"a/b.psd", "l"}, []string{"HEAD"}, quick); h.Cause != "" {
 			t.Errorf("a file of Git LFS, and a link: %+v", h)
 		}
 	})
@@ -221,7 +221,7 @@ func TestWhatHidesABigFile(t *testing.T) {
 			t.Fatal(err)
 		}
 		_ = tree.Seed("theirs.txt", []byte(big))
-		if h, _ := Big(x, []string{"theirs.txt"}, "HEAD", quick); h.Cause == "" {
+		if h, _ := Big(x, []string{"theirs.txt"}, []string{"HEAD"}, quick); h.Cause == "" {
 			t.Fatal("no merge under way, and the file passes")
 		}
 		if err := g.CheckoutNew("MERGE_HEAD"); err != nil { // Git's name for the side that comes in, here a branch
@@ -234,7 +234,7 @@ func TestWhatHidesABigFile(t *testing.T) {
 			t.Fatal(err)
 		}
 		_ = tree.Seed("theirs.txt", []byte(big))
-		if h, _ := Big(x, []string{"theirs.txt"}, "HEAD", quick); h.Cause != "" {
+		if h, _ := Big(x, []string{"theirs.txt"}, []string{"HEAD", "MERGE_HEAD"}, quick); h.Cause != "" {
 			t.Errorf("%+v", h)
 		}
 	})

@@ -24,7 +24,7 @@ facets:
       pass: Test per facet
   - letter: c
     name: Pages
-    text: 'HTML pages on one base page template. They have one style everywhere, each template rendered as a view and a form, usable offline, saved with its data. The pages: cockpit, work item page, template form, retro report, benchmark ask, documentation. The cockpit holds the plan and its bless, backlogging, the progress map and the queue. The cockpit also holds the process view with the gates and their bless, the trace, the settings (F11). Each page''s usage is in the stories (6.1).'
+    text: 'HTML pages on one base page template. They have one style everywhere, each template rendered as a view and a form, usable offline, saved with its data. The pages: cockpit, work item page, template form, retro report, documentation. The cockpit holds the plan and its bless, backlogging, the progress map and the queue. The cockpit also holds the process view with the gates and their bless, the trace, the settings (F11). Each page''s usage is in the stories (6.1).'
     traces: [UC4, Without an agent, every]
     verification:
       methods: [test, demonstration]
@@ -55,6 +55,6 @@ facets:
       methods: [test, demonstration]
       pass: 'Test with the speech API faked: the dictated text lands in the field, and a browser without it shows the hint; demonstration on a phone'
 why: One way to talk, one look for every page
-traces: [UC1, UC2, UC3, UC4, UC5, UC6, UC7, UC8, UC9, UC11, UC12, UC13, UC14, UC15, UC16, UC17, every]
+traces: [UC1, UC2, UC3, UC4, UC5, UC6, UC7, UC8, UC9, UC11, UC12, UC14, UC15, UC16, UC17, every]
 adds: The four channels, commands that declare their places, the page set on one base template, one filter language, every act reachable without a shell
 ---

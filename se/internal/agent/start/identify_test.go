@@ -249,6 +249,10 @@ func TestTheAgentLeadsWithThePoint(t *testing.T) {
 		"Do not ask what a file or a record answers, or what you can decide",
 		"ask for an example of it: a sample, a sketch or a thing they like",
 		"A question stands at the very end",
+		"gets its meaning in half a sentence, or goes",
+		"Give a link once, and again only when they ask for it",
+		"When you need nothing, stop: no word about it",
+		"with `--project --why \"<why>\"` after it for the whole project",
 	} {
 		if n := strings.Count(text, want); n != 1 {
 			t.Errorf("the agent file says %q %d times; want once", want, n)

@@ -62,7 +62,7 @@ func raise(x sio.IO, p, work, base, word string) (string, *cli.Answer) {
 	again := "se push --bump " + word
 	if p == "" {
 		return stop(cli.Refuse(errid.LandVersionNone, "no setting names the file with the version of the project",
-			"se cfg set "+VersionKey+" <file> --project --why <reason>; or leave --bump out"))
+			"the person sends /se:cfg set "+VersionKey+" <file> --project --why <reason> in the chat; or leave --bump out"))
 	}
 	from, err := versionStart(x.VCS, work, base, p)
 	if err != nil {

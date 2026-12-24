@@ -238,7 +238,7 @@ errors:
   - id: prc-010
     name: process.person-only
     description: Only a person may do this, never an agent.
-    remedy: press the button on the page, or run the command yourself in a terminal
+    remedy: "do what the line says: press the button on the page, or send the line in the chat; what has neither runs in a terminal of your own"
     level: error
     fixed: only the person decides this
   - id: prc-011
@@ -290,7 +290,7 @@ help:
     see: [push]
   - topic: leave SE
     kind: topic
-    text: "A project is an SE project while se.yaml stands at its top. To take the project out of SE, delete se.yaml yourself in a terminal and commit that: an agent may not. The documents and the code stay. Your open notes are out of reach then, so read them first with se note list."
+    text: "A project is an SE project while se.yaml stands at its top. To take the project out of SE, delete se.yaml yourself, on its page on GitHub or in a terminal, and commit that: an agent may not. The documents and the code stay. Your open notes are out of reach then, so read them first with se note list."
     see: [mode]
   - topic: worker
     kind: term

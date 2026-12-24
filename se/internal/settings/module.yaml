@@ -137,7 +137,7 @@ sentinel:
       - {pattern: se cfg set, cause: "only the person changes settings: type /se:cfg set {args}", remedy: "/se:cfg set {args}"}
       - {pattern: se cfg reset, cause: "only the person changes settings: type /se:cfg reset {args}", remedy: "/se:cfg reset {args}"}
     expectation: the person changes settings
-    remedy: tell the person to type /se:cfg set <key> <value>
+    remedy: "give the person the line to send in the chat: /se:cfg set <key> <value>, with --project --why \"<why>\" for the whole project"
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
 gone: [9, 45, 46]
@@ -173,7 +173,7 @@ errors:
   - id: cfg-006
     name: settings.person-only
     description: Only the person changes settings, never the agent.
-    remedy: "type se cfg set yourself, in the shell for the project or as /se:cfg set in the chat"
+    remedy: "send /se:cfg set <key> <value> in the chat; for the whole project, add --project --why \"<why>\""
     level: error
     fixed: only the person decides this
   - id: cfg-007
@@ -436,7 +436,7 @@ help:
     text: "se-flow shows the issues of a project and lets agents work them. Take its one file, flow.html, into a folder outside the project. Run node flow.html setup in the project: it lists each step, and setup --write puts the tool, its workflows and its agents there. An SE project can take it as a tool file too: se help tool file says how."
   - topic: reset setting
     kind: topic
-    text: "Type /se:cfg reset <key> in the session: the setting of the chat goes, and the one of the project or the default counts again. For the project, type se cfg reset <key> --project --why \"<why>\" in a terminal."
+    text: "Type /se:cfg reset <key> in the session: the setting of the chat goes, and the one of the project or the default counts again. For the project, add --project --why \"<why>\" to the line."
     see: [cfg reset, cfg get, cfg set]
   - topic: switch guard
     kind: topic
@@ -444,17 +444,17 @@ help:
     see: [cfg set, cfg get]
   - topic: finding level
     kind: topic
-    text: "Type /se:cfg set rule.<id>.level off, info, warning or error in the session, such as rule.chk-030.level. It holds for this chat, and a push of this chat takes it. A release counts only the settings of the project: add --project and --why for that, in a terminal."
+    text: "Type /se:cfg set rule.<id>.level off, info, warning or error in the session, such as rule.chk-030.level. It holds for this chat, and a push of this chat takes it. A release counts only the settings of the project: add --project --why \"<why>\" to the line for that."
     see: [cfg set]
   - topic: add component
     kind: topic
     text: "SE has no catalogue of components. To add a tool of your own, make a tool file: one HTML file, such as se-flow, with an entry under components in se.yaml. se help tool file says how, with a whole example. You write an entry in se.yaml yourself, in an editor: SE lets no agent change that file, but an agent can give you the line. A component in a folder is for a program that lives in the hub: it runs beside SE for this one project. It adds no command to se and no tool to the agent. The folder is on this machine, and Git holds it. The hub of SE starts it only when its module.yaml names a request that it answers, such as ports: {ask: {port: answer request answer, name: mine/ask}}, under template: manifest/1 and element: mine; the program then speaks the protocol of the hub, NATS. The folder se/internal/module/testdata/endpoints in the repository of SE is a small one.
       The folder has component.yaml with the line name: <name>, a copy of the file RUNME.cmd of SE, and a se.yaml with the section runme:. need: names the programs it needs, prepare: builds it, and run: starts it, as in run: $here/tool serve. The values take no quotes, and the head of RUNME.cmd says more.
-      Name it in se.yaml of your project, components: {<name>: {version: \"^1.0\"}}, then run se/RUNME.cmd setup install --editable <folder>, and after each change there se/RUNME.cmd setup install. se/RUNME.cmd setup list names what the project uses, and whether each runs. To take one away, take its line out of se.yaml, then se/RUNME.cmd setup remove <name>. se cfg set component.<name> off --project --why \"<why>\", and then setup install, switches it off. A tool file has no switch: take its entry out of se.yaml."
+      Name it in se.yaml of your project, components: {<name>: {version: \"^1.0\"}}, then run se/RUNME.cmd setup install --editable <folder>, and after each change there se/RUNME.cmd setup install. se/RUNME.cmd setup list names what the project uses, and whether each runs. To take one away, take its line out of se.yaml, then se/RUNME.cmd setup remove <name>. /se:cfg set component.<name> off --project --why \"<why>\" in the chat, and then setup install, switches it off. A tool file has no switch: take its entry out of se.yaml."
     see: [cfg set]
   - topic: change setting
     kind: topic
-    text: "Type /se:cfg set <key> <value> in the session: it holds for this chat only. For the project, type se cfg set <key> <value> --project --why \"<why>\" in a terminal. /se:cfg get <key> shows what is set and where it comes from, and /se:cfg reset <key> takes it back. The level of a finding is the setting rule.<ID>.level."
+    text: "Type /se:cfg set <key> <value> in the session: it holds for this chat only. For the whole project, add --project --why \"<why>\" to the line. /se:cfg get <key> shows what is set and where it comes from, and /se:cfg reset <key> takes it back. The level of a finding is the setting rule.<ID>.level."
     see: [cfg set, cfg get, cfg reset]
   - topic: source
     kind: term

@@ -259,7 +259,7 @@ func Content(m Model) frame.Page {
 		if m.Flow {
 			b.WriteString("Bless it in [the cockpit](" + api.Cockpit + ").\n\n")
 		} else {
-			b.WriteString("Type in your terminal: `se " + s.ID + "`\n\n")
+			b.WriteString("Tell the agent to go on, or type in your terminal: `se " + s.ID + "`\n\n")
 		}
 	}
 	if len(order) == 1 {

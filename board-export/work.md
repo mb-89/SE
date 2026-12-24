@@ -449,9 +449,9 @@ Steps after the flow direction (`ch8/flow-direction.md`), the implementation and
 - 7.1 Design input: the design front writes the next package's design input and its tests, as late as possible. A review blesses it on the work item page.
 - 7.2 Build: the build front makes the package's tests green and writes its output.
 - 7.3 Output and merge: the person blesses the output, and SE merges it into main. Findings move forward into later packages.
-- 7.4 When stuck (optional): a question for the person, a change request or a parked item. The work goes on with the next ready package.
+- 7.4 When stuck (optional): a question for the person, a late idea or a parked item. The work goes on with the next ready package.
 - 7.5 Gate preparation, then Gate 7.
-- Not here: new interfaces or integration tests (a change request goes back to chapter 6); the proof that SE meets its requirements (chapter 8).
+- Not here: new interfaces or integration tests (a late idea goes back to chapter 6); the proof that SE meets its requirements (chapter 8).
 
 **Goals** (draft)
 - Every test of chapter 6 passes, and no test or contract changed to make it pass.
@@ -474,14 +474,14 @@ Kickoff
 **Passes when** (draft)
 - every step above has its inputs and its outputs
 - every package of the plan is merged into main, or backlogged with its reason
-- each spike held or failed; a failed one is a change request
+- each spike held or failed; a failed one is a late idea (story 3.2)
 - every green point is green: its integration test passes on main (tool)
 - every test passes on main (tool)
 - no block-list use outside its module; no code region that traces to nothing (tools, F38, F31)
 - no open error or critical finding (tool); every note has a disposition (F61.g)
 - every parked item and question is answered by the person, or carried to chapter 8 as a named gap
 - the prose review read all prose outputs together; each break is a finding at its rule's severity (F32)
-- no test or contract changed during the work except through a change request (tool: diff against the gate 6 tag)
+- no test or contract changed during the work except through a late idea that was fed forward (tool: diff against the gate 6 tag)
 
 Gate 7: not yet reviewed
 
@@ -719,8 +719,8 @@ Impact, how bad that would be: 1 negligible, 2 hours of rework, 3 days, 4 weeks 
 |---|---|
 | Suppliers | - 6.5: the sentences that span packages<br>- 6.1: the usage and the example format |
 | Inputs | - Each verification sentence that unordered packages serve and no story acceptance test covers<br>- The example format and its runner |
-| Process | 1. Write (agent): one integration test per such sentence, in the example format.<br>2. Judge only where no mechanical test can check: a fixture, a rubric, a pass rule, and why no mechanical test can substitute.<br>3. Read (a reader who did not write the tests): each test against its words; a gap is a change request. |
-| Outputs | - The integration tests, each naming the words it serves and the packages it needs<br>- The change requests from the read |
+| Process | 1. Write (agent): one integration test per such sentence, in the example format.<br>2. Judge only where no mechanical test can check: a fixture, a rubric, a pass rule, and why no mechanical test can substitute.<br>3. Read (a reader who did not write the tests): each test against its words. A gap is a late idea: a note, and an issue when it waits (story 3.2). |
+| Outputs | - The integration tests, each naming the words it serves and the packages it needs<br>- The gaps from the read, as notes or issues |
 | Customers | - 6.7 Work plan: the green points<br>- 6.8 Red for the right reason<br>- Chapter 8 Verification and validation |
 | Enablers | - NASA verification matrix; ISO/IEC/IEEE 29119-3<br>- Integration strategies (Pezzè and Young) |
 | Why the step pays | A test that no package owns is written by no one. Only the rest is written here, so nothing is tested twice. |
@@ -785,9 +785,9 @@ Impact, how bad that would be: 1 negligible, 2 hours of rework, 3 days, 4 weeks 
 |---|---|
 | Suppliers | - 7.2 and 7.3: a package that cannot pass |
 | Inputs | - The package, its failure and what the worker tried |
-| Process | 1. Name it (agent): a test that looks wrong; a contract that lacks something. It can also be a design input that does not say; a part of the outside world that does not answer as assumed.<br>2. Route it (agent): a choice for the person -> a question, with the options and a recommendation. Also: a gap in an earlier chapter -> a change request (story 3.2). Also: a test defect -> a finding on the package, with the evidence.<br>3. Park it (tool): the package and what waits on it are parked; the work goes on with the next ready package.<br>4. Stop (tool): the run stops when no ready package is left, at a cap (time, cost, tries), or when main cannot be made green. It never stops to wait for an answer. |
-| Outputs | - Questions for the person<br>- Change requests<br>- Parked packages |
-| Customers | - The person<br>- Chapters 3 to 6: change requests<br>- 7.2: unparked packages |
-| Enablers | - Write a note and go on (practitioner reports on unattended runs)<br>- Change requests and feed forward (story 3.2, F37) |
+| Process | 1. Name it (agent): a test that looks wrong; a contract that lacks something. It can also be a design input that does not say; a part of the outside world that does not answer as assumed.<br>2. Route it (agent): a choice for the person -> a question, with the options and a recommendation. Also: a gap in an earlier chapter -> a late idea: a note, and an issue when it waits (story 3.2). Also: a test defect -> a finding on the package, with the evidence.<br>3. Park it (tool): the package and what waits on it are parked; the work goes on with the next ready package.<br>4. Stop (tool): the run stops when no ready package is left, at a cap (time, cost, tries), or when main cannot be made green. It never stops to wait for an answer. |
+| Outputs | - Questions for the person<br>- Gaps in earlier chapters, as notes or issues<br>- Parked packages |
+| Customers | - The person<br>- Chapters 3 to 6: the gaps<br>- 7.2: unparked packages |
+| Enablers | - Write a note and go on (practitioner reports on unattended runs)<br>- Late ideas and feed forward (story 3.2, F37) |
 | Why the step pays | An agent alone at night either waits, guesses or works around a test. A note keeps the work moving and the choices with the person. |
 | Skip | When nothing is stuck. |

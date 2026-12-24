@@ -20,8 +20,7 @@ Each of these must say one day that something was not checked.
 | `process/part/part.go Judge: resolve.OfProject` | the rules of the project hold | A module of the project that does not load brings no rule, and the guard does not say it. |
 | `process/part/sentinel.go Foreign: guard.New` | the call was checked | SE's own rules do not load, so nothing is checked outside a project. A test loads them at each change. |
 | `process/part/sentinel.go Sentinel: Get` | release is the release branch | A project with another name for it has no guard on that branch while its settings do not read. |
-| `process/part/sentinel.go Sentinel: checks.Handovers` | the commit takes no handover and no retro | A commit passes while Git is slow. se push looks for a handover again, and not for a retro. |
-| `process/part/sentinel.go Sentinel: checks.Retros` | the commit takes no handover and no retro | A commit passes while Git is slow. se push looks for a handover again, and not for a retro. |
+| `checks/handover.go LineTakes: private` | HEAD holds none of the files | It is the strict side: each file counts as new. |
 | `process/part/steps.go Steps: h.Port` | the steps are those of now | Readers show the steps as unknown, and no line says why. |
 | `process/part/steps.go Steps: p.Watch` | the steps are those of now | Readers show the steps as unknown, and no line says why. |
 | `process/part/steps.go Steps: p.Write` | the steps are those of now | Readers show the steps as unknown, and no line says why. |
@@ -51,7 +50,8 @@ Each of these must say one day that something was not checked.
 | Place | What a person would believe | Why it stands |
 | --- | --- | --- |
 | `checks/big.go AllowedIn: ls.Get` | the default size counts | The default is the usual one, and se push stops at settings that do not read. |
-| `checks/big.go Stops: Get` | the rule stops the push | It is the strict side. |
+| `checks/big.go holds: h.x.VCS.Object` | HEAD does not hold it so large | It is the strict side: the file counts as new. |
+| `checks/big.go AtPush: Get` | the rule stops the push | It is the strict side. |
 | `checks/big.go filtered: x.Files.Read` | Git keeps the content itself | It is the strict side: a large file is refused. |
 | `checks/big.go holds: h.x.Files.Read` | Git does not hold the text yet | It is the strict side: a large file is refused. |
 | `checks/big.go holds: h.x.VCS.Show` | Git does not hold the text yet | It is the strict side: a large file is refused. |

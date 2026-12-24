@@ -1,0 +1,108 @@
+# What each repository owes. debt.py writes this file; its head says how it counts.
+SE:
+  commit: a515e3637
+  code: 123683
+  tests: 123475
+  number_of_tests: 3049
+  size_mb: 14.8
+  clone_mb: 72.8
+  reach_pct: 38.8
+  not_pure: counted by gopure, see judge.py
+  unfinished:
+    all: 215
+    functions_that_no_program_reaches: 74
+    names_that_nobody_answers: 10
+    commands_not_on_the_hub: 20
+    known_faults_of_contracts: 2
+    requirements_without_a_test: 7
+    cases_that_run_nothing: 102
+    of_cases: 420
+    planned:
+      all: 68
+      functions: 33
+      names: 5
+      commands: 20
+      cases: 10
+    later:
+      all: 45
+      functions: 27
+      cases: 18
+    maybe:
+      all: 5
+      functions: 5
+    owed:
+      all: 97
+      functions: 9
+      names: 5
+      cases: 74
+      faults: 2
+      requirements: 7
+  places:
+    size:
+    - '.flow: 1.5 MB'
+    - 'ch4/i2/box: 1.3 MB'
+    - 'se/internal/checks: 0.6 MB'
+    - 'se/internal/hub: 0.5 MB'
+    - 'se/internal/testsel: 0.5 MB'
+    reach:
+    - 'se/internal/io: 12 commits, 93 %'
+    - 'se/internal/checks: 23 commits, 24 %'
+    - 'se/internal/io/files: 9 commits, 61 %'
+    - 'se/internal/cli: 9 commits, 53 %'
+    - 'se/internal/settings: 11 commits, 43 %'
+    - 'se/internal/learn: 14 commits, 29 %'
+    - 'se/internal/hub: 9 commits, 39 %'
+    - 'se/internal/io/vcs: 10 commits, 34 %'
+    not_pure: []
+    unfinished:
+    - 'internal/io/forge: 27'
+    - 'internal/hub: 9'
+    - 'internal/vc: 8'
+    - 'internal/sedoc: 4'
+    - 'internal/agent: 3'
+    - 'internal/learn/notes: 3'
+    - 'internal/msg: 3'
+    - 'internal/resolve: 3'
+    - 'AB2.1 #2547: its card is closed, session/start'
+    - 'AB3.2 #2551: its card is closed, person/ask'
+    - 'PG6 #2566: its card is closed, plan/bless'
+    - 'WQ5.4 #2595: its card is closed, work/send-back'
+se-flow:
+  commit: 39d312d56
+  code: 22749
+  tests: 21309
+  number_of_tests: 1172
+  size_mb: 3.9
+  clone_mb: 5.1
+  reach_pct: 37.0
+  not_pure:
+    functions: 4617
+    not_pure: 385
+  unfinished:
+    all: 0
+  places:
+    size:
+    - 'test: 1.0 MB'
+    - 'test/fixtures: 0.7 MB'
+    - 'test/page: 0.5 MB'
+    - 'src/page: 0.4 MB'
+    - 'src: 0.3 MB'
+    reach:
+    - 'src/acts.js: 32 commits, 45 %'
+    - 'src/merge.js: 19 commits, 63 %'
+    - 'src/template/checks.js: 14 commits, 69 %'
+    - 'src/page/cockpit.js: 55 commits, 16 %'
+    - 'src/settings.js: 20 commits, 41 %'
+    - 'src/template/index.js: 9 commits, 64 %'
+    - 'src/engine.js: 10 commits, 55 %'
+    - 'src/pull.js: 10 commits, 55 %'
+    not_pure:
+    - 'src/page/cockpit.js: 64'
+    - 'src/node/runner/run.js: 15'
+    - 'src/node/project.js: 11'
+    - 'src/page/docs.js: 11'
+    - 'src/commands/run.js: 10'
+    - 'src/node/runner/batch.js: 10'
+    - 'contract/run.js: 9'
+    - 'src/node/cache.js: 9'
+    unfinished: []

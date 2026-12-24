@@ -84,7 +84,8 @@ type Place struct {
 	Release func() string
 	// Adds gives the private files that the commit of the shell line rd adds: a handover (HND1), a retro (F57.h).
 	Adds func(rd line.Reading) []line.Entry
-	// Home gives the cause and the remedy when the commit of the shell line rd takes a file which SE derived (PS2.4), or "".
+	// Home gives the cause and the remedy when the commit of the shell line rd takes a file which SE derived (PS2.4), or "". Both are
+	// nil where the hook of a commit looks at its files.
 	Home func(rd line.Reading) (cause, remedy string)
 	// Document says whether the file p of the SE project at top ("": the project of the call) is a document of SE that se doc
 	// patch can change; nil: none is.
@@ -298,6 +299,11 @@ func (e *Element) answer(a *msg.Action, found []*msg.Verdict, at Place) []msg.Me
 		return []msg.Message{&msg.Verdict{Allow: true, Reason: "no sentinel rule matches the action"}}
 	}
 	sw, unknown := e.switches(a.Session)
+	return e.answerBy(a, found, at, sw, unknown)
+}
+
+// answerBy is answer with the settings sw of the rules; unknown says why there are none.
+func (e *Element) answerBy(a *msg.Action, found []*msg.Verdict, at Place, sw map[string]*msg.Settings, unknown error) []msg.Message {
 	var blocks, warns, offs []*msg.Verdict
 	for _, v := range found {
 		if unknown != nil { // the rule's own level holds, and the verdict says that a setting would not
@@ -541,5 +547,5 @@ func (e *Element) log(kind, rule, mark string, a *msg.Action) {
 
 // override is the command that switches the sentinel rule name off (DEC-U6).
 func override(name string) string {
-	return `se cfg set guard.` + name + ` off --why "<why>"`
+	return `/se:cfg set guard.` + name + ` off --why "<why>"`
 }

@@ -989,7 +989,7 @@ func TestTheFlowToolIsNoBigFile(t *testing.T) {
 		}
 	}
 	_ = tree.Seed("box.png", []byte(strings.Repeat("a", 1<<20+1)))
-	if a := call(t, x, "git add -A && git commit -m x"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Remedy, `se cfg set process.large-files box.png --project --why "<why>"`) {
+	if a := call(t, x, "git add -A && git commit -m x"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Remedy, `/se:cfg set process.large-files box.png --project --why "<why>"`) {
 		t.Errorf("a large picture: %+v", a)
 	}
 	_ = tree.Seed("se.yaml", []byte("components:\n  se:\n    config:\n      process:\n        process.large-files: {value: box.png, why: a test}\n"))
@@ -1011,6 +1011,7 @@ func TestABigFileInEachForm(t *testing.T) {
 	tree := x.Files.(*files.Fake)
 	g := vcs.NewFake(tree)
 	_ = g.Init("main")
+	g.SetConfig("hook.commit-msg", "#!/bin/sh\nnpx commitlint\n") // no hook of SE looks
 	x.VCS = g
 	_ = tree.Seed("a.zip", []byte("PK"))
 	if a := call(t, x, "git add -A && git commit -m x"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "git.big-files") {

@@ -5,6 +5,7 @@
 package io
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	stdio "io"
@@ -251,6 +252,10 @@ type VersionControl interface {
 	// with a message comes first, as a commit of its own. More than most bytes of text give ErrTooMuch; most 0: no limit.
 	// Where wanted holds for none of the addresses, no commit is read; nil: they are read for each address.
 	Outgoing(remote, ref string, most int, wanted func(address string) bool) (addresses []string, sent []Sent, err error)
+
+	// Object gives the size of the file that name names, and its first most bytes at most, 0: none: name is the id of its blob, or
+	// "<commit>:<path>". A name that is not there gives ErrNotFound. It reads a file over 16 MB for its size alone.
+	Object(name string, most int) (size int64, start []byte, err error)
 
 	// Branch.
 
@@ -506,6 +511,12 @@ type Running struct {
 // Marks are the variables that Claude Code sets in what a tool call or a hook starts, and nowhere else. CLAUDECODE is none of them: an
 // extension of an editor sets it in the terminal of the person too (code.claude.com/docs/en/env-vars).
 func Marks() []string { return []string{"CLAUDE_CODE_SESSION_ID", "CLAUDE_CODE_CHILD_SESSION"} }
+
+// SameText says whether a and b are one text. Git gives a file other ends of lines than its commit has, where core.autocrlf says so.
+func SameText(a, b []byte) bool {
+	lf := func(t []byte) []byte { return bytes.ReplaceAll(t, []byte("\r\n"), []byte("\n")) }
+	return bytes.Equal(lf(a), lf(b))
+}
 
 // Said gives who a record names, "agent" or "person". It names the person only for a call that no session started.
 func (c Caller) Said() string {

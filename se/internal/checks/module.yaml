@@ -115,7 +115,7 @@ sentinel:
   - name: no-example
     help: Work reaches the default branch only while each requirement has an example, so that each requirement can be tested.
     expectation: each requirement has an example before a push
-    remedy: add the example, or switch the rule off with se cfg set guard.no-example off --project --why
+    remedy: add the example, or switch the rule off with /se:cfg set guard.no-example off --project --why "<why>"
   - name: tests.direct
     help: A test run by hand runs every test; se test runs only the tests that the change touches (F29.a). The rule holds where se test can run the language in the project now, and always where the project itself sets guard.tests.direct to block.
     match:
@@ -617,7 +617,7 @@ errors:
   - id: chk-079
     name: testsel.stopped
     description: The tests could not run, so nobody knows whether they pass.
-    remedy: make them run as the line says, or name your own test command with se cfg set tests.command
+    remedy: make them run as the line says, or name your own test command with /se:cfg set tests.command "<command>" --project --why "<why>"
     level: error
     fixed: the command stopped here, and nothing after it ran
   - id: chk-080
