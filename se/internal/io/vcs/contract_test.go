@@ -496,7 +496,7 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		if tags, err := r.g.Tags(); err != nil || len(tags) != 0 {
 			t.Fatalf("%v %v", tags, err)
 		}
-		if err := r.g.Tag("v0.1.0", "release 0.1.0\n\nrule.chk-029.on = false\n"); err != nil {
+		if err := r.g.Tag("v0.1.0", "HEAD", "release 0.1.0\n\nrule.chk-029.on = false\n"); err != nil {
 			t.Fatal(err)
 		}
 		l, _ := r.g.Log("HEAD")
@@ -507,8 +507,18 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		if at, err := r.g.Log("v0.1.0"); err != nil || at[0].ID != l[0].ID {
 			t.Fatalf("log of the tag: %v %v", at, err)
 		}
-		if err := r.g.Tag("v0.1.0", "again"); err == nil {
+		if err := r.g.Tag("v0.1.0", "HEAD", "again"); err == nil {
 			t.Fatal("a second tag of the same name")
+		}
+		r.write("later.md", "later\n")
+		if _, err := r.g.Commit("later", nil, []string{"later.md"}); err != nil {
+			t.Fatal(err)
+		}
+		if err := r.g.Tag("v0.2.0", l[0].ID, "of the commit before"); err != nil {
+			t.Fatal(err)
+		}
+		if at, err := r.g.Log("v0.2.0"); err != nil || at[0].ID != l[0].ID {
+			t.Fatalf("the tag names %v, %v; want the commit that it was given", at, err)
 		}
 	})
 	t.Run("default branch and its remote", func(t *testing.T) {
@@ -754,7 +764,7 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		if err := r.g.Checkout("main"); err != nil {
 			t.Fatal(err)
 		}
-		if err := r.g.Tag("v1", "release 1"); err != nil {
+		if err := r.g.Tag("v1", "HEAD", "release 1"); err != nil {
 			t.Fatal(err)
 		}
 		r.remote("origin")
@@ -1304,7 +1314,7 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := r.g.Tag(v, "release "+v); err != nil {
+			if err := r.g.Tag(v, "HEAD", "release "+v); err != nil {
 				t.Fatal(err)
 			}
 			if err := r.g.Push("origin", v); err != nil {

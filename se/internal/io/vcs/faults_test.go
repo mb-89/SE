@@ -96,7 +96,11 @@ func TestAFailingGitIsAnError(t *testing.T) {
 		},
 		"Push": func(r *Real) (any, error) { return nil, r.Push("origin", "main") },
 		"Tags": func(r *Real) (any, error) { ts, err := r.Tags(); return len(ts), err },
-		"Tag":  func(r *Real) (any, error) { err := r.Tag("v2", "two"); ts, _ := clean(r).Tags(); return len(ts), err },
+		"Tag": func(r *Real) (any, error) {
+			err := r.Tag("v2", "HEAD", "two")
+			ts, _ := clean(r).Tags()
+			return len(ts), err
+		},
 	} {
 		t.Run(n, func(t *testing.T) {
 			onClean := strings.HasPrefix(n, "Merge") || n == "Checkout" // these are for a clean tree

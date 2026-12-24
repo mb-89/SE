@@ -53,7 +53,7 @@ func TestFakeTakesCallsAtTheSameTime(t *testing.T) {
 			must(err)
 			must(f.BranchDelete(b))
 		},
-		"tag":  func(i int) { must(f.Tag(fmt.Sprint("t", i), "")) },
+		"tag":  func(i int) { must(f.Tag(fmt.Sprint("t", i), "HEAD", "")) },
 		"push": func(int) { must(f.Push("origin", "main")) },
 		"lease": func(int) {
 			_, err := other.RemoteTags(url)

@@ -17,9 +17,9 @@ type messages struct {
 	tags []string
 }
 
-func (m *messages) Tag(name, message string) error {
+func (m *messages) Tag(name, at, message string) error {
 	m.tags = append(m.tags, message)
-	return m.Fake.Tag(name, message)
+	return m.Fake.Tag(name, at, message)
 }
 
 // noted commits with a line of the release notes.
@@ -134,7 +134,7 @@ func TestGitReadsTheNotes(t *testing.T) {
 	}
 	git("config", "user.name", "SE Test")
 	git("config", "user.email", "se@example.com")
-	if err := g.Tag("v0.1.0", "release 0.1.0\n\n"+want+"high risks: none\n"); err != nil {
+	if err := g.Tag("v0.1.0", "HEAD", "release 0.1.0\n\n"+want+"high risks: none\n"); err != nil {
 		t.Fatal(err)
 	}
 	if got := git("tag", "-l", "--format=%(contents)", "v0.1.0"); !strings.HasPrefix(got, "release 0.1.0\n\n"+want+"high risks: none\n") {

@@ -163,6 +163,9 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	if err != nil {
 		return stopped(err, "run the release suite")
 	}
+	if no := moved(x, tip); no != nil {
+		return *no
+	}
 	settings, found := state.OffDefault(x, schema)
 	o, err := checks.Open(x)
 	if err != nil {
@@ -213,6 +216,9 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		a.Result = "no push, no tag"
 		return a
 	}
+	if no := moved(x, tip); no != nil { // the question can wait for hours
+		return *no
+	}
 	name := "v" + version
 	p := releases + version + ".yaml"
 	id, rec := tip, record(version, branch, items)
@@ -223,6 +229,9 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		}
 		if id, err = x.VCS.Commit(way.Making, nil, []string{p}); err != nil {
 			return cli.Fail(errid.VcGit, "cannot commit "+p+" ("+vcs.Line(err)+")", "se release again")
+		}
+		if made, err := x.VCS.Log(tip + ".." + id); err != nil || len(made) != 1 { // a commit came in just now
+			return *onTop(cmp.Or(err, errors.New("the record of the release stands on another commit")))
 		}
 	}
 	if remote != "" { // the branch here follows the remote's: a refused push moves nothing
@@ -235,16 +244,49 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	if err := x.VCS.FastForward(branch, id); err != nil {
 		return stuck(branch, err, "se release")
 	}
-	if err := x.VCS.Tag(name, "release "+version+"\n\n"+notes(since)+strings.Join(items, "\n")+"\n"); err != nil {
+	if err := x.VCS.Tag(name, id, "release "+version+"\n\n"+notes(since)+strings.Join(items, "\n")+"\n"); err != nil {
 		return cli.Fail(errid.VcGit, "cannot tag "+name+" ("+vcs.Line(err)+")", "se release again")
 	}
 	a.Result = fmt.Sprintf("pushed %s %.6s; tagged %s on %s", branch, id, name, branch)
 	if remote == "" {
 		a.Result = fmt.Sprintf("tagged %s on %s; not pushed: no remote", name, branch)
 	} else if err := x.VCS.Push(remote, name); err != nil {
-		a = a.Warn("tagged "+name+"; tag not pushed: "+vcs.Line(err), "a person runs git push "+remote+" "+name)
+		return cli.Refuse(errid.LandRemoteRefused, "the release is not out: "+branch+" is pushed, and its tag "+name+" is only here: "+vcs.Line(err),
+			"a person runs git push "+remote+" "+name)
 	}
 	return a
+}
+
+// moved refuses to go on when the tree is not the commit tip that the checks saw: somebody committed or changed a file while the release ran.
+func moved(x sio.IO, tip string) *cli.Answer {
+	at, err := x.VCS.Tip("HEAD")
+	if err == nil && at != tip {
+		return onTop(nil)
+	}
+	var dirty []string
+	if err == nil {
+		_, dirty, err = local(x.VCS)
+	}
+	if err != nil {
+		a := cli.Fail(errid.VcGit, "cannot see whether the tree is as the checks saw it ("+vcs.Line(err)+")", "se release again")
+		return &a
+	}
+	if len(dirty) > 0 {
+		a := cli.Refuse(errid.LandUncommitted, testsel.Brief(dirty)+" changed while the release ran, so nobody knows whether what was checked is green",
+			"commit the change and se push, or take it back, then se release")
+		return &a
+	}
+	return nil
+}
+
+// onTop refuses a release while which HEAD moved: a commit came that no check saw. inTree says where such a commit stands.
+func onTop(why error) *cli.Answer {
+	cause := "HEAD moved while the release ran, and no check saw what came"
+	if why != nil {
+		cause += " (" + vcs.Line(why) + ")"
+	}
+	a := cli.Refuse(errid.LandUncommitted, cause, "se push it, then se release")
+	return &a
 }
 
 // missingOn counts the commits of the branch of the call that the branch main does not hold.

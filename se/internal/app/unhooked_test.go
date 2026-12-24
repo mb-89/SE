@@ -24,7 +24,7 @@ func TestWithoutTheHooksTheWordsAreJudged(t *testing.T) {
 		x.Harness.(*harness.Fake).Chats = map[string][]string{"s": entry(c.version)}
 		g := x.VCS.(*vcs.Fake)
 		g.SetConfig("core.hooksPath", c.own)
-		if err := g.Tag("v1", "v1"); err != nil {
+		if err := g.Tag("v1", "HEAD", "v1"); err != nil {
 			t.Fatal(err)
 		}
 		p, err := x.Hub.Port(guard.Instance)

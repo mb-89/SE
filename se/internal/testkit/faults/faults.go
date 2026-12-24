@@ -371,11 +371,11 @@ func (g git) Tags() (r0 []sio.Tag, err error) {
 	return g.VersionControl.Tags()
 }
 
-func (g git) Tag(name string, message string) (err error) {
+func (g git) Tag(name string, at string, message string) (err error) {
 	if err = g.d.fails("Tag"); err != nil {
 		return
 	}
-	return g.VersionControl.Tag(name, message)
+	return g.VersionControl.Tag(name, at, message)
 }
 
 func (g git) AddWorktree(dir string, branch string, base string) (err error) {

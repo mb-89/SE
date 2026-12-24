@@ -233,8 +233,8 @@ type VersionControl interface {
 	PushWithLease(remote, branch, expect string) error
 	// Tags gives the tags of the repository, each with the commit it names.
 	Tags() ([]Tag, error)
-	// Tag makes an annotated tag with the message on HEAD's commit. A tag of that name already there: an error.
-	Tag(name, message string) error
+	// Tag makes an annotated tag with the message on the commit that at names. A tag of that name already there: an error.
+	Tag(name, at, message string) error
 
 	// Worktree (WE1.1).
 

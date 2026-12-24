@@ -235,7 +235,7 @@ func TestSHA256(t *testing.T) {
 	if _, id, err := (big.MergeInto("main", "new", "m", nil)); err != nil {
 		t.Errorf("merge into a new branch: %v %v", id, err)
 	}
-	if err := big.Tag("v1", "one"); err != nil {
+	if err := big.Tag("v1", "HEAD", "one"); err != nil {
 		t.Fatal(err)
 	}
 	if b, err := r.ShowRemote(from, "v1", "a.md"); err != nil || string(b) != "a\n" { // from a repository with short IDs
