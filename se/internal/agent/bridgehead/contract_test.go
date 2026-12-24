@@ -27,7 +27,7 @@ func TestContractSessionEventsCompaction(t *testing.T) {
 // kit's check.
 func TestContractSessionEventsInvariant(t *testing.T) {
 	h := fakehub.New(t, Instance)
-	for range 3 {
+	for range 4 { // three calls, and the end of the one of the shell
 		h.Script(fakehub.Call{Name: "guard/check", Reply: reply(allow())})
 	}
 	n := 0

@@ -98,6 +98,13 @@ func RunAt(stdin []byte, env map[string]string, p Place) (int, string, string) {
 		return ad.Answer(a)
 	}
 	if ev.Kind == "post-tool" {
+		if a, ok := doors.Ended(ev); ok { // the sentinel looks at what the call left; no answer: the next look finds it
+			if v, err := check(h, a); p.project() && err == nil && !v.Allow {
+				r := refusal(ev, v)
+				return 0, "[SE] refused after the call: " + r.Reason + "; remedy: " + r.Remedy, ""
+			}
+			return 0, "", ""
+		}
 		return ad.Answer(p.work(ev, env))
 	}
 	a, ok := Action(ev)
@@ -122,8 +129,8 @@ func RunAt(stdin []byte, env map[string]string, p Place) (int, string, string) {
 	case v.Guard != "" && v.Cause != "": // a sentinel rule at warn (PS3.1): the call passes, the agent learns why
 		out.Context = v.Reason
 	}
-	if l, ok := line.Of(a); ok { // each se of the line gets the chat ID, so that se knows the agent's call (C39 door)
-		out.Input, _ = ad.Door(ev, line.WithChat(l, env, ev.Chat)) // Claude Code takes a rewrite
+	if a.Tool == "bash" { // each se of the line gets the chat ID, so that se knows the agent's call (C39 door)
+		out.Input, _ = ad.Door(ev, line.WithChat(a.Args[0], env, ev.Chat)) // Claude Code takes a rewrite
 	}
 	if out.Context == "" && out.Input == "" {
 		return 0, "", ""
