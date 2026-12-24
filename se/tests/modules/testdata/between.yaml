@@ -96,6 +96,7 @@ imports:
     - internal/learn/retro
     - internal/log
     - internal/mcp
+    - internal/mcp/follow
     - internal/pages
     - internal/pages/data
     - internal/pages/forms

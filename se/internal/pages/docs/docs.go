@@ -9,6 +9,7 @@ import (
 
 	"se/internal/api/phrase"
 	"se/internal/help"
+	"se/internal/keep"
 	"se/internal/pages/data"
 	"se/internal/pages/frame"
 )
@@ -144,11 +145,9 @@ var (
 
 // path gives the learning path without its front matter and its title. A link to another file leads to it on GitHub.
 func path(src string) string {
-	src = strings.ReplaceAll(src, "\r\n", "\n")
-	if rest, ok := strings.CutPrefix(src, "---\n"); ok {
-		if _, body, found := strings.Cut(rest, "\n---\n"); found {
-			src = body
-		}
+	src = keep.LF(src)
+	if f, ok := keep.Cut([]byte(src)); ok {
+		src = f.Body
 	}
 	src, _, _ = strings.Cut(strings.TrimSpace(src), authors)
 	if strings.HasPrefix(src, "# ") {
