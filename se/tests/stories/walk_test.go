@@ -350,7 +350,7 @@ func (m *Machine) newer(t testing.TB) {
 	git(src, "commit", "-q", "-m", "1")
 	git(m.Home, "clone", "-q", src, clone)
 	git(src, "commit", "-q", "--allow-empty", "-m", "2")
-	if out, code := m.Run(t, clone, "", "sh", "RUNME.cmd", "install"); code != 0 {
+	if out, code := m.Run(t, clone, "", withoutNetwork("sh", "RUNME.cmd", "install")...); code != 0 {
 		t.Fatalf("RUNME install: %s", out)
 	}
 	m.stopHub()

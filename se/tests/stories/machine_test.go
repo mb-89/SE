@@ -178,10 +178,19 @@ func (m *Machine) stop(t testing.TB) {
 }
 
 // Setup runs the line of the README, `RUNME setup <words>`, from the copy of SE that holds this test, and gives what it
-// prints and its exit code.
+// prints and its exit code. A machine with the stand-in agent has no network then, so each walk does not fetch obs.
 func (m *Machine) Setup(t testing.TB, words ...string) (string, int) {
 	t.Helper()
+	if !m.Real {
+		defer func(env []string) { m.Env = env }(m.Env)
+		m.Env = append(slices.Clip(m.Env), kit.NoNetwork()...)
+	}
 	return m.Runme(t, append([]string{"setup"}, words...)...)
+}
+
+// withoutNetwork gives the command line words for a program that reaches no host.
+func withoutNetwork(words ...string) []string {
+	return append(append([]string{"env"}, kit.NoNetwork()...), words...)
 }
 
 // Runme runs RUNME of that copy with the words.

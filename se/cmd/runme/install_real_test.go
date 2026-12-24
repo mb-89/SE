@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"se/internal/hub"
+	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/programs"
@@ -71,7 +72,7 @@ func TestRealInstallOverRunningHub(t *testing.T) {
 			env = append(env, kv)
 		}
 	}
-	env = append(env, "HOME="+home, "USERPROFILE="+home, hub.DirEnv+"="+run)
+	env = append(append(env, real.NoNetwork()...), "HOME="+home, "USERPROFILE="+home, hub.DirEnv+"="+run)
 	r := hub.Real{Dir: run, Doors: hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{}}}
 	t.Cleanup(func() {
 		if st, err := r.Standing(); err == nil {
@@ -134,5 +135,61 @@ func TestRealInstallOverRunningHub(t *testing.T) {
 	}
 	if st, err := r.Standing(); err != nil || st.Pid != next {
 		t.Errorf("after the hook the hub is %+v (%v); want the new daemon %d", st, err, next)
+	}
+}
+
+// R-3 (SE_REAL=1, DEC-U92): the real setup brings obs into the folder of SE at its versions, both programs start and the style is
+// there; the next setup brings nothing, and a removal leaves nothing. It needs the network.
+func TestRealSetupBringsObs(t *testing.T) {
+	if os.Getenv("SE_REAL") != "1" {
+		t.Skip("real module: set SE_REAL=1")
+	}
+	if err := exec.Command("git", "ls-remote", "-q", "https://github.com/mb-89/obs-html", "HEAD").Run(); err != nil {
+		t.Skip("no network: this machine does not reach the repository of obs-html")
+	}
+	home := t.TempDir()
+	runme := filepath.Join(t.TempDir(), programs.Real{}.File("runme"))
+	if out, err := exec.Command("go", "build", "-o", runme, "se/cmd/runme").CombinedOutput(); err != nil {
+		t.Fatalf("go build: %v\n%s", err, out)
+	}
+	setup := func(words ...string) string {
+		t.Helper()
+		c := exec.Command(runme, append([]string{"setup"}, words...)...)
+		c.Dir, c.Env = t.TempDir(), append(os.Environ(), "HOME="+home, "USERPROFILE="+home, hub.DirEnv+"=", sio.ObsStyleEnv+"=")
+		out, err := c.CombinedOutput()
+		if err != nil {
+			t.Fatalf("RUNME setup %v: %v\n%s", words, err, out)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	if got := setup("install", "obs"); !strings.HasSuffix(got, "260 MB, once\ninstalled obs, which draws SE's pages") {
+		t.Errorf("%q", got)
+	}
+	env := map[string]string{"HOME": home, "USERPROFILE": home}
+	for _, p := range []string{"obs-document", "obs-html"} {
+		if out, err := exec.Command(filepath.Join(sio.ObsBin(env), p), "--help").CombinedOutput(); err != nil {
+			t.Errorf("%s: %v\n%s", p, err, out)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(sio.ObsStyle(env), "style.css")); err != nil {
+		t.Error(err)
+	}
+	left := []string{}
+	names, err := os.ReadDir(home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range names {
+		left = append(left, n.Name())
+	}
+	if strings.Join(left, " ") != ".se" {
+		t.Errorf("the setup of obs writes into %q of the home folder; want .se alone", left)
+	}
+	if got := setup("install", "obs"); got != "" {
+		t.Errorf("the second setup: %q", got)
+	}
+	setup("remove", "obs")
+	if _, err := os.Stat(sio.ObsIn(home + "/.se")); !os.IsNotExist(err) {
+		t.Errorf("a removal leaves the folder of obs: %v", err)
 	}
 }
