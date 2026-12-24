@@ -23,15 +23,6 @@ const (
 // tools gives the test tool of each language that SE runs through one.
 func tools() map[string]string { return map[string]string{"python": "pytest", "javascript": "jest"} }
 
-// testFile says whether the file p of the project holds tests: by its name or its folder, or a Rust file with a test in it.
-func testFile(x sio.IO, p string) bool {
-	if Language(p) == "" {
-		return false
-	}
-	b, err := x.Files.Read(p)
-	return !errors.Is(err, sio.ErrNotFound) && (checks.IsTest(p) || Language(p) == "rust" && bytes.Contains(b, []byte("#[test]")))
-}
-
 // ranNothing gives the start of the first line of a run in which no test ran although the project has some; "" for every
 // other run. The languages that SE could not run stand at the end of that line (silent).
 func (o Outcome) ranNothing(x sio.IO, ask Ask, changed []string) string {
@@ -67,9 +58,16 @@ func (o Outcome) files(x sio.IO, changed []string, lang string) bool {
 	return err != nil || HasTestFile(x, files, lang)
 }
 
-// HasTestFile says whether one of the files holds tests of the language; "" for any.
+// HasTestFile says whether one of the files holds tests of the language; "" for any: by its name or its folder, or a Rust file with a test in it.
 func HasTestFile(x sio.IO, files []string, lang string) bool {
-	return slices.ContainsFunc(files, func(p string) bool { return (lang == "" || Language(p) == lang) && testFile(x, p) })
+	return slices.ContainsFunc(files, func(p string) bool {
+		of := Language(p)
+		if of == "" || lang != "" && lang != of {
+			return false
+		}
+		b, err := x.Files.Read(p)
+		return !errors.Is(err, sio.ErrNotFound) && (checks.IsTest(p) || of == "rust" && bytes.Contains(b, []byte("#[test]")))
+	})
 }
 
 // exit gives the exit code of a run with no failed test, with tests.exit on.

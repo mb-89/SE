@@ -560,7 +560,7 @@ func (g *goModule) build(s selection, pkgs []string, out *Outcome) error {
 				out.built = append(out.built, dir)
 				continue
 			case strings.Contains(text, "build constraints exclude all Go files"): // it needs cgo, which is off here
-				out.skipped[dir+"::build"] = firstLine(text)
+				out.skipped[dir+"::build"], _, _ = strings.Cut(strings.TrimSpace(text), "\n")
 				continue
 			}
 			file, line := path.Join(dir, append(g.Plain[ip].GoFiles, "go.mod")[0]), 1
@@ -591,12 +591,6 @@ const maxBuild = 200
 
 // buildPlace is the first place that the compiler names: "a/a.go:4:11: ".
 var buildPlace = regexp.MustCompile(`(?m)^(\S+\.go):(\d+)(?::\d+)?: `)
-
-// firstLine is the first line of s that is not blank.
-func firstLine(s string) string {
-	l, _, _ := strings.Cut(strings.TrimSpace(s), "\n")
-	return l
-}
 
 // ready gives the packages of todo whose test binaries build from no package of another module whose suite is
 // still to run: a user runs after the suites it builds from (F29). With none ready (a loop), all of todo.

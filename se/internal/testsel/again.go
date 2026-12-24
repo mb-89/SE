@@ -13,7 +13,7 @@ import (
 )
 
 // openIDs gives the ids of the tests with an open finding that waits for a pass.
-func openIDs(open []checks.Finding) []string {
+func openIDs(open []api.Finding) []string {
 	var out []string
 	for _, f := range open {
 		if Waits(f.Rule) {

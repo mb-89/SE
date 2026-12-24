@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 
+	"se/internal/api"
 	"se/internal/checks"
 	"se/internal/cli"
 	"se/internal/errid"
@@ -41,11 +42,11 @@ type Use struct{ From, To string }
 
 // Departures gives what differs from the elements els of the step (its id) whose output is in the folder in: a use that
 // no element allows, and a code file that belongs to no element. files are the code files, uses the uses of the code.
-func Departures(step, in string, els []Element, files []string, uses []Use) []checks.Finding {
-	found := func(p, cause, remedy string) checks.Finding {
-		return checks.Finding{Rule: GreenRule, Path: p, Severity: "error", Cause: cause, Remedy: remedy + in + " and run se " + step}
+func Departures(step, in string, els []Element, files []string, uses []Use) []api.Finding {
+	found := func(p, cause, remedy string) api.Finding {
+		return api.Finding{Rule: GreenRule, Path: p, Severity: "error", Cause: cause, Remedy: remedy + in + " and run se " + step}
 	}
-	var out []checks.Finding
+	var out []api.Finding
 	for _, u := range uses {
 		from, to := ofFolder(els, files, u.From), ofFolder(els, files, u.To)
 		if from == nil || to == nil || from.ID == to.ID || slices.Contains(from.Uses, to.ID) {
@@ -63,11 +64,11 @@ func Departures(step, in string, els []Element, files []string, uses []Use) []ch
 			out = append(out, found(in, e.ID+" names no code that is there", "correct the Files of "+e.ID+" in "))
 		}
 	}
-	same := func(a, b checks.Finding) int {
+	same := func(a, b api.Finding) int {
 		return cmp.Or(cmp.Compare(a.Path, b.Path), cmp.Compare(a.Cause, b.Cause))
 	}
 	slices.SortFunc(out, same) // two packages of a folder can import the same one
-	return slices.CompactFunc(out, func(a, b checks.Finding) bool { return same(a, b) == 0 })
+	return slices.CompactFunc(out, func(a, b api.Finding) bool { return same(a, b) == 0 })
 }
 
 // ofPath gives the element with the longest path that holds the file or folder p; nil for none.
@@ -132,7 +133,7 @@ func lostFiles(els []Element, files []string) []string {
 // GreenPoint compares the code of the project with its elements when the push with the changed files is a green point:
 // the test of an integration test passes on it. run is what the tests of the push gave, and own says that the test command of the project
 // passed. It gives nothing for a project that lists no elements, or for a push that is no green point.
-func GreenPoint(x sio.IO, run Outcome, changed []string, own bool) (found []checks.Finding, notes []cli.Note, err error) {
+func GreenPoint(x sio.IO, run Outcome, changed []string, own bool) (found []api.Finding, notes []cli.Note, err error) {
 	steps, err := state.Model(x.Files, x.VCS)
 	if err != nil {
 		return nil, nil, err

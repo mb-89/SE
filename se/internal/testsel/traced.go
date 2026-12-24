@@ -12,7 +12,6 @@ import (
 
 	"se/internal/checks"
 	sio "se/internal/io"
-	"se/internal/state"
 )
 
 // What the kept results say to the verdict per requirement (checks, chk-027): which
@@ -270,16 +269,4 @@ func (o Outcome) servedLines() []string {
 		out[len(out)-1] += "; se check --trace names where each stands"
 	}
 	return out
-}
-
-// traceLines gives what se test tells of the requirements, and keeps their findings (chk-027).
-func traceLines(x sio.IO) ([]string, error) {
-	if state.Mode(x) != "SE" {
-		return nil, nil
-	}
-	lines, fs, err := checks.AfterTests(x)
-	if err != nil {
-		return nil, err
-	}
-	return lines, checks.Apply(x, fs)
 }

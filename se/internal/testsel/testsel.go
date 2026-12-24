@@ -521,11 +521,16 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	case ask.named() && !ask.Every:
 		add(o.servedLines()...)
 	default:
-		traced, err := traceLines(x)
-		if err != nil {
-			return cli.Fail(errid.ChecksTraceUnread, "cannot check the requirements ("+err.Error()+")", "se check --trace")
+		if state.Mode(x) == "SE" {
+			traced, found, err := checks.AfterTests(x)
+			if err == nil {
+				err = checks.Apply(x, found)
+			}
+			if err != nil {
+				return cli.Fail(errid.ChecksTraceUnread, "cannot check the requirements ("+err.Error()+")", "se check --trace")
+			}
+			add(traced...)
 		}
-		add(traced...)
 	}
 	a := Tell(cli.Result(strings.Join(lines, "\n")), o)
 	if red != nil {
