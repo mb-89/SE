@@ -1,4 +1,4 @@
-package learn
+package retro
 
 import (
 	"fmt"
@@ -8,13 +8,12 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/learn/notes"
-	"se/internal/learn/retro"
 	"se/internal/msg"
 )
 
 // session gives the words of the person as the session of their chat brings them.
-func session(x sio.IO, words string) []retro.Said {
-	return []retro.Said{{Body: words, At: x.Clock.Now()}}
+func session(x sio.IO, words string) []Said {
+	return []Said{{Body: words, At: x.Clock.Now()}}
 }
 
 // F54.c, F22.e: the person answers a retro in plain words, in a chat of a project without se-flow. A line on a note closes the
@@ -34,8 +33,8 @@ func TestWordsInTheChatAnswerNotesAndDecisions(t *testing.T) {
 		t.Fatal(err)
 	}
 	openIs(t, b, 2)
-	first := slices.IndexFunc(r.Report.Noted, func(n retro.Noted) bool { return strings.HasPrefix(n.Text, "green") }) + 1
-	out, _, err := Decide(x, retro.BySession, "", session(x, fmt.Sprintf("1 the script, but call it brew\nnote %d yes, put it into the need", first)))
+	first := slices.IndexFunc(r.Report.Noted, func(n Noted) bool { return strings.HasPrefix(n.Text, "green") }) + 1
+	out, _, err := TakeAnswers(x, BySession, "", session(x, fmt.Sprintf("1 the script, but call it brew\nnote %d yes, put it into the need", first)))
 	if err != nil || len(out) != 2 || !strings.Contains(out[0].Text, "put it into the need") || !strings.Contains(out[1].Text, "It stays open") || !strings.Contains(out[1].Text, "1 A or 1 B") {
 		t.Fatalf("%+v %v", out, err)
 	}
@@ -44,12 +43,12 @@ func TestWordsInTheChatAnswerNotesAndDecisions(t *testing.T) {
 		t.Errorf("the chapter of the notes:\n%s", page)
 	}
 	other := r.Report.Noted[2-first].ID
-	if out, _, err = Decide(x, retro.BySession, "", session(x, other+": that is rubbish")); err != nil || len(out) != 1 {
+	if out, _, err = TakeAnswers(x, BySession, "", session(x, other+": that is rubbish")); err != nil || len(out) != 1 {
 		t.Fatalf("by its id: %+v %v", out, err)
 	}
 	openIs(t, b, 0)
 	// one thing is open: an answer to it needs no number
-	if out, _, err = Decide(x, retro.BySession, "", session(x, "A, but call it brew")); err != nil || len(out) != 1 || out[0].Text != "Picked." || strings.Contains(out[0].Brief, "issue") {
+	if out, _, err = TakeAnswers(x, BySession, "", session(x, "A, but call it brew")); err != nil || len(out) != 1 || out[0].Text != "Picked." || strings.Contains(out[0].Brief, "issue") {
 		t.Fatalf("with no number: %+v %v", out, err)
 	}
 	if next := mustRetro(t, x, Ask{}); len(next.Report.Noted) != 0 {
@@ -104,7 +103,7 @@ func TestABlessedDecisionIsTakenUpByARequirement(t *testing.T) {
 		"ways: [{name: One, action: a, marks: {k: 1}}, {name: Two, action: b, marks: {k: 2}}]}}"); err != nil {
 		t.Fatal(err)
 	}
-	out, _, err := Decide(x, retro.BySession, "", session(x, "1 yes"))
+	out, _, err := TakeAnswers(x, BySession, "", session(x, "1 yes"))
 	if err != nil || !strings.Contains(out[0].Brief, "(retro-1/decision-01)") || strings.Contains(out[0].Brief, "issue") {
 		t.Fatalf("%+v %v", out, err)
 	}
@@ -146,13 +145,13 @@ func TestAScriptThatRanAgainAndAgainBecomesAProposal(t *testing.T) {
 	}
 	r := mustRetro(t, x, Ask{IsTest: func(p string) bool { return strings.HasPrefix(p, "tests/") }})
 	var got []string
-	for _, d := range retro.Dispositions(r.Report.Scripts) {
+	for _, d := range Dispositions(r.Report.Scripts) {
 		got = append(got, d.Path+" "+string(d.Disposition)+": "+d.Reason)
 	}
 	if want := []string{"/tmp/s/count.sh promote: it ran 3 times", "scripts/try.sh promote: it ran 3 times"}; !slices.Equal(got, want) {
 		t.Errorf("%q; want %q", got, want)
 	}
-	if _, ds, _ := Decisions(x.Files); len(ds) != 2 || ds[0].Title != "Ad hoc scripts" {
+	if _, ds, _ := Newest(x.Files); len(ds) != 2 || ds[0].Title != "Ad hoc scripts" {
 		t.Errorf("the person is asked: %+v", ds)
 	}
 }

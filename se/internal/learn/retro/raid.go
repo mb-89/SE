@@ -1,4 +1,4 @@
-package learn
+package retro
 
 import (
 	"cmp"
@@ -24,8 +24,8 @@ const (
 	highImpact = 4
 )
 
-// entry is one entry of the register. Closed: it cannot come true any more.
-type entry struct {
+// raidEntry is one entry of the register. Closed: it cannot come true any more.
+type raidEntry struct {
 	ID, Type, Probability, Impact, Tripwire, Check, State, Template string
 
 	Text   string `yaml:"-"`
@@ -33,7 +33,7 @@ type entry struct {
 }
 
 // unclear says what of e SE cannot read as the template se-std/item/raid has it, so that it could miss a high risk; "" for nothing.
-func (e entry) unclear() string {
+func (e raidEntry) unclear() string {
 	kinds := []string{"risk", "assumption", "issue", "dependency", "decision", "debt"}
 	if !slices.Contains(kinds, e.Type) {
 		return fmt.Sprintf("the type is %q; it is one of %s", e.Type, strings.Join(kinds, ", "))
@@ -60,7 +60,7 @@ func wrongRegister(cause, remedy string) error { return &unread{cause, remedy} }
 var entryName = regexp.MustCompile(`^[A-Z]+-?[0-9]+$`)
 
 // loadRaid reads the register from f; no folder: no entries. A file with another name, such as README.md, is none.
-func loadRaid(f sio.Files) ([]entry, error) {
+func loadRaid(f sio.Files) ([]raidEntry, error) {
 	if b, err := f.Read(raidTable); err == nil && strings.Contains(string(b), raidFormat) { // no risk is left out in silence
 		return nil, wrongRegister(raidTable+" is the table of an older SE, which is read no more", "write each open entry into a file of its own, such as "+
 			raidFolder+"/R1.md, by the template se-std/item/raid, and delete the table")
@@ -71,7 +71,7 @@ func loadRaid(f sio.Files) ([]entry, error) {
 	} else if err != nil {
 		return nil, err
 	}
-	var out []entry
+	var out []raidEntry
 	for _, name := range names {
 		id, ok := strings.CutSuffix(name, ".md")
 		if !ok {
@@ -89,7 +89,7 @@ func loadRaid(f sio.Files) ([]entry, error) {
 			}
 			continue
 		}
-		var e entry
+		var e raidEntry
 		if err := yaml.Unmarshal([]byte(c.Head), &e); err != nil {
 			return nil, wrongRegister(p+": "+err.Error(), "correct the front matter of "+p)
 		}
@@ -123,7 +123,7 @@ func HighRisks(f sio.Files) ([]string, error) {
 
 // cameTrue runs the check of each open entry of the register through sh (C09 use 1): exit 0 means the condition
 // came true, "R1 <entry>" (F22). A check that cannot run is an error that names the entry.
-func cameTrue(x sio.IO, entries []entry) (out []string, err error) {
+func cameTrue(x sio.IO, entries []raidEntry) (out []string, err error) {
 	for _, e := range entries {
 		if e.Check == "" || e.Closed {
 			continue

@@ -43,7 +43,7 @@ type command func(x sio.IO, args []string, t cli.Term) cli.Answer
 func commands() map[string]command {
 	return map[string]command{
 		"bench": func(x sio.IO, args []string, _ cli.Term) cli.Answer {
-			return learn.Bench(x, args, foreign(x), benchUses(), liveAsk(x))
+			return retrospect.Bench(x, args, foreign(x), benchUses(), liveAsk(x))
 		},
 		"pre-push": func(x sio.IO, args []string, t cli.Term) cli.Answer { return land.PrePush(x, schema(), args, t.In) },
 		"update":   func(x sio.IO, args []string, t cli.Term) cli.Answer { return install.Update(x, args, t.Err) },
@@ -169,8 +169,8 @@ func here(x sio.IO, source string) map[string]cli.Here {
 }
 
 // benchUses are the uses `se bench` times, with their limits (Q1).
-func benchUses() []learn.Use {
-	return []learn.Use{
+func benchUses() []retrospect.Use {
+	return []retrospect.Use{
 		{Name: "hook", Limit: 0.2, Run: func(x sio.IO) error {
 			ev, err := x.Harness.Event([]byte(`{"hook_event_name":"PostToolUse","session_id":"bench","tool_name":"Bash","tool_input":{"command":"git status"}}`))
 			if err == nil {
@@ -178,9 +178,9 @@ func benchUses() []learn.Use {
 			}
 			return err
 		}},
-		{Name: "checkpoint", Limit: 1, Run: learn.BenchCommit},
+		{Name: "checkpoint", Limit: 1, Run: retrospect.BenchCommit},
 		{Name: "prose", Limit: 1, Run: func(x sio.IO) error { // the prose rules on a changed file (CR-13 #829)
-			b, err := x.Files.Read(learn.BenchSample)
+			b, err := x.Files.Read(retrospect.BenchSample)
 			checks.Prose(b)
 			return err
 		}},

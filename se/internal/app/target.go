@@ -12,7 +12,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/learn"
+	retrospect "se/internal/learn/retro"
 	"se/internal/msg"
 	"se/internal/process"
 	"se/internal/state"
@@ -260,7 +260,7 @@ func checked(x sio.IO, a cli.Answer) cli.Answer {
 			return a
 		}
 	}
-	if says := learn.CommentsOn(x, files); says != "" {
+	if says := retrospect.CommentsOn(x, files); says != "" {
 		a.Result += "\n" + says
 	}
 	r, err := checks.Edited(x, x.Harness.Caller(x.Env).Chat, files)

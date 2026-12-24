@@ -11,7 +11,6 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/programs"
-	"se/internal/learn"
 	retrospect "se/internal/learn/retro"
 	"se/internal/msg"
 	"se/internal/sedoc"
@@ -118,11 +117,11 @@ func TestRetroDocumentFitsItsTemplate(t *testing.T) {
 		}
 	}
 	check("as written")
-	_, ds, err := learn.Decisions(x.Files)
+	_, ds, err := retrospect.Newest(x.Files)
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, _, err := learn.Decide(x, retrospect.ByPerson, retrospect.Rows(1, ds), []retrospect.Said{{URL: "https://github.com/acme/app/issues/41#issuecomment-1", Body: "yes to all, and thanks\n1 yes", At: x.Clock.Now()}})
+	out, _, err := retrospect.TakeAnswers(x, retrospect.ByPerson, retrospect.Rows(1, ds), []retrospect.Said{{URL: "https://github.com/acme/app/issues/41#issuecomment-1", Body: "yes to all, and thanks\n1 yes", At: x.Clock.Now()}})
 	if err != nil || len(out) == 0 || out[0].Refusal != nil {
 		t.Fatalf("%+v %v", out, err)
 	}
@@ -149,7 +148,7 @@ func TestTheAnswerIsThePersonsOnTheIssue(t *testing.T) {
 		t.Fatalf("se_retro: %v %q", isErr, text)
 	}
 	text, isErr = judge(t, x)
-	_, ds, err := learn.Decisions(x.Files)
+	_, ds, err := retrospect.Newest(x.Files)
 	if err != nil || len(ds) < 2 {
 		t.Fatalf("%+v %v", ds, err)
 	}
@@ -194,7 +193,7 @@ func TestTheAnswerIsThePersonsOnTheIssue(t *testing.T) {
 	if isErr || !strings.Contains(text, ds[0].Title+": Blessed.") || strings.Count(text, "Write one issue for all of it") != 1 || !strings.Contains(text, "yes, with a short name") || !strings.Contains(text, "The report shows the answers: .se/retros/retro-1/manifest.md") {
 		t.Errorf("the answer of the person: %v %q", isErr, text)
 	}
-	_, ds, _ = learn.Decisions(x.Files)
+	_, ds, _ = retrospect.Newest(x.Files)
 	if a := ds[0].Answer; a == nil || a.By != "person" || a.Source != "https://github.com/acme/app/issues/41#issuecomment-5" || a.At.Hour() != 9 {
 		t.Errorf("the record: %+v", a)
 	}
@@ -257,7 +256,7 @@ func TestAnswersInTheChatWithoutTheFlow(t *testing.T) {
 		t.Fatal(text)
 	}
 	text, isErr := judge(t, x)
-	_, ds, err := learn.Decisions(x.Files)
+	_, ds, err := retrospect.Newest(x.Files)
 	if err != nil || len(ds) < 2 {
 		t.Fatalf("%+v %v", ds, err)
 	}
@@ -273,7 +272,7 @@ func TestAnswersInTheChatWithoutTheFlow(t *testing.T) {
 	if isErr || !strings.Contains(text, ds[0].Title+": Blessed.") || strings.Contains(text, ".flow/") || len(*noted) != 0 || !strings.Contains(text, "Do now what they ask for") {
 		t.Errorf("%v %q %+v", isErr, text, *noted)
 	}
-	_, ds, _ = learn.Decisions(x.Files)
+	_, ds, _ = retrospect.Newest(x.Files)
 	if a := ds[0].Answer; a == nil || a.By != "session" || a.Source != "" || a.Text != "yes, with a short name" {
 		t.Errorf("the record: %+v", a)
 	}
@@ -292,7 +291,7 @@ func TestWordsAfterARetroWithNothingToDecide(t *testing.T) {
 	x.Programs, x.Env = p, harness.WithChat(x.Env, "s-41")
 	noted := notesOf(t, x)
 	text, isErr := callTool(t, x, "se_retro", `{}`)
-	if _, ds, err := learn.Decisions(x.Files); err != nil || len(ds) != 1 {
+	if _, ds, err := retrospect.Newest(x.Files); err != nil || len(ds) != 1 {
 		t.Fatalf("the retro has something to decide: %+v %v", ds, err)
 	}
 	if isErr || !strings.Contains(text, "Nothing waits for a decision") || !strings.Contains(text, "se_retro_answer") {
@@ -305,14 +304,14 @@ func TestWordsAfterARetroWithNothingToDecide(t *testing.T) {
 	if isErr || len(*noted) != 0 { // a note of the answer would only come back in the next retro
 		t.Fatalf("%v %q %+v", isErr, text, *noted)
 	}
-	_, ds, _ := learn.Decisions(x.Files)
+	_, ds, _ := retrospect.Newest(x.Files)
 	if a := ds[0].Answer; a == nil || a.By != "session" || a.Text != "yes, look at the tea time\nDrop coffee." {
 		t.Errorf("the record: %+v", a)
 	}
 	for range 2 { // a word that comes later joins the first ones, once
 		callTool(t, x, "se_retro_answer", `{"words": "And buy cups."}`)
 	}
-	_, ds, _ = learn.Decisions(x.Files)
+	_, ds, _ = retrospect.Newest(x.Files)
 	if a := ds[0].Answer; a == nil || a.Text != "yes, look at the tea time\nDrop coffee.\nAnd buy cups." || len(*noted) != 0 {
 		t.Errorf("a second word: %+v and %d notes; want both words, and no note", a, len(*noted))
 	}

@@ -1,4 +1,4 @@
-package learn
+package retro
 
 import (
 	"errors"
@@ -15,14 +15,13 @@ import (
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
 	"se/internal/learn/live"
-	"se/internal/learn/retro"
 )
 
 // liveWorld gives x an agent that answers with recorded streams, and scratch projects in memory. land is what the agent does in
 // the second one. runs are the command lines of the agent.
 func liveWorld(t *testing.T, x *sio.IO, land func(y sio.IO, c *clock.Fake)) (ask LiveAsk, runs func() []string) {
 	t.Helper()
-	b, err := os.ReadFile("live/testdata/start.jsonl") // unbatched: one recording
+	b, err := os.ReadFile("../live/testdata/start.jsonl") // unbatched: one recording
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,7 +113,7 @@ func TestAFailedLiveTestIsAFinding(t *testing.T) {
 	x, _, _, _, _ := retroWorld(t)
 	ask, _ := liveWorld(t, &x, pushes(6*time.Minute))
 	out := mustRetro(t, x, Ask{Overhaul: true, Live: ask})
-	cs := retro.Classes(out.Report)
+	cs := Classes(out.Report)
 	if cs[0].Name != "Live tests that failed" || len(cs[0].Findings) != 1 || !strings.Contains(cs[0].Findings[0].What, "Small change: it took longer than 5 min") ||
 		!strings.Contains(cs[0].Findings[0].What, "its project is still in /tmp/se-live-") || !strings.Contains(cs[0].Findings[0].Evidence, "-change.jsonl") {
 		t.Errorf("%+v", cs[0])

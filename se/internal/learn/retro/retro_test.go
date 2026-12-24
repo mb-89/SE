@@ -1,4 +1,4 @@
-package learn
+package retro
 
 import (
 	"encoding/json"
@@ -17,7 +17,7 @@ import (
 	"se/internal/io/harness"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
-	"se/internal/learn/retro"
+	"se/internal/learn"
 	"se/internal/resolve"
 )
 
@@ -51,8 +51,8 @@ func mustRetro(t *testing.T, x sio.IO, ask Ask) Retro {
 }
 
 // says whether one entry of ms holds every word.
-func names(ms []retro.Missing, words ...string) bool {
-	return slices.ContainsFunc(ms, func(m retro.Missing) bool {
+func names(ms []Missing, words ...string) bool {
+	return slices.ContainsFunc(ms, func(m Missing) bool {
 		for _, w := range words {
 			if !strings.Contains(m.What+" "+m.Why+" "+m.Remedy, w) {
 				return false
@@ -142,7 +142,7 @@ func TestRetroReadsFromTheLastOne(t *testing.T) {
 	h.Chats["c1"] = []string{`{"type":"user","timestamp":"2026-01-08T08:00:00Z"}`}
 	mustRetro(t, x, Ask{})
 	c.Advance(2 * time.Hour)
-	if _, err := Log(x, "hook", "session start", "ok", "transcript=/h/projects/p/gone.jsonl"); err != nil {
+	if _, err := learn.Log(x, "hook", "session start", "ok", "transcript=/h/projects/p/gone.jsonl"); err != nil {
 		t.Fatal(err)
 	}
 	h.Chats["c2"] = []string{`{"type":"user","timestamp":"2026-01-08T10:00:00Z"}`}
@@ -175,7 +175,7 @@ func TestOverhaulIsDue(t *testing.T) {
 		t.Errorf("asked for: %+v", o)
 	}
 	c.Advance(time.Hour)
-	if _, err := Log(x, "cli", "se release", "refused", "suite-only=calc.TestEndToEnd"); err != nil {
+	if _, err := learn.Log(x, "cli", "se release", "refused", "suite-only=calc.TestEndToEnd"); err != nil {
 		t.Fatal(err)
 	}
 	if o := mustRetro(t, x, Ask{}).Report.Overhaul; o == nil || !strings.Contains(o.Why, "full suite failed") {
@@ -207,15 +207,15 @@ func TestRetroDue(t *testing.T) {
 	push("1")
 	push("2")
 	for every, want := range map[int]bool{2: true, 1: true, 3: false, 0: false} {
-		if due, err := (&Pushes{}).RetroDue(x, every); due != want || err != nil {
+		if due, err := (&learn.Pushes{}).RetroDue(x, every); due != want || err != nil {
 			t.Errorf("every %d: %v %v", every, due, err)
 		}
 	}
 	mustRetro(t, x, Ask{})
-	if due, _ := (&Pushes{}).RetroDue(x, 1); due {
+	if due, _ := (&learn.Pushes{}).RetroDue(x, 1); due {
 		t.Error("due right after a retro")
 	}
-	var kept Pushes
+	var kept learn.Pushes
 	for i, want := range []bool{false, false, true} {
 		if i == 2 {
 			push("3")
@@ -291,10 +291,10 @@ func TestOverhaulMeasuresTheRepository(t *testing.T) {
 	x.Files = relFiles{tree}
 	r := mustRetro(t, x, Ask{Overhaul: true}).Report
 	o := r.Overhaul
-	if i := slices.IndexFunc(o.Hotspots, func(h retro.Hotspot) bool { return h.Kind == retro.Central }); i < 0 || o.Hotspots[i].File != "app/io/io.go" || o.Hotspots[i].Reach != 1 {
+	if i := slices.IndexFunc(o.Hotspots, func(h Hotspot) bool { return h.Kind == Central }); i < 0 || o.Hotspots[i].File != "app/io/io.go" || o.Hotspots[i].Reach != 1 {
 		t.Errorf("the hotspots: %+v; not checked: %+v", o.Hotspots, r.NotChecked)
 	}
-	if !slices.ContainsFunc(o.Hotspots, func(h retro.Hotspot) bool { return h.Kind == retro.Old && h.File == "app/legacy/x.go" }) {
+	if !slices.ContainsFunc(o.Hotspots, func(h Hotspot) bool { return h.Kind == Old && h.File == "app/legacy/x.go" }) {
 		t.Errorf("the old name is not found: %+v", o.Hotspots)
 	}
 	if !names(r.NotChecked, "the full test suite") {
@@ -446,7 +446,7 @@ func TestRetroHidesSecretsBeforeItCuts(t *testing.T) {
 		}
 	}
 	h.Chats["c1"] = lines
-	if _, err := Log(x, "cli", "se "+strings.Repeat("y", 45)+" alice.smithson@mailbox.test", "refused"); err != nil {
+	if _, err := learn.Log(x, "cli", "se "+strings.Repeat("y", 45)+" alice.smithson@mailbox.test", "refused"); err != nil {
 		t.Fatal(err)
 	}
 	r := mustRetro(t, x, Ask{})
@@ -482,7 +482,7 @@ func TestRetroReadsSubagents(t *testing.T) {
 	h.Chats["c1"] = use("a", "Agent", "00:00", "10:00")
 	h.Chats["c1/agent-7"] = use("b", "Bash", "01:00", "09:00")
 	r := mustRetro(t, x, Ask{}).Report
-	shares, _ := retro.Shares(r.Chats)
+	shares, _ := Shares(r.Chats)
 	if len(r.Chats) != 2 || len(shares) == 0 || shares[0].What != "make all" || shares[0].Part < 0.99 {
 		t.Errorf("%d chats, shares %+v", len(r.Chats), shares)
 	}
@@ -518,7 +518,7 @@ func TestRetroCountsACopiedEntryOnce(t *testing.T) {
 func TestAnAnswerFromTheIssue(t *testing.T) {
 	x, tree, g, h, c := retroWorld(t)
 	x.Home = "/root"
-	if _, _, err := Decisions(x.Files); err == nil || !strings.Contains(err.Error(), "there is no retro") {
+	if _, _, err := Newest(x.Files); err == nil || !strings.Contains(err.Error(), "there is no retro") {
 		t.Errorf("no retro: %v", err)
 	}
 	if _, err := AddFindings(x, "- {class: a, what: b, evidence: c, action: d}"); err == nil || !strings.Contains(err.Error(), "there is no retro") {
@@ -548,23 +548,23 @@ func TestAnAnswerFromTheIssue(t *testing.T) {
 	}
 	change := read("what-we-change.md")
 	if !strings.Contains(change, "say it once") || !strings.Contains(change, "no slang") || !strings.Contains(change, `[[decision-01\|your decision]]`) ||
-		!strings.Contains(change, retro.Facts(r.Report)) || !strings.Contains(read("decision-01.md"), "```pugh") || strings.Contains(read("decision-01.md"), "/root/a") ||
+		!strings.Contains(change, Facts(r.Report)) || !strings.Contains(read("decision-01.md"), "```pugh") || strings.Contains(read("decision-01.md"), "/root/a") ||
 		!strings.Contains(read("manifest.md"), "\n  - [[decision-01|1. the texts]]\n  - [[anything-else|") {
 		t.Errorf("the report:\n%s\n%s\n%s", change, read("manifest.md"), read("decision-01.md"))
 	}
-	n, ds, err := Decisions(x.Files)
+	n, ds, err := Newest(x.Files)
 	if err != nil || n != 1 || len(ds) != 2 || ds[0].Suggest != "B" {
 		t.Fatalf("%d %+v %v", n, ds, err)
 	}
-	body, said := retro.Rows(1, ds), []retro.Said{{URL: "https://x/1", Body: "1 yes, in " + "/root/a", At: c.Now()}}
-	if out, page, err := Decide(x, retro.ByPerson, body, nil); err == nil || !strings.Contains(err.Error(), "no answer of the person") || page != "" || len(out) != 0 {
+	body, said := Rows(1, ds), []Said{{URL: "https://x/1", Body: "1 yes, in " + "/root/a", At: c.Now()}}
+	if out, page, err := TakeAnswers(x, ByPerson, body, nil); err == nil || !strings.Contains(err.Error(), "no answer of the person") || page != "" || len(out) != 0 {
 		t.Errorf("nobody answered: %+v %q %v", out, page, err)
 	}
-	out, page, err := Decide(x, retro.ByPerson, body, said)
+	out, page, err := TakeAnswers(x, ByPerson, body, said)
 	if err != nil || len(out) != 1 || out[0].Text != "Blessed." || out[0].Refusal != nil || page == "" {
 		t.Fatalf("an answer: %+v %v", out, err)
 	}
-	if _, ds, _ = Decisions(x.Files); ds[0].Answer == nil || ds[0].Answer.Source != "https://x/1" || !ds[0].Answer.At.Equal(c.Now()) || ds[0].Answer.Text != "yes, in ~/a" {
+	if _, ds, _ = Newest(x.Files); ds[0].Answer == nil || ds[0].Answer.Source != "https://x/1" || !ds[0].Answer.At.Equal(c.Now()) || ds[0].Answer.Text != "yes, in ~/a" {
 		t.Errorf("the document: %+v", ds[0].Answer)
 	}
 	if b, _ := tree.Read(r.Dir + "/" + ds[0].ID + ".md"); !strings.Contains(string(b), "**Blessed.** “yes, in ~/a” ([on the issue](https://x/1))") {
@@ -577,10 +577,10 @@ func TestAnAnswerFromTheIssue(t *testing.T) {
 	if r := mustRetro(t, x, Ask{}); r.Report.Number != 2 || !strings.Contains(r.Text, "blessed: retro-1/decision-01, the texts\nthe chosen option: Two: none") {
 		t.Errorf("the next retro: %d %q", r.Report.Number, r.Text)
 	}
-	if out, _, err := Decide(x, retro.ByPerson, body, said); err == nil {
+	if out, _, err := TakeAnswers(x, ByPerson, body, said); err == nil {
 		t.Errorf("an answer to the older retro: %+v %v", out, err)
 	}
-	if _, err := g.CommitEmpty("build it", sio.Trailers{{Key: retro.Trailer, Value: "retro-1/decision-01"}}); err != nil {
+	if _, err := g.CommitEmpty("build it", sio.Trailers{{Key: Trailer, Value: "retro-1/decision-01"}}); err != nil {
 		t.Fatal(err)
 	}
 	if bs := Blessed(x); len(bs) != 0 {
@@ -594,12 +594,12 @@ func TestAnAnswerFromTheIssue(t *testing.T) {
 func TestReportNamesItsGaps(t *testing.T) {
 	x, tree, _, h, _ := retroWorld(t)
 	h.Chats["c1"] = []string{`{"type":"assistant","uuid":"u1","timestamp":"2026-01-08T08:00:00Z","message":{"content":[{"type":"tool_use","id":"t1","name":"Bash","input":{"command":"make all"}}]}}`}
-	if _, err := Log(x, "hook", "session start", "ok", "transcript=/h/projects/p/gone.jsonl"); err != nil {
+	if _, err := learn.Log(x, "hook", "session start", "ok", "transcript=/h/projects/p/gone.jsonl"); err != nil {
 		t.Fatal(err)
 	}
 	r := mustRetro(t, x, Ask{})
 	var all string
-	for p := range retro.Vault(r.Report) {
+	for p := range Vault(r.Report) {
 		b, _ := tree.Read(r.Dir + "/" + p)
 		all += string(b)
 	}
@@ -636,14 +636,14 @@ func TestRetroGivesEachScriptADisposition(t *testing.T) {
 	commit("one goes", nil)
 	clk.Advance(time.Hour)
 	var got []string
-	for _, d := range retro.Dispositions(mustRetro(t, x, Ask{}).Report.Scripts) {
+	for _, d := range Dispositions(mustRetro(t, x, Ask{}).Report.Scripts) {
 		got = append(got, d.Path+" "+string(d.Disposition))
 	}
 	want := []string{"docs/scripts/work-A-1/count.py promote", "docs/scripts/work-A-2/look.sh drop", "docs/scripts/work-A-2/sum.py freeze"}
 	if !slices.Equal(got, want) {
 		t.Errorf("%q", got)
 	}
-	_, ds, err := Decisions(x.Files)
+	_, ds, err := Newest(x.Files)
 	if err != nil || len(ds) != 2 || ds[0].ID != "decision-01" || ds[0].Title != "Ad hoc scripts" || len(ds[0].Findings) != 2 {
 		t.Errorf("the scripts that go wait for the yes of the person: %+v %v", ds, err)
 	}

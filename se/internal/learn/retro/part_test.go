@@ -1,4 +1,4 @@
-package learn
+package retro
 
 import (
 	"errors"
@@ -12,7 +12,6 @@ import (
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
-	"se/internal/learn/retro"
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/testkit/hubkit"
@@ -70,7 +69,7 @@ func TestLearnPartStarts(t *testing.T) {
 // The harness gives the agent of a retro the tools of its line tools: and no other. So the line is the wall: three tools that
 // read, and two of SE by the names that the plugin gives them.
 func TestRetroAgentHasNoToolThatWrites(t *testing.T) {
-	b, err := os.ReadFile("agents/se-retro.md")
+	b, err := os.ReadFile("../agents/se-retro.md")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +91,7 @@ func TestRetroAgentHasNoToolThatWrites(t *testing.T) {
 	// The example of its text is one that SE takes.
 	_, example, _ := strings.Cut(string(b), "```yaml\n")
 	example, _, _ = strings.Cut(example, "```")
-	if _, ds, n, err := retro.Judge(nil, nil, example, strings.ToLower); err != nil || n != 2 || len(ds) != 1 || ds[0].Suggest != "A" {
+	if _, ds, n, err := Judge(nil, nil, example, strings.ToLower); err != nil || n != 2 || len(ds) != 1 || ds[0].Suggest != "A" {
 		t.Errorf("the example: %d %v", n, err)
 	}
 }

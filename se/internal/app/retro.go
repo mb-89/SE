@@ -12,7 +12,6 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/learn"
 	"se/internal/learn/notes"
 	retrospect "se/internal/learn/retro"
 	"se/internal/msg"
@@ -30,15 +29,15 @@ func retro(x sio.IO, args map[string]any, t cli.Term) cli.Answer {
 	}
 	asked, _ := args["overhaul"].(bool)
 	findings, judged := args["findings"].(string)
-	var r learn.Retro
+	var r retrospect.Retro
 	var err error
 	switch {
 	case judged && asked:
 		return cli.Refuse(errid.CliUsage, "--findings starts no retro", "se retro --overhaul, then se retro --findings <findings>")
 	case judged:
-		r, err = learn.AddFindings(x, findings)
+		r, err = retrospect.AddFindings(x, findings)
 	default:
-		r, err = learn.RunRetro(x, learn.Ask{Overhaul: asked, Rules: switchable(), Commands: droppable(x), Live: liveAsk(x), IsTest: checks.IsTest})
+		r, err = retrospect.RunRetro(x, retrospect.Ask{Overhaul: asked, Rules: switchable(), Commands: droppable(x), Live: liveAsk(x), IsTest: checks.IsTest})
 	}
 	var refused *msg.Refusal
 	switch {
@@ -63,7 +62,7 @@ func retro(x sio.IO, args map[string]any, t cli.Term) cli.Answer {
 // asking gives the agent what comes next: it shows the report, and writes the issue in which the person decides. Without
 // se-flow no issue can be read, and the person decides in the chat.
 func asking(x sio.IO) []string {
-	n, ds, err := learn.Decisions(x.Files)
+	n, ds, err := retrospect.Newest(x.Files)
 	if err != nil {
 		return nil // the report of this run says what is broken
 	}
@@ -73,7 +72,7 @@ func asking(x sio.IO) []string {
 		return append(lines, "Nobody knows how the person answers it: Git does not say whether se-flow manages the project ("+err.Error()+"). Call again.")
 	}
 	if !flow {
-		open := retrospect.Questions(ds) + retrospect.NoteQuestions(learn.Noted(x.Files))
+		open := retrospect.Questions(ds) + retrospect.NoteQuestions(retrospect.NewestNotes(x.Files))
 		if open == "" {
 			return append(lines, "Nothing waits for a decision. Ask the person whether they want to say something about it; then call se_retro_answer with their own words.")
 		}
@@ -93,7 +92,7 @@ func asking(x sio.IO) []string {
 func retroAnswer(x sio.IO, args map[string]any) cli.Answer {
 	number, _ := strconv.Atoi(fmt.Sprint(args["issue"]))
 	words, _ := args["words"].(string)
-	var out []learn.Outcome
+	var out []retrospect.Outcome
 	var page string
 	var err error
 	var issue work.SavedIssue
@@ -113,10 +112,10 @@ func retroAnswer(x sio.IO, args map[string]any) cli.Answer {
 			for _, c := range issue.Person {
 				said = append(said, retrospect.Said(c))
 			}
-			out, page, err = learn.Decide(x, retrospect.ByPerson, issue.Body, said)
+			out, page, err = retrospect.TakeAnswers(x, retrospect.ByPerson, issue.Body, said)
 		}
 	default:
-		out, page, err = learn.Decide(x, retrospect.BySession, "", []retrospect.Said{{Body: words, At: x.Clock.Now()}})
+		out, page, err = retrospect.TakeAnswers(x, retrospect.BySession, "", []retrospect.Said{{Body: words, At: x.Clock.Now()}})
 	}
 	var refused *msg.Refusal
 	switch {
@@ -147,15 +146,15 @@ func retroAnswer(x sio.IO, args map[string]any) cli.Answer {
 			lines = append(lines, o.Brief)
 		}
 	}
-	if flow && slices.ContainsFunc(out, func(o learn.Outcome) bool { return o.Brief != "" }) {
+	if flow && slices.ContainsFunc(out, func(o retrospect.Outcome) bool { return o.Brief != "" }) {
 		lines = append(lines, "The issue goes to the project with node .flow/flow.html new work-item <file>.")
 	}
-	if _, ds, err := learn.Decisions(x.Files); err == nil {
+	if _, ds, err := retrospect.Newest(x.Files); err == nil {
 		if open := retrospect.Open(ds); len(open) > 0 {
 			lines = append(lines, "Still open: "+strings.Join(open, "; ")+".")
 		}
 	}
-	if left := retrospect.NoteQuestions(learn.Noted(x.Files)); left != "" && !flow {
+	if left := retrospect.NoteQuestions(retrospect.NewestNotes(x.Files)); left != "" && !flow {
 		lines = append(lines, "Did the words answer an open note? Then call again with its line, such as note 1 <their words>.", strings.TrimSpace(left))
 	}
 	if page != "" {
@@ -183,7 +182,7 @@ func keepNote(x sio.IO, words string) string {
 // droppable gives the commands that this project can drop: those of its tool files, those of a module that its se.yaml names,
 // and those of a module whose source it holds, as SE's own repository does. In any other project, SE's own commands are not its
 // to drop. Each has the file that brought it, and a text that stands there since then.
-func droppable(x sio.IO) []learn.Command {
+func droppable(x sio.IO) []retrospect.Command {
 	ms, err := manifests(x)
 	own, err2 := resolve.Load(resolve.Builtin())
 	if errors.Join(err, err2) != nil {
@@ -195,7 +194,7 @@ func droppable(x sio.IO) []learn.Command {
 		}
 	}
 	mine, answered := commands(), here(x, "")
-	var out []learn.Command
+	var out []retrospect.Command
 	for _, m := range ms {
 		source, installed := m.Path(), false
 		if slices.ContainsFunc(own, func(o *resolve.Manifest) bool { return o.Element == m.Element }) {
@@ -215,7 +214,7 @@ func droppable(x sio.IO) []learn.Command {
 			case strings.HasSuffix(source, "/module.yaml"):
 				since = "name: " + c.Name + "\n"
 			}
-			out = append(out, learn.Command{Name: c.Name, Sent: mine[c.Name] == nil && answered[c.Request] == nil, Source: source, Since: since})
+			out = append(out, retrospect.Command{Name: c.Name, Sent: mine[c.Name] == nil && answered[c.Request] == nil, Source: source, Since: since})
 		}
 	}
 	return out

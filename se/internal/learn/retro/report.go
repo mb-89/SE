@@ -4,22 +4,11 @@ import (
 	"cmp"
 	"encoding/csv"
 	"fmt"
-	"path"
-	"regexp"
 	"strings"
 	"time"
 
 	"se/internal/learn/live"
 )
-
-// IsFile says whether p is a report of a retro, which no commit adds (F57.h): a file in docs/retros/ or docs/retro/, or one
-// named retro.md or retro-<n>.md in any folder. The reports that SE keeps in .se/ are none: Git ignores them.
-func IsFile(p string) bool {
-	p = strings.ToLower(path.Clean(strings.ReplaceAll(p, "\\", "/")))
-	return !strings.HasPrefix(p, ".se/") && (strings.HasPrefix(p, "docs/retros/") || strings.HasPrefix(p, "docs/retro/") || reportName.MatchString(path.Base(p)))
-}
-
-var reportName = regexp.MustCompile(`^retro(-\d+)?\.md$`)
 
 // Report is all that one retro read and measured. Vault writes it; nothing in it is a model's judgement.
 type Report struct {
@@ -62,6 +51,16 @@ type Repo struct {
 
 // Missing is something the retro could not read or check: what, why, and what makes it work next time.
 type Missing struct{ What, Why, Remedy string }
+
+// Lack adds something that the retro could not read.
+func (r *Report) Lack(what, why, remedy string) {
+	r.Missing = append(r.Missing, Missing{what, why, remedy})
+}
+
+// Skip adds something that the retro did not check.
+func (r *Report) Skip(what, why, remedy string) {
+	r.NotChecked = append(r.NotChecked, Missing{what, why, remedy})
+}
 
 // Noted is an open note: where it came from and its words, without private data. It is open until Became says what became of it.
 type Noted struct {

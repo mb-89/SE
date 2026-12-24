@@ -1,4 +1,4 @@
-package learn
+package retro
 
 import (
 	"errors"
@@ -8,6 +8,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/learn"
 	"se/internal/learn/notes"
 	"se/internal/module"
 	"se/internal/msg"
@@ -34,7 +35,7 @@ func Run(h module.Host) (func(), error) {
 // note, until se new makes the workspace a project while its sessions stay open.
 func Starter(project func(top string) bool) func(string, sio.Hub) func() {
 	return func(top string, h sio.Hub) func() {
-		p, err := h.Port(ModuleName)
+		p, err := h.Port(learn.ModuleName)
 		if err != nil {
 			return func() {}
 		}
@@ -60,7 +61,7 @@ func Starter(project func(top string) bool) func(string, sio.Hub) func() {
 			}
 		}
 		again()
-		// The owner of the settings writes when se.yaml comes: the counts of the status bar then know the notes.
+		// The learn.ModuleName of the settings writes when se.yaml comes: the counts of the status bar then know the notes.
 		unwatch, err := p.Watch(notes.SettingsName, func(sio.Value) { again() })
 		if err != nil {
 			unwatch = func() {}

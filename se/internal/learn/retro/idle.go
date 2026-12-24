@@ -1,4 +1,4 @@
-package learn
+package retro
 
 import (
 	"slices"
@@ -6,7 +6,7 @@ import (
 	"time"
 
 	sio "se/internal/io"
-	"se/internal/learn/retro"
+	"se/internal/learn"
 )
 
 // idleDays is the time after which a command that nobody ran counts as unused.
@@ -23,10 +23,10 @@ type Command struct {
 
 // idle gives the commands that nobody ran in the last idleDays, by the operation log, and how many it cannot judge, as the log
 // does not name the runs of their kind for so long, or the project does not have them for so long.
-func idle(x sio.IO, commands []Command, now time.Time) (unused []retro.Unused, early int) {
-	lines, _ := logLines(x) // a log that cannot be read is named by the retro itself
+func idle(x sio.IO, commands []Command, now time.Time) (unused []Unused, early int) {
+	lines, _ := learn.LogLines(x) // a log that cannot be read is named by the retro itself
 	first, last := map[bool]time.Time{}, map[string]time.Time{}
-	for _, l := range retro.OpLines(lines, time.Time{}) {
+	for _, l := range OpLines(lines, time.Time{}) {
 		c, ok := ran(commands, l.Op)
 		if !ok {
 			continue
@@ -45,10 +45,10 @@ func idle(x sio.IO, commands []Command, now time.Time) (unused []retro.Unused, e
 		case from.IsZero() || from.After(long) || !there(x, c, long):
 			early++
 		default:
-			unused = append(unused, retro.Unused{Name: c.Name, From: from, Last: last[c.Name]})
+			unused = append(unused, Unused{Name: c.Name, From: from, Last: last[c.Name]})
 		}
 	}
-	slices.SortFunc(unused, func(a, b retro.Unused) int { return strings.Compare(a.Name, b.Name) })
+	slices.SortFunc(unused, func(a, b Unused) int { return strings.Compare(a.Name, b.Name) })
 	return unused, early
 }
 

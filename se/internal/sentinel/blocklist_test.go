@@ -6,7 +6,6 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
-	sentinelpart "se/internal/sentinel/part"
 	"slices"
 	"strings"
 	"testing"
@@ -24,12 +23,12 @@ import (
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
 	"se/internal/land"
-	"se/internal/learn"
 	retrospect "se/internal/learn/retro"
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/sedoc"
 	"se/internal/sentinel"
+	sentinelpart "se/internal/sentinel/part"
 	"se/internal/settings"
 	"se/internal/state"
 	"se/internal/testkit/hubkit"
@@ -223,11 +222,11 @@ func TestEachBlockedActHasItsWay(t *testing.T) {
 		}},
 		"tests.direct": {line: "go test ./...", test: "../testsel/affected_test.go"},
 		"retro.report": {edit: report, way: func(t *testing.T, x sio.IO, _ *vcs.Fake) {
-			_, ds, err := learn.Decisions(x.Files)
+			_, ds, err := retrospect.Newest(x.Files)
 			if err != nil || len(ds) == 0 {
 				t.Fatalf("no decision: %v", err)
 			}
-			if _, _, err := learn.Decide(x, retrospect.ByPerson, retrospect.Rows(1, ds), []retrospect.Said{{URL: "https://example.org/1", Body: "1 yes, with a short name", At: x.Clock.Now()}}); err != nil {
+			if _, _, err := retrospect.TakeAnswers(x, retrospect.ByPerson, retrospect.Rows(1, ds), []retrospect.Said{{URL: "https://example.org/1", Body: "1 yes, with a short name", At: x.Clock.Now()}}); err != nil {
 				t.Fatal(err)
 			}
 			holds(t, x, report, "with a short name")

@@ -11,8 +11,8 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/keep"
-	"se/internal/learn"
 	"se/internal/learn/notes"
+	retrospect "se/internal/learn/retro"
 	"se/internal/msg"
 	"se/internal/process"
 	"se/internal/state"
@@ -99,7 +99,7 @@ func prepared(x sio.IO, s state.Step, model []state.Step, t cli.Term) (done func
 		return refuse(state.Places(s)+" says nothing of these points for chapter "+chapterOf(g)+": "+strings.Join(lack, "; "),
 			`write each into a section "Points from earlier chapters", with done, dropped or open and where one sees it`)
 	}
-	open, settle, err := learn.OpenNotes(x)
+	open, settle, err := retrospect.OpenNotes(x)
 	if err != nil {
 		return refuse("the open notes cannot be read ("+err.Error()+")", "se status starts SE")
 	}

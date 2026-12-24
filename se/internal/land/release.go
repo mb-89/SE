@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
-	"se/internal/sentinel"
 	"slices"
 	"strconv"
 	"strings"
@@ -19,8 +18,9 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/vcs"
-	"se/internal/learn"
+	"se/internal/learn/retro"
 	"se/internal/private"
+	"se/internal/sentinel"
 	"se/internal/state"
 	"se/internal/testsel"
 	wstate "se/internal/work/state"
@@ -245,7 +245,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 			open = append(open, f)
 		}
 	}
-	risks, err := learn.HighRisks(x.Files)
+	risks, err := retro.HighRisks(x.Files)
 	if err != nil {
 		return stopped(err, "read the RAID register")
 	}

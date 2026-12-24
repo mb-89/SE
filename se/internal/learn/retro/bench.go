@@ -1,4 +1,4 @@
-package learn
+package retro
 
 import (
 	"encoding/json"
@@ -11,6 +11,7 @@ import (
 	"se/internal/errid"
 	"se/internal/install"
 	sio "se/internal/io"
+	"se/internal/learn"
 )
 
 const (
@@ -54,7 +55,7 @@ func Bench(x sio.IO, args []string, foreign string, uses []Use, ask LiveAsk) cli
 		return cli.Refuse(errid.StateForeign, "foreign project: SE keeps no bench here", foreign)
 	}
 	start := x.Clock.Now()
-	if err := x.Files.Write(BenchSample, []byte("# Sample\n\nThe bench checks this file as a changed file.\n"), owner); err != nil {
+	if err := x.Files.Write(BenchSample, []byte("# Sample\n\nThe bench checks this file as a changed file.\n"), learn.ModuleName); err != nil {
 		return cli.Fail(errid.StateWrite, "cannot write "+BenchSample+" ("+err.Error()+")", "check "+benchDir+", then se bench again")
 	}
 	ref := x.Clock.Reference().Seconds()
@@ -105,7 +106,7 @@ func Bench(x sio.IO, args []string, foreign string, uses []Use, ask LiveAsk) cli
 	p := benchDir + "/" + start.UTC().Format("20060102T150405Z") + ".json"
 	b, err := json.MarshalIndent(record, "", " ")
 	if err == nil {
-		err = x.Files.Write(p, append(b, '\n'), owner)
+		err = x.Files.Write(p, append(b, '\n'), learn.ModuleName)
 	}
 	if err != nil {
 		return cli.Fail(errid.StateWrite, "cannot keep the bench in "+p+" ("+err.Error()+")", "check "+benchDir+", then se bench again")
@@ -163,7 +164,7 @@ func BenchCommit(x sio.IO) error {
 	const p = benchRepo + "/" + benchFile
 	old, _ := x.Files.Read(p) // none on the first run
 	n, _ := strconv.Atoi(strings.TrimSpace(string(old)))
-	if err := x.Files.Write(p, []byte(strconv.Itoa(n+1)+"\n"), owner); err != nil {
+	if err := x.Files.Write(p, []byte(strconv.Itoa(n+1)+"\n"), learn.ModuleName); err != nil {
 		return err
 	}
 	_, err = g.Commit("step bench", sio.Trailers{{Key: "SE-Step", Value: "bench"}}, []string{benchFile})

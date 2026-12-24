@@ -1,4 +1,4 @@
-package learn
+package retro
 
 import (
 	"errors"
@@ -13,6 +13,7 @@ import (
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/learn"
 	"se/internal/learn/notes"
 	"se/internal/log"
 	"se/internal/msg"
@@ -250,7 +251,7 @@ func TestFailedRetroLeavesTheNotes(t *testing.T) {
 // A note that comes while a retro closes others is neither lost nor uncounted: the last count is what the store holds.
 func TestNoteDuringARetroIsCounted(t *testing.T) {
 	_, b, store := noteWorld(t)
-	p, err := b.Port(ModuleName)
+	p, err := b.Port(learn.ModuleName)
 	if err != nil {
 		t.Fatal(err)
 	}
