@@ -23,13 +23,17 @@ import (
 const OnKey = "se.pre-push"
 
 // PrePushUsage names the forms of se pre-push.
-const PrePushUsage = "se pre-push [<remote>] [--refs -], or se pre-push --on"
+const PrePushUsage = "se pre-push [<remote>] [--refs - [--hook]], or se pre-push --on"
+
+// HookRefusal is the exit code of a refusal for the hook of SE (--hook). A program of Go that breaks ends with 2, as a refusal does
+// elsewhere, and a broken SE stops no push.
+const HookRefusal = 4
 
 // refsLimit is the size of the lines of Git that are read.
 const refsLimit = 1 << 20
 
 // PrePush is `se pre-push`. With --refs - the lines of Git's hook come on in: "<local ref> <commit> <remote ref> <commit>"
-// each. Without it the commit that is checked out is judged against the default branch of the remote. --on switches the
+// each; with --hook too a refusal ends with HookRefusal. Without it the commit that is checked out is judged against the default branch of the remote. --on switches the
 // hook on again in this clone. Only a refusal stops a push: a verdict that SE cannot give, also as it breaks, is a warning. A refusal names to a
 // person the word that goes past it, and never to an agent (prc-017).
 func PrePush(x sio.IO, schema state.Schema, args []string, in io.Reader) (a cli.Answer) {
@@ -38,11 +42,13 @@ func PrePush(x sio.IO, schema state.Schema, args []string, in io.Reader) (a cli.
 			a = unchecked(fmt.Errorf("SE broke: %v", p))
 		}
 	}()
-	remote, refs, on := "", false, false
+	remote, refs, on, hook := "", false, false, false
 	for i := 0; i < len(args); i++ {
 		switch a := args[i]; {
 		case a == "--on":
 			on = true
+		case a == "--hook":
+			hook = true
 		case a == "--refs" && i+1 < len(args) && args[i+1] == "-":
 			refs, i = true, i+1
 		case strings.HasPrefix(a, "-") || remote != "":
@@ -58,6 +64,9 @@ func PrePush(x sio.IO, schema state.Schema, args []string, in io.Reader) (a cli.
 		return hookOn(x, releaseBranch(x, schema))
 	}
 	a = asOne(x, schema, cmp.Or(remote, "origin"), refs, in)
+	if a.Kind == cli.Refusal && hook {
+		a.Exit = HookRefusal
+	}
 	if a.Kind == cli.Refusal && state.ByPerson(x) {
 		a.Note.Remedy += "; to push it all the same: git push --no-verify"
 	}
@@ -118,14 +127,29 @@ func unchecked(err error) cli.Answer {
 	return cli.Result("").Warn("pre-push: no verdict ("+err.Error()+"); the push goes unchecked", "se push, which checks first")
 }
 
-// judge gives the verdict on the lines of a push to the remote: the first refusal, or nothing. What each line sends is read for
-// private data, and the findings count for the branches main and release.
+// judge gives the verdict on the lines of a push to the remote: the first refusal, or nothing, with what the lines before it warn of. What
+// each line sends is read for private data, and the findings count for the branches main and release. A line with no verdict ends nothing:
+// the next one can hold what stops the push.
 func judge(x sio.IO, remote, main, release string, lines []string) cli.Answer {
 	said, chat := cli.Result(""), x.Harness.Caller(x.Env).Chat
+	hear := func(a cli.Answer) (stops bool) { // takes the warnings of a, each once
+		for _, w := range a.Warnings {
+			if !slices.Contains(said.Warnings, w) {
+				said.Warnings = append(said.Warnings, w)
+			}
+		}
+		if stops = a.Kind != cli.Done; stops {
+			a.Warnings = said.Warnings
+			said = a
+		}
+		return stops
+	}
+	named := checks.RemoteName(x, remote)
 	for _, l := range lines {
 		f := strings.Fields(l)
 		if len(f) != 4 {
-			return cli.Refuse(errid.CliUsage, fmt.Sprintf("pre-push cannot read the line %q", l), `give the lines of Git's pre-push hook: "<local ref> <commit> <remote ref> <commit>"`)
+			hear(cli.Refuse(errid.CliUsage, fmt.Sprintf("pre-push cannot read the line %q", l), `give the lines of Git's pre-push hook: "<local ref> <commit> <remote ref> <commit>"`))
+			return said
 		}
 		if strings.Trim(f[1], "0") == "" { // a delete sends nothing
 			continue
@@ -134,36 +158,31 @@ func judge(x sio.IO, remote, main, release string, lines []string) cli.Answer {
 		if strings.HasPrefix(f[0], "refs/tags/") {
 			ref = f[0] // a tag has a message of its own
 		}
-		if no := kept(x, remote, ref, "git push"); no != nil {
-			return *no
+		if no := kept(x, remote, ref, "git push"); no != nil && hear(*no) {
+			return said
 		}
 		branch, isBranch := strings.CutPrefix(f[2], "refs/heads/")
 		if isBranch {
-			sends, err := checks.PushTakes(x, remote, f[1], f[3], chat)
-			if err != nil {
-				return unchecked(err)
+			a := cli.Result("")
+			if sends, err := checks.PushTakes(x, remote, f[1], f[3], chat); err != nil {
+				a = unchecked(err)
+			} else if stop, warns := goesOut(x, sends, chat, "; then push again"); len(stop) > 0 {
+				a = cli.RefuseAll(errid.LandPushBlocked, "stop the push", "fix each one below, then push again", stop)
+			} else {
+				for _, w := range warns {
+					a = a.Warn(w.Cause, w.Remedy)
+				}
 			}
-			stop, warns := goesOut(x, sends, chat, "; then push again")
-			if len(stop) > 0 {
-				return cli.RefuseAll(errid.LandPushBlocked, "stop the push", "fix each one below, then push again", stop)
+			if hear(a) || hear(losses(x, named, main, f[1], f[3], branch != main && branch != release)) {
+				return said
 			}
-			for _, w := range warns {
-				said = said.Warn(w.Cause, w.Remedy)
-			}
-			a := losses(x, remote, main, f[1], f[3], branch != main && branch != release)
-			if a.Kind != cli.Done {
-				return a
-			}
-			said.Warnings = append(said.Warnings, a.Warnings...)
 		}
 		if !isBranch || branch != main && branch != release {
 			continue
 		}
-		a := verdict(x, branch, branch == release && branch != main, f[1], f[3])
-		if a.Kind != cli.Done {
-			return a
+		if hear(verdict(x, branch, branch == release && branch != main, f[1], f[3])) {
+			return said
 		}
-		said.Warnings = append(said.Warnings, a.Warnings...) // a warning ends nothing: the next line can hold what stops the push
 	}
 	return said
 }

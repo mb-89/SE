@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"se/internal/api"
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/files"
@@ -139,5 +140,30 @@ func TestAPushSaysWhatItsDeletionLoses(t *testing.T) {
 	}
 	if a := Push(x, schema(), ""); a.Kind != cli.Done || !slices.ContainsFunc(a.Warnings, func(n cli.Note) bool { return strings.Contains(n.Cause, want) }) {
 		t.Errorf("se push, with a message that names it: %+v", a)
+	}
+}
+
+// What a join lost is said also where a later line, or a later check of the same line, stops the push: the person hears all of it at once.
+// A new branch of a push to the address of the remote is compared with what the remote has, as one to its name.
+//
+// serves: F26.a
+func TestALossIsToldWithARefusal(t *testing.T) {
+	const want = "lost the item F1, which its parent "
+	tells := func(a cli.Answer) bool {
+		return slices.ContainsFunc(a.Warnings, func(n cli.Note) bool { return strings.Contains(n.Cause, want) })
+	}
+	x, _, g := world(t)
+	far(t, g)
+	main := lostJoin(t, x, g)
+	x.Hub = indexHub(t, x.Files, g)
+	if a := PrePush(x, schema(), []string{"/far", "--refs", "-"}, strings.NewReader(lineTo(t, x, "work", none))); a.Kind != cli.Done || !tells(a) {
+		t.Errorf("a new branch, by the address: %+v", a)
+	}
+	given(t, x, api.Finding{Rule: "chk-034", Path: "docs/UC1.md", Severity: "error", Cause: "TestA failed", Remedy: "fix it"})
+	if a := asked(x, lineTo(t, x, "main", main)); a.Kind != cli.Refusal || !tells(a) {
+		t.Errorf("an error on the same line: %+v", a)
+	}
+	if a := asked(x, lineTo(t, x, "work", main)+lineTo(t, x, "main", main)); a.Kind != cli.Refusal || !tells(a) {
+		t.Errorf("an error on the next line: %+v", a)
 	}
 }

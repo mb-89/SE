@@ -4,12 +4,13 @@
 # --no-verify, and switches it off with git config se.pre-push false. The other acts it judges for an agent alone, and ends for a person at once.
 name=${0##*/} se=@se@
 agent=$CLAUDE_CODE_SESSION_ID$CLAUDE_CODE_CHILD_SESSION # not CLAUDECODE: the terminal of an editor has it too
-[ -n "$SE_PUSH" ] && [ -z "$agent" ] && exit 0 # SE pushes, and has checked
 if [ "$name" = pre-push ]; then refs=$(cat); fi
-checked() { # a SE that is broken or gone stops no push
+( # what SE asks: its exit ends these brackets alone, and the hook of Git LFS comes after them
+[ -n "$SE_PUSH" ] && [ -z "$agent" ] && exit 0 # SE pushes, and has checked
+checked() { # a SE that is broken or gone stops no push; a program that breaks can end with 1 or 2, so 4 is the refusal
   [ -n "$refs" ] && [ -z "$SE_PUSH" ] && [ "$(git config --bool --get se.pre-push 2>/dev/null)" != false ] || return 0
-  printf '%s\n' "$refs" | "$se" pre-push "$1" --refs -
-  case $? in 0) ;; 2) exit 1 ;; *) echo "se: pre-push: SE gave no answer; the push goes unchecked" >&2 ;; esac
+  printf '%s\n' "$refs" | "$se" pre-push "$1" --refs - --hook
+  case $? in 0) ;; 4) exit 1 ;; *) echo "se: pre-push: SE gave no answer; the push goes unchecked" >&2 ;; esac
 }
 if [ -z "$agent" ]; then # the person's own terminal, and SE's own Git
   [ "$name" != pre-push ] || checked "$1"
@@ -72,3 +73,13 @@ REFS
   while [ $# -gt 1 ]; do git update-ref "refs/se/gone/${1#refs/heads/}" "$2" || echo "se: this clone does not keep the commit $2 of $1" >&2; shift 2; done ;;
 esac
 exit 0
+) || exit
+# This hook stands where the one of Git LFS would, which sends the large files of a push: where the clone uses Git LFS it runs here
+case $name in pre-push) [ -n "$refs" ] ;; post-merge) ;; *) false ;; esac || exit 0
+if ! command -v git-lfs > /dev/null; then
+  [ "$name" = pre-push ] && [ -d "$(git rev-parse --git-common-dir)/lfs" ] || exit 0
+  echo "se: this clone uses Git LFS, and git-lfs is not there: the large files would not go; remedy: install git-lfs, then push again" >&2
+  exit 1
+fi
+[ -d "$(git rev-parse --git-common-dir)/lfs" ] || grep -qs filter=lfs .gitattributes || exit 0
+if [ "$name" = pre-push ]; then printf '%s\n' "$refs" | git lfs pre-push "$@"; else git lfs "$name" "$@"; fi

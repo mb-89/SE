@@ -62,7 +62,7 @@ func (k Kind) exit() int { return [...]int{Done: 0, Refusal: 2, Critical: 1, Not
 type Answer struct {
 	Kind     Kind
 	Result   string   // Done: stdout
-	Warnings []Note   // Done: stderr
+	Warnings []Note   // Done, Refusal: stderr
 	Note     Note     // Refusal, Critical
 	Each     []Note   // Refusal: every cause that stops it, each with its remedy; Note says how many
 	Details  []string // what the op log keeps with the command ("rule=chk-035"), C06
@@ -71,7 +71,8 @@ type Answer struct {
 	// Findings are the findings the command met, to keep or to close (C05): E4 reports them after the command
 	Findings []api.Finding
 	// Exit is, for Done, the exit code of a program that had the terminal (an agent session, C21, C38 use 6); the
-	// command's exit code is that program's; 1 when se test ran and a test failed. 0 for every other answer.
+	// command's exit code is that program's; 1 when se test ran and a test failed. For a Refusal, the exit code in place of 2 where a
+	// caller must tell it from a program that broke (se pre-push --hook). 0 for every other answer.
 	Exit int
 	// Input is the tool input a hook answer gives the harness to run in place of the call's (the door's rewrite, C29)
 	Input string
@@ -138,9 +139,15 @@ func (a Answer) Write(cmd string, stdout, stderr io.Writer) int {
 			return a.Exit
 		}
 	case Refusal:
+		for _, w := range a.Warnings {
+			fmt.Fprintln(stderr, w.line("warning"))
+		}
 		fmt.Fprintln(stderr, a.Note.line("refused"))
 		for i, n := range a.Each {
 			fmt.Fprintf(stderr, "  %d. %s; remedy: %s\n", i+1, msg.WithID(errid.Text(n.ID), n.Cause), n.Remedy)
+		}
+		if a.Exit != 0 {
+			return a.Exit
 		}
 	case Critical:
 		fmt.Fprintln(stderr, a.Note.line("critical"))

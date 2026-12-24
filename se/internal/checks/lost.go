@@ -41,6 +41,16 @@ type Span struct {
 	Main             string // the default branch: what it lacks is no loss of this push; "" for a push to it
 }
 
+// RemoteName gives the remote of a push by its name, where Git gives the address. The address of no remote loses its sign-in: what the sentinel says
+// goes into the log, a note and a line to type.
+func RemoteName(x sio.IO, remote string) string {
+	rs, err := x.VCS.Remotes()
+	if i := slices.IndexFunc(rs, func(r sio.Remote) bool { return r.URL == remote }); err == nil && i >= 0 {
+		return rs[i].Name
+	}
+	return sio.NoLogin(remote)
+}
+
 // LostInJoins gives what the joins of the span lost. A join says that a loss is on purpose when its message, or that of a later commit
 // of the span, has the name of the thing. In a shallow clone it brings the missing commits from the remote ("" for none); left is the
 // number of the joins for which it could not, and which are not compared.

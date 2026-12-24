@@ -81,7 +81,7 @@ func gitHook(x sio.IO, args []string, stdin io.Reader, stderr io.Writer) int {
 	if len(args) > 4 && args[0] == "delete" {
 		args = away(x, args)
 	} else if len(args) > 2 && args[0] == "push" {
-		args = append(slices.Clone(args[:2]), remoteName(x, args[2]))
+		args = append(slices.Clone(args[:2]), checks.RemoteName(x, args[2]))
 	}
 	if len(args) == 0 || args[0] != "files" {
 		return judged(x, args, stderr)
@@ -100,16 +100,6 @@ func gitHook(x sio.IO, args []string, stdin io.Reader, stderr io.Writer) int {
 	return eachTaken(x, no, err, stderr)
 }
 
-// remoteName gives the remote of a push by its name, where Git gives the address. The address of no remote loses its sign-in: what the sentinel says
-// goes into the log, a note and a line to type.
-func remoteName(x sio.IO, remote string) string {
-	rs, err := x.VCS.Remotes()
-	if i := slices.IndexFunc(rs, func(r sio.Remote) bool { return r.URL == remote }); err == nil && i >= 0 {
-		return rs[i].Name
-	}
-	return sio.NoLogin(remote)
-}
-
 // away makes the act of the hook, {"delete", remote, why, ref, commit, ...}, the one that the sentinel judges (sentinel.deletes): this process asks
 // the remote for its pull requests, once for all the branches. It has the time for it. A verdict of the sentinel has not, and a late one is none.
 func away(x sio.IO, args []string) []string {
@@ -121,7 +111,7 @@ func away(x sio.IO, args []string) []string {
 	if err != nil {
 		silent = sio.NoLogin(gitwords.Line(err))
 	}
-	out := []string{args[0], remoteName(x, args[1]), args[2], silent}
+	out := []string{args[0], checks.RemoteName(x, args[1]), args[2], silent}
 	for w := args[3:]; len(w) > 1; w = w[2:] {
 		out = append(out, w[0], w[1], numbers(pulls[w[1]]))
 	}

@@ -232,6 +232,11 @@ func TestAHookAnswersTheHarness(t *testing.T) {
 	if code := exit.Write("x", &out, &errs); code != 4 || out.Len()+errs.Len() > 0 {
 		t.Errorf("a program with no word: %d %q %q", code, out.String(), errs.String())
 	}
+	no := cli.Refuse(errid.LandPushBlocked, "stop", "fix").Warn("lost", "look")
+	no.Exit = 4
+	if code := no.Write("x", &out, &errs); code != 4 || !strings.HasPrefix(errs.String(), "se: warning: lost; remedy: look\nse: refused: ") {
+		t.Errorf("a refusal with a warning and a code of its own: %d %q", code, errs.String())
+	}
 }
 
 // A line that a person types in the chat has the words that they mean, and a line that SE writes for them reads back as the same words.

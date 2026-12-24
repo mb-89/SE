@@ -1,9 +1,11 @@
 package land
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -154,6 +156,44 @@ func TestAWarningOnOneBranchEndsNoPush(t *testing.T) {
 	}
 }
 
+// A line with no verdict ends nothing: what stops the push can be on the next one.
+//
+// serves: F26.d, F54.d
+func TestALineWithNoVerdictLeavesTheNextOne(t *testing.T) {
+	x, tree, g := world(t)
+	line := lineTo(t, x, "main", none)
+	x.Home = ""
+	_ = tree.Seed(".se/private.local", []byte("Jane Roe\n"))
+	g.InitBare("https://github.com/o/r.git")
+	if err := errors.Join(g.AddRemote("origin", "https://github.com/o/r.git"), g.Tag("v1", "for Jane Roe")); err != nil {
+		t.Fatal(err)
+	}
+	tag := strings.NewReplacer("refs/heads/x", "refs/tags/v1", "refs/heads/main", "refs/tags/v1").Replace(line)
+	x.VCS = noChange{x.VCS}
+	if a := asked(x, line+tag); a.Kind != cli.Refusal || len(a.Warnings) != 1 || !strings.Contains(a.Warnings[0].Cause, "goes unchecked") {
+		t.Errorf("%+v", a)
+	}
+}
+
+// The hook of SE knows a refusal by its own exit code, for a program that breaks can end with the one of any other refusal.
+//
+// serves: F26.d
+func TestTheHookKnowsARefusalFromABreak(t *testing.T) {
+	x, _, _ := world(t)
+	given(t, x, api.Finding{Rule: "chk-034", Path: "a.md", Severity: "error", Cause: "TestA failed", Remedy: "fix it"})
+	for _, c := range []struct {
+		branch string
+		hook   []string
+		code   int
+	}{{"main", []string{"--hook"}, HookRefusal}, {"main", nil, 2}, {"work", []string{"--hook"}, 0}} {
+		a := PrePush(x, schema(), append([]string{"origin", "--refs", "-"}, c.hook...), strings.NewReader(lineTo(t, x, c.branch, none)))
+		var out, errs strings.Builder
+		if code := a.Write("pre-push", &out, &errs); code != c.code {
+			t.Errorf("%s %v: exit %d; want %d: %s", c.branch, c.hook, code, c.code, errs.String())
+		}
+	}
+}
+
 // noChange is a Git that cannot say what changed.
 type noChange struct{ sio.VersionControl }
 
@@ -297,7 +337,7 @@ func TestMachineryBeforeThePush(t *testing.T) {
 	}
 }
 
-// F26.d: Git itself runs the hook, and nobody switches it on. A refusal of se (exit code 2) stops the push of a person and of an agent; a
+// F26.d: Git itself runs the hook, and nobody switches it on. A refusal of se (HookRefusal) stops the push of a person and of an agent; a
 // fault of se, a missing se, SE's own push, the word --no-verify and the switch false do not. The lines of Git reach se.
 func TestHookOfARealPush(t *testing.T) {
 	if os.Getenv("SE_REAL") != "1" {
@@ -330,7 +370,7 @@ func TestHookOfARealPush(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	answers("2")
+	answers("4")
 	x := sio.IO{VCS: r, Install: filepath.ToSlash(filepath.Dir(bin))}
 	if missing := state.SetHooks(x, "release"); missing != "" {
 		t.Fatal(missing)
@@ -352,7 +392,7 @@ func TestHookOfARealPush(t *testing.T) {
 		t.Errorf("a refusal: %v %s", err, out)
 	}
 	told, _ := os.ReadFile(said)
-	if !strings.HasPrefix(string(told), "pre-push origin --refs -\nrefs/heads/main ") || !strings.Contains(string(told), " refs/heads/main "+none) {
+	if !strings.HasPrefix(string(told), "pre-push origin --refs - --hook\nrefs/heads/main ") || !strings.Contains(string(told), " refs/heads/main "+none) {
 		t.Errorf("se got %q", told)
 	}
 	if out, err := run([]string{"SE_PUSH=1"}, "git", "push", "-q", "origin", "main:own"); err != nil {
@@ -361,9 +401,11 @@ func TestHookOfARealPush(t *testing.T) {
 	if err := r.Push("origin", "main:refs/heads/own2"); err != nil {
 		t.Errorf("a push through the port of SE: %v", err)
 	}
-	answers("1")
-	if out, err := run(nil, "git", "push", "-q", "origin", "main:broken"); err != nil || !strings.Contains(out, "goes unchecked") {
-		t.Errorf("a fault of se: %v %s", err, out)
+	for _, code := range []string{"1", "2"} { // SE's own failure, and a program that broke
+		answers(code)
+		if out, err := run(nil, "git", "push", "-q", "origin", "main:broken"+code); err != nil || !strings.Contains(out, "goes unchecked") {
+			t.Errorf("a fault of se, %s: %v %s", code, err, out)
+		}
 	}
 	if err := os.Remove(filepath.Join(bin, "se")); err != nil {
 		t.Fatal(err)
@@ -371,4 +413,71 @@ func TestHookOfARealPush(t *testing.T) {
 	if out, err := run(nil, "git", "push", "-q", "origin", "main:without"); err != nil || !strings.Contains(out, "goes unchecked") {
 		t.Errorf("without se: %v %s", err, out)
 	}
+}
+
+// The hook of SE stands where the one of Git LFS would, so it calls that one: with its words and with the lines of Git, for a push by hand and for
+// SE's own, and only where the clone uses it. What Git LFS refuses stops the push, and what SE refuses never reaches it.
+//
+// serves: F26.d
+func TestTheHookOfGitLFSRunsToo(t *testing.T) {
+	if os.Getenv("SE_REAL") != "1" {
+		t.Skip("real git: SE_REAL=1")
+	}
+	dir := t.TempDir()
+	proj, bin, home := filepath.Join(dir, "proj"), filepath.Join(dir, "path"), filepath.Join(dir, "home", "bin")
+	run := func(line string) (string, error) {
+		c := exec.Command("sh", "-c", line)
+		c.Dir = proj
+		c.Env = append(os.Environ(), "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"), "CLAUDE_CODE_SESSION_ID=", "CLAUDE_CODE_CHILD_SESSION=",
+			"GIT_AUTHOR_NAME=x", "GIT_AUTHOR_EMAIL=x@example.com", "GIT_COMMITTER_NAME=x", "GIT_COMMITTER_EMAIL=x@example.com")
+		b, err := c.CombinedOutput()
+		return string(b), err
+	}
+	said := filepath.Join(dir, "said")
+	program := func(p, text string) {
+		t.Helper()
+		if err := os.WriteFile(p, []byte("#!/bin/sh\n"+text), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	lfs := func(code string) {
+		program(filepath.Join(bin, "git-lfs"), "echo \"$@\" >> '"+filepath.ToSlash(said)+"'\n[ $1 != pre-push ] || cat >> '"+filepath.ToSlash(said)+"'\nexit "+code+"\n")
+	}
+	for _, d := range []string{proj, bin, home} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	program(filepath.Join(home, "se"), "cat > /dev/null\nexit 0\n")
+	lfs("0")
+	if out, err := run("git init -q -b main && git init -q --bare ../far.git && git remote add origin ../far.git && git commit -q --allow-empty -m one && git branch side && git commit -q --allow-empty -m two"); err != nil {
+		t.Fatal(out)
+	}
+	if missing := state.SetHooks(sio.IO{VCS: vcs.At(proj), Install: filepath.ToSlash(filepath.Dir(home))}, "release"); missing != "" {
+		t.Fatal(missing)
+	}
+	heard := func() string {
+		b, _ := os.ReadFile(said)
+		_ = os.Remove(said)
+		return string(b)
+	}
+	step := func(line string, goes bool, want string) {
+		t.Helper()
+		out, err := run(line)
+		if got := heard(); (err == nil) != goes || !strings.HasPrefix(got, want) || want == "" && got != "" {
+			t.Errorf("%s: %v %s; git-lfs heard %q; want %q", line, err, out, got, want)
+		}
+	}
+	step("git push -q origin main:a", true, "") // nobody uses it here
+	if err := os.WriteFile(filepath.Join(proj, ".gitattributes"), []byte("*.bin filter=lfs diff=lfs merge=lfs -text\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	step("git push -q origin main:b", true, "pre-push origin ../far.git\nrefs/heads/main ")
+	step("SE_PUSH=1 git push -q origin main:c", true, "pre-push origin ../far.git\nrefs/heads/main ")
+	step("git checkout -q side && git merge -q --ff-only main", true, "post-merge 0\n")
+	lfs("2")
+	step("git push -q origin main:d", false, "pre-push origin ../far.git\n")
+	lfs("0")
+	program(filepath.Join(home, "se"), "cat > /dev/null\nexit "+strconv.Itoa(HookRefusal)+"\n")
+	step("git push -q origin main:e", false, "")
 }
