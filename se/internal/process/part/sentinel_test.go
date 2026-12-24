@@ -2,8 +2,10 @@ package part
 
 import (
 	"encoding/json"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -284,6 +286,10 @@ func TestATestByHandInAnOrdinaryProject(t *testing.T) {
 	if os.Getenv("SE_REAL") != "1" {
 		t.Skip("real Go and Git: set SE_REAL=1")
 	}
+	for _, who := range []string{"AUTHOR", "COMMITTER"} {
+		t.Setenv("GIT_"+who+"_NAME", "t")
+		t.Setenv("GIT_"+who+"_EMAIL", "t@example.com")
+	}
 	for name, c := range map[string]struct {
 		files map[string]string
 		stops bool
@@ -299,6 +305,9 @@ func TestATestByHandInAnOrdinaryProject(t *testing.T) {
 		}
 		g := vcs.Real{Dir: top}
 		if err := g.Init("main"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := g.Commit("start", nil, append(slices.Collect(maps.Keys(c.files)), "se.yaml")); err != nil {
 			t.Fatal(err)
 		}
 		answer := string(br.Route("claude", bash("go test ./..."), noHeader))
