@@ -277,7 +277,7 @@ func (o *Owner) leave() error {
 	}
 	if o.late {
 		res.add(Result{Missed: []Missed{{NotChecked: sio.NotChecked{Input: "the look at what rests on a changed text",
-			Remedy: "wait: SE goes on with it, and tells the open looks at its end", Later: true}, Rules: []string{lookRule}}}})
+			Remedy: "wait: SE goes on with it, and tells the open looks at its end"}, Rules: []string{lookRule}}}})
 	}
 	code, err := res.folded()
 	if err != nil {
