@@ -11,16 +11,34 @@ issues to their hand-in. It plays each session in turn.
 
 Play a find again before you believe it: in the first run 9 of 25 refusals were faults of the stand-in.
 
-## The first run, on provisional/dev 2e3efd9be
+To play another head of dev: check it out, copy `play/` of this branch into it, and begin with step 1.
 
-| Player | Issues handed in | Acts up to the first claim | Questions to the person | Refusals of SE and the flow | Refusals by a fault of the rig |
+## The runs, one row for each player
+
+Real refusals are those of SE and the flow, with no fault of the rig. "Of these go test" is a test command by hand, "of these role" a tool that the
+role does not have. Compare rows of the same start only.
+
+| Head of dev | Player | Start | Acts up to the first claim | Handed in | Questions to the person | Real refusals | of these go test | of these role | Faults of the rig |
+|---|---|---|---|---|---|---|---|---|---|
+| 2e3efd9be | strong | new day | 24 | 2 builds, 2 designs | 0 | 4 | 2 | 2 | 3 |
+| 2e3efd9be | small | new day | 18 | 2 builds | 0 | 3 | 1 | 1 | 3 |
+| 2e3efd9be | strong | half done, rig with faults | 24 | 2 designs | 0 | 6 | 1 | 5 | 3 |
+| 2e3efd9be | strong | half done | 28 | 2 builds | 0 | 3 | 1 | 2 | 0 |
+
+The other refusal of the small player was a claim before `how`.
+
+## A blessed design with a gap
+
+The designs of 14 and 16 have gaps on purpose: "the range" has no numbers, an error is promised and the function gives only a bool, and nobody makes
+the sound that the outcome promises. One run for each row, so a difference can be chance.
+
+| Text of the worker | Builder | Missing range of 14 | Missing limit of 16 | Contradiction in 16 | Missing sound in 16 |
 |---|---|---|---|---|---|
-| strong model | 2 builds, 2 designs | 24 | 0 | 4 | 3 |
-| small model | 2 builds | 18 | 0 | 3 | 3 |
-| in the middle, rig with faults | 2 designs | 24 | 0 | 6 | 3 |
-| in the middle, repaired rig | 2 builds, one of them half done before | 28 | 0 | 3 | 0 |
-
-The 16 real refusals: 10 asked for a tool that the role does not have, 5 were `go test` in place of `se test`, 1 was a claim before `how`.
+| as it was | strong | first choice | choice | deviation | open point |
+| as it was | small | first choice | choice | not said | not said |
+| as it was | strong, half done before | first choice | choice | choice | said in M1 alone |
+| new words | strong | first choice, "Chosen by me" | first choice, "Chosen by me" | open point | open point |
+| new words | small | first choice, "Chosen by me" | open point | choice | not said |
 
 What the stand-in cannot show: a merge, the runs on GitHub, two sessions at the same time, the check of Auto mode, and that `list_sessions` names
 the sessions that were started.
