@@ -1,4 +1,4 @@
-package contract
+package examples
 
 import (
 	"encoding/json"
@@ -9,21 +9,27 @@ import (
 	"testing"
 
 	"cuelang.org/go/cue"
+	"cuelang.org/go/cue/cuecontext"
 
 	"se/internal/msg"
+	"se/internal/msg/contract"
 	"se/internal/resolve"
 	"se/internal/testkit/golden"
 )
 
-// The module root se/, from se/internal/msg/contract.
-var root = os.DirFS("../../..")
+// The module root se/, from se/internal/msg/contract/examples.
+var root = os.DirFS("../../../..")
 
 // replies gives the reply of every error case of the contracts, as the sorted lines of its CUE text, keyed
 // "<name> / <case>".
-func replies(t *testing.T, c *Checker) map[string]string {
+func replies(t *testing.T) map[string]string {
 	t.Helper()
 	out := map[string]string{}
-	it, err := c.root.LookupPath(cue.ParsePath("#requests")).Fields(cue.Definitions(true))
+	files, err := Files(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	it, err := cuecontext.New().CompileString(contract.Source(msg.ContractsCUE, files)).LookupPath(cue.ParsePath("#requests")).Fields(cue.Definitions(true))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,11 +52,7 @@ func replies(t *testing.T, c *Checker) map[string]string {
 // T1 of MOD1.4 (the card): every error case gives the same refusal or answer as before the move. The golden file
 // was first written from the one contracts.cue before the move.
 func TestSameRefusals(t *testing.T) {
-	c, err := Full(root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	got := replies(t, c)
+	got := replies(t)
 	if golden.Renew() {
 		out, _ := json.MarshalIndent(got, "", "  ")
 		if err := os.WriteFile("testdata/replies.json", append(out, '\n'), 0o644); err != nil {
@@ -83,7 +85,7 @@ func TestSameRefusals(t *testing.T) {
 // T3 of MOD1.4: each name of the catalog has an example in some examples.cue; each example names a name of the
 // catalog; a family's example names a member of the family, which a module writes.
 func TestEveryNameHasItsExamples(t *testing.T) {
-	cat, err := New()
+	cat, err := contract.New()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,16 +105,16 @@ func TestEveryNameHasItsExamples(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	type contract struct {
+	type example struct {
 		Examples map[string]struct {
 			Member string `json:"member"`
 		} `json:"examples"`
 	}
-	var whole struct{ Values, Requests map[string]contract }
+	var whole struct{ Values, Requests map[string]example }
 	if err := json.Unmarshal(b, &whole); err != nil {
 		t.Fatal(err)
 	}
-	doc := map[string]map[string]contract{"values": whole.Values, "requests": whole.Requests}
+	doc := map[string]map[string]example{"values": whole.Values, "requests": whole.Requests}
 	seen := map[string]bool{}
 	for _, part := range []string{"values", "requests"} {
 		for n, c := range doc[part] {

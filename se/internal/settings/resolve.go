@@ -19,6 +19,7 @@ import (
 	"se/internal/api"
 	"se/internal/api/phrase"
 	"se/internal/errid"
+	"se/internal/errid/register"
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/resolve"
@@ -134,7 +135,7 @@ func Params(manifests, install sio.Value, own ...string) ([]Param, error) {
 			add(Param{Key: key, Schema: text(p["schema"]), Module: text(it.Fields["element"]), Core: core, Project: project})
 		}
 	}
-	es, err := register(manifests)
+	es, err := registered(manifests)
 	if err != nil {
 		return nil, err
 	}
@@ -259,7 +260,7 @@ func put(name string, out map[string]Entry, key string, e Entry, probs *[]*msg.R
 
 // Resolve gives the effective value of each parameter, sorted by key, and the values it could not apply. The first
 // layer that sets a key with a value the parameter takes wins: the session, then the project, then the default.
-func Resolve(params []Param, es []errid.Entry, project map[string]Entry, session []Override) ([]*msg.Settings, []*msg.Refusal) {
+func Resolve(params []Param, es []register.Entry, project map[string]Entry, session []Override) ([]*msg.Settings, []*msg.Refusal) {
 	var probs []*msg.Refusal
 	byKey := map[string]Param{}
 	schemas := resolve.NewCompiler()
@@ -358,8 +359,8 @@ const (
 
 // oldLevel is the refusal of the key of a rule in an older SE, with the line that writes the value under its key of now; nil for any
 // other key. A stricter rule must not fall back in silence.
-func oldLevel(es []errid.Entry, key string, value any, where, scope string) *msg.Refusal {
-	i := slices.IndexFunc(es, func(e errid.Entry) bool { return key == oldStart+e.Name })
+func oldLevel(es []register.Entry, key string, value any, where, scope string) *msg.Refusal {
+	i := slices.IndexFunc(es, func(e register.Entry) bool { return key == oldStart+e.Name })
 	if i < 0 {
 		return nil
 	}
@@ -373,7 +374,7 @@ func oldLevel(es []errid.Entry, key string, value any, where, scope string) *msg
 
 // oldNames gives where an older SE kept the setting key in a settings file: the rule by its name in the entry of any module, and any other
 // key in the entry of the old module.
-func oldNames(params []Param, es []errid.Entry, key string) []string {
+func oldNames(params []Param, es []register.Entry, key string) []string {
 	const config = "components.se.config."
 	out := []string{config + oldModule + "." + key}
 	for _, e := range es {
@@ -394,7 +395,7 @@ func oldNames(params []Param, es []errid.Entry, key string) []string {
 var ruleLevel = regexp.MustCompile(`^rule\.[a-z]{3}-[0-9]{3}\.level$`)
 
 // unknown is the refusal of a key no element registers, with the closest keys (old SE's remedy, C43).
-func unknown(keys []string, es []errid.Entry, key, where string) *msg.Refusal {
+func unknown(keys []string, es []register.Entry, key, where string) *msg.Refusal {
 	if r := NoLevel(es, key, where); r != nil {
 		return r
 	}

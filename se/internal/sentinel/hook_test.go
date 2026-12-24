@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"se/internal/api"
+	"se/internal/errid/register"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
@@ -479,7 +480,7 @@ func TestTheLookAfterACallTellsTheChange(t *testing.T) {
 // A call that switches the rule of the settings off is told all the same: the level from before the call counts.
 func TestTheLookKeepsTheLevelFromBeforeTheCall(t *testing.T) {
 	h := hubkit.New(t, ModuleName)
-	h.GivenMessages(SettingsName, &msg.Settings{Key: api.LevelKey(api.RuleID("settings.files")), Value: "warning", Source: "project", By: "person"})
+	h.GivenMessages(SettingsName, &msg.Settings{Key: api.LevelKey(register.RuleID("settings.files")), Value: "warning", Source: "project", By: "person"})
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
 	_ = tree.Seed("se.yaml", []byte("a: 1\n"))
 	e, err := New(h.Port(), "s-guard")
@@ -490,7 +491,7 @@ func TestTheLookKeepsTheLevelFromBeforeTheCall(t *testing.T) {
 	a := action("agent", "hook", "bash", "tool se.yaml")
 	x.verdict(t, a)
 	_ = tree.Seed("se.yaml", []byte("a: 2\n"))
-	h.GivenMessages(SettingsName, &msg.Settings{Key: api.LevelKey(api.RuleID("settings.files")), Value: "off", Source: "project", By: "project"})
+	h.GivenMessages(SettingsName, &msg.Settings{Key: api.LevelKey(register.RuleID("settings.files")), Value: "off", Source: "project", By: "project"})
 	a.Act = After
 	if v := x.verdict(t, a); v.Rule != "settings.files" || !strings.Contains(v.Cause, "se.yaml changed") {
 		t.Errorf("%+v", v)

@@ -76,16 +76,6 @@ func (l *Log) Serve(p sio.HubPort) (stop func(), err error) {
 	return func() { stopAppend(); stopRead() }, nil
 }
 
-// AppendRaw reads a log message strictly from JSON, as the hub does, and appends it. A newer version, an unknown
-// field or another type is refused with Q5 before anything is written.
-func (l *Log) AppendRaw(data []byte) ([]msg.Message, error) {
-	var e msg.Log
-	if err := msg.DecodeInto(data, &e); err != nil {
-		return nil, err
-	}
-	return l.Append(&e)
-}
-
 // Append writes the log message ask as one entry of its session's subject, and answers an empty answer. When lines of
 // the session were lost before, a gap line comes first and the answer's text warns of them. A line the stream does
 // not take is refused with Q5 and kept as a loss for the next line.
@@ -174,10 +164,8 @@ func checkAsk(name, want, what string, ask msg.Message) error {
 		return msg.Refuse(errid.MsgType, fmt.Sprintf("%s got a %s message", name, got),
 			"a "+want+" message", "send "+what+" on "+name)
 	}
-	if v, w := msg.StampOf(ask).V, msg.Version(want); v != 0 && v != w {
-		return msg.Refuse(errid.MsgVersion, fmt.Sprintf("%s v%d is not the version this se reads (v%d)", want, v, w),
-			fmt.Sprintf("%s with v %d", want, w),
-			"update se on this machine, so that every process on the hub reads the same versions").See(msg.Contracts)
+	if v := msg.StampOf(ask).V; v != 0 {
+		return msg.CheckVersion(want, v)
 	}
 	return nil
 }

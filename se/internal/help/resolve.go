@@ -17,6 +17,7 @@ import (
 
 	"se/internal/api"
 	"se/internal/errid"
+	"se/internal/errid/register"
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/resolve/spelling"
@@ -90,7 +91,7 @@ func Resolve(ss []*msg.Settings, es []Entry, ts Templates, question string) (*ms
 	}
 	keys, firsts := names(ss, ts)
 	for _, w := range ws {
-		if slices.ContainsFunc(es, func(e Entry) bool { return strings.EqualFold(e.Topic, api.RuleID(w)) }) {
+		if slices.ContainsFunc(es, func(e Entry) bool { return strings.EqualFold(e.Topic, register.RuleID(w)) }) {
 			continue
 		}
 		first, rest, _ := strings.Cut(w, ".")

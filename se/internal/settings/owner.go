@@ -16,6 +16,7 @@ import (
 
 	"se/internal/api"
 	"se/internal/errid"
+	"se/internal/errid/register"
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/resolve"
@@ -80,7 +81,7 @@ type Service struct {
 // layers are the settings of the workspace as its files hold them now.
 type layers struct {
 	params  []Param
-	es      []errid.Entry // the register: the errors and the rules of the manifests
+	es      []register.Entry // the register: the errors and the rules of the manifests
 	project map[string]Entry
 	chats   map[string][]Override
 	probs   []*msg.Refusal
@@ -271,7 +272,7 @@ func (o *Service) layers(files []file) (layers, error) {
 	if l.params, err = Params(manifests, install, own...); err != nil {
 		return l, err
 	}
-	if l.es, err = register(manifests); err != nil {
+	if l.es, err = registered(manifests); err != nil {
 		return l, err
 	}
 	for _, f := range files {
