@@ -195,16 +195,13 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 		return nil, msg.Refuse(errid.SettingsNoReason, "a project setting needs its reason", "a set with --why",
 			`type it again with --why "<why>"`)
 	}
-	if project {
-		file = ProjectFile
-	}
 	now := o.files()
 	if len(now) == 0 {
 		return nil, msg.Refuse(errid.SettingsNoProject, "this folder is no SE project: SE keeps no settings here",
 			ProjectFile+" at the top of the project, with the key project:", "se new makes it an SE project")
 	}
 	for _, f := range now { // an edit of a file that does not read would drop what the person wrote
-		if _, probs := settingsfile.Parse(f.path, f.data); f.err != nil || len(probs) > 0 && f.path == file {
+		if _, probs := settingsfile.Parse(f.path, f.data); f.err != nil || len(probs) > 0 && (f.path == file || project && f.chat == "") {
 			return nil, msg.Refuse(errid.SettingsFileForm, f.path+" does not read as settings", "a settings file in YAML",
 				"fix "+f.path+" first; se status W names the line")
 		}
@@ -227,7 +224,7 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 	}
 	layer := r.Session // the answer and the log show the layer that was set
 	if project {
-		layer = ""
+		layer, file = "", ProjectFile
 	}
 	old := byKey(l, layer)
 	values := make([]*yaml.Node, len(matched))
@@ -322,10 +319,7 @@ func projectOnly(key, where string) *msg.Refusal {
 // text for a parameter whose schema takes a text. The default says which kind a schema of several kinds means.
 func typed(p Param, v any) any {
 	s, ok := v.(string)
-	if !ok {
-		return v
-	}
-	if _, isText := p.Default().(string); isText {
+	if _, isText := p.Default().(string); !ok || isText {
 		return v
 	}
 	var out any

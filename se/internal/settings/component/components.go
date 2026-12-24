@@ -51,11 +51,12 @@ type Lock struct {
 
 // Item is one component of the install plan. An editable one has Path and no Version or Commit.
 type Item struct {
-	Name, Version, Commit, Remote string
-	Editable                      bool
-	Path                          string // the working copy, absolute
-	Dev, Optional                 bool
-	Via                           []string // the hosts that reached the name, the root first
+	Name string
+	Locked
+	Editable      bool
+	Path          string // the working copy, absolute
+	Dev, Optional bool
+	Via           []string // the hosts that reached the name, the root first
 }
 
 // Plan is what `RUNME setup` installs: the items sorted by name, what stops the install (Refused) and what does not
@@ -103,7 +104,7 @@ func Pin(x sio.IO, root string) (Plan, error) {
 	if len(rel.Refused) == 0 {
 		l := Lock{Components: map[string]Locked{}}
 		for _, it := range rel.Items {
-			l.Components[it.Name] = Locked{Version: it.Version, Commit: it.Commit, Remote: it.Remote}
+			l.Components[it.Name] = it.Locked
 		}
 		b, _ := yaml.Marshal(l)
 		if err := x.Files.Write(LockFile, b, settingsfile.ModuleName); err != nil {
@@ -362,7 +363,7 @@ func (r *resolver) walk(list []Spec, via []string, isRoot bool) bool {
 		pins := append([]use{u}, r.extra[s.Name]...)
 		l := r.lock.Components[s.Name]
 		if v, ok := parseVersion("v" + l.Version); ok && admitsAll(pins, v) {
-			c.v, c.item.Version, c.item.Commit, c.item.Remote = v, l.Version, l.Commit, l.Remote
+			c.v, c.item.Locked = v, l
 		} else if !r.find(c, pins) {
 			c.missing = true
 			continue
@@ -477,7 +478,7 @@ func (r *resolver) find(c *choice, pins []use) bool {
 			continue
 		}
 		if v, t, ok := r.best(url, name, ts, pins); ok {
-			c.v, c.item.Version, c.item.Commit, c.item.Remote = v, v.String(), t.ID, url
+			c.v, c.item.Locked = v, Locked{v.String(), t.ID, url}
 			return true
 		}
 		tried = append(tried, rm.Name+" ("+url+"): no marked release fits "+pinsText(pins))

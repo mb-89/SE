@@ -47,7 +47,7 @@ type Entry struct {
 }
 
 // skipped gives the top keys of se.yaml that are no parameters of this package: per-step overrides (steps:), the
-// template mark, the components list (components.go), the section of the start file RUNME.cmd, and the one that says
+// template mark, the components list (component.ReadList), the section of the start file RUNME.cmd, and the one that says
 // that the project is a module (PS6.1).
 func skipped() []string { return []string{"steps", "template", "components", "runme", "module"} }
 
@@ -68,6 +68,14 @@ func Parse(name string, data []byte) (map[string]Entry, []*msg.Refusal) {
 			"fix the line the cause names in "+name+"; until then the defaults apply")}
 	}
 	var probs []*msg.Refusal
+	put := func(key string, e Entry) {
+		if _, ok := out[key]; ok { // the first one stays
+			probs = append(probs, msg.Refuse(errid.SettingsKeyTwice, name+" sets "+key+" twice", "each key once, nested or dotted",
+				"keep one of the two lines of "+key+" in "+name))
+			return
+		}
+		out[key] = e
+	}
 	module := "" // the module whose entry walk reads; "" at the top
 	var walk func(prefix string, m map[string]any)
 	walk = func(prefix string, m map[string]any) {
@@ -84,9 +92,9 @@ func Parse(name string, data []byte) (map[string]Entry, []*msg.Refusal) {
 				continue // the mark alone (sio.MarkOf)
 			}
 			sub, isMap := v.(map[string]any)
+			value, long := sub["value"]
 			switch {
-			case isMap && hasValue(sub):
-				e := Entry{Value: sub["value"], Why: text(sub["why"]), By: text(sub["by"]), Module: module}
+			case long:
 				for f := range sub {
 					if f != "value" && f != "why" && f != "by" {
 						probs = append(probs, msg.Refuse(errid.SettingsFileField,
@@ -95,11 +103,11 @@ func Parse(name string, data []byte) (map[string]Entry, []*msg.Refusal) {
 							"remove the field "+f+" from "+key+" in "+name))
 					}
 				}
-				put(name, out, key, e, &probs)
+				put(key, Entry{Value: value, Why: text(sub["why"]), By: text(sub["by"]), Module: module})
 			case isMap:
 				walk(key, sub)
 			default:
-				put(name, out, key, Entry{Value: v, Module: module}, &probs)
+				put(key, Entry{Value: v, Module: module})
 			}
 		}
 	}
@@ -114,20 +122,6 @@ func Parse(name string, data []byte) (map[string]Entry, []*msg.Refusal) {
 		walk("", sub)
 	}
 	return out, probs
-}
-
-func hasValue(m map[string]any) bool { _, ok := m["value"]; return ok }
-
-// put adds one entry; a key written twice (nested and dotted) is a problem, and the first one stays.
-func put(name string, out map[string]Entry, key string, e Entry, probs *[]*msg.Refusal) {
-	if _, ok := out[key]; ok {
-		*probs = append(*probs, msg.Refuse(errid.SettingsKeyTwice,
-			name+" sets "+key+" twice",
-			"each key once, nested or dotted",
-			"keep one of the two lines of "+key+" in "+name))
-		return
-	}
-	out[key] = e
 }
 
 // NeedsReason says whether the value v of a layer does not apply because it has no reason: a rule that blocks by its default def
