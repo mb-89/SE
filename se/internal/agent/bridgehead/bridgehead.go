@@ -116,7 +116,10 @@ func (p Place) session(ev sio.Event, env map[string]string) sio.Answer {
 		}
 		a.Context = both(a.Context, p.guide(ev))
 	}
-	if start && unmarked(p.Files) {
+	if !start || p.Files == nil {
+		return a
+	}
+	if b, err := p.Files.Read(sio.ProjectFile); err == nil && sio.MarkOf(b) == sio.Unmarked { // an SE project whose se.yaml has no mark
 		r := settings.NoMark()
 		line := "SE: " + r.Cause + "; remedy: " + r.Remedy
 		a = with(a, sio.Answer{Notice: line, Context: line})
@@ -239,15 +242,6 @@ func plain(h sio.Hub, a *msg.Action) bool {
 func unjudged(cause string) sio.Answer {
 	return sio.Answer{Event: "pre-tool", Refuse: true, Reason: "SE cannot judge this call: " + cause + "; expected: a call that SE can read",
 		Remedy: "write it in a simpler way: a shorter line, a script in a file that you run by its path, or fewer things in one call"}
-}
-
-// unmarked says whether the client runs in an SE project whose se.yaml has no mark (sio.Unmarked).
-func unmarked(fs sio.Files) bool {
-	if fs == nil {
-		return false
-	}
-	b, err := fs.Read(sio.ProjectFile)
-	return err == nil && sio.MarkOf(b) == sio.Unmarked
 }
 
 // project says whether the client runs in an SE project: se.yaml in the repository's root marks it. Only there the

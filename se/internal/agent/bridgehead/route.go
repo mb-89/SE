@@ -216,29 +216,22 @@ func (b Bridge) scan(m post, env map[string]string, p Place) {
 // finding, like a session that SE knows, like a typed command of SE that the agent has to do, and like a prompt with
 // nothing to tell. At any other event nobody misses the work: no answer.
 func unfinished(m post, cause string) sio.Answer {
-	a := sio.Answer{Notice: "SE did not finish its work for the hook " + m.Hook + ": " + cause}
-	switch m.Hook {
-	case "PostToolUse":
-		if !slices.Contains([]string{"Write", "Edit", "MultiEdit"}, m.Tool) {
-			return sio.Answer{} // no check follows the end of another tool
-		}
-		a.Context = "[SE] not checked yet: SE did not finish the check of this edit (" + cause + "), so that it names no " +
-			"finding does not mean that there is none; remedy: later, run se check on the file"
-	case "SessionStart":
-		a.Context = "[SE] SE did not finish the start of this session (" + cause + "); remedy: run se status, which names the next step"
-	case "PreCompact":
-	case "UserPromptSubmit":
-		a.Context = "[SE] SE did not finish its work for this prompt (" + cause + "): a new step or an open look can be missing here; remedy: run se status, which names the step and what is open"
-	case "UserPromptExpansion":
-		if !typed.Ours(m.Command) {
-			return sio.Answer{}
-		}
-		a.Context = "[SE] SE did not finish /" + m.Command + " (" + cause + "), and its work may go on: do not do it a second time; " +
-			"remedy: run se status, which shows what is there"
-	default:
+	remedies := map[string]string{
+		"PostToolUse": "[SE] not checked yet: SE did not finish the check of this edit (" + cause + "), so that it names no " +
+			"finding does not mean that there is none; remedy: later, run se check on the file",
+		"SessionStart": "[SE] SE did not finish the start of this session (" + cause + "); remedy: run se status, which names the next step",
+		"PreCompact":   "",
+		"UserPromptSubmit": "[SE] SE did not finish its work for this prompt (" + cause + "): a new step or an open look can be missing here; " +
+			"remedy: run se status, which names the step and what is open",
+		"UserPromptExpansion": "[SE] SE did not finish /" + m.Command + " (" + cause + "), and its work may go on: do not do it a second time; " +
+			"remedy: run se status, which shows what is there",
+	}
+	text, ok := remedies[m.Hook]
+	if !ok || m.Hook == "UserPromptExpansion" && !typed.Ours(m.Command) ||
+		m.Hook == "PostToolUse" && !slices.Contains([]string{"Write", "Edit", "MultiEdit"}, m.Tool) { // no check follows the end of another tool
 		return sio.Answer{}
 	}
-	return a
+	return sio.Answer{Notice: "SE did not finish its work for the hook " + m.Hook + ": " + cause, Context: text}
 }
 
 // openTries is how often a hook with time asks again for a workspace that still opens: each ask waits up to 1.5 s

@@ -30,33 +30,25 @@ type Above struct {
 	Same func(a, b string) bool
 }
 
-// project gives the place of the SE project below the folder cwd in which the session worked last. It reads nothing of the
-// folder: a prompt asks it.
-func (b Bridge) project(chat, cwd string) (Place, bool) {
-	if b.Above == nil {
-		return Place{}, false
+// step gives the step context of the SE project below the folder of ev in which the session worked last, at a prompt and at a start. The
+// first line names the project. It reads nothing of the folder.
+func (b Bridge) step(ev sio.Event) (none sio.Answer) {
+	if b.Above == nil || ev.Kind != "prompt" && ev.Kind != "session-start" {
+		return none
 	}
-	top := b.Above.Last(chat)
-	up := path.Dir(filepath.ToSlash(top))
-	if top == "" || up != path.Clean(filepath.ToSlash(cwd)) && !b.Above.Same(up, cwd) {
-		return Place{}, false
+	top := b.Above.Last(ev.Chat)
+	if up := path.Dir(filepath.ToSlash(top)); top == "" || up != path.Clean(filepath.ToSlash(ev.Cwd)) && !b.Above.Same(up, ev.Cwd) {
+		return none
 	}
 	q, ok := b.At(top)
-	return q, ok && q.Hub != nil && q.project()
-}
-
-// step gives the step context of the project in which the session works, at a prompt and at a start in the folder above it.
-// The first line names the project.
-func (b Bridge) step(ev sio.Event) (a sio.Answer) {
-	if ev.Kind != "prompt" && ev.Kind != "session-start" {
-		return a
+	if !ok || q.Hub == nil || !q.project() {
+		return none
 	}
-	if q, ok := b.project(ev.Chat, ev.Cwd); ok {
-		if text := q.guide(ev); text != "" {
-			a.Context = "[SE] the project " + path.Base(q.Top) + ", in which this session worked last:\n" + text
-		}
+	text := q.guide(ev)
+	if text == "" {
+		return none
 	}
-	return a
+	return sio.Answer{Context: "[SE] the project " + path.Base(q.Top) + ", in which this session worked last:\n" + text}
 }
 
 // acts gives the projects for which the call ev runs se from a folder above them, by their top folders, and the call with that
