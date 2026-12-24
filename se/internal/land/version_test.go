@@ -298,7 +298,7 @@ func (f *oneRead) Read(p string) ([]byte, error) {
 // serves: F15.e
 func TestAnEmptySettingIsTheDefault(t *testing.T) {
 	x, tree, g, _ := releaseWorld(t)
-	put(t, tree, g, "se.yaml", "components: {se: {config: {checks: {release.branch: }}}}\n")
+	put(t, tree, g, "se.yaml", "components: {se: {config: {sentinel: {release.branch: }}}}\n")
 	if a, _ := release(x, "y\n"); a.Kind != cli.Done || !strings.Contains(a.Result, "tagged v0.1.0 on release") {
 		t.Errorf("%+v", a)
 	}
