@@ -4,6 +4,7 @@
 package shell
 
 import (
+	"fmt"
 	"path"
 	"regexp"
 	"slices"
@@ -115,11 +116,8 @@ func (r Rules) command(c command, ps bool) []*msg.Verdict {
 		add(refuse("old-shell", prog+" is started as a program"))
 	}
 	add(inline(prog, c))
-	for _, w := range c {
-		if w.hereExp {
-			add(refuse("here-string", "an expanding here-string (@\"...\"@) in "+prog))
-			break
-		}
+	if slices.ContainsFunc(c, func(w word) bool { return w.hereExp }) {
+		add(refuse("here-string", "an expanding here-string (@\"...\"@) in "+prog))
 	}
 	add(wrongShell(c, ps))
 	for _, w := range c {
@@ -328,7 +326,7 @@ func inlineOptions(prog string) []string {
 // inline refuses an interpreter that gets quoted code as an argument (DEC-U28 rule 1).
 func inline(prog string, c command) *msg.Verdict {
 	opts := inlineOptions(prog)
-	for i := 1; i+1 < len(c) && opts != nil; i++ {
+	for i := 1; i+1 < len(c); i++ {
 		if slices.Contains(opts, c[i].text) && c[i+1].quoted {
 			return refuse("inline-code", prog+" "+c[i].text+" gets its code in a quoted argument")
 		}
@@ -345,10 +343,8 @@ func wrongShell(c command, ps bool) *msg.Verdict {
 		if cmdlet.MatchString(c[0].text) {
 			return refuse("wrong-shell", c[0].text+" is a PowerShell command; the shell is bash")
 		}
-		for _, w := range c {
-			if strings.Contains(w.text, "$env:") {
-				return refuse("wrong-shell", "$env: is PowerShell syntax; the shell is bash")
-			}
+		if slices.ContainsFunc(c, func(w word) bool { return strings.Contains(w.text, "$env:") }) {
+			return refuse("wrong-shell", "$env: is PowerShell syntax; the shell is bash")
 		}
 		return nil
 	}
@@ -406,22 +402,11 @@ func FromInstall(v sio.Value) (Rules, error) {
 		}
 		if cs, ok := it.Fields["components"].(map[string]any); ok {
 			if p, ok := cs["pwsh"]; ok {
-				r.Pwsh = strings.TrimSpace(strings.TrimPrefix(toText(p), "v"))
+				r.Pwsh = strings.TrimSpace(strings.TrimPrefix(fmt.Sprint(p), "v"))
 			}
 		}
 	}
 	return r, nil
-}
-
-// toText gives a YAML or JSON scalar as text.
-func toText(v any) string {
-	switch x := v.(type) {
-	case string:
-		return x
-	case float64:
-		return strconv.FormatFloat(x, 'f', -1, 64)
-	}
-	return ""
 }
 
 // ReadInstallRaw reads one message of install/record from its bytes. A newer major version is refused with Q5.

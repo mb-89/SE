@@ -24,7 +24,7 @@ func isKnown(v string) bool { return !strings.Contains(v, unknown) }
 // the word and, in a word `NAME=value`, after the first `=` and after each `:` (bash does so in the arguments of a
 // command too: `dd of=~/x`). An unknown variable, a substitution, a special parameter and another user's home folder give
 // unknown in their place, and ok is false.
-func expand(w string, vars func(string) (string, bool)) (string, bool) {
+func expand(w string, vars map[string]string) (string, bool) {
 	var b strings.Builder
 	rs := []rune(w)
 	_, _, assign := assignment(w)
@@ -43,12 +43,8 @@ func expand(w string, vars func(string) (string, bool)) (string, bool) {
 				}
 				name += string(c)
 			}
-			home, ok := vars("HOME")
-			if user, _ := vars("USER"); name != "" && name != user {
-				user, _ = vars("LOGNAME")
-				ok = ok && name == user
-			}
-			if !ok || strings.ContainsAny(name, `'"\$`+"`") {
+			home, ok := vars["HOME"]
+			if !ok || name != "" && name != vars["USER"] && name != vars["LOGNAME"] || strings.ContainsAny(name, `'"\$`+"`") {
 				return unknown, false
 			}
 			b.WriteString(home)
@@ -85,7 +81,7 @@ func expand(w string, vars func(string) (string, bool)) (string, bool) {
 			if name == "" && n == 0 {
 				break // a dollar sign
 			}
-			v, ok := vars(name)
+			v, ok := vars[name]
 			if !ok {
 				v = unknown
 			}

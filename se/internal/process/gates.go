@@ -107,12 +107,7 @@ func reaches(byID map[string]Use, from, to string, seen map[string]bool) bool {
 		return false
 	}
 	seen[from] = true
-	for _, in := range byID[from].Inputs {
-		if in == to || reaches(byID, in, to, seen) {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(byID[from].Inputs, func(in string) bool { return in == to || reaches(byID, in, to, seen) })
 }
 
 // Brief is all that the fresh reviewer of a gate gets (F61.b): the chapter's files, the method and the folder of the

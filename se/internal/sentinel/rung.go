@@ -1,6 +1,8 @@
 package sentinel
 
 import (
+	"slices"
+
 	"se/internal/api/phrase"
 	"se/internal/errid"
 	"se/internal/msg"
@@ -131,10 +133,5 @@ func closes(runs []shell.Run, at Place) bool {
 	if at.Files != nil {
 		rules.Read = at.Files.Read
 	}
-	for _, r := range runs {
-		if rules.Closes(r.Words, r.Line) {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(runs, func(r shell.Run) bool { return rules.Closes(r.Words, r.Line) })
 }
