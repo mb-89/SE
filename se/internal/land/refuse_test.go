@@ -244,6 +244,38 @@ func TestReleaseStopsAtUncommittedChanges(t *testing.T) {
 	}
 }
 
+// Story 5, played: a release takes what the default branch holds. The work of the branch of the call that is not there
+// stops it; from the default branch the person releases without that work. What a step wrote and nobody committed is named.
+// serves: F15.e
+func TestReleaseStopsWhenTheWorkIsNotOnMain(t *testing.T) {
+	x, tree, g, _ := releaseWorld(t)
+	_ = tree.Seed("se.yaml", []byte("project: {name: a}\n"))
+	if _, err := g.CommitAll("an SE project", false); err != nil {
+		t.Fatal(err)
+	}
+	commit(t, tree, g, "notes/a.txt", "feat: a")
+	if err := g.CheckoutNew("work"); err != nil {
+		t.Fatal(err)
+	}
+	commit(t, tree, g, "notes/b.txt", "feat: b")
+	a, out := release(x, "y\n")
+	if a.Kind != cli.Refusal || a.Note.Cause != "1 commit of work is not on main, so the release would lack them" ||
+		!strings.HasPrefix(a.Note.Remedy, "se push, then se release") || out != "" {
+		t.Errorf("work that is not on main: %+v, said %q", a, out)
+	}
+	if tags, _ := g.Tags(); len(tags) != 0 {
+		t.Errorf("tags %v", tags)
+	}
+	if err := g.Checkout("main"); err != nil {
+		t.Fatal(err)
+	}
+	_ = tree.Seed("docs/need.md", []byte("# Need\n"))
+	if a, out = release(x, "y\n"); !strings.HasPrefix(a.Result, "tagged v0.1.0") ||
+		!strings.Contains(out, "not in it, for no step has ended with it: docs/need.md\nPush and tag?") {
+		t.Errorf("from main, with a step that nobody ended: %+v, said %q", a, out)
+	}
+}
+
 // Stories 3 and 5, played: a push runs the test command that a step of the process names, once the code is there. Without the
 // setting tests.command it said "no test ran" and took code whose own tests fail.
 // serves: F29.b
