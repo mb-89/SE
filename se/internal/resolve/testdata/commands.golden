@@ -19,7 +19,7 @@ sedoc|doc render|write the standalone HTML page of an SE document|shell=writes t
 sedoc|trust|trust the code of a template module, by its version and content hash|shell=prints the version and the hash to record
 sentinel|check|check files|shell=prints the findings of the files, or what a requirement stands at
 sentinel|findings|list the open findings|shell=prints each open finding with its remedy
-sentinel|fits|say that what rests on a changed text still fits it, or waits in an issue|shell=keeps your reason; the word of a person closes the look, the word of an agent prepares it
+sentinel|fits|say that what rests on a changed text still fits it, or waits in an issue|shell=keeps your reason and closes the look; what does not fit waits for the person
 sentinel|release|start a release - run every check at full strictness, then ask to release|session=runs the release and lists what passes and what fails;shell=runs the release; it is refused while anything fails, then asks y/N;tool=runs the release for the agent up to the person's yes
 sentinel|test|run the tests|shell=runs the tests, and prints what failed and what did not run
 sentinel|trace|tell what an item, a code file or a test rests on, and what a change of it touches|shell=prints both lists

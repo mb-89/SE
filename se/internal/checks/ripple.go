@@ -27,8 +27,8 @@ import (
 //
 // Two states count, and none between them: the last push, and now. A place that rests on a changed text is open while the place
 // itself is what it was at the last push. So a place that changed before the text did, in the same work, counts as looked at. Nothing
-// is stored: Git has both states, and the word "it still fits" is a commit. An agent gives it too, with a reason for each place that
-// it read. A place that does not fit goes into an issue for the person, and the commit names the issue.
+// is stored: Git has both states, and the word "it still fits" is a commit. An agent gives it, with a reason for each place that it
+// read, and nobody confirms it. The person sees only a place that does not fit: it goes into an issue, and the commit names the issue.
 
 // lookRule is the rule of an open look.
 const lookRule = string(errid.TraceLook)
@@ -41,8 +41,8 @@ const FitsTrailer = "SE-Fits"
 // value of FitsTrailer, then the number of the issue.
 const IssueTrailer = "SE-Fits-Issue"
 
-// SaidBy is the commit trailer that says who gave the word of FitsTrailer or IssueTrailer: "agent" or "person". Only the word
-// of the person closes a look. The one of an agent prepares it, and the look stays open.
+// SaidBy is the commit trailer that says who gave the word of FitsTrailer or IssueTrailer: "agent" or "person". The word that a
+// place still fits closes its look, whoever gave it. The word of an agent that it does not fit waits for the person.
 const SaidBy = "SE-Fits-By"
 
 // Look is one open look: At rests on On, whose text was Was at the last push.
@@ -51,8 +51,8 @@ type Look struct {
 	On  Node   `json:"on"`
 	Was string `json:"was"`
 	Why string `json:"why"`
-	// Prepared is what an agent says of the look, with its reason: the answer that waits for the yes of the person. Issue is the
-	// number of the issue in which the new text waits, where the agent says that At does not fit.
+	// Prepared is what an agent says of At when it does not fit: the answer that waits for the yes of the person. Issue is the
+	// number of the issue in which the new text waits.
 	Prepared string `json:"prepared,omitempty"`
 	Issue    string `json:"issue,omitempty"`
 }
@@ -359,13 +359,10 @@ func (h *past) open(g *graph, moved map[int]bool) ([]Look, error) {
 		if err != nil {
 			return nil, err
 		}
-		if itself.what != "" && itself.prepared == "" { // the words changed, and not what they mean
+		if itself.person { // the words changed, and not what they mean; an agent says so of each place
 			continue
 		}
-		for _, l := range mine {
-			l.Prepared = cmp.Or(l.Prepared, itself.prepared)
-			out = append(out, l)
-		}
+		out = append(out, mine...)
 	}
 	slices.SortStableFunc(out, func(a, b Look) int { return g.at[a.At.ID] - g.at[b.At.ID] })
 	return out, nil
@@ -416,15 +413,16 @@ const (
 	inIssue   lookWord = "issue"
 )
 
-// lookSaid is what somebody said about a place and a changed text. prepared is empty for the word of the person; for the one of an
-// agent it is that word with its reason.
+// lookSaid is what somebody said about a place and a changed text, and whether a person said it. prepared is what waits for the
+// person: the word of an agent that the place does not fit.
 type lookSaid struct {
 	what            lookWord
+	person          bool
 	prepared, issue string
 }
 
 // fits says whether the node at fits the text that on has now: was is "" when nothing asks for a look, or when somebody said that it
-// still fits or waits in an issue; else the text of on at the last push, also while an agent only prepared the word.
+// still fits or waits in an issue; else the text of on at the last push, also while the word of an agent that it does not fit waits for the person.
 func (h *past) fits(at, on Node) (was string, said lookSaid, err error) {
 	if was = h.before(on); was == "" || !h.same(at) {
 		return "", lookSaid{}, nil
@@ -456,10 +454,13 @@ func (h *past) said(at, on Node) (lookSaid, error) {
 				continue
 			}
 			if c.Trailers.Get(SaidBy) == "person" { // only a record that says so is the person's
+				w.person = true
 				return w, nil
 			}
 			if agents.what == "" {
-				w.prepared = reasonIn(c.Message, at)
+				if w.what == inIssue {
+					w.prepared = reasonIn(c.Message, at)
+				}
 				agents = w
 			}
 		}
@@ -801,9 +802,9 @@ func eachPlace(ids []string) string {
 
 // Fits is `se fits <id> --why <reason>`: the word that a named item, code file or test still fits the changed text that it
 // rests on. `--issue <number>` says that it does not, and that its new text waits in the issue. It closes the looks with one
-// commit that has no file. An agent gives each place a reason of its own, and its word only prepares the answer: the look stays
-// open until the person says yes (sayYes). A person can give one for several, and can name the
-// changed item itself: its words changed, and not what they mean, so nothing that rests on it is open.
+// commit that has no file. An agent gives each place a reason of its own, and where it names an issue the look stays open until the
+// person says yes (sayYes). A person can give one reason for several, and can name the changed item itself: its words changed, and not
+// what they mean, so nothing that rests on it is open.
 func Fits(x sio.IO, args []string) cli.Answer {
 	if slices.Contains(args, yesOption) && state.Mode(x) == "SE" {
 		return sayYes(x, slices.DeleteFunc(slices.Clone(args), func(a string) bool { return a == yesOption }))
@@ -860,10 +861,10 @@ func Fits(x sio.IO, args []string) cli.Answer {
 	if err != nil {
 		return cli.Fail(errid.ChecksTraceUnread, "cannot read the open looks ("+err.Error()+")", "se check --trace")
 	}
-	if by == "agent" {
-		return cli.Result(what + ": prepared for the person; " + openLine(left)).Report(lookFindings(left, slices.Concat(open, left))...)
+	if n := closedOf(open, left); n > 0 {
+		what += ": " + looksOf(n) + " closed"
 	}
-	return cli.Result(what + ": " + looksOf(closedOf(open, left)) + " closed; " + openLine(left)).Report(lookFindings(left, slices.Concat(open, left))...)
+	return cli.Result(what + "; " + openLine(left)).Report(lookFindings(left, slices.Concat(open, left))...)
 }
 
 // closedOf gives how many looks of open are not in left.
@@ -879,8 +880,8 @@ const yesOption = "--yes"
 // yesUsage is the command of the person for the place.
 func yesUsage(id string) string { return "se fits " + yesOption + " " + quoted(id) }
 
-// sayYes is `se fits --yes [<id>...]`: the person takes the answers that an agent prepared, of the named places or of all. Each
-// keeps the reason of the agent. No agent can say it.
+// sayYes is `se fits --yes [<id>...]`: the person takes the word of an agent that a place does not fit and waits in its issue, of the
+// named places or of all. No agent can say it.
 func sayYes(x sio.IO, names []string) cli.Answer {
 	if by := state.Caller(x); by.Said() == "agent" {
 		return cli.Refuse(errid.ProcessPersonOnly, "only the person says yes to a prepared look", "the person runs se fits "+yesOption+" in a terminal of their own; se check --trace lists what waits"+by.Below())
@@ -899,10 +900,7 @@ func sayYes(x sio.IO, names []string) cli.Answer {
 		if i >= 0 {
 			met = append(met, names[i])
 		}
-		t := sio.Trailer{Key: FitsTrailer, Value: fitsValue(l.At.ID, l.On)}
-		if l.Issue != "" {
-			t = sio.Trailer{Key: IssueTrailer, Value: t.Value + " " + l.Issue}
-		}
+		t := sio.Trailer{Key: IssueTrailer, Value: fitsValue(l.At.ID, l.On) + " " + l.Issue}
 		if !slices.Contains(tr, t) {
 			tr, rows = append(tr, t), append(rows, rowMark+l.Prepared)
 		}
@@ -1002,8 +1000,8 @@ func looksOf(n int) string {
 	return fmt.Sprintf("%d looks", n)
 }
 
-// preparedLines gives the looks that wait for the yes of the person: how many, and what the agent says of each, with its reason or
-// its issue. No line for none.
+// preparedLines gives the looks that wait for the yes of the person: how many, and what the agent says of each, with its
+// issue. No line for none.
 func preparedLines(ls []Look) (head string, rows []string) {
 	for _, l := range preparedOf(ls) {
 		if !slices.Contains(rows, l.Prepared) {

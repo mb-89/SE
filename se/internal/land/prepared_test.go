@@ -10,10 +10,12 @@ import (
 	"se/internal/io/clock"
 )
 
-// A look that an agent prepared waits for the person. The push of a card takes it along, for the bless of the card is the yes.
-// Nobody blesses a push to the dev branch, and after it the look is forgotten: so that push stops until the person said yes.
+// A place that fits, as an agent says, stops no push and shows nothing. One that does not fit waits for the person. The push of a card
+// takes it along, for the bless of the card is the yes. Nobody blesses a push to the dev branch, and after it the look is forgotten:
+// so that push stops until the person said yes.
 // serves: F37.c, F64.c
-func TestAPreparedLookStopsOnlyAPushThatNobodyBlesses(t *testing.T) {
+func TestAMisfitStopsOnlyAPushThatNobodyBlesses(t *testing.T) {
+	const waits = "1 look waits for the yes of the person: R1 does not fit UC1, see issue #7"
 	for _, flow := range []bool{false, true} {
 		x, tree, g := world(t)
 		x.Clock = clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))
@@ -31,7 +33,7 @@ func TestAPreparedLookStopsOnlyAPushThatNobodyBlesses(t *testing.T) {
 		if err := g.Checkout("main"); err != nil {
 			t.Fatal(err)
 		}
-		const reqs, needs = "docs/requirements.md", "- R1: the pump is quiet (serves UC1)\n"
+		const reqs, needs = "docs/requirements.md", "- R1: the pump is quiet (serves UC1)\n- R2: the pump is green (serves UC1)\n"
 		seed(reqs, needs)
 		seed("docs/use-cases.md", "- UC1: a person rests beside the pump\n")
 		if flow {
@@ -51,17 +53,17 @@ func TestAPreparedLookStopsOnlyAPushThatNobodyBlesses(t *testing.T) {
 			t.Fatalf("flow %v, an open look: %+v", flow, a)
 		}
 		x.Env = map[string]string{"SE_CHAT": "c1"}
-		if a := checks.Fits(x, []string{"R1", "--why", "quiet is quiet"}); a.Kind != cli.Done {
+		if a := checks.Fits(x, []string{"R1", "--issue", "7", "R2", "--why", "no colour changes"}); a.Kind != cli.Done {
 			t.Fatalf("%+v", a)
 		}
 		a := Push(x, schema(), "")
 		if flow {
-			if a.Kind != cli.Done || !strings.Contains(notesOf(a), "1 look waits for the yes of the person: R1 still fits UC1: quiet is quiet") {
+			if a.Kind != cli.Done || !strings.Contains(notesOf(a), waits) || strings.Contains(notesOf(a), "R2") {
 				t.Errorf("the push of a card: %+v", a)
 			}
 			continue
 		}
-		if a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause+notesOf(a), "1 look waits for the yes of the person: R1 still fits UC1: quiet is quiet") {
+		if a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause+notesOf(a), waits) || strings.Contains(a.Note.Cause+notesOf(a), "R2") {
 			t.Errorf("the push to main: %+v", a)
 		}
 		x.Env = map[string]string{}

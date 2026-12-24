@@ -83,7 +83,7 @@ func openLooks(t *testing.T, x sio.IO) string {
 	var out []string
 	for _, l := range ls {
 		at := l.At.short() + "<" + l.On.ID
-		if l.Prepared != "" { // it waits for the yes of the person
+		if l.Prepared != "" { // it does not fit, and waits for the yes of the person
 			at += "?"
 		}
 		out = append(out, at)
@@ -393,10 +393,10 @@ func TestAScriptInASessionIsNoPerson(t *testing.T) {
 	x, write, _ := chain(t)
 	write("docs/use-cases.md", strings.Replace(useCases, "at most 15 euros", "at most 20 euros", 1))
 	x.Env = map[string]string{"CLAUDE_CODE_SESSION_ID": "s"}
-	if a := Fits(x, []string{"R1", "--why", "the cap is the same"}); a.Kind != cli.Done {
+	if a := Fits(x, []string{"R1", "--issue", "7"}); a.Kind != cli.Done {
 		t.Fatalf("%+v", a)
 	}
-	if _, got, err := waitsOf(x); err != nil || !slices.Equal(got, []string{"R1 still fits UC1: the cap is the same"}) {
+	if _, got, err := waitsOf(x); err != nil || !slices.Equal(got, []string{"R1 does not fit UC1, see issue #7"}) {
 		t.Errorf("%q %v; want the word of the agent", got, err)
 	}
 }
@@ -409,16 +409,18 @@ func TestAWordOfNobodyIsNoPerson(t *testing.T) {
 	if err != nil || len(ls) == 0 {
 		t.Fatal(ls, err)
 	}
-	if _, err := x.VCS.CommitEmpty("a look closed by hand", sio.Trailers{{Key: FitsTrailer, Value: fitsValue("R1", ls[0].On)}}); err != nil {
+	if _, err := x.VCS.CommitEmpty("a word by hand", sio.Trailers{{Key: FitsTrailer, Value: fitsValue("R2", ls[0].On)},
+		{Key: IssueTrailer, Value: fitsValue("R1", ls[0].On) + " 7"}}); err != nil {
 		t.Fatal(err)
 	}
+	wantOpen(t, x, "the word counts as that of an agent", "R1<UC1?")
 	now, err := Looks(x)
 	if i := slices.IndexFunc(now, func(l Look) bool { return l.At.ID == "R1" }); err != nil || i < 0 || now[i].Prepared == "" {
 		t.Errorf("%+v %v; want it to wait for the person", now, err)
 	}
 }
 
-// The word of an agent is kept as its own, with the reason, and the person reads it as a group.
+// The person reads only what does not fit: not what they said themselves, and no place that an agent read and that fits.
 func TestWhoSaidThatItFits(t *testing.T) {
 	x, write, _ := chain(t)
 	write("docs/use-cases.md", strings.Replace(useCases, "at most 15 euros", "at most 20 euros", 1))
@@ -432,8 +434,15 @@ func TestWhoSaidThatItFits(t *testing.T) {
 	if a := Fits(x, []string{"R2", "--why", "the first hour has no cap"}); a.Kind != cli.Done {
 		t.Fatalf("%+v", a)
 	}
-	want := "1 look waits for the yes of the person, with se fits --yes or the bless of the work; the agent says:\n  R2 still fits UC1: the first hour has no cap"
-	if head, rows, err := waitsOf(x); err != nil || head != "1 look waits for the yes of the person" || !slices.Equal(rows, []string{"R2 still fits UC1: the first hour has no cap"}) {
+	if head, rows, err := waitsOf(x); err != nil || head != "" || rows != nil {
+		t.Errorf("an agent, and it fits: %q %q %v", head, rows, err)
+	}
+	write("docs/use-cases.md", strings.Replace(useCases, "at most 15 euros", "at most 25 euros", 1))
+	if a := Fits(x, []string{"R1", "--why", "no number", "R2", "--issue", "7"}); a.Kind != cli.Done {
+		t.Fatalf("%+v", a)
+	}
+	want := "1 look waits for the yes of the person, with se fits --yes or the bless of the work; the agent says:\n  R2 does not fit UC1, see issue #7"
+	if head, rows, err := waitsOf(x); err != nil || head != "1 look waits for the yes of the person" || !slices.Equal(rows, []string{"R2 does not fit UC1, see issue #7"}) {
 		t.Errorf("%q %q %v; want %q", head, rows, err, want)
 	}
 	x.Calls["E7.holds"] = func(sio.IO, json.RawMessage) (any, error) { return map[string]string{}, nil }
@@ -463,7 +472,8 @@ func refused(t *testing.T, x sio.IO, args []string, cause, remedy string) {
 	}
 }
 
-// An agent closes several looks in one call, with one commit, and each place has its own reason.
+// An agent closes several looks in one call, with one commit, and each place has its own reason. Nobody is asked, and the commit keeps
+// each reason.
 // serves: F37.c
 func TestAnAgentGivesAReasonForEachPlace(t *testing.T) {
 	x, _, commit := agentChain(t)
@@ -471,18 +481,18 @@ func TestAnAgentGivesAReasonForEachPlace(t *testing.T) {
 	refused(t, x, []string{"R1", "--why", "the cap is elsewhere", "R2"}, "no reason for R2", `se fits R2 --why "<reason>": why it still fits the text that changed`)
 	was, _ := x.VCS.Log("HEAD")
 	a := Fits(x, []string{"R1", "--why", "the cap is elsewhere", "R2", "--why", "the first hour has no cap"})
-	if a.Kind != cli.Done || a.Result != "R1 still fits UC1, R2 still fits UC1: prepared for the person; nothing is open; 2 looks wait for the yes of the person" {
+	if a.Kind != cli.Done || a.Result != "R1 still fits UC1, R2 still fits UC1: 2 looks closed; nothing is open" {
 		t.Errorf("%+v", a)
 	}
-	if now, _ := x.VCS.Log("HEAD"); len(now) != len(was)+1 {
+	now, _ := x.VCS.Log("HEAD")
+	if len(now) != len(was)+1 {
 		t.Errorf("%d commits; want one", len(now)-len(was))
 	}
-	want := []string{"R1 still fits UC1: the cap is elsewhere", "R2 still fits UC1: the first hour has no cap"}
-	if head, rows, err := waitsOf(x); err != nil || head != "2 looks wait for the yes of the person" || !slices.Equal(rows, want) {
-		t.Errorf("%q %q %v", head, rows, err)
+	if c := now[0]; c.Trailers.Get(SaidBy) != "agent" || !strings.Contains(c.Message, "- R1 still fits UC1: the cap is elsewhere\n- R2 still fits UC1: the first hour has no cap") {
+		t.Errorf("the record: %q %v", c.Message, c.Trailers)
 	}
 	commit("the price")
-	wantOpen(t, x, "and the price is committed", "R1<UC1? R2<UC1?")
+	wantOpen(t, x, "and the price is committed", "")
 }
 
 // A commit of an SE that wrote one reason for a commit still tells it.
@@ -492,16 +502,16 @@ func TestTheReasonOfAnOldCommit(t *testing.T) {
 	if err != nil || len(ls) != 2 {
 		t.Fatalf("%v %v", ls, err)
 	}
-	if _, err := x.VCS.CommitEmpty("R1 still fits UC1\n\nthe cap is elsewhere", sio.Trailers{{Key: FitsTrailer, Value: fitsValue("R1", ls[0].On)}, {Key: SaidBy, Value: "agent"}}); err != nil {
+	if _, err := x.VCS.CommitEmpty("R1 does not fit UC1, see issue #7\n\nthe cap is elsewhere", sio.Trailers{{Key: IssueTrailer, Value: fitsValue("R1", ls[0].On) + " 7"}, {Key: SaidBy, Value: "agent"}}); err != nil {
 		t.Fatal(err)
 	}
 	wantOpen(t, x, "the old word prepares", "R1<UC1? R2<UC1")
-	if _, rows, err := waitsOf(x); err != nil || !slices.Equal(rows, []string{"R1 still fits UC1: the cap is elsewhere"}) {
+	if _, rows, err := waitsOf(x); err != nil || !slices.Equal(rows, []string{"R1 does not fit UC1, see issue #7: the cap is elsewhere"}) {
 		t.Errorf("%q %v", rows, err)
 	}
 }
 
-// A place that does not fit goes into an issue. That prepares its look and opens nothing below it; a later change of the text
+// A place that does not fit goes into an issue. That is what the person sees, and it opens nothing below; a later change of the text
 // that it rests on asks again.
 // serves: F37.c
 func TestAMisfitNamesItsIssue(t *testing.T) {
@@ -510,21 +520,21 @@ func TestAMisfitNamesItsIssue(t *testing.T) {
 	refused(t, x, []string{"R1", "--issue", "soon"}, `"soon" is no number of an issue`, "se fits R1 --issue <number>")
 	refused(t, x, []string{"UC1", "--issue", "12"}, "UC1 is the text that changed: name the place that does not fit it", "se fits R1 --issue 12")
 	a := Fits(x, []string{"R1", "--issue", "#12", "R2", "--why", "no cap"})
-	if a.Kind != cli.Done || a.Result != "R1 does not fit UC1, see issue #12, R2 still fits UC1: prepared for the person; nothing is open; 2 looks wait for the yes of the person" {
+	if a.Kind != cli.Done || a.Result != "R1 does not fit UC1, see issue #12, R2 still fits UC1: 1 look closed; nothing is open; 1 look waits for the yes of the person" {
 		t.Errorf("%+v", a)
 	}
 	log, _ := x.VCS.Log("HEAD")
 	if got := log[0].Trailers.Get(IssueTrailer); !strings.HasPrefix(got, "R1 UC1 ") || !strings.HasSuffix(got, " 12") {
 		t.Errorf("the trailer %q", got)
 	}
-	if _, rows, err := waitsOf(x); err != nil || !slices.Equal(rows, []string{"R1 does not fit UC1, see issue #12", "R2 still fits UC1: no cap"}) {
+	if _, rows, err := waitsOf(x); err != nil || !slices.Equal(rows, []string{"R1 does not fit UC1, see issue #12"}) {
 		t.Errorf("%q %v", rows, err)
 	}
 	write("docs/use-cases.md", strings.Replace(useCases, "at most 15 euros", "at most 25 euros", 1))
 	wantOpen(t, x, "the text changed again", "R1<UC1 R2<UC1")
 	write("docs/use-cases.md", strings.Replace(useCases, "at most 15 euros", "at most 20 euros", 1))
 	write("docs/requirements.md", strings.Replace(chainReq, "at most 15 euros", "at most 20 euros", 1))
-	wantOpen(t, x, "the new sentence is in", "R2<UC1? test_max<R1")
+	wantOpen(t, x, "the new sentence is in", "test_max<R1")
 }
 
 // A use case that still fits opens what rests on it; one that waits in an issue does not.
@@ -1033,11 +1043,10 @@ func TestADecoratorOverSeveralLines(t *testing.T) {
 	}
 }
 
-// The word of an agent prepares the answer, and the look stays open: as an information that stops no card, and no agent is
-// asked again for it. Only the person says yes,
-// to one place or to all.
+// The word of an agent closes the look at a place that fits. A place that does not fit stays open for the person: as an information
+// that stops no card, and no agent is asked again for it. Only the person says yes, to one place or to all.
 // serves: F37.c, F64.c
-func TestAnAgentsWordWaitsForThePerson(t *testing.T) {
+func TestThePersonSeesOnlyWhatDoesNotFit(t *testing.T) {
 	x, write, commit := chain(t)
 	write("docs/story.md", "- S1: a driver pays at most 5 euros\n")
 	write("docs/use-cases.md", strings.Replace(useCases, "## UC1 Park for a day", "## UC1 Park for a day (serves S1)", 1)+"\n## UC3 Come late (serves S1)\n\nThe exit names the fee.\n\n## UC4 Pay (serves S1)\n\nThe machine names the fee.\n")
@@ -1058,17 +1067,17 @@ func TestAnAgentsWordWaitsForThePerson(t *testing.T) {
 		}
 		return strings.Join(out, " ")
 	}
-	if a := Fits(x, []string{"UC1", "--why", "the cap is of the story alone"}); a.Kind != cli.Done {
+	if a := Fits(x, []string{"UC1", "--issue", "8"}); a.Kind != cli.Done {
 		t.Fatalf("%+v", a)
 	}
-	wantOpen(t, x, "the use case is prepared", "UC1<S1? UC3<S1 UC4<S1")
+	wantOpen(t, x, "one does not fit", "UC1<S1? UC3<S1 UC4<S1")
 	if got := severities(); got != "info error error" {
 		t.Errorf("the levels: %s", got)
 	}
 	if a := Fits(x, []string{"UC3", "--issue", "7", "UC4", "--why", "the first hour has no cap"}); a.Kind != cli.Done {
 		t.Fatalf("%+v", a)
 	}
-	wantOpen(t, x, "all is prepared", "UC1<S1? UC3<S1? UC4<S1?")
+	wantOpen(t, x, "UC4 fits", "UC1<S1? UC3<S1?")
 	x.Calls["E7.holds"] = func(sio.IO, json.RawMessage) (any, error) { return map[string]string{}, nil }
 	res := Check(x, []string{"--all"})
 	if res.Kind != cli.Done || strings.Contains(res.Result, "chk-027 error") || !strings.Contains(res.Result, "chk-027 info") {
@@ -1077,21 +1086,21 @@ func TestAnAgentsWordWaitsForThePerson(t *testing.T) {
 	if a := Fits(x, []string{"--yes"}); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "only the person says yes") {
 		t.Errorf("an agent says yes: %+v", a)
 	}
-	wantOpen(t, x, "nothing changed", "UC1<S1? UC3<S1? UC4<S1?")
+	wantOpen(t, x, "nothing changed", "UC1<S1? UC3<S1?")
 	x.Env = nil
 	if a := Fits(x, []string{"--yes", "D1"}); a.Kind != cli.Refusal || a.Note.Cause != "nothing is prepared for D1" {
 		t.Errorf("a place with nothing prepared: %+v", a)
 	}
-	if a := Fits(x, []string{"--yes", "UC4"}); a.Kind != cli.Done || a.Result != "the person says yes to 1 look: 1 look closed; nothing is open; 2 looks wait for the yes of the person" {
+	if a := Fits(x, []string{"--yes", "UC1"}); a.Kind != cli.Done || a.Result != "the person says yes to 1 look: 1 look closed; nothing is open; 1 look waits for the yes of the person" {
 		t.Errorf("one place: %+v", a)
 	}
-	wantOpen(t, x, "UC4 has its yes", "UC1<S1? UC3<S1?")
-	if a := Fits(x, []string{"--yes"}); a.Kind != cli.Done || a.Result != "the person says yes to 2 looks: 2 looks closed; nothing is open" {
+	wantOpen(t, x, "UC1 has its yes", "UC3<S1?")
+	if a := Fits(x, []string{"--yes"}); a.Kind != cli.Done || a.Result != "the person says yes to 1 look: 1 look closed; nothing is open" {
 		t.Errorf("all: %+v", a)
 	}
 	wantOpen(t, x, "all have their yes", "")
 	log, _ := x.VCS.Log("HEAD")
-	if c := log[0]; c.Trailers.Get(SaidBy) != "person" || !strings.Contains(c.Message, "- UC1 still fits S1: the cap is of the story alone") || !strings.Contains(c.Message, "- UC3 does not fit S1, see issue #7") {
+	if c := log[0]; c.Trailers.Get(SaidBy) != "person" || !strings.Contains(c.Message, "- UC3 does not fit S1, see issue #7") {
 		t.Errorf("the record: %q %v", c.Message, c.Trailers)
 	}
 	if a := Fits(x, []string{"--yes"}); a.Kind != cli.Refusal || a.Note.Cause != "nothing waits for your yes" {
@@ -1101,9 +1110,9 @@ func TestAnAgentsWordWaitsForThePerson(t *testing.T) {
 	wantOpen(t, x, "the text changed again", "UC1<S1 UC3<S1 UC4<S1")
 }
 
-// A record of before, in which an agent said that a changed text means what it did, prepares each place that rests on it.
+// A record in which an agent said that a changed text means what it did closes nothing: an agent reads each place.
 // serves: F37.c
-func TestAnOldWordAboutTheTextPreparesEachPlace(t *testing.T) {
+func TestAnAgentsWordAboutTheTextClosesNoPlace(t *testing.T) {
 	x, _, commit := agentChain(t)
 	commit("the price")
 	ls, err := Looks(x)
@@ -1115,20 +1124,15 @@ func TestAnOldWordAboutTheTextPreparesEachPlace(t *testing.T) {
 	if _, err := x.VCS.CommitEmpty("UC1 means what it did\n\nonly the wording", sio.Trailers{{Key: FitsTrailer, Value: fitsValue("UC1", on)}, {Key: SaidBy, Value: "agent"}}); err != nil {
 		t.Fatal(err)
 	}
-	wantOpen(t, x, "the old record", "R1<UC1? R2<UC1?")
-	x.Env = nil
-	if a := Fits(x, []string{"--yes"}); a.Kind != cli.Done {
-		t.Fatalf("%+v", a)
-	}
-	wantOpen(t, x, "after the yes", "")
+	wantOpen(t, x, "the record of an agent", "R1<UC1 R2<UC1")
 }
 
 // Each test of a changed requirement is a look of its own: the word about one says nothing of the others, be it the word of a
-// person or of an agent, which waits for the yes of the person.
+// person or of an agent.
 // serves: F37.c
 func TestAFitOfOneTestLeavesTheOthers(t *testing.T) {
 	const max, night = "tests/test_fee.py::test_max", "tests/test_fee.py::test_night"
-	for by, want := range map[string][2]string{"person": {night, ""}, "agent": {max + " waits, " + night, max + " waits, " + night + " waits"}} {
+	for _, by := range []string{"person", "agent"} {
 		x, write, commit := chain(t)
 		write("tests/test_fee.py", chainTst+"\n\n# serves: R1\ndef test_night():\n    assert fee(30) == 15\n")
 		commit("a second test of R1")
@@ -1144,12 +1148,7 @@ func TestAFitOfOneTestLeavesTheOthers(t *testing.T) {
 			}
 			var open []string
 			for _, l := range ls {
-				if id := l.At.ID; l.At.Kind == kindTest || l.At.Kind == kindCode {
-					if l.Prepared != "" {
-						id += " waits"
-					}
-					open = append(open, id)
-				}
+				open = append(open, l.At.ID)
 			}
 			slices.Sort(open)
 			return strings.Join(open, ", ")
@@ -1161,8 +1160,8 @@ func TestAFitOfOneTestLeavesTheOthers(t *testing.T) {
 			if a := Fits(x, []string{id, "--why", "it asks for no price"}); a.Kind != cli.Done {
 				t.Errorf("%s: %+v", by, a)
 			}
-			if got := tests(); got != want[i] {
-				t.Errorf("%s, after the word about %s: open %q; want %q", by, id, got, want[i])
+			if got := tests(); got != []string{night, ""}[i] {
+				t.Errorf("%s, after the word about %s: open %q", by, id, got)
 			}
 		}
 	}

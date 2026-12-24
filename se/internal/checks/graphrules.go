@@ -60,7 +60,7 @@ func atLevel(in state.Layers, fs []Finding) []Finding {
 	out := []Finding{}
 	for _, f := range fs {
 		if severity, on := level(in, f.Rule, ""); on {
-			if f.Severity != "info" { // a prepared look waits for the person, and stops nothing on the way there
+			if f.Severity != "info" { // a place that does not fit waits for the person, and stops nothing on the way there
 				f.Severity = severity
 			}
 			out = append(out, f)
