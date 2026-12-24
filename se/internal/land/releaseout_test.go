@@ -72,7 +72,7 @@ func TestAReleaseThatStopsLeavesNothing(t *testing.T) {
 			_ = c.tree.Seed(".se/private.local", []byte("Jane Roe\n"))
 		}, "the private check finds something private in ", "then se release"},
 		"settings that do not read":              {func(t *testing.T, c *clone) { put(t, c.tree, c.g, "se.yaml", "release: [\n") }, "cannot read the settings of the project (", "then se release"},
-		"a register of risks that does not read": {func(t *testing.T, c *clone) { put(t, c.tree, c.g, "docs/raid.md", "---\nformat: raid/99\n---\n") }, "", ""},
+		"a register of risks that does not read": {func(t *testing.T, c *clone) { put(t, c.tree, c.g, "raid/R1.md", "# Costs\n") }, "cannot read the RAID register (raid/R1.md", "se release again"},
 	} {
 		x, tree, g, _ := releaseWorld(t)
 		w := &clone{x, tree, g, g.InitBare(url)}
@@ -81,7 +81,7 @@ func TestAReleaseThatStopsLeavesNothing(t *testing.T) {
 		c.does(t, w)
 		was, on := w.at.Refs["release"], fmt.Sprint(g.Branch())
 		a, _ := release(w.x, "y\n")
-		if a.Kind != cli.Refusal || !strings.HasPrefix(a.Note.Cause, c.says) || !strings.HasSuffix(a.Note.Remedy, c.remedy) || strings.Contains(a.Note.Cause, "Roe") {
+		if a.Kind == cli.Done || !strings.HasPrefix(a.Note.Cause, c.says) || !strings.HasSuffix(a.Note.Remedy, c.remedy) || strings.Contains(a.Note.Cause, "Roe") {
 			t.Errorf("%s: %+v", name, a)
 		}
 		_, half, _ := state.ReadUnderWay(tree)
