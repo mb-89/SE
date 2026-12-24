@@ -825,6 +825,43 @@ func (h *heardHub) Call(_ string, ask msg.Message) ([]msg.Message, error) {
 	return []msg.Message{&msg.Answer{Text: "ok"}}, nil
 }
 
+// F11.f: a list of every setting has one line for the levels of the rules that nobody set, and says how to see one. A level that
+// somebody set, and a list of the levels alone, stand there whole.
+//
+// serves: F11.f
+func TestAListFoldsTheLevelsNobodySet(t *testing.T) {
+	s := func(key, source string) msg.Message {
+		return &msg.Settings{Key: key, Value: "error", Source: source, By: "se"}
+	}
+	levels := []msg.Message{s("rule.chk-001.level", "default"), s("rule.chk-002.level", "default"), s("rule.chk-003.level", "project")}
+	all, more := cli.Fold(append([]msg.Message{s("tests.quiet", "default")}, levels...))
+	if len(all) != 2 || !strings.Contains(more, "2 levels of rules") || !strings.Contains(more, "cfg get rule.chk-001.level") {
+		t.Errorf("%d, %q", len(all), more)
+	}
+	if got, more := cli.Fold(levels); len(got) != 3 || more != "" {
+		t.Errorf("the levels alone: %d, %q", len(got), more)
+	}
+	if got, more := cli.Fold([]msg.Message{&msg.Answer{Text: "x"}}); len(got) != 1 || more != "" {
+		t.Errorf("another answer: %d, %q", len(got), more)
+	}
+}
+
+// F11: se status says how many guards the person switched off for the chat that asks.
+//
+// serves: F11
+func TestStatusNamesTheGuardsThatAreOff(t *testing.T) {
+	h := hubkit.New(t, "shell")
+	h.GivenMessages("work/state", &msg.State{Kind: "status", Values: map[string]any{"C": 0}})
+	h.GivenMessages("settings/effective", &msg.Settings{Key: "guard.git.force-push", Value: "off", Source: "session", By: "person", Session: "s-1"},
+		&msg.Settings{Key: "guard.git.push-dev", Value: "warn", Source: "session", By: "person", Session: "s-1"})
+	for chat, want := range map[string]bool{"s-1": true, "s-2": false, "": false} {
+		l := cli.Line{Tools: tools(t), Hub: h.Hub(), Caller: func() sio.Caller { return sio.Caller{Chat: chat} }}
+		if _, out, _ := run(l, "status"); strings.Contains(out, "(the sentinel has 1 rule off for this chat)") != want {
+			t.Errorf("the chat %q: %q", chat, out)
+		}
+	}
+}
+
 // F11: se status counts and lists the findings at the levels of the chat that asks; another chat and the shell have those of the
 // project.
 //

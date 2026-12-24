@@ -201,7 +201,7 @@ func theActs(t *testing.T) (forbidden, allowed []lineOn) {
 		"git push {dev}":                  {line: "git push origin HEAD:main", on: "work"},
 		"git commit {dev}":                {line: "git commit -m x", on: "main"},
 		"git merge {dev}":                 {line: "git merge w2", on: "main"},
-		"git pull {dev}":                  {line: "git pull", on: "main"},
+		"git pull {dev}":                  {line: "git pull origin work", on: "main"},
 		"git rebase {dev}":                {line: "git rebase work", on: "main"},
 		"git cherry-pick {dev}":           {line: "git cherry-pick abc123", on: "main"},
 		"git revert {dev}":                {line: "git revert HEAD", on: "main"},

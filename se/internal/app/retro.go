@@ -134,7 +134,7 @@ func retroAnswer(x sio.IO, args map[string]any) cli.Answer {
 		case state.Flow(x.VCS):
 			lines = append(lines, keepNote(x, o.Words))
 		default: // the session heard them, and a note of them would only come back in the next retro
-			lines = append(lines, "They stand in the report. Do now what they ask for; keep what is for later with se_note.")
+			lines = append(lines, "They stand in the report. Do now what they ask for; what is for later is a change request, and no new note, which the next retro would ask again: se change add \"<idea>\" --enters <step>.")
 		}
 		if o.Brief != "" {
 			lines = append(lines, o.Brief)
@@ -149,7 +149,7 @@ func retroAnswer(x sio.IO, args map[string]any) cli.Answer {
 		}
 	}
 	if left := retrospect.NoteQuestions(learn.Noted(x.Files)); left != "" && !state.Flow(x.VCS) {
-		lines = append(lines, "Notes with no answer yet. Did the words answer one? Then call again with its line, such as note 1 <their words>.", strings.TrimSpace(left))
+		lines = append(lines, "Did the words answer an open note? Then call again with its line, such as note 1 <their words>.", strings.TrimSpace(left))
 	}
 	if page != "" {
 		lines = append(lines, "The report shows the answers: "+page)

@@ -183,7 +183,7 @@ func TestCreateSendsAsGiven(t *testing.T) {
 func TestFlowTextChecked(t *testing.T) {
 	x, tree, _ := sending(t, public, false)
 	_ = tree.Seed("card.md", []byte("# A card\nby Jane Roe\n"))
-	for _, line := range []string{"node .flow/flow.html push 7 card.md", "node /x/flow.html new work-item card.md", `node .flow/flow.html send-back 7 --text="Jane Roe"`} {
+	for _, line := range []string{"node .flow/flow.html push 7 card.md", "node /x/flow.html new work-item card.md", `node .flow/flow.html release 7 --text="Jane Roe"`} {
 		refusedSend(t, line, call(t, x, line))
 	}
 	refusedSend(t, "the tool", Guard(t, x, sio.Event{Kind: "pre-tool", Name: "mcp__flow__push", Cwd: "/w/proj", Args: `{"card":"7","file":"card.md"}`}), "card.md")

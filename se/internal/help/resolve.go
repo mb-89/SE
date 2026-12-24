@@ -39,8 +39,9 @@ func label(source string) string {
 
 // SettingsOf gives the settings of the project from a value of settings/effective. Help keeps no copy (DEC-U46), and an
 // ask names no chat, so a chat's own value is left out.
-func SettingsOf(v sio.Value) ([]*msg.Settings, error) {
+func SettingsOf(v sio.Value, chat string) ([]*msg.Settings, error) {
 	var out []*msg.Settings
+	at := map[string]int{}
 	for _, m := range v.Messages {
 		s, ok := m.(*msg.Settings)
 		if !ok {
@@ -48,7 +49,13 @@ func SettingsOf(v sio.Value) ([]*msg.Settings, error) {
 				msg.NameOf(m)), SettingsName+" holds settings messages",
 				"check the writer of "+SettingsName)
 		}
-		if s.Session == "" {
+		i, twice := at[s.Key]
+		switch {
+		case s.Session != "" && s.Session != chat:
+		case twice: // the value of the chat comes after the one of the project
+			out[i] = s
+		default:
+			at[s.Key] = len(out)
 			out = append(out, s)
 		}
 	}

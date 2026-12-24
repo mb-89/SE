@@ -747,7 +747,7 @@ package msg
 	asks:     "request"
 	answers:  "answer"
 	does:     "records a note with its source in the notes store and returns at once"
-	assume: args: close({text: #Text})
+	assume: args: close({text: #Text, path?: #Text}) // path: the file that the note is on, such as the document of a review
 	guarantee: #Answer
 }
 
@@ -757,6 +757,14 @@ package msg
 	does:    "returns the open notes the person may read, from the private store"
 	assume: args: close({})
 	guarantee: #Note
+}
+
+#requests: "notes/done": {
+	asks:    "request"
+	answers: "answer"
+	does:    "closes the open notes that ids names, with what became of them; with one wrong number it closes none"
+	assume: args: close({ids: #Text, why: #Text})
+	guarantee: #Answer
 }
 
 #requests: "notes/collect": {
@@ -1096,7 +1104,7 @@ open: []
 
 // ---------------------------------------------------------------------------------------------------------------
 // The concrete view of the catalog, as `cue export` writes it. internal/msg/examples.cue adds each name's examples to it
-// for the tests. cut64.py and verify65.py of chapter 6 read it (tests/contracts/write -view).
+// for the tests. verify65.py of chapter 6 reads it (tests/contracts/write -view).
 
 types: {for t, _ in #types {(t): v: 1}}
 

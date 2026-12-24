@@ -389,24 +389,20 @@ func TestInstallOneTakesWhatIsThere(t *testing.T) {
 	}
 }
 
-// Story 3.1: the list says which components there are beside the installed ones, and how each is added or switched. A component that
-// came with SE is not unknown.
+// Story 3.1: the list says which components there are beside the installed ones, and how each is added.
 func TestTheListNamesWhatCanBeAdded(t *testing.T) {
 	x, _ := machine(t)
 	if a, _ := run(x, "", "install"); a.Kind != cli.Done {
 		t.Fatalf("install: %+v", a)
 	}
-	if a, _ := run(x, "", "list"); !strings.Contains(a.Result, "came with SE: release-notes (a project switches one: se cfg set component.<name> off --project") ||
-		!strings.Contains(a.Result, "its se.yaml names under components:") || strings.Contains(a.Result, "to add: git") {
+	if a, _ := run(x, "", "list"); !strings.Contains(a.Result, "its se.yaml names under components: (se help tool file), and a folder of your own (se help add component)") || strings.Contains(a.Result, "to add: git") {
 		t.Errorf("the list: %q", a.Result)
 	}
 	run(x, "", "remove", "git")
 	if a, _ := run(x, "", "list"); !strings.Contains(a.Result, "to add: git (RUNME setup install git)") {
 		t.Errorf("without git: %q", a.Result)
 	}
-	if a, _ := run(x, "", "install", "release-notes"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "came with SE") {
-		t.Errorf("a component of SE: %+v", a)
-	}
+
 	if a, _ := run(x, "", "install", "foo"); !strings.Contains(a.Note.Remedy, "RUNME setup list") {
 		t.Errorf("an unknown one: %+v", a)
 	}

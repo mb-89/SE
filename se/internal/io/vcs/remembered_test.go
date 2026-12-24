@@ -87,8 +87,8 @@ func TestRealHistoryIsKept(t *testing.T) {
 		t.Helper()
 		g := keptAt(top, kept)
 		cs, err := g.Log("HEAD")
-		if _, herr := g.Head("HEAD"); err != nil || herr != nil {
-			t.Fatal(err, herr)
+		if err != nil {
+			t.Fatal(err)
 		}
 		return cs[0].Message, len(cs)
 	}

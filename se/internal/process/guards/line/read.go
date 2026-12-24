@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 
+	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/process/guards/shell"
@@ -36,6 +37,7 @@ type Reading struct {
 	Commits bool        // the line runs git commit in this repository
 	Adds    []string    // what git add of the line takes, as paths or patterns of the repository; "." for all of it
 	Updates []string    // the same of git add -u, git commit -a and the paths of git commit: only files that Git tracks
+	Calls   []Call      // the calls of se, in their order
 	Ran     []Ran       // the commands that can send something to another computer, in their order (send.go)
 	// Hints say how to write the line plainly, for each target that hangs on the folder of a cd that the guard is not sure of
 	Hints map[string]string
@@ -44,7 +46,6 @@ type Reading struct {
 
 	paths    []Entry // the paths of the repository a rule guards
 	commands []Entry // the commands the rules match
-	chats    []int   // where each se of the line ends (in runes): WithChat puts the chat ID after it
 	branch   string  // the branch the line switched to (moved), for the git commands after it
 	moved    bool
 	made     []string // the tags that the line made, for the pushes after it
@@ -105,9 +106,13 @@ func (rd Reading) Standing(g sio.VersionControl, rel string, flow func() bool) [
 		if h.moved {
 			on = h.on
 		}
+		names := make([]string, len(h.names))
+		for i, n := range h.names {
+			names[i] = pulled(g, n, on)
+		}
 		cmd := shown(strings.Join(h.words, " "))
 		switch {
-		case h.branch == relBranch && slices.ContainsFunc(h.names, func(n string) bool {
+		case h.branch == relBranch && slices.ContainsFunc(names, func(n string) bool {
 			// a pattern (--all, --mirror, a glob) writes the release branch only when it is there
 			return writesBranch(n, rel, on) && (!strings.ContainsAny(n, "*?[") || hasBranch(g, rel))
 		}):
@@ -115,7 +120,7 @@ func (rd Reading) Standing(g sio.VersionControl, rel string, flow func() bool) [
 			out = append(out, h)
 		case h.branch == devBranch:
 			i := slices.IndexFunc(defs, func(def string) bool {
-				return slices.ContainsFunc(h.names, func(n string) bool { return writesBranch(n, def, on) })
+				return slices.ContainsFunc(names, func(n string) bool { return writesBranch(n, def, on) })
 			})
 			if i >= 0 {
 				h.Cause += ": " + cmd + " writes " + defs[i] + ", the default branch"
@@ -285,10 +290,16 @@ func (rd *Reading) one(c shell.Simple, k shell.Kind, vars map[string]string, h s
 		}
 		args = append([]string{"env"}, args...) // it may start with an assignment
 	}
+	before := len(rd.Calls)
 	args, end := rd.judge(args, redirects, k, vars, h, depth)
 	if n := len(c.Words) - len(args); depth == 0 && !split && len(args) > 0 && shell.Program(args[0]) == "se" && n >= 0 {
-		if v, ok := value(c.Words[n]); ok && v == args[0] && !slices.Contains(rd.chats, c.Ends[n]) {
-			rd.chats = append(rd.chats, c.Ends[n])
+		if v, ok := value(c.Words[n]); ok && v == args[0] { // an option can be put into the line here
+			calls := slices.Clone(rd.Calls[before:])
+			rd.Calls = rd.Calls[:before]
+			for _, x := range calls {
+				x.end = c.Ends[n]
+				rd.call(x)
+			}
 		}
 	}
 	return args, end
@@ -414,6 +425,14 @@ func (rd *Reading) judge(args, redirects []string, k shell.Kind, vars map[string
 	if len(args) == 0 {
 		return args, nil
 	}
+	if strings.Contains(args[0], unknown) { // it can be se: each project below judges it, and no option goes in
+		rd.call(Call{Words: args[1:], Astray: true})
+	}
+	if shell.Program(args[0]) == "se" {
+		for _, p := range at {
+			rd.call(Call{Words: args[1:], Dir: p.dir, Astray: p.dir == unknownDir})
+		}
+	}
 	switch in, kind, wraps := shell.Wrapped(args); {
 	case args[0] == "alias":
 		for _, a := range args[1:] {
@@ -468,6 +487,55 @@ func (rd *Reading) target(t, hint string) {
 // maxTurns bounds the turns of a loop that the guard reads.
 const maxTurns = 16
 
+// Call is a call of se in the line.
+type Call struct {
+	Words  []string // the words after se
+	Dir    string   // the folder that it works in, as targets are given; "" is the call's own
+	Astray bool     // the folder is not known, or can be another one
+	end    int      // where the word se ends in the line, in runes; 0: inside sh -c or eval, where no option can be put
+}
+
+// Placed says whether an option can be put into the line for the call (WithProject).
+func (c Call) Placed() bool { return c.end > 0 }
+
+// call adds c; a loop reads its body more than once, and a call in another folder then is another one.
+func (rd *Reading) call(c Call) {
+	if !slices.ContainsFunc(rd.Calls, func(o Call) bool {
+		return o.end == c.end && o.Dir == c.Dir && o.Astray == c.Astray && slices.Equal(o.Words, c.Words)
+	}) {
+		rd.Calls = append(rd.Calls, c)
+	}
+}
+
+// Calls gives the calls of se in the shell line, read with the environment env. there says whether a path is a folder; nil:
+// each is.
+func Calls(line Line, env map[string]string, there func(t string) bool) []Call {
+	return Read(line, env, func(string) (string, bool) { return "", false }, there, nil, nil).Calls
+}
+
+// WithProject gives the line with ` --in <project>` after each call of cs that of names one project for. A call that stands in
+// a loop with several folders, and one inside sh -c, gets none.
+func WithProject(line Line, cs []Call, of func(c Call) string) string {
+	at := map[int][]string{}
+	for _, c := range cs {
+		if c.end > 0 {
+			at[c.end] = append(at[c.end], of(c))
+		}
+	}
+	return with(line.Text, at, " "+cli.InOption+" ")
+}
+
+// with puts option and the value of at after each place of at, in runes, where all its values are one and not empty.
+func with(line string, at map[int][]string, option string) string {
+	rs := []rune(line)
+	for _, i := range slices.Backward(slices.Sorted(maps.Keys(at))) {
+		if vs := slices.Compact(at[i]); len(vs) == 1 && vs[0] != "" {
+			rs = slices.Insert(rs, i, []rune(option+shell.Quote(vs[0]))...)
+		}
+	}
+	return string(rs)
+}
+
 // WithChat gives the shell line with ` --chat <chat>` after each se it runs (CR-13 #815), read with the environment
 // env: se reads it as the agent's chat; every other command stays as it was typed, so the person's permission rules of the
 // harness still read it. Inside sh -c or eval the door cannot place it: such an se runs as the person's.
@@ -475,12 +543,13 @@ func WithChat(line Line, env map[string]string, chat string) string {
 	if chat == "" {
 		return line.Text
 	}
-	at := Read(line, env, func(string) (string, bool) { return "", false }, nil, nil, nil).chats
-	rs := []rune(line.Text)
-	for i := len(at) - 1; i >= 0; i-- {
-		rs = slices.Insert(rs, at[i], []rune(" --chat "+shell.Quote(chat))...)
+	at := map[int][]string{}
+	for _, c := range Calls(line, env, nil) {
+		if c.end > 0 {
+			at[c.end] = []string{chat}
+		}
 	}
-	return string(rs)
+	return with(line.Text, at, " --chat ")
 }
 
 // git reads a git command in the repository: the entries with {dev}, {release} or {tag} it matches, with the branches

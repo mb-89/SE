@@ -191,7 +191,7 @@ func (a *standIn) event(t testing.TB, turn int, name string, fields map[string]a
 		for _, h := range g.Hooks {
 			out, code := "", 0
 			if h.Type == "http" {
-				out = post(t, h.URL, h.Timeout, h.Headers, body)
+				out = post(t, a.m, h.URL, h.Timeout, h.Headers, body)
 			} else {
 				words := strings.Fields(h.Command)
 				out, code = a.m.Run(t, a.dir, string(body), words...)
@@ -219,7 +219,7 @@ func (a *standIn) event(t testing.TB, turn int, name string, fields map[string]a
 }
 
 // post sends a hook event over HTTP. In Claude Code a door that does not answer passes; here it is a fault of SE.
-func post(t testing.TB, url string, timeout int, headers map[string]string, body []byte) string {
+func post(t testing.TB, m *Machine, url string, timeout int, headers map[string]string, body []byte) string {
 	t.Helper()
 	r, err := http.NewRequest(http.MethodPost, url, bytes.NewReader(body))
 	if err != nil {
@@ -235,7 +235,7 @@ func post(t testing.TB, url string, timeout int, headers map[string]string, body
 	c := http.Client{Timeout: time.Duration(timeout+4) * time.Second, Transport: &http.Transport{}}
 	resp, err := c.Do(r)
 	if err != nil {
-		t.Errorf("the door did not answer: %v", err)
+		t.Errorf("the door did not answer: %v\n%s", err, m.hubTells())
 		return ""
 	}
 	defer resp.Body.Close()

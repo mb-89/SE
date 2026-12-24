@@ -12,6 +12,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/learn"
 	"se/internal/msg"
 	"se/internal/process"
 	"se/internal/state"
@@ -268,16 +269,21 @@ func codeOf(x sio.IO, s state.Step) (string, error) {
 const namedFindings = 3
 
 // checked checks the files that the end of a step committed, and names what it found: an agent writes files with shell
-// commands too, and no hook sees those.
+// commands too, and no hook sees those. It names the comments of a review that still wait on them too.
 func checked(x sio.IO, a cli.Answer) cli.Answer {
 	if a.Kind != cli.Done {
 		return a
 	}
-	head, err := x.VCS.Log("HEAD")
-	if err != nil || len(head) == 0 {
-		return a
+	files, err := x.VCS.Changed("HEAD~1..HEAD")
+	if err != nil { // the first commit: all that it has
+		if files, err = x.VCS.Files("HEAD"); err != nil {
+			return a
+		}
 	}
-	r, err := checks.Edited(x, x.Harness.Caller(x.Env).Chat, head[0].Files)
+	if says := learn.CommentsOn(x, files); says != "" {
+		a.Result += "\n" + says
+	}
+	r, err := checks.Edited(x, x.Harness.Caller(x.Env).Chat, files)
 	if err != nil {
 		return a.Warn("cannot check the files of the step ("+err.Error()+")", "se check")
 	}

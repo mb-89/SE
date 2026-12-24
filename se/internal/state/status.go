@@ -143,10 +143,8 @@ func unpushed(g sio.VersionControl) string {
 		return ""
 	}
 	to := "refs/remotes/" + remote + "/" + main
-	if _, err := g.Head(to); err == nil { // se push brings the commits of a work branch into the default branch
-		if more, err := g.Log(to + "..HEAD"); err == nil && len(more) == 0 {
-			return ""
-		}
+	if at, err := g.Meet(to, "HEAD"); err == nil && at == near.ID { // se push brings the commits of a work branch into the default branch
+		return ""
 	}
 	return fmt.Sprintf("not pushed: %s does not have the branch %s as it is here", remote, branch)
 }
@@ -231,7 +229,7 @@ func (st Status) Lines() []string {
 	for _, p := range []struct {
 		name string
 		ids  []string
-	}{{"green", st.Green}, {"out of date", st.OutOfDate}, {"unknown", st.Unknown}} {
+	}{{"green", st.Green}, {map[bool]string{true: "to do", false: "out of date"}[len(st.Done) == 0], st.OutOfDate}, {"unknown", st.Unknown}} {
 		if len(p.ids) > 0 {
 			parts = append(parts, p.name+": "+st.ranges(p.ids))
 		}

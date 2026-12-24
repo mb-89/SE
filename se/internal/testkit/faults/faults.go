@@ -217,6 +217,20 @@ func (g git) Trailed(ref string, key string) (r0 []sio.Commit, r1 []string, err 
 	return g.VersionControl.Trailed(ref, key)
 }
 
+func (g git) Search(ref string, line string, most int) (r0 []sio.Commit, err error) {
+	if err = g.d.fails("Search"); err != nil {
+		return
+	}
+	return g.VersionControl.Search(ref, line, most)
+}
+
+func (g git) Meet(a string, b string) (r0 string, err error) {
+	if err = g.d.fails("Meet"); err != nil {
+		return
+	}
+	return g.VersionControl.Meet(a, b)
+}
+
 func (g git) Show(ref string, path string) (r0 []byte, err error) {
 	if err = g.d.fails("Show"); err != nil {
 		return
@@ -299,6 +313,13 @@ func (g git) DefaultBranch() (r0 string, r1 string, err error) {
 		return
 	}
 	return g.VersionControl.DefaultBranch()
+}
+
+func (g git) Upstream(b string) (r0 string, r1 string, err error) {
+	if err = g.d.fails("Upstream"); err != nil {
+		return
+	}
+	return g.VersionControl.Upstream(b)
 }
 
 func (g git) Shallow() (r0 bool, err error) {

@@ -293,7 +293,7 @@ errors:
     was: ids-002
   - id: chk-027
     name: trace.look
-    description: What rests on a use case, a requirement or a design fits the text it has now. A finding says that this text changed since the last push, and that the named item, code or test was not changed after it.
+    description: What rests on a use case, a requirement or a design fits the text it has now. A finding says that this text changed since the last push, and that the named item, code or test is still the one of then.
     remedy: change what the finding names; when it fits as it is, se fits <id> --why "<reason>"; when a person must decide the new text, put it into an issue, then se fits <id> --issue <number>. The word of an agent waits for the yes of the person, se fits --yes
     level: error
     expects: what rests on a text was looked at after the text changed
@@ -398,7 +398,7 @@ errors:
     was: se-006
   - id: chk-042
     name: test.not-run
-    description: A check needed test results, and the tests did not run. A test that measures says here what it lacks on this machine. The finding closes when the test ran and measured, and a release waits for it.
+    description: A check needed test results, and the tests did not run. A test that measures says here, as an information, what it lacks on this machine; no release waits for that one. The finding closes when the test ran and measured.
     remedy: run se test
     level: warning
     expects: the tests run when a check needs their results

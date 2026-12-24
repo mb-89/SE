@@ -104,7 +104,7 @@ func TestImportCommandAnswersPlaceGone(t *testing.T) {
 	m, _, _ := importer(files)
 	ms, err := m.Answer(ask(map[string]any{"files": "a.html"}))
 	a := answerOf(t, ms, err)
-	if all := strings.Join(a.Lines, "\n"); !strings.Contains(all, "place gone c-ana-9 of Ana Lima") || !strings.Contains(all, "nearest place is n3") {
+	if all := strings.Join(a.Lines, "\n"); !strings.Contains(all, `place gone, of the comment of Ana Lima on "Gone paragraph."`) || !strings.Contains(all, `nearest place is "Third paragraph."`) {
 		t.Errorf("lines:\n%s", all)
 	}
 }

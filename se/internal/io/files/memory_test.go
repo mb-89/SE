@@ -430,6 +430,22 @@ func TestRealPatientReaderOpensANewFileOnce(t *testing.T) {
 	}
 }
 
+// A hurried reader does not wait for a file that changed just now, whoever made it patient. It reads the bytes of now, and they count
+// for that read only: the next change in the same tick is not missed.
+func TestRealHurriedReaderWaitsForNothing(t *testing.T) {
+	top, file := project(t)
+	f := Hurried(Patient(Real{Root: top, Memory: NewMemory()})).(Real)
+	if f.patient {
+		t.Error("the hurried reader is patient")
+	}
+	for _, text := range []string{"two", "six", "ten"} { // of one size, faster than the clock of the files
+		put(t, file, text)
+		if b, err := f.Read("a.md"); err != nil || string(b) != text {
+			t.Fatalf("%q %v; want %q", b, err, text)
+		}
+	}
+}
+
 // The stop writes nothing, so a big change is kept soon: after a switch of the branch, a restart does not open each file
 // again. An edit waits.
 func TestMemoryIsWrittenWhenItIsWorthIt(t *testing.T) {
@@ -480,5 +496,23 @@ func TestRealKeepSleepsUntilAFileEnters(t *testing.T) {
 	time.Sleep(50 * time.Millisecond)
 	if n := c.asked.Load(); n > 3 {
 		t.Errorf("%d waits for one file; want 3 at most", n)
+	}
+}
+
+// A write a moment after the person deleted the project brings no folder of it back.
+func TestAWriteBringsNoDeletedProjectBack(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "proj")
+	r := Real{Root: root, Memory: NewMemory()}
+	if err := r.Write("a/b.txt", []byte("x"), ""); err == nil {
+		t.Error("the write says nothing")
+	}
+	if _, err := os.Stat(root); !os.IsNotExist(err) {
+		t.Errorf("the folder is back: %v", err)
+	}
+	if err := os.Mkdir(root, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Write("a/b.txt", []byte("x"), ""); err != nil {
+		t.Errorf("in a project that is there: %v", err)
 	}
 }

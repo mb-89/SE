@@ -173,8 +173,11 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 			"the person sets a project setting",
 			"type the command in the shell, with --project")
 	case r.Actor != "person":
-		return nil, msg.Refuse(errid.SettingsPersonOnly, "only the person changes settings (C39)", "a set that the person typed",
-			`ask the person to type /se:`+typedAs+` --why "<why>" in this chat, or the same with --project in the shell`)
+		way := `/se:` + typedAs + ` --why "<why>" in this chat, or the same with --project in the shell`
+		if o.projectOnly(key) {
+			way = `se ` + typedAs + ` --project --why "<why>" in the shell`
+		}
+		return nil, msg.Refuse(errid.SettingsPersonOnly, "only the person changes settings (C39)", "a set that the person typed", "ask the person to type "+way)
 	case !project && file == "":
 		return nil, msg.Refuse(errid.SettingsNoChat, "the shell has no chat; give --project", "a chat setting comes from a chat",
 			"give --project, or type the command in the chat")
@@ -213,7 +216,7 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 	if project {
 		layer = ""
 	}
-	was := byKey(l, layer)
+	old := byKey(l, layer)
 	values := make([]*yaml.Node, len(matched))
 	params := map[string]Param{}
 	for _, p := range l.params {
@@ -233,7 +236,7 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 		if verb == "reset" {
 			continue
 		}
-		v, refused := p.take(typed(p, r.Args["value"]), why, "se cfg set")
+		v, refused := p.take(typed(p, r.Args["value"]), why, setCommand)
 		if refused != nil {
 			return nil, refused
 		}
@@ -267,9 +270,11 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 	if err != nil {
 		return nil, err
 	}
-	if guards || !project || verb == "reset" { // a set of the project keeps its reason in se.yaml
-		o.log(r, key, guards)
+	before := ss
+	if project { // the value of the project, not the one that this chat has over it
+		before, _ = l.in("")
 	}
+	o.log(r, key, guards, was(before, matched, key))
 	if err := o.Follow(); err != nil {
 		return nil, err
 	}
@@ -280,7 +285,10 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 	var out, hides []*msg.Settings
 	for _, m := range matched {
 		s := set[m.Key]
-		s.Was = was[m.Key].Value
+		s.Was = old[m.Key].Value
+		if verb == "reset" && len(matched) > 1 && s.Source == old[m.Key].Source {
+			continue // it had no value in this layer: nothing was taken back
+		}
 		out = append(out, s)
 		if c := inChat[m.Key]; project && c.Source == FromSession {
 			hides = append(hides, c) // the value of the chat, which hides the one of the project there
@@ -346,13 +354,30 @@ func scalarNode(s string) *yaml.Node {
 	return &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: s}
 }
 
-// log appends the change to the log of its chat; the shell has no chat. A guard's change is an override. The set stands
-// when the log takes no line: its reason is in the file.
-func (o *Service) log(r *msg.Request, key string, guard bool) {
-	e := &msg.Log{Session: r.Session, Kind: "operation", Text: strings.Join(strings.Fields(fmt.Sprintf("cfg %s %s %v (%v)", strings.TrimPrefix(r.Kind, "cfg/"), key, cmp.Or(r.Args["value"], any("")), r.Args["scope"])), " ")}
-	if e.Session == "" {
-		e.Session = "shell"
+// was says what each matched setting had in the settings before: "was 5", with its key where the command gave a pattern.
+func was(before, matched []*msg.Settings, key string) string {
+	old := map[string]string{}
+	for _, s := range before {
+		if old[s.Key] = fmt.Sprint(s.Value); s.Value == "" {
+			old[s.Key] = `""`
+		}
 	}
+	var out []string
+	for _, s := range matched {
+		name := s.Key + " "
+		if s.Key == key {
+			name = ""
+		}
+		out = append(out, name+"was "+old[s.Key])
+	}
+	return strings.Join(out, ", ")
+}
+
+// log appends the change to the log of its chat; the shell has no chat. A guard's change is an override. The change stands
+// when the log takes no line.
+func (o *Service) log(r *msg.Request, key string, guard bool, was string) {
+	e := &msg.Log{Session: cmp.Or(r.Session, "shell"), Kind: "operation", Text: strings.Join(strings.Fields(fmt.Sprintf("cfg %s %s %v (%v, by %s, %s)",
+		strings.TrimPrefix(r.Kind, "cfg/"), key, cmp.Or(r.Args["value"], any("")), r.Args["scope"], r.Actor, was)), " ")}
 	if guard {
 		e.Kind = "override"
 	}
@@ -360,4 +385,10 @@ func (o *Service) log(r *msg.Request, key string, guard bool) {
 		e.Text += ": " + why
 	}
 	_, _ = o.Port.Call("log/append", e)
+}
+
+// projectOnly says whether key is the one of a setting that counts for the project only.
+func (o *Service) projectOnly(key string) bool {
+	l, err := o.layers(o.files())
+	return err == nil && slices.ContainsFunc(l.params, func(p Param) bool { return p.Key == key && p.Project })
 }

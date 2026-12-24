@@ -111,7 +111,12 @@ func (c Commands) openDoor(h module.Host, socket *localdoor.Socket, above *statu
 		mu.Unlock()
 		return p, true
 	}
-	b := bridgehead.Bridge{Env: env, Clock: clock.Real{}, Session: h.Session, Paths: new(sync.Map), Seen: below(h, above),
+	w := &worked{}
+	b := bridgehead.Bridge{Env: env, Scans: above.OfSE,
+		Above: &bridgehead.Above{Take: w.Take, Last: w.Last, Same: files.Same, Below: func(folder string) []sio.Checkout {
+			return sio.ProjectsBelow(files.Real{Root: folder, Memory: h.Memory})
+		}},
+		Clock: clock.Real{}, Session: h.Session, Paths: new(sync.Map), Seen: below(h, above),
 		Missed: &bridgehead.Missed{Read: harness.Unanswered, Tell: func(n int) { h.Finding(unanswered(n)) }},
 		Holder: world.Disk(h.Memory, env, "").Holder, Folder: world.Disk(h.Memory, env, "").Folder, At: at}
 	editors := languageServer(h)

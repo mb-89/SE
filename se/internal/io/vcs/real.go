@@ -201,8 +201,8 @@ func (r *Real) gitTo(o *capped, env, at []string, stdin string, args ...string) 
 		if msg == "" {
 			msg = strings.TrimSpace(o.String())
 		}
-		if msg == "" {
-			msg = err.Error()
+		if msg == "" { // the exit code alone is the answer, as of merge-base
+			return o.String(), err
 		}
 		return o.String(), errors.New(msg)
 	}
@@ -435,6 +435,68 @@ func blob(id string) string {
 	return id
 }
 
+// Meet: see sio.VersionControl. No program starts for a commit with itself or with its parent, and one git merge-base for others.
+func (r *Real) Meet(a, b string) (string, error) {
+	x, err := r.Tip(a)
+	if err != nil {
+		return "", err
+	}
+	y, err := r.Tip(b)
+	if err != nil || x == y {
+		return x, err
+	}
+	ids, err := r.bases(x, y)
+	if err == nil && len(ids) == 0 {
+		err = fmt.Errorf("%s and %s: %w", a, b, sio.ErrNotFound)
+	}
+	if err != nil {
+		return "", err
+	}
+	return ids[0], nil
+}
+
+// childOf says whether the commit id has the parent up, as the commit itself says. Where it does not read, nobody knows.
+func (r *Real) childOf(id, up string) bool {
+	_, _, b, err := r.ask("contents", id)
+	head, _, _ := strings.Cut(string(b), "\n\n")
+	return err == nil && slices.Contains(strings.Split(head, "\n"), "parent "+up)
+}
+
+// bases gives the newest commits that all of ids go on from, the best one first; none where they share none. An answer is kept, so
+// that the next act of a day reads no commit again: it changes only with where the history is cut.
+func (r *Real) bases(ids ...string) ([]string, error) {
+	cut, err := r.Cut()
+	if err != nil {
+		return nil, err
+	}
+	if len(ids) == 2 { // for two the order says nothing, and for more it does
+		ids = slices.Sorted(slices.Values(ids))
+	}
+	k, asked := r.facts(), asking([]string{"merge-base"}, strings.Join(ids, " "), cut, nil)
+	if said, ok := k.answered(asked); ok {
+		return strings.Fields(said), nil
+	}
+	return shared(r, asked, func() ([]string, error) {
+		var said string
+		switch {
+		case len(ids) == 2 && r.childOf(ids[1], ids[0]):
+			said = ids[0]
+		case len(ids) == 2 && r.childOf(ids[0], ids[1]):
+			said = ids[1]
+		default:
+			var err error
+			said, err = r.git("", append([]string{"merge-base", "--all"}, ids...)...)
+			if e := (*exec.ExitError)(nil); err != nil && !(errors.As(err, &e) && e.ExitCode() == 1) {
+				return nil, err
+			}
+		}
+		k.mu.Lock()
+		defer k.mu.Unlock()
+		k.told = append(k.told[max(0, len(k.told)-toldMost+1):], answer{asked, said})
+		return strings.Fields(said), nil
+	})
+}
+
 // Trailed: see sio.VersionControl. One git log, which reads the commits and no tree; --boundary adds the commits that a
 // range builds on, each with the mark "-", and a commit with no parent is where a history begins.
 func (r *Real) Trailed(ref, key string) (cs []sio.Commit, from []string, err error) {
@@ -583,6 +645,16 @@ func (r *Real) Tip(ref string) (string, error) {
 
 // head asks git for the commit that at names, and keeps it for ref.
 func (r *Real) head(ref, at string) (sio.Commit, error) {
+	if isID(at) {
+		if o, err := r.object(at); err == nil && o.sure {
+			o.Trailers = slices.Clone(o.Trailers)
+			k := r.facts()
+			k.mu.Lock()
+			defer k.mu.Unlock()
+			k.heads[ref] = o.Commit
+			return o.Commit, nil
+		}
+	}
 	out, err := r.said(at, []string{"log", "-1", "--format=" + format}, []string{"--"})
 	if err != nil {
 		return sio.Commit{}, noCommit(ref, err)
@@ -688,7 +760,10 @@ func (r *Real) Changed(base string) ([]string, error) {
 	if err != nil {
 		return nil, err // git diff itself would compare two files, with no repository
 	}
-	if strings.Contains(base, "..") {
+	if from, to, ok := strings.Cut(base, ".."); ok {
+		if r.sameTree(from, to) { // such as a merge and the work that it merged
+			return nil, nil
+		}
 		d, err := r.said(base, []string{"diff", "--name-only", "--no-renames", "-z"}, r.all())
 		return names(d), err
 	}
@@ -866,6 +941,15 @@ func (r *Real) Cut() (string, error) {
 	return fmt.Sprintf("%x", sha256.Sum256(b)), err
 }
 
+// Upstream: see sio.VersionControl.
+func (r *Real) Upstream(b string) (string, string, error) {
+	c, err := r.config()
+	if err != nil {
+		return "", "", err
+	}
+	return c.get("branch." + b + ".remote"), strings.TrimPrefix(c.get("branch."+b+".merge"), "refs/heads/"), nil
+}
+
 // DefaultBranch: see sio.VersionControl.
 func (r *Real) DefaultBranch() (string, string, error) {
 	h, err := r.where()
@@ -1033,6 +1117,13 @@ func (r *Real) Remotes() ([]sio.Remote, error) {
 
 // Fetch: see sio.VersionControl.
 func (r *Real) Fetch(remote, branch string) error {
+	// Most of the time nobody pushed meanwhile. One question tells, and a fetch starts one or two programs more.
+	if here, err := r.tip("refs/remotes/" + remote + "/" + branch); err == nil {
+		out, err := r.git("", "ls-remote", remote, "refs/heads/"+branch)
+		if id, name, _ := strings.Cut(strings.TrimSpace(out), "\t"); err == nil && id == here && name == "refs/heads/"+branch {
+			return nil
+		}
+	}
 	_, err := r.git("", "fetch", "-q", "--no-tags", remote, "+refs/heads/"+branch+":refs/remotes/"+remote+"/"+branch)
 	if err != nil && strings.Contains(err.Error(), "couldn't find remote ref") {
 		return fmt.Errorf("%w: %w", err, sio.ErrNotFound)

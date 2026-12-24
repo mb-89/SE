@@ -7,14 +7,13 @@
 package notes
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"maps"
 	"slices"
 	"strings"
 	"sync"
 
+	"se/internal/api"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
@@ -207,10 +206,7 @@ func (l *Learn) Serve() (stop func(), err error) {
 
 // ID gives the id of the note text in session: "n-" and the first 12 hex digits of SHA-256 of the session, a
 // newline and the text (N3). A retry of the same note gets the same id.
-func ID(session, text string) string {
-	sum := sha256.Sum256([]byte(session + "\n" + text))
-	return "n-" + hex.EncodeToString(sum[:])[:12]
-}
+func ID(session, text string) string { return api.NoteID(session, text) }
 
 // Add answers one ask of notes/add (N2 to N8).
 func (l *Learn) Add(ask msg.Message) ([]msg.Message, error) {
@@ -231,11 +227,12 @@ func (l *Learn) Add(ask msg.Message) ([]msg.Message, error) {
 		return nil, msg.Refuse(errid.NotesNoSession, "the note comes from no session", "a note with its session",
 			"send the note from a session: /se:note in the agent, or se note in a session's shell")
 	}
-	note := &msg.Note{ID: ID(session, text), Session: session}
+	on, _ := r.Args["path"].(string)
+	note := &msg.Note{ID: ID(session, text), Session: session, Path: on}
 
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	k, err := l.store.Keep(&msg.Note{ID: note.ID, Session: note.Session, Text: text})
+	k, err := l.store.Keep(&msg.Note{ID: note.ID, Session: note.Session, Path: on, Text: text})
 	if err != nil {
 		return nil, err
 	}

@@ -119,29 +119,12 @@ func putBack(x sio.IO, again string) (told string, left []cli.Note, no *cli.Answ
 			return refuse(cli.Refuse(errid.LandHalfWay, "a push was ended half way, and the commit "+c.ID[:7]+" was made since then on no branch",
 				"git branch <name> "+c.ID[:7]+", git checkout "+u.Branch+", then "+again))
 		}
-		_, dirty, err := local(x.VCS)
-		if err != nil {
-			return refuse(cli.Fail(errid.VcGit, "cannot list the local changes ("+vcs.Line(err)+")", again))
-		}
-		keep := func() {
-			if id, err := x.VCS.Commit("changed while "+again+" ran", nil, dirty); err == nil {
-				left = append(left, cli.Note{Cause: testsel.Brief(dirty) + " changed while the push ran; the tree is as before it, and the commit " + id[:7] + " holds that change",
-					Remedy: "git show " + id[:7] + ", and git checkout " + id[:7] + " -- <file> to take a file from it"})
+		// With nothing put aside no local change can be in the way of one: git moves no file that has a change, and says so.
+		if len(u.Aside) > 0 || !ofAPush(u) || x.VCS.Checkout(u.Branch) != nil {
+			var no *cli.Answer
+			if left, no = backWith(x, u, again); no != nil {
+				return refuse(*no)
 			}
-		}
-		if slices.ContainsFunc(dirty, func(p string) bool {
-			return slices.Contains(u.Aside, p) || strings.HasPrefix(p, releases) // the record of a release that is not made
-		}) {
-			keep()
-		}
-		err = x.VCS.Checkout(u.Branch)
-		if err != nil && len(dirty) > 0 && left == nil {
-			keep()
-			err = x.VCS.Checkout(u.Branch)
-		}
-		if err != nil {
-			return refuse(cli.Fail(errid.LandPutBack, "cannot check out "+u.Branch+" again ("+vcs.Line(err)+")",
-				"git merge --abort, if a merge is open; git checkout "+u.Branch+"; then "+again))
 		}
 		on = u.Branch
 	}
@@ -166,6 +149,37 @@ func putBack(x sio.IO, again string) (told string, left []cli.Note, no *cli.Answ
 		return refuse(cli.Fail(errid.StateWrite, "cannot remove "+state.UnderWayPath+" ("+err.Error()+")", again))
 	}
 	return told, left, nil
+}
+
+// backWith checks out the branch of u again, where a local change can be in the way: that one goes into a commit of its own.
+func backWith(x sio.IO, u state.UnderWay, again string) (left []cli.Note, no *cli.Answer) {
+	_, dirty, err := local(x.VCS)
+	if err != nil {
+		a := cli.Fail(errid.VcGit, "cannot list the local changes ("+vcs.Line(err)+")", again)
+		return nil, &a
+	}
+	keep := func() {
+		if id, err := x.VCS.Commit("changed while "+again+" ran", nil, dirty); err == nil {
+			left = append(left, cli.Note{Cause: testsel.Brief(dirty) + " changed while the push ran; the tree is as before it, and the commit " + id[:7] + " holds that change",
+				Remedy: "git show " + id[:7] + ", and git checkout " + id[:7] + " -- <file> to take a file from it"})
+		}
+	}
+	if slices.ContainsFunc(dirty, func(p string) bool {
+		return slices.Contains(u.Aside, p) || strings.HasPrefix(p, releases) // the record of a release that is not made
+	}) {
+		keep()
+	}
+	err = x.VCS.Checkout(u.Branch)
+	if err != nil && len(dirty) > 0 && left == nil {
+		keep()
+		err = x.VCS.Checkout(u.Branch)
+	}
+	if err != nil {
+		a := cli.Fail(errid.LandPutBack, "cannot check out "+u.Branch+" again ("+vcs.Line(err)+")",
+			"git merge --abort, if a merge is open; git checkout "+u.Branch+"; then "+again)
+		return left, &a
+	}
+	return left, nil
 }
 
 // level reads the remote's branch and gives the commit that a merge into the branch starts from: the remote's when it
@@ -205,8 +219,14 @@ func fetched(g sio.VersionControl, branch, remote string) (string, error) {
 
 // holds says whether the commit id is in the history of tip.
 func holds(g sio.VersionControl, tip, id string) (bool, error) {
-	log, err := g.Log(tip)
-	return slices.ContainsFunc(log, func(c sio.Commit) bool { return c.ID == id }), err
+	if tip == "" || id == "" {
+		return false, nil
+	}
+	at, err := g.Meet(tip, id)
+	if errors.Is(err, sio.ErrNotFound) {
+		return false, nil
+	}
+	return at == id, err
 }
 
 // publish pushes the commit id to the remote's branch, which was at far. The local branch follows only after it, so a

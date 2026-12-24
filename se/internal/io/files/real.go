@@ -50,6 +50,11 @@ func (r Real) place(full string) (os.FileMode, error) {
 	if r.Private {
 		return 0o600, privateFolder(filepath.Dir(full))
 	}
+	// A daemon can write a moment after the person deleted the project: that brings no folder back. (A new project has no
+	// Memory yet, and its folder comes with the first file.)
+	if _, err := os.Stat(r.Root); r.Memory != nil && errors.Is(err, fs.ErrNotExist) && strings.HasPrefix(full, r.Root+string(filepath.Separator)) {
+		return 0, err
+	}
 	return 0o644, os.MkdirAll(filepath.Dir(full), 0o755)
 }
 
@@ -154,6 +159,43 @@ func (r Real) Read(p string) ([]byte, error) {
 		return nil, sio.ErrNotFound
 	}
 	return b, err
+}
+
+// Look: see sio.Files.
+func (r Real) Look(p string, most int) (int64, []byte, error) {
+	q, a, err := r.rules().where(p)
+	if err != nil {
+		return 0, nil, err
+	}
+	if most == 0 {
+		fi, err := os.Stat(r.full(q, a))
+		switch {
+		case errors.Is(err, os.ErrNotExist):
+			return 0, nil, sio.ErrNotFound
+		case err != nil:
+			return 0, nil, err
+		case fi.IsDir():
+			return 0, nil, &sio.Refused{Msg: p + " is a directory"}
+		}
+		return fi.Size(), nil, nil
+	}
+	f, err := os.Open(r.full(q, a))
+	if errors.Is(err, os.ErrNotExist) {
+		return 0, nil, sio.ErrNotFound
+	}
+	if err != nil {
+		return 0, nil, err
+	}
+	defer f.Close()
+	fi, err := f.Stat()
+	if err != nil {
+		return 0, nil, err
+	}
+	if fi.IsDir() {
+		return 0, nil, &sio.Refused{Msg: p + " is a directory"}
+	}
+	start, err := io.ReadAll(io.LimitReader(f, int64(most)))
+	return fi.Size(), start, err
 }
 
 // target checks a write of p by the element by and gives the file on the disk. It makes no folder: a write that

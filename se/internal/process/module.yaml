@@ -28,11 +28,16 @@ commands:
         help: the person agreed to the changes that se new listed; without it, se new asks in a terminal, and lists them in a session
 parameters:
   - key: process.size
+    project: true
     schema: '*"small" | "full"'
     help: the installed process - small keeps the chain from the need to the acceptance in five steps, full has the chapters with their gates
   - key: process.with-person
+    project: true
     schema: "*4 | (int & >=0 & <=7)"
     help: the last chapter whose every step is done with the person - 0 is never, 7 is always; after it the agent asks only at a gate and at a real choice
+  - key: process.file-limit-kb
+    schema: "*1024 | (int & >=1)"
+    help: the size in KB from which SE warns about a new file in a commit, and about all generated and binary files that it adds together
 sentinel:
   - name: git.force-push
     help: A force push is refused so that no worker loses another's work.
@@ -85,6 +90,11 @@ sentinel:
     expectation: the default branch moves only through se push
     remedy: se push
     flow: {expectation: "a card's work is on its branch work/<id>, and the default branch moves only by the merge of the flow", remedy: *flow}
+  - name: acts.flow
+    help: "Only you bless, send back, park and mark urgent. An agent that did it would decide in your name, so SE refuses these acts of the flow tool in each folder, also outside a project."
+    level: block
+    expectation: only the person blesses, sends back, parks and marks urgent (F64)
+    remedy: "tell the person what waits: they do it in the cockpit, or in their own terminal"
   - name: git.flow-merge
     help: In a project that se-flow manages, a card's work goes into the default branch only by the merge of the flow, after the person's yes. The rule is off in any other project.
     level: off
@@ -112,6 +122,11 @@ sentinel:
     help: A handover is private. In version control it is a leak (HND1).
     expectation: a commit adds no handover file
     remedy: take it out of the commit (git rm --cached <file>); SE keeps its handover in .se/handover.md, which Git ignores
+  - name: git.big-files
+    help: Git keeps each version of a file for good, so a compiled program or a large file makes every clone slow, also after it is gone. At block the commit stops.
+    level: warn
+    expectation: a commit adds no compiled program, no file over process.file-limit-kb, and not more than that in all of generated and binary files
+    remedy: "take it out (git rm --cached <file>) and write its path into .gitignore, or keep it in a cache outside Git"
   - name: git.record
     help: "SE writes its records into a commit as lines such as SE-Step and SE-Fits, and reads them as its own word or as the yes of the person. Written by hand they say what nobody did."
     expectation: only SE writes its records into a commit
@@ -317,7 +332,7 @@ help:
     see: [next]
   - topic: module repository
     kind: term
-    text: "A module repository holds one module of SE. se new --module <name> makes it, with the files of a project. Its se.yaml has the section module:, which says that it is a module, and the folder skills/ is for its skills."
+    text: "A module repository holds one module of SE. se new --module <name> makes it, with the files of a project. Its se.yaml has the section module:, which says that it is a module, and the folder skills/ is for its skills. SE cannot take a module from a release yet. A project on your machine takes one that has a component.yaml from its folder: se help add component."
     see: [new]
   - topic: how a step works
     kind: topic

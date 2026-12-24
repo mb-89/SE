@@ -242,8 +242,8 @@ func TestStaleSuiteOldPlaces(t *testing.T) {
 	spares(t, "chk-036", []pastWorld{{"stale by the change", start, change, map[string]string{p: "error", q: "error"}}}, staleWhen(start[p]))
 }
 
-// chk-025: two files with one ID that stood there are old; an ID that two files share only now is new, also where the finding
-// stands on the file that nobody touched.
+// chk-025: two files with one ID that stood there are old; an ID that two files share only now is new, and the finding stands
+// on the file that took it.
 func TestDuplicateIDOldPlaces(t *testing.T) {
 	item := func(id string) string { return "---\nid: " + id + "\nkind: story\n---\n" }
 	both := map[string]string{"a.md": item("Story 1"), "b.md": item("Story 1")}
@@ -253,6 +253,6 @@ func TestDuplicateIDOldPlaces(t *testing.T) {
 		{"other words", both, map[string]string{"b.md": item("Story 1") + "More.\n"}, map[string]string{"b.md": "warning"}},
 		{"one more", both, map[string]string{"c.md": item("Story 1")}, map[string]string{"b.md": "warning", "c.md": "error"}},
 		{"the newer one took it", apart, map[string]string{"b.md": item("Story 1")}, map[string]string{"b.md": "error"}},
-		{"the older one took it", apart, map[string]string{"a.md": item("Story 2")}, map[string]string{"b.md": "error"}},
+		{"the first one took it", apart, map[string]string{"a.md": item("Story 2")}, map[string]string{"a.md": "error"}}, // b.md had it at the last push
 	}, nil)
 }

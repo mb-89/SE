@@ -1,0 +1,196 @@
+package testsel
+
+import (
+	"encoding/json"
+	"maps"
+	"path"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+
+	sio "se/internal/io"
+)
+
+// This file keeps the last answer of go list for the next run of the tests, also of another command: se push after se test
+// asks for the same tree. go list opens each Go file of the project several times. The answer holds while the tree is the
+// same, to the byte, with the settings of go that the environment gives.
+//
+// The hook after an edit asks too, and there the tree is never the same. It takes the kept answer when none of the files that
+// changed since can alter what go list says (listing.holds): Git names them, from the commit and the files that differed from
+// it then. So the first edit after a start of SE opens the changed files only. It keeps its own answers in the same file, with no key.
+
+// listFile is where the answer for the module in the folder m stays. It lies beside the results, and is no result.
+func listFile(m string) string {
+	return resultsDir + "go-list-" + strings.NewReplacer("/", "-", ".", "-").Replace(m) + ".txt"
+}
+
+// goListFor is how long an answer counts: a new go, or a setting that go keeps for the person, changes no file of the project.
+const goListFor = 24 * time.Hour
+
+// keptListing is the answer: the packages of the project only.
+type keptListing struct {
+	Key    string               `json:"key"` // of the tree; "" for an answer that the hook kept
+	At     time.Time            `json:"at"`
+	Plain  map[string]goPackage `json:"plain"`
+	Mains  map[string]goPackage `json:"mains"`
+	Dirs   map[string]string    `json:"dirs"`
+	Beside map[string]string    `json:"beside"` // the Go files in the folders of the packages that Git ignores -> their hash
+
+	Asked string   `json:"asked"` // the question: what is asked, and what of the environment changes the answer
+	Head  string   `json:"head"`  // the commit that was checked out; "" where Git did not say
+	Loose []string `json:"loose"` // the files that differed from it
+}
+
+// kept gives the part of l that is kept: the packages of go itself are most of them, and nobody asks for them.
+func (l listing) kept() keptListing {
+	k := keptListing{Plain: map[string]goPackage{}, Mains: map[string]goPackage{}, Dirs: l.dirs}
+	own := func(ds []string) (out []string) {
+		for _, d := range ds {
+			if ip, _, _ := strings.Cut(d, " "); l.dirs[ip] != "" {
+				out = append(out, d)
+			}
+		}
+		return out
+	}
+	for ip, p := range l.plain {
+		p.Deps = own(p.Deps)
+		k.Plain[ip] = p
+	}
+	for ip, p := range l.mains {
+		k.Mains[ip] = goPackage{ImportPath: p.ImportPath, Deps: own(p.Deps)}
+	}
+	return k
+}
+
+// write keeps k for the module in the folder m; else the next run asks go.
+func (k keptListing) write(x sio.IO, m string) {
+	if b, err := json.Marshal(k); err == nil {
+		_ = x.Files.Write(listFile(m), b, owner)
+	}
+}
+
+// outsideModule finds a module that go.mod or go.work takes from another folder: no hash of this tree holds it. Two slashes are a comment.
+var outsideModule = regexp.MustCompile(`(?m)(?:=>|^\s*use|^\s*)\s*"?(?:\.\.[/\\]|/[^/]|[A-Za-z]:[/\\])`)
+
+// fromOutside says whether the module in the folder m builds from a folder outside.
+func fromOutside(x sio.IO, m string) bool {
+	return slices.ContainsFunc(moduleFiles(m), func(p string) bool {
+		b, err := x.Files.Read(p)
+		return err == nil && path.Ext(p) != ".sum" && outsideModule.Match(b)
+	})
+}
+
+// listed is goPackages, from the kept answer when that still holds.
+func (s selection) listed(x sio.IO, m string) (plain, mains map[string]goPackage, dirs map[string]string, err error) {
+	if fromOutside(x, m) {
+		return goPackages(x, m)
+	}
+	var k keptListing
+	key := hash([]byte("1 " + m + " " + s.whole))
+	if b, err := x.Files.Read(listFile(m)); err == nil && json.Unmarshal(b, &k) == nil && k.Key == key {
+		if age := x.Clock.Now().Sub(k.At); age >= 0 && age < goListFor && sameBeside(k.Beside, s.beside(x, k.Dirs)) {
+			return k.Plain, k.Mains, k.Dirs, nil
+		}
+	}
+	head, no := x.VCS.Tip("HEAD")
+	if plain, mains, dirs, err = goPackages(x, m); err != nil {
+		return nil, nil, nil, err
+	}
+	k = listing{plain: plain, mains: mains, dirs: dirs}.kept()
+	k.Key, k.At, k.Beside, k.Asked, k.Loose = key, x.Clock.Now(), s.beside(x, dirs), asking(x, m), s.differ
+	if now, err := x.VCS.Tip("HEAD"); err == nil && no == nil && now == head {
+		k.Head = head
+	}
+	k.write(x, m)
+	return plain, mains, dirs, nil
+}
+
+// asking names the question of go list as x asks it for the module in the folder m.
+func asking(x sio.IO, m string) string {
+	parts := inModule(m, goListArgs())
+	for _, k := range slices.Sorted(maps.Keys(x.Env)) {
+		if strings.HasPrefix(k, "GO") || strings.HasPrefix(k, "CGO") {
+			parts = append(parts, k+"="+x.Env[k])
+		}
+	}
+	return hash([]byte(strings.Join(parts, "\x00")))
+}
+
+// remember keeps the listing for the next start of SE; head is the commit and mark the last change before go was asked. It
+// keeps none where a file of a package is one that Git ignores, for Git will not tell of its change, and none when the commit
+// moved meanwhile. A failed write costs one start of go.
+func (l listing) remember(x sio.IO, m, head, mark string) {
+	loose, err := x.VCS.Changed("HEAD")
+	if err != nil {
+		return
+	}
+	during, err := since(x, mark) // what changed while go looked, also when it is as in the commit again
+	if err != nil || during.New || during.All {
+		return
+	}
+	if now, err := x.VCS.Tip("HEAD"); err != nil || now != head {
+		return
+	}
+	k := l.kept()
+	k.Asked, k.Head, k.Loose = asking(x, m), head, slices.Concat(loose, during.Paths)
+	committed, err := x.VCS.Files("HEAD")
+	if err != nil {
+		return
+	}
+	seen := map[string]bool{}
+	for _, p := range slices.Concat(committed, k.Loose) {
+		seen[p] = true
+	}
+	for f := range l.files() {
+		if !seen[f] {
+			return
+		}
+	}
+	k.write(x, m)
+}
+
+// remembered gives the listing that is kept for the module in the folder m, for the hook after an edit, and the files that can have
+// changed since; false: there is none, it is the answer to another question, or it is of files that Git tells
+// nothing of.
+func remembered(x sio.IO, m string) (l listing, changed []string, ok bool) {
+	b, err := x.Files.Read(listFile(m))
+	var k keptListing
+	if err != nil || json.Unmarshal(b, &k) != nil || k.Head == "" || k.Asked != asking(x, m) || len(k.Beside) > 0 || fromOutside(x, m) {
+		return l, nil, false
+	}
+	if changed, err = x.VCS.Changed(k.Head); err != nil { // the commit is gone
+		return l, nil, false
+	}
+	return listing{plain: k.Plain, mains: k.Mains, dirs: k.Dirs}, slices.Concat(k.Loose, changed), true
+}
+
+// beside gives the Go files in the folders dirs that are not in the hash of the tree, for Git ignores them, each with its hash.
+func (s selection) beside(x sio.IO, dirs map[string]string) map[string]string {
+	out := map[string]string{}
+	for _, dir := range dirs {
+		names, _ := x.Files.List(dir)
+		for _, n := range names {
+			if p := path.Join(dir, n); path.Ext(n) == ".go" && !s.tree[p] {
+				if b, err := x.Files.Read(p); err == nil {
+					out[p] = hash(b)
+				}
+			}
+		}
+	}
+	return out
+}
+
+func sameBeside(a, b map[string]string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	return !slices.ContainsFunc(keysOf(a), func(p string) bool { return a[p] != b[p] })
+}
+
+func keysOf(m map[string]string) (out []string) {
+	for k := range m {
+		out = append(out, k)
+	}
+	return out
+}

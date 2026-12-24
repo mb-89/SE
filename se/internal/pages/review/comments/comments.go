@@ -99,7 +99,7 @@ func New() (*Checker, error) {
 	c.forms = map[Form]cue.Value{
 		FormIsland:   def("#Island"),
 		FormReturned: def("#Returned"),
-		FormOverlay:  c.schema.Unify(def("#Authored")).Unify(c.setForm),
+		FormOverlay:  c.schema.Unify(def("#Authored")).Unify(def("#Own")),
 	}
 	for _, v := range c.forms {
 		if err := v.Err(); err != nil {
@@ -197,8 +197,8 @@ func plain(errs []cueerrors.Error) string {
 	for _, e := range errs {
 		if r := ruleOf(e.Path()); r == "" {
 			return schemaCause(e)
-		} else if rule == "" {
-			rule = r
+		} else if rule == "" || strings.HasSuffix(r, " is used twice") && !strings.HasSuffix(rule, " is used twice") {
+			rule = r // an id that is there twice breaks the other rules too
 		}
 	}
 	return rule
