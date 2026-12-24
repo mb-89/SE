@@ -170,10 +170,16 @@ func sure(x sio.IO, run func() (Result, error), counts func(rule string) bool) (
 	}
 }
 
-// Release checks the files, all of the tree, for a release: at the levels of the project, and with every rule that is on.
-func Release(x sio.IO, files []string) (Result, error) {
+// Release checks each file of the commit HEAD for a release: at the levels of the project, and with every rule that is on. It takes no
+// finding from the owner in the hub, which rests on the watcher of the files: a change that this one misses would go out. The IDs of the
+// project and its trace still come from the hub.
+func Release(x sio.IO) (Result, error) {
+	files, err := x.VCS.Files("HEAD") // never a part that the caller names: a file breaks by a change of another one too
+	if err != nil {
+		return Result{}, err
+	}
 	in := state.Read(x, Settings(), "")
-	return sure(x, func() (Result, error) { return Whole(x, "", files) }, func(id string) bool { l, on := level(in, id, ""); return on && l != "info" })
+	return sure(x, func() (Result, error) { return anew(x, "", files) }, func(id string) bool { l, on := level(in, id, ""); return on && l != "info" })
 }
 
 // Blocking runs the rules on the changed files at the levels in force (the prose rules too: a person may raise

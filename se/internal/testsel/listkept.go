@@ -98,9 +98,10 @@ func (k keptListing) write(x sio.IO, m string) {
 // outsideModule finds a module that go.mod or go.work takes from another folder: no hash of this tree holds it. Two slashes are a comment.
 var outsideModule = regexp.MustCompile(`(?m)(?:=>|^\s*use|^\s*)\s*"?(?:\.\.[/\\]|/[^/]|[A-Za-z]:[/\\])`)
 
-// fromOutside says whether the module in the folder m builds from a folder outside.
+// fromOutside says whether the module in the folder m builds from a folder outside, or by a go.work outside: go takes one of the folders above
+// too.
 func fromOutside(x sio.IO, m string) bool {
-	return slices.ContainsFunc(moduleFiles(m), func(p string) bool {
+	return x.Files.Above("go.work") || slices.ContainsFunc(moduleFiles(m), func(p string) bool {
 		b, err := x.Files.Read(p)
 		return path.Ext(p) != ".sum" && !errors.Is(err, sio.ErrNotFound) && (err != nil || outsideModule.Match(b)) // one that does not read may name one
 	})
@@ -114,7 +115,7 @@ func (s selection) listed(x sio.IO, m string) (listing, error) {
 	var k keptListing
 	key, beside := hash([]byte("1 "+m+" "+s.whole)), map[string]string(nil)
 	head, no := x.VCS.Tip("HEAD")
-	keep := func(l listing, at time.Time) { // for the next command
+	keep := func(x sio.IO, l listing, at time.Time) { // for the next command
 		k := l.toKeep()
 		k.Sums = sums(x, l)
 		k.Key, k.At, k.Beside, k.Asked, k.Loose = key, at, beside, asking(x, m), s.differ
@@ -137,7 +138,7 @@ func (s selection) listed(x sio.IO, m string) (listing, error) {
 				return x.VCS.Changed(from)
 			})
 			if ok && l.holds(x, slices.Concat(changed, k.others(x))) { // an edit that go list does not see
-				keep(l, k.At)
+				keep(x, l, k.At)
 				l.kept = true
 				return l, nil
 			}
@@ -147,15 +148,18 @@ func (s selection) listed(x sio.IO, m string) (listing, error) {
 	if err != nil {
 		return l, err
 	}
-	if beside, err0 = s.beside(x, l.dirs); err0 == nil {
-		after := x
-		after.Files = sio.Still(x.Files)
-		_, whole, _, differ, err := treeHashes(after)
-		if whole != s.whole { // a file changed while go looked, so the answer is of no tree that has a key
-			key, s.differ = "", slices.Concat(s.differ, differ)
+	after := x
+	after.Files = sio.Still(x.Files) // the files as they are now, after go looked
+	if beside, err0 = s.beside(after, l.dirs); err0 == nil {
+		for p := range l.files() {
+			if _, ignored := beside[p]; !ignored && !s.tree[p] { // go saw a file that came since, or one that Git ignores
+				after.VCS = sio.OneLook(x.VCS)
+				break
+			}
 		}
-		if err == nil {
-			keep(l, x.Clock.Now())
+		// Where a file changed while go looked, nobody knows of which tree the answer is, so none is kept: the next command asks go again.
+		if _, whole, _, _, err := treeHashes(after); err == nil && whole == s.whole {
+			keep(after, l, x.Clock.Now())
 		}
 	}
 	return l, nil
