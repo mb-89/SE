@@ -86,6 +86,12 @@ imports:
   shell:
     - internal/agent/part
     - internal/checks
+    - internal/checks/itemlist
+    - internal/checks/looks
+    - internal/checks/prose
+    - internal/checks/store
+    - internal/checks/takes
+    - internal/checks/worktree
     - internal/delegate
     - internal/help
     - internal/install

@@ -1,9 +1,11 @@
-package checks
+package itemlist
 
 import (
 	"errors"
 	"strings"
 
+	"se/internal/checks/trace"
+	"se/internal/checks/worktree"
 	sio "se/internal/io"
 	"se/internal/items"
 	"se/internal/vc/idform"
@@ -17,7 +19,7 @@ func BacklogMoves(x sio.IO, from, work string) ([]string, error) {
 		return nil, err
 	}
 	var out []string
-	var g *graph
+	var g *trace.Graph
 	for _, p := range ps {
 		if !strings.HasSuffix(p, ".md") {
 			continue
@@ -41,13 +43,13 @@ func BacklogMoves(x sio.IO, from, work string) ([]string, error) {
 			out = append(out, id+" has another reason")
 		default:
 			if g == nil {
-				t := newRun(x)
-				if g = t.graph(); t.broken != nil {
-					return nil, t.broken
+				t := worktree.NewRun(x)
+				if g = t.Graph(); t.Broken != nil {
+					return nil, t.Broken
 				}
 			}
 			says := id + " goes in"
-			if with := g.hangs[id]; len(with) > 0 {
+			if with := g.Hangs[id]; len(with) > 0 {
 				says += ", with " + strings.Join(with, ", ")
 			}
 			out = append(out, says)

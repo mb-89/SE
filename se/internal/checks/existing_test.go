@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"se/internal/checks/looks"
+	"se/internal/checks/store"
 	"se/internal/cli"
 	sio "se/internal/io"
 )
@@ -49,7 +51,7 @@ func TestTheFirstCheckOfAnOldProject(t *testing.T) {
 			t.Errorf("se check %s: %+v; want %q with %q", c.args, a, c.first, c.has)
 		}
 	}
-	if o, err := Open(x); err != nil || len(o.Findings) != 63 {
+	if o, err := store.Open(x); err != nil || len(o.Findings) != 63 {
 		t.Errorf("%d open findings, %v; want all 63", len(o.Findings), err)
 	}
 }
@@ -73,9 +75,9 @@ func TestTheCommandsOfTheReportTellTheSame(t *testing.T) {
 	write("docs/use-cases.md", strings.ReplaceAll(useCases, "15", "20"))
 	whole := Check(x, []string{"--all"}).Result
 	counts := regexp.MustCompile(`(?m)^(\d+) (\S+) (?:error|warning|info)\b.*\n(?:  .*\n)*?  where: (.*)$`).FindAllStringSubmatch(whole, -1)
-	looks := false
+	look := false
 	for _, c := range counts {
-		looks = looks || c[2] == lookRule
+		look = look || c[2] == looks.LookRule
 		for _, place := range strings.Split(c[3], ", ") {
 			at, n, _ := strings.Cut(place, " ")
 			if a := Check(x, []string{c[2], at}); !strings.Contains(": "+a.Result, ": "+n+" finding") {
@@ -83,7 +85,7 @@ func TestTheCommandsOfTheReportTellTheSame(t *testing.T) {
 			}
 		}
 	}
-	if !looks {
+	if !look {
 		t.Fatalf("no open look with its places in:\n%s", whole)
 	}
 	_, next, _ := strings.Cut(whole, "for example: se check ")
@@ -149,9 +151,9 @@ func TestPagesOfADocsSite(t *testing.T) {
 // kept.
 func TestAnEditThatReachesManyTests(t *testing.T) {
 	x := ruleWorld(t, map[string]string{"a/a.go": "package a\n"})
-	many := func(sio.IO, string, string) (fs []Finding, line string) {
+	many := func(sio.IO, string, string) (fs []store.Finding, line string) {
 		for i := range 279 {
-			fs = append(fs, Finding{Rule: "chk-034", Path: fmt.Sprintf("a/a%d_test.go", i), Severity: "error", Cause: "TestA has no pass", Remedy: "se test"})
+			fs = append(fs, store.Finding{Rule: "chk-034", Path: fmt.Sprintf("a/a%d_test.go", i), Severity: "error", Cause: "TestA has no pass", Remedy: "se test"})
 		}
 		return fs, "tests: 279 open"
 	}
@@ -159,7 +161,7 @@ func TestAnEditThatReachesManyTests(t *testing.T) {
 	if n := strings.Count(a.Result, "\n"); n > 8 || !strings.Contains(a.Result, "and 274 more of chk-034; remedy: se test\ntests: 279 open") {
 		t.Errorf("%d lines:\n%s", n, a.Result)
 	}
-	if o, err := Open(x); err != nil || len(o.Findings) != 279 {
+	if o, err := store.Open(x); err != nil || len(o.Findings) != 279 {
 		t.Errorf("%d open findings, %v; want 279", len(o.Findings), err)
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"path"
 	"slices"
 
+	"se/internal/checks/store"
 	sio "se/internal/io"
 	"se/internal/items"
 	"se/internal/keep"
@@ -27,9 +28,9 @@ func isText(p string) bool {
 }
 
 // otherForm gives the finding of a text file in another form; none for a right one.
-func otherForm(_ sio.IO, _ *checkRun, p string, b []byte) []Finding {
-	is := func(line int, cause, remedy string) []Finding {
-		return []Finding{{Line: line, Cause: cause, Remedy: remedy}}
+func otherForm(_ sio.IO, _ *checkRun, p string, b []byte) []store.Finding {
+	is := func(line int, cause, remedy string) []store.Finding {
+		return []store.Finding{{Line: line, Cause: cause, Remedy: remedy}}
 	}
 	switch {
 	case bytes.HasPrefix(b, []byte("\xff\xfe")), bytes.HasPrefix(b, []byte("\xfe\xff")):

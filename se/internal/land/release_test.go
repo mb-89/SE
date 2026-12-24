@@ -9,6 +9,7 @@ import (
 
 	"se/internal/api"
 	"se/internal/checks"
+	"se/internal/checks/store"
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -143,7 +144,7 @@ func TestReleaseGivesTheAddressOfItsNotes(t *testing.T) {
 // openWarning opens one warning, which no check closes.
 func openWarning(t *testing.T, x sio.IO) {
 	t.Helper()
-	if err := checks.Apply(x, []api.Finding{{Rule: "chk-031", Path: "se.yaml", Line: 1, Severity: "warning", Cause: "main point late", Remedy: "put the main point first"}}); err != nil {
+	if err := store.Apply(x, []api.Finding{{Rule: "chk-031", Path: "se.yaml", Line: 1, Severity: "warning", Cause: "main point late", Remedy: "put the main point first"}}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -165,7 +166,7 @@ func TestReleaseOpenWarning(t *testing.T) {
 // An open information stops no release.
 func TestReleaseWithAnInformation(t *testing.T) {
 	x, _, _, _ := releaseWorld(t)
-	if err := checks.Apply(x, []api.Finding{{Rule: "chk-031", Path: "se.yaml", Line: 1, Severity: "info", Cause: "main point late", Remedy: "put the main point first"}}); err != nil {
+	if err := store.Apply(x, []api.Finding{{Rule: "chk-031", Path: "se.yaml", Line: 1, Severity: "info", Cause: "main point late", Remedy: "put the main point first"}}); err != nil {
 		t.Fatal(err)
 	}
 	if a, out := release(x, "y\n"); a.Kind != cli.Done || !strings.Contains(out, "passes: all checks") {
@@ -262,7 +263,7 @@ func TestReleaseTestsNotRun(t *testing.T) {
 		!strings.Contains(out, "passes: all checks\ntests not run: rust, go\n") || len(a.Warnings) != 2 {
 		t.Fatalf("switched off: %+v\n%q", a, out)
 	}
-	if o, _ := checks.Open(x); len(o.Findings) != 0 {
+	if o, _ := store.Open(x); len(o.Findings) != 0 {
 		t.Fatalf("open: %+v", o)
 	}
 }
@@ -321,7 +322,7 @@ func TestReleaseClosesGoneFindings(t *testing.T) {
 	if a, _ := release(x, "n\n"); a.Kind != cli.Done || a.Result != "no push, no tag" {
 		t.Fatalf("got %+v", a)
 	}
-	if o, _ := checks.Open(x); len(o.Findings) != 0 {
+	if o, _ := store.Open(x); len(o.Findings) != 0 {
 		t.Fatalf("open: %+v", o)
 	}
 }
@@ -397,7 +398,7 @@ func TestNoReleaseWithASuiteOverItsTime(t *testing.T) {
 func TestSuiteOnlyFailedWithFindings(t *testing.T) {
 	o := testsel.Outcome{SuiteOnly: []string{"m/a.TestE2E"}}
 	o.Tests = []testsel.Result{{ID: "m/a.TestE2E", Result: "fail"}}
-	open := []checks.Finding{{Rule: "chk-028", Path: "a.go", Severity: "warning", Remedy: "r"}}
+	open := []store.Finding{{Rule: "chk-028", Path: "a.go", Severity: "warning", Remedy: "r"}}
 	a := refuseRelease(open, o)
 	if a.Kind != cli.Refusal || !strings.HasPrefix(a.Note.Cause, "no tag: 1 open finding") ||
 		strings.Join(a.Details, " ") != "findings=1 suite-only=m/a.TestE2E" {

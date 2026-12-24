@@ -1,9 +1,10 @@
-package checks
+package takes
 
 import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -108,8 +109,14 @@ func (tooMany) Carries(string, string, string, int) (sio.Cargo, error) {
 
 // Where a push has more commits than SE reads, the look says so, and what it found in the others counts.
 func TestAPushWithTooManyCommitsIsNotSilent(t *testing.T) {
-	x, _ := proseWorld(t, "", "# A\n")
-	x.VCS = tooMany{x.VCS}
+	tree := files.NewFake(files.Rules{})
+	g := vcs.NewFake(tree)
+	_ = g.Init("main")
+	_ = tree.Seed("docs/a.md", []byte("# A\n"))
+	if _, err := g.CommitAll("start", false); err != nil {
+		t.Fatal(err)
+	}
+	x := sio.IO{Files: tree, VCS: tooMany{g}}
 	id, _ := x.VCS.Tip("HEAD")
 	s, err := PushTakes(x, "origin", id, "", "")
 	if err != nil || len(s.Taken) != 1 || !strings.Contains(s.Taken[0].Cause, "a/HANDOVER.md in the commit 1234567") {
@@ -117,5 +124,33 @@ func TestAPushWithTooManyCommitsIsNotSilent(t *testing.T) {
 	}
 	if cause, remedy := s.Doubt(); !strings.HasPrefix(cause, "not checked: ") || remedy == "" {
 		t.Errorf("%q %q", cause, remedy)
+	}
+}
+
+// smallObjects is a repository as the real one gives it: Object has no text of a file that is very large.
+type smallObjects struct{ sio.VersionControl }
+
+func (g smallObjects) Object(name string, most int) (int64, []byte, error) {
+	n, b, err := g.VersionControl.Object(name, most)
+	if n > 1<<10 {
+		b = nil
+	}
+	return n, b, err
+}
+
+// A derived page stops a push also when it is so large that Object gives no text of it.
+func TestAPushSeesALargeDerivedPage(t *testing.T) {
+	tree := files.NewFake(files.Rules{})
+	g := vcs.NewFake(tree)
+	_ = g.Init("main")
+	_ = tree.Seed("docs/a.md", []byte("---\nse-derived: a@b\n---\n\n"+strings.Repeat("A long page.\n", 200)))
+	if _, err := g.CommitAll("start", false); err != nil {
+		t.Fatal(err)
+	}
+	x := sio.IO{Files: tree, VCS: smallObjects{g}}
+	id, _ := x.VCS.Tip("HEAD")
+	s, err := PushTakes(x, "origin", id, "", "")
+	if all := append(s.Taken, s.Maybe...); err != nil || !slices.ContainsFunc(all, func(e Taken) bool { return e.Rule == HomeName }) {
+		t.Errorf("%+v, %v; want %s", s, err, HomeName)
 	}
 }

@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"se/internal/checks/store"
 )
 
 // remedyTurn is one turn of who follows SE: the words of the remedy that it goes by, and the files as it then writes them.
@@ -56,17 +58,19 @@ func TestEachRemedyEnds(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			now := maps.Clone(c.start)
-			open := func() []Finding {
+			open := func() []store.Finding {
 				r := ruleWorld(t, now)
 				a := Check(r, []string{"--all"})
-				fs, err := Open(r)
+				fs, err := store.Open(r)
 				if err != nil {
 					t.Fatalf("%v %+v", err, a)
 				}
-				return slices.DeleteFunc(fs.Findings, func(f Finding) bool { return f.Severity == "info" || f.Rule == toolRule || f.Path == TreePath })
+				return slices.DeleteFunc(fs.Findings, func(f store.Finding) bool {
+					return f.Severity == "info" || f.Rule == store.ToolRule || f.Path == store.TreePath
+				})
 			}
 			for _, turn := range c.turns {
-				if fs := open(); !slices.ContainsFunc(fs, func(f Finding) bool { return strings.Contains(f.Remedy, turn.says) }) {
+				if fs := open(); !slices.ContainsFunc(fs, func(f store.Finding) bool { return strings.Contains(f.Remedy, turn.says) }) {
 					t.Fatalf("no remedy says %q: %+v", turn.says, fs)
 				}
 				maps.Copy(now, turn.files)

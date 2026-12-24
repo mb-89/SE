@@ -1,7 +1,7 @@
-// finding.go is CK1.1: every check speaks one finding shape, msg.Finding of MSG1.1, with a severity and four parts
-// (cause, expectation, remedy, link; Q5). It gives the id rule, the link rule, a constructor, the shape
-// of the rules of levels(), and the messages of findings/sentinel.
-package checks
+// Package store keeps the open findings of the project on the hub, each in the one shape: every check speaks msg.Finding (MSG1.1, CK1.1), with a
+// severity and four parts (cause, expectation, remedy, link; Q5). It gives the id rule, the link rule, a constructor, the levels of
+// the rules, and the messages of findings/sentinel.
+package store
 
 import (
 	"crypto/sha256"
@@ -134,9 +134,9 @@ func ShapeAll(fs []Finding) ([]msg.Finding, error) {
 	return out, nil
 }
 
-// messages gives fs as the messages of the set name (FindingsName, FaultsName), or the refusal of two findings with
+// Messages gives fs as the messages of the set name (FindingsName, FaultsName), or the refusal of two findings with
 // one id. A finding out of the shape is refused by the port (MSG1.4).
-func messages(name string, fs []msg.Finding) ([]msg.Message, error) {
+func Messages(name string, fs []msg.Finding) ([]msg.Message, error) {
 	seen := map[string]bool{}
 	ms := make([]msg.Message, 0, len(fs))
 	for i := range fs {
@@ -145,7 +145,7 @@ func messages(name string, fs []msg.Finding) ([]msg.Message, error) {
 			return nil, msg.Refuse(errid.ChecksFindingTwice,
 				"two findings have the id "+f.ID,
 				name+" is a set keyed by id",
-				"give each finding its own id: a line or a part (checks.ID)")
+				"give each finding its own id: a line or a part (store.ID)")
 		}
 		seen[f.ID] = true
 		ms = append(ms, &f)

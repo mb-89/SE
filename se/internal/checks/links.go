@@ -8,6 +8,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"se/internal/checks/prose"
+	"se/internal/checks/store"
 	sio "se/internal/io"
 	"se/internal/vc/idform"
 )
@@ -24,10 +26,10 @@ var percentCode = regexp.MustCompile(`%[0-9A-Fa-f]{2}`)
 // has addresses of its own: a page with no ending, or a place from the top of the site (elsewhere). A page that says how
 // its site shows it (idform.SitePage) names a file from the top of the site too, which is one of the folders above it, and any
 // other address there; only the site can tell a dead address.
-func brokenLinks(x sio.IO, t *checkRun, p string, b []byte) []Finding {
-	var out []Finding
+func brokenLinks(x sio.IO, t *checkRun, p string, b []byte) []store.Finding {
+	var out []store.Finding
 	site := idform.SitePage(b)
-	lines, _ := codeless(b, false)
+	lines, _ := prose.Codeless(b, false)
 	for i, l := range lines {
 		for _, m := range link.FindAllStringSubmatch(l, -1) {
 			target := m[1] + m[2]
@@ -50,18 +52,15 @@ func brokenLinks(x sio.IO, t *checkRun, p string, b []byte) []Finding {
 				if to = path.Join(path.Dir(p), n); strings.HasPrefix(n, "/") {
 					to = strings.TrimPrefix(path.Clean(n), "/")
 				}
-				t.rests.links = append(t.rests.links, to)
+				t.Rests.Links = append(t.Rests.Links, to)
 				if found = exists(x.Files, to) || isDir(x.Files, to) || elsewhere(x.Files, n); found {
 					break
 				}
-				for _, e := range []string{".md", ".mdx"} {
-					if page(target) {
-						break
-					}
-					t.rests.links = append(t.rests.links, to+e)
-					found = found || exists(x.Files, to+e)
+				if page(target) {
+					continue
 				}
-				if found {
+				t.Rests.Links = append(t.Rests.Links, to+".md", to+".mdx")
+				if found = exists(x.Files, to+".md") || exists(x.Files, to+".mdx"); found {
 					break
 				}
 			}
@@ -69,7 +68,7 @@ func brokenLinks(x sio.IO, t *checkRun, p string, b []byte) []Finding {
 				found = !page(target) || above(x.Files, t, p, target)
 			}
 			if !found {
-				out = append(out, Finding{Line: i + 1, Cause: fmt.Sprintf("the link %s does not resolve: no %s", m[1]+m[2], to),
+				out = append(out, store.Finding{Line: i + 1, Cause: fmt.Sprintf("the link %s does not resolve: no %s", m[1]+m[2], to),
 					Remedy: "fix the link, or add " + to})
 			}
 		}
@@ -91,7 +90,7 @@ func page(target string) bool { return path.Ext(target) == ".md" || path.Ext(tar
 func above(f sio.Files, t *checkRun, p, target string) bool {
 	for dir := path.Dir(p); ; dir = path.Dir(dir) {
 		to := path.Join(dir, target)
-		t.rests.links = append(t.rests.links, to)
+		t.Rests.Links = append(t.Rests.Links, to)
 		if exists(f, to) {
 			return true
 		}

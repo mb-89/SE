@@ -3,13 +3,24 @@ package checks
 import (
 	"strings"
 	"testing"
+
+	"se/internal/checks/trace"
 )
+
+// namedBy gives the ids that the test names.
+func namedBy(n trace.Node) string {
+	var ids []string
+	for _, l := range n.On {
+		ids = append(ids, l.ID)
+	}
+	return strings.Join(ids, ",")
+}
 
 // servesOf gives "<test>=<ids>" of each test of the file.
 func servesOf(p, code string) string {
 	var out []string
-	for _, x := range testsIn(p, []byte(code)) {
-		out = append(out, x.ID+"="+strings.Join(x.Serves, ","))
+	for _, x := range trace.TestsIn(p, []byte(code)) {
+		out = append(out, x.ID+"="+namedBy(x))
 	}
 	return strings.Join(out, "; ")
 }
@@ -37,7 +48,7 @@ func TestTestsOfAFile(t *testing.T) {
 // a value it uses changes it.
 func TestHashOfATest(t *testing.T) {
 	hash := func(max, a, b string) string {
-		return testsIn("test_fee.py", []byte("MAX = "+max+"\n\n# serves: R1\ndef test_a():\n    assert fee() == "+a+"\n\ndef test_b():\n    assert "+b+"\n"))[0].Hash
+		return trace.TestsIn("test_fee.py", []byte("MAX = "+max+"\n\n# serves: R1\ndef test_a():\n    assert fee() == "+a+"\n\ndef test_b():\n    assert "+b+"\n"))[0].Hash
 	}
 	base := hash("15", "MAX", "1")
 	if hash("15", "MAX", "2") != base {

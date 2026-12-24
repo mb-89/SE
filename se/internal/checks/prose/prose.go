@@ -1,6 +1,10 @@
-package checks
+// Package prose holds the prose rules of E6 (F32, CR-13 #829): SE checks the rules that a tool can decide itself. Simple technical English
+// after ASD-STE100: sentences of at most 25 words, and common words in place of the words of its list. Each table has a
+// header row (F32.d). It is a pure function of one text.
+package prose
 
 import (
+	"cmp"
 	"fmt"
 	"regexp"
 	"slices"
@@ -8,30 +12,18 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"se/internal/checks/store"
 	"se/internal/errid"
 	"se/internal/keep"
 )
 
-// The prose rules of E6 (F32, CR-13 #829): SE checks the rules that a tool can decide itself. Simple technical English
-// after ASD-STE100: sentences of at most 25 words, and common words in place of the words of its list. Each table has a
-// header row (F32.d).
-
-// proseRules are the prose rules (F32), each with its own level.
-func proseRules() []string {
+// Rules are the prose rules (F32), each with its own level.
+func Rules() []string {
 	return []string{string(errid.ProseSentence), string(errid.ProseWords), string(errid.ProseTable), string(errid.ReportAnswer)}
 }
 
 // maxWords is the most words a sentence has (ASD-STE100).
 const maxWords = 25
-
-// commonWords is SE's word list: a word (a pattern, any case, a whole word) and the common word to use in its place.
-func commonWords() []struct{ re, use string } {
-	return []struct{ re, use string }{
-		{"aforementioned", "this"}, {"notwithstanding", "despite"}, {"leverages?", "use"}, {"utili[sz]es?", "use"},
-		{"consolidated", "joined"}, {"canonical", "standard"}, {"deliberations", "discussions"},
-		{"subsequently", "then"}, {"commence", "start"}, {"facilitates?", "helps"}, {"in order to", "to"},
-	}
-}
 
 var (
 	// proseToken is a word or the end of a sentence. A hyphenated word, a name with an apostrophe and an identifier
@@ -57,17 +49,16 @@ var (
 	quotedText = regexp.MustCompile(`(?m)(^|[\s(\[*_/-])("[^\s"|](?:[^"\n|]*(?:\n[ \t]*(?:[^\s"|*+#>\d-]|\d+[^\s"|\d.)])[^"\n|]*)*[^\s"|])?"|“[^”\n|]+”)`)
 )
 
-type listWord struct {
-	re  *regexp.Regexp
-	use string
-}
-
-// compileWords is commonWords with its patterns compiled. A text asks once, not once for each line: se check --cost shows
-// what that costs.
-func compileWords() []listWord {
-	var out []listWord
-	for _, w := range commonWords() {
-		out = append(out, listWord{regexp.MustCompile(`(?i)\b(?:` + w.re + `)\b`), w.use})
+// commonWords gives SE's word list, which a text asks for once, for a pattern costs more than a line: a word (a pattern, any case, a whole word) and the
+// common word to use in its place.
+func commonWords() map[string]*regexp.Regexp {
+	out := map[string]*regexp.Regexp{}
+	for use, re := range map[string]string{
+		"this": "aforementioned", "despite": "notwithstanding", "use": "leverages?|utili[sz]es?", "joined": "consolidated",
+		"standard": "canonical", "discussions": "deliberations", "then": "subsequently", "start": "commence", "helps": "facilitates?",
+		"to": "in order to",
+	} {
+		out[use] = regexp.MustCompile(`(?i)\b(?:` + re + `)\b`)
 	}
 	return out
 }
@@ -77,9 +68,9 @@ func blank(re *regexp.Regexp, s string) string {
 	return re.ReplaceAllStringFunc(s, func(m string) string { return strings.Repeat(" ", len(m)) })
 }
 
-// codeless gives the lines of a Markdown text with its code spans blanked; a line of a fenced code block, and with
+// Codeless gives the lines of a Markdown text with its code spans blanked; a line of a fenced code block, and with
 // front one of the front matter, is "" and ok false.
-func codeless(b []byte, front bool) (lines []string, ok []bool) {
+func Codeless(b []byte, front bool) (lines []string, ok []bool) {
 	lines = strings.Split(strings.ReplaceAll(string(b), "\r\n", "\n"), "\n")
 	ok = make([]bool, len(lines))
 	fence, inFront := "", front && strings.TrimSpace(lines[0]) == "---" // the marks that began the code block
@@ -118,38 +109,33 @@ func oneWord(s string) string {
 
 // at is a finding with its column, for the order of the findings.
 type at struct {
-	Finding
+	store.Finding
 	col int
 }
 
-// Prose gives the breaks of the prose rules in a Markdown text, by line: a sentence of more than 25 words (on the
+// Find gives the breaks of the prose rules in a Markdown text, by line: a sentence of more than 25 words (on the
 // line where it starts), each word of SE's list, a table without its header row (on its first line), and a research report
 // that does not answer first. Code is not prose. The findings have their rule and no severity (the level in force sets it).
-func Prose(b []byte) []Finding {
-	lines, ok := codeless(b, true)
+func Find(b []byte) []store.Finding {
+	lines, ok := Codeless(b, true)
 	found := tables(strings.Split(strings.ReplaceAll(string(b), "\r\n", "\n"), "\n"), lines, ok)
-	words := compileWords()
+	words := commonWords()
 	for i, l := range lines {
 		l = blank(linkTarget, l)
 		lines[i] = l
-		for _, w := range words {
-			for _, m := range w.re.FindAllStringIndex(l, -1) {
+		for use, re := range words {
+			for _, m := range re.FindAllStringIndex(l, -1) {
 				match := l[m[0]:m[1]]
-				found = append(found, at{Finding{Rule: string(errid.ProseWords), Line: i + 1,
-					Cause:  fmt.Sprintf("SE.Words: Use the common word '%s', not '%s' (ASD-STE100).", w.use, match),
-					Remedy: fmt.Sprintf("replace %q with %q", match, w.use)}, m[0]})
+				found = append(found, at{store.Finding{Rule: string(errid.ProseWords), Line: i + 1,
+					Cause:  fmt.Sprintf("SE.Words: Use the common word '%s', not '%s' (ASD-STE100).", use, match),
+					Remedy: fmt.Sprintf("replace %q with %q", match, use)}, m[0]})
 			}
 		}
 	}
 	found = append(found, answerFirst(b, lines, ok)...)
 	found = append(found, sentences(lines, ok)...)
-	slices.SortStableFunc(found, func(a, b at) int {
-		if a.Line != b.Line {
-			return a.Line - b.Line
-		}
-		return a.col - b.col
-	})
-	var out []Finding
+	slices.SortStableFunc(found, func(a, b at) int { return cmp.Or(a.Line-b.Line, a.col-b.col) })
+	var out []store.Finding
 	for _, f := range found {
 		out = append(out, f.Finding)
 	}
@@ -205,7 +191,7 @@ func tables(raw, lines []string, ok []bool) []at {
 		default:
 			continue
 		}
-		out = append(out, at{Finding{Rule: string(errid.ProseTable), Line: i + 1, Cause: cause, Remedy: remedy}, 0})
+		out = append(out, at{store.Finding{Rule: string(errid.ProseTable), Line: i + 1, Cause: cause, Remedy: remedy}, 0})
 	}
 	return out
 }
@@ -221,7 +207,7 @@ func answerFirst(b []byte, lines []string, ok []bool) []at {
 	}
 	var out []at
 	add := func(line int, cause, remedy string) {
-		out = append(out, at{Finding{Rule: string(errid.ReportAnswer), Line: line + 1, Cause: cause, Remedy: remedy}, 0})
+		out = append(out, at{store.Finding{Rule: string(errid.ReportAnswer), Line: line + 1, Cause: cause, Remedy: remedy}, 0})
 	}
 	asks := func(l string) bool { return strings.HasSuffix(strings.TrimRight(l, " *_\"”)"), "?") }
 	first, last, opened := -1, "", false // the first paragraph: where it starts, and its last line
@@ -268,7 +254,7 @@ func sentences(lines []string, ok []bool) []at {
 			}
 		}
 		if n > maxWords {
-			out = append(out, at{Finding{Rule: string(errid.ProseSentence), Line: line, Cause: "SE.Sentences: Write shorter sentences: at most 25 words (ASD-STE100).",
+			out = append(out, at{store.Finding{Rule: string(errid.ProseSentence), Line: line, Cause: "SE.Sentences: Write shorter sentences: at most 25 words (ASD-STE100).",
 				Remedy: "split this sentence into shorter ones"}, col})
 		}
 		n, quote = 0, ""

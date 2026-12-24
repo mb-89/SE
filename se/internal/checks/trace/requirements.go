@@ -1,4 +1,4 @@
-package checks
+package trace
 
 import (
 	"cmp"
@@ -17,19 +17,7 @@ import (
 // requirement it checks in a comment line `serves: <id>`. The requirements themselves the Items element reads
 // (items.Requirements), which holds the one rule of what defines an ID.
 
-// Requirement is one requirement as the Items element reads it.
-type Requirement = items.Requirement
-
-// ServingTest is one test: its id as se test gives it ("<file>::<name>"), the ids its comments name, and the hash of
-// its own lines with the values and helpers of its file that it uses.
-type ServingTest struct {
-	ID, File, Name string
-	Line           int
-	Serves         []string
-	Hash           string
-}
-
-func hashOf(s string) string {
+func HashOf(s string) string {
 	h := sha256.Sum256([]byte(s))
 	return hex.EncodeToString(h[:])
 }
@@ -43,9 +31,9 @@ var (
 	word     = regexp.MustCompile(`\w+`)
 )
 
-// testAt gives the reading of a test's first line for the language of p: the indent and the name; nil for a language
+// TestAt gives the reading of a test's first line for the language of p: the indent and the name; nil for a language
 // whose tests SE cannot tell apart.
-func testAt(p string) *regexp.Regexp {
+func TestAt(p string) *regexp.Regexp {
 	switch path.Ext(p) {
 	case ".go":
 		return goTestAt
@@ -63,20 +51,19 @@ type span struct {
 	name      string
 }
 
-// testsIn gives the tests of the file p; none when it holds no test. A file in whose language SE does not see the
-// single tests is one test.
-func testsIn(p string, b []byte) []ServingTest {
+// TestsIn gives the tests of the file p, each with its id as se test gives it ("<file>::<name>"), what its comments name, and the hash of its
+// own lines with the values and helpers of its file that it uses; none when it holds no test. A file in whose language SE does not see
+// the single tests is one test.
+func TestsIn(p string, b []byte) []Node {
 	if !keep.IsTest(p) {
 		return nil
 	}
 	lines := strings.Split(strings.ReplaceAll(string(b), "\r\n", "\n"), "\n")
-	marked := map[int][]string{} // line -> the ids it names
+	marked := make([][]string, len(lines)) // of each line, the ids it names
 	for i, l := range lines {
-		for _, v := range comments([]byte(l), "serves", "traces") {
-			marked[i] = append(marked[i], ids(v)...)
-		}
+		marked[i] = Named([]byte(l))
 	}
-	at := testAt(p)
+	at := TestAt(p)
 	var tests []span
 	for i := 0; at != nil && i < len(lines); i++ {
 		if m := at.FindStringSubmatch(lines[i]); m != nil {
@@ -86,28 +73,24 @@ func testsIn(p string, b []byte) []ServingTest {
 		}
 	}
 	if len(tests) == 0 {
-		var all []string
-		for _, i := range sortedKeys(marked) {
-			all = append(all, marked[i]...)
-		}
-		return []ServingTest{{ID: p, File: p, Serves: all, Hash: hashOf(string(b))}}
+		whole := Node{ID: p, Kind: KindTest, Path: p, Hash: HashOf(string(b))}
+		whole.serves(slices.Concat(marked...))
+		return []Node{whole}
 	}
 	inTest := func(i int) bool {
 		return slices.ContainsFunc(tests, func(s span) bool { return i >= s.from && i < s.end })
 	}
 	var file []string // the ids that stand outside every test: each test of the file serves them
-	for _, i := range sortedKeys(marked) {
+	for i, ids := range marked {
 		if !inTest(i) {
-			file = append(file, marked[i]...)
+			file = append(file, ids...)
 		}
 	}
 	parts := chunks(lines, inTest)
-	var out []ServingTest
+	var out []Node
 	for _, s := range tests {
-		t := ServingTest{ID: p + "::" + s.name, File: p, Name: s.name, Line: s.from + 1, Serves: slices.Clone(file)}
-		for i := s.from; i < s.end; i++ {
-			t.Serves = append(t.Serves, marked[i]...)
-		}
+		t := Node{ID: p + "::" + s.name, Kind: KindTest, Path: p, Name: s.name, Line: s.from + 1}
+		t.serves(slices.Concat(file, slices.Concat(marked[s.from:s.end]...)))
 		own := solid(lines[s.from:s.end])
 		words := map[string]bool{}
 		for _, w := range word.FindAllString(own, -1) {
@@ -118,7 +101,7 @@ func testsIn(p string, b []byte) []ServingTest {
 				own += "\n" + c.text
 			}
 		}
-		t.Hash = hashOf(own + "\n" + strings.Join(file, ","))
+		t.Hash = HashOf(own + "\n" + strings.Join(file, ","))
 		out = append(out, t)
 	}
 	return out
@@ -165,7 +148,7 @@ func testSpan(p string, lines []string, at, indent int, name string) span {
 		if strings.TrimSpace(l) == "" || depth(l) > indent {
 			continue
 		}
-		closes := strings.ContainsAny(l[indent:indent+1], ")]}")
+		closes := len(l) > indent && strings.ContainsAny(l[indent:indent+1], ")]}") // a half-written test can end left of its indent
 		if closes && !python {
 			s.end++
 			break
@@ -236,24 +219,14 @@ func solid(lines []string) string {
 	return strings.Join(out, "\n")
 }
 
-// sortedKeys gives the keys of m in order.
-func sortedKeys(m map[int][]string) []int {
-	var out []int
-	for k := range m {
-		out = append(out, k)
-	}
-	slices.Sort(out)
-	return out
-}
-
-// ran says whether the result of the test id belongs to t: its id, a case of it (pytest: "[...]"), or a name of Jest,
+// Ran says whether the result of the test id belongs to t: its id, a case of it (pytest: "[...]"), or a name of Jest,
 // which puts the names of the describe blocks before it and fills the marks of a table test.
-func (t Node) ran(id string) bool {
+func (t Node) Ran(id string) bool {
 	if id == t.ID || strings.HasPrefix(id, t.ID+"[") {
 		return true
 	}
 	name, ok := strings.CutPrefix(id, t.Path+"::")
-	if !ok || testAt(t.Path) != jsTestAt {
+	if !ok || TestAt(t.Path) != jsTestAt {
 		return ok && t.Name == "" // a file that is one test: each result of the file
 	}
 	if name == t.Name || strings.HasSuffix(name, " "+t.Name) {
@@ -271,6 +244,6 @@ func (t Node) ran(id string) bool {
 }
 
 var (
-	reqID       = regexp.MustCompile(`^` + items.IDText + `$`)
-	contractUse = regexp.MustCompile(`\.[ue]\d+$`) // C19.u5, an entry of contracts.json (chk-035)
+	ReqID       = regexp.MustCompile(`^` + items.IDText + `$`)
+	ContractUse = regexp.MustCompile(`\.[ue]\d+$`) // C19.u5, an entry of contracts.json (chk-035)
 )

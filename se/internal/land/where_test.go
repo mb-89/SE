@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/checks"
+	"se/internal/checks/store"
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/vcs"
@@ -110,7 +110,7 @@ func TestWhatAPushByHandHears(t *testing.T) {
 			opens("chk-042", "a.md", "warning")(t, c)
 		}, refs, []string{"release"}, "the push to release stops: 2 warnings;", cli.Refusal},
 		"an information, to the release branch":     {opens("chk-042", "b.md", "info"), refs, []string{"release"}, quiet, cli.Done},
-		"what se push kept of its own failure":      {opens(checks.FailRule, "se push", "critical"), refs, []string{"main", "release"}, quiet, cli.Done},
+		"what se push kept of its own failure":      {opens(store.FailRule, "se push", "critical"), refs, []string{"main", "release"}, quiet, cli.Done},
 		"a branch of work, then main with an error": {opens("chk-029", "notes/a.md", "error"), refs, []string{"side", "main"}, "the push to main stops", cli.Refusal},
 		"a repository with no default branch":       {func(_ *testing.T, c *clone) { c.g.DropRef("main") }, refs, []string{"main"}, unread + "no default branch", cli.Done},
 	} {

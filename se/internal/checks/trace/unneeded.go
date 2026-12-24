@@ -1,14 +1,12 @@
-package checks
+package trace
 
 import (
-	"fmt"
 	"slices"
 	"strings"
 
+	"se/internal/checks/say"
 	"se/internal/items"
 	"se/internal/keep"
-	"se/internal/vc/idform"
-	wstate "se/internal/work/state"
 )
 
 // What no requirement needs any more (story 3.2, F37.d). When an item goes, what served it stays behind: the design, then
@@ -23,106 +21,47 @@ type Unneeded struct {
 	Whole bool     // its file holds nothing else, so the file can go
 }
 
-// gone gives those of ids that name an item that is not there: they have the form of an ID, the index knows no such item,
-// and no document of the process defines it. A part of an item without parts is the item (R1.a). With no index nothing is
-// gone.
-func (t *checkRun) gone(ids []string) []string {
-	var out []string
-	for _, id := range ids {
-		if idform.ItemForm(id) && !contractUse.MatchString(id) && !slices.Contains(out, id) {
-			out = append(out, id)
-		}
-	}
-	if len(out) == 0 {
-		return nil
-	}
-	asks := append(traceIDs(out), wholeIDs(out)...)
-	t.rests.ids = append(t.rests.ids, asks...)
-	if t.look(asks); t.index != nil {
-		return nil
-	}
-	return slices.DeleteFunc(out, func(id string) bool {
-		if slices.ContainsFunc(traceIDs([]string{id}), func(id string) bool { return t.known[id] }) {
-			return true
-		}
-		if w := wholeIDs([]string{id}); len(w) > 0 && t.known[w[0]] && !t.known[w[1]] {
-			return true
-		}
-		return wstate.Defines(t.outputs(), id, t.document)
-	})
-}
-
-// marks notes in the nodes ns of the file p which of the things that they name are gone. Code that a document of the
-// process names is needed, whatever its own line says.
-func (t *checkRun) marks(p string, b []byte, ns []Node) {
-	for i, n := range ns {
-		if !canGo(n.Kind) {
-			continue
-		}
-		gone := t.gone(n.names())
-		if len(gone) > 0 && keep.IsCode(p) {
-			if _, ok := t.shaped(p, b); ok {
-				continue
-			}
-		}
-		ns[i].Gone = gone
-	}
-}
-
-// lookFor asks the index at once for what the nodes of the files name, so that marks asks it nothing.
-func (t *checkRun) lookFor(of map[string][]Node) {
-	var ids []string
-	for _, ns := range of {
-		for _, n := range ns {
-			if canGo(n.Kind) {
-				ids = append(ids, n.names()...)
-			}
-		}
-	}
-	t.look(append(traceIDs(ids), wholeIDs(ids)...))
-}
-
-// names gives the IDs that the node itself names.
-func (n Node) names() []string {
+// Names gives the IDs that the node itself names.
+func (n Node) Names() []string {
 	var out []string
 	for _, l := range n.On {
-		if l.Why == whyServes {
+		if l.Why == WhyServes {
 			out = append(out, l.ID)
 		}
 	}
 	return out
 }
 
-// canGo says whether a thing of the kind can be one that nothing needs: a design item, code or a test. A story, a use case
+// CanGo says whether a thing of the kind can be one that nothing needs: a design item, code or a test. A story, a use case
 // and a requirement are what a person wants, a plan has more than its list, and an item of no kind can be one of these.
-func canGo(kind string) bool {
-	return kind != "" && kind != kindPlan && stage(kind) >= stage(items.KindDesign)
+func CanGo(kind string) bool {
+	return kind != "" && kind != kindPlan && Stage(kind) >= Stage(items.KindDesign)
 }
 
-// unneeded gives what nothing needs any more, in the order of the graph: it names something, and all that it names is gone
+// NotNeeded gives what nothing needs any more, in the order of the graph: it names something, and all that it names is gone
 // or is in the list itself. So the list grows down the chain from what is gone; two items that name only each other are
 // not in it. One live link keeps a thing out: also one to a module, to a use of a contract or into the backlog.
-func unneeded(g *graph) []Unneeded {
+func NotNeeded(g *Graph) []Unneeded {
 	in := map[int]*Unneeded{}
 	for grew := true; grew; {
 		grew = false
-		for i, n := range g.nodes {
-			if in[i] != nil || !canGo(n.Kind) {
+		for i, n := range g.Nodes {
+			if in[i] != nil || !CanGo(n.Kind) {
 				continue
 			}
 			u, live, names := Unneeded{Node: n}, false, 0
 			var under []string
 			for _, l := range n.On {
-				to, _, ok := g.find(l.ID)
+				to, _, ok := g.Find(l.ID)
 				dead := ok && in[to] != nil
 				switch {
-				case l.Why != whyServes:
+				case l.Why != WhyServes:
 					if dead {
-						under = append(under, g.nodes[to].ID)
+						under = append(under, g.Nodes[to].ID)
 					}
 					continue
 				case dead:
-					u.On = append(u.On, g.nodes[to].ID)
+					u.On = append(u.On, g.Nodes[to].ID)
 				case !ok && slices.Contains(n.Gone, l.ID):
 					u.Gone = append(u.Gone, l.ID)
 				default:
@@ -144,7 +83,7 @@ func unneeded(g *graph) []Unneeded {
 		own[u.Node.Path] = own[u.Node.Path] || u.Node.Own || keep.IsCode(u.Node.Path)
 	}
 	var out []Unneeded
-	for i := range g.nodes {
+	for i := range g.Nodes {
 		if u := in[i]; u != nil {
 			u.Whole = own[u.Node.Path] && listed[u.Node.Path] == g.held[u.Node.Path]
 			out = append(out, *u)
@@ -166,7 +105,7 @@ func (u Unneeded) why() string {
 		case 1:
 			parts = append(parts, ids[0]+", "+one)
 		default:
-			parts = append(parts, few(ids)+", "+more)
+			parts = append(parts, say.Few(ids)+", "+more)
 		}
 	}
 	are(u.Gone, "which is gone", "which are gone")
@@ -174,19 +113,19 @@ func (u Unneeded) why() string {
 	return verb + strings.Join(parts, ", and ")
 }
 
-// unneededLines gives the list for se check --trace: each thing with its place and what it names that is gone. Only a line
+// UnneededLines gives the list for se check --trace: each thing with its place and what it names that is gone. Only a line
 // that does not say that the file stays is about the whole file, and such a file has one line.
-func unneededLines(us []Unneeded) []string {
+func UnneededLines(us []Unneeded) []string {
 	var out []string
 	done := map[string]bool{}
 	for _, u := range us {
 		n := u.Node
 		if !u.Whole {
 			name := n.ID
-			if n.Kind == kindTest && n.Name != "" {
+			if n.Kind == KindTest && n.Name != "" {
 				name = n.Name
 			}
-			out = append(out, "  "+name+" ("+place(Finding{Path: n.Path, Line: n.Line})+") "+u.why()+"; the file stays")
+			out = append(out, "  "+name+" ("+say.Place(n.Path, n.Line)+") "+u.why()+"; the file stays")
 			continue
 		}
 		if done[n.Path] {
@@ -202,25 +141,14 @@ func unneededLines(us []Unneeded) []string {
 				}
 			}
 		}
-		file.Gone, file.On = once(file.Gone), once(file.On)
+		file.Gone, file.On = say.Once(file.Gone), say.Once(file.On)
 		out = append(out, "  "+name+" "+file.why())
 	}
 	if len(out) == 0 {
 		return nil
 	}
-	if n := len(out) - shownReqs; n > 0 {
-		out = append(out[:shownReqs], fmt.Sprintf("  %d more", n))
-	}
-	return append([]string{"no requirement needs any more:"}, out...)
+	return append([]string{"no requirement needs any more:"}, say.AtMost(out, ShownReqs, "  %d more")...)
 }
 
-// once gives each of ids once, in their order.
-func once(ids []string) []string {
-	var out []string
-	for _, id := range ids {
-		if !slices.Contains(out, id) {
-			out = append(out, id)
-		}
-	}
-	return out
-}
+// ShownReqs is the number of requirements of one state up to which se check --trace names each.
+const ShownReqs = 30

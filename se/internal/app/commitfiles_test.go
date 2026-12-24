@@ -3,19 +3,19 @@ package app
 import (
 	"errors"
 	"fmt"
-	"se/internal/io/harness/chatwords"
-	sentinelpart "se/internal/sentinel/part"
 	"strings"
 	"testing"
 
-	"se/internal/checks"
+	"se/internal/checks/takes"
 	views "se/internal/derived"
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/harness/chatwords"
 	"se/internal/io/vcs"
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/sentinel"
+	sentinelpart "se/internal/sentinel/part"
 	"se/internal/settings"
 )
 
@@ -330,7 +330,7 @@ func TestTheSentinelWalksNoTreeWhereTheHookLooks(t *testing.T) {
 			git.SetConfig("hook.commit-msg", "#!/bin/sh\nnpx commitlint\n")
 		}
 		v, err := askSentinel(x, &msg.Action{Type: "action", V: 1, Actor: "agent", Via: "hook", Tool: "bash", Args: []string{"git add -A && git commit -m x"}, Paths: []string{}, Cwd: "/r", Session: "c1"})
-		if err != nil || v.Allow == own || own && v.Rule != checks.HandoverName || (*looks > 0) != own {
+		if err != nil || v.Allow == own || own && v.Rule != takes.HandoverName || (*looks > 0) != own {
 			t.Errorf("a hook of the project: %v: %+v, %v, %d walks of the tree", own, v, err, *looks)
 		}
 	}

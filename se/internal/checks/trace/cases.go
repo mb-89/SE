@@ -1,4 +1,4 @@
-package checks
+package trace
 
 import (
 	"bytes"
@@ -19,8 +19,8 @@ const caseExt = ".yaml"
 // testFolder is a folder of tests in a path.
 var testFolder = regexp.MustCompile(`(?i)(?:^|/)(?:tests?|specs?|__tests__)/`)
 
-// holdsCases says whether the file p can hold cases.
-func holdsCases(p string) bool { return path.Ext(p) == caseExt && testFolder.MatchString(p) }
+// HoldsCases says whether the file p can hold cases.
+func HoldsCases(p string) bool { return path.Ext(p) == caseExt && testFolder.MatchString(p) }
 
 // casesIn gives the cases of the file p that name what they serve, as tests; none for YAML of another form. A case that is
 // not written yet is no test: another status than ready, a todo, or a run that calls "pending".
@@ -44,10 +44,8 @@ func casesIn(p string, b []byte) []Node {
 		if err != nil {
 			continue
 		}
-		n := Node{ID: p + "::" + c.ID, Kind: kindTest, Path: p, Line: cases[i].Line, Hash: hashOf(string(text)), Name: c.ID}
-		for _, id := range c.Serves {
-			n.rests(id, "serves")
-		}
+		n := Node{ID: p + "::" + c.ID, Kind: KindTest, Path: p, Line: cases[i].Line, Hash: HashOf(string(text)), Name: c.ID}
+		n.serves(c.Serves)
 		if len(n.On) > 0 {
 			out = append(out, n)
 		}

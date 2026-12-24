@@ -23,10 +23,10 @@ func TestTheDoorsAreThoseOfTheRulesThatLookBefore(t *testing.T) {
 			}
 		}
 	}
-	is := proseRules()
+	var is []string
 	for _, r := range fileRules(nil) {
 		if r.before() {
-			is = append(is, r.id)
+			is = append(is, r.ids()...)
 		}
 	}
 	slices.Sort(is)

@@ -18,6 +18,10 @@ import (
 
 	"se/internal/api"
 	"se/internal/checks"
+	"se/internal/checks/itemlist"
+	"se/internal/checks/looks"
+	proserules "se/internal/checks/prose"
+	"se/internal/checks/store"
 	"se/internal/cli"
 	"se/internal/delegate"
 	"se/internal/errid"
@@ -55,14 +59,14 @@ func commands() map[string]command {
 			return land.PrePush(x, schema(), args, t.In, githook.StartHooks, install.Verify)
 		},
 		"update":   func(x sio.IO, args []string, t cli.Term) cli.Answer { return install.Update(x, args, t.Err) },
-		"trace":    func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Trace(x, args) },
-		"fits":     func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Fits(x, args) },
+		"trace":    func(x sio.IO, args []string, _ cli.Term) cli.Answer { return itemlist.Trace(x, args) },
+		"fits":     func(x sio.IO, args []string, _ cli.Term) cli.Answer { return looks.Fits(x, args) },
 		"version":  func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return version(x) },
 		"showcase": showcase,
 		"step":     stepDone,
 		"findings": func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Findings(x, args) },
 		"state": func(x sio.IO, args []string, _ cli.Term) cli.Answer {
-			return session.State(x, args, checks.Critical(x))
+			return session.State(x, args, store.Critical(x))
 		},
 		"check": func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Check(x, args) },
 		"mode":  func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return cli.Result(state.Mode(x)) },
@@ -190,7 +194,7 @@ func benchUses() []learn.Use {
 		{Name: "checkpoint", Limit: 1, Run: learn.BenchCommit},
 		{Name: "prose", Limit: 1, Run: func(x sio.IO) error { // the prose rules on a changed file (CR-13 #829)
 			b, err := x.Files.Read(learn.BenchSample)
-			checks.Prose(b)
+			proserules.Find(b)
 			return err
 		}},
 		{Name: "trace", Limit: 2}, // the bench has no run of the trace check yet
@@ -206,7 +210,7 @@ func foreign(x sio.IO) string {
 }
 
 // schema is the key schema (C04): the settings that the built-in manifests declare, and the level of each rule, with their defaults.
-func schema() state.Schema { return state.NewSchema(manifestSettings(), checks.Settings()) }
+func schema() state.Schema { return state.NewSchema(manifestSettings(), store.Settings()) }
 
 // manifestSettings gives the parameters of the built-in manifests with their defaults; none when they cannot load.
 func manifestSettings() map[string]any {
@@ -237,10 +241,10 @@ func calls() sio.Calls {
 		"E7.os_suite":    testsel.OSSuiteCall,
 		"E9.log": func(x sio.IO, args json.RawMessage) (any, error) {
 			found, err := oplog.LogCall(x, args)
-			return nil, errors.Join(err, checks.Apply(x, found))
+			return nil, errors.Join(err, store.Apply(x, found))
 		},
 	}
-	maps.Copy(c, checks.Calls())
+	maps.Copy(c, store.Calls())
 	return c
 }
 
@@ -433,9 +437,9 @@ func caseFix(name string, names []string) (string, bool) {
 func failed(a cli.Answer, what string) cli.Answer {
 	switch a.Kind {
 	case cli.Critical:
-		return a.Report(api.Finding{Rule: checks.FailRule, Path: what, Severity: "warning", Cause: a.Note.Cause, Remedy: a.Note.Remedy})
+		return a.Report(api.Finding{Rule: store.FailRule, Path: what, Severity: "warning", Cause: a.Note.Cause, Remedy: a.Note.Remedy})
 	case cli.Done:
-		return a.Report(api.Closed(checks.FailRule, what))
+		return a.Report(api.Closed(store.FailRule, what))
 	}
 	return a
 }
@@ -469,7 +473,7 @@ func Passed(x sio.IO, n int, cause string) {
 
 // report keeps and closes the findings the command met (C05); a failure is a warning.
 func report(x sio.IO, a cli.Answer) cli.Answer {
-	if err := checks.Apply(x, a.Findings); err != nil {
+	if err := store.Apply(x, a.Findings); err != nil {
 		a = a.Warn("findings not kept ("+err.Error()+")", "run the command again: se starts or joins the hub, which keeps the findings")
 	}
 	return a
@@ -585,8 +589,8 @@ type later struct {
 type lateOf struct{ agent, path string }
 
 // edited gives what the tests say to the change of the file p (testsel.Kept.Soon); what comes late waits for Late.
-func (d *Desk) edited(x sio.IO, chat, agent, p string) ([]checks.Finding, string) {
-	return d.kept.Soon(x, p, func(found []checks.Finding, line string) {
+func (d *Desk) edited(x sio.IO, chat, agent, p string) ([]store.Finding, string) {
+	return d.kept.Soon(x, p, func(found []store.Finding, line string) {
 		tell := checks.Late(x, chat, p, found, line)
 		d.late.mu.Lock()
 		defer d.late.mu.Unlock()
@@ -638,7 +642,7 @@ func (d *Desk) Answer(x sio.IO, ev sio.Event) sio.Answer {
 			Agent string `json:"agent_id"` // of a subagent; "" for the agent of the session
 		}{}
 		_ = json.Unmarshal(ev.Raw, &who)
-		edited := func(x sio.IO, chat, p string) ([]checks.Finding, string) { return d.edited(x, chat, who.Agent, p) }
+		edited := func(x sio.IO, chat, p string) ([]store.Finding, string) { return d.edited(x, chat, who.Agent, p) }
 		return hooked(x, checks.After(x, ev, &d.said, edited), "hook "+ev.Kind).Event(ev.Kind)
 	}
 	if ev.Kind == "prompt" || ev.Kind == "typed-command" {
@@ -687,7 +691,7 @@ func Suspects(x sio.IO) string {
 	if state.Mode(x) != "SE" {
 		return ""
 	}
-	return checks.LookText(WithCalls(x))
+	return looks.LookText(WithCalls(x))
 }
 
 // version is `se version`: the release, and the day of the commit that the installed SE is of (install.Date).

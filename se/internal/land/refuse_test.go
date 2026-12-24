@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"se/internal/api"
-	"se/internal/checks"
+	"se/internal/checks/store"
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -194,7 +194,7 @@ func TestATestThatPassesInThePushDoesNotStopIt(t *testing.T) {
 		return x, g
 	}
 	open := func(t *testing.T, x sio.IO) int {
-		o, err := checks.Open(x)
+		o, err := store.Open(x)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -377,14 +377,14 @@ func TestWhatTheRemoteGetsOfARelease(t *testing.T) {
 func TestReportSaysWhatIsOpen(t *testing.T) {
 	since := []sio.Commit{{Trailers: sio.Trailers{{Key: "SE-Push-Dev", Value: "4"}, {Key: "SE-Chat-Setting", Value: "rule.chk-031.level=off"}}},
 		{Trailers: sio.Trailers{{Key: "SE-Push-Dev", Value: "3"}}}, {}}
-	f := func(rule, severity string) checks.Finding { return checks.Finding{Rule: rule, Severity: severity} }
+	f := func(rule, severity string) store.Finding { return store.Finding{Rule: rule, Severity: severity} }
 	for _, c := range []struct {
-		open []checks.Finding
+		open []store.Finding
 		want string
 	}{
 		{nil, "passes: all checks"},
-		{[]checks.Finding{f("chk-031", "warning")}, "checks: 1 open finding: chk-031 (warning)"},
-		{[]checks.Finding{f("chk-029", "error"), f("chk-031", "warning")}, "checks: 2 open findings: chk-029 (error), chk-031 (warning)"},
+		{[]store.Finding{f("chk-031", "warning")}, "checks: 1 open finding: chk-031 (warning)"},
+		{[]store.Finding{f("chk-029", "error"), f("chk-031", "warning")}, "checks: 2 open findings: chk-029 (error), chk-031 (warning)"},
 	} {
 		got := report("1.2.0", "minor", "release", "main", since, testsel.Outcome{}, nil, nil, c.open)
 		want := []string{"1.2.0 (minor) on release: 2 pushes to main", c.want, "project settings off default: none",
