@@ -69,7 +69,12 @@ func (s *services) answer(nc *nats.Conn, e Endpoint, fn func([]byte) []byte) (st
 	if v == nil {
 		v = &service{}
 		if v.srv, err = micro.AddService(nc, micro.Config{Name: e.Service, Version: module.Semantic(s.version),
-			Description: "a module of SE", StatsHandler: v.counted}); err != nil {
+			Description: "a module of SE", StatsHandler: func(e *micro.Endpoint) any { // what SE counted of it
+				if end, ok := v.ends.Load(e.Subject); ok && end.(*endpoint).Stats != nil {
+					return end.(*endpoint).Stats()
+				}
+				return nil
+			}}); err != nil {
 			return nil, err
 		}
 		if s.of == nil {
@@ -89,14 +94,6 @@ func (s *services) answer(nc *nats.Conn, e Endpoint, fn func([]byte) []byte) (st
 	mine := &fn
 	end.fn.Store(mine)
 	return func() { end.fn.CompareAndSwap(mine, nil) }, nil
-}
-
-// counted gives what SE counted of an endpoint.
-func (v *service) counted(e *micro.Endpoint) any {
-	if end, ok := v.ends.Load(e.Subject); ok && end.(*endpoint).Stats != nil {
-		return end.(*endpoint).Stats()
-	}
-	return nil
 }
 
 // Handle answers a request.
@@ -204,13 +201,13 @@ func ServeServices(b *Bus, version string, programs func() []Served) (stop func(
 		if programs != nil {
 			ss = byModule(append(ss, programs()...))
 		}
-		var now []string // for a part that has to know whether a request has an answer
+		a := &msg.Answer{Text: servicesText(ss, version)}
 		for _, s := range ss {
 			if s.Now {
-				now = append(now, s.Name)
+				a.Lines = append(a.Lines, s.Name) // for a part that has to know whether a request has an answer
 			}
 		}
-		return []msg.Message{&msg.Answer{Text: servicesText(ss, version), Lines: now}}, nil
+		return []msg.Message{a}, nil
 	})
 }
 
@@ -267,10 +264,7 @@ func servicesPart(version string, sup *Supervisor) func(string, sio.Hub) func() 
 		if !ok {
 			return nil
 		}
-		stop, err := ServeServices(k.b, version, func() []Served { return sup.Services(k.b.workspace) })
-		if err != nil {
-			return nil
-		}
+		stop, _ := ServeServices(k.b, version, func() []Served { return sup.Services(k.b.workspace) }) // nil with an error
 		return stop
 	}
 }

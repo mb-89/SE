@@ -142,9 +142,9 @@ func (x *project) write() {
 	}
 	fs := make([]msg.Finding, 0, len(x.now.Refused))
 	for _, r := range x.now.Refused {
-		rule := errid.ToolfileRefused.String()
-		fs = append(fs, msg.Finding{ID: rule + "@" + r.Name, Rule: rule, Severity: "warning",
-			Path: cmp.Or(r.Source, projectFile), Cause: r.Why.Cause, Expectation: r.Why.Expectation, Remedy: r.Why.Remedy, Link: "se help " + rule})
+		f := sdk.FindingOf(errid.ToolfileRefused.String(), r.Name, r.Why)
+		f.Path = cmp.Or(r.Source, projectFile)
+		fs = append(fs, f)
 	}
 	_ = sdk.WriteFindings(x.port, findingsName, fs)
 }

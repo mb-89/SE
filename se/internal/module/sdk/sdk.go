@@ -48,8 +48,13 @@ func (h Host) Refused(err error) {
 		return
 	}
 	what, _, _ := strings.Cut(r.Cause, ", ")
-	h.Finding(msg.Finding{ID: r.ID.String() + "@" + strings.ReplaceAll(what, " ", "-"), Rule: r.ID.String(), Severity: "warning",
-		Cause: r.Cause, Expectation: r.Expectation, Remedy: r.Remedy, Link: "se help " + r.ID.String()})
+	h.Finding(FindingOf(r.ID.String(), strings.ReplaceAll(what, " ", "-"), r))
+}
+
+// FindingOf gives the refusal r as a warning of the rule about what.
+func FindingOf(rule, what string, r *msg.Refusal) msg.Finding {
+	return msg.Finding{ID: rule + "@" + what, Rule: rule, Severity: "warning",
+		Cause: r.Cause, Expectation: r.Expectation, Remedy: r.Remedy, Link: "se help " + rule}
 }
 
 // IsProject says whether top holds an SE project (C13), by what the process remembers of its files.

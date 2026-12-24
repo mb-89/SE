@@ -30,9 +30,6 @@ const (
 // claimSubjects are the requests the hub answers for the claims.
 func claimSubjects() []string { return []string{claimSubject, releaseSubject, countSubject} }
 
-// isClaim says whether subject is a request of the claims.
-func isClaim(subject string) bool { return slices.Contains(claimSubjects(), subject) }
-
 // CountSubject gives the subject on which the hub publishes the count of resource after each change.
 func CountSubject(resource string) string {
 	return countPrefix + base64.RawURLEncoding.EncodeToString([]byte(resource))

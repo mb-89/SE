@@ -131,15 +131,22 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		}
 	}
 	a.mu.Unlock()
-	known := false      // known: something tells which sessions are open
-	var reopen []string // what the hub before this one had open
-	if d.Left != nil {
-		d.Left.take(values)
-		known = d.Left.Handed || d.Left.Sessions != nil
-		ph.sessions.take(d.Left.Sessions)
-		reopen = d.Left.Open
-		*d.Left = Left{}
+	inherit := func(why string, k Left) { // what the hub before this one had, and why this one started by itself; "": it did not
+		k.take(values)
+		ph.sessions.take(k.Sessions)
+		if why == "" {
+			return
+		}
+		if !k.Handed && k.Sessions == nil { // no module host outlived the crash to tell of the sessions, so one counts as open (HUB1.11)
+			ph.sessions.seen("open before the crash", true, c.Now())
+		}
+		ph.finding(faultFinding(string(errid.HubAgain), ModuleName, "warning", "SE's hub started again by itself: "+why))
 	}
+	var left Left
+	if d.Left != nil {
+		left, *d.Left = *d.Left, left
+	}
+	inherit(d.Env[WhyEnv], left)
 	rec := readRecordFile(d, record)
 	if len(d.ModuleHost) > 0 { // the module host runs the modules' parts (MOD1.9.2 H3)
 		program, args := d.ModuleHost[0], d.ModuleHost[1:]
@@ -182,15 +189,6 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 			return nil
 		}, sup)
 	}
-	again := func(why string, known bool) {
-		if !known { // no module host outlived the crash to tell of the sessions, so one counts as open (HUB1.11)
-			ph.sessions.seen("open before the crash", true, c.Now())
-		}
-		ph.finding(faultFinding(string(errid.HubAgain), ModuleName, "warning", "SE's hub started again by itself: "+why))
-	}
-	if why := d.Env[WhyEnv]; why != "" {
-		again(why, known)
-	}
 	ph.starts.each(servicesPart(d.Version, sup))
 	ph.starts.each(ph.machine.starter) // first: every workspace gets the machine findings before a part sees it
 	defer ph.close()
@@ -214,11 +212,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		if json.Unmarshal(b, &k) != nil {
 			return nil
 		}
-		k.take(values)
-		ph.sessions.take(k.Sessions)
-		if k.Why != "" {
-			again(k.Why, k.Sessions != nil)
-		}
+		inherit(k.Why, k.Left)
 		go ph.reopen(k.Open, there)
 		return []byte("{}")
 	}); err != nil {
@@ -284,7 +278,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		}
 		defer within(partStopWait, stop)
 	}
-	for _, f := range fwd.all() { // after the daemon's own Parts: the parts of the module host ask them at their start (vc/read)
+	for _, f := range fwd.all() { // after the daemon's own parts: the parts of the module host ask them at their start (vc/read)
 		ph.starts.each(f.starter)
 	}
 	defer fwd.stopParts(partStopWait) // first of all: the door takes no more hooks, and the rest still answers the last ones
@@ -293,7 +287,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		return err
 	}
 	m.Release() // of the last daemon, or of a hook that waited no longer: a hub stands, so none is starting
-	go ph.reopen(reopen, there)
+	go ph.reopen(left.Open, there)
 	tick := min(max(idle/10, 10*time.Millisecond), time.Second)
 	w := idleWatch{idle: idle, last: c.Now()}
 	pw := newProgramWatch(d.Runs, d.Program, d.Gone) // a new install replaces the program: this daemon stops (HUB1.10)

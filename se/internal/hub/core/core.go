@@ -71,10 +71,7 @@ func Serve(p Program) int {
 		idle = d // a test or development hub of its own folder only (HUB1.11 R1)
 	}
 	doors := doorsOf(start, env)
-	doors.Runs, doors.Env = runs, env
-	doors.Left = left
-	doors.Store = hubStore(env)
-	doors.Procs = door
+	doors.Runs, doors.Env, doors.Left, doors.Store, doors.Procs = runs, env, left, hubStore(env), door
 	mem := files.NewMemory()
 	doors.Folder = func(top string) string { return folderStamp(mem, top) }
 	table := resolve.BuiltinTable()

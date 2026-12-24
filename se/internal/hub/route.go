@@ -740,7 +740,8 @@ func (p *port) Answer(name string, fn func(ask msg.Message) ([]msg.Message, erro
 	answer := func(outside bool) func([]byte) []byte {
 		return func(data []byte) []byte {
 			if !b.begin(outside) {
-				return leavesReply()
+				return refusedReply(refused(errid.HubLeaves, "the hub leaves its place to a new one", "the new hub answers in a moment",
+					"run the command again"))
 			}
 			defer b.end()
 			if !outside && !n.Each {

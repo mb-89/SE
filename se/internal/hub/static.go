@@ -131,7 +131,7 @@ func (c *memConn) Request(subject string, data []byte, timeout time.Duration) ([
 	if err != nil {
 		return nil, err
 	}
-	if isClaim(subject) { // the hub answers the claims, with the connection as holder
+	if slices.Contains(claimSubjects(), subject) { // the hub answers the claims, with the connection as holder
 		return c.r.claims.answer(subject, data, c.holder()), nil
 	}
 	got := make(chan []byte, 1)

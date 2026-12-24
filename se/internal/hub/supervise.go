@@ -252,40 +252,38 @@ func (r *run) close() {
 func (s *Supervisor) hello(m *mod, b []byte) {
 	var h module.Hello
 	err := record.Strict(b, &h)
+	want := slices.Sorted(slices.Values(m.comp.Names))
+	got := slices.Sorted(slices.Values(h.Names))
+	fits := err == nil && h.Protocol == module.Protocol && h.Module == m.comp.Name && h.Version == m.comp.Version && slices.Equal(want, got)
 	s.mu.Lock()
 	r := m.run
 	if r == nil || r.hello || r.stopping {
 		s.mu.Unlock()
 		return
 	}
-	want := slices.Sorted(slices.Values(m.comp.Names))
-	got := slices.Sorted(slices.Values(h.Names))
-	if err != nil || h.Protocol != module.Protocol || h.Module != m.comp.Name || h.Version != m.comp.Version ||
-		!slices.Equal(want, got) {
-		said := fmt.Sprintf("protocol %d, module %s %s and names %s", h.Protocol, h.Module, h.Version,
-			strings.Join(got, ", "))
-		if err != nil {
-			said = "a hello the hub cannot read (" + err.Error() + ")"
-		}
-		m.refusal = refused(errid.HubModuleHello, fmt.Sprintf("%s %s said hello with %s; the hub speaks protocol %d and the install "+
-			"record names %s", m.comp.Name, m.comp.Version, said, module.Protocol, strings.Join(want, ", ")),
-			"a module program says the protocol of the hub and the names of its entry in "+RecordFile,
-			"run the installer again to repair "+m.comp.Name)
-		r.stopping = true
-		r.close()
-		s.tellRefused(m)
-		p := r.proc
+	r.close()
+	if fits {
+		r.hello, m.held = true, 0
+		m.lastStart = s.c.Clock.Now().Sub(r.started)
 		s.mu.Unlock()
-		if p != nil {
-			p.Kill()
-		}
+		s.c.Up(m.comp.Name)
 		return
 	}
-	r.hello, m.held = true, 0
-	m.lastStart = s.c.Clock.Now().Sub(r.started)
-	r.close()
+	said := fmt.Sprintf("protocol %d, module %s %s and names %s", h.Protocol, h.Module, h.Version, strings.Join(got, ", "))
+	if err != nil {
+		said = "a hello the hub cannot read (" + err.Error() + ")"
+	}
+	m.refusal = refused(errid.HubModuleHello, fmt.Sprintf("%s %s said hello with %s; the hub speaks protocol %d and the install "+
+		"record names %s", m.comp.Name, m.comp.Version, said, module.Protocol, strings.Join(want, ", ")),
+		"a module program says the protocol of the hub and the names of its entry in "+RecordFile,
+		"run the installer again to repair "+m.comp.Name)
+	r.stopping = true
+	s.tellRefused(m)
+	p := r.proc
 	s.mu.Unlock()
-	s.c.Up(m.comp.Name)
+	if p != nil {
+		p.Kill()
+	}
 }
 
 // exited takes the exit of m's process r: an exit the hub did not ask for is a fault, and the hub starts the
@@ -518,15 +516,19 @@ func (s *Supervisor) forward(workspace, name string, comp Component, m *mod, ask
 		}
 	}
 	s.mu.Lock()
-	ref, serves := m.refusal, r != nil && r.hello
+	no := m.refusal
+	if no == nil && broken { // it failed three times within a minute
+		no = refused(errid.HubModuleBroken, fmt.Sprintf("%s is broken: it failed %d times within a minute; last exit: %s", comp.Name,
+			len(m.faults), m.lastExit), "a module runs until the hub stops it",
+			"ask again in a minute; if it fails again, run the installer again to repair "+comp.Name)
+	} else if no == nil && (r == nil || !r.hello) { // it starts: ask again in its last start time, rounded up
+		n := max(int(math.Ceil(m.lastStart.Seconds())), 1)
+		no = refused(errid.HubModuleStarting, fmt.Sprintf("%s is starting, ask again in %d s", comp.Name, n),
+			"the hub answers at once; a module answers once it has said hello", fmt.Sprintf("ask again in %d s", n))
+	}
 	s.mu.Unlock()
-	switch {
-	case ref != nil:
-		return refusedReply(ref)
-	case broken:
-		return refusedReply(s.brokenRefusal(m))
-	case !serves:
-		return refusedReply(s.starting(m))
+	if no != nil {
+		return refusedReply(no)
 	}
 	b, err := orGone(r.gone, func() ([]byte, error) {
 		return m.conn.Request(module.Subject(workspace, name), ask, max(wait, s.c.Wait(name)))
@@ -541,24 +543,6 @@ func (s *Supervisor) forward(workspace, name string, comp Component, m *mod, ask
 	default:
 		return refusedReply(asRefusal(err, name, comp.Name))
 	}
-}
-
-// starting is the refusal of a module that has not said hello: ask again in its last start time, rounded up.
-func (s *Supervisor) starting(m *mod) *msg.Refusal {
-	s.mu.Lock()
-	n := max(int(math.Ceil(m.lastStart.Seconds())), 1)
-	s.mu.Unlock()
-	return refused(errid.HubModuleStarting, fmt.Sprintf("%s is starting, ask again in %d s", m.comp.Name, n),
-		"the hub answers at once; a module answers once it has said hello", fmt.Sprintf("ask again in %d s", n))
-}
-
-// brokenRefusal is the refusal of a module that failed three times within a minute.
-func (s *Supervisor) brokenRefusal(m *mod) *msg.Refusal {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return refused(errid.HubModuleBroken, fmt.Sprintf("%s is broken: it failed %d times within a minute; last exit: %s", m.comp.Name,
-		len(m.faults), m.lastExit), "a module runs until the hub stops it",
-		"ask again in a minute; if it fails again, run the installer again to repair "+m.comp.Name)
 }
 
 // Tick starts again the modules whose wait is over: a broken module after its minute, a held copy.

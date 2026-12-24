@@ -34,12 +34,6 @@ var (
 	errLeaves = errors.New("the hub leaves its place to another one")
 )
 
-// leavesReply is the reply of a hub that leaves.
-func leavesReply() []byte {
-	return refusedReply(refused(errid.HubLeaves, "the hub leaves its place to a new one", "the new hub answers in a moment",
-		"run the command again"))
-}
-
 // leaves says whether raw is the reply of a hub that leaves.
 func leaves(raw []byte) bool {
 	if !bytes.Contains(raw, []byte(errid.HubLeaves.String())) {
@@ -107,8 +101,7 @@ type lasting struct {
 	url    string // where conn's hub listens
 	epoch  int    // counts the hubs
 	closed bool   // the client closed it
-	subs   map[int]*lastSub
-	next   int
+	subs   map[*lastSub]bool
 	open   map[string]Bucket  // the buckets of conn that are open, by name
 	values string             // the bucket of the values, which ends with its hub; "": not opened yet
 	fill   func(Bucket) error // fills the bucket of the values with the defaults (seed)
@@ -136,9 +129,6 @@ func (l *lasting) rests(what string) bool {
 func (l *lasting) inVain(what string) {
 	l.resting.Lock()
 	defer l.resting.Unlock()
-	if l.vain == nil {
-		l.vain = map[string]time.Time{}
-	}
 	l.vain[what] = l.clock.Now().Add(lostRest)
 }
 
@@ -158,7 +148,7 @@ type lastSub struct {
 
 // lastingOver gives the lasting connection that dial makes.
 func lastingOver(m Machine, c sio.Clock, dial func(until time.Time) (Conn, error)) (*lasting, error) {
-	l := &lasting{m: m, clock: c, dial: dial, subs: map[int]*lastSub{}}
+	l := &lasting{m: m, clock: c, dial: dial, subs: map[*lastSub]bool{}, open: map[string]Bucket{}, vain: map[string]time.Time{}}
 	return l, l.join()
 }
 
@@ -237,7 +227,7 @@ func (l *lasting) follow(epoch int) error {
 		l.clock.Sleep(poll) // it still answers what it took
 	}
 	l.conn.Close()
-	l.open = nil
+	l.open = map[string]Bucket{}
 	if err := l.renew(); err != nil {
 		l.conn.Close()
 		l.mu.Unlock()
@@ -266,7 +256,7 @@ func (l *lasting) renew() error {
 			return err
 		}
 	}
-	for _, s := range l.subs {
+	for s := range l.subs {
 		stop, err := s.start()
 		if err != nil {
 			return err
@@ -285,9 +275,6 @@ func (l *lasting) raw(name string, st Storage) (Bucket, error) {
 	if err != nil {
 		return nil, err
 	}
-	if l.open == nil {
-		l.open = map[string]Bucket{}
-	}
 	if l.open[name] = bk; st == Memory {
 		l.values = name
 	}
@@ -297,14 +284,11 @@ func (l *lasting) raw(name string, st Storage) (Bucket, error) {
 // keep starts a subscription on the hub, and on each next one, until its stop.
 func (l *lasting) keep(start func() (func(), error)) (func(), error) {
 	s := &lastSub{start: start}
-	id := 0
 	err := l.do(func(Conn, int) (err error) {
 		l.mu.Lock()
 		defer l.mu.Unlock()
 		if s.stop, err = start(); err == nil {
-			l.next++
-			id = l.next
-			l.subs[id] = s
+			l.subs[s] = true
 		}
 		return err
 	}, l.again)
@@ -313,7 +297,7 @@ func (l *lasting) keep(start func() (func(), error)) (func(), error) {
 	}
 	return func() {
 		l.mu.Lock()
-		delete(l.subs, id)
+		delete(l.subs, s)
 		stop := s.stop
 		l.mu.Unlock()
 		stop()

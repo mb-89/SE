@@ -240,12 +240,7 @@ func (p *partHost) workspace(top string) (sio.Hub, bool) {
 	p.a.mu.Lock()
 	_, known := p.a.book[ws]
 	p.a.mu.Unlock()
-	if !known {
-		if !registered(p.register(mustJSON(registerAsk{Workspace: ws}))) {
-			return nil, false
-		}
-	}
-	if p.compile() != nil {
+	if !known && !registered(p.register(mustJSON(registerAsk{Workspace: ws}))) || p.compile() != nil {
 		return nil, false
 	}
 	p.mu.Lock()
@@ -260,12 +255,8 @@ func (p *partHost) workspace(top string) (sio.Hub, bool) {
 		go p.late(top, ready, clock.Real{}.After(stuckWait))
 	}
 	p.mu.Unlock()
-	select {
-	case <-ready:
-	case <-clock.Real{}.After(PartWait):
-		return nil, false
-	}
-	if !sdk.AtMost(PartWait, func() { p.starts.renew(top, false) }) { // no ask reaches the parts of the folder that was there
+	if !sdk.AtMost(PartWait, func() { <-ready }) ||
+		!sdk.AtMost(PartWait, func() { p.starts.renew(top, false) }) { // no ask reaches the parts of the folder that was there
 		return nil, false
 	}
 	p.mu.Lock()
@@ -321,9 +312,8 @@ func (p *partHost) dial(ws string) (*Bus, error) {
 	b, err := NewBus(conn, clock.Real{}, ws, p.c, Options{Wait: PartWait, Fault: p.fault(ws)})
 	if err != nil {
 		conn.Close()
-		return nil, err
 	}
-	return b, nil
+	return b, err
 }
 
 // opens opens the workspace of a client's register (HUB1.9 F4): ask names the workspace and its top folder, and
@@ -354,10 +344,7 @@ func (m *findings) starter(_ string, h sio.Hub) func() {
 	if err != nil {
 		return nil
 	}
-	stop, err := p.Watch(settingsName, again) // the person sets a level: the findings follow
-	if err != nil {
-		return nil
-	}
+	stop, _ := p.Watch(settingsName, again) // the person sets a level: the findings follow
 	return stop
 }
 
