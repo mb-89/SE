@@ -143,9 +143,6 @@ func (b Brief) Text() string {
 			lines = append(lines, "", c.Name+" was:", quoted(c.Was), c.Name+" is now:", quoted(c.Now))
 		}
 	}
-	if b.Last && b.Since == "" {
-		lines = append(lines, "The report of the last review is in "+b.Report+": round 2 asks whether its open points are closed.")
-	}
 	for _, n := range b.Method {
 		if n.Text != "" {
 			lines = append(lines, "", n.Name, strings.TrimSpace(n.Text))

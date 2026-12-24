@@ -4,70 +4,70 @@ package model
 
 pins: {
 	"1.10": {
-		"gate preparation": "f4e0379d479e"
+		"gate preparation": "9fc66090ce76"
 	}
 	"gate-1": {
 		"review of a change": "6aaaa0f0200e"
 		"round 1 understand": "e1347f74eabc"
-		"round 2 verify": "cac0e4529799"
+		"round 2 verify": "53ea63d6d447"
 		"round 3 validate": "edae1c30544f"
-		"round 4 goals and traces": "431b9f935099"
+		"round 4 goals and traces": "716a6ad7e403"
 		"round 5 red team": "2e16d2a6efc8"
 		"round 6 steelman": "3d3d97d1d6fc"
 		"round 7 rating": "eb984aa870de"
 		"round 8 verdict": "f4b86a266766"
 	}
 	"2.4": {
-		"gate preparation": "f4e0379d479e"
+		"gate preparation": "9fc66090ce76"
 	}
 	"gate-2": {
 		"review of a change": "6aaaa0f0200e"
 		"round 1 understand": "e1347f74eabc"
-		"round 2 verify": "cac0e4529799"
+		"round 2 verify": "53ea63d6d447"
 		"round 3 validate": "edae1c30544f"
-		"round 4 goals and traces": "431b9f935099"
+		"round 4 goals and traces": "716a6ad7e403"
 		"round 5 red team": "2e16d2a6efc8"
 		"round 6 steelman": "3d3d97d1d6fc"
 		"round 7 rating": "eb984aa870de"
 		"round 8 verdict": "f4b86a266766"
 	}
 	"3.5": {
-		"gate preparation": "f4e0379d479e"
+		"gate preparation": "9fc66090ce76"
 	}
 	"gate-3": {
 		"review of a change": "6aaaa0f0200e"
 		"round 1 understand": "e1347f74eabc"
-		"round 2 verify": "cac0e4529799"
+		"round 2 verify": "53ea63d6d447"
 		"round 3 validate": "edae1c30544f"
-		"round 4 goals and traces": "431b9f935099"
+		"round 4 goals and traces": "716a6ad7e403"
 		"round 5 red team": "2e16d2a6efc8"
 		"round 6 steelman": "3d3d97d1d6fc"
 		"round 7 rating": "eb984aa870de"
 		"round 8 verdict": "f4b86a266766"
 	}
 	"4.5": {
-		"gate preparation": "f4e0379d479e"
+		"gate preparation": "9fc66090ce76"
 	}
 	"gate-4": {
 		"review of a change": "6aaaa0f0200e"
 		"round 1 understand": "e1347f74eabc"
-		"round 2 verify": "cac0e4529799"
+		"round 2 verify": "53ea63d6d447"
 		"round 3 validate": "edae1c30544f"
-		"round 4 goals and traces": "431b9f935099"
+		"round 4 goals and traces": "716a6ad7e403"
 		"round 5 red team": "2e16d2a6efc8"
 		"round 6 steelman": "3d3d97d1d6fc"
 		"round 7 rating": "eb984aa870de"
 		"round 8 verdict": "f4b86a266766"
 	}
 	"5.7": {
-		"gate preparation": "f4e0379d479e"
+		"gate preparation": "9fc66090ce76"
 	}
 	"gate-5": {
 		"review of a change": "6aaaa0f0200e"
 		"round 1 understand": "e1347f74eabc"
-		"round 2 verify": "cac0e4529799"
+		"round 2 verify": "53ea63d6d447"
 		"round 3 validate": "edae1c30544f"
-		"round 4 goals and traces": "431b9f935099"
+		"round 4 goals and traces": "716a6ad7e403"
 		"round 5 red team": "2e16d2a6efc8"
 		"round 6 steelman": "3d3d97d1d6fc"
 		"round 7 rating": "eb984aa870de"
@@ -80,28 +80,28 @@ pins: {
 		"interfaces": "b9788f03389c"
 	}
 	"6.9": {
-		"gate preparation": "f4e0379d479e"
+		"gate preparation": "9fc66090ce76"
 	}
 	"gate-6": {
 		"review of a change": "6aaaa0f0200e"
 		"round 1 understand": "e1347f74eabc"
-		"round 2 verify": "cac0e4529799"
+		"round 2 verify": "53ea63d6d447"
 		"round 3 validate": "edae1c30544f"
-		"round 4 goals and traces": "431b9f935099"
+		"round 4 goals and traces": "716a6ad7e403"
 		"round 5 red team": "2e16d2a6efc8"
 		"round 6 steelman": "3d3d97d1d6fc"
 		"round 7 rating": "eb984aa870de"
 		"round 8 verdict": "f4b86a266766"
 	}
 	"7.5": {
-		"gate preparation": "f4e0379d479e"
+		"gate preparation": "9fc66090ce76"
 	}
 	"gate-7": {
 		"review of a change": "6aaaa0f0200e"
 		"round 1 understand": "e1347f74eabc"
-		"round 2 verify": "cac0e4529799"
+		"round 2 verify": "53ea63d6d447"
 		"round 3 validate": "edae1c30544f"
-		"round 4 goals and traces": "431b9f935099"
+		"round 4 goals and traces": "716a6ad7e403"
 		"round 5 red team": "2e16d2a6efc8"
 		"round 6 steelman": "3d3d97d1d6fc"
 		"round 7 rating": "eb984aa870de"

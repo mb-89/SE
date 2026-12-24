@@ -454,7 +454,7 @@ func TestFullProcessFromVisionToTheLastGate(t *testing.T) {
 
 // serves: F61.a, F61.b
 // The brief alone is enough: it says what SE asks of the report, it names each file that the chapter has, also the program at the
-// top of the project, and the last report when there is one.
+// top of the project, and it puts the report in place of the last one.
 func TestTheBriefSaysAllThatTheReviewerNeeds(t *testing.T) {
 	x, tree := worldWith(t, false, false)
 	for p, text := range map[string]string{"se.yaml": "project: {}\nprocess:\n  size: full\n", "main.py": "print(1)\n", "go.mod": "module x\n", "notes.txt": "mine\n"} {
@@ -478,7 +478,7 @@ func TestTheBriefSaysAllThatTheReviewerNeeds(t *testing.T) {
 			t.Errorf("the brief of gate-7 has no %s:\n%s", w, text)
 		}
 	}
-	for _, w := range []string{"notes.txt", "*.py", "Cargo.toml", "The report of the last review"} {
+	for _, w := range []string{"notes.txt", "*.py", "Cargo.toml", "in place of the last one"} {
 		if strings.Contains(text, w) {
 			t.Errorf("the brief of gate-7 has %s:\n%s", w, text)
 		}
@@ -489,7 +489,7 @@ func TestTheBriefSaysAllThatTheReviewerNeeds(t *testing.T) {
 	if err := tree.Seed("ch7/gate/r.md", []byte("Verdict: failed, by Kim\n")); err != nil {
 		t.Fatal(err)
 	}
-	if text := of("gate-7"); !strings.Contains(text, "The report of the last review is in ch7/gate/") || !strings.Contains(text, "in place of the last one") {
+	if text := of("gate-7"); !strings.Contains(text, "Write the report into ch7/gate/, in place of the last one") {
 		t.Errorf("the brief says nothing of the last report:\n%s", text)
 	}
 }
