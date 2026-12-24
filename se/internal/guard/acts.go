@@ -38,6 +38,10 @@ func (e *Element) acts(a *msg.Action, at Place) []line.Entry {
 		default:
 			add(record, "the message of the commit has a record of SE: "+ref, "")
 		}
+	case "files": // the hook has looked at the files that the commit takes (checks.CommitTakes)
+		if len(a.Args) == 4 {
+			add(ref, a.Args[2], a.Args[3])
+		}
 	case "commit":
 		if onDev {
 			add(devRule, "a commit on "+branch+", the default branch, by hand", "commit on a work branch (se <step> commits the output of a step); then se push")

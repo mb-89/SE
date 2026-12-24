@@ -59,6 +59,12 @@ func TestRealAnActOfGitIsJudgedWhereItHappens(t *testing.T) {
 	if out, ok := sh("1", "git commit -q --allow-empty -m x -m 'SE-Fits: R1'"); ok || !strings.Contains(out, "git.record") {
 		t.Errorf("a record by hand: it worked: %v: %s", ok, out)
 	}
+	if out, ok := sh("1", "echo x > handover.md && git add handover.md && git commit -q -m x"); ok || !strings.Contains(out, "git.handover") {
+		t.Errorf("a commit of a handover: it worked: %v: %s", ok, out)
+	}
+	if out, ok := sh("1", "git rm -q --cached handover.md && rm handover.md && echo y > y.txt && git add y.txt && git commit -q -m x"); !ok || strings.Contains(out, "se: ") {
+		t.Errorf("a commit of a text: it worked: %v: %s", ok, out)
+	}
 	if out, ok := sh("", "sh .git/x.sh && git push -q origin :refs/heads/release"); !ok || strings.Contains(out, "se: ") {
 		t.Errorf("the person's push: it worked: %v: %s", ok, out)
 	}

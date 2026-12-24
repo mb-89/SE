@@ -15,6 +15,7 @@ import (
 const (
 	GuardHandover = "git.handover"
 	GuardRetro    = "git.retro"
+	GuardHome     = "templates.home"
 )
 
 // Handovers are the handover files that a commit would add (HND1, the person's decision of 20 Dec: a handover is
@@ -64,6 +65,59 @@ const retroOut = "take it out of the commit (git rm --cached <file>); SE keeps i
 // aRetro is the rule retro.tracked: a file that is a retro report is a finding.
 func aRetro(sio.IO, *checkRun, string, []byte) []Finding {
 	return []Finding{{Cause: "a retro report is in the repository", Remedy: retroOut}}
+}
+
+// CommitTakes gives the refusals of the commit that takes files: a handover, a retro, a file that SE derived, a file over the
+// size, and many binary files. With merge the commit joins two branches: only a file that neither of them holds counts.
+func CommitTakes(x sio.IO, files []string, merge bool, chat string) []line.Entry {
+	if merge && len(files) > 0 {
+		for _, ref := range []string{"HEAD", "MERGE_HEAD"} {
+			if held, err := x.VCS.Files(ref); err == nil { // else each file counts as new
+				files = slices.DeleteFunc(slices.Clone(files), func(p string) bool { return slices.Contains(held, p) })
+			}
+		}
+	}
+	allowed := AllowedIn(x, chat)
+	allowed.Quick = true
+	out := takes(x, files, files, allowed)
+	if cause, remedy := derived.Home(x.Files, files); cause != "" {
+		out = append(out, line.Entry{Rule: GuardHome, Cause: cause, Remedy: remedy})
+	}
+	return out
+}
+
+// LineTakes gives the refusals of the commit of the shell line rd, before it runs: what CommitTakes gives, as far as the line
+// says what it takes. It is for a repository where no hook of SE stands. untracked and changed are the files that are not
+// committed.
+func LineTakes(x sio.IO, untracked, changed []string, rd line.Reading, chat string) []line.Entry {
+	// a file that Git does not track only when the line adds it; the others are staged or known
+	all := slices.Concat(slices.DeleteFunc(slices.Clone(untracked), func(p string) bool { return !line.Takes(rd.Adds, p) }), changed)
+	named := slices.DeleteFunc(slices.Clone(rd.Forced), func(p string) bool { // git add -f takes a file that Git ignores
+		return slices.Contains(untracked, p) || slices.Contains(changed, p)
+	})
+	allowed := AllowedIn(x, chat)
+	allowed.Quick = true
+	return takes(x, all, slices.Concat(all, named), allowed)
+}
+
+// takes gives the entries of the private files among files, and of the heavy ones among all.
+func takes(x sio.IO, files, all []string, allowed Allowed) (out []line.Entry) {
+	if ps, err := Handovers(x, files, "HEAD"); err == nil && len(ps) > 0 {
+		cause, _ := HandoverRefusal(ps)
+		out = append(out, line.Entry{Rule: GuardHandover, Cause: cause})
+	}
+	if ps, err := Retros(x, files, "HEAD"); err == nil && len(ps) > 0 {
+		cause, _ := RetroRefusal(ps)
+		out = append(out, line.Entry{Rule: GuardRetro, Cause: cause})
+	}
+	big, many := Big(x, all, "HEAD", allowed)
+	if big.Cause != "" {
+		out = append(out, line.Entry{Rule: GuardBig, Cause: big.Cause, Remedy: big.Remedy})
+	}
+	if many.Cause != "" {
+		out = append(out, line.Entry{Rule: GuardMany, Cause: many.Cause, Remedy: many.Remedy})
+	}
+	return out
 }
 
 // fewReads is how many changed files Views reads before it asks Git which of them are staged.

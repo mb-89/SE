@@ -13,7 +13,7 @@ fi
 ask() { # the sentinel of SE knows the rules and their levels; 1 is its refusal
   [ -x "$se" ] || { echo "se: not checked: SE is not there ($se), so git goes on; remedy: RUNME setup install" >&2; return 0; }
   unset SE_HUB_OFF
-  "$se" hook "$name" "$@" < /dev/null
+  if [ "$1" = files ]; then "$se" hook "$name" "$@"; else "$se" hook "$name" "$@" < /dev/null; fi
   case $? in 0) ;; 1) exit 1 ;; *) echo "se: not checked: SE gave no answer, so git goes on; remedy: se status" >&2 ;; esac
 }
 usual() { case $1 in refs/heads/main | refs/heads/master | refs/heads/@dev@ | refs/heads/@release@) return 0 ;; esac; return 1; }
@@ -30,7 +30,10 @@ commit-msg)
   while IFS= read -r l || [ -n "$l" ]; do # IFS=: a line of a diff, or of a quoted message, begins with a space
     case $l in SE-Decision:*) ;; SE-Blessed:*) ask record "$l" ;; SE-[A-Z]*:*) held "$l" || ask record "$l" ;; esac
   done < "$1"
-  head && ask commit "$at" ;;
+  head && ask commit "$at"
+  # The files that the commit takes, from the index that Git writes it from. No other look needs the whole tree. What a merge brings is not new.
+  { git diff --cached --name-only --no-renames --diff-filter=d -z || echo "se: not checked: Git does not say which files the commit takes" >&2; } |
+    ask files "$([ -f "${GIT_DIR:-.git}/MERGE_HEAD" ] && echo merge)" || exit 1 ;;
 post-merge) # 1: --squash moved no branch
   [ "$1" != 1 ] && head && ! git merge-base --is-ancestor HEAD "refs/remotes/origin/${at#refs/heads/}" 2>/dev/null && ask merge "$at" ;;
 pre-push)
