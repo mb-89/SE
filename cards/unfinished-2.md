@@ -65,7 +65,7 @@ None of these issues names the line of the story, so the count calls the entries
 
 ### Lean code (Q22)
 
-- **What:** the requirement asks for a target of lines for each package. No target names a package now, and the ten issues that serve it (#2799 and its
+- **What:** the requirement asks for a target of lines for each package. No target names a package now, and the issues that serve it (#2799 and its
   parts) are in the backlog.
 - **For whom:** the owner, who asked for half the code.
 - **How big:** one test and one list, about 60 lines, once the measure is chosen.
