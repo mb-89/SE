@@ -9,6 +9,7 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/state"
+	"se/internal/work/output"
 	wstate "se/internal/work/state"
 )
 
@@ -52,7 +53,7 @@ func Command(x sio.IO) (string, error) {
 			if h.In == "" {
 				continue
 			}
-			text, err := wstate.Text(x.Files, h.In)
+			text, err := output.Text(x.Files, h.In)
 			if err != nil && !errors.Is(err, sio.ErrNotFound) {
 				return "", err
 			}

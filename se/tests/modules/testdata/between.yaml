@@ -4,10 +4,7 @@
 
 # circle: the links that still close a circle of folders (TestNoFoldersNeedEachOther). Never add one: move the question into a package below
 # both, or hand the answer in where cmd/se puts the parts together. A link that is gone comes off.
-circle:
-  - {from: internal/work, to: internal/checks}
-  - {from: internal/work, to: internal/process}
-  - {from: internal/work, to: internal/state}
+circle: []
 
 imports:
   agent:
@@ -18,7 +15,7 @@ imports:
     - internal/sentinel/line
     - internal/settings
     - internal/state
-    - internal/work
+    - internal/work/known
     - internal/work/state
   help:
     - internal/cli
@@ -32,7 +29,7 @@ imports:
     - internal/cli
   items:
     - internal/sedoc
-    - internal/vc
+    - internal/vc/idform
     - std
   learn:
     - internal/cli
@@ -45,11 +42,12 @@ imports:
   process:
     - internal/sedoc
     - internal/settings/settingsfile
-    - internal/vc
+    - internal/vc/trail
+    - internal/work/output
     - internal/work/state
     - std
   sedoc:
-    - internal/work/state
+    - internal/work/output
   sentinel:
     - internal/agent
     - internal/agent/bridgehead
@@ -68,7 +66,11 @@ imports:
     - internal/settings
     - internal/state
     - internal/vc
-    - internal/work
+    - internal/vc/idform
+    - internal/vc/toperson
+    - internal/vc/trail
+    - internal/work/known
+    - internal/work/output
     - internal/work/state
     - std
   settings:
@@ -78,7 +80,8 @@ imports:
     - internal/process
     - internal/process/foreign
     - internal/sedoc
-    - internal/vc
+    - internal/vc/trail
+    - internal/work/output
     - internal/work/state
   shell:
     - internal/agent/part
@@ -87,8 +90,8 @@ imports:
     - internal/help
     - internal/install
     - internal/items
-    - internal/items/index
     - internal/items/filter
+    - internal/items/index
     - internal/land
     - internal/learn
     - internal/learn/notes
@@ -112,10 +115,11 @@ imports:
     - internal/testsel/part
     - internal/toolfile
     - internal/vc
+    - internal/vc/toperson
+    - internal/vc/trail
     - internal/work
+    - internal/work/known
+    - internal/work/output
     - internal/work/state
   work:
-    - internal/checks
-    - internal/process
-    - internal/state
-    - internal/vc
+    - internal/vc/trail

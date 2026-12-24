@@ -1,4 +1,4 @@
-package vc
+package trail
 
 import (
 	"strings"

@@ -16,7 +16,7 @@ import (
 	"se/internal/io/vcs"
 	"se/internal/module/host"
 	"se/internal/module/world"
-	"se/internal/work"
+	"se/internal/work/known"
 	wstate "se/internal/work/state"
 )
 
@@ -79,8 +79,8 @@ func below(h host.Host, above *statusbar.Above) func(event, cwd string) {
 				ps, se = append(ps, statusbar.Below{Top: hubs, Name: n}), append(se, hubs)
 			case wstate.FlowIn(list, n):
 				b := statusbar.Below{Top: x.Top, Name: n, Step: statusbar.Flow}
-				queue, _ := queues.LoadOrStore(x.Top, work.SavedQueue(files.Of(files.Of(h.Memory)), h.Env, filepath.FromSlash(x.Top)))
-				if q := queue.(func() work.Waiting)(); !q.Read.IsZero() {
+				queue, _ := queues.LoadOrStore(x.Top, known.SavedQueue(files.Of(files.Of(h.Memory)), h.Env, filepath.FromSlash(x.Top)))
+				if q := queue.(func() known.Waiting)(); !q.Read.IsZero() {
 					b.Counts = map[string]int{"Q": len(q.Packages)}
 				}
 				ps = append(ps, b)

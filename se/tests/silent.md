@@ -143,7 +143,7 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `state/config.go osSuite: x.Call` | the suites ran on this system | Nothing is kept, so the next start runs them again. A session never waits for them. |
 | `state/config.go osSuite: x.OS.Name` | the suites ran on this system | Nothing is kept, so the next start runs them again. A session never waits for them. |
 | `state/config.go osSuiteKept: x.Call` | the suites ran on this system | Nothing is kept, so the next start runs them again. A session never waits for them. |
-| `state/form.go ToForm: wstate.Documents` | the step has a document | Only a hint rests on it. |
+| `state/form.go ToForm: output.Documents` | the step has a document | Only a hint rests on it. |
 | `state/githooks.go adopt: x.Files.List` | the folder is the person's | It stays as it is then, and SetHooks says that no hook of SE stands. |
 | `state/githooks.go adopt: x.Files.Read` | the folder is the person's | It stays as it is then, and SetHooks says that no hook of SE stands. |
 | `state/githooks.go adopt: x.VCS.SetConfig, 2 times` | nothing is to move | The folder stays the one that Git asks, and SetHooks says that no hook of SE stands. |
@@ -247,8 +247,8 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `testsel/traced.go runs: ResultsFor` | no run is kept | An older pass counts for the same code alone. The finding of a test that failed stays open, and stops the push. |
 | `testsel/traced.go runs: f.List` | no run is kept | An older pass counts for the same code alone. The finding of a test that failed stays open, and stops the push. |
 | `testsel/treetests.go cameOrWent: x.Files.Read` | the file is gone | It is the strict side: more tests run. |
-| `vc/behind.go Behind: g.DefaultBranch` | nothing wrong | se push says that there is no default branch. |
-| `vc/behind.go Behind: g.Head` | nothing wrong | se push says that there is no default branch. |
+| `vc/trail/behind.go Behind: g.DefaultBranch` | nothing wrong | se push says that there is no default branch. |
+| `vc/trail/behind.go Behind: g.Head` | nothing wrong | se push says that there is no default branch. |
 | `vc/create.go Create: v.Branch` | nothing wrong | The question is just that: the error is the answer. |
 | `vc/gatepush.go GateFinding: g.Unpushed` | nothing wrong | It is the strict side: the gate counts as not pushed. |
 | `vc/gatepush.go PushGate: g.Head, 2 times` | the remote has no such branch | The push is refused when it has one. |
@@ -257,12 +257,11 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `vc/records.go Decide: w.Files.Read` | nothing wrong | It is refused. |
 | `vc/resume.go remote: g.Branch` | nothing wrong | With no default branch or no branch there is nothing to compare. |
 | `vc/resume.go remote: g.DefaultBranch` | nothing wrong | With no default branch or no branch there is nothing to compare. |
-| `vc/serve.go read: v.Head` | nothing wrong | It is refused, with another cause. |
+| `vc/serve.go differs: v.Head` | nothing wrong | It is refused, with another cause. |
 | `vc/serve.go write: v.Branch` | nothing wrong | It is refused, with another cause. |
 | `work/state/flow.go FlowIn: f.List` | se-flow does not manage the project | se push asks Git instead. A release asks the person in a terminal then. |
-| `work/state/holds.go Count: textOf` | there are fewer items | Only a count for the reader rests on it. |
-| `work/state/holds.go Files: f.List` | there are fewer items | Only a count for the reader rests on it. |
-| `work/state/holds.go Files: f.Read` | there are fewer items | Only a count for the reader rests on it. |
-| `work/state/holds.go Open: textOf` | nothing waits for the person | The end of the step read the same file, and stopped. |
+| `work/state/holds.go Count: output.Text` | there are fewer items | Only a count for the reader rests on it. |
+| `work/state/holds.go Files: output.EachFile` | there are fewer items | Only a count for the reader rests on it. |
+| `work/state/holds.go Open: output.Text` | nothing waits for the person | The end of the step read the same file, and stopped. |
 | `work/state/ingit.go load: t.g.Changed` | nothing wrong | The files of the folder count as they are. |
 | `work/state/ingit.go load: t.g.Files` | nothing wrong | The files of the folder count as they are. |

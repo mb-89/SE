@@ -8,7 +8,7 @@ pending:
     packages: [checks, learn, learn/oplog, settings, state, testsel]
   - card: "MOD2 #2863" # they act on the folder, the chat or the terminal of the caller (cli.Here); a module has none of the three
     commands: [new, push, release, retro]
-    packages: [checks, land, learn, learn/notes, learn/retro, process, state, work, work/state]
+    packages: [checks, land, learn, learn/notes, learn/retro, process, state, work/known, work/output, work/state]
   - card: "MOD2 #2863" # and the starts that no person types: the server of the agent's tools, and the hooks of Git, which know the release branch
     commands: ["step <id>"]
     packages: [mcp, release, state]
@@ -17,4 +17,4 @@ pending:
     packages: [checks, editable, install, land, learn, settings/component, state, testsel] # settings/component, editable: the editable tags for the setup
   - card: "MOD2 #2863" # no command of its own: the settings of every module in one table, which se new reads
     commands: ["the table of the settings"]
-    packages: [checks, delegate, land, learn, state, vc]
+    packages: [checks, delegate, land, learn, state, vc/toperson, vc/trail]

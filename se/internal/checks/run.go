@@ -15,11 +15,12 @@ import (
 	"se/internal/errid/register"
 	sio "se/internal/io"
 	"se/internal/items"
+	"se/internal/keep"
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/sentinel/sentinelname"
 	"se/internal/state"
-	"se/internal/vc"
+	"se/internal/vc/idform"
 	wstate "se/internal/work/state"
 )
 
@@ -213,7 +214,7 @@ func (t *checkRun) gather(ps []string) {
 	var ids []string
 	for _, p := range ps {
 		md := path.Ext(p) == ".md"
-		if !md && !isCode(p) || items.Planted(p) {
+		if !md && !keep.IsCode(p) || items.Planted(p) {
 			continue
 		}
 		b, err := t.read(p)
@@ -222,7 +223,7 @@ func (t *checkRun) gather(ps []string) {
 		}
 		t.texts[p] = b
 		if md {
-			ids = append(ids, vc.ItemID(b))
+			ids = append(ids, idform.ItemID(b))
 		}
 		_, to := tracesOf(p, b)
 		ids = append(append(ids, traceIDs(to)...), wholeIDs(to)...)
@@ -331,14 +332,14 @@ func (t *checkRun) anItem(rule string) (some, ok bool) {
 // same gives the items that name id, when they are two or more, for rule. The one that
 // had it at the last push comes first: it keeps the ID.
 func (t *checkRun) same(rule, id string) []string {
-	t.rests.twice = vc.NormalID(id)
+	t.rests.twice = idform.NormalID(id)
 	t.look([]string{id})
 	t.miss(rule, t.index)
-	ps := t.twice[vc.NormalID(id)]
+	ps := t.twice[idform.NormalID(id)]
 	if t.before != nil { // the index is that of today
 		ps = slices.DeleteFunc(slices.Clone(ps), func(p string) bool {
 			b, err := t.x.Files.Read(p)
-			return err != nil || vc.NormalID(vc.ItemID(b)) != vc.NormalID(id)
+			return err != nil || idform.NormalID(idform.ItemID(b)) != idform.NormalID(id)
 		})
 	}
 	if len(ps) < 2 || t.before != nil {
@@ -359,7 +360,7 @@ func (t *checkRun) same(rule, id string) []string {
 		if err != nil && !errors.Is(err, sio.ErrNotFound) {
 			t.miss(rule, err)
 		}
-		return err == nil && vc.NormalID(vc.ItemID(b)) == vc.NormalID(id)
+		return err == nil && idform.NormalID(idform.ItemID(b)) == idform.NormalID(id)
 	}
 	slices.SortStableFunc(ps, func(a, b string) int {
 		switch x, y := old(a), old(b); {
@@ -402,7 +403,7 @@ func (t *checkRun) serves() map[string]bool {
 	t.rests.uses = true
 	served := map[string]bool{}
 	for _, p := range t.tree() {
-		if !isCode(p) {
+		if !keep.IsCode(p) {
 			continue
 		}
 		b, err := t.read(p)

@@ -36,6 +36,7 @@ import (
 	"se/internal/testkit/hubkit"
 	"se/internal/testsel"
 	"se/internal/vc"
+	"se/internal/vc/idform"
 	"se/std"
 )
 
@@ -214,7 +215,7 @@ func TestEachBlockedActHasItsWay(t *testing.T) {
 			if err != nil || len(ids) != 1 {
 				t.Fatalf("%v, %v", ids, err)
 			}
-			holds(t, x, vc.Ledger, ids[0])
+			holds(t, x, idform.Ledger, ids[0])
 		}},
 		"docs.by-hand": {edit: matrix, way: func(t *testing.T, x sio.IO, _ *vcs.Fake) {
 			if _, err := (&part.Service{Service: sedoc.Service{Files: x.Files, Std: std.FS}, Clock: x.Clock}).Patch(&msg.Request{Kind: sedoc.PatchName, Actor: "agent",
