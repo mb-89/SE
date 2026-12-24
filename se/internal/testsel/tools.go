@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	sio "se/internal/io"
+	"se/internal/testsel/words"
 )
 
 // pyTests is the Python adapter (C19 standard: pytest-testmon 2.x). testmon keeps its own selection key: it runs the
@@ -46,7 +47,7 @@ func pytestStopped(r sio.Result, err error) error {
 	case r.Exit == 4 && strings.Contains(r.Stderr, "unrecognized arguments: --testmon"):
 		return fmt.Errorf("pytest-testmon %w; remedy: se test --all runs every test without it; or pip install pytest-testmon", sio.ErrNotInstalled)
 	case r.Exit != 0 && r.Exit != 1 && r.Exit != 5: // 1: tests failed, 5: no test
-		said := LastLine(r.Stdout + "\n" + r.Stderr)
+		said := words.LastLine(r.Stdout + "\n" + r.Stderr)
 		if m := pytestError.FindStringSubmatch(r.Stdout + "\n" + r.Stderr); m != nil { // it could not load the tests
 			return fmt.Errorf("pytest stopped with exit %d: %s (%s); remedy: install what the tests import, or repair what the error names", r.Exit, m[1], said)
 		}
@@ -83,7 +84,7 @@ func pytestRan(stdout string) ran {
 	}
 	out.total = len(out.tests)
 	summary := regexp.MustCompile(`(\d+) (deselected|skipped)`) // "1 failed, 2 passed, 3 deselected in 0.03s"
-	for _, m := range summary.FindAllStringSubmatch(LastLine(stdout), -1) {
+	for _, m := range summary.FindAllStringSubmatch(words.LastLine(stdout), -1) {
 		n, _ := strconv.Atoi(m[1])
 		out.total += n
 	}
@@ -93,7 +94,7 @@ func pytestRan(stdout string) ran {
 // unnamed is the error of a tool that says by its exit code that a test failed, and names none that SE can read.
 func unnamed(tool string, exit int, printed string, out ran) error {
 	if exit == 1 && !slices.ContainsFunc(out.tests, func(t Result) bool { return t.Result == "fail" }) {
-		return fmt.Errorf("%s says that it failed (exit 1) and names no failed test: %s", tool, LastLine(printed))
+		return fmt.Errorf("%s says that it failed (exit 1) and names no failed test: %s", tool, words.LastLine(printed))
 	}
 	return nil
 }
@@ -137,7 +138,7 @@ func jestTests(x sio.IO, s selection) (ran, error) {
 		}
 	}
 	if err := json.Unmarshal([]byte(r.Stdout), &rep); err != nil {
-		return ran{}, fmt.Errorf("jest stopped with exit %d: %s", r.Exit, LastLine(r.Stderr))
+		return ran{}, fmt.Errorf("jest stopped with exit %d: %s", r.Exit, words.LastLine(r.Stderr))
 	}
 	out := ran{total: rep.NumTotalTests, skipped: map[string]string{}}
 	if s.shows() {
@@ -208,12 +209,6 @@ func hasTests(x sio.IO, s selection, lang string) bool {
 		_, err := x.Files.Read(p) // a file of HEAD can be gone
 		return err == nil
 	})
-}
-
-// LastLine is the last line of s that is not blank.
-func LastLine(s string) string {
-	ls := strings.Split(strings.TrimSpace(s), "\n")
-	return strings.TrimSpace(ls[len(ls)-1])
 }
 
 // askedFor gives the names of the ask that a runner of the language lang takes (CK3.1 S9: the tool's own selection

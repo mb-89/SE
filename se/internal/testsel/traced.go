@@ -13,6 +13,7 @@ import (
 	"se/internal/checks"
 	sio "se/internal/io"
 	"se/internal/state"
+	"se/internal/testsel/words"
 )
 
 // What the kept results say to the verdict per requirement (checks, chk-027): which
@@ -282,7 +283,7 @@ func (o Outcome) servedLines() []string {
 		ids  []string
 	}{{"requirements that failed: ", failed}, {"requirements with every test passed: ", passed}, {"requirements with more tests: ", open}} {
 		if len(l.ids) > 0 {
-			out = append(out, l.says+Brief(l.ids))
+			out = append(out, l.says+words.Brief(l.ids))
 		}
 	}
 	if len(open) > 0 {

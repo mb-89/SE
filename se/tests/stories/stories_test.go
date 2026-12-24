@@ -26,6 +26,7 @@ import (
 	"se/internal/resolve"
 	"se/internal/runme"
 	kit "se/internal/testkit/real"
+	testselpart "se/internal/testsel/part"
 )
 
 // folder gives a new empty folder with a short name, as a person makes one for their idea.
@@ -441,13 +442,13 @@ func typed(ms []*resolve.Manifest, line string) string {
 		tree := files.NewFake(files.Rules{})
 		x := sio.IO{Files: tree, VCS: vcs.NewFake(tree), Harness: harness.NewFake(nil), Programs: programs.NewFake(), Clock: clock.NewFake(time.Time{}), Env: map[string]string{}}
 		if len(words) == 3 && words[1] == "setup" { // the help of the setup lists its commands
-			if runme.Run([]string{"setup", "-h"}, strings.NewReader(""), &out, &out, x); !strings.Contains(out.String(), "\n  "+words[2]+" ") {
+			if runme.Run([]string{"setup", "-h"}, strings.NewReader(""), &out, &out, x, testselpart.Tests{}); !strings.Contains(out.String(), "\n  "+words[2]+" ") {
 				return "the setup has no such command: " + out.String()
 			}
 			return ""
 		}
 		// RUNME gives any other word to se, after an install: here only se is asked.
-		if code := app.Run(append(words[1:], "-h"), strings.NewReader(""), &out, &out, x); code != 0 {
+		if code := app.Run(append(words[1:], "-h"), strings.NewReader(""), &out, &out, x, testselpart.Tests{}); code != 0 {
 			return "SE has no such command: " + out.String()
 		}
 		return ""

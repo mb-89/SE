@@ -22,6 +22,7 @@ import (
 	"se/internal/atonce"
 	"se/internal/checks"
 	sio "se/internal/io"
+	"se/internal/testsel/words"
 )
 
 // goPackage is one package as `go list -json` gives it.
@@ -991,9 +992,9 @@ func (g goReport) overTime(ip, dir string, sel []goTest) string {
 	if len(ids) == 0 {
 		return s + "each test had finished"
 	}
-	s += fmt.Sprintf("%d %s had not finished: %s", len(ids), plural(len(ids), "test"), Brief(ids))
+	s += fmt.Sprintf("%d %s had not finished: %s", len(ids), plural(len(ids), "test"), words.Brief(ids))
 	if len(running) > 0 {
-		s += "; then ran " + Brief(running)
+		s += "; then ran " + words.Brief(running)
 	}
 	return s
 }

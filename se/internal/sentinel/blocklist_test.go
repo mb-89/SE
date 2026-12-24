@@ -33,6 +33,7 @@ import (
 	"se/internal/settings"
 	"se/internal/state"
 	"se/internal/testkit/hubkit"
+	testselpart "se/internal/testsel/part"
 	"se/internal/vc"
 	"se/std"
 )
@@ -125,7 +126,7 @@ func blocked(t *testing.T) (sio.IO, *files.Fake, *vcs.Fake) {
 	p := programs.NewFake()
 	p.Missing("copilot")
 	p.Missing("obs-document")
-	return sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Programs: p, Clock: c, OS: osdoor.NewFake("linux"),
+	return sio.IO{Calls: testselpart.Calls(), Files: tree, VCS: g, Harness: harness.NewFake(nil), Programs: p, Clock: c, OS: osdoor.NewFake("linux"),
 		Env: map[string]string{"HOME": "/home/p"}, Dir: "/w/proj", Hub: h}, tree, g
 }
 
@@ -182,7 +183,7 @@ func TestEachBlockedActHasItsWay(t *testing.T) {
 		way  func(t *testing.T, x sio.IO, g *vcs.Fake)
 	}{
 		"git.push-dev": {line: "git push origin work:main", way: func(t *testing.T, x sio.IO, g *vcs.Fake) {
-			done(t, land.PushWork(x, schema, ""))
+			done(t, (land.Land{Tests: testselpart.Tests{}}).PushWork(x, schema, ""))
 			if b, err := g.Show("origin/main", "notes/a.md"); err != nil || string(b) != "A note.\n" {
 				t.Errorf("the remote's main has %q, %v", b, err)
 			}
@@ -254,12 +255,12 @@ func TestEachBlockedActHasItsWay(t *testing.T) {
 					`{"type":"assistant","uuid":"u1","timestamp":"2026-01-08T08:00:00Z","message":{"content":[{"type":"tool_use","id":"t1","name":"Bash","input":{"command":"make all"}}]}}`,
 					`{"type":"user","uuid":"u2","timestamp":"2026-01-08T08:09:00Z","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":"ok"}]}}`}}
 				var out strings.Builder
-				if code := app.Run([]string{"retro"}, strings.NewReader(""), &out, &out, x); code != 0 {
+				if code := app.Run([]string{"retro"}, strings.NewReader(""), &out, &out, x, testselpart.Tests{}); code != 0 {
 					t.Fatalf("se retro: %s", out.String())
 				}
 				judged := "- {class: Slow checks, what: the texts, evidence: a note, decision: {today: all, criteria: [{key: k, label: K, weight: 1}], " +
 					"ways: [{name: One, action: a, marks: {k: 1}}, {name: Two, action: b, marks: {k: 2}}]}}"
-				if code := app.Run([]string{"retro", "--findings", judged}, strings.NewReader(""), &out, &out, x); code != 0 {
+				if code := app.Run([]string{"retro", "--findings", judged}, strings.NewReader(""), &out, &out, x, testselpart.Tests{}); code != 0 {
 					t.Fatalf("se retro --findings: %s", out.String())
 				}
 			}
@@ -291,7 +292,7 @@ func releases(t *testing.T, x sio.IO, g *vcs.Fake, schema state.Schema) {
 		t.Fatal(err)
 	}
 	var out strings.Builder
-	a := land.Release(x, schema, cli.Term{In: strings.NewReader("y\n"), Out: &out})
+	a := (land.Land{Tests: testselpart.Tests{}}).Release(x, schema, cli.Term{In: strings.NewReader("y\n"), Out: &out})
 	done(t, a)
 	if _, err := g.Head("origin/release"); err != nil || !strings.Contains(a.Result, "pushed release") {
 		t.Fatalf("%+v, %v\n%s", a, err, out.String())

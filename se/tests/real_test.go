@@ -35,6 +35,7 @@ import (
 	"se/internal/resolve"
 	sestate "se/internal/state"
 	"se/internal/testkit/cost"
+	testselpart "se/internal/testsel/part"
 	"se/tests/sandbox"
 )
 
@@ -320,6 +321,7 @@ func (w *realWorld) io(c *Case, vars map[string]string) sio.IO {
 		Clock:    clock.Real{},
 		OS:       osdoor.Real{},
 		Env:      env,
+		Calls:    testselpart.Calls(),
 	}
 }
 

@@ -59,7 +59,7 @@ func below(x sio.IO, in string, args []string) (ps []part, alone bool, why strin
 
 // each runs the parts ps, with the name of the project on each line of the answer, but for one alone. It gives the highest
 // exit code.
-func each(ps []part, stdin io.Reader, stdout, stderr io.Writer, x sio.IO, alone bool) int {
+func each(ps []part, stdin io.Reader, stdout, stderr io.Writer, x sio.IO, ts Tests, alone bool) int {
 	code := 0
 	for _, p := range ps {
 		out, errs := stdout, stderr
@@ -75,7 +75,7 @@ func each(ps []part, stdin io.Reader, stdout, stderr io.Writer, x sio.IO, alone 
 		}
 		y := x.At(x.Path(p.project.Name))
 		y.Env = x.Env // with the chat of the call
-		code = max(code, Run(p.args, stdin, out, errs, y))
+		code = max(code, Run(p.args, stdin, out, errs, y, ts))
 		end()
 	}
 	return code

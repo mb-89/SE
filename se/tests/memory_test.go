@@ -35,6 +35,7 @@ import (
 	"se/internal/runme"
 	"se/internal/settings"
 	sestate "se/internal/state"
+	testselpart "se/internal/testsel/part"
 	"se/tests/sandbox"
 )
 
@@ -131,7 +132,7 @@ func (m *memory) io(c *Case, vars map[string]string) sio.IO {
 	}
 	_ = m.settings.Follow() // as the daemon does; what it cannot write, the command reads as missing
 	x := sio.IO{Files: m.files, VCS: m.git, Identity: m.git, Programs: m.progs, Harness: m.harness, Clock: m.clock, OS: m.os,
-		Releases: m.releases, Home: memHome, Install: memInstall, Env: env, Hub: m.hub, Modules: m.installed()}
+		Releases: m.releases, Home: memHome, Install: memInstall, Env: env, Hub: m.hub, Modules: m.installed(), Calls: testselpart.Calls()}
 	m.answer(x)
 	return x
 }
@@ -445,7 +446,7 @@ func (m *memory) cmd(t *testing.T, c *Case, line, stdin string, vars map[string]
 		var o, e bytes.Buffer
 		x := m.io(c, vars)
 		x.Dir = memRoot // the program gives the setup the folder that the person stands in
-		code := runme.Run(args, strings.NewReader(stdin), &o, &e, x)
+		code := runme.Run(args, strings.NewReader(stdin), &o, &e, x, testselpart.Tests{})
 		return result{Exit: code, Stdout: o.String(), Stderr: e.String()}
 	}
 	return m.se(c, vars, stdin, args)
@@ -453,7 +454,7 @@ func (m *memory) cmd(t *testing.T, c *Case, line, stdin string, vars map[string]
 
 func (m *memory) se(c *Case, vars map[string]string, stdin string, args []string) result {
 	var o, e bytes.Buffer
-	code := app.Run(args, strings.NewReader(stdin), &o, &e, m.io(c, vars))
+	code := app.Run(args, strings.NewReader(stdin), &o, &e, m.io(c, vars), testselpart.Tests{})
 	return result{Exit: code, Stdout: o.String(), Stderr: e.String()}
 }
 

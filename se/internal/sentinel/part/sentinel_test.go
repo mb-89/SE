@@ -23,6 +23,7 @@ import (
 	"se/internal/sentinel"
 	"se/internal/settings"
 	"se/internal/testkit/hubkit"
+	testselpart "se/internal/testsel/part"
 )
 
 // busHub is a sio.Hub over one bus.
@@ -74,7 +75,7 @@ func liveAt(t *testing.T, f sio.Files, se string) (bridgehead.Bridge, *hub.Bus, 
 		t.Fatal(err)
 	}
 	env := map[string]string{"HOME": "/home/of-no-one"} // outside the temp folder
-	t.Cleanup(Start(nil, env, top, busHub{b}, nil, func(err error) { t.Error(err) }))
+	t.Cleanup(Start(nil, env, top, busHub{b}, nil, testselpart.Tests{}, func(err error) { t.Error(err) }))
 	return bridgehead.Bridge{Env: env, At: func(cwd string) (bridgehead.Place, bool) {
 		return bridgehead.Place{Hub: busHub{b}, Files: world.Disk(nil, env, top)}, true
 	}}, b, top
@@ -354,10 +355,10 @@ func TestTheLineIsThatOfTheFolderOfTheCall(t *testing.T) {
 	x := sio.IO{Files: f, Dir: "/r"}
 	for dir, line := range map[string]string{"/r": "go test -race -run TestA ./a", "/r/a": "go test -race -run TestA"} {
 		at := sentinel.Place{IO: sio.IO{Files: f, Dir: dir}}
-		if got := instead(x, "tests.direct", strings.Fields(line), at); got != "se test a TestA -- -race" {
+		if got := instead(x, testselpart.Tests{}, "tests.direct", strings.Fields(line), at); got != "se test a TestA -- -race" {
 			t.Errorf("%s in %s: %q", line, dir, got)
 		}
-		if got := instead(x, "git.push-dev", strings.Fields(line), at); got != "" {
+		if got := instead(x, testselpart.Tests{}, "git.push-dev", strings.Fields(line), at); got != "" {
 			t.Errorf("another rule: %q", got)
 		}
 	}

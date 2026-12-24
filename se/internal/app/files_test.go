@@ -26,7 +26,7 @@ func TestAFileOfACommandIsFromItsFolder(t *testing.T) {
 		x := sio.IO{Files: files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Repo: "/r"}), Dir: "/r/docs/req",
 			Clock: clock.NewFake(time.Date(2026, 12, 23, 0, 0, 0, 0, time.UTC)), Env: map[string]string{}, Hub: h.Hub()}
 		var out, errs strings.Builder
-		if code := Run([]string{"form", c.file, "--to", c.to}, strings.NewReader(""), &out, &errs, x); code != 0 {
+		if code := Run([]string{"form", c.file, "--to", c.to}, strings.NewReader(""), &out, &errs, x, theTests); code != 0 {
 			t.Fatalf("%+v: %d %s", c, code, errs.String())
 		}
 		var ask msg.Request

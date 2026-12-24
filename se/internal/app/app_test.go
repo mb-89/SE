@@ -37,6 +37,7 @@ import (
 	"se/internal/settings"
 	"se/internal/state"
 	"se/internal/testkit/itemindex"
+	testselpart "se/internal/testsel/part"
 	"se/internal/vc"
 	"se/internal/work"
 )
@@ -65,7 +66,7 @@ func worldWith(t *testing.T, se, old bool) (sio.IO, *files.Fake) {
 		t.Fatal(err)
 	}
 	c := clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))
-	return sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Programs: programs.NewFake(),
+	return sio.IO{Calls: testselpart.Calls(), Files: tree, VCS: g, Harness: harness.NewFake(nil), Programs: programs.NewFake(),
 		Clock: c, Env: map[string]string{}, Hub: testHub(t, c)}, tree
 }
 
@@ -194,7 +195,7 @@ func daemon(t *testing.T, x sio.IO) {
 
 func run(x sio.IO, stdin string, args ...string) (int, string, string) {
 	var out, errs strings.Builder
-	code := Run(args, strings.NewReader(stdin), &out, &errs, x)
+	code := Run(args, strings.NewReader(stdin), &out, &errs, x, theTests)
 	if strings.Contains(out.String()+errs.String(), errid.ModuleDoorUnnamed.String()) { // no test here is about a refused door
 		panic(fmt.Sprintf("se %q: a module touches what its manifest does not name: %s%s", args, out.String(), errs.String()))
 	}
@@ -504,7 +505,7 @@ func TestStepTarget(t *testing.T) {
 // nothing: in a foreign one se.yaml and .gitignore. CR-13 #829: Vale went, so se new writes no Vale settings.
 func TestNewWritesProjectFiles(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
-	x := sio.IO{Files: tree, VCS: vcs.NewFake(tree), Harness: harness.NewFake(nil), Programs: programs.NewFake(),
+	x := sio.IO{Calls: testselpart.Calls(), Files: tree, VCS: vcs.NewFake(tree), Harness: harness.NewFake(nil), Programs: programs.NewFake(),
 		Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)), Env: map[string]string{}}
 	if code, out, errs := run(x, "", "new", "demo"); code != 0 || !strings.Contains(out, "demo in this folder: se.yaml, .gitignore, first commit") ||
 		!strings.Contains(out, "git remote add origin") {
@@ -605,7 +606,7 @@ func places(t *testing.T) map[string]func() (sio.IO, *files.Fake) {
 			if marker {
 				_ = tree.Seed("se.yaml", []byte("project: {}\n"))
 			}
-			return sio.IO{Files: tree, VCS: vcs.NewFake(tree), Harness: harness.NewFake(nil), Programs: programs.NewFake(),
+			return sio.IO{Calls: testselpart.Calls(), Files: tree, VCS: vcs.NewFake(tree), Harness: harness.NewFake(nil), Programs: programs.NewFake(),
 				Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)), Env: map[string]string{}}, tree
 		}
 	}

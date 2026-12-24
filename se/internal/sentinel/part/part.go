@@ -15,16 +15,27 @@ import (
 	"se/internal/resolve"
 	"se/internal/sentinel"
 	"se/internal/state"
-	"se/internal/testsel"
 	"slices"
 )
 
 // Judge is the part that runs in a program of its own (module.yaml apart), so that no fault of another part holds it (PS3.7).
-func Judge(h host.Host) (func(), error) {
+func Judge(ts Tests) host.Part {
+	return func(h host.Host) (func(), error) { return judge(h, ts) }
+}
+
+// Tests is what the sentinel asks of the tests; the program hands it in (testsel/part.Tests).
+type Tests interface {
+	// ByHand says why the test command match passes by hand in the project of x now; "" where se test can do it.
+	ByHand(x sio.IO, match string) string
+	// Instead gives the line of se test that does what the test command words does in the folder dir; "" for none.
+	Instead(x sio.IO, dir string, words []string) string
+}
+
+func judge(h host.Host, ts Tests) (func(), error) {
 	h.Each(func(top string, hb sio.Hub) func() {
 		project, _ := gate.Files(sentinel.ModuleName, h.Env, world.Disk(h.Memory, h.Env, top), h.Refused).Read(sio.ProjectFile) // none: SE's own
 		ms, _, _ := resolve.OfProject(world.Modules(h.Env), project)
-		return Start(h.Memory, h.Env, top, hb, ms, h.Refused)
+		return Start(h.Memory, h.Env, top, hb, ms, ts, h.Refused)
 	})
 	return func() {}, nil
 }
@@ -33,7 +44,7 @@ func Judge(h host.Host) (func(), error) {
 // sentinel that cannot start leaves sentinel/check with no responder: each call passes, its answer says that it was not
 // checked, and SE counts it (DEC-U84, PS3.7 S11). ms are the manifests with the rules; nil: SE's own. told
 // hears each door that the gate refuses.
-func Start(mem *files.Memory, env map[string]string, top string, h sio.Hub, ms []*resolve.Manifest, told func(error)) func() {
+func Start(mem *files.Memory, env map[string]string, top string, h sio.Hub, ms []*resolve.Manifest, ts Tests, told func(error)) func() {
 	p, err := h.Port(sentinel.ModuleName)
 	if err != nil {
 		return func() {}
@@ -58,9 +69,14 @@ func Start(mem *files.Memory, env map[string]string, top string, h sio.Hub, ms [
 	tests = gate.For(sentinel.ModuleName, tests)
 	stop, err := e.WithSettings(o.look).
 		Unless(func(s sentinel.Step, at sentinel.Place) string {
+			if s.Rule == "tests.direct" {
+				return ts.ByHand(tests, s.Match)
+			}
 			return HandWay(tests, s, at, func(request string) bool { return answered(p, request) })
 		}).
-		Instead(func(rule string, words []string, at sentinel.Place) string { return instead(tests, rule, words, at) }).Serve()
+		Instead(func(rule string, words []string, at sentinel.Place) string {
+			return instead(tests, ts, rule, words, at)
+		}).Serve()
 	if err != nil {
 		quiet()
 		return func() {}
@@ -69,7 +85,7 @@ func Start(mem *files.Memory, env map[string]string, top string, h sio.Hub, ms [
 }
 
 // instead gives the line of se test for a test command by hand, which the call at runs in its folder.
-func instead(x sio.IO, rule string, words []string, at sentinel.Place) string {
+func instead(x sio.IO, ts Tests, rule string, words []string, at sentinel.Place) string {
 	if rule != "tests.direct" || at.Files == nil {
 		return ""
 	}
@@ -77,7 +93,7 @@ func instead(x sio.IO, rule string, words []string, at sentinel.Place) string {
 	if err != nil {
 		return "" // a folder outside the project
 	}
-	return testsel.Instead(x, dir, words)
+	return ts.Instead(x, dir, words)
 }
 
 // answered says whether a part of SE answers the request in this workspace now. true where the hub does not say it: a rule

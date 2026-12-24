@@ -17,6 +17,7 @@ import (
 	"se/internal/items"
 	"se/internal/msg"
 	"se/internal/state"
+	"se/internal/testsel/words"
 	wstate "se/internal/work/state"
 )
 
@@ -188,7 +189,7 @@ func GreenPoint(x sio.IO, run Outcome, changed []string, own bool) (found []chec
 	}
 	found = Departures(at.ID, arch.In, els, files, uses)
 	for i := range found {
-		found[i].Cause += ", at green point " + Brief(points)
+		found[i].Cause += ", at green point " + words.Brief(points)
 	}
 	if slices.ContainsFunc(files, func(p string) bool { return language(p) != "go" }) {
 		now, err := tellNow(x)

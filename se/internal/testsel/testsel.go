@@ -23,6 +23,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/module/host"
 	"se/internal/state"
+	"se/internal/testsel/words"
 )
 
 // NotRunRule is SE's rule of tests that did not run in the release suite (C05, C32 error 2): a warning, so it stops
@@ -461,7 +462,7 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 			return cli.Fail(errid.TestselFailed, "cannot renew the golden files ("+err.Error()+")", Usage)
 		}
 		if ids := r.FailedIDs(); len(renewed) == 0 && len(ids) > 0 {
-			return cli.Refuse(errid.TestselRed, fmt.Sprintf("no golden file renewed: %d %s failed: %s", len(ids), plural(len(ids), "test"), Brief(ids)),
+			return cli.Refuse(errid.TestselRed, fmt.Sprintf("no golden file renewed: %d %s failed: %s", len(ids), plural(len(ids), "test"), words.Brief(ids)),
 				r.Read("fix them, then se test --update again"))
 		}
 		if len(renewed) == 0 {
@@ -789,7 +790,7 @@ func Tell(a cli.Answer, o Outcome) cli.Answer {
 		a = a.Warn(n.Cause, n.Remedy)
 	}
 	if ids := o.FailedIDs(); len(ids) > 0 {
-		a = a.Warn(fmt.Sprintf("%d %s failed: %s", len(ids), plural(len(ids), "test"), Brief(ids)), o.Read("fix them, then se test"))
+		a = a.Warn(fmt.Sprintf("%d %s failed: %s", len(ids), plural(len(ids), "test"), words.Brief(ids)), o.Read("fix them, then se test"))
 	}
 	return a
 }
@@ -858,12 +859,4 @@ func plural(n int, word string) string {
 		return word
 	}
 	return word + "s"
-}
-
-// Brief names the first three and counts the rest, for one line.
-func Brief(ids []string) string {
-	if len(ids) <= 3 {
-		return strings.Join(ids, ", ")
-	}
-	return fmt.Sprintf("%s and %d more", strings.Join(ids[:3], ", "), len(ids)-3)
 }

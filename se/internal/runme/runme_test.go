@@ -41,7 +41,7 @@ func TestShowcaseHelpInstallsNothing(t *testing.T) {
 		had := maps.Clone(o.Installed)
 		var out, errs bytes.Buffer
 		code := Run(c.words, strings.NewReader(""), &out, &errs, sio.IO{Files: fs, VCS: g, Identity: g, Programs: p, OS: o,
-			Clock: ck, Harness: harness.NewFake(nil), Releases: releases.NewFake(nil, nil), Home: "/h", Install: "/h/.se"})
+			Clock: ck, Harness: harness.NewFake(nil), Releases: releases.NewFake(nil, nil), Home: "/h", Install: "/h/.se"}, nil)
 		var home []string
 		for _, dir := range []string{"/h", "/h/.se", "/h/.claude"} {
 			names, _ := fs.List(dir)

@@ -73,7 +73,7 @@ func (p sentPort) Call(name string, ask msg.Message) ([]msg.Message, error) {
 func hostedAnswers(t *testing.T, x sio.IO, ms []*resolve.Manifest) {
 	t.Helper()
 	b := busOf(t, x)
-	here := here(x, "cli")
+	here := here(x, theTests, "cli")
 	for _, m := range ms {
 		if !m.Part && m.Element != hub.ModuleName { // the hub answers its own
 			continue
@@ -178,13 +178,13 @@ func TestPendingOnlyShrinks(t *testing.T) {
 		}
 		got = append(got, p.Commands...)
 	}
-	want := slices.Concat([]string{"hook", "step <id>", "the table of the settings"}, slices.Collect(maps.Keys(commands())))
+	want := slices.Concat([]string{"hook", "step <id>", "the table of the settings"}, slices.Collect(maps.Keys(commands(theTests))))
 	reg, err := resolve.Default()
 	if err != nil {
 		t.Fatal(err)
 	}
 	x, _ := world(t, true)
-	for request := range here(x, "cli") {
+	for request := range here(x, theTests, "cli") {
 		for _, tool := range reg.In(resolve.PlaceShell) {
 			if tool.Request == request {
 				want = append(want, tool.Name)

@@ -62,7 +62,7 @@ func lateWorld(t *testing.T, agent string) (x sio.IO, says func(chat, event stri
 		<-hang
 		return sio.Result{Stdout: list}
 	})
-	d := new(Desk)
+	d := desk()
 	b := bridgehead.Bridge{Late: d.Late, At: func(string) (bridgehead.Place, bool) {
 		return bridgehead.Place{Hub: x.Hub, Files: x.Files, Work: func(ev sio.Event, _ map[string]string) sio.Answer { return d.Answer(x, ev) }}, true
 	}}

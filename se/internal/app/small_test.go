@@ -592,7 +592,7 @@ func TestAProjectOfTheFullProcessGoesOn(t *testing.T) {
 			}
 			said := 0
 			for range 2 {
-				a := new(Desk).Answer(x, sio.Event{Kind: "session-start", Dialect: "claude", Chat: "c1", Raw: []byte(`{"source":"startup"}`)})
+				a := desk().Answer(x, sio.Event{Kind: "session-start", Dialect: "claude", Chat: "c1", Raw: []byte(`{"source":"startup"}`)})
 				if n := strings.Count(a.Notice, process.SizeKey); n != strings.Count(a.Context, process.SizeKey) {
 					t.Errorf("the person reads %q, the agent %q", a.Notice, a.Context)
 				} else {

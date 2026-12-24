@@ -13,6 +13,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/state"
+	"se/internal/testsel/words"
 )
 
 // The checks of the project beyond the tests that SE selects: a format, a linter, a plan. They stand in one file, which the job of
@@ -191,7 +192,7 @@ func (c check) cannot(x sio.IO) string {
 	if c.Can == "" {
 		return ""
 	}
-	r, why := InShell(x, c.Can)
+	r, why := words.InShell(x, c.Can)
 	if why == "" && r.Exit == 0 {
 		return ""
 	}
@@ -200,13 +201,13 @@ func (c check) cannot(x sio.IO) string {
 
 // run runs the check, and gives what is red, with all that it printed.
 func (c check) run(x sio.IO) (red *cli.Note, printed string, err error) {
-	r, why := InShell(x, c.Run)
+	r, why := words.InShell(x, c.Run)
 	printed = r.Stdout + r.Stderr
 	if why == "" && r.Exit == 0 {
 		return nil, printed, nil
 	}
 	if why == "" {
-		why = fmt.Sprintf("exit %d: %s", r.Exit, LastLine(printed))
+		why = fmt.Sprintf("exit %d: %s", r.Exit, words.LastLine(printed))
 	}
 	remedy := "correct it, then se test --checks " + quoted(c.Name)
 	if state.Mode(x) == "SE" {

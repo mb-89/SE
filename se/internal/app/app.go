@@ -35,18 +35,37 @@ import (
 	"se/internal/resolve/spelling"
 	"se/internal/settings"
 	"se/internal/state"
-	"se/internal/testsel"
 	side "se/internal/tools"
+)
+
+// Tests is what the command line asks of the tests. The program hands it in (testsel/part.Tests), so a change of the test runner does not
+// reach this package.
+type Tests interface {
+	land.Tests
+	// Test is se test.
+	Test(x sio.IO, args []string, progress io.Writer) cli.Answer
+	// Code is the hash of the files that a test can depend on.
+	Code(x sio.IO) (string, error)
+	// AllPass closes the findings that wait for a pass, for the test command of the project passed on the code with the hash code.
+	AllPass(x sio.IO, code string) (*cli.Note, error)
+	// Edits gives what the tests say to an edit, at once and for a daemon. What one edit read is kept for the next one.
+	Edits() (afterEdit, SoonAfterEdit)
+}
+
+type (
+	afterEdit = func(x sio.IO, chat, p string) ([]checks.Finding, string)
+	// SoonAfterEdit does not wait long: late gets what comes after the answer.
+	SoonAfterEdit = func(x sio.IO, p string, late func(found []checks.Finding, line string)) ([]checks.Finding, string)
 )
 
 type command func(x sio.IO, args []string, t cli.Term) cli.Answer
 
 // commands give the function that answers each command that reads its words itself. The module.yaml of its element
 // declares it, with its usage.
-func commands() map[string]command {
+func commands(ts Tests) map[string]command {
 	return map[string]command{
 		"bench": func(x sio.IO, args []string, _ cli.Term) cli.Answer {
-			return learn.Bench(x, args, foreign(x), benchUses(), liveAsk(x))
+			return learn.Bench(x, args, foreign(x), benchUses(ts), liveAsk(x))
 		},
 		"pre-push": func(x sio.IO, args []string, t cli.Term) cli.Answer { return land.PrePush(x, schema(), args, t.In) },
 		"update":   func(x sio.IO, args []string, t cli.Term) cli.Answer { return install.Update(x, args, t.Err) },
@@ -59,7 +78,7 @@ func commands() map[string]command {
 		"state":    func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.State(x, args, checks.Critical(x)) },
 		"check":    func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Check(x, args) },
 		"mode":     func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return cli.Result(state.Mode(x)) },
-		"test":     func(x sio.IO, args []string, t cli.Term) cli.Answer { return testsel.Test(x, args, t.Err) },
+		"test":     func(x sio.IO, args []string, t cli.Term) cli.Answer { return ts.Test(x, args, t.Err) },
 	}
 }
 
@@ -107,9 +126,9 @@ func spoken(run func(told func(error)) cli.Answer) cli.Answer {
 }
 
 // own gives the commands to the command line, each on the doors of x that its module names.
-func own(x sio.IO) map[string]cli.Own {
+func own(x sio.IO, ts Tests) map[string]cli.Own {
 	out, handed := map[string]cli.Own{}, doors(x)
-	for name, run := range commands() {
+	for name, run := range commands(ts) {
 		run := func(_ sio.IO, words []string, t cli.Term) cli.Answer {
 			return spoken(func(told func(error)) cli.Answer { return run(handed(name, told), words, t) })
 		}
@@ -139,16 +158,16 @@ func lspWords(sio.IO, []string, cli.Term) cli.Answer {
 	return cli.Refuse(errid.CliUsage, "se lsp takes no arguments", "se lsp, started by the editor as a language server; se help lsp gives its settings")
 }
 
-func internalStarts() map[string]internalStart {
+func internalStarts(ts Tests) map[string]internalStart {
 	return map[string]internalStart{
 		"lsp": {"show SE's findings in an editor; the editor starts it as a language server (se help lsp)", lspWords},
-		"mcp": {"serve the agent tools to the agent over MCP on stdin and stdout; the harness starts it", serveMCP},
+		"mcp": {"serve the agent tools to the agent over MCP on stdin and stdout; the harness starts it", func(x sio.IO, args []string, t cli.Term) cli.Answer { return serveMCP(x, ts, args, t) }},
 	}
 }
 
 // here gives the requests that the process of the caller answers itself (cli.Here): each acts on the folder, the chat
 // and the terminal of the one who asks. source names the way they came in for the op log.
-func here(x sio.IO, source string) map[string]cli.Here {
+func here(x sio.IO, ts Tests, source string) map[string]cli.Here {
 	out, handed := map[string]cli.Here{}, doors(x)
 	add := func(request, name string, x sio.IO, run func(x sio.IO, args map[string]any, t cli.Term) cli.Answer) {
 		out[request] = func(args map[string]any, t cli.Term) cli.Answer {
@@ -159,24 +178,25 @@ func here(x sio.IO, source string) map[string]cli.Here {
 	add(newName, "new", x, func(x sio.IO, args map[string]any, _ cli.Term) cli.Answer { return newProject(x, args) })
 	add("push/package", "push", x, func(x sio.IO, args map[string]any, _ cli.Term) cli.Answer {
 		bump, _ := args["bump"].(string)
-		return land.PushWork(x, schema(), bump)
+		return land.Land{Tests: ts}.PushWork(x, schema(), bump)
 	})
-	add("retro/run", "retro", x, retro)
+	add("retro/run", "retro", x, func(x sio.IO, args map[string]any, t cli.Term) cli.Answer { return retro(x, ts, args, t) })
 	add("retro/decide", "retro answer", x, func(x sio.IO, args map[string]any, _ cli.Term) cli.Answer { return retroAnswer(x, args) })
 	y := land.NoChat(x) // the findings of a release are kept at the project's levels too (Q9)
 	add("release/start", "release", y, func(x sio.IO, _ map[string]any, t cli.Term) cli.Answer {
-		return land.Release(land.NoChat(x), schema(), t)
+		return land.Land{Tests: ts}.Release(land.NoChat(x), schema(), t)
 	})
 	return out
 }
 
 // benchUses are the uses `se bench` times, with their limits (Q1).
-func benchUses() []learn.Use {
+func benchUses(ts Tests) []learn.Use {
 	return []learn.Use{
 		{Name: "hook", Limit: 0.2, Run: func(x sio.IO) error {
 			ev, err := x.Harness.Event([]byte(`{"hook_event_name":"PostToolUse","session_id":"bench","tool_name":"Bash","tool_input":{"command":"git status"}}`))
 			if err == nil {
-				answer(x, ev, new(testsel.Kept), nil) // the answer is timed, not used
+				after, _ := ts.Edits()
+				answer(x, ev, after, nil) // the answer is timed, not used
 			}
 			return err
 		}},
@@ -216,20 +236,17 @@ func manifestSettings() map[string]any {
 	return out
 }
 
-// calls are the calls the elements offer each other (package api), built here once for a run. A call that reads
+// calls are the calls the elements offer each other (package api), built here once for a run, but those of the tests, which the program
+// hands in with its I/O modules (testsel/part.Calls). A call that reads
 // gives the findings it met; the call reports them, as a command does (C05).
 func calls() sio.Calls {
 	c := sio.Calls{
 		"E2.setting": func(x sio.IO, args json.RawMessage) (any, error) {
 			return state.SettingCall(x, schema(), args)
 		},
-		"E2.step":        state.StepCall,
-		"E2.gates":       state.GatesCall,
-		"E5.delegate":    delegate.DelegateCall,
-		"E7.results_for": testsel.ResultsCall,
-		"E7.io_stale":    testsel.IOStaleCall,
-		"E7.holds":       testsel.HoldsCall,
-		"E7.os_suite":    testsel.OSSuiteCall,
+		"E2.step":     state.StepCall,
+		"E2.gates":    state.GatesCall,
+		"E5.delegate": delegate.DelegateCall,
 		"E9.log": func(x sio.IO, args json.RawMessage) (any, error) {
 			found, err := learn.LogCall(x, args)
 			return nil, errors.Join(err, checks.Apply(x, found))
@@ -251,7 +268,7 @@ func WithCalls(x sio.IO) sio.IO {
 
 // Run runs one `se` command and answers its exit code. It reports the findings the command met (C05) and, in an SE
 // project, logs one line for the command (E4, C06), unless the command logged its line itself.
-func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int {
+func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO, ts Tests) int {
 	x = WithCalls(x)
 	if x.Hub != nil { // the hub of HUB1.2: the elements open their ports on it; it closes when the command ends
 		defer x.Hub.Close()
@@ -276,16 +293,16 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 		if alone { // the caller sees which project it is
 			fmt.Fprintln(stderr, "se: in "+strings.TrimSuffix(ps[0].project.Name+": "+why, ": "))
 		}
-		return each(ps, stdin, stdout, stderr, x, alone)
+		return each(ps, stdin, stdout, stderr, x, ts, alone)
 	}
 	if IsGitHook(args) {
 		return gitHook(x, args[2:], stdin, stderr)
 	}
 	if args[0] == "hook" {
-		a, kind, y := hook(x, cmd, stdin)
+		a, kind, y := hook(x, ts, cmd, stdin)
 		return hooked(y, a, strings.Join(args[:min(2, len(args))], " ")).Hook(y.Harness, kind, cmd, stdout, stderr)
 	}
-	line, err := commandLine(x, args[0] == "tool" || cli.HelpWord(args[0]))
+	line, err := commandLine(x, ts, args[0] == "tool" || cli.HelpWord(args[0]))
 	if err != nil {
 		return cli.Fail(errid.ResolveManifest, err.Error(), "repair the manifest the cause names (its module.yaml in the element folder)").Write(cmd, stdout, stderr)
 	}
@@ -306,7 +323,7 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 	if code, ok := line.Run(args, stdout, stderr); ok { // a command of the manifests (RG1.2)
 		return code
 	}
-	return other(x, args, stdin, stdout, stderr, line)
+	return other(x, ts, args, stdin, stdout, stderr, line)
 }
 
 // manifests gives the manifests of the project of x: those of SE, and of the installed modules that its se.yaml names.
@@ -329,7 +346,7 @@ type ownTools interface {
 // commandLine gives the command line generated from the manifests built into se (RG1.2), with the requests that this
 // process answers. The hub knows who answers the others. With files it has the commands of the project's tool files too
 // (TF2): it reads each of them for that.
-func commandLine(x sio.IO, files bool) (cli.Line, error) {
+func commandLine(x sio.IO, ts Tests, files bool) (cli.Line, error) {
 	ms, err := manifests(x)
 	if err != nil {
 		return cli.Line{}, err
@@ -347,7 +364,7 @@ func commandLine(x sio.IO, files bool) (cli.Line, error) {
 			}
 		}
 	}
-	l := cli.Line{Tools: reg, Hub: x.Hub, Clock: x.Clock, Here: here(x, "cli"), Own: own(x),
+	l := cli.Line{Tools: reg, Hub: x.Hub, Clock: x.Clock, Here: here(x, ts, "cli"), Own: own(x, ts),
 		Used: func(name string) { Used(x, "cli", name) }, Theirs: func() bool { return state.Theirs(x) }, Begun: func() (bool, string) { return checks.Begun(x) }}
 	if x.Harness != nil { // an agent's shell call is the agent's
 		l.Caller = func() sio.Caller { return state.Caller(x) }
@@ -363,10 +380,10 @@ func commandLine(x sio.IO, files bool) (cli.Line, error) {
 
 // other runs what no manifest declares: an internal start, or a step target of the process model (C42). line is the
 // command line of the manifests: an unknown name is corrected to, or suggested from, its commands.
-func other(x sio.IO, args []string, stdin io.Reader, stdout, stderr io.Writer, line cli.Line) int {
+func other(x sio.IO, ts Tests, args []string, stdin io.Reader, stdout, stderr io.Writer, line cli.Line) int {
 	cmd, asks := strings.Join(args, " "), slices.ContainsFunc(args[1:], cli.HelpWord)
 	t := cli.Term{In: stdin, Out: stdout, Err: stderr}
-	if s := internalStarts()[args[0]]; s.run != nil {
+	if s := internalStarts(ts)[args[0]]; s.run != nil {
 		if asks {
 			return cli.Result("usage: se "+args[0]+"\n"+s.purpose).Write(cmd, stdout, stderr)
 		}
@@ -404,7 +421,7 @@ func other(x sio.IO, args []string, stdin io.Reader, stdout, stderr io.Writer, l
 	if asks {
 		return cli.Result("usage: se "+s.ID+"\nstep "+s.Label()+": write "+strings.Join(s.Owns, ", ")+", then se "+s.ID).Write(cmd, stdout, stderr)
 	}
-	run := func(x sio.IO, args []string, t cli.Term) cli.Answer { return target(x, s, model, args, t) }
+	run := func(x sio.IO, args []string, t cli.Term) cli.Answer { return target(x, ts, s, model, args, t) }
 	return ended(x, run, s.ID, args[1:], t, true).Write(cmd, stdout, stderr)
 }
 
@@ -477,7 +494,7 @@ func results() map[cli.Kind]string {
 
 // hook is `se hook <event>`: the harness sends a hook event on stdin (C39). It answers the event, its kind, and
 // the modules of the event's repository.
-func hook(x sio.IO, cmd string, stdin io.Reader) (cli.Answer, string, sio.IO) {
+func hook(x sio.IO, ts Tests, cmd string, stdin io.Reader) (cli.Answer, string, sio.IO) {
 	b, err := io.ReadAll(stdin)
 	if err != nil {
 		return cli.Fail(errid.AppHook, "cannot read the hook event ("+err.Error()+")", "run the hook again"), "", x
@@ -502,7 +519,8 @@ func hook(x sio.IO, cmd string, stdin io.Reader) (cli.Answer, string, sio.IO) {
 	}
 	a := spoken(func(told func(error)) cli.Answer { // the module agent answers a hook event
 		x.Refused = told
-		return answer(gate.For("agent", x), ev, new(testsel.Kept), nil)
+		after, _ := ts.Edits()
+		return answer(gate.For("agent", x), ev, after, nil)
 	})
 	if ev.Kind == "session-start" {
 		a.Result = strings.Trim(a.Result+"\n"+new(Desk).restored(x, ev).Notice, "\n")
@@ -510,8 +528,8 @@ func hook(x sio.IO, cmd string, stdin io.Reader) (cli.Answer, string, sio.IO) {
 	return a, ev.Kind, x
 }
 
-// answer sends a hook event to the element that answers it; kept is what the edits before it left for the tests.
-func answer(x sio.IO, ev sio.Event, kept *testsel.Kept, said *checks.Said) cli.Answer {
+// answer sends a hook event to the element that answers it; tests says what the tests say to an edit.
+func answer(x sio.IO, ev sio.Event, tests afterEdit, said *checks.Said) cli.Answer {
 	switch ev.Kind {
 	case "session-start":
 		a := state.Start(x, schema(), ev)
@@ -524,7 +542,7 @@ func answer(x sio.IO, ev sio.Event, kept *testsel.Kept, said *checks.Said) cli.A
 	case "pre-compact":
 		return state.Handover(x) // before a compaction (F5, C39)
 	case "post-tool":
-		return checks.After(x, ev, said, kept.AfterChange)
+		return checks.After(x, ev, said, tests)
 	}
 	return cli.Result("") // an event with no work for SE: a session keeps the hook rows of the plugin it started with
 }
@@ -541,9 +559,9 @@ func hooked(x sio.IO, a cli.Answer, cmd string) cli.Answer {
 // started before the project's plugin was renewed still calls that. The start after a clear reads the handover that the
 // end before it writes, so these events go one after the other. A start whose end takes too long writes its own.
 type Desk struct {
+	Soon  SoonAfterEdit // what the tests say to an edit (Tests.Edits); an event of another kind needs none
 	turn  host.Turn
 	noted atomic.Bool // this daemon wrote the handover for the next start
-	kept  testsel.Kept
 	late  later
 	said  checks.Said // what each chat heard of the findings
 	back  sync.Map    // the chats whose settings are there, or were restored
@@ -579,9 +597,9 @@ type later struct {
 // lateOf is the edit that a late text is of: the agent of the chat, "" for the one of the session, and the file. The last word on a file counts.
 type lateOf struct{ agent, path string }
 
-// edited gives what the tests say to the change of the file p (testsel.Kept.Soon); what comes late waits for Late.
+// edited gives what the tests say to the change of the file p (Desk.Soon); what comes late waits for Late.
 func (d *Desk) edited(x sio.IO, chat, agent, p string) ([]checks.Finding, string) {
-	return d.kept.Soon(x, p, func(found []checks.Finding, line string) {
+	return d.Soon(x, p, func(found []checks.Finding, line string) {
 		tell := checks.Late(x, chat, p, found, line)
 		d.late.mu.Lock()
 		defer d.late.mu.Unlock()
@@ -646,7 +664,7 @@ func (d *Desk) Answer(x sio.IO, ev sio.Event) sio.Answer {
 			// No daemon ran when the context went: the project is as it was then, so the handover is too.
 			hooked(x, state.Handover(x), "hook pre-compact")
 		}
-		out := hooked(x, answer(x, ev, &d.kept, &d.said), "hook "+ev.Kind).Event(ev.Kind)
+		out := hooked(x, answer(x, ev, nil, &d.said), "hook "+ev.Kind).Event(ev.Kind)
 		for _, line := range []string{state.SizeNote(x), d.restored(x, ev).Notice} { // for the person, and the agent knows it too
 			out.Notice, out.Context = strings.Trim(out.Notice+"\n"+line, "\n"), strings.Trim(out.Context+"\n"+line, "\n")
 		}
@@ -655,7 +673,7 @@ func (d *Desk) Answer(x sio.IO, ev sio.Event) sio.Answer {
 	if ev.Kind == "session-end" && ev.Args != "clear" {
 		return sio.Answer{Event: ev.Kind} // the agent's context goes with the session
 	}
-	a := hooked(x, answer(x, ev, &d.kept, &d.said), "hook "+ev.Kind)
+	a := hooked(x, answer(x, ev, nil, &d.said), "hook "+ev.Kind)
 	d.noted.Store(a.Kind == cli.Done)
 	a.Result = ""
 	out := a.Event(ev.Kind)

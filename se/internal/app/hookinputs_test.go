@@ -165,7 +165,7 @@ func runRow(t *testing.T, row resolve.Hook, s sample, x sio.IO) (map[string]int,
 		}, Work: func(ev sio.Event, env map[string]string) sio.Answer {
 			y := x
 			y.Env = env
-			return new(Desk).Answer(y, ev)
+			return desk().Answer(y, ev)
 		}}, true
 	}}
 	if strings.HasPrefix(s.event, "PostToolUse") && s.match == "Bash" { // the sentinel looks for what the call changed since its start

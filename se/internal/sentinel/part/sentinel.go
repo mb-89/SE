@@ -23,7 +23,6 @@ import (
 	"se/internal/sentinel/line"
 	"se/internal/sentinel/shell"
 	"se/internal/state"
-	"se/internal/testsel"
 	wstate "se/internal/work/state"
 )
 
@@ -123,9 +122,6 @@ func Callers() []string { return []string{"push/package", "release/start", "retr
 // HandWay says why the act by hand is the way in the project of x now: SE cannot run the command that does it. "" where it
 // can, so the rule refuses the act. answered says whether a part of SE answers the request on the hub now.
 func HandWay(x sio.IO, s sentinel.Step, at sentinel.Place, answered func(request string) bool) string {
-	if s.Rule == "tests.direct" {
-		return testsel.ByHand(x, s.Match)
-	}
 	why := ""
 	for _, c := range s.Does {
 		switch {

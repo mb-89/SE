@@ -14,7 +14,7 @@ import (
 // that no person types. No name runs that no list shows.
 func TestEveryCommandIsDeclared(t *testing.T) {
 	x, _ := world(t, true)
-	line, err := commandLine(x, false)
+	line, err := commandLine(x, theTests, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -22,7 +22,7 @@ func TestEveryCommandIsDeclared(t *testing.T) {
 		if c, ok := line.Tools.Get(name); !ok || !c.In(resolve.PlaceShell) {
 			t.Errorf("se %s runs and no module.yaml declares it for the shell", name)
 		}
-		if internalStarts()[name].run != nil {
+		if internalStarts(theTests)[name].run != nil {
 			t.Errorf("se %s is a command and an internal start", name)
 		}
 	}
@@ -35,7 +35,7 @@ func TestEveryCommandIsDeclared(t *testing.T) {
 			t.Errorf("se %s reads its words itself, and its module.yaml gives it a request or inputs", c.Name)
 		}
 	}
-	if got := slices.Sorted(maps.Keys(internalStarts())); !slices.Equal(got, []string{"lsp", "mcp"}) {
+	if got := slices.Sorted(maps.Keys(internalStarts(theTests))); !slices.Equal(got, []string{"lsp", "mcp"}) {
 		t.Errorf("the starts that se -h does not list: %v; a command for a person belongs in a module.yaml", got)
 	}
 }
@@ -44,7 +44,7 @@ func TestEveryCommandIsDeclared(t *testing.T) {
 // that SE replaced is as unknown as any other word.
 func TestHelp(t *testing.T) {
 	x, _ := world(t, true)
-	line, err := commandLine(x, false)
+	line, err := commandLine(x, theTests, false)
 	if err != nil {
 		t.Fatal(err)
 	}
