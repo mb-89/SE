@@ -16,13 +16,7 @@ import (
 	"se/internal/errid"
 	"se/internal/items/filter"
 	"se/internal/msg"
-)
-
-// The requests the owner answers.
-const (
-	GetName   = "cfg/get"
-	SetName   = "cfg/set"
-	ResetName = "cfg/reset"
+	"se/internal/settings/settingsfile"
 )
 
 func sorted[V any](m map[string]V) []string { return slices.Sorted(maps.Keys(m)) }
@@ -115,7 +109,7 @@ func notFound(es []errid.Entry, ss []*msg.Settings, query string, near []*msg.Se
 		return msg.Refuse(errid.SettingsKeyUnknown, "no setting has the key "+query+": the project uses no component "+name+" that has a switch", want,
 			"se/RUNME.cmd setup list names what the project uses; a tool file goes off when its entry leaves "+ProjectFile)
 	}
-	if r := NoLevel(es, query, "se cfg"); r != nil {
+	if r := settingsfile.NoLevel(es, query, "se cfg"); r != nil {
 		return r
 	}
 	var keys, names []string
@@ -205,7 +199,7 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 			ProjectFile+" at the top of the project, with the key project:", "se new makes it an SE project")
 	}
 	for _, f := range now { // an edit of a file that does not read would drop what the person wrote
-		if _, probs := parse(f.path, f.data); f.err != nil || len(probs) > 0 && (f.path == file || project && f.chat == "") {
+		if _, probs := settingsfile.Parse(f.path, f.data); f.err != nil || len(probs) > 0 && (f.path == file || project && f.chat == "") {
 			return nil, msg.Refuse(errid.SettingsFileForm, f.path+" does not read as settings", "a settings file in YAML",
 				"fix "+f.path+" first; se status W names the line")
 		}

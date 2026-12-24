@@ -2,7 +2,6 @@ package settings_test
 
 import (
 	"fmt"
-	"se/internal/sentinel"
 	"testing"
 	"time"
 
@@ -11,6 +10,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/msg"
+	"se/internal/sentinel"
 	"se/internal/settings"
 	"se/internal/testkit/hubkit"
 )

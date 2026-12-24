@@ -19,6 +19,8 @@ import (
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/resolve"
+	"se/internal/settings/component"
+	"se/internal/settings/settingsfile"
 )
 
 // FindingsName is the member of the findings family that holds the settings which are not in force.
@@ -32,6 +34,29 @@ func NoMark() *msg.Refusal {
 	return msg.Refuse(errid.SettingsNoMark, ProjectFile+" has no key project:, the mark of an SE project; SE still checks here",
 		"an SE project has the key project: in "+ProjectFile, "run se new here: it adds the key")
 }
+
+// What stands in settingsfile, for those who need more of the module than that.
+const (
+	ModuleName  = settingsfile.ModuleName
+	ProjectFile = sio.ProjectFile // the settings of the project, at the top of it (DEC-U13)
+	GetName     = settingsfile.GetName
+	SetName     = settingsfile.SetName
+	ResetName   = settingsfile.ResetName
+	chats       = settingsfile.Chats
+)
+
+type Entry = settingsfile.Entry
+
+// ParseProject gives the keys of se.yaml (settingsfile.ParseProject).
+func ParseProject(data []byte) (map[string]Entry, []*msg.Refusal) {
+	return settingsfile.ParseProject(data)
+}
+
+// ChatFile is the file of the chat layer (settingsfile.ChatFile).
+func ChatFile(chat string) string { return settingsfile.ChatFile(chat) }
+
+// Levels are the values of rule.<id>.level (settingsfile.Levels).
+func Levels() []string { return settingsfile.Levels() }
 
 // The values the parameters come from.
 const (
@@ -52,17 +77,6 @@ const Pace = time.Minute
 
 // again is how soon the owner tries a failed look again.
 const again = time.Second
-
-// chats is the folder of the chat layers: <chat>.yaml.
-const chats = ".se/sessions/"
-
-// ChatFile is the file of the chat layer, or "" when the chat names no file.
-func ChatFile(chat string) string {
-	if chat == "" || chat == "." || chat == ".." || strings.ContainsAny(chat, `/\`) {
-		return ""
-	}
-	return chats + chat + ".yaml"
-}
 
 // Service is the owner: it writes settings/effective of one workspace and answers cfg/get, cfg/set and cfg/reset there.
 type Service struct {
@@ -262,7 +276,7 @@ func (o *Service) layers(files []file) (layers, error) {
 	var own []string
 	for _, f := range files {
 		if f.chat == "" && f.err == nil {
-			specs, _ := readList(f.data, f.path) // what is wrong there is a finding of the setup
+			specs, _ := component.ReadList(f.data, f.path) // what is wrong there is a finding of the setup
 			for _, s := range specs {
 				own = append(own, s.Name)
 			}
@@ -280,7 +294,7 @@ func (o *Service) layers(files []file) (layers, error) {
 				f.path+" is readable", "check the file's rights; until then the layer below applies"))
 			continue
 		}
-		es, probs := parse(f.path, f.data)
+		es, probs := settingsfile.Parse(f.path, f.data)
 		l.probs = append(l.probs, probs...)
 		for k, e := range es {
 			if strings.HasPrefix(k, prefixes) {

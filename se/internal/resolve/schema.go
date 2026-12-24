@@ -103,7 +103,7 @@ var ErrNotAllowed = errors.New("the value is not allowed by the schema")
 func (s *Schema) Check(v any) (any, error) {
 	s.c.mu.Lock()
 	defer s.c.mu.Unlock()
-	u := s.v.Unify(s.c.ctx.Encode(plain(v)))
+	u := s.v.Unify(s.c.ctx.Encode(Plain(v)))
 	if u.Validate(cue.Concrete(true)) != nil {
 		return nil, ErrNotAllowed
 	}
@@ -127,8 +127,8 @@ func native(v any) any {
 	return v
 }
 
-// plain gives a YAML or JSON value in the form CUE takes: a date as text, a whole number as an int.
-func plain(v any) any {
+// Plain gives a YAML or JSON value in the form CUE takes: a date as text, a whole number as an int.
+func Plain(v any) any {
 	switch x := v.(type) {
 	case time.Time:
 		if x.Equal(x.Truncate(24 * time.Hour)) {
@@ -142,7 +142,7 @@ func plain(v any) any {
 	case []any:
 		out := make([]any, len(x))
 		for i, e := range x {
-			out[i] = plain(e)
+			out[i] = Plain(e)
 		}
 		return out
 	}
