@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"html"
 	"slices"
-	"strings"
 	"time"
 
 	"se/internal/pages/frame"
@@ -53,11 +52,7 @@ func after(page []byte, open, text string) []byte {
 			at = i + j + 1
 		}
 	}
-	var b strings.Builder
-	b.Write(page[:at])
-	b.WriteString(text)
-	b.Write(page[at:])
-	return []byte(b.String())
+	return slices.Concat(page[:at], []byte(text), page[at:])
 }
 
 // before inserts text before the last tag that starts with open, or at the end without one.

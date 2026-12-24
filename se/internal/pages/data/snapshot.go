@@ -44,7 +44,8 @@ type Result struct {
 func Snapshot(l *List, d Doors, ask Ask, name string, choices map[string]string) (Result, error) {
 	p, ok := l.Get(name)
 	if !ok {
-		return Result{}, l.unknown(name)
+		return Result{}, msg.Refuse(errid.PagesUnknown, "no page "+name, "a page of SE's page list",
+			"ask for one of: "+fmt.Sprint(l.Names()))
 	}
 	if p.Rule == nil {
 		return Result{}, msg.Refuse(errid.PagesSnapshotNone, "the page "+name+" has no snapshot rule",
@@ -104,13 +105,11 @@ func keep(d Doors, m Marker, b []byte) (Result, error) {
 			"embed the resource or remove it from the page")
 	}
 	path := ReviewDir + strings.ReplaceAll(strings.TrimSuffix(name, ".md"), "/", "-") + "-" + m.ID + ".html" // a document has its path as its name
-	if err := d.VCS.Exclude(ReviewDir); err != nil {
-		return Result{}, err
+	err := d.VCS.Exclude(ReviewDir)
+	if err == nil {
+		err = d.Write(path, page)
 	}
-	if err := d.Write(path, page); err != nil {
-		return Result{}, err
-	}
-	return Result{Path: path}, nil
+	return Result{Path: path}, err
 }
 
 // id is a snapshot's ID: the time it was made and the start of the hash of its content.
