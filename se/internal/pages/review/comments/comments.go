@@ -1,7 +1,6 @@
 // Package comments holds SE's side of the comments in a page file (PG3.2): one reader of a saved copy's comment
-// island, and one check of obs's comment format. The check is CUE (PG3.2 C2): CUE reads obs's own
-// comments.schema.json, and comments.cue adds SE's forms and its rules across entries. Go only loads the two, maps
-// CUE's errors to a refusal, and checks the one rule CUE cannot express: a chain of replies that loops (C4).
+// island, and one check of obs's comment format. CUE reads obs's own comments.schema.json and checks the shape of a set
+// (PG3.2 C2); SE's rules across the entries of a set stand here in Go (C3, C4).
 //
 // obs.schema.json is a byte copy of obs's src/obs/comments.schema.json, branch claude/se-ui-provisional, commit
 // 95cb7c999504dcc8d412b9de6c1b36548181e4aa. TestRealSchemaCopyIsObs compares it with the installed obs (C8).
@@ -13,11 +12,9 @@ import (
 	"cmp"
 	_ "embed"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 
 	"cuelang.org/go/cue"
@@ -31,9 +28,6 @@ import (
 
 //go:embed obs.schema.json
 var obsSchema string
-
-//go:embed comments.cue
-var rules string
 
 // Form is the form a comment set is checked as. Its text says what a refusal expected.
 type Form string
@@ -74,15 +68,14 @@ func (c *Comment) UnmarshalJSON(b []byte) error {
 	return json.Unmarshal(b, (*fields)(c))
 }
 
-// Checker holds obs's schema and SE's rules, compiled by CUE once. Build it with New and keep it: compiling takes
-// longer than a check.
+// Checker holds obs's schema, compiled by CUE once. Build it with New and keep it: compiling takes longer than a check.
 type Checker struct {
-	ctx     *cue.Context
-	forms   map[Form]cue.Value
-	setForm cue.Value
+	ctx   *cue.Context
+	forms map[Form]cue.Value
 }
 
-// New reads obs's schema with CUE's JSON Schema import and compiles SE's rules in its scope.
+// New reads obs's schema with CUE's JSON Schema import. Its own names are the overlay at the root, and #resolved, which a
+// saved copy has.
 func New() (*Checker, error) {
 	c := &Checker{ctx: cuecontext.New()}
 	expr, err := cuejson.Extract("obs.schema.json", []byte(obsSchema))
@@ -94,20 +87,14 @@ func New() (*Checker, error) {
 		return nil, fmt.Errorf("CUE cannot read obs's comment schema: %w", err)
 	}
 	schema := c.ctx.BuildFile(f)
-	r := c.ctx.CompileString(rules, cue.Filename("comments.cue"), cue.Scope(schema))
-	if err := r.Err(); err != nil {
-		return nil, fmt.Errorf("comments.cue: %w", err)
-	}
-	def := func(name string) cue.Value { return r.LookupPath(cue.ParsePath(name)) }
-	c.setForm = def("#Set")
 	c.forms = map[Form]cue.Value{
-		FormIsland:   def("#Island"),
-		FormReturned: def("#Returned"),
-		FormOverlay:  schema.Unify(def("#Authored")).Unify(def("#Own")),
+		FormIsland:   c.ctx.CompileString("#resolved", cue.Scope(schema)),
+		FormReturned: c.ctx.CompileString("#resolved & {names!: _}", cue.Scope(schema)),
+		FormOverlay:  schema,
 	}
 	for _, v := range c.forms {
 		if err := v.Err(); err != nil {
-			return nil, fmt.Errorf("comments.cue: %w", err)
+			return nil, fmt.Errorf("obs's comment schema: %w", err)
 		}
 	}
 	return c, nil
@@ -120,93 +107,102 @@ func refuse(f Form, cause string) error {
 // Check checks one comment set as the form f. A set that obs's schema or SE's rules refuse gives *io.Refused with
 // its cause, the expectation and the remedy.
 func (c *Checker) Check(f Form, b []byte) error {
-	if err := c.unify(c.forms[f], b); err != nil {
-		return refuse(f, err.Error())
-	}
-	return loops(f, [][]byte{b})
-}
-
-// CheckSets checks the sets of several authors together, each one checked alone before: an id is used once, a reply
-// answers a comment and a state names a comment of all of them, a reviewer decides a target once, and no reply
-// chain loops.
-func (c *Checker) CheckSets(sets [][]byte) error {
-	all := map[string][]json.RawMessage{"comments": {}, "decisions": {}, "states": {}}
-	for _, b := range sets {
-		var s struct{ Comments, Decisions, States []json.RawMessage }
-		if err := json.Unmarshal(b, &s); err != nil {
-			return refuse(FormOverlay, "the comments are not JSON")
-		}
-		all["comments"] = append(all["comments"], s.Comments...)
-		all["decisions"] = append(all["decisions"], s.Decisions...)
-		all["states"] = append(all["states"], s.States...)
-	}
-	b, err := json.Marshal(all)
-	if err != nil {
-		return err
-	}
-	if err := c.unify(c.setForm, b); err != nil {
-		return refuse(FormOverlay, "together with the stored comments, "+err.Error())
-	}
-	return loops(FormOverlay, sets)
-}
-
-// unify checks the JSON b against the form v and gives the first error in plain words.
-func (c *Checker) unify(v cue.Value, b []byte) error {
+	var s model
 	expr, err := cuejson.Extract("comments.json", b)
 	if err != nil {
-		return fmt.Errorf("the comments are not JSON")
+		return refuse(f, "the comments are not JSON")
 	}
-	if err = v.Unify(c.ctx.BuildExpr(expr)).Validate(cue.Concrete(true)); err != nil {
-		return errors.New(plain(cueerrors.Errors(err)))
+	if err := c.forms[f].Unify(c.ctx.BuildExpr(expr)).Validate(cue.Concrete(true)); err != nil {
+		return refuse(f, schemaCause(cueerrors.Errors(err)[0]))
+	}
+	if err := json.Unmarshal(b, &s); err != nil {
+		return refuse(f, err.Error())
+	}
+	if cause := s.breaks(f); cause != "" {
+		return refuse(f, cause)
 	}
 	return nil
 }
 
-const twice = " is used twice"
-
-// ruleText gives the text of SE's rule, named by its hidden field in comments.cue, for the key under it; "" for no rule.
-func ruleText(rule string) string {
-	switch rule {
-	case "_unique":
-		return "the id %s" + twice
-	case "_inNames":
-		return "%s is by an author not in names"
-	case "_answers":
-		return "the reply %s answers no comment of the set"
-	case "_stateOf":
-		return "the state %s names no comment of the set"
-	case "_decided":
-		return "%s decides one target twice"
+// CheckSets checks the sets of several authors together, each one checked alone before.
+func (c *Checker) CheckSets(sets [][]byte) error {
+	var all model
+	for _, b := range sets {
+		var s model
+		if err := json.Unmarshal(b, &s); err != nil {
+			return refuse(FormOverlay, "the comments are not JSON")
+		}
+		all.Comments = append(all.Comments, s.Comments...)
+		all.Decisions = append(all.Decisions, s.Decisions...)
+		all.States = append(all.States, s.States...)
 	}
-	return ""
+	if cause := all.breaks(FormIsland); cause != "" {
+		return refuse(FormOverlay, "together with the stored comments, "+cause)
+	}
+	return nil
 }
 
-// plain gives one error of CUE's list as a cause. obs's schema goes first: a rule of SE's may fail only because
-// the schema did. A rule of SE's is given by its text; else the place and CUE's message in plain words.
-func plain(errs []cueerrors.Error) string {
-	rule := ""
-	for _, e := range errs {
-		if r := ruleOf(e.Path()); r == "" {
-			return schemaCause(e)
-		} else if rule == "" || strings.HasSuffix(r, twice) && !strings.HasSuffix(rule, twice) {
-			rule = r // an id that is there twice breaks the other rules too
+// model is what SE's rules see of a comment set.
+type model struct {
+	Names                       []string
+	Comments, Decisions, States []ruled
+}
+
+type ruled struct {
+	ID, Author, Reviewer, InReplyTo string
+	Target                          any
+}
+
+// breaks says which of SE's rules across entries the set breaks, "" for none.
+func (s model) breaks(f Form) string {
+	used, answers, decided := map[string]bool{}, map[string]string{}, map[string]bool{}
+	lists := [][]ruled{s.Comments, s.Decisions, s.States}
+	for _, e := range slices.Concat(lists...) {
+		if used[e.ID] { // first, for an id that is there twice breaks the other rules too
+			return "the id " + e.ID + " is used twice"
+		}
+		used[e.ID] = true
+	}
+	for _, e := range s.Comments {
+		answers[e.ID] = e.InReplyTo
+	}
+	for k, list := range lists {
+		for i, e := range list {
+			if f != FormIsland && !slices.Contains(s.Names, cmp.Or(e.Author, e.Reviewer)) { // an island holds every author's
+				return fmt.Sprintf("%s[%d] is by an author not in names", []string{"comments", "decisions", "states"}[k], i)
+			}
 		}
 	}
-	return cmp.Or(rule, "the comments do not match")
-}
-
-// ruleOf gives the text of SE's rule that the path is under, or "".
-func ruleOf(p []string) string {
-	i := slices.IndexFunc(p, func(el string) bool { return ruleText(el) != "" })
-	if i < 0 || i+1 == len(p) {
-		return ""
+	for _, e := range s.Decisions {
+		target, _ := json.Marshal(e.Target) // it was JSON
+		key := e.Reviewer + " " + string(target)
+		if decided[key] {
+			return e.Reviewer + " decides one target twice"
+		}
+		decided[key] = true
 	}
-	key := p[i+1]
-	if bare, err := strconv.Unquote(key); err == nil {
-		key = bare
+	if f != FormOverlay { // one author's file can point to a comment of another: CheckSets looks at all of them together
+		for _, e := range s.Comments {
+			if _, ok := answers[e.InReplyTo]; e.InReplyTo != "" && !ok {
+				return "the reply " + e.ID + " answers no comment of the set"
+			}
+		}
+		for _, e := range s.States {
+			if _, ok := answers[fmt.Sprint(e.Target)]; !ok {
+				return "the state " + e.ID + " names no comment of the set"
+			}
+		}
 	}
-	key, _, _ = strings.Cut(key, " [") // the key of a decision is its reviewer and its target
-	return fmt.Sprintf(ruleText(p[i]), key)
+	for _, e := range s.Comments {
+		seen := map[string]bool{}
+		for at := e.ID; at != ""; at = answers[at] {
+			if seen[at] {
+				return "the reply " + e.ID + " reaches no root: its chain of replies loops"
+			}
+			seen[at] = true
+		}
+	}
+	return ""
 }
 
 // schemaCause says where obs's schema refused the value and why.
@@ -230,46 +226,15 @@ func schemaCause(e cueerrors.Error) string {
 
 // place writes a CUE path as comments[2].state, without the form's own name.
 func place(p []string) string {
-	var b strings.Builder
+	at := ""
 	for _, el := range p {
-		switch {
-		case strings.HasPrefix(el, "#"):
-		case el != "" && strings.Trim(el, "0123456789") == "":
-			b.WriteString("[" + el + "]")
-		default:
-			if b.Len() > 0 {
-				b.WriteString(".")
-			}
-			b.WriteString(el)
+		if el != "" && strings.Trim(el, "0123456789") == "" {
+			at += "[" + el + "]"
+		} else if !strings.HasPrefix(el, "#") {
+			at += "." + el
 		}
 	}
-	return b.String()
-}
-
-// loops refuses a reply chain that never reaches a root (C4): CUE cannot follow a chain of any length.
-func loops(f Form, sets [][]byte) error {
-	answers := map[string]string{}
-	for _, b := range sets {
-		var s struct {
-			Comments []struct{ ID, InReplyTo string } `json:"comments"`
-		}
-		if err := json.Unmarshal(b, &s); err != nil {
-			return refuse(f, "the comments are not JSON")
-		}
-		for _, c := range s.Comments {
-			answers[c.ID] = c.InReplyTo
-		}
-	}
-	for id := range answers {
-		seen := map[string]bool{id: true}
-		for at := answers[id]; at != ""; at = answers[at] {
-			if seen[at] {
-				return refuse(f, "the reply "+id+" reaches no root: its chain of replies loops")
-			}
-			seen[at] = true
-		}
-	}
-	return nil
+	return strings.TrimPrefix(at, ".")
 }
 
 // script is one script element with its attributes and its text.
