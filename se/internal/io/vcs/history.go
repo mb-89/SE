@@ -31,7 +31,7 @@ func (r *Real) said(ref string, args, more []string) (string, error) {
 	if from, to, ok := strings.Cut(ids, ".."); ok && from == to {
 		return "", nil
 	}
-	cut, err := r.Cut()
+	cut, err := r.seen()
 	if err != nil {
 		return r.git("", slices.Concat(args, []string{ids}, more)...)
 	}
@@ -70,7 +70,7 @@ func (r *Real) remembered(asked string, ask func() (string, error)) (string, err
 	})
 }
 
-// asking is the key of an answer: the command, the commits, and where the history is cut.
+// asking is the key of an answer: the command, the commits, and what changes the history that Git shows (seen).
 func asking(args []string, ids, cut string, more []string) string {
 	return strings.Join(slices.Concat(args, []string{ids, cut}, more), "\x00")
 }
