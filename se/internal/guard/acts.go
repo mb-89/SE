@@ -81,7 +81,12 @@ func (e *Element) acts(a *msg.Action, at Place) []line.Entry {
 	}
 	switch act {
 	case "record":
-		add(record, "the message of the commit has a record of SE: "+ref, "")
+		name, _, _ := strings.Cut(strings.TrimSpace(ref), ":")
+		by, ours := records()[strings.TrimSpace(name)]
+		if last, err := at.VCS.Head("HEAD"); !ours || err == nil && slices.Contains(strings.Split(last.Message, "\n"), ref) {
+			break // a text of its own, or the line that the commit has already: git commit --amend
+		}
+		add(record, "the message of the commit has a record of SE: "+ref, "leave the line out; "+by)
 	case "commit":
 		if onDev {
 			add(devRule, "a commit on "+branch+", the default branch, by hand", "commit on a work branch (se <step> commits the output of a step); then se push")
@@ -104,6 +109,17 @@ func (e *Element) acts(a *msg.Action, at Place) []line.Entry {
 		}
 	}
 	return out
+}
+
+// records gives the lines that SE writes into a commit and reads there, each with who writes it. Any other SE-word: is a text, such as
+// SE-Decision, which names the decision of a retro that a commit builds.
+func records() map[string]string {
+	const step, fits, set, person = "se <step> writes it when it ends the step", `se fits <id> --why "<reason>" writes it`, "se cfg set writes it",
+		"it is the yes of the person: SE writes it after their act"
+	const some = "the command of SE that does the act writes it"
+	return map[string]string{"SE-Step": step, "SE-Output": step, "SE-Inputs": step, "SE-Tests": step, "SE-Version": step, "SE-Review": step,
+		"SE-Fits": fits, "SE-Fits-By": fits, "SE-Fits-Issue": fits, "SE-Looks-From": some, "SE-Setting": set, "SE-Chat-Setting": set, "SE-Reason": some,
+		"SE-Blessed": person, "SE-Push-Dev": "se push writes it", "SE-Record": some, "SE-Issue": some}
 }
 
 const (

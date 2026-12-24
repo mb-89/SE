@@ -201,6 +201,8 @@ func TestTheActsOfGitMeetTheRules(t *testing.T) {
 		{"commit", "refs/heads/master", false, "", true},
 		{"merge", "refs/heads/main", false, "git.dev-branch", true},
 		{"record", "SE-Fits: R1", false, "git.record", false},
+		{"record", "SE-Decision: retro-3/decision-02", false, "", true}, // written by hand: the decision that a commit builds
+		{"record", "SE-Note: x", false, "", true},
 	} {
 		x := newTable(t, "work")
 		x.place.Flow = func() bool { return c.flow }
@@ -208,6 +210,28 @@ func TestTheActsOfGitMeetTheRules(t *testing.T) {
 		if v.Allow != c.allow || v.Guard != c.guard || !v.Allow && (v.Remedy == "" || v.Cause == "") {
 			t.Errorf("%s %s, flow %v: %+v; want allow %v by %q", c.act, c.ref, c.flow, v, c.allow, c.guard)
 		}
+	}
+}
+
+// The refusal of a record names the command that writes it, and a commit that has the line already keeps it when it is amended.
+func TestARecordByHandNamesItsCommand(t *testing.T) {
+	x := newTable(t, "work")
+	ask := func(line string) *msg.Verdict {
+		return x.verdict(t, &msg.Action{Type: "action", V: 1, Actor: "agent", Via: "hook", Tool: GitTool, Args: []string{"record", line}, Paths: []string{}})
+	}
+	for line, by := range map[string]string{"SE-Fits: R1 UC1": "se fits <id>", "SE-Step: build": "se <step>", "SE-Setting: a=b": "se cfg set", "SE-Push-Dev: x": "se push", "SE-Blessed: x": "the yes of the person"} {
+		if v := ask(line); v.Allow || !strings.Contains(v.Remedy, by) {
+			t.Errorf("%s: %+v; want %q in the remedy", line, v, by)
+		}
+	}
+	if _, err := x.place.VCS.CommitEmpty("a step", sio.Trailers{{Key: "SE-Step", Value: "build"}}); err != nil {
+		t.Fatal(err)
+	}
+	if v := ask("SE-Step: build"); !v.Allow {
+		t.Errorf("an amend of the commit of SE: %+v", v)
+	}
+	if v := ask("SE-Step: red"); v.Allow {
+		t.Errorf("another record: %+v", v)
 	}
 }
 
