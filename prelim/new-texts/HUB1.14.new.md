@@ -54,7 +54,7 @@ Outcome: after a failure, SE goes on by itself.
 | O2 | Which checks show it is done? | yes |  | Five unit tests, red on main 4205a597e and green after. Null in workspaces.json (Q17.f): TestBook. A few projects open at a time (Q17.f): TestAfterACrashTheProjectsComeAFewAtATime. The door waits for no other project (Q17.f): TestTheDoorWaitsForNoOtherProject. A sleep marks no part as stuck (Q17.f): TestAStuckResponderIsTold. A release after a failed one (F15.b): TestReleaseAfterItsOwnFailure. No test finds the paid agent by itself: tests/paid_test.go. The full suite with the real tests on 0acdf791d: 2428 passed, 0 failed, 43 not run. |
 | O3 | Do the run flags follow the criteria? | yes |  | Not trivial: the order of a start changes. It needs no person: all tests run in a session. |
 
-Bottom line: Four small repairs. The time without a sentinel is about four times shorter, and a failed release blocks no later one.
+Bottom line: Four small repairs. The time without a sentinel falls from about five seconds to one or two, on a quiet machine.
 
 ## Design
 
