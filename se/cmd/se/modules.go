@@ -7,6 +7,7 @@ import (
 	agentpart "se/internal/agent/part"
 	"se/internal/app"
 	"se/internal/checks"
+	"se/internal/install"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	clockpart "se/internal/io/clock/part"
@@ -32,7 +33,7 @@ func hostParts(door *localdoor.Socket) map[string]host.Part {
 	mem := newMemory(environ())
 	vcs.Tidy(mem, clock.Real{}.Now())
 	keeps := remembers(mem, memoryFile)
-	parts := map[string]host.Part{"agent": agentpart.Run(agentCommands(), door), "sentinel": part.Run, "help": answers(helpAnswers()), "install": func(h host.Host) (func(), error) { return updatesPart(h, door.News) },
+	parts := map[string]host.Part{"agent": agentpart.Run(agentCommands(), install.Installed, install.Date, door), "sentinel": part.Run, "help": answers(helpAnswers()), "install": func(h host.Host) (func(), error) { return updatesPart(h, door.News) },
 		"items": itemsPart, "learn": learn.Run, "log": log.Part(openCount), "pages": both(answers(pagesAnswers()), forms.Run), "process": processpart.Run, "sedoc": sedocpart.Run,
 		"settings": settingsPart, "shell": answers(app.Answerers()...), "toolfile": toolFiles(), "vc": vcPart, "work": work.Run}
 	for name, p := range parts {

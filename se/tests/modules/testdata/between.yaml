@@ -5,7 +5,6 @@
 imports:
   agent:
     - internal/cli
-    - internal/install
     - internal/learn
     - internal/lsp
     - internal/sentinel
