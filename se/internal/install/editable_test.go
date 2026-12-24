@@ -370,10 +370,9 @@ func TestTheListSaysWhatDoesNotRun(t *testing.T) {
 func TestAWrongTypeHidesNoOtherKey(t *testing.T) {
 	const wrong = "  %s: {version: [1]}\n"
 	p := editableWorld(t, echoList)
-	p.write("/h/echo/se.yaml", "components:\n"+fmt.Sprintf(wrong, "tool")+"runme:\n  run: $here/.build/echo\n")
-	p.done("install", "--editable", "/h/echo")
-	if c, _ := builtOf(p.record(), "echo"); !slices.Equal(c.Dependencies, []string{"tool"}) {
-		t.Errorf("the record: echo needs %v; want tool", c.Dependencies)
+	p.write("/h/echo/se.yaml", "components:\n"+fmt.Sprintf(wrong, "tool")) // what the record takes as its dependencies
+	if got := needs(p.x, "/h/echo"); !slices.Equal(got, []string{"tool"}) {
+		t.Errorf("echo needs %v; want tool", got)
 	}
 	p = editableWorld(t, fmt.Sprintf(wrong, "lamp"))
 	for _, args := range [][]string{{"upgrade"}, {"list"}} {
@@ -381,12 +380,14 @@ func TestAWrongTypeHidesNoOtherKey(t *testing.T) {
 			t.Errorf("%v: %+v", args, a.Warnings)
 		}
 	}
-	p = editableWorld(t, fmt.Sprintf(wrong, "echo"))
+	p = editableWorld(t, echoList)
 	p.done("install", "--editable", "/h/echo")
+	p.write("/w/se.yaml", "components:\n"+fmt.Sprintf(wrong, "echo"))
 	if a := p.done("remove", "echo"); !warned(a, "echo is missing now, and this project needs it") {
 		t.Errorf("the removal: %+v", a)
 	}
 	p = editableWorld(t, "  lamp: {dev: [1], sha256: ab, source: tools/lamp, version: \"1\"}\n")
+	p.done("upgrade")
 	if a := p.done("list"); !strings.Contains(a.Result, "lamp 1, a tool file of this project (tools/lamp)") {
 		t.Errorf("the list: %+v", a)
 	}
