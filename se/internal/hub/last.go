@@ -14,6 +14,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"sync"
 	"time"
 
@@ -136,9 +137,6 @@ func (l *lasting) rests(what string) bool {
 func (l *lasting) inVain(what string) {
 	l.resting.Lock()
 	defer l.resting.Unlock()
-	if l.vain == nil {
-		l.vain = map[string]time.Time{}
-	}
 	l.vain[what] = l.clock.Now().Add(lostRest)
 }
 
@@ -158,7 +156,7 @@ type lastSub struct {
 
 // lastingOver gives the lasting connection that dial makes.
 func lastingOver(m Machine, c sio.Clock, dial func(until time.Time) (Conn, error)) (*lasting, error) {
-	l := &lasting{m: m, clock: c, dial: dial, subs: map[int]*lastSub{}}
+	l := &lasting{m: m, clock: c, dial: dial, subs: map[int]*lastSub{}, open: map[string]Bucket{}, vain: map[string]time.Time{}}
 	return l, l.join()
 }
 
@@ -237,18 +235,16 @@ func (l *lasting) follow(epoch int) error {
 		l.clock.Sleep(poll) // it still answers what it took
 	}
 	l.conn.Close()
-	l.open = nil
+	clear(l.open)
 	if err := l.renew(); err != nil {
 		l.conn.Close()
 		l.mu.Unlock()
 		return err
 	}
 	l.epoch++
-	after := append([]func(){}, l.after...)
+	after := slices.Clone(l.after)
 	l.mu.Unlock()
-	for _, fn := range after {
-		fn()
-	}
+	stopEach(after)
 	return nil
 }
 
@@ -284,9 +280,6 @@ func (l *lasting) raw(name string, st Storage) (Bucket, error) {
 	bk, err := l.conn.Bucket(name, st)
 	if err != nil {
 		return nil, err
-	}
-	if l.open == nil {
-		l.open = map[string]Bucket{}
 	}
 	if l.open[name] = bk; st == Memory {
 		l.values = name

@@ -622,7 +622,7 @@ func (p *port) Watch(name string, fn func(sio.Value)) (func(), error) {
 		return p.watchCounts(name, n, fn)
 	}
 	fn = p.b.watched(name, n, fn)
-	stop, err := p.b.values.Watch(name, func(data []byte) {
+	return p.watch([]string{name}, func(data []byte) {
 		if !written(data) {
 			return // a reset to the default is no write (V7)
 		}
@@ -630,10 +630,20 @@ func (p *port) Watch(name string, fn func(sio.Value)) (func(), error) {
 			fn(sio.Value{Name: name, Messages: ms, Provided: true})
 		}
 	})
-	if err != nil {
-		return nil, p.lost(err)
+}
+
+// watch calls fn with each write of one of names.
+func (p *port) watch(names []string, fn func(data []byte)) (func(), error) {
+	var stops []func()
+	for _, m := range names {
+		stop, err := p.b.values.Watch(m, fn)
+		if err != nil {
+			stopEach(stops)
+			return nil, p.lost(err)
+		}
+		stops = append(stops, stop)
 	}
-	return stop, nil
+	return func() { stopEach(stops) }, nil
 }
 
 // watchCounts calls fn with the counts of the set in groups name after each write that changes the set; for a family,
@@ -644,31 +654,17 @@ func (p *port) watchCounts(name string, n msg.Name, fn func(sio.Value)) (func(),
 	if msg.IsFamily(name) {
 		sets = p.b.wiring.Members(name)
 	}
-	var stops []func()
-	stopAll := func() {
-		for _, s := range stops {
-			s()
-		}
-	}
 	var mu sync.Mutex // each member has a watch of its own: without it, fn could get older counts last
-	for _, m := range sets {
-		stop, err := p.b.values.Watch(m, func(data []byte) {
-			if h := headIn(data); h.Counts == nil || h.Open {
-				return // a reset to the default is no write (V7); an open head has its write to come
-			}
-			mu.Lock()
-			defer mu.Unlock()
-			if v, err := p.count(name, n); err == nil {
-				fn(v)
-			}
-		})
-		if err != nil {
-			stopAll()
-			return nil, p.lost(err)
+	return p.watch(sets, func(data []byte) {
+		if h := headIn(data); h.Counts == nil || h.Open {
+			return // a reset to the default is no write (V7); an open head has its write to come
 		}
-		stops = append(stops, stop)
-	}
-	return stopAll, nil
+		mu.Lock()
+		defer mu.Unlock()
+		if v, err := p.count(name, n); err == nil {
+			fn(v)
+		}
+	})
 }
 
 // callWait gives how long a call of the request n waits for its answer: its own wait of contracts.cue when that is
@@ -772,23 +768,22 @@ func (p *port) Answer(name string, fn func(ask msg.Message) ([]msg.Message, erro
 // respond reads an ask strictly, runs fn and gives the reply (#Reply): the answer, or the refusal.
 func (p *port) respond(name string, n msg.Name, fn func(msg.Message) ([]msg.Message, error), data []byte) []byte {
 	ask, _ := msg.New(n.Type)
-	if err := msg.DecodeInto(data, ask); err != nil {
-		return refusedReply(asRefusal(err, name, p.instance))
-	}
-	if err := p.b.checker.Check(data); err != nil {
-		return refusedReply(asRefusal(err, name, p.instance))
+	err := msg.DecodeInto(data, ask)
+	if err == nil {
+		err = p.b.checker.Check(data)
 	}
 	var out []msg.Message
-	var err error
-	begin := p.b.clock.Now()
-	defer func() { p.b.count(p.instance, name, p.b.clock.Now().Sub(begin), err != nil) }()
-	if broke := p.b.tend(name, n, func() { out, err = fn(ask) }); broke != nil {
-		err = broke
+	if err == nil {
+		begin := p.b.clock.Now()
+		defer func() { p.b.count(p.instance, name, p.b.clock.Now().Sub(begin), err != nil) }()
+		if broke := p.b.tend(name, n, func() { out, err = fn(ask) }); broke != nil {
+			err = broke
+		}
 	}
-	if err != nil {
-		return refusedReply(asRefusal(err, name, p.instance))
+	var body []byte
+	if err == nil {
+		body, err = p.list(name, n.Answers, out, true, true)
 	}
-	body, err := p.list(name, n.Answers, out, true, true)
 	if err != nil {
 		return refusedReply(asRefusal(err, name, p.instance))
 	}

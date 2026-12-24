@@ -107,14 +107,12 @@ func Start(h sio.Hub, d Door, side func(string) bool) func() {
 func (x *project) look() Loaded {
 	x.loading.Lock()
 	defer x.loading.Unlock()
-	if x.seen != nil {
-		same := true
-		for p, was := range x.seen {
-			same = same && x.door.Stamp(p) == was
-		}
-		if same {
-			return x.now
-		}
+	same := x.seen != nil
+	for p, was := range x.seen {
+		same = same && x.door.Stamp(p) == was
+	}
+	if same {
+		return x.now
 	}
 	stamps := map[string]string{projectFile: x.door.Stamp(projectFile), ".mcp.json": x.door.Stamp(".mcp.json")} // before the read
 	entries, _ := Entries(x.door.Files())
@@ -226,10 +224,8 @@ func (x *project) failed(t *Tool, command string, err error) error {
 		return msg.Refuse(errid.ToolfileLate, what+" did not end within "+late.Limit.String()+", so SE ended it; it may have done a part", "a command that ends in 10 minutes",
 			"look what it did, then run it again with less to do")
 	}
-	if err := noNode(t.Name, err); err != nil {
-		if r := (*msg.Refusal)(nil); errors.As(err, &r) {
-			return r
-		}
+	if r := (*msg.Refusal)(nil); errors.As(noNode(t.Name, err), &r) {
+		return r
 	}
 	return msg.Refuse(errid.ToolfileAnswer, what+" gave no answer: "+err.Error(), "one line of JSON for each request (se help tool file)",
 		"run se tool "+what+" in the shell to see what it says; if it breaks there too, tell the author of the tool")
