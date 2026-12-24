@@ -34,7 +34,7 @@ A KB is 1,000 bytes. The size of obs-html stands in `size-obs-html.md`.
 | The copy of the flow tool, `.flow/flow.html` | 1,548 | 25,181 | Stays: without it the first start needs the network. |
 | The picture of the box in `ch4/i2/box` | 1,266 | 0 | Gone: its facts stand in `box.yaml`. |
 | The contract cases, `se/tests/contracts/cases.yaml` | 372 | 11,408 | Gone: the test makes them. |
-| 19 documents that no other file names | 201 | 2,565 | Goes at the overhaul: Git keeps them. |
+| 19 documents that no other file names | 201 | 2,565 | 14 are gone, with 165 KB: Git keeps them. Five stay. |
 | Eight pages of scripts that are gone, in `ch6/i2` and `prelim` | 195 | 2,713 | Seven are gone: their sources stay. Of `ch6/i2/plan.md` the table stays that a test reads. |
 | The trace for the flow tool, `ch6/i2/trace65.json` | 138 | 677 | Stays until the flow tool changes: it reads the file. |
 | The page of the contracts, `ch6/i2/contracts.md` | 114 | 1,496 | Gone: `go run ./tests/contracts/write contracts.md` makes it. |
@@ -50,27 +50,8 @@ The code that no program called is no big thing: about 1,000 lines of the progra
 - **Test data that no test names.** The tests of the contracts read each file of its folder.
 - **The history of Git.** It stays as it is.
 
-## The 19 documents that no other file names
+## The documents that no other file names
 
-The search was for the name of the file. A text can still speak of a package by its id. Before a record of a package goes, its id goes into
-`ch7/i2/packages/archived.txt`, which a test reads.
-
-- `ch4/i2/open-questions.md`
-- `ch5/i2/5.1-pugh.md`
-- `ch5/i2/fit/cases.md`
-- `ch5/i2/fit/trace.md`
-- `ch5/i2/hub-faults.md`
-- `ch5/i2/note-head.md`
-- `ch5/i2/optimal.md`
-- `ch6/i2/consistency.md`
-- `ch8/verdict-long-sessions.md`
-- `prelim/design-input/TF2.md`
-- `ch7/i2/packages/BM1.1.md`
-- `ch7/i2/packages/BM1.2.md`
-- `ch7/i2/packages/CP1.md`
-- `ch7/i2/packages/ER1.md`
-- `ch7/i2/packages/MOD1.12.md`
-- `ch7/i2/packages/PS2.1.md`
-- `ch7/i2/packages/ST1.8.md`
-- `ch7/i2/packages/WE1.2.md`
-- `ch7/i2/packages/WQ5.2.md`
+Nineteen were found by the name of the file. A second search was for the IDs in them. Fourteen went. Five stay, and `cards/size.md` says why:
+`ch4/i2/open-questions.md`, `ch5/i2/hub-faults.md`, `ch6/i2/consistency.md`, `ch7/i2/packages/ER1.md` and `ch7/i2/packages/MOD1.12.md`.
+The ID of each record of a package that went stands in `ch7/i2/packages/archived.txt`, which a test reads.

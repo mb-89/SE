@@ -93,7 +93,6 @@ lines of story 3.2 wait for #2527 and #2528.
 | Benchmark | `requirements/IF7.md` | IF7 Benchmark suites: all of it | (gone) |
 | Benchmark | `use-cases/UC13-benchmark-a-version.md` | UC13 Benchmark a version: all of it | (gone) |
 | Named values | `requirements/F63.md` | F63 Named values: all of it | (gone) |
-| Benchmark | `ch7/i2/packages/BM1.2.md` | serves: [F55.a, F55.b, F55.c, IF7.a, IF7.b, DEC19] | serves: [DEC19] |
 | Benchmark | `requirements/IF4.md` | traces: [..., UC12, UC13, UC14, ...] | traces: [..., UC12, UC14, ...] |
 | Benchmark | `ch6/i2/integration.yaml` | IT22: "the retro report, the benchmark ask, the release confirmation" | IT22: "the retro report, the release confirmation" |
 
