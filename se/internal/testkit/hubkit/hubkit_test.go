@@ -261,7 +261,7 @@ func TestAskRaw(t *testing.T) {
 func TestScriptJSONAndHub(t *testing.T) {
 	f := run(t, func(kt T) {
 		h := New(kt, "learn")
-		h.ScriptJSON([]byte(`[{"name": "notes/artifact", "reply": {"answer": {"type": "note", "id": "n-3", "session": "w-12",
+		h.ScriptJSON([]byte(`[{"name": "notes/local", "reply": {"answer": {"type": "note", "id": "n-3", "session": "w-12",
 			"text": "the rig needs a second sensor", "v": 1}}}, {"name": "host/issues", "reply": {"answer": {"type": "item",
 			"path": "issues/12", "template": "issue", "hash": "a1", "fields": {}, "body": "", "v": 1}}}]`))
 		p, err := h.Hub().Port("learn")
@@ -272,8 +272,8 @@ func TestScriptJSONAndHub(t *testing.T) {
 			kt.Errorf("the kit opens the port of another instance")
 		}
 		note := kit.Load(kt, "note/two-open-notes.yaml")[0]
-		if a, err := p.Call("notes/artifact", note); err != nil || a[0].(*msg.Note).ID != "n-3" {
-			kt.Errorf("notes/artifact: %v %v", a, err)
+		if a, err := p.Call("notes/local", note); err != nil || a[0].(*msg.Note).ID != "n-3" {
+			kt.Errorf("notes/local: %v %v", a, err)
 		}
 		ask := kit.Load(kt, "request/se-next-in-story-3.yaml")[0].(*msg.Request)
 		ask.Kind = "host/issues"

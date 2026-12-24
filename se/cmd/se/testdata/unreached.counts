@@ -1,5 +1,4 @@
 internal/agent 7
-internal/agent/notes 24
 internal/help 1
 internal/hub 12
 internal/io/forge 31
@@ -8,7 +7,7 @@ internal/io/vcs 1
 internal/items 13
 internal/items/filter 9
 internal/items/values 1
-internal/learn/notes 26
+internal/learn/notes 18
 internal/learn/retro 1
 internal/log 1
 internal/module 6

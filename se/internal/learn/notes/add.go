@@ -2,8 +2,7 @@
 // store on this machine (Listed, notes/local), writes notes/open from what the store holds, without a text, and answers
 // "noted" at once. se retro reads the open notes (Read) and closes them (Taken).
 //
-// Not connected, on purpose: the notes artifact (Shared, LN1.2, with se/internal/agent/notes) and the collectors with
-// their reports (Collector, Reporter, LN1.3, LN1.4).
+// Not connected, on purpose: the collectors with their reports (Collector, Reporter, LN1.3, LN1.4).
 package notes
 
 import (
@@ -24,14 +23,14 @@ const (
 	AddName      = "notes/add"
 	LocalName    = "notes/local"
 	OpenName     = "notes/open"
-	SessionsName = "session/events"
+	SettingsName = "settings/effective"
 	LogName      = "log/append"
 )
 
 // ShellSession is the session of a note that the person writes in a terminal, outside any chat.
 const ShellSession = "terminal"
 
-// Store is a private note store. Keep keeps the note (id, session, text) and says where it is (LN1.2).
+// Store is a private note store. Keep keeps the note (id, session, text) and says where it is.
 type Store interface {
 	Keep(note *msg.Note) (Kept, error)
 }
@@ -40,12 +39,6 @@ type Store interface {
 type Kept struct {
 	Note  *msg.Note
 	Where string // for the log line: "<id> kept <Where>"
-	Why   string // for the answer, when the note stays local: "noted <id> (<Why>)"; "" for none
-}
-
-// Mover is a store that moves notes later, on a session event (LN1.2).
-type Mover interface {
-	Move(session string)
 }
 
 // Lister is a store that tells which notes it holds: notes/open is then its list, and nothing is remembered beside it.
@@ -151,17 +144,11 @@ type Learn struct {
 	store Store
 	mu    sync.Mutex // one add at a time, so two adds cannot lose each other's entry in notes/open
 	open  map[string]*msg.Note
-	moved func(session string) // tests: called after a session event moved the notes
 }
 
-// New gives the note capture on port, the port of the instance learn, with the shared store (LN1.2). saved is the value of
-// notes/open that the element saved at its last idle stop (DEC-U41, N5); members that are not notes are skipped.
-func New(port sio.HubPort, saved []msg.Message) *Learn {
-	return NewWith(port, NewShared(port, saved), saved)
-}
-
-// NewWith gives the note capture on port with the store store.
-func NewWith(port sio.HubPort, store Store, saved []msg.Message) *Learn {
+// New gives the note capture on port, the port of the instance learn, with the store store. saved is the value of notes/open that
+// the element saved at its last idle stop (DEC-U41, N5); members that are not notes are skipped.
+func New(port sio.HubPort, store Store, saved []msg.Message) *Learn {
 	l := &Learn{port: port, store: store, open: map[string]*msg.Note{}}
 	for _, m := range saved {
 		if n, ok := m.(*msg.Note); ok && n.ID != "" {
@@ -179,29 +166,7 @@ func (l *Learn) Serve() (stop func(), err error) {
 	if err != nil {
 		return nil, err
 	}
-	stopAdd, err := l.port.Answer(AddName, l.Add)
-	if err != nil {
-		return nil, err
-	}
-	m, ok := l.store.(Mover)
-	if !ok {
-		return stopAdd, nil
-	}
-	stopWatch, err := l.port.Watch(SessionsName, func(v sio.Value) {
-		for _, x := range v.Messages {
-			if s, ok := x.(*msg.Session); ok && s.Session != "" {
-				m.Move(s.Session)
-				if l.moved != nil {
-					l.moved(s.Session)
-				}
-			}
-		}
-	})
-	if err != nil {
-		stopAdd()
-		return nil, err
-	}
-	return func() { stopWatch(); stopAdd() }, nil
+	return l.port.Answer(AddName, l.Add)
 }
 
 // ID gives the id of the note text in session: "n-" and the first 12 hex digits of SHA-256 of the session, a
@@ -248,11 +213,7 @@ func (l *Learn) Add(ask msg.Message) ([]msg.Message, error) {
 	}
 	// The log line is a trace only: a failed append does not undo a kept note (N7).
 	_, _ = l.port.Call(LogName, &msg.Log{Session: note.Session, Kind: "note", Text: note.ID + " kept " + k.Where})
-	text = "noted " + note.ID
-	if k.Why != "" {
-		text += " (" + k.Why + ")"
-	}
-	return []msg.Message{&msg.Answer{Text: text}}, nil
+	return []msg.Message{&msg.Answer{Text: "noted " + note.ID}}, nil
 }
 
 // write writes notes/open: the open notes, sorted by id, never with their text. A store that lists its notes says

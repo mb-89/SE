@@ -3,16 +3,6 @@
 package errid
 
 const (
-	// AgentArtifactAsk: The request for the notes artifact lacks a part, or asks for something that is not there.
-	AgentArtifactAsk known = "agt-009"
-	// AgentArtifactChanged: The note changed in the notes artifact since SE read it.
-	AgentArtifactChanged known = "agt-012"
-	// AgentArtifactNone: The session has no artifact tools, so it cannot keep notes in an artifact.
-	AgentArtifactNone known = "agt-008"
-	// AgentArtifactUnread: SE deletes a note only after it read it in the notes artifact.
-	AgentArtifactUnread known = "agt-011"
-	// AgentArtifactUnseen: The session did not yet write or read the note in the notes artifact.
-	AgentArtifactUnseen known = "agt-010"
 	// AgentCommandGroup: The word names a group of commands, not one command.
 	AgentCommandGroup known = "agt-002"
 	// AgentCommandPlace: The command cannot be typed in a session.
@@ -1073,11 +1063,6 @@ func Errors() []Entry {
 		{ID: AgentHookInvalid, Name: "agent.hook.invalid", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: AgentStatusNewer, Name: "agent.status.newer", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: AgentTranscriptHarness, Name: "agent.transcript.harness", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
-		{ID: AgentArtifactNone, Name: "agent.artifact.none", Level: "error", Fixed: "what the command needs is not there"},
-		{ID: AgentArtifactAsk, Name: "agent.artifact.ask", Level: "error", Fixed: "the request lacks what SE needs to do it"},
-		{ID: AgentArtifactUnseen, Name: "agent.artifact.unseen", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
-		{ID: AgentArtifactUnread, Name: "agent.artifact.unread", Level: "error", Fixed: "SE cannot read what it needs"},
-		{ID: AgentArtifactChanged, Name: "agent.artifact.changed", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: McpArgsInvalid, Name: "mcp.args.invalid", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: McpFailed, Name: "mcp.failed", Level: "error", Fixed: "the part that answers cannot go on"},
 		{ID: BenchmarkBadAsk, Name: "benchmark.bad-ask", Level: "error", Fixed: "the request lacks what SE needs to do it"},

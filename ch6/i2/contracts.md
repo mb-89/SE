@@ -2,9 +2,9 @@
 
 Generated from the contracts that SE runs: `se/internal/msg/contracts.cue`, and the `examples.cue` and `module.yaml` of each module. Do not edit it: run `go run ./tests/contracts/write` in `se/`. A value has one writer and any number of readers; a request has any number of callers and one responder. Every message crosses the hub; no element names another. Each contract test runs in the element's own suite with the kit of MSG1, against the CUE contract of its name. No test needs judgement: each line below comes from a fixed rule per port direction (contract-language-research.md section 5).
 
-Check: 0 errors, 8 known errors, 14 warnings. 27 values, 49 requests, 15 types, 18 instances, 15 outside things.
+Check: 0 errors, 8 known errors, 14 warnings. 26 values, 48 requests, 15 types, 18 instances, 15 outside things.
 
-Counts: 123 examples, 25 error cases, 777 generated tests (180 responder, 287 caller, 60 writer, 250 reader), and 144 checks that are always on.
+Counts: 120 examples, 24 error cases, 765 generated tests (176 responder, 284 caller, 58 writer, 247 reader), and 142 checks that are always on.
 
 ## Check
 
@@ -51,7 +51,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 - Errors and warnings: the agent writes each refusal in the Q5 form; where a story gives the refusal text, it is the cause.
 - settings: `was` gives the value before a change (story 3.1, "was error").
 - action: `proof` carries the proof of a person; guard/check refuses a reserved act without it.
-- note: `op` (keep, return, delete, list, refresh) on an ask to a note store. list has the id and the session "*", refresh has none. notes/open and notes/mirror never carry `text`.
+- note: `op` (keep, return, delete, list) on an ask to a note store. list has the id and the session "*". notes/open never carries `text`.
 - finding: `id` and `step`; each findings value is a set keyed by `id`.
 - package: `since` (the age in its state), `stream`, `reviewer`, `sync_points`, `green_points`; no estimate (DEC-U26).
 - step: `changes` (the change requests placed in it) and `fixes`. A step is not started, in work, green, out of date or unknown. A gate is not ready, open, passed or failed.
@@ -112,12 +112,10 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `log/read` | request | request → log | log | benchmark, learn | 1 | 0 |
 | `next/get` | request | request → answer | work | agent, shell | 3 | 0 |
 | `notes/add` | request | request → answer | learn | agent, pages, shell | 2 | 0 |
-| `notes/artifact` | request | note → note | agent | learn | 2 | 1 |
 | `notes/collect` | request | request → answer | learn | process, work | 1 | 0 |
 | `notes/done` | request | request → answer | learn | agent, shell | 1 | 0 |
 | `notes/list` | request | request → note | learn | pages, shell | 1 | 0 |
 | `notes/local` | request | note → note | log | learn | 2 | 0 |
-| `notes/mirror` | value | note | agent | learn | 1 | 0 |
 | `notes/open` | value | note | learn | agent, pages, process, work | 1 | 0 |
 | `pages/form` | request | request → answer | pages | agent, shell | 1 | 1 |
 | `pages/import` | request | request → answer | pages | agent, shell | 1 | 1 |
@@ -151,7 +149,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 
 ## Contract tests per instance
 
-### agent (Agent binding): 114 tests
+### agent (Agent binding): 108 tests
 
 - `benchmark/advice`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -250,18 +248,9 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "a note on the climate chamber": the fake responder gives it; the caller does not fail
   - Takes the answer of example "a note on the examples": the fake responder gives it; the caller does not fail
-- `notes/artifact`
-  - Answers example "Learn asks for a refresh of the mirror": the answer meets guarantee and the example; the calls are the scripted ones, in order
-  - Answers example "Learn stores a note": the answer meets guarantee and the example; the calls are the scripted ones, in order
-  - Refuses error case "the harness has no artifact tools": a refusal with Q5 that meets the case. Nothing is written
-  - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `notes/done`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "a comment is worked in": the fake responder gives it; the caller does not fail
-- `notes/mirror`
-  - Writes example "two notes in the artifact": the value holds a message that meets then and the invariant
-  - Writes the default: with only the inputs of the default, the value equals the default
-  - Writes within the invariant: the kit checks every message the instance writes
 - `notes/open`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "two open notes" (MSG1 `Expects`)
@@ -731,7 +720,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Takes the answer of example "the newest commit": the fake responder gives it; the caller does not fail
   - Passes on the refusal of error case "a ref with no commit": its cause, expectation and remedy reach the output unchanged (Q5)
 
-### learn (Learn): 39 tests
+### learn (Learn): 33 tests
 
 - `host/issues`
   - Sends within assume: the kit checks every ask the instance sends against assume
@@ -754,11 +743,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Answers example "a note on the climate chamber": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes notes/open
   - Answers example "a note on the examples": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes notes/open
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
-- `notes/artifact`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Takes the answer of example "Learn asks for a refresh of the mirror": the fake responder gives it; the caller does not fail
-  - Takes the answer of example "Learn stores a note": the fake responder gives it; the caller does not fail
-  - Passes on the refusal of error case "the harness has no artifact tools": its cause, expectation and remedy reach the output unchanged (Q5)
 - `notes/collect`
   - Answers example "a worker finishes WP-12": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
@@ -771,11 +755,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 - `notes/local`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "a list of the kept notes": the fake responder gives it; the caller does not fail
-  - Takes the answer of example "a session without artifact tools": the fake responder gives it; the caller does not fail
-- `notes/mirror`
-  - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
-  - Reads example "two notes in the artifact" (MSG1 `Expects`)
-  - Refuses a newer major version: the example message with v: 2; a refusal with Q5
+  - Takes the answer of example "a note is kept": the fake responder gives it; the caller does not fail
 - `notes/open`
   - Writes example "two open notes": the value holds a message that meets then and the invariant
   - Writes the default: with only the inputs of the default, the value equals the default
@@ -808,7 +788,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `notes/local`
   - Answers example "a list of the kept notes": the answer meets guarantee and the example; the calls are the scripted ones, in order
-  - Answers example "a session without artifact tools": the answer meets guarantee and the example; the calls are the scripted ones, in order
+  - Answers example "a note is kept": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 
 ### pages (Pages): 108 tests
@@ -1432,7 +1412,7 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Agent binding | Documents | doc/create, doc/get, doc/patch, doc/render |
 | Agent binding | Help | help/ask |
 | Agent binding | Hub | hub/services |
-| Agent binding | Learn | notes/add, notes/artifact (answer), notes/done, notes/mirror, person/ask (answer), retro/decide, retro/run, session/events |
+| Agent binding | Learn | notes/add, notes/done, person/ask (answer), retro/decide, retro/run, session/events |
 | Agent binding | Log | log/append |
 | Agent binding | Pages | pages/form, pages/import, pages/open, pages/snapshot |
 | Agent binding | Process steps | guard/check, project/new |
@@ -1504,7 +1484,7 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Items | Tool files | files/changed |
 | Items | Version control | items/ids (answer), vc/read |
 | Items | Work queue | findings/items, items/changed, items/query (answer) |
-| Learn | Agent binding | notes/add (answer), notes/artifact, notes/done (answer), notes/open, person/ask, retro/decide (answer), retro/run (answer) |
+| Learn | Agent binding | notes/add (answer), notes/done (answer), notes/open, person/ask, retro/decide (answer), retro/run (answer) |
 | Learn | Command line | notes/add (answer), notes/done (answer), notes/list (answer), retro/run (answer) |
 | Learn | Items | items/put |
 | Learn | Log | log/append, log/read, notes/local |

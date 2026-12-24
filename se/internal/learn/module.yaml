@@ -294,7 +294,6 @@ title: "Learn"
 io: []
 ports:
   notes: {port: out note, name: notes/open}
-  mirror: {port: in note, name: notes/mirror}
   settings: {port: in settings, name: settings/effective}
   sessions: {port: in session, name: session/events}
   add: {port: answer request answer, name: notes/add}
@@ -303,7 +302,6 @@ ports:
   collect: {port: answer request answer, name: notes/collect}
   retro: {port: answer request answer, name: retro/run}
   decide: {port: answer request answer, name: retro/decide}
-  store-best: {port: call note note, name: notes/artifact}
   store-local: {port: call note note, name: notes/local}
   read-log: {port: call request log, name: log/read}
   issues: {port: call request item, name: host/issues}
