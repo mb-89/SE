@@ -136,6 +136,9 @@ func TestWhereAPushGoes(t *testing.T) {
 		} else if was = mustLog(t, w.g, on); on == "main" {
 			main = was
 		}
+		if strings.HasPrefix(says, "pushed ") && !strings.HasPrefix(says, "pushed "+was[:6]) {
+			t.Errorf("%s: the answer names another commit than %s: %+v", name, was, a)
+		}
 		if (a.Kind == cli.Done) != c.goes || !strings.HasPrefix(says, c.says) || !strings.Contains(then, c.then) {
 			t.Errorf("%s: %+v", name, a)
 		}

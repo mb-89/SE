@@ -3,6 +3,7 @@ package land
 import (
 	"errors"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -187,6 +188,7 @@ func TestAPushThatSePushCannotDo(t *testing.T) {
 //
 // serves: F15.e, F64.a
 func TestTheQuestionAndTheBlessWithAFault(t *testing.T) {
+	asks := regexp.MustCompile(`waits for the bless[\s\S]*git push origin [0-9a-f]{40}:refs/heads/work/release-0\.1\.0,`)
 	for _, blessed := range []bool{false, true} {
 		faults.Command(t, func() (sio.IO, func(cli.Answer) error) {
 			var s *shop
@@ -210,11 +212,25 @@ func TestTheQuestionAndTheBlessWithAFault(t *testing.T) {
 				case len(tags) == 0 && a.Kind == cli.Done && blessed: // it asks again, or in a terminal: no release with no yes is no fault
 				case blessed && (len(tags) != 1 || s.bare.Tags["v0.1.0"] == "" && !strings.Contains(a.Note.Remedy, "git push origin v0.1.0") && len(a.Warnings) == 0):
 					return errors.New("the release did not go out")
-				case !blessed && (len(tags) > 0 || strings.Contains(a.Result, "waits for the bless") != strings.Contains(string(text), "Bottom line: bless this") || !strings.Contains(a.Result, "waits for the bless") && !strings.Contains(a.Result, "runs se release in a terminal")):
+				case !blessed && (len(tags) > 0 || asks.MatchString(a.Result) != strings.Contains(string(text), "Bottom line: bless this") || !asks.MatchString(a.Result) && !strings.Contains(a.Result, "runs se release in a terminal")):
 					return errors.New("no question, or a tag")
 				}
 				return nil
 			}
 		}, func(x sio.IO) cli.Answer { a, _ := byAgent(x); return a }, inLand)
 	}
+}
+
+// Nor does a call that fails make the bless of one content the yes to another: a release that cannot be compared does not go out.
+//
+// serves: F15.e, F64.a
+func TestNoFaultStretchesABless(t *testing.T) {
+	faults.Each(t, func(d *faults.Doors) {
+		s, h, tags := askedFor(t)
+		h.answers("bless", nil)
+		s.commit(t, "notes/a.txt", "a", "fix: a")
+		if a, _ := byAgent(d.Wrap(s.x)); tags() != 0 || len(s.bare.Tags) > 0 {
+			t.Errorf("%s fails, and the release goes out: %+v", d.Last, a)
+		}
+	}, inLand)
 }
