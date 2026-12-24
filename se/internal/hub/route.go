@@ -140,6 +140,9 @@ func (c Contracts) ForProject(seYAML []byte) (Contracts, error) {
 	return c, nil
 }
 
+// Plan gives the wiring of c.
+func (c Contracts) Plan() *msg.Wiring { return c.Wiring }
+
 // Subject gives the hub subject of a standard name in workspace (MSG1 D5): se.<workspace>.<name>, with / as a dot.
 func Subject(workspace, name string) (string, error) {
 	if !workspaceForm.MatchString(workspace) {
