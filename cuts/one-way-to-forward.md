@@ -7,4 +7,6 @@
 - **The one rule:** what a process holds ends with the process.
 - **Lost:** nothing. One text can differ: an ask that breaks at the moment its program ends says now that the module stopped. Before, it could show
   the error of the connection.
+  Another text can differ: an ask waits up to 0.2 s for a module that starts. When the module fails for the third time in that wait, the answer
+  is now "is broken". Before, it was "is starting, ask again".
 - **Back:** take the commit back.

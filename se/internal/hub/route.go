@@ -186,7 +186,7 @@ type Bus struct {
 	seed     string     // the seed of a bucket that only this build opened
 	changing sync.Mutex // held while a set in groups changes: its head and its groups change together
 
-	mu        sync.Mutex
+	mu        sync.Mutex // guards what follows, and token
 	answering map[string]func([]byte) []byte // the requests this bus answers; nil: its responder is not on the hub yet
 	served    asked                          // the requests that this bus answered; it keeps those of a stopped responder
 	leaving   bool                           // the daemon leaves its place: no new ask from outside (leave)
@@ -203,8 +203,11 @@ func Open(m Machine, clock sio.Clock, workspace string, c Contracts, o Options) 
 
 // open is Open that names the top folder of the workspace to the hub ("" when it is not known).
 func open(m Machine, clock sio.Clock, workspace, top string, c Contracts, o Options) (*Bus, error) {
-	return follow(m, clock, workspace, c, o, func(b *Bus, until time.Time) (conn Conn, err error) {
-		conn, b.token, err = startAt(m, clock, workspace, "", top, until)
+	return follow(m, clock, workspace, c, o, func(b *Bus, until time.Time) (Conn, error) {
+		conn, token, err := startAt(m, clock, workspace, "", top, until)
+		b.mu.Lock() // a reconnect can give another token while ChildEnv reads it
+		defer b.mu.Unlock()
+		b.token = token
 		return conn, err
 	})
 }
@@ -964,6 +967,8 @@ func (b *Bus) ChildEnv() map[string]string {
 	if b.off {
 		return map[string]string{OffEnv: "1", WorkspaceEnv: b.workspace}
 	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
 	return map[string]string{TokenEnv: b.token, WorkspaceEnv: b.workspace}
 }
 
@@ -999,10 +1004,10 @@ func OpenSE(m Machine, clock sio.Clock, env map[string]string, top string, c Con
 	if Off(env) {
 		b, err = OpenStatic(cmp.Or(o.Static, NewStatic(clock)), clock, ws, c, o)
 	} else {
-		b, err = follow(m, clock, ws, c, o, func(b *Bus, until time.Time) (Conn, error) {
+		b, err = follow(m, clock, ws, c, o, func(_ *Bus, until time.Time) (Conn, error) { return Join(m, clock, env, until) })
+		if err == nil {
 			b.token = env[TokenEnv]
-			return Join(m, clock, env, until)
-		})
+		}
 	}
 	return b, err
 }

@@ -8,5 +8,5 @@
   - The programs in memory take their locks from the machine in memory. They had a second set.
 - **Harm that it prevents:** two copies that differ after the next change.
 - **The one rule:** one connection, one way to subscribe, open and lock.
-- **Lost:** nothing.
+- **Lost:** nothing. The token of a bus is read and written under a lock, for a reconnect can change it while a program starts.
 - **Back:** take the commit back.
