@@ -1267,7 +1267,7 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   function can be overwritten by whatever is snapshotted… saying generally, that we always store everything, that's
   not true… the only thing that they all share is the mechanisms, but the details… need to be specific to whatever
   we are doing."
-- **Now:** SE serves no page (DEC-U90 replaces "served first"). The one snapshot mechanism stays.
+- **Now:** SE serves no page but a form (DEC-U90 replaces "served first", DEC-U91). The one snapshot mechanism stays.
 - **Applies to:** PG1.2 (reworked), PG1.4 (the standalone mode is served. Its snapshot is per template), PG3.1 (the
   review copy is a document snapshot), PG1.3 (save in place writes into a snapshot).
 
@@ -1743,4 +1743,24 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   - The one HTTP server of SE is the local port for the hooks (DEC-U86). It shows no page.
 - **Why:** The person: "if everything becomes issues, then we don't need a web server anymore ... You can remove the
   web server."
+- **Now:** SE serves a form to the person at the same computer (DEC-U91). Every other page stays as this record says.
 - **Applies to:** Pages, PG1.2, PG1.3, PG1.6, PG2.2, DEP6.
+
+### DEC-U91 SE serves a form to the person at the same computer
+
+- **Change:** SE serves one kind of page: a form that a person fills in. This replaces "SE serves no page" in DEC-U90 for forms, and
+  nothing else of it.
+  - The way is the local port for the hooks (DEC-U86). There is no second port, no second server and no process for each page.
+  - `se form <document>` gives a link. The address works on this computer only and has a key of its own. It ends when the form is
+    complete, or after two hours.
+  - Save sends the filled page to SE. SE reads it as it reads a form that came back as a file, so there is one check (IF5.b).
+  - `se form wait` ends when the person presses Save. The name that it takes opens no page, for each user of a machine sees
+    the words of a command. The agent runs it in the background and goes on by itself.
+  - Where the browser does not reach SE, as in a cloud session, `se form` makes the file. Its answer says why.
+  - A form does not become an issue. Save is no proof of a person (DEC-U22): an agent can open the address too.
+- **Why:** The person, asked whether a form as a file in the chat is good enough: "Damn forgot about that. Forms are no issues. Bring the
+  server back in, model it properly, make sure we don't overlook again why we have it. SIPOC should have prevented that and we should
+  have had a use case for it."
+- **Rejected:** the server of before (one `obs-html serve` for each page, with a port and a list of servers of its own). A form is drawn by
+  SE and not by obs, and one door to the network is enough.
+- **Applies to:** IF4.h, UC21, Pages, Agent binding, DEC-U54, DEC-U86, DEC-U90, PG1.6, PG2.2, PG2.3.

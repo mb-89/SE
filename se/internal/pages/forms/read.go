@@ -41,6 +41,8 @@ type Result struct {
 	Item     string            // the file that got the answers; "" when nothing was written
 	Saved    int               // how many answers were taken
 	Problems []widgets.Problem // each bad answer with its place, in the order of the form
+
+	base map[string]any // what the page stands on from now on: its answers, and for each that was not taken the value from before
 }
 
 // Text gives the result in one line for the person.
@@ -122,7 +124,7 @@ func (m *Module) read(page []byte, to string) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	homed := home != ""
+	sent, homed := answers, home != ""
 	home, now, err := m.target(k, d, home, to, answers)
 	if err != nil {
 		return Result{}, err
@@ -170,7 +172,15 @@ func (m *Module) read(page []byte, to string) (Result, error) {
 	if stops {
 		return res, nil
 	}
-	res.Item, res.Saved = home, changed(now.Instance, keep)
+	res.Item, res.Saved, res.base = home, changed(now.Instance, keep), sent
+	for _, p := range others {
+		res.base, _ = back(res.base, was, docpath.Tokens(p.Pointer)).(map[string]any)
+	}
+	for _, p := range found {
+		if p.wrong {
+			res.base, _ = back(res.base, was, docpath.Tokens(p.Pointer)).(map[string]any)
+		}
+	}
 	if res.Saved > 0 || now.isNew {
 		if err := k.write(m, home, now, keep, open); err != nil {
 			return Result{}, err

@@ -3,4 +3,4 @@ template: manifest/1
 element: localdoor
 short: ldr # the prefix of all that the module registers
 door:
-  leads: [harness, local-door, editor]
+  leads: [harness, local-door, editor, browser]
