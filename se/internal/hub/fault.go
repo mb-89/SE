@@ -9,11 +9,12 @@ import (
 	"se/internal/msg"
 )
 
-// Fault is a part that broke while it held an ask or a value: it panicked, or it is stuck.
+// Fault is a part that broke while it held an ask or a value: it panicked, or it is stuck. A slow one is no fault, and is told too.
 type Fault struct {
 	Name  string          // the standard name it served
 	Stuck bool            // it has not come back within the limit of the name; false: it panicked and the part goes on
-	Back  <-chan struct{} // of a stuck part: closed when it comes back after all
+	Slow  bool            // it has not come back either, and it works
+	Back  <-chan struct{} // of a stuck or a slow part: closed when it comes back after all
 	Cause string
 	From  time.Time // when it got the ask or the value
 }
@@ -22,12 +23,18 @@ type Fault struct {
 // says nothing: a big repository or a slow disk is no fault.
 const stuckWait = 30 * time.Second
 
+// slowMost is how long a part may work on one ask before it counts as stuck all the same. It is longer than what SE itself gives any
+// program (vcs.Real.limitOf, a tool, a test run before a push), so only work that never ends gets there.
+const slowMost = time.Hour
+
 // stuckAfter gives how long the responder of n may take for one ask before it counts as stuck: the wait that the
 // contract declares for its callers, and then its own time. So nothing is stuck while a caller may still wait for it.
 func stuckAfter(n msg.Name) time.Duration { return n.Wait + cmp.Or(n.Stuck, stuckWait) }
 
 // tend runs fn, which serves name, and gives a panic of it as an error. The bus's Fault hears of the panic, and of
 // an fn that has not come back within its limit. Go cannot end a goroutine, so Fault decides what ends with it.
+// A part that works is not stuck: who ends it only makes it begin again. It gets its time once more, as often as it takes. A name
+// whose contract says when it is stuck has no more time than that: the sentinel, for a tool call waits for it.
 func (b *Bus) tend(name string, n msg.Name, fn func()) error {
 	if b.o.Fault != nil {
 		limit, from := stuckAfter(n), b.clock.Now()
@@ -35,14 +42,27 @@ func (b *Bus) tend(name string, n msg.Name, fn func()) error {
 		defer close(done)
 		late := b.clock.After(limit)
 		go func() {
-			select {
-			case <-done:
-			case <-late:
+			for told := false; ; {
+				select {
+				case <-done:
+					return
+				case <-late:
+				}
 				select {
 				case <-done: // it came back at the same moment, as after a pause of the machine
+					return
 				default:
-					b.o.Fault(Fault{Name: name, Stuck: true, Back: done, From: from, Cause: "it did not come back within " + limit.String()})
 				}
+				took := b.clock.Now().Sub(from).Round(time.Second)
+				if n.Stuck > 0 || took >= slowMost || b.o.Works == nil || !b.o.Works(name, stuckWait) {
+					b.o.Fault(Fault{Name: name, Stuck: true, Back: done, From: from, Cause: "it did not come back within " + took.String()})
+					return
+				}
+				if !told {
+					told = true
+					b.o.Fault(Fault{Name: name, Slow: true, Back: done, From: from, Cause: "it still works after " + took.String()})
+				}
+				late = b.clock.After(stuckWait)
 			}
 		}()
 	}

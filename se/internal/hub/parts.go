@@ -8,6 +8,7 @@ import (
 
 	"github.com/nats-io/nats-server/v2/server"
 
+	"se/internal/atwork"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -52,6 +53,7 @@ type partHost struct {
 	sessions sessions
 	hosted   func(ws, name string) string                       // gives the program of parts that answers name in ws, "" for this daemon
 	endHost  func(program string, held time.Time, first func()) // ends the program that runs since held or longer, after first; it then starts again
+	asked    func(program string, w module.Works) bool          // asks the program whether it works
 	telling  sync.Mutex                                         // held while tell runs: the last word is what is open now
 	tell     func(Left)                                         // tells the module host what is open, for the hub after a crash; nil: nobody
 	again    chan stuck                                         // the parts of this daemon that are stuck: it starts again
@@ -80,6 +82,13 @@ func (s stuck) recovered() bool {
 func (p *partHost) fault(ws string) func(Fault) {
 	return func(f Fault) {
 		id, part := f.Name+"@"+ws, "the part that serves "+f.Name+" in "+ws
+		if f.Slow {
+			told := faultFinding(string(errid.HubPartSlow), id, "warning", part+" takes long: "+f.Cause)
+			told.Remedy = "wait: SE goes on with it; if it stays, look whether the disk is slow, or a virus scanner reads the project"
+			p.finding(told)
+			go func() { <-f.Back; p.clear(told.ID) }()
+			return
+		}
 		if !f.Stuck {
 			p.finding(faultFinding(string(errid.HubPartPanic), id, "warning", part+" broke: "+f.Cause))
 			return
@@ -102,6 +111,19 @@ func (p *partHost) fault(ws string) func(Fault) {
 			told.Severity, told.Cause = "warning", told.Cause+"; it came back later"
 			p.finding(told)
 		}()
+	}
+}
+
+// works gives the question whether what answers a name in the workspace ws of the folder top works there: this daemon, or the program
+// that runs the part. One that does not answer does not work.
+func (p *partHost) works(ws, top string) func(name string, within time.Duration) bool {
+	return func(name string, within time.Duration) bool {
+		if p.hosted != nil {
+			if program := p.hosted(ws, name); program != "" {
+				return p.asked != nil && p.asked(program, module.Works{Top: top, Within: within})
+			}
+		}
+		return atwork.In(top, within)
 	}
 }
 
@@ -250,7 +272,7 @@ func (p *partHost) begin(ws, top string, ready chan struct{}) {
 	defer close(ready)
 	open := p.open
 	if open == nil {
-		open = p.dial
+		open = func(ws string) (*Bus, error) { return p.dial(ws, top) }
 	}
 	b, err := open(ws)
 	p.mu.Lock()
@@ -283,13 +305,13 @@ func (p *partHost) late(top string, ready <-chan struct{}, limit <-chan time.Tim
 	p.clear(f.ID)
 }
 
-// dial opens the daemon's own bus into the account of the workspace ws, on the in-process server.
-func (p *partHost) dial(ws string) (*Bus, error) {
+// dial opens the daemon's own bus into the account of the workspace ws of the folder top, on the in-process server.
+func (p *partHost) dial(ws, top string) (*Bus, error) {
 	conn, err := into(p.s, p.a, accountOf(ws))
 	if err != nil {
 		return nil, err
 	}
-	b, err := NewBus(conn, clock.Real{}, ws, p.c, Options{Wait: PartWait, Fault: p.fault(ws)})
+	b, err := NewBus(conn, clock.Real{}, ws, p.c, Options{Wait: PartWait, Fault: p.fault(ws), Works: p.works(ws, top)})
 	if err != nil {
 		conn.Close()
 		return nil, err

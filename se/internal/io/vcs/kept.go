@@ -18,6 +18,7 @@ import (
 	"sync"
 	"time"
 
+	"se/internal/atwork"
 	sio "se/internal/io"
 	"se/internal/io/files"
 )
@@ -162,8 +163,10 @@ func (k *kept) ask(r *Real, verb, obj string) (id, typ string, body []byte, err 
 				return
 			}
 		}
+		ended := atwork.Program(r.Dir)
 		late := within(r.limitOf("cat-file"), k.cmd)
 		id, typ, body, err = k.once(verb, obj)
+		ended()
 		if late() {
 			_ = k.stop()
 			return "", "", nil, fmt.Errorf("git cat-file: %w", ErrLate)

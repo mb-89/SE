@@ -163,6 +163,9 @@ type Options struct {
 	// Fault hears of each responder and watcher of this bus that panics or is stuck. nil: nobody watches them; a
 	// panic of a responder is still a refusal of its ask.
 	Fault func(Fault)
+	// Works says whether what answers the name worked in the project within the time: a part that does is slow, and not stuck. nil:
+	// each late one is stuck.
+	Works func(name string, within time.Duration) bool
 	// Until is when a caller that must answer soon, a hook, waits no longer for a hub that starts. Zero: it waits as
 	// long as a start may take.
 	Until time.Time

@@ -162,7 +162,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 				ph.stands() // a new process knows nothing yet
 			}
 		}})
-	ph.hosted, ph.endHost = fwd.serves, sup.End
+	ph.hosted, ph.endHost, ph.asked = fwd.serves, sup.End, fwd.works
 	defer sup.Stop() // before the server ends: every module stops with the hub (S14)
 	if d.inside != nil && d.inside.supervises != nil {
 		d.inside.supervises(sup)

@@ -2,11 +2,15 @@ package hub
 
 import (
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"se/internal/atwork"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/module"
 	"se/internal/module/host"
 	"se/internal/msg"
 )
@@ -168,6 +172,127 @@ func TestAStuckResponderIsTold(t *testing.T) {
 	c.Advance(2 * time.Second)
 	if f := fault(t, told); f.Name != "ids/take" || !f.Stuck {
 		t.Errorf("told %+v; want ids/take stuck", f)
+	}
+}
+
+// Slow is not dead. A part that works gets its time again and again: it is told once that it takes long, and it is not stuck. Once
+// it does nothing any more it is stuck, and so is one that works for ever. The sentinel has the time of its contract and no more, for a tool call
+// waits for it. Before, each part that took 30 s longer than its callers wait was ended, and began again from nothing.
+//
+// serves: Q17.g
+func TestAPartThatWorksIsNotStuck(t *testing.T) {
+	works := func(t *testing.T, name string, m msg.Message, instance, asks string) (waitClock, chan Fault, *atomic.Bool) {
+		c := waitClock{Fake: clock.NewFake(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)), made: make(chan time.Duration, 8)}
+		told, at := make(chan Fault, 4), new(atomic.Bool)
+		at.Store(true)
+		b, err := OpenStatic(NewStatic(clock.Real{}), c, "test", embedded(t), Options{Wait: 50 * time.Millisecond, Fault: func(f Fault) { told <- f },
+			Works: func(of string, within time.Duration) bool { return of == name && within == stuckWait && at.Load() }})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(b.Close)
+		never := make(chan struct{})
+		t.Cleanup(func() { close(never) })
+		if _, err := portOf(t, b, instance).Answer(name, func(msg.Message) ([]msg.Message, error) { <-never; return nil, nil }); err != nil {
+			t.Fatal(err)
+		}
+		_, _ = portOf(t, b, asks).Call(name, m)
+		return c, told, at
+	}
+	next := func(t *testing.T, c waitClock, limit time.Duration) {
+		t.Helper()
+		for {
+			select {
+			case d := <-c.made:
+				if d == limit { // else it is a wait of the bus
+					c.Advance(d)
+					return
+				}
+			case <-time.After(5 * time.Second): // a hang guard only
+				t.Fatal("nothing watches the responder")
+			}
+		}
+	}
+	t.Run("it works, and then not", func(t *testing.T) {
+		c, told, at := works(t, "ids/take", takeID(), "vc", "agent")
+		next(t, c, stuckWait)
+		if f := fault(t, told); !f.Slow || f.Stuck || !strings.Contains(f.Cause, "still works after 30s") {
+			t.Errorf("told %+v; want that it takes long", f)
+		}
+		for range 20 {
+			next(t, c, stuckWait)
+		}
+		at.Store(false)
+		next(t, c, stuckWait)
+		if f := fault(t, told); !f.Stuck || f.Cause != "it did not come back within 11m0s" {
+			t.Errorf("told %+v; want it stuck after its last work", f)
+		}
+	})
+	t.Run("it works for ever", func(t *testing.T) {
+		c, told, _ := works(t, "ids/take", takeID(), "vc", "agent")
+		for range slowMost / stuckWait {
+			next(t, c, stuckWait)
+		}
+		if a, b := fault(t, told), fault(t, told); !a.Slow || !b.Stuck || !strings.Contains(b.Cause, slowMost.String()) {
+			t.Errorf("told %+v and %+v; want it slow, and stuck after %s", a, b, slowMost)
+		}
+	})
+	t.Run("the sentinel", func(t *testing.T) {
+		a := &msg.Action{Actor: "agent", Via: "tool", Tool: "Bash", Args: []string{}, Paths: []string{}, Session: "s-41"}
+		c, told, _ := works(t, "sentinel/check", a, "sentinel", "agent")
+		next(t, c, 3*time.Second)
+		if f := fault(t, told); !f.Stuck || !strings.Contains(f.Cause, "3s") {
+			t.Errorf("told %+v; want it stuck after its 3 s", f)
+		}
+	})
+}
+
+// The hub asks the program of a part whether it works in the project: it does while a program of it runs there. A program that does not
+// answer works no more, and a slow part is a warning that goes when it comes back.
+//
+// serves: Q17.g
+func TestTheHubAsksWhetherAPartWorks(t *testing.T) {
+	h := newHostRig(t)
+	var s forwards
+	s.add(module.HostName, h.fwd)
+	h.part()
+	is := func(name, top string) bool { return s.works(name, module.Works{Top: top, Within: time.Nanosecond}) }
+	if is(module.HostName, h.top) {
+		t.Error("nothing runs, and the module host works")
+	}
+	ended := atwork.Program(h.top)
+	if !is(module.HostName, h.top) || is(module.HostName, "/work/b") || is("other", h.top) {
+		t.Error("a program runs in one project of one component; the answers say something else")
+	}
+	ended()
+
+	m := newMachineRig(t)
+	m.ph.hosted = func(_, name string) string { return map[string]string{"doc/get": "modules"}[name] }
+	var asked []string
+	m.ph.asked = func(program string, w module.Works) bool { asked = append(asked, program+" "+w.Top); return true }
+	of := m.ph.works("a", "/w/a")
+	if !of("doc/get", time.Second) || of("vc/read", time.Second) || len(asked) != 1 || asked[0] != "modules /w/a" {
+		t.Errorf("asked %v; want the program of the part, and this daemon for its own", asked)
+	}
+	back, id := make(chan struct{}), string(errid.HubPartSlow)+"@doc/get@a"
+	m.ph.fault("a")(Fault{Name: "doc/get", Slow: true, Back: back, Cause: "it still works after 30s"})
+	m.ph.machine.mu.Lock()
+	f := m.ph.machine.list[id]
+	m.ph.machine.mu.Unlock()
+	if f.Severity != "warning" || !strings.Contains(f.Cause, "takes long") {
+		t.Errorf("a slow part: %+v", f)
+	}
+	close(back)
+	for end := time.Now().Add(5 * time.Second); ; time.Sleep(time.Millisecond) {
+		m.ph.machine.mu.Lock()
+		_, there := m.ph.machine.list[id]
+		m.ph.machine.mu.Unlock()
+		if !there {
+			break
+		}
+		if time.Now().After(end) { // a hang guard only
+			t.Fatal("the part came back, and SE still says that it takes long")
+		}
 	}
 }
 

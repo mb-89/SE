@@ -70,6 +70,17 @@ func (s *forwards) stopParts(limit time.Duration) {
 	wg.Wait()
 }
 
+// works asks the program of the component name whether it works in the folder of w. A program that is stuck as a whole does not answer.
+func (s *forwards) works(name string, w module.Works) bool {
+	for _, f := range s.all() {
+		if f.name == name {
+			b, err := f.conn.Request(module.WorksSubject, mustJSON(w), PartWait)
+			return err == nil && string(b) == "yes"
+		}
+	}
+	return false
+}
+
 // names says whether the project of the files f names the installed module under components in its se.yaml.
 func names(f sio.Files, module string) bool {
 	b, err := f.Read(sio.ProjectFile)
@@ -346,14 +357,14 @@ func untilGone(gone <-chan struct{}, ask func() ([]byte, error)) ([]byte, error)
 	}
 }
 
-// askLimit gives how long the hub waits for a part of the module host that answers name on the hub h: a little longer
-// than the part may take, so the watch on the responder says first that it is stuck.
+// askLimit gives how long the hub waits for a part of the module host that answers name on the hub h: longer than the part may
+// take while it works, so the watch on the responder says first that it is stuck. The end of its program ends the wait too.
 func askLimit(h sio.Hub, name string) time.Duration {
 	var n msg.Name
 	if k, ok := h.(keptBus); ok {
 		n = k.b.names[name]
 	}
-	return stuckAfter(n) + PartWait
+	return stuckAfter(n) + slowMost + PartWait
 }
 
 // serves says whether the module host answers name in the workspace ws.

@@ -98,6 +98,7 @@ func Rules() []Entry {
 		{ID: errid.HubAgain, Name: "hub.again", Level: "warning"},
 		{ID: errid.ResolveLinkDirect, Name: "resolve.link.direct", Level: "info"},
 		{ID: errid.HubModuleUnfit, Name: "hub.module.unfit", Level: "warning", Expects: "each installed module has a module.yaml and a contract.cue that SE reads, and names that no other module has"},
+		{ID: errid.HubPartSlow, Name: "hub.part.slow", Level: "warning", Expects: "each part of SE answers within the time that its request declares"},
 		{ID: errid.ItemsLinkMissing, Name: "items.link-missing", Level: "error"},
 		{ID: errid.ItemsLinkAmbiguous, Name: "items.link-ambiguous", Level: "error"},
 		{ID: errid.ItemsUnreadable, Name: "items.unreadable", Level: "error"},

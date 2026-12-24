@@ -511,6 +511,12 @@ rules:
     remedy: report the line as a fault of SE
     level: error
     fixed: the command stopped here, and nothing after it ran
+  - id: hub-084
+    name: hub.part.slow
+    description: A part of SE takes long for a request, and it still works on it. SE does not end it, for it would begin again from nothing.
+    remedy: wait; if it stays, look whether the disk is slow, or a virus scanner reads the project
+    level: warning
+    expects: each part of SE answers within the time that its request declares
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Hub"

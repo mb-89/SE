@@ -17,6 +17,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"se/internal/atwork"
 	sio "se/internal/io"
 	"se/internal/module/host"
 	"se/internal/msg"
@@ -48,7 +49,25 @@ const (
 	// StopSubject asks the module host to stop its parts, and is answered once they have: the hub is about to end, and what
 	// a part took from outside gets its answer first (MOD1.12).
 	StopSubject = "host.stop"
+	// WorksSubject asks whether the program works in a project now (Works): the hub ends no part that does.
+	WorksSubject = "host.works"
 )
+
+// Works is the ask on WorksSubject: whether the program worked in the folder Top within the last time, or a program of it still
+// does (atwork.In). The answer is "yes", and anything else is no.
+type Works struct {
+	Top    string        `json:"top"`
+	Within time.Duration `json:"within"`
+}
+
+// works answers WorksSubject.
+func works(b []byte) []byte {
+	var w Works
+	if json.Unmarshal(b, &w) == nil && atwork.In(w.Top, w.Within) {
+		return []byte("yes")
+	}
+	return []byte("no")
+}
 
 // The operations on a workspace's bus: host.<op>.<workspace>.
 const (
@@ -543,6 +562,9 @@ func RunHost(s Sys, parts map[string]Part, names []string, orphan func(stand []b
 			if err := add(start()); err != nil {
 				return nil, err
 			}
+		}
+		if _, err := l.Subscribe(WorksSubject, works); err != nil {
+			return stopAll, err
 		}
 		if _, err := l.Subscribe(StopSubject, func([]byte) []byte { stopAll(); return []byte("{}") }); err != nil {
 			return stopAll, err
