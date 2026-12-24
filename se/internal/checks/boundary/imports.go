@@ -64,12 +64,6 @@ func wiring() map[string][]string {
 	}
 }
 
-// hit is one break in a file.
-type hit struct {
-	line                       int
-	cause, expectation, remedy string
-}
-
 // Imports gives an error finding for each reach of the outside world outside the doors (AT1.5): an import of B2
 // outside a door or a main, a use of os, os/signal or syscall in a main beyond wiring, a read of the clock outside a
 // door, and an import of test support by code outside it. fsys is the module's top folder. Test files and the
@@ -79,9 +73,7 @@ func Imports(fsys fs.FS) ([]msg.Finding, error) {
 	module := moduleName(fsys)
 	var out []msg.Finding
 	err := walkGo(fsys, "the import check", func(fset *token.FileSet, p string, f *ast.File) {
-		for _, h := range breaks(fset, f, p, module) {
-			out = append(out, finds.New(ImportRule, "error", p, h.line, "", h.cause, h.expectation, h.remedy))
-		}
+		out = append(out, breaks(fset, f, p, module)...)
 	})
 	return out, err
 }
@@ -98,24 +90,28 @@ func moduleName(fsys fs.FS) string {
 }
 
 // breaks gives the breaks of the parsed file f at p.
-func breaks(fset *token.FileSet, f *ast.File, p, module string) []hit {
-	line := func(n ast.Node) int { return fset.Position(n.Pos()).Line }
+func breaks(fset *token.FileSet, f *ast.File, p, module string) (out []msg.Finding) {
+	add := func(n ast.Node, cause, expectation, remedy string) {
+		out = append(out, finds.New(ImportRule, "error", p, fset.Position(n.Pos()).Line, "", cause, expectation, remedy))
+	}
+	only := "" // begins the expectation in a main
+	if f.Name.Name == "main" {
+		only = "a main only wires doors; "
+	}
 	support := slices.ContainsFunc(testSupport(), func(dir string) bool { return strings.HasPrefix(p, dir) })
-	var out []hit
 	for _, im := range f.Imports {
 		ip, _ := strconv.Unquote(im.Path.Value)
 		for _, dir := range testSupport() {
 			if !support && strings.HasPrefix(ip+"/", module+"/"+dir) {
-				out = append(out, hit{line(im), p + " imports the test support " + ip,
+				add(im, p+" imports the test support "+ip,
 					"only test code and test support import test support, so it is never in a program SE ships (AT1.5 B4)",
-					"move the code it needs out of test support, or move this code into a _test.go file"})
+					"move the code it needs out of test support, or move this code into a _test.go file")
 			}
 		}
 	}
 	if support || strings.HasPrefix(p, DoorFolder) {
 		return out
 	}
-	main := f.Name.Name == "main"
 	names := map[string]string{} // local name -> import path, for the packages whose uses count
 	for _, im := range f.Imports {
 		ip, _ := strconv.Unquote(im.Path.Value)
@@ -124,23 +120,19 @@ func breaks(fset *token.FileSet, f *ast.File, p, module string) []hit {
 			local = im.Name.Name
 		}
 		_, wires := wiring()[ip]
-		if ip == "time" || (main && wires) {
+		if ip == "time" || (only != "" && wires) {
 			if local == "." || local == "_" {
-				out = append(out, hit{line(im), p + " imports " + strconv.Quote(ip) + " as " + local +
-					", which hides its uses", "the uses of " + ip + " are named, so the check sees them",
-					"import " + strconv.Quote(ip) + " by its name"})
+				add(im, p+" imports "+strconv.Quote(ip)+" as "+local+
+					", which hides its uses", "the uses of "+ip+" are named, so the check sees them",
+					"import "+strconv.Quote(ip)+" by its name")
 				continue
 			}
 			names[local] = ip
 			continue
 		}
 		if what, door, ok := outside(ip); ok {
-			exp := "only a door in se/" + DoorFolder + " reaches the outside world (DEC-U63, AT1.5)"
-			if main {
-				exp = "a main only wires doors; " + exp
-			}
-			out = append(out, hit{line(im), p + " imports " + strconv.Quote(ip) + " and so reaches " + what, exp,
-				"use " + door})
+			add(im, p+" imports "+strconv.Quote(ip)+" and so reaches "+what,
+				only+"only a door in se/"+DoorFolder+" reaches the outside world (DEC-U63, AT1.5)", "use "+door)
 		}
 	}
 	ast.Inspect(f, func(n ast.Node) bool {
@@ -156,20 +148,17 @@ func breaks(fset *token.FileSet, f *ast.File, p, module string) []hit {
 		switch {
 		case !ok:
 		case ip == "time" && slices.Contains(clockReads(), s.Sel.Name):
-			exp := "only the clock door reads the clock, so tests run on a fake clock (CL1, AT1.5 B2)"
-			if main {
-				exp = "a main only wires doors; " + exp
-			}
-			out = append(out, hit{line(s), p + " reads the system clock with time." + s.Sel.Name, exp,
-				"take a sio.Clock and call it"})
+			add(s, p+" reads the system clock with time."+s.Sel.Name,
+				only+"only the clock door reads the clock, so tests run on a fake clock (CL1, AT1.5 B2)",
+				"take a sio.Clock and call it")
 		case ip != "time" && !slices.Contains(wiring()[ip], s.Sel.Name):
-			out = append(out, hit{line(s), p + " uses " + x.Name + "." + s.Sel.Name + " in a main",
-				"a main only wires doors: arguments, standard streams, environment, working folder, signals, exit " +
-					"(AT1.5 B10)", "move the work behind a door in se/" + DoorFolder + " and call it"})
+			add(s, p+" uses "+x.Name+"."+s.Sel.Name+" in a main",
+				"a main only wires doors: arguments, standard streams, environment, working folder, signals, exit "+
+					"(AT1.5 B10)", "move the work behind a door in se/"+DoorFolder+" and call it")
 		}
 		return true
 	})
-	slices.SortStableFunc(out, func(a, b hit) int { return a.line - b.line })
+	slices.SortStableFunc(out, func(a, b msg.Finding) int { return a.Line - b.Line })
 	return out
 }
 

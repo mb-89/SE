@@ -67,7 +67,10 @@ func Git(fsys fs.FS, doors map[string]string) ([]msg.Finding, error) {
 			return
 		}
 		for _, c := range calls {
-			out = append(out, finding(p, c))
+			out = append(out, finds.New(GitRule, "error", p, c.line, "", p+" runs git directly: "+c.why,
+				"only the version control port se/"+VCSPort+" runs git (DEC28, VC1.3)",
+				"call the port sio.VersionControl (vc/read, vc/write) instead, or name a door with its reason in "+
+					"the git: of its door's module.yaml"))
 		}
 	})
 	if err != nil {
@@ -81,14 +84,6 @@ func Git(fsys fs.FS, doors map[string]string) ([]msg.Finding, error) {
 		}
 	}
 	return out, nil
-}
-
-// finding gives the error finding of a Git call outside the port.
-func finding(p string, c call) msg.Finding {
-	return finds.New(GitRule, "error", p, c.line, "", p+" runs git directly: "+c.why,
-		"only the version control port se/"+VCSPort+" runs git (DEC28, VC1.3)",
-		"call the port sio.VersionControl (vc/read, vc/write) instead, or name a door with its reason in "+
-			"the git: of its door's module.yaml")
 }
 
 // walkGo parses each Go file of the module at fsys and gives it to each. Test files and the folders testdata,
