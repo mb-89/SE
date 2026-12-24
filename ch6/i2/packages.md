@@ -191,7 +191,7 @@ Hub; review: agent; enabler phase
 |---|---|---|---|---|---|---|---|
 | HUB1.1 | Start or join the hub | enabler | Start the machine's hub in se, or join the running one. | hub start and join | SP1, MSG1.1 | Q2, Q17.b | 3 |
 | HUB1.2 | Values and requests | enabler | Carry values with defaults and requests with one responder; stamp each message. | Subscribe and request | HUB1.1, MSG1.3 | Q11.c, Q14 | 4 |
-| HUB1.3 | Hub off for the benchmark | enabler | Route messages inside the process when the hub is switched off. | hub-off switch | HUB1.2 | F55.e, Q18 | 16 |
+| HUB1.3 | Hub off for the benchmark | enabler | Route messages inside the process when the hub is switched off. | hub-off switch | HUB1.2 | Q18 | 16 |
 | HUB1.4 | Elements in the hub on first use | enabler | Run the elements inside the hub process, each started per workspace on its first request; answer starting at once; save values on idle exit. | element activation in the hub | HUB1.3, MF1.1, LOG1.1, IT1.1, CL1 | DEC-U41 | 17 |
 
 ### LOG1 Log
@@ -336,8 +336,8 @@ Items; review: person
 
 | ID | Title | Kind | Do | Out | In | Serves | Round |
 |---|---|---|---|---|---|---|---|
-| IT2.1 | Name a value and use it | feature | Name a value in any item and show it at every linked use. | named values | IT1.4 | F63.a, F63.b, F63.e | 45 |
-| IT2.2 | Changes and guesses | feature | Show a changed value everywhere and mark guesses at each use. | value updates | IT2.1 | F63.c, F63.d | 61 |
+| IT2.1 | Name a value and use it | feature | Name a value in any item and show it at every linked use. | named values | IT1.4 | - | 45 |
+| IT2.2 | Changes and guesses | feature | Show a changed value everywhere and mark guesses at each use. | value updates | IT2.1 | - | 61 |
 | IT2.3 | Derivations | feature | Compute derivations from named values; refuse flow; cache with its inputs. | derivations | IT2.1 | C11.a, C11.b, C11.c, C11.d | 62 |
 
 ### IT3 The filter language
@@ -686,7 +686,7 @@ Pages; review: person
 
 | ID | Title | Kind | Do | Out | In | Serves | Round |
 |---|---|---|---|---|---|---|---|
-| PG13 | Benchmark ask page | page | Design and build the benchmark ask with its recommendation. | benchmark ask page | PG1.5, BM1.2, MSG1.2 | F55.a | 64 |
+| PG13 | Benchmark ask page | page | Design and build the benchmark ask with its recommendation. | benchmark ask page | PG1.5, BM1.2, MSG1.2 | - | 64 |
 
 ### PG14 Release confirmation page
 
@@ -869,8 +869,8 @@ Benchmark; review: person
 | ID | Title | Kind | Do | Out | In | Serves | Round |
 |---|---|---|---|---|---|---|---|
 | BM1.1 | Replay | tool | Replay recorded sessions through SE's hooks and checks. | replay | LOG1.2, AB1.2, MSG1.2 | DEC-10g, DEC-U12, Q1 | 34 |
-| BM1.2 | Runs on a yes | tool | Run with and without SE on a yes; keep the history. | benchmark runs | BM1.1, MSG1.2 | F55.a, F55.b, F55.c, IF7.a, IF7.b, DEC19 | 41 |
-| BM1.3 | Fault stop and hub off | tool | Stop after repeated harness faults; run with the hub off too. | run guards | BM1.2, HUB1.3 | F55.d, F55.e | 56 |
+| BM1.2 | Runs on a yes | tool | Run with and without SE on a yes; keep the history. | benchmark runs | BM1.1, MSG1.2 | DEC19 | 41 |
+| BM1.3 | Fault stop and hub off | tool | Stop after repeated harness faults; run with the hub off too. | run guards | BM1.2, HUB1.3 | - | 56 |
 
 ### DOC1 Documentation
 

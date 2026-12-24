@@ -243,6 +243,7 @@ func (l *logCount) Search(ref, line string, most int) ([]sio.Commit, error) {
 }
 
 // F22.h: the sessions that the commits name and this machine does not hold are missing logs.
+// serves: F22.c
 func TestRetroNamesTheSessionsOfOtherMachines(t *testing.T) {
 	x, tree, g, h, _ := retroWorld(t)
 	h.Chats["c1"] = []string{`{"type":"user","timestamp":"2026-01-08T08:00:00Z"}`}

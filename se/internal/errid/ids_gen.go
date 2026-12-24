@@ -239,7 +239,6 @@ const NotesParse known = "log-005"
 const NotesPersonOnly known = "lrn-007"
 const NotesReportForm known = "lrn-009"
 const NotesReportIncomplete known = "lrn-010"
-const NotesReportIssue known = "lrn-011"
 const NotesReportUnreadable known = "lrn-008"
 const NotesTaken known = "log-003"
 const NotesUnknown known = "lrn-023"
@@ -828,7 +827,6 @@ func Errors() []Entry {
 		{ID: NotesReportUnreadable, Name: "notes.report.unreadable", Level: "error", Fixed: "SE cannot read what it needs"},
 		{ID: NotesReportForm, Name: "notes.report.form", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: NotesReportIncomplete, Name: "notes.report.incomplete", Level: "error", Fixed: "the request lacks what SE needs to do it"},
-		{ID: NotesReportIssue, Name: "notes.report.issue", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: LearnBenchFailed, Name: "learn.bench.failed", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: LearnRetroFailed, Name: "learn.retro.failed", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: LearnRetroNone, Name: "learn.retro.none", Level: "error", Fixed: "what the command needs is not there"},

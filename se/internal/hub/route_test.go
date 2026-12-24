@@ -455,7 +455,7 @@ func TestSubject(t *testing.T) {
 	for _, c := range []struct{ ws, name, want string }{
 		{"w1", "findings/checks", "se.w1.findings.checks"},
 		{"SE-1a2b3c4d", "cfg/set", "se.SE-1a2b3c4d.cfg.set"},
-		{"w1", "work/send-back", "se.w1.work.send-back"},
+		{"w1", "snapshot/make-one", "se.w1.snapshot.make-one"},
 	} {
 		if got, err := Subject(c.ws, c.name); got != c.want || err != nil {
 			t.Errorf("Subject(%q, %q) = %q, %v; want %q", c.ws, c.name, got, err, c.want)

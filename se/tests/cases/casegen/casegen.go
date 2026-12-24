@@ -3,8 +3,10 @@
 // test of ch6/i2/integration.yaml gives one. A new case is pending: its run is the call "pending", which no element
 // registers, so the runner sees it red for the right reason ("not implemented") until the package that turns it
 // green writes its setup, run and want. A written case is kept while its text stays the same; a changed line puts
-// it back to pending, and a line that is gone removes it. The tables on disk hold the written cases only: the pending
-// ones are made from their lines at each run (Tables), so no copy of them is kept.
+// it back to pending, and a line that is gone removes it. A line that Go tests hold already names them in "proof", in
+// place of setup, run and want: the runner does not get it, so no test runs twice. A proof must be a test that can fail.
+// The tables on disk hold the written cases only: the pending ones are made from their lines at each run (Tables), so
+// no copy of them is kept.
 //
 //	go run ./tests/cases/casegen/write          writes the tables in se/tests/cases/i2 (run it in se/)
 //	go run ./tests/cases/casegen/write IT1      prints the pending case IT1, to write it into its table
@@ -14,6 +16,12 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"go/ast"
+	"go/build"
+	"go/parser"
+	"go/token"
+	"go/types"
+	"io"
 	"path"
 	"regexp"
 	"slices"
@@ -43,6 +51,7 @@ type Line struct {
 	Source string   // the source file
 	Text   string   // what the case checks; a change of it puts a written case back to pending
 	Serves []string // the story row (S2.r1), or the integration test and its sentence (IT1, C1.a)
+	Idle   bool     // SE does nothing here: the line has a case only when somebody wrote one
 }
 
 var (
@@ -105,7 +114,7 @@ func Story(name, text string) ([]Line, error) {
 		case !ok:
 		case !strings.Contains(b, "```"):
 			out = append(out, Line{ID: fmt.Sprintf("%s.u%d", sid, i+1), Table: name, Source: src,
-				Text: "you: " + you + " | SE: " + se, Serves: []string{row}})
+				Text: "you: " + you + " | SE: " + se, Serves: []string{row}, Idle: strings.HasPrefix(se, "Nothing;")})
 		default:
 			k := 0
 			for _, f := range reFence.FindAllStringSubmatch(b, -1) {
@@ -256,7 +265,9 @@ func Merge(lines []Line, old []byte) ([]byte, Report, error) {
 			rep.Kept = append(rep.Kept, l.ID)
 			continue
 		}
-		out = append(out, Pending(l))
+		if !l.Idle {
+			out = append(out, Pending(l))
+		}
 	}
 	reset := map[string]bool{}
 	for i := range olds {
@@ -270,7 +281,7 @@ func Merge(lines []Line, old []byte) ([]byte, Report, error) {
 		}
 	}
 	for _, l := range lines {
-		if !reset[l.ID] && !slices.Contains(rep.Kept, l.ID) {
+		if !l.Idle && !reset[l.ID] && !slices.Contains(rep.Kept, l.ID) {
 			rep.Pending = append(rep.Pending, l.ID)
 		}
 	}
@@ -323,8 +334,131 @@ func OnDisk(tables map[string][]byte, gone []string) (map[string][]byte, []strin
 	return out, gone, nil
 }
 
-// All reads the tables with every case, the pending ones too: a Reader of the folder TablesDir for the runner.
+// All reads the tables with every case that runs, the pending ones too: a Reader of the folder TablesDir for the runner.
 type All map[string][]byte
+
+// Proven gives what holds the line of a case in place of a run: Go tests, as "internal/work::TestX" from se/, or a case of another
+// table that runs, as "tests/cases/RF.yaml::F22.vd". None for a case that runs.
+func Proven(c *yaml.Node) []string {
+	var x struct{ Proof []string }
+	_ = c.Decode(&x) // a case that does not read is the runner's to name
+	return x.Proof
+}
+
+// proofs gives an error for each proof in the table p that proves nothing, and for a case that has a proof and a run.
+func proofs(r Reader, p string, table []byte) error {
+	var cs []yaml.Node
+	if err := yaml.Unmarshal(table, &cs); err != nil {
+		return err
+	}
+	var errs []error
+	for i := range cs {
+		proven := Proven(&cs[i])
+		if len(proven) > 0 && runs(&cs[i]) {
+			errs = append(errs, fmt.Errorf("%s:%d: the case has a proof and a run, and the run would be left out: keep one", p, cs[i].Line))
+		}
+		for _, proof := range proven {
+			if err := proves(r, proof); err != nil {
+				errs = append(errs, fmt.Errorf("%s:%d: %s %w", p, cs[i].Line, proof, err))
+			}
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// runs says whether the case has a run, or a part of one.
+func runs(c *yaml.Node) bool {
+	var x struct{ Setup, Kind, Run, Want yaml.Node }
+	_ = c.Decode(&x)
+	return !x.Setup.IsZero() || !x.Kind.IsZero() || !x.Run.IsZero() || !x.Want.IsZero()
+}
+
+// proves says why the proof holds no line; nil when it does.
+func proves(r Reader, proof string) error {
+	place, name, _ := strings.Cut(proof, "::")
+	if strings.HasSuffix(place, ".yaml") {
+		return caseProves(r, "se/"+place, name)
+	}
+	files, err := r.List("se/" + place)
+	if err != nil {
+		return fmt.Errorf("is no Go test: %w", err)
+	}
+	for _, f := range files {
+		if !strings.HasSuffix(f, "_test.go") {
+			continue
+		}
+		b, err := r.Read("se/" + place + "/" + f)
+		if err != nil {
+			return err
+		}
+		if !bytes.Contains(b, []byte("func "+name+"(")) {
+			continue // most files: not worth a parse
+		}
+		tree, err := parser.ParseFile(token.NewFileSet(), f, b, parser.SkipObjectResolution)
+		if err != nil {
+			return err
+		}
+		for _, d := range tree.Decls {
+			if fn, ok := d.(*ast.FuncDecl); ok && fn.Recv == nil && fn.Name.Name == name {
+				return testProves(fn, f, b)
+			}
+		}
+	}
+	return errors.New("is no Go test")
+}
+
+// caseProves says why the case of the table p holds no line.
+func caseProves(r Reader, p, id string) error {
+	b, err := r.Read(p)
+	if err != nil {
+		return fmt.Errorf("is no case: %w", err)
+	}
+	var cs []yaml.Node
+	if err := yaml.Unmarshal(b, &cs); err != nil {
+		return err
+	}
+	for i := range cs {
+		var h struct{ ID, Status string }
+		if _ = cs[i].Decode(&h); h.ID == id && h.Status == "ready" && runs(&cs[i]) {
+			return nil
+		}
+	}
+	return errors.New("is no case that runs")
+}
+
+// testProves says why the function of the file f holds no line: it is no test, no system of SE builds it, it checks nothing, or it always
+// skips.
+func testProves(fn *ast.FuncDecl, f string, src []byte) error {
+	if !strings.HasPrefix(fn.Name.Name, "Test") || len(fn.Type.Params.List) != 1 || types.ExprString(fn.Type.Params.List[0].Type) != "*testing.T" ||
+		len(fn.Type.Params.List[0].Names) != 1 {
+		return errors.New("is no Go test")
+	}
+	if !slices.ContainsFunc([]string{"linux", "windows"}, func(system string) bool {
+		c := build.Default
+		c.GOOS, c.OpenFile = system, func(string) (io.ReadCloser, error) { return io.NopCloser(bytes.NewReader(src)), nil }
+		ok, err := c.MatchFile("", f)
+		return ok && err == nil
+	}) {
+		return errors.New("stands in a file that neither Linux nor Windows builds")
+	}
+	t, used := fn.Type.Params.List[0].Names[0].Name, false
+	ast.Inspect(fn.Body, func(n ast.Node) bool {
+		id, ok := n.(*ast.Ident)
+		used = used || ok && id.Name == t
+		return !used
+	})
+	if !used {
+		return errors.New("checks nothing")
+	}
+	for _, s := range fn.Body.List { // a skip behind a condition stands deeper
+		if x, ok := s.(*ast.ExprStmt); ok {
+			if call, ok := x.X.(*ast.CallExpr); ok && strings.HasPrefix(types.ExprString(call.Fun), t+".Skip") {
+				return errors.New("always skips")
+			}
+		}
+	}
+	return nil
+}
 
 // List gives the names of the tables.
 func (a All) List(string) ([]string, error) {
@@ -342,7 +476,17 @@ func (a All) Read(p string) ([]byte, error) {
 	if !ok {
 		return nil, fmt.Errorf("%s: %w", p, sio.ErrNotFound)
 	}
-	return b, nil
+	var cs []yaml.Node
+	if err := yaml.Unmarshal(b, &cs); err != nil {
+		return nil, fmt.Errorf("%s: %w", p, err)
+	}
+	left := []*yaml.Node{}
+	for i := range cs {
+		if len(Proven(&cs[i])) == 0 {
+			left = append(left, &cs[i])
+		}
+	}
+	return encode(left)
 }
 
 // Reader reads the sources and the tables; files.Real fits it.
@@ -398,6 +542,9 @@ func Tables(r Reader) (tables map[string][]byte, gone []string, rep Report, err 
 			return nil, nil, rep, err
 		}
 		b, one, err := Merge(by[t], old)
+		if err == nil {
+			err = proofs(r, p, b)
+		}
 		if err != nil {
 			return nil, nil, rep, fmt.Errorf("%s: %w", p, err)
 		}

@@ -5,7 +5,7 @@
     - says: The idea is kept as a note, and it goes into the need. The tests in work go on.
 - person: /se:note check whether the cold start test needs a climate chamber
 - person: how many notes are open
-  run: se status N
+  run: se status N && se note list
 - person: Feed it in now. You start the rig at -20 °C and see the force within 2 s.
   agent:
     - tool: Bash

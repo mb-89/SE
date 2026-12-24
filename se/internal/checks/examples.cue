@@ -25,7 +25,7 @@ package msg
 		then: suspects: F12: [_, _]
 	}
 	examples: "the trace after CR-4": {
-		from: {story: "story-03.2-feed-forward-a-late-idea", line: "cockpit: open the trace, filter \"iteration: 2 and downstream: CR-4\""}
+		from: {story: "story-03.2-feed-forward-a-late-idea", line: "cockpit: open the trace, filter \"iteration: 2 and downstream: F3\""}
 		given: "items/changed": #Fixture & {fixture: "item/project-with-cr-4-at-chapter-3.yaml"}
 		then: suspects: F3: [_, _]
 	}

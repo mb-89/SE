@@ -103,7 +103,7 @@ func TestNoReportForEmptySession(t *testing.T) {
 	}
 	h := hubkit.New(t, instance)
 	rp := Reporter{Port: h.Port(), List: private.Public()}
-	fs, err := rp.File(Report{Package: "WP-12"}, nil, 12)
+	fs, err := rp.File(Report{Package: "WP-12"}, nil)
 	if err != nil || len(fs) != 0 {
 		t.Errorf("File of an empty session: %v, %v; want nothing", rules(fs), err)
 	}
@@ -121,24 +121,6 @@ func putCall(t *testing.T) hubkit.Call {
 		"path": "docs/findings/field-report-WP-12.md", "template": "finding", "hash": "b1", "fields": map[string]any{},
 		"body": ""}})
 	return hubkit.Call{Name: "items/put", Ask: ask, Reply: reply}
-}
-
-// issueRead is the scripted read of issue 12 with body.
-func issueRead(t *testing.T, body string) hubkit.Call {
-	t.Helper()
-	ask, _ := json.Marshal(map[string]any{"args": map[string]any{"op": "read", "number": 12}})
-	reply, _ := json.Marshal(map[string]any{"answer": map[string]any{"type": "item", "v": 1, "path": "issues/12",
-		"template": "issue", "hash": "a1", "fields": map[string]any{}, "body": body}})
-	return hubkit.Call{Name: "host/issues", Ask: ask, Reply: reply}
-}
-
-// issueWrite is the scripted write of issue 12 on the hash a1.
-func issueWrite(t *testing.T) hubkit.Call {
-	t.Helper()
-	ask, _ := json.Marshal(map[string]any{"args": map[string]any{"op": "write", "number": 12, "hash": "a1"}})
-	reply, _ := json.Marshal(map[string]any{"answer": map[string]any{"type": "item", "v": 1, "path": "issues/12",
-		"template": "issue", "hash": "a2", "fields": map[string]any{}, "body": ""}})
-	return hubkit.Call{Name: "host/issues", Ask: ask, Reply: reply}
 }
 
 // deleteCalls are the scripted deletes of a note from both stores.
@@ -165,7 +147,7 @@ func sent(h *hubkit.Hub, name string) []*msg.Request {
 	return out
 }
 
-// L-T4: a private term never leaves. The written body and the issue body hold the label, not the term.
+// L-T4: a private term never leaves. The written body holds the label, not the term.
 func TestPrivateTermNeverLeaves(t *testing.T) {
 	list, err := private.ParseList("Quokka Labs\n")
 	if err != nil {
@@ -175,73 +157,20 @@ func TestPrivateTermNeverLeaves(t *testing.T) {
 	r := fullReport(notes)
 	r.Entries[0].Fields["wrong"] = "the rig of Quokka Labs needs a second sensor"
 	h := hubkit.New(t, instance)
-	h.Script(putCall(t), issueRead(t, "the package"), issueWrite(t))
-	h.Script(deleteCalls(t, "n-3")...)
-	rp := Reporter{Port: h.Port(), List: list}
-	if fs, err := rp.File(r, notes, 12); err != nil || len(fs) != 0 {
-		t.Fatalf("File: %v, %v", rules(fs), err)
-	}
-	for _, name := range []string{"items/put", "host/issues"} {
-		for _, a := range sent(h, name) {
-			body, _ := a.Args["body"].(string)
-			if strings.Contains(body, "Quokka") {
-				t.Errorf("%s got the private term", name)
-			}
-			if a.Args["op"] != "read" && !strings.Contains(body, "<"+private.LabelPrivate+">") {
-				t.Errorf("%s body has no label <%s>: %q", name, private.LabelPrivate, body)
-			}
-		}
-	}
-	h.Done()
-}
-
-// L-T5: the issue gets the report once. A second run finds the same report on the issue and writes nothing.
-func TestIssueGetsReportOnce(t *testing.T) {
-	notes := workerNotes()[:1]
-	r := fullReport(notes)
-	h := hubkit.New(t, instance)
-	h.Script(putCall(t), issueRead(t, "the package"), issueWrite(t))
-	h.Script(deleteCalls(t, "n-3")...)
-	rp := Reporter{Port: h.Port(), List: private.Public()}
-	if _, err := rp.File(r, notes, 12); err != nil {
-		t.Fatalf("File: %v", err)
-	}
-	h.Done()
-	ws := sent(h, "host/issues")
-	if len(ws) == 0 {
-		t.Fatalf("host/issues was not called")
-	}
-	written, _ := ws[len(ws)-1].Args["body"].(string)
-	if !strings.HasPrefix(written, "the package") || strings.Count(written, ReportHeading) != 1 {
-		t.Fatalf("the issue body %q; want the package body and one report section", written)
-	}
-	h2 := hubkit.New(t, instance)
-	h2.Script(putCall(t), issueRead(t, written))
-	h2.Script(deleteCalls(t, "n-3")...)
-	rp.Port = h2.Port()
-	if _, err := rp.File(r, notes, 12); err != nil {
-		t.Fatalf("File again: %v", err)
-	}
-	h2.Done()
-	for _, a := range sent(h2, "host/issues") {
-		if a.Args["op"] == "write" {
-			t.Errorf("the second run wrote the issue again")
-		}
-	}
-}
-
-// L-T6: no forge: the file alone. Issue number 0 means no forge.
-func TestNoForgeFileAlone(t *testing.T) {
-	notes := workerNotes()[:1]
-	h := hubkit.New(t, instance)
 	h.Script(putCall(t))
 	h.Script(deleteCalls(t, "n-3")...)
-	rp := Reporter{Port: h.Port(), List: private.Public()}
-	if _, err := rp.File(fullReport(notes), notes, 0); err != nil {
-		t.Fatalf("File: %v", err)
+	rp := Reporter{Port: h.Port(), List: list}
+	if fs, err := rp.File(r, notes); err != nil || len(fs) != 0 {
+		t.Fatalf("File: %v, %v", rules(fs), err)
 	}
-	if len(sent(h, "host/issues")) != 0 {
-		t.Errorf("host/issues was called with no forge")
+	for _, a := range sent(h, "items/put") {
+		body, _ := a.Args["body"].(string)
+		if strings.Contains(body, "Quokka") {
+			t.Error("items/put got the private term")
+		}
+		if !strings.Contains(body, "<"+private.LabelPrivate+">") {
+			t.Errorf("the body has no label <%s>: %q", private.LabelPrivate, body)
+		}
 	}
 	h.Done()
 }
@@ -260,7 +189,7 @@ func TestReportedNotesDeleted(t *testing.T) {
 	rp := Reporter{Port: h.Port(), List: private.Public(), Learn: l}
 	bad := fullReport(notes)
 	bad.Entries = bad.Entries[:1]
-	if fs, err := rp.File(bad, notes, 0); err != nil || len(fs) != 1 {
+	if fs, err := rp.File(bad, notes); err != nil || len(fs) != 1 {
 		t.Fatalf("File of a report that misses a note: %v, %v; want one finding", rules(fs), err)
 	}
 	if len(h.Made()) != 0 {
@@ -269,7 +198,7 @@ func TestReportedNotesDeleted(t *testing.T) {
 	h.Script(putCall(t))
 	h.Script(deleteCalls(t, "n-3")...)
 	h.Script(deleteCalls(t, "n-4")...)
-	if fs, err := rp.File(fullReport(notes), notes, 0); err != nil || len(fs) != 0 {
+	if fs, err := rp.File(fullReport(notes), notes); err != nil || len(fs) != 0 {
 		t.Fatalf("File: %v, %v", rules(fs), err)
 	}
 	h.Done()
@@ -323,7 +252,7 @@ func TestANoteThatStaysOpenIsAnOpenPoint(t *testing.T) {
 	}
 }
 
-// The agent fills the draft with an editor of Windows: the report reads as the same one, and its text for the issue is the same.
+// The agent fills the draft with an editor of Windows: the report reads as the same one.
 func TestReportWithWindowsLineEnds(t *testing.T) {
 	file := fullReport(workerNotes()).Render()
 	win := strings.ReplaceAll(file, "\n", "\r\n")
@@ -333,8 +262,5 @@ func TestReportWithWindowsLineEnds(t *testing.T) {
 	}
 	if now, err := Parse(win); err != nil || !reflect.DeepEqual(now, was) {
 		t.Errorf("the report is %+v, %v; want %+v", now, err, was)
-	}
-	if a, b := reportBody(file), reportBody(win); a != b || !strings.Contains(a, "### n-3") {
-		t.Errorf("the text for the issue is %q; want %q", b, a)
 	}
 }

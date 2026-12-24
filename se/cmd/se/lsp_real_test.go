@@ -19,6 +19,7 @@ import (
 
 // SE_REAL=1: a scripted editor drives the real se lsp, as Neovim or VS Code does (CK6.1, F44.e). It starts the hub, shows a
 // finding of a saved file and the faults of a text that is not saved, and clears both. It follows the hub over a kill.
+// serves: F44.d, F44.e
 func TestRealTheLanguageServer(t *testing.T) {
 	r := newFaultRig(t)
 	write := func(p, text string) {
@@ -141,6 +142,17 @@ func TestRealTheLanguageServer(t *testing.T) {
 	until("a text that is not saved", "F1.md", "itm-005")
 	doc("didChange", 2, "---\nid: [\n---\n")
 	until("a text that is no YAML", "F1.md", "itm-003")
+	// The editor, the shell and the hook of a session name the same faults of a saved item, one for each field (F44.d, IT10).
+	write("docs/F2.md", "---\nid: F2\ntitle: 7\ncolour: red\ntemplate: requirement\nstatus: review\nkind: quality\n"+
+		"qualities: ['flexibility: adaptability']\nphases: ['6']\nwhy: It must.\ntraces: [F1]\nfacets: [{verification: {methods: [test], pass: Test}}]\n---\n")
+	until("a saved item with a wrong, an unknown and a missing field", "F2.md", "chk-028 itm-007 itm-005 itm-006")
+	for door, out := range map[string]string{"the shell": r.run("status", "E"), "the hook": r.post(r.proj, "SessionStart", "", nil)} {
+		for _, code := range []string{"itm-005", "itm-006", "itm-007"} {
+			if !strings.Contains(out, code) {
+				t.Errorf("%s does not name %s of docs/F2.md: %s", door, code, out)
+			}
+		}
+	}
 	// A hub that just started can keep a finding open whose file is repaired within about a second. That is a fault of the
 	// background check, also with no editor: this test is about the server, so it lets the start pass.
 	time.Sleep(3 * time.Second)

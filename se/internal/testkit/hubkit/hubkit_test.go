@@ -262,8 +262,8 @@ func TestScriptJSONAndHub(t *testing.T) {
 	f := run(t, func(kt T) {
 		h := New(kt, "learn")
 		h.ScriptJSON([]byte(`[{"name": "notes/local", "reply": {"answer": {"type": "note", "id": "n-3", "session": "w-12",
-			"text": "the rig needs a second sensor", "v": 1}}}, {"name": "host/issues", "reply": {"answer": {"type": "item",
-			"path": "issues/12", "template": "issue", "hash": "a1", "fields": {}, "body": "", "v": 1}}}]`))
+			"text": "the rig needs a second sensor", "v": 1}}}, {"name": "items/put", "reply": {"answer": {"type": "item",
+			"path": "docs/a.md", "template": "finding", "hash": "a1", "fields": {}, "body": "", "v": 1}}}]`))
 		p, err := h.Hub().Port("learn")
 		if err != nil {
 			kt.Fatalf("Hub().Port: %v", err)
@@ -276,9 +276,9 @@ func TestScriptJSONAndHub(t *testing.T) {
 			kt.Errorf("notes/local: %v %v", a, err)
 		}
 		ask := kit.Load(kt, "request/se-next-in-story-3.yaml")[0].(*msg.Request)
-		ask.Kind = "host/issues"
-		if a, err := p.Call("host/issues", ask); err != nil || a[0].(*msg.Item).Path != "issues/12" {
-			kt.Errorf("host/issues: %v %v", a, err)
+		ask.Kind = "items/put"
+		if a, err := p.Call("items/put", ask); err != nil || a[0].(*msg.Item).Path != "docs/a.md" {
+			kt.Errorf("items/put: %v %v", a, err)
 		}
 		h.Done()
 	})

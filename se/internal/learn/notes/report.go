@@ -20,12 +20,10 @@ import (
 	"se/internal/private"
 )
 
-// The rule of a report finding, the heading of the report on the package issue, and the names the reports call.
+// The rule of a report finding, and the name the reports call.
 const (
 	RuleIncomplete = string(errid.LearnReportIncomplete)
-	ReportHeading  = "## Field report"
 	PutName        = "items/put"
-	IssuesName     = "host/issues"
 )
 
 // OpenPoint is the disposition of a note that stays open: its entry is an open point in the one shape (msg.OpenPoint).
@@ -375,32 +373,25 @@ type Reporter struct {
 }
 
 // File checks r against the worker's notes. A report with findings is not written: File gives the findings. A
-// report that passes is scrubbed and written through items/put, added to the issue issue (0: no forge), and every
-// note is deleted. A session with no notes and no entries does nothing (DEC-10b).
-func (rp Reporter) File(r Report, notes []*msg.Note, issue int) ([]msg.Finding, error) {
+// report that passes is scrubbed and written through items/put, and every note is deleted. A session with no notes and no entries does nothing (DEC-10b).
+func (rp Reporter) File(r Report, notes []*msg.Note) ([]msg.Finding, error) {
 	if len(notes) == 0 && len(r.Entries) == 0 {
 		return nil, nil
 	}
 	if fs := Check(r, notes); len(fs) > 0 {
 		return fs, nil
 	}
-	body, err := rp.put(r)
-	if err != nil {
+	if err := rp.put(r); err != nil {
 		return nil, err
-	}
-	if issue > 0 {
-		if err := rp.issue(issue, body); err != nil {
-			return nil, err
-		}
 	}
 	return nil, rp.close(r, notes)
 }
 
-// put scrubs the file of r with the private check (PC1) and writes it through items/put. It gives the clean body.
-func (rp Reporter) put(r Report) (string, error) {
+// put scrubs the file of r with the private check (PC1) and writes it through items/put.
+func (rp Reporter) put(r Report) error {
 	body, _, err := rp.List.Check(private.KindFieldReport, r.Render())
 	if err != nil {
-		return "", err
+		return err
 	}
 	fields := map[string]any{"notes": r.notes()}
 	if r.Package != "" {
@@ -410,41 +401,7 @@ func (rp Reporter) put(r Report) (string, error) {
 	}
 	_, err = rp.Port.Call(PutName, &msg.Request{Kind: PutName, Actor: "worker", Args: map[string]any{
 		"path": r.Path(), "template": "finding", "fields": fields, "body": body}})
-	return body, err
-}
-
-// issue adds body to the package issue as its last section, in place of an earlier report. An issue that holds the
-// same report is not written again.
-func (rp Reporter) issue(number int, body string) error {
-	a, err := rp.Port.Call(IssuesName, &msg.Request{Kind: IssuesName, Actor: "worker",
-		Args: map[string]any{"op": "read", "number": number}})
-	if err != nil {
-		return err
-	}
-	it, ok := answerOf(a).(*msg.Item)
-	if !ok {
-		return msg.Refuse(errid.NotesReportIssue, fmt.Sprintf("host/issues answered the read of issue %d with no item", number),
-			"host/issues answers a read with the issue", "check the forge door (VC3.1)")
-	}
-	old, _, _ := strings.Cut(it.Body, "\n\n"+ReportHeading+"\n")
-	old = strings.TrimRight(old, "\n")
-	next := old + "\n\n" + ReportHeading + "\n\n" + reportBody(body)
-	if next == it.Body {
-		return nil
-	}
-	_, err = rp.Port.Call(IssuesName, &msg.Request{Kind: IssuesName, Actor: "worker",
-		Args: map[string]any{"op": "write", "number": number, "body": next, "hash": it.Hash}})
 	return err
-}
-
-// reportBody gives the report for the issue: the file without its front matter and title, with each note heading
-// one level down.
-func reportBody(file string) string {
-	f, _ := keep.Cut([]byte(file))
-	_, body, _ := strings.Cut("\n"+keep.LF(f.Body), "\n# ")
-	_, body, _ = strings.Cut(body, "\n")
-	body = strings.ReplaceAll(strings.TrimSpace(body), "\n## ", "\n### ")
-	return body + "\n"
 }
 
 // close deletes every reported note from notes/local, then from notes/open: no note is left (LN1.4).

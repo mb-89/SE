@@ -120,9 +120,9 @@ func (r *faultRig) hook() string {
 	return r.post(r.proj, "PreToolUse", "Bash", map[string]any{"command": "git push --force origin main"})
 }
 
-// post posts an event of a session in the folder cwd, as the harness does.
+// post posts an event of a session in the folder cwd, as the harness does. A start is one after a compaction.
 func (r *faultRig) post(cwd, event, tool string, input map[string]any) string {
-	ev, _ := json.Marshal(map[string]any{"session_id": "s-1", "cwd": cwd, "hook_event_name": event, "tool_name": tool, "tool_input": input})
+	ev, _ := json.Marshal(map[string]any{"session_id": "s-1", "cwd": cwd, "hook_event_name": event, "source": "compact", "tool_name": tool, "tool_input": input})
 	q, _ := http.NewRequest(http.MethodPost, r.url, bytes.NewReader(ev))
 	q.Header.Set("Authorization", "Bearer "+r.token)
 	q.Header.Set("Content-Type", "application/json")

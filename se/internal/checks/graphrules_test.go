@@ -247,6 +247,7 @@ func sameAsFile(t *testing.T, p, got string) {
 
 // F31.a, F31.c: se check --trace names each design item with the requirements it serves, and once each file and test that
 // serves nothing.
+// serves: F31.a, F31.c
 func TestTraceListsWhatEachPartServes(t *testing.T) {
 	x, write := sampleProject(t)
 	write("docs/design/D2.md", "---\nid: D2\nkind: element\nserves: [D1]\n---\n\nThe table of the fees.\n")

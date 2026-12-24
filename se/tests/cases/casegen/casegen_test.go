@@ -333,6 +333,22 @@ func TestTablesAreCurrent(t *testing.T) {
 	}
 }
 
+// Where SE does nothing there is nothing to build: the line gets no pending case, and a case that somebody wrote stays.
+func TestALineWhereSEDoesNothing(t *testing.T) {
+	ls, err := Story("story-02-start", strings.Replace(story, "| Works on its own |", "| Nothing; the call is outside SE |", 1))
+	if err != nil || len(ls) != 5 || !ls[2].Idle || ls[1].Idle {
+		t.Fatalf("%+v %v", ls, err)
+	}
+	b, rep, err := Merge(ls, nil)
+	if err != nil || len(read(t, b)) != 4 || slices.Contains(rep.Pending, "S2.u3") {
+		t.Errorf("no case written: %v %v\n%s", err, rep.Pending, b)
+	}
+	b, _, err = Merge(ls, []byte("- id: S2.u3\n  source: a\n  text: '"+ls[2].Text+"'\n  serves: []\n  run: {cmd: se a}\n"))
+	if err != nil || len(read(t, b)) != 5 {
+		t.Errorf("a written case: %v\n%s", err, b)
+	}
+}
+
 // The tables on disk hold no pending case; the runner still gets each of them, made from its line.
 func TestThePendingCasesAreNotKept(t *testing.T) {
 	a, b := Line{ID: "S2.u1.e1", Text: "a"}, Line{ID: "S2.u1.e2", Text: "b"}
@@ -395,4 +411,91 @@ func TestTables(t *testing.T) {
 	if n < expects+its {
 		t.Errorf("%d cases; want at least one per expect line (%d) and per integration test (%d)", n, expects, its)
 	}
+}
+
+// A line that Go tests hold names them, and the runner does not get it. A changed line is open again. A proof that
+// proves nothing is an error: no Go test has the name, or it cannot fail. So is a run beside a proof.
+func TestAProofStandsInPlaceOfARun(t *testing.T) {
+	tree := files.NewFake(files.Rules{Owners: files.Owners{files.Root: "test"}})
+	put := func(p, text string) {
+		t.Helper()
+		if err := tree.Seed(p, []byte(text)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	p := TablesDir + "/integration.yaml"
+	line := func(then string) {
+		put(Integration, "tests:\n  IT1: {serves: C1.a, given: a, when: b, then: "+then+"}\n  IT2: {serves: C1.b, given: a, when: b, then: c}\n")
+	}
+	proof := func(name string) {
+		put(p, "- id: IT1\n  text: 'IT1 (C1.a): given a; when b; then c'\n  proof: ['"+name+"']\n")
+	}
+	run := func() []string {
+		t.Helper()
+		tables, _, _, err := Tables(tree)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, err := All(tables).Read("cases/i2/integration.yaml")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var ids []string
+		for _, c := range read(t, b) {
+			var h struct{ ID string }
+			_ = c.Decode(&h)
+			ids = append(ids, h.ID)
+		}
+		return ids
+	}
+	put(StoriesDir+"/story-02-start.md", story)
+	put("se/internal/work/a.go", "package work\n\nfunc TestNoTest(t *testing.T) { t.Fatal() }\n")
+	put("se/internal/work/a_test.go", "package work\n\nfunc TestTheCap(t *testing.T) {\n\tif cap(x) == 0 {\n\t\tt.Skip()\n\t}\n\tt.Fatal()\n}\n\n"+
+		"/*\nfunc TestInAComment(t *testing.T) { t.Fatal() }\n*/\n\nfunc helper(t *testing.T) { t.Fatal() }\n\nfunc TestTwo(t *testing.T, n int) { t.Fatal() }\n\n"+
+		"func TestEmpty(t *testing.T) {\n}\n\nfunc TestLazy(t *testing.T) { _ = cap(x) }\n\nfunc TestSkips(t *testing.T) {\n\tt.Skipf(\"later\")\n\tt.Fatal()\n}\n\n"+
+		"func (s suite) TestOfAType(t *testing.T) { t.Fatal() }\n")
+	put("se/internal/work/never_test.go", "//go:build never\n\npackage work\n\nfunc TestNever(t *testing.T) { t.Fatal() }\n")
+	put("se/internal/work/b_windows_test.go", "package work\n\nfunc TestOnWindows(t *testing.T) { t.Fatal() }\n")
+	put("se/tests/cases/RF.yaml", "- {id: F1.v, status: ready, run: {cmd: se}}\n- {id: F2.v, status: pending, run: {call: pending}}\n- {id: F3.v, status: ready}\n")
+	line("c")
+	for _, name := range []string{"internal/work::TestOnWindows", "tests/cases/RF.yaml::F1.v", "internal/work::TestTheCap"} {
+		proof(name)
+		if got := run(); !slices.Equal(got, []string{"IT2"}) {
+			t.Errorf("%s: the runner gets %v; want IT2 alone", name, got)
+		}
+	}
+	line("d")
+	if got := run(); !slices.Equal(got, []string{"IT1", "IT2"}) {
+		t.Errorf("after a change of the line the runner gets %v; want IT1 again", got)
+	}
+	line("c")
+	refused := func(name, why string) {
+		t.Helper()
+		if _, _, _, err := Tables(tree); err == nil || !strings.Contains(err.Error(), p+":1: "+why) {
+			t.Errorf("%s: %v; want %q", name, err, why)
+		}
+	}
+	for name, why := range map[string]string{
+		"internal/work::TestTheCa":      "is no Go test",
+		"internal/work::TestNoTest":     "is no Go test",
+		"internal/none::TestTheCap":     "is no Go test",
+		"TestTheCap":                    "is no Go test",
+		"internal/work::TestInAComment": "is no Go test",
+		"internal/work::helper":         "is no Go test",
+		"internal/work::TestTwo":        "is no Go test",
+		"internal/work::TestOfAType":    "is no Go test",
+		"internal/work::TestEmpty":      "checks nothing",
+		"internal/work::TestLazy":       "checks nothing",
+		"internal/work::TestSkips":      "always skips",
+		"internal/work::TestNever":      "stands in a file that neither Linux nor Windows builds",
+		"tests/cases/RF.yaml::F2.v":     "is no case that runs",
+		"tests/cases/RF.yaml::F3.v":     "is no case that runs",
+		"tests/cases/RF.yaml::F4.v":     "is no case that runs",
+		"tests/cases/RG.yaml::F1.v":     "is no case",
+	} {
+		proof(name)
+		refused(name, name+" "+why)
+	}
+	put(p, "- id: IT1\n  text: 'IT1 (C1.a): given a; when b; then c'\n  proof: ['internal/work::TestTheCap']\n  run: {cmd: se}\n")
+	refused("a run and a proof", "the case has a proof and a run")
 }
