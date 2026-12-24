@@ -40,6 +40,8 @@ func shellSmoke() map[string][]string {
 		"tool call-listener start":  {},
 		"tool call-listener status": {},
 		"tool call-listener stop":   {},
+		"tool call-listener map":    {"items.json", "call.txt"},
+		"tool call-listener tasks":  {},
 		"trust":                     {"acme@v1.0.0"},
 	}
 }
@@ -93,6 +95,12 @@ func TestEachCommandAndToolAnswers(t *testing.T) {
 	for _, c := range [][]string{{"git", "init", "-q", "--bare", remote}, {"git", "remote", "add", "origin", remote}} {
 		if out, code := run(c...); code != 0 {
 			t.Fatalf("%v: %s", c, out)
+		}
+	}
+
+	for name, text := range map[string]string{"items.json": `[{"id": "R1", "text": "The pump is quiet."}]`, "call.txt": "The pump should be quiet.\n"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
 		}
 	}
 
