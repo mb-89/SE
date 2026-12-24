@@ -240,11 +240,12 @@ func tracked(y sio.IO, dir string) ([]string, bool) {
 	}), true
 }
 
-// asked gives the components of the se.yaml of the folder dir ("" for the project's own); none for one that does not read.
-func asked(x sio.IO, dir string) map[string]entry {
+// asked gives the components of the se.yaml of the folder dir ("" for the project's own), each with the fields of T; none for
+// a file that does not read as these.
+func asked[T any](x sio.IO, dir string) map[string]T {
 	b, err := x.Files.Read(path.Join(dir, sio.ProjectFile))
 	var doc struct {
-		Components map[string]entry `yaml:"components"`
+		Components map[string]T `yaml:"components"`
 	}
 	if err != nil || yaml.Unmarshal(b, &doc) != nil {
 		return nil
@@ -252,22 +253,17 @@ func asked(x sio.IO, dir string) map[string]entry {
 	return doc.Components
 }
 
-// entry is what the setup reads of a component in se.yaml.
-type entry struct {
-	Dev      bool   `yaml:"dev"`
-	Optional bool   `yaml:"optional"`
-	Source   string `yaml:"source"`
-	Version  string `yaml:"version"`
-	Remote   string `yaml:"remote"`
-	Path     string `yaml:"path"`
-	File     string `yaml:"sha256"`
-}
-
 // needs gives the components that the se.yaml of the folder dir ("" for the project's own) asks for, sorted, without those
 // for its development alone and without what brings its own source: modules of templates and tool files.
 func needs(x sio.IO, dir string) []string {
 	var out []string
-	cs := asked(x, dir)
+	cs := asked[struct {
+		Dev      bool   `yaml:"dev"`
+		Optional bool   `yaml:"optional"`
+		Remote   string `yaml:"remote"`
+		Path     string `yaml:"path"`
+		File     string `yaml:"sha256"`
+	}](x, dir)
 	for _, n := range slices.Sorted(maps.Keys(cs)) {
 		if c := cs[n]; n != "se" && !c.Dev && !c.Optional && c.Remote == "" && c.Path == "" && c.File == "" {
 			out = append(out, n)
@@ -282,7 +278,11 @@ func toolFiles(x sio.IO) []string {
 		return nil
 	}
 	var out []string
-	cs := asked(x, "")
+	cs := asked[struct {
+		Source  string `yaml:"source"`
+		Version string `yaml:"version"`
+		File    string `yaml:"sha256"`
+	}](x, "")
 	for _, n := range slices.Sorted(maps.Keys(cs)) {
 		if c := cs[n]; c.File != "" {
 			out = append(out, strings.TrimSpace(n+" "+c.Version)+", a tool file of this project ("+c.Source+")")
