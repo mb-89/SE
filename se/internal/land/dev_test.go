@@ -497,6 +497,33 @@ func TestPushTellsEveryErrorAtOnce(t *testing.T) {
 	}
 }
 
+// fullDisk is a disk that takes no result of the test command of the project.
+type fullDisk struct{ sio.Files }
+
+func (d fullDisk) Write(p string, b []byte, by string) error {
+	if strings.HasPrefix(p, ".se/results/command.") {
+		return errors.New("no space left")
+	}
+	return d.Files.Write(p, b, by)
+}
+
+// Where the tests of the merged tree gave no answer, a push that an open error stops says that too.
+func TestPushTellsThatTheTestsGaveNoAnswer(t *testing.T) {
+	x, tree, g := world(t)
+	_ = tree.Seed("docs/handover.md", []byte("Next: b.\n"))
+	_ = tree.Seed("se.yaml", []byte("components: {se: {config: {sentinel: {tests.command: make check}}}}\n"))
+	if _, err := g.CommitAll("a handover", false); err != nil {
+		t.Fatal(err)
+	}
+	p := programs.NewFake()
+	p.TeachProgram("sh", func([]string, string) sio.Result { return sio.Result{} })
+	x.Programs, x.Files = p, fullDisk{x.Files}
+	a := Push(x, schema(), "", verify)
+	if a.Kind != cli.Refusal || len(a.Each) != 2 || !strings.Contains(a.Each[0].Cause, "handover") || a.Each[1].Cause != "cannot keep the result of the project's tests (no space left)" || a.Each[1].Remedy == "" {
+		t.Errorf("%+v; want the handover, and that the tests gave no answer", a)
+	}
+}
+
 // A fault that stood on the dev branch before the work is a warning in a push that changes its file, and a new one beside it
 // stops the push: with a remote, with none, and in the first push to a remote that holds nothing.
 func TestPushSparesOldPlaces(t *testing.T) {
