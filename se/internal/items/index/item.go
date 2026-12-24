@@ -58,8 +58,7 @@ type Server struct {
 	items    files.Owners
 	remedies map[string]string // module -> the remedy of its refused put
 
-	mu   sync.Mutex  // one put at a time: the index and the findings change together
-	port sio.HubPort // the port of the element; nil before on
+	mu sync.Mutex // one put at a time: the index and the findings change together
 
 	// Fresh, when set, brings the index up to the working tree before a read (Watcher.Fresh).
 	Fresh func() error
@@ -73,11 +72,10 @@ func NewServer(x *Index, tree sio.Files) *Server {
 	return &Server{x: x, tree: tree, items: files.Owners(t.Items), remedies: t.Remedy}
 }
 
-// on makes p the port of the server and of its reporter.
+// on makes p the port of the reporter.
 func (s *Server) on(p sio.HubPort) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.port = p
 	if s.rep == nil {
 		s.rep = NewReporter(p)
 		s.rep.Tree(s.tree)

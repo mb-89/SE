@@ -6,6 +6,7 @@ package index
 // derive, and the items that changed are written to items/changed. What changed is kept for files/since (since.go).
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"maps"
@@ -67,17 +68,16 @@ type Watcher struct {
 	c    *client
 	seen map[string]string // path to the hash the watcher last saw; a put changes the index, not this
 	told string            // the mark that files/changed holds
-	stop chan struct{}
+	ctx  context.Context   // it ends with Close
+	end  func()
 	done chan struct{}
-	once sync.Once
 
-	untold   bool        // the last write of the findings failed; flushing holds it
-	moved    atomic.Bool // the folder is another one: what the index holds is not of it
-	flushing sync.Mutex  // one flush at a time: the watcher's, or a rescan of Fresh
-	marks    sync.Mutex
-	src      sio.Watcher           // the watcher door in use; nil while there is none
-	last     uint64                // the last mark that Fresh asked for
-	waits    map[uint64]chan error // a mark to the Fresh that waits for it
+	untold   bool                        // the last write of the findings failed; flushing holds it
+	moved    atomic.Bool                 // the folder is another one: what the index holds is not of it
+	flushing sync.Mutex                  // one flush at a time: the watcher's, or a rescan of Fresh
+	src      atomic.Pointer[sio.Watcher] // the watcher door in use; it points to nil while there is none
+	last     atomic.Uint64               // the last mark that Fresh asked for
+	waits    sync.Map                    // a mark to the chan error of the Fresh that waits for it
 }
 
 // markWait is how long Fresh waits for its mark before it reads what Git says changed.
@@ -98,7 +98,9 @@ func Watch(x *Index, o WatchOptions) (*Watcher, error) {
 		o.Window = items.Window
 	}
 	w := &Watcher{x: x, o: o, c: &client{o: Options{Port: o.Port, Tree: o.Tree, Session: o.Session}},
-		src: o.Source, seen: map[string]string{}, waits: map[uint64]chan error{}, stop: make(chan struct{}), done: make(chan struct{})}
+		seen: map[string]string{}, done: make(chan struct{})}
+	w.ctx, w.end = context.WithCancel(context.Background())
+	w.use(o.Source)
 	x.mu.RLock()
 	for p, e := range x.entries {
 		w.seen[p] = e.Hash
@@ -124,18 +126,11 @@ func Watch(x *Index, o WatchOptions) (*Watcher, error) {
 // Fresh returns once the index holds every change of the working tree that was made before the call: an answer from
 // the index is then the answer that a read of the files gives.
 func (w *Watcher) Fresh() error {
-	w.marks.Lock()
-	src := w.src
-	w.last++
-	n, got := w.last, make(chan error, 1)
-	w.waits[n] = got
-	w.marks.Unlock()
+	var src sio.Watcher = *w.src.Load()
 	if src != nil {
-		defer func() {
-			w.marks.Lock()
-			delete(w.waits, n)
-			w.marks.Unlock()
-		}()
+		n, got := w.last.Add(1), make(chan error, 1)
+		w.waits.Store(n, got)
+		defer w.waits.Delete(n)
 		if src.Mark(n) == nil {
 			select {
 			case err := <-got:
@@ -153,16 +148,14 @@ func (w *Watcher) Fresh() error {
 
 // reached ends the wait of the Fresh that asked for the mark n.
 func (w *Watcher) reached(n uint64, err error) {
-	w.marks.Lock()
-	defer w.marks.Unlock()
-	if got, ok := w.waits[n]; ok {
-		got <- err
+	if got, ok := w.waits.Load(n); ok {
+		got.(chan error) <- err
 	}
 }
 
 // Close stops the watcher and waits for its goroutine. It closes the watcher door only with Open set.
 func (w *Watcher) Close() {
-	w.once.Do(func() { close(w.stop) })
+	w.end()
 	<-w.done
 }
 
@@ -173,7 +166,7 @@ func (w *Watcher) run() {
 	for {
 		if src != nil {
 			w.follow(src)
-			if w.o.Moved != nil && !w.stopped() && !src.Here() {
+			if w.o.Moved != nil && w.ctx.Err() == nil && !src.Here() {
 				w.moved.Store(true)
 				w.use(nil)
 				_ = src.Close()
@@ -189,7 +182,7 @@ func (w *Watcher) run() {
 			_ = src.Close()
 		}
 		select {
-		case <-w.stop:
+		case <-w.ctx.Done():
 			return
 		case <-w.o.Clock.After(openWait):
 		}
@@ -198,16 +191,6 @@ func (w *Watcher) run() {
 		if b := w.flush(nil, true, false); w.o.OnBurst != nil {
 			w.o.OnBurst(b)
 		}
-	}
-}
-
-// stopped says whether Close was called.
-func (w *Watcher) stopped() bool {
-	select {
-	case <-w.stop:
-		return true
-	default:
-		return false
 	}
 }
 
@@ -220,11 +203,7 @@ func opened(open func() (sio.Watcher, error)) sio.Watcher {
 }
 
 // use makes src the watcher door in use.
-func (w *Watcher) use(src sio.Watcher) {
-	w.marks.Lock()
-	defer w.marks.Unlock()
-	w.src = src
-}
+func (w *Watcher) use(src sio.Watcher) { w.src.Store(&src) }
 
 // follow takes the changes of src in until Close, or until src ends.
 func (w *Watcher) follow(source sio.Watcher) {
@@ -266,7 +245,7 @@ func (w *Watcher) follow(source sio.Watcher) {
 	src := source.Changes()
 	for {
 		select {
-		case <-w.stop:
+		case <-w.ctx.Done():
 			return
 		case c, ok := <-src:
 			if !ok {
@@ -283,16 +262,14 @@ func (w *Watcher) follow(source sio.Watcher) {
 			}
 		case <-timer:
 			// The events that are queued now belong to this burst.
-		drain:
-			for {
+			for more := true; more; {
 				select {
 				case c, ok := <-src:
-					if !ok {
-						break drain
+					if more = ok; ok {
+						add(c)
 					}
-					add(c)
 				default:
-					break drain
+					more = false
 				}
 			}
 			err := flush(len(marks) > 0)
@@ -359,8 +336,22 @@ func (w *Watcher) flush(pending map[string]bool, lost, waited bool) Burst {
 		}
 	}
 
+	var atBase map[string]bool     // the paths that the base holds; asked once per burst at most
+	inGit := func(p string) bool { // Git decides whether a file that is not in the index is an item: it can be ignored
+		if changedAtBase()[p] {
+			return true
+		}
+		if atBase == nil {
+			said := fail
+			if base == "" { // the first commit can come with the file in one burst, or there is none yet
+				said = func(error) {}
+			}
+			atBase = w.c.pathSet("files", at(base), said)
+		}
+		return atBase[p]
+	}
+
 	var put []items.Entry
-	var fresh []items.Entry // paths not in the index: Git decides whether they are items (not ignored)
 	for _, p := range slices.Sorted(maps.Keys(paths)) {
 		data, err := tree.Read(p)
 		_, known := w.x.Get(p)
@@ -379,27 +370,8 @@ func (w *Watcher) flush(pending map[string]bool, lost, waited bool) Burst {
 			continue
 		}
 		b.Read++
-		e := items.Parse(p, data)
-		if known {
-			put = append(put, e)
-		} else {
-			fresh = append(fresh, e)
-		}
-	}
-	if len(fresh) > 0 {
-		ok := changedAtBase()
-		var atBase map[string]bool
-		for _, e := range fresh {
-			if !ok[e.Path] && atBase == nil {
-				said := fail
-				if base == "" { // the first commit can come with the file in one burst, or there is none yet
-					said = func(error) {}
-				}
-				atBase = w.c.pathSet("files", at(base), said)
-			}
-			if ok[e.Path] || atBase[e.Path] {
-				put = append(put, e)
-			}
+		if known || inGit(p) {
+			put = append(put, items.Parse(p, data))
 		}
 	}
 

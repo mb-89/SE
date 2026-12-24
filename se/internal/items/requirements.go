@@ -125,7 +125,7 @@ func restsOn(s string) []string {
 // the places where the process of the project keeps the requirements: a page there lists them, whatever its name.
 func Definitions(p string, b []byte, needs ...string) []Requirement {
 	b = []byte(keep.Plain(string(b)))
-	lines := strings.Split(strings.ReplaceAll(string(b), "\r\n", "\n"), "\n")
+	lines := strings.Split(string(b), "\n")
 	var out []Requirement
 	first := 0 // the first line below the front matter
 	page := pageKind(p)
@@ -148,6 +148,7 @@ func Definitions(p string, b []byte, needs ...string) []Requirement {
 	gap := false                    // a blank line came after the open one's text
 	above := map[int]string{}       // heading level -> the kind that its title names
 	under := map[int]string{}       // heading level -> the ID that the heading defines
+	sections := map[int]int{}       // heading level -> what the heading defines, an index of out: it ends with the next heading that is no deeper
 	fence, item := keep.Fence{}, -1 // the blocks of code; the item itself, an index of out
 	var asides map[int]bool         // the columns of the table that are no text
 	var rests map[int]bool          // those of them that hold what a row rests on
@@ -190,6 +191,12 @@ func Definitions(p string, b []byte, needs ...string) []Requirement {
 			ends := func(lv int, _ string) bool { return lv >= len(h[1]) }
 			maps.DeleteFunc(above, ends)
 			maps.DeleteFunc(under, ends)
+			for lv, n := range sections {
+				if lv >= len(h[1]) {
+					out[n].End = i
+					delete(sections, lv)
+				}
+			}
 			if n := len(h[1]); n < len(record) {
 				record[n] = aRecord.MatchString(h[2])
 				clear(record[n+1:])
@@ -212,7 +219,7 @@ func Definitions(p string, b []byte, needs ...string) []Requirement {
 				}
 				add(m[2], i, m[3])
 				open, level, gap = len(out)-1, len(m[1]), false
-				out[open].Title, under[len(m[1])] = plain(m[3]), m[2]
+				out[open].Title, under[len(m[1])], sections[len(m[1])] = plain(m[3]), m[2], open
 				continue
 			}
 		}
@@ -279,6 +286,9 @@ func Definitions(p string, b []byte, needs ...string) []Requirement {
 			out[at].Text += " " + l
 		}
 	}
+	for _, n := range sections {
+		out[n].End = len(lines)
+	}
 	if item == 0 { // what the requirement itself rests on holds for each facet that names nothing of its own
 		whole := slices.Concat(head.on, out[0].On[len(head.on)+len(head.traced):])
 		for i := range out[0].Facets {
@@ -298,8 +308,6 @@ func Definitions(p string, b []byte, needs ...string) []Requirement {
 		out[i].Later = head.state == Backlogged || later.MatchString(out[i].Text)
 		if out[i].Own { // with no text below its front matter, its line is behind the last one
 			out[i].End = len(lines)
-		} else if h := headingAt.FindStringSubmatch(lines[out[i].Line-1]); h != nil {
-			out[i].End = sectionEnd(lines, out[i].Line, len(h[1]))
 		}
 	}
 	return out
@@ -318,21 +326,6 @@ func deepest(headings map[int]string, but string) (text string) {
 		}
 	}
 	return text
-}
-
-// sectionEnd gives the last line of the section that begins with the heading of the level in the line at: the one before the
-// next heading that is no deeper.
-func sectionEnd(lines []string, at, level int) int {
-	var fence keep.Fence
-	for i := at; i < len(lines); i++ {
-		if fence.In(lines[i]) {
-			continue
-		}
-		if h := headingAt.FindStringSubmatch(lines[i]); h != nil && len(h[1]) <= level {
-			return i
-		}
-	}
-	return len(lines)
 }
 
 // Without gives the file p as the reviewer of a gate reads it: without what is in the backlog (F53.b). clipped are the IDs of
