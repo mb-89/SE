@@ -505,18 +505,6 @@
   v: 1
   value: warning
 - by: se
-  key: rule.chk-045.level
-  source: default
-  type: settings
-  v: 1
-  value: warning
-- by: se
-  key: rule.chk-046.level
-  source: default
-  type: settings
-  v: 1
-  value: error
-- by: se
   key: rule.chk-047.level
   source: default
   type: settings
@@ -534,6 +522,12 @@
   type: settings
   v: 1
   value: error
+- by: se
+  key: rule.chk-100.level
+  source: default
+  type: settings
+  v: 1
+  value: warning
 - by: se
   key: rule.doc-101.level
   source: default

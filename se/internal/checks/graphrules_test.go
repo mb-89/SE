@@ -279,7 +279,7 @@ func TestStatusListsTheSpecificationIssues(t *testing.T) {
 		"a.py": "# serves: R1\n", "modules.yaml": "format: modules/1\nmodule: []\n"})
 	want := func(when string, orphans ...string) {
 		t.Helper()
-		v, err := w.x.Hub.Port("shell")
+		v, err := w.x.Hub.Port("work")
 		if err != nil {
 			t.Fatal(err)
 		}

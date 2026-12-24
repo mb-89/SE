@@ -588,20 +588,6 @@
   "Why": ""
  },
  {
-  "Key": "rule.chk-045.level",
-  "Value": "warning",
-  "Source": "default",
-  "By": "se",
-  "Why": ""
- },
- {
-  "Key": "rule.chk-046.level",
-  "Value": "error",
-  "Source": "default",
-  "By": "se",
-  "Why": ""
- },
- {
   "Key": "rule.chk-047.level",
   "Value": "error",
   "Source": "default",
@@ -618,6 +604,13 @@
  {
   "Key": "rule.chk-099.level",
   "Value": "error",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "rule.chk-100.level",
+  "Value": "warning",
   "Source": "default",
   "By": "se",
   "Why": ""
