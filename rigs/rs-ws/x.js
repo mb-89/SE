@@ -1,0 +1,5 @@
+const {chromium}=require('playwright');(async()=>{const b=await chromium.launch();try{
+const c=await b.newContext({acceptDownloads:true});const g=await c.newPage();g.on('pageerror',e=>console.log('PAGEERR',e.message));g.on('console',m=>console.log('CONSOLE',m.text()));g.on('download',d=>console.log('DOWNLOAD',d.suggestedFilename()));
+await g.goto("http://127.0.0.1:35013/form/a43eabcdfdf80553be617389670d7fe3d19b4d47e37ddc7761f60c762f49dab1");
+const save=async(g)=>{await g.click('#se-act');await g.waitForFunction(()=>{const t=document.querySelector('#se-says').textContent;return t&&t!='Saving.'});console.log('SAYS',await g.textContent('#se-says'),'| disabled',await g.isDisabled('#se-act'))};
+await g.fill('[data-n="title"] textarea','First');await save(g);await g.fill('[data-n="title"] textarea','Second, better');await g.fill('[data-n="why"] textarea','new why');await save(g);await save(g);}catch(e){console.log('ERR',e.message)}await b.close()})()

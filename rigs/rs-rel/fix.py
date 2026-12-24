@@ -1,0 +1,5 @@
+f='fin.py'; t=open(f).read()
+t=t.replace("from lib import *\n","from lib import *\nimport lib\nY='''project:\n  name: proj\ncomponents:\n  se:\n    config:\n      process:\n        rule.chk-028.level: {value: \"off\", why: rig}\n'''\nlib.Y=Y\n",1)
+t=t.replace("""Y+'      release:\\n        copy: {value: "off", why: needs made.txt}\\n'""","""Y+'        release.copy: {value: "off", why: needs made.txt}\\n'""")
+t=t.replace("""Y+'      tests:\\n        command: {value""","""Y+'        tests.command: {value""")
+open(f,'w').write(t)

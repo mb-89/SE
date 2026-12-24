@@ -1,0 +1,47 @@
+package state
+
+import (
+	"strings"
+	"testing"
+
+	"se/internal/testkit/fivesteps"
+)
+
+func TestZZ(t *testing.T) {
+	out := ""
+	const head = "The review.\n\n## Open points\n\nnone\n\nVerdict: passed with fixes, by the reviewer\n"
+	for _, l := range []string{
+		"- Fix: name the unit. Done: a.md:1\n- Fix: spell the title right. Done: a.md:2",
+		"- Fix: name the unit. **Done:** a.md:1\n- Fix: spell the title right. **Done:** a.md:2",
+		"- Fix: change the title to \"The unit is ms.\" Done: a.md:1",
+		"- Fix: strike each row with no proof, e.g. Done: later.",
+	} {
+		x, tree, _ := chapter(t, "Verdict: passed with fixes, by the reviewer\nFix: name the unit\n- Fix: spell the title right")
+		end(t, x, tree, "1.1", "ch1/a/a.md", "the text, repaired")
+		end(t, x, tree, "1.2", "ch1/gate-prep/p.md", "handed over after the repair")
+		end(t, x, tree, "gate-1", "ch1/gate/r.md", head+l+"\n")
+		st, err := ReadStatus(x)
+		n := ""
+		if st.Next != nil {
+			n = st.Next.ID
+		}
+		out += "\n" + l + "\n   => handed to the person: " + strings.Join(st.HandIn, ",") + "; next " + n + ": " + st.Waits[n]
+		if err != nil {
+			out += err.Error()
+		}
+	}
+	x, tree, g := project(t, "work")
+	tree.Delete(fivesteps.Path)
+	_ = tree.Seed(fivesteps.Path, []byte("package model\n\nuses: {\n\t\"fit out;touch pwned\": #Step & {name: \"Plan\", owns: [\"plan.md\"]}\n}\n"))
+	_, _ = g.Commit("process", nil, []string{fivesteps.Path})
+	m, err := Model(tree, g)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out += "\nstep: " + m[0].ID + "\nchoice: " + Choice(tree, g)
+
+	out += "\nnext: " + strings.Join(after(x), "\n")
+	a := StepCmd(x, []string{"done", "fit out;touch pwned"})
+	out += "\nstep done: " + a.Note.Cause + " || " + a.Note.Remedy
+	t.Error(out)
+}

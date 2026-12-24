@@ -1,0 +1,1 @@
+cd /tmp/claude-0/s/696064399085/scratchpad/rs-w2b/new; timeout 900 se test se/internal/state/setting_test.go se/internal/state/underway_test.go se/internal/state/mode_test.go se/internal/state/process_test.go se/internal/land > ../two.log 2>&1

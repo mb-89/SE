@@ -1,0 +1,54 @@
+package state
+import ("testing";"regexp";"fmt")
+func TestZZ(t *testing.T){
+ out:=""
+ old:=regexp.MustCompile(`\b(?:Done|Not done):\s*\S`)
+ for _,l:=range []string{
+ "Fix: name the unit in a.md:3. Done: a.md:3 names it.",
+ "- Fix: name the unit. **Done:** a.md:3",
+ "- **Fix:** name the unit. **Not done:** it is a quotation",
+ "- **Fix:** name the unit. _Done:_ a.md:3",
+ "- Fix: name the unit — Done: a.md:3",
+ "- Fix: name the unit; Done: a.md:3",
+ "- Fix: name the unit (a.md:3) Done: a.md:3",
+ "- Fix: name the unit in `a.md:3` Done: a.md:3",
+ "- Fix: name the unit. (Done: a.md:3)",
+ "- Fix: name the unit. → Done: a.md:3",
+ "- Fix: name the unit. - Done: a.md:3",
+ "- Fix: change the title to \"The unit is ms.\" Done: a.md:3",
+ "- Fix: change the title to “The unit is ms.” Done: a.md:3",
+ "- Fix: run `se check .` Done: a.md:3",
+ "- Fix: the 3.5\" disk has no unit. Done: a.md:3 says \"3.5 inch\"",
+ "- Fix: it doesn't name the unit. Done: it doesn't lack it",
+ "- Fix: strike 'All is well. Done: a.md:1', for a.md lacks it.",
+ "- Fix: strike „Es geht. Done: a.md“, for a.md lacks it.",
+ "- Fix: strike «It works. Done: a.md:1», for a.md lacks it.",
+ "- Fix: strike each row with no proof, e.g. Done: later.",
+ "- Fix: the log of R3 vs. Done: yes in the plan disagree.",
+ "- Fix: each entry ends with a proof, i.e. Done: a file and a line.",
+ "- Fix: the entry says *It works. Done: yes* and has no proof.",
+ "- Fix: a code ``x ` y. Done: z`` stands bare.",
+ "- Fix: name the unit. Done: ",
+ "- Fix: name the unit. Done: <proof>",
+ "- Fix: name the unit.\r\n  Done: a.md:3\r",
+ "- Fix: name the unit.\n  Done: a.md:3",
+ "Fix: name the unit. Done: a.md:3\r",
+ "| Fix: name the unit. | Done: a.md:3 |",
+ "1. Fix: name the unit.",
+ "1. Fix: name the unit. Done: a.md:3",
+ "- [x] Fix: name the unit. Done: a.md:3",
+ "- Fix 1: name the unit.",
+ "- Fix: name the unit. Done. a.md:3",
+ "- Fix: name the unit: Done: a.md:3",
+ "- Fix: name the unit.** Done: a.md:3",
+ "- Fix: name the unit.<br>Done: a.md:3",
+ "- Fix: 单位。 Done: a.md:3",
+ "- Fix: name the unit… Done: a.md:3",
+ "- Fix: the log says it’s fine. Done: a.md:1 is no proof; name one.",
+ }{
+  v,ok:=proposal("Verdict: passed with fixes, by the reviewer\n\n"+l+"\n")
+  o:=0; for _,f:=range v.Fixes{ if !old.MatchString(f){o++}}
+  out += fmt.Sprintf("\nok=%v fixes=%d open old=%d new=%d | %q",ok,len(v.Fixes),o,len(v.Unanswered()),l)
+ }
+ t.Error(out)
+}

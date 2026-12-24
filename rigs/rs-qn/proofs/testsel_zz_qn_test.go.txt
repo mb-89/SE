@@ -1,0 +1,11 @@
+package testsel
+import ("testing";"se/internal/sentinel/shell")
+func TestZZ(t *testing.T){
+ x,tree,_,_:=goWorld(t)
+ _ = tree.Seed("web/[id].test.js", []byte("test('a', () => {})\n"))
+ for _,l:=range []string{`go test -run "$T" ./a`,`T=TestA; go test -run "$T" ./a`,`go test -timeout ${LIMIT} ./a`,`go test -count=$N -run TestB ./b`,`go test -cpuprofile ~/cpu.out ./a`,`go test -run "$(cat want.txt)" ./a`,`go test ./a -args "$HOME/x"`,`go test -run 'TestA|TestB' ./a`,`go test -cover -coverprofile=$TMPDIR/c.out ./a`,`pytest tests -k "$K"`}{
+  rs,err:=shell.Runs(l,false,nil)
+  if err!=nil{t.Error(l,err);continue}
+  for _,r:=range rs{ if g:=Instead(x,"",r.Words);g!=""{t.Errorf("typed %s\n  words %q\n  told  %s",l,r.Words,g)}}
+ }
+}

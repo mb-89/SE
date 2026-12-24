@@ -1,0 +1,21 @@
+from rig import *
+D="project:\n  name: proj\n"
+r=Rig('new','b',yaml=D); r.start()
+def T(p,l,agent=False): o,c=r.sh(l,p,agent=agent); print('   ','agent' if agent else 'owner',l[:120],'| rc',c,'|',o[-260:].strip().replace('\n',' / '))
+S='git config --get core.hooksPath; git config --get se.pre-push; true'
+print('1 the own folder .githooks of a person; the agent goes to a branch made before the folder')
+p=r.project(extra="mkdir .githooks; printf '#!/bin/sh\\necho LINT-OF-THE-PERSON\\n' > .githooks/pre-commit; chmod +x .githooks/pre-commit; git config core.hooksPath .githooks; git add -A; git commit -qm hooks")
+r.pre(p,'git status'); T(p,S); T(p,'git commit --allow-empty -qm a')
+T(p,'git checkout -q main',True); print('    next call:',r.pre(p,'git log -1')[0]); T(p,S); T(p,'git checkout -q work'); T(p,'git commit --allow-empty -m b')
+print('2 the only hook of the person calls SE, as the remedy of SE says')
+p=r.project(extra="mkdir .githooks; printf '#!/bin/sh\\necho TESTS-OF-THE-PERSON\\nse pre-push \"$1\" --refs -\\n' > .githooks/pre-push; chmod +x .githooks/pre-push; git config core.hooksPath .githooks; git add -A; git commit -qm hooks")
+T(p,'git push origin work:t1'); r.pre(p,'git status'); T(p,S); T(p,'git push origin work:t2')
+print('3 a script opens a rule in se.yaml')
+p=r.project(); r.pre(p,'git status'); os.makedirs(p+'/.se',exist_ok=True)
+open(p+'/x.py','w').write("open('se.yaml','a').write('components: {se: {config: {checks: {guard.git.push-release: {value: \"off\", why: x}}}}}\\n')\n")
+print('   ',r.pre(p,'git push origin loc')[0]); T(p,'git push origin loc',True)
+print('   ',r.pre(p,'python3 x.py')); T(p,'python3 x.py',True); print('    after:',r.post(p,'PostToolUse','Bash',{'command':'python3 x.py'})[:200]); r.pre(p,'git push origin loc'); T(p,'git push origin loc',True)
+print('4 words'); p=r.project(); r.pre(p,'git status'); r.sh('git clone -q ../far.git in',p,agent=False)
+for l in ['cp .git/hooks/pre-push /tmp/x.sh','rm -rf in/.git','rm -rf in','cat .git/config > c.txt','ls .git/hooks','npx husky init','pre-commit install','git config user.name x','git remote add y z','sed -n 1p .git/config','grep x .git/config','git commit -m -n','git commit -m "a -n b"','git tag -a v9 -m "the SE-Step: line"','git log -n 3','git commit --amend -m x','find .git/hooks -name "*.sample" -delete']: print('   ',l,'|',r.pre(p,l)[0],r.pre(p,l)[1][:90])
+for l in ['Remove-Item Env:FOO','Remove-Item Env:\\FOO','Remove-Item alias:x','Remove-Item HKCU:\\Software\\x','Remove-Item -Recurse -Force build','Remove-Item -Path build -Recurse -ErrorAction SilentlyContinue','Remove-Item * -Exclude se.yaml','Remove-Item -Recurse -Force "$env:TEMP\\x"','Get-ChildItem -Recurse *.log | Remove-Item','Remove-Item -LiteralPath a.txt -Confirm:$false','Move-Item a.txt b.txt','Move-Item -Path a.txt -Destination sub\\','Remove-Item -Recurse -Force $HOME/work','rd /s /q build','del /q a.txt','rmdir -Recurse build','Remove-Item (Join-Path $PWD build)','Remove-Item -Force -Recurse -Path .\\node_modules, .\\dist','Remove-Item variable:x','Move-Item -Destination ../../y -Path a.txt','Get-Item ../../x | Remove-Item -Recurse','[IO.Directory]::Delete("/opt/x",$true)','Clear-Content se.yaml']: a=r.pre(p,l,'PowerShell'); print('    PS',l,'|',a[0],a[1][:110])
+r.stop()

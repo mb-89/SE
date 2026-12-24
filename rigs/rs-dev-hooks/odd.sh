@@ -1,0 +1,1 @@
+git checkout -q -b 'a;touch${IFS}pwned' main && echo t>t.txt && git add t.txt && git commit -qm theirs && git push -q origin 'a;touch${IFS}pwned' && git checkout -q work

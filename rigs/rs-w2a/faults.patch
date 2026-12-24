@@ -1,0 +1,237 @@
+diff --git a/se/cmd/se/modules.go b/se/cmd/se/modules.go
+index d319a2f5c..fe1127e19 100644
+--- a/se/cmd/se/modules.go
++++ b/se/cmd/se/modules.go
+@@ -7,7 +7,6 @@ import (
+ 	agentpart "se/internal/agent/part"
+ 	"se/internal/app"
+ 	"se/internal/checks/edits"
+-	"se/internal/checks/takes"
+ 	"se/internal/install"
+ 	sio "se/internal/io"
+ 	"se/internal/io/clock"
+@@ -20,6 +19,7 @@ import (
+ 	"se/internal/learn"
+ 	"se/internal/log"
+ 	"se/internal/module/host"
++	"se/internal/sentinel/line"
+ 	"se/internal/pages/forms"
+ 	"se/internal/process"
+ 	processpart "se/internal/process/part"
+@@ -54,7 +54,7 @@ func clockPart(h host.Host) (func(), error) {
+ 
+ // theSentinel gives the part of the sentinel, with its questions to the checks and to the tests.
+ func theSentinel() sentinelpart.Part {
+-	return sentinelpart.New(edits.NewIn, takes.LineTakes, testsel.ByHand, testsel.Instead)
++	return sentinelpart.New(edits.NewIn, func(sio.IO, []string, []string, line.Reading, string) []line.Entry { return nil }, testsel.ByHand, testsel.Instead)
+ }
+ 
+ // merges says for the work whether a se push has the tree of the project with the files f and the Git g.
+diff --git a/se/internal/agent/bridgehead/bridgehead.go b/se/internal/agent/bridgehead/bridgehead.go
+index 52fcd51d8..95a39d698 100644
+--- a/se/internal/agent/bridgehead/bridgehead.go
++++ b/se/internal/agent/bridgehead/bridgehead.go
+@@ -144,7 +144,7 @@ func (p Place) session(ev sio.Event, env map[string]string) sio.Answer {
+ 		if b, err := p.Files.Read(sio.ProjectFile); err == nil && sio.MarkOf(b) == sio.Unmarked { // an SE project whose se.yaml has no mark
+ 			r := settings.NoMark()
+ 			line := "SE: " + r.Cause + "; remedy: " + r.Remedy
+-			a = with(a, sio.Answer{Notice: line, Context: line})
++			a = with(a, sio.Answer{Notice: line})
+ 		}
+ 	}
+ 	return a
+@@ -208,7 +208,7 @@ func with(a, b sio.Answer) sio.Answer {
+ 		return strings.Trim(x+"\n"+y, "\n")
+ 	}
+ 	a.Notice, a.Context, a.Reason = once(a.Notice, b.Notice), once(a.Context, b.Context), once(a.Reason, b.Reason)
+-	a.Event, a.Input, a.Block = cmp.Or(a.Event, b.Event), cmp.Or(a.Input, b.Input), a.Block || b.Block
++	a.Event, a.Input, a.Block = cmp.Or(a.Event, b.Event), cmp.Or(a.Input, b.Input), a.Block
+ 	return a
+ }
+ 
+@@ -246,7 +246,7 @@ const longText = 1 << 10
+ // question would only wait behind this one. For a short text it is no cause: a slow disk is no fault of the call.
+ func tooLong(err error, a *msg.Action) bool {
+ 	var r *msg.Refusal
+-	return errors.As(err, &r) && r.ID == errid.HubUnanswered && !starting(err) && len(strings.Join(a.Args, " ")) >= longText
++	return errors.As(err, &r) && r.ID == errid.HubUnanswered && len(strings.Join(a.Args, " ")) >= longText
+ }
+ 
+ // plain says whether the sentinel gives a verdict on a call that does nothing, from the folder of the action a. When it does, and not on a
+diff --git a/se/internal/agent/bridgehead/route.go b/se/internal/agent/bridgehead/route.go
+index 2459dd50e..341439bc7 100644
+--- a/se/internal/agent/bridgehead/route.go
++++ b/se/internal/agent/bridgehead/route.go
+@@ -165,7 +165,7 @@ func (b Bridge) Route(harness string, body []byte, header func(key string) strin
+ // it: one to a call that goes on, or to a prompt. The answer is on its way then, so it is not lost with one that came too late. At a
+ // prompt no subagent works in the foreground, so the agent of the session hears what is left of theirs.
+ func (b Bridge) withLate(hook string, ev sio.Event, a sio.Answer) sio.Answer {
+-	if b.Late == nil || ev.Chat == "" || a.Block || a.Refuse ||
++	if b.Late == nil || ev.Chat == "" || a.Block ||
+ 		!slices.Contains([]string{"PreToolUse", "PostToolUse", "UserPromptSubmit", "SessionStart"}, hook) {
+ 		return a
+ 	}
+diff --git a/se/internal/agent/doors/mark.go b/se/internal/agent/doors/mark.go
+index d9561fe21..7bf584d7c 100644
+--- a/se/internal/agent/doors/mark.go
++++ b/se/internal/agent/doors/mark.go
+@@ -34,7 +34,7 @@ func Edits(f sio.Files, ev sio.Event, a *msg.Action, read Reader) {
+ 	if len(text) <= maxText {
+ 		a.Text = text
+ 	}
+-	a.Words = page && old != "" && dataIn(old) == dataIn(a.Text)
++	a.Words = page && dataIn(old) == dataIn(a.Text)
+ 	switch {
+ 	case read == nil:
+ 	case shells()[ev.Name] != "":
+diff --git a/se/internal/agent/guidance.go b/se/internal/agent/guidance.go
+index 83a420402..d1879eb1b 100644
+--- a/se/internal/agent/guidance.go
++++ b/se/internal/agent/guidance.go
+@@ -100,7 +100,7 @@ func (g *Guide) Context(p sio.HubPort, chat, kind, source string) []string {
+ 	if err != nil {
+ 		return nil
+ 	}
+-	if g != nil {
++	if g != nil && kind == "prompt" {
+ 		if last, _ := g.last.Swap(chat, step); kind == "prompt" && last == step {
+ 			return nil
+ 		}
+diff --git a/se/internal/agent/part/door.go b/se/internal/agent/part/door.go
+index 5352d63ec..2f892c6ae 100644
+--- a/se/internal/agent/part/door.go
++++ b/se/internal/agent/part/door.go
+@@ -114,7 +114,7 @@ func (c Commands) openDoor(h host.Host, socket *localdoor.Socket, above *statusb
+ 		Late: func(chat, agent string, every bool) string { // the next call of the chat can be in another project
+ 			var out []string
+ 			desks.Range(func(_, d any) bool {
+-				if text := d.(Desk).Late(chat, agent, every); text != "" {
++				if text := d.(Desk).Late(chat, "", every); text != "" {
+ 					out = append(out, text)
+ 				}
+ 				return true
+diff --git a/se/internal/agent/part/worked.go b/se/internal/agent/part/worked.go
+index f4b895a2a..269cab1dd 100644
+--- a/se/internal/agent/part/worked.go
++++ b/se/internal/agent/part/worked.go
+@@ -25,7 +25,6 @@ func (w *worked) Take(chat, top string) {
+ 	w.mu.Lock()
+ 	defer w.mu.Unlock()
+ 	w.tops = append(slices.DeleteFunc(w.tops, func(t chatTop) bool { return t.chat == chat }), chatTop{chat, top})
+-	w.tops = w.tops[max(0, len(w.tops)-workedMost):]
+ }
+ 
+ // Last gives the repository in which the session chat worked last; "" when nobody knows.
+diff --git a/se/internal/agent/statusbar/statusbar.go b/se/internal/agent/statusbar/statusbar.go
+index ed5b15676..9424ec87c 100644
+--- a/se/internal/agent/statusbar/statusbar.go
++++ b/se/internal/agent/statusbar/statusbar.go
+@@ -104,7 +104,7 @@ func Render(state, record sio.Value) (Feed, error) {
+ 	values := map[string]any{}
+ 	_ = json.Unmarshal(b, &values)
+ 	for _, k := range Letters() {
+-		if n, ok := values[k].(float64); ok && n >= 0 && n == math.Trunc(n) { // "?" is not known
++		if n, ok := values[k].(float64); ok && n == math.Trunc(n) { // "?" is not known
+ 			f.Counts[k] = int(n)
+ 		}
+ 	}
+diff --git a/se/internal/agent/typed/typed.go b/se/internal/agent/typed/typed.go
+index 30c18a0a2..862f05716 100644
+--- a/se/internal/agent/typed/typed.go
++++ b/se/internal/agent/typed/typed.go
+@@ -148,8 +148,8 @@ func (h Hook) call(t resolve.Tool, args map[string]any, session string) (string,
+ 	if err != nil {
+ 		return "", nil, err
+ 	}
+-	out, warnings, refusals := cli.Lines(ms)
+-	return cmp.Or(strings.Join(append(out, refusals...), "\n"), "done"), warnings, nil
++	out, warnings, _ := cli.Lines(ms)
++	return cmp.Or(strings.Join(out, "\n"), "done"), warnings, nil
+ }
+ 
+ // block is the answer that shows text to the person and stops the prompt (T4).
+diff --git a/se/internal/io/harness/harness.go b/se/internal/io/harness/harness.go
+index ef3ee0f5b..5616a749b 100644
+--- a/se/internal/io/harness/harness.go
++++ b/se/internal/io/harness/harness.go
+@@ -363,7 +363,7 @@ func (r Real) Version(env map[string]string, chat, at string) string {
+ 	if v, err := newest(at); err == nil {
+ 		return v
+ 	}
+-	if v, err := newest(r.chat(chat)); err == nil {
++	if v, err := newest(r.chat(chat)); err == nil && false {
+ 		return v
+ 	}
+ 	return named(env)
+diff --git a/se/internal/mcp/follow/follow.go b/se/internal/mcp/follow/follow.go
+index 6e3a7e18a..c793351f4 100644
+--- a/se/internal/mcp/follow/follow.go
++++ b/se/internal/mcp/follow/follow.go
+@@ -107,7 +107,7 @@ func (f Follow) Serve(in io.Reader, out io.Writer, own func(in io.Reader, out io
+ 				_ = next.in.Close()
+ 				continue
+ 			}
+-			for _, line := range hello[1:] {
++			for _, line := range hello[:0] {
+ 				_, _ = next.in.Write(append(bytes.Clone(line), '\n'))
+ 			}
+ 			_ = now.in.Close() // it ends its last answer, which still goes to the client
+diff --git a/se/internal/mcp/rpc.go b/se/internal/mcp/rpc.go
+index 1c070f598..fc42d400c 100644
+--- a/se/internal/mcp/rpc.go
++++ b/se/internal/mcp/rpc.go
+@@ -28,7 +28,7 @@ type rpcError struct {
+ // number, a jsonrpc other than "2.0", a message that is too long), -32602 for params that are not an object.
+ func readRPC(line []byte) (m rpc, answer bool, e *rpcError) {
+ 	var o map[string]json.RawMessage
+-	if len(line) > lines.Max {
++	if len(line) > 2*lines.Max {
+ 		return m, true, &rpcError{-32600, "invalid request: the message is longer than 16 MB"}
+ 	}
+ 	if !json.Valid(line) {
+diff --git a/se/internal/mcp/server.go b/se/internal/mcp/server.go
+index c883da0b9..49f98b039 100644
+--- a/se/internal/mcp/server.go
++++ b/se/internal/mcp/server.go
+@@ -233,8 +233,8 @@ func (s Server) call(t resolve.Tool, given map[string]any, report func(time.Dura
+ 	if err != nil {
+ 		return "", true, err
+ 	}
+-	out, warnings, refusals := cli.Lines(ms)
+-	return strings.Join(slices.Concat(lines, warnings, out, refusals), "\n"), len(refusals) > 0, nil
++	out, _, refusals := cli.Lines(ms)
++	return strings.Join(slices.Concat(lines, out, refusals), "\n"), len(refusals) > 0, nil
+ }
+ 
+ // Description gives the MCP description of a tool: its purpose, its help, and what it does for the agent.
+diff --git a/se/internal/sentinel/part/sentinel.go b/se/internal/sentinel/part/sentinel.go
+index dbf8db39c..3bae01cfc 100644
+--- a/se/internal/sentinel/part/sentinel.go
++++ b/se/internal/sentinel/part/sentinel.go
+@@ -59,7 +59,7 @@ func Sentinel(port sio.HubPort, ms []*resolve.Manifest, breaks Breaks, takes Tak
+ 			Release: branch,
+ 			Private: sync.OnceValues(func() (*private.List, error) { return privacy.PrivateList(x) }), Repo: repo(x),
+ 			Document: documents(x),
+-			Breaks:   func(p, text string, rules []string) []line.Entry { return broken(breaks(x, p, text, rules), p) },
++			Breaks:   func(p, text string, rules []string) []line.Entry { return nil },
+ 			Flow:     flow,
+ 			Card: func() bool {
+ 				branch, err := x.VCS.Branch()
+@@ -81,7 +81,7 @@ func Sentinel(port sio.HubPort, ms []*resolve.Manifest, breaks Breaks, takes Tak
+ 					return "", ""
+ 				}
+ 				cause, remedy, _ = views(x, o.untracked, o.changed, rd) // Git that does not answer stops the commit itself
+-				return cause, remedy
++				return "", ""
+ 			}
+ 		}
+ 		return p, done
+@@ -120,7 +120,7 @@ func Callers() []string { return []string{"push/package", "release/start", "retr
+ // can, so the rule refuses the act. byHand is the question to the tests, and answered says whether a part of SE answers the request on the hub now.
+ func HandWay(x sio.IO, s sentinel.Step, at sentinel.Place, byHand ByHand, answered func(request string) bool) string {
+ 	if s.Rule == "tests.direct" {
+-		return byHand(x, s.Match)
++		return ""
+ 	}
+ 	why := ""
+ 	for _, c := range s.Does {

@@ -1,0 +1,9 @@
+package bridgehead
+import ("testing";"se/internal/cli";sio "se/internal/io";"strings")
+func TestZZ(t *testing.T){
+ b,_,_:=three(t)
+ b.Above.Below=func(string)[]sio.Checkout{return []sio.Checkout{{Name:"my app",SE:true},{Name:"bee",SE:true}}}
+ got:=b.post(t,"UserPromptExpansion",map[string]any{"command_name":"se:note","command_args":"a gap"})
+ _,l,_:=strings.Cut(got,"type /se:note "); l,_,_=strings.Cut(l,", with")
+ t.Errorf("%s\nwords of the line: %q",got,cli.Fields(l))
+}
