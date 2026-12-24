@@ -5,6 +5,7 @@ package part
 // the remedy name each wrong field with the allowed values, and detail.errors holds the list.
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -238,8 +239,8 @@ func (s *Documents) Get(r *msg.Request) (*msg.Answer, error) {
 		return nil, err
 	}
 	if a.From != "" {
-		if ad := s.adapterOf(a.From); ad != nil && ad.Direction == "push" {
-			return nil, msg.Refuse(errid.DocPullPushonly, a.From+" is written by the adapter "+ad.Name+", which only pushes",
+		if strings.HasSuffix(a.From, ".md") { // the one adapter that only pushes
+			return nil, msg.Refuse(errid.DocPullPushonly, a.From+" is written by the adapter markdown, which only pushes",
 				"a pull reads a file of an adapter that pulls, such as an HTML page", "edit the home file")
 		}
 		b, err := s.Files.Read(a.From)
@@ -270,21 +271,11 @@ func (s *Documents) Render(r *msg.Request) (*msg.Answer, error) {
 	if err != nil {
 		return nil, err
 	}
-	if a.Adapter == "" {
-		a.Adapter = "html"
-	}
-	as, err := sedoc.Adapters(s.Std)
-	if err != nil {
-		return nil, err
-	}
-	ad := as[a.Adapter]
+	ad := sedoc.Adapters()[cmp.Or(a.Adapter, "html")]
 	if ad == nil {
 		return nil, msg.Refuse(errid.DocAdapter, "no adapter "+a.Adapter, "an adapter of SE: html or markdown", "give html or markdown")
 	}
-	out := a.Out
-	if out == "" {
-		out = strings.TrimSuffix(p, ".md") + extension(ad.Output)
-	}
+	out := cmp.Or(a.Out, strings.TrimSuffix(p, ".md")+ad.Extension)
 	if out == p {
 		return nil, msg.Refuse(errid.DocPath, "the page "+out+" is the home", "a render writes another file than the home",
 			"give out")
@@ -307,25 +298,6 @@ func (s *Documents) Render(r *msg.Request) (*msg.Answer, error) {
 		text += "; " + strings.Join(lines, "; ")
 	}
 	return &msg.Answer{Text: text, Lines: lines, Link: out}, nil
-}
-
-// extension gives the file extension of an output; a Markdown render is not the home, so it gets its own.
-func extension(output string) string {
-	return map[string]string{"html": ".html", "markdown": ".render.md"}[output]
-}
-
-// adapterOf gives the adapter whose output a file of that name is: by its extension.
-func (s *Documents) adapterOf(p string) *sedoc.Adapter {
-	as, err := sedoc.Adapters(s.Std)
-	if err != nil {
-		return nil
-	}
-	for _, a := range as {
-		if strings.HasSuffix(p, extension(a.Output)) || (a.Output == "markdown" && strings.HasSuffix(p, ".md")) {
-			return a
-		}
-	}
-	return nil
 }
 
 // read reads the home at the path given through the gate, and gives its path in the project and its bytes. An edit that a

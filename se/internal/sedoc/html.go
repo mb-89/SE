@@ -13,23 +13,11 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-
-	"se/internal/sedoc/place"
 )
 
 // Render gives the HTML page of the document d and its coverage report (SET1.2).
 func (t *Template) Render(d Doc) ([]byte, []Coverage, error) {
-	as, err := Adapters(t.std)
-	if err != nil {
-		return nil, nil, err
-	}
-	return t.RenderWith(d, as["html"])
-}
-
-// htmlAdapter is the HTML adapter: the layout vocabulary natively, the field table, and one standalone page.
-func htmlAdapter() *Adapter {
-	return &Adapter{Native: map[string]Draw{"se-std/structure/*": drawStructure, "se-std/form": drawForm, "se-std/form/context": drawContext,
-		"se-std/form/applicability-matrix": drawApplies, "se-std/form/options": drawOptions}, Table: htmlTable, Page: htmlPage}
+	return t.RenderWith(d, Adapters()["html"])
 }
 
 // htmlPage writes the page of a document: the body, and the coverage report in the footer.
@@ -132,38 +120,28 @@ dt { font-weight: 600; } dd { margin: 0 0 var(--size-space) 1rem; color: var(--c
 
 // cssTokens gives the style tokens as CSS custom properties: --<group>-<name>.
 func cssTokens(tokens json.RawMessage) string {
-	var groups map[string]map[string]json.RawMessage
+	var groups map[string]map[string]any
 	if json.Unmarshal(tokens, &groups) != nil {
 		return ""
 	}
 	var lines []string
 	for g, toks := range groups {
-		for n, raw := range toks {
-			if strings.HasPrefix(n, "$") {
-				continue
+		for n, tok := range toks {
+			v, _ := getAs[any](tok, "/$value")
+			switch x := v.(type) {
+			case []any:
+				var names []string
+				for _, e := range x {
+					names = append(names, text(e))
+				}
+				v = strings.Join(names, ", ")
+			case map[string]any:
+				size, _ := x["value"].(float64)
+				v = num(size) + text(x["unit"])
 			}
-			var tok struct {
-				Value json.RawMessage `json:"$value"`
+			if s, ok := v.(string); ok && !strings.HasPrefix(n, "$") {
+				lines = append(lines, "  --"+g+"-"+n+": "+s+";")
 			}
-			if json.Unmarshal(raw, &tok) != nil {
-				continue
-			}
-			var s string
-			var list []string
-			var dim struct {
-				Value float64 `json:"value"`
-				Unit  string  `json:"unit"`
-			}
-			switch {
-			case json.Unmarshal(tok.Value, &s) == nil:
-			case json.Unmarshal(tok.Value, &list) == nil:
-				s = strings.Join(list, ", ")
-			case json.Unmarshal(tok.Value, &dim) == nil:
-				s = strconv.FormatFloat(dim.Value, 'g', -1, 64) + dim.Unit
-			default:
-				continue
-			}
-			lines = append(lines, "  --"+g+"-"+n+": "+s+";")
 		}
 	}
 	slices.Sort(lines)
@@ -187,59 +165,69 @@ func drawStructure(b *bytes.Buffer, t *Template, n Node, inst any) {
 
 // field writes a labelled value; with each, one for each item of a list, named by its label.
 func (t *Template) field(b *bytes.Buffer, n Node, inst any) {
+	row := func(label string, v any) {
+		fmt.Fprintf(b, "<dt>%s</dt><dd>%s</dd>", html.EscapeString(label), html.EscapeString(fmt.Sprint(v)))
+	}
 	if n.Each == "" {
 		if v, err := get(inst, n.At); err == nil {
-			fmt.Fprintf(b, "<dl><dt>%s</dt><dd>%s</dd></dl>\n", html.EscapeString(n.Label), html.EscapeString(fmt.Sprint(v)))
+			b.WriteString("<dl>")
+			row(n.Label, v)
+			b.WriteString("</dl>\n")
 		}
 		return
 	}
 	list, _ := getAs[[]any](inst, n.Each)
 	b.WriteString("<dl>\n")
 	for _, it := range list {
-		v, err := get(it, n.At)
-		if err != nil {
-			continue
+		if v, err := get(it, n.At); err == nil {
+			label, _ := getAs[string](it, "/label")
+			row(label, v)
+			b.WriteString("\n")
 		}
-		label, _ := getAs[string](it, "/label")
-		fmt.Fprintf(b, "<dt>%s</dt><dd>%s</dd>\n", html.EscapeString(label), html.EscapeString(fmt.Sprint(v)))
 	}
 	b.WriteString("</dl>\n")
+}
+
+// criterion is a row of a decision matrix, and candidate a column.
+type criterion struct {
+	Key, Label, From string
+	JudgedBy         string `json:"judged_by"`
+	Weight           float64
+}
+
+type candidate struct {
+	Key, Label, Short string
+	Combines          []string
+	Marks             map[string]struct {
+		Mark    *float64
+		Because string
+	}
 }
 
 // matrix writes a decision matrix. Below its table stand the choice of the person and the reasons of the marks, for a
 // phone shows no title of a cell.
 func (t *Template) matrix(b *bytes.Buffer, n Node, inst any) {
-	t.marks(b, n, inst)
-	cols, _ := getAs[[]any](inst, n.Columns)
-	rows, _ := getAs[[]any](inst, n.Rows)
+	rows, cols := listAt[criterion](inst, n.Rows), listAt[candidate](inst, n.Columns)
+	datum, _ := getAs[string](inst, n.Datum)
+	marks(b, rows, cols, datum)
 	labels := map[string]string{}
 	for _, c := range cols {
-		key, _ := getAs[string](c, "/key")
-		labels[key], _ = getAs[string](c, "/label")
+		labels[c.Key] = c.Label
 	}
-	if w, err := get(inst, "/winner"); err == nil {
-		key, _ := getAs[string](w, "/candidate")
-		because, _ := getAs[string](w, "/because")
-		changes, _ := getAs[string](w, "/changes_if")
-		formTable(b, []string{"winner", "because", "changes_if"}, []map[string]any{{"winner": labels[key], "because": because, "changes_if": changes}})
+	if w, ok := getAs[map[string]any](inst, "/winner"); ok {
+		key, _ := w["candidate"].(string)
+		formTable(b, []string{"winner", "because", "changes_if"}, []map[string]any{{"winner": labels[key], "because": text(w["because"]), "changes_if": text(w["changes_if"])}})
 	}
 	var reasons, judged []map[string]any
 	for _, c := range cols {
-		row := map[string]any{}
-		row["candidate"], _ = getAs[string](c, "/label")
+		row := map[string]any{"candidate": c.Label}
 		var of, why []any
-		keys, _ := getAs[[]any](c, "/combines")
-		for _, k := range keys {
-			key, _ := k.(string)
+		for _, key := range c.Combines {
 			of = append(of, labels[key])
 		}
 		for _, r := range rows {
-			key, _ := getAs[string](r, "/key")
-			at := "/marks/" + place.Escape(key)
-			if because, ok := getAs[string](c, at+"/because"); ok {
-				mark, _ := getAs[float64](c, at+"/mark")
-				criterion, _ := getAs[string](r, "/label")
-				why = append(why, signed(mark)+" "+criterion+": "+because)
+			if m := c.Marks[r.Key]; m.Mark != nil && m.Because != "" {
+				why = append(why, signed(*m.Mark)+" "+r.Label+": "+m.Because)
 			}
 		}
 		for k, v := range map[string][]any{"combines": of, "reasons": why} {
@@ -252,9 +240,9 @@ func (t *Template) matrix(b *bytes.Buffer, n Node, inst any) {
 		}
 	}
 	for _, r := range rows {
-		row := map[string]any{}
-		for k, at := range map[string]string{"criterion": "/label", "judged_by": "/judged_by", "from": "/from"} {
-			if v, ok := getAs[string](r, at); ok {
+		row := map[string]any{"criterion": r.Label}
+		for k, v := range map[string]string{"judged_by": r.JudgedBy, "from": r.From} {
+			if v != "" {
 				row[k] = v
 			}
 		}
@@ -272,76 +260,69 @@ func (t *Template) matrix(b *bytes.Buffer, n Node, inst any) {
 
 // marks writes the table of the matrix: a row per criterion with its weight, a column per candidate with its marks, the
 // totals (weight times mark), and the suggestion: the candidate with the highest total.
-func (t *Template) marks(b *bytes.Buffer, n Node, inst any) {
-	rows, _ := getAs[[]any](inst, n.Rows)
-	cols, _ := getAs[[]any](inst, n.Columns)
-	datum, _ := getAs[string](inst, n.Datum)
+func marks(b *bytes.Buffer, rows []criterion, cols []candidate, datum string) {
 	b.WriteString("<div class=\"pugh-scroll\" role=\"region\" aria-label=\"Decision matrix\">\n<table class=\"pugh-matrix\">\n<thead>\n<tr><th>Criterion</th><th>Weight</th>")
 	for _, c := range cols {
-		label, _ := getAs[string](c, "/label")
-		head := label
-		if short, ok := getAs[string](c, "/short"); ok && short != "" {
-			head += " · " + short
+		if c.Short != "" {
+			c.Label += " · " + c.Short
 		}
-		fmt.Fprintf(b, "<th>%s</th>", html.EscapeString(head))
+		fmt.Fprintf(b, "<th>%s</th>", html.EscapeString(c.Label))
 	}
 	b.WriteString("</tr>\n</thead>\n<tbody>\n")
 	totals := make([]float64, len(cols))
 	for _, r := range rows {
-		key, _ := getAs[string](r, "/key")
-		label, _ := getAs[string](r, "/label")
-		weight, _ := getAs[float64](r, "/weight")
-		fmt.Fprintf(b, "<tr><td>%s</td><td>%s</td>", html.EscapeString(label), num(weight))
+		fmt.Fprintf(b, "<tr><td>%s</td><td>%s</td>", html.EscapeString(r.Label), num(r.Weight))
 		for j, c := range cols {
-			at := "/marks/" + place.Escape(key)
-			mv, err := get(c, at+"/mark")
-			if err != nil {
+			m := c.Marks[r.Key]
+			if m.Mark == nil {
 				b.WriteString("<td></td>")
 				continue
 			}
-			mark, _ := mv.(float64)
-			totals[j] += weight * mark
-			class := ""
+			totals[j] += r.Weight * *m.Mark
+			attrs := ""
 			switch {
-			case mark > 0:
-				class = " class=\"pugh-better\""
-			case mark < 0:
-				class = " class=\"pugh-worse\""
+			case *m.Mark > 0:
+				attrs = " class=\"pugh-better\""
+			case *m.Mark < 0:
+				attrs = " class=\"pugh-worse\""
 			}
-			title := ""
-			if because, ok := getAs[string](c, at+"/because"); ok {
-				title = " title=\"" + html.EscapeString(because) + "\""
+			if m.Because != "" {
+				attrs += " title=\"" + html.EscapeString(m.Because) + "\""
 			}
-			fmt.Fprintf(b, "<td%s%s>%s</td>", class, title, signed(mark))
+			fmt.Fprintf(b, "<td%s>%s</td>", attrs, signed(*m.Mark))
 		}
 		b.WriteString("</tr>\n")
 	}
 	b.WriteString("<tr class=\"pugh-total\"><td>Total</td><td></td>")
-	for j := range cols {
-		fmt.Fprintf(b, "<td>%s</td>", signed(totals[j]))
-	}
-	b.WriteString("</tr>\n</tbody>\n</table>\n</div>\n")
-	best, datumLabel := -1, ""
+	best, datumLabel := 0, ""
 	for j, c := range cols {
-		k, _ := getAs[string](c, "/key")
-		if k == datum {
-			datumLabel, _ = getAs[string](c, "/label")
+		fmt.Fprintf(b, "<td>%s</td>", signed(totals[j]))
+		if c.Key == datum {
+			datumLabel = c.Label
 		}
-		if best < 0 || totals[j] > totals[best] {
+		if totals[j] > totals[best] {
 			best = j
 		}
 	}
-	if best < 0 {
-		return
-	}
-	label, _ := getAs[string](cols[best], "/label")
-	if k, _ := getAs[string](cols[best], "/key"); k == datum || totals[best] <= 0 {
+	b.WriteString("</tr>\n</tbody>\n</table>\n</div>\n")
+	switch {
+	case len(cols) == 0:
+	case cols[best].Key == datum || totals[best] <= 0:
 		fmt.Fprintf(b, "<p class=\"pugh-suggestion\">Keep %s: nothing beats it</p>\n", html.EscapeString(datumLabel))
-		return
+	default: // the choice alone: the matrix above compares it with the others, so no other option stands here
+		fmt.Fprintf(b, "<p class=\"pugh-suggestion\">Suggestion: %s</p>\n", html.EscapeString(cols[best].Label))
 	}
-	// the choice alone: the matrix above compares it with the others, so no other option stands here
-	fmt.Fprintf(b, "<p class=\"pugh-suggestion\">Suggestion: %s</p>\n", html.EscapeString(label))
 }
+
+// listAt gives the objects of the list at the pointer p of v; what is not there yet stays empty.
+func listAt[T any](v any, p string) (out []T) {
+	list, _ := get(v, p)
+	b, _ := json.Marshal(list)
+	_ = json.Unmarshal(b, &out)
+	return out
+}
+
+func text(v any) string { s, _ := v.(string); return s }
 
 func num(x float64) string { return strconv.FormatFloat(x, 'g', -1, 64) }
 

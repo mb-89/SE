@@ -204,7 +204,7 @@ func TestFormPages(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, c := range report {
-			if c.Level != Native {
+			if c.By == FieldTable {
 				t.Errorf("%s: %s", name, c)
 			}
 		}

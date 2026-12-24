@@ -7,9 +7,11 @@ package sedoc
 // names the alternatives that unification would drop without a word (a widening such as a longer list of values).
 
 import (
+	"cmp"
 	"fmt"
 	"io/fs"
 	"path"
+	"slices"
 	"strings"
 
 	"cuelang.org/go/cue"
@@ -37,16 +39,25 @@ func (e *ConflictError) Error() string {
 		errid.DocTemplateConflict, Module, e.Template, e.Field, e.Ancestor, e.Detail)
 }
 
+// labelled gives the first field of the declarations with a name that is right; nil for none.
+func labelled(decls []ast.Decl, right func(name string) bool) *ast.Field {
+	for _, d := range decls {
+		if f, ok := d.(*ast.Field); ok {
+			if n, _, err := ast.LabelName(f.Label); err == nil && right(n) {
+				return f
+			}
+		}
+	}
+	return nil
+}
+
 // defName gives the name of the definition of the template name in the declarations of its file: item/card gives Card, and
 // form/prior-art gives PriorArt. The file writes the name with its large letters: item/stepitem gives StepItem.
 func defName(decls []ast.Decl, name string) string {
 	words := strings.Split(path.Base(name), "-")
-	for _, d := range decls {
-		if f, ok := d.(*ast.Field); ok {
-			if n, _, err := ast.LabelName(f.Label); err == nil && strings.EqualFold(n, "#"+strings.Join(words, "")) {
-				return n[1:]
-			}
-		}
+	def := ""
+	if labelled(decls, func(n string) bool { def = n; return strings.EqualFold(n, "#"+strings.Join(words, "")) }) != nil {
+		return def[1:]
 	}
 	for i, w := range words {
 		if w != "" {
@@ -67,18 +78,28 @@ func parsed(std fs.FS, p string) (*ast.File, error) {
 
 // metaOf gives the template field of f and the other declarations.
 func metaOf(f *ast.File) (*ast.Field, []ast.Decl) {
-	var meta *ast.Field
-	var rest []ast.Decl
-	for _, d := range f.Decls {
-		if fl, ok := d.(*ast.Field); ok {
-			if n, _, err := ast.LabelName(fl.Label); err == nil && n == "template" {
-				meta = fl
-				continue
-			}
-		}
-		rest = append(rest, d)
+	meta := labelled(f.Decls, func(n string) bool { return n == "template" })
+	return meta, slices.DeleteFunc(slices.Clone(f.Decls), func(d ast.Decl) bool { return meta != nil && d == ast.Decl(meta) })
+}
+
+// header reads the header of a template at where: its name, its version, its ancestry and the form of its home, with the
+// templates that it uses.
+func (t *Template) header(where string, v cue.Value) (uses []string, err error) {
+	err = v.Decode(&struct {
+		Name     *string   `json:"name"`
+		Version  *string   `json:"version"`
+		Ancestry *[]string `json:"ancestry"`
+		Steps    *[]string `json:"steps"`
+		Home     *string   `json:"home"`
+		Uses     *[]string `json:"uses"`
+	}{&t.Name, &t.Version, &t.Ancestry, &t.Steps, &t.HomeForm, &uses})
+	if err != nil {
+		return nil, fmt.Errorf("%s: content.cue names no template version", where)
 	}
-	return meta, rest
+	if t.HomeForm != HomeFenced && t.HomeForm != HomeFrontMatter {
+		return nil, fmt.Errorf("%s: the home form %q is neither %s nor %s", where, t.HomeForm, HomeFenced, HomeFrontMatter)
+	}
+	return uses, nil
 }
 
 // compile builds the content of the template name from its own file and the files of its ancestors, fills in the
@@ -88,33 +109,21 @@ func compile(ctx *cue.Context, std fs.FS, t *Template, name string, content []by
 	if err != nil {
 		return cue.Value{}, fmt.Errorf("%s/%s: %w", Module, name, err)
 	}
+	where := Module + "/" + name
 	meta, own := metaOf(file)
 	if meta == nil {
-		return cue.Value{}, fmt.Errorf("%s/%s: content.cue names no template version", Module, name)
+		return cue.Value{}, fmt.Errorf("%s: content.cue names no template version", where)
 	}
-	hdr := ctx.BuildExpr(meta.Value)
-	var head struct {
-		Name     *string   `json:"name"`
-		Version  *string   `json:"version"`
-		Ancestry *[]string `json:"ancestry"`
-		Steps    *[]string `json:"steps"`
-		Home     string    `json:"home"`
-		Uses     []string  `json:"uses"`
+	uses, err := t.header(where, ctx.BuildExpr(meta.Value))
+	if err != nil {
+		return cue.Value{}, err
 	}
-	head.Name, head.Version, head.Ancestry, head.Steps = &t.Name, &t.Version, &t.Ancestry, &t.Steps
-	if err := hdr.Decode(&head); err != nil || t.Version == "" {
-		return cue.Value{}, fmt.Errorf("%s/%s: content.cue names no template version", Module, name)
-	}
-	t.HomeForm = head.Home
-	if t.HomeForm == "" {
-		t.HomeForm = HomeFenced
-	}
-	if t.HomeForm != HomeFenced && t.HomeForm != HomeFrontMatter {
-		return cue.Value{}, fmt.Errorf("%s/%s: the home form %q is neither %s nor %s", Module, name, t.HomeForm, HomeFenced, HomeFrontMatter)
+	if t.Version == "" {
+		return cue.Value{}, fmt.Errorf("%s: content.cue names no template version", where)
 	}
 	t.def = defName(own, name)
 	t.sources = map[string]string{}
-	if t.fields = fieldsBy(t.sources, own, t.def); t.fields == nil { // it has no open shape
+	if t.fields = fieldsBy(t.sources, openShape(own, t.def), t.def); t.fields == nil { // it has no open shape
 		t.fields = fieldsOfDef(t.sources, own, t.def)
 	}
 	other := func(id, what string) (string, []ast.Decl, error) {
@@ -139,14 +148,14 @@ func compile(ctx *cue.Context, std fs.FS, t *Template, name string, content []by
 		a := ancestor{dir, defName(decls, dir)}
 		anc, ancNames = append(anc, decls...), append(ancNames, a)
 		t.Parents = append(t.Parents, a.def)
-		t.fields = append(fieldsBy(t.sources, decls, a.def), t.fields...) // those of the farthest ancestor first
+		t.fields = append(fieldsBy(t.sources, openShape(decls, a.def), a.def), t.fields...) // those of the farthest ancestor first
 	}
 	if len(anc) > 0 {
 		if err := narrows(ctx, name, t.def, ancNames, anc, own); err != nil {
 			return cue.Value{}, err
 		}
 	}
-	for _, id := range head.Uses { // a template that stands inside this one: no parent, only a name that this one uses
+	for _, id := range uses { // a template that stands inside this one: no parent, only a name that this one uses
 		_, decls, err := other(id, "used template")
 		if err != nil {
 			return cue.Value{}, err
@@ -199,15 +208,11 @@ func fieldsOfDef(sources map[string]string, decls []ast.Decl, def string) (names
 				in(a)
 			}
 		case *ast.StructLit:
-			names = append(names, fieldsBy(sources, []ast.Decl{&ast.Field{Label: ast.NewIdent(def), Value: v}}, def)...)
+			names = append(names, fieldsBy(sources, v.Elts, def)...)
 		}
 	}
-	for _, d := range decls {
-		if f, ok := d.(*ast.Field); ok {
-			if n, _, err := ast.LabelName(f.Label); err == nil && n == "#"+def {
-				in(f.Value)
-			}
-		}
+	if f := labelled(decls, func(n string) bool { return n == "#"+def }); f != nil {
+		in(f.Value)
 	}
 	return names
 }
@@ -218,30 +223,22 @@ type ancestor struct{ name, def string }
 // openShape gives the declarations of the open shape of the definition def, such as Card: {Item, ...}; none when the
 // template has none.
 func openShape(decls []ast.Decl, def string) []ast.Decl {
-	for _, d := range decls {
-		if f, ok := d.(*ast.Field); ok {
-			if n, _, err := ast.LabelName(f.Label); err == nil && n == def {
-				if lit, ok := f.Value.(*ast.StructLit); ok {
-					return lit.Elts
-				}
-			}
+	if f := labelled(decls, func(n string) bool { return n == def }); f != nil {
+		if lit, ok := f.Value.(*ast.StructLit); ok {
+			return lit.Elts
 		}
 	}
 	return nil
 }
 
-// fieldsBy notes def as the source of each field that its open shape writes and no template before it wrote. It gives the
-// fields of the shape in their order.
-func fieldsBy(sources map[string]string, decls []ast.Decl, def string) (names []string) {
-	for _, d := range openShape(decls, def) {
+// fieldsBy notes def as the source of each field in the shape that no template before it wrote. It gives the fields of the
+// shape in their order.
+func fieldsBy(sources map[string]string, shape []ast.Decl, def string) (names []string) {
+	for _, d := range shape {
 		if f, ok := d.(*ast.Field); ok {
-			n, _, err := ast.LabelName(f.Label)
-			if err != nil {
-				continue
-			}
-			names = append(names, n)
-			if sources[n] == "" {
-				sources[n] = def
+			if n, _, err := ast.LabelName(f.Label); err == nil {
+				names = append(names, n)
+				sources[n] = cmp.Or(sources[n], def)
 			}
 		}
 	}

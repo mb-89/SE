@@ -58,8 +58,7 @@ func (t *Template) parts(d Doc) (head *yaml.Node, body map[string]any, err error
 		return nil, nil, err
 	}
 	if d.State == Draft {
-		head.Content = append(head.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: StateKey},
-			&yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: Draft})
+		head.Content = append(head.Content, scalar("!!str", StateKey), scalar("!!str", Draft))
 	}
 	if body, ok = m[BodyField].(map[string]any); !ok && m[BodyField] != nil {
 		return nil, nil, fmt.Errorf("the field %s must hold parts (lead, outline, sections)", BodyField)
@@ -223,13 +222,9 @@ func written(text, eol string) []string {
 
 // readFrontMatter reads a home whose front matter holds the instance: fm is the front matter, body the rest.
 func readFrontMatter(fm, body string) (Doc, error) {
-	var v map[string]any
-	if err := yaml.Unmarshal([]byte(fm), &v); err != nil {
-		return Doc{}, fmt.Errorf("the front matter of the home: %w", err)
-	}
-	inst, err := decode(mustJSON(v))
+	inst, err := fromYAML(fm)
 	if err != nil {
-		return Doc{}, fmt.Errorf("the front matter holds no JSON value: %w", err)
+		return Doc{}, fmt.Errorf("the front matter of the home: %w", err)
 	}
 	m, ok := inst.(map[string]any)
 	if !ok {

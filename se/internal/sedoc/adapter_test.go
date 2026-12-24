@@ -3,6 +3,7 @@ package sedoc
 import (
 	"bytes"
 	"io/fs"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -15,7 +16,7 @@ import (
 func testStd(t *testing.T) fs.FS {
 	t.Helper()
 	m := fstest.MapFS{}
-	for _, p := range []string{"structure/structure.cue", "structure/adapter.cue", "style/tokens.json"} {
+	for _, p := range []string{"structure/structure.cue", "style/tokens.json"} {
 		b, err := fs.ReadFile(std.FS, p)
 		if err != nil {
 			t.Fatal(err)
@@ -53,13 +54,12 @@ func memo(t *testing.T) (*Template, Doc) {
 	return tp, Doc{Template: tp.Ref(), ID: "m", State: Draft, Instance: inst}
 }
 
-// testAdapter is an adapter of the tests with the coverage given; its natives write their match.
-func testAdapter(name, direction string, cov ...Entry) *Adapter {
-	a := &Adapter{Manifest: Manifest{Name: name, Output: "html", Direction: direction, Coverage: cov}, Native: map[string]Draw{},
+// testAdapter is an adapter of the tests with a renderer for each match; it writes the match.
+func testAdapter(matches ...string) *Adapter {
+	a := &Adapter{Native: map[string]Draw{},
 		Table: func(b *bytes.Buffer, label string, rows []Row) { b.WriteString("[table " + label + "]") },
 		Page:  func(_ *Template, _ Doc, body []byte, _ []Coverage) ([]byte, error) { return body, nil }}
-	for _, e := range cov {
-		match := e.Match
+	for _, match := range matches {
 		a.Native[match] = func(b *bytes.Buffer, _ *Template, n Node, _ any) { b.WriteString("[" + match + " " + n.Node + "]") }
 	}
 	return a
@@ -69,10 +69,7 @@ func testAdapter(name, direction string, cov ...Entry) *Adapter {
 // fields, and the report names it with fallback and field-table.
 func TestUnknownWidgetFieldTable(t *testing.T) {
 	tp, d := memo(t)
-	as, err := Adapters(std.FS)
-	if err != nil {
-		t.Fatal(err)
-	}
+	as := Adapters()
 	page, report, err := tp.RenderWith(d, as["html"])
 	if err != nil {
 		t.Fatal(err)
@@ -83,13 +80,7 @@ func TestUnknownWidgetFieldTable(t *testing.T) {
 			t.Errorf("the page has no %s:\n%s", want, page)
 		}
 	}
-	got := false
-	for _, c := range report {
-		if c.Pointer == "/gizmo" && c.Template == "test/gizmo" && c.Level == Fallback && c.By == FieldTable {
-			got = true
-		}
-	}
-	if !got {
+	if !slices.Contains(report, Coverage{"/gizmo", "test/gizmo", FieldTable}) {
 		t.Errorf("report %+v; want /gizmo as fallback by field-table", report)
 	}
 	md, report, err := tp.RenderWith(d, as["markdown"])
@@ -102,44 +93,36 @@ func TestUnknownWidgetFieldTable(t *testing.T) {
 // the report names the ancestor.
 func TestAncestorFallback(t *testing.T) {
 	tp, d := memo(t)
-	a := testAdapter("t", "both", Entry{"se-std/structure/*", Native}, Entry{"test/card", Native})
+	a := testAdapter("se-std/structure/*", "test/card")
 	page, report, _ := tp.RenderWith(d, a)
 	if !strings.Contains(string(page), "[test/card widget]") {
 		t.Errorf("page %s; want the test/card renderer", page)
 	}
-	if !containsCoverage(report, Coverage{"/card", "test/card/special", Native, "test/card"}) {
+	if !slices.Contains(report, Coverage{"/card", "test/card/special", "test/card"}) {
 		t.Errorf("report %+v; want /card drawn by test/card", report)
 	}
 }
 
-// T3 (SET1.2): an exact native entry wins over a native pattern, wherever it stands.
-func TestExactBeatsPattern(t *testing.T) {
-	a := testAdapter("t", "both", Entry{"test/card/*", Native}, Entry{"test/card/special", Native})
-	if c := a.pick("test/card/special", []string{"test/card"}); c.by != "test/card/special" || !c.own {
-		t.Errorf("picked %+v; want the exact entry", c)
-	}
-	if c := a.pick("test/card/other", nil); c.by != "test/card/*" || !c.own {
-		t.Errorf("picked %+v; want the pattern", c)
-	}
-	b := testAdapter("t", "both", Entry{"test/card", Native}, Entry{"test/fragment", Native})
-	if c := b.pick("test/card/special", []string{"test/card", "test/fragment"}); c.by != "test/card" {
-		t.Errorf("picked %+v; want the nearest ancestor", c)
-	}
-}
-
-// T4 (SET1.2): a none entry is not applicable; the next entry decides, and the field table last.
-func TestNoneIsNotApplicable(t *testing.T) {
-	a := testAdapter("t", "both", Entry{"test/card/special", None}, Entry{"test/card", Native})
-	if c := a.pick("test/card/special", []string{"test/card"}); c.by != "test/card" || c.level != Native {
-		t.Errorf("picked %+v; want the ancestor after none", c)
-	}
-	b := testAdapter("t", "both", Entry{"test/card/special", None})
-	if c := b.pick("test/card/special", nil); c.by != FieldTable || c.level != Fallback {
-		t.Errorf("picked %+v; want the field table", c)
-	}
-	f := testAdapter("t", "both", Entry{"test/card/*", Fallback}, Entry{"test/card", Native})
-	if c := f.pick("test/card/special", []string{"test/card"}); c.by != FieldTable {
-		t.Errorf("picked %+v; a fallback of the template itself ranks over the ancestor", c)
+// T3 and T4 (SET1.2): a renderer of the template itself wins over a pattern, a pattern over an ancestor, and the nearest
+// ancestor over the next. The field table is last.
+func TestTheNearestRendererDraws(t *testing.T) {
+	for _, c := range []struct {
+		has  []string
+		id   string
+		want string
+		own  bool
+	}{
+		{[]string{"test/card/*", "test/card/special"}, "test/card/special", "test/card/special", true},
+		{[]string{"test/card/*", "test/card/special"}, "test/card/other", "test/card/*", true},
+		{[]string{"*", "test/*"}, "test/card/special", "test/*", true},
+		{[]string{"*"}, "plain", "*", true},
+		{[]string{"test/card/*", "test/card"}, "test/card/special", "test/card/*", true},
+		{[]string{"test/fragment", "test/card"}, "test/card/special", "test/card", false},
+		{[]string{"test/car/*", "test"}, "test/card/special", FieldTable, false},
+	} {
+		if by, draw, own := testAdapter(c.has...).pick(c.id, []string{"test/card", "test/fragment"}); by != c.want || own != c.own || (draw == nil) != (by == FieldTable) {
+			t.Errorf("%s of %v is drawn by %s, own %v; want %s", c.id, c.has, by, own, c.want)
+		}
 	}
 }
 
@@ -163,37 +146,4 @@ func TestFieldTableRoundTrip(t *testing.T) {
 	if again, _ := tp.Home(back); !bytes.Equal(again, home) {
 		t.Errorf("home to HTML to home differs:\n%s\n---\n%s", home, again)
 	}
-}
-
-// T7 (SET1.2): a manifest with an unknown level or direction is refused at load, with its path.
-func TestManifestChecked(t *testing.T) {
-	for name, src := range map[string]string{
-		"bad level":     `adapter: {name: "x", output: "html", direction: "both", tokens: [], coverage: [{match: "*", level: "partly"}]}`,
-		"bad direction": `adapter: {name: "x", output: "html", direction: "sideways", tokens: [], coverage: []}`,
-		"unknown field": `adapter: {name: "x", output: "html", direction: "push", tokens: [], coverage: [], colour: "red"}`,
-	} {
-		if _, err := LoadManifest(std.FS, "adapters/x.cue", []byte(src)); err == nil || !strings.Contains(err.Error(), "adapters/x.cue") {
-			t.Errorf("%s: %v; want a refusal that names adapters/x.cue", name, err)
-		}
-	}
-	if _, err := LoadManifest(std.FS, "adapters/ok.cue", []byte(`adapter: {name: "x", output: "html", direction: "push", tokens: [], coverage: [{match: "*", level: "native"}]}`)); err != nil {
-		t.Errorf("a right manifest: %v", err)
-	}
-	if err := testAdapter("t", "both").check(); err != nil {
-		t.Errorf("no coverage: %v", err)
-	}
-	a := testAdapter("t", "both", Entry{"x", Native})
-	delete(a.Native, "x")
-	if err := a.check(); err == nil {
-		t.Error("a native entry with no renderer passed")
-	}
-}
-
-func containsCoverage(cs []Coverage, want Coverage) bool {
-	for _, c := range cs {
-		if c == want {
-			return true
-		}
-	}
-	return false
 }

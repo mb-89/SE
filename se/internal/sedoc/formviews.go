@@ -17,33 +17,30 @@ import (
 // flow. The table below has the same flows in full.
 func drawContext(b *bytes.Buffer, _ *Template, _ Node, inst any) {
 	const lane, gap, textMost = 30, 14, 11 // the height of an arrow, the space between two names, the letters above an arrow
-	outside, _ := getAs[[]any](inst, "/outside")
-	flows, _ := getAs[[]any](inst, "/flows")
-	system, _ := getAs[string](inst, "/system")
+	type flow struct{ Outside, Way, What string }
 	type name struct {
-		text  string
-		flows []any
+		Name    string
+		Stories any
+		flows   []flow
 	}
+	flows := listAt[flow](inst, "/flows")
+	system, _ := getAs[string](inst, "/system")
 	var sides [2][]name // left, right
 	var high [2]int
 	var rows []map[string]any
-	for _, o := range outside {
-		n := name{}
-		n.text, _ = getAs[string](o, "/name")
-		side, row := 0, map[string]any{"outside": n.text}
-		row["stories"], _ = get(o, "/stories")
+	for _, n := range listAt[name](inst, "/outside") {
+		side, row := 0, map[string]any{"outside": n.Name, "stories": n.Stories}
 		for _, f := range flows {
-			if to, _ := getAs[string](f, "/outside"); to != n.text {
+			if f.Outside != n.Name {
 				continue
 			}
 			n.flows = append(n.flows, f)
-			what, _ := getAs[string](f, "/what")
 			col := "gives"
-			if way, _ := getAs[string](f, "/way"); way == "out" {
+			if f.Way == "out" {
 				side, col = 1, "gets"
 			}
 			had, _ := row[col].([]any)
-			row[col] = append(had, what)
+			row[col] = append(had, f.What)
 		}
 		rows = append(rows, row)
 		if len(n.flows) > 0 { // a draft may lack them
@@ -67,14 +64,13 @@ func drawContext(b *bytes.Buffer, _ *Template, _ Node, inst any) {
 		y := (h-high[side])/2 + gap/2
 		for _, n := range names {
 			tall := lane * len(n.flows)
-			fmt.Fprintf(b, "<rect x=\"%d\" y=\"%d\" width=\"74\" height=\"%d\" rx=\"5\"/><text x=\"%d\" y=\"%d\">%s</text>\n", x, y, tall, x+37, y+tall/2+5, html.EscapeString(cut(n.text, textMost)))
+			fmt.Fprintf(b, "<rect x=\"%d\" y=\"%d\" width=\"74\" height=\"%d\" rx=\"5\"/><text x=\"%d\" y=\"%d\">%s</text>\n", x, y, tall, x+37, y+tall/2+5, html.EscapeString(cut(n.Name, textMost)))
 			for i, f := range n.flows {
 				from, to, at := near, far, y+lane*i+lane-8
-				if way, _ := getAs[string](f, "/way"); way == "out" {
+				if f.Way == "out" {
 					from, to = far, near
 				}
-				what, _ := getAs[string](f, "/what")
-				fmt.Fprintf(b, "<path d=\"M%d %dH%d\" marker-end=\"url(#se-tip)\"/><text x=\"%d\" y=\"%d\">%s</text>\n", from, at, to, (near+far)/2, at-5, html.EscapeString(cut(what, textMost)))
+				fmt.Fprintf(b, "<path d=\"M%d %dH%d\" marker-end=\"url(#se-tip)\"/><text x=\"%d\" y=\"%d\">%s</text>\n", from, at, to, (near+far)/2, at-5, html.EscapeString(cut(f.What, textMost)))
 			}
 			y += tall + gap
 		}
@@ -93,7 +89,10 @@ func cut(s string, most int) string {
 
 // drawApplies draws a mark where a use case or a quality matters in a phase. The template has the names of the phases.
 func drawApplies(b *bytes.Buffer, t *Template, _ Node, inst any) {
-	rows, _ := getAs[[]any](inst, "/matrix")
+	rows := listAt[struct {
+		What   string
+		Phases []string
+	}](inst, "/matrix")
 	out, _ := getAs[[]any](inst, "/left_out")
 	var phases, key []string
 	if it, err := t.schema.LookupPath(cue.MakePath(cue.Hid("_names", "_"))).Fields(); err == nil {
@@ -109,11 +108,9 @@ func drawApplies(b *bytes.Buffer, t *Template, _ Node, inst any) {
 	}
 	b.WriteString("<table class=\"se-grid se-marks\">\n<thead><tr><td></td><th>" + strings.Join(phases, "</th><th>") + "</th></tr></thead>\n<tbody>\n")
 	for _, r := range rows {
-		what, _ := getAs[string](r, "/what")
-		in, _ := getAs[[]any](r, "/phases")
-		fmt.Fprintf(b, "<tr><td>%s</td>", html.EscapeString(what))
+		fmt.Fprintf(b, "<tr><td>%s</td>", html.EscapeString(r.What))
 		for _, p := range phases {
-			b.WriteString(map[bool]string{true: "<td>✓</td>", false: "<td></td>"}[slices.Contains(in, any(p))])
+			b.WriteString(map[bool]string{true: "<td>✓</td>", false: "<td></td>"}[slices.Contains(r.Phases, p)])
 		}
 		b.WriteString("</tr>\n")
 	}
