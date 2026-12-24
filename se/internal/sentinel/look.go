@@ -106,11 +106,8 @@ func texts(f sio.Files, w line.Entry) map[string][]byte {
 	ps := []string{w.Match}
 	if strings.HasSuffix(w.Match, "/") {
 		ns, err := f.List(path.Clean(w.Match))
-		if err != nil {
-			if !errors.Is(err, sio.ErrNotFound) {
-				out[w.Match] = nil
-			}
-			return out
+		if err != nil && !errors.Is(err, sio.ErrNotFound) {
+			return map[string][]byte{w.Match: nil}
 		}
 		ps = nil
 		for _, n := range ns {

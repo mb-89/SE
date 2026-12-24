@@ -164,7 +164,7 @@ func lex(s string, ps bool) (line, error) {
 			b.WriteString(string(rs[i : j+1]))
 			inWord, i = true, j
 		case !ps && r == '(' && inWord && strings.HasSuffix(b.String(), "="): // an array: a=(b c)
-			j, ok := closing(rs, i, ps)
+			j, ok := closing(rs, i, ps, 0)
 			if !ok {
 				return out, errUnparsed
 			}
@@ -172,7 +172,7 @@ func lex(s string, ps bool) (line, error) {
 			b.WriteString(string(rs[i : j+1]))
 			i = j
 		case !ps && r == '(' && !inWord && arithmetic(rs, i, &again):
-			i, _ = closing(rs, i, ps)
+			i, _ = closing(rs, i, ps, 0)
 		case !ps && strings.ContainsRune("()<>|&", r) && inTest(cur, &again): // [[ a < b && (c || d) ]]
 			b.WriteRune(r)
 			inWord = true
@@ -255,7 +255,7 @@ func double(rs []rune, i int, ps bool, b *strings.Builder, w *word) (int, bool) 
 				w.subs = append(w.subs, in)
 			}
 			if j+1 < len(rs) && rs[j+1] == '(' {
-				k, ok := closing(rs, j+1, ps)
+				k, ok := closing(rs, j+1, ps, 0)
 				if !ok {
 					return 0, false
 				}
@@ -324,15 +324,12 @@ func End(rs []rune, i int, ps bool) (int, bool) {
 	if rs[i] == '`' {
 		return backtick(rs, i)
 	}
-	return closing(rs, i+1, ps)
+	return closing(rs, i+1, ps, 0)
 }
 
-// closing gives the index of the parenthesis that closes the one at i. It reads past what the shell reads past: quotes,
-// escapes, comments, substitutions inside it and the bodies of here-documents.
-func closing(rs []rune, i int, ps bool) (int, bool) { return closes(rs, i, ps, 0) }
-
-// closes is closing inside so many substitutions.
-func closes(rs []rune, i int, ps bool, nested int) (int, bool) {
+// closing gives the index of the parenthesis that closes the one at i, inside so many substitutions. It reads past what the shell reads
+// past: quotes, escapes, comments, substitutions inside it and the bodies of here-documents.
+func closing(rs []rune, i int, ps bool, nested int) (int, bool) {
 	if nested > maxNested {
 		return 0, false
 	}
@@ -351,7 +348,7 @@ func closes(rs []rune, i int, ps bool, nested int) (int, bool) {
 		case r == '"':
 			j, ok = endOfDouble(rs, j, ps, nested)
 		case r == '$' && j+1 < len(rs) && rs[j+1] == '(':
-			j, ok = closes(rs, j+1, ps, nested+1)
+			j, ok = closing(rs, j+1, ps, nested+1)
 		case r == '#' && !arithmetic && strings.ContainsRune(" \t\n(;", rs[j-1]):
 			for j+1 < len(rs) && rs[j+1] != '\n' {
 				j++
@@ -406,7 +403,7 @@ func endOfDouble(rs []rune, i int, ps bool, nested int) (int, bool) {
 		case r == '`':
 			j, ok = backtick(rs, j)
 		case r == '$' && j+1 < len(rs) && rs[j+1] == '(':
-			j, ok = closes(rs, j+1, ps, nested+1)
+			j, ok = closing(rs, j+1, ps, nested+1)
 		case r == '"':
 			return j, true
 		}
@@ -473,7 +470,7 @@ func arithmetic(rs []rune, i int, again *int) bool {
 	if i+1 >= len(rs) || rs[i+1] != '(' {
 		return false
 	}
-	j, ok := closing(rs, i, false)
+	j, ok := closing(rs, i, false, 0)
 	if !ok {
 		j = len(rs)
 	}

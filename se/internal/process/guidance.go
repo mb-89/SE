@@ -53,10 +53,7 @@ type Resolved struct {
 }
 
 // Resolution is the guidance of every use of a model. It does not change after Resolve.
-type Resolution struct {
-	order []string
-	uses  map[string]Resolved
-}
+type Resolution struct{ uses []Resolved }
 
 // InstalledGuidance resolves the installed process of the size with the installed guidance and pins (se/process/guidance/,
 // se/process/pins.cue).
@@ -71,7 +68,7 @@ func InstalledGuidance(size string) (*Resolution, []msg.Finding) {
 // answer. A note CUE refuses is left out with an error; a note no use gets, and a use whose notes drift from its
 // pins, give a warning. Resolve keeps no state (DEC-U46).
 func Resolve(m *Model, fsys fs.FS) (*Resolution, []msg.Finding) {
-	r := &Resolution{uses: map[string]Resolved{}}
+	r := &Resolution{}
 	ctx := cuecontext.New()
 	base := ctx.CompileBytes(mustRead(guidanceFile), cue.Filename("se/process/"+guidanceFile))
 	schema := base.LookupPath(cue.ParsePath("#Note"))
@@ -129,8 +126,7 @@ func Resolve(m *Model, fsys fs.FS) (*Resolution, []msg.Finding) {
 			n.Tags, n.Path = slices.Sorted(maps.Keys(n.Set)), k.File
 			res.Notes = append(res.Notes, n.Note)
 		}
-		r.order = append(r.order, u.ID)
-		r.uses[u.ID] = res
+		r.uses = append(r.uses, res)
 		if len(res.Drift) > 0 {
 			f := finding(rulePin, pinsFile, 0, u.ID+" got "+strings.Join(res.Drift, ", ")+
 				" at another version than its pins", "each use gets the notes it is pinned to",
@@ -217,18 +213,14 @@ func first(err error) string {
 
 // Use gives the resolved use id.
 func (r *Resolution) Use(id string) (Resolved, bool) {
-	u, ok := r.uses[id]
-	return u, ok
+	if i := slices.IndexFunc(r.uses, func(u Resolved) bool { return u.ID == id }); i >= 0 {
+		return r.uses[i], true
+	}
+	return Resolved{}, false
 }
 
 // Uses gives every resolved use in the model's order.
-func (r *Resolution) Uses() []Resolved {
-	out := make([]Resolved, 0, len(r.order))
-	for _, id := range r.order {
-		out = append(out, r.uses[id])
-	}
-	return out
-}
+func (r *Resolution) Uses() []Resolved { return append([]Resolved{}, r.uses...) }
 
 // Steps gives the value steps/resolved: one step per use, in the model's order, as it is defined, with its step model
 // and the text of each of its notes (AB1.4: a session gets the texts, never a file to read). Neither a step nor
