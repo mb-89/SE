@@ -146,6 +146,22 @@ func TestLogLineHasNoText(t *testing.T) {
 	}
 }
 
+// A note that another add keeps between the list and its write stands in notes/open too: the list is read again until it is the one written.
+func TestANoteThatComesBetweenIsOpenToo(t *testing.T) {
+	h := learnOn(t)
+	ask := askOf(t, climateAsk)
+	calls := keepCalls("s-41", textOf(ask)) // the keep, the list, and the list after the write
+	mine, other := &msg.Note{ID: ID("s-41", textOf(ask)), Session: "s-41"}, &msg.Note{ID: "n-000000000001", Session: "s-40"}
+	h.Script(append(calls[:2], holds(2, mine, other)...)...)
+	if _, err := h.Ask(AddName, ask); err != nil {
+		t.Fatalf("Ask: %v", err)
+	}
+	if o := open(t, h); len(o) != 2 || o[other.ID] == nil {
+		t.Errorf("notes/open: %+v; want both notes", o)
+	}
+	h.Done()
+}
+
 // A-7: notes/open is what the store holds: a note from before and two adds give three entries.
 func TestOpenSetIsTheStores(t *testing.T) {
 	saved := &msg.Note{ID: "n-000000000001", Session: "s-40"}

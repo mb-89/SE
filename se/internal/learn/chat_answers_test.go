@@ -52,6 +52,15 @@ func TestWordsInTheChatAnswerNotesAndDecisions(t *testing.T) {
 	if out, _, err = Decide(x, retro.BySession, "", session(x, "A, but call it brew")); err != nil || len(out) != 1 || out[0].Text != "Picked." || strings.Contains(out[0].Brief, "issue") {
 		t.Fatalf("with no number: %+v %v", out, err)
 	}
+	// what names nothing answers the last question, and the first words stay
+	for _, words := range []string{"The report is long.", "The tea is good."} {
+		if _, _, err = Decide(x, retro.BySession, "", session(x, words)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, ds, err := Decisions(x.Files); err != nil || ds[len(ds)-1].Answer == nil || ds[len(ds)-1].Answer.Text != "The report is long.\nThe tea is good." {
+		t.Errorf("the last question: %+v %v", ds, err)
+	}
 	if next := mustRetro(t, x, Ask{}); len(next.Report.Noted) != 0 {
 		t.Errorf("an answer comes back as a note: %+v", next.Report.Noted)
 	}
