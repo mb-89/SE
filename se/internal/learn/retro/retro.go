@@ -149,12 +149,7 @@ func RunRetro(x sio.IO, ask Ask) (Retro, error) {
 
 // stay says which notes are open, and how one closes.
 func stay(ns []Noted) string {
-	var ids []string
-	for _, n := range ns {
-		if n.Became == "" {
-			ids = append(ids, n.ID)
-		}
-	}
+	ids := each(where(ns, Noted.open), func(n Noted) string { return n.ID })
 	if len(ids) == 0 {
 		return "each note has its answer, and none is open"
 	}
@@ -752,7 +747,7 @@ func TakeAnswers(x sio.IO, by, body string, said []Said) (out []Outcome, page st
 			i := slices.IndexFunc(last.Notes, func(o Noted) bool { return o.ID == c.ID })
 			out = append(out, Outcome{ID: c.ID, Title: "Note " + strconv.Itoa(i+1), Text: "Closed: " + last.Notes[i].Became})
 		}
-		if !slices.ContainsFunc(last.Notes, func(o Noted) bool { return o.Became == "" }) {
+		if !slices.ContainsFunc(last.Notes, Noted.open) {
 			rest = Numbered(last.Decisions, rest)
 		}
 		said = []Said{{Body: rest, At: said[0].At}}

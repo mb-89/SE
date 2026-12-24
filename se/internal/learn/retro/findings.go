@@ -142,14 +142,13 @@ func Classes(r Report) []Class {
 
 // findings gives add the classes of the overhaul: the central files one by one, and one finding for all copies, old names and rules.
 func (o Overhaul) findings(add func(class string, fs []Finding)) {
-	of := func(kind string) []Hotspot { return where(o.Hotspots, func(h Hotspot) bool { return h.Kind == kind }) }
-	add("Central files", each(atMost(mostTold, of(Central)), func(h Hotspot) Finding {
+	add("Central files", each(atMost(mostTold, o.of(Central)), func(h Hotspot) Finding {
 		return plan(code(h.File), fmt.Sprintf("%.0f %% of the packages rebuild; %s changed it", h.Reach*100, learn.Count(h.Cards, "card", "cards")), "split it by owner")
 	}))
-	if n := len(of(Copy)); n > 0 {
+	if n := len(o.of(Copy)); n > 0 {
 		add("Copies", []Finding{plan(learn.Count(n, "group of files that are copies", "groups of files that are copies"), "see the table of the overhaul", "keep one file of each group, or write down why more stay")})
 	}
-	if n := len(of(Old)); n > 0 {
+	if n := len(o.of(Old)); n > 0 {
 		add("Old names", []Finding{plan(learn.Count(n, "file has an old name", "files have old names"), "see the table of the overhaul", "rename each, or remove what is old")})
 	}
 	add("Budgets that are exceeded", each(o.OverBudget, func(w string) Finding {
