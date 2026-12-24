@@ -4,11 +4,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"se/internal/sentinel/sentinelname"
 	"slices"
 	"strings"
 
 	sio "se/internal/io"
+	"se/internal/sentinel/sentinelname"
 	"se/internal/state"
 )
 

@@ -8,6 +8,7 @@ import (
 
 	"se/internal/checks"
 	sio "se/internal/io"
+	"se/internal/testsel/events"
 )
 
 // A table of cases is data (checks, cases.go), and a test of the project runs it: each case is a sub-test with the ID of the
@@ -31,7 +32,7 @@ func (r reader) casesOf(t Result, tests map[string]string) map[string]string {
 		}
 		res := t.Cases[id] // it is kept already
 		if res == "" {
-			if res = worse(t.Cases[name], t.Cases[subtest(name)]); res == "" || !r.reads(t.ID, strings.TrimSuffix(id, "::"+name)) {
+			if res = events.Worse(t.Cases[name], t.Cases[subtest(name)]); res == "" || !r.reads(t.ID, strings.TrimSuffix(id, "::"+name)) {
 				continue
 			}
 		}

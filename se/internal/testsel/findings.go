@@ -2,7 +2,6 @@ package testsel
 
 import (
 	"maps"
-	"se/internal/sentinel/sentinelname"
 	"slices"
 	"strings"
 
@@ -12,6 +11,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
+	"se/internal/sentinel/sentinelname"
 	"se/internal/state"
 )
 
@@ -38,6 +38,9 @@ const (
 // notMeasured starts the reason with which a test, or a case of one, skips itself because the machine cannot measure
 // (cost.NotMeasured): "not measured: <cause>; remedy: <remedy>".
 const notMeasured = "not measured: "
+
+// overBudget begins the line of a test that ran over its budget of cost (cost.Over, which no program can import).
+const overBudget = "cost: over budget: "
 
 // unmeasured gives for each test that measured nothing its first reason; skipped holds the reasons of the tests and cases.
 func unmeasured(skipped map[string]string) map[string]string {

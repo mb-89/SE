@@ -1,7 +1,6 @@
 package testsel
 
 import (
-	"cmp"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -14,6 +13,7 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/state"
+	"se/internal/testsel/events"
 )
 
 // What the kept results say to the verdict per requirement (checks, chk-027): which
@@ -112,7 +112,7 @@ func HoldsCall(x sio.IO, args json.RawMessage) (any, error) {
 			if _, ok := out[t.ID]; !ok {
 				out[t.ID] = t.Result
 				for id, res := range t.Cases {
-					cases[id] = worse(cases[id], res)
+					cases[id] = events.Worse(cases[id], res)
 				}
 			}
 		}
@@ -183,20 +183,10 @@ func keptCases(x sio.IO, kept []Results, t Result, cases map[string]string) erro
 	}
 	for id, sum := range now {
 		if res := kept[i].Tests[j].Cases[id]; res != "" && kept[i].Traced[id] == sum {
-			cases[id] = worse(cases[id], res)
+			cases[id] = events.Worse(cases[id], res)
 		}
 	}
 	return nil
-}
-
-// worse gives the result of a case that two runs gave a result: a fail wins, and a skip says nothing beside a pass.
-func worse(a, b string) string {
-	for _, r := range []string{"fail", "pass"} {
-		if a == r || b == r {
-			return r
-		}
-	}
-	return cmp.Or(a, b)
 }
 
 // Code is the hash of the files a test can depend on: every file of the tree but the pages, which hold no code, and

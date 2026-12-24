@@ -11,7 +11,6 @@ import (
 	"io"
 	"maps"
 	"path"
-	"se/internal/sentinel/sentinelname"
 	"slices"
 	"strings"
 	"time"
@@ -22,6 +21,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/module/host"
+	"se/internal/sentinel/sentinelname"
 	"se/internal/state"
 )
 

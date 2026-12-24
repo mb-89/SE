@@ -1,14 +1,9 @@
 package testsel
 
 import (
-	"bytes"
 	"errors"
-	"go/parser"
-	"go/token"
 	"path"
-	"se/internal/sentinel/sentinelname"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -16,6 +11,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/items"
 	"se/internal/module/host"
+	"se/internal/sentinel/sentinelname"
 )
 
 // This file keeps the last answer of go list for the hook after an edit. An edit inside a function changes nothing that
@@ -123,7 +119,7 @@ func since(x sio.IO, mark string) (items.Changes, error) {
 func (l listing) files() map[string]string {
 	of := map[string]string{}
 	for ip, p := range l.plain {
-		for _, f := range slices.Concat(p.sources(), p.TestGoFiles, p.XTestGoFiles, p.TestEmbedFiles, p.XTestEmbedFiles) {
+		for _, f := range slices.Concat(p.Sources(), p.TestGoFiles, p.XTestGoFiles, p.TestEmbedFiles, p.XTestEmbedFiles) {
 			of[path.Join(l.dirs[ip], f)] = ip
 		}
 	}
@@ -154,7 +150,7 @@ func (l listing) holds(x sio.IO, changed []string) bool {
 			if l.near(c, of) {
 				return false
 			}
-		case known && path.Ext(c) == ".go" && !l.plain[ip].same(x, l.dirs[ip], c):
+		case known && path.Ext(c) == ".go" && !l.plain[ip].Same(x.Files, l.dirs[ip], c):
 			return false
 		}
 	}
@@ -169,55 +165,9 @@ func (l listing) near(c string, of map[string]string) bool {
 		return true
 	}
 	for ip, dir := range l.dirs {
-		if p := l.plain[ip]; path.Dir(c) == dir || (dir == "." || strings.HasPrefix(c, dir+"/")) && p.embeds() {
+		if p := l.plain[ip]; path.Dir(c) == dir || (dir == "." || strings.HasPrefix(c, dir+"/")) && p.Embeds() {
 			return true
 		}
 	}
 	return false
-}
-
-// embeds says whether the package or its tests embed files.
-func (p goPackage) embeds() bool {
-	return len(p.EmbedFiles)+len(p.TestEmbedFiles)+len(p.XTestEmbedFiles) > 0
-}
-
-// same says whether the Go file c of the package in the folder dir gives go list what it gave before: the package's name,
-// no build line, and with the files beside it the same imports and the same lines of embedded files.
-func (p goPackage) same(x sio.IO, dir, c string) bool {
-	name, files, imports, patterns := p.Name, p.GoFiles, p.Imports, p.EmbedPatterns
-	switch f := path.Base(c); {
-	case slices.Contains(p.TestGoFiles, f):
-		files, imports, patterns = p.TestGoFiles, p.TestImports, p.TestEmbedPatterns
-	case slices.Contains(p.XTestGoFiles, f):
-		name, files, imports, patterns = p.Name+"_test", p.XTestGoFiles, p.XTestImports, p.XTestEmbedPatterns
-	case !slices.Contains(files, f):
-		return false // cgo's, or left out by a build line
-	}
-	var now, embeds []string
-	for _, f := range files {
-		b, err := x.Files.Read(path.Join(dir, f))
-		if err != nil {
-			return false
-		}
-		file, err := parser.ParseFile(token.NewFileSet(), f, b, parser.ImportsOnly)
-		if err != nil || file.Name.Name != name {
-			return false
-		}
-		if head := b[:file.Name.Pos()-1]; f == path.Base(c) && (bytes.Contains(head, []byte("//go:build")) ||
-			bytes.Contains(head, []byte("+build"))) {
-			return false
-		}
-		for l := range strings.Lines(string(b)) {
-			if names, ok := strings.CutPrefix(strings.TrimLeft(l, " \t"), "//go:embed"); ok { // a quoted name is another one here: then go is asked
-				embeds = append(embeds, strings.Fields(names)...)
-			}
-		}
-		for _, i := range file.Imports {
-			ip, _ := strconv.Unquote(i.Path.Value)
-			now = append(now, ip)
-		}
-	}
-	slices.Sort(now)
-	slices.Sort(embeds)
-	return slices.Equal(slices.Compact(now), imports) && slices.Equal(slices.Compact(embeds), patterns)
 }

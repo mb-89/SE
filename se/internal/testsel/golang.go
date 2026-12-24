@@ -1,51 +1,25 @@
 package testsel
 
 import (
-	"bytes"
 	"cmp"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"go/ast"
-	"go/doc"
-	"go/parser"
-	"go/token"
-	"io"
 	"maps"
 	"path"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
-	"unicode"
-	"unicode/utf8"
 
 	"se/internal/atonce"
 	"se/internal/checks"
-	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/testsel/contracts"
+	"se/internal/testsel/events"
+	"se/internal/testsel/golist"
 )
 
-// goPackage is one package as `go list -json` gives it.
-type goPackage struct {
-	ImportPath, Name, Dir, ForTest              string
-	Standard                                    bool
-	Deps, GoFiles, TestGoFiles, XTestGoFiles    []string
-	Imports, TestImports, XTestImports          []string
-	EmbedFiles, TestEmbedFiles, XTestEmbedFiles []string
-	// What the //go:embed lines name.
-	EmbedPatterns, TestEmbedPatterns, XTestEmbedPatterns []string
-	Error                                                *struct{ Err string }
-	// The other files of its folder that a build can take: cgo, C and assembler, and the Go files that this system or
-	// its cgo leaves out (a sealed run has no cgo, go list has).
-	CgoFiles, IgnoredGoFiles, CFiles, CXXFiles, MFiles, HFiles, FFiles, SFiles, SwigFiles, SwigCXXFiles, SysoFiles []string
-}
-
-// sources gives the names of the files that a build of the package takes.
-func (p goPackage) sources() []string {
-	return slices.Concat(p.GoFiles, p.EmbedFiles, p.CgoFiles, p.IgnoredGoFiles, p.CFiles, p.CXXFiles, p.MFiles, p.HFiles,
-		p.FFiles, p.SFiles, p.SwigFiles, p.SwigCXXFiles, p.SysoFiles)
-}
+type goPackage = golist.Package
 
 // goListArgs list every package of the module with its tests and what each test binary builds from (C19: `go list
 // -deps`). Go must not ask git for the state of the repository: nothing here reads it.
@@ -238,7 +212,7 @@ func goPackages(x sio.IO, m string) (plain, mains map[string]goPackage, dirs map
 	if r.Exit != 0 {
 		return nil, nil, nil, fmt.Errorf("go list: %s", strings.TrimSpace(r.Stderr))
 	}
-	pkgs, err := decodeAll[goPackage](r.Stdout)
+	pkgs, err := golist.Decode(r.Stdout)
 	if err != nil {
 		return nil, nil, nil, fmt.Errorf("go list: %w", err)
 	}
@@ -304,9 +278,9 @@ func goModuleTests(x sio.IO, s selection, m string, l listing) (ran, error) {
 		return ran{}, err
 	}
 	gone := goneFiles(x, s.changed, dirs)
-	var contracts map[string]string
-	if !s.dry { // the hook after an edit opens no test of a user
-		contracts = contractsOf(x.Files, modules, s.changed)
+	var others map[string]string // of a changed file of a contract: the folder of its module
+	if !s.dry {                  // the hook after an edit opens no test of a user
+		others = contracts.Of(x.Files, modules, s.changed)
 	}
 	out := ran{left: map[string]string{}, skipped: map[string]string{}, listed: []listing{{plain: plain, dirs: dirs, kept: l.kept}}}
 	var todo []goPkg
@@ -327,8 +301,8 @@ func goModuleTests(x sio.IO, s selection, m string, l listing) (ran, error) {
 		}
 		deps := goDeps(plain, l.mains, ip)
 		b.dir, b.files, b.rest = dirs[ip], buildFiles(plain, dirs, deps, data[ip]), s.loose
-		for c, folder := range contracts { // it is part of the tests of a user (Q11.e): a pass from before says nothing of it
-			if !under(b.dir, folder) && slices.ContainsFunc(deps, func(d string) bool { return under(dirs[d], folder) }) && !slices.Contains(b.files, c) {
+		for c, folder := range others { // it is part of the tests of a user (Q11.e): a pass from before says nothing of it
+			if !contracts.Under(b.dir, folder) && slices.ContainsFunc(deps, func(d string) bool { return contracts.Under(dirs[d], folder) }) && !slices.Contains(b.files, c) {
 				b.files = append(b.files, c)
 			}
 		}
@@ -479,14 +453,18 @@ func goModuleTests(x sio.IO, s selection, m string, l listing) (ran, error) {
 				pkgs[g.ip].inputs = ""
 			}
 		}
-		report.explain(sel)
-		out.printed += report.printed.String()
-		for _, ip := range slices.Sorted(maps.Keys(report.stopped)) {
-			out.overTime = append(out.overTime, report.overTime(ip, dirs[ip], sel))
+		chosen := map[string][]string{} // the names of the tests that the answer names, by the package
+		for _, t := range sel {
+			chosen[t.pkg] = append(chosen[t.pkg], t.name)
+			report.Failed[t.pkg] = report.Failed[t.pkg] || report.result[t.key()] == "fail" // it alone explains the fail of its package
+		}
+		out.printed += report.Printed.String()
+		for _, ip := range slices.Sorted(maps.Keys(report.Stopped)) {
+			out.overTime = append(out.overTime, report.OverTime(ip, dirs[ip], chosen[ip]))
 		}
 		for _, t := range sel {
 			b, key := pkgs[t.pkg], t.key()
-			res, text := report.of(t)
+			res, text := report.Of(t.pkg, t.name)
 			switch {
 			case !s.proves() && res == "skip" && report.result[key] == "": // a flag left it out
 				continue
@@ -495,11 +473,11 @@ func goModuleTests(x sio.IO, s selection, m string, l listing) (ran, error) {
 			case res == "pass" && b.inputs == "":
 				res, out.skipped[t.id()] = "skip", "a file it builds from or reads changed while it ran"
 			}
-			r := Result{ID: t.id(), Result: res, Inputs: b.inputs, Rest: b.rest, line: t.line, out: slashed(text), took: report.took[key], over: strings.Join(report.over[key], "; ")}
+			r := Result{ID: t.id(), Result: res, Inputs: b.inputs, Rest: b.rest, line: t.line, out: slashed(text), took: report.Took[key], over: strings.Join(report.Over[key], "; ")}
 			if r.Inputs != "" { // else nobody knows which files a case read
-				r.Cases = report.cases[key]
+				r.Cases = report.Cases[key]
 			}
-			for id, why := range report.skipped {
+			for id, why := range report.Skipped {
 				rest, ok := strings.CutPrefix(id, key)
 				if !ok || rest != "" && rest[0] != '/' {
 					continue
@@ -541,7 +519,7 @@ func goBuild(x sio.IO, s selection, m string, pkgs []string, plain map[string]go
 		if r.Exit != 0 {
 			return fmt.Errorf("go list -export: %s", strings.TrimSpace(r.Stderr))
 		}
-		answers, err := decodeAll[goPackage](r.Stdout)
+		answers, err := golist.Decode(r.Stdout)
 		if err != nil {
 			return fmt.Errorf("go list -export: %w", err)
 		}
@@ -627,12 +605,18 @@ const realLimit = "30m"
 // takes a command line of at most 32,767 characters.
 const maxPattern = 8000
 
+// goReport is the report of one goRun. A result of its own: "pending" for a test that a dry run chose.
+type goReport struct {
+	*events.Report
+	result map[string]string // that of the report
+}
+
 // goRun runs the tests with `go test -json` in the module folder m and gives its report. The suites of the I/O
 // modules reach git and the network; every other test runs sealed (C9). Each test runs once: SE runs none
 // again to find a flaky one: the kept results show it (markFlaky). In s.dry nothing runs: each test is "pending".
 func goRun(x sio.IO, s selection, m string, tests []goTest, modules []checks.Module) (goReport, error) {
-	out := newGoReport()
-	out.shows = s.shows()
+	out := goReport{Report: events.New(s.shows(), overBudget)}
+	out.result = out.Result
 	var reach, sealed []goTest
 	for _, t := range tests {
 		switch {
@@ -687,7 +671,7 @@ func goRun(x sio.IO, s selection, m string, tests []goTest, modules []checks.Mod
 			if err != nil {
 				return out, err
 			}
-			out.read(r)
+			out.Read(r)
 		}
 	}
 	return out, nil
@@ -698,56 +682,27 @@ func goRun(x sio.IO, s selection, m string, tests []goTest, modules []checks.Mod
 // a program that it starts, as go is.
 var leavesFolder = regexp.MustCompile("[\"`/\\\\]\\.\\.\\.?[\"`/\\\\]|\\b(Getwd|runtime\\.Caller)\\b|\"(os/exec|go)\"")
 
-// goTestNames gives the functions that `go test` runs of a package's test files in the folder dir: `func TestXxx(t
-// *testing.T)`, `func FuzzXxx(f *testing.F)` with its seeds, and an Example with an output. A name is the prefix, or
-// the prefix and a name that does not start with a lower-case letter (the `go test` rule). A file with the line
-// `se: suite-only` holds suite-only tests (C6). kinds are more prefixes to take, such as Benchmark. leaves says whether a file reads outside the folder (leavesFolder).
+// goTestNames gives the tests of the package pkg, whose test files lie in the folder dir (golist.Tests). leaves says whether a file reads
+// outside the folder (leavesFolder).
 func goTestNames(x sio.IO, pkg, dir string, files []string, kinds ...string) (out []goTest, leaves bool, err error) {
-	fset := token.NewFileSet()
 	for _, f := range files {
 		p := path.Join(dir, f)
 		b, err := x.Files.Read(p)
 		if err != nil {
 			return nil, false, err
 		}
-		file, err := parser.ParseFile(fset, p, b, parser.SkipObjectResolution|parser.ParseComments)
+		tests, err := golist.Tests(p, b, kinds...)
 		if err != nil {
 			return nil, false, err
 		}
 		leaves = leaves || leavesFolder.Match(b)
-		only := suiteOnly.Match(b)
-		add := func(name string, at token.Pos) {
-			out = append(out, goTest{pkg, name, p, fset.Position(at).Line, only})
-		}
-		for _, d := range file.Decls {
-			fn, ok := d.(*ast.FuncDecl)
-			if !ok || fn.Recv != nil || len(fn.Type.Params.List) != 1 {
-				continue
-			}
-			takes := fn.Type.Params.List[0].Type
-			if fn.Name.Name == "TestMain" && bytes.HasSuffix(b[fset.Position(takes.Pos()).Offset:fset.Position(takes.End()).Offset], []byte(".M")) {
-				continue // no test
-			}
-			for _, k := range append([]string{"Test", "Fuzz"}, kinds...) {
-				rest, is := strings.CutPrefix(fn.Name.Name, k)
-				if r, _ := utf8.DecodeRuneInString(rest); is && (rest == "" || !unicode.IsLower(r)) {
-					add(fn.Name.Name, fn.Pos())
-					break
-				}
-			}
-		}
-		for _, e := range doc.Examples(file) {
-			if e.Output != "" || e.EmptyOutput { // go only compiles the others
-				add("Example"+e.Name, e.Code.Pos())
-			}
+		for _, t := range tests {
+			out = append(out, goTest{pkg, t.Name, p, t.Line, t.SuiteOnly})
 		}
 	}
 	slices.SortFunc(out, func(a, b goTest) int { return strings.Compare(a.name, b.name) })
 	return out, leaves, nil
 }
-
-// suiteOnly is the line that marks a test file suite-only (C6).
-var suiteOnly = regexp.MustCompile(`(?m)^\s*(//|#)\s*se: suite-only\s*$`)
 
 // goInputs is the hash of the files built, which the test binary of the package in the folder dir builds from: the
 // Go files of the module's packages it builds from, the test files and testdata of the package under test, the
@@ -778,7 +733,7 @@ func buildFiles(plain map[string]goPackage, dirs map[string]string, deps []strin
 	var out []string
 	for i, d := range deps {
 		p := plain[d]
-		names := p.sources()
+		names := p.Sources()
 		if i == 0 {
 			names = slices.Concat(names, p.TestGoFiles, p.XTestGoFiles, p.TestEmbedFiles, p.XTestEmbedFiles)
 		}
@@ -890,177 +845,4 @@ func below(f sio.Files, dir string, depth int) ([]string, error) {
 		}
 	}
 	return out, nil
-}
-
-// goReport is what `go test -json` says. The keys are "<import path>.<Test>" and "<import path>": result holds pass,
-// fail or skip, output what the test printed with its cases. skipped holds the reason of each skipped test and case.
-type goReport struct {
-	result, skipped map[string]string
-	output          map[string][]string
-	failed          map[string]bool // the packages with a failed test that the answer names (explain)
-	stderr          string
-	took            map[string]float64           // the seconds of each test
-	stopped         map[string]string            // each package that go stopped at its time limit -> the limit
-	running         map[string]string            // each test that ran then, by its key -> how long
-	cases           map[string]map[string]string // the key of a test -> the name of each case of it that ended -> its result
-	over            map[string][]string          // the budgets of cost that each test is over, by its key
-	shows           bool                         // whether printed is wanted
-	printed         *strings.Builder             // all that the tests printed, in its order
-}
-
-func newGoReport() goReport {
-	return goReport{map[string]string{}, map[string]string{}, map[string][]string{}, map[string]bool{}, "", map[string]float64{},
-		map[string]string{}, map[string]string{}, map[string]map[string]string{}, map[string][]string{}, false, &strings.Builder{}}
-}
-
-// read adds the answer r of one run, one event a line. A fail stays a fail. A line that is not an event is left out.
-func (g *goReport) read(r sio.Result) {
-	g.stderr += r.Stderr
-	if g.shows {
-		g.printed.WriteString(r.Stderr)
-	}
-	builds := map[string][]string{} // what the build of a package printed
-	for _, l := range strings.Split(r.Stdout, "\n") {
-		var e struct {
-			Action, Package, Test, Output, ImportPath, FailedBuild string
-			Elapsed                                                float64
-		}
-		if json.Unmarshal([]byte(l), &e) != nil {
-			continue
-		}
-		if g.shows {
-			g.printed.WriteString(e.Output)
-		}
-		top, _, _ := strings.Cut(e.Test, "/")
-		id, key := e.Package+"."+e.Test, strings.TrimSuffix(e.Package+"."+top, ".")
-		switch e.Action {
-		case "build-output":
-			builds[e.ImportPath] = append(builds[e.ImportPath], e.Output)
-		case "output":
-			g.output[key] = append(g.output[key], e.Output)
-			if m := timeLimit.FindStringSubmatch(e.Output); m != nil {
-				g.stopped[e.Package] = m[1]
-			} else if m := runningTest.FindStringSubmatch(e.Output); m != nil && g.stopped[e.Package] != "" {
-				g.running[e.Package+"."+m[1]] = m[2]
-			}
-			if _, said, ok := strings.Cut(e.Output, overBudget); ok {
-				_, label, _ := strings.Cut(e.Test, "/")
-				g.over[key] = append(g.over[key], strings.TrimPrefix(label+": ", ": ")+strings.TrimSpace(said))
-			}
-			if top != e.Test {
-				g.output[id] = append(g.output[id], e.Output)
-			}
-		case "pass", "fail", "skip":
-			if e.Action == "skip" && e.Test != "" {
-				g.skipped[id] = skipReason(g.output[id])
-			}
-			if top != e.Test {
-				if g.cases[key] == nil {
-					g.cases[key] = map[string]string{}
-				}
-				name := e.Test[len(top)+1:]
-				g.cases[key][name] = worse(g.cases[key][name], e.Action)
-				continue
-			}
-			g.took[key] = e.Elapsed
-			if g.result[key] != "fail" {
-				g.result[key] = e.Action
-			}
-			if e.Action == "fail" && e.Test == "" {
-				g.output[key] = append(g.output[key], builds[e.FailedBuild]...)
-			}
-		}
-	}
-}
-
-// overBudget begins the line of a test that ran over its budget of cost (cost.Over, which no program can import).
-const overBudget = "cost: over budget: "
-
-// timeLimit is the line of a test binary that reached its time limit, or of go when it had to end the binary.
-var timeLimit = regexp.MustCompile(`^(?:panic: test timed out after |\*\*\* Test killed .*: ran too long \()([\d.hms]+)`)
-
-// runningTest is a line under it: a test that ran, with its time. A case has a slash.
-var runningTest = regexp.MustCompile(`^\t\t([^\s/]+) \(([\d.hms]+)\)\n?$`)
-
-// overTime tells that go stopped the package ip, in the folder dir, and which tests of sel had not finished.
-func (g goReport) overTime(ip, dir string, sel []goTest) string {
-	var ids, running []string
-	for _, t := range sel {
-		if res, _ := g.of(t); t.pkg != ip || res != "stopped" {
-			continue
-		}
-		ids = append(ids, t.name)
-		if d := g.running[t.key()]; d != "" {
-			running = append(running, t.name+" for "+d)
-		}
-	}
-	s := fmt.Sprintf("the package %s was stopped after %s; ", dir, strings.TrimSuffix(g.stopped[ip], "0s"))
-	if len(ids) == 0 {
-		return s + "each test had finished"
-	}
-	s += fmt.Sprintf("%d %s had not finished: %s", len(ids), plural(len(ids), "test"), cli.Brief(ids))
-	if len(running) > 0 {
-		s += "; then ran " + cli.Brief(running)
-	}
-	return s
-}
-
-// explain notes the packages where a test of sel failed: only a test that the answer names explains the fail of its
-// package.
-func (g goReport) explain(sel []goTest) {
-	for _, t := range sel {
-		g.failed[t.pkg] = g.failed[t.pkg] || g.result[t.key()] == "fail"
-	}
-}
-
-// of gives the result of the test and, for a fail, what it printed. A failed package fails its test when the test has
-// no result (it did not build, or stopped), and when no test of it failed (a TestMain). At the time limit of the package,
-// a test with no result is "stopped": it has no fault that anybody knows, and the others keep their result. A test with
-// no result in a package that passed did not run: a skip.
-func (g goReport) of(t goTest) (result, out string) {
-	result, text := g.result[t.key()], g.output[t.key()]
-	pkg := cmp.Or(g.result[t.pkg], result, "fail")
-	switch {
-	case pkg == "fail" && result == "" && g.stopped[t.pkg] != "":
-		return "stopped", strings.Join(text, "")
-	case pkg == "fail" && g.stopped[t.pkg] != "":
-	case pkg == "fail" && (result == "" || result == "pass" && !g.failed[t.pkg]):
-		result, text = "fail", slices.Concat(text, g.output[t.pkg])
-	case result == "":
-		result = "skip"
-	}
-	if result != "fail" {
-		return result, ""
-	}
-	return result, cmp.Or(strings.Join(text, ""), g.stderr)
-}
-
-// goPlace is the place that go puts before the text of a test: "real_test.go:14: ".
-var goPlace = regexp.MustCompile(`^\S+\.go:\d+: `)
-
-// skipReason gives the text of t.Skip from what the test printed: the last text with a place.
-func skipReason(lines []string) string {
-	for _, l := range slices.Backward(lines) {
-		if l = strings.TrimSpace(l); goPlace.MatchString(l) {
-			return goPlace.ReplaceAllString(l, "")
-		}
-	}
-	return "no reason given"
-}
-
-// decodeAll reads a stream of JSON values.
-func decodeAll[T any](s string) ([]T, error) {
-	var out []T
-	d := json.NewDecoder(strings.NewReader(s))
-	for {
-		var v T
-		err := d.Decode(&v)
-		if errors.Is(err, io.EOF) {
-			return out, nil
-		}
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, v)
-	}
 }
