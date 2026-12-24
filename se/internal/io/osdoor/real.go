@@ -1,7 +1,6 @@
 package osdoor
 
 import (
-	"bufio"
 	"bytes"
 	"errors"
 	"os"
@@ -25,18 +24,14 @@ func (Real) Name() (string, string, error) {
 	name := runtime.GOOS
 	switch name {
 	case "linux":
-		b, err := os.ReadFile("/etc/os-release")
-		if err == nil {
-			v := map[string]string{}
-			sc := bufio.NewScanner(bytes.NewReader(b))
-			for sc.Scan() {
-				if k, val, ok := strings.Cut(sc.Text(), "="); ok {
-					v[k] = strings.Trim(val, `"'`)
-				}
-			}
-			if s := strings.TrimSpace(v["NAME"] + " " + v["VERSION_ID"]); s != "" {
-				return name, s, nil
-			}
+		b, _ := os.ReadFile("/etc/os-release")
+		v := map[string]string{}
+		for l := range strings.Lines(string(b)) {
+			k, val, _ := strings.Cut(strings.TrimRight(l, "\r\n"), "=")
+			v[k] = strings.Trim(val, `"'`)
+		}
+		if s := strings.TrimSpace(v["NAME"] + " " + v["VERSION_ID"]); s != "" {
+			return name, s, nil
 		}
 	case "windows":
 		out, err := exec.Command("cmd", "/c", "ver").Output()

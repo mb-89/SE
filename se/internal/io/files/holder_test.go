@@ -66,7 +66,7 @@ func TestRealHolder(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := Real{Root: filepath.Join(top, "proj")}
-	real := realPath(filepath.ToSlash(top))
+	real := RealPath(filepath.ToSlash(top))
 	for _, c := range []struct {
 		p    string
 		want sio.Holder

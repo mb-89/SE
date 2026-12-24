@@ -59,8 +59,8 @@ func name(kind string) string {
 	return ""
 }
 
-// parse reads a Claude Code hook payload.
-func parse(stdin []byte) (sio.Event, error) {
+// Event reads a Claude Code hook payload.
+func (dialect) Event(stdin []byte) (sio.Event, error) {
 	ev := sio.Event{Dialect: "claude", Kind: "unknown", Raw: stdin}
 	var m struct {
 		Session   string          `json:"session_id"`
@@ -142,11 +142,11 @@ func encode(v any) string {
 	return out.String()
 }
 
-// door gives the input of the agent's shell call of a pre-tool Bash event with the command cmd in place of its own,
+// Door gives the input of the agent's shell call of a pre-tool Bash event with the command cmd in place of its own,
 // the other fields as they are. No chat, not a shell call, or cmd the call's own command: "" (no rewrite). The
 // answer sets no permission decision: the person's rules of the harness stay in force. Copilot's preToolUse hook
 // cannot change a call: ErrNoRewrite.
-func door(ev sio.Event, cmd string) (string, error) {
+func (dialect) Door(ev sio.Event, cmd string) (string, error) {
 	var in map[string]any
 	if ev.Kind != "pre-tool" || ev.Name != "Bash" || ev.Chat == "" || json.Unmarshal([]byte(ev.Args), &in) != nil {
 		return "", nil
@@ -178,17 +178,17 @@ func AgentEnv(env map[string]string, session string) map[string]string {
 // withinVar is set in each program that a Claude Code session starts.
 const withinVar = "CLAUDECODE"
 
-// caller gives who made a CLI call: a call with the chat variable is the agent's, any other the person's. One that a
+// Caller gives who made a CLI call: a call with the chat variable is the agent's, any other the person's. One that a
 // session started with no chat says so (Within).
-func caller(env map[string]string) sio.Caller {
+func (dialect) Caller(env map[string]string) sio.Caller {
 	if c := env[chats.ChatVar]; c != "" {
 		return sio.Caller{Chat: c, By: "agent"}
 	}
 	return sio.Caller{By: "person", Within: env[chats.SessionVar] != "" || env[withinVar] != ""}
 }
 
-// spawnDepth gives the spawn depth: the setting's whole number, else 1.
-func spawnDepth(env map[string]string) (int, string) {
+// SpawnDepth gives the spawn depth: the setting's whole number, else 1.
+func (dialect) SpawnDepth(env map[string]string) (int, string) {
 	if d, err := strconv.Atoi(env[depthVar]); err == nil && d >= 0 {
 		return d, depthVar
 	}
@@ -211,8 +211,8 @@ func version(entries []string) string {
 // configVar names the folder of Claude Code's own files when it is not ~/.claude.
 const configVar = "CLAUDE_CONFIG_DIR"
 
-// folders gives Claude Code's own folders under env: CLAUDE_CONFIG_DIR when set, and ~/.claude.
-func folders(env map[string]string) []string {
+// Folders gives Claude Code's own folders under env: CLAUDE_CONFIG_DIR when set, and ~/.claude.
+func (dialect) Folders(env map[string]string) []string {
 	var out []string
 	if c := env[configVar]; c != "" {
 		out = append(out, c)
@@ -226,14 +226,10 @@ func folders(env map[string]string) []string {
 // dialect holds the calls that Real and Fake answer alike, through the Claude Code adapter.
 type dialect struct{}
 
-func (dialect) Event(stdin []byte) (sio.Event, error)   { return parse(stdin) }
-func (dialect) Caller(env map[string]string) sio.Caller { return caller(env) }
+// Starter: see sio.Harness.
 func (dialect) Starter(env map[string]string) string {
 	return cmp.Or(env[chats.ChatVar], env[chats.SessionVar])
 }
-func (dialect) Door(ev sio.Event, cmd string) (string, error)  { return door(ev, cmd) }
-func (dialect) SpawnDepth(env map[string]string) (int, string) { return spawnDepth(env) }
-func (dialect) Folders(env map[string]string) []string         { return folders(env) }
 
 // Real is the Claude Code adapter of the repository with the top folder Root (absolute). Config is Claude Code's
 // folder (~/.claude); the transcripts of a project are <Config>/projects/<folder>/<chat>.jsonl (C39).
@@ -292,10 +288,7 @@ func (Real) Path(env map[string]string, dir string) error {
 		return err
 	}
 	_, err = f.WriteString(pathLine(dir) + "\n")
-	if cerr := f.Close(); err == nil {
-		err = cerr
-	}
-	return err
+	return errors.Join(err, f.Close())
 }
 
 // WorkFolders reads permissions.additionalDirectories of Claude Code's settings files: the project's
@@ -312,10 +305,7 @@ func (r Real) WorkFolders(env map[string]string) []string {
 	}
 	var out []string
 	for _, f := range files {
-		b, err := os.ReadFile(f)
-		if err != nil {
-			continue
-		}
+		b, _ := os.ReadFile(f)
 		out = append(out, workFolders(b, r.Root, sio.Home(env))...)
 	}
 	return out
@@ -482,13 +472,7 @@ func after(all map[string][]string, since time.Time) (map[string][]string, error
 }
 
 func lines(s string) []string {
-	var out []string
-	for _, l := range strings.Split(s, "\n") {
-		if strings.TrimSpace(l) != "" {
-			out = append(out, l)
-		}
-	}
-	return out
+	return slices.DeleteFunc(strings.Split(s, "\n"), func(l string) bool { return strings.TrimSpace(l) == "" })
 }
 
 // Fake is the harness of a test. Recorded holds the recorded events by file name without ".json"
