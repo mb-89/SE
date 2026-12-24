@@ -252,6 +252,10 @@ type VersionControl interface {
 	// Where wanted holds for none of the addresses, no commit is read; nil: they are read for each address.
 	Outgoing(remote, ref string, most int, wanted func(address string) bool) (addresses []string, sent []Sent, err error)
 
+	// Object gives the size of the file that name names, and its first most bytes at most, 0: none: name is the id of its blob, or
+	// "<commit>:<path>". A name that is not there gives ErrNotFound. It reads a file over 16 MB for its size alone.
+	Object(name string, most int) (size int64, start []byte, err error)
+
 	// Branch.
 
 	Branch() (string, error)

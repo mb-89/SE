@@ -183,7 +183,7 @@ func (k *kept) ask(r *Real, verb, obj string) (id, typ string, body []byte, err 
 // errAnswer: the process answered with a line that is not an object header (an ambiguous name, for one).
 var errAnswer = errors.New("cat-file answer")
 
-// once is one round trip on the pipe.
+// once is one round trip on the pipe. For info the body is the size.
 func (k *kept) once(verb, obj string) (id, typ string, body []byte, err error) {
 	if strings.ContainsAny(obj, "\n") {
 		return "", "", nil, fmt.Errorf("%w: a name with a line break", errMissing)
@@ -203,6 +203,9 @@ func (k *kept) once(verb, obj string) (id, typ string, body []byte, err error) {
 		return "", "", nil, fmt.Errorf("%w: %s: %s", errAnswer, obj, strings.TrimSpace(h))
 	}
 	id, typ = f[0], f[1]
+	if verb == "info" {
+		body = []byte(f[2]) // the size
+	}
 	if verb == "contents" {
 		n, cerr := strconv.Atoi(f[2])
 		if cerr != nil {

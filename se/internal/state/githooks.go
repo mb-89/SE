@@ -25,7 +25,7 @@ var hookText string
 // GitHooks are the hooks of Git that SE needs, each with what nobody judges where it is missing.
 func GitHooks() map[string]string {
 	return map[string]string{
-		"commit-msg": "a commit on the default branch, a record of SE in a message",
+		"commit-msg": "a commit on the default branch, a record of SE in a message, a file that no commit takes",
 		"post-merge": "a merge on the default branch",
 		"pre-push":   "a push to the default branch, the release branch or a tag, a forced push",
 	}
@@ -47,13 +47,14 @@ const olderDir = ".githooks"
 // StartHooks is SetHooks at the start of a session, and where the person switches the check of their pushes on. moved says in one line
 // that the check of an older SE stood in olderDir, and stands in SE's hook now; or that nobody knows whose that folder is.
 func StartHooks(x sio.IO, release string) (moved, missing string) {
-	missing, others := setHooks(x, release)
+	names, why, others := setHooks(x, release)
+	missing = lacks(names, why)
 	if others["pre-push"] != olderDir || x.Files == nil {
 		return "", missing
 	}
 	moved, done := adopt(x)
 	if done {
-		missing, _ = setHooks(x, release)
+		missing = SetHooks(x, release)
 	}
 	return moved, missing
 }
@@ -87,31 +88,43 @@ func adopt(x sio.IO) (says string, done bool) {
 // SetHooks makes the hooks of Git in the repository of x, with release as its release branch, and says what is missing: ""
 // when all are there. A hook that the repository has itself stays, and nothing runs in its place.
 func SetHooks(x sio.IO, release string) string {
-	missing, _ := setHooks(x, release)
-	return missing
+	names, why, _ := setHooks(x, release)
+	return lacks(names, why)
 }
 
-// setHooks is SetHooks, with what the repository has in place of each hook.
-func setHooks(x sio.IO, release string) (string, map[string]string) {
-	if x.VCS == nil || x.Install == "" {
-		return "", nil
+// lacks says in one line what nobody judges where the hooks names are missing.
+func lacks(names []string, why string) string {
+	if len(names) == 0 {
+		return ""
 	}
-	hooks := GitHooks()
-	names := slices.Sorted(maps.Keys(hooks))
+	var acts []string
+	for _, n := range names {
+		acts = append(acts, GitHooks()[n])
+	}
+	return why + ": no hook of SE judges " + strings.Join(acts, "; ") +
+		"; remedy: do these acts through se push and se release"
+}
+
+// MissingHooks is SetHooks, with the names of the hooks that are missing.
+func MissingHooks(x sio.IO, release string) []string {
+	names, _, _ := setHooks(x, release)
+	return names
+}
+
+// setHooks makes the hooks. It gives the names of those that are missing and why, and what the repository has in place of each hook.
+func setHooks(x sio.IO, release string) (missing []string, why string, others map[string]string) {
+	if x.VCS == nil || x.Install == "" {
+		return nil, "", nil
+	}
+	names := slices.Sorted(maps.Keys(GitHooks()))
 	others, err := x.VCS.SetHooks(script(x, release), names...)
-	var missing []string
-	at := ""
 	for _, n := range names {
 		switch other := others[n]; {
 		case err != nil:
-			missing, at = append(missing, hooks[n]), "SE cannot write its hooks of Git ("+err.Error()+")"
+			missing, why = append(missing, n), "SE cannot write its hooks of Git ("+err.Error()+")"
 		case other != "":
-			missing, at = append(missing, hooks[n]), "the repository has its own hooks of Git ("+other+"), and SE leaves them"
+			missing, why = append(missing, n), "the repository has its own hooks of Git ("+other+"), and SE leaves them"
 		}
 	}
-	if missing == nil {
-		return "", others
-	}
-	return at + ": no hook of SE judges " + strings.Join(missing, "; ") +
-		"; remedy: do these acts through se push and se release", others
+	return missing, why, others
 }
