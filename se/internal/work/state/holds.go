@@ -10,7 +10,7 @@ import (
 	"strings"
 	"unicode"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 	"se/internal/keep"
 	"se/internal/msg"
 )

@@ -19,8 +19,8 @@ import (
 func vcPart(h host.Host) (func(), error) {
 	ids := vc.NewIDs()
 	h.Each(func(top string, hb sio.Hub) func() {
-		g := gitOf(h.Memory, top)
-		return startVCRead(g, h.Memory, h.Env, top, hb, ids, h.Refused)
+		g := gitOf(files.Of(files.Of(h.Memory)), top)
+		return startVCRead(g, files.Of(files.Of(h.Memory)), h.Env, top, hb, ids, h.Refused)
 	})
 	return func() {}, nil
 }

@@ -9,7 +9,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"se/internal/errid"
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 	"se/internal/msg"
 	"se/internal/settings/settingsfile"
 )
@@ -20,7 +20,8 @@ import (
 // SetEditable tags the component in the folder path, absolute, as editable in the clone at root, and gives its name. written
 // is the path as the tag shows it. A folder with no mark, a component that no list of the project names, and a
 // se.local.yaml that Git tracks are refused, and nothing changes then.
-func SetEditable(x sio.IO, root, path, written string) (string, *msg.Refusal) {
+func SetEditable(in sio.InRepo, root, path, written string) (string, *msg.Refusal) {
+	x := in.Repo()
 	bad := func(cause, exp string) (string, *msg.Refusal) {
 		return "", msg.Refuse(errid.SettingsComponentCopy, cause, exp, "name the folder of a component, with its "+MarkFile+" (name: <its name>)")
 	}
@@ -54,7 +55,8 @@ func SetEditable(x sio.IO, root, path, written string) (string, *msg.Refusal) {
 
 // DropEditable takes the tag of the component name out of se.local.yaml. It says whether there was one. A file with no tag
 // left goes.
-func DropEditable(x sio.IO, name string) (bool, *msg.Refusal) {
+func DropEditable(in sio.InRepo, name string) (bool, *msg.Refusal) {
+	x := in.Repo()
 	tags, probs := Tags(x)
 	if len(probs) > 0 {
 		return false, probs[0]
@@ -67,15 +69,15 @@ func DropEditable(x sio.IO, name string) (bool, *msg.Refusal) {
 }
 
 // On says whether the project has the component name switched on: the setting component.<name>.
-func On(x sio.IO, name string) bool {
-	b, _ := x.Files.Read(sio.ProjectFile)
+func On(in sio.InRepo, name string) bool {
+	b, _ := in.Repo().Files.Read(sio.ProjectFile)
 	es, _ := settingsfile.ParseProject(b)
 	v := es["component."+name].Value
 	return v != "off" && v != false
 }
 
 // writeTag writes the tag of the component name beside the others that are there now; an empty path takes it out. With no tag the file goes.
-func writeTag(x sio.IO, name, written string) *msg.Refusal {
+func writeTag(x sio.Repo, name, written string) *msg.Refusal {
 	entries := map[string]map[string]string{name: {"editable": written}}
 	tags, _ := Tags(x)
 	for n, p := range tags {
@@ -101,8 +103,8 @@ func writeTag(x sio.IO, name, written string) *msg.Refusal {
 
 // RunOf gives the program and its first words that start the component in the folder dir, absolute, from the line run: of its
 // section runme:, as its RUNME.cmd reads it. ok is false for a folder with no such section: it has only content.
-func RunOf(x sio.IO, dir string) (words []string, ok bool, refused *msg.Refusal) {
-	b, err := x.Files.Read(dir + "/" + sio.ProjectFile)
+func RunOf(in sio.InRepo, dir string) (words []string, ok bool, refused *msg.Refusal) {
+	b, err := in.Repo().Files.Read(dir + "/" + sio.ProjectFile)
 	if errors.Is(err, sio.ErrNotFound) {
 		return nil, false, nil
 	}

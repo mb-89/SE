@@ -14,7 +14,7 @@ import (
 	"se/internal/io/vcs"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/land"
-	"se/internal/learn"
+	"se/internal/learn/privacy"
 	"se/internal/msg"
 	"se/internal/private"
 	"se/internal/release"
@@ -57,7 +57,7 @@ func Sentinel(port sio.HubPort, ms []*resolve.Manifest, at func(cwd string) (sio
 		})
 		p := sentinel.Place{IO: x, Unhooked: len(missing) > 0,
 			Release: branch,
-			Private: sync.OnceValues(func() (*private.List, error) { return learn.PrivateList(x) }), Repo: repo(x),
+			Private: sync.OnceValues(func() (*private.List, error) { return privacy.PrivateList(x) }), Repo: repo(x),
 			Document: documents(x),
 			Breaks:   func(p, text string, rules []string) []line.Entry { return breaks(x, p, text, rules) },
 			Flow:     flow,

@@ -10,6 +10,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/harness"
+	"se/internal/io/harness/chatwords"
 	"se/internal/io/programs"
 	"se/internal/learn"
 	retrospect "se/internal/learn/retro"
@@ -138,7 +139,7 @@ func TestTheAnswerIsThePersonsOnTheIssue(t *testing.T) {
 	p.Missing("copilot")
 	p.Missing("obs-document")
 	x.Programs = p
-	x.Env = harness.WithChat(x.Env, "s-41")
+	x.Env = chatwords.WithChat(x.Env, "s-41")
 	x.Env["FLOW_CACHE"] = "/tmp/copy"
 	x.Files.(*files.Fake).Temp = "/tmp"
 	managed(t, x)
@@ -250,7 +251,7 @@ func TestAnswersInTheChatWithoutTheFlow(t *testing.T) {
 	p := programs.NewFake()
 	p.Missing("copilot")
 	p.Missing("obs-document")
-	x.Programs, x.Env = p, harness.WithChat(x.Env, "s-41")
+	x.Programs, x.Env = p, chatwords.WithChat(x.Env, "s-41")
 	noted := notesOf(t, x)
 	oneLongCall(x)
 	if text, isErr := callTool(t, x, "se_retro", `{}`); isErr {
@@ -289,7 +290,7 @@ func TestWordsAfterARetroWithNothingToDecide(t *testing.T) {
 	p := programs.NewFake()
 	p.Missing("copilot")
 	p.Missing("obs-document")
-	x.Programs, x.Env = p, harness.WithChat(x.Env, "s-41")
+	x.Programs, x.Env = p, chatwords.WithChat(x.Env, "s-41")
 	noted := notesOf(t, x)
 	text, isErr := callTool(t, x, "se_retro", `{}`)
 	if _, ds, err := learn.Decisions(x.Files); err != nil || len(ds) != 1 {

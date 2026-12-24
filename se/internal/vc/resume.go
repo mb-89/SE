@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 // Report is where the work stands at the start of a session (VC2.2, F4.c): the last checkpoint on HEAD, what
@@ -26,7 +26,7 @@ type Report struct {
 // checked out from the project's remote, that one branch only (DEC-U60); a failed fetch is a warning in the
 // report. The caller passes fetch at session start and after a checkpoint only; else Resume compares with what the
 // last fetch brought, with no network. It changes no branch and no file. A branch with no checkpoint is no error (R5).
-func Resume(g sio.VersionControl, fetch bool) (Report, error) {
+func Resume(g Git, fetch bool) (Report, error) {
 	var r Report
 	tip, err := g.Tip("HEAD")
 	var cs, after []sio.Commit
@@ -60,7 +60,7 @@ func Resume(g sio.VersionControl, fetch bool) (Report, error) {
 
 // remote fetches the branch checked out from the project's remote, when fetch is set, and looks for a checkpoint
 // on the remote's branch that HEAD lacks (R4).
-func (r *Report) remote(g sio.VersionControl, fetch bool) {
+func (r *Report) remote(g Git, fetch bool) {
 	_, remote, err := g.DefaultBranch()
 	if err != nil || remote == "" {
 		return

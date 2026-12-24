@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strings"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 // FlowTool is the tool of se-flow in a project: its setup commits the file, and the project's MCP server flow runs it.

@@ -11,7 +11,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/releases"
-	"se/internal/learn"
+	"se/internal/learn/oplog"
 	"se/internal/process"
 	"se/internal/process/foreign"
 	"se/internal/state"
@@ -77,9 +77,9 @@ func Start(x sio.IO, schema state.Schema, ev sio.Event, verify func(sio.IO) []st
 	v := cmp.Or(x.Harness.Version(x.Env, ev.Chat, ev.Transcript), "unknown")
 	details := []string{"se_version=" + releases.This(), "harness=" + ev.Dialect, "harness_version=" + v}
 	if ev.Transcript != "" {
-		details = append(details, learn.TranscriptDetail(ev.Transcript))
+		details = append(details, oplog.TranscriptDetail(ev.Transcript))
 	}
-	found, _ := learn.Log(x, "hook", "session start", "ok", details...)
+	found, _ := oplog.Log(x, "hook", "session start", "ok", details...)
 	found = append(found, osSuite(x, testedOn)...)
 	a := cli.Result(strings.Join(lines, "\n")).Report(append(append(found, st.Found...), own)...)
 	if err != nil {
@@ -151,13 +151,13 @@ func osSuite(x sio.IO, tested []string) []api.Finding {
 	if err != nil || slices.Contains(tested, name) {
 		return nil
 	}
-	r, err := api.Call(x, "E6.open_findings", json.RawMessage(`{"rule": "`+string(errid.TestOs)+`"}`))
+	r, err := x.Call("E6.open_findings", json.RawMessage(`{"rule": "`+string(errid.TestOs)+`"}`))
 	kept, _ := r.([]api.Finding)
 	if err == nil && slices.ContainsFunc(kept, func(f api.Finding) bool { return f.Path == "os/"+name }) {
 		return nil
 	}
 	args, _ := json.Marshal(map[string][]string{"tested_on": tested})
-	r, err = api.Call(x, "E7.os_suite", args)
+	r, err = x.Call("E7.os_suite", args)
 	if f, ok := r.(api.Finding); ok && err == nil {
 		return []api.Finding{f}
 	}

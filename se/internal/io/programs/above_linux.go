@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 // maxAbove bounds the way up: a table of programs that changes meanwhile could lead in a circle.

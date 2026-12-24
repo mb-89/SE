@@ -4,7 +4,7 @@ import (
 	"maps"
 	"time"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 	"se/internal/msg"
 	"se/internal/tally"
 )

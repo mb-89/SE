@@ -11,8 +11,9 @@ import (
 	"testing"
 	"time"
 
-	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/localdoor/talk"
+	sio "se/internal/io/port"
 )
 
 // started is a program that the fake starter runs: the socket it got, and its end.
@@ -64,7 +65,7 @@ func copyOf(f *os.File) (*os.File, error) {
 // first one ended and the second one starts gets its answer from the second. Another program of the hub gets no socket. With
 // no program the port stays open, and a hook hears in its time that nobody checks it. The next hub takes the socket over.
 func TestTheHubHoldsTheSocketOfTheDoor(t *testing.T) {
-	env := map[string]string{HubDirEnv: filepath.ToSlash(t.TempDir())}
+	env := map[string]string{sio.HubDirEnv: filepath.ToSlash(t.TempDir())}
 	got := make(chan started, 1)
 	hold := func(f *os.File) *Held {
 		return Hold(&Held{Env: env, Write: files.WritePrivate, Runs: func(env map[string]string) bool { return env["M"] == "host" },
@@ -81,13 +82,13 @@ func TestTheHubHoldsTheSocketOfTheDoor(t *testing.T) {
 	if x := start(h, "clock"); x.door != nil {
 		t.Error("a program with no door got the socket")
 	}
-	config := func() Config {
+	config := func() talk.Config {
 		t.Helper()
-		b, err := os.ReadFile(filepath.Join(env[HubDirEnv], "hook.json"))
+		b, err := os.ReadFile(filepath.Join(env[sio.HubDirEnv], "hook.json"))
 		if err != nil {
 			t.Fatal(err)
 		}
-		c, err := Decode(b)
+		c, err := talk.Decode(b)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -97,7 +98,7 @@ func TestTheHubHoldsTheSocketOfTheDoor(t *testing.T) {
 		text string
 		err  error
 	}
-	post := func(c Config) chan answer {
+	post := func(c talk.Config) chan answer {
 		out := make(chan answer, 1)
 		go func() {
 			b, err := hookTo(c)
@@ -158,18 +159,18 @@ func (failing) Start(string, []string, map[string]string, func(int, string)) (si
 
 // A program that does not start serves nobody: the port stays, and a tool call hears that nobody checked it.
 func TestAStartThatFailsRefusesNoCall(t *testing.T) {
-	env := map[string]string{HubDirEnv: filepath.ToSlash(t.TempDir())}
+	env := map[string]string{sio.HubDirEnv: filepath.ToSlash(t.TempDir())}
 	h := Hold(&Held{Env: env, Write: files.WritePrivate, Runs: func(map[string]string) bool { return true }, after: 20 * time.Millisecond,
 		Modules: func(*os.File) sio.Procs { return failing{} }}, nil)
 	if _, err := h.Start("se", nil, nil, func(int, string) {}); err == nil {
 		t.Fatal("the program started")
 	}
 	defer func() { _ = h.Take().Close() }()
-	b, err := os.ReadFile(filepath.Join(env[HubDirEnv], "hook.json"))
+	b, err := os.ReadFile(filepath.Join(env[sio.HubDirEnv], "hook.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	c, err := Decode(b)
+	c, err := talk.Decode(b)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -181,13 +182,13 @@ func TestAStartThatFailsRefusesNoCall(t *testing.T) {
 }
 
 // hookTo posts a hook to the door of c and gives the body of the answer.
-func hookTo(c Config) (string, error) { return hookOf(c, "{}") }
+func hookTo(c talk.Config) (string, error) { return hookOf(c, "{}") }
 
-func hookOf(c Config, body string) (string, error) {
+func hookOf(c talk.Config, body string) (string, error) {
 	h := http.Header{}
 	h.Set("Authorization", "Bearer "+c.Token)
 	h.Set("Content-Type", "application/json")
-	b, err := post(newClient(5*time.Second), "http://"+addr(c.Port)+"/hook/claude", h, []byte(body))
+	b, err := post(newClient(5*time.Second), "http://"+talk.Addr(c.Port)+"/hook/claude", h, []byte(body))
 	return string(b), err
 }
 
@@ -209,17 +210,17 @@ func (h hangs) Start(_ string, _ []string, _ map[string]string, exited func(int,
 func held(t *testing.T, x hangs, moved *atomic.Int64) (h *Held, call func(), said *string) {
 	t.Helper()
 	said = new(string)
-	h = &Held{Env: map[string]string{HubDirEnv: filepath.ToSlash(t.TempDir())}, Write: files.WritePrivate, Runs: func(map[string]string) bool { return true },
+	h = &Held{Env: map[string]string{sio.HubDirEnv: filepath.ToSlash(t.TempDir())}, Write: files.WritePrivate, Runs: func(map[string]string) bool { return true },
 		Modules: func(*os.File) sio.Procs { return x }, after: 50 * time.Millisecond, now: func() time.Time { return time.Unix(moved.Load(), 0) }}
 	if _, err := h.Start("se", nil, nil, func(_ int, text string) { *said = text }); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = h.Take().Close() })
-	b, err := os.ReadFile(filepath.Join(h.Env[HubDirEnv], "hook.json"))
+	b, err := os.ReadFile(filepath.Join(h.Env[sio.HubDirEnv], "hook.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	c, err := Decode(b)
+	c, err := talk.Decode(b)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -283,4 +284,42 @@ func TestAProgramThatHangsRightAfterItsFirstCallIsEnded(t *testing.T) {
 	_ = l.Close()
 	call()
 	x.ends(t, said)
+}
+
+// While no hub is there, a tool call hears that nobody checked it, and the start of a session gets no answer: se-hook then starts a hub. After the
+// stop the socket is free for the next one.
+func TestTheHooksHearThatNoHubIsThere(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := ln.(*net.TCPListener).File()
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = ln.Close()
+	stop, err := Away(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	url := "http://" + ln.Addr().String() + "/hook/claude"
+	for event, want := range map[string]string{"PreToolUse": "not checked", "PostToolUse": "SE did nothing", "SessionStart": ""} {
+		b, err := post(newClient(talk.HookWait), url, http.Header{}, []byte(`{"hook_event_name":"`+event+`"}`))
+		if (err != nil) != (want == "") || !strings.Contains(string(b), want) {
+			t.Errorf("%s: %q %v; want %q", event, b, err, want)
+		}
+	}
+	stop()
+	_ = f.Close()
+	at := ln.Addr().String()
+	for range 100 { // the watch gives its handle back a moment later
+		if ln, err = net.Listen("tcp", at); err == nil {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if err != nil {
+		t.Fatalf("the port is not free: %v", err)
+	}
+	_ = ln.Close()
 }

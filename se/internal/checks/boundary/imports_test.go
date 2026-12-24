@@ -101,6 +101,12 @@ func TestDoorsMayTouch(t *testing.T) {
 	}))
 }
 
+// The contracts of the doors stand in their folder and are no door: a contract that reads a file is a finding, and the folder needs no
+// outside thing.
+func TestTheContractsAreNoDoor(t *testing.T) {
+	one(t, imports(t, map[string]string{"internal/io/port/p.go": osPlant}), "internal/io/port/p.go", 3)
+}
+
 // I-7, DEC-U46 and DEC-U63: the hub is no door. A lock, a file or a clock read in the hub is a finding like in any
 // module; an element package too.
 func TestHubIsNoDoor(t *testing.T) {

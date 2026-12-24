@@ -8,8 +8,8 @@ import (
 
 	"se/internal/errid"
 	"se/internal/hub"
-	sio "se/internal/io"
 	"se/internal/io/clock"
+	sio "se/internal/io/port"
 	"se/internal/msg"
 	"se/internal/testkit/hubkit"
 )

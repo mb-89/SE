@@ -159,6 +159,7 @@ func TestPrivateTermNeverLeaves(t *testing.T) {
 	h := hubkit.New(t, instance)
 	h.Script(putCall(t))
 	h.Script(deleteCalls(t, "n-3")...)
+	h.Script(holds(2)...)
 	rp := Reporter{Port: h.Port(), List: list}
 	if fs, err := rp.File(r, notes); err != nil || len(fs) != 0 {
 		t.Fatalf("File: %v, %v", rules(fs), err)
@@ -179,14 +180,7 @@ func TestPrivateTermNeverLeaves(t *testing.T) {
 func TestReportedNotesDeleted(t *testing.T) {
 	notes := workerNotes()[:2]
 	h := hubkit.New(t, instance)
-	l := New(h.Port(), Local{Port: h.Port()}, []msg.Message{notes[0], notes[1], &msg.Note{ID: "n-7",
-		Session: "s-41"}})
-	stop, err := l.Serve()
-	if err != nil {
-		t.Fatalf("Serve: %v", err)
-	}
-	t.Cleanup(stop)
-	rp := Reporter{Port: h.Port(), List: private.Public(), Learn: l}
+	rp := Reporter{Port: h.Port(), List: private.Public()}
 	bad := fullReport(notes)
 	bad.Entries = bad.Entries[:1]
 	if fs, err := rp.File(bad, notes); err != nil || len(fs) != 1 {
@@ -198,6 +192,7 @@ func TestReportedNotesDeleted(t *testing.T) {
 	h.Script(putCall(t))
 	h.Script(deleteCalls(t, "n-3")...)
 	h.Script(deleteCalls(t, "n-4")...)
+	h.Script(holds(2, &msg.Note{ID: "n-7", Session: "s-41"})...)
 	if fs, err := rp.File(fullReport(notes), notes); err != nil || len(fs) != 0 {
 		t.Fatalf("File: %v, %v", rules(fs), err)
 	}

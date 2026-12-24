@@ -18,8 +18,9 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"se/internal/errid"
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 	"se/internal/keep"
+	"se/internal/msg"
 )
 
 // FrozenDir is the folder of the archive in the project.
@@ -58,10 +59,7 @@ func lines(b []byte) []byte { return bytes.ReplaceAll(b, []byte("\r\n"), []byte(
 // folderName gives the name of the folder that holds set.
 func folderName(set fstest.MapFS) (string, error) {
 	h, err := TreeHash(set)
-	if err != nil {
-		return "", err
-	}
-	return h[:16], nil
+	return h[:min(16, len(h))], err
 }
 
 // keep writes the files of t to the archive, unless a folder of it holds this version. wrote are the files.
@@ -86,7 +84,7 @@ func (a archive) keep(t *Template) (wrote []string, err error) {
 	for _, p := range append(v.Files, versionsFile) {
 		q := path.Join(FrozenDir, dir, p)
 		if err := a.files.Write(q, set[p].Data, ModuleName); err != nil {
-			return nil, refuse(errid.DocWrite, "the version "+t.Ref()+" cannot be kept: "+err.Error(),
+			return nil, msg.Refuse(errid.DocWrite, "the version "+t.Ref()+" cannot be kept: "+err.Error(),
 				"SE keeps the template that a document started with", "check the folder "+FrozenDir)
 		}
 		wrote = append(wrote, q)
@@ -104,19 +102,20 @@ func exceptions() [][]string {
 	return [][]string{open, append([]string{"!/.se/", "/.se/*"}, open...)}
 }
 
-// keep keeps the version of t for the document d, and sees to it that Git takes the files: on another computer a
-// document needs them. It asks Git only when it wrote a version. What it cannot repair, the answer of d says.
-func (s *Service) keep(t *Template, d *Doc) error {
+// Keep keeps the version of t for a document that is written, and sees to it that Git takes the files: on another computer a
+// document needs them. changed gives the files that Git sees as changed, and nil where there is no Git; it is asked only when a
+// version was written. note is what Keep cannot repair, for the answer to the write.
+func (s *Service) Keep(t *Template, changed func() ([]string, error)) (note string, err error) {
 	wrote, err := archive{s.Files}.keep(t)
-	if err != nil || len(wrote) == 0 || s.Changed == nil {
-		return err
+	if err != nil || len(wrote) == 0 || changed == nil {
+		return "", err
 	}
 	ignored := func() bool {
-		seen, err := s.Changed()
+		seen, err := changed()
 		return err == nil && slices.ContainsFunc(wrote, func(p string) bool { return !slices.Contains(seen, p) })
 	}
 	if !ignored() {
-		return nil
+		return "", nil
 	}
 	by := s.Files.Owner(ignoreFile)
 	var was, now []byte
@@ -139,7 +138,7 @@ func (s *Service) keep(t *Template, d *Doc) error {
 			break
 		}
 		if !ignored() {
-			return nil
+			return "", nil
 		}
 	}
 	if len(was) > 0 { // the lines did not help
@@ -147,8 +146,7 @@ func (s *Service) keep(t *Template, d *Doc) error {
 	} else if is, err := s.Files.Read(ignoreFile); err == nil && bytes.Equal(is, now) {
 		_ = s.Files.Remove(ignoreFile, by)
 	}
-	d.note = "; Git ignores " + FrozenDir + "/, which other computers need: add the line " + exceptions()[0][1] + " where Git ignores it"
-	return nil
+	return "; Git ignores " + FrozenDir + "/, which other computers need: add the line " + exceptions()[0][1] + " where Git ignores it", nil
 }
 
 // folders gives the folders of the archive whose list names ref, each with its list.
@@ -199,22 +197,15 @@ func (a archive) load(ref string, std fs.FS) (*Template, []string) {
 		return nil, edited
 	}
 	mod, name, version := splitRef(ref)
-	old, err := fs.Sub(set, Module)
-	if err != nil {
-		return nil, edited
-	}
-	src, err := fs.Sub(set, mod)
-	if err != nil {
-		return nil, edited
-	}
+	old, _ := fs.Sub(set, Module) // no path is wrong here
+	src, _ := fs.Sub(set, mod)
 	var base *Template
+	var err error
 	if ext, ok := strings.CutPrefix(extends(src, name), Module+"/"); ok && mod != Module {
-		if base, err = Load(old, ext); err != nil {
-			return nil, edited
-		}
+		base, err = Load(old, ext)
 	}
-	t, err := load(old, src, mod, name, base)
-	if err != nil {
+	t, no := load(old, src, mod, name, base)
+	if err != nil || no != nil {
 		return nil, edited
 	}
 	t.Version, t.std = version, std
@@ -261,26 +252,21 @@ func (s *Service) Standing(ref string) Version {
 
 // now gives the version that the template name of the module mod has now, or "" when SE knows none. It holds s.mu.
 func (s *Service) now(mod, name string) string {
-	if mod == Module {
-		if t, err := s.standard(name); err == nil {
+	of := s.standard
+	switch mod {
+	case ProjectSet:
+		of = s.ownTemplate
+		fallthrough
+	case Module:
+		if t, err := of(name); err == nil {
 			return t.Version
 		}
-		return ""
-	}
-	if mod == ProjectSet {
-		if t, err := s.ownTemplate(name); err == nil {
-			return t.Version
+	default:
+		if reg, err := s.registry(); err == nil {
+			return strings.TrimPrefix(reg.Components[mod].Version, "v")
 		}
-		return ""
 	}
-	if s.Files == nil {
-		return ""
-	}
-	reg, err := s.registry()
-	if err != nil {
-		return ""
-	}
-	return strings.TrimPrefix(reg.Components[mod].Version, "v")
+	return ""
 }
 
 // newerThan says whether the version a comes after b; false when one is no version of three numbers.
@@ -307,12 +293,16 @@ func Pin(old, asked string) string {
 
 // otherVersion refuses a document of the template ref, when SE has the version now: the way out is another one for a document
 // of an older SE than for one of a newer.
-func otherVersion(ref, now, newer string) error {
+func otherVersion(ref, now string) error {
 	mod, name, version := splitRef(ref)
 	remedy := "make the document anew with se doc create, and take its answers over"
 	if newerThan(version, now) {
-		remedy = newer
+		what := "SE"
+		if mod != Module && mod != ProjectSet {
+			what = "the module " + mod + " in se.yaml"
+		}
+		remedy = "update " + what + ": the document is of a newer one"
 	}
-	return refuse(errid.DocTemplate, "the document needs "+ref+"; SE has "+ref0(mod, name)+"@"+now,
+	return msg.Refuse(errid.DocTemplate, "the document needs "+ref+"; SE has "+ref0(mod, name)+"@"+now,
 		"a document names a version of its template that SE has", remedy)
 }

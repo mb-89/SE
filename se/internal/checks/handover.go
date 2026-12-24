@@ -9,7 +9,8 @@ import (
 
 	"se/internal/derived"
 	sio "se/internal/io"
-	"se/internal/learn/retro"
+	"se/internal/io/programs/quote"
+	"se/internal/learn/retro/tracked"
 	"se/internal/sentinel/line"
 	"se/internal/state"
 )
@@ -29,9 +30,9 @@ func Handovers(x sio.IO, changed []string, base string) ([]string, error) {
 	return added(x, changed, base, state.IsHandoverFile)
 }
 
-// Retros are the reports of a retro that a commit would add (F57.h, retro.IsFile), as Handovers.
+// Retros are the reports of a retro that a commit would add (F57.h, tracked.IsFile), as Handovers.
 func Retros(x sio.IO, changed []string, base string) ([]string, error) {
-	return added(x, changed, base, retro.IsFile)
+	return added(x, changed, base, tracked.IsFile)
 }
 
 func added(x sio.IO, changed []string, base string, is func(p string) bool) ([]string, error) {
@@ -191,7 +192,7 @@ func PushTakes(x sio.IO, remote, id, far, chat string) (Sends, error) {
 		case isNew && state.IsHandoverFile(f.Path):
 			hit[HandoverName] = append(hit[HandoverName], f)
 			continue
-		case isNew && retro.IsFile(f.Path):
+		case isNew && tracked.IsFile(f.Path):
 			hit[RetroName] = append(hit[RetroName], f)
 			continue
 		case allowed.has(f.Path) || filtered(now, f.Path):
@@ -244,7 +245,7 @@ func inHistory(rule string, fs []sio.Carried, c sio.Cargo, allowed Allowed) Take
 	what := map[string]string{HandoverName: "a handover", RetroName: "a retro", BigName: "a large file"}[rule]
 	var says, paths []string
 	for _, f := range fs {
-		if p := sio.Quote(f.Path); !slices.Contains(paths, p) {
+		if p := quote.Word(f.Path); !slices.Contains(paths, p) {
 			paths = append(paths, p)
 			says = append(says, fmt.Sprintf("%s in the commit %.7s", f.Path, f.Commit))
 		}
@@ -276,7 +277,7 @@ func (a Allowed) with(fs []sio.Carried) string {
 			names = append(names, f.Path)
 		}
 	}
-	return "/se:cfg set " + LargeKey + " " + sio.Quote(strings.Join(names, ",")) + ` --project --why "<why>"`
+	return "/se:cfg set " + LargeKey + " " + quote.Word(strings.Join(names, ",")) + ` --project --why "<why>"`
 }
 
 // committed gives the files as the commit id has them.

@@ -13,6 +13,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/port"
 	"se/internal/io/releases"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/keep"
@@ -150,7 +151,7 @@ func here(x sio.IO, starters []Starter) cli.Answer {
 	name := projectName(x)
 	paths, err := missing(x.Files, name, starters, false)
 	switch {
-	case errors.Is(err, sio.ErrNoPlace):
+	case errors.Is(err, port.ErrNoPlace):
 		return cli.Refuse(errid.StateNewMark, "se new cannot add the key project: to se.yaml: "+err.Error(), "add the key project: to se.yaml by hand, and in it name: "+name)
 	case err != nil:
 		return cli.Fail(errid.StateWrite, "cannot write the files of the project ("+err.Error()+")", "se new again")
@@ -190,7 +191,7 @@ func marked(old []byte, name string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	return sio.AddKeys(old, "project:\n  name: "+string(v)+"  se: "+releases.This()+"\n")
+	return port.AddKeys(old, "project:\n  name: "+string(v)+"  se: "+releases.This()+"\n")
 }
 
 // missing writes what the project name in f lacks: the key project: of se.yaml, the .gitignore with the machine-local
