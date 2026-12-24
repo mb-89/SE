@@ -47,7 +47,8 @@ session and each worker. To add or change a rule, edit it here: there is no seco
   keeps an error needs its reason written down. So a card with a known defect is refused before it reaches GitHub,
   as code with an error is refused at the push (TR1).
 - **One review, then the person.** A review lists what to fix. The author applies each fix and logs it, done with its proof
-  or not done with the reason. No second review follows: the person's comes next.
+  or not done with the reason. No second review follows: the person's comes next. A gate is the exception: after a repair, a reviewer with a
+  fresh context reads the whole chapter, and only a passed gate goes to the person.
 - **A finding is no fact until it is checked.** A claim about another repository is checked in the code of that repository, and
   a sub-agent's finding in its source. What was not checked says so.
 - **All input first.** Read every message that waits, the newest correction too, before you act. A remark of the person is a
