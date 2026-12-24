@@ -25,10 +25,12 @@ type edit struct {
 }
 
 type item struct {
-	Label    string `json:"label"`
-	Kind     int    `json:"kind"`
-	Detail   string `json:"detail"`
-	TextEdit edit   `json:"textEdit"`
+	Label  string `json:"label"`
+	Kind   int    `json:"kind"`
+	Detail string `json:"detail"`
+	// Documentation is the help text of the field that the value is for.
+	Documentation string `json:"documentation,omitempty"`
+	TextEdit      edit   `json:"textEdit"`
 }
 
 // kindValue is the kind Value of a completion item.

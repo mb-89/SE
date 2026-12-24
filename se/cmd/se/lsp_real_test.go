@@ -164,6 +164,20 @@ func TestRealTheLanguageServer(t *testing.T) {
 		}
 	}
 
+	// CK6.2: a field of an item, whose values its template lists.
+	doc("didChange", 3, "---\nid: F1\ntitle: Pump\ntemplate: requirement\nstatus: \n---\n")
+	at := map[string]any{"textDocument": map[string]any{"uri": top + "/docs/F1.md"}, "position": map[string]int{"line": 4, "character": 8}}
+	say(map[string]any{"id": 8, "method": "textDocument/completion", "params": at})
+	for m := range heard {
+		if m.ID != nil && *m.ID == 8 {
+			t.Logf("the values of status: %s", m.Result)
+			if !strings.Contains(string(m.Result), `"label":"review"`) {
+				t.Errorf("no offer of review for status: %s", m.Result)
+			}
+			break
+		}
+	}
+
 	say(map[string]any{"id": 2, "method": "shutdown"})
 	say(map[string]any{"method": "exit"})
 	select {
