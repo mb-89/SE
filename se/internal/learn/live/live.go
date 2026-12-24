@@ -5,6 +5,7 @@ package live
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 )
@@ -112,10 +113,8 @@ func (e event) blocks() []block {
 
 // ended gives the last event of a run; nil where the run did not come to its end.
 func ended(es []event) *event {
-	for i := range es {
-		if es[i].Type == "result" {
-			return &es[i]
-		}
+	if i := slices.IndexFunc(es, func(e event) bool { return e.Type == "result" }); i >= 0 {
+		return &es[i]
 	}
 	return nil
 }
@@ -166,12 +165,10 @@ func Start(stream string, want Wanted) Test {
 	call, answered := "", false
 	for _, e := range es {
 		for _, b := range e.blocks() {
-			switch {
-			case b.Type == "tool_use" && strings.HasSuffix(b.Name, want.HelpTool):
+			if b.Type == "tool_use" && strings.HasSuffix(b.Name, want.HelpTool) {
 				call = b.ID
-			case b.Type == "tool_result" && call != "" && b.For == call && !b.Error:
-				answered = true
 			}
+			answered = answered || b.Type == "tool_result" && call != "" && b.For == call && !b.Error
 		}
 	}
 	if !answered {
@@ -188,18 +185,13 @@ func Start(stream string, want Wanted) Test {
 			continue
 		}
 		hooks++
-		var a *event
-		for k := range es[i:] {
-			if x := &es[i+k]; x.Subtype == "hook_response" && x.HookID == e.HookID {
-				a = x
-				break
-			}
-		}
-		switch {
-		case a == nil:
+		at := slices.IndexFunc(es[i:], func(x event) bool { return x.Subtype == "hook_response" && x.HookID == e.HookID })
+		if at < 0 {
 			fault("the hook %s gave no answer", e.Hook)
 			continue
-		case a.Outcome != "" && a.Outcome != "success":
+		}
+		a := es[i+at]
+		if a.Outcome != "" && a.Outcome != "success" {
 			fault("the hook %s failed: %s", e.Hook, line(a.Output))
 		}
 		if e.Kind == "SessionStart" {

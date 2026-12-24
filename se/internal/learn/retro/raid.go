@@ -54,16 +54,14 @@ func (u *unread) Refusal() (errid.ID, string, string) {
 	return errid.LearnRaidUnread, u.cause, u.remedy + ", then se release"
 }
 
-func wrongRegister(cause, remedy string) error { return &unread{cause, remedy} }
-
 // entryName is the name of a file that is an entry: R1, DEC14.
 var entryName = regexp.MustCompile(`^[A-Z]+-?[0-9]+$`)
 
 // loadRaid reads the register from f; no folder: no entries. A file with another name, such as README.md, is none.
 func loadRaid(f sio.Files) ([]raidEntry, error) {
 	if b, err := f.Read(raidTable); err == nil && strings.Contains(string(b), raidFormat) { // no risk is left out in silence
-		return nil, wrongRegister(raidTable+" is the table of an older SE, which is read no more", "write each open entry into a file of its own, such as "+
-			raidFolder+"/R1.md, by the template se-std/item/raid, and delete the table")
+		return nil, &unread{raidTable + " is the table of an older SE, which is read no more", "write each open entry into a file of its own, such as " +
+			raidFolder + "/R1.md, by the template se-std/item/raid, and delete the table"}
 	}
 	names, err := f.List(raidFolder)
 	if errors.Is(err, sio.ErrNotFound) {
@@ -85,20 +83,20 @@ func loadRaid(f sio.Files) ([]raidEntry, error) {
 		c, ok := keep.Cut(b)
 		if !ok {
 			if entryName.MatchString(id) { // it would count as no risk
-				return nil, wrongRegister(p+" has no front matter", "write its type and its state there, as the template se-std/item/raid has them")
+				return nil, &unread{p + " has no front matter", "write its type and its state there, as the template se-std/item/raid has them"}
 			}
 			continue
 		}
 		var e raidEntry
 		if err := yaml.Unmarshal([]byte(c.Head), &e); err != nil {
-			return nil, wrongRegister(p+": "+err.Error(), "correct the front matter of "+p)
+			return nil, &unread{p + ": " + err.Error(), "correct the front matter of " + p}
 		}
 		e.ID = cmp.Or(e.ID, id)
 		text, _, _ := strings.Cut(strings.TrimSpace(keep.LF(c.Body)), "\n\n")
 		e.Text = strings.Join(strings.Fields(text), " ")
 		e.Closed = e.State != "" && e.State != "open" && e.State != "accepted"
 		if no := e.unclear(); !e.Closed && no != "" && (entryName.MatchString(id) || strings.Contains(e.Template, "raid")) { // it would count as no risk
-			return nil, wrongRegister(p+": "+no, "correct it in "+p+", as se check "+p+" says")
+			return nil, &unread{p + ": " + no, "correct it in " + p + ", as se check " + p + " says"}
 		}
 		out = append(out, e)
 	}

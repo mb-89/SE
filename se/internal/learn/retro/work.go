@@ -88,7 +88,6 @@ func Slowest(chats []Chat, n int) []Slow {
 // Again is one command that ran several times in the same words.
 type Again struct {
 	Text         string
-	Verb         string
 	Runs, Failed int
 	Part         float64 // of the working time
 }
@@ -105,7 +104,7 @@ func Repeats(chats []Chat, atLeast int) (same []Again, seqs []Sequence) {
 				continue
 			}
 			if by[k.Text] == nil {
-				by[k.Text] = &Again{Text: k.Text, Verb: k.Verb}
+				by[k.Text] = &Again{Text: k.Text}
 				order = append(order, k.Text)
 			}
 			a := by[k.Text]

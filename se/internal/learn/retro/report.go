@@ -18,10 +18,8 @@ type Report struct {
 	Since  time.Time // the last retro; zero: none
 	// NoIssues says that the project has no issues that SE knows of: no finding waits for one.
 	NoIssues bool
-	Window   int // the days of history read when there is no last retro
 	Chats    []Chat
 	Ops      []OpLine
-	OpLog    bool // the operation log was there
 	Steps    []StepMeasure
 	Commits  int
 	Repo     Repo

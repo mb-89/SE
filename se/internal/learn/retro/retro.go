@@ -232,7 +232,6 @@ func readLogs(x sio.IO, r *Report, clean func(string) string, lines []string, no
 	case len(lines) == 0:
 		r.Lack("the operation log "+learn.OpLog, "there is none", "SE writes it with its first command")
 	}
-	r.OpLog = len(lines) > 0
 	r.Ops = OpLines(each(lines, clean), r.Since)
 
 	chats, err := x.Harness.Transcripts(r.Since, learn.Transcript(lines))

@@ -15,7 +15,6 @@ type Chat struct {
 	ID, Version string
 	Entries     int   // without those that another chat holds, too
 	Bad         []int // the lines that are not JSON
-	Start, End  time.Time
 	Calls       []Call
 	Think, Wait time.Duration // the agent thinks and writes; nothing runs until the next message
 }
@@ -231,9 +230,7 @@ func readChat(id string, lines []string, clean func(string) string) Chat {
 func (c *Chat) divide(ms []moment, done map[int]time.Time) {
 	var open []int
 	for i, m := range ms {
-		if i == 0 {
-			c.Start = m.at
-		} else if d := m.at.Sub(ms[i-1].at); d > 0 {
+		if d := m.at.Sub(ms[max(i-1, 0)].at); d > 0 {
 			switch {
 			case len(open) > 0:
 				c.Calls[open[0]].Share += d
@@ -243,7 +240,6 @@ func (c *Chat) divide(ms []moment, done map[int]time.Time) {
 				c.Think += d
 			}
 		}
-		c.End = m.at
 		switch m.kind {
 		case atStart:
 			if _, ok := done[m.call]; ok {

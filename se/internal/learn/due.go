@@ -31,20 +31,16 @@ type Mark struct {
 	Overhaul bool      `yaml:"overhaul"`
 }
 
-func (m Mark) mark() Mark { return m }
-
-// Marked is the document of a retro, or as much of it as the caller reads: a struct that holds the Mark inline.
-type Marked interface{ mark() Mark }
-
-// Kept is the document of the retro N, or why it cannot be read.
-type Kept[D Marked] struct {
+// Kept is the retro N with its mark and its document, or why it cannot be read.
+type Kept[D any] struct {
+	Mark
 	N   int
 	Doc D
 	Err error
 }
 
-// Retros gives the retros of the store, the newest first. Each document is read when its turn comes.
-func Retros[D Marked](f sio.Files) (iter.Seq[Kept[D]], error) {
+// Retros gives the retros of the store, the newest first. Each document is read when its turn comes, as a D, which can be a Mark alone.
+func Retros[D any](f sio.Files) (iter.Seq[Kept[D]], error) {
 	names, err := f.List(RetrosDir)
 	if err != nil && !errors.Is(err, sio.ErrNotFound) {
 		return nil, fmt.Errorf("%s cannot be listed: %w", RetrosDir, err)
@@ -62,9 +58,9 @@ func Retros[D Marked](f sio.Files) (iter.Seq[Kept[D]], error) {
 			k := Kept[D]{N: n}
 			var b []byte
 			if b, k.Err = f.Read(FolderOf(n) + "/" + RecordFile); k.Err == nil {
-				k.Err = yaml.Unmarshal(b, &k.Doc)
+				k.Err = errors.Join(yaml.Unmarshal(b, &k.Mark), yaml.Unmarshal(b, &k.Doc))
 			}
-			if k.Err == nil && k.Doc.mark().At.IsZero() {
+			if k.Err == nil && k.At.IsZero() {
 				k.Err = errors.New("it has no time")
 			}
 			if !yield(k) {
@@ -81,7 +77,7 @@ func FolderOf(n int) string { return fmt.Sprintf("%s/retro-%d", RetrosDir, n) }
 
 // Last gives the mark of the newest retro, and how many retros ran since the last overhaul. It reads the documents from the
 // newest back to the last overhaul only. One that it cannot read is named in bad, and its number is taken.
-func Last[D Marked](f sio.Files) (last Mark, since int, bad []string, err error) {
+func Last[D any](f sio.Files) (last Mark, since int, bad []string, err error) {
 	all, err := Retros[D](f)
 	if err != nil {
 		return Mark{}, 0, nil, err
@@ -94,9 +90,9 @@ func Last[D Marked](f sio.Files) (last Mark, since int, bad []string, err error)
 			continue
 		}
 		if last.At.IsZero() {
-			last = k.Doc.mark()
+			last = k.Mark
 		}
-		if k.Doc.mark().Overhaul {
+		if k.Overhaul {
 			break
 		}
 		since++
