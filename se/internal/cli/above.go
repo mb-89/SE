@@ -59,11 +59,6 @@ func Placed(command string) bool {
 	return reachOf([]string{command}) != ofNone || slices.Contains([]string{"cockpit", "help", "new", "pre-push", "services", "showcase", "tool", "update", "version"}, command)
 }
 
-// takesFiles says whether the words of the command can be files of the project: only these words name a project.
-func takesFiles(command string) bool {
-	return slices.Contains([]string{"check", "doc", "form", "test"}, command)
-}
-
 // Act says for which projects a call of se is, in a folder above several.
 type Act struct {
 	Projects []string // none: it works where it stands
@@ -157,7 +152,8 @@ func Within(words []string, dir, project string, ps []sio.Checkout) []string {
 // inside gives the path in the project, from its top, that the word w of the call names from the folder dir; false for a word
 // that names nothing there. The value of an option with a reason is a text.
 func inside(words []string, w, dir, project string) (string, bool) {
-	if len(words) < 2 || !takesFiles(words[0]) || w == "" || w == words[0] || strings.HasPrefix(w, "-") || strings.ContainsAny(w, " \t\n") {
+	files := []string{"check", "doc", "form", "test"} // the commands whose words can be files of the project
+	if len(words) < 2 || !slices.Contains(files, words[0]) || w == "" || w == words[0] || strings.HasPrefix(w, "-") || strings.ContainsAny(w, " \t\n") {
 		return "", false
 	}
 	if i := slices.Index(words, w); i > 0 && slices.Contains([]string{"--why", "--reason"}, words[i-1]) {

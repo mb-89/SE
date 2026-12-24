@@ -44,9 +44,6 @@ type Folder struct{ Name, Path string }
 // recordPath is the project's own install record, in the form of the machine's one (known.Record).
 const recordPath = known.OwnModules + "/" + known.RecordFile
 
-// editableWord is the version of an editable component before the hash of its folder.
-const editableWord = "editable"
-
 // root gives the absolute top folder of the project that the setup runs in.
 func root(x sio.IO) string {
 	dir := filepath.ToSlash(x.Path("."))
@@ -158,7 +155,7 @@ func (s *setup) ready(it Folder) (known.Component, *msg.Refusal) {
 	if err != nil {
 		return refuse("its files cannot be read ("+err.Error()+")", "a folder that SE can read", "check the rights of the folder, then "+buildAgain)
 	}
-	c.Version = editableWord + "+" + sum[:8]
+	c.Version = "editable+" + sum[:8]
 	return c, nil
 }
 

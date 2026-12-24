@@ -22,18 +22,12 @@ import (
 
 // This file is what the hooks of Git ask of SE (githook.StartHooks).
 
-// releaseBranch gives the release branch in the chat, by the settings of x.
-func releaseBranch(x sio.IO, keys state.Schema, chat string) string {
-	return state.Text(x, keys, chat, release.BranchKey)
-}
-
 // setHooks makes SE's hooks of Git in the SE project of x, and gives the lines that say what moved and what is missing, "" for nothing.
 func setHooks(x sio.IO, chat string) string {
 	if state.Mode(x) != "SE" {
 		return ""
 	}
-	branch := releaseBranch(x, schema(), chat)
-	moved, missing := githook.StartHooks(x, branch)
+	moved, missing := githook.StartHooks(x, state.Text(x, schema(), chat, release.BranchKey))
 	return strings.Trim(moved+"\n"+missing, "\n")
 }
 

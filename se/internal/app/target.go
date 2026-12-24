@@ -117,7 +117,7 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 		return cli.Fail(errid.StateRead, "cannot leave out of the brief what is in the backlog ("+err.Error()+")", "se "+s.ID+" again")
 	}
 	a := cli.Result(s.Label() + ": run (" + from + "): " + first + "write " + session.Places(s) +
-		", then se " + s.ID + session.WithYou(s) + done + holdText(s) + reviewer)
+		", then se " + s.ID + session.WithYou(s) + done + strings.Join(append([]string{""}, session.HoldLines(s)...), "\n") + reviewer) // what the output must hold, on lines of its own
 	if first != "" || len(waiting) > 0 || !session.ToForm(x.Files, s) {
 		return a
 	}
@@ -241,14 +241,6 @@ func emptied(f sio.Files, dir string) error {
 		}
 	}
 	return err
-}
-
-// holdText gives what the output of the step must hold, on lines of its own; "" for a step that names nothing.
-func holdText(s state.Step) string {
-	if ls := session.HoldLines(s); len(ls) > 0 {
-		return "\n" + strings.Join(ls, "\n")
-	}
-	return ""
 }
 
 // passed closes the findings of the tests with no pass when the step s ended and its end needs green tests: the test

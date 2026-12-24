@@ -64,10 +64,12 @@ func commands() map[string]command {
 		"pre-push": func(x sio.IO, args []string, t cli.Term) cli.Answer {
 			return land.PrePush(x, schema(), args, t.In, githook.StartHooks, install.Verify)
 		},
-		"update":   func(x sio.IO, args []string, t cli.Term) cli.Answer { return install.Update(x, args, t.Err) },
-		"trace":    func(x sio.IO, args []string, _ cli.Term) cli.Answer { return itemlist.Trace(x, args) },
-		"fits":     func(x sio.IO, args []string, _ cli.Term) cli.Answer { return looks.Fits(x, args) },
-		"version":  func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return version(x) },
+		"update": func(x sio.IO, args []string, t cli.Term) cli.Answer { return install.Update(x, args, t.Err) },
+		"trace":  func(x sio.IO, args []string, _ cli.Term) cli.Answer { return itemlist.Trace(x, args) },
+		"fits":   func(x sio.IO, args []string, _ cli.Term) cli.Answer { return looks.Fits(x, args) },
+		"version": func(x sio.IO, _ []string, _ cli.Term) cli.Answer { // the release, and the day of the commit that the installed SE is of
+			return cli.Result(strings.TrimSuffix(releases.This()+", "+install.Date(x), ", "))
+		},
 		"showcase": showcase,
 		"step":     stepDone,
 		"findings": func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Findings(x, args) },
@@ -151,14 +153,11 @@ type internalStart struct {
 	run     command
 }
 
-// lspWords answers se lsp with words: the program itself serves the one with none (cmd/se/lsp.go).
-func lspWords(sio.IO, []string, cli.Term) cli.Answer {
-	return cli.Refuse(errid.CliUsage, "se lsp takes no arguments", "se lsp, started by the editor as a language server; se help lsp gives its settings")
-}
-
 func internalStarts() map[string]internalStart {
 	return map[string]internalStart{
-		"lsp": {"show SE's findings in an editor; the editor starts it as a language server (se help lsp)", lspWords},
+		"lsp": {"show SE's findings in an editor; the editor starts it as a language server (se help lsp)", func(sio.IO, []string, cli.Term) cli.Answer { // with words: the program itself serves the one with none (cmd/se/lsp.go)
+			return cli.Refuse(errid.CliUsage, "se lsp takes no arguments", "se lsp, started by the editor as a language server; se help lsp gives its settings")
+		}},
 		"mcp": {"serve the agent tools to the agent over MCP on stdin and stdout; the harness starts it", serveMCP},
 	}
 }
@@ -215,22 +214,18 @@ func foreign(x sio.IO) string {
 	return state.NewRemedy(x.VCS)
 }
 
-// schema is the key schema (C04): the settings that the built-in manifests declare, and the level of each rule, with their defaults.
-func schema() state.Schema { return state.NewSchema(manifestSettings(), store.Settings()) }
-
-// manifestSettings gives the parameters of the built-in manifests with their defaults; none when they cannot load.
-func manifestSettings() map[string]any {
+// schema is the key schema (C04): the settings that the built-in manifests declare, none when they cannot load, and the level of
+// each rule, with their defaults.
+func schema() state.Schema {
 	out := map[string]any{}
-	ms, err := resolve.Load(resolve.Builtin())
-	if err != nil {
-		return out
-	}
-	for _, m := range ms {
-		for _, p := range m.Parameters {
-			out[p.Key] = p.Default()
+	if ms, err := resolve.Load(resolve.Builtin()); err == nil {
+		for _, m := range ms {
+			for _, p := range m.Parameters {
+				out[p.Key] = p.Default()
+			}
 		}
 	}
-	return out
+	return state.NewSchema(out, store.Settings())
 }
 
 // calls are the calls the elements offer each other (package api), built here once for a run. A call that reads
@@ -698,9 +693,4 @@ func Suspects(x sio.IO) string {
 		return ""
 	}
 	return looks.LookText(WithCalls(x))
-}
-
-// version is `se version`: the release, and the day of the commit that the installed SE is of (install.Date).
-func version(x sio.IO) cli.Answer {
-	return cli.Result(strings.TrimSuffix(releases.This()+", "+install.Date(x), ", "))
 }
