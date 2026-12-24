@@ -29,11 +29,10 @@ import (
 
 // itemsPart is the part of the module items: it runs the item index in each workspace (IT1.1, IT1.2), answers the requests
 // of items and follows the changes of the files.
-func itemsPart(h host.Host) (func(), error) {
-	h.Each(func(top string, hb sio.Hub) func() {
+func itemsPart() host.Part {
+	return each(func(h host.Host, top string, hb sio.Hub) func() {
 		return startItems(files.Of(h.Memory), h.Env, top, hb, true, h.Refused)
 	})
-	return func() {}, nil
 }
 
 // indexFolder gives the folder in which SE keeps what it knows of the files of the workspace at top.

@@ -31,12 +31,19 @@ func helpAnswers() app.Answerer {
 // and shells ask. The part of the command line is one: the hook door runs commands in the module host too, and they ask the
 // other modules in the name of the command line.
 func answers(as ...app.Answerer) host.Part {
+	var ps []host.Part
+	for _, a := range as {
+		ps = append(ps, each(func(h host.Host, top string, hb sio.Hub) func() {
+			return startAnswers(files.Of(h.Memory), h.Env, top, hb, a, h.Refused)
+		}))
+	}
+	return both(ps...)
+}
+
+// each is the part that runs start in each workspace that the hub opens (host.Host.Each).
+func each(start func(h host.Host, top string, hb sio.Hub) (stop func())) host.Part {
 	return func(h host.Host) (func(), error) {
-		for _, a := range as {
-			h.Each(func(top string, hb sio.Hub) func() {
-				return startAnswers(files.Of(h.Memory), h.Env, top, hb, a, h.Refused)
-			})
-		}
+		h.Each(func(top string, hb sio.Hub) func() { return start(h, top, hb) })
 		return func() {}, nil
 	}
 }

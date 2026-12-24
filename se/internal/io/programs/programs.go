@@ -116,10 +116,14 @@ func (r Real) look(name string) (string, error) {
 
 // variables gives the environment of r's programs by name.
 func (r Real) variables() map[string]string {
-	env := r.Env
-	if env == nil {
-		env = os.Environ()
+	if r.Env == nil {
+		return Variables(os.Environ())
 	}
+	return Variables(r.Env)
+}
+
+// Variables gives the lines NAME=value of an environment by name.
+func Variables(env []string) map[string]string {
 	out := make(map[string]string, len(env))
 	for _, kv := range env {
 		if k, v, ok := strings.Cut(kv, "="); ok {

@@ -9,11 +9,10 @@ import (
 )
 
 // settingsPart is the part of the module settings: it starts the owner of the settings in each workspace.
-func settingsPart(h host.Host) (func(), error) {
-	h.Each(func(top string, hb sio.Hub) func() {
+func settingsPart() host.Part {
+	return each(func(h host.Host, top string, hb sio.Hub) func() {
 		return startSettings(disk(settings.ModuleName, files.Of(h.Memory), h.Env, top, h.Refused), hb, clock.Real{})
 	})
-	return func() {}, nil
 }
 
 // startSettings starts the owner of settings/effective (ST1.1, ST1.2) of the workspace whose files f reaches, on the

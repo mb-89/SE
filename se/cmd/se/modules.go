@@ -1,6 +1,7 @@
 package main
 
 import (
+	"os"
 	sentinelpart "se/internal/sentinel/part"
 	"time"
 
@@ -14,6 +15,7 @@ import (
 	clockpart "se/internal/io/clock/part"
 	"se/internal/io/files"
 	"se/internal/io/localdoor"
+	"se/internal/io/programs"
 	"se/internal/io/vcs"
 	"se/internal/items"
 	"se/internal/land"
@@ -34,29 +36,24 @@ import (
 // hostParts gives the part of each module that has one (module.yaml part: true), by the module's name, and each part that runs apart, by its own. door is the socket
 // of the local door that the hub holds.
 func hostParts(door *localdoor.Socket) map[string]host.Part {
-	mem := newMemory(environ())
+	mem := newMemory(programs.Variables(os.Environ()))
 	vcs.Tidy(mem, clock.Real{}.Now())
 	vcs.Sweep(clock.Real{}.Now())
 	keeps := remembers(mem, memoryFile)
 	parts := map[string]host.Part{"agent": agentpart.Run(agentCommands(), install.Installed, install.Date, door), "sentinel": part.Run, "help": answers(helpAnswers()), "install": func(h host.Host) (func(), error) { return updatesPart(h, door.News) },
-		"items": itemsPart, "learn": learn.Run, "log": log.Part(openCount), "pages": both(answers(pagesAnswers()), forms.Run), "process": processpart.Run, "sedoc": sedocpart.Run,
-		"settings": settingsPart, "shell": answers(app.Answerers()...), "toolfile": toolFiles(), "vc": vcPart, "work": work.Part(process.Source{}, plainGit, merges)}
+		"items": itemsPart(), "learn": learn.Run, "log": log.Part(openCount), "pages": both(answers(pagesAnswers()), forms.Run), "process": processpart.Run, "sedoc": sedocpart.Run,
+		"settings": settingsPart(), "shell": answers(app.Answerers()...), "toolfile": toolFiles(), "vc": vcPart(), "work": work.Part(process.Source{}, plainGit, merges)}
 	for name, p := range parts {
 		parts[name] = keeps(p)
 	}
-	parts["clock"], parts["judge"] = clockPart, remembers(mem, "judge-"+memoryFile)(theSentinel().Judge)
+	parts["clock"] = func(h host.Host) (func(), error) { clockpart.Run(h.Each); return func() {}, nil }
+	parts["judge"] = remembers(mem, "judge-"+memoryFile)(theSentinel().Judge)
 	return parts
 }
 
 // plainGit opens the Git of the repository at top, with no local paths.
 func plainGit(mem *files.Memory, top string) sio.VersionControl {
 	return &vcs.Real{Dir: top, Memory: mem}
-}
-
-// clockPart is the part of the clock.
-func clockPart(h host.Host) (func(), error) {
-	clockpart.Run(h.Each)
-	return func() {}, nil
 }
 
 // theSentinel gives the part of the sentinel, with its questions to the checks and to the tests.

@@ -17,18 +17,11 @@ import (
 // vcPart is the part of the module vc: it answers vc/read in each workspace, over the workspace's Git (PS1.5): the Work
 // module reads the history through it, with no command line in between. It also answers ids/take (VC2.6), with one set of
 // given IDs for the process, so two takers never get one ID.
-func vcPart(h host.Host) (func(), error) {
+func vcPart() host.Part {
 	ids := vc.NewIDs()
-	h.Each(func(top string, hb sio.Hub) func() {
-		g := gitOf(files.Of(h.Memory), top)
-		return startVCRead(g, files.Of(h.Memory), h.Env, top, hb, ids, h.Refused)
+	return each(func(h host.Host, top string, hb sio.Hub) func() {
+		return startVCRead(mygit.Real(files.Of(h.Memory), top), files.Of(h.Memory), h.Env, top, hb, ids, h.Refused)
 	})
-	return func() {}, nil
-}
-
-// gitOf gives the Git that answers vc/read for the workspace at top.
-func gitOf(mem *files.Memory, top string) *vcs.Real {
-	return mygit.Real(mem, top)
 }
 
 // startVCRead answers vc/read and ids/take on h over the Git g and the files of the workspace at top, and gives the
