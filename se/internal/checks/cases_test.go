@@ -121,7 +121,7 @@ func TestWhatIsNoRequirement(t *testing.T) {
 	} {
 		all = append(all, trace.NodesOf(p, []byte(s), nil)...)
 	}
-	vs, _ := trace.Verdicts(trace.NewGraph(all), nil)
+	vs := trace.Verdicts(trace.NewGraph(all), nil)
 	var got []string
 	for _, v := range vs {
 		got = append(got, v.Req.ID)

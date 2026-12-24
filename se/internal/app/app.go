@@ -18,6 +18,7 @@ import (
 
 	"se/internal/api"
 	"se/internal/checks"
+	proserules "se/internal/checks/prose"
 	"se/internal/checks/store"
 	"se/internal/checks/trace"
 	"se/internal/cli"
@@ -184,7 +185,7 @@ func benchUses() []learn.Use {
 		{Name: "checkpoint", Limit: 1, Run: learn.BenchCommit},
 		{Name: "prose", Limit: 1, Run: func(x sio.IO) error { // the prose rules on a changed file (CR-13 #829)
 			b, err := x.Files.Read(learn.BenchSample)
-			checks.Prose(b)
+			proserules.Find(b)
 			return err
 		}},
 		{Name: "trace", Limit: 2}, // the bench has no run of the trace check yet

@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 
+	"se/internal/checks/prose"
 	"se/internal/checks/store"
 	sio "se/internal/io"
 	"se/internal/items"
@@ -48,7 +49,7 @@ func NewIn(x sio.IO, p, text string, rules []string) (out []store.Finding) {
 // breaks runs those of the rules that can look before a write (rule.before) on the bytes b of the file p, and keeps nothing.
 func (t *checkRun) breaks(p string, b []byte, rules []string) (out []store.Finding) {
 	if isProse(t.X, p) {
-		out = slices.DeleteFunc(Prose(b), func(f store.Finding) bool { return !slices.Contains(rules, f.Rule) })
+		out = slices.DeleteFunc(prose.Find(b), func(f store.Finding) bool { return !slices.Contains(rules, f.Rule) })
 	}
 	for _, r := range fileRules(t.formats) {
 		if !r.before() || !slices.Contains(rules, r.id) || !r.reads(p) {

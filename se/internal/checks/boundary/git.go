@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 
+	"se/internal/checks/store"
 	"se/internal/errid"
 	"se/internal/msg"
 )
@@ -66,7 +67,9 @@ func Git(fsys fs.FS, doors map[string]string) ([]msg.Finding, error) {
 			return
 		}
 		for _, c := range calls {
-			out = append(out, finding(p, c))
+			out = append(out, store.New(GitRule, "error", p, c.line, "", p+" runs git directly: "+c.why,
+				"only the version control port se/"+VCSPort+" runs git (DEC28, VC1.3)",
+				"call the port sio.VersionControl (vc/read, vc/write) instead, or name a door with its reason in the git: of its door's module.yaml"))
 		}
 	})
 	if err != nil {
@@ -74,34 +77,12 @@ func Git(fsys fs.FS, doors map[string]string) ([]msg.Finding, error) {
 	}
 	for _, p := range slices.Sorted(maps.Keys(doors)) {
 		if !runs[p] {
-			out = append(out, newFinding(GitRule, p, 0, "door", "the door "+p+" runs no git any more",
+			out = append(out, store.New(GitRule, "error", p, 0, "door", "the door "+p+" runs no git any more",
 				"each door of the Git boundary runs git, so the list of doors only shrinks",
 				"take "+p+" off the git: of its door's module.yaml"))
 		}
 	}
 	return out, nil
-}
-
-// finding gives the error finding of a Git call outside the port.
-func finding(p string, c call) msg.Finding {
-	return newFinding(GitRule, p, c.line, "", p+" runs git directly: "+c.why,
-		"only the version control port se/"+VCSPort+" runs git (DEC28, VC1.3)",
-		"call the port sio.VersionControl (vc/read, vc/write) instead, or name a door with its reason in "+
-			"the git: of its door's module.yaml")
-}
-
-// newFinding gives an error finding of the rule in the one shape (CK1.1): its id is checks.ID's, its link the
-// rule's help entry. This package cannot import checks, whose tests import it.
-func newFinding(rule, p string, line int, part, cause, expectation, remedy string) msg.Finding {
-	id := rule + "@" + p
-	switch {
-	case part != "":
-		id += "#" + part
-	case line > 0:
-		id += fmt.Sprintf(":%d", line)
-	}
-	return msg.Finding{Type: "finding", V: 1, ID: id, Rule: rule, Severity: "error", Path: p, Line: line,
-		Cause: cause, Expectation: expectation, Remedy: remedy, Link: "se help " + rule}
 }
 
 // walkGo parses each Go file of the module at fsys and gives it to each. Test files and the folders testdata,

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"se/internal/checks/prose"
 	"se/internal/checks/store"
 	sio "se/internal/io"
 	"se/internal/vc"
@@ -28,7 +29,7 @@ var percentCode = regexp.MustCompile(`%[0-9A-Fa-f]{2}`)
 func brokenLinks(x sio.IO, t *checkRun, p string, b []byte) []store.Finding {
 	var out []store.Finding
 	site := vc.SitePage(b)
-	lines, _ := codeless(b, false)
+	lines, _ := prose.Codeless(b, false)
 	for i, l := range lines {
 		for _, m := range link.FindAllStringSubmatch(l, -1) {
 			target := m[1] + m[2]

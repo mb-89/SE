@@ -10,6 +10,7 @@ import (
 	"se/internal/atonce"
 	"se/internal/checks/errshape"
 	"se/internal/checks/issuerefs"
+	"se/internal/checks/prose"
 	"se/internal/checks/store"
 	"se/internal/checks/trace"
 	"se/internal/msg"
@@ -28,7 +29,7 @@ type early struct {
 }
 
 func readEarly(p string, b []byte) *early {
-	return &early{path: p, text: b, prose: sync.OnceValue(func() []store.Finding { return Prose(b) }),
+	return &early{path: p, text: b, prose: sync.OnceValue(func() []store.Finding { return prose.Find(b) }),
 		refs:  sync.OnceValue(func() []msg.Finding { return issuerefs.Check(p, b) }),
 		doors: sync.OnceValue(func() map[string]errshape.Door { return errshape.Doors(p, b) })}
 }

@@ -13,21 +13,21 @@ import (
 	"se/internal/state"
 )
 
-// severities are the severities of a finding (F10), the most severe first.
+// Severities are the severities of a finding (F10), the most severe first.
 func Severities() []string { return []string{"critical", "error", "warning", "info"} }
 
 // TreePath is the path of the notes that a check of the whole tree leaves in the open findings: one per rule that it left
 // out, with the reason. The status counts them (tally.Part).
 const TreePath = "the whole tree"
 
-// toolRule is SE's rule of a check tool that did not run (C05).
+// ToolRule is SE's rule of a check tool that did not run (C05).
 const ToolRule = string(errid.ToolMissing)
 
 // FailRule is SE's rule of its own failure (C05, CR-7 G5; C43 use 4, F10): a command answered "se: critical". It is
 // a warning (CR-11 K8), on the path "se <command>" ("se state"); the same command working again closes it (app.failed).
 const FailRule = string(errid.SeFailed)
 
-// levels gives the default level of each rule, by its ID: each entry of the register that is not fixed (ER1.7). No rule is
+// Levels gives the default level of each rule, by its ID: each entry of the register that is not fixed (ER1.7). No rule is
 // locked (C04): each has rule.<id>.level, for the person. A person's level replaces the reporter's severity.
 func Levels() map[string]string {
 	out := map[string]string{}
@@ -37,7 +37,7 @@ func Levels() map[string]string {
 	return out
 }
 
-// level gives the severity of the rule id in force (C04), and false when the rule is off. reported is the
+// Level gives the severity of the rule id in force (C04), and false when the rule is off. reported is the
 // severity its reporter gave, which stands unless the person set the rule's level; "" takes the level in force.
 func Level(in state.Layers, id, reported string) (string, bool) {
 	v, _ := in.Get(api.LevelKey(id))
@@ -74,14 +74,14 @@ func LevelsOf(x sio.IO) func(rule, given string) (string, bool) {
 	return func(rule, given string) (string, bool) { return api.LevelOf(v, rule, given) }
 }
 
-// keptFile is one keep of the run: the findings of path p by the rules ids (nil: every rule).
+// KeptFile is one keep of the run: the findings of path p by the rules ids (nil: every rule).
 type KeptFile struct {
 	Path   string
 	IDs    []string
 	Shaped []msg.Finding
 }
 
-// remedyOf gives the remedy of a refusal of the hub.
+// RemedyOf gives the remedy of a refusal of the hub.
 func RemedyOf(err error) string {
 	var r *msg.Refusal
 	if errors.As(err, &r) && r.Remedy != "" {
@@ -90,7 +90,7 @@ func RemedyOf(err error) string {
 	return "run the command again; if it fails again, check that the hub runs"
 }
 
-// atLevel gives those of fs whose rule is on, at the level in force in in.
+// AtLevel gives those of fs whose rule is on, at the level in force in in.
 func AtLevel(in state.Layers, fs []Finding) []Finding {
 	out := []Finding{}
 	for _, f := range fs {
@@ -104,7 +104,7 @@ func AtLevel(in state.Layers, fs []Finding) []Finding {
 	return out
 }
 
-// keptGraph gives what to keep so that the rules ids have the findings now and no other: those of each file with an old or a new finding.
+// KeptGraph gives what to keep so that the rules ids have the findings now and no other: those of each file with an old or a new finding.
 func KeptGraph(x sio.IO, ids []string, now []Finding) (out []KeptFile, err error) {
 	o, err := OpenAt(x, ids[0]) // the rules of the graph share one set
 	if err != nil {
@@ -129,7 +129,7 @@ func KeptGraph(x sio.IO, ids []string, now []Finding) (out []KeptFile, err error
 	return out, nil
 }
 
-// keepGraph keeps the findings now of the rules ids, and no other of them.
+// KeepGraph keeps the findings now of the rules ids, and no other of them.
 func KeepGraph(x sio.IO, ids []string, now []Finding) error {
 	ks, err := KeptGraph(x, ids, now)
 	if err != nil || len(ks) == 0 {

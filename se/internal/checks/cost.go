@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"se/internal/checks/prose"
 	"se/internal/checks/store"
 	"se/internal/checks/trace"
 	"se/internal/cli"
@@ -52,7 +53,7 @@ const (
 )
 
 // proseGroup names the prose rules together: they read a text in one go.
-func proseGroup() string { return strings.Join(proseRules(), " ") }
+func proseGroup() string { return strings.Join(prose.Rules(), " ") }
 
 // Costs is `se check --cost`: it checks the whole tree in this process, keeps nothing, and gives the time of each rule
 // with what it found, the dearest first. With the refusals and overrides of the retro it says whether a rule earns its keep.

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"unicode"
 
+	"se/internal/checks/store"
 	"se/internal/errid"
 	"se/internal/msg"
 )
@@ -24,9 +25,6 @@ const (
 
 // minWords is the least count of words a sentence needs beside its references (R3).
 const minWords = 3
-
-// expectation is what both rules expect (IF6).
-const expectation = "the repository reads without the issues (IF6)"
 
 var (
 	// refs are the issue references (R1) that are no #<n>: a forge URL of an issue or pull request,
@@ -71,8 +69,9 @@ func Check(p string, data []byte) []msg.Finding {
 		if rule == "" {
 			continue
 		}
-		line := u.lines[loc[0][1]-1] // the line where the reference ends
-		f := finding(rule, p, line, cause)
+		line := u.lines[loc[0][1]-1]                                                                         // the line where the reference ends
+		f := store.New(rule, "warning", p, line, "", cause, "the repository reads without the issues (IF6)", // what both rules expect
+			"say in the sentence what the issue says, and keep the reference only as a pointer; write a step as \"step 3\", with no #")
 		if seen[f.ID] {
 			continue
 		}
@@ -139,23 +138,6 @@ func clip(s string) string {
 		return string(r[:77]) + "..."
 	}
 	return s
-}
-
-// finding gives one finding in the shape of CK1.1: its id is <rule>@<path>:<line>.
-func finding(rule, p string, line int, cause string) msg.Finding {
-	return msg.Finding{
-		Type: "finding", V: msg.Version("finding"),
-		ID:          fmt.Sprintf("%s@%s:%d", rule, p, line),
-		Rule:        rule,
-		Severity:    "warning",
-		Path:        p,
-		Line:        line,
-		Cause:       cause,
-		Expectation: expectation,
-		Remedy: "say in the sentence what the issue says, and keep the reference only as a pointer; " +
-			"write a step as \"step 3\", with no #",
-		Link: "se help " + rule,
-	}
 }
 
 // units cuts the document into the things to read, with front matter, fenced code and code spans taken out.

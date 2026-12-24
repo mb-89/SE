@@ -49,7 +49,7 @@ func Modules(f sio.Files) ([]Module, error) {
 	return file.Module, nil
 }
 
-// otherModules says whether b is the modules.yaml of another tool: it reads, and has neither key of SE's list.
+// OtherModules says whether b is the modules.yaml of another tool: it reads, and has neither key of SE's list.
 func OtherModules(b []byte) bool {
 	var top any
 	err := yaml.Unmarshal(b, &top)

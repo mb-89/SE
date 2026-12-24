@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"se/internal/checks/prose"
 	"se/internal/checks/store"
 	"se/internal/cli"
 	"se/internal/errid"
@@ -91,7 +92,7 @@ func TestProseWords(t *testing.T) {
 		{"See [the file](leverage.md).", ""},
 		{"Our leverages and canonicals.", `replace "leverages" with "use"`},
 	} {
-		found := Prose([]byte(c.text))
+		found := prose.Find([]byte(c.text))
 		var got []string
 		for _, f := range found {
 			got = append(got, f.Remedy)
@@ -149,7 +150,7 @@ func TestProseSentences(t *testing.T) {
 		{"(It ran.) " + short, nil},
 	} {
 		var got []int
-		for _, f := range Prose([]byte(c.text)) {
+		for _, f := range prose.Find([]byte(c.text)) {
 			if strings.HasPrefix(f.Cause, "SE.Sentences") {
 				got = append(got, f.Line)
 			}
@@ -193,7 +194,7 @@ func TestProseTables(t *testing.T) {
 		"no table":             {"|x| is the size of x.\n", "", "", 0},
 	} {
 		var found []store.Finding
-		for _, f := range Prose([]byte(c.text)) {
+		for _, f := range prose.Find([]byte(c.text)) {
 			if strings.HasPrefix(f.Cause, "SE.Tables") {
 				found = append(found, f)
 			}
@@ -262,7 +263,7 @@ func TestResearchReportAnswersFirst(t *testing.T) {
 		"the end of the file is one": {report + "Shall we take B?", []string{"6 opens"}},
 	} {
 		var got []string
-		for _, f := range Prose([]byte(c.text)) {
+		for _, f := range prose.Find([]byte(c.text)) {
 			if f.Rule == string(errid.ReportAnswer) {
 				word := "opens"
 				if strings.Contains(f.Cause, "asks") {

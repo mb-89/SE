@@ -31,7 +31,7 @@ import (
 // is stored: Git has both states, and the word "it still fits" is a commit. An agent gives it too, with a reason for each place that
 // it read. A place that does not fit goes into an issue for the person, and the commit names the issue.
 
-// lookRule is the rule of an open look.
+// LookRule is the rule of an open look.
 const LookRule = string(errid.TraceLook)
 
 // FitsTrailer is the commit trailer of a node that still fits a changed text: "<node> <what it rests on> <hash of the
@@ -63,7 +63,7 @@ func textHash(text string) string { return HashOf(Plain(text))[:12] }
 
 func Itoa(n int) string { return strconv.Itoa(n) }
 
-// counted gives a number with the word for one or for more: "1 look", "3 looks".
+// Counted gives a number with the word for one or for more: "1 look", "3 looks".
 func Counted(n int, one, more string) string {
 	if n == 1 {
 		return "1 " + one
@@ -71,7 +71,7 @@ func Counted(n int, one, more string) string {
 	return Itoa(n) + " " + more
 }
 
-// atMost gives the first most of all, and a last one that counts the rest in the words rest: "%d more".
+// AtMost gives the first most of all, and a last one that counts the rest in the words rest: "%d more".
 func AtMost(all []string, most int, rest string) []string {
 	if n := len(all) - most; n > 0 {
 		return append(slices.Clone(all[:most]), fmt.Sprintf(rest, n))
@@ -107,7 +107,7 @@ func looksIn(x sio.IO) (*Graph, []Look, error) {
 	return g, ls, err
 }
 
-// graph gives the trace of the project from the owner of the findings, which has read each file. While none answers, or its
+// Graph gives the trace of the project from the owner of the findings, which has read each file. While none answers, or its
 // first check of the tree still runs, this process reads the files: that is quicker than the check.
 func (t *Run) Graph() *Graph {
 	if res, ok := AskOwner(t.X, "trace"); ok {
@@ -149,7 +149,7 @@ type past struct {
 	words   func() ([]sio.Commit, error) // what somebody said of the looks since the base
 }
 
-// lastPush gives the commit up to which everything is settled: the newest commit of the work that the dev branch has, at
+// LastPush gives the commit up to which everything is settled: the newest commit of the work that the dev branch has, at
 // the remote or, without one, here. On the dev branch itself with no remote it is the last merge of se push, else the commit
 // of se new. Where the project was no SE project there, it is the commit from which SE looks (looksFrom). "" with no commit. A
 // remote with no dev branch yet got no push: the dev branch here counts then, and not the merge that se push is about to send. doubt says
@@ -212,7 +212,7 @@ func LastPush(x sio.IO) (id string, doubt, err error) {
 	return id, doubt, err
 }
 
-// lineFile keeps on this machine the commit at which SE first looked, for a project that SE did not make and that no push settled.
+// LineFile keeps on this machine the commit at which SE first looked, for a project that SE did not make and that no push settled.
 const LineFile = ".se/results/looks-from.txt"
 
 // looksFrom gives the commit from which a project looks that was no SE project before: the first one of ref that says so, as
@@ -255,7 +255,7 @@ func had(g sio.VersionControl, rev string) (bool, error) {
 	return err == nil && sio.MarkOf(b) != sio.Foreign, err
 }
 
-// looks gives the open looks of the graph g. still says that no text of the graph is another one than before: then no
+// LooksIn gives the open looks of the graph g. still says that no text of the graph is another one than before: then no
 // change of a test or of code can open a look. Where nothing has a text, nothing can be open.
 func LooksIn(t *Run, g *Graph) (open []Look, still bool, err error) {
 	texts := slices.ContainsFunc(g.Nodes, Node.Wants)
@@ -329,7 +329,7 @@ func (t *Run) at(base string) (*past, error) {
 	return h, nil
 }
 
-// wants says whether the node says what a person wants: a story, a use case or a requirement.
+// Wants says whether the node says what a person wants: a story, a use case or a requirement.
 func (n Node) Wants() bool { return stage(n.Kind) < stage(items.KindDesign) }
 
 // open gives the open looks at what rests on the nodes that moved. A requirement can have tests of a part that did not change, so
@@ -354,7 +354,7 @@ func (h *past) open(g *Graph, moved map[int]bool) ([]Look, error) {
 			l := Look{At: at, On: to, Was: was, Why: e.why, Prepared: said.prepared, Issue: said.issue}
 			switch {
 			case was == "":
-				followed = followed || at.Kind == KindTest && said.what == ""
+				followed = followed || at.Kind == KindTest && !said.any
 			case at.Kind == KindTest:
 				tests = append(tests, l)
 			default:
@@ -371,7 +371,7 @@ func (h *past) open(g *Graph, moved map[int]bool) ([]Look, error) {
 		if err != nil {
 			return nil, err
 		}
-		if itself.what != "" && itself.prepared == "" { // the words changed, and not what they mean
+		if itself.any && itself.prepared == "" { // the words changed, and not what they mean
 			continue
 		}
 		for _, l := range mine {
@@ -420,18 +420,10 @@ func (h *past) before(on Node) string {
 	return ""
 }
 
-// lookWord is what somebody said of a node and the changed text that it rests on; "" for nothing.
-type lookWord string
-
-const (
-	stillFits lookWord = "fits"
-	inIssue   lookWord = "issue"
-)
-
-// lookSaid is what somebody said about a place and a changed text. prepared is empty for the word of the person; for the one of an
-// agent it is that word with its reason.
+// lookSaid is what somebody said about a place and a changed text: that it still fits, or that its new text waits in issue; any is false
+// for nothing. prepared is empty for the word of the person; for the one of an agent it is that word with its reason.
 type lookSaid struct {
-	what            lookWord
+	any             bool
 	prepared, issue string
 }
 
@@ -441,7 +433,7 @@ func (h *past) fits(at, on Node) (was string, said lookSaid, err error) {
 	if was = h.before(on); was == "" || !h.same(at) {
 		return "", lookSaid{}, nil
 	}
-	if said, err = h.said(at, on); said.what != "" && said.prepared == "" {
+	if said, err = h.said(at, on); said.any && said.prepared == "" {
 		was = ""
 	}
 	return was, said, err
@@ -458,19 +450,19 @@ func (h *past) said(at, on Node) (lookSaid, error) {
 	var agents lookSaid
 	for _, c := range log {
 		for _, t := range c.Trailers {
-			w := lookSaid{}
-			if t.Key == FitsTrailer && t.Value == want {
-				w.what = stillFits
-			} else if issue, ok := strings.CutPrefix(t.Value, want+" "); ok && t.Key == IssueTrailer {
-				w.what, w.issue = inIssue, issue
-			}
-			if w.what == "" {
+			issue, waits := strings.CutPrefix(t.Value, want+" ")
+			w := lookSaid{any: true}
+			switch {
+			case t.Key == FitsTrailer && t.Value == want:
+			case t.Key == IssueTrailer && waits:
+				w.issue = issue
+			default:
 				continue
 			}
 			if c.Trailers.Get(SaidBy) == "person" { // only a record that says so is the person's
 				return w, nil
 			}
-			if agents.what == "" {
+			if !agents.any {
 				w.prepared = reasonIn(c.Message, at)
 				agents = w
 			}
@@ -492,7 +484,7 @@ func reasonIn(message string, at Node) string {
 	return strings.TrimSuffix(what+": "+strings.TrimPrefix(why, rowMark), ": ")
 }
 
-// fitsValue is the value of FitsTrailer for the node with the ID at, and the text that on has now.
+// FitsValue is the value of FitsTrailer for the node with the ID at, and the text that on has now.
 func FitsValue(at string, on Node) string { return at + " " + on.ID + " " + textHash(on.Says()) }
 
 // apart gives the words in which two texts differ, each with the few words around it.
@@ -527,7 +519,7 @@ func quoted(id string) string {
 	return "'" + strings.ReplaceAll(id, "'", `'\''`) + "'"
 }
 
-// finding is the open finding of the look.
+// Finding is the open finding of the look.
 func (l Look) Finding() store.Finding {
 	was, now := apart(l.Was, l.On.Says())
 	name := l.At.ID
@@ -980,7 +972,7 @@ func (p fitsPart) close(n string, open []Look, by string) (what string, tr sio.T
 // rowMark begins the line of one place in the message of the commit.
 const rowMark = "- "
 
-// preparedLines gives the looks that wait for the yes of the person: how many, and what the agent says of each, with its reason or
+// PreparedLines gives the looks that wait for the yes of the person: how many, and what the agent says of each, with its reason or
 // its issue. No line for none.
 func PreparedLines(ls []Look) (head string, rows []string) {
 	for _, l := range preparedOf(ls) {
@@ -1017,7 +1009,7 @@ func lookFindings(now []Look, was []store.Finding) []store.Finding {
 	return append(out, found...)
 }
 
-// lookFound gives the finding of each look.
+// LookFound gives the finding of each look.
 func LookFound(ls []Look) []store.Finding {
 	out := []store.Finding{}
 	for _, l := range ls {

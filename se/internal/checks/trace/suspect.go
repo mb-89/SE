@@ -39,24 +39,24 @@ type ReqVerdict struct {
 	Tests []string
 	Why   string
 	Look  Look
+	tests []Node
 	again []string // of a state "not run": what se test takes
 }
 
-// verdicts gives each requirement with its tests: each listed one, and each other item that a test names. A suspect has
+// Verdicts gives each requirement with its tests: each listed one, and each other item that a test names. A suspect has
 // an open look at a test of it.
-func Verdicts(g *Graph, open []Look) (out []ReqVerdict, tests [][]Node) {
+func Verdicts(g *Graph, open []Look) (out []ReqVerdict) {
 	for i, n := range g.Nodes {
 		if n.Kind == KindTest || n.Kind == KindCode {
 			continue
 		}
-		var ts []Node
 		v := ReqVerdict{Req: n}
 		for _, e := range g.below[i] {
 			if t := g.Nodes[e.to]; t.Kind == KindTest {
-				ts, v.Tests = append(ts, t), append(v.Tests, t.ID)
+				v.tests, v.Tests = append(v.tests, t), append(v.Tests, t.ID)
 			}
 		}
-		if len(ts) == 0 {
+		if len(v.tests) == 0 {
 			if n.Kind != items.KindRequirement || !n.List {
 				continue
 			}
@@ -71,9 +71,9 @@ func Verdicts(g *Graph, open []Look) (out []ReqVerdict, tests [][]Node) {
 		if len(old) > 0 {
 			v.State, v.Why = StateSuspect, "its text changed and "+few(old)+" did not"
 		}
-		out, tests = append(out, v), append(tests, ts)
+		out = append(out, v)
 	}
-	return out, tests
+	return out
 }
 
 // Serving gives what a run of the tests sees, for its kept results: the hash of each test that serves a requirement, and the IDs of
@@ -119,12 +119,10 @@ func (t *Run) requirements(g *Graph) ([]ReqVerdict, []Look, []string, error) {
 			return nil, nil, nil, err
 		}
 	}
-	vs, tests := Verdicts(g, open)
+	vs := Verdicts(g, open)
 	var asked []string
-	for _, ts := range tests {
-		for _, s := range ts {
-			asked = append(asked, s.ID)
-		}
+	for _, v := range vs {
+		asked = append(asked, v.Tests...)
 	}
 	if len(asked) == 0 {
 		return vs, open, nil, nil
@@ -136,19 +134,19 @@ func (t *Run) requirements(g *Graph) ([]ReqVerdict, []Look, []string, error) {
 	}
 	results, _ := got.(map[string]string)
 	for i := range vs {
-		vs[i].judge(tests[i], results)
+		vs[i].judge(results)
 	}
 	return vs, open, t.nameless(g), nil
 }
 
 // judge sets the state that the results of the tests give: a failed test, a test with no result, else fine. A suspect
 // whose test did not fail stays suspect.
-func (r *ReqVerdict) judge(tests []Node, results map[string]string) {
+func (r *ReqVerdict) judge(results map[string]string) {
 	if r.State == StateNoTest {
 		return
 	}
 	var failed, open, files []string
-	for _, s := range tests {
+	for _, s := range r.tests {
 		pass, fail := false, false
 		for id, res := range results {
 			if s.ran(id) {
@@ -248,7 +246,7 @@ func headOf(vs []ReqVerdict) string {
 // shownReqs is the number of requirements of one state up to which se check --trace names each.
 const shownReqs = 30
 
-// traceCheck is `se check --trace [<id>...]`: what is open now. First the open looks in the order of work, then what each
+// Check is `se check --trace [<id>...]`: what is open now. First the open looks in the order of work, then what each
 // requirement of the project, or each named one, stands at, the worst first.
 func Check(x sio.IO, args []string) cli.Answer {
 	const usage = `se check --trace [<id>...]`

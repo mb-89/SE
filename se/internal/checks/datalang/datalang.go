@@ -16,6 +16,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"se/internal/checks/store"
 	"se/internal/errid"
 	"se/internal/msg"
 )
@@ -140,7 +141,7 @@ func Check(fsys fs.FS, paths []string, lists ...List) ([]msg.Finding, error) {
 			}
 		}
 		if !covered {
-			out = append(out, finding(OtherRule, p, "", line, p+" holds data as "+lang,
+			out = append(out, store.New(OtherRule, "error", p, line, "", p+" holds data as "+lang,
 				"data that people or agents edit is YAML, alone or as Markdown front matter (C10)",
 				"write it as YAML, or add a row with its reason to the list of the check"))
 		}
@@ -148,7 +149,7 @@ func Check(fsys fs.FS, paths []string, lists ...List) ([]msg.Finding, error) {
 	for _, l := range lists {
 		for i := range l.Rows {
 			if r := &l.Rows[i]; !used[r] {
-				out = append(out, finding(StaleRule, l.Name, strings.ReplaceAll(r.Path, " ", "-"), 0, "the row "+r.Path+" of "+l.Name+" covers no file",
+				out = append(out, store.New(StaleRule, "error", l.Name, 0, strings.ReplaceAll(r.Path, " ", "-"), "the row "+r.Path+" of "+l.Name+" covers no file",
 					"each row covers a file, so the list only shrinks", "take the row "+r.Path+" off "+l.Name))
 			}
 		}
@@ -176,14 +177,4 @@ func language(fsys fs.FS, p string) (lang string, line int, err error) {
 		return "TOML", 1, nil
 	}
 	return "", 0, nil
-}
-
-// finding gives one error finding of the check.
-func finding(rule, p, part string, line int, cause, expectation, remedy string) msg.Finding {
-	id := rule + "@" + p
-	if part != "" {
-		id += "#" + part
-	}
-	return msg.Finding{Type: "finding", V: 1, ID: id, Rule: rule, Severity: "error", Path: p, Line: line,
-		Cause: cause, Expectation: expectation, Remedy: remedy, Link: "se help " + rule}
 }

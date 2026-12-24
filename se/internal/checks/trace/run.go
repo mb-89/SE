@@ -1,8 +1,11 @@
+// Package trace holds the trace of a project: its files, its modules, its items and its tests, and how they rest on each other. It says what a
+// change touches, what to look at again, and what each requirement stands at. It judges no single file: that is the package checks.
 package trace
 
 import (
 	"cmp"
 	"errors"
+	"maps"
 	"se/internal/checks/store"
 	"se/internal/cli"
 	"se/internal/io/vcs/gitwords"
@@ -71,7 +74,7 @@ type Missed struct {
 	Rules []string
 }
 
-// missing gives all with the rules that did not check for the missing input n: one entry for each input, and each rule once in it.
+// Missing gives all with the rules that did not check for the missing input n: one entry for each input, and each rule once in it.
 func Missing(all []Missed, n sio.NotChecked, rules ...string) []Missed {
 	i := slices.IndexFunc(all, func(m Missed) bool { return m.Input == n.Input })
 	if i < 0 {
@@ -85,7 +88,7 @@ func Missing(all []Missed, n sio.NotChecked, rules ...string) []Missed {
 	return all
 }
 
-// se says whether the tree is an SE project: only there findings are kept (C13).
+// IsSE says whether the tree is an SE project: only there findings are kept (C13).
 func (t *Run) IsSE() bool {
 	if t.mode == "" {
 		t.mode = state.Mode(t.X)
@@ -93,7 +96,7 @@ func (t *Run) IsSE() bool {
 	return t.mode == "SE"
 }
 
-// steps gives the steps of the process model.
+// Steps gives the steps of the process model.
 func (t *Run) Steps() []state.Step {
 	if !t.Project.read {
 		t.Project.read = true
@@ -110,7 +113,7 @@ func (t *Run) Steps() []state.Step {
 	return t.model
 }
 
-// needs gives the places where the process of the project keeps the requirements; none outside an SE project, which has no
+// Needs gives the places where the process of the project keeps the requirements; none outside an SE project, which has no
 // process.
 func (t *Run) Needs() []string {
 	if !t.IsSE() {
@@ -119,7 +122,7 @@ func (t *Run) Needs() []string {
 	return wstate.Needs(t.Outputs())
 }
 
-// outputs gives what the outputs of the steps must hold.
+// Outputs gives what the outputs of the steps must hold.
 func (t *Run) Outputs() []msg.Hold {
 	var holds []msg.Hold
 	for _, s := range t.Steps() {
@@ -128,7 +131,7 @@ func (t *Run) Outputs() []msg.Hold {
 	return holds
 }
 
-// miss notes that rule did not check, for err: a missing input is told with the answer of the run, any other error
+// Miss notes that rule did not check, for err: a missing input is told with the answer of the run, any other error
 // stops the run. A nil error is no miss.
 func (t *Run) Miss(rule string, err error) {
 	var n sio.NotChecked
@@ -147,7 +150,7 @@ func (t *Run) leave(rule string, n sio.NotChecked) {
 	t.Missed = Missing(t.Missed, n, rule)
 }
 
-// read gives the bytes of p: from the run when it read them, else from the files port.
+// Read gives the bytes of p: from the run when it read them, else from the files port.
 func (t *Run) Read(p string) ([]byte, error) {
 	if b, ok := t.Texts[p]; ok {
 		return b, nil
@@ -158,7 +161,7 @@ func (t *Run) Read(p string) ([]byte, error) {
 // batch is the most IDs of one ask: the answer stays far under the largest message of the hub.
 const batch = 5000
 
-// look asks the index for the IDs that it was not asked for yet.
+// Look asks the index for the IDs that it was not asked for yet.
 func (t *Run) Look(ids []string) {
 	var ask []string
 	for _, id := range ids {
@@ -182,13 +185,11 @@ func (t *Run) Look(ids []string) {
 		for _, k := range got.Kinds {
 			t.Kinds[k] = true
 		}
-		for id, ps := range got.Twice {
-			t.Twice[id] = ps
-		}
+		maps.Copy(t.Twice, got.Twice)
 	}
 }
 
-// noIndex is the missing input of a rule that asked the item index and got err.
+// NoIndex is the missing input of a rule that asked the item index and got err.
 func (t *Run) NoIndex(err error) error {
 	if !t.IsSE() { // no program keeps an index there: to run it again gives the same
 		return sio.NotChecked{Input: "the item index of an SE project", Remedy: state.NewRemedy(t.X.VCS)}
@@ -201,7 +202,7 @@ func (t *Run) NoIndex(err error) error {
 	return sio.NotChecked{Input: "the item index (" + cause + ")", Remedy: store.RemedyOf(err), Later: true}
 }
 
-// tree gives the paths of the project's files, read once per run.
+// Tree gives the paths of the project's files, read once per run.
 func (t *Run) Tree() []string {
 	if t.Listed == nil {
 		ps, err := Tree(t.X.VCS)
@@ -237,7 +238,7 @@ func Tree(g sio.VersionControl) ([]string, error) {
 	return slices.Compact(slices.Sorted(slices.Values(append(committed, changed...)))), nil
 }
 
-// sinceHead gives the files changed since HEAD. In a repository with no commit yet, first is true and they are every
+// SinceHead gives the files changed since HEAD. In a repository with no commit yet, first is true and they are every
 // file Git would track. A folder with no repository gives sio.NotChecked.
 func SinceHead(g sio.VersionControl) (changed []string, first bool, err error) {
 	changed, err = g.Changed("HEAD")
@@ -256,19 +257,19 @@ func SinceHead(g sio.VersionControl) (changed []string, first bool, err error) {
 	return changed, first, err
 }
 
-// document gives the text of a document that the findings of the file in work rest on; "" for one that is not there.
+// Document gives the text of a document that the findings of the file in work rest on; "" for one that is not there.
 func (t *Run) Document(p string) string {
 	t.Rests.Links = append(t.Rests.Links, p)
 	text, _ := t.Read(p)
 	return string(text)
 }
 
-// shaped says whether a document of the process traces the code file p (wstate.Traced), and where it can be named.
+// Shaped says whether a document of the process traces the code file p (wstate.Traced), and where it can be named.
 func (t *Run) Shaped(p string, b []byte) (doc string, ok bool) {
 	return wstate.Traced(t.Outputs(), p, string(b), t.Document)
 }
 
-// gone gives those of ids that name an item that is not there: they have the form of an ID, the index knows no such item,
+// Gone gives those of ids that name an item that is not there: they have the form of an ID, the index knows no such item,
 // and no document of the process defines it. A part of an item without parts is the item (R1.a). With no index nothing is
 // gone.
 func (t *Run) Gone(ids []string) []string {
@@ -318,7 +319,7 @@ func AskOwner(x sio.IO, what string) (Told, bool) {
 	return res, err == nil && res.Due == 0
 }
 
-// lineOf is the line of the first s in b, or 0.
+// LineOf is the line of the first s in b, or 0.
 func LineOf(b []byte, s string) int {
 	i := strings.Index(string(b), s)
 	if i < 0 {
@@ -327,13 +328,13 @@ func LineOf(b []byte, s string) int {
 	return strings.Count(string(b[:i]), "\n") + 1
 }
 
-// codePath is the path of the one finding for all code of a project with no item.
+// CodePath is the path of the one finding for all code of a project with no item.
 const CodePath = "the code"
 
-// noItemHas is in the cause of chk-028 for a file that serves something, and names what nobody has beside it.
+// NoItemHas is in the cause of chk-028 for a file that serves something, and names what nobody has beside it.
 const NoItemHas = ", and no item has the ID"
 
-// publishTrace writes the trace on the hub: what each node rests on, the open looks as its suspects, as its orphans
+// Publish writes the trace on the hub: what each node rests on, the open looks as its suspects, as its orphans
 // what nothing needs any more, and as bare the files that trace to nothing, as their open findings say. The status counts them (S).
 func Publish(x sio.IO, g *Graph, open []Look) error {
 	p, err := store.PortOf(x)
@@ -353,7 +354,7 @@ func Publish(x sio.IO, g *Graph, open []Look) error {
 	return p.Write(TraceName, tr)
 }
 
-// traceOf gives the trace as it stands on the hub: what each node rests on, the open looks as its suspects, and what nothing
+// Message gives the trace as it stands on the hub: what each node rests on, the open looks as its suspects, and what nothing
 // needs any more as its orphans.
 func Message(g *Graph, open []Look) *msg.Trace {
 	tr := &msg.Trace{Type: "trace", V: msg.Version("trace"), Links: map[string][]string{}, Orphans: []string{},
@@ -375,7 +376,7 @@ func Message(g *Graph, open []Look) *msg.Trace {
 // TraceName is the value on the hub that holds the trace of the project.
 const TraceName = "trace/current"
 
-// setOfAll gives ps as a set.
+// SetOfAll gives ps as a set.
 func SetOfAll(ps []string) map[string]bool {
 	out := make(map[string]bool, len(ps))
 	for _, p := range ps {

@@ -44,7 +44,7 @@ var (
 	word     = regexp.MustCompile(`\w+`)
 )
 
-// testAt gives the reading of a test's first line for the language of p: the indent and the name; nil for a language
+// TestAt gives the reading of a test's first line for the language of p: the indent and the name; nil for a language
 // whose tests SE cannot tell apart.
 func TestAt(p string) *regexp.Regexp {
 	switch path.Ext(p) {
@@ -64,7 +64,7 @@ type span struct {
 	name      string
 }
 
-// testsIn gives the tests of the file p; none when it holds no test. A file in whose language SE does not see the
+// TestsIn gives the tests of the file p; none when it holds no test. A file in whose language SE does not see the
 // single tests is one test.
 func TestsIn(p string, b []byte) []ServingTest {
 	if !testfile.Is(p) {

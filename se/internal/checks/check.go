@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"se/internal/checks/issuerefs"
+	"se/internal/checks/prose"
 	"se/internal/checks/store"
 	"se/internal/checks/testfile"
 	"se/internal/checks/trace"
@@ -532,7 +533,7 @@ func (t *checkRun) prose(chat, p string) ([]store.Finding, error) {
 		}
 	}
 	if t.IsSE() {
-		if err := t.keep(p, append(proseRules(), store.ToolRule), found); err != nil {
+		if err := t.keep(p, append(prose.Rules(), store.ToolRule), found); err != nil {
 			return nil, fmt.Errorf("cannot keep the findings of %s (%w)", p, err)
 		}
 	}

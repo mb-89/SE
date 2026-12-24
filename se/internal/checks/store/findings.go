@@ -18,7 +18,7 @@ import (
 	"se/internal/state"
 )
 
-// owner is the element of the checks in the old element list (files.Default, settings).
+// Owner is the element of the checks in the old element list (files.Default, settings).
 const Owner = sentinelname.ModuleName
 
 // Instance is the element instance of the checks in the wiring: the one writer of findings/sentinel.
@@ -49,7 +49,7 @@ func Calls() map[string]func(x sio.IO, args json.RawMessage) (any, error) {
 // Finding is one finding (C05). Severity is info, warning, error or critical (F10).
 type Finding = api.Finding
 
-// lockOf gives the name of the lock that makes the writes of the set name one at a time, also across processes: each is
+// LockOf gives the name of the lock that makes the writes of the set name one at a time, also across processes: each is
 // a read, a merge and a write. SE's own faults have a lock of their own: they do not wait for a check of the whole
 // tree. The files module keeps the locks in the system temp folder; it writes no file here.
 func LockOf(name string) string {
@@ -59,7 +59,7 @@ func LockOf(name string) string {
 	return ".se/findings"
 }
 
-// portOf gives the port of the checks on the hub of x; nil when x has no hub (a test that keeps no findings).
+// PortOf gives the port of the checks on the hub of x; nil when x has no hub (a test that keeps no findings).
 func PortOf(x sio.IO) (sio.HubPort, error) {
 	if x.Hub == nil {
 		return nil, nil
@@ -155,7 +155,7 @@ func InForce(x sio.IO, fs []Finding) []Finding {
 	return in
 }
 
-// apply is Apply at the levels in force in the chat ("" for a release: the project settings and the defaults).
+// ApplyIn is Apply at the levels in force in the chat ("" for a release: the project settings and the defaults).
 func ApplyIn(x sio.IO, chat string, fs []Finding) error {
 	if len(fs) == 0 || state.Mode(x) != "SE" {
 		return nil
@@ -238,7 +238,7 @@ func (o Off) Line() string {
 	return fmt.Sprintf("off: %s in %s (%s off %s)", o.Rule, at, o.Key, who)
 }
 
-// split gives the findings at the levels in force in the chat of the caller, and apart those of a rule that is off there.
+// Split gives the findings at the levels in force in the chat of the caller, and apart those of a rule that is off there.
 func Split(x sio.IO, fs []Finding) (in []Finding, off []Off) {
 	if len(fs) == 0 {
 		return fs, nil
@@ -258,7 +258,7 @@ func Split(x sio.IO, fs []Finding) (in []Finding, off []Off) {
 	return in, off
 }
 
-// unknown is the answer of a reader of the open findings while no check of the whole tree ran since the hub started.
+// Unknown is the answer of a reader of the open findings while no check of the whole tree ran since the hub started.
 func Unknown() sio.NotChecked {
 	return sio.NotChecked{Input: "a check of the whole tree", Remedy: "run se check --all"}
 }
@@ -268,7 +268,7 @@ func Unknown() sio.NotChecked {
 // faults, which each command writes, say nothing about the tree.
 func Open(x sio.IO) (OpenFindings, error) { return OpenAt(x, "") }
 
-// checked says whether the open findings are known (OpenFindings.Known). It reads no finding.
+// Checked says whether the open findings are known (OpenFindings.Known). It reads no finding.
 func Checked(x sio.IO) (bool, error) {
 	p, err := PortOf(x)
 	if p == nil || err != nil {
@@ -281,7 +281,7 @@ func Checked(x sio.IO) (bool, error) {
 // known says whether the set v is known: a run over the whole tree wrote it. One checked file does not make it known.
 func known(v sio.Value) bool { return v.Provided || !v.Unknown }
 
-// openAt is Open for a reader that needs less: with a rule, it reads the set of that rule only; with paths, the
+// OpenAt is Open for a reader that needs less: with a rule, it reads the set of that rule only; with paths, the
 // findings of these paths only.
 func OpenAt(x sio.IO, rule string, ps ...string) (OpenFindings, error) {
 	out := OpenFindings{Findings: []Finding{}}
@@ -353,7 +353,7 @@ func Critical(x sio.IO) []cli.Note {
 	return out
 }
 
-// critical gives the open critical findings. It reads a set only when the counts of the set have one.
+// AllCritical gives the open critical findings. It reads a set only when the counts of the set have one.
 func AllCritical(x sio.IO) ([]Finding, error) {
 	p, err := PortOf(x)
 	if p == nil || err != nil {
@@ -377,7 +377,7 @@ func AllCritical(x sio.IO) ([]Finding, error) {
 	return out, nil
 }
 
-// keepAll puts the findings of each entry of ks in place of the entry's earlier ones, with one change per set. whole is
+// KeepAll puts the findings of each entry of ks in place of the entry's earlier ones, with one change per set. whole is
 // that of flush.
 func KeepAll(x sio.IO, ks []KeptFile, whole bool) error {
 	var ps []string

@@ -32,7 +32,7 @@ func graphRules() []graphRule {
 	return []graphRule{{TestRule, TestsWithoutRequirement}, {ServedRule, Unserved}, {ClippedRule, LinksIntoBacklog}}
 }
 
-// graphIDs are the IDs of the rules of the graph.
+// GraphIDs are the IDs of the rules of the graph.
 func GraphIDs() []string {
 	var out []string
 	for _, r := range graphRules() {
@@ -41,7 +41,7 @@ func GraphIDs() []string {
 	return out
 }
 
-// judged gives the findings of every rule of the graph.
+// Judged gives the findings of every rule of the graph.
 func (g *Graph) Judged() []store.Finding {
 	out := []store.Finding{}
 	for _, r := range graphRules() {
@@ -71,7 +71,7 @@ func perFile(nodes []Node, find func(ns []Node) store.Finding) []store.Finding {
 	return out
 }
 
-// linksIntoBacklog is trace.clipped: each link from the work to what is in the backlog. A link out of the backlog is no
+// LinksIntoBacklog is trace.clipped: each link from the work to what is in the backlog. A link out of the backlog is no
 // matter: the graph does not hold what makes it.
 func LinksIntoBacklog(g *Graph) []store.Finding {
 	if len(g.clipped) == 0 {
@@ -94,7 +94,7 @@ func LinksIntoBacklog(g *Graph) []store.Finding {
 	return out
 }
 
-// testsWithoutRequirement is trace.test-not-requirement: the tests of a file with a trace line that name no requirement. A
+// TestsWithoutRequirement is trace.test-not-requirement: the tests of a file with a trace line that name no requirement. A
 // test that names what the graph does not know is silent: chk-028 and nameless tell of it, and chk-035 of a contract use.
 // So is one that names an item of no kind, for it can be a requirement, and one with no line in a module, which is its trace.
 func TestsWithoutRequirement(g *Graph) []store.Finding {
@@ -142,7 +142,7 @@ func (g *Graph) requires(id string) bool {
 	return slices.ContainsFunc(g.Nodes, func(n Node) bool { return n.ID == id && n.Kind == items.KindRequirement })
 }
 
-// unserved is trace.unserved: the requirements that no design, no code and no test names. While the project has none that
+// Unserved is trace.unserved: the requirements that no design, no code and no test names. While the project has none that
 // is served, it says nothing: the requirements come before the design.
 func Unserved(g *Graph) []store.Finding {
 	var open []Node

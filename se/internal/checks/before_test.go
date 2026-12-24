@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	"se/internal/checks/prose"
 	"se/internal/resolve"
 )
 
@@ -23,7 +24,7 @@ func TestTheDoorsAreThoseOfTheRulesThatLookBefore(t *testing.T) {
 			}
 		}
 	}
-	is := proseRules()
+	is := prose.Rules()
 	for _, r := range fileRules(nil) {
 		if r.before() {
 			is = append(is, r.id)

@@ -80,6 +80,7 @@ imports:
   shell:
     - internal/agent/part
     - internal/checks
+    - internal/checks/prose
     - internal/checks/store
     - internal/checks/takes
     - internal/checks/testfile

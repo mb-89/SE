@@ -57,7 +57,7 @@ func noTestYet() map[string]string {
 func TestTheTraceOfSE(t *testing.T) {
 	var all []trace.Node
 	inOwn(t, trace.HasNodes, func(p string, b []byte) { all = append(all, trace.NodesOf(p, b, nil)...) })
-	vs, _ := trace.Verdicts(trace.NewGraph(all), nil)
+	vs := trace.Verdicts(trace.NewGraph(all), nil)
 	for _, id := range []string{"F1", "F10", "Q5"} {
 		if i := slices.IndexFunc(vs, func(v trace.ReqVerdict) bool { return v.Req.ID == id }); i < 0 ||
 			!slices.ContainsFunc(vs[i].Tests, func(s string) bool { return strings.HasPrefix(s, "se/tests/cases/") && trace.CaseOf(s) != "" }) {

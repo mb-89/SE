@@ -12,7 +12,7 @@ var (
 	commentAt = regexp.MustCompile(`(?m)^\s*(?://|#|--|/?\*)\s*((?i:traces|serves)):\s*(.+?)\s*(?:\*/)?\s*$`)
 )
 
-// ids splits a list of ids: "R1, R2" or "R1 R2", quotes taken off.
+// IDs splits a list of ids: "R1, R2" or "R1 R2", quotes taken off.
 func IDs(s string) []string {
 	var out []string
 	for _, f := range strings.FieldsFunc(s, func(r rune) bool { return r == ',' || r == ' ' }) {
@@ -21,7 +21,7 @@ func IDs(s string) []string {
 	return out
 }
 
-// wholeIDs gives for each of to that is a part of an item (R1.b) the ID of the item, and of its first part, which says
+// WholeIDs gives for each of to that is a part of an item (R1.b) the ID of the item, and of its first part, which says
 // whether the item has parts.
 func WholeIDs(to []string) []string {
 	var out []string
@@ -33,7 +33,7 @@ func WholeIDs(to []string) []string {
 	return out
 }
 
-// traceIDs gives the IDs that make a trace to one of to good: each itself, and a facet in its form with a dot, as the
+// TraceIDs gives the IDs that make a trace to one of to good: each itself, and a facet in its form with a dot, as the
 // text of its item gives it (F31a is F31.a).
 func TraceIDs(to []string) []string {
 	out := slices.Clone(to)
@@ -45,7 +45,7 @@ func TraceIDs(to []string) []string {
 	return out
 }
 
-// comments gives the values of the comment lines `<key>: ...` of a code file, in any letter case. The word that SE's
+// Comments gives the values of the comment lines `<key>: ...` of a code file, in any letter case. The word that SE's
 // messages use is serves; traces counts as well.
 func Comments(b []byte, keys ...string) []string {
 	low := bytes.ToLower(b) // most files name none, and the pattern below is slow

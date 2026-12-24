@@ -1,4 +1,7 @@
-package checks
+// Package prose holds the prose rules of E6 (F32, CR-13 #829): SE checks the rules that a tool can decide itself. Simple technical English
+// after ASD-STE100: sentences of at most 25 words, and common words in place of the words of its list. Each table has a
+// header row (F32.d). It is a pure function of one text.
+package prose
 
 import (
 	"cmp"
@@ -14,12 +17,8 @@ import (
 	"se/internal/keep"
 )
 
-// The prose rules of E6 (F32, CR-13 #829): SE checks the rules that a tool can decide itself. Simple technical English
-// after ASD-STE100: sentences of at most 25 words, and common words in place of the words of its list. Each table has a
-// header row (F32.d).
-
-// proseRules are the prose rules (F32), each with its own level.
-func proseRules() []string {
+// Rules are the prose rules (F32), each with its own level.
+func Rules() []string {
 	return []string{string(errid.ProseSentence), string(errid.ProseWords), string(errid.ProseTable), string(errid.ReportAnswer)}
 }
 
@@ -79,9 +78,9 @@ func blank(re *regexp.Regexp, s string) string {
 	return re.ReplaceAllStringFunc(s, func(m string) string { return strings.Repeat(" ", len(m)) })
 }
 
-// codeless gives the lines of a Markdown text with its code spans blanked; a line of a fenced code block, and with
+// Codeless gives the lines of a Markdown text with its code spans blanked; a line of a fenced code block, and with
 // front one of the front matter, is "" and ok false.
-func codeless(b []byte, front bool) (lines []string, ok []bool) {
+func Codeless(b []byte, front bool) (lines []string, ok []bool) {
 	lines = strings.Split(strings.ReplaceAll(string(b), "\r\n", "\n"), "\n")
 	ok = make([]bool, len(lines))
 	fence, inFront := "", front && strings.TrimSpace(lines[0]) == "---" // the marks that began the code block
@@ -124,11 +123,11 @@ type at struct {
 	col int
 }
 
-// Prose gives the breaks of the prose rules in a Markdown text, by line: a sentence of more than 25 words (on the
+// Find gives the breaks of the prose rules in a Markdown text, by line: a sentence of more than 25 words (on the
 // line where it starts), each word of SE's list, a table without its header row (on its first line), and a research report
 // that does not answer first. Code is not prose. The findings have their rule and no severity (the level in force sets it).
-func Prose(b []byte) []store.Finding {
-	lines, ok := codeless(b, true)
+func Find(b []byte) []store.Finding {
+	lines, ok := Codeless(b, true)
 	found := tables(strings.Split(strings.ReplaceAll(string(b), "\r\n", "\n"), "\n"), lines, ok)
 	words := compileWords()
 	for i, l := range lines {

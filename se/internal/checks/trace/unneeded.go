@@ -21,7 +21,7 @@ type Unneeded struct {
 	Whole bool     // its file holds nothing else, so the file can go
 }
 
-// marks notes in the nodes ns of the file p which of the things that they name are gone. Code that a document of the
+// Marks notes in the nodes ns of the file p which of the things that they name are gone. Code that a document of the
 // process names is needed, whatever its own line says.
 func (t *Run) Marks(p string, b []byte, ns []Node) {
 	for i, n := range ns {
@@ -38,7 +38,7 @@ func (t *Run) Marks(p string, b []byte, ns []Node) {
 	}
 }
 
-// lookFor asks the index at once for what the nodes of the files name, so that marks asks it nothing.
+// LookFor asks the index at once for what the nodes of the files name, so that marks asks it nothing.
 func (t *Run) LookFor(of map[string][]Node) {
 	var ids []string
 	for _, ns := range of {
@@ -51,7 +51,7 @@ func (t *Run) LookFor(of map[string][]Node) {
 	t.Look(append(TraceIDs(ids), WholeIDs(ids)...))
 }
 
-// names gives the IDs that the node itself names.
+// Names gives the IDs that the node itself names.
 func (n Node) Names() []string {
 	var out []string
 	for _, l := range n.On {
@@ -62,13 +62,13 @@ func (n Node) Names() []string {
 	return out
 }
 
-// canGo says whether a thing of the kind can be one that nothing needs: a design item, code or a test. A story, a use case
+// CanGo says whether a thing of the kind can be one that nothing needs: a design item, code or a test. A story, a use case
 // and a requirement are what a person wants, a plan has more than its list, and an item of no kind can be one of these.
 func CanGo(kind string) bool {
 	return kind != "" && kind != kindPlan && stage(kind) >= stage(items.KindDesign)
 }
 
-// unneeded gives what nothing needs any more, in the order of the graph: it names something, and all that it names is gone
+// NotNeeded gives what nothing needs any more, in the order of the graph: it names something, and all that it names is gone
 // or is in the list itself. So the list grows down the chain from what is gone; two items that name only each other are
 // not in it. One live link keeps a thing out: also one to a module, to a use of a contract or into the backlog.
 func NotNeeded(g *Graph) []Unneeded {
@@ -143,7 +143,7 @@ func (u Unneeded) why() string {
 	return verb + strings.Join(parts, ", and ")
 }
 
-// unneededLines gives the list for se check --trace: each thing with its place and what it names that is gone. Only a line
+// UnneededLines gives the list for se check --trace: each thing with its place and what it names that is gone. Only a line
 // that does not say that the file stays is about the whole file, and such a file has one line.
 func UnneededLines(us []Unneeded) []string {
 	var out []string

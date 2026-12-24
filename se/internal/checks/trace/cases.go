@@ -19,7 +19,7 @@ const caseExt = ".yaml"
 // testFolder is a folder of tests in a path.
 var testFolder = regexp.MustCompile(`(?i)(?:^|/)(?:tests?|specs?|__tests__)/`)
 
-// holdsCases says whether the file p can hold cases.
+// HoldsCases says whether the file p can hold cases.
 func HoldsCases(p string) bool { return path.Ext(p) == caseExt && testFolder.MatchString(p) }
 
 // casesIn gives the cases of the file p that name what they serve, as tests; none for YAML of another form. A case that is
@@ -45,9 +45,7 @@ func casesIn(p string, b []byte) []Node {
 			continue
 		}
 		n := Node{ID: p + "::" + c.ID, Kind: KindTest, Path: p, Line: cases[i].Line, Hash: HashOf(string(text)), Name: c.ID}
-		for _, id := range c.Serves {
-			n.Rests(id, "serves")
-		}
+		n.serves(c.Serves)
 		if len(n.On) > 0 {
 			out = append(out, n)
 		}

@@ -37,13 +37,13 @@ type Node struct {
 	Part   string        // of a node that another rests on: the facets that this one names (R1.a), "" for the whole
 }
 
-// says is what the text of the node says, of the named facets alone.
+// Says is what the text of the node says, of the named facets alone.
 func (n Node) Says() string { return n.facetsOf(n.Text) }
 
 // facetsOf gives of a text of the node, of today or of before, the part that says() gives.
 func (n Node) facetsOf(text string) string { return facets(text, n.Part, n.Facets) }
 
-// as gives the node as the edge names it.
+// As gives the node as the edge names it.
 func (n Node) As(e Edge) Node {
 	n.Part = e.Part
 	return n
@@ -141,7 +141,7 @@ func (n Node) facet(part string) (f items.Facet, ok bool) {
 // noWord are the marks around a word that say nothing of a value.
 const noWord = ".,;:!?()[]{}\"'`*_|–—-…"
 
-// plain gives the words of the text: a comma, a wrap, a capital or a mark-up that changes is no change of what it says.
+// Plain gives the words of the text: a comma, a wrap, a capital or a mark-up that changes is no change of what it says.
 func Plain(text string) string {
 	var out []string
 	for _, w := range strings.Fields(strings.ReplaceAll(text, "<br>", " ")) {
@@ -173,7 +173,7 @@ const (
 // no single one names them.
 const planFile = "packages.yaml"
 
-// hasNodes says whether the file p can give nodes to the trace.
+// HasNodes says whether the file p can give nodes to the trace.
 func HasNodes(p string) bool {
 	return path.Ext(p) == ".md" || testfile.Code(p) || HoldsCases(p) || path.Base(p) == planFile
 }
@@ -188,13 +188,11 @@ func planOf(p string, b []byte) []Node {
 		return nil
 	}
 	n := Node{ID: p, Kind: kindPlan, Path: p, Line: LineOf(b, "cross_cutting:"), Title: "every package", Hash: HashOf(strings.Join(plan.Every, ","))}
-	for _, id := range plan.Every {
-		n.Rests(id, WhyServes)
-	}
+	n.serves(plan.Every)
 	return []Node{n}
 }
 
-// whyServes is the Why of a link that the node itself names.
+// WhyServes is the Why of a link that the node itself names.
 const WhyServes = "serves"
 
 // stage is the place of a kind in the order of work: what a person wants first, then what says how, then what does it.
@@ -225,7 +223,7 @@ func kindName(kind string) string {
 	return kind
 }
 
-// nodesOf gives the nodes of the file p. needs are the places of the requirements (checkRun.needs).
+// NodesOf gives the nodes of the file p. needs are the places of the requirements (checkRun.needs).
 func NodesOf(p string, b []byte, needs []string) []Node {
 	if items.Planted(p) {
 		return nil
@@ -235,9 +233,7 @@ func NodesOf(p string, b []byte, needs []string) []Node {
 		for _, r := range items.Definitions(p, b, needs...) {
 			n := Node{ID: r.ID, Kind: r.Kind, Later: r.Later, Path: p, Line: r.Line, Title: r.Title, Text: r.Text, List: r.Listed || r.Own,
 				Own: r.Own, Facets: r.Facets}
-			for _, id := range r.On {
-				n.Rests(id, WhyServes)
-			}
+			n.serves(r.On)
 			n.Rests(r.Under, "stands under")
 			n.Hash = HashOf(Plain(r.Text) + "\n" + strings.Join(r.On, ","))
 			out = append(out, n)
@@ -261,9 +257,7 @@ func NodesOf(p string, b []byte, needs []string) []Node {
 	if testfile.Is(p) {
 		for _, s := range TestsIn(p, b) {
 			n := Node{ID: s.ID, Kind: KindTest, Path: p, Line: s.Line, Hash: s.Hash, Name: s.Name}
-			for _, id := range s.Serves {
-				n.Rests(id, WhyServes)
-			}
+			n.serves(s.Serves)
 			if len(n.On) > 0 || n.Name != "" || TestAt(p) == nil { // a file with no test in it, such as a helper, is none
 				out = append(out, n)
 			}
@@ -283,10 +277,17 @@ func NodesOf(p string, b []byte, needs []string) []Node {
 	return out
 }
 
-// rests adds what the node rests on, once.
+// Rests adds what the node rests on, once.
 func (n *Node) Rests(id, why string) {
 	if id != "" && id != n.ID && !slices.ContainsFunc(n.On, func(l Link) bool { return l.ID == id }) {
 		n.On = append(n.On, Link{id, why})
+	}
+}
+
+// serves adds what the node itself names.
+func (n *Node) serves(ids []string) {
+	for _, id := range ids {
+		n.Rests(id, WhyServes)
 	}
 }
 
@@ -311,7 +312,7 @@ func (n Node) called() string {
 	return s
 }
 
-// graph is the nodes of a project, with the links in both directions.
+// Graph is the nodes of a project, with the links in both directions.
 type Graph struct {
 	Nodes []Node
 	held  map[string]int // the number of nodes of each file, also of those that another place defines
@@ -326,7 +327,7 @@ type Graph struct {
 	hangs map[string][]string
 }
 
-// edge is a link that reaches a node.
+// Edge is a link that reaches a node.
 type Edge struct {
 	to        int
 	why, Part string
@@ -335,7 +336,7 @@ type Edge struct {
 // beats says whether the node is the one that its ID means, and not o, which has the same ID at another place.
 func (n Node) beats(o Node) bool { return n.Own && !o.Own || n.Own == o.Own && n.List && !o.List }
 
-// newGraph gives the graph of the nodes. An ID that stands at two places is the item of a page of its own, then the one whose
+// NewGraph gives the graph of the nodes. An ID that stands at two places is the item of a page of its own, then the one whose
 // place says what it is, then the first by its path. A link to a facet that is no node of its own (R1.a) reaches the whole; one that reaches nothing is
 // left out: chk-028 tells it.
 // What is in the backlog is clipped before the links are drawn, so nothing that asks the graph meets it.
@@ -467,7 +468,7 @@ func (g *Graph) inBacklog(id string) bool {
 	return m != nil && (slices.Contains(g.clipped, m[1]+"."+m[2]) || slices.Contains(g.clipped, m[1]))
 }
 
-// find gives the node that the ID names: its own, or the whole of a facet and the letter of the facet.
+// Find gives the node that the ID names: its own, or the whole of a facet and the letter of the facet.
 func (g *Graph) Find(id string) (i int, part string, ok bool) {
 	if i, ok = g.At[id]; ok {
 		return i, "", true

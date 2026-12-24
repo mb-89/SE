@@ -180,7 +180,6 @@ func (t *checkRun) same(rule, id string) []string {
 	if was == nil {
 		return ps
 	}
-	ps = slices.Clone(ps)
 	old := func(p string) bool {
 		b, err := was.X.Files.Read(p)
 		if err != nil && !errors.Is(err, sio.ErrNotFound) {
@@ -188,16 +187,15 @@ func (t *checkRun) same(rule, id string) []string {
 		}
 		return err == nil && vc.NormalID(vc.ItemID(b)) == vc.NormalID(id)
 	}
-	slices.SortStableFunc(ps, func(a, b string) int {
-		switch x, y := old(a), old(b); {
-		case x && !y:
-			return -1
-		case y && !x:
-			return 1
+	var first, rest []string
+	for _, p := range ps {
+		if old(p) {
+			first = append(first, p)
+		} else {
+			rest = append(rest, p)
 		}
-		return 0
-	})
-	return ps
+	}
+	return append(first, rest...)
 }
 
 // modules gives the modules of modules.yaml, for rule; rule "" does its work without them, and only a file that does not

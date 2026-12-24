@@ -1,6 +1,6 @@
-// finding.go is CK1.1: every check speaks one finding shape, msg.Finding of MSG1.1, with a severity and four parts
-// (cause, expectation, remedy, link; Q5). It gives the id rule, the link rule, a constructor, the shape
-// of the rules of levels(), and the messages of findings/sentinel.
+// Package store keeps the open findings of the project on the hub, each in the one shape: every check speaks msg.Finding (MSG1.1, CK1.1), with a
+// severity and four parts (cause, expectation, remedy, link; Q5). It gives the id rule, the link rule, a constructor, the levels of
+// the rules, and the messages of findings/sentinel.
 package store
 
 import (
@@ -133,7 +133,7 @@ func ShapeAll(fs []Finding) ([]msg.Finding, error) {
 	return out, nil
 }
 
-// messages gives fs as the messages of the set name (FindingsName, FaultsName), or the refusal of two findings with
+// Messages gives fs as the messages of the set name (FindingsName, FaultsName), or the refusal of two findings with
 // one id. A finding out of the shape is refused by the port (MSG1.4).
 func Messages(name string, fs []msg.Finding) ([]msg.Message, error) {
 	seen := map[string]bool{}
