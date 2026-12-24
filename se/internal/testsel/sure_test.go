@@ -246,16 +246,24 @@ func TestEachPartOfTheKeyOfAKeptList(t *testing.T) {
 
 // listsOf teaches the programs of x go list, with then after each start, and counts the starts.
 func listsOf(x *sio.IO, then func()) *int {
+	return listsNaming(x, func(bool) string {
+		if then != nil {
+			then()
+		}
+		return namedList()
+	})
+}
+
+// listsNaming counts the starts of go list; says gives what go answers, the first time and after it.
+func listsNaming(x *sio.IO, says func(first bool) string) *int {
 	n := new(int)
 	p := programs.NewFake()
 	p.TeachProgram("go", func(args []string, _ string) sio.Result {
 		if programs.Line("go", args) != programs.Line("go", goListArgs()) {
 			return sio.Result{}
 		}
-		if *n++; then != nil {
-			then()
-		}
-		return sio.Result{Stdout: namedList()}
+		*n++
+		return sio.Result{Stdout: says(*n == 1)}
 	})
 	x.Programs = p
 	return n

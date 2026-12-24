@@ -150,7 +150,13 @@ func (s selection) listed(x sio.IO, m string) (listing, error) {
 	}
 	if beside, err0 = s.beside(x, l.dirs); err0 == nil {
 		after := x
-		after.Files = sio.Still(x.Files)
+		after.Files = sio.Still(x.Files) // the files that Git named before go looked, as they are now
+		for p := range l.files() {
+			if _, ignored := beside[p]; !ignored && !s.tree[p] { // go saw a file that came since, or one that Git ignores
+				after.VCS = sio.OneLook(x.VCS)
+				break
+			}
+		}
 		_, whole, _, differ, err := treeHashes(after)
 		if whole != s.whole { // a file changed while go looked, so the answer is of no tree that has a key
 			key, s.differ = "", slices.Concat(s.differ, differ)

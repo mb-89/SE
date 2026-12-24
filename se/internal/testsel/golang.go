@@ -122,7 +122,7 @@ func goTests(x sio.IO, s selection) (ran, error) {
 				return // no program ran since: the tree of before is that of now
 			}
 			after := x
-			after.Files = sio.Still(x.Files)
+			after.Files, after.VCS = sio.Still(x.Files), sio.OneLook(x.VCS) // a test can write a file that is new
 			loose, whole, _, _, err := treeHashes(after)
 			for i, r := range out.tests {
 				if err != nil || r.Rest != loose && r.Rest != whole {

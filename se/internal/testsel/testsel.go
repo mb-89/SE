@@ -154,6 +154,7 @@ type skip struct{ lang, cause, remedy string }
 // base, and keeps the results for the tree (C10), for every test that the change touches. A language with no selector
 // affects none of its tests: a note says its tests run in the release suite (R4).
 func Select(x sio.IO, base string, changed []string, tree string) (Outcome, error) {
+	x.VCS = sio.OneLook(x.VCS)
 	return selectTests(x, AskAll(), base, changed, nil, tree, nil, extra{sure: true})
 }
 
@@ -211,6 +212,7 @@ func noRunner(langs []string) []cli.Note {
 // The tests of a language SE has no runner for, or whose runner did not run, did not run: a note, and a finding
 // chk-042 on the language's first file (C32 error 2). A test that measured nothing here gives one too (F10.a).
 func All(x sio.IO, files []string, tree string) (Outcome, error) {
+	x.VCS = sio.OneLook(x.VCS)
 	langs, none := split(files)
 	o, err := run(x, langs, selection{all: true, reuse: true, extra: extra{sure: true}}, tree)
 	o.Notes, o.none = append(o.Notes, noRunner(none)...), none
@@ -419,6 +421,8 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	if update && !ask.named() {
 		return cli.Refuse(errid.CliUsage, "--update with no test named", "se test --update <golden test>...")
 	}
+	live := x.VCS
+	x.VCS = sio.OneLook(live) // until the tests ran
 	changed, err := x.VCS.Changed("HEAD")
 	if err != nil {
 		if _, none := x.VCS.Tip("HEAD"); errors.Is(none, sio.ErrNotFound) && state.InRepo(x.VCS) {
@@ -430,6 +434,7 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 		return preview(x, ask, changed)
 	}
 	if mutate {
+		x.VCS = live // it changes files itself
 		return mutateAnswer(x, ask, update, changed, progress)
 	}
 	var lines []string
@@ -449,6 +454,9 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 		}
 		lines = append(lines, "renewed: "+strings.Join(renewed, ", "))
 	}
+	if update {
+		x.VCS = sio.OneLook(live) // it wrote files
+	}
 	tree, err := treeOf(x, changed)
 	if err != nil {
 		return cli.Fail(errid.VcGit, "cannot read the changed files ("+err.Error()+")", "se test")
@@ -465,6 +473,7 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 		defer func() { <-up }()
 	}
 	o, err := selectTests(x, ask, "HEAD", changed, again, tree, progress, more)
+	x.VCS = live
 	switch {
 	case errors.Is(err, sio.ErrNotImplemented):
 		return cli.Stub()
@@ -593,7 +602,7 @@ func renew(x sio.IO, ask Ask, changed []string) (renewed []string, o Outcome, no
 	if err != nil {
 		return nil, o, nil, err
 	}
-	if now, err = x.VCS.Changed("HEAD"); err != nil {
+	if now, err = sio.OneLook(x.VCS).Changed("HEAD"); err != nil {
 		return nil, o, nil, err
 	}
 	for _, p := range slices.Compact(slices.Sorted(slices.Values(slices.Concat(changed, now)))) {
