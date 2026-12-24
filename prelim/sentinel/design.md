@@ -88,7 +88,7 @@ What changes in names and in your settings:
 
 - The 35 rules that have only a name today, such as `git.force-push`, each get a number of the module that brings them. The name stays beside it. The IDs of the checks (`chk-...`) stay as they are.
 - `guard.<name>` becomes `rule.<id>.level`. warn becomes warning. block and off stay.
-- An old key still counts, and SE names the new one in a warning. `se cfg renew` changes all of them after your yes. So no rule that you made stricter gets weaker in between.
+- An old key no longer counts. SE names it in a warning as a key that it does not know. `se cfg renew` goes.
 - The request `guard/check` becomes `sentinel/check`, and `findings/checks` becomes `findings/sentinel`.
 - `components.se.config.checks` becomes `components.se.config.sentinel`.
 - The requirement F51 has the title Guards and speaks of a guard. Its text changes with this card, so your bless covers that too: a rule in place of a guard.
@@ -97,7 +97,7 @@ What changes in names and in your settings:
 | --- | --- | --- | --- | --- |
 | D1 | Are all interfaces named? | yes |  | Manifest: `rules` in `se/internal/resolve/manifest.cue`. Messages: #Action, #Verdict and `guard/check` in `se/internal/msg/contracts.cue`. The text after an edit: `se/internal/agent/doors/mark.go`, which makes it today for the mark of the backlog. Settings: `se/internal/settings/levels.go` and `renew.go`. Doors at commit and push: `se/internal/guard/place.go` and `se/internal/land/prepush.go`. |
 | D2 | Does it change a contract? | yes | ! | #Action gets the text of an edit as it will be. #Verdict names the rule by its ID. `guard/check` and `findings/checks` get their new names. |
-| D3 | Which traps could sink the implementation? | yes |  | An old break in a file would refuse each edit: the rules run on the old text too, and only new findings count. An old setting that is not read could open a door. An example is `guard.git.dev-branch: block`, whose default is warn. So an old key counts until it is renewed. Two processes with the same rules could differ: both read one list. A large rename meets other work: it comes after the join of the present group, in one sweep. |
+| D3 | Which traps could sink the implementation? | yes |  | An old break in a file would refuse each edit: the rules run on the old text too, and only new findings count. An old setting that is not read could open a door. The se.yaml of this repository has none, and SE warns of a key that it does not know. Two processes with the same rules could differ: both read one list. A large rename meets other work: it comes after the join of the present group, in one sweep. |
 | D4 | Will the implementation be trivial? | no |  | It has new names, a contract change and a new manifest list. |
 | D5 | Can the implementation run in an API session? | yes |  | It needs nothing from the person. |
 | D7 | Does the module state only things about itself? | yes |  | Each module states its own rules in its manifest. The sentinel collects them through the registry and names no module. |

@@ -468,8 +468,12 @@ help:
     see: [cfg set, cfg get]
   - topic: finding level
     kind: topic
-    text: "Type /se:cfg set rule.<id>.level <level> in the session, such as rule.chk-030.level. The levels are off, info, warning, error, critical and block. At block SE refuses the act, such as an edit that brings a new broken link; at each other level the act goes on, and SE only tells it. A rule that sees a thing only after it is done takes no block, and SE says so. The level holds for this chat, and a push of this chat takes it. A release counts only the settings of the project: add --project and --why for that, in a terminal."
+    text: "Type /se:cfg set rule.<id>.level <level> in the session, such as rule.chk-030.level warning. se help rules says what each level does."
     see: [cfg set]
+  - topic: rules
+    kind: topic
+    text: "Each rule of SE has one setting, rule.<id>.level. You set it, and no agent can. off - the rule does not look. info - SE keeps a line that you can ask for. warning - SE tells the agent and you, and all goes on. error - the same, and the push stops until it is repaired. critical - the same, and SE names it first. block - SE refuses the act, such as an edit that brings a new long sentence, and nothing is written. A rule that sees a thing only after it is done takes no block, and SE says so. For this chat, type /se:cfg set rule.<id>.level <level>; for the project, type se cfg set rule.<id>.level <level> --project --why \"<why>\" in a terminal. A release counts only the settings of the project. se cfg get 'rule.*' lists all rules with their level, and se help <id> says what one is for."
+    see: [cfg set, cfg get]
   - topic: add component
     kind: topic
     text: "SE has no catalogue of components. To add a tool of your own, make a tool file: one HTML file, such as se-flow, with an entry under components in se.yaml. se help tool file says how, with a whole example. You write an entry in se.yaml yourself, in an editor: SE lets no agent change that file, but an agent can give you the line. A component in a folder is for a program that lives in the hub: it runs beside SE for this one project. It adds no command to se and no tool to the agent. The folder is on this machine, and Git holds it. The hub of SE starts it only when its module.yaml names a request that it answers, such as ports: {ask: {port: answer request answer, name: mine/ask}}, under template: manifest/1 and element: mine; the program then speaks the protocol of the hub, NATS. The folder se/internal/module/testdata/endpoints in the repository of SE is a small one.
