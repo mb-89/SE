@@ -661,18 +661,12 @@ func (o *Owner) sum(p string) [sha256.Size]byte {
 	return sha256.Sum256(b)
 }
 
-// history gives the head commit, and what the dev branch has here and at the remote, when findings rest on the history, else those noted
-// last. After a push alone, with no new commit, the project forgets which push it knew. It asks for the tips only: the common commit
-// can take Git long, and an ask waits here.
+// history gives the tips when findings rest on the history, else those noted last. After a push alone, with no new commit, the project
+// forgets which push it knew.
 func (o *Owner) history() string {
 	for _, f := range o.files {
 		if f.rests.git {
-			now, _ := o.x.VCS.Tip("HEAD")
-			main, remote, _ := o.x.VCS.DefaultBranch()
-			for _, dev := range []string{"refs/remotes/" + remote + "/" + main, "refs/heads/" + main} {
-				id, _ := o.x.VCS.Tip(dev)
-				now += " " + id
-			}
+			now := o.tips()
 			if now != o.head {
 				o.pushedAt = ""
 			}
@@ -680,6 +674,18 @@ func (o *Owner) history() string {
 		}
 	}
 	return o.head
+}
+
+// tips gives the head commit, and what the dev branch has here and at the remote. It asks for the tips only: the common commit can take Git
+// long, and an ask waits here.
+func (o *Owner) tips() string {
+	now, _ := o.x.VCS.Tip("HEAD")
+	main, remote, _ := o.x.VCS.DefaultBranch()
+	for _, dev := range []string{"refs/remotes/" + remote + "/" + main, "refs/heads/" + main} {
+		id, _ := o.x.VCS.Tip(dev)
+		now += " " + id
+	}
+	return now
 }
 
 // again makes every file of the tree due, and forgets what was known. The caller holds o.mu.
