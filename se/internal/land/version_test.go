@@ -3,6 +3,7 @@ package land
 import (
 	"errors"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"se/internal/cli"
@@ -10,6 +11,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/vcs"
 	"se/internal/state"
+	"se/internal/testkit/faults"
 )
 
 // versioned is schema with the setting that names VERSION as the file with the project's version.
@@ -301,5 +303,31 @@ func TestAnEmptySettingIsTheDefault(t *testing.T) {
 	put(t, tree, g, "se.yaml", "components: {se: {config: {sentinel: {release.branch: }}}}\n")
 	if a, _ := release(x, "y\n"); a.Kind != cli.Done || !strings.Contains(a.Result, "tagged v0.1.0 on release") {
 		t.Errorf("%+v", a)
+	}
+}
+
+// A setting that breaks in the middle of a push stops it before it moves anything: the default branch here stays behind the remote's.
+//
+// serves: IF4.b
+func TestSettingsThatBreakMoveNoBranch(t *testing.T) {
+	var met atomic.Int64
+	faults.Each(t, func(t *testing.T, d *faults.Doors) {
+		x, _, g := versionWorld(t)
+		machine(t, g)("c.md", "c\n")
+		was, err := g.Tip("main")
+		if err != nil {
+			t.Fatal(err)
+		}
+		a := Push(d.Wrap(x), versioned(), "", verify)
+		if !strings.HasPrefix(a.Note.Cause, "cannot read the settings of the project (") {
+			return
+		}
+		met.Add(1)
+		if now, _ := g.Tip("main"); now != was {
+			t.Errorf("%s fails, and main moved from %.7s to %.7s: %+v", d.Last, was, now, a.Note)
+		}
+	}, inLand)
+	if met.Load() == 0 {
+		t.Error("no fault hits the setting")
 	}
 }

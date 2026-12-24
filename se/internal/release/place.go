@@ -34,9 +34,8 @@ func Tree(f sio.Files, dir string) (Files, error) {
 	if err != nil {
 		return nil, err
 	}
-	for len(names) > 0 {
-		p := names[0]
-		names = names[1:]
+	for i := 0; i < len(names); i++ {
+		p := names[i]
 		b, err := f.Read(path.Join(dir, p))
 		if err == nil {
 			out[p] = b
@@ -64,12 +63,17 @@ func (fs Files) hash() string {
 	return hex.EncodeToString(h.Sum(nil)[:12])
 }
 
-// site is the files of a place.
-type site struct{ at sio.Files }
+// Folder is a place that is a folder. At is the files port with the folder as its root.
+type Folder struct {
+	Place string
+	At    sio.Files
+}
+
+func (d *Folder) Name() string { return d.Place }
 
 // mark reads the mark; nil: there is none.
-func (s site) mark() (map[string]string, error) {
-	b, err := s.at.Read(MarkFile)
+func (d *Folder) mark() (map[string]string, error) {
+	b, err := d.At.Read(MarkFile)
 	if errors.Is(err, sio.ErrNotFound) {
 		return nil, nil
 	}
@@ -83,28 +87,28 @@ func (s site) mark() (map[string]string, error) {
 	return m, nil
 }
 
-// has says whether the notes of the version are there: they are the last file of a release.
-func (s site) has(version string) (bool, error) {
-	m, err := s.mark()
+// Has says whether the notes of the version are there: they are the last file of a release.
+func (d *Folder) Has(version string) (bool, error) {
+	m, err := d.mark()
 	if m == nil || err != nil {
 		return false, err
 	}
-	_, err = s.at.Read(artifactsOf(version) + "/" + NotesFile)
+	_, err = d.At.Read(artifactsOf(version) + "/" + NotesFile)
 	if errors.Is(err, sio.ErrNotFound) {
 		return false, nil
 	}
 	return err == nil, err
 }
 
-// takes says why the place cannot take the release, or nil. changed are the folders that the release makes anew, and that somebody
+// Takes says why the place cannot take the release, or nil. changed are the folders that the release makes anew, and that somebody
 // changed since SE wrote them. It changes nothing.
-func (s site) takes(r Release) (changed []string, err error) {
-	m, err := s.mark()
+func (d *Folder) Takes(r Release) (changed []string, err error) {
+	m, err := d.mark()
 	if err != nil {
 		return nil, err
 	}
 	if m == nil {
-		names, err := s.at.List(".")
+		names, err := d.At.List(".")
 		if err != nil && !errors.Is(err, sio.ErrNotFound) {
 			return nil, err
 		}
@@ -114,7 +118,7 @@ func (s site) takes(r Release) (changed []string, err error) {
 		return nil, nil
 	}
 	for _, dir := range slices.Sorted(maps.Keys(r.parts())) {
-		there, err := Tree(s.at, dir)
+		there, err := Tree(d.At, dir)
 		if err != nil && !errors.Is(err, sio.ErrNotFound) {
 			return nil, err
 		}
@@ -125,9 +129,9 @@ func (s site) takes(r Release) (changed []string, err error) {
 	return changed, nil
 }
 
-// put makes the folders of the release anew. The mark comes first: what SE writes is never unknown to it. The notes come last.
-func (s site) put(r Release) error {
-	m, err := s.mark()
+// Send makes the folders of the release anew. The mark comes first: what SE writes is never unknown to it. The notes come last.
+func (d *Folder) Send(r Release) error {
+	m, err := d.mark()
 	if err != nil {
 		return err
 	}
@@ -142,57 +146,46 @@ func (s site) put(r Release) error {
 	if err != nil {
 		return err
 	}
-	if err := s.at.Write(MarkFile, append([]byte("# SE publishes releases here (se release), and all in here is SE's.\n"), b...), Owner); err != nil {
+	if err := d.At.Write(MarkFile, append([]byte("# SE publishes releases here (se release), and all in here is SE's.\n"), b...), Owner); err != nil {
 		return err
 	}
 	notes := artifactsOf(r.Version) + "/" + NotesFile
 	for _, dir := range slices.Sorted(maps.Keys(parts)) {
-		if err := s.clear(dir); err != nil {
+		if err := d.clear(dir); err != nil {
 			return err
 		}
 		for _, p := range slices.Sorted(maps.Keys(parts[dir])) {
 			if p = path.Join(dir, p); p == notes {
 				continue
 			}
-			if err := s.at.Write(p, parts[dir][p[len(dir)+1:]], Owner); err != nil {
+			if err := d.At.Write(p, parts[dir][p[len(dir)+1:]], Owner); err != nil {
 				return err
 			}
 		}
 	}
-	return s.at.Write(notes, []byte(r.Notes), Owner)
+	return d.At.Write(notes, []byte(r.Notes), Owner)
 }
 
 // clear removes p with all that is in it. It follows no link: a link goes itself.
-func (s site) clear(p string) error {
-	no := s.at.Remove(p, Owner)
+func (d *Folder) clear(p string) error {
+	no := d.At.Remove(p, Owner)
 	if no == nil || errors.Is(no, sio.ErrNotFound) {
 		return nil
 	}
-	names, err := s.at.List(p)
+	names, err := d.At.List(p)
 	if err != nil { // a file that does not go, or a folder that does not read
 		return errors.Join(no, err)
 	}
 	for _, n := range names {
-		if err := s.clear(path.Join(p, n)); err != nil {
+		if err := d.clear(path.Join(p, n)); err != nil {
 			return err
 		}
 	}
-	if err := s.at.Remove(p, Owner); err != nil && !errors.Is(err, sio.ErrNotFound) {
-		return err
+	if no = d.At.Remove(p, Owner); errors.Is(no, sio.ErrNotFound) {
+		return nil
 	}
-	return nil
+	return no
 }
-
-// Folder is a place that is a folder. At is the files port with the folder as its root.
-type Folder struct {
-	Place string
-	At    sio.Files
-}
-
-func (d *Folder) Name() string                      { return d.Place }
-func (d *Folder) Has(version string) (bool, error)  { return site{d.At}.has(version) }
-func (d *Folder) Takes(r Release) ([]string, error) { return site{d.At}.takes(r) }
-func (d *Folder) Send(r Release) error              { return site{d.At}.put(r) }
 
 // BranchGit is what a branch asks of version control (sio.VersionControl says what each answers).
 type BranchGit interface {
@@ -208,12 +201,12 @@ type BranchGit interface {
 	Log(ref string) ([]sio.Commit, error)
 }
 
-// OnBranch is a place that is a branch of a Git remote. It works in a repository of its own, At with Git, so the folder and
+// OnBranch is a place that is a branch of a Git remote. It works in a repository of its own, the folder with Git, so the folder and
 // the branches of the person stay as they are. One release is one commit, pushed without force.
 type OnBranch struct {
-	Place, Branch string
-	At            sio.Files
-	Git           BranchGit
+	Folder
+	Branch string
+	Git    BranchGit
 }
 
 // The remote of the repository of an OnBranch, and how often a push begins anew because the branch moved meanwhile.
@@ -225,7 +218,7 @@ const (
 // OpenBranch gives the place, when the remote at url can be read: it fetches the branch, or begins it when the remote has
 // none. at and git are the ports of one empty folder.
 func OpenBranch(place, url, branch string, at sio.Files, git BranchGit) (*OnBranch, error) {
-	b := &OnBranch{Place: place, Branch: branch, At: at, Git: git}
+	b := &OnBranch{Folder{place, at}, branch, git}
 	const first = "se-publish.txt" // it makes the folder
 	if err := at.Write(first, nil, Owner); err != nil {
 		return nil, err
@@ -259,13 +252,10 @@ func (b *OnBranch) far() (string, error) {
 	return id, err
 }
 
-func (b *OnBranch) Name() string                     { return b.Place }
-func (b *OnBranch) Has(version string) (bool, error) { return site{b.At}.has(version) }
-
 // Takes makes the commit of the release here, for the branch can have a .gitignore that leaves a file out, or a .gitattributes that
 // changes its text. Nothing is pushed.
 func (b *OnBranch) Takes(r Release) ([]string, error) {
-	changed, err := site{b.At}.takes(r)
+	changed, err := b.Folder.Takes(r)
 	if err != nil {
 		return nil, err
 	}
@@ -312,7 +302,7 @@ func (b *OnBranch) Send(r Release) error {
 
 // commit writes the release, commits what differs, and gives the commit that is checked out then. It holds each file byte for byte.
 func (b *OnBranch) commit(r Release) (string, error) {
-	if err := (site{b.At}).put(r); err != nil {
+	if err := b.Folder.Send(r); err != nil {
 		return "", err
 	}
 	parts := r.parts()

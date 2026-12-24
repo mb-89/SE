@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"se/internal/checks/joinloss"
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/files"
@@ -66,5 +67,18 @@ func TestAPushStopsAtAJoinThatLostWork(t *testing.T) {
 	}
 	if a := Push(x, schema(), "", verify); a.Kind != cli.Done {
 		t.Errorf("se push, with a message that names it: %+v", a)
+	}
+}
+
+// The highest level of the rule stops a push by hand too: it is stricter than an error.
+//
+// serves: F26.a
+func TestALostJoinAtTheLevelBlockStopsAPushByHand(t *testing.T) {
+	x, tree, g := world(t)
+	main := lostJoin(t, x, g)
+	_ = tree.Seed("se.yaml", []byte("rule."+joinloss.LostRule+".level: block\n"))
+	x.Hub = indexHub(t, x.Files, g)
+	if a := asked(x, lineTo(t, x, "work", main)); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "critical "+joinloss.LostRule) {
+		t.Errorf("%+v", a)
 	}
 }
