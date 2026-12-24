@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"se/internal/checks"
+	"se/internal/checks/store"
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
@@ -40,7 +40,7 @@ func preview(x sio.IO, ask Ask, changed []string) cli.Answer {
 		ids[i] = t.ID
 	}
 	if ask.All { // a test with an open finding runs too, changed or not
-		open, err := checks.Open(x)
+		open, err := store.Open(x)
 		if err != nil {
 			return cli.Fail(errid.TestselFailed, "cannot read the open findings, whose tests run too ("+err.Error()+")", "se test --dry-run again")
 		}

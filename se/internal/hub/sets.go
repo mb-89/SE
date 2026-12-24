@@ -15,8 +15,9 @@ import (
 	"slices"
 
 	"se/internal/errid"
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 	"se/internal/msg"
+	"se/internal/msg/wiring"
 )
 
 // many is the number of groups from which one read of the whole set replaces a read of each group.
@@ -40,16 +41,16 @@ func groupKey(name, group string) string {
 }
 
 // grouped refuses a name that is no set in groups.
-func grouped(name string, n msg.Name) error {
+func grouped(name string, n wiring.Name) error {
 	if n.Group != "" {
 		return nil
 	}
-	return refused(errid.HubSetWhole, name+" is no set in groups", "a set whose contract in "+msg.Contracts+" names a group",
+	return refused(errid.HubSetWhole, name+" is no set in groups", "a set whose contract in "+msg.NamesIn+" names a group",
 		"read or write the whole value")
 }
 
 func (p *port) Change(name string, groups []string, fn func([]msg.Message) ([]msg.Message, error)) error {
-	n, _, err := p.role(name, msg.KindValue, true)
+	n, _, err := p.role(name, wiring.KindValue, true)
 	if err == nil {
 		err = grouped(name, n)
 	}
@@ -64,7 +65,7 @@ func (p *port) Change(name string, groups []string, fn func([]msg.Message) ([]ms
 //
 // Several processes may change one set at once. Each writes the head only while it is as the process read it. So the
 // counts are the old ones and the difference only when no other change ran between; else the members are counted.
-func (p *port) change(name string, n msg.Name, groups []string, fn func([]msg.Message) ([]msg.Message, error)) error {
+func (p *port) change(name string, n wiring.Name, groups []string, fn func([]msg.Message) ([]msg.Message, error)) error {
 	p.b.changing.Lock()
 	defer p.b.changing.Unlock()
 	return p.untilWritten(name, func(h head, rev uint64) error { return p.changeOnce(name, n, groups, fn, h, rev) })
@@ -100,7 +101,7 @@ func (p *port) untilWritten(name string, write func(h head, rev uint64) error) e
 
 // changeOnce is change for the head h of the revision rev; it gives ErrMoved, and wrote nothing, when another process
 // wrote the head after it was read.
-func (p *port) changeOnce(name string, n msg.Name, groups []string, fn func([]msg.Message) ([]msg.Message, error), h head, rev uint64) error {
+func (p *port) changeOnce(name string, n wiring.Name, groups []string, fn func([]msg.Message) ([]msg.Message, error), h head, rev uint64) error {
 	old, err := p.members(name, n, groups)
 	if err != nil {
 		return err
@@ -171,7 +172,7 @@ func (p *port) changeOnce(name string, n msg.Name, groups []string, fn func([]ms
 
 // closeCounted writes the head of the set name with the counts of its members now, again until no other change ran
 // between.
-func (p *port) closeCounted(name string, n msg.Name, whole bool) error {
+func (p *port) closeCounted(name string, n wiring.Name, whole bool) error {
 	return p.untilWritten(name, func(h head, rev uint64) error {
 		counts, err := p.tally(name, n)
 		if err != nil {
@@ -205,7 +206,7 @@ func (p *port) putHead(name string, h head, rev uint64) (uint64, error) {
 }
 
 func (p *port) Count(name string) (sio.Value, error) {
-	n, _, err := p.role(name, msg.KindValue, false)
+	n, _, err := p.role(name, wiring.KindValue, false)
 	if err == nil {
 		err = grouped(name, n)
 	}
@@ -216,7 +217,7 @@ func (p *port) Count(name string) (sio.Value, error) {
 }
 
 // count gives the value name with its counts and no member.
-func (p *port) count(name string, n msg.Name) (sio.Value, error) {
+func (p *port) count(name string, n wiring.Name) (sio.Value, error) {
 	return p.each(name, func(m string) (sio.Value, error) {
 		h, _, err := p.head(m)
 		if err != nil {
@@ -244,7 +245,7 @@ func (p *port) setValue(name string, h head) sio.Value {
 }
 
 // tally counts the members of the set name.
-func (p *port) tally(name string, n msg.Name) (map[string]int, error) {
+func (p *port) tally(name string, n wiring.Name) (map[string]int, error) {
 	all, err := p.members(name, n, nil)
 	if err != nil {
 		return nil, err
@@ -264,7 +265,7 @@ func headIn(data []byte) head {
 }
 
 // members gives the members of the set name by group: of the groups given, or of every group for none.
-func (p *port) members(name string, n msg.Name, groups []string) (map[string][]msg.Message, error) {
+func (p *port) members(name string, n wiring.Name, groups []string) (map[string][]msg.Message, error) {
 	if len(groups) > many {
 		all, err := p.members(name, n, nil)
 		mine := map[string][]msg.Message{}
@@ -316,7 +317,7 @@ func flat(groups map[string][]msg.Message) []msg.Message {
 }
 
 // add adds by to the count of each of ms. A count that falls to 0 is left out.
-func add(counts map[string]int, n msg.Name, ms []msg.Message, by int) {
+func add(counts map[string]int, n wiring.Name, ms []msg.Message, by int) {
 	for _, m := range ms {
 		k := msg.Field(m, n.Count)
 		if counts[k] += by; counts[k] <= 0 {

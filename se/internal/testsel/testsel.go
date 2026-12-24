@@ -11,17 +11,18 @@ import (
 	"io"
 	"maps"
 	"path"
-	"se/internal/sentinel/sentinelname"
 	"slices"
 	"strings"
 	"time"
 
 	"se/internal/api"
-	"se/internal/checks"
+	"se/internal/checks/looks"
+	"se/internal/checks/store"
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/module/host"
+	"se/internal/sentinel/sentinelname"
 	"se/internal/state"
 	"se/internal/testsel/words"
 )
@@ -452,7 +453,7 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	}
 	var again []string
 	if ask.All { // no hub, no findings: the end says so
-		open, _ := checks.Open(x)
+		open, _ := store.Open(x)
 		again = openIDs(open.Findings)
 	}
 	more.partly = len(ask.Cases) > 0
@@ -545,7 +546,7 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	switch {
 	case o.Failed > 0 || red != nil || len(listed.Red) > 0 || len(o.OverTime) > 0: // a script and a chain with && stop here
 		a.Exit = exitFailed
-	case checks.ExitsRed(x):
+	case looks.ExitsRed(x):
 		a.Exit = o.exit(x, ask, changed)
 	}
 	if len(missing) > 0 {
@@ -724,7 +725,7 @@ func Line(o Outcome) string {
 	return s + fmt.Sprintf(" in %.0f s", o.Took.Seconds()) + o.silent()
 }
 
-// byKept says that the tests were chosen by a list of the packages that go gave to an earlier run; "" when go was asked. A push asks go.
+// byKept says that the tests were chosen by a list of the packages that go gave to an earlier run; "" when go was asked.
 func (o Outcome) byKept() string {
 	if slices.ContainsFunc(o.listed, func(l listing) bool { return l.kept }) {
 		return "; chosen by the list of packages that go gave before"

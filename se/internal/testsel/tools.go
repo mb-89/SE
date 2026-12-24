@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	"se/internal/checks"
+	"se/internal/checks/worktree"
 	sio "se/internal/io"
 	"se/internal/testsel/words"
 )
@@ -231,7 +231,7 @@ func askedFor(a Ask, lang string) ([]string, bool) {
 
 // Starts gives why se test cannot run the tests of the language in the project of x now; nil when it can. It asks the tool.
 func Starts(x sio.IO, lang string) error {
-	tree, err := checks.Tree(x.VCS)
+	tree, err := worktree.Tree(x.VCS)
 	if err != nil {
 		return err
 	}

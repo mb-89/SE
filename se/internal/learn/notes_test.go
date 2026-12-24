@@ -135,6 +135,27 @@ func TestThePersonReadsTheOpenNotes(t *testing.T) {
 	}
 }
 
+// A comment of a review waits on its file: SE names it for that file and for no other, also when an older SE kept the note without the file.
+func TestACommentWaitsOnItsFile(t *testing.T) {
+	x, b, _ := noteWorld(t)
+	p, err := b.Port("agent")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range []map[string]any{{"text": "too long"}, {"text": "too long", "path": "docs/need.md"}} {
+		if _, err := p.Call(notes.AddName, &msg.Request{Kind: notes.AddName, Args: args, Actor: "agent", Session: "s-1"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if says := CommentsOn(x, []string{"docs/need.md"}); !strings.HasPrefix(says, "comments wait: 1 on docs/need.md (n-") {
+		t.Errorf("the file with the comment: %q", says)
+	}
+	if says := CommentsOn(x, []string{"docs/other.md"}); says != "" {
+		t.Errorf("another file: %q", says)
+	}
+	openIs(t, b, 1)
+}
+
 // LN1.6 T1: the count comes from the store. A hub that starts again with no values counts the
 // same notes.
 func TestOpenNotesComeFromTheStore(t *testing.T) {

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"se/internal/checks/store"
 	"se/internal/resolve"
 	"se/internal/sentinel"
 	"se/internal/testkit/fivesteps"
@@ -17,9 +18,7 @@ import (
 	"testing/fstest"
 	"time"
 
-	"se/internal/api"
 	"se/internal/app"
-	"se/internal/checks"
 	"se/internal/help"
 	"se/internal/hub"
 	sio "se/internal/io"
@@ -418,7 +417,7 @@ func (m *memory) run(t *testing.T, c *Case, r Run) result {
 				return result{}
 			})
 		}
-		v, err := api.Call(app.WithCalls(m.io(c, vars)), r.Call, r.Args)
+		v, err := app.WithCalls(m.io(c, vars)).Call(r.Call, r.Args)
 		return result{Value: v, Err: err}
 	case r.Agent != "":
 		t.Skip("agent run: real mode only")
@@ -471,7 +470,7 @@ func (m *memory) state() *state {
 			st.Files[p] = string(b)
 		}
 	}
-	if o, err := checks.Open(sio.IO{Hub: m.hub}); err == nil && (o.Known || len(o.Findings) > 0) {
+	if o, err := store.Open(sio.IO{Hub: m.hub}); err == nil && (o.Known || len(o.Findings) > 0) {
 		b, _ := json.Marshal(o.Findings)
 		st.Files[hubFindings] = string(b)
 	}

@@ -1,5 +1,5 @@
 // Package contract checks messages with the contracts themselves: it compiles the copy of contracts.cue that SE is
-// built with (msg.ContractsCUE) and unifies each message with the definition of its type in #types (MSG1.4). It
+// built with (msg.ContractsCUE), joined with the contract.cue of each module (Own), and unifies each message with the definition of its type in #types (MSG1.4). It
 // also gives the hub its standard names and their defaults, read from the compiled CUE: SE keeps no JSON copy.
 //
 // A checker is a value its owner builds once and holds: the compile takes tens of milliseconds, a check well under
@@ -12,6 +12,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"slices"
 	"strconv"
 	"strings"
@@ -21,9 +22,13 @@ import (
 
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/cuecontext"
+	"cuelang.org/go/cue/errors"
+	"cuelang.org/go/cue/parser"
 
+	"se"
 	"se/internal/errid"
 	"se/internal/msg"
+	"se/internal/msg/wiring"
 )
 
 // renewAfter is how many checks one CUE context serves, and renewBytes how many bytes of messages. A context keeps every
@@ -61,24 +66,33 @@ func (c *Checker) Runs() int64 { return c.runs.Load() }
 func (c *Checker) Hash() string { return c.hash }
 
 // New compiles the contracts SE is built with.
-func New() (*Checker, error) {
-	return Compile(msg.ContractsCUE)
-}
+func New() (*Checker, error) { return CompileWith(msg.ContractsCUE, Own()) }
 
 // Compile compiles contracts given as CUE source. Tests use it for planted contracts; SE uses New.
-func Compile(src string) (*Checker, error) {
+func Compile(src string) (*Checker, error) { return CompileWith(src, nil) }
+
+// CompileWith compiles a catalog joined with files, such as those of Own and of the modules beside SE's own.
+func CompileWith(catalog string, files []File) (*Checker, error) {
+	src := Source(catalog, files)
 	ctx := cuecontext.New()
 	root := ctx.CompileString(src, cue.Filename("contracts.cue"))
 	if err := root.Err(); err != nil {
 		return nil, msg.Refuse(errid.MsgContractCompile,
-			"the contracts SE is built with do not compile: "+err.Error(),
+			"the contracts SE is built with do not compile: "+err.Error()+at(err, catalog, files),
 			"contracts.cue compiles with the CUE of this se",
-			"fix se/internal/msg/contracts.cue or the examples.cue the cause names, and run go generate ./internal/msg").See(msg.Contracts)
+			"fix the file that the cause names, and run go generate ./internal/msg").See(msg.Contracts)
 	}
 	sum := sha256.Sum256([]byte(src))
 	c := &Checker{src: src, next: make(chan *Checker, 1), ctx: ctx, root: root, types: root.LookupPath(cue.ParsePath("#types")),
 		hash: hex.EncodeToString(sum[:])}
-	_ = c.read("keeps", &c.keeps) // a planted catalog may have none
+	if root.LookupPath(cue.ParsePath("keeps")).Exists() { // a planted catalog may have none
+		if err := c.read("keeps", &c.keeps); err != nil {
+			return nil, msg.Refuse(errid.MsgContractCompile,
+				"keeps, the stamp fields that a type keeps, does not read: "+err.Error()+at(err, catalog, files),
+				"each entry of keeps has lists of fields, as always: [\"source\"]",
+				"fix the file that the cause names, and run go generate ./internal/msg").See(msg.Contracts)
+		}
+	}
 	return c, nil
 }
 
@@ -325,9 +339,9 @@ func frame(cause string) error {
 
 // Names gives the standard names of the contracts: each value with its type, each request with the types it asks
 // and answers.
-func (c *Checker) Names() (msg.Names, error) {
-	out := msg.Names{}
-	for _, k := range [][2]string{{"values", msg.KindValue}, {"requests", msg.KindRequest}} { // in this order, so that a refusal is the same each time
+func (c *Checker) Names() (wiring.Names, error) {
+	out := wiring.Names{}
+	for _, k := range [][2]string{{"values", wiring.KindValue}, {"requests", wiring.KindRequest}} { // in this order, so that a refusal is the same each time
 		part, kind := k[0], k[1]
 		var entries map[string]struct {
 			Type, Asks, Answers, Group, Count string
@@ -337,14 +351,14 @@ func (c *Checker) Names() (msg.Names, error) {
 		if err := c.read(part, &entries); err != nil {
 			return nil, msg.Refuse(errid.MsgContractNames, "the "+part+" of the contracts do not read: "+err.Error(),
 				"every "+part+" entry of contracts.cue is concrete",
-				"fix it in se/internal/msg/contracts.cue, or in the examples.cue the cause names").See(msg.Contracts)
+				"fix it in the contract.cue of the module that answers or writes the name, or in its examples.cue").See(msg.Contracts)
 		}
 		for n, e := range entries {
 			if _, twice := out[n]; twice {
 				return nil, msg.Refuse(errid.MsgContractNames, n+" is a value and a request",
 					"a name is either a value or a request", "rename one of the two in contracts.cue").See(msg.Contracts)
 			}
-			out[n] = msg.Name{Kind: kind, Type: e.Type + e.Asks, Answers: e.Answers, Group: e.Group, Count: e.Count, Event: e.Event,
+			out[n] = wiring.Name{Kind: kind, Type: e.Type + e.Asks, Answers: e.Answers, Group: e.Group, Count: e.Count, Event: e.Event,
 				Each: e.Each, Wait: time.Duration(e.Wait) * time.Second, Stuck: time.Duration(e.Stuck) * time.Second}
 		}
 	}
@@ -399,13 +413,58 @@ func Source(catalog string, files []File) string {
 	return catalog
 }
 
-// CompileWith compiles a catalog joined with files.
-func CompileWith(catalog string, files []File) (*Checker, error) {
-	return Compile(Source(catalog, files))
+// Own gives the contract.cue of each module of SE, sorted: the names that it answers and writes, joined to the catalog. The patterns name
+// no module (DEC-U88).
+func Own() []File { return Below(se.Modules(), "contract.cue") }
+
+// Below gives the files of the name in the folders of the modules below root, the module root se/, sorted. One that does not read has no text.
+func Below(root fs.FS, name string) []File {
+	var out []File
+	for _, p := range []string{"internal/*/", "internal/io/*/"} {
+		m, _ := fs.Glob(root, p+name) // the patterns are valid, so Glob cannot fail
+		for _, f := range m {
+			b, _ := fs.ReadFile(root, f)
+			out = append(out, File{Name: f, Src: string(b)})
+		}
+	}
+	slices.SortFunc(out, func(a, b File) int { return strings.Compare(a.Name, b.Name) })
+	return out
+}
+
+// at names the file and the line of the error of a source joined of the catalog and files; "" where the error has no place. A file that does
+// not read alone is the one: in the joined source its fault shows up in a later file.
+func at(err error, catalog string, files []File) string {
+	all := append([]File{{strings.TrimPrefix(msg.Contracts, "se/"), catalog}}, files...)
+	say := func(f File, line int) string {
+		if strings.HasPrefix(f.Name, "internal/") {
+			f.Name = "se/" + f.Name
+		}
+		return fmt.Sprintf(" (%s:%d)", f.Name, line)
+	}
+	for _, f := range all {
+		if _, err := parser.ParseFile(f.Name, f.Src); err != nil {
+			if ps := errors.Positions(err); len(ps) > 0 {
+				return say(f, ps[0].Line())
+			}
+		}
+	}
+	ps := errors.Positions(err)
+	if len(ps) == 0 {
+		return ""
+	}
+	line := ps[0].Line()
+	for _, f := range all {
+		n := strings.Count(f.Src, "\n") + 1
+		if line <= n {
+			return say(f, line)
+		}
+		line -= n
+	}
+	return ""
 }
 
 // Join gives the source of a file to join to the catalog: its package clause becomes a comment that names the file, so
 // that the joined source has one package clause.
 func Join(name, src string) string {
-	return strings.Replace(src, "\npackage msg\n", "\n// "+name+"\n", 1)
+	return strings.Replace("\n"+src, "\npackage msg\n", "\n// "+name+"\n", 1)[1:]
 }

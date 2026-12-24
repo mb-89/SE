@@ -179,7 +179,7 @@ rules:
   - id: hub-028
     name: hub.name.unknown
     description: The contracts of SE define no value or request of this name.
-    remedy: use a name that contracts.cue defines
+    remedy: use a name that a contract.cue defines
     level: error
     fixed: what the command needs is not there
   - id: hub-029
@@ -424,7 +424,7 @@ rules:
   - id: hub-069
     name: msg.contract.names
     description: The list of the names that SE's parts use to talk to each other does not load. This copy of SE is broken.
-    remedy: update SE; if you build SE yourself, correct contracts.cue
+    remedy: update SE; if you build SE yourself, correct the contract that the cause names
     level: error
     fixed: the request lacks what SE needs to do it
   - id: hub-070

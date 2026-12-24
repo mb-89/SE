@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/checks"
+	"se/internal/checks/store"
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/programs"
@@ -140,8 +140,8 @@ func TestBrokenPackageFails(t *testing.T) {
 	build := programs.Line("go", goBuildArgs([]string{"m/c"}))
 	broken := sio.Result{Stdout: `{"ImportPath": "m/c", "Error": {"Err": "# m/c\nc/c.go:3:9: undefined: gone\n"}}`}
 	_ = tree.Seed("c/c.go", []byte("package c\n\nvar C = gone\n"))
-	open := func() (out []checks.Finding) {
-		o, err := checks.Open(x)
+	open := func() (out []store.Finding) {
+		o, err := store.Open(x)
 		if err != nil {
 			t.Fatal(err)
 		}

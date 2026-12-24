@@ -8,7 +8,7 @@ import (
 	"slices"
 	"strings"
 
-	"se/internal/msg"
+	"se/internal/msg/wiring"
 )
 
 // The checks of the contracts that CUE and the resolver do not make (MSG2). CUE holds each example to its contract, and
@@ -88,7 +88,7 @@ func commandsIn(text string) (out [][2]string) {
 func listen(s Source) told {
 	t := told{needs: map[string]map[line]bool{}, mentions: map[string]map[line]bool{}, stories: map[string]bool{}}
 	commands, actions := map[string]string{}, map[string]string{}
-	for _, kind := range []string{msg.KindValue, msg.KindRequest} { // where a value and a request list one action, the request has it
+	for _, kind := range []string{wiring.KindValue, wiring.KindRequest} { // where a value and a request list one action, the request has it
 		for _, n := range s.names() {
 			c := s.Contracts[n]
 			if c.Kind != kind {
@@ -185,7 +185,7 @@ func listen(s Source) told {
 }
 
 // boundTo gives the names that the ports of the instance of the direction dir are bound to, a family with its members.
-func boundTo(s Source, inst string, dir msg.Dir) map[string]bool {
+func boundTo(s Source, inst string, dir wiring.Dir) map[string]bool {
 	out := map[string]bool{}
 	for _, p := range s.Wiring.Ports() {
 		if x, _ := s.Wiring.Port(p); p.Instance != inst || x.Dir != dir {
@@ -193,7 +193,7 @@ func boundTo(s Source, inst string, dir msg.Dir) map[string]bool {
 		}
 		for _, n := range s.Wiring.NamesOf(p) {
 			out[n] = true
-			if msg.IsFamily(n) {
+			if wiring.IsFamily(n) {
 				for _, m := range s.Wiring.Members(n) {
 					out[m] = true
 				}
@@ -218,7 +218,7 @@ func Check(s Source) []Fault {
 	used := map[string]bool{}
 	for _, n := range s.names() {
 		c := s.Contracts[n]
-		if c.Kind == msg.KindValue {
+		if c.Kind == wiring.KindValue {
 			used[c.Type] = true
 			if len(c.Default) == 0 || string(c.Default) == "null" {
 				add("the value %s has no built-in value (default)", n)
@@ -311,7 +311,7 @@ func examples(s Source, n string, t told) (out []Fault) {
 		return out // the resolver refuses a needed name with no lead
 	}
 	inst := lead.Instance
-	in, call, answer, writes := boundTo(s, inst, msg.DirIn), boundTo(s, inst, msg.DirCall), boundTo(s, inst, msg.DirAnswer), boundTo(s, inst, msg.DirOut)
+	in, call, answer, writes := boundTo(s, inst, wiring.DirIn), boundTo(s, inst, wiring.DirCall), boundTo(s, inst, wiring.DirAnswer), boundTo(s, inst, wiring.DirOut)
 	touches := map[string]bool{}
 	for e := range s.Instances[inst].IO {
 		x, _ := thing(e)

@@ -5,16 +5,20 @@
 package lsp
 
 import (
+	"cmp"
 	"encoding/json"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
 	"time"
 
-	sio "se/internal/io"
-	"se/internal/io/localdoor"
+	"se/internal/errid"
+	"se/internal/io/localdoor/talk"
+	sio "se/internal/io/port"
 	"se/internal/items"
 	"se/internal/msg"
+	"se/internal/msg/wiring"
 	"se/internal/resolve"
 	"se/internal/sedoc"
 	"se/std"
@@ -42,7 +46,7 @@ type Options struct {
 	// one at the next ask.
 	At func(dir string) (p Place, ok, again bool)
 	// Catalog gives the standard names and the modules of SE, for the offers in se.yaml; nil: no offer.
-	Catalog func() (msg.Names, []*resolve.Manifest, error)
+	Catalog func() (wiring.Names, []*resolve.Manifest, error)
 	Version string
 	Clock   sio.Clock
 	// Pause is the time between two reads of the findings: a check of the whole tree writes them many times.
@@ -56,13 +60,12 @@ type Server struct {
 	sessions map[string]*session
 	spaces   map[string]*space // by the top folder
 	closed   bool
-	end      chan struct{}
 	offers   offers
 }
 
 // New gives a server with no session.
 func New(o Options) *Server {
-	return &Server{o: o, sessions: map[string]*session{}, spaces: map[string]*space{}, end: make(chan struct{}), offers: offers{catalog: o.Catalog}}
+	return &Server{o: o, sessions: map[string]*session{}, spaces: map[string]*space{}, offers: offers{catalog: o.Catalog}}
 }
 
 // message is one JSON-RPC message.
@@ -73,6 +76,30 @@ type message struct {
 	Params  json.RawMessage `json:"params,omitempty"`
 	Result  json.RawMessage `json:"result,omitempty"`
 	Error   *fault          `json:"error,omitempty"`
+}
+
+// params are what the server reads of the parameters of a message, whatever its method.
+type params struct {
+	Folders []struct {
+		URI string `json:"uri"`
+	} `json:"workspaceFolders"`
+	Root string `json:"rootUri"`
+	Path string `json:"rootPath"`
+	Doc  struct {
+		URI     string `json:"uri"`
+		Version *int   `json:"version"`
+		Text    string `json:"text"`
+	} `json:"textDocument"`
+	Position position `json:"position"`
+	Changes  []struct {
+		Text  string          `json:"text"`
+		Range json.RawMessage `json:"range"`
+	} `json:"contentChanges"`
+}
+
+func (m message) read() (p params, err error) {
+	err = json.Unmarshal(m.Params, &p)
+	return p, err
 }
 
 type fault struct {
@@ -143,35 +170,25 @@ func (s *Server) session(id string, begins bool) *session {
 // drop ends the session, and the watch of each workspace that no other one shows.
 func (s *Server) drop(ses *session) {
 	s.mu.Lock()
+	defer s.mu.Unlock()
 	if s.sessions[ses.id] != ses {
-		s.mu.Unlock()
 		return
 	}
 	delete(s.sessions, ses.id)
 	close(ses.gone)
-	var ends []*space
 	for top, sp := range s.spaces {
 		if delete(sp.shows, ses); len(sp.shows) == 0 {
 			delete(s.spaces, top)
-			ends = append(ends, sp)
+			close(sp.end)
 		}
-	}
-	s.mu.Unlock()
-	for _, sp := range ends {
-		sp.stop()
 	}
 }
 
 // Close ends every session: a forwarder that waits hears at once that the daemon ends.
 func (s *Server) Close() {
 	s.mu.Lock()
-	if s.closed {
-		s.mu.Unlock()
-		return
-	}
 	s.closed = true
-	close(s.end)
-	all := s.sessions
+	all := slices.Collect(maps.Values(s.sessions))
 	s.mu.Unlock()
 	for _, ses := range all {
 		s.drop(ses)
@@ -208,37 +225,26 @@ type space struct {
 	docs  *sedoc.Service
 	shows map[*session]bool // guarded by the server
 	wake  chan struct{}
-	end   chan struct{}
-	once  sync.Once
+	end   chan struct{} // closed once no session shows it
 
-	mu      sync.Mutex
-	by      map[string][]msg.Finding
-	unwatch func()
-	port    sio.HubPort
+	mu sync.Mutex
+	by map[string][]msg.Finding
 }
 
 // findings is the family of the findings of every element.
 const findings = "findings/*"
 
-// start reads the findings and follows them until stop.
+// start reads the findings and follows them until the last session of it ends.
 func (sp *space) start() {
 	port, err := sp.place.Hub.Port(ModuleName)
 	if err != nil {
 		return
 	}
-	unwatch, err := port.Watch(findings, func(sio.Value) {
-		select {
-		case sp.wake <- struct{}{}:
-		default: // a read is due already
-		}
-	})
+	unwatch, err := port.Watch(findings, func(sio.Value) { poke(sp.wake) })
 	if err != nil {
 		return
 	}
-	sp.mu.Lock()
-	sp.port, sp.unwatch = port, unwatch
-	sp.mu.Unlock()
-	sp.read()
+	sp.read(port)
 	go func() {
 		for {
 			select {
@@ -246,7 +252,7 @@ func (sp *space) start() {
 				unwatch()
 				return
 			case <-sp.wake:
-				sp.read()
+				sp.read(port)
 			}
 			if sp.s.o.Pause > 0 {
 				select {
@@ -258,12 +264,18 @@ func (sp *space) start() {
 	}()
 }
 
-func (sp *space) stop() { sp.once.Do(func() { close(sp.end) }) }
+// poke says on ch that something is due; it is said once until somebody hears it.
+func poke(ch chan struct{}) {
+	select {
+	case ch <- struct{}{}:
+	default:
+	}
+}
 
 // read reads the findings anew, and publishes the paths whose findings changed. A watch of the set brings counts, no
 // finding, so a change costs one read of the set.
-func (sp *space) read() {
-	v, err := sp.port.Read(findings)
+func (sp *space) read(port sio.HubPort) {
+	v, err := port.Read(findings)
 	if err != nil {
 		return // the next change reads again
 	}
@@ -274,29 +286,17 @@ func (sp *space) read() {
 		}
 	}
 	for _, fs := range now {
-		slices.SortFunc(fs, func(a, b msg.Finding) int { return cmpFinding(a, b) })
+		slices.SortFunc(fs, cmpFinding)
 	}
 	sp.mu.Lock()
-	was := sp.by
+	all := maps.Clone(sp.by)
+	maps.Copy(all, now)
+	changed := slices.Sorted(maps.Keys(all))
+	changed = slices.DeleteFunc(changed, func(p string) bool { return slices.Equal(sp.by[p], now[p]) })
 	sp.by = now
 	sp.mu.Unlock()
-	var changed []string
-	for p, fs := range now {
-		if !slices.EqualFunc(was[p], fs, func(a, b msg.Finding) bool { return a == b }) {
-			changed = append(changed, p)
-		}
-	}
-	for p := range was {
-		if now[p] == nil {
-			changed = append(changed, p)
-		}
-	}
-	slices.Sort(changed)
 	sp.s.mu.Lock()
-	var to []*session
-	for ses := range sp.shows {
-		to = append(to, ses)
-	}
+	to := slices.Collect(maps.Keys(sp.shows))
 	sp.s.mu.Unlock()
 	for _, ses := range to {
 		ses.publishAll(sp, changed)
@@ -314,12 +314,7 @@ func (sp *space) of(p string) []msg.Finding {
 func (sp *space) paths() []string {
 	sp.mu.Lock()
 	defer sp.mu.Unlock()
-	var out []string
-	for p := range sp.by {
-		out = append(out, p)
-	}
-	slices.Sort(out)
-	return out
+	return slices.Sorted(maps.Keys(sp.by))
 }
 
 // isFile says whether the path of a finding is one of a file. SE's own findings stand on names such as "the whole tree"
@@ -329,10 +324,7 @@ func isFile(p string) bool {
 }
 
 func cmpFinding(a, b msg.Finding) int {
-	if a.Line != b.Line {
-		return a.Line - b.Line
-	}
-	return strings.Compare(a.ID, b.ID)
+	return cmp.Or(a.Line-b.Line, strings.Compare(a.ID, b.ID))
 }
 
 // session is one editor.
@@ -428,10 +420,7 @@ func (c *session) send(m message) {
 		return
 	}
 	c.queue = append(c.queue, b)
-	select {
-	case c.wake <- struct{}{}:
-	default:
-	}
+	poke(c.wake)
 }
 
 // take takes the messages of one post in, in their order.
@@ -458,40 +447,26 @@ func (c *session) take(ms []message) {
 
 // request answers a request of the editor. The caller holds c.mu.
 func (c *session) request(m message) {
+	p, err := m.read()
 	switch m.Method {
 	case "initialize":
-		var p struct {
-			Folders []struct {
-				URI string `json:"uri"`
-			} `json:"workspaceFolders"`
-			Root string `json:"rootUri"`
-			Path string `json:"rootPath"`
-		}
-		_ = json.Unmarshal(m.Params, &p)
 		c.folders = nil
 		for _, f := range p.Folders {
-			c.folders = append(c.folders, &folder{dir: localdoor.PathOf(f.URI)})
+			c.folders = append(c.folders, &folder{dir: talk.PathOf(f.URI)})
 		}
 		if len(p.Folders) == 0 {
-			if dir := localdoor.PathOf(p.Root); dir != "" {
+			if dir := talk.PathOf(p.Root); dir != "" {
 				c.folders = append(c.folders, &folder{dir: dir})
 			} else if p.Path != "" {
 				c.folders = append(c.folders, &folder{dir: slashed(p.Path)})
 			}
 		}
-		info, _ := json.Marshal(map[string]any{"capabilities": json.RawMessage(localdoor.LSPCapabilities),
+		info, _ := json.Marshal(map[string]any{"capabilities": json.RawMessage(talk.LSPCapabilities),
 			"serverInfo": map[string]string{"name": "se", "version": c.s.o.Version}})
 		c.send(message{ID: m.ID, Result: info})
 	case "shutdown":
 		c.send(message{ID: m.ID, Result: json.RawMessage("null")})
 	case "textDocument/completion":
-		var p struct {
-			Doc struct {
-				URI string `json:"uri"`
-			} `json:"textDocument"`
-			Position position `json:"position"`
-		}
-		err := json.Unmarshal(m.Params, &p)
 		list := []item{}
 		if d := c.docs[p.Doc.URI]; err == nil && d != nil {
 			if d.space != nil && strings.HasSuffix(d.path, ".md") {
@@ -513,18 +488,7 @@ func (c *session) request(m message) {
 
 // notice takes a notification of the editor in; an unknown one is nothing to the server. The caller holds c.mu.
 func (c *session) notice(m message) {
-	var p struct {
-		Doc struct {
-			URI     string `json:"uri"`
-			Version *int   `json:"version"`
-			Text    string `json:"text"`
-		} `json:"textDocument"`
-		Changes []struct {
-			Text  string          `json:"text"`
-			Range json.RawMessage `json:"range"`
-		} `json:"contentChanges"`
-	}
-	_ = json.Unmarshal(m.Params, &p)
+	p, _ := m.read()
 	switch m.Method {
 	case "initialized":
 		c.begun = true
@@ -575,33 +539,29 @@ func (c *session) open() {
 		if sp == nil {
 			return
 		}
+		paths := sp.paths()
 		c.mu.Lock()
 		f.space = sp
 		for _, d := range c.docs {
-			c.place(d)
-		}
-		c.mu.Unlock()
-		c.publishAll(sp, sp.paths())
-		c.mu.Lock()
-		for _, d := range c.docs {
-			if d.space == sp {
-				c.publish(sp, d.path)
+			if c.place(d); d.space == sp {
+				paths = append(paths, d.path)
 			}
 		}
 		c.mu.Unlock()
+		c.publishAll(sp, paths)
 	}
 }
 
 // place finds the workspace of the document: the one with the longest top folder that holds it. The caller holds c.mu.
 func (c *session) place(d *document) {
-	file := localdoor.PathOf(d.uri)
+	file := talk.PathOf(d.uri)
 	for _, f := range c.folders {
 		if f.space == nil || d.space != nil && len(d.space.place.Top) >= len(f.space.place.Top) {
 			continue
 		}
 		if p, ok := below(f.space.place.Top, file); ok {
 			d.space, d.path = f.space, p
-			key, uri := f.space.place.Top+"\x00"+p, localdoor.URIOf(f.space.place.Top, p)
+			key, uri := f.space.place.Top+"\x00"+p, talk.URIOf(f.space.place.Top, p)
 			if c.uris[key] == "" && uri != d.uri && c.told[uri] != "" { // the editor writes this URI in another way
 				c.tell(uri, nil, nil)
 			}
@@ -630,19 +590,24 @@ func (c *session) publish(sp *space, p string) {
 	}
 	uri := c.uris[sp.place.Top+"\x00"+p]
 	if uri == "" {
-		uri = localdoor.URIOf(sp.place.Top, p)
+		uri = talk.URIOf(sp.place.Top, p)
 	}
 	fs := sp.of(p)
 	d := c.docs[uri]
 	if d != nil && strings.HasSuffix(p, ".md") && !items.Planted(p) {
 		sp.docs.Own() // a changed template of the project counts from this text on
-		own := items.CheckText(p, []byte(d.text), sp.docs)
-		// An item can name one that nothing reads yet, and se check does not mark it: the
-		// daemon alone says that a template is unknown.
-		unknown := func(rule string) bool { return rule == items.RuleTemplateUnknown }
-		own = slices.DeleteFunc(own, func(f msg.Finding) bool { return unknown(f.Rule) })
-		rules := slices.DeleteFunc(items.TextRules(), unknown)
-		fs = append(slices.DeleteFunc(slices.Clone(fs), func(f msg.Finding) bool { return slices.Contains(rules, f.Rule) }), own...)
+		// An item can name a template that nothing reads yet, and se check does not mark it: the daemon alone says that a
+		// template is unknown.
+		ofText := func(f msg.Finding) bool {
+			return slices.Contains([]string{string(errid.ItemsUnreadable), string(errid.ItemsFieldValue), string(errid.ItemsFieldUnknown),
+				string(errid.ItemsFieldMissing), string(errid.ItemsFacet)}, f.Rule)
+		}
+		fs = slices.DeleteFunc(slices.Clone(fs), ofText)
+		for _, f := range items.CheckText(p, []byte(d.text), sp.docs) {
+			if f.Rule != string(errid.ItemsTemplateUnknown) {
+				fs = append(fs, f)
+			}
+		}
 		slices.SortStableFunc(fs, cmpFinding)
 	}
 	c.tell(uri, d, fs)

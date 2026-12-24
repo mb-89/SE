@@ -14,7 +14,7 @@ func CommentsOn(x sio.IO, files []string) string {
 	if err != nil || len(files) == 0 {
 		return ""
 	}
-	open, _ := notes.Listed{Local: notes.Local{Port: p}}.List()
+	open, _ := notes.List(p)
 	return api.CommentsWait(open, files...)
 }
 

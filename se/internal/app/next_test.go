@@ -7,6 +7,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/msg"
+	"se/internal/process"
 	"se/internal/work"
 )
 
@@ -81,7 +82,7 @@ func TestStatusSaysForeign(t *testing.T) {
 	x, _ := world(t, false)
 	x.Dir = "/work/their-repo"
 	defer answering(t, x)()
-	t.Cleanup(work.Start(x.Dir, x.Files, busOf(t, x)))
+	t.Cleanup(work.Start(x.Dir, x.Files, process.Source{}, busOf(t, x)))
 	if code, out, errs := run(x, "", "next"); code == 1 {
 		t.Fatalf("se next: %d %q %q", code, out, errs)
 	}

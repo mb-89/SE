@@ -6,6 +6,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"se/internal/checks/store"
 	sentinelpart "se/internal/sentinel/part"
 	"slices"
 	"strings"
@@ -13,9 +14,9 @@ import (
 	"time"
 
 	"se/internal/app"
-	"se/internal/checks"
 	"se/internal/cli"
 	"se/internal/hub"
+	"se/internal/install"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
@@ -29,12 +30,15 @@ import (
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/sedoc"
+	"se/internal/sedoc/part"
 	"se/internal/sentinel"
 	"se/internal/settings"
 	"se/internal/state"
 	"se/internal/testkit/hubkit"
+	"se/internal/testsel/byhand"
 	testselpart "se/internal/testsel/part"
 	"se/internal/vc"
+	"se/internal/vc/idform"
 	"se/std"
 )
 
@@ -99,7 +103,7 @@ func TestEachModuleStatesItsBlockList(t *testing.T) {
 // blocked is a project on the branch work with one commit that main lacks, a remote, and the parts that the ways need.
 func blocked(t *testing.T) (sio.IO, *files.Fake, *vcs.Fake) {
 	t.Helper()
-	tree := files.NewFake(files.Rules{Owners: sedoc.Owners(files.Owners(resolve.BuiltinTable().Owners)), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Home: "/home/p"})
+	tree := files.NewFake(files.Rules{Owners: part.Owners(files.Owners(resolve.BuiltinTable().Owners)), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Home: "/home/p"})
 	_ = tree.Seed("se.yaml", []byte("project: {}\n"))
 	g := vcs.NewFake(tree)
 	g.Init("main")
@@ -152,9 +156,9 @@ func done(t *testing.T, a cli.Answer) {
 const matrix = "docs/transport.md"
 
 // document makes a document of SE.
-func document(t *testing.T, x sio.IO) *sedoc.Service {
+func document(t *testing.T, x sio.IO) *part.Service {
 	t.Helper()
-	s := &sedoc.Service{Files: x.Files, Clock: x.Clock, Std: std.FS}
+	s := &part.Service{Service: sedoc.Service{Files: x.Files, Std: std.FS}, Clock: x.Clock}
 	inst := map[string]any{"title": "Which pump?"}
 	if _, err := s.Create(&msg.Request{Kind: sedoc.CreateName, Actor: "agent",
 		Args: map[string]any{"template": "pugh", "path": matrix, "state": sedoc.Draft, "instance": inst}}); err != nil {
@@ -174,7 +178,7 @@ func holds(t *testing.T, x sio.IO, p, text string) {
 // No refusal leaves an agent with no way: each rule of the block list refuses the act by hand, and the command that it
 // names does what the act did. A rule with no row here fails the test.
 func TestEachBlockedActHasItsWay(t *testing.T) {
-	schema := state.NewSchema(checks.Settings(), map[string]any{"process.size": "small", "release.branch": "release", "release.build": "", "release.artifacts": "", "release.pages": "", "release.places": ""})
+	schema := state.NewSchema(store.Settings(), map[string]any{"process.size": "small", "release.branch": "release", "release.build": "", "release.artifacts": "", "release.pages": "", "release.places": ""})
 	report := ".se/retros/retro-1/retro.yaml"
 	rows := map[string]struct {
 		line string // the act of the agent in the shell
@@ -183,7 +187,7 @@ func TestEachBlockedActHasItsWay(t *testing.T) {
 		way  func(t *testing.T, x sio.IO, g *vcs.Fake)
 	}{
 		"git.push-dev": {line: "git push origin work:main", way: func(t *testing.T, x sio.IO, g *vcs.Fake) {
-			done(t, (land.Land{Tests: testselpart.Tests{}}).PushWork(x, schema, ""))
+			done(t, (land.Land{Tests: testselpart.Tests{}}).PushWork(x, schema, "", install.Verify))
 			if b, err := g.Show("origin/main", "notes/a.md"); err != nil || string(b) != "A note.\n" {
 				t.Errorf("the remote's main has %q, %v", b, err)
 			}
@@ -213,10 +217,10 @@ func TestEachBlockedActHasItsWay(t *testing.T) {
 			if err != nil || len(ids) != 1 {
 				t.Fatalf("%v, %v", ids, err)
 			}
-			holds(t, x, vc.Ledger, ids[0])
+			holds(t, x, idform.Ledger, ids[0])
 		}},
 		"docs.by-hand": {edit: matrix, way: func(t *testing.T, x sio.IO, _ *vcs.Fake) {
-			if _, err := (&sedoc.Service{Files: x.Files, Clock: x.Clock, Std: std.FS}).Patch(&msg.Request{Kind: sedoc.PatchName, Actor: "agent",
+			if _, err := (&part.Service{Service: sedoc.Service{Files: x.Files, Std: std.FS}, Clock: x.Clock}).Patch(&msg.Request{Kind: sedoc.PatchName, Actor: "agent",
 				Args: map[string]any{"path": matrix, "patch": []any{map[string]any{"op": "replace", "path": "/title", "value": "Which pump of the two?"}}}}); err != nil {
 				t.Fatal(err)
 			}
@@ -292,7 +296,7 @@ func releases(t *testing.T, x sio.IO, g *vcs.Fake, schema state.Schema) {
 		t.Fatal(err)
 	}
 	var out strings.Builder
-	a := (land.Land{Tests: testselpart.Tests{}}).Release(x, schema, cli.Term{In: strings.NewReader("y\n"), Out: &out})
+	a := (land.Land{Tests: testselpart.Tests{}}).Release(x, schema, cli.Term{In: strings.NewReader("y\n"), Out: &out}, install.Verify)
 	done(t, a)
 	if _, err := g.Head("origin/release"); err != nil || !strings.Contains(a.Result, "pushed release") {
 		t.Fatalf("%+v, %v\n%s", a, err, out.String())
@@ -392,7 +396,7 @@ func TestACommandThatNobodyAnswersBlocksNothing(t *testing.T) {
 		up      bool
 		free    bool
 	}{{"doc/patch", true, false}, {"doc/patch", false, true}, {"push/package", false, false}, {"", false, false}} { // se push, and a command with no request, need no other part
-		why := sentinelpart.HandWay(x, step(c.request), at, func(string) bool { return c.up })
+		why := sentinelpart.HandWay(x, step(c.request), at, byhand.Why, func(string) bool { return c.up })
 		if (why != "") != c.free {
 			t.Errorf("%s, answered %v: %q; want free %v", c.request, c.up, why, c.free)
 		}

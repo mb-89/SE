@@ -3,12 +3,13 @@ package checks
 import (
 	"encoding/json"
 	"reflect"
-	"se/internal/errid/register"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"se/internal/checks/store"
+	"se/internal/errid/register"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
@@ -45,7 +46,7 @@ func rulesOf(t *testing.T, x sio.IO, p string) string {
 	}
 	var out []string
 	for _, f := range res.Found {
-		if f.Rule != toolRule {
+		if f.Rule != store.ToolRule {
 			out = append(out, f.Rule+":"+f.Cause)
 		}
 	}
@@ -261,8 +262,8 @@ func TestRulesTakeWindowsLineEnds(t *testing.T) {
 	if now, here := itemOf([]byte(win)); !ok || !here || !reflect.DeepEqual(now, was) {
 		t.Errorf("the item is %+v %v; want %+v", now, here, was)
 	}
-	found := []Finding{{Cause: "old"}}
-	if a, b := byFile(nil, "", []byte(page), found), byFile(nil, "", []byte(win), found); !slices.Equal(a, b) {
+	found := store.Finding{Cause: "old"}
+	if a, b := byFile([]byte(page), found), byFile([]byte(win), found); a != b {
 		t.Errorf("another checkout makes the finding a new one: %q and %q", a, b)
 	}
 }

@@ -17,7 +17,7 @@ import (
 	"se/internal/hub"
 	"se/internal/io/clock"
 	"se/internal/io/files"
-	"se/internal/io/localdoor"
+	"se/internal/io/localdoor/talk"
 	"se/internal/io/programs"
 	"se/internal/resolve"
 	"se/internal/testkit/real"
@@ -325,7 +325,7 @@ func post(t *testing.T, run, in string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	door, err := localdoor.Decode(b)
+	door, err := talk.Decode(b)
 	if err != nil {
 		t.Fatal(err)
 	}

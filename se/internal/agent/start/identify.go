@@ -7,7 +7,8 @@ import (
 	"slices"
 	"strings"
 
-	sio "se/internal/io"
+	"se/internal/io/localdoor/talk"
+	sio "se/internal/io/port"
 )
 
 // Reader reads a file through the files port (sio.Files).
@@ -44,7 +45,7 @@ func BarShows(dialect string, env map[string]string, fs Reader) bool {
 	if dialect != "claude" || headless(env["CLAUDE_CODE_ENTRYPOINT"]) {
 		return false
 	}
-	dir := config(env) + "/skills/" + plugin + "/"
+	dir := strings.TrimSuffix(talk.HooksPath(env, sio.Home(env)), "hooks/hooks.json")
 	var manifest struct {
 		Name string `json:"name"`
 	}
@@ -61,14 +62,6 @@ func BarShows(dialect string, env map[string]string, fs Reader) bool {
 	}
 	_, err := fs.Read(dir + "hooks/" + strings.TrimPrefix(module, "./"))
 	return err == nil
-}
-
-// config gives Claude Code's config folder: CLAUDE_CONFIG_DIR, else .claude in the home folder.
-func config(env map[string]string) string {
-	if d := env["CLAUDE_CONFIG_DIR"]; d != "" {
-		return strings.TrimRight(d, "/\\")
-	}
-	return sio.Home(env) + "/.claude"
 }
 
 // Identify gives SE's identity (I2, I3): SE's version, help, and the README of the installed folder when it is

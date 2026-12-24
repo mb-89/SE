@@ -10,6 +10,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/process"
 	"se/internal/state"
+	"se/internal/vc/trail"
 	wstate "se/internal/work/state"
 )
 
@@ -85,8 +86,18 @@ func undone(x sio.IO) ([]string, error) {
 	if process.SizeOf(x.Files, x.VCS) != process.Small {
 		return nil, nil
 	}
-	st, err := state.ReadStatus(x)
+	st, err := asDerived(x)
 	return st.OutOfDate, err
+}
+
+// asDerived gives what the Work queue derives of each step. A release stops here too where Git cannot say what the remote's default branch
+// has more: a release that leaves work out must know it.
+func asDerived(x sio.IO) (wstate.States, error) {
+	_, st, err := state.States(x, x.VCS)
+	if err == nil && !wstate.HasFlow(x.Files) { // a card's branch joins the newest state when it is handed in
+		_, err = trail.Behind(x.VCS)
+	}
+	return st, err
 }
 
 // notes gives the release notes: the lines of wants, then those of the commits since the last tag, which come newest first: one

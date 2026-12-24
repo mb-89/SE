@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"se/internal/errid"
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 	"se/internal/msg"
 )
 
@@ -24,7 +24,7 @@ const Findings = "findings/*"
 const checksName = "findings/sentinel"
 
 // treePath is the path of the notes that a check of the whole tree leaves in checksName, one per rule that it left out
-// (checks.TreePath).
+// (store.TreePath).
 const treePath = "the whole tree"
 
 // Part says why the counts of the findings are not those of the whole tree with every rule; "" when they are, and when
@@ -132,13 +132,23 @@ func Critical(p sio.HubPort, s *msg.State) error {
 	return nil
 }
 
+// StateOf gives the state message that the value v of work/state holds, the last one; nil for none.
+func StateOf(v sio.Value) (s *msg.State) {
+	for _, m := range v.Messages {
+		if st, ok := m.(*msg.State); ok {
+			s = st
+		}
+	}
+	return s
+}
+
 // StepsOf gives the state of each step and of each gate that the value v of work/state holds; none when it has none.
 func StepsOf(v sio.Value) (steps, gates map[string]string) {
 	steps, gates = map[string]string{}, map[string]string{}
 	if !v.Provided || len(v.Messages) != 1 {
 		return steps, gates
 	}
-	s, _ := v.Messages[0].(*msg.State)
+	s := StateOf(v)
 	if s == nil {
 		return steps, gates
 	}

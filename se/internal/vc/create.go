@@ -4,7 +4,6 @@ import (
 	"errors"
 
 	"se/internal/errid"
-	sio "se/internal/io"
 	gf "se/internal/io/forge"
 	"se/internal/msg"
 )
@@ -20,23 +19,20 @@ const (
 	unprocessable = 422
 )
 
-// newBranch and newRemote are the branch and the remote of a new project.
-const (
-	newBranch = "main"
-	newRemote = "origin"
-)
+// newBranch is the branch of a new project.
+const newBranch = "main"
 
 // Create answers vc/write {op: init, name} (VC1.4): a private GitHub repository <owner>/<name> first, then a local
 // repository on main with the remote origin. Nothing is pushed. A nil f means no GitHub token.
-func Create(v sio.VersionControl, f Forge, name string) (*msg.Answer, error) {
+func Create(v Git, f Forge, name string) (msg.Message, error) {
 	if name == "" {
-		return nil, refuse(errid.VcAsk, "init names no project", "init makes the repository of the project name", "give the name")
+		return nil, msg.Refuse(errid.VcAsk, "init names no project", "init makes the repository of the project name", "give the name")
 	}
 	if _, err := v.Branch(); err == nil {
-		return nil, refuse(errid.VcCreateExists, "a Git repository exists here", "se new starts in a folder without Git",
+		return nil, msg.Refuse(errid.VcCreateExists, "a Git repository exists here", "se new starts in a folder without Git",
 			"run se new in an empty folder")
 	}
-	noToken := refuse(errid.VcCreateNoToken, "no GitHub token that may make a repository",
+	noToken := msg.Refuse(errid.VcCreateNoToken, "no GitHub token that may make a repository",
 		"a token in GH_TOKEN or GITHUB_TOKEN that may make repositories", "set GH_TOKEN to a GitHub token, then run se new again")
 	if f == nil {
 		return nil, noToken
@@ -47,21 +43,18 @@ func Create(v sio.VersionControl, f Forge, name string) (*msg.Answer, error) {
 	case errors.As(err, &e) && e.Status == unauthorized:
 		return nil, noToken
 	case errors.As(err, &e) && e.Status == unprocessable:
-		return nil, refuse(errid.VcCreateNameTaken, "GitHub has a repository named "+name+" or refuses the name ("+e.Message+")",
+		return nil, msg.Refuse(errid.VcCreateNameTaken, "GitHub has a repository named "+name+" or refuses the name ("+e.Message+")",
 			"a name that is free on your GitHub account", "run se new again with another name")
 	case err != nil:
 		return nil, failed("init", err)
 	}
-	local := func(err error) error {
-		return refuse(errid.VcCreateLocalFailed, "the GitHub repository "+repo.FullName+" exists, but the local repository failed: "+firstLine(err),
-			"a local repository with the remote "+newRemote,
+	if err = v.Init(newBranch); err == nil {
+		err = v.AddRemote(remote, repo.CloneURL)
+	}
+	if err != nil {
+		return nil, msg.Refuse(errid.VcCreateLocalFailed, "the GitHub repository "+repo.FullName+" exists, but the local repository failed: "+firstLine(err),
+			"a local repository with the remote "+remote,
 			"delete it on GitHub or run se new again in an empty folder with another name")
 	}
-	if err := v.Init(newBranch); err != nil {
-		return nil, local(err)
-	}
-	if err := v.AddRemote(newRemote, repo.CloneURL); err != nil {
-		return nil, local(err)
-	}
-	return &msg.Answer{Text: repo.FullName + " at " + repo.CloneURL + "; branch " + newBranch + "; remote " + newRemote}, nil
+	return &msg.Answer{Text: repo.FullName + " at " + repo.CloneURL + "; branch " + newBranch + "; remote " + remote}, nil
 }

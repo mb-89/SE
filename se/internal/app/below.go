@@ -12,7 +12,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/state"
-	"se/internal/work"
+	"se/internal/work/known"
 )
 
 // part is what one project below the folder of the call does of a command.
@@ -69,7 +69,7 @@ func each(ps []part, stdin io.Reader, stdout, stderr io.Writer, x sio.IO, ts Tes
 			out, errs, end = o, e, func() { o.end(); e.end() }
 		}
 		if !p.project.SE && p.args[0] == "status" {
-			fmt.Fprintln(out, flowLine(work.SavedQueue(nil, x.Env, x.Path(p.project.Name))()))
+			fmt.Fprintln(out, flowLine(known.SavedQueue(nil, x.Env, x.Path(p.project.Name))()))
 			end()
 			continue
 		}
@@ -82,7 +82,7 @@ func each(ps []part, stdin io.Reader, stdout, stderr io.Writer, x sio.IO, ts Tes
 }
 
 // flowLine is the status of a project that only se-flow manages, whose queue is w.
-func flowLine(w work.Waiting) string {
+func flowLine(w known.Waiting) string {
 	line := "se-flow manages it"
 	if w.Read.IsZero() {
 		return line + "; how much waits for you is not known here"

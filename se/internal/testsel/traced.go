@@ -9,7 +9,10 @@ import (
 	"strings"
 	"time"
 
-	"se/internal/checks"
+	"se/internal/checks/looks"
+	"se/internal/checks/store"
+	"se/internal/checks/trace"
+	"se/internal/checks/worktree"
 	sio "se/internal/io"
 	"se/internal/state"
 	"se/internal/testsel/goreport"
@@ -44,7 +47,7 @@ type sight struct {
 
 // sees gives what a run on the files as they are now sees. code is the hash of the code; "": it is read here.
 func sees(x sio.IO, code string) (s sight, err error) {
-	if s.tests, s.serves, err = checks.Serving(x); err == nil && code == "" && s.tests != nil {
+	if s.tests, s.serves, err = looks.Serving(x); err == nil && code == "" && s.tests != nil {
 		code, err = Code(x)
 	}
 	s.code = code
@@ -124,7 +127,7 @@ func HoldsCall(x sio.IO, args json.RawMessage) (any, error) {
 	var open []string // the Go tests whose pass can hold for their inputs
 	wants := map[string]bool{}
 	for _, id := range a.Tests {
-		wants[id] = checks.CaseOf(id) != "" && (cases[id] == "" || cases[id] == "skip")
+		wants[id] = trace.CaseOf(id) != "" && (cases[id] == "" || cases[id] == "skip")
 		if out[id] == "" && Language(fileOf(id)) == "go" {
 			open = append(open, id)
 		}
@@ -172,7 +175,7 @@ func keptCases(x sio.IO, kept []Results, t Result, cases map[string]string) erro
 	if i < 0 || len(kept[i].Tests[j].Cases) == 0 {
 		return nil
 	}
-	now, _, err := checks.Serving(x)
+	now, _, err := looks.Serving(x)
 	if err != nil {
 		return err
 	}
@@ -187,7 +190,7 @@ func keptCases(x sio.IO, kept []Results, t Result, cases map[string]string) erro
 // Code is the hash of the files a test can depend on: every file of the tree but the pages, which hold no code, and
 // what the tools of the languages leave behind. A page among the tests is their data.
 func Code(x sio.IO) (string, error) {
-	tree, err := checks.Tree(x.VCS)
+	tree, err := worktree.Tree(x.VCS)
 	if err != nil {
 		return "", err
 	}
@@ -285,9 +288,9 @@ func traceLines(x sio.IO) ([]string, error) {
 	if state.Mode(x) != "SE" {
 		return nil, nil
 	}
-	lines, fs, err := checks.AfterTests(x)
+	lines, fs, err := looks.AfterTests(x)
 	if err != nil {
 		return nil, err
 	}
-	return lines, checks.Apply(x, fs)
+	return lines, store.Apply(x, fs)
 }

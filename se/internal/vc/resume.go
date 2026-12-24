@@ -5,7 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
+	"se/internal/vc/trail"
 )
 
 // Report is where the work stands at the start of a session (VC2.2, F4.c): the last checkpoint on HEAD, what
@@ -26,168 +27,144 @@ type Report struct {
 // checked out from the project's remote, that one branch only (DEC-U60); a failed fetch is a warning in the
 // report. The caller passes fetch at session start and after a checkpoint only; else Resume compares with what the
 // last fetch brought, with no network. It changes no branch and no file. A branch with no checkpoint is no error (R5).
-func Resume(g sio.VersionControl, fetch bool) (Report, error) {
+func Resume(g Git, fetch bool) (Report, error) {
 	var r Report
-	tip, err := g.Tip("HEAD")
-	var cs, after []sio.Commit
+	var last *Checkpoint
+	_, err := g.Tip("HEAD") // with no commit yet, git log answers no plain "not found"
 	if err == nil {
-		cs, err = sio.WithTrailer(g, "HEAD", TrailerVersion, 0)
+		last, r.ID, err = newest(g, "HEAD")
 	}
-	for _, c := range cs {
-		if cp, ok := Read(c); ok {
-			r.Found, r.Last, r.ID = true, cp, c.ID
-			after, err = g.Log(c.ID + "..HEAD")
-			break
+	if last != nil {
+		r.Found, r.Last = true, *last
+		var after []sio.Commit
+		after, err = g.Log(r.ID + "..HEAD")
+		for _, c := range after {
+			title, _, _ := strings.Cut(c.Message, "\n")
+			r.After = append(r.After, strings.TrimSpace(title))
 		}
 	}
 	if err != nil && !errors.Is(err, sio.ErrNotFound) {
 		return Report{}, fmt.Errorf("resume: the last checkpoint cannot be read: %w", err)
 	}
-	for _, c := range after {
-		r.After = append(r.After, title(c.Message))
-	}
-	if tip == "" { // no commit yet: every file is new
-		r.Changed, err = g.Untracked()
-	} else {
-		r.Changed, err = g.Changed("HEAD")
-	}
-	if err != nil {
+	if r.Changed, err = differs(g, "HEAD"); err != nil {
 		return Report{}, fmt.Errorf("resume: the changed files cannot be read: %w", err)
 	}
 	r.remote(g, fetch)
 	return r, nil
 }
 
+// newest gives the newest checkpoint of ref and the ID of its commit; nil for none.
+func newest(g Git, ref string) (*Checkpoint, string, error) {
+	cs, err := sio.WithTrailer(g, ref, trail.TrailerVersion, 0)
+	for _, c := range cs {
+		if cp, ok := Read(c); ok {
+			return &cp, c.ID, nil
+		}
+	}
+	return nil, "", err
+}
+
 // remote fetches the branch checked out from the project's remote, when fetch is set, and looks for a checkpoint
 // on the remote's branch that HEAD lacks (R4).
-func (r *Report) remote(g sio.VersionControl, fetch bool) {
-	_, remote, err := g.DefaultBranch()
-	if err != nil || remote == "" {
+func (r *Report) remote(g Git, fetch bool) {
+	_, remote, none := g.DefaultBranch()
+	if none != nil || remote == "" {
 		return
 	}
 	r.Remote = remote
-	branch, err := g.Branch()
-	if err != nil {
+	branch, none := g.Branch()
+	if none != nil {
 		return // no branch checked out: nothing to compare
 	}
+	var err error
 	if fetch {
-		err := g.Fetch(remote, branch)
-		switch {
-		case errors.Is(err, sio.ErrNotFound):
-			return // the branch is not on the remote yet
-		case err != nil:
-			r.Warning = firstLine(err)
-			return
-		}
+		err = g.Fetch(remote, branch)
 	}
-	far, err := sio.WithTrailer(g, "HEAD.."+remote+"/"+branch, TrailerVersion, 0)
-	if err != nil {
-		if !errors.Is(err, sio.ErrNotFound) { // else the branch is not on the remote yet
-			r.Warning = firstLine(err)
-		}
-		return
+	if err == nil {
+		r.Newer, r.NewerID, err = newest(g, "HEAD.."+remote+"/"+branch)
 	}
-	for _, c := range far {
-		if cp, ok := Read(c); ok {
-			r.Newer, r.NewerID = &cp, c.ID
-			return
-		}
+	if err != nil && !errors.Is(err, sio.ErrNotFound) { // else the branch is not on the remote yet
+		r.Warning = firstLine(err)
 	}
 }
 
 // Short gives the status bar words (R7): "3.2 done, next 3.3", then the markers "after it: …", "remote has …, pull
 // first" or "remote not checked", joined with "; ".
 func (r Report) Short() string {
-	var parts []string
-	if !r.Found {
-		parts = append(parts, "no checkpoint yet")
-		if n := len(r.Changed); n > 0 {
-			parts = append(parts, count(n, "file")+" changed")
-		}
-		return strings.Join(append(parts, r.remoteWords()...), "; ")
-	}
-	head := r.Last.Step + " done"
-	if r.Last.Step == "" {
-		head = "handover"
-		if o := word(r.Last.Handover.Open); o != "" {
-			head = o + " open"
-		}
-	}
+	open, next := word(r.Last.Handover.Open), "nothing next"
 	if n := word(r.Last.Handover.Next); n != "" {
-		head += ", next " + n
-	} else {
-		head += ", nothing next"
+		next = "next " + n
 	}
-	parts = append(parts, head)
-	var after []string
+	var parts, after []string
 	if n := len(r.After); n > 0 {
 		after = append(after, count(n, "commit"))
 	}
 	if n := len(r.Changed); n > 0 {
 		after = append(after, count(n, "file"))
 	}
-	if len(after) > 0 {
+	switch {
+	case !r.Found:
+		parts = append(parts, "no checkpoint yet")
+	case r.Last.Step != "":
+		parts = append(parts, r.Last.Step+" done, "+next)
+	case open != "":
+		parts = append(parts, open+" open, "+next)
+	default:
+		parts = append(parts, "handover, "+next)
+	}
+	switch {
+	case len(after) == 0:
+	case !r.Found:
+		parts = append(parts, after[0]+" changed")
+	default:
 		parts = append(parts, "after it: "+strings.Join(after, ", "))
 	}
-	return strings.Join(append(parts, r.remoteWords()...), "; ")
-}
-
-func (r Report) remoteWords() []string {
 	switch {
 	case r.Warning != "":
-		return []string{"remote not checked"}
+		parts = append(parts, "remote not checked")
 	case r.Newer != nil && r.Newer.Step != "":
-		return []string{"remote has " + r.Newer.Step + ", pull first"}
+		parts = append(parts, "remote has "+r.Newer.Step+", pull first")
 	case r.Newer != nil:
-		return []string{"remote has a newer handover, pull first"}
+		parts = append(parts, "remote has a newer handover, pull first")
 	}
-	return nil
+	return strings.Join(parts, "; ")
 }
 
 // Lines gives the longer form, on demand (R6): at most four lines.
 func (r Report) Lines() []string {
-	var lines []string
+	lines := []string{"no checkpoint yet"}
+	changed := count(len(r.Changed), "changed file")
+	if len(r.Changed) > 0 {
+		changed += ": " + strings.Join(r.Changed, ", ")
+	}
 	if r.Found {
-		name := r.Last.Title
-		if r.Last.Step != "" && !strings.HasPrefix(name, r.Last.Step+" ") {
-			name = r.Last.Step + " " + name
+		h, commits := r.Last.Handover, count(len(r.After), "commit")
+		if n := len(r.After); n > 5 {
+			commits += " (" + strings.Join(r.After[:5], "; ") + "; ...)"
+		} else if n > 0 {
+			commits += " (" + strings.Join(r.After, "; ") + ")"
 		}
-		lines = append(lines, "last checkpoint: "+name+" ("+short(r.ID)+")",
-			"done: "+none(r.Last.Handover.Done)+" / open: "+none(r.Last.Handover.Open)+" / next: "+none(r.Last.Handover.Next))
-		commits := count(len(r.After), "commit")
-		if len(r.After) > 0 {
-			titles := r.After
-			if len(titles) > 5 {
-				titles = append(titles[:5:5], "...")
-			}
-			commits += " (" + strings.Join(titles, "; ") + ")"
-		}
-		lines = append(lines, "after it: "+commits+", "+r.changedText())
-	} else {
-		lines = append(lines, "no checkpoint yet")
-		if len(r.Changed) > 0 {
-			lines = append(lines, r.changedText())
-		}
+		lines = []string{"last checkpoint: " + r.Last.name(r.Last.Title) + fmt.Sprintf(" (%.7s)", r.ID),
+			"done: " + none(h.Done) + " / open: " + none(h.Open) + " / next: " + none(h.Next),
+			"after it: " + commits + ", " + changed}
+	} else if len(r.Changed) > 0 {
+		lines = append(lines, changed)
 	}
 	switch {
 	case r.Warning != "":
 		lines = append(lines, "remote "+r.Remote+" not checked: "+r.Warning)
 	case r.Newer != nil:
-		name := "a handover"
-		if r.Newer.Step != "" {
-			name = r.Newer.Step + " " + strings.TrimPrefix(r.Newer.Title, r.Newer.Step+" ")
-		}
-		lines = append(lines, "remote "+r.Remote+" has a newer checkpoint: "+name+" ("+short(r.NewerID)+"); pull the branch first")
+		lines = append(lines, "remote "+r.Remote+" has a newer checkpoint: "+r.Newer.name("a handover")+fmt.Sprintf(" (%.7s); pull the branch first", r.NewerID))
 	}
 	return lines
 }
 
-func (r Report) changedText() string {
-	s := count(len(r.Changed), "changed file")
-	if len(r.Changed) > 0 {
-		s += ": " + strings.Join(r.Changed, ", ")
+// name gives the step and the title of a checkpoint, the step once; bare for a checkpoint of no step.
+func (c Checkpoint) name(bare string) string {
+	if c.Step == "" {
+		return bare
 	}
-	return s
+	return c.Step + " " + strings.TrimPrefix(c.Title, c.Step+" ")
 }
 
 // count gives "1 file", "2 files".
@@ -205,16 +182,4 @@ func word(s string) string {
 		return ""
 	}
 	return strings.TrimRight(f[0], ",;")
-}
-
-func title(message string) string {
-	t, _, _ := strings.Cut(message, "\n")
-	return strings.TrimSpace(t)
-}
-
-func short(id string) string {
-	if len(id) > 7 {
-		return id[:7]
-	}
-	return id
 }

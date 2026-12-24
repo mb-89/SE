@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"se/internal/checks/store"
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -25,9 +26,9 @@ func TestCostOfTheRules(t *testing.T) {
 		t.Errorf("it kept %+v", open)
 	}
 	k := &costs{clock: c, of: map[string]*ruleCost{}}
-	k.timed("cheap", func() []Finding { c.Advance(time.Millisecond); return nil })
+	k.timed("cheap", func() []store.Finding { c.Advance(time.Millisecond); return nil })
 	for range 2 {
-		k.timed("dear", func() []Finding { c.Advance(20 * time.Millisecond); return []Finding{{}} })
+		k.timed("dear", func() []store.Finding { c.Advance(20 * time.Millisecond); return []store.Finding{{}} })
 	}
 	want := "a check of 3 files took 50 ms; nothing was kept\n    40 ms  80 %      2 files    2 found  dear\n     1 ms   2 %      1 files    0 found  cheap"
 	if got := k.table(3, 50*time.Millisecond); got != want {
@@ -56,12 +57,13 @@ func (p readingPort) Read(name string, keys ...string) (sio.Value, error) {
 	return p.HubPort.Read(name, keys...)
 }
 
-// A run reads the settings once, whatever the number of its files: with a question to the hub for each file, the first look at a
+// A run reads the settings once, whatever the number of its files: with a question for each file, the first look at a
 // project of 2,000 files took a third longer.
 func TestARunReadsTheSettingsOnce(t *testing.T) {
 	reads := func(files int) (n int) {
 		x, tree := proseWorld(t, "", "# A\n")
-		x.Hub = reading{x.Hub, &n}
+		read := &countingFiles{Files: x.Files, reads: map[string]int{}}
+		x.Hub, x.Files = reading{x.Hub, &n}, read
 		run := newRun(x)
 		for i := range files {
 			p := fmt.Sprintf("docs/n%d.md", i)
@@ -70,7 +72,7 @@ func TestARunReadsTheSettingsOnce(t *testing.T) {
 				t.Fatalf("%s: %+v, %v", p, res, err)
 			}
 		}
-		return n
+		return n + read.reads["se.yaml"]
 	}
 	if one, many := reads(1), reads(20); one == 0 || many != one {
 		t.Errorf("%d reads for one file and %d for 20", one, many)
@@ -83,12 +85,12 @@ func TestIssueReferencesAreReadOnce(t *testing.T) {
 	defers, bare := issueRefs("issuerefs.defers"), issueRefs("issuerefs.bare")
 	text := []byte("See #12.\n")
 	defers(sio.IO{}, run, "a.md", text)
-	first := run.refs.found
+	first := run.last.refs()
 	bare(sio.IO{}, run, "a.md", text)
-	if len(first) == 0 || &run.refs.found[0] != &first[0] {
-		t.Errorf("the second rule read the file again: %+v, %+v", first, run.refs.found)
+	if len(first) == 0 || &run.last.refs()[0] != &first[0] {
+		t.Errorf("the second rule read the file again: %+v, %+v", first, run.last.refs())
 	}
-	if bare(sio.IO{}, run, "a.md", []byte("This has words of its own.\n")); len(run.refs.found) != 0 {
-		t.Errorf("the text of before the edit counts: %+v", run.refs.found)
+	if bare(sio.IO{}, run, "a.md", []byte("This has words of its own.\n")); len(run.last.refs()) != 0 {
+		t.Errorf("the text of before the edit counts: %+v", run.last.refs())
 	}
 }

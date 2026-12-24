@@ -301,17 +301,3 @@ func TestTheEditorGoes(t *testing.T) {
 		}
 	}
 }
-
-func TestPathsAndURIs(t *testing.T) {
-	for uri, p := range map[string]string{"file:///w/a%20b.md": "/w/a b.md", "file:///c%3A/w/x.md": "c:/w/x.md", "file:///C:/w": "C:/w",
-		"file://host/share/x.md": "//host/share/x.md", "file://localhost/w/": "/w", "untitled:Untitled-1": "", "": ""} {
-		if got := PathOf(uri); got != p {
-			t.Errorf("PathOf(%s) = %q; want %q", uri, got, p)
-		}
-	}
-	for _, c := range [][3]string{{"/w", "a b/ü.md", "file:///w/a%20b/%C3%BC.md"}, {"C:/w", "x.md", "file:///C%3A/w/x.md"}, {"//host/share", "x.md", "file://host/share/x.md"}} {
-		if got := URIOf(c[0], c[1]); got != c[2] || PathOf(got) != c[0]+"/"+c[1] {
-			t.Errorf("URIOf(%s, %s) = %s, and back %s; want %s", c[0], c[1], got, PathOf(got), c[2])
-		}
-	}
-}

@@ -12,6 +12,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
+	"se/internal/vc/idform"
 )
 
 // first is a random source that gives its bytes first, then crypto/rand: a test makes the first draw a known ID.
@@ -21,7 +22,7 @@ func first(b ...byte) io.Reader { return io.MultiReader(bytes.NewReader(b), rand
 func body(s string) []byte {
 	out := make([]byte, len(s))
 	for i, r := range s {
-		out[i] = byte(strings.IndexRune(crockford, r))
+		out[i] = byte(strings.IndexRune(idform.Crockford, r))
 	}
 	return out
 }
@@ -49,9 +50,9 @@ func usedIn(tree *files.Fake) func(string, []string) ([]string, int, error) {
 	return func(prefix string, ids []string) (used []string, count int, err error) {
 		in := map[string]bool{}
 		for p, b := range tree.Snapshot() {
-			in[NameID(p)] = true
+			in[idform.NameID(p)] = true
 			if strings.HasSuffix(p, ".md") {
-				in[NormalID(ItemID(b))] = true
+				in[idform.NormalID(idform.ItemID(b))] = true
 			}
 		}
 		for id := range in {
@@ -71,7 +72,7 @@ func usedIn(tree *files.Fake) func(string, []string) ([]string, int, error) {
 func idForm(t *testing.T, id, prefix string, size int) {
 	t.Helper()
 	b, ok := strings.CutPrefix(id, prefix+"-")
-	if !ok || len(b) != size || strings.Trim(b, crockford) != "" {
+	if !ok || len(b) != size || strings.Trim(b, idform.Crockford) != "" {
 		t.Errorf("the ID %q is not %s- and %d characters of Crockford base32", id, prefix, size)
 	}
 }
@@ -219,15 +220,6 @@ func TestLengthGrows(t *testing.T) {
 	}
 }
 
-// U-T8: input is case-insensitive; I and L read as 1, O as 0.
-func TestIDInputCaseInsensitive(t *testing.T) {
-	for in, want := range map[string]string{"d-x92hb": "D-X92HB", "D-X92HB": "D-X92HB", "req-o1lio": "REQ-01110"} {
-		if got := NormalID(in); got != want {
-			t.Errorf("NormalID(%q) = %q; want %q", in, got, want)
-		}
-	}
-}
-
 // VC2.6 T4: a new decision record takes its ID from the service: the ledger holds it.
 func TestWritersTake(t *testing.T) {
 	w, _, _ := idSpace(t)
@@ -235,7 +227,7 @@ func TestWritersTake(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	taken, err := Taken(w.Files)
+	taken, err := idform.Taken(w.Files)
 	if err != nil || !taken[ids[0]] {
 		t.Errorf("the ledger %v does not hold %s", taken, ids[0])
 	}
@@ -243,7 +235,7 @@ func TestWritersTake(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if taken, _ := Taken(w.Files); !taken[r.ID] {
+	if taken, _ := idform.Taken(w.Files); !taken[r.ID] {
 		t.Errorf("the record %s is not in the ledger", r.ID)
 	}
 }
@@ -317,34 +309,5 @@ func TestANewPrefixNeedsAnSEProject(t *testing.T) {
 	}
 	if got := readFile(t, tree, "se.yaml"); got != runme {
 		t.Errorf("se.yaml %q", got)
-	}
-}
-
-// The id of a page of a docs site is no ID of an item; an id with the form of an ID is, and so is any id of a page that says
-// what the item is.
-func TestItemIDOfAPage(t *testing.T) {
-	for front, want := range map[string]string{
-		"id: intro": "", "id: 1_simple_cli\ntitle: A CLI": "", "id: getting-started\nsidebar_position: 2": "", "id: a-guide": "", "id: tab-panes": "", "id: 404": "",
-		"id: R1": "R1", "id: REQ-7K3MQ": "REQ-7K3MQ", "id: req-aaaaa": "req-aaaaa", "id: A": "A", "id: F31.a": "F31.a", `id: "UC-2"`: "UC-2",
-		"id: Budget\nkind: requirement": "Budget", "id: Story 4\ntraces: []": "Story 4",
-		"title: x\n  id: R1": "", "se:\n  template: se-std/pugh@1.0.0\n  id: pump\n  state: draft": "pump", "se:\n  id: intro\nauthor:\n  state: Ohio": "",
-	} {
-		page := "---\n" + front + "\n---\n# T\n"
-		for _, b := range []string{page, strings.ReplaceAll(page, "\n", "\r\n")} {
-			if got := ItemID([]byte(b)); got != want {
-				t.Errorf("%q: %q; want %q", b, got, want)
-			}
-		}
-		if got := ItemID([]byte(strings.ReplaceAll("---\n"+front+"\n---\n# T\n", "\n", "\r\n"))); got != want {
-			t.Errorf("with the line ends of Windows: %q: %q; want %q", front, got, want)
-		}
-	}
-}
-
-// A checkout on Windows can have each line end as CR LF: an item stays an item.
-func TestAnItemWithWindowsLineEnds(t *testing.T) {
-	page := "---\nid: R1\nkind: requirement\n---\n# T\n"
-	if got := ItemID([]byte(strings.ReplaceAll(page, "\n", "\r\n"))); got != "R1" {
-		t.Errorf("the ID is %q; want R1", got)
 	}
 }

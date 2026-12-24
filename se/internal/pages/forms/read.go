@@ -14,11 +14,12 @@ import (
 	"strconv"
 	"strings"
 
+	"se/internal/docpath"
 	"se/internal/errid"
 	"se/internal/msg"
+	"se/internal/pages/form"
 	"se/internal/pages/forms/widgets"
 	"se/internal/sedoc"
-	"se/process/pages/form"
 )
 
 // Module reads returned forms in one workspace.
@@ -44,24 +45,24 @@ type Result struct {
 
 // Text gives the result in one line for the person.
 func (r Result) Text() string {
-	n, bad := strconv.Itoa(r.Saved)+" answers", ""
-	if r.Saved == 1 {
-		n = "1 answer"
+	text := "Saved nothing."
+	switch {
+	case r.Item == "":
+	case r.Saved == 1:
+		text = "Saved 1 answer in " + r.Item + "."
+	default:
+		text = "Saved " + strconv.Itoa(r.Saved) + " answers in " + r.Item + "."
+	}
+	if r.Comment != "" {
+		text += " " + r.Comment
 	}
 	switch len(r.Problems) {
 	case 0:
+		return text
 	case 1:
-		bad = " 1 answer needs a look:"
-	default:
-		bad = " " + strconv.Itoa(len(r.Problems)) + " answers need a look:"
+		return text + " 1 answer needs a look:"
 	}
-	if r.Comment != "" {
-		r.Comment = " " + r.Comment
-	}
-	if r.Item == "" {
-		return "Saved nothing." + r.Comment + bad
-	}
-	return "Saved " + n + " in " + r.Item + "." + r.Comment + bad
+	return text + " " + strconv.Itoa(len(r.Problems)) + " answers need a look:"
 }
 
 // bad is a problem of a value, and whether the value is wrong: a missing one stops no other answer.
@@ -127,7 +128,7 @@ func (m *Module) read(page []byte, to string) (Result, error) {
 		return Result{}, err
 	}
 	var others []widgets.Problem
-	if homed && !follows(now.Instance, was, answers) { // somebody changed it since the form went out, such as the copy of another person
+	if homed { // somebody may have changed it since the form went out, such as the copy of another person
 		answers, _ = join(was, now.Instance, answers, "", &others).(map[string]any)
 	}
 	if n := size(answers) - size(now.Instance); n > maxNew {
@@ -136,19 +137,18 @@ func (m *Module) read(page []byte, to string) (Result, error) {
 
 	found := k.check(answers)
 	if !now.isNew {
-		found = append(keeps(now.Instance, answers), slices.DeleteFunc(found, func(p bad) bool { return slices.Contains(form.Fixed, p.Pointer) })...)
+		found = append(keeps(now.Instance, answers), slices.DeleteFunc(found, func(p bad) bool { return slices.Contains(form.Fixed(), p.Pointer) })...)
 	}
-	order := func(string) []int { return nil }
 	if fields, err := widgets.Fields(k.Schema(), answers); err == nil {
-		order = func(p string) []int { return rank(fields, tokens(p)) }
+		order := func(b bad) []int { return rank(fields, docpath.Tokens(b.Pointer)) }
+		slices.SortStableFunc(found, func(a, b bad) int { return slices.Compare(order(a), order(b)) })
 	}
-	slices.SortStableFunc(found, func(a, b bad) int { return slices.Compare(order(a.Pointer), order(b.Pointer)) })
 	res, keep, wrong := Result{Problems: others}, answers, 0
 	for _, p := range found {
 		res.Problems = append(res.Problems, p.Problem)
 		if p.wrong {
 			wrong++
-			keep, _ = back(keep, now.Instance, tokens(p.Pointer)).(map[string]any)
+			keep, _ = back(keep, now.Instance, docpath.Tokens(p.Pointer)).(map[string]any)
 		}
 	}
 	if wrong > maxShown { // no person did that, and each further check costs time
@@ -212,7 +212,7 @@ func (m *Module) target(k kind, d sedoc.Doc, home, to string, answers map[string
 // keeps gives a problem for each value that the form shows and nobody changes in it, when the answers bring another one.
 func keeps(now, answers map[string]any) []bad {
 	var out []bad
-	for _, p := range form.Fixed {
+	for _, p := range form.Fixed() {
 		k := strings.TrimPrefix(p, "/")
 		if old := under(now, k); old != any(none{}) && !alike(old, under(answers, k)) {
 			s, _ := old.(string)
@@ -220,13 +220,6 @@ func keeps(now, answers map[string]any) []bad {
 		}
 	}
 	return out
-}
-
-func tokens(p string) []string {
-	if p == "" {
-		return nil
-	}
-	return strings.Split(p[1:], "/")
 }
 
 var answersBlock = regexp.MustCompile(`(?s)<script type="application/json" id="se-answers">(.*?)</script>`)
@@ -246,7 +239,7 @@ func answersOf(page []byte, was map[string]any) (map[string]any, error) {
 	return out, nil
 }
 
-// What a person wrote beside the fields (the page of process/pages/form).
+// What a person wrote beside the fields (the page of internal/pages/form).
 var (
 	whoField     = regexp.MustCompile(`<input id="se-who"[^>]*? value="([^"]*)"`)
 	commentField = regexp.MustCompile(`(?s)<textarea id="se-comment"[^>]*>(.*?)</textarea>`)
@@ -273,13 +266,8 @@ func comment(page []byte) (who, says string) {
 		if b == nil {
 			return ""
 		}
-		r := []rune(strings.Map(func(c rune) rune {
-			if strconv.IsPrint(c) {
-				return c
-			}
-			return ' '
-		}, html.UnescapeString(string(b[1]))))
-		return strings.Join(strings.Fields(string(r)), " ")
+		words := strings.FieldsFunc(html.UnescapeString(string(b[1])), func(c rune) bool { return c == ' ' || !strconv.IsPrint(c) })
+		return strings.Join(words, " ")
 	}
 	return cmp.Or(cut(text(whoField), 80), "somebody with no name"), text(commentField)
 }
@@ -309,7 +297,7 @@ func rank(fields []widgets.Field, ts []string) []int {
 		return append([]int{i}, rank(fields, ts[1:])...)
 	}
 	for i, f := range fields {
-		if f.Name == strings.NewReplacer("~1", "/", "~0", "~").Replace(ts[0]) {
+		if f.Name == ts[0] {
 			return append([]int{i}, rank(f.Fields, ts[1:])...)
 		}
 	}

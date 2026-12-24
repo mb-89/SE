@@ -11,7 +11,9 @@ import (
 	"se/internal/io/programs"
 	"se/internal/msg"
 	"se/internal/sedoc"
+	docpart "se/internal/sedoc/part"
 	"se/internal/state"
+	"se/internal/state/session"
 	"se/internal/testkit/outputs"
 	"se/std"
 
@@ -22,7 +24,7 @@ import (
 func formed(t *testing.T) (x sio.IO, seed func(p, text string), ask func(name string, args map[string]any) error) {
 	t.Helper()
 	x, tree := worldWith(t, true, false)
-	tree.Rules.Owners = sedoc.Owners(tree.Rules.Owners)
+	tree.Rules.Owners = docpart.Owners(tree.Rules.Owners)
 	x.Programs = programs.NewFake()
 	localNotes(t, x, nil)
 	seed = func(p, text string) {
@@ -32,7 +34,7 @@ func formed(t *testing.T) (x sio.IO, seed func(p, text string), ask func(name st
 		}
 	}
 	seed("se.yaml", "project: {}\ncomponents: {se: {config: {process: {process.size: full}}}}\n")
-	docs := &sedoc.Service{Files: tree, Clock: x.Clock, Std: std.FS}
+	docs := &docpart.Service{Service: sedoc.Service{Files: tree, Std: std.FS}, Clock: x.Clock}
 	p, err := busOf(t, x).Port(sedoc.ModuleName)
 	if err != nil {
 		t.Fatal(err)
@@ -72,7 +74,7 @@ func plain(t *testing.T, x sio.IO, seed func(p, text string), s state.Step) {
 	}
 	x.Programs.(*programs.Fake).Teach("sh -c make test", sio.Result{Exit: exit, Stdout: "Ran 2 tests"})
 	if s.Chapter < 5 && !s.Gate { // no form there: the commit alone is enough, and quicker than the command
-		if a := state.CommitStep(x, s.ID, state.Ending{Own: true}); a.Kind != cli.Done {
+		if a := session.CommitStep(x, s.ID, session.Ending{Own: true}); a.Kind != cli.Done {
 			t.Fatalf("the step %s: %+v", s.ID, a)
 		}
 		return
@@ -230,7 +232,7 @@ func TestAFormMayBeLeftOut(t *testing.T) {
 		}
 	}
 	for _, p := range []string{"ch5/spikes/sp1.md", sedoc.HistoryPath("ch5/spikes/sp1.md")} {
-		if err := x.Files.Remove(p, sedoc.Owner); err != nil {
+		if err := x.Files.Remove(p, docpart.Owner); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -245,7 +247,7 @@ func TestAFormMayBeLeftOut(t *testing.T) {
 		t.Errorf("se 5.3 with a form of step 1.7: %d %q", code, errs)
 	}
 	for _, p := range []string{"ch5/synergies/scope.md", sedoc.HistoryPath("ch5/synergies/scope.md")} {
-		_ = x.Files.Remove(p, sedoc.Owner)
+		_ = x.Files.Remove(p, docpart.Owner)
 	}
 	x.Hub = nil
 	if code, out, errs := run(x, "", "5.3"); code != 0 || !strings.Contains(out, `a heading "Combinations"`) || !strings.Contains(errs, "cannot make the file") {

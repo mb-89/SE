@@ -196,7 +196,12 @@ func TestEachPartOfTheKeyOfAKeptList(t *testing.T) {
 		x, _, _, _ := goWorld(t)
 		starts := 0
 		p := programs.NewFake()
-		p.TeachProgram("go", func([]string, string) sio.Result { starts++; return sio.Result{Stdout: namedList()} })
+		p.TeachProgram("go", func(args []string, _ string) sio.Result {
+			if slices.Contains(args, "list") {
+				starts++
+			}
+			return sio.Result{Stdout: namedList()}
+		})
 		x.Programs = p
 		s := selection{}
 		var err error
@@ -218,18 +223,7 @@ func TestEachPartOfTheKeyOfAKeptList(t *testing.T) {
 		if _, err := x.VCS.(*vcs.Fake).CommitAll("a module outside", false); err != nil {
 			t.Fatal(err)
 		}
-		port, err := x.Hub.Port(items.ModuleName)
-		if err != nil {
-			t.Fatal(err)
-		}
-		stop, err := port.Answer(items.SinceName, func(m msg.Message) ([]msg.Message, error) { // nothing changes; who has no mark knows nothing
-			mark, _ := m.(*msg.Request).Args[items.FieldMark].(string)
-			return items.Record(items.SinceName, items.Changes{Mark: "m", New: mark == ""})
-		})
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer stop()
+		quietIndex(t, x)
 		starts := listsOf(&x, nil)
 		for range 2 { // each is a new start of SE
 			k := new(Kept)
@@ -242,6 +236,23 @@ func TestEachPartOfTheKeyOfAKeptList(t *testing.T) {
 			t.Errorf("%d starts of go list; want 2: no file here tells of a change there", *starts)
 		}
 	})
+}
+
+// quietIndex is an index of the files that knows of no change.
+func quietIndex(t *testing.T, x sio.IO) {
+	t.Helper()
+	port, err := x.Hub.Port(items.ModuleName)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stop, err := port.Answer(items.SinceName, func(m msg.Message) ([]msg.Message, error) { // who has no mark knows nothing
+		mark, _ := m.(*msg.Request).Args[items.FieldMark].(string)
+		return items.Record(items.SinceName, items.Changes{Mark: "m", New: mark == ""})
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(stop)
 }
 
 // listsOf teaches the programs of x go list, with then after each start, and counts the starts.

@@ -9,6 +9,8 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"se/internal/checks/store"
+	"se/internal/checks/trace"
 	sio "se/internal/io"
 )
 
@@ -23,7 +25,7 @@ type countingFiles struct {
 }
 
 func (c *countingFiles) Update(p, by string, fn func([]byte) ([]byte, error)) error {
-	if p == lockOf(FindingsName) {
+	if p == store.LockOf(store.FindingsName) {
 		c.updates.Add(1)
 	}
 	return c.Files.Update(p, by, fn)
@@ -129,7 +131,7 @@ func TestFindingsUnchanged(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var one []Finding
+	var one []store.Finding
 	for _, p := range ps {
 		run, err := Paths(x, "", []string{p})
 		if err != nil {
@@ -137,7 +139,7 @@ func TestFindingsUnchanged(t *testing.T) {
 		}
 		one = append(one, run.Found...)
 	}
-	key := func(fs []Finding) []string {
+	key := func(fs []store.Finding) []string {
 		var out []string
 		for _, f := range fs {
 			out = append(out, f.Rule+" "+f.Path+" "+f.Cause)
@@ -197,7 +199,7 @@ type countingLock struct {
 }
 
 func (c *countingLock) Update(p, by string, fn func([]byte) ([]byte, error)) error {
-	if p == lockOf(FindingsName) {
+	if p == store.LockOf(store.FindingsName) {
 		c.updates++
 	}
 	return c.Files.Update(p, by, fn)
@@ -217,7 +219,7 @@ func TestOneFindingsWritePerRun(t *testing.T) {
 	if cl.updates != 1 {
 		t.Errorf("the findings set was written %d times; want once per run", cl.updates)
 	}
-	o, err := Open(x)
+	o, err := store.Open(x)
 	if err != nil || len(o.Findings) != len(res.Found) {
 		t.Errorf("open findings %d (%v); want the %d the run found", len(o.Findings), err, len(res.Found))
 	}
@@ -226,7 +228,7 @@ func TestOneFindingsWritePerRun(t *testing.T) {
 // A serves line counts in any letter case, for the uses that a contract owes as for the trace of the file.
 func TestServedByAnyLetterCase(t *testing.T) {
 	for _, b := range []string{"// Serves: C1.u1\n", "// serves: C1.u1\n", "# SERVES: C1.u1\n"} {
-		if got := servedBy([]byte(b)); !slices.Equal(got, []string{"C1.u1"}) {
+		if got := trace.Named([]byte(b)); !slices.Equal(got, []string{"C1.u1"}) {
 			t.Errorf("%q serves %v; want C1.u1", b, got)
 		}
 	}
@@ -250,7 +252,7 @@ func TestNoTraceWithoutAFileThatDoesNotRead(t *testing.T) {
 	x := ruleWorld(t, map[string]string{"docs/F1.md": "---\nid: F1\nkind: requirement\n---\n\nIt works.\n"})
 	x.Files = shut{x.Files, "docs/F1.md"}
 	r := newRun(x)
-	if r.graph(); r.broken == nil {
+	if r.Graph(); r.Broken == nil {
 		t.Error("the trace leaves the file out and says nothing")
 	}
 }

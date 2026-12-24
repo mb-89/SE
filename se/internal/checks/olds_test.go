@@ -5,18 +5,19 @@ import (
 	"strings"
 	"testing"
 
+	"se/internal/checks/store"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
 )
 
 // A rule that comes into a project with work in it finds faults that nobody touched. Those that stood there at the last push
-// are warnings, and the others stop the push. Each rule at the level error says so with its field places. chk-023 has none:
+// are warnings, and the others stop the push. Each rule at the level error says so with its field place. chk-023 has none:
 // it reads the code of SE alone, which has no old place left.
 func TestANewRuleSparesTheOldPlaces(t *testing.T) {
 	for _, r := range fileRules(nil) {
-		if l := levels()[r.id]; (l == "error" || l == "critical") && r.places == nil && r.id != ErrRule {
-			t.Errorf("the rule %s stops a push for what stood in the project before it: give it places (olds.go)", r.id)
+		if l := store.Levels()[r.id]; (l == "error" || l == "critical") && r.place == nil && r.id != ErrRule {
+			t.Errorf("the rule %s stops a push for what stood in the project before it: give it a place (olds.go)", r.id)
 		}
 	}
 }

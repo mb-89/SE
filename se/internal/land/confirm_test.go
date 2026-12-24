@@ -15,13 +15,13 @@ import (
 	sio "se/internal/io"
 	"se/internal/testsel"
 	"se/internal/testsel/part"
-	"se/internal/vc"
+	"se/internal/vc/trail"
 )
 
 // byAgent runs se release as an agent does: with no terminal.
 func byAgent(x sio.IO) (cli.Answer, string) {
 	var out bytes.Buffer
-	a := Release(x, schema(), cli.Term{Out: &out})
+	a := Release(x, schema(), cli.Term{Out: &out}, verify)
 	return a, out.String()
 }
 
@@ -36,8 +36,8 @@ func TestNoCommitBlessesARelease(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		ts := sio.Trailers{{Key: vc.TrailerIssue, Value: "acme/rig#9"}, {Key: vc.TrailerBlessed, Value: "owner 2026-12-22T10:00:00Z"},
-			{Key: vc.TrailerStep, Value: "release-0.1.0"}, {Key: vc.TrailerInputs, Value: main.ID}, {Key: vc.TrailerOutput, Value: "0123456789ab"}}
+		ts := sio.Trailers{{Key: trail.TrailerIssue, Value: "acme/rig#9"}, {Key: trail.TrailerBlessed, Value: "owner 2026-12-22T10:00:00Z"},
+			{Key: trail.TrailerStep, Value: "release-0.1.0"}, {Key: trail.TrailerInputs, Value: main.ID}, {Key: trail.TrailerOutput, Value: "0123456789ab"}}
 		switch way {
 		case "a message written by hand":
 			said := "Join work/release-0.1.0\n"
@@ -67,7 +67,7 @@ func TestNoCommitBlessesARelease(t *testing.T) {
 			if terminal {
 				term.In = strings.NewReader("n\n")
 			}
-			a := Release(x, schema(), term)
+			a := Release(x, schema(), term, verify)
 			if want := map[bool]string{false: "needs the yes of a person; the person runs se release in a terminal", true: "no push, no tag"}[terminal]; a.Kind != cli.Done || !strings.Contains(a.Result, want) {
 				t.Errorf("%s, a terminal %v: %+v; want %q", way, terminal, a, want)
 			}
@@ -161,7 +161,7 @@ func askedFor(t *testing.T) (*shop, *hosted, func() int) {
 // joins merges the commit of the question into main as the flow does, with the lines that name the issue.
 func joins(t *testing.T, s *shop, c string) {
 	t.Helper()
-	ts := sio.Trailers{{Key: vc.TrailerIssue, Value: "o/r#9"}, {Key: vc.TrailerBlessed, Value: "owner 2026-12-22T10:00:00Z"}, {Key: vc.TrailerStep, Value: "release-0.1.0"}}
+	ts := sio.Trailers{{Key: trail.TrailerIssue, Value: "o/r#9"}, {Key: trail.TrailerBlessed, Value: "owner 2026-12-22T10:00:00Z"}, {Key: trail.TrailerStep, Value: "release-0.1.0"}}
 	if _, conflicts, err := s.git.Merge(c, "Join work/release-0.1.0", ts); err != nil || len(conflicts) > 0 {
 		t.Fatal(err, conflicts)
 	}
@@ -288,7 +288,7 @@ func TestABlessIsForItsContentAndItsProject(t *testing.T) {
 	}
 	s, h, tags = askedFor(t)
 	h.answers("bless", nil)
-	if _, err := s.git.CommitEmpty("Join work/release-0.1.0", sio.Trailers{{Key: vc.TrailerIssue, Value: "mallory/r#9"}, {Key: vc.TrailerStep, Value: "release-0.1.0"}}); err != nil {
+	if _, err := s.git.CommitEmpty("Join work/release-0.1.0", sio.Trailers{{Key: trail.TrailerIssue, Value: "mallory/r#9"}, {Key: trail.TrailerStep, Value: "release-0.1.0"}}); err != nil {
 		t.Fatal(err)
 	}
 	if a, _ := byAgent(s.x); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "mallory/r#9 is no issue of this project") || tags() != 0 {

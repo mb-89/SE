@@ -8,13 +8,13 @@ import (
 	"strings"
 
 	sio "se/internal/io"
+	"se/internal/keep"
 	"se/internal/learn/retro"
-	"se/internal/sentinel/shell"
 )
 
-// committedScripts gives the scripts of docs/scripts/<branch>/ that the commits of the log brought and that are there still (F54.e), a
+// committedScripts gives, of all committed files, the scripts of docs/scripts/<branch>/ that the commits of the log brought and that are there still (F54.e), a
 // name once: with each folder that has a script of this name, and whether an output, such as count.txt for count.py, stands beside one.
-func committedScripts(g sio.VersionControl, log []sio.Commit) ([]retro.Script, error) {
+func committedScripts(all []string, log []sio.Commit) (out []retro.Script) {
 	brought := map[string]bool{}
 	for _, c := range log {
 		for _, p := range c.Files {
@@ -23,19 +23,11 @@ func committedScripts(g sio.VersionControl, log []sio.Commit) ([]retro.Script, e
 			}
 		}
 	}
-	if len(brought) == 0 {
-		return nil, nil
-	}
-	all, err := g.Files("HEAD")
-	if err != nil {
-		return nil, err
-	}
-	all = slices.DeleteFunc(all, func(p string) bool { return !strings.HasPrefix(p, sio.ScriptsDir) })
-	slices.Sort(all)
+	all = slices.DeleteFunc(slices.Sorted(slices.Values(all)), func(p string) bool { return !strings.HasPrefix(p, sio.ScriptsDir) })
 	by, fresh := map[string]*retro.Script{}, map[string]bool{}
 	for _, p := range all {
 		folder, name, ok := strings.Cut(strings.TrimPrefix(p, sio.ScriptsDir), "/")
-		if !ok || !shell.IsScript(name) {
+		if !ok || !keep.IsScript(name) {
 			continue
 		}
 		if by[name] == nil {
@@ -43,23 +35,21 @@ func committedScripts(g sio.VersionControl, log []sio.Commit) ([]retro.Script, e
 		}
 		s, stem := by[name], strings.TrimSuffix(p, path.Ext(p))+"."
 		s.Work = append(s.Work, folder)
-		s.Output = s.Output || slices.ContainsFunc(all, func(o string) bool { return strings.HasPrefix(o, stem) && !shell.IsScript(o) })
+		s.Output = s.Output || slices.ContainsFunc(all, func(o string) bool { return strings.HasPrefix(o, stem) && !keep.IsScript(o) })
 		fresh[name] = fresh[name] || brought[p]
 	}
-	var out []retro.Script
 	for _, name := range slices.Sorted(maps.Keys(by)) {
 		if fresh[name] {
 			out = append(out, *by[name])
 		}
 	}
-	return out, nil
+	return out
 }
 
 // withRuns adds to scripts how often the chats ran each one, and each other script that they ran again and again (F22.i). A script
 // that a file of the project names, and a test, are the project's own program: the retro proposes nothing for them. A script
-// outside the project counts too, for it goes with the machine.
-func withRuns(x sio.IO, scripts []retro.Script, chats []retro.Chat, isTest func(string) bool) []retro.Script {
-	all, _ := x.VCS.Files("HEAD") // with no commit, only a path that names the file counts
+// outside the project counts too, for it goes with the machine. all are the committed files.
+func withRuns(x sio.IO, scripts []retro.Script, chats []retro.Chat, all []string, isTest func(string) bool) []retro.Script {
 	ran := map[string]int{}
 	for p, n := range retro.Ran(chats) {
 		p = strings.TrimPrefix(p, strings.TrimSuffix(strings.ReplaceAll(x.Dir, `\`, "/"), "/")+"/")

@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"strings"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 // State is the state of a contract case.
@@ -174,7 +174,7 @@ func ImportFaults(c Claims, elems map[string]string) []string {
 	sort.Strings(files)
 	var out []string
 	for _, f := range files {
-		own := "se/" + f[:strings.LastIndex(f, "/")]
+		own := f[:strings.LastIndex(f, "/")]
 		for _, im := range c.Imports[f] {
 			if im == Hub {
 				out = append(out, fmt.Sprintf("%s imports %q, the real hub; a contract test uses se/internal/testkit/hubkit", f, im))

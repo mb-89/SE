@@ -19,12 +19,13 @@ import (
 
 	"se/internal/errid"
 	"se/internal/hub"
-	sio "se/internal/io"
 	"se/internal/io/clock"
+	sio "se/internal/io/port"
 	"se/internal/msg"
 	"se/internal/msg/contract"
 	"se/internal/msg/contract/examples"
 	"se/internal/msg/kit"
+	"se/internal/msg/wiring"
 )
 
 // T is what the kit needs of a test. A hub ends with its test.
@@ -82,12 +83,12 @@ func New(t T, instance string) *Hub {
 	c := clock.NewFake(time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC))
 	o := hub.Options{
 		Fixtures: func(p string) ([]msg.Message, error) {
-			if !slices.Contains(kit.Fixtures(), p) {
+			if p != Manifests && !slices.Contains(kit.Fixtures(), p) {
 				t.Errorf("hubkit: the default fixture %s is not recorded in the kit; the package that owns the "+
 					"value records it (the rules of the contracts, test data)", p)
 				return nil, nil
 			}
-			return kit.Load(t, p), nil
+			return Load(t, p), nil
 		},
 		Wait: 10 * time.Second, // a loaded machine answers late
 	}
@@ -127,14 +128,14 @@ func New(t T, instance string) *Hub {
 }
 
 // calls gives the names the instance calls whose responder is another instance.
-func (h *Hub) calls(w *msg.Wiring) []string {
+func (h *Hub) calls(w *wiring.Wiring) []string {
 	var out []string
 	for name, n := range h.names() {
 		lead, ok := w.Lead(name)
-		if n.Kind != msg.KindRequest || !ok || lead.Instance == h.instance {
+		if n.Kind != wiring.KindRequest || !ok || lead.Instance == h.instance {
 			continue
 		}
-		if slices.ContainsFunc(w.Followers(name), func(r msg.PortRef) bool { return r.Instance == h.instance }) {
+		if slices.ContainsFunc(w.Followers(name), func(r wiring.PortRef) bool { return r.Instance == h.instance }) {
 			out = append(out, name)
 		}
 	}
@@ -143,7 +144,7 @@ func (h *Hub) calls(w *msg.Wiring) []string {
 }
 
 // names gives every standard name of the embedded contracts.
-func (h *Hub) names() map[string]msg.Name {
+func (h *Hub) names() map[string]wiring.Name {
 	n, _ := h.checker.Names()
 	return n
 }
@@ -180,7 +181,7 @@ func (h *Hub) Clock() *clock.Fake { return h.clock }
 // Given makes the messages of fixture the value of name, written by its writer.
 func (h *Hub) Given(name, fixture string) {
 	h.t.Helper()
-	h.GivenMessages(name, kit.Load(h.t, fixture)...)
+	h.GivenMessages(name, Load(h.t, fixture)...)
 }
 
 // GivenMessages makes ms the value of name, written by its writer. It comes back once the watches of the instance have
@@ -269,7 +270,7 @@ func (h *Hub) other(name string) sio.HubPort {
 		return nil
 	}
 	pick := fs[0]
-	if i := slices.IndexFunc(fs, func(r msg.PortRef) bool { return r.Instance != h.instance }); i >= 0 {
+	if i := slices.IndexFunc(fs, func(r wiring.PortRef) bool { return r.Instance != h.instance }); i >= 0 {
 		pick = fs[i]
 	}
 	p, err := h.bus.Port(pick.Instance)

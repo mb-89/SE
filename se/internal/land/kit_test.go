@@ -9,14 +9,14 @@ import (
 
 // The three ways in, with the tests that the program hands in.
 
-func Push(x sio.IO, schema state.Schema, bump string) cli.Answer {
-	return Land{part.Tests{}}.Push(x, schema, bump)
+func Push(x sio.IO, schema state.Schema, bump string, verify Verify) cli.Answer {
+	return Land{part.Tests{}}.Push(x, schema, bump, verify)
 }
 
-func PushWork(x sio.IO, schema state.Schema, bump string) cli.Answer {
-	return Land{part.Tests{}}.PushWork(x, schema, bump)
+func PushWork(x sio.IO, schema state.Schema, bump string, verify Verify) cli.Answer {
+	return Land{part.Tests{}}.PushWork(x, schema, bump, verify)
 }
 
-func Release(x sio.IO, schema state.Schema, t cli.Term) cli.Answer {
-	return Land{part.Tests{}}.Release(x, schema, t)
+func Release(x sio.IO, schema state.Schema, t cli.Term, verify Verify) cli.Answer {
+	return Land{part.Tests{}}.Release(x, schema, t, verify)
 }

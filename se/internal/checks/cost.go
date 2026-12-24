@@ -1,16 +1,19 @@
 package checks
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strings"
 	"time"
 
+	"se/internal/checks/prose"
+	"se/internal/checks/store"
+	"se/internal/checks/worktree"
 	"se/internal/cli"
 	"se/internal/errid"
 	"se/internal/errid/register"
 	sio "se/internal/io"
-	"se/internal/io/vcs/gitwords"
 )
 
 // ruleCost is what one rule cost in one check of the whole tree, and what it found.
@@ -27,7 +30,7 @@ type costs struct {
 }
 
 // timed gives what find gives, and counts its time for the rule on one file.
-func (c *costs) timed(rule string, find func() []Finding) []Finding {
+func (c *costs) timed(rule string, find func() []store.Finding) []store.Finding {
 	if c == nil {
 		return find()
 	}
@@ -51,28 +54,28 @@ const (
 )
 
 // proseGroup names the prose rules together: they read a text in one go.
-func proseGroup() string { return strings.Join(proseRules(), " ") }
+func proseGroup() string { return strings.Join(prose.Rules(), " ") }
 
 // Costs is `se check --cost`: it checks the whole tree in this process, keeps nothing, and gives the time of each rule
 // with what it found, the dearest first. With the refusals and overrides of the retro it says whether a rule earns its keep.
 func Costs(x sio.IO) cli.Answer {
-	ps, err := Tree(x.VCS)
+	ps, err := worktree.Tree(x.VCS)
 	if err != nil {
-		return cli.Fail(errid.VcGit, "cannot list the files to check ("+gitwords.Line(err)+")", "se check --cost")
+		return unlisted(err, "se check --cost")
 	}
 	t := newRun(x)
 	t.costs = &costs{clock: x.Clock, of: map[string]*ruleCost{}}
 	start := x.Clock.Now()
-	t.costs.timed(readsFiles, func() []Finding { t.gather(ps); return nil })
+	t.costs.timed(readsFiles, func() []store.Finding { t.gather(ps); return nil })
 	chat := x.Harness.Caller(x.Env).Chat
 	for _, p := range ps {
 		if _, err := t.check(chat, p, true); err != nil {
 			return cli.Fail(errid.ChecksFailed, "cannot check "+p+" ("+err.Error()+")", "se check "+p)
 		}
 	}
-	t.costs.timed(looksAgain, func() []Finding {
+	t.costs.timed(looksAgain, func() []store.Finding {
 		var res Result
-		_, err = t.looked(chat, &res)
+		err = t.looked(chat, &res)
 		return res.Found
 	})
 	if err != nil {
@@ -87,12 +90,7 @@ func (c *costs) table(files int, all time.Duration) string {
 	for _, r := range c.of {
 		rs = append(rs, r)
 	}
-	slices.SortFunc(rs, func(a, b *ruleCost) int {
-		if a.took != b.took {
-			return int(b.took - a.took)
-		}
-		return strings.Compare(a.rule, b.rule)
-	})
+	slices.SortFunc(rs, func(a, b *ruleCost) int { return cmp.Or(cmp.Compare(b.took, a.took), strings.Compare(a.rule, b.rule)) })
 	names := map[string]string{}
 	for _, e := range register.Rules() {
 		names[e.ID.String()] = e.Name

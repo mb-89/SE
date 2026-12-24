@@ -9,8 +9,8 @@ import (
 
 	"se/internal/cli"
 	"se/internal/errid"
-	"se/internal/install"
 	sio "se/internal/io"
+	"se/internal/io/harness/chatwords"
 )
 
 const (
@@ -54,7 +54,7 @@ func Bench(x sio.IO, args []string, foreign string, uses []Use, ask LiveAsk) cli
 		return cli.Refuse(errid.StateForeign, "foreign project: SE keeps no bench here", foreign)
 	}
 	start := x.Clock.Now()
-	if err := x.Files.Write(BenchSample, []byte("# Sample\n\nThe bench checks this file as a changed file.\n"), owner); err != nil {
+	if err := x.Files.Write(BenchSample, []byte("# Sample\n\nThe bench checks this file as a changed file.\n"), ModuleName); err != nil {
 		return cli.Fail(errid.StateWrite, "cannot write "+BenchSample+" ("+err.Error()+")", "check "+benchDir+", then se bench again")
 	}
 	ref := x.Clock.Reference().Seconds()
@@ -102,17 +102,23 @@ func Bench(x sio.IO, args []string, foreign string, uses []Use, ask LiveAsk) cli
 		}
 		record.Uses = append(record.Uses, t)
 	}
-	p := benchDir + "/" + start.UTC().Format("20060102T150405Z") + ".json"
-	b, err := json.MarshalIndent(record, "", " ")
-	if err == nil {
-		err = x.Files.Write(p, append(b, '\n'), owner)
-	}
-	if err != nil {
+	stamp := start.UTC().Format("20060102T150405Z")
+	p := benchDir + "/" + stamp + ".json"
+	if err := keepRun(x, stamp, record); err != nil {
 		return cli.Fail(errid.StateWrite, "cannot keep the bench in "+p+" ("+err.Error()+")", "check "+benchDir+", then se bench again")
 	}
 	a.Result = "overhead per use (limit): " + strings.Join(parts, ", ") +
 		fmt.Sprintf("\nreference task %.2f s, scaled to %g s; kept in %s", ref, referenceTime, p)
 	return a
+}
+
+// keepRun keeps the record of a run in .se/bench/, for the retro.
+func keepRun(x sio.IO, name string, record any) error {
+	b, err := json.MarshalIndent(record, "", " ")
+	if err != nil {
+		return err
+	}
+	return x.Files.Write(benchDir+"/"+name+".json", append(b, '\n'), ModuleName)
 }
 
 // referenceTask is the prompt of the agent bench: fixed work that reads the project and changes nothing.
@@ -125,7 +131,7 @@ const agentLimit = 80
 // (C31 use 4, F25): "reference task with SE: <n> % of the plain agent's time (limit 80 %)".
 func benchAgent(x sio.IO) (string, error) {
 	var times [2]float64
-	for i, args := range [][]string{{"-p", referenceTask, "--agent", install.Agent("claude")}, {"-p", referenceTask}} {
+	for i, args := range [][]string{{"-p", referenceTask, "--agent", chatwords.Agent("claude")}, {"-p", referenceTask}} {
 		var r sio.Result
 		var err error
 		times[i] = seconds(x, func() { r, err = x.Programs.Run("claude", args, "") })
@@ -163,7 +169,7 @@ func BenchCommit(x sio.IO) error {
 	const p = benchRepo + "/" + benchFile
 	old, _ := x.Files.Read(p) // none on the first run
 	n, _ := strconv.Atoi(strings.TrimSpace(string(old)))
-	if err := x.Files.Write(p, []byte(strconv.Itoa(n+1)+"\n"), owner); err != nil {
+	if err := x.Files.Write(p, []byte(strconv.Itoa(n+1)+"\n"), ModuleName); err != nil {
 		return err
 	}
 	_, err = g.Commit("step bench", sio.Trailers{{Key: "SE-Step", Value: "bench"}}, []string{benchFile})

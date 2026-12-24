@@ -10,6 +10,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/tally"
+	"se/internal/work/known"
 	"se/internal/work/state"
 )
 
@@ -18,7 +19,7 @@ const notKnown = "need: none known, for this repository has no cards of se-flow"
 
 // packages gives the value work/packages with one package for each state, WP-1 first.
 func packages(states ...string) sio.Value {
-	v := sio.Value{Name: PackagesName, Provided: true}
+	v := sio.Value{Name: known.PackagesName, Provided: true}
 	for i, s := range states {
 		id := "acme/app#" + string(rune('1'+i))
 		v.Messages = append(v.Messages, &msg.Package{Type: "package", V: msg.Version("package"), ID: id, Issue: id, State: s})
@@ -54,7 +55,7 @@ func TestEveryAnswerEndsWithTheNeed(t *testing.T) {
 	queues := map[string]Need{
 		"need: bless or send back the design of acme/app#1": OneThing(packages("input waiting"), time.Time{}),
 		"need: none": OneThing(packages(), time.Time{}),
-		notKnown:     OneThing(sio.Value{Name: PackagesName}, time.Time{}),
+		notKnown:     OneThing(sio.Value{Name: known.PackagesName}, time.Time{}),
 	}
 	for name, a := range map[string]Answer{
 		"next":     {Next: "3.1", Then: []string{"3.2"}},
@@ -91,7 +92,7 @@ func TestTheNeedAndQAgree(t *testing.T) {
 		{packages("input waiting", "output waiting", "output waiting"), time.Time{}, "need: bless or send back an issue: 3 wait for you, and the command waiting of se-flow names the most valuable one"},
 		{packages("merged", "ready"), time.Time{}, "need: none"},
 		{packages(), read, "need: none (se-flow read the issues on 2026-12-14 at 09:00 UTC)"},
-		{sio.Value{Name: PackagesName}, read, notKnown},
+		{sio.Value{Name: known.PackagesName}, read, notKnown},
 		{newer, read, "need: not known: work/packages holds a package message of version 2; this SE reads version 1"},
 	} {
 		n := OneThing(c.v, c.read)
@@ -114,8 +115,8 @@ func TestTheShownAnswerEndsWithTheNeed(t *testing.T) {
 			_ = x.tree.Seed(state.FlowTool, []byte("the tool"))
 		}
 		x.resolved()
-		saved := Waiting{}
-		x.m.Queue = func() Waiting { return saved }
+		saved := known.Waiting{}
+		x.m.Queue = func() known.Waiting { return saved }
 		x.start()
 		want := func(line string, needs bool) {
 			t.Helper()
@@ -126,12 +127,12 @@ func TestTheShownAnswerEndsWithTheNeed(t *testing.T) {
 			}
 		}
 		want(notKnown, false)
-		saved = waitingIn([]byte(savedTwo))
+		saved = known.WaitingIn([]byte(savedTwo))
 		saved.Packages = saved.Packages[1:]
 		want("need: bless or send back the output of acme/lib#3 (se-flow read the issues on 2026-12-14 at 09:00 UTC)", true)
-		saved = Waiting{File: "acme__fork.waiting.json"}
+		saved = known.Waiting{File: "acme__fork.waiting.json"}
 		want(notKnown, false)
-		saved = Waiting{File: "acme__fork.waiting.json", Read: time.Date(2026, 12, 14, 11, 0, 0, 0, time.UTC), Packages: []msg.Message{}}
+		saved = known.Waiting{File: "acme__fork.waiting.json", Read: time.Date(2026, 12, 14, 11, 0, 0, 0, time.UTC), Packages: []msg.Message{}}
 		want("need: none (se-flow read the issues on 2026-12-14 at 11:00 UTC)", false)
 	}
 }

@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	"se/internal/sentinel/shell"
+	"se/internal/keep"
 )
 
 // Script is one ad hoc script (F22.i): one that came into the repository since the last retro, or one that a session ran again and
@@ -36,7 +36,7 @@ func script(w []string) string {
 	if len(w) == 0 {
 		return ""
 	}
-	if shell.IsScript(w[0]) {
+	if keep.IsScript(w[0]) {
 		return strings.ReplaceAll(w[0], `\`, "/")
 	}
 	if !slices.Contains([]string{"sh", "bash", "zsh", "python", "python3", "py", "node", "ruby", "perl", "pwsh", "powershell"}, strings.TrimSuffix(w[0], ".exe")) {
@@ -48,7 +48,7 @@ func script(w []string) string {
 		case strings.HasPrefix(a, "-c") || a == "-e" || a == "-m" || a == "-" || strings.HasPrefix(a, "-C") || strings.HasPrefix(a, "-E"):
 			return "" // code, or a module
 		case strings.HasPrefix(a, "-"):
-		case shell.IsScript(a):
+		case keep.IsScript(a):
 			return path.Clean(strings.ReplaceAll(a, `\`, "/"))
 		default:
 			return ""
@@ -110,11 +110,5 @@ func (d Disposed) finding() Finding { return plan(code(d.Path), d.Reason, d.acti
 
 // moving gives the scripts that a yes of the person changes: one that stays as it is asks nobody.
 func moving(scripts []Script) []Finding {
-	var out []Finding
-	for _, d := range Dispositions(scripts) {
-		if d.Disposition != Freeze {
-			out = append(out, d.finding())
-		}
-	}
-	return out
+	return Each(Those(Dispositions(scripts), func(d Disposed) bool { return d.Disposition != Freeze }), Disposed.finding)
 }

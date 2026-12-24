@@ -7,7 +7,6 @@ import (
 
 	"se/internal/msg"
 	"se/internal/msg/kit"
-	"se/internal/testkit/hubkit"
 )
 
 // A-1, the card: a note mid-step is recorded with its source (the session), and notes/open lists it without its
@@ -15,7 +14,7 @@ import (
 func TestNoteMidStepRecordedWithSource(t *testing.T) {
 	h := learnOn(t)
 	ask := askOf(t, climateAsk)
-	h.Script(keepCall(t, "s-41", textOf(ask)))
+	h.Script(keepCalls("s-41", textOf(ask))...)
 	a, err := h.Ask(AddName, ask)
 	if err != nil {
 		t.Fatalf("Ask: %v", err)
@@ -35,7 +34,7 @@ func TestNoteMidStepRecordedWithSource(t *testing.T) {
 func TestKeptLocallyOnly(t *testing.T) {
 	h := learnOn(t)
 	ask := askOf(t, examplesAsk)
-	h.Script(keepCall(t, "s-41", textOf(ask)))
+	h.Script(keepCalls("s-41", textOf(ask))...)
 	if _, err := h.Ask(AddName, ask); err != nil {
 		t.Fatalf("Ask: %v", err)
 	}
@@ -49,9 +48,13 @@ func TestKeptLocallyOnly(t *testing.T) {
 // A-3: a refusal of the local store reaches the caller with Q5; notes/open is unchanged.
 func TestLocalStoreRefuses(t *testing.T) {
 	saved := &msg.Note{ID: "n-000000000001", Session: "s-40"}
-	h := learnOn(t, saved)
+	h := learnOn(t)
+	h.Script(holds(2, saved)...)
+	if err := Taken(h.Port(), nil); err != nil {
+		t.Fatal(err)
+	}
 	ask := askOf(t, climateAsk)
-	c := keepCall(t, "s-41", textOf(ask))
+	c := keepCalls("s-41", textOf(ask))[0]
 	c.Reply, _ = json.Marshal(map[string]any{"refused": map[string]any{"cause": "the disk is full",
 		"expectation": "the notes folder is writable", "remedy": "free some space"}})
 	h.Script(c)
@@ -69,8 +72,8 @@ func TestLocalStoreRefuses(t *testing.T) {
 func TestSameNoteSameId(t *testing.T) {
 	h := learnOn(t)
 	ask := askOf(t, climateAsk)
-	c := keepCall(t, "s-41", textOf(ask))
-	h.Script(c, c)
+	c := keepCalls("s-41", textOf(ask))
+	h.Script(append(c, c...)...)
 	a1, err1 := h.Ask(AddName, ask)
 	a2, err2 := h.Ask(AddName, ask)
 	if err1 != nil || err2 != nil {
@@ -99,12 +102,12 @@ func TestNoSessionOrBlankTextRefused(t *testing.T) {
 	noText := askOf(t, climateAsk)
 	delete(noText.Args, "text")
 	for name, ask := range map[string]*msg.Request{"no session": noSession, "blank": blank, "no text": noText} {
-		_, err := New(h.Port(), Local{Port: h.Port()}, nil).Add(ask)
+		_, err := Add(h.Port(), ask)
 		if r := kit.Refused(t, err); r == nil {
 			t.Errorf("%s: not refused", name)
 		}
 	}
-	if _, err := New(h.Port(), Local{Port: h.Port()}, nil).Add(&msg.Note{ID: "n-1", Session: "s-41"}); kit.Refused(t, err) == nil {
+	if _, err := Add(h.Port(), &msg.Note{ID: "n-1", Session: "s-41"}); kit.Refused(t, err) == nil {
 		t.Error("a note message was not refused")
 	}
 	if m := h.Made(); len(m) != 0 {
@@ -117,7 +120,7 @@ func TestNoteFromTheShell(t *testing.T) {
 	h := learnOn(t)
 	ask := askOf(t, climateAsk)
 	ask.Session = ""
-	h.Script(keepCall(t, ShellSession, textOf(ask)))
+	h.Script(keepCalls(ShellSession, textOf(ask))...)
 	if _, err := h.Ask(AddName, ask); err != nil {
 		t.Fatal(err)
 	}
@@ -128,7 +131,7 @@ func TestNoteFromTheShell(t *testing.T) {
 func TestLogLineHasNoText(t *testing.T) {
 	h := learnOn(t)
 	ask := askOf(t, climateAsk)
-	h.Script(keepCall(t, "s-41", textOf(ask)))
+	h.Script(keepCalls("s-41", textOf(ask))...)
 	a, err := h.Ask(AddName, ask)
 	if err != nil {
 		t.Fatalf("Ask: %v", err)
@@ -143,12 +146,29 @@ func TestLogLineHasNoText(t *testing.T) {
 	}
 }
 
-// A-7: Learn starts from the saved notes/open; two adds give three entries.
-func TestOpenSetStartsFromSavedValue(t *testing.T) {
+// A note that another add keeps between the list and its write stands in notes/open too: the list is read again until it is the one written.
+func TestANoteThatComesBetweenIsOpenToo(t *testing.T) {
+	h := learnOn(t)
+	ask := askOf(t, climateAsk)
+	calls := keepCalls("s-41", textOf(ask)) // the keep, the list, and the list after the write
+	mine, other := &msg.Note{ID: ID("s-41", textOf(ask)), Session: "s-41"}, &msg.Note{ID: "n-000000000001", Session: "s-40"}
+	h.Script(append(calls[:2], holds(2, mine, other)...)...)
+	if _, err := h.Ask(AddName, ask); err != nil {
+		t.Fatalf("Ask: %v", err)
+	}
+	if o := open(t, h); len(o) != 2 || o[other.ID] == nil {
+		t.Errorf("notes/open: %+v; want both notes", o)
+	}
+	h.Done()
+}
+
+// A-7: notes/open is what the store holds: a note from before and two adds give three entries.
+func TestOpenSetIsTheStores(t *testing.T) {
 	saved := &msg.Note{ID: "n-000000000001", Session: "s-40"}
-	h := learnOn(t, saved)
+	h := learnOn(t)
 	c1, c2 := askOf(t, climateAsk), askOf(t, examplesAsk)
-	h.Script(keepCall(t, "s-41", textOf(c1)), keepCall(t, "s-41", textOf(c2)))
+	h.Script(keepCalls("s-41", textOf(c1), saved)...)
+	h.Script(keepCalls("s-41", textOf(c2), saved, &msg.Note{ID: ID("s-41", textOf(c1)), Session: "s-41"})...)
 	for _, ask := range []*msg.Request{c1, c2} {
 		if _, err := h.Ask(AddName, ask); err != nil {
 			t.Fatalf("Ask: %v", err)
@@ -164,38 +184,4 @@ func TestOpenSetStartsFromSavedValue(t *testing.T) {
 		}
 	}
 	h.Done()
-}
-
-// fakeStore is a store that is not notes/local: it keeps the notes in memory.
-type fakeStore struct{ kept []*msg.Note }
-
-func (f *fakeStore) Keep(n *msg.Note) (Kept, error) {
-	f.kept = append(f.kept, n)
-	return Kept{Note: &msg.Note{ID: n.ID, Session: n.Session}, Where: "in the test store"}, nil
-}
-
-// A-8: the store is behind one interface: another store gets the note, notes/local is not called, and the log line
-// names the store.
-func TestStoreBehindOneInterface(t *testing.T) {
-	h := hubkit.New(t, instance)
-	f := &fakeStore{}
-	stop, err := New(h.Port(), f, nil).Serve()
-	if err != nil {
-		t.Fatalf("Serve: %v", err)
-	}
-	t.Cleanup(stop)
-	ask := askOf(t, climateAsk)
-	if _, err := h.Ask(AddName, ask); err != nil {
-		t.Fatalf("Ask: %v", err)
-	}
-	if len(f.kept) != 1 || f.kept[0].Text != textOf(ask) || f.kept[0].Session != "s-41" {
-		t.Errorf("the store kept %+v; want the note with its text and session", f.kept)
-	}
-	id := ID("s-41", textOf(ask))
-	if l := logLine(t, h); l.Text != id+" kept in the test store" {
-		t.Errorf("the log line %q", l.Text)
-	}
-	if o := open(t, h); len(o) != 1 || o[id] == nil {
-		t.Errorf("notes/open: %+v", o)
-	}
 }

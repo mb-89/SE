@@ -10,7 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"se/internal/agent/start"
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -91,7 +90,7 @@ func TestARecordedSessionPassesThrough(t *testing.T) {
 		code, out, errs := Run(ev, withBar(nil), h.Hub(), barWorld())
 		want := ""
 		if strings.Contains(string(ev), `"compact"`) { // the restated state after a compaction (AB4.3)
-			want = "[SE] state after compaction: not known; remedy: run se once in the project to start SE's elements"
+			want = told("[SE] state after compaction: not known; remedy: run se once in the project to start SE's elements")
 		}
 		if code != 0 || out != want || errs != "" {
 			t.Errorf("%s: exit %d, stdout %q, stderr %q; want exit 0 and %q", kind(ev), code, out, errs, want)
@@ -442,6 +441,6 @@ func TestACallWaitsForASentinelThatStarts(t *testing.T) {
 }
 
 // Run answers one hook event on h, with fs to read the files of the identity at a session start (AB1.3).
-func Run(stdin []byte, env map[string]string, h sio.Hub, fs start.Reader) (int, string, string) {
+func Run(stdin []byte, env map[string]string, h sio.Hub, fs sio.Files) (int, string, string) {
 	return RunAt(stdin, env, Place{Hub: h, Files: fs})
 }

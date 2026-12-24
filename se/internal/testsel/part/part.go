@@ -4,6 +4,7 @@ package part
 
 import (
 	"se/internal/checks"
+	"se/internal/checks/store"
 	"se/internal/gate"
 	sio "se/internal/io"
 	"se/internal/io/files"
@@ -18,7 +19,7 @@ import (
 // an SE project it starts the element, which checks each file when it changes and tests the files once they are quiet.
 func Run(h host.Host) (func(), error) {
 	env := h.Env
-	h.Each(Checker(func(top string) (sio.IO, bool) { return workspaceIO(h.Memory, env, top, h.Refused) }, startChecks))
+	h.Each(Checker(func(top string) (sio.IO, bool) { return workspaceIO(files.Of(files.Of(h.Memory)), env, top, h.Refused) }, startChecks))
 	return func() {}, nil
 }
 
@@ -51,7 +52,7 @@ func startChecks(_ string, x sio.IO, h sio.Hub) func() {
 	if err != nil {
 		return func() {}
 	}
-	x.Files = files.Patient(x.Files) // it reads the whole project, in the background
+	x.Files = sio.Patient(x.Files) // it reads the whole project, in the background
 	x = gate.For(sentinelname.ModuleName, x)
 	b := testsel.NewBackground(x)
 	var stopOwner func()
@@ -64,7 +65,7 @@ func startChecks(_ string, x sio.IO, h sio.Hub) func() {
 			stopOwner = nil
 		}
 	}
-	stop, err := b.Start(p, func(fs []checks.Finding) { _ = checks.Apply(x, fs) })
+	stop, err := b.Start(p, func(fs []store.Finding) { _ = store.Apply(x, fs) })
 	if err != nil {
 		return func() {}
 	}

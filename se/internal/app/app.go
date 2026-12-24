@@ -18,16 +18,21 @@ import (
 
 	"se/internal/api"
 	"se/internal/checks"
+	"se/internal/checks/itemlist"
+	"se/internal/checks/looks"
+	proserules "se/internal/checks/prose"
+	"se/internal/checks/store"
 	"se/internal/cli"
 	"se/internal/delegate"
 	"se/internal/errid"
 	"se/internal/gate"
 	"se/internal/install"
 	sio "se/internal/io"
-	"se/internal/io/harness"
+	"se/internal/io/harness/chatwords"
 	"se/internal/io/releases"
 	"se/internal/land"
 	"se/internal/learn"
+	"se/internal/learn/oplog"
 	retrospect "se/internal/learn/retro"
 	"se/internal/module/host"
 	"se/internal/msg"
@@ -35,6 +40,8 @@ import (
 	"se/internal/resolve/spelling"
 	"se/internal/settings"
 	"se/internal/state"
+	"se/internal/state/githook"
+	"se/internal/state/session"
 	side "se/internal/tools"
 )
 
@@ -53,9 +60,9 @@ type Tests interface {
 }
 
 type (
-	afterEdit = func(x sio.IO, chat, p string) ([]checks.Finding, string)
+	afterEdit = func(x sio.IO, chat, p string) ([]store.Finding, string)
 	// SoonAfterEdit does not wait long: late gets what comes after the answer.
-	SoonAfterEdit = func(x sio.IO, p string, late func(found []checks.Finding, line string)) ([]checks.Finding, string)
+	SoonAfterEdit = func(x sio.IO, p string, late func(found []store.Finding, line string)) ([]store.Finding, string)
 )
 
 type command func(x sio.IO, args []string, t cli.Term) cli.Answer
@@ -67,18 +74,22 @@ func commands(ts Tests) map[string]command {
 		"bench": func(x sio.IO, args []string, _ cli.Term) cli.Answer {
 			return learn.Bench(x, args, foreign(x), benchUses(ts), liveAsk(x))
 		},
-		"pre-push": func(x sio.IO, args []string, t cli.Term) cli.Answer { return land.PrePush(x, schema(), args, t.In) },
+		"pre-push": func(x sio.IO, args []string, t cli.Term) cli.Answer {
+			return land.PrePush(x, schema(), args, t.In, githook.StartHooks, install.Verify)
+		},
 		"update":   func(x sio.IO, args []string, t cli.Term) cli.Answer { return install.Update(x, args, t.Err) },
-		"trace":    func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Trace(x, args) },
-		"fits":     func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Fits(x, args) },
+		"trace":    func(x sio.IO, args []string, _ cli.Term) cli.Answer { return itemlist.Trace(x, args) },
+		"fits":     func(x sio.IO, args []string, _ cli.Term) cli.Answer { return looks.Fits(x, args) },
 		"version":  func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return version(x) },
 		"showcase": showcase,
 		"step":     stepDone,
 		"findings": func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Findings(x, args) },
-		"state":    func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.State(x, args, checks.Critical(x)) },
-		"check":    func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Check(x, args) },
-		"mode":     func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return cli.Result(state.Mode(x)) },
-		"test":     func(x sio.IO, args []string, t cli.Term) cli.Answer { return ts.Test(x, args, t.Err) },
+		"state": func(x sio.IO, args []string, _ cli.Term) cli.Answer {
+			return session.State(x, args, store.Critical(x))
+		},
+		"check": func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Check(x, args) },
+		"mode":  func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return cli.Result(state.Mode(x)) },
+		"test":  func(x sio.IO, args []string, t cli.Term) cli.Answer { return ts.Test(x, args, t.Err) },
 	}
 }
 
@@ -178,13 +189,13 @@ func here(x sio.IO, ts Tests, source string) map[string]cli.Here {
 	add(newName, "new", x, func(x sio.IO, args map[string]any, _ cli.Term) cli.Answer { return newProject(x, args) })
 	add("push/package", "push", x, func(x sio.IO, args map[string]any, _ cli.Term) cli.Answer {
 		bump, _ := args["bump"].(string)
-		return land.Land{Tests: ts}.PushWork(x, schema(), bump)
+		return land.Land{Tests: ts}.PushWork(x, schema(), bump, install.Verify)
 	})
 	add("retro/run", "retro", x, func(x sio.IO, args map[string]any, t cli.Term) cli.Answer { return retro(x, ts, args, t) })
 	add("retro/decide", "retro answer", x, func(x sio.IO, args map[string]any, _ cli.Term) cli.Answer { return retroAnswer(x, args) })
 	y := land.NoChat(x) // the findings of a release are kept at the project's levels too (Q9)
 	add("release/start", "release", y, func(x sio.IO, _ map[string]any, t cli.Term) cli.Answer {
-		return land.Land{Tests: ts}.Release(land.NoChat(x), schema(), t)
+		return land.Land{Tests: ts}.Release(land.NoChat(x), schema(), t, install.Verify)
 	})
 	return out
 }
@@ -203,7 +214,7 @@ func benchUses(ts Tests) []learn.Use {
 		{Name: "checkpoint", Limit: 1, Run: learn.BenchCommit},
 		{Name: "prose", Limit: 1, Run: func(x sio.IO) error { // the prose rules on a changed file (CR-13 #829)
 			b, err := x.Files.Read(learn.BenchSample)
-			checks.Prose(b)
+			proserules.Find(b)
 			return err
 		}},
 		{Name: "trace", Limit: 2}, // the bench has no run of the trace check yet
@@ -219,7 +230,7 @@ func foreign(x sio.IO) string {
 }
 
 // schema is the key schema (C04): the settings that the built-in manifests declare, and the level of each rule, with their defaults.
-func schema() state.Schema { return state.NewSchema(manifestSettings(), checks.Settings()) }
+func schema() state.Schema { return state.NewSchema(manifestSettings(), store.Settings()) }
 
 // manifestSettings gives the parameters of the built-in manifests with their defaults; none when they cannot load.
 func manifestSettings() map[string]any {
@@ -244,21 +255,19 @@ func calls() sio.Calls {
 		"E2.setting": func(x sio.IO, args json.RawMessage) (any, error) {
 			return state.SettingCall(x, schema(), args)
 		},
-		"E2.step":     state.StepCall,
-		"E2.gates":    state.GatesCall,
 		"E5.delegate": delegate.DelegateCall,
 		"E9.log": func(x sio.IO, args json.RawMessage) (any, error) {
-			found, err := learn.LogCall(x, args)
-			return nil, errors.Join(err, checks.Apply(x, found))
+			found, err := oplog.LogCall(x, args)
+			return nil, errors.Join(err, store.Apply(x, found))
 		},
 	}
-	maps.Copy(c, checks.Calls())
+	maps.Copy(c, store.Calls())
 	return c
 }
 
 // WithCalls gives x with the calls of the elements beside those that the program handed in.
 func WithCalls(x sio.IO) sio.IO {
-	if _, has := x.Calls["E2.step"]; !has {
+	if _, has := x.Calls["E5.delegate"]; !has {
 		c := calls()
 		maps.Copy(c, x.Calls)
 		x.Calls = c
@@ -275,7 +284,7 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO, ts 
 	}
 	for i := 0; i+1 < len(args) && (args[i] == "--chat" || args[i] == cli.InOption); i += 2 {
 		if args[i] == "--chat" { // the agent's chat, as the door gives it (CR-13 #815)
-			x.Env = harness.WithChat(x.Env, args[i+1])
+			x.Env = chatwords.WithChat(x.Env, args[i+1])
 		}
 	}
 	in, args := cli.Options(args)
@@ -445,9 +454,9 @@ func caseFix(name string, names []string) (string, bool) {
 func failed(a cli.Answer, what string) cli.Answer {
 	switch a.Kind {
 	case cli.Critical:
-		return a.Report(api.Finding{Rule: checks.FailRule, Path: what, Severity: "warning", Cause: a.Note.Cause, Remedy: a.Note.Remedy})
+		return a.Report(api.Finding{Rule: store.FailRule, Path: what, Severity: "warning", Cause: a.Note.Cause, Remedy: a.Note.Remedy})
 	case cli.Done:
-		return a.Report(api.Closed(checks.FailRule, what))
+		return a.Report(api.Closed(store.FailRule, what))
 	}
 	return a
 }
@@ -458,7 +467,7 @@ func logged(x sio.IO, a cli.Answer, source, cmd string) cli.Answer {
 	if a.Logged || state.Mode(x) != "SE" {
 		return a
 	}
-	found, _ := learn.Log(x, source, "se "+cmd, results()[a.Kind], a.Details...)
+	found, _ := oplog.Log(x, source, "se "+cmd, results()[a.Kind], a.Details...)
 	a.Logged = true
 	return a.Report(found...)
 }
@@ -469,19 +478,19 @@ func Used(x sio.IO, source, name string) {
 	if state.Mode(x) != "SE" {
 		return
 	}
-	found, _ := learn.Log(x, source, "se "+name, "asked")
+	found, _ := oplog.Log(x, source, "se "+name, "asked")
 	report(x, cli.Answer{Findings: found})
 }
 
 // Passed writes into the op log that n tool calls passed with no verdict of the sentinel, because of cause: the retro shows each time.
 func Passed(x sio.IO, n int, cause string) {
-	found, _ := learn.Log(x, "hook", "tool calls", retrospect.Unchecked, fmt.Sprint(n), cause)
+	found, _ := oplog.Log(x, "hook", "tool calls", retrospect.Unchecked, fmt.Sprint(n), cause)
 	report(x, cli.Answer{Findings: found})
 }
 
 // report keeps and closes the findings the command met (C05); a failure is a warning.
 func report(x sio.IO, a cli.Answer) cli.Answer {
-	if err := checks.Apply(x, a.Findings); err != nil {
+	if err := store.Apply(x, a.Findings); err != nil {
 		a = a.Warn("findings not kept ("+err.Error()+")", "run the command again: se starts or joins the hub, which keeps the findings")
 	}
 	return a
@@ -504,7 +513,7 @@ func hook(x sio.IO, ts Tests, cmd string, stdin io.Reader) (cli.Answer, string, 
 		// A payload in no dialect SE reads is allowed and logged: a rule that blocks all work is worse (C29).
 		a := cli.Result("")
 		if state.Mode(x) == "SE" {
-			found, _ := learn.Log(x, "hook", "se "+cmd, err.Error())
+			found, _ := oplog.Log(x, "hook", "se "+cmd, err.Error())
 			a = a.Report(found...)
 		}
 		return a, ev.Kind, x
@@ -532,15 +541,15 @@ func hook(x sio.IO, ts Tests, cmd string, stdin io.Reader) (cli.Answer, string, 
 func answer(x sio.IO, ev sio.Event, tests afterEdit, said *checks.Said) cli.Answer {
 	switch ev.Kind {
 	case "session-start":
-		a := state.Start(x, schema(), ev)
+		a := session.Start(x, schema(), ev, install.Verify, install.TestedOn())
 		if line := setHooks(x, ev.Chat); line != "" {
 			a.Result = strings.TrimPrefix(a.Result+"\n"+line, "\n")
 		}
 		return a
 	case "session-end":
-		return state.End(x, ev)
+		return session.End(x, ev)
 	case "pre-compact":
-		return state.Handover(x) // before a compaction (F5, C39)
+		return session.Handover(x) // before a compaction (F5, C39)
 	case "post-tool":
 		return checks.After(x, ev, said, tests)
 	}
@@ -571,10 +580,10 @@ type Desk struct {
 // answer. A change of a setting waits for that: it would make the file that the others are then not written to.
 func (d *Desk) restored(x sio.IO, ev sio.Event) sio.Answer {
 	out := sio.Answer{Event: ev.Kind}
-	if _, ok := d.back.Load(ev.Chat); ok || ev.Kind == "session-start" && state.Source(ev) != "resume" { // the machine may have started again since the last turn
+	if _, ok := d.back.Load(ev.Chat); ok || ev.Kind == "session-start" && session.Source(ev) != "resume" { // the machine may have started again since the last turn
 		return out
 	}
-	lost, err := state.Restored(x, ev.Chat, settings.Replay)
+	lost, err := session.Restored(x, ev.Chat, settings.Replay)
 	switch {
 	case err == nil:
 		d.back.Store(ev.Chat, true)
@@ -598,8 +607,8 @@ type later struct {
 type lateOf struct{ agent, path string }
 
 // edited gives what the tests say to the change of the file p (Desk.Soon); what comes late waits for Late.
-func (d *Desk) edited(x sio.IO, chat, agent, p string) ([]checks.Finding, string) {
-	return d.Soon(x, p, func(found []checks.Finding, line string) {
+func (d *Desk) edited(x sio.IO, chat, agent, p string) ([]store.Finding, string) {
+	return d.Soon(x, p, func(found []store.Finding, line string) {
 		tell := checks.Late(x, chat, p, found, line)
 		d.late.mu.Lock()
 		defer d.late.mu.Unlock()
@@ -651,7 +660,7 @@ func (d *Desk) Answer(x sio.IO, ev sio.Event) sio.Answer {
 			Agent string `json:"agent_id"` // of a subagent; "" for the agent of the session
 		}{}
 		_ = json.Unmarshal(ev.Raw, &who)
-		edited := func(x sio.IO, chat, p string) ([]checks.Finding, string) { return d.edited(x, chat, who.Agent, p) }
+		edited := func(x sio.IO, chat, p string) ([]store.Finding, string) { return d.edited(x, chat, who.Agent, p) }
 		return hooked(x, checks.After(x, ev, &d.said, edited), "hook "+ev.Kind).Event(ev.Kind)
 	}
 	if ev.Kind == "prompt" || ev.Kind == "typed-command" {
@@ -660,12 +669,12 @@ func (d *Desk) Answer(x sio.IO, ev sio.Event) sio.Answer {
 	defer d.turn.Take(x.Clock, deskTurn)()
 	if ev.Kind == "session-start" {
 		d.said.Forget(ev.Chat)
-		if src := state.Source(ev); !d.noted.Swap(false) && (src == "compact" || src == "clear") {
+		if src := session.Source(ev); !d.noted.Swap(false) && (src == "compact" || src == "clear") {
 			// No daemon ran when the context went: the project is as it was then, so the handover is too.
-			hooked(x, state.Handover(x), "hook pre-compact")
+			hooked(x, session.Handover(x), "hook pre-compact")
 		}
 		out := hooked(x, answer(x, ev, nil, &d.said), "hook "+ev.Kind).Event(ev.Kind)
-		for _, line := range []string{state.SizeNote(x), d.restored(x, ev).Notice} { // for the person, and the agent knows it too
+		for _, line := range []string{session.SizeNote(x), d.restored(x, ev).Notice} { // for the person, and the agent knows it too
 			out.Notice, out.Context = strings.Trim(out.Notice+"\n"+line, "\n"), strings.Trim(out.Context+"\n"+line, "\n")
 		}
 		return out
@@ -700,7 +709,7 @@ func Suspects(x sio.IO) string {
 	if state.Mode(x) != "SE" {
 		return ""
 	}
-	return checks.LookText(WithCalls(x))
+	return looks.LookText(WithCalls(x))
 }
 
 // version is `se version`: the release, and the day of the commit that the installed SE is of (install.Date).

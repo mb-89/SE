@@ -168,7 +168,7 @@ func program(w []string) []string {
 		switch {
 		case strings.HasPrefix(w[0], "#"):
 			return nil
-		case assignment(w[0]), slices.Contains([]string{"do", "then", "else", "if", "!", "time", "sudo", "nohup", "{", "}"}, w[0]):
+		case assignment.MatchString(w[0]), slices.Contains([]string{"do", "then", "else", "if", "!", "time", "sudo", "nohup", "{", "}"}, w[0]):
 			w = w[1:]
 		case w[0] == "timeout" && len(w) > 2:
 			w = w[2:]
@@ -179,19 +179,8 @@ func program(w []string) []string {
 	return nil
 }
 
-// assignment says whether a shell word is a variable assignment (NAME=value).
-func assignment(w string) bool {
-	name, _, ok := strings.Cut(w, "=")
-	if !ok || name == "" {
-		return false
-	}
-	for i, r := range name {
-		if !(r == '_' || r >= 'A' && r <= 'Z' || r >= 'a' && r <= 'z' || i > 0 && r >= '0' && r <= '9') {
-			return false
-		}
-	}
-	return true
-}
+// assignment is a shell word that sets a variable (NAME=value).
+var assignment = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*=`)
 
 // mine gives the repeated sequences of the chats' verbs, the most frequent first, then the longest. A sequence is
 // counted within a chat, each place it starts; one verb repeated is no sequence; a sequence that is part of a
@@ -226,10 +215,6 @@ func mine(chats [][]string) []Sequence {
 
 // part says whether g is a run of verbs inside f.
 func part(g, f []string) bool {
-	for i := 0; i+len(g) <= len(f); i++ {
-		if slices.Equal(g, f[i:i+len(g)]) {
-			return true
-		}
-	}
-	return false
+	joined := func(verbs []string) string { return "\x00" + strings.Join(verbs, "\x00") + "\x00" }
+	return strings.Contains(joined(f), joined(g))
 }

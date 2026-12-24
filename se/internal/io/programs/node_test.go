@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 // realNode gives a project with the script text, for the real Node.

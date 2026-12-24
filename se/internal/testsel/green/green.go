@@ -10,17 +10,19 @@ import (
 	"strings"
 
 	"se/internal/api"
-	"se/internal/checks"
+	"se/internal/checks/store"
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/releases"
 	"se/internal/items"
+	"se/internal/keep"
 	"se/internal/msg"
 	"se/internal/sentinel/sentinelname"
 	"se/internal/state"
 	"se/internal/testsel"
 	"se/internal/testsel/elements"
 	"se/internal/testsel/words"
+	"se/internal/work/output"
 	wstate "se/internal/work/state"
 )
 
@@ -66,7 +68,7 @@ func Point(x sio.IO, run testsel.Outcome, changed []string, own bool) (found []a
 		els = append(els, elements.Element{ID: i.ID, Paths: paths(i.Labels["Files"], tree), Uses: usesOf(i.Labels["Uses"], arch.Items.Prefix)})
 	}
 	files := slices.DeleteFunc(slices.Clone(tree), func(p string) bool {
-		return !isCode(p) || checks.IsTest(p) || besides(steps, p) || elements.Of(els, p) == nil && generated(x, p)
+		return !isCode(p) || keep.IsTest(p) || besides(steps, p) || elements.Of(els, p) == nil && generated(x, p)
 	})
 	uses, err := usesIn(x, run, files)
 	if err != nil {
@@ -85,7 +87,7 @@ func Point(x sio.IO, run testsel.Outcome, changed []string, own bool) (found []a
 			notes = append(notes, cli.Note{Cause: "which element uses which is compared for Go only", Remedy: "read the imports of the other code by hand"})
 		}
 	}
-	return checks.InForce(x, found), notes, nil
+	return store.InForce(x, found), notes, nil
 }
 
 // tellNow says whether SE tells now that only Go is compared for its uses: once per version of SE, on each machine.
@@ -171,7 +173,7 @@ func isCode(p string) bool {
 // the output of a step that does not build.
 func besides(steps []state.Step, p string) bool {
 	if items.Planted(p) || slices.ContainsFunc(strings.Split(p, "/"), func(d string) bool {
-		return strings.HasPrefix(d, ".") || d == "vendor" || slices.Contains(wstate.Junk(), d)
+		return strings.HasPrefix(d, ".") || d == "vendor" || slices.Contains(output.Junk(), d)
 	}) {
 		return true
 	}
@@ -183,7 +185,7 @@ func besides(steps []state.Step, p string) bool {
 // generated says whether a program wrote the file p.
 func generated(x sio.IO, p string) bool {
 	b, err := x.Files.Read(p)
-	return err == nil && checks.Made(b[:min(len(b), 1000)])
+	return err == nil && keep.Made(b[:min(len(b), 1000)])
 }
 
 // usesIn gives which folder of the Go code in files imports which. run knows what go list said to the tests of the push.

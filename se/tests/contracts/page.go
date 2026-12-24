@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"se/internal/msg"
+	"se/internal/msg/wiring"
 )
 
 // Page gives the page of the contracts. faults are those of Check, and known the errors that stood
@@ -17,7 +17,7 @@ func Page(s Source, cs []Case, faults []Fault, known []string) string {
 	var values, requests, examples, errors int
 	for _, n := range names {
 		c := s.Contracts[n]
-		if c.Kind == msg.KindValue {
+		if c.Kind == wiring.KindValue {
 			values++
 		} else {
 			requests++
@@ -25,7 +25,7 @@ func Page(s Source, cs []Case, faults []Fault, known []string) string {
 		examples += len(c.Examples.Keys)
 		errors += len(c.Errors.Keys)
 	}
-	count, always := map[msg.Dir]int{}, 0
+	count, always := map[wiring.Dir]int{}, 0
 	for _, c := range cs {
 		if c.Always {
 			always++
@@ -41,7 +41,7 @@ func Page(s Source, cs []Case, faults []Fault, known []string) string {
 		}
 	}
 	md := []string{"# 6.3 Contracts between elements", "",
-		"Generated from the contracts that SE runs: `" + ContractsSource + "`, and the `examples.cue` and `module.yaml` of each module. " +
+		"Generated from the contracts that SE runs: `" + ContractsSource + "`, and the `contract.cue`, `examples.cue` and `module.yaml` of each module. " +
 			"Do not edit it: run `go run ./tests/contracts/write contracts.md` in `se/`. A value has one writer and any number of readers; a request has any number of " +
 			"callers and one responder. Every message crosses the hub; no element names another. Each contract test runs in " +
 			"the element's own suite with the kit of MSG1, against the CUE contract of its name. No test needs judgement: " +
@@ -49,7 +49,7 @@ func Page(s Source, cs []Case, faults []Fault, known []string) string {
 		fmt.Sprintf("Check: %d errors, %d known errors, %d warnings. %d values, %d requests, %d types, %d instances, %d outside things.",
 			len(fresh), len(faults)-warnings-len(fresh), warnings, values, requests, len(s.Types), len(s.Instances), len(s.Outside)), "",
 		fmt.Sprintf("Counts: %d examples, %d error cases, %d generated tests (%d responder, %d caller, %d writer, %d reader), and %d checks that are always on.",
-			examples, errors, count[msg.DirAnswer]+count[msg.DirCall]+count[msg.DirOut]+count[msg.DirIn], count[msg.DirAnswer], count[msg.DirCall], count[msg.DirOut], count[msg.DirIn], always), ""}
+			examples, errors, count[wiring.DirAnswer]+count[wiring.DirCall]+count[wiring.DirOut]+count[wiring.DirIn], count[wiring.DirAnswer], count[wiring.DirCall], count[wiring.DirOut], count[wiring.DirIn], always), ""}
 	if len(faults) > 0 {
 		md = append(md, "## Check", "", "A known error stood there before this page read the contracts that SE runs. A new one is refused.", "")
 		for _, f := range faults {
@@ -95,7 +95,7 @@ func Page(s Source, cs []Case, faults []Fault, known []string) string {
 		}
 		slices.Sort(rest)
 		kind, carries := c.Kind, c.Type
-		if c.Kind == msg.KindRequest {
+		if c.Kind == wiring.KindRequest {
 			carries = c.Asks + " → " + c.Answers
 			if c.Reserved {
 				kind += " (act)"
@@ -178,7 +178,7 @@ func pairs(s Source) map[[2]string]map[string]bool {
 			out[p][label] = true
 		}
 		for _, r := range s.Wiring.Readers(n) {
-			if s.Contracts[n].Kind == msg.KindValue {
+			if s.Contracts[n].Kind == wiring.KindValue {
 				flow(lead.Instance, r.Instance, n)
 				continue
 			}

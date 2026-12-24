@@ -7,6 +7,9 @@ import (
 	"path"
 	"slices"
 	"strings"
+
+	"se/internal/checks/say"
+	"se/internal/checks/store"
 )
 
 // The answer of a check with more findings than a reader takes in: a count for each rule in place of a list. A project that
@@ -25,53 +28,46 @@ const noItem = "write the first item: "
 const storyPage = "a page such as docs/stories/S1.md with the front matter id: S1 and kind: story, which says what somebody wants"
 
 // firstOf says whether f is one of the findings for the code of a project that holds no item.
-func firstOf(f Finding) bool { return strings.HasPrefix(f.Remedy, noItem) }
-
-// codePath is the path of the one finding for all code of a project with no item.
-const codePath = "the code"
+func firstOf(f store.Finding) bool { return strings.HasPrefix(f.Remedy, noItem) }
 
 // fold makes the findings of the code of a project with no item one finding, with their count: they have one cause and one
 // remedy, and each file with a finding of its own would hide the rest.
 func (r *Result) fold() {
-	var one *Finding
+	var one *store.Finding
 	n := 0
-	r.Found = slices.DeleteFunc(slices.Clone(r.Found), func(f Finding) bool {
-		if !firstOf(f) || f.Path == codePath {
-			return f.Path == codePath
+	r.Found = slices.DeleteFunc(slices.Clone(r.Found), func(f store.Finding) bool {
+		if !firstOf(f) || f.Path == store.CodePath {
+			return f.Path == store.CodePath
 		}
 		if n++; one == nil {
-			one = &Finding{Rule: f.Rule, Severity: f.Severity, Path: codePath, Remedy: f.Remedy, Cause: f.Path}
+			one = &store.Finding{Rule: f.Rule, Severity: f.Severity, Path: store.CodePath, Remedy: f.Remedy, Cause: f.Path}
 		}
 		return true
 	})
 	if one == nil {
 		return
 	}
-	files := "1 code file"
-	if n > 1 {
-		files = fmt.Sprintf("%d code files", n)
-	}
-	one.Cause = fmt.Sprintf("the project has no item, so nothing says what its code is for: %s with no serves line, such as %s", files, one.Cause)
+	one.Cause = fmt.Sprintf("the project has no item, so nothing says what its code is for: %s with no serves line, such as %s", say.Counted(n, "code file", "code files"), one.Cause)
 	r.Found = append(r.Found, *one)
 }
 
 // folded gives the one finding of the code as it is kept; with none, what was kept goes.
-func (r Result) folded() (keptFile, error) {
+func (r Result) folded() (store.KeptFile, error) {
 	r.fold()
-	fs, err := ShapeAll(slices.DeleteFunc(r.Found, func(f Finding) bool { return f.Path != codePath }))
-	return keptFile{p: codePath, shaped: fs}, err
+	fs, err := store.ShapeAll(slices.DeleteFunc(r.Found, func(f store.Finding) bool { return f.Path != store.CodePath }))
+	return store.KeptFile{Path: store.CodePath, Shaped: fs}, err
 }
 
 // alone gives the findings that are kept with their own file.
-func alone(fs []Finding) []Finding {
+func alone(fs []store.Finding) []store.Finding {
 	return slices.DeleteFunc(slices.Clone(fs), firstOf)
 }
 
 // grouped gives the findings by rule, the most frequent first: the count, some examples, the folders with the most, and how
 // to work them off. "" when they are few, or all of one file: then a list says more.
-func grouped(found []Finding) string {
+func grouped(found []store.Finding) string {
 	type kind struct{ rule, severity string } // the old places of a rule can be warnings beside its errors
-	by := map[kind][]Finding{}
+	by := map[kind][]store.Finding{}
 	files := map[string]bool{}
 	for _, f := range found {
 		k := kind{f.Rule, f.Severity}
@@ -88,7 +84,7 @@ func grouped(found []Finding) string {
 	for _, k := range rules {
 		id, fs := k.rule, by[k]
 		in := map[string]bool{}
-		var examples []Finding
+		var examples []store.Finding
 		for _, f := range fs {
 			if !in[f.Path] && len(examples) < maxExamples {
 				examples = append(examples, f)
@@ -105,13 +101,10 @@ func grouped(found []Finding) string {
 		}
 		if most := folders(fs); len(most) > 1 {
 			var each []string
-			for _, m := range most[:min(len(most), maxFolders)] {
+			for _, m := range most {
 				each = append(each, fmt.Sprintf("%s %d", m.path, m.n))
 			}
-			if n := len(most) - maxFolders; n > 0 {
-				each = append(each, fmt.Sprintf("and %d more places", n))
-			}
-			out = append(out, "  where: "+strings.Join(each, ", "))
+			out = append(out, "  where: "+strings.Join(say.AtMost(each, maxFolders, "and %d more places"), ", "))
 			if next == "" {
 				next = id + " " + most[len(most)-1].path // the smallest place of the most frequent rule: a start that ends soon
 			}
@@ -133,7 +126,7 @@ type placeCount struct {
 }
 
 // folders gives the places below the folder that holds all of fs, those with the most findings first.
-func folders(fs []Finding) []placeCount {
+func folders(fs []store.Finding) []placeCount {
 	top := path.Dir(fs[0].Path)
 	for _, f := range fs {
 		for top != "." && !strings.HasPrefix(f.Path, top+"/") {

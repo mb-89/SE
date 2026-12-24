@@ -10,10 +10,11 @@ import (
 	"se/internal/errid"
 	"se/internal/install"
 	sio "se/internal/io"
-	"se/internal/io/localdoor"
+	"se/internal/io/harness/chatwords"
+	"se/internal/io/localdoor/talk"
 	"se/internal/io/releases"
 	"se/internal/learn"
-	"se/internal/state"
+	"se/internal/state/session"
 )
 
 // showcasePrompt is the first prompt of the showcase (CR-13 #842): a small fixed goal. The goal may change later;
@@ -39,7 +40,7 @@ func showcase(x sio.IO, _ []string, t cli.Term) cli.Answer {
 		return *no
 	}
 	fmt.Fprintln(t.Out, "showcase project: "+folder)
-	agent := install.Agent(found[0])
+	agent := chatwords.Agent(found[0])
 	args := []string{"--agent", agent, showcasePrompt}
 	if found[0] == "copilot" {
 		args = []string{"--agent", agent, "-i", showcasePrompt} // copilot takes a first prompt of a session with -i
@@ -53,7 +54,7 @@ func showcase(x sio.IO, _ []string, t cli.Term) cli.Answer {
 
 // scratch makes a new SE project of the name in the temp folder, with the files of the starters in its first commit, and gives its
 // modules and its folder. With no temp folder it stands in the working folder, and folder is its name alone.
-func scratch(x sio.IO, name string, starters ...state.Starter) (here sio.IO, folder string, no *cli.Answer) {
+func scratch(x sio.IO, name string, starters ...session.Starter) (here sio.IO, folder string, no *cli.Answer) {
 	here, folder = x, name
 	if x.Temp != "" && x.At != nil && x.OS != nil {
 		var err error
@@ -63,7 +64,7 @@ func scratch(x sio.IO, name string, starters ...state.Starter) (here sio.IO, fol
 		}
 		here = at(x, x.Temp)
 	}
-	if a := state.Make(here, name, false, starters...); a.Kind != cli.Done {
+	if a := session.Make(here, name, false, "", starters...); a.Kind != cli.Done {
 		return here, "", &a
 	}
 	if x.At != nil && folder != name {
@@ -75,7 +76,7 @@ func scratch(x sio.IO, name string, starters ...state.Starter) (here sio.IO, fol
 // liveAsk gives what the live tests of an overhaul need: a scratch project in the temp folder, and what a start of SE says of
 // this SE. With no temp folder they do not run: a project inside the person's would load the rules of that one.
 func liveAsk(x sio.IO) learn.LiveAsk {
-	ask := learn.LiveAsk{Version: releases.This(), Never: []string{localdoor.NoAnswer, "retro due"}}
+	ask := learn.LiveAsk{Version: releases.This(), Never: []string{talk.NoAnswer, "retro due"}}
 	if x.Temp == "" || x.At == nil || x.OS == nil {
 		return ask
 	}

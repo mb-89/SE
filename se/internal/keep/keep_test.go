@@ -355,3 +355,28 @@ func TestFence(t *testing.T) {
 		}
 	}
 }
+
+// Which items of a list are the same ones: those of the longest common row stay with their comments, as many new as old between two of
+// them are the same items changed, and any other new item comes behind the one before it. A comment above an item stays where it is.
+func TestTheItemsOfAListThatStay(t *testing.T) {
+	const from = "l:\n  # A\n  - a # 1\n  # B\n  - b # 2\n  - a # 3\n  # C\n  - c # 4\n"
+	for _, c := range []struct{ name, to, want string }{
+		{"added on top", "[z, a, b, a, c]", "l:\n  # A\n  - z\n  - a # 1\n  # B\n  - b # 2\n  - a # 3\n  # C\n  - c # 4\n"},
+		{"added between two", "[a, b, z, a, c]", "l:\n  # A\n  - a # 1\n  # B\n  - b # 2\n  - z\n  - a # 3\n  # C\n  - c # 4\n"},
+		{"added at the end, twice the same", "[a, b, a, c, c]", "l:\n  # A\n  - a # 1\n  # B\n  - b # 2\n  - a # 3\n  # C\n  - c # 4\n  - c\n"},
+		{"the first of two gone", "[b, a, c]", "l:\n  # A\n  # 1\n  # B\n  - b # 2\n  - a # 3\n  # C\n  - c # 4\n"},
+		{"the second of two gone", "[a, b, c]", "l:\n  # A\n  - a # 1\n  # B\n  - b # 2\n  # 3\n  # C\n  - c # 4\n"},
+		{"both of two gone", "[b, c]", "l:\n  # A\n  # 1\n  # B\n  - b # 2\n  # 3\n  # C\n  - c # 4\n"},
+		{"the last moved to the top", "[c, a, b, a]", "l:\n  # A\n  - c\n  - a # 1\n  # B\n  - b # 2\n  - a # 3\n  # C\n  # 4\n"},
+		{"the first moved to the end", "[b, a, c, a]", "l:\n  # A\n  # 1\n  # B\n  - b # 2\n  - a # 3\n  # C\n  - c # 4\n  - a\n"},
+		{"two changed places", "[b, a, a, c]", "l:\n  # A\n  # 1\n  # B\n  - b # 2\n  - a # 3\n  - a\n  # C\n  - c # 4\n"},
+		{"one changed", "[a, z, a, c]", "l:\n  # A\n  - a # 1\n  # B\n  - z # 2\n  - a # 3\n  # C\n  - c # 4\n"},
+		{"one changed, one added", "[a, y, z, a, c]", "l:\n  # A\n  - a # 1\n  # B\n  # 2\n  - y\n  - z\n  - a # 3\n  # C\n  - c # 4\n"},
+		{"all others", "[x, y]", "l:\n  # A\n  # 1\n  # B\n  # 2\n  # 3\n  # C\n  # 4\n  - x\n  - y\n"},
+	} {
+		got, err := YAML([]byte(from), tree(t, "l: "+c.to))
+		if err != nil || string(got) != c.want {
+			t.Errorf("%s: %v\n%q\nwant\n%q", c.name, err, got, c.want)
+		}
+	}
+}

@@ -10,24 +10,29 @@ import (
 	"se/internal/io/vcs"
 	"se/internal/module/host"
 	"se/internal/msg"
-	pstate "se/internal/state"
+	"se/internal/work/known"
 )
 
-// Run is the part of the Work module (MOD1.9.2 H2): in each workspace it runs the module (Start), with the person's
+// Part gives the part of the Work module (MOD1.9.2 H2): in each workspace it runs the module (Start), with the person's
 // queue that se-flow saved on this machine.
-func Run(h host.Host) (func(), error) {
-	h.Each(func(top string, hb sio.Hub) func() {
-		x := gate.For(ModuleName, sio.IO{Env: h.Env, Refused: h.Refused, Files: files.Real{Root: top, Clock: clock.Real{}, Memory: h.Memory}, VCS: &vcs.Real{Dir: top, Memory: h.Memory}})
-		return start(&Module{Files: x.Files, Queue: SavedQueue(h.Memory, h.Env, top),
-			Merges: &pstate.Merges{Files: x.Files, Git: x.VCS}}, top, hb)
-	})
-	return func() {}, nil
+func Part(model Model, merges func(f sio.Files, g sio.VersionControl) Merges) host.Part {
+	return func(h host.Host) (func(), error) {
+		h.Each(func(top string, hb sio.Hub) func() {
+			x := gate.For(ModuleName, sio.IO{Env: h.Env, Refused: h.Refused, Files: files.Real{Root: top, Clock: clock.Real{}, Memory: files.Of(h.Memory)}, VCS: &vcs.Real{Dir: top, Memory: files.Of(h.Memory)}})
+			m := New(nil, x.Files, model, merges(x.Files, x.VCS))
+			m.Queue = known.SavedQueue(files.Of(h.Memory), h.Env, top)
+			return start(m, top, hb)
+		})
+		return func() {}, nil
+	}
 }
 
 // Start runs the Work module on h for the workspace at top, whose files f reaches (WQ1.2, DEC-U46): the one writer of
 // work/state, and the answer to next/get. It gives the stop. A module that cannot start answers nothing, and a reader
-// of work/state sees that it is not known.
-func Start(top string, f sio.Files, h sio.Hub) func() { return start(&Module{Files: f}, top, h) }
+// of work/state sees that it is not known. It is for a process that lives as long as one command (NoMerges).
+func Start(top string, f sio.Files, model Model, h sio.Hub) func() {
+	return start(New(nil, f, model, NoMerges{}), top, h)
+}
 
 func start(m *Module, top string, h sio.Hub) func() {
 	p, err := h.Port(ModuleName)

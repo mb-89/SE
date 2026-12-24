@@ -8,10 +8,11 @@ import (
 	"strings"
 
 	"se/internal/api"
-	"se/internal/checks"
+	"se/internal/checks/store"
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/vcs/gitwords"
 	"se/internal/testsel"
 	"se/internal/testsel/byhand"
 	"se/internal/testsel/green"
@@ -29,14 +30,14 @@ func (Tests) Judged(rule string) bool { return testsel.Judged(rule) }
 // elements when that is a green point. The answer is one of land.Tests.Merged.
 func (Tests) Merged(x sio.IO, main, work, base, id string, changed []string) (a cli.Answer, own string) {
 	var red []cli.Note // what stops the push, also when the rest cannot run
-	var departs []checks.Finding
+	var departs []store.Finding
 	stop := func(a cli.Answer) (cli.Answer, string) {
 		a.Each, a.Findings = red, departs
 		return a, own
 	}
 	command, err := testsel.Command(x)
 	if err != nil {
-		return stop(cli.Fail(errid.TestselFailed, "cannot read which command runs the project's tests ("+err.Error()+")", "se state says what is wrong with the process; then se push again"))
+		return stop(cli.Fail(errid.TestselFailed, "cannot read which command runs the project's tests ("+gitwords.Line(err)+")", "se state says what is wrong with the process; then se push again"))
 	}
 	code := "" // the code on which the command passed
 	if command != "" {
@@ -44,7 +45,7 @@ func (Tests) Merged(x sio.IO, main, work, base, id string, changed []string) (a 
 		code = on
 		switch {
 		case err != nil:
-			return stop(cli.Fail(errid.TestselResultsUnkept, "cannot keep the result of the project's tests ("+err.Error()+")", "se push again"))
+			return stop(cli.Fail(errid.TestselResultsUnkept, "cannot keep the result of the project's tests ("+gitwords.Line(err)+")", "se push again"))
 		case no != nil:
 			red = []cli.Note{{Cause: no.Cause, Remedy: no.Remedy + ", commit, then se push"}}
 		case ran:
@@ -59,14 +60,14 @@ func (Tests) Merged(x sio.IO, main, work, base, id string, changed []string) (a 
 	case errors.Is(err, sio.ErrNotImplemented):
 		return stop(cli.Stub())
 	case err != nil:
-		return stop(cli.Fail(errid.TestselFailed, "cannot run the tests of the merged tree ("+err.Error()+")", "se push again"))
+		return stop(cli.Fail(errid.TestselFailed, "cannot run the tests of the merged tree ("+gitwords.Line(err)+")", "se push again"))
 	}
 	if err := testsel.KeepFindings(x, run); err != nil {
-		return stop(cli.Fail(errid.StateWrite, "cannot keep the findings of the tests ("+err.Error()+")", "se push again"))
+		return stop(cli.Fail(errid.StateWrite, "cannot keep the findings of the tests ("+gitwords.Line(err)+")", "se push again"))
 	}
 	if run.Selected > 0 {
 		if run.Results, err = testsel.ResultsFor(x.Files, id); err != nil {
-			return stop(cli.Refuse(errid.TestselResultsNone, err.Error(), "se test, then se push"))
+			return stop(cli.Refuse(errid.TestselResultsNone, gitwords.Line(err), "se test, then se push"))
 		}
 	}
 	if ids := run.FailedIDs(); len(ids) > 0 {
@@ -81,7 +82,7 @@ func (Tests) Merged(x sio.IO, main, work, base, id string, changed []string) (a 
 	}
 	listed, err := testsel.Checks(x, changed, testsel.WithChange, testsel.WithPush)
 	if err != nil {
-		return stop(cli.Refuse(errid.TestselFailed, "cannot run the checks of the project ("+err.Error()+")", "correct "+testsel.ListPath+", then se push"))
+		return stop(cli.Refuse(errid.TestselFailed, "cannot run the checks of the project ("+gitwords.Line(err)+")", "correct "+testsel.ListPath+", then se push"))
 	}
 	if l := listed.Line(); l != "" {
 		a.Result += ", " + l
@@ -95,7 +96,7 @@ func (Tests) Merged(x sio.IO, main, work, base, id string, changed []string) (a 
 		return stop(cli.Refuse(id, cause, remedy))
 	}
 	if err != nil {
-		return stop(cli.Fail(errid.TestselFailed, "cannot compare the code with the elements ("+err.Error()+")", "make go list ./... run in each Go module, then se push"))
+		return stop(cli.Fail(errid.TestselFailed, "cannot compare the code with the elements ("+gitwords.Line(err)+")", "make go list ./... run in each Go module, then se push"))
 	}
 	a.Warnings = run.Notes
 	switch why := run.Unproven(changed); {
@@ -106,7 +107,7 @@ func (Tests) Merged(x sio.IO, main, work, base, id string, changed []string) (a 
 		}
 		switch moved, err := testsel.AllPass(x, code); {
 		case err != nil:
-			return stop(cli.Fail(errid.StateWrite, "cannot close the findings of the tests ("+err.Error()+")", "se push again"))
+			return stop(cli.Fail(errid.StateWrite, "cannot close the findings of the tests ("+gitwords.Line(err)+")", "se push again"))
 		case moved != nil:
 			told = append(told, *moved)
 		}
@@ -126,17 +127,7 @@ func (Tests) Suite(x sio.IO, files []string, tip string) (cli.Answer, error) {
 	if err != nil {
 		return cli.Answer{}, err
 	}
-	open, err := checks.Open(x)
-	if err != nil {
-		return cli.Answer{}, err
-	}
-	var found []api.Finding
-	for _, f := range open.Findings { // the tests that did not run now: their findings replace the open ones (C32 error 2)
-		if f.Rule == testsel.NotRunRule {
-			found = append(found, api.Closed(f.Rule, f.Path))
-		}
-	}
-	return Told(run).Report(append(found, run.Found...)...), nil
+	return Told(run).Report(run.Found...), nil
 }
 
 // Told is what a release reads of the run of every test.

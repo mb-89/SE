@@ -77,7 +77,7 @@ func onMain(t *testing.T) *clone {
 //
 // serves: F53.a, F26.a, F54.d
 func TestWhereAPushGoes(t *testing.T) {
-	again := func(_ *testing.T, c *clone) { PushWork(c.x, schema(), "") }
+	again := func(_ *testing.T, c *clone) { PushWork(c.x, schema(), "", verify) }
 	refuses := func(_ *testing.T, c *clone) { c.at.Refuse("denied by policy") }
 	unread := func(_ *testing.T, c *clone) { _ = c.tree.Seed(".se/private.local", []byte("Jane (Roe\n")) }
 	for name, c := range map[string]struct {
@@ -129,7 +129,7 @@ func TestWhereAPushGoes(t *testing.T) {
 		}
 		on, _ := w.g.Branch()
 		main, was, here := w.at.Refs["main"], w.at.Refs[on], mustLog(t, w.g, "main")
-		a := PushWork(w.x, schema(), "")
+		a := PushWork(w.x, schema(), "", verify)
 		says, then := a.Result, a.Result
 		if !c.goes {
 			says, then = a.Note.Cause, a.Note.Remedy
@@ -176,7 +176,7 @@ func TestTheOtherPushesWithAFault(t *testing.T) {
 				return nil
 			}
 		}, func(x sio.IO) cli.Answer {
-			a := PushWork(x, versioned(), bump)
+			a := PushWork(x, versioned(), bump, verify)
 			if a.Note.Cause == "on main: no work branch to push" { // the branch did not read, and Push, which can put it back, read it
 				a.Note.Cause += ": " + faults.Err.Error()
 			}

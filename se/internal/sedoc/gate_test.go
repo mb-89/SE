@@ -137,3 +137,33 @@ func TestWrongKeyNamesItsMarks(t *testing.T) {
 		}
 	}
 }
+
+// A list where one word is wanted is one wrong value, whatever its entries hold: the error names the words.
+func TestAListInPlaceOfAWordNamesTheWords(t *testing.T) {
+	tps, examples := forms(t)
+	row := map[string]any{"options": []any{"a", "b"}, "gives": "g", "verdict": "kept", "because": "b"}
+	for _, wrong := range []any{[]any{row}, []any{[]any{row}}, []any{"kept"}} {
+		bad, err := Apply(examples["combinations"], []Op{{Op: "replace", Path: "/combinations/0/verdict", Value: wrong}}, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		errs := tps["combinations"].Check(bad, Draft)
+		if len(errs) != 1 || errs[0].Path != "/combinations/0/verdict" || errs[0].Rule != RuleValue || errs[0].Allowed != `"kept", "dropped", "for the person"` {
+			t.Errorf("%v: %+v", wrong, errs)
+		}
+	}
+}
+
+// An entry of a wrong kind makes CUE lose its whole list: the error still names what an entry may hold.
+func TestAWrongEntryNamesItsFields(t *testing.T) {
+	tp, err := Load(std.FS, "form/usage")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, v := range tp.Valid {
+		v.(map[string]any)["usage"].([]any)[1] = "x"
+		if errs := tp.Check(v, Draft); len(errs) != 1 || errs[0].Path != "/usage/1" || errs[0].Allowed != "an object with story, try_this, see_this" {
+			t.Errorf("%+v", errs)
+		}
+	}
+}

@@ -13,10 +13,12 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/localdoor"
+	"se/internal/io/localdoor/talk"
 	"se/internal/io/osdoor"
 	"se/internal/io/programs"
 	"se/internal/io/releases"
 	"se/internal/io/statedir"
+	"se/internal/io/statedir/where"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
 	"se/internal/runme"
@@ -91,12 +93,12 @@ func own(env map[string]string, home string) []string {
 	if env[sio.HubDirEnv] != "" {
 		return nil
 	}
-	run := statedir.Run(env, runtime.GOOS, os.UserCacheDir, os.TempDir())
+	run := where.Run(env, runtime.GOOS, os.UserCacheDir, os.TempDir())
 	if filepath.Base(run) == "run" { // <cache>/se/run
 		run = filepath.Dir(run)
 	}
-	out := []string{run, filepath.Dir(filepath.FromSlash(localdoor.ConfigPath(env, runtime.GOOS, home)))}
-	if state, err := statedir.Root(osdoor.Real{}, "hub"); err == nil {
+	out := []string{run, filepath.Dir(filepath.FromSlash(talk.ConfigPath(env, runtime.GOOS, home)))}
+	if state, err := where.Root(osdoor.Real{}, "hub"); err == nil {
 		out = append(out, filepath.Dir(state))
 	}
 	return out

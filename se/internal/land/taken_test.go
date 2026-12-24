@@ -13,6 +13,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
+	"se/internal/state/githook"
 )
 
 // A commit can come from a clone where no hook of SE looks, or where the project has a hook of its own. So each way out looks at the five
@@ -28,7 +29,7 @@ func TestEachPushLooksAtTheFilesOfItsCommits(t *testing.T) {
 		pictures[fmt.Sprintf("img/%d.bin", i)] = "\x00" + strings.Repeat("a", 300<<10)
 	}
 	ways := map[string]func(x sio.IO, g *vcs.Fake) cli.Answer{
-		"se push":                 func(x sio.IO, _ *vcs.Fake) cli.Answer { return Push(x, schema(), "") },
+		"se push":                 func(x sio.IO, _ *vcs.Fake) cli.Answer { return Push(x, schema(), "", verify) },
 		"by hand, main":           func(x sio.IO, _ *vcs.Fake) cli.Answer { return asked(x, lineTo(t, x, "main", none)) },
 		"by hand, another branch": func(x sio.IO, _ *vcs.Fake) cli.Answer { return asked(x, lineTo(t, x, "topic", none)) },
 	}
@@ -88,7 +89,7 @@ func TestAPushLooksAtWhatEachCommitBrings(t *testing.T) {
 	big := strings.Repeat("a", 2<<20)
 	type step map[string]string // the files of one commit; "": it goes
 	ways := map[string]func(x sio.IO) cli.Answer{
-		"se push":                 func(x sio.IO) cli.Answer { return Push(x, schema(), "") },
+		"se push":                 func(x sio.IO) cli.Answer { return Push(x, schema(), "", verify) },
 		"by hand, main":           func(x sio.IO) cli.Answer { return asked(x, lineTo(t, x, "main", none)) },
 		"by hand, another branch": func(x sio.IO) cli.Answer { return asked(x, lineTo(t, x, "topic", none)) },
 	}
@@ -171,7 +172,7 @@ func TestAPushByHandIsJudgedByItsCommit(t *testing.T) {
 		t.Errorf("the remote has it: %+v", a)
 	}
 	elsewhere := func() cli.Answer {
-		return PrePush(x, schema(), []string{"/r/elsewhere.git", "--refs", "-"}, strings.NewReader(line(none)))
+		return PrePush(x, schema(), []string{"/r/elsewhere.git", "--refs", "-"}, strings.NewReader(line(none)), githook.StartHooks, verify)
 	}
 	if a := elsewhere(); a.Kind != cli.Refusal || !strings.Contains(fmt.Sprintf("%+v", a), "the push adds a handover (handover.md in the commit ") || strings.Contains(fmt.Sprintf("%+v", a), "a join") {
 		t.Errorf("no remote has it, so it is new at any place: %+v", a)

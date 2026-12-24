@@ -15,7 +15,7 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/checks"
+	"se/internal/checks/store"
 	"se/internal/cli"
 	"se/internal/errid"
 	"se/internal/help"
@@ -139,7 +139,7 @@ func (s source) remedies() []string {
 func (s source) rules() []string {
 	named := regexp.MustCompile(`^[rR]ule[A-Z]|[a-z]Rule$`)
 	out := []string{errid.HubPortNone.String(), errid.HubPortTaken.String(), errid.HubPortConfig.String()}
-	for k := range checks.Settings() {
+	for k := range store.Settings() {
 		if id, ok := strings.CutPrefix(k, "rule."); ok {
 			out = append(out, strings.TrimSuffix(id, ".level"))
 		}
@@ -152,9 +152,9 @@ func (s source) rules() []string {
 				switch x := n.(type) {
 				case *ast.BasicLit:
 					links = links || x.Value == `"se help "`
-				case *ast.SelectorExpr: // checks.New writes the link
+				case *ast.SelectorExpr: // store.New of the checks writes the link
 					on, ok := x.X.(*ast.Ident)
-					links = links || ok && on.Name == "checks" && x.Sel.Name == "New"
+					links = links || ok && on.Name == "store" && x.Sel.Name == "New"
 				case *ast.ValueSpec:
 					for i, e := range x.Values {
 						if l, ok := e.(*ast.BasicLit); ok && l.Kind == token.STRING && named.MatchString(x.Names[i].Name) {

@@ -33,7 +33,9 @@ func helpAnswers() app.Answerer {
 func answers(as ...app.Answerer) host.Part {
 	return func(h host.Host) (func(), error) {
 		for _, a := range as {
-			h.Each(func(top string, hb sio.Hub) func() { return startAnswers(h.Memory, h.Env, top, hb, a, h.Refused) })
+			h.Each(func(top string, hb sio.Hub) func() {
+				return startAnswers(files.Of(files.Of(h.Memory)), h.Env, top, hb, a, h.Refused)
+			})
 		}
 		return func() {}, nil
 	}

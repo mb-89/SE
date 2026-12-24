@@ -11,7 +11,7 @@ import (
 	"strings"
 
 	"se/internal/errid"
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 	"se/internal/msg"
 )
 
@@ -311,12 +311,6 @@ func pwshValued(t string) bool {
 	return slices.ContainsFunc([]string{"-executionpolicy", "-workingdirectory", "-windowstyle", "-outputformat", "-inputformat",
 		"-configurationname", "-configurationfile", "-custompipename", "-settingsfile", "-psconsolefile"},
 		func(full string) bool { return prefixOf(t, full, 4) })
-}
-
-// IsScript says whether the ending of the file name p is that of a script.
-func IsScript(p string) bool {
-	return slices.Contains(strings.Fields(".py .sh .bash .zsh .ps1 .js .mjs .cjs .ts .rb .pl .php .lua .go .r .jl .sql .awk .jq .bat .cmd"),
-		strings.ToLower(path.Ext(strings.ReplaceAll(p, `\`, "/"))))
 }
 
 // prefixOf is whether t is a prefix of the option full, at least n runes long (PowerShell takes abbreviations).

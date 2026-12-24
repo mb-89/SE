@@ -13,7 +13,7 @@ import (
 	"se/internal/io/vcs"
 	"se/internal/resolve"
 	"se/internal/testkit/faults"
-	"se/internal/vc"
+	"se/internal/vc/idform"
 )
 
 // Whatever call of a door fails during a check, each finding is in the answer, or the answer says what failed: a check
@@ -30,7 +30,7 @@ func TestNoFaultHidesAFinding(t *testing.T) {
 			if _, err := g.CommitAll("start", false); err != nil {
 				t.Fatal(err)
 			}
-			_ = tree.Seed(vc.Ledger, []byte("# given\nREQ-AAAAA\n"))
+			_ = tree.Seed(idform.Ledger, []byte("# given\nREQ-AAAAA\n"))
 			_ = tree.Seed("docs/a.md", []byte("# A\n\nSee [the plan](missing.md).\nWe leverage it.\n"))
 			_ = tree.Seed("docs/b.md", []byte("---\nid: REQ-AAAAA\n---\n"))
 			_ = tree.Seed("docs/hand.md", []byte("---\nid: REQ-ABCDE\n---\n"))

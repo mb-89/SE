@@ -8,17 +8,18 @@ import (
 	"strconv"
 	"strings"
 
-	"se/internal/checks"
+	"se/internal/checks/store"
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/keep"
 	"se/internal/learn"
 	"se/internal/learn/notes"
 	retrospect "se/internal/learn/retro"
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/state"
-	"se/internal/work"
+	"se/internal/work/known"
 )
 
 // retro is `se retro` and the agent's se_retro (C31, LN2): it writes the report and gives the bottom line and the place.
@@ -38,7 +39,7 @@ func retro(x sio.IO, ts Tests, args map[string]any, t cli.Term) cli.Answer {
 	case judged:
 		r, err = learn.AddFindings(x, findings)
 	default:
-		r, err = learn.RunRetro(x, learn.Ask{Overhaul: asked, Rules: switchable(), Commands: droppable(x, ts), Live: liveAsk(x), IsTest: checks.IsTest})
+		r, err = learn.RunRetro(x, learn.Ask{Overhaul: asked, Rules: switchable(), Commands: droppable(x, ts), Live: liveAsk(x), IsTest: keep.IsTest})
 	}
 	var refused *msg.Refusal
 	switch {
@@ -55,10 +56,17 @@ func retro(x sio.IO, ts Tests, args map[string]any, t cli.Term) cli.Answer {
 	}
 	link := cmp.Or(r.Page, r.Dir+"/manifest.md")
 	if t.In == nil {
+		if !judged && r.Report.Overhaul != nil {
+			lines = append(lines, readsTheProse)
+		}
 		lines = append(lines, asking(x)...)
 	}
 	return cli.Result(strings.Join(append(lines, link), "\n"))
 }
+
+// readsTheProse is the part of the overhaul that only an agent can do (F22.g, F32): a program finds the same sentence, and no other words for it.
+const readsTheProse = "An overhaul reads the prose too. The session starts the agent se-prose-review for it, with the word overhaul and the folder of this report, " +
+	"and gives its findings to se_retro."
 
 // asking gives the agent what comes next: it shows the report, and writes the issue in which the person decides. Without
 // se-flow no issue can be read, and the person decides in the chat.
@@ -96,7 +104,7 @@ func retroAnswer(x sio.IO, args map[string]any) cli.Answer {
 	var out []learn.Outcome
 	var page string
 	var err error
-	var issue work.SavedIssue
+	var issue known.SavedIssue
 	flow, no := state.Flow(x.VCS)
 	switch {
 	case no != nil: // the answer of the person counts in one of the two ways, and nobody knows in which
@@ -108,7 +116,7 @@ func retroAnswer(x sio.IO, args map[string]any) cli.Answer {
 		err = msg.Refuse(errid.LearnRetroUnanswered, "this project has no se-flow, so SE reads no issue", "the words of the person, a line for each decision, such as 1 yes",
 			"ask the person in the chat, and give their words")
 	case flow:
-		if issue, err = work.ReadIssue(x, number); err == nil {
+		if issue, err = known.ReadIssue(x, number); err == nil {
 			var said []retrospect.Said
 			for _, c := range issue.Person {
 				said = append(said, retrospect.Said(c))
@@ -224,8 +232,8 @@ func droppable(x sio.IO, ts Tests) []learn.Command {
 // switchable gives the ids of the rules a person may switch off: the project's rules, not SE's own failures (se-...).
 func switchable() []string {
 	var rules []string
-	for k := range checks.Settings() {
-		if id := strings.TrimSuffix(strings.TrimPrefix(k, "rule."), ".level"); !checks.OwnFault(id) {
+	for k := range store.Settings() {
+		if id := strings.TrimSuffix(strings.TrimPrefix(k, "rule."), ".level"); !store.OwnFault(id) {
 			rules = append(rules, id)
 		}
 	}

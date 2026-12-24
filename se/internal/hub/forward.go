@@ -15,10 +15,11 @@ import (
 	"time"
 
 	"se/internal/errid"
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 	"se/internal/module"
 	"se/internal/module/host"
 	"se/internal/msg"
+	"se/internal/msg/wiring"
 	"se/internal/resolve"
 )
 
@@ -349,7 +350,7 @@ func untilGone(gone <-chan struct{}, ask func() ([]byte, error)) ([]byte, error)
 // askLimit gives how long the hub waits for a part of the module host that answers name on the hub h: a little longer
 // than the part may take, so the watch on the responder says first that it is stuck.
 func askLimit(h sio.Hub, name string) time.Duration {
-	var n msg.Name
+	var n wiring.Name
 	if k, ok := h.(keptBus); ok {
 		n = k.b.names[name]
 	}

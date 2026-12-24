@@ -10,7 +10,9 @@ import (
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
 	"se/internal/msg"
+	"se/internal/msg/openpoint"
 	"se/internal/state"
+	"se/internal/state/session"
 	"se/internal/testkit/fivesteps"
 	"se/internal/testkit/outputs"
 )
@@ -70,7 +72,7 @@ func blesses(t *testing.T, x sio.IO, gate string) {
 	if _, err := x.VCS.CommitEmpty("Merge work/"+gate, ts); err != nil {
 		t.Fatal(err)
 	}
-	if st, err := state.ReadStatus(x); err != nil || st.Gate[gate] != "passed" {
+	if st, err := session.ReadStatus(x); err != nil || st.Gate[gate] != "passed" {
 		t.Fatalf("%s is %q after its bless, %v", gate, st.Gate[gate], err)
 	}
 }
@@ -103,7 +105,7 @@ func TestTheIssueOfAGate(t *testing.T) {
 			t.Errorf("the text lacks %q:\n%s", w, b)
 		}
 	}
-	if st, err := state.ReadStatus(x); err != nil || st.Gate["gate-5"] != "open" || len(st.Open) > 0 {
+	if st, err := session.ReadStatus(x); err != nil || st.Gate["gate-5"] != "open" || len(st.Open) > 0 {
 		t.Errorf("the gate is %q, open steps %v, %v; want it to wait, and the text to be no change", st.Gate["gate-5"], st.Open, err)
 	}
 	blesses(t, x, "gate-5")
@@ -143,7 +145,7 @@ func TestAGateWithoutIssues(t *testing.T) {
 	}
 	gate := func(when, want string) {
 		t.Helper()
-		if st, err := state.ReadStatus(x); err != nil || st.Gate["gate-5"] != want {
+		if st, err := session.ReadStatus(x); err != nil || st.Gate["gate-5"] != want {
 			t.Fatalf("%s: the gate is %q, %v; want %s", when, st.Gate["gate-5"], err, want)
 		}
 	}
@@ -177,7 +179,7 @@ func TestAGateWithoutIssues(t *testing.T) {
 	}
 	ends(t, x, "y\n", "gate-5", "gate-5 is blessed by Kim Lee")
 	gate("a yes", "passed")
-	if st, _ := state.ReadStatus(x); st.Blessed["gate-5"].By != "Kim Lee" || x.Clock.Now().Sub(st.Blessed["gate-5"].At).Abs() > time.Minute {
+	if st, _ := session.ReadStatus(x); st.Blessed["gate-5"].By != "Kim Lee" || x.Clock.Now().Sub(st.Blessed["gate-5"].At).Abs() > time.Minute {
 		t.Errorf("%+v; want who and when", st.Blessed["gate-5"])
 	}
 	cs, _, err := g.Trailed("HEAD", "SE-Blessed")
@@ -197,7 +199,7 @@ func review(word string, points ...string) string {
 		ps = append(ps, msg.OpenPoint{ID: fmt.Sprintf("OP%d", i/2+1), Point: points[i], Problem: "it is not settled", Needs: "decision",
 			WhyNot: "this or that", Proposal: "this", Criticality: "medium", Disposition: points[i+1]})
 	}
-	return "The review.\n\n## Open points\n\n" + msg.PointTable(ps) + "\n## Verdict\n\nVerdict: " + word + ", by the reviewer\n"
+	return "The review.\n\n## Open points\n\n" + openpoint.PointTable(ps) + "\n## Verdict\n\nVerdict: " + word + ", by the reviewer\n"
 }
 
 // aGateWithDecisions is a process whose first chapter is done with the person, and whose step 5.1 is a real choice of theirs.
@@ -246,7 +248,7 @@ func TestTheGateListsEachDecision(t *testing.T) {
 			t.Errorf("the text lacks %q:\n%s", w, b)
 		}
 	}
-	if st, _ := state.ReadStatus(x); st.Gate["gate-1"] != "open" {
+	if st, _ := session.ReadStatus(x); st.Gate["gate-1"] != "open" {
 		t.Errorf("the gate is %q with a yes that an agent wrote down", st.Gate["gate-1"])
 	}
 	blesses(t, x, "gate-1")

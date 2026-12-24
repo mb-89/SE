@@ -9,6 +9,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/module/host"
 	"se/internal/msg"
+	"se/internal/msg/wiring"
 )
 
 // takeID is an ask of ids/take, which the instance agent calls and vc answers.
@@ -139,7 +140,7 @@ func TestAStuckResponderIsTold(t *testing.T) {
 		}
 	}
 	for name, n := range names { // one source: the wait of the contract. Nothing is stuck while a caller waits
-		if n.Kind == msg.KindRequest && (stuckAfter(n) <= callWait(n, PartWait) || stuckAfter(n) <= n.Wait) {
+		if n.Kind == wiring.KindRequest && (stuckAfter(n) <= callWait(n, PartWait) || stuckAfter(n) <= n.Wait) {
 			t.Errorf("%s is stuck after %s, and its callers wait %s", name, stuckAfter(n), callWait(n, PartWait))
 		}
 	}

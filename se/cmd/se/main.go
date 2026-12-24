@@ -10,7 +10,8 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime"
-	sentinelpart "se/internal/sentinel/part"
+	"se/internal/io/localdoor/talk"
+	"se/internal/io/statedir/where"
 	"strconv"
 	"strings"
 	"syscall"
@@ -33,7 +34,7 @@ import (
 	"se/internal/io/releases"
 	"se/internal/io/statedir"
 	"se/internal/io/vcs"
-	"se/internal/mcp"
+	"se/internal/mcp/follow"
 	"se/internal/module"
 	"se/internal/module/host"
 	"se/internal/module/world"
@@ -61,7 +62,7 @@ func main() {
 	}
 	if len(os.Args) >= 2 && os.Args[1] == core.HostCommand { // the module host that the hub starts (MOD1.9.2)
 		door := &localdoor.Socket{File: programs.Process{}.Door()}
-		revive := core.Revive(self(), door)
+		revive := core.Revive(self(), hubDir(env), env, door)
 		if env[module.NameEnv] != module.HostName { // the module host does it, which knows what was open
 			revive = nil
 		}
@@ -82,7 +83,7 @@ func main() {
 		return nil
 	}
 	if len(os.Args) == 2 && os.Args[1] == "mcp" {
-		if err := follow().Serve(os.Stdin, os.Stdout, run); err != nil && code == 0 {
+		if err := following().Serve(os.Stdin, os.Stdout, run); err != nil && code == 0 {
 			fmt.Fprintln(os.Stderr, cli.RefusedLine(err))
 			code = 1
 		}
@@ -113,7 +114,7 @@ func newMemory(env map[string]string) *files.Memory {
 	mem := files.NewMemory()
 	dir, err := filepath.Join(env[hub.DirEnv], "git"), error(nil)
 	if env[hub.DirEnv] == "" {
-		dir, err = statedir.Root(osdoor.Real{}, "git")
+		dir, err = where.Root(osdoor.Real{}, "git")
 	}
 	if err == nil {
 		vcs.Keep(mem, dir)
@@ -121,11 +122,11 @@ func newMemory(env map[string]string) *files.Memory {
 	return mem
 }
 
-// follow keeps the MCP server of an open session the one of the installed SE (mcp.Follow).
-func follow() mcp.Follow {
+// following keeps the MCP server of an open session the one of the installed SE (package follow of internal/mcp).
+func following() follow.Follow {
 	start := self()
 	door := programs.Real{Tools: filepath.Dir(start)}
-	return mcp.Follow{Runs: programs.Process{}.Stamp(), Stamp: func() string { return programs.StampOf(start) }, Every: 2 * time.Second, Clock: clock.Real{},
+	return follow.Follow{Runs: programs.Process{}.Stamp(), Stamp: func() string { return programs.StampOf(start) }, Every: 2 * time.Second, Clock: clock.Real{},
 		Start: func(in io.Reader, out io.Writer) error {
 			_, err := door.Tool(start, []string{"mcp"}, in, out, os.Stderr)
 			return err
@@ -150,9 +151,9 @@ func hookEnd(args []string, now time.Time) time.Time {
 		return time.Time{}
 	}
 	if args[1] == "SessionStart" { // it may be the first call of the day
-		return now.Add(localdoor.StartWait)
+		return now.Add(talk.StartWait)
 	}
-	return now.Add(localdoor.HookWait)
+	return now.Add(talk.HookWait)
 }
 
 // modules are the real modules of the repository that holds the folder dir, rooted at its top folder (C13: the
@@ -236,14 +237,14 @@ func seHub(env map[string]string, top string, static *hub.Static, mem *files.Mem
 				startSettings(disk(settings.ModuleName, mem, env, top, nil), b, clock.Real{})
 				x := gate.For(process.ModuleName, sio.IO{Env: env, Files: world.Disk(mem, env, top), VCS: gitOf(mem, top)})
 				processpart.Steps(x.Files, x.VCS, b)
-				sentinelpart.Start(mem, env, top, b, nil, testselpart.Tests{}, nil)
+				theSentinel().Start(mem, env, top, b, nil, nil)
 				_, _ = hub.ServeServices(b, releases.This(), nil)
 				startVCRead(gitOf(mem, top), mem, env, top, b, vc.NewIDs(), nil)
 				for _, a := range append(app.Answerers(), pagesAnswers(), helpAnswers()) {
 					startAnswers(mem, env, top, b, a, nil)
 				}
 				startItems(mem, env, top, b, false, nil)
-				work.Start(top, disk(work.ModuleName, mem, env, top, nil), b)
+				work.Start(top, disk(work.ModuleName, mem, env, top, nil), process.Source{}, b)
 			}
 			return b, err
 		}
@@ -313,7 +314,7 @@ func coreProgram(env map[string]string) core.Program {
 
 // hubDir is the hub's runtime folder on this machine.
 func hubDir(env map[string]string) string {
-	return statedir.Run(env, runtime.GOOS, os.UserCacheDir, os.TempDir())
+	return where.Run(env, runtime.GOOS, os.UserCacheDir, os.TempDir())
 }
 
 // openCount keeps how many notes of a project are open in the project's state folder: RUNME setup remove reads it, and
@@ -323,16 +324,16 @@ func openCount(env map[string]string) func(top string, n int) {
 		return nil
 	}
 	return func(top string, n int) {
-		dir, err := statedir.Root(osdoor.Real{}, hub.Workspace(top))
+		dir, err := where.Root(osdoor.Real{}, hub.Workspace(top))
 		if err != nil {
 			return
 		}
 		if d, err := statedir.Open(dir, top); err == nil {
 			now := []byte(strconv.Itoa(n))
-			if old, err := d.Read(statedir.OpenNotes); err != nil && n == 0 || string(old) == string(now) {
+			if old, err := d.Read(where.OpenNotes); err != nil && n == 0 || string(old) == string(now) {
 				return
 			}
-			_ = d.Write(statedir.OpenNotes, now)
+			_ = d.Write(where.OpenNotes, now)
 		}
 	}
 }

@@ -13,6 +13,7 @@ import (
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/resolve"
+	"se/internal/vc/trail"
 )
 
 // world is the fake git of a contract example (its `outside: vcs`): a repository on main with one commit.
@@ -228,7 +229,7 @@ func TestAnotherUsersRepository(t *testing.T) {
 func TestReadCheckpoints(t *testing.T) {
 	f, _ := world(t)
 	first, _ := f.Head("HEAD")
-	id, err := f.CommitEmpty("step 1", sio.Trailers{{Key: TrailerStep, Value: "1"}})
+	id, err := f.CommitEmpty("step 1", sio.Trailers{{Key: trail.TrailerStep, Value: "1"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -237,7 +238,7 @@ func TestReadCheckpoints(t *testing.T) {
 		t.Fatalf("trailed: %+v %v", got, err)
 	}
 	want := map[string]any{"from": []string{first.ID},
-		"trailed": []any{map[string]any{"id": id, "date": dateField(first.Date), "trailers": []any{map[string]any{"key": TrailerStep, "value": "1"}}}}}
+		"trailed": []any{map[string]any{"id": id, "date": dateField(first.Date), "trailers": []any{map[string]any{"key": trail.TrailerStep, "value": "1"}}}}}
 	if fs := got.(*msg.Item).Fields; !reflect.DeepEqual(fs, want) {
 		t.Errorf("trailed gives %v; want %v", fs, want)
 	}

@@ -7,8 +7,8 @@ import (
 	"slices"
 	"strings"
 
-	"se/internal/checks"
 	sio "se/internal/io"
+	"se/internal/keep"
 )
 
 // A run that ran nothing must not look like a pass: its first line starts with why, and with tests.exit on its exit code
@@ -30,7 +30,7 @@ func testFile(x sio.IO, p string) bool {
 		return false
 	}
 	b, err := x.Files.Read(p)
-	return !errors.Is(err, sio.ErrNotFound) && (checks.IsTest(p) || Language(p) == "rust" && bytes.Contains(b, []byte("#[test]")))
+	return !errors.Is(err, sio.ErrNotFound) && (keep.IsTest(p) || Language(p) == "rust" && bytes.Contains(b, []byte("#[test]")))
 }
 
 // ranNothing gives the start of the first line of a run in which no test ran although the project has some; "" for every

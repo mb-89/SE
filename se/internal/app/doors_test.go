@@ -13,6 +13,7 @@ import (
 
 	"se/internal/checks"
 	"se/internal/cli"
+	"se/internal/install"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
@@ -136,7 +137,7 @@ func TestFlowDoors(t *testing.T) {
 			}
 		}},
 		{door: "the push to dev that se push calls", do: func(t *testing.T, p flowProject) {
-			if a := (land.Land{Tests: theTests}).Push(p.x, schema(), ""); a.Kind != cli.Done || !strings.Contains(a.Result, "to work/12") {
+			if a := (land.Land{Tests: theTests}).Push(p.x, schema(), "", install.Verify); a.Kind != cli.Done || !strings.Contains(a.Result, "to work/12") {
 				t.Errorf("%+v", a)
 			}
 		}},
@@ -211,7 +212,7 @@ func TestFlowDoors(t *testing.T) {
 		}},
 		{door: "se release with a person's yes pushes release, and never main", do: func(t *testing.T, p flowProject) {
 			var out strings.Builder
-			if a := (land.Land{Tests: theTests}).Release(p.x, schema(), cli.Term{In: strings.NewReader("y\n"), Out: &out, Err: &out}); a.Kind != cli.Done || !strings.Contains(a.Result, "pushed release") {
+			if a := (land.Land{Tests: theTests}).Release(p.x, schema(), cli.Term{In: strings.NewReader("y\n"), Out: &out, Err: &out}, install.Verify); a.Kind != cli.Done || !strings.Contains(a.Result, "pushed release") {
 				t.Errorf("%+v %s", a, out.String())
 			}
 			if p.at("release") == "" {
@@ -237,7 +238,7 @@ func TestFlowDoors(t *testing.T) {
 				p.commit(t, "docs/"+strings.TrimPrefix(place, "origin#")+".md", "# Text\n")
 				main := p.at("main")
 				var out strings.Builder
-				a := (land.Land{Tests: theTests}).Release(p.x, schema(), cli.Term{In: strings.NewReader("y\n"), Out: &out, Err: &out})
+				a := (land.Land{Tests: theTests}).Release(p.x, schema(), cli.Term{In: strings.NewReader("y\n"), Out: &out, Err: &out}, install.Verify)
 				if refused := place == "origin#main"; refused != (a.Kind == cli.Refusal) || refused != (p.at("pages") == "") || p.at("main") != main {
 					t.Errorf("%s: %+v %s", place, a, out.String())
 				}

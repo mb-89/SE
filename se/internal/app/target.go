@@ -9,6 +9,8 @@ import (
 	"strings"
 
 	"se/internal/checks"
+	"se/internal/checks/itemlist"
+	"se/internal/checks/worktree"
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
@@ -16,6 +18,7 @@ import (
 	"se/internal/msg"
 	"se/internal/process"
 	"se/internal/state"
+	"se/internal/state/session"
 	wstate "se/internal/work/state"
 )
 
@@ -25,14 +28,14 @@ import (
 // (F34). Else running the step lets the integrator do it (C2): the answer names its inputs, its outputs, and the
 // same target to run once they are written. A step never pushes (DEC-U82).
 func target(x sio.IO, ts Tests, s state.Step, model []state.Step, args []string, t cli.Term) cli.Answer {
-	said, ok := state.Said(args)
+	said, ok := session.Said(args)
 	if !ok {
 		if s.End == process.EndYes {
-			return cli.Refuse(errid.CliUsage, "se "+s.ID+" takes only the yes of the person", state.YesForm(s))
+			return cli.Refuse(errid.CliUsage, "se "+s.ID+" takes only the yes of the person", session.YesForm(s))
 		}
 		return cli.Refuse(errid.CliUsage, "se "+s.ID+" takes no arguments", "se "+s.ID)
 	}
-	st, err := state.ReadStatus(x)
+	st, err := session.ReadStatus(x)
 	if err != nil {
 		return cli.Fail(errid.StateRead, "cannot read the state ("+err.Error()+")", "se state, then se "+s.ID)
 	}
@@ -40,7 +43,7 @@ func target(x sio.IO, ts Tests, s state.Step, model []state.Step, args []string,
 	case slices.Contains(st.HandIn, s.ID): // before all else: a step with no change is refused below
 		return handIn(x, s, st.Flow, t)
 	case st.Is(s.ID, "green"):
-		return cli.Result(s.Label() + ": up to date (inputs unchanged since its checkpoint); for a change, edit " + state.Places(s) + ", then se " + s.ID)
+		return cli.Result(s.Label() + ": up to date (inputs unchanged since its checkpoint); for a change, edit " + session.Places(s) + ", then se " + s.ID)
 	case len(st.Missing[s.ID]) > 0 && len(st.Changed[s.ID]) == 0:
 		return cli.Refuse(errid.StateStepIncomplete, "step "+s.ID+" is not done: "+strings.Join(st.Missing[s.ID], "; "), "write what is missing, then se "+s.ID)
 	case len(st.Changed[s.ID]) > 0:
@@ -55,8 +58,8 @@ func target(x sio.IO, ts Tests, s state.Step, model []state.Step, args []string,
 		if err != nil {
 			return cli.Fail(errid.StateRead, "cannot read the code of the project ("+err.Error()+")", "se "+s.ID+" again")
 		}
-		a := done(checked(x, passed(x, ts, s, code, state.CommitStep(x, s.ID, state.Ending{Said: said, Own: ownTerminal(x, t)}))))
-		if st, err := state.ReadStatus(x); a.Kind == cli.Done && err == nil && slices.Contains(st.HandIn, s.ID) {
+		a := done(checked(x, passed(x, ts, s, code, session.CommitStep(x, s.ID, session.Ending{Said: said, Own: ownTerminal(x, t)}))))
+		if st, err := session.ReadStatus(x); a.Kind == cli.Done && err == nil && slices.Contains(st.HandIn, s.ID) {
 			v := handIn(x, s, st.Flow, t)
 			v.Warnings = append(a.Warnings, v.Warnings...)
 			v.Result = strings.Trim(a.Result+"\n"+v.Result, "\n")
@@ -71,6 +74,9 @@ func target(x sio.IO, ts Tests, s state.Step, model []state.Step, args []string,
 	case st.Waits[s.ID] != "" && st.Gate[s.ID] != "open": // an open gate with an old report gets its brief below
 		return cli.Refuse(errid.StateStepIncomplete, "step "+s.ID+" is not done: "+st.Waits[s.ID], "se state names what comes next")
 	}
+	if v, _, err := wstate.Proposal(s.Holds, x.Files); err == nil && len(v.Unanswered()) > 0 && st.Gate[s.ID] == wstate.GateOpen {
+		return cli.Result(s.Label() + ": " + st.Waits[s.ID] + "; then se " + s.ID)
+	}
 	var paths, waiting []string
 	for _, in := range s.Inputs {
 		if !st.Is(in, "green") && slices.ContainsFunc(model, func(m state.Step) bool { return m.ID == in && !m.Repeatable }) {
@@ -78,7 +84,7 @@ func target(x sio.IO, ts Tests, s state.Step, model []state.Step, args []string,
 		}
 		for _, m := range model {
 			if m.ID == in {
-				paths = append(paths, state.Places(m))
+				paths = append(paths, session.Places(m))
 			}
 		}
 	}
@@ -90,7 +96,7 @@ func target(x sio.IO, ts Tests, s state.Step, model []state.Step, args []string,
 		from += "; not green: " + strings.Join(waiting, ", ")
 	}
 	first := ""
-	if cause, fix, ok := state.OnDefault(x.VCS); ok { // the checkpoint would be refused there (C02 error 4)
+	if cause, fix, ok := session.OnDefault(x.VCS); ok { // the checkpoint would be refused there (C02 error 4)
 		first = "first " + fix + " (" + cause + "); "
 	}
 	done := "" // a step done before whose output still holds is marked done, not written again (C42 error 4)
@@ -101,17 +107,17 @@ func target(x sio.IO, ts Tests, s state.Step, model []state.Step, args []string,
 	if err != nil {
 		return cli.Fail(errid.StateRead, "cannot leave out of the brief what is in the backlog ("+err.Error()+")", "se "+s.ID+" again")
 	}
-	a := cli.Result(s.Label() + ": run (" + from + "): " + first + "write " + state.Places(s) +
-		", then se " + s.ID + state.WithYou(s) + done + holdText(s) + reviewer)
-	if first != "" || len(waiting) > 0 || !state.ToForm(x.Files, s) {
+	a := cli.Result(s.Label() + ": run (" + from + "): " + first + "write " + session.Places(s) +
+		", then se " + s.ID + session.WithYou(s) + done + holdText(s) + reviewer)
+	if first != "" || len(waiting) > 0 || !session.ToForm(x.Files, s) {
 		return a
 	}
-	file, asks, err := state.MakeForm(x, s)
+	file, asks, err := session.MakeForm(x, s)
 	if err != nil { // the step takes a file of any form
 		return a.Warn("cannot make the file of the step from the form "+s.Form+" ("+err.Error()+")", "write the file by hand, or run se "+s.ID+" again")
 	}
 	return cli.Result(s.Label() + ": run (" + from + "): made " + file + " from the form " + s.Form + "; answer its questions, then se " + s.ID +
-		state.WithYou(s) + done + "\n" + strings.Join(append(asks, state.Traces(s)...), "\n"))
+		session.WithYou(s) + done + "\n" + strings.Join(append(asks, session.Traces(s)...), "\n"))
 }
 
 // brief gives what the fresh reviewer of the gate s gets (F61.b), for the agent to pass on; "" for a step that is no gate
@@ -125,7 +131,7 @@ func brief(x sio.IO, s state.Step, early bool) (string, error) {
 	if err != nil {
 		return "", nil
 	}
-	clipped, cut, err := checks.Clipped(x)
+	clipped, cut, err := itemlist.Clipped(x)
 	if err != nil {
 		return "", err
 	}
@@ -145,7 +151,7 @@ const cutPages = ".se/review/"
 // withoutBacklog gives what of the files of the brief is in the backlog, and writes a copy of each page that holds some of it.
 // The report of the gate stays whole: the reviewer writes in it.
 func withoutBacklog(x sio.IO, b process.Brief, clipped []string, cut func(string, []byte) ([]byte, bool)) (gone []string, copies []process.Copy, err error) {
-	files, err := checks.Tree(x.VCS)
+	files, err := worktree.Tree(x.VCS)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -210,7 +216,7 @@ func emptied(f sio.Files, dir string) error {
 
 // holdText gives what the output of the step must hold, on lines of its own; "" for a step that names nothing.
 func holdText(s state.Step) string {
-	if ls := state.HoldLines(s); len(ls) > 0 {
+	if ls := session.HoldLines(s); len(ls) > 0 {
 		return "\n" + strings.Join(ls, "\n")
 	}
 	return ""

@@ -5,12 +5,13 @@ import (
 	"slices"
 	"strings"
 
-	"se/internal/checks"
+	"se/internal/checks/itemlist"
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/state"
-	"se/internal/work"
+	"se/internal/state/session"
+	"se/internal/work/known"
 )
 
 // This file is the check of a gate that the process was followed (PS5.5): each step of the chapter gave its output or says why
@@ -24,7 +25,7 @@ func followed(x sio.IO, s, g state.Step, model []state.Step, text string) (unsee
 		a := cli.Refuse(errid.StateStepIncomplete, "step "+s.ID+" is not done; nothing committed: "+cause, remedy+", then se "+s.ID)
 		return nil, &a
 	}
-	st, err := state.ReadStatus(x)
+	st, err := session.ReadStatus(x)
 	if err != nil {
 		return refuse("the states of the steps cannot be read ("+err.Error()+")", "se state")
 	}
@@ -57,16 +58,16 @@ func followed(x sio.IO, s, g state.Step, model []state.Step, text string) (unsee
 
 // unneeded gives what no requirement needs any more, each with its file. The names come from the one trace of the project.
 func unneeded(x sio.IO) ([]state.Item, error) {
-	ids, err := work.Unneeded(x.Hub)
+	ids, err := known.Unneeded(x.Hub)
 	if err != nil || len(ids) == 0 {
 		return nil, err
 	}
-	all, err := checks.Items(x)
+	all, err := itemlist.Items(x)
 	return slices.DeleteFunc(all, func(it state.Item) bool { return !slices.Contains(ids, it.ID) }), err
 }
 
 // lacks says why the step is not done.
-func lacks(st state.Status, s state.Step) string {
+func lacks(st session.Status, s state.Step) string {
 	switch {
 	case st.Waits[s.ID] != "":
 		return st.Waits[s.ID]
@@ -75,7 +76,7 @@ func lacks(st state.Status, s state.Step) string {
 	case len(st.Changed[s.ID]) > 0:
 		return "changed and was not ended"
 	case !slices.Contains(st.Done, s.ID):
-		return "has no output in " + state.Places(s)
+		return "has no output in " + session.Places(s)
 	}
 	return "is out of date"
 }

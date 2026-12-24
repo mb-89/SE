@@ -1,15 +1,14 @@
 package learn
 
 import (
-	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
 
 	"se/internal/cli"
 	"se/internal/errid"
-	"se/internal/install"
 	sio "se/internal/io"
+	"se/internal/io/harness/chatwords"
 	"se/internal/learn/live"
 )
 
@@ -42,16 +41,12 @@ const (
 func Live(x sio.IO, ask LiveAsk) ([]live.Test, error) {
 	stamp := x.Clock.Now().UTC().Format("20060102T150405Z")
 	tests := []live.Test{ask.run(x, live.StartName, stamp+"-start", nil), ask.run(x, live.LandingName, stamp+"-change", map[string]string{liveFile: "retries = 3\n"})}
-	b, err := json.MarshalIndent(struct {
+	return tests, keepRun(x, "live-"+stamp, struct {
 		Format  string      `json:"format"`
 		Time    string      `json:"time"`
 		Version string      `json:"version"`
 		Tests   []live.Test `json:"tests"`
-	}{liveFormat, stamp, ask.Version, tests}, "", " ")
-	if err == nil {
-		err = x.Files.Write(benchDir+"/live-"+stamp+".json", append(b, '\n'), owner)
-	}
-	return tests, err
+	}{liveFormat, stamp, ask.Version, tests})
 }
 
 // run runs the test of the name in a scratch project of its own, and keeps its event stream.
@@ -68,14 +63,14 @@ func (ask LiveAsk) run(x sio.IO, name, id string, files map[string]string) live.
 	}
 	t := ask.judge(y, name, func(stream string) string {
 		p := benchDir + "/live-" + id + ".jsonl"
-		if err := x.Files.Write(p, []byte(stream), owner); err != nil {
+		if err := x.Files.Write(p, []byte(stream), ModuleName); err != nil {
 			return ""
 		}
 		return p
 	})
 	if t.Result != live.Pass {
 		t.Cause += "; its project is still in " + folder
-	} else if err := x.Files.RemoveAll(folder, owner); err != nil {
+	} else if err := x.Files.RemoveAll(folder, ModuleName); err != nil {
 		t.Measured += "; " + folder + " could not be removed"
 	}
 	return t
@@ -91,7 +86,7 @@ func (ask LiveAsk) judge(y sio.IO, name string, keep func(stream string) string)
 		}
 	}
 	start := y.Clock.Now()
-	r, err := y.Programs.Run("claude", []string{"-p", prompt, "--agent", install.Agent("claude"), "--output-format", "stream-json", "--verbose",
+	r, err := y.Programs.Run("claude", []string{"-p", prompt, "--agent", chatwords.Agent("claude"), "--output-format", "stream-json", "--verbose",
 		"--include-hook-events", "--max-turns", turns, "--allowedTools", tools}, "")
 	total := y.Clock.Now().Sub(start)
 	if err != nil {

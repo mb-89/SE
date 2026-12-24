@@ -10,7 +10,7 @@ type Missed struct {
 	// Tell gets the count each time it grows.
 	Tell func(n int)
 	// Read counts the calls of a transcript from an offset on, and gives the files edited with no answer and the next
-	// offset (harness.Unanswered).
+	// offset (missed.Read of io/harness).
 	Read func(path string, from int64) (n int, edited []string, next int64, err error)
 
 	mu    sync.Mutex // one count at a time, so that Tell gets the largest last

@@ -26,10 +26,7 @@ import (
 type Facts struct {
 	branches []branch
 	pulls    []pull
-	merged   map[string]bool
-	issues   map[string]bool // the open issues, by number
-	words    map[string]bool // the first words of their titles
-	refused  map[string]bool
+	is       map[string]bool // each other fact: "merged <sha>", "issue <number>", "word <word>" and "refused <name>"
 }
 
 type branch struct {
@@ -46,7 +43,7 @@ type pull struct {
 
 // Read reads the facts. A line that is no fact is an error that names the line: a fact that is lost could delete work.
 func Read(r io.Reader) (*Facts, error) {
-	f := &Facts{merged: map[string]bool{}, issues: map[string]bool{}, words: map[string]bool{}, refused: map[string]bool{}}
+	f := &Facts{is: map[string]bool{}}
 	s := bufio.NewScanner(r)
 	for n := 1; s.Scan(); n++ {
 		if err := f.add(strings.Split(s.Text(), "\t")); err != nil {
@@ -73,10 +70,8 @@ func (f *Facts) add(w []string) error {
 		if err != nil {
 			return err
 		}
-		for _, yes := range w[4:6] {
-			if yes != "0" && yes != "1" {
-				return errors.New("tip and same are 0 or 1")
-			}
+		if yes := []string{"0", "1"}; !slices.Contains(yes, w[4]) || !slices.Contains(yes, w[5]) {
+			return errors.New("tip and same are 0 or 1")
 		}
 		f.branches = append(f.branches, branch{w[1], w[2], ahead, w[4] == "1", w[5] == "1", w[6]})
 	case "pull":
@@ -85,12 +80,10 @@ func (f *Facts) add(w []string) error {
 			return err
 		}
 		f.pulls = append(f.pulls, pull{n, w[2], w[3], w[4]})
-	case "merged":
-		f.merged[w[1]] = true
 	case "issue":
-		f.issues[w[1]], f.words[w[2]] = true, true
-	case "refused":
-		f.refused[w[1]] = true
+		f.is["issue "+w[1]], f.is["word "+w[2]] = true, true
+	default:
+		f.is[w[0]+" "+w[1]] = true
 	}
 	return nil
 }
@@ -114,7 +107,7 @@ func (f *Facts) judge(b branch) (act, string) {
 		return keep, "open pull request into it" // GitHub closes a pull request when the branch that it goes into goes
 	case b.tip:
 		return keep, "at main's tip" // a session may have just made it
-	case b.ahead == 0, f.merged[b.sha]: // main holds its commits, or the merged pull request keeps them
+	case b.ahead == 0, f.is["merged "+b.sha]: // main holds its commits, or the merged pull request keeps them
 		return remove, ""
 	case b.same:
 		return keep, "its content is in main, but no merged pull request keeps its " + count(b.ahead) + "; last commit " + b.age
@@ -132,7 +125,7 @@ var (
 // asked says whether the name of a branch names an open issue. The flow calls a branch work/<first word of the title> or
 // work/<number>; any name can hold the ID of the title in its words, as in claude/cp1-17-whole-cards.
 func (f *Facts) asked(name string) bool {
-	if w, ok := strings.CutPrefix(name, "work/"); ok && (f.words[w] || f.issues[w]) {
+	if w, ok := strings.CutPrefix(name, "work/"); ok && (f.is["word "+w] || f.is["issue "+w]) {
 		return true
 	}
 	dotted := digitDash.ReplaceAllString(name, "$1.$2")
@@ -140,13 +133,13 @@ func (f *Facts) asked(name string) bool {
 	words := strings.FieldsFunc(dotted, func(r rune) bool { return strings.ContainsRune("/-_", r) })
 	return slices.ContainsFunc(words, func(w string) bool {
 		id := strings.ToUpper(w)
-		return idForm.MatchString(id) && f.words[id]
+		return idForm.MatchString(id) && f.is["word "+id]
 	})
 }
 
 // orphans gives the open pull requests whose issue is closed.
 func (f *Facts) orphans() []pull {
-	return slices.DeleteFunc(slices.Clone(f.pulls), func(p pull) bool { return p.about == "-" || f.issues[p.about] })
+	return slices.DeleteFunc(slices.Clone(f.pulls), func(p pull) bool { return p.about == "-" || f.is["issue "+p.about] })
 }
 
 // Plan gives what the step does: "delete <name> <sha>", "unseen <name>" and "orphan <number>", with tabs between the fields.
@@ -168,20 +161,18 @@ func (f *Facts) Plan() []string {
 
 // Summary gives the page of the run in Markdown, the work that nobody sees first. repo is the address of the repository.
 func (f *Facts) Summary(repo string) string {
-	var lost, orphans, deleted, kept []string
+	var orphans []string
+	rows := map[act][]string{}
 	for _, b := range f.branches {
 		a, why := f.judge(b)
-		if a == remove && f.refused[b.name] {
+		if a == remove && f.is["refused "+b.name] {
 			a, why = keep, "delete refused; it moved or is protected"
 		}
-		switch a {
-		case unseen:
-			lost = append(lost, b.name+" ("+why+")")
-		case remove:
-			deleted = append(deleted, b.name)
-		case keep:
-			kept = append(kept, b.name+" ("+why+")")
+		row := b.name
+		if a != remove {
+			row += " (" + why + ")"
 		}
+		rows[a] = append(rows[a], row)
 	}
 	for _, p := range f.orphans() {
 		orphans = append(orphans, fmt.Sprintf("[#%d](%s/pull/%d) from %s, for issue [#%s](%s/issues/%s)",
@@ -195,13 +186,13 @@ func (f *Facts) Summary(repo string) string {
 			s.WriteString("\n- " + strings.Join(rows, "\n- ") + "\n")
 		}
 	}
-	list("Work without a pull request or an issue", lost)
-	if len(lost) > 0 {
+	list("Work without a pull request or an issue", rows[unseen])
+	if len(rows[unseen]) > 0 {
 		s.WriteString("\nOpen a pull request for each, or run this cleanup by hand with the branch in `archive`.\n")
 	}
 	list("Open pull requests whose issue is closed", orphans)
-	list("Deleted, the work is in main", deleted)
-	list("Kept", kept)
+	list("Deleted, the work is in main", rows[remove])
+	list("Kept", rows[keep])
 	return s.String()
 }
 

@@ -6,69 +6,64 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 
 | Place | What a person would believe | Why it stands |
 | --- | --- | --- |
-| `checks/ahead.go ahead: t.x.Files.Read` | it was not read ahead | The check of the file reads it in its turn, and tells the error. |
-| `checks/before.go NewIn: x.Files.Read` | the file has no break yet | It is the strict side: each break of the new text counts as new. |
-| `checks/big.go AllowedIn: ls.Get, 2 times` | the default size counts | The default is the usual one, and se push stops at settings that do not read. |
-| `checks/big.go AtPush: Get` | the rule has its usual level | A large file stops the push then, and many small ones warn. |
-| `checks/big.go filtered: x.Files.Read` | Git keeps the content itself | It is the strict side: a large file is refused. |
-| `checks/big.go holds: h.x.Files.Look` | Git does not hold the text yet | It is the strict side: a large file is refused. |
-| `checks/big.go holds: h.x.Files.Read` | Git does not hold the text yet | It is the strict side: a large file is refused. |
-| `checks/big.go holds: h.x.VCS.Object` | Git does not hold the text yet | It is the strict side: a large file is refused. |
-| `checks/big.go holds: h.x.VCS.Show` | Git does not hold the text yet | It is the strict side: a large file is refused. |
-| `checks/big.go path: h.x.VCS.Files` | each file is new | It is the strict side: a large file is refused. |
+| `checks/ahead.go ahead: t.Read` | it was not read ahead | The check of the file reads it in its turn, and tells the error. |
+| `checks/edits/before.go NewIn: x.Files.Read` | the file has no break yet | It is the strict side: each break of the new text counts as new. |
+| `checks/takes/big.go AllowedIn: ls.Get, 2 times` | the default size counts | The default is the usual one, and se push stops at settings that do not read. |
+| `checks/takes/big.go filtered: x.Files.Read` | Git keeps the content itself | It is the strict side: a large file is refused. |
+| `checks/takes/big.go holds: h.x.Files.Look` | Git does not hold the text yet | It is the strict side: a large file is refused. |
+| `checks/takes/big.go holds: h.x.Files.Read` | Git does not hold the text yet | It is the strict side: a large file is refused. |
+| `checks/takes/big.go holds: h.x.VCS.Object` | Git does not hold the text yet | It is the strict side: a large file is refused. |
+| `checks/takes/big.go holds: h.x.VCS.Show` | Git does not hold the text yet | It is the strict side: a large file is refused. |
+| `checks/takes/big.go path: h.x.VCS.Files` | each file is new | It is the strict side: a large file is refused. |
 | `checks/check.go Check: x.Files.Read` | the file is there | The check of the file says why it does not read. |
 | `checks/check.go exists: f.Read` | the file is there | It is the strict side: it is checked, and the check says why it does not read. |
 | `checks/check.go gone: x.Files.Read` | the file is there | It is the strict side: its findings stay open. |
-| `checks/check.go Late: Open` | what the look found is told | It was open a moment before. |
-| `checks/check.go level: in.Get` | the default level counts | se push and se release stop at settings that do not read. A check says it as a finding of the settings. |
+| `checks/check.go Late: store.Open` | what the look found is told | It was open a moment before. |
+| `checks/store/levels.go Level: in.Get` | the default level counts | se push and se release stop at settings that do not read. A check says it as a finding of the settings. |
 | `checks/check.go nearest: x.Files.List` | there is no file of a like name | Only the hint of a refusal rests on it. |
 | `checks/check.go nearest: x.Files.Rel` | there is no file of a like name | Only the hint of a refusal rests on it. |
-| `checks/errs.go doorsIn: t.read` | a function takes no ID | The rule is on the code of SE alone, and its test reads the same files. |
-| `checks/errs.go doorsIn: t.x.Files.List` | a function takes no ID | The rule is on the code of SE alone, and its test reads the same files. |
-| `checks/findings.go Blocking: x.Files.Read` | the file is there | It is the strict side: its findings stop the push. |
-| `checks/handover.go LineTakes: private, 2 times` | the last commit does not hold the file | It is the strict side: each file counts as new. The second ask needs no Git, so it cannot fail. |
-| `checks/example.go LevelsOf: p.Read` | the default level counts | The rule holds at the level that the caller gives. |
-| `checks/example.go LevelsOf: portOf` | the default level counts | The rule holds at the level that the caller gives. |
-| `checks/languages.go languages: Get` | the project names no language | se push stops at settings that do not read. |
+| `checks/errs.go doorsIn: t.Read` | a function takes no ID | The rule is on the code of SE alone, and its test reads the same files. |
+| `checks/errs.go doorsIn: t.X.Files.List` | a function takes no ID | The rule is on the code of SE alone, and its test reads the same files. |
+| `checks/takes/handover.go LineTakes: private, 2 times` | the last commit does not hold the file | It is the strict side: each file counts as new. The second ask needs no Git, so it cannot fail. |
+| `checks/takes/handover.go private: x.Files.Read` | the file is there | It is the strict side: a handover or a retro that does not read is refused. |
+| `checks/store/levels.go LevelsOf: p.Read` | the default level counts | The rule holds at the level that the caller gives. |
+| `checks/store/levels.go LevelsOf: PortOf` | the default level counts | The rule holds at the level that the caller gives. |
 | `checks/links.go isDir: f.List` | the link leads nowhere | It is the strict side: a link is called broken. |
 | `checks/olds.go List: f.Files.List` | the file was not there at the last push | A finding is new then, and counts. It is the strict side. |
 | `checks/olds.go List: f.Read` | the file was not there at the last push | A finding is new then, and counts. It is the strict side. |
-| `checks/olds.go old: run.read` | the place is new | It is the strict side: a new place has the level of the rule. |
-| `checks/owner.go Begun: items.AskRecord[Result]` | the owner did not begin | se state and se findings show ? and "not known" then, and no number. |
+| `checks/olds.go old: run.Read` | the place is new | It is the strict side: a new place has the level of the rule. |
+| `checks/owner.go Begun: items.AskRecord[looks.Told]` | the owner did not begin | se state and se findings show ? and "not known" then, and no number. |
 | `checks/owner.go askOwner: items.AskRecord[Result]` | the owner did not answer | The caller checks the files itself. |
+| `checks/worktree/run.go AskOwner: items.AskRecord[T]` | the owner did not answer | The caller reads the trace itself, and a prompt says nothing. |
 | `checks/owner.go history: o.x.VCS.Tip` | no commit came | The next look asks again. |
 | `checks/owner.go look: o.x.VCS.Tip` | no commit came | The next look asks again. |
 | `checks/owner.go sum: o.x.Files.Read` | the file is gone | The file is due again, and its check says why it does not read. |
-| `checks/owner.go tell: Apply` | the owner said it | It is tried again with the next change. |
-| `checks/rules.go document: t.read` | the document names no such file | It is the strict side: the file has a finding. |
-| `checks/run.go element: t.x.Files.Read` | the folder is no module | It is the strict side: its files belong to no module, and have a finding. |
-| `checks/run.go gather: t.read` | nothing wrong | The check of the same file reads it again and says why. |
-| `checks/run.go same: t.x.Files.Read` | nothing wrong | It looks at the past, where another file can have had the ID. |
-| `checks/run.go serves: t.read` | no code serves the use | It is the strict side: the use has a finding. |
-| `checks/suspect.go ExitsRed: Get` | tests.exit is on | It is the strict side: a red run gives a red exit. |
-| `checks/traces.go backlogIn: f.Read` | it is a folder | The list of the folder fails then, and that error is told. |
-| `items/fields.go newUnion: p.Watch` | the levels are those of before | The next change of an item or a level writes them again. |
-| `items/fields.go newUnion: r.write` | the levels are those of before | The next change of an item or a level writes them again. |
-| `items/fields.go write: r.port.Read` | the levels are those of before | The next change of an item or a level writes them again. |
-| `items/item.go findOn: s.rep.Index` | nothing wrong | The search has its answer. Only the findings of the items wait for the next change. |
-| `items/item.go merge: setKey` | nothing wrong | The value is a text that SE wrote, and each such text is YAML. |
-| `items/keep.go open: src.Close` | nothing wrong | It ends a watch. |
-| `items/query.go Query: run.Match` | the item does not match | The query was read before, and each item has the same fields. |
-| `items/watch.go Fresh: src.Mark` | the index knows each change | The index reads the disk then, or tells it with the next change. |
-| `items/watch.go Watch: o.Reporter.Index` | the index knows each change | The index reads the disk then, or tells it with the next change. |
-| `items/watch.go flush: tree.Read` | the index knows each change | The index reads the disk then, or tells it with the next change. |
-| `items/watch.go opened: open` | nothing is watched | It is tried again after a wait, and each ask reads the disk meanwhile. |
-| `items/watch.go run: src.Close, 2 times` | nothing wrong | It ends a watch. |
-| `land/byhand.go Beyond: g.DefaultBranch` | se push can do it | It is the strict side: the push by hand is refused. |
-| `land/byhand.go Beyond: g.Remotes` | se push can do it | It is the strict side: the push by hand is refused. |
-| `land/confirm.go repoOf: x.VCS.Remotes` | the project is not on GitHub | The release asks the person in a terminal then. |
+| `checks/owner.go tell: store.Apply` | the owner said it | It is tried again with the next change. |
+| `checks/worktree/run.go Document: t.Read` | the document names no such file | It is the strict side: the file has a finding. |
+| `checks/run.go element: t.X.Files.Read` | the folder is no module | It is the strict side: its files belong to no module, and have a finding. |
+| `checks/run.go gather: t.Read` | nothing wrong | The check of the same file reads it again and says why. |
+| `checks/run.go same: t.X.Files.Read` | nothing wrong | It looks at the past, where another file can have had the ID. |
+| `checks/run.go serves: t.Read` | no code serves the use | It is the strict side: the use has a finding. |
+| `checks/looks/suspect.go ExitsRed: Get` | tests.exit is on | It is the strict side: a red run gives a red exit. |
+| `checks/itemlist/traces.go Backlog: f.Read` | it is a folder | The list of the folder fails then, and that error is told. |
+| `items/index/findings.go NewReporter: p.Watch` | the levels are those of before | The next change of an item or a level writes them again. |
+| `items/index/findings.go NewReporter: r.write` | the levels are those of before | The next change of an item or a level writes them again. |
+| `items/index/findings.go write: r.port.Read` | the levels are those of before | The next change of an item or a level writes them again. |
+| `items/index/item.go merge: setKey` | nothing wrong | The value is a text that SE wrote, and each such text is YAML. |
+| `items/index/item.go put: s.rep.Index` | nothing wrong | The search has its answer. Only the findings of the items wait for the next change. |
+| `items/index/keep.go open: src.Close` | nothing wrong | It ends a watch. |
+| `items/index/query.go Query: run.Match` | the item does not match | The query was read before, and each item has the same fields. |
+| `items/index/watch.go Fresh: src.Mark` | the index knows each change | The index reads the disk then, or tells it with the next change. |
+| `items/index/watch.go Watch: o.Reporter.Index` | the index knows each change | The index reads the disk then, or tells it with the next change. |
+| `items/index/watch.go flush: tree.Read` | the index knows each change | The index reads the disk then, or tells it with the next change. |
+| `items/index/watch.go opened: open` | nothing is watched | It is tried again after a wait, and each ask reads the disk meanwhile. |
+| `items/index/watch.go run: src.Close` | nothing wrong | It ends a watch. |
+| `land/confirm.go repoOf: x.VCS.Remotes` | the project is not on GitHub | The release asks the person in a terminal then. Its answer has no address of the notes, and only a line rests on that. |
 | `land/dev.go chatRules: in.Get` | nothing wrong | The push stopped before at settings that do not read. |
-| `land/prepush.go releaseBranch: Get` | release is the release branch | The caller warns that the settings do not read. |
 | `land/publish.go page: o.x.VCS.Remotes` | the page has no address | Only a line of the answer rests on it. |
 | `land/publish.go target: at.Rel` | the folder is outside the project | The question is just that: the error is the answer. |
 | `land/publish.go target: x.Files.Rel` | the folder is outside the project | The question is just that: the error is the answer. |
 | `land/publish.go target: x.Files.RemoveAll` | nothing wrong | It tidies the temp folder. The next release empties it first, and stops when it cannot. |
-| `land/release.go notesAt: x.VCS.Remotes` | the notes have no address | Only a line of the answer rests on it. |
 | `land/send.go unproven: x.VCS.DefaultBranch` | the whole history goes out | It is the strict side: SE looks at each yes of the branch. |
 | `land/send.go unproven: x.VCS.Tip` | the whole history goes out | It is the strict side: SE looks at each yes of the branch. |
 | `land/tree.go onBranch: g.Tips` | no branch holds the commit | It is the strict side: the push stops, and names the way to keep the commit. |
@@ -77,8 +72,8 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `land/tree.go putBack: x.VCS.Branch` | no branch is checked out | The commit that is checked out is read next, and its error stops the push. |
 | `land/tree.go putBack: x.VCS.Checkout` | nothing wrong | The other way back is taken then, and its error is told. |
 | `land/version.go raise: x.Files.Read` | the file holds another number | It is the strict side: the raise is refused. |
-| `land/work.go PushWork: checks.First` | nothing wrong | The push itself refuses while the findings are not known, and names the check. |
-| `land/work.go PushWork: x.VCS.Branch` | nothing wrong | The push asks again and refuses. |
+| `land/work.go pushWork: checks.First` | nothing wrong | The push itself refuses while the findings are not known, and names the check. |
+| `land/work.go pushWork: x.VCS.Branch` | nothing wrong | The push asks again and refuses. |
 | `land/work.go left: local` | nothing wrong | The push is done. Only the words on what is left are missing. |
 | `land/work.go left: x.VCS.Branch` | nothing wrong | The push is done. Only the words on what is left are missing. |
 | `process/part/part.go Run: g.Close` | nothing wrong | It ends a program. |
@@ -108,10 +103,11 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `sentinel/part/part.go Start: h.Port` | the sentinel is on | By decision (DEC-U84) each call passes then. Its answer says that it was not checked, and SE counts it. |
 | `sentinel/part/part.go Start: state.Flow` | nothing wrong | It warms the memory of Git. Each call asks again. |
 | `sentinel/part/part.go answered: p.Call` | SE can do the act | It is the strict side: the rule holds. |
-| `sentinel/part/part.go instead: at.Files.Rel` | nothing wrong | Only the hint of a refusal rests on it. |
+| `sentinel/part/byhand.go beyond: g.DefaultBranch` | se push can do it | It is the strict side: the push by hand is refused. |
+| `sentinel/part/byhand.go beyond: g.Remotes` | se push can do it | It is the strict side: the push by hand is refused. |
+| `sentinel/part/part.go line: at.Files.Rel` | nothing wrong | Only the hint of a refusal rests on it. |
 | `sentinel/part/sentinel.go Foreign: sentinel.New` | the call was checked | Only SE's own rules can fail here. They are in the program, and a test loads them. |
-| `sentinel/part/sentinel.go Sentinel: Get, 2 times` | release is the release branch | Settings that do not read have a finding of their own, and stop se push and se release. |
-| `sentinel/part/sentinel.go Sentinel: checks.Views` | nothing wrong | Git does not answer, so the commit fails too. |
+| `sentinel/part/sentinel.go Sentinel: views` | nothing wrong | Git does not answer, so the commit fails too. |
 | `sentinel/part/sentinel.go Sentinel: state.Flow` | se-flow does not manage the project | The folder of the call says it instead. |
 | `sentinel/part/sentinel.go Sentinel: uncommitted` | nothing wrong | The rule of the commit says that it was not checked. |
 | `sentinel/part/sentinel.go Sentinel: x.VCS.Branch` | the call is on no branch of a card | It is the strict side: the rules of the default branch hold. |
@@ -128,40 +124,41 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `sentinel/verdict.go shellRules: e.port.Read` | nothing wrong | The version of the shell is unknown then, and the rules take the strict reading. |
 | `sentinel/verdict.go shellRules: shell.FromInstall` | nothing wrong | The version of the shell is unknown then, and the rules take the strict reading. |
 | `sentinel/verdict.go simple: shell.Runs` | nothing wrong | The rule shell.unparsed refuses the same line. |
-| `state/checkpoint.go CommitStep: dropped` | nothing is in doubt | The same question stopped the step before when it had no answer. |
-| `state/checkpoint.go OnDefault: Flow` | nothing wrong | It is refused in any case. Only its words rest on it. |
-| `state/checkpoint.go StepCmd: wstate.TestCommand` | nothing wrong | The run of the tests reads the same command, and refuses. |
-| `state/checkpoint.go after: ReadStatus` | nothing wrong | The step is done. Only the words on the next one are missing. |
-| `state/checkpoint.go changes: g.Head` | there is a commit | The next question to Git fails too, and is told. |
-| `state/checkpoint.go runTests: ReadStatus` | the step was never red | It is the strict side: the end of the step is refused. |
-| `state/config.go SizeNote: process.ModelFiles` | nothing wrong | It is a hint that SE gives once. |
-| `state/config.go SizeNote: x.Files.Read` | nothing wrong | It is a hint that SE gives once. |
-| `state/config.go SizeNote: x.Files.Write` | nothing wrong | It is a hint that SE gives once. |
-| `state/config.go Start: ReadUnderWay` | nothing wrong | The start of a session never fails for its report. se state says the same with the error. |
-| `state/config.go Start: learn.Log` | nothing wrong | The start of a session never fails for its report. se state says the same with the error. |
-| `state/config.go agentShell: x.Harness.Path` | nothing wrong | It says at the start that se is not on the PATH of the agent. |
-| `state/config.go osSuite: api.Call` | the suites ran on this system | Nothing is kept, so the next start runs them again. A session never waits for them. |
-| `state/config.go osSuite: x.OS.Name` | the suites ran on this system | Nothing is kept, so the next start runs them again. A session never waits for them. |
-| `state/config.go osSuiteKept: api.Call` | the suites ran on this system | Nothing is kept, so the next start runs them again. A session never waits for them. |
-| `state/form.go ToForm: wstate.Documents` | the step has a document | Only a hint rests on it. |
-| `state/githooks.go adopt: x.Files.List` | the folder is the person's | It stays as it is then, and SetHooks says that no hook of SE stands. |
-| `state/githooks.go adopt: x.Files.Read` | the folder is the person's | It stays as it is then, and SetHooks says that no hook of SE stands. |
-| `state/githooks.go adopt: x.VCS.SetConfig, 2 times` | nothing is to move | The folder stays the one that Git asks, and SetHooks says that no hook of SE stands. |
-| `state/githooks.go script: x.VCS.DefaultBranch` | main is the default branch | The hook asks SE about main and master in any case. The next call writes it anew. |
-| `state/handover.go Handover: x.VCS.Head` | there is no commit | The handover names the commit only for the reader. |
-| `state/handover.go tellShown: keep.Replace` | nothing wrong | The handover is shown once more. |
+| `state/session/checkpoint.go CommitStep: dropped` | nothing is in doubt | The same question stopped the step before when it had no answer. |
+| `state/session/checkpoint.go OnDefault: state.Flow` | nothing wrong | It is refused in any case. Only its words rest on it. |
+| `state/session/checkpoint.go StepCmd: wstate.TestCommand` | nothing wrong | The run of the tests reads the same command, and refuses. |
+| `state/session/checkpoint.go after: ReadStatus` | nothing wrong | The step is done. Only the words on the next one are missing. |
+| `state/session/checkpoint.go changes: g.Head` | there is a commit | The next question to Git fails too, and is told. |
+| `state/session/checkpoint.go runTests: ReadStatus` | the step was never red | It is the strict side: the end of the step is refused. |
+| `state/session/config.go SizeNote: process.ModelFiles` | nothing wrong | It is a hint that SE gives once. |
+| `state/session/config.go SizeNote: x.Files.Read` | nothing wrong | It is a hint that SE gives once. |
+| `state/session/config.go SizeNote: x.Files.Write` | nothing wrong | It is a hint that SE gives once. |
+| `state/session/config.go Start: state.ReadUnderWay` | nothing wrong | The start of a session never fails for its report. se state says the same with the error. |
+| `state/session/config.go Start: oplog.Log` | nothing wrong | The start of a session never fails for its report. se state says the same with the error. |
+| `state/session/config.go agentShell: x.Harness.Path` | nothing wrong | It says at the start that se is not on the PATH of the agent. |
+| `state/session/config.go osSuite: x.Call, 2 times` | the suites ran on this system | Nothing is kept, so the next start runs them again. A session never waits for them. |
+| `state/session/config.go osSuite: x.OS.Name` | the suites ran on this system | Nothing is kept, so the next start runs them again. A session never waits for them. |
+| `state/session/form.go ToForm: output.Documents` | the step has a document | Only a hint rests on it. |
+| `state/githook/githook.go adopt: x.Files.List` | the folder is the person's | It stays as it is then, and StartHooks says that no hook of SE stands. |
+| `state/githook/githook.go adopt: x.Files.Read` | the folder is the person's | It stays as it is then, and StartHooks says that no hook of SE stands. |
+| `state/githook/githook.go adopt: x.VCS.SetConfig, 2 times` | nothing is to move | The folder stays the one that Git asks, and StartHooks says that no hook of SE stands. |
+| `state/githook/githook.go script: x.VCS.DefaultBranch` | main is the default branch | The hook asks SE about main and master in any case. The next call writes it anew. |
+| `state/session/handover.go Handover: x.VCS.Head` | there is no commit | The handover names the commit only for the reader. |
+| `state/session/handover.go tellShown: keep.Replace` | nothing wrong | The handover is shown once more. |
 | `state/mode.go Flow: g.DefaultBranch` | nothing wrong | HEAD answers alone then. se push refuses without a default branch. |
 | `state/mode.go InRepo: g.Branch` | the folder is in a repository | It is the strict side: the rules of a project hold. |
-| `state/new.go Choice: Model` | nothing wrong | Only a name or a hint rests on it. |
-| `state/new.go empty: f.List` | nothing wrong | Only a name or a hint rests on it. |
-| `state/new.go projectName: x.Files.Rel` | nothing wrong | Only a name or a hint rests on it. |
-| `state/setting.go Restored: x.Files.Read` | the settings of the chat are there | Their reader says why they do not read. |
-| `state/setting.go Who: s.schema.value` | the default counts | The reader of the value has the error. |
-| `state/setting.go keyModules: resolve.Load` | nothing wrong | SE's own manifests are in the program, and a test loads them. |
-| `state/setting.go typedChange: cli.ParseCorrected` | the person typed no setting | The question is just that: the error is the answer. |
-| `state/status.go ReadStatus: g.Head` | nothing wrong | se push says that there is no branch, or the next question to Git fails and is told. |
-| `state/status.go unpushed: g.Branch` | nothing wrong | se push says that there is no branch, or the next question to Git fails and is told. |
-| `state/status.go unpushed: g.DefaultBranch` | nothing wrong | se push says that there is no branch, or the next question to Git fails and is told. |
+| `state/session/new.go Choice: state.Model` | nothing wrong | Only a name or a hint rests on it. |
+| `state/mode.go Empty: f.List` | nothing wrong | Only a name or a hint rests on it. |
+| `state/session/new.go projectName: x.Files.Rel` | nothing wrong | Only a name or a hint rests on it. |
+| `state/session/restored.go Restored: x.Files.Read` | the settings of the chat are there | Their reader says why they do not read. |
+| `state/setting.go OffDefault: read` | the project changes no setting | A release asks each key too, and stops where the file does not read. |
+| `state/setting.go Text: Get` | the layer below counts: release is the release branch, the project names no language, a rule has its usual level | se push and se release stop at settings that do not read, and se pre-push warns. A large file stops a push then, and many small ones warn. |
+| `state/setting.go Who: s.find` | the default counts | The reader of the value has the error. |
+| `state/setting.go read: resolve.Load` | nothing wrong | SE's own manifests are in the program, and a test loads them. |
+| `state/session/restored.go typedChange: cli.ParseCorrected` | the person typed no setting | The question is just that: the error is the answer. |
+| `state/session/status.go ReadStatus: g.Head` | nothing wrong | se push says that there is no branch, or the next question to Git fails and is told. |
+| `state/session/status.go unpushed: g.Branch` | nothing wrong | se push says that there is no branch, or the next question to Git fails and is told. |
+| `state/session/status.go unpushed: g.DefaultBranch` | nothing wrong | se push says that there is no branch, or the next question to Git fails and is told. |
 | `state/underway.go Now: ReadUnderWay` | no push is under way | The next push reads the record itself, and stops. |
 | `state/underway.go Now: m.Git.Branch` | no push is under way | The next push reads the record itself, and stops. |
 | `testsel/again.go KeepFindings: x.Files.Read, 2 times` | the test is there | It is the strict side: it runs again, or its finding stays open. |
@@ -202,6 +199,7 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `testsel/leg.go leg: x.VCS.Head` | there is no such file | It is refused, with another cause. |
 | `testsel/list.go Checks: x.Files.Read` | nothing wrong | The check runs again. |
 | `testsel/list.go readers: listOf` | the list names no test | The run of the checks reads the same list, and stops. |
+| `testsel/listkept.go fromOutside: moduleDirs` | the module names a folder outside | It is the strict side: go is asked. |
 | `testsel/listkept.go fromOutside: x.Files.Read` | nothing wrong | Go is asked again. |
 | `testsel/listkept.go listed: x.Files.Read` | nothing wrong | Go is asked again. |
 | `testsel/listkept.go listed: s.beside, 2 times` | nothing wrong | Go is asked again, and its answer is not kept. |
@@ -216,6 +214,18 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `testsel/listkept.go remembered: x.Files.Read` | nothing wrong | Go is asked again. |
 | `testsel/listkept.go remembered: differ` | nothing wrong | Go is asked again. |
 | `testsel/listkept.go write: x.Files.Write` | nothing wrong | Go is asked again. |
+| `testsel/golisted.go told: x.Files.Read` | the file says something else | It is the strict side: go is asked. |
+| `testsel/listkept.go listed: goSettings` | the settings are others | It is the strict side: go is asked. |
+| `testsel/listkept.go listed: listReads` | go would read something else | It is the strict side: go is asked. |
+| `testsel/listkept.go saw: goSettings` | nobody knows the settings any more | No push takes the list then: go is asked. |
+| `testsel/listkept.go watch: goSettings` | nobody knows the settings | No push takes the list then: go is asked. |
+| `testsel/listkept.go watch: listReads` | nobody knows what go read | No push takes the list then: go is asked. |
+| `testsel/listreads.go agrees: x.Files.List` | the list is not that of the folder | It is the strict side: go is asked. |
+| `testsel/listreads.go goSettings: x.Files.Rel` | the go.work is outside | It is the strict side: go is asked. |
+| `testsel/listreads.go one: r.x.Files.List, 2 times` | it is no folder | It is read as a file then, and an error of that is told. |
+| `testsel/listreads.go one: r.x.Files.Look` | it is no plain file | It is read as a folder, then as a file, and an error of that is told. |
+| `testsel/listreads.go one: r.x.Files.Read` | it is no plain file | The disk is asked what it is. |
+| `testsel/listreads.go still: x.Files.Stamp` | nobody can tell whether it changed | No push takes the list then: go is asked. |
 | `testsel/mutaterun.go Mutate: x.Files.Remove` | nothing wrong | It breaks a copy of the code to find weak tests. It decides nothing. |
 | `testsel/mutaterun.go chosen: w.x.VCS.Show` | nothing wrong | It breaks a copy of the code to find weak tests. It decides nothing. |
 | `testsel/mutaterun.go copyTree: w.disk.Read` | nothing wrong | It breaks a copy of the code to find weak tests. It decides nothing. |
@@ -227,7 +237,7 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `testsel/rannothing.go files: inTree` | nothing wrong | It is the strict side: the project has a test, so the run is no pass. |
 | `testsel/rannothing.go testFile: x.Files.Read` | nothing wrong | It is the strict side: the project has a test, so the run is no pass. |
 | `testsel/part/part.go startChecks: b.Start` | no test waits | The runs in the background decide nothing: the push runs the tests itself. |
-| `testsel/part/part.go startChecks: checks.Apply` | no test waits | It is the finding that a run in the background did not start. The push runs the tests itself. |
+| `testsel/part/part.go startChecks: store.Apply` | no test waits | It is the finding that a run in the background did not start. The push runs the tests itself. |
 | `testsel/part/part.go startChecks: checks.Own` | no finding is open | With no owner that answers, the caller runs the checks itself (checks/owner.go). |
 | `testsel/part/part.go startChecks: h.Port` | no test waits | The runs in the background decide nothing: the push runs the tests itself. |
 | `testsel/results.go keepResults: ResultsFor` | no result is kept for this tree | The results are written anew. |
@@ -235,7 +245,7 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `testsel/tables.go GoFiles: x.Files.List` | the test reads no such table | It is the strict side: the case has no result. |
 | `testsel/tables.go reads: r.x.Files.Read` | the test reads no such table | It is the strict side: the case has no result. |
 | `testsel/testsel.go AfterChange: k.afterChange` | no line on the tests | A tree in the middle of an edit often does not list. It only tells the agent early: se push runs the tests itself. |
-| `testsel/testsel.go Test: checks.Open` | no test has an open finding | The end of the run keeps its findings in the same set, and says when it cannot. |
+| `testsel/testsel.go Test: store.Open` | no test has an open finding | The end of the run keeps its findings in the same set, and says when it cannot. |
 | `testsel/testsel.go Test: x.Hub.Port` | no test has an open finding | The end of the run keeps its findings in the same set, and says when it cannot. |
 | `testsel/testsel.go Test: x.VCS.Tip` | there is a commit | It is refused, with the error of the question before. |
 | `testsel/testsel.go added: x.VCS.Show` | the test is an old one | It is the strict side: the test counts as not run. |
@@ -251,8 +261,8 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `testsel/traced.go runs: ResultsFor` | no run is kept | An older pass counts for the same code alone. The finding of a test that failed stays open, and stops the push. |
 | `testsel/traced.go runs: f.List` | no run is kept | An older pass counts for the same code alone. The finding of a test that failed stays open, and stops the push. |
 | `testsel/treetests.go cameOrWent: x.Files.Read` | the file is gone | It is the strict side: more tests run. |
-| `vc/behind.go Behind: g.DefaultBranch` | nothing wrong | se push says that there is no default branch. |
-| `vc/behind.go Behind: g.Head` | nothing wrong | se push says that there is no default branch. |
+| `vc/trail/behind.go Behind: g.DefaultBranch` | nothing wrong | se push says that there is no default branch. |
+| `vc/trail/behind.go Behind: g.Head` | nothing wrong | se push says that there is no default branch. |
 | `vc/create.go Create: v.Branch` | nothing wrong | The question is just that: the error is the answer. |
 | `vc/gatepush.go GateFinding: g.Unpushed` | nothing wrong | It is the strict side: the gate counts as not pushed. |
 | `vc/gatepush.go PushGate: g.Head, 2 times` | the remote has no such branch | The push is refused when it has one. |
@@ -261,12 +271,11 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `vc/records.go Decide: w.Files.Read` | nothing wrong | It is refused. |
 | `vc/resume.go remote: g.Branch` | nothing wrong | With no default branch or no branch there is nothing to compare. |
 | `vc/resume.go remote: g.DefaultBranch` | nothing wrong | With no default branch or no branch there is nothing to compare. |
-| `vc/serve.go read: v.Head` | nothing wrong | It is refused, with another cause. |
+| `vc/serve.go differs: v.Head` | nothing wrong | It is refused, with another cause. |
 | `vc/serve.go write: v.Branch` | nothing wrong | It is refused, with another cause. |
 | `work/state/flow.go FlowIn: f.List` | se-flow does not manage the project | se push asks Git instead. A release asks the person in a terminal then. |
-| `work/state/holds.go Count: textOf` | there are fewer items | Only a count for the reader rests on it. |
-| `work/state/holds.go Files: f.List` | there are fewer items | Only a count for the reader rests on it. |
-| `work/state/holds.go Files: f.Read` | there are fewer items | Only a count for the reader rests on it. |
-| `work/state/holds.go Open: textOf` | nothing waits for the person | The end of the step read the same file, and stopped. |
+| `work/state/holds.go Count: output.Text` | there are fewer items | Only a count for the reader rests on it. |
+| `work/state/holds.go Files: output.EachFile` | there are fewer items | Only a count for the reader rests on it. |
+| `work/state/holds.go Open: output.Text` | nothing waits for the person | The end of the step read the same file, and stopped. |
 | `work/state/ingit.go load: t.g.Changed` | nothing wrong | The files of the folder count as they are. |
 | `work/state/ingit.go load: t.g.Files` | nothing wrong | The files of the folder count as they are. |

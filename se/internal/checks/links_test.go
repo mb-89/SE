@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	"se/internal/checks/store"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/harness"
@@ -25,7 +26,7 @@ func TestBrokenLinks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var got []Finding
+	var got []store.Finding
 	for _, f := range res.Found {
 		if f.Rule == "chk-030" {
 			got = append(got, f)
@@ -50,7 +51,7 @@ func TestLinksAsMarkdownReadsThem(t *testing.T) {
 		t.Errorf("good links and code: %q; want no finding", got)
 	}
 	w.edit("docs/a.md", "[u](%C3%BCber%20uns/zwei.md) [s](<über uns/drei vier.md>)\n")
-	o, err := Open(w.x)
+	o, err := store.Open(w.x)
 	var remedies []string
 	for _, f := range o.Findings {
 		remedies = append(remedies, f.Remedy)

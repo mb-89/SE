@@ -8,15 +8,14 @@ import (
 	"io"
 	"net"
 	"net/http"
-	"net/url"
 	"os"
 	"runtime"
-	"strconv"
 	"strings"
 	"time"
 
-	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/localdoor/talk"
+	sio "se/internal/io/port"
 )
 
 // The thin hook forwarder (AB1.5 H10, DEC-U84): it posts a hook event as it is to the local door and gives the
@@ -24,25 +23,6 @@ import (
 // passes. A SessionStart with no answer starts the hub (H11), unless SE's hub is off (SE_HUB_OFF=1, HUB1.3). A
 // SessionStart that still has no answer tells the agent so (PS3.7). Where no daemon can come, a program of its own
 // answers the start (Direct).
-
-// Wait is how long the harness waits for the answer to a hook event. A call or a prompt of the agent waits for SE no
-// longer than 2 s (H10). The hooks of a session's end share 1.5 s. An event that is rare, or whose answer the agent
-// needs, has the time that git and the checks need on a slow machine. For an edit and a compaction it is shorter, as the
-// harness waits all of it for a hub that hangs: their work goes on after it, and the next start waits for that. A typed
-// command is rare too, and the person waits for its answer: /se:new makes a repository, with nine starts of git.
-func Wait(event string) time.Duration {
-	switch event {
-	case "SessionStart":
-		return 30 * time.Second
-	case "PostToolUse":
-		return 12 * time.Second
-	case "PreCompact", "UserPromptExpansion":
-		return 10 * time.Second
-	case "SessionEnd":
-		return time.Second
-	}
-	return HookWait
-}
 
 // World is what the forwarder needs of the machine.
 type World struct {
@@ -58,33 +38,8 @@ type World struct {
 	Clock      sio.Clock
 }
 
-// StartWait is how long a SessionStart waits for the hub that it started. Nearly each hub stands by then. On a busy
-// machine one takes longer (hub.startWait), but the person waits for this hook: it says NoAnswer, and the hub comes.
-const StartWait = 4 * time.Second
-
-// HookWait is how long each other hook waits for a hub that starts.
-const HookWait = 2 * time.Second
-
 // pause is the time between two posts of a SessionStart that waits.
 const pause = 50 * time.Millisecond
-
-// The headers of a hook that carry the harness's variables (H5 and H10): the role and package of a session that SE
-// started, the entry point and the version of Claude Code, and, for a session start, the PATH of the session and the
-// file that sets it for the agent's shell. Claude Code's HTTP hooks fill the first two; the forwarder fills all.
-const (
-	RoleHeader       = "X-SE-Role"
-	PackageHeader    = "X-SE-Package"
-	EntrypointHeader = "X-SE-Entrypoint"
-	AgentHeader      = "X-SE-Agent"
-	PathHeader       = "X-SE-Path"
-	EnvFileHeader    = "X-SE-Env-File"
-)
-
-// Headers maps each header to the variable it carries.
-func Headers() map[string]string {
-	return map[string]string{RoleHeader: "SE_ROLE", PackageHeader: "SE_PACKAGE", EntrypointHeader: "CLAUDE_CODE_ENTRYPOINT",
-		AgentHeader: "AI_AGENT", PathHeader: "PATH", EnvFileHeader: "CLAUDE_ENV_FILE"}
-}
 
 // Forward posts the event in and gives what to print: the daemon's answer, or nothing when there is none.
 func Forward(w World, in []byte) string {
@@ -94,13 +49,13 @@ func Forward(w World, in []byte) string {
 		switch {
 		case w.Env["SE_HUB_OFF"] == "1": // on purpose (HUB1.3): no daemon wrote the handover, and none says the state
 			return direct(w, in)
-		case errors.Is(err, errNoConfig) && w.Env[HubDirEnv] == "": // a daemon would open no door
+		case errors.Is(err, errNoConfig) && w.Env[sio.HubDirEnv] == "": // a daemon would open no door
 			return withNotice(direct(w, in), NoDoor)
 		case errors.As(err, &slow) && slow.Timeout(): // the hub hangs: another one could not start
 		case w.Spawn() == nil:
 			// Nothing starts the daemon but this: start it, and give it a moment, so the session's first message
 			// still names SE. A failed start passes too: the next SessionStart tries again.
-			for end := w.Clock.Now().Add(StartWait); err != nil && w.Clock.Now().Before(end); {
+			for end := w.Clock.Now().Add(talk.StartWait); err != nil && w.Clock.Now().Before(end); {
 				w.Clock.Sleep(pause)
 				answer, err = ask(w, in)
 			}
@@ -111,7 +66,7 @@ func Forward(w World, in []byte) string {
 			return ""
 		}
 		_ = w.Shell() // the notice names a command of se; with no file for the PATH the person sees that it is missing
-		return withNotice("", NoAnswer)
+		return withNotice("", talk.NoAnswer)
 	}
 	answer = bytes.TrimSpace(answer)
 	if len(answer) == 0 || string(answer) == "{}" {
@@ -131,11 +86,6 @@ func direct(w World, in []byte) string {
 	}
 	return w.Direct(in)
 }
-
-// NoAnswer is the notice of a SessionStart that no daemon answers in time (PS3.7): every call passes (DEC-U84) until one
-// does. A slow hub can still come, so the notice speaks of now.
-const NoAnswer = "SE does not answer yet: until it does, the sentinel checks no tool call; " +
-	"remedy: run se status, which starts SE; if it is refused, RUNME setup repair"
 
 // NoDoor is the notice of a SessionStart with no hook.json, which holds the port and the token of the hooks.
 const NoDoor = "the hooks of SE reach nothing, for hook.json is missing: the sentinel checks no tool call; remedy: RUNME setup repair"
@@ -159,27 +109,33 @@ func withNotice(out, notice string) string {
 // errNoConfig: there is no hook.json, so no daemon can answer.
 var errNoConfig = errors.New("no hook.json")
 
-// ask posts in to the door of hook.json.
-func ask(w World, in []byte) ([]byte, error) {
-	b, err := w.Read(ConfigPath(w.Env, w.GOOS, w.Home))
+// doorOf gives the config and the headers of a post to the door that hook.json names.
+func doorOf(read func(path string) ([]byte, error), env map[string]string, goos, home string) (talk.Config, http.Header, error) {
+	b, err := read(talk.ConfigPath(env, goos, home))
 	if err != nil {
-		return nil, errNoConfig
+		return talk.Config{}, nil, errNoConfig
 	}
-	c, err := Decode(b)
-	if err != nil {
-		return nil, err
-	}
+	c, err := talk.Decode(b)
 	h := http.Header{}
 	h.Set("Authorization", "Bearer "+c.Token)
 	h.Set("Content-Type", "application/json")
-	for hd, v := range Headers() {
+	return c, h, err
+}
+
+// ask posts in to the door of hook.json.
+func ask(w World, in []byte) ([]byte, error) {
+	c, h, err := doorOf(w.Read, w.Env, w.GOOS, w.Home)
+	if err != nil {
+		return nil, err
+	}
+	for hd, v := range talk.Headers() {
 		for k, s := range w.Env {
 			if s != "" && (k == v || w.GOOS == "windows" && strings.EqualFold(k, v)) { // Windows writes Path
 				h.Set(hd, escape(s))
 			}
 		}
 	}
-	url := "http://127.0.0.1:" + strconv.Itoa(c.Port) + "/hook/" + w.Harness
+	url := "http://" + talk.Addr(c.Port) + "/hook/" + w.Harness
 	if isStart(in) {
 		if err := w.Alive(url); err != nil {
 			return nil, err
@@ -201,25 +157,8 @@ func escape(s string) string {
 	return b.String()
 }
 
-// Unescape gives the value that a header of a hook carries. The harness writes a value as it is.
-func Unescape(s string) string {
-	if v, err := url.PathUnescape(s); err == nil {
-		return v
-	}
-	return s
-}
-
-// Event gives the name of the hook event in; "" when it is none.
-func Event(in []byte) string {
-	var m struct {
-		Hook string `json:"hook_event_name"`
-	}
-	_ = json.Unmarshal(in, &m)
-	return m.Hook
-}
-
 // isStart says whether in is a SessionStart.
-func isStart(in []byte) bool { return Event(in) == "SessionStart" }
+func isStart(in []byte) bool { return talk.Event(in) == "SessionStart" }
 
 // newClient gives the client of the post: to the loopback address only, never through a proxy, at most wait.
 func newClient(wait time.Duration) *http.Client {
@@ -242,7 +181,7 @@ func post(client *http.Client, url string, hdr http.Header, body []byte) ([]byte
 	if res.StatusCode != http.StatusOK {
 		return nil, errors.New("the door replied " + res.Status)
 	}
-	return io.ReadAll(io.LimitReader(res.Body, MaxBody))
+	return io.ReadAll(io.LimitReader(res.Body, talk.MaxBody))
 }
 
 // aliveWait is how long the door may take to refuse a request that is no post.
@@ -264,6 +203,6 @@ func RealWorld(harness string, env map[string]string, spawn func() error, direct
 	home, _ := os.UserHomeDir()
 	return World{Harness: harness, Env: env, GOOS: runtime.GOOS, Home: home, Read: os.ReadFile, Alive: alive, Spawn: spawn, Direct: direct, Shell: shell,
 		Post: func(url string, hdr http.Header, body []byte) ([]byte, error) {
-			return post(newClient(Wait(Event(body))), url, hdr, body)
+			return post(newClient(talk.Wait(talk.Event(body))), url, hdr, body)
 		}, Clock: clock.Real{}}
 }

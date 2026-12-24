@@ -4,6 +4,9 @@ package toolcall
 
 import (
 	"encoding/json"
+	"net/url"
+	"se/internal/checks/edits"
+	"se/internal/checks/takes"
 	sentinelpart "se/internal/sentinel/part"
 	"strings"
 	"testing"
@@ -16,6 +19,7 @@ import (
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/localdoor/talk"
 	"se/internal/items"
 	selog "se/internal/log"
 	"se/internal/msg"
@@ -23,6 +27,7 @@ import (
 	"se/internal/sentinel"
 	"se/internal/settings"
 	"se/internal/state"
+	"se/internal/testsel/byhand"
 )
 
 // bus is one bus as the hub of a workspace.
@@ -51,7 +56,7 @@ func Hook(t testing.TB, x sio.IO, event string) (code int, out, errs string, log
 	return s.Hook(t, x, event)
 }
 
-// Hook answers the hook event on the project x: the exit code, standard output and standard error for the harness,
+// Hook answers the hook event on the project x: the answer that the harness gets, as code 2 with the reason for a refusal and else the JSON, "" for one that says nothing,
 // and the lines of the sentinel's log (its kind and its text).
 func (s *SE) Hook(t testing.TB, x sio.IO, event string) (code int, out, errs string, log []string) {
 	t.Helper()
@@ -96,7 +101,7 @@ func (s *SE) Hook(t testing.TB, x sio.IO, event string) (code int, out, errs str
 	defer stopOwner()
 	x.Refused = func(err error) { t.Error(err) }
 	x = gate.For(sentinel.ModuleName, x)
-	e, err := sentinelpart.Sentinel(p, ms, func(cwd string) (sio.IO, func()) {
+	e, err := sentinelpart.Sentinel(p, ms, edits.NewIn, takes.LineTakes, func(cwd string) (sio.IO, func()) {
 		y := x
 		if cwd != "" {
 			if x.At != nil {
@@ -113,17 +118,31 @@ func (s *SE) Hook(t testing.TB, x sio.IO, event string) (code int, out, errs str
 		if step.Rule == "tests.direct" {
 			return ""
 		}
-		return sentinelpart.HandWay(x, step, at, func(string) bool { return true })
+		return sentinelpart.HandWay(x, step, at, byhand.Why, func(string) bool { return true })
 	})
 	stop, err := e.WithSettings(owner.Follow).Serve()
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer stop()
-	missed := func() { t.Errorf("the sentinel gave no verdict on %s", event) }
-	code, out, errs = bridgehead.RunAt([]byte(event), x.Env, bridgehead.Place{Hub: bus{b}, Files: x.Files, InRepo: func() bool { return state.InRepo(x.VCS) },
-		Foreign: sentinelpart.Foreign(x), Mark: items.Mark, Missed: missed})
-	return code, out, errs, log
+	place := bridgehead.Place{Hub: bus{b}, Files: x.Files, InRepo: func() bool { return state.InRepo(x.VCS) }, Foreign: sentinelpart.Foreign(x), Mark: items.Mark}
+	bridge := bridgehead.Bridge{Env: x.Env, At: func(string) (bridgehead.Place, bool) { return place, true },
+		Missed: &bridgehead.Missed{Tell: func(int) { t.Errorf("the sentinel gave no verdict on %s", event) }}}
+	header := func(key string) string { return url.PathEscape(x.Env[talk.Headers()[key]]) } // what the harness sends of the session
+	answer := bridge.Route("claude", []byte(event), header)
+	var a struct {
+		Spec struct {
+			Permission string `json:"permissionDecision"`
+			Reason     string `json:"permissionDecisionReason"`
+		} `json:"hookSpecificOutput"`
+	}
+	if err := json.Unmarshal(answer, &a); err != nil {
+		t.Fatalf("%s: %v", answer, err)
+	}
+	if a.Spec.Permission == "deny" {
+		return 2, "", a.Spec.Reason, log
+	}
+	return 0, strings.TrimPrefix(string(answer), "{}"), "", log
 }
 
 // Answer answers the event ev on the project x: a refusal with its cause and remedy, or done with the warnings of
