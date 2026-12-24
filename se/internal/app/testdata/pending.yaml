@@ -5,16 +5,16 @@
 pending:
   - card: "MOD1.12 #2760" # the hook door
     commands: [hook]
-    packages: [checks, learn, state, testsel]
+    packages: [checks, checks/finds, checks/looks, learn, state, testsel]
   - card: "MOD2 #2863" # they act on the folder, the chat or the terminal of the caller (cli.Here); a module has none of the three
     commands: [new, push, release, retro]
-    packages: [checks, land, learn, learn/notes, learn/retro, process, state, work, work/state]
+    packages: [checks, checks/finds, checks/itemlist, checks/trace, checks/worktree, land, learn, learn/notes, learn/retro, process, state, work, work/state]
   - card: "MOD2 #2863" # and the starts that no person types: the server of the agent's tools, and the hooks of Git, which know the release branch
     commands: ["step <id>"]
-    packages: [mcp, release, state]
+    packages: [checks/takes, mcp, release, state]
   - card: "MOD2 #2863" # the commands that read their words themselves
     commands: [bench, check, findings, fits, mode, pre-push, showcase, state, step, test, trace, update, version]
-    packages: [checks, install, land, learn, state, testsel]
+    packages: [checks, checks/finds, checks/itemlist, checks/looks, checks/wording, install, land, learn, state, testsel]
   - card: "MOD2 #2863" # no command of its own: the settings of every module in one table, which se new reads
     commands: ["the table of the settings"]
-    packages: [checks, delegate, land, learn, state, vc]
+    packages: [checks/finds, delegate, land, learn, state, vc]

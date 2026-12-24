@@ -81,6 +81,7 @@ imports:
     - internal/agent/part
     - internal/checks
     - internal/checks/finds
+    - internal/checks/itemlist
     - internal/checks/looks
     - internal/checks/takes
     - internal/checks/trace
