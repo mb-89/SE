@@ -14,6 +14,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/items"
+	"se/internal/keep"
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/sentinel/sentinelname"
@@ -212,7 +213,7 @@ func (t *checkRun) gather(ps []string) {
 	var ids []string
 	for _, p := range ps {
 		md := path.Ext(p) == ".md"
-		if !md && !isCode(p) || items.Planted(p) {
+		if !md && !keep.IsCode(p) || items.Planted(p) {
 			continue
 		}
 		b, err := t.read(p)
@@ -401,7 +402,7 @@ func (t *checkRun) serves() map[string]bool {
 	t.rests.uses = true
 	served := map[string]bool{}
 	for _, p := range t.tree() {
-		if !isCode(p) {
+		if !keep.IsCode(p) {
 			continue
 		}
 		b, err := t.read(p)

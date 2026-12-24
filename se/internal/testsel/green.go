@@ -15,6 +15,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/releases"
 	"se/internal/items"
+	"se/internal/keep"
 	"se/internal/msg"
 	"se/internal/state"
 	"se/internal/work/output"
@@ -181,7 +182,7 @@ func GreenPoint(x sio.IO, run Outcome, changed []string, own bool) (found []chec
 		els = append(els, Element{ID: i.ID, Paths: paths(i.Labels["Files"], tree), Uses: usesOf(i.Labels["Uses"], arch.Items.Prefix)})
 	}
 	files := slices.DeleteFunc(slices.Clone(tree), func(p string) bool {
-		return !isCode(p) || checks.IsTest(p) || besides(steps, p) || ofPath(els, p) == nil && generated(x, p)
+		return !isCode(p) || keep.IsTest(p) || besides(steps, p) || ofPath(els, p) == nil && generated(x, p)
 	})
 	uses, err := goUses(x, run.listed, files)
 	if err != nil {

@@ -22,6 +22,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/items"
+	"se/internal/keep"
 	"se/internal/msg"
 	"se/internal/sentinel/sentinelname"
 	"se/internal/settings"
@@ -521,7 +522,7 @@ func (o *Owner) pull() error {
 				o.outside[p] = true
 				continue
 			}
-			if isCode(p) {
+			if keep.IsCode(p) {
 				o.dueWhere(func(f followed) bool { return f.rests.uses })
 			}
 		}
@@ -650,7 +651,7 @@ func (o *Owner) check(ps []string) error {
 			if held && !o.due[p] && f.sum == was.sum {
 				continue
 			}
-			if isCode(p) {
+			if keep.IsCode(p) {
 				f.serves = servedBy(b)
 			}
 			t.texts[p], now[p] = b, f

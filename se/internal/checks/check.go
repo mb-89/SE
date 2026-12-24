@@ -20,6 +20,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/items"
+	"se/internal/keep"
 	"se/internal/learn/retro"
 	"se/internal/msg"
 	"se/internal/resolve"
@@ -645,9 +646,9 @@ func fileRules(formats map[string]string) []rule {
 		{id: string(errid.LinkBroken), reads: md, find: brokenLinks},
 		{id: string(errid.StepHeading), reads: md, find: templateGap},
 		{id: string(errid.ProcessModel), reads: isModel, find: modelFault, places: byCause, late: true},
-		{id: string(errid.ModuleBlock), reads: isCode, find: blockUse, places: byText},
-		{id: string(errid.TestRealOld), reads: isCode, find: staleSuite, places: byFile, late: true},
-		{id: string(errid.TraceNothing), reads: func(p string) bool { return md(p) || isCode(p) }, find: untraced, tree: true},
+		{id: string(errid.ModuleBlock), reads: keep.IsCode, find: blockUse, places: byText},
+		{id: string(errid.TestRealOld), reads: keep.IsCode, find: staleSuite, places: byFile, late: true},
+		{id: string(errid.TraceNothing), reads: func(p string) bool { return md(p) || keep.IsCode(p) }, find: untraced, tree: true},
 		{id: string(errid.TestMissing), reads: contracts, find: untested, tree: true, places: byCause},
 		{id: string(errid.IdTwice), reads: md, find: duplicateID, tree: true, places: byItem},
 		{id: string(errid.IdByHand), reads: md, find: notTaken, tree: true},
