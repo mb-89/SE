@@ -13,12 +13,8 @@ import (
 	"se/internal/testkit/real"
 )
 
-// The real suite meets obs, obs-html and the style (SE_REAL=1). It needs obs-html of the branch
-// claude/se-ui-provisional with obs's programs on the PATH, and a checkout of obs-html-style-generic on that branch
-// in SE_OBS_STYLE:
-//
-//	uv tool install "git+https://github.com/mb-89/obs-html@claude/se-ui-provisional" --with-executables-from obs
-//	git clone -b claude/se-ui-provisional https://github.com/mb-89/obs-html-style-generic
+// The real suite meets obs, obs-html and the style (SE_REAL=1). It takes the ones that
+// SE installed (RUNME setup install obs), else those on the PATH with a style in SE_OBS_STYLE.
 
 func realFrame(t *testing.T) Frame {
 	t.Helper()

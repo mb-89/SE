@@ -10,6 +10,7 @@
 //
 //	go run ./tests/contracts/write                  checks the contracts (run it in se/)
 //	go run ./tests/contracts/write contracts.md     writes the page too, into that file: nobody keeps it, for it follows the contracts
+//	go run ./tests/contracts/write -view            writes the concrete view of the contracts to standard output, and checks nothing
 package contracts
 
 import (
@@ -41,7 +42,7 @@ const (
 
 // exampleDirs are the folders, from the root of the repository, whose subfolders hold the examples.cue files: the
 // patterns of examples.Files.
-func exampleDirs() []string { return []string{"se/internal", "se/internal/io"} }
+func exampleDirs() []string { return []string{"se/internal", "se/internal/io", "se/tools"} }
 
 // Reader reads the sources; files.Real and files.Fake fit it.
 type Reader = casegen.Reader

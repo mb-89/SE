@@ -4,6 +4,11 @@
 format: datalang/1
 rows:
   - {path: .mcp.json, kind: protocol, reason: the MCP servers of a project as Claude Code reads them}
+  - {path: ch4/i2/v2/model.json, kind: generated, reason: ch4/i2/v2/model.py writes it}
+  - {path: ch5/i2/pugh.out.json, kind: generated, reason: ch5/i2/note51.py writes it}
+  - {path: ch5/i2/optimal.json, kind: generated, reason: ch5/i2/facets.py writes it}
+  - {path: ch5/i2/elements/dl.json, kind: generated, reason: ch5/i2/elements/dl55.py writes it}
+  - {path: ch5/i2/fit/trace.json, kind: generated, reason: ch5/i2/fit/trace56.py writes it}
   - {path: ch6/i2/trace65.json, kind: generated, reason: ch6/i2/trace.py writes it}
   - {path: se/internal/agent/bridgehead/testdata/*.jsonl, kind: protocol, reason: a transcript as Claude Code writes it}
   - {path: se/internal/agent/testdata/*.jsonl, kind: protocol, reason: a transcript as Claude Code writes it}
@@ -17,6 +22,7 @@ rows:
   - {path: se/internal/settings/testdata/same-values.json, kind: generated, reason: a golden test writes it with se test --update}
   - {path: se/internal/msg/contract/examples/testdata/replies.json, kind: generated, reason: a golden test writes it with se test --update}
   - {path: se/internal/msg/contract/testdata/names.json, kind: generated, reason: written from the code that CUE replaced}
+  - {path: se/internal/msg/contract/testdata/refusals.json, kind: generated, reason: written from the code that CUE replaced}
   - {path: se/internal/pages/review/comments/obs.schema.json, kind: protocol, reason: "the JSON Schema of the comments of obs, a byte copy"}
   - {path: se/internal/pages/review/testdata/*.json, kind: protocol, reason: the comments format of obs}
   - {path: "se/internal/sedoc/testdata/company/*/examples/**", kind: protocol, reason: an instance as doc/create takes it over MCP}

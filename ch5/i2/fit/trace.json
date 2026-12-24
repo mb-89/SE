@@ -1,0 +1,1530 @@
+{
+ "counts": {
+  "functions": 243,
+  "design rule": 9,
+  "none": 0,
+  "backlogged": 1
+ },
+ "rows": [
+  [
+   "F1.a",
+   "functions",
+   "d4",
+   "Installation"
+  ],
+  [
+   "F1.b",
+   "functions",
+   "d2",
+   "Agent binding"
+  ],
+  [
+   "F1.c",
+   "functions",
+   "d4",
+   "Installation"
+  ],
+  [
+   "F1.d",
+   "functions",
+   "d4",
+   "Installation"
+  ],
+  [
+   "F1.e",
+   "functions",
+   "d4",
+   "Installation"
+  ],
+  [
+   "F4.a",
+   "functions",
+   "d3",
+   "Version control"
+  ],
+  [
+   "F4.b",
+   "functions",
+   "d3",
+   "Version control"
+  ],
+  [
+   "F4.c",
+   "functions",
+   "c1",
+   "Items"
+  ],
+  [
+   "F4.d",
+   "functions",
+   "c1",
+   "Work queue"
+  ],
+  [
+   "F4.e",
+   "functions",
+   "c1, d3",
+   "Items, Undo"
+  ],
+  [
+   "F4.f",
+   "functions",
+   "c1",
+   "Items"
+  ],
+  [
+   "F7.a",
+   "functions",
+   "c2",
+   "Work queue"
+  ],
+  [
+   "F7.b",
+   "functions",
+   "c1, c2",
+   "Work queue"
+  ],
+  [
+   "F7.c",
+   "functions",
+   "c2",
+   "Work queue"
+  ],
+  [
+   "F7.d",
+   "functions",
+   "c2",
+   "Work queue"
+  ],
+  [
+   "F7.e",
+   "functions",
+   "c2",
+   "Work queue"
+  ],
+  [
+   "F7.f",
+   "functions",
+   "c2",
+   "Work queue"
+  ],
+  [
+   "F8.a",
+   "functions",
+   "c3",
+   "Process steps"
+  ],
+  [
+   "F8.b",
+   "functions",
+   "c3",
+   "Process steps"
+  ],
+  [
+   "F8.c",
+   "functions",
+   "c3, d1",
+   "Process steps, Work queue"
+  ],
+  [
+   "F8.d",
+   "functions",
+   "d3",
+   "Version control"
+  ],
+  [
+   "F8.e",
+   "functions",
+   "c4",
+   "Agent binding, Settings"
+  ],
+  [
+   "F8.f",
+   "functions",
+   "c6",
+   "Process steps"
+  ],
+  [
+   "F8.g",
+   "functions",
+   "c5",
+   "Explain"
+  ],
+  [
+   "F8.h",
+   "functions",
+   "d1",
+   "Work queue"
+  ],
+  [
+   "F10.a",
+   "functions",
+   "d2",
+   "Agent binding"
+  ],
+  [
+   "F10.b",
+   "functions",
+   "c6",
+   "Checks"
+  ],
+  [
+   "F10.c",
+   "functions",
+   "c6",
+   "Checks"
+  ],
+  [
+   "F11.a",
+   "functions",
+   "c4",
+   "Settings"
+  ],
+  [
+   "F11.b",
+   "functions",
+   "c4",
+   "Settings"
+  ],
+  [
+   "F11.c",
+   "functions",
+   "c4",
+   "Settings"
+  ],
+  [
+   "F11.d",
+   "functions",
+   "c4",
+   "Settings"
+  ],
+  [
+   "F11.e",
+   "functions",
+   "c4",
+   "Settings"
+  ],
+  [
+   "F11.f",
+   "functions",
+   "c4",
+   "Settings"
+  ],
+  [
+   "F11.g",
+   "functions",
+   "c4",
+   "Settings"
+  ],
+  [
+   "F11.h",
+   "functions",
+   "c4",
+   "Settings"
+  ],
+  [
+   "F11.i",
+   "functions",
+   "c4",
+   "Settings"
+  ],
+  [
+   "F11.j",
+   "functions",
+   "c4",
+   "Settings"
+  ],
+  [
+   "F13.a",
+   "functions",
+   "c3",
+   "Process steps"
+  ],
+  [
+   "F13.b",
+   "functions",
+   "c4",
+   "Settings"
+  ],
+  [
+   "F13.c",
+   "functions",
+   "c3",
+   "Process steps"
+  ],
+  [
+   "F13.d",
+   "functions",
+   "c3",
+   "Process steps"
+  ],
+  [
+   "F15.a",
+   "functions",
+   "c12",
+   "Checks"
+  ],
+  [
+   "F15.b",
+   "functions",
+   "c12",
+   "Checks"
+  ],
+  [
+   "F15.c",
+   "functions",
+   "c12",
+   "Checks"
+  ],
+  [
+   "F15.d",
+   "functions",
+   "c12",
+   "Checks"
+  ],
+  [
+   "F15.e",
+   "functions",
+   "c12",
+   "Checks"
+  ],
+  [
+   "F15.f",
+   "functions",
+   "c12",
+   "Checks"
+  ],
+  [
+   "F17.a",
+   "functions",
+   "d4",
+   "Installation"
+  ],
+  [
+   "F17.b",
+   "functions",
+   "d4",
+   "Installation"
+  ],
+  [
+   "F17.c",
+   "functions",
+   "d4",
+   "Installation"
+  ],
+  [
+   "F22.a",
+   "functions",
+   "c13",
+   "Learn"
+  ],
+  [
+   "F22.b",
+   "functions",
+   "c13",
+   "Learn"
+  ],
+  [
+   "F22.c",
+   "functions",
+   "c13",
+   "Learn"
+  ],
+  [
+   "F22.d",
+   "functions",
+   "c13",
+   "Learn"
+  ],
+  [
+   "F22.e",
+   "functions",
+   "c13",
+   "Learn"
+  ],
+  [
+   "F22.f",
+   "functions",
+   "c13",
+   "Learn"
+  ],
+  [
+   "F22.g",
+   "functions",
+   "c13",
+   "Learn"
+  ],
+  [
+   "F22.h",
+   "functions",
+   "c13",
+   "Learn"
+  ],
+  [
+   "F22.i",
+   "functions",
+   "c13",
+   "Learn"
+  ],
+  [
+   "F26.a",
+   "functions",
+   "c7",
+   "Process steps"
+  ],
+  [
+   "F26.b",
+   "functions",
+   "c9",
+   "Checks"
+  ],
+  [
+   "F26.c",
+   "functions",
+   "c9",
+   "Checks"
+  ],
+  [
+   "F26.d",
+   "functions",
+   "c7",
+   "Process steps"
+  ],
+  [
+   "F26.e",
+   "functions",
+   "c7",
+   "Process steps"
+  ],
+  [
+   "F29.a",
+   "functions",
+   "c9",
+   "Checks"
+  ],
+  [
+   "F29.b",
+   "functions",
+   "c9",
+   "Checks"
+  ],
+  [
+   "F29.c",
+   "functions",
+   "c9",
+   "Checks"
+  ],
+  [
+   "F29.d",
+   "functions",
+   "c9",
+   "Checks"
+  ],
+  [
+   "F31.a",
+   "functions",
+   "c8",
+   "Checks"
+  ],
+  [
+   "F31.b",
+   "functions",
+   "c8",
+   "Checks"
+  ],
+  [
+   "F31.c",
+   "functions",
+   "c8",
+   "Checks"
+  ],
+  [
+   "F31.d",
+   "functions",
+   "c8",
+   "Checks"
+  ],
+  [
+   "F31.e",
+   "functions",
+   "c6, c8",
+   "Checks, Process steps"
+  ],
+  [
+   "F32.a",
+   "functions",
+   "c6",
+   "Checks"
+  ],
+  [
+   "F32.b",
+   "functions",
+   "c6",
+   "Checks"
+  ],
+  [
+   "F32.c",
+   "functions",
+   "c6",
+   "Checks"
+  ],
+  [
+   "F32.d",
+   "functions",
+   "c6",
+   "Checks"
+  ],
+  [
+   "F32.e",
+   "functions",
+   "c6",
+   "Checks"
+  ],
+  [
+   "F32.f",
+   "functions",
+   "c6",
+   "Checks"
+  ],
+  [
+   "F32.g",
+   "functions",
+   "c6",
+   "Checks"
+  ],
+  [
+   "F33",
+   "functions",
+   "c6",
+   "Checks, Process steps"
+  ],
+  [
+   "F37.a",
+   "functions",
+   "d3",
+   "Version control"
+  ],
+  [
+   "F37.b",
+   "functions",
+   "c2",
+   "Work queue"
+  ],
+  [
+   "F37.c",
+   "functions",
+   "c8",
+   "Checks"
+  ],
+  [
+   "F37.d",
+   "functions",
+   "c8",
+   "Checks"
+  ],
+  [
+   "F37.e",
+   "functions",
+   "c3, c6",
+   "Process steps"
+  ],
+  [
+   "F37.f",
+   "functions",
+   "c8",
+   "Checks"
+  ],
+  [
+   "F37.g",
+   "functions",
+   "d3",
+   "Version control"
+  ],
+  [
+   "F43",
+   "functions",
+   "c3",
+   "Process steps"
+  ],
+  [
+   "F44.a",
+   "functions",
+   "c6",
+   "Process steps"
+  ],
+  [
+   "F44.b",
+   "functions",
+   "c3",
+   "Process steps"
+  ],
+  [
+   "F44.c",
+   "functions",
+   "c14, c6",
+   "Pages, Process steps"
+  ],
+  [
+   "F44.d",
+   "functions",
+   "c6",
+   "Process steps"
+  ],
+  [
+   "F44.e",
+   "functions",
+   "c6",
+   "Checks"
+  ],
+  [
+   "F47",
+   "backlogged",
+   "",
+   ""
+  ],
+  [
+   "F51.a",
+   "functions",
+   "c7",
+   "Agent binding, Process steps"
+  ],
+  [
+   "F51.b",
+   "functions",
+   "c7",
+   "Agent binding, Process steps"
+  ],
+  [
+   "F51.c",
+   "functions",
+   "c7",
+   "Agent binding, Process steps"
+  ],
+  [
+   "F51.d",
+   "functions",
+   "c7, h0",
+   "Agent binding, Hub (fixed block), Process steps"
+  ],
+  [
+   "F53.a",
+   "functions",
+   "c8",
+   "Checks"
+  ],
+  [
+   "F53.b",
+   "functions",
+   "c8",
+   "Checks"
+  ],
+  [
+   "F53.c",
+   "functions",
+   "c8",
+   "Checks"
+  ],
+  [
+   "F53.d",
+   "functions",
+   "c8",
+   "Checks"
+  ],
+  [
+   "F53.e",
+   "functions",
+   "c8",
+   "Checks"
+  ],
+  [
+   "F54.a",
+   "functions",
+   "c13",
+   "Agent binding, Learn, Log"
+  ],
+  [
+   "F54.b",
+   "functions",
+   "c13",
+   "Agent binding, Learn, Log"
+  ],
+  [
+   "F54.c",
+   "functions",
+   "c13",
+   "Agent binding, Learn, Log"
+  ],
+  [
+   "F54.d",
+   "functions",
+   "c13",
+   "Agent binding, Learn, Log"
+  ],
+  [
+   "F54.e",
+   "functions",
+   "c13",
+   "Agent binding, Learn, Log"
+  ],
+  [
+   "F55.a",
+   "functions",
+   "d6",
+   "Benchmark"
+  ],
+  [
+   "F55.b",
+   "functions",
+   "d6",
+   "Benchmark"
+  ],
+  [
+   "F55.c",
+   "functions",
+   "d6",
+   "Benchmark"
+  ],
+  [
+   "F55.d",
+   "functions",
+   "d6",
+   "Benchmark"
+  ],
+  [
+   "F55.e",
+   "functions",
+   "d6",
+   "Benchmark"
+  ],
+  [
+   "F56.a",
+   "functions",
+   "c2",
+   "Work queue"
+  ],
+  [
+   "F56.b",
+   "functions",
+   "c10",
+   "Work queue"
+  ],
+  [
+   "F56.c",
+   "functions",
+   "c10",
+   "Work queue"
+  ],
+  [
+   "F56.d",
+   "functions",
+   "c10",
+   "Work queue"
+  ],
+  [
+   "F56.e",
+   "functions",
+   "c10",
+   "Work queue"
+  ],
+  [
+   "F56.f",
+   "functions",
+   "c10",
+   "Work queue"
+  ],
+  [
+   "F56.g",
+   "functions",
+   "c10",
+   "Work queue"
+  ],
+  [
+   "F57.a",
+   "functions",
+   "c11",
+   "Work queue"
+  ],
+  [
+   "F57.b",
+   "functions",
+   "c10",
+   "Work queue"
+  ],
+  [
+   "F57.c",
+   "functions",
+   "c11",
+   "Work queue"
+  ],
+  [
+   "F57.d",
+   "functions",
+   "c11",
+   "Work queue"
+  ],
+  [
+   "F57.e",
+   "functions",
+   "c10",
+   "Work queue"
+  ],
+  [
+   "F57.f",
+   "functions",
+   "c10",
+   "Work queue"
+  ],
+  [
+   "F57.g",
+   "functions",
+   "c2",
+   "Work queue"
+  ],
+  [
+   "F57.h",
+   "functions",
+   "c11",
+   "Work queue"
+  ],
+  [
+   "F57.i",
+   "functions",
+   "c11",
+   "Work queue"
+  ],
+  [
+   "F58.a",
+   "functions",
+   "c11",
+   "Work queue"
+  ],
+  [
+   "F58.b",
+   "functions",
+   "c11",
+   "Work queue"
+  ],
+  [
+   "F58.c",
+   "functions",
+   "c11",
+   "Work queue"
+  ],
+  [
+   "F59.a",
+   "functions",
+   "d5",
+   "Pages"
+  ],
+  [
+   "F59.b",
+   "functions",
+   "d5",
+   "Pages"
+  ],
+  [
+   "F59.c",
+   "functions",
+   "d5",
+   "Pages"
+  ],
+  [
+   "F59.d",
+   "functions",
+   "d5",
+   "Pages"
+  ],
+  [
+   "F60.a",
+   "functions",
+   "s1",
+   "Call listener"
+  ],
+  [
+   "F60.b",
+   "functions",
+   "s1",
+   "Call listener"
+  ],
+  [
+   "F60.c",
+   "functions",
+   "s1",
+   "Call listener"
+  ],
+  [
+   "F60.d",
+   "functions",
+   "s1",
+   "Call listener"
+  ],
+  [
+   "F60.e",
+   "functions",
+   "s1",
+   "Call listener"
+  ],
+  [
+   "F60.f",
+   "functions",
+   "s1",
+   "Call listener"
+  ],
+  [
+   "F61.a",
+   "functions",
+   "c3",
+   "Process steps"
+  ],
+  [
+   "F61.b",
+   "functions",
+   "c3",
+   "Process steps"
+  ],
+  [
+   "F61.c",
+   "functions",
+   "c3",
+   "Process steps"
+  ],
+  [
+   "F61.d",
+   "functions",
+   "c3",
+   "Process steps"
+  ],
+  [
+   "F61.e",
+   "functions",
+   "c3",
+   "Process steps"
+  ],
+  [
+   "F61.f",
+   "functions",
+   "c3",
+   "Process steps"
+  ],
+  [
+   "F61.g",
+   "functions",
+   "c3",
+   "Process steps"
+  ],
+  [
+   "F61.h",
+   "functions",
+   "c3",
+   "Process steps"
+  ],
+  [
+   "F61.i",
+   "functions",
+   "c3",
+   "Process steps"
+  ],
+  [
+   "F62.a",
+   "functions",
+   "d4",
+   "Installation"
+  ],
+  [
+   "F62.b",
+   "functions",
+   "d4",
+   "Installation"
+  ],
+  [
+   "F62.c",
+   "functions",
+   "d4",
+   "Installation"
+  ],
+  [
+   "F62.d",
+   "functions",
+   "d4",
+   "Installation"
+  ],
+  [
+   "F63.a",
+   "functions",
+   "c6",
+   "Process steps"
+  ],
+  [
+   "F63.b",
+   "functions",
+   "c14, c6",
+   "Pages, Process steps"
+  ],
+  [
+   "F63.c",
+   "functions",
+   "c6",
+   "Process steps"
+  ],
+  [
+   "F63.d",
+   "functions",
+   "c6",
+   "Process steps"
+  ],
+  [
+   "F63.e",
+   "functions",
+   "c6",
+   "Process steps"
+  ],
+  [
+   "F64.a",
+   "functions",
+   "c7",
+   "Pages"
+  ],
+  [
+   "F64.b",
+   "functions",
+   "c7",
+   "Pages"
+  ],
+  [
+   "F64.c",
+   "functions",
+   "c7",
+   "Pages"
+  ],
+  [
+   "F64.d",
+   "functions",
+   "c7",
+   "Pages"
+  ],
+  [
+   "IF1.a",
+   "functions",
+   "d2",
+   "Agent binding"
+  ],
+  [
+   "IF1.b",
+   "functions",
+   "d2",
+   "Agent binding"
+  ],
+  [
+   "IF1.c",
+   "functions",
+   "d2",
+   "Agent binding"
+  ],
+  [
+   "IF1.d",
+   "functions",
+   "d2",
+   "Agent binding"
+  ],
+  [
+   "IF1.e",
+   "functions",
+   "d2",
+   "Agent binding"
+  ],
+  [
+   "IF1.f",
+   "functions",
+   "d2",
+   "Agent binding"
+  ],
+  [
+   "IF1.g",
+   "functions",
+   "d2",
+   "Agent binding"
+  ],
+  [
+   "IF2.a",
+   "functions",
+   "d4",
+   "Installation"
+  ],
+  [
+   "IF2.b",
+   "functions",
+   "d4",
+   "Installation"
+  ],
+  [
+   "IF2.c",
+   "functions",
+   "d4",
+   "Installation"
+  ],
+  [
+   "IF3.a",
+   "functions",
+   "d3",
+   "Version control"
+  ],
+  [
+   "IF3.b",
+   "functions",
+   "d3",
+   "Version control"
+  ],
+  [
+   "IF3.c",
+   "functions",
+   "d3",
+   "Version control"
+  ],
+  [
+   "IF4.a",
+   "functions",
+   "d1",
+   "Pages, Work queue"
+  ],
+  [
+   "IF4.b",
+   "functions",
+   "d1",
+   "Pages, Work queue"
+  ],
+  [
+   "IF4.c",
+   "functions",
+   "c14, d1",
+   "Pages, Work queue"
+  ],
+  [
+   "IF4.d",
+   "functions",
+   "d1",
+   "Pages, Work queue"
+  ],
+  [
+   "IF4.e",
+   "functions",
+   "d1",
+   "Pages, Work queue"
+  ],
+  [
+   "IF4.f",
+   "functions",
+   "d1",
+   "Pages, Work queue"
+  ],
+  [
+   "IF5.a",
+   "functions",
+   "d5",
+   "Pages"
+  ],
+  [
+   "IF5.b",
+   "functions",
+   "c14, d5",
+   "Pages"
+  ],
+  [
+   "IF5.c",
+   "functions",
+   "d5",
+   "Pages"
+  ],
+  [
+   "IF6.a",
+   "functions",
+   "d3",
+   "Version control, Work queue"
+  ],
+  [
+   "IF6.b",
+   "functions",
+   "d3",
+   "Version control, Work queue"
+  ],
+  [
+   "IF6.c",
+   "functions",
+   "d3",
+   "Version control, Work queue"
+  ],
+  [
+   "IF6.d",
+   "functions",
+   "d3",
+   "Version control, Work queue"
+  ],
+  [
+   "IF6.e",
+   "functions",
+   "d3",
+   "Version control, Work queue"
+  ],
+  [
+   "IF7.a",
+   "functions",
+   "d6",
+   "Benchmark"
+  ],
+  [
+   "IF7.b",
+   "functions",
+   "d6",
+   "Benchmark"
+  ],
+  [
+   "IF8.a",
+   "functions",
+   "s1",
+   "Call listener"
+  ],
+  [
+   "IF8.b",
+   "functions",
+   "s1",
+   "Call listener"
+  ],
+  [
+   "IF9",
+   "functions",
+   "c3",
+   "Process steps"
+  ],
+  [
+   "IF10",
+   "functions",
+   "d4",
+   "Installation"
+  ],
+  [
+   "C1.a",
+   "functions",
+   "c11",
+   "Work queue"
+  ],
+  [
+   "C1.b",
+   "functions",
+   "c11",
+   "Work queue"
+  ],
+  [
+   "C1.c",
+   "functions",
+   "c11",
+   "Work queue"
+  ],
+  [
+   "C1.d",
+   "functions",
+   "c11",
+   "Work queue"
+  ],
+  [
+   "C1.e",
+   "functions",
+   "c11",
+   "Work queue"
+  ],
+  [
+   "C1.f",
+   "functions",
+   "c11",
+   "Work queue"
+  ],
+  [
+   "C5",
+   "design rule",
+   "registry rule: every tool is registered with its purpose and the manual steps it replaces, and is deterministic",
+   "every element"
+  ],
+  [
+   "C6",
+   "design rule",
+   "test rule: every test runs in memory against stand-ins; the clock and models sit behind ports; suite-only tests are marked",
+   "every element"
+  ],
+  [
+   "C10",
+   "functions",
+   "c3, c4, d3",
+   "Process steps, Settings, Version control"
+  ],
+  [
+   "C11.a",
+   "functions",
+   "c1, c6",
+   "Items, Process steps, Work queue"
+  ],
+  [
+   "C11.b",
+   "functions",
+   "c1, c6",
+   "Items, Process steps, Work queue"
+  ],
+  [
+   "C11.c",
+   "functions",
+   "c1, c6",
+   "Items, Process steps, Work queue"
+  ],
+  [
+   "C11.d",
+   "functions",
+   "c1, c6",
+   "Items, Process steps, Work queue"
+  ],
+  [
+   "C12",
+   "design rule",
+   "one-process rule: SE's repository is an ordinary project; a function knows only whether a project is an SE project or foreign (F13)",
+   "every element"
+  ],
+  [
+   "C13",
+   "functions",
+   "c10, c7, c9",
+   "Checks, Process steps, Work queue"
+  ],
+  [
+   "C14",
+   "functions",
+   "d4",
+   "Installation"
+  ],
+  [
+   "Q1",
+   "functions",
+   "d6",
+   "Benchmark"
+  ],
+  [
+   "Q2",
+   "functions",
+   "c1, c10, c2, c7, c9, d3, d4",
+   "Agent binding, Checks, Installation, Items, Process steps, Work queue"
+  ],
+  [
+   "Q3.a",
+   "functions",
+   "c7",
+   "Agent binding"
+  ],
+  [
+   "Q3.b",
+   "functions",
+   "c7",
+   "Agent binding"
+  ],
+  [
+   "Q4.a",
+   "functions",
+   "c5, d1, d4",
+   "Explain, Installation, Work queue"
+  ],
+  [
+   "Q4.b",
+   "functions",
+   "c5, d1, d4",
+   "Explain, Installation, Work queue"
+  ],
+  [
+   "Q5.a",
+   "functions",
+   "d1",
+   "Work queue"
+  ],
+  [
+   "Q5.b",
+   "functions",
+   "d1",
+   "Work queue"
+  ],
+  [
+   "Q5.c",
+   "functions",
+   "d1",
+   "Work queue"
+  ],
+  [
+   "Q5.d",
+   "functions",
+   "d1",
+   "Work queue"
+  ],
+  [
+   "Q6",
+   "functions",
+   "d4",
+   "Installation"
+  ],
+  [
+   "Q7",
+   "functions",
+   "d4",
+   "Installation"
+  ],
+  [
+   "Q8",
+   "functions",
+   "c13, d2, d3, d5",
+   "Agent binding, Learn, Pages, Work queue"
+  ],
+  [
+   "Q9.a",
+   "functions",
+   "c12",
+   "Checks"
+  ],
+  [
+   "Q9.b",
+   "functions",
+   "c10, c7",
+   "Pages, Work queue"
+  ],
+  [
+   "Q10",
+   "functions",
+   "c7",
+   "Agent binding, Process steps"
+  ],
+  [
+   "Q11.a",
+   "design rule",
+   "ports and adapters with contract tests: every function is tested alone against its contract and stand-ins",
+   "every element"
+  ],
+  [
+   "Q11.b",
+   "design rule",
+   "ports and adapters with contract tests: every function is tested alone against its contract and stand-ins",
+   "every element"
+  ],
+  [
+   "Q11.c",
+   "design rule",
+   "ports and adapters with contract tests: every function is tested alone against its contract and stand-ins",
+   "every element"
+  ],
+  [
+   "Q11.d",
+   "design rule",
+   "ports and adapters with contract tests: every function is tested alone against its contract and stand-ins",
+   "every element"
+  ],
+  [
+   "Q11.e",
+   "design rule",
+   "ports and adapters with contract tests: every function is tested alone against its contract and stand-ins",
+   "every element"
+  ],
+  [
+   "Q11.f",
+   "design rule",
+   "ports and adapters with contract tests: every function is tested alone against its contract and stand-ins",
+   "every element"
+  ],
+  [
+   "Q12",
+   "functions",
+   "d4",
+   "Installation"
+  ],
+  [
+   "Q13",
+   "functions",
+   "c3, d2",
+   "Agent binding, Process steps"
+  ],
+  [
+   "Q14",
+   "functions",
+   "h0",
+   "Log"
+  ],
+  [
+   "Q15",
+   "functions",
+   "d1, d2",
+   "Agent binding, Work queue"
+  ],
+  [
+   "Q18",
+   "functions",
+   "c1, c11, c2, c9",
+   "Checks, Items, Work queue"
+  ],
+  [
+   "Q19.a",
+   "functions",
+   "c1",
+   "Items"
+  ],
+  [
+   "Q19.b",
+   "functions",
+   "c1, d3",
+   "Undo"
+  ],
+  [
+   "Q17.a",
+   "functions",
+   "h0",
+   "Hub (fixed block)"
+  ],
+  [
+   "Q17.b",
+   "functions",
+   "h0",
+   "Hub (fixed block)"
+  ],
+  [
+   "Q17.c",
+   "functions",
+   "h0",
+   "Hub (fixed block)"
+  ],
+  [
+   "Q20",
+   "functions",
+   "d1",
+   "Work queue"
+  ],
+  [
+   "Q21.a",
+   "functions",
+   "c1",
+   "Items"
+  ],
+  [
+   "Q21.b",
+   "functions",
+   "c1",
+   "Items"
+  ],
+  [
+   "Q21.c",
+   "functions",
+   "c1",
+   "Items"
+  ],
+  [
+   "Q21.d",
+   "functions",
+   "c1",
+   "Items"
+  ],
+  [
+   "Q21.e",
+   "functions",
+   "c1",
+   "Items"
+  ]
+ ],
+ "functions_without_element": [],
+ "errors": []
+}

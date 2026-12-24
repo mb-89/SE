@@ -315,10 +315,14 @@
           hook_event_name: SessionStart
           source: startup
       - cmd: se new
+        stdin: |
+          y
   want:
     exit: 0
-    stdout_contains: ["wrote .gitignore"]
+    stdout_contains: ["tests.quiet is components.se.config.sentinel: tests.quiet now", it was on 7.1.0]
     stdout_not_contains: [refused, migrat, a systematic engineering agent]
+    files_not_contains:
+      se.yaml: 'se: 7.1.0'
     files:
       se.yaml: 'tests.quiet: 9 # ours'
       '{install}/apm.lock': '"se": "{version}"'
@@ -381,6 +385,7 @@
   want:
     exit: 0
     stdout_contains: ["wrote .gitignore"]
+    stderr_contains: [this project is on SE 99.0.0, RUNME setup upgrade]
     stdout_not_contains: [refused, migrat, a systematic engineering agent]
     files:
       se.yaml: 'tests.quiet: 9 # ours'

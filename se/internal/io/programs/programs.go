@@ -92,6 +92,9 @@ func (r Real) look(name string) (string, error) {
 	if filepath.Base(name) != name {
 		return exec.LookPath(name)
 	}
+	if p, ok := ofObs(name, r.variables()); ok {
+		return p, nil
+	}
 	path := os.Getenv("PATH")
 	find := exec.LookPath
 	if i := slices.IndexFunc(r.Env, isPath); i >= 0 {
@@ -105,6 +108,31 @@ func (r Real) look(name string) (string, error) {
 		}
 	}
 	return p, err
+}
+
+// variables gives the environment of r's programs by name.
+func (r Real) variables() map[string]string {
+	env := r.Env
+	if env == nil {
+		env = os.Environ()
+	}
+	out := make(map[string]string, len(env))
+	for _, kv := range env {
+		if k, v, ok := strings.Cut(kv, "="); ok {
+			out[k] = v
+		}
+	}
+	return out
+}
+
+// ofObs gives the program name of the obs that SE installed for the person of env (DEC-U92). It goes before one on the PATH,
+// which can be of another version, and the PATH need not name its folder.
+func ofObs(name string, env map[string]string) (string, bool) {
+	if !slices.Contains([]string{"obs-document", "obs-html"}, name) {
+		return "", false
+	}
+	p, err := exec.LookPath(filepath.Join(sio.ObsBin(env), name))
+	return p, err == nil
 }
 
 // on finds the program name in a folder of path. It takes no relative folder.
@@ -209,9 +237,12 @@ func Exe(goos string) string {
 	return ""
 }
 
-// OnPath: see sio.Programs. A folder of the PATH holds the program as a file that runs: on Windows its ending says so
+// OnPath: see sio.Programs. The programs of the obs that SE installed count too. A folder of the PATH holds the program as a file that runs: on Windows its ending says so
 // (a mode there has no such bit), else its mode. Windows writes the name of the variable as Path too.
 func (Real) OnPath(name string, env map[string]string) bool {
+	if _, ok := ofObs(name, env); ok {
+		return true
+	}
 	windows, path := runtime.GOOS == "windows", env["PATH"]
 	names := []string{name, name + ".exe"}
 	if windows {

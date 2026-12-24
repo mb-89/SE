@@ -91,3 +91,12 @@ func backlogIn(f sio.Files, p string) ([]state.Item, error) {
 	}
 	return Backlog(f, dirs)
 }
+
+// Defined gives what the text of the page p defines, as the review of a late change compares it (F37.e).
+func Defined(p, text string) []state.Definition {
+	var out []state.Definition
+	for _, d := range items.Definitions(p, []byte(text)) {
+		out = append(out, state.Definition{ID: d.ID, Kind: d.Kind, Text: d.Text, Own: d.Own})
+	}
+	return out
+}

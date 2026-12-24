@@ -642,7 +642,7 @@ func (f *Fake) Untracked() ([]string, error) {
 	head := f.treeOf(f.tip())
 	var out []string
 	for p := range f.Tree.Snapshot() {
-		if _, ok := head[p]; !ok && !f.Tree.IsLocal(p) && !slices.Contains(f.index, p) {
+		if _, ok := head[p]; !ok && !path.IsAbs(p) && !f.Tree.IsLocal(p) && !slices.Contains(f.index, p) {
 			out = append(out, p)
 		}
 	}

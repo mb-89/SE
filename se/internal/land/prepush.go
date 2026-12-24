@@ -159,7 +159,7 @@ func judge(x sio.IO, remote, main, release string, lines []string) cli.Answer {
 	return said
 }
 
-// losses refuses the push of the commit id to a branch, which the remote has at far, when one of its joins lost something. Of
+// losses refuses the push of the commit id to a branch, which the remote has at far, when it loses something: in one of its joins, or by what it deletes. Of
 // a branch that the remote does not have, the commits count that its default branch main lacks. On a branch of work those count that
 // no branch of the remote has.
 func losses(x sio.IO, remote, main, id, far string, work bool) cli.Answer {
@@ -177,15 +177,24 @@ func losses(x sio.IO, remote, main, id, far string, work bool) cli.Answer {
 	if err != nil {
 		return unchecked(err)
 	}
-	fs, unseen, err := checks.LostInJoins(x, checks.Span{Remote: remote, From: far, To: id, New: work})
+	span := checks.Span{Remote: remote, From: far, To: id, New: work}
+	if work {
+		span.Main = "refs/remotes/" + remote + "/" + main
+	}
+	fs, unseen, err := checks.Lost(x, span)
 	if err != nil {
 		return unchecked(err)
 	}
-	if fs = slices.DeleteFunc(fs, func(f checks.Finding) bool { return f.Severity != "error" }); len(fs) == 0 {
-		if unseen > 0 {
-			return cli.Result("").Warn(checks.NotCompared(unseen, remote))
+	fs, told := losing(fs)
+	if len(fs) == 0 {
+		a := cli.Result("")
+		for _, n := range told {
+			a = a.Warn(n.Cause, n.Remedy)
 		}
-		return cli.Result("")
+		if unseen > 0 {
+			a = a.Warn(checks.NotCompared(unseen, remote))
+		}
+		return a
 	}
 	return cli.RefuseAll(errid.LandPushBlocked, "stop the push", "fix each one below, commit, then push again", blocking(fs))
 }
