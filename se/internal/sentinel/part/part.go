@@ -6,6 +6,7 @@ import (
 	"se/internal/api"
 	"se/internal/gate"
 	sio "se/internal/io"
+	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/programs"
@@ -64,7 +65,7 @@ func (q Part) Start(mem *files.Memory, env map[string]string, top string, h sio.
 	if err != nil {
 		return func() {}
 	}
-	x := sio.IO{Files: world.Disk(mem, env, top), Harness: harness.NewReal(top, env), Env: env, Install: sio.Home(env) + "/.se", Refused: told}
+	x := sio.IO{Files: world.Disk(mem, env, top), Harness: harness.NewReal(top, env), Env: env, Install: sio.Home(env) + "/.se", Refused: told, Clock: clock.Real{}}
 	g := &vcs.Real{Dir: top, Memory: mem, Hurry: true} // one for all calls: it knows the repository, and ends its process when nothing is read
 	x.VCS = g
 	x = gate.For(sentinel.ModuleName, x)

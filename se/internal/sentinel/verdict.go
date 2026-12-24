@@ -46,7 +46,7 @@ type Element struct {
 	writes   []line.Entry
 	rules    map[string]resolve.Rule
 	follow   func() error
-	does     map[string][]resolve.Command // the commands that do the act which the rule refuses by hand (ByHand), or its step of tools.replaced
+	does     map[string][]resolve.Command // the commands that do the act which the rule judges by hand (ByHand), or its step of tools.replaced
 	unless   func(s Step, at Place) string
 	instead  func(rule string, words []string, at Place) string
 	place    func(a *msg.Action) (Place, func())
@@ -261,6 +261,9 @@ func (e *Element) Check(ask msg.Message) (out []msg.Message, err error) {
 		p, done := e.place(a)
 		defer done()
 		at = p
+	}
+	if a.Tool == sio.GitHook && len(a.Args) > 6 && a.Args[0] == "delete" && at.VCS != nil {
+		return e.deletes(a, at), nil
 	}
 	if a.Tool == sio.GitHook {
 		var found []*msg.Verdict

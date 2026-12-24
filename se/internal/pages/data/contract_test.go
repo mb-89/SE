@@ -60,7 +60,7 @@ func TestContractOpenAnswersTheExamples(t *testing.T) {
 	}
 }
 
-// IF4.c: SE serves no page. The cockpit, by its name or by none, is a link; each other page is refused, also one that has a
+// IF4.c: se cockpit opens no other page. The cockpit, by its name or by none, is a link; each other page is refused, also one that has a
 // snapshot.
 func TestAnotherPageIsRefused(t *testing.T) {
 	h, _ := served(t)
