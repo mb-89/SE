@@ -453,7 +453,7 @@ rules:
     name: settings.files
     doors: [write, command]
     level: block
-    description: Only se cfg changes the settings files, so that each change is the person's and is logged. When a command of the agent changed one all the same, SE puts the old text back and tells the person. What the person set with se cfg meanwhile stays, and the other text is kept in .se/settings/kept/. An edit in an editor meanwhile goes back too, for SE cannot tell the two apart.
+    description: Only se cfg changes the settings files, so that each change is the person's and is logged. When a command of the agent changed one all the same, SE puts the old text back and tells the person. What the person set with se cfg meanwhile stays, and the other text is kept in .se/settings/kept/. An edit in an editor meanwhile goes back too, for SE cannot tell the two apart. When the command does not name the file, SE only tells the change and keeps the old text. It still brings back a se.yaml that is gone, and a setting that you confirmed and git checkout, stash or reset took. SE cannot see a change that a program makes after its command ended, or one that the command also commits.
     writes:
       - {pattern: se.yaml, cause: only se cfg changes the settings (C04)}
       - {pattern: .se/sessions/, cause: only se cfg changes the settings (C04)}

@@ -40,7 +40,7 @@ func Sentinel(port sio.HubPort, ms []*resolve.Manifest, at func(cwd string) (sio
 	return e.In(func(a *msg.Action) (sentinel.Place, func()) {
 		x, done := at(a.Cwd)
 		var missing []string // the hooks of SE that do not stand
-		if a.Tool != sio.GitHook && a.Act != sentinel.After && shell.Shell(a.Tool) && state.Mode(x) == "SE" {
+		if a.Tool != sio.GitHook && !sentinel.Ended(a.Act) && shell.Shell(a.Tool) && state.Mode(x) == "SE" {
 			// at each call: one can work where no session starts, and a tool can have put its own hook there since
 			v, _ := state.Read(x, keys, a.Session).Get(release.BranchKey)
 			branch, _ := v.Value.(string)

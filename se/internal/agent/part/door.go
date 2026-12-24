@@ -121,7 +121,7 @@ func (c Commands) openDoor(h host.Host, socket *localdoor.Socket, above *statusb
 		Above: &bridgehead.Above{Take: w.Take, Last: w.Last, Same: files.Same, Below: func(folder string) []sio.Checkout {
 			return sio.ProjectsBelow(files.Real{Root: folder, Memory: h.Memory})
 		}},
-		Clock: clock.Real{}, Session: h.Session, Paths: new(sync.Map), Seen: below(h, above), Turns: &bridgehead.Turns{},
+		Clock: clock.Real{}, Session: h.Session, Paths: new(sync.Map), Seen: below(h, above), Turns: &bridgehead.Turns{}, Calls: &bridgehead.Calls{},
 		Missed: &bridgehead.Missed{Read: harness.Unanswered, Tell: func(n int) { h.Finding(unanswered(n)) }},
 		Holder: world.Disk(h.Memory, env, "").Holder, At: at,
 		Late: func(chat, agent string, every bool) string { // the next call of the chat can be in another project

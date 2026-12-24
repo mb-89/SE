@@ -92,9 +92,8 @@ type Service struct {
 	own    []*msg.Item
 	ownErr error
 
-	holding sync.Mutex // the texts from before the calls that run (putback.go)
-	held    []*hold
-	clock   sio.Clock
+	Held  *Held // the texts from before the calls that run; nil: it makes its own
+	clock sio.Clock
 }
 
 // layers are the settings of the workspace as its files hold them now.
@@ -109,9 +108,10 @@ type layers struct {
 // Serve writes the value, answers cfg/get and cfg/set, and follows the files until stop: a look after each word of a
 // change, and one each Pace on the clock c.
 func (o *Service) Serve(c sio.Clock) (stop func(), err error) {
-	o.holding.Lock()
+	if o.Held == nil {
+		o.Held = &Held{}
+	}
 	o.clock = c
-	o.holding.Unlock()
 	var stops []func()
 	done := make(chan struct{})
 	stop = func() {

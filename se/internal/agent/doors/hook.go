@@ -22,6 +22,9 @@ func shells() map[string]string {
 	return map[string]string{"Bash": "bash", "Monitor": "bash", "PowerShell": "pwsh"}
 }
 
+// Shell says whether the tool of the harness is a shell.
+func Shell(tool string) bool { return shells()[tool] != "" }
+
 // Ended gives the action of a PostToolUse event of a shell, as the sentinel gets it when the call ended; false for any other one.
 func Ended(ev sio.Event) (*msg.Action, bool) {
 	if _, sh := shells()[ev.Name]; ev.Kind != "post-tool" || !sh {

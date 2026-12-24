@@ -2,9 +2,11 @@ package part
 
 import (
 	"errors"
+	"strings"
 	"sync/atomic"
 	"time"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/module/host"
@@ -19,13 +21,14 @@ type others struct {
 	sio.HubPort
 	lines chan msg.Message
 	late  atomic.Int64 // nobody asks the owner of the settings before this time, in Unix nanoseconds
+	stuck atomic.Int64 // the same for the texts before a call: only an owner that took the ask and hangs is not asked again for lateFor
 }
 
 const (
 	logRoom  = 1000                   // the lines that wait for a log that does not answer; more are lost
 	lookWait = 300 * time.Millisecond // how long a verdict waits for the owner of the settings
 	readWait = 500 * time.Millisecond // the same after a start of SE, when no settings are written yet: then the defaults hold
-	holdWait = 600 * time.Millisecond // how long a call waits until the texts of the settings files are kept; later nothing goes back
+	holdWait = 800 * time.Millisecond // how long a call waits until the texts of the settings files are kept; later nothing goes back
 	backWait = time.Second            // how long the end of a call waits for a settings file to go back: the hook has 1.8 s
 	lateFor  = 5 * time.Second        // how long no verdict asks an owner that did not answer in time
 )
@@ -87,7 +90,7 @@ func (o *others) settings(name string, r *msg.Request) (ms []msg.Message, err er
 	c, wait := clock.Real{}, holdWait
 	if name == settings.PutBackName {
 		wait = backWait
-	} else if c.Now().UnixNano() < o.late.Load() {
+	} else if c.Now().UnixNano() < o.stuck.Load() {
 		return nil, errLate
 	}
 	type answer struct {
@@ -95,12 +98,34 @@ func (o *others) settings(name string, r *msg.Request) (ms []msg.Message, err er
 		err error
 	}
 	got := make(chan answer, 1)
-	if !host.AtMost(wait, func() { ms, err := o.HubPort.Call(name, r); got <- answer{ms, err} }) {
-		o.late.Store(c.Now().Add(lateFor).UnixNano())
+	var took atomic.Bool // the ask reached the owner, or waits for its answer
+	took.Store(true)
+	ask := func() {
+		ms, err := o.HubPort.Call(name, r)
+		for end := c.Now().Add(wait); unheard(err) && c.Now().Before(end); { // it starts again after a change of se.yaml
+			took.Store(false)
+			c.Sleep(20 * time.Millisecond)
+			ms, err = o.HubPort.Call(name, r)
+		}
+		got <- answer{ms, err}
+	}
+	if !host.AtMost(wait, ask) {
+		if took.Load() {
+			o.stuck.Store(c.Now().Add(lateFor).UnixNano())
+		}
 		return nil, errLate
 	}
 	a := <-got
 	return a.ms, a.err
+}
+
+// unheard says whether nobody took the ask, so that it is safe to ask again.
+func unheard(err error) bool {
+	var no *msg.Refusal
+	if errors.As(err, &no) {
+		return no.ID == errid.HubUnanswered && strings.HasPrefix(no.Cause, "no responder")
+	}
+	return err != nil && strings.Contains(err.Error(), "no responders")
 }
 
 // errLate says that the owner of the settings did not answer in time.

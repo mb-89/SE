@@ -39,9 +39,13 @@ func (x *harness) ended(t *testing.T, call, head string) map[string]string {
 	return x.endedAt(t, call, head, seen)
 }
 
-func (x *harness) endedAt(t *testing.T, call, head string, seen map[string]any) map[string]string {
+func (x *harness) endedAt(t *testing.T, call, head string, seen map[string]any, more ...string) map[string]string {
 	t.Helper()
-	ms, err := x.h.AskAs("sentinel", PutBackName, &msg.Request{Kind: PutBackName, Actor: "agent", Args: map[string]any{"call": call, "head": head, "seen": seen}})
+	args := map[string]any{"call": call, "head": head, "seen": seen}
+	for _, m := range more {
+		args[m] = true
+	}
+	ms, err := x.h.AskAs("sentinel", PutBackName, &msg.Request{Kind: PutBackName, Actor: "agent", Args: args})
 	if err != nil {
 		return map[string]string{"": err.Error()}
 	}
@@ -343,8 +347,8 @@ func TestPutBackIsForTheSentinelOnly(t *testing.T) {
 			}
 		}
 	}
-	if len(x.s.held) != 1 || x.text(ProjectFile) != newText {
-		t.Errorf("%d calls are held; se.yaml is %s", len(x.s.held), x.text(ProjectFile))
+	if len(x.s.Held.list) != 1 || x.text(ProjectFile) != newText {
+		t.Errorf("%d calls are held; se.yaml is %s", len(x.s.Held.list), x.text(ProjectFile))
 	}
 }
 
@@ -427,7 +431,7 @@ func TestAFailedChangeIsNoConfirmedOne(t *testing.T) {
 func TestPutBackAfterARestart(t *testing.T) {
 	x, _ := serving(t, map[string]string{ProjectFile: oldText})
 	x.hold(t, "a")
-	x.s.held = nil
+	x.s.Held = &Held{read: true}
 	x.put(t, ProjectFile, newText)
 	if got := x.ended(t, "a", "")[""]; !strings.Contains(got, "no text") || x.text(ProjectFile) != newText {
 		t.Errorf("%q; %s", got, x.text(ProjectFile))

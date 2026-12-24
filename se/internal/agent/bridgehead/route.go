@@ -109,6 +109,8 @@ type Bridge struct {
 	Late func(chat, agent string, all bool) string
 	// Turns keeps what SE knows of the turn of each chat, for the check of its last message; nil: no message is checked.
 	Turns *Turns
+	// Calls keeps the shell calls whose end SE did not hear; nil: nobody looks after them.
+	Calls *Calls
 }
 
 // pass gives the default answer: the call goes on.
@@ -318,6 +320,12 @@ func (b Bridge) route(harness string, body []byte, header func(key string) strin
 	if b.Seen != nil && m.Cwd != "" {
 		go b.Seen(m.Hook, m.Cwd)
 	}
+	var began call
+	if strings.HasPrefix(m.Hook, "PostToolUse") { // the call can have led the session to another folder
+		if began = b.Calls.ends(body); began.cwd != "" && began.cwd != m.Cwd {
+			m.Cwd, body = began.cwd, put(body, "cwd", began.cwd)
+		}
+	}
 	p, ok := b.At(m.Cwd)
 	if m.Hook == "SessionStart" || m.Hook == "UserPromptExpansion" && typed.Ours(m.Command) {
 		// At waits as long as a prompt can. These two have more time, and their answer comes from the hub.
@@ -352,6 +360,11 @@ func (b Bridge) route(harness string, body []byte, header func(key string) strin
 	if p.project() || b.Scans != nil && b.Scans(m.Cwd) {
 		b.scan(harness, m.Record, m.Hook, m.Session, m.Cwd, env, p)
 	}
+	before := "" // what calls left that ended with no word
+	if kind := map[string]string{"UserPromptSubmit": "prompt", "SessionEnd": "session-end", "PreToolUse": "pre-tool"}[m.Hook]; b.Calls != nil && kind != "" {
+		before = b.unended(kind, m.Session)
+	}
+	asked := body
 	places := []Place{p}
 	input := "" // the input of a tool of SE, with its project
 	ev, err := (harnessio.Real{}).Event(body)
@@ -372,6 +385,7 @@ func (b Bridge) route(harness string, body []byte, header func(key string) strin
 				places = append(places, q)
 			}
 		}
+		places = b.also(places, began.tops)
 		if act.Args != ev.Args { // the sentinel judges the call with the answer in it
 			body = put(body, "tool_input", json.RawMessage(act.Args))
 			if _, _, ok := toolOf(ev); ok {
@@ -380,6 +394,13 @@ func (b Bridge) route(harness string, body []byte, header func(key string) strin
 		}
 	}
 	code, out, errs := 0, "", ""
+	if m.Hook == "PreToolUse" {
+		defer func() {
+			if code != 2 {
+				b.Calls.starts(asked, places)
+			}
+		}()
+	}
 	for _, q := range places {
 		q.Missed, q.Turns = missed, b.Turns
 		c, o, e := RunAt(body, env, q)
@@ -398,7 +419,11 @@ func (b Bridge) route(harness string, body []byte, header func(key string) strin
 			out = strings.TrimSpace(out + "\n" + text)
 		}
 	}
-	return httpForm(m.Hook, code, out, errs)
+	answer := httpForm(m.Hook, code, out, errs)
+	if before != "" {
+		return []byte(both(before, string(answer)))
+	}
+	return answer
 }
 
 // places gives the workspaces that the call ev is of: the SE projects that hold what it works in and what it writes, and p,

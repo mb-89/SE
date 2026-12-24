@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-	"time"
 
 	"se/internal/errid"
 	sio "se/internal/io"
@@ -34,52 +33,31 @@ const (
 	Again = "again" // it is another text than the sentinel saw: it looks again
 )
 
+// Unsaid stands for the sum of se.yaml in the last commit where Git did not tell it.
+const Unsaid = "?"
+
 // Holds says whether the owner keeps the text of the guarded path p for the time of a call.
 func Holds(p string) bool { return p == ProjectFile || p == chats }
 
-// longest is how long a call may run and still get its text put back. Nobody tells the end of a call that the person refused.
-const longest = time.Hour
-
-// mostHeld bounds the calls whose end nobody told.
-const mostHeld = 64
-
-// hold is what the settings files were before a call.
-type hold struct {
-	call   string
-	from   time.Time
-	head   string // the sum of se.yaml in the last commit
-	files  map[string]base
-	folder bool   // the call named the folder of the chats: a file that is not in files was not there
-	proof  string // the ID of the record of se.yaml: when it changed, records were lost
-}
-
-// base is one settings file before a call. id and n say which writes its text has.
-type base struct {
-	text  []byte // nil: no file
-	id    string
-	n     int
-	doubt string // why nothing may be put back
-}
-
 // covers says whether the call named the settings file p.
 func (h *hold) covers(p string) bool {
-	_, ok := h.files[p]
-	return ok || h.folder && strings.HasPrefix(p, chats)
+	_, ok := h.Files[p]
+	return ok || h.Folder && strings.HasPrefix(p, chats)
 }
 
 // since gives the text that the file p had after the writes of the record r that came after b; nil: no file. An error: nobody can say.
 func (b base) since(p string, r *confirmed.Record, edit confirmed.Edit) ([]byte, error) {
 	switch {
-	case r == nil && b.id == "":
-		return b.text, nil
-	case r == nil || b.id != "" && b.id != r.ID || b.n > r.N:
+	case r == nil && b.ID == "":
+		return b.Text, nil
+	case r == nil || b.ID != "" && b.ID != r.ID || b.N > r.N:
 		return nil, errors.New("the record of the changes that the person confirmed was lost meanwhile")
 	}
-	ws := slices.DeleteFunc(slices.Clone(r.Writes), func(w confirmed.Write) bool { return w.N <= b.n })
-	if len(ws) != r.N-b.n {
+	ws := slices.DeleteFunc(slices.Clone(r.Writes), func(w confirmed.Write) bool { return w.N <= b.N })
+	if len(ws) != r.N-b.N {
 		return nil, errors.New("there were too many changes meanwhile")
 	}
-	text := b.text
+	text := b.Text
 	for _, w := range ws {
 		for _, s := range w.Steps {
 			if s.Do == confirmed.DoNew && text != nil {
@@ -114,47 +92,51 @@ func (o *Service) hold(r *msg.Request) ([]msg.Message, error) {
 		return nil, msg.Refuse(errid.SettingsNoProject, "this folder is no SE project: SE keeps no settings here",
 			ProjectFile+" at the top of the project, with the key project:", "se new makes it an SE project")
 	}
-	o.holding.Lock()
-	defer o.holding.Unlock()
+	o.Held.mu.Lock()
+	defer o.Held.mu.Unlock()
+	o.Held.load(o.Files)
 	call, _ := r.Args["call"].(string)
 	head, _ := r.Args["head"].(string)
-	now := o.clock.Now()
-	h := &hold{call: call, from: now, head: head, files: map[string]base{}}
+	o.Held.expire(o.clock.Now())
+	h := &hold{Call: call, From: o.clock.Now(), Head: head, Files: map[string]base{}}
 	proof, err := o.steady(ProjectFile)
 	if err != nil {
 		return nil, err
 	}
-	h.proof = proof.id
+	h.Proof = proof.ID
 	paths, _ := r.Args["paths"].([]any)
 	if slices.Contains(paths, any(ProjectFile)) {
-		h.files[ProjectFile] = proof
+		h.Files[ProjectFile] = proof
 	}
 	if slices.Contains(paths, any(chats)) {
-		h.folder = true
+		h.Folder = true
 		known, err := o.chatFiles()
 		if err != nil {
 			return nil, err
 		}
 		for _, p := range known {
-			if h.files[p], err = o.steady(p); err != nil {
+			if h.Files[p], err = o.steady(p); err != nil {
 				return nil, err
 			}
 		}
 	}
-	o.held = slices.DeleteFunc(o.held, func(x *hold) bool { return now.Sub(x.from) > longest })
-	for _, x := range o.held { // it can have changed the file already, and then this text is no good one
-		for p, b := range h.files {
-			if !x.covers(p) {
+	for p, b := range h.Files {
+		b.Link = b.Text != nil && o.linked(p)
+		h.Files[p] = b
+	}
+	for _, x := range o.Held.list { // it can have changed the file already, and then this text is no good one
+		for p, b := range h.Files {
+			if !x.covers(p) || x.Call == AnyCall { // those are renewed where the file changed between two calls
 				continue
 			}
 			rec, _ := o.recorded(p)
-			if want, err := x.files[p].since(p, rec, o.edit); err != nil || confirmed.Sum(want) != confirmed.Sum(b.text) {
-				b.doubt = "it was changed already when the call started, while another call ran"
-				h.files[p] = b
+			if want, err := x.Files[p].since(p, rec, o.edit); err != nil || confirmed.Sum(want) != confirmed.Sum(b.Text) {
+				b.Doubt = "it was changed already when the call started, while another call ran"
+				h.Files[p] = b
 			}
 		}
 	}
-	o.held = append(o.held[max(0, len(o.held)+1-mostHeld):], h)
+	_ = o.Held.add(o.Files, h) // where the disk takes nothing it stands in the memory, until this process ends
 	return []msg.Message{&msg.Answer{Type: "answer", V: 1, Text: "SE holds the settings files"}}, nil
 }
 
@@ -213,7 +195,7 @@ func (o *Service) steady(p string) (base, error) {
 		}
 		again, _ := o.recorded(p)
 		if again != nil && again.ID == r.ID && again.N == r.N && (len(r.Writes) == 0 || r.Writes[len(r.Writes)-1].Now == confirmed.Sum(b)) {
-			return base{text: b, id: r.ID, n: r.N}, nil
+			return base{Text: b, ID: r.ID, N: r.N}, nil
 		}
 	}
 	var out base
@@ -228,8 +210,8 @@ func (o *Service) steady(p string) (base, error) {
 				return nil, err
 			}
 		}
-		if out.text = is; r != nil {
-			out.id, out.n = r.ID, r.N
+		if out.Text = is; r != nil {
+			out.ID, out.N = r.ID, r.N
 		}
 		return nil, nil
 	})
@@ -250,13 +232,14 @@ func (o *Service) locked(p string, change func(is []byte) ([]byte, error)) error
 
 // unrecorded makes the steps of the person in the file p, which has no record that SE can write. No call that runs gets that file put back.
 func (o *Service) unrecorded(p string, steps []confirmed.Step) error {
-	o.holding.Lock()
-	defer o.holding.Unlock()
-	for _, h := range o.held {
+	o.Held.mu.Lock()
+	defer o.Held.mu.Unlock()
+	defer func() { _ = o.Held.save(o.Files) }()
+	for _, h := range o.Held.list {
 		if h.covers(p) {
-			b := h.files[p]
-			b.doubt = "SE cannot record a change that the person confirmed"
-			h.files[p] = b
+			b := h.Files[p]
+			b.Doubt = "SE cannot record a change that the person confirmed"
+			h.Files[p] = b
 		}
 	}
 	return o.Files.Update(p, ModuleName, func(b []byte) ([]byte, error) { return confirmed.Made(p, b, o.edit, steps) })
@@ -264,28 +247,32 @@ func (o *Service) unrecorded(p string, steps []confirmed.Step) error {
 
 // putBack answers cfg/put-back at the end of a call: each settings file that is not what it was before, with the changes that the
 // person confirmed since, gets that text. It answers for each file that it put back, that stays or that the sentinel looks at again.
+//
+// With tell, nothing says that the call changed the file, so the change stays and the old text is kept beside it. Two things go back all the
+// same: a se.yaml without its mark, for SE checks nothing there, and one that is as in the last commit and lost a confirmed setting. With open the
+// call may still run, and its texts stay held.
 func (o *Service) putBack(r *msg.Request) ([]msg.Message, error) {
 	if err := asked(r); err != nil {
 		return nil, err
 	}
-	o.holding.Lock()
-	defer o.holding.Unlock()
-	call, _ := r.Args["call"].(string)
-	head, _ := r.Args["head"].(string)
+	o.Held.mu.Lock()
+	defer o.Held.mu.Unlock()
+	o.Held.load(o.Files)
+	word := func(k string) string { s, _ := r.Args[k].(string); return s }
 	seen, _ := r.Args["seen"].(map[string]any)
-	i := len(o.held) - 1
-	for ; i >= 0 && o.held[i].call != call; i-- {
-	}
+	tell, _ := r.Args["tell"].(bool)
+	open, _ := r.Args["open"].(bool)
+	i := o.Held.find(word("call"), word("was"))
 	if i < 0 {
 		return nil, msg.Refuse(errid.SettingsNoHold, "SE has no text of the settings files from before the call",
 			"the sentinel tells the start of a call before its end", "look at the settings files yourself")
 	}
-	h := o.held[i]
+	h := o.Held.list[i]
 	ps := map[string]bool{}
-	for p := range h.files {
+	for p := range h.Files {
 		ps[p] = true
 	}
-	if h.folder {
+	if h.Folder {
 		now, _ := o.chatFiles() // an error: the files of before the call do not read either, and say it
 		for _, p := range now {
 			ps[p] = true
@@ -295,7 +282,7 @@ func (o *Service) putBack(r *msg.Request) ([]msg.Message, error) {
 	again := false
 	for _, p := range sorted(ps) {
 		was, _ := seen[p].(string)
-		x := o.back(h, p, was, head)
+		x := o.back(h, p, was, word("head"), tell)
 		if x == nil {
 			continue
 		}
@@ -305,8 +292,9 @@ func (o *Service) putBack(r *msg.Request) ([]msg.Message, error) {
 		}
 		out = append(out, x)
 	}
-	if !again {
-		o.held = slices.Delete(o.held, i, i+1)
+	if !again && !open && h.Call != AnyCall {
+		o.Held.list = slices.Delete(o.Held.list, i, i+1)
+		_ = o.Held.save(o.Files)
 	}
 	if len(out) > 0 {
 		_ = o.Follow()
@@ -323,55 +311,87 @@ func (o *Service) told(r *msg.Request, p string, x *msg.Item) {
 	_, _ = o.Port.Call("log/append", &msg.Log{Session: cmp.Or(r.Session, "shell"), Kind: "operation", Text: text})
 }
 
+// linked says whether the settings file p is a link.
+func (o *Service) linked(p string) bool {
+	_, _, err := o.Files.Look(p, 0)
+	return err != nil && !errors.Is(err, sio.ErrNotFound)
+}
+
+// ofSE says whether b is the se.yaml of an SE project.
+func ofSE(b []byte) bool { return b != nil && sio.MarkOf(b) != sio.Foreign }
+
 // back looks at the settings file p after the call of h, puts it back where it must, and says what it did; nil: the file is as it may be.
 // seen is the sum of the text that the sentinel saw, and head the one of the last commit.
-func (o *Service) back(h *hold, p, seen, head string) *msg.Item {
-	b := h.files[p]
+func (o *Service) back(h *hold, p, seen, head string, tell bool) *msg.Item {
+	b := h.Files[p]
 	is, err := o.text(p)
 	r, rerr := o.recorded(p)
-	if err == nil && rerr == nil && confirmed.Sum(is) == confirmed.Sum(b.text) && (is == nil) == (b.text == nil) && (r == nil || r.N == b.n && r.ID == b.id) {
+	link := !b.Link && b.Text != nil && o.linked(p) // it leads to a text that can change with no word to SE
+	if err == nil && rerr == nil && !link && confirmed.Sum(is) == confirmed.Sum(b.Text) && (is == nil) == (b.Text == nil) && (r == nil || r.N == b.N && r.ID == b.ID) {
 		return nil // no lock where nothing changed
 	}
 	fields, wrote := map[string]any{}, 0
-	err = o.locked(p, func(is []byte) ([]byte, error) {
-		git := func(sum string) bool { return p == ProjectFile && head != "" && sum == head }
-		if git(confirmed.Sum(is)) { // Git brought it
-			return nil, nil
+	displace := func(b []byte) (string, error) {
+		to := displaced + confirmed.Flat(p) + "." + confirmed.Sum(b)[:8]
+		if err := o.Files.Write(to, b, ModuleName); err != nil {
+			return "", fmt.Errorf("SE cannot keep the text of %s (%w)", p, err)
 		}
+		return to, nil
+	}
+	err = o.locked(p, func(is []byte) ([]byte, error) {
+		sum := confirmed.Sum(is)
+		moved := p == ProjectFile && head != h.Head && head != Unsaid && h.Head != Unsaid // Git has another file in the last commit
+		git := func(sum string) bool { return moved && sum == head }
 		r, err := o.recorded(p)
-		var want []byte
+		want := b.Text
 		if err == nil {
 			want, err = b.since(p, r, o.edit)
 		}
-		if err == nil && confirmed.Sum(want) == confirmed.Sum(is) && (want == nil) == (is == nil) {
+		if err == nil && !link && confirmed.Sum(want) == sum && (want == nil) == (is == nil) {
 			return nil, nil
 		}
-		if r != nil && brought(r, b.n, confirmed.Sum(is), git) {
+		gone := p == ProjectFile && !ofSE(is) && ofSE(b.Text)
+		byGit := !link && (git(sum) || r != nil && brought(r, b.N, sum, git))
+		if byGit && (h.Head == "" || confirmed.Sum(b.Text) == h.Head) { // Git brought it, and had the text from before
 			return nil, nil
 		}
-		if confirmed.Sum(is) != seen {
+		if sum != seen {
 			fields["did"] = Again
 			return nil, nil
 		}
 		fields["did"] = Stays
 		first, _ := o.recorded(ProjectFile)
 		switch { // in doubt nothing changes
-		case b.doubt != "":
-			err = errors.New(b.doubt)
+		case byGit:
+			err = errors.New("Git brought another " + p + ", and what was not committed in it is gone from there")
+		case gone: // nothing is lost by the text from before, and without it SE checks nothing
+			if err != nil {
+				want, fields["less"] = b.Text, true
+			}
+			tell, err = false, nil
+		case b.Doubt != "":
+			err = errors.New(b.Doubt)
 		case err != nil:
-		case first == nil || first.ID != h.proof:
+		case first == nil || first.ID != h.Proof:
 			err = errors.New("the record of the changes that the person confirmed was lost meanwhile")
-		case p == ProjectFile && head != h.head:
+		case p == ProjectFile && head != h.Head:
 			err = errors.New("Git brought another " + p + " meanwhile")
+		case tell && sum == head && o.lost(p, r, is): // git checkout, stash or reset took it
+			tell = false
 		}
-		if err != nil {
-			return nil, err
+		if err != nil || tell {
+			if want != nil && (link || confirmed.Sum(want) != sum) {
+				fields["old"], _ = displace(want)
+			}
+			if err != nil {
+				fields["why"] = err.Error()
+			}
+			return nil, nil
 		}
-		kept := ""
 		if is != nil {
-			kept = displaced + confirmed.Flat(p) + "." + confirmed.Sum(is)[:8]
-			if err := o.Files.Write(kept, is, ModuleName); err != nil {
-				return nil, fmt.Errorf("SE cannot keep the text that is there (%w)", err)
+			if fields["kept"], err = displace(is); err != nil {
+				delete(fields, "kept")
+				return nil, err
 			}
 		}
 		if r == nil {
@@ -387,9 +407,6 @@ func (o *Service) back(h *hold, p, seen, head string) *msg.Item {
 		}
 		wrote = r.N
 		fields["did"] = Back
-		if kept != "" {
-			fields["kept"] = kept
-		}
 		if want == nil {
 			fields["gone"] = true
 			return nil, o.Files.Remove(p, ModuleName)
@@ -406,6 +423,25 @@ func (o *Service) back(h *hold, p, seen, head string) *msg.Item {
 		return nil
 	}
 	return &msg.Item{Type: "item", V: 1, Path: p, Hash: cmp.Or(confirmed.Sum(is), "none"), Fields: fields}
+}
+
+// lost says whether the text b of the file p lacks a setting that the person confirmed: the recorded steps would change it.
+func (o *Service) lost(p string, r *confirmed.Record, b []byte) bool {
+	if r == nil {
+		return false
+	}
+	now := b
+	for _, w := range r.Writes {
+		for _, s := range w.Steps {
+			if s.Do != confirmed.DoSet && s.Do != confirmed.DoReset && s.Do != confirmed.DoAdd {
+				continue
+			}
+			if t, err := s.Apply(p, now, o.edit); err == nil { // keys that are there already do not go in twice
+				now = t
+			}
+		}
+	}
+	return confirmed.Sum(now) != confirmed.Sum(b)
 }
 
 // brought says whether Git brought a text while the call ran and each later change of it is one that the person confirmed: the writes

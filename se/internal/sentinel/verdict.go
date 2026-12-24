@@ -275,7 +275,7 @@ func (e *Element) Check(ask msg.Message) (out []msg.Message, err error) {
 		}
 		return e.answer(a, found, at), nil
 	}
-	if a.Act == After {
+	if Ended(a.Act) {
 		return []msg.Message{e.after(a, at)}, nil
 	}
 	if x := crowded(a, at.Env); x != nil {

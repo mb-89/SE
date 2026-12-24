@@ -266,6 +266,67 @@ func TestRealADeletionAsksForThePullRequests(t *testing.T) {
 	}
 }
 
+// SE_REAL=1: a script takes se.yaml away, or changes its components, and ends seconds later: SE follows the file, and all that knew of the
+// call starts again meanwhile. The file comes back with the end of the call, also when the call left the session in the folder above, and before
+// the next call when nobody told an end. A forced push is refused then as before. A script that no line names may be the person's own edit: SE
+// tells it, and keeps the old text.
+//
+// serves: F51.e
+func TestRealTheSettingsComeBackAfterARestart(t *testing.T) {
+	r := newFaultRig(t)
+	p, above := filepath.Join(r.proj, "se.yaml"), filepath.Dir(r.proj)
+	was, _ := os.ReadFile(p)
+	for name, body := range map[string]string{"gone.sh": "rm -f se.yaml", "mine.sh": "printf 'components:\\n  mine: {version: \"^1.0\"}\\n' >> se.yaml", "link.sh": "cp se.yaml ../out.yaml; ln -sf ../out.yaml se.yaml"} {
+		if err := os.WriteFile(filepath.Join(r.proj, name), []byte(body+"\nsleep 2\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, c := range []struct {
+		line, end string // where the session stands at the end; "": nobody tells an end
+		told      bool
+	}{
+		{"sh gone.sh se.yaml", r.proj, false},
+		{"sh mine.sh se.yaml", r.proj, false},
+		{"sh link.sh se.yaml", r.proj, false}, // the text is the same, and stands outside
+		{"sh gone.sh", r.proj, false},
+		{"cd .; sh gone.sh; cd ..", above, false},
+		{"sh gone.sh # again", "", false},
+		{"sh mine.sh", r.proj, true},
+	} {
+		in := map[string]any{"command": c.line}
+		if got := r.post(r.proj, "PreToolUse", "Bash", in); strings.Contains(got, "deny") {
+			t.Fatalf("%s: before the call: %s", c.line, got)
+		}
+		run := exec.Command("sh", "-c", c.line)
+		run.Dir = r.proj
+		if out, err := run.CombinedOutput(); err != nil {
+			t.Fatalf("%s: %v %s", c.line, err, out)
+		}
+		got := ""
+		if c.end != "" {
+			got = r.post(c.end, "PostToolUse", "Bash", in)
+		}
+		if c.end == "" {
+			got = r.post(r.proj, "PreToolUse", "Bash", map[string]any{"command": "ls"})
+		}
+		push := r.hook()
+		b, _ := os.ReadFile(p)
+		if back := string(b) == string(was); back == c.told || !strings.Contains(got, "systemMessage") || !strings.Contains(got, map[bool]string{true: "Was it you?", false: "SE put se.yaml back"}[c.told]) {
+			t.Errorf("%s: %s; se.yaml: %s", c.line, got, b)
+		}
+		if push != "deny" {
+			t.Errorf("%s: a forced push after it: %s", c.line, push)
+		}
+		if fi, err := os.Lstat(p); err != nil || !fi.Mode().IsRegular() {
+			t.Errorf("%s: se.yaml is no file: %v", c.line, err)
+		}
+		if err := os.WriteFile(p, was, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		r.until("the sentinel judges again", 10*time.Second, func() bool { return r.hook() == "deny" })
+	}
+}
+
 // SE_REAL=1: a program that no reader of a line knows changes the settings. The hook after the call puts them back and tells the person where
 // the other text is; after a call that failed too.
 //

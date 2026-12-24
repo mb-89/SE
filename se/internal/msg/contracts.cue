@@ -628,7 +628,7 @@ package msg
 	does:     "keeps the texts that the settings files have before a call of an agent, each with the last change that the person confirmed; only the sentinel asks, and it sends no text"
 	assume: {
 		source: "sentinel"
-		args: close({call: #Text, paths: [...("se.yaml" | ".se/sessions/")], head: string}) // head: the sum of se.yaml in the last commit
+		args: close({call: #Text, paths: [...("se.yaml" | ".se/sessions/")], head: string}) // call "any": each call that names no settings file; head: the sum of se.yaml in the last commit, "?" where Git did not tell it
 	}
 	guarantee: #Answer
 }
@@ -639,9 +639,9 @@ package msg
 	does:     "puts each settings file that a call of an agent changed back to its text before the call, with the changes that the person confirmed since, and keeps the other text; in doubt it changes nothing and says why; only the sentinel asks, after cfg/hold of the same call"
 	assume: {
 		source: "sentinel"
-		args: close({call: #Text, head: string, seen: {[string]: string}}) // seen: the sum of each text that the sentinel saw after the call
+		args: close({call: #Text, head: string, seen: {[string]: string}, was?: string, tell?: true, open?: true}) // seen: the sum of each text that the sentinel saw after the call; was: the one of se.yaml before it; tell: the call may have nothing to do with the change; open: it may still run
 	}
-	guarantee: #Items & {[string]: fields: close({did: "back" | "stays" | "again", why?: #Text, kept?: #Text, gone?: true})}
+	guarantee: #Items & {[string]: fields: close({did: "back" | "stays" | "again", why?: #Text, kept?: #Text, old?: #Text, gone?: true, less?: true})}
 }
 
 #requests: "cfg/renew": #Question & {

@@ -361,7 +361,10 @@ const (
 // comes late is another matter: it is not asked again.
 func starting(err error) bool {
 	var r *msg.Refusal
-	return errors.As(err, &r) && (r.ID == errid.HubUnanswered && strings.HasPrefix(r.Cause, "no responder") || r.ID == errid.HubModuleStopped)
+	if !errors.As(err, &r) {
+		return err != nil && strings.Contains(err.Error(), "no responders") // the hub opens the workspace anew, as after a change of se.yaml
+	}
+	return r.ID == errid.HubUnanswered && strings.HasPrefix(r.Cause, "no responder") || r.ID == errid.HubModuleStopped
 }
 
 // check asks sentinel/check for the verdict of a.

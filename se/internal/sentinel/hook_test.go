@@ -496,14 +496,20 @@ func owned(t *testing.T) *rig {
 	t.Helper()
 	p := project(t)
 	_ = p.tree.Seed("se.yaml", []byte(markedText))
-	p.own = hubkit.New(t, settings.ModuleName)
+	p.again()
+	return p
+}
+
+// again starts the owner of the settings and the sentinel, or starts both again, as a change of se.yaml does: nothing in memory is left.
+func (p *rig) again() {
+	p.t.Helper()
+	p.own = hubkit.New(p.t, settings.ModuleName)
 	stop, err := (&settings.Service{Port: p.own.Port(), Files: p.tree}).Serve(clock.NewFake(time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC)))
 	if err != nil {
-		t.Fatal(err)
+		p.t.Fatal(err)
 	}
-	t.Cleanup(stop)
+	p.t.Cleanup(stop)
 	p.start()
-	return p
 }
 
 func project(t *testing.T) *rig {
@@ -611,6 +617,115 @@ func TestTheLookAfterARestartOfTheSentinel(t *testing.T) {
 		t.Errorf("the second end: %+v", v)
 	}
 	p.has("se.yaml", markedText)
+}
+
+// serves: F51.e
+//
+// A change of se.yaml starts the sentinel and the owner of the settings again, both while the call runs. The file comes back all the same, also
+// one that went, and one that names no SE project any more. The owner that finds nothing of before the call says so, to the agent and the person.
+func TestTheLookAfterARestartOfBoth(t *testing.T) {
+	for _, line := range []string{"python3 set.py se.yaml", "python3 set.py"} {
+		for _, text := range []string{"", "tool: x\n", "project: {name: x}\na: 1\ncomponents: {mine: {version: \"^1.0\"}}\n"} {
+			p := owned(t)
+			p.call("", line)
+			_ = p.tree.Remove("se.yaml", "settings")
+			if text != "" {
+				_ = p.tree.Seed("se.yaml", []byte(text))
+			}
+			p.again()
+			v := p.call(After, line)
+			if back := line != "python3 set.py" || !strings.HasPrefix(text, "project"); back {
+				p.has("se.yaml", markedText)
+				if v.Allow || !strings.Contains(v.Person, "SE put se.yaml back") {
+					t.Errorf("%s, %q: %+v", line, text, v)
+				}
+				continue
+			}
+			p.has("se.yaml", text) // the line does not name the file: it can be the edit of the person, so SE tells and keeps the old text
+			_, old, _ := strings.Cut(v.Person, "the text from before is in ")
+			old, _, _ = strings.Cut(old, ",")
+			if p.has(old, markedText); !v.Allow || !strings.Contains(v.Person, "Was it you?") || !strings.Contains(v.Cause, old) {
+				t.Errorf("%s, %q: %+v", line, text, v)
+			}
+		}
+		p := owned(t)
+		p.call("", line)
+		for f := range p.tree.Snapshot() {
+			if strings.HasPrefix(f, ".se/") || f == "se.yaml" {
+				p.tree.Delete(f)
+			}
+		}
+		p.again()
+		if v := p.call(After, line); v.Allow || !strings.Contains(v.Cause, "tell the person") || !strings.Contains(v.Person, "look at it") {
+			t.Errorf("%s, with nothing left: %+v", line, v)
+		}
+	}
+}
+
+// serves: F51.e
+//
+// Git gives se.yaml the text of the last commit while HEAD stays: a setting that the person confirmed and did not commit comes back, also where the
+// line names no file. With another commit on HEAD the text is Git's.
+func TestTheLookAfterGitTookAConfirmedSetting(t *testing.T) {
+	for _, line := range []string{"sh undo.sh", "python3 undo.py se.yaml"} {
+		p := owned(t)
+		if _, err := p.git.CommitAll("first", true); err != nil {
+			t.Fatal(err)
+		}
+		p.sets("rule.chk-035.level", "warning")
+		set, _ := p.tree.Read("se.yaml")
+		p.call("", line)
+		_ = p.tree.Seed("se.yaml", []byte(markedText)) // git checkout .
+		if v := p.call(After, line); v.Allow || !strings.Contains(v.Person, "SE put se.yaml back") {
+			t.Errorf("%s: %+v", line, v)
+		}
+		p.has("se.yaml", string(set))
+		if _, err := p.git.CommitAll("second", true); err != nil {
+			t.Fatal(err)
+		}
+		p.call("", line)
+		const other = "project: {name: x}\na: 3\n"
+		_ = p.tree.Seed("se.yaml", []byte(other))
+		if _, err := p.git.CommitAll("other", true); err != nil { // the branch of the owner's wish
+			t.Fatal(err)
+		}
+		if v := p.call(After, line); !v.Allow || v.Person != "" {
+			t.Errorf("%s: another branch: %+v", line, v)
+		}
+		p.has("se.yaml", other)
+	}
+}
+
+// serves: F51.e
+//
+// A line that does not name se.yaml, but a script in it: SE looks at the end of each shell call. An edit between two calls is the person's, and so
+// is one that se cfg made. A file that a link stands for goes back.
+func TestTheLookAfterACallThatNamesNothing(t *testing.T) {
+	p := owned(t)
+	p.call("", "make test")
+	if v := p.call(After, "make test"); !v.Allow || v.Person != "" {
+		t.Errorf("nothing changed: %+v", v)
+	}
+	const edit = "project: {name: x}\na: 5\n"
+	_ = p.tree.Seed("se.yaml", []byte(edit))
+	p.call("", "make test")
+	p.sets("rule.chk-035.level", "warning")
+	if v := p.call(After, "make test"); !v.Allow || v.Person != "" {
+		t.Errorf("an edit between two calls, and a setting: %+v", v)
+	}
+	is, _ := p.tree.Read("se.yaml")
+	p.call("", "make a")
+	p.call("", "make b")
+	_ = p.tree.Seed("se.yaml", []byte("project: {name: x}\na: 6\n"))
+	p.call("", "make c") // it starts with the changed file
+	for _, line := range []string{"make c", "make b", "make a"} {
+		v := p.call(After, line)
+		if told := strings.Contains(v.Person, "Was it you?"); told != (line != "make c") || !v.Allow {
+			t.Errorf("%s: %+v", line, v)
+		}
+	}
+	p.has("se.yaml", "project: {name: x}\na: 6\n")
+	_ = p.tree.Seed("se.yaml", is)
 }
 
 // serves: F51.e
