@@ -25,7 +25,7 @@ import (
 func All(x sio.IO, files []string, tree string) (Outcome, error) {
 	x.VCS = sio.OneLook(x.VCS)
 	langs, none := split(files)
-	if left, err := filtered(x, langs); err != nil || len(left) > 0 {
+	if left, err := Filtered(x, files); err != nil || len(left) > 0 {
 		return Outcome{Results: Results{Tree: tree}, Unknown: left}, err
 	}
 	o, err := run(x, langs, selection{all: true, reuse: true, suite: true, extra: extra{sure: true}}, tree)
@@ -78,8 +78,9 @@ func All(x sio.IO, files []string, tree string) (Outcome, error) {
 // harmless are the flags in GOFLAGS that leave no test out and change none.
 var harmless = regexp.MustCompile(`^--?(timeout|mod|modfile|modcacherw|buildvcs|trimpath|p|v|x|race|json|count|cover)(=|$)`)
 
-// filtered says what in the environment can leave a test out of the run: such a run is no word on the whole.
-func filtered(x sio.IO, langs []string) ([]cli.Note, error) {
+// Filtered says what in the environment can leave a test of the files out of a run: such a run is no word on the whole.
+func Filtered(x sio.IO, files []string) ([]cli.Note, error) {
+	langs, _ := split(files)
 	var out []cli.Note
 	if v := strings.TrimSpace(x.Env["PYTEST_ADDOPTS"]); v != "" && slices.Contains(langs, "python") {
 		out = append(out, cli.Note{Cause: "PYTEST_ADDOPTS=" + v + " can leave tests out", Remedy: "take it out of the environment; what the project always wants stands in its pytest settings"})

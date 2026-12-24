@@ -9,6 +9,7 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/programs"
 	"se/internal/io/vcs"
 )
 
@@ -71,5 +72,38 @@ func TestAReleaseLacksNoCodeThatTheTestsSee(t *testing.T) {
 	_ = tree.Seed("helper.go", []byte("package m\n"))
 	if a, _ := release(x, "y\n"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "the release would lack 1 file of code that the tests see here (helper.go)") {
 		t.Errorf("%+v", a)
+	}
+}
+
+// A push sends its own commit, whatever comes meanwhile. An edit while its tests run, and a filter in the environment, are told: the tests may
+// speak of other files, or of fewer.
+//
+// serves: F26.a
+func TestAPushTellsWhatMakesItsTestsUnsure(t *testing.T) {
+	x, tree, g := world(t)
+	p := x.Programs.(*programs.Fake)
+	p.TeachProgram("sh", func([]string, string) sio.Result {
+		_ = tree.Seed("a.md", []byte("changed meanwhile\n"))
+		return sio.Result{}
+	})
+	p.TeachProgram("pytest", func([]string, string) sio.Result {
+		return sio.Result{Stdout: "PASSED tests/test_x.py::test_x\n1 passed in 0.01s\n"}
+	})
+	x.Env["PYTEST_ADDOPTS"] = "-k ok"
+	_ = tree.Seed("se.yaml", []byte("components: {se: {config: {sentinel: {tests.command: make check}}}}\n"))
+	_ = tree.Seed("tests/test_x.py", []byte("# traces: app\ndef test_x():\n    pass\n"))
+	if _, err := g.CommitAll("a test", false); err != nil {
+		t.Fatal(err)
+	}
+	a := Push(x, schema(), "")
+	var said strings.Builder
+	for _, w := range a.Warnings {
+		said.WriteString(w.Cause + "\n")
+	}
+	if a.Kind != cli.Done || !strings.Contains(said.String(), "a.md can have changed while the push ran") || !strings.Contains(said.String(), "PYTEST_ADDOPTS=-k ok can leave tests out") {
+		t.Errorf("%+v", a)
+	}
+	if b, err := g.Show("main", "a.md"); err != nil || string(b) != "a\n" {
+		t.Errorf("main has %q, %v; want the text that was committed", b, err)
 	}
 }

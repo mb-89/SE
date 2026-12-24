@@ -230,6 +230,9 @@ func pushDev(x sio.IO, schema state.Schema, work string, to target, untracked []
 	if a.Kind != cli.Done {
 		return a
 	}
+	if _, dirty, err := local(x.VCS); err != nil || len(dirty) > 0 { // the push sends id; a release checks all of it again
+		a = a.Warn(cmp.Or(testsel.Brief(dirty), "a file")+" can have changed while the push ran, so its tests can speak of that change", "se test, then se push it")
+	}
 	if to.remote == "" {
 		if err := x.VCS.FastForward(to.main, id); err != nil {
 			return stuck(to.main, err, "se push")
@@ -512,6 +515,10 @@ func tested(x sio.IO, main, work, base, id string, changed []string) (said strin
 	if len(run.OverTime) > 0 {
 		return stop(cli.Refuse(errid.TestselStopped, strings.Join(run.OverTime, "; ")+" (on the merged tree)", run.Read(testsel.OverTimeRemedy+"; then se push")))
 	}
+	left, err := testsel.Filtered(x, changed)
+	if err != nil {
+		return stop(cli.Fail(errid.TestselFailed, "cannot read what the environment leaves out of the tests ("+err.Error()+")", "se push again"))
+	}
 	passed := command != "" && len(own.stop) == 0
 	listed, err := testsel.Checks(x, changed, testsel.WithChange, testsel.WithPush)
 	if err != nil {
@@ -530,6 +537,7 @@ func tested(x sio.IO, main, work, base, id string, changed []string) (said strin
 	if err != nil {
 		return stop(cli.Fail(errid.TestselFailed, "cannot compare the code with the elements ("+err.Error()+")", "make go list ./... run in each Go module, then se push"))
 	}
+	told = append(told, left...)
 	own.stop = append(own.stop, blocking(green)...)
 	for _, f := range green {
 		if f.Severity == "warning" {
