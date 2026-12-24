@@ -2,6 +2,7 @@ package notes
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 
@@ -52,15 +53,20 @@ func wire(id, session string) map[string]any {
 	return map[string]any{"type": "note", "v": 1, "id": id, "session": session}
 }
 
+// holds are n scripted lists of a store that holds the notes.
+func holds(n int, notes ...*msg.Note) []hubkit.Call {
+	list := []any{}
+	for _, x := range notes {
+		list = append(list, wire(x.ID, x.Session))
+	}
+	return slices.Repeat([]hubkit.Call{local(map[string]any{"op": "list"}, list)}, n)
+}
+
 // keepCalls are the scripted calls that keep text of session in a store that holds had, and count what it holds then.
 func keepCalls(session, text string, had ...*msg.Note) []hubkit.Call {
 	id := ID(session, text)
-	holds := []any{wire(id, session)}
-	for _, n := range had {
-		holds = append(holds, wire(n.ID, n.Session))
-	}
-	list := local(map[string]any{"op": "list"}, holds)
-	return []hubkit.Call{local(map[string]any{"op": "keep", "id": id, "session": session, "text": text}, wire(id, session)), list, list}
+	keep := local(map[string]any{"op": "keep", "id": id, "session": session, "text": text}, wire(id, session))
+	return append([]hubkit.Call{keep}, holds(2, append(had, &msg.Note{ID: id, Session: session})...)...)
 }
 
 // open gives notes/open as a reader reads it, by id.

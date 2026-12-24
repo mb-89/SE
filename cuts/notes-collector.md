@@ -1,35 +1,27 @@
-# The collector of the notes goes, and the note capture is one function
+# The note capture is one function, and the collector asks the store
 
-**What is different:** the answerer of `notes/collect` (`Collector`), the report of a worker (`Reporter`, `Draft`, `Report.Package`) and the
-second kind of store (`Store`, `Lister`, `Learn`) are gone. `notes.Add`, `notes.List`, `notes.Read` and `notes.Taken` ask the store of this machine.
+**What is different:** `notes.Add`, `notes.List`, `notes.Read` and `notes.Taken` ask the store of this machine. The second kind of store (`Store`, `Lister`) and the list that
+`Learn` remembered beside it are gone. The collector of the notes (`Collector`, `Reporter`) stays for #2517, on the same functions: `NewCollector(rp, read)`.
 
-**For whom:** nobody. No program made a `Collector` (`unreached.yaml` listed it), so `notes/collect` had no answer before, and has none now. Its name
-stays in the contracts for #2517. That issue needs the part for a gate, which stands in `app/gateprep.go` and stays.
+**For whom:** a developer. No user notices it, for no program starts the collector yet.
 
-- **The harm it prevents:** a note is forgotten at the end of a worker, at a gate or at a retro.
-- **The one rule:** what the store of this machine holds is open, and the preparation of a gate and the retro ask what became of it.
-- **What is lost:** nothing that ran. Sentence c of F54 also names the field report of a worker as a collector. SE did not give it before, and se-flow writes that report today.
+- **The harm it prevents:** the count of the open notes is another one than the store has.
+- **The one rule:** what the store of this machine holds is open.
+- **What is lost:** the place for a store of another kind. It was for a notes artifact of a harness, which commit 8f0673335 took out.
 
-**The second store:** it was for a notes artifact of a harness, which commit 8f0673335 took out. The list that `Learn` remembered was overwritten by the
-list of the store at each write. The lock beside it guarded that list; two adds at once settle as an add and a retro do: each lists again after its write.
+**Why the lock could go:** it guarded the remembered list, and each write put the list of the store over it. Two adds at once settle as an add and a retro do: each lists
+again after its write, so the last one to write has written what the store holds.
 
-**The findings of `Check`** are sentences now and no `msg.Finding`: the one caller, the preparation of a gate, read only the sentence. The rules `lrn-001`,
-`lrn-006`, `lrn-008` and `lrn-010` have no code that gives them any more. Their entries stay in `module.yaml`, so a setting or `se help` with their number still works.
+**The collector checks a report once:** `Reporter.File` checks, and the collector says what it found. Before, both checked. The collector no longer answers `notes/list`, for the
+part of Learn that runs answers it (`ListLocal`). When a report is filed and the store fails to delete one note, the others still go and the count is written; before, it stopped at the first.
 
-**The filled report** (`Render`, `Points`): SE only writes the draft. `msg.PointTable`, which only tests use now, moved into the test kit `msg/kit`.
-The private check of a retro goes through `private.Check` as a finding, and no longer through `Scrub`: the same check, and its refusal of a raw note keeps its caller.
+**How it comes back:** revert the commits whose title begins with "learn: the collector".
 
-**A fault of before stays as it was:** a note does not keep the file that it is on (`path` of `notes/add`). See `for-the-owner.md`.
-
-**How it comes back:** revert this commit.
-
-**Tests that went, and where their case is now**
+**Tests that went or changed**
 
 | Test | Now |
 |---|---|
-| `TestOpenNoteCollectedByNextGate`, `TestFailingCollectLeavesEveryNote`, `TestNoOpenNotesNoDraft` | `app/gateprep_test.go`, `TestOpenNotesBlockTheGate` and those beside it, on the way that runs |
-| `TestNoteCollectedByNextRetro`, `TestReportedNotesDeleted`, `TestANoteSavedTwiceCountsOnce` | `learn/notes_test.go`, `TestRetroTakesTheOpenNotes` and `TestOpenNotesComeFromTheStore` |
-| `TestPackageCollectIsFieldReport`, `TestContractCollectWorkerFinishes`, `TestNoReportForEmptySession`, the half of `TestContractCollectAndListRefuseNewer` on `notes/collect` | gone with the part; the half on `notes/list` is `TestContractListRefusesNewer` |
-| `TestPrivateTermNeverLeaves` | gone with the part; the retro has `TestRetroTakesTheOpenNotes`, which holds a token back |
 | `TestStoreBehindOneInterface` | gone: there is one store |
 | `TestOpenSetStartsFromSavedValue` | `TestOpenSetIsTheStores` |
+| `TestANoteSavedTwiceCountsOnce` | sends the same note twice, for no list is handed in any more |
+| The other tests of the collector and its report | the same cases; the store of the test answers its list |

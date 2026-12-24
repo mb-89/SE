@@ -1,6 +1,8 @@
 // Package notes is the Learn element's note capture (LN1.1). It answers notes/add: it keeps the note in the private
 // store on this machine (notes/local), writes notes/open from what the store holds, without a text, and answers
 // "noted" at once. se retro reads the open notes (Read) and closes them (Taken).
+//
+// Not connected, on purpose: the collectors with their reports (Collector, Reporter, LN1.3, LN1.4).
 package notes
 
 import (
@@ -17,6 +19,7 @@ import (
 // The names the note capture answers, calls and writes.
 const (
 	AddName      = "notes/add"
+	CollectName  = "notes/collect"
 	ListName     = "notes/list"
 	DoneName     = "notes/done"
 	LocalName    = "notes/local"

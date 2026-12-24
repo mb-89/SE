@@ -58,6 +58,7 @@ waiting:
       - internal/hub.Claims.Watch
   - {card: "ST1.7 #2500", parts: [internal/settings.Pin]}
   - {card: "LN1.7 #2905", parts: [internal/agent.LogLines, internal/agent.PerStep, internal/agent.Read, internal/learn/retro.MostTime]}
+  - {card: "PS5.3 #2517", parts: [internal/learn/notes.Collector.Serve, internal/learn/notes.NewCollector]}
   - card: "VC3.2, the forge door for pull requests and releases"
     parts:
       - internal/io/forge.Real.Attach

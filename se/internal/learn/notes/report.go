@@ -1,10 +1,12 @@
 package notes
 
-// This file is the report of the notes that the preparation of a gate settles (F54.c, F61.g, DEC-10b). SE drafts one entry for
-// each open note (With); the agent fills it; Check refuses a report that misses a note or has an empty field. What the gate does
-// with a report that passes stands in se/internal/app/gateprep.go.
+// This file is the field report of a done worker (LN1.3, F54.c, DEC-10b). SE drafts one entry per open note of the
+// worker; the worker agent fills each entry; Check refuses a report that misses a note or has an empty field. A
+// report that passes is scrubbed by the private check (PC1), written through items/put, added to the package issue
+// when a forge is there, and its notes are deleted from the note stores and from notes/open.
 
 import (
+	"cmp"
 	"fmt"
 	"maps"
 	"slices"
@@ -13,8 +15,16 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"se/internal/errid"
+	sio "se/internal/io"
 	"se/internal/keep"
 	"se/internal/msg"
+	"se/internal/private"
+)
+
+// The rule of a report finding, and the name the reports call.
+const (
+	RuleIncomplete = string(errid.LearnReportIncomplete)
+	PutName        = "items/put"
 )
 
 // OpenPoint is the disposition of a note that stays open: its entry is an open point in the one shape (msg.OpenPoint).
@@ -59,40 +69,94 @@ func (e Entry) point(id string) msg.OpenPoint {
 		Criticality: f("criticality"), Disposition: f("goes_to")}
 }
 
-// Report is the report of the gate preparation At.
+// Points gives the open points of the report, OP1, OP2 and so on in the order of its entries.
+func (r Report) Points() []msg.OpenPoint {
+	var out []msg.OpenPoint
+	for _, e := range r.Entries {
+		if e.Disposition == OpenPoint {
+			out = append(out, e.point(fmt.Sprintf("OP%d", len(out)+1)))
+		}
+	}
+	return out
+}
+
+// Report is the report of one package (Package, the field report) or of one gate or retro (At).
 type Report struct {
+	Package string
 	At      string
 	Entries []Entry
 }
 
-// Check says what is missing, each as a sentence that names the note: a note with no entry, an entry for no note or a second one
-// for a note, and an entry whose disposition is not in table (Dispositions) or whose fields do not meet its row.
-func Check(r Report, notes []*msg.Note, table []Disposition) []string {
-	var out []string
-	want, seen := map[string]bool{}, map[string]bool{}
+// Path gives the path of the report: docs/findings/field-report-<package>.md, or .se/retros/notes-<at>.md: what a
+// retro or a gate says of the notes stays out of Git.
+func (r Report) Path() string {
+	if r.Package == "" {
+		return ".se/retros/notes-" + r.At + ".md"
+	}
+	return "docs/findings/field-report-" + r.Package + ".md"
+}
+
+// notes gives the note ids of the entries of r, in their order.
+func (r Report) notes() []string {
+	ids := make([]string, 0, len(r.Entries))
+	for _, e := range r.Entries {
+		ids = append(ids, e.Note)
+	}
+	return ids
+}
+
+// Draft gives the draft of the report of pkg: one empty entry per note, in note order. With no notes there is no
+// report (DEC-10b): ok is false.
+func Draft(pkg string, notes []*msg.Note) (r Report, ok bool) {
+	if len(notes) == 0 {
+		return Report{}, false
+	}
+	r = Report{Package: pkg}
+	for _, n := range notes {
+		r.Entries = append(r.Entries, Entry{Note: n.ID})
+	}
+	return r, true
+}
+
+// Check is CheckWith on the dispositions table.
+func Check(r Report, notes []*msg.Note) []msg.Finding { return CheckWith(r, notes, Dispositions()) }
+
+// CheckWith gives a finding of RuleIncomplete for each note with no entry, each entry for no note or a second entry
+// for a note, and each entry whose disposition is not in table or whose fields do not meet its row. A report that
+// passes gives none.
+func CheckWith(r Report, notes []*msg.Note, table []Disposition) []msg.Finding {
+	var fs []msg.Finding
+	add := func(id, cause, remedy string) {
+		fs = append(fs, msg.Finding{ID: id, Rule: RuleIncomplete, Severity: "error", Path: r.Path(), Cause: cause,
+			Expectation: "every note has one entry with a disposition of the table (" + names(table) +
+				") and the fields it needs",
+			Remedy: remedy})
+	}
+	want := map[string]bool{}
 	for _, n := range notes {
 		want[n.ID] = true
 	}
+	seen := map[string]bool{}
 	for _, e := range r.Entries {
 		switch {
 		case !want[e.Note]:
-			out = append(out, "the entry "+e.Note+" is for no open note")
+			add(e.Note, "the entry "+e.Note+" is for no open note", "remove the entry "+e.Note)
 			continue
 		case seen[e.Note]:
-			out = append(out, "the note "+e.Note+" has two entries")
+			add(e.Note, "the note "+e.Note+" has two entries", "keep one entry for "+e.Note)
 			continue
 		}
 		seen[e.Note] = true
 		for _, p := range e.problems(table) {
-			out = append(out, "the entry "+e.Note+" "+p)
+			add(e.Note, "the entry "+e.Note+" "+p, "fill the entry "+e.Note+" in "+r.Path())
 		}
 	}
 	for _, n := range notes {
 		if !seen[n.ID] {
-			out = append(out, "the note "+n.ID+" has no entry")
+			add(n.ID, "the note "+n.ID+" has no entry", "add an entry for "+n.ID+" to "+r.Path())
 		}
 	}
-	return out
+	return fs
 }
 
 // names gives the names of table, joined.
@@ -136,37 +200,53 @@ func (e Entry) problems(table []Disposition) []string {
 
 // front is the front matter of the report file.
 type front struct {
-	At    string   `yaml:"at,omitempty"`
-	Notes []string `yaml:"notes"`
+	Package string   `yaml:"package,omitempty"`
+	At      string   `yaml:"at,omitempty"`
+	Notes   []string `yaml:"notes"`
 }
 
-// draft gives the file of a report at the gate preparation at, with an empty entry for each note: front matter {at, notes}, a line
-// per disposition of the table, then one section per note, headed by its id, with the line "disposition:" for the agent to fill and
-// room for one "key: value" line per field. The file never holds the text of a note.
-func draft(at string, ids []string) []byte {
-	fm, _ := yaml.Marshal(front{At: at, Notes: ids})
-	b := fmt.Appendf(nil, "---\n%s---\n\n# Notes report of %s\n\nGive each note one disposition and the fields it needs:\n\n", fm, at)
+// Render gives the file of r: front matter {package or at, notes}, a line per disposition of the table, then one
+// section per entry, headed by the note id, with the line "disposition:" and one "key: value" line per field. The
+// agent fills the empty values of a draft. The open points stand at the end once more, as the table of the issues. The file never holds the text of a note.
+func (r Report) Render() string {
+	fm, _ := yaml.Marshal(front{Package: r.Package, At: r.At, Notes: r.notes()})
+	var b strings.Builder
+	b.WriteString("---\n" + string(fm) + "---\n\n# Notes report of " + cmp.Or(r.Package, r.At) + "\n\n")
+	b.WriteString("Give each note one disposition and the fields it needs:\n\n")
 	for _, d := range Dispositions() {
-		b = fmt.Appendf(b, "- %s (%s): %s", d.Name, d.Says, strings.Join(d.Needs, ", "))
+		b.WriteString("- " + d.Name + " (" + d.Says + "): " + strings.Join(d.Needs, ", "))
 		if len(d.Optional) > 0 {
-			b = append(b, "; it may have "+strings.Join(d.Optional, ", ")...)
+			b.WriteString("; it may have " + strings.Join(d.Optional, ", "))
 		}
 		if len(d.States) > 0 {
-			b = append(b, "; state "+strings.Join(d.States, " or ")...)
+			b.WriteString("; state " + strings.Join(d.States, " or "))
 		}
-		b = append(b, '\n')
+		b.WriteString("\n")
 	}
-	for _, id := range ids {
-		b = append(b, "\n## "+id+"\n\ndisposition:\n"...)
+	for _, e := range r.Entries {
+		b.WriteString("\n## " + e.Note + "\n\ndisposition:")
+		if e.Disposition != "" {
+			b.WriteString(" " + e.Disposition)
+		}
+		b.WriteString("\n")
+		for _, k := range fieldOrder(e) {
+			b.WriteString(k + ": " + strings.TrimSpace(e.Fields[k]) + "\n")
+		}
 	}
-	return b
+	if ps := r.Points(); len(ps) > 0 {
+		b.WriteString("\n## " + msg.PointsHeading + "\n\n" + msg.PointTable(ps))
+	}
+	return b.String()
 }
 
 // With gives the file of a report with an empty entry for each of the notes ids, before the table of the open points. All that
 // stands in the file stays byte for byte; an empty file is the draft of r.
 func (r Report) With(file []byte, ids []string) ([]byte, error) {
 	if len(file) == 0 {
-		return draft(r.At, ids), nil
+		for _, id := range ids {
+			r.Entries = append(r.Entries, Entry{Note: id})
+		}
+		return []byte(r.Render()), nil
 	}
 	f, _ := keep.Cut(file)
 	var head yaml.Node
@@ -208,7 +288,27 @@ func (r Report) With(file []byte, ids []string) ([]byte, error) {
 	return f.Bytes(), nil
 }
 
-// Parse reads a report file that SE drafted and the agent filled. A line under a note that is not "key: value"
+// fieldOrder gives the fields of e: those its disposition needs, in the table's order, then the others, sorted.
+func fieldOrder(e Entry) []string {
+	var out []string
+	for _, d := range Dispositions() {
+		if d.Name == e.Disposition {
+			for _, k := range slices.Concat(d.Needs, d.Optional) {
+				if _, ok := e.Fields[k]; ok {
+					out = append(out, k)
+				}
+			}
+		}
+	}
+	for _, k := range slices.Sorted(maps.Keys(e.Fields)) {
+		if !slices.Contains(out, k) {
+			out = append(out, k)
+		}
+	}
+	return out
+}
+
+// Parse reads a report file that Render wrote and the agent filled. A line under a note that is not "key: value"
 // is refused.
 func Parse(text string) (Report, error) {
 	c, ok := keep.Cut([]byte(text))
@@ -219,7 +319,7 @@ func Parse(text string) (Report, error) {
 	if err := yaml.Unmarshal([]byte(c.Head), &f); err != nil {
 		return Report{}, parseRefusal(0, "has a front matter that is not YAML")
 	}
-	r := Report{At: f.At}
+	r := Report{Package: f.Package, At: f.At}
 	var cur *Entry
 	for i, line := range strings.Split(keep.LF(c.Body), "\n") {
 		if strings.TrimSpace(line) == "## "+msg.PointsHeading { // SE makes this part from the entries
@@ -255,4 +355,50 @@ func parseRefusal(line int, what string) error {
 	}
 	return msg.Refuse(errid.NotesReportForm, where+" "+what, "the file as SE drafted it, with the values filled",
 		"keep the headings of the draft; write one \"key: value\" line per field")
+}
+
+// Reporter files field reports on port. List is the private check (PC1).
+type Reporter struct {
+	Port sio.HubPort
+	List *private.List
+}
+
+// File checks r against the worker's notes. A report with findings is not written: File gives the findings. A
+// report that passes is scrubbed and written through items/put, and every note is deleted. A session with no notes and no entries does nothing (DEC-10b).
+func (rp Reporter) File(r Report, notes []*msg.Note) ([]msg.Finding, error) {
+	if len(notes) == 0 && len(r.Entries) == 0 {
+		return nil, nil
+	}
+	if fs := Check(r, notes); len(fs) > 0 {
+		return fs, nil
+	}
+	if err := rp.put(r); err != nil {
+		return nil, err
+	}
+	session := map[string]string{}
+	for _, n := range notes {
+		session[n.ID] = n.Session
+	}
+	var done []Open
+	for _, e := range r.Entries {
+		done = append(done, Open{ID: e.Note, Session: session[e.Note]})
+	}
+	return nil, Taken(rp.Port, done) // no note is left (LN1.4)
+}
+
+// put scrubs the file of r with the private check (PC1) and writes it through items/put.
+func (rp Reporter) put(r Report) error {
+	body, _, err := rp.List.Check(private.KindFieldReport, r.Render())
+	if err != nil {
+		return err
+	}
+	fields := map[string]any{"notes": r.notes()}
+	if r.Package != "" {
+		fields["package"] = r.Package
+	} else {
+		fields["at"] = r.At
+	}
+	_, err = rp.Port.Call(PutName, &msg.Request{Kind: PutName, Actor: "worker", Args: map[string]any{
+		"path": r.Path(), "template": "finding", "fields": fields, "body": body}})
+	return err
 }

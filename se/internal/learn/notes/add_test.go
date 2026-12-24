@@ -47,7 +47,12 @@ func TestKeptLocallyOnly(t *testing.T) {
 
 // A-3: a refusal of the local store reaches the caller with Q5; notes/open is unchanged.
 func TestLocalStoreRefuses(t *testing.T) {
+	saved := &msg.Note{ID: "n-000000000001", Session: "s-40"}
 	h := learnOn(t)
+	h.Script(holds(2, saved)...)
+	if err := Taken(h.Port(), nil); err != nil {
+		t.Fatal(err)
+	}
 	ask := askOf(t, climateAsk)
 	c := keepCalls("s-41", textOf(ask))[0]
 	c.Reply, _ = json.Marshal(map[string]any{"refused": map[string]any{"cause": "the disk is full",
@@ -57,8 +62,8 @@ func TestLocalStoreRefuses(t *testing.T) {
 	if r := kit.Refused(t, err); r != nil && !strings.Contains(r.Cause, "the disk is full") {
 		t.Errorf("the cause %q; want the store's cause", r.Cause)
 	}
-	if v := h.Read(OpenName); v.Provided {
-		t.Errorf("notes/open: %+v; want no write", v)
+	if o := open(t, h); len(o) != 1 || o[saved.ID] == nil {
+		t.Errorf("notes/open: %+v; want only the saved note", o)
 	}
 	h.Done()
 }

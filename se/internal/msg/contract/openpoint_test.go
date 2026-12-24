@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"se/internal/msg"
-	"se/internal/msg/kit"
 )
 
 // The open points (PS2.12): the shape, its table, and what the contract and Faults say of the same point.
@@ -84,19 +83,19 @@ func TestThePointTableReadsBack(t *testing.T) {
 	a, b := good(), good()
 	b.ID, b.Point, b.Criticality, b.Disposition = "OP2", `a | b \ c`, "low", "chapter 7"
 	want := []msg.OpenPoint{a, b}
-	got, faults := msg.Points("Text before.\n\n" + kit.PointTable(want) + "\nText after.\n")
+	got, faults := msg.Points("Text before.\n\n" + msg.PointTable(want) + "\nText after.\n")
 	if len(faults) > 0 || !reflect.DeepEqual(got, want) {
 		t.Errorf("%+v %q; want %+v", got, faults, want)
 	}
 	a.Problem = "No budget\nnames it."
-	if got, _ := msg.Points(kit.PointTable([]msg.OpenPoint{a})); len(got) != 1 || got[0].Problem != "No budget names it." {
+	if got, _ := msg.Points(msg.PointTable([]msg.OpenPoint{a})); len(got) != 1 || got[0].Problem != "No budget names it." {
 		t.Errorf("a text over two lines: %+v", got)
 	}
 	for text, says := range map[string]string{
-		kit.PointTable(nil): "", "**None.**": "", "": "does not say none", "All is well.": "does not say none",
+		msg.PointTable(nil): "", "**None.**": "", "": "does not say none", "All is well.": "does not say none",
 		"| ID | Point |\n|---|---|\n| OP1 | x |":                                   "another header",
-		kit.PointTable(want) + "| OP3 | x |\n":                                     "row of OP3",
-		kit.PointTable(want) + strings.Split(kit.PointTable(want), "\n")[2] + "\n": "two rows OP1",
+		msg.PointTable(want) + "| OP3 | x |\n":                                     "row of OP3",
+		msg.PointTable(want) + strings.Split(msg.PointTable(want), "\n")[2] + "\n": "two rows OP1",
 	} {
 		if _, faults := msg.Points(text); says == "" && len(faults) > 0 || !strings.Contains(strings.Join(faults, "; "), says) {
 			t.Errorf("%q: %q; want %q", text, faults, says)
@@ -110,7 +109,7 @@ func TestThePointTableIsTheOneOfTheIssues(t *testing.T) {
 	if err != nil {
 		t.Skip("this copy has no flow tool")
 	}
-	head, _, _ := strings.Cut(kit.PointTable([]msg.OpenPoint{good()}), "\n")
+	head, _, _ := strings.Cut(msg.PointTable([]msg.OpenPoint{good()}), "\n")
 	if !strings.Contains(string(b), head) {
 		t.Errorf("the flow tool has no table with the header %s", head)
 	}
