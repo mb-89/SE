@@ -1,5 +1,7 @@
 Note: a text export of a board. Each output card sits beside its step and is joined to it by a dotted line on the board; the export loses those lines.
 
+Not in this export: chapter 8, Verification and validation. SE has 8 chapters. The steps 8.1 to 8.5 are a proposal on another canvas, "System architecting method (SyA)", with one line each and no step models yet (PS1.4, OP7).
+
 # Chapter 4 · Candidates: the steps to the fourth gate
 
 Steps after quack v3's gate M4 "candidates" (`rigor_matrix/rows/M4_*`), with merges.
