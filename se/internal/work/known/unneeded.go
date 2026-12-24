@@ -1,4 +1,4 @@
-package work
+package known
 
 import (
 	"errors"
@@ -18,10 +18,11 @@ func Unneeded(h sio.Hub) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	return unneeded(p)
+	return UnneededOn(p)
 }
 
-func unneeded(p sio.HubPort) ([]string, error) {
+// UnneededOn is Unneeded on the port of the module.
+func UnneededOn(p sio.HubPort) ([]string, error) {
 	v, err := p.Read("trace/current")
 	if err != nil {
 		return nil, err
