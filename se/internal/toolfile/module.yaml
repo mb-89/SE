@@ -21,7 +21,7 @@ errors:
   - id: tlf-003
     name: toolfile.rule
     description: A file that se.yaml names as a tool file breaks a rule of tool files.
-    remedy: take the file of a release of the tool, or tell its author
+    remedy: take the file of a release of the tool; when you are its author, se help tool file has a whole example
     level: error
     fixed: SE cannot read what it needs
   - id: tlf-004
@@ -95,7 +95,35 @@ help:
     kind: topic
     text: |-
       A tool file is a whole tool in one HTML file. A browser opens it as a page, and Node runs it as a program. A project takes one with an entry in se.yaml, under components - its name, and with it source (a path in the project), version and sha256 (the hash of the file). Then se tool <name> runs it in the shell, /se:<name> in a session, and the agent has a tool for each command that is not only yours.
-      SE takes a file that keeps these rules. It starts as a page and a script at once - <!--, /*-->, <!doctype html>. Its page holds no */ and ends with <!--*/. Its script holds no --!>, and no --> but in its last line, //-->. Its page holds one manifest, <script type="application/json" id="flow-manifest">, which is JSON with loader 1, the version, and for each command its name, its usage, who runs it and what it does. node <file> serve takes one JSON request on each line and gives one JSON answer on each line.
+      SE takes a file that keeps these rules. It starts as a page and a script at once - <!--, /*-->, <!doctype html>. Its page holds no */ and ends with <!--*/. Its script holds no --!>, and no --> but in its last line, //-->. Its page holds one manifest, <script type="application/json" id="flow-manifest">, which is JSON. node <file> serve takes one JSON request on each line and gives one JSON answer on each line.
+      This is a whole one:
+
+          <!--
+          /*-->
+          <!doctype html>
+          <title>greet</title>
+          <script type="application/json" id="flow-manifest">
+          {"version": "1.0.0", "loader": 1, "commands": [
+            {"name": "hello", "usage": "hello <name>", "who": "everyone", "says": "Greets the name."}]}
+          </script>
+          <p>A page that greets.</p>
+          <!--*/
+          const run = (cmd, args) => cmd === 'hello' ? { ok: true, text: 'hello ' + args[0] } : { ok: false, error: 'no command ' + cmd };
+          if (typeof require === 'function') {
+            const [cmd, ...args] = process.argv.slice(2);
+            if (cmd === 'serve') require('readline').createInterface({ input: process.stdin }).on('line', (l) => {
+              const r = JSON.parse(l);
+              console.log(JSON.stringify({ id: r.id, ...run(r.cmd, r.args) }));
+            });
+            else { const r = run(cmd, args); console.log(r.text || r.error); process.exitCode = r.ok ? 0 : 1; }
+          }
+          //-->
+
+      who is everyone, person, agent or tool. This is its entry in se.yaml, with the hash that sha256sum gives:
+
+          components:
+            greet: {source: tools/greet.html, version: 1.0.0, sha256: <the hash>}
+
       The contract and a builder are in https://github.com/mb-89/se-flow (contract/flow.cue, build.js).
 
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml

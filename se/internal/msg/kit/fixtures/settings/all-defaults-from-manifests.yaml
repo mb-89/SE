@@ -13,12 +13,6 @@
   v: 1
   value: ""
 - by: se
-  key: component.release-notes
-  source: default
-  type: settings
-  v: 1
-  value: "on"
-- by: se
   key: guard.acts.flow
   source: default
   type: settings

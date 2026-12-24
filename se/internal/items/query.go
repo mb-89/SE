@@ -16,6 +16,7 @@ import (
 	"se/internal/errid"
 	"se/internal/items/filter"
 	"se/internal/msg"
+	"se/internal/sedoc"
 )
 
 // QueryName is the request that answers the items a filter matches.
@@ -58,9 +59,14 @@ func Query(x *Index, template, text string) ([]Entry, error) {
 	return out, nil
 }
 
-// ofTemplate tells whether template t is want or a version of want (IT3.2 Q7).
+// ofTemplate tells whether template t is want or a version of want (IT3.2 Q7), also by its full name, as se doc create writes it:
+// se-std/item/requirement@1.0.0 is a requirement.
 func ofTemplate(t, want string) bool {
-	return want == "" || t == want || strings.HasPrefix(t, want+"/")
+	if want == "" || t == want || strings.HasPrefix(t, want+"/") {
+		return true
+	}
+	name, ok := sedoc.ItemName(t)
+	return ok && name == want
 }
 
 // entryRecord is an entry as a record of the filter. Its reads run under the index's read lock.

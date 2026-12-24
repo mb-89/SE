@@ -227,11 +227,12 @@ func (l *Learn) Add(ask msg.Message) ([]msg.Message, error) {
 		return nil, msg.Refuse(errid.NotesNoSession, "the note comes from no session", "a note with its session",
 			"send the note from a session: /se:note in the agent, or se note in a session's shell")
 	}
-	note := &msg.Note{ID: ID(session, text), Session: session}
+	on, _ := r.Args["path"].(string)
+	note := &msg.Note{ID: ID(session, text), Session: session, Path: on}
 
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	k, err := l.store.Keep(&msg.Note{ID: note.ID, Session: note.Session, Text: text})
+	k, err := l.store.Keep(&msg.Note{ID: note.ID, Session: note.Session, Path: on, Text: text})
 	if err != nil {
 		return nil, err
 	}

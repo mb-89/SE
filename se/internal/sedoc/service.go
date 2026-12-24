@@ -61,6 +61,8 @@ type Service struct {
 	Fetch Fetcher // fetches a module of se.yaml's components; GitFetch when nil (SET1.3)
 	// Changed gives the files that differ from the last commit, new ones too, as Git sees them; nil: there is no Git.
 	Changed func() ([]string, error)
+	// Permit asks the sentinel for an action, and gives its refusal; nil: nobody asks here.
+	Permit func(a *msg.Action) error
 
 	mu        sync.Mutex
 	templates map[string]*Template
@@ -314,6 +316,9 @@ func (s *Service) Create(r *msg.Request) (*msg.Answer, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := s.backlog(r, p, nil, inst); err != nil {
+		return nil, err
+	}
 	h, err := s.write(t, p, nil, b, &d, "", r.Actor, "create")
 	if err != nil {
 		return nil, err
@@ -401,6 +406,9 @@ func (s *Service) Patch(r *msg.Request) (*msg.Answer, error) {
 			"change these lines in "+p+" by hand, or patch another field; doc/get then reads the document")
 	}
 	if err != nil {
+		return nil, err
+	}
+	if err := s.backlog(r, p, was.Instance, d.Instance); err != nil {
 		return nil, err
 	}
 	h, err := s.write(t, p, old, b, &d, base, r.Actor, "patch")
@@ -590,6 +598,28 @@ func (s *Service) write(t *Template, p string, was, b []byte, d *Doc, parent, ac
 	}
 	h := Hash(d.Instance)
 	return h, s.snapshot(p, *d, h, parent, actor, cause)
+}
+
+// moveMark is the reserved act of putting an item into the backlog or taking it out (F53.a). The sentinel has it as guard.MoveMark.
+const moveMark = "item/backlog"
+
+// backlog asks the sentinel before a write moves the mark of the backlog: no hook sees the fields that a request writes.
+func (s *Service) backlog(r *msg.Request, p string, was, now any) error {
+	parked := func(instance any) (bool, any) {
+		m, _ := instance.(map[string]any)
+		in := m["state"] == "backlogged"
+		if !in {
+			return false, nil
+		}
+		return true, m["reason"]
+	}
+	in, why := parked(was)
+	is, said := parked(now)
+	if s.Permit == nil || r.Actor == "person" || in == is && fmt.Sprint(why) == fmt.Sprint(said) {
+		return nil
+	}
+	return s.Permit(&msg.Action{Type: "action", V: msg.Version("action"), Actor: r.Actor, Via: "shell", Tool: "se " + strings.ReplaceAll(r.Kind, "/", " "),
+		Args: []string{}, Paths: []string{p}, Act: moveMark, Session: r.Session})
 }
 
 // snapshot appends one line to the history of the home at p.
