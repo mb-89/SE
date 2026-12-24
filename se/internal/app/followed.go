@@ -57,13 +57,13 @@ func followed(x sio.IO, s, g place.Step, model []place.Step, text string) (unsee
 }
 
 // unneeded gives what no requirement needs any more, each with its file. The names come from the one trace of the project.
-func unneeded(x sio.IO) ([]place.Item, error) {
+func unneeded(x sio.IO) ([]checks.Item, error) {
 	ids, err := work.Unneeded(x.Hub)
 	if err != nil || len(ids) == 0 {
 		return nil, err
 	}
 	all, err := checks.Items(x)
-	return slices.DeleteFunc(all, func(it place.Item) bool { return !slices.Contains(ids, it.ID) }), err
+	return slices.DeleteFunc(all, func(it checks.Item) bool { return !slices.Contains(ids, it.ID) }), err
 }
 
 // lacks says why the step is not done.

@@ -27,7 +27,7 @@ import (
 // (F34). Else running the step lets the integrator do it (C2): the answer names its inputs, its outputs, and the
 // same target to run once they are written. A step never pushes (DEC-U82).
 func target(x sio.IO, s place.Step, model []place.Step, args []string, t cli.Term) cli.Answer {
-	said, ok := state.Said(args)
+	end, ok := state.Said(args)
 	if !ok {
 		if s.End == process.EndYes {
 			return cli.Refuse(errid.CliUsage, "se "+s.ID+" takes only the yes of the person", state.YesForm(s))
@@ -57,7 +57,8 @@ func target(x sio.IO, s place.Step, model []place.Step, args []string, t cli.Ter
 		if err != nil {
 			return cli.Fail(errid.StateRead, "cannot read the code of the project ("+err.Error()+")", "se "+s.ID+" again")
 		}
-		a := done(checked(x, passed(x, s, code, state.CommitStep(x, s.ID, state.Ending{Said: said, Own: ownTerminal(x, t)}))))
+		end.Own = ownTerminal(x, t)
+		a := done(checked(x, passed(x, s, code, state.CommitStep(x, s.ID, end))))
 		if st, err := state.ReadStatus(x); a.Kind == cli.Done && err == nil && slices.Contains(st.HandIn, s.ID) {
 			v := handIn(x, s, st.Flow, t)
 			v.Warnings = append(a.Warnings, v.Warnings...)
@@ -105,15 +106,18 @@ func target(x sio.IO, s place.Step, model []place.Step, args []string, t cli.Ter
 	}
 	a := cli.Result(s.Label() + ": run (" + from + "): " + first + "write " + state.Places(s) +
 		", then se " + s.ID + state.WithYou(s) + done + holdText(s) + reviewer)
-	if first != "" || len(waiting) > 0 || !state.ToForm(x.Files, s) {
+	if first != "" || len(waiting) > 0 {
 		return a
 	}
 	file, asks, err := state.MakeForm(x, s)
 	if err != nil { // the step takes a file of any form
 		return a.Warn("cannot make the file of the step from the form "+s.Form+" ("+err.Error()+")", "write the file by hand, or run se "+s.ID+" again")
 	}
+	if file == "" {
+		return a
+	}
 	return cli.Result(s.Label() + ": run (" + from + "): made " + file + " from the form " + s.Form + "; answer its questions, then se " + s.ID +
-		state.WithYou(s) + done + "\n" + strings.Join(append(asks, state.Traces(s)...), "\n"))
+		state.WithYou(s) + done + "\n" + strings.Join(asks, "\n"))
 }
 
 // brief gives what the fresh reviewer of the gate s gets (F61.b), for the agent to pass on; "" for a step that is no gate

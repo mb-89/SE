@@ -6,21 +6,28 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/items"
-	"se/internal/state/place"
 	wstate "se/internal/work/state"
 )
 
+// Item is one node of the trace (C30): its id, kind, gate (a decision only), file and the ids it rests on, a part of an item
+// as it names it (F1.a). A code file and a test are items too. One in the backlog has its title and its reason.
+type Item struct {
+	ID, Kind, Gate, Path string
+	Title, Reason        string
+	Traces               []string
+}
+
 // Items gives the nodes of the trace, each with what it rests on (C30). A decision
 // has the gate that its front matter names.
-func Items(x sio.IO) ([]place.Item, error) {
+func Items(x sio.IO) ([]Item, error) {
 	t := newRun(x)
 	g := t.graph()
 	if t.broken != nil {
 		return nil, t.broken
 	}
-	var out []place.Item
+	var out []Item
 	for i, n := range g.nodes {
-		it := place.Item{ID: n.ID, Kind: n.Kind, Path: n.Path}
+		it := Item{ID: n.ID, Kind: n.Kind, Path: n.Path}
 		for _, e := range g.above[i] {
 			if e.part == "" {
 				it.Traces = append(it.Traces, g.nodes[e.to].ID)
@@ -58,8 +65,8 @@ func Clipped(x sio.IO) (ids []string, cut func(p string, b []byte) (out []byte, 
 
 // Backlog gives the items in the backlog that the Markdown files below the folders dirs hold: the front matter of each names
 // its id, its title and the reason. A missing folder holds none.
-func Backlog(f sio.Files, dirs []string) ([]place.Item, error) {
-	var out []place.Item
+func Backlog(f sio.Files, dirs []string) ([]Item, error) {
+	var out []Item
 	for _, d := range dirs {
 		got, err := backlogIn(f, strings.TrimSuffix(d, "/"))
 		if err != nil {
@@ -70,13 +77,13 @@ func Backlog(f sio.Files, dirs []string) ([]place.Item, error) {
 	return out, nil
 }
 
-func backlogIn(f sio.Files, p string) ([]place.Item, error) {
+func backlogIn(f sio.Files, p string) ([]Item, error) {
 	if b, err := f.Read(p); err == nil {
 		keys, _ := wstate.FrontMatter(b)
 		if !strings.HasSuffix(p, ".md") || keys["id"] == "" || keys["state"] != "backlogged" {
 			return nil, nil
 		}
-		return []place.Item{{ID: keys["id"], Path: p, Title: keys["title"], Reason: keys["reason"]}}, nil
+		return []Item{{ID: keys["id"], Path: p, Title: keys["title"], Reason: keys["reason"]}}, nil
 	}
 	names, err := f.List(p)
 	if errors.Is(err, sio.ErrNotFound) {

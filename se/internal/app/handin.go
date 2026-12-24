@@ -184,7 +184,7 @@ func decidedIn(x sio.IO, g place.Step) ([]decision, error) {
 const smallFix = `A small fix can wait: bless with the line "forward to #12: the fix", and it becomes an open point of issue 12.`
 
 // backlogged gives the items of the project that are in the backlog.
-func backlogged(x sio.IO) ([]place.Item, error) {
+func backlogged(x sio.IO) ([]checks.Item, error) {
 	model, err := place.Model(x.Files, x.VCS)
 	if err != nil {
 		return nil, err
@@ -195,7 +195,7 @@ func backlogged(x sio.IO) ([]place.Item, error) {
 	}
 	all, err := checks.Backlog(wstate.InGit(x.VCS, x.Files), dirs)
 	seen := map[string]bool{}
-	return slices.DeleteFunc(all, func(it place.Item) bool {
+	return slices.DeleteFunc(all, func(it checks.Item) bool {
 		if seen[it.Path] {
 			return true
 		}

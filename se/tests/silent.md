@@ -139,7 +139,7 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `state/config.go osSuite: api.Call` | the suites ran on this system | Nothing is kept, so the next start runs them again. A session never waits for them. |
 | `state/config.go osSuite: x.OS.Name` | the suites ran on this system | Nothing is kept, so the next start runs them again. A session never waits for them. |
 | `state/config.go osSuiteKept: api.Call` | the suites ran on this system | Nothing is kept, so the next start runs them again. A session never waits for them. |
-| `state/form.go ToForm: wstate.Documents` | the step has a document | Only a hint rests on it. |
+| `state/form.go toForm: wstate.Documents` | the step has a document | Only a hint rests on it. |
 | `state/hooks/githooks.go adopt: x.Files.List` | the folder is the person's | It stays as it is then, and SetHooks says that no hook of SE stands. |
 | `state/hooks/githooks.go adopt: x.Files.Read` | the folder is the person's | It stays as it is then, and SetHooks says that no hook of SE stands. |
 | `state/hooks/githooks.go adopt: x.VCS.SetConfig, 2 times` | nothing is to move | The folder stays the one that Git asks, and SetHooks says that no hook of SE stands. |
