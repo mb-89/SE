@@ -1,5 +1,5 @@
-// Package joins finds what a join of branches lost.
-package joins
+// Package joinlost finds what a join of branches lost.
+package joinlost
 
 import (
 	"cmp"

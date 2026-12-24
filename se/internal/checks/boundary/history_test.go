@@ -22,7 +22,7 @@ func readers() map[string]string {
 		search = "Git searches a line and gives only what it finds"
 	)
 	return map[string]string{
-		"internal/checks/joins/joins.go LostInJoins Joins": push, "internal/checks/joins/joins.go LostInJoins Log": push + ", and only after a join that lost something",
+		"internal/checks/joinlost/joinlost.go LostInJoins Joins": push, "internal/checks/joins/joins.go LostInJoins Log": push + ", and only after a join that lost something",
 		"internal/checks/intogit/handover.go PushTakes Carries": push + ", at each way to push, and their newest 1,000",
 		"internal/checks/check.go sinceCheckpoint WithTrailer":  "se check with no path; " + search,
 		"internal/checks/ripple.go lastPush Meet":               "by itself: " + meet,
