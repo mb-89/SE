@@ -20,10 +20,8 @@ func connectAt(text string, at position) (key string, from, to int, ok bool) {
 	if !ok || !slices.Equal(path[:len(path)-1], []string{"components", resolve.Self, "connect"}) {
 		return "", 0, 0, false
 	}
-	if from, to, ok = within(lines[at.Line], value, start, at.Character); !ok {
-		return "", 0, 0, false
-	}
-	return path[len(path)-1], from, to, true
+	from, to, ok = within(lines[at.Line], value, start, at.Character)
+	return path[len(path)-1], from, to, ok
 }
 
 func linesOf(text string) []string {

@@ -46,16 +46,13 @@ func completeField(text string, at position, ask choices) []item {
 		if !strings.HasPrefix(strings.ToLower(s), strings.ToLower(v.Prefix)) || slices.Contains(v.Others, s) {
 			continue
 		}
-		it := item{Label: s, Kind: kindEnumMember, Detail: v.Path[len(v.Path)-1], Doc: c.Doc, Sort: fmt.Sprintf("%04d", i)}
+		written, kind := scalar(s, v.Quote), kindEnumMember
 		if c.Bool {
-			it.Kind = kindValue
+			written, kind = s, kindValue
 		}
+		it := item{Label: s, Kind: kind, Detail: v.Path[len(v.Path)-1], Doc: c.Doc, Sort: fmt.Sprintf("%04d", i)}
 		if v.Quote != "" { // the editor compares what stands there, the quote included
 			it.Filter = v.Quote + s
-		}
-		written := s
-		if !c.Bool {
-			written = scalar(s, v.Quote)
 		}
 		if c.List && !v.Element { // the first element of a list that nobody began
 			written = "[" + written + "]"
