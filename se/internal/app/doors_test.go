@@ -322,9 +322,9 @@ func TestFlowDoorsAreAll(t *testing.T) {
 	want := []string{
 		"gate/doors.go", // the door itself, for the modules that name it
 		"land/dev.go", "land/release.go", "land/tree.go", "land/work.go",
-		"release/place.go", // a branch for the files of a release alone: land/publish.go refuses the ones with work
-		"vc/gatepush.go",   // no program calls it (cmd/se/testdata/unreached.yaml)
-		"vc/serve.go",      // vc/write: no program answers it (the same file)
+		"release/place.go",     // a branch for the files of a release alone: land/publish.go refuses the ones with work
+		"vc/serve/gatepush.go", // no program calls it (cmd/se/testdata/unreached.yaml)
+		"vc/serve/serve.go",    // vc/write: no program answers it (the same file)
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("the files that push or move a branch: %q, want %q", got, want)

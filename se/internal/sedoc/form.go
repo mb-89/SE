@@ -14,7 +14,7 @@ import (
 
 	"cuelang.org/go/cue"
 
-	"se/internal/work/state"
+	"se/internal/work/state/kept"
 )
 
 // drawForm draws each field of the instance but the title, which the layout has.
@@ -34,10 +34,10 @@ func (t *Template) formFields(b *bytes.Buffer, inst any, done ...string) {
 			list = !list
 		}
 		if !table {
-			fmt.Fprintf(b, "<dt>%s</dt><dd>%s</dd>\n", html.EscapeString(state.FieldName(k)), valueHTML(root[k]))
+			fmt.Fprintf(b, "<dt>%s</dt><dd>%s</dd>\n", html.EscapeString(kept.FieldName(k)), valueHTML(root[k]))
 			continue
 		}
-		fmt.Fprintf(b, "<h2>%s</h2>\n", html.EscapeString(state.FieldName(k)))
+		fmt.Fprintf(b, "<h2>%s</h2>\n", html.EscapeString(kept.FieldName(k)))
 		has := map[string]any{}
 		for _, r := range rows {
 			maps.Copy(has, r)
@@ -68,14 +68,14 @@ func objects(v any) ([]map[string]any, bool) {
 func formTable(b *bytes.Buffer, cols []string, rows []map[string]any) {
 	b.WriteString("<table class=\"se-form\">\n<thead><tr>")
 	for _, c := range cols {
-		fmt.Fprintf(b, "<th>%s</th>", html.EscapeString(state.FieldName(c)))
+		fmt.Fprintf(b, "<th>%s</th>", html.EscapeString(kept.FieldName(c)))
 	}
 	b.WriteString("</tr></thead>\n<tbody>\n")
 	for _, r := range rows {
 		b.WriteString("<tr>")
 		for _, c := range cols {
 			if v, ok := r[c]; ok {
-				fmt.Fprintf(b, "<td data-label=\"%s\"><div>%s</div></td>", html.EscapeString(state.FieldName(c)), valueHTML(v))
+				fmt.Fprintf(b, "<td data-label=\"%s\"><div>%s</div></td>", html.EscapeString(kept.FieldName(c)), valueHTML(v))
 			} else {
 				b.WriteString("<td class=\"se-none\"></td>")
 			}
@@ -104,7 +104,7 @@ func valueHTML(v any) string {
 	case map[string]any:
 		var parts []string
 		for _, k := range slices.Sorted(maps.Keys(x)) {
-			parts = append(parts, html.EscapeString(state.FieldName(k))+": "+valueHTML(x[k]))
+			parts = append(parts, html.EscapeString(kept.FieldName(k))+": "+valueHTML(x[k]))
 		}
 		return strings.Join(parts, "<br>")
 	}

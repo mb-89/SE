@@ -1,4 +1,6 @@
-package state
+// Package kept reads a document that SE keeps, a filled form (TPL1), as the text that a hold asks for: a form is an output like any
+// other, so one check judges both. A page shows the names of its fields in the same words.
+package kept
 
 import (
 	"fmt"
@@ -8,41 +10,12 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	sio "se/internal/io"
 	"se/internal/keep"
 )
-
-// This file reads a filled form (TPL1) as the text that a hold asks for: a form is an output like any other, so one
-// check judges both.
 
 // HistorySuffix ends the name of the file beside a document that holds its history. It is no output of a step: it says what
 // the document said before.
 const HistorySuffix = ".history.jsonl"
-
-// Document is a document that SE keeps, in the output of a step.
-type Document struct {
-	Path     string
-	Template string // without its version: se-std/form/modules
-	Draft    bool   // not complete yet
-}
-
-// Documents gives the documents at p, a file or a folder, and says whether a text of any other kind stands there too.
-func Documents(f sio.Files, p string) (docs []Document, other bool, err error) {
-	err = eachText(f, p, func(p, text string) {
-		f, ok := kept(text)
-		if !ok {
-			other = other || strings.TrimSpace(text) != ""
-			return
-		}
-		var head struct {
-			SE struct{ Template, State string }
-		}
-		_ = yaml.Unmarshal([]byte(f.Head), &head) // a broken head names no template
-		name, _, _ := strings.Cut(head.SE.Template, "@")
-		docs = append(docs, Document{Path: p, Template: name, Draft: head.SE.State != "complete"})
-	})
-	return docs, other, err
-}
 
 // FieldName gives the name of a field in words: why_now is "Why now".
 func FieldName(k string) string {
@@ -53,24 +26,24 @@ func FieldName(k string) string {
 	return strings.ToUpper(s[:1]) + s[1:]
 }
 
-// kept cuts the text of a document that SE keeps at its front matter; ok is false for any other text.
-func kept(text string) (f keep.Front, ok bool) {
+// Front cuts the text of a document that SE keeps at its front matter; ok is false for any other text.
+func Front(text string) (f keep.Front, ok bool) {
 	f, ok = keep.Cut([]byte(text))
 	return f, ok && strings.HasPrefix(keep.LF(f.Head), "se:\n")
 }
 
-// fields gives each field of the mapping n with its value.
-func fields(n *yaml.Node) iter.Seq2[string, *yaml.Node] {
+// Fields gives each field of the mapping n with its value.
+func Fields(n *yaml.Node) iter.Seq2[string, *yaml.Node] {
 	return func(yield func(k string, v *yaml.Node) bool) {
 		for i := 0; i+1 < len(n.Content) && yield(n.Content[i].Value, n.Content[i+1]); i += 2 {
 		}
 	}
 }
 
-// formText gives the text of the home of a document that SE keeps: a heading for each field, and a line for each item of a
+// Text gives the text of the home of a document that SE keeps: a heading for each field, and a line for each item of a
 // list. A document with an ID is one item itself. ok is false for any other text.
-func formText(text string) (string, bool) {
-	f, ok := kept(text)
+func Text(text string) (string, bool) {
+	f, ok := Front(text)
 	if !ok {
 		return "", false
 	}
@@ -86,7 +59,7 @@ func formText(text string) (string, bool) {
 	if id := value(root, "id"); id != "" {
 		fmt.Fprintf(&b, "- %s\n", lineOf(root))
 	}
-	for k, v := range fields(root) {
+	for k, v := range Fields(root) {
 		if k == "id" || k == "title" {
 			continue
 		}
@@ -104,7 +77,7 @@ func formText(text string) (string, bool) {
 
 // value gives the plain value of the field k of the mapping n, or "".
 func value(n *yaml.Node, k string) string {
-	for name, v := range fields(n) {
+	for name, v := range Fields(n) {
 		if name == k {
 			return v.Value
 		}
@@ -128,7 +101,7 @@ func lineOf(n *yaml.Node) string {
 				parts = append(parts, v)
 			}
 		}
-		for k, v := range fields(n) {
+		for k, v := range Fields(n) {
 			if !slices.Contains(heads, k) {
 				parts = append(parts, FieldName(k)+": "+lineOf(v))
 			}

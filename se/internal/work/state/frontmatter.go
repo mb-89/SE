@@ -6,6 +6,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"se/internal/keep"
+	"se/internal/work/state/kept"
 )
 
 // FrontMatter gives the keys of the front matter of a Markdown file at its top level, each as a text without quotes and comments: a list of
@@ -19,7 +20,7 @@ func FrontMatter(b []byte) (map[string]string, string) {
 	}
 	var doc yaml.Node
 	if yaml.Unmarshal([]byte(f.Head), &doc) == nil && len(doc.Content) == 1 && doc.Content[0].Kind == yaml.MappingNode {
-		for k, v := range fields(doc.Content[0]) {
+		for k, v := range kept.Fields(doc.Content[0]) {
 			switch v.Kind {
 			case yaml.ScalarNode, yaml.AliasNode:
 				keys[k] = strings.TrimSpace(strings.Join(texts(v), ""))
@@ -48,7 +49,7 @@ func texts(n *yaml.Node) (out []string) {
 		}
 		return out
 	case yaml.MappingNode:
-		for k, v := range fields(n) {
+		for k, v := range kept.Fields(n) {
 			out = append(out, k+": "+strings.Join(texts(v), " "))
 		}
 		return out

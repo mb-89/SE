@@ -10,9 +10,12 @@ import (
 	"strings"
 	"unicode"
 
+	"go.yaml.in/yaml/v3"
+
 	sio "se/internal/io"
 	"se/internal/keep"
 	"se/internal/msg"
+	"se/internal/work/state/kept"
 )
 
 // This file checks what the output of a step says (#Hold, step.cue). SE can check that an output says something, that
@@ -109,6 +112,31 @@ const (
 	FormPrefix = "se-std/form/"
 	matrix     = "se-std/pugh"
 )
+
+// Document is a document that SE keeps, in the output of a step.
+type Document struct {
+	Path     string
+	Template string // without its version: se-std/form/modules
+	Draft    bool   // not complete yet
+}
+
+// Documents gives the documents at p, a file or a folder, and says whether a text of any other kind stands there too.
+func Documents(f sio.Files, p string) (docs []Document, other bool, err error) {
+	err = eachText(f, p, func(p, text string) {
+		f, ok := kept.Front(text)
+		if !ok {
+			other = other || strings.TrimSpace(text) != ""
+			return
+		}
+		var head struct {
+			SE struct{ Template, State string }
+		}
+		_ = yaml.Unmarshal([]byte(f.Head), &head) // a broken head names no template
+		name, _, _ := strings.Cut(head.SE.Template, "@")
+		docs = append(docs, Document{Path: p, Template: name, Draft: head.SE.State != "complete"})
+	})
+	return docs, other, err
+}
 
 // Asks gives what a hold asks for, in words, for the person or the agent who writes the output.
 func Asks(h msg.Hold) string {
@@ -310,7 +338,7 @@ func Junk() []string {
 func Text(f sio.Files, p string) (string, error) {
 	var out []string
 	err := eachText(f, p, func(_, text string) {
-		if form, ok := formText(text); ok {
+		if form, ok := kept.Text(text); ok {
 			text = form
 		}
 		out = append(out, text)
@@ -324,7 +352,7 @@ func eachText(f sio.Files, p string, do func(p, text string)) error {
 		switch {
 		case errors.Is(err, sio.ErrNotFound):
 			return nil
-		case err == nil && !slices.Contains(b, 0) && !strings.HasSuffix(p, HistorySuffix):
+		case err == nil && !slices.Contains(b, 0) && !strings.HasSuffix(p, kept.HistorySuffix):
 			do(p, strings.ReplaceAll(string(b), "\r\n", "\n"))
 		}
 		return err

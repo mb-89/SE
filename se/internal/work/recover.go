@@ -7,6 +7,7 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"sync"
 
 	"se/internal/checks"
 	sio "se/internal/io"
@@ -38,14 +39,11 @@ func Recovery(g History, f sio.Files, st state.States, steps []state.Step, fault
 	if f == nil {
 		return faults
 	}
-	asked, open := false, []string(nil)
-	unmerged := func(p string) bool { // Git is asked once, and only for a file with a marker
-		if !asked {
-			asked = true
-			open, _ = g.Unmerged() // no answer: the text alone decides
-		}
-		return slices.Contains(open, p)
-	}
+	open := sync.OnceValue(func() []string { // Git is asked once, and only for a file with a marker
+		ps, _ := g.Unmerged() // no answer: the text alone decides
+		return ps
+	})
+	unmerged := func(p string) bool { return slices.Contains(open(), p) }
 	for _, s := range steps {
 		faults = append(faults, conflicts(g, f, s, st.Changed[s.ID], unmerged)...)
 	}

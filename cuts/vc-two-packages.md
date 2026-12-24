@@ -14,3 +14,6 @@
 - **The tests:** each went with its code, with no other change than the package names. `TestMarksOfASquash`, `TestItemIDOfAPage` and
   `TestAnItemWithWindowsLineEnds` stay in `vc`.
 - **How it comes back:** move the files of `serve` one folder up.
+- **A list that got longer:** `se/tests/modules/testdata/between.yaml` names the packages of other modules that a module imports, and may only shrink. The modules
+  sentinel and shell imported `internal/vc` for all of it. They have two lines more each now, `internal/vc/serve` and `internal/vc/toperson`, for the same
+  code. In sentinel only the test kit needs `serve`. No module imports a function that it did not import before.

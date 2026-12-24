@@ -85,15 +85,12 @@ func savedQueue(env map[string]string, settings func() string, origin func() (st
 			}
 			name, at = queueFile(repo), now
 		}
-		dir := copyFolder(env, runtime.GOOS)
-		if dir == "" || name == "" {
-			return Waiting{File: name}
+		var w Waiting
+		if dir := copyFolder(env, runtime.GOOS); dir != "" && name != "" {
+			if b, err := (files.Real{Root: dir, Clock: clock.Real{}}).Read(name); err == nil {
+				w = waitingIn(b)
+			}
 		}
-		b, err := files.Real{Root: dir, Clock: clock.Real{}}.Read(name)
-		if err != nil {
-			return Waiting{File: name}
-		}
-		w := waitingIn(b)
 		w.File = name
 		return w
 	}
@@ -110,11 +107,9 @@ func queueFile(repo string) string {
 // copyFolder gives the folder of se-flow's saved copy, as se-flow finds it: FLOW_CACHE, else se-flow in XDG_CACHE_HOME,
 // else in .cache of the home folder. "" when there is none (FLOW_CACHE=off).
 func copyFolder(env map[string]string, goos string) string {
-	switch c := env["FLOW_CACHE"]; c {
-	case "":
-	case "off":
+	if c := env["FLOW_CACHE"]; c == "off" {
 		return ""
-	default:
+	} else if c != "" {
 		return c
 	}
 	home := sio.HomeOn(goos, env)

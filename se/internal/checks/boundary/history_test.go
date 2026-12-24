@@ -59,16 +59,16 @@ func readers() map[string]string {
 		"internal/process/steps.go GoesOn Trailed":             steps,
 		"internal/work/state/state.go Read Trailed":            steps,
 		"internal/work/module.go upTo Trailed":                 steps + "; the hub reads the new commits only",
-		"internal/work/module.go handover Trailed":             "a session start with a handover: the commits since it",
+		"internal/work/module.go followed Trailed":             "a session start with a handover: the commits since it",
 		"internal/work/recover.go lastChange Log":              "a fault of the process: the newest commits, a fixed number",
 		"internal/work/recover.go goodBefore Trailed":          "a fault of the process: the last good checkpoint",
 		"internal/work/recover.go conflicts Trailed":           "a conflict in the output of a step: its last good checkpoint",
-		"internal/vc/gatepush.go GateFinding Unpushed":         "no program starts it",
-		"internal/vc/resume.go Resume WithTrailer":             "no program starts it (#2580)",
-		"internal/vc/resume.go Resume Log":                     "no program starts it (#2580): the commits since the last checkpoint",
-		"internal/vc/resume.go remote WithTrailer":             "no program starts it (#2580)",
-		"internal/vc/serve.go read Log":                        "answers vc/read, which lastChange alone asks for a log",
-		"internal/vc/serve.go read Trailed":                    "answers vc/read, which the work module asks for the steps",
+		"internal/vc/serve/gatepush.go GateFinding Unpushed":   "no program starts it",
+		"internal/vc/serve/resume.go Resume WithTrailer":       "no program starts it (#2580)",
+		"internal/vc/serve/resume.go Resume Log":               "no program starts it (#2580): the commits since the last checkpoint",
+		"internal/vc/serve/resume.go remote WithTrailer":       "no program starts it (#2580)",
+		"internal/vc/serve/serve.go read Log":                  "answers vc/read, which lastChange alone asks for a log",
+		"internal/vc/serve/serve.go read Trailed":              "answers vc/read, which the work module asks for the steps",
 	}
 }
 

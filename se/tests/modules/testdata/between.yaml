@@ -48,7 +48,7 @@ imports:
     - std
   sedoc:
     - internal/settings
-    - internal/work/state
+    - internal/work/state/kept
   sentinel:
     - internal/agent
     - internal/agent/bridgehead
@@ -64,6 +64,8 @@ imports:
     - internal/settings
     - internal/state
     - internal/vc
+    - internal/vc/serve
+    - internal/vc/toperson
     - internal/work
     - internal/work/state
     - std
@@ -105,6 +107,8 @@ imports:
     - internal/testsel/part
     - internal/toolfile
     - internal/vc
+    - internal/vc/serve
+    - internal/vc/toperson
     - internal/work
     - internal/work/state
   work:

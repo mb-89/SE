@@ -14,6 +14,7 @@ import (
 	"se/internal/msg"
 	"se/internal/process"
 	"se/internal/work/state"
+	"se/internal/work/state/kept"
 	processfiles "se/process"
 	"se/std"
 )
@@ -175,7 +176,7 @@ func TestARiskHasTheWordsOfTheRegister(t *testing.T) {
 		t.Fatalf("%d holds, %v", len(holds), err)
 	}
 	for _, l := range holds[0].Items.Labels {
-		if !slices.ContainsFunc(fieldNames(raid.schema), func(n string) bool { return state.FieldName(n) == l.Name }) {
+		if !slices.ContainsFunc(fieldNames(raid.schema), func(n string) bool { return kept.FieldName(n) == l.Name }) {
 			t.Errorf("the register has no field for %q", l.Name)
 		}
 	}
