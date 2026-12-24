@@ -1,6 +1,7 @@
 package checks
 
 import (
+	"bytes"
 	"cmp"
 	"errors"
 	"fmt"
@@ -199,6 +200,7 @@ type part struct {
 	Do     string
 	Serves []string
 	Where  []string
+	Names  []string // the outputs of the contracts that it writes or answers
 }
 
 // at says whether the file stands where the part does.
@@ -209,7 +211,7 @@ func (p part) at(file string) bool {
 // manifest is what a module.yaml says that a deletion can take from somebody.
 type manifest struct {
 	Element, Title string
-	Commands       []struct{ Name, Purpose string }
+	Commands       []struct{ Name, Purpose, Request string }
 	Ports          map[string]struct{ Port, Name string }
 }
 
@@ -416,6 +418,7 @@ func LostByDeletion(x sio.IO, from, to string) ([]Finding, error) {
 	ds := slices.Concat(goneItems(was, now, changed), goneParts(was, now, changed, stays))
 	ds = append(ds, goneCode(was, now, changed, stays, ds)...)
 	ds = slices.Concat(ds, goneCommands(was, now), goneOutputs(was, now), goneTests(was, now, changed, ds))
+	ds = slices.Concat(ds, goneFunctions(was, now, changed, ds), fewer(was, now, changed, ds))
 	if err := cmp.Or(was.t.broken, now.t.broken); err != nil || len(ds) == 0 {
 		return nil, err
 	}
@@ -583,12 +586,18 @@ func goneCode(was, now *side, changed []string, stays func(string) bool, told []
 			d.what += " (\"" + says + "\")"
 		}
 		if d.served = once(d.served); len(d.served) == 0 {
-			d.still = ". The trace does not say what it was for: no part of the plan, no test and no comment of it names a requirement"
+			d.still = noReason + "no part of the plan, no test and no comment of it names a requirement"
+			if asks := was.asking(dir, `\w+`); len(asks) > 0 {
+				d.what += ", which " + few(asks) + " asked for"
+			}
 		}
 		out = append(out, d)
 	}
 	return out
 }
+
+// noReason begins what is told of a thing that had a use, and of which nothing says why it was there.
+const noReason = ". The trace does not say what it was for: "
 
 var (
 	packageAt = regexp.MustCompile(`(?m)^// Package (\w+ (?:.*\n//)*.*)\npackage `)
@@ -656,9 +665,13 @@ func goneCommands(was, now *side) (out []deletion) {
 				continue
 			}
 			asks := now.typed(c.Name)
-			d := deletion{what: "the command se " + c.Name + " is gone: a person used it to " + strings.TrimSuffix(c.Purpose, "."), path: p, names: []string{"se " + c.Name}, served: asks}
+			had := once(append(was.typed(c.Name), asks...))
+			d := deletion{what: "the command se " + c.Name + " is gone: a person used it to " + strings.TrimSuffix(c.Purpose, "."), path: p, names: []string{"se " + c.Name}, served: had}
 			if len(asks) > 0 {
 				d.still = ". The text of " + few(asks) + " still names it"
+			}
+			if len(had) == 0 {
+				d.still = noReason + "no story, use case or requirement names it"
 			}
 			out = append(out, d)
 		}
@@ -680,8 +693,8 @@ func (s *side) typed(name string) (out []string) {
 	return out
 }
 
-// goneOutputs are the outputs that lost their last supplier while a customer still waits, or their last customer while a supplier
-// still makes them.
+// goneOutputs are the outputs that lost their last supplier or their last customer. The parts of the plan that name an output say what it was
+// for; of one that somebody asked for and that no part names, that is told.
 func goneOutputs(was, now *side) (out []deletion) {
 	type ends struct{ gives, takes []string }
 	of := func(s *side) map[string]*ends {
@@ -706,30 +719,182 @@ func goneOutputs(was, now *side) (out []deletion) {
 	}
 	had, has := of(was), of(now)
 	for _, name := range slices.Sorted(maps.Keys(had)) {
-		h, n := had[name], has[name]
-		if n == nil || strings.Contains(name, "*") {
-			continue
+		h, n := had[name], cmp.Or(has[name], &ends{})
+		if strings.Contains(name, "*") || has[name] == nil && slices.ContainsFunc(slices.Collect(maps.Keys(has)), func(o string) bool { return had[o] == nil && path.Base(o) == path.Base(name) }) {
+			continue // a family, or it got the name of another module
 		}
-		d := deletion{path: path.Dir(manifestName), names: []string{name}}
+		d := deletion{names: []string{name}}
+		for _, p := range was.parts {
+			if slices.Contains(p.Names, name) {
+				d.served = once(append(d.served, p.Serves...))
+			}
+		}
 		switch {
-		case len(h.gives) > 0 && len(n.gives) == 0 && len(n.takes) > 0:
+		case len(h.gives) == 0 || len(h.takes) == 0:
+			continue // the core of SE gives or takes it
+		case len(n.gives) == 0 && len(n.takes) > 0:
 			d.what = "nobody gives " + name + " any more, which came from " + few(once(h.gives))
 			d.still = "; left with nothing: " + few(once(n.takes))
-		case len(h.takes) > 0 && len(n.takes) == 0 && len(n.gives) > 0:
+		case len(n.gives) == 0 && was.commands(name) > 0 && now.commands(name) == 0:
+			continue // the command that sent it went, and says it
+		case len(n.gives) == 0:
+			d.what = name + " is gone: " + few(once(h.gives)) + " gave it, and " + few(once(h.takes)) + " asked for it"
+		case len(n.takes) == 0:
 			d.what = "nobody takes " + name + " any more, which was for " + few(once(h.takes))
 			d.still = "; it is still made by " + few(once(n.gives))
 			d.piece = true
 		default:
 			continue
 		}
-		for p, m := range was.says {
-			if slices.ContainsFunc(slices.Collect(maps.Values(m.Ports)), func(q struct{ Port, Name string }) bool { return q.Name == name }) && (d.path == "." || p < d.path) {
-				d.path = p
+		if len(d.served) == 0 {
+			d.still = noReason + "no part of the plan names it" + d.still
+		}
+		for _, p := range slices.Sorted(maps.Keys(was.says)) {
+			for _, q := range was.says[p].Ports {
+				if q.Name == name && d.path == "" {
+					d.path = p
+				}
 			}
 		}
 		out = append(out, d)
 	}
 	return out
+}
+
+// commands gives how many commands send the request.
+func (s *side) commands(request string) (n int) {
+	for _, m := range s.says {
+		for _, c := range m.Commands {
+			if c.Request == request {
+				n++
+			}
+		}
+	}
+	return n
+}
+
+// goneFunctions tells of each folder that stays the public functions and types that went, that a program elsewhere asked for, and of which nothing
+// says why they were there: no part of the plan has their file, and no comment of it names a requirement. A new name for the same lines is none.
+func goneFunctions(was, now *side, changed []string, told []deletion) (out []deletion) {
+	at := map[string]int{}
+	var added string // what the changed programs hold now
+	for _, p := range changed {
+		if program(p) && slices.Contains(now.names, p) {
+			b, _ := now.text(p)
+			added += string(b)
+		}
+	}
+	for _, p := range changed {
+		dir := path.Dir(p)
+		if path.Ext(p) != ".go" || !program(p) || !slices.Contains(was.names, p) || slices.ContainsFunc(told, func(d deletion) bool {
+			return strings.HasPrefix(dir+"/", d.path+"/") || path.Dir(d.path) == dir && !d.piece
+		}) {
+			continue
+		}
+		b, _ := was.text(p)
+		traced := slices.ContainsFunc(was.parts, func(q part) bool { return q.at(p) })
+		for _, l := range comments(b, "serves", "traces") {
+			traced = traced || len(wantedOf(was.g, ids(l))) > 0
+		}
+		if traced {
+			continue
+		}
+		var gone []string
+		for _, m := range publicAt.FindAllSubmatch(b, -1) {
+			name, body := string(m[1]), strings.TrimSpace(string(m[2]))
+			if !regexp.MustCompile(`(?m)^(?:func|type) `+name+`\b`).MatchString(added) && !strings.Contains(added, body) {
+				gone = append(gone, name)
+			}
+		}
+		if len(gone) == 0 {
+			continue
+		}
+		for _, name := range gone {
+			asks := was.asking(dir, name)
+			if len(asks) == 0 {
+				continue
+			}
+			i, ok := at[dir]
+			if !ok {
+				i, at[dir] = len(out), len(out)
+				out = append(out, deletion{path: p, names: []string{dir}, piece: true, still: noReason + "no part of the plan has the file, and no comment of it names a requirement"})
+			}
+			if out[i].what != "" {
+				out[i].what += ", and "
+			}
+			out[i].what += path.Base(dir) + "." + name + " is gone, which " + few(asks) + " asked for"
+		}
+	}
+	return out
+}
+
+// publicAt is a public function or type of Go, with the line below its head.
+var publicAt = regexp.MustCompile(`(?m)^(?:func|type) ([A-Z]\w*)[^\n]*\n([^\n]*)`)
+
+// asking gives the folders of the programs that use the public name of the package in dir.
+func (s *side) asking(dir, name string) (out []string) {
+	use := regexp.MustCompile(`\b` + path.Base(dir) + `\.` + name + `\b`)
+	for _, p := range s.names {
+		if path.Ext(p) != ".go" || !program(p) || path.Dir(p) == dir {
+			continue
+		}
+		if b, _ := s.text(p); bytes.Contains(b, []byte("/"+path.Base(path.Dir(dir))+"/"+path.Base(dir)+`"`)) && use.Match(b) {
+			out = append(out, path.Dir(p))
+		}
+	}
+	return once(out)
+}
+
+// fewer tells in one line of the wanted items that lost some of the tests, the programs or the pages that say they serve them, while others stay.
+func fewer(was, now *side, changed []string, told []deletion) []deletion {
+	count := func(s *side) map[string]map[string]int {
+		n := map[string]map[string]int{}
+		for _, v := range s.g.nodes {
+			for _, l := range v.On {
+				if n[l.ID] == nil {
+					n[l.ID] = map[string]int{}
+				}
+				n[l.ID][supportKind(v.Kind)]++
+			}
+		}
+		return n
+	}
+	had, has := count(was), count(now)
+	var less []string
+	d := deletion{piece: true, names: []string{"fewer supports"}}
+	for _, id := range slices.Sorted(maps.Keys(had)) {
+		if len(wantedOf(was.g, []string{id})) == 0 || slices.ContainsFunc(told, func(o deletion) bool { return slices.Contains(o.served, id) }) {
+			continue
+		}
+		if _, _, ok := now.g.find(id); !ok {
+			continue
+		}
+		var parts []string
+		for _, k := range slices.Sorted(maps.Keys(had[id])) {
+			if n := had[id][k] - has[id][k]; n > 0 {
+				parts = append(parts, fmt.Sprintf("%d %s, %d left", n, k, has[id][k]))
+			}
+		}
+		if len(parts) > 0 {
+			less = append(less, id+" ("+strings.Join(parts, "; ")+")")
+		}
+	}
+	if len(less) == 0 {
+		return nil
+	}
+	d.path, d.what = changed[0], "these have fewer places that serve them than before: "+strings.Join(less, ", ")
+	return []deletion{d}
+}
+
+// supportKind is the kind of a place that serves an item, as fewer counts it.
+func supportKind(kind string) string {
+	switch kind {
+	case kindTest:
+		return "of its tests"
+	case kindCode:
+		return "of its programs"
+	}
+	return "of its pages"
 }
 
 // goneTests are the wanted items, with those of their facets, that had a test and have none now. What told names already as served by
@@ -741,6 +906,12 @@ func goneTests(was, now *side, changed []string, told []deletion) (out []deletio
 			bare[id] = true
 		}
 	}
+	left := map[string]bool{} // what the tests name now
+	for _, n := range now.g.nodes {
+		for _, l := range n.On {
+			left[l.ID] = left[l.ID] || n.Kind == kindTest
+		}
+	}
 	at := map[string]int{} // of an item: its place in out
 	went := map[string][]string{}
 	for _, n := range was.g.nodes {
@@ -749,6 +920,16 @@ func goneTests(was, now *side, changed []string, told []deletion) (out []deletio
 		}
 		for _, l := range n.On {
 			i, _, ok := was.g.find(l.ID)
+			if whole := walked(was.g, l.ID); !ok && whole != "" && !left[l.ID] && !bare[l.ID] && walked(now.g, l.ID) != "" {
+				bare[l.ID] = true
+				if _, ok := at["line "+whole]; !ok {
+					at["line "+whole] = len(out)
+					out = append(out, deletion{path: n.Path, names: []string{whole}, served: []string{whole}, piece: true})
+				}
+				d := &out[at["line "+whole]]
+				d.names = append(d.names, l.ID)
+				d.what = "no test walks these lines of " + whole + " any more: " + strings.Join(d.names[1:], ", ")
+			}
 			if !ok || bare[l.ID] || !was.g.nodes[i].wants() {
 				continue
 			}
@@ -769,6 +950,20 @@ func goneTests(was, now *side, changed []string, told []deletion) (out []deletio
 	}
 	return out
 }
+
+// walked gives the item of which id is a line and no facet: UC1 for UC1.f1, and Story 3.2 for S3.2.r1; "" for none.
+func walked(g *graph, id string) string {
+	item := id[:max(strings.LastIndex(id, "."), 0)]
+	if m := storyLine.FindStringSubmatch(id); m != nil {
+		item = "Story " + m[1]
+	}
+	if i, letter, ok := g.find(item); ok && letter == "" && g.nodes[i].wants() {
+		return g.nodes[i].ID
+	}
+	return ""
+}
+
+var storyLine = regexp.MustCompile(`^S(\d+(?:\.\d+)?)(?:\.\w+)?$`)
 
 // titled is the item or the facet id with its name and the start of its words.
 func titled(g *graph, id string) string {

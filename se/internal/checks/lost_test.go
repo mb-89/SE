@@ -139,9 +139,12 @@ func counted() map[string]string {
 		"src/save/save.go":   "// Package save keeps the answers.\npackage save\n\n// Keep writes the answers of the form.\nfunc Keep() { write(theAnswers, intoTheForm) }\n",
 		"src/save/s_test.go": "package save\n\n// serves: F1.a\nfunc TestKeep(t *testing.T) {}\n",
 		"src/read_test.go":   "package src\n\n// serves: F1.b\nfunc TestRead(t *testing.T) {}\n",
+		"src/line_test.go":   "package src\n\n// serves: UC1.f1\nfunc TestLine(t *testing.T) {}\n",
 		"src/odd/odd.go":     "// Package odd turns the page.\npackage odd\n\nfunc Turn() { turnThePage(aroundOnce) }\n",
-		"mod/a/module.yaml":  "element: a\ntitle: Pages\ncommands:\n  - {name: share, purpose: send a form to a colleague}\nports:\n  p: {port: answer request answer, name: a/ask}\n",
-		"mod/b/module.yaml":  "element: b\ntitle: Learn\nports:\n  p: {port: call request answer, name: a/ask}\n",
+		"src/odd/two.go":     "package odd\n\nfunc Fold() {\n\tfoldThePage(inTheMiddle)\n}\n\nfunc Alone() {\n\tnobodyAsksForIt(atAll)\n}\n",
+		"src/use/use.go":     "// Package use reads. serves nothing\npackage use\n\nimport \"x/src/odd\"\n\nfunc Read() { odd.Fold() }\n",
+		"mod/a/module.yaml":  "element: a\ntitle: Pages\ncommands:\n  - {name: share, purpose: send a form to a colleague}\nports:\n  p: {port: answer request answer, name: a/ask}\n  q: {port: answer request answer, name: a/fold}\n",
+		"mod/b/module.yaml":  "element: b\ntitle: Learn\nports:\n  p: {port: call request answer, name: a/ask}\n  q: {port: call request answer, name: a/fold}\n",
 	}
 }
 
@@ -178,9 +181,18 @@ func TestADeletionSaysWhatIsLost(t *testing.T) {
 		"a command": {change: files{pages: strings.Replace(was[pages], "  - {name: share, purpose: send a form to a colleague}\n", "", 1)},
 			want: []string{"error the command se share is gone: a person used it to send a form to a colleague. The stories: Story 1 ask a colleague; the values: Trust. The text of Story 1 still names it"}},
 		"the supplier of an output": {change: files{pages: strings.Split(was[pages], "ports:")[0]},
-			want: []string{"error nobody gives a/ask any more, which came from Pages; left with nothing: Learn"}},
-		"code that nothing names": {change: files{"src/odd/odd.go": "-"},
-			want: []string{`error the code of src/odd is gone ("odd turns the page"). The trace does not say what it was for`}},
+			want: []string{"error nobody gives a/ask any more, which came from Pages. The trace does not say what it was for: no part of the plan names it; left with nothing: Learn",
+				"error nobody gives a/fold any more"}},
+		"an output with its supplier and its customer": {change: files{pages: strings.Replace(was[pages], "  q: {port: answer request answer, name: a/fold}\n", "", 1), "mod/b/module.yaml": strings.Replace(was["mod/b/module.yaml"], "  q: {port: call request answer, name: a/fold}\n", "", 1)},
+			want: []string{"error a/fold is gone: Pages gave it, and Learn asked for it. The trace does not say what it was for: no part of the plan names it"}},
+		"code that somebody asked for and nothing names": {change: files{"src/odd/odd.go": "-", "src/odd/two.go": "-", "src/use/use.go": "package use\n"},
+			want: []string{`error the code of src/odd is gone ("odd turns the page"), which src/use asked for. The trace does not say what it was for`}},
+		"a function that somebody asked for and nothing names": {change: files{"src/odd/two.go": "package odd\n", "src/use/use.go": "package use\n"},
+			want: []string{"info odd.Fold is gone, which src/use asked for. The trace does not say what it was for"}},
+		"a function with a new name":         {change: files{"src/odd/two.go": strings.Replace(was["src/odd/two.go"], "Fold()", "Crease()", 1), "src/use/use.go": "package use\n"}},
+		"the last test of a line of a story": {change: files{"src/line_test.go": "package src\n"}, want: []string{"info no test walks these lines of UC1 any more: UC1.f1"}},
+		"an output of another module":        {change: files{pages: strings.Replace(was[pages], "a/ask", "c/ask", 1), "mod/b/module.yaml": strings.Replace(was["mod/b/module.yaml"], "a/ask", "c/ask", 1)}},
+		"one test less":                      {change: files{"src/read_test.go": "package src\n", "src/more_test.go": "package src\n\n// serves: F1.b\nfunc TestMore(t *testing.T) {}\n"}},
 	} {
 		x := ruleWorld(t, counted())
 		base, err := x.VCS.Tip("HEAD")
@@ -231,5 +243,22 @@ func TestTheTraceSaysWhatTheWorkTakesAway(t *testing.T) {
 	x.Files.(*files.Fake).Delete("use-cases/uc1.md")
 	if a := Check(x, []string{"--trace"}); !strings.Contains(a.Result, head+"\n"+line) {
 		t.Errorf("the use case went:\n%+v", a)
+	}
+}
+
+// serves: F31.h
+// While others stay, a wanted item that lost some of its tests is told in one line, and stops nothing.
+func TestFewerTestsAreTold(t *testing.T) {
+	fs := counted()
+	fs["src/read_test.go"] += "\n// serves: F1.b\nfunc TestReadAgain(t *testing.T) {}\n"
+	x := ruleWorld(t, fs)
+	base, err := x.VCS.Tip("HEAD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = x.Files.(*files.Fake).Seed("src/read_test.go", []byte(counted()["src/read_test.go"]))
+	got, err := LostByDeletion(x, base, "")
+	if err != nil || len(got) != 1 || got[0].Severity != "info" || !strings.HasSuffix(got[0].Cause, ": F1.b (1 of its tests, 1 left)") {
+		t.Errorf("%v %+v", err, got)
 	}
 }
