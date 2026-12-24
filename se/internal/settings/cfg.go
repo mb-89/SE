@@ -167,7 +167,7 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 			"the person sends /se:"+typedAs+` --project --why "<why>" in the chat`)
 	case r.Actor != "person":
 		way := `/se:` + typedAs + ` --why "<why>" in this chat, with --project for the whole project`
-		if o.projectOnly(key) {
+		if l, err := o.layers(o.files()); err == nil && slices.ContainsFunc(l.params, func(p Param) bool { return p.Key == key && p.Project }) {
 			way = `/se:` + typedAs + ` --project --why "<why>" in this chat`
 		}
 		return nil, msg.Refuse(errid.SettingsPersonOnly, "only the person changes settings (C39)", "a set that the person typed", "ask the person to type "+way)
@@ -346,10 +346,4 @@ func (o *Service) log(r *msg.Request, key string, rule bool, was string) {
 		e.Text += ": " + why
 	}
 	_, _ = o.Port.Call("log/append", e)
-}
-
-// projectOnly says whether key is the one of a setting that counts for the project only.
-func (o *Service) projectOnly(key string) bool {
-	l, err := o.layers(o.files())
-	return err == nil && slices.ContainsFunc(l.params, func(p Param) bool { return p.Key == key && p.Project })
 }
