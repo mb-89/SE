@@ -50,6 +50,11 @@ func (r Real) place(full string) (os.FileMode, error) {
 	if r.Private {
 		return 0o600, privateFolder(filepath.Dir(full))
 	}
+	// A daemon can write a moment after the person deleted the project: that brings no folder back. (A new project has no
+	// Memory yet, and its folder comes with the first file.)
+	if _, err := os.Stat(r.Root); r.Memory != nil && errors.Is(err, fs.ErrNotExist) && strings.HasPrefix(full, r.Root+string(filepath.Separator)) {
+		return 0, err
+	}
 	return 0o644, os.MkdirAll(filepath.Dir(full), 0o755)
 }
 

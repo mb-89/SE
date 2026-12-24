@@ -151,6 +151,10 @@ func (missing) Run(name string, _ []string, _ string) (sio.Result, error) {
 	return sio.Result{}, fmt.Errorf("%s %w", name, sio.ErrNotInstalled)
 }
 
+func (m missing) Sealed(name string, args []string, in string) (sio.Result, error) {
+	return m.Run(name, args, in)
+}
+
 // A package that did not build and builds again closes its finding, also after the commit, and with tests of its own.
 func TestTheRepairOfABuildClosesItsFinding(t *testing.T) {
 	for _, file := range []string{"c/c.go", "a/a.go"} {

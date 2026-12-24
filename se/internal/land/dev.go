@@ -140,6 +140,9 @@ func aside(x sio.IO, work, main, base string, do func(untracked []string) cli.An
 // mergeMessage is the message of the merge commit of a push into the branch main.
 func mergeMessage(work, main string) string { return "push " + work + " to " + main }
 
+// ofAPush says that the record is of a push, into whichever branch.
+func ofAPush(u state.UnderWay) bool { return strings.HasPrefix(u.Making, mergeMessage(u.Branch, "")) }
+
 // target is where a push goes: the branch main (the dev branch, or the branch of a card) at base, its remote ("" for none) with main at far there, and the
 // commit from which the work starts. version is the file with the project's version, "" for none. blessed says that the person
 // blesses the work after this push, as with a card.
@@ -197,6 +200,11 @@ func merged(x sio.IO, schema state.Schema, work string, to target, untracked []s
 	for _, c := range chat {
 		trailers = append(trailers, sio.Trailer{Key: "SE-Chat-Setting", Value: c})
 	}
+	if id, done, err := over(x.VCS, to.base, work, mergeMessage(work, to.main), trailers); done && err != nil {
+		return cli.Fail(errid.VcGit, "cannot check out the merge of "+work+" ("+vcs.Line(err)+")", "se push again"), ""
+	} else if done {
+		return checked(x, work, to, id, untracked)
+	}
 	if err := x.VCS.Checkout(to.base); err != nil {
 		return cli.Refuse(errid.LandCheckout, "cannot check out "+to.main+" ("+vcs.Line(err)+")",
 				"move the untracked files that "+to.main+" also holds out of the way, then se push"),
@@ -242,7 +250,7 @@ func shared(x sio.IO, a cli.Answer, remote, id string, trees ...string) cli.Answ
 // affected tests. With no tracked change in the working tree, the files the merge commit changes are the changed
 // files but the untracked ones. It answers the push's answer and the merge commit.
 func gate(x sio.IO, work string, to target, trailers sio.Trailers, untracked []string) (cli.Answer, string) {
-	main, base := to.main, to.base
+	main := to.main
 	id, conflicts, err := x.VCS.Merge(work, mergeMessage(work, main), trailers)
 	switch {
 	case err != nil:
@@ -252,18 +260,27 @@ func gate(x sio.IO, work string, to target, trailers sio.Trailers, untracked []s
 				"merge "+main+" into "+work+", solve the conflicts"+joinVersion(conflicts, to.version)+", commit, then se push"),
 			""
 	}
-	loose, err := x.VCS.Changed("HEAD") // what is in the tree beside the merge; the tests take it too
-	var changed []string
-	if err == nil {
-		changed, err = x.VCS.Changed(base + ".." + id)
+	return checked(x, work, to, id, untracked)
+}
+
+// over makes the merge of a push with the shortcut of the real Git (vcs.Real.MergeOver); done is false where it has none.
+func over(g sio.VersionControl, base, work, message string, trailers sio.Trailers) (id string, done bool, err error) {
+	if d, ok := g.(interface {
+		MergeOver(base, work, message string, trailers sio.Trailers) (string, bool, error)
+	}); ok {
+		return d.MergeOver(base, work, message, trailers)
 	}
+	return "", false, nil
+}
+
+// checked checks the merge commit id, which is checked out, as gate says.
+func checked(x sio.IO, work string, to target, id string, untracked []string) (cli.Answer, string) {
+	main, base := to.main, to.base
+	changed, err := x.VCS.Changed(base + ".." + id) // of the commits: the tree had no other change when the push began
 	if err != nil {
 		return cli.Fail(errid.VcGit, "cannot list the changed files ("+vcs.Line(err)+")", "se push again"), ""
 	}
-	if loose == nil {
-		loose = []string{} // none, and the tests know it
-	}
-	changed = slices.Compact(slices.Sorted(slices.Values(slices.Concat(changed, loose))))
+	changed = slices.Compact(slices.Sorted(slices.Values(slices.Concat(changed, untracked))))
 	asked := x
 	asked.VCS = compared{x.VCS, base, slices.Clone(changed)}
 	// Every error that is open stops the push, and the answer names them all: the person repairs them in one go.
@@ -295,7 +312,7 @@ func gate(x sio.IO, work string, to target, trailers sio.Trailers, untracked []s
 	case err != nil:
 		return cli.Fail(errid.ChecksFailed, "cannot check the merged tree ("+err.Error()+")", "se push again"), ""
 	}
-	said, own, notes, no := tested(x, main, work, base, id, changed, loose)
+	said, own, notes, no := tested(x, main, work, base, id, changed)
 	stop = append(stop, blocking(lost)...)
 	if unseen > 0 {
 		cause, remedy := checks.NotCompared(unseen, to.remote)
@@ -398,7 +415,7 @@ type ownTests struct {
 // tested runs the tests that the merged tree id affects (C19, C10) and the test command of the project, compares
 // the code with the elements when that is a green point, and answers what the push says of them, or why they do not let it
 // through.
-func tested(x sio.IO, main, work, base, id string, changed, loose []string) (said string, own ownTests, notes []cli.Note, no *cli.Answer) {
+func tested(x sio.IO, main, work, base, id string, changed []string) (said string, own ownTests, notes []cli.Note, no *cli.Answer) {
 	stop := func(a cli.Answer) (string, ownTests, []cli.Note, *cli.Answer) { return said, own, nil, &a }
 	command, code := testsel.Command(x), "" // code: the code on which the command passed
 	if command != "" {
@@ -415,10 +432,7 @@ func tested(x sio.IO, main, work, base, id string, changed, loose []string) (sai
 			own.line = ", the project's tests passed on this code before (" + command + ")"
 		}
 	}
-	if command != "" {
-		loose = nil // the command ran, and it can have written
-	}
-	run, err := testsel.Select(x, base, changed, id, loose)
+	run, err := testsel.Select(x, base, changed, id)
 	switch {
 	case errors.Is(err, sio.ErrNotImplemented):
 		return stop(cli.Stub())

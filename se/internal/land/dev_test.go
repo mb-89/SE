@@ -2,6 +2,7 @@ package land
 
 import (
 	"fmt"
+	"maps"
 	"se/internal/resolve"
 	"se/internal/testkit/hubkit"
 	"slices"
@@ -462,12 +463,11 @@ type changes struct {
 
 func (c *changes) Changed(base string) ([]string, error) {
 	c.n[base]++
-	ps, err := c.Fake.Changed(base)
-	return append([]string(nil), ps...), err // none is nil, as Git's own door says it
+	return c.Fake.Changed(base)
 }
 
-// The push compares its merge with the dev branch commit with commit and never by the tree, also when the checks look at what the change of a text opens.
-func TestPushComparesTheMergeByItsCommits(t *testing.T) {
+// The push compares its merge with the dev branch once, also when the checks look at what the change of a text opens.
+func TestPushComparesTheMergeOnce(t *testing.T) {
 	x, tree, g := world(t)
 	_ = tree.Seed("docs/requirements.md", []byte("- R1: a day costs at most 15 euros\n"))
 	if _, err := g.Commit("work: a requirement", nil, []string{"docs/requirements.md"}); err != nil {
@@ -483,46 +483,9 @@ func TestPushComparesTheMergeByItsCommits(t *testing.T) {
 	if a := Push(x, schema(), ""); a.Kind != cli.Done {
 		t.Fatalf("%+v", a)
 	}
-	if n := c.n[at.ID]; n != 0 { // the two commits say it, and Git's answer for them is kept
-		t.Errorf("compared the tree %d times with the dev branch; want never: %v", n, c.n)
-	}
-}
-
-// The tests of a push take from it which files are in the tree beside the merge: Git is asked for them once before the tests, and
-// once after them. The test command of the project can have written, so after it Git is asked again.
-func TestPushTellsItsTestsWhatIsInTheTree(t *testing.T) {
-	for _, command := range []string{"", "make test"} {
-		x, tree, g := world(t)
-		tree.Repo = "/r"
-		c, asked := &changes{g, map[string]int{}}, map[string]int{}
-		p := programs.NewFake()
-		p.TeachProgram("sh", func([]string, string) sio.Result { asked["command"] = c.n["HEAD"]; return sio.Result{} })
-		p.TeachProgram("go", func(args []string, _ string) sio.Result {
-			asked[args[0]] = c.n["HEAD"]
-			if args[0] == "list" {
-				return sio.Result{Stdout: `{"ImportPath": "m/a", "Dir": "/r/a", "GoFiles": ["a.go"], "TestGoFiles": ["a_test.go"]}
-{"ImportPath": "m/a.test", "Dir": "/tmp/go-build", "Deps": ["m/a [m/a.test]", "testing"]}` + "\n"}
-			}
-			return sio.Result{Stdout: `{"Action":"pass","Package":"m/a","Test":"TestA"}` + "\n"}
-		})
-		x.VCS, x.Programs, x.Clock = c, p, clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))
-		for f, s := range map[string]string{"go.mod": "module m\n\ngo 1.24\n", "a/a.go": "package a\n",
-			"a/a_test.go": "package a\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) {}\n"} {
-			_ = tree.Seed(f, []byte(s))
-		}
-		if command != "" {
-			_ = tree.Seed("se.yaml", []byte("components: {se: {config: {checks: {tests.command: \""+command+"\"}}}}\n"))
-		}
-		if _, err := g.CommitAll("work: code", false); err != nil {
-			t.Fatal(err)
-		}
-		if a := Push(x, schema(), ""); a.Kind != cli.Done || !strings.Contains(a.Result, "1 of 1 selected tests pass") {
-			t.Fatalf("%q: %+v", command, a)
-		}
-		// Without the command: the merge asks, and the checks twice; the run itself does not. After the command: to keep its pass, and the run.
-		if n := asked["test"] - asked["command"]; command == "" && n != 3 || command != "" && n != 2 {
-			t.Errorf("%q: Git told %d times what is in the tree before the tests: %v", command, n, asked)
-		}
+	// Two commits are compared by their IDs, which Git answers once (vcs.Real): the working tree is not compared again.
+	if between := slices.ContainsFunc(slices.Collect(maps.Keys(c.n)), func(k string) bool { return strings.HasPrefix(k, at.ID+"..") }); c.n[at.ID] != 0 || !between {
+		t.Errorf("the working tree is compared %d times with the dev branch; want none, and the merge: %v", c.n[at.ID], c.n)
 	}
 }
 
