@@ -97,7 +97,7 @@ func TestAPushSaysWhatItsDeletionLoses(t *testing.T) {
 	tree.Delete("docs/UC1.md")
 	must(g.Commit("less to read", nil, []string{"docs/UC1.md"}))
 	x.Hub = indexHub(t, x.Files, g)
-	const want = "the use case UC1 Fill in a form is gone. The stories: Story 1 ask a colleague; the values: Trust"
+	const want = "the use case UC1 (Fill in a form) is gone; the stories: Story 1 ask a colleague; the values: Trust"
 	if a := asked(x, lineTo(t, x, "main", main.ID)); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, want) {
 		t.Errorf("by hand to main: %+v", a)
 	}

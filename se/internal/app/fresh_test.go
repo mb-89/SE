@@ -124,7 +124,7 @@ func TestTheBriefNamesWhatTheWorkTakesAway(t *testing.T) {
 	write("ch3/gate-prep/p.md", "The chapter is handed over.\n")
 	ends(t, x, "", "3.5", "committed")
 	_, out, _ := run(x, "", "gate-3")
-	if b := briefOf(t, out); !strings.Contains(b, "takes something away") || !strings.Contains(b, "\n  the use case UC1 Fill in a form is gone") {
+	if b := briefOf(t, out); !strings.Contains(b, "takes something away") || !strings.Contains(b, "\n  the use case UC1 (Fill in a form) is gone") {
 		t.Errorf("the brief:\n%s", b)
 	}
 }

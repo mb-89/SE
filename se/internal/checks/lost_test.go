@@ -131,20 +131,23 @@ func TestAJoinInAShallowClone(t *testing.T) {
 // and test, a command, and an output with its customer.
 func counted() map[string]string {
 	return map[string]string{
-		"se.yaml":            "{}\n",
-		"stories/s1.md":      "---\nkind: story\nid: Story 1\ntitle: ask a colleague\ntraces: [Trust]\n---\n\nThe person types `se share`.\n",
-		"use-cases/uc1.md":   "---\nkind: use-case\nid: UC1\ntitle: Share a form\ntraces: [Story 1]\n---\n\nSend it.\n",
-		"requirements/F1.md": "---\nid: F1\ntitle: Colleagues\ntemplate: requirement\nstatus: done\nkind: requirement\nstatement: 'The tool shall:'\nfacets:\n  - letter: a\n    name: Fill in\n    text: a colleague fills in a form.\n  - letter: b\n    name: Read\n    text: a colleague reads the work.\ntraces: [UC1]\n---\n",
-		"plan/packages.yaml": "groups:\n  G1:\n    packages:\n      G1.1: {title: Save in place, do: Save the answers., serves: [F1.a], where: [src/save/]}\n",
-		"src/save/save.go":   "// Package save keeps the answers.\npackage save\n\n// Keep writes the answers of the form.\nfunc Keep() { write(theAnswers, intoTheForm) }\n",
-		"src/save/s_test.go": "package save\n\n// serves: F1.a\nfunc TestKeep(t *testing.T) {}\n",
-		"src/read_test.go":   "package src\n\n// serves: F1.b\nfunc TestRead(t *testing.T) {}\n",
-		"src/line_test.go":   "package src\n\n// serves: UC1.f1\nfunc TestLine(t *testing.T) {}\n",
-		"src/odd/odd.go":     "// Package odd turns the page.\npackage odd\n\nfunc Turn() { turnThePage(aroundOnce) }\n",
-		"src/odd/two.go":     "package odd\n\nfunc Fold() {\n\tfoldThePage(inTheMiddle)\n}\n\nfunc Alone() {\n\tnobodyAsksForIt(atAll)\n}\n",
-		"src/use/use.go":     "// Package use reads. serves nothing\npackage use\n\nimport \"x/src/odd\"\n\nfunc Read() { odd.Fold() }\n",
-		"mod/a/module.yaml":  "element: a\ntitle: Pages\ncommands:\n  - {name: share, purpose: send a form to a colleague}\nports:\n  p: {port: answer request answer, name: a/ask}\n  q: {port: answer request answer, name: a/fold}\n",
-		"mod/b/module.yaml":  "element: b\ntitle: Learn\nports:\n  p: {port: call request answer, name: a/ask}\n  q: {port: call request answer, name: a/fold}\n",
+		"se.yaml":               "{}\n",
+		"stories/s1.md":         "---\nkind: story\nid: Story 1\ntitle: ask a colleague\ntraces: [Trust]\n---\n\nThe person types `se share`.\n",
+		"use-cases/uc1.md":      "---\nkind: use-case\nid: UC1\ntitle: Share a form\ntraces: [Story 1]\n---\n\nSend it.\n",
+		"requirements/F1.md":    "---\nid: F1\ntitle: Colleagues\ntemplate: requirement\nstatus: done\nkind: requirement\nstatement: 'The tool shall:'\nfacets:\n  - letter: a\n    name: Fill in\n    text: a colleague fills in a form.\n  - letter: b\n    name: Read\n    text: a colleague reads the work.\ntraces: [UC1]\n---\n",
+		"plan/packages.yaml":    "groups:\n  G1:\n    packages:\n      G1.1: {title: Save in place, do: Save the answers., serves: [F1.a], where: [src/save/]}\n",
+		"src/save/save.go":      "// Package save keeps the answers.\npackage save\n\n// Keep writes the answers of the form.\nfunc Keep() { write(theAnswers, intoTheForm) }\n",
+		"src/save/s_test.go":    "package save\n\n// serves: F1.a\nfunc TestKeep(t *testing.T) {}\n",
+		"src/read_test.go":      "package src\n\n// serves: F1.b\nfunc TestRead(t *testing.T) {}\n",
+		"src/odd/odd.go":        "// Package odd turns the page.\npackage odd\n\nfunc Turn() { turnThePage(aroundOnce) }\n",
+		"src/odd/two.go":        "package odd\n\nfunc Fold() {\n\tfoldThePage(inTheMiddle)\n}\n\nfunc Alone() {\n\tnobodyAsksForIt(atAll)\n}\n",
+		"src/copy/two.go":       "package odd\n\nfunc Fold() {\n\tfoldThePage(inTheMiddle)\n}\n",
+		"src/alone/alone.go":    "package alone\n\nfunc Alone() { nobodyAsksForThis(atAll) }\n",
+		"src/empty/__init__.py": "",
+		"src/js/money.js":       "export function euros(cents) { return cents / 100 }\n",
+		"src/use/use.go":        "// Package use reads. serves nothing\npackage use\n\nimport \"x/src/odd\"\n\nfunc Read() { odd.Fold() }\n",
+		"mod/a/module.yaml":     "element: a\ntitle: Pages\ncommands:\n  - {name: share, purpose: send a form to a colleague}\nports:\n  p: {port: answer request answer, name: a/ask}\n  q: {port: answer request answer, name: a/fold}\n",
+		"mod/b/module.yaml":     "element: b\ntitle: Learn\nports:\n  p: {port: call request answer, name: a/ask}\n  q: {port: call request answer, name: a/fold}\n",
 	}
 }
 
@@ -159,40 +162,51 @@ func TestADeletionSaysWhatIsLost(t *testing.T) {
 	for name, c := range map[string]struct {
 		change  files // "-" is no file
 		message string
-		want    []string // what each finding says, with its level first
+		earlier string       // the message of a commit before, which works on the part
+		by      sio.Trailers // of the commit
+		want    []string     // what each finding says, with its level first
 	}{
 		"nothing went": {change: files{"notes.md": "A note.\n"}},
 		"a part": {change: files{"src/save/save.go": "-", "src/save/s_test.go": "-"},
-			want: []string{`error the part G1.1 Save in place, "Save the answers", is gone. It served F1.a Fill in, "a colleague fills in a form" (no program and no test is left for it); people need it for: UC1 Share a form; the stories: Story 1 ask a colleague; the values: Trust`}},
+			want: []string{`error the part G1.1 (Save in place: Save the answers) is gone; no program and no test names any more F1.a Fill in: a colleague fills in a form; people need it for UC1 Share a form; the stories: Story 1 ask a colleague; the values: Trust`}},
 		"a part, with its name": {change: files{"src/save/save.go": "-", "src/save/s_test.go": "-"}, message: "G1.1 goes",
-			want: []string{"info the part G1.1 Save in place"}},
+			want: []string{"info the part G1.1 (Save in place"}},
 		"a part, with what nothing serves": {change: files{"src/save/save.go": "-", "src/save/s_test.go": "-"}, message: "nobody needs F1.a",
-			want: []string{"info the part G1.1 Save in place"}},
+			want: []string{"info the part G1.1 (Save in place"}},
 		"a part, with a longer name": {change: files{"src/save/save.go": "-", "src/save/s_test.go": "-"}, message: "G1.10 goes",
-			want: []string{"error the part G1.1 Save in place"}},
-		"a part that moved":                  {change: files{"src/save/save.go": "-", "src/save/s_test.go": "-", "new/save.go": was["src/save/save.go"], "new/s_test.go": was["src/save/s_test.go"]}},
-		"a piece of a part whose test stays": {change: files{"src/save/more.go": "package save\n", "src/save/save.go": "-"}},
+			want: []string{"error the part G1.1 (Save in place"}},
+		"a part that moved": {change: files{"src/save/save.go": "-", "src/save/s_test.go": "-", "new/save.go": was["src/save/save.go"], "new/s_test.go": was["src/save/s_test.go"]}},
+		"a piece of a part": {change: files{"src/save/more.go": "package save\n", "src/save/save.go": "-"}},
 		"the last test": {change: files{"src/read_test.go": "package src\n"},
-			want: []string{`error nothing tests F1.b any more: TestRead went. It served F1.b Read, "a colleague reads the work" (no program and no test is left for it); people need it for: UC1 Share a form`}},
+			want: []string{`error the last test of F1.b (TestRead) is gone; no program and no test names any more F1.b Read: a colleague reads the work; people need it for UC1 Share a form`}},
 		"one test of two": {change: files{"src/read_test.go": "package src\n\n// serves: F1.b\nfunc TestReadAll(t *testing.T) {}\n"}},
-		"a use case":      {change: files{"use-cases/uc1.md": "-"}, want: []string{"error the use case UC1 Share a form is gone. The stories: Story 1 ask a colleague; the values: Trust"}},
+		"a use case":      {change: files{"use-cases/uc1.md": "-"}, want: []string{"error the use case UC1 (Share a form) is gone; the stories: Story 1 ask a colleague; the values: Trust"}},
 		"a facet": {change: files{"requirements/F1.md": strings.Replace(was["requirements/F1.md"], "  - letter: b\n    name: Read\n    text: a colleague reads the work.\n", "", 1)},
-			want: []string{`error the part F1.b Read, "a colleague reads the work" of the requirement F1 is gone. People need it for: UC1 Share a form`}},
+			want: []string{"error the facet F1.b (Read: a colleague reads the work) is gone; people need it for UC1 Share a form"}},
 		"a command": {change: files{pages: strings.Replace(was[pages], "  - {name: share, purpose: send a form to a colleague}\n", "", 1)},
-			want: []string{"error the command se share is gone: a person used it to send a form to a colleague. The stories: Story 1 ask a colleague; the values: Trust. The text of Story 1 still names it"}},
+			want: []string{"error the command se share (send a form to a colleague) is gone; the stories: Story 1 ask a colleague; the values: Trust"}},
 		"the supplier of an output": {change: files{pages: strings.Split(was[pages], "ports:")[0]},
-			want: []string{"error nobody gives a/ask any more, which came from Pages. The trace does not say what it was for: no part of the plan names it; left with nothing: Learn",
-				"error nobody gives a/fold any more"}},
+			want: []string{"error the output a/ask (of Pages) is gone, which Learn asked for; the trace does not say what it was for", "error the output a/fold"}},
 		"an output with its supplier and its customer": {change: files{pages: strings.Replace(was[pages], "  q: {port: answer request answer, name: a/fold}\n", "", 1), "mod/b/module.yaml": strings.Replace(was["mod/b/module.yaml"], "  q: {port: call request answer, name: a/fold}\n", "", 1)},
-			want: []string{"error a/fold is gone: Pages gave it, and Learn asked for it. The trace does not say what it was for: no part of the plan names it"}},
+			want: []string{"error the output a/fold (of Pages) is gone, which Learn asked for; the trace does not say what it was for"}},
 		"code that somebody asked for and nothing names": {change: files{"src/odd/odd.go": "-", "src/odd/two.go": "-", "src/use/use.go": "package use\n"},
-			want: []string{`error the code of src/odd is gone ("odd turns the page"), which src/use asked for. The trace does not say what it was for`}},
-		"a function that somebody asked for and nothing names": {change: files{"src/odd/two.go": "package odd\n", "src/use/use.go": "package use\n"},
-			want: []string{"info odd.Fold is gone, which src/use asked for. The trace does not say what it was for"}},
-		"a function with a new name":         {change: files{"src/odd/two.go": strings.Replace(was["src/odd/two.go"], "Fold()", "Crease()", 1), "src/use/use.go": "package use\n"}},
-		"the last test of a line of a story": {change: files{"src/line_test.go": "package src\n"}, want: []string{"info no test walks these lines of UC1 any more: UC1.f1"}},
-		"an output of another module":        {change: files{pages: strings.Replace(was[pages], "a/ask", "c/ask", 1), "mod/b/module.yaml": strings.Replace(was["mod/b/module.yaml"], "a/ask", "c/ask", 1)}},
-		"one test less":                      {change: files{"src/read_test.go": "package src\n", "src/more_test.go": "package src\n\n// serves: F1.b\nfunc TestMore(t *testing.T) {}\n"}},
+			want: []string{"error the code of src/odd is gone, which src/use asked for; the trace does not say what it was for"}},
+		"an output of another module":   {change: files{pages: strings.Replace(was[pages], "a/ask", "c/ask", 1), "mod/b/module.yaml": strings.Replace(was["mod/b/module.yaml"], "a/ask", "c/ask", 1)}},
+		"an empty package that moved":   {change: files{"src/empty/__init__.py": "-", "lib/empty/__init__.py": ""}},
+		"a module of another ending":    {change: files{"src/js/money.js": "-", "src/js/money.mjs": was["src/js/money.js"]}},
+		"a copy that goes":              {change: files{"src/copy/two.go": "-"}},
+		"a folder that nobody asks for": {change: files{"src/alone/alone.go": "-"}, want: []string{"warning the code of src/alone is gone; the trace does not say what it was for"}},
+		"a requirement with a new ID": {change: files{"requirements/F1.md": "-", "requirements/F2.md": strings.ReplaceAll(was["requirements/F1.md"], "F1", "F2"),
+			"plan/packages.yaml": strings.ReplaceAll(was["plan/packages.yaml"], "F1", "F2"), "src/save/s_test.go": strings.ReplaceAll(was["src/save/s_test.go"], "F1", "F2"), "src/read_test.go": strings.ReplaceAll(was["src/read_test.go"], "F1", "F2")}},
+		"a facet with a new letter": {change: files{"requirements/F1.md": strings.Replace(was["requirements/F1.md"], "letter: b", "letter: c", 1), "src/read_test.go": strings.Replace(was["src/read_test.go"], "F1.b", "F1.c", 1)}},
+		"the last test of what a comment names": {change: files{"src/read_test.go": "package src\n", "src/odd/odd.go": was["src/odd/odd.go"] + "\n// F1.b: the page is read here.\n"},
+			want: []string{"error the last test of F1.b (TestRead) is gone; it served F1.b Read: a colleague reads the work (0 tests and 1 programs or parts still)"}},
+		"a part, with the branch in the message of se push": {change: files{"src/save/save.go": "-", "src/save/s_test.go": "-"}, message: "push work/G1.1 to main", want: []string{"error the part G1.1"}},
+		"a part, with a message of before":                  {change: files{"src/save/save.go": "-", "src/save/s_test.go": "-"}, earlier: "G1.1: make the save faster", want: []string{"error the part G1.1"}},
+		"a part, with a trailer":                            {change: files{"src/save/save.go": "-", "src/save/s_test.go": "-"}, by: sio.Trailers{{Key: "SE-Fits", Value: "G1.1 F1 abc"}}, want: []string{"error the part G1.1"}},
+		"a folder, with its name as a word":                 {change: files{"src/odd/odd.go": "-", "src/odd/two.go": "-", "src/use/use.go": "package use\n"}, message: "An odd day, see src/odd/size.md", want: []string{"error the code of src/odd"}},
+		"a folder, with its path":                           {change: files{"src/odd/odd.go": "-", "src/odd/two.go": "-", "src/use/use.go": "package use\n"}, message: "src/odd goes", want: []string{"info the code of src/odd"}},
+		"one test less":                                     {change: files{"src/read_test.go": "package src\n", "src/more_test.go": "package src\n\n// serves: F1.b\nfunc TestMore(t *testing.T) {}\n"}},
 	} {
 		x := ruleWorld(t, counted())
 		base, err := x.VCS.Tip("HEAD")
@@ -203,6 +217,12 @@ func TestADeletionSaysWhatIsLost(t *testing.T) {
 			Seed(p string, b []byte) error
 			Delete(p string)
 		})
+		if c.earlier != "" {
+			_ = tree.Seed("src/save/save.go", []byte(was["src/save/save.go"]+"\n// faster\n"))
+			if _, err := x.VCS.Commit(c.earlier, nil, []string{"."}); err != nil {
+				t.Fatal(err)
+			}
+		}
 		for p, text := range c.change {
 			if text == "-" {
 				tree.Delete(p)
@@ -214,7 +234,7 @@ func TestADeletionSaysWhatIsLost(t *testing.T) {
 		if err != nil {
 			t.Fatal(name, err)
 		}
-		if _, err := x.VCS.Commit(cmp.Or(c.message, "work"), nil, []string{"."}); err != nil {
+		if _, err := x.VCS.Commit(cmp.Or(c.message, "work"), c.by, []string{"."}); err != nil {
 			t.Fatal(err)
 		}
 		fs, err := LostByDeletion(x, base, "HEAD")
@@ -233,7 +253,7 @@ func TestADeletionSaysWhatIsLost(t *testing.T) {
 // serves: F31.h
 // se check --trace names what the work since the last push took away, before anybody pushes it.
 func TestTheTraceSaysWhatTheWorkTakesAway(t *testing.T) {
-	const head, line = "what the work since the last push takes away:", "  the use case UC1 Share a form is gone."
+	const head, line = "what the work since the last push takes away:", "  the use case UC1 (Share a form) is gone;"
 	x := ruleWorld(t, counted())
 	x.Calls["E7.holds"] = func(sio.IO, json.RawMessage) (any, error) { return map[string]string{}, nil }
 	looked(t, x)
@@ -247,18 +267,35 @@ func TestTheTraceSaysWhatTheWorkTakesAway(t *testing.T) {
 }
 
 // serves: F31.h
-// While others stay, a wanted item that lost some of its tests is told in one line, and stops nothing.
-func TestFewerTestsAreTold(t *testing.T) {
-	fs := counted()
-	fs["src/read_test.go"] += "\n// serves: F1.b\nfunc TestReadAgain(t *testing.T) {}\n"
-	x := ruleWorld(t, fs)
-	base, err := x.VCS.Tip("HEAD")
+// A branch of work that takes the default branch in hears nothing of what is gone there already.
+func TestALossOfTheDefaultBranchIsNotToldAgain(t *testing.T) {
+	x := ruleWorld(t, counted())
+	g := x.VCS.(*vcs.Fake)
+	tree := x.Files.(*files.Fake)
+	if err := g.CheckoutNew("work"); err != nil {
+		t.Fatal(err)
+	}
+	base, err := g.Tip("HEAD")
 	if err != nil {
 		t.Fatal(err)
 	}
-	_ = x.Files.(*files.Fake).Seed("src/read_test.go", []byte(counted()["src/read_test.go"]))
-	got, err := LostByDeletion(x, base, "")
-	if err != nil || len(got) != 1 || got[0].Severity != "info" || !strings.HasSuffix(got[0].Cause, ": F1.b (1 of its tests, 1 left)") {
-		t.Errorf("%v %+v", err, got)
+	for branch, p := range map[string]string{"main": "use-cases/uc1.md", "work": "stories/s1.md"} {
+		if err := g.Checkout(branch); err != nil {
+			t.Fatal(err)
+		}
+		tree.Delete(p)
+		if _, err := g.Commit("less to read", nil, []string{p}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := g.Checkout("work"); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := g.Merge("main", "Merge main", nil); err != nil {
+		t.Fatal(err)
+	}
+	fs, _, err := Lost(x, Span{From: base, To: "HEAD", New: true, Main: "main"})
+	if err != nil || len(fs) != 1 || !strings.Contains(fs[0].Cause, "the story Story 1") {
+		t.Errorf("%v %+v", err, fs)
 	}
 }

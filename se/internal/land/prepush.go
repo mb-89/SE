@@ -177,7 +177,11 @@ func losses(x sio.IO, remote, main, id, far string, work bool) cli.Answer {
 	if err != nil {
 		return unchecked(err)
 	}
-	fs, unseen, err := checks.Lost(x, checks.Span{Remote: remote, From: far, To: id, New: work})
+	span := checks.Span{Remote: remote, From: far, To: id, New: work}
+	if work {
+		span.Main = "refs/remotes/" + remote + "/" + main
+	}
+	fs, unseen, err := checks.Lost(x, span)
 	if err != nil {
 		return unchecked(err)
 	}

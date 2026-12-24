@@ -1,8 +1,8 @@
 # What we lose when we delete something
 
 **Bottom line.** SE now says from the trace what a deletion loses, and a push to the default branch stops until a message names the loss.
-Run on the commit that took the web server out, it says: "the part PG1.3 Save in place is gone. It served IF5.b, Fill in: a template form goes
-out as one HTML file (no program and no test is left for it)". So it would have named the forms.
+Run on the commit that took the web server out, it says: "the part PG1.3 (Save in place: ...) is gone; no program and no test names any more IF5.b
+Fill in: a template form goes out as one HTML file". So it would have named the forms.
 That commit went to a branch of work, the trial line. There SE warns and lets the push go. A push to the default branch would have stopped, for the
 message does not name the forms.
 
@@ -23,14 +23,14 @@ One finding for each thing that went. It says what the thing did, what it was fo
 The level is a setting, as for each rule: `rule.chk-124.level`.
 
 These are losses: a part of the plan with its last program, a module or a folder with its last program, a command, an output of a module that
-somebody asked for, a story, use case, requirement or facet, and the last test of one. Code that moved, a new name and a new text are none.
+another one asked for, a story, use case, requirement or facet, and the last test of one. A move, a copy that goes, a new ID and a new text are none.
 
-These are only told, and stop nothing: a wanted item with fewer tests, programs or pages than before, a line of a story or use case that no test walks
-any more, and a public function that somebody asked for and of which nothing says why it was there.
+A message counts from the commit that deletes the thing on. The head of a merge names a branch and does not count, and neither do the trailers. A
+folder is named by its path with a slash. A folder that nobody asked for and that names no requirement is only told.
 
 **A thing with a customer and no reason.** Where somebody asked for the thing and nothing names what it was for, SE says so: "The trace does
-not say what it was for". It names who asked for it. For the web server this is the door to the browser: "the module browser is gone, which
-se/internal/pages/data, se/internal/pages/save asked for. The trace does not say what it was for".
+not say what it was for". It names who asked for it. For the web server this is the door to the browser: "the module se/internal/io/browser is gone, which
+se/internal/pages/data, se/internal/pages/save asked for; the trace does not say what it was for".
 
 ## What it says of the real deletions
 
@@ -38,15 +38,15 @@ Each commit was compared with the one before it. "Named" means that the message 
 
 | Deletion | What SE says | Stops |
 |---|---|---|
-| The web server (5e196a489) | The part PG1.3 Save in place served IF5.b, the form for a colleague: no program and no test is left for it. People need it for UC15 and UC17, Stories 11 and 15. The module browser went too, which two folders of the pages asked for, and the trace does not say what it was for | Yes: the first. The message names the second |
+| The web server (5e196a489) | The part PG1.3 Save in place served IF5.b, the form for a colleague: no program and no test names it any more. People need it for UC15 and UC17, Stories 11 and 15. The module browser went too, which two folders of the pages asked for, and the trace does not say what it was for | Yes: the first. The message names the second |
 | 1, table of old refusals | Nothing | No |
-| 2, scripts of the old plan | Three folders of scripts went; F54.e wants the scripts of a step kept | Yes: two of the three |
+| 2, scripts of the old plan | Nothing: other tests still serve what the scripts named, and nobody asked for them | No |
 | 3, moving a project to a newer SE | The command `se cfg renew`, named. The request doc/move, which the settings asked for: no part of the plan names it | Yes: the request |
 | 5, principles measured | The code that held SE to your principles; it served F22.g, the overhaul | Yes |
 | 6, notes in an artifact | Two parts: AB7 served IF1.f, and LN1.2 served F54.b, the notes (UC9, Story 7). Two requests: notes/artifact and notes/mirror | Yes: the four |
 | 7, risks by a command | The command `se raid` | Named |
-| 7, second part | Three public functions of the retro that the checks asked for, with no reason in the trace | No: told only |
-| 8, late ideas by a command | The command `se change`, and nothing tests F37.b any more. No test walks five lines of UC11 and one of Story 3.2 | Named |
+| 7, second part | Nothing | No |
+| 8, late ideas by a command | The command `se change`, and nothing tests F37.b any more. | Named |
 | 10, named values | Three parts; nothing is left for F63.a to e, nor C11 (UC4, Stories 2 and 3) | Named |
 | 11, benchmark | The module, and its three requests; nothing is left for F55 and IF7 (UC13, Story 9) | Named |
 | 11, second part | Nothing | No |
@@ -54,9 +54,10 @@ Each commit was compared with the one before it. "Named" means that the message 
 
 ## One loss that nobody named
 
-The last 60 joins of the trial line gave 9 errors, in 2 of the joins. One is the big join of the features above. The other is new: 7a3d6cd5
-deleted the part CK5.1, "Merge dev into the release branch locally while work goes on". It was the last program for F15.a, the merge of
-a release in the background (UC7, Story 5). The requirement still says that SE does it, and only the page of its design is left.
+The last 150 joins of the trial line gave 11 errors, in 3 of the joins, and the last 60 of main gave none. One of the three is the big join of the
+features above. One replaced the templates by another system (7520ba101): three parts of the plan went, and the plan still names their old folder. The
+third is new: 7a3d6cd5 deleted the part CK5.1, "Merge dev into the release branch locally while work goes on". It was the last program for F15.a, the
+merge of a release in the background (UC7, Story 5). The requirement still says that SE does it.
 
 **Proposal:** the owner decides whether F15.a goes, or the merge comes back.
 
@@ -73,26 +74,33 @@ a release in the background (UC7, Story 5). The requirement still says that SE d
 
 ## The script `lost.py` can go
 
-The branch `provisional/overhaul-2` has a script with the same aim, `prelim/overhaul-2/lost.py`. On these thirteen commits the two were compared.
+The branch `provisional/overhaul-2` has a script with the same aim, `prelim/overhaul-2/lost.py`. On these thirteen commits the two were compared. The
+script says nothing of the web server and of numbers 3, 5, 6 and 7, for it reads only the lines "serves:" and "traces:". It lists two things that SE does
+not: an item that keeps some of its tests, and a line of a story or use case that no test walks any more. SE told both for a while. They never stop
+a push, and they went for the size. The script was left alone here.
 
-- The script named one thing that SE did not: the lines of a story or use case that lose their last test. SE names them now, and items with fewer tests.
-- The script says nothing of the web server and of numbers 3, 5, 6 and 7, for it reads only the lines "serves:" and "traces:". SE also reads the plan, the
-  manifests of the modules and who asks for what.
-- The script counts the words of the plan and of a design page as a support. So for it F55 and F63 still have one. SE counts programs and tests.
+## What went for the size
 
-So the script adds nothing, and can go when its branch joins. It was left alone here.
+The rule is 642 new lines now, and was 971. These went, and SE no longer says them:
+
+- a public function that another program asked for;
+- a wanted item that has fewer tests than before, and a line of a story that no test walks any more;
+- a piece of a part whose rest stays;
+- an output that nobody takes any more, and the first words of a package.
 
 ## Limits
 
-- A message that names only the folder of a thing with no reason is enough too, as for the module browser. SE still tells it.
-- A function that somebody asked for and that has no reason only tells, for a change of the code from inside does the same each day.
-
-- A function that goes out of a file that stays is seen only by its tests.
-- A sentence of a requirement that no longer holds is not seen while another test serves the same facet. So number 3 does not name Q6, and number 5
-  does not say that the chapter on the principles is gone.
-- False alarms: of number 2, the old scripts named F54.e in a comment, and SE takes that as what they were for.
+- A function or a file that goes out of a folder that stays is seen only by its tests. So nothing is said of 8dc34fccd (`guards/line/where.go`, 703 lines, and
+  `shell/pwsh.go`, 559), ce7949a98 (`cli/closest.go`), 8710e2861 (`io/programs/redial.go`) and 3bb4db2a7 (`cut64.py`).
+- Nothing is said of a program in the top folder, and of files that are no code for SE, such as `.sh` and `.html`.
+- A text that loses its meaning is no loss for this rule, such as a facet that says "nothing." now. The open looks ask about it.
+- A sentence of a requirement that no longer holds is not seen while another test serves the same facet. So number 3 does not name Q6.
+- A message that names the thing counts whatever it says of it, also "G1.1 stays".
+- A part that was built anew at another place is a loss until the plan names the new place, or a message names the part.
+- On a branch of work, what the default branch never had is not told when it goes.
 - In a clone that lacks the commit where the work began, SE says that it did not compare.
-- The check took 0.1 to 8 seconds for each of the 60 joins, on a busy machine. A push that deletes nothing pays for one list of changed files and the texts of these files.
+- The check alone took at most 1.8 seconds for each of the 150 joins, and 1.3 seconds for the largest, bd54107c5. A push that deletes nothing reads only
+  the changed files.
 
 ## Provisional decisions
 
@@ -100,6 +108,7 @@ So the script adds nothing, and can go when its branch joins. It was left alone 
 |---|---|---|
 | A loss that nobody named stops a push to the default branch | A warning only | Set the level of chk-124 to warning in `se/internal/sentinel/module.yaml` |
 | On a branch of work it is a warning | An error there too | The three lines in `checks.Lost` that lower it go |
+| An ID in a comment of the code counts as a use, beside the lines "serves:" | Only these lines | SE says "no program names it" of items that the code names |
 | A message that names the thing is enough | A yes of the owner for each loss | The loss waits for a yes, as the open looks do (`se fits --yes`) |
 | A named loss is still told at each push | Silence, as after a join | SE leaves the named ones out |
 | The parts of the plan (`packages.yaml`) count as what code is for | Only the lines `serves:` in code | SE would have said nothing of the forms |

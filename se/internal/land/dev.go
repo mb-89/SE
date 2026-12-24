@@ -343,7 +343,7 @@ func checked(x sio.IO, work string, to target, id string, untracked []string) (c
 	}
 	refused, warns := goesOut(x, look, chat, "; then se push")
 	stop = append(stop, refused...)
-	lost, unseen, err := checks.Lost(x, checks.Span{Remote: to.remote, From: base, To: id})
+	lost, unseen, err := checks.Lost(asked, checks.Span{Remote: to.remote, From: base, To: id, Here: true})
 	if err != nil {
 		return cli.Fail(errid.VcGit, "cannot tell what the push of "+work+" loses ("+gitwords.Line(err)+")", "se push again"), ""
 	}
