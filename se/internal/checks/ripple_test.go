@@ -1023,6 +1023,15 @@ func TestALongTrace(t *testing.T) {
 	}
 }
 
+// A test that somebody writes just now has no end yet: a closing mark that stands left of the test ends it, and nothing breaks.
+func TestAHalfWrittenTest(t *testing.T) {
+	for _, page := range []string{"describe('fee', () => {\n    test('a', () => {\n      a();\n)\n", "describe('fee', () => {\n\t\t\tit('a', () => {\n}\nx\n"} {
+		if got := trace.TestsIn("fee.test.js", []byte("// serves: R1\n"+page)); len(got) != 1 || got[0].Name != "a" {
+			t.Errorf("%q: %+v; want the test a", page, got)
+		}
+	}
+}
+
 // A decorator over several lines belongs to its test, with the comment above it: the ID is of that test alone.
 func TestADecoratorOverSeveralLines(t *testing.T) {
 	page := "import pytest\n\n\ndef test_a():\n    pass\n\n\n# serves: R1\n@pytest.mark.slow\n@pytest.mark.parametrize(\"n\", [1, 2], ids=[\n" +

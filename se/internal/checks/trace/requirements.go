@@ -148,7 +148,7 @@ func testSpan(p string, lines []string, at, indent int, name string) span {
 		if strings.TrimSpace(l) == "" || depth(l) > indent {
 			continue
 		}
-		closes := strings.ContainsAny(l[indent:indent+1], ")]}")
+		closes := len(l) > indent && strings.ContainsAny(l[indent:indent+1], ")]}") // a half-written test can end left of its indent
 		if closes && !python {
 			s.end++
 			break

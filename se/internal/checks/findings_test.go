@@ -3,6 +3,7 @@ package checks
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -258,5 +259,34 @@ func TestOpenFindingsAreCounted(t *testing.T) {
 	}
 	if head, _, _ := strings.Cut(Findings(x, nil).Result, "\n"); head != "3 open (1 error, 2 warning)" {
 		t.Errorf("three: %q", head)
+	}
+}
+
+// A page that is deleted has no findings at all: also those of a rule that reads no text of it close, as the open looks and the rules of
+// another part. Of a code file only the rules that read it close theirs.
+func TestADeletedPageClosesTheFindingsOfEachRule(t *testing.T) {
+	x := ruleWorld(t, map[string]string{"docs/a.md": "# A\n", "src/a.go": "package a\n"})
+	const other = "chk-029" // it reads contracts.json alone
+	for _, p := range []string{"docs/a.md", "src/a.go"} {
+		if err := store.Apply(x, []store.Finding{{Rule: other, Path: p, Severity: "error", Cause: "c", Remedy: "r"}}); err != nil {
+			t.Fatal(err)
+		}
+		x.Files.(*files.Fake).Delete(p)
+	}
+	if _, err := Paths(x, "", []string{"docs/a.md", "src/a.go"}); err != nil {
+		t.Fatal(err)
+	}
+	o, err := store.Open(x)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var left []string
+	for _, f := range o.Findings {
+		if f.Rule == other {
+			left = append(left, f.Path)
+		}
+	}
+	if !slices.Equal(left, []string{"src/a.go"}) {
+		t.Errorf("open: %v; want that of the code file alone", left)
 	}
 }

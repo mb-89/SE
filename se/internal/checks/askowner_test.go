@@ -38,11 +38,30 @@ func (f *slowFiles) Read(p string) ([]byte, error) {
 // Q21: where the index follows no file, each ask of the owner takes in every file that is not committed. On a slow disk the
 // owner cannot look at all of them in the time of one ask. se check --all still ends: an ask that goes on takes no change in.
 func TestCheckAllEndsWhereEachAskTakesLong(t *testing.T) {
+	for name, pause := range map[string]time.Duration{"at once": 0, "a pause between two asks": 3 * time.Millisecond} {
+		t.Run(name, func(t *testing.T) { endsWhereEachAskTakesLong(t, pause) })
+	}
+}
+
+// lateClock gives the owner real time between two asks of a command, which looks at the clock after each.
+type lateClock struct {
+	sio.Clock
+	pause time.Duration
+}
+
+func (c lateClock) Now() time.Time {
+	time.Sleep(c.pause)
+	return c.Clock.Now()
+}
+
+// endsWhereEachAskTakesLong is that with a pause between two asks: in it the owner may work, and must not take each file in anew.
+func endsWhereEachAskTakesLong(t *testing.T, pause time.Duration) {
 	fs := map[string]string{}
 	for i := range 3 * passBatch {
 		fs[fmt.Sprintf("src/f%d.go", i)] = "package src\n"
 	}
 	w := unowned(t, fs, nil)
+	w.deaf = pause > 0
 	for p := range fs {
 		_ = w.disk().Seed(p, []byte("package src // not committed\n"))
 	}
@@ -55,7 +74,9 @@ func TestCheckAllEndsWhereEachAskTakesLong(t *testing.T) {
 	w.o.mu.Lock()
 	slow.n, slow.most = 0, 40*len(fs)
 	w.o.mu.Unlock()
-	a := Check(w.x, []string{"--all"})
+	late := w.x
+	late.Clock = lateClock{w.x.Clock, pause}
+	a := Check(late, []string{"--all"})
 	w.o.mu.Lock()
 	defer w.o.mu.Unlock()
 	if a.Kind != cli.Done || !strings.HasPrefix(a.Result, fmt.Sprintf("checked %d files: ", len(fs)+1)) {
@@ -63,6 +84,42 @@ func TestCheckAllEndsWhereEachAskTakesLong(t *testing.T) {
 	}
 	if slow.n > 6*len(fs) {
 		t.Errorf("se check --all read %d times one of %d files: it does not end while the disk is slow", slow.n, len(fs))
+	}
+}
+
+// Where the index follows no file it tells nothing, so nothing that the owner heard is new: an ask that only wakes it, with some
+// milliseconds before the next one, makes no file due but its own. Else each wake reads the whole project again, and a command that
+// asks in between finds files due without end.
+func TestAWakeWithNothingHeardTakesNothingIn(t *testing.T) {
+	fs := map[string]string{}
+	for i := range 3 * passBatch {
+		fs[fmt.Sprintf("src/f%d.go", i)] = "package src\n"
+	}
+	w := unowned(t, fs, nil)
+	w.deaf = true
+	for p := range fs {
+		_ = w.disk().Seed(p, []byte("package src // not committed\n"))
+	}
+	slow := &slowFiles{Files: w.x.Files, clock: w.x.Clock.(*clock.Fake)}
+	own := w.x
+	own.Files = slow
+	w.start(own)
+	w.wait()
+	Check(w.x, []string{"--all"}) // it knows each file now
+	w.o.mu.Lock()
+	slow.n = 0
+	w.o.mu.Unlock()
+	const asks = 10
+	for range asks {
+		if _, err := items.AskRecord[Result](w.x.Hub, cli.ModuleName, "", trace.RunName, map[string]any{"paths": []string{"src/f0.go"}, "kept": true}); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	w.o.mu.Lock()
+	defer w.o.mu.Unlock()
+	if slow.n > 3*asks {
+		t.Errorf("%d asks for one file read %d times one of %d files", asks, slow.n, len(fs))
 	}
 }
 

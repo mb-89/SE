@@ -73,6 +73,7 @@ type Owner struct {
 	besides sync.Mutex   // guards theirs
 	theirs  []string     // the files whose findings a run beside the owner kept
 	heard   atomic.Value // the mark that files/changed told last
+	took    any          // what was heard at the last good pull, which took it in; an index that follows no file tells nothing. mu guards it
 	begun   atomic.Bool  // the owner checked every file once, and knows the open looks
 	lost    atomic.Value // why its last look at the project failed, a string; "" when it did not
 	wake    chan struct{}
@@ -170,7 +171,7 @@ func (o *Owner) work(stop <-chan struct{}) error {
 	o.after()
 	var err error
 	was := o.mark
-	if o.mark == "" || o.heard.Load() != any(o.mark) { // an index without a watcher gives a new mark at each ask
+	if h := o.heard.Load(); o.mark == "" || h != o.took && h != any(o.mark) { // an index without a watcher gives a new mark at each ask
 		err = o.pull()
 	}
 	news := o.mark != was || len(o.due) > 0 // the start wakes the owner twice: the second wake brings nothing
@@ -384,6 +385,7 @@ func (o *Owner) reads(p string) bool {
 
 // pull asks what changed since the last time, and notes the files that are due for it. The caller holds o.mu.
 func (o *Owner) pull() error {
+	heard := o.heard.Load() // before the ask: what is told while it runs can be newer than its answer
 	ch, err := items.AskRecord[items.Changes](o.x.Hub, sentinelname.ModuleName, "se", items.SinceName, map[string]any{items.FieldMark: o.mark})
 	if err != nil {
 		return err
@@ -424,7 +426,7 @@ func (o *Owner) pull() error {
 			err = o.again(tree)
 		}
 		if err == nil {
-			o.mark = ch.Mark
+			o.mark, o.took = ch.Mark, heard
 		}
 		return err
 	}
@@ -473,7 +475,7 @@ func (o *Owner) pull() error {
 		o.head = head
 		o.dueWhere(func(f followed) bool { return f.rests.Git })
 	}
-	o.mark = ch.Mark
+	o.mark, o.took = ch.Mark, heard
 	return nil
 }
 

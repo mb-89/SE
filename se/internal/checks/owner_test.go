@@ -28,6 +28,7 @@ import (
 
 // owned is an SE project in memory with an owner of its findings on a hub, and an item index that follows its files.
 type owned struct {
+	deaf  bool // the index tells the owner nothing (start)
 	t     *testing.T
 	x     sio.IO
 	reads *countingFiles // what the owner and the commands read; the index has files of its own
@@ -83,6 +84,11 @@ func (g *comparing) Changed(base string) ([]string, error) {
 	return g.VersionControl.Changed(base)
 }
 
+// deafPort is the port of an owner that the index tells nothing of a change.
+type deafPort struct{ sio.HubPort }
+
+func (deafPort) Watch(string, func(sio.Value)) (func(), error) { return func() {}, nil }
+
 // start starts an owner on x.
 func (w *owned) start(x sio.IO) {
 	w.t.Helper()
@@ -96,6 +102,9 @@ func (w *owned) start(x sio.IO) {
 		}
 		w.told <- ps
 	}}
+	if w.deaf {
+		p = deafPort{p}
+	}
 	stop, err := own(w.o, p)
 	if err != nil {
 		w.t.Fatal(err)
