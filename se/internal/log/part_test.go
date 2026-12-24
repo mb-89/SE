@@ -1,9 +1,12 @@
 package log
 
 import (
+	"errors"
+	"strings"
 	"testing"
 	"time"
 
+	"se/internal/errid"
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -29,7 +32,7 @@ func TestLogPartStarts(t *testing.T) {
 			t.Fatal(err)
 		}
 		opened := 0
-		start := Starter(nil, func(string, sio.Hub) (sio.Bucket, bool) {
+		start := Starter(nil, "", func(string, sio.Hub) (sio.Bucket, bool) {
 			if !w.project {
 				return nil, false
 			}
@@ -47,6 +50,26 @@ func TestLogPartStarts(t *testing.T) {
 		if !w.project && err == nil {
 			t.Errorf("%s: notes/local answered; want no responder", w.what)
 		}
+	}
+}
+
+// A build beside the installed SE takes no note, and names the program that does; what it has it still lists.
+func TestANoteGoesToTheInstalledSE(t *testing.T) {
+	c := clock.NewFake(time.Date(2026, 12, 20, 9, 0, 0, 0, time.UTC))
+	b, err := hub.OpenStatic(hub.NewStatic(c), c, "proj-0000abcd", hubkit.Contracts(t), hub.Options{Wait: time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer b.Close()
+	defer Starter(nil, "/home/me/.se/bin/se", func(string, sio.Hub) (sio.Bucket, bool) { return newBucket(t), true })("/work/proj", partHub{b})()
+	learn, _ := b.Port("learn")
+	_, err = learn.Call("notes/local", &msg.Note{Op: "keep", ID: "n-1", Session: "s-1", Text: "a thought"})
+	var r *msg.Refusal
+	if !errors.As(err, &r) || r.ID != errid.NotesElsewhere || !strings.Contains(r.Remedy, "/home/me/.se/bin/se") {
+		t.Errorf("%v; want a refusal that names the installed SE", err)
+	}
+	if _, err = learn.Call("notes/local", &msg.Note{Op: "list", ID: NoNote, Session: NoNote}); err != nil {
+		t.Errorf("a list: %v", err)
 	}
 }
 

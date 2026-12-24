@@ -259,7 +259,7 @@ rules:
     was: ids-002
   - id: chk-027
     name: trace.look
-    description: What rests on a use case, a requirement or a design fits the text it has now. A finding says that this text changed since the last push, and that the named item, code or test is still the one of then.
+    description: What rests on a story, a use case or a requirement fits the text it has now. A finding says that this text changed since the last push, and that the named use case, requirement or test is still the one of then.
     remedy: change what the finding names; when it fits as it is, se fits <id> --why "<reason>"; when a person must decide the new text, put it into an issue, then se fits <id> --issue <number>. The word of an agent waits for the yes of the person, se fits --yes
     level: error
     expects: what rests on a text was looked at after the text changed
@@ -910,7 +910,6 @@ ports:
   files: {port: in state, name: files/changed}
   since: {port: call request item, name: files/since}
   start: {port: answer request answer, name: release/start}
-  confirm: {port: answer request verdict, name: release/confirm}
   guard: {port: call action verdict, name: guard/check}
   query: {port: call request item, name: items/query}
   ids: {port: call request item, name: items/ids}

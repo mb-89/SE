@@ -332,7 +332,7 @@ func TestOneHangIsOneFault(t *testing.T) {
 	up := make(chan string, 4)
 	r.tune = func(c *SuperviseConfig) {
 		c.Up = func(n string) {
-			if n == name {
+			if n == name { // the record holds another module too
 				up <- n
 			}
 		}

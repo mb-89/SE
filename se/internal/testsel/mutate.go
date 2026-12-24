@@ -17,7 +17,7 @@ import (
 )
 
 // mutateVersion is part of the key of each kept try: a change of the breaks or of the driver makes it a new one.
-const mutateVersion = "mutate/3"
+const mutateVersion = "mutate/4"
 
 // Break is one fault put into the function Func ("Name" or "Type.Name") of the file File.
 type Break struct {
@@ -28,8 +28,12 @@ type Break struct {
 	n          int    // its number in the build
 }
 
-// breakFunc is the switch each break asks: a function that mutateSwitch adds to the package.
-const breakFunc = "seBreak"
+// breakFunc is the switch each break asks, and breakField gives a value or, with the break on, none: functions that mutateSwitch
+// adds to the package.
+const (
+	breakFunc  = "seBreak"
+	breakField = "seBreakField"
+)
 
 // plainCalls are the calls whose loss is no fault a test can see for certain: locks, waits and test-only marks.
 func plainCalls() []string {
@@ -110,7 +114,7 @@ func (b *breaker) add(p token.Pos, kind, what string) (string, bool) {
 }
 
 // function gives the breaks of one function: it gives nothing at once, it says true at once, a condition that is
-// always or never true, and a call that is left out.
+// always or never true, a call or the write of a field that is left out, and a copy that loses a field.
 func (b *breaker) function(fn *ast.FuncDecl) {
 	b.fn = funcName(fn)
 	in := b.offset(fn.Body.Lbrace) + 1
@@ -146,6 +150,8 @@ func (b *breaker) function(fn *ast.FuncDecl) {
 			b.calls(n.Body)
 		case *ast.CommClause:
 			b.calls(n.Body)
+		case *ast.KeyValueExpr:
+			b.copied(n)
 		}
 		return true
 	})
@@ -166,9 +172,38 @@ func (b *breaker) condition(e ast.Expr) {
 	b.edits = append(b.edits, edit{b.offset(e.Pos()), before}, edit{b.offset(e.End()), after})
 }
 
-// calls gives a break for each call among the statements whose results nobody takes: the call is left out.
+// copied gives the break of a field that a value takes from another one, as Clock: r.Clock: the copy loses it.
+func (b *breaker) copied(kv *ast.KeyValueExpr) {
+	key, isName := kv.Key.(*ast.Ident)
+	from, isField := kv.Value.(*ast.SelectorExpr)
+	if !isName || !isField || from.Sel.Name != key.Name {
+		return
+	}
+	if on, ok := b.add(kv.Pos(), "field", "the copy loses the field: "+b.text(kv)); ok {
+		b.edits = append(b.edits, edit{b.offset(from.Pos()), breakField + "(" + on + ", "}, edit{b.offset(from.End()), ")"})
+	}
+}
+
+// writesField says whether each side that a takes is a field or an entry of something that outlives the statement.
+func writesField(a *ast.AssignStmt) bool {
+	return a.Tok == token.ASSIGN && !slices.ContainsFunc(a.Lhs, func(e ast.Expr) bool {
+		switch e.(type) {
+		case *ast.SelectorExpr, *ast.IndexExpr:
+			return false
+		}
+		return true
+	})
+}
+
+// calls gives a break for each call among the statements whose results nobody takes, and for each write of a field: it is left out.
 func (b *breaker) calls(list []ast.Stmt) {
 	for _, s := range list {
+		if a, ok := s.(*ast.AssignStmt); ok && writesField(a) {
+			if on, ok := b.add(s.Pos(), "write", "leaves out the write: "+b.text(a)); ok {
+				b.edits = append(b.edits, edit{b.offset(s.Pos()), "if !" + on + " { "}, edit{b.offset(s.End()), " }"})
+			}
+			continue
+		}
 		x, ok := s.(*ast.ExprStmt)
 		if !ok {
 			continue
@@ -324,7 +359,7 @@ const (
 // mutateSwitch is the file that a package with n breaks gets: the switch, and the note of the breaks a run reaches.
 func mutateSwitch(pkg string, n int) []byte {
 	return []byte(strings.NewReplacer("PKG", pkg, "SIZE", strconv.Itoa(n+1), "BREAKVAR", breakVar, "REACHEDVAR", reachedVar,
-		"SWITCH", breakFunc).Replace(`package PKG
+		"SWITCH", breakFunc, "FIELD", breakField).Replace(`package PKG
 
 import (
 	seos "os"
@@ -346,6 +381,13 @@ func SWITCH(n int) bool {
 		}
 	}
 	return n == seBreakOn
+}
+
+func FIELD[T any](on bool, v T) (none T) {
+	if on {
+		return none
+	}
+	return v
 }
 `))
 }

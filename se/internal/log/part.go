@@ -7,6 +7,7 @@ import (
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/statedir"
 	"se/internal/module"
 	"se/internal/msg"
 )
@@ -18,11 +19,11 @@ import (
 // open gives, for the environment of the process, who learns how many notes of the workspace at top are kept, at the start
 // and after each change; nil: nobody asks.
 func Part(open func(env map[string]string) func(top string, n int)) module.Part {
-	return func(h module.Host) (func(), error) { return run(h, open(h.Env)) }
+	return func(h module.Host) (func(), error) { return run(h, open(h.Env), statedir.Beside(h.Env)) }
 }
 
-func run(host module.Host, told func(top string, n int)) (func(), error) {
-	host.Each(Starter(told, func(top string, h sio.Hub) (sio.Bucket, bool) {
+func run(host module.Host, told func(top string, n int), elsewhere string) (func(), error) {
+	host.Each(Starter(told, elsewhere, func(top string, h sio.Hub) (sio.Bucket, bool) {
 		r, ok := h.(sio.Recorder)
 		if !ok || !host.IsProject(top) {
 			return nil, false
@@ -60,8 +61,9 @@ func serveLog(h sio.Hub, s sio.Stream) func() {
 
 // Starter gives the starter of the notes store: in the workspace at top, where open gives a bucket, it answers
 // notes/local on the bucket until its stop. Where open gives none (a foreign workspace), it refuses, and asks open again at
-// the next ask: se new makes a workspace a project while its sessions stay open.
-func Starter(told func(top string, n int), open func(top string, h sio.Hub) (sio.Bucket, bool)) func(string, sio.Hub) func() {
+// the next ask: se new makes a workspace a project while its sessions stay open. elsewhere is the program that keeps the notes in
+// place of this one, whose store goes with its file; "": this one takes them.
+func Starter(told func(top string, n int), elsewhere string, open func(top string, h sio.Hub) (sio.Bucket, bool)) func(string, sio.Hub) func() {
 	return func(top string, h sio.Hub) func() {
 		p, err := h.Port(ModuleName)
 		if err != nil {
@@ -89,6 +91,10 @@ func Starter(told func(top string, n int), open func(top string, h sio.Hub) (sio
 			if n == nil {
 				return nil, msg.Refuse(errid.NotesNoProject, "this folder is no SE project, so SE keeps no note here",
 					"a note in an SE project", "se new makes the folder an SE project")
+			}
+			if a, ok := ask.(*msg.Note); ok && a.Op == "keep" && elsewhere != "" {
+				return nil, msg.Refuse(errid.NotesElsewhere, "this SE is a build beside the installed one, and its records go with its file",
+					"a note is kept by the installed SE", "write the note with "+elsewhere)
 			}
 			return n.Local(ask)
 		})

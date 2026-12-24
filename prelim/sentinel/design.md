@@ -35,10 +35,12 @@ The words of the person that this card follows:
 
 - "The guard is one of the modules. It loads after the start. I guess it's its own process. That's fine. But that's it."
 - "The monitor creates the error and warning signals and stuff like this, and the sentinel blocks stuff that is on block lists. I guess, to be honest, maybe this can be one mechanism."
-- "Maybe the monitor can do anything, can do all of it, and then I would call the monitor the sentinel, and then blocking would be the harshest option we have. Like we have information, warning, error, critical. Those are all informational and don't block instantly, and then we have blocking."
+- "Maybe the monitor can do anything, can do all of it, and then I would call the monitor the sentinel [...]"
+- "[...] and then blocking would be the harshest option we have."
+- "Like we have information, warning, error, critical. Those are all informational and don't block instantly, and then we have blocking."
 - "It needs to be built in a way that it does that, right? We have hooks that it can use for that. I mean, we already have all these mechanisms, right?"
 
-Outcome: each rule of SE stands in one list, and one setting gives its level: off, info, warning, error, critical or block.
+Outcome: each rule of SE stands in one list, and one setting gives its level. The levels are off, info, warning, error, critical and block.
 
 | ID | Question | Met | ! | Evidence |
 | --- | --- | --- | --- | --- |
@@ -68,7 +70,7 @@ How block stops a bad text:
 - Your own terminal is never judged at a commit. A text that you edit by hand is caught at the push.
 - A rule that needs the whole project, such as a trace or a test, looks at the commit or at the push.
 
-When somebody sets block on a rule that sees a thing only after it is done, such as a test that gives two results, SE refuses the setting. It says that critical is the highest level there. A setting that is taken and does nothing would be worse.
+Some rules see a thing only after it is done, such as a test that gives two results. When somebody sets block on such a rule, SE refuses the setting. It says that critical is the highest level there. A setting that is taken and does nothing would be worse.
 
 Slow rules never hold up an act:
 
@@ -95,7 +97,7 @@ What changes in names and in your settings:
 | --- | --- | --- | --- | --- |
 | D1 | Are all interfaces named? | yes |  | Manifest: `rules` in `se/internal/resolve/manifest.cue`. Messages: #Action, #Verdict and `guard/check` in `se/internal/msg/contracts.cue`. The text after an edit: `se/internal/agent/doors/mark.go`, which makes it today for the mark of the backlog. Settings: `se/internal/settings/levels.go` and `renew.go`. Doors at commit and push: `se/internal/guard/place.go` and `se/internal/land/prepush.go`. |
 | D2 | Does it change a contract? | yes | ! | #Action gets the text of an edit as it will be. #Verdict names the rule by its ID. `guard/check` and `findings/checks` get their new names. |
-| D3 | Which traps could sink the implementation? | yes |  | An old break in a file would refuse each edit: the rules run on the old text too, and only new findings count. An old setting that is not read could open a door, for example `guard.git.dev-branch: block`, whose default is warn: so an old key counts until it is renewed. Two processes with the same rules could differ: both read one list. A large rename meets other work: it comes after the join of the present group, in one sweep. |
+| D3 | Which traps could sink the implementation? | yes |  | An old break in a file would refuse each edit: the rules run on the old text too, and only new findings count. An old setting that is not read could open a door. An example is `guard.git.dev-branch: block`, whose default is warn. So an old key counts until it is renewed. Two processes with the same rules could differ: both read one list. A large rename meets other work: it comes after the join of the present group, in one sweep. |
 | D4 | Will the implementation be trivial? | no |  | It has new names, a contract change and a new manifest list. |
 | D5 | Can the implementation run in an API session? | yes |  | It needs nothing from the person. |
 | D7 | Does the module state only things about itself? | yes |  | Each module states its own rules in its manifest. The sentinel collects them through the registry and names no module. |
