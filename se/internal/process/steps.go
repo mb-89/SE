@@ -113,7 +113,7 @@ func GoesOn(f sio.Files, g wstate.Git) bool {
 	if err != nil || len(marks) == 0 {
 		return false
 	}
-	steps := fullSteps() // no id of it is one of the small process
+	steps := builtin().steps() // no id of it is one of the small process
 	named := slices.DeleteFunc(vc.Marks(marks), func(c sio.Commit) bool { return !slices.Contains(steps, c.Trailers.Get(vc.TrailerStep)) })
 	if len(named) == 0 {
 		return false
@@ -135,7 +135,7 @@ func Installed(size string) (*Model, []msg.Finding) {
 	if size != Full {
 		size = Small
 	}
-	m, fs := installed[size]()
+	m, fs := builtin().sizes[size]()
 	return m, slices.Clone(fs)
 }
 

@@ -113,33 +113,35 @@ const schemaFile = "model/step.cue"
 // built into SE never changes, so a program loads it once: every caller gets the same model, which nobody changes.
 func Load(fsys fs.FS) (*Model, []msg.Finding) {
 	if fsys == processfiles.Full {
-		m, fs := fullProcess()
+		m, fs := builtin().full()
 		return m, slices.Clone(fs)
 	}
 	return loadAll(fsys)
 }
 
-// What is worked out from the processes built into SE, each part once, when somebody asks for it: the full process as it is written,
-// the ids of its steps, and each size as it is installed.
-var (
-	fullProcess = sync.OnceValues(func() (*Model, []msg.Finding) { return loadAll(processfiles.Full) })
-	fullSteps   = sync.OnceValue(func() []string { return ids(processfiles.Full) })
-	installed   = map[string]func() (*Model, []msg.Finding){
-		Full:  sizes(fullProcess, func() []string { return ids(processfiles.Small) }),
-		Small: sizes(func() (*Model, []msg.Finding) { return loadAll(processfiles.Small) }, fullSteps),
-	}
-)
-
-// sizes gives the process of load as it is installed: it knows the steps of the other size.
-func sizes(load func() (*Model, []msg.Finding), others func() []string) func() (*Model, []msg.Finding) {
-	return sync.OnceValues(func() (*Model, []msg.Finding) {
-		m, found := load()
-		if !hasError(found) {
-			m = knowsSteps(m, others())
-		}
-		return m, found
-	})
+// builtIn is what is worked out from the processes built into SE, each part once, when somebody asks for it.
+type builtIn struct {
+	full  func() (*Model, []msg.Finding)            // the full process as it is written
+	steps func() []string                           // the ids of its steps
+	sizes map[string]func() (*Model, []msg.Finding) // each size as it is installed: it knows the steps of the other one
 }
+
+var builtin = sync.OnceValue(func() *builtIn {
+	b := &builtIn{steps: sync.OnceValue(func() []string { return ids(processfiles.Full) })}
+	b.full = sync.OnceValues(func() (*Model, []msg.Finding) { return loadAll(processfiles.Full) })
+	knows := func(load func() (*Model, []msg.Finding), others func() []string) func() (*Model, []msg.Finding) {
+		return sync.OnceValues(func() (*Model, []msg.Finding) {
+			m, found := load()
+			if !hasError(found) {
+				m = knowsSteps(m, others())
+			}
+			return m, found
+		})
+	}
+	b.sizes = map[string]func() (*Model, []msg.Finding){Full: knows(b.full, func() []string { return ids(processfiles.Small) }),
+		Small: knows(func() (*Model, []msg.Finding) { return loadAll(processfiles.Small) }, b.steps)}
+	return b
+})
 
 func loadAll(fsys fs.FS) (*Model, []msg.Finding) {
 	files, err := read(fsys)
