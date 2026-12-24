@@ -254,7 +254,6 @@ const PagesFormOther known = "pag-013"
 const PagesFormTemplate known = "pag-008"
 const PagesFormTwice known = "pag-014"
 const PagesObs known = "pag-015"
-const PagesSnapshotBroken known = "pag-005"
 const PagesSnapshotLoads known = "pag-006"
 const PagesSnapshotNone known = "pag-004"
 const PagesUnknown known = "pag-001"
@@ -843,7 +842,6 @@ func Errors() []Entry {
 		{ID: PagesChoice, Name: "pages.choice", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: PagesCopies, Name: "pages.copies", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: PagesSnapshotNone, Name: "pages.snapshot.none", Level: "error", Fixed: "what the command needs is not there"},
-		{ID: PagesSnapshotBroken, Name: "pages.snapshot.broken", Level: "error", Fixed: "SE cannot read what it needs"},
 		{ID: PagesSnapshotLoads, Name: "pages.snapshot.loads", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: PagesFormNone, Name: "pages.form.none", Level: "error", Fixed: "SE cannot read what it needs"},
 		{ID: PagesFormTemplate, Name: "pages.form.template", Level: "error", Fixed: "what the command needs is not there"},

@@ -90,8 +90,6 @@ waiting:
       - internal/vc.Report.Lines
       - internal/vc.Report.Short
       - internal/vc.Resume
-  # The comments of a returned copy become notes: open point 1 of #2988, which has no issue of its own yet.
-  - {card: "none yet: OP1 of #2988", parts: [internal/pages/data.ReadBack]}
   - {card: "PG3.3 #2562", parts: [internal/pages/review.Importer.Serve, internal/pages/review.Intake.Take, internal/pages/review.View, internal/pages/review.parse]}
   - card: "VC3.2, the forge door for pull requests and releases"
     parts:

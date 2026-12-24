@@ -31,6 +31,7 @@ No program called these parts, so nobody sees a change. The commits are on `prov
 | Part | Its issue | Commit |
 |---|---|---|
 | The three ways to show an item in a page: a page, a part and a table | #2564, open | Less weight, 6 |
+| Each comment of a returned copy becomes a note, in `pages/data`; `se form` does this in its own way | #2988, open | Less weight, 7 |
 
 ## Sentences that no longer hold
 
