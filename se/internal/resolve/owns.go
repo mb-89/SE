@@ -125,8 +125,7 @@ func partsInOrder(ms []*Manifest) []string {
 // BuiltinTable gives the table of the modules built into SE. The built-in modules own each path once, so it has no
 // error; a module.yaml that does not load is a broken build.
 func BuiltinTable() Table {
-	fsys, root := Builtin()
-	ms, err := Load(fsys, root)
+	ms, err := Load(Builtin())
 	if err != nil {
 		panic("the built-in modules do not load: " + err.Error())
 	}

@@ -181,8 +181,7 @@ func Reload(old *Plan, p Project, names msg.Names, modules []*Manifest) (*Plan, 
 
 // BuiltinPlan gives the plan of the built-in modules (se.Modules) for an empty project.
 func BuiltinPlan(names msg.Names) (*Plan, []*msg.Refusal) {
-	fsys, root := Builtin()
-	ms, err := Load(fsys, root)
+	ms, err := Load(Builtin())
 	if err != nil {
 		return nil, []*msg.Refusal{msg.Refuse(errid.ResolvePortBad, err.Error(), "the built-in modules load",
 			"correct the module.yaml the cause names")}
