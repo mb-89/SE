@@ -111,7 +111,7 @@ func (to *target) leave(g sio.VersionControl, work string) (none bool, no *cli.A
 	if err == nil {
 		at, err = g.Meet(to.base, tip)
 	}
-	if err != nil && !errors.Is(err, sio.ErrNotFound) {
+	if err != nil && !errors.Is(err, port.ErrNotFound) {
 		a := cli.Fail(errid.VcGit, "cannot read "+work+" ("+gitwords.Line(err)+")", "se push again")
 		return false, &a
 	}
@@ -458,7 +458,7 @@ func tested(x sio.IO, main, work, base, id string, changed []string) (said strin
 	}
 	run, err := testsel.Select(x, base, changed, id)
 	switch {
-	case errors.Is(err, sio.ErrNotImplemented):
+	case errors.Is(err, port.ErrNotImplemented):
 		return stop(cli.Stub())
 	case err != nil:
 		return stop(cli.Fail(errid.TestselFailed, "cannot run the tests of the merged tree ("+err.Error()+")", "se push again"))

@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	sio "se/internal/io"
+	"se/internal/io/port"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/items"
 	"se/internal/keep"
@@ -37,7 +38,7 @@ func (t *checkRun) old(r rule, severity, p string, b []byte, found []Finding) []
 	count := func(run *checkRun, p string, by int, n map[string]int) {
 		b, err := run.read(p)
 		if err != nil {
-			unread = unread || run == t && !errors.Is(err, sio.ErrNotFound)
+			unread = unread || run == t && !errors.Is(err, port.ErrNotFound)
 			return
 		}
 		for _, k := range r.places(run, p, b, r.find(run.x, run, p, b)) {
@@ -144,7 +145,7 @@ func (f before) List(dir string) ([]string, error) {
 func (t *checkRun) past() (*checkRun, error) {
 	if t.headID == "" {
 		head, err := t.x.VCS.Tip("HEAD")
-		if errors.Is(err, sio.ErrNotFound) || errors.Is(err, gitwords.ErrNoRepo) {
+		if errors.Is(err, port.ErrNotFound) || errors.Is(err, gitwords.ErrNoRepo) {
 			return nil, nil
 		}
 		if err != nil {

@@ -40,9 +40,17 @@ func machine(t *testing.T) (sio.IO, *osdoor.Fake) {
 
 // ownTags are the tags of the settings themselves, as app.Editable gives them to the program.
 func ownTags() Tags {
-	return Tags{Read: settings.Tags, Set: settings.SetEditable, Drop: settings.DropEditable, Run: settings.RunOf, On: settings.On,
+	own := func(x sio.IO) settings.Doors { return settings.Doors{Files: x.Files, VCS: x.VCS} }
+	return Tags{
+		Read: func(x sio.IO) (map[string]string, []*msg.Refusal) { return settings.Tags(own(x)) },
+		Set: func(x sio.IO, root, path, written string) (string, *msg.Refusal) {
+			return settings.SetEditable(own(x), root, path, written)
+		},
+		Drop: func(x sio.IO, name string) (bool, *msg.Refusal) { return settings.DropEditable(own(x), name) },
+		Run:  func(x sio.IO, dir string) ([]string, bool, *msg.Refusal) { return settings.RunOf(own(x), dir) },
+		On:   func(x sio.IO, name string) bool { return settings.On(own(x), name) },
 		Folders: func(x sio.IO, root string) (out []Folder, _ []*msg.Refusal) {
-			plan := settings.Editable(x, root)
+			plan := settings.Editable(own(x), root)
 			for _, it := range plan.Items {
 				out = append(out, Folder{it.Name, it.Path})
 			}

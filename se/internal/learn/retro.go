@@ -72,7 +72,7 @@ type record struct {
 // reads the records from the newest back to the last overhaul only. A record it cannot read is named in bad.
 func lastRetros(f sio.Files) (last record, since int, bad []string, err error) {
 	names, err := f.List(retrosDir)
-	if errors.Is(err, sio.ErrNotFound) {
+	if errors.Is(err, port.ErrNotFound) {
 		return record{}, 0, nil, nil
 	}
 	if err != nil {
@@ -112,7 +112,7 @@ func readRecord(f sio.Files, n int) (r record, err error) {
 // newest gives the document of the newest retro that can be read.
 func newest(f sio.Files) (int, record, error) {
 	names, err := f.List(retrosDir)
-	if err != nil && !errors.Is(err, sio.ErrNotFound) {
+	if err != nil && !errors.Is(err, port.ErrNotFound) {
 		return 0, record{}, fmt.Errorf("%s cannot be listed: %w", retrosDir, err)
 	}
 	for _, n := range retroNumbers(names) {
@@ -159,7 +159,7 @@ func (p *Pushes) RetroDue(x sio.IO, every int) (bool, error) {
 		return false, err
 	}
 	c, err := x.VCS.Head("HEAD")
-	if errors.Is(err, sio.ErrNotFound) {
+	if errors.Is(err, port.ErrNotFound) {
 		return false, nil
 	}
 	if err != nil {
@@ -482,7 +482,7 @@ const correctionsPath = ".se/corrections.yaml"
 // loose gives the words of each correction that became no check yet.
 func loose(f sio.Files) (out []string, err error) {
 	b, err := f.Read(correctionsPath)
-	if errors.Is(err, sio.ErrNotFound) {
+	if errors.Is(err, port.ErrNotFound) {
 		return nil, nil
 	}
 	if err != nil {

@@ -20,6 +20,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/port"
 )
 
 // kept is the one `git cat-file --batch-command` process of a Real module (SP10, VC1.1 B7). It answers the object
@@ -274,11 +275,11 @@ func (r *Real) show(ref, p string) ([]byte, error) {
 	_, typ, b, err := r.ask("contents", ref+":"+path.Clean(p)) // ./p would be a path from the folder of the process
 	switch {
 	case errors.Is(err, errMissing):
-		return nil, sio.ErrNotFound
+		return nil, port.ErrNotFound
 	case err != nil:
 		return nil, err
 	case typ != "blob":
-		return nil, fmt.Errorf("%s at %s is a %s, not a file: %w", p, ref, typ, sio.ErrNotFound)
+		return nil, fmt.Errorf("%s at %s is a %s, not a file: %w", p, ref, typ, port.ErrNotFound)
 	}
 	return b, nil
 }
@@ -299,7 +300,7 @@ func (r *Real) Files(ref string) (out []string, err error) {
 			return l.files, l.err
 		}
 		defer func() {
-			if err == nil || errors.Is(err, sio.ErrNotFound) {
+			if err == nil || errors.Is(err, port.ErrNotFound) {
 				r.facts().keepFiles(asked, local, listed{id, out, err})
 			}
 		}()
@@ -345,7 +346,7 @@ func (r *Real) Files(ref string) (out []string, err error) {
 		_, typ, _, err := r.ask("info", tree)
 		switch {
 		case errors.Is(err, errMissing):
-			return nil, fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
+			return nil, fmt.Errorf("%s: %w", ref, port.ErrNotFound)
 		case err != nil:
 			return nil, err
 		case typ == "blob":

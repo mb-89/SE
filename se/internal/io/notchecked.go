@@ -28,13 +28,13 @@ func (n NotChecked) Error() string {
 // Unwrap gives the reason; a missing input is ErrNotFound for errors.Is, whether a file or a value.
 func (n NotChecked) Unwrap() error {
 	if n.Err == nil {
-		return ErrNotFound
+		return port.ErrNotFound
 	}
 	return n.Err
 }
 
 // Missing says whether the input is not there; false: it is there, and it cannot be read.
-func (n NotChecked) Missing() bool { return n.Err == nil || errors.Is(n.Err, ErrNotFound) }
+func (n NotChecked) Missing() bool { return n.Err == nil || errors.Is(n.Err, port.ErrNotFound) }
 
 // Need gives nil when a writer gave the value v, else the NotChecked of its reader.
 func Need(v Value, remedy string) error {

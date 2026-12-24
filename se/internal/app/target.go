@@ -12,6 +12,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/port"
 	"se/internal/learn"
 	"se/internal/msg"
 	"se/internal/process"
@@ -167,7 +168,7 @@ func withoutBacklog(x sio.IO, b process.Brief, clipped []string, cut func(string
 			continue
 		}
 		page, err := x.Files.Read(p)
-		if errors.Is(err, sio.ErrNotFound) {
+		if errors.Is(err, port.ErrNotFound) {
 			continue // a file that is gone, but not committed yet
 		}
 		if err != nil {
@@ -191,7 +192,7 @@ func withoutBacklog(x sio.IO, b process.Brief, clipped []string, cut func(string
 // emptied removes all that is below the folder dir; a missing one is no error.
 func emptied(f sio.Files, dir string) error {
 	names, err := f.List(dir)
-	if errors.Is(err, sio.ErrNotFound) {
+	if errors.Is(err, port.ErrNotFound) {
 		return nil
 	}
 	for _, n := range names {

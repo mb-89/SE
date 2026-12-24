@@ -381,7 +381,7 @@ func (r *Real) LogSince(ref string, since time.Time) ([]sio.Commit, error) {
 // Newest: see sio.VersionControl. One git log -<n>, which reads no tree.
 func (r *Real) Newest(ref string, n int) ([]sio.Commit, error) {
 	if _, err := r.tip(ref); errors.Is(err, errMissing) {
-		return nil, fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
+		return nil, fmt.Errorf("%s: %w", ref, port.ErrNotFound)
 	}
 	cs, err := r.commits(ref, "log", "-"+strconv.Itoa(n), "--format=%x1e"+format, "-z")
 	if err != nil {
@@ -463,7 +463,7 @@ func (r *Real) Meet(a, b string) (string, error) {
 		return "", err
 	}
 	if len(ids) == 0 {
-		return "", fmt.Errorf("%s and %s: %w", a, b, sio.ErrNotFound)
+		return "", fmt.Errorf("%s and %s: %w", a, b, port.ErrNotFound)
 	}
 	return ids[0], nil
 }
@@ -613,7 +613,7 @@ func (r *Real) Head(ref string) (sio.Commit, error) {
 	k := r.facts()
 	id, err := r.tip(ref)
 	if errors.Is(err, errMissing) {
-		return sio.Commit{}, fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
+		return sio.Commit{}, fmt.Errorf("%s: %w", ref, port.ErrNotFound)
 	}
 	k.mu.Lock()
 	last, was := k.heads[ref]
@@ -646,7 +646,7 @@ func (r *Real) Tip(ref string) (string, error) {
 	}
 	id, err := r.id(ref)
 	if errors.Is(err, errMissing) || errors.Is(err, gitwords.ErrNoRepo) {
-		return "", fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
+		return "", fmt.Errorf("%s: %w", ref, port.ErrNotFound)
 	}
 	return id, err
 }
@@ -669,7 +669,7 @@ func (r *Real) head(ref, at string) (sio.Commit, error) {
 	}
 	f := strings.Split(out, "\x1f")
 	if len(f) < 5 {
-		return sio.Commit{}, fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
+		return sio.Commit{}, fmt.Errorf("%s: %w", ref, port.ErrNotFound)
 	}
 	c, err := commitOf(f)
 	if err == nil {
@@ -685,7 +685,7 @@ func (r *Real) head(ref, at string) (sio.Commit, error) {
 func noCommit(ref string, err error) error {
 	if s := err.Error(); errors.Is(err, gitwords.ErrNoRepo) || strings.Contains(s, "unknown revision") || strings.Contains(s, "bad revision") ||
 		strings.Contains(s, "ambiguous argument") || strings.Contains(s, "does not have any commits") {
-		return fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
+		return fmt.Errorf("%s: %w", ref, port.ErrNotFound)
 	}
 	return err
 }
@@ -1153,7 +1153,7 @@ func (r *Real) Unstash() error {
 		}
 		return nil
 	}
-	return fmt.Errorf("no stash entry %q: %w", r.aside(), sio.ErrNotFound)
+	return fmt.Errorf("no stash entry %q: %w", r.aside(), port.ErrNotFound)
 }
 
 // Remotes: see sio.VersionControl. The settings name them; the first URL is the one of a fetch.
@@ -1182,7 +1182,7 @@ func (r *Real) Fetch(remote, branch string) error {
 	}
 	_, err := r.git("", "fetch", "-q", "--no-tags", remote, "+refs/heads/"+branch+":refs/remotes/"+remote+"/"+branch)
 	if err != nil && strings.Contains(err.Error(), "couldn't find remote ref") {
-		return fmt.Errorf("%w: %w", err, sio.ErrNotFound)
+		return fmt.Errorf("%w: %w", err, port.ErrNotFound)
 	}
 	return err
 }
@@ -1364,7 +1364,7 @@ func (r *Real) ShowRemote(url, tag, p string) ([]byte, error) {
 	}
 	out, err := t.git("", "cat-file", "blob", "FETCH_HEAD:"+path.Clean(p))
 	if err != nil {
-		return nil, sio.ErrNotFound
+		return nil, port.ErrNotFound
 	}
 	return []byte(out), nil
 }

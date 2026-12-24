@@ -358,7 +358,7 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		if l, err = r.g.Newest("HEAD", 9); err != nil || len(l) != 3 {
 			t.Fatalf("more than there are: %d commits %v; want 3", len(l), err)
 		}
-		if _, err = r.g.Newest("no-such-branch", 2); !errors.Is(err, sio.ErrNotFound) {
+		if _, err = r.g.Newest("no-such-branch", 2); !errors.Is(err, port.ErrNotFound) {
 			t.Fatalf("no such branch: %v", err)
 		}
 	})
@@ -491,10 +491,10 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		}
 		r.orphan("apart")
 		commit("e", nil)
-		if _, err := r.g.Meet("main", "apart"); !errors.Is(err, sio.ErrNotFound) {
+		if _, err := r.g.Meet("main", "apart"); !errors.Is(err, port.ErrNotFound) {
 			t.Errorf("nothing in common: %v", err)
 		}
-		if _, err := r.g.Meet("main", strings.Repeat("12", 20)); !errors.Is(err, sio.ErrNotFound) {
+		if _, err := r.g.Meet("main", strings.Repeat("12", 20)); !errors.Is(err, port.ErrNotFound) {
 			t.Errorf("a commit that is not there: %v", err)
 		}
 	})
@@ -513,7 +513,7 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		if c, err := r.g.Head("HEAD~2"); err != nil || c.ID != first.ID {
 			t.Errorf("HEAD~2 is %s, %v; want %s", c.ID, err, first.ID)
 		}
-		if _, err := r.g.Head("HEAD~3"); !errors.Is(err, sio.ErrNotFound) {
+		if _, err := r.g.Head("HEAD~3"); !errors.Is(err, port.ErrNotFound) {
 			t.Errorf("HEAD~3: %v; want not found", err)
 		}
 	})
@@ -532,7 +532,7 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 				t.Errorf("files at %s: %v %v; want %s", p, fs, err, want)
 			}
 		}
-		if fs, err := r.g.Files(two + ":nope"); !errors.Is(err, sio.ErrNotFound) {
+		if fs, err := r.g.Files(two + ":nope"); !errors.Is(err, port.ErrNotFound) {
 			t.Errorf("files at no path: %v %v; want ErrNotFound", fs, err)
 		}
 	})
@@ -654,7 +654,7 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		if b, err := r.g.Show("HEAD", "se.yaml"); err != nil || string(b) != "a = 1\n" {
 			t.Fatalf("%q %v", b, err)
 		}
-		if _, err := r.g.Show("HEAD", "nope.toml"); !errors.Is(err, sio.ErrNotFound) {
+		if _, err := r.g.Show("HEAD", "nope.toml"); !errors.Is(err, port.ErrNotFound) {
 			t.Fatalf("a missing file: %v", err)
 		}
 	})
@@ -1097,7 +1097,7 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		if !maps.Equal(before, after) {
 			t.Errorf("the fetch brought more than main:\nbefore %v\nafter  %v", before, after)
 		}
-		if err := r.g.Fetch("origin", "no-such-branch"); !errors.Is(err, sio.ErrNotFound) {
+		if err := r.g.Fetch("origin", "no-such-branch"); !errors.Is(err, port.ErrNotFound) {
 			t.Errorf("a branch the remote lacks: %v, want ErrNotFound", err)
 		}
 	})
@@ -1180,7 +1180,7 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		}
 		err := r.g.PushWithLease("origin", "main", other)
 		var moved *sio.Moved
-		if !errors.Is(err, sio.ErrNotMerged) || errors.As(err, &moved) {
+		if !errors.Is(err, port.ErrNotMerged) || errors.As(err, &moved) {
 			t.Errorf("the lease matched but main does not hold it: want ErrNotMerged, got %v", err)
 		}
 		if far, _ := r.far("origin", "main"); len(far) != 2 || far[0] != "other worker" {
@@ -1262,7 +1262,7 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 	})
 	t.Run("reads see a commit made outside the module at once (VC1.1 G4, SP10 freshness)", func(t *testing.T) {
 		r := make(t)
-		if _, err := r.g.Show("HEAD", "a.md"); !errors.Is(err, sio.ErrNotFound) {
+		if _, err := r.g.Show("HEAD", "a.md"); !errors.Is(err, port.ErrNotFound) {
 			t.Fatalf("a.md before: %v", err)
 		}
 		r.outside("a.md", "first\n", "first")
@@ -1276,13 +1276,13 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		if fs, err := r.g.Files("HEAD"); err != nil || strings.Join(fs, " ") != "a.md d/b.md" {
 			t.Fatalf("files after the outside commit: %v %v", fs, err)
 		}
-		if _, err := r.g.Show("HEAD", "d"); !errors.Is(err, sio.ErrNotFound) {
+		if _, err := r.g.Show("HEAD", "d"); !errors.Is(err, port.ErrNotFound) {
 			t.Fatalf("a folder is no file: %v", err)
 		}
-		if _, err := r.g.Show("HEAD", "nope.md"); !errors.Is(err, sio.ErrNotFound) {
+		if _, err := r.g.Show("HEAD", "nope.md"); !errors.Is(err, port.ErrNotFound) {
 			t.Fatalf("a missing file after reads: %v", err)
 		}
-		if _, err := r.g.Show("no-such-ref", "a.md"); !errors.Is(err, sio.ErrNotFound) {
+		if _, err := r.g.Show("no-such-ref", "a.md"); !errors.Is(err, port.ErrNotFound) {
 			t.Fatalf("a missing ref: %v", err)
 		}
 		if _, err := r.g.Files("no-such-ref"); err == nil {
@@ -1487,7 +1487,7 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		if _, err := r.g.Commit("two", nil, []string{"a.md", "b.md"}); err != nil {
 			t.Fatal(err)
 		}
-		if err := errors.Join(r.g.Stash(), r.g.Unstash()); !errors.Is(err, sio.ErrNotFound) {
+		if err := errors.Join(r.g.Stash(), r.g.Unstash()); !errors.Is(err, port.ErrNotFound) {
 			t.Fatalf("nothing to put aside: %v", err)
 		}
 		r.write("a.md", "changed\n")
@@ -1504,7 +1504,7 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		if err := r.g.Unstash(); err != nil {
 			t.Fatal(err)
 		}
-		if err := r.g.Unstash(); !errors.Is(err, sio.ErrNotFound) {
+		if err := r.g.Unstash(); !errors.Is(err, port.ErrNotFound) {
 			t.Fatalf("nothing is put aside: %v; want ErrNotFound", err)
 		}
 		if ch, err := r.g.Changed("HEAD"); err != nil || strings.Join(ch, " ") != "a.md b.md new.md" || r.read("a.md") != "changed\n" || r.read("b.md") != "" {
@@ -1541,10 +1541,10 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		if b, err := r.g.ShowRemote(url, "v1.1.0", "component.yaml"); err != nil || string(b) != "name: obs\nhelp: v1.1.0\n" {
 			t.Errorf("show remote v1.1.0: %q %v", b, err)
 		}
-		if _, err := r.g.ShowRemote(url, "v1.0.0", "se.yaml"); !errors.Is(err, sio.ErrNotFound) {
+		if _, err := r.g.ShowRemote(url, "v1.0.0", "se.yaml"); !errors.Is(err, port.ErrNotFound) {
 			t.Errorf("a file the release lacks: %v, want ErrNotFound", err)
 		}
-		if _, err := r.g.ShowRemote(url, "v9.0.0", "component.yaml"); err == nil || errors.Is(err, sio.ErrNotFound) {
+		if _, err := r.g.ShowRemote(url, "v9.0.0", "component.yaml"); err == nil || errors.Is(err, port.ErrNotFound) {
 			t.Errorf("a tag the remote lacks: %v, want git's error", err)
 		}
 		if _, err := r.g.RemoteTags(url + "-none"); err == nil {
@@ -1613,7 +1613,7 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		if _, err := g.Files("HEAD"); !errors.Is(err, gitwords.ErrNoRepo) {
 			t.Fatalf("files: %v", err)
 		}
-		if _, err := g.Head("HEAD"); !errors.Is(err, sio.ErrNotFound) { // a folder with no repository has no commit
+		if _, err := g.Head("HEAD"); !errors.Is(err, port.ErrNotFound) { // a folder with no repository has no commit
 			t.Fatalf("head: %v", err)
 		}
 	})

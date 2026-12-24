@@ -13,6 +13,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/port"
 	"se/internal/keep"
 	wstate "se/internal/work/state"
 )
@@ -48,7 +49,7 @@ func Handover(x sio.IO) cli.Answer {
 		head = c.ID
 	}
 	was, err := x.Files.Read(handoverPath)
-	if err == nil || errors.Is(err, sio.ErrNotFound) { // a note that cannot be read stays
+	if err == nil || errors.Is(err, port.ErrNotFound) { // a note that cannot be read stays
 		err = keep.Replace(x.Files, handoverPath, owner, was, []byte(handoverText(st, head, byHand(was))))
 	}
 	if err != nil {
@@ -180,7 +181,7 @@ func handoverBody(st Status) string {
 // b is the note as it was read.
 func LastHandover(f sio.Files) (text string, b []byte, err error) {
 	b, err = f.Read(handoverPath)
-	if errors.Is(err, sio.ErrNotFound) {
+	if errors.Is(err, port.ErrNotFound) {
 		return "", nil, nil
 	} else if err != nil {
 		return "", nil, err

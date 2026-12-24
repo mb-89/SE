@@ -110,7 +110,7 @@ func (t *checkRun) graph() *graph {
 		}
 	})
 	for i, p := range ps {
-		if !errors.Is(errs[i], sio.ErrNotFound) {
+		if !errors.Is(errs[i], port.ErrNotFound) {
 			t.miss("", errs[i])
 		}
 		if texts[i] != nil {
@@ -143,7 +143,7 @@ type past struct {
 func lastPush(x sio.IO) (id string, doubt, err error) {
 	g := x.VCS
 	head, err := g.Tip("HEAD")
-	if errors.Is(err, sio.ErrNotFound) {
+	if errors.Is(err, port.ErrNotFound) {
 		return "", nil, nil
 	}
 	if err != nil {
@@ -162,7 +162,7 @@ func lastPush(x sio.IO) (id string, doubt, err error) {
 	for _, dev := range devs {
 		far, err := g.Tip(dev)
 		if err != nil {
-			if !errors.Is(err, sio.ErrNotFound) {
+			if !errors.Is(err, port.ErrNotFound) {
 				doubt = cmp.Or(doubt, err)
 			}
 			continue
@@ -171,7 +171,7 @@ func lastPush(x sio.IO) (id string, doubt, err error) {
 			doubt = noBranch // no branch is checked out, as while se push checks its merge, or this is the dev branch and Git did not say so
 		}
 		base, err := g.Meet(far, head)
-		if errors.Is(err, sio.ErrNotFound) { // a shallow clone without it: the oldest commit of the work that it has
+		if errors.Is(err, port.ErrNotFound) { // a shallow clone without it: the oldest commit of the work that it has
 			_, from, no := g.Trailed(dev+"..HEAD", FitsTrailer)
 			if no != nil || len(from) == 0 {
 				return head, err, no
@@ -219,13 +219,13 @@ func looksFrom(x sio.IO, ref, head string) (string, error) {
 		}
 	}
 	b, err := x.Files.Read(lineFile)
-	if err != nil && !errors.Is(err, sio.ErrNotFound) {
+	if err != nil && !errors.Is(err, port.ErrNotFound) {
 		return "", err
 	}
 	said = append(said, strings.TrimSpace(string(b)))
 	for _, v := range said {
 		id, err := x.VCS.Tip(v)
-		if v != "" && !errors.Is(err, sio.ErrNotFound) {
+		if v != "" && !errors.Is(err, port.ErrNotFound) {
 			return id, err
 		}
 	}
@@ -235,7 +235,7 @@ func looksFrom(x sio.IO, ref, head string) (string, error) {
 // had says whether the project was an SE project at the commit.
 func had(g sio.VersionControl, rev string) (bool, error) {
 	b, err := g.Show(rev, sio.ProjectFile)
-	if errors.Is(err, sio.ErrNotFound) {
+	if errors.Is(err, port.ErrNotFound) {
 		return false, nil
 	}
 	return err == nil && port.MarkOf(b) != sio.Foreign, err
@@ -278,7 +278,7 @@ func (t *checkRun) at(base string) (*past, error) {
 	nodes := func(p string) []Node {
 		b, err := t.x.VCS.Show(base, p)
 		if err != nil { // the file came since
-			if !errors.Is(err, sio.ErrNotFound) {
+			if !errors.Is(err, port.ErrNotFound) {
 				t.miss("", err)
 			}
 			return nil

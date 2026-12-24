@@ -53,7 +53,7 @@ func Flow(g sio.VersionControl) (is bool, err error) {
 		if len(ps) > 0 && no == nil {
 			return true, nil
 		}
-		if no != nil && !errors.Is(no, sio.ErrNotFound) && !gitwords.None(no) {
+		if no != nil && !errors.Is(no, port.ErrNotFound) && !gitwords.None(no) {
 			err = cmp.Or(err, no)
 		}
 	}

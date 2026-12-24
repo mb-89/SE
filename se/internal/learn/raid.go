@@ -13,6 +13,7 @@ import (
 
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/port"
 	"se/internal/keep"
 )
 
@@ -66,7 +67,7 @@ func loadRaid(f sio.Files) ([]entry, error) {
 			raidFolder+"/R1.md, by the template se-std/item/raid, and delete the table")
 	}
 	names, err := f.List(raidFolder)
-	if errors.Is(err, sio.ErrNotFound) {
+	if errors.Is(err, port.ErrNotFound) {
 		return nil, nil
 	} else if err != nil {
 		return nil, err

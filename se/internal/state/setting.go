@@ -13,6 +13,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/port"
 	"se/internal/keep"
 	"se/internal/msg"
 	"se/internal/resolve"
@@ -221,7 +222,7 @@ type layer struct {
 func read(x sio.IO, scope, p string) (layer, error) {
 	l := layer{scope: scope, path: p, keys: map[string]string{}, whys: map[string]string{}, bys: map[string]string{}}
 	b, err := x.Files.Read(p)
-	if errors.Is(err, sio.ErrNotFound) {
+	if errors.Is(err, port.ErrNotFound) {
 		return l, nil
 	} else if err != nil {
 		return l, err
@@ -255,11 +256,11 @@ func Restored(x sio.IO, chat string) (lost string, err error) {
 	if p == "" || Mode(x) != "SE" {
 		return "", nil
 	}
-	if _, err := x.Files.Read(p); !errors.Is(err, sio.ErrNotFound) {
+	if _, err := x.Files.Read(p); !errors.Is(err, port.ErrNotFound) {
 		return "", nil // a file SE cannot read stays: its reader says so
 	}
 	entries, err := x.Harness.Transcript(chat)
-	if err != nil && !errors.Is(err, sio.ErrNoTranscript) { // none: nothing to rebuild
+	if err != nil && !errors.Is(err, port.ErrNoTranscript) { // none: nothing to rebuild
 		return "", err
 	}
 	var tools *resolve.Registry

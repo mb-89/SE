@@ -8,6 +8,7 @@ import (
 
 	"se/internal/derived"
 	sio "se/internal/io"
+	"se/internal/io/port"
 	"se/internal/learn/retro"
 	"se/internal/sentinel/line"
 	"se/internal/state"
@@ -86,7 +87,7 @@ func CommitTakes(x sio.IO, files []Staged, brings []string, chat string) ([]Take
 	switch _, err := x.VCS.Tip("HEAD"); {
 	case err == nil:
 		bases = append([]string{"HEAD"}, brings...)
-	case !errors.Is(err, sio.ErrNotFound): // else it is the first commit
+	case !errors.Is(err, port.ErrNotFound): // else it is the first commit
 		return nil, err
 	}
 	blobs := map[string]string{}
@@ -135,7 +136,7 @@ func (s staged) Look(p string, most int) (int64, []byte, error) {
 	case !ok:
 		return s.Files.Look(p, most)
 	case id == "":
-		return 0, nil, sio.ErrNotFound
+		return 0, nil, port.ErrNotFound
 	default:
 		return s.git.Object(id, most)
 	}

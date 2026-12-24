@@ -7,7 +7,6 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
 	"se/internal/msg"
@@ -20,7 +19,7 @@ type world struct {
 	t    *testing.T
 	tree *files.Fake
 	g    *vcs.Fake
-	x    sio.IO
+	x    Doors
 }
 
 const root = "/w/app"
@@ -35,7 +34,7 @@ func newWorld(t *testing.T, seYAML string) *world {
 			t.Fatal(err)
 		}
 	}
-	w := &world{t: t, tree: tree, g: g, x: sio.IO{Files: tree, VCS: g}}
+	w := &world{t: t, tree: tree, g: g, x: Doors{Files: tree, VCS: g}}
 	w.write(ProjectFile, seYAML)
 	return w
 }

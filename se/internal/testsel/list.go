@@ -12,6 +12,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/port"
 	"se/internal/state"
 )
 
@@ -46,7 +47,7 @@ type check struct {
 // listOf reads the list of the project; none: no file, no check.
 func listOf(x sio.IO) ([]check, error) {
 	b, err := x.Files.Read(ListPath)
-	if errors.Is(err, sio.ErrNotFound) {
+	if errors.Is(err, port.ErrNotFound) {
 		return nil, nil
 	}
 	if err != nil {

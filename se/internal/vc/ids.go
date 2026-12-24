@@ -20,8 +20,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"se/internal/errid"
-	sio "se/internal/io"
-	"se/internal/io/port"
+	sio "se/internal/io/port"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/keep"
 	"se/internal/msg"
@@ -260,7 +259,7 @@ func flatten(at string, v any, out map[string]any) {
 
 // addPrefix adds the dotted key ids.prefixes.<prefix> to the end of se.yaml (U7). The calling step commits it.
 func addPrefix(w Workspace, prefix, description string) error {
-	if !port.IsProject(w.Files) { // SE writes nothing into the se.yaml of another tool (C13)
+	if !sio.IsProject(w.Files) { // SE writes nothing into the se.yaml of another tool (C13)
 		return refuse(errid.VcIdNew, "the prefix "+prefix+" is new, and this repository is no SE project", "an SE project keeps its new prefixes in "+settingsFile,
 			"run se new to make it one, or use a prefix of SE")
 	}
@@ -270,7 +269,7 @@ func addPrefix(w Workspace, prefix, description string) error {
 	}
 	line := PrefixKeys + prefix + ": " + strings.TrimSpace(string(v)) + "\n"
 	err = w.Files.Update(settingsFile, w.By, func(old []byte) ([]byte, error) {
-		return port.AddKeys(old, line)
+		return sio.AddKeys(old, line)
 	})
 	if err != nil {
 		return refuse(errid.StateWrite, "the prefix "+prefix+" cannot be added to "+settingsFile+": "+firstLine(err),

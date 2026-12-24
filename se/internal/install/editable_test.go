@@ -146,7 +146,7 @@ func TestFailedBuildKeepsTheLastGood(t *testing.T) {
 	if a, _ := run(p.x, "", "install", "--editable", "/h/echo"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "undefined: x") {
 		t.Fatalf("the first build fails: %+v", a)
 	}
-	if tags, _ := settings.Tags(p.x); len(tags) != 0 || len(p.record().Components) != 0 {
+	if tags, _ := settings.Tags(settings.Doors{Files: p.x.Files, VCS: p.x.VCS}); len(tags) != 0 || len(p.record().Components) != 0 {
 		t.Errorf("it left the tag %v and the record %+v", tags, p.record())
 	}
 	p.fail = ""

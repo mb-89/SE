@@ -19,6 +19,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/port"
 	"se/internal/io/vcs/gitwords"
 )
 
@@ -454,7 +455,7 @@ func (f *Fake) Head(ref string) (sio.Commit, error) {
 		if ref == "" {
 			ref = "HEAD"
 		}
-		return sio.Commit{}, fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
+		return sio.Commit{}, fmt.Errorf("%s: %w", ref, port.ErrNotFound)
 	}
 	return f.graph.commits[id].out(), nil
 }
@@ -538,7 +539,7 @@ func textID(tree map[string][]byte, p string) string {
 func (f *Fake) Newest(ref string, n int) ([]sio.Commit, error) {
 	l, err := f.Log(ref)
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
+		return nil, fmt.Errorf("%s: %w", ref, port.ErrNotFound)
 	}
 	l = l[:min(n, len(l))]
 	for i := range l {
@@ -562,7 +563,7 @@ func (f *Fake) Show(ref, p string) ([]byte, error) {
 	}
 	b, ok := f.treeOf(id)[path.Clean(p)]
 	if err != nil || !ok {
-		return nil, sio.ErrNotFound
+		return nil, port.ErrNotFound
 	}
 	return bytes.Clone(b), nil
 }
@@ -574,7 +575,7 @@ func (f *Fake) Files(ref string) ([]string, error) {
 	part = part && below != "."
 	id, err := f.resolve(at)
 	if err != nil && part && f.repo { // as git does, for a commit or a folder that is not there
-		return nil, fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
+		return nil, fmt.Errorf("%s: %w", ref, port.ErrNotFound)
 	}
 	if err != nil {
 		return nil, err
@@ -583,7 +584,7 @@ func (f *Fake) Files(ref string) ([]string, error) {
 		return f.Tree.IsLocal(p) || part && p != below && !strings.HasPrefix(p, below+"/")
 	})
 	if part && len(out) == 0 { // git keeps no empty folder
-		return nil, fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
+		return nil, fmt.Errorf("%s: %w", ref, port.ErrNotFound)
 	}
 	return out, nil
 }
@@ -914,7 +915,7 @@ func (f *Fake) Stash() error {
 func (f *Fake) Unstash() error {
 	defer f.lock()()
 	if len(f.stashes) == 0 {
-		return fmt.Errorf("no stash entry: %w", sio.ErrNotFound)
+		return fmt.Errorf("no stash entry: %w", port.ErrNotFound)
 	}
 	aside, head, now := f.stashes[len(f.stashes)-1], f.treeOf(f.tip()), f.Tree.Snapshot()
 	for p := range aside {
@@ -993,7 +994,7 @@ func (f *Fake) PushWithLease(remote, branch, expect string) error {
 	}
 	id, ok := f.refs["refs/heads/"+branch]
 	if expect != "" && !f.ancestors(id)[expect] {
-		return fmt.Errorf("push %s to %s: %s is not in %s: %w", branch, remote, expect, branch, sio.ErrNotMerged)
+		return fmt.Errorf("push %s to %s: %s is not in %s: %w", branch, remote, expect, branch, port.ErrNotMerged)
 	}
 	if ok && b.Refs[branch] == id {
 		return nil // git: "up to date"; with nothing to send it does not look at the lease
@@ -1013,7 +1014,7 @@ func (f *Fake) Fetch(remote, branch string) error {
 	}
 	id, ok := b.Refs[branch]
 	if !ok {
-		return fmt.Errorf("fatal: couldn't find remote ref %s: %w", branch, sio.ErrNotFound)
+		return fmt.Errorf("fatal: couldn't find remote ref %s: %w", branch, port.ErrNotFound)
 	}
 	f.refs["refs/remotes/"+remote+"/"+branch] = id
 	return nil
@@ -1264,7 +1265,7 @@ func (f *Fake) ShowRemote(url, tag, p string) ([]byte, error) {
 	}
 	data, ok := f.treeOf(id)[path.Clean(p)]
 	if !ok {
-		return nil, sio.ErrNotFound
+		return nil, port.ErrNotFound
 	}
 	return bytes.Clone(data), nil
 }

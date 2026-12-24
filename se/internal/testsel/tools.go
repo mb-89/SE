@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	sio "se/internal/io"
+	"se/internal/io/port"
 )
 
 // pyTests is the Python adapter (C19 standard: pytest-testmon 2.x). testmon keeps its own selection key: it runs the
@@ -44,7 +45,7 @@ func pytestStopped(r sio.Result, err error) error {
 	case err != nil:
 		return err
 	case r.Exit == 4 && strings.Contains(r.Stderr, "unrecognized arguments: --testmon"):
-		return fmt.Errorf("pytest-testmon %w; remedy: se test --all runs every test without it; or pip install pytest-testmon", sio.ErrNotInstalled)
+		return fmt.Errorf("pytest-testmon %w; remedy: se test --all runs every test without it; or pip install pytest-testmon", port.ErrNotInstalled)
 	case r.Exit != 0 && r.Exit != 1 && r.Exit != 5: // 1: tests failed, 5: no test
 		said := LastLine(r.Stdout + "\n" + r.Stderr)
 		if m := pytestError.FindStringSubmatch(r.Stdout + "\n" + r.Stderr); m != nil { // it could not load the tests
@@ -178,7 +179,7 @@ const ownJest = "node_modules/jest/bin/jest.js"
 // file, which SE does not run. A project with none, or a machine with no node, takes the jest of the PATH.
 func runJest(x sio.IO, args ...string) (sio.Result, error) {
 	if _, err := x.Files.Read(ownJest); err == nil {
-		if r, err := x.Programs.Run("node", append([]string{ownJest}, args...), ""); !errors.Is(err, sio.ErrNotInstalled) {
+		if r, err := x.Programs.Run("node", append([]string{ownJest}, args...), ""); !errors.Is(err, port.ErrNotInstalled) {
 			return r, err
 		}
 	}

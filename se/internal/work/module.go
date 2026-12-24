@@ -285,7 +285,7 @@ type tip struct{ head, cut string }
 
 func (h HubGit) tip() (tip, error) {
 	c, cut, err := h.newest("HEAD")
-	if errors.Is(err, sio.ErrNotFound) {
+	if errors.Is(err, port.ErrNotFound) {
 		return tip{}, nil
 	}
 	return tip{c.ID, cut}, err
@@ -340,7 +340,7 @@ func (g readGit) upTo(h HubGit, now tip) (marks []sio.Commit, from []string, hel
 
 func (g readGit) Head(string) (sio.Commit, error) {
 	if g.head == "" {
-		return sio.Commit{}, sio.ErrNotFound
+		return sio.Commit{}, port.ErrNotFound
 	}
 	return sio.Commit{ID: g.head}, nil
 }
@@ -355,7 +355,7 @@ func (g readGit) Files(ref string) ([]string, error) {
 	}
 	err, known := g.held[ref]
 	if !known {
-		if _, err = g.HubGit.Files(ref); err == nil || errors.Is(err, sio.ErrNotFound) {
+		if _, err = g.HubGit.Files(ref); err == nil || errors.Is(err, port.ErrNotFound) {
 			g.held[ref] = err
 		}
 	}

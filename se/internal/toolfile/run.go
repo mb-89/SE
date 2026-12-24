@@ -14,6 +14,7 @@ import (
 	"se/internal/api"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/port"
 	"se/internal/module"
 	"se/internal/msg"
 	"se/internal/resolve"
@@ -237,7 +238,7 @@ func (x *project) failed(t *Tool, command string, err error) error {
 
 // noNode turns the error of a machine without Node into a refusal.
 func noNode(tool string, err error) error {
-	if errors.Is(err, sio.ErrNotInstalled) {
+	if errors.Is(err, port.ErrNotInstalled) {
 		return msg.Refuse(errid.ToolfileNode, tool+" is a tool file, and this machine has no Node to run it", "the program node on the PATH", "install Node.js, then run it again")
 	}
 	return err

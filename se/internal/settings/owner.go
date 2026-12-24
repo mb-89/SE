@@ -16,8 +16,7 @@ import (
 
 	"se/internal/api"
 	"se/internal/errid"
-	sio "se/internal/io"
-	"se/internal/io/port"
+	sio "se/internal/io/port"
 	"se/internal/msg"
 	"se/internal/resolve"
 )
@@ -183,7 +182,7 @@ func (o *Service) Follow() error {
 		return err
 	}
 	found := notInForce(probs)
-	if len(files) > 0 && files[0].err == nil && port.MarkOf(files[0].data) == sio.Unmarked {
+	if len(files) > 0 && files[0].err == nil && sio.MarkOf(files[0].data) == sio.Unmarked {
 		found = append(found, finding(errid.SettingsNoMark.String(), NoMark()))
 	}
 	found = slices.DeleteFunc(found, func(m msg.Message) bool {
@@ -213,7 +212,7 @@ func (o *Service) files() []file {
 		return file{p, chat, b, err}, !errors.Is(err, sio.ErrNotFound)
 	}
 	f, ok := read(ProjectFile, "")
-	if !ok || f.err == nil && port.MarkOf(f.data) == sio.Foreign {
+	if !ok || f.err == nil && sio.MarkOf(f.data) == sio.Foreign {
 		return nil
 	}
 	out := []file{f}

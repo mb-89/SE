@@ -47,14 +47,4 @@ const (
 	ProjectFile = port.ProjectFile
 	ScratchDir  = port.ScratchDir
 	ScriptsDir  = port.ScriptsDir
-	Unmarked    = port.Unmarked
-)
-
-var (
-	ErrNoPlace        = port.ErrNoPlace
-	ErrNoTranscript   = port.ErrNoTranscript
-	ErrNotFound       = port.ErrNotFound
-	ErrNotImplemented = port.ErrNotImplemented
-	ErrNotInstalled   = port.ErrNotInstalled
-	ErrNotMerged      = port.ErrNotMerged
 )

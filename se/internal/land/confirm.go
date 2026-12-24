@@ -195,7 +195,7 @@ func askID(f sio.Files, step, dev string) (string, error) {
 	for n, id := 2, step; ; n, id = n+1, fmt.Sprintf("%s.%d", step, n) {
 		b, err := f.Read(vc.AskPath(id))
 		if err != nil || strings.Contains(string(b), dev) {
-			if err != nil && !errors.Is(err, sio.ErrNotFound) {
+			if err != nil && !errors.Is(err, port.ErrNotFound) {
 				return "", err
 			}
 			return id, nil

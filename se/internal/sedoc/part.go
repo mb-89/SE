@@ -5,10 +5,9 @@ import (
 
 	"se/internal/errid"
 	"se/internal/gate"
-	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
-	"se/internal/io/port"
+	sio "se/internal/io/port"
 	"se/internal/module"
 	"se/internal/msg"
 	"se/internal/resolve"
@@ -29,10 +28,10 @@ func start(mem *files.Memory, env map[string]string, top string, h sio.Hub, told
 	if err != nil {
 		return func() {}
 	}
-	home := port.Home(env)
+	home := sio.Home(env)
 	owned := resolve.BuiltinTable() // the owned and local paths of the modules (MOD1.5)
 	fs := gate.Files(ModuleName, env, files.Real{Root: top, Rules: files.Rules{Owners: Owners(files.Owners(owned.Owners)), Local: owned.Local,
-		Temp: port.Temp(env), Install: home + "/.se", Home: home}, Clock: clock.Real{}, Memory: mem}, told)
+		Temp: sio.Temp(env), Install: home + "/.se", Home: home}, Clock: clock.Real{}, Memory: mem}, told)
 	stop, err := (&Service{Files: fs, Top: top, Clock: clock.Real{}, Std: std.FS, Changed: func() ([]string, error) { return changed(p) },
 		Permit: func(a *msg.Action) error { return permitted(p, a) }}).Serve(p)
 	if err != nil {

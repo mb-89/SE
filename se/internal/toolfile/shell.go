@@ -6,6 +6,7 @@ import (
 
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/port"
 )
 
 // Call is the call (sio.Calls) that gives the command line the tool files of the project: a Shell, or nil for none. The
@@ -56,7 +57,7 @@ func (s Shell) run(other Launch, name string, args []string, stdin io.Reader, st
 	case t == nil && why != nil && (other == nil || why.ID != errid.ToolfileName):
 		return 0, why
 	case t == nil && other == nil:
-		return 0, sio.ErrNotImplemented
+		return 0, port.ErrNotImplemented
 	case t == nil:
 		return other(name, args, stdin, stdout, stderr)
 	}

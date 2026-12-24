@@ -351,7 +351,7 @@ func (t *checkRun) same(rule, id string) []string {
 	ps = slices.Clone(ps)
 	old := func(p string) bool {
 		b, err := was.x.Files.Read(p)
-		if err != nil && !errors.Is(err, sio.ErrNotFound) {
+		if err != nil && !errors.Is(err, port.ErrNotFound) {
 			t.miss(rule, err)
 		}
 		return err == nil && vc.NormalID(vc.ItemID(b)) == vc.NormalID(id)
@@ -375,7 +375,7 @@ func (t *checkRun) modules(rule string) []Module {
 		t.modsRead = true
 		t.mods0, t.modsErr = Modules(t.x.Files)
 	}
-	if none := errors.Is(t.modsErr, sio.ErrNotFound); !none || rule != "" && !(t.whole && len(t.elements()) > 0) {
+	if none := errors.Is(t.modsErr, port.ErrNotFound); !none || rule != "" && !(t.whole && len(t.elements()) > 0) {
 		t.miss(rule, t.modsErr)
 	}
 	return slices.Clone(t.mods0)

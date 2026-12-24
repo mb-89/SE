@@ -16,6 +16,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/port"
 	"se/internal/msg"
 	"se/internal/testkit/hubkit"
 )
@@ -298,7 +299,7 @@ func TestShell(t *testing.T) {
 	if code, err := s.Or(other)("greeter", []string{"greet"}, nil, nil, nil); code != 7 || err != nil {
 		t.Errorf("an agent's own command: %d %v", code, err)
 	}
-	s.Programs = script{run: func(string, []string) (int, error) { return 0, sio.ErrNotInstalled }}
+	s.Programs = script{run: func(string, []string) (int, error) { return 0, port.ErrNotInstalled }}
 	_, err = s.Or(other)("greeter", []string{"greet"}, nil, nil, nil)
 	refusal(t, err, errid.ToolfileNode, "install Node.js")
 }

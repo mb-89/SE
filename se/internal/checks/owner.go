@@ -603,7 +603,7 @@ func (o *Owner) check(ps []string) error {
 		was, held := o.files[p]
 		b, err := o.x.Files.Read(p)
 		delete(o.bad, p)
-		if err != nil && !errors.Is(err, sio.ErrNotFound) {
+		if err != nil && !errors.Is(err, port.ErrNotFound) {
 			o.bad[p] = err
 			delete(o.files, p)
 			o.trace = nil

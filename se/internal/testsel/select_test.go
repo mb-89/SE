@@ -17,6 +17,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/harness"
+	"se/internal/io/port"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
 )
@@ -145,7 +146,7 @@ func TestGoAll(t *testing.T) {
 func TestGoModAffectsAll(t *testing.T) {
 	x, _, _, _ := goWorld(t)
 	r, err := goTests(x, selection{changed: []string{"go.mod"}})
-	if !errors.Is(err, sio.ErrNotImplemented) || r.total != 0 { // go test is not taught: it was asked to run
+	if !errors.Is(err, port.ErrNotImplemented) || r.total != 0 { // go test is not taught: it was asked to run
 		t.Fatalf("%+v %v", r, err)
 	}
 	r, err = goTests(x, selection{changed: []string{"README.md"}})

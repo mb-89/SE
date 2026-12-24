@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	sio "se/internal/io"
+	"se/internal/io/port"
 	"se/internal/io/vcs/gitwords"
 )
 
@@ -20,11 +20,11 @@ func (r *Real) Object(name string, most int) (int64, []byte, error) {
 	_, typ, n, err := r.ask("info", name)
 	switch {
 	case errors.Is(err, errMissing):
-		return 0, nil, sio.ErrNotFound
+		return 0, nil, port.ErrNotFound
 	case err != nil:
 		return 0, nil, err
 	case typ != "blob":
-		return 0, nil, fmt.Errorf("%s is a %s, not a file: %w", name, typ, sio.ErrNotFound)
+		return 0, nil, fmt.Errorf("%s is a %s, not a file: %w", name, typ, port.ErrNotFound)
 	}
 	size, err := strconv.ParseInt(string(n), 10, 64)
 	if err != nil || most == 0 || size > mostRead {
@@ -58,7 +58,7 @@ func (f *Fake) Object(name string, most int) (int64, []byte, error) {
 			}
 		}
 	}
-	return 0, nil, sio.ErrNotFound
+	return 0, nil, port.ErrNotFound
 }
 
 // BlobID gives the id that Git gives the file content b in a repository of SHA-1.

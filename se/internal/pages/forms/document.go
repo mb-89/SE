@@ -9,6 +9,7 @@ import (
 	"se/internal/api"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/port"
 	"se/internal/msg"
 	"se/internal/pages"
 	"se/internal/pages/data"
@@ -105,7 +106,7 @@ type folder struct {
 
 func (f folder) Read(name string) ([]byte, error) {
 	b, err := f.files.Read(f.dir + name)
-	if errors.Is(err, sio.ErrNotFound) {
+	if errors.Is(err, port.ErrNotFound) {
 		err = fs.ErrNotExist
 	}
 	return b, err
@@ -120,7 +121,7 @@ func (f folder) Write(name string, b []byte) error {
 
 func (f folder) List() ([]string, error) {
 	names, err := f.files.List(f.dir)
-	if errors.Is(err, sio.ErrNotFound) {
+	if errors.Is(err, port.ErrNotFound) {
 		return nil, nil
 	}
 	return names, err

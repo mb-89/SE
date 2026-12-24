@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	sio "se/internal/io"
+	"se/internal/io/port"
 	"se/internal/io/port/shellword"
 	"se/internal/keep"
 )
@@ -64,7 +65,7 @@ func StartHooks(x sio.IO, release string) (moved, missing string) {
 // nothing else: any other folder is the person's, also one that this branch does not have.
 func adopt(x sio.IO) (says string, done bool) {
 	ps, err := x.Files.List(olderDir)
-	if errors.Is(err, sio.ErrNotFound) || err == nil && len(ps) == 0 {
+	if errors.Is(err, port.ErrNotFound) || err == nil && len(ps) == 0 {
 		return "Git looks for its hooks in " + olderDir + ", which is not in this branch, so no hook runs, also no check of the person's pushes. Tell the person. " +
 			"Did se pre-push --on set it, they run: git config --unset core.hooksPath; then se pre-push --on", false
 	}

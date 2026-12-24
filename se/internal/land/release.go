@@ -83,7 +83,7 @@ func unmade(x sio.IO, untracked, dirty []string) (u, d []string, err error) {
 			version, record := strings.CutSuffix(name, ".yaml")
 			if _, number := semver(version); in && record && number {
 				_, no := x.VCS.Show("HEAD", p)
-				if errors.Is(no, sio.ErrNotFound) {
+				if errors.Is(no, port.ErrNotFound) {
 					no = errors.Join(x.VCS.Unstage([]string{p}), x.Files.Remove(p, owner))
 					err = errors.Join(err, no)
 					continue
@@ -442,7 +442,7 @@ func (h noChat) Caller(env map[string]string) sio.Caller {
 // stopped answers a release that could not do the step what: a part not built, a newer stored format, or SE's
 // own failure.
 func stopped(err error, what string) cli.Answer {
-	if errors.Is(err, sio.ErrNotImplemented) {
+	if errors.Is(err, port.ErrNotImplemented) {
 		return cli.Stub()
 	}
 	if id, cause, remedy, ok := api.AsRefusal(err); ok {

@@ -12,6 +12,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/port"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/state"
 )
@@ -74,7 +75,7 @@ func asOne(x sio.IO, schema state.Schema, remote string, refs bool, in io.Reader
 		c, err := x.VCS.Head("refs/remotes/" + remote + "/" + main)
 		if err == nil {
 			far = c.ID
-		} else if !errors.Is(err, sio.ErrNotFound) {
+		} else if !errors.Is(err, port.ErrNotFound) {
 			return unchecked(err)
 		}
 		lines = []string{"HEAD " + head.ID + " refs/heads/" + main + " " + far}
@@ -152,13 +153,13 @@ func judge(x sio.IO, remote, main, release string, lines []string) cli.Answer {
 // a branch that the remote does not have, the commits count that its default branch main lacks. On a branch of work those count that
 // no branch of the remote has.
 func losses(x sio.IO, remote, main, id, far string, work bool) cli.Answer {
-	err := sio.ErrNotFound
+	err := port.ErrNotFound
 	if strings.Trim(far, "0") != "" {
 		_, err = x.VCS.Head(far)
 	}
-	if errors.Is(err, sio.ErrNotFound) {
+	if errors.Is(err, port.ErrNotFound) {
 		var c sio.Commit
-		if c, err = x.VCS.Head("refs/remotes/" + remote + "/" + main); errors.Is(err, sio.ErrNotFound) { // nothing to compare with
+		if c, err = x.VCS.Head("refs/remotes/" + remote + "/" + main); errors.Is(err, port.ErrNotFound) { // nothing to compare with
 			return cli.Result("")
 		}
 		far = c.ID

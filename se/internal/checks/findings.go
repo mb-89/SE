@@ -14,6 +14,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/port"
 	"se/internal/msg"
 	"se/internal/sentinel/sentinelname"
 	"se/internal/state"
@@ -249,7 +250,7 @@ func Blocking(x sio.IO, changed []string) (Report, error) {
 		if f.Severity != "critical" && f.Severity != "error" {
 			continue
 		}
-		if _, err := x.Files.Read(f.Path); mine && errors.Is(err, sio.ErrNotFound) {
+		if _, err := x.Files.Read(f.Path); mine && errors.Is(err, port.ErrNotFound) {
 			if err := keepFindings(x, f.Path, nil, nil); err != nil {
 				return r, err
 			}

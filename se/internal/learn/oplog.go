@@ -12,6 +12,7 @@ import (
 	"se/internal/api"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/port"
 	"se/internal/keep"
 )
 
@@ -91,7 +92,7 @@ func callInto(x sio.IO, name, args string, out any) error {
 func logLines(x sio.IO) ([]string, error) {
 	b, err := x.Files.Read(opLogPath)
 	switch {
-	case errors.Is(err, sio.ErrNotFound):
+	case errors.Is(err, port.ErrNotFound):
 		return nil, nil
 	case err != nil:
 		return nil, err

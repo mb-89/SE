@@ -10,6 +10,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/port"
 	"se/internal/keep"
 )
 
@@ -37,7 +38,7 @@ func list(x sio.IO, model []Step, step Step, later []string) (string, error) {
 	}
 	names, err := x.Files.List(strings.TrimSuffix(docsDir, "/"))
 	if err != nil {
-		if errors.Is(err, sio.ErrNotFound) {
+		if errors.Is(err, port.ErrNotFound) {
 			return "", nil
 		}
 		return "", err
@@ -62,7 +63,7 @@ func list(x sio.IO, model []Step, step Step, later []string) (string, error) {
 		add(n, strings.TrimSuffix(n, ".md"))
 	}
 	old, err := x.Files.Read(manifestPath)
-	if err != nil && !errors.Is(err, sio.ErrNotFound) {
+	if err != nil && !errors.Is(err, port.ErrNotFound) {
 		return "", err
 	}
 	read := old
@@ -132,7 +133,7 @@ func lead(x sio.IO, step Step) *cli.Answer {
 	if err == nil {
 		_, err = x.Files.Read(manifestPath)
 	}
-	if errors.Is(err, sio.ErrNotFound) || err == nil && strings.Contains(string(b), manifestPath) {
+	if errors.Is(err, port.ErrNotFound) || err == nil && strings.Contains(string(b), manifestPath) {
 		return nil
 	}
 	if err != nil {

@@ -19,8 +19,7 @@ import (
 
 	"se/internal/api/phrase"
 	"se/internal/errid"
-	sio "se/internal/io"
-	"se/internal/io/port"
+	sio "se/internal/io/port"
 	"se/internal/msg"
 )
 
@@ -67,9 +66,21 @@ type Plan struct {
 	Warnings []*msg.Refusal
 }
 
+// Doors are what the plan of the components reads and writes: the files of the project, and what it asks of Git (sio.VersionControl); nil:
+// the caller has none.
+type Doors struct {
+	Files sio.Files
+	VCS   interface {
+		Remotes() ([]sio.Remote, error)
+		RemoteTags(url string) ([]sio.Tag, error)
+		ShowRemote(url, tag, path string) ([]byte, error)
+		Tracked(path string) (bool, error)
+	}
+}
+
 // Components gives the install plan of the clone at root (absolute): se.lock where it meets the pins, else a new
 // choice, and each editable component from its working copy. It writes nothing.
-func Components(x sio.IO, root string) Plan {
+func Components(x Doors, root string) Plan {
 	r, p := newResolver(x, root)
 	if p != nil {
 		return Plan{Refused: []*msg.Refusal{p}}
@@ -83,7 +94,7 @@ func Components(x sio.IO, root string) Plan {
 
 // Editable gives the plan of the editable components of the clone at root alone: each tag of se.local.yaml that a list of
 // the project, or of another editable component, names. It asks no remote.
-func Editable(x sio.IO, root string) Plan {
+func Editable(x Doors, root string) Plan {
 	tags, probs := readLocal(x)
 	r := &resolver{x: x, root: root, name: filepath.Base(filepath.FromSlash(root)), editable: tags, here: true}
 	plan := Plan{}
@@ -96,7 +107,7 @@ func Editable(x sio.IO, root string) Plan {
 
 // Pin resolves the pins that se.lock does not meet and writes se.lock, then gives the install plan. The editable
 // tags have no effect on se.lock (C12). A tree with a refusal writes no lock.
-func Pin(x sio.IO, root string) (Plan, error) {
+func Pin(x Doors, root string) (Plan, error) {
 	r, p := newResolver(x, root)
 	if p != nil {
 		return Plan{Refused: []*msg.Refusal{p}}, nil
@@ -207,7 +218,7 @@ func readList(data []byte, where string) ([]Spec, []*msg.Refusal) {
 }
 
 // readLocal reads the editable tags of se.local.yaml: name to the path as written. It holds nothing else (C11).
-func readLocal(x sio.IO) (map[string]string, []*msg.Refusal) {
+func readLocal(x Doors) (map[string]string, []*msg.Refusal) {
 	data, err := x.Files.Read(LocalFile)
 	if errors.Is(err, sio.ErrNotFound) {
 		return nil, nil
@@ -279,7 +290,7 @@ type choice struct {
 
 // resolver resolves one tree. A run starts again when a name needs a release that every pin admits (C5).
 type resolver struct {
-	x        sio.IO
+	x        Doors
 	root     string
 	name     string       // the root's name: the base of its folder
 	remotes  []sio.Remote // origin first, then the others in Git's order
@@ -297,7 +308,7 @@ type tagsOf struct {
 	err  error
 }
 
-func newResolver(x sio.IO, root string) (*resolver, *msg.Refusal) {
+func newResolver(x Doors, root string) (*resolver, *msg.Refusal) {
 	rs, err := x.VCS.Remotes()
 	if err != nil {
 		return nil, msg.Refuse(errid.SettingsComponentRemotes, "the remotes cannot be read: "+firstLine(err),
@@ -474,7 +485,7 @@ func (r *resolver) tagsNotMet() {
 
 func (r *resolver) abs(written string) string {
 	p := filepath.ToSlash(written)
-	if !path.IsAbs(p) && !port.Drive(p) {
+	if !path.IsAbs(p) && !sio.Drive(p) {
 		p = path.Join(filepath.ToSlash(r.root), p)
 	}
 	return path.Clean(p)

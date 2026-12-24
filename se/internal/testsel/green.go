@@ -13,6 +13,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/port"
 	"se/internal/io/releases"
 	"se/internal/items"
 	"se/internal/msg"
@@ -266,7 +267,7 @@ func testID(v string) string {
 func there(x sio.IO, id string) bool {
 	file, _, _ := strings.Cut(id, "::")
 	_, err := x.Files.Read(file)
-	return !errors.Is(err, sio.ErrNotFound)
+	return !errors.Is(err, port.ErrNotFound)
 }
 
 // paths gives the files and folders of the tree that a value names. "./" is the whole tree.

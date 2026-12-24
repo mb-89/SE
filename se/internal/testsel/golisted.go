@@ -113,7 +113,7 @@ func (k *Kept) packages(x sio.IO, m string, edited []string) (plain, mains map[s
 // since asks the index of the workspace what changed after mark.
 func since(x sio.IO, mark string) (items.Changes, error) {
 	if x.Hub == nil {
-		return items.Changes{}, sio.ErrNotFound
+		return items.Changes{}, port.ErrNotFound
 	}
 	return items.AskRecord[items.Changes](x.Hub, sentinelname.ModuleName, "", items.SinceName, map[string]any{items.FieldMark: mark})
 }

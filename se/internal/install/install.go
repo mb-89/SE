@@ -97,7 +97,7 @@ func readLock(x sio.IO) (lock, error) {
 		return l, nil
 	}
 	b, err := x.Files.Read(x.Install + "/" + lockName)
-	if errors.Is(err, sio.ErrNotFound) {
+	if errors.Is(err, port.ErrNotFound) {
 		return l, nil
 	}
 	if err == nil {
@@ -159,7 +159,7 @@ func sideTools(x sio.IO) ([]string, error) {
 		return nil, nil
 	}
 	names, err := x.Files.List(here + "/" + toolsDir)
-	if err != nil && !errors.Is(err, sio.ErrNotFound) {
+	if err != nil && !errors.Is(err, port.ErrNotFound) {
 		return nil, err
 	}
 	var out []string
@@ -285,7 +285,7 @@ func drop(x sio.IO, l *lock, name string) error {
 		if !strings.HasPrefix(p, componentsDir+name+"/") {
 			continue
 		}
-		if err := x.Files.Remove(x.Install+"/"+p, files.Installer); err != nil && !errors.Is(err, sio.ErrNotFound) {
+		if err := x.Files.Remove(x.Install+"/"+p, files.Installer); err != nil && !errors.Is(err, port.ErrNotFound) {
 			return err
 		}
 		delete(l.Files, p)
@@ -892,7 +892,7 @@ func (s *setup) removeAll(yes bool) cli.Answer {
 	}
 	var own []string // what the project of this folder keeps for itself
 	for _, p := range []string{recordPath, sio.LocalFile} {
-		if _, err := s.x.Files.Read(p); s.x.Dir != "" && !errors.Is(err, sio.ErrNotFound) {
+		if _, err := s.x.Files.Read(p); s.x.Dir != "" && !errors.Is(err, port.ErrNotFound) {
 			own = append(own, p)
 		}
 	}

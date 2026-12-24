@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	sio "se/internal/io"
+	"se/internal/io/port"
 )
 
 // Each call of the door starts git once or more. When one of them fails, the call gives an error or the right answer,
@@ -70,7 +70,7 @@ func TestAFailingGitIsAnError(t *testing.T) {
 		"Fetch":                       func(r *Real) (any, error) { return nil, r.Fetch("origin", "main") },
 		"Fetch of no branch": func(r *Real) (any, error) {
 			err := r.Fetch("origin", "nowhere")
-			if errors.Is(err, sio.ErrNotFound) {
+			if errors.Is(err, port.ErrNotFound) {
 				return "no branch", nil
 			}
 			return "", err

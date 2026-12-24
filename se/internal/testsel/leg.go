@@ -13,6 +13,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/port"
 )
 
 // A platform leg is a test run on one system, such as Windows. `se test --leg <path>...` says whether a change reaches
@@ -167,7 +168,7 @@ func leg(x sio.IO, paths []string, since string) cli.Answer {
 	}
 	modules, err := checks.Modules(x.Files) // none: the folders with a module.yaml
 	mods, gone := goModules(x, changed)
-	if err != nil && !errors.Is(err, sio.ErrNotFound) || gone != nil {
+	if err != nil && !errors.Is(err, port.ErrNotFound) || gone != nil {
 		return cli.Result("run\nSE cannot say what the leg reaches (" + cmp.Or(gone, err).Error() + ")")
 	}
 	contracts := contractsOf(x.Files, modules, changed)

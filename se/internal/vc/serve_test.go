@@ -7,8 +7,8 @@ import (
 	"testing"
 
 	"se/internal/errid"
-	sio "se/internal/io"
 	"se/internal/io/files"
+	sio "se/internal/io/port"
 	"se/internal/io/vcs"
 	"se/internal/msg"
 	"se/internal/msg/kit"

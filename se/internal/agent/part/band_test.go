@@ -10,6 +10,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
+	"se/internal/io/port"
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/testkit/hubkit"
@@ -19,7 +20,7 @@ import (
 // writes.
 type feeds chan statusbar.Feed
 
-func (feeds) Read(string) ([]byte, error) { return nil, sio.ErrNotFound }
+func (feeds) Read(string) ([]byte, error) { return nil, port.ErrNotFound }
 
 func (b feeds) Write(p string, data []byte, by string) error {
 	var f statusbar.Feed

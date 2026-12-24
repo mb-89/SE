@@ -19,7 +19,7 @@ import (
 	"se/internal/api"
 	"se/internal/api/phrase"
 	"se/internal/errid"
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/resolve/spelling"

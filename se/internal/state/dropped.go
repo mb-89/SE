@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	sio "se/internal/io"
+	"se/internal/io/port"
 	"se/internal/msg"
 	"se/internal/vc"
 	wstate "se/internal/work/state"
@@ -63,7 +64,7 @@ func goneItems(x sio.IO, step Step, h msg.Hold) ([]string, error) {
 	}
 	has := func(id string) bool { return slices.ContainsFunc(now, func(i wstate.Item) bool { return i.ID == id }) }
 	marks, _, err := x.VCS.Trailed("HEAD", vc.TrailerStep)
-	if errors.Is(err, sio.ErrNotFound) { // no commit yet
+	if errors.Is(err, port.ErrNotFound) { // no commit yet
 		return nil, nil
 	}
 	if err != nil {
@@ -76,7 +77,7 @@ func goneItems(x sio.IO, step Step, h msg.Hold) ([]string, error) {
 		}
 		was, err := x.VCS.Show(c.ID, h.In)
 		if err != nil {
-			if errors.Is(err, sio.ErrNotFound) {
+			if errors.Is(err, port.ErrNotFound) {
 				continue
 			}
 			return nil, err

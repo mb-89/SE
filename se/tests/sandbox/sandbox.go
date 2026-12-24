@@ -13,6 +13,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/port"
 	"se/internal/io/vcs"
 	"se/internal/msg"
 )
@@ -84,7 +85,7 @@ func Reset(o Options) (Result, error) {
 	if err := g.check(origin); err != nil {
 		return Result{}, err
 	}
-	if err := g.Fetch(origin, branch); err != nil && !errors.Is(err, sio.ErrNotFound) { // an empty sandbox has no main
+	if err := g.Fetch(origin, branch); err != nil && !errors.Is(err, port.ErrNotFound) { // an empty sandbox has no main
 		return Result{}, err
 	}
 	var now map[string][]byte // the committed files the seed replaces

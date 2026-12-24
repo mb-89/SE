@@ -13,6 +13,7 @@ import (
 	"se/internal/app"
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/port"
 	"se/tests/runner"
 )
 
@@ -310,7 +311,7 @@ func TestTablesAreCurrent(t *testing.T) {
 	}
 	gone = slices.DeleteFunc(gone, func(p string) bool { // a table with no written case has no file
 		_, err := disk.Read(p)
-		return errors.Is(err, sio.ErrNotFound)
+		return errors.Is(err, port.ErrNotFound)
 	})
 	gone = append(gone, old...)
 	if len(tables) == 0 {
@@ -319,7 +320,7 @@ func TestTablesAreCurrent(t *testing.T) {
 	for p, want := range tables {
 		got, err := disk.Read(p)
 		switch {
-		case errors.Is(err, sio.ErrNotFound):
+		case errors.Is(err, port.ErrNotFound):
 			t.Errorf("%s: missing; run go run ./tests/cases/casegen/write in se/", p)
 		case err != nil:
 			t.Errorf("%s: %v", p, err)
@@ -373,7 +374,7 @@ func TestThePendingCasesAreNotKept(t *testing.T) {
 	if got, err := all.Read("cases/i2/t.yaml"); err != nil || len(read(t, got)) != 2 {
 		t.Errorf("the runner gets %s, %v", got, err)
 	}
-	if _, err := all.Read("cases/i2/x.yaml"); !errors.Is(err, sio.ErrNotFound) {
+	if _, err := all.Read("cases/i2/x.yaml"); !errors.Is(err, port.ErrNotFound) {
 		t.Errorf("no table: %v", err)
 	}
 }

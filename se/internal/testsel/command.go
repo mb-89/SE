@@ -8,6 +8,7 @@ import (
 
 	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/io/port"
 	"se/internal/state"
 	wstate "se/internal/work/state"
 )
@@ -42,7 +43,7 @@ func Command(x sio.IO) (string, error) {
 	}
 	for _, s := range model {
 		want, command, err := wstate.TestCommand(s.Holds, x.Files)
-		if err != nil && !errors.Is(err, sio.ErrNotFound) {
+		if err != nil && !errors.Is(err, port.ErrNotFound) {
 			return "", err
 		}
 		if want != "pass" || command == "" {
@@ -53,7 +54,7 @@ func Command(x sio.IO) (string, error) {
 				continue
 			}
 			text, err := wstate.Text(x.Files, h.In)
-			if err != nil && !errors.Is(err, sio.ErrNotFound) {
+			if err != nil && !errors.Is(err, port.ErrNotFound) {
 				return "", err
 			}
 			if strings.TrimSpace(text) != "" {

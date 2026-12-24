@@ -15,6 +15,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
+	"se/internal/io/port"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
 	"se/internal/state"
@@ -361,7 +362,7 @@ func pushed(x sio.IO, g *vcs.Fake, a cli.Answer, remote bool) error {
 	if err := g.Stash(); err != nil {
 		return err
 	}
-	if err := errors.Join(g.Unstash(), g.Unstash()); !errors.Is(err, sio.ErrNotFound) {
+	if err := errors.Join(g.Unstash(), g.Unstash()); !errors.Is(err, port.ErrNotFound) {
 		return errors.New("something is still put aside")
 	}
 	return nil

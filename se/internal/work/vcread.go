@@ -7,6 +7,7 @@ import (
 
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/port"
 	"se/internal/msg"
 )
 
@@ -81,7 +82,7 @@ func (h HubGit) newest(ref string) (c sio.Commit, cut string, err error) {
 	it, err := h.call(map[string]any{"op": "head", "ref": ref})
 	var r *msg.Refusal
 	if errors.As(err, &r) && r.ID == errid.VcRefUnknown {
-		return c, "", sio.ErrNotFound
+		return c, "", port.ErrNotFound
 	}
 	if err != nil {
 		return c, "", err
@@ -93,7 +94,7 @@ func (h HubGit) newest(ref string) (c sio.Commit, cut string, err error) {
 func unheld(err error) error {
 	var r *msg.Refusal
 	if errors.As(err, &r) && r.ID == errid.VcPathUnknown {
-		return sio.ErrNotFound
+		return port.ErrNotFound
 	}
 	return err
 }

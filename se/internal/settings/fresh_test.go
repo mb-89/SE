@@ -7,9 +7,9 @@ import (
 	"time"
 
 	"se/internal/hub"
-	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
+	sio "se/internal/io/port"
 	"se/internal/msg"
 	"se/internal/settings"
 	"se/internal/testkit/hubkit"

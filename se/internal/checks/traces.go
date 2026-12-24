@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	sio "se/internal/io"
+	"se/internal/io/port"
 	"se/internal/items"
 	"se/internal/state"
 	wstate "se/internal/work/state"
@@ -79,7 +80,7 @@ func backlogIn(f sio.Files, p string) ([]state.Item, error) {
 		return []state.Item{{ID: keys["id"], Path: p, Title: keys["title"], Reason: keys["reason"]}}, nil
 	}
 	names, err := f.List(p)
-	if errors.Is(err, sio.ErrNotFound) {
+	if errors.Is(err, port.ErrNotFound) {
 		return nil, nil
 	}
 	if err != nil {

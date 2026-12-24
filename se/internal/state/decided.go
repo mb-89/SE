@@ -42,7 +42,7 @@ func decidedPath(s Step) string { return GateNotes + "decided-" + s.ID + ".md" }
 // Decided gives what the person decided with the step s, oldest first.
 func Decided(x sio.IO, s Step) ([]Decision, error) {
 	b, err := x.Files.Read(decidedPath(s))
-	if errors.Is(err, sio.ErrNotFound) {
+	if errors.Is(err, port.ErrNotFound) {
 		return nil, nil
 	}
 	if err != nil {
@@ -117,7 +117,7 @@ func decide(x sio.IO, s Step, with Ending) (p string, undo func() error, err err
 	}
 	p = decidedPath(s)
 	was, err := x.Files.Read(p)
-	if err != nil && !errors.Is(err, sio.ErrNotFound) {
+	if err != nil && !errors.Is(err, port.ErrNotFound) {
 		return "", undo, err
 	}
 	by, said := "session:"+x.Harness.Caller(x.Env).Chat, with.Said

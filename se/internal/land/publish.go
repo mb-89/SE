@@ -17,6 +17,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/port"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/learn"
 	"se/internal/private"
@@ -252,7 +253,7 @@ func (o *outgoing) folder(key, dir string) (pub.Files, *cli.Answer) {
 		return nil, nil
 	}
 	fs, err := pub.Tree(o.x.Files, dir)
-	if errors.Is(err, sio.ErrNotFound) {
+	if errors.Is(err, port.ErrNotFound) {
 		return nil, stop("there is no folder "+dir+" after the build of the release", "correct "+key+" or "+buildKey+", then se release")
 	}
 	if err != nil {
@@ -417,7 +418,7 @@ func publishAgain(x sio.IO, schema state.Schema, t cli.Term, remote, last string
 		Report []string `yaml:"report"`
 	}
 	b, err := x.VCS.Show("HEAD", releases+format(mustSemver(last))+".yaml")
-	if errors.Is(err, sio.ErrNotFound) { // a tag that a person made has no record: its notes are those of its commits
+	if errors.Is(err, port.ErrNotFound) { // a tag that a person made has no record: its notes are those of its commits
 		err = nil
 	}
 	promised, no := wants(x, before)

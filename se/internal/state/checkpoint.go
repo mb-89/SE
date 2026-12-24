@@ -12,6 +12,7 @@ import (
 	"se/internal/derived"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/port"
 	"se/internal/io/releases"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/process"
@@ -308,7 +309,7 @@ const shownLeft = 5
 // a linked working tree, by its folder: it is no file of this project.
 func changes(g sio.VersionControl) ([]string, error) {
 	read := func() ([]string, error) { return g.Changed("HEAD") }
-	if _, err := g.Head("HEAD"); errors.Is(err, sio.ErrNotFound) {
+	if _, err := g.Head("HEAD"); errors.Is(err, port.ErrNotFound) {
 		read = g.Untracked
 	}
 	ps, err := read()
@@ -381,7 +382,7 @@ const NameDefault = "name a branch that is here with git config init.defaultBran
 // The fix is the first half of the remedy.
 func OnDefault(g sio.VersionControl) (cause, fix string, ok bool) {
 	const work = "switch to a work branch (git checkout -b <name>)"
-	if _, err := g.Head("HEAD"); errors.Is(err, sio.ErrNotFound) || gitwords.None(err) {
+	if _, err := g.Head("HEAD"); errors.Is(err, port.ErrNotFound) || gitwords.None(err) {
 		return "", "", false // no commit yet, or no repository
 	} else if err != nil {
 		return "Git does not say what is checked out (" + gitwords.Line(err) + ")", "make git status work", true
