@@ -118,22 +118,14 @@ func (r Real) Users(pkg string) ([]string, error) {
 	return removed(res.Stdout, pkg), nil
 }
 
-// probes are the packages SE uses and the line that makes each program say its version: Git only (CR-13 #828, #829).
-func probes() map[string][]string {
-	return map[string][]string{"git": {"--version"}}
-}
-
-// Packages gives the packages SE uses that are on the machine: a package is there when its program answers with a
+// Packages gives the packages SE uses that are on the machine, Git only (CR-13 #828, #829): it is there when its program answers with a
 // version. A program that is missing, fails or names no version is not in the list.
 func (r Real) Packages() (map[string]string, error) {
-	out := map[string]string{}
-	for p, args := range probes() {
-		res, err := r.Start(p, args, nil, "")
-		if v := versionOf(res.Stdout); err == nil && res.Exit == 0 && v != "" {
-			out[p] = v
-		}
+	res, err := r.Start("git", []string{"--version"}, nil, "")
+	if v := versionOf(res.Stdout); err == nil && res.Exit == 0 && v != "" {
+		return map[string]string{"git": v}, nil
 	}
-	return out, nil
+	return map[string]string{}, nil
 }
 
 // versionOf gives the first version (x.y or x.y.z) in a program's output, or "".
