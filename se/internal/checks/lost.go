@@ -740,12 +740,21 @@ func (th thing) says(was, now *side) string {
 	}
 	var left, cases, stories, values []string
 	for _, id := range wanted {
-		i, _, _ := was.g.find(id)
+		i, letter, _ := was.g.find(id)
 		if was.g.nodes[i].Kind == items.KindRequirement && !slices.Contains(bare, id) && (id != th.id || th.kind == aTest) {
 			tests, others := now.of(id)
 			left = append(left, fmt.Sprintf("%s (%d tests and %d programs or parts still)", titled(was.g, id), len(tests), len(others)))
 		}
-		for _, u := range append(was.g.reach(i, was.g.above), i) {
+		up := append(was.g.reach(i, was.g.above), i)
+		if f, _ := was.g.nodes[i].facet(letter); letter != "" && len(f.On) > 0 { // a facet can say itself who needs it
+			up = nil
+			for _, on := range f.On {
+				if to, _, ok := was.g.find(on); ok {
+					up = append(append(up, to), was.g.reach(to, was.g.above)...)
+				}
+			}
+		}
+		for _, u := range up {
 			switch n := was.g.nodes[u]; n.Kind {
 			case items.KindUseCase:
 				if n.ID != th.id {
