@@ -296,8 +296,9 @@ func walk(x any, v, tmpl cue.Value, at []any, add func([]any, string)) {
 	switch x := x.(type) {
 	case []any:
 		for i, e := range x {
-			if held := v.LookupPath(cue.MakePath(cue.Index(i))); held.Exists() {
-				walk(e, held, docpath.At(tmpl, []any{i}), append(slices.Clone(at), i), wrong)
+			held, own := v.LookupPath(cue.MakePath(cue.Index(i))), docpath.At(tmpl, []any{i})
+			if held.Exists() && own.Exists() { // a list where the template has none is wrong as a whole
+				walk(e, held, own, append(slices.Clone(at), i), wrong)
 			}
 		}
 	case map[string]any:
