@@ -110,7 +110,7 @@ What changes in names and in your settings:
 | CH2 | The word is block, and the old value warn becomes warning | keep both words | One scale has one word for each level. |
 | CH3 | The IDs of the checks keep `chk-` | new numbers for all | They stand in settings, findings and old issues, and the word guard is not in them. |
 | CH4 | Git's own hooks judge a commit and a push of the agent | a longer reader of shell lines | The reader has thousands of lines, and each look at it finds a new hole. |
-| CH6 | The hook of Git judges by itself, and asks the sentinel only on a suspicion | ask at each commit | A normal commit starts no program. |
+| CH6 | The hook of Git asks the sentinel only on a suspicion, and judges by itself when nobody answers | ask at each commit, or let the act go on | A normal commit starts no program, and the harsh rules do not depend on a sentinel that runs. |
 | CH5 | The setting block is refused where a rule cannot look before | take it and stop the next push | The person sees at once what is possible. |
 
 ### Records
