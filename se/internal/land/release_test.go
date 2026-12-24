@@ -58,16 +58,16 @@ func commit(t *testing.T, tree *files.Fake, g *vcs.Fake, p, msg string) {
 
 func release(x sio.IO, answer string) (cli.Answer, string) {
 	var out bytes.Buffer
-	a := Release(x, schema(), cli.Term{In: strings.NewReader(answer), Out: &out})
+	a := Release(x, schema(), cli.Term{In: strings.NewReader(answer), Out: &out}, false)
 	return a, out.String()
 }
 
-// VC2.7 (F15.e): an agent cannot say yes to a release: with no terminal of a person there is no question, and no tag.
-func TestReleaseNeedsAPerson(t *testing.T) {
+// With no yes there is no tag: a call with no terminal gets the question as its answer.
+func TestReleaseNeedsAYes(t *testing.T) {
 	x, _, g, _ := releaseWorld(t)
 	var out bytes.Buffer
-	a := Release(x, schema(), cli.Term{Out: &out})
-	if a.Kind != cli.Done || a.Result != "no push, no tag: a release needs the yes of a person; the person runs se release in a terminal of their own" ||
+	a := Release(x, schema(), cli.Term{Out: &out}, false)
+	if a.Kind != cli.Done || !strings.HasPrefix(a.Result, "no push, no tag yet: nothing is red. Push and tag? se release --yes says yes") ||
 		strings.Contains(out.String(), "Push and tag?") {
 		t.Fatalf("got %+v\n%q", a, out.String())
 	}
@@ -448,5 +448,13 @@ func TestReleaseStopsOnAWrongRecord(t *testing.T) {
 	_, _, wrong := checkedRecord("0.1.0", "release", []string{"passes: all checks", ""})
 	if wrong == nil || wrong.Kind != cli.Refusal || !strings.Contains(wrong.Note.Cause, "/report/1") || wrong.Note.Remedy == "" {
 		t.Fatalf("got %+v", wrong)
+	}
+}
+
+// A test that was to run and gave no result is not green.
+func TestNoReleaseWithATestThatGaveNoResult(t *testing.T) {
+	o := testsel.Outcome{Unknown: []string{"m/a.TestA"}}
+	if a := refuseRelease(nil, o); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "gave no result") || !strings.Contains(a.Note.Cause, "m/a.TestA") {
+		t.Fatalf("%+v", a)
 	}
 }

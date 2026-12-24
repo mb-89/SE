@@ -184,7 +184,7 @@ func TestReleaseTakesTheVersion(t *testing.T) {
 	put(t, tree, g, "VERSION", "1.3.0\n")
 	ask := func() (cli.Answer, string) {
 		var out strings.Builder
-		a := Release(x, versioned(), cli.Term{In: strings.NewReader("y\n"), Out: &out})
+		a := Release(x, versioned(), cli.Term{In: strings.NewReader("y\n"), Out: &out}, false)
 		return a, out.String()
 	}
 	if a, out := ask(); a.Result != "tagged v1.3.0 on release; not pushed: no remote" || !strings.HasPrefix(out, "1.3.0 (first release) on release") {
@@ -268,7 +268,7 @@ func TestNothingRestsOnSettingsThatDoNotRead(t *testing.T) {
 		f := &oneRead{Files: tree, at: at}
 		x.Files = f
 		var out strings.Builder
-		a := Release(x, named, cli.Term{In: strings.NewReader("n\n"), Out: &out})
+		a := Release(x, named, cli.Term{In: strings.NewReader("n\n"), Out: &out}, false)
 		if f.n < at {
 			break
 		}

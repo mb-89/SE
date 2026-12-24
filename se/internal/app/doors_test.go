@@ -211,7 +211,7 @@ func TestFlowDoors(t *testing.T) {
 		}},
 		{door: "se release with a person's yes pushes release, and never main", do: func(t *testing.T, p flowProject) {
 			var out strings.Builder
-			if a := land.Release(p.x, schema(), cli.Term{In: strings.NewReader("y\n"), Out: &out, Err: &out}); a.Kind != cli.Done || !strings.Contains(a.Result, "pushed release") {
+			if a := land.Release(p.x, schema(), cli.Term{In: strings.NewReader("y\n"), Out: &out, Err: &out}, false); a.Kind != cli.Done || !strings.Contains(a.Result, "pushed release") {
 				t.Errorf("%+v %s", a, out.String())
 			}
 			if p.at("release") == "" {
@@ -237,7 +237,7 @@ func TestFlowDoors(t *testing.T) {
 				p.commit(t, "docs/"+strings.TrimPrefix(place, "origin#")+".md", "# Text\n")
 				main := p.at("main")
 				var out strings.Builder
-				a := land.Release(p.x, schema(), cli.Term{In: strings.NewReader("y\n"), Out: &out, Err: &out})
+				a := land.Release(p.x, schema(), cli.Term{In: strings.NewReader("y\n"), Out: &out, Err: &out}, false)
 				if refused := place == "origin#main"; refused != (a.Kind == cli.Refusal) || refused != (p.at("pages") == "") || p.at("main") != main {
 					t.Errorf("%s: %+v %s", place, a, out.String())
 				}

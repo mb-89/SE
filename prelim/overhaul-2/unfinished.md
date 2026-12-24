@@ -205,7 +205,7 @@ Each name also leaves the contracts, the examples and the lists of ports of the 
 | S7.u3 | Stays: #2905, the field report of a worker |
 | S7.u4.e2 | Stays: #2834 reads the field reports; #3014, in the backlog, names the costliest step |
 | S7.u5.e1 | Stays: #2614, an answer to the retro becomes an issue |
-| S9.u2.e1, S9.u3.e1 to e4, S9.u4.e1 to e3 | Decision 2: the benchmark. S9.u2.e1 is the release alone now, with `TestReleaseNeedsAPerson`, `TestReleaseTags`, `TestReleaseStopsAtAFailedTest` and `TestNoFaultLetsAStoppedReleaseThrough` |
+| S9.u2.e1, S9.u3.e1 to e4, S9.u4.e1 to e3 | Decision 2: the benchmark. S9.u2.e1 is the release alone now, with `TestReleaseNeedsAYes`, `TestReleaseTags`, `TestReleaseStopsAtAFailedTest` and `TestNoFaultLetsAStoppedReleaseThrough` |
 | S10.u4.e1, S10.u7.e1, S10.u7.e2 | Stays: a press on Bless or Send back in the page. The tests of the flow tool hold it, and no test here presses the button |
 | S11.u1.e1, S11.u1.e2, S11.u2.e1 | Decision 3: a bless of the architecture or of the whole plan |
 | S11.u4.e1 | Decision 3: the marks of 5 and 10 |

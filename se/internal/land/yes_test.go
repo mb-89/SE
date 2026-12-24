@@ -2,6 +2,7 @@ package land
 
 import (
 	"errors"
+	"io"
 	"strings"
 	"testing"
 
@@ -139,24 +140,26 @@ func TestAnAgentPushesNoYesOfItsOwn(t *testing.T) {
 	}
 }
 
-// The y of an agent releases nothing, also in a terminal that it made itself, with the marks of its session or without them. That of the person
-// does.
+// An agent may release: its yes counts, in a terminal that it made itself and in the call. Nothing that is red gets out on it. The owner's word
+// (VC2.9): "A release is still protected by the hook. So it's ok. As long as no errs get released. Again, usually I tell you to, but in
+// theory an agent may decide."
 //
-// serves: F15.e, F64.a
-func TestAnAgentReleasesNothing(t *testing.T) {
-	mark := map[string]string{"CLAUDE_CODE_SESSION_ID": "s"}
-	for name, c := range map[string]struct {
-		own    map[string]string
-		above  []sio.Running
-		person bool
-	}{"the marks": {mark, nil, false}, "the marks taken away": {nil, []sio.Running{{Name: "script"}, {Name: "sh", Env: mark}}, false}, "the person": {nil, []sio.Running{{Name: "sh"}}, true}} {
-		x, tree, g, p := releaseWorld(t)
-		commit(t, tree, g, "notes/a.txt", "feat: a")
-		x.Env, p.Over = c.own, c.above
-		a, said := release(x, "y\n")
-		tags, err := g.Tags()
-		if err != nil || (len(tags) == 1) != c.person || strings.Contains(said, "Push and tag?") != c.person {
-			t.Errorf("%s: %+v, tags %v, asked %q; want a release: %v", name, a, tags, said, c.person)
+// serves: F15.e
+func TestAnAgentReleasesOnlyWhatIsGreen(t *testing.T) {
+	for _, red := range []bool{false, true} {
+		for name, call := range map[string]func(x sio.IO) cli.Answer{
+			"in the call":   func(x sio.IO) cli.Answer { return Release(x, schema(), cli.Term{Out: io.Discard}, true) },
+			"in a terminal": func(x sio.IO) cli.Answer { a, _ := release(x, "y\n"); return a },
+		} {
+			x, tree, g, _ := releaseWorld(t)
+			x.Env["CLAUDE_CODE_SESSION_ID"] = "s"
+			if commit(t, tree, g, "notes/a.txt", "feat: a"); red {
+				commit(t, tree, g, "x.rb", "feat: x") // its tests do not run
+			}
+			a := call(x)
+			if tags, err := g.Tags(); err != nil || (len(tags) == 1) == red || (a.Kind == cli.Refusal) != red {
+				t.Errorf("%s, red: %v: %+v, tags %v", name, red, a, tags)
+			}
 		}
 	}
 }

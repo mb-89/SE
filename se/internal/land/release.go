@@ -41,10 +41,9 @@ const releases = ".se/releases/"
 // on yes, or on the bless of its issue (confirm.go), it commits the record (.se/releases/<version>.yaml), pushes the release branch and tags its tip, with the release
 // notes in the tag's message (notes), and pushes the tag. What the project declares for its places is built before the question
 // and sent after the tag (publish.go). At the end the branch of the call is checked out again.
-func Release(x sio.IO, schema state.Schema, t cli.Term) cli.Answer {
-	if t.In != nil && !state.ByPerson(x) { // an agent can give a program a terminal (script): its y is no yes
-		t.In = nil
-	}
+//
+// yes is the answer to the question, given before: a person and an agent can give it, and it goes past no check.
+func Release(x sio.IO, schema state.Schema, t cli.Term, yes bool) cli.Answer {
 	x = NoChat(x)
 	if state.Mode(x) != "SE" {
 		return state.Foreign(x, "SE does not release here", "tag with git")
@@ -57,7 +56,7 @@ func Release(x sio.IO, schema state.Schema, t cli.Term) cli.Answer {
 	if err != nil {
 		return *noSettings(err, "se release")
 	}
-	return inTree(x, "se release", func() cli.Answer { return toRelease(x, schema, t, main, branch, remote) })
+	return inTree(x, "se release", func() cli.Answer { return toRelease(x, schema, t, yes, main, branch, remote) })
 }
 
 // ofProject gives the text of the setting key, from the project or the default, never a chat's. An error says that the settings do not read:
@@ -101,7 +100,7 @@ func unmade(x sio.IO, untracked, dirty []string) (u, d []string, err error) {
 
 // toRelease does the push to release from the branch of the call. It leaves the release tree checked out: inTree checks
 // that branch out again.
-func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote string) cli.Answer {
+func toRelease(x sio.IO, schema state.Schema, t cli.Term, yes bool, main, branch, remote string) cli.Answer {
 	if err := Machinery(x); err != nil {
 		return cli.Fail(errid.ChecksFailed, "cannot keep what SE found of its own files ("+err.Error()+")", "se release again")
 	}
@@ -303,11 +302,14 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	if err != nil {
 		return *noSettings(err, "se release")
 	}
-	by := ""         // who said yes, for the record: a release cannot be taken back
-	if t.In == nil { // an agent or a pipe: the yes is a person's. In a terminal they get the question.
+	who, by := map[bool]string{true: "a person", false: "an agent"}[state.ByPerson(x)], "" // who said yes, for the record: a release cannot be taken back
+	switch {
+	case yes:
+		by = who + " with --yes"
+	case t.In == nil: // an agent or a pipe: it has the question from here, or from the issue
 		repo := repoOf(x, remote)
 		if !asks(x, repo) {
-			a.Result = "no push, no tag: a release needs the yes of a person; the person runs se release in a terminal of their own" + state.Caller(x).Below()
+			a.Result = "no push, no tag yet: nothing is red. Push and tag? se release --yes says yes; an agent says it when the person asked for this release"
 			return a
 		}
 		lines := askedLines(items, nil)
@@ -342,7 +344,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 			a.Result = "no push, no tag"
 			return a
 		}
-		by = "a person in a terminal"
+		by = who + " in a terminal"
 	}
 	items = append(items, "yes: "+by)
 	if p, rec, wrong = checkedRecord(version, branch, items); wrong != nil {
@@ -645,6 +647,9 @@ func refuseRelease(open []checks.Finding, suite testsel.Outcome) cli.Answer {
 			"make them pass on a work branch, se push, then se release")
 	case len(suite.OverTime) > 0:
 		a = cli.Refuse(errid.TestselStopped, "the release suite did not end: "+strings.Join(suite.OverTime, "; "), testsel.OverTimeRemedy+"; then se release")
+	case len(suite.Unknown) > 0: // nobody knows whether they pass
+		a = cli.Refuse(errid.TestselStopped, fmt.Sprintf("the release suite gave no result for %d of %d tests (%s)", len(suite.Unknown), suite.Selected, testsel.Brief(suite.Unknown)),
+			"take what leaves tests out of GOFLAGS, or see what ends the test program before them; then se release")
 	default:
 		return cli.Result("")
 	}

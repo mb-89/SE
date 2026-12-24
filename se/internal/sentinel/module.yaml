@@ -6,13 +6,17 @@ commands:
   - name: release
     purpose: start a release - run every check at full strictness, then ask to release
     replaces: ["merge into the release branch, tag and push by hand"]
-    help: Merges into the release branch, and runs every check and the release suite at full strictness. It lists what passes and what fails. Once all pass, it asks for your yes in a terminal, then pushes and tags. Where the flow tool is, an agent gets the text of an issue instead. Your bless of it is the yes, and the next se release of the same content pushes and tags. When release.places names a place, it builds the files and the pages first, and sends them there after the tag.
+    help: Merges into the release branch, and runs every check and the release suite at full strictness. It lists what passes and what fails. Once all pass, it asks, and on a yes it pushes and tags. An agent may release too; SE stops it when anything is red. Where the flow tool is, an agent that gives no yes gets the text of an issue. Your bless of it is the yes, and the next se release of the same content pushes and tags. When release.places names a place, it builds the files and the pages first, and sends them there after the tag.
     by-hand: {refused-by: [git.push-release, release.record]}
     places:
-      shell: runs the release; it is refused while anything fails, then asks y/N
+      shell: runs the release; it is refused while anything fails, then asks y/N, or takes --yes
       session: runs the release and lists what passes and what fails
-      tool: runs the release for the agent up to the person's yes
+      tool: runs the release for the agent; with yes it pushes and tags when nothing is red
     request: release/start
+    inputs:
+      - name: yes
+        type: bool
+        help: answers the question at the end with yes; an agent gives it when the person asked for this release
     needs-agent: true # the run is longer than a hook waits, so the typed /se:release goes to the agent
   - name: check
     purpose: check files

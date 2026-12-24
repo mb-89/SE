@@ -208,10 +208,10 @@ func TestTheQuestionAndTheBlessWithAFault(t *testing.T) {
 				switch {
 				case on != "main":
 					return errors.New("on " + on)
-				case len(tags) == 0 && a.Kind == cli.Done && blessed: // it asks again, or in a terminal: no release with no yes is no fault
+				case len(tags) == 0 && a.Kind == cli.Done && blessed: // it asks again: no release with no yes is no fault
 				case blessed && (len(tags) != 1 || s.bare.Tags["v0.1.0"] == "" && !strings.Contains(a.Note.Remedy, "git push origin v0.1.0") && len(a.Warnings) == 0):
 					return errors.New("the release did not go out")
-				case !blessed && (len(tags) > 0 || asks.MatchString(a.Result) != strings.Contains(string(text), "Bottom line: bless this") || !asks.MatchString(a.Result) && !strings.Contains(a.Result, "runs se release in a terminal")):
+				case !blessed && (len(tags) > 0 || asks.MatchString(a.Result) != strings.Contains(string(text), "Bottom line: bless this") || !asks.MatchString(a.Result) && !strings.Contains(a.Result, "se release --yes says yes")):
 					return errors.New("no question, or a tag")
 				}
 				return nil

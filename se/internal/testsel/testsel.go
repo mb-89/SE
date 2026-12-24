@@ -85,6 +85,7 @@ type ran struct {
 	asked         []string  // what again asked for
 	listed        []listing // what go list said of each Go module
 	overTime      []string  // each package that go stopped at its time limit, with the tests that had not finished
+	unknown       []string  // each selected test that gave no result and did not skip itself
 	printed       string    // all that the runner printed, when the caller wants it (extra.shows)
 }
 
@@ -92,7 +93,7 @@ type ran struct {
 func (r *ran) add(o ran) {
 	r.total, r.reused = r.total+o.total, r.reused+o.reused
 	r.suiteOnly, r.tests, r.built = append(r.suiteOnly, o.suiteOnly...), append(r.tests, o.tests...), append(r.built, o.built...)
-	r.asked, r.overTime = append(r.asked, o.asked...), append(r.overTime, o.overTime...)
+	r.asked, r.overTime, r.unknown = append(r.asked, o.asked...), append(r.overTime, o.overTime...), append(r.unknown, o.unknown...)
 	r.listed = append(r.listed, o.listed...)
 	r.printed += o.printed
 	if r.left == nil {
@@ -129,7 +130,9 @@ type Outcome struct {
 	// OverTime gives each Go package that reached its time limit, with the tests that had not finished. Nobody knows whether
 	// they pass, so the run is red, but none of them failed.
 	OverTime []string
-	Found    []api.Finding
+	// Unknown names each test that was to run and gave no result, and did not skip itself, as with GOFLAGS=-run=x.
+	Unknown []string
+	Found   []api.Finding
 	// Reused counts the tests of Tests that did not run: they passed before on the same inputs (F15).
 	Reused int
 	// SuiteOnly names the tests that run only in the release suite (C6, Q2).
@@ -334,7 +337,7 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 		all.add(r)
 	}
 	o.Total, o.Reused, o.SuiteOnly, o.Left, o.Tests = all.total, all.reused, all.suiteOnly, all.left, all.tests
-	o.built, o.asked, o.skipped, o.OverTime, o.listed = all.built, all.asked, all.skipped, all.overTime, all.listed
+	o.built, o.asked, o.skipped, o.OverTime, o.Unknown, o.listed = all.built, all.asked, all.skipped, all.overTime, all.unknown, all.listed
 	o.Selected, o.Printed = len(o.Tests), all.printed
 	if slices.Contains(langs, "python") && !s.all && s.ask.All && len(o.failed) == 0 {
 		o.Held = held(x, o.Tests)

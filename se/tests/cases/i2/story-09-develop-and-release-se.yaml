@@ -29,7 +29,7 @@
   text: 'shell: se release # expect: runs the release suite, then asks for your yes; nothing is released before it'
   serves: [S9.r2]
   proof:
-    - internal/land::TestReleaseNeedsAPerson
+    - internal/land::TestReleaseNeedsAYes
     - internal/land::TestReleaseTags
     - internal/land::TestReleaseStopsAtAFailedTest
     - internal/land::TestNoFaultLetsAStoppedReleaseThrough
