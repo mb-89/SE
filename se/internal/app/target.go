@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"se/internal/process"
 	"se/internal/state"
 	"se/internal/testsel"
+	wstate "se/internal/work/state"
 )
 
 // target is `se <step>`, the step target generated from the process model (C42; E4 keeps no copy of the step
@@ -90,7 +92,7 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 		done = `; if its output still holds: se step done ` + s.ID + ` --reason "<why>"`
 	}
 	return cli.Result(s.Label() + ": run (" + from + "): " + first + "write " + state.Places(s) +
-		", then se " + s.ID + done + holdText(s) + brief(x, s, len(waiting) > 0))
+		", then se " + s.ID + done + cmp.Or(brief(x, s, len(waiting) > 0), holdText(s)))
 }
 
 // brief gives what the fresh reviewer of the gate s gets (F61.b), for the agent to pass on; "" for a step that is no gate
@@ -104,6 +106,10 @@ func brief(x sio.IO, s state.Step, early bool) string {
 	if err != nil {
 		return ""
 	}
+	if b.Paths, err = there(x.Files, b.Paths); err != nil {
+		return "\nthere is no task for the reviewer: the files of the project cannot be read (" + err.Error() + "); se " + s.ID + " again"
+	}
+	b.Last, b.Asks = wstate.Files(x.Files, b.Report) > 0, state.HoldLines(s)
 	if r, ok, err := reviewOf(x, s); ok && err == nil && r.Size == state.SizeDelta {
 		var changed []process.Changed
 		for _, e := range r.Edits {
@@ -112,6 +118,28 @@ func brief(x sio.IO, s state.Step, early bool) string {
 		b = b.ForChange(r.Base, r.Part(), r.Paths, changed)
 	}
 	return "\nstart a reviewer with a fresh context, and give it only this:\n" + b.Text()
+}
+
+// there gives the paths of a brief as they are in the project: a folder stays, and a file or a pattern of the top (*.py) becomes
+// the files that are there.
+func there(f sio.Files, paths []string) ([]string, error) {
+	top, err := f.List(".")
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, p := range paths {
+		if strings.Contains(p, "/") {
+			out = append(out, p)
+			continue
+		}
+		for _, n := range top {
+			if wstate.OwnerOf([]string{p}, n) != "" && !slices.Contains(out, n) {
+				out = append(out, n)
+			}
+		}
+	}
+	return out, nil
 }
 
 // holdText gives what the output of the step must hold, on lines of its own; "" for a step that names nothing.

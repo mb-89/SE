@@ -2,7 +2,6 @@ package process
 
 import (
 	"fmt"
-	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -122,6 +121,8 @@ type Brief struct {
 	Paths  []string // the owned paths of the chapter's steps, the gate preparation included
 	Method []Note   // the notes of the gate, in the order of the resolution
 	Report string   // the folder that the gate owns
+	Last   bool     // the report of an earlier review is there
+	Asks   []string // what SE asks of the report at the end of the gate, a line for each thing
 	// Since and Changed are of a late change (F37.e): the commit of the last review, and each thing that
 	// changed since, with its two texts. Paths then holds only the files that changed and the last report.
 	Since   string
@@ -142,12 +143,21 @@ func (b Brief) Text() string {
 			lines = append(lines, "", c.Name+" was:", quoted(c.Was), c.Name+" is now:", quoted(c.Now))
 		}
 	}
+	if b.Last && b.Since == "" {
+		lines = append(lines, "The report of the last review is in "+b.Report+": round 2 asks whether its open points are closed.")
+	}
 	for _, n := range b.Method {
 		if n.Text != "" {
 			lines = append(lines, "", n.Name, strings.TrimSpace(n.Text))
 		}
 	}
+	if len(b.Asks) > 0 {
+		lines = append(append(lines, "", "SE takes the report only with all of this:"), b.Asks...)
+	}
 	end := "Write the report into " + b.Report + ", and change nothing else."
+	if b.Last {
+		end = "Write the report into " + b.Report + ", in place of the last one, and change nothing else."
+	}
 	if b.Since != "" {
 		end = "Keep the last report in " + b.Report + ", add the heading \"" + b.Part + "\" with your findings on the change alone, write the line \"Verdict:\" anew, and change nothing else."
 	}
@@ -173,7 +183,8 @@ func (b Brief) ForChange(since, part string, paths []string, changed []Changed) 
 	return b
 }
 
-// BriefOf gives the brief of the gate. The caller reads the files as the gate preparation handed them over.
+// BriefOf gives the brief of the gate. The caller reads the files as the gate preparation handed them over: Paths can hold a file
+// or a pattern of the top of the project, such as go.mod or *.py, that this project does not have.
 func BriefOf(r *Resolution, gate string) (Brief, error) {
 	g, ok := r.Use(gate)
 	if !ok || g.Kind != "gate" || g.Chapter == 0 {
@@ -190,11 +201,7 @@ func BriefOf(r *Resolution, gate string) (Brief, error) {
 	}
 	for _, u := range r.Uses() {
 		if u.Chapter == g.Chapter && u.Kind != "gate" {
-			for _, p := range u.Owns {
-				if strings.HasPrefix(p, fmt.Sprintf("ch%d/", g.Chapter)) || path.Dir(p) != "." || strings.HasSuffix(p, "/") {
-					b.Paths = append(b.Paths, p)
-				}
-			}
+			b.Paths = append(b.Paths, u.Owns...)
 		}
 	}
 	return b, nil

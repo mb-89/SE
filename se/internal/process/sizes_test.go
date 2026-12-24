@@ -187,6 +187,9 @@ func TestBriefHoldsOnlyTheChapter(t *testing.T) {
 				t.Errorf("%s: the brief leaks %s", gate, p)
 			}
 		}
+		if gate == "gate-7" && (!slices.Contains(b.Paths, "go.mod") || !slices.Contains(b.Paths, "*.py")) {
+			t.Errorf("%s: the brief leaves out the files at the top: %v", gate, b.Paths)
+		}
 		if len(b.Method) != 8 || !strings.HasPrefix(b.Method[0].Name, "round 1") || !strings.HasPrefix(b.Method[7].Name, "round 8") {
 			t.Errorf("%s: the method is %d notes, want the eight rounds in order", gate, len(b.Method))
 		}

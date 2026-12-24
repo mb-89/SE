@@ -452,6 +452,48 @@ func TestFullProcessFromVisionToTheLastGate(t *testing.T) {
 	}
 }
 
+// serves: F61.a, F61.b
+// The brief alone is enough: it says what SE asks of the report, it names each file that the chapter has, also the program at the
+// top of the project, and the last report when there is one.
+func TestTheBriefSaysAllThatTheReviewerNeeds(t *testing.T) {
+	x, tree := worldWith(t, false, false)
+	for p, text := range map[string]string{"se.yaml": "project: {}\nprocess:\n  size: full\n", "main.py": "print(1)\n", "go.mod": "module x\n", "notes.txt": "mine\n"} {
+		if err := tree.Seed(p, []byte(text)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := x.VCS.Commit("start", nil, []string{"se.yaml", "main.py", "go.mod", "notes.txt"}); err != nil {
+		t.Fatal(err)
+	}
+	model, err := state.Model(x.Files, x.VCS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	of := func(id string) string {
+		return brief(x, model[slices.IndexFunc(model, func(s state.Step) bool { return s.ID == id })], false)
+	}
+	text := of("gate-7")
+	for _, w := range []string{"ch7/kickoff/", "src/", "main.py", "go.mod", `a heading "Understand"`, `a heading "Rating"`, `"Verdict: passed, by <who>"`} {
+		if !strings.Contains(text, w) {
+			t.Errorf("the brief of gate-7 has no %s:\n%s", w, text)
+		}
+	}
+	for _, w := range []string{"notes.txt", "*.py", "Cargo.toml", "The report of the last review"} {
+		if strings.Contains(text, w) {
+			t.Errorf("the brief of gate-7 has %s:\n%s", w, text)
+		}
+	}
+	if text := of("gate-6"); strings.Contains(text, "main.py") {
+		t.Errorf("the brief of gate-6 has the program:\n%s", text)
+	}
+	if err := tree.Seed("ch7/gate/r.md", []byte("Verdict: failed, by Kim\n")); err != nil {
+		t.Fatal(err)
+	}
+	if text := of("gate-7"); !strings.Contains(text, "The report of the last review is in ch7/gate/") || !strings.Contains(text, "in place of the last one") {
+		t.Errorf("the brief says nothing of the last report:\n%s", text)
+	}
+}
+
 // A project that worked in the full process before there were sizes sets none: its commits say it, so it does not start
 // again at the first step of the small one. The first start says so once, with the name of the setting.
 func TestAProjectOfTheFullProcessGoesOn(t *testing.T) {
