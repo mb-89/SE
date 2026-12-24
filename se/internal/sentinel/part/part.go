@@ -32,7 +32,7 @@ func Judge(h module.Host) (func(), error) {
 // sentinel that cannot start leaves sentinel/check with no responder: each call passes, its answer says that it was not
 // checked, and SE counts it (DEC-U84, PS3.7 S11). ms are the manifests with the rules; nil: SE's own.
 func Start(mem *files.Memory, env map[string]string, top string, h sio.Hub, ms []*resolve.Manifest) func() {
-	p, err := h.Port(sentinel.Instance)
+	p, err := h.Port(sentinel.ModuleName)
 	if err != nil {
 		return func() {}
 	}

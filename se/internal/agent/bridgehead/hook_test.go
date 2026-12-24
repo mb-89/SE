@@ -213,7 +213,7 @@ func TestUnderTheBudget(t *testing.T) {
 func allowingBus(t *testing.T) sio.Hub {
 	t.Helper()
 	h, b := static(t, Wait)
-	p, err := b.Port("process")
+	p, err := b.Port("sentinel")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -407,7 +407,7 @@ func TestAResumeSaysHowOldQIs(t *testing.T) {
 // not go out unread.
 func TestACallWaitsForASentinelThatStarts(t *testing.T) {
 	h, b := static(t, Wait)
-	p, err := b.Port("process")
+	p, err := b.Port("sentinel")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -258,7 +258,7 @@ func TestProjectSetKeepsTheFile(t *testing.T) {
 	if _, err := x.ask("", SetName, toProject("tests.quiet", "3")); err != nil {
 		t.Fatal(err)
 	}
-	want := "# the project\nproject.name: demo # short\nsteps: {}\ncomponents:\n  se:\n    config:\n      checks:\n" +
+	want := "# the project\nproject.name: demo # short\nsteps: {}\ncomponents:\n  se:\n    config:\n      sentinel:\n" +
 		"        tests.quiet: {value: 3, why: because, by: person}\n"
 	if got := x.file(ProjectFile); got != want {
 		t.Errorf("se.yaml:\n%s\nwant\n%s", got, want)
@@ -528,7 +528,7 @@ func TestAProjectWithNoMarkIsAFinding(t *testing.T) {
 // se cfg reset takes the value out of its layer, so that the one below it holds again: of the chat, then of the project, also where
 // it stands in the entry of its module. What a person wrote beside it stays. It is refused as a set is.
 func TestResetGivesTheLayerBelow(t *testing.T) {
-	x := owner(t, map[string]string{ProjectFile: "project: {name: rig} # mine\ncomponents:\n  se:\n    config:\n      checks:\n        tests.exit: \"on\"\n",
+	x := owner(t, map[string]string{ProjectFile: "project: {name: rig} # mine\ncomponents:\n  se:\n    config:\n      sentinel:\n        tests.exit: \"on\"\n",
 		ChatFile("s-1"): "tests.exit: \"off\"\nproject.name: talk\n"})
 	x.serve(t)
 	reset := func(session, actor string, args map[string]any) ([]*msg.Settings, error) {

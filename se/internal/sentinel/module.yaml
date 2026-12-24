@@ -882,6 +882,9 @@ ports:
   files: {port: in state, name: files/changed}
   since: {port: call request item, name: files/since}
   start: {port: answer request answer, name: release/start}
+  install: {port: in item, name: install/record}
+  cfg-get: {port: call request settings, name: cfg/get}
+  services: {port: call request answer, name: hub/services}
   judge: {port: answer action verdict, name: sentinel/check}
   query: {port: call request item, name: items/query}
   ids: {port: call request item, name: items/ids}

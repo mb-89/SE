@@ -105,7 +105,7 @@ func TestActsAreTheReservedRequests(t *testing.T) {
 // An agent that closes an issue by hand is refused, until the person switches the rule off. The same line of the person passes, as
 // a call that only reads an issue does.
 func TestAgentClosesNoIssue(t *testing.T) {
-	h := hubkit.New(t, Instance)
+	h := hubkit.New(t, ModuleName)
 	e, err := New(h.Port(), session)
 	if err != nil {
 		t.Fatal(err)

@@ -13,7 +13,7 @@ import (
 // no production code called it).
 
 // instance is the module of the wiring that holds the sentinel rules.
-const instance = "process"
+const instance = "sentinel"
 
 // C1, install/record: no writer answers; the reader gets the default, not provided, and does not fail.
 func TestContractInstallReadsTheDefault(t *testing.T) {

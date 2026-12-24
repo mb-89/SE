@@ -17,6 +17,7 @@ Each of these must say one day that something was not checked.
 | `sentinel/acts.go acts: at.VCS.DefaultBranch` | the branch is not the default one | In a project with no se-flow a push to main passes while nobody can tell the default branch. The hook asks for main and master all the same. |
 | `sentinel/acts.go unhooked: at.VCS.Branch` | the work is on no default branch | A commit, or a push of HEAD, passes with no word while Git does not say the branch. In a repository with hooks of its own only. The hook of Git judges it in every other one. |
 | `sentinel/acts.go unhooked: at.VCS.DefaultBranch` | the push of all branches has no default one | It passes with no word. In a repository with hooks of its own only. The hook of Git judges it in every other one. |
+| `sentinel/acts.go unhooked: at.VCS.Head` | the word names no branch | A checkout of that branch is not followed, and what comes after it counts for the branch of before. In a repository with hooks of its own only. |
 | `sentinel/acts.go unhooked: at.VCS.Tags` | the pushed name is a branch | A push of a tag passes with no word. In a repository with hooks of its own only. The hook of Git judges it in every other one. |
 | `sentinel/verdict.go breaks: e.switches` | no rule of a text is at block | The edit goes on while the settings do not read. The finding after the edit tells the break. |
 | `land/tree.go lock: door.TryLock` | no other push runs | Some disks know no lock, and a push must work there. The answer could say that nothing was locked. |
@@ -25,8 +26,8 @@ Each of these must say one day that something was not checked.
 | `sentinel/part/part.go Judge: resolve.OfProject` | the rules of the project hold | A module of the project that does not load brings no rule, and the sentinel does not say it. |
 | `sentinel/part/sentinel.go Foreign: sentinel.New` | the call was checked | SE's own rules do not load, so nothing is checked outside a project. A test loads them at each change. |
 | `sentinel/part/sentinel.go Sentinel: Get` | release is the release branch | A project with another name for it has no rule on that branch while its settings do not read. |
-| `sentinel/part/sentinel.go Sentinel: checks.Handovers` | the commit takes no handover and no retro | A commit passes while Git is slow. se push looks for a handover again, and not for a retro. |
-| `sentinel/part/sentinel.go Sentinel: checks.Retros` | the commit takes no handover and no retro | A commit passes while Git is slow. se push looks for a handover again, and not for a retro. |
+| `checks/handover.go takes: Handovers` | the commit takes no handover and no retro | A commit passes while Git is slow. se push looks for a handover again, and not for a retro. |
+| `checks/handover.go takes: Retros` | the commit takes no handover and no retro | A commit passes while Git is slow. se push looks for a handover again, and not for a retro. |
 | `process/part/steps.go Steps: h.Port` | the steps are those of now | Readers show the steps as unknown, and no line says why. |
 | `process/part/steps.go Steps: p.Watch` | the steps are those of now | Readers show the steps as unknown, and no line says why. |
 | `process/part/steps.go Steps: p.Write` | the steps are those of now | Readers show the steps as unknown, and no line says why. |
@@ -84,6 +85,7 @@ Each of these must say one day that something was not checked.
 | `checks/run.go same: t.x.Files.Read` | nothing wrong | It looks at the past, where another file can have had the ID. |
 | `checks/run.go serves: t.read` | no code serves the use | It is the strict side: the use has a finding. |
 | `checks/traces.go backlogIn: f.Read` | it is a folder | The list of the folder fails then, and that error is told. |
+| `checks/handover.go CommitTakes: x.VCS.Files` | no side of the merge holds the file | It is the strict side: each file counts as new. |
 | `sentinel/look.go after: at.VCS.Show` | Git holds another text | It is the strict side: the change is told. |
 | `sentinel/look.go named: shell.Split` | nothing wrong | The line counts as one that can change the file, and the look after the call compares it. |
 | `sentinel/place.go outside: at.Files.Rel` | the path is outside the project | The question is just that: the error is the answer. |

@@ -208,7 +208,7 @@ func TestLogAppend(t *testing.T) {
 // F8: Ask drives the instance as a responder.
 func TestAskDrivesTheResponder(t *testing.T) {
 	f := run(t, func(kt T) {
-		h := New(kt, "process")
+		h := New(kt, "sentinel")
 		stop, err := h.Port().Answer("sentinel/check", func(ask msg.Message) ([]msg.Message, error) {
 			return kit.Load(kt, "verdict/a-force-push-refused.yaml"), nil
 		})
@@ -230,7 +230,7 @@ func TestAskDrivesTheResponder(t *testing.T) {
 // reaches the responder and its answer comes back.
 func TestAskRaw(t *testing.T) {
 	f := run(t, func(kt T) {
-		h := New(kt, "process")
+		h := New(kt, "sentinel")
 		got := 0
 		stop, err := h.Port().Answer("sentinel/check", func(ask msg.Message) ([]msg.Message, error) {
 			got++

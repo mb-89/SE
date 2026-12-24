@@ -100,13 +100,13 @@ func shown(t *testing.T, a sio.Answer, ok bool, parts ...string) {
 func TestTypedCfgRunsWithNoModelTurn(t *testing.T) {
 	h := hubkit.New(t, instance)
 	h.Script(hubkit.Call{Name: "cfg/set",
-		Ask: json.RawMessage(`{"type":"request","kind":"cfg/set","args":{"key":"sentinel.tests","value":"off",` +
+		Ask: json.RawMessage(`{"type":"request","kind":"cfg/set","args":{"key":"guard.tests","value":"off",` +
 			`"scope":"project","why":"probe"},"actor":"person","proof":"typed command",` +
 			`"session":"04fbf20d-0d38-42a0-a0ca-4110dbb1cd3f"}`),
-		Reply: settingsReply("sentinel.tests", "off", "project", "probe")})
+		Reply: settingsReply("guard.tests", "off", "project", "probe")})
 	hk := Hook{Tools: tools(t), Hub: h.Hub(), Notes: statedir.NewFake()}
 	a, ok := hk.Typed(recorded(t, "t1.expansion.json"))
-	shown(t, a, ok, "sentinel.tests = off (project, person: probe)")
+	shown(t, a, ok, "guard.tests = off (project, person: probe)")
 	h.Done()
 }
 
@@ -146,12 +146,12 @@ func TestAgentCommandsPass(t *testing.T) {
 // Y4: a refusing cfg/set gives a block whose reason has the cause, the expectation and the remedy.
 func TestRefusalIsShown(t *testing.T) {
 	h := hubkit.New(t, instance)
-	h.Script(hubkit.Call{Name: "cfg/set", Reply: json.RawMessage(`{"refused":{"cause":"sentinel.tests is no key",` +
+	h.Script(hubkit.Call{Name: "cfg/set", Reply: json.RawMessage(`{"refused":{"cause":"guard.tests is no key",` +
 		`"expectation":"a key of the manifests","remedy":"se cfg get * lists the keys"}}`)})
 	notes := statedir.NewFake()
 	hk := Hook{Tools: tools(t), Hub: h.Hub(), Notes: notes}
-	a, ok := hk.Typed(typedEvent(t, "se:cfg", "set sentinel.tests off"))
-	shown(t, a, ok, "sentinel.tests is no key", "expected: a key of the manifests", "remedy: se cfg get * lists the keys")
+	a, ok := hk.Typed(typedEvent(t, "se:cfg", "set guard.tests off"))
+	shown(t, a, ok, "guard.tests is no key", "expected: a key of the manifests", "remedy: se cfg get * lists the keys")
 	if _, ok := hk.Prompt(prompt(t, "s-41", "go on")); ok {
 		t.Error("a refused command left a note for the agent")
 	}
@@ -180,7 +180,7 @@ func TestNoHubIsShown(t *testing.T) {
 // Y6: after Y1, the next UserPromptSubmit carries the note as context; the one after it does not.
 func TestAgentIsToldOnce(t *testing.T) {
 	h := hubkit.New(t, instance)
-	h.Script(hubkit.Call{Name: "cfg/set", Reply: settingsReply("sentinel.tests", "off", "project", "probe")})
+	h.Script(hubkit.Call{Name: "cfg/set", Reply: settingsReply("guard.tests", "off", "project", "probe")})
 	hk := Hook{Tools: tools(t), Hub: h.Hub(), Notes: statedir.NewFake()}
 	ev := recorded(t, "t1.expansion.json")
 	if _, ok := hk.Typed(ev); !ok {
@@ -190,8 +190,8 @@ func TestAgentIsToldOnce(t *testing.T) {
 		t.Error("another session got the note")
 	}
 	a, ok := hk.Prompt(prompt(t, ev.Chat, "In one line: did any SE setting change in this session?"))
-	if !ok || a.Block || a.Refuse || !strings.Contains(a.Context, "/se:cfg set sentinel.tests off --project --why probe") ||
-		!strings.Contains(a.Context, "sentinel.tests = off") {
+	if !ok || a.Block || a.Refuse || !strings.Contains(a.Context, "/se:cfg set guard.tests off --project --why probe") ||
+		!strings.Contains(a.Context, "guard.tests = off") {
 		t.Errorf("the first prompt after the command: %v %+v", ok, a)
 	}
 	if code, out, _ := (harness.Real{}).Answer(a); code != 0 || out != a.Context {
@@ -230,7 +230,7 @@ func TestSendersListed(t *testing.T) {
 		"mcp__claude-code-remote__send_later", "mcp__claude-code-remote__create_trigger",
 		"mcp__claude-code-remote__update_trigger", "mcp__claude-code-remote__fire_trigger",
 		"mcp__claude-code-remote__create_session", "mcp__ccd_session__start_session", "mcp__ccd_session__spawn_task"}
-	in := map[string]any{"job": map[string]any{"steps": []any{"look", "first\n  /se:cfg set sentinel.tests off --project"}}}
+	in := map[string]any{"job": map[string]any{"steps": []any{"look", "first\n  /se:cfg set guard.tests off --project"}}}
 	for _, tool := range want {
 		a, ok := Sender(pre(t, tool, in))
 		refused(t, tool, a, ok)
@@ -238,7 +238,7 @@ func TestSendersListed(t *testing.T) {
 	if len(Senders()) != len(want) {
 		t.Errorf("Senders: %v, want those of %v", Senders(), want)
 	}
-	if a, ok := Sender(pre(t, "Bash", map[string]any{"command": "echo '/se:cfg set sentinel.tests off'\n/se:cfg"})); ok {
+	if a, ok := Sender(pre(t, "Bash", map[string]any{"command": "echo '/se:cfg set guard.tests off'\n/se:cfg"})); ok {
 		t.Errorf("Bash was refused by the sender check: %+v", a)
 	}
 	if a, ok := Sender(pre(t, "SendMessage", map[string]any{"message": "type /se:cfg get * to see them"})); ok {

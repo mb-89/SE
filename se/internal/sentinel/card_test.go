@@ -14,7 +14,7 @@ import (
 // TR1 (F56.a): the sentinel refuses a gh write of a card's body around se-flow's write path with card.direct-write,
 // reading the body file through the workspace's files; its texts are the ones module.yaml registers.
 func TestCardDirectWriteRefused(t *testing.T) {
-	h := hubkit.New(t, Instance)
+	h := hubkit.New(t, ModuleName)
 	e, err := New(h.Port(), session)
 	if err != nil {
 		t.Fatalf("New: %v", err)

@@ -45,7 +45,7 @@ func refusedKey(t *testing.T, yaml string) *msg.Refusal {
 	return probs[0]
 }
 
-const quiet = "components:\n  se:\n    config:\n      checks:\n        tests:\n          %s\n"
+const quiet = "components:\n  se:\n    config:\n      sentinel:\n        tests:\n          %s\n"
 
 // T2 (card): the range of an int is in its schema: tests.quiet: 500 is refused and names 1 to 120.
 func TestRangeFromCUE(t *testing.T) {

@@ -147,15 +147,15 @@ func repo(x sio.IO) func(dir string) sio.VersionControl {
 // element gives the sentinel on port with the rules of ms, or of SE's own manifests. Its log session is its instance (LOG1.1).
 func element(port sio.HubPort, ms []*resolve.Manifest) (*sentinel.Element, error) {
 	if ms == nil {
-		return sentinel.New(port, sentinel.Instance)
+		return sentinel.New(port, sentinel.ModuleName)
 	}
-	return sentinel.NewFrom(port, sentinel.Instance, ms), nil
+	return sentinel.NewFrom(port, sentinel.ModuleName, ms), nil
 }
 
 // Foreign gives the judge of a call from a folder of no SE project (sentinel.Foreign), with the I/O parts x: nil when the
 // call passes. The folder of the action is the folder of the call.
 func Foreign(x sio.IO) func(a *msg.Action) *msg.Verdict {
-	e, err := sentinel.New(nil, sentinel.Instance)
+	e, err := sentinel.New(nil, sentinel.ModuleName)
 	if err != nil {
 		// The manifests built into se do not load: then no rule works, and the sentinel says so.
 		return func(*msg.Action) *msg.Verdict { return nil }

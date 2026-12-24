@@ -17,8 +17,8 @@ import (
 
 // The rules of the sentinel for what makes the repository large for good (DEC-U60), and the setting of their limit.
 const (
-	RuleBig  = "git.big-files"
-	RuleMany = "git.many-binaries"
+	BigName  = "git.big-files"
+	ManyName = "git.many-binaries"
 	LimitKey = "process.file-limit-kb"
 	LargeKey = "process.large-files"
 )
@@ -69,9 +69,9 @@ func unread(err error) string {
 	return ", which does not read (" + err.Error() + "), so nobody knows its size"
 }
 
-// Stops says whether the project lets RuleBig stop a push, as it does when nobody lowered it.
+// Stops says whether the project lets BigName stop a push, as it does when nobody lowered it.
 func Stops(x sio.IO, chat string) bool {
-	v, _ := state.Read(x, state.Schema{api.LevelKey(api.RuleID(RuleBig)): "block"}, chat).Get(api.LevelKey(api.RuleID(RuleBig)))
+	v, _ := state.Read(x, state.Schema{api.LevelKey(api.RuleID(BigName)): "block"}, chat).Get(api.LevelKey(api.RuleID(BigName)))
 	return v.Value == "block"
 }
 

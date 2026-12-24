@@ -23,7 +23,7 @@ func placeOf(t *testing.T, yaml string) ([]*msg.Settings, []*msg.Refusal) {
 
 // T1 (card, MOD1.13): a module's key under components.se.config.<module> is read; its source is the project.
 func TestCfgGetFromNewPlace(t *testing.T) {
-	ss, probs := placeOf(t, "components:\n  se:\n    config:\n      checks:\n        tests.exit: \"on\"\n")
+	ss, probs := placeOf(t, "components:\n  se:\n    config:\n      sentinel:\n        tests.exit: \"on\"\n")
 	if len(probs) > 0 {
 		t.Fatalf("problems %v", probs)
 	}

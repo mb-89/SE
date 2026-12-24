@@ -125,7 +125,7 @@ func TestGuards(t *testing.T) {
 		"2025-12-31T09:00:00Z\tcli\tse old\trefused",
 		"2026-01-01T09:00:00Z\tcli\tse push\trefused",
 		"2026-01-01T09:00:01Z\thook\tBash: rm x\trefused\tmodule=git\tentry=rm",
-		"2026-01-01T09:00:02Z\thook\tBash: git push -f\tallowed\tguard.force-push off: a forced push",
+		"2026-01-01T09:00:02Z\thook\tBash: git push -f\tallowed\tsentinel.force-push off: a forced push",
 		"2026-01-01T09:00:03Z\thook\tBash: awk\tallowed\tunguarded: awk, the sentinel cannot see what it writes",
 	}, at)
 	var c chatLines

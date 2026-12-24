@@ -165,7 +165,7 @@ func newTable(t *testing.T, on string) table {
 			t.Fatal(err)
 		}
 	}
-	e, err := New(hubkit.New(t, "process").Port(), "s-guard")
+	e, err := New(hubkit.New(t, ModuleName).Port(), "s-guard")
 	if err != nil {
 		t.Fatal(err)
 	}

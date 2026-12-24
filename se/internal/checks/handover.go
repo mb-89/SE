@@ -13,9 +13,9 @@ import (
 
 // The rules of the sentinel for the private files that no commit adds.
 const (
-	RuleHandover = "git.handover"
-	RuleRetro    = "git.retro"
-	RuleHome     = "templates.home"
+	HandoverName = "git.handover"
+	RetroName    = "git.retro"
+	HomeName     = "templates.home"
 )
 
 // Handovers are the handover files that a commit would add (HND1, the person's decision of 20 Dec: a handover is
@@ -81,7 +81,7 @@ func CommitTakes(x sio.IO, files []string, merge bool, chat string) []line.Entry
 	allowed.Quick = true
 	out := takes(x, files, files, allowed)
 	if cause, remedy := derived.Home(x.Files, files); cause != "" {
-		out = append(out, line.Entry{Rule: RuleHome, Cause: cause, Remedy: remedy})
+		out = append(out, line.Entry{Rule: HomeName, Cause: cause, Remedy: remedy})
 	}
 	return out
 }
@@ -104,18 +104,18 @@ func LineTakes(x sio.IO, untracked, changed []string, rd line.Reading, chat stri
 func takes(x sio.IO, files, all []string, allowed Allowed) (out []line.Entry) {
 	if ps, err := Handovers(x, files, "HEAD"); err == nil && len(ps) > 0 {
 		cause, _ := HandoverRefusal(ps)
-		out = append(out, line.Entry{Rule: RuleHandover, Cause: cause})
+		out = append(out, line.Entry{Rule: HandoverName, Cause: cause})
 	}
 	if ps, err := Retros(x, files, "HEAD"); err == nil && len(ps) > 0 {
 		cause, _ := RetroRefusal(ps)
-		out = append(out, line.Entry{Rule: RuleRetro, Cause: cause})
+		out = append(out, line.Entry{Rule: RetroName, Cause: cause})
 	}
 	big, many := Big(x, all, "HEAD", allowed)
 	if big.Cause != "" {
-		out = append(out, line.Entry{Rule: RuleBig, Cause: big.Cause, Remedy: big.Remedy})
+		out = append(out, line.Entry{Rule: BigName, Cause: big.Cause, Remedy: big.Remedy})
 	}
 	if many.Cause != "" {
-		out = append(out, line.Entry{Rule: RuleMany, Cause: many.Cause, Remedy: many.Remedy})
+		out = append(out, line.Entry{Rule: ManyName, Cause: many.Cause, Remedy: many.Remedy})
 	}
 	return out
 }

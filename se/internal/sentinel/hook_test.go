@@ -367,7 +367,7 @@ func watched(t *testing.T) (call func(act, line string) *msg.Verdict, tree *file
 	_ = tree.Seed(".se/sessions/c1.yaml", []byte("b: 1\n"))
 	g = vcs.NewFake(tree)
 	g.Init("main")
-	e, err := New(hubkit.New(t, "process").Port(), "s-guard")
+	e, err := New(hubkit.New(t, ModuleName).Port(), "s-guard")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -462,7 +462,7 @@ func TestTheLookRemovesNoFileThatDidNotRead(t *testing.T) {
 	_, tree, _ := watched(t)
 	busy := "se.yaml"
 	x := table{place: Place{IO: sio.IO{Files: unreadable{tree, &busy}, Harness: nobody{}, Dir: "/w/proj", Env: map[string]string{}}}}
-	e, err := New(hubkit.New(t, "process").Port(), "s-guard")
+	e, err := New(hubkit.New(t, ModuleName).Port(), "s-guard")
 	if err != nil {
 		t.Fatal(err)
 	}

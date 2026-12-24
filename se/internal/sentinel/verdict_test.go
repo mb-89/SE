@@ -144,7 +144,7 @@ rules:
 	if err != nil {
 		t.Fatalf("Parse: %v", err)
 	}
-	h := hubkit.New(t, Instance)
+	h := hubkit.New(t, ModuleName)
 	h.Given(SettingsName, "settings/a-session-setting.yaml")
 	e := NewFrom(h.Port(), session, append(manifests(t), m))
 	stop, err := e.Serve()
@@ -235,7 +235,7 @@ func TestAPatternThatDoesNotHold(t *testing.T) {
 		line  string
 		allow bool
 	}{{"pytest -q", true}, {"go test ./...", false}, {"pytest -q && git push -f origin main", false}, {"pytest -q; go test ./...", false}} {
-		e := NewFrom(h.Port(), Instance, manifests(t)).Unless(func(s Step, _ Place) string {
+		e := NewFrom(h.Port(), ModuleName, manifests(t)).Unless(func(s Step, _ Place) string {
 			if s.Rule == "tests.direct" && s.Match == "pytest" {
 				return "se test cannot run the python tests here"
 			}
@@ -267,7 +267,7 @@ commands:
 	if err != nil {
 		t.Fatalf("Parse: %v", err)
 	}
-	h := hubkit.New(t, Instance)
+	h := hubkit.New(t, ModuleName)
 	e := NewFrom(h.Port(), session, append(manifests(t), m))
 	stop, err := e.Serve()
 	if err != nil {
@@ -354,7 +354,7 @@ func TestSwitchesThatCannotBeRead(t *testing.T) {
 				return err == nil && !v.Allow && strings.Contains(v.Cause, "se.yaml is locked") && strings.Contains(v.Cause, SettingsName)
 			}},
 	} {
-		h := hubkit.New(t, Instance)
+		h := hubkit.New(t, ModuleName)
 		h.Given(SettingsName, "settings/all-defaults-from-manifests.yaml")
 		e, err := New(h.Port(), session)
 		if err != nil {
@@ -375,7 +375,7 @@ func TestSwitchesThatCannotBeRead(t *testing.T) {
 // the rule stands.
 // serves: F29.a
 func TestTheRefusalNamesTheLineOfSE(t *testing.T) {
-	e := NewFrom(served(t, "").Port(), Instance, manifests(t)).Instead(func(rule string, words []string, _ Place) string {
+	e := NewFrom(served(t, "").Port(), ModuleName, manifests(t)).Instead(func(rule string, words []string, _ Place) string {
 		if rule == "tests.direct" && slices.Contains(words, "-race") {
 			return "se test a -- -race"
 		}
@@ -396,7 +396,7 @@ func TestTheRefusalNamesTheLineOfSE(t *testing.T) {
 // lost a part.
 // serves: F29.a
 func TestTheRemedyKeepsTheRestOfTheLine(t *testing.T) {
-	e := NewFrom(served(t, "").Port(), Instance, manifests(t)).Instead(func(rule string, words []string, _ Place) string {
+	e := NewFrom(served(t, "").Port(), ModuleName, manifests(t)).Instead(func(rule string, words []string, _ Place) string {
 		if rule != "tests.direct" || words[len(words)-1] == "./gone" {
 			return ""
 		}

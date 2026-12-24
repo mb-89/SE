@@ -427,9 +427,7 @@ ports:
   query: {port: call request item, name: items/query}
   put: {port: call request item, name: items/put}
   vc-write: {port: call request answer, name: vc/write}
-  cfg-get: {port: call request settings, name: cfg/get}
   log: {port: call log answer, name: log/append}
-  services: {port: call request answer, name: hub/services}
 
 # The paths the module owns (MOD1.5): format (C41), local (never committed), items (items/put writes it).
 owns:

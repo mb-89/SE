@@ -92,7 +92,7 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 	t.Run("write to a path another element owns is refused with the owner", func(t *testing.T) {
 		f, _ := make(t)
 		err := f.Write("modules.yaml", []byte(`x`), "work")
-		if err == nil || err.Error() != "modules.yaml is owned by checks" {
+		if err == nil || err.Error() != "modules.yaml is owned by sentinel" {
 			t.Fatalf("got %v", err)
 		}
 		if _, err := f.Read("modules.yaml"); !errors.Is(err, sio.ErrNotFound) {
@@ -352,7 +352,7 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 			t.Fatalf("%d of %d changes kept: %q", strings.Count(string(b), "\n"), n, b)
 		}
 		if err := f.Update("modules.yaml", "work", func([]byte) ([]byte, error) { return nil, nil }); err == nil ||
-			err.Error() != "modules.yaml is owned by checks" {
+			err.Error() != "modules.yaml is owned by sentinel" {
 			t.Fatalf("update by another element: %v", err)
 		}
 		stop := errors.New("stop")

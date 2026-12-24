@@ -21,7 +21,7 @@ const session = "s-41"
 // served gives the element on a test hub; given names the fixture of settings/effective ("" for none).
 func served(t *testing.T, given string) *hubkit.Hub {
 	t.Helper()
-	h := hubkit.New(t, Instance)
+	h := hubkit.New(t, ModuleName)
 	if given != "" {
 		h.Given(SettingsName, given)
 	}

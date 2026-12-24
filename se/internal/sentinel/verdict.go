@@ -23,7 +23,6 @@ import (
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/private"
-	"se/internal/process"
 	"se/internal/resolve"
 	"se/internal/sentinel/line"
 	"se/internal/sentinel/shell"
@@ -37,9 +36,6 @@ const (
 	InstallName  = "install/record"
 	LogName      = "log/append"
 )
-
-// Instance is the module of the wiring that answers sentinel/check.
-const Instance = process.ModuleName
 
 // Element is the sentinel: the sentinel rules of all manifests, what they match and the port it answers on.
 type Element struct {

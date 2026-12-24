@@ -71,7 +71,7 @@ func (s *SE) Hook(t testing.TB, x sio.IO, event string) (code int, out, errs str
 	} else {
 		defer stop()
 	}
-	p, err := b.Port(sentinel.Instance)
+	p, err := b.Port(sentinel.ModuleName)
 	if err != nil {
 		t.Fatal(err)
 	}

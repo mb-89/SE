@@ -146,7 +146,7 @@ func runRow(t *testing.T, row resolve.Hook, s sample, x sio.IO) (map[string]int,
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := x.Hub.Port(sentinel.Instance) // the daemon runs the sentinel on the bus of the workspace
+	p, err := x.Hub.Port(sentinel.ModuleName) // the daemon runs the sentinel on the bus of the workspace
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -127,7 +127,7 @@ func TestEachGuardReadsEachForm(t *testing.T) {
 	if _, err := g.CommitAll("first", true); err != nil {
 		t.Fatal(err)
 	}
-	h := hubkit.New(t, Instance)
+	h := hubkit.New(t, ModuleName)
 	h.Given(SettingsName, "settings/all-defaults-from-manifests.yaml")
 	e, err := New(h.Port(), session)
 	if err != nil {
