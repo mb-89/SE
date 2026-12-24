@@ -74,6 +74,8 @@ type Manifest struct {
 	Agents []string `yaml:"agents,omitempty" json:"agents,omitempty"`
 	// Part says that the module has a part, Run(h module.Host), which the module host runs (MOD1.9.2).
 	Part bool `yaml:"part,omitempty" json:"part,omitempty"`
+	// Apart are the names of more parts of the module. Each runs in a program of its own, so no fault of another part holds it.
+	Apart []string `yaml:"apart,omitempty" json:"apart,omitempty"`
 
 	// Shows are the places whose commands the module offers to a person or an agent: it may ask the request of each command
 	// that any module declares there (MOD1.15).

@@ -32,6 +32,7 @@ func TestTheAction(t *testing.T) {
 	}{
 		{"Bash", map[string]any{"command": "git status"}, "bash", "git status", ""},
 		{"PowerShell", map[string]any{"command": "Get-Date"}, "pwsh", "Get-Date", ""},
+		{"Monitor", map[string]any{"command": "tail -f a.log"}, "bash", "tail -f a.log", ""},
 		{"Edit", map[string]any{"file_path": "/work/proj/docs/a.md", "old_string": "a"}, "Edit", "", "/work/proj/docs/a.md"},
 		{"Glob", map[string]any{"pattern": "*.go", "path": "/work/proj"}, "Glob", "", "/work/proj"},
 		{"mcp__gh__issue_write", map[string]any{"state": "closed", "status": nil, "body": "a text", "issue_number": 7}, "mcp__gh__issue_write", "state=closed|text body=a text|text state=closed", ""},

@@ -66,3 +66,25 @@ func TestASourceIsNamedAsTheHelpNamesIt(t *testing.T) {
 		}
 	}
 }
+
+// F11: each component that se.yaml names has its switch, for the project: the setup reads it. A tool file has none, and neither has a
+// component that nobody named.
+//
+// serves: F11.b
+func TestAComponentOfTheProjectHasItsSwitch(t *testing.T) {
+	x := owner(t, map[string]string{ProjectFile: "components:\n  echo: {version: \"^1.0\"}\n  page: {source: p.html, version: 1.0.0, sha256: ab}\n"})
+	x.serve(t)
+	_, err := x.ask("s-1", SetName, session("component.echo", "off"))
+	refused(t, err, "--project")
+	for _, none := range []string{"component.page", "component.nonsense"} {
+		_, err := x.ask("s-1", SetName, toProject(none, "off"))
+		refused(t, err, "the project uses no component "+strings.TrimPrefix(none, "component.")+" that has a switch")
+	}
+	if ss, err := x.ask("s-1", SetName, toProject("component.echo", "off")); err != nil || ss[0].Value != "off" {
+		t.Fatalf("%v %v", ss, err)
+	}
+	es, _ := ParseProject([]byte(x.file(ProjectFile)))
+	if es["component.echo"].Value != "off" {
+		t.Errorf("the project file:\n%s", x.file(ProjectFile))
+	}
+}
