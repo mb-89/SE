@@ -246,11 +246,6 @@
       "fixture": "item/manifests-built-into-se.yaml"
     }
   },
-  "release/confirm": {
-    "Kind": "request",
-    "Type": "request",
-    "Answers": "verdict"
-  },
   "release/start": {
     "Kind": "request",
     "Type": "request",

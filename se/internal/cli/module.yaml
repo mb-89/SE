@@ -183,7 +183,6 @@ ports:
   notes-list: {port: call request note, name: notes/list}
   notes-done: {port: call request answer, name: notes/done}
   release-start: {port: call request answer, name: release/start}
-  confirm: {port: call request verdict, name: release/confirm}
   retro: {port: call request answer, name: retro/run}
   cockpit: {port: call request answer, name: pages/open}
   services: {port: call request answer, name: hub/services}

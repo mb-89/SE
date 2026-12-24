@@ -255,3 +255,28 @@ func TestARegisterWithAnOpenBlockIsRefused(t *testing.T) {
 		t.Errorf("the high risks: %v, %v", high, err)
 	}
 }
+
+// C09: what an entry says is what a reader of the register gets, whatever its words hold, and a register of an older SE reads the same.
+// Only a row of the table is an entry, and only the front matter says the format.
+func TestTheRegisterReadsAsItWasWritten(t *testing.T) {
+	_, tree := project()
+	_ = tree.Seed(raidPath, register("| R1 | risk | A \\| B | 2 | 4 | x \\| y |  | person |  |\n", ""))
+	reads := func(want ...string) {
+		t.Helper()
+		if got, err := HighRisks(tree); err != nil || !slices.Equal(got, want) {
+			t.Errorf("read %q %v; want %q", got, err, want)
+		}
+	}
+	reads("R1 A | B (P2 I4; tripwire: x | y)")
+	const head = "| id | type | entry | probability | impact | tripwire | fallback | source |\n|---|---|---|---|---|---|---|---|\n"
+	_ = tree.Seed(raidPath, []byte("---\nformat: raid/1\n---\n\nR9 | risk | said in a sentence | 2 | 5 | t | f | me |\n\n"+head+"| R7 | risk | Old | 2 | 5 | t | f | me |\n"))
+	reads("R7 Old (P2 I5; tripwire: t)")
+	for _, text := range []string{"---\ntitle: x\n---\n\nformat: raid/1\n", "title: x\nformat: raid/1\n---\n"} {
+		_ = tree.Seed(raidPath, []byte(text+head+"| R7 | risk | Old | 2 | 5 | t | f | me |\n"))
+		if _, err := HighRisks(tree); err == nil {
+			t.Errorf("no format in the front matter, and it reads: %q", text)
+		} else if _, _, _, ok := api.AsRefusal(err); !ok {
+			t.Error(err)
+		}
+	}
+}

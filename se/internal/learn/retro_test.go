@@ -323,6 +323,20 @@ func TestOverhaulInAShallowClone(t *testing.T) {
 	}
 }
 
+// F22.g: a project with no Go code gets no word on the Go tool: its files have no packages, and nothing is missing.
+//
+// serves: F22.g
+func TestOverhaulOfAProjectWithoutGo(t *testing.T) {
+	x, tree, g, _, _ := retroWorld(t)
+	_ = tree.Seed("src/tide.py", []byte("print(1)\n"))
+	if _, err := g.CommitAll("tide", false); err != nil {
+		t.Fatal(err)
+	}
+	if r := mustRetro(t, x, Ask{Overhaul: true}).Report; names(r.NotChecked, "the reach of the files") {
+		t.Errorf("%+v", r.NotChecked)
+	}
+}
+
 // When the Go tool fails, the overhaul names the reach as not checked and still finds the rest.
 func TestOverhaulWithoutTheGoTool(t *testing.T) {
 	x, tree, g, _, _ := retroWorld(t)

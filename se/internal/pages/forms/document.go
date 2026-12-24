@@ -4,7 +4,6 @@ import (
 	"errors"
 	"io/fs"
 	"path"
-	"slices"
 	"strings"
 
 	"se/internal/api"
@@ -31,25 +30,36 @@ func (w *Workspace) document(p string) (data.Page, error) {
 	}
 	return data.Page{Name: p, Kind: data.Vault, Document: true, Rule: data.HoldsAll{}, Content: func(data.Ask) (frame.Page, error) {
 		page := review.Document(p, string(b))
-		waits, err := w.waits()
+		number, err := w.number()
 		if err != nil {
 			return page, err
 		}
-		page.Files, err = (&review.Intake{Store: w.comments(p)}).Shown(review.Page{Name: p}, waits)
+		waits := func(text string) bool { return number == nil || number(text) != "" }
+		if page.Files, err = (&review.Intake{Store: w.comments(p)}).Shown(review.Page{Name: p}, waits); err == nil {
+			page.Files["cfg.json"] = wholeCells
+		}
 		return page, err
 	}}, nil
 }
 
-// waits says whether the note with the text is still open. The value of the open notes has their numbers and no text, and a number
-// comes from the text. While nobody knows the open notes, each one waits.
-func (w *Workspace) waits() (func(text string) bool, error) {
+// wholeCells is the setting of obs-html for a page whose tables show each cell whole: a reader comments on what they see.
+const wholeCells = `{"artifact":{"tableRowsOneLine":false}}` + "\n"
+
+// number gives the function that says the number of the open note with a text, "" for none. The value of the open notes has their
+// numbers and no text, and a number comes from the text. While nobody knows the open notes the function is nil.
+func (w *Workspace) number() (func(text string) string, error) {
 	v, err := w.Port.Read("notes/open")
-	return func(text string) bool {
-		return !v.Provided || slices.ContainsFunc(v.Messages, func(m msg.Message) bool {
-			n, ok := m.(*msg.Note)
-			return ok && n.ID == api.NoteID(n.Session, text)
-		})
-	}, err
+	if err != nil || !v.Provided {
+		return nil, err
+	}
+	return func(text string) string {
+		for _, m := range v.Messages {
+			if n, ok := m.(*msg.Note); ok && n.ID == api.NoteID(n.Session, text) {
+				return n.ID
+			}
+		}
+		return ""
+	}, nil
 }
 
 // today gives the document p as it is now, with the places that a comment can have. Without obs the places are not known, and each
@@ -78,8 +88,8 @@ func (w *Workspace) today(p string) (review.Page, error) {
 
 // returned takes the comments of a copy of a document that came back, one note for each.
 func (w *Workspace) returned(r *msg.Request, p string) ([]msg.Message, error) {
-	return (&review.Importer{Today: w.today, Read: w.Files.Read,
-		Intake: &review.Intake{Store: w.comments(p), Notes: review.HubNotes{Port: w.Port, Session: r.Session}}}).Answer(r)
+	return (&review.Importer{Today: w.today, Read: w.Files.Read, Number: w.number,
+		Intake: &review.Intake{Store: w.comments(p), Notes: review.HubNotes{Port: w.Port, Session: r.Session, Path: p}}}).Answer(r)
 }
 
 // comments is the store of the comments on the document p: a folder of its own beside the copies, out of Git.

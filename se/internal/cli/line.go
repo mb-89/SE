@@ -180,6 +180,7 @@ func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
 	if len(ms) == 0 { // a list with nothing in it
 		fmt.Fprintln(stdout, "none")
 	}
+	ms, more := Fold(ms)
 	for _, m := range ms {
 		if v, ok := m.(*msg.Verdict); ok && Warning(v) != "" { // a warning is no result: standard error, exit unchanged (PS3.6 V3)
 			fmt.Fprintln(stderr, "se: "+Warning(v))
@@ -193,7 +194,31 @@ func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
 			fmt.Fprintln(stdout, s)
 		}
 	}
+	if more != "" {
+		fmt.Fprintln(stdout, more)
+	}
 	return 0, true
+}
+
+// Fold takes the levels of the rules that nobody set out of a list of settings that has other ones too: there is one for each rule, and
+// they hide the rest. more says how many there are and how to see one; "" where nothing was taken out.
+func Fold(ms []msg.Message) (left []msg.Message, more string) {
+	first, n, others := "", 0, false
+	for _, m := range ms {
+		s, ok := m.(*msg.Settings)
+		level := ok && strings.HasPrefix(s.Key, "rule.") && strings.HasSuffix(s.Key, ".level")
+		others = others || !level
+		if level && s.Source == api.FromDefault {
+			first = cmp.Or(first, s.Key)
+			n++
+			continue
+		}
+		left = append(left, m)
+	}
+	if n < 2 || !others {
+		return ms, ""
+	}
+	return left, fmt.Sprintf("and %d levels of rules that nobody set: cfg get %s shows one, cfg get 'rule.*' all, and se help <ID> says what a rule is about", n, first)
 }
 
 func (l Line) used(name string) {
@@ -661,8 +686,8 @@ func (l Line) status(f string, stdout, stderr io.Writer) int {
 	if n, err := l.guardsOff(p); err != nil {
 		return refuse(stderr, err)
 	} else if n > 0 {
-		what := map[bool]string{true: " guard", false: " guards"}[n == 1] + " off for this chat"
-		age = strings.TrimPrefix(age+"; "+strconv.Itoa(n)+what, "; ")
+		what := map[bool]string{true: " rule", false: " rules"}[n == 1] + " off for this chat"
+		age = strings.TrimPrefix(age+"; the sentinel has "+strconv.Itoa(n)+what, "; ")
 	}
 	if sel == nil {
 		fmt.Fprintln(stdout, summary(s, age, l.Theirs != nil && l.Theirs()))

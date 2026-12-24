@@ -688,6 +688,7 @@ func (o *Owner) answer(ask msg.Message) ([]msg.Message, error) {
 	all, _ := r.Args["all"].(bool)
 	trace, _ := r.Args["trace"].(bool)
 	open, _ := r.Args["looks"].(bool)
+	more, _ := r.Args["more"].(bool)
 	var ps []string
 	list, _ := r.Args["paths"].([]any)
 	for _, v := range list {
@@ -721,8 +722,10 @@ func (o *Owner) answer(ask msg.Message) ([]msg.Message, error) {
 		defer func() { o.x.Files = fs }()
 	}
 	o.after()
-	if err := o.pull(); err != nil { // what changed before the ask counts
-		return nil, err
+	if !more || o.mark == "" { // what changed before the ask counts; for one that goes on, what changed before its first ask
+		if err := o.pull(); err != nil {
+			return nil, err
+		}
 	}
 	defer func() {
 		if len(o.due) > 0 { // the files that the changes alter
@@ -828,12 +831,26 @@ func asked(x sio.IO, chat string, ps []string, whole bool) (res Result, ok bool)
 	return askOwner(x, chat, args)
 }
 
-// askOwner asks the owner until it checked every file that the answer needs.
+// stillFor is how long a command asks an owner that comes no further. One ask takes allWait, and a batch of files on a slow
+// disk some seconds.
+const stillFor = 20 * time.Second
+
+// askOwner asks the owner until it checked every file that the answer needs. Only the first ask takes in what changed: else
+// an index that follows no file would make each changed file due again at each ask, and on a slow disk there would be no end.
+// ok is false for an owner that comes no further: the caller then checks the files itself.
 func askOwner(x sio.IO, chat string, args map[string]any) (Result, bool) {
+	args = maps.Clone(args)
+	least, at := -1, time.Time{} // the fewest files that were due, and since when
 	for {
 		res, err := items.AskRecord[Result](x.Hub, cli.ModuleName, chat, RunName, args)
 		if err != nil || res.Due == 0 || args["trace"] != nil || args["looks"] != nil {
 			return res, err == nil && res.Due == 0
 		}
+		if now := x.Clock.Now(); least < 0 || res.Due < least {
+			least, at = res.Due, now
+		} else if now.Sub(at) >= stillFor {
+			return Result{}, false
+		}
+		args["more"] = true
 	}
 }

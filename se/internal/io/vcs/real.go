@@ -442,11 +442,8 @@ func (r *Real) Meet(a, b string) (string, error) {
 		return "", err
 	}
 	y, err := r.Tip(b)
-	if err != nil || x == y || r.childOf(y, x) {
+	if err != nil || x == y {
 		return x, err
-	}
-	if r.childOf(x, y) {
-		return y, nil
 	}
 	ids, err := r.bases(x, y)
 	if err == nil && len(ids) == 0 {
@@ -465,8 +462,8 @@ func (r *Real) childOf(id, up string) bool {
 	return err == nil && slices.Contains(strings.Split(head, "\n"), "parent "+up)
 }
 
-// bases gives the newest commits that all of ids go on from, the best one first; none where they share none. An answer is kept: it
-// changes only with where the history is cut.
+// bases gives the newest commits that all of ids go on from, the best one first; none where they share none. An answer is kept, so
+// that the next act of a day reads no commit again: it changes only with where the history is cut.
 func (r *Real) bases(ids ...string) ([]string, error) {
 	cut, err := r.Cut()
 	if err != nil {
@@ -480,9 +477,18 @@ func (r *Real) bases(ids ...string) ([]string, error) {
 		return strings.Fields(said), nil
 	}
 	return shared(r, asked, func() ([]string, error) {
-		said, err := r.git("", append([]string{"merge-base", "--all"}, ids...)...)
-		if e := (*exec.ExitError)(nil); err != nil && !(errors.As(err, &e) && e.ExitCode() == 1) {
-			return nil, err
+		var said string
+		switch {
+		case len(ids) == 2 && r.childOf(ids[1], ids[0]):
+			said = ids[0]
+		case len(ids) == 2 && r.childOf(ids[0], ids[1]):
+			said = ids[1]
+		default:
+			var err error
+			said, err = r.git("", append([]string{"merge-base", "--all"}, ids...)...)
+			if e := (*exec.ExitError)(nil); err != nil && !(errors.As(err, &e) && e.ExitCode() == 1) {
+				return nil, err
+			}
 		}
 		k.mu.Lock()
 		defer k.mu.Unlock()
@@ -993,8 +999,11 @@ func (r *Real) New(dir string) (sio.VersionControl, error) {
 	if _, err := r.git("", "init", "-q", "-b", branch, dir); err != nil {
 		return nil, err
 	}
-	return &Real{Dir: filepath.Join(r.Dir, filepath.FromSlash(dir)), Env: r.Env}, nil
+	return r.on(filepath.Join(r.Dir, filepath.FromSlash(dir))), nil
 }
+
+// on is the port of the working tree dir, with the settings of r: what git said, and its programs, are of one tree and stay behind.
+func (r *Real) on(dir string) *Real { return &Real{Dir: dir, Env: r.Env, Local: r.Local} }
 
 // Init: see sio.VersionControl.
 func (r *Real) Init(branch string) error {
@@ -1212,7 +1221,7 @@ func (r *Real) treeOn(branch string) (*Real, error) {
 		ls := lines(tree)
 		if len(ls) > 0 && slices.Contains(ls, "branch refs/heads/"+branch) &&
 			!slices.ContainsFunc(ls, func(l string) bool { return strings.HasPrefix(l, "prunable") }) {
-			return &Real{Dir: filepath.FromSlash(strings.TrimPrefix(ls[0], "worktree ")), Env: r.Env}, nil
+			return r.on(filepath.FromSlash(strings.TrimPrefix(ls[0], "worktree "))), nil
 		}
 	}
 	return nil, nil

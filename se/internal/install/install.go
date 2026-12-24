@@ -25,7 +25,6 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/releases"
 	"se/internal/io/statedir"
-	"se/internal/resolve"
 )
 
 // release holds the files of the SE release: what the se component and each package component install (a package
@@ -626,10 +625,7 @@ func (s *setup) installOne(name string) cli.Answer {
 		return a
 	}
 	if !slices.Contains(packages(), name) {
-		own, _ := shipped()
-		if slices.Contains(own, name) {
-			return cli.Refuse(errid.InstallComponentUnknown, name+" came with SE: there is nothing to install", "the person switches it: se cfg set component."+name+" on --project --why \"<why>\"")
-		}
+
 		return cli.Refuse(errid.InstallComponentUnknown, "unknown component: "+name, "one of: "+strings.Join(packages(), ", ")+"; RUNME setup list says what else there is")
 	}
 	if _, ok := s.l.Components[name]; ok {
@@ -703,22 +699,7 @@ func (s *setup) list() cli.Answer {
 	return builds{notes: notes}.on(cli.Result(strings.Join(append(lines, Updates(s.x)...), "\n")))
 }
 
-// shipped gives the components that came with SE: each has a switch, and none is installed on its own.
-func shipped() ([]string, error) {
-	ms, err := resolve.Load(resolve.Builtin())
-	var out []string
-	for _, m := range ms {
-		for _, p := range m.Parameters {
-			if name, ok := strings.CutPrefix(p.Key, "component."); ok {
-				out = append(out, name)
-			}
-		}
-	}
-	slices.Sort(out)
-	return out, err
-}
-
-// addable says which components there are beside the installed ones, and how each is added or switched.
+// addable says which components there are beside the installed ones, and how each is added.
 func (s *setup) addable() []string {
 	var out []string
 	for _, p := range packages() {
@@ -726,10 +707,7 @@ func (s *setup) addable() []string {
 			out = append(out, "to add: "+p+" (RUNME setup install "+p+")")
 		}
 	}
-	if own, err := shipped(); err == nil && len(own) > 0 {
-		out = append(out, "came with SE: "+strings.Join(own, ", ")+" (a project switches one: se cfg set component.<name> off --project --why \"<why>\"; on brings it back)")
-	}
-	return append(out, "of a project: each tool file that its se.yaml names under components: (se help tool file)")
+	return append(out, "of a project: each tool file that its se.yaml names under components: (se help tool file), and a folder of your own (se help add component)")
 }
 
 // repair writes again each installed file that differs from the lockfile, and the harness registration (C21).

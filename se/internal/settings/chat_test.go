@@ -23,6 +23,8 @@ func TestASettingOfTheProjectOnlyIsRefusedInAChat(t *testing.T) {
 	if got := x.file(ChatFile("s-1")); got != "" {
 		t.Errorf("a refused set wrote %q", got)
 	}
+	_, err = x.h.Ask(SetName, &msg.Request{Kind: SetName, Args: session("release.branch", "live"), Actor: "agent", Session: "s-1"}) // the way that the agent gives works
+	refused(t, err, `ask the person to type se cfg set release.branch live --project --why "<why>" in the shell`)
 	if ss, err := x.ask("s-2", GetName, map[string]any{"query": "release.branch"}); err != nil || ss[0].Value != "release" {
 		t.Errorf("the value of a chat applies: %v %v", ss, err)
 	}

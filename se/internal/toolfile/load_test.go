@@ -23,6 +23,30 @@ func sample(t testing.TB) string {
 	return strings.ReplaceAll(string(b), "\r\n", "\n")
 }
 
+// Story 3.1: the help has a whole tool file, and SE takes it as it stands there.
+//
+// serves: F11.h
+func TestTheExampleOfTheHelpIsAToolFile(t *testing.T) {
+	ms, err := resolve.Load(resolve.Builtin())
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := slices.IndexFunc(ms, func(m *resolve.Manifest) bool { return m.Element == "toolfile" })
+	var file []string
+	for _, l := range strings.Split(ms[at].Help[0].Text, "\n") {
+		if l = strings.TrimPrefix(l, "    "); l == "<!--" || len(file) > 0 {
+			file = append(file, l)
+		}
+		if l == "//-->" {
+			break
+		}
+	}
+	m, broken := manifestOf([]byte(strings.Join(file, "\n") + "\n"))
+	if broken != "" || m.Version != "1.0.0" || !m.Commands[0].ForAgent() {
+		t.Errorf("%s: %+v\n%s", broken, m, strings.Join(file, "\n"))
+	}
+}
+
 // entry is the entry of se.yaml for the file text at tools/<name>.html.
 func entry(name, text string) string {
 	return fmt.Sprintf("  %s:\n    source: tools/%s.html\n    version: 1.2.0\n    sha256: %s\n", name, name, hashOf([]byte(text)))

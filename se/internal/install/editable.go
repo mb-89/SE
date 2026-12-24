@@ -237,7 +237,7 @@ func tracked(y sio.IO, dir string) ([]string, bool) {
 }
 
 // needs gives the components that the se.yaml of the folder dir ("" for the project's own) asks for, sorted, without those
-// for its development alone and without modules of templates, which bring their own folder or remote.
+// for its development alone and without what brings its own source: modules of templates and tool files.
 func needs(x sio.IO, dir string) []string {
 	b, err := x.Files.Read(path.Join(dir, sio.ProjectFile))
 	var doc struct {
@@ -246,6 +246,7 @@ func needs(x sio.IO, dir string) []string {
 			Optional bool   `yaml:"optional"`
 			Remote   string `yaml:"remote"`
 			Path     string `yaml:"path"`
+			File     string `yaml:"sha256"`
 		} `yaml:"components"`
 	}
 	if err != nil || yaml.Unmarshal(b, &doc) != nil {
@@ -253,7 +254,7 @@ func needs(x sio.IO, dir string) []string {
 	}
 	var out []string
 	for _, n := range slices.Sorted(maps.Keys(doc.Components)) {
-		if c := doc.Components[n]; n != "se" && !c.Dev && !c.Optional && c.Remote == "" && c.Path == "" {
+		if c := doc.Components[n]; n != "se" && !c.Dev && !c.Optional && c.Remote == "" && c.Path == "" && c.File == "" {
 			out = append(out, n)
 		}
 	}

@@ -229,13 +229,8 @@ func (t *checkRun) look(ids []string) {
 			return
 		}
 		got, err := items.AskIDs(t.x.Hub, ModuleName, part)
-		if err != nil && !t.se() { // no program keeps an index there: to run it again gives the same
-			t.index = sio.NotChecked{Input: "the item index of an SE project", Remedy: state.NewRemedy(t.x.VCS)}
-			return
-		}
 		if err != nil {
-			cause, _, _ := strings.Cut(err.Error(), "\n")
-			t.index = sio.NotChecked{Input: "the item index (" + cause + ")", Remedy: remedyOf(err)}
+			t.index = t.noIndex(err)
 			return
 		}
 		for _, id := range got.Known {
@@ -248,6 +243,15 @@ func (t *checkRun) look(ids []string) {
 			t.twice[id] = ps
 		}
 	}
+}
+
+// noIndex is the missing input of a rule that asked the item index and got err.
+func (t *checkRun) noIndex(err error) error {
+	if !t.se() { // no program keeps an index there: to run it again gives the same
+		return sio.NotChecked{Input: "the item index of an SE project", Remedy: state.NewRemedy(t.x.VCS)}
+	}
+	cause, _, _ := strings.Cut(err.Error(), "\n")
+	return sio.NotChecked{Input: "the item index (" + cause + ")", Remedy: remedyOf(err)}
 }
 
 // remedyOf gives the remedy of a refusal of the hub.
@@ -271,18 +275,27 @@ func (t *checkRun) holds(rule string, ids []string) (one, ok bool) {
 	return slices.ContainsFunc(ids, func(id string) bool { return t.known[id] }), true
 }
 
-// anItem says whether the project holds an item to trace to. An index that does not answer counts as one that has some.
-func (t *checkRun) anItem() bool {
+// anItem says whether the project holds an item to trace to, for rule. ok is false when the index does not say: the rule then
+// did not check. A folder that is no SE project has no index, and counts as one that has some.
+func (t *checkRun) anItem(rule string) (some, ok bool) {
 	t.rests.none = true
-	if t.some == nil {
-		n, err := items.AskItems(t.x.Hub, ModuleName)
-		some := err != nil || n > 0
-		if err != nil {
-			return true
-		}
-		t.some = &some
+	if !t.se() {
+		return true, true
 	}
-	return *t.some
+	if t.some == nil {
+		if t.index == nil {
+			n, err := items.AskItems(t.x.Hub, ModuleName)
+			if err == nil {
+				some = n > 0
+				t.some = &some
+				return some, true
+			}
+			t.index = t.noIndex(err)
+		}
+		t.miss(rule, t.index)
+		return false, false
+	}
+	return *t.some, true
 }
 
 // same gives the items that name id, when they are two or more, for rule. The one that
