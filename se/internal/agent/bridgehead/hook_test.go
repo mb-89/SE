@@ -273,7 +273,7 @@ func TestATextTooLongToJudgeIsRefused(t *testing.T) {
 			f.Script(late) // a call that does nothing waits behind this one
 		}
 		code, out, errs := Run(pre("Bash", map[string]any{"command": line}), withBar(nil), f.Hub(), barWorld())
-		if refused && code != 2 || !refused && !strings.Contains(out, "[SE] not checked") {
+		if refused && (code != 2 || !strings.Contains(errs, "a shorter line, a script in a file")) || !refused && !strings.Contains(out, "[SE] not checked") {
 			t.Errorf("%.20s: exit %d, %s %s; want it refused: %v", line, code, out, errs, refused)
 		}
 		f.Done()

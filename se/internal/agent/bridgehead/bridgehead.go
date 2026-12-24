@@ -134,7 +134,9 @@ func RunAt(stdin []byte, env map[string]string, p Place) (int, string, string) {
 	out := sio.Answer{Event: ev.Kind}
 	v, err := check(h, a)
 	switch {
-	case err != nil && (tooLong(err, a) || plain(h, a)): // the guard answers, so it is this call that it cannot judge
+	case tooLong(err, a):
+		return ad.Answer(unjudged(ev.Kind, "it is long, and the sentinel did not end it in time"))
+	case err != nil && plain(h, a): // the guard answers, so it is this call that it cannot judge
 		return ad.Answer(unjudged(ev.Kind, err.Error()))
 	case err != nil: // no verdict: the call passes (DEC-U84), says so, and SE counts it
 		out = unchecked(ev.Kind, err.Error(), p.Missed)
