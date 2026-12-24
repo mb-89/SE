@@ -159,43 +159,41 @@ func (a Answer) Text() string { return strings.Join(append(a.lines(), a.Need.Lin
 
 func (a Answer) lines() []string {
 	var lines, broken []string
-	if a.Comments != "" {
-		lines = append(lines, a.Comments)
+	add := func(ls ...string) {
+		lines = append(lines, slices.DeleteFunc(ls, func(l string) bool { return l == "" })...)
 	}
 	for _, f := range a.Broken {
 		if !a.Flow || !f.wait {
 			broken = append(broken, "broken: "+f.Cause, "remedy: "+f.Remedy)
 		}
 	}
+	add(a.Comments)
 	if a.Flow {
-		return append(append(lines, state.FlowNext, state.FlowRole), broken...)
+		add(state.FlowNext, state.FlowRole)
+		add(broken...)
+		return lines
 	}
-	if a.Behind != "" { // first: what is next may be done there already
-		lines = append(lines, a.Behind)
-	}
+	add(a.Behind) // first: what is next may be done there already
 	switch {
 	case a.Foreign != "":
-		lines = append(lines, "foreign: "+a.Foreign+" is no SE project: SE keeps no state here",
-			cmp.Or(a.Below, "remedy: se new makes this folder an SE project"))
+		add("foreign: "+a.Foreign+" is no SE project: SE keeps no state here", cmp.Or(a.Below, "remedy: se new makes this folder an SE project"))
 	case len(broken) > 0:
-		lines = append(lines, broken...)
+		add(broken...)
 	case a.Done:
-		lines = append(lines, "done: every step is green")
+		add("done: every step is green")
 	default:
 		l := fmt.Sprintf("next: %s: out of date", a.Next)
 		if a.Reason != "" {
 			l += " (" + a.Reason + ")"
 		}
-		lines = append(lines, l)
+		add(l)
 		if len(a.Then) > 0 {
-			lines = append(lines, fmt.Sprintf("then: %s wait until %s is green", strings.Join(a.Then, " "), a.Next))
+			add(fmt.Sprintf("then: %s wait until %s is green", strings.Join(a.Then, " "), a.Next))
 		}
 	}
-	if a.Unneeded != "" {
-		lines = append(lines, a.Unneeded)
-	}
+	add(a.Unneeded)
 	if a.Handover != "" {
-		lines = append(lines, "handover: "+a.Handover)
+		add("handover: " + a.Handover)
 	}
 	return lines
 }

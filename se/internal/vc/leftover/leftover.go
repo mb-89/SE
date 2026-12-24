@@ -161,20 +161,18 @@ func (f *Facts) Plan() []string {
 
 // Summary gives the page of the run in Markdown, the work that nobody sees first. repo is the address of the repository.
 func (f *Facts) Summary(repo string) string {
-	var lost, orphans, deleted, kept []string
+	var orphans []string
+	rows := map[act][]string{}
 	for _, b := range f.branches {
 		a, why := f.judge(b)
 		if a == remove && f.is["refused "+b.name] {
 			a, why = keep, "delete refused; it moved or is protected"
 		}
-		switch a {
-		case unseen:
-			lost = append(lost, b.name+" ("+why+")")
-		case remove:
-			deleted = append(deleted, b.name)
-		case keep:
-			kept = append(kept, b.name+" ("+why+")")
+		row := b.name
+		if a != remove {
+			row += " (" + why + ")"
 		}
+		rows[a] = append(rows[a], row)
 	}
 	for _, p := range f.orphans() {
 		orphans = append(orphans, fmt.Sprintf("[#%d](%s/pull/%d) from %s, for issue [#%s](%s/issues/%s)",
@@ -188,13 +186,13 @@ func (f *Facts) Summary(repo string) string {
 			s.WriteString("\n- " + strings.Join(rows, "\n- ") + "\n")
 		}
 	}
-	list("Work without a pull request or an issue", lost)
-	if len(lost) > 0 {
+	list("Work without a pull request or an issue", rows[unseen])
+	if len(rows[unseen]) > 0 {
 		s.WriteString("\nOpen a pull request for each, or run this cleanup by hand with the branch in `archive`.\n")
 	}
 	list("Open pull requests whose issue is closed", orphans)
-	list("Deleted, the work is in main", deleted)
-	list("Kept", kept)
+	list("Deleted, the work is in main", rows[remove])
+	list("Kept", rows[keep])
 	return s.String()
 }
 

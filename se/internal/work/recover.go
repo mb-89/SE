@@ -20,19 +20,11 @@ import (
 // back is how far the history is read for the commit that broke the state.
 const back = "HEAD~50"
 
-// History is what Recovery reads of version control.
-type History interface {
-	state.Git
-	Log(ref string) ([]sio.Commit, error)
-	Show(ref, p string) ([]byte, error)
-	Unmerged() ([]string, error)
-}
-
 // Recovery says of a broken state how plain Git goes back (WQ1.5, F4.e). faults are the faults of the process model: each
 // gets the last commit that changed the model, the last good checkpoint before it, and the revert. Each changed file of a
 // step with a conflict is a fault of its own, with the checkpoint that holds the file without one. A file that did
 // not change since the step's checkpoint is not read. It changes nothing, and what Git does not answer is left out.
-func Recovery(g History, f sio.Files, st state.States, steps []state.Step, faults []Fault) []Fault {
+func Recovery(g HubGit, f sio.Files, st state.States, steps []state.Step, faults []Fault) []Fault {
 	if len(faults) > 0 {
 		faults = lastChange(g, f, faults)
 	}
@@ -49,7 +41,7 @@ func Recovery(g History, f sio.Files, st state.States, steps []state.Step, fault
 
 // lastChange adds to the faults the last commit that changed the process model. It adds nothing while a change of the model
 // is not committed, and nothing to a checkpoint of an unknown step that is newer than that commit: the commit did not do it.
-func lastChange(g History, f sio.Files, faults []Fault) []Fault {
+func lastChange(g HubGit, f sio.Files, faults []Fault) []Fault {
 	if now, err := g.Changed("HEAD"); err != nil || slices.ContainsFunc(now, process.ModelFile) {
 		return faults
 	}
@@ -85,7 +77,7 @@ func lastChange(g History, f sio.Files, faults []Fault) []Fault {
 }
 
 // goodBefore names the newest checkpoint that is older than the commit id.
-func goodBefore(g History, id string) string {
+func goodBefore(g HubGit, id string) string {
 	marks, _, err := g.Trailed(id, trail.TrailerStep)
 	if err != nil {
 		return ""
@@ -99,7 +91,7 @@ func goodBefore(g History, id string) string {
 }
 
 // good names a checkpoint: its id, its step and its title.
-func good(g History, c sio.Commit) string {
+func good(g HubGit, c sio.Commit) string {
 	h, err := g.Head(c.ID) // Trailed gives no message
 	if err != nil {
 		return ""
@@ -109,7 +101,7 @@ func good(g History, c sio.Commit) string {
 
 // conflicts gives a fault for the changed files of the step s that hold a conflict now: one for each checkpoint that they
 // go back to. A file with a marker holds one when Git says that it is unmerged, or when its text has the whole conflict.
-func conflicts(g History, f sio.Files, s state.Step, changed []string, unmerged func(p string) bool) []Fault {
+func conflicts(g HubGit, f sio.Files, s state.Step, changed []string, unmerged func(p string) bool) []Fault {
 	var bad []string
 	for _, p := range changed {
 		if b, err := f.Read(p); err == nil && marker(b) && (whole(p, b) || unmerged(p)) {
