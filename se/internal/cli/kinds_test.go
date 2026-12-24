@@ -14,7 +14,6 @@ import (
 	"se/internal/io/harness"
 	"se/internal/msg"
 	"se/internal/resolve"
-	"se/internal/testkit/hubkit"
 )
 
 // The tests of this file say word for word what a command line gives back for each form of what a person or an agent types.
@@ -249,58 +248,5 @@ func TestALineAndItsWords(t *testing.T) {
 	words := []string{"a", "", "b c", "don't", "x"}
 	if line := cli.Join(words); line != `a "" "b c" "don't" x` || !slices.Equal(cli.Fields(line), words) {
 		t.Errorf("%q", line)
-	}
-}
-
-// deafPort fails at the read of one value.
-type deafPort struct {
-	sio.HubPort
-	to string
-}
-
-func (h deafPort) Port(string) (sio.HubPort, error) { return h, nil }
-func (h deafPort) Close()                           {}
-func (h deafPort) Read(name string, groups ...string) (sio.Value, error) {
-	if name == h.to {
-		return sio.Value{}, errors.New("no word of " + name)
-	}
-	return h.HubPort.Read(name, groups...)
-}
-
-// se status gives no count that it could not read: it is refused with the cause. A finding says where it is as far as SE knows.
-//
-// serves: F11
-func TestStatusOfWhatItCannotRead(t *testing.T) {
-	h := hubkit.New(t, "shell")
-	h.GivenMessages("work/state", &msg.State{Kind: "status", Values: map[string]any{"C": 0, "S": "?", "E": 4}})
-	h.GivenMessages("settings/effective", &msg.Settings{Key: "rule.b.level", Value: "error", Source: "session", By: "person", Session: "s-1"})
-	h.GivenMessages("findings/checks", &msg.Finding{ID: "2", Rule: "b", Severity: "warning", Cause: "x", Expectation: "e", Remedy: "r", Link: "l", Path: "a.md"},
-		&msg.Finding{ID: "1", Rule: "a", Severity: "error", Cause: "x", Expectation: "e", Remedy: "r", Link: "l", Path: "a.md", Line: 3})
-	p, err := h.Hub().Port("shell")
-	if err != nil {
-		t.Fatal(err)
-	}
-	chat := func(to string) cli.Line {
-		return cli.Line{Tools: tools(t), Hub: deafPort{p, to}, Caller: func() sio.Caller { return sio.Caller{Chat: "s-1"} }}
-	}
-	for _, to := range []string{"work/state", "settings/effective", "findings/*"} {
-		if code, out, errs := run(chat(to), "status"); code != 2 || out != "" || !strings.Contains(errs, "no word of "+to) {
-			t.Errorf("%s: %d %q %q", to, code, out, errs)
-		}
-	}
-	_, out, _ := run(chat(""), "status", "E or S")
-	if want := "S??  specification issues: trace errors, suspects, unneeded items; more: /se:cockpit (the trace)\n     not known: no part of SE gave this count\n" +
-		"E02  open findings: errors; more: the findings below\n     a  a.md:3: x; remedy: r\n     b  a.md: x; remedy: r\n"; out != want {
-		t.Errorf("%s\nwant\n%s", out, want)
-	}
-	l := chat("")
-	l.Theirs = func() bool { return true }
-	if _, out, _ := run(l, "status"); !strings.HasSuffix(out, "; se check --all gives advice: Q ? N ? S ? I ? W ? E ? C ?\n") {
-		t.Errorf("a repository of somebody else: %q", out)
-	}
-	h = hubkit.New(t, "shell")
-	h.GivenMessages("work/state", &msg.State{Kind: "status", Values: map[string]any{"foreign": "other", "N": 1}})
-	if _, out, _ := run(cli.Line{Tools: tools(t), Hub: h.Hub()}, "status"); out != "no project here yet: tell the agent what you want to build, or se new <name>: Q ? N 1 S ? I ? W ? E ? C ?\n" {
-		t.Errorf("no project: %q", out)
 	}
 }

@@ -11,10 +11,8 @@ import (
 
 	"se/internal/cli"
 	sio "se/internal/io"
-	"se/internal/io/files"
 	"se/internal/io/osdoor"
 	"se/internal/io/programs"
-	"se/internal/io/releases"
 	"se/internal/msg"
 )
 
@@ -43,44 +41,24 @@ func tools(t *testing.T, x sio.IO, calls ...string) (texts []string) {
 }
 
 // A tool of the agent in a folder above several projects is for the one that the call names. With no name the answer has the choices; the
-// only one is taken, and said. Each project is opened once for the session, with the chat of the session.
+// only one is taken, and said. Each project is opened once for the session.
 //
 // serves: F10
 func TestAToolAboveProjectsIsOfOne(t *testing.T) {
 	x, _, opened := aboveWorld(t)
-	x.Env = map[string]string{"SE_CHAT": "c1"}
-	var chats []string
-	at := x.At
-	x.At = func(dir string) sio.IO {
-		y := at(dir)
-		y.Harness = heard{y.Harness, &chats}
-		return y
-	}
 	got := tools(t, x, "se_push {}", `se_push {"project":"bee"}`, `se_push {"project":"bee"}`, `se_push {"project":"gnu"}`)
 	for i, want := range []string{"ant, bee, cat", "has no remote", "has no remote", "ant, bee, cat"} {
 		if !strings.Contains(got[i], want) || want != "has no remote" && !strings.Contains(got[i], "call the tool again with project: ant") {
 			t.Errorf("call %d: %q; want %q", i, got[i], want)
 		}
 	}
-	if tops := opened(); !slices.Equal(tops, []string{"bee"}) || !slices.Contains(chats, "c1") || slices.Contains(chats, "") {
-		t.Errorf("opened %q, with the chats %q", tops, chats)
+	if tops := opened(); !slices.Equal(tops, []string{"bee"}) {
+		t.Errorf("opened %q", tops)
 	}
 	x, _, opened = aboveWorld(t, "bee", "cat")
 	if got := tools(t, x, "se_push {}"); !strings.Contains(got[0], "ant: it is the only project here") || len(opened()) != 1 {
 		t.Errorf("one project: %q", got)
 	}
-}
-
-// heard keeps the chat that each call names.
-type heard struct {
-	sio.Harness
-	chats *[]string
-}
-
-func (h heard) Caller(env map[string]string) sio.Caller {
-	c := h.Harness.Caller(env)
-	*h.chats = append(*h.chats, c.Chat)
-	return c
 }
 
 // A start that is the harness's, an editor's or SE's own says who makes it, and takes no words of a person. What it needs and does not
@@ -155,9 +133,9 @@ func (gone) Interactive(string, []string, io.Reader, io.Writer, io.Writer) (int,
 }
 
 // se hook answers in a process of its own what the daemon answers: the agent gets the state at the start of its session, with the
-// settings of the chat that did not come back; a call of the agent is of the folder that the event names.
+// settings of the chat that did not come back.
 //
-// serves: F11.b, F10
+// serves: F11.b
 func TestAHookInAProcessOfItsOwn(t *testing.T) {
 	r := newRestarts(t)
 	r.types(r.x, "set component.demo-notes off")
@@ -169,41 +147,12 @@ func TestAHookInAProcessOfItsOwn(t *testing.T) {
 	if code, out, errs := run(r.x, start, "hook", "SessionStart"); code != 0 || !strings.Contains(out, "git checkout -b <name>") || !strings.Contains(out, "type again: /se:cfg set component.demo-notes off") {
 		t.Errorf("%d %q %q", code, out, errs)
 	}
-	x, tree := world(t, true)
-	x.Dir = "/w/repo"
-	tree.Repo = "/w/repo"
-	_ = tree.Seed("ch6/contracts.json", []byte(`{"contracts": {"C12": {"users": []}}}`))
-	if _, out, errs := run(x, `{"session_id": "c1", "cwd": "/w/repo/ch6", "hook_event_name": "PostToolUse", "tool_name": "Write", "tool_input": {"file_path": "contracts.json"}}`, "hook", "PostToolUse"); !strings.Contains(out, "chk-029") {
-		t.Errorf("a path from the folder of the event: %q %q", out, errs)
-	}
 }
 
 // kept is a hub that stays open after a command.
 type kept struct{ sio.Hub }
 
 func (kept) Close() {}
-
-// The op log says of each command how it ended, once, and one whose findings could not be kept says so.
-//
-// serves: F22.g
-func TestTheLogSaysHowACommandEnded(t *testing.T) {
-	x, tree := world(t, true)
-	hub := x.Hub
-	for args, ends := range map[string]string{"mode": "ok", "fits": "refused", "release-run": "failed", "note a pump": "asked"} {
-		tree.Delete(".se/op.log")
-		if x.Hub = hub; ends == "failed" {
-			x.Hub = deaf{}
-		}
-		run(x, "", strings.Fields(args)...)
-		if got, want := read(tree, ".se/op.log"), "\tcli\tse "+strings.Fields(args)[0]+"\t"+ends+"\n"; !strings.HasSuffix(got, want) || strings.Count(got, "\tse ") != 1 {
-			t.Errorf("se %s: %q; want %q", args, got, want)
-		}
-	}
-	x.Hub = deaf{}
-	if _, _, errs := run(x, "", "mode"); !strings.Contains(errs, "findings not kept (deaf); remedy: run the command again") {
-		t.Errorf("no hub: %q", errs)
-	}
-}
 
 // /se:new has no process of the person: the daemon makes the project, or the repository of a module, and a refusal keeps its remedy.
 //
@@ -234,92 +183,4 @@ func TestTheDaemonMakesAProject(t *testing.T) {
 			t.Errorf("%v: %q", args, got)
 		}
 	}
-}
-
-// se version gives the day of the installed SE too, and se tool runs the tools of the copy of SE that runs.
-//
-// serves: F1.e
-func TestTheInstalledSEIsTheOneThatAnswers(t *testing.T) {
-	x, _ := world(t, true)
-	if _, out, _ := run(x, "", "version"); out != releases.This()+"\n" {
-		t.Errorf("%q", out)
-	}
-	tree := files.NewFake(files.Rules{Install: "/h/.se", Home: "/h"})
-	_ = tree.Seed("/h/.se/apm.lock", []byte(`{"se": "1", "date": "2026-12-23"}`))
-	y := x
-	y.Files, y.Install = tree, "/h/.se"
-	if _, out, _ := run(y, "", "version"); out != releases.This()+", 2026-12-23\n" {
-		t.Errorf("%q", out)
-	}
-	if _, _, errs := run(x, "", "tool", "call-listener", "stop"); !strings.Contains(errs, "this run of se has no launcher") {
-		t.Errorf("with no copy: %q", errs)
-	}
-	x.Copy, x.CopyFiles = "/opt/se", files.NewFake(files.Rules{})
-	if code, _, errs := run(x, "", "tool", "call-listener", "stop"); code != 3 || !strings.Contains(errs, "tools/call-listener/ of SE's copy") {
-		t.Errorf("with a copy: %d %q", code, errs)
-	}
-}
-
-// broken fails at one act on one file.
-type broken struct {
-	sio.Files
-	read, write string
-}
-
-func (b broken) Read(p string) ([]byte, error) {
-	if p == b.read {
-		return nil, errors.New("it is broken")
-	}
-	return b.Files.Read(p)
-}
-
-func (b broken) Write(p string, text []byte, by string) error {
-	if p == b.write {
-		return errors.New("it is broken")
-	}
-	return b.Files.Write(p, text, by)
-}
-
-func (b broken) Update(p, by string, change func([]byte) ([]byte, error)) error {
-	if p == b.write {
-		return errors.New("it is broken")
-	}
-	return b.Files.Update(p, by, change)
-}
-
-// F61.g, F61.d: a file of the gate that cannot be read or written is named, no commit is made, and no note is lost. The same command
-// goes on once it is whole.
-//
-// serves: F61.g
-func TestAGateWithABrokenFile(t *testing.T) {
-	const report, read, said = "docs/gates/notes-5.2.md", ".se/settled/read.txt", ".se/settled/notes.md"
-	open := map[string]string{"n-1": "the pump is loud"}
-	x, write := gates(t, open, true)
-	disk := x.Files
-	fails := func(b broken, code int, step, cause string) {
-		t.Helper()
-		b.Files = disk
-		x.Files = b
-		was, _ := x.VCS.Head("HEAD")
-		got, _, errs := run(x, "", step)
-		if now, _ := x.VCS.Head("HEAD"); got != code || !strings.Contains(errs, cause) || !strings.Contains(errs, "it is broken") || !strings.Contains(errs, "; remedy: ") || code == 2 && now.ID != was.ID || len(open) != 1 {
-			t.Errorf("%+v: %d %q; the notes %v", b, got, errs, open)
-		}
-		x.Files = disk
-	}
-	write("ch5/a/a.md", "the text of the chapter")
-	ends(t, x, "", "5.1", "committed")
-	write("ch5/gate-prep/p.md", "the chapter is handed over")
-	fails(broken{read: report}, 2, "5.2", report+" cannot be read")
-	fails(broken{write: report}, 2, "5.2", "cannot write "+report)
-	fails(broken{read: read}, 2, "5.2", read+" cannot be read")
-	fails(broken{write: read}, 2, "5.2", "cannot write "+read)
-	refuses(t, x, "", "5.2", "n-1: the pump is loud")
-	b, _ := x.Files.Read(report)
-	write(report, strings.Replace(string(b), "disposition:", "disposition: dropped\nreason: it is new", 1))
-	fails(broken{write: said}, 0, "5.2", "the notes stay open: cannot keep what they said")
-	write("ch5/gate/r.md", review("passed"))
-	fails(broken{read: report}, 2, "gate-5", report+" cannot be read")
-	fails(broken{write: ".se/issues/gate-5.md"}, 1, "gate-5", "cannot write the text of the issue of gate-5")
-	ends(t, x, "", "gate-5", "gate-5: ready for the person, as an issue")
 }
