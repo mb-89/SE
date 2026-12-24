@@ -141,6 +141,41 @@ func TestTheLaterVersionIsTaken(t *testing.T) {
 	}
 }
 
+// What is already known is not written again, also when an old copy has another way to write the name, or a place is still gone. A state that
+// changed is told with a note. Entries that fit in each copy, and make a circle with the stored ones, are refused.
+//
+// serves: F59.c
+func TestACopyMeetsWhatIsStored(t *testing.T) {
+	at := func(id, author, day, answers string) string {
+		return strings.Replace(comment(id, author, "2026-12-14T09:00:00Z", "T", "n2", "", answers), `"state"`, `"modified":"2026-12-`+day+`T09:00:00Z","state"`, 1)
+	}
+	of := func(comments ...string) []byte { return savedCopy(`"queue.md"`, snap, comments...) }
+	in, s, n := rig()
+	doImport(t, in, today, of(at("c-1", "Ana Lima", "16", ""), at("c-2", "Ben Ray", "16", "c-1")))
+	writes := s.writes
+	if r := doImport(t, in, today, of(at("c-1", "ana lima", "15", ""))); s.writes != writes || r.Result != (Result{Same: 1}) {
+		t.Errorf("an old copy: %+v and %d writes", r, s.writes-writes)
+	}
+	if _, err := in.Import(today, [][]byte{of(at("c-2", "Ben Ray", "15", ""), at("c-1", "Ana Lima", "17", "c-2"))}); err == nil || !strings.Contains(err.Error(), "reaches no root") || s.writes != writes {
+		t.Errorf("a circle of replies: %v and %d writes", err, s.writes-writes)
+	}
+	gone := Page{Name: "queue", File: "queue.md", Nodes: today.Nodes[:1]}
+	doImport(t, in, gone, of(at("c-1", "Ana Lima", "18", "")))
+	writes = s.writes
+	if r := doImport(t, in, gone, of(at("c-1", "Ana Lima", "18", ""))); len(r.Gone) != 1 || s.writes != writes {
+		t.Errorf("the place is still gone: %+v and %d writes", r, s.writes-writes)
+	}
+	state := func(day, to string) []byte {
+		return []byte(strings.Replace(string(of(at("c-1", "Ana Lima", "18", ""))), `"decisions":[]`,
+			`"decisions":[],"states":[{"id":"s-1","author":"Ana Lima","created":"2026-12-`+day+`T09:00:00Z","target":"c-1","state":"`+to+`"}]`, 1))
+	}
+	doImport(t, in, today, state("18", "open"))
+	told := len(n.texts)
+	if r := doImport(t, in, today, state("19", "resolved")); len(n.texts) != told+1 || r.Changed != 1 {
+		t.Errorf("a state that changed: %+v and %d notes", r, len(n.texts)-told)
+	}
+}
+
 // Where a comment stands after its page changed: the target that is stored, and what SE remembers of a place that is gone. A place that
 // is found again is gone no more.
 //
