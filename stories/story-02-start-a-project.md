@@ -48,6 +48,14 @@ use the 300 bar pump; the 200 bar one has no margin
 ```
 The push check is shown in Story 3.
 
+Where a step has a form, you can fill it in yourself:
+```session
+let me fill in the comparison myself
+# expect: the agent gives a link; the form opens in the browser on your computer (IF4.h, UC21)
+# expect: after you press Save the answers are in the document, and the agent goes on without a word from you
+# expect: in a cloud session, a file in place of the link; you fill it in, press Save, and put it into the chat
+```
+
 ### Ask how SE works, at any point
 ```session
 /se:help how does a step work?

@@ -27,7 +27,7 @@ func GitHooks() map[string]string {
 	return map[string]string{
 		"commit-msg": "a commit on the default branch, a record of SE in a message, a file that no commit takes",
 		"post-merge": "a merge on the default branch",
-		"pre-push":   "a push to the default branch, the release branch or a tag, a forced push, the files that a push by hand sends",
+		"pre-push":   "a push to the default branch, the release branch or a tag, a forced push, a branch that a push deletes, the files that a push by hand sends",
 	}
 }
 

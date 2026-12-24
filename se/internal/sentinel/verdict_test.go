@@ -50,13 +50,9 @@ func TestBlockedActionHasCauseExpectationRemedy(t *testing.T) {
 		{"git.hooks-path", []string{"-c", "core.hooksPath=/dev/null", "push"}},
 		{"git.hooks-path", []string{"config", "--local", "core.hooksPath", "/tmp/x"}},
 		{"git.hooks-path", []string{"config", "set", "core.hooksPath", "/tmp/x"}},
-		{"tests.direct", []string{"test", "./..."}},
 	} {
 		h := served(t, "")
-		tool := "git"
-		if c.rule == "tests.direct" {
-			tool = "go"
-		}
+		const tool = "git"
 		v := verdict(t, h, action("agent", "acp", tool, c.args...))
 		g := registered(t, c.rule)
 		if v.Allow || v.Rule != c.rule || v.Cause == "" || v.Expectation != g.Expects || v.Remedy != g.Remedy ||
@@ -231,6 +227,7 @@ func TestActWithProofAllowed(t *testing.T) {
 // here. The other patterns of the line hold.
 func TestAPatternThatDoesNotHold(t *testing.T) {
 	h := served(t, "")
+	h.GivenMessages(SettingsName, &msg.Settings{Key: "rule.chk-121.level", Value: "block", Source: "project", By: "person", Why: "a test"})
 	for _, c := range []struct {
 		line  string
 		allow bool
@@ -371,10 +368,10 @@ func TestSwitchesThatCannotBeRead(t *testing.T) {
 	}
 }
 
-// The refusal of a command that SE does better names the line of SE that does the same, where the program knows it. Else the remedy of
+// The answer to a command that SE does better names the line of SE that does the same, where the program knows it. Else the remedy of
 // the rule stands.
 // serves: F29.a
-func TestTheRefusalNamesTheLineOfSE(t *testing.T) {
+func TestTheAnswerNamesTheLineOfSE(t *testing.T) {
 	e := NewFrom(served(t, "").Port(), ModuleName, manifests(t)).Instead(func(rule string, words []string, _ Place) string {
 		if rule == "tests.direct" && slices.Contains(words, "-race") {
 			return "se test a -- -race"
@@ -386,7 +383,7 @@ func TestTheRefusalNamesTheLineOfSE(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if v := ms[0].(*msg.Verdict); v.Allow || (v.Remedy == want) != (want != "push without force") || want == "push without force" && strings.Contains(v.Remedy, "se test") {
+		if v := ms[0].(*msg.Verdict); v.Allow != strings.Contains(line, "go test") || (v.Remedy == want) != (want != "push without force") || want == "push without force" && strings.Contains(v.Remedy, "se test") {
 			t.Errorf("%q: %+v; want the remedy %q", line, v, want)
 		}
 	}
@@ -422,7 +419,7 @@ func TestTheRemedyKeepsTheRestOfTheLine(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if v := ms[0].(*msg.Verdict); v.Allow || v.Remedy != want {
+		if v := ms[0].(*msg.Verdict); !v.Allow || v.Rule != "tests.direct" || v.Remedy != want {
 			t.Errorf("%q: %+v; want the remedy %q", line, v, want)
 		}
 	}

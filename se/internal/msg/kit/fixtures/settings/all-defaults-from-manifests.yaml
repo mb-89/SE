@@ -587,7 +587,7 @@
   source: default
   type: settings
   v: 1
-  value: block
+  value: warning
 - by: se
   key: rule.chk-122.level
   source: default
@@ -641,7 +641,7 @@
   source: default
   type: settings
   v: 1
-  value: block
+  value: warning
 - by: se
   key: rule.doc-122.level
   source: default
@@ -960,6 +960,12 @@
   type: settings
   v: 1
   value: warning
+- by: se
+  key: rule.prc-039.level
+  source: default
+  type: settings
+  v: 1
+  value: block
 - by: se
   key: rule.tlf-001.level
   source: default
