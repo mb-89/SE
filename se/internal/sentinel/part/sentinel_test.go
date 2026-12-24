@@ -283,16 +283,17 @@ func liveWith(t *testing.T, yaml string) bridgehead.Bridge {
 // A rule at block gets the path of the file in the project, as at a check: what it does not read there passes, and what it reads is stopped.
 func TestABlockedRuleReadsThePathInTheProject(t *testing.T) {
 	long := strings.Repeat("word ", 30) + "end.\n"
-	br := liveWith(t, "project:\n  name: proj\nrule.chk-009.level: block\nrule.chk-116.level: block\n")
+	br := liveWith(t, "project:\n  name: proj\nrule.chk-009.level: block\nrule.chk-116.level: block\nrule.chk-038.level: block\n")
 	at, _ := br.At("")
 	for p, c := range map[string]struct {
 		text string
 		deny bool
 	}{
-		"b.md":              {"# B\n\n" + long, true},
-		".se/scratch/x.md":  {"# B\n\n" + long, false},
-		"raid/R1.md":        {"---\nid: 7\n---\n", true},
-		"elsewhere/raid.md": {"---\nid: 7\n---\n", false},
+		"b.md":                 {"# B\n\n" + long, true},
+		".se/scratch/x.md":     {"# B\n\n" + long, false},
+		"raid/R1.md":           {"---\nid: 7\n---\n", true},
+		"docs/decisions/d1.md": {"# D1\n\nWe take it.\n", true}, // a new file has no old break, though an empty text would have this one
+		"elsewhere/raid.md":    {"---\nid: 7\n---\n", false},
 	} {
 		for _, name := range []string{p, filepath.Join(at.Files.(files.Real).Root, filepath.FromSlash(p))} { // an agent names it either way
 			if d, reason, _ := decision(t, br.Route("claude", toolCall("Write", map[string]any{"file_path": name, "content": c.text}), noHeader)); (d == "deny") != c.deny {
