@@ -45,7 +45,7 @@ func preview(x sio.IO, ask Ask, changed []string) cli.Answer {
 			return cli.Fail(errid.TestselFailed, "cannot read the open findings, whose tests run too ("+err.Error()+")", "se test --dry-run again")
 		}
 		for _, id := range openIDs(open.Findings) {
-			if language(fileOf(id)) == "go" && !slices.Contains(ids, id) {
+			if Language(fileOf(id)) == "go" && !slices.Contains(ids, id) {
 				ids = append(ids, id)
 			}
 		}

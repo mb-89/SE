@@ -138,7 +138,7 @@ const SetCommand = `/se:cfg set tests.command "<command>" --project --why "<why>
 // for, or no test at all; the project declares no command that would stand for them. "" when the tests ran, or no code
 // changed. Each push says it: a check that did not run must not look like one that passed.
 func (o Outcome) Unproven(changed []string) string {
-	if !slices.ContainsFunc(changed, func(p string) bool { return language(p) != "" }) || o.Total > 0 && o.silent() == "" {
+	if !slices.ContainsFunc(changed, func(p string) bool { return Language(p) != "" }) || o.Total > 0 && o.silent() == "" {
 		return ""
 	}
 	var why []string

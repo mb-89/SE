@@ -14,6 +14,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/testsel"
 	"se/internal/testsel/byhand"
+	"se/internal/testsel/green"
 	"se/internal/testsel/words"
 )
 
@@ -28,9 +29,9 @@ func (Tests) Judged(rule string) bool { return testsel.Judged(rule) }
 // elements when that is a green point. The answer is one of land.Tests.Merged.
 func (Tests) Merged(x sio.IO, main, work, base, id string, changed []string) (a cli.Answer, own string) {
 	var red []cli.Note // what stops the push, also when the rest cannot run
-	var green []checks.Finding
+	var departs []checks.Finding
 	stop := func(a cli.Answer) (cli.Answer, string) {
-		a.Each, a.Findings = red, green
+		a.Each, a.Findings = red, departs
 		return a, own
 	}
 	command, err := testsel.Command(x)
@@ -89,7 +90,7 @@ func (Tests) Merged(x sio.IO, main, work, base, id string, changed []string) (a 
 		red = append(red, cli.Note{Cause: n.Cause, Remedy: n.Remedy + ", commit, then se push"})
 	}
 	var told []cli.Note
-	green, told, err = testsel.GreenPoint(x, run, changed, passed)
+	departs, told, err = green.Point(x, run, changed, passed)
 	if id, cause, remedy, ok := api.AsRefusal(err); ok { // as of a process model that does not load
 		return stop(cli.Refuse(id, cause, remedy))
 	}

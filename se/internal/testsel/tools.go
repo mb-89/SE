@@ -222,7 +222,7 @@ func askedFor(a Ask, lang string) ([]string, bool) {
 	}
 	var out []string
 	for _, n := range a.Names {
-		if l := language(fileOf(n)); l == lang || l == "" && path.Ext(fileOf(n)) == "" {
+		if l := Language(fileOf(n)); l == lang || l == "" && path.Ext(fileOf(n)) == "" {
 			out = append(out, n)
 		}
 	}
@@ -235,7 +235,7 @@ func Starts(x sio.IO, lang string) error {
 	if err != nil {
 		return err
 	}
-	if !slices.ContainsFunc(tree, func(p string) bool { return language(p) == lang && testFile(x, p) }) {
+	if !slices.ContainsFunc(tree, func(p string) bool { return Language(p) == lang && testFile(x, p) }) {
 		return errors.New("the project has no " + lang + " test that se test sees")
 	}
 	switch lang {

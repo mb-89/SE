@@ -125,13 +125,13 @@ func HoldsCall(x sio.IO, args json.RawMessage) (any, error) {
 	wants := map[string]bool{}
 	for _, id := range a.Tests {
 		wants[id] = checks.CaseOf(id) != "" && (cases[id] == "" || cases[id] == "skip")
-		if out[id] == "" && language(fileOf(id)) == "go" {
+		if out[id] == "" && Language(fileOf(id)) == "go" {
 			open = append(open, id)
 		}
 	}
 	for _, r := range kept {
 		for _, t := range r.Tests {
-			if out[t.ID] == "" && language(fileOf(t.ID)) == "go" && !slices.Contains(open, t.ID) && slices.ContainsFunc(slices.Collect(maps.Keys(t.Cases)), func(id string) bool { return wants[id] }) {
+			if out[t.ID] == "" && Language(fileOf(t.ID)) == "go" && !slices.Contains(open, t.ID) && slices.ContainsFunc(slices.Collect(maps.Keys(t.Cases)), func(id string) bool { return wants[id] }) {
 				open = append(open, t.ID)
 			}
 		}
@@ -214,7 +214,7 @@ func held(x sio.IO, now []Result) []string {
 	for _, r := range runs(x.Files) {
 		for _, t := range r.Tests {
 			file := fileOf(t.ID)
-			if known[t.ID] || language(file) != "python" {
+			if known[t.ID] || Language(file) != "python" {
 				continue
 			}
 			known[t.ID] = true

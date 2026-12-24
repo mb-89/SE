@@ -1,4 +1,6 @@
-package testsel
+// Package green compares the code of a project with its elements at a green point: a push in which an integration test
+// passes. The step that lists the elements says where the code of each one is and which others it may use.
+package green
 
 import (
 	"errors"
@@ -14,22 +16,21 @@ import (
 	"se/internal/io/releases"
 	"se/internal/items"
 	"se/internal/msg"
+	"se/internal/sentinel/sentinelname"
 	"se/internal/state"
+	"se/internal/testsel"
 	"se/internal/testsel/elements"
 	"se/internal/testsel/words"
 	wstate "se/internal/work/state"
 )
 
-// This file compares the code of a project with its elements at a green point: a push in which an integration test
-// passes. The step that lists the elements says where the code of each one is and which others it may use.
-
 // greenSaid holds the version of SE that told that only Go is compared for its uses.
-const greenSaid = resultsDir + "green.said.txt"
+const greenSaid = ".se/results/green.said.txt"
 
-// GreenPoint compares the code of the project with its elements when the push with the changed files is a green point:
+// Point compares the code of the project with its elements when the push with the changed files is a green point:
 // the test of an integration test passes on it. run is what the tests of the push gave, and own says that the test command of the project
 // passed. It gives nothing for a project that lists no elements, or for a push that is no green point.
-func GreenPoint(x sio.IO, run Outcome, changed []string, own bool) (found []api.Finding, notes []cli.Note, err error) {
+func Point(x sio.IO, run testsel.Outcome, changed []string, own bool) (found []api.Finding, notes []cli.Note, err error) {
 	steps, err := state.Model(x.Files, x.VCS)
 	if err != nil {
 		return nil, nil, err
@@ -45,7 +46,7 @@ func GreenPoint(x sio.IO, run Outcome, changed []string, own bool) (found []api.
 	}
 	var points []string
 	for _, i := range list {
-		if id := testID(i.Labels["Test"]); id != "" && (run.passes(id) || own && slices.ContainsFunc(changed, isCode) && there(x, id)) {
+		if id := testID(i.Labels["Test"]); id != "" && (run.Passes(id) || own && slices.ContainsFunc(changed, isCode) && there(x, id)) {
 			points = append(points, i.ID)
 		}
 	}
@@ -67,7 +68,7 @@ func GreenPoint(x sio.IO, run Outcome, changed []string, own bool) (found []api.
 	files := slices.DeleteFunc(slices.Clone(tree), func(p string) bool {
 		return !isCode(p) || checks.IsTest(p) || besides(steps, p) || elements.Of(els, p) == nil && generated(x, p)
 	})
-	uses, err := goUses(x, run.listed, files)
+	uses, err := usesIn(x, run, files)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -75,7 +76,7 @@ func GreenPoint(x sio.IO, run Outcome, changed []string, own bool) (found []api.
 	for i := range found {
 		found[i].Cause += ", at green point " + words.Brief(points)
 	}
-	if slices.ContainsFunc(files, func(p string) bool { return language(p) != "go" }) {
+	if slices.ContainsFunc(files, func(p string) bool { return testsel.Language(p) != "go" }) {
 		now, err := tellNow(x)
 		if err != nil {
 			return nil, nil, err
@@ -92,7 +93,7 @@ func tellNow(x sio.IO) (bool, error) {
 	if was, err := x.Files.Read(greenSaid); err == nil && string(was) == releases.This()+"\n" {
 		return false, nil
 	}
-	return true, x.Files.Write(greenSaid, []byte(releases.This()+"\n"), owner)
+	return true, x.Files.Write(greenSaid, []byte(releases.This()+"\n"), sentinelname.ModuleName)
 }
 
 // holdWith gives the step whose output has items with these labels, and what it must hold.
@@ -107,22 +108,6 @@ func holdWith(steps []state.Step, labels ...string) (state.Step, msg.Hold) {
 		}
 	}
 	return state.Step{}, msg.Hold{}
-}
-
-// passes says whether the test id passed in the run, or was needed and its pass was kept. The cases of a test with
-// parameters ("<id>[1]") stand for it.
-func (o Outcome) passes(id string) bool {
-	is := func(t string) bool { return t == id || strings.HasPrefix(t, id+"[") }
-	ok := false
-	for _, t := range o.Tests {
-		if is(t.ID) {
-			if t.Result != "pass" {
-				return false
-			}
-			ok = true
-		}
-	}
-	return ok || o.Left[id] == ReasonPassed || o.Left[id] == ReasonContract || slices.ContainsFunc(o.Held, is)
 }
 
 // tokens gives the parts of a value that a person wrote: "`src/a/`, src/b.go and src/c.".
@@ -149,7 +134,8 @@ func testID(v string) string {
 
 // there says whether the file of the test id is there, also when it does not read.
 func there(x sio.IO, id string) bool {
-	_, err := x.Files.Read(fileOf(id))
+	file, _, _ := strings.Cut(id, "::")
+	_, err := x.Files.Read(file)
 	return !errors.Is(err, sio.ErrNotFound)
 }
 
@@ -178,7 +164,7 @@ func usesOf(v, prefix string) []string {
 
 // isCode says whether p is a file in a language that SE knows.
 func isCode(p string) bool {
-	return language(p) != "" && path.Ext(p) != ".mod" && path.Ext(p) != ".sum"
+	return testsel.Language(p) != "" && path.Ext(p) != ".mod" && path.Ext(p) != ".sum"
 }
 
 // besides says whether p is no code of the program: test data, a library that was copied in, a hidden folder of a tool, or
@@ -200,42 +186,24 @@ func generated(x sio.IO, p string) bool {
 	return err == nil && checks.Made(b[:min(len(b), 1000)])
 }
 
-// goUses gives which folder of Go code imports which, over all modules of the project. listed is what the tests of the
-// push learned from go list; with none, it asks go.
-func goUses(x sio.IO, listed []listing, files []string) ([]elements.Use, error) {
-	if !slices.ContainsFunc(files, func(p string) bool { return language(p) == "go" }) {
+// usesIn gives which folder of the Go code in files imports which. run knows what go list said to the tests of the push.
+func usesIn(x sio.IO, run testsel.Outcome, files []string) ([]elements.Use, error) {
+	if !slices.ContainsFunc(files, func(p string) bool { return testsel.Language(p) == "go" }) {
 		return nil, nil
 	}
-	if len(listed) == 0 {
-		mods, err := goModules(x, nil)
-		if err != nil {
-			return nil, err
-		}
-		for _, m := range mods {
-			l, err := goPackages(x, m)
-			if err != nil {
-				return nil, err
-			}
-			listed = append(listed, l)
-		}
-	}
-	dirs := map[string]string{}
-	for _, l := range listed {
-		for ip, d := range l.dirs {
-			dirs[ip] = d
-		}
+	imports, err := run.Imports(x)
+	if err != nil {
+		return nil, err
 	}
 	code := map[string]bool{} // the folders with code to compare
 	for _, f := range files {
 		code[path.Dir(f)] = true
 	}
 	var out []elements.Use
-	for _, l := range listed {
-		for ip, p := range l.plain {
-			for _, to := range p.Imports {
-				if d, ok := dirs[to]; ok && code[dirs[ip]] && code[d] {
-					out = append(out, elements.Use{From: dirs[ip], To: d})
-				}
+	for from, tos := range imports {
+		for _, to := range tos {
+			if code[from] && code[to] {
+				out = append(out, elements.Use{From: from, To: to})
 			}
 		}
 	}

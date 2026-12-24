@@ -39,9 +39,9 @@ func languages() map[string]string {
 	}
 }
 
-// language gives the language of the file p, or "". go.mod and go.sum are Go's. A one-off script that SE keeps has none: it
+// Language gives the language of the file p, or "". go.mod and go.sum are Go's. A one-off script that SE keeps has none: it
 // is no code of the project.
-func language(p string) string {
+func Language(p string) string {
 	if strings.HasPrefix(p, sio.ScriptsDir) {
 		return ""
 	}
@@ -211,7 +211,7 @@ func All(x sio.IO, files []string, tree string) (Outcome, error) {
 		skipped = append(skipped, skip{l, noRunnerFor + l, "run the " + l + " tests by hand, then run " + off})
 	}
 	for _, s := range append(skipped, o.failed...) {
-		i := slices.IndexFunc(files, func(p string) bool { return language(p) == s.lang })
+		i := slices.IndexFunc(files, func(p string) bool { return Language(p) == s.lang })
 		o.NotRun = append(o.NotRun, s.lang)
 		o.Found = append(o.Found, api.Finding{Rule: NotRunRule, Path: files[i], Severity: "warning",
 			Cause: "tests not run: " + s.cause, Remedy: s.remedy})
@@ -223,7 +223,7 @@ func All(x sio.IO, files []string, tree string) (Outcome, error) {
 // split gives the languages of the files that have an adapter, and those that have none, each once.
 func split(files []string) (langs, none []string) {
 	for _, p := range files {
-		l := language(p)
+		l := Language(p)
 		_, ok := adapters()[l]
 		switch {
 		case l == "" || slices.Contains(langs, l) || slices.Contains(none, l):
@@ -672,7 +672,7 @@ func effectiveMode(x sio.IO) Mode {
 // inputs (F27): the PostToolUse hook reports them. None outside an SE project, and with the error when go does not run. A test
 // that the work adds has none until it ran once: whoever writes it can have no pass yet. se push runs it in any case.
 func (k *Kept) pending(x sio.IO, p string) ([]api.Finding, error) {
-	if language(p) != "go" || state.Mode(x) != "SE" {
+	if Language(p) != "go" || state.Mode(x) != "SE" {
 		return nil, nil
 	}
 	last := runs(x.Files)

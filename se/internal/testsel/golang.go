@@ -926,3 +926,35 @@ func keptContracts(x sio.IO, s selection, m string, modules []checks.Module, tod
 	}
 	return nil
 }
+
+// Imports gives for each folder of Go code the folders of the project that it imports, over all modules: from what go list said to the
+// run; where the run did not ask, it asks go.
+func (o Outcome) Imports(x sio.IO) (map[string][]string, error) {
+	if len(o.listed) == 0 {
+		mods, err := goModules(x, nil)
+		if err != nil {
+			return nil, err
+		}
+		for _, m := range mods {
+			l, err := goPackages(x, m)
+			if err != nil {
+				return nil, err
+			}
+			o.listed = append(o.listed, l)
+		}
+	}
+	dirs, out := map[string]string{}, map[string][]string{}
+	for _, l := range o.listed {
+		maps.Copy(dirs, l.dirs)
+	}
+	for _, l := range o.listed {
+		for ip, p := range l.plain {
+			for _, to := range p.Imports {
+				if d, ok := dirs[to]; ok {
+					out[dirs[ip]] = append(out[dirs[ip]], d)
+				}
+			}
+		}
+	}
+	return out, nil
+}

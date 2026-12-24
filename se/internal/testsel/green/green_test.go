@@ -1,15 +1,20 @@
-package testsel
+package green
 
 import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	sio "se/internal/io"
+	"se/internal/io/clock"
 	"se/internal/io/files"
+	"se/internal/io/harness"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
 	"se/internal/process"
+	"se/internal/resolve"
+	"se/internal/testsel"
 )
 
 // The texts of the two steps are written by people.
@@ -37,14 +42,40 @@ func fullSize(check string) string {
 	return "components: {se: {config: {process: {process.size: " + process.Full + "}, checks: {" + check + "}}}}\n"
 }
 
+// goWorld is a committed SE project with the module m: a with the tests of a, b that imports c, with a test of its own, and c. Each test passes.
+func goWorld(t *testing.T) sio.IO {
+	t.Helper()
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/r"})
+	p := programs.NewFake()
+	p.TeachProgram("go", func(args []string, _ string) sio.Result {
+		if args[0] != "list" {
+			return sio.Result{Stdout: `{"Action":"pass","Package":"m/b","Test":"TestB"}` + "\n"}
+		}
+		return sio.Result{Stdout: `{"ImportPath": "m/c", "Dir": "/r/c", "GoFiles": ["c.go"]}
+{"ImportPath": "m/a", "Dir": "/r/a", "GoFiles": ["a.go"], "TestGoFiles": ["a_test.go"]}
+{"ImportPath": "m/b", "Dir": "/r/b", "Imports": ["m/c", "fmt"], "GoFiles": ["b.go"], "XTestGoFiles": ["b_test.go"]}
+{"ImportPath": "m/a.test", "Deps": ["m/a [m/a.test]", "testing"]}
+{"ImportPath": "m/b.test", "Deps": ["m/b", "m/b_test [m/b.test]", "m/c", "testing"]}
+`}
+	})
+	g := vcs.NewFake(tree)
+	g.Init("main")
+	x := sio.IO{Files: tree, VCS: g, Programs: p, Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)), Harness: harness.NewFake(nil)}
+	for f, s := range map[string]string{
+		"se.yaml": "{}\n", "go.mod": "module m\n\ngo 1.24\n", "a/a.go": "package a\n", "b/b.go": "package b\n", "c/c.go": "package c\n",
+		"a/a_test.go": "package a\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) {}\n",
+		"b/b_test.go": "package b_test\n\nimport \"testing\"\n\nfunc TestB(t *testing.T) {}\n",
+	} {
+		put(t, x, f, s)
+	}
+	commit(t, x)
+	return x
+}
+
 // planned is goWorld at the full process with b and c as elements, and a of no element; b may not use c, but imports it.
 func planned(t *testing.T) sio.IO {
 	t.Helper()
-	x, _, p, _ := goWorld(t)
-	list := strings.Replace(goList, `"Dir": "/r/b", "GoFiles"`, `"Dir": "/r/b", "Imports": ["m/c", "fmt"], "GoFiles"`, 1)
-	p.Teach(programs.Line("go", goListArgs()), sio.Result{Stdout: list})
-	var runs []string
-	p.TeachProgram("go", goPasses(&runs, nil))
+	x := goWorld(t)
 	for f, s := range map[string]string{
 		"se.yaml":                    fullSize(""),
 		"ch5/element-structure/e.md": "- E1: It prints. Files: `b/`. Uses: nothing.\n- E2: It counts. Files: c. Uses: nothing.\n",
@@ -83,11 +114,11 @@ func TestGreenPointIsAnIntegrationTestThatPasses(t *testing.T) {
 	slices.Sort(want)
 	point := func(changed []string, own bool) []string {
 		t.Helper()
-		run, err := Select(x, "HEAD", changed, "t")
+		run, err := testsel.Select(x, "HEAD", changed, "t")
 		if err != nil {
 			t.Fatal(err)
 		}
-		fs, _, err := GreenPoint(x, run, changed, own)
+		fs, _, err := Point(x, run, changed, own)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -116,11 +147,11 @@ func TestGreenPointIsAnIntegrationTestThatPasses(t *testing.T) {
 }
 
 // The levels of the rule hold: off compares for nothing, a warning is no error.
-func TestTheLevelOfTheGreenPoint(t *testing.T) {
+func TestTheLevelOfThePoint(t *testing.T) {
 	for level, want := range map[string]string{"rule.chk-107.level: \"off\"": "", "rule.chk-107.level: warning": "warning"} {
 		x := planned(t)
 		put(t, x, "se.yaml", fullSize(level))
-		fs, _, err := GreenPoint(x, Outcome{Left: map[string]string{"b/b_test.go::TestB": ReasonPassed}}, nil, false)
+		fs, _, err := Point(x, testsel.Outcome{Left: map[string]string{"b/b_test.go::TestB": testsel.ReasonPassed}}, nil, false)
 		if err != nil || (len(fs) > 0) != (want != "") || want != "" && fs[0].Severity != want {
 			t.Errorf("%s: %+v %v", level, fs, err)
 		}
@@ -129,15 +160,15 @@ func TestTheLevelOfTheGreenPoint(t *testing.T) {
 
 // F57.f holds only where the project lists its elements.
 func TestNoArchitectureNoCheck(t *testing.T) {
-	x, _, _, _ := goWorld(t)
-	left := Outcome{Left: map[string]string{"b/b_test.go::TestB": ReasonPassed}}
-	if fs, notes, err := GreenPoint(x, left, []string{"c/c.go"}, true); fs != nil || notes != nil || err != nil {
+	x := goWorld(t)
+	left := testsel.Outcome{Left: map[string]string{"b/b_test.go::TestB": testsel.ReasonPassed}}
+	if fs, notes, err := Point(x, left, []string{"c/c.go"}, true); fs != nil || notes != nil || err != nil {
 		t.Errorf("the small process: %v %v %v", fs, notes, err)
 	}
 	for _, p := range []string{"ch5/element-structure/e.md", "ch6/integration-tests/t.md"} {
 		x := planned(t)
 		put(t, x, p, "Skipped: this program has only one part.\n")
-		if fs, notes, err := GreenPoint(x, left, []string{"c/c.go"}, true); fs != nil || notes != nil || err != nil {
+		if fs, notes, err := Point(x, left, []string{"c/c.go"}, true); fs != nil || notes != nil || err != nil {
 			t.Errorf("without %s: %v %v %v", p, fs, notes, err)
 		}
 	}
@@ -149,7 +180,7 @@ func TestGreenPointTellsOfOtherLanguagesOnce(t *testing.T) {
 	put(t, x, "b/page.js", "x\n")
 	commit(t, x)
 	for i, want := range []int{1, 0} {
-		_, notes, err := GreenPoint(x, Outcome{Left: map[string]string{"b/b_test.go::TestB": ReasonPassed}}, nil, false)
+		_, notes, err := Point(x, testsel.Outcome{Left: map[string]string{"b/b_test.go::TestB": testsel.ReasonPassed}}, nil, false)
 		if err != nil || len(notes) != want {
 			t.Errorf("push %d: %v %v; want %d notes", i, notes, err, want)
 		}

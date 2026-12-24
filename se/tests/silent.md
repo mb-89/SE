@@ -168,7 +168,7 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `testsel/again.go again: x.Files.Read` | the test is there | It is the strict side: it runs again, or its finding stays open. |
 | `testsel/background.go Minute: b.x.VCS.Changed` | no test waits | The runs in the background decide nothing: the push runs the tests itself. |
 | `testsel/background.go Start: p.Read` | no test waits | The runs in the background decide nothing: the push runs the tests itself. |
-| `testsel/background.go hash: b.x.Files.Read` | no test waits | The runs in the background decide nothing: the push runs the tests itself. |
+| `testsel/background.go Minute: b.x.Files.Read` | no test waits | The runs in the background decide nothing: the push runs the tests itself. |
 | `testsel/background.go open: goTests` | no test waits | The runs in the background decide nothing: the push runs the tests itself. |
 | `testsel/byhand/byhand.go strict: Get` | the default counts | It is asked for a test command by hand alone. |
 | `testsel/byhand/byhand.go strict: x.Files.Read` | the default counts | It is asked for a test command by hand alone. |
@@ -191,9 +191,9 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `testsel/golisted.go packages: x.VCS.Tip` | nothing wrong | Go is asked again. |
 | `testsel/golisted.go same: x.Files.Read` | nothing wrong | Go is asked again. |
 | `testsel/golisted.go view: since` | nothing wrong | Go is asked again. |
-| `testsel/green.go generated: x.Files.Read` | nothing wrong | It is the strict side: the file must belong to an element. |
-| `testsel/green.go tellNow: x.Files.Read` | nothing wrong | The hint is told once more. |
-| `testsel/green.go there: x.Files.Read` | the test is there | It is the strict side: the code is compared with the elements. |
+| `testsel/green/green.go generated: x.Files.Read` | nothing wrong | It is the strict side: the file must belong to an element. |
+| `testsel/green/green.go tellNow: x.Files.Read` | nothing wrong | The hint is told once more. |
+| `testsel/green/green.go there: x.Files.Read` | the test is there | It is the strict side: the code is compared with the elements. |
 | `testsel/leg.go boundOf: f.List` | the folder is no module | Its own files count then, so more legs run. |
 | `testsel/leg.go boundOf: f.Read` | the folder is no module | Its own files count then, so more legs run. |
 | `testsel/leg.go contractOf: f.Read` | the folder is no module | Its own files count then, so more legs run. |
@@ -230,7 +230,7 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `testsel/part/part.go startChecks: checks.Apply` | no test waits | It is the finding that a run in the background did not start. The push runs the tests itself. |
 | `testsel/part/part.go startChecks: checks.Own` | no finding is open | With no owner that answers, the caller runs the checks itself (checks/owner.go). |
 | `testsel/part/part.go startChecks: h.Port` | no test waits | The runs in the background decide nothing: the push runs the tests itself. |
-| `testsel/results.go keepSeen: ResultsFor` | no result is kept for this tree | The results are written anew. |
+| `testsel/results.go keepResults: ResultsFor` | no result is kept for this tree | The results are written anew. |
 | `testsel/suites.go moduleHash: x.Files.Read` | the module has another file | It is the strict side: the suite is stale. |
 | `testsel/tables.go GoFiles: x.Files.List` | the test reads no such table | It is the strict side: the case has no result. |
 | `testsel/tables.go reads: r.x.Files.Read` | the test reads no such table | It is the strict side: the case has no result. |

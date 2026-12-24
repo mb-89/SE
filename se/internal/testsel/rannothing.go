@@ -5,6 +5,7 @@ import (
 	"errors"
 	"maps"
 	"slices"
+	"strings"
 
 	"se/internal/checks"
 	sio "se/internal/io"
@@ -25,11 +26,11 @@ func tools() map[string]string { return map[string]string{"python": "pytest", "j
 
 // testFile says whether the file p of the project holds tests: by its name or its folder, or a Rust file with a test in it.
 func testFile(x sio.IO, p string) bool {
-	if language(p) == "" {
+	if Language(p) == "" {
 		return false
 	}
 	b, err := x.Files.Read(p)
-	return !errors.Is(err, sio.ErrNotFound) && (checks.IsTest(p) || language(p) == "rust" && bytes.Contains(b, []byte("#[test]")))
+	return !errors.Is(err, sio.ErrNotFound) && (checks.IsTest(p) || Language(p) == "rust" && bytes.Contains(b, []byte("#[test]")))
 }
 
 // ranNothing gives the start of the first line of a run in which no test ran although the project has some; "" for every
@@ -69,7 +70,7 @@ func (o Outcome) any(x sio.IO, changed []string) bool { return o.Total > 0 || o.
 func (o Outcome) files(x sio.IO, changed []string, lang string) bool {
 	files, err := inTree(x, changed)
 	return err != nil || slices.ContainsFunc(files, func(p string) bool {
-		return (lang == "" || language(p) == lang) && testFile(x, p)
+		return (lang == "" || Language(p) == lang) && testFile(x, p)
 	})
 }
 
@@ -79,4 +80,20 @@ func (o Outcome) exit(x sio.IO, ask Ask, changed []string) int {
 		return exitNotRun
 	}
 	return 0
+}
+
+// Passes says whether the test id passed in the run, or was needed and its pass was kept. The cases of a test with
+// parameters ("<id>[1]") stand for it.
+func (o Outcome) Passes(id string) bool {
+	is := func(t string) bool { return t == id || strings.HasPrefix(t, id+"[") }
+	ok := false
+	for _, t := range o.Tests {
+		if is(t.ID) {
+			if t.Result != "pass" {
+				return false
+			}
+			ok = true
+		}
+	}
+	return ok || o.Left[id] == ReasonPassed || o.Left[id] == ReasonContract || slices.ContainsFunc(o.Held, is)
 }

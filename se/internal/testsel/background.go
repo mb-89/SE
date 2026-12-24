@@ -130,7 +130,7 @@ func (b *Background) Minute(m Mode) ([]string, []api.Finding) {
 	}
 	now := b.x.Clock.Now()
 	var quiet, busy []string
-	gos := slices.DeleteFunc(slices.Clone(changed), func(p string) bool { return language(p) != "go" })
+	gos := slices.DeleteFunc(slices.Clone(changed), func(p string) bool { return Language(p) != "go" })
 	seen := map[string]touch{} // a file that is no longer changed is forgotten
 	for _, p := range gos {
 		h := "gone"
