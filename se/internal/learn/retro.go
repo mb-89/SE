@@ -404,20 +404,11 @@ func readLogs(x sio.IO, r *retro.Report, ops []string, clean func(string) string
 	if err != nil || len(r.Steps) == 0 {
 		why := "no step has a log"
 		if err != nil {
-			why = cause(err)
+			why = msg.CauseOf(err)
 		}
 		r.Skip("the time per step of the process", why, "the shares by kind of work stand in for it")
 	}
 	return chats
-}
-
-// cause gives the cause of an error alone: the remedy of a refusal is for the caller of the part, not for the reader.
-func cause(err error) string {
-	var r *msg.Refusal
-	if errors.As(err, &r) {
-		return r.Cause
-	}
-	return err.Error()
 }
 
 // started gives the sessions that the operation log saw start, by the name of their log.
@@ -514,12 +505,12 @@ func readNotes(x sio.IO, r *retro.Report, clean func(string) string) {
 		open, unread, err = notes.Read(p)
 	}
 	if err != nil {
-		r.Skip("the open notes", cause(err), "run se retro again; se status N counts them")
+		r.Skip("the open notes", msg.CauseOf(err), "run se retro again; se status N counts them")
 		return
 	}
 	r.Notes = len(open) + len(unread)
 	for _, id := range slices.Sorted(maps.Keys(unread)) {
-		r.Skip("the note "+id, cause(cmp.Or(unread[id], errors.New("it has no text"))), "repair or remove its file; it stays open")
+		r.Skip("the note "+id, msg.CauseOf(cmp.Or(unread[id], errors.New("it has no text"))), "repair or remove its file; it stays open")
 	}
 	for _, n := range open {
 		r.Noted = append(r.Noted, retro.Noted{ID: n.ID, Session: n.Session, Text: clean(n.Text)})
@@ -1030,7 +1021,7 @@ func Decide(x sio.IO, by, body string, said []retro.Said) (out []Outcome, page s
 		return nil, "", err
 	}
 	if left != nil {
-		out = append(out, Outcome{Title: "Your notes", Text: "not each of them is closed: " + cause(left)})
+		out = append(out, Outcome{Title: "Your notes", Text: "not each of them is closed: " + msg.CauseOf(left)})
 	}
 	return out, cmp.Or(page, folder(n)+"/manifest.md"), nil
 }
@@ -1102,7 +1093,7 @@ func AddFindings(x sio.IO, text string) (Retro, error) {
 		out.Text += "\n" + stay(last.Notes)
 	}
 	if left != nil {
-		out.Text += "; not each of them is closed: " + cause(left)
+		out.Text += "; not each of them is closed: " + msg.CauseOf(left)
 	}
 	return out, nil
 }

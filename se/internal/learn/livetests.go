@@ -10,6 +10,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/harness/chatwords"
 	"se/internal/learn/live"
+	"se/internal/msg"
 )
 
 const liveFormat = "live/1"
@@ -59,7 +60,7 @@ func (ask LiveAsk) run(x sio.IO, name, id string, files map[string]string) live.
 	}
 	y, folder, err := ask.Scratch("se-live-"+id, files)
 	if err != nil {
-		return live.Skipped(name, "no scratch project: "+cause(err))
+		return live.Skipped(name, "no scratch project: "+msg.CauseOf(err))
 	}
 	t := ask.judge(y, name, func(stream string) string {
 		p := benchDir + "/live-" + id + ".jsonl"

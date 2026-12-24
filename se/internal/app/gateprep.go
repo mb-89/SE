@@ -107,7 +107,7 @@ func prepared(x sio.IO, s state.Step, model []state.Step, t cli.Term) (done func
 	}
 	r, file, err := settled(x, s.ID)
 	if err != nil {
-		return refuse(notesPath(s.ID)+" cannot be read: "+why(err), "write it as SE drafted it")
+		return refuse(notesPath(s.ID)+" cannot be read: "+msg.CauseOf(err), "write it as SE drafted it")
 	}
 	var blank, texts []string
 	var now notes.Report // the entries of the open notes: those of an earlier preparation stand in the file and count no more
@@ -258,15 +258,6 @@ func stepDone(x sio.IO, args []string, t cli.Term) cli.Answer {
 	return done(session.StepCmd(x, args))
 }
 
-// why gives the cause of an error in words.
-func why(err error) string {
-	var r *msg.Refusal
-	if errors.As(err, &r) {
-		return r.Cause
-	}
-	return err.Error()
-}
-
 // count gives "1 note" or "3 notes".
 func count(n int, what string) string {
 	if n == 1 {
@@ -320,7 +311,7 @@ func unsettled(x sio.IO, g state.Step) *cli.Answer {
 	for _, in := range g.Inputs {
 		r, _, err := settled(x, in)
 		if err != nil {
-			return refuse(notesPath(in)+" cannot be read: "+why(err), "write it as SE drafted it")
+			return refuse(notesPath(in)+" cannot be read: "+msg.CauseOf(err), "write it as SE drafted it")
 		}
 		for _, id := range questions(r) {
 			if !strings.Contains(report, id) {
