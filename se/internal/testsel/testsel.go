@@ -174,10 +174,17 @@ func selectTests(x sio.IO, ask Ask, base string, changed, open []string, tree st
 	}
 	walk := map[string]bool{}
 	if !all {
-		walk = walked(x, base, changed)
+		var err error
+		if walk, err = walked(x, base, changed); err != nil {
+			return Outcome{}, err
+		}
 	}
-	if !slices.Contains(langs, "go") && (goReach(x, files) || len(walk) > 0) {
-		langs = append(langs, "go")
+	if !slices.Contains(langs, "go") {
+		if in, err := goReach(x, files); err != nil {
+			return Outcome{}, err
+		} else if in || len(walk) > 0 {
+			langs = append(langs, "go")
+		}
 	}
 	o, err := run(x, langs, selection{ask: ask, all: all, base: base, changed: changed, open: open, walk: walk, work: true,
 		fresh: !ask.named() && more.proves(), progress: progress, extra: more}, tree)
@@ -461,7 +468,7 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	case errors.Is(err, sio.ErrNotImplemented):
 		return cli.Stub()
 	case err != nil:
-		return cli.Fail(errid.TestselResultsUnkept, "cannot keep the test results ("+err.Error()+")", "se test")
+		return cli.Fail(errid.TestselResultsUnkept, "cannot run the tests, or keep their results ("+err.Error()+")", "se test")
 	}
 	if !more.proves() {
 		// what it says holds for this run alone

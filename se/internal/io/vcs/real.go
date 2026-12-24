@@ -46,7 +46,7 @@ type Real struct {
 	homes string    // where Keep keeps what git says of a repository, when Memory is not there yet
 	own   *facts    // what git said of the repository, by facts()
 	late  bool      // git did not tell At in time where the repository is
-	hooks struct {  // the hooks that r set (SetHook)
+	hooks struct {  // the hooks that r set (SetHooks)
 		sync.Mutex
 		set map[string]hook
 	}
@@ -166,7 +166,7 @@ func (r *Real) command(env, at []string, args ...string) *exec.Cmd {
 	if args[0] == "push" { // SE has checked what it pushes: the hook pre-push lets it pass (PS3.3)
 		env = append(slices.Clone(env), "SE_PUSH=1")
 	}
-	// SE knows a refusal by its words, and SE's own Git is no act of the agent whose shell SE runs in (SetHook).
+	// SE knows a refusal by its words, and SE's own Git is no act of the agent whose shell SE runs in (SetHooks).
 	c.Env = slices.Concat(here, []string{"LANGUAGE=C"}, r.Env, env, []string{AgentVar + "="})
 	return c
 }
@@ -219,6 +219,9 @@ func (r *Real) run(stdin string, args ...string) error {
 	_, err := r.git(stdin, args...)
 	return err
 }
+
+// None says that there is no repository to ask, or no git on the machine: such an error is an answer, and any other is none.
+func None(err error) bool { return errors.Is(err, ErrNoRepo) || errors.Is(err, exec.ErrNotFound) }
 
 // saysNo says whether git ended with 1 and no word: there is none, as of merge-base and of grep.
 func saysNo(err error) bool {
@@ -498,6 +501,7 @@ func (r *Real) bases(ids ...string) ([]string, error) {
 	if len(ids) == 2 { // for two the order says nothing, and for more it does
 		ids = slices.Sorted(slices.Values(ids))
 	}
+	none := errors.New("they share none")
 	said, err := r.remembered(asking([]string{"merge-base"}, strings.Join(ids, " "), cut, nil), func() (string, error) {
 		switch {
 		case len(ids) == 2 && r.childOf(ids[1], ids[0]):
@@ -506,11 +510,14 @@ func (r *Real) bases(ids ...string) ([]string, error) {
 			return ids[1], nil
 		}
 		said, err := r.git("", append([]string{"merge-base", "--all"}, ids...)...)
-		if saysNo(err) { // they share none
-			return "", nil
+		if saysNo(err) { // a git that another program ended can say the same, so this answer is not kept
+			return "", none
 		}
 		return said, err
 	})
+	if errors.Is(err, none) {
+		return nil, nil
+	}
 	return strings.Fields(said), err
 }
 
@@ -890,6 +897,15 @@ func (r *Real) Staged() ([]string, error) {
 	}
 	d, err := r.git("", append([]string{"diff", "--cached", "--name-only", "--no-renames", "-z"}, r.all()...)...)
 	return names(d), err
+}
+
+func (r *Real) Unstage(paths []string) error {
+	spec := r.pathspec(paths)
+	if spec == nil {
+		return nil
+	}
+	_, err := r.git("", append([]string{"reset", "-q"}, spec...)...)
+	return err
 }
 
 func (r *Real) Unmerged() ([]string, error) {

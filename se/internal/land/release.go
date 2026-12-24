@@ -51,7 +51,7 @@ func Release(x sio.IO, schema state.Schema, t cli.Term) cli.Answer {
 	}
 	branch, err := ofProject(state.Read(x, schema, ""), schema, "release.branch")
 	if err != nil {
-		return *noSettings(err)
+		return *noSettings(err, "se release")
 	}
 	return inTree(x, "se release", func() cli.Answer { return toRelease(x, schema, t, main, branch, remote) })
 }
@@ -67,9 +67,32 @@ func ofProject(ls state.Layers, schema state.Schema, key string) (string, error)
 	return strings.TrimSpace(s), err
 }
 
-func noSettings(err error) *cli.Answer {
-	a := cli.Refuse(errid.SettingsFileUnreadable, "cannot read the settings of the project ("+err.Error()+")", "repair what the cause names, then se release")
+func noSettings(err error, again string) *cli.Answer {
+	a := cli.Refuse(errid.SettingsFileUnreadable, "cannot read the settings of the project ("+err.Error()+")", "repair what the cause names, then "+again)
 	return &a
+}
+
+// unmade takes out each record of a release that was never made: SE wrote it, and its commit failed or was ended. It gives the local changes
+// without them. A record that a commit holds stays.
+func unmade(x sio.IO, untracked, dirty []string) (u, d []string, err error) {
+	theirs := func(ps []string) (out []string) {
+		for _, p := range ps {
+			name, in := strings.CutPrefix(p, releases)
+			version, record := strings.CutSuffix(name, ".yaml")
+			if _, number := semver(version); in && record && number {
+				_, no := x.VCS.Show("HEAD", p)
+				if errors.Is(no, sio.ErrNotFound) {
+					no = errors.Join(x.VCS.Unstage([]string{p}), x.Files.Remove(p, owner))
+					err = errors.Join(err, no)
+					continue
+				}
+				err = errors.Join(err, no)
+			}
+			out = append(out, p)
+		}
+		return out
+	}
+	return theirs(untracked), theirs(dirty), err
 }
 
 // toRelease does the push to release from the branch of the call. It leaves the release tree checked out: inTree checks
@@ -79,6 +102,11 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		return cli.Fail(errid.ChecksFailed, "cannot keep what SE found of its own files ("+err.Error()+")", "se release again")
 	}
 	untracked, dirty, err := local(x.VCS)
+	if err == nil {
+		if untracked, dirty, err = unmade(x, untracked, dirty); err != nil {
+			return cli.Fail(errid.LandPutBack, "cannot take out the record of a release that was ended ("+vcs.Line(err)+")", "se release again")
+		}
+	}
 	switch { // every refusal that needs no check comes first: it changes nothing
 	case err != nil:
 		return cli.Fail(errid.VcGit, "cannot list the local changes ("+vcs.Line(err)+")", "se release again")
@@ -86,7 +114,10 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		return cli.Refuse(errid.LandUncommitted, fmt.Sprintf("uncommitted changes in %d files (%s)", len(dirty), testsel.Brief(dirty)),
 			"commit them and se push, or stash them, then se release")
 	}
-	drafts := unkept(x, untracked) // the release tree does not show them
+	drafts, err := unkept(x, untracked) // the release tree does not show them
+	if err != nil {
+		return stopped(err, "read the steps of the project")
+	}
 	start, err := x.VCS.Branch()
 	if err != nil {
 		return cli.Refuse(errid.VcBranchNone, vcs.Line(err), "check out a branch, then se release")
@@ -159,7 +190,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	}
 	file, err := ofProject(state.Read(x, schema, ""), schema, VersionKey)
 	if err != nil {
-		return *noSettings(err)
+		return *noSettings(err, "se release")
 	}
 	var own [3]int // the project's own number, where a file holds it
 	if file != "" {
@@ -175,7 +206,8 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		return cli.Fail(errid.VcGit, "cannot list the release tree ("+vcs.Line(err)+")", "se release again")
 	}
 	// the project settings and the defaults only (Q9); the findings of files that are gone close
-	if err := checks.Release(x, files); err != nil {
+	run, err := checks.Release(x, files)
+	if err != nil {
 		return stopped(err, "check the release tree")
 	}
 	suite, err := testsel.All(x, files, tip)
@@ -203,6 +235,15 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		own := f.Rule == checks.FailRule && f.Path == "se push" // closes when this push answers
 		return f.Severity == "info" || own
 	})
+	others, err := checks.Beside(x) // such as a setting that SE does not know: the project meant something, and the release would not do it
+	if err != nil {
+		return stopped(err, "read the open findings")
+	}
+	for _, f := range others { // one that names no file is of this machine
+		if f.Severity != "info" && slices.Contains(files, f.Path) {
+			open = append(open, f)
+		}
+	}
 	risks, err := learn.HighRisks(x.Files)
 	if err != nil {
 		return stopped(err, "read the RAID register")
@@ -216,17 +257,30 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	}
 	items := report(version, kind, branch, main, since, suite, settings, risks, open)
 	if x.OS != nil { // the operating system the suites ran on (F40)
-		if name, _, err := x.OS.Name(); err == nil {
-			items = append(items, "tested on: "+name)
+		name, _, err := x.OS.Name()
+		if err != nil {
+			name = "not known (" + err.Error() + ")"
 		}
+		items = append(items, "tested on: "+name)
 	}
-	if left := undone(x); len(left) > 0 {
+	for _, m := range run.Missed { // the person reads which rules said nothing
+		items = append(items, strings.Join(m.Rules, ", ")+" "+m.Error())
+	}
+	left, err := undone(x)
+	if err != nil {
+		return stopped(err, "read the steps of the project")
+	}
+	if len(left) > 0 {
 		items = slices.Insert(items, 1, "steps not done: "+strings.Join(left, ", ")+"; the release may not do what the need says") // before what passes
 	}
 	if len(drafts) > 0 {
 		items = append(items, "not in it, for no step has ended with it: "+testsel.Brief(drafts))
 	}
-	for _, l := range wants(x, last) { // the person reads what the release will promise before the question
+	promised, err := wants(x, last)
+	if err != nil {
+		return stopped(err, "read what the release promises")
+	}
+	for _, l := range promised { // the person reads what the release will promise before the question
 		fmt.Fprintln(t.Out, l)
 	}
 	fmt.Fprintln(t.Out, strings.Join(items, "\n")) // what passes and what does not, also when it stops (S5)
@@ -243,7 +297,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	}
 	out, places, err := declared(x, schema)
 	if err != nil {
-		return *noSettings(err)
+		return *noSettings(err, "se release")
 	}
 	by := ""         // who said yes, for the record: a release cannot be taken back
 	if t.In == nil { // an agent or a pipe: the yes is a person's. In a terminal they get the question.
@@ -274,7 +328,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		if no := out.open(places); no != nil {
 			return *no
 		}
-		if no := out.make("v"+version, told("v"+version, notes(since, wants(x, last)), items), dev.ID, tip, way); no != nil {
+		if no := out.make("v"+version, told("v"+version, notes(since, promised), items), dev.ID, tip, way); no != nil {
 			return *no
 		}
 		fmt.Fprintln(t.Out, out.line())
@@ -301,7 +355,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 			return cli.Fail(errid.VcGit, "cannot commit "+p+" ("+vcs.Line(err)+")", "se release again")
 		}
 	}
-	message := "release " + version + "\n\n" + notes(since, wants(x, last)) + strings.Join(items, "\n") + "\n"
+	message := "release " + version + "\n\n" + notes(since, promised) + strings.Join(items, "\n") + "\n"
 	if remote != "" { // the branch here follows the remote's: a refused push moves nothing
 		if no := kept(x, remote, id, "se release", private.Text{At: "the message of the tag " + name, Body: message}); no != nil {
 			return *no
@@ -349,10 +403,13 @@ func notesAt(x sio.IO, remote, tag string) string {
 
 // unkept gives the untracked files that a step of the process wrote and that its end would commit. They stop no release: a
 // draft can wait. The person reads them before the question.
-func unkept(x sio.IO, untracked []string) []string {
+func unkept(x sio.IO, untracked []string) ([]string, error) {
+	if len(untracked) == 0 {
+		return nil, nil
+	}
 	st, err := state.ReadStatus(x)
-	if err != nil || len(untracked) == 0 { // a state that does not read has its own answer in se state
-		return nil
+	if err != nil {
+		return nil, err
 	}
 	var out []string
 	for _, id := range st.Open {
@@ -362,7 +419,7 @@ func unkept(x sio.IO, untracked []string) []string {
 			}
 		}
 	}
-	return out
+	return out, nil
 }
 
 // NoChat gives x as a release sees it: the caller has no chat, so no level and no on/off of any rule, SE's own

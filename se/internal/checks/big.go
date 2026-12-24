@@ -63,6 +63,11 @@ func (a Allowed) has(p string) bool {
 	})
 }
 
+// unread stands in for the size of a file that is there and does not read: nobody knows that it is small.
+func unread(err error) string {
+	return ", which does not read (" + err.Error() + "), so nobody knows its size"
+}
+
 // AtPush gives what an entry of Takes does to a push: "block", "warn" or "off". The project can lower the two rules on heavy files; a
 // private or a derived file never goes out.
 func AtPush(x sio.IO, rule, chat string) string {
@@ -94,6 +99,7 @@ func Big(x sio.IO, files, bases []string, allowed Allowed) (big, many Heavy) {
 		path string
 		size int64
 		what string
+		shut bool // it is there, and does not read
 	}
 	h := &holding{x: x, bases: bases, files: files}
 	files = slices.DeleteFunc(slices.Clone(files), allowed.has)
@@ -112,9 +118,15 @@ func Big(x sio.IO, files, bases []string, allowed Allowed) (big, many Heavy) {
 	}
 	var all []file
 	for _, p := range files {
-		if size, _, err := x.Files.Look(p, 0); err == nil { // else it is gone, or no file: Git keeps the text of a link
-			all = append(all, file{path: p, size: size})
+		size, _, err := x.Files.Look(p, 0)
+		if none := (*sio.Refused)(nil); errors.Is(err, sio.ErrNotFound) || errors.As(err, &none) { // it is gone, or no file: Git keeps the text of a link
+			continue
 		}
+		f := file{path: p, size: size}
+		if err != nil {
+			f.what, f.shut = unread(err), true
+		}
+		all = append(all, f)
 	}
 	if allowed.Quick && len(all) > mostOpened { // the opens are for the new files; a held one counts only when it grew
 		all = slices.DeleteFunc(all, func(f file) bool { return f.size <= allowed.Size && h.path(f.path) })
@@ -127,7 +139,10 @@ func Big(x sio.IO, files, bases []string, allowed Allowed) (big, many Heavy) {
 		var start []byte
 		opened := !allowed.Quick || i < mostOpened
 		if opened {
-			_, start, _ = x.Files.Look(f.path, 1000)
+			var err error
+			if _, start, err = x.Files.Look(f.path, 1000); err != nil && !errors.Is(err, sio.ErrNotFound) {
+				f.what, f.shut = unread(err), true
+			}
 		}
 		ext := path.Ext(f.path)
 		zero := bytes.IndexByte(start, 0) >= 0 // a text has none
@@ -135,6 +150,8 @@ func Big(x sio.IO, files, bases []string, allowed Allowed) (big, many Heavy) {
 			binary[ext] = true
 		}
 		switch {
+		case f.shut:
+			large = append(large, f)
 		case compiled(start):
 			f.what = ", a compiled program"
 			large = append(large, f)
@@ -155,7 +172,7 @@ func Big(x sio.IO, files, bases []string, allowed Allowed) (big, many Heavy) {
 	}
 	if len(large) > 0 {
 		large = slices.DeleteFunc(large, func(f file) bool {
-			return h.holds(f.path, f.size, allowed.Size) || filtered(x, f.path)
+			return !f.shut && h.holds(f.path, f.size, allowed.Size) || filtered(x, f.path)
 		})
 	}
 	if total(made) > allowed.Size {

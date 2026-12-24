@@ -170,10 +170,9 @@ func sure(x sio.IO, run func() (Result, error), counts func(rule string) bool) (
 }
 
 // Release checks the files, all of the tree, for a release: at the levels of the project, and with every rule that is on.
-func Release(x sio.IO, files []string) error {
+func Release(x sio.IO, files []string) (Result, error) {
 	in := state.Read(x, Settings(), "")
-	_, err := sure(x, func() (Result, error) { return Whole(x, "", files) }, func(id string) bool { l, on := level(in, id, ""); return on && l != "info" })
-	return err
+	return sure(x, func() (Result, error) { return Whole(x, "", files) }, func(id string) bool { l, on := level(in, id, ""); return on && l != "info" })
 }
 
 // Blocking runs the rules on the changed files at the levels in force (the prose rules too: a person may raise
@@ -526,9 +525,9 @@ func openAt(x sio.IO, rule string, ps ...string) (OpenFindings, error) {
 	return out, nil
 }
 
-// beside gives the open findings of the parts of SE beside the checks, such as the item index: the status bar counts them,
-// and a push does not read them.
-func beside(x sio.IO) ([]Finding, error) {
+// Beside gives the open findings of the parts of SE beside the checks, such as the item index and the settings: the status bar counts them, and
+// a release reads those of its files. A push does not read them.
+func Beside(x sio.IO) ([]Finding, error) {
 	p, err := portOf(x)
 	if p == nil || err != nil {
 		return nil, err

@@ -86,8 +86,6 @@ type Place struct {
 	// Home gives the cause and the remedy when the commit of the shell line rd takes a file which SE derived (PS2.4), or "". Both are
 	// nil where the hook of a commit looks at its files.
 	Home func(rd line.Reading) (cause, remedy string)
-	// Sends gives the refusals for the files that a push of the commit checked out sends, where no hook of SE judges the push (Unhooked).
-	Sends func() []line.Entry
 	// Document says whether the file p of the SE project at top ("": the project of the call) is a document of SE that se doc
 	// patch can change; nil: none is.
 	Document func(top, p string) bool

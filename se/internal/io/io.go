@@ -154,12 +154,6 @@ type Added struct {
 	Text string
 }
 
-// Carried is a file as one commit of a push has it: the commit adds it, or changes it.
-type Carried struct {
-	Commit, Path string
-	Size         int64
-}
-
 // ErrTooMuch says that there is more to read than the caller wants to read.
 var ErrTooMuch = errors.New("more text than the limit")
 
@@ -234,6 +228,8 @@ type VersionControl interface {
 	Untracked() ([]string, error)
 	// Staged gives the paths whose staged state differs from HEAD: what a git commit with no path takes.
 	Staged() ([]string, error)
+	// Unstage takes the paths out of what the next commit takes; the files stay as they are.
+	Unstage(paths []string) error
 	// Unmerged gives the files of a merge that Git could not join and that nobody has added since.
 	Unmerged() ([]string, error)
 	// Uncommitted gives what is not committed: the files that Git does not track, and the others that differ from HEAD.
@@ -255,10 +251,6 @@ type VersionControl interface {
 	// with a message comes first, as a commit of its own. More than most bytes of text give ErrTooMuch; most 0: no limit.
 	// Where wanted holds for none of the addresses, no commit is read; nil: they are read for each address.
 	Outgoing(remote, ref string, most int, wanted func(address string) bool) (addresses []string, sent []Sent, err error)
-	// Carries gives the files that a push of the commit id to the remote sends, each as each commit has it, newest commit first: those
-	// of the commits that no branch of the remote has here, and none of the commits has holds. Of a merge these are the files that no parent
-	// has so. It reads the newest most commits; all says whether these are all.
-	Carries(remote, id string, has []string, most int) (files []Carried, all bool, err error)
 
 	// Object gives the size of the file that name names, and its first most bytes at most, 0: none: name is the id of its blob, or
 	// "<commit>:<path>". A name that is not there gives ErrNotFound. It reads a file over 16 MB for its size alone.
@@ -305,10 +297,10 @@ type VersionControl interface {
 
 	// Exchange.
 
-	// SetHook makes script the hook name of Git (githooks(5)) in the repository, for all its working trees. It replaces only a hook
-	// that SE wrote, which its second line tells. other is what the repository has in place of it, and SetHook then
-	// changes nothing: a hook of its own, or a folder of hooks that its settings name.
-	SetHook(name, script string) (other string, err error)
+	// SetHooks makes script each of the named hooks of Git (githooks(5)) in the repository, for all its working trees. It replaces only
+	// a hook that SE wrote, which its second line tells. others gives what the repository has in place of a name, and that
+	// stays: a hook of its own, or a folder of hooks that its settings name. An error stops at that hook.
+	SetHooks(script string, names ...string) (others map[string]string, err error)
 
 	// Remotes gives the remotes with their URLs, sorted by name.
 	Remotes() ([]Remote, error)

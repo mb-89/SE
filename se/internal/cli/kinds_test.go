@@ -249,4 +249,10 @@ func TestALineAndItsWords(t *testing.T) {
 	if line := cli.Join(words); line != `a "" "b c" "don't" x` || !slices.Equal(cli.Fields(line), words) {
 		t.Errorf("%q", line)
 	}
+	// what a person typed comes through whole, whatever is in it
+	for _, words := range [][]string{{`say "no"`}, {"two\nlines"}, {`"`, `'`, `it's "so"`}, {"a\\n b"}, {"a\u00a0b", "\r"}} {
+		if line := cli.Join(words); !slices.Equal(cli.Fields(line), words) {
+			t.Errorf("%q becomes %q", words, cli.Fields(line))
+		}
+	}
 }

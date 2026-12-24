@@ -231,3 +231,42 @@ func TestServedByAnyLetterCase(t *testing.T) {
 		}
 	}
 }
+
+// shut is a files port in which one file is there and does not read.
+type shut struct {
+	sio.Files
+	p string
+}
+
+func (s shut) Read(p string) ([]byte, error) {
+	if p == s.p {
+		return nil, errors.New("no permission")
+	}
+	return s.Files.Read(p)
+}
+
+// A file that does not read can hold what the trace needs: a trace without it would say that nothing changed.
+func TestNoTraceWithoutAFileThatDoesNotRead(t *testing.T) {
+	x := ruleWorld(t, map[string]string{"docs/F1.md": "---\nid: F1\nkind: requirement\n---\n\nIt works.\n"})
+	x.Files = shut{x.Files, "docs/F1.md"}
+	r := newRun(x)
+	if r.graph(); r.broken == nil {
+		t.Error("the trace leaves the file out and says nothing")
+	}
+}
+
+// A process model that does not load is a finding at its file and line. The rules that do not need it check all the same, and those
+// that do say that they did not.
+func TestABrokenProcessModelStopsNoOtherRule(t *testing.T) {
+	x := ruleWorld(t, map[string]string{"process/steps.cue": "package model\n\nuses: {\n\ts1: #Step & {owns: 3}\n}\n",
+		"docs/a.md": "# A\n\nSee [the plan](missing.md).\n"})
+	a := Check(x, []string{"--all"})
+	for _, want := range []string{"process/steps.cue:4: prc-002 ", "docs/a.md:3: chk-030"} {
+		if !strings.Contains(a.Result, want) {
+			t.Errorf("%q is not in it:\n%+v", want, a)
+		}
+	}
+	if !strings.Contains(fmt.Sprint(a.Warnings), "not checked: a process model that loads (process/steps.cue: line 4: ") {
+		t.Errorf("the rules on the steps say nothing: %+v", a.Warnings)
+	}
+}

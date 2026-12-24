@@ -146,40 +146,18 @@ func TestTheHookOfACommitLooksAtItsFiles(t *testing.T) {
 	}
 }
 
-// The hook of a push stops what a commit took where nobody looked, by the levels of the project; and where the project has its own hooks,
-// the sentinel looks before the call.
-func TestAPushByTheAgentLooksAtItsFiles(t *testing.T) {
-	x, tree, git, _ := guarded(t, "{}\n")
-	_ = tree.Seed("handover.md", []byte("# H\n"))
-	id, err := git.CommitAll("a commit that no hook saw", false)
-	if err != nil {
-		t.Fatal(err)
+// heavy is a Git with one blob of the size, whose text it does not give.
+type heavy struct {
+	sio.VersionControl
+	id   string
+	size int64
+}
+
+func (h heavy) Object(name string, most int) (int64, []byte, error) {
+	if name == h.id {
+		return h.size, nil, nil
 	}
-	var said strings.Builder
-	if code := gitHook(x, []string{"sent", "origin", id, strings.Repeat("0", 40)}, strings.NewReader(""), &said); code != 1 || !strings.Contains(said.String(), "git.handover: ") {
-		t.Errorf("a handover goes out: %d %q", code, said.String())
-	}
-	said.Reset()
-	if code := gitHook(x, []string{"sent", "origin", id, id}, strings.NewReader(""), &said); code != 0 || said.Len() > 0 {
-		t.Errorf("the remote has it: %d %q", code, said.String())
-	}
-	if code := gitHook(x, []string{"sent", "origin", "nothing", ""}, strings.NewReader(""), &said); code != 2 {
-		t.Errorf("a commit that Git does not know: %d; want 2, so the hook says that nobody judged it", code)
-	}
-	push := func() *msg.Verdict {
-		v, err := askSentinel(x, &msg.Action{Type: "action", V: 1, Actor: "agent", Via: "hook", Tool: "bash", Args: []string{"git push origin work"}, Paths: []string{}, Cwd: "/r", Session: "c1"})
-		if err != nil {
-			t.Fatal(err)
-		}
-		return v
-	}
-	if v := push(); !v.Allow {
-		t.Errorf("the hook looks, and the sentinel too: %+v", v)
-	}
-	git.SetConfig("core.hooksPath", ".husky")
-	if v := push(); v.Allow || v.Guard != checks.GuardHandover {
-		t.Errorf("no hook of SE stands: %+v; want the refusal of the sentinel", v)
-	}
+	return h.VersionControl.Object(name, most)
 }
 
 // raw is what git diff --cached --raw -z says of the files of the tree; one that is not there goes.
@@ -221,6 +199,16 @@ func TestTheHookOfACommitReadsTheIndex(t *testing.T) {
 	seed(tree, "bog.txt", big)
 	if code, said := hook(x, raw(tree, "big.txt", "bog.txt")); code != 0 || said != "" {
 		t.Errorf("a large file with a new name: %d %q", code, said)
+	}
+	id := vcs.BlobID([]byte(big))
+	for _, size := range []int64{17 << 20, 2 << 20} { // Git gives no text of the first one here: its name is enough
+		x.VCS = heavy{x.VCS, id, size}
+		if code, said := hook(x, ":100644 000000 "+id+" 0000000 D\x00big.txt\x00:000000 100644 0000000 "+id+" A\x00bog.txt\x00"); code != 0 || said != "" {
+			t.Errorf("a file of %d bytes with a new name: %d %q", size, code, said)
+		}
+		if code, said := hook(x, ":000000 100644 0000000 "+id+" A\x00bog.txt\x00"); code != 1 || !strings.Contains(said, "adds bog.txt (") {
+			t.Errorf("a new file of %d bytes: %d %q", size, code, said)
+		}
 	}
 	if err := git.Checkout(was); err != nil {
 		t.Fatal(err)

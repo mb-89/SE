@@ -45,7 +45,11 @@ func CanRun(x sio.IO, lang string) *NoRunner {
 	}
 	switch lang {
 	case "go":
-		for _, m := range goModules(x, tree) {
+		var mods []string
+		if mods, err = goModules(x, tree); err != nil {
+			break
+		}
+		for _, m := range mods {
 			if err = ran0(x, "go", inModule(m, goListArgs()), "go list"); err != nil {
 				break
 			}
