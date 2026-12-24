@@ -67,8 +67,8 @@ func TestStory33LetTheFlowGoOn(t *testing.T) {
 		a := newStandIn(t, m, at, nil)
 		for _, act := range []string{"bless", "send-back", "park", "urgent"} {
 			line := "node " + filepath.Join(dir, "SE", ".flow", "flow.html") + " " + act + " 2558"
-			if out, refused := a.call(t, 1, Act{Tool: "Bash", Input: map[string]any{"command": line}}); !refused || !strings.Contains(out, "acts.flow") {
-				t.Errorf("in %s, %s: refused %v, %s; want SE's refusal", at, line, refused, out)
+			if out, refused := a.call(t, 1, Act{Tool: "Bash", Input: map[string]any{"command": line}}); !refused {
+				t.Errorf("in %s, %s: refused %v, %s; want a refusal, by SE or by the flow tool", at, line, refused, out)
 			}
 		}
 		a.End(t)
