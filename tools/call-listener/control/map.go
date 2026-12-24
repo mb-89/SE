@@ -220,43 +220,77 @@ func contentWords(text string) map[string]bool {
 	return out
 }
 
-// word is a word of a passage as fold gives it, but a number keeps the marks in it: 1.500 is one word. cut says that a comma or
-// a semicolon stands before it: no name goes on there.
+// word is a word of a passage as fold gives it.
 type word struct {
 	text string
-	cut  bool
+	mark string // the mark of a number, which stands between this word and the one before it: the point in 3.1 and in 1.500
+	cut  bool   // a comma or a semicolon stands before it: no name goes on there
 }
 
-var wordForm = regexp.MustCompile(`[0-9]+(?:[.,'’][0-9]+)+|[\p{L}\p{Nd}]+`)
+var wordForm = regexp.MustCompile(`[\p{L}\p{Nd}]+`)
 
-// spoken gives the words of a passage.
+// spoken gives the words of a passage. A point between two digits is a mark. A comma or an apostrophe is one only in a number
+// such as 10,500, where three digits follow it: "2626,2627" are two numbers.
 func spoken(text string) (out []word) {
 	text = folded(text)
 	end := 0
 	for _, at := range wordForm.FindAllStringIndex(text, -1) {
-		out = append(out, word{text[at[0]:at[1]], strings.ContainsAny(text[end:at[0]], ",;")})
-		end = at[1]
+		w, between := word{text: text[at[0]:at[1]]}, text[end:at[0]]
+		switch {
+		case between == "." && end > 0 && digit(text[end-1]) && digit(w.text[0]),
+			slices.Contains([]string{",", "'", "’"}, between) && end > 0 && isNumber(out[len(out)-1].text) && len(out[len(out)-1].text) <= 3 && isNumber(w.text) && len(w.text) == 3:
+			w.mark = between
+		default:
+			w.cut = strings.ContainsAny(between, ",;")
+		}
+		out, end = append(out, w), at[1]
 	}
 	return out
+}
+
+func digit(c byte) bool { return '0' <= c && c <= '9' }
+
+func isNumber(s string) bool {
+	return s != "" && !strings.ContainsFunc(s, func(r rune) bool { return r < '0' || r > '9' })
+}
+
+// keyOf gives an ID as its words with nothing between them but the points in its numbers: req3.1 for REQ-3.1. An ID that is a
+// number, such as #2626 or owner/name#2626, is the number.
+func keyOf(id string) string {
+	if n := strings.TrimSpace(id[strings.LastIndex(id, "#")+1:]); isNumber(n) {
+		return n
+	}
+	key := ""
+	for _, w := range spoken(id) {
+		key += w.mark + w.text
+	}
+	return key
+}
+
+func hasLetter(key string) bool { return strings.ContainsFunc(key, unicode.IsLetter) }
+
+// countsAlone says whether the key of an ID names its item with no word such as "comment" before it: it has a letter and a digit,
+// or four letters, or it is a number with three digits or two points. Any other one is in many sentences.
+func countsAlone(key string) bool {
+	if hasLetter(key) {
+		return strings.ContainsFunc(key, unicode.IsDigit) || len(key) >= 4
+	}
+	return len(key) >= 3 && isNumber(key) || strings.Count(key, ".") >= 2
 }
 
 // inLargerNumber says whether the word at is a part of a larger number that is written with spaces, as 500 in "1 500" and in
 // "500 000". named says that the word before it belongs to the name of an item.
 func inLargerNumber(items []Item, words []word, at int, named bool) bool {
 	digits := func(i, least int) bool {
-		return i >= 0 && i < len(words) && len(words[i].text) >= least && len(words[i].text) <= 3 && idNumber(words[i].text) != ""
+		return i >= 0 && i < len(words) && len(words[i].text) >= least && len(words[i].text) <= 3 && isNumber(words[i].text)
 	}
 	if !digits(at, 3) {
 		return false
 	}
 	before := !named && !words[at].cut && digits(at-1, 1)
-	after := digits(at+1, 3) && !words[at+1].cut && !slices.ContainsFunc(items, func(it Item) bool { return idNumber(it.ID) == words[at+1].text })
+	after := digits(at+1, 3) && !words[at+1].cut && !slices.ContainsFunc(items, func(it Item) bool { return keyOf(it.ID) == words[at+1].text })
 	return before || after
 }
-
-// bareNumber is the least number of digits of an ID that counts without a word such as "comment" before it: smaller numbers are
-// in many sentences.
-const bareNumber = 3
 
 // namedItem gives the item that a passage names, -1 for none; of several the last one, and in also the IDs of the others, each
 // once. A passage names an item by its ID, however it is spoken ("RC 1", "R C 1", "#2626"), or by its place in the list
@@ -264,6 +298,14 @@ const bareNumber = 3
 // has no places.
 func namedItem(items []Item, text string) (last int, also []string) {
 	words := spoken(text)
+	isID := func(w word) bool {
+		return slices.ContainsFunc(items, func(it Item) bool { return keyOf(it.ID) == w.text })
+	}
+	for i := 1; i < len(words); i++ { // "500,501" is one number, but for a list that has both
+		if w := &words[i]; w.mark == "," && isID(words[i-1]) && isID(*w) {
+			w.mark, w.cut = "", true
+		}
+	}
 	var met []int
 	to := 0 // the end of the name before
 	for from := 0; from < len(words); {
@@ -272,8 +314,10 @@ func namedItem(items []Item, text string) (last int, also []string) {
 			n = 0
 		}
 		if n == 0 && from+1 < len(words) && !words[from+1].cut && !(from > 0 && pointed(words[from-1].text, words[from].text)) {
-			if i, n = afterReference(items, words[from].text, words[from+1].text); n > 0 {
-				n = 2
+			if _, id := idAt(items, words[from+1:]); id == 0 {
+				if i, n = afterReference(items, words[from].text, words[from+1:]); n > 0 {
+					n++
+				}
 			}
 		}
 		if n == 0 {
@@ -295,60 +339,57 @@ func namedItem(items []Item, text string) (last int, also []string) {
 }
 
 // idAt gives the item whose ID the words begin with, and how many words the ID takes, 0 for none; of two the longer one, so
-// "RC 1 2" is RC12. A bare number, or a short word such as A, is in many sentences and is no ID here.
+// "RC 1 2" is RC12, and then the one with the same points. A name ends where a number ends: "REQ 3.2" is not REQ-3.
 func idAt(items []Item, words []word) (item, taken int) {
+	exact := false
+	if words[0].mark != "" {
+		return 0, 0
+	}
 	for i, it := range items {
-		if n := idNumber(it.ID); n != "" {
-			if len(n) >= bareNumber && words[0].text == n && taken == 0 {
-				item, taken = i, 1
-			}
-			continue
-		}
-		id := strings.Join(fold(it.ID), "")
-		if !strings.ContainsFunc(id, unicode.IsLetter) || !strings.ContainsFunc(id, unicode.IsDigit) && len(id) < 4 {
+		key := keyOf(it.ID)
+		if !countsAlone(key) {
 			continue
 		}
 		joined := ""
-		for n, w := range words {
-			if n > 0 && w.cut {
-				break
+		for n := 0; n < len(words) && len(joined) < len(key) && !(n > 0 && words[n].cut); n++ {
+			w := words[n]
+			if n > 0 && n+1 < len(words) && isPoint(w.text) && digit(joined[len(joined)-1]) && digit(words[n+1].text[0]) { // "REQ 3 point 1"
+				n++
+				w = word{text: words[n].text, mark: "."}
 			}
-			if joined += w.text; joined == id && n+1 > taken {
-				item, taken = i, n+1
+			joined += w.mark + w.text
+			if n+1 < len(words) && words[n+1].mark != "" {
+				continue
 			}
-			if !strings.HasPrefix(id, joined) {
-				break
+			same := joined == key
+			if (same || hasLetter(key) && joined == strings.ReplaceAll(key, ".", "")) && (n+1 > taken || n+1 == taken && same && !exact) {
+				item, taken, exact = i, n+1, same
 			}
 		}
 	}
 	return item, taken
 }
 
-// idNumber gives the number of an ID that is one, such as 2626, #2626 or owner/name#2626; "" for any other ID.
-func idNumber(id string) string {
-	n := strings.TrimSpace(id[strings.LastIndex(id, "#")+1:])
-	if n == "" || strings.ContainsFunc(n, func(r rune) bool { return r < '0' || r > '9' }) {
-		return ""
-	}
-	return n
-}
-
-// afterReference gives the item that the word next names after the word ref: by its ID, else by its place in the list.
-// taken is 0 for none.
-func afterReference(items []Item, ref, next string) (item, taken int) {
+// afterReference gives the item that the words name after the word ref: by its ID, else by its place in the list. taken is how
+// many words the name takes, 0 for none.
+func afterReference(items []Item, ref string, words []word) (item, taken int) {
 	place := slices.Contains(referenceWords(), ref)
 	if !place && !slices.Contains(issueWords(), ref) {
 		return 0, 0
 	}
-	n := number(next)
+	said, taken := words[0].text, 1
+	for ; taken < len(words) && words[taken].mark != ""; taken++ {
+		said += words[taken].mark + words[taken].text
+	}
+	n := number(said) // 0 for a number with a mark in it
 	for i, it := range items {
-		if id := idNumber(it.ID); id != "" && (id == next || n > 0 && id == strconv.Itoa(n)) || id == "" && strings.Join(fold(it.ID), "") == next {
-			return i, 1
+		if key := keyOf(it.ID); key == said || n > 0 && key == strconv.Itoa(n) {
+			return i, taken
 		}
 	}
 	// "comment 3" in a list with the numbers 1, 2 and 5 means one that is not in the list
-	if place && n >= 1 && n <= len(items) && slices.ContainsFunc(items, func(it Item) bool { return idNumber(it.ID) == "" }) {
-		return n - 1, 1
+	if place && n >= 1 && n <= len(items) && slices.ContainsFunc(items, func(it Item) bool { return hasLetter(keyOf(it.ID)) }) {
+		return n - 1, taken
 	}
 	return 0, 0
 }
