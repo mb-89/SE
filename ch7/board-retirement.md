@@ -1,19 +1,12 @@
 # Where each view of the board is now
 
-63 of 71 views are covered. 8 need your decision: accept the loss, or name a home.
+70 of 71 views are covered. The last one is private and stays on the board alone. So one thing is left for you: the board may go.
 
 ## Your decision
 
 | Kind | View | Home | Mark |
 |---|---|---|---|
-| container | The trap: organizational scar tissue | none: why the work began anew; it is on the board alone | open |
-| table | # / Open point / Impact / Difficulty / Blocking / Status | none: the points of gate 4 are in Git (gate-reviews/gate4-answers.md); those of gate 5 are on the board alone | open |
-| container | Evidence | none: why the work began anew; it is on the board alone | open |
-| table | What / Amount | none: the numbers beside "Evidence" are on the board alone | open |
-| table | # / Open point / Impact / Difficulty / Blocking / Status | none: the points of gate 4 are in Git (gate-reviews/gate4-answers.md); those of gate 5 are on the board alone | open |
-| table | # / Finding / Impact / Difficulty / Blocking / Answer (round 7) | none: the answers of round 7 at gates 6 and 7 are on the board alone | open |
-| table | # / Point / Impact / Difficulty / Blocking / Answer (round 7) | none: the answers of round 7 at gates 6 and 7 are on the board alone | open |
-| page | Handover | none: how agents work on the board. A handover is private, so it never goes into this repository | open |
+| page | Handover | none: how agents work on the board. A handover is private, so it never goes into this repository | private |
 
 Retired: not yet. When you retire the board, write the date and your name here.
 
@@ -82,6 +75,13 @@ Retired: not yet. When you retire the board, write the date and your name here.
 | table | 6.4 Work packages / Step model: suppliers, inputs, process, outputs, customers, enablers | `se/process/chapters/5-8/ch6.cue` | covered |
 | table | 6.8 Red for the right reason / Step model: suppliers, inputs, process, outputs, customers, | `se/process/chapters/5-8/ch6.cue` | covered |
 | page | Methods | `board-export/method.md` | covered |
+| container | The trap: organizational scar tissue | `board-export/why-anew.md` | covered |
+| container | Evidence | `board-export/why-anew.md` | covered |
+| table | What / Amount | `board-export/why-anew.md`, without the cost, which is private | covered |
+| table | # / Open point / Impact / Difficulty / Blocking / Status | `git:c76bb23f4^:gate-reviews/gate4-answers.md` | covered |
+| table | # / Open point / Impact / Difficulty / Blocking / Status | `board-export/gate-points.md`, gate 5 | covered |
+| table | # / Finding / Impact / Difficulty / Blocking / Answer (round 7) | `board-export/gate-points.md` | covered |
+| table | # / Point / Impact / Difficulty / Blocking / Answer (round 7) | `board-export/gate-points.md` | covered |
 | page | Backlog | `board-export/ideas.md` | covered |
 | page | RAID register | `raid/` | covered |
 
