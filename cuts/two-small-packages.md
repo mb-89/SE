@@ -8,4 +8,4 @@
 - **What is lost:** nothing. The code moved with its comments. The field `parts` of `Component` is `Parts` now, and no file holds it.
 - **How it comes back:** revert the commit.
 - **A test that changed:** `TestRouterHasNoElements` allows the hub these two packages too. It forbids all others as before.
-- **Left as it was:** `se/internal/app` and `se/internal/testsel` import `module` for `Turn`, since other sessions change them now.
+- **Left as it was:** `se/internal/app` and `se/internal/testsel` import `module` for `Turn`, since other sessions change them now. `testsel/part` follows, with one import.
