@@ -1,0 +1,91 @@
+// names prints, for each file of program, the names of other files that it uses: "from<TAB>to<TAB>names". cut.py reads it.
+// It is a tool of the overhaul, no part of SE. It ends in .txt, for a second Go module here would join each se test.
+// Usage: put it as main.go into an empty folder outside the repository; go mod init names; go mod tidy;
+// go run . <checkout>/se > names.txt
+package main
+
+import (
+	"fmt"
+	"go/ast"
+	"go/token"
+	"go/types"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+
+	"golang.org/x/tools/go/packages"
+)
+
+func main() {
+	dir, _ := filepath.Abs(os.Args[1])
+	fset := token.NewFileSet()
+	ps, err := packages.Load(&packages.Config{Mode: packages.NeedName | packages.NeedSyntax | packages.NeedTypes | packages.NeedTypesInfo | packages.NeedImports | packages.NeedDeps | packages.NeedFiles, Dir: dir, Fset: fset}, "./...")
+	if err != nil {
+		panic(err)
+	}
+	packages.PrintErrors(ps)
+	rel := func(p token.Pos) string {
+		f := fset.Position(p).Filename
+		r, err := filepath.Rel(dir, f)
+		if err != nil || strings.HasPrefix(r, "..") {
+			return ""
+		}
+		return "se/" + r
+	}
+	out := map[string]map[string]map[string]bool{}
+	for _, p := range ps {
+		for _, f := range p.Syntax {
+			from := rel(f.Pos())
+			if from == "" {
+				continue
+			}
+			ast.Inspect(f, func(n ast.Node) bool {
+				id, ok := n.(*ast.Ident)
+				if !ok {
+					return true
+				}
+				o := p.TypesInfo.Uses[id]
+				if o == nil || o.Pkg() == nil {
+					return true
+				}
+				to := rel(o.Pos())
+				if to == "" || to == from {
+					return true
+				}
+				name := o.Name()
+				top := o.Parent() == o.Pkg().Scope()
+				if fn, ok := o.(*types.Func); ok {
+					if r := fn.Type().(*types.Signature).Recv(); r != nil {
+						name = strings.TrimPrefix(types.TypeString(r.Type(), func(*types.Package) string { return "" }), "*") + "." + name
+					}
+				} else if v, ok := o.(*types.Var); ok && v.IsField() {
+					name = "." + name
+				} else if !top {
+					return true
+				}
+				if out[from] == nil {
+					out[from] = map[string]map[string]bool{}
+				}
+				if out[from][to] == nil {
+					out[from][to] = map[string]bool{}
+				}
+				out[from][to][name] = true
+				return true
+			})
+		}
+	}
+	var ls []string
+	for a, m := range out {
+		for b, ns := range m {
+			var x []string
+			for n := range ns {
+				x = append(x, n)
+			}
+			sort.Strings(x)
+			ls = append(ls, a+"\t"+b+"\t"+strings.Join(x, " "))
+		}
+	}
+	sort.Strings(ls)
+	fmt.Println(strings.Join(ls, "\n"))
+}

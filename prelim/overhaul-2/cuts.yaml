@@ -1,0 +1,28 @@
+# The ten cuts of reach.md, for cut.py. names: what leaves the package. files: whole files that leave. drop: the import goes, for the
+# facts are handed in. Each target is a package of its own.
+- cut: 1 the words of Git
+  names: {io/vcs: [io/vcs/gitwords, None ErrNoRepo Line Common Top Bound]}
+- cut: 2 a constant is no import
+  module_names: name   # each in a small package below its own module: a list of all of them breaks the rules of the core
+  names: {settings: [io, ProjectFile], work/state: [work/counts, Critical QueueAge Findings Counted Counts Settled StepsOf ReadCounts Queue Name Part], api: [said, Cockpit YAMLCause Source]}
+  files: {cli/closest.go: spelling}
+- cut: 3 the test runner is handed its facts
+  drop: {testsel: [state, checks, items, work/state, learn, process]}
+- cut: 4 the checks know no state and no retro
+  drop: {checks: [state, learn, learn/retro]}
+- cut: 5 the register of errors stands apart from their IDs
+  names: {errid: [errid/register, Rules Entries Errors]}
+  files: {errid/entry.go: errid/register, api/levels.go: settings/levels}
+- cut: 6 the rules of files stand apart from the disk
+  names: {module: [module/host, Host Turn Turn.Take], io/files: [io/files/rules, Owners Owners.Owner Root Rules TreeHash Folder IsLocal]}
+  files: {io/files/memory.go: io/files/memory}
+  drop: {sedoc: [io/files, io/files/memory], items: [io/files/memory], checks: [io/files/memory]}
+- cut: 7 what a line reads
+  names: {process/guards/line: [process/guards/line/reading, Reading Takes Reading.Standing Entry Harmless]}
+- cut: 8 the record of the hub
+  names: {hub: [hub/record, Component OwnModules ReadRecord Record RecordFile Workspace StreamMax DirEnv ClientEnv]}
+- cut: 9 the local door in four
+  names: {io/localdoor: [io/localdoor/config, Choose Config Config.Bytes ConfigPath Decode HooksPath HubDirEnv NewToken StartAt MaxBody First Last]}
+  files: {io/localdoor/forward.go: io/localdoor/client, io/localdoor/nobody.go: io/localdoor/client, io/localdoor/lsp.go: io/localdoor/lsp, io/localdoor/uri.go: io/localdoor/lsp, io/localdoor/inprocess.go: io/localdoor/inprocess}
+- cut: 10 the words of the settings
+  names: {settings: [settings/words, LocalFile Tags NoMark SetName ResetName ChatFile Name ParseProject], work/state: [work/form, FieldName HistorySuffix FormPrefix]}
