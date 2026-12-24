@@ -15,5 +15,7 @@ The template `se-std/form/gate-preparation` has the form of the output: `se doc 
 5. End the preparation with `se`: SE names each open note. Give each one its answer, with the person, in the file that SE
    names. An open question goes to the reviewer: name its note in the section Handover.
 6. List each point of an earlier gate for this chapter in a section "Points from earlier chapters": done, dropped or open.
-7. The answer of `se` then tells you to start one reviewer with a fresh context. Never review your own work.
-8. When the review says passed with fixes or failed, do what the note "round 8 verdict" says.
+7. The answer of `se` then tells you to start one reviewer with a fresh context. That reviewer is another agent:
+   your own rounds of step 2 do not take its place.
+8. When the review says passed with fixes or failed, run `se state`: it names what the review asks for, and what comes next. Start a new
+   review only when `se` asks for one.

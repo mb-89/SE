@@ -5,7 +5,7 @@
 > 32 rules lost, weaker or changed. They are back, but for the rows below. Each row has its reason.
 
 A row names a rule that the new text does not say. A second comparison looked at the repaired texts and found 12 more points. They
-are repaired too, and nobody has compared the texts after that.
+are repaired too. A third and last one found 13 points, most of them small, and they are repaired.
 
 | Text | Rule of the old text | Why it is gone |
 | --- | --- | --- |

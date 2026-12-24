@@ -5,7 +5,7 @@ kind: rule
 tags: [review]
 ---
 
-The person decides. Say what you found in a line `Verdict: <word>, by <your role>`, with one of these words:
+The person decides, by the bless of the issue of the gate, or in their terminal where the project has no issues. Say what you found in a line `Verdict: <word>, by <your role>`, with one of these words:
 
 - `passed`: the gate goes to the person.
 - `passed with fixes`: small repairs come before the person sees the gate. Write a line `Fix: ...` for each, with its place.
