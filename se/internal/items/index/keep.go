@@ -1,4 +1,4 @@
-package items
+package index
 
 // This file runs the element for one workspace: the index, its watcher and the answers. The daemon starts it at once
 // for an SE project, so that the first ask finds the index warm; a process with no daemon starts it at the first ask.
@@ -58,7 +58,7 @@ func Keep(o KeepOptions) (stop func(), err error) {
 		return nil, err
 	}
 	if o.Now {
-		go k.first()
+		go k.try(50*time.Millisecond, false) // after a minute nobody comes: the next ask starts it
 	}
 	return func() { stopAnswers(); k.close() }, nil
 }
@@ -115,7 +115,7 @@ func (k *keeper) open(r *run) error {
 	srv := NewServer(x, k.o.Tree)
 	srv.on(k.o.Port)
 	w, err := Watch(x, WatchOptions{Port: k.o.Port, Tree: k.o.Tree, Session: k.o.Session, Source: src, Open: k.o.Source, Clock: k.o.Clock,
-		Reporter: srv.rep, Also: k.o.Also, Local: k.o.Local, Moved: k.again})
+		Reporter: srv.rep, Also: k.o.Also, Local: k.o.Local, Moved: func() { k.try(openWait, true) }})
 	if err != nil {
 		return fail(err)
 	}
@@ -124,10 +124,10 @@ func (k *keeper) open(r *run) error {
 	return nil
 }
 
-// first starts the index with no ask. The part that asks Git can come after this one, so a start that fails is tried again, each time
-// after twice the wait. After a minute nobody comes: the next ask starts it.
-func (k *keeper) first() {
-	for wait := 50 * time.Millisecond; wait < openWait; wait *= 2 {
+// try starts the index with no ask, until one start succeeds, and waits longer after each: the part that asks Git can come after
+// this one, and a folder that another one replaces can be missing yet. It gives up once the wait is a minute, but not with always.
+func (k *keeper) try(wait time.Duration, always bool) {
+	for ; always || wait < openWait; wait = min(2*wait, openWait) {
 		r := k.start()
 		<-r.ready
 		if r.err == nil {
@@ -137,22 +137,6 @@ func (k *keeper) first() {
 		case <-k.end:
 			return
 		case <-k.o.Clock.After(wait):
-		}
-	}
-}
-
-// again starts the index for the folder that is at the path now. It tries until one starts: the folder can be missing yet.
-func (k *keeper) again() {
-	for {
-		r := k.start()
-		<-r.ready
-		if r.err == nil {
-			return
-		}
-		select {
-		case <-k.end:
-			return
-		case <-k.o.Clock.After(openWait):
 		}
 	}
 }

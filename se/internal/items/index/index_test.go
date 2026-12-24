@@ -1,4 +1,4 @@
-package items
+package index
 
 import (
 	"crypto/sha256"

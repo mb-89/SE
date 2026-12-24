@@ -1,4 +1,4 @@
-package items
+package index
 
 import (
 	"slices"
@@ -89,4 +89,26 @@ func (x *Index) Links(p string) []Link {
 		out = append(out, Link{From: p, Target: t, To: x.resolve(t)})
 	}
 	return out
+}
+
+// Len gives the number of items.
+func (x *Index) Len() int { return len(x.All()) }
+
+// Hash gives the hash of the bytes of the item at path.
+func (x *Index) Hash(p string) (string, bool) {
+	e, ok := x.Get(p)
+	return e.Hash, ok
+}
+
+// Known gives those of ids that the project holds, and the paths of the items that share one.
+func (x *Index) Known(ids []string) (known []string, twice map[string][]string) {
+	a := x.About(ids, "")
+	return a.Known, a.Twice
+}
+
+// State gives a derived value of the whole index, as a query keeps it.
+func (x *Index) State(key string, compute func() any) any {
+	x.mu.RLock()
+	defer x.mu.RUnlock()
+	return derived(x, key, compute)
 }

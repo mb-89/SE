@@ -1,4 +1,4 @@
-package items
+package index
 
 import (
 	"encoding/json"
@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"se/internal/items"
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/testkit/cost"
@@ -49,18 +50,18 @@ func answerPaths(t *testing.T) func(ms []msg.Message, err error) []string {
 }
 
 func ask(args map[string]any) *msg.Request {
-	return &msg.Request{Kind: QueryName, Args: args, Actor: "agent", Session: "s-41"}
+	return &msg.Request{Kind: items.QueryName, Args: args, Actor: "agent", Session: "s-41"}
 }
 
 // Q-1: the contract example "the interface requirements": the answer meets #Items and the example.
 func TestContractItemsQueryInterfaceRequirements(t *testing.T) {
 	s := newServer(t, requirements(), false)
-	got := answerPaths(t)(s.hub.AskAs("sentinel", QueryName, contract(t, QueryName, "examples", "the interface requirements")))
+	got := answerPaths(t)(s.hub.AskAs("sentinel", items.QueryName, contract(t, items.QueryName, "examples", "the interface requirements")))
 	want := []string{"docs/requirements/IF4.md", "docs/requirements/Q21.md"}
 	if !slices.Equal(got, want) {
 		t.Errorf("the interface requirements: %v; want %v", got, want)
 	}
-	ms, _ := s.hub.AskAs("sentinel", QueryName, contract(t, QueryName, "examples", "the interface requirements"))
+	ms, _ := s.hub.AskAs("sentinel", items.QueryName, contract(t, items.QueryName, "examples", "the interface requirements"))
 	for _, m := range ms {
 		if it := m.(*msg.Item); !strings.HasPrefix(it.Template, "requirement") {
 			t.Errorf("an item of another template: %+v", it)
@@ -72,7 +73,7 @@ func TestContractItemsQueryInterfaceRequirements(t *testing.T) {
 // Q-2: the example's ask with v: 2 is refused with Q5.
 func TestContractItemsQueryRefusesNewer(t *testing.T) {
 	s := newServer(t, requirements(), false)
-	data, err := msg.Encode(contract(t, QueryName, "examples", "the interface requirements"))
+	data, err := msg.Encode(contract(t, items.QueryName, "examples", "the interface requirements"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +96,7 @@ func TestOneFilterSameItems(t *testing.T) {
 	want := []string{"docs/requirements/IF4.md", "docs/requirements/Q21.md", "notes/n1.md", "notes/plain.md"}
 	for _, caller := range []string{"pages", "work", "sentinel"} {
 		for _, f := range []string{short, stored} {
-			got := answerPaths(t)(s.hub.AskAs(caller, QueryName, ask(map[string]any{"filter": f})))
+			got := answerPaths(t)(s.hub.AskAs(caller, items.QueryName, ask(map[string]any{"filter": f})))
 			if !slices.Equal(got, want) {
 				t.Errorf("%s asks %q: %v; want %v", caller, f, got, want)
 			}
@@ -128,7 +129,7 @@ func TestPlainNoteFound(t *testing.T) {
 			want = []string{"docs/design/IT3.md", "docs/requirements/F11.md", "docs/requirements/IF4.md",
 				"docs/requirements/Q21.md", "notes/n1.md", "notes/plain.md"}
 		}
-		ms, err := s.hub.AskAs("pages", QueryName, ask(c.args))
+		ms, err := s.hub.AskAs("pages", items.QueryName, ask(c.args))
 		if got := answerPaths(t)(ms, err); !slices.Equal(got, want) {
 			t.Errorf("%v: %v; want %v", c.args, got, want)
 		}
@@ -165,15 +166,15 @@ func TestTemplateMatchesVersions(t *testing.T) {
 // Q-5: a bad filter is refused with its column; an arg the contract does not name is refused.
 func TestBadFilterRefused(t *testing.T) {
 	s := newServer(t, requirements(), false)
-	_, err := s.hub.AskAs("pages", QueryName, ask(map[string]any{"filter": "(kind: x"}))
+	_, err := s.hub.AskAs("pages", items.QueryName, ask(map[string]any{"filter": "(kind: x"}))
 	if r := kit.Refused(t, err); r != nil && !strings.Contains(r.Cause, "column 1") {
 		t.Errorf("a bad filter: %+v", r)
 	}
-	_, err = s.hub.AskAs("pages", QueryName, ask(map[string]any{"filter": "file.mtime > now()"}))
+	_, err = s.hub.AskAs("pages", items.QueryName, ask(map[string]any{"filter": "file.mtime > now()"}))
 	if r := kit.Refused(t, err); r != nil && !strings.Contains(r.Cause, "column 6") {
 		t.Errorf("a field SE does not run: %+v", r)
 	}
-	_, err = s.hub.AskAs("pages", QueryName, ask(map[string]any{"head": "3"}))
+	_, err = s.hub.AskAs("pages", items.QueryName, ask(map[string]any{"head": "3"}))
 	if r := kit.Refused(t, err); r != nil && !strings.Contains(r.Cause, "head") {
 		t.Errorf("an unknown arg: %+v", r)
 	}

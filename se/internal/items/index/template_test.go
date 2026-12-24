@@ -1,4 +1,4 @@
-package items
+package index
 
 import (
 	"fmt"
@@ -341,7 +341,7 @@ func TestFacetsOfARequirement(t *testing.T) {
 //
 // serves: F44.d
 func TestTheFacetsOfSEsRequirements(t *testing.T) {
-	files, _ := filepath.Glob("../../../requirements/*.md")
+	files, _ := filepath.Glob("../../../../requirements/*.md")
 	if len(files) == 0 {
 		t.Fatal("no file in requirements/")
 	}

@@ -1,4 +1,4 @@
-package items
+package index
 
 // This file answers items/get and items/put (IT1.3): read one item from the warm index, and write an item in a
 // path that the caller owns, or the answer fields of a returned form. The proof of the writer is the hub's stamp
@@ -18,18 +18,17 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/items"
 	"se/internal/keep"
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/sedoc"
 )
 
-// The names this file answers, and the value it writes.
+// The requests that a program outside names stand in the package items.
 const (
-	GetName      = "items/get"
-	PutName      = "items/put"
-	FindingsName = "findings/items"
-	ownPrefix    = "se." // the names of SE's own fields: a query has them, and no put writes one
+	GetName   = "items/get"
+	ownPrefix = "se." // the names of SE's own fields: a query has them, and no put writes one
 )
 
 // remedy gives the remedy of a writer outside its paths: its module's remedy: (MOD1.5), or else the items paths it
@@ -83,6 +82,24 @@ func (s *Server) on(p sio.HubPort) {
 	}
 }
 
+// request is how the element answers one kind of request.
+type request struct {
+	name          string
+	texts, others []string // the args: the texts that it needs, and those that it can have
+	answer        func(s *Server, r *msg.Request) ([]msg.Message, error)
+}
+
+func requests() []request {
+	return []request{
+		{GetName, []string{"path"}, nil, (*Server).get},
+		{items.PutName, []string{"path", "template"}, []string{"fields", "body", "was"}, (*Server).put},
+		{items.QueryName, nil, []string{"template", "filter"}, (*Server).query},
+		{RequirementsName, nil, []string{"filter", "json"}, (*Server).requirements},
+		{items.IDsName, nil, []string{"ids", "prefix"}, (*Server).ids},
+		{items.SinceName, nil, []string{items.FieldMark}, (*Server).since},
+	}
+}
+
 // answerAll answers each request of the element on p with ask.
 func answerAll(p sio.HubPort, ask func(msg.Message) ([]msg.Message, error)) (stop func(), err error) {
 	var stops []func()
@@ -91,8 +108,8 @@ func answerAll(p sio.HubPort, ask func(msg.Message) ([]msg.Message, error)) (sto
 			stop()
 		}
 	}
-	for _, name := range []string{GetName, PutName, QueryName, RequirementsName, IDsName, SinceName} {
-		stop, err := p.Answer(name, ask)
+	for _, q := range requests() {
+		stop, err := p.Answer(q.name, ask)
 		if err != nil {
 			stopAll()
 			return nil, err
@@ -114,25 +131,19 @@ func (s *Server) Ask(ask msg.Message) ([]msg.Message, error) {
 			fmt.Sprintf("request with v %d", want),
 			"update se on this machine, so that every process on the hub reads the same versions").See(msg.Contracts)
 	}
-	if s.Fresh != nil && r.Kind != PutName {
+	if s.Fresh != nil && r.Kind != items.PutName {
 		if err := s.Fresh(); err != nil {
 			return nil, refuse(errid.ItemsIndex, "the item index cannot follow the working tree: "+err.Error(),
 				"an answer from the index is the answer of the files", "check the files and Git as the cause says, then ask again")
 		}
 	}
-	switch r.Kind {
-	case GetName:
-		return s.get(r)
-	case PutName:
-		return s.put(r)
-	case QueryName:
-		return s.query(r)
-	case RequirementsName:
-		return s.requirements(r)
-	case IDsName:
-		return s.ids(r)
-	case SinceName:
-		return s.since(r)
+	for _, q := range requests() {
+		if q.name == r.Kind {
+			if err := q.check(r); err != nil {
+				return nil, err
+			}
+			return q.answer(s, r)
+		}
 	}
 	return nil, refuse(errid.ItemsAsk, "items does not answer "+r.Kind, "items answers items/get, items/put, items/query, items/requirements, items/ids and files/since",
 		"ask the element that answers "+r.Kind)
@@ -144,9 +155,6 @@ func refuse(id errid.ID, cause, expectation, remedy string) *msg.Refusal {
 
 // get answers items/get from the index.
 func (s *Server) get(r *msg.Request) ([]msg.Message, error) {
-	if err := args(r, []string{"path"}, nil); err != nil {
-		return nil, err
-	}
 	p := r.Args["path"].(string)
 	e, ok := s.x.Get(p)
 	if !ok {
@@ -165,30 +173,40 @@ func answer(e Entry) *msg.Item {
 	return &msg.Item{Path: e.Path, Template: e.Template, Hash: e.Hash, Fields: fields, Body: e.Body}
 }
 
-// args checks the args of an ask against `assume`: the texts it needs, and no other arg than these and the
-// others it takes (each checked by its put).
-func args(r *msg.Request, texts, others []string) error {
+// check checks the args of an ask against `assume`: the texts it needs, and no other arg than these and the
+// others it takes (each checked by its answer).
+func (q request) check(r *msg.Request) error {
 	contract := "the contract of " + r.Kind
-	all := append(slices.Clone(texts), others...)
+	all := slices.Concat(q.texts, q.others)
 	for _, k := range slices.Sorted(maps.Keys(r.Args)) {
 		if !slices.Contains(all, k) {
 			return refuse(errid.ItemsAsk, r.Kind+" takes no arg "+k, contract+" names the args "+strings.Join(all, ", "),
 				"leave out "+k)
 		}
 	}
-	for _, k := range texts {
-		if v, ok := r.Args[k].(string); !ok || v == "" {
-			return refuse(errid.ItemsAsk, r.Kind+" has no text "+k, contract+" takes "+k+" as a text", "give "+k+" as a text")
+	for _, k := range q.texts {
+		if v, err := textArg(r, k); err != nil || v == "" {
+			return noText(r, k)
 		}
 	}
 	return nil
 }
 
+// textArg gives the arg k, "" for none; one that is no text is refused.
+func textArg(r *msg.Request, k string) (string, error) {
+	v, ok := r.Args[k].(string)
+	if _, given := r.Args[k]; given && !ok {
+		return "", noText(r, k)
+	}
+	return v, nil
+}
+
+func noText(r *msg.Request, k string) error {
+	return refuse(errid.ItemsAsk, r.Kind+" has no text "+k, "the contract of "+r.Kind+" takes "+k+" as a text", "give "+k+" as a text")
+}
+
 // put answers items/put: the owner check, the write through the files port, the index, the template check.
 func (s *Server) put(r *msg.Request) ([]msg.Message, error) {
-	if err := args(r, []string{"path", "template"}, []string{"fields", "body", "was"}); err != nil {
-		return nil, err
-	}
 	fields, ok := r.Args["fields"].(map[string]any)
 	if !ok {
 		return nil, refuse(errid.ItemsAsk, "items/put has no map fields", "the contract of items/put takes the fields as a map",
@@ -199,12 +217,13 @@ func (s *Server) put(r *msg.Request) ([]msg.Message, error) {
 			return nil, refuse(errid.ItemsAsk, "the field "+k+" has a name of SE", "the names that start with "+ownPrefix+" are SE's own, for its queries", "leave out "+k)
 		}
 	}
-	body, hasBody := r.Args["body"]
-	if hasBody {
-		if _, ok := body.(string); !ok {
-			return nil, refuse(errid.ItemsAsk, "the body is not a text", "the contract of items/put takes the body as a text",
-				"give the body as a text")
-		}
+	text, err := textArg(r, "body")
+	if err != nil {
+		return nil, err
+	}
+	var body *string // nil: the body stays
+	if _, given := r.Args["body"]; given {
+		body = &text
 	}
 	was, hasWas := r.Args["was"].(string)
 	if !hasWas && (r.Args["was"] != nil || r.Source == "pages") {
@@ -215,7 +234,7 @@ func (s *Server) put(r *msg.Request) ([]msg.Message, error) {
 	if err := clean(p); err != nil {
 		return nil, err
 	}
-	by, err := s.owner(source, p, hasBody)
+	by, err := s.owner(source, p, body != nil)
 	if err != nil {
 		return nil, err
 	}
@@ -224,10 +243,14 @@ func (s *Server) put(r *msg.Request) ([]msg.Message, error) {
 	defer s.mu.Unlock()
 	var written []byte
 	err = s.tree.Update(p, by, func(old []byte) ([]byte, error) {
-		if hasWas && was != hashOf(old) {
+		is := "" // of no file
+		if old != nil {
+			is = items.Hash(old)
+		}
+		if hasWas && was != is {
 			return nil, refuse(errid.ItemsChanged, p+" is not as the caller read it", "a file that nobody else wrote in between", "read "+p+" again, then put")
 		}
-		b, err := merge(p, old, source, template, fields, body, hasBody)
+		b, err := merge(p, old, source, template, fields, body)
 		written = b
 		return b, err
 	})
@@ -246,7 +269,9 @@ func (s *Server) put(r *msg.Request) ([]msg.Message, error) {
 	}
 	e := parse(p, written)
 	s.x.apply([]Entry{e}, nil) // a path written by SE differs from the base until the next commit
-	s.findOn()
+	if s.rep != nil {
+		_ = s.rep.Index(s.x) // a failed write leaves the findings in the reporter; the next report writes them again
+	}
 	return []msg.Message{answer(e)}, nil
 }
 
@@ -295,7 +320,7 @@ func (s *Server) owner(source, p string, hasBody bool) (string, error) {
 
 // merge gives the new bytes of the item at p: the fields set in the front matter, key by key, the other keys,
 // their order, comments and layout kept; a null of a page takes its field out; the template set; a given body replaces the old one.
-func merge(p string, old []byte, source, template string, fields map[string]any, body any, hasBody bool) ([]byte, error) {
+func merge(p string, old []byte, source, template string, fields map[string]any, body *string) ([]byte, error) {
 	f, ok := keep.Cut(old)
 	if !ok {
 		f.Open, f.Close = "---"+keep.EOL(f.Body), "---"+keep.EOL(f.Body)
@@ -340,7 +365,8 @@ func merge(p string, old []byte, source, template string, fields map[string]any,
 	if f.Head = string(h); head == "" { // it has no line end to go by
 		f.Head = keep.Like(f.Open, f.Head)
 	}
-	if text, given := body.(string); hasBody && given && text != keep.LF(f.Body) {
+	if body != nil && *body != keep.LF(f.Body) {
+		text := *body
 		if text != "" && !strings.HasSuffix(text, "\n") {
 			text += "\n"
 		}
@@ -377,14 +403,4 @@ func dropKey(m *yaml.Node, k string) {
 			return
 		}
 	}
-}
-
-// findOn reports the findings of the index after a put of p, through the one writer of findings/items (IT1.5).
-// The put entered the index, so the template check of the index checks it (PS2.2 C5).
-func (s *Server) findOn() {
-	if s.rep == nil {
-		return
-	}
-	// A failed write leaves the findings in the reporter; the next report writes them again.
-	_ = s.rep.Index(s.x)
 }

@@ -1,4 +1,4 @@
-// Package items is the Items element (IT1). This file is its warm index (IT1.1, DEC-4a): every Markdown file of the
+// Package index is the running part of the Items element (IT1). This file is its warm index (IT1.1, DEC-4a): every Markdown file of the
 // project in memory, read at start through the version control element (vc/read) and kept on disk in the state
 // folder, so that the next start reconciles instead of rebuilding.
 //
@@ -7,21 +7,17 @@
 // start, the paths that differ from the base now, and the saved ones, are read again; nothing else is.
 //
 // A change of one file costs that file (put, drop): the lookups change for its own keys only. What needs the whole
-// index, the links to an item and the text of a search, is made at the first query that asks for it (lazy.go).
-package items
+// index, the links to an item and the text of a search, is made at the first query that asks for it (derived.go).
+package index
 
 import (
 	"cmp"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
 	"path"
-	"regexp"
 	"slices"
-	"sort"
 	"strings"
 	"sync"
 
@@ -30,7 +26,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/statedir"
-	"se/internal/keep"
+	"se/internal/items"
 	"se/internal/msg"
 	"se/internal/vc"
 )
@@ -67,7 +63,7 @@ type Entry struct {
 	BodyLine int            `json:"body_line,omitempty"` // the line of the file where the body starts
 	Lines    map[string]int `json:"lines,omitempty"`     // the line of the file of each top-level front matter key
 	Links    []string       `json:"links,omitempty"`     // the [[...]] targets of the front matter and the body
-	Parts    []string       `json:"parts,omitempty"`     // the IDs that the page defines beside its own: rows, sections, facets
+	Parts    []string       `json:"parts,omitempty"`     // the items.IDs that the page defines beside its own: rows, sections, facets
 	Problem  string         `json:"problem,omitempty"`   // why the front matter could not be read
 	Named    string         `json:"named,omitempty"`     // the ID that the front matter names, also when it cannot be read
 }
@@ -101,7 +97,7 @@ type saved struct {
 	Root    string   `json:"root"`
 	Base    string   `json:"base"`    // the commit the files were read at
 	Working []string `json:"working"` // the paths read from the working tree
-	Names   []string `json:"names"`   // the IDs in the names of files that are no Markdown
+	Names   []string `json:"names"`   // the items.IDs in the names of files that are no Markdown
 	Entries []Entry  `json:"entries"`
 }
 
@@ -114,20 +110,21 @@ type Index struct {
 	byID    lookup          // id to the paths that have it
 	byName  lookup          // file name without .md to the paths that have it
 	ids     lookup          // an ID as written, of an item or of a part of a page, to the paths that hold it
-	kinds   lookup          // the letters of an ID (Letters) to the paths that hold one with them
+	kinds   lookup          // the letters of an ID (items.Letters) to the paths that hold one with them
 	items   lookup          // an item's ID in its normal form to the paths that name it (ids.go)
 	used    map[string]bool // each ID in its normal form that an item or a file name uses, or used since the start (ids.go)
 	counts  map[string]int  // the number of used by prefix
-	others  map[string]bool // the IDs in the names of files that are no Markdown
-	gen     uint64          // the number of changes: a kept state of another generation is old (watch.go)
-	states  map[string]kept // the kept derived states, by key (watch.go)
-	lazy    lazy            // what a query makes on first use (lazy.go)
+	others  map[string]bool // the items.IDs in the names of files that are no Markdown
+	gen     uint64          // the number of changes: a kept state of another generation is old
+	making  sync.Mutex      // guards states
+	states  map[string]kept // what a query made on first use, by key (derived.go)
+	texts   sync.Map        // the lower-case text of each *Entry that a search read (derived.go)
 	journal journal         // what changed since the start (since.go)
 }
 
 func newIndex() *Index {
 	x := &Index{working: map[string]bool{}, entries: map[string]*Entry{}, used: map[string]bool{}, counts: map[string]int{},
-		others: map[string]bool{}, journal: newJournal()}
+		others: map[string]bool{}, states: map[string]kept{}, journal: newJournal()}
 	x.derive()
 	return x
 }
@@ -149,34 +146,62 @@ const (
 	rebaseMin   = 50
 )
 
-// Start loads the saved index and reconciles it, or builds the index when it must. It logs the start with
-// log/append. A failed log/append or save does not fail the start: Stats.Warning names it.
+// Start loads the saved index and reads what changed since it was saved, or reads every file when it must. It logs the start
+// with log/append. A failed log/append or save does not fail the start: Stats.Warning names it.
 func Start(o Options) (*Index, Stats, error) {
-	if o.Session == "" {
-		o.Session = "se"
-	}
 	c := &client{o: o}
-	x, s, err := c.load()
-	if err != nil {
-		return nil, s, err
+	x, reason := c.saved()
+	var s Stats
+	var all, moved []string // the files at the base commit, and those that differ from it
+	var err error
+	if reason == "" {
+		if moved, err = c.list("changed", x.base); err != nil {
+			x, reason = newIndex(), "the base "+x.base+" is gone: "+err.Error()
+		}
 	}
-	if s.Rebuilt {
-		if x, err = c.build(&s); err != nil {
+	if reason != "" {
+		s.Rebuilt, s.Reason = true, reason
+		x.base, err = c.head()
+		if refusedWith(err, errid.VcRefUnknown) { // no commit yet: every file of the working tree is a change, and no index is saved
+			s.Reason = join(s.Reason, "no commit to index: "+err.Error())
+		} else if err != nil { // Git did not answer: without its files the index would be empty and look right
 			return nil, s, err
+		} else if all, err = c.list("files", x.base); err != nil {
+			return nil, s, err
+		}
+		if moved, err = c.list("changed", at(x.base)); err != nil {
+			return nil, s, err
+		}
+	}
+	x.names(slices.Concat(all, moved))
+	x.begin(moved)
+	for _, p := range slices.Sorted(maps.Keys(markdownOf(slices.Concat(all, moved, slices.Collect(maps.Keys(x.working)))))) {
+		if err := c.fromTree(x, p); err != nil {
+			return nil, s, err
+		}
+		s.Read++
+	}
+	x.working = markdownOf(moved)
+	if n := len(x.working); !s.Rebuilt && n > rebaseMin && n > len(x.entries)/rebaseShare {
+		// No file is read: the working-tree paths become those that differ from the head. A failure leaves the old base, which is right too.
+		if base, err := c.head(); err == nil {
+			if moved, err := c.list("changed", base); err == nil {
+				x.base, x.working = base, markdownOf(moved)
+			}
 		}
 	}
 	x.derive()
 	s.Items = len(x.entries)
 	if x.base != "" && (s.Rebuilt || s.Read > 0) {
 		if err := c.save(x); err != nil {
-			s.Warning = join(s.Warning, "the index was not saved: "+err.Error())
+			s.Warning = "the index was not saved: " + err.Error()
 		}
 	}
 	text := fmt.Sprintf("items: reconciled %d items (%d reread)", s.Items, s.Read)
 	if s.Rebuilt {
 		text = fmt.Sprintf("items: built %d items (%d read): %s", s.Items, s.Read, s.Reason)
 	}
-	if _, err := o.Port.Call("log/append", &msg.Log{Session: o.Session, Kind: "operation", Text: text}); err != nil {
+	if _, err := o.Port.Call("log/append", &msg.Log{Session: c.session(), Kind: "operation", Text: text}); err != nil {
 		s.Warning = join(s.Warning, "the start was not logged: "+err.Error())
 	}
 	return x, s, nil
@@ -189,103 +214,39 @@ func join(a, b string) string {
 	return a + "; " + b
 }
 
-// client asks vc/read and reads the working tree for one start.
+// client asks vc/read and reads the working tree.
 type client struct{ o Options }
 
-// load gives the reconciled saved index, or s.Rebuilt with its reason when a build must happen.
-func (c *client) load() (*Index, Stats, error) {
-	rebuild := func(reason string) (*Index, Stats, error) {
-		return nil, Stats{Rebuilt: true, Reason: reason}, nil
-	}
+func (c *client) session() string { return cmp.Or(c.o.Session, "se") }
+
+// saved gives the saved index, or an empty one and why it cannot be used.
+func (c *client) saved() (x *Index, reason string) {
 	data, err := c.o.Store.Read(File)
-	if errors.Is(err, sio.ErrNotFound) {
-		return rebuild("no saved index")
-	}
-	if err != nil {
-		return rebuild("the saved index cannot be read: " + err.Error())
-	}
 	var sv saved
+	switch {
+	case errors.Is(err, sio.ErrNotFound):
+		return newIndex(), "no saved index"
+	case err != nil:
+		return newIndex(), "the saved index cannot be read: " + err.Error()
+	}
 	if err := json.Unmarshal(data, &sv); err != nil {
-		return rebuild("the saved index is broken: " + err.Error())
+		return newIndex(), "the saved index is broken: " + err.Error()
 	}
 	switch {
 	case sv.Version != Version:
-		return rebuild(fmt.Sprintf("the saved index has format %d, not %d", sv.Version, Version))
+		return newIndex(), fmt.Sprintf("the saved index has format %d, not %d", sv.Version, Version)
 	case sv.Root != c.o.Root:
-		return rebuild("the saved index is of " + sv.Root + ", not " + c.o.Root)
+		return newIndex(), "the saved index is of " + sv.Root + ", not " + c.o.Root
 	case sv.Base == "":
-		return rebuild("the saved index names no base commit")
+		return newIndex(), "the saved index names no base commit"
 	}
-	moved, err := c.list("changed", sv.Base)
-	if err != nil {
-		return rebuild("the base " + sv.Base + " is gone: " + err.Error())
-	}
-	x := fromEntries(sv.Entries)
+	x = fromEntries(sv.Entries)
 	for _, id := range sv.Names {
 		x.others[id] = true
 		x.use(id)
 	}
-	x.names(moved)
-	x.begin(moved)
-	x.base = sv.Base
-	again := markdownOf(append(moved, sv.Working...))
-	var s Stats
-	for _, p := range slices.Sorted(maps.Keys(again)) {
-		if err := c.fromTree(x, p); err != nil {
-			return nil, s, err
-		}
-		s.Read++
-	}
-	x.working = markdownOf(moved)
-	if n := len(x.working); n > rebaseMin && n > len(x.entries)/rebaseShare {
-		if err := c.rebase(x); err != nil {
-			return rebuild("the new base failed: " + err.Error())
-		}
-	}
-	return x, s, nil
-}
-
-// rebase moves the base of x, which holds the working tree, to the head commit: the working-tree paths become those
-// that differ from the head. No file is read.
-func (c *client) rebase(x *Index) error {
-	base, err := c.head()
-	if err != nil {
-		return err
-	}
-	moved, err := c.list("changed", base)
-	if err != nil {
-		return err
-	}
-	x.base, x.working = base, markdownOf(moved)
-	return nil
-}
-
-// build reads every Markdown file of the working tree: those at the head commit and those that differ from it.
-func (c *client) build(s *Stats) (*Index, error) {
-	x := newIndex()
-	base, err := c.head()
-	var all []string
-	if refusedWith(err, errid.VcRefUnknown) { // no commit yet: every file of the working tree is a change, and no index is saved
-		s.Reason = join(s.Reason, "no commit to index: "+err.Error())
-	} else if err != nil { // Git did not answer: without its files the index would be empty and look right
-		return nil, err
-	} else if all, err = c.list("files", base); err != nil {
-		return nil, err
-	}
-	moved, err := c.list("changed", at(base))
-	if err != nil {
-		return nil, err
-	}
-	x.base, x.working = base, markdownOf(moved)
-	x.names(slices.Concat(all, moved))
-	x.begin(moved)
-	for _, p := range slices.Sorted(maps.Keys(markdownOf(append(all, moved...)))) {
-		if err := c.fromTree(x, p); err != nil {
-			return nil, err
-		}
-		s.Read++
-	}
-	return x, nil
+	x.base, x.working = sv.Base, markdownOf(sv.Working)
+	return x, ""
 }
 
 // refusedWith says whether err is the refusal id.
@@ -316,8 +277,7 @@ func (c *client) fromTree(x *Index, p string) error {
 	if err != nil {
 		return fmt.Errorf("items: read %s: %w", p, err)
 	}
-	e := parse(p, b)
-	x.entries[p] = &e
+	x.entries[p] = new(parse(p, b))
 	return nil
 }
 
@@ -333,7 +293,7 @@ func (c *client) save(x *Index) error {
 
 // read asks vc/read and gives its item.
 func (c *client) read(args map[string]any) (*msg.Item, error) {
-	ms, err := c.o.Port.Call("vc/read", &msg.Request{Kind: "vc/read", Args: args, Actor: "agent", Session: c.o.Session})
+	ms, err := c.o.Port.Call("vc/read", &msg.Request{Kind: "vc/read", Args: args, Actor: "agent", Session: c.session()})
 	if err != nil {
 		return nil, err
 	}
@@ -393,20 +353,11 @@ func markdownOf(ps []string) map[string]bool {
 	return out
 }
 
-// hashOf gives the hash of the bytes of a file, and "" for no file.
-func hashOf(b []byte) string {
-	if b == nil {
-		return ""
-	}
-	h := sha256.Sum256(b)
-	return hex.EncodeToString(h[:])
-}
-
 // parse reads the bytes of the Markdown file at p into an entry. Bad front matter gives an entry with its
 // problem, so that a check can report it (IT1.5).
 func parse(p string, data []byte) Entry {
-	e := Entry{Path: p, ID: strings.TrimSuffix(path.Base(p), ".md"), Hash: hashOf(data)}
-	head, body, ok := fenced(string(data))
+	e := Entry{Path: p, ID: strings.TrimSuffix(path.Base(p), ".md"), Hash: items.Hash(data)}
+	head, body, ok := items.Fenced(string(data))
 	e.Body = body
 	e.BodyLine = 1
 	if ok {
@@ -430,11 +381,7 @@ func parse(p string, data []byte) Entry {
 		}
 	}
 	e.Named = vc.ItemID(data)
-	e.Parts = partsOf(p, e.Named, data)
-	e.Links = append(bracketed(head), bracketed(uncoded(body))...)
-	if len(e.Links) == 0 {
-		e.Links = nil
-	}
+	e.Parts, e.Links = items.Parts(p, e.Named, data), items.Links(head, body)
 	return e
 }
 
@@ -456,52 +403,6 @@ func keyLines(head string) map[string]int {
 func firstLine(s string) string {
 	l, _, _ := strings.Cut(s, "\n")
 	return l
-}
-
-// fenced gives the text between the two front matter rulers and the body after them. A text with no front matter
-// gives its whole text as the body. Ported from quackitect (src/index/front.go).
-func fenced(text string) (head, body string, ok bool) {
-	f, ok := keep.Cut([]byte(text))
-	return strings.TrimSuffix(keep.LF(f.Head), "\n"), keep.Plain(f.Body), ok
-}
-
-// quotes are the marks of a quotation at the start of a line.
-var quotes = regexp.MustCompile(`^(?:[ \t]*> ?)+`)
-
-// uncoded gives a Markdown text without its fenced code, and with a space for each code span.
-func uncoded(body string) string {
-	var out strings.Builder
-	var fence keep.Fence
-	for l := range strings.Lines(body) {
-		if fence.In(quotes.ReplaceAllString(l, "")) { // also in a quotation
-			continue
-		}
-		out.WriteString(codeSpan.ReplaceAllString(l, " "))
-	}
-	return out.String()
-}
-
-// bracketed gives what stands inside every [[ ]] of a text. A link that names a placeholder in angle brackets,
-// like [[<name>]], is no link. Ported from quackitect (src/index/front.go).
-func bracketed(said string) []string {
-	var out []string
-	rest := said
-	for {
-		open := strings.Index(rest, "[[")
-		if open < 0 {
-			return out
-		}
-		rest = rest[open+2:]
-		shut := strings.Index(rest, "]]")
-		if shut < 0 {
-			return out
-		}
-		target := strings.TrimSpace(rest[:shut])
-		if target != "" && !strings.ContainsAny(target, "<>\n") {
-			out = append(out, target)
-		}
-		rest = rest[shut+2:]
-	}
 }
 
 // lookup is a key to the paths that have it, sorted.
@@ -533,7 +434,7 @@ func (x *Index) keys(e *Entry, do func(l lookup, key string)) {
 	do(x.byName, strings.TrimSuffix(path.Base(e.Path), ".md"))
 	for _, id := range e.defines() {
 		do(x.ids, id)
-		do(x.kinds, Letters(id))
+		do(x.kinds, items.Letters(id))
 	}
 	if e.names() {
 		do(x.items, vc.NormalID(e.Named))
@@ -542,14 +443,14 @@ func (x *Index) keys(e *Entry, do func(l lookup, key string)) {
 
 // defines gives the IDs that e defines; an ID in test data is no item of the project.
 func (e *Entry) defines() []string {
-	if Planted(e.Path) {
+	if items.Planted(e.Path) {
 		return nil
 	}
 	return append(slices.Clone(e.Parts), e.Named)
 }
 
 // names says whether e is an item of the project with an ID.
-func (e *Entry) names() bool { return e.Named != "" && !Planted(e.Path) }
+func (e *Entry) names() bool { return e.Named != "" && !items.Planted(e.Path) }
 
 // use notes that an ID in its normal form is in use. It stays so: a branch may still hold the item that went.
 func (x *Index) use(id string) {
@@ -587,6 +488,7 @@ func (x *Index) drop(p string) {
 		return
 	}
 	x.keys(e, func(l lookup, key string) { l.drop(key, p) })
+	x.texts.Delete(e)
 	delete(x.entries, p)
 }
 
@@ -601,13 +503,6 @@ func (x *Index) derive() {
 	for _, p := range slices.Sorted(maps.Keys(es)) {
 		x.put(es[p])
 	}
-}
-
-// Len gives the number of items.
-func (x *Index) Len() int {
-	x.mu.RLock()
-	defer x.mu.RUnlock()
-	return len(x.entries)
 }
 
 // Get gives the item at path.
@@ -626,17 +521,10 @@ func (x *Index) All() []Entry {
 	x.mu.RLock()
 	defer x.mu.RUnlock()
 	out := make([]Entry, 0, len(x.entries))
-	for _, e := range x.entries {
-		out = append(out, *e)
+	for _, p := range x.sorted() {
+		out = append(out, *x.entries[p])
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Path < out[j].Path })
 	return out
-}
-
-// Hash gives the hash of the bytes of the item at path: the input of a step state (WQ1).
-func (x *Index) Hash(p string) (string, bool) {
-	e, ok := x.Get(p)
-	return e.Hash, ok
 }
 
 // resolve gives the path a link target reaches: the path as written, the path with .md, an id, then a file name

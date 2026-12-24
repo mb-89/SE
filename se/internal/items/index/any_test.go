@@ -1,9 +1,10 @@
-package items
+package index
 
 import (
 	"strings"
 	"testing"
 
+	"se/internal/items"
 	"se/internal/msg"
 	"se/internal/testkit/wild"
 )
@@ -30,9 +31,9 @@ func TestAnyItemKeepsItsText(t *testing.T) {
 		}
 		text = m.Form(text)
 		put := func(old []byte) ([]byte, error) {
-			return merge("docs/F1.md", old, "", "finding", map[string]any{"state": "done: # now", "list": []any{"a", "b # c"}}, nil, false)
+			return merge("docs/F1.md", old, "", "finding", map[string]any{"state": "done: # now", "list": []any{"a", "b # c"}}, nil)
 		}
-		_, _ = parse("docs/F1.md", []byte(text)), Definitions("docs/F1.md", []byte(text))
+		_, _ = parse("docs/F1.md", []byte(text)), items.Definitions("docs/F1.md", []byte(text))
 		got, err := put([]byte(text))
 		if err != nil {
 			if r, ok := err.(*msg.Refusal); !broken || !ok {

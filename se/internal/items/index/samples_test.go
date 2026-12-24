@@ -1,4 +1,4 @@
-package items
+package index
 
 import (
 	"fmt"
@@ -15,7 +15,7 @@ import (
 func samples(t *testing.T) map[string]string {
 	t.Helper()
 	file := func(name string) string {
-		b, err := os.ReadFile("../sedoc/testdata/items/" + name)
+		b, err := os.ReadFile("../../sedoc/testdata/items/" + name)
 		if err != nil {
 			t.Fatal(err)
 		}

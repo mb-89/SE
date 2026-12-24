@@ -16,6 +16,7 @@ import (
 	"se/internal/io/vcs"
 	"se/internal/io/watch"
 	"se/internal/items"
+	"se/internal/items/index"
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/settings"
@@ -114,7 +115,7 @@ func (w *owned) wait() []string {
 			}
 			got = append(got, ps...)
 		case <-time.After(time.Millisecond):
-			w.x.Clock.(*clock.Fake).Advance(items.Window)
+			w.x.Clock.(*clock.Fake).Advance(index.Window)
 		}
 	}
 	w.t.Fatal("the owner did nothing")
@@ -672,7 +673,7 @@ func TestOwnerTellsItsFailure(t *testing.T) {
 		if w.failing() != "" {
 			break
 		}
-		w.x.Clock.(*clock.Fake).Advance(items.Window)
+		w.x.Clock.(*clock.Fake).Advance(index.Window)
 		time.Sleep(time.Millisecond)
 	}
 	if err := Resolve(w.x, FailRule, "se check"); err != nil { // what the command does at its good end

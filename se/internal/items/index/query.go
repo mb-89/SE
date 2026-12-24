@@ -1,4 +1,4 @@
-package items
+package index
 
 // This file answers items/query (IT3.2, IF4.e, Q21.b): the items of a template that a filter matches, from the
 // warm index. The filter is the one language of IT3.1, in the short form or in Bases; filter.Run runs it over each
@@ -6,10 +6,12 @@ package items
 // se.text, se.downstreamOf and se.upstreamOf.
 
 import (
+	"cmp"
 	"errors"
+	"fmt"
+	"maps"
 	"regexp"
 	"slices"
-	"sort"
 	"strings"
 	"sync"
 
@@ -18,9 +20,6 @@ import (
 	"se/internal/msg"
 	"se/internal/sedoc"
 )
-
-// QueryName is the request that answers the items a filter matches.
-const QueryName = "items/query"
 
 // traceKey is the key of the trace in the kept states of the index (Q21.e).
 const traceKey = "items/query/trace"
@@ -37,14 +36,10 @@ func Query(x *Index, template, text string) ([]Entry, error) {
 	if err := filter.Check(n); err != nil {
 		return nil, err
 	}
-	var tr *trace
-	if filter.Names(n, "downstreamOf") || filter.Names(n, "upstreamOf") {
-		tr = x.State(traceKey, func() any { return newTrace(x) }).(*trace)
-	}
 	x.mu.RLock()
 	defer x.mu.RUnlock()
 	var out []Entry
-	r := &entryRecord{x: x, tr: tr}
+	r := &entryRecord{x: x, linked: map[string]map[string]bool{}}
 	run := filter.NewRunner(n)
 	for _, p := range x.sorted() {
 		e := x.entries[p]
@@ -72,7 +67,6 @@ func ofTemplate(t, want string) bool {
 // entryRecord is an entry as a record of the filter. Its reads run under the index's read lock.
 type entryRecord struct {
 	x      *Index
-	tr     *trace
 	e      *Entry
 	linked map[string]map[string]bool // a path to the items that link to it, filled by HasLink
 }
@@ -110,11 +104,7 @@ func (r *entryRecord) File(name string) (any, bool) {
 	case "links":
 		out := make([]any, 0, len(r.e.Links))
 		for _, t := range r.e.Links {
-			to := r.x.resolve(t)
-			if to == "" {
-				to = linkName(t)
-			}
-			out = append(out, filter.Link{Path: to})
+			out = append(out, filter.Link{Path: cmp.Or(r.x.resolve(t), linkName(t))})
 		}
 		return out, true
 	case "backlinks":
@@ -138,10 +128,7 @@ func (r *entryRecord) SE(name string) (any, bool) {
 	case "text":
 		return r.x.lower(r.e), true
 	case "downstreamOf", "upstreamOf":
-		if r.tr == nil {
-			return nil, false
-		}
-		return r.tr.of(r.e.Path, name == "downstreamOf"), true
+		return r.x.reaching(r.e.Path, name == "downstreamOf"), true
 	}
 	return nil, false
 }
@@ -155,9 +142,6 @@ func (r *entryRecord) HasLink(p string) bool {
 			from = map[string]bool{}
 			for _, l := range r.x.backlinks()[p] {
 				from[l.From] = true
-			}
-			if r.linked == nil {
-				r.linked = map[string]map[string]bool{}
 			}
 			r.linked[p] = from
 		}
@@ -174,13 +158,16 @@ func (r *entryRecord) HasLink(p string) bool {
 func (r *entryRecord) Resolve(target string) string { return r.x.resolve(target) }
 
 func (r *entryRecord) LinksOf(p string) []string {
-	e, ok := r.x.entries[p]
-	if !ok {
-		return nil
+	if e, ok := r.x.entries[p]; ok {
+		return r.x.reached(e)
 	}
-	out := make([]string, 0, len(e.Links))
+	return nil
+}
+
+// reached gives the path of each link of e that reaches an item.
+func (x *Index) reached(e *Entry) (out []string) {
 	for _, t := range e.Links {
-		if to := r.x.resolve(t); to != "" {
+		if to := x.resolve(t); to != "" {
 			out = append(out, to)
 		}
 	}
@@ -217,67 +204,45 @@ func tags(e *Entry) []any {
 	return out
 }
 
-// trace gives se.downstreamOf and se.upstreamOf of one generation of the index (IT3.2 Q5, Q6). An item is
-// downstream of every item it reaches by its links, step by step: a later item links to its source. Each list
-// is worked out on first use and kept.
+// trace keeps se.downstreamOf and se.upstreamOf of one generation of the index (IT3.2 Q5, Q6), by path, each list worked out on
+// first use.
 type trace struct {
-	fwd, rev map[string][]string // the paths each path links to, and the paths that link to it
-	ids      map[string]string   // path to id
-
-	mu   sync.Mutex
-	down map[string][]any // path to se.downstreamOf
-	up   map[string][]any // path to se.upstreamOf
+	mu       sync.Mutex
+	down, up map[string][]any
 }
 
-func newTrace(x *Index) *trace {
-	x.mu.RLock()
-	defer x.mu.RUnlock()
-	t := &trace{fwd: map[string][]string{}, rev: map[string][]string{}, ids: map[string]string{},
-		down: map[string][]any{}, up: map[string][]any{}}
-	for p, e := range x.entries {
-		t.ids[p] = e.ID
-		for _, l := range e.Links {
-			if to := x.resolve(l); to != "" && !slices.Contains(t.fwd[p], to) {
-				t.fwd[p] = append(t.fwd[p], to)
-				t.rev[to] = append(t.rev[to], p)
-			}
-		}
-	}
-	return t
-}
-
-// of gives the list of the item at p: the paths and ids of every item it reaches (down) or that reaches it (up),
-// sorted by path.
-func (t *trace) of(p string, down bool) []any {
+// reaching gives the paths and ids of every item that the item at p reaches by its links, step by step (down: a later item links
+// to its source), or that reaches it so (up), sorted by path. The caller holds the read lock.
+func (x *Index) reaching(p string, down bool) []any {
+	back := x.backlinks()
+	t := derived(x, traceKey, func() *trace { return &trace{down: map[string][]any{}, up: map[string][]any{}} })
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	kept, edges := t.up, t.rev
+	kept, next := t.up, func(q string) (from []string) {
+		for _, l := range back[q] {
+			from = append(from, l.From)
+		}
+		return from
+	}
 	if down {
-		kept, edges = t.down, t.fwd
+		kept, next = t.down, func(q string) []string { return x.reached(x.entries[q]) }
 	}
 	if l, ok := kept[p]; ok {
 		return l
 	}
 	seen := map[string]bool{}
-	next := slices.Clone(edges[p])
-	for len(next) > 0 {
-		q := next[len(next)-1]
-		next = next[:len(next)-1]
-		if seen[q] {
-			continue
+	for todo := next(p); len(todo) > 0; {
+		q := todo[len(todo)-1]
+		todo = todo[:len(todo)-1]
+		if !seen[q] {
+			seen[q] = true
+			todo = append(todo, next(q)...)
 		}
-		seen[q] = true
-		next = append(next, edges[q]...)
 	}
-	reached := make([]string, 0, len(seen))
-	for q := range seen {
-		reached = append(reached, q)
-	}
-	sort.Strings(reached)
-	l := make([]any, 0, 2*len(reached))
-	for _, q := range reached {
+	l := make([]any, 0, 2*len(seen))
+	for _, q := range slices.Sorted(maps.Keys(seen)) {
 		l = append(l, q)
-		if id := t.ids[q]; id != "" && id != q {
+		if id := x.entries[q].ID; id != "" && id != q {
 			l = append(l, id)
 		}
 	}
@@ -288,23 +253,15 @@ func (t *trace) of(p string, down bool) []any {
 // query answers items/query: the args, the filter, then one item per match, as items/get gives it. A file with no
 // front matter or no template is an item too: it has no properties, but file.* and se.* (IT3.2).
 func (s *Server) query(r *msg.Request) ([]msg.Message, error) {
-	if err := args(r, nil, []string{"template", "filter"}); err != nil {
+	template, err := textArg(r, "template")
+	if err != nil {
 		return nil, err
 	}
-	var texts [2]string
-	for i, k := range []string{"template", "filter"} {
-		v, ok := r.Args[k]
-		if !ok {
-			continue
-		}
-		s, ok := v.(string)
-		if !ok {
-			return nil, refuse(errid.ItemsAsk, QueryName+" has no text "+k, "the contract of "+QueryName+" takes "+k+" as a text",
-				"give "+k+" as a text")
-		}
-		texts[i] = s
+	text, err := textArg(r, "filter")
+	if err != nil {
+		return nil, err
 	}
-	es, err := s.matches(texts[0], texts[1])
+	es, err := s.matches(template, text)
 	if err != nil {
 		return nil, err
 	}
@@ -320,16 +277,8 @@ func (s *Server) matches(template, text string) ([]Entry, error) {
 	es, err := Query(s.x, template, text)
 	var fe *filter.Error
 	if errors.As(err, &fe) {
-		return nil, refuse(errid.ItemsFilter, "the filter "+quoted(text)+" cannot be read: "+placeOf(fe)+fe.Cause,
+		return nil, refuse(errid.ItemsFilter, fmt.Sprintf(`the filter "%s" cannot be read: column %d: %s`, text, fe.Column, fe.Cause),
 			"a filter in the short form or in Bases (IF4.e): "+fe.Expectation, fe.Remedy)
 	}
 	return es, err
-}
-
-func quoted(s string) string { return `"` + s + `"` }
-
-// placeOf gives the place of a filter error as "column 4: " or "line 2, column 4: ".
-func placeOf(e *filter.Error) string {
-	p := strings.SplitN(e.Error(), ":", 2)[0]
-	return p + ": "
 }

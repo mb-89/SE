@@ -1,7 +1,7 @@
 // Package lsp is SE's language server (CK6.1, DEC-8b): an editor shows the findings that the daemon keeps, and what is wrong
 // with the text of an item before it is saved. The editor starts `se lsp`, which forwards its messages to the route of this
 // server in the daemon (localdoor.LSP), so many editors share one daemon. The server checks nothing that the daemon checks:
-// it reads findings/*. Of a text that is not saved it runs the one check of the Items element (items.CheckText).
+// it reads findings/*. Of a text that is not saved it runs the one check of the Items element (index.CheckText).
 package lsp
 
 import (
@@ -14,6 +14,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/localdoor"
 	"se/internal/items"
+	"se/internal/items/index"
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/sedoc"
@@ -636,12 +637,12 @@ func (c *session) publish(sp *space, p string) {
 	d := c.docs[uri]
 	if d != nil && strings.HasSuffix(p, ".md") && !items.Planted(p) {
 		sp.docs.Own() // a changed template of the project counts from this text on
-		own := items.CheckText(p, []byte(d.text), sp.docs)
+		own := index.CheckText(p, []byte(d.text), sp.docs)
 		// An item can name one that nothing reads yet, and se check does not mark it: the
 		// daemon alone says that a template is unknown.
-		unknown := func(rule string) bool { return rule == items.RuleTemplateUnknown }
+		unknown := func(rule string) bool { return rule == index.RuleTemplateUnknown }
 		own = slices.DeleteFunc(own, func(f msg.Finding) bool { return unknown(f.Rule) })
-		rules := slices.DeleteFunc(items.TextRules(), unknown)
+		rules := slices.DeleteFunc(index.TextRules(), unknown)
 		fs = append(slices.DeleteFunc(slices.Clone(fs), func(f msg.Finding) bool { return slices.Contains(rules, f.Rule) }), own...)
 		slices.SortStableFunc(fs, cmpFinding)
 	}

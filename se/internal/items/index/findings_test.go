@@ -1,4 +1,4 @@
-package items
+package index
 
 import (
 	"slices"
@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"se/internal/io/files"
+	"se/internal/items"
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/resolve"
@@ -243,7 +244,7 @@ func TestPutAndIndexFindingsTogether(t *testing.T) {
 	put := func(answer string) {
 		t.Helper()
 		was, _ := x.Hash("docs/review/gate-6.md")
-		ask := &msg.Request{Kind: PutName, Args: map[string]any{"path": "docs/review/gate-6.md", "template": "review",
+		ask := &msg.Request{Kind: items.PutName, Args: map[string]any{"path": "docs/review/gate-6.md", "template": "review",
 			"fields": map[string]any{"F12": answer}, "was": was}, Actor: "person", Proof: "page button", Session: "s-41"}
 		ask.Source = "pages"
 		if _, err := s.Ask(ask); err != nil {

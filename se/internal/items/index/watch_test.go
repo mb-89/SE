@@ -1,4 +1,4 @@
-package items
+package index
 
 import (
 	"errors"
@@ -12,6 +12,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/watch"
+	"se/internal/items"
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/resolve"
@@ -438,7 +439,7 @@ func TestPutIsPublished(t *testing.T) {
 	w.commit()
 	r := newRig(t, w)
 	s := NewServer(r.x, w.tree)
-	put := &msg.Request{Kind: PutName, Args: map[string]any{"path": "docs/findings/F1.md", "template": "finding",
+	put := &msg.Request{Kind: items.PutName, Args: map[string]any{"path": "docs/findings/F1.md", "template": "finding",
 		"fields": map[string]any{"title": "Two"}}, Actor: "agent", Session: "s-41"}
 	put.Source = "learn"
 	if _, err := s.Ask(put); err != nil {

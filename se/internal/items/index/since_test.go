@@ -1,4 +1,4 @@
-package items
+package index
 
 import (
 	"errors"
@@ -10,13 +10,14 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/watch"
+	"se/internal/items"
 	"se/internal/msg"
 )
 
 // since asks files/since as a reader does, for the changes after mark.
-func (r *rig) since(mark string) Changes {
+func (r *rig) since(mark string) items.Changes {
 	r.t.Helper()
-	ch, err := AskRecord[Changes](r.bus, "sentinel", "s-41", SinceName, map[string]any{FieldMark: mark})
+	ch, err := items.AskRecord[items.Changes](r.bus, "sentinel", "s-41", items.SinceName, map[string]any{items.FieldMark: mark})
 	if err != nil {
 		r.t.Fatal(err)
 	}
@@ -26,11 +27,11 @@ func (r *rig) since(mark string) Changes {
 // told gives the mark in files/changed.
 func (r *rig) told() string {
 	r.t.Helper()
-	v, err := r.reader.Read(FilesName)
+	v, err := r.reader.Read(items.FilesName)
 	if err != nil || len(v.Messages) != 1 {
-		r.t.Fatalf("%s: %+v %v; want one mark", FilesName, v, err)
+		r.t.Fatalf("%s: %+v %v; want one mark", items.FilesName, v, err)
 	}
-	mark, _ := v.Messages[0].(*msg.State).Values[FieldMark].(string)
+	mark, _ := v.Messages[0].(*msg.State).Values[items.FieldMark].(string)
 	return mark
 }
 
@@ -79,7 +80,7 @@ func TestSinceNamesWhatChanged(t *testing.T) {
 		r.burst()
 		ch := r.since(mark)
 		if got := [3]string{strings.Join(ch.Paths, " "), strings.Join(ch.IDs, " "), strings.Join(ch.Twice, " ")}; got != [3]string{c.paths, c.ids, c.twice} || ch.New || ch.All {
-			t.Errorf("%s: %+v; want the files %q, the IDs %q, twice %q", c.name, ch, c.paths, c.ids, c.twice)
+			t.Errorf("%s: %+v; want the files %q, the items.IDs %q, twice %q", c.name, ch, c.paths, c.ids, c.twice)
 		}
 		if ch.Mark == mark || r.told() != ch.Mark {
 			t.Errorf("%s: the mark is %s, files/changed holds %s, and it was %s", c.name, ch.Mark, r.told(), mark)

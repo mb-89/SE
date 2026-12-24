@@ -10,6 +10,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/statedir"
 	"se/internal/items"
+	"se/internal/items/index"
 	"se/internal/msg"
 	"se/internal/vc"
 )
@@ -47,11 +48,11 @@ func Follow(t testing.TB, h sio.Hub, f sio.Files, g sio.VersionControl, c sio.Cl
 	}
 	p, err := h.Port(items.ModuleName)
 	must(err)
-	o := items.KeepOptions{Options: items.Options{Port: p, Tree: f, Store: statedir.NewFake(), Root: "/r"}, Clock: c}
+	o := index.KeepOptions{Options: index.Options{Port: p, Tree: f, Store: statedir.NewFake(), Root: "/r"}, Clock: c}
 	if src != nil {
 		o.Now, o.Source = true, func() (sio.Watcher, error) { return src, nil }
 	}
-	stop, err := items.Keep(o)
+	stop, err := index.Keep(o)
 	must(err)
 	t.Cleanup(stop)
 }

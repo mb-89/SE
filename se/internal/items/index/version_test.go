@@ -1,4 +1,4 @@
-package items
+package index
 
 import (
 	"slices"
@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"se/internal/io/files"
+	"se/internal/items"
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/sedoc"
@@ -14,7 +15,7 @@ import (
 
 // moduleAt is a se.yaml whose module acme, a folder of the repository, has the version v.
 func moduleAt(v string) string {
-	return "project: {name: x}\ncomponents:\n  acme: {dev: true, path: ../sedoc/testdata/company, version: " + v + "}\n"
+	return "project: {name: x}\ncomponents:\n  acme: {dev: true, path: ../../sedoc/testdata/company, version: " + v + "}\n"
 }
 
 // PS2.3 (F44.b): a document whose template changed is one warning that names the move; a version that nobody has is
@@ -90,7 +91,7 @@ func TestPutKeepsTheVersion(t *testing.T) {
 	s := NewServer(x, w.tree)
 	put := func(template, want string) {
 		t.Helper()
-		ask := &msg.Request{Kind: PutName, Args: map[string]any{"path": "docs/findings/a.md", "template": template, "fields": map[string]any{}}, Actor: "worker"}
+		ask := &msg.Request{Kind: items.PutName, Args: map[string]any{"path": "docs/findings/a.md", "template": template, "fields": map[string]any{}}, Actor: "worker"}
 		ask.Source = "learn"
 		ms, err := s.Ask(ask)
 		if err != nil {
