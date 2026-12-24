@@ -2,6 +2,8 @@ package forms
 
 import (
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -271,5 +273,39 @@ func TestRealDictation(t *testing.T) {
 	}
 	if !strings.Contains(got[1].Count[0].(string), "no dictation") {
 		t.Errorf("%+v", got[1])
+	}
+}
+
+// UC21: the person presses Save, and SE does not answer any more. The page then gives its file, with all that they typed, and says what
+// to do with it. The file is a form that comes back (IF5.b).
+//
+// serves: IF4.h
+func TestRealSaveWithNoSELosesNothing(t *testing.T) {
+	needNode(t)
+	w := newWorld(t, nil)
+	var page []byte
+	s := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			http.Error(rw, "gone", http.StatusGone)
+			return
+		}
+		_, _ = rw.Write(page)
+	}))
+	defer s.Close()
+	var err error
+	if page, err = w.pages.draw(&live{by: &msg.Request{Actor: "person"}, page: "form-requirement", item: form.New, to: "docs/new.md"}); err != nil {
+		t.Fatal(err)
+	}
+	kept := filepath.Join(t.TempDir(), "kept.html")
+	got := drive(t, job{URL: s.URL, Steps: []step{{"fill", at("title") + "textarea", "The road"}, {"save", "", kept}, {"says", "", "put it into the chat"}}})
+	if !strings.Contains(got[0].Says, "SE does not answer") {
+		t.Errorf("the page says %q", got[0].Says)
+	}
+	b, err := os.ReadFile(kept)
+	if err != nil || strings.Contains(string(b), "data-send") || !strings.Contains(string(b), `"title":"The road"`) {
+		t.Errorf("the file: %v", err)
+	}
+	if r := w.read(b, "docs/new.md"); r.Item != "docs/new.md" || r.Saved != 1 {
+		t.Errorf("SE reads the file: %+v", r)
 	}
 }

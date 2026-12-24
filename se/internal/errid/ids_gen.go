@@ -8,6 +8,7 @@ const ActsFlow known = "prc-020"
 const ActsReserved known = "prc-034"
 const AgentCommandGroup known = "agt-002"
 const AgentCommandPlace known = "agt-001"
+const AgentDoorNone known = "agt-015"
 const AgentHookInvalid known = "agt-005"
 const AgentStatusNewer known = "agt-006"
 const AgentTranscriptHarness known = "agt-007"
@@ -266,10 +267,12 @@ const PagesChoice known = "pag-002"
 const PagesCopies known = "pag-003"
 const PagesFormAnswer known = "pag-012"
 const PagesFormChanged known = "pag-009"
+const PagesFormClosed known = "pag-016"
 const PagesFormFile known = "pag-010"
 const PagesFormGone known = "pag-011"
 const PagesFormNone known = "pag-007"
 const PagesFormOther known = "pag-013"
+const PagesFormQuiet known = "pag-017"
 const PagesFormTemplate known = "pag-008"
 const PagesFormTwice known = "pag-014"
 const PagesObs known = "pag-015"
@@ -644,6 +647,7 @@ func Errors() []Entry {
 		{ID: AgentTranscriptHarness, Name: "agent.transcript.harness", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: McpArgsInvalid, Name: "mcp.args.invalid", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: McpFailed, Name: "mcp.failed", Level: "error", Fixed: "the part that answers cannot go on"},
+		{ID: AgentDoorNone, Name: "agent.door.none", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: SettingsNoProject, Name: "settings.no-project", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: SettingsNoChat, Name: "settings.no-chat", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: SettingsNoReason, Name: "settings.no-reason", Level: "error", Fixed: "the request lacks what SE needs to do it"},
@@ -916,6 +920,8 @@ func Errors() []Entry {
 		{ID: PagesFormOther, Name: "pages.form.other", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: PagesFormTwice, Name: "pages.form.twice", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: PagesObs, Name: "pages.obs", Level: "error", Fixed: "what the command needs is not there"},
+		{ID: PagesFormClosed, Name: "pages.form.closed", Level: "error", Fixed: "what the command needs is not there"},
+		{ID: PagesFormQuiet, Name: "pages.form.quiet", Level: "error", Fixed: "the command waits for a person, and none came"},
 		{ID: ProcessRefused, Name: "process.refused", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: ProcessPersonOnly, Name: "process.person-only", Level: "error", Fixed: "only the person decides this"},
 		{ID: ProcessAct, Name: "process.act", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},

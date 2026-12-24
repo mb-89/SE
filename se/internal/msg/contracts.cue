@@ -782,7 +782,7 @@ package msg
 #requests: "pages/open": {
 	asks:     "request"
 	answers:  "answer"
-	does:     "gives the link of the cockpit, se-flow's page; SE serves no page of its own, so another page is refused"
+	does:     "gives the link of the cockpit, se-flow's page; SE opens no other page this way"
 	assume: args: close({page?: #Text})
 	guarantee: #Answer & {link: #Text}
 }
@@ -798,9 +798,35 @@ package msg
 #requests: "pages/form": {
 	asks:     "request"
 	answers:  "answer"
-	does:     "takes the answers of a returned form page: each good one goes into the document or item, and each bad one is named with what is allowed there; a file that somebody else changed since the form went out is refused (PG2.2)"
+	does:     "a form on its way to a person and back. Of a returned page it takes the answers: each good one goes into the document or item, and each bad one is named with what is allowed there; a file that somebody else changed since the form went out is refused (PG2.2). Of a document, an item or a template it gives the form to fill in: a link on this computer, or a file where the browser of the person does not reach SE (IF4.h)"
 	assume: args: close({file: #Text, to?: #DocPath})
-	guarantee: #Answer & {text: =~"^Saved "}
+	guarantee: #Answer & {text: =~"^(Saved|Fill in) "}
+}
+
+#requests: "pages/filled": {
+	asks:     "request"
+	answers:  "answer"
+	does:     "ends when the person presses Save on the form with this key, and says what was saved and what is still open; the page is then still open for a correction, and the answer gives the key to wait for that (IF4.h)"
+	wait:     7200 // a person fills it in; the form ends by itself before
+	each:     true // it waits for one person
+	assume: args: close({key: #Text})
+	guarantee: #Answer
+}
+
+#requests: "pages/served": {
+	asks:     "request"
+	answers:  "answer"
+	does:     "what the browser of the person gets at the address of the form with this key: the page, or with the filled page what became of its answers; choices holds open while the form takes another Save (IF4.h)"
+	assume: args: close({key: #Text, page?: #Text})
+	guarantee: #Answer
+}
+
+#requests: "door/page": {
+	asks:     "request"
+	answers:  "answer"
+	does:     "opens one address on this computer for the browser of the person, with a key of its own as the text; the door asks pages/served what it shows, and forgets the address once the page is closed (DEC-U91)"
+	assume: args: close({})
+	guarantee: #Answer & {text: #Text, link: =~"^http://127\\.0\\.0\\.1:[0-9]+/form/"}
 }
 
 #requests: "items/get": {
