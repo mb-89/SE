@@ -62,9 +62,6 @@ type Files interface {
 	// file.
 	Look(path string, most int) (size int64, start []byte, err error)
 	List(dir string) ([]string, error)
-	// Linked says whether p itself is a link to another place: a symbolic link, or a junction of Windows. List and Read
-	// follow it.
-	Linked(p string) bool
 	// Owner gives the module that owns the path p by the owns: of the modules (MOD1.5), or "" for the person's.
 	Owner(p string) string
 	// Remove removes the file or the empty folder; a missing one is no error, a folder with files in it is. The same
