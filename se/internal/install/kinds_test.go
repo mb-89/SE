@@ -224,7 +224,10 @@ func TestTheRemovalWaitsForTheHub(t *testing.T) {
 	p := editableWorld(t, echoList)
 	p.done("install")
 	p.done("install", "--editable", "/h/echo")
-	if a := p.done("remove", "--yes"); !strings.Contains(a.Result, "kept: "+recordPath+" and "+sio.LocalFile+" of this project") {
-		t.Errorf("%q", a.Result)
+	for _, says := range []string{"removed every SE component", "SE is not installed"} { // the second time SE is gone, and the project's files are not
+		if a := p.done("remove", "--yes"); !strings.HasPrefix(a.Result, says) || strings.Contains(a.Result, "nothing of it is left") ||
+			!strings.Contains(a.Result, "\nkept: "+recordPath+" and "+sio.LocalFile+" of this project") {
+			t.Errorf("%q", a.Result)
+		}
 	}
 }
