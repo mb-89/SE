@@ -168,10 +168,8 @@ func skipReason(lines []string) string {
 
 // Worse gives the result of a case that two runs gave a result: a fail wins, and a skip says nothing beside a pass.
 func Worse(a, b string) string {
-	for _, r := range []string{"fail", "pass"} {
-		if a == r || b == r {
-			return r
-		}
+	if a == "" || b == "" {
+		return a + b
 	}
-	return cmp.Or(a, b)
+	return min(a, b) // fail, pass, skip
 }

@@ -47,11 +47,8 @@ func Command(x sio.IO) (string, error) {
 		if err != nil && !errors.Is(err, sio.ErrNotFound) {
 			return "", err
 		}
-		if want != "pass" || command == "" {
-			continue
-		}
 		for _, h := range s.Holds {
-			if h.In == "" {
+			if want != "pass" || command == "" || h.In == "" {
 				continue
 			}
 			text, err := wstate.Text(x.Files, h.In)

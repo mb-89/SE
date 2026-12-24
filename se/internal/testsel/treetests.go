@@ -55,13 +55,9 @@ func cameOrWent(x sio.IO, base string, changed []string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	was := map[string]bool{}
-	for _, p := range had {
-		was[p] = true
-	}
 	return slices.DeleteFunc(slices.Clone(changed), func(p string) bool {
 		_, err := x.Files.Read(p)
-		return was[p] && err == nil
+		return err == nil && slices.Contains(had, p)
 	}), nil
 }
 

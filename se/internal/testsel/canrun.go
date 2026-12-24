@@ -18,11 +18,6 @@ import (
 // language. A project that sets it to block itself is strict: the rule holds there always.
 func manualTest() string { return api.LevelKey(errid.TestsDirect.String()) }
 
-// runners gives the language of each test command by hand that se test replaces.
-func runners() map[string]string {
-	return map[string]string{"go test": "go", "pytest": "python", "npx jest": "javascript"}
-}
-
 // NoRunner says why se test cannot run the tests of a language in the project now, and what helps ("" for nothing).
 type NoRunner struct {
 	Why, Remedy string
@@ -78,7 +73,7 @@ func CanRun(x sio.IO, lang string) *NoRunner {
 // ByHand gives why the test command match passes by hand in this project now, or "": for the sentinel rule
 // tests.direct. A door that the gate refuses says nothing of the project, so the rule holds.
 func ByHand(x sio.IO, match string) string {
-	if lang := runners()[match]; lang != "" {
+	if lang := map[string]string{"go test": "go", "pytest": "python", "npx jest": "javascript"}[match]; lang != "" {
 		if no := CanRun(x, lang); no != nil && !gate.Refused(no.err) {
 			return "se test cannot run the " + lang + " tests here (" + no.Why + ")"
 		}

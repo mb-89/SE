@@ -8,6 +8,9 @@
 - `InShell` says itself how a command of the project ended. Three callers worked that out, each in its own way.
 - `testsel.Calls` gives the calls of E7, as `checks.Calls` does. `E7.results_for` is gone: no program called it.
 
+**One word is new:** a command of the project that ends with 126 or 127 and prints nothing gets the reason "exit 127". The reason was
+empty. It counts as not run or red, as before: `TestACommandThatEndsInSilenceIsNoPass` holds that for `InShell`, a check and the test command.
+
 **The harm** of the wide way: a change of a run of the tests changed `land` too. **The one rule:** who knows a run says what it means.
 **What is lost:** nothing. The warnings of a green point stand before the note of a moved file, as before.
 

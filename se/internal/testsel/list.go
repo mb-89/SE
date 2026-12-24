@@ -188,13 +188,12 @@ func (c check) file(end string) string {
 
 // cannot says why the check cannot run on this machine; "" when it can.
 func (c check) cannot(x sio.IO) string {
-	if c.Can == "" {
-		return ""
+	if c.Can != "" {
+		if _, _, why := InShell(x, c.Can); why != "" {
+			return "it cannot run here: " + c.Can
+		}
 	}
-	if _, _, why := InShell(x, c.Can); why == "" {
-		return ""
-	}
-	return "it cannot run here: " + c.Can
+	return ""
 }
 
 // run runs the check, and gives what is red, with all that it printed.

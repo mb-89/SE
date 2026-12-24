@@ -208,12 +208,11 @@ func Code(x sio.IO) (string, error) {
 // held gives the passes that hold after a run of pytest-testmon: it ran every test that the change touches and every
 // test that failed, so a test it left out keeps its last pass.
 func held(x sio.IO, now []Result) []string {
-	ran := map[string]bool{}
+	known := map[string]bool{} // the tests that ran now, and those with a newer result
 	for _, t := range now {
-		ran[t.ID] = true
+		known[t.ID] = true
 	}
 	var out []string
-	known := map[string]bool{}
 	for _, r := range runs(x.Files) {
 		for _, t := range r.Tests {
 			file := fileOf(t.ID)
@@ -221,7 +220,7 @@ func held(x sio.IO, now []Result) []string {
 				continue
 			}
 			known[t.ID] = true
-			if _, err := x.Files.Read(file); err == nil && t.Result == "pass" && !ran[t.ID] {
+			if _, err := x.Files.Read(file); err == nil && t.Result == "pass" {
 				out = append(out, t.ID)
 			}
 		}

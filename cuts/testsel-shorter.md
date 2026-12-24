@@ -18,3 +18,15 @@
 - **One content while the breaks are tried:** that was a files door of its own, `frozen`. `sio.Still` does the same: it answers each read as
   the first one. Its map has a lock, and `builtOf` reads at the same time.
 - **A named run** counted for each requirement in three lists. It counts once now. Its words are the same.
+
+**Tried by hand** with the `se` of the start and that of this branch, in one small project, 41 commands with the same answers:
+
+| Danger | Input | Answer of both |
+|---|---|---|
+| A kept result holds too long | The code goes wrong after a pass, and comes back | Red, then the pass of before |
+| The same | A Go file that Git ignores goes wrong, is repaired, and goes | Red, green, "does not build" |
+| A test is left out in silence | A new test file comes after a kept list of packages | It runs, and fails |
+| A run says green when something did not run | A language with no runner; a package over its time; a test that skips itself; a check that ends with 3 | Each is named; the package and the check give exit 1 |
+
+**Found on the way and repaired:** an edit asked for each Go module in a goroutine of its own, so a panic there would have ended the daemon.
+The tests in `soon_test.go` showed it. The questions of an edit stay in the goroutine that catches it.

@@ -115,12 +115,12 @@ func (b *breaker) function(fn *ast.FuncDecl) {
 	b.fn = golist.FuncName(fn)
 	in := b.offset(fn.Body.Lbrace) + 1
 	if types, ok := b.results(fn); ok && !givesNothing(fn.Body) {
-		back := "return"
+		zero := make([]string, len(types))
 		for i, t := range types {
-			back += sep(i) + "*new(" + t + ")"
+			zero[i] = "*new(" + t + ")"
 		}
 		if on, ok := b.add(fn.Pos(), "nothing", "gives nothing at once"); ok {
-			b.edits = append(b.edits, edit{in, " if " + on + " { " + back + " };"})
+			b.edits = append(b.edits, edit{in, " if " + on + " { return " + strings.Join(zero, ", ") + " };"})
 		}
 		if len(types) == 1 && types[0] == "bool" && !gives(fn.Body, "true") {
 			if on, ok := b.add(fn.Pos(), "true", "says true at once"); ok {
@@ -300,11 +300,3 @@ func gives(body *ast.BlockStmt, word string) bool {
 // switchFile and driverFile are the names of the two files a run adds to a package; no file has them on disk.
 func switchFile(dir string) string { return path.Join(dir, "se_breaks_switch.go") }
 func driverFile(dir string) string { return path.Join(dir, "se_breaks_test.go") }
-
-// sep gives what stands before the i-th value of a return.
-func sep(i int) string {
-	if i == 0 {
-		return " "
-	}
-	return ", "
-}
