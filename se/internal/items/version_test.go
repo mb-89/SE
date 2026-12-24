@@ -9,6 +9,7 @@ import (
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/sedoc"
+	"se/internal/sedoc/part"
 	"se/std"
 )
 
@@ -21,9 +22,9 @@ func moduleAt(v string) string {
 // an error; an edited archive is named. The document that moved has no finding.
 // serves: F44.b
 func TestVersionFindings(t *testing.T) {
-	w := newWorldWith(t, sedoc.Owners(files.Owners(resolve.BuiltinTable().Owners)))
+	w := newWorldWith(t, part.Owners(files.Owners(resolve.BuiltinTable().Owners)))
 	w.seed("se.yaml", moduleAt("v1.0.0"))
-	docs := &sedoc.Service{Files: w.tree, Std: std.FS}
+	docs := &part.Service{Service: sedoc.Service{Files: w.tree, Std: std.FS}}
 	_, err := docs.Create(&msg.Request{Kind: sedoc.CreateName, Args: map[string]any{"template": "acme/risk", "path": "docs/risk.md", "state": "complete",
 		"instance": map[string]any{"title": "Supplier fails", "level": "high"}}})
 	if err != nil {

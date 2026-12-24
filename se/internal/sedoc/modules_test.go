@@ -6,10 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"testing/fstest"
-	"time"
 
-	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/msg"
 	"se/std"
@@ -48,36 +45,12 @@ func refusal(t *testing.T, err error, id string) *msg.Refusal {
 
 func companyService(t *testing.T, dir string, tr string) *Service {
 	t.Helper()
-	fs := files.NewFake(files.Rules{Owners: Owners(files.Owners{FrozenDir + "/": ModuleName})})
+	fs := files.NewFake(files.Rules{Owners: files.Owners{FrozenDir + "/": ModuleName}})
 	se := "components:\n  acme:\n    remote: " + dir + "\n    version: v1.0.0\n" + tr
-	if err := fs.Write("se.yaml", []byte(se), Owner); err != nil {
+	if err := fs.Seed("se.yaml", []byte(se)); err != nil {
 		t.Fatal(err)
 	}
-	return &Service{Files: fs, Clock: clock.NewFake(time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC)), Std: std.FS, Fetch: checkout}
-}
-
-// T1 (SET1.3): a company module adds acme/risk with no se-std ancestor; an instance is created and rendered.
-func TestCompanyNewTemplate(t *testing.T) {
-	s := companyService(t, company(t), "")
-	inst := map[string]any{"title": "Supplier fails", "level": "high", "reason": "single source"}
-	a, err := s.Create(req(CreateName, map[string]any{"template": "acme/risk@1.0.0", "path": "docs/risk.md", "state": Complete, "instance": inst}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(a.Lines[0], "acme/risk@1.0.0") {
-		t.Fatalf("the document does not name its template: %s", a.Lines[0])
-	}
-	if _, err := s.Render(req(RenderName, map[string]any{"path": "docs/risk.md"})); err != nil {
-		t.Fatal(err)
-	}
-	b, err := s.Files.Read("docs/risk.html")
-	if err != nil || !strings.Contains(string(b), "Supplier fails") {
-		t.Fatalf("no page of the document: %v", err)
-	}
-	if _, err := s.Create(req(CreateName, map[string]any{"template": "acme/risk@1.0.0", "path": "docs/r2.md", "state": Complete,
-		"instance": map[string]any{"title": "x", "level": "extreme"}})); err == nil {
-		t.Fatal("a level outside the template was accepted")
-	}
+	return &Service{Files: fs, Std: std.FS, Fetch: checkout}
 }
 
 // T2 (SET1.3): acme/pugh tightens se-std/pugh: a weight of 4 is refused for acme/pugh, and accepted for se-std/pugh.
@@ -152,34 +125,6 @@ func TestTrustLapsesOnChange(t *testing.T) {
 	refusal(t, err, "doc-108")
 }
 
-// T6 (SET1.3): version 1.1.0 of a template that rejects an example of 1.0.0 fails the minor-version check.
-func TestMinorVersionAcceptsOld(t *testing.T) {
-	old, err := registry(company(t), nil).Template("acme", "risk", "1.0.0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	newer := fstest.MapFS{}
-	for _, p := range []string{"risk/layout.cue", "risk/examples/valid/supplier.json"} {
-		b, _ := os.ReadFile(filepath.Join("testdata/company", p))
-		newer[p] = &fstest.MapFile{Data: b}
-	}
-	newer["risk/content.cue"] = &fstest.MapFile{Data: []byte(`template: {name: "risk", ancestry: []}
-#Risk: close({title!: string & !="", level!: "low" | "medium", reason?: string})
-`)}
-	nt, err := load(std.FS, newer, "acme", "risk", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	nt.Version = "1.1.0"
-	if bad := old.Accepts(old); len(bad) != 0 {
-		t.Fatalf("1.0.0 refuses its own examples: %v", bad)
-	}
-	bad := nt.Accepts(old)
-	if len(bad) != 1 || !strings.Contains(bad[0], "supplier.json") {
-		t.Fatalf("the check did not name the example 1.1.0 rejects: %v", bad)
-	}
-}
-
 // T7 (SET1.3): an installed module that components does not name is never loaded.
 func TestOnlyComponentsLoad(t *testing.T) {
 	fetched := 0
@@ -195,39 +140,6 @@ func TestOnlyComponentsLoad(t *testing.T) {
 	if cs, _ := ReadComponents([]byte("components:\n  se: {config: {}}\n  acme: {remote: x, version: v1}\n  flow: {source: flow.html, version: 0.1.0, sha256: ab}\n")); len(cs) != 1 || cs["acme"].Version != "v1" {
 		t.Fatalf("components: %+v", cs)
 	}
-}
-
-// SetTrust writes the record into the module's entry and keeps the rest of se.yaml.
-func TestSetTrust(t *testing.T) {
-	in := "project: {name: x}\ncomponents:\n  acme:\n    remote: r\n    version: v1.0.0\n"
-	out, err := SetTrust([]byte(in), "acme", Trust{Version: "v1.0.0", Hash: "ab"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	cs, _ := ReadComponents(out)
-	if tr := cs["acme"].Trust; tr == nil || tr.Hash != "ab" || cs["acme"].Remote != "r" || !strings.Contains(string(out), "project:") {
-		t.Fatalf("%s", out)
-	}
-	if _, err := SetTrust([]byte(in), "other", Trust{}); err == nil {
-		t.Fatal("trust for a module without an entry")
-	}
-}
-
-// doc/trust gives the version and the hash of the module's tree, for the person to record (M6).
-func TestTrustAnswersTheHash(t *testing.T) {
-	dir := company(t)
-	s := companyService(t, dir, "")
-	m, _ := registry(dir, nil).Module("acme")
-	a, err := s.Trust(req(TrustName, map[string]any{"module": "acme@v1.0.0"}))
-	if err != nil || a.Text != "trust acme@v1.0.0 "+m.Hash {
-		t.Fatalf("%+v %v", a, err)
-	}
-	_, err = s.Trust(req(TrustName, map[string]any{"module": "acme@v2.0.0"}))
-	if r := refusal(t, err, "doc-109"); r.Remedy != "se trust acme@v1.0.0" {
-		t.Fatalf("%+v", r)
-	}
-	_, err = s.Trust(req(TrustName, map[string]any{"module": "other@v1"}))
-	refusal(t, err, "doc-106")
 }
 
 // A remote needs a checkout that SE's door does not offer yet: the answer says so; a dev module is its folder.

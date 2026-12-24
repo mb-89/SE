@@ -18,6 +18,7 @@ import (
 	"se/internal/msg"
 	"se/internal/pages/forms/widgets"
 	"se/internal/sedoc"
+	"se/internal/sedoc/within"
 	"se/process/pages/form"
 )
 
@@ -127,7 +128,7 @@ func (m *Module) read(page []byte, to string) (Result, error) {
 		return Result{}, err
 	}
 	var others []widgets.Problem
-	if homed && !follows(now.Instance, was, answers) { // somebody changed it since the form went out, such as the copy of another person
+	if homed { // somebody may have changed it since the form went out, such as the copy of another person
 		answers, _ = join(was, now.Instance, answers, "", &others).(map[string]any)
 	}
 	if n := size(answers) - size(now.Instance); n > maxNew {
@@ -140,7 +141,7 @@ func (m *Module) read(page []byte, to string) (Result, error) {
 	}
 	order := func(string) []int { return nil }
 	if fields, err := widgets.Fields(k.Schema(), answers); err == nil {
-		order = func(p string) []int { return rank(fields, tokens(p)) }
+		order = func(p string) []int { return rank(fields, within.Tokens(p)) }
 	}
 	slices.SortStableFunc(found, func(a, b bad) int { return slices.Compare(order(a.Pointer), order(b.Pointer)) })
 	res, keep, wrong := Result{Problems: others}, answers, 0
@@ -148,7 +149,7 @@ func (m *Module) read(page []byte, to string) (Result, error) {
 		res.Problems = append(res.Problems, p.Problem)
 		if p.wrong {
 			wrong++
-			keep, _ = back(keep, now.Instance, tokens(p.Pointer)).(map[string]any)
+			keep, _ = back(keep, now.Instance, within.Tokens(p.Pointer)).(map[string]any)
 		}
 	}
 	if wrong > maxShown { // no person did that, and each further check costs time
@@ -220,13 +221,6 @@ func keeps(now, answers map[string]any) []bad {
 		}
 	}
 	return out
-}
-
-func tokens(p string) []string {
-	if p == "" {
-		return nil
-	}
-	return strings.Split(p[1:], "/")
 }
 
 var answersBlock = regexp.MustCompile(`(?s)<script type="application/json" id="se-answers">(.*?)</script>`)
@@ -309,7 +303,7 @@ func rank(fields []widgets.Field, ts []string) []int {
 		return append([]int{i}, rank(fields, ts[1:])...)
 	}
 	for i, f := range fields {
-		if f.Name == strings.NewReplacer("~1", "/", "~0", "~").Replace(ts[0]) {
+		if f.Name == ts[0] {
 			return append([]int{i}, rank(f.Fields, ts[1:])...)
 		}
 	}

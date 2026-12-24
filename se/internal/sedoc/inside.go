@@ -5,6 +5,8 @@ import (
 
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/errors"
+
+	"se/internal/sedoc/within"
 )
 
 // CUE names a list or an object with a wrong value in it as one wrong place. This file goes into it, so that the error
@@ -24,13 +26,13 @@ func (t *Template) inside(p []any, v any) []place {
 	default:
 		return nil
 	}
-	tmpl := t.at(p)
+	tmpl := within.At(t.schema, p)
 	if !tmpl.Exists() {
 		return nil
 	}
 	var out []place
-	walk(tmpl.Unify(t.value(v)), tmpl, p, func(at []any, msg string) {
-		if len(at) > len(p) && !slices.ContainsFunc(out, func(o place) bool { return pointer(o.at) == pointer(at) }) {
+	walk(tmpl.Unify(within.Value(t.ctx, v)), tmpl, p, func(at []any, msg string) {
+		if len(at) > len(p) && !slices.ContainsFunc(out, func(o place) bool { return within.Pointer(o.at) == within.Pointer(at) }) {
 			out = append(out, place{at, msg}) // a disjunction gives one message per choice
 		}
 	})
@@ -66,7 +68,7 @@ func walk(v, tmpl cue.Value, at []any, add func([]any, string)) {
 				case cue.RequiredConstraint:
 					add(p, "field is required but not present")
 				default:
-					walk(it.Value(), constraint(tmpl, cue.MakePath(cue.Str(sel.Unquoted()))), p, add)
+					walk(it.Value(), within.At(tmpl, []any{sel.Unquoted()}), p, add)
 				}
 			}
 			return

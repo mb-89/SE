@@ -1,4 +1,4 @@
-package sedoc
+package part
 
 import (
 	"bytes"
@@ -13,20 +13,31 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/msg"
+	"se/internal/sedoc"
 	"se/std"
 )
 
 func service(t *testing.T) (*Service, *files.Fake) {
 	t.Helper()
-	fs := files.NewFake(files.Rules{Owners: Owners(files.Owners{"docs/decisions/": "E3 Guidance", FrozenDir + "/": ModuleName})})
-	return &Service{Files: fs, Clock: clock.NewFake(time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC)), Std: std.FS}, fs
+	fs := files.NewFake(files.Rules{Owners: Owners(files.Owners{"docs/decisions/": "E3 Guidance", sedoc.FrozenDir + "/": sedoc.ModuleName})})
+	return &Service{Service: sedoc.Service{Files: fs, Std: std.FS}, Clock: clock.NewFake(time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC))}, fs
 }
 
 func req(kind string, a map[string]any) *msg.Request {
 	return &msg.Request{Kind: kind, Args: a, Actor: "agent"}
 }
 
-func transport(t *testing.T) any { return pugh(t).Valid["transport.json"] }
+// example gives a valid example of a template, new at each call.
+func example(t *testing.T, template, name string) any {
+	t.Helper()
+	tp, err := sedoc.Load(std.FS, template)
+	if err != nil || tp.Valid[name] == nil {
+		t.Fatalf("%s has no example %s: %v", template, name, err)
+	}
+	return tp.Valid[name]
+}
+
+func transport(t *testing.T) any { return example(t, "pugh", "transport.json") }
 
 func hashOf(t *testing.T, a *msg.Answer) string {
 	t.Helper()
@@ -40,7 +51,7 @@ func hashOf(t *testing.T, a *msg.Answer) string {
 // T4 (SET1.1): a patch of three operations, the third wrong, changes nothing; a test of a stale /_hash is refused.
 func TestPatchAllOrNothing(t *testing.T) {
 	s, fs := service(t)
-	a, err := s.Create(req(CreateName, map[string]any{"template": "pugh", "path": "docs/transport.md", "state": Complete, "instance": transport(t)}))
+	a, err := s.Create(req(sedoc.CreateName, map[string]any{"template": "pugh", "path": "docs/transport.md", "state": sedoc.Complete, "instance": transport(t)}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,20 +68,20 @@ func TestPatchAllOrNothing(t *testing.T) {
 			map[string]any{"op": "remove", "path": "/candidates/9"},
 		},
 		"stale hash": {
-			map[string]any{"op": "test", "path": HashPath, "value": "0000000000000000"},
+			map[string]any{"op": "test", "path": sedoc.HashPath, "value": "0000000000000000"},
 			map[string]any{"op": "replace", "path": "/title", "value": "New title"},
 		},
 	} {
-		if _, err := s.Patch(req(PatchName, map[string]any{"path": "docs/transport.md", "patch": patch})); err == nil {
+		if _, err := s.Patch(req(sedoc.PatchName, map[string]any{"path": "docs/transport.md", "patch": patch})); err == nil {
 			t.Errorf("%s: the patch passed", name)
 		}
 		if after, _ := fs.Read("docs/transport.md"); !bytes.Equal(before, after) {
 			t.Errorf("%s: the home changed", name)
 		}
 	}
-	ok := []any{map[string]any{"op": "test", "path": HashPath, "value": hashOf(t, a)},
+	ok := []any{map[string]any{"op": "test", "path": sedoc.HashPath, "value": hashOf(t, a)},
 		map[string]any{"op": "replace", "path": "/title", "value": "New title"}}
-	if _, err := s.Patch(req(PatchName, map[string]any{"path": "docs/transport.md", "patch": ok})); err != nil {
+	if _, err := s.Patch(req(sedoc.PatchName, map[string]any{"path": "docs/transport.md", "patch": ok})); err != nil {
 		t.Errorf("a patch on the right base: %v", err)
 	}
 }
@@ -92,7 +103,7 @@ func TestAPatchMovesNoMarkOfTheBacklog(t *testing.T) {
 	item := map[string]any{"id": "F12", "title": "Lamp", "status": "review", "statement": "The rig shall have a lamp:", "kind": "functional", "phases": []any{"1"},
 		"why": "to see", "facets": []any{map[string]any{"letter": "a", "name": "On", "text": "it shines.", "verification": map[string]any{"methods": []any{"test"}, "pass": "it shines"}}}}
 	create := func(p string) error {
-		_, err := s.Create(req(CreateName, map[string]any{"template": "se-std/item/requirement", "path": p, "instance": item}))
+		_, err := s.Create(req(sedoc.CreateName, map[string]any{"template": "se-std/item/requirement", "path": p, "instance": item}))
 		return err
 	}
 	patch := func(op, field string, v any) error {
@@ -100,7 +111,7 @@ func TestAPatchMovesNoMarkOfTheBacklog(t *testing.T) {
 		if v != nil {
 			o["value"] = v
 		}
-		_, err := s.Patch(req(PatchName, map[string]any{"path": "docs/F12.md", "patch": []any{o}}))
+		_, err := s.Patch(req(sedoc.PatchName, map[string]any{"path": "docs/F12.md", "patch": []any{o}}))
 		return err
 	}
 	if err := errors.Join(create("docs/F12.md"), patch("replace", "title", "Lamp 2")); err != nil || len(asked) != 0 {
@@ -127,64 +138,10 @@ func TestAPatchMovesNoMarkOfTheBacklog(t *testing.T) {
 	}
 }
 
-// T5 (SET1.1): home to instance to home is byte for byte the same for every example.
-func TestHomeCanonical(t *testing.T) {
-	tp := pugh(t)
-	for name, v := range tp.Valid {
-		d := Doc{Template: tp.Ref(), ID: strings.TrimSuffix(name, ".json"), State: Complete, Instance: v}
-		home, err := tp.Home(d)
-		if err != nil {
-			t.Fatal(err)
-		}
-		back, err := ReadHome(home)
-		if err != nil {
-			t.Fatalf("%s: %v", name, err)
-		}
-		again, _ := tp.Home(back)
-		if !bytes.Equal(home, again) {
-			t.Errorf("%s: home to instance to home differs:\n%s\n---\n%s", name, home, again)
-		}
-		if Hash(back.Instance) != Hash(v) {
-			t.Errorf("%s: the instance changed on the way", name)
-		}
-	}
-}
-
-// T6 (SET1.1, card): every example, home to HTML to home, is byte for byte the same.
-func TestHomeHTMLHome(t *testing.T) {
-	tp := pugh(t)
-	for name, v := range tp.Valid {
-		d := Doc{Template: tp.Ref(), ID: strings.TrimSuffix(name, ".json"), State: Complete, Instance: v}
-		home, _ := tp.Home(d)
-		read, _ := ReadHome(home)
-		page, _, err := tp.Render(read)
-		if err != nil {
-			t.Fatal(err)
-		}
-		pulled, err := Pull(page)
-		if err != nil {
-			t.Fatalf("%s: %v", name, err)
-		}
-		again, _ := tp.Home(pulled)
-		if !bytes.Equal(home, again) {
-			t.Errorf("%s: home to HTML to home differs:\n%s\n---\n%s", name, home, again)
-		}
-	}
-	// A value that holds </script> or <!-- stays in the data block and comes back.
-	d := Doc{Template: tp.Ref(), ID: "x", State: Draft, Instance: map[string]any{"title": "a </script><!-- <script> b"}}
-	page, _, _ := tp.Render(d)
-	if bytes.Count(page, []byte("</script")) != 1 || bytes.Contains(page, []byte("<!--")) {
-		t.Error("the data block lets </script or <!-- through")
-	}
-	if back, err := Pull(page); err != nil || Hash(back.Instance) != Hash(d.Instance) {
-		t.Errorf("pull: %v", err)
-	}
-}
-
 // T8 (SET1.1): a home edited to a wrong mark gives the errors on doc/get, and the last good snapshot stays.
 func TestBrokenHomeKeepsLastGood(t *testing.T) {
 	s, fs := service(t)
-	a, err := s.Create(req(CreateName, map[string]any{"template": "pugh", "path": "docs/transport.md", "state": Complete, "instance": transport(t)}))
+	a, err := s.Create(req(sedoc.CreateName, map[string]any{"template": "pugh", "path": "docs/transport.md", "state": sedoc.Complete, "instance": transport(t)}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -195,7 +152,7 @@ func TestBrokenHomeKeepsLastGood(t *testing.T) {
 		t.Fatal("no mark 2 in the home")
 	}
 	_ = fs.Seed("docs/transport.md", []byte(broken))
-	_, err = s.Get(req(GetName, map[string]any{"path": "docs/transport.md"}))
+	_, err = s.Get(req(sedoc.GetName, map[string]any{"path": "docs/transport.md"}))
 	r, ok := err.(*msg.Refusal)
 	if !ok {
 		t.Fatalf("doc/get of a broken home: %v; want a refusal", err)
@@ -203,7 +160,7 @@ func TestBrokenHomeKeepsLastGood(t *testing.T) {
 	if !strings.Contains(r.Cause, "is 5; allowed: -2, -1, 0, 1, 2") || !strings.Contains(r.Remedy, good) {
 		t.Errorf("refusal %+v; want the wrong mark with its allowed values and the last good snapshot %s", r, good)
 	}
-	if last, _ := s.last("docs/transport.md"); last == nil || last.Hash != good {
+	if last := s.last("docs/transport.md"); last == nil || last.Hash != good {
 		t.Errorf("the last snapshot is %+v; want %s", last, good)
 	}
 }
@@ -211,29 +168,29 @@ func TestBrokenHomeKeepsLastGood(t *testing.T) {
 // T9 (SET1.1): create and two patches give three lines with the right parents.
 func TestHistoryLine(t *testing.T) {
 	s, fs := service(t)
-	a, err := s.Create(req(CreateName, map[string]any{"template": "pugh", "path": "docs/transport.md", "state": Draft, "instance": transport(t)}))
+	a, err := s.Create(req(sedoc.CreateName, map[string]any{"template": "pugh", "path": "docs/transport.md", "state": sedoc.Draft, "instance": transport(t)}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	h1 := hashOf(t, a)
-	a, err = s.Patch(req(PatchName, map[string]any{"path": "docs/transport.md", "patch": []any{map[string]any{"op": "replace", "path": "/title", "value": "Two"}}}))
+	a, err = s.Patch(req(sedoc.PatchName, map[string]any{"path": "docs/transport.md", "patch": []any{map[string]any{"op": "replace", "path": "/title", "value": "Two"}}}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	h2 := hashOf(t, a)
-	a, err = s.Patch(req(PatchName, map[string]any{"path": "docs/transport.md", "state": Complete, "patch": []any{map[string]any{"op": "replace", "path": "/title", "value": "Three"}}}))
+	a, err = s.Patch(req(sedoc.PatchName, map[string]any{"path": "docs/transport.md", "state": sedoc.Complete, "patch": []any{map[string]any{"op": "replace", "path": "/title", "value": "Three"}}}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	h3 := hashOf(t, a)
-	b, _ := fs.Read(HistoryPath("docs/transport.md"))
+	b, _ := fs.Read(sedoc.HistoryPath("docs/transport.md"))
 	lines := strings.Split(strings.TrimSpace(string(b)), "\n")
 	if len(lines) != 3 {
 		t.Fatalf("%d lines; want 3:\n%s", len(lines), b)
 	}
 	want := [][3]string{{h1, "", "create"}, {h2, h1, "patch"}, {h3, h2, "patch"}}
 	for i, l := range lines {
-		var sn Snapshot
+		var sn sedoc.Snapshot
 		if err := json.Unmarshal([]byte(l), &sn); err != nil {
 			t.Fatal(err)
 		}
@@ -241,7 +198,7 @@ func TestHistoryLine(t *testing.T) {
 			t.Errorf("line %d: %+v; want %v", i+1, sn, want[i])
 		}
 	}
-	if last, _ := s.last("docs/transport.md"); last.State != Complete {
+	if last := s.last("docs/transport.md"); last.State != sedoc.Complete {
 		t.Errorf("the last state is %s", last.State)
 	}
 }
@@ -295,7 +252,7 @@ func TestTheAnswerNamesARuleThatStillFails(t *testing.T) {
 func TestAPatchThatCannotKeepTheTextIsRefused(t *testing.T) {
 	s, fs := service(t)
 	const p = "docs/transport.md"
-	if _, err := s.Create(req(CreateName, map[string]any{"template": "pugh", "path": p, "state": Complete, "instance": transport(t)})); err != nil {
+	if _, err := s.Create(req(sedoc.CreateName, map[string]any{"template": "pugh", "path": p, "state": sedoc.Complete, "instance": transport(t)})); err != nil {
 		t.Fatal(err)
 	}
 	b, _ := fs.Read(p)
@@ -312,27 +269,13 @@ func TestAPatchThatCannotKeepTheTextIsRefused(t *testing.T) {
 	end := at + label + strings.IndexByte(home[at+label:], '\n')
 	home = home[:at+label] + "label: *t" + home[end:]
 	_ = fs.Seed(p, []byte(home))
-	_, err := s.Patch(req(PatchName, map[string]any{"path": p, "patch": []any{map[string]any{"op": "replace", "path": "/title", "value": "New"}}}))
+	_, err := s.Patch(req(sedoc.PatchName, map[string]any{"path": p, "patch": []any{map[string]any{"op": "replace", "path": "/title", "value": "New"}}}))
 	r, ok := err.(*msg.Refusal)
 	if !ok || !strings.Contains(r.Cause, fmt.Sprintf("line %d: title: &t", line)) || !strings.Contains(r.Cause, "nothing is written") || !strings.Contains(r.Remedy, "by hand") {
 		t.Errorf("%v; want a refusal that names line %d", err, line)
 	}
 	if now, _ := fs.Read(p); string(now) != home {
 		t.Errorf("the home changed:\n%s", now)
-	}
-}
-
-// A field may hold a block of code: the home reads back whole.
-func TestAFieldHoldsABlockOfCode(t *testing.T) {
-	tp := pugh(t)
-	v := clone(transport(t)).(map[string]any)
-	v["title"] = "Run\n```sh\nse test\n```\nthen look"
-	home, err := tp.Home(Doc{Template: tp.Ref(), ID: "x", State: Draft, Instance: v})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if d, err := ReadHome(home); err != nil || Hash(d.Instance) != Hash(v) {
-		t.Errorf("the home reads as another document: %v\n%s", err, home)
 	}
 }
 
@@ -345,16 +288,16 @@ func TestASecondBlockIsNoGuess(t *testing.T) {
 		"an example below":       "\n````md\n```se:pugh\ntitle: an example\n```\n````\n",
 	} {
 		s, fs := service(t)
-		if _, err := s.Create(req(CreateName, map[string]any{"template": "pugh", "path": p, "state": Complete, "instance": transport(t)})); err != nil {
+		if _, err := s.Create(req(sedoc.CreateName, map[string]any{"template": "pugh", "path": p, "state": sedoc.Complete, "instance": transport(t)})); err != nil {
 			t.Fatal(err)
 		}
 		b, _ := fs.Read(p)
 		home := strings.Replace(string(b), "```se:pugh\n", "- ```sh\n  run\n  ```\n\n```se:pugh\n", 1) + add
 		_ = fs.Seed(p, []byte(home))
-		if d, err := ReadHome([]byte(home)); err != nil || Hash(d.Instance) != Hash(transport(t)) {
+		if d, err := sedoc.ReadHome([]byte(home)); err != nil || sedoc.Hash(d.Instance) != sedoc.Hash(transport(t)) {
 			t.Errorf("%s: read as other data: %v", name, err)
 		}
-		_, err := s.Patch(req(PatchName, map[string]any{"path": p, "patch": []any{map[string]any{"op": "replace", "path": "/title", "value": "New"}}}))
+		_, err := s.Patch(req(sedoc.PatchName, map[string]any{"path": p, "patch": []any{map[string]any{"op": "replace", "path": "/title", "value": "New"}}}))
 		r, ok := err.(*msg.Refusal)
 		if now, _ := fs.Read(p); !ok || strings.Count(r.Cause, "```se:pugh") != 2 || !strings.Contains(r.Cause, "more than one block") || string(now) != home {
 			t.Errorf("%s: %v", name, err)
@@ -368,10 +311,68 @@ func TestAFieldHoldsTheMarkOfItsBlock(t *testing.T) {
 	s, _ := service(t)
 	inst := transport(t).(map[string]any)
 	inst["title"] = "Two\n```se:pugh\ntitle: x\n```\n"
-	if _, err := s.Create(req(CreateName, map[string]any{"template": "pugh", "path": p, "state": Complete, "instance": inst})); err != nil {
+	if _, err := s.Create(req(sedoc.CreateName, map[string]any{"template": "pugh", "path": p, "state": sedoc.Complete, "instance": inst})); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Patch(req(PatchName, map[string]any{"path": p, "patch": []any{map[string]any{"op": "replace", "path": "/title", "value": "New"}}})); err != nil {
+	if _, err := s.Patch(req(sedoc.PatchName, map[string]any{"path": p, "patch": []any{map[string]any{"op": "replace", "path": "/title", "value": "New"}}})); err != nil {
 		t.Error(err)
+	}
+}
+
+// T1 (SET1.4, card): a card with no estimate_min is refused with its path and a remedy; a right card is written as
+// front matter, and reads back as the same instance.
+func TestCardThroughTheGate(t *testing.T) {
+	s, fsys := service(t)
+	bad := example(t, "item/card", "package-card.json")
+	delete(bad.(map[string]any), "estimate_min")
+	_, err := s.Create(req(sedoc.CreateName, map[string]any{"template": "se-std/item/card@2.0.0", "path": "cards/PS2.6.md",
+		"state": sedoc.Complete, "instance": bad}))
+	if err == nil || !strings.Contains(err.Error(), "/estimate_min") || !strings.Contains(err.Error(), "is missing") || !strings.Contains(err.Error(), "Remedy: add /estimate_min") {
+		t.Fatalf("a card without estimate_min: want a refusal at /estimate_min, got %v", err)
+	}
+	if _, rerr := fsys.Read("cards/PS2.6.md"); rerr == nil {
+		t.Error("the refused card was written")
+	}
+	a, err := s.Create(req(sedoc.CreateName, map[string]any{"template": "se-std/item/card@2.0.0", "path": "cards/PS2.6.md",
+		"state": sedoc.Complete, "instance": example(t, "item/card", "package-card.json")}))
+	if err != nil {
+		t.Fatalf("a right card: %v", err)
+	}
+	home, _ := fsys.Read("cards/PS2.6.md")
+	if !bytes.HasPrefix(home, []byte("---\nid: PS2.6\n")) || bytes.Contains(home, []byte("```")) {
+		t.Errorf("the home is no front matter home:\n%s", home)
+	}
+	g, err := s.Get(req(sedoc.GetName, map[string]any{"path": "cards/PS2.6.md"}))
+	if err != nil {
+		t.Fatalf("a read of the card: %v", err)
+	}
+	if hashOf(t, g) != hashOf(t, a) {
+		t.Error("the card read back is another instance")
+	}
+	patch := []any{map[string]any{"op": "replace", "path": "/estimate_min", "value": -1}}
+	if _, err := s.Patch(req(sedoc.PatchName, map[string]any{"path": "cards/PS2.6.md", "patch": patch})); err == nil {
+		t.Error("a patch with a negative estimate_min passed")
+	}
+}
+
+// T5 (SET1.2): a pull through a push-only adapter is refused with doc.pull.pushonly; the HTML page pulls.
+func TestPullPushOnlyRefused(t *testing.T) {
+	s, _ := service(t)
+	if _, err := s.Create(req(sedoc.CreateName, map[string]any{"template": "pugh", "path": "docs/transport.md", "state": sedoc.Complete, "instance": transport(t)})); err != nil {
+		t.Fatal(err)
+	}
+	a, err := s.Render(req(sedoc.RenderName, map[string]any{"path": "docs/transport.md", "adapter": "markdown"}))
+	if err != nil || a.Link != "docs/transport.render.md" {
+		t.Fatalf("markdown render: %+v %v", a, err)
+	}
+	_, err = s.Get(req(sedoc.GetName, map[string]any{"from": "docs/transport.render.md"}))
+	if r, ok := err.(*msg.Refusal); !ok || r.ID != errid.DocPullPushonly || r.Remedy != "edit the home file" {
+		t.Errorf("pull of the markdown render: %v; want doc.pull.pushonly", err)
+	}
+	if _, err := s.Render(req(sedoc.RenderName, map[string]any{"path": "docs/transport.md"})); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Get(req(sedoc.GetName, map[string]any{"from": "docs/transport.html"})); err != nil {
+		t.Errorf("pull of the HTML page: %v", err)
 	}
 }

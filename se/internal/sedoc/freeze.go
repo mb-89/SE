@@ -20,6 +20,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/keep"
+	"se/internal/msg"
 )
 
 // FrozenDir is the folder of the archive in the project.
@@ -86,7 +87,7 @@ func (a archive) keep(t *Template) (wrote []string, err error) {
 	for _, p := range append(v.Files, versionsFile) {
 		q := path.Join(FrozenDir, dir, p)
 		if err := a.files.Write(q, set[p].Data, ModuleName); err != nil {
-			return nil, refuse(errid.DocWrite, "the version "+t.Ref()+" cannot be kept: "+err.Error(),
+			return nil, msg.Refuse(errid.DocWrite, "the version "+t.Ref()+" cannot be kept: "+err.Error(),
 				"SE keeps the template that a document started with", "check the folder "+FrozenDir)
 		}
 		wrote = append(wrote, q)
@@ -104,19 +105,20 @@ func exceptions() [][]string {
 	return [][]string{open, append([]string{"!/.se/", "/.se/*"}, open...)}
 }
 
-// keep keeps the version of t for the document d, and sees to it that Git takes the files: on another computer a
-// document needs them. It asks Git only when it wrote a version. What it cannot repair, the answer of d says.
-func (s *Service) keep(t *Template, d *Doc) error {
+// Keep keeps the version of t for a document that is written, and sees to it that Git takes the files: on another computer a
+// document needs them. changed gives the files that Git sees as changed, and nil where there is no Git; it is asked only when a
+// version was written. note is what Keep cannot repair, for the answer to the write.
+func (s *Service) Keep(t *Template, changed func() ([]string, error)) (note string, err error) {
 	wrote, err := archive{s.Files}.keep(t)
-	if err != nil || len(wrote) == 0 || s.Changed == nil {
-		return err
+	if err != nil || len(wrote) == 0 || changed == nil {
+		return "", err
 	}
 	ignored := func() bool {
-		seen, err := s.Changed()
+		seen, err := changed()
 		return err == nil && slices.ContainsFunc(wrote, func(p string) bool { return !slices.Contains(seen, p) })
 	}
 	if !ignored() {
-		return nil
+		return "", nil
 	}
 	by := s.Files.Owner(ignoreFile)
 	var was, now []byte
@@ -139,7 +141,7 @@ func (s *Service) keep(t *Template, d *Doc) error {
 			break
 		}
 		if !ignored() {
-			return nil
+			return "", nil
 		}
 	}
 	if len(was) > 0 { // the lines did not help
@@ -147,8 +149,7 @@ func (s *Service) keep(t *Template, d *Doc) error {
 	} else if is, err := s.Files.Read(ignoreFile); err == nil && bytes.Equal(is, now) {
 		_ = s.Files.Remove(ignoreFile, by)
 	}
-	d.note = "; Git ignores " + FrozenDir + "/, which other computers need: add the line " + exceptions()[0][1] + " where Git ignores it"
-	return nil
+	return "; Git ignores " + FrozenDir + "/, which other computers need: add the line " + exceptions()[0][1] + " where Git ignores it", nil
 }
 
 // folders gives the folders of the archive whose list names ref, each with its list.
@@ -313,6 +314,6 @@ func otherVersion(ref, now, newer string) error {
 	if newerThan(version, now) {
 		remedy = newer
 	}
-	return refuse(errid.DocTemplate, "the document needs "+ref+"; SE has "+ref0(mod, name)+"@"+now,
+	return msg.Refuse(errid.DocTemplate, "the document needs "+ref+"; SE has "+ref0(mod, name)+"@"+now,
 		"a document names a version of its template that SE has", remedy)
 }

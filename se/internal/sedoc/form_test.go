@@ -13,6 +13,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/msg"
 	"se/internal/process"
+	"se/internal/sedoc/within"
 	"se/internal/work/state"
 	processfiles "se/process"
 	"se/std"
@@ -175,7 +176,7 @@ func TestARiskHasTheWordsOfTheRegister(t *testing.T) {
 		t.Fatalf("%d holds, %v", len(holds), err)
 	}
 	for _, l := range holds[0].Items.Labels {
-		if !slices.ContainsFunc(fieldNames(raid.schema), func(n string) bool { return state.FieldName(n) == l.Name }) {
+		if !slices.ContainsFunc(within.Names(raid.schema), func(n string) bool { return state.FieldName(n) == l.Name }) {
 			t.Errorf("the register has no field for %q", l.Name)
 		}
 	}
@@ -202,10 +203,8 @@ func TestFormPages(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, c := range report {
-			if c.Level != Native {
-				t.Errorf("%s: %s", name, c)
-			}
+		if len(report) != 0 {
+			t.Errorf("%s: %v", name, report)
 		}
 		body, _, _ := strings.Cut(string(page), `<script type="application/json"`)
 		for _, r := range Rows(examples[name], "") { // the way of a flow is its arrow and its column

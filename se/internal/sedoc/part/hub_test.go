@@ -1,4 +1,4 @@
-package sedoc
+package part
 
 import (
 	"strings"
@@ -6,6 +6,7 @@ import (
 
 	"se/internal/derived"
 	"se/internal/msg"
+	"se/internal/sedoc"
 	"se/internal/testkit/hubkit"
 )
 
@@ -17,7 +18,7 @@ func TestRequestsOnTheHub(t *testing.T) {
 }
 
 func requestsOnTheHub(t *testing.T, forwarded bool) {
-	h := hubkit.New(t, ModuleName)
+	h := hubkit.New(t, sedoc.ModuleName)
 	s, fs := service(t)
 	port := h.Port()
 	if forwarded {
@@ -38,25 +39,25 @@ func requestsOnTheHub(t *testing.T, forwarded bool) {
 		}
 		return ms[0].(*msg.Answer), nil
 	}
-	a, err := ask(CreateName, map[string]any{"template": "pugh", "path": "docs/transport.md", "state": "complete", "instance": transport(t)})
+	a, err := ask(sedoc.CreateName, map[string]any{"template": "pugh", "path": "docs/transport.md", "state": "complete", "instance": transport(t)})
 	if err != nil || !strings.HasPrefix(a.Text, "created docs/transport.md") {
 		t.Fatalf("create: %+v %v", a, err)
 	}
-	_, err = ask(PatchName, map[string]any{"path": "docs/transport.md",
+	_, err = ask(sedoc.PatchName, map[string]any{"path": "docs/transport.md",
 		"patch": []any{map[string]any{"op": "replace", "path": "/candidates/1/marks/cost/mark", "value": 3}}})
 	r, ok := err.(*msg.Refusal)
 	if !ok || !strings.Contains(r.Cause, "/candidates/1/marks/cost/mark is 3; allowed: -2, -1, 0, 1, 2") {
 		t.Fatalf("patch to 3: %v; want a refusal with the allowed values", err)
 	}
-	if _, err := ask(PatchName, map[string]any{"path": "docs/transport.md",
+	if _, err := ask(sedoc.PatchName, map[string]any{"path": "docs/transport.md",
 		"patch": []any{map[string]any{"op": "replace", "path": "/candidates/1/marks/cost/mark", "value": 2}}}); err != nil {
 		t.Fatalf("patch to 2: %v", err)
 	}
-	g, err := ask(GetName, map[string]any{"path": "docs/transport.md"})
+	g, err := ask(sedoc.GetName, map[string]any{"path": "docs/transport.md"})
 	if err != nil || !strings.Contains(g.Lines[0], `"cost":{"because":"the passes cost less than fuel and parking","mark":2}`) {
 		t.Fatalf("get: %+v %v", g, err)
 	}
-	rd, err := ask(RenderName, map[string]any{"path": "docs/transport.md"})
+	rd, err := ask(sedoc.RenderName, map[string]any{"path": "docs/transport.md"})
 	if err != nil || rd.Link != "docs/transport.html" {
 		t.Fatalf("render: %+v %v", rd, err)
 	}
@@ -67,7 +68,7 @@ func requestsOnTheHub(t *testing.T, forwarded bool) {
 	if from, ok := derived.From("docs/transport.html", page); !ok || from != "docs/transport.md" { // PS2.4
 		t.Errorf("the page says that it comes from %q", from)
 	}
-	back, err := ask(GetName, map[string]any{"from": "docs/transport.html"})
+	back, err := ask(sedoc.GetName, map[string]any{"from": "docs/transport.html"})
 	if err != nil || back.Lines[0] != g.Lines[0] {
 		t.Errorf("get --from the page: %+v %v; want %s", back, err, g.Lines[0])
 	}
