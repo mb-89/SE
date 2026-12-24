@@ -1,6 +1,7 @@
 package testsel
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -144,19 +145,16 @@ func (d *goDisk) says() (list, key string) {
 	if err != nil {
 		d.t.Fatal(err)
 	}
-	read, err := listReads(x, tree)
-	if again, no := listReads(x, nil); again != read {
-		d.t.Fatalf("with no word of Git the key is another one: %v %v", err, no)
-	}
-	set, no := goSettings(x, ".")
-	if key = read + set; err != nil || no != nil {
-		key = "" // go is asked
+	w, blind := watch(x, ".", tree), watch(x, ".", nil)
+	if (w.reads == nil) != (blind.reads == nil) || w.reads != nil && w.reads.key != blind.reads.key {
+		d.t.Fatal("with no word of Git the key is another one")
 	}
 	l, err := asked(x, ".")
 	if err != nil {
-		return "no list", key
+		return "no list", ""
 	}
-	return plainJSON(d.t, l.toKeep()), key
+	read, set := w.saw(x, l) // "": go is asked
+	return plainJSON(d.t, l.toKeep()), read + set
 }
 
 // Each change here goes into the answer of the real go, and each has another key: a push asks go. The faults stand for one input each: an input that the key
@@ -316,6 +314,69 @@ func TestRealTheSameKeyIsTheSameList(t *testing.T) {
 	}
 }
 
+// What go reads in a hidden folder is in no key, and what changed while go looked may be back when it is done. No push takes such an answer. The go
+// here is a program first in PATH, which does the change and then starts the real one.
+func TestRealNoPushTakesWhatNobodyLookedAt(t *testing.T) {
+	d := newGoDisk(t)
+	env := d.env
+	goes, err := exec.LookPath("go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const mod, back = "module l\n\ngo 1.24\n", "module m\n\ngo 1.24\n\nrequire l v0.0.0\n\nreplace l => ./.local\n"
+	for name, c := range map[string]struct {
+		do            func()
+		before, after string // what the program does around go list
+		kept          bool
+	}{
+		"nothing": {func() {}, "", "", true},
+		"a module in a hidden folder": {func() {
+			d.put("go.mod", back)
+			d.put(".local/go.mod", mod)
+			d.put(".local/l.go", "package l\n")
+		}, "", "", false},
+		"a go.work with a hidden folder": {func() {
+			d.put("go.work", "go 1.24\n\nuse (\n\t.\n\t./.tools\n)\n")
+			d.put(".tools/go.mod", "module tools\n\ngo 1.24\n")
+			d.put(".tools/x.go", "package tools\n")
+		}, "", "", false},
+		"a test imports a hidden folder below testdata": {func() {
+			d.put("a/testdata/.h/h.go", "package h\n")
+			d.swap("a/x_test.go", "m/a/testdata/gen", "m/a/testdata/.h")
+		}, "", "", false},
+		"a folder that goes and comes back":        {func() {}, "mv b b.away", "mv b.away b", false},
+		"a build line that comes and goes":         {func() {}, "cp -p a/a_test.go .git/was; { echo '//" + "go:build ignore'; echo; cat .git/was; } > a/a_test.go", "cp -p .git/was a/a_test.go", false},
+		"a file that comes and goes, by one write": {func() {}, "echo 'package c' > c/n.go", "rm c/n.go", false},
+	} {
+		d.env = env
+		d.fresh()
+		c.do()
+		bin := t.TempDir()
+		script := fmt.Sprintf("#!/bin/sh\ncase \" $* \" in *' list '*' -deps '*) ;; *) exec %q \"$@\";; esac\ncd %q && {\n%s\n}\n%q \"$@\"\nr=$?\n%s\nexit $r\n", goes, d.top, cmp.Or(c.before, ":"), goes, c.after)
+		if err := os.WriteFile(filepath.Join(bin, "go"), []byte(script), 0o700); err != nil { //nolint:gosec // a program
+			t.Fatal(err)
+		}
+		d.env = slices.DeleteFunc(slices.Clone(env), func(kv string) bool { return strings.HasPrefix(kv, "PATH=") })
+		d.set("PATH=" + bin + string(os.PathListSeparator) + os.Getenv("PATH"))
+		if list, key := d.says(); (key != "") != c.kept || list == "no list" {
+			t.Errorf("%s: a push can take the answer: %v; want %v", name, key != "", c.kept)
+		}
+	}
+	// a module in a hidden folder, asked for itself
+	d.env = env
+	d.fresh()
+	d.put(".tools/go.mod", "module tools\n\ngo 1.24\n")
+	d.put(".tools/x.go", "package tools\n")
+	w := watch(d.x, ".tools", nil)
+	l, err := asked(d.x, ".tools")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if read, _ := w.saw(d.x, l); read != "" {
+		t.Error("a push can take the answer for the module in .tools")
+	}
+}
+
 // seenFiles notes what is read and listed.
 type seenFiles struct {
 	sio.Files
@@ -364,7 +425,7 @@ func TestRealWhatGoListReads(t *testing.T) {
 		c, s := a.Take(), &seenFiles{Files: d.x.Files, read: map[string]bool{}, lists: map[string]bool{}}
 		x := d.x
 		x.Files = s
-		if _, err := listReads(x, nil); err != nil {
+		if _, err := listReads(x, ".", nil); err != nil {
 			t.Fatal(name, err)
 		}
 		if len(c.Opens) < 8 || len(c.Lists) < 8 {

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"maps"
 	"path"
-	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -98,15 +97,18 @@ func (k keptListing) write(x sio.IO, m string) {
 	}
 }
 
-// outsideModule finds a module that go.mod or go.work takes from another folder: no hash of this tree holds it. Two slashes are a comment.
-var outsideModule = regexp.MustCompile(`(?m)(?:=>|^\s*use|^\s*)\s*"?(?:\.\.[/\\]|/[^/]|[A-Za-z]:[/\\])`)
-
 // fromOutside says whether the module in the folder m builds from a folder outside, or by a go.work outside: go takes one of the folders above
-// too.
+// too. No hash of this tree holds such a folder.
 func fromOutside(x sio.IO, m string) bool {
 	return x.Files.Above("go.work") || slices.ContainsFunc(moduleFiles(m), func(p string) bool {
+		if path.Ext(p) == ".sum" {
+			return false
+		}
 		b, err := x.Files.Read(p)
-		return path.Ext(p) != ".sum" && !errors.Is(err, sio.ErrNotFound) && (err != nil || outsideModule.Match(b)) // one that does not read may name one
+		if err == nil {
+			_, err = moduleDirs(x, p, b)
+		}
+		return err != nil && !errors.Is(err, sio.ErrNotFound) // one that does not read may name one
 	})
 }
 
@@ -129,11 +131,10 @@ func (s selection) listed(x sio.IO, m string) (listing, error) {
 		k.write(x, m)
 	}
 	var err0 error // of the look at the files that Git ignores: then nothing is taken, and nothing is kept
-	var now string // what go would read
 	if b, err := x.Files.Read(listFile(m)); err == nil && s.sure && json.Unmarshal(b, &k) == nil && k.Reads != "" && k.Asked == asking(x, m) {
-		now, _ = listReads(x, s.tree)
-		if age := x.Clock.Now().Sub(k.At); now == k.Reads && age >= 0 && age < goListFor {
-			if set, err := goSettings(x, m); err == nil && set == k.Set {
+		now, err := listReads(x, m, s.tree)
+		if age := x.Clock.Now().Sub(k.At); err == nil && now.key == k.Reads && age >= 0 && age < goListFor {
+			if set, err := goSettings(x, m); err == nil && set.key == k.Set {
 				return listing{plain: k.Plain, mains: k.Mains, dirs: k.Dirs, kept: true}, nil
 			}
 		}
@@ -156,13 +157,8 @@ func (s selection) listed(x sio.IO, m string) (listing, error) {
 			}
 		}
 	}
-	if now == "" {
-		now, _ = listReads(x, s.tree)
-	}
-	says := make(chan string, 1)
-	go func() { set, _ := goSettings(x, m); says <- set }() // beside go list, which takes longer
+	w := watch(x, m, s.tree)
 	l, err := asked(x, m)
-	set := <-says
 	if err != nil {
 		return l, err
 	}
@@ -177,13 +173,43 @@ func (s selection) listed(x sio.IO, m string) (listing, error) {
 		}
 		// Where a file changed while go looked, nobody knows of which tree the answer is, so none is kept: the next command asks go again.
 		if _, whole, _, _, err := treeHashes(after); err == nil && whole == s.whole {
-			if then, err := listReads(after, s.tree); err != nil || then != now || set == "" || !l.agrees(after) {
-				now, set = "", ""
-			}
-			keep(after, l, x.Clock.Now(), now, set)
+			read, set := w.saw(after, l)
+			keep(after, l, x.Clock.Now(), read, set)
 		}
 	}
 	return l, nil
+}
+
+// watched is what go is about to read for the module in the folder m, and its settings; no reads where nobody knows them.
+type watched struct {
+	m     string
+	reads *reads
+	set   goSet
+}
+
+// watch looks at both from the disk of now, whatever x remembers, before go list is asked. known is that of listReads.
+func watch(x sio.IO, m string, known map[string]bool) watched {
+	x.Files = sio.Still(x.Files)
+	r, err := listReads(x, m, known)
+	if err != nil {
+		return watched{}
+	}
+	set, err := goSettings(x, m)
+	if err != nil {
+		return watched{}
+	}
+	return watched{m, r, set}
+}
+
+// saw gives the keys of the two for the answer l of go: "" where go can have read something else.
+func (w watched) saw(x sio.IO, l listing) (read, set string) {
+	if w.reads == nil || !w.reads.covers(l) || !l.agrees(x, w.set) {
+		return "", ""
+	}
+	if now, err := goSettings(x, w.m); err != nil || now.key != w.set.key || !w.reads.still(x) { // the stamps last: agrees read the files too
+		return "", ""
+	}
+	return w.reads.key, w.set.key
 }
 
 // asked is goPackages as a listing.
@@ -205,8 +231,8 @@ func asking(x sio.IO, m string) string {
 
 // remember keeps the listing for the next start of SE; head is the commit and mark the last change before go was asked. It
 // keeps none where a file of a package is one that Git ignores, for Git will not tell of its change, and none when the commit
-// moved meanwhile. before is what go would have read before it was asked. A failed write costs one start of go.
-func (l listing) remember(x sio.IO, m, head, mark, before string) {
+// moved meanwhile. w is what go was about to read. A failed write costs one start of go.
+func (l listing) remember(x sio.IO, m, head, mark string, w watched) {
 	loose, err := x.VCS.Changed("HEAD")
 	if err != nil {
 		return
@@ -235,19 +261,8 @@ func (l listing) remember(x sio.IO, m, head, mark, before string) {
 	}
 	after := x
 	after.Files = sio.Still(x.Files)
-	if now := seenBy(after); before != "" && now == before && l.agrees(after) {
-		if set, err := goSettings(x, m); err == nil {
-			k.Reads, k.Set = now, set
-		}
-	}
+	k.Reads, k.Set = w.saw(after, l)
 	k.write(x, m)
-}
-
-// seenBy is listReads from the disk of now, whatever x remembers; "" where nobody knows it.
-func seenBy(x sio.IO) string {
-	x.Files = sio.Still(x.Files)
-	read, _ := listReads(x, nil)
-	return read
 }
 
 // remembered gives the listing that is kept for the module in the folder m, for the hook after an edit, and the files that can have

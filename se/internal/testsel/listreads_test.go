@@ -2,6 +2,8 @@ package testsel
 
 import (
 	"errors"
+	"path"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -31,11 +33,11 @@ func readsOf(t *testing.T, m map[string]string, known bool) string {
 		_ = tree.Seed(p, []byte(s))
 		names[p] = known
 	}
-	got, err := listReads(sio.IO{Files: tree}, names)
+	got, err := listReads(sio.IO{Files: tree}, ".", names)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return got
+	return got.key
 }
 
 // Each thing that go list reads, with one change of it that goes into the answer: a push that missed it would take a wrong list. A change that go
@@ -119,18 +121,11 @@ func TestWhereGoListReadsMore(t *testing.T) {
 		if p == "a/note.txt" {
 			y.Files = noLook{brokenFiles{tree, p}}
 		}
-		if _, err := listReads(y, nil); err == nil {
+		if _, err := listReads(y, ".", nil); err == nil {
 			t.Errorf("%s does not read, and nobody says it", p)
 		}
 	}
-	for p, text := range map[string]string{"go.mod": "module m\n\nreplace x => ../x\n", "sub/go.mod": "module s\n\nreplace x => /x\n", "go.work": "use ../x\n"} {
-		y := files.NewFake(files.Rules{})
-		_ = y.Seed(p, []byte(text))
-		if _, err := listReads(sio.IO{Files: y}, nil); !errors.Is(err, errUnsure) {
-			t.Errorf("%s names a folder outside: %v", p, err)
-		}
-	}
-	says := func(env string) (string, error) {
+	says := func(env string) (goSet, error) {
 		p := programs.NewFake()
 		p.Teach(programs.Line("go", goEnvArgs()), sio.Result{Stdout: env})
 		return goSettings(sio.IO{Files: tree, Programs: p}, ".")
@@ -145,15 +140,71 @@ func TestWhereGoListReadsMore(t *testing.T) {
 		`{"GOVERSION": "go1.27.5", "CGO_ENABLED": "0", "GOFLAGS": "-tags=x -mod=mod"}`: false,
 		`{"GOVERSION": "go1.27.5", "CGO_ENABLED": "1", "GOFLAGS": "-tags=y -mod=mod"}`: false,
 	} {
-		if got, err := says(env); err != nil || (got == was) != same {
-			t.Errorf("%s: the same: %v %v; want %v", env, got == was, err, same)
+		if got, err := says(env); err != nil || (got.key == was.key) != same {
+			t.Errorf("%s: the same: %v %v; want %v", env, got.key == was.key, err, same)
 		}
 	}
 	for _, env := range []string{`{"GOVERSION": "go1.99"}`, `{"GOVERSION": "devel"}`, `{}`, `no`, `{"GOVERSION": "go1.27", "GOFLAGS": "-modfile=/x"}`,
-		`{"GOVERSION": "go1.27", "GOFLAGS": "-v -overlay=/x"}`, `{"GOVERSION": "go1.27", "GOWORK": "/elsewhere/go.work"}`} {
+		`{"GOVERSION": "go1.27", "GOFLAGS": "-v -overlay=/x"}`, `{"GOVERSION": "go1.27", "GOWORK": "/elsewhere/go.work"}`,
+		`{"GOVERSION": "go1.27", "GOWORK": "dev.work"}`, `{"GOVERSION": "go1.27", "GOWORK": ".w/go.work"}`, `{"GOVERSION": "go1.27", "GOMOD": "/go.mod"}`,
+		`{"GOVERSION": "go1.27", "GO111MODULE": "off"}`} {
 		if _, err := says(env); err == nil {
 			t.Errorf("%s: SE is sure", env)
 		}
+	}
+}
+
+// A go.mod and a go.work name folders. What go reads in one that no walk goes into is in no key, so go is asked: one outside, a hidden one, and a line
+// that SE does not read.
+func TestTheFoldersThatAModuleFileNames(t *testing.T) {
+	const testdata = "a/testdata/m/go.mod"
+	for _, c := range []struct {
+		file, text string
+		sure       bool
+	}{
+		{"go.mod", "replace x => ./x", true},
+		{"go.mod", "replace x => ./a/../x", true},
+		{"go.mod", "replace x => \"./x\" // ../y", true},
+		{"go.mod", "replace x v1.0.0 => example.com/y v1.0.0", true},
+		{"go.mod", "replace x => .hidden v1.0.0", true}, // the name of a module: go takes a folder only with ./ before it
+		{"go.mod", "// replace x => ../x", true},
+		{"go.work", "use .", true},
+		{"go.work", "use (\n\t.\n\t./x\n)", true},
+		{testdata, "replace x => ../../../../x", true}, // go list . does not read it
+		{"go.mod", "replace x => ../x", false},
+		{"go.mod", "replace x => ..", false},
+		{"go.mod", "replace x => ./../x", false},
+		{"go.mod", "replace x => ./a/../../x", false},
+		{"go.mod", "replace x => \"../x\"", false},
+		{"go.mod", "replace x => `../x`", false},
+		{"go.mod", "replace x=>../x", true}, // go does not take these two
+		{"go.mod", "replace \"x\"=>\"../x\"", false},
+		{"go.mod", "replace (\n\tx => ./x\n\ty v1.0.0 => ../y\n)", false},
+		{"go.mod", "replace(\n\ty => ../y\n)", false},
+		{"go.mod", "replace x => \"../x", false},
+		{"go.mod", "replace x => C:\\x", false},
+		{"go.mod", "replace x => ..\\x", false},
+		{"go.mod", "replace x => ./.local", false},
+		{"go.mod", "replace x => ./a/.local/x", false},
+		{"sub/go.mod", "replace x => /x", false},
+		{"sub/go.mod", "replace x => ../x", true},
+		{"sub/go.mod", "replace x => ../../x", false},
+		{"go.work", "use ../x", false},
+		{"go.work", "use ..", false},
+		{"go.work", "use (\n\t.\n\t./.tools\n)", false},
+		{"go.work", "use ./a/testdata/m", false}, // and nobody looked at the go.mod there
+		{"go.work", "replace x => ../x", false},
+	} {
+		y := files.NewFake(files.Rules{})
+		_ = y.Seed(c.file, []byte(c.text+"\n"))
+		if _, err := listReads(sio.IO{Files: y}, ".", nil); (err == nil) != c.sure || err != nil && !errors.Is(err, errUnsure) {
+			t.Errorf("%s, %s: %v; sure: want %v", c.file, c.text, err, c.sure)
+		}
+	}
+	y := files.NewFake(files.Rules{})
+	_ = y.Seed(testdata, []byte("replace x => ../../../../x\n"))
+	if _, err := listReads(sio.IO{Files: y}, path.Dir(testdata), nil); !errors.Is(err, errUnsure) {
+		t.Errorf("the module of the question names a folder outside: %v", err)
 	}
 }
 
@@ -216,6 +267,7 @@ func TestAPushTakesTheListOnlyForTheSameReads(t *testing.T) {
 // all is as before when go is done.
 func TestNoPushTakesAListOfAMovingTree(t *testing.T) {
 	const imports = "package a\n\nimport \"os\"\n\nvar _ = os.Args\n"
+	withoutB := regexp.MustCompile(`(?s)\{"ImportPath": "m/b[^{]*\}\n`).ReplaceAllString(namedList(), "")
 	for name, c := range map[string]struct {
 		during func(f *files.Fake)
 		list   string // what go says of what it saw
@@ -228,6 +280,21 @@ func TestNoPushTakesAListOfAMovingTree(t *testing.T) {
 			_ = f.Seed("a/a.go", []byte(imports))
 			_ = f.Seed("a/a.go", was)
 		}, strings.Replace(namedList(), `"Name": "a", `, `"Name": "a", "Imports": ["os"], `, 1), 1},
+		"a folder went and came back": {func(f *files.Fake) {
+			var was [][]byte
+			for _, p := range []string{"b/b.go", "b/b_test.go"} {
+				t, _ := f.Read(p)
+				was = append(was, t)
+				f.Delete(p)
+			}
+			_ = f.Seed("b/b.go", was[0])
+			_ = f.Seed("b/b_test.go", was[1])
+		}, withoutB, 1},
+		"a build line came and went": {func(f *files.Fake) {
+			was, _ := f.Read("b/b_test.go")
+			_ = f.Seed("b/b_test.go", append([]byte("//"+"go:build ignore\n\n"), was...))
+			_ = f.Seed("b/b_test.go", was)
+		}, strings.Replace(namedList(), `"XTestGoFiles": ["b_test.go"]`, `"IgnoredGoFiles": ["b_test.go"]`, 1), 1},
 		"a file came and went": {func(f *files.Fake) {
 			_ = f.Seed("c/n.go", []byte("package c\n"))
 			f.Delete("c/n.go")
@@ -263,6 +330,63 @@ func TestNoPushTakesAListOfAMovingTree(t *testing.T) {
 			}
 			if push(); starts != 1+c.asks {
 				t.Errorf("%s while go looked for %s: the next push asked go %d times; want %d", name, by, starts-1, c.asks)
+			}
+		}
+	}
+}
+
+// The answer of go counts only where SE looked at all that it names, where the files say what it says, and where the settings stayed.
+func TestWhatGoAnsweredIsCheckedOnceMore(t *testing.T) {
+	const tagged = "//" + "go:build never\n\npackage a\n"
+	for name, c := range map[string]struct {
+		do   func(f *files.Fake, l *listing, p *programs.Fake)
+		sure bool
+	}{
+		"all is as it was": {func(*files.Fake, *listing, *programs.Fake) {}, true},
+		"a package in a hidden folder": {func(_ *files.Fake, l *listing, _ *programs.Fake) {
+			l.dirs["m/h"] = ".local"
+		}, false},
+		"a file that nobody looked at": {func(_ *files.Fake, l *listing, _ *programs.Fake) {
+			a := l.plain["m/a"]
+			a.EmbedFiles = []string{".hidden"}
+			l.plain["m/a"] = a
+		}, false},
+		"the settings changed": {func(_ *files.Fake, _ *listing, p *programs.Fake) {
+			p.Teach(programs.Line("go", goEnvArgs()), sio.Result{Stdout: `{"GOVERSION": "go1.27.5", "GOFLAGS": "-tags=x"}`})
+		}, false},
+		"go says no settings any more": {func(_ *files.Fake, _ *listing, p *programs.Fake) {
+			p.Teach(programs.Line("go", goEnvArgs()), sio.Result{Exit: 1})
+		}, false},
+		"a folder came and went": {func(f *files.Fake, _ *listing, _ *programs.Fake) {
+			_ = f.Seed("n/n.txt", nil)
+			f.Delete("n/n.txt")
+		}, false},
+	} {
+		x, tree, p, _ := goWorld(t)
+		p.Teach(programs.Line("go", goListArgs()), sio.Result{Stdout: namedList()})
+		l, err := asked(x, ".")
+		if err != nil {
+			t.Fatal(err)
+		}
+		w := watch(x, ".", nil)
+		c.do(tree, &l, p)
+		if read, set := w.saw(x, l); (read != "" && set != "") != c.sure {
+			t.Errorf("%s: SE is sure: %v; want %v", name, !c.sure, c.sure)
+		}
+	}
+	// go took the package from what it kept of another text with the same size and time: all looks as it was
+	x, tree, p, _ := goWorld(t)
+	p.Teach(programs.Line("go", goListArgs()), sio.Result{Stdout: namedList()})
+	l, err := asked(x, ".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for text, tags := range map[string]string{tagged: "never", "package a\n": ""} {
+		_ = tree.Seed("a/a.go", []byte(text))
+		for _, with := range []string{"", "never"} {
+			set := goSet{env: map[string]string{"GOVERSION": "go1.27.5", "GOFLAGS": "-tags=" + with}}
+			if want := tags == "" || with == tags; l.agrees(x, set) != want {
+				t.Errorf("%q with the tag %q: the answer agrees: want %v", text, with, want)
 			}
 		}
 	}

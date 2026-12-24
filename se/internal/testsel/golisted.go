@@ -87,7 +87,7 @@ func (k *Kept) packages(x sio.IO, m string, edited []string) (plain, mains map[s
 	}
 	if !ok {
 		head, no := x.VCS.Tip("HEAD")
-		before := seenBy(x)
+		w := watch(x, m, nil)
 		if l.plain, l.mains, l.dirs, err = goPackages(x, m); err != nil {
 			k.mu.Lock()
 			delete(k.by, m)
@@ -98,7 +98,7 @@ func (k *Kept) packages(x sio.IO, m string, edited []string) (plain, mains map[s
 			k.saving.Add(1)
 			go func(l listing) { // the hook does not wait for it
 				defer k.saving.Done()
-				l.remember(x, m, head, c.Mark, before)
+				l.remember(x, m, head, c.Mark, w)
 			}(l)
 		}
 	}
