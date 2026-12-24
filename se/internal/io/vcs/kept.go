@@ -36,6 +36,7 @@ type kept struct {
 	idle time.Duration // how long the process stands with no ask; 0: keptIdle
 	rest *time.Timer   // ends a process that is idle; nil before the first ask
 	at   place         // the repository that the process reads
+	seen string        // the history that it shows (Real.seen): the process reads that once
 }
 
 // place is what tells a repository from another one made later at the same path: its folder, and its config file as it is
@@ -148,12 +149,15 @@ func (k *kept) ask(r *Real, verb, obj string) (id, typ string, body []byte, err 
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	defer k.used()
-	if k.cmd != nil && (r.Memory == nil || time.Since(k.last) >= glance) && !k.at.same(placeOf(r.Dir)) {
-		_ = k.stop()
+	if k.cmd != nil && (r.Memory == nil || time.Since(k.last) >= glance) {
+		if now, _ := r.seen(); !k.at.same(placeOf(r.Dir)) || now != k.seen {
+			_ = k.stop()
+		}
 	}
 	for try := 0; try < 2; try++ {
 		if k.cmd == nil {
 			k.at = placeOf(r.Dir)
+			k.seen, _ = r.seen() // where Git names no repository, the start says so
 			if err = k.start(r); err != nil {
 				return
 			}
@@ -249,7 +253,11 @@ func (r *Real) Show(ref, p string) ([]byte, error) {
 	if !isID(ref) || path.Clean(p) != sio.ProjectFile {
 		return r.show(ref, p)
 	}
-	said, err := r.remembered(asking([]string{"show", sio.ProjectFile}, ref, "", nil), func() (string, error) {
+	seen, err := r.seen()
+	if err != nil {
+		return r.show(ref, p)
+	}
+	said, err := r.remembered(asking([]string{"show", sio.ProjectFile}, ref, seen, nil), func() (string, error) {
 		b, err := r.show(ref, p)
 		return string(b), err
 	})
