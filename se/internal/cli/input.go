@@ -4,6 +4,7 @@ import (
 	"io"
 	"strings"
 
+	"se/internal/errid"
 	"se/internal/msg"
 	"se/internal/resolve"
 )
@@ -42,26 +43,26 @@ func (s *Input) text(label, word string) (string, error) {
 			if s.read {
 				cause = label + " - reads standard input (stdin), which another input of this command read already"
 			}
-			return "", &msg.Refusal{Cause: cause, Expectation: "one input of a command reads standard input",
-				Remedy: route}
+			return "", msg.Refuse(errid.CliInputTwice, cause, "one input of a command reads standard input",
+				route)
 		}
 		s.read = true
 		b, err := io.ReadAll(s.Stdin)
 		if err != nil {
-			return "", &msg.Refusal{Cause: label + " - cannot read standard input: " + err.Error(),
-				Expectation: "standard input that can be read", Remedy: route}
+			return "", msg.Refuse(errid.CliInputUnreadable, label+" - cannot read standard input: "+err.Error(),
+				"standard input that can be read", route)
 		}
 		return chomp(string(b)), nil
 	case strings.HasPrefix(word, "@") && len(word) > 1:
 		path := word[1:]
 		if s.ReadFile == nil {
-			return "", &msg.Refusal{Cause: label + " " + word + ": no file can be read in this run",
-				Expectation: "se reads the file " + path, Remedy: "run it from the se binary, or " + route}
+			return "", msg.Refuse(errid.CliInputUnreadable, label+" "+word+": no file can be read in this run",
+				"se reads the file "+path, "run it from the se binary, or "+route)
 		}
 		b, err := s.ReadFile(path)
 		if err != nil {
-			return "", &msg.Refusal{Cause: label + " " + word + ": cannot read the file " + path + ": " + err.Error(),
-				Expectation: "a file that se can read, from the working folder", Remedy: "check the path; or " + route}
+			return "", msg.Refuse(errid.CliInputUnreadable, label+" "+word+": cannot read the file "+path+": "+err.Error(),
+				"a file that se can read, from the working folder", "check the path; or "+route)
 		}
 		return chomp(string(b)), nil
 	}

@@ -1,6 +1,7 @@
 # The manifest of the element Learn (manifest/1, MF1.2). The format is in se/internal/resolve/manifest.go.
 template: manifest/1
 element: learn
+short: lrn # the prefix of all that the module registers
 commands:
   - name: note
     purpose: record a note with its source, and go on
@@ -18,7 +19,7 @@ commands:
         required: true
   - name: retro
     purpose: run the retro, and the overhaul first when one is due
-    help: Measures the sessions since the last retro and writes the report - what to change, where the time went, what repeated, what guards refused, and what it could not check. Every third retro is an overhaul, which also measures central files, copies, old names and the design principles. It changes nothing in the project. The report stays in .se/retros/, which Git ignores.
+    help: Measures the sessions since the last retro and writes the report. The report says what to change, where the time went, what repeated, what guards refused, and what it could not check. Every third retro is an overhaul, which also measures central files, copies, old names and the design principles. It changes nothing in the project. The report stays in .se/retros/, which Git ignores.
     places:
       shell: writes the report and prints its bottom line and its place
       session: runs the retro and gives the link to the report
@@ -33,6 +34,104 @@ parameters:
   - key: private.list
     schema: 'string | *"~/.se/private.local"'
     help: the path of your private list - one term per line, matched before a field report or an issue leaves the session; keep it outside every repository
+# The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
+# goes stands in gone.
+errors:
+  - id: lrn-001
+    name: learn.report-incomplete
+    description: The report on the notes still has empty fields, so the retro cannot use it.
+    remedy: fill the fields that the finding names
+    level: error
+  - id: lrn-002
+    name: notes.no-text
+    description: The note is empty.
+    remedy: "write the note after the command, like /se:note <text>"
+    level: error
+    fixed: the request lacks what SE needs to do it
+  - id: lrn-003
+    name: notes.no-session
+    description: A note belongs to the session in which you write it, and this one comes from no session.
+    remedy: "type /se:note in the chat, or se note in a shell of the session"
+    level: error
+    fixed: the request lacks what SE needs to do it
+  - id: lrn-004
+    name: notes.no-project
+    description: This folder is no SE project, so SE keeps no note here.
+    remedy: run se new to make it one, or go to the folder of your project
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: lrn-005
+    name: notes.no-id
+    description: The part of SE that keeps the notes gave no answer that names the note. The note may be lost.
+    remedy: write the note again; if the line comes again, run RUNME setup install
+    level: error
+    fixed: the request lacks what SE needs to do it
+  - id: lrn-006
+    name: notes.no-target
+    description: SE collects notes for a gate or for a retro, and the request names neither.
+    remedy: name the gate or the retro, or collect from within the session
+    level: error
+    fixed: the request lacks what SE needs to do it
+  - id: lrn-007
+    name: notes.person-only
+    description: The list of your open notes is for you alone. An agent does not read it.
+    remedy: look at the notes in the cockpit; se status N gives their number
+    level: error
+    fixed: only the person decides this
+  - id: lrn-008
+    name: notes.report.unreadable
+    description: SE cannot open the report that it drafted from the notes.
+    remedy: check that the file is there and that you may read it, then collect again
+    level: error
+    fixed: SE cannot read what it needs
+  - id: lrn-009
+    name: notes.report.form
+    description: SE cannot read the report on the notes, because its form was changed.
+    remedy: "keep the headings of the draft, and write one line key: value for each field"
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: lrn-010
+    name: notes.report.incomplete
+    description: The report on the notes still has empty fields.
+    remedy: fill the fields that the line names, then collect again
+    level: error
+    fixed: the request lacks what SE needs to do it
+  - id: lrn-011
+    name: notes.report.issue
+    description: The report names an issue that SE could not read.
+    remedy: check the number of the issue in the report
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: lrn-012
+    name: learn.bench.failed
+    description: The benchmark could not time its task with the agent.
+    remedy: check that the agent runs by itself, then run se bench --agent again
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: lrn-013
+    name: learn.raid.entry
+    description: The entry for the list of risks lacks something, or has a wrong value.
+    remedy: add what the line names; the line shows the form
+    level: error
+    fixed: the request lacks what SE needs to do it
+  - id: lrn-014
+    name: learn.raid.unknown
+    description: The list of risks has no entry of this number.
+    remedy: use the number that the line proposes; docs/raid.md has the list
+    level: error
+    fixed: what the command needs is not there
+  - id: lrn-015
+    name: learn.raid.closed
+    description: This entry of the list of risks is closed already.
+    remedy: nothing to do
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: lrn-016
+    name: learn.retro.failed
+    description: The retro could not finish.
+    remedy: do what the line says, then run se retro again
+    level: error
+    fixed: the command stopped here, and nothing after it ran
 help:
   - topic: note
     kind: term

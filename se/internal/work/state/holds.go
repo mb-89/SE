@@ -73,9 +73,13 @@ func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 			if err != nil {
 				return nil, err
 			}
+			later, err := backlog(f, n.From, n.Prefix)
+			if err != nil {
+				return nil, err
+			}
 			var lack []string
 			for _, id := range itemIDs(from, n.Prefix) {
-				if !names(text, id) {
+				if !names(text, id) && !later[id] {
 					lack = append(lack, id)
 				}
 			}
@@ -83,6 +87,49 @@ func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 				out = append(out, fmt.Sprintf("%s does not name %s of %s: each %s there needs its answer here", h.In,
 					strings.Join(lack, ", "), n.From, n.Prefix+"<number>"))
 			}
+		}
+	}
+	return out, nil
+}
+
+// aBacklogged begins the text of an item that is in the backlog, after the marks of its line.
+var aBacklogged = regexp.MustCompile(`(?i)^[\s:.|*_\]-]*backlogged\s*:`)
+
+// backlog gives the items of the prefix that are in the backlog, of the file p or of the files below the folder p: each
+// item of a file that says state: backlogged, and each item whose text begins with "Backlogged:".
+func backlog(f sio.Files, p, prefix string) (map[string]bool, error) {
+	out := map[string]bool{}
+	names, err := f.List(strings.TrimSuffix(p, "/"))
+	if err != nil {
+		text, err := textOf(f, p)
+		if err != nil {
+			return nil, err
+		}
+		whole := false
+		if head, ok := strings.CutPrefix(text, "---\n"); ok {
+			head, _, _ = strings.Cut(head, "\n---")
+			whole = strings.TrimSpace(line(head, "state")) == "backlogged"
+			if id := strings.TrimSpace(line(head, "id")); whole && id != "" {
+				out[id] = true
+			}
+		}
+		for _, id := range itemIDs(text, prefix) {
+			if whole || aBacklogged.MatchString(item(text, prefix, id)) {
+				out[id] = true
+			}
+		}
+		return out, nil
+	}
+	for _, n := range names {
+		if slices.Contains(Junk(), path.Base(n)) {
+			continue
+		}
+		more, err := backlog(f, strings.TrimSuffix(p, "/")+"/"+path.Base(n), prefix)
+		if err != nil {
+			return nil, err
+		}
+		for id := range more {
+			out[id] = true
 		}
 	}
 	return out, nil
@@ -410,6 +457,23 @@ func label(text, name string, all []msg.Named) string {
 		}
 	}
 	return rest[:end]
+}
+
+// Needs gives the places where a process keeps the requirements of its project, a file or a folder with "/": what its tests
+// must name.
+func Needs(holds []msg.Hold) []string {
+	var out []string
+	for _, h := range holds {
+		if h.Tests == "" {
+			continue
+		}
+		for _, n := range h.Names {
+			if !slices.Contains(out, n.From) {
+				out = append(out, n.From)
+			}
+		}
+	}
+	return out
 }
 
 // Traced says whether a document of the process traces the code file p with the text own: an output that must name items

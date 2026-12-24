@@ -36,7 +36,7 @@ import (
 const File = "index.json"
 
 // Version is the format version of the saved index. A saved index of another version is rebuilt.
-const Version = 8
+const Version = 9
 
 // Store is the door of the saved index: whole files in the state folder (statedir.Real, statedir.Fake).
 type Store interface {
@@ -414,7 +414,7 @@ func parse(p string, data []byte) Entry {
 	}
 	e.Named = vc.ItemID(data)
 	e.Parts = partsOf(p, e.Named, data)
-	e.Links = append(bracketed(head), bracketed(body)...)
+	e.Links = append(bracketed(head), bracketed(uncoded(body))...)
 	if len(e.Links) == 0 {
 		e.Links = nil
 	}
@@ -463,6 +463,27 @@ func fenced(text string) (head, body string, ok bool) {
 		body = ""
 	}
 	return head, body, true
+}
+
+// uncoded gives a Markdown text without its fenced code, and with a space for each code span.
+func uncoded(body string) string {
+	var out strings.Builder
+	marks := "" // those that began the block of code
+	for l := range strings.Lines(body) {
+		t := strings.Trim(l, "> \t\r\n")
+		if marks != "" {
+			if strings.HasPrefix(t, marks) && strings.Trim(t, marks[:1]) == "" {
+				marks = ""
+			}
+			continue
+		}
+		if m := fenceMarks.FindStringSubmatch(t); m != nil {
+			marks = m[1] + m[2]
+			continue
+		}
+		out.WriteString(codeSpan.ReplaceAllString(l, " "))
+	}
+	return out.String()
 }
 
 // bracketed gives what stands inside every [[ ]] of a text. A link that names a placeholder in angle brackets,

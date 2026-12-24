@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"se/internal/api"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
 )
@@ -33,7 +34,7 @@ const (
 	MinuteName   = "clock/minute"
 	SettingsName = "settings/effective"
 	// BackgroundRule is the rule of the finding that a background run did not start: SE failed at its own work.
-	BackgroundRule = "se-006"
+	BackgroundRule = string(errid.SeFailed)
 )
 
 // Mode is what the project settings allow: on or off, the quiet time, and a note when a session value was ignored.

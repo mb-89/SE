@@ -12,8 +12,8 @@ import (
 	"se/internal/testkit/real"
 )
 
-// during gives the opens while do runs and until the daemon is quiet: no open for some seconds, longer than the beats
-// of its parts.
+// during gives the opens while do runs and until the daemon is quiet: no open for some seconds, longer than Keep waits
+// for a pause.
 func during(t *testing.T, o *real.Opens, do func()) map[string]int {
 	t.Helper()
 	o.Take()

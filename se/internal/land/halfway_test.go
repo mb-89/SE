@@ -162,6 +162,14 @@ func (g staged) Untracked() ([]string, error) {
 	return slices.DeleteFunc(ps, func(p string) bool { return strings.HasPrefix(p, ".se/releases/") }), err
 }
 
+func (g staged) Uncommitted() (untracked, changed []string, err error) {
+	if untracked, err = g.Untracked(); err != nil {
+		return nil, nil, err
+	}
+	changed, err = g.Fake.Changed("HEAD")
+	return untracked, slices.DeleteFunc(changed, func(p string) bool { return slices.Contains(untracked, p) }), err
+}
+
 // The record of the release is SE's own file: the next release does not ask the person to commit it.
 func TestReleaseEndedWithItsRecordStaged(t *testing.T) {
 	x, tree, g, _ := releaseWorld(t)

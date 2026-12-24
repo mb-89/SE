@@ -1,7 +1,7 @@
 # settings/effective, example "a session setting". `source` is the setting's origin (MSG1.1 Open 1).
 type: settings
 v: 1
-key: finding.no-example
-value: warn
+key: rule.chk-001.level
+value: warning
 source: session
 by: person

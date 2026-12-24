@@ -1,6 +1,6 @@
 package items
 
-// This file answers items/ids: which IDs the project's items hold. The rules ids-001 and trc-001 and the ID service
+// This file answers items/ids: which IDs the project's items hold. The rules chk-025 and chk-028 and the ID service
 // ask it, so no other element reads the project's files for its IDs.
 
 import (
@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/vc"
@@ -38,7 +39,9 @@ var (
 	sectionID = regexp.MustCompile(`^([A-Z]+-[A-Z]*\d+(?:\.\d+)*[a-z]?)(?:[ \t:]|$)`)
 	heading   = regexp.MustCompile(`^(#{1,6})\s+(.*)$`)
 	fence     = regexp.MustCompile("^(?:```|~~~)")
-	codeSpan  = regexp.MustCompile("`[^`]*`")
+	codeSpan  = regexp.MustCompile("``[^`](?:.*?[^`])?``|`[^`]*`")
+	// fenceMarks are the marks that begin a block of code. Marks of the same kind, as many or more, end it.
+	fenceMarks = regexp.MustCompile("^(?:(`{3,})[^`]*|(~{3,}).*)$")
 	// facetText is the place where the text of an item names a facet: "a. Merge: ...".
 	facetText = regexp.MustCompile(`(?:^|[^\w'’])([a-z])[.:)]\s`)
 	// aRecord is a word that says that a page speaks about items and defines none: a list of bugs or of removed items.
@@ -198,7 +201,7 @@ func (s *Server) ids(r *msg.Request) ([]msg.Message, error) {
 		}
 	}
 	if prefix == "" && asked == nil {
-		return nil, refuse(IDsName+" names no IDs and no prefix", "the contract of "+IDsName+" takes ids, a list, or prefix",
+		return nil, refuse(errid.ItemsAsk, IDsName+" names no IDs and no prefix", "the contract of "+IDsName+" takes ids, a list, or prefix",
 			"give ids or prefix")
 	}
 	known, twice := s.x.Known(asked)
@@ -261,7 +264,7 @@ func Record(name string, v any) ([]msg.Message, error) {
 // AskRecord asks the request name on the hub h, as the element by in the session, and gives the answer that a Record made.
 func AskRecord[T any](h sio.Hub, by, session, name string, args map[string]any) (v T, err error) {
 	if h == nil {
-		return v, refuse("this run has no hub", name+" is answered on the hub", "run the command with the se binary, which starts the hub")
+		return v, refuse(errid.HubNone, "this run has no hub", name+" is answered on the hub", "run the command with the se binary, which starts the hub")
 	}
 	p, err := h.Port(by)
 	if err != nil {
@@ -272,11 +275,11 @@ func AskRecord[T any](h sio.Hub, by, session, name string, args map[string]any) 
 		return v, err
 	}
 	if len(ms) != 1 {
-		return v, refuse(name+" gave no answer", "one item", "run the command again")
+		return v, refuse(errid.HubUnanswered, name+" gave no answer", "one item", "run the command again")
 	}
 	it, ok := ms[0].(*msg.Item)
 	if !ok {
-		return v, refuse(name+" gave a "+msg.NameOf(ms[0]), "an item", "run the command again")
+		return v, refuse(errid.MsgType, name+" gave a "+msg.NameOf(ms[0]), "an item", "run the command again")
 	}
 	b, err := json.Marshal(it.Fields)
 	if err == nil {

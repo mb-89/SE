@@ -2,6 +2,7 @@ package cli_test
 
 import (
 	"encoding/json"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -12,6 +13,7 @@ import (
 	"time"
 
 	"se/internal/cli"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/msg"
@@ -161,7 +163,7 @@ func TestCommandAppearsOnlyInItsPlaces(t *testing.T) {
 		refused++
 		for _, w := range [][]string{strings.Fields(tool.Name), append(strings.Fields(tool.Name), "-h")} {
 			code, out, errs := run(l, w...)
-			if code != 2 || out != "" || !strings.HasPrefix(errs, "se: refused: "+tool.Name+" is not a shell command") ||
+			if code != 2 || out != "" || !strings.HasPrefix(errs, "se: refused: cli-007: "+tool.Name+" is not a shell command") ||
 				!strings.Contains(errs, "; expected: ") || !strings.Contains(errs, "; remedy: ") {
 				t.Errorf("se %s: %d %q %q; want a refusal with Q5", strings.Join(w, " "), code, out, errs)
 			}
@@ -220,7 +222,7 @@ func TestParserIsGenerated(t *testing.T) {
 		t.Fatal("no example of a shell line")
 	}
 	for _, c := range []struct{ line, cause string }{
-		{"cfg set finding.no-example", "value"},
+		{"cfg set rule.chk-001.level", "value"},
 		{"cfg set a b --color red", "--color"},
 		{"id RSK three", "<n> takes"},
 		{"id RSK --for", "--for"},
@@ -355,8 +357,10 @@ func TestShellShowsAVerdict(t *testing.T) {
 		out, errs string
 	}{
 		{&msg.Verdict{Allow: true, Reason: "pushed 1a2b3c4 to origin/main"}, 0, "pushed 1a2b3c4 to origin/main\n", ""},
+		{&msg.Verdict{Cause: "outside", Expectation: "inside", Remedy: "move it", Guard: "files.outside"}, 2, "", // ER1.5: the guard is the ID
+			"se: refused: guard.files.outside: outside; expected: inside; remedy: move it\n"},
 		{&msg.Verdict{Cause: "one open error", Expectation: "no open error", Remedy: "fix it"}, 2, "",
-			"se: refused: one open error; expected: no open error; remedy: fix it\n"},
+			"se: refused: prc-009: one open error; expected: no open error; remedy: fix it\n"},
 	} {
 		code, out, errs := run(cli.Line{Tools: tools(t), Hub: warnHub{answer: c.v}}, "push")
 		if code != c.code || out != c.out || errs != c.errs {
@@ -421,7 +425,7 @@ func TestShellPassesOnTheRefusal(t *testing.T) {
 	h.Script(fakehub.Call{Name: "cfg/set", Reply: json.RawMessage(`{"refused":{"cause":"a chat setting from the shell",` +
 		`"expectation":"the shell sets project settings","remedy":"add --project and --why"}}`)})
 	l := cli.Line{Tools: tools(t), Hub: h.Hub()}
-	code, out, errs := run(l, "cfg", "set", "finding.no-example", "warn")
+	code, out, errs := run(l, "cfg", "set", "rule.chk-001.level", "warn")
 	h.Done()
 	if code != 2 || out != "" || errs != "se: refused: a chat setting from the shell; expected: the shell sets project "+
 		"settings; remedy: add --project and --why\n" {
@@ -457,14 +461,15 @@ func TestStatusFilter(t *testing.T) {
 	reg := tools(t)
 	h := fakehub.New(t, "shell")
 	h.Given("work/state", "state/se-status.yaml") // Q 0 N 2 S 0 I 1 W 1 E 0 C 0
-	h.GivenMessages("findings/checks", &msg.Finding{ID: "f-1", Rule: "links.missing", Severity: "warning",
+	h.GivenMessages("findings/checks", &msg.Finding{ID: "f-1", Rule: "chk-002", Severity: "warning",
 		Path: "docs/plan.md", Line: 14, Cause: "a link has no target", Expectation: "each link has a target",
-		Remedy: "fix the link", Link: "se help links.missing"})
+		Remedy: "fix the link", Link: "se help chk-002"})
 	l := cli.Line{Tools: reg, Hub: h.Hub()}
 	const (
-		s = "S00  specification issues: trace errors, suspects, unneeded items; more: /se:cockpit (the trace)\n"
+		s = "S00  specification issues: trace errors, suspects, unneeded items; more: the findings below\n" +
+			"     no findings\n"
 		w = "W01  open findings: warnings; more: the findings below\n" +
-			"     links.missing  docs/plan.md:14: a link has no target; remedy: fix the link\n"
+			"     chk-002  docs/plan.md:14: a link has no target; remedy: fix the link\n"
 		e = "E00  open findings: errors; more: the findings below\n" +
 			"     no findings\n"
 	)
@@ -495,7 +500,7 @@ func TestStatusFilter(t *testing.T) {
 		t.Errorf("se status without a filter keeps its line: %d %q %q", code, out, errs)
 	}
 	code, out, errs = run(l, "status", "(kind: S")
-	if code != 2 || out != "" || !strings.Contains(errs, "se: refused: the filter (kind: S cannot be read: column 1: this bracket is not closed") ||
+	if code != 2 || out != "" || !strings.Contains(errs, "se: refused: itm-022: the filter (kind: S cannot be read: column 1: this bracket is not closed") ||
 		!strings.Contains(errs, "DEC-U5") {
 		t.Errorf("a filter that is not complete: %d %q %q", code, out, errs)
 	}
@@ -532,6 +537,28 @@ func TestStatusListsTheFindings(t *testing.T) {
 	if code, out, _ := run(cli.Line{Tools: tools(t), Hub: h.Hub()}, "status", "C"); code != 0 ||
 		out != "C00  open findings: critical; more: the findings below\n     no findings\n" {
 		t.Errorf("no findings: %d %q", code, out)
+	}
+}
+
+// F31.c: under S stand the findings of the trace rules, and below one with parts each part.
+func TestStatusListsTheTraceFindings(t *testing.T) {
+	h := fakehub.New(t, "shell")
+	h.GivenMessages("work/state", &msg.State{Kind: "status", Values: map[string]any{"S": 3}})
+	f := func(id, rule, path, cause string) *msg.Finding {
+		return &msg.Finding{ID: id, Rule: rule, Severity: "warning", Path: path, Line: 1, Cause: cause, Expectation: "a link",
+			Remedy: "add it", Link: "se help " + rule}
+	}
+	h.GivenMessages("findings/checks", f("a", "chk-100", "tests/test_fee.py", "2 tests name no requirement\na. test_lost (serves D1)\nb. test_free"),
+		f("b", "chk-028", "tools/clean.py", "tools/clean.py has no serves line"), f("c", "chk-002", "docs/plan.md", "a link has no target"),
+		f("d", "chk-028", "the code", "the project has no item"))
+	_, out, _ := run(cli.Line{Tools: tools(t), Hub: h.Hub()}, "status", "S")
+	want := "S03  specification issues: trace errors, suspects, unneeded items; more: the findings below\n" +
+		"     chk-100  tests/test_fee.py:1: 2 tests name no requirement; remedy: add it\n" +
+		"       a. test_lost (serves D1)\n" +
+		"       b. test_free\n" +
+		"     chk-028  tools/clean.py:1: tools/clean.py has no serves line; remedy: add it\n"
+	if out != want {
+		t.Errorf("got\n%s\nwant\n%s", out, want)
 	}
 }
 
@@ -620,9 +647,17 @@ func TestGroupsAndUnknownWords(t *testing.T) {
 
 // E-5 (TL1.2, DEC-U81): the refusal line gives the refusal's ID first.
 func TestRefusedLineWithID(t *testing.T) {
-	got := cli.RefusedLine(&msg.Refusal{ID: "tool-no-go", Cause: "c", Expectation: "e", Remedy: "r"})
-	if got != "se: refused: tool-no-go: c; expected: e; remedy: r" {
+	got := cli.RefusedLine(msg.Refuse(errid.ToolsNoGo, "c", "e", "r"))
+	if got != "se: refused: cli-003: c; expected: e; remedy: r" {
 		t.Errorf("%q; want the ID after se: refused:", got)
+	}
+}
+
+// ER1.0 T5, new 6.5 sentence: a bare Go error at the command line prints se: refused: cli-001: ... with its remedy.
+func TestUnexpectedAtTheBoundary(t *testing.T) {
+	got := cli.RefusedLine(errors.New("a bare error\nwith more"))
+	if got != "se: refused: cli-001: a bare error; expected: the command runs; remedy: report it with this line" {
+		t.Errorf("%q", got)
 	}
 }
 
@@ -649,12 +684,12 @@ func TestNoToolUndo(t *testing.T) {
 // MOD1.2 (the card): a refused start shows every error of the wiring, one refusal line each, with its ID.
 func TestRefusedStartShowsEveryError(t *testing.T) {
 	err := &resolve.Refused{Errors: []*msg.Refusal{
-		{ID: resolve.IDWriterTwo, Cause: "work/state: two writers", Expectation: "one writer", Remedy: "remove one"},
-		{ID: resolve.IDNameMissing, Cause: "release/status: no writer", Expectation: "one writer", Remedy: "add one"},
+		msg.Refuse(errid.ResolveWriterTwo, "work/state: two writers", "one writer", "remove one"),
+		msg.Refuse(errid.ResolveNameMissing, "release/status: no writer", "one writer", "add one"),
 	}}
 	got := strings.Split(cli.RefusedLine(err), "\n")
-	if len(got) != 2 || !strings.HasPrefix(got[0], "se: refused: "+resolve.IDWriterTwo+": work/state") ||
-		!strings.HasPrefix(got[1], "se: refused: "+resolve.IDNameMissing+": release/status") {
+	if len(got) != 2 || !strings.HasPrefix(got[0], "se: refused: "+errid.ResolveWriterTwo.String()+": work/state") ||
+		!strings.HasPrefix(got[1], "se: refused: "+errid.ResolveNameMissing.String()+": release/status") {
 		t.Errorf("the refusal lines: %q", got)
 	}
 }

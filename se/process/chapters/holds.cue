@@ -124,7 +124,7 @@ uses: {
 	"5.6": holds: [{
 		in:       "ch5/allocation-and-fit/"
 		sections: [{name: "Allocation", says: "each element with the requirements it carries"}, {name: "Walk", says: "each quality or failure walked through the elements, with its verdict"}]
-		names:    [{prefix: "F", from: "ch3/functional-requirements/"}, {prefix: "E", from: "ch5/element-structure/"}]
+		names: [{prefix: "F", from: "ch3/functional-requirements/"}, {prefix: "Q", from: "ch3/quality-requirements/"}, {prefix: "E", from: "ch5/element-structure/"}]
 	}]
 	"6.1": holds: [{
 		in:       "ch6/usage-in-the-stories/"

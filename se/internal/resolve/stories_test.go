@@ -215,6 +215,11 @@ func TestStoryParametersAreInOneManifest(t *testing.T) {
 		for _, g := range m.Sentinel {
 			owners["guard."+g.Name] = append(owners["guard."+g.Name], m.Element)
 		}
+		for _, e := range m.Errors {
+			if e.Fixed == "" {
+				owners["rule."+e.ID+".level"] = append(owners["rule."+e.ID+".level"], m.Element)
+			}
+		}
 	}
 	n := 0
 	for _, l := range lines {

@@ -8,9 +8,11 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/testkit/real"
 )
@@ -104,10 +106,10 @@ func TestRealMemoryDoesNotTrustAFileThatIsNew(t *testing.T) {
 }
 
 // started gives the memory of a process that starts with what dir keeps of the project at top, and its save and end.
-func started(t *testing.T, dir, top string) (*Memory, func()) {
+func started(t *testing.T, dir, top string, c sio.Clock) (*Memory, func()) {
 	t.Helper()
 	m := NewMemory()
-	stop := m.Keep(dir, "files.gob", top, []string{".se/"}, clock.Real{})
+	stop := m.Keep(dir, "files.gob", top, []string{".se/"}, c)
 	return m, func() {
 		t.Helper()
 		if err := m.save(placeOf(dir, "files.gob", top, []string{".se/"}), nil); err != nil {
@@ -128,19 +130,17 @@ func TestRealMemoryTakesInWhatTheOtherProcessKept(t *testing.T) {
 	}
 	time.Sleep(2 * tick)
 	dir := t.TempDir()
-	daemon, stop := started(t, dir, top)
+	c := clock.NewFake(time.Now()) // it stands: a read waits for the kept memory until it is there, and nothing else is kept
+	daemon, stop := started(t, dir, top, c)
 	defer stop()
-	host, keep := started(t, dir, top)
+	daemon.await(made[0], true) // it found nothing at its start
+	host, keep := started(t, dir, top, c)
 	for _, f := range made {
 		want(t, host, f, "package p", true)
 	}
 	keep()
 	for i, f := range made {
-		if i < few-1 || i >= 2*few { // a slow machine opens some between, while the kept memory comes in
-			want(t, daemon, f, "package p", i < few)
-		} else if _, err := daemon.read(f, true); err != nil {
-			t.Error(err)
-		}
+		want(t, daemon, f, "package p", i < few-1)
 	}
 	was := daemon.loads[top].at
 	put(t, made[0], "package q")
@@ -148,6 +148,27 @@ func TestRealMemoryTakesInWhatTheOtherProcessKept(t *testing.T) {
 	want(t, daemon, made[0], "package q", true)
 	if daemon.loads[top].at != was || was == (Stamp{}) {
 		t.Error("the daemon took the same kept memory in twice")
+	}
+}
+
+// Another process can write the kept memory between the look at its stamp and the read of it, as at the start of two
+// daemons. The memory then knows the stamp of what it took in, so it does not take the same in again.
+func TestRealMemoryKnowsWhatItTookIn(t *testing.T) {
+	top, file := project(t)
+	dir := t.TempDir()
+	c := clock.NewFake(time.Now())
+	daemon, stop := started(t, dir, top, c)
+	defer stop()
+	daemon.await(file, true)
+	host, keep := started(t, dir, top, c)
+	want(t, host, file, "one", true)
+	keep()
+	daemon.mu.Lock()
+	daemon.loads[top].take(Stamp{}) // it looked when there was none
+	daemon.mu.Unlock()
+	want(t, daemon, file, "one", false)
+	if at := daemon.loads[top].at; at != daemon.loads[top].place.stamp() {
+		t.Errorf("the memory took in a file of the stamp %+v, and holds %+v for it", daemon.loads[top].place.stamp(), at)
 	}
 }
 
@@ -163,7 +184,7 @@ func TestRealMemoryOutlivesTheProcess(t *testing.T) {
 	put(t, local, "x: 1")
 	time.Sleep(2 * tick)
 	dir := t.TempDir()
-	start := func() (*Memory, func()) { return started(t, dir, top) }
+	start := func() (*Memory, func()) { return started(t, dir, top, clock.Real{}) }
 	a, stopA := start()
 	b, stopB := start()
 	want(t, a, file, "one", true)
@@ -210,7 +231,7 @@ func TestRealMemoryOutlivesTheProcess(t *testing.T) {
 		}
 		stopE()
 	}
-	f, stopF := started(t, dir, t.TempDir()) // of another project
+	f, stopF := started(t, dir, t.TempDir(), clock.Real{}) // of another project
 	want(t, f, file, "two", true)
 	stopF()
 }
@@ -323,7 +344,7 @@ func TestRealMemoryComesInBehindTheReads(t *testing.T) {
 	put(t, other, "six")
 	time.Sleep(2 * tick)
 	dir := t.TempDir()
-	a, stopA := started(t, dir, top)
+	a, stopA := started(t, dir, top, clock.Real{})
 	want(t, a, file, "one", true)
 	want(t, a, other, "six", true)
 	stopA()
@@ -385,7 +406,7 @@ func TestRealMemoryRemovesTheRestOfASave(t *testing.T) {
 	for _, p := range []string{".files.gob.tmp-12", ".index.json.tmp-12"} {
 		put(t, filepath.Join(dir, p), "half")
 	}
-	m, stop := started(t, dir, top)
+	m, stop := started(t, dir, top, clock.Real{})
 	want(t, m, file, "one", true)
 	stop()
 	es, err := os.ReadDir(dir)
@@ -420,5 +441,44 @@ func TestMemoryIsWrittenWhenItIsWorthIt(t *testing.T) {
 		if got := worth(c.opened, c.ago); got != c.want {
 			t.Errorf("%d files, %v after the last write: %v; want %v", c.opened, c.ago, got, c.want)
 		}
+	}
+}
+
+// paces is a clock that counts the waits of Keep, and ends each at once.
+type paces struct {
+	clock.Real
+	asked atomic.Int64
+}
+
+func (p *paces) After(d time.Duration) <-chan time.Time {
+	if d != keepPace {
+		return p.Real.After(d)
+	}
+	p.asked.Add(1)
+	now := make(chan time.Time, 1)
+	now <- p.Now()
+	return now
+}
+
+// Keep wakes for the files that enter, and then no more: an idle daemon has nothing to write.
+func TestRealKeepSleepsUntilAFileEnters(t *testing.T) {
+	top, f := project(t)
+	dir, c := t.TempDir(), &paces{}
+	m := NewMemory()
+	defer m.Keep(dir, "files.gob", top, nil, c)()
+	if _, err := m.read(f, false); err != nil {
+		t.Fatal(err)
+	}
+	for end := time.Now().Add(20 * time.Second); ; time.Sleep(time.Millisecond) {
+		if _, err := os.Stat(filepath.Join(dir, "files.gob")); err == nil {
+			break
+		}
+		if time.Now().After(end) { // a hang guard only
+			t.Fatal("Keep did not write the memory")
+		}
+	}
+	time.Sleep(50 * time.Millisecond)
+	if n := c.asked.Load(); n > 3 {
+		t.Errorf("%d waits for one file; want 3 at most", n)
 	}
 }

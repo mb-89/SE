@@ -8,6 +8,7 @@ import (
 
 	"se/internal/api"
 	"se/internal/cli"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/items"
 	"se/internal/state"
@@ -112,7 +113,7 @@ func (t *checkRun) requirements(g *graph) ([]ReqVerdict, []Look, []string, error
 	var open []Look
 	var err error
 	if t.se() {
-		if open, _, err = looks(x, g); err != nil {
+		if open, _, err = looks(t, g); err != nil {
 			return nil, nil, nil, err
 		}
 	}
@@ -238,18 +239,18 @@ func traceCheck(x sio.IO, args []string) cli.Answer {
 	var names []string
 	for _, a := range args {
 		if strings.HasPrefix(a, "-") {
-			return cli.Refuse("unknown option "+a, usage)
+			return cli.Refuse(errid.CliUsage, "unknown option "+a, usage)
 		}
 		names = append(names, strings.TrimSuffix(a, ","))
 	}
 	t := newRun(x)
 	g := t.graph()
 	if t.broken != nil {
-		return cli.Fail("cannot check the requirements ("+t.broken.Error()+")", "se check --trace")
+		return cli.Fail(errid.ChecksTraceUnread, "cannot check the requirements ("+t.broken.Error()+")", "se check --trace")
 	}
 	all, open, strange, err := t.requirements(g)
 	if err != nil {
-		return cli.Fail("cannot check the requirements ("+err.Error()+")", "se check --trace")
+		return cli.Fail(errid.ChecksTraceUnread, "cannot check the requirements ("+err.Error()+")", "se check --trace")
 	}
 	vs := all
 	if len(names) > 0 {
@@ -257,14 +258,18 @@ func traceCheck(x sio.IO, args []string) cli.Answer {
 		for _, n := range names {
 			i := slices.IndexFunc(all, func(v ReqVerdict) bool { return v.Req.ID == n })
 			if i < 0 {
-				return cli.Refuse("no requirement "+n, "se check --trace names the requirements; se trace "+n+" tells of any other item")
+				return cli.Refuse(errid.ChecksTraceUnknown, "no requirement "+n, "se check --trace names the requirements; se trace "+n+" tells of any other item")
 			}
 			vs = append(vs, all[i])
 		}
 	}
 	if len(all) == 0 && len(open) == 0 {
+		place := "docs/requirements.md"
+		if at := newRun(x).needs(); len(at) > 0 {
+			place = strings.Join(at, ", ")
+		}
 		return cli.Result("no requirement found: SE reads the lines, table rows and headings with an ID on the Markdown pages of " +
-			"requirements (docs/requirements.md: - R1: <text>), and each ID that a test names in a comment line serves: <id>")
+			"requirements (" + place + ": - R1: <text>), and each ID that a test names in a comment line serves: <id>")
 	}
 	var lines []string
 	if len(names) == 0 {
@@ -292,7 +297,7 @@ func traceCheck(x sio.IO, args []string) cli.Answer {
 		if state.Mode(x) == "SE" {
 			said, err := AgentFits(x)
 			if err != nil {
-				return cli.Fail("cannot read who closed the looks ("+err.Error()+")", "se check --trace")
+				return cli.Fail(errid.ChecksTraceUnread, "cannot read who closed the looks ("+err.Error()+")", "se check --trace")
 			}
 			if said != "" {
 				lines = append(lines, said)
@@ -300,7 +305,7 @@ func traceCheck(x sio.IO, args []string) cli.Answer {
 		}
 		more, err := parts(x, g)
 		if err != nil {
-			return cli.Fail("cannot read the open findings ("+err.Error()+")", "se check --trace")
+			return cli.Fail(errid.ChecksTraceUnread, "cannot read the open findings ("+err.Error()+")", "se check --trace")
 		}
 		lines = append(lines, more...)
 	}
@@ -314,50 +319,48 @@ func traceCheck(x sio.IO, args []string) cli.Answer {
 	return a
 }
 
-// parts gives the two last parts of se check --trace (F31.a, F31.c): each design item with the requirements that it reaches,
-// and what serves nothing. That one the rules trc-001 and trace.test-not-requirement found already: it reads their findings.
+// parts gives the last part of se check --trace (F31.a): each design item with the requirements that it reaches. Its last
+// line says where the missing links are listed, when some are.
 func parts(x sio.IO, g *graph) ([]string, error) {
-	shown := func(head string, all []string) []string {
-		if len(all) == 0 {
-			return nil
-		}
-		out := append([]string{head}, all[:min(len(all), shownReqs)]...)
-		if n := len(all) - shownReqs; n > 0 {
-			out = append(out, fmt.Sprintf("  %d more", n))
-		}
-		return out
-	}
-	var design, free, bare []string
+	var design []string
 	for i, n := range g.nodes {
 		if n.Kind == "" || stage(n.Kind) != stage(items.KindDesign) {
 			continue
 		}
 		reqs := slices.DeleteFunc(g.reach(i, g.above), func(u int) bool { return g.nodes[u].Kind != items.KindRequirement })
-		if len(reqs) == 0 {
-			free = append(free, n.ID)
-			continue
+		serves := "no requirement"
+		if len(reqs) > 0 {
+			serves = g.shorts(reqs)
 		}
-		design = append(design, fmt.Sprintf("  %s (%s): %s", n.ID, n.Path, g.shorts(reqs)))
+		design = append(design, fmt.Sprintf("  %s (%s): %s", n.ID, n.Path, serves))
 	}
-	out := shown("what each design item serves:", design)
-	if len(free) > 0 && len(design) > 0 {
-		out = append(out, "design items that reach no requirement: "+few(free))
+	var out []string
+	if len(design) > 0 {
+		out = append([]string{"what each design item serves:"}, design[:min(len(design), shownReqs)]...)
+		if n := len(design) - shownReqs; n > 0 {
+			out = append(out, fmt.Sprintf("  %d more", n))
+		}
 	}
-	o, err := openAt(x, testRule)
+	o, err := Open(x)
 	if err != nil {
 		return nil, err
 	}
+	n := 0
 	for _, f := range o.Findings {
-		if f.Rule != testRule && (f.Rule != "trc-001" || strings.Contains(f.Cause, noItemHas)) {
-			continue
+		switch {
+		case f.Rule == testRule:
+			n += max(1, strings.Count(f.Cause, "\n"))
+		case (f.Rule == string(errid.TraceNothing) && f.Path != codePath) || f.Rule == lookRule:
+			n++
 		}
-		if !strings.HasPrefix(f.Cause, f.Path) && f.Path != codePath {
-			f.Cause = f.Path + ": " + f.Cause
-		}
-		bare = append(bare, "  "+f.Cause)
 	}
-	slices.Sort(bare)
-	return append(out, shown("serves nothing:", bare)...), nil
+	switch {
+	case n == 1:
+		out = append(out, "1 link is missing upwards: se status S lists them")
+	case n > 1:
+		out = append(out, fmt.Sprintf("%d links are missing upwards: se status S lists them", n))
+	}
+	return out, nil
 }
 
 // The number of open looks that an answer tells in full: of a person who asks for them, with a prompt, and after the tests.
@@ -459,7 +462,7 @@ func AfterTests(x sio.IO) (lines []string, fs []Finding, err error) {
 	return lines, fs, nil
 }
 
-// lookChanges gives the findings to keep and to close so that the rule trc-002 has the open looks and no other.
+// lookChanges gives the findings to keep and to close so that the rule chk-027 has the open looks and no other.
 func lookChanges(x sio.IO, open []Look) ([]Finding, error) {
 	return graphChanges(x, []string{lookRule}, lookFound(open))
 }

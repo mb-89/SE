@@ -15,6 +15,7 @@ import (
 	"se/internal/api"
 	"se/internal/checks"
 	"se/internal/cli"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/vcs"
 	"se/internal/learn"
@@ -35,7 +36,7 @@ const releases = ".se/releases/"
 // It merges the committed dev branch into the release branch (`release.branch`) in a temporary tree (its commit,
 // no branch checked out); at the first release the release branch starts from the dev branch. E6 checks that tree
 // again with the project settings, and E7 runs every test of every language there (the release suite, F15). It
-// shows the report. Any open warning, error or critical finding (tests that did not run are the warning se-007), or
+// shows the report. Any open warning, error or critical finding (tests that did not run are the warning chk-042), or
 // a failed test, gives no push and no tag (F16). Else it moves the release branch to the tree and asks the person;
 // on yes it commits the record (.se/releases/<version>.yaml), pushes the release branch and tags its tip, with the release
 // notes in the tag's message (notes), and pushes the tag. At the end the branch of the call is checked out again.
@@ -46,7 +47,7 @@ func Release(x sio.IO, schema state.Schema, t cli.Term) cli.Answer {
 	}
 	main, remote, err := x.VCS.DefaultBranch()
 	if err != nil {
-		return cli.Refuse(vcs.Line(err), state.NameDefault+", then se release")
+		return cli.Refuse(errid.VcDefaultNone, vcs.Line(err), state.NameDefault+", then se release")
 	}
 	v, _ := state.Read(x, schema, "").Get("release.branch")
 	branch, _ := v.Value.(string)
@@ -58,70 +59,70 @@ func Release(x sio.IO, schema state.Schema, t cli.Term) cli.Answer {
 func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote string) cli.Answer {
 	switch _, dirty, err := local(x.VCS); { // every refusal that needs no check comes first: it changes nothing
 	case err != nil:
-		return cli.Fail("cannot list the local changes ("+vcs.Line(err)+")", "se release again")
+		return cli.Fail(errid.VcGit, "cannot list the local changes ("+vcs.Line(err)+")", "se release again")
 	case len(dirty) > 0:
-		return cli.Refuse(fmt.Sprintf("uncommitted changes in %d files (%s)", len(dirty), testsel.Brief(dirty)),
+		return cli.Refuse(errid.LandUncommitted, fmt.Sprintf("uncommitted changes in %d files (%s)", len(dirty), testsel.Brief(dirty)),
 			"commit them and se push, or stash them, then se release")
 	}
 	start, err := x.VCS.Branch()
 	if err != nil {
-		return cli.Refuse(vcs.Line(err), "check out a branch, then se release")
+		return cli.Refuse(errid.VcBranchNone, vcs.Line(err), "check out a branch, then se release")
 	}
 	dev, err := x.VCS.Head(main)
 	if err != nil {
-		return cli.Fail("cannot read "+main+" ("+vcs.Line(err)+")", "se release again")
+		return cli.Fail(errid.VcGit, "cannot read "+main+" ("+vcs.Line(err)+")", "se release again")
 	}
 	base, far, apart, err := level(x.VCS, branch, remote)
 	switch {
 	case err != nil:
-		return cli.Refuse("cannot read "+branch+" of "+cmp.Or(remote, "this repository")+" ("+vcs.Line(err)+")", "make it answer, then se release")
+		return cli.Refuse(errid.LandRemoteSilent, "cannot read "+branch+" of "+cmp.Or(remote, "this repository")+" ("+vcs.Line(err)+")", "make it answer, then se release")
 	case apart:
-		return cli.Refuse(fmt.Sprintf("%s and %s/%s each have commits that the other lacks", branch, remote, branch),
+		return cli.Refuse(errid.LandApart, fmt.Sprintf("%s and %s/%s each have commits that the other lacks", branch, remote, branch),
 			fmt.Sprintf("git checkout %s, git merge %s/%s, git checkout %s, then se release", branch, remote, branch, start))
 	}
 	tip := cmp.Or(base, dev.ID) // no release branch yet: it starts from the dev branch
 	way := state.UnderWay{Branch: start, At: tip, Making: "push " + main + " to " + branch}
 	if err := mark(x, way); err != nil {
-		return cli.Fail("cannot write "+state.UnderWayPath+" ("+err.Error()+")", "se release again")
+		return cli.Fail(errid.StateWrite, "cannot write "+state.UnderWayPath+" ("+err.Error()+")", "se release again")
 	}
 	if err := x.VCS.Checkout(tip); err != nil {
-		return cli.Refuse("cannot check out "+branch+" ("+vcs.Line(err)+")",
+		return cli.Refuse(errid.LandCheckout, "cannot check out "+branch+" ("+vcs.Line(err)+")",
 			"move the untracked files that "+branch+" also holds out of the way, then se release")
 	}
 	merged, err := holds(x.VCS, tip, dev.ID)
 	if err != nil {
-		return cli.Fail("cannot read "+branch+" ("+vcs.Line(err)+")", "se release again")
+		return cli.Fail(errid.VcGit, "cannot read "+branch+" ("+vcs.Line(err)+")", "se release again")
 	}
 	if !merged {
 		id, conflicts, err := x.VCS.Merge(main, way.Making, nil)
 		switch {
 		case err != nil:
-			return cli.Fail("cannot merge "+main+" into "+branch+" ("+vcs.Line(err)+")", "se release again")
+			return cli.Fail(errid.VcGit, "cannot merge "+main+" into "+branch+" ("+vcs.Line(err)+")", "se release again")
 		case len(conflicts) > 0:
-			return cli.Refuse("merge conflict between "+main+" and "+branch+" in "+strings.Join(conflicts, ", "),
+			return cli.Refuse(errid.VcConflict, "merge conflict between "+main+" and "+branch+" in "+strings.Join(conflicts, ", "),
 				"merge "+main+" into "+branch+" by hand, solve the conflicts, then se release")
 		}
 		tip = id
 	}
 	log, err := x.VCS.Log("HEAD")
 	if err != nil {
-		return cli.Fail("cannot read "+branch+" ("+vcs.Line(err)+")", "se release again")
+		return cli.Fail(errid.VcGit, "cannot read "+branch+" ("+vcs.Line(err)+")", "se release again")
 	}
 	tags, err := x.VCS.Tags()
 	if err != nil {
-		return cli.Fail("cannot read the tags ("+vcs.Line(err)+")", "se release again")
+		return cli.Fail(errid.VcGit, "cannot read the tags ("+vcs.Line(err)+")", "se release again")
 	}
 	last, since := lastTag(tags, log)
 	if last != "" && len(since) == 0 {
 		fix := "se push, then se release"
 		if remote != "" { // a release that was ended before its last push
-			fix += "; if " + remote + " lacks the tag: git push " + remote + " " + last
+			fix += "; if " + remote + " lacks the tag, a person runs git push " + remote + " " + last
 		}
-		return cli.Refuse("nothing to release: no commit since "+last, fix)
+		return cli.Refuse(errid.LandReleaseNothing, "nothing to release: no commit since "+last, fix)
 	}
 	files, err := x.VCS.Files(tip)
 	if err != nil {
-		return cli.Fail("cannot list the release tree ("+vcs.Line(err)+")", "se release again")
+		return cli.Fail(errid.VcGit, "cannot list the release tree ("+vcs.Line(err)+")", "se release again")
 	}
 	// the project settings and the defaults only (Q9); the findings of files that are gone close
 	if _, err := checks.Whole(x, "", files); err != nil {
@@ -142,7 +143,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		}
 	}
 	if err := checks.Apply(x, append(found, suite.Found...)); err != nil {
-		return cli.Fail("cannot keep the findings of the settings ("+err.Error()+")", "se release again")
+		return cli.Fail(errid.ChecksFindings, "cannot keep the findings of the settings ("+err.Error()+")", "se release again")
 	}
 	if o, err = checks.Open(x); err != nil {
 		return stopped(err, "read the open findings")
@@ -184,30 +185,30 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	if b, err := x.VCS.Show("HEAD", p); err != nil || !bytes.Equal(b, rec) { // else a release that was ended made it
 		way.At, way.Making = tip, "release "+version
 		if err := errors.Join(mark(x, way), x.Files.Write(p, rec, owner)); err != nil {
-			return cli.Fail("cannot write "+p+" ("+err.Error()+")", "se release again")
+			return cli.Fail(errid.StateWrite, "cannot write "+p+" ("+err.Error()+")", "se release again")
 		}
 		if id, err = x.VCS.Commit(way.Making, nil, []string{p}); err != nil {
-			return cli.Fail("cannot commit "+p+" ("+vcs.Line(err)+")", "se release again")
+			return cli.Fail(errid.VcGit, "cannot commit "+p+" ("+vcs.Line(err)+")", "se release again")
 		}
 	}
 	if remote != "" { // the branch here follows the remote's: a refused push moves nothing
 		if cause, moved := publish(x.VCS, remote, branch, id, far); moved {
-			return cli.Refuse("no tag: "+branch+" not pushed: "+cause, "se release")
+			return cli.Refuse(errid.LandRemoteMoved, "no tag: "+branch+" not pushed: "+cause, "se release")
 		} else if cause != "" {
-			return cli.Refuse("no tag: "+branch+" not pushed: "+cause, "se release, once the remote takes the push")
+			return cli.Refuse(errid.LandRemoteRefused, "no tag: "+branch+" not pushed: "+cause, "se release, once the remote takes the push")
 		}
 	}
 	if err := x.VCS.FastForward(branch, id); err != nil {
 		return stuck(branch, err, "se release")
 	}
 	if err := x.VCS.Tag(name, "release "+version+"\n\n"+notes(since)+strings.Join(items, "\n")+"\n"); err != nil {
-		return cli.Fail("cannot tag "+name+" ("+vcs.Line(err)+")", "se release again")
+		return cli.Fail(errid.VcGit, "cannot tag "+name+" ("+vcs.Line(err)+")", "se release again")
 	}
 	a.Result = fmt.Sprintf("pushed %s %.6s; tagged %s on %s", branch, id, name, branch)
 	if remote == "" {
 		a.Result = fmt.Sprintf("tagged %s on %s; not pushed: no remote", name, branch)
 	} else if err := x.VCS.Push(remote, name); err != nil {
-		a = a.Warn("tagged "+name+"; tag not pushed: "+vcs.Line(err), "git push "+remote+" "+name)
+		a = a.Warn("tagged "+name+"; tag not pushed: "+vcs.Line(err), "a person runs git push "+remote+" "+name)
 	}
 	return a
 }
@@ -233,10 +234,10 @@ func stopped(err error, what string) cli.Answer {
 	if errors.Is(err, sio.ErrNotImplemented) {
 		return cli.Stub()
 	}
-	if cause, remedy, ok := api.AsRefusal(err); ok {
-		return cli.Refuse(cause, remedy)
+	if id, cause, remedy, ok := api.AsRefusal(err); ok {
+		return cli.Refuse(id, cause, remedy)
 	}
-	return cli.Fail("cannot "+what+" ("+err.Error()+")", "se release again")
+	return cli.Fail(errid.LandReleaseFailed, "cannot "+what+" ("+err.Error()+")", "se release again")
 }
 
 // findingsCause names the open findings that stop a release (F16): their count, then each with its cause.
@@ -332,7 +333,7 @@ func bump(a, b [3]int) string {
 
 // report gives the lines of the report the person confirms, which the record keeps (C32): the version on the
 // release branch with the pushes to dev since the last tag, what passed, the tests run and reused, the languages
-// whose tests did not run (se-007 switched off), the tests that skipped themselves, the project settings off their
+// whose tests did not run (chk-042 switched off), the tests that skipped themselves, the project settings off their
 // defaults, the pushes to dev under chat settings and the open high risks.
 func report(version, kind, branch string, since []sio.Commit, suite testsel.Outcome, settings, risks []string, open []checks.Finding) []string {
 	pushes := 0
@@ -376,7 +377,7 @@ func report(version, kind, branch string, since []sio.Commit, suite testsel.Outc
 	if only := suiteOnlyFailed(suite); len(only) > 0 { // the next se retro is an overhaul (F25)
 		items = append(items, "suite-only test failed: "+strings.Join(only, ", ")+"; overhaul due: run se retro")
 	}
-	if len(suite.NotRun) > 0 { // only when the person switched se-007 off
+	if len(suite.NotRun) > 0 { // only when the person switched chk-042 off
 		items = append(items, "tests not run: "+strings.Join(suite.NotRun, ", "))
 	}
 	if suite.Skips != "" {
@@ -412,17 +413,19 @@ func orNone(items []string, sep string) string {
 	return strings.Join(items, sep)
 }
 
-// refuseRelease refuses a release with open findings or a failed suite, else answers Done. Failed suite-only tests
+// refuseRelease refuses a release with open findings, or a suite that failed or did not end, else answers Done. Failed suite-only tests
 // are logged as suite-only=<ids> on either refusal, so the next se retro is an overhaul (C32 use 5, F25).
 func refuseRelease(open []checks.Finding, suite testsel.Outcome) cli.Answer {
 	var a cli.Answer
 	ids := suite.FailedIDs()
 	switch {
 	case len(open) > 0:
-		a = cli.Refuse(findingsCause(open), strings.Join(remedies(open), "; ")+"; then se release").Log(fmt.Sprintf("findings=%d", len(open)))
+		a = cli.Refuse(errid.LandReleaseFindings, findingsCause(open), strings.Join(remedies(open), "; ")+"; then se release").Log(fmt.Sprintf("findings=%d", len(open)))
 	case len(ids) > 0:
-		a = cli.Refuse(fmt.Sprintf("the release suite failed: %d of %d tests (%s)", len(ids), suite.Selected, testsel.Brief(ids)),
+		a = cli.Refuse(errid.TestselRed, fmt.Sprintf("the release suite failed: %d of %d tests (%s)", len(ids), suite.Selected, testsel.Brief(ids)),
 			"make them pass on a work branch, se push, then se release")
+	case len(suite.OverTime) > 0:
+		a = cli.Refuse(errid.TestselStopped, "the release suite did not end: "+strings.Join(suite.OverTime, "; "), testsel.OverTimeRemedy+"; then se release")
 	default:
 		return cli.Result("")
 	}

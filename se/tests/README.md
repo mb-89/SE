@@ -138,7 +138,7 @@ Each step is an object with one key. They run in order in a new empty folder.
 | `{"home_file": {"path": ".claude/settings.json", "text": "..."}}` | Writes a file in the scratch home (what an installer leaves there). Real mode only. |
 | `{"fake": "claude"}` | Puts the harness stand-in on `PATH`; it records each call in `.fake/<name>.log`. `{"fake": {"name": "claude", "version": "1.9.0 (Claude Code)"}}`: it also answers `--version` with that text |
 | `{"os": "windows"}`, `{"os": {"name": "linux", "fail": ["install git"], "installed": {"git": "2.43"}, "manager": "none", "takes": {"install git": 130}}}` | It sets the operating system the OS door's fake plays and the package operations it fails. It sets the packages already on the machine with their versions, and `"manager": "none"` for a machine with no package manager. It sets the output a failing operation gives (`"fail": {"install git": "E: Unable to locate package git"}`). It sets the fake seconds a package operation takes on the fake clock (C44 fake, C40). Memory only: in real mode a case that names another operating system, or any of these options, is skipped and listed |
-| `{"releases": {"se": ["7.1.0", "7.2.0"], "git": ["2.50"], "bad_hash": ["git 2.50"], "builds": {"/tmp/se-dev": "7.3.0-dev"}}}` | The SE releases and package versions the fake source offers, each release tested on linux. The packages whose hash does not match the lock. The dev builds it offers in a folder (C22 fake). Memory only |
+| `{"releases": {"se": ["7.1.0", "7.4.0"], "git": ["2.50"], "bad_hash": ["git 2.50"], "builds": {"/tmp/se-dev": "7.5.0-dev"}}}` | The SE releases and package versions the fake source offers, each release tested on linux. The packages whose hash does not match the lock. The dev builds it offers in a folder (C22 fake). Memory only |
 | `{"go": {"fail": ["TestX"], "needs": {"TestY": "fixed.txt"}, "reach_git": ["TestZ"], "seconds": {"TestW": 65}}}` | The programs fake answers `go list` and `go test -json` from the Go files of the fake tree, as the real `go` does (CR-13 #836). Each test passes, but those in `fail`. A test in `needs` passes only while that file of the repository exists. A test in `reach_git` fails when it runs sealed (C9). `seconds` is the time a test takes on the fake clock. That the real `go` answers in this form, and that SE's Go adapter reads it, is the programs suite (`TestRealGoJSON`, `TestRealGoAdapter`, `SE_REAL=1`). |
 | `{"terminal": false}` | RUNME runs with no terminal (headless, as a benchmark runs it). In memory the programs fake answers so; a spawned program in real mode never has a terminal |
 | `{"git_identity": null}` | Git has no identity (no `user.name`, no `user.email`). Memory only |
@@ -189,13 +189,14 @@ A scratch home has no login. The harness reaches the model through `ANTHROPIC_AP
 
 A `cli`, `prompt` or `hook` case with no `exit` must exit 0. A refusal states `"exit": 2` and its `remedy`.
 
-| Key | Must be true |
+| Key | Value |
 |---|---|
 | `exit` | The exit code |
 | `within` | Seconds: the run ends within this wall time. In a run of steps, its last step does (the steps before prepare it, such as an install). Only in a suite-only case (`"suite": true`, or an agent run) |
 | `stdout_starts` | The output starts with this text (after blank lines): what a run says first |
 | `stdout_ends` | The output ends with this text (before trailing blank lines): what a run says last |
 | `stdout_contains`, `stderr_contains` | Each text is in the output |
+| `stdout_says` | Each text is in the output in one of its wordings, split by ` \| `, in lower case: for the words of an agent |
 | `stdout_not_contains`, `stderr_not_contains` | No text is in the output |
 | `remedy` | The text follows `remedy:` in the refusal (stderr, or stdout for a dialect's deny answer) |
 | `files` | `{"path": "text"}`: the file exists and holds the text (a list: each text); `{"path": null}`: no such file, and no file in a folder of that name. A path `{home}/<path>` is in the scratch home (what an installer writes there), `{install}/<path>` in the installed SE (C01); `unchanged` reads neither |

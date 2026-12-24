@@ -9,20 +9,32 @@ import (
 	"fmt"
 	"strings"
 
+	"se/internal/errid"
 	"se/internal/msg"
 )
 
 // The values the checks write. FindingsName holds the findings of the project, thousands in a large one. FaultsName
-// holds SE's own faults (the rules se-...), a few at most. A hook and each line of the op log need SE's own faults
+// holds SE's own faults (OwnFault), a few at most. A hook and each line of the op log need SE's own faults
 // only, so their cost does not grow with the project.
 const (
 	FindingsName = "findings/checks"
 	FaultsName   = "findings/se"
+	familyName   = "findings/*" // of every part
 )
+
+// OwnFault says whether a finding of rule is a fault of SE itself, or of its setup, and not one of the project.
+func OwnFault(rule string) bool {
+	switch rule {
+	case string(errid.ToolMissing), string(errid.FormatMissing), string(errid.LogGap), string(errid.TrailerStep),
+		string(errid.SeFailed), string(errid.TestNotRun), string(errid.SetupBroken), string(errid.TestOs):
+		return true
+	}
+	return false
+}
 
 // setOf gives the value that holds the findings of rule.
 func setOf(rule string) string {
-	if strings.HasPrefix(rule, "se-") {
+	if OwnFault(rule) {
 		return FaultsName
 	}
 	return FindingsName
@@ -61,44 +73,14 @@ func New(rule, severity, p string, line int, part, cause, expectation, remedy st
 	}
 }
 
-// expectations are what each old rule of levels() expects (CK1 Open 1: one line per rule).
-func expectations() map[string]string {
-	return map[string]string{
-		"des-004":          "every contract of the project is used by an element",
-		"doc-001":          "every Markdown link resolves to a file of the repository",
-		"doc-003":          "prose has sentences of at most 25 words and no word of the blocked list, and each table has a header row (Key and Value on a key-value table)",
-		"tpl-001":          "each output of a step has every heading of the step's template",
-		"trc-001":          "every item, code file and test names an item it serves, and each ID after serves: or traces: is an item of the project",
-		lookRule:           "what rests on a text was looked at after the text changed",
-		testRule:           "each test names the requirement it verifies",
-		servedRule:         "each requirement is served by a design, by code or by a test",
-		"mod-001":          "only a module's own folder holds the entries of its block list",
-		"tst-001":          "every test passes",
-		"tst-002":          "a test names each contract use and error of the project",
-		"tst-003":          "the suite of an I/O module ran after its code and its contract last changed",
-		"tst-004":          "each test that a change reaches passes on its inputs now",
-		"tst-005":          "a test gives one result for its inputs",
-		"step.output-says": "the output of a finished step says what the step must hold",
-		ExampleRule:        "each requirement has an example: an input and the output you expect",
-		"se-001":           "every check tool that a rule needs runs",
-		"se-002":           "every stored file starts with its format line",
-		"se-003":           "SE writes every operation to the op log",
-		"se-005":           "a commit trailer names a step of the process",
-		"se-006":           "SE answers every command without a failure of its own",
-		"se-007":           "the tests run when a check needs their results",
-		"se-008":           "SE's own machinery (its hooks and installed files) is in force",
-		"se-009":           "the suite of the OS door passes on this machine",
-		"ids-001":          "each ID names one item of the project",
-		"ids-002":          "each item ID was taken from the ID service (se id)",
-		"issuerefs.defers": "the repository reads without the issues: no sentence sends the reader to an issue",
-		"issuerefs.bare":   "the repository reads without the issues: no sentence, list item or cell is only an issue reference",
-	}
-}
-
-// Expectation gives what the old rule id expects, and false for a rule with no expectation.
+// Expectation gives what the rule id expects, as its entry in the register says, and false for a rule that says nothing.
 func Expectation(rule string) (string, bool) {
-	e, ok := expectations()[rule]
-	return e, ok
+	for _, e := range errid.Rules() {
+		if e.ID.String() == rule {
+			return e.Expects, e.Expects != ""
+		}
+	}
+	return "", false
 }
 
 // Shape gives an old finding (api.Finding) the one shape. A closed finding (no cause) and a rule with no
@@ -106,16 +88,16 @@ func Expectation(rule string) (string, bool) {
 func Shape(f Finding) (msg.Finding, error) {
 	e, ok := Expectation(f.Rule)
 	if !ok {
-		return msg.Finding{}, &msg.Refusal{
-			Cause:       "the rule " + f.Rule + " has no expectation",
-			Expectation: "each rule of checks/check.go levels() has one line in expectations() (CK1.1)",
-			Remedy:      "add the line of " + f.Rule + " to expectations() in se/internal/checks/finding.go"}
+		return msg.Finding{}, msg.Refuse(errid.ChecksFindingRule,
+			"the rule "+f.Rule+" has no expectation",
+			"the entry of a rule in the errors: of its module.yaml says what it expects",
+			"add expects: to the entry "+f.Rule)
 	}
 	if strings.TrimSpace(f.Cause) == "" {
-		return msg.Finding{}, &msg.Refusal{
-			Cause:       "the finding of " + f.Rule + " on " + f.Path + " has no cause: it closes the rule's findings",
-			Expectation: "an open finding with a cause",
-			Remedy:      "drop the open findings of the rule on the path instead of shaping it"}
+		return msg.Finding{}, msg.Refuse(errid.ChecksFindingClosed,
+			"the finding of "+f.Rule+" on "+f.Path+" has no cause: it closes the rule's findings",
+			"an open finding with a cause",
+			"drop the open findings of the rule on the path instead of shaping it")
 	}
 	remedy := f.Remedy
 	if strings.TrimSpace(remedy) == "" {
@@ -155,10 +137,10 @@ func messages(name string, fs []msg.Finding) ([]msg.Message, error) {
 	for i := range fs {
 		f := fs[i]
 		if seen[f.ID] {
-			return nil, &msg.Refusal{
-				Cause:       "two findings have the id " + f.ID,
-				Expectation: name + " is a set keyed by id",
-				Remedy:      "give each finding its own id: a line or a part (checks.ID)"}
+			return nil, msg.Refuse(errid.ChecksFindingTwice,
+				"two findings have the id "+f.ID,
+				name+" is a set keyed by id",
+				"give each finding its own id: a line or a part (checks.ID)")
 		}
 		seen[f.ID] = true
 		ms = append(ms, &f)

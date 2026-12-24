@@ -24,7 +24,7 @@ const (
 func band(cfg string, change map[string]string) map[string]string {
 	dir := cfg + "/skills/se/"
 	out := map[string]string{
-		dir + ".claude-plugin/plugin.json": `{"name":"se","version":"7.2.0","types":"./types/index.d.ts"}`,
+		dir + ".claude-plugin/plugin.json": `{"name":"se","version":"7.4.0","types":"./types/index.d.ts"}`,
 		dir + "hooks/hooks.json":           `{"hooks":{"SessionStart":[]},"modules":["./register.tsx"]}`,
 		dir + "hooks/register.tsx":         "export default function register() {}\n",
 	}
@@ -112,14 +112,14 @@ func TestCopilotHasNoBar(t *testing.T) {
 
 // T5: with no README in the installed folder, the line names /se:help and no path.
 func TestNoReadmeNoPath(t *testing.T) {
-	with := Identify("7.2.0", install, world(t, true, nil))
-	if !strings.Contains(with.Line, readme) || !strings.Contains(with.Line, "/se:help") || !strings.Contains(with.Line, "SE 7.2.0") {
-		t.Errorf("with a README: line %q; want SE 7.2.0, /se:help and %s", with.Line, readme)
+	with := Identify("7.4.0", install, world(t, true, nil))
+	if !strings.Contains(with.Line, readme) || !strings.Contains(with.Line, "/se:help") || !strings.Contains(with.Line, "SE 7.4.0") {
+		t.Errorf("with a README: line %q; want SE 7.4.0, /se:help and %s", with.Line, readme)
 	}
-	without := Identify("7.2.0", install, world(t, false, nil))
+	without := Identify("7.4.0", install, world(t, false, nil))
 	if strings.Contains(without.Line, "README") || strings.Contains(without.Line, "Documentation") ||
-		!strings.Contains(without.Line, "/se:help") || !strings.Contains(without.Line, "SE 7.2.0") {
-		t.Errorf("with no README: line %q; want SE 7.2.0 and /se:help, no path", without.Line)
+		!strings.Contains(without.Line, "/se:help") || !strings.Contains(without.Line, "SE 7.4.0") {
+		t.Errorf("with no README: line %q; want SE 7.4.0 and /se:help, no path", without.Line)
 	}
 	if !strings.Contains(with.Context, with.Line) || !strings.Contains(with.Context, "first answer") {
 		t.Errorf("context %q; want the line and the ask to say it in the first answer", with.Context)
@@ -133,18 +133,18 @@ func TestNoticeIsOneLine(t *testing.T) {
 	if err := f.Seed(long+"/README.md", []byte("# SE\n")); err != nil {
 		t.Fatal(err)
 	}
-	id := Identify("7.2.0", long, f)
+	id := Identify("7.4.0", long, f)
 	n := id.Notice
 	if n == "" || strings.ContainsAny(n, "\r\n") || len([]rune(n)) > 120 {
 		t.Errorf("notice %q (%d characters); want one line of 1 to 120 characters", n, len([]rune(n)))
 	}
-	if !strings.HasPrefix(n, "SE 7.2.0") || !strings.HasSuffix(n, "/.se/README.md") || !strings.Contains(n, "…") {
-		t.Errorf("notice %q; want SE 7.2.0 first, the path cut in the middle with …, README.md last", n)
+	if !strings.HasPrefix(n, "SE 7.4.0") || !strings.HasSuffix(n, "/.se/README.md") || !strings.Contains(n, "…") {
+		t.Errorf("notice %q; want SE 7.4.0 first, the path cut in the middle with …, README.md last", n)
 	}
 	if !strings.Contains(id.Context, long+"/README.md") {
 		t.Errorf("context %q; want the whole path for the agent", id.Context)
 	}
-	short := Identify("7.2.0", install, world(t, true, nil))
+	short := Identify("7.4.0", install, world(t, true, nil))
 	if short.Notice != short.Line {
 		t.Errorf("short notice %q; want the line %q as it is", short.Notice, short.Line)
 	}
@@ -156,10 +156,51 @@ func TestIdentifyCost(t *testing.T) {
 	env := term()
 	cost.AtMost(t, "bar check and identity", time.Millisecond, func() {
 		if !BarShows("claude", env, f) {
-			_ = Identify("7.2.0", install, f)
+			_ = Identify("7.4.0", install, f)
 		}
-		_ = Identify("7.2.0", install, f)
+		_ = Identify("7.4.0", install, f)
 	})
+}
+
+// Story 3: a file outside the steps, such as a glossary, is committed on a work branch: main moves only through se push.
+func TestTheAgentCommitsOnAWorkBranch(t *testing.T) {
+	b, err := os.ReadFile("../agents/se.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(strings.Join(strings.Fields(string(b)), " "), "Commit on a work branch, never on the default branch") {
+		t.Error("the agent file does not name the branch of a commit by hand")
+	}
+}
+
+// Story 4: in a project that SE does not manage, that project's rules and its habit count. So each rule of the agent file that
+// rests on SE's process, its files or its push stands below a heading that names the projects it is for.
+func TestARuleOfSEsProjectsIsForThemAlone(t *testing.T) {
+	b, err := os.ReadFile("../agents/se.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, body, _ := strings.Cut(string(b), "You are SE")
+	its := []string{"se push", "se test", "se trace", "se check", "se fits", "se note", "se step", "se <step>", "corrections.yaml", "serves:",
+		"work branch", "walk SE's process", "next step", "docs/manifest.md", "A requirement ", "/se-config"}
+	heading := ""
+	for _, part := range strings.Split(body, "\n- ") {
+		text, next, _ := strings.Cut(part, "\n\n") // the heading of the next section follows the last rule of this one
+		text = strings.Join(strings.Fields(text), " ")
+		if named := strings.Contains(heading, "SE project") || strings.Contains(heading, "se-flow manages"); !named && !strings.HasPrefix(text, "In an SE project") {
+			for _, w := range its {
+				if heading != "" && strings.Contains(text, w) {
+					t.Errorf("below %q a rule names %q: %s", heading, w, text)
+				}
+			}
+		}
+		if next != "" {
+			heading = next
+		}
+	}
+	if !strings.Contains(strings.Join(strings.Fields(body), " "), "commit on the branch that is checked out, also when it is the default branch") {
+		t.Error("the agent file does not say where a commit stands in a project that is not SE's")
+	}
 }
 
 // T11: story 1 makes the status bar the sign that SE is there. The agent file asks for an introduction only when the session
@@ -178,6 +219,17 @@ func TestTheBarIsTheSignOfSEAsStory1Says(t *testing.T) {
 	}
 	if !strings.Contains(strings.Join(strings.Fields(string(b)), " "), "Only when the session start asks for it (no status bar there), introduce yourself") {
 		t.Error("the agent file has the agent introduce itself where the bar shows")
+	}
+}
+
+// F8.h, story 3: SE gets to the point. The person reads the point first, then what they need to act on it.
+func TestTheAgentLeadsWithThePoint(t *testing.T) {
+	b, err := os.ReadFile("../agents/se.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(strings.Join(strings.Fields(string(b)), " "), "The first sentence of each answer is its point: the result, the verdict or the one question") {
+		t.Error("the agent file does not make the agent lead with the point")
 	}
 }
 

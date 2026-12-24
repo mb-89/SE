@@ -6,6 +6,7 @@ import (
 
 	"se/internal/api"
 	"se/internal/checks"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/state"
@@ -14,11 +15,11 @@ import (
 // The findings of the tests (CK3.4, F26.b, F26.c).
 const (
 	// TestRule is the rule of a test that failed (C05, F27).
-	TestRule = "tst-001"
+	TestRule = string(errid.TestFailed)
 	// AffectedRule is the rule of a test that a change reached and that has no pass since.
-	AffectedRule = "tst-004"
+	AffectedRule = string(errid.TestAffected)
 	// FlakyRule is the rule of a test that gave a pass and a fail on the same inputs: a note, no error.
-	FlakyRule = "tst-005"
+	FlakyRule = string(errid.TestFlaky)
 )
 
 // The end of the cause of each finding, after the name of the test: idOf takes it off.
@@ -31,6 +32,27 @@ const (
 // Waits says whether a finding of the rule waits for a pass of its test: se test runs the test again, and a pass closes
 // the finding.
 func Waits(rule string) bool { return rule == TestRule || rule == AffectedRule }
+
+// Judged says whether a run of the tests judges the findings of the rule.
+func Judged(rule string) bool { return Waits(rule) || rule == FlakyRule }
+
+// AllPass closes the findings that wait for a pass: the test command of the project ran, and the tests passed.
+func AllPass(x sio.IO) error {
+	open, err := checks.Open(x)
+	if err != nil {
+		return err
+	}
+	var closed []api.Finding
+	for _, f := range open.Findings {
+		if Waits(f.Rule) {
+			closed = append(closed, api.Closed(f.Rule, f.Path))
+		}
+	}
+	if len(closed) == 0 {
+		return nil
+	}
+	return checks.Apply(x, closed)
+}
 
 // findings gives the findings of the tests that ran: the three rules closed on each test file, then the findings of each
 // test.
@@ -59,7 +81,7 @@ func findings(tests []Result) []api.Finding {
 	return out
 }
 
-// leveled gives fs with the two rules of CK3.4 at the levels that the project sets (finding.<rule>); one that is off is
+// leveled gives fs with the two rules of CK3.4 at the levels that the project sets (rule.<id>.level); one that is off is
 // left out.
 func leveled(x sio.IO, fs []api.Finding) []api.Finding {
 	var out []api.Finding

@@ -8,6 +8,7 @@ import (
 	"cmp"
 	"maps"
 	"path"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -29,13 +30,17 @@ type Reading struct {
 	Folders []string    // the folders git works in (-C, --work-tree, --git-dir), as targets are given: a write when outside the repository
 	Links   [][2]string // each link ln, cp or rsync makes and the file it leads to, as targets are given
 	Hits    []Hit       // the entries the line meets
+	Places  []string    // the folder that each command works in, cd left out, as targets are given; "" is the call's own
 	Commits bool        // the line runs git commit in this repository
+	Adds    []string    // what git add of the line takes, as paths or patterns of the repository; "." for all of it
+	Updates []string    // the same of git add -u, git commit -a and the paths of git commit: only files that Git tracks
 
 	paths    []Entry // the paths of the repository a rule guards
 	commands []Entry // the commands the rules match
 	chats    []int   // where each se of the line ends (in runes): WithChat puts the chat ID after it
 	branch   string  // the branch the line switched to (moved), for the git commands after it
 	moved    bool
+	made     []string // the tags that the line made, for the pushes after it
 	// rel gives the path in the repository of a path as targets are given; false outside the repository
 	rel func(t string) (string, bool)
 }
@@ -50,7 +55,7 @@ func Written(t string, rel func(string) (string, bool), paths []Entry) Reading {
 // Standing gives the hits that stand: an entry with no branch, and an entry with {dev} or {release} whose git
 // command writes that branch: the default branch, found as se push finds it (C29 use 10), or the release branch
 // rel. The cause of such a hit names the command and the branch. With no default branch known, no {dev} entry
-// stands: se push refuses then. In a project that se-flow manages (flow) each usual name of one stands for it.
+// stands: se push refuses then. An entry with {tag} stands when the command writes a tag of the remote (writesTag). In a project that se-flow manages (flow) each usual name of one stands for it.
 func (rd Reading) Standing(g sio.VersionControl, rel string, flow func() bool) []Hit {
 	var out []Hit
 	var defs []string
@@ -58,6 +63,13 @@ func (rd Reading) Standing(g sio.VersionControl, rel string, flow func() bool) [
 	for _, h := range rd.Hits {
 		if h.branch == "" {
 			out = append(out, h)
+			continue
+		}
+		if h.branch == anyTag {
+			if i := slices.IndexFunc(h.names, func(n string) bool { return writesTag(g, n, h.made) }); i >= 0 {
+				h.Cause += ": " + shown(strings.Join(h.words, " ")) + " writes " + tagText(h.names[i])
+				out = append(out, h)
+			}
 			continue
 		}
 		if !read {
@@ -111,6 +123,9 @@ func Read(line string, env map[string]string, rel func(string) (string, bool), p
 	if vars == nil {
 		vars = map[string]string{}
 	}
+	if h := sio.HomeOn("", vars); h != "" { // bash sets HOME where the daemon's environment has none
+		vars["HOME"] = h
+	}
 	rd.line(line, vars, "", 0)
 	return rd
 }
@@ -130,6 +145,7 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 		dir  string
 		vars map[string]string
 	}
+	var left []string     // the folders that pushd left
 	var subshells []frame // the folder and the variables before each open subshell: they come back at its end
 	for _, c := range turned(cmds) {
 		if n := len(subshells); c.Sub > 0 {
@@ -189,13 +205,13 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 				switch {
 				case !isKnown(t) || t == "{}": // the file that find or xargs puts there
 					continue
-				case path.IsAbs(t):
-					t = path.Clean(t)
+				case isAbs(t):
+					t = clean(t)
 				case base == unknownDir:
 					astray = append(astray, t)
 					continue
 				default:
-					t = path.Join(base, t)
+					t = join(base, t)
 				}
 				rd.Targets = append(rd.Targets, t)
 				written = append(written, t)
@@ -226,7 +242,7 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 				rd.Folders = append(rd.Folders, gitAt)
 			}
 			for _, p := range gitPlaces(args, vars) {
-				if writesIn && isKnown(p) && (path.IsAbs(p) || gitAt != unknownDir) {
+				if writesIn && isKnown(p) && (isAbs(p) || gitAt != unknownDir) {
 					rd.Folders = append(rd.Folders, join(gitAt, p))
 				}
 			}
@@ -234,6 +250,7 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 			_, in := rd.rel(gitAt)
 			if elsewhere := gitAt == unknownDir && at != unknownDir; in && !elsewhere { // a git command in this repository
 				rd.git(args, vars)
+				rd.adds(gitAt, args)
 			}
 			if at != unknownDir && gitEmpties(args) { // the untracked files git stash --all and git clean -dx take
 				trees = append(trees, tree{dir: gitAt, untracked: true})
@@ -253,9 +270,12 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 		if len(args) == 0 {
 			continue
 		}
-		if args[0] == "cd" {
-			dir = cd(dir, args[1:], vars["HOME"])
+		if moves(args[0]) {
+			dir, left = enter(dir, left, args, vars["HOME"])
 			continue
+		}
+		if gitAt != unknownDir && !slices.Contains(rd.Places, gitAt) {
+			rd.Places = append(rd.Places, gitAt)
 		}
 		if args[0] == "export" {
 			for _, a := range args[1:] {
@@ -302,7 +322,7 @@ func turned(cmds []shell.Simple) []shell.Simple {
 				}
 			}
 		}
-		if name == "" || slices.Contains(c.Words, "cd") {
+		if name == "" || slices.ContainsFunc(c.Words, moves) {
 			out = append(out, c)
 			continue
 		}
@@ -330,22 +350,79 @@ func WithChat(line string, env map[string]string, chat string) string {
 	return string(rs)
 }
 
-// git reads a git command in the repository: the entries with {dev} or {release} it matches, with the branches it
-// writes, and the branch it switches to.
+// git reads a git command in the repository: the entries with {dev}, {release} or {tag} it matches, with the branches
+// or the tags it writes, the branch it switches to, and the tag it makes.
 func (rd *Reading) git(args []string, vars map[string]string) {
 	sub, rest, _ := gitSub(args[1:])
 	names := landed(sub, rest)
 	for _, e := range rd.commands {
-		if ok, branch, _ := Match(e.Match, args, vars); ok && branch != "" && len(names) > 0 {
-			rd.Hits = append(rd.Hits, Hit{Entry: e, words: args, branch: branch, names: names, on: rd.branch, moved: rd.moved})
+		ok, branch, _ := Match(e.Match, args, vars)
+		if !ok || branch == "" {
+			continue
+		}
+		writes := names
+		if branch == anyTag {
+			writes = tagged(sub, rest)
+		}
+		if len(writes) > 0 {
+			rd.Hits = append(rd.Hits, Hit{Entry: e, words: args, branch: branch, names: writes, made: slices.Clone(rd.made), on: rd.branch, moved: rd.moved})
 		}
 	}
 	if sub == "commit" {
 		rd.Commits = true
 	}
+	if sub == "tag" && gitWritesIn(args) {
+		if c := landGrammar(sub).read(rest); len(c.plain) > 0 && !c.has("d", "delete") {
+			rd.made = append(rd.made, c.plain[0])
+		}
+	}
 	if b, ok := switched(sub, rest); ok {
 		rd.branch, rd.moved = b, true
 	}
+}
+
+// adds keeps what a git add or a git commit takes beside what is staged already: the paths it names, from the folder at,
+// or all with --all and no path. A path that the guard cannot read is left out.
+func (rd *Reading) adds(at string, args []string) {
+	sub, rest, _ := gitSub(args[1:])
+	to, g, all := &rd.Adds, grammar{long: "chmod pathspec-from-file"}, []string{"A", "all"}
+	switch sub {
+	case "add":
+		if g.read(rest).has("u", "update") {
+			to, all = &rd.Updates, []string{"u", "update"}
+		}
+	case "commit":
+		to, g, all = &rd.Updates, landGrammar(sub), []string{"a", "all"}
+	default:
+		return
+	}
+	c := g.read(rest)
+	if len(c.plain) == 0 && c.has(all...) {
+		*to = append(*to, ".")
+	}
+	for _, p := range c.plain {
+		if !isKnown(p) {
+			continue
+		}
+		if q, ok := rd.rel(join(at, p)); ok {
+			*to = append(*to, q)
+		}
+	}
+}
+
+// Takes says whether one of the paths or patterns of Adds or Updates takes the path p of the repository.
+func Takes(adds []string, p string) bool {
+	return slices.ContainsFunc(adds, func(a string) bool {
+		if a == "." {
+			return true
+		}
+		for q := p; q != "."; q = path.Dir(q) {
+			if ok, _ := path.Match(a, q); ok || a == q {
+				return true
+			}
+		}
+		return false
+	})
 }
 
 // strip removes the prefixes (env, timeout, xargs, exec, sudo and the like) with their options,
@@ -403,20 +480,55 @@ const unknownDir = "?"
 
 // cd gives the folder after `cd args` from dir; home is HOME, where cd with no folder goes ("" unknown).
 func cd(dir string, args []string, home string) string {
-	for len(args) > 0 && (args[0] == "-P" || args[0] == "-L" || args[0] == "-e" || args[0] == "--") {
+	for len(args) > 0 && slices.Contains([]string{"-P", "-L", "-e", "--", "-path", "-literalpath"}, args[0]) {
 		args = args[1:]
 	}
 	if len(args) == 0 {
 		args = []string{cmp.Or(home, "-")}
 	}
 	switch {
-	case args[0] == "-" || !isKnown(args[0]) || dir == unknownDir && !path.IsAbs(args[0]):
+	case args[0] == "-" || !isKnown(args[0]):
 		return unknownDir
-	case path.IsAbs(args[0]):
-		return path.Clean(args[0])
+	case len(args[0]) > 2 && args[0][1] == ':' && !isAbs(args[0]):
+		return dir // C:Usersme: bash took the backslashes of a path with no quotes, so this cd fails
+	case dir == unknownDir && !isAbs(args[0]):
+		return unknownDir
 	}
-	return path.Join(dir, args[0])
+	return join(dir, args[0])
 }
+
+// turn is the argument of pushd that turns its list of folders.
+var turn = regexp.MustCompile(`^[+-]\d+$`)
+
+// moves says whether the command w changes the folder of the shell.
+func moves(w string) bool { return slices.Contains([]string{"cd", "pushd", "popd"}, w) }
+
+// enter gives the folder after a command that moves, and the folders that pushd left, the last one at the end.
+func enter(dir string, left, args []string, home string) (string, []string) {
+	n := len(left)
+	switch args[0] {
+	case "cd":
+		return cd(dir, args[1:], home), left
+	case "pushd":
+		if len(args) > 1 && !turn.MatchString(args[1]) {
+			return cd(dir, args[1:], home), append(slices.Clone(left), dir)
+		}
+		if len(args) == 1 && n > 0 { // the two change places
+			return left[n-1], append(slices.Clone(left[:n-1]), dir)
+		}
+	case "popd":
+		if len(args) == 1 && n > 0 {
+			return left[n-1], left[:n-1]
+		}
+	}
+	return unknownDir, left
+}
+
+// isAbs says whether the path p of a command is absolute, on any system.
+func isAbs(p string) bool { return path.IsAbs(p) || sio.Drive(p) }
+
+// clean cleans a path of a command; Windows takes both slashes.
+func clean(p string) string { return path.Clean(strings.ReplaceAll(p, `\`, "/")) }
 
 // inside gives a file the entry e names: its file, or a file in its folder. A file in a folder entry stands as
 // chat.yaml, as the chat layers in .se/sessions/ are named (C04).

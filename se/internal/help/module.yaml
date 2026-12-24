@@ -1,6 +1,7 @@
 # The manifest of the element Help (manifest/1, MF1.2). The format is in se/internal/resolve/manifest.go.
 template: manifest/1
 element: help
+short: hlp # the prefix of all that the module registers
 commands:
   - name: help
     purpose: answer a question about SE from the help entries
@@ -17,6 +18,21 @@ commands:
         help: the question or the words to search for; without it, the general help
         positional: true
 
+# The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
+# goes stands in gone.
+errors:
+  - id: hlp-001
+    name: help.question
+    description: SE takes one question at a time.
+    remedy: write it after the command, like se help <word>
+    level: error
+    fixed: the request lacks what SE needs to do it
+  - id: hlp-002
+    name: help.templates
+    description: SE cannot read the forms of its documents, so it cannot explain their fields.
+    remedy: correct the form that the line names; if you did not change one, run RUNME setup repair
+    level: error
+    fixed: the command stopped here, and nothing after it ran
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Help"

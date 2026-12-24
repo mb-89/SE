@@ -12,14 +12,15 @@ import (
 	"strings"
 	"sync"
 
+	"se/internal/errid"
 	"se/internal/items/values"
 	"se/internal/msg"
 )
 
 // The rules of the derivation findings. Each has the severity error.
 const (
-	RuleValueFlow   = "values.flow"   // a derivation that does more than calculate (C11.c)
-	RuleValueDerive = "values.derive" // a derivation that cannot compute: units, cycle, input, division by zero
+	RuleValueFlow   = string(errid.ValuesFlow)   // a derivation that does more than calculate (C11.c)
+	RuleValueDerive = string(errid.ValuesDerive) // a derivation that cannot compute: units, cycle, input, division by zero
 )
 
 // fieldDerived is the derived field of items/get with the computed values of the item itself.

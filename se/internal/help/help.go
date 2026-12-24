@@ -10,6 +10,7 @@ import (
 	"strings"
 	"unicode"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/resolve"
@@ -26,11 +27,12 @@ const (
 type Entry struct {
 	Element string
 	Topic   string
-	Kind    string // command, parameter, guard, term, topic or rule
+	Kind    string // command, parameter, guard, error, term, topic or rule
 	Text    string
 	See     []string
 	Places  map[string]string // a command's places
 	Purpose string            // a command's purpose
+	Was     []string          // the IDs that an error or a rule had before
 }
 
 // Entries gives the help entries of the items of registry/manifests, in their order. A command entry carries the
@@ -44,16 +46,16 @@ func Entries(items []*msg.Item) ([]Entry, error) {
 			err = json.Unmarshal(b, &m)
 		}
 		if err != nil {
-			return nil, &msg.Refusal{Cause: it.Path + ": the item's fields are no manifest: " + err.Error(),
-				Expectation: "an item of registry/manifests with the fields of " + resolve.Template,
-				Remedy:      "check the writer of registry/manifests"}
+			return nil, msg.Refuse(errid.ResolveManifest, it.Path+": the item's fields are no manifest: "+err.Error(),
+				"an item of registry/manifests with the fields of "+resolve.Template,
+				"check the writer of registry/manifests")
 		}
 		cmds := map[string]resolve.Command{}
 		for _, c := range m.Commands {
 			cmds[c.Name] = c
 		}
 		for _, e := range m.Help {
-			x := Entry{Element: m.Element, Topic: e.Topic, Kind: e.Kind, Text: e.Text, See: e.See}
+			x := Entry{Element: m.Element, Topic: e.Topic, Kind: e.Kind, Text: e.Text, See: e.See, Was: e.Was}
 			if c, ok := cmds[e.Topic]; ok && e.Kind == "command" {
 				x.Places, x.Purpose = c.Places, c.Purpose
 			}
@@ -70,8 +72,8 @@ func EntriesOf(v sio.Value) ([]Entry, error) {
 	for _, m := range v.Messages {
 		it, ok := m.(*msg.Item)
 		if !ok {
-			return nil, &msg.Refusal{Cause: fmt.Sprintf("registry/manifests holds a %s, not an item", msg.NameOf(m)),
-				Expectation: "registry/manifests holds items", Remedy: "check the writer of registry/manifests"}
+			return nil, msg.Refuse(errid.MsgType, fmt.Sprintf("registry/manifests holds a %s, not an item", msg.NameOf(m)),
+				"registry/manifests holds items", "check the writer of registry/manifests")
 		}
 		items = append(items, it)
 	}
@@ -137,8 +139,8 @@ func Ask(p sio.HubPort, ts *templates.Set, ask msg.Message) ([]msg.Message, erro
 }
 
 func outside(cause string) *msg.Refusal {
-	return &msg.Refusal{Cause: cause, Expectation: "help/ask takes at most the argument question, a text",
-		Remedy: "ask with the question as text, or with no argument for the general help"}
+	return msg.Refuse(errid.HelpQuestion, cause, "help/ask takes at most the argument question, a text",
+		"ask with the question as text, or with no argument for the general help")
 }
 
 // Answer searches es for question (H2): a topic; else the entry whose topic words are all words of the question,
@@ -150,9 +152,21 @@ func Answer(es []Entry, question string) *msg.Answer {
 		return general(es)
 	}
 	low := strings.ToLower(strings.TrimRight(q, "?!. "))
-	if hit := matching(es, func(e Entry) bool { return strings.ToLower(e.Topic) == low }); len(hit) > 0 {
+	named := func(topic string) []Entry {
+		return matching(es, func(e Entry) bool { return strings.ToLower(e.Topic) == topic })
+	}
+	if hit := named(low); len(hit) > 0 {
 		return one(hit)
 	}
+	if hit := matching(es, func(e Entry) bool { return slices.Contains(e.Was, low) }); len(hit) > 0 { // an ID of before (ER1.7)
+		a := one(hit[:1])
+		a.Text = "This is " + hit[0].Topic + " now. " + a.Text
+		return a
+	}
+	if hit := named(guard + low); len(hit) > 0 { // a refusal of a guard names it without the word guard (ER1.2)
+		return one(hit)
+	}
+
 	qw := words(q)
 	best, size := "", 0
 	tie := false
@@ -191,6 +205,9 @@ func Answer(es []Entry, question string) *msg.Answer {
 	return &msg.Answer{
 		Text: fmt.Sprintf("no help entry for %q; se help lists the commands, se help <word> searches the entries", q)}
 }
+
+// guard starts the topic of a guard, before its name.
+const guard = "guard."
 
 func matching(es []Entry, ok func(Entry) bool) []Entry {
 	var out []Entry

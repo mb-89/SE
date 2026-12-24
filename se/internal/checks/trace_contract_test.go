@@ -35,7 +35,7 @@ func published(t *testing.T, fixture, on string, open ...string) *msg.Trace {
 		looks = append(looks, Look{At: g.nodes[g.at[id]], On: g.nodes[g.at[on]]})
 	}
 	h := fakehub.New(t, "checks")
-	if err := h.Port().Write(TraceName, traceOf(g, looks)); err != nil {
+	if err := h.Port().Write(TraceName, traceOf(g, looks, nil)); err != nil {
 		t.Fatalf("the write: %v", err)
 	}
 	v := h.Read(TraceName)

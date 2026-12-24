@@ -6,11 +6,22 @@ import (
 	"time"
 
 	"se/internal/app"
+	"se/internal/cli"
+	"se/internal/help"
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
+	"se/internal/pages"
+	"se/internal/pages/data"
 )
+
+// answerers gives the answers that the daemon runs: those of the command line, of the pages and of the help.
+func answerers() []app.Answerer {
+	return append(app.Answerers(),
+		app.On(pages.ModuleName, func(p sio.HubPort, x sio.IO) (func(), error) { return data.ServeCockpit(p, x.VCS) }),
+		app.On(help.ModuleName, func(p sio.HubPort, _ sio.IO) (func(), error) { return help.Serve(p) }))
+}
 
 // answers is the part of the daemon that runs the answers a of one element in each workspace it opens. They run once,
 // in the daemon, whatever number of sessions and shells ask.
@@ -29,7 +40,7 @@ func startAnswers(mem *files.Memory, env map[string]string, top string, h sio.Hu
 	x.Hub = h
 	stop, err := a.Serve(x)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "se hub: the answers of %s do not start in %s: %v\n", a.Module, top, err)
+		fmt.Fprintf(os.Stderr, "se hub: the answers of %s do not start in %s\n%s\n", a.Module, top, cli.RefusedLine(err))
 		stop = func() {}
 	}
 	return func() {

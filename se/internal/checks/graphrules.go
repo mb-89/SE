@@ -4,8 +4,10 @@ import (
 	"fmt"
 	"path"
 	"slices"
+	"strings"
 
 	"se/internal/api"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/items"
 	"se/internal/state"
@@ -15,10 +17,8 @@ import (
 // findings runs them when a node changed, and a check without an owner once, at its end. Each is a pure function of the
 // graph.
 
-const (
-	testRule   = "trace.test-not-requirement" // a test that names no requirement (F31.b)
-	servedRule = "trace.unserved"             // a requirement that nothing serves (F57.a)
-)
+// testRule is trace.test-not-requirement: a test that names no requirement (F31.b).
+const testRule = string(errid.TraceTestNotRequirement)
 
 // graphRule is one rule of the graph. Its findings have no severity: atLevel gives it.
 type graphRule struct {
@@ -28,7 +28,7 @@ type graphRule struct {
 
 // graphRules are the rules of the graph; the open looks are a rule of their own, for they ask Git (looks).
 func graphRules() []graphRule {
-	return []graphRule{{testRule, testsWithoutRequirement}, {servedRule, unserved}}
+	return []graphRule{{testRule, testsWithoutRequirement}}
 }
 
 // graphIDs are the IDs of the rules of the graph.
@@ -104,8 +104,8 @@ func keptGraph(ids []string, fs []Finding) (out []keptFile, err error) {
 	return out, nil
 }
 
-// byFile gives one finding for each file of the nodes, in the order of the graph, at the line of its first node.
-func byFile(nodes []Node, find func(ns []Node) Finding) []Finding {
+// perFile gives one finding for each file of the nodes, in the order of the graph, at the line of its first node.
+func perFile(nodes []Node, find func(ns []Node) Finding) []Finding {
 	by, order := map[string][]Node{}, []string{}
 	for _, n := range nodes {
 		if by[n.Path] == nil {
@@ -122,80 +122,58 @@ func byFile(nodes []Node, find func(ns []Node) Finding) []Finding {
 	return out
 }
 
-// testsWithoutRequirement is trace.test-not-requirement: the tests of a file with a trace line that name no requirement. A
-// test that names what the graph does not know is silent: trc-001 and nameless tell of it, and tst-002 of a contract use.
-// So is one that names an item of no kind, for it can be a requirement.
+// testsWithoutRequirement is trace.test-not-requirement: the tests of a file with a trace line that name no requirement,
+// one finding for a file, with a part for each test.
 func testsWithoutRequirement(g *graph) []Finding {
-	names := func(n Node) (others []string, bare bool) {
-		for _, l := range n.On {
-			i, _, ok := g.find(l.ID)
-			if !ok || g.nodes[i].Kind == "" || g.nodes[i].Kind == items.KindRequirement {
-				return nil, false
-			}
-			others = append(others, l.ID)
-		}
-		return others, true
-	}
-	var bare []Node
-	for _, n := range g.nodes {
-		if n.Kind != kindTest {
-			continue
-		}
-		if _, is := names(n); is {
-			bare = append(bare, n)
-		}
-	}
-	return byFile(bare, func(ns []Node) Finding {
-		var said []string
-		for _, n := range ns {
-			s := n.Name
-			if s == "" { // a file that is one test
-				s = path.Base(n.Path)
-			}
-			if others, _ := names(n); len(others) > 0 {
-				s += " (serves " + few(others) + ")"
-			}
-			said = append(said, s)
-		}
+	return perFile(g.bareTests(), func(ns []Node) Finding {
 		head := "1 test names"
 		if len(ns) > 1 {
 			head = fmt.Sprintf("%d tests name", len(ns))
 		}
-		return Finding{Cause: fmt.Sprintf("%s: %s no requirement: %s", ns[0].Path, head, few(said)),
+		said := []string{head + " no requirement"}
+		for i, n := range ns {
+			if i == maxParts {
+				said = append(said, fmt.Sprintf("and %d more", len(ns)-maxParts))
+				break
+			}
+			s := n.Name
+			if s == "" { // a file that is one test
+				s = path.Base(n.Path)
+			}
+			if others, _ := g.servesNoRequirement(n); len(others) > 0 {
+				s += " (serves " + few(others) + ")"
+			}
+			said = append(said, fmt.Sprintf("%c. %s", 'a'+i, s))
+		}
+		return Finding{Cause: strings.Join(said, "\n"),
 			Remedy: "write above each test the comment line serves: <id>, with the ID of its requirement"}
 	})
 }
 
-// unserved is trace.unserved: the requirements that no design, no code and no test names. While the project has none that
-// is served, it says nothing: the requirements come before the design.
-func unserved(g *graph) []Finding {
-	var open []Node
-	some := false
-	for i, n := range g.nodes {
-		if n.Kind != items.KindRequirement {
-			continue
+// maxParts is how many parts a finding names, a to z; one line counts the rest.
+const maxParts = 26
+
+// bareTests gives the tests that name no requirement.
+func (g *graph) bareTests() []Node {
+	var out []Node
+	for _, n := range g.nodes {
+		if _, is := g.servesNoRequirement(n); n.Kind == kindTest && is {
+			out = append(out, n)
 		}
-		if slices.ContainsFunc(g.below[i], func(e edge) bool {
-			return e.why == whyServes && stage(g.nodes[e.to].Kind) > stage(items.KindRequirement)
-		}) {
-			some = true
-			continue
-		}
-		open = append(open, n)
 	}
-	if !some {
-		return nil
+	return out
+}
+
+// servesNoRequirement says whether the test n names nothing but items of a known other kind, and gives them. A test that
+// names what the graph does not know is silent: trace.nothing and nameless tell of it, and test.missing of a contract use.
+// So is one that names an item of no kind, for it can be a requirement.
+func (g *graph) servesNoRequirement(n Node) (others []string, is bool) {
+	for _, l := range n.On {
+		i, _, ok := g.find(l.ID)
+		if !ok || g.nodes[i].Kind == "" || g.nodes[i].Kind == items.KindRequirement {
+			return nil, false
+		}
+		others = append(others, l.ID)
 	}
-	return byFile(open, func(ns []Node) Finding {
-		var ids []string
-		for _, n := range ns {
-			ids = append(ids, n.ID)
-		}
-		head := "1 requirement has"
-		if len(ns) > 1 {
-			head = fmt.Sprintf("%d requirements have", len(ns))
-		}
-		return Finding{Cause: fmt.Sprintf("%s: %s no design, no code and no test: %s", ns[0].Path, head, few(ids)),
-			Remedy: "add serves: <id> to what serves it; or drop the requirement, or put it into the backlog"}
-	})
+	return others, true
 }

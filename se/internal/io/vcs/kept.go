@@ -12,7 +12,6 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
-	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -258,15 +257,26 @@ func (r *Real) Show(ref, p string) ([]byte, error) {
 }
 
 // Files: see sio.VersionControl. It walks the tree of ref, or of a part of it, through the kept process; a submodule is listed as a
-// path, as `git ls-tree -r` lists it. The list of the last commit is kept: no process starts for it again.
-func (r *Real) Files(ref string) ([]string, error) {
-	var out []string
-	id, err := r.tip(ref)
-	if err == nil {
-		if l := r.list.Load(); l != nil && l.id == id {
-			return slices.Clone(l.files), nil
+// path, as `git ls-tree -r` lists it. The list of the last commit is kept, and for a part of a tree the last list of each
+// ref: no process starts for it again.
+func (r *Real) Files(ref string) (out []string, err error) {
+	name, below, part := strings.Cut(ref, ":")
+	below = path.Clean(below)
+	part = part && below != "."
+	asked, local := "", r.Local
+	if part {
+		asked, local = ref, about(local, below)
+	}
+	if id, no := r.tip(name); no == nil {
+		if l, ok := r.facts().filesOf(id, asked, below, local); ok {
+			return l.files, l.err
 		}
-		ref = id
+		defer func() {
+			if err == nil || errors.Is(err, sio.ErrNotFound) {
+				r.facts().keepFiles(asked, local, listed{id, out, err})
+			}
+		}()
+		name = id
 	}
 	var walk func(tree, prefix string) error
 	walk = func(tree, prefix string) error {
@@ -302,10 +312,9 @@ func (r *Real) Files(ref string) ([]string, error) {
 		}
 		return nil
 	}
-	at, p, _ := strings.Cut(ref, ":")
-	tree, prefix := at+"^{tree}", ""
-	if p = path.Clean(p); p != "." {
-		tree, prefix = at+":"+p, p+"/"
+	tree, prefix := name+"^{tree}", ""
+	if part {
+		tree, prefix = name+":"+below, below+"/"
 		_, typ, _, err := r.ask("info", tree)
 		switch {
 		case errors.Is(err, errMissing):
@@ -313,13 +322,10 @@ func (r *Real) Files(ref string) ([]string, error) {
 		case err != nil:
 			return nil, err
 		case typ == "blob":
-			return []string{p}, nil
+			return []string{below}, nil
 		}
 	}
-	walked := walk(tree, prefix)
+	err = walk(tree, prefix)
 	sort.Strings(out)
-	if err == nil && walked == nil {
-		r.list.Store(&listed{id, slices.Clone(out)})
-	}
-	return out, walked
+	return out, err
 }

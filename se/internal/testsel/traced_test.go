@@ -69,7 +69,7 @@ func reqStates(t *testing.T, x sio.IO) string {
 }
 
 // The case of the experiment with no commit between: the tests are new and pass, the person changes the text, and
-// se test is green again. Its answer names the suspect with both texts, and the finding trc-002 is open until the test
+// se test is green again. Its answer names the suspect with both texts, and the finding chk-027 is open until the test
 // changes.
 func TestSeTestTellsTheSuspect(t *testing.T) {
 	x, write, _ := feeWorld(t)
@@ -92,10 +92,10 @@ func TestSeTestTellsTheSuspect(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return slices.ContainsFunc(o.Findings, func(f checks.Finding) bool { return f.Rule == "trc-002" })
+		return slices.ContainsFunc(o.Findings, func(f checks.Finding) bool { return f.Rule == "chk-027" })
 	}
 	if !open() {
-		t.Error("no open finding trc-002")
+		t.Error("no open finding chk-027")
 	}
 	x.Clock.(*clock.Fake).Advance(time.Minute)
 	Test(x, []string{"--all"}, nil)

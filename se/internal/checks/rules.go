@@ -1,6 +1,7 @@
 package checks
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -12,9 +13,9 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"se/internal/api"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/items"
-	"se/internal/msg"
 	"se/internal/state"
 	"se/internal/vc"
 	wstate "se/internal/work/state"
@@ -129,7 +130,7 @@ func ids(s string) []string {
 	return out
 }
 
-// untraced is trc-001 (C30): an item, code file or test that traces to nothing. A story is the top of the trace; a
+// untraced is chk-028 (C30): an item, code file or test that traces to nothing. A story is the top of the trace; a
 // backlogged item is clipped from it (F53.b). A code file in a module's folder traces to its module: a module of
 // modules.yaml, or an element with a manifest.
 func untraced(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
@@ -167,7 +168,7 @@ func untraced(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
 	if module && !slices.ContainsFunc(to, vc.ItemForm) {
 		return nil
 	}
-	switch one, ok := t.holds("trc-001", traceIDs(to)); {
+	switch one, ok := t.holds(string(errid.TraceNothing), traceIDs(to)); {
 	case !ok:
 		return nil
 	case one || module:
@@ -251,11 +252,7 @@ func wholeIDs(to []string) []string {
 
 // shaped says whether a document of the process traces the code file p (wstate.Traced), and where it can be named.
 func (t *checkRun) shaped(p string, b []byte) (doc string, ok bool) {
-	var holds []msg.Hold
-	for _, s := range t.steps() {
-		holds = append(holds, s.Holds...)
-	}
-	return wstate.Traced(holds, p, string(b), func(p string) string {
+	return wstate.Traced(t.outputs(), p, string(b), func(p string) string {
 		t.rests.links = append(t.rests.links, p)
 		text, _ := t.read(p) // a document that is not there names nothing
 		return string(text)
@@ -318,7 +315,7 @@ func headings(b []byte) []string {
 	return out
 }
 
-// templateGap is tpl-001 (C05, F8): each heading of the step's template that an output of the step lacks, in an
+// templateGap is chk-032 (C05, F8): each heading of the step's template that an output of the step lacks, in an
 // SE project. The template is `templates/<template>.md` as the process model names it for the step (C15).
 func templateGap(x sio.IO, t *checkRun, p string, b []byte) []Finding {
 	if !t.se() {
@@ -343,15 +340,28 @@ func templateGap(x sio.IO, t *checkRun, p string, b []byte) []Finding {
 	return out
 }
 
-// blockUse is mod-001 (C17, F38): an entry of another module's block list in a code file.
+// blockUse is chk-033 (C17, F38): each line of a code file with an entry of another module's block list.
 func blockUse(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
-	ms := t.modules("mod-001")
+	ms := t.modules(string(errid.ModuleBlock))
 	own, _ := ModuleOf(ms, p)
 	var out []Finding
 	for _, m := range ms {
 		for _, e := range m.Blocks {
-			if m.Name != own.Name && strings.Contains(string(b), e) {
-				out = append(out, Finding{Line: lineOf(b, e), Cause: "holds " + e + " of " + m.Name + "'s block list",
+			if m.Name == own.Name || e == "" {
+				continue
+			}
+			for line, at := 0, 0; ; {
+				i := bytes.Index(b[at:], []byte(e))
+				if i < 0 {
+					break
+				}
+				at += i + len(e)
+				if n := bytes.Count(b[:at-len(e)], []byte("\n")) + 1; n > line {
+					line = n
+				} else {
+					continue // the same line holds it twice
+				}
+				out = append(out, Finding{Line: line, Cause: "holds " + e + " of " + m.Name + "'s block list",
 					Remedy: "call the module " + m.Name + " instead"})
 			}
 		}
@@ -359,10 +369,10 @@ func blockUse(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
 	return out
 }
 
-// staleSuite is tst-003 (C17, F39): a file of an I/O module whose code and contract changed since its suite last
+// staleSuite is chk-036 (C17, F39): a file of an I/O module whose code and contract changed since its suite last
 // passed against the real module (E7 keeps that pass).
 func staleSuite(x sio.IO, t *checkRun, p string, _ []byte) []Finding {
-	m, ok := ModuleOf(t.modules("tst-003"), p)
+	m, ok := ModuleOf(t.modules(string(errid.TestRealOld)), p)
 	if !ok || !m.IO {
 		return nil
 	}
@@ -371,7 +381,7 @@ func staleSuite(x sio.IO, t *checkRun, p string, _ []byte) []Finding {
 	if !asked {
 		args, _ := json.Marshal(map[string]string{"module": m.Name, "folder": m.Folder})
 		v, err := api.Call(x, "E7.io_stale", args)
-		t.miss("tst-003", err)
+		t.miss(string(errid.TestRealOld), err)
 		stale = v == true
 		if err == nil { // else the next file of the module tells it too
 			t.stale[m.Name] = stale
@@ -384,7 +394,7 @@ func staleSuite(x sio.IO, t *checkRun, p string, _ []byte) []Finding {
 		Remedy: "run " + m.Suite + " against the real module"}}
 }
 
-// untested is tst-002 (C17, F39): each contract use and error of the project's contracts that no test names in a
+// untested is chk-035 (C17, F39): each contract use and error of the project's contracts that no test names in a
 // comment line `serves: <C..>.u<n>`.
 func untested(_ sio.IO, t *checkRun, _ string, b []byte) []Finding {
 	var doc struct {

@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/items/filter"
 	"se/internal/msg"
@@ -82,8 +83,8 @@ func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
 		for _, t := range group {
 			names = append(names, "se "+t.Name)
 		}
-		return refuse(stderr, &msg.Refusal{Cause: "se " + prefix + " needs a command",
-			Expectation: "one of " + strings.Join(names, ", "), Remedy: "se " + prefix + " -h lists them"}), true
+		return refuse(stderr, msg.Refuse(errid.CliUsage, "se "+prefix+" needs a command",
+			"one of "+strings.Join(names, ", "), "se "+prefix+" -h lists them")), true
 	}
 	t, _ := l.Tools.Get(name)
 	rest := args[len(strings.Fields(name)):]
@@ -150,7 +151,8 @@ func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
 			continue
 		}
 		if v, ok := m.(*msg.Verdict); ok && !v.Allow {
-			return refuse(stderr, &msg.Refusal{Cause: v.Cause, Expectation: v.Expectation, Remedy: v.Remedy}), true
+			fmt.Fprintln(stderr, VerdictLine(v))
+			return Refusal.exit(), true
 		}
 		if s := Show(m); s != "" {
 			fmt.Fprintln(stdout, s)
@@ -327,7 +329,7 @@ func parse(t resolve.Tool, words []string, src *Input) (map[string]any, []resolv
 	}
 	usage := "the inputs of se " + t.Name + ": " + strings.TrimPrefix(strings.SplitN(Help(t), "\n", 2)[0], "usage: ")
 	bad := func(cause string) error {
-		return &msg.Refusal{Cause: cause, Expectation: usage, Remedy: "se " + t.Name + " -h gives the inputs"}
+		return msg.Refuse(errid.CliUsage, cause, usage, "se "+t.Name+" -h gives the inputs")
 	}
 	var loose []string
 	for i := 0; i < len(words); i++ {
@@ -487,9 +489,9 @@ func elsewhere(t resolve.Tool) *msg.Refusal {
 	if t.In(resolve.PlaceTool) {
 		where = append(where, "the agent calls it as the tool "+t.AgentName())
 	}
-	return &msg.Refusal{Cause: t.Name + " is not a shell command",
-		Expectation: "a command runs only in the places its manifest declares",
-		Remedy:      strings.Join(where, "; or ")}
+	return msg.Refuse(errid.CliPlace, t.Name+" is not a shell command",
+		"a command runs only in the places its manifest declares",
+		strings.Join(where, "; or "))
 }
 
 // notBuilt writes the refusal of a command whose element is not built yet, and gives exit 3 (C43 use 6).
@@ -502,20 +504,20 @@ func notBuilt(stderr io.Writer, t resolve.Tool) int {
 // no source, and a run with no launcher, print the help, then "not built yet", exit 3 (L7 of RG1.2, TL1.1 L8).
 func (l Line) side(t resolve.Tool, rest []string, stdout, stderr io.Writer) int {
 	words := strings.Fields(t.Name)[1:]
-	code, err := 0, error(&msg.Refusal{Cause: "not built yet: this run of se has no launcher of side tools",
-		Expectation: "the command line builds and runs the side tool from tools/" + words[0] + "/ of SE's copy (TL1.1)",
-		Remedy:      "run the command from the se program"})
+	code, err := 0, error(msg.Refuse(errid.ToolsNotBuilt, "not built yet: this run of se has no launcher of side tools",
+		"the command line builds and runs the side tool from tools/"+words[0]+"/ of SE's copy (TL1.1)",
+		"run the command from the se program"))
 	if l.Side != nil {
 		code, err = l.Side(words[0], append(slices.Clone(words[1:]), rest...), l.Stdin, stdout, stderr)
 	}
 	if err != nil && (l.Side == nil || errors.Is(err, sio.ErrNotImplemented)) {
 		var r *msg.Refusal
 		if !errors.As(err, &r) {
-			r = &msg.Refusal{Cause: "not built yet: " + err.Error(), Expectation: "the command line runs the side tool",
-				Remedy: "se -h lists the commands"}
+			r = msg.Refuse(errid.ToolsNotBuilt, "not built yet: "+err.Error(), "the command line runs the side tool",
+				"se -h lists the commands")
 		}
 		fmt.Fprint(stdout, Help(t))
-		fmt.Fprintln(stderr, "se: not implemented: "+t.Name+": "+line(r))
+		fmt.Fprintln(stderr, "se: not implemented: "+t.Name+": "+msg.Line(errid.Text(r.ID), r.Cause, r.Expectation, r.Remedy))
 		return NotBuilt.exit()
 	}
 	if err != nil {
@@ -527,15 +529,24 @@ func (l Line) side(t resolve.Tool, rest []string, stdout, stderr io.Writer) int 
 // NotBuiltLine is the line of a tool whose element is not built yet: se: not implemented: <name>: <cause>;
 // expected: ...; remedy: .... The command line and the MCP tools (RG1.3) give it alike.
 func NotBuiltLine(t resolve.Tool) string {
-	r := &msg.Refusal{Cause: "not built yet: no element of this build answers " + t.Request,
-		Expectation: "the element " + t.Element + " answers " + t.Request,
-		Remedy:      "use the old way until the package that builds the element " + t.Element + " is in"}
-	return "se: not implemented: " + t.Name + ": " + line(r)
+	r := msg.Refuse(errid.CliNotBuilt, "not built yet: no element of this build answers "+t.Request,
+		"the element "+t.Element+" answers "+t.Request,
+		"use the old way until the package that builds the element "+t.Element+" is in")
+	return "se: not implemented: " + t.Name + ": " + msg.Line(errid.Text(r.ID), r.Cause, r.Expectation, r.Remedy)
 }
 
 func noHub(name string) *msg.Refusal {
-	return &msg.Refusal{Cause: "no hub in this run", Expectation: "se " + name + " reads the hub of the machine",
-		Remedy: "run se " + name + " from the se binary, which starts the hub"}
+	return msg.Refuse(errid.HubNone, "no hub in this run", "se "+name+" reads the hub of the machine",
+		"run se "+name+" from the se binary, which starts the hub")
+}
+
+// VerdictLine gives a verdict that refuses as the refusal line. Its ID is the setting of its guard, which se help explains.
+func VerdictLine(v *msg.Verdict) string {
+	id := errid.ProcessRefused.String()
+	if v.Guard != "" {
+		id = "guard." + strings.TrimPrefix(v.Guard, "guard.")
+	}
+	return "se: refused: " + msg.Line(id, v.Cause, v.Expectation, v.Remedy)
 }
 
 // refuse writes a refusal in the answer form (C43, Q5) and gives exit 2.
@@ -544,32 +555,8 @@ func refuse(stderr io.Writer, err error) int {
 	return Refusal.exit()
 }
 
-// RefusedLine gives an error as the refusal line: se: refused: <cause>; expected: <expectation>; remedy: <remedy>.
-// An error that is no *msg.Refusal is its cause.
-func RefusedLine(err error) string {
-	var all *resolve.Refused
-	if errors.As(err, &all) { // a refused start: every error of the wiring, one line each (MOD1.2)
-		lines := make([]string, 0, len(all.Errors))
-		for _, e := range all.Errors {
-			lines = append(lines, "se: refused: "+line(e))
-		}
-		return strings.Join(lines, "\n")
-	}
-	var r *msg.Refusal
-	if !errors.As(err, &r) {
-		r = &msg.Refusal{Cause: err.Error(), Expectation: "the command runs", Remedy: "run it again; if it fails again, report it"}
-	}
-	return "se: refused: " + line(r)
-}
-
-// line gives a refusal as one line; its ID, where it has one, comes first (DEC-U81).
-func line(r *msg.Refusal) string {
-	id := ""
-	if r.ID != "" {
-		id = r.ID + ": "
-	}
-	return id + first(r.Cause) + "; expected: " + first(r.Expectation) + "; remedy: " + first(r.Remedy)
-}
+// RefusedLine gives an error as the refusal line (resolve.RefusedLine).
+func RefusedLine(err error) string { return resolve.RefusedLine(err) }
 
 // status is se status: the value work/state as one line (DEC-U17). A default that no writer provides shows ? and
 // says so. With a filter (DEC-U5), it lists the counts the filter selects instead (AB5.2).
@@ -681,7 +668,7 @@ func kinds() []kind {
 	return []kind{
 		{"Q", "items wait for you", "/se:cockpit (the queue)"},
 		{"N", "open notes", "se retro (the next retro reads them)"},
-		{"S", "specification issues: trace errors, suspects, unneeded items", "/se:cockpit (the trace)"},
+		{"S", "specification issues: trace errors, suspects, unneeded items", ""},
 		{"I", "open findings: info", ""},
 		{"W", "open findings: warnings", ""},
 		{"E", "open findings: errors", ""},
@@ -742,21 +729,31 @@ func counts(s *msg.State, fs map[string][]msg.Finding, sel *filter.Node, f, age 
 		if x, err := strconv.Atoi(n); err == nil {
 			cell = fmt.Sprintf("%02d", x)
 		}
+		list := fs[k.letter]
+		if k.letter == "S" {
+			list = specification(fs)
+		}
 		more := k.more
 		if more == "" {
 			more = "the findings below"
 		}
 		fmt.Fprintf(&b, "%s%s  %s; more: %s\n", k.letter, cell, k.what, more)
 		if k.more == "" { // a finding count: its items are in the findings family
-			list := fs[k.letter]
 			switch {
+			case len(list) == 0 && cell == "??" && k.letter == "S":
+				b.WriteString("     not known: no part of SE gave this count\n")
 			case len(list) == 0 && cell == "??":
 				b.WriteString("     not known: no check of the whole tree ran; se check --all runs it\n")
 			case len(list) == 0:
 				b.WriteString("     no findings\n")
 			}
 			for _, x := range list {
-				fmt.Fprintf(&b, "     %s  %s: %s; remedy: %s\n", x.Rule, place(x), first(x.Cause), first(x.Remedy))
+				fmt.Fprintf(&b, "     %s  %s: %s; remedy: %s\n", x.Rule, place(x), msg.First(x.Cause), msg.First(x.Remedy))
+				if k.letter == "S" {
+					for _, part := range strings.Split(x.Cause, "\n")[1:] {
+						b.WriteString("       " + part + "\n")
+					}
+				}
 			}
 			continue
 		}
@@ -781,6 +778,27 @@ func noQueue(s *msg.State) string {
 		return "this is a foreign project: SE counts no queue there"
 	}
 	return "SE found no saved queue of se-flow for the GitHub origin of this project; run se-flow's command waiting; if that does not help, update se-flow and SE"
+}
+
+// specification gives the findings that count under S: those of the rules whose name begins with trace., by ID. The one
+// finding for all code of a project with no item is advice, and counts under its severity only.
+func specification(fs map[string][]msg.Finding) []msg.Finding {
+	trace := map[string]bool{}
+	for _, e := range errid.Rules() {
+		if strings.HasPrefix(e.Name, "trace.") {
+			trace[e.ID.String()] = true
+		}
+	}
+	var out []msg.Finding
+	for _, l := range fs {
+		for _, f := range l {
+			if trace[f.Rule] && f.Path != msg.CodePath {
+				out = append(out, f)
+			}
+		}
+	}
+	slices.SortFunc(out, func(a, b msg.Finding) int { return strings.Compare(a.ID, b.ID) })
+	return out
 }
 
 // letter gives the count letter of a finding severity (DEC-U17).
@@ -821,10 +839,10 @@ func place(x msg.Finding) string {
 
 // badFilter is the refusal of a filter that cannot be read.
 func badFilter(f string, err error) *msg.Refusal {
-	r := &msg.Refusal{Cause: "the filter " + f + " cannot be read: " + err.Error(),
-		Expectation: "a filter in SE's filter language (DEC-U5, IF4.e): the short form (words, name: value, and, or, " +
+	r := msg.Refuse(errid.ItemsFilter, "the filter "+f+" cannot be read: "+err.Error(),
+		"a filter in SE's filter language (DEC-U5, IF4.e): the short form (words, name: value, and, or, "+
 			"not, brackets, * and /patterns/) or a Bases statement",
-		Remedy: "close every quote, bracket and /pattern/; for one count, give its letter, for example se status S"}
+		"close every quote, bracket and /pattern/; for one count, give its letter, for example se status S")
 	var fe *filter.Error
 	if errors.As(err, &fe) {
 		r.Cause = "the filter " + f + " cannot be read: " + strings.SplitN(fe.Error(), ";", 2)[0]

@@ -92,13 +92,13 @@ func TestAStepCostsItsChange(t *testing.T) {
 		{"se state", func(t *testing.T, x sio.IO) { run(x, "", "state") }},
 		{"se status", func(t *testing.T, x sio.IO) { run(x, "", "status") }},
 		{"a new finding, up to work/state", func(t *testing.T, x sio.IO) {
-			f := api.Finding{Rule: "doc-001", Path: "notes/a.md", Line: 3, Severity: "error", Cause: "c", Remedy: "r"}
+			f := api.Finding{Rule: "chk-030", Path: "notes/a.md", Line: 3, Severity: "error", Cause: "c", Remedy: "r"}
 			if err := checks.Apply(x, []api.Finding{f}); err != nil {
 				t.Fatal(err)
 			}
 		}},
 		{"a finding closed, up to work/state", func(t *testing.T, x sio.IO) {
-			if err := checks.Resolve(x, "doc-001", "notes/a.md"); err != nil {
+			if err := checks.Resolve(x, "chk-030", "notes/a.md"); err != nil {
 				t.Fatal(err)
 			}
 		}},
@@ -173,7 +173,7 @@ func seed(t *testing.T, b *hub.Bus, n int) {
 	}
 	ms := make([]msg.Message, n)
 	for i := range ms {
-		f := checks.New("doc-003", "info", fmt.Sprintf("docs/%d.md", i/5), i+1, "", "c", "e", "r")
+		f := checks.New("chk-031", "info", fmt.Sprintf("docs/%d.md", i/5), i+1, "", "c", "e", "r")
 		ms[i] = &f
 	}
 	if err := p.Write(checks.FindingsName, ms...); err != nil {

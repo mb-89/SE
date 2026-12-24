@@ -9,6 +9,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"se/internal/cli"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/vcs"
 	"se/internal/state"
@@ -23,7 +24,7 @@ import (
 func inTree(x sio.IO, again string, do func() cli.Answer) cli.Answer {
 	free, held := lock(x)
 	if held {
-		return cli.Refuse("another se push or se release works in this folder", "wait until it ends, then "+again)
+		return cli.Refuse(errid.LandBusy, "another se push or se release works in this folder", "wait until it ends, then "+again)
 	}
 	defer free()
 	told, left, no := putBack(x, again)
@@ -57,6 +58,14 @@ func tell(a cli.Answer, notes []cli.Note) cli.Answer {
 	return a
 }
 
+// topOf gives the top folder of the working tree of x; the Git door that x has knows it.
+func topOf(x sio.IO) string {
+	if g, ok := x.VCS.(interface{ Top() string }); ok {
+		return g.Top()
+	}
+	return vcs.Top(x.Dir)
+}
+
 // lock takes the working tree for this process; the system gives it free when the process ends, however it ends. With no
 // door, or on a disk with no locks, it takes nothing.
 func lock(x sio.IO) (free func(), held bool) {
@@ -71,7 +80,7 @@ func lock(x sio.IO) (free func(), held bool) {
 	if _, err := x.Files.Head(p, "the lock of se push and se release", owner); err != nil {
 		return free, false
 	}
-	unlock, held, err := door.TryLock(filepath.Join(vcs.Top(x.Dir), filepath.FromSlash(p)))
+	unlock, held, err := door.TryLock(filepath.Join(topOf(x), filepath.FromSlash(p)))
 	if held || err != nil {
 		return free, held
 	}
@@ -95,7 +104,7 @@ func putBack(x sio.IO, again string) (told string, left []cli.Note, no *cli.Answ
 	refuse := func(a cli.Answer) (string, []cli.Note, *cli.Answer) { return "", left, &a }
 	u, ok, err := state.ReadUnderWay(x.Files)
 	if err != nil {
-		return refuse(cli.Fail(err.Error(), again))
+		return refuse(cli.Fail(errid.StateRead, err.Error(), again))
 	}
 	if !ok {
 		return "", nil, nil
@@ -104,15 +113,15 @@ func putBack(x sio.IO, again string) (told string, left []cli.Note, no *cli.Answ
 	if err != nil { // no branch is checked out
 		c, err := x.VCS.Head("HEAD")
 		if err != nil {
-			return refuse(cli.Fail("cannot read HEAD ("+vcs.Line(err)+")", again))
+			return refuse(cli.Fail(errid.VcGit, "cannot read HEAD ("+vcs.Line(err)+")", again))
 		}
 		if first, _, _ := strings.Cut(c.Message, "\n"); c.ID != u.At && first != u.Making {
-			return refuse(cli.Refuse("a push was ended half way, and the commit "+c.ID[:7]+" was made since then on no branch",
+			return refuse(cli.Refuse(errid.LandHalfWay, "a push was ended half way, and the commit "+c.ID[:7]+" was made since then on no branch",
 				"git branch <name> "+c.ID[:7]+", git checkout "+u.Branch+", then "+again))
 		}
 		_, dirty, err := local(x.VCS)
 		if err != nil {
-			return refuse(cli.Fail("cannot list the local changes ("+vcs.Line(err)+")", again))
+			return refuse(cli.Fail(errid.VcGit, "cannot list the local changes ("+vcs.Line(err)+")", again))
 		}
 		keep := func() {
 			if id, err := x.VCS.Commit("changed while "+again+" ran", nil, dirty); err == nil {
@@ -131,7 +140,7 @@ func putBack(x sio.IO, again string) (told string, left []cli.Note, no *cli.Answ
 			err = x.VCS.Checkout(u.Branch)
 		}
 		if err != nil {
-			return refuse(cli.Fail("cannot check out "+u.Branch+" again ("+vcs.Line(err)+")",
+			return refuse(cli.Fail(errid.LandPutBack, "cannot check out "+u.Branch+" again ("+vcs.Line(err)+")",
 				"git merge --abort, if a merge is open; git checkout "+u.Branch+"; then "+again))
 		}
 		on = u.Branch
@@ -142,7 +151,7 @@ func putBack(x sio.IO, again string) (told string, left []cli.Note, no *cli.Answ
 		case err == nil:
 			told += ", and the uncommitted changes of " + u.Branch + " are back"
 		case !errors.Is(err, sio.ErrNotFound):
-			return refuse(cli.Fail("cannot give back the uncommitted changes of "+u.Branch+" ("+vcs.Line(err)+")",
+			return refuse(cli.Fail(errid.LandPutBack, "cannot give back the uncommitted changes of "+u.Branch+" ("+vcs.Line(err)+")",
 				"commit the changed files, then git stash pop; after a conflict solve it, commit, then git stash drop; then "+again))
 		default: // they never left, or the person took them back, or the folder has another name now
 			_, dirty, err := local(x.VCS)
@@ -154,7 +163,7 @@ func putBack(x sio.IO, again string) (told string, left []cli.Note, no *cli.Answ
 		}
 	}
 	if err := x.Files.Remove(state.UnderWayPath, owner); err != nil {
-		return refuse(cli.Fail("cannot remove "+state.UnderWayPath+" ("+err.Error()+")", again))
+		return refuse(cli.Fail(errid.StateWrite, "cannot remove "+state.UnderWayPath+" ("+err.Error()+")", again))
 	}
 	return told, left, nil
 }
@@ -163,23 +172,23 @@ func putBack(x sio.IO, again string) (told string, left []cli.Note, no *cli.Answ
 // holds the local one, else the local one; "" when neither side has the branch. far is the remote's commit, "" for none.
 // apart: each side has commits that the other lacks.
 func level(g sio.VersionControl, branch, remote string) (base, far string, apart bool, err error) {
-	near, err := g.Head("refs/heads/" + branch)
+	near, err := g.Tip("refs/heads/" + branch)
 	if err != nil && !errors.Is(err, sio.ErrNotFound) {
 		return "", "", false, err
 	}
 	rs, err := g.Remotes()
 	if err != nil || !slices.ContainsFunc(rs, func(r sio.Remote) bool { return r.Name == remote }) { // none, or a bare URL
-		return near.ID, "", false, err
+		return near, "", false, err
 	}
-	if far, err = fetched(g, branch, remote); err != nil || far == "" || far == near.ID {
-		return near.ID, far, false, err
+	if far, err = fetched(g, branch, remote); err != nil || far == "" || far == near {
+		return near, far, false, err
 	}
-	switch ahead, err := holds(g, far, near.ID); {
-	case err != nil || ahead || near.ID == "":
+	switch ahead, err := holds(g, far, near); {
+	case err != nil || ahead || near == "":
 		return far, far, false, err
 	}
-	behind, err := holds(g, near.ID, far)
-	return near.ID, far, !behind, err
+	behind, err := holds(g, near, far)
+	return near, far, !behind, err
 }
 
 // fetched reads the remote's branch and gives its commit; "" when the remote has no such branch.
@@ -191,8 +200,7 @@ func fetched(g sio.VersionControl, branch, remote string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	c, err := g.Head("refs/remotes/" + remote + "/" + branch)
-	return c.ID, err
+	return g.Tip("refs/remotes/" + remote + "/" + branch)
 }
 
 // holds says whether the commit id is in the history of tip.
