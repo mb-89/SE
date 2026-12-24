@@ -94,6 +94,9 @@ func (t *Template) Over(old []byte, was, d Doc) ([]byte, error) {
 		return nil, err
 	}
 	se := mapValue(head.Content[0], "se")
+	if se == nil || se.Kind != yaml.MappingNode {
+		return nil, fmt.Errorf("the front matter holds no se: with the template, the id and the state, as a document of %s has it", t.Name)
+	}
 	for _, kv := range [][3]string{{"template", was.Template, d.Template}, {"id", was.ID, d.ID}, {"state", was.State, d.State}} {
 		if kv[1] == kv[2] {
 			continue
