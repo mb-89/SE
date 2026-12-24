@@ -26,6 +26,7 @@ type hostRig struct {
 	bus    *Bus
 	got    chan sio.Hub
 	fwd    *forward
+	stop   func()      // of the workspace at top
 	orphan chan []byte // the last stand, when the hub ended and left the module host
 	// stopped gets a value at each stop of the part in a workspace.
 	stopped chan struct{}
@@ -61,7 +62,8 @@ func newHostRig(t *testing.T) *hostRig {
 	}
 	t.Cleanup(f.close)
 	h.fwd = f
-	t.Cleanup(f.starter(h.top, keptBus{h.bus}))
+	h.stop = f.starter(h.top, keptBus{h.bus})
+	t.Cleanup(func() { h.stop() })
 	return h
 }
 
@@ -125,6 +127,21 @@ func TestThePartsOfTheModuleHostStartAgain(t *testing.T) {
 	case <-time.After(5 * time.Second): // a hang guard only
 		t.Error("the parts started again and the first ones were not stopped")
 	}
+}
+
+// When the folder of a project goes, as a worktree does after its work, its parts in the module host stop too: each would keep what it
+// knows of the project for as long as the machine runs. They start again when the folder is back.
+func TestThePartsOfAProjectThatIsGoneStop(t *testing.T) {
+	h := newHostRig(t)
+	h.part()
+	h.stop()
+	select {
+	case <-h.stopped:
+	case <-time.After(5 * time.Second): // a hang guard only
+		t.Fatal("the parts of the project did not stop")
+	}
+	h.stop = h.fwd.starter(h.top, keptBus{h.bus})
+	h.part()
 }
 
 // T1 (MOD1.9.2): through the forwarded subjects, the part in the module host writes its value, reads, watches,

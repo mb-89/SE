@@ -2,6 +2,7 @@ package main
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"syscall"
@@ -50,5 +51,37 @@ func TestRealAHubWhoseFolderGoesStaysTheOneHub(t *testing.T) {
 			return err != nil || p.Signal(syscall.Signal(0)) != nil
 		})
 		r.until("a hook is checked on the same port", 5*time.Second, func() bool { return r.hook() == "deny" })
+	}
+}
+
+// A project whose folder goes is closed, so that a machine with many worktrees in its time keeps none of them. When the folder is back,
+// the project works as before, with its notes.
+func TestRealAProjectThatGoesAndComesBack(t *testing.T) {
+	r := newFaultRig(t)
+	top := r.projects(2)[1]
+	in := func(args ...string) string {
+		c := exec.Command(r.se, args...)
+		c.Dir, c.Env = top, r.env
+		out, _ := c.CombinedOutput()
+		return string(out)
+	}
+	if out := in("note", "the first"); !strings.Contains(out, "noted") {
+		t.Fatal(out)
+	}
+	for _, away := range []time.Duration{3 * time.Second, 35 * time.Second} { // the parts stop, and the project is closed
+		if err := os.Rename(top, top+"-away"); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(away)
+		if err := os.Rename(top+"-away", top); err != nil {
+			t.Fatal(err)
+		}
+		if out := in("status"); !strings.Contains(out, "N 1") {
+			t.Errorf("status of the project that is back: %s; want its note", out)
+		}
+		r.until("a call in it is checked", 5*time.Second, func() bool { return r.force(top) })
+	}
+	if out := in("note", "the second"); !strings.Contains(out, "noted") || !strings.Contains(in("status"), "N 2") {
+		t.Errorf("a note in the project that is back: %s", out)
 	}
 }

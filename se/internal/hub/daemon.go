@@ -117,6 +117,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		return err
 	}
 	ph := &partHost{s: s, a: a, c: contracts, buses: map[string]*Bus{}, again: make(chan stuck, 1), starts: starts{folder: d.Folder}}
+	ph.starts.gone = ph.forget
 	defer func() { // after every part has ended, and before the server does
 		if d.Left != nil && HandsOver(end) {
 			dropClients(s) // the standing file is gone: they wait for the next hub, and write no value that is lost
@@ -495,6 +496,19 @@ func (a *auth) values(ws string) error {
 	// The limits: memory for the values; up to MaxStore on disk for the records (HUB1.5 V2, LOG1.4 L5).
 	return acc.EnableJetStream(map[string]server.JetStreamAccountLimits{"": {MaxMemory: -1, MaxStore: MaxStore,
 		MaxStreams: -1, MaxConsumers: -1}})
+}
+
+// rest frees what the server holds for the workspace ws, unless a client is still there. Its records stay on the disk, and values
+// brings it back.
+func (a *auth) rest(ws string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if slices.Contains(users(a.srv), accountOf(ws)) {
+		return
+	}
+	if acc, err := a.srv.LookupAccount(accountOf(ws)); err == nil && acc.JetStreamEnabled() {
+		_ = acc.DisableJetStream()
+	}
 }
 
 // mustJSON gives v as JSON; v is a plain struct.

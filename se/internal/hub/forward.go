@@ -100,6 +100,7 @@ type forward struct {
 	names   map[string]string   // the id of a responder -> its workspace and name
 	records openRecords
 	gone    chan struct{} // closed when the module host's process ended
+	ended   bool          // the module host was asked to stop its parts
 }
 
 // newForward serves the subjects of the module host, which runs modules, on conn, for the daemon's host h; the starter of each
@@ -140,6 +141,9 @@ func newForward(conn Conn, h Host, modules []string) (*forward, error) {
 
 // stopParts asks the module host to stop its parts, and waits at most limit for it. With no module host the ask ends at once.
 func (f *forward) stopParts(limit time.Duration) {
+	f.mu.Lock()
+	f.ended = true
+	f.mu.Unlock()
 	_, _ = f.conn.Request(module.StopSubject, nil, limit)
 }
 
@@ -198,7 +202,8 @@ func eachOf(h sio.Hub) []string {
 }
 
 // starter serves the operations of the workspace of top on its bus h, then names the workspace to the module host
-// and waits for its starters. With no module host the ask ends at once.
+// and waits for its starters. With no module host the ask ends at once. The stop stops the parts there too: a folder that is gone, as a
+// worktree is after its work, may not come back.
 func (f *forward) starter(top string, h sio.Hub) func() {
 	if f.wants != nil && !f.wants(top) {
 		return nil
@@ -227,6 +232,13 @@ func (f *forward) starter(top string, h sio.Hub) func() {
 	_, _ = f.conn.Request(module.WorkspacesSubject, mustJSON(o), module.HostWait)
 	return func() {
 		f.mu.Lock()
+		f.runs[ws]++
+		gone, ended := module.Opened{Top: top, Workspace: ws, Run: f.runs[ws], Gone: true}, f.ended
+		f.mu.Unlock()
+		if !ended { // first: the parts end their watches and responders through these subjects
+			_, _ = f.conn.Request(module.WorkspacesSubject, mustJSON(gone), module.HostWait)
+		}
+		f.mu.Lock()
 		subs := f.subs[ws]
 		delete(f.subs, ws)
 		delete(f.wss, ws)
@@ -234,6 +246,7 @@ func (f *forward) starter(top string, h sio.Hub) func() {
 		for _, s := range subs {
 			s()
 		}
+		f.records.drop(ws)
 	}
 }
 

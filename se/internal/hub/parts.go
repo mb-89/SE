@@ -302,6 +302,20 @@ func (p *partHost) begin(ws, top string, ready chan struct{}) {
 	_ = b.conn.Flush() // a client asks on another connection: its first ask finds the responders
 }
 
+// forget closes the workspace of top, whose folder is gone. The next ask for it opens it again.
+func (p *partHost) forget(top string) {
+	ws := Workspace(top)
+	p.mu.Lock()
+	b := p.buses[ws]
+	delete(p.buses, ws)
+	delete(p.begun, ws)
+	p.mu.Unlock()
+	if b != nil {
+		b.Close()
+	}
+	p.a.rest(ws)
+}
+
 // late tells of the project at top when it is not ready at limit, until it is.
 func (p *partHost) late(top string, ready <-chan struct{}, limit <-chan time.Time) {
 	select {
@@ -318,6 +332,12 @@ func (p *partHost) late(top string, ready <-chan struct{}, limit <-chan time.Tim
 
 // dial opens the daemon's own bus into the account of the workspace ws, on the in-process server.
 func (p *partHost) dial(ws string) (*Bus, error) {
+	p.a.mu.Lock()
+	err := p.a.values(ws) // it may rest
+	p.a.mu.Unlock()
+	if err != nil {
+		return nil, err
+	}
 	conn, err := into(p.s, p.a, accountOf(ws))
 	if err != nil {
 		return nil, err
@@ -471,6 +491,7 @@ type starts struct {
 	fns    []func(top string, h sio.Hub) func()
 	opens  []*opened
 	folder func(top string) string // Doors.Folder; nil: the folder is not followed
+	gone   func(top string)        // hears of a workspace whose folder is gone, once its starters have stopped; nil: nobody
 }
 
 // opened is a workspace bus the daemon opened: its top folder, its hub and the stops of its starters.
@@ -480,6 +501,7 @@ type opened struct {
 	mu    sync.Mutex // held while the folder is read, and while its starters or its stops run
 	stamp string     // the stamp of the top folder that the starters saw
 	ran   int        // how many of starts.fns ran
+	away  int        // the looks in a row that found no folder
 	stops []func()
 }
 
@@ -579,15 +601,29 @@ func (s *starts) renewAll() {
 	}
 }
 
+// awayLooks are the looks, one each second, after which a workspace whose folder is gone is closed. Before, it may be a disk that comes
+// back.
+const awayLooks = 30
+
 // follow is renew for o (o.mu held).
 func (s *starts) follow(o *opened) {
 	now := s.stampOf(o.top)
-	if now == o.stamp {
+	if now == o.stamp && now != "" {
 		return
 	}
-	o.stop()
-	if o.stamp = now; now != "" {
+	if now != o.stamp {
+		o.stop()
+		o.stamp, o.away = now, 0
+	}
+	if now != "" {
 		s.run(o)
+		return
+	}
+	if o.away++; o.away == awayLooks && s.gone != nil { // else each worktree that ever was keeps its workspace
+		s.mu.Lock()
+		s.opens = slices.DeleteFunc(s.opens, func(x *opened) bool { return x == o })
+		s.mu.Unlock()
+		s.gone(o.top)
 	}
 }
 
