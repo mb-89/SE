@@ -17,15 +17,12 @@ import (
 
 	"se/internal/agent/statusbar"
 	"se/internal/errid"
+	"se/internal/io/harness/chatwords"
 	"se/internal/io/localdoor/talk"
 	sio "se/internal/io/port"
 	"se/internal/msg"
 	"se/internal/resolve"
 )
-
-// Name is the plugin's name: Claude Code shows the skills as /se:<word>, the agent as se:se and the MCP server as
-// plugin:se:se.
-const Name = "se"
 
 // Input is what the plugin is generated from.
 type Input struct {
@@ -66,7 +63,7 @@ func Generate(in Input) (map[string][]byte, error) {
 	}
 	out := map[string][]byte{
 		".claude-plugin/plugin.json": jsonFile(map[string]any{
-			"name":        Name,
+			"name":        chatwords.Plugin,
 			"version":     in.Version,
 			"description": "SE, a systematic engineering agent: its hooks, its MCP tools, its /se: commands and its agents",
 			"mcpServers":  map[string]any{"se": map[string]any{"command": in.Install + "/bin/se" + in.Exe, "args": []string{"mcp"}}},

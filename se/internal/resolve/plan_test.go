@@ -12,6 +12,7 @@ import (
 
 	"se/internal/errid"
 	"se/internal/msg"
+	"se/internal/msg/wiring"
 	"se/internal/resolve"
 	"se/internal/testkit/golden"
 	"se/internal/testkit/hubkit"
@@ -19,7 +20,7 @@ import (
 
 // dump gives the wiring as text lines: each port with its direction, types, relies and names; each name with its
 // lead and its followers.
-func dump(w *msg.Wiring) []string {
+func dump(w *wiring.Wiring) []string {
 	var out []string
 	insts := w.Instances()
 	sort.Strings(insts)
@@ -107,13 +108,13 @@ const (
 )
 
 // tinyNames are the names of the small modules' catalog.
-func tinyNames() msg.Names {
-	return msg.Names{
-		"echo/last":  {Kind: msg.KindValue, Type: "state"},
-		"echo/other": {Kind: msg.KindValue, Type: "state"},
-		"echo/note":  {Kind: msg.KindValue, Type: "note"},
-		"echo/say":   {Kind: msg.KindRequest, Type: "request", Answers: "answer"},
-		"log/append": {Kind: msg.KindRequest, Type: "log", Answers: "answer"},
+func tinyNames() wiring.Names {
+	return wiring.Names{
+		"echo/last":  {Kind: wiring.KindValue, Type: "state"},
+		"echo/other": {Kind: wiring.KindValue, Type: "state"},
+		"echo/note":  {Kind: wiring.KindValue, Type: "note"},
+		"echo/say":   {Kind: wiring.KindRequest, Type: "request", Answers: "answer"},
+		"log/append": {Kind: wiring.KindRequest, Type: "log", Answers: "answer"},
 	}
 }
 
@@ -196,7 +197,7 @@ func TestConnectOverride(t *testing.T) {
 	if len(errs) > 0 {
 		t.Fatal(errs)
 	}
-	if l, _ := plan.Wiring.Lead("echo/other"); l != (msg.PortRef{Instance: "echo", Port: "last"}) {
+	if l, _ := plan.Wiring.Lead("echo/other"); l != (wiring.PortRef{Instance: "echo", Port: "last"}) {
 		t.Errorf("the lead of echo/other is %v, want echo.last", l)
 	}
 	if _, ok := plan.Wiring.Lead("echo/last"); ok {
@@ -215,7 +216,7 @@ func TestDirectLink(t *testing.T) {
 	if len(plan.Info) != 1 || plan.Info[0].ID != errid.ResolveLinkDirect {
 		t.Errorf("info %v; want one %s", ids(plan.Info), errid.ResolveLinkDirect)
 	}
-	if got := plan.Wiring.NamesOf(msg.PortRef{Instance: "show", Port: "last"}); len(got) != 1 || got[0] != "echo/last" {
+	if got := plan.Wiring.NamesOf(wiring.PortRef{Instance: "show", Port: "last"}); len(got) != 1 || got[0] != "echo/last" {
 		t.Errorf("show.last reads %v, want echo/last", got)
 	}
 	for _, se := range []string{

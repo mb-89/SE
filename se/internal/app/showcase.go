@@ -10,6 +10,7 @@ import (
 	"se/internal/errid"
 	"se/internal/install"
 	sio "se/internal/io"
+	"se/internal/io/harness/chatwords"
 	"se/internal/io/localdoor/talk"
 	"se/internal/io/releases"
 	"se/internal/learn"
@@ -39,7 +40,7 @@ func showcase(x sio.IO, _ []string, t cli.Term) cli.Answer {
 		return *no
 	}
 	fmt.Fprintln(t.Out, "showcase project: "+folder)
-	agent := install.Agent(found[0])
+	agent := chatwords.Agent(found[0])
 	args := []string{"--agent", agent, showcasePrompt}
 	if found[0] == "copilot" {
 		args = []string{"--agent", agent, "-i", showcasePrompt} // copilot takes a first prompt of a session with -i

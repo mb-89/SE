@@ -18,6 +18,7 @@ import (
 	sio "se/internal/io/port"
 	"se/internal/items"
 	"se/internal/msg"
+	"se/internal/msg/wiring"
 	"se/internal/resolve"
 	"se/internal/sedoc"
 	"se/std"
@@ -45,7 +46,7 @@ type Options struct {
 	// one at the next ask.
 	At func(dir string) (p Place, ok, again bool)
 	// Catalog gives the standard names and the modules of SE, for the offers in se.yaml; nil: no offer.
-	Catalog func() (msg.Names, []*resolve.Manifest, error)
+	Catalog func() (wiring.Names, []*resolve.Manifest, error)
 	Version string
 	Clock   sio.Clock
 	// Pause is the time between two reads of the findings: a check of the whole tree writes them many times.

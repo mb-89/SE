@@ -7,33 +7,32 @@ import (
 	"slices"
 	"sync"
 
-	"se/internal/checks/edits"
-	"se/internal/checks/takes"
+	"se/internal/api"
 	"se/internal/gate"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
 	"se/internal/io/vcs/gitwords"
-	"se/internal/land"
 	"se/internal/learn/privacy"
 	"se/internal/msg"
 	"se/internal/private"
 	"se/internal/release"
 	"se/internal/resolve"
+	"se/internal/sedoc"
 	"se/internal/sentinel"
 	"se/internal/sentinel/line"
 	"se/internal/sentinel/shell"
 	"se/internal/state"
 	"se/internal/state/githook"
-	"se/internal/testsel"
 	wstate "se/internal/work/state"
+	"se/std"
 )
 
 // Sentinel gives the sentinel (PS3.1) on port, the one judge of a tool call. at gives the I/O parts of the project of a
 // call (its files, git, the harness and the environment), with the folder cwd of the call, and their close. The
 // levels of the rules come from settings/effective: WithSettings names its owner. ms are the manifests with the rules; nil:
-// SE's own.
-func Sentinel(port sio.HubPort, ms []*resolve.Manifest, at func(cwd string) (sio.IO, func())) (*sentinel.Element, error) {
+// SE's own. breaks and takes are the questions to the checks.
+func Sentinel(port sio.HubPort, ms []*resolve.Manifest, breaks Breaks, takes Takes, at func(cwd string) (sio.IO, func())) (*sentinel.Element, error) {
 	e, err := element(port, ms)
 	if err != nil {
 		return nil, err
@@ -60,7 +59,7 @@ func Sentinel(port sio.HubPort, ms []*resolve.Manifest, at func(cwd string) (sio
 			Release: branch,
 			Private: sync.OnceValues(func() (*private.List, error) { return privacy.PrivateList(x) }), Repo: repo(x),
 			Document: documents(x),
-			Breaks:   func(p, text string, rules []string) []line.Entry { return breaks(x, p, text, rules) },
+			Breaks:   func(p, text string, rules []string) []line.Entry { return broken(breaks(x, p, text, rules), p) },
 			Flow:     flow,
 			Card: func() bool {
 				branch, err := x.VCS.Branch()
@@ -74,14 +73,14 @@ func Sentinel(port sio.HubPort, ms []*resolve.Manifest, at func(cwd string) (sio
 				if err != nil {
 					return []line.Entry{unseen("commit", err, "git show --stat")}
 				}
-				return takes.LineTakes(x, o.untracked, o.changed, rd, a.Session)
+				return takes(x, o.untracked, o.changed, rd, a.Session)
 			}
 			p.Home = func(rd line.Reading) (cause, remedy string) {
 				o, err := uncommitted()
 				if err != nil {
 					return "", ""
 				}
-				cause, remedy, _ = takes.Views(x, o.untracked, o.changed, rd) // Git that does not answer stops the commit itself
+				cause, remedy, _ = views(x, o.untracked, o.changed, rd) // Git that does not answer stops the commit itself
 				return cause, remedy
 			}
 		}
@@ -91,13 +90,13 @@ func Sentinel(port sio.HubPort, ms []*resolve.Manifest, at func(cwd string) (sio
 
 // unseen says that nobody looked at the files of the act, for Git did not answer; look is the command that shows them. It warns.
 func unseen(act string, err error, look string) line.Entry {
-	return line.Entry{Rule: takes.ManyName, Cause: "this " + act + " was not checked for large files, a handover or a retro: Git does not say what it takes (" + gitwords.Line(err) + ")",
+	return line.Entry{Rule: line.ManyName, Cause: "this " + act + " was not checked for large files, a handover or a retro: Git does not say what it takes (" + gitwords.Line(err) + ")",
 		Remedy: "look at what it takes: " + look}
 }
 
-// breaks gives sentinel.Place.Breaks over the files of x.
-func breaks(x sio.IO, p, text string, rules []string) (out []line.Entry) {
-	for _, f := range edits.NewIn(x, p, text, rules) {
+// broken gives the breaks fs that an edit brings into p, as sentinel.Place.Breaks says them.
+func broken(fs []api.Finding, p string) (out []line.Entry) {
+	for _, f := range fs {
 		out = append(out, line.Entry{Rule: f.Rule, Cause: fmt.Sprintf("the edit brings a new break into %s, line %d: %s", p, f.Line, f.Cause), Remedy: f.Remedy})
 	}
 	return out
@@ -110,7 +109,7 @@ func documents(x sio.IO) func(top, p string) bool {
 		if top != "" {
 			f = gate.Files(sentinel.ModuleName, x.Env, files.Real{Root: top}, x.Refused)
 		}
-		return edits.Patched(f, p)
+		return (&sedoc.Service{Files: f, Std: std.FS}).Patches(p) // se doc patch can change its data
 	}
 }
 
@@ -118,10 +117,10 @@ func documents(x sio.IO) func(top, p string) bool {
 func Callers() []string { return []string{"push/package", "release/start", "retro/decide"} }
 
 // HandWay says why the act by hand is the way in the project of x now: SE cannot run the command that does it. "" where it
-// can, so the rule refuses the act. answered says whether a part of SE answers the request on the hub now.
-func HandWay(x sio.IO, s sentinel.Step, at sentinel.Place, answered func(request string) bool) string {
+// can, so the rule refuses the act. byHand is the question to the tests, and answered says whether a part of SE answers the request on the hub now.
+func HandWay(x sio.IO, s sentinel.Step, at sentinel.Place, byHand ByHand, answered func(request string) bool) string {
 	if s.Rule == "tests.direct" {
-		return testsel.ByHand(x, s.Match)
+		return byHand(x, s.Match)
 	}
 	why := ""
 	for _, c := range s.Does {
@@ -129,7 +128,7 @@ func HandWay(x sio.IO, s sentinel.Step, at sentinel.Place, answered func(request
 		case c.Request != "" && !slices.Contains(Callers(), c.Request) && !answered(c.Request):
 			why = "no part of SE answers " + c.Request + " now, so se " + c.Name + " does not work"
 		case c.Request == "push/package":
-			why = land.Beyond(at.VCS, s.Line)
+			why = beyond(at.VCS, s.Line)
 		default:
 			return ""
 		}

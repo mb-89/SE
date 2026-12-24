@@ -1,13 +1,14 @@
-package msg
+// Package openpoint is the one table of open points (PS2.12). An open point is what a piece of work could not settle: each says how
+// much it matters and where it goes. The table is the one of the issues, so a row can be copied into an issue as it is.
+package openpoint
 
 import (
 	"regexp"
 	"slices"
 	"strings"
-)
 
-// This file is the one table of open points (PS2.12). An open point is what a piece of work could not settle: each says how
-// much it matters and where it goes. The table is the one of the issues, so a row can be copied into an issue as it is.
+	"se/internal/msg"
+)
 
 // PointsHeading is the heading of the section that holds the table; NoPoints is what stands there for none.
 const (
@@ -32,10 +33,10 @@ var (
 
 // Settled says whether the point has a place to go: an issue, a chapter or the backlog. A point for the person has none
 // until the person has said where it goes.
-func (p OpenPoint) Settled() bool { return p.Disposition != "" && p.Disposition != "person" }
+func Settled(p msg.OpenPoint) bool { return p.Disposition != "" && p.Disposition != "person" }
 
 // Chapter gives the number of the later chapter that the point goes to, or "".
-func (p OpenPoint) Chapter() string {
+func Chapter(p msg.OpenPoint) string {
 	if n, ok := strings.CutPrefix(p.Disposition, "chapter "); ok {
 		return n
 	}
@@ -43,7 +44,7 @@ func (p OpenPoint) Chapter() string {
 }
 
 // Faults gives what is wrong with the point, one text each, such as "has no proposal".
-func (p OpenPoint) Faults() []string {
+func Faults(p msg.OpenPoint) []string {
 	var out []string
 	if !pointID.MatchString(p.ID) {
 		out = append(out, `has the ID "`+p.ID+`", which is not OP and a number`)
@@ -69,7 +70,7 @@ func (p OpenPoint) Faults() []string {
 }
 
 // PointTable gives the table of the points, or the word none.
-func PointTable(ps []OpenPoint) string {
+func PointTable(ps []msg.OpenPoint) string {
 	if len(ps) == 0 {
 		return NoPoints + "\n"
 	}
@@ -92,8 +93,8 @@ func PointTable(ps []OpenPoint) string {
 }
 
 // Points reads the table in a section: its points, and the faults of the section itself, such as a row with a cell too few.
-// A section that says none has no point and no fault. The faults of a point are its own (OpenPoint.Faults).
-func Points(section string) (ps []OpenPoint, faults []string) {
+// A section that says none has no point and no fault. The faults of a point are its own (Faults).
+func Points(section string) (ps []msg.OpenPoint, faults []string) {
 	head := "| " + strings.Join(pointHead(), " | ") + " |"
 	inTable, text := false, ""
 	for _, l := range strings.Split(section, "\n") {
@@ -116,7 +117,7 @@ func Points(section string) (ps []OpenPoint, faults []string) {
 		case len(cells) != len(pointHead()):
 			faults = append(faults, "has a row of "+cells[0]+` with another number of cells; the header is `+head+` and a | in a cell is \|`)
 		default:
-			p := OpenPoint{ID: cells[0], Point: cells[1], Problem: cells[2], Needs: strings.ToLower(cells[3]), WhyNot: cells[4], Proposal: cells[5],
+			p := msg.OpenPoint{ID: cells[0], Point: cells[1], Problem: cells[2], Needs: strings.ToLower(cells[3]), WhyNot: cells[4], Proposal: cells[5],
 				Disposition: cells[6]}
 			if m := pointLevel.FindStringSubmatchIndex(p.Problem); m != nil {
 				p.Criticality = strings.ToLower(p.Problem[m[2]:m[3]])
@@ -125,7 +126,7 @@ func Points(section string) (ps []OpenPoint, faults []string) {
 			if d := strings.ToLower(p.Disposition); !strings.Contains(d, "#") {
 				p.Disposition = d
 			}
-			if slices.ContainsFunc(ps, func(o OpenPoint) bool { return o.ID == p.ID }) {
+			if slices.ContainsFunc(ps, func(o msg.OpenPoint) bool { return o.ID == p.ID }) {
 				faults = append(faults, "has two rows "+p.ID)
 			}
 			ps = append(ps, p)

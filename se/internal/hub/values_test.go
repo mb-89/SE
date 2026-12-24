@@ -127,10 +127,11 @@ func otherDefaults(t *testing.T) Contracts {
 	t.Helper()
 	c := embedded(t)
 	old := `values: {Q: "?", N: "?"`
-	if !strings.Contains(msg.ContractsCUE, old) {
-		t.Fatalf("contracts.cue has no %s in the default of work/state", old)
+	src := contract.Source(msg.ContractsCUE, contract.Own())
+	if !strings.Contains(src, old) {
+		t.Fatalf("the contracts have no %s in the default of work/state", old)
 	}
-	ck, err := contract.Compile(strings.Replace(msg.ContractsCUE, old, `values: {Q: 0, N: "?"`, 1))
+	ck, err := contract.Compile(strings.Replace(src, old, `values: {Q: 0, N: "?"`, 1))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -263,7 +264,7 @@ func valueSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 			t.Fatal(err)
 		}
 		other := embedded(t)
-		ck, err := contract.Compile(msg.ContractsCUE + "\n// another build\n")
+		ck, err := contract.Compile(contract.Source(msg.ContractsCUE, contract.Own()) + "\n// another build\n")
 		if err != nil {
 			t.Fatal(err)
 		}

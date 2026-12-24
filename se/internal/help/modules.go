@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	"se/internal/msg"
+	"se/internal/msg/wiring"
 	"se/internal/resolve"
 )
 
@@ -16,9 +16,9 @@ const kindModule = "module"
 // modules gives an entry for each module, from its manifest alone: what it collects, what it does with it, what it puts out and
 // who uses that.
 func modules(ms []resolve.Manifest) []Entry {
-	ports := func(m resolve.Manifest, dirs ...msg.Dir) (names []string) {
+	ports := func(m resolve.Manifest, dirs ...wiring.Dir) (names []string) {
 		for _, p := range m.Ports {
-			if slices.ContainsFunc(dirs, func(d msg.Dir) bool { return strings.HasPrefix(p.Port, string(d)+" ") }) {
+			if slices.ContainsFunc(dirs, func(d wiring.Dir) bool { return strings.HasPrefix(p.Port, string(d)+" ") }) {
 				names = append(names, p.Name...)
 			}
 		}
@@ -31,16 +31,16 @@ func modules(ms []resolve.Manifest) []Entry {
 		for _, thing := range slices.Sorted(maps.Keys(m.IO)) {
 			collects = append(collects, thing+": "+m.IO[thing])
 		}
-		if in := ports(m, msg.DirIn); len(in) > 0 {
+		if in := ports(m, wiring.DirIn); len(in) > 0 {
 			collects = append(collects, "from the other modules: "+strings.Join(in, ", "))
 		}
 		for _, c := range m.Commands {
 			does = append(does, "se "+c.Name+": "+c.Purpose)
 		}
-		for _, name := range ports(m, msg.DirOut, msg.DirAnswer) {
+		for _, name := range ports(m, wiring.DirOut, wiring.DirAnswer) {
 			var users []string
 			for _, o := range ms {
-				if o.Element != m.Element && slices.ContainsFunc(ports(o, msg.DirIn, msg.DirCall), func(n string) bool { return n == name || n == msg.Family(name) }) {
+				if o.Element != m.Element && slices.ContainsFunc(ports(o, wiring.DirIn, wiring.DirCall), func(n string) bool { return n == name || n == wiring.Family(name) }) {
 					users = append(users, o.Element)
 				}
 			}

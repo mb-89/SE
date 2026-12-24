@@ -7,8 +7,8 @@ import (
 	"se/internal/help"
 	sio "se/internal/io"
 	"se/internal/pages/data"
-	"se/process/pages/docs"
-	"se/process/pages/process"
+	"se/internal/pages/docs"
+	"se/internal/pages/process"
 )
 
 // views gives the pages of the workspace that only show. Each page package states its own page.

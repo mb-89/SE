@@ -17,9 +17,9 @@ import (
 	"se/internal/docpath"
 	"se/internal/errid"
 	"se/internal/msg"
+	"se/internal/pages/form"
 	"se/internal/pages/forms/widgets"
 	"se/internal/sedoc"
-	"se/process/pages/form"
 )
 
 // Module reads returned forms in one workspace.
@@ -137,7 +137,7 @@ func (m *Module) read(page []byte, to string) (Result, error) {
 
 	found := k.check(answers)
 	if !now.isNew {
-		found = append(keeps(now.Instance, answers), slices.DeleteFunc(found, func(p bad) bool { return slices.Contains(form.Fixed, p.Pointer) })...)
+		found = append(keeps(now.Instance, answers), slices.DeleteFunc(found, func(p bad) bool { return slices.Contains(form.Fixed(), p.Pointer) })...)
 	}
 	if fields, err := widgets.Fields(k.Schema(), answers); err == nil {
 		order := func(b bad) []int { return rank(fields, docpath.Tokens(b.Pointer)) }
@@ -212,7 +212,7 @@ func (m *Module) target(k kind, d sedoc.Doc, home, to string, answers map[string
 // keeps gives a problem for each value that the form shows and nobody changes in it, when the answers bring another one.
 func keeps(now, answers map[string]any) []bad {
 	var out []bad
-	for _, p := range form.Fixed {
+	for _, p := range form.Fixed() {
 		k := strings.TrimPrefix(p, "/")
 		if old := under(now, k); old != any(none{}) && !alike(old, under(answers, k)) {
 			s, _ := old.(string)
@@ -239,7 +239,7 @@ func answersOf(page []byte, was map[string]any) (map[string]any, error) {
 	return out, nil
 }
 
-// What a person wrote beside the fields (the page of process/pages/form).
+// What a person wrote beside the fields (the page of internal/pages/form).
 var (
 	whoField     = regexp.MustCompile(`<input id="se-who"[^>]*? value="([^"]*)"`)
 	commentField = regexp.MustCompile(`(?s)<textarea id="se-comment"[^>]*>(.*?)</textarea>`)

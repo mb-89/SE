@@ -19,7 +19,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
-	"se/internal/io/harness"
+	"se/internal/io/harness/missed"
 	"se/internal/io/localdoor"
 	"se/internal/io/osdoor"
 	"se/internal/io/programs"
@@ -109,7 +109,7 @@ func (c Commands) openDoor(h host.Host, socket *localdoor.Socket, above *statusb
 			return sio.ProjectsBelow(files.Real{Root: folder, Memory: files.Of(files.Of(h.Memory))})
 		}},
 		Clock: clock.Real{}, Session: h.Session, Paths: new(sync.Map), Seen: below(h, above),
-		Missed: &bridgehead.Missed{Read: harness.Unanswered, Tell: func(n int) { h.Finding(unanswered(n)) }},
+		Missed: &bridgehead.Missed{Read: missed.Read, Tell: func(n int) { h.Finding(unanswered(n)) }},
 		Holder: world.Disk(files.Of(h.Memory), env, "").Holder, At: at,
 		Late: func(chat, agent string, every bool) string { // the next call of the chat can be in another project
 			var out []string

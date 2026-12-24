@@ -5,6 +5,8 @@ package toolcall
 import (
 	"encoding/json"
 	"net/url"
+	"se/internal/checks/edits"
+	"se/internal/checks/takes"
 	sentinelpart "se/internal/sentinel/part"
 	"strings"
 	"testing"
@@ -25,6 +27,7 @@ import (
 	"se/internal/sentinel"
 	"se/internal/settings"
 	"se/internal/state"
+	"se/internal/testsel"
 )
 
 // bus is one bus as the hub of a workspace.
@@ -98,7 +101,7 @@ func (s *SE) Hook(t testing.TB, x sio.IO, event string) (code int, out, errs str
 	defer stopOwner()
 	x.Refused = func(err error) { t.Error(err) }
 	x = gate.For(sentinel.ModuleName, x)
-	e, err := sentinelpart.Sentinel(p, ms, func(cwd string) (sio.IO, func()) {
+	e, err := sentinelpart.Sentinel(p, ms, edits.NewIn, takes.LineTakes, func(cwd string) (sio.IO, func()) {
 		y := x
 		if cwd != "" {
 			if x.At != nil {
@@ -115,7 +118,7 @@ func (s *SE) Hook(t testing.TB, x sio.IO, event string) (code int, out, errs str
 		if step.Rule == "tests.direct" {
 			return ""
 		}
-		return sentinelpart.HandWay(x, step, at, func(string) bool { return true })
+		return sentinelpart.HandWay(x, step, at, testsel.ByHand, func(string) bool { return true })
 	})
 	stop, err := e.WithSettings(owner.Follow).Serve()
 	if err != nil {

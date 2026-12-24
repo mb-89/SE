@@ -11,12 +11,11 @@ import (
 	"se/internal/msg/kit"
 	"se/internal/resolve"
 	"se/internal/testkit/golden"
+	"se/internal/testkit/hubkit"
 )
 
-// The contract tests of registry/manifests for its writer (contracts.md, process). The kit makes the default fixture from
+// The contract tests of registry/manifests for its writer (contracts.md, process). hubkit makes the default fixture from
 // the built-in manifests, so a change of a module.yaml needs no other file. The recorded value of one manifest is TestTheRecordedValue.
-
-const defaultFixture = "item/manifests-built-into-se.yaml"
 
 func builtinValue(t *testing.T) []*msg.Item {
 	t.Helper()
@@ -79,7 +78,7 @@ func TestWritesExampleSeH(t *testing.T) {
 // C2: Writes the default: with only the inputs of the default, the value equals the default, which went over the hub.
 func TestWritesTheDefault(t *testing.T) {
 	items := builtinValue(t)
-	want := kit.Load(t, defaultFixture)
+	want := hubkit.Load(t, hubkit.Manifests)
 	if len(want) != len(items) {
 		t.Fatalf("%d items, the default has %d", len(items), len(want))
 	}
@@ -120,10 +119,10 @@ func TestTheRecordedValue(t *testing.T) {
 
 // C3: Writes within the invariant: the kit checks every message the instance writes.
 func TestWritesWithinTheInvariant(t *testing.T) {
-	items := builtinValue(t)
+	items, want := builtinValue(t), hubkit.Load(t, hubkit.Manifests)
 	invariant(t, items)
 	for _, it := range items {
-		kit.Sends(t, it, defaultFixture)
+		kit.Like(t, it, hubkit.Manifests, want)
 	}
 }
 

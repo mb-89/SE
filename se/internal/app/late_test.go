@@ -8,7 +8,9 @@ import (
 
 	"se/internal/agent/bridgehead"
 	"se/internal/api"
+	"se/internal/checks/edits"
 	"se/internal/checks/store"
+	"se/internal/checks/takes"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
@@ -46,7 +48,7 @@ func lateWorld(t *testing.T, agent string) (x sio.IO, says func(chat, event stri
 	if err != nil {
 		t.Fatal(err)
 	}
-	e, err := sentinelpart.Sentinel(port, nil, func(string) (sio.IO, func()) { return x, func() {} })
+	e, err := sentinelpart.Sentinel(port, nil, edits.NewIn, takes.LineTakes, func(string) (sio.IO, func()) { return x, func() {} })
 	if err != nil {
 		t.Fatal(err)
 	}

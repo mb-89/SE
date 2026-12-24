@@ -1,4 +1,4 @@
-package mcp
+package follow
 
 import (
 	"bufio"

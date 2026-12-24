@@ -35,6 +35,7 @@ import (
 	"se/internal/settings"
 	"se/internal/state"
 	"se/internal/testkit/hubkit"
+	"se/internal/testsel"
 	"se/internal/vc"
 	"se/internal/vc/idform"
 	"se/std"
@@ -394,7 +395,7 @@ func TestACommandThatNobodyAnswersBlocksNothing(t *testing.T) {
 		up      bool
 		free    bool
 	}{{"doc/patch", true, false}, {"doc/patch", false, true}, {"push/package", false, false}, {"", false, false}} { // se push, and a command with no request, need no other part
-		why := sentinelpart.HandWay(x, step(c.request), at, func(string) bool { return c.up })
+		why := sentinelpart.HandWay(x, step(c.request), at, testsel.ByHand, func(string) bool { return c.up })
 		if (why != "") != c.free {
 			t.Errorf("%s, answered %v: %q; want free %v", c.request, c.up, why, c.free)
 		}

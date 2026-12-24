@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"maps"
 	"path"
-	"se/internal/sentinel/sentinelname"
 	"slices"
 
 	"go.yaml.in/yaml/v3"
@@ -22,8 +21,8 @@ const BranchKey = "release.branch"
 // The two kinds of place (CK5.6): a folder, and a branch of a Git remote, such as the one that a website is made from. SE writes only
 // into a place that is empty or holds its mark. All in a place with the mark is SE's, and the folders of a release are made anew there.
 
-// Owner is who writes the files of a place.
-const Owner = sentinelname.ModuleName
+// Owner is who writes the files of a place: the release, and no module. A place is no path of a project, so no manifest names its owner.
+const Owner = "release"
 
 // MarkFile is the mark, at the top of a place: each folder that SE wrote there, with the hash of what it wrote.
 const MarkFile = "se-published.yaml"

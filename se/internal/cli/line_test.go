@@ -18,6 +18,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/msg"
 	"se/internal/msg/kit"
+	"se/internal/msg/wiring"
 	"se/internal/resolve"
 	"se/internal/testkit/hubkit"
 )
@@ -273,7 +274,7 @@ func shellExamples(t *testing.T) []example {
 	w := c.Wiring
 	var out []example
 	for req, r := range doc.Requests {
-		if !slices.ContainsFunc(w.Followers(req), func(p msg.PortRef) bool { return p.Instance == "shell" }) {
+		if !slices.ContainsFunc(w.Followers(req), func(p wiring.PortRef) bool { return p.Instance == "shell" }) {
 			continue // the shell does not call it: the line is another place's
 		}
 		if !offered[req] {

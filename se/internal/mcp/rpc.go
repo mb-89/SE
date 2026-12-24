@@ -1,10 +1,10 @@
 package mcp
 
 import (
-	"bufio"
 	"bytes"
 	"encoding/json"
-	"io"
+
+	"se/internal/mcp/lines"
 )
 
 // The JSON-RPC 2.0 base of MCP's stdio transport: one message per line. Ported from the old app/mcp.go (M7).
@@ -28,7 +28,7 @@ type rpcError struct {
 // number, a jsonrpc other than "2.0", a message that is too long), -32602 for params that are not an object.
 func readRPC(line []byte) (m rpc, answer bool, e *rpcError) {
 	var o map[string]json.RawMessage
-	if len(line) > maxLine {
+	if len(line) > lines.Max {
 		return m, true, &rpcError{-32600, "invalid request: the message is longer than 16 MB"}
 	}
 	if !json.Valid(line) {
@@ -62,36 +62,6 @@ func readRPC(line []byte) (m rpc, answer bool, e *rpcError) {
 		return m, true, nil
 	}
 	return m, true, &rpcError{-32600, "invalid request: " + why}
-}
-
-// maxLine bounds one message of the client.
-const maxLine = 16 << 20
-
-// lines gives fn each line of r that is not empty, until r ends or fn gives an error. Of a line longer than most it gives the start, which
-// is longer than most too, and goes on with the next one; most 0: each line is whole.
-func lines(r io.Reader, most int, fn func(line []byte) error) error {
-	in := bufio.NewReader(r)
-	var line []byte
-	for {
-		part, err := in.ReadSlice('\n')
-		if most == 0 || len(line) <= most {
-			line = append(line, part...)
-		}
-		if err == bufio.ErrBufferFull {
-			continue
-		}
-		if line = bytes.TrimSpace(line); len(line) > 0 {
-			if err := fn(line); err != nil {
-				return err
-			}
-		}
-		if line = nil; err == io.EOF {
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-	}
 }
 
 // reply is the JSON-RPC answer to the request ID: the result, or the error. An error to a message whose id could

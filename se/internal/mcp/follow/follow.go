@@ -1,4 +1,5 @@
-package mcp
+// Package follow keeps the MCP server of an open session the one of the installed SE. The server itself is package mcp.
+package follow
 
 import (
 	"bytes"
@@ -8,6 +9,7 @@ import (
 	"time"
 
 	sio "se/internal/io/port"
+	"se/internal/mcp/lines"
 )
 
 // Follow keeps the MCP server of an open session the one of the installed SE. The harness starts `se mcp` once and keeps
@@ -55,7 +57,7 @@ func (f Follow) Serve(in io.Reader, out io.Writer, own func(in io.Reader, out io
 		}()
 		go func() {
 			held := again
-			_ = lines(outR, 0, func(line []byte) error {
+			_ = lines.Each(outR, 0, func(line []byte) error {
 				if held {
 					held = false
 					b.first <- line
@@ -68,7 +70,7 @@ func (f Follow) Serve(in io.Reader, out io.Writer, own func(in io.Reader, out io
 		return b
 	}
 	asked, read := make(chan []byte), make(chan error, 1)
-	go func() { read <- lines(in, maxLine, func(line []byte) error { asked <- line; return nil }) }()
+	go func() { read <- lines.Each(in, lines.Max, func(line []byte) error { asked <- line; return nil }) }()
 	now := start(own, false)
 	runs := f.Runs
 	var hello [][]byte // the client's initialize and its notification that it is ready: a new server gets them again

@@ -4,7 +4,7 @@ import (
 	"strings"
 	"sync"
 
-	"se/internal/msg"
+	"se/internal/msg/wiring"
 	"se/internal/resolve"
 )
 
@@ -13,9 +13,9 @@ import (
 // offers holds the catalog, which every editor shares.
 type offers struct {
 	// catalog gives the standard names and the modules of SE. It is asked at the first completion.
-	catalog func() (msg.Names, []*resolve.Manifest, error)
+	catalog func() (wiring.Names, []*resolve.Manifest, error)
 	mu      sync.Mutex
-	names   msg.Names
+	names   wiring.Names
 	modules []*resolve.Manifest
 }
 

@@ -19,10 +19,10 @@ import (
 	"se/internal/msg"
 	"se/internal/pages"
 	"se/internal/pages/data"
+	"se/internal/pages/form"
 	"se/internal/pages/forms/widgets"
 	"se/internal/pages/frame"
 	"se/internal/sedoc"
-	"se/process/pages/form"
 )
 
 // PG2.3 (IF5.a): se snapshot makes the form of an item by its ID, or by its file, into the folder that Git leaves out.

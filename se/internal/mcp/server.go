@@ -18,6 +18,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io/port"
+	"se/internal/mcp/lines"
 	"se/internal/msg"
 	"se/internal/resolve"
 )
@@ -98,7 +99,7 @@ func (s Server) above(t resolve.Tool, given map[string]any) (Server, map[string]
 func (s Server) Serve(in io.Reader, out io.Writer) error {
 	enc := json.NewEncoder(out)
 	enc.SetEscapeHTML(false)
-	err := lines(in, maxLine, func(line []byte) error {
+	err := lines.Each(in, lines.Max, func(line []byte) error {
 		m, answer, e := readRPC(line)
 		if !answer {
 			return nil

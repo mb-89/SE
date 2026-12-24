@@ -14,6 +14,8 @@ import (
 
 	"se/internal/agent/bridgehead"
 	"se/internal/checks"
+	"se/internal/checks/edits"
+	"se/internal/checks/takes"
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/harness"
@@ -151,7 +153,7 @@ func runRow(t *testing.T, row resolve.Hook, s sample, x sio.IO) (map[string]int,
 	if err != nil {
 		t.Fatal(err)
 	}
-	e, err := sentinelpart.Sentinel(p, nil, func(string) (sio.IO, func()) { return x, func() {} })
+	e, err := sentinelpart.Sentinel(p, nil, edits.NewIn, takes.LineTakes, func(string) (sio.IO, func()) { return x, func() {} })
 	if err != nil {
 		t.Fatal(err)
 	}

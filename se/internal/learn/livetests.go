@@ -7,8 +7,8 @@ import (
 
 	"se/internal/cli"
 	"se/internal/errid"
-	"se/internal/install"
 	sio "se/internal/io"
+	"se/internal/io/harness/chatwords"
 	"se/internal/learn/live"
 )
 
@@ -86,7 +86,7 @@ func (ask LiveAsk) judge(y sio.IO, name string, keep func(stream string) string)
 		}
 	}
 	start := y.Clock.Now()
-	r, err := y.Programs.Run("claude", []string{"-p", prompt, "--agent", install.Agent("claude"), "--output-format", "stream-json", "--verbose",
+	r, err := y.Programs.Run("claude", []string{"-p", prompt, "--agent", chatwords.Agent("claude"), "--output-format", "stream-json", "--verbose",
 		"--include-hook-events", "--max-turns", turns, "--allowedTools", tools}, "")
 	total := y.Clock.Now().Sub(start)
 	if err != nil {

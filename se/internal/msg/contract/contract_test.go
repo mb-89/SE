@@ -3,9 +3,11 @@ package contract_test
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"reflect"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -14,6 +16,7 @@ import (
 	"se/internal/msg"
 	"se/internal/msg/contract"
 	"se/internal/msg/kit"
+	"se/internal/msg/wiring"
 	"se/internal/resolve"
 	"se/internal/testkit/cost"
 )
@@ -176,7 +179,7 @@ func TestRealWiringLoads(t *testing.T) {
 		t.Error("the wiring has no instance")
 	}
 	for n := range names {
-		if msg.IsFamily(n) {
+		if wiring.IsFamily(n) {
 			if got := w.Members(n); len(got) == 0 {
 				t.Errorf("the family %s has no member", n)
 			}
@@ -186,10 +189,10 @@ func TestRealWiringLoads(t *testing.T) {
 			t.Errorf("name %s has no writer or responder", n)
 		}
 	}
-	if lead, _ := w.Lead("sentinel/check"); lead != (msg.PortRef{Instance: "sentinel", Port: "judge"}) {
+	if lead, _ := w.Lead("sentinel/check"); lead != (wiring.PortRef{Instance: "sentinel", Port: "judge"}) {
 		t.Errorf("sentinel/check is answered by %v, want sentinel.judge", lead)
 	}
-	if lead, _ := w.Lead("settings/effective"); lead != (msg.PortRef{Instance: "settings", Port: "effective"}) {
+	if lead, _ := w.Lead("settings/effective"); lead != (wiring.PortRef{Instance: "settings", Port: "effective"}) {
 		t.Errorf("settings/effective is written by %v, want settings.effective", lead)
 	}
 }
@@ -244,7 +247,7 @@ func TestAContractThatLacksAWordIsRefused(t *testing.T) {
 		`#values: "zoo/v": {type: "item", holds: "x", many: "list", key: "k"}`: true,
 		`#values: "zoo/v": {type: "item", holds: "x", key: "k"}`:               true,
 	} {
-		c, err := contract.CompileWith(msg.ContractsCUE, []contract.File{{Name: "zoo/contract.cue", Src: "\n" + src}})
+		c, err := contract.CompileWith(msg.ContractsCUE, append(contract.Own(), contract.File{Name: "zoo/contract.cue", Src: src}))
 		if err == nil {
 			_, err = c.Names()
 		}
@@ -263,6 +266,38 @@ func TestTheFirstBrokenListIsNamed(t *testing.T) {
 	for range 50 {
 		if _, err := c.Names(); err == nil || !strings.Contains(err.Error(), "the values of the contracts do not read") {
 			t.Fatalf("%v; want the values named", err)
+		}
+	}
+}
+
+// MOD1.4: contracts that do not compile are refused with the file and the line of the fault, whichever file it stands in: that of a module of
+// SE, the shared one, or that of a module beside SE's own.
+func TestTheRefusalNamesTheFileAndTheLine(t *testing.T) {
+	const doc = "internal/sedoc/contract.cue"
+	lineOf := func(src, part string) int { return strings.Count(src[:strings.Index(src, part)], "\n") + 1 }
+	planted := func(name, old, now string) []contract.File {
+		files := contract.Own()
+		i := slices.IndexFunc(files, func(f contract.File) bool { return f.Name == name })
+		if i < 0 || !strings.Contains(files[i].Src, old) {
+			t.Fatalf("no %q in %s", old, name)
+		}
+		files[i].Src = strings.Replace(files[i].Src, old, now, 1)
+		return files
+	}
+	own := contract.Own()[slices.IndexFunc(contract.Own(), func(f contract.File) bool { return f.Name == doc })].Src
+	for what, c := range map[string]struct {
+		catalog string
+		files   []contract.File
+		want    string
+	}{
+		"a word of nobody": {msg.ContractsCUE, planted(doc, "path: #DocPath, state?", "path: #NoSuch, state?"), fmt.Sprintf("(se/%s:%d)", doc, lineOf(own, "path: #DocPath, state?"))},
+		"a brace too many": {msg.ContractsCUE, planted(doc, "#requests: \"doc/patch\"", "}\n#requests: \"doc/patch\""), fmt.Sprintf("(se/%s:%d)", doc, lineOf(own, "#requests: \"doc/patch\""))},
+		"the shared file":  {msg.ContractsCUE + "\n#X: #NoSuch\n", contract.Own(), fmt.Sprintf("(%s:%d)", msg.Contracts, strings.Count(msg.ContractsCUE, "\n")+2)},
+		"another module":   {msg.ContractsCUE, append(contract.Own(), contract.File{Name: "zoo/contract.cue", Src: "package msg\n\n#requests: \"zoo/x\": {\n}\n}\n"}), "(zoo/contract.cue:5)"},
+	} {
+		_, err := contract.CompileWith(c.catalog, c.files)
+		if err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: %v; want %s in it", what, err, c.want)
 		}
 	}
 }

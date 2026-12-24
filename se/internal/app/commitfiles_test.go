@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"se/internal/checks/edits"
 	"se/internal/checks/takes"
 	views "se/internal/derived"
 	sio "se/internal/io"
@@ -55,7 +56,7 @@ func guarded(t *testing.T, yaml string) (x sio.IO, tree *files.Fake, git *vcs.Fa
 	if err != nil {
 		t.Fatal(err)
 	}
-	e, err := sentinelpart.Sentinel(port, nil, func(string) (sio.IO, func()) { return x, func() {} })
+	e, err := sentinelpart.Sentinel(port, nil, edits.NewIn, takes.LineTakes, func(string) (sio.IO, func()) { return x, func() {} })
 	if err != nil {
 		t.Fatal(err)
 	}

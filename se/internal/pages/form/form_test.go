@@ -12,10 +12,10 @@ import (
 	"se/internal/errid"
 	"se/internal/msg"
 	"se/internal/pages/data"
+	"se/internal/pages/form"
 	"se/internal/pages/forms"
 	"se/internal/pages/forms/widgets"
 	"se/internal/sedoc"
-	"se/process/pages/form"
 )
 
 func shipped(t *testing.T) form.Input {

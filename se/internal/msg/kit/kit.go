@@ -34,6 +34,12 @@ type T interface {
 // `at` and `source` are not compared: the hub sets them.
 func Sends(t T, sent any, fixture string) {
 	t.Helper()
+	Like(t, sent, fixture, Load(t, fixture))
+}
+
+// Like is Sends with the messages want of the fixture in hand, for one that no file records.
+func Like(t T, sent any, fixture string, want []msg.Message) {
+	t.Helper()
 	var m msg.Message
 	var data []byte
 	var err error
@@ -57,7 +63,6 @@ func Sends(t T, sent any, fixture string) {
 		t.Errorf("kit: the element sends a message that its readers refuse: %v", err)
 		return
 	}
-	want := Load(t, fixture)
 	name := msg.NameOf(m)
 	if wname := msg.NameOf(want[0]); name != wname {
 		t.Errorf("kit: the element sends a %s message; the fixture %s holds %s messages", name, fixture, wname)
@@ -90,7 +95,12 @@ func Sends(t T, sent any, fixture string) {
 // some fixture of that type.
 func Expects(t T, read func(msg.Message) error, fixture string, relies ...string) {
 	t.Helper()
-	ms := Load(t, fixture)
+	Reads(t, read, fixture, Load(t, fixture), relies...)
+}
+
+// Reads is Expects with the messages ms of the fixture in hand, for one that no file records.
+func Reads(t T, read func(msg.Message) error, fixture string, ms []msg.Message, relies ...string) {
+	t.Helper()
 	for i, m := range ms {
 		if err := read(m); err != nil {
 			t.Errorf("kit: the reader fails on message %d of the fixture %s: %v", i+1, fixture, err)

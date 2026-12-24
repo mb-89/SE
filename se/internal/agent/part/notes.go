@@ -7,7 +7,6 @@ import (
 	"se/internal/agent"
 	"se/internal/agent/statusbar"
 	"se/internal/gate"
-	"se/internal/install"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/learn"
@@ -24,14 +23,14 @@ const notesEvery = Look / 2
 // that door gives. The first is read at most once per notesEvery and kept between; one workspace does not wait for
 // the disk of another. A foreign project has none of them. Who asks for the same workspace shares one answer: the feed and the hooks
 // ask at the same moment when a session starts.
-func (c Commands) bandNotes(mem *files.Memory, env map[string]string, now sio.Clock, door func() int, told func(error)) func(top string) func() statusbar.Notes {
+func (c Commands) bandNotes(mem *files.Memory, env map[string]string, now sio.Clock, door func() int, date func(x sio.IO) string, told func(error)) func(top string) func() statusbar.Notes {
 	var one sync.Mutex
 	tops := map[string]func() statusbar.Notes{}
 	return func(top string) func() statusbar.Notes {
 		one.Lock()
 		defer one.Unlock()
 		if tops[top] == nil {
-			tops[top] = c.notesOf(now, door, func() (sio.IO, bool) {
+			tops[top] = c.notesOf(now, door, date, func() (sio.IO, bool) {
 				x, ok := world.IO(mem, env, top)
 				x.Home = sio.Home(env)
 				x.Install, x.Refused = x.Home+"/.se", told
@@ -43,7 +42,7 @@ func (c Commands) bandNotes(mem *files.Memory, env map[string]string, now sio.Cl
 }
 
 // notesOf gives the band's notes of the workspace that open gives (bandNotes); open says false for a foreign project.
-func (c Commands) notesOf(now sio.Clock, door func() int, open func() (sio.IO, bool)) func() statusbar.Notes {
+func (c Commands) notesOf(now sio.Clock, door func() int, date func(x sio.IO) string, open func() (sio.IO, bool)) func() statusbar.Notes {
 	var mu sync.Mutex
 	var at time.Time
 	var n statusbar.Notes
@@ -58,7 +57,7 @@ func (c Commands) notesOf(now sio.Clock, door func() int, open func() (sio.IO, b
 			if !known {
 				x, known = open()
 			}
-			n, at = readNotes(x, &pushes, releaseDue), now.Now()
+			n, at = readNotes(x, &pushes, releaseDue, date), now.Now()
 		}
 		out := n
 		out.Door = door()
@@ -66,8 +65,8 @@ func (c Commands) notesOf(now sio.Clock, door func() int, open func() (sio.IO, b
 	}
 }
 
-// readNotes reads the notes of the workspace of x. pushes and releaseDue keep what they read for the next time.
-func readNotes(x sio.IO, pushes *learn.Pushes, releaseDue func(x sio.IO) (bool, error)) statusbar.Notes {
+// readNotes reads the notes of the workspace of x. pushes and releaseDue keep what they read for the next time, and date gives the day of the installed SE.
+func readNotes(x sio.IO, pushes *learn.Pushes, releaseDue func(x sio.IO) (bool, error), date func(x sio.IO) string) statusbar.Notes {
 	if x.Files == nil {
 		return statusbar.Notes{}
 	}
@@ -87,5 +86,5 @@ func readNotes(x sio.IO, pushes *learn.Pushes, releaseDue func(x sio.IO) (bool, 
 	}
 	due, _ := pushes.RetroDue(x, every)
 	release, _ := releaseDue(x)
-	return statusbar.Notes{RetroDue: due, ReleaseDue: release, Date: install.Date(x)}
+	return statusbar.Notes{RetroDue: due, ReleaseDue: release, Date: date(x)}
 }

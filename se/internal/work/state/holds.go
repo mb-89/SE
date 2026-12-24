@@ -12,6 +12,7 @@ import (
 	sio "se/internal/io/port"
 	"se/internal/keep"
 	"se/internal/msg"
+	"se/internal/msg/openpoint"
 	"se/internal/work/output"
 )
 
@@ -136,7 +137,7 @@ func Asks(h msg.Hold) string {
 		parts = append(parts, fmt.Sprintf(`a line "%s: ...": %s`, l.Name, l.Says))
 	}
 	if h.Verdict {
-		parts = append(parts, fmt.Sprintf("a heading %q: %s", msg.PointsHeading, pointsSay), "a line "+verdictLines)
+		parts = append(parts, fmt.Sprintf("a heading %q: %s", openpoint.PointsHeading, pointsSay), "a line "+verdictLines)
 	}
 	for _, n := range h.Names {
 		parts = append(parts, "the name of each "+n.Prefix+"<number> of "+n.From)

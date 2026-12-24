@@ -15,11 +15,11 @@ import (
 	"time"
 
 	"se/internal/app"
-	"se/internal/install"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/harness"
+	"se/internal/io/harness/chatwords"
 	"se/internal/io/localdoor/talk"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
@@ -432,7 +432,7 @@ func typed(ms []*resolve.Manifest, line string) string {
 	words := strings.Fields(line)
 	switch words[0] {
 	case "claude":
-		if len(words) == 1 || len(words) == 3 && words[1] == "--agent" && (words[2] == "se" || words[2] == install.Agent("claude")) {
+		if len(words) == 1 || len(words) == 3 && words[1] == "--agent" && (words[2] == "se" || words[2] == chatwords.Agent("claude")) {
 			return ""
 		}
 		return "SE's agent has another name"

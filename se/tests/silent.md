@@ -58,8 +58,6 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `items/index/watch.go flush: tree.Read` | the index knows each change | The index reads the disk then, or tells it with the next change. |
 | `items/index/watch.go opened: open` | nothing is watched | It is tried again after a wait, and each ask reads the disk meanwhile. |
 | `items/index/watch.go run: src.Close` | nothing wrong | It ends a watch. |
-| `land/byhand.go Beyond: g.DefaultBranch` | se push can do it | It is the strict side: the push by hand is refused. |
-| `land/byhand.go Beyond: g.Remotes` | se push can do it | It is the strict side: the push by hand is refused. |
 | `land/confirm.go repoOf: x.VCS.Remotes` | the project is not on GitHub | The release asks the person in a terminal then. |
 | `land/dev.go chatRules: in.Get` | nothing wrong | The push stopped before at settings that do not read. |
 | `land/publish.go page: o.x.VCS.Remotes` | the page has no address | Only a line of the answer rests on it. |
@@ -106,9 +104,11 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `sentinel/part/part.go Start: h.Port` | the sentinel is on | By decision (DEC-U84) each call passes then. Its answer says that it was not checked, and SE counts it. |
 | `sentinel/part/part.go Start: state.Flow` | nothing wrong | It warms the memory of Git. Each call asks again. |
 | `sentinel/part/part.go answered: p.Call` | SE can do the act | It is the strict side: the rule holds. |
-| `sentinel/part/part.go instead: at.Files.Rel` | nothing wrong | Only the hint of a refusal rests on it. |
+| `sentinel/part/byhand.go beyond: g.DefaultBranch` | se push can do it | It is the strict side: the push by hand is refused. |
+| `sentinel/part/byhand.go beyond: g.Remotes` | se push can do it | It is the strict side: the push by hand is refused. |
+| `sentinel/part/part.go line: at.Files.Rel` | nothing wrong | Only the hint of a refusal rests on it. |
 | `sentinel/part/sentinel.go Foreign: sentinel.New` | the call was checked | Only SE's own rules can fail here. They are in the program, and a test loads them. |
-| `sentinel/part/sentinel.go Sentinel: takes.Views` | nothing wrong | Git does not answer, so the commit fails too. |
+| `sentinel/part/sentinel.go Sentinel: views` | nothing wrong | Git does not answer, so the commit fails too. |
 | `sentinel/part/sentinel.go Sentinel: state.Flow` | se-flow does not manage the project | The folder of the call says it instead. |
 | `sentinel/part/sentinel.go Sentinel: uncommitted` | nothing wrong | The rule of the commit says that it was not checked. |
 | `sentinel/part/sentinel.go Sentinel: x.VCS.Branch` | the call is on no branch of a card | It is the strict side: the rules of the default branch hold. |

@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"se/internal/agent/bridgehead"
+	"se/internal/checks/edits"
+	"se/internal/checks/takes"
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -23,6 +25,7 @@ import (
 	"se/internal/sentinel"
 	"se/internal/settings"
 	"se/internal/testkit/hubkit"
+	"se/internal/testsel"
 )
 
 // busHub is a sio.Hub over one bus.
@@ -30,6 +33,9 @@ type busHub struct{ b *hub.Bus }
 
 func (h busHub) Port(i string) (sio.HubPort, error) { return h.b.Port(i) }
 func (h busHub) Close()                             {}
+
+// ofSE is the part as the program of SE puts it together.
+func ofSE() Part { return New(edits.NewIn, takes.LineTakes, testsel.ByHand, testsel.Instead) }
 
 // live gives the bridgehead of one workspace whose bus has the sentinel started by the part (PS3.7), and the bus. No owner of the settings runs.
 func live(t *testing.T) (bridgehead.Bridge, *hub.Bus) {
@@ -74,7 +80,7 @@ func liveAt(t *testing.T, f sio.Files, se string) (bridgehead.Bridge, *hub.Bus, 
 		t.Fatal(err)
 	}
 	env := map[string]string{"HOME": "/home/of-no-one"} // outside the temp folder
-	t.Cleanup(Start(nil, env, top, busHub{b}, nil, func(err error) { t.Error(err) }))
+	t.Cleanup(ofSE().Start(nil, env, top, busHub{b}, nil, func(err error) { t.Error(err) }))
 	return bridgehead.Bridge{Env: env, At: func(cwd string) (bridgehead.Place, bool) {
 		return bridgehead.Place{Hub: busHub{b}, Files: world.Disk(nil, env, top)}, true
 	}}, b, top
@@ -354,10 +360,10 @@ func TestTheLineIsThatOfTheFolderOfTheCall(t *testing.T) {
 	x := sio.IO{Files: f, Dir: "/r"}
 	for dir, line := range map[string]string{"/r": "go test -race -run TestA ./a", "/r/a": "go test -race -run TestA"} {
 		at := sentinel.Place{IO: sio.IO{Files: f, Dir: dir}}
-		if got := instead(x, "tests.direct", strings.Fields(line), at); got != "se test a TestA -- -race" {
+		if got := ofSE().line(x, "tests.direct", strings.Fields(line), at); got != "se test a TestA -- -race" {
 			t.Errorf("%s in %s: %q", line, dir, got)
 		}
-		if got := instead(x, "git.push-dev", strings.Fields(line), at); got != "" {
+		if got := ofSE().line(x, "git.push-dev", strings.Fields(line), at); got != "" {
 			t.Errorf("another rule: %q", got)
 		}
 	}
