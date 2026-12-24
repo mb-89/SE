@@ -190,6 +190,16 @@ func join(a, b string) string {
 	return a + "; " + b
 }
 
+// Of gives the index of the files ps alone, as they stand in tree: for a checkout that no hub follows. Nothing is saved.
+func Of(tree sio.Files, ps []string) (*Index, error) {
+	x := newIndex()
+	if err := (&client{o: Options{Tree: tree}}).reads(x, &Stats{}, nil, ps); err != nil {
+		return nil, err
+	}
+	x.changed()
+	return x, nil
+}
+
 // client asks vc/read and reads the working tree for one start.
 type client struct{ o Options }
 

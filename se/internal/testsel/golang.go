@@ -401,6 +401,9 @@ func goModuleTests(x sio.IO, s selection, m string, list func() (listing, error)
 		return s.passed[p]
 	}
 	suiteOK := map[string]bool{} // module name -> its suite passes for its inputs now, in this call or kept (absent: not known)
+	if s.suite != "" {
+		modules = nil
+	}
 	if err := keptContracts(x, s, m, modules, todo, known, dirs, built, suiteOK, kept); err != nil {
 		return ran{}, err
 	}
@@ -469,9 +472,9 @@ func goModuleTests(x sio.IO, s selection, m string, list func() (listing, error)
 			case !s.proves() && res == "skip" && report.result[t.key()] == "": // a flag left it out
 				continue
 			case res == "skip" && report.result[t.key()] == "":
-				out.skipped[t.id()] = "go gave no result for it"
+				out.skipped[t.id()], out.unknown = "go gave no result for it", append(out.unknown, t.id())
 			case res == "pass" && inputs[t.pkg] == "":
-				res, out.skipped[t.id()] = "skip", "a file it builds from or reads changed while it ran"
+				res, out.skipped[t.id()], out.unknown = "skip", "a file it builds from or reads changed while it ran", append(out.unknown, t.id())
 			}
 			part := slices.ContainsFunc(slices.Collect(maps.Keys(report.skipped)), func(id string) bool { return strings.HasPrefix(id, t.key()+"/") })
 			r := Result{ID: t.id(), Result: res, Part: part, Inputs: inputs[t.pkg], Rest: rest[t.pkg], line: t.line, out: slashed(text), took: report.took[t.key()], over: strings.Join(report.over[t.key()], "; ")}

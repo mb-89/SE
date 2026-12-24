@@ -162,6 +162,16 @@ func TestReleaseOpenWarning(t *testing.T) {
 	}
 }
 
+// A release that failed once does not stop the next one: its remedy is "se release again".
+func TestReleaseAfterItsOwnFailure(t *testing.T) {
+	x, _, g, _ := releaseWorld(t)
+	given(t, x, api.Finding{Rule: checks.FailRule, Path: "se release", Severity: "warning", Cause: "se release failed", Remedy: "run se check --all"})
+	a, _ := release(x, "y\n")
+	if tags, _ := g.Tags(); a.Kind != cli.Done || len(tags) != 1 {
+		t.Errorf("got %+v, tags %v", a, tags)
+	}
+}
+
 // An open information stops no release.
 func TestReleaseWithAnInformation(t *testing.T) {
 	x, _, _, _ := releaseWorld(t)
@@ -374,12 +384,12 @@ func TestSuiteOnlyFailed(t *testing.T) {
 	o := testsel.Outcome{SuiteOnly: []string{"m/a.TestE2E", "m/a.TestBig"}}
 	o.Tests = []testsel.Result{{ID: "m/a.TestE2E", Result: "fail"}, {ID: "m/a.TestBig", Result: "fail"},
 		{ID: "m/b.TestB", Result: "fail"}, {ID: "m/c.TestC", Result: "pass"}}
-	a := refuseRelease(nil, o)
+	a := refuseRelease(nil, ran{Outcome: o})
 	if a.Kind != cli.Refusal || strings.Join(a.Details, " ") != "suite-only=m/a.TestE2E,m/a.TestBig" {
 		t.Fatalf("%+v", a)
 	}
 	o.SuiteOnly = nil
-	if a := refuseRelease(nil, o); len(a.Details) != 0 {
+	if a := refuseRelease(nil, ran{Outcome: o}); len(a.Details) != 0 {
 		t.Fatalf("%+v", a)
 	}
 }
@@ -387,7 +397,7 @@ func TestSuiteOnlyFailed(t *testing.T) {
 // A suite that go stopped at its time limit has no failed test, and no release goes on with it.
 func TestNoReleaseWithASuiteOverItsTime(t *testing.T) {
 	o := testsel.Outcome{OverTime: []string{"the package a was stopped after 10m"}}
-	if a := refuseRelease(nil, o); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, o.OverTime[0]) {
+	if a := refuseRelease(nil, ran{Outcome: o}); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, o.OverTime[0]) {
 		t.Fatalf("%+v", a)
 	}
 }
@@ -398,16 +408,16 @@ func TestSuiteOnlyFailedWithFindings(t *testing.T) {
 	o := testsel.Outcome{SuiteOnly: []string{"m/a.TestE2E"}}
 	o.Tests = []testsel.Result{{ID: "m/a.TestE2E", Result: "fail"}}
 	open := []checks.Finding{{Rule: "chk-028", Path: "a.go", Severity: "warning", Remedy: "r"}}
-	a := refuseRelease(open, o)
+	a := refuseRelease(open, ran{Outcome: o})
 	if a.Kind != cli.Refusal || !strings.HasPrefix(a.Note.Cause, "no tag: 1 open finding") ||
 		strings.Join(a.Details, " ") != "findings=1 suite-only=m/a.TestE2E" {
 		t.Fatalf("%+v", a)
 	}
-	if a := refuseRelease(nil, o); a.Kind != cli.Refusal || strings.Join(a.Details, " ") != "suite-only=m/a.TestE2E" {
+	if a := refuseRelease(nil, ran{Outcome: o}); a.Kind != cli.Refusal || strings.Join(a.Details, " ") != "suite-only=m/a.TestE2E" {
 		t.Fatalf("%+v", a)
 	}
 	o.Tests[0].Result = "pass"
-	if a := refuseRelease(nil, o); a.Kind != cli.Done {
+	if a := refuseRelease(nil, ran{Outcome: o}); a.Kind != cli.Done {
 		t.Fatalf("%+v", a)
 	}
 }

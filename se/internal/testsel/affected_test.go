@@ -20,7 +20,7 @@ import (
 
 // The element tests of CK3.1.
 
-// goPasses answers each `go test -json` with a pass for each test of -run in each package, except the tests in
+// goPasses answers each `go test -json` with a pass for each test of -run in each package, or for those of goWorld, except the tests in
 // fail ("<import path>.<test>"), and records each run.
 func goPasses(runs *[]string, fail map[string]bool) func(args []string, _ string) sio.Result {
 	return func(args []string, _ string) sio.Result {
@@ -33,6 +33,9 @@ func goPasses(runs *[]string, fail map[string]bool) func(args []string, _ string
 				continue
 			}
 			pkgs = append(pkgs, args[i])
+		}
+		if names == nil {
+			names = []string{"TestA", "TestA2", "TestB"}
 		}
 		var out strings.Builder
 		for _, p := range pkgs {

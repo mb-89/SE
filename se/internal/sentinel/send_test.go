@@ -129,7 +129,7 @@ func TestSeededMessageAndAuthor(t *testing.T) {
 
 	x, tree, g = sending(t, public, false)
 	commit(t, tree, g, "a.md", "fine\n", "Fix")
-	if err := g.Tag("v1", "for Jane Roe"); err != nil {
+	if err := g.Tag("v1", "HEAD", "for Jane Roe"); err != nil {
 		t.Fatal(err)
 	}
 	for _, line := range []string{"git push origin v1", "git push origin tag v1", "git push --tags"} {

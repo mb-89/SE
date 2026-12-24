@@ -1,10 +1,14 @@
 package programs
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+
+	sio "se/internal/io"
 )
 
 // The test command of a project runs through sh on each system.
@@ -33,5 +37,25 @@ func TestTheShellBesideGit(t *testing.T) {
 		if got := shellBeside(strings.Join([]string{other, dir}, string(os.PathListSeparator))); got != want {
 			t.Errorf("%s: %q; want %q", dir, got, want)
 		}
+	}
+}
+
+// A program that takes longer than its limit is ended, and those that it started too.
+func TestAProgramHasALimit(t *testing.T) {
+	if os.Getenv("SE_REAL") != "1" {
+		t.Skip("real module: set SE_REAL=1")
+	}
+	left := filepath.Join(t.TempDir(), "left")
+	r, err := Real{Dir: filepath.Dir(left)}.Within(time.Second).Run("sh", []string{"-c", "echo begun; (sleep 3; echo x > left) & sleep 30; echo end"}, "")
+	var late *sio.Late
+	if !errors.As(err, &late) || strings.TrimSpace(r.Stdout) != "begun" {
+		t.Errorf("%+v, %v; want its end at the limit, with what it said", r, err)
+	}
+	time.Sleep(3 * time.Second)
+	if _, err := os.Stat(left); err == nil {
+		t.Error("a program that it started went on")
+	}
+	if r, err := (Real{}).Within(time.Minute).Run("sh", []string{"-c", "echo a"}, ""); err != nil || strings.TrimSpace(r.Stdout) != "a" {
+		t.Errorf("one that ends in time: %+v, %v", r, err)
 	}
 }

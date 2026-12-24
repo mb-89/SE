@@ -69,6 +69,26 @@ type Real struct {
 	// Hub, if set, gives SE_WORKSPACE_TOKEN and SE_WORKSPACE of the open bus; every program that joins the hub gets
 	// them in place of inherited ones (HUB1.2 finding, PR1 P6).
 	Hub func() map[string]string
+	// limit is the time that a program of Run has; 0: none.
+	limit time.Duration
+}
+
+// Within gives r with a limit for each program of Run: one that takes longer is ended with the programs that it started (*sio.Late).
+func (r Real) Within(limit time.Duration) sio.Programs {
+	r.limit = limit
+	return r
+}
+
+// Among gives r with those variables alone whose names keep takes.
+func (r Real) Among(keep func(name string) bool) sio.Programs {
+	if r.Env == nil {
+		r.Env = os.Environ()
+	}
+	r.Env = slices.DeleteFunc(slices.Clone(r.Env), func(kv string) bool {
+		k, _, _ := strings.Cut(kv, "=")
+		return k != "" && !keep(k) // Windows has names that are empty: =C:=C:\x
+	})
+	return r
 }
 
 // On gives r with the PATH path: its programs are found on it, and get it.
@@ -362,6 +382,9 @@ func (r Real) list() []string {
 	return r.List
 }
 
+// afterEnd is how long a program with a limit is read after its end: one that it left behind can hold its output open for ever.
+const afterEnd = 10 * time.Second
+
 // run runs the program; env, if set, is its whole environment.
 func (r Real) run(name string, args []string, stdin string, env []string) (sio.Result, error) {
 	if err := onList(r.list(), name); err != nil {
@@ -378,10 +401,21 @@ func (r Real) run(name string, args []string, stdin string, env []string) (sio.R
 	c.Stdin = strings.NewReader(stdin)
 	var o, e bytes.Buffer
 	c.Stdout, c.Stderr = &o, &e
+	if r.limit > 0 {
+		c.WaitDelay = afterEnd
+	}
 	if err := c.Start(); err != nil { // no right to run it, or its interpreter is not there
 		return sio.Result{}, noStart{fmt.Errorf("%s does not start: %w", name, err)}
 	}
+	late := func() bool { return false }
+	if r.limit > 0 {
+		t := time.AfterFunc(r.limit, func() { endTree(c.Process) })
+		late = func() bool { return !t.Stop() }
+	}
 	exit, err := exitOf(c.Wait())
+	if late() {
+		err = &sio.Late{Limit: r.limit}
+	}
 	return sio.Result{Exit: exit, Stdout: o.String(), Stderr: e.String()}, err
 }
 
@@ -411,8 +445,10 @@ type Fake struct {
 	GOOS string
 }
 
+// NewFake gives a world with no program. Its go, once taught, stands on a machine with no setting of Go.
 func NewFake() *Fake {
-	return &Fake{lines: map[string]sio.Result{}, programs: map[string]Program{}, missing: map[string]bool{},
+	return &Fake{lines: map[string]sio.Result{"go env -json GOFLAGS GOOS GOARCH GOHOSTOS GOHOSTARCH": {
+		Stdout: `{"GOFLAGS": "", "GOOS": "linux", "GOARCH": "amd64", "GOHOSTOS": "linux", "GOHOSTARCH": "amd64"}`}}, programs: map[string]Program{}, missing: map[string]bool{},
 		tools: map[string]Program{}, mu: &sync.Mutex{}}
 }
 

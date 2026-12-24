@@ -109,3 +109,22 @@ func TestAnOldKeyIsNamed(t *testing.T) {
 		t.Errorf("after the lines: %+v", fs[0])
 	}
 }
+
+// A key one level too high, beside the modules, applies to nothing. It is told, with its place: else a test command never runs, and nobody
+// knows.
+func TestAKeyBesideTheModulesIsTold(t *testing.T) {
+	for _, text := range []string{"tests.exit: \"on\"", "tests.exit: {value: \"on\", why: a test}"} {
+		_, probs := placeOf(t, "components: {se: {config: {"+text+", sentinel: }}}\n")
+		if len(probs) != 1 || !strings.Contains(probs[0].Cause, "sets tests.exit under config, which is no module") || !strings.Contains(probs[0].Expectation, "under components.se.config.sentinel") || !strings.Contains(probs[0].Remedy, "/se:cfg renew") {
+			t.Errorf("%s: %v; want one problem with the right place", text, probs)
+		}
+		x := owner(t, map[string]string{ProjectFile: "components:\n  se:\n    config:\n      " + text + "\n"})
+		x.h.Given("registry/manifests", "item/manifests-built-into-se.yaml")
+		if _, err := x.s.renew(&msg.Request{Kind: RenewName, Actor: "person", Proof: "typed command", Args: map[string]any{"scope": "project"}}); err != nil {
+			t.Fatal(err)
+		}
+		if got := x.file(ProjectFile); !strings.Contains(got, "sentinel:\n        tests.exit: ") { // what the remedy promises
+			t.Errorf("%s: after the renewal:\n%s", text, got)
+		}
+	}
+}

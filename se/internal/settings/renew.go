@@ -151,7 +151,9 @@ func where(module, key string) string {
 // comments above the key and beside the value go with it: they leave their lines in b, the text of the file.
 func move(b *[]byte, top *yaml.Node, at, key, to, now string) string {
 	from := top
-	if at != "" {
+	if at == settingsfile.Beside {
+		from = child(top, "components", "se", "config")
+	} else if at != "" {
 		from = child(top, "components", "se", "config", at)
 	}
 	m, _, i := lookup(from, key)
@@ -170,7 +172,7 @@ func move(b *[]byte, top *yaml.Node, at, key, to, now string) string {
 	if to != "" {
 		target = child(top, "components", "se", "config", to)
 	}
-	if at != "" && len(from.Content) == 0 {
+	if at != "" && at != settingsfile.Beside && len(from.Content) == 0 {
 		take(top, "components.se.config."+at)
 	}
 	mm, rest, _ := lookup(target, now)

@@ -163,7 +163,7 @@ func ours() map[string]string {
 		"the ID of a rule or of an error, or a prefix of IDs that SE knows": `rule | agent/part/door.go id | agent/part/door.go r.ID.String() | checks/deps/deps.go TidyRule | checks/report.go id |
 			checks/check.go strings.Join(unread, " ") | checks/ids.go pre | items/check.go r | process/outputs.go RuleOutputMissing | process/outputs.go RuleOutputTemplate`,
 		"a text of the program, or a word that it compared with one": `checks/big.go LargeKey | checks/handover.go LargeKey | land/version.go VersionKey | state/status.go process.SizeKey |
-			state/status.go process.Full | testsel/testsel.go NotRunRule | settings/resolve.go level | state/change.go args[0] | state/change.go word | yesOption | FlowTool | state/githooks.go olderDir | land/prepush.go OnKey | settings/component/components.go LocalFile | state/form.go sedoc.Module |
+			state/status.go process.Full | testsel/all.go NotRunRule | settings/resolve.go level | state/change.go args[0] | state/change.go word | yesOption | FlowTool | state/githooks.go olderDir | land/prepush.go OnKey | land/apart.go CopyKey | settings/component/components.go LocalFile | state/form.go sedoc.Module |
 			learn/retro/findings.go flag | app/target.go done | app/target.go holdText(s) | app/target.go reviewer | app/target.go state.WithYou(s) |
 			state/checkpoint.go WithYou(*st.Next) | state.Caller(x).Below() | checks/ripple.go by.Below()`,
 		"the ID of a commit or of a request for a change, a version, a hash, or a number that was read as one": `checks/handover.go from[:min(12, len(from))] | land/confirm.go c | land/dev.go to.from | land/tree.go c.ID[:7] |
