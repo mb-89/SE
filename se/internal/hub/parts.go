@@ -55,7 +55,6 @@ type partHost struct {
 	endHost  func(program string, held time.Time, first func()) // ends the program that runs since held or longer, after first; it then starts again
 	telling  sync.Mutex                                         // held while tell runs: the last word is what is open now
 	tell     func(Left)                                         // tells the module host what is open, for the hub after a crash; nil: nobody
-	ofHost   map[string][]string                                // by program: the critical findings that end when it serves again
 	again    chan stuck                                         // the parts of this daemon that are stuck: it starts again
 }
 
@@ -118,32 +117,21 @@ func (p *partHost) down(name, text string, broken bool) {
 
 // up tells that the program serves again: what was critical because of it is a warning now, for it did happen.
 func (p *partHost) up(program string) {
-	p.mu.Lock()
-	ids := p.ofHost[program]
-	delete(p.ofHost, program)
-	p.mu.Unlock()
-	if len(ids) == 0 {
-		return
-	}
-	p.machine.change(func(l map[string]msg.Finding) {
-		for _, id := range ids {
-			if f, ok := l[id]; ok {
-				f.Severity, f.Cause = "warning", f.Cause+"; it was started again"
-				l[id] = f
+	p.machine.change(func(l map[string]machineFinding) (changed bool) {
+		for id, f := range l {
+			if f.until == program && program != "" {
+				f.Severity, f.Cause, f.until = "warning", f.Cause+"; it was started again", ""
+				l[id], changed = f, true
 			}
 		}
+		return changed
 	}, p.starts.hubs())
 }
 
-// untilUp keeps f, a critical finding that ends when the program serves again.
+// untilUp keeps f, a critical finding that ends when the program serves again; "" for one that no program ends. It takes
+// the place of that of its ID in every open workspace.
 func (p *partHost) untilUp(program string, f msg.Finding) {
-	p.mu.Lock()
-	if p.ofHost == nil {
-		p.ofHost = map[string][]string{}
-	}
-	p.ofHost[program] = append(p.ofHost[program], f.ID)
-	p.mu.Unlock()
-	p.finding(f)
+	p.machine.change(func(l map[string]machineFinding) bool { l[f.ID] = machineFinding{f, program}; return true }, p.starts.hubs())
 }
 
 // leave makes every bus of the daemon answer what it took and take no more.
@@ -324,7 +312,13 @@ func opens(ask, reply []byte, workspace func(top string) (sio.Hub, bool)) {
 // findings holds the daemon's machine findings (HUB1.9) and writes them into each open workspace.
 type findings struct {
 	mu   sync.Mutex
-	list map[string]msg.Finding
+	list map[string]machineFinding
+}
+
+// machineFinding is a finding, with the program whose next start ends it, "" for none.
+type machineFinding struct {
+	msg.Finding
+	until string
 }
 
 // starter writes the findings into each workspace bus that opens: the daemon gives it to starts first.
@@ -346,14 +340,16 @@ func (m *findings) starter(_ string, h sio.Hub) func() {
 	return stop
 }
 
-// change changes the findings by their ID and writes the list into each of hubs.
-func (m *findings) change(fn func(map[string]msg.Finding), hubs []sio.Hub) {
+// change runs fn on the findings by their ID, and writes the list into each of hubs when fn says that it is another one.
+func (m *findings) change(fn func(map[string]machineFinding) (changed bool), hubs []sio.Hub) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.list == nil {
-		m.list = map[string]msg.Finding{}
+		m.list = map[string]machineFinding{}
 	}
-	fn(m.list)
+	if !fn(m.list) {
+		return
+	}
 	for _, h := range hubs {
 		m.write(h)
 	}
@@ -368,7 +364,7 @@ func (m *findings) write(h sio.Hub) {
 	}
 	fs := make([]msg.Finding, 0, len(m.list))
 	for _, id := range slices.Sorted(maps.Keys(m.list)) {
-		f := m.list[id]
+		f := m.list[id].Finding
 		f.Type, f.V = "finding", msg.Version("finding")
 		fs = append(fs, f)
 	}
@@ -381,13 +377,11 @@ func (m *findings) write(h sio.Hub) {
 }
 
 // finding keeps f as a machine finding, in place of that of its ID, and writes it into every open workspace.
-func (p *partHost) finding(f msg.Finding) {
-	p.machine.change(func(l map[string]msg.Finding) { l[f.ID] = f }, p.starts.hubs())
-}
+func (p *partHost) finding(f msg.Finding) { p.untilUp("", f) }
 
 // clear removes the machine finding id from every open workspace.
 func (p *partHost) clear(id string) {
-	p.machine.change(func(l map[string]msg.Finding) { delete(l, id) }, p.starts.hubs())
+	p.machine.change(func(l map[string]machineFinding) bool { delete(l, id); return true }, p.starts.hubs())
 }
 
 // stopWait is how long the daemon waits at its end for its parts to stop. The process ends anyway, and with a
