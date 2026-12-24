@@ -44,7 +44,7 @@ parameters:
     help: the files that Git may hold at any size, as paths, folders or patterns with *, with a comma between two; the tool of se-flow needs no entry
 sentinel:
   - name: git.force-push
-    help: A force push is refused so that no worker loses another's work.
+    help: "A force push, and the deletion of a branch on the remote, are refused so that no worker loses another's work. An agent may delete a branch below work/ or provisional/ that is merged into the default branch."
     level: block
     match:
       - {pattern: git push --force, cause: git push --force overwrites the branch on the remote}

@@ -46,6 +46,11 @@ func (e *Element) acts(a *msg.Action, at Place) []line.Entry {
 		if onDev {
 			add(devRule, "a merge moved "+branch+", the default branch, by hand", "git reset --keep ORIG_HEAD takes it back; then se push on the work branch")
 		}
+	case "blessed": // the second net: a hook that did not run at the commit cannot stop it there
+		add(flowActs, "the push sends a commit whose message has the yes of the person: "+ref, "tell the person: they push it, when the yes is theirs")
+	case "delete":
+		add("git.force-push", "the push deletes "+strings.TrimPrefix(ref, "refs/heads/")+" on the remote, and work that is nowhere else goes with it",
+			"leave the branch, and tell the person; an agent deletes only a branch below work/ or provisional/ that is merged into the default branch")
 	case "force":
 		add("git.force-push", "the push overwrites "+path.Base(ref)+" on the remote", "")
 	case "push":

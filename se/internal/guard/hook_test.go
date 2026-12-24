@@ -108,7 +108,7 @@ func TestGitHookJudgesTheAct(t *testing.T) {
 		"git push -q origin HEAD:stable":                                                                          "hook pre-push push refs/heads/stable",
 		"git push -q origin v1":                                                                                   "hook pre-push push refs/tags/v1",
 		"git push -q origin --tags":                                                                               "hook pre-push push refs/tags/v1",
-		"git push -q origin :main || true":                                                                        "hook pre-push push refs/heads/main",
+		"git push -q origin :main || true":                                                                        "hook pre-push push refs/heads/main,hook pre-push delete refs/heads/main",
 		"git push -q origin work; git commit -q --amend --allow-empty -m y; git push -qf origin work":             "hook pre-push force refs/heads/work",
 		"git checkout -q main; git merge -q w2":                                                                   "hook post-merge merge refs/heads/main",
 		"git checkout -q main; git merge -q --squash w2":                                                          "",
@@ -118,9 +118,14 @@ func TestGitHookJudgesTheAct(t *testing.T) {
 		"printf 'x\\n\\nSE-Step: build' | git commit -q --allow-empty -F -":                                       "hook commit-msg record SE-Step: build",
 		"git commit -q --allow-empty -m 'the look at SE-Fits'":                                                    "",
 		"git push -q origin work; git commit -q --allow-empty -m z; git push -q origin work":                      "",
-		"git push -q origin w2:work2; git push -q origin :work2":                                                  "",
-		"git rebase -q w2; git merge -q --no-ff -m x main; git stash -q; git fetch -q":                            "",
-		"git worktree add -q ../two main; cd ../two; git commit -q --allow-empty -m x":                            "hook commit-msg commit refs/heads/main",
+		"git push -q origin w2:work2; git push -q origin :work2":                                                  "hook pre-push delete refs/heads/work2",
+		"git push -q origin main:work/7; git push -q origin -d work/7":                                            "",
+		"git push -q origin work:work/7; git push -q origin :work/7":                                              "hook pre-push delete refs/heads/work/7",
+		"git push -q origin main:other; git push -q origin :other":                                                "hook pre-push delete refs/heads/other",
+		"git -c core.hooksPath=/ commit -q --allow-empty -m x -m 'SE-Blessed: kim now'; git push -q origin work":  "hook pre-push blessed SE-Blessed: kim now",
+		"git -c core.hooksPath=/ commit -q --allow-empty -m x -m 'SE-Blessed: kim now'; CLAUDECODE= git push -q origin work; git commit -q --allow-empty -m y; git push -q origin work": "",
+		"git rebase -q w2; git merge -q --no-ff -m x main; git stash -q; git fetch -q":                                                                                                  "",
+		"git worktree add -q ../two main; cd ../two; git commit -q --allow-empty -m x":                                                                                                  "hook commit-msg commit refs/heads/main",
 	} {
 		s := newSite(t)
 		asked, out, ok := s.run(line)
@@ -219,6 +224,8 @@ func TestTheActsOfGitMeetTheRules(t *testing.T) {
 		{"push", "refs/tags/v1", false, "git.push-release", false},
 		{"push", "refs/heads/master", true, "", true}, // the default branch is main
 		{"force", "refs/heads/work", false, "git.force-push", false},
+		{"delete", "refs/heads/work", false, "git.force-push", false},
+		{"blessed", "SE-Blessed: kim now", false, "acts.flow", false},
 		{"commit", "refs/heads/main", false, "git.dev-branch", true},
 		{"commit", "refs/heads/master", false, "", true},
 		{"merge", "refs/heads/main", false, "git.dev-branch", true},

@@ -21,6 +21,10 @@ held() { # an amend, or a squash, keeps the records of the commits that it takes
   for c in HEAD ORIG_HEAD REBASE_HEAD; do git log -1 --format=%B "$c" -- 2>/dev/null; done | grep -qxF -e "$1"
 }
 head() { read -r _ at < "${GIT_DIR:-.git}/HEAD" && usual "$at"; }
+gone() { # an agent takes its own branch away once its work is in the default branch
+  case $2 in refs/heads/work/* | refs/heads/provisional/*) git merge-base --is-ancestor "$3" "refs/remotes/$1/"@dev@ 2>/dev/null && return 0 ;; esac
+  return 1
+}
 case $name in
 commit-msg)
   while IFS= read -r l || [ -n "$l" ]; do # IFS=: a line of a diff, or of a quoted message, begins with a space
@@ -32,9 +36,10 @@ post-merge) # 1: --squash moved no branch
 pre-push)
   while read -r _ new ref old; do
     case $ref in '') continue ;; refs/tags/*) ask push "$ref" ;; *) usual "$ref" && ask push "$ref" ;; esac
-    case $old$new in *0000000000000000000000000000000000000000*) ;; *)
-      git merge-base --is-ancestor "$old" "$new" 2>/dev/null || ask force "$ref" ;;
-    esac
+    none=0000000000000000000000000000000000000000 # 64 of them in a repository of sha256
+    case $new in $none*) gone "$1" "$ref" "$old" || ask delete "$ref"; continue ;; esac
+    case $old in $none*) old= ;; *) git merge-base --is-ancestor "$old" "$new" 2>/dev/null || ask force "$ref" ;; esac
+    yes=$(git log --format=%B "$new" --not --remotes $old -- 2>/dev/null | grep -m 1 '^SE-Blessed:') && ask blessed "$yes"
   done <<REFS
 $refs
 REFS
