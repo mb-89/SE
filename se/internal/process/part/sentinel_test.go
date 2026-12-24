@@ -2,8 +2,10 @@ package part
 
 import (
 	"encoding/json"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -14,6 +16,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
+	"se/internal/io/vcs"
 	"se/internal/module/world"
 	"se/internal/msg"
 	"se/internal/resolve"
@@ -41,6 +44,13 @@ func liveOn(t *testing.T, f sio.Files) (bridgehead.Bridge, *hub.Bus) {
 // liveIn is liveOn in a project with the text se of its se.yaml.
 func liveIn(t *testing.T, f sio.Files, se string) (bridgehead.Bridge, *hub.Bus) {
 	t.Helper()
+	br, b, _ := liveAt(t, f, se)
+	return br, b
+}
+
+// liveAt is liveIn, and gives the folder of the project too.
+func liveAt(t *testing.T, f sio.Files, se string) (bridgehead.Bridge, *hub.Bus, string) {
+	t.Helper()
 	c := clock.NewFake(time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC))
 	b, err := hub.OpenStatic(hub.NewStatic(c), c, "proj-0000abcd", hubkit.Contracts(t), hub.Options{Wait: time.Second})
 	if err != nil {
@@ -63,10 +73,10 @@ func liveIn(t *testing.T, f sio.Files, se string) (bridgehead.Bridge, *hub.Bus) 
 		t.Fatal(err)
 	}
 	env := map[string]string{"HOME": "/home/of-no-one"} // outside the temp folder
-	t.Cleanup(Guard(nil, env, top, busHub{b}, nil))
+	t.Cleanup(Guard(nil, env, top, busHub{b}, nil, func(err error) { t.Error(err) }))
 	return bridgehead.Bridge{Env: env, At: func(cwd string) (bridgehead.Place, bool) {
 		return bridgehead.Place{Hub: busHub{b}, Files: world.Disk(nil, env, top)}, true
-	}}, b
+	}}, b, top
 }
 
 // bash gives a PreToolUse hook event of the Bash tool with the command line.
@@ -265,6 +275,44 @@ func TestTheLineIsThatOfTheFolderOfTheCall(t *testing.T) {
 		}
 		if got := instead(x, "git.push-dev", strings.Fields(line), at); got != "" {
 			t.Errorf("another rule: %q", got)
+		}
+	}
+}
+
+// In a project with no setting for it, the real part refuses or replaces a test by hand where se test can run the tests, and lets it
+// pass where it cannot: with SE's own programs and Git, and with the doors that the manifest of the module names.
+// serves: F29.a
+func TestATestByHandInAnOrdinaryProject(t *testing.T) {
+	if os.Getenv("SE_REAL") != "1" {
+		t.Skip("real Go and Git: set SE_REAL=1")
+	}
+	for _, who := range []string{"AUTHOR", "COMMITTER"} {
+		t.Setenv("GIT_"+who+"_NAME", "t")
+		t.Setenv("GIT_"+who+"_EMAIL", "t@example.com")
+	}
+	for name, c := range map[string]struct {
+		files map[string]string
+		stops bool
+	}{
+		"with a Go test": {map[string]string{"go.mod": "module m\n\ngo 1.24\n", "a_test.go": "package m\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) {}\n"}, true},
+		"with no test":   {map[string]string{"a.md": "text\n"}, false},
+	} {
+		br, _, top := liveAt(t, nil, "project:\n  name: proj\n")
+		for p, text := range c.files {
+			if err := os.WriteFile(filepath.Join(top, p), []byte(text), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		g := vcs.Real{Dir: top}
+		if err := g.Init("main"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := g.Commit("start", nil, append(slices.Collect(maps.Keys(c.files)), "se.yaml")); err != nil {
+			t.Fatal(err)
+		}
+		answer := string(br.Route("claude", bash("go test ./..."), noHeader))
+		if stops := strings.Contains(answer, "deny") || strings.Contains(answer, `"command":"se --chat s-1 test"`); stops != c.stops {
+			t.Errorf("a project %s: go test ./... gets %s; want it stopped: %v", name, answer, c.stops)
 		}
 	}
 }

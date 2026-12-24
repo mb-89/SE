@@ -356,7 +356,15 @@ help:
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Process steps"
-io: ["installation read-only"]
+io: # each outside thing that the module reads or changes, and what for
+  installation read-only: the process and the templates that SE brings
+  project-files: the steps of the project and what they own; se new writes the first files
+  se-yaml: the settings of the project; se new writes the first ones
+  vcs: what the project holds and where its default branch is, to judge a tool call; it puts the hooks of SE into Git; se new makes the first commit
+  history read-only: which steps a commit records, and what a push of the agent would bring
+  home-folder read-only: the words of the person that must not leave the machine
+  go: whether se test can run the Go tests here, before a test command by hand is refused; it runs none
+  programs: the same of pytest and jest
 ports:
   steps: {port: out step, name: steps/resolved}
   gates: {port: out step, name: steps/gates}

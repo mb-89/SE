@@ -261,7 +261,16 @@ agents: [agents/se-retro.md]
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Learn"
-io: []
+io: # each outside thing that the module reads or changes, and what for
+  project-files: the logs of the sessions and the last retros; it writes the report of a retro
+  se-yaml: whether this is a project of SE, and its settings; the live tests of se bench write those of a project of their own
+  harness: what the agent did in the chats since the last retro, and how long it took; se bench starts one
+  vcs: the state of the work for a report; se bench times a commit in a folder of its own
+  history read-only: the commits since the last retro, for what was built and changed again
+  installation read-only: the names of the persons and hosts that a report must not hold
+  home-folder read-only: the words of the person that must not leave the machine
+  go: the size of the packages of the project, for the overhaul
+  programs: obs, which makes the page of a report; a check that a finding of the retro names
 ports:
   notes: {port: out note, name: notes/open}
   settings: {port: in settings, name: settings/effective}

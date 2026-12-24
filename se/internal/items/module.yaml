@@ -148,10 +148,13 @@ errors:
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Items"
-io: ["project-files", "state-folder"]
+io: # each outside thing that the module reads or changes, and what for
+  project-files: every item of the project, to find it, count it and link it; it writes the items that a module asks for
+  se-yaml read-only: whether this is a project of SE
+  state-folder: the index of the items, so that the next start reads only what changed
 outside:
-  project-files: {what: "the files of the project's working tree, except se.yaml", readers: [checks, toolfile]}
-  state-folder: {what: "the user's state folder: machine state, outside the repository", readers: [log]}
+  project-files: {what: "the files of the project's working tree, except se.yaml"}
+  state-folder: {what: "the user's state folder: machine state, outside the repository"}
 ports:
   changed: {port: out item, name: items/changed}
   findings: {port: out finding, name: findings/items}

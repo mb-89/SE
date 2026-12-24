@@ -211,6 +211,7 @@ const LogWrite known = "log-008"
 const McpArgsInvalid known = "agt-013"
 const McpFailed known = "agt-014"
 const ModuleBlock known = "chk-033"
+const ModuleDoorUnnamed known = "hub-083"
 const MsgContractCompile known = "hub-068"
 const MsgContractFrame known = "hub-070"
 const MsgContractNames known = "hub-069"
@@ -778,6 +779,7 @@ func Errors() []Entry {
 		{ID: MsgRuleField, Name: "msg.rule.field", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: HubModuleOther, Name: "hub.module.other", Level: "error", Fixed: "the part that answers cannot go on"},
 		{ID: HubNameClient, Name: "hub.name.client", Level: "error", Fixed: "the part that answers cannot go on"},
+		{ID: ModuleDoorUnnamed, Name: "module.door.unnamed", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: InstallNone, Name: "install.none", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: InstallRecord, Name: "install.record", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: InstallSource, Name: "install.source", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},

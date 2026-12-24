@@ -29,7 +29,7 @@ const (
 type Entry struct {
 	Element string
 	Topic   string
-	Kind    string // command, parameter, guard, error, term, topic or rule; template or field, from the templates
+	Kind    string // command, parameter, guard, error, term, topic or rule; module; template or field, from the templates
 	Text    string
 	See     []string
 	Places  map[string]string // a command's places
@@ -37,10 +37,9 @@ type Entry struct {
 	Was     []string          // the IDs that an error or a rule had before
 }
 
-// Entries gives the help entries of the items of registry/manifests, in their order. A command entry carries the
-// command's places and purpose.
-func Entries(items []*msg.Item) ([]Entry, error) {
-	var out []Entry
+// manifests gives the manifests that the items of registry/manifests hold, in their order.
+func manifests(items []*msg.Item) ([]resolve.Manifest, error) {
+	var out []resolve.Manifest
 	for _, it := range items {
 		b, err := json.Marshal(it.Fields)
 		var m resolve.Manifest
@@ -52,6 +51,15 @@ func Entries(items []*msg.Item) ([]Entry, error) {
 				"an item of registry/manifests with the fields of "+resolve.Template,
 				"check the writer of registry/manifests")
 		}
+		out = append(out, m)
+	}
+	return out, nil
+}
+
+// entries gives the help entries of the manifests, in their order. A command entry carries the command's places and purpose.
+func entries(ms []resolve.Manifest) []Entry {
+	var out []Entry
+	for _, m := range ms {
 		cmds := map[string]resolve.Command{}
 		for _, c := range m.Commands {
 			cmds[c.Name] = c
@@ -64,12 +72,17 @@ func Entries(items []*msg.Item) ([]Entry, error) {
 			out = append(out, x)
 		}
 	}
-	return out, nil
+	return out
 }
 
 // EntriesOf gives the entries of a value of registry/manifests as a reader gets it. While no writer answers and the
 // hub holds no default, the manifests built into SE are read (H8).
 func EntriesOf(v sio.Value) ([]Entry, error) {
+	ms, err := manifestsOf(v)
+	return entries(ms), err
+}
+
+func manifestsOf(v sio.Value) ([]resolve.Manifest, error) {
 	var items []*msg.Item
 	for _, m := range v.Messages {
 		it, ok := m.(*msg.Item)
@@ -85,7 +98,7 @@ func EntriesOf(v sio.Value) ([]Entry, error) {
 			return nil, err
 		}
 	}
-	return Entries(items)
+	return manifests(items)
 }
 
 // Serve answers help/ask on the port of the instance help until stop. The templates are those of se-std and those of the
@@ -118,11 +131,11 @@ func Ask(p sio.HubPort, ts Templates, ask msg.Message) ([]msg.Message, error) {
 	if err != nil {
 		return nil, err
 	}
-	es, err := EntriesOf(v)
+	ms, err := manifestsOf(v)
 	if err != nil {
 		return nil, err
 	}
-	es = append(append(es, DocumentEntries()...), TemplateEntries(ts)...)
+	es := slices.Concat(entries(ms), modules(ms), DocumentEntries(), TemplateEntries(ts))
 	sv, err := p.Read(SettingsName)
 	if err != nil {
 		return nil, err
@@ -157,6 +170,7 @@ func Answer(es []Entry, question string) *msg.Answer {
 	if hit := named(low); len(hit) > 0 {
 		return one(hit)
 	}
+	es = matching(es, func(e Entry) bool { return e.Kind != kindModule })
 	if hit := matching(es, func(e Entry) bool { return slices.Contains(e.Was, low) }); len(hit) > 0 { // an ID of before (ER1.7)
 		a := one(hit[:1])
 		a.Text = "This is " + hit[0].Topic + " now. " + a.Text
