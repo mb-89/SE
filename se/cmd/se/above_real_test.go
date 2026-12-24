@@ -76,10 +76,19 @@ func TestRealTheBandAboveProjects(t *testing.T) {
 	}
 }
 
+// bashName gives the name that Git Bash has for a folder: /c/a for C:\a. On another system it is the same.
+func bashName(dir string) string {
+	if v := filepath.VolumeName(dir); len(v) == 2 {
+		dir = "/" + strings.ToLower(v[:1]) + dir[2:]
+	}
+	return filepath.ToSlash(dir)
+}
+
 // SE_REAL=1: in a session above the projects each call is of the project whose folder it works in or writes to: that
 // project's sentinel judges it, and its checks answer an edit. A call that touches none of them has no rule of SE.
 func TestRealACallAboveProjectsIsOfItsProject(t *testing.T) {
 	r, folder := aboveRig(t)
+	rig := filepath.Join(folder, "rig")
 	bash := func(cwd, line string) string {
 		return r.post(cwd, "PreToolUse", "Bash", map[string]any{"command": line})
 	}
@@ -89,7 +98,12 @@ func TestRealACallAboveProjectsIsOfItsProject(t *testing.T) {
 	}{
 		{folder, "cd proj && git push --force origin main", true},
 		{folder, "git -C proj push --force origin main", true},
-		{folder, "cd " + filepath.Join(folder, "rig") + "; git push --force origin main", true},
+		{folder, `cd "` + rig + `"; git push --force origin main`, true}, // with the slashes of the system
+		{folder, "cd '" + rig + "' && git push --force origin main", true},
+		{folder, `cd "` + filepath.ToSlash(rig) + `"; git push --force origin main`, true},
+		{folder, `cd "` + bashName(rig) + `"; git push --force origin main`, true},
+		{folder, `git -C "` + rig + `" push --force origin main`, true},
+		{folder, `pushd "` + bashName(rig) + `" && git push --force origin main`, true},
 		{r.proj, "cd ../rig && git push --force origin main", true},
 		{folder, "cd theirs && git push --force origin main", false},
 		{folder, "git push --force origin main", false},
