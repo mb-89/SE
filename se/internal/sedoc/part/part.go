@@ -29,14 +29,19 @@ func start(mem *files.Memory, env map[string]string, top string, h sio.Hub, told
 	if err != nil {
 		return func() {}
 	}
-	disk := world.Disk(mem, env, top)
-	disk.Rules.Owners = Owners(disk.Rules.Owners)
-	stop, err := (&Documents{Service: sedoc.Service{Files: gate.Files(sedoc.ModuleName, env, disk, told), Top: top, Std: std.FS}, Clock: clock.Real{},
+	files := gate.Files(sedoc.ModuleName, env, owned(world.Disk(mem, env, top)), told)
+	stop, err := (&Documents{Service: sedoc.Service{Files: files, Top: top, Std: std.FS}, Clock: clock.Real{},
 		Changed: func() ([]string, error) { return changed(p) }, Permit: func(a *msg.Action) error { return permitted(p, a) }}).Serve(p)
 	if err != nil {
 		return func() {}
 	}
 	return stop
+}
+
+// owned gives the files with SE documents as the owner of each path that no module owns.
+func owned(f files.Real) files.Real {
+	f.Rules.Owners = Owners(f.Rules.Owners)
+	return f
 }
 
 // permitted asks the sentinel for the action a, and gives its refusal.

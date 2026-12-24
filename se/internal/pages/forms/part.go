@@ -14,15 +14,14 @@ import (
 	"se/internal/gate"
 	sio "se/internal/io"
 	"se/internal/io/clock"
-	"se/internal/io/files"
 	"se/internal/io/programs"
 	"se/internal/module"
+	"se/internal/module/world"
 	"se/internal/msg"
 	"se/internal/pages"
 	"se/internal/pages/data"
 	"se/internal/pages/frame"
 	"se/internal/pages/review"
-	"se/internal/resolve"
 	"se/internal/sedoc"
 	"se/process/pages/form"
 	"se/std"
@@ -34,15 +33,14 @@ const Name = "pages/form"
 // Run is the part of the module pages (PG2.2, PG2.3): in each workspace that the hub opens, it makes the pages as files and
 // takes the forms that come back.
 func Run(h module.Host) (func(), error) {
-	owned, home := resolve.BuiltinTable(), sio.Home(h.Env)
 	h.Each(func(top string, hb sio.Hub) func() {
 		p, err := hb.Port(pages.ModuleName)
 		if err != nil {
 			return func() {}
 		}
 		// a form comes back into the folder of downloads or of uploads: in the home folder, or in the temp folder
-		x := gate.For(pages.ModuleName, sio.IO{Refused: h.Refused, Home: home, Install: home + "/.se", Files: files.Real{Root: top, Clock: clock.Real{}, Memory: h.Memory, Rules: files.Rules{Owners: files.Owners(owned.Owners), Local: owned.Local,
-			Temp: sio.Temp(h.Env), Install: home + "/.se", Home: home}}})
+		home := sio.Home(h.Env)
+		x := gate.For(pages.ModuleName, sio.IO{Refused: h.Refused, Home: home, Install: home + "/.se", Files: world.Disk(h.Memory, h.Env, top)})
 		build := builder(frame.Frame{Programs: func(env []string) frame.Runner {
 			return gate.For(pages.ModuleName, sio.IO{Refused: h.Refused, Programs: programs.Real{Dir: top, Env: append(environ(h.Env), env...)}}).Programs
 		},
