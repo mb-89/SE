@@ -9,7 +9,6 @@ import (
 	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -637,19 +636,11 @@ func workspaceClients(users []string) int {
 // registered reads a register ask and its reply: the workspace, its own module folder, which is the one below its top folder
 // when the ask names no other, and the token given.
 func registered(ask, reply []byte) (workspace, modules, token string, ok bool) {
-	var a struct {
-		Workspace string `json:"workspace"`
-		Modules   string `json:"modules"`
-		Top       string `json:"top"`
-	}
-	var r msg.Reply
-	if json.Unmarshal(ask, &a) != nil || json.Unmarshal(reply, &r) != nil || r.Refused != nil {
-		return "", "", "", false
-	}
-	token, _ = r.Answer.(string)
+	a := readRegister(ask)
 	if a.Modules == "" && a.Top != "" {
 		a.Modules = filepath.Join(a.Top, filepath.FromSlash(OwnModules))
 	}
+	token = tokenIn(reply)
 	return a.Workspace, a.Modules, token, token != ""
 }
 

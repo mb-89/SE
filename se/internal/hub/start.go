@@ -107,18 +107,11 @@ func startAt(m Machine, c sio.Clock, workspace, modules, top string, until time.
 	if err != nil {
 		return nil, "", err
 	}
-	a := map[string]string{"workspace": workspace}
-	if modules != "" {
-		a["modules"] = modules
-	}
-	if top != "" {
-		a["top"] = top
-	}
+	a := registerAsk{Workspace: workspace, Modules: modules, Top: top}
 	if !until.IsZero() { // half of what is left: the call that comes after it needs the rest
-		a["wait"] = max(until.Sub(c.Now())/2, 0).String()
+		a.Wait = max(until.Sub(c.Now())/2, 0).String()
 	}
-	ask, _ := json.Marshal(a)
-	b, err := admin.Request(registerSubject, ask, startWait)
+	b, err := admin.Request(registerSubject, mustJSON(a), startWait)
 	admin.Close()
 	if err != nil {
 		return nil, "", refused(errid.HubRegister, "the hub at "+st.URL+" gave no token for workspace "+workspace+": "+err.Error(),

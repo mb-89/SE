@@ -1,7 +1,6 @@
 package hub
 
 import (
-	"encoding/json"
 	"maps"
 	"slices"
 	"sync"
@@ -44,12 +43,10 @@ type partHost struct {
 	a        *auth
 	register func(ask []byte) []byte       // the daemon's answer on hub.register
 	open     func(ws string) (*Bus, error) // a test's bus of the workspace ws; nil: dial
-	once     sync.Once
-	c        Contracts // of the installed modules too; none: those of SE alone, at the first use
-	cerr     error
-	mu       sync.Mutex               // held for a moment only: no starter runs and no file is read under it
-	buses    map[string]*Bus          // by workspace, from its dial on
-	begun    map[string]chan struct{} // by workspace: closed once its starters ran
+	c        Contracts                     // of the installed modules too
+	mu       sync.Mutex                    // held for a moment only: no starter runs and no file is read under it
+	buses    map[string]*Bus               // by workspace, from its dial on
+	begun    map[string]chan struct{}      // by workspace: closed once its starters ran
 	machine  findings
 	starts   starts
 	sessions sessions
@@ -213,21 +210,8 @@ func (p *partHost) drop(broken []stuck) {
 	}
 }
 
-// compile compiles the contracts once, at the first use (DEC-U84).
-func (p *partHost) compile() error {
-	p.once.Do(func() {
-		if p.c.Checker == nil {
-			p.c, p.cerr = Embedded()
-		}
-	})
-	return p.cerr
-}
-
 // waitOf gives the wait that the contracts declare for the request name; 0 for none.
 func (p *partHost) waitOf(name string) time.Duration {
-	if p.compile() != nil {
-		return 0
-	}
 	names, _ := p.c.Checker.Names()
 	return names[name].Wait
 }
@@ -243,14 +227,9 @@ func (p *partHost) workspace(top string) (sio.Hub, bool) {
 	_, known := p.a.book[ws]
 	p.a.mu.Unlock()
 	if !known {
-		ask, _ := json.Marshal(map[string]string{"workspace": ws})
-		var r msg.Reply
-		if json.Unmarshal(p.register(ask), &r) != nil || r.Refused != nil {
+		if tokenIn(p.register(mustJSON(registerAsk{Workspace: ws}))) == "" {
 			return nil, false
 		}
-	}
-	if p.compile() != nil {
-		return nil, false
 	}
 	p.mu.Lock()
 	ready, ok := p.begun[ws]
@@ -335,18 +314,10 @@ func (p *partHost) dial(ws string) (*Bus, error) {
 // written also while the port of the local door is taken. Only a top folder whose workspace is the one asked
 // opens; workspace opens each workspace once.
 func opens(ask, reply []byte, workspace func(top string) (sio.Hub, bool)) {
-	var a struct {
-		Workspace string `json:"workspace"`
-		Top       string `json:"top"`
+	a := readRegister(ask)
+	if tokenIn(reply) != "" && a.Top != "" && Workspace(a.Top) == a.Workspace {
+		_, _ = workspace(a.Top)
 	}
-	var r msg.Reply
-	if json.Unmarshal(ask, &a) != nil || json.Unmarshal(reply, &r) != nil || r.Refused != nil {
-		return
-	}
-	if a.Top == "" || Workspace(a.Top) != a.Workspace {
-		return
-	}
-	_, _ = workspace(a.Top)
 }
 
 // findings holds the daemon's machine findings (HUB1.9) and writes them into each open workspace.
@@ -374,16 +345,7 @@ func (m *findings) starter(_ string, h sio.Hub) func() {
 	return stop
 }
 
-// set keeps f, replacing the finding of its ID, and writes the list into each of hubs.
-func (m *findings) set(f msg.Finding, hubs []sio.Hub) {
-	m.change(func(l map[string]msg.Finding) { l[f.ID] = f }, hubs)
-}
-
-// clear removes the finding id and writes the list into each of hubs.
-func (m *findings) clear(id string, hubs []sio.Hub) {
-	m.change(func(l map[string]msg.Finding) { delete(l, id) }, hubs)
-}
-
+// change changes the findings by their ID and writes the list into each of hubs.
 func (m *findings) change(fn func(map[string]msg.Finding), hubs []sio.Hub) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -403,13 +365,8 @@ func (m *findings) write(h sio.Hub) {
 	if err != nil {
 		return
 	}
-	ids := make([]string, 0, len(m.list))
-	for id := range m.list {
-		ids = append(ids, id)
-	}
-	slices.Sort(ids)
-	fs := make([]msg.Finding, 0, len(ids))
-	for _, id := range ids {
+	fs := make([]msg.Finding, 0, len(m.list))
+	for _, id := range slices.Sorted(maps.Keys(m.list)) {
 		f := m.list[id]
 		f.Type, f.V = "finding", msg.Version("finding")
 		fs = append(fs, f)
@@ -422,11 +379,15 @@ func (m *findings) write(h sio.Hub) {
 	_ = port.Write(MachineFindings, ms...)
 }
 
-// finding keeps f as a machine finding and writes it into every open workspace.
-func (p *partHost) finding(f msg.Finding) { p.machine.set(f, p.starts.hubs()) }
+// finding keeps f as a machine finding, in place of that of its ID, and writes it into every open workspace.
+func (p *partHost) finding(f msg.Finding) {
+	p.machine.change(func(l map[string]msg.Finding) { l[f.ID] = f }, p.starts.hubs())
+}
 
 // clear removes the machine finding id from every open workspace.
-func (p *partHost) clear(id string) { p.machine.clear(id, p.starts.hubs()) }
+func (p *partHost) clear(id string) {
+	p.machine.change(func(l map[string]msg.Finding) { delete(l, id) }, p.starts.hubs())
+}
 
 // stopWait is how long the daemon waits at its end for its parts to stop. The process ends anyway, and with a
 // handover hooks already wait for the next one.
@@ -546,22 +507,15 @@ func (s *starts) opened(top string, h sio.Hub) {
 }
 
 // again stops the starters of the workspace of top and runs them anew.
-func (s *starts) again(top string) {
-	for _, o := range s.of(top) {
-		o.mu.Lock()
-		o.stop()
-		o.stamp = s.stampOf(top)
-		s.run(o)
-		o.mu.Unlock()
-	}
-}
+func (s *starts) again(top string) { s.anew(top, true) }
 
-// renew stops the starters of the workspace of top when its folder is another one now, and runs them anew when there
-// is a folder.
-func (s *starts) renew(top string) {
+// renew is again when the folder of the workspace is another one now. When there is none, the starters only stop.
+func (s *starts) renew(top string) { s.anew(top, false) }
+
+func (s *starts) anew(top string, always bool) {
 	for _, o := range s.of(top) {
 		o.mu.Lock()
-		s.follow(o)
+		s.follow(o, always)
 		o.mu.Unlock()
 	}
 }
@@ -573,30 +527,28 @@ func (s *starts) renewAll() {
 		go func() {
 			if o.mu.TryLock() {
 				defer o.mu.Unlock()
-				s.follow(o)
+				s.follow(o, false)
 			}
 		}()
 	}
 }
 
-// follow is renew for o (o.mu held).
-func (s *starts) follow(o *opened) {
+// follow is renew for o, or always again (o.mu held).
+func (s *starts) follow(o *opened, always bool) {
 	now := s.stampOf(o.top)
-	if now == o.stamp {
+	if now == o.stamp && !always {
 		return
 	}
 	o.stop()
-	if o.stamp = now; now != "" {
+	if o.stamp = now; now != "" || always {
 		s.run(o)
 	}
 }
 
 // tops gives the top folder of every workspace that is open.
 func (s *starts) tops() []string {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	out := make([]string, 0, len(s.opens))
-	for _, o := range s.opens {
+	out := []string{}
+	for _, o := range s.of("") {
 		out = append(out, o.top)
 	}
 	return out
@@ -604,11 +556,8 @@ func (s *starts) tops() []string {
 
 // hubs gives the hub of every workspace that is open. A workspace that opens after the call gets the machine
 // findings from its starter.
-func (s *starts) hubs() []sio.Hub {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	out := make([]sio.Hub, 0, len(s.opens))
-	for _, o := range s.opens {
+func (s *starts) hubs() (out []sio.Hub) {
+	for _, o := range s.of("") {
 		out = append(out, o.h)
 	}
 	return out

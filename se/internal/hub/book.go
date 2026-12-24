@@ -46,21 +46,16 @@ func (k book) account(token string) (string, bool) {
 // register answers an ask {"workspace": ...} on hub.register with a msg.Reply: the workspace's token, made with
 // newToken the first time. changed says whether the book got a new token.
 func (k book) register(ask []byte, newToken func() string) (reply []byte, changed bool) {
-	var a struct {
-		Workspace string `json:"workspace"`
+	ws := readRegister(ask).Workspace
+	if ws == "" {
+		return refusedReply(refused(errid.HubAskInvalid, "the ask on "+registerSubject+" names no workspace",
+			`an ask {"workspace": "<the workspace's folder>"}`, "send the workspace's folder")), false
 	}
-	if json.Unmarshal(ask, &a) != nil || a.Workspace == "" {
-		r, _ := json.Marshal(msg.Reply{Refused: refused(errid.HubAskInvalid, "the ask on "+registerSubject+" names no workspace",
-			`an ask {"workspace": "<the workspace's folder>"}`, "send the workspace's folder")})
-		return r, false
-	}
-	t, ok := k[a.Workspace]
+	_, ok := k[ws]
 	if !ok {
-		t = newToken()
-		k[a.Workspace] = t
+		k[ws] = newToken()
 	}
-	r, _ := json.Marshal(msg.Reply{Answer: t})
-	return r, !ok
+	return mustJSON(msg.Reply{Answer: k[ws]}), !ok
 }
 
 // newToken gives 32 random bytes in hex (HUB1 D3).
@@ -78,13 +73,31 @@ func accountOf(ws string) string {
 	return "ws-" + hex.EncodeToString(h[:8])
 }
 
-// workspaceOf reads the workspace of an ask on hub.register; "" when it names none.
-func workspaceOf(ask []byte) string {
-	var a struct {
-		Workspace string `json:"workspace"`
+// registerAsk is the ask on hub.register.
+type registerAsk struct {
+	Workspace string `json:"workspace"`
+	Modules   string `json:"modules,omitempty"` // the folder of the workspace's own module builds (S6)
+	Top       string `json:"top,omitempty"`     // its top folder, when it is known
+	Wait      string `json:"wait,omitempty"`    // how long the client can wait for the module host; "": it does not say it
+}
+
+// readRegister reads an ask on hub.register; one that does not read names nothing.
+func readRegister(ask []byte) registerAsk {
+	var a registerAsk
+	if json.Unmarshal(ask, &a) != nil {
+		return registerAsk{}
 	}
-	_ = json.Unmarshal(ask, &a)
-	return a.Workspace
+	return a
+}
+
+// tokenIn gives the token in the reply to a register, "" for a refusal.
+func tokenIn(reply []byte) string {
+	var r msg.Reply
+	if json.Unmarshal(reply, &r) != nil || r.Refused != nil {
+		return ""
+	}
+	token, _ := r.Answer.(string)
+	return token
 }
 
 // accounts are the accounts of one hub: the token book, the admin token and the grants of module tokens. The
