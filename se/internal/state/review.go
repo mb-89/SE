@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"errors"
 	"path"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -89,8 +90,10 @@ func brief(ids []string) string {
 }
 
 // Base gives the commit on which the gate was last reviewed: the newest checkpoint of its report, or the merge that brought it in
-// blessed. A checkpoint with a reason (se step done of an older SE) is no review. false for a gate that has none.
-func Base(g sio.VersionControl, gate Step) (string, bool, error) {
+// blessed. A checkpoint with a reason (se step done of an older SE) is no review. false for a gate that has none, and for one whose
+// review stands in one commit with a newer checkpoint of its chapter: a squash took the review and the later change together, so the text
+// that was reviewed is nowhere.
+func Base(g sio.VersionControl, gate Step, chapter ...Step) (string, bool, error) {
 	if _, err := g.Head("HEAD"); errors.Is(err, sio.ErrNotFound) {
 		return "", false, nil
 	}
@@ -98,47 +101,43 @@ func Base(g sio.VersionControl, gate Step) (string, bool, error) {
 	if err != nil {
 		return "", false, err
 	}
+	later := map[string]bool{} // the commits with a checkpoint of the chapter that is newer than each review met so far
 	for _, c := range vc.Marks(cs) {
-		if id := c.Trailers.Get(vc.TrailerStep); (id == gate.ID || slices.Contains(gate.RenamedFrom, id)) && c.Trailers.Get(wstate.TrailerReview) == "" && c.Trailers.Get(trailerReason) == "" {
-			return c.ID, true, nil
+		id := c.Trailers.Get(vc.TrailerStep)
+		if (id == gate.ID || slices.Contains(gate.RenamedFrom, id)) && c.Trailers.Get(wstate.TrailerReview) == "" && c.Trailers.Get(trailerReason) == "" {
+			return c.ID, !later[c.ID], nil
+		}
+		if slices.Contains(gate.Inputs, id) || slices.ContainsFunc(chapter, func(s Step) bool { return s.ID == id }) {
+			later[c.ID] = true
 		}
 	}
 	return "", false, nil
 }
 
-// ReviewOf gives the review of the gate for the files as they are now; false for a gate with no report yet, and for one whose
-// report says failed.
+// saidAt gives what the report of the gate says in the commit.
+func saidAt(g sio.VersionControl, gate Step, commit string) (wstate.Said, error) {
+	f, err := wstate.AtCommit(g, commit)
+	if err != nil {
+		return wstate.Said{}, err
+	}
+	p, _, err := wstate.Proposal(gate.Holds, f)
+	return p, err
+}
+
+// ReviewOf gives the review of the gate for the files as they are now; false for a gate with no report yet, for one whose last
+// report says failed, and for one with fixes that are not logged yet: what changed since is their repair, and one review is enough
+// (F61.d). The last report is the committed one: a new one that the reviewer just wrote is the answer to this review.
 func ReviewOf(x sio.IO, model []Step, gate Step, trace Items) (Review, bool, error) {
-	base, ok, err := Base(x.VCS, gate)
+	base, ok, err := Base(x.VCS, gate, ChapterSteps(model, gate)...)
 	if err != nil || !ok {
 		return Review{}, false, err
 	}
-	if p, _, err := wstate.Proposal(gate.Holds, x.Files); err != nil || p.Word == wstate.Failed { // it failed: the whole chapter again
+	if p, err := saidAt(x.VCS, gate, base); err != nil || p.Word == wstate.Failed || len(p.Unanswered()) > 0 {
 		return Review{}, false, err
 	}
 	r := Review{Base: base}
-	files, err := x.VCS.Changed(base)
-	if err != nil {
+	if r.Paths, r.Edits, err = changedSince(x, model, gate, base); err != nil {
 		return Review{}, false, err
-	}
-	of := ChapterSteps(model, gate)
-	for _, p := range files {
-		s, ok := Owner(of, p)
-		if !ok {
-			continue
-		}
-		was, err := x.VCS.Show(base, p)
-		if err != nil && !errors.Is(err, sio.ErrNotFound) {
-			return Review{}, false, err
-		}
-		now, err := x.Files.Read(p)
-		if err != nil && !errors.Is(err, sio.ErrNotFound) {
-			return Review{}, false, err
-		}
-		if same(string(was), string(now)) {
-			continue
-		}
-		r.Paths, r.Edits = append(r.Paths, p), append(r.Edits, edits(s, p, string(was), string(now))...)
 	}
 	if len(r.Paths) == 0 {
 		r.Size, r.Why = SizeTools, "the text of the chapter is the one of the last review"
@@ -176,6 +175,73 @@ func ReviewOf(x sio.IO, model []Step, gate Step, trace Items) (Review, bool, err
 	return r, true, nil
 }
 
+// changedSince gives the files of the chapter of the gate that differ from the commit base, and each thing in them that does.
+func changedSince(x sio.IO, model []Step, gate Step, base string) (paths []string, es []Edit, err error) {
+	files, err := x.VCS.Changed(base)
+	if err != nil {
+		return nil, nil, err
+	}
+	of := ChapterSteps(model, gate)
+	for _, p := range files {
+		s, ok := Owner(of, p)
+		if !ok {
+			continue
+		}
+		was, no := x.VCS.Show(base, p)
+		if no != nil && !errors.Is(no, sio.ErrNotFound) {
+			return nil, nil, no
+		}
+		now, err := x.Files.Read(p)
+		if err != nil && !errors.Is(err, sio.ErrNotFound) {
+			return nil, nil, err
+		}
+		if (no == nil) == (err == nil) && sameFile(p, string(was), string(now)) { // a file that comes or goes is a change, an empty one too
+			continue
+		}
+		paths, es = append(paths, p), append(es, edits(s, p, string(was), string(now))...)
+	}
+	return paths, es, nil
+}
+
+// NotInFixes gives each thing of the chapter that changed since the reviewer said "passed with fixes" and that no fix names: an item by
+// its ID, another change by its file. SE cannot tell a repair from another change, so the person sees it. None for another word.
+func NotInFixes(x sio.IO, model []Step, gate Step) ([]string, error) {
+	now, _, err := wstate.Proposal(gate.Holds, x.Files)
+	if err != nil || now.Word != wstate.WithFixes {
+		return nil, err
+	}
+	cs, _, err := x.VCS.Trailed("HEAD", vc.TrailerStep)
+	if err != nil {
+		return nil, err
+	}
+	for _, c := range vc.Marks(cs) { // back over the checkpoints that log the fixes, to the one of the reviewer
+		if id := c.Trailers.Get(vc.TrailerStep); id != gate.ID && !slices.Contains(gate.RenamedFrom, id) || c.Trailers.Get(wstate.TrailerReview) != "" {
+			continue
+		}
+		p, err := saidAt(x.VCS, gate, c.ID)
+		if err != nil || p.Word != wstate.WithFixes {
+			return nil, err
+		}
+		if len(p.Unanswered()) < len(p.Fixes) {
+			continue
+		}
+		_, es, err := changedSince(x, model, gate, c.ID)
+		var out []string
+		for _, e := range es {
+			if !slices.Contains(out, e.ID) && !slices.ContainsFunc(now.Fixes, func(f string) bool { return wordIn(f, e.ID) }) {
+				out = append(out, e.ID)
+			}
+		}
+		return out, err
+	}
+	return nil, nil
+}
+
+// wordIn says whether the text names the ID or the file as a word: F1 is not in F12.
+func wordIn(text, name string) bool {
+	return regexp.MustCompile(`(?:^|[^\w/-])` + regexp.QuoteMeta(name) + `(?:[^\w/-]|$)`).MatchString(text)
+}
+
 // ChapterSteps gives the steps of the chapter that the gate closes, without the gate and its preparation, whose text is
 // written anew each time.
 func ChapterSteps(model []Step, gate Step) []Step {
@@ -188,9 +254,6 @@ func ChapterSteps(model []Step, gate Step) []Step {
 	}
 	return out
 }
-
-// same says whether two texts have the same words: a new layout is no change.
-func same(a, b string) bool { return slices.Equal(strings.Fields(a), strings.Fields(b)) }
 
 // kindText is the kind of a changed text or code that is no item.
 const kindText = "text"
@@ -249,11 +312,24 @@ func edits(s Step, p, was, now string) []Edit {
 	var out []Edit
 	for _, id := range order {
 		h := found[id]
-		if !same(h.was, h.now) && (id != own || len(order) == 1) {
+		if !samePage(h.was, h.now) && (id != own || len(order) == 1) {
 			out = append(out, Edit{Item: Item{ID: id, Kind: h.kind, Path: p}, Was: h.was, Now: h.now})
 		}
 	}
 	if len(out) > 0 {
+		var was0, now0 []string
+		for _, id := range order {
+			if id != own {
+				was0, now0 = append(was0, id, found[id].was), append(now0, id, found[id].now)
+			}
+		}
+		if a, b := without(outside(was, was0), outside(now, now0)), without(outside(now, now0), outside(was, was0)); len(a)+len(b) > 0 { // the page says more than its items
+			it := Item{ID: p, Kind: cmp.Or(kindIn(s), kindText), Path: p}
+			if own != "" {
+				it.ID, it.Kind = own, found[own].kind
+			}
+			out = append(out, Edit{Item: it, Was: strings.Join(a, "\n"), Now: strings.Join(b, "\n")})
+		}
 		return out
 	}
 	if own != "" {
@@ -264,6 +340,28 @@ func edits(s Step, p, was, now string) []Edit {
 		kind = ""
 	}
 	return []Edit{{Item: Item{ID: p, Kind: kind, Path: p}, Was: was, Now: now}}
+}
+
+// outside gives the lines of a page that stand in none of its items. items are the IDs and the texts of these, in turn.
+func outside(text string, items []string) []string {
+	head, body := cutFront(lf(text))
+	var out []string
+	for _, l := range append(strings.Split(head, "\n"), blocks(body)...) {
+		t := strings.Join(strings.Fields(strings.TrimLeft(l, " \t>#*|+-")), " ")
+		mine := t == ""
+		for i := 0; i+1 < len(items); i += 2 {
+			mine = mine || strings.HasPrefix(t, items[i]) && wordIn(t, items[i]) || strings.Contains(strings.Join(strings.Fields(items[i+1]), " "), t)
+		}
+		if !mine {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
+// without gives the lines a that are not in b.
+func without(a, b []string) []string {
+	return slices.DeleteFunc(slices.Clone(a), func(l string) bool { return slices.Contains(b, l) })
 }
 
 // Late is the review of a gate after a late change.

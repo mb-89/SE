@@ -112,6 +112,17 @@ func blessHere(x sio.IO, s state.Step, t cli.Term) cli.Answer {
 	if err != nil {
 		return cli.Fail(errid.StateRead, "cannot read the backlog ("+err.Error()+")", "se "+s.ID+" again")
 	}
+	model, err := state.Model(x.Files, x.VCS)
+	if err != nil {
+		return cli.Fail(errid.StateRead, "cannot read the process ("+err.Error()+")", "se "+s.ID+" again")
+	}
+	more, err := state.NotInFixes(x, model, s)
+	if err != nil {
+		return cli.Fail(errid.StateRead, "cannot read what changed after the review ("+err.Error()+")", "se "+s.ID+" again")
+	}
+	for _, id := range more {
+		says += "\nchanged after the review, and no fix names it: " + id
+	}
 	for _, it := range items {
 		says += "\n" + it.line()
 	}
@@ -149,15 +160,26 @@ func issueOf(x sio.IO, s state.Step, id string) (string, error) {
 	b.WriteString("\n## Result\n\nOutcome: " + s.ID + " is passed, and the next chapter may start.\n\n| ID | Question | Met | ! | Evidence |\n| --- | --- | --- | --- | --- |\n")
 	b.WriteString(row("S1", "What is the result?", "yes", "", "the reviewer says "+said.Words()+"; the report is in "+state.Places(s)))
 	b.WriteString(row("S2", "Does the step pass its checks?", "yes", "", "`se "+s.ID+"` ended the gate: the preparation is done, and each open point has its place"))
+	model, err := state.Model(x.Files, x.VCS)
+	if err != nil {
+		return "", err
+	}
+	more, err := state.NotInFixes(x, model, s)
+	if err != nil {
+		return "", err
+	}
 	seen := func(it parked) bool { return it.Proof != "" } // SE sees in Git that it is done: nothing is asked
 	left := slices.DeleteFunc(slices.Clone(items), func(it parked) bool { return !seen(it) })
-	if items = slices.DeleteFunc(items, seen); len(points)+len(left) > 0 {
+	if items = slices.DeleteFunc(items, seen); len(points)+len(left)+len(more) > 0 {
 		b.WriteString("\n### Choices\n\n| ID | Choice | Instead of | Why |\n| --- | --- | --- | --- |\n")
 		for i, p := range byWeight(points) {
 			b.WriteString(row("CH"+strconv.Itoa(i+1), p.Criticality+": point "+p.ID+" of the report goes to "+p.Disposition+": "+p.Point, "settle it before this gate", cmp.Or(p.Problem, p.Proposal)))
 		}
+		for i, id := range more {
+			b.WriteString(row("CH"+strconv.Itoa(len(points)+i+1), id+" changed after the review, and no fix names it", "send back: it stays as it was reviewed", "the author changed it with the repairs, and nobody reviewed it"))
+		}
 		for i, it := range left {
-			b.WriteString(row("CH"+strconv.Itoa(len(points)+i+1), it.says()+" is out of the backlog", "it stays there", it.Became+" with "+it.Proof))
+			b.WriteString(row("CH"+strconv.Itoa(len(points)+len(more)+i+1), it.says()+" is out of the backlog", "it stays there", it.Became+" with "+it.Proof))
 		}
 	}
 	if len(items) > 0 {

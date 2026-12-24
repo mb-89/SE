@@ -218,6 +218,9 @@ func (st *States) judge(steps []Step, marks []sio.Commit, ids map[string]string,
 				continue
 			}
 			newer, b, blessed = id, said, ok
+			if id != s.ID && review != "" && slices.ContainsFunc(marks[i+1:], func(o sio.Commit) bool { return o.ID == c.ID && ids[o.Trailers.Get(vc.TrailerStep)] == s.ID }) {
+				review = "review of the whole chapter: a squash put the last review and the change into one commit"
+			}
 			break
 		}
 		if blessed {
