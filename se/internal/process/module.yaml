@@ -172,7 +172,7 @@ rules:
     description: "Only you bless, send back, park and mark urgent. An agent that did it would decide in your name, so SE refuses these acts of the flow tool in each folder, also outside a project."
     level: block
     expects: only the person blesses, sends back, parks and marks urgent (F64)
-    remedy: "tell the person what waits: they do it in the cockpit"
+    remedy: "tell the person what waits: they bless, send back and park in the cockpit; to mark an issue urgent, they run node .flow/flow.html urgent <issue> in a terminal of their own"
   - id: prc-021
     name: git.flow-merge
     doors: [command]
@@ -403,7 +403,7 @@ help:
     see: [cockpit]
   - topic: limits of the sentinel
     kind: topic
-    text: 'SE judges each tool call of an agent before it runs. A call waits for the answer for two seconds at most. When SE is not back in that time after a crash, the call passes, and the agent is told that SE did not check it. Nothing that an agent writes in a call causes such a crash: a call that SE cannot read is refused. The retro names each call that passed.'
+    text: 'SE judges each tool call of an agent before it runs. A call waits for the answer for two seconds at most. When SE is not back in that time after a crash, the call passes, and the agent is told that SE did not check it. Nothing that an agent writes in a call causes such a crash: a call that SE cannot read is refused. SE counts the calls that passed, and the retro says when and how many.'
     see: [status, retro]
   - topic: DSM
     kind: term

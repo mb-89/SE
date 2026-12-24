@@ -31,8 +31,9 @@ type Told struct {
 
 // Prose is what the measure found.
 type Prose struct {
-	Twice []Twice
-	Told  []Told
+	Twice  []Twice
+	Told   []Told
+	Unread []string // the files that are too large, or that do not parse
 }
 
 // twiceWords is the length from which a sentence says a fact: a shorter one is a form, such as "None found".
@@ -45,7 +46,11 @@ func Texts(files map[string][]byte, ignore []string) Prose {
 	in, order := map[string]*Twice{}, []string{}
 	for _, p := range slices.Sorted(maps.Keys(files)) {
 		b := files[p]
-		if skipped(p, ignore) || Generated(b) || len(b) > 1<<20 {
+		if skipped(p, ignore) || Generated(b) {
+			continue
+		}
+		if len(b) > 1<<20 {
+			out.Unread = append(out.Unread, p)
 			continue
 		}
 		var ps []passage
@@ -58,7 +63,10 @@ func Texts(files map[string][]byte, ignore []string) Prose {
 				out.Told = append(out.Told, t)
 			}
 		case path.Ext(p) == ".go" && !strings.HasSuffix(p, "_test.go"):
-			ps = spoken(p, b)
+			var ok bool
+			if ps, ok = spoken(p, b); !ok {
+				out.Unread = append(out.Unread, p)
+			}
 		}
 		here := map[string]bool{}
 		for _, x := range ps {
@@ -135,7 +143,8 @@ func passages(text string) (out []passage, told []Told) {
 	}
 	var last passage // the paragraph above, when nothing else came in between
 	below := 0       // the items or the rows of the list or the table that runs
-	listed := false
+	kind := ""       // what runs: a table, or a list by its sign; "" for none
+	head := false    // the table has its header already
 	ends := func() {
 		if below > 0 {
 			if t, ok := counts(last, below); ok {
@@ -143,14 +152,21 @@ func passages(text string) (out []passage, told []Told) {
 			}
 			last = passage{}
 		}
-		below, listed = 0, false
+		below, kind, head = 0, "", false
 	}
-	var open *passage
+	starts := func(k string) {
+		if kind != "" && kind != k { // another table or list stands right behind this one
+			ends()
+		}
+		kind = k
+	}
+	from, open := 0, []string(nil) // the passage that runs: its line and its texts
 	closes := func() {
 		if open != nil {
-			out = append(out, *open)
-			if !listed {
-				last = *open
+			p := passage{from, strings.Join(open, " ")}
+			out = append(out, p)
+			if kind == "" {
+				last = p
 			}
 			open = nil
 		}
@@ -159,7 +175,7 @@ func passages(text string) (out []passage, told []Told) {
 		l := lines[i]
 		plain := strings.TrimSpace(l)
 		switch {
-		case strings.HasPrefix(plain, "```"), strings.HasPrefix(plain, "~~~"):
+		case strings.HasPrefix(plain, "```") && !strings.Contains(plain[3:], "`"), strings.HasPrefix(plain, "~~~"):
 			closes()
 			ends()
 			last = passage{}
@@ -173,12 +189,14 @@ func passages(text string) (out []passage, told []Told) {
 			last = passage{}
 		case strings.HasPrefix(plain, "|"):
 			closes()
-			if !listed {
-				below = 0
-			}
-			listed = true
-			if delimiter.MatchString(l) {
-				below = 0 // what stood above it is the header
+			starts("table")
+			if delimiter.MatchString(l) { // what stood above it is the header
+				if head {
+					below--
+					ends()
+					kind = "table"
+				}
+				below, head = 0, true
 				continue
 			}
 			below++
@@ -187,18 +205,19 @@ func passages(text string) (out []passage, told []Told) {
 			}
 		case itemStart.MatchString(l):
 			closes()
-			listed = true
-			if itemStart.FindStringSubmatch(l)[1] == "" { // an item below an item is no item of the list
+			if m := itemStart.FindStringSubmatch(l); m[1] == "" { // an item below an item is no item of the list
+				starts("list " + strings.TrimLeft(m[2], "0123456789"))
 				below++
 			}
-			open = &passage{i + 1, itemStart.ReplaceAllString(l, "")}
+			from, open = i+1, []string{itemStart.ReplaceAllString(l, "")}
 		case open != nil:
-			open.text += " " + plain
+			open = append(open, plain)
+		case kind == "" && strings.HasPrefix(l, "    "): // code
 		default:
 			if !strings.HasPrefix(l, "  ") { // a paragraph of its own, no more of the item
 				ends()
 			}
-			open = &passage{i + 1, plain}
+			from, open = i+1, []string{plain}
 		}
 	}
 	closes()
@@ -224,26 +243,52 @@ func counts(p passage, below int) (Told, bool) {
 	return Told{Place: ":" + strconv.Itoa(p.line), Text: s, Says: n, Has: below}, true
 }
 
-// spoken gives the comments and the text messages of a Go file.
-func spoken(p string, b []byte) []passage {
+// spoken gives the comments and the text messages of a Go file; false when it does not parse.
+func spoken(p string, b []byte) ([]passage, bool) {
 	set := token.NewFileSet()
 	f, err := parser.ParseFile(set, p, b, parser.ParseComments|parser.SkipObjectResolution)
 	if err != nil {
-		return nil
+		return nil, false
 	}
 	var out []passage
 	for _, c := range f.Comments {
 		out = append(out, passage{set.Position(c.Pos()).Line, c.Text()})
 	}
 	ast.Inspect(f, func(n ast.Node) bool {
-		if l, ok := n.(*ast.BasicLit); ok && l.Kind == token.STRING {
-			if s, err := strconv.Unquote(l.Value); err == nil {
-				out = append(out, passage{set.Position(l.Pos()).Line, s})
-			}
+		e, ok := n.(ast.Expr)
+		if !ok {
+			return true
 		}
-		return true
+		s, whole := message(e)
+		if s != "" {
+			out = append(out, passage{set.Position(e.Pos()).Line, s})
+		}
+		return !whole
 	})
-	return out
+	return out, true
+}
+
+// message gives the text of a string, also of one that + joins from parts, with <value> for each part that the program fills in.
+// whole says that it has read all below e.
+func message(e ast.Expr) (text string, whole bool) {
+	switch e := e.(type) {
+	case *ast.BasicLit:
+		if e.Kind == token.STRING {
+			text, _ = strconv.Unquote(e.Value)
+		}
+		return text, true
+	case *ast.BinaryExpr:
+		if e.Op != token.ADD {
+			return "", false
+		}
+		a, _ := message(e.X)
+		b, _ := message(e.Y)
+		if a == "" && b == "" {
+			return "", false
+		}
+		return cmp.Or(a, "<value>") + cmp.Or(b, "<value>"), true
+	}
+	return "", false
 }
 
 // prose is the chapter of the overhaul for the review agent and for the person.
@@ -254,7 +299,7 @@ func (b *book) prose(p Prose) note {
 		wrong += t.wrong()
 	}
 	n.body = bluf(fmt.Sprintf("%s in more than one file, and %s from what stands below.", sentenceStart(count(len(p.Twice), "sentence stands", "sentences stand")),
-		count(wrong, "count differs", "counts differ"))) +
+		count(wrong, "count may differ", "counts may differ"))) +
 		"A fact has one home, where it fits best. Every other place refers to it, or loses it. The review agent judges each row, and finds what other words hide.\n\n## The same sentence\n\n"
 	var rows [][]string
 	for _, t := range p.Twice {
@@ -283,6 +328,9 @@ func (b *book) prose(p Prose) note {
 		n.body += "No text counts what it shows.\n"
 	} else {
 		n.body += b.table("counts", []string{"Place", "Sentence", "Says", "Below it"}, rows)
+	}
+	if len(p.Unread) > 0 {
+		n.body += "\nNot read, for they are too large or do not parse: " + strings.Join(p.Unread, ", ") + ".\n"
 	}
 	return n
 }

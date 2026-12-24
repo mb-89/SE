@@ -14,11 +14,13 @@ var atTerminal = regexp.MustCompile(`(?i)\b(in|at) (a|an|the|your|your own|their
 func atTerminalOnly() map[string]string {
 	return map[string]string{
 		// SE itself on a machine: who installs it or takes it away sits at that machine
-		"then RUNME setup install in a terminal": "the setup",
-		"run RUNME setup install in a terminal":  "the setup",
-		"to type se in a terminal yourself":      "the setup",
-		"run in a terminal: ":                    "the setup",
-		"nobody is at a terminal to say yes":     "the setup",
+		"then RUNME setup install in a terminal":                                  "the setup",
+		"run RUNME setup install in a terminal":                                   "the setup",
+		"to type se in a terminal yourself":                                       "the setup",
+		"run in a terminal: ":                                                     "the setup",
+		"nobody is at a terminal to say yes":                                      "the setup",
+		"they run node .flow/flow.html urgent <issue> in a terminal":              "the page has no button for urgent",
+		"in a project without se-flow they type se <gate> in a terminal of their": "it names the cockpit first",
 		// the bless on the page is the other place, and these texts stand where the project has none, or name it
 		"or in a terminal, and commit that":                              "it names the page on GitHub first",
 		"it asks for your yes in a terminal, then pushes":                "it goes on with the issue that asks an agent's person",

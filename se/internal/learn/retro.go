@@ -702,10 +702,14 @@ func overhaul(x sio.IO, ask Ask, why string, now time.Time, r *retro.Report) *re
 				t.Files[p] = b
 			}
 		}
-		if path.Ext(p) == ".md" {
+		if path.Ext(p) != ".md" && path.Ext(p) != ".go" {
+			continue
+		}
+		if _, _, err := x.Files.Look(p, 0); err != nil { // a link is no second home of its text, and what it leads to may be outside
+			continue
+		}
+		if texts[p] = t.Files[p]; path.Ext(p) == ".md" {
 			texts[p], _ = x.Files.Read(p)
-		} else if path.Ext(p) == ".go" {
-			texts[p] = t.Files[p]
 		}
 	}
 	if on, err := x.VCS.Shallow(); err == nil && on {

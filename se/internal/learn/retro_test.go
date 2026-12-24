@@ -724,3 +724,23 @@ func TestRetroInAShallowClone(t *testing.T) {
 		}
 	}
 }
+
+// F22.g: a link is no second home of the text that it leads to, and a text outside the project is not read.
+// serves: F22.g
+func TestALinkIsNoSecondHome(t *testing.T) {
+	x, tree, g, _, _ := retroWorld(t)
+	const fact = "The pump never runs above 80 percent of its full speed.\n"
+	_ = tree.Seed("AGENTS.md", []byte(fact))
+	_ = tree.Seed("CLAUDE.md", []byte(fact))
+	_ = tree.Seed("notes.md", []byte("None.\n"))
+	if _, err := g.CommitAll("texts", true); err != nil {
+		t.Fatal(err)
+	}
+	if two := mustRetro(t, x, Ask{Overhaul: true}).Report.Overhaul.Prose.Twice; len(two) != 1 {
+		t.Fatalf("two files with one text: %+v", two)
+	}
+	tree.Link("CLAUDE.md", "AGENTS.md")
+	if two := mustRetro(t, x, Ask{Overhaul: true}).Report.Overhaul.Prose.Twice; len(two) != 0 {
+		t.Errorf("a link counts as a second home: %+v", two)
+	}
+}

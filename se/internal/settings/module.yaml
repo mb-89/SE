@@ -50,7 +50,7 @@ commands:
         help: allow a pattern that matches more than one key
       - name: why
         type: text
-        help: the reason; a project setting and a rule need it
+        help: the reason; a project setting needs it, and in a chat a rule that blocks by default
     replaces: [edit se.yaml by hand]
     reserved: # F64.a: a project setting and a rule override; the act of cfg/set in contracts.cue
       - scope: project
@@ -79,7 +79,7 @@ commands:
         help: allow a pattern that matches more than one key
       - name: why
         type: text
-        help: the reason; a project setting and a rule need it
+        help: the reason; a project setting needs it, and in a chat a rule that blocks by default
     replaces: [edit se.yaml by hand]
     reserved: # F64.a: a project setting and a rule override; the act of cfg/reset in contracts.cue
       - scope: project

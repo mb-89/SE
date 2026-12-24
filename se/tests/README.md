@@ -87,12 +87,13 @@ for each act of a normal day, and holds each number under its budget. It needs `
 
 - `SE_REAL=1 se test se/cmd/se/costs_real_test.go::TestRealCostOfADay` counts.
 - `SE_COST_OUT=<folder>` writes what each act started and touched.
-- `SE_COST_PROJECT=<repository>` counts in a clone of that project too, with no budget.
+- `SE_REAL=1 SE_COST_PROJECT=<repository> se test se/cmd/se/costs_real_test.go::TestRealCostOfADayElsewhere` counts in a clone of that
+  project, with no budget.
 
 ## Runs
 
 `se test se/tests` runs the work tests in memory. The other runs need a variable, and `se test` keeps results without regard to
-it. So start them in the folder `se/` with the variable before `go test ./tests/`, and add `-v` to see the counts and the lists.
+it. So give it a flag too, for then it keeps no pass: `SE_CASES=S1 se test se/tests -- -timeout 20m`. The answer has the counts and the lists.
 
 | Variable | Runs |
 |---|---|
@@ -110,7 +111,7 @@ it. So start them in the folder `se/` with the variable before `go test ./tests/
 `SE_WRONG=1` gives "want cannot fail" when the want still holds for one of these answers:
 
 - The wrong exit code: 0 becomes 2, any other becomes 0.
-- SE did nothing: the state before the run, no output, the same exit code. A want that asks for just that skips this answer. It has
+- SE did nothing: the state before the run, no output, the same exit code. A want that asks for just that skips this answer, and so does a case of the kind `suite`. It has
   `"unchanged": true` and else only `exit`, `_not_contains` and `_empty` keys.
 
 `SE_REAL=1 se test se/internal/io` runs the contract suites that check each fake against its real module.
@@ -164,7 +165,7 @@ memory unless it is `real_only` or an agent run. "Memory only" and "real mode on
 | `{"file": {"path": "p", "text": "..."}}` | Writes a file |
 | `{"commit": "message"}` | Commits all files but those that SE keeps on one machine only |
 | `{"sandbox": {}}` | Makes the case folder a clone of the sandbox in `tests/sandbox`, at its seed. `origin` is the sandbox. |
-| `{"env": {"K": "V"}}` | Sets variables for the run |
+| `{"env": {"K": "V"}}` | Sets variables for the run. Only variables that a contract names. |
 | `{"chat": "id"}` | Starts the chat as the harness does, with the event `SessionStart`. The agent's runs of the case are in this chat. |
 | `{"chat": {"id": "c1", "set": {"k": "v"}}}` | Also sets settings of the chat, as `/se:cfg set` leaves them |
 | `{"transcript": {"chat": "c1", "lines": ["{...}"]}}` | Writes the chat's Claude Code transcript where SE finds it |

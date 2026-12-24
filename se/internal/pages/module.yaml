@@ -34,7 +34,7 @@ commands:
   - name: form
     purpose: take the answers of a form, or the comments of a review copy, that came back
     replaces: ["copy the answers of a form into the document"]
-    help: Reads a review copy or a filled form page that came back. Each comment on a review copy becomes a note with the words that it is on, and stands at its place in the next copy. It names each comment whose place is gone, with the nearest one. No text of the document changes. Of a form, each good answer goes into the document or item that the form was made for. Each bad one is named, with what is allowed there. A form for something new needs --to with its file. When somebody else changed the file since the form went out, a value that both changed stays, and is named. A comment on the form is kept as a note. The same form can come back with its answers corrected.
+    help: Reads a review copy or a filled form page that came back. Each comment on a review copy becomes a note with the words that it is on, and stands at its place in the next copy. It names each comment whose place is gone, with the nearest one. No text of the document changes. Of a form, each good answer goes into the document or item that the form was made for. Each bad one is named, with what is allowed there. A form for something new needs --to with its file. When somebody else changed the file since the form went out, each answer that they did not touch goes in. A value that both changed stays, and is named. A comment on the form is kept as a note. The same form can come back with its answers corrected.
     by-hand: {free: "an answer goes into a file that the agent may also write for another reason"}
     places:
       shell: saves the good answers and prints a line for each bad one

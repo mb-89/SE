@@ -1,6 +1,6 @@
 # Pattern catalog
 
-At step 4.3 (option search) and in the overhaul (F22.g), ask of each pattern: does it apply somewhere in SE, or in the project? Add the patterns you find. A pattern that does not apply stays; the user writes why not.
+At step 4.3 (option search), and in an overhaul when somebody asks for it, ask of each pattern: does it apply somewhere in SE, or in the project? Add the patterns you find. A pattern that does not apply stays; the user writes why not.
 
 The catalog holds implementation patterns that are useful but not obvious. Column "Kind": a *pattern* is a known way to build something. A *repurposing* uses an existing tool or protocol for a job it was not made for. Column "Quack": the old system quack already had it.
 
@@ -11,7 +11,8 @@ Not in the tables, because SE uses them already. The other rows keep their numbe
 - A bless bound to a hash (row 2); one script for every shell (10); replacing a running program on Windows (12).
 - A daemon that starts itself (13); fake time for concurrent code (20); a page that saves itself (22).
 
-Not in the tables either, because its own note holds it: bridges as remotes ([ch8/bridges.md](ch8/bridges.md)), an idea that is not built.
+Not in the tables either: bridges as remotes, an idea that is not built ([ch8/bridges.md](ch8/bridges.md)), and ratchet baselines, a count of faults
+that may only fall. No place in the code was found that uses them.
 
 Research date: 2026-12-11. **[V]** checked against the primary source, **[S]** secondary sources only, **[U]** not checked.
 

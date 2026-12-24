@@ -15,5 +15,5 @@ The template `se-std/form/gate-preparation` has the form of the output: `se doc 
 5. End the preparation with `se`: SE names each open note. Give each one its answer, with the person, in the file that SE
    names. An open question goes to the reviewer: name its note in the section Handover.
 6. List each point of an earlier gate for this chapter in a section "Points from earlier chapters": done, dropped or open.
-7. After the review, apply each of its fixes once, and log it: done with its proof, or not done with the reason. Then end the
+7. When the review says passed with fixes or failed, apply each fix once, and log it: done with its proof, or not done with the reason. Then end the
    preparation again.
