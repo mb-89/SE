@@ -123,7 +123,7 @@ Each subject group searched in its own session. Each of the seven finders (prior
 
 25 probes run, 1 skipped (needs a person at a terminal).
 Box: the 4 modules of 4.1 plus the small tools, with 47 facets and 170 alternatives. 1 excluded pair, 6 cells with a condition. The fit check runs in `box.py`. Candidates: **A** old SE on the hub (baseline) · **B** files first · **C** hub-centred, live · **D** SE drives the agent · **E** borrowed tools.
-Coverage, box and candidate cards: `ch4/i2/step-4.3-4.4.md`, `ch4/i2/box/box.png`, `ch4/i2/rows/`.
+Coverage, box and candidate cards: `ch4/i2/step-4.3-4.4.md`, `ch4/i2/box/box.yaml`, `ch4/i2/rows/`.
 
 
 # Chapter 1 · Vision and value propositions: the steps to the first gate

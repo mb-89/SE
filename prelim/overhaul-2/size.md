@@ -32,7 +32,7 @@ A KB is 1,000 bytes. The size of obs-html stands in `size-obs-html.md`.
 | Thing | KB | Lines | State |
 |---|---|---|---|
 | The copy of the flow tool, `.flow/flow.html` | 1,548 | 25,181 | Stays: without it the first start needs the network. |
-| The picture `ch4/i2/box/box.png` | 1,266 | 0 | Goes at the overhaul: its facts stand in `box.yaml` beside it. |
+| The picture of the box in `ch4/i2/box` | 1,266 | 0 | Gone: its facts stand in `box.yaml`. |
 | The contract cases, `se/tests/contracts/cases.yaml` | 372 | 11,408 | Gone: the test makes them. |
 | 19 documents that no other file names | 201 | 2,565 | Goes at the overhaul: Git keeps them. |
 | Eight pages of scripts that are gone, in `ch6/i2` and `prelim` | 195 | 2,713 | Goes at the overhaul: a test that reads `ch6/i2/plan.md` changes first. |
@@ -46,7 +46,6 @@ The code that no program called is no big thing: about 1,000 lines of the progra
 
 ## What was looked at and stays
 
-- **The picture, packed better.** 245 KB less without a change of a pixel. Git would then keep both pictures, so each clone would grow.
 - **Files that stand twice.** Only small ones, such as the hook before a push. Each is needed at its place.
 - **Test data that no test names.** The tests of the contracts read each file of its folder.
 - **The history of Git.** It stays as it is.
