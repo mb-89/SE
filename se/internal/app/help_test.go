@@ -53,7 +53,7 @@ func TestHelp(t *testing.T) {
 			t.Errorf("se %s: %d %q %q", w, code, out, errs)
 		}
 	}
-	for _, name := range strings.Fields("bench check findings fits mode showcase state step test trace version") {
+	for _, name := range strings.Fields("bench change check findings fits mode showcase state step test trace version") {
 		if !regexp.MustCompile(`(?m)^  ` + name + `  +\w`).MatchString(line.Usage()) {
 			t.Errorf("se -h does not list %s", name)
 		}

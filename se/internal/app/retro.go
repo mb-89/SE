@@ -141,7 +141,7 @@ func retroAnswer(x sio.IO, args map[string]any) cli.Answer {
 		case flow:
 			lines = append(lines, keepNote(x, o.Words))
 		default: // the session heard them, and a note of them would only come back in the next retro
-			lines = append(lines, "They stand in the report. Do now what they ask for; what is for later goes into an issue, and no new note, which the next retro would ask again.")
+			lines = append(lines, "They stand in the report. Do now what they ask for; an idea for later is a change request (se change add), and no new note, which the next retro would ask again.")
 		}
 		if o.Brief != "" {
 			lines = append(lines, o.Brief)

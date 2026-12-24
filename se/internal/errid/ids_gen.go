@@ -384,6 +384,8 @@ const ShellOldShell known = "prc-033"
 const ShellPsExpanding known = "prc-029"
 const ShellUnparsed known = "prc-037"
 const ShellWrongShell known = "prc-032"
+const StateChangeClosed known = "cfg-046"
+const StateChangeUnknown known = "cfg-045"
 const StateForeign known = "cfg-033"
 const StateFormat known = "cfg-035"
 const StateNewAlready known = "cfg-047"
@@ -704,6 +706,8 @@ func Errors() []Entry {
 		{ID: StateStepIncomplete, Name: "state.step.incomplete", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: StateStepTests, Name: "state.step.tests", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: StateStepDocuments, Name: "state.step.documents", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: StateChangeUnknown, Name: "state.change.unknown", Level: "error", Fixed: "what the command needs is not there"},
+		{ID: StateChangeClosed, Name: "state.change.closed", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: StateNewAlready, Name: "state.new.already", Level: "error", Fixed: "SE cannot read what it needs"},
 		{ID: StateNewName, Name: "state.new.name", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: StateNewTaken, Name: "state.new.taken", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},

@@ -12,6 +12,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/vcs"
 	"se/internal/testkit/faults"
+	wstate "se/internal/work/state"
 )
 
 // Whatever call of a door fails during a command that writes, the person reads it, and the same command again does the
@@ -37,7 +38,7 @@ func TestCommandsWithAFault(t *testing.T) {
 	}
 	// output is a project with a process of its own, and the output of its step s3, which has an input.
 	output := func(tree *files.Fake, g *vcs.Fake) {
-		_ = tree.Seed(stepsFile, []byte(gateModel))
+		_ = tree.Seed(stepsFile, []byte(changeModel))
 		_ = tree.Seed("ch2/s.md", []byte("# Story\n"))
 		if _, err := g.CommitAll("the input", false); err != nil {
 			t.Fatal(err)
@@ -75,6 +76,25 @@ func TestCommandsWithAFault(t *testing.T) {
 			check: func(x sio.IO, _ *vcs.Fake) error {
 				return errors.Join(holds(x, ".gitignore", "mine\n# files SE"), holds(x, "se.yaml", "rule.chk-031.level: warning"))
 			}},
+		"a change request": {
+			given: func(tree *files.Fake, _ *vcs.Fake) { _ = tree.Seed("docs/changes/CR-4.md", []byte("theirs\n")) },
+			command: func(x sio.IO) cli.Answer {
+				return Change(x, []string{"add", "an idea", "--enters", "kickoff"}, items)
+			},
+			check: func(x sio.IO, _ *vcs.Fake) error {
+				return errors.Join(holds(x, "docs/changes/CR-4.md", "theirs"), holds(x, "docs/changes/CR-5.md", "an idea"))
+			}},
+		"a change request that is dropped": {
+			given: func(tree *files.Fake, _ *vcs.Fake) {
+				_ = tree.Seed("docs/changes/CR-4.md", wstate.Request{ID: "CR-4", Enters: "kickoff", State: "open", Idea: "an idea"}.Text())
+			},
+			command: func(x sio.IO) cli.Answer {
+				return Change(x, []string{"drop", "CR-4", "--reason", "too late"}, items)
+			},
+			check: func(x sio.IO, _ *vcs.Fake) error {
+				return errors.Join(holds(x, "docs/changes/CR-4.md", "too late"), holds(x, "docs/changes/CR-4.md", "an idea"))
+			},
+			done: "closed already"},
 		"the handover": {
 			command: func(x sio.IO) cli.Answer { return Handover(x) },
 			check:   func(x sio.IO, _ *vcs.Fake) error { return holds(x, ".se/handover.md", "Next: kickoff") }},

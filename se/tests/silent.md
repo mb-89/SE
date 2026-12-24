@@ -130,6 +130,8 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `sentinel/verdict.go shellRules: e.port.Read` | nothing wrong | The version of the shell is unknown then, and the rules take the strict reading. |
 | `sentinel/verdict.go shellRules: shell.FromInstall` | nothing wrong | The version of the shell is unknown then, and the rules take the strict reading. |
 | `sentinel/verdict.go simple: shell.Runs` | nothing wrong | The rule shell.unparsed refuses the same line. |
+| `state/change.go Change: ReadStatus` | the next step is not known | Only the hint of a refusal rests on it. |
+| `state/change.go readChange: f.List` | there is no request of a like name | Only the hint of a refusal rests on it. |
 | `state/checkpoint.go CommitStep: dropped` | nothing is in doubt | The same question stopped the step before when it had no answer. |
 | `state/checkpoint.go OnDefault: Flow` | nothing wrong | It is refused in any case. Only its words rest on it. |
 | `state/checkpoint.go StepCmd: wstate.TestCommand` | nothing wrong | The run of the tests reads the same command, and refuses. |
