@@ -1,5 +1,17 @@
 # The walk-over
 
+**One question is open: number 41. You have answered the others, so nobody asks them again.** The session that leads the work holds your answers.
+The page stays as it was asked, for other pages name its numbers.
+
+## Open
+
+**41. You asked for a release that runs in the background while work goes on. SE never did that: the program for it was there, but no command called it. It is taken out now. Shall the requirement say that work waits while a release runs?**  
+Why we ask: the program went without anybody telling you that it belonged to a requirement of yours. A release takes the folder of the project for itself. A trial showed that work committed meanwhile got into the release unchecked. That is under repair.  
+A no: the requirement stays, and somebody builds a release that runs in a copy of the project.  
+My advice: no. A release in a copy of its own would also close the gap that the trial found. Until then, commit nothing while a release runs. [F15, statement and facet a; provisional/fewer-reads-4, 4abd1011e; found by provisional/what-we-lose]
+
+## As it was asked
+
 You answer 45 questions with yes or no, in less than an hour. Each question stands for itself. Nobody asks you about the rest: it is in [walk-over-small.md](walk-over-small.md). If the time is short, take list A alone: 15 questions, about 20 minutes.
 
 Under each question stand the reason, what a no costs (or a yes, where the yes changes something), and my advice. The names in brackets are for the agent that writes your answer down.
@@ -206,10 +218,7 @@ Why we ask: your rule says that no second review follows, and that you come next
 A no: your rule stays, and SE is changed so that the chapter comes to you after the repairs. A yes: your rule gets other words, and each repaired chapter costs one more review.  
 My advice: no. It is your own rule, and each further review costs time and money. [RULES.md, "One review, then the person"; se/internal/work/state/verdict.go]
 
-**41. You asked for a release that runs in the background while work goes on. SE never did that: the program for it was there, but no command called it. It is taken out now. Shall the requirement say that work waits while a release runs?**  
-Why we ask: the program went without anybody telling you that it belonged to a requirement of yours. A release takes the folder of the project for itself. A trial showed that work committed meanwhile got into the release unchecked. That is under repair.  
-A no: the requirement stays, and somebody builds a release that runs in a copy of the project.  
-My advice: no. A release in a copy of its own would also close the gap that the trial found. Until then, commit nothing while a release runs. [F15, statement and facet a; provisional/fewer-reads-4, 4abd1011e; found by provisional/what-we-lose]
+**41.** This question stands at the top of the page.
 
 ## C. Costs and money
 
