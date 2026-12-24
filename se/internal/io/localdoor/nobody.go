@@ -32,6 +32,17 @@ func sayNobody(f *os.File) error {
 	return nil
 }
 
+// Away answers each caller of the socket f while no hub is there, as sayNobody does, until stop.
+func Away(f *os.File) (stop func(), err error) {
+	if f == nil {
+		return nil, os.ErrInvalid
+	}
+	return watchQueue(f, awayRound, func(int) bool { return sayNobody(f) == nil }, func() {})
+}
+
+// awayRound is how long a caller waits then: no program comes that could take it.
+const awayRound = 50 * time.Millisecond
+
 // gather is how long the callers that wait are taken out of the socket.
 const gather = 5 * time.Millisecond
 

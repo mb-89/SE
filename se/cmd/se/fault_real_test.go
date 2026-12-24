@@ -430,3 +430,21 @@ func TestRealTheFirstAnswerAfterTheHubEndedIsWhole(t *testing.T) {
 		}
 	}
 }
+
+// A hub that crashes again and again comes back all the same, a minute later at most, with only hooks open. While it is away, each
+// call hears that nobody checked it, and none waits long for that.
+func TestRealAHubThatCrashesAgainAndAgainComesBack(t *testing.T) {
+	r := newFaultRig(t)
+	for last, n := 0, 0; n < 4; n++ {
+		r.until("a hub stands", 10*time.Second, func() bool { p := r.pid(); return p != 0 && p != last && r.hook() == "deny" })
+		last = r.pid()
+		kill(t, last)
+	}
+	time.Sleep(2 * time.Second)
+	for range 3 {
+		if got := r.forced(r.proj); !strings.Contains(got, "not checked") {
+			t.Errorf("a call with no hub: %q; want a word in time that nobody checked it", got)
+		}
+	}
+	r.until("the hub is back", 75*time.Second, func() bool { return r.hook() == "deny" })
+}
