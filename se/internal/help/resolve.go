@@ -28,16 +28,8 @@ import (
 // SettingsName is the value of the effective settings that help reads (the wiring, help.settings).
 const SettingsName = settings.Name
 
-// label gives the one-word source label of a source of settings/effective.
-func label(source string) string {
-	switch source {
-	case settings.FromProject:
-		return settings.ProjectFile
-	case settings.FromSession:
-		return "chat"
-	}
-	return source
-}
+// labels are the one-word labels of the sources of settings/effective; each other source is its own label.
+var labels = map[string]string{settings.FromProject: settings.ProjectFile, settings.FromSession: "chat"}
 
 // SettingsOf gives the settings of the project from a value of settings/effective. Help keeps no copy (DEC-U46), and an
 // ask names no chat, so a chat's own value is left out.
@@ -80,7 +72,7 @@ func Resolve(ss []*msg.Settings, es []Entry, ts Templates, question string) (*ms
 			return value(ss[i], es), true
 		}
 	}
-	keys, firsts := names(ss, ts)
+	keys := names(ss, ts)
 	for _, w := range ws {
 		if slices.ContainsFunc(es, func(e Entry) bool { return strings.EqualFold(e.Topic, api.RuleID(w)) }) {
 			continue
@@ -92,7 +84,7 @@ func Resolve(ss []*msg.Settings, es []Entry, ts Templates, question string) (*ms
 			}
 			return closest("field "+rest+" in the template "+t.Def()+" ("+w+")", settings.Closest(fieldsOf(t), w)), true
 		}
-		if firsts[first] {
+		if slices.ContainsFunc(ss, func(s *msg.Settings) bool { return strings.HasPrefix(s.Key+".", first+".") }) {
 			return closest("setting "+w, settings.Closest(keys, w)), true
 		}
 		if near := spelling.Near(w, keys); len(near) > 0 {
@@ -102,18 +94,16 @@ func Resolve(ss []*msg.Settings, es []Entry, ts Templates, question string) (*ms
 	return nil, false
 }
 
-// names gives every setting key and every <template>.<field> name, and the first parts of the setting keys.
-func names(ss []*msg.Settings, ts Templates) ([]string, map[string]bool) {
+// names gives every setting key and every <template>.<field> name.
+func names(ss []*msg.Settings, ts Templates) []string {
 	var keys []string
-	firsts := map[string]bool{}
 	for _, s := range ss {
 		keys = append(keys, s.Key)
-		firsts[strings.SplitN(s.Key, ".", 2)[0]] = true
 	}
 	for _, n := range ts.Names() {
 		keys = append(keys, fieldsOf(ts.Get(n))...)
 	}
-	return keys, firsts
+	return keys
 }
 
 // closest answers an unknown key or field, what, with the closest names, if any is close.
@@ -138,7 +128,7 @@ func value(s *msg.Settings, es []Entry) *msg.Answer {
 			lines = append(lines, e.Text)
 		}
 	}
-	return &msg.Answer{Text: fmt.Sprintf("%s: %s, source: %s", s.Key, v, label(s.Source)),
+	return &msg.Answer{Text: fmt.Sprintf("%s: %s, source: %s", s.Key, v, cmp.Or(labels[s.Source], s.Source)),
 		Link: "se help " + s.Key, Lines: lines}
 }
 

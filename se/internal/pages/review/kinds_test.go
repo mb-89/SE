@@ -192,6 +192,7 @@ func TestWhereACommentStands(t *testing.T) {
 		{"nothing changed", `"node":"n2","quote":"second","start":4,"end":10`, today, `{"chapter":"queue","end":10,"node":"n2","quote":"second","start":4}`, ""},
 		{"nobody knows the places", `"node":"n7"`, Page{Name: "queue"}, `{"chapter":"queue","node":"n7"}`, ""},
 		{"it moved, and its quote is elsewhere in it", `"node":"n2","quote":"second","start":4,"end":10`, page(n1, n8), `{"chapter":"queue","node":"n8","quote":"second"}`, ""},
+		{"its quote has other spaces", `"node":"n2","quote":"second  paragraph"`, page(n1, n8), `{"chapter":"queue","node":"n8","quote":"second  paragraph"}`, ""},
 		{"it has no quote: the words of its paragraph", `"node":"n2"`, page(n1, n8), `{"chapter":"queue","node":"n8"}`, ""},
 		{"it was written anew", `"node":"n2"`, page(n1, Node{"n9", "A second paragraph now says it."}), `{"chapter":"queue","node":"n9"}`, ""},
 		{"gone", `"node":"n2","quote":"second"`, page(n1), `{"chapter":"queue","node":"n1","quote":"second"}`, `{"c-1":{"gone":true,"nearest":"n1"}}`},
