@@ -1,6 +1,7 @@
 package line
 
 import (
+	"cmp"
 	"regexp"
 	"slices"
 	"strings"
@@ -40,6 +41,19 @@ func ghCommand(args []string) []string {
 	return slices.Concat(args[:1], named, rest)
 }
 
+// ghOption reads the option at args[i]: its name, its value, and the index of its last word. valued are the options that take the next word.
+func ghOption(args []string, i int, valued func(string) bool) (name, value string, last int) {
+	name, value, eq := strings.Cut(args[i], "=")
+	if len(name) > 2 && name[1] != '-' { // -XPOST, -Ro/r, -fbody=x
+		name, value, eq = name[:2], args[i][2:], true
+	}
+	if !eq && valued(name) && i+1 < len(args) {
+		i++
+		value = args[i]
+	}
+	return name, value, i
+}
+
 var (
 	// filedAt is the path of the API at which an issue or a pull request is filed. The braces, or a colon, stand for the
 	// repository of the folder.
@@ -58,23 +72,16 @@ func Filed(args []string, vars map[string]string) (what, repo string) {
 	kinds := map[string]string{"issues": "issue", "pulls": "pull request", "Issue": "issue", "PullRequest": "pull request", "issue": "issue", "pr": "pull request"}
 	repo = vars["GH_REPO"]
 	method, sends, at := "", false, ""
+	valued := func(name string) bool {
+		return oneOf("-R --repo -X --method -f --raw-field -F --field --input -H --header -q --jq -t --template -p --preview --hostname --cache", name)
+	}
 	for i := 2; i < len(args); i++ {
-		name, v, eq := strings.Cut(args[i], "=")
-		if !strings.HasPrefix(name, "-") {
-			if at == "" {
-				at = args[i]
-			}
+		if !strings.HasPrefix(args[i], "-") {
+			at = cmp.Or(at, args[i])
 			continue
 		}
-		if len(name) > 2 && name[1] != '-' { // -XPOST, -Ro/r
-			name, v, eq = name[:2], strings.TrimPrefix(args[i][2:], "="), true
-		}
-		if !eq && slices.Contains([]string{"-R", "--repo", "-X", "--method", "-f", "--raw-field", "-F", "--field", "--input", "-H", "--header",
-			"-q", "--jq", "-t", "--template", "-p", "--preview", "--hostname", "--cache"}, name) && i+1 < len(args) {
-			i++
-			v = args[i]
-		}
-		switch name {
+		var name, v string
+		switch name, v, i = ghOption(args, i, valued); name {
 		case "-R", "--repo":
 			repo = v
 		case "-X", "--method":

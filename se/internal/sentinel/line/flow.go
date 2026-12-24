@@ -59,15 +59,12 @@ func flowFile(w string) bool {
 // --no-verify, which can stand in a cluster (-anm); and a git update-ref of what the hooks take for the state of the remote, or of the
 // commit before.
 func SkipsHooks(words []string) string {
-	if len(words) == 0 || shell.Program(words[0]) != "git" {
-		return ""
-	}
-	sub, rest, _ := gitSub(words[1:])
+	git := gitOf(words)
 	switch c := (grammar{short: "mFCct", optional: "uS", long: "message file author date template reuse-message " +
-		"reedit-message fixup squash cleanup trailer pathspec-from-file"}).read(rest); {
-	case sub == "commit" && c.has("n"):
+		"reedit-message fixup squash cleanup trailer pathspec-from-file"}).read(git.rest); {
+	case git.sub == "commit" && c.has("n"):
 		return "git commit -n skips the hooks of Git that judge a commit"
-	case sub == "update-ref" && slices.ContainsFunc(rest, func(w string) bool { return strings.HasPrefix(w, "refs/remotes/") || w == "ORIG_HEAD" }):
+	case git.sub == "update-ref" && slices.ContainsFunc(git.rest, func(w string) bool { return strings.HasPrefix(w, "refs/remotes/") || w == "ORIG_HEAD" }):
 		return "git update-ref writes by hand what the hooks of Git take for the state of the remote, or for the commit before"
 	}
 	return ""
@@ -76,11 +73,7 @@ func SkipsHooks(words []string) string {
 // Records gives the records of SE (SE-Step: ...) that the simple command, in the line that holds it, writes by its words where no hook of
 // Git reads them: in the message of a tag, in a note, and in a commit of commit-tree; with commits, for no hook is there, also of a commit.
 func Records(words []string, line string, commits bool) []string {
-	if len(words) == 0 || shell.Program(words[0]) != "git" {
-		return nil
-	}
-	sub, _, _ := gitSub(words[1:])
-	if !oneOf("tag notes commit-tree", sub) && (!commits || sub != "commit") {
+	if sub := gitOf(words).sub; !oneOf("tag notes commit-tree", sub) && (!commits || sub != "commit") {
 		return nil
 	}
 	var out []string
@@ -117,9 +110,6 @@ func Unmasks(words []string, vars map[string]string) bool {
 
 // Sets says whether the simple command names a setting of Git whose name begins with section, in lower case.
 func Sets(words []string, section string) bool {
-	if len(words) == 0 || shell.Program(words[0]) != "git" {
-		return false
-	}
-	sub, rest, _ := gitSub(words[1:])
-	return sub == "config" && slices.ContainsFunc(rest, func(w string) bool { return strings.HasPrefix(strings.ToLower(w), section) })
+	git := gitOf(words)
+	return git.sub == "config" && slices.ContainsFunc(git.rest, func(w string) bool { return strings.HasPrefix(strings.ToLower(w), section) })
 }

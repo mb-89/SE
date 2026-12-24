@@ -54,13 +54,12 @@ func Match(m string, args []string, vars map[string]string) (ok bool, target str
 	if shell.Program(args[0]) == "se" { // without se's own options before the command
 		_, rest = cli.Options(rest)
 	}
-	if shell.Program(args[0]) == "git" {
-		sub, after, configs := gitSub(rest)
-		if len(words) > 0 && (words[0] == "-c" || strings.HasSuffix(words[0], "=")) && hookless(sub) {
+	if git := gitOf(args); git.is {
+		if len(words) > 0 && (words[0] == "-c" || strings.HasSuffix(words[0], "=")) && hookless(git.sub) {
 			return false, "", nil
 		}
 		for len(words) > 1 && words[0] == "-c" {
-			if !configured(words[1], configs, vars) {
+			if !configured(words[1], git.configs, vars) {
 				return false, "", nil
 			}
 			words = words[2:]
@@ -72,9 +71,8 @@ func Match(m string, args []string, vars map[string]string) (ok bool, target str
 			v, set := vars[n]
 			return set && v == "", "", rest
 		}
-		rest = after
-		if sub != "" {
-			rest = append([]string{sub}, after...)
+		if rest = git.rest; git.sub != "" {
+			rest = append([]string{git.sub}, git.rest...)
 		}
 	}
 	if len(words) > 0 && !special(words[0]) {
@@ -157,7 +155,7 @@ func wordIs(w, a string) bool {
 	return strings.EqualFold(w, a)
 }
 
-// configured says whether git gets the setting key for the command: by -c or --config-env (configs, as gitSub gives
+// configured says whether git gets the setting key for the command: by -c or --config-env (configs, as gitOf gives
 // them), or by the variables GIT_CONFIG_KEY_<n> and GIT_CONFIG_PARAMETERS. Keys ignore case. An alias, an included file and
 // another file of settings can hold each key, and the sentinel opens none of them.
 func configured(key string, configs []string, vars map[string]string) bool {

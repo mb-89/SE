@@ -1,8 +1,6 @@
 package line
 
-import (
-	"strings"
-)
+import "strings"
 
 // This file knows what a tool of a GitHub server does by the act in its own name. Each harness names a server as it likes
 // (github, plugin_github_github, a UUID), so a rule never names a server. A tool that writes stands for the command that
@@ -28,14 +26,6 @@ func GitHub(tool string, args []string) (words []string, known bool) {
 	if !strings.HasPrefix(tool, "mcp__") || i <= len("mcp__") {
 		return nil, false
 	}
-	arg := func(name string) string {
-		for _, a := range args {
-			if v, ok := strings.CutPrefix(a, name+"="); ok {
-				return v
-			}
-		}
-		return ""
-	}
 	push := func(ref string) []string { return []string{"git", "push", "origin", "HEAD:" + ref} }
 	switch name := tool[i+2:]; name {
 	case "merge_pull_request":
@@ -45,59 +35,53 @@ func GitHub(tool string, args []string) (words []string, known bool) {
 	case "create_issue":
 		return []string{"gh", "issue", "create"}, true
 	case "issue_write":
-		if arg("method") == "create" {
+		if input(args, "method") == "create" {
 			return []string{"gh", "issue", "create"}, true
 		}
 		return nil, true // the state that it closes with is read apart
 	case "create_pull_request":
 		return []string{"gh", "pr", "create"}, true
 	case "push_files", "create_or_update_file":
-		if b := arg("branch"); b != "" {
+		if b := input(args, "branch"); b != "" {
 			return push(b), true
 		}
 		return append(push("main"), "HEAD:master"), true // GitHub then takes the default branch
 	case "delete_file": // a server for other files has one too, with no branch
-		if b := arg("branch"); b != "" {
+		if b := input(args, "branch"); b != "" {
 			return push(b), true
 		}
 		return nil, true
 	case "update_ref", "create_ref", "delete_ref", "update_reference", "create_reference", "delete_reference":
-		if r := arg("ref"); r != "" {
+		if r := input(args, "ref"); r != "" {
 			return push("refs/" + strings.TrimPrefix(r, "refs/")), true
 		}
 		return nil, true
 	default:
-		for _, f := range strings.Fields(free) {
-			if f == name {
-				return nil, true
-			}
-		}
-		return nil, reads(name)
+		return nil, oneOf(free, name) || reads(name)
 	}
 }
 
 // Repository gives the repository that a tool of GitHub works on, as OWNER/REPO; "" where its input does not name both.
 func Repository(args []string) string {
-	of := func(name string) string {
-		for _, a := range args {
-			if v, ok := strings.CutPrefix(a, name+"="); ok {
-				return v
-			}
+	owner, repo := input(args, "owner"), input(args, "repo")
+	if owner == "" || repo == "" {
+		return ""
+	}
+	return owner + "/" + repo
+}
+
+// input gives the value that the hook read of a tool's input under the name, "" for none.
+func input(args []string, name string) string {
+	for _, a := range args {
+		if v, ok := strings.CutPrefix(a, name+"="); ok {
+			return v
 		}
-		return ""
 	}
-	if of("owner") == "" || of("repo") == "" {
-		return ""
-	}
-	return of("owner") + "/" + of("repo")
+	return ""
 }
 
 // reads says whether the name of a tool is that of one that only reads.
 func reads(name string) bool {
-	for _, p := range []string{"get_", "list_", "search_"} {
-		if strings.HasPrefix(name, p) {
-			return true
-		}
-	}
-	return strings.HasSuffix(name, "_read") || strings.HasSuffix(name, "_get") || strings.HasSuffix(name, "_list")
+	first, _, _ := strings.Cut(name, "_")
+	return first != name && (oneOf("get list search", first) || oneOf("read get list", name[strings.LastIndex(name, "_")+1:]))
 }

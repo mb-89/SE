@@ -34,15 +34,9 @@ type Push struct {
 
 // Pushed reads the command as a git push; false: it is none, or it sends nothing (--delete, --dry-run).
 func (r Ran) Pushed() (Push, bool) {
-	if shell.Program(r.Args[0]) != "git" {
-		return Push{}, false
-	}
-	sub, rest, configs := gitSub(r.Args[1:])
-	if sub != "push" {
-		return Push{}, false
-	}
-	c := grammar{short: "o", long: "push-option repo receive-pack exec"}.read(rest)
-	if c.has("d", "delete", "n", "dry-run") {
+	git := gitOf(r.Args)
+	c := grammar{short: "o", long: "push-option repo receive-pack exec"}.read(git.rest)
+	if git.sub != "push" || c.has("d", "delete", "n", "dry-run") {
 		return Push{}, false
 	}
 	p := Push{All: c.has("all", "branches", "mirror"), Tags: c.has("tags", "mirror", "follow-tags")}
@@ -77,12 +71,12 @@ func (r Ran) Pushed() (Push, bool) {
 			p.Refs, p.All = append(p.Refs, "HEAD"), true
 		}
 	}
-	for _, w := range append([]string{p.Remote}, configs...) {
+	for _, w := range append([]string{p.Remote}, git.configs...) {
 		if !isKnown(w) {
 			p.Unread = shown(w)
 		}
 	}
-	for _, s := range configs { // the address that a setting of this call gives is not that of the remote
+	for _, s := range git.configs { // the address that a setting of this call gives is not that of the remote
 		if k := strings.ToLower(s); strings.HasPrefix(k, "remote.") || strings.HasPrefix(k, "url.") {
 			p.Unread = "-c " + shown(s)
 		}
@@ -92,12 +86,9 @@ func (r Ran) Pushed() (Push, bool) {
 
 // Makes says whether the command makes a commit or moves a branch or a tag: what a push after it sends is not there yet.
 func (r Ran) Makes() bool {
-	if shell.Program(r.Args[0]) != "git" {
-		return false
-	}
-	sub, rest, _ := gitSub(r.Args[1:])
-	return oneOf("commit am rebase commit-tree update-ref fast-import filter-branch merge cherry-pick revert pull reset", sub) ||
-		oneOf("branch checkout switch tag", sub) && gitWritesIn(r.Args) && len(rest) > 0
+	git := gitOf(r.Args)
+	return oneOf("commit am rebase commit-tree update-ref fast-import filter-branch merge cherry-pick revert pull reset", git.sub) ||
+		oneOf("branch checkout switch tag", git.sub) && git.writesIn() && len(git.rest) > 0
 }
 
 // Said is one text that a command sends: its words, or the file that holds them ("-" for standard input), and the name of the
@@ -123,10 +114,8 @@ var (
 
 // writes are the commands of gh that write a text to the host.
 func writes(group, verb string) bool {
-	return map[string]bool{"issue create": true, "issue edit": true, "issue comment": true, "issue close": true, "issue reopen": true,
-		"pr create": true, "pr edit": true, "pr comment": true, "pr review": true, "pr close": true, "pr merge": true, "pr reopen": true,
-		"release create": true, "release edit": true, "gist create": true, "gist edit": true, "repo create": true, "repo edit": true,
-		"label create": true, "label edit": true}[group+" "+verb]
+	return oneOf(map[string]string{"issue": "create edit comment close reopen", "pr": "create edit comment review close merge reopen",
+		"release": "create edit", "gist": "create edit", "repo": "create edit", "label": "create edit"}[group], verb)
 }
 
 // Says gives the texts that the command sends, and the host that it names ("" for that of the repository). false: it is no
@@ -151,64 +140,52 @@ func (r Ran) Says() (host string, texts []Said, ok bool) {
 	if !api && (len(args) < 3 || !writes(args[1], args[2])) {
 		return "", nil, false
 	}
+	valued := func(name string) bool {
+		if api {
+			return oneOf("--hostname -R --repo -f --raw-field -F --field --input", name)
+		}
+		return oneOf("--hostname -R --repo", name) || ghFiles()[name] != "" || ghTexts()[name] != ""
+	}
 	for i := 2; i < len(args); i++ {
-		name, v, eq := strings.Cut(args[i], "=")
-		if !strings.HasPrefix(name, "-") {
+		if !strings.HasPrefix(args[i], "-") {
 			if args[1] == "gist" && i > 2 { // each word is a file that it sends
 				texts = append(texts, Said{Name: "file", File: args[i]})
 			}
 			continue
 		}
-		if len(name) > 2 && name[1] != '-' { // -fbody=x, -Rowner/repo
-			v, eq, name = args[i][2:], true, name[:2]
-		}
-		value := func() string {
-			if !eq && i+1 < len(args) {
-				i++
-				return args[i]
-			}
-			return v
-		}
-		switch {
+		var name, v string
+		switch name, v, i = ghOption(args, i, valued); {
+		case !valued(name):
 		case name == "--hostname":
-			host = value()
+			host = v
 		case name == "-R" || name == "--repo":
-			if m := ghHost.FindStringSubmatch(value()); m != nil {
+			if m := ghHost.FindStringSubmatch(v); m != nil {
 				host = m[1]
 			}
-		case api && slices.Contains([]string{"-f", "--raw-field"}, name):
-			k, text, _ := strings.Cut(value(), "=")
-			texts = append(texts, Said{Name: k, Text: text})
-		case api && slices.Contains([]string{"-F", "--field"}, name):
-			k, text, _ := strings.Cut(value(), "=")
-			if f, file := strings.CutPrefix(text, "@"); file {
+		case api && name != "--input":
+			k, text, _ := strings.Cut(v, "=")
+			if f, file := strings.CutPrefix(text, "@"); file && oneOf("-F --field", name) {
 				texts = append(texts, Said{Name: k, File: f})
 			} else {
 				texts = append(texts, Said{Name: k, Text: text})
 			}
-		case ghFiles()[name] != "" && (!api || name == "--input"):
-			texts = append(texts, Said{Name: ghFiles()[name], File: value()})
-		case ghTexts()[name] != "" && !api:
-			texts = append(texts, Said{Name: ghTexts()[name], Text: value()})
+		case ghFiles()[name] != "":
+			texts = append(texts, Said{Name: ghFiles()[name], File: v})
+		default:
+			texts = append(texts, Said{Name: ghTexts()[name], Text: v})
 		}
 	}
 	return host, texts, true
 }
 
 // Commits says whether the command is a git commit.
-func (r Ran) Commits() bool {
-	sub, _, _ := gitSub(r.Args[1:])
-	return shell.Program(r.Args[0]) == "git" && sub == "commit"
-}
+func (r Ran) Commits() bool { return gitOf(r.Args).sub == "commit" }
 
 // Branch gives the branch that is checked out after the command, where on was before it. is says whether a branch is there. A
 // branch that the sentinel cannot read is dev, the default branch.
 func (r Ran) Branch(on, dev string, is func(string) bool) string {
-	if shell.Program(r.Args[0]) != "git" {
-		return on
-	}
-	sub, rest, _ := gitSub(r.Args[1:])
-	c := grammar{short: "bBcC", long: "orphan create force-create conflict pathspec-from-file"}.read(rest)
+	git := gitOf(r.Args)
+	sub, c := git.sub, grammar{short: "bBcC", long: "orphan create force-create conflict pathspec-from-file"}.read(git.rest)
 	switch {
 	case sub == "symbolic-ref" && len(c.plain) > 1:
 		return strings.TrimPrefix(c.plain[1], "refs/heads/")
