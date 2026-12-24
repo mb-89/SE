@@ -248,10 +248,12 @@ func put(x sio.IO, l *lock, name string) error {
 	return nil
 }
 
-// rebuilt gives the files of SE whose release content differs from the lock: another build of the same release.
+// rebuilt gives the files of SE whose release content differs from the lock, and those that a side tool has no more: another
+// build of the same release.
 func rebuilt(x sio.IO, l lock) ([]string, error) {
 	var out []string
-	for _, p := range owned(x, "se") {
+	ps := owned(x, "se")
+	for _, p := range ps {
 		b, err := content(x, p)
 		if err != nil {
 			return nil, err
@@ -260,18 +262,24 @@ func rebuilt(x sio.IO, l lock) ([]string, error) {
 			out = append(out, p)
 		}
 	}
-	return out, nil
+	if _, err := sideTools(x); err != nil || x.Env["here"] == "" { // no clone says what a side tool has
+		return out, nil
+	}
+	return append(out, gone(l, ps)...), nil
+}
+
+// gone gives the installed files of the side tools that are not in keep.
+func gone(l lock, keep []string) []string {
+	return slices.DeleteFunc(slices.Sorted(maps.Keys(l.Files)), func(p string) bool { return !strings.HasPrefix(p, toolsDir) || slices.Contains(keep, p) })
 }
 
 // dropTools removes the installed files of the side tools but those of keep.
 func dropTools(x sio.IO, l *lock, keep []string) error {
-	for _, p := range slices.Sorted(maps.Keys(l.Files)) {
-		if strings.HasPrefix(p, toolsDir) && !slices.Contains(keep, p) {
-			if err := x.Files.Remove(x.Install+"/"+p, files.Installer); err != nil {
-				return err
-			}
-			delete(l.Files, p)
+	for _, p := range gone(*l, keep) {
+		if err := x.Files.Remove(x.Install+"/"+p, files.Installer); err != nil {
+			return err
 		}
+		delete(l.Files, p)
 	}
 	return nil
 }
