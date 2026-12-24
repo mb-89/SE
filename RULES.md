@@ -3,7 +3,7 @@
 Every agent that works on SE follows these rules. `CLAUDE.md` loads them, with `PRINCIPLES.md`, into the prompt of each
 session and each worker. To add or change a rule, edit it here: there is no second copy.
 
-- **End every turn with the one thing.** In an interactive session, always say whether you need something from the person. If you do, name exactly one thing: the decision with the most impact.
+- **End every turn with the one thing.** When you need something from the person, name exactly one thing at the end: the decision with the most impact. When you need nothing, say nothing about it.
 - **Memory first.** Every case runs in memory. Only doors (I/O modules) meet the real world, once, through their I/O suites. Real runs are only agent runs and time measurements. No test runs twice, in two modes or to find flaky tests.
 - **Test tiers.** Work tests always; time measurements only at overhauls; agent runs and judged tests only at releases.
 - **Gate conditions block.** Every condition of a gate is fixed before further work. A non-blocking condition needs a stated, good reason. No gate passes with tests that fail for the wrong reason.
