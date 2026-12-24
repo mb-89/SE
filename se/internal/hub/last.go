@@ -89,6 +89,10 @@ const startsWait = 2 * time.Second
 // for each file that it reads: without the rest, each of them would wait. In the rest it takes a hub and a part that are there.
 const lostRest = 10 * time.Second
 
+// restAsk is how long an ask waits in the rest of its subject. It is sent all the same: the part can be back, and one that is only
+// slow gets a notice that nobody sends again.
+const restAsk = 20 * time.Millisecond
+
 // lastTries is how often one operation goes to another hub.
 const lastTries = 3
 
@@ -117,7 +121,7 @@ type lasting struct {
 // The keys of vain, beside the subjects of the requests that were not answered in time.
 const (
 	noHubCame = "a hub"
-	noPart    = "a part"
+	noPart    = "a part for " // and the subject
 	hubStuck  = "the values of the hub"
 )
 
@@ -338,11 +342,11 @@ func (l *lasting) Answer(subject string, fn func([]byte) []byte) (func(), error)
 
 func (l *lasting) Request(subject string, data []byte, timeout time.Duration) (raw []byte, err error) {
 	if l.rests(subject) {
-		return nil, ErrNoResponders
+		timeout = min(timeout, restAsk)
 	}
 	err = l.do(func(c Conn, _ int) (err error) {
 		most := min(timeout, startsWait)
-		if l.rests(noPart) {
+		if l.rests(noPart + subject) {
 			most = 0
 		}
 		for end := l.clock.Now().Add(most); ; l.clock.Sleep(10 * poll) {
@@ -352,12 +356,12 @@ func (l *lasting) Request(subject string, data []byte, timeout time.Duration) (r
 			}
 			if !l.clock.Now().Before(end) {
 				if most > 0 {
-					l.inVain(noPart)
+					l.inVain(noPart + subject)
 				}
 				break
 			}
 		}
-		if late(err) {
+		if late(err) && !l.rests(subject) {
 			l.inVain(subject)
 		}
 		if err == nil && leaves(raw) {

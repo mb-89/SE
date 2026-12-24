@@ -881,20 +881,29 @@ func refusedReply(r *msg.Refusal) []byte {
 
 // Lazy is a sio.Hub that opens its bus at the first Port call, so a command that uses no hub starts none.
 type Lazy struct {
+	Clock sio.Clock // of the rest after a failed open
+
 	mu   sync.Mutex
 	open func() (*Bus, error)
 	bus  *Bus
+	no   error     // of the last open
+	rest time.Time // until when no is the answer
 }
 
-// NewLazy gives a hub that calls open at the first Port call; a failed open is tried again at the next.
-func NewLazy(open func() (*Bus, error)) *Lazy { return &Lazy{open: open} }
+// NewLazy gives a hub that calls open at the first Port call. A failed open is tried again after a rest (lostRest): a command asks
+// for a port for each file, and an open can wait long for a hub.
+func NewLazy(open func() (*Bus, error)) *Lazy { return &Lazy{open: open, Clock: clock.Real{}} }
 
 func (l *Lazy) Port(instance string) (sio.HubPort, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if l.bus == nil {
+		if l.no != nil && l.Clock.Now().Before(l.rest) {
+			return nil, l.no
+		}
 		b, err := l.open()
-		if err != nil {
+		if l.no = err; err != nil {
+			l.rest = l.Clock.Now().Add(lostRest)
 			return nil, err
 		}
 		l.bus = b
