@@ -79,13 +79,13 @@ func TestUnknownWidgetFieldTable(t *testing.T) {
 // T2, T3 (SET1.2): a widget is drawn by the function of its own template, else by that of its nearest ancestor that has one, and then
 // the report names that one.
 func TestAncestorFallback(t *testing.T) {
-	tp, d := memo(t)
 	say := func(id string) func(*bytes.Buffer, *Template, any) {
 		return func(b *bytes.Buffer, _ *Template, _ any) { b.WriteString("[" + id + "]") }
 	}
 	for by, has := range map[string][]string{"test/card/special": {"test/fragment", "test/card", "test/card/special"}, "test/card": {"test/fragment", "test/card"}, "test/fragment": {"test/fragment"}} {
+		tp, d := memo(t)
 		for _, id := range has {
-			draws[id] = say(id)
+			tp.draws[id] = say(id)
 		}
 		page, report, _ := tp.Render(d)
 		if !strings.Contains(string(page), "["+by+"]") {
@@ -93,9 +93,6 @@ func TestAncestorFallback(t *testing.T) {
 		}
 		if named := slices.Contains(report, Coverage{"/card", "test/card/special", by}); named != (by != "test/card/special") {
 			t.Errorf("report %+v; /card is drawn by %s", report, by)
-		}
-		for _, id := range has {
-			delete(draws, id)
 		}
 	}
 }

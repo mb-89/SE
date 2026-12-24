@@ -381,3 +381,16 @@ func TestErrorsHaveIDs(t *testing.T) {
 		}
 	}
 }
+
+// A wrong entry in a list takes no field from the entries beside it.
+func TestAWrongEntryLeavesTheOthersTheirFields(t *testing.T) {
+	e := shipped(t)["se-std/form/modules"]
+	for _, doc := range e.docs {
+		doc := doc.(map[string]any)
+		doc["modules"] = append(doc["modules"].([]any), 0.0)
+		d, err := Form(e.schema, doc, nil)
+		if err != nil || strings.Contains(d.HTML, "The template has no field here") || !strings.Contains(d.HTML, `<p class="fall">The template does not allow this value here. The document holds: 0</p>`) {
+			t.Errorf("%v\n%s", err, d.HTML)
+		}
+	}
+}

@@ -32,9 +32,14 @@ const (
 // FieldTable names the field table in a coverage report: the drawing that every widget can have (A4).
 const FieldTable = "field-table"
 
-// draws has the function of each template that has one: it draws the instance of a document.
-var draws = map[string]func(b *bytes.Buffer, t *Template, inst any){"se-std/form": drawForm, "se-std/form/context": drawContext,
-	"se-std/form/applicability-matrix": drawApplies, "se-std/form/options": drawOptions}
+// drawing draws the instance of a document.
+type drawing func(b *bytes.Buffer, t *Template, inst any)
+
+// drawings gives the function of each template that has one.
+func drawings() map[string]drawing {
+	return map[string]drawing{"se-std/form": drawForm, "se-std/form/context": drawContext,
+		"se-std/form/applicability-matrix": drawApplies, "se-std/form/options": drawOptions}
+}
 
 // Coverage is a widget that is drawn by the function of an ancestor of its template, or as the field table (A5).
 type Coverage struct{ Pointer, Template, By string }
@@ -90,7 +95,7 @@ func (t *Template) draw(b *bytes.Buffer, n Node, inst any, report *[]Coverage) {
 func (t *Template) widget(b *bytes.Buffer, n Node, inst any, report *[]Coverage) {
 	c := Coverage{Pointer: n.At, Template: n.Template, By: FieldTable}
 	for _, id := range append([]string{n.Template}, t.ancestry(n.Template)...) {
-		if draws[id] != nil {
+		if t.draws[id] != nil {
 			c.By = id
 			break
 		}
@@ -107,7 +112,7 @@ func (t *Template) widget(b *bytes.Buffer, n Node, inst any, report *[]Coverage)
 		}
 		b.WriteString("</tbody>\n</table>\n")
 	} else {
-		draws[c.By](b, t, inst)
+		t.draws[c.By](b, t, inst)
 	}
 	if c.By != n.Template {
 		*report = append(*report, c)

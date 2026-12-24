@@ -65,6 +65,8 @@ func TestTwoWhoChangeOneDocument(t *testing.T) {
 		// rows with names are joined one by one: those that are there first, then the new ones of the form
 		{`{"l":[{"id":"x","v":1,"w":1},{"id":"y"}]}`, `{"l":[{"id":"x","v":2,"w":1},{"id":"n"},{"id":"y"}]}`, `{"l":[{"id":"m"},{"id":"x","v":1,"w":3}]}`, `{"l":[{"id":"x","v":2,"w":3},{"id":"n"},{"id":"m"}]}`, false, ""},
 		{`{"l":[{"id":"x","v":1},{"id":"y","v":1}]}`, `{"l":[{"id":"y","v":2},{"id":"x","v":1}]}`, `{"l":[{"id":"y","v":2},{"id":"x","v":5}]}`, `{"l":[{"id":"y","v":2},{"id":"x","v":5}]}`, true, ""},
+		// rows without names, where somebody changed another place since SE took one of them: each is known by its place
+		{`{"l":[{"v":1},{"v":1}],"b":1}`, `{"l":[{"v":2},{"v":1}],"b":7}`, `{"l":[{"v":2},{"v":3}],"b":1}`, `{"l":[{"v":2},{"v":3}],"b":7}`, false, ""},
 		// nobody can say which row is meant: the list is one value
 		{`{"l":[1]}`, `{"l":[1,2]}`, `{"l":[1,3]}`, `{"l":[1,2]}`, false, "/l It says [1,2]" + not + "[1,3]."},
 		{`{"l":[{"id":"x"}]}`, `{"l":[{"id":"x"},{"id":"x","v":1}]}`, `{"l":[]}`, `{"l":[{"id":"x"},{"id":"x","v":1}]}`, false, `/l It says [{"id":"x"},{"id":"x","v":1}]` + not + "[]."},

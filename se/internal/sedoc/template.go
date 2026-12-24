@@ -43,6 +43,7 @@ type Template struct {
 	doc           []*ast.CommentGroup // the comment of its open shape, or of its definition
 	sources       map[string]string   // each field at the top, and the definition that wrote it
 	files         map[string][]byte   // the files that make it, as <module>/<path>, for the archive (PS2.3)
+	draws         map[string]drawing  // the function of each widget that has one
 }
 
 // Ref gives the template reference of a home: se-std/<name>@<version>.
@@ -121,7 +122,7 @@ func load(std, src fs.FS, mod, name string, base *Template) (*Template, error) {
 	}
 	ctx := cuecontext.New()
 	file := mod + "/" + name + "/content.cue"
-	t := &Template{Name: name, Mod: mod, ctx: ctx, std: whole, content: content, file: file, files: got, sources: map[string]string{}, HomeForm: HomeFenced}
+	t := &Template{Name: name, Mod: mod, ctx: ctx, std: whole, content: content, file: file, files: got, sources: map[string]string{}, HomeForm: HomeFenced, draws: drawings()}
 	var c cue.Value
 	if mod == Module { // a template of se-std: its ancestry is in se-std too (SET1.4)
 		c, err = compile(ctx, std, t, name, content)

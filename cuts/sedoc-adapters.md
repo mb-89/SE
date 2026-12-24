@@ -2,7 +2,7 @@
 
 **What is different:** the HTML page and the Markdown export are two functions. They were two adapters with a manifest in CUE each, and a host that ranked the
 entries of a manifest. **For whom:** nobody who uses SE. `se doc render` writes the same bytes, with the same report. A developer who adds a drawing of a widget
-adds one line to the table `draws` in `se/internal/sedoc/html.go`. They wrote an entry of a manifest and a function before.
+adds one line to the function `drawings` in `se/internal/sedoc/html.go`. They wrote an entry of a manifest and a function before.
 
 - **The harm that it prevents:** a widget that SE cannot draw disappears from a page in silence.
 - **The one rule:** a widget is drawn by the function of its template or of its nearest ancestor. Else it is a table of its fields, and the page says so.

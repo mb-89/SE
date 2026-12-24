@@ -259,9 +259,6 @@ func (s *Service) Get(r *msg.Request) (*msg.Answer, error) {
 	return (&opened{Doc: d}).answer("read " + a.From), nil
 }
 
-// extensions are the file extensions of the adapters; a Markdown render is not the home, so it gets its own.
-var extensions = map[string]string{sedoc.HTML: ".html", sedoc.Markdown: ".render.md"}
-
 // Render writes the standalone page: doc/render {path, out, adapter}. The answer lists the content the page does not show.
 func (s *Service) Render(r *msg.Request) (*msg.Answer, error) {
 	a, err := args(r)
@@ -275,12 +272,13 @@ func (s *Service) Render(r *msg.Request) (*msg.Answer, error) {
 	if a.Adapter == "" {
 		a.Adapter = sedoc.HTML
 	}
-	if extensions[a.Adapter] == "" {
+	extension := map[string]string{sedoc.HTML: ".html", sedoc.Markdown: ".render.md"}[a.Adapter] // a Markdown render is not the home, so it gets its own
+	if extension == "" {
 		return nil, msg.Refuse(errid.DocAdapter, "no adapter "+a.Adapter, "an adapter of SE: html or markdown", "give html or markdown")
 	}
 	out := a.Out
 	if out == "" {
-		out = strings.TrimSuffix(d.path, ".md") + extensions[a.Adapter]
+		out = strings.TrimSuffix(d.path, ".md") + extension
 	}
 	if out == d.path {
 		return nil, msg.Refuse(errid.DocPath, "the page "+out+" is the home", "a render writes another file than the home", "give out")
