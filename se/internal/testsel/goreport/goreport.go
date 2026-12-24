@@ -108,14 +108,12 @@ func (g *Report) Read(r sio.Result) {
 	}
 }
 
-// Worse gives the result of a case that two runs gave a result: a fail wins, and a skip says nothing beside a pass.
+// Worse gives the result of a case that two runs gave a result: a fail wins, and a skip says nothing beside a pass. That is the order of the words.
 func Worse(a, b string) string {
-	for _, r := range []string{"fail", "pass"} {
-		if a == r || b == r {
-			return r
-		}
+	if a == "" || b == "" {
+		return a + b
 	}
-	return cmp.Or(a, b)
+	return min(a, b)
 }
 
 // OverBudget begins the line of a test that ran over its budget of cost (cost.Over, which no program can import).

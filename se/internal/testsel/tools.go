@@ -264,5 +264,6 @@ func ended(r sio.Result, err error, what string) error {
 	if err != nil || r.Exit == 0 {
 		return err
 	}
-	return fmt.Errorf("%s: %s", what, firstLine(r.Stderr))
+	line, _, _ := strings.Cut(strings.TrimSpace(r.Stderr), "\n")
+	return fmt.Errorf("%s: %s", what, line)
 }

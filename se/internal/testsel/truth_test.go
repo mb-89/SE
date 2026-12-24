@@ -258,7 +258,7 @@ func TestLongPatternIsSplit(t *testing.T) {
 	var runs []string
 	p.TeachProgram("go", goPasses(&runs, nil))
 	long := strings.Repeat("x", maxPattern)
-	r, err := goRun(x, selection{work: true}, ".", []goTest{{pkg: "m/a", name: long}, {pkg: "m/a", name: "TestA"}, {pkg: "m/b", name: "TestB"}}, nil)
+	r, err := (&goModule{x: x, m: "."}).run(selection{work: true}, []goTest{{pkg: "m/a", name: long}, {pkg: "m/a", name: "TestA"}, {pkg: "m/b", name: "TestB"}})
 	if err != nil || len(runs) != 2 || !strings.HasSuffix(runs[0], "|TestA)$ m/a") || !strings.HasSuffix(runs[1], "^(TestB)$ m/b") || r.At("m/b.TestB").Result != "pass" {
 		t.Errorf("%d runs, %v", len(runs), err)
 	}

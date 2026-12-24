@@ -79,45 +79,32 @@ func reasons() []string {
 	return []string{ReasonNotTouched, ReasonNotAsked, ReasonSuiteOnly, ReasonPassed, ReasonContract}
 }
 
-// Choice is the selection of one run: the tests that run, and per test that does not, its reason.
-type Choice struct {
-	Run  []string
-	Left map[string]string
-}
-
-// Choose is the selection rule (CK3.1 S9, S10): a known test runs when the ask names it AND it is touched,
-// and the tool's filter keeps it. filter gives the reason that takes a test out, or ""; nil keeps every test. A
-// test that is neither asked nor touched is "not asked".
-func Choose(ask Ask, known []string, touched func(id string) bool, filter func(id string) string) Choice {
-	c := Choice{Left: map[string]string{}}
-	for _, id := range known {
-		switch {
-		case !ask.Wants(id):
-			c.Left[id] = ReasonNotAsked
-		case !touched(id):
-			c.Left[id] = ReasonNotTouched
-		case filter != nil && filter(id) != "":
-			c.Left[id] = filter(id)
-		default:
-			c.Run = append(c.Run, id)
-		}
+// leaves is the selection rule (CK3.1 S9, S10): a known test runs when the ask names it AND it is touched, and it is no
+// suite-only test that this run leaves out. It gives the reason that takes the test out; "" for none. A test that is neither asked nor
+// touched is "not asked".
+func (a Ask) leaves(id string, touched, suiteOnly bool) string {
+	switch {
+	case !a.Wants(id):
+		return ReasonNotAsked
+	case !touched:
+		return ReasonNotTouched
+	case suiteOnly:
+		return ReasonSuiteOnly
 	}
-	return c
+	return ""
 }
 
 // leftLines gives one line per reason with the count of the tests it left out: "2 not run: not touched by the
 // change".
 func leftLines(left map[string]string) []string {
+	n := map[string]int{}
+	for _, r := range left {
+		n[r]++
+	}
 	var out []string
 	for _, r := range reasons() {
-		n := 0
-		for _, v := range left {
-			if v == r {
-				n++
-			}
-		}
-		if n > 0 {
-			out = append(out, fmt.Sprintf("%d not run: %s", n, r))
+		if n[r] > 0 {
+			out = append(out, fmt.Sprintf("%d not run: %s", n[r], r))
 		}
 	}
 	return out

@@ -65,11 +65,9 @@ type selection struct {
 	open                         []string // the tests with an open finding, which run also when no change affects them
 	passed                       map[pass]bool
 	walk                         map[string]bool // the test files that walk a folder in which a changed file came or went (treeTests)
-	loose, whole                 string          // the hashes of the tree (treeHashes); "" in a dry run
-	tree                         map[string]bool // the paths that these hashes hold
-	differ                       []string        // the paths that differed from HEAD then
 	progress                     io.Writer       // the progress lines of a long run (C43 use 8); nil: none
 	kept                         *Kept           // the answers of go list to use again; nil: go is asked
+	treeSum                                      // of the tree before the run; none in a dry run
 	extra
 }
 
@@ -315,12 +313,7 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 	if slices.Contains(langs, "python") && !s.all && s.ask.All && len(o.failed) == 0 {
 		o.Held = held(x, o.Tests)
 	}
-	o.Failed = len(o.FailedIDs())
-	for _, t := range o.Tests {
-		if t.Result == "pass" {
-			o.Passed++
-		}
-	}
+	o.Passed, o.Failed = len(o.ids("pass")), len(o.ids("fail"))
 	o.Took, x.VCS = x.Clock.Now().Sub(start), now
 	o.SkippedUnaffected = max(o.Total-o.Selected, 0)
 	if o.Skips = skipLine(o.skipped); o.Skips != "" {
@@ -707,12 +700,7 @@ func Line(o Outcome) string {
 	if o.Selected == 0 {
 		return o.silent()
 	}
-	late := 0
-	for _, t := range o.Tests {
-		if t.Result == "stopped" {
-			late++
-		}
-	}
+	late := len(o.ids("stopped"))
 	s := fmt.Sprintf("; %d passed", o.Passed)
 	for _, c := range []struct {
 		n    int
@@ -754,10 +742,12 @@ func (o Outcome) Read(then string) string {
 }
 
 // FailedIDs gives the ids of the tests that failed.
-func (o Outcome) FailedIDs() []string {
-	var ids []string
+func (o Outcome) FailedIDs() []string { return o.ids("fail") }
+
+// ids gives the ids of the tests with the result.
+func (o Outcome) ids(result string) (ids []string) {
 	for _, t := range o.Tests {
-		if t.Result == "fail" {
+		if t.Result == result {
 			ids = append(ids, t.ID)
 		}
 	}

@@ -141,11 +141,11 @@ func (d *goDisk) says() (list, key string) {
 	d.t.Helper()
 	x := d.x
 	x.Files = sio.Still(d.x.Files)
-	_, _, tree, _, err := treeHashes(x)
+	sum, err := treeHashes(x)
 	if err != nil {
 		d.t.Fatal(err)
 	}
-	w, blind := watch(x, ".", tree), watch(x, ".", nil)
+	w, blind := watch(x, ".", sum.tree), watch(x, ".", nil)
 	if (w.reads == nil) != (blind.reads == nil) || w.reads != nil && w.reads.key != blind.reads.key {
 		d.t.Fatal("with no word of Git the key is another one")
 	}
@@ -154,7 +154,7 @@ func (d *goDisk) says() (list, key string) {
 		return "no list", ""
 	}
 	read, set := w.saw(x, l) // "": go is asked
-	return plainJSON(d.t, l.toKeep()), read + set
+	return plainJSON(d.t, l), read + set
 }
 
 // Each change here goes into the answer of the real go, and each has another key: a push asks go. The faults stand for one input each: an input that the key

@@ -344,12 +344,12 @@ func TestWhatGoAnsweredIsCheckedOnceMore(t *testing.T) {
 	}{
 		"all is as it was": {func(*files.Fake, *listing, *programs.Fake) {}, true},
 		"a package in a hidden folder": {func(_ *files.Fake, l *listing, _ *programs.Fake) {
-			l.dirs["m/h"] = ".local"
+			l.Dirs["m/h"] = ".local"
 		}, false},
 		"a file that nobody looked at": {func(_ *files.Fake, l *listing, _ *programs.Fake) {
-			a := l.plain["m/a"]
+			a := l.Plain["m/a"]
 			a.EmbedFiles = []string{".hidden"}
-			l.plain["m/a"] = a
+			l.Plain["m/a"] = a
 		}, false},
 		"the settings changed": {func(_ *files.Fake, _ *listing, p *programs.Fake) {
 			p.Teach(programs.Line("go", goEnvArgs()), sio.Result{Stdout: `{"GOVERSION": "go1.27.5", "GOFLAGS": "-tags=x"}`})

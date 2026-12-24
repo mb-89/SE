@@ -191,26 +191,26 @@ func TestAskNarrowsOtherRunners(t *testing.T) {
 	}
 }
 
-// Choose is the rule alone: ask AND touched, then the filter; each test not run has one reason.
+// The rule alone: ask AND touched, then the suite-only tests; each test not run has one reason.
 func TestChoose(t *testing.T) {
-	known := []string{"x/x_test.go::TestX", "x/y_test.go::TestY", "z/z_test.go::TestZ", "w/w_test.go::TestW"}
-	touched := func(id string) bool { return !strings.HasPrefix(id, "z/") }
-	filter := func(id string) string {
-		if strings.HasSuffix(id, "TestY") {
-			return ReasonSuiteOnly
+	for _, c := range []struct {
+		ask       Ask
+		id        string
+		touched   bool
+		suiteOnly bool
+		want      string
+	}{
+		{Ask{Names: []string{"x", "z/z_test.go"}}, "x/x_test.go::TestX", true, false, ""},
+		{Ask{Names: []string{"x", "z/z_test.go"}}, "x/y_test.go::TestY", true, true, ReasonSuiteOnly},
+		{Ask{Names: []string{"x", "z/z_test.go"}}, "z/z_test.go::TestZ", false, false, ReasonNotTouched},
+		{Ask{Names: []string{"x", "z/z_test.go"}}, "w/w_test.go::TestW", true, false, ReasonNotAsked},
+		{Ask{Names: []string{"x"}}, "w/w_test.go::TestW", false, true, ReasonNotAsked},
+		{Ask{}, "w/w_test.go::TestW", true, false, ""},
+		{Ask{}, "z/z_test.go::TestZ", false, true, ReasonNotTouched},
+	} {
+		if got := c.ask.leaves(c.id, c.touched, c.suiteOnly); got != c.want {
+			t.Errorf("%+v: %q", c, got)
 		}
-		return ""
-	}
-	c := Choose(Ask{Names: []string{"x", "z/z_test.go"}}, known, touched, filter)
-	want := map[string]string{"x/y_test.go::TestY": ReasonSuiteOnly, "z/z_test.go::TestZ": ReasonNotTouched,
-		"w/w_test.go::TestW": ReasonNotAsked}
-	if !slices.Equal(c.Run, []string{"x/x_test.go::TestX"}) || !mapsEqual(c.Left, want) {
-		t.Errorf("%+v", c)
-	}
-	c = Choose(AskAll(), known, touched, nil)
-	if !slices.Equal(c.Run, []string{"x/x_test.go::TestX", "x/y_test.go::TestY", "w/w_test.go::TestW"}) ||
-		c.Left["z/z_test.go::TestZ"] != ReasonNotTouched {
-		t.Errorf("all: %+v", c)
 	}
 	for _, tc := range []struct {
 		name, id string

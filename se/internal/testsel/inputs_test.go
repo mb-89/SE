@@ -109,7 +109,7 @@ func TestEditDuringTheRun(t *testing.T) {
 func TestIgnoredTestdataCounts(t *testing.T) {
 	x, tree, _, _ := goWorld(t)
 	_ = tree.Seed("a/testdata/deep/x.dat", []byte("x"))
-	if d, err := testdata(x, selection{}, map[string]string{"m/a": "a", "m/b": "b"}); err != nil || !slices.Equal(d["m/a"], []string{"a/testdata/deep/x.dat"}) || len(d["m/b"]) != 0 {
+	if d, err := testdata(x, nil, map[string]string{"m/a": "a", "m/b": "b"}); err != nil || !slices.Equal(d["m/a"], []string{"a/testdata/deep/x.dat"}) || len(d["m/b"]) != 0 {
 		t.Errorf("%q", d)
 	}
 }

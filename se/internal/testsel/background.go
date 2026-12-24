@@ -177,14 +177,7 @@ func (b *Background) open(ps []string) []string {
 	if err != nil {
 		return nil
 	}
-	var ids []string
-	for _, t := range r.Tests {
-		if t.Result == "pending" {
-			ids = append(ids, t.ID)
-		}
-	}
-	slices.Sort(ids)
-	return slices.Compact(ids)
+	return slices.Compact(slices.Sorted(slices.Values(r.ids("pending"))))
 }
 
 // stateOf is one hash of the changed files seen, with their hashes: the state of the inputs.

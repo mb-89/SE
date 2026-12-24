@@ -70,8 +70,9 @@ func foldersRead(pkg map[string][]byte) map[string][]string {
 	return out
 }
 
-// cameOrWent gives those of the changed files that the commit base does not have, or that are gone since.
-func cameOrWent(x sio.IO, base string, changed []string) ([]string, error) {
+// walked gives the Go test files that the changed files reach though no build says so: those that walk a folder in which one came
+// or went, and those that the list of the project names.
+func walked(x sio.IO, base string, changed []string) (map[string]bool, error) {
 	if len(changed) == 0 {
 		return nil, nil
 	}
@@ -79,24 +80,10 @@ func cameOrWent(x sio.IO, base string, changed []string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	was := map[string]bool{}
-	for _, p := range had {
-		was[p] = true
-	}
-	return slices.DeleteFunc(slices.Clone(changed), func(p string) bool {
+	out, err := treeTests(x, slices.DeleteFunc(slices.Clone(changed), func(p string) bool {
 		_, err := x.Files.Read(p)
-		return was[p] && err == nil
-	}), nil
-}
-
-// walked gives the Go test files that the changed files reach though no build says so: those that walk a folder in which one came
-// or went, and those that the list of the project names.
-func walked(x sio.IO, base string, changed []string) (map[string]bool, error) {
-	moved, err := cameOrWent(x, base, changed)
-	if err != nil {
-		return nil, err
-	}
-	out, err := treeTests(x, moved)
+		return err == nil && slices.Contains(had, p)
+	}))
 	if err != nil {
 		return nil, err
 	}

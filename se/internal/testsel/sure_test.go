@@ -27,12 +27,12 @@ func TestEachRuleOfAKeptList(t *testing.T) {
 		return string(b)
 	}
 	l := listing{
-		plain: map[string]goPackage{
+		Plain: map[string]goPackage{
 			"m/a": {Name: "a", GoFiles: []string{"a.go"}, Imports: []string{"embed"}, EmbedPatterns: []string{"testdata/*.txt", "web"}, EmbedFiles: []string{"testdata/1.txt", "web/x.html"}},
 			"m/b": {Name: "b", GoFiles: []string{"b.go"}, TestGoFiles: []string{"b_test.go"}, XTestGoFiles: []string{"x_test.go"}},
 			"m/t": {Name: "gen", GoFiles: []string{"g.go"}},
 		},
-		dirs: map[string]string{"m/a": "a", "m/b": "b", "m/t": "b/testdata/gen"},
+		Dirs: map[string]string{"m/a": "a", "m/b": "b", "m/t": "b/testdata/gen"},
 	}
 	was := map[string]string{"a/a.go": embeds, "a/testdata/1.txt": "1", "a/web/x.html": "x", "b/b.go": "package b\n", "b/b_test.go": "package b\n", "b/x_test.go": "package b_test\n",
 		"b/testdata/gen/g.go": "package gen\n", "b/testdata/in.txt": "in", "README.md": "r"}
@@ -205,7 +205,7 @@ func TestEachPartOfTheKeyOfAKeptList(t *testing.T) {
 		x.Programs = p
 		s := selection{}
 		var err error
-		if s.loose, s.whole, s.tree, s.differ, err = treeHashes(x); err != nil {
+		if s.treeSum, err = treeHashes(x); err != nil {
 			t.Fatal(err)
 		}
 		for _, m := range []string{"x.y", "x-y"} {

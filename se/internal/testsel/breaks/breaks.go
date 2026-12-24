@@ -99,33 +99,33 @@ func (b *breaker) text(n ast.Node) string {
 	return s
 }
 
-// add notes a break of the kind at p and gives the call of its switch; false when it is left out.
-func (b *breaker) add(p token.Pos, kind, what string) (string, bool) {
+// add notes a break of the kind at p. put writes its edits with the call of its switch; a break that is left out gets none.
+func (b *breaker) add(p token.Pos, kind, what string, put func(on string)) {
 	key := b.path + " " + b.fn + " " + kind
 	b.seen[key]++
 	br := Break{File: b.path, Func: b.fn, Line: b.fset.Position(p).Line, What: what,
 		ID: key + " " + strconv.Itoa(b.seen[key]), N: len(*b.all) + 1}
 	*b.all = append(*b.all, br)
-	return fmt.Sprintf("%s(%d)", breakFunc, br.N), !b.leaveOut[br.ID]
+	if !b.leaveOut[br.ID] {
+		put(fmt.Sprintf("%s(%d)", breakFunc, br.N))
+	}
 }
+
+// put inserts text at p.
+func (b *breaker) put(p token.Pos, text string) { b.edits = append(b.edits, edit{b.offset(p), text}) }
 
 // function gives the breaks of one function: it gives nothing at once, it says true at once, a condition that is
 // always or never true, a call or the write of a field that is left out, and a copy that loses a field.
 func (b *breaker) function(fn *ast.FuncDecl) {
 	b.fn = funcName(fn)
-	in := b.offset(fn.Body.Lbrace) + 1
-	if types, ok := b.results(fn); ok && !givesNothing(fn.Body) {
+	if kinds, ok := b.results(fn); ok && !givesNothing(fn.Body) {
 		back := "return"
-		if len(types) > 0 {
-			back += " *new(" + strings.Join(types, "), *new(") + ")"
+		if len(kinds) > 0 {
+			back += " *new(" + strings.Join(kinds, "), *new(") + ")"
 		}
-		if on, ok := b.add(fn.Pos(), "nothing", "gives nothing at once"); ok {
-			b.edits = append(b.edits, edit{in, " if " + on + " { " + back + " };"})
-		}
-		if len(types) == 1 && types[0] == "bool" && !gives(fn.Body, "true") {
-			if on, ok := b.add(fn.Pos(), "true", "says true at once"); ok {
-				b.edits = append(b.edits, edit{in, " if " + on + " { return true };"})
-			}
+		b.add(fn.Pos(), "nothing", "gives nothing at once", func(on string) { b.put(fn.Body.Lbrace+1, " if "+on+" { "+back+" };") })
+		if len(kinds) == 1 && kinds[0] == "bool" && !gives(fn.Body, "true") {
+			b.add(fn.Pos(), "true", "says true at once", func(on string) { b.put(fn.Body.Lbrace+1, " if "+on+" { return true };") })
 		}
 	}
 	ast.Inspect(fn.Body, func(n ast.Node) bool {
@@ -155,28 +155,22 @@ func (b *breaker) function(fn *ast.FuncDecl) {
 
 // condition gives the two breaks of a condition.
 func (b *breaker) condition(e ast.Expr) {
-	what := b.text(e)
-	always, okA := b.add(e.Pos(), "always", "the condition is always true: "+what)
-	never, okN := b.add(e.Pos(), "never", "the condition is never true: "+what)
 	before, after := "(", ")"
-	if okA {
-		after += " || " + always
-	}
-	if okN {
-		before, after = "("+before, after+") && !"+never
-	}
-	b.edits = append(b.edits, edit{b.offset(e.Pos()), before}, edit{b.offset(e.End()), after})
+	b.add(e.Pos(), "always", "the condition is always true: "+b.text(e), func(on string) { after += " || " + on })
+	b.add(e.Pos(), "never", "the condition is never true: "+b.text(e), func(on string) { before, after = "("+before, after+") && !"+on })
+	b.put(e.Pos(), before)
+	b.put(e.End(), after)
 }
 
 // copied gives the break of a field that a value takes from another one, as Clock: r.Clock: the copy loses it.
 func (b *breaker) copied(kv *ast.KeyValueExpr) {
 	key, isName := kv.Key.(*ast.Ident)
 	from, isField := kv.Value.(*ast.SelectorExpr)
-	if !isName || !isField || from.Sel.Name != key.Name {
-		return
-	}
-	if on, ok := b.add(kv.Pos(), "field", "the copy loses the field: "+b.text(kv)); ok {
-		b.edits = append(b.edits, edit{b.offset(from.Pos()), breakField + "(" + on + ", "}, edit{b.offset(from.End()), ")"})
+	if isName && isField && from.Sel.Name == key.Name {
+		b.add(kv.Pos(), "field", "the copy loses the field: "+b.text(kv), func(on string) {
+			b.put(from.Pos(), breakField+"("+on+", ")
+			b.put(from.End(), ")")
+		})
 	}
 }
 
@@ -194,22 +188,19 @@ func writesField(a *ast.AssignStmt) bool {
 // calls gives a break for each call among the statements whose results nobody takes, and for each write of a field: it is left out.
 func (b *breaker) calls(list []ast.Stmt) {
 	for _, s := range list {
-		if a, ok := s.(*ast.AssignStmt); ok && writesField(a) {
-			if on, ok := b.add(s.Pos(), "write", "leaves out the write: "+b.text(a)); ok {
-				b.edits = append(b.edits, edit{b.offset(s.Pos()), "if !" + on + " { "}, edit{b.offset(s.End()), " }"})
+		leaveOut := func(on string) {
+			b.put(s.Pos(), "if !"+on+" { ")
+			b.put(s.End(), " }")
+		}
+		switch s := s.(type) {
+		case *ast.AssignStmt:
+			if writesField(s) {
+				b.add(s.Pos(), "write", "leaves out the write: "+b.text(s), leaveOut)
 			}
-			continue
-		}
-		x, ok := s.(*ast.ExprStmt)
-		if !ok {
-			continue
-		}
-		call, ok := x.X.(*ast.CallExpr)
-		if !ok || slices.Contains(plainCalls(), called(call)) {
-			continue
-		}
-		if on, ok := b.add(s.Pos(), "call", "leaves out the call: "+b.text(call)); ok {
-			b.edits = append(b.edits, edit{b.offset(s.Pos()), "if !" + on + " { "}, edit{b.offset(s.End()), " }"})
+		case *ast.ExprStmt:
+			if call, ok := s.X.(*ast.CallExpr); ok && !slices.Contains(plainCalls(), called(call)) {
+				b.add(s.Pos(), "call", "leaves out the call: "+b.text(call), leaveOut)
+			}
 		}
 	}
 }
