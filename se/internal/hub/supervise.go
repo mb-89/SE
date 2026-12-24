@@ -6,6 +6,7 @@ package hub
 
 import (
 	"bytes"
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -77,6 +78,8 @@ const (
 	soundRun     = 5 * time.Minute        // a module that ran for so long is sound: its faults before count no more
 	brokenFor    = time.Minute            // a broken module waits this long before the next start, and twice as long after each further fault
 	brokenMost   = 30 * time.Minute       // the longest of these waits
+	brokenDoor   = brokenFor              // that of the module host: no call is checked without it, and its start is much work
+	brokenJudge  = 5 * time.Second        // that of a program apart, which judges each call and starts with little work
 	maxFaults    = 3
 	heldMost     = 10 * time.Second // the longest wait before the next start of a copy that another one holds out
 )
@@ -91,12 +94,9 @@ func heldWait(held int) time.Duration {
 }
 
 // brokenWait gives the wait of a module after faults in a row: a cause that stays, such as too little memory, costs less each time.
-// The program with the door never waits longer than the first time: no call of any project is checked without it.
-func brokenWait(name string, faults int) time.Duration {
-	if name == module.HostName {
-		return brokenFor
-	}
-	return min(brokenFor<<min(faults-maxFaults, 8), brokenMost)
+// most is the longest one that the module takes (Component.Most), 0 for brokenMost.
+func brokenWait(most time.Duration, faults int) time.Duration {
+	return min(brokenFor<<min(faults-maxFaults, 8), cmp.Or(most, brokenMost))
 }
 
 // Supervisor runs the module processes of one hub.
@@ -329,7 +329,7 @@ func (s *Supervisor) exited(m *mod, r *run, code int, text string) {
 	m.faults++
 	broken := m.broken()
 	if broken {
-		m.next = now.Add(brokenWait(m.comp.Name, m.faults))
+		m.next = now.Add(brokenWait(m.comp.Most, m.faults))
 	} else {
 		s.start(m)
 	}

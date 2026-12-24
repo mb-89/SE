@@ -163,10 +163,10 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	rec := readRecordFile(d, record)
 	if len(d.ModuleHost) > 0 { // the module host runs the modules' parts (MOD1.9.2 H3)
 		rec.Components = append(rec.Components, Component{Name: module.HostName, Version: hostVersion,
-			Program: d.ModuleHost[0], Args: d.ModuleHost[1:], Hub: true, Enabled: true, Parts: d.ModuleHost[1:]})
+			Program: d.ModuleHost[0], Args: d.ModuleHost[1:], Hub: true, Enabled: true, Parts: d.ModuleHost[1:], Most: brokenDoor})
 		for _, x := range d.Apart {
 			rec.Components = append(rec.Components, Component{Name: x.Name, Version: hostVersion,
-				Program: d.ModuleHost[0], Args: []string{d.ModuleHost[1], x.Name}, Hub: true, Enabled: true, Parts: []string{x.Module}})
+				Program: d.ModuleHost[0], Args: []string{d.ModuleHost[1], x.Name}, Hub: true, Enabled: true, Parts: []string{x.Module}, Most: brokenJudge})
 		}
 	}
 	rec.Components = append(rec.Components, installed...)

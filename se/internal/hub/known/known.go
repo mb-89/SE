@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"time"
 )
 
 // StreamMax is the size of the log stream of a workspace: 1 GB (LOG1.4 L1).
@@ -51,6 +52,8 @@ type Component struct {
 	Enabled      bool     `json:"enabled"`
 
 	Parts []string `json:"-"` // the modules whose parts the program runs: the hub forwards their operations (forward)
+	// Most is the longest wait before the next start after many ends; 0: that of a program that no call needs.
+	Most time.Duration `json:"-"`
 }
 
 // Key names the module version: one process runs for it.

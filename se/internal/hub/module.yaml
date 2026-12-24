@@ -280,7 +280,7 @@ rules:
     fixed: what the command needs is not there
   - id: hub-045
     name: hub.module.broken
-    description: The module failed three times in a row, so the hub waits before it starts it again, a minute at first and longer each time. The program that answers the calls waits a minute at most.
+    description: The module failed three times in a row, so the hub waits before it starts it again, a minute at first and longer each time. A program that answers the calls waits a minute at most, and the one that judges them five seconds.
     remedy: ask again after the time that the line names; if it fails again, run the installer again
     level: error
     fixed: SE cannot read what it needs

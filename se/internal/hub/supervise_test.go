@@ -719,18 +719,22 @@ func TestABuildThatEndsWhileAWorkspaceRegisters(t *testing.T) {
 func TestTheWaitOfAModuleThatDiesAgainAndAgain(t *testing.T) {
 	const m = time.Minute
 	for name, c := range map[string]struct {
-		module string
-		runs   time.Duration
-		want   []time.Duration
+		most time.Duration
+		runs time.Duration
+		want []time.Duration
 	}{
-		"it dies after half a minute":    {"echo", m / 2, []time.Duration{0, 0, m, 2 * m, 4 * m, 8 * m, 16 * m, 30 * m, 30 * m}},
-		"the program with the door does": {module.HostName, m / 2, []time.Duration{0, 0, m, m, m, m}},
-		"it works for ten minutes":       {"echo", 10 * m, []time.Duration{0, 0, 0, 0, 0}},
+		"it dies after half a minute":            {0, m / 2, []time.Duration{0, 0, m, 2 * m, 4 * m, 8 * m, 16 * m, 30 * m, 30 * m}},
+		"the program with the door does":         {brokenDoor, m / 2, []time.Duration{0, 0, m, m, m, m}},
+		"the program that judges the calls does": {brokenJudge, m / 2, []time.Duration{0, 0, brokenJudge, brokenJudge, brokenJudge, brokenJudge}},
+		"it works for ten minutes":               {0, 10 * m, []time.Duration{0, 0, 0, 0, 0}},
 	} {
-		rec := Record{Components: []Component{{Name: c.module, Version: "1.0.0", Program: echoBin, Hub: true, Names: []string{"echo/ask"}, Enabled: true}}}
+		rec := Record{Components: []Component{{Name: "echo", Version: "1.0.0", Program: echoBin, Hub: true, Names: []string{"echo/ask"}, Enabled: true}}}
 		r := newRig(t, rec, nil)
 		told := make(chan bool, 1)
-		r.tune = func(s *SuperviseConfig) { s.Down = func(_, _ string, broken bool) { told <- broken } }
+		r.tune = func(s *SuperviseConfig) {
+			s.Down = func(_, _ string, broken bool) { told <- broken }
+			s.Record.Components[0].Most = c.most // the hub sets it, and no record holds it
+		}
 		r.start()
 		var waits []time.Duration
 		for range c.want {
@@ -738,11 +742,11 @@ func TestTheWaitOfAModuleThatDiesAgainAndAgain(t *testing.T) {
 			n := r.procs.Started(echoBin)
 			r.procs.Last(echoBin).Crash(2, "out of memory")
 			broken, wait := <-told, time.Duration(0)
-			for ; r.procs.Started(echoBin) == n; wait += m / 2 {
+			for ; r.procs.Started(echoBin) == n; wait += brokenJudge {
 				if wait > time.Hour {
 					t.Fatalf("%s: it never starts again", name)
 				}
-				r.c.Advance(m / 2)
+				r.c.Advance(brokenJudge)
 				r.sup.Tick()
 			}
 			if waits = append(waits, wait); broken != (wait > 0) {
