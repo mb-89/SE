@@ -64,7 +64,9 @@ lines of story 3.2 wait for #2527 and #2528.
 | Benchmark | `requirements/Q1.md` | traces: [UC13, Efficiency, I1] | traces: [UC9, Efficiency, I1] |
 | Benchmark | `requirements/IF1.md` | UC12, UC13, UC14 | UC12, UC14 |
 | Undo | `stories/story-15-share-for-review-and-discuss-in-a-call.md` | Undoes the last operation locally. Nothing is pushed | The agent takes the change back with Git. Nothing is pushed |
-| Undo | `stories/story-15-share-for-review-and-discuss-in-a-call.md` | shell / se tool undo / # expect: the last operation is undone locally; nothing is pushed; the undo is logged /  / Undo is a side tool too (F62). It goes one step back through jj's operation log beside Git (DEC-4d). For a project state | session / my last change breaks the build: go one step back / # expect: the file is as it was before the change; nothing is pushed /  / There is no `se undo`: Git has the state before (DEC-U83). For a project state |
+| Undo | `stories/story-15-share-for-review-and-discuss-in-a-call.md` | In a shell: `se tool undo` | In a session: my last change breaks the build: go one step back |
+| Undo | `stories/story-15-share-for-review-and-discuss-in-a-call.md` | # expect: the last operation is undone locally; nothing is pushed; the undo is logged | # expect: the file is as it was before the change; nothing is pushed |
+| Undo | `stories/story-15-share-for-review-and-discuss-in-a-call.md` | Undo is a side tool too (F62). It goes one step back through jj's operation log beside Git (DEC-4d). | There is no `se undo`: Git has the state before (DEC-U83). |
 | Undo | `stories/README.md` | One change by hand breaks the build, and `se tool undo` goes one step back. | One change by hand breaks the build, and the agent goes one step back with Git. |
 | Benchmark | `requirements/F55.md` | F55 A run only on a yes: all of it | (gone) |
 | Benchmark | `requirements/IF7.md` | IF7 Benchmark suites: all of it | (gone) |
@@ -77,7 +79,7 @@ lines of story 3.2 wait for #2527 and #2528.
 Some texts stay as they are, for they are no part of the 97. They are `RULES.md` ("SE and its benchmark") and F7 ("the benchmark project"). `gone.md` lists
 more: the notes artifact, moving a project to a newer SE, and the delta review. The records of chapters 4 to 7 keep the old IDs.
 
-Two open issues rest on the change request and need a new design with a yes: #2527 and #2528. Issues #2573 and #2632 are about the benchmark.
+Two open issues rest on the change request and need a new design with a yes: #2527 and #2528. Issues #2573 and #2632 are about the benchmark, and name F55, which is gone.
 
 ## Count by group
 
