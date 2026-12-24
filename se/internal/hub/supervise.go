@@ -259,41 +259,45 @@ func (r *run) close() {
 func (s *Supervisor) hello(m *mod, b []byte) {
 	var h module.Hello
 	err := record.Strict(b, &h)
+	want := slices.Sorted(slices.Values(m.comp.Names))
+	got := slices.Sorted(slices.Values(h.Names))
+	fits := err == nil && h.Protocol == module.Protocol && h.Module == m.comp.Name && h.Version == m.comp.Version && slices.Equal(want, got)
 	s.mu.Lock()
 	r := m.run
 	if r == nil || r.hello || r.stopping {
 		s.mu.Unlock()
 		return
 	}
-	want := slices.Sorted(slices.Values(m.comp.Names))
-	got := slices.Sorted(slices.Values(h.Names))
-	if err != nil || h.Protocol != module.Protocol || h.Module != m.comp.Name || h.Version != m.comp.Version ||
-		!slices.Equal(want, got) {
-		said := fmt.Sprintf("protocol %d, module %s %s and names %s", h.Protocol, h.Module, h.Version,
-			strings.Join(got, ", "))
-		if err != nil {
-			said = "a hello the hub cannot read (" + err.Error() + ")"
-		}
-		m.refusal = refused(errid.HubModuleHello, fmt.Sprintf("%s %s said hello with %s; the hub speaks protocol %d and the install "+
-			"record names %s", m.comp.Name, m.comp.Version, said, module.Protocol, strings.Join(want, ", ")),
-			"a module program says the protocol of the hub and the names of its entry in "+RecordFile,
-			"run the installer again to repair "+m.comp.Name)
-		r.stopping = true
-		r.close()
-		s.tellRefused(m)
-		p := r.proc
+	r.close()
+	if fits {
+		r.hello, m.held = true, 0
+		m.lastStart = s.c.Clock.Now().Sub(r.started)
 		s.mu.Unlock()
-		if p != nil {
-			p.Kill()
+		if s.c.Up != nil {
+			s.c.Up(m.comp.Name)
 		}
 		return
 	}
-	r.hello, m.held = true, 0
-	m.lastStart = s.c.Clock.Now().Sub(r.started)
-	r.close()
+	said := fmt.Sprintf("protocol %d, module %s %s and names %s", h.Protocol, h.Module, h.Version, strings.Join(got, ", "))
+	if err != nil {
+		said = "a hello the hub cannot read (" + err.Error() + ")"
+	}
+	m.refusal = refused(errid.HubModuleHello, fmt.Sprintf("%s %s said hello with %s; the hub speaks protocol %d and the install "+
+		"record names %s", m.comp.Name, m.comp.Version, said, module.Protocol, strings.Join(want, ", ")),
+		"a module program says the protocol of the hub and the names of its entry in "+RecordFile,
+		"run the installer again to repair "+m.comp.Name)
+	r.stopping = true
+	s.tellRefused(m)
 	s.mu.Unlock()
-	if s.c.Up != nil {
-		s.c.Up(m.comp.Name)
+	kill([]Proc{r.proc})
+}
+
+// kill ends each of procs that there is.
+func kill(procs []Proc) {
+	for _, p := range procs {
+		if p != nil {
+			p.Kill()
+		}
 	}
 }
 
@@ -352,9 +356,7 @@ func (s *Supervisor) End(name string, held time.Time, first func()) {
 	if len(procs) > 0 {
 		first()
 	}
-	for _, p := range procs {
-		p.Kill()
-	}
+	kill(procs)
 }
 
 // recent gives the times of ts within the fault window before now.
@@ -636,24 +638,22 @@ func (s *Supervisor) Tick() {
 func (s *Supervisor) Stop() {
 	s.mu.Lock()
 	s.stopped = true
+	mods := slices.Collect(maps.Values(s.mods))
 	var procs []Proc
-	var conns []Conn
-	for _, m := range s.mods {
-		if m.run != nil && m.run.proc != nil {
+	for _, m := range mods {
+		if m.run != nil {
 			m.run.stopping = true
 			procs = append(procs, m.run.proc)
 		}
-		conns = append(conns, m.conn)
 	}
-	for _, w := range s.wss {
-		conns = append(conns, w.conn)
-	}
+	wss := slices.Collect(maps.Values(s.wss))
 	s.mu.Unlock()
-	for _, p := range procs {
-		p.Kill()
+	kill(procs)
+	for _, m := range mods {
+		m.conn.Close()
 	}
-	for _, c := range conns {
-		c.Close()
+	for _, w := range wss {
+		w.conn.Close()
 	}
 }
 

@@ -443,24 +443,21 @@ type starts struct {
 	folder func(top string) string // Doors.Folder; nil: the folder is not followed
 }
 
-// opened is a workspace bus the daemon opened: its top folder, its hub and the stops of its starters.
+// opened is a workspace bus the daemon opened: its top folder, its hub and its starters. It is locked while the folder is
+// read too.
 type opened struct {
+	module.Place
 	top   string
 	h     sio.Hub
-	mu    sync.Mutex // held while the folder is read, and while its starters or its stops run
-	stamp string     // the stamp of the top folder that the starters saw
-	ran   int        // how many of starts.fns ran
-	stops []func()
+	stamp string // the stamp of the top folder that the starters saw
 }
 
-// run runs the starters that did not run for o since its last stop (o.mu held).
+// run runs the starters that did not run for o since its last stop (o locked).
 func (s *starts) run(o *opened) {
 	s.mu.Lock()
 	fns := slices.Clone(s.fns)
 	s.mu.Unlock()
-	for ; o.ran < len(fns); o.ran++ {
-		o.stops = append(o.stops, fns[o.ran](o.top, o.h))
-	}
+	o.Run(fns, o.top, o.h)
 }
 
 // stampOf gives the stamp of the folder top now.
@@ -471,17 +468,6 @@ func (s *starts) stampOf(top string) string {
 	return s.folder(top)
 }
 
-// stop runs the stops, the last first (o.mu held).
-func (o *opened) stop() {
-	stops := o.stops
-	o.stops, o.ran = nil, 0
-	for _, s := range slices.Backward(stops) {
-		if s != nil {
-			s()
-		}
-	}
-}
-
 // each adds start and runs it for every workspace that is open already.
 func (s *starts) each(start func(top string, h sio.Hub) func()) {
 	s.mu.Lock()
@@ -489,8 +475,8 @@ func (s *starts) each(start func(top string, h sio.Hub) func()) {
 	s.mu.Unlock()
 	for _, o := range s.of("") {
 		module.AtMost(PartWait, func() {
-			o.mu.Lock()
-			defer o.mu.Unlock()
+			o.Lock()
+			defer o.Unlock()
 			s.run(o)
 		})
 	}
@@ -506,8 +492,8 @@ func (s *starts) of(top string) []*opened {
 // opened runs every starter for the new workspace bus h of top.
 func (s *starts) opened(top string, h sio.Hub) {
 	o := &opened{top: top, h: h}
-	o.mu.Lock()
-	defer o.mu.Unlock()
+	o.Lock()
+	defer o.Unlock()
 	s.mu.Lock()
 	s.opens = append(s.opens, o)
 	s.mu.Unlock()
@@ -518,11 +504,11 @@ func (s *starts) opened(top string, h sio.Hub) {
 // again stops the starters of the workspace of top and runs them anew.
 func (s *starts) again(top string) {
 	for _, o := range s.of(top) {
-		o.mu.Lock()
-		o.stop()
+		o.Lock()
+		o.Stop()
 		o.stamp = s.stampOf(top)
 		s.run(o)
-		o.mu.Unlock()
+		o.Unlock()
 	}
 }
 
@@ -530,9 +516,9 @@ func (s *starts) again(top string) {
 // is a folder.
 func (s *starts) renew(top string) {
 	for _, o := range s.of(top) {
-		o.mu.Lock()
+		o.Lock()
 		s.follow(o)
-		o.mu.Unlock()
+		o.Unlock()
 	}
 }
 
@@ -541,21 +527,21 @@ func (s *starts) renew(top string) {
 func (s *starts) renewAll() {
 	for _, o := range s.of("") {
 		go func() {
-			if o.mu.TryLock() {
-				defer o.mu.Unlock()
+			if o.TryLock() {
+				defer o.Unlock()
 				s.follow(o)
 			}
 		}()
 	}
 }
 
-// follow is renew for o (o.mu held).
+// follow is renew for o (o locked).
 func (s *starts) follow(o *opened) {
 	now := s.stampOf(o.top)
 	if now == o.stamp {
 		return
 	}
-	o.stop()
+	o.Stop()
 	if o.stamp = now; now != "" {
 		s.run(o)
 	}
@@ -587,9 +573,9 @@ func (s *starts) stop() {
 	s.opens = nil
 	s.mu.Unlock()
 	for _, o := range slices.Backward(opens) {
-		if module.AtMost(stopWait/10, o.mu.Lock) {
-			o.stop()
-			o.mu.Unlock()
+		if module.AtMost(stopWait/10, o.Lock) {
+			o.Stop()
+			o.Unlock()
 		}
 	}
 }

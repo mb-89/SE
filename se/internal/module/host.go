@@ -289,13 +289,36 @@ func (r *remote) each(start func(top string, h sio.Hub) func()) {
 	})
 }
 
+// Place is a workspace in which the starters of parts run. It is locked while they or their stops run.
+type Place struct {
+	sync.Mutex
+	ran   int
+	stops []func()
+}
+
+// Run runs those of starters that did not run since the last Stop, in their order.
+func (p *Place) Run(starters []func(top string, h sio.Hub) func(), top string, h sio.Hub) {
+	for ; p.ran < len(starters); p.ran++ {
+		if stop := starters[p.ran](top, h); stop != nil {
+			p.stops = append(p.stops, stop)
+		}
+	}
+}
+
+// Stop runs the stops of the starters, the last first.
+func (p *Place) Stop() {
+	stops := p.stops
+	p.stops, p.ran = nil, 0
+	for _, stop := range slices.Backward(stops) {
+		stop()
+	}
+}
+
 // openPlace is a workspace in the module host.
 type openPlace struct {
-	now   Opened     // the last word of the hub (remote.mu held)
-	mu    sync.Mutex // held while its starters or its stops run
-	run   int        // the run of the starters that ran
-	ran   int        // how many of remote.starts ran in it
-	stops []func()
+	Place
+	now Opened // the last word of the hub (remote.mu held)
+	run int    // the run of the starters that ran
 }
 
 // opened runs every starter for the workspace o, once for each run of it.
@@ -319,22 +342,16 @@ func (r *remote) opened(o Opened) {
 // waits for them as long as the hub does: a project on a disk that does not answer holds no other project.
 func (r *remote) start(w *openPlace) {
 	AtMost(HostWait, func() {
-		w.mu.Lock()
-		defer w.mu.Unlock()
+		w.Lock()
+		defer w.Unlock()
 		r.mu.Lock()
 		o, starts := w.now, slices.Clone(r.starts)
 		r.mu.Unlock()
 		if o.Run != w.run {
-			for _, stop := range slices.Backward(w.stops) {
-				stop()
-			}
-			w.stops, w.ran, w.run = nil, 0, o.Run
+			w.Stop()
+			w.run = o.Run
 		}
-		for ; w.ran < len(starts); w.ran++ {
-			if stop := starts[w.ran](o.Top, remoteHub{r: r, ws: o}); stop != nil {
-				w.stops = append(w.stops, stop)
-			}
-		}
+		w.Run(starts, o.Top, remoteHub{r: r, ws: o})
 	})
 }
 
