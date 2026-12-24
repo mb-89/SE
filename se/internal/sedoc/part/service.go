@@ -47,18 +47,18 @@ type Documents struct {
 
 // Serve makes the service the responder of the requests on p, and gives the stop.
 func (s *Documents) Serve(p sio.HubPort) (func(), error) {
-	type answers = func(*msg.Request) ([]msg.Message, error)
-	one := func(fn func(*msg.Request) (*msg.Answer, error)) answers {
-		return func(r *msg.Request) ([]msg.Message, error) {
+	on := module.Responder{Port: p}
+	for name, fn := range map[string]func(*msg.Request) (*msg.Answer, error){
+		sedoc.CreateName: s.Create, sedoc.PatchName: s.Patch, sedoc.GetName: s.Get, sedoc.RenderName: s.Render, sedoc.TrustName: s.Trust} {
+		on.Answer(name, func(r *msg.Request) ([]msg.Message, error) {
 			a, err := fn(r)
 			if err != nil {
 				return nil, err
 			}
 			return []msg.Message{a}, nil
-		}
+		})
 	}
-	return module.Answers(p, map[string]answers{sedoc.CreateName: one(s.Create), sedoc.PatchName: one(s.Patch),
-		sedoc.GetName: one(s.Get), sedoc.RenderName: one(s.Render), sedoc.TrustName: one(s.Trust)})
+	return on.Done()
 }
 
 // docArgs are the arguments of the four requests; each request reads the ones it takes.
