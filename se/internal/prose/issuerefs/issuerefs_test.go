@@ -16,6 +16,7 @@ func rules(fs []msg.Finding) []string {
 }
 
 // I-T1: a repository document that needs an issue to make sense is a warning.
+// serves: IF6
 func TestARepositoryDocumentThatNeedsAnIssueToMakeSenseIsAWarning(t *testing.T) {
 	fs := Check("a.md", []byte("Title\n\nSee #12 for the rule.\n"))
 	if len(fs) != 1 || fs[0].Rule != "chk-021" || fs[0].Severity != "warning" || fs[0].Line != 3 {
@@ -27,6 +28,7 @@ func TestARepositoryDocumentThatNeedsAnIssueToMakeSenseIsAWarning(t *testing.T) 
 }
 
 // I-T2: a bare reference is a warning.
+// serves: IF6
 func TestABareReferenceIsAWarning(t *testing.T) {
 	doc := "- #12\n\n| A | B |\n|---|---|\n| https://github.com/o/r/issues/7 | x |\n"
 	fs := Check("a.md", []byte(doc))
@@ -40,6 +42,7 @@ func TestABareReferenceIsAWarning(t *testing.T) {
 }
 
 // I-T3: a reference beside a statement passes.
+// serves: IF6
 func TestAReferenceBesideAStatementPasses(t *testing.T) {
 	for _, s := range []string{"Values live in memory (#2649).", "Values now live in memory (#2649).",
 		"Fixed in o/r#4 and GH-5 as well as the memory rule."} {
@@ -50,6 +53,7 @@ func TestAReferenceBesideAStatementPasses(t *testing.T) {
 }
 
 // I-T4: code is skipped.
+// serves: IF6
 func TestCodeIsSkipped(t *testing.T) {
 	doc := "---\nrefs: [\"#12\"]\n---\nUse `see #12` here in the text.\n\n```\nsee #12\n- #12\n```\n\n~~~\n#13\n~~~\n"
 	if fs := Check("a.md", []byte(doc)); len(fs) != 0 {
@@ -58,6 +62,7 @@ func TestCodeIsSkipped(t *testing.T) {
 }
 
 // I-T5: no issue, no finding.
+// serves: IF6
 func TestNoIssueNoFinding(t *testing.T) {
 	doc := "See step 3 for the rule.\n\nSee [setup](#setup) for the rule.\n\nSee step#3 and abc#12 here.\n"
 	if fs := Check("a.md", []byte(doc)); len(fs) != 0 {
@@ -66,6 +71,7 @@ func TestNoIssueNoFinding(t *testing.T) {
 }
 
 // I-T6: each finding has four parts (Q5).
+// serves: IF6
 func TestEachFindingHasFourParts(t *testing.T) {
 	for _, d := range []string{"See #12 for the rule.\n", "- #12\n"} {
 		fs := Check("a.md", []byte(d))
@@ -91,6 +97,7 @@ func TestEachFindingHasFourParts(t *testing.T) {
 }
 
 // I-T7: no network. Check takes no port and reads no issue: it is a pure function.
+// serves: IF6
 func TestNoNetwork(t *testing.T) {
 	var f func(string, []byte) []msg.Finding = Check
 	if len(f("a.md", []byte("See #12 for the rule.\n"))) != 1 {
@@ -98,6 +105,7 @@ func TestNoNetwork(t *testing.T) {
 	}
 }
 
+// serves: IF6
 func TestOneFindingPerSentenceAndSortedByLine(t *testing.T) {
 	fs := Check("a.md", []byte("Per #1, see #2 now.\n\n- #3\n"))
 	if len(fs) != 2 || fs[0].Line != 1 || fs[1].Line != 3 {
@@ -105,6 +113,7 @@ func TestOneFindingPerSentenceAndSortedByLine(t *testing.T) {
 	}
 }
 
+// serves: IF6
 func TestForgeURLs(t *testing.T) {
 	fs := Check("a.md", []byte("Details in https://github.com/o/r/pull/9 for you.\n"))
 	if len(fs) != 1 || fs[0].Rule != "chk-021" {
@@ -112,12 +121,14 @@ func TestForgeURLs(t *testing.T) {
 	}
 }
 
+// serves: IF6
 func TestAFileAnchorIsNoIssue(t *testing.T) {
 	if fs := Check("a.md", []byte("The text is in dir/file.md#3 of the repository.\n")); len(fs) != 0 {
 		t.Fatalf("got %+v", fs)
 	}
 }
 
+// serves: IF6
 func TestAWrappedSentenceIsOneSentence(t *testing.T) {
 	doc := "Values now live in the memory of the\nhub (#2649).\n"
 	if fs := Check("a.md", []byte(doc)); len(fs) != 0 {
@@ -125,11 +136,28 @@ func TestAWrappedSentenceIsOneSentence(t *testing.T) {
 	}
 }
 
+// serves: IF6
 func TestALinkThatWrapsOverTwoLinesIsOneLink(t *testing.T) {
 	doc := "That bug is open ([#114455](https://github.com/o/r/issues/114455), duplicate\n" +
 		"[#116561](https://github.com/o/r/issues/116561)). Run 2 did not test project threads again.\n"
 	fs := Check("a.md", []byte(doc))
 	for _, f := range fs {
 		t.Errorf("got %s: %s", f.ID, f.Cause)
+	}
+}
+
+// A message of the agent: an ID of SE is a reference there too, unless the person used it or its meaning stands in the message.
+// serves: F32.h, IF6
+func TestAMessage(t *testing.T) {
+	for text, want := range map[string]int{
+		"Next is F32.d.": 1, "It breaks chk-009.": 1, "It uses sha-256.": 0, "Next is #7.": 0, "Next is #8.": 1,
+		"F32.d, the shape of a text, is met. Next is F32.d.": 0, "It comes from #8 (the slow search).": 0,
+	} {
+		if got := Message(text, []string{"#7"}); len(got) != want {
+			t.Errorf("%q: %v; want %d", text, got, want)
+		}
+	}
+	if got := Refs("Take #7 and F32.d, not sha-256."); len(got) != 2 {
+		t.Errorf("the references are %v; want two", got)
 	}
 }

@@ -86,7 +86,6 @@ func TestDefaultIsPass(t *testing.T) {
 		return Place{}, false
 	}}
 	for _, c := range []struct{ harness, body string }{
-		{"claude", `{"session_id":"s-1","cwd":"/work/proj","hook_event_name":"Stop"}`},
 		{"claude", `{"session_id":"s-1","cwd":"/work/proj","hook_event_name":"Notification"}`},
 		{"copilot", `{"toolName":"bash","toolArgs":"{}"}`},
 	} {
@@ -94,12 +93,12 @@ func TestDefaultIsPass(t *testing.T) {
 			t.Errorf("%s %s: %s; want {}", c.harness, c.body, got)
 		}
 	}
-	for _, ev := range []string{"Stop", "Notification", "PermissionRequest"} {
+	for _, ev := range []string{"Notification", "PermissionRequest"} {
 		if Caught(ev) {
 			t.Errorf("the filter table catches %s", ev)
 		}
 	}
-	for _, ev := range []string{"PreToolUse", "PostToolUse", "SessionStart", "PreCompact", "SessionEnd", "UserPromptSubmit", "UserPromptExpansion"} {
+	for _, ev := range []string{"PreToolUse", "PostToolUse", "SessionStart", "PreCompact", "SessionEnd", "UserPromptSubmit", "UserPromptExpansion", "Stop"} {
 		if !Caught(ev) {
 			t.Errorf("the filter table does not catch %s", ev)
 		}

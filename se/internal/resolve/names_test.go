@@ -30,6 +30,7 @@ import (
 	"se/internal/settings"
 	"se/internal/toolfile"
 	"se/internal/vc"
+	"se/internal/voice"
 	"se/internal/work"
 )
 
@@ -279,7 +280,7 @@ func TestNameIsDeclared(t *testing.T) {
 		"internal/log/module.yaml": selog.ModuleName, "internal/pages/module.yaml": pages.ModuleName,
 		"internal/process/module.yaml": process.ModuleName, "internal/settings/module.yaml": settings.ModuleName,
 		"internal/sedoc/module.yaml":    sedoc.ModuleName,
-		"internal/toolfile/module.yaml": toolfile.ModuleName, "internal/vc/module.yaml": vc.ModuleName, "internal/work/module.yaml": work.ModuleName,
+		"internal/toolfile/module.yaml": toolfile.ModuleName, "internal/vc/module.yaml": vc.ModuleName, "internal/voice/module.yaml": voice.ModuleName, "internal/work/module.yaml": work.ModuleName,
 	}
 	ms := builtinModules(t)
 	if len(ms) != len(got) {

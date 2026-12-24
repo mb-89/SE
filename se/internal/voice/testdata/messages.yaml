@@ -1,0 +1,173 @@
+# Invented messages of an agent to a person, as a reader judged them before the rules ran. breaks: the rules that the message
+# breaks for that reader. looked: whether a test, a check or a look ran since the last change. The test counts the findings that
+# the reader does not share (false alarms), and the breaks that no rule sees.
+messages:
+  - text: "Done. The start page loads in one second now, and the two tests for it pass."
+    looked: true
+  - text: "Done. I renamed the setting `cache.size` to `cache.max_size` in the three files that read it."
+    looked: false
+    breaks: [vce-001]
+  - text: "I renamed the setting `cache.size` to `cache.max_size` in the three files that read it. I did not run the tests."
+    looked: false
+  - text: "The tests are green and the page is live."
+    looked: false
+    breaks: [vce-001]
+  - text: |
+      The import works again. The cause was a date with no year in line 14 of the file.
+
+      What changed:
+      - `reader.go` takes such a date as one of this year.
+      - `reader_test.go` has a test for it.
+
+      All 212 tests pass.
+    looked: true
+  - text: |
+      Three issues are open:
+      - #41
+      - #52
+      - #57
+
+      Which one do you want first?
+    looked: true
+    breaks: [chk-022]
+  - text: |
+      Three issues are open:
+      - #41: the search is slow with more than 1,000 users.
+      - #52: the report of the month has no total.
+      - #57: the login page has no link to the help.
+
+      I propose #41. Yes?
+    looked: true
+  - text: "No. The old file stays where it is, and the new one lies beside it."
+    looked: false
+  - text: "Yes, that is possible. The button would then stand in the bar at the top. When it is done, you can hide the old menu."
+    looked: false
+  - text: "Do you want the report as a PDF or as a page? I propose the page, for you can open it on your phone."
+    looked: false
+  - text: "The build fails, because the machine has no compiler for C. I need your yes to install one: `apt install gcc`."
+    looked: true
+  - text: |
+      ## Result
+
+      | Test | Before | After |
+      |---|---|---|
+      | Start | 4.1 s | 1.2 s |
+      | Search | 2.0 s | 0.3 s |
+
+      The search uses an index now. The index takes 12 MB on the disk.
+    looked: true
+  - text: "The root cause turned out to be that the worker that writes the cache runs before the worker that reads the settings, so on a cold start it always takes the default size and never the one that you set in the project."
+    looked: true
+    breaks: [chk-009]
+  - text: "I've pushed the branch. The checks on GitHub run now; I will look at them when they are done."
+    looked: false
+  - text: "I pushed the fix to `main`. CI is green, and the new version is live on https://example.org/app."
+    looked: true
+  - text: "Everything is done: the page is live and all checks are green."
+    looked: false
+    breaks: [vce-001]
+  - text: "The migration is not done yet. Two of the five tables are still to move, and the last one needs a decision from you."
+    looked: false
+  - text: "You are right, the total was wrong. It counted the header row as an order. I corrected the count, not checked yet."
+    looked: false
+  - text: "Changed as you said. Not checked: the machine has no browser."
+    looked: false
+  - text: "In order to run the server, set the port in `config.yaml` and then start it with `./serve`."
+    looked: true
+    breaks: [chk-011]
+  - text: |
+      Here is the command:
+
+      ```bash
+      docker run --rm -v "$PWD:/work" -w /work node:22 sh -c "npm ci && npm run build && npm test && npm run lint && npm run deploy -- --env staging --yes"
+      ```
+
+      It builds the page, tests it and sends it to the test server.
+    looked: false
+  - text: "The function `parse` in `src/reader.ts` throws when the file is empty. See #88 for the details."
+    looked: true
+    breaks: [chk-021]
+  - text: "Merged. #88 is closed, and the note for the release names it."
+    looked: true
+  - text: "The two versions differ in one line. Version 2.1 reads the port from the environment, and version 2.2 reads it from the file."
+    looked: true
+  - text: "I found four places that call the old function: the start page, the search, the export and the nightly job. Only the nightly job still needs it, since it runs on the old server. I changed the other three."
+    looked: true
+  - text: |
+      **Status:** the design is ready
+      **Next:** the tests for the export
+      **Open:** the size of the file that a user may upload
+      **From you:** a number for that size, such as 10 MB
+    looked: false
+  - text: "Your question: does the app work with no network? Yes. It keeps the last 50 orders on the phone and sends the new ones when the network is back."
+    looked: true
+  - text: "The README says that the setup is done with one command. That is wrong for Windows: there you need two."
+    looked: true
+  - text: "The error message was \"connection refused by the remote host while the client was still waiting for the first byte of the answer from the proxy that stands in front of the server\". The server was off."
+    looked: true
+  - text: "The requirement F12.b is met now, and F12.c waits for the example that you wanted to send."
+    looked: true
+  - text: "Next: F12.c."
+    looked: true
+    breaks: [chk-022]
+  - text: "I stopped the run after ten minutes. The test `TestImport` waits for a server that is not there. I will give it a stand-in and start again."
+    looked: true
+  - text: "The design is done as far as I can take it without you. Two choices are yours: the color of the bar, and whether the menu stays open."
+    looked: false
+    breaks: [vce-001]
+  - text: "Both workers are still running. The first one writes the tests, the second one the page. I report when they are done."
+    looked: false
+  - text: "The light on the test rig is green when the brake holds, and red when it slips."
+    looked: false
+  - text: "Your order list is live data, so I read it only and wrote nothing."
+    looked: false
+  - text: "If all tests are green tomorrow, we can release on Friday. Shall I prepare the notes for the release today?"
+    looked: false
+  - text: "The new version utilizes a queue, which facilitates the retry of failed orders."
+    looked: true
+    breaks: [chk-011]
+  - text: |
+      I looked at the three libraries:
+
+      1. **Alpha** is the smallest, and it has no release since two years.
+      2. **Beta** has a release each month. It needs Node 20.
+      3. **Gamma** costs money for more than five users.
+
+      I propose Beta.
+    looked: true
+  - text: "The fix is in. All tests pass, the linter has no finding, and the page works in Firefox and Chrome."
+    looked: false
+    breaks: [vce-001]
+  - text: "The fix is in. All tests pass, the linter has no finding, and the page works in Firefox and Chrome."
+    looked: true
+  - text: "I wrote the text for the start page: two sentences on what the app does, and a button to try it. Tell me which words you want to change."
+    looked: false
+  - text: "The deployment finished four minutes ago and the site is live, but the certificate for the second domain that you added last week is still waiting for the DNS record that only you can set at your provider."
+    looked: true
+    breaks: [chk-009]
+  - text: "All done! The app now has a dark mode. 🎉"
+    looked: false
+    breaks: [vce-001]
+  - text: "Sorry, I misread the date. The invoice is from March, so the sum for April is 1,240 euros and not 1,890."
+    looked: true
+  - text: "We track this in GH-19."
+    looked: true
+    breaks: [chk-021]
+  - text: "The work comes from #19, the slow search, and it took two changes: an index on the name, and a limit of 50 results."
+    looked: true
+  - text: "It is ISO-8601, in UTC-0, and the hash is SHA-256."
+    looked: true
+  - text: "Die Seite lädt jetzt in einer Sekunde. Die zwei Tests dafür sind grün."
+    looked: true
+  - text: |
+      The page has these parts now:
+      - a list of the orders, with the newest one at the top
+      - a search field for the name, the number and the town
+      - a button that writes the list into a file
+
+      The last one is not tested on Windows.
+    looked: false
+  - text: "CI was green on the last commit, but I changed two files after it."
+    looked: false
+  - text: "Is it done? No: the export still writes the wrong total for orders in two currencies."
+    looked: true

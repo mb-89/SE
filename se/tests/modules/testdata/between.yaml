@@ -105,6 +105,7 @@ imports:
     - internal/testsel/part
     - internal/toolfile
     - internal/vc
+    - internal/voice
     - internal/work
     - internal/work/state
   work:

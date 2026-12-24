@@ -6,6 +6,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/items"
+	"se/internal/prose"
 )
 
 // NewIn gives the findings of the rules on the text that an edit will leave in the file p of the project, without those that the file
@@ -47,7 +48,7 @@ func NewIn(x sio.IO, p, text string, rules []string) (out []Finding) {
 // breaks runs those of the rules that can look before a write (rule.before) on the bytes b of the file p, and keeps nothing.
 func (t *checkRun) breaks(p string, b []byte, rules []string) (out []Finding) {
 	if isProse(t.x, p) {
-		out = slices.DeleteFunc(Prose(b), func(f Finding) bool { return !slices.Contains(rules, f.Rule) })
+		out = slices.DeleteFunc(prose.Check(b), func(f Finding) bool { return !slices.Contains(rules, f.Rule) })
 	}
 	for _, r := range fileRules(t.formats) {
 		if !r.before() || !slices.Contains(rules, r.id) || !r.reads(p) {

@@ -295,6 +295,11 @@
     "Type": "request",
     "Answers": "answer"
   },
+  "voice/check": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "finding"
+  },
   "work/bless": {
     "Kind": "request",
     "Type": "request",

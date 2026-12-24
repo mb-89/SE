@@ -237,7 +237,7 @@ func TestEachCommandOfARemedyRuns(t *testing.T) {
 	for _, r := range remedies {
 		for _, c := range command.FindAllStringSubmatch(r, -1) {
 			words := strings.Fields(c[1])
-			if slices.Contains(prose(), words[0]) {
+			if slices.Contains(proseWords(), words[0]) {
 				continue
 			}
 			name, usage := words[0], ""
@@ -282,7 +282,7 @@ var inText = regexp.MustCompile(`(^|[^\w./:">-])(se |/se:|/se-)([a-z][a-z0-9-]*)
 
 // prose gives the words that go on after se or after a command's name and name nothing: "se reads", "se push again".
 // The hub is no command for a person; the group tool holds no command today.
-func prose() []string {
+func proseWords() []string {
 	return strings.Fields("again and as at belongs binary call can command does for from gave gives goes has hub in inside is it " +
 		"lists may merges needs of on once or over prints program proposes reads runs says sent starts takes then there to tool " +
 		"true until when where which with works writes")
@@ -304,7 +304,7 @@ func deadCommand(line cli.Line, others []string, sign, first, rest string) strin
 		return "no typed command has the name"
 	}
 	name, ok := line.Find(words)
-	if !ok && slices.Contains(prose(), first) {
+	if !ok && slices.Contains(proseWords(), first) {
 		return ""
 	}
 	switch {
@@ -320,7 +320,7 @@ func deadCommand(line cli.Line, others []string, sign, first, rest string) strin
 	switch {
 	case !t.In(place):
 		return "the command is not offered there"
-	case len(after) > 0 && t.Words == "" && !slices.Contains(prose(), after[0]) &&
+	case len(after) > 0 && t.Words == "" && !slices.Contains(proseWords(), after[0]) &&
 		!slices.ContainsFunc(t.Inputs, func(in resolve.Input) bool { return in.Positional }):
 		return "the command takes no word " + after[0]
 	}

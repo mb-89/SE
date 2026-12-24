@@ -120,6 +120,9 @@ func RunAt(stdin []byte, env map[string]string, p Place) (int, string, string) {
 		}
 		return ad.Answer(p.work(ev, env))
 	}
+	if ev.Kind == "agent-end" && p.project() {
+		return ad.Answer(p.Turns.ended(ev, h))
+	}
 	a, ok := Action(ev)
 	if !ok {
 		return 0, "", ""

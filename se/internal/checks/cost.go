@@ -107,3 +107,8 @@ func (c *costs) table(files int, all time.Duration) string {
 	}
 	return strings.Join(lines, "\n")
 }
+
+// proseRules are the prose rules that a tool decides (se/internal/prose), each with its own level.
+func proseRules() []string {
+	return []string{string(errid.ProseSentence), string(errid.ProseWords), string(errid.ProseTable), string(errid.ReportAnswer)}
+}

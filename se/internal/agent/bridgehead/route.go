@@ -27,10 +27,11 @@ import (
 
 // filters is the filter table (H8, DEC-U84): the hook events the agent module catches. Any other event passes at
 // once, with no hub call. PreToolUse goes to sentinel/check (the sentinel's name today); the session events go to
-// session/events; the prompt events go to the typed commands (AB6); a tool call that ended goes to the checks (Work).
+// session/events; the prompt events go to the typed commands (AB6); a tool call that ended goes to the checks (Work); the
+// end of a turn goes to the check of its message (Turns).
 func filters() map[string]bool {
 	return map[string]bool{"PreToolUse": true, "PostToolUse": true, "PostToolUseFailure": true, "SessionStart": true, "PreCompact": true, "SessionEnd": true,
-		"UserPromptSubmit": true, "UserPromptExpansion": true}
+		"UserPromptSubmit": true, "UserPromptExpansion": true, "Stop": true}
 }
 
 // Caught says whether the filter table catches the hook event.
@@ -71,6 +72,8 @@ type Place struct {
 	Passed func(n int, cause string)
 	// Missed counts a call that passed with no verdict; nil: nobody counts. The route sets it from the bridge.
 	Missed func()
+	// Turns has the last message of a turn checked; nil: nobody checks it. The route sets it from the bridge.
+	Turns *Turns
 }
 
 // project says whether the place is an SE project, whose calls the sentinel judges (C13).
@@ -104,6 +107,8 @@ type Bridge struct {
 	// Late gives what SE found for the agent of the chat after its answers to the edits, once: it goes to the agent with the next answer. agent
 	// is the subagent, "" for the agent of the session; all takes that of each subagent too. "" for nothing; nil: SE says all at once.
 	Late func(chat, agent string, all bool) string
+	// Turns keeps what SE knows of the turn of each chat, for the check of its last message; nil: no message is checked.
+	Turns *Turns
 }
 
 // pass gives the default answer: the call goes on.
@@ -168,7 +173,7 @@ func (b Bridge) Route(harness string, body []byte, header func(key string) strin
 // it: one to a call that goes on, or to a prompt. The answer is on its way then, so it is not lost with one that came too late. At a
 // prompt no subagent works in the foreground, so the agent of the session hears what is left of theirs.
 func (b Bridge) withLate(harness, event string, body, answer []byte) []byte {
-	if b.Late == nil || harness != "claude" || !slices.Contains([]string{"PreToolUse", "PostToolUse", "UserPromptSubmit", "SessionStart"}, event) {
+	if harness != "claude" || !slices.Contains([]string{"PreToolUse", "PostToolUse", "UserPromptSubmit", "SessionStart"}, event) {
 		return answer
 	}
 	var m struct {
@@ -184,7 +189,13 @@ func (b Bridge) withLate(harness, event string, body, answer []byte) []byte {
 	if json.Unmarshal(body, &m) != nil || m.Session == "" || json.Unmarshal(answer, &a) != nil || a.Decision != "" || a.Spec.Permission != "" {
 		return answer
 	}
-	text := b.Late(m.Session, m.Agent, event == "UserPromptSubmit")
+	text := ""
+	if b.Late != nil {
+		text = b.Late(m.Session, m.Agent, event == "UserPromptSubmit")
+	}
+	if event == "UserPromptSubmit" {
+		text = strings.Trim(text+"\n"+b.Turns.Hint(m.Session), "\n")
+	}
 	if text == "" {
 		return answer
 	}
@@ -345,6 +356,7 @@ func (b Bridge) route(harness string, body []byte, header func(key string) strin
 	input := "" // the input of a tool of SE, with its project
 	ev, err := (harnessio.Real{}).Event(body)
 	if err == nil {
+		b.Turns.heard(ev)
 		q, typed, asks := b.typedAbove(ev, p)
 		if asks != nil {
 			code, out, errs := harnessio.Real{}.Answer(*asks)
@@ -369,7 +381,7 @@ func (b Bridge) route(harness string, body []byte, header func(key string) strin
 	}
 	code, out, errs := 0, "", ""
 	for _, q := range places {
-		q.Missed = missed
+		q.Missed, q.Turns = missed, b.Turns
 		c, o, e := RunAt(body, env, q)
 		if code, out, errs = c, both(out, o), e; code == 2 {
 			break // one that refuses is enough

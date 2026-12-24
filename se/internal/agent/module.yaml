@@ -110,6 +110,7 @@ ports:
   form: {port: call request answer, name: pages/form}
   id: {port: call request answer, name: ids/take}
   log: {port: call log answer, name: log/append}
+  voice: {port: call request finding, name: voice/check}
 
 # The paths the module owns (MOD1.5): format (C41), local (never committed), items (items/put writes it).
 owns:

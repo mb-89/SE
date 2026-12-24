@@ -342,7 +342,7 @@ groups:
     packages:
       VC3.1: {title: Issues through the host port, kind: port, serves: [IF6.b, DEC18], in: [VC1.1, SP4], estimate_min: 90, do: "Read issues with ETags and write them once, behind one port.", out: issue port and fake, where: [se/internal/io/forge/issues.go], test: "an unchanged issue costs no rate limit; the fake passes the same suite", names: [host/issues]}
       VC3.2: {title: Pull requests and releases, kind: port, serves: [IF6.d, F15.f], in: [VC3.1], estimate_min: 75, do: "Open pull requests and publish releases and pages through the port.", out: pull request and release calls, where: [se/internal/io/forge/pulls.go], test: "against the fake and once against GitHub"}
-      VC3.3: {title: Repository and issues kept apart, kind: tool, serves: [IF6.c, IF6.e], in: [VC3.1], estimate_min: 45, do: "Check that the repository reads without the issues.", out: reference check, where: [se/internal/checks/issuerefs/], test: "a repository document that needs an issue to make sense is a warning"}
+      VC3.3: {title: Repository and issues kept apart, kind: tool, serves: [IF6.c, IF6.e], in: [VC3.1], estimate_min: 45, do: "Check that the repository reads without the issues.", out: reference check, where: [se/internal/prose/issuerefs/], test: "a repository document that needs an issue to make sense is a warning"}
 
   IT2:
     title: Named values

@@ -8,8 +8,9 @@ import (
 
 	"se/internal/atonce"
 	"se/internal/checks/errshape"
-	"se/internal/checks/issuerefs"
 	"se/internal/msg"
+	"se/internal/prose"
+	"se/internal/prose/issuerefs"
 )
 
 // early is what the text alone of one file says to the dear rules, and to the trace.
@@ -44,7 +45,7 @@ func (t *checkRun) ahead(ps, needs []string) map[string]*early {
 			}
 		}()
 		if isProse(t.x, p) {
-			a.prose = Prose(b)
+			a.prose = prose.Check(b)
 		}
 		if path.Ext(p) == ".md" {
 			a.refs = issuerefs.Check(p, b)

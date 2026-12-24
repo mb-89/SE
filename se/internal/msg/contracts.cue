@@ -540,7 +540,7 @@ package msg
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Requests (42)
+// Requests (40)
 
 #requests: "sentinel/check": {
 	asks:      "action"
@@ -636,6 +636,14 @@ package msg
 	does:     "answers a question about SE from the registered help entries; names the command that does what is asked; runs nothing"
 	assume: args: close({question?: string}) // no question: the general help, as -h gives for every command
 	guarantee: #Answer & {text: #Text}
+}
+
+#requests: "voice/check": {
+	asks:     "request"
+	answers:  "finding"
+	does:     "gives the findings of a message of the agent to the person, by the prose rules that a program can judge, at the levels in force in the chat; it keeps nothing. known holds the numbers and the IDs that the person wrote"
+	assume: args: close({text: string, known?: [...#Text]})
+	guarantee: [...#Finding]
 }
 
 #DocPath: =~"\\.md$"

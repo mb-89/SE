@@ -1,11 +1,14 @@
 // Package issuerefs is the check that keeps the repository and the issues apart (VC3.3, IF6): it warns where a
 // Markdown document needs an issue to make sense. It is a pure function of one file: it reads no issue and calls no
 // forge, so it works with no remote and no token (R7).
+//
+// traces: IF6, F32
 package issuerefs
 
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"unicode"
@@ -58,10 +61,58 @@ type unit struct {
 // Check gives the findings of the Markdown file p with the content data, in the order of their lines. Front
 // matter, fenced code and code spans are skipped (R1). A sentence has at most one finding; a second finding of one
 // rule on one line is left out, so that every id is unique.
-func Check(p string, data []byte) []msg.Finding {
+func Check(p string, data []byte) []msg.Finding { return check(p, string(data), find) }
+
+// itemID is the ID of an item, a rule or a decision of SE: F32.d, chk-009, DEC-U22. An ID with no dot and no dash (R1, S3) is also a
+// name of other things, so it is none here.
+var itemID = regexp.MustCompile(`\b[A-Z]{1,4}\d+(?:\.\d+)*\.(?:\d+|[a-z])\b|\b(?:DEC|CR)-[A-Z]?\d+\w?\b|\b[a-z]{2,5}-\d{3}\b`)
+
+// named gives the places of the references of a message in s: those of a document, and the IDs of SE.
+func named(s string) [][]int {
+	loc := find(s)
+	for _, m := range itemID.FindAllStringIndex(s, -1) {
+		if id := s[m[0]:m[1]]; id[0] >= 'a' && !slices.ContainsFunc(errid.Entries(), func(e errid.Entry) bool { return e.ID.String() == id }) {
+			continue // sha-256
+		}
+		loc = append(loc, m)
+	}
+	return apart(loc)
+}
+
+// Refs gives the references of a text, each as it is written.
+func Refs(text string) []string {
+	var out []string
+	for _, l := range named(text) {
+		out = append(out, text[l[0]:l[1]])
+	}
+	return out
+}
+
+// meaning is what gives a reference its meaning right after it: "#12, the slow search" or "#12 (the slow search)".
+var meaning = regexp.MustCompile(`(?i)^(?:,\s+(?:the|a|an|your|our)\s|\s\(\pL|:\s+\pL)`)
+
+// Message gives the findings of a message of the agent to the person. An ID of SE is a reference there too. The person used those in
+// known, so they say something alone, and so does one whose meaning stands elsewhere in the message.
+func Message(text string, known []string) []msg.Finding {
+	known = slices.Clone(known)
+	for _, u := range units(text) {
+		loc := named(u.text)
+		rule, _ := judge(u, loc)
+		for _, l := range loc {
+			if rule == "" || meaning.MatchString(u.text[l[1]:]) {
+				known = append(known, u.text[l[0]:l[1]])
+			}
+		}
+	}
+	return check("message", text, func(s string) [][]int {
+		return slices.DeleteFunc(named(s), func(l []int) bool { return slices.Contains(known, s[l[0]:l[1]]) })
+	})
+}
+
+func check(p, data string, find func(string) [][]int) []msg.Finding {
 	var out []msg.Finding
 	seen := map[string]bool{}
-	for _, u := range units(string(data)) {
+	for _, u := range units(data) {
 		loc := find(u.text)
 		if len(loc) == 0 {
 			continue
@@ -84,6 +135,9 @@ func Check(p string, data []byte) []msg.Finding {
 
 // judge says which rule a unit breaks, "" for none, and why. loc are the places of its references.
 func judge(u unit, loc [][]int) (rule, cause string) {
+	if len(loc) == 0 {
+		return "", ""
+	}
 	first := u.text[loc[0][0]:loc[0][1]]
 	masked, bare := mask(u.text, loc)
 	sentence := strings.TrimSpace(u.text)
@@ -106,6 +160,11 @@ func find(s string) [][]int {
 			loc = append(loc, m[4:6])
 		}
 	}
+	return apart(loc)
+}
+
+// apart gives the places in order, without one that lies in an earlier one.
+func apart(loc [][]int) [][]int {
 	sort.Slice(loc, func(i, j int) bool { return loc[i][0] < loc[j][0] })
 	var out [][]int
 	for _, l := range loc {

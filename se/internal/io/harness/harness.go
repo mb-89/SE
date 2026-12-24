@@ -47,7 +47,7 @@ func kinds() map[string]string {
 		"SessionStart":        "session-start",
 		"PreCompact":          "pre-compact",
 		"SessionEnd":          "session-end",
-		"Stop":                "agent-end", // the agent finished its answer (CR-13 #15): the step log (C11)
+		"Stop":                "agent-end", // the agent finished its answer (CR-13 #15): its last message (F32.h)
 	}
 }
 
@@ -75,6 +75,7 @@ func parse(stdin []byte) (sio.Event, error) {
 		Tool      string          `json:"tool_name"`
 		ToolInput json.RawMessage `json:"tool_input"`
 		Reason    string          `json:"reason"`
+		Last      string          `json:"last_assistant_message"`
 	}
 	if err := json.Unmarshal(stdin, &m); err != nil {
 		return ev, ErrUnknown
@@ -96,6 +97,8 @@ func parse(stdin []byte) (sio.Event, error) {
 		ev.Name, ev.Args = m.Tool, string(m.ToolInput)
 	case "session-end":
 		ev.Args = m.Reason
+	case "agent-end":
+		ev.Args = m.Last // the transcript can lack it still
 	}
 	return ev, nil
 }

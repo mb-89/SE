@@ -14,7 +14,6 @@ import (
 	"strings"
 
 	"se/internal/api"
-	"se/internal/checks/issuerefs"
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
@@ -22,6 +21,8 @@ import (
 	"se/internal/items"
 	"se/internal/learn/retro"
 	"se/internal/msg"
+	"se/internal/prose"
+	"se/internal/prose/issuerefs"
 	"se/internal/resolve"
 	"se/internal/resolve/spelling"
 	"se/internal/state"
@@ -594,7 +595,7 @@ func (t *checkRun) prose(chat, p string) ([]Finding, error) {
 		if a := t.told(p, b); a != nil {
 			return a.prose
 		}
-		return Prose(b)
+		return prose.Check(b)
 	}) {
 		if severity, on := level(in, f.Rule, ""); on {
 			f.Path, f.Severity = p, severity

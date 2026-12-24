@@ -74,7 +74,7 @@ func TestEveryModuleFileLoads(t *testing.T) {
 		"internal/io/watch/module.yaml", "internal/items/module.yaml", "internal/learn/module.yaml",
 		"internal/log/module.yaml", "internal/pages/module.yaml", "internal/process/module.yaml", "internal/sedoc/module.yaml",
 		"internal/sentinel/module.yaml",
-		"internal/settings/module.yaml", "internal/toolfile/module.yaml", "internal/vc/module.yaml", "internal/work/module.yaml"}
+		"internal/settings/module.yaml", "internal/toolfile/module.yaml", "internal/vc/module.yaml", "internal/voice/module.yaml", "internal/work/module.yaml"}
 	if !slices.Equal(files, want) || root != "se" {
 		t.Errorf("files %v in %q; want %v in se", files, root, want)
 	}

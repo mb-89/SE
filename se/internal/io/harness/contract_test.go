@@ -303,8 +303,8 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		}
 	})
 	t.Run("the agent's end of an answer is agent-end (Claude Code Stop, CR-13 #15)", func(t *testing.T) {
-		e, err := make(t).h.Event([]byte(`{"session_id":"c1","cwd":"/p","hook_event_name":"Stop","stop_hook_active":false}`))
-		if err != nil || e.Kind != "agent-end" || e.Chat != "c1" {
+		e, err := make(t).h.Event([]byte(`{"session_id":"c1","cwd":"/p","hook_event_name":"Stop","stop_hook_active":false,"last_assistant_message":"It is done."}`))
+		if err != nil || e.Kind != "agent-end" || e.Chat != "c1" || e.Args != "It is done." {
 			t.Fatalf("%+v %v", e, err)
 		}
 	})

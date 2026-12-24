@@ -31,6 +31,7 @@ import (
 	retrospect "se/internal/learn/retro"
 	"se/internal/module"
 	"se/internal/msg"
+	"se/internal/prose"
 	"se/internal/resolve"
 	"se/internal/resolve/spelling"
 	"se/internal/state"
@@ -182,7 +183,7 @@ func benchUses() []learn.Use {
 		{Name: "checkpoint", Limit: 1, Run: learn.BenchCommit},
 		{Name: "prose", Limit: 1, Run: func(x sio.IO) error { // the prose rules on a changed file (CR-13 #829)
 			b, err := x.Files.Read(learn.BenchSample)
-			checks.Prose(b)
+			prose.Check(b)
 			return err
 		}},
 		{Name: "trace", Limit: 2}, // the bench has no run of the trace check yet
