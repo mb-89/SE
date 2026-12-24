@@ -130,6 +130,17 @@ func judge(x sio.IO, remote, main, release string, lines []string) cli.Answer {
 		}
 		branch, isBranch := strings.CutPrefix(f[2], "refs/heads/")
 		if isBranch {
+			sends, err := checks.PushTakes(x, remote, f[1], f[3], "")
+			if err != nil {
+				return unchecked(err)
+			}
+			stop, warns := goesOut(x, sends, "", "; then push again")
+			if len(stop) > 0 {
+				return cli.RefuseAll(errid.LandPushBlocked, "stop the push", "fix each one below, then push again", stop)
+			}
+			for _, w := range warns {
+				said = said.Warn(w.Cause, w.Remedy)
+			}
 			a := losses(x, remote, main, f[1], f[3], branch != main && branch != release)
 			if a.Kind != cli.Done {
 				return a

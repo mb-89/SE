@@ -68,12 +68,11 @@ func unread(err error) string {
 	return ", which does not read (" + err.Error() + "), so nobody knows its size"
 }
 
-// AtPush gives what an entry of Takes does to a push: "block", "warn" or "off". The project can lower the two rules on heavy files; a
-// private or a derived file never goes out.
+// AtPush gives what an entry of a look does to a push: "block", "warn" or "off", by the level that the project gave the rule.
 func AtPush(x sio.IO, rule, chat string) string {
-	given := map[string]string{GuardBig: "block", GuardMany: "warn"}[rule]
-	if given == "" {
-		return "block"
+	given := "block"
+	if rule == GuardMany {
+		given = "warn"
 	}
 	v, _ := state.Read(x, state.Schema{"guard." + rule: given}, chat).Get("guard." + rule)
 	level, _ := v.Value.(string)

@@ -131,6 +131,85 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			t.Error("a ref that is not there gives no error")
 		}
 	})
+	t.Run("carries: each text of each commit that the remote does not have", func(t *testing.T) {
+		r := make(t)
+		r.remote("origin")
+		r.write("held.txt", "a text of the remote\n")
+		r.write("grows.txt", "1\n")
+		if _, err := r.g.Commit("held", nil, []string{"held.txt", "grows.txt"}); err != nil {
+			t.Fatal(err)
+		}
+		if err := errors.Join(r.g.Push("origin", "main"), r.g.Fetch("origin", "main")); err != nil {
+			t.Fatal(err)
+		}
+		base, _ := r.g.Tip("HEAD")
+		names := map[string]string{base: "base"}
+		commit := func(m string, ps ...string) string {
+			t.Helper()
+			id, err := r.g.Commit(m, nil, ps)
+			if err != nil {
+				t.Fatal(err)
+			}
+			names[id] = m
+			return id
+		}
+		says := func(remote, id, far string, most int) string {
+			t.Helper()
+			c, err := r.g.Carries(remote, id, far, most)
+			if err != nil {
+				t.Fatal(err)
+			}
+			out := []string{fmt.Sprintf("all %v known %v from %s", c.All, c.Known, names[c.From])}
+			for _, f := range c.Files {
+				out = append(out, fmt.Sprintf("%s %s %d<%d %v", names[f.Commit], f.Path, f.Was, f.Size, f.Last))
+			}
+			return strings.Join(out, "; ")
+		}
+		r.write("a ü b.md", "one\n")
+		r.write("grows.txt", "12345\n")
+		first := commit("first", "a ü b.md", "grows.txt")
+		r.remove("held.txt")
+		r.write("other.txt", "a text of the remote\n")
+		commit("renamed", "held.txt", "other.txt")
+		r.remove("other.txt")
+		r.write("held.txt", "a text of the remote\n")
+		commit("back", "held.txt", "other.txt")
+		r.remove("a ü b.md")
+		last := commit("gone", "a ü b.md")
+		const all = "first a ü b.md -1<4 false; first grows.txt 2<6 true"
+		if got, want := says("origin", last, "", 100), "all true known true from base; "+all; got != want {
+			t.Errorf("a line of commits: %s; want %s", got, want)
+		}
+		if got, want := says("origin", last, first, 100), "all true known true from first"; got != want {
+			t.Errorf("the branch has a part: %s; want %s", got, want)
+		}
+		if got, want := says("origin", last, "", 2), "all false known true from "; got != want {
+			t.Errorf("with a limit: %s; want %s", got, want)
+		}
+		if got := says("https://github.com/o/r.git", last, "", 100); !strings.HasPrefix(got, "all true known false from ;") || !strings.Contains(got, "first a ü b.md") {
+			t.Errorf("a place that nobody here knows: %s", got)
+		}
+		r.branch("side")
+		r.write("side.txt", "s\n")
+		commit("side", "side.txt")
+		if err := r.g.Checkout("main"); err != nil {
+			t.Fatal(err)
+		}
+		r.write("main.txt", "m\n")
+		commit("main", "main.txt")
+		join, _, err := r.g.Merge("side", "join", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		names[join] = "join"
+		got := says("origin", join, last, 100)
+		if !strings.HasPrefix(got, "all true known true from ;") || !strings.Contains(got, "side side.txt -1<2 true") || !strings.Contains(got, "main main.txt -1<2 true") || strings.Contains(got, "join ") {
+			t.Errorf("a join: %s; want the files of both sides, none of the join, and no one line", got)
+		}
+		if _, err := r.g.Carries("origin", strings.Repeat("1", 40), "", 9); err == nil {
+			t.Error("a commit that is not there gives no error")
+		}
+	})
 	t.Run("outgoing: of a merge, the lines that no parent has", func(t *testing.T) { // WQ4.4
 		r := make(t)
 		r.write("a.md", "base\n")

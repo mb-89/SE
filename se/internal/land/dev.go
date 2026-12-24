@@ -273,14 +273,37 @@ func over(g sio.VersionControl, base, work, message string, trailers sio.Trailer
 	return "", false, nil
 }
 
-// goesOut gives what the look at the files of a push stops, and what it only tells, by the level of each rule. then ends each remedy.
-func goesOut(x sio.IO, taken []checks.Taken, chat, then string) (stop, warns []cli.Note) {
+// inCommits adds to taken, which is about the merged tree, what the commits of work send: a file that a later commit takes out goes too. Where
+// both speak of a rule only the second is told: its way out takes the file out of the commit too.
+func inCommits(x sio.IO, work string, to target, taken []checks.Taken, chat string) (checks.Sends, error) {
+	id, err := x.VCS.Tip(work)
+	if err != nil {
+		return checks.Sends{}, err
+	}
+	s, err := checks.PushTakes(x, to.remote, id, "", chat)
+	if err != nil {
+		return s, err
+	}
+	s.Sure = true // the push has just asked the remote
 	for _, e := range taken {
+		if !slices.ContainsFunc(s.Taken, func(o checks.Taken) bool { return o.Rule == e.Rule }) {
+			s.Taken = append(s.Taken, e)
+		}
+	}
+	return s, nil
+}
+
+// goesOut gives what the look at the files of a push stops, and what it only tells, by the level of each rule. then ends each remedy.
+func goesOut(x sio.IO, s checks.Sends, chat, then string) (stop, warns []cli.Note) {
+	if cause, remedy := s.Doubt(); cause != "" {
+		warns = append(warns, cli.Note{Cause: cause, Remedy: remedy})
+	}
+	for _, e := range s.Taken {
 		n := cli.Note{Cause: e.Cause, Remedy: e.Remedy + then}
-		switch checks.AtPush(x, e.Rule, chat) {
-		case "block":
+		switch level := checks.AtPush(x, e.Rule, chat); {
+		case level == "block" && s.Sure:
 			stop = append(stop, n)
-		case "warn":
+		case level != "off":
 			warns = append(warns, n)
 		}
 	}
@@ -306,7 +329,16 @@ func checked(x sio.IO, work string, to target, id string, untracked []string) (c
 	if err != nil {
 		return cli.Fail(errid.VcGit, "cannot list the files of the merge ("+vcs.Line(err)+")", "se push again"), ""
 	}
-	refused, warns := goesOut(x, taken, chat, "; commit, then se push")
+	for i := range taken {
+		taken[i].Remedy += "; commit"
+	}
+	look := checks.Sends{Taken: taken, All: true, Sure: true}
+	if to.remote != "" { // else nothing goes out
+		if look, err = inCommits(x, work, to, taken, chat); err != nil {
+			return cli.Fail(errid.VcGit, "cannot list the files of the commits ("+vcs.Line(err)+")", "se push again"), ""
+		}
+	}
+	refused, warns := goesOut(x, look, chat, "; then se push")
 	stop = append(stop, refused...)
 	lost, unseen, err := checks.LostInJoins(x, checks.Span{Remote: to.remote, From: base, To: id})
 	if err != nil {

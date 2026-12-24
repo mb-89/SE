@@ -41,12 +41,25 @@ func setHooks(x sio.IO, chat string) string {
 //
 // The act files is the look at what a commit takes: its files come on stdin, as git diff --cached --raw -z names them, and the commits that a
 // merge brings are the further words. This process looks, and the
-// sentinel hears only of what no commit takes: it knows the levels of the rules.
+// sentinel hears only of what no commit takes: it knows the levels of the rules. The act sent is the look at what a push sends.
 func gitHook(x sio.IO, args []string, stdin io.Reader, stderr io.Writer) int {
 	if state.Mode(x) != "SE" {
 		return 0
 	}
 	chat := x.Env[harness.SessionVar]
+	if len(args) == 4 && args[0] == "sent" { // the remote, the commit that goes out, and the one that the branch has there
+		out, err := checks.PushTakes(x, args[1], args[2], args[3], x.Env[harness.SessionVar])
+		if cause, remedy := out.Doubt(); err == nil && cause != "" {
+			fmt.Fprintln(stderr, "se: warning: "+cause+"; remedy: "+remedy)
+		}
+		if err == nil && !out.Sure { // it can be there already, so nothing is refused
+			for _, e := range out.Taken {
+				fmt.Fprintln(stderr, "se: warning: "+e.Cause+"; remedy: "+e.Remedy)
+			}
+			return 0
+		}
+		return eachTaken(x, out.Taken, err, stderr)
+	}
 	if len(args) == 0 || args[0] != "files" {
 		return judged(x, args, stderr)
 	}
