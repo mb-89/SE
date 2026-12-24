@@ -106,13 +106,6 @@ func (f *Fake) At(dir string) (*Fake, error) {
 
 func (f *Fake) In(dir string) (sio.Files, error) { return f.At(dir) }
 
-func (f *Fake) Rel(p string) (string, error) { return f.rel(p) }
-
-// Owner gives the module that owns p by the rules, or "".
-func (f *Fake) Owner(p string) string { return f.Owners.Owner(p) }
-
-func (f *Fake) Within(p string, dirs []string) bool { return f.within(p, dirs) }
-
 func (f *Fake) Holder(p string) (sio.Holder, bool) {
 	return f.holder(p, func(dir string) (bool, bool) {
 		se, ok := f.Repos[dir]
@@ -181,33 +174,37 @@ func (f *Fake) Update(p, by string, change func(old []byte) ([]byte, error)) err
 	return f.Seed(q, data)
 }
 
-func (f *Fake) Append(p, line, by string) error {
+// lineAt gives the key of p for a write of the line by the element by.
+func (f *Fake) lineAt(p, line, by string) (string, error) {
 	q, err := f.canWrite(p, by)
 	if err == nil {
 		err = oneLine(p, line)
 	}
 	if err != nil {
+		return "", err
+	}
+	return f.at(q)
+}
+
+func (f *Fake) Append(p, line, by string) error {
+	q, err := f.lineAt(p, line, by)
+	if err != nil {
 		return err
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	q, _ = f.at(q)
 	f.disk.Lock()
 	defer f.disk.Unlock()
 	return f.put(q, append(f.m[q], line+"\n"...))
 }
 
 func (f *Fake) Head(p, first, by string) (string, error) {
-	q, err := f.canWrite(p, by)
-	if err == nil {
-		err = oneLine(p, first)
-	}
+	q, err := f.lineAt(p, first, by)
 	if err != nil {
 		return "", err
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	q, _ = f.at(q)
 	f.disk.Lock()
 	defer f.disk.Unlock()
 	if _, ok := f.m[q]; !ok {
@@ -292,7 +289,7 @@ func (f *Fake) Mkdir(p string) error {
 	if _, ok := f.m[q]; ok {
 		return &sio.Refused{Msg: q + " is a file"}
 	}
-	for d := q; d != "." && d != "/"; d = parent(d) {
+	for d := q; d != "." && d != "/"; d = path.Dir(d) {
 		f.dirs[d] = true
 	}
 	return nil
@@ -308,7 +305,7 @@ func (f *Fake) Remove(p, by string) error {
 	defer f.disk.Unlock()
 	if _, file := f.m[k]; !file && f.isDir(k) {
 		inside := func(q string) bool { return strings.HasPrefix(q, k+"/") }
-		if slices.ContainsFunc(slices.Collect(maps.Keys(f.dirs)), inside) || slices.ContainsFunc(slices.Collect(maps.Keys(f.m)), inside) {
+		if slices.ContainsFunc(slices.AppendSeq(slices.Collect(maps.Keys(f.dirs)), maps.Keys(f.m)), inside) {
 			return &sio.Refused{Msg: p + " is a folder with files in it"}
 		}
 		delete(f.dirs, k)
@@ -355,15 +352,4 @@ func (f *Fake) Snapshot() map[string][]byte {
 		out[k] = append([]byte(nil), v...)
 	}
 	return out
-}
-
-func parent(p string) string {
-	i := strings.LastIndex(p, "/")
-	if i < 0 {
-		return "."
-	}
-	if i == 0 {
-		return "/"
-	}
-	return p[:i]
 }

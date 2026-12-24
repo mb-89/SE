@@ -154,8 +154,8 @@ func (r Rules) under(q, root string) (string, bool) {
 	return strings.CutPrefix(q, strings.TrimSuffix(root, "/")+"/")
 }
 
-// within says whether the absolute path p is in the temp folder or in one of dirs (sio.Files.Within).
-func (r Rules) within(p string, dirs []string) bool {
+// Within: see sio.Files.
+func (r Rules) Within(p string, dirs []string) bool {
 	q := clean(p)
 	if !abs(q) {
 		return false
@@ -199,8 +199,11 @@ func abs(q string) bool { return path.IsAbs(q) || sio.Drive(q) }
 // clean cleans a path with "/" for every separator.
 func clean(p string) string { return path.Clean(strings.ReplaceAll(p, "\\", "/")) }
 
-// rel gives p as a path of the repository (sio.Files.Rel).
-func (r Rules) rel(p string) (string, error) {
+// Owner: see sio.Files.
+func (r Rules) Owner(p string) string { return r.Owners.Owner(p) }
+
+// Rel: see sio.Files.
+func (r Rules) Rel(p string) (string, error) {
 	q, a, err := r.where(p)
 	if err != nil || a != repo {
 		return "", &sio.Refused{Msg: p + " is outside the repository"}

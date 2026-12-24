@@ -26,7 +26,10 @@ func (r Real) exclude(full string) {
 		return
 	}
 	list := excludes(r.Root)
-	if list == "" || r.lacks(r.read(list)) == "" {
+	if list == "" {
+		return
+	}
+	if now, _ := r.Memory.read(list, false); r.lacks(now) == "" {
 		return
 	}
 	unlock, err := r.lock(list)
@@ -45,16 +48,6 @@ func (r Real) exclude(full string) {
 		}
 		_ = Replace(list, []byte(text+more), 0o644)
 	}
-}
-
-// read gives the bytes of the file full, from the memory while the file is the same; none for a file that does not read.
-func (r Real) read(full string) (b []byte) {
-	if r.Memory == nil {
-		b, _ = ReadWhole(full)
-	} else {
-		b, _ = r.Memory.read(full, false)
-	}
-	return b
 }
 
 // lacks gives the lines that the list does not have, with their head; "" for none.

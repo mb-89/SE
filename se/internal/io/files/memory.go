@@ -117,23 +117,18 @@ func (m *Memory) Beside(name string, make func() any) any {
 
 // Patient gives the files f for a reader that has time: it rather waits a moment than opens a file for nothing. It waits
 // for the kept memory at a start, and for a file that changed just now.
-func Patient(f sio.Files) sio.Files {
-	r, ok := f.(Real)
-	if !ok {
-		return f
-	}
-	r.patient = true
-	return r
-}
+func Patient(f sio.Files) sio.Files { return paced(f, true) }
 
 // Hurried gives the files f for a reader in whose place an agent or a person waits, as after an edit: it opens a file that
 // changed just now, and the next reader opens it once more.
-func Hurried(f sio.Files) sio.Files {
+func Hurried(f sio.Files) sio.Files { return paced(f, false) }
+
+func paced(f sio.Files, patient bool) sio.Files {
 	r, ok := f.(Real)
 	if !ok {
 		return f
 	}
-	r.patient = false
+	r.patient = patient
 	return r
 }
 
@@ -169,8 +164,11 @@ func stamp(full string) (s Stamp, ok bool, err error) {
 // errNoFile says that a pipe or a device stands there, or a link to one: a read of it can wait for ever.
 var errNoFile = errors.New("no regular file")
 
-// read is readFile, and reads a pipe or a device too.
+// read is readFile, and reads a pipe or a device too. With no memory it opens the file.
 func (m *Memory) read(full string, patient bool) ([]byte, error) {
+	if m == nil {
+		return ReadWhole(full)
+	}
 	b, err := m.readFile(full, patient)
 	if errors.Is(err, errNoFile) {
 		return ReadWhole(full)

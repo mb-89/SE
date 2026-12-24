@@ -66,14 +66,14 @@ func (r Real) rules() Rules {
 			r.Repo = filepath.ToSlash(abs)
 		}
 	}
-	r.Rules.real = RealPath
+	r.Rules.real = realPath
 	return r.Rules
 }
 
-// RealPath gives the absolute path p with its symbolic links resolved and, on Windows, its short 8.3 names made
+// realPath gives the absolute path p with its symbolic links resolved and, on Windows, its short 8.3 names made
 // long (CI1.5): the longest part of it that exists is resolved, and the rest (a file not written yet) is added as it
 // is. A link to a target that does not exist yet leads there all the same (up to 40 such links, as the disk allows).
-func RealPath(p string) string {
+func realPath(p string) string {
 	dir, rest := long(filepath.FromSlash(p)), ""
 	for links := 0; ; {
 		if d, err := filepath.EvalSymlinks(dir); err == nil {
@@ -94,6 +94,9 @@ func RealPath(p string) string {
 		dir, rest = up, filepath.Join(filepath.Base(dir), rest)
 	}
 }
+
+// RealPath is realPath for another door.
+func RealPath(p string) string { return realPath(p) }
 
 // Same says whether a and b are names of one folder or file that is there.
 func Same(a, b string) bool {
@@ -122,12 +125,9 @@ func (r Real) In(dir string) (sio.Files, error) {
 	return r, nil
 }
 
-func (r Real) Rel(p string) (string, error) { return r.rules().rel(p) }
+func (r Real) Rel(p string) (string, error) { return r.rules().Rel(p) }
 
-// Owner gives the module that owns p by the rules, or "".
-func (r Real) Owner(p string) string { return r.Rules.Owners.Owner(p) }
-
-func (r Real) Within(p string, dirs []string) bool { return r.rules().within(p, dirs) }
+func (r Real) Within(p string, dirs []string) bool { return r.rules().Within(p, dirs) }
 
 // Holder finds the repository by its .git (a folder, or a file in a worktree) and an SE project by the mark in its se.yaml.
 func (r Real) Holder(p string) (sio.Holder, bool) {
@@ -149,17 +149,13 @@ func (r Real) Read(p string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	full := r.full(q, a)
-	var b []byte
-	switch {
-	case r.Memory == nil: // the hub's own files are no files of a project
-		b, err = ReadWhole(full)
-	case a == repo:
-		if b, err = r.Memory.readFile(full, r.patient); errors.Is(err, errNoFile) {
-			return nil, &sio.Refused{Msg: p + " is no regular file"}
-		}
-	default:
-		b, err = r.Memory.read(full, r.patient)
+	read := r.Memory.read
+	if r.Memory != nil && a == repo { // else it is no file of a project, such as one of the hub
+		read = r.Memory.readFile
+	}
+	b, err := read(r.full(q, a), r.patient)
+	if errors.Is(err, errNoFile) {
+		return nil, &sio.Refused{Msg: p + " is no regular file"}
 	}
 	if gone(err) {
 		return nil, sio.ErrNotFound
