@@ -45,7 +45,7 @@ Issue #2985, also open, belongs to decision 3: it says that a bless and the back
 
 ## What the sweep builds first
 
-1. **One wire for 11 integration tests, about 40 lines.** Their tests exist in Go and pass. The generator of the cases takes the line as done when a
+1. **One wire for 11 integration tests, about 40 lines.** For ten of them the tests exist in Go and pass; IT10 needs a new one. The generator of the cases takes the line as done when a
    Go test names it, such as `// serves: IT32`. Each test then runs once, where it stands. A case that starts the test again would run it twice.
    The check of the trace must know these IDs. That is not tried yet.
 2. **The count.** `debt.py` finds the open issue of a story line by its ID. It never does so for an integration test: it does not compare the
