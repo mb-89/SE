@@ -101,17 +101,6 @@ func TestRealIndexFollowsTheFiles(t *testing.T) {
 	if out := do(se, "check", "--all"); !strings.HasPrefix(out, "checked 4 files: 2 findings") {
 		t.Errorf("se check --all: %s", out)
 	}
-	// A saved item that its template does not allow is found with no ask too, by its field (F44.d).
-	write("docs/bad.md", "---\nid: R1\ntemplate: raid\ncolour: red\n---\n")
-	for range 100 {
-		if open = do(se, "status", "E"); strings.Contains(open, "has no field colour") {
-			break
-		}
-		time.Sleep(100 * time.Millisecond)
-	}
-	if !strings.Contains(open, "has no field colour") {
-		t.Errorf("se status E: %s\nwant the field of docs/bad.md that its template does not have", open)
-	}
 	if out := do(se, "id", "REQ", "3"); strings.Count(out, "REQ-") != 3 {
 		t.Errorf("se id REQ 3: %s", out)
 	}

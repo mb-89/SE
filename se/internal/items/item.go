@@ -66,7 +66,7 @@ type Server struct {
 }
 
 // NewServer gives the responder over the index x and the working tree. The template check of a put is the
-// reporter's (PS2.2).
+// reporter's (PS2.2): give Reporter.CheckItems switches it on.
 func NewServer(x *Index, tree sio.Files) *Server {
 	t := resolve.BuiltinTable()
 	return &Server{x: x, tree: tree, items: files.Owners(t.Items), remedies: t.Remedy}

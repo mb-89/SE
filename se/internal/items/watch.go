@@ -43,7 +43,7 @@ type WatchOptions struct {
 	Clock  sio.Clock // the clock port: the timer of a burst
 	Window time.Duration
 	// Reporter, when set, reports the findings of the index at start and after each burst that changed it (IT1.5), or that
-	// changed what they rest on (templatesRestOn).
+	// changed what they rest on (versionsRestOn).
 	Reporter *Reporter
 	// Also, when set, says of a file that is no Markdown, or is gone, whether items/changed names it too: a reader
 	// follows it.
@@ -113,9 +113,7 @@ func Watch(x *Index, o WatchOptions) (*Watcher, error) {
 		return nil, fmt.Errorf("items: write %s: %w", ChangedName, err)
 	}
 	if o.Reporter != nil {
-		if err := o.Reporter.Index(x); err != nil {
-			return nil, fmt.Errorf("items: write %s: %w", FindingsName, err)
-		}
+		w.untold = o.Reporter.Index(x) != nil // the index is there without them, and the next burst tells them
 	}
 	if err := w.tell(); err != nil {
 		return nil, err
@@ -456,9 +454,9 @@ func (w *Watcher) flush(pending map[string]bool, lost, waited bool) Burst {
 	if err := w.tell(); err != nil {
 		fail(err)
 	}
-	if w.o.Reporter != nil && (w.untold || len(apply) > 0 || len(b.Gone) > 0 || slices.ContainsFunc(others, templatesRestOn)) {
+	if w.o.Reporter != nil && (w.untold || len(apply) > 0 || len(b.Gone) > 0 || slices.ContainsFunc(others, versionsRestOn)) {
 		err := w.o.Reporter.Index(w.x)
-		if w.untold = err != nil; w.untold { // the next burst tells them
+		if w.untold = err != nil; w.untold {
 			fail(fmt.Errorf("items: write %s: %w", FindingsName, err))
 		}
 	}

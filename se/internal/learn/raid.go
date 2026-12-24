@@ -5,11 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/keep"
 )
@@ -24,11 +26,35 @@ const (
 
 // entry is one entry of the register. Closed: it cannot come true any more.
 type entry struct {
-	ID, Type, Probability, Impact, Tripwire, Check, State string
+	ID, Type, Probability, Impact, Tripwire, Check, State, Template string
 
 	Text   string `yaml:"-"`
 	Closed bool   `yaml:"-"`
 }
+
+// unclear says what of e SE cannot read as the template se-std/item/raid has it, so that it could miss a high risk; "" for nothing.
+func (e entry) unclear() string {
+	kinds := []string{"risk", "assumption", "issue", "dependency", "decision", "debt"}
+	if !slices.Contains(kinds, e.Type) {
+		return fmt.Sprintf("the type is %q; it is one of %s", e.Type, strings.Join(kinds, ", "))
+	}
+	if n, err := strconv.Atoi(e.Impact); e.Type == "risk" && (err != nil || n < 1 || n > 5) {
+		return fmt.Sprintf("the impact of the risk is %q; it is a number from 1 to 5", e.Impact)
+	}
+	return ""
+}
+
+// unread is a register that SE cannot read whole: a risk could be left out in silence.
+type unread struct{ cause, remedy string }
+
+func (u *unread) Error() string { return u.cause + "; " + u.remedy }
+
+// Refusal gives what a release says of it (api.AsRefusal).
+func (u *unread) Refusal() (errid.ID, string, string) {
+	return errid.LearnRaidUnread, u.cause, u.remedy + ", then se release"
+}
+
+func wrongRegister(cause, remedy string) error { return &unread{cause, remedy} }
 
 // entryName is the name of a file that is an entry: R1, DEC14.
 var entryName = regexp.MustCompile(`^[A-Z]+-?[0-9]+$`)
@@ -36,8 +62,8 @@ var entryName = regexp.MustCompile(`^[A-Z]+-?[0-9]+$`)
 // loadRaid reads the register from f; no folder: no entries. A file with another name, such as README.md, is none.
 func loadRaid(f sio.Files) ([]entry, error) {
 	if b, err := f.Read(raidTable); err == nil && strings.Contains(string(b), raidFormat) { // no risk is left out in silence
-		return nil, errors.New(raidTable + " is the table of an older SE, which is read no more: write each open entry into a file of its own, such as " +
-			raidFolder + "/R1.md, by the template se-std/item/raid, and delete the table")
+		return nil, wrongRegister(raidTable+" is the table of an older SE, which is read no more", "write each open entry into a file of its own, such as "+
+			raidFolder+"/R1.md, by the template se-std/item/raid, and delete the table")
 	}
 	names, err := f.List(raidFolder)
 	if errors.Is(err, sio.ErrNotFound) {
@@ -59,18 +85,21 @@ func loadRaid(f sio.Files) ([]entry, error) {
 		c, ok := keep.Cut(b)
 		if !ok {
 			if entryName.MatchString(id) { // it would count as no risk
-				return nil, errors.New(p + " has no front matter; write its type and its state there, as the template se-std/item/raid has them")
+				return nil, wrongRegister(p+" has no front matter", "write its type and its state there, as the template se-std/item/raid has them")
 			}
 			continue
 		}
 		var e entry
 		if err := yaml.Unmarshal([]byte(c.Head), &e); err != nil {
-			return nil, fmt.Errorf("%s: %w", p, err)
+			return nil, wrongRegister(p+": "+err.Error(), "correct the front matter of "+p)
 		}
 		e.ID = cmp.Or(e.ID, id)
 		text, _, _ := strings.Cut(strings.TrimSpace(keep.LF(c.Body)), "\n\n")
 		e.Text = strings.Join(strings.Fields(text), " ")
 		e.Closed = e.State != "" && e.State != "open" && e.State != "accepted"
+		if no := e.unclear(); !e.Closed && no != "" && (entryName.MatchString(id) || strings.Contains(e.Template, "raid")) { // it would count as no risk
+			return nil, wrongRegister(p+": "+no, "correct it in "+p+", as se check "+p+" says")
+		}
 		out = append(out, e)
 	}
 	return out, nil
