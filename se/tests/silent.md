@@ -202,6 +202,7 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `testsel/leg.go leg: x.VCS.Head` | there is no such file | It is refused, with another cause. |
 | `testsel/list.go Checks: x.Files.Read` | nothing wrong | The check runs again. |
 | `testsel/list.go readers: listOf` | the list names no test | The run of the checks reads the same list, and stops. |
+| `testsel/listkept.go fromOutside: moduleDirs` | the module names a folder outside | It is the strict side: go is asked. |
 | `testsel/listkept.go fromOutside: x.Files.Read` | nothing wrong | Go is asked again. |
 | `testsel/listkept.go listed: x.Files.Read` | nothing wrong | Go is asked again. |
 | `testsel/listkept.go listed: s.beside, 2 times` | nothing wrong | Go is asked again, and its answer is not kept. |
@@ -216,6 +217,18 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `testsel/listkept.go remembered: x.Files.Read` | nothing wrong | Go is asked again. |
 | `testsel/listkept.go remembered: differ` | nothing wrong | Go is asked again. |
 | `testsel/listkept.go write: x.Files.Write` | nothing wrong | Go is asked again. |
+| `testsel/golisted.go told: x.Files.Read` | the file says something else | It is the strict side: go is asked. |
+| `testsel/listkept.go listed: goSettings` | the settings are others | It is the strict side: go is asked. |
+| `testsel/listkept.go listed: listReads` | go would read something else | It is the strict side: go is asked. |
+| `testsel/listkept.go saw: goSettings` | nobody knows the settings any more | No push takes the list then: go is asked. |
+| `testsel/listkept.go watch: goSettings` | nobody knows the settings | No push takes the list then: go is asked. |
+| `testsel/listkept.go watch: listReads` | nobody knows what go read | No push takes the list then: go is asked. |
+| `testsel/listreads.go agrees: x.Files.List` | the list is not that of the folder | It is the strict side: go is asked. |
+| `testsel/listreads.go goSettings: x.Files.Rel` | the go.work is outside | It is the strict side: go is asked. |
+| `testsel/listreads.go one: r.x.Files.List, 2 times` | it is no folder | It is read as a file then, and an error of that is told. |
+| `testsel/listreads.go one: r.x.Files.Look` | it is no plain file | It is read as a folder, then as a file, and an error of that is told. |
+| `testsel/listreads.go one: r.x.Files.Read` | it is no plain file | The disk is asked what it is. |
+| `testsel/listreads.go still: x.Files.Stamp` | nobody can tell whether it changed | No push takes the list then: go is asked. |
 | `testsel/mutaterun.go Mutate: x.Files.Remove` | nothing wrong | It breaks a copy of the code to find weak tests. It decides nothing. |
 | `testsel/mutaterun.go chosen: w.x.VCS.Show` | nothing wrong | It breaks a copy of the code to find weak tests. It decides nothing. |
 | `testsel/mutaterun.go copyTree: w.disk.Read` | nothing wrong | It breaks a copy of the code to find weak tests. It decides nothing. |

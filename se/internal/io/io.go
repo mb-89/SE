@@ -63,6 +63,9 @@ type Files interface {
 	// file. A link, a folder, a pipe or a device is refused: only a file has a size, and a pipe would never answer.
 	Look(path string, most int) (size int64, start []byte, err error)
 	List(dir string) ([]string, error)
+	// Stamp tells one state of the file or the folder from another without reading it: a change of a file, also one that was put back, gives
+	// another one, and so does a name that comes into a folder or goes. An error where nobody can tell: nothing is there, or it changes just now.
+	Stamp(path string) (string, error)
 	// Owner gives the module that owns the path p by the owns: of the modules (MOD1.5), or "" for the person's.
 	Owner(p string) string
 	// Remove removes the file or the empty folder; a missing one is no error, a folder with files in it is. The same
