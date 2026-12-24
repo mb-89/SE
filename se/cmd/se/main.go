@@ -45,7 +45,6 @@ import (
 	"se/internal/settings"
 	"se/internal/toolfile"
 	"se/internal/tools"
-	"se/internal/vc"
 	"se/internal/work"
 )
 
@@ -221,15 +220,11 @@ func seHub(env map[string]string, top string, static *hub.Static, mem *files.Mem
 		if hub.Off(env) { // the benchmark's run with the hub off (HUB1.3): route inside this process
 			b, err := hub.OpenSE(nil, clock.Real{}, env, top, c, hub.Options{Static: static})
 			if err == nil { // no daemon: this process runs the daemon's parts of one workspace itself (PS1.5)
-				startSettings(disk(settings.ModuleName, mem, env, top, nil), b, clock.Real{})
-				x := gate.For(process.ModuleName, sio.IO{Env: env, Files: world.Disk(mem, env, top), VCS: mygit.Real(mem, top)})
-				processpart.Steps(x.Files, x.VCS, b)
+				here := host.Host{Env: env, Memory: mem, Each: func(start func(string, sio.Hub) func()) { start(top, b) }}
+				_, _ = both(settingsPart(), processpart.Run)(here)
 				theSentinel().Start(mem, env, top, b, nil, nil)
 				_, _ = hub.ServeServices(b, releases.This(), nil)
-				startVCRead(mygit.Real(mem, top), mem, env, top, b, vc.NewIDs(), nil)
-				for _, a := range append(app.Answerers(), pagesAnswers(), helpAnswers()) {
-					startAnswers(mem, env, top, b, a, nil)
-				}
+				_, _ = both(vcPart(), answers(append(app.Answerers(), pagesAnswers(), helpAnswers())...))(here)
 				startItems(mem, env, top, b, false, nil)
 				work.Start(top, disk(work.ModuleName, mem, env, top, nil), process.Source{}, b)
 			}

@@ -33,9 +33,7 @@ func helpAnswers() app.Answerer {
 func answers(as ...app.Answerer) host.Part {
 	var ps []host.Part
 	for _, a := range as {
-		ps = append(ps, each(func(h host.Host, top string, hb sio.Hub) func() {
-			return startAnswers(files.Of(h.Memory), h.Env, top, hb, a, h.Refused)
-		}))
+		ps = append(ps, answersOf(a))
 	}
 	return both(ps...)
 }
@@ -69,21 +67,23 @@ func both(ps ...host.Part) host.Part {
 	}
 }
 
-// startAnswers runs the answers a on the bus h of the workspace at top, over the real modules of the workspace, and gives
-// the stop. Answers that do not start leave their requests with no responder: the caller is told so.
-func startAnswers(mem *files.Memory, env map[string]string, top string, h sio.Hub, a app.Answerer, told func(error)) func() {
-	var opened []*vcs.Real // the git modules: each keeps a git process for its reads
-	x := modules(top, env, &opened, nil, mem, time.Time{})
-	x.Hub, x.Refused = h, told
-	stop, err := a.Serve(x)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "se: the answers of %s do not start in %s\n%s\n", a.Module, top, cli.RefusedLine(err))
-		stop = func() {}
-	}
-	return func() {
-		stop()
-		for _, g := range opened {
-			_ = g.Close()
+// answersOf runs the answers a over the real modules of each workspace. Answers that do not start leave their requests with no
+// responder: the caller is told so.
+func answersOf(a app.Answerer) host.Part {
+	return each(func(h host.Host, top string, hb sio.Hub) func() {
+		var opened []*vcs.Real // the git modules: each keeps a git process for its reads
+		x := modules(top, h.Env, &opened, nil, files.Of(h.Memory), time.Time{})
+		x.Hub, x.Refused = hb, h.Refused
+		stop, err := a.Serve(x)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "se: the answers of %s do not start in %s\n%s\n", a.Module, top, cli.RefusedLine(err))
+			stop = func() {}
 		}
-	}
+		return func() {
+			stop()
+			for _, g := range opened {
+				_ = g.Close()
+			}
+		}
+	})
 }

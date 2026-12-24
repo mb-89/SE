@@ -4,7 +4,6 @@ import (
 	"se/internal/gate"
 	sio "se/internal/io"
 	"se/internal/io/files"
-	"se/internal/io/vcs"
 	"se/internal/items"
 	"se/internal/module/host"
 	"se/internal/module/world"
@@ -20,44 +19,36 @@ import (
 func vcPart() host.Part {
 	ids := vc.NewIDs()
 	return each(func(h host.Host, top string, hb sio.Hub) func() {
-		return startVCRead(mygit.Real(files.Of(h.Memory), top), files.Of(h.Memory), h.Env, top, hb, ids, h.Refused)
-	})
-}
-
-// startVCRead answers vc/read and ids/take on h over the Git g and the files of the workspace at top, and gives the
-// stop, which closes g.
-func startVCRead(g *vcs.Real, mem *files.Memory, env map[string]string, top string, h sio.Hub, ids *vc.IDs, told func(error)) func() {
-	p, err := h.Port(vc.ModuleName)
-	if err != nil {
-		_ = g.Close()
-		return func() {}
-	}
-	x := gate.For(vc.ModuleName, sio.IO{Env: env, Refused: told, Files: world.Disk(mem, env, top), VCS: g})
-	stop, err := p.Answer("vc/read", func(ask msg.Message) ([]msg.Message, error) {
-		data, err := msg.Encode(ask)
+		p, err := hb.Port(vc.ModuleName)
 		if err != nil {
-			return nil, err
+			return func() {}
 		}
-		m, err := vc.Serve(x.VCS, data)
-		if err != nil {
-			return nil, err
+		g := mygit.Real(files.Of(h.Memory), top)
+		x := gate.For(vc.ModuleName, sio.IO{Env: h.Env, Refused: h.Refused, Files: world.Disk(files.Of(h.Memory), h.Env, top), VCS: g})
+		w := vc.Workspace{Files: x.Files, VCS: x.VCS, IDs: ids, By: files.Owners(resolve.BuiltinTable().Owners).Owner("se.yaml"),
+			Branches: vc.NewBranchIDs(),
+			Used: func(prefix string, ids []string) ([]string, int, error) {
+				return items.AskUsed(hb, vc.ModuleName, prefix, ids)
+			}}
+		stop, err := p.Answer("vc/read", func(ask msg.Message) ([]msg.Message, error) {
+			data, err := msg.Encode(ask)
+			if err != nil {
+				return nil, err
+			}
+			m, err := vc.Serve(x.VCS, data)
+			if err != nil {
+				return nil, err
+			}
+			return []msg.Message{m}, nil
+		})
+		if err == nil {
+			var stopTake func()
+			if stopTake, err = p.Answer("ids/take", func(ask msg.Message) ([]msg.Message, error) { return vc.TakeAsk(w, ask) }); err == nil {
+				return func() { stopTake(); stop(); _ = g.Close() }
+			}
+			stop()
 		}
-		return []msg.Message{m}, nil
+		_ = g.Close()
+		return func() {}
 	})
-	if err != nil {
-		_ = g.Close()
-		return func() {}
-	}
-	w := vc.Workspace{Files: x.Files, VCS: x.VCS, IDs: ids, By: files.Owners(resolve.BuiltinTable().Owners).Owner("se.yaml"),
-		Branches: vc.NewBranchIDs(),
-		Used: func(prefix string, ids []string) ([]string, int, error) {
-			return items.AskUsed(h, vc.ModuleName, prefix, ids)
-		}}
-	stopTake, err := p.Answer("ids/take", func(ask msg.Message) ([]msg.Message, error) { return vc.TakeAsk(w, ask) })
-	if err != nil {
-		stop()
-		_ = g.Close()
-		return func() {}
-	}
-	return func() { stopTake(); stop(); _ = g.Close() }
 }
