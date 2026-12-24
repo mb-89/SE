@@ -10,7 +10,6 @@ import (
 	"se/internal/derived"
 	sio "se/internal/io"
 	"se/internal/learn/retro/tracked"
-	"se/internal/sentinel/line"
 	"se/internal/state"
 )
 
@@ -74,7 +73,7 @@ func aRetro(sio.IO, *checkRun, string, []byte) []Finding {
 }
 
 // Taken is a refusal of one of the looks at the files of a commit or a push.
-type Taken = line.Entry
+type Taken struct{ Rule, Cause, Remedy string }
 
 // Staged is a file as a commit takes it from the index: the id of its blob, "" for one that the commit takes away, and that of the blob
 // which HEAD has there, "" for a new name.
@@ -292,22 +291,17 @@ func (c committed) Look(p string, most int) (int64, []byte, error) {
 	return c.git.Object(c.id+":"+p, most)
 }
 
-// LineTakes gives the refusals of the commit of the shell line rd, before it runs: what CommitTakes gives, as far as the line
-// says what it takes, but for the files that SE derived (Views). It is for a repository where no hook of SE stands. untracked and
-// changed are the files that are not committed.
-func LineTakes(x sio.IO, untracked, changed []string, rd line.Reading, chat string) []Taken {
-	// a file that Git does not track only when the line adds it; the others are staged or known
-	all := slices.Concat(slices.DeleteFunc(slices.Clone(untracked), func(p string) bool { return !line.Takes(rd.Adds, p) }), changed)
-	named := slices.DeleteFunc(slices.Clone(rd.Forced), func(p string) bool { // git add -f takes a file that Git ignores
-		return slices.Contains(untracked, p) || slices.Contains(changed, p)
-	})
+// LineTakes gives the refusals of the commit of a shell line, before it runs: what CommitTakes gives, as far as the line
+// says what it takes, but for the files that SE derived (Views). It is for a repository where no hook of SE stands. all are the files
+// that it can take, and ignored those that it takes though Git ignores them.
+func LineTakes(x sio.IO, all, ignored []string, chat string) []Taken {
 	allowed := AllowedIn(x, chat)
 	allowed.Quick = true
 	out, err := private(x, "HEAD", all)
 	if err != nil { // nobody knows whether HEAD holds them, so each counts as new
 		out, _ = private(x, "", all)
 	}
-	return slices.Concat(out, heavy(x, []string{"HEAD", "MERGE_HEAD"}, slices.Concat(all, named), allowed))
+	return slices.Concat(out, heavy(x, []string{"HEAD", "MERGE_HEAD"}, slices.Concat(all, ignored), allowed))
 }
 
 // Takes gives the refusals for files that come to what the commit base holds; "": it holds nothing.
@@ -372,25 +366,12 @@ func heavy(x sio.IO, bases, files []string, allowed Allowed) (out []Taken) {
 // fewReads is how many changed files Views reads before it asks Git which of them are staged.
 const fewReads = 20
 
-// Views gives the cause and the remedy of the git commit of the shell line rd that takes a file which SE derived (PS2.4), or "".
-// untracked and changed are the files that are not committed, as VersionControl.Uncommitted gives them. A commit takes
-// what is staged and what the line names; any other file, also a derived one that Git holds, does not stop it.
-func Views(x sio.IO, untracked, changed []string, rd line.Reading) (cause, remedy string, err error) {
-	var takes, rest []string
-	for _, p := range untracked {
-		if derived.Viewable(p) && line.Takes(rd.Adds, p) {
-			takes = append(takes, p)
-		}
-	}
-	for _, p := range changed {
-		switch {
-		case !derived.Viewable(p):
-		case line.Takes(rd.Adds, p) || line.Takes(rd.Updates, p):
-			takes = append(takes, p)
-		default:
-			rest = append(rest, p)
-		}
-	}
+// Views gives the cause and the remedy of the git commit of a shell line that takes a file which SE derived (PS2.4), or "".
+// takes are the files that the line names, and rest the other ones that changed. A commit takes what is staged and what the line
+// names; any other file, also a derived one that Git holds, does not stop it.
+func Views(x sio.IO, takes, rest []string) (cause, remedy string, err error) {
+	other := func(p string) bool { return !derived.Viewable(p) }
+	takes, rest = slices.DeleteFunc(takes, other), slices.DeleteFunc(rest, other)
 	among, _ := derived.Home(x.Files, rest)
 	if len(rest) > fewReads || among != "" { // else no start of Git: none of them is a view
 		staged, err := x.VCS.Staged()

@@ -518,6 +518,9 @@ func (rd *Reading) adds(at string, args []string) {
 	}
 }
 
+// Takes says whether git add of the line takes the path p of the repository.
+func (rd Reading) Takes(p string) bool { return Takes(rd.Adds, p) }
+
 // Takes says whether one of the paths or patterns of Adds or Updates takes the path p of the repository.
 func Takes(adds []string, p string) bool {
 	return slices.ContainsFunc(adds, func(a string) bool {

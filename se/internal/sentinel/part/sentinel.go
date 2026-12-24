@@ -72,24 +72,37 @@ func Sentinel(port sio.HubPort, ms []*resolve.Manifest, at func(cwd string) (sio
 		none := x.Install == "" // with no SE installed no hook finds one
 		if none || slices.Contains(missing, "commit-msg") {
 			// Else the hook of a commit looks at its files. A look here walks the whole tree before each commit, and guesses what the line takes.
-			p.Adds = func(rd line.Reading) []line.Entry {
+			p.Adds = func(rd line.Reading) (out []line.Entry) {
 				o, err := uncommitted()
 				if err != nil {
 					return []line.Entry{unseen("commit", err, "git show --stat")}
 				}
-				return checks.LineTakes(x, o.untracked, o.changed, rd, a.Session)
+				// a file that Git does not track only when the line adds it; the others are staged or known
+				all := append(only(o.untracked, rd.Takes), o.changed...)
+				ignored := only(rd.Forced, func(p string) bool { return !slices.Contains(o.untracked, p) && !slices.Contains(o.changed, p) })
+				for _, t := range checks.LineTakes(x, all, ignored, a.Session) {
+					out = append(out, line.Entry{Rule: t.Rule, Cause: t.Cause, Remedy: t.Remedy})
+				}
+				return out
 			}
 			p.Home = func(rd line.Reading) (cause, remedy string) {
 				o, err := uncommitted()
 				if err != nil {
 					return "", ""
 				}
-				cause, remedy, _ = checks.Views(x, o.untracked, o.changed, rd) // Git that does not answer stops the commit itself
+				named := func(p string) bool { return rd.Takes(p) || line.Takes(rd.Updates, p) }
+				takes := append(only(o.untracked, rd.Takes), only(o.changed, named)...)
+				cause, remedy, _ = checks.Views(x, takes, only(o.changed, func(p string) bool { return !named(p) })) // Git that does not answer stops the commit itself
 				return cause, remedy
 			}
 		}
 		return p, done
 	}), nil
+}
+
+// only gives the paths ps that is says yes to, in a list of their own.
+func only(ps []string, is func(string) bool) []string {
+	return slices.DeleteFunc(slices.Clone(ps), func(p string) bool { return !is(p) })
 }
 
 // unseen says that nobody looked at the files of the act, for Git did not answer; look is the command that shows them. It warns.
