@@ -17,7 +17,7 @@ import (
 	"se/internal/testkit/hubkit"
 )
 
-// minuteSuite is the contract suite of clock/minute (verification.md, CL1: 3 tests). It runs on the fake clock
+// minuteSuite is the contract suite of clock/minute (CL1: 3 tests). It runs on the fake clock
 // always and on the real clock with SE_REAL=1. advance moves the clock; nil for the real clock, which skips the
 // parts that need the minute to turn.
 func minuteSuite(t *testing.T, c sio.Clock, advance func(time.Duration)) {

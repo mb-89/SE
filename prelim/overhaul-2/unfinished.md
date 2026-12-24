@@ -77,7 +77,7 @@ lines of story 3.2 wait for #2527 and #2528.
 | Benchmark | `stories/story-09-develop-and-release-se.md` | The two parts of the usage: "Answer, or start the benchmark by hand at any time", and "Let it run in its own session, and read its report" | (gone) |
 | Benchmark | `stories/README.md` | They change it, release it and run the benchmark, while you work on. | They change it and release it, while you work on. |
 | Benchmark | `use-cases/README.md` | The link to UC13 in the list of the use cases | (gone) |
-| Benchmark | `ch6/i2/packages.yaml`, `packages.md`, `verification.md` | The parts of the plan name F55, F63 and IF7 | The parts stay, without these IDs. Four of them name no requirement now |
+| Benchmark | `ch6/i2/packages.yaml` | The parts of the plan name F55, F63 and IF7 | The parts stay, without these IDs. Four of them name no requirement now |
 | Benchmark | `requirements/F22.md` | Where the benchmark component is installed, the overhaul asks whether to run the benchmark (F55.a). | (gone) |
 | Benchmark | `requirements/IF4.md` | retro report, benchmark ask, documentation | retro report, documentation |
 | Benchmark * | `requirements/Q1.md` | Analysis of benchmark runs over a build and a few changes, at each overhaul (F22.g). | Analysis at each overhaul (F22.g): the sessions since the last one. The time of a small fixed task, with SE and with a plain agent, counts too (`se bench --agent`). |
@@ -93,7 +93,6 @@ lines of story 3.2 wait for #2527 and #2528.
 | Benchmark | `requirements/IF7.md` | IF7 Benchmark suites: all of it | (gone) |
 | Benchmark | `use-cases/UC13-benchmark-a-version.md` | UC13 Benchmark a version: all of it | (gone) |
 | Named values | `requirements/F63.md` | F63 Named values: all of it | (gone) |
-| Benchmark | `ch7/i2/packages/BM1.2.md` | serves: [F55.a, F55.b, F55.c, IF7.a, IF7.b, DEC19] | serves: [DEC19] |
 | Benchmark | `requirements/IF4.md` | traces: [..., UC12, UC13, UC14, ...] | traces: [..., UC12, UC14, ...] |
 | Benchmark | `ch6/i2/integration.yaml` | IT22: "the retro report, the benchmark ask, the release confirmation" | IT22: "the retro report, the release confirmation" |
 
