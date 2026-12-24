@@ -8,6 +8,9 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
+
+	"se/internal/testkit/real"
 )
 
 // sample is a module with a plain package, one with real programs, one with faults, and files of one system.
@@ -168,6 +171,7 @@ func TestJudgeIsRedForWhatIsMissing(t *testing.T) {
 		"a test failed":            {but(Plain, "TestA1", is("fail", "")), passed, "a TestA1 failed", "", ""},
 		"a test has no result":     {but(Real, "TestFaults", nil), passed, "c TestFaults has no result", "", ""},
 		"no real module":           {but(Real, "TestRealB", is("skip", "real git: set SE_REAL=1")), passed, "without the real modules", "", ""},
+		"a paid agent":             {but(Real, "TestRealB", is("skip", real.PaidSkip)), passed, "", "", "each start is paid"},
 		"no tool":                  {but(Real, "TestRealB", is("skip", "no node here")), passed, "", "", "no node here"},
 		"a skip where none counts": {but(Plain, "TestRealB", is("skip", "real git: set SE_REAL=1")), passed, "", "", ""},
 		"a red part":               {good, passed[1:], passed[0] + ": did not end with success", "", ""},
@@ -197,6 +201,27 @@ func TestJudgeIsRedForWhatIsMissing(t *testing.T) {
 	}
 	if v := (Plan{}).Judge(nil, nil); len(v.Red) != 2 {
 		t.Errorf("an empty plan: %q", v.Red)
+	}
+}
+
+// Q11: a battery that works for more than 15 minutes is a finding, and it names the job that ended last. The wait for a machine is no work.
+func TestSlowNamesTheLongestJob(t *testing.T) {
+	at := func(m int) time.Time { return time.Date(2000, 1, 1, 10, m, 0, 0, time.UTC) }
+	still, last := Job{"still", at(0), at(0), at(3)}, Job{"windows 2 of 7", at(1), at(1), at(17)}
+	for name, c := range map[string]struct {
+		jobs []Job
+		want string
+	}{
+		"in time":               {[]Job{still, {"real 1 of 5", at(1), at(1), at(15)}}, ""},
+		"too long":              {[]Job{still, last}, "17 minutes, and 15 is the most; windows 2 of 7 ended last, after 16 minutes of work"},
+		"the wait is not work":  {[]Job{still, {"real 1 of 5", at(1), at(11), at(20)}}, ""},
+		"too long with a wait":  {[]Job{still, {"real 1 of 5", at(1), at(3), at(20)}}, "18 minutes, and 15 is the most; real 1 of 5 ended last, after 17 minutes of work"},
+		"a job that still runs": {[]Job{still, {"check", at(16), at(17), time.Time{}}}, ""},
+		"nothing":               {nil, ""},
+	} {
+		if got := Slow(c.jobs); (c.want == "") != (got == "") || !strings.Contains(got, c.want) {
+			t.Errorf("%s: %q, want %q", name, got, c.want)
+		}
 	}
 }
 
