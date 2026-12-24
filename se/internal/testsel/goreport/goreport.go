@@ -17,7 +17,7 @@ import (
 // Said is what go says of a test, of a case of one or of a package.
 type Said struct {
 	Result  string            // pass, fail or skip
-	Skipped string            // why it skipped itself
+	Skipped map[string]string // why it and its cases skipped themselves, by what stands behind its key: "" or "/<case>"
 	Took    float64           // the seconds of a test
 	Over    []string          // the budgets of cost that a test is over
 	Cases   map[string]string // the name of each case of a test that ended -> its result
@@ -44,17 +44,6 @@ func (g *Report) At(key string) *Said {
 		g.by[key] = &Said{}
 	}
 	return g.by[key]
-}
-
-// Skipped gives the reasons with which the test and its cases skipped themselves, by what stands behind the key of the test: "" or "/<case>".
-func (g *Report) Skipped(key string) map[string]string {
-	out := map[string]string{}
-	for id, s := range g.by {
-		if rest, ok := strings.CutPrefix(id, key); ok && s.Skipped != "" && (rest == "" || rest[0] == '/') {
-			out[rest] = s.Skipped
-		}
-	}
-	return out
 }
 
 // Read adds the answer r of one run, one event a line. A fail stays a fail. A line that is not an event is left out.
@@ -96,8 +85,10 @@ func (g *Report) Read(r sio.Result) {
 			}
 		case "pass", "fail", "skip":
 			if e.Action == "skip" && e.Test != "" {
-				one := g.At(e.Package + "." + e.Test)
-				one.Skipped = skipReason(one.output)
+				if s.Skipped == nil {
+					s.Skipped = map[string]string{}
+				}
+				s.Skipped[e.Test[len(top):]] = skipReason(g.At(e.Package + "." + e.Test).output)
 			}
 			if sub {
 				if s.Cases == nil {

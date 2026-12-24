@@ -1,7 +1,6 @@
 package testsel
 
 import (
-	"bytes"
 	"cmp"
 	"encoding/json"
 	"errors"
@@ -464,7 +463,7 @@ func goModuleTests(x sio.IO, s selection, m string, l listing) (Outcome, error) 
 		}
 		for _, t := range sel {
 			res, text := report.Of(t.pkg, t.name)
-			said, skipped := report.At(t.key()), report.Skipped(t.key())
+			said := report.At(t.key())
 			switch {
 			case !s.proves() && res == "skip" && said.Result == "": // a flag left it out
 				continue
@@ -473,11 +472,11 @@ func goModuleTests(x sio.IO, s selection, m string, l listing) (Outcome, error) 
 			case res == "pass" && inputs[t.pkg] == "":
 				res, out.skipped[t.id()] = "skip", "a file it builds from or reads changed while it ran"
 			}
-			r := Result{ID: t.id(), Result: res, Part: len(skipped) > 1 || len(skipped) == 1 && skipped[""] == "", Inputs: inputs[t.pkg], Rest: rest[t.pkg], line: t.line, out: slashed(text), took: said.Took, over: strings.Join(said.Over, "; ")}
+			r := Result{ID: t.id(), Result: res, Part: len(said.Skipped) > 1 || len(said.Skipped) == 1 && said.Skipped[""] == "", Inputs: inputs[t.pkg], Rest: rest[t.pkg], line: t.line, out: slashed(text), took: said.Took, over: strings.Join(said.Over, "; ")}
 			if r.Inputs != "" { // else nobody krs which files a case read
 				r.Cases = said.Cases
 			}
-			for rest, why := range skipped {
+			for rest, why := range said.Skipped {
 				out.skipped[t.id()+rest] = why
 				if strings.HasPrefix(why, notMeasured) {
 					r.Rest = "" // the pass counts for a change, and never for a run of every test: a release measures
@@ -594,7 +593,7 @@ func goReady(todo []goPkg, modules []checks.Module, dirs map[string]string) []go
 const RealVar = "SE_REAL"
 
 // realLimit is the time limit of go for one package in such a run. These tests start git, the hub and a browser, so on a
-// slow machine they need more than the 10 minutes of go. The job "real" of check.yml reads it here.
+// slow machine they need more than the 10 minutes of go.
 const realLimit = "30m"
 
 // maxPattern is the length of the -run pattern after which the next package gets a `go test` of its own: Windows
@@ -697,8 +696,10 @@ func goTestNames(x sio.IO, pkg, dir string, files []string, kinds ...string) (ou
 			if !ok || fn.Recv != nil || len(fn.Type.Params.List) != 1 {
 				continue
 			}
-			if in := b[fset.Position(fn.Type.Params.Pos()).Offset:fset.Position(fn.Type.Params.End()).Offset]; fn.Name.Name == "TestMain" && bytes.HasSuffix(in, []byte(".M)")) {
-				continue // it takes a *testing.M: no test
+			if p, ok := fn.Type.Params.List[0].Type.(*ast.StarExpr); ok && fn.Name.Name == "TestMain" {
+				if of, ok := p.X.(*ast.SelectorExpr); ok && of.Sel.Name == "M" {
+					continue // it takes a *testing.M: no test
+				}
 			}
 			for _, k := range append([]string{"Test", "Fuzz"}, kinds...) {
 				rest, test := strings.CutPrefix(fn.Name.Name, k)

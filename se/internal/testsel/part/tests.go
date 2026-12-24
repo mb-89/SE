@@ -165,7 +165,10 @@ func Told(run testsel.Outcome) cli.Answer {
 	if run.Skips != "" {
 		says = append(says, run.Skips)
 	}
-	a.Result, a.Warnings = strings.Join(says, "\n"), run.Notes
+	for _, n := range run.Notes { // each in one line
+		a = a.Warn(n.Cause, n.Remedy)
+	}
+	a.Result = strings.Join(says, "\n")
 	return a
 }
 

@@ -49,7 +49,13 @@ func goWorld(t *testing.T) sio.IO {
 	p := programs.NewFake()
 	p.TeachProgram("go", func(args []string, _ string) sio.Result {
 		if args[0] != "list" {
-			return sio.Result{Stdout: `{"Action":"pass","Package":"m/b","Test":"TestB"}` + "\n"}
+			out := "" // of the tests that were asked, and no other
+			for _, name := range []string{"TestA", "TestB"} {
+				if pkg := "m/" + strings.ToLower(name[4:]); slices.Contains(args, pkg) && strings.Contains(args[slices.Index(args, "-run")+1], name) {
+					out += `{"Action":"pass","Package":"` + pkg + `","Test":"` + name + `"}` + "\n"
+				}
+			}
+			return sio.Result{Stdout: out}
 		}
 		return sio.Result{Stdout: `{"ImportPath": "m/c", "Dir": "/r/c", "GoFiles": ["c.go"]}
 {"ImportPath": "m/a", "Dir": "/r/a", "GoFiles": ["a.go"], "TestGoFiles": ["a_test.go"]}

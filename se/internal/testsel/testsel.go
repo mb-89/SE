@@ -530,7 +530,9 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 		lines = append(lines, "printed:", strings.TrimRight(o.Printed, "\n"))
 	}
 	a := cli.Result(strings.Join(append(lines, traced...), "\n"))
-	a.Warnings = o.Notes
+	for _, n := range o.Notes { // each in one line
+		a = a.Warn(n.Cause, n.Remedy)
+	}
 	if ids := o.FailedIDs(); len(ids) > 0 {
 		a = a.Warn(fmt.Sprintf("%d %s failed: %s", len(ids), words.Plural(len(ids), "test"), words.Brief(ids)), o.Read("fix them, then se test"))
 	}

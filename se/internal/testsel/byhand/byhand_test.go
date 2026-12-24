@@ -1,6 +1,7 @@
 package byhand
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 
@@ -30,8 +31,13 @@ func project(t *testing.T, texts map[string]string) (sio.IO, func(p, text string
 		t.Fatal(err)
 	}
 	p := programs.NewFake()
-	for _, name := range []string{"go", "pytest", "jest"} {
-		p.TeachProgram(name, func([]string, string) sio.Result { return sio.Result{} })
+	for name, asks := range map[string]string{"go": `list -buildvcs=false -deps -test -json=\S*\bDeps,\S* \./\.\.\.`, "pytest": "--testmon --version --version", "jest": "--version"} {
+		p.TeachProgram(name, func(args []string, _ string) sio.Result {
+			if line := strings.Join(args, " "); !regexp.MustCompile("^" + asks + "$").MatchString(line) {
+				t.Errorf("%s was asked %q", name, line)
+			}
+			return sio.Result{}
+		})
 	}
 	return sio.IO{Files: tree, VCS: g, Programs: p}, write
 }

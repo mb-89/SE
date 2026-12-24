@@ -174,6 +174,13 @@ func Checks(x sio.IO, changed []string, moments ...string) (Checked, error) {
 		}
 		out.Passed = append(out.Passed, c.Name)
 		if c.With == WithPush && state.Mode(x) == "SE" {
+			on := code
+			if code, err = Code(x); err != nil {
+				return out, err
+			}
+			if code != on { // the check, or somebody beside it, changed a file: the pass is of code that is not here any more
+				continue
+			}
 			if err := x.Files.Write(kept, greenKey(code, c.Run), owner); err != nil {
 				return out, err
 			}
