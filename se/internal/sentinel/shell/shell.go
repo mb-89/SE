@@ -29,7 +29,7 @@ type Rules struct {
 // Prefix starts the name of each shell rule.
 const Prefix = "shell."
 
-// FileRoute is the remedy every refusal names (DEC-U28 rule 1).
+// FileRoute is the remedy of each refusal of a form (DEC-U28 rule 1), where no manifest gives a closer one.
 const FileRoute = "write the script to a file in the scratch folder " + sio.ScratchDir + " and run it by its path " +
 	"(python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input " +
 	"(git commit -F msg.txt, gh issue create --body-file b.md)"
@@ -386,45 +386,9 @@ func old(v string) bool {
 	return err1 == nil && err2 == nil && (major < 7 || major == 7 && minor < 3)
 }
 
-// texts are the cause, expectation and remedy of each rule.
-func texts(rule string) (expectation, remedy, reason string) {
-	switch rule {
-	case "nested":
-		return "one shell, never a shell inside another shell (DEC-U28 rule 2)",
-			"run the command in this shell, or " + FileRoute,
-			"the outer shell changes the quotes and the $ variables of the inner script"
-	case "inline-code":
-		return "no code through a quoted argument (DEC-U28 rule 1)", FileRoute,
-			"the shell changes the quotes of code in an argument"
-	case "ps-expanding":
-		return "no $ or backtick inside double quotes in PowerShell (DEC-U28 rule 5)",
-			"use single quotes for literal text, or " + FileRoute,
-			"PowerShell expands $ and the backtick inside double quotes and changes the text"
-	case "here-string":
-		return "no expanding here-string in PowerShell (DEC-U28 rule 5)",
-			"use a single-quoted here-string (@'...'@), or " + FileRoute,
-			"an expanding here-string changes every $ and backtick of the text"
-	case "long-text":
-		return "long text goes in a file or on standard input, never in a quoted argument (DEC-U28 rule 1)",
-			FileRoute, "the shell changes line breaks, code spans and quotes of long text"
-	case "wrong-shell":
-		return "the syntax of the shell the call runs in (DEC-U28 rule 6)",
-			"use the syntax of this shell, or " + FileRoute,
-			"the other shell's syntax does something else here"
-	case "old-shell":
-		return "PowerShell 7.3 or later, or bash; never Windows PowerShell 5.1 or cmd.exe (DEC-U28 rule 3)",
-			"run the call in pwsh 7.3 or later (install it with the setup), or " + FileRoute,
-			"the old shells pass arguments to programs as one string and break quotes and empty arguments"
-	}
-	return "a command line the sentinel can read (DEC-U28 rule 5)", FileRoute,
-		"the sentinel cannot see what the line runs"
-}
-
-// refuse gives the refusal of a rule with its cause.
+// refuse gives the refusal of a rule with its cause. The manifest that registers the rule has its other texts (process/module.yaml).
 func refuse(rule, cause string) *msg.Verdict {
-	expectation, remedy, reason := texts(rule)
-	return &msg.Verdict{Allow: false, Cause: cause, Expectation: expectation, Remedy: remedy, Reason: reason,
-		Rule: Prefix + rule}
+	return &msg.Verdict{Allow: false, Cause: cause, Remedy: FileRoute, Rule: Prefix + rule}
 }
 
 // FromInstall reads the rules' inputs from a value of install/record: the installed pwsh version

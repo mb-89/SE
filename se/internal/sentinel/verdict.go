@@ -441,12 +441,8 @@ func (e *Element) verdicts(a *msg.Action, runs []shell.Run, at Place) []*msg.Ver
 	if x := personAct(a, runs, at); x != nil { // first: the agent hears why, and no other rule sends it to another way
 		add(*x)
 	}
-	if shell.Shell(a.Tool) { // a shell: its line is one or more simple commands
-		for _, v := range e.shellRules(at).CheckAll(a) {
-			v.Override = e.override(v.Rule)
-			seen[v.Rule] = true
-			out = append(out, v)
-		}
+	for _, v := range e.shellRules(a, at).CheckAll(a) {
+		add(line.Entry{Rule: v.Rule, Cause: v.Cause})
 	}
 	for _, r := range runs {
 		for _, c := range e.commands {
@@ -548,8 +544,10 @@ func personAct(a *msg.Action, runs []shell.Run, at Place) *line.Entry {
 
 // shellRules gives the shell rules with the installed pwsh version of install/record. A record it cannot read leaves the
 // version unknown, as SH1.1 does.
-func (e *Element) shellRules(at Place) shell.Rules {
-	r := shell.Rules{}
+func (e *Element) shellRules(a *msg.Action, at Place) (r shell.Rules) {
+	if !shell.Shell(a.Tool) { // a line of a shell alone has forms
+		return r
+	}
 	if v, err := e.port.Read(InstallName); err == nil {
 		r, _ = shell.FromInstall(v)
 	}
