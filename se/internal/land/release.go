@@ -104,8 +104,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	must(err, cli.Fail, errid.LandPutBack, "cannot take out the record of a release that was ended", "se release again")
 	when(len(dirty) > 0, cli.Refuse(errid.LandUncommitted, fmt.Sprintf("uncommitted changes in %d files (%s)", len(dirty), testsel.Brief(dirty)),
 		"commit them and se push, or stash them, then se release"))
-	drafts, err := unkept(x, untracked) // the release tree does not show them
-	able(err, "read the steps of the project")
+	drafts := unkept(x, untracked) // the release tree does not show them
 	start, err := x.VCS.Branch()
 	must(err, cli.Refuse, errid.VcBranchNone, "", "check out a branch, then se release")
 	dev, err := x.VCS.Head(main)
@@ -306,15 +305,12 @@ func openNow(x sio.IO, files []string, suite []api.Finding) []checks.Finding {
 
 // unkept gives the untracked files that a step of the process wrote and that its end would commit. They stop no release: a
 // draft can wait. The person reads them before the question.
-func unkept(x sio.IO, untracked []string) ([]string, error) {
+func unkept(x sio.IO, untracked []string) (out []string) {
 	if len(untracked) == 0 {
-		return nil, nil
+		return nil
 	}
 	st, err := state.ReadStatus(x)
-	if err != nil {
-		return nil, err
-	}
-	var out []string
+	able(err, "read the steps of the project")
 	for _, id := range st.Open {
 		for _, p := range st.Changed[id] {
 			if slices.Contains(untracked, p) {
@@ -322,7 +318,7 @@ func unkept(x sio.IO, untracked []string) ([]string, error) {
 			}
 		}
 	}
-	return out, nil
+	return out
 }
 
 // NoChat gives x as a release sees it: the caller has no chat, so no level and no on/off of any rule, SE's own
@@ -469,14 +465,14 @@ func report(version, kind, branch, main string, since []sio.Commit, suite testse
 		items = append(items, suite.Skips)
 	}
 	items = append(items,
-		"project settings off default: "+orNone(settings, "; "),
+		"project settings off default: "+cmp.Or(strings.Join(settings, "; "), "none"),
 		"chat settings: ignored, checks run again with project settings",
 		fmt.Sprintf("pushes to %s under chat settings since the last tag: %d", main, len(chat)),
 	)
 	if len(chat) > 0 {
 		items[len(items)-1] += " (" + strings.Join(chat, "; ") + ")"
 	}
-	return append(items, "high risks: "+orNone(risks, ", "))
+	return append(items, "high risks: "+cmp.Or(strings.Join(risks, ", "), "none"))
 }
 
 // checkedRecord gives the release record (C41 release/1, YAML since ST1.5) and its path: the version, the release branch and the lines of
@@ -494,13 +490,6 @@ func checkedRecord(version, branch string, items []string) (string, []byte, *cli
 		return p, b, &a
 	}
 	return p, b, nil
-}
-
-func orNone(items []string, sep string) string {
-	if len(items) == 0 {
-		return "none"
-	}
-	return strings.Join(items, sep)
 }
 
 // refuseRelease refuses a release with open findings (F16: each with its cause), or a suite that failed or did not end, else answers Done.

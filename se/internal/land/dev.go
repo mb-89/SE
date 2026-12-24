@@ -224,22 +224,18 @@ func over(g sio.VersionControl, base, work, message string, trailers sio.Trailer
 
 // inCommits adds to taken, which is about the merged tree, what the commits of work send: a file that a later commit takes out goes too. Where
 // both speak of a rule only the second is told: its way out takes the file out of the commit too.
-func inCommits(x sio.IO, work string, to target, taken []checks.Taken, chat string) (checks.Sends, error) {
+func inCommits(x sio.IO, work string, to target, taken []checks.Taken, chat string) checks.Sends {
 	id, err := x.VCS.Tip(work)
-	if err != nil {
-		return checks.Sends{}, err
-	}
+	git(err, "list the files of the commits", "se push")
 	s, err := checks.PushTakes(x, to.remote, id, "", chat)
-	if err != nil {
-		return s, err
-	}
+	git(err, "list the files of the commits", "se push")
 	s.Taken, s.Maybe = append(s.Taken, s.Maybe...), nil // the push has just asked the remote
 	for _, e := range taken {
 		if !slices.ContainsFunc(s.Taken, func(o checks.Taken) bool { return o.Rule == e.Rule }) {
 			s.Taken = append(s.Taken, e)
 		}
 	}
-	return s, nil
+	return s
 }
 
 // goesOut gives what the look at the files of a push stops, and what it only tells, by the level of each rule. then ends each remedy.
@@ -278,12 +274,11 @@ func checked(x sio.IO, work string, to target, id string, untracked []string) cl
 	}
 	look := checks.Sends{Taken: taken, All: true}
 	if to.remote != "" { // else nothing goes out
-		look, err = inCommits(x, work, to, taken, chat)
-		git(err, "list the files of the commits", "se push")
+		look = inCommits(x, work, to, taken, chat)
 	}
 	// Every error that is open stops the push, and the answer names them all: the person repairs them in one go.
 	stop, warns := goesOut(x, look, chat, "; then se push")
-	lost, unseen, err := checks.LostInJoins(x, checks.Span{Remote: to.remote, From: base, To: id})
+	gone, unseen, err := lost(x, checks.Span{Remote: to.remote, From: base, To: id})
 	git(err, "compare the joins of "+work+" with their parents", "se push")
 	r, err := checks.Blocking(asked, changed)
 	var nw state.Newer
@@ -297,18 +292,11 @@ func checked(x sio.IO, work string, to target, id string, untracked []string) cl
 	must(err, cli.Fail, errid.ChecksFailed, "cannot check the merged tree", "se push again")
 	var own ownTests
 	no := answered(func() cli.Answer { own.run(x, main, work, base, id, changed); return cli.Result("") })
-	notes := append(own.notes, warns...)
-	stop = append(stop, blocking(lost)...)
-	if unseen > 0 {
-		cause, remedy := checks.NotCompared(unseen, to.remote)
-		notes = append(notes, cli.Note{Cause: cause, Remedy: remedy})
-	}
-	r.Blocking, err = still(x, r.Blocking)
-	must(err, cli.Fail, errid.StateRead, "cannot read the findings of the tests", "se push again")
+	r.Blocking = still(x, r.Blocking)
 	if slices.ContainsFunc(taken, func(e checks.Taken) bool { return e.Rule == checks.RetroName }) { // one word for a retro is enough
 		r.Blocking = slices.DeleteFunc(r.Blocking, func(f checks.Finding) bool { return f.Rule == string(errid.RetroTracked) })
 	}
-	stop = append(append(stop, blocking(r.Blocking)...), own.stop...)
+	stop = slices.Concat(stop, gone, blocking(r.Blocking), own.stop)
 	var details []string
 	if n := len(r.Blocking); n > 0 {
 		details = append(details, fmt.Sprintf("findings=%d", n))
@@ -337,14 +325,22 @@ func checked(x sio.IO, work string, to target, id string, untracked []string) cl
 	if r.Waits != "" {
 		a = a.Warn(r.Waits, "the person reads them with the work; the bless of the card is the yes, or se fits --yes")
 	}
-	for _, n := range notes {
-		a = a.Warn(n.Cause, n.Remedy)
-	}
+	a = tell(a, slices.Concat(own.notes, warns, unseen))
 	if set := chatRules(x); len(set) > 0 {
 		a = a.Warn("this push counted settings of the chat: "+strings.Join(set, "; ")+". The merge commit names them, and a release counts only the settings of the project",
 			"repair what they hide before the release, or let the person set the rule for the project, with --project")
 	}
 	return r.Tell(a)
+}
+
+// lost gives what the joins of a push lost, as notes that stop it, and a warning when this clone could not compare each of them.
+func lost(x sio.IO, s checks.Span) (stop, warns []cli.Note, err error) {
+	found, unseen, err := checks.LostInJoins(x, s)
+	if unseen > 0 {
+		cause, remedy := checks.NotCompared(unseen, s.Remote)
+		warns = []cli.Note{{Cause: cause, Remedy: remedy}}
+	}
+	return blocking(found), warns, err
 }
 
 // chatRules gives the settings of the rules that hold for this chat only, each with who set it and why.
@@ -382,16 +378,17 @@ func (c compared) Changed(base string) ([]string, error) {
 
 // still gives the findings without those of a test that the run of this push closed: a test that passes in this very push
 // does not stop it. The checks ran before the tests, so the finding was open then.
-func still(x sio.IO, fs []checks.Finding) ([]checks.Finding, error) {
+func still(x sio.IO, fs []checks.Finding) []checks.Finding {
 	if !slices.ContainsFunc(fs, func(f checks.Finding) bool { return testsel.Judged(f.Rule) }) {
-		return fs, nil
+		return fs
 	}
 	open, err := checks.Open(x)
+	must(err, cli.Fail, errid.StateRead, "cannot read the findings of the tests", "se push again")
 	return slices.DeleteFunc(fs, func(f checks.Finding) bool {
 		return testsel.Judged(f.Rule) && !slices.ContainsFunc(open.Findings, func(o checks.Finding) bool {
 			return o.Rule == f.Rule && o.Path == f.Path && o.Cause == f.Cause
 		})
-	}), err
+	})
 }
 
 // ownTests is what the tests of a merged tree gave: what the push says of the selected ones (said) and of the test command of the

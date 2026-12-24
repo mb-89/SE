@@ -38,23 +38,17 @@ const breaking = `^([[:alnum:]_]+(\([^)]*\))?!: |BREAKING[- ]CHANGE: )`
 // majorSince gives the time of the last release when a major change came after it, else zero.
 func majorSince(x sio.IO) (time.Time, error) {
 	tags, err := x.VCS.Tags()
-	if err != nil {
-		return time.Time{}, err
-	}
 	last := newest(tags, "")
-	if last == "" {
-		return time.Time{}, nil
+	if err != nil || last == "" {
+		return time.Time{}, err
 	}
 	c, err := x.VCS.Head(last)
-	if err != nil {
-		return time.Time{}, err
+	var log []sio.Commit
+	if err == nil {
+		log, err = x.VCS.Search(last+"..HEAD", breaking, 0) // Git reads the messages, and gives only those
 	}
-	log, err := x.VCS.Search(last+"..HEAD", breaking, 0) // Git reads the messages, and gives only those
-	if err != nil {
+	if _, kind := nextVersion(last, log); err != nil || len(log) == 0 || kind != "major" {
 		return time.Time{}, err
-	}
-	if _, kind := nextVersion(last, log); len(log) == 0 || kind != "major" {
-		return time.Time{}, nil
 	}
 	return c.Date, nil
 }

@@ -130,9 +130,7 @@ func judge(x sio.IO, remote, main, release string, lines []string) cli.Answer {
 		known(err)
 		stop, warns := goesOut(x, sends, "", "; then push again")
 		when(len(stop) > 0, cli.RefuseAll(errid.LandPushBlocked, "stop the push", "fix each one below, then push again", stop))
-		for _, w := range warns {
-			said = said.Warn(w.Cause, w.Remedy)
-		}
+		said = tell(said, warns)
 		ofWork := branch != main && branch != release
 		look(func() cli.Answer { return losses(x, remote, main, id, far, ofWork) })
 		if !ofWork {
@@ -158,15 +156,12 @@ func losses(x sio.IO, remote, main, id, far string, work bool) cli.Answer {
 		far = c.ID
 	}
 	known(err)
-	fs, unseen, err := checks.LostInJoins(x, checks.Span{Remote: remote, From: far, To: id, New: work})
+	stop, warns, err := lost(x, checks.Span{Remote: remote, From: far, To: id, New: work})
 	known(err)
-	if stop := of(fs, "error"); len(stop) > 0 {
+	if len(stop) > 0 {
 		return cli.RefuseAll(errid.LandPushBlocked, "stop the push", "fix each one below, commit, then push again", stop)
 	}
-	if unseen > 0 {
-		return cli.Result("").Warn(checks.NotCompared(unseen, remote))
-	}
-	return cli.Result("")
+	return tell(cli.Result(""), warns)
 }
 
 // verdict judges the push of the commit id to the branch, which the remote has at far. SE looks at the files in the folder,

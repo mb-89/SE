@@ -35,9 +35,8 @@ func Tree(f sio.Files, dir string) (Files, error) {
 	if err != nil {
 		return nil, err
 	}
-	for len(names) > 0 {
-		p := names[0]
-		names = names[1:]
+	for i := 0; i < len(names); i++ {
+		p := names[i]
 		b, err := f.Read(path.Join(dir, p))
 		if err == nil {
 			out[p] = b
@@ -183,10 +182,10 @@ func (d *Folder) clear(p string) error {
 			return err
 		}
 	}
-	if err := d.At.Remove(p, Owner); err != nil && !errors.Is(err, sio.ErrNotFound) {
-		return err
+	if no = d.At.Remove(p, Owner); errors.Is(no, sio.ErrNotFound) {
+		return nil
 	}
-	return nil
+	return no
 }
 
 // OnBranch is a place that is a branch of a Git remote. It works in a repository of its own, the folder with Git, so the folder and
