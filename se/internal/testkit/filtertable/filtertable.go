@@ -12,7 +12,7 @@ import (
 //go:embed language.yaml
 var source string
 
-// Template is the template of the items: internal/pages/view/testdata has it.
+// Template is the template of the items.
 const Template = "work-package"
 
 // Item is an item of the table.

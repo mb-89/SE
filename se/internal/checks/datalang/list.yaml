@@ -19,7 +19,6 @@ rows:
   - {path: se/internal/msg/contract/testdata/names.json, kind: generated, reason: written from the code that CUE replaced}
   - {path: se/internal/pages/review/comments/obs.schema.json, kind: protocol, reason: "the JSON Schema of the comments of obs, a byte copy"}
   - {path: se/internal/pages/review/testdata/*.json, kind: protocol, reason: the comments format of obs}
-  - {path: se/internal/pages/view/testdata/*.schema.json, kind: protocol, reason: JSON Schema}
   - {path: "se/internal/sedoc/testdata/company/*/examples/**", kind: protocol, reason: an instance as doc/create takes it over MCP}
   - {path: "se/std/**/examples/**", kind: protocol, reason: an instance as doc/create takes it over MCP}
   - {path: se/std/style/tokens.json, kind: protocol, reason: the format of the Design Tokens Community Group}

@@ -13,7 +13,6 @@ internal/module 6
 internal/msg/contract 1
 internal/pages/data 1
 internal/pages/review 4
-internal/pages/view 18
 internal/private 2
 internal/process 1
 internal/process/guards/shell 1

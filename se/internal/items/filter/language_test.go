@@ -19,7 +19,7 @@ import (
 )
 
 // PG5 (IF4.e): each filter of the one table gives its items through items/query, the one way of the shell and of a session.
-// TestRealOneFilterLanguage of internal/pages/view gives the same table to a page.
+// TestRealOneFilterLanguage of internal/pages/frame gives the same table to a page.
 func TestOneFilterLanguage(t *testing.T) {
 	table := filtertable.Read(t)
 	tree := files.NewFake(files.Rules{Repo: "/r"})

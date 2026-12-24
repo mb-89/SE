@@ -24,6 +24,14 @@ A command that is gone says what to do in its place. The one list for this is `s
 
 After a feature came back, the generated files are written anew: run the test that is red with `se test --update <test>`.
 
+## Code that only tests called
+
+No program called these parts, so nobody sees a change. The commits are on `provisional/less-weight`. Each is taken back by a revert of its commit.
+
+| Part | Its issue | Commit |
+|---|---|---|
+| The three ways to show an item in a page: a page, a part and a table | #2564, open | Less weight, 6 |
+
 ## Sentences that no longer hold
 
 | Where | The sentence, or what of it | Since |
