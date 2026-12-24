@@ -8,6 +8,7 @@ package filter
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -90,14 +91,7 @@ const (
 	unrunFields  = "mtime ctime size embeds"
 )
 
-func listed(words, w string) bool {
-	for _, x := range strings.Fields(words) {
-		if x == w {
-			return true
-		}
-	}
-	return false
-}
+func listed(words, w string) bool { return slices.Contains(strings.Fields(words), w) }
 
 // known refuses a call of a function that the Bases pages do not list: what SE runs, and what it does not run.
 func known(n *Node) error {
@@ -152,21 +146,3 @@ func Check(n *Node) error {
 }
 
 func isIdent(n *Node, name string) bool { return n.Kind == "ident" && n.Text == name }
-
-// Names tells whether the tree reads the field se.<name>.
-func Names(n *Node, name string) bool {
-	found := false
-	walk(n, func(n *Node) {
-		if (n.Kind == "member" || n.Kind == "index") && isIdent(n.Kids[0], "se") {
-			switch {
-			case n.Kind == "member":
-				found = found || n.Text == name
-			case n.Kids[1].Kind != "string" && n.Kids[1].Kind != "number" && n.Kids[1].Kind != "bool":
-				found = true // a computed key may name it
-			default:
-				found = found || n.Kids[1].Text == name
-			}
-		}
-	})
-	return found
-}

@@ -56,7 +56,7 @@ type Reporter struct {
 	docs    *sedoc.Service         // the templates of the documents, and their kept versions (SET1.4, PS2.3)
 
 	mu    sync.Mutex
-	found []msg.Finding // of the last report; nil before the first
+	found []msg.Finding // of the last report
 	last  string        // the last write, as JSON; "" before the first write
 	n     int           // the writes so far, for the tests
 }
@@ -76,7 +76,7 @@ func NewReporter(p sio.HubPort) *Reporter {
 	_, _ = p.Watch(settings.Name, func(sio.Value) { // the person sets a level: the findings follow
 		r.mu.Lock()
 		defer r.mu.Unlock()
-		if r.found != nil {
+		if len(r.found) > 0 {
 			_ = r.write()
 		}
 	})
@@ -94,7 +94,7 @@ func (r *Reporter) Tree(f sio.Files) {
 func (r *Reporter) Index(x *Index) error {
 	r.tmu.Lock()
 	defer r.tmu.Unlock()
-	fs := slices.Concat([]msg.Finding{}, IndexFindings(x), r.templateFindings(x), r.versionFindings(x))
+	fs := slices.Concat(IndexFindings(x), r.templateFindings(x), r.versionFindings(x))
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.found = fs
@@ -231,9 +231,9 @@ func (r *Reporter) templateFindings(x *Index) []msg.Finding {
 	return out
 }
 
-// TextRules are the rules of CheckText: what one text says of itself.
+// TextRules are the rules by which one text alone says what is wrong with it. That a template is unknown, the project says.
 func TextRules() []string {
-	return []string{RuleUnreadable, RuleTemplateUnknown, RuleFieldValue, RuleFieldUnknown, RuleFieldMissing}
+	return []string{RuleUnreadable, RuleFieldValue, RuleFieldUnknown, RuleFieldMissing, RuleFacet}
 }
 
 // CheckText gives the findings of one item from its text alone, for an editor whose text is not saved yet (CK6.1): front

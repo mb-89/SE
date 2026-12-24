@@ -35,8 +35,6 @@ var (
 	// (### DEC-U81 ...): "## Q4 results" and "### F31 crashes at start" define nothing.
 	rowID     = regexp.MustCompile(`^[A-Z][A-Za-z]*(?:-[A-Z]*)?\d+(?:\.\d+)*[a-z]?$`)
 	sectionID = regexp.MustCompile(`^([A-Z]+-[A-Z]*\d+(?:\.\d+)*[a-z]?)(?:[ \t:]|$)`)
-	heading   = regexp.MustCompile(`^(#{1,6})\s+(.*)$`)
-	fence     = regexp.MustCompile("^(?:```|~~~)")
 	codeSpan  = regexp.MustCompile("``[^`](?:.*?[^`])?``|`[^`]*`")
 	// facetText is the place where the text of an item names a facet: "a. Merge: ...".
 	facetText = regexp.MustCompile(`(?:^|[^\w'’])([a-z])[.:)]\s`)
@@ -44,81 +42,31 @@ var (
 	aRecord = regexp.MustCompile(`(?i)\b(removed|removals?|dropped|withdrawn|deleted|obsolete|superseded|bugs?|defects?)\b`)
 )
 
-// isIDColumn says whether the head of a table, its line l with the first cell first, says that each row defines the ID
-// in it.
-func isIDColumn(first, l string) bool {
-	return strings.EqualFold(first, "id") && !aRecord.MatchString(l)
-}
-
-// Parts gives the IDs that the page of the item id ("" for none) defines beside id, each once, sorted: the rows of a
-// table whose first column is headed ID, the sections that start with an ID of two parts, and the facets that the
-// text of an item names (F31.a for "a. Merge: ...") or its front matter lists (facets.go), and the requirements of the page p (Requirements: also a line
-// "- R1: ..."). Any other place only mentions an ID, and so do a list of bugs, a
-// record of what was removed and a code fence: an item that is gone is not known because a page still names it.
+// Parts gives the IDs that the page p of the item id ("" for none) defines beside id, each once, sorted: its requirements (also
+// a line "- R1: ..."), the rows of a table whose first column is headed ID, the sections that start with an ID of two parts, and
+// the facets that the text of an item names (F31.a for "a. Merge: ...") or its front matter lists. Any other place only mentions
+// an ID, and so do a list of bugs, a record of what was removed and a code fence: an item that is gone is not known because a
+// page still names it.
 func Parts(p, id string, b []byte) []string {
 	var out []string
-	for _, r := range Requirements(p, b) {
-		if r.Listed && r.ID != id {
+	h := headOf(b)
+	for _, r := range read(p, b, h, nil, func(of, text string) {
+		out = append(out, of)
+		for _, m := range facetText.FindAllStringSubmatch(codeSpan.ReplaceAllString(text, " "), -1) {
+			out = append(out, of+"."+m[1])
+		}
+	}) {
+		if r.Listed && h.state != Backlogged && !(r.Own && r.Kind != KindRequirement) {
 			out = append(out, r.ID)
 		}
 	}
-	facets := func(id, text string) {
-		if id == "" {
-			return
+	for _, f := range h.facets {
+		if id != "" && f.Letter != "" {
+			out = append(out, id+"."+f.Letter)
 		}
-		for _, m := range facetText.FindAllStringSubmatch(text, -1) {
-			out = append(out, id+"."+m[1])
-		}
-	}
-	head, body, _ := Fenced(string(b))
-	if _, fs := unitsOf(head); id != "" {
-		for _, f := range fs {
-			if f.Letter != "" {
-				out = append(out, id+"."+f.Letter)
-			}
-		}
-	}
-	var under [7]bool // for each level of heading, whether the heading in force says that its text is a record
-	section, code, table, defines := "", false, false, false
-	for l := range strings.Lines(body) {
-		l = strings.TrimSpace(l)
-		if fence.MatchString(l) {
-			code, table = !code, false
-			continue
-		}
-		if code {
-			continue
-		}
-		text := codeSpan.ReplaceAllString(l, " ")
-		facets(id, text)
-		if strings.HasPrefix(l, "|") {
-			first, _, _ := strings.Cut(l[1:], "|")
-			first = strings.Trim(first, " \t*`")
-			row := section
-			if !table { // the head of a table
-				table = true
-				defines = isIDColumn(first, l) && !slices.Contains(under[:], true)
-			} else if defines && rowID.MatchString(first) {
-				row = first
-				out = append(out, row)
-			}
-			facets(row, text)
-			continue
-		}
-		table = false
-		if m := heading.FindStringSubmatch(l); m != nil {
-			section = ""
-			under[len(m[1])] = aRecord.MatchString(m[2])
-			clear(under[len(m[1])+1:])
-			if d := sectionID.FindStringSubmatch(m[2]); d != nil && !slices.Contains(under[:], true) {
-				section = d[1]
-				out = append(out, section)
-			}
-		}
-		facets(section, text)
 	}
 	slices.Sort(out)
-	return slices.Compact(out)
+	return slices.DeleteFunc(slices.Compact(out), func(o string) bool { return o == id })
 }
 
 // Planted says whether p is test data (a testdata/ folder): its text and its faults are planted for a test, so no

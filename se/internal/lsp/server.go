@@ -5,7 +5,9 @@
 package lsp
 
 import (
+	"cmp"
 	"encoding/json"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -57,13 +59,12 @@ type Server struct {
 	sessions map[string]*session
 	spaces   map[string]*space // by the top folder
 	closed   bool
-	end      chan struct{}
 	offers   offers
 }
 
 // New gives a server with no session.
 func New(o Options) *Server {
-	return &Server{o: o, sessions: map[string]*session{}, spaces: map[string]*space{}, end: make(chan struct{}), offers: offers{catalog: o.Catalog}}
+	return &Server{o: o, sessions: map[string]*session{}, spaces: map[string]*space{}, offers: offers{catalog: o.Catalog}}
 }
 
 // message is one JSON-RPC message.
@@ -144,35 +145,25 @@ func (s *Server) session(id string, begins bool) *session {
 // drop ends the session, and the watch of each workspace that no other one shows.
 func (s *Server) drop(ses *session) {
 	s.mu.Lock()
+	defer s.mu.Unlock()
 	if s.sessions[ses.id] != ses {
-		s.mu.Unlock()
 		return
 	}
 	delete(s.sessions, ses.id)
 	close(ses.gone)
-	var ends []*space
 	for top, sp := range s.spaces {
 		if delete(sp.shows, ses); len(sp.shows) == 0 {
 			delete(s.spaces, top)
-			ends = append(ends, sp)
+			close(sp.end)
 		}
-	}
-	s.mu.Unlock()
-	for _, sp := range ends {
-		sp.stop()
 	}
 }
 
 // Close ends every session: a forwarder that waits hears at once that the daemon ends.
 func (s *Server) Close() {
 	s.mu.Lock()
-	if s.closed {
-		s.mu.Unlock()
-		return
-	}
 	s.closed = true
-	close(s.end)
-	all := s.sessions
+	all := slices.Collect(maps.Values(s.sessions))
 	s.mu.Unlock()
 	for _, ses := range all {
 		s.drop(ses)
@@ -209,13 +200,10 @@ type space struct {
 	docs  *sedoc.Service
 	shows map[*session]bool // guarded by the server
 	wake  chan struct{}
-	end   chan struct{}
-	once  sync.Once
+	end   chan struct{} // closed when no session shows it
 
-	mu      sync.Mutex
-	by      map[string][]msg.Finding
-	unwatch func()
-	port    sio.HubPort
+	mu sync.Mutex
+	by map[string][]msg.Finding
 }
 
 // findings is the family of the findings of every element.
@@ -236,10 +224,7 @@ func (sp *space) start() {
 	if err != nil {
 		return
 	}
-	sp.mu.Lock()
-	sp.port, sp.unwatch = port, unwatch
-	sp.mu.Unlock()
-	sp.read()
+	sp.read(port)
 	go func() {
 		for {
 			select {
@@ -247,7 +232,7 @@ func (sp *space) start() {
 				unwatch()
 				return
 			case <-sp.wake:
-				sp.read()
+				sp.read(port)
 			}
 			if sp.s.o.Pause > 0 {
 				select {
@@ -259,12 +244,10 @@ func (sp *space) start() {
 	}()
 }
 
-func (sp *space) stop() { sp.once.Do(func() { close(sp.end) }) }
-
 // read reads the findings anew, and publishes the paths whose findings changed. A watch of the set brings counts, no
 // finding, so a change costs one read of the set.
-func (sp *space) read() {
-	v, err := sp.port.Read(findings)
+func (sp *space) read(port sio.HubPort) {
+	v, err := port.Read(findings)
 	if err != nil {
 		return // the next change reads again
 	}
@@ -275,29 +258,22 @@ func (sp *space) read() {
 		}
 	}
 	for _, fs := range now {
-		slices.SortFunc(fs, func(a, b msg.Finding) int { return cmpFinding(a, b) })
+		slices.SortFunc(fs, cmpFinding)
 	}
 	sp.mu.Lock()
 	was := sp.by
 	sp.by = now
 	sp.mu.Unlock()
+	both := maps.Clone(was)
+	maps.Copy(both, now)
 	var changed []string
-	for p, fs := range now {
-		if !slices.EqualFunc(was[p], fs, func(a, b msg.Finding) bool { return a == b }) {
+	for _, p := range slices.Sorted(maps.Keys(both)) {
+		if !slices.Equal(was[p], now[p]) {
 			changed = append(changed, p)
 		}
 	}
-	for p := range was {
-		if now[p] == nil {
-			changed = append(changed, p)
-		}
-	}
-	slices.Sort(changed)
 	sp.s.mu.Lock()
-	var to []*session
-	for ses := range sp.shows {
-		to = append(to, ses)
-	}
+	to := slices.Collect(maps.Keys(sp.shows))
 	sp.s.mu.Unlock()
 	for _, ses := range to {
 		ses.publishAll(sp, changed)
@@ -315,12 +291,7 @@ func (sp *space) of(p string) []msg.Finding {
 func (sp *space) paths() []string {
 	sp.mu.Lock()
 	defer sp.mu.Unlock()
-	var out []string
-	for p := range sp.by {
-		out = append(out, p)
-	}
-	slices.Sort(out)
-	return out
+	return slices.Sorted(maps.Keys(sp.by))
 }
 
 // isFile says whether the path of a finding is one of a file. SE's own findings stand on names such as "the whole tree"
@@ -330,10 +301,7 @@ func isFile(p string) bool {
 }
 
 func cmpFinding(a, b msg.Finding) int {
-	if a.Line != b.Line {
-		return a.Line - b.Line
-	}
-	return strings.Compare(a.ID, b.ID)
+	return cmp.Or(cmp.Compare(a.Line, b.Line), cmp.Compare(a.ID, b.ID))
 }
 
 // session is one editor.
@@ -578,18 +546,14 @@ func (c *session) open() {
 		}
 		c.mu.Lock()
 		f.space = sp
+		paths := sp.paths()
 		for _, d := range c.docs {
-			c.place(d)
-		}
-		c.mu.Unlock()
-		c.publishAll(sp, sp.paths())
-		c.mu.Lock()
-		for _, d := range c.docs {
-			if d.space == sp {
-				c.publish(sp, d.path)
+			if c.place(d); d.space == sp {
+				paths = append(paths, d.path)
 			}
 		}
 		c.mu.Unlock()
+		c.publishAll(sp, paths)
 	}
 }
 
@@ -637,13 +601,15 @@ func (c *session) publish(sp *space, p string) {
 	d := c.docs[uri]
 	if d != nil && strings.HasSuffix(p, ".md") && !items.Planted(p) {
 		sp.docs.Own() // a changed template of the project counts from this text on
-		own := index.CheckText(p, []byte(d.text), sp.docs)
-		// An item can name one that nothing reads yet, and se check does not mark it: the
-		// daemon alone says that a template is unknown.
-		unknown := func(rule string) bool { return rule == index.RuleTemplateUnknown }
-		own = slices.DeleteFunc(own, func(f msg.Finding) bool { return unknown(f.Rule) })
-		rules := slices.DeleteFunc(index.TextRules(), unknown)
-		fs = append(slices.DeleteFunc(slices.Clone(fs), func(f msg.Finding) bool { return slices.Contains(rules, f.Rule) }), own...)
+		// An item can name a template that nothing reads yet, and se check does not mark it: the daemon alone says that a
+		// template is unknown.
+		said := func(f msg.Finding) bool { return slices.Contains(index.TextRules(), f.Rule) }
+		fs = slices.DeleteFunc(slices.Clone(fs), said)
+		for _, f := range index.CheckText(p, []byte(d.text), sp.docs) {
+			if said(f) {
+				fs = append(fs, f)
+			}
+		}
 		slices.SortStableFunc(fs, cmpFinding)
 	}
 	c.tell(uri, d, fs)
@@ -659,9 +625,8 @@ func (c *session) tell(uri string, d *document, fs []msg.Finding) {
 	for _, f := range fs {
 		list = append(list, diagnosticOf(f, lines))
 	}
-	b, _ := json.Marshal(list)
 	now := ""
-	if len(list) > 0 {
+	if b, _ := json.Marshal(list); len(list) > 0 {
 		now = string(b)
 	}
 	if c.told[uri] == now {

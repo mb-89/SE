@@ -2,9 +2,12 @@ package items
 
 import (
 	"cmp"
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
+
+	"go.yaml.in/yaml/v3"
 
 	"se/internal/keep"
 	"se/internal/sedoc"
@@ -82,10 +85,11 @@ var (
 // Requirements gives the requirements of the Markdown page p, in their order, and each other thing with an ID that the page
 // defines and that is no item of its own.
 func Requirements(p string, b []byte) []Requirement {
-	if _, _, state, _, _ := itemHead(b); state == Backlogged {
+	h := headOf(b)
+	if h.state == Backlogged {
 		return nil
 	}
-	return slices.DeleteFunc(Definitions(p, b), func(r Requirement) bool { return r.Own && r.Kind != KindRequirement })
+	return slices.DeleteFunc(read(p, b, h, nil, nil), func(r Requirement) bool { return r.Own && r.Kind != KindRequirement })
 }
 
 // pageKind gives the kind of what a page or a section with the name lists; "" for none.
@@ -123,8 +127,34 @@ func restsOn(s string) []string {
 // sections of it. A row of any table headed ID and a section with an ID of two parts are in it too, with no kind. needs are
 // the places where the process of the project keeps the requirements: a page there lists them, whatever its name.
 func Definitions(p string, b []byte, needs ...string) []Requirement {
+	return read(p, b, headOf(b), needs, nil)
+}
+
+// byLevel holds a text for a level of heading, "" for none.
+type byLevel map[int]string
+
+// enter begins a section of the level with the text: what stood at this level or deeper is over.
+func (m byLevel) enter(level int, text string) {
+	maps.DeleteFunc(m, func(l int, _ string) bool { return l >= level })
+	m[level] = text
+}
+
+// deepest gives the text of the deepest level that has one other than but.
+func (m byLevel) deepest(but string) (text string) {
+	at := 0
+	for l, t := range m {
+		if t != "" && t != but && l > at {
+			text, at = t, l
+		}
+	}
+	return text
+}
+
+// read is Definitions of the page with the front matter h. Each line outside a block of code goes to tell, nil for none, with the
+// ID of each thing that it is about: the item, and the row or the section that it stands in.
+func read(p string, b []byte, h head, needs []string, tell func(id, line string)) []Requirement {
 	b = []byte(keep.Plain(string(b)))
-	lines := strings.Split(strings.ReplaceAll(string(b), "\r\n", "\n"), "\n")
+	lines := strings.Split(string(b), "\n")
 	var out []Requirement
 	first := 0 // the first line below the front matter
 	page := pageKind(p)
@@ -132,66 +162,64 @@ func Definitions(p string, b []byte, needs ...string) []Requirement {
 		page = KindRequirement
 	}
 	judges := page != KindRequirement && matrix.Match(b) // a page of requirements stays one, whatever else it shows
-	id, kind, state, title, on := itemHead(b)
-	if id != "" {
+	if h.id != "" {
 		for first = 1; first < len(lines) && !strings.HasPrefix(lines[first], "---"); first++ {
 		}
 		first++
-		if kind != "" {
+		if h.kind != "" {
 			page = ""
 		}
 	}
-	open := -1                      // the requirement whose text goes on, an index of out
-	level, indent := 0, 0           // of the open one: its heading level (0: a line), and the indent of its line
-	gap := false                    // a blank line came after the open one's text
-	above := map[int]string{}       // heading level -> the kind that its title names
-	under := map[int]string{}       // heading level -> the ID that the heading defines
-	fence, item := keep.Fence{}, -1 // the blocks of code; the item itself, an index of out
-	var asides map[int]bool         // the columns of the table that are no text
-	var rests map[int]bool          // those of them that hold what a row rests on
-	defines := false                // the head of the table says that its first column holds the IDs of its rows
-	var record [7]bool              // heading level -> its text is a record, of bugs or of what was removed
-	place := func() string {        // the kind of what stands here
+	open := -1                           // the requirement whose text goes on, an index of out
+	level, indent := 0, 0                // of the open one: its heading level (0: a line), and the indent of its line
+	gap := false                         // a blank line came after the open one's text
+	above, under := byLevel{}, byLevel{} // the kind that the title of a section names, and the ID that it defines
+	record := byLevel{}                  // whether the title of a section says that its text is a record, of bugs or of what was removed
+	section := ""                        // the ID of two parts that the last heading begins with
+	fence, item := keep.Fence{}, -1      // the blocks of code; the item itself, an index of out
+	var asides map[int]bool              // the columns of the table that are no text
+	var rests map[int]bool               // those of them that hold what a row rests on
+	register := false                    // the first column of the table is headed ID
+	defines := false                     // the head of the table says that its first column holds the IDs of its rows
+	place := func() string {             // the kind of what stands here
 		if judges {
 			return ""
 		}
-		k, at := page, 0
-		for lv, a := range above {
-			if a != "" && lv > at {
-				k, at = a, lv
-			}
-		}
-		if k == "" && slices.Contains([]string{KindRequirement, KindUseCase, KindStory}, kind) {
-			k = kind
+		k := cmp.Or(above.deepest(""), page)
+		if k == "" && slices.Contains([]string{KindRequirement, KindUseCase, KindStory}, h.kind) {
+			k = h.kind
 		}
 		return k
 	}
 	listed := func() bool { return place() != "" }
+	recorded := func() bool { return record.deepest("") != "" }
 	add := func(id string, line int, text string) {
-		q := Requirement{ID: id, Path: p, Line: line + 1, End: line + 1, Text: text, Listed: listed(), Kind: place()}
-		at := 0
-		for lv, u := range under {
-			if u != "" && u != id && lv > at {
-				q.Under, at = u, lv
-			}
-		}
-		out = append(out, q)
+		out = append(out, Requirement{ID: id, Path: p, Line: line + 1, End: line + 1, Text: text, Listed: listed(), Kind: place(), Under: under.deepest(id)})
 	}
-	if id != "" {
+	if h.id != "" {
 		at := first
 		for at+1 < len(lines) && strings.TrimSpace(lines[at]) == "" {
 			at++
 		}
-		head := headOf(b)
-		said := saidOf(head)
+		said := h.said()
 		if said != "" {
 			at = 1 // its text is in the front matter
 		}
-		add(id, at, said)
+		add(h.id, at, said)
 		item = 0
-		out[0].Kind, out[0].Title, out[0].Own, out[0].On = kind, title, true, on
-		out[0].Facets = lettered(head)
-		out[0].Listed = kind == KindRequirement || kind == KindUseCase || kind == KindStory
+		q := &out[0]
+		q.Kind, q.Title, q.Own, q.On = h.kind, h.title, true, slices.Clone(h.on)
+		q.Listed = h.kind == KindRequirement || h.kind == KindUseCase || h.kind == KindStory
+		for _, f := range h.facets {
+			q.On = append(q.On, f.Traces...)
+			if f.Letter != "" {
+				q.Facets = append(q.Facets, Facet{f.Letter, plain(f.Letter + ". " + f.Name + ":"), f.Traces})
+			}
+		}
+	}
+	traced := 0 // how many of what the item rests on its front matter names
+	if item == 0 {
+		traced = len(out[0].On)
 	}
 	for i := first; i < len(lines); i++ {
 		l := lines[i]
@@ -199,52 +227,59 @@ func Definitions(p string, b []byte, needs ...string) []Requirement {
 			continue
 		}
 		blank := strings.TrimSpace(l) == ""
-		if h := headingAt.FindStringSubmatch(l); h != nil {
-			for lv := range above {
-				if lv >= len(h[1]) {
-					delete(above, lv)
+		title := headingAt.FindStringSubmatch(l)
+		var part []string // the ID of two parts that the title begins with
+		if title != nil {
+			part = sectionID.FindStringSubmatch(title[2])
+			record.enter(len(title[1]), aRecord.FindString(title[2]))
+			if section = ""; part != nil && !recorded() {
+				section = part[1]
+			}
+		}
+		if tell != nil {
+			at := section
+			if register && strings.HasPrefix(strings.TrimSpace(l), "|") {
+				if row := strings.Trim(cells(l)[0], "*` "); rowID.MatchString(row) {
+					at = row
 				}
 			}
-			for lv := range under {
-				if lv >= len(h[1]) {
-					delete(under, lv)
+			for _, id := range []string{h.id, at} {
+				if id != "" {
+					tell(id, l)
 				}
 			}
-			if n := len(h[1]); n < len(record) {
-				record[n] = aRecord.MatchString(h[2])
-				clear(record[n+1:])
+		}
+		if title != nil {
+			n := len(title[1])
+			under.enter(n, "")
+			if above.enter(n, ""); part == nil { // a title with an ID is about that item, and names no list: "### DEC-1 Time in the requirements"
+				above[n] = headKind(title[2])
 			}
-			above[len(h[1])] = ""
-			if !sectionID.MatchString(h[2]) { // a title with an ID is about that item, and names no list: "### DEC-1 Time in the requirements"
-				above[len(h[1])] = headKind(h[2])
-			}
-			if open >= 0 && (level == 0 || len(h[1]) <= level) {
+			if open >= 0 && (level == 0 || n <= level) {
 				open = -1
 			}
-			if m := reqHeading.FindStringSubmatch(l); m != nil && !noID.MatchString(m[2]) && !slices.Contains(record[:], true) &&
-				(listed() || sectionID.MatchString(h[2])) {
-				if m[2] == id { // the title of the page itself: what stands below it is the text of the item
-					if out[item].Title == "" {
-						out[item].Title = plain(m[3])
-					}
-					under[len(m[1])] = id
-					continue
+			if m := reqHeading.FindStringSubmatch(l); m != nil && !noID.MatchString(m[2]) && !recorded() && (listed() || part != nil) {
+				if m[2] == h.id { // the title of the page itself: what stands below it is the text of the item
+					out[item].Title = cmp.Or(out[item].Title, plain(m[3]))
+				} else {
+					add(m[2], i, m[3])
+					open, level, gap = len(out)-1, n, false
+					out[open].Title = plain(m[3])
 				}
-				add(m[2], i, m[3])
-				open, level, gap = len(out)-1, len(m[1]), false
-				out[open].Title, under[len(m[1])] = plain(m[3]), m[2]
+				under[n] = m[2]
 				continue
 			}
 		}
 		may := strings.ContainsAny(l, "0123456789") // an ID has a digit
 		if !strings.HasPrefix(strings.TrimSpace(l), "|") {
-			asides, rests = nil, nil
-			defines = listed() && !slices.Contains(record[:], true) // a table with no head
+			asides, rests, register = nil, nil, false
+			defines = listed() && !recorded() // a table with no head
 		} else if i+1 < len(lines) && ruleRow.MatchString(lines[i+1]) && strings.Contains(lines[i+1], "|") {
 			asides, rests = map[int]bool{}, map[int]bool{}
 			first := strings.Trim(cells(l)[0], "*_` ")
-			defines = isIDColumn(first, l) || listed() && reqColumn.MatchString(first) && !aRecord.MatchString(l)
-			defines = defines && !slices.Contains(record[:], true)
+			defines = !aRecord.MatchString(l) && !recorded()
+			register = defines && strings.EqualFold(first, "id")
+			defines = register || defines && listed() && reqColumn.MatchString(first)
 			for n, c := range cells(l) {
 				c = strings.Trim(c, "*_ ")
 				rests[n] = restName.MatchString(c)
@@ -268,7 +303,7 @@ func Definitions(p string, b []byte, needs ...string) []Requirement {
 			}
 			continue
 		}
-		if m := readBy(reqLine, l, may && listed() && !slices.Contains(record[:], true)); m != nil && !noID.MatchString(m[3]) {
+		if m := readBy(reqLine, l, may && listed() && !recorded()); m != nil && !noID.MatchString(m[3]) {
 			fresh := i == first || strings.TrimSpace(lines[i-1]) == "" || headingAt.MatchString(lines[i-1]) || open >= 0 && level == 0 && !gap
 			if m[2] != "" || m[4] != "" && fresh {
 				add(m[3], i, m[5])
@@ -300,8 +335,7 @@ func Definitions(p string, b []byte, needs ...string) []Requirement {
 		}
 	}
 	if item == 0 { // what the requirement itself rests on holds for each facet that names nothing of its own
-		traced := len(tracedOf(headOf(b)))
-		whole := slices.Concat(on[:len(on)-traced], out[0].On[len(on):])
+		whole := slices.Concat(h.on, out[0].On[traced:])
 		for i := range out[0].Facets {
 			if f := &out[0].Facets[i]; len(f.On) == 0 {
 				f.On = whole
@@ -316,7 +350,7 @@ func Definitions(p string, b []byte, needs ...string) []Requirement {
 			}
 		}
 		out[i].Text = plain(out[i].Text)
-		out[i].Later = state == Backlogged || later.MatchString(out[i].Text)
+		out[i].Later = h.state == Backlogged || later.MatchString(out[i].Text)
 		if out[i].Own { // with no text below its front matter, its line is behind the last one
 			out[i].End = len(lines)
 		} else if h := headingAt.FindStringSubmatch(lines[out[i].Line-1]); h != nil {
@@ -408,45 +442,72 @@ func headKind(title string) string {
 // IsRaid says whether the reference of an item to its template names the one of an entry of a RAID register.
 func IsRaid(ref string) bool { name, _ := sedoc.ItemName(ref); return name == "raid" }
 
-// headOf gives the front matter of a page, or "".
-func headOf(b []byte) string {
-	head, _, _ := Fenced(string(b))
-	return head
+// head is what the front matter of a page says of its item.
+type head struct {
+	id, kind, state, title string   // the kind is that of the template when the item names none
+	reason                 string   // why it is in the backlog
+	on                     []string // the IDs that it serves or traces to
+	statement              string   // of a requirement item, as its facets
+	facets                 []facet
 }
 
-// itemHead gives the ID, the kind, the state and the title that the front matter of a page names, and the IDs that it
-// serves or traces to. The kind is that of the template when the item names none.
-func itemHead(b []byte) (id, kind, state, title string, on []string) {
-	head := headOf(b)
-	template, entry, from, raid := "", "", "", false
-	for l := range strings.Lines(head) {
-		k, v, _ := strings.Cut(l, ":")
-		switch v = strings.Trim(strings.TrimSpace(v), `"'`); k {
+func headOf(b []byte) head {
+	text, _, _ := Fenced(string(b))
+	h := head{id: vc.ItemID(b)}
+	template, entry, from := "", "", ""
+	for l := range strings.Lines(text) {
+		k, raw, _ := strings.Cut(l, ":")
+		switch v := strings.Trim(strings.TrimSpace(raw), `"'`); k {
 		case "kind":
-			kind = v
+			h.kind = v
 		case "state":
-			state = v
+			h.state = v
 		case "title":
-			title = v
+			h.title = v
 		case "type":
 			entry = v
 		case "template":
-			raid = IsRaid(v)
-			template, _, _ = strings.Cut(v, "/")
-			if IsRequirement(template) {
-				template = KindRequirement
-			}
+			template = v
 		case "from":
 			from = v
 		case "serves", "traces":
-			on = append(on, restsOn(v)...)
+			h.on = append(h.on, restsOn(v)...)
+		case "reason":
+			_ = yaml.Unmarshal([]byte(raw), &h.reason)
 		}
 	}
-	if raid { // its type says what it is, and from where it comes
-		kind, on = entry, append(on, restsOn(from)...)
+	if IsRaid(template) { // its type says what it is, and from where it comes
+		h.kind, h.on = entry, append(h.on, restsOn(from)...)
 	}
-	if template == KindRequirement { // its field kind says which kind of requirement it is
-		kind = ""
+	switch short, _, _ := strings.Cut(template, "/"); {
+	case short == KindRequirement || IsRequirement(short): // its field kind says which kind of requirement it is
+		h.kind = KindRequirement
+	default:
+		h.kind = cmp.Or(h.kind, short)
 	}
-	return vc.ItemID(b), cmp.Or(kind, template), state, title, append(on, tracedOf(head)...)
+	var m struct {
+		Template  string  `yaml:"template"`
+		Statement string  `yaml:"statement"`
+		Facets    []facet `yaml:"facets"`
+	}
+	// One that does not read has none; the check of the template names it.
+	if strings.Contains(text, "facets:") && yaml.Unmarshal([]byte(text), &m) == nil && IsRequirement(m.Template) {
+		h.statement, h.facets = m.Statement, m.Facets
+	}
+	return h
+}
+
+// said gives the text of a requirement item, in the form in which a table has it: the statement, then "a. Name: text" for each
+// facet. So a change of a facet is a change of what the requirement says.
+func (h head) said() string {
+	parts := []string{}
+	if h.statement != "" {
+		parts = append(parts, h.statement)
+	}
+	for _, f := range h.facets {
+		if f.Letter != "" {
+			parts = append(parts, f.Letter+". "+f.Name+": "+f.Text)
+		}
+	}
+	return strings.Join(parts, " ")
 }

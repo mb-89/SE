@@ -220,6 +220,22 @@ func TestTextReplacesSavedItemFindings(t *testing.T) {
 	w.want("the same, open", told(e.post(true, false, text("didOpen", uri, good, 1))), both)
 }
 
+// L4: a wrong facet of an open requirement stands once: the daemon found it in the file, and the server in the text.
+func TestAWrongFacetStandsOnce(t *testing.T) {
+	facet := func(name string) string {
+		return "  - letter: a\n    name: " + name + "\n    text: x\n    verification: {methods: [test], pass: p}\n"
+	}
+	page := "---\nid: F1\ntitle: One\ntemplate: requirement\nstatus: review\nstatement: s\nkind: functional\nphases: [\"5a\"]\nfacets:\n" +
+		facet("A") + facet("B") + "why: w\ntraces: [UC1]\n---\n"
+	w := newWorld(t, "/w")
+	w.finds("/w", "findings/items", finding("itm-025", "error", "docs/F1.md", 9, "a letter twice"))
+	const uri = "file:///w/docs/F1.md"
+	e, first := w.open("a", "file:///w")
+	w.want("the saved file", first, uri+": 1 8 itm-025")
+	r := e.post(true, false, text("didOpen", uri, page, 1))
+	w.want("the text", told(r), uri+": 1 8 itm-025")
+}
+
 // L5: many editors with many folders: each hears of its own workspaces, also from a folder below the top. The end of one
 // leaves the watch of the other.
 func TestManySessionsAndWorkspaces(t *testing.T) {

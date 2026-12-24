@@ -128,12 +128,12 @@ func (w *Watcher) Fresh() error {
 	n, got := w.last, make(chan error, 1)
 	w.waits[n] = got
 	w.marks.Unlock()
+	defer func() {
+		w.marks.Lock()
+		delete(w.waits, n)
+		w.marks.Unlock()
+	}()
 	if src != nil {
-		defer func() {
-			w.marks.Lock()
-			delete(w.waits, n)
-			w.marks.Unlock()
-		}()
 		if src.Mark(n) == nil {
 			select {
 			case err := <-got:
@@ -227,6 +227,7 @@ func (w *Watcher) use(src sio.Watcher) {
 // follow takes the changes of src in until Close, or until src ends.
 func (w *Watcher) follow(source sio.Watcher) {
 	pending, lost, failed := map[string]bool{}, false, false
+	due := false // the timer fired
 	var timer <-chan time.Time
 	arm := func(d time.Duration) {
 		timer = w.o.Clock.After(d)
@@ -235,6 +236,7 @@ func (w *Watcher) follow(source sio.Watcher) {
 		}
 	}
 	flush := func(waited bool) error {
+		due = false
 		if timer == nil { // nothing came since the last burst
 			return nil
 		}
@@ -251,54 +253,44 @@ func (w *Watcher) follow(source sio.Watcher) {
 		}
 		return b.Err
 	}
-	var marks []uint64 // the marks that came while a burst was read from the channel
-	add := func(c sio.Change) {
-		if c.Mark > 0 {
-			marks = append(marks, c.Mark)
-		} else if c.Lost {
+	take := func(c sio.Change) {
+		switch {
+		case c.Mark > 0: // a Fresh waits: the burst ends now
+			w.reached(c.Mark, flush(true))
+			return
+		case c.Lost:
 			lost = true
-		} else {
+		default:
 			pending[c.Path] = true
+		}
+		if timer == nil || failed {
+			failed = false
+			arm(Window)
 		}
 	}
 	src := source.Changes()
 	for {
+		var c sio.Change
+		ok := true
 		select {
-		case <-w.stop:
-			return
-		case c, ok := <-src:
-			if !ok {
-				return
+		case c, ok = <-src: // the events that are queued when the timer fires belong to its burst
+		default:
+			if due {
+				_ = flush(false)
 			}
-			if c.Mark > 0 { // a Fresh waits: the burst ends now
-				w.reached(c.Mark, flush(true))
+			select {
+			case <-w.stop:
+				return
+			case c, ok = <-src:
+			case <-timer:
+				due = true
 				continue
 			}
-			add(c)
-			if timer == nil || failed {
-				failed = false
-				arm(Window)
-			}
-		case <-timer:
-			// The events that are queued now belong to this burst.
-		drain:
-			for {
-				select {
-				case c, ok := <-src:
-					if !ok {
-						break drain
-					}
-					add(c)
-				default:
-					break drain
-				}
-			}
-			err := flush(len(marks) > 0)
-			for _, n := range marks {
-				w.reached(n, err)
-			}
-			marks = nil
 		}
+		if !ok {
+			return
+		}
+		take(c)
 	}
 }
 
