@@ -72,7 +72,7 @@ func TestAJoinThatLosesWork(t *testing.T) {
 	}{
 		"nothing is lost":         {theirs: map[string]string{"a_test.go": added}, want: ""},
 		"a test":                  {theirs: map[string]string{"a_test.go": added}, result: map[string]string{"a_test.go": old}, want: "test TestNew"},
-		"a rule":            {theirs: map[string]string{"se/a/module.yaml": two}, result: map[string]string{"se/a/module.yaml": ruleOf}, want: "entry git.two"},
+		"a rule":                  {theirs: map[string]string{"se/a/module.yaml": two}, result: map[string]string{"se/a/module.yaml": ruleOf}, want: "entry git.two"},
 		"a test of Python":        {theirs: map[string]string{"tests/test_a.py": "def test_new():\n    pass\n"}, result: map[string]string{"tests/test_a.py": "x = 1\n"}, want: "test test_new"},
 		"a test of JavaScript":    {theirs: map[string]string{"a.test.js": "it('is new', () => {})\n"}, result: map[string]string{"a.test.js": "x()\n"}, want: "test is new"},
 		"a request on one line":   {theirs: map[string]string{"se/a/module.yaml": ruleOf + "ports:\n  p: {port: answer, name: a/ask}\n"}, result: map[string]string{"se/a/module.yaml": ruleOf}, want: "entry a/ask"},

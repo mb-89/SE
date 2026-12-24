@@ -553,12 +553,6 @@
   v: 1
   value: error
 - by: se
-  key: rule.chk-117.level
-  source: default
-  type: settings
-  v: 1
-  value: error
-- by: se
   key: rule.chk-118.level
   source: default
   type: settings
@@ -1022,12 +1016,6 @@
   value: block
 - by: se
   key: tests.background
-  source: default
-  type: settings
-  v: 1
-  value: "off"
-- by: se
-  key: tests.baseline
   source: default
   type: settings
   v: 1

@@ -14,7 +14,9 @@ import (
 
 // manualTest is the key of the level of the rule of a test command by hand. Its default, block, holds where se test can run the
 // language. A project that sets it to block itself is strict: the rule holds there always. The second key is the one of an older SE.
-func manualTest() []string { return []string{api.LevelKey(errid.TestsDirect.String()), "guard.tests.direct"} }
+func manualTest() []string {
+	return []string{api.LevelKey(errid.TestsDirect.String()), "guard.tests.direct"}
+}
 
 // runners gives the language of each test command by hand that se test replaces.
 func runners() map[string]string {
