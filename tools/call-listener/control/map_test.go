@@ -97,9 +97,58 @@ func TestNamedItem(t *testing.T) {
 	items := []Item{{"RC1", "a"}, {"RC2", "b"}, {"RC3", "c"}, {"4", "d"}}
 	for text, want := range map[string]int{"comment two": 1, "Kommentar zwei": 1, "point 2 is": 1, "RC 3": 2, "so rc3, then": 2, "R C 1": 0, "Punkt vier": 3,
 		"a commentary two": -1, "2 points": -1, "comment nine": -1, "RC 31": -1, "we have 4 of them": -1, "": -1} {
-		if got := namedItem(items, text); got != want {
+		if got, _ := namedItem(items, text); got != want {
 			t.Errorf("%q: %d; want %d", text, got, want)
 		}
+	}
+}
+
+// After a word such as "comment" the ID of an item comes before a place in the list, also an ID that is a number alone or one
+// letter. A number of three digits or more is an ID also without such a word. "At this point one" names nothing.
+func TestAnIDComesBeforeAPlace(t *testing.T) {
+	list := func(ids ...string) (out []Item) {
+		for _, id := range ids {
+			out = append(out, Item{id, "a"})
+		}
+		return out
+	}
+	for _, c := range []struct {
+		items []Item
+		said  string
+		want  int
+	}{
+		{list("3", "1"), "Comment 1.", 1}, {list("3", "1"), "Comment three, please.", 0}, {list("3", "1"), "Comment 2 stays.", 1},
+		{list("2626", "2627"), "Now 2627.", 1}, {list("2626", "2627"), "Issue 2626 stays.", 0}, {list("2626", "2627"), "Comment 2627.", 1},
+		{list("#2626", "mb-89/SE#2627"), "Look at #2626.", 0}, {list("7", "12"), "Issue 12 stays.", 1}, {list("7", "12"), "Issue 1 is another one.", -1}, {list("7", "12"), "We have 12 of them.", -1},
+		{list("B", "A"), "Comment A stays.", 1}, {list("B", "A"), "It is a day.", -1},
+		{list("RC1", "RC12"), "R C 12 stays.", 1}, {list("RC1", "RC2"), "At this point one could also ask Bob.", -1}, {list("RC1", "RC2"), "Point one stays.", 0},
+	} {
+		if got, _ := namedItem(c.items, c.said); got != c.want {
+			t.Errorf("%q: %d; want %d", c.said, got, c.want)
+		}
+	}
+	m := Map(list("3", "1"), "Comment 1. Anna takes that from now on. Comment 3. Make it blue please.")
+	if len(m.Items) != 2 || m.Items[0].Draft != "Make it blue please." || m.Items[1].Draft != "Anna takes that from now on." || len(m.Silent) != 0 {
+		t.Errorf("%+v", m)
+	}
+}
+
+// A passage that names two items goes to the last one, and says which others it names: the agent can then look at them.
+func TestThePassageGoesToTheItemNamedLast(t *testing.T) {
+	items := []Item{{"RC1", "a"}, {"RC2", "b"}, {"RC3", "c"}}
+	m := Map(items, "RC1 stays blue. That was RC1, now RC2. Anna takes that from now on.")
+	if len(m.Items) != 2 || m.Items[0].Draft != "RC1 stays blue." || m.Items[1].ID != "RC2" || m.Items[1].Draft != "Anna takes that from now on." {
+		t.Fatalf("%+v", m)
+	}
+	if p := m.Items[1].Passages[0]; p.Why != named || !slices.Equal(p.Also, []string{"RC1"}) || len(m.Items[0].Passages[0].Also) != 0 {
+		t.Errorf("%+v", m.Items)
+	}
+	if p := Map(items, "Not RC3, not comment one, RC3 no, RC2.").Items[0].Passages[0]; !slices.Equal(p.Also, []string{"RC3", "RC1"}) {
+		t.Errorf("the others, each once: %+v", p)
+	}
+	var out strings.Builder
+	if _, err := Run([]string{"testdata/items.json", "-"}, strings.NewReader("That was RC1, now RC2."), &out); err != nil || !strings.Contains(strings.Join(strings.Fields(out.String()), ""), `"why":"named","also":["RC1"]`) {
+		t.Errorf("the answer does not say so: %v\n%s", err, out.String())
 	}
 }
 

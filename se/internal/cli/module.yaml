@@ -35,7 +35,7 @@ commands:
     purpose: map what was said in the call to the open items
     by-hand: {free: "it only reads, and prints a draft"}
     replaces: ["look up in the transcript what was said of each comment"]
-    help: 'Takes two files, the items and the transcript of the dictation app; a - reads one of them from the input. The items are a JSON list of id and text. The answer is JSON: for each item its passages with the reason, and a draft. It also names the items that nobody spoke of, and the passages of no item. The agent words one answer for each item from its passages, and shows it with the words from the call. It works in only the answers that the person confirms.'
+    help: 'Takes two files, the items and the transcript of the dictation app; a - reads one of them from the input. The items are a JSON list of id and text. The answer is JSON: for each item its passages with the reason, and a draft. A passage that names two items goes to the last one, and also names the others. The draft is the last passage of three words or more that is no question, so a shorter answer stands in the passages alone. It also names the items that nobody spoke of, and the passages of no item. The agent words one answer for each item from its passages, and shows it with the words from the call. It works in only the answers that the person confirms.'
     places:
       shell: prints the mapping as JSON; the exit code is 1 when nobody spoke of an item
   - name: tool call-listener tasks
