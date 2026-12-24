@@ -26,18 +26,37 @@ type Doors struct {
 	At   int
 	mu   sync.Mutex // a command may call its doors from more than one goroutine
 	seen []string   // the calls so far
-	Last string     // the call that failed
+	in   string     // a package: line has the line of it that each call comes from, "" for none
+	line []string
+	Last string // the call that failed
 }
 
 func (d *Doors) fails(name string) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	d.seen = append(d.seen, name)
+	d.seen, d.line = append(d.seen, name), append(d.line, caller(d.in))
 	if len(d.seen) != d.At {
 		return nil
 	}
 	d.Last = fmt.Sprint(name, " (call ", d.At, ")")
 	return Err
+}
+
+// caller gives the innermost line of the package in that waits for this call.
+func caller(in string) string {
+	if in == "" {
+		return ""
+	}
+	pcs := make([]uintptr, 64)
+	for frames := runtime.CallersFrames(pcs[:runtime.Callers(3, pcs)]); ; {
+		f, more := frames.Next()
+		if strings.HasPrefix(f.Function, in+".") && !strings.HasSuffix(f.File, "_test.go") {
+			return fmt.Sprint(f.File, ":", f.Line)
+		}
+		if !more {
+			return ""
+		}
+	}
 }
 
 // Wrap gives x with its files, its Git, its operating system, its programs and its hub behind d.
@@ -56,10 +75,11 @@ func (d *Doors) Wrap(x sio.IO) sio.IO {
 }
 
 // Each runs the command with no fault, and then once for each call that it makes, with that call failing. Every run needs
-// a world of its own: some run at once. That takes time, so a run without SE_REAL=1 takes the last call of each kind only.
-func Each(t *testing.T, run func(d *Doors)) {
+// a world of its own: some run at once. That takes time, so a run without SE_REAL=1 takes the last call of each kind only. With the
+// package in, "se/internal/land" say, it takes the last call that each line of that package waits for too.
+func Each(t *testing.T, run func(d *Doors), in ...string) {
 	t.Helper()
-	var good Doors
+	good := Doors{in: strings.Join(in, "")}
 	run(&good)
 	if len(good.seen) < 2 {
 		t.Fatal("the command makes one call at most: it does not use these doors")
@@ -67,7 +87,7 @@ func Each(t *testing.T, run func(d *Doors)) {
 	slots := make(chan struct{}, runtime.GOMAXPROCS(0))
 	var all sync.WaitGroup
 	for i, name := range good.seen {
-		if os.Getenv("SE_REAL") != "1" && slices.Contains(good.seen[i+1:], name) {
+		if os.Getenv("SE_REAL") != "1" && slices.Contains(good.seen[i+1:], name) && (good.line[i] == "" || slices.Contains(good.line[i+1:], good.line[i])) {
 			continue
 		}
 		slots <- struct{}{}
@@ -82,7 +102,7 @@ func Each(t *testing.T, run func(d *Doors)) {
 // Command runs a command under each fault, as Each does, and then once more with none. world
 // makes the world of one run, and gives the check of what must be true once the command is done: after the second run, and
 // already after the first when its answer says "done" and no warning names the fault. Any other answer must name it.
-func Command(t *testing.T, world func() (x sio.IO, check func(a cli.Answer) error), command func(x sio.IO) cli.Answer) {
+func Command(t *testing.T, world func() (x sio.IO, check func(a cli.Answer) error), command func(x sio.IO) cli.Answer, in ...string) {
 	t.Helper()
 	x, _ := world()
 	good := command(x)
@@ -104,7 +124,7 @@ func Command(t *testing.T, world func() (x sio.IO, check func(a cli.Answer) erro
 		if err := check(again); err != nil {
 			t.Errorf("%s failed: %v\nfirst %+v\nthen %+v", d.Last, err, a, again)
 		}
-	})
+	}, in...)
 }
 
 type git struct {

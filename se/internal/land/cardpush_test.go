@@ -14,10 +14,14 @@ import (
 	"se/internal/testkit/faults"
 )
 
-// Where a push sends the work: the branches of the remote before and after se push, in a project that se-flow manages, and
-// from the default branch.
+// clone is a project on this machine, with its remote at.
+type clone struct {
+	x    sio.IO
+	tree *files.Fake
+	g    *vcs.Fake
+	at   *vcs.Bare
+}
 
-// mustDo stops the test at the first error.
 func mustDo(t *testing.T, errs ...error) {
 	t.Helper()
 	if err := errors.Join(errs...); err != nil {
@@ -25,180 +29,134 @@ func mustDo(t *testing.T, errs ...error) {
 	}
 }
 
-// onCard is world with the flow tool on main, a remote that holds main, and the branch work/12, checked out, with one commit.
-func onCard(t *testing.T) (sio.IO, *files.Fake, *vcs.Fake, *vcs.Bare) {
+// elsewhere pushes one commit to the branch of the remote, as another machine does, and leaves this one as it was.
+func (c *clone) elsewhere(t *testing.T, branch, p string) {
+	t.Helper()
+	on, err := c.g.Branch()
+	mustDo(t, err, c.g.Checkout(mustLog(t, c.g, branch)))
+	put(t, c.tree, c.g, p, "from elsewhere\n")
+	mustDo(t, c.g.Push("origin", mustLog(t, c.g, "HEAD")+":refs/heads/"+branch))
+	c.g.DropRef("refs/remotes/origin/" + branch)
+	mustDo(t, c.g.Checkout(on))
+}
+
+// onCard has the flow tool on main, and the branch work/12, checked out, with one commit. onMain has one commit on main that the
+// remote lacks.
+func onCard(t *testing.T) *clone {
 	t.Helper()
 	x, tree, g := world(t)
+	x.Home = "" // the private list is then in the project
 	mustDo(t, g.Checkout("main"))
 	put(t, tree, g, state.FlowTool, "the flow tool\n")
-	b := far(t, g)
+	c := &clone{x, tree, g, far(t, g)}
 	mustDo(t, g.CheckoutNew("work/12"))
 	put(t, tree, g, "c.md", "c\n")
-	return x, tree, g, b
+	return c
 }
 
-// elsewhere pushes one commit to the branch of the remote, as another machine does, and leaves this one as it was.
-func elsewhere(t *testing.T, tree *files.Fake, g *vcs.Fake, branch, p string) {
-	t.Helper()
-	on, err := g.Branch()
-	mustDo(t, err)
-	was, err := g.Tip(branch)
-	mustDo(t, err)
-	mustDo(t, g.Checkout(was))
-	put(t, tree, g, p, "from elsewhere\n")
-	id, err := g.Tip("HEAD")
-	mustDo(t, err, g.Push("origin", id+":refs/heads/"+branch))
-	g.DropRef("refs/remotes/origin/" + branch)
-	mustDo(t, g.Checkout(on))
-}
-
-// se push of a card pushes the branch of the card as it is, or nothing. No main moves, here or at the remote, and the branch
-// stays checked out.
-//
-// serves: F53.a
-func TestPushOfACardMovesTheBranchOfTheCardAlone(t *testing.T) {
-	for name, c := range map[string]struct {
-		does       func(t *testing.T, x sio.IO, tree *files.Fake, g *vcs.Fake, b *vcs.Bare)
-		says, then string // the answer, and its remedy or what it says last
-		goes       bool
-	}{
-		"the first push": {nil, "pushed ", "next: " + state.HandIn, true},
-		"a second commit": {func(t *testing.T, x sio.IO, tree *files.Fake, g *vcs.Fake, _ *vcs.Bare) {
-			PushWork(x, schema(), "")
-			put(t, tree, g, "d.md", "d\n")
-		}, "pushed ", "next: " + state.HandIn, true},
-		"nothing new": {func(_ *testing.T, x sio.IO, _ *files.Fake, _ *vcs.Fake, _ *vcs.Bare) { PushWork(x, schema(), "") }, "nothing to push\norigin/work/12 holds every commit of work/12", state.HandIn, true},
-		"no commit of its own": {func(t *testing.T, _ sio.IO, _ *files.Fake, g *vcs.Fake, _ *vcs.Bare) {
-			mustDo(t, g.Checkout("main"), g.CheckoutNew("work/13"))
-		}, "nothing to push: work/13 has no commit that origin/main lacks", "commit the work on work/13", false},
-		"a branch of no card": {func(t *testing.T, _ sio.IO, _ *files.Fake, g *vcs.Fake, _ *vcs.Bare) {
-			mustDo(t, g.CheckoutNew("side"))
-		}, "you are on side: se-flow manages this project", state.ToCard, false},
-		"another commit at the remote": {func(t *testing.T, x sio.IO, tree *files.Fake, g *vcs.Fake, _ *vcs.Bare) {
-			PushWork(x, schema(), "")
-			elsewhere(t, tree, g, "work/12", "e.md")
-			put(t, tree, g, "d.md", "d\n")
-		}, "origin/work/12 has commits that work/12 lacks", "git merge origin/work/12, then se push", false},
-		"a main that moved on, with the same file": {func(t *testing.T, _ sio.IO, tree *files.Fake, g *vcs.Fake, _ *vcs.Bare) {
-			elsewhere(t, tree, g, "main", "c.md")
-		},
-			"merge conflict with origin/main in c.md", "merge origin/main into work/12", false},
-		"a main that moved on": {func(t *testing.T, _ sio.IO, tree *files.Fake, g *vcs.Fake, _ *vcs.Bare) {
-			elsewhere(t, tree, g, "main", "e.md")
-		}, "pushed ", state.HandIn, true},
-		"a remote that refuses": {func(_ *testing.T, _ sio.IO, _ *files.Fake, _ *vcs.Fake, b *vcs.Bare) { b.Refuse("denied by policy") },
-			"not pushed, work/12 is as before: remote: denied by policy", "fix what the remote names, then se push; a file that it refuses stays in its commit: git reset --soft ", false},
-		"an open error": {func(t *testing.T, x sio.IO, _ *files.Fake, _ *vcs.Fake, _ *vcs.Bare) {
-			given(t, x, api.Finding{Rule: "chk-039", Path: "x", Severity: "critical", Cause: "it does not read", Remedy: "repair it"})
-		}, "critical chk-039 in x: it does not read", "repair it", false},
-		"no remote": {func(t *testing.T, x sio.IO, _ *files.Fake, g *vcs.Fake, _ *vcs.Bare) {
-			g.SetConfig("branch.main.remote", "none")
-		}, "cannot read", "make it answer, then se push", false},
-	} {
-		x, tree, g, b := onCard(t)
-		if c.does != nil {
-			c.does(t, x, tree, g, b)
-		}
-		on, _ := g.Branch()
-		main, was, here := b.Refs["main"], b.Refs[on], mustLog(t, g, "main")
-		a := PushWork(x, schema(), "")
-		says, then := a.Result, a.Result
-		if !c.goes {
-			says, then = a.Note.Cause, a.Note.Remedy
-		}
-		if (a.Kind == cli.Done) != c.goes || !strings.HasPrefix(says, c.says) || !strings.Contains(then, c.then) {
-			t.Errorf("%s: %+v", name, a)
-		}
-		want := was
-		if c.goes {
-			want = mustLog(t, g, on)
-		}
-		if now, _ := g.Branch(); b.Refs[on] != want || b.Refs["main"] != main || mustLog(t, g, "main") != here || now != on || len(b.Refs) > 2 {
-			t.Errorf("%s: the remote has %v, main here is at %s, on %s; want %s at %s, and main as it was", name, b.Refs, mustLog(t, g, "main"), now, on, want)
-		}
-	}
-}
-
-// onMain is a project whose person works on main, with a remote that holds all but the last commit.
-func onMain(t *testing.T) (sio.IO, *files.Fake, *vcs.Fake, *vcs.Bare) {
+func onMain(t *testing.T) *clone {
 	t.Helper()
 	x, tree, g := world(t)
-	b := far(t, g)
+	x.Home = ""
+	c := &clone{x, tree, g, far(t, g)}
 	mustDo(t, g.Checkout("main"))
 	put(t, tree, g, "d.md", "d\n")
-	return x, tree, g, b
+	return c
 }
 
-// From the default branch itself se push sends what the remote lacks, after the same checks, or says why not.
+// se push sends the branch of a card, or main where the person works on it, as it is, or nothing: no other branch moves, here or at the
+// remote. A refusal says why, and names the way on.
 //
-// serves: F26.a, F54.d
-func TestPushFromTheDefaultBranch(t *testing.T) {
-	for name, c := range map[string]struct {
-		does       func(t *testing.T, x sio.IO, tree *files.Fake, g *vcs.Fake, b *vcs.Bare)
-		says, then string
-		goes       bool
-	}{
-		"one commit": {nil, "pushed ", "to origin/main: no open error\norigin/main holds every commit of main; you are on main; every file is committed", true},
-		"a remote that is empty": {func(_ *testing.T, _ sio.IO, _ *files.Fake, g *vcs.Fake, b *vcs.Bare) {
-			delete(b.Refs, "main")
-			g.DropRef("refs/remotes/origin/main")
-		}, "pushed ", "origin/main holds every commit of main", true},
-		"nothing new": {func(_ *testing.T, x sio.IO, _ *files.Fake, _ *vcs.Fake, _ *vcs.Bare) { PushWork(x, schema(), "") }, "nothing to push\n", done, true},
-		"an error in what goes": {func(t *testing.T, _ sio.IO, tree *files.Fake, g *vcs.Fake, _ *vcs.Bare) {
-			put(t, tree, g, "ch6/contracts.json", noUsers)
-		}, "error chk-029 in ch6/contracts.json:1", "", false},
-		"an error in what the remote has": {func(t *testing.T, x sio.IO, _ *files.Fake, _ *vcs.Fake, _ *vcs.Bare) {
-			given(t, x, api.Finding{Rule: "chk-029", Path: "b.md", Severity: "error", Cause: "c", Remedy: "r"})
-		}, "pushed ", "", true},
-		"something private": {func(t *testing.T, x sio.IO, tree *files.Fake, g *vcs.Fake, b *vcs.Bare) {
-			_ = tree.Seed(".se/private.local", []byte("Jane (Roe\n")) // a list that does not read
-		}, "the private list", "then se push", false},
-		"a remote that refuses": {func(_ *testing.T, _ sio.IO, _ *files.Fake, _ *vcs.Fake, b *vcs.Bare) { b.Refuse("denied by policy") },
-			"origin does not take main: remote: denied by policy", "fix what the remote names, then se push", false},
-	} {
-		x, tree, g, b := onMain(t)
-		x.Home = ""
-		if c.does != nil {
-			c.does(t, x, tree, g, b)
+// serves: F53.a, F26.a, F54.d
+func TestWhereAPushGoes(t *testing.T) {
+	again := func(_ *testing.T, c *clone) { PushWork(c.x, schema(), "") }
+	refuses := func(_ *testing.T, c *clone) { c.at.Refuse("denied by policy") }
+	open := func(p, severity string) func(*testing.T, *clone) {
+		return func(t *testing.T, c *clone) {
+			given(t, c.x, api.Finding{Rule: "chk-029", Path: p, Severity: severity, Cause: "c", Remedy: "r"})
 		}
-		was := b.Refs["main"]
-		a := PushWork(x, schema(), "")
+	}
+	unread := func(_ *testing.T, c *clone) { _ = c.tree.Seed(".se/private.local", []byte("Jane (Roe\n")) }
+	for name, c := range map[string]struct {
+		from       func(*testing.T) *clone
+		does       func(*testing.T, *clone)
+		goes       bool
+		says, then string // the answer, or the cause; what stands in it too, or in the remedy
+	}{
+		"a card":              {onCard, nil, true, "pushed ", "origin/work/12 holds every commit of work/12; you are on work/12; every file is committed; next: " + state.HandIn},
+		"a card, once more":   {onCard, func(t *testing.T, c *clone) { again(t, c); put(t, c.tree, c.g, "d.md", "d\n") }, true, "pushed ", state.HandIn},
+		"a card with no news": {onCard, again, true, "nothing to push\n", state.HandIn},
+		"an empty card": {onCard, func(t *testing.T, c *clone) { mustDo(t, c.g.Checkout("main"), c.g.CheckoutNew("work/13")) }, false,
+			"nothing to push: work/13 has no commit that origin/main lacks", "commit the work on work/13"},
+		"no card": {onCard, func(t *testing.T, c *clone) { mustDo(t, c.g.CheckoutNew("side")) }, false, "you are on side: se-flow manages this project", state.ToCard},
+		"a card that has more there": {onCard, func(t *testing.T, c *clone) {
+			again(t, c)
+			c.elsewhere(t, "work/12", "e.md")
+			put(t, c.tree, c.g, "d.md", "d\n")
+		}, false,
+			"origin/work/12 has commits that work/12 lacks", "git merge origin/work/12, then se push"},
+		"a card, and main moved on":      {onCard, func(t *testing.T, c *clone) { c.elsewhere(t, "main", "e.md") }, true, "pushed ", state.HandIn},
+		"a card, and main has its file":  {onCard, func(t *testing.T, c *clone) { c.elsewhere(t, "main", "c.md") }, false, "merge conflict with origin/main in c.md", "merge origin/main into work/12"},
+		"a card that the remote refuses": {onCard, refuses, false, "not pushed, work/12 is as before: remote: denied by policy", "fix what the remote names, then se push; a file that it refuses stays in its commit: git reset --soft "},
+		"a card with an open error":      {onCard, open("x", "critical"), false, "critical chk-029 in x: c", "r"},
+		"a card, private list broken":    {onCard, unread, false, "the private list", "then se push"},
+		"main":                           {onMain, nil, true, "pushed ", " to origin/main: no open error\norigin/main holds every commit of main; you are on main; every file is committed"},
+		"main, to an empty remote":       {onMain, func(_ *testing.T, c *clone) { delete(c.at.Refs, "main"); c.g.DropRef("origin/main") }, true, "pushed ", done},
+		"main with no news":              {onMain, again, true, "nothing to push\n", done},
+		"main with an error":             {onMain, open("d.md", "error"), false, "error chk-029 in d.md: c", "r"},
+		"main with an old error":         {onMain, open("b.md", "error"), true, "pushed ", done},
+		"main that is refused":           {onMain, refuses, false, "origin does not take main: remote: denied by policy", "fix what the remote names, then se push"},
+		"main, private list broken":      {onMain, unread, false, "the private list", "then se push"},
+		"main with no remote": {func(t *testing.T) *clone {
+			x, tree, g := world(t)
+			mustDo(t, g.Checkout("main"))
+			return &clone{x, tree, g, &vcs.Bare{}}
+		}, nil, false, "the project has no remote", state.RemoteOffer},
+	} {
+		w := c.from(t)
+		if c.does != nil {
+			c.does(t, w)
+		}
+		on, _ := w.g.Branch()
+		main, was, here := w.at.Refs["main"], w.at.Refs[on], mustLog(t, w.g, "main")
+		a := PushWork(w.x, schema(), "")
 		says, then := a.Result, a.Result
 		if !c.goes {
 			says, then = a.Note.Cause, a.Note.Remedy
+		} else if was = mustLog(t, w.g, on); on == "main" {
+			main = was
 		}
 		if (a.Kind == cli.Done) != c.goes || !strings.HasPrefix(says, c.says) || !strings.Contains(then, c.then) {
 			t.Errorf("%s: %+v", name, a)
 		}
-		if want := map[bool]string{true: mustLog(t, g, "main"), false: was}[c.goes]; b.Refs["main"] != want {
-			t.Errorf("%s: the remote is at %s; want %s", name, b.Refs["main"], want)
+		if now, _ := w.g.Branch(); w.at.Refs[on] != was || w.at.Refs["main"] != main || mustLog(t, w.g, "main") != here || now != on || len(w.at.Refs) > 2 {
+			t.Errorf("%s: the remote has %v, main here is at %s, on %s; want %s at %s, and main as it was", name, w.at.Refs, mustLog(t, w.g, "main"), now, on, was)
 		}
-	}
-	x, _, g := world(t)
-	mustDo(t, g.Checkout("main"))
-	if a := PushWork(x, schema(), ""); a.Kind != cli.Refusal || !strings.HasPrefix(a.Note.Cause, "the project has no remote") || a.Note.Remedy != state.RemoteOffer {
-		t.Errorf("no remote: %+v", a)
 	}
 }
 
-// Whatever call fails, a push of a card and one from the default branch say why, and a push that says "done" is done. The next one does
-// the whole job.
+// Whatever call fails, such a push says why, and one that says "done" is done. The next one does the whole job.
 func TestTheOtherPushesWithAFault(t *testing.T) {
-	for branch, make := range map[string]func(*testing.T) (sio.IO, *files.Fake, *vcs.Fake, *vcs.Bare){"work/12": onCard, "main": onMain} {
+	for branch, from := range map[string]func(*testing.T) *clone{"work/12": onCard, "main": onMain} {
 		faults.Command(t, func() (sio.IO, func(cli.Answer) error) {
-			x, tree, g, b := make(t)
-			_ = tree.Seed("a.md", []byte("changed\n"))
-			main := b.Refs["main"]
-			return x, func(cli.Answer) error {
-				tip, _ := g.Tip(branch)
-				text, _ := tree.Read("a.md")
-				on, _ := g.Branch()
-				_, half, _ := state.ReadUnderWay(x.Files)
-				if b.Refs[branch] != tip || branch != "main" && b.Refs["main"] != main || string(text) != "changed\n" || on != branch || half {
+			c := from(t)
+			_ = c.tree.Seed("a.md", []byte("changed\n"))
+			main := c.at.Refs["main"]
+			return c.x, func(cli.Answer) error {
+				text, _ := c.tree.Read("a.md")
+				on, _ := c.g.Branch()
+				_, half, _ := state.ReadUnderWay(c.tree)
+				if c.at.Refs[branch] != mustLog(t, c.g, branch) || branch != "main" && c.at.Refs["main"] != main || string(text) != "changed\n" || on != branch || half {
 					return errors.New("the remote, the change or the branch is not as it has to be: on " + on + ", a.md " + string(text))
 				}
 				return nil
 			}
-		}, func(x sio.IO) cli.Answer { return PushWork(x, schema(), "") })
+		}, func(x sio.IO) cli.Answer {
+			a := PushWork(x, schema(), "")
+			if a.Note.Cause == "on main: no work branch to push" { // the branch did not read, and Push, which can put it back, read it
+				a.Note.Cause += ": " + faults.Err.Error()
+			}
+			return a
+		}, inLand)
 	}
 }

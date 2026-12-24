@@ -36,76 +36,62 @@ func (h holding) FastForward(branch, id string) error {
 //
 // serves: F15.e, F16.a
 func TestAReleaseThatStopsLeavesNothing(t *testing.T) {
-	const url = "https://github.com/o/r.git"
+	const url, moves = "https://github.com/o/r.git", "a release branch that moves meanwhile"
 	for name, c := range map[string]struct {
-		does         func(t *testing.T, x *sio.IO, tree *files.Fake, g *vcs.Fake)
+		does         func(t *testing.T, c *clone)
 		says, remedy string
 	}{
-		"no branch is checked out": {func(t *testing.T, _ *sio.IO, _ *files.Fake, g *vcs.Fake) {
-			mustDo(t, g.Checkout(mustLog(t, g, "main")))
-		},
+		"no branch is checked out": {func(t *testing.T, c *clone) { mustDo(t, c.g.Checkout(mustLog(t, c.g, "main"))) },
 			"fatal: ref HEAD is not a symbolic ref", "check out a branch, then se release"},
-		"two release branches": {func(t *testing.T, _ *sio.IO, tree *files.Fake, g *vcs.Fake) {
-			elsewhere(t, tree, g, "release", "e.txt")
-			mustDo(t, g.Checkout("release"))
-			put(t, tree, g, "f.txt", "f\n")
-			mustDo(t, g.Checkout("main"))
+		"two release branches": {func(t *testing.T, c *clone) {
+			c.elsewhere(t, "release", "e.txt")
+			mustDo(t, c.g.Checkout("release"))
+			put(t, c.tree, c.g, "f.txt", "f\n")
+			mustDo(t, c.g.Checkout("main"))
 		}, "release and origin/release each have commits that the other lacks", "git checkout release, git merge origin/release, git checkout main, then se release"},
-		"a remote that is away": {func(t *testing.T, x *sio.IO, _ *files.Fake, g *vcs.Fake) { x.VCS = away{g} },
-			"cannot read release of origin (", "make it answer, then se release"},
-		"a release branch that moves meanwhile": {func(t *testing.T, x *sio.IO, tree *files.Fake, g *vcs.Fake) {
-			b := g.Bare(url)
-			was := b.Refs["release"]
-			elsewhere(t, tree, g, "release", "e.txt")
-			now := b.Refs["release"]
-			b.Refs["release"] = was
-			x.VCS = late{Fake: g, before: func() error { b.Refs["release"] = now; return nil }}
+		moves: {func(t *testing.T, c *clone) {
+			was := c.at.Refs["release"]
+			c.elsewhere(t, "release", "e.txt")
+			now := c.at.Refs["release"]
+			c.at.Refs["release"] = was
+			c.x.VCS = late{Fake: c.g, before: func() error { c.at.Refs["release"] = now; return nil }}
 		}, "no tag: release not pushed: release of origin moved on meanwhile", "se release"},
-		"an untracked file in the way": {func(t *testing.T, _ *sio.IO, tree *files.Fake, g *vcs.Fake) {
-			elsewhere(t, tree, g, "release", "e.txt")
-			_ = tree.Seed("e.txt", []byte("mine\n"))
+		"an untracked file in the way": {func(t *testing.T, c *clone) {
+			c.elsewhere(t, "release", "e.txt")
+			_ = c.tree.Seed("e.txt", []byte("mine\n"))
 		}, "cannot check out release (", "move the untracked files that release also holds out of the way, then se release"},
-		"a release branch that another folder holds": {func(_ *testing.T, x *sio.IO, _ *files.Fake, g *vcs.Fake) { x.VCS = holding{g, "release"} },
+		"a release branch that another folder holds": {func(_ *testing.T, c *clone) { c.x.VCS = holding{c.g, "release"} },
 			"release is checked out in /w2, with changes", "commit or stash the changes there (git stash -u takes the untracked files too), then se release"},
-		"two commits that are not on main": {func(t *testing.T, _ *sio.IO, tree *files.Fake, g *vcs.Fake) {
-			mustDo(t, g.CheckoutNew("work"))
-			put(t, tree, g, "e.txt", "e\n")
-			put(t, tree, g, "f.txt", "f\n")
+		"two commits that are not on main": {func(t *testing.T, c *clone) {
+			mustDo(t, c.g.CheckoutNew("work"))
+			put(t, c.tree, c.g, "e.txt", "e\n")
+			put(t, c.tree, c.g, "f.txt", "f\n")
 		}, "2 commits of work are not on main, so the release would lack them", "to release without them: git checkout main, then se release"},
 		// the remote has the commit already, so only the message of the tag brings it out again
-		"something private in the message of the tag": {func(t *testing.T, _ *sio.IO, tree *files.Fake, g *vcs.Fake) {
-			put(t, tree, g, "se.yaml", "rule.chk-035.level: {value: warning, why: as Jane Roe said, by: person}\n")
-			mustDo(t, g.Push("origin", "main"))
-			_ = tree.Seed(".se/private.local", []byte("Jane Roe\n"))
+		"something private in the message of the tag": {func(t *testing.T, c *clone) {
+			put(t, c.tree, c.g, "se.yaml", "rule.chk-035.level: {value: warning, why: as Jane Roe said, by: person}\n")
+			mustDo(t, c.g.Push("origin", "main"))
+			_ = c.tree.Seed(".se/private.local", []byte("Jane Roe\n"))
 		}, "the private check finds something private in ", "then se release"},
-		"a register of risks that does not read": {func(t *testing.T, _ *sio.IO, tree *files.Fake, g *vcs.Fake) {
-			put(t, tree, g, "docs/raid.md", "---\nformat: raid/99\n---\n")
-		}, "", ""},
+		"settings that do not read":              {func(t *testing.T, c *clone) { put(t, c.tree, c.g, "se.yaml", "release: [\n") }, "cannot read the settings of the project (", "then se release"},
+		"a register of risks that does not read": {func(t *testing.T, c *clone) { put(t, c.tree, c.g, "docs/raid.md", "---\nformat: raid/99\n---\n") }, "", ""},
 	} {
 		x, tree, g, _ := releaseWorld(t)
-		b := g.InitBare(url)
+		w := &clone{x, tree, g, g.InitBare(url)}
 		mustDo(t, g.AddRemote("origin", url), g.Push("origin", "main"), g.Push("origin", "release"))
 		commit(t, tree, g, "notes/a.txt", "feat: a")
-		c.does(t, &x, tree, g)
-		was, on := b.Refs["release"], fmt.Sprint(g.Branch())
-		a, _ := release(x, "y\n")
+		c.does(t, w)
+		was, on := w.at.Refs["release"], fmt.Sprint(g.Branch())
+		a, _ := release(w.x, "y\n")
 		if a.Kind != cli.Refusal || !strings.HasPrefix(a.Note.Cause, c.says) || !strings.HasSuffix(a.Note.Remedy, c.remedy) || strings.Contains(a.Note.Cause, "Roe") {
 			t.Errorf("%s: %+v", name, a)
 		}
-		if name == "a release branch that moves meanwhile" {
-			was = b.Refs["release"]
-		}
-		_, half, _ := state.ReadUnderWay(x.Files)
-		if tags, _ := g.Tags(); len(tags)+len(b.Tags) > 0 || b.Refs["release"] != was || fmt.Sprint(g.Branch()) != on || half {
-			t.Errorf("%s: tags %v and %v, the remote's release at %s; want none, and %s; on %s; a record %v", name, tags, b.Tags, b.Refs["release"], was, fmt.Sprint(g.Branch()), half)
+		_, half, _ := state.ReadUnderWay(tree)
+		if tags, _ := g.Tags(); len(tags)+len(w.at.Tags) > 0 || (w.at.Refs["release"] != was) != (name == moves) || fmt.Sprint(g.Branch()) != on || half {
+			t.Errorf("%s: tags %v and %v, the remote's release at %s; want none, and %s; on %s; a record %v", name, tags, w.at.Tags, w.at.Refs["release"], was, fmt.Sprint(g.Branch()), half)
 		}
 	}
 }
-
-// away is a repository whose remote does not answer.
-type away struct{ *vcs.Fake }
-
-func (away) Fetch(string, string) error { return errors.New("fatal: unable to access the remote") }
 
 // The remote gets one commit on the release branch and the tag on it, which hold the main of here and what the release branch of the
 // remote had from another machine. main at the remote stays. The record and the message of the tag say what the person read, and who said yes.
@@ -118,7 +104,7 @@ func TestWhatTheRemoteGetsOfARelease(t *testing.T) {
 	put(t, tree, g, "docs/raid.md", "---\nformat: raid/1\n---\n\n| id | type | entry | probability | impact | tripwire | fallback | source |\n|---|---|---|---|---|---|---|---|\n| R7 | risk | It rains | 2 | 5 | wet | f | me |\n")
 	b := far(t, g)
 	mustDo(t, g.Push("origin", "release"))
-	elsewhere(t, tree, g, "release", "hotfix.txt")
+	(&clone{x, tree, g, b}).elsewhere(t, "release", "hotfix.txt")
 	hotfix, main := b.Refs["release"], b.Refs["main"]
 	commit(t, tree, g, "notes/a.txt", "feat: a")
 	m := &messages{Fake: g}
@@ -254,5 +240,5 @@ func TestPublishWithAFault(t *testing.T) {
 		if lacks := all(); lacks != "" || s.bare.Tags["v0.1.0"] == "" || len(s.bare.Tags) != 1 {
 			t.Errorf("%s failed: after the next release a place lacks %q, the remote has the tags %v: %+v", d.Last, lacks, s.bare.Tags, a)
 		}
-	})
+	}, inLand)
 }

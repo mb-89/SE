@@ -20,10 +20,11 @@ import (
 // serves: F15.f
 func TestAPlaceWithAFault(t *testing.T) {
 	const url = "/far.git"
+	t.Setenv("SE_REAL", "1") // each call, not the last of each kind alone: a run takes a millisecond here
 	want := strings.Replace(strings.Replace(whole, "artifacts/v0.2.0/notes", "artifacts/v0.1.0/notes.md=# v0.1.0 artifacts/v0.1.0/se.zip=zip v0.1.0 artifacts/v0.2.0/notes", 1),
 		" v0.2.0/a", " dev/mine.txt=mine v0.1.0/a/b.html=b v0.1.0/index.html=pages v0.1.0 v0.2.0/a", 1)
 	first := sample("v0.1.0")
-	first.Dev = Files{"index.html": []byte("dev"), "gone/a.html": []byte("a")}
+	first.Dev = Files{"index.html": []byte("the dev before"), "gone/a.html": []byte("a")}
 	for _, branch := range []bool{false, true} {
 		faults.Each(t, func(d *faults.Doors) {
 			at := fakeFolder()
@@ -92,6 +93,7 @@ type strange struct {
 	*vcs.Fake
 	changes string
 	lost    bool
+	refuses string // what the remote says
 }
 
 func (s strange) Show(ref, p string) ([]byte, error) {
@@ -110,7 +112,7 @@ func (s strange) Push(remote, ref string) error {
 }
 
 // A branch that leaves out a file of the release, or changes its text, gets nothing: Takes says it before the person is asked, and names the file. A push
-// whose answer is lost is a push.
+// whose answer is lost is a push, and one that the remote refuses is told in its words.
 //
 // serves: F15.f
 func TestABranchThatDoesNotKeepTheFiles(t *testing.T) {
@@ -122,6 +124,7 @@ func TestABranchThatDoesNotKeepTheFiles(t *testing.T) {
 		"Git leaves out " + zip + ", by a .gitignore of the branch pages":     {[]string{zip}, strange{}},
 		"Git changes dev/index.html, by a .gitattributes of the branch pages": {nil, strange{changes: "dev/index.html"}},
 		"": {nil, strange{lost: true}},
+		"the notes: remote: the branch is protected": {nil, strange{refuses: "the branch is protected"}},
 	} {
 		g, bare := far(t, url, "a.html")
 		was := bare.Refs["pages"]
@@ -129,13 +132,16 @@ func TestABranchThatDoesNotKeepTheFiles(t *testing.T) {
 		c.git.Fake = g.Beside(tree)
 		b, err := OpenBranch("origin#pages", url, "pages", tree, c.git)
 		mustDo(t, err)
-		if err := b.Takes(sample("v0.2.0")); (err == nil) != (want == "") || err != nil && !strings.HasPrefix(err.Error(), want) {
+		if err := b.Takes(sample("v0.2.0")); (err == nil) != (want == "" || c.git.refuses != "") || err != nil && !strings.HasPrefix(err.Error(), want) {
 			t.Errorf("before the question: %v; want %q", err, want)
 		}
 		if bare.Refs["pages"] != was {
 			t.Errorf("%q: the look at the branch pushed something", want)
 		}
-		if err := Publish(b, sample("v0.2.0")); (err == nil) != (want == "") || (bare.Refs["pages"] == was) != (want != "") {
+		if c.git.refuses != "" {
+			bare.Refuse(c.git.refuses)
+		}
+		if err := Publish(b, sample("v0.2.0")); (err == nil) != (want == "") || err != nil && !strings.HasPrefix(err.Error(), want) || (bare.Refs["pages"] == was) != (want != "") {
 			t.Errorf("%q: %v; the branch moved: %v", want, err, bare.Refs["pages"] != was)
 		}
 	}

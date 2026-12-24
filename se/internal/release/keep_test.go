@@ -59,6 +59,10 @@ func TestAForeignFileStaysInAFolderOfSE(t *testing.T) {
 	if err := Publish(f, r); err == nil || !strings.Contains(err.Error(), "dev/mine.txt") || content(t, at) != got {
 		t.Errorf("over a file of a person: %v; the folder has %s", err, content(t, at))
 	}
+	_ = at.Seed(ListFile, []byte("format: published/1\n")) // a list of SE with no file: nothing there is SE's
+	if err := Publish(f, r); err == nil || !strings.Contains(err.Error(), "the folder ") {
+		t.Errorf("with a list that names no file: %v", err)
+	}
 	_ = at.Seed(ListFile, []byte("my own notes"))
 	if err := Publish(f, sample("v0.3.0")); err == nil || !strings.Contains(err.Error(), ListFile) {
 		t.Errorf("a list that SE did not write: %v", err)

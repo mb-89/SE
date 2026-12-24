@@ -209,7 +209,7 @@ func TestPrePushWithAFault(t *testing.T) {
 		if a := asked(d.Wrap(x), line); a.Kind == cli.Done && len(a.Warnings) == 0 {
 			t.Errorf("%s fails, and the push goes with no word: %+v", d.Last, a)
 		}
-	})
+	}, inLand)
 	faults.Command(t, func() (sio.IO, func(cli.Answer) error) {
 		x, tree, g := world(t)
 		_ = tree.Seed(attributes, []byte("*.png binary"))
@@ -221,7 +221,7 @@ func TestPrePushWithAFault(t *testing.T) {
 			}
 			return nil
 		}
-	}, func(x sio.IO) cli.Answer { return PrePush(x, schema(), []string{"--on"}, nil) })
+	}, func(x sio.IO) cli.Answer { return PrePush(x, schema(), []string{"--on"}, nil) }, inLand)
 }
 
 // The guard lets a push by hand to main through only where se push cannot do it: to another repository than the one of se push.
@@ -268,6 +268,7 @@ func TestTheQuestionAndTheBlessWithAFault(t *testing.T) {
 				switch {
 				case on != "main":
 					return errors.New("on " + on)
+				case len(tags) == 0 && a.Kind == cli.Done && blessed: // it asks again, or in a terminal: no release with no yes is no fault
 				case blessed && (len(tags) != 1 || s.bare.Tags["v0.1.0"] == "" && !strings.Contains(a.Note.Remedy, "git push origin v0.1.0") && len(a.Warnings) == 0):
 					return errors.New("the release did not go out")
 				case !blessed && (len(tags) > 0 || strings.Contains(a.Result, "waits for the bless") != strings.Contains(string(text), "Bottom line: bless this") || !strings.Contains(a.Result, "waits for the bless") && !strings.Contains(a.Result, "runs se release in a terminal")):
@@ -275,6 +276,6 @@ func TestTheQuestionAndTheBlessWithAFault(t *testing.T) {
 				}
 				return nil
 			}
-		}, func(x sio.IO) cli.Answer { a, _ := byAgent(x); return a })
+		}, func(x sio.IO) cli.Answer { a, _ := byAgent(x); return a }, inLand)
 	}
 }

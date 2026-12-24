@@ -49,12 +49,12 @@ type outgoing struct {
 }
 
 // declared gives what the project declares, nil when it names no place: then a release sends nothing.
-func declared(x sio.IO, schema state.Schema) (o *outgoing, places []string) {
+func declared(x sio.IO, schema state.Schema) (o *outgoing, places []string, err error) {
 	ls := state.Read(x, schema, "")
 	text := func(key string) string {
-		v, _ := ls.Get(key)
-		s, _ := v.Value.(string)
-		return strings.TrimSpace(s)
+		s, no := ofProject(ls, schema, key)
+		err = errors.Join(err, no)
+		return s
 	}
 	for _, p := range strings.Split(text(placesKey), ",") {
 		if p = strings.TrimSpace(p); p != "" && !slices.Contains(places, p) {
@@ -62,9 +62,10 @@ func declared(x sio.IO, schema state.Schema) (o *outgoing, places []string) {
 		}
 	}
 	if len(places) == 0 {
-		return nil, nil
+		return nil, nil, err
 	}
-	return &outgoing{x: x, branch: text("release.branch"), build: text(buildKey), artifacts: text(artifactsKey), pages: text(pagesKey)}, places
+	o = &outgoing{x: x, branch: text("release.branch"), build: text(buildKey), artifacts: text(artifactsKey), pages: text(pagesKey)}
+	return o, places, err
 }
 
 // open opens each place, so that one that cannot take the release stops it before the question. close ends their work.
@@ -373,7 +374,10 @@ func told(version, notes string, items []string) string {
 // publishAgain publishes the last release, which the tag last names and whose tree is checked out, to each place that does not
 // have all of it. nil: no place lacks it.
 func publishAgain(x sio.IO, schema state.Schema, t cli.Term, remote, last string, log []sio.Commit, tags []sio.Tag, dev, tip string, way state.UnderWay) *cli.Answer {
-	o, places := declared(x, schema)
+	o, places, err := declared(x, schema)
+	if err != nil {
+		return noSettings(err)
+	}
 	if o == nil {
 		return nil
 	}

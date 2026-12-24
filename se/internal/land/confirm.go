@@ -136,7 +136,7 @@ func confirmed(x sio.IO, version, branch, dev, repo string, lines []string) (yes
 		return refuse(errid.ProcessPersonOnly, err.Error(), "the owner blesses the issue on its page, or runs se release in a terminal")
 	}
 	if _, err := x.VCS.Head(from); err != nil { // a commit that is not here: nobody knows what the person saw
-		return refuse(errid.ProcessPersonOnly, fmt.Sprintf("issue #%d is about the commit %.7s, which is not here", issue.Number, from), "git fetch, then se release")
+		return refuse(errid.ProcessPersonOnly, fmt.Sprintf("issue #%d is about the commit %.7s, which is not here (%s)", issue.Number, from, vcs.Line(err)), "git fetch, then se release")
 	}
 	changed, err := x.VCS.Changed(from + ".." + dev)
 	if err != nil {
@@ -163,12 +163,19 @@ func ask(x sio.IO, version, branch, dev, remote string, items []string, way stat
 	if err := x.Files.Write(vc.AskPath(id), []byte(text), process.ModuleName); err != nil {
 		return cli.Fail(errid.StateWrite, "cannot write "+vc.AskPath(id)+" ("+err.Error()+")", "se release again")
 	}
-	way.At, way.Making = dev, "release "+version+": every check passed"
-	if err := mark(x, way); err != nil {
+	way.At = dev
+	unwritten := func(err error) cli.Answer {
 		return cli.Fail(errid.StateWrite, "cannot write "+state.UnderWayPath+" ("+err.Error()+")", "se release again")
+	}
+	if err := mark(x, way); err != nil {
+		return unwritten(err)
 	}
 	if err := x.VCS.Checkout(dev); err != nil {
 		return cli.Fail(errid.VcGit, "cannot check out "+dev+" ("+vcs.Line(err)+")", "se release again")
+	}
+	way.Making = "release " + version + ": every check passed"
+	if err := mark(x, way); err != nil {
+		return unwritten(err)
 	}
 	sum := sha256.Sum256([]byte(strings.Join(items, "\n")))
 	c, err := x.VCS.CommitEmpty(way.Making, sio.Trailers{{Key: vc.TrailerStep, Value: step},

@@ -15,6 +15,9 @@ import (
 	"se/internal/testkit/faults"
 )
 
+// inLand has the fault tests fail a call below each line of this package, not one of each kind alone.
+const inLand = "se/internal/land"
+
 // Whatever call fails during a push, the person reads it, has every change, and the next push does the whole job.
 func TestPushWithAFault(t *testing.T) {
 	for _, remote := range []bool{true, false} {
@@ -32,7 +35,7 @@ func TestPushWithAFault(t *testing.T) {
 			}
 			_ = tree.Seed("a.md", []byte("changed\n"))
 			return x, func(a cli.Answer) error { return pushed(x, g, a, remote) }
-		}, func(x sio.IO) cli.Answer { return Push(x, schema(), "") })
+		}, func(x sio.IO) cli.Answer { return Push(x, schema(), "") }, inLand)
 	}
 }
 
@@ -99,7 +102,7 @@ func TestReleaseWithAFault(t *testing.T) {
 	}, func(x sio.IO) cli.Answer {
 		a, _ := release(x, "y\n")
 		return a
-	})
+	}, inLand)
 }
 
 // No fault makes a release of a tree that is not good: an open warning, a failed test, and tests that did not run stop it.
