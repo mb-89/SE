@@ -26,6 +26,9 @@ Each of these still takes a `sio.IO`, so no call of them changed.
 **The named errors are constants now.** `ErrNotFound` and its kin were variables of `errors.New`. They are constants of the type `port.Err` with the same text, so both packages can name the same one, and
 nobody can overwrite one. `errors.Is` finds them as before. Only `err := sio.ErrNotFound` needs `var err error = ...`: that stood once, in `se/internal/land/prepush.go`.
 
+**One check follows, and is stricter.** Each folder below `se/internal/io` is a door that leads to an outside thing, and may touch the world. `port` leads nowhere. So the check of the
+imports (`se/internal/checks/boundary`) knows it as the folder of the contracts: it needs no outside thing, and it may touch nothing outside. A new test plants a read of a file there.
+
 **One test follows.** `TestEveryPartIsReached` finds the parts by the name of the type `HubPort`, which stands in `se/internal/io/port` now. It learns the new place, and checks the same.
 
 **For who joins `yes-proof`.** Its `Marks` and `Running`, and the method `Above` of `Programs`, belong into `port/port.go`, for `programs` and `harness` read `port`. `fewer-reads-4` changes `io.go` where it was.

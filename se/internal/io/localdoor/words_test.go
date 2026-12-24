@@ -1,7 +1,7 @@
 package localdoor
 
 import (
-	"se/internal/io/inprocess"
+	"se/internal/io/localdoor/inprocess"
 	"se/internal/io/localdoor/talk"
 )
 

@@ -12,7 +12,7 @@ import (
 
 	"se/internal/io/clock"
 	"se/internal/io/files"
-	"se/internal/io/inprocess"
+	"se/internal/io/localdoor/inprocess"
 	sio "se/internal/io/port"
 )
 

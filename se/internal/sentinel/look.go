@@ -10,7 +10,7 @@ import (
 	"sync"
 
 	sio "se/internal/io"
-	"se/internal/io/quote"
+	"se/internal/io/programs/quote"
 	"se/internal/msg"
 	"se/internal/sentinel/line"
 	"se/internal/sentinel/shell"

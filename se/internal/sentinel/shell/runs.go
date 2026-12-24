@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"se/internal/io/quote"
+	"se/internal/io/programs/quote"
 )
 
 // Run is one simple command that a shell line runs, wherever the line holds it: its words with the variables of the

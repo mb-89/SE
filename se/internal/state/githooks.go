@@ -11,7 +11,7 @@ import (
 	"strings"
 
 	sio "se/internal/io"
-	"se/internal/io/quote"
+	"se/internal/io/programs/quote"
 	"se/internal/keep"
 )
 

@@ -12,7 +12,7 @@ import (
 
 	"se/internal/api"
 	sio "se/internal/io"
-	"se/internal/io/quote"
+	"se/internal/io/programs/quote"
 	"se/internal/state"
 )
 

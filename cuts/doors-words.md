@@ -5,11 +5,11 @@
 | New package | From | What | Who needed the whole door for it |
 |---|---|---|---|
 | `io/localdoor/talk` | `io/localdoor` | `hook.json`, the ports, the headers of a hook, the waits, the URIs of files | install, plugin, language server, harness |
-| `io/inprocess` | `io/localdoor` | a connection to a server in the same program | hub |
+| `io/localdoor/inprocess` | `io/localdoor` | a connection to a server in the same program | hub |
 | `io/harness/chatwords` | `io/harness` | the variables of a chat, the folder of the transcripts, "no session log" | app, state, learn |
 | `io/statedir/where` | `io/statedir` | the state folder of a workspace, the name of the file of open notes | items, install |
 | `io/files/owns` | `io/files` | who owns a path, the hash of a tree, a folder as a file system | sedoc, items, install |
-| `io/quote` | `io` | a word as a shell reads it: `quote.Word`, before `sio.Quote` | checks, sentinel, state |
+| `io/programs/quote` | `io` | a word as a shell reads it: `quote.Word`, before `sio.Quote` | checks, sentinel, state |
 
 `port/remember.go` has `Patient`, `Hurried`, `Opened`, `Share` and `Learn`. They ask the door whether it remembers. Before they looked whether it is a `files.Real`. Only `files.Real` can do it, so the
 answer is the same for each door.

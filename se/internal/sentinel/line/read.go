@@ -15,7 +15,7 @@ import (
 
 	"se/internal/cli"
 	sio "se/internal/io/port"
-	"se/internal/io/quote"
+	"se/internal/io/programs/quote"
 	"se/internal/msg"
 	"se/internal/sentinel/shell"
 )
