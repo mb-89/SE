@@ -3,6 +3,7 @@ package line
 import (
 	"cmp"
 	"path"
+	"slices"
 	"strings"
 
 	"se/internal/sentinel/shell"
@@ -355,91 +356,80 @@ func sed(c shell.Command) effect {
 // sedScript reads a sed script (GNU sed): the files its w and W commands and the w flag of s write. A file name, a
 // label and the text of a, i and c go to the end of the line.
 func sedScript(sc string) (files []string) {
-	rs := []rune(sc)
-	i := 0
-	more := func() bool { return i < len(rs) }
+	rs := []rune(sc) // what is left to read
+	at := func(set string) bool { return len(rs) > 0 && strings.ContainsRune(set, rs[0]) }
+	next := func() (r rune) {
+		if len(rs) > 0 {
+			r, rs = rs[0], rs[1:]
+		}
+		return r
+	}
 	skip := func(set string) {
-		for more() && strings.ContainsRune(set, rs[i]) {
-			i++
+		for at(set) {
+			next()
 		}
 	}
 	line := func() string { // the rest of the line
-		j := i
-		for j < len(rs) && rs[j] != '\n' {
-			j++
+		i := slices.Index(rs, '\n')
+		if i < 0 {
+			i = len(rs)
 		}
-		s := string(rs[i:j])
-		i = j
+		s := string(rs[:i])
+		rs = rs[i:]
 		return s
 	}
 	until := func(d rune) { // past the next d that is not escaped
-		for more() && rs[i] != d {
-			if rs[i] == '\\' {
-				i++
+		for len(rs) > 0 {
+			switch next() {
+			case d:
+				return
+			case '\\':
+				next()
 			}
-			i++
 		}
-		i++
 	}
 	const space, digits = " \t", "0123456789"
 	address := func() {
-		skip(space)
-		switch {
-		case !more():
-		case rs[i] == '$':
-			i++
-		case rs[i] >= '0' && rs[i] <= '9' || rs[i] == '+' || rs[i] == '~':
-			i++
-			skip(digits)
-			if more() && rs[i] == '~' {
-				i++
+		switch skip(space); {
+		case at("$"):
+			next()
+		case at(digits + "+~"):
+			next()
+			if skip(digits); at("~") {
+				next()
 				skip(digits)
 			}
-		case rs[i] == '/' || rs[i] == '\\':
-			d := rs[i]
+		case at(`/\`):
+			d := next()
 			if d == '\\' {
-				i++
-				if !more() {
-					return
-				}
-				d = rs[i]
+				d = next()
 			}
-			i++
 			until(d)
 			skip("IM")
 		}
 	}
-	for more() {
+	for len(rs) > 0 {
 		skip(" \t\n;")
 		address()
-		if skip(space); more() && rs[i] == ',' {
-			i++
+		if skip(space); at(",") {
+			next()
 			address()
 		}
-		if skip(space); more() && rs[i] == '!' {
-			i++
+		if skip(space); at("!") {
+			next()
 			skip(space)
 		}
-		if !more() {
-			break
-		}
-		c := rs[i]
-		i++
-		switch c {
+		switch c := next(); c {
 		case 'q', 'Q', 'l', 'L':
 			skip(space)
 			skip(digits)
 		case ':', 'b', 't', 'T', 'v':
-			for more() && rs[i] != ';' && rs[i] != '\n' {
-				i++
+			for len(rs) > 0 && !at(";\n") {
+				next()
 			}
 		case 'a', 'i', 'c':
-			for {
-				l := line()
-				if !strings.HasSuffix(l, "\\") || !more() {
-					break
-				}
-				i++ // a line that ends in "\" goes on
+			for strings.HasSuffix(line(), "\\") && len(rs) > 0 {
+				next() // a line that ends in "\" goes on
 			}
 		case '#', 'r', 'R', 'e':
 			line()
@@ -447,17 +437,11 @@ func sedScript(sc string) (files []string) {
 			skip(space)
 			files = append(files, line())
 		case 's', 'y':
-			if !more() {
-				break
-			}
-			d := rs[i]
-			i++
+			d := next()
 			until(d)
 			until(d)
-			for c == 's' && more() && !strings.ContainsRune(";\n}", rs[i]) {
-				f := rs[i]
-				i++
-				if f == 'w' {
+			for c == 's' && len(rs) > 0 && !at(";\n}") {
+				if next() == 'w' {
 					skip(space)
 					files = append(files, line())
 				}

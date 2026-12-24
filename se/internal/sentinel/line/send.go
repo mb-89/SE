@@ -44,9 +44,7 @@ func (r Ran) Pushed() (Push, bool) {
 	}
 	p := Push{All: c.Has("all", "branches", "mirror"), Tags: c.Has("tags", "mirror", "follow-tags")}
 	plain := c.Plain
-	if c.Has("repo") {
-		p.Remote = c.Last("repo")
-	} else if len(plain) > 0 {
+	if p.Remote = c.Last("repo"); !c.Has("repo") && len(plain) > 0 {
 		p.Remote, plain = plain[0], plain[1:]
 	}
 	for i := 0; i < len(plain); i++ {

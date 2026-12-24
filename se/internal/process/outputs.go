@@ -3,7 +3,6 @@ package process
 import (
 	"path"
 	"slices"
-	"sort"
 	"strings"
 
 	"se/internal/errid"
@@ -40,12 +39,7 @@ func Outputs(uses []Use, states map[string]string, f sio.Files, made MadeFrom) [
 		if !Done(states[u.ID]) {
 			continue
 		}
-		var missing []string
-		for _, own := range u.Owns {
-			if !some(f, own) {
-				missing = append(missing, own)
-			}
-		}
+		missing := slices.DeleteFunc(slices.Clone(u.Owns), func(own string) bool { return some(f, own) })
 		if len(missing) > 0 {
 			out = append(out, msg.Finding{ID: RuleOutputMissing + "@" + u.ID, Rule: RuleOutputMissing,
 				Severity: "warning", Step: u.ID,
@@ -83,7 +77,7 @@ func Outputs(uses []Use, states map[string]string, f sio.Files, made MadeFrom) [
 				Link:        "se help " + RuleOutputTemplate})
 		}
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
+	slices.SortFunc(out, func(a, b msg.Finding) int { return strings.Compare(a.ID, b.ID) })
 	return out
 }
 

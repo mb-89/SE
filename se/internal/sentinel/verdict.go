@@ -132,6 +132,14 @@ func nameOf(address string) (string, bool) {
 
 func (p Place) card() bool { return p.Card != nil && p.Card() }
 
+// rules gives the shell rules that read a body file by its path in the project.
+func (p Place) rules() (r shell.Rules) {
+	if p.Files != nil {
+		r.Read = p.Files.Read
+	}
+	return r
+}
+
 // file reads the file that a command names.
 func (p Place) file(name string) ([]byte, error) {
 	if p.Files == nil {
@@ -215,21 +223,21 @@ func New(port sio.HubPort, session string) (*Element, error) {
 
 // NewFrom gives the sentinel on port with the sentinel rules of the manifests ms.
 func NewFrom(port sio.HubPort, session string, ms []*resolve.Manifest) *Element {
-	rules, commands, writes := Join(ms)
-	does := map[string][]resolve.Command{}
+	e := &Element{port: port, session: session, does: map[string][]resolve.Command{}}
+	e.rules, e.commands, e.writes = Join(ms)
 	for _, m := range ms {
 		for _, c := range m.Commands {
 			if c.ByHand != nil {
 				for _, r := range c.ByHand.RefusedBy {
-					does[r] = append(does[r], c)
+					e.does[r] = append(e.does[r], c)
 				}
 			}
 			for _, step := range c.Replaces { // one rule for the steps of every command
-				does[replaced+" "+step] = append(does[replaced+" "+step], c)
+				e.does[replaced+" "+step] = append(e.does[replaced+" "+step], c)
 			}
 		}
 	}
-	return &Element{port: port, session: session, commands: commands, writes: writes, rules: rules, does: does}
+	return e
 }
 
 // Serve makes the element the responder of sentinel/check.
@@ -258,9 +266,9 @@ func (e *Element) Check(ask msg.Message) (out []msg.Message, err error) {
 		}
 	}()
 	if e.place != nil {
-		p, done := e.place(a)
+		var done func()
+		at, done = e.place(a)
 		defer done()
-		at = p
 	}
 	if a.Tool == sio.GitHook {
 		var found []*msg.Verdict
@@ -551,10 +559,7 @@ func (e *Element) shellRules(a *msg.Action, at Place) (r shell.Rules) {
 	if v, err := e.port.Read(InstallName); err == nil {
 		r, _ = shell.FromInstall(v)
 	}
-	r.Env = at.Env
-	if at.Files != nil {
-		r.Read = at.Files.Read
-	}
+	r.Env, r.Read = at.Env, at.rules().Read
 	return r
 }
 

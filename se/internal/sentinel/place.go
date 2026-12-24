@@ -180,7 +180,7 @@ func crowded(a *msg.Action, env map[string]string) *line.Entry {
 // wrote reads what the action a does with files, for nobody's project: the line of a shell, or the files of a tool that writes.
 func wrote(a *msg.Action, env map[string]string) line.Reading {
 	if l, sh := line.Of(a); sh {
-		return line.Read(l, env, func(string) (string, bool) { return "", false }, nil, nil)
+		return line.Read(l, env, nil, nil, nil)
 	}
 	if slices.Contains(writeTools(), a.Tool) {
 		return line.Reading{Targets: slices.Clone(a.Paths)}

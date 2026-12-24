@@ -1,6 +1,8 @@
 package sentinel
 
 import (
+	"slices"
+
 	"se/internal/api/phrase"
 	"se/internal/errid"
 	"se/internal/msg"
@@ -127,14 +129,6 @@ func reserved(a *msg.Action, runs []shell.Run, at Place) (*line.Entry, error) {
 
 // closes says whether one of the commands runs closes an issue by hand.
 func closes(runs []shell.Run, at Place) bool {
-	rules := shell.Rules{}
-	if at.Files != nil {
-		rules.Read = at.Files.Read
-	}
-	for _, r := range runs {
-		if rules.Closes(r.Words, r.Line) {
-			return true
-		}
-	}
-	return false
+	rules := at.rules()
+	return slices.ContainsFunc(runs, func(r shell.Run) bool { return rules.Closes(r.Words, r.Line) })
 }

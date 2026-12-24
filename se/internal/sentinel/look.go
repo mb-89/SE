@@ -183,14 +183,17 @@ func (e *Element) after(a *msg.Action, at Place) *msg.Verdict {
 			}
 			return false
 		}
-		var changed []string
-		for _, p := range slices.Sorted(maps.Keys(is)) {
-			if b, there := was[p]; !unknown(p) && (!there || !bytes.Equal(b, is[p])) && !gits(p, is[p]) {
-				changed = append(changed, p)
+		all := maps.Clone(is) // and those of w that are gone
+		for p := range was {
+			if p == w.Match || strings.HasPrefix(p, w.Match) {
+				all[p] = nil
 			}
 		}
-		for _, p := range slices.Sorted(maps.Keys(was)) {
-			if _, there := is[p]; !there && !unknown(p) && (p == w.Match || strings.HasPrefix(p, w.Match)) {
+		var changed []string
+		for _, p := range slices.Sorted(maps.Keys(all)) {
+			before, had := was[p]
+			now, has := is[p]
+			if !unknown(p) && (had != has || !bytes.Equal(before, now)) && !(has && gits(p, now)) {
 				changed = append(changed, p)
 			}
 		}

@@ -120,8 +120,11 @@ func pushes(w, b string) bool {
 func shown(s string) string { return strings.ReplaceAll(s, unknown, "…") }
 
 // Read reads a shell line against the entries paths and commands, each simple command with the variables set before
-// it in the line and the known environment env; rel places a path in the repository.
+// it in the line and the known environment env; rel places a path in the repository, nil: there is none.
 func Read(l Line, env map[string]string, rel func(string) (string, bool), paths, commands []Entry) Reading {
+	if rel == nil {
+		rel = func(string) (string, bool) { return "", false }
+	}
 	rd := Reading{rel: rel, paths: paths, commands: commands, left: maxText}
 	vars := maps.Clone(env)
 	if vars == nil {
@@ -199,7 +202,7 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 			}
 		}
 		words := c.Words
-		for len(words) > 0 {
+		for ; len(words) > 0; words = words[1:] {
 			n, _, ok := assignment(words[0])
 			if !ok {
 				break
@@ -209,7 +212,6 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 			} else {
 				delete(vars, n)
 			}
-			words = words[1:]
 		}
 		var args []string
 		split := false // a variable gave more than one word
@@ -264,10 +266,9 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 				}
 			}
 			for _, l := range ef.links {
-				if !isKnown(l[0] + l[1]) {
-					continue
+				if isKnown(l[0] + l[1]) {
+					rd.Links = append(rd.Links, [2]string{join(at, l[0]), join(at, l[1])})
 				}
-				rd.Links = append(rd.Links, [2]string{join(at, l[0]), join(at, l[1])})
 			}
 			for _, t := range ef.trees {
 				if isKnown(t.dir) {
@@ -388,13 +389,7 @@ func WithChat(line Line, env map[string]string, chat string) string {
 	if chat == "" {
 		return line.Text
 	}
-	at := map[int][]string{}
-	for _, c := range Calls(line, env) {
-		if c.end > 0 {
-			at[c.end] = []string{chat}
-		}
-	}
-	return with(line.Text, at, " --chat ")
+	return with(line.Text, Calls(line, env), " --chat ", func(Call) string { return chat })
 }
 
 // Call is a call of se in the line.
@@ -428,40 +423,39 @@ func (rd *Reading) placed(text string) {
 		}
 	}
 	n := 0
-	for i := range rd.Calls {
-		if rd.Calls[i].end > 0 {
-			if n < len(ends) {
-				rd.Calls[i].end = ends[n]
-			}
+	for _, c := range rd.Calls {
+		if c.end > 0 {
 			n++
 		}
 	}
 	for i := range rd.Calls {
-		if n != len(ends) {
-			rd.Calls[i].end = 0
+		if c := &rd.Calls[i]; n != len(ends) {
+			c.end = 0
+		} else if c.end > 0 {
+			c.end, ends, n = ends[0], ends[1:], n-1
 		}
 	}
 }
 
 // Calls gives the calls of se in the shell line, read with the environment env.
 func Calls(line Line, env map[string]string) []Call {
-	return Read(line, env, func(string) (string, bool) { return "", false }, nil, nil).Calls
+	return Read(line, env, nil, nil, nil).Calls
 }
 
 // WithProject gives the line with ` --in <project>` after each call of cs that of names one project for. A call that stands in
 // a loop with several folders, and one inside sh -c, gets none.
 func WithProject(line Line, cs []Call, of func(c Call) string) string {
+	return with(line.Text, cs, " "+cli.InOption+" ", of)
+}
+
+// with puts option and its value after each call of cs that has a place, where the values of all calls of the place are one and not empty.
+func with(line string, cs []Call, option string, of func(c Call) string) string {
 	at := map[int][]string{}
 	for _, c := range cs {
 		if c.end > 0 {
 			at[c.end] = append(at[c.end], of(c))
 		}
 	}
-	return with(line.Text, at, " "+cli.InOption+" ")
-}
-
-// with puts option and the value of at after each place of at, in runes, where all its values are one and not empty.
-func with(line string, at map[int][]string, option string) string {
 	rs := []rune(line)
 	for _, i := range slices.Backward(slices.Sorted(maps.Keys(at))) {
 		if vs := slices.Compact(at[i]); len(vs) == 1 && vs[0] != "" {
@@ -502,13 +496,9 @@ func (rd *Reading) adds(at string, git gitCall) {
 	}
 	for _, p := range c.Plain {
 		if !isKnown(p) {
-			continue
-		}
-		if strings.HasPrefix(p, ":") { // a pathspec with magic: it can take each file
+		} else if strings.HasPrefix(p, ":") { // a pathspec with magic: it can take each file
 			*to = append(*to, ".")
-			continue
-		}
-		if q, ok := rd.rel(join(at, p)); ok {
+		} else if q, ok := rd.rel(join(at, p)); ok {
 			*to = append(*to, q)
 			if to == &rd.Adds && c.Has("f", "force") {
 				rd.Forced = append(rd.Forced, q)

@@ -85,9 +85,7 @@ func Read(t Tree, h History) (Rules, error) {
 	}
 	r.commits(cs)
 	bs, err := h.Branches()
-	if err != nil {
-		failed = append(failed, err)
-	}
+	failed = append(failed, err)
 	count := map[string]int{}
 	for _, b := range bs {
 		if p, _, ok := strings.Cut(b, "/"); ok {
@@ -181,10 +179,6 @@ func (r Rules) Text() string {
 		if len(r.Trailers) > 0 {
 			style = append(style, "with the trailer "+strings.Join(r.Trailers, " and "))
 		}
-		var quoted []string
-		for _, e := range r.Examples {
-			quoted = append(quoted, `"`+e+`"`)
-		}
 		as := "Write a commit subject as the history does"
 		if len(r.Written) > 0 { // what the project wrote down counts more than what SE reads from its history
 			as = "Where they say nothing of commits, write a subject as the history does"
@@ -192,7 +186,7 @@ func (r Rules) Text() string {
 		if len(style) > 0 {
 			as += ": " + strings.Join(style, ", ")
 		}
-		lines = append(lines, as+", such as "+strings.Join(quoted, ", ")+".")
+		lines = append(lines, as+`, such as "`+strings.Join(r.Examples, `", "`)+`".`)
 	}
 	if len(r.Branches) > 0 {
 		lines = append(lines, "Name a branch as the others: "+strings.Join(r.Branches, ", ")+".")

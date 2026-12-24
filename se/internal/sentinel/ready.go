@@ -1,6 +1,7 @@
 package sentinel
 
 import (
+	"cmp"
 	"regexp"
 	"slices"
 	"strings"
@@ -35,25 +36,22 @@ func (e *Element) ready(a *msg.Action, runs []shell.Run, r shell.Run, c line.Ent
 			of[strings.Join(x.Words, " ")] = l
 		}
 	}
-	var out strings.Builder
-	found := false
+	out, found := "", false
 	for i := 0; i < len(parts); i++ {
 		l, is := of[parts[i]]
-		if found = found || is; !is {
-			l = parts[i]
-		}
-		out.WriteString(l)
+		found = found || is
+		out += cmp.Or(l, parts[i])
 		for is && i < len(between) && between[i] == "|" && shortens(parts[i+1]) { // the answer of SE is short
 			i++
 		}
 		if i < len(between) {
-			out.WriteString(strings.TrimPrefix(" "+between[i]+" ", map[bool]string{true: " "}[between[i] == ";"]))
+			out += strings.TrimPrefix(" "+between[i]+" ", map[bool]string{true: " "}[between[i] == ";"])
 		}
 	}
 	if !found {
 		return one
 	}
-	return out.String()
+	return out
 }
 
 // separator parts the commands of a line.
@@ -70,15 +68,12 @@ func parted(text string) (parts, between []string, ok bool) {
 		parts = append(parts, strings.Join(strings.Fields(p), " "))
 	}
 	for _, b := range separator.FindAllString(text, -1) {
-		if b == "\n" {
-			b = ";"
-		}
-		between = append(between, b)
+		between = append(between, strings.ReplaceAll(b, "\n", ";"))
 	}
 	return parts, between, !slices.Contains(parts, "")
 }
 
 // shortens says whether the command only takes a part of a long answer.
 func shortens(command string) bool {
-	return slices.Contains([]string{"tail", "head", "grep", "cat"}, strings.SplitN(command, " ", 2)[0])
+	return shell.OneOf("tail head grep cat", strings.SplitN(command, " ", 2)[0])
 }

@@ -1,6 +1,7 @@
 package process
 
 import (
+	"cmp"
 	"fmt"
 	"path"
 	"slices"
@@ -45,10 +46,7 @@ func inChapters(uses []Use) {
 		if a.Chapter == 0 || b.Chapter == 0 {
 			return 0
 		}
-		if a.Chapter != b.Chapter {
-			return a.Chapter - b.Chapter
-		}
-		return place(a) - place(b)
+		return cmp.Or(a.Chapter-b.Chapter, place(a)-place(b))
 	})
 }
 
@@ -133,17 +131,16 @@ type Copy struct{ Page, At string }
 
 // Without gives the brief without what is in the backlog: gone and copies are as Brief has them.
 func (b Brief) Without(gone []string, copies []Copy) Brief {
-	b.Gone, b.Copies = gone, copies
-	var paths []string
-	for _, p := range b.Paths {
+	paths := b.Paths
+	b.Gone, b.Copies, b.Paths = gone, copies, nil
+	for _, p := range paths {
 		if i := slices.IndexFunc(copies, func(c Copy) bool { return c.Page == p }); i >= 0 {
 			p = copies[i].At
 		}
 		if !slices.Contains(gone, p) {
-			paths = append(paths, p)
+			b.Paths = append(b.Paths, p)
 		}
 	}
-	b.Paths = paths
 	return b
 }
 
@@ -176,8 +173,7 @@ func BriefOf(r *Resolution, gate string) (Brief, error) {
 		return Brief{}, msg.Refuse(errid.ProcessGate, gate+" is no gate of a chapter", "a gate of the process",
 			"se state names the gates")
 	}
-	b := Brief{Gate: gate, Report: g.Owns[0]}
-	b.Method = append(b.Method, g.Notes...)
+	b := Brief{Gate: gate, Report: g.Owns[0], Method: slices.Clone(g.Notes)}
 	for _, u := range r.Uses() {
 		if u.Chapter == g.Chapter && u.Kind != "gate" {
 			for _, p := range u.Owns {
