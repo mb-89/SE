@@ -484,7 +484,7 @@ help:
     see: [cfg set, cfg get]
   - topic: finding level
     kind: topic
-    text: "Type /se:cfg set rule.<id>.level off, info, warning or error in the session, such as rule.chk-030.level. It holds for this chat, and a push of this chat takes it. A release counts only the settings of the project: add --project and --why for that, in a terminal."
+    text: "Type /se:cfg set rule.<id>.level <level> in the session, such as rule.chk-030.level. The levels are off, info, warning, error, critical and block. At block SE refuses the act, such as an edit that brings a new broken link; at each other level the act goes on, and SE only tells it. A rule that sees a thing only after it is done takes no block, and SE says so. The level holds for this chat, and a push of this chat takes it. A release counts only the settings of the project: add --project and --why for that, in a terminal."
     see: [cfg set]
   - topic: add component
     kind: topic

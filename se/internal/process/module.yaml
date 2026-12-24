@@ -132,7 +132,7 @@ rules:
   - id: prc-017
     name: git.no-verify
     doors: [command]
-    description: A push that skips its checks can bring an error to the shared branch. A project that needs such a push lowers the level to warn or off.
+    description: A push that skips its checks can bring an error to the shared branch. A project that needs such a push lowers the level to warning or off.
     level: block
     match:
       - {pattern: git push --no-verify, cause: --no-verify skips the pre-push checks}

@@ -185,9 +185,9 @@ const (
 	GitHandover known = "prc-023"
 	// GitHooksPath: Another hooks folder skips the tracked hooks and the pre-push checks.
 	GitHooksPath known = "prc-018"
-	// GitNoVerify: A push that skips its checks can bring an error to the shared branch. A project that needs such a push lowers the level to warn or off.
+	// GitNoVerify: A push that skips its checks can bring an error to the shared branch. A project that needs such a push lowers the level to warning or off.
 	GitNoVerify known = "prc-017"
-	// GitPushDev: The default branch on the remote moves only through se push, which checks the work first. A push of a work branch passes. A project that wants the push by hand lowers the level to warn or off.
+	// GitPushDev: The default branch on the remote moves only through se push, which checks the work first. A push of a work branch passes. A project that wants the push by hand lowers the level to warning or off.
 	GitPushDev known = "wrk-003"
 	// GitPushRelease: The release branch and the tags move only through se release, which checks everything first and asks the person. A tag that you push yourself in your own terminal passes.
 	GitPushRelease known = "chk-118"
