@@ -222,7 +222,7 @@ func generated(n int) fstest.MapFS {
 	return fstest.MapFS{"gen.cue": {Data: []byte(b.String())}}
 }
 
-// Q21: a program loads the full process of SE once, and what a caller does with its steps reaches no other caller.
+// Q21: a program loads each process of SE once, and what a caller does with its steps reaches no other caller.
 func TestTheFullProcessIsLoadedOnce(t *testing.T) {
 	first, fs := Load(processfiles.Full)
 	if len(fs) > 0 {
@@ -236,6 +236,12 @@ func TestTheFullProcessIsLoadedOnce(t *testing.T) {
 	installed, _ := Installed(Full)
 	if installed == first || slices.Contains(first.uses[0].RenamedFrom, "notes") {
 		t.Error("the installed process and the loaded one are the same model")
+	}
+	for _, size := range []string{Full, Small} {
+		one, _ := Installed(size)
+		if two, _ := Installed(size); two != one {
+			t.Errorf("the installed process of the size %s is loaded twice", size)
+		}
 	}
 }
 
