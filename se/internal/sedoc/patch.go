@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"se/internal/docpath"
 )
 
 // Op is one operation of a patch.
@@ -40,7 +42,7 @@ func Apply(doc any, ops []Op, hash string) (any, error) {
 		case o.Path == "" && o.Op == "remove":
 			err = errors.New("the whole document cannot be removed")
 		default:
-			out, err = change(out, Tokens(o.Path), o)
+			out, err = change(out, docpath.Tokens(o.Path), o)
 		}
 		if err != nil {
 			return nil, fmt.Errorf("operation %d (%s %s): %w", i+1, o.Op, o.Path, err)

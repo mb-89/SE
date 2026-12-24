@@ -81,7 +81,7 @@ func (s *Service) Template(ref string) (*Template, error) {
 		return nil, err
 	}
 	if strings.Contains(ref, "@") && version != t.Version {
-		return nil, otherVersion(ref, t.Version, "update SE: the document is of a newer one")
+		return nil, otherVersion(ref, t.Version)
 	}
 	return t, nil
 }

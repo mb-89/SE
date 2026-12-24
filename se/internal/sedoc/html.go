@@ -21,6 +21,8 @@ import (
 	"strings"
 
 	"cuelang.org/go/cue"
+
+	"se/internal/docpath"
 )
 
 // The adapters that write a document: the HTML page, which reads back, and an export of its Markdown home.
@@ -106,7 +108,7 @@ func (t *Template) widget(b *bytes.Buffer, n Node, inst any, report *[]Coverage)
 			label = n.Template
 		}
 		fmt.Fprintf(b, "<table class=\"se-fields\">\n<caption>%s</caption>\n<thead><tr><th>Field</th><th>Value</th></tr></thead>\n<tbody>\n", html.EscapeString(label))
-		v, _ := Under(inst, n.At)
+		v, _ := docpath.Under(inst, n.At)
 		for _, r := range Rows(v, n.At) {
 			fmt.Fprintf(b, "<tr data-pointer=\"%s\"><td>%s</td><td>%s</td></tr>\n", html.EscapeString(r.Pointer), html.EscapeString(r.Label), html.EscapeString(r.Value))
 		}
@@ -144,7 +146,7 @@ func Rows(v any, at string) []Row {
 		switch x := v.(type) {
 		case map[string]any:
 			for _, k := range slices.Sorted(maps.Keys(x)) {
-				visit(x[k], p+"/"+Escape(k), append(slices.Clone(label), k))
+				visit(x[k], p+"/"+docpath.Escape(k), append(slices.Clone(label), k))
 			}
 		case []any:
 			for i, e := range x {
@@ -265,14 +267,14 @@ func cssTokens(tokens json.RawMessage) string {
 func drawField(b *bytes.Buffer, n Node, inst any) {
 	const term = "<dt>%s</dt><dd>%s</dd>"
 	if n.Each == "" {
-		if v, ok := Under(inst, n.At); ok {
+		if v, ok := docpath.Under(inst, n.At); ok {
 			fmt.Fprintf(b, "<dl>"+term+"</dl>\n", html.EscapeString(n.Label), html.EscapeString(fmt.Sprint(v)))
 		}
 		return
 	}
 	b.WriteString("<dl>\n")
 	for _, it := range in[[]any](inst, n.Each) {
-		if v, ok := Under(it, n.At); ok {
+		if v, ok := docpath.Under(it, n.At); ok {
 			fmt.Fprintf(b, term+"\n", html.EscapeString(in[string](it, "/label")), html.EscapeString(fmt.Sprint(v)))
 		}
 	}
@@ -288,7 +290,7 @@ func as[T any](v any) (out T) {
 
 // in gives the value at the pointer p of v as a T, or none.
 func in[T any](v any, p string) T {
-	x, _ := Under(v, p)
+	x, _ := docpath.Under(v, p)
 	return as[T](x)
 }
 
@@ -316,7 +318,7 @@ func drawMatrix(b *bytes.Buffer, n Node, inst any) {
 	for _, c := range cols {
 		labels[c.Key] = c.Label
 	}
-	if w, ok := Under(inst, "/winner"); ok {
+	if w, ok := docpath.Under(inst, "/winner"); ok {
 		w := as[map[string]string](w)
 		formTable(b, []string{"winner", "because", "changes_if"}, []map[string]any{{"winner": labels[w["candidate"]], "because": w["because"], "changes_if": w["changes_if"]}})
 	}

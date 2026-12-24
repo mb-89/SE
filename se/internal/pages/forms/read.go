@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 
+	"se/internal/docpath"
 	"se/internal/errid"
 	"se/internal/msg"
 	"se/internal/pages/forms/widgets"
@@ -139,7 +140,7 @@ func (m *Module) read(page []byte, to string) (Result, error) {
 		found = append(keeps(now.Instance, answers), slices.DeleteFunc(found, func(p bad) bool { return slices.Contains(form.Fixed, p.Pointer) })...)
 	}
 	if fields, err := widgets.Fields(k.Schema(), answers); err == nil {
-		order := func(b bad) []int { return rank(fields, sedoc.Tokens(b.Pointer)) }
+		order := func(b bad) []int { return rank(fields, docpath.Tokens(b.Pointer)) }
 		slices.SortStableFunc(found, func(a, b bad) int { return slices.Compare(order(a), order(b)) })
 	}
 	res, keep, wrong := Result{Problems: others}, answers, 0
@@ -147,7 +148,7 @@ func (m *Module) read(page []byte, to string) (Result, error) {
 		res.Problems = append(res.Problems, p.Problem)
 		if p.wrong {
 			wrong++
-			keep, _ = back(keep, now.Instance, sedoc.Tokens(p.Pointer)).(map[string]any)
+			keep, _ = back(keep, now.Instance, docpath.Tokens(p.Pointer)).(map[string]any)
 		}
 	}
 	if wrong > maxShown { // no person did that, and each further check costs time

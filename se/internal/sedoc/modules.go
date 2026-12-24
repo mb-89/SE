@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"path"
 	"regexp"
 	"slices"
@@ -18,6 +19,7 @@ import (
 
 	"se/internal/errid"
 	"se/internal/io/files"
+	"se/internal/keep"
 	"se/internal/msg"
 )
 
@@ -226,7 +228,7 @@ func (r *Registry) Template(mod, name, version string) (*Template, error) {
 	}
 	tag := strings.TrimPrefix(m.Component.Version, "v")
 	if version != "" && version != tag {
-		return nil, otherVersion(ref0(mod, name)+"@"+version, tag, "update the module "+mod+" in se.yaml: the document is of a newer one")
+		return nil, otherVersion(ref0(mod, name)+"@"+version, tag)
 	}
 	var base *Template
 	if ext := extends(m.FS, name); ext != "" {
@@ -269,6 +271,42 @@ func extends(fsys fs.FS, name string) string {
 }
 
 var extendsRe = regexp.MustCompile(`(?m)\bextends:\s*"([^"]+)"`)
+
+// Accepts checks the minor-version rule (M4): every valid example of the older version old passes t. It gives the
+// examples that no longer pass.
+func (t *Template) Accepts(old *Template) []string {
+	var bad []string
+	for _, n := range slices.Sorted(maps.Keys(old.Valid)) {
+		if errs := t.Check(old.Valid[n], Complete); len(errs) > 0 {
+			bad = append(bad, n+": "+errs[0].Path+" is "+errs[0].Observed+"; allowed: "+errs[0].Allowed)
+		}
+	}
+	return bad
+}
+
+// SetTrust gives se.yaml with the trust record of the module in its entry (M6). The entry must exist.
+func SetTrust(seYAML []byte, module string, tr Trust) ([]byte, error) {
+	var root yaml.Node
+	if err := yaml.Unmarshal(seYAML, &root); err != nil || len(root.Content) == 0 {
+		return nil, fmt.Errorf("se.yaml cannot be read")
+	}
+	top := root.Content[0]
+	comps := mapValue(top, "components")
+	entry := mapValue(comps, module)
+	if entry == nil {
+		return nil, fmt.Errorf("components of se.yaml has no entry %s", module)
+	}
+	var n yaml.Node
+	if err := n.Encode(tr); err != nil {
+		return nil, err
+	}
+	if old := mapValue(entry, "trust"); old != nil {
+		*old = n
+	} else {
+		entry.Content = append(entry.Content, &yaml.Node{Kind: yaml.ScalarNode, Value: "trust"}, &n)
+	}
+	return keep.YAML(seYAML, &root)
+}
 
 func mapValue(m *yaml.Node, key string) *yaml.Node {
 	if m == nil || m.Kind != yaml.MappingNode {

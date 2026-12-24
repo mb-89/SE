@@ -293,11 +293,15 @@ func Pin(old, asked string) string {
 
 // otherVersion refuses a document of the template ref, when SE has the version now: the way out is another one for a document
 // of an older SE than for one of a newer.
-func otherVersion(ref, now, newer string) error {
+func otherVersion(ref, now string) error {
 	mod, name, version := splitRef(ref)
 	remedy := "make the document anew with se doc create, and take its answers over"
 	if newerThan(version, now) {
-		remedy = newer
+		what := "SE"
+		if mod != Module && mod != ProjectSet {
+			what = "the module " + mod + " in se.yaml"
+		}
+		remedy = "update " + what + ": the document is of a newer one"
 	}
 	return msg.Refuse(errid.DocTemplate, "the document needs "+ref+"; SE has "+ref0(mod, name)+"@"+now,
 		"a document names a version of its template that SE has", remedy)

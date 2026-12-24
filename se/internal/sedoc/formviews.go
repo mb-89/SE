@@ -42,7 +42,10 @@ func drawContext(b *bytes.Buffer, _ *Template, inst any) {
 			}
 			n.flows = append(n.flows, f)
 		}
-		row := map[string]any{"outside": n.Name, "stories": n.Stories}
+		row := map[string]any{"outside": n.Name}
+		if n.Stories != nil { // a draft may lack them
+			row["stories"] = n.Stories
+		}
 		if len(gives) > 0 {
 			row["gives"] = gives
 		}

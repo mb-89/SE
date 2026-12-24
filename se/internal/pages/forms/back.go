@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"se/internal/docpath"
 	"se/internal/pages/forms/widgets"
 	"se/internal/sedoc"
 )
@@ -130,7 +131,7 @@ func join(was, now, answers any, at string, lost *[]widgets.Problem) any {
 			maps.Copy(keys, a)
 			out := map[string]any{}
 			for _, k := range slices.Sorted(maps.Keys(keys)) {
-				v := join(under(was, k), under(x, k), under(a, k), at+"/"+sedoc.Escape(k), lost)
+				v := join(under(was, k), under(x, k), under(a, k), at+"/"+docpath.Escape(k), lost)
 				if v != any(none{}) {
 					out[k] = v
 				}

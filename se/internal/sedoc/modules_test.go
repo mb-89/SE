@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"se/internal/io/files"
 	"se/internal/msg"
@@ -248,5 +249,67 @@ func TestAnEditableFolderHasTheTemplates(t *testing.T) {
 	}
 	if load() == before {
 		t.Error("the changed folder does not count after the setup")
+	}
+}
+
+// T6 (SET1.3): version 1.1.0 of a template that rejects an example of 1.0.0 fails the minor-version check.
+func TestMinorVersionAcceptsOld(t *testing.T) {
+	old, err := registry(company(t), nil).Template("acme", "risk", "1.0.0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	newer := fstest.MapFS{}
+	for _, p := range []string{"risk/layout.cue", "risk/examples/valid/supplier.json"} {
+		b, _ := os.ReadFile(filepath.Join("testdata/company", p))
+		newer[p] = &fstest.MapFile{Data: b}
+	}
+	newer["risk/content.cue"] = &fstest.MapFile{Data: []byte(`template: {name: "risk", ancestry: []}
+#Risk: close({title!: string & !="", level!: "low" | "medium", reason?: string})
+`)}
+	nt, err := load(std.FS, newer, "acme", "risk", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	nt.Version = "1.1.0"
+	if bad := old.Accepts(old); len(bad) != 0 {
+		t.Fatalf("1.0.0 refuses its own examples: %v", bad)
+	}
+	bad := nt.Accepts(old)
+	if len(bad) != 1 || !strings.Contains(bad[0], "supplier.json") {
+		t.Fatalf("the check did not name the example 1.1.0 rejects: %v", bad)
+	}
+}
+
+// SetTrust writes the record into the module's entry and keeps the rest of se.yaml.
+func TestSetTrust(t *testing.T) {
+	in := "project: {name: x}\ncomponents:\n  acme:\n    remote: r\n    version: v1.0.0\n"
+	out, err := SetTrust([]byte(in), "acme", Trust{Version: "v1.0.0", Hash: "ab"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cs, _ := ReadComponents(out)
+	if tr := cs["acme"].Trust; tr == nil || tr.Hash != "ab" || cs["acme"].Remote != "r" || !strings.Contains(string(out), "project:") {
+		t.Fatalf("%s", out)
+	}
+	if _, err := SetTrust([]byte(in), "other", Trust{}); err == nil {
+		t.Fatal("trust for a module without an entry")
+	}
+}
+
+// A document of a newer version of a company template names the module to update, also when SE has the template loaded already.
+func TestANewerDocumentNamesTheModule(t *testing.T) {
+	s := companyService(t, company(t), "")
+	for range 2 {
+		_, err := s.Template("acme/pugh@9.0.0")
+		if r := refusal(t, err, "doc-106"); r.Remedy != "update the module acme in se.yaml: the document is of a newer one" {
+			t.Errorf("%+v", r)
+		}
+		if _, err := s.Template("acme/pugh"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, err := s.Template("se-std/pugh@9.0.0")
+	if r := refusal(t, err, "doc-106"); r.Remedy != "update SE: the document is of a newer one" {
+		t.Errorf("%+v", r)
 	}
 }

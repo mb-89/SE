@@ -1,7 +1,6 @@
-package sedoc
-
-// The places of a document and of its template. A path has the keys and the list indices of a JSON
+// Package docpath reads the places of a document and of its template. A path has the keys and the list indices of a JSON
 // Pointer (RFC 6901). No function changes the document that it gets: what does not change is shared with the result.
+package docpath
 
 import (
 	"encoding/json"
@@ -67,13 +66,16 @@ func Blamed(doc any, names []string) []any {
 	for len(names) > 0 && strings.HasPrefix(names[0], "#") {
 		names = names[1:]
 	}
-	names = slices.Clone(names)
-	for i, n := range names {
-		if q, err := strconv.Unquote(n); err == nil { // CUE quotes a name that is no word
-			names[i] = q
+	var p []any
+	for _, n := range names {
+		held, _ := Get(doc, p)
+		q, err := strconv.Unquote(n)
+		if _, has := Get(held, []any{n}); err == nil && !has { // CUE quotes a name that is no word; a key can have quotes of its own
+			n = q
 		}
+		p = append(p, Path(held, []string{n})...)
 	}
-	return Path(doc, names)
+	return p
 }
 
 // Get gives the value at the path p of v, and whether there is one.

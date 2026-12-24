@@ -17,6 +17,8 @@ import (
 	"cuelang.org/go/cue/ast"
 	"cuelang.org/go/cue/cuecontext"
 	"cuelang.org/go/cue/parser"
+
+	"se/internal/docpath"
 )
 
 // Module is the name of the data module that holds the templates (SET1.1, D2; the name is a proposal, SE#2744).
@@ -59,7 +61,7 @@ func (t *Template) Source(field string) string { return t.sources[field] }
 // Fields gives the names of the fields at the top of t: those of its farthest ancestor first, each in the order in which
 // its file writes them.
 func (t *Template) Fields() (out []string) {
-	for _, n := range append(slices.Clone(t.fields), Names(t.schema)...) { // CUE names none where a rule waits for a value
+	for _, n := range append(slices.Clone(t.fields), docpath.Names(t.schema)...) { // CUE names none where a rule waits for a value
 		if t.Has(n) && !slices.Contains(out, n) {
 			out = append(out, n)
 		}
@@ -122,7 +124,18 @@ func load(std, src fs.FS, mod, name string, base *Template) (*Template, error) {
 	}
 	ctx := cuecontext.New()
 	file := mod + "/" + name + "/content.cue"
-	t := &Template{Name: name, Mod: mod, ctx: ctx, std: whole, content: content, file: file, files: got, sources: map[string]string{}, HomeForm: HomeFenced, draws: drawings()}
+	t := &Template{
+		Name:     name,
+		Mod:      mod,
+		HomeForm: HomeFenced,
+		ctx:      ctx,
+		std:      whole,
+		content:  content,
+		file:     file,
+		files:    got,
+		sources:  map[string]string{},
+		draws:    drawings(),
+	}
 	var c cue.Value
 	if mod == Module { // a template of se-std: its ancestry is in se-std too (SET1.4)
 		c, err = compile(ctx, std, t, name, content)
@@ -245,7 +258,7 @@ func decode(b []byte) (any, error) {
 // example gives the value at the pointer p in the first valid example, as JSON, or "".
 func (t *Template) example(p []any) string {
 	for _, n := range slices.Sorted(maps.Keys(t.Valid)) {
-		if v, ok := Get(t.Valid[n], p); ok {
+		if v, ok := docpath.Get(t.Valid[n], p); ok {
 			b, _ := json.Marshal(v)
 			return string(b)
 		}
@@ -290,4 +303,4 @@ func incomplete(err error) bool {
 func (t *Template) Schema() cue.Value { return t.schema }
 
 // Has says whether a document of the template can have the field at its top.
-func (t *Template) Has(field string) bool { return At(t.schema, []any{field}).Exists() }
+func (t *Template) Has(field string) bool { return docpath.At(t.schema, []any{field}).Exists() }

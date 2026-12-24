@@ -17,6 +17,7 @@ import (
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/errors"
 
+	"se/internal/docpath"
 	"se/internal/errid"
 )
 
@@ -50,7 +51,7 @@ type Error struct {
 
 // Field gives the place of the error with dots: facets.0.verification.
 func (e Error) Field() string {
-	return strings.Join(Tokens(e.Path), ".")
+	return strings.Join(docpath.Tokens(e.Path), ".")
 }
 
 // rounds bounds the gate's passes.
@@ -84,12 +85,12 @@ func (t *Template) Check(inst any, state string) []Error {
 		err := t.unify(clean).Validate(cue.Concrete(state == Complete), cue.All())
 		before := len(bad)
 		for _, e := range errors.Errors(err) {
-			p := Blamed(root, e.Path())
-			at := Pointer(p)
+			p := docpath.Blamed(root, e.Path())
+			at := docpath.Pointer(p)
 			if seen[at] || strings.HasPrefix(at, "/_") {
 				continue // a disjunction gives one error per choice; a hidden field follows from a wrong one
 			}
-			v, _ := Get(root, p)
+			v, _ := docpath.Get(root, p)
 			for _, w := range t.inside(p, v, e.Error()) {
 				add(t.errorAt(root, clean, w.at, w.msg, err))
 			}
@@ -99,7 +100,7 @@ func (t *Template) Check(inst any, state string) []Error {
 			break
 		}
 		for _, p := range bad[before:] {
-			clean = Without(clean, p)
+			clean = docpath.Without(clean, p)
 		}
 	}
 	if len(bad) == 0 { // the common case, and no field is unknown
@@ -112,7 +113,7 @@ func (t *Template) Check(inst any, state string) []Error {
 	// names each such field as unknown, read against the instance without every wrong field found.
 	t.unknown(root, clean, nil, add)
 	out = slices.DeleteFunc(out, func(e Error) bool { // CUE names a list beside its wrong entry
-		v, _ := Under(root, e.Path)
+		v, _ := docpath.Under(root, e.Path)
 		_, isList := v.([]any)
 		return isList && e.Rule == RuleValue && slices.ContainsFunc(out, func(o Error) bool {
 			at, ok := strings.CutPrefix(o.Path, e.Path+"/")
@@ -123,8 +124,8 @@ func (t *Template) Check(inst any, state string) []Error {
 	if state == Complete {
 		clean = root
 		for _, p := range bad {
-			if slices.ContainsFunc(out, func(e Error) bool { return e.Path == Pointer(p) }) {
-				clean = Without(clean, p)
+			if slices.ContainsFunc(out, func(e Error) bool { return e.Path == docpath.Pointer(p) }) {
+				clean = docpath.Without(clean, p)
 			}
 		}
 		out = append(out, t.broken(root, clean, out)...)
@@ -143,13 +144,13 @@ func (t *Template) causes(root any, bad [][]any, found []Error) []Error {
 	for _, e := range found {
 		doc, stands := root, e.Rule != RuleValue
 		for _, p := range bad {
-			if q := Pointer(p); q != e.Path && !strings.HasPrefix(e.Path, q+"/") && !strings.HasPrefix(q, e.Path+"/") {
-				doc = Without(doc, p)
+			if q := docpath.Pointer(p); q != e.Path && !strings.HasPrefix(e.Path, q+"/") && !strings.HasPrefix(q, e.Path+"/") {
+				doc = docpath.Without(doc, p)
 			}
 		}
 		if !stands {
 			for _, x := range errors.Errors(t.unify(doc).Validate(cue.All())) {
-				p := Pointer(Blamed(doc, x.Path()))
+				p := docpath.Pointer(docpath.Blamed(doc, x.Path()))
 				stands = stands || p == e.Path || strings.HasPrefix(p, e.Path+"/")
 			}
 		}
@@ -184,7 +185,7 @@ func (t *Template) broken(root map[string]any, clean any, found []Error) []Error
 			continue
 		}
 		rule := it.Selector().Unquoted()
-		out = append(out, Error{Path: at, Rule: RuleBroken, Observed: observed(root, Path(root, Tokens(at))), Allowed: rule,
+		out = append(out, Error{Path: at, Rule: RuleBroken, Observed: observed(root, docpath.Path(root, docpath.Tokens(at))), Allowed: rule,
 			Remedy: "change " + at + " so that this holds: " + rule})
 	}
 	return out
@@ -197,14 +198,14 @@ func (t *Template) unknown(v, clean any, p []any, add func(Error)) {
 	case map[string]any:
 		for _, k := range slices.Sorted(maps.Keys(x)) {
 			kp := append(slices.Clone(p), any(k))
-			rest := Without(clean, kp)
-			parent := At(t.unify(rest), p)
-			if _, held := Get(rest, p); held && !parent.Allows(cue.Str(k)) {
+			rest := docpath.Without(clean, kp)
+			parent := docpath.At(t.unify(rest), p)
+			if _, held := docpath.Get(rest, p); held && !parent.Allows(cue.Str(k)) {
 				b, _ := json.Marshal(x[k])
-				add(t.noField(kp, string(b), Names(parent), clean))
+				add(t.noField(kp, string(b), docpath.Names(parent), clean))
 				continue
 			}
-			if f := At(t.schema, kp); f.Exists() && f.IncompleteKind() == cue.TopKind {
+			if f := docpath.At(t.schema, kp); f.Exists() && f.IncompleteKind() == cue.TopKind {
 				continue // an open place of the template (...): it says nothing about what is in there
 			}
 			t.unknown(x[k], clean, kp, add)
@@ -218,14 +219,14 @@ func (t *Template) unknown(v, clean any, p []any, add func(Error)) {
 
 // noField gives the error of the place p, which is not among the fields names that inst can have there.
 func (t *Template) noField(p []any, observed string, names []string, inst any) Error {
-	ptr, allowed := Pointer(p), strings.Join(t.order(names, p[:len(p)-1], inst), ", ")
+	ptr, allowed := docpath.Pointer(p), strings.Join(t.order(names, p[:len(p)-1], inst), ", ")
 	return Error{Path: ptr, Rule: RuleUnknown, Observed: observed, Allowed: allowed,
 		Remedy: "remove " + ptr + ", or use one of the fields " + t.Ref() + " has there: " + allowed}
 }
 
 // observed gives the value at the path p as JSON, or nothing.
 func observed(root any, p []any) string {
-	v, ok := Get(root, p)
+	v, ok := docpath.Get(root, p)
 	if !ok {
 		return "nothing"
 	}
@@ -240,19 +241,19 @@ func (t *Template) errorAt(root map[string]any, clean any, p []any, msg string, 
 		return Error{Rule: RuleValue, Observed: "the whole instance", Allowed: firstLine(all),
 			Remedy: "fix what the template " + t.Ref() + " names"}
 	}
-	rest := Without(clean, p)
-	may, own := At(t.unify(rest), p), At(t.schema, p)
-	e := Error{Path: Pointer(p), Rule: RuleValue, Observed: observed(root, p)}
+	rest := docpath.Without(clean, p)
+	may, own := docpath.At(t.unify(rest), p), docpath.At(t.schema, p)
+	e := Error{Path: docpath.Pointer(p), Rule: RuleValue, Observed: observed(root, p)}
 	switch {
 	case strings.HasSuffix(msg, "field not allowed"):
-		return t.noField(p, e.Observed, Names(At(t.unify(rest), p[:len(p)-1])), rest)
+		return t.noField(p, e.Observed, docpath.Names(docpath.At(t.unify(rest), p[:len(p)-1])), rest)
 	case strings.HasSuffix(msg, "field is required but not present") || e.Observed == "nothing": // a field with no mark and no value too
 		e.Rule, e.Observed, e.Allowed = RuleMissing, "nothing", allowedOf(may)
 		e.Remedy = "add " + e.Path + ": a complete " + t.Ref() + " needs it; or keep the state draft"
 	default:
 		if _, isEntry := p[len(p)-1].(int); isEntry && !strings.HasPrefix(e.Observed, "{") { // an entry that is gone gives its place to the next one
 			list := p[:len(p)-1]
-			may = At(t.unify(Without(clean, list)), list).LookupPath(cue.MakePath(cue.AnyIndex))
+			may = docpath.At(t.unify(docpath.Without(clean, list)), list).LookupPath(cue.MakePath(cue.AnyIndex))
 		}
 		if !may.Exists() { // a wrong entry takes the whole list away
 			may = own
@@ -274,8 +275,8 @@ type place struct {
 // value in it as one wrong place. It is p with the message msg of CUE when x itself is wrong, such as a list that is too short.
 func (t *Template) inside(p []any, x any, msg string) []place {
 	var out []place
-	if tmpl := At(t.schema, p); tmpl.Exists() {
-		walk(x, tmpl.Unify(Value(t.ctx, x)), tmpl, p, func(at []any, msg string) { out = append(out, place{at, msg}) })
+	if tmpl := docpath.At(t.schema, p); tmpl.Exists() {
+		walk(x, tmpl.Unify(docpath.Value(t.ctx, x)), tmpl, p, func(at []any, msg string) { out = append(out, place{at, msg}) })
 	}
 	if out = slices.DeleteFunc(out, func(w place) bool { return len(w.at) == len(p) }); len(out) == 0 {
 		return []place{{p, msg}}
@@ -296,7 +297,7 @@ func walk(x any, v, tmpl cue.Value, at []any, add func([]any, string)) {
 	case []any:
 		for i, e := range x {
 			if held := v.LookupPath(cue.MakePath(cue.Index(i))); held.Exists() {
-				walk(e, held, At(tmpl, []any{i}), append(slices.Clone(at), i), wrong)
+				walk(e, held, docpath.At(tmpl, []any{i}), append(slices.Clone(at), i), wrong)
 			}
 		}
 	case map[string]any:
@@ -310,7 +311,7 @@ func walk(x any, v, tmpl cue.Value, at []any, add func([]any, string)) {
 			case mark == cue.RequiredConstraint:
 				wrong(p, "field is required but not present")
 			case mark != cue.OptionalConstraint:
-				walk(x[sel.Unquoted()], it.Value(), At(tmpl, p[len(p)-1:]), p, wrong)
+				walk(x[sel.Unquoted()], it.Value(), docpath.At(tmpl, p[len(p)-1:]), p, wrong)
 			}
 		}
 		found = found || no == nil
@@ -344,7 +345,7 @@ func short(s string) string {
 // names the template takes from the instance inst (such as the criterion keys of marks) in the order the instance
 // names them, then the rest by name.
 func (t *Template) order(names []string, p []any, inst any) []string {
-	rank := Names(At(t.schema, p))
+	rank := docpath.Names(docpath.At(t.schema, p))
 	var mention func(v any)
 	mention = func(v any) {
 		switch x := v.(type) {
@@ -361,14 +362,19 @@ func (t *Template) order(names []string, p []any, inst any) []string {
 		}
 	}
 	mention(inst)
-	at := func(n string) int { return (slices.Index(rank, n) + len(rank) + 1) % (len(rank) + 1) } // one that is not there comes last
+	at := func(n string) int {
+		if i := slices.Index(rank, n); i >= 0 {
+			return i
+		}
+		return len(rank) // one that nobody names comes last
+	}
 	out := slices.Clone(names)
 	slices.SortStableFunc(out, func(a, b string) int { return cmp.Or(at(a)-at(b), strings.Compare(a, b)) })
 	return out
 }
 
 // unify gives the content definition unified with the instance v.
-func (t *Template) unify(v any) cue.Value { return t.schema.Unify(Value(t.ctx, v)) }
+func (t *Template) unify(v any) cue.Value { return t.schema.Unify(docpath.Value(t.ctx, v)) }
 
 // allowedOf gives what a value allows, short: the choices of a disjunction, separated by commas.
 func allowedOf(f cue.Value) string {
@@ -382,7 +388,7 @@ func allowedOf(f cue.Value) string {
 	}
 	switch e.IncompleteKind() {
 	case cue.StructKind:
-		return "an object with " + strings.Join(Names(e), ", ")
+		return "an object with " + strings.Join(docpath.Names(e), ", ")
 	case cue.ListKind:
 		n := 0
 		for e.LookupPath(cue.MakePath(cue.Index(n))).Exists() {
