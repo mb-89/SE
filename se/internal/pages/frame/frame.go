@@ -222,7 +222,9 @@ func Vault(p Page) (map[string]string, error) {
 // CheckStyle refuses a folder that is no style folder: it must hold the files style.css and assets.json (F4).
 func CheckStyle(files sio.Files, dir string) error {
 	for _, f := range []string{"style.css", "assets.json"} {
-		if _, err := files.Read(filepath.Join(dir, f)); err != nil {
+		if _, err := files.Read(filepath.Join(dir, f)); err != nil && !errors.Is(err, sio.ErrNotFound) {
+			return err
+		} else if err != nil {
 			return refuse("the style folder %s has no %s; remedy: check out obs-html-style-generic on the branch %s "+
 				"(git clone -b %s https://github.com/mb-89/obs-html-style-generic) and give its folder", dir, f, StyleBranch, StyleBranch)
 		}

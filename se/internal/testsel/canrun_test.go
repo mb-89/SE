@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"se/internal/gate"
 	sio "se/internal/io"
 	"se/internal/io/programs"
 )
@@ -66,9 +67,28 @@ func TestTheUsersRunnerPassesWhereSeTestCannotRun(t *testing.T) {
 		} else if strings.HasPrefix(c.line, "npx") {
 			match = "npx jest"
 		}
-		got := ByHand(x, match)
+		x.Refused = func(err error) { t.Errorf("%s: %v", c.name, err) }
+		got := ByHand(gate.For("process", x), match) // as the sentinel asks it
 		if c.why == "" && got != "" || c.why != "" && (!strings.HasPrefix(got, "se test cannot run the ") || !strings.Contains(got, c.why)) {
 			t.Errorf("%s: %q; want %q", c.name, got, c.why)
+		}
+	}
+}
+
+// A door that SE itself holds shut says nothing of the tests here: the rule holds, and somebody hears of it.
+func TestARefusedDoorLiftsNoRule(t *testing.T) {
+	golang, _, _, _ := goWorld(t)
+	py, _, _ := feeWorld(t)
+	for match, x := range map[string]sio.IO{"go test": golang, "pytest": py} {
+		heard := 0
+		x.Refused = func(error) { heard++ }
+		for _, names := range []map[string]string{nil, {"project-files": "a", "se-yaml": "b", "vcs": "c"}} {
+			if got := ByHand(gate.Through(x, gate.Of("demo", names, x.Refused)), match); got != "" {
+				t.Errorf("%s with the doors %v: %q; want the rule to hold", match, names, got)
+			}
+		}
+		if heard < 2 {
+			t.Errorf("%s: %d refusals were told", match, heard)
 		}
 	}
 }

@@ -2,6 +2,7 @@ package forms
 
 import (
 	"se/internal/errid"
+	"se/internal/gate"
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/pages/frame"
@@ -16,8 +17,13 @@ func builder(f frame.Frame, onPath func(program string) bool) func(frame.Page) (
 				missing = program + " is not on the PATH"
 			}
 		}
-		if missing == "" && frame.CheckStyle(f.Files, f.Style) != nil {
-			missing = "the folder " + f.Style + " holds no style"
+		if missing == "" {
+			switch err := frame.CheckStyle(f.Files, f.Style); {
+			case gate.Refused(err):
+				return nil, err
+			case err != nil:
+				missing = "the folder " + f.Style + " holds no style"
+			}
 		}
 		if missing != "" {
 			return nil, msg.Refuse(errid.PagesObs, missing, "obs-html and its style make this page", sio.GetObs)

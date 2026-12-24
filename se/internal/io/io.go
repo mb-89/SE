@@ -631,6 +631,8 @@ type IO struct {
 	// (CK5.6). The folder is the root; it need not be there yet. nil where the caller hands none.
 	Folder     func(dir string) Files
 	Repository func(dir string) VersionControl
+	// Refused hears each door that a manifest does not name (se/internal/gate); nil: nobody does.
+	Refused func(error)
 	// Calls are the calls the elements offer each other (package api), built once by `se` main's app.
 	Calls Calls
 	// Copy is the folder of the copy of SE that runs (absolute): the folder above the folder of the se program. Its
@@ -799,8 +801,14 @@ type Value struct {
 func Deepened(g VersionControl, remote string, cut func() ([]string, error)) error {
 	for _, by := range []int{100, 400, 1600} {
 		ids, err := cut()
-		if err != nil || len(ids) == 0 || remote == "" || g.Deepen(remote, by, ids) != nil {
+		if err != nil || len(ids) == 0 || remote == "" {
 			return err
+		}
+		if err := g.Deepen(remote, by, ids); err != nil {
+			if r := (*msg.Refusal)(nil); errors.As(err, &r) { // SE itself did not let it ask: that is no answer of the remote
+				return err
+			}
+			return nil
 		}
 	}
 	_, err := cut()

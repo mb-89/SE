@@ -11,6 +11,7 @@ import (
 	"se/internal/agent/bridgehead"
 	"se/internal/cli"
 	"se/internal/errid"
+	"se/internal/gate"
 	"se/internal/guard"
 	"se/internal/hub"
 	sio "se/internal/io"
@@ -18,6 +19,7 @@ import (
 	"se/internal/items"
 	selog "se/internal/log"
 	"se/internal/msg"
+	"se/internal/process"
 	processpart "se/internal/process/part"
 	"se/internal/resolve"
 	"se/internal/settings"
@@ -93,6 +95,8 @@ func (s *SE) Hook(t testing.TB, x sio.IO, event string) (code int, out, errs str
 		t.Fatal(err)
 	}
 	defer stopOwner()
+	x.Refused = func(err error) { t.Error(err) }
+	x = gate.For(process.ModuleName, x)
 	e, err := processpart.Sentinel(p, ms, func(cwd string) (sio.IO, func()) {
 		y := x
 		if cwd != "" {

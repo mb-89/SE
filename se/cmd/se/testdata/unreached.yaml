@@ -17,6 +17,7 @@ waiting:
       - internal/msg/contract.Checker.Runs
   - card: "RD1.2 #2801"
     parts:
+      - internal/gate.git.BranchDelete
       - internal/io/harness.Load
       - internal/io/vcs.Real.BranchDelete
       - internal/io/vcs.Real.keptPid

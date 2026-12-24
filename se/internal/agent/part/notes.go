@@ -4,7 +4,9 @@ import (
 	"sync"
 	"time"
 
+	"se/internal/agent"
 	"se/internal/agent/statusbar"
+	"se/internal/gate"
 	"se/internal/install"
 	sio "se/internal/io"
 	"se/internal/io/files"
@@ -22,14 +24,14 @@ const notesEvery = Look / 2
 // that door gives. The first is read at most once per notesEvery and kept between; one workspace does not wait for
 // the disk of another. A foreign project has none of them. Who asks for the same workspace shares one answer: the feed and the hooks
 // ask at the same moment when a session starts.
-func (c Commands) bandNotes(mem *files.Memory, env map[string]string, now sio.Clock, door func() int) func(top string) func() statusbar.Notes {
+func (c Commands) bandNotes(mem *files.Memory, env map[string]string, now sio.Clock, door func() int, told func(error)) func(top string) func() statusbar.Notes {
 	var one sync.Mutex
 	tops := map[string]func() statusbar.Notes{}
 	return func(top string) func() statusbar.Notes {
 		one.Lock()
 		defer one.Unlock()
 		if tops[top] == nil {
-			tops[top] = c.notesOf(now, door, func() (sio.IO, bool) { return notesIO(mem, env, top) })
+			tops[top] = c.notesOf(now, door, func() (sio.IO, bool) { return notesIO(mem, env, top, told) })
 		}
 		return tops[top]
 	}
@@ -59,11 +61,11 @@ func (c Commands) notesOf(now sio.Clock, door func() int, open func() (sio.IO, b
 }
 
 // notesIO gives the I/O modules that readNotes needs of the workspace at top; false for a foreign project.
-func notesIO(mem *files.Memory, env map[string]string, top string) (sio.IO, bool) {
+func notesIO(mem *files.Memory, env map[string]string, top string, told func(error)) (sio.IO, bool) {
 	x, ok := world.IO(mem, env, top)
 	home := sio.Home(env)
-	x.Home, x.Install = home, home+"/.se"
-	return x, ok
+	x.Home, x.Install, x.Refused = home, home+"/.se", told
+	return gate.For(agent.ModuleName, x), ok
 }
 
 // keptNotes is what the last read of the notes keeps for the next one: the history is read after a new commit only.

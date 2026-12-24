@@ -93,7 +93,8 @@ errors:
 # components.se.connect.<element>.<port>. The log and the notes are kept by the hub's JetStream (LOG1.4): the module
 # touches no outside thing of its own.
 title: "Log"
-io: ["state-folder read-only"]
+io: # each outside thing that the module reads or changes, and what for
+  state-folder read-only: the log of the sessions of this machine
 ports:
   append: {port: answer log answer, name: log/append}
   read: {port: answer request log, name: log/read}

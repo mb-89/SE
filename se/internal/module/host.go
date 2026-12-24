@@ -13,6 +13,7 @@ import (
 	"maps"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -49,6 +50,17 @@ type Host struct {
 	Env map[string]string
 	// Memory is what the process remembers of the files of the projects; nil: nothing.
 	Memory *files.Memory
+}
+
+// Refused keeps what the gate refused a part (gate.For) as a finding of the machine: a part has no answer that a person reads.
+func (h Host) Refused(err error) {
+	var r *msg.Refusal
+	if h.Finding == nil || !errors.As(err, &r) {
+		return
+	}
+	what, _, _ := strings.Cut(r.Cause, ", ")
+	h.Finding(msg.Finding{ID: r.ID.String() + "@" + strings.ReplaceAll(what, " ", "-"), Rule: r.ID.String(), Severity: "warning",
+		Cause: r.Cause, Expectation: r.Expectation, Remedy: r.Remedy, Link: "se help " + r.ID.String()})
 }
 
 // IsProject says whether top holds an SE project (C13), by what the process remembers of its files.

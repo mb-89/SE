@@ -65,7 +65,16 @@ errors:
 # changes it with components.se.connect.<element>.<port>.
 title: "Agent binding"
 note: "the status bar is drawn here from work/state, install/record and notes/open; the agent's own short text stays inside this element"
-io: ["harness"]
+io: # each outside thing that the module reads or changes, and what for
+  harness: the event of each tool call, and the texts of a chat
+  project-files: the state of the work for the start of a session and the status bar; it adds a line to the log of the session
+  se-yaml read-only: whether this is a project of SE, and its settings
+  vcs read-only: whether a repository is here, its branch, and whether a release is due
+  history read-only: the commits since the last retro, and the steps that a commit records, for the notes of the status bar
+  installation: which SE is installed; it writes the list of the projects that the status bar shows
+  go: the tests that a change of the session touches, while the session is quiet
+  programs: the same tests in a project that is not in Go
+  home-folder read-only: the words of the person that must not leave the machine
 proof: ["typed command"]
 outside:
   harness: {what: "the agent harness: ACP, hooks, its headless command line (a process), MCP"}

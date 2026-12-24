@@ -21,6 +21,7 @@ import (
 
 	"se/internal/cli"
 	"se/internal/errid"
+	"se/internal/gate"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/releases"
@@ -939,9 +940,9 @@ const hubWait = 15 * time.Second
 
 // ended waits until no hub holds the lock in its runtime folder.
 func ended(x sio.IO) {
-	door, ok := x.OS.(interface {
+	door, ok := gate.As[interface {
 		TryLock(path string) (unlock func(), held bool, err error)
-	})
+	}](x.OS, gate.Call{Thing: "installation", Name: "TryLock"})
 	if !ok {
 		return
 	}

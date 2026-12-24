@@ -3,5 +3,5 @@ template: manifest/1
 element: vcs
 short: git # the prefix of all that the module registers
 door:
-  leads: [vcs]
+  leads: [vcs, history]
 
