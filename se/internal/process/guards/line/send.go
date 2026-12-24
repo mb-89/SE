@@ -194,3 +194,40 @@ func (r Ran) Says() (host string, texts []Said, ok bool) {
 	}
 	return host, texts, true
 }
+
+// Commits says whether the command is a git commit.
+func (r Ran) Commits() bool {
+	sub, _, _ := gitSub(r.Args[1:])
+	return shell.Program(r.Args[0]) == "git" && sub == "commit"
+}
+
+// Branch gives the branch that is checked out after the command, where on was before it. is says whether a branch is there. A
+// branch that the guard cannot read is dev, the default branch.
+func (r Ran) Branch(on, dev string, is func(string) bool) string {
+	if shell.Program(r.Args[0]) != "git" {
+		return on
+	}
+	sub, rest, _ := gitSub(r.Args[1:])
+	c := grammar{short: "bBcC", long: "orphan create force-create conflict pathspec-from-file"}.read(rest)
+	switch {
+	case sub == "symbolic-ref" && len(c.plain) > 1:
+		return strings.TrimPrefix(c.plain[1], "refs/heads/")
+	case sub != "checkout" && sub != "switch":
+		return on
+	}
+	to := cmp.Or(c.last("b", "c", "orphan", "create"), c.last("B", "C", "force-create"))
+	switch {
+	case to != "" && isKnown(to):
+		if !c.has("B", "C", "force-create") && is(to) { // it is there, so Git refuses to make it
+			return on
+		}
+		return to
+	case to == "" && (len(c.plain) != 1 || c.dashed): // the files of a branch, or nothing
+		return on
+	case to != "" || c.plain[0] == "-" || !isKnown(c.plain[0]):
+		return dev
+	case c.plain[0] == dev || is(c.plain[0]):
+		return c.plain[0]
+	}
+	return on // a file, or a commit
+}

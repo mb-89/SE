@@ -462,21 +462,37 @@ func TestTheFolderAndTheUnknownPartsOfALine(t *testing.T) {
 
 // Where the repository has hooks of its own, the words of a line are judged in the place of the hooks.
 func TestTheWordsWhereNoHookStands(t *testing.T) {
-	for line, want := range map[string]string{
-		"git push origin v1":        "git.push-release",
-		"git push --tags":           "git.push-release",
-		"git push":                  "git.push-dev",
-		"git push origin HEAD":      "git.push-dev",
-		"git push --all origin":     "git.push-dev",
-		"git push origin HEAD:work": "",
-		"git push origin work":      "",
-		"git -C /other push":        "files.outside",
-		"git commit -m x":           "git.dev-branch",
-		"git checkout -b w; git commit -m x -m 'SE-Fits: R1'": "git.dev-branch git.record",
+	for line, want := range map[string]string{ // on main
+		"git checkout -b w && git commit -m x && git push":                  "",
+		"git switch -c w && git push origin HEAD":                           "",
+		"git checkout -b old && git push":                                   "git.push-dev", // the branch is there, so Git makes none
+		"git checkout old && git push":                                      "",
+		"git checkout old -- a.txt && git push":                             "git.push-dev",
+		"git checkout a.txt && git push":                                    "git.push-dev",
+		"git checkout old && git checkout main && git push":                 "git.push-dev",
+		"git checkout old && git checkout - && git push":                    "git.push-dev",
+		"git checkout old && git switch $B && git push":                     "git.push-dev",
+		"git checkout old; git symbolic-ref HEAD refs/heads/main; git push": "git.push-dev",
+		"git push origin v1":                                                "git.push-release",
+		"git push --tags":                                                   "git.push-release",
+		"git push":                                                          "git.push-dev",
+		"git push origin HEAD":                                              "git.push-dev",
+		"git push --all origin":                                             "git.push-dev",
+		"git push origin HEAD:work":                                         "",
+		"git push origin work":                                              "",
+		"git -C /other push":                                                "files.outside",
+		"git commit -m x":                                                   "git.dev-branch",
+		"git checkout -b w; git commit -m x -m 'SE-Fits: R1'":               "git.record",
 	} {
 		x := newTable(t, "main")
 		x.place.Unhooked = true
 		if err := x.place.VCS.(*vcs.Fake).Tag("v1", "v1"); err != nil {
+			t.Fatal(err)
+		}
+		if err := x.place.VCS.CheckoutNew("old"); err != nil {
+			t.Fatal(err)
+		}
+		if err := x.place.VCS.Checkout("main"); err != nil {
 			t.Fatal(err)
 		}
 		got := x.rules("bash", line)
@@ -561,6 +577,26 @@ func TestAPushThatSePushCannotDoPassesTheHook(t *testing.T) {
 		v := x.verdict(t, &msg.Action{Type: "action", V: 1, Actor: "agent", Via: "hook", Tool: sio.GitHook, Args: []string{"push", "refs/heads/main", remote}, Paths: []string{}})
 		if v.Allow != allow {
 			t.Errorf("%s: %+v; want allow %v", remote, v, allow)
+		}
+	}
+}
+
+// The branch that a line checks out is that of what follows it.
+func TestALineThatGoesToTheDefaultBranch(t *testing.T) {
+	for line, want := range map[string]string{
+		"git checkout main && git merge work && git push":                             "git.push-dev",
+		"git switch main && git commit --allow-empty -m x && git push origin":         "git.push-dev",
+		"git push && git checkout main":                                               "",
+		"git switch main && git commit --allow-empty -m x; git switch work; git push": "",
+	} {
+		x := newTable(t, "work")
+		x.place.Unhooked = true
+		got := ""
+		if v := x.verdict(t, action("agent", "hook", "bash", line)); !v.Allow {
+			got = v.Guard
+		}
+		if got != want {
+			t.Errorf("%s: %q, want %q", line, got, want)
 		}
 	}
 }
