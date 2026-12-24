@@ -127,7 +127,7 @@ func (o Outcome) Refuse(open cli.Answer) cli.Answer {
 		return a
 	}
 	if only := o.suiteOnlyFailed(); len(only) > 0 {
-		a = a.Log("suite-only=" + strings.Join(only, ","))
+		a.Details = append(a.Details, "suite-only="+strings.Join(only, ","))
 	}
 	return a
 }
