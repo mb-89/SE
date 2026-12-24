@@ -47,7 +47,10 @@ func (e *Element) ready(a *msg.Action, runs []shell.Run, r shell.Run, c line.Ent
 			i++
 		}
 		if i < len(between) {
-			out.WriteString(strings.TrimPrefix(" "+between[i]+" ", map[bool]string{true: " "}[between[i] == ";"]))
+			if between[i] != ";" {
+				out.WriteString(" ")
+			}
+			out.WriteString(between[i] + " ")
 		}
 	}
 	if !found {
