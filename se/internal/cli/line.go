@@ -14,7 +14,8 @@ import (
 
 	"se/internal/api"
 	"se/internal/errid"
-	sio "se/internal/io"
+	"se/internal/errid/register"
+	sio "se/internal/io/port"
 	"se/internal/items/filter"
 	"se/internal/msg"
 	"se/internal/resolve"
@@ -641,7 +642,7 @@ func noHub(name string) *msg.Refusal {
 func VerdictLine(v *msg.Verdict) string {
 	id := errid.ProcessRefused.String()
 	if v.Rule != "" {
-		id = api.RuleID(v.Rule)
+		id = register.RuleID(v.Rule)
 	}
 	return "se: refused: " + msg.Line(id, v.Cause, v.Expectation, v.Remedy)
 }
@@ -705,7 +706,7 @@ func (l Line) status(f string, stdout, stderr io.Writer) int {
 		fmt.Fprint(stdout, counts(s, fs, sel, f, age))
 	}
 	if !v.Provided {
-		fmt.Fprintln(stderr, "se: warning: "+v.Need("").Error()+", so ? marks what is unknown; remedy: se next writes it")
+		fmt.Fprintln(stderr, "se: warning: not checked: "+v.Name+" is missing, so ? marks what is unknown; remedy: se next writes it")
 	}
 	return 0
 }
@@ -959,7 +960,7 @@ func (l Line) guardsOff(p sio.HubPort) (n int, err error) {
 		return 0, nil
 	}
 	blocks := map[string]bool{} // the rules that refuse by their default
-	for _, e := range errid.Rules() {
+	for _, e := range register.Rules() {
 		blocks[api.LevelKey(e.ID.String())] = e.Level == "block"
 	}
 	v, err := p.Read("settings/effective")

@@ -7,9 +7,9 @@ package msg
 
 import (
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
-	"sort"
 	"strings"
 	"time"
 
@@ -103,14 +103,11 @@ func IsFamily(name string) bool { return strings.HasSuffix(name, "/*") }
 
 // Of gives the standard name of name: the name itself, or the family it is a member of (MOD1 D13).
 func (ns Names) Of(name string) (Name, bool) {
-	if n, ok := ns[name]; ok {
-		return n, true
+	n, ok := ns[name]
+	if !ok {
+		n, ok = ns[Family(name)]
 	}
-	if f := Family(name); f != "" {
-		n, ok := ns[f]
-		return n, ok
-	}
-	return Name{}, false
+	return n, ok
 }
 
 // PortRef names a port: `<instance>.<port>`.
@@ -137,23 +134,18 @@ type Wiring struct {
 }
 
 // Instances gives the loaded instances in the order of their declarations.
-func (w *Wiring) Instances() []string { return append([]string(nil), w.instances...) }
+func (w *Wiring) Instances() []string { return slices.Clone(w.instances) }
 
 // Ports gives every port of the loaded instances, sorted.
 func (w *Wiring) Ports() []PortRef {
-	out := make([]PortRef, 0, len(w.ports))
-	for p := range w.ports {
-		out = append(out, p)
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i].String() < out[j].String() })
-	return out
+	return slices.SortedFunc(maps.Keys(w.ports), func(a, b PortRef) int { return strings.Compare(a.String(), b.String()) })
 }
 
 // Port gives a port of a loaded instance.
 func (w *Wiring) Port(p PortRef) (Port, bool) { x, ok := w.ports[p]; return x, ok }
 
 // NamesOf gives the names a port is bound to: one for a writer, a responder or a caller; one or more for a reader.
-func (w *Wiring) NamesOf(p PortRef) []string { return append([]string(nil), w.names[p]...) }
+func (w *Wiring) NamesOf(p PortRef) []string { return slices.Clone(w.names[p]) }
 
 // Lead gives the one writer of a value or the one responder of a request.
 func (w *Wiring) Lead(name string) (PortRef, bool) { p, ok := w.lead[name]; return p, ok }
@@ -161,11 +153,7 @@ func (w *Wiring) Lead(name string) (PortRef, bool) { p, ok := w.lead[name]; retu
 // Readers gives the readers of a value, in the order of the declarations: those of the name, then those of its family,
 // which read each member (MOD1 D13). For a request it gives its callers.
 func (w *Wiring) Readers(name string) []PortRef {
-	out := w.Followers(name)
-	if f := Family(name); f != "" {
-		out = append(out, w.followers[f]...)
-	}
-	return out
+	return append(w.Followers(name), w.followers[Family(name)]...)
 }
 
 // Members gives the members of family that have a writer, sorted (MOD1 D13). A reader of the family gets them.
@@ -176,14 +164,12 @@ func (w *Wiring) Members(family string) []string {
 			out = append(out, n)
 		}
 	}
-	sort.Strings(out)
+	slices.Sort(out)
 	return out
 }
 
 // Followers gives the readers of a value or the callers of a request, in the order of the declarations.
-func (w *Wiring) Followers(name string) []PortRef {
-	return append([]PortRef(nil), w.followers[name]...)
-}
+func (w *Wiring) Followers(name string) []PortRef { return slices.Clone(w.followers[name]) }
 
 // Decl declares an instance: its ports, each with the standard names it binds (MOD1.2). The resolver builds the
 // declarations from the modules' module.yaml and se.yaml.
@@ -201,6 +187,12 @@ type PortDecl struct {
 	Names    []string
 	Optional bool
 }
+
+// oneLead and rightPort are an expectation and a remedy that more than one fault has.
+const (
+	oneLead   = "a value has one writer; a request has one responder"
+	rightPort = "correct the port in its module.yaml, or its connect: in se.yaml"
+)
 
 // BuildWiring binds the declared ports to the names. On any fault it gives a *WiringRefused with every fault and
 // no wiring.
@@ -247,8 +239,7 @@ func BuildWiring(decls []Decl, names Names) (*Wiring, error) {
 				if p.Dir == DirOut || p.Dir == DirAnswer {
 					if prev, twice := w.lead[n]; twice {
 						what := map[Dir]string{DirOut: "writers", DirAnswer: "responders"}[p.Dir]
-						fault(TwoLeads, n, fmt.Sprintf("two %s: %s and %s", what, prev, ref),
-							"a value has one writer; a request has one responder", "remove one module from components, or move one port with connect:")
+						fault(TwoLeads, n, fmt.Sprintf("two %s: %s and %s", what, prev, ref), oneLead, "remove one module from components, or move one port with connect:")
 						continue
 					}
 					w.lead[n] = ref
@@ -258,29 +249,21 @@ func BuildWiring(decls []Decl, names Names) (*Wiring, error) {
 			}
 		}
 	}
-	// a needed name with no writer or responder: a follower that is not optional
-	var lone []string
-	for n, fs := range w.followers {
-		if _, ok := w.lead[n]; ok || IsFamily(n) { // a family's writers are its members: none is no fault
+	for _, n := range slices.Sorted(maps.Keys(w.followers)) {
+		need := slices.DeleteFunc(w.Followers(n), func(r PortRef) bool { return optional[r] })
+		if _, ok := w.lead[n]; ok || IsFamily(n) || len(need) == 0 { // a family's writers are its members: none is no fault
 			continue
 		}
-		if slices.ContainsFunc(fs, func(r PortRef) bool { return !optional[r] }) {
-			lone = append(lone, n)
+		what, does := "writer", "writes"
+		if spec, _ := names.Of(n); spec.Kind == KindRequest {
+			what, does = "responder", "answers"
 		}
-	}
-	sort.Strings(lone)
-	for _, n := range lone {
-		spec, _ := names.Of(n)
-		what := map[string]string{KindValue: "writer", KindRequest: "responder"}[spec.Kind]
-		var need []PortRef
-		for _, r := range w.followers[n] {
-			if !optional[r] {
-				need = append(need, r)
-			}
+		who := need[0].String()
+		for _, r := range need[1:] {
+			who += ", " + r.String()
 		}
-		fault(NoLead, n, fmt.Sprintf("no %s; %s need it", what, refs(need)),
-			"a value has one writer; a request has one responder",
-			"add the module that "+map[string]string{KindValue: "writes", KindRequest: "answers"}[spec.Kind]+" "+n+" to components, or make the ports optional")
+		fault(NoLead, n, fmt.Sprintf("no %s; %s need it", what, who), oneLead,
+			"add the module that "+does+" "+n+" to components, or make the ports optional")
 	}
 	if len(faults) > 0 {
 		return nil, &WiringRefused{Faults: faults}
@@ -309,11 +292,11 @@ func checkWire(key, n string, p Port, names Names, fault func(FaultKind, string,
 	}
 	if p.Type != spec.Type {
 		fault(Mismatch, key, fmt.Sprintf("the port carries %s; %s carries %s", p.Type, n, spec.Type),
-			"the port's type equals the name's type", "correct the port in its module.yaml, or its connect: in se.yaml")
+			"the port's type equals the name's type", rightPort)
 	}
 	if spec.Kind == KindRequest && p.Answers != spec.Answers {
 		fault(Mismatch, key, fmt.Sprintf("the port answers %s; %s answers %s", p.Answers, n, spec.Answers),
-			"the port's answer type equals the name's answer type", "correct the port in its module.yaml, or its connect: in se.yaml")
+			"the port's answer type equals the name's answer type", rightPort)
 	}
 	return true
 }
@@ -321,31 +304,20 @@ func checkWire(key, n string, p Port, names Names, fault func(FaultKind, string,
 // ParsePort reads a port spec and the fields a reader relies on. It gives a cause on a fault.
 func ParsePort(spec string, relies []string) (Port, string) {
 	f := strings.Fields(spec)
-	var p Port
-	switch {
-	case len(f) == 2 && (f[0] == "out" || f[0] == "in"):
-		p = Port{Dir: Dir(f[0]), Type: f[1]}
-	case len(f) == 3 && (f[0] == "answer" || f[0] == "call"):
-		p = Port{Dir: Dir(f[0]), Type: f[1], Answers: f[2]}
-	default:
+	if len(f) == 0 || len(f) != map[Dir]int{DirOut: 2, DirIn: 2, DirAnswer: 3, DirCall: 3}[Dir(f[0])] {
 		return Port{}, fmt.Sprintf("bad spec %q", spec)
+	}
+	p := Port{Dir: Dir(f[0]), Type: f[1], Relies: relies}
+	if len(f) == 3 {
+		p.Answers = f[2]
 	}
 	if len(relies) > 0 && p.Dir != DirIn {
 		return Port{}, "only a reader port names the fields it relies on"
 	}
-	p.Relies = relies
-	for _, t := range []string{p.Type, p.Answers} {
-		if t != "" && Version(t) == 0 {
+	for _, t := range f[1:] {
+		if Version(t) == 0 {
 			return Port{}, "no message type " + t
 		}
 	}
 	return p, ""
-}
-
-func refs(rs []PortRef) string {
-	s := make([]string, len(rs))
-	for i, r := range rs {
-		s[i] = r.String()
-	}
-	return strings.Join(s, ", ")
 }

@@ -11,7 +11,7 @@ import (
 	"se/internal/cli"
 	"se/internal/gate"
 	sio "se/internal/io"
-	"se/internal/io/harness"
+	"se/internal/io/harness/chatwords"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/msg"
 	"se/internal/release"
@@ -57,9 +57,9 @@ func gitHook(x sio.IO, args []string, stdin io.Reader, stderr io.Writer) int {
 	if state.Mode(x) != "SE" {
 		return 0
 	}
-	chat := x.Env[harness.SessionVar]
+	chat := x.Env[chatwords.SessionVar]
 	if len(args) == 4 && args[0] == "sent" { // the remote, the commit that goes out, and the one that the branch has there
-		out, err := checks.PushTakes(x, args[1], args[2], args[3], x.Env[harness.SessionVar])
+		out, err := checks.PushTakes(x, args[1], args[2], args[3], x.Env[chatwords.SessionVar])
 		if cause, remedy := out.Doubt(); err == nil && cause != "" {
 			fmt.Fprintln(stderr, "se: warning: "+cause+"; remedy: "+remedy)
 		}
@@ -134,7 +134,7 @@ func worse(a, b int) int {
 
 // judged asks the sentinel about the act in args.
 func judged(x sio.IO, args []string, stderr io.Writer) int {
-	v, err := askSentinel(x, &msg.Action{Type: "action", V: 1, Actor: "agent", Via: "hook", Tool: sio.GitHook, Args: args, Paths: []string{}, Cwd: x.Dir, Session: x.Env[harness.SessionVar]})
+	v, err := askSentinel(x, &msg.Action{Type: "action", V: 1, Actor: "agent", Via: "hook", Tool: sio.GitHook, Args: args, Paths: []string{}, Cwd: x.Dir, Session: x.Env[chatwords.SessionVar]})
 	switch {
 	case err != nil:
 		fmt.Fprintln(stderr, "se: "+err.Error())

@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"se/internal/errid"
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 	"se/internal/io/releases"
 	"se/internal/msg"
 	"se/internal/vc/trail"
@@ -40,7 +40,7 @@ type Result struct {
 // Commit commits the checkpoint c through g on the work branch. It takes only the changes in the step's owned paths;
 // every other change stays in the tree and comes back in Left with owner(path) (VC2 D1). A step with no change of
 // its own is refused; a handover-only checkpoint is an empty commit (K7). It runs no git itself: the port does.
-func Commit(g sio.VersionControl, c Checkpoint, owner func(path string) string) (Result, error) {
+func Commit(g Git, c Checkpoint, owner func(path string) string) (Result, error) {
 	if r := onDefault(g); r != nil {
 		return Result{}, r
 	}
@@ -81,7 +81,7 @@ func Commit(g sio.VersionControl, c Checkpoint, owner func(path string) string) 
 
 // onDefault refuses a checkpoint off a work branch: on the default branch, or with no branch checked out (C02
 // error 4). A repository with no commit yet takes the first commit of a new project.
-func onDefault(g sio.VersionControl) *msg.Refusal {
+func onDefault(g Git) *msg.Refusal {
 	const remedy = "switch to a work branch (git checkout -b <name>), then checkpoint again"
 	if _, err := g.Head("HEAD"); errors.Is(err, sio.ErrNotFound) {
 		return nil

@@ -7,8 +7,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	sio "se/internal/io"
-	"se/internal/io/files"
+	"se/internal/io/files/owns"
+	sio "se/internal/io/port"
 )
 
 // This file lets the parts of a process use one look at the working tree again. Each look is a start of git, and at the start of a session five
@@ -64,7 +64,7 @@ func (w *follower) run() {
 			w.mu.Unlock()
 			continue
 		}
-		if c.Mark == 0 && (c.Lost || !files.IsLocal(w.local, c.Path) && !files.IsTemp(c.Path)) { // the file that a temp file becomes tells of itself
+		if c.Mark == 0 && (c.Lost || !owns.IsLocal(w.local, c.Path) && !owns.IsTemp(c.Path)) { // the file that a temp file becomes tells of itself
 			w.events.Add(1)
 		}
 		select {

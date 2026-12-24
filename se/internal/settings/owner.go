@@ -9,6 +9,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"sync"
@@ -16,9 +17,12 @@ import (
 
 	"se/internal/api"
 	"se/internal/errid"
-	sio "se/internal/io"
+	"se/internal/errid/register"
+	sio "se/internal/io/port"
 	"se/internal/msg"
 	"se/internal/resolve"
+	"se/internal/settings/component"
+	"se/internal/settings/settingsfile"
 )
 
 // FindingsName is the member of the findings family that holds the settings which are not in force.
@@ -32,6 +36,29 @@ func NoMark() *msg.Refusal {
 	return msg.Refuse(errid.SettingsNoMark, ProjectFile+" has no key project:, the mark of an SE project; SE still checks here",
 		"an SE project has the key project: in "+ProjectFile, "run se new here: it adds the key")
 }
+
+// What stands in settingsfile, for those who need more of the module than that.
+const (
+	ModuleName  = settingsfile.ModuleName
+	ProjectFile = sio.ProjectFile // the settings of the project, at the top of it (DEC-U13)
+	GetName     = settingsfile.GetName
+	SetName     = settingsfile.SetName
+	ResetName   = settingsfile.ResetName
+	chats       = settingsfile.Chats
+)
+
+type Entry = settingsfile.Entry
+
+// ParseProject gives the keys of se.yaml (settingsfile.ParseProject).
+func ParseProject(data []byte) (map[string]Entry, []*msg.Refusal) {
+	return settingsfile.ParseProject(data)
+}
+
+// ChatFile is the file of the chat layer (settingsfile.ChatFile).
+func ChatFile(chat string) string { return settingsfile.ChatFile(chat) }
+
+// Levels are the values of rule.<id>.level (settingsfile.Levels).
+func Levels() []string { return settingsfile.Levels() }
 
 // The values the parameters come from.
 const (
@@ -53,17 +80,6 @@ const Pace = time.Minute
 // again is how soon the owner tries a failed look again.
 const again = time.Second
 
-// chats is the folder of the chat layers: <chat>.yaml.
-const chats = ".se/sessions/"
-
-// ChatFile is the file of the chat layer, or "" when the chat names no file.
-func ChatFile(chat string) string {
-	if chat == "" || chat == "." || chat == ".." || strings.ContainsAny(chat, `/\`) {
-		return ""
-	}
-	return chats + chat + ".yaml"
-}
-
 // Service is the owner: it writes settings/effective of one workspace and answers cfg/get, cfg/set and cfg/reset there.
 type Service struct {
 	Port  sio.HubPort
@@ -80,7 +96,7 @@ type Service struct {
 // layers are the settings of the workspace as its files hold them now.
 type layers struct {
 	params  []Param
-	es      []errid.Entry // the register: the errors and the rules of the manifests
+	es      []register.Entry // the register: the errors and the rules of the manifests
 	project map[string]Entry
 	chats   map[string][]Override
 	probs   []*msg.Refusal
@@ -97,40 +113,35 @@ func (o *Service) Serve(c sio.Clock) (stop func(), err error) {
 			s()
 		}
 	}
+	add := func(s func(), failed error) {
+		if failed == nil {
+			stops = append(stops, s)
+		}
+		err = cmp.Or(err, failed)
+	}
 	next := pace(o.Follow())
 	for name, fn := range map[string]func(*msg.Request) ([]msg.Message, error){GetName: o.get, SetName: o.set, ResetName: o.set} {
-		s, err := o.Port.Answer(name, func(ask msg.Message) ([]msg.Message, error) {
+		add(o.Port.Answer(name, func(ask msg.Message) ([]msg.Message, error) {
 			r, ok := ask.(*msg.Request)
 			if !ok {
 				return nil, msg.Refuse(errid.MsgType, name+" got no request", "a request message", "send a request")
 			}
 			return fn(r)
-		})
-		if err != nil {
-			stop()
-			return func() {}, err
-		}
-		stops = append(stops, s)
+		}))
 	}
 	for _, name := range []string{manifestsName, installName} { // a component adds or takes away parameters
-		s, err := o.Port.Watch(name, func(sio.Value) {
+		add(o.Port.Watch(name, func(sio.Value) {
 			o.mu.Lock()
 			o.last = ""
 			o.mu.Unlock()
 			_ = o.Follow()
-		})
-		if err != nil {
-			stop()
-			return func() {}, err
-		}
-		stops = append(stops, s)
+		}))
 	}
-	s, err := o.Port.Watch(filesName, func(sio.Value) { _ = o.Follow() })
+	add(o.Port.Watch(filesName, func(sio.Value) { _ = o.Follow() }))
 	if err != nil {
 		stop()
 		return func() {}, err
 	}
-	stops = append(stops, s)
 	go func() {
 		for {
 			select {
@@ -155,31 +166,30 @@ func pace(err error) time.Duration {
 // Follow writes settings/effective again when a settings file changed since the last write. A reader that calls it
 // first gets each setting as the person last made it.
 func (o *Service) Follow() error {
+	_, err := o.follow(false)
+	return err
+}
+
+// follow is Follow, which gives the layers of the files it read too: always with want, else only when a file changed.
+func (o *Service) follow(want bool) (l layers, err error) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	files := o.files()
 	sum := sha256.New()
 	for _, f := range files {
-		sum.Write([]byte(f.path + "\x00" + string(f.data) + "\x00"))
-		if f.err != nil {
-			sum.Write([]byte(f.err.Error()))
-		}
+		_, _ = fmt.Fprintf(sum, "%s\x00%s\x00%v", f.path, f.data, f.err)
 	}
 	now := hex.EncodeToString(sum.Sum(nil))
-	if now == o.last {
-		return nil
+	if now == o.last && !want {
+		return l, nil
 	}
-	l, err := o.layers(files)
-	if err != nil {
-		return err
+	if l, err = o.layers(files); err != nil || now == o.last {
+		return l, err
 	}
 	ss, probs := l.effective()
-	ms := make([]msg.Message, len(ss))
-	for i, s := range ss {
-		ms[i] = s
-	}
+	ms := messages(ss)
 	if err := o.Port.Write(Name, ms...); err != nil {
-		return err
+		return l, err
 	}
 	found := notInForce(probs)
 	if len(files) > 0 && files[0].err == nil && sio.MarkOf(files[0].data) == sio.Unmarked {
@@ -192,10 +202,10 @@ func (o *Service) Follow() error {
 		return !on
 	})
 	if err := o.Port.Write(FindingsName, found...); err != nil {
-		return err
+		return l, err
 	}
 	o.last = now
-	return nil
+	return l, nil
 }
 
 // file is a settings file as it is on disk; err is set when it is there and cannot be read.
@@ -260,18 +270,16 @@ func (o *Service) layers(files []file) (layers, error) {
 		return l, err
 	}
 	var own []string
-	for _, f := range files {
-		if f.chat == "" && f.err == nil {
-			specs, _ := readList(f.data, f.path) // what is wrong there is a finding of the setup
-			for _, s := range specs {
-				own = append(own, s.Name)
-			}
+	if len(files) > 0 && files[0].err == nil { // se.yaml
+		specs, _ := component.ReadList(files[0].data, ProjectFile) // what is wrong there is a finding of the setup
+		for _, s := range specs {
+			own = append(own, s.Name)
 		}
 	}
 	if l.params, err = Params(manifests, install, own...); err != nil {
 		return l, err
 	}
-	if l.es, err = register(manifests); err != nil {
+	if l.es, err = registered(manifests); err != nil {
 		return l, err
 	}
 	for _, f := range files {
@@ -280,7 +288,7 @@ func (o *Service) layers(files []file) (layers, error) {
 				f.path+" is readable", "check the file's rights; until then the layer below applies"))
 			continue
 		}
-		es, probs := parse(f.path, f.data)
+		es, probs := settingsfile.Parse(f.path, f.data)
 		l.probs = append(l.probs, probs...)
 		for k, e := range es {
 			if strings.HasPrefix(k, prefixes) {
@@ -349,11 +357,10 @@ func notInForce(probs []*msg.Refusal) []msg.Message {
 			f = finding(p.ID.String(), p)
 			f.Severity = "error"
 		}
-		if seen[f.ID] {
-			continue
+		if !seen[f.ID] {
+			seen[f.ID] = true
+			out = append(out, f)
 		}
-		seen[f.ID] = true
-		out = append(out, f)
 	}
 	return out
 }

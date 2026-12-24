@@ -11,12 +11,14 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
+	"se/internal/io/files/owns"
 	"se/internal/io/osdoor"
 	"se/internal/io/programs"
 	"se/internal/io/statedir"
 	"se/internal/io/watch"
 	"se/internal/items"
-	"se/internal/module"
+	"se/internal/items/index"
+	"se/internal/module/host"
 	"se/internal/module/world"
 	"se/internal/msg"
 	"se/internal/process"
@@ -26,8 +28,10 @@ import (
 
 // itemsPart is the part of the module items: it runs the item index in each workspace (IT1.1, IT1.2), answers the requests
 // of items and follows the changes of the files.
-func itemsPart(h module.Host) (func(), error) {
-	h.Each(func(top string, hb sio.Hub) func() { return startItems(h.Memory, h.Env, top, hb, true, h.Refused) })
+func itemsPart(h host.Host) (func(), error) {
+	h.Each(func(top string, hb sio.Hub) func() {
+		return startItems(files.Of(h.Memory), h.Env, top, hb, true, h.Refused)
+	})
 	return func() {}, nil
 }
 
@@ -36,7 +40,7 @@ func indexFolder(env map[string]string, top string) (string, error) {
 	if env[hub.DirEnv] != "" { // a hub of its own folder, of a test or of development, never touches the person's index
 		return filepath.Join(hubDir(env), "items", hub.Workspace(top)), nil
 	}
-	return items.Folder(osdoor.Real{}, hub.Workspace(top))
+	return index.Folder(osdoor.Real{}, hub.Workspace(top))
 }
 
 // memoryFile is the name of the kept memory of the files in that folder (files.Keep).
@@ -44,11 +48,11 @@ const memoryFile = "files.gob"
 
 // remembers gives each part of a process the memory mem, and keeps that over a restart: the parts open a project file
 // only when the file changed (files.Keep). name is the file: two programs never write one.
-func remembers(mem *files.Memory, name string) func(module.Part) module.Part {
+func remembers(mem *files.Memory, name string) func(host.Part) host.Part {
 	var mu sync.Mutex
 	stops := map[string]func(){} // by the top folder
-	return func(p module.Part) module.Part {
-		return func(h module.Host) (func(), error) {
+	return func(p host.Part) host.Part {
+		return func(h host.Host) (func(), error) {
 			h.Memory = mem
 			h.Each(func(top string, _ sio.Hub) func() {
 				mu.Lock()
@@ -95,15 +99,15 @@ func startItems(mem *files.Memory, env map[string]string, top string, h sio.Hub,
 	}
 	table, tree := resolve.BuiltinTable(), world.Disk(mem, env, top)
 	maps.Copy(tree.Rules.Owners, table.Items) // items/put writes these for their modules, and no other part does
-	fs, local := gate.For(items.ModuleName, sio.IO{Env: env, Refused: told, Files: files.Patient(tree)}).Files, table.Local
+	fs, local := gate.For(items.ModuleName, sio.IO{Env: env, Refused: told, Files: sio.Patient(tree)}).Files, table.Local
 	owned, stopSteps := followSteps(p)
-	o := items.KeepOptions{Options: items.Options{Port: p, Tree: fs, Store: &lateStore{dir: folder, repo: top}, Root: top}, Clock: clock.Real{},
+	o := index.KeepOptions{Options: index.Options{Port: p, Tree: fs, Store: &lateStore{dir: folder, repo: top}, Root: top}, Clock: clock.Real{},
 		Also: func(p string) bool { return process.ModelFile(p) || owned(p) || p == state.UnderWayPath },
 		// The record of a se push tells the parts that wait for its end.
-		Local: func(p string) bool { return p != state.UnderWayPath && files.IsLocal(local, p) || files.IsTemp(p) }}
+		Local: func(p string) bool { return p != state.UnderWayPath && owns.IsLocal(local, p) || owns.IsTemp(p) }}
 	if watches {
 		o.Now = sio.IsProject(disk(items.ModuleName, mem, env, top, told)) // the start of the workspace waits for this one
-		o.Source = func() (sio.Watcher, error) {
+		o.Open = func() (sio.Watcher, error) {
 			w, err := watch.Open(top)
 			if err != nil {
 				return nil, err
@@ -111,7 +115,7 @@ func startItems(mem *files.Memory, env map[string]string, top string, h sio.Hub,
 			return world.Git(mem, top).Follow(w), nil // the parts then share a look at the tree
 		}
 	}
-	stop, err := items.Keep(o)
+	stop, err := index.Keep(o)
 	if err != nil {
 		stopSteps()
 		return func() {}

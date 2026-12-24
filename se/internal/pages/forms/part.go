@@ -16,7 +16,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/programs"
-	"se/internal/module"
+	"se/internal/module/host"
 	"se/internal/msg"
 	"se/internal/pages"
 	"se/internal/pages/data"
@@ -33,7 +33,7 @@ const Name = "pages/form"
 
 // Run is the part of the module pages (PG2.2, PG2.3): in each workspace that the hub opens, it makes the pages as files and
 // takes the forms that come back.
-func Run(h module.Host) (func(), error) {
+func Run(h host.Host) (func(), error) {
 	owned, home := resolve.BuiltinTable(), sio.Home(h.Env)
 	h.Each(func(top string, hb sio.Hub) func() {
 		p, err := hb.Port(pages.ModuleName)
@@ -41,7 +41,7 @@ func Run(h module.Host) (func(), error) {
 			return func() {}
 		}
 		// a form comes back into the folder of downloads or of uploads: in the home folder, or in the temp folder
-		x := gate.For(pages.ModuleName, sio.IO{Refused: h.Refused, Home: home, Install: home + "/.se", Files: files.Real{Root: top, Clock: clock.Real{}, Memory: h.Memory, Rules: files.Rules{Owners: files.Owners(owned.Owners), Local: owned.Local,
+		x := gate.For(pages.ModuleName, sio.IO{Refused: h.Refused, Home: home, Install: home + "/.se", Files: files.Real{Root: top, Clock: clock.Real{}, Memory: files.Of(files.Of(h.Memory)), Rules: files.Rules{Owners: files.Owners(owned.Owners), Local: owned.Local,
 			Temp: sio.Temp(h.Env), Install: home + "/.se", Home: home}}})
 		build := builder(frame.Frame{Programs: func(env []string) frame.Runner {
 			return gate.For(pages.ModuleName, sio.IO{Refused: h.Refused, Programs: programs.Real{Dir: top, Env: append(environ(h.Env), env...)}}).Programs
@@ -268,12 +268,11 @@ func (w *Workspace) take(r *msg.Request) ([]msg.Message, error) {
 // answer never gets into the project, so it is no open finding.
 func (r Result) Answer() *msg.Answer {
 	a := &msg.Answer{Text: r.Text(), Link: r.Item}
-	for i, p := range r.Problems {
-		if i == maxShown {
-			a.Lines = append(a.Lines, strconv.Itoa(len(r.Problems)-i)+" more")
-			break
-		}
+	for _, p := range r.Problems[:min(maxShown, len(r.Problems))] {
 		a.Lines = append(a.Lines, errid.PagesFormAnswer.String()+" "+shown(strings.TrimPrefix(p.Pointer, "/"))+": "+p.Text)
+	}
+	if more := len(r.Problems) - maxShown; more > 0 {
+		a.Lines = append(a.Lines, strconv.Itoa(more)+" more")
 	}
 	return a
 }

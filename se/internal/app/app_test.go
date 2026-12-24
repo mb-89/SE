@@ -29,7 +29,7 @@ import (
 	"se/internal/io/releases"
 	"se/internal/io/vcs"
 	"se/internal/items"
-	"se/internal/learn"
+	"se/internal/learn/oplog"
 	"se/internal/msg"
 	"se/internal/pages"
 	"se/internal/pages/data"
@@ -338,7 +338,7 @@ func TestReadsKeepNoFindings(t *testing.T) {
 	if err := tree.Mkdir(".se/op.log"); err != nil {
 		t.Fatal(err)
 	}
-	_, _ = learn.Log(x, "cli", "se mode", "ok")
+	_, _ = oplog.Log(x, "cli", "se mode", "ok")
 	if f := findingsOf(x); strings.Contains(f, "chk-039") {
 		t.Fatalf("a log line kept a finding: %s", f)
 	}

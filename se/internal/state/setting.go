@@ -12,17 +12,17 @@ import (
 
 	"se/internal/cli"
 	"se/internal/errid"
+	"se/internal/errid/register"
 	sio "se/internal/io"
-	"se/internal/io/harness"
 	"se/internal/keep"
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/resolve/spelling"
-	"se/internal/settings"
+	"se/internal/settings/settingsfile"
 )
 
 const (
-	projectFile = settings.ProjectFile // se.yaml (DEC-U13)
+	projectFile = sio.ProjectFile // se.yaml (DEC-U13)
 	owner       = "work"
 )
 
@@ -49,7 +49,7 @@ func NewSchema(parts ...map[string]any) Schema {
 func choices(key string) []string {
 	switch key[strings.LastIndex(key, ".")+1:] {
 	case "level":
-		return settings.Levels()
+		return settingsfile.Levels()
 	}
 	return nil
 }
@@ -65,7 +65,7 @@ type Layers struct {
 // A release passes no chat: it reads the project layer and the defaults only (Q9). It writes nothing.
 func Read(x sio.IO, schema Schema, chat string) Layers {
 	in := Layers{schema: schema}
-	if p := settings.ChatFile(chat); p != "" {
+	if p := settingsfile.ChatFile(chat); p != "" {
 		in.add(read(x, "chat", p))
 	}
 	in.add(read(x, "project", projectFile))
@@ -171,14 +171,14 @@ func (s Schema) parse(key, text string) (any, error) {
 // settings/effective says.
 func (s Schema) value(key, text, why string) (any, error) {
 	v, err := s.parse(key, text)
-	if err == nil && settings.NeedsReason(v, s[key], why) {
+	if err == nil && settingsfile.NeedsReason(v, s[key], why) {
 		return nil, fmt.Errorf("the sentinel %s is %s with no reason, so the layer below applies", key, text)
 	}
 	return v, err
 }
 
 func (s Schema) unknown(key string) error {
-	if r := settings.NoLevel(errid.Entries(), key, "se.yaml"); r != nil {
+	if r := settingsfile.NoLevel(register.Entries(), key, "se.yaml"); r != nil {
 		return errors.New(r.Cause + "; " + r.Remedy)
 	}
 	return fmt.Errorf("no setting %s; closest: %s", key, strings.Join(s.closest(key), " or "))
@@ -232,7 +232,7 @@ func read(x sio.IO, scope, p string) (layer, error) {
 	if err != nil {
 		return l, notYAML{p, err.Error()}
 	}
-	entries, _ := settings.ParseProject(b)
+	entries, _ := settingsfile.ParseProject(b)
 	mods := map[string]string{}
 	if scope == "project" { // a module's key at the top of se.yaml does not apply (MOD1.13, settings.key.moved)
 		mods = keyModules()
@@ -247,12 +247,15 @@ func read(x sio.IO, scope, p string) (layer, error) {
 	return l, nil
 }
 
+// Replay makes the changes rs of one chat anew, as the owner of the settings makes them (settings.Replay).
+type Replay func(p sio.HubPort, f sio.Files, rs []*msg.Request) (b []byte, refused map[int]error, err error)
+
 // Restored writes the settings file of the chat when it is gone (a restart of the machine), from the commands that the person typed in
 // the chat, as its transcript has them (F11.b): /se:cfg set and reset, in order, each made as the owner of the settings makes it; a
 // command that was refused then changes nothing now. lost says in one line which of them do not come back, once: the file then is there.
 // With an error nothing is written, and the next call tries again.
-func Restored(x sio.IO, chat string) (lost string, err error) {
-	p := settings.ChatFile(chat)
+func Restored(x sio.IO, chat string, replay Replay) (lost string, err error) {
+	p := settingsfile.ChatFile(chat)
 	if p == "" || Mode(x) != "SE" {
 		return "", nil
 	}
@@ -260,7 +263,7 @@ func Restored(x sio.IO, chat string) (lost string, err error) {
 		return "", nil // a file SE cannot read stays: its reader says so
 	}
 	entries, err := x.Harness.Transcript(chat)
-	if err != nil && !errors.Is(err, harness.ErrNoTranscript) { // none: nothing to rebuild
+	if err != nil && !errors.Is(err, sio.ErrNoTranscript) { // none: nothing to rebuild
 		return "", err
 	}
 	var tools *resolve.Registry
@@ -289,11 +292,11 @@ func Restored(x sio.IO, chat string) (lost string, err error) {
 	if x.Hub == nil {
 		return "", errors.New("the hub does not answer")
 	}
-	port, err := x.Hub.Port(settings.ModuleName)
+	port, err := x.Hub.Port(settingsfile.ModuleName)
 	if err != nil {
 		return "", err
 	}
-	b, refused, err := settings.Replay(port, x.Files, rs)
+	b, refused, err := replay(port, x.Files, rs)
 	if err != nil {
 		return "", err
 	}
@@ -315,7 +318,7 @@ func Restored(x sio.IO, chat string) (lost string, err error) {
 	if len(b) == 0 {
 		return "", nil
 	}
-	err = keep.Replace(x.Files, p, settings.ModuleName, nil, b)
+	err = keep.Replace(x.Files, p, settingsfile.ModuleName, nil, b)
 	if errors.Is(err, keep.ErrChanged) {
 		return "", nil // another call made it meanwhile
 	}
@@ -335,7 +338,7 @@ func typedChange(tools *resolve.Registry, line string) (request string, args map
 	words[0] = strings.TrimPrefix(words[0], "/se:")
 	name, _ := cli.Line{Tools: tools}.Find(words)
 	t, _ := tools.Get(name)
-	if t.Request != settings.SetName && t.Request != settings.ResetName {
+	if t.Request != settingsfile.SetName && t.Request != settingsfile.ResetName {
 		return "", nil, false
 	}
 	args, _, err := cli.ParseCorrected(t, words[len(strings.Fields(name)):])
@@ -383,7 +386,7 @@ func (e notYAML) Refusal() (id errid.ID, cause, remedy string) {
 // settingKeys reads a settings file (DEC-U13: se.yaml, read by ST1.1's reader): each key, dotted with its maps, and
 // its value as text (text). What cannot be read is the error; what can is kept.
 func settingKeys(b []byte) (map[string]string, error) {
-	entries, probs := settings.ParseProject(b)
+	entries, probs := settingsfile.ParseProject(b)
 	out := map[string]string{}
 	for k, e := range entries {
 		if e.Value != nil { // a key with nothing behind it sets nothing: the layer below applies
@@ -433,10 +436,10 @@ func keyModules() map[string]string {
 // ChatSettings lists the chat settings in force that differ from their defaults, as `key=value`, by key. A push to dev
 // names them in its merge commit (C18, F11).
 func ChatSettings(x sio.IO, schema Schema, chat string) ([]string, error) {
-	if settings.ChatFile(chat) == "" {
+	if settingsfile.ChatFile(chat) == "" {
 		return nil, nil
 	}
-	l, err := read(x, "chat", settings.ChatFile(chat))
+	l, err := read(x, "chat", settingsfile.ChatFile(chat))
 	if err != nil {
 		return nil, err
 	}

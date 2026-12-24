@@ -6,7 +6,7 @@ import (
 	"regexp"
 	"slices"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 // The trailers of a checkpoint (VC2 D3), in the order of the message.

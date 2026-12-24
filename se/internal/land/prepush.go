@@ -163,7 +163,7 @@ func judge(x sio.IO, remote, main, release string, lines []string) cli.Answer {
 // a branch that the remote does not have, the commits count that its default branch main lacks. On a branch of work those count that
 // no branch of the remote has.
 func losses(x sio.IO, remote, main, id, far string, work bool) cli.Answer {
-	err := sio.ErrNotFound
+	var err error = sio.ErrNotFound
 	if strings.Trim(far, "0") != "" {
 		_, err = x.VCS.Head(far)
 	}

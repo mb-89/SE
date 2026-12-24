@@ -22,12 +22,12 @@ import (
 	"time"
 
 	"se/internal/agent"
-	"se/internal/api"
 	"se/internal/app"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/harness"
+	"se/internal/io/harness/chatwords"
 	"se/internal/io/osdoor"
 	"se/internal/io/programs"
 	"se/internal/io/releases"
@@ -185,7 +185,7 @@ func (w *realWorld) setup(c *Case, step string, v any) error {
 		if e != nil {
 			return e
 		}
-		dir := filepath.Join(home, ".claude", "projects", harness.ProjectFolder(root))
+		dir := filepath.Join(home, ".claude", "projects", chatwords.ProjectFolder(root))
 		if err = os.MkdirAll(dir, 0o755); err == nil {
 			err = os.WriteFile(filepath.Join(dir, chat+".jsonl"), []byte(strings.Join(lines, "\n")+"\n"), 0o600)
 		}
@@ -371,7 +371,7 @@ func (w *realWorld) run(t *testing.T, c *Case, r Run) result {
 				return result{}
 			})
 		}
-		v, err := api.Call(app.WithCalls(w.io(c, vars)), r.Call, r.Args)
+		v, err := app.WithCalls(w.io(c, vars)).Call(r.Call, r.Args)
 		return result{Value: v, Err: err}
 	case r.Agent != "":
 		return w.agent(t, c, r)

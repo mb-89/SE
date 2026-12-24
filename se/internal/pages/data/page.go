@@ -5,12 +5,8 @@ package data
 
 import (
 	"fmt"
-	"maps"
-	"slices"
 
 	"se/internal/api/phrase"
-	"se/internal/errid"
-	"se/internal/msg"
 	"se/internal/pages/frame"
 )
 
@@ -70,21 +66,6 @@ func (l *List) Register(p Page) error {
 	}
 	l.pages[p.Name] = p
 	return nil
-}
-
-// Get gives the page name.
-func (l *List) Get(name string) (Page, bool) {
-	p, ok := l.pages[name]
-	return p, ok
-}
-
-// Names gives the names of the registered pages, sorted.
-func (l *List) Names() []string { return slices.Sorted(maps.Keys(l.pages)) }
-
-// unknown is the refusal of a page that is not in the list.
-func (l *List) unknown(name string) error {
-	return msg.Refuse(errid.PagesUnknown, "no page "+name, "a page of SE's page list",
-		"ask for one of: "+fmt.Sprint(l.Names()))
 }
 
 // CockpitLink gives the cockpit's link for the repository owner/name, which stands after # (repos); with none, the bare

@@ -14,7 +14,7 @@ import (
 	"github.com/nats-io/nats.go"
 
 	"se/internal/errid"
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 	"se/internal/module"
 	"se/internal/msg"
 	"se/internal/resolve"
@@ -143,10 +143,10 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	rec := readRecordFile(d, record)
 	if len(d.ModuleHost) > 0 { // the module host runs the modules' parts (MOD1.9.2 H3)
 		rec.Components = append(rec.Components, Component{Name: module.HostName, Version: hostVersion,
-			Program: d.ModuleHost[0], Args: d.ModuleHost[1:], Hub: true, Enabled: true, parts: d.ModuleHost[1:]})
+			Program: d.ModuleHost[0], Args: d.ModuleHost[1:], Hub: true, Enabled: true, Parts: d.ModuleHost[1:]})
 		for _, x := range d.Apart {
 			rec.Components = append(rec.Components, Component{Name: x.Name, Version: hostVersion,
-				Program: d.ModuleHost[0], Args: []string{d.ModuleHost[1], x.Name}, Hub: true, Enabled: true, parts: []string{x.Module}})
+				Program: d.ModuleHost[0], Args: []string{d.ModuleHost[1], x.Name}, Hub: true, Enabled: true, Parts: []string{x.Module}})
 		}
 	}
 	rec.Components = append(rec.Components, installed...)
@@ -154,11 +154,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	sup := NewSupervisor(SuperviseConfig{Clock: c, Procs: d.Procs, Record: rec,
 		URL: url(), Locks: dir, Read: d.read,
 		Dial: into, Grant: a.grant, Wait: ph.waitOf,
-		Gone: func(name string) {
-			if f := fwd.of(name); f != nil {
-				f.reset()
-			}
-		},
+		Gone: fwd.reset,
 		Down: ph.down,
 		Up: func(name string) {
 			ph.up(name)
@@ -168,7 +164,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		}})
 	ph.hosted, ph.endHost = fwd.serves, sup.End
 	defer sup.Stop() // before the server ends: every module stops with the hub (S14)
-	if d.inside != nil {
+	if d.inside != nil && d.inside.supervises != nil {
 		d.inside.supervises(sup)
 	}
 	sup.Start()
@@ -179,7 +175,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 					return err
 				}
 			}
-			if ws := workspaceOf(data); ws != "" {
+			if ws := readRegister(data).Workspace; ws != "" {
 				return a.values(ws)
 			}
 			return nil
@@ -241,7 +237,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		Finding: ph.finding, Clear: ph.clear, Env: d.Env,
 		Each: ph.starts.each, Session: func(id string, open bool) { ph.session(id, open, c.Now()) }}
 	for _, x := range rec.Components {
-		if len(x.parts) == 0 {
+		if len(x.Parts) == 0 {
 			continue
 		}
 		hc, err := into(ModuleAccount(x.Name, x.Version))
@@ -249,7 +245,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 			return err
 		}
 		defer hc.Close()
-		f, err := newForward(hc, host, x.parts)
+		f, err := newForward(hc, host, x.Parts)
 		if err != nil {
 			return err
 		}
@@ -406,24 +402,14 @@ func readRecordFile(d Doors, path string) Record {
 	if path == "" {
 		return Record{}
 	}
-	b, err := d.read(path)
-	if err != nil {
-		return Record{}
-	}
-	r, err := ReadRecord(b)
-	if err != nil {
-		return Record{}
-	}
+	b, _ := d.read(path)
+	r, _ := ReadRecord(b)
 	return r
 }
 
 // waitIn gives how long the client that asks can wait for the module host: hostUpWait where it does not say it.
 func waitIn(ask []byte) time.Duration {
-	var a struct{ Wait string }
-	if json.Unmarshal(ask, &a) != nil || a.Wait == "" {
-		return hostUpWait
-	}
-	d, err := time.ParseDuration(a.Wait)
+	d, err := time.ParseDuration(readRegister(ask).Wait)
 	if err != nil {
 		return hostUpWait
 	}

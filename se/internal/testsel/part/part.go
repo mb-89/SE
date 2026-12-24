@@ -8,7 +8,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/programs"
-	"se/internal/module"
+	"se/internal/module/host"
 	"se/internal/module/world"
 	"se/internal/sentinel/sentinelname"
 	"se/internal/testsel"
@@ -16,9 +16,9 @@ import (
 
 // Run is the part of the Checks module (MOD1.9.2 H2): its background work in each workspace (CK3.3 L1, L2). In
 // an SE project it starts the element, which checks each file when it changes and tests the files once they are quiet.
-func Run(h module.Host) (func(), error) {
+func Run(h host.Host) (func(), error) {
 	env := h.Env
-	h.Each(Checker(func(top string) (sio.IO, bool) { return workspaceIO(h.Memory, env, top, h.Refused) }, startChecks))
+	h.Each(Checker(func(top string) (sio.IO, bool) { return workspaceIO(files.Of(files.Of(h.Memory)), env, top, h.Refused) }, startChecks))
 	return func() {}, nil
 }
 
@@ -51,7 +51,7 @@ func startChecks(_ string, x sio.IO, h sio.Hub) func() {
 	if err != nil {
 		return func() {}
 	}
-	x.Files = files.Patient(x.Files) // it reads the whole project, in the background
+	x.Files = sio.Patient(x.Files) // it reads the whole project, in the background
 	x = gate.For(sentinelname.ModuleName, x)
 	b := testsel.NewBackground(x)
 	var stopOwner func()

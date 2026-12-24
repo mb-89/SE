@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"se/internal/agent/plugin"
-	"se/internal/io/localdoor"
+	"se/internal/io/localdoor/talk"
 	"se/internal/io/releases"
 	"se/internal/resolve"
 	"se/internal/testkit/real"
@@ -113,13 +113,13 @@ func pluginDir(t *testing.T, install string, port int, token string) string {
 		t.Fatal(err)
 	}
 	files, err := plugin.Generate(plugin.Input{Tools: reg.Tools(), Version: releases.This(), Install: install,
-		Door: plugin.Door{Port: localdoor.First, Token: token}, Hooks: resolve.BuiltinTable().Hooks})
+		Door: plugin.Door{Port: talk.First, Token: token}, Hooks: resolve.BuiltinTable().Hooks})
 	if err != nil {
 		t.Fatal(err)
 	}
 	// A test daemon takes a random port (SE_HUB_DIR, AB1.5 H4), outside the range the check allows: the URLs follow it.
 	files["hooks/hooks.json"] = []byte(strings.ReplaceAll(string(files["hooks/hooks.json"]),
-		"127.0.0.1:"+itoa(localdoor.First)+"/", "127.0.0.1:"+itoa(port)+"/"))
+		"127.0.0.1:"+itoa(talk.First)+"/", "127.0.0.1:"+itoa(port)+"/"))
 	dir := t.TempDir()
 	for p, b := range files {
 		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, "plugin", p)), 0o700); err != nil {

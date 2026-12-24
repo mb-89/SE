@@ -10,10 +10,11 @@ import (
 	"github.com/nats-io/nats-server/v2/server"
 	"github.com/nats-io/nats.go"
 
-	sio "se/internal/io"
 	"se/internal/io/clock"
-	"se/internal/io/files"
-	"se/internal/io/localdoor"
+	"se/internal/io/files/fake"
+	"se/internal/io/files/owns"
+	"se/internal/io/localdoor/inprocess"
+	sio "se/internal/io/port"
 )
 
 // Local is a machine inside this process, for the tests: each daemon that Spawn starts is the real Serve in a
@@ -34,7 +35,7 @@ type Local struct {
 	supervises func(s *Supervisor)
 
 	mu      sync.Mutex
-	disks   map[string]*files.Fake
+	disks   map[string]*fake.Files
 	locks   map[string]bool // the OS locks of the machine
 	hubs    []*localHub
 	refused []error // the daemons that stopped at the hub lock
@@ -68,7 +69,7 @@ type localUp struct {
 // NewLocal gives a machine in this process with no hub, on clock c, whose hubs keep their records in the folder store.
 // Close ends it.
 func NewLocal(c sio.Clock, store string) *Local {
-	m := &Local{disks: map[string]*files.Fake{}, locks: map[string]bool{}, Idle: 1000 * time.Hour}
+	m := &Local{disks: map[string]*fake.Files{}, locks: map[string]bool{}, Idle: 1000 * time.Hour}
 	m.Dir = localDir
 	m.Doors = Doors{Files: m.files, Clock: c, Lock: m.tryLock, Store: store}
 	m.Doors.files(localDir) // with its owners
@@ -79,11 +80,11 @@ func NewLocal(c sio.Clock, store string) *Local {
 func (m *Local) files(dir string, owners map[string]string) sio.Files { return m.Disk(dir, owners) }
 
 // Disk gives the folder dir of the machine, for a test that puts a file there.
-func (m *Local) Disk(dir string, owners map[string]string) *files.Fake {
+func (m *Local) Disk(dir string, owners map[string]string) *fake.Files {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.disks[dir] == nil {
-		m.disks[dir] = files.NewFake(files.Rules{Owners: owners})
+		m.disks[dir] = fake.New(owns.Rules{Owners: owners})
 	}
 	return m.disks[dir]
 }
@@ -96,8 +97,10 @@ func (m *Local) tryLock(path string) (func(), bool, error) {
 		return nil, true, nil
 	}
 	m.locks[path] = true
-	return func() { m.mu.Lock(); delete(m.locks, path); m.mu.Unlock() }, false, nil
+	return func() { m.free(path) }, false, nil
 }
+
+func (m *Local) free(path string) { m.mu.Lock(); delete(m.locks, path); m.mu.Unlock() }
 
 func (m *Local) Standing() (Standing, error) {
 	if m.Other != nil {
@@ -111,10 +114,7 @@ func (m *Local) Standing() (Standing, error) {
 func (m *Local) Spawn() error {
 	m.mu.Lock()
 	h := &localHub{url: fmt.Sprintf("nats://hub-%d", len(m.hubs)+1), done: make(chan struct{}),
-		ended: make(chan struct{}), waits: make(chan struct{}), supervises: func(*Supervisor) {}}
-	if m.supervises != nil {
-		h.supervises = m.supervises
-	}
+		ended: make(chan struct{}), waits: make(chan struct{}), supervises: m.supervises}
 	m.hubs = append(m.hubs, h)
 	m.mu.Unlock()
 	if m.Silent {
@@ -208,24 +208,9 @@ func (m *Local) Dial(url, token string) (Conn, error) {
 // inProcess gives the options of a client of the hub at url, or an error when no such hub runs.
 func (m *Local) inProcess(url string) ([]nats.Option, error) {
 	if h, up := m.running(); h != nil && h.url == url {
-		return []nats.Option{nats.InProcessServer(localdoor.InProcess{Of: up.srv}), nats.Timeout(startWait)}, nil // a loaded machine answers late
+		return []nats.Option{nats.InProcessServer(inprocess.Server{Of: up.srv}), nats.Timeout(startWait)}, nil // a loaded machine answers late
 	}
 	return nil, fmt.Errorf("no hub answers at %s", url)
-}
-
-// gone gives the function that waits until the server of the hub that runs has no connection nc any more.
-func (m *Local) gone(nc *nats.Conn) func() {
-	_, up := m.running()
-	id, err := nc.GetClientID()
-	if up == nil || err != nil {
-		return func() {}
-	}
-	return func() {
-		c := clock.Real{}
-		for end := c.Now().Add(startWait); up.srv.GetClient(id) != nil && c.Now().Before(end); { // a hang guard only
-			c.Sleep(time.Millisecond)
-		}
-	}
 }
 
 // into gives a connection of the hub that runs into account, as the daemon has them.
@@ -342,10 +327,8 @@ func watching(bk Bucket) map[string][]*watcher {
 	out := map[string][]*watcher{}
 	for _, c := range b.watches.on {
 		c.mu.Lock()
-		for key, ws := range c.watchers {
-			for w := range ws {
-				out[key] = append(out[key], w)
-			}
+		for w, key := range c.watchers {
+			out[key] = append(out[key], w)
 		}
 		c.mu.Unlock()
 	}

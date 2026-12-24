@@ -29,8 +29,6 @@ type Doc struct {
 	ID       string `json:"id"`
 	State    string `json:"state"`
 	Instance any    `json:"instance"`
-
-	note string // what the answer says beside its text (Service.keep)
 }
 
 // Hash gives the hash of an instance: of its canonical JSON (keys sorted), as 16 hex digits.
@@ -98,11 +96,10 @@ func (t *Template) Over(old []byte, was, d Doc) ([]byte, error) {
 		if kv[1] == kv[2] {
 			continue
 		}
-		n := &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: kv[2]}
 		if v := mapValue(se, kv[0]); v != nil {
-			*v = *n
+			*v = *scalar("str", kv[2])
 		} else {
-			se.Content = append(se.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: kv[0]}, n)
+			se.Content = append(se.Content, scalar("str", kv[0]), scalar("str", kv[2]))
 		}
 	}
 	h, err := keep.YAML([]byte(f.Head), &head)
@@ -214,6 +211,10 @@ func cutBlock(body, name string) (block, error) {
 	return block{}, fmt.Errorf("the block %s does not end with ```", fence)
 }
 
+func scalar(tag, value string) *yaml.Node {
+	return &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!" + tag, Value: value}
+}
+
 // node gives v at the path p as a YAML node, the keys of a map in the template's order.
 func (t *Template) node(v any, p []any, inst any) (*yaml.Node, error) {
 	switch x := v.(type) {
@@ -224,7 +225,7 @@ func (t *Template) node(v any, p []any, inst any) (*yaml.Node, error) {
 			if err != nil {
 				return nil, err
 			}
-			n.Content = append(n.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: k}, c)
+			n.Content = append(n.Content, scalar("str", k), c)
 		}
 		return n, nil
 	case []any:
@@ -238,16 +239,16 @@ func (t *Template) node(v any, p []any, inst any) (*yaml.Node, error) {
 		}
 		return n, nil
 	case string:
-		return &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: x}, nil
+		return scalar("str", x), nil
 	case float64:
 		if x == math.Trunc(x) && math.Abs(x) < 1e15 {
-			return &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!int", Value: strconv.FormatInt(int64(x), 10)}, nil
+			return scalar("int", strconv.FormatInt(int64(x), 10)), nil
 		}
-		return &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!float", Value: strconv.FormatFloat(x, 'g', -1, 64)}, nil
+		return scalar("float", strconv.FormatFloat(x, 'g', -1, 64)), nil
 	case bool:
-		return &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!bool", Value: strconv.FormatBool(x)}, nil
+		return scalar("bool", strconv.FormatBool(x)), nil
 	case nil:
-		return &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!null", Value: "null"}, nil
+		return scalar("null", "null"), nil
 	}
 	return nil, fmt.Errorf("a value of type %T cannot be in a document", v)
 }
@@ -282,24 +283,11 @@ func ReadHome(b []byte) (Doc, error) {
 	if err != nil {
 		return Doc{}, err
 	}
-	fence, data := strings.TrimSpace(bl.fence), bl.data
 	var v any
-	if err := yaml.Unmarshal([]byte(data), &v); err != nil {
-		return Doc{}, fmt.Errorf("the block %s: %w", fence, err)
+	if err := yaml.Unmarshal([]byte(bl.data), &v); err != nil {
+		return Doc{}, fmt.Errorf("the block %s: %w", strings.TrimSpace(bl.fence), err)
 	}
-	inst, err := decode(mustJSON(v))
-	if err != nil {
-		return Doc{}, fmt.Errorf("the block %s holds no JSON value: %w", fence, err)
-	}
-	return Doc{Template: head.SE.Template, ID: head.SE.ID, State: head.SE.State, Instance: inst}, nil
-}
-
-func mustJSON(v any) []byte {
-	b, err := json.Marshal(jsonable(v))
-	if err != nil {
-		return []byte("null")
-	}
-	return b
+	return Doc{Template: head.SE.Template, ID: head.SE.ID, State: head.SE.State, Instance: clone(jsonable(v))}, nil
 }
 
 // jsonable turns what YAML decodes (maps with any keys) into what JSON can hold.

@@ -4,8 +4,8 @@ import (
 	"cmp"
 	"time"
 
-	sio "se/internal/io"
-	"se/internal/module"
+	sio "se/internal/io/port"
+	"se/internal/module/host"
 	"se/internal/msg"
 )
 
@@ -46,7 +46,7 @@ func (b *Bus) tend(name string, n msg.Name, fn func()) error {
 			}
 		}()
 	}
-	err := module.Caught(fn)
+	err := host.Caught(fn)
 	if err != nil && b.o.Fault != nil {
 		b.o.Fault(Fault{Name: name, Cause: err.Error()})
 	}

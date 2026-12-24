@@ -11,13 +11,14 @@ import (
 	"maps"
 	"path"
 	"slices"
-	"sort"
 	"strings"
 
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/ast"
 	"cuelang.org/go/cue/cuecontext"
 	"cuelang.org/go/cue/parser"
+
+	"se/internal/docpath"
 )
 
 // Module is the name of the data module that holds the templates (SET1.1, D2; the name is a proposal, SE#2744).
@@ -26,7 +27,7 @@ const Module = "se-std"
 // Template is one template of se-std: its content schema, its layout and its examples.
 type Template struct {
 	Name, Version string
-	Mod           string    // the module that holds it: se-std, or a company module (SET1.3); "" is se-std
+	Mod           string    // the module that holds it: se-std, or a company module (SET1.3)
 	schema        cue.Value // the content definition, #<Name>
 	ctx           *cue.Context
 	Layout        Node                // the layout tree
@@ -44,10 +45,11 @@ type Template struct {
 	doc           []*ast.CommentGroup // the comment of its open shape, or of its definition
 	sources       map[string]string   // each field at the top, and the definition that wrote it
 	files         map[string][]byte   // the files that make it, as <module>/<path>, for the archive (PS2.3)
+	draws         map[string]drawing  // the function of each widget that has one
 }
 
 // Ref gives the template reference of a home: se-std/<name>@<version>.
-func (t *Template) Ref() string { return t.module() + "/" + t.Name + "@" + t.Version }
+func (t *Template) Ref() string { return t.Mod + "/" + t.Name + "@" + t.Version }
 
 // Def gives the name of the definition of t, such as StepItem.
 func (t *Template) Def() string { return t.def }
@@ -58,9 +60,8 @@ func (t *Template) Source(field string) string { return t.sources[field] }
 
 // Fields gives the names of the fields at the top of t: those of its farthest ancestor first, each in the order in which
 // its file writes them.
-func (t *Template) Fields() []string {
-	var out []string
-	for _, n := range append(slices.Clone(t.fields), fieldNames(t.schema)...) { // CUE names none where a rule waits for a value
+func (t *Template) Fields() (out []string) {
+	for _, n := range append(slices.Clone(t.fields), docpath.Names(t.schema)...) { // CUE names none where a rule waits for a value
 		if t.Has(n) && !slices.Contains(out, n) {
 			out = append(out, n)
 		}
@@ -78,14 +79,6 @@ func textOf(doc []*ast.CommentGroup) string {
 		out = append(out, strings.TrimSpace(d.Text()))
 	}
 	return strings.Join(out, " ")
-}
-
-// module gives the module of t.
-func (t *Template) module() string {
-	if t.Mod == "" {
-		return Module
-	}
-	return t.Mod
 }
 
 // Node is a node of the layout vocabulary (se-std/structure, D12).
@@ -131,7 +124,18 @@ func load(std, src fs.FS, mod, name string, base *Template) (*Template, error) {
 	}
 	ctx := cuecontext.New()
 	file := mod + "/" + name + "/content.cue"
-	t := &Template{Name: name, Mod: mod, ctx: ctx, std: whole, content: content, file: file, files: got}
+	t := &Template{
+		Name:     name,
+		Mod:      mod,
+		HomeForm: HomeFenced,
+		ctx:      ctx,
+		std:      whole,
+		content:  content,
+		file:     file,
+		files:    got,
+		sources:  map[string]string{},
+		draws:    drawings(),
+	}
 	var c cue.Value
 	if mod == Module { // a template of se-std: its ancestry is in se-std too (SET1.4)
 		c, err = compile(ctx, std, t, name, content)
@@ -163,23 +167,23 @@ func load(std, src fs.FS, mod, name string, base *Template) (*Template, error) {
 			lb, lerr = b, nil
 		}
 	}
-	if lerr == nil || base == nil {
-		if lerr != nil {
-			return nil, lerr
-		}
+	switch {
+	case lerr != nil && base != nil: // a tightening keeps the layout of its base
+		t.Layout = base.Layout
+	case lerr != nil:
+		return nil, lerr
+	default:
 		structure, err := fs.ReadFile(std, "structure/structure.cue")
 		if err != nil {
 			return nil, fmt.Errorf("%s/%s: %w", mod, name, err)
 		}
 		l := ctx.CompileString(string(structure)+"\n"+string(lb), cue.Filename(mod+"/"+name+"/layout.cue"))
-		if err := l.Validate(cue.Concrete(true)); err != nil {
+		if err = l.Validate(cue.Concrete(true)); err == nil {
+			err = l.LookupPath(cue.ParsePath("layout")).Decode(&t.Layout)
+		}
+		if err != nil {
 			return nil, fmt.Errorf("%s/%s: the layout: %w", mod, name, err)
 		}
-		if err := l.LookupPath(cue.ParsePath("layout")).Decode(&t.Layout); err != nil {
-			return nil, fmt.Errorf("%s/%s: the layout: %w", mod, name, err)
-		}
-	} else { // a tightening keeps the layout of its base
-		t.Layout = base.Layout
 	}
 	if t.Tokens, err = fs.ReadFile(std, "style/tokens.json"); err != nil {
 		return nil, fmt.Errorf("%s/%s: %w", mod, name, err)
@@ -206,7 +210,6 @@ func load(std, src fs.FS, mod, name string, base *Template) (*Template, error) {
 // template that adds fields (SET1.5). The home has the form of the base unless the template names another.
 func compileCompany(t *Template, base *Template) (cue.Value, error) {
 	opts := []cue.BuildOption{cue.Filename(t.file)}
-	t.HomeForm = HomeFenced
 	if base != nil {
 		all := t.ctx.CompileBytes(base.content, cue.Filename(base.file))
 		scope := t.ctx.CompileString("base: _, open: _").FillPath(cue.ParsePath("base"), all.LookupPath(cue.MakePath(cue.Def(base.def))))
@@ -221,7 +224,7 @@ func compileCompany(t *Template, base *Template) (cue.Value, error) {
 	if err != nil {
 		return cue.Value{}, fmt.Errorf("%s: %w", where, err)
 	}
-	t.def, t.sources = defName(f.Decls, t.Name), map[string]string{}
+	t.def = defName(f.Decls, t.Name)
 	t.fields = fieldsOfDef(t.sources, f.Decls, t.def)
 	if base != nil {
 		t.fields = append(slices.Clone(base.fields), t.fields...)
@@ -239,18 +242,8 @@ func compileCompany(t *Template, base *Template) (cue.Value, error) {
 	if c.Err() != nil {
 		return cue.Value{}, fmt.Errorf("%s: %w", where, c.Err())
 	}
-	if err := c.LookupPath(cue.ParsePath("template")).Decode(&struct {
-		Name     *string   `json:"name"`
-		Version  *string   `json:"version"`
-		Ancestry *[]string `json:"ancestry"`
-		Home     *string   `json:"home"`
-	}{&t.Name, &t.Version, &t.Ancestry, &t.HomeForm}); err != nil {
-		return cue.Value{}, fmt.Errorf("%s: content.cue names no template version", where)
-	}
-	if t.HomeForm != HomeFenced && t.HomeForm != HomeFrontMatter {
-		return cue.Value{}, fmt.Errorf("%s: the home form %q is neither %s nor %s", where, t.HomeForm, HomeFenced, HomeFrontMatter)
-	}
-	return c, nil
+	_, err = t.header(c.LookupPath(cue.ParsePath("template")), where)
+	return c, err
 }
 
 // decode reads JSON as the gate holds an instance: maps, lists, strings, float64 numbers, bools and nil.
@@ -264,13 +257,8 @@ func decode(b []byte) (any, error) {
 
 // example gives the value at the pointer p in the first valid example, as JSON, or "".
 func (t *Template) example(p []any) string {
-	names := make([]string, 0, len(t.Valid))
-	for n := range t.Valid {
-		names = append(names, n)
-	}
-	sort.Strings(names)
-	for _, n := range names {
-		if v, err := get(t.Valid[n], pointer(p)); err == nil {
+	for _, n := range slices.Sorted(maps.Keys(t.Valid)) {
+		if v, ok := docpath.Get(t.Valid[n], p); ok {
 			b, _ := json.Marshal(v)
 			return string(b)
 		}
@@ -315,4 +303,4 @@ func incomplete(err error) bool {
 func (t *Template) Schema() cue.Value { return t.schema }
 
 // Has says whether a document of the template can have the field at its top.
-func (t *Template) Has(field string) bool { return t.at([]any{field}).Exists() }
+func (t *Template) Has(field string) bool { return docpath.At(t.schema, []any{field}).Exists() }

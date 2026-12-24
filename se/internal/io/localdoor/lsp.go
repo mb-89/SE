@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net/http"
 	"os"
 	"runtime"
 	"slices"
@@ -16,8 +15,9 @@ import (
 	"sync"
 	"time"
 
-	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/localdoor/talk"
+	sio "se/internal/io/port"
 )
 
 // The forwarder of the language server (CK6.1): `se lsp`, which an editor starts. It gives the editor's messages to the
@@ -33,12 +33,9 @@ const (
 	lspSpawn = time.Minute
 )
 
-// LSPCapabilities are what SE's language server can do: it takes the whole text at each change, and offers values.
-const LSPCapabilities = `{"textDocumentSync":{"openClose":true,"change":1,"save":true},"completionProvider":{"triggerCharacters":[" ","/",".","["]}}`
-
 // lspAnswer is what the forwarder answers to initialize when no daemon does it in time, so that the editor does not hang. It
 // names the same work as the server: the texts are kept here until a daemon comes.
-const lspAnswer = `{"capabilities":` + LSPCapabilities + `,"serverInfo":{"name":"se"}}`
+const lspAnswer = `{"capabilities":` + talk.LSPCapabilities + `,"serverInfo":{"name":"se"}}`
 
 // lspClose is the post that ends a session.
 const lspClose = `{"close":true}`
@@ -59,12 +56,7 @@ type rpc struct {
 	ID     json.RawMessage `json:"id"`
 	Method string          `json:"method"`
 	Params struct {
-		Doc struct {
-			URI     string          `json:"uri"`
-			Lang    string          `json:"languageId"`
-			Version json.RawMessage `json:"version"`
-			Text    string          `json:"text"`
-		} `json:"textDocument"`
+		Doc     openDoc `json:"textDocument"`
 		Changes []struct {
 			Text string `json:"text"`
 		} `json:"contentChanges"`
@@ -118,10 +110,7 @@ func ForwardLSP(w LSPWorld, in io.Reader, out io.Writer) error {
 		}
 	}
 	close(f.end)
-	f.mu.Lock()
-	id := f.session
-	f.mu.Unlock()
-	if id != "" {
+	if id := f.now(); id != "" {
 		_, _ = w.Post(id, []byte(lspClose)) // it ends the post that waits too
 	}
 	both.Wait()
@@ -130,6 +119,9 @@ func ForwardLSP(w LSPWorld, in io.Reader, out io.Writer) error {
 	}
 	return err
 }
+
+// locked does do with the lock held.
+func (f *lspForward) locked(do func()) { f.mu.Lock(); defer f.mu.Unlock(); do() }
 
 // frame reads one message: its headers up to an empty line, then as many bytes as Content-Length says.
 func frame(r *bufio.Reader) ([]byte, error) {
@@ -146,7 +138,7 @@ func frame(r *bufio.Reader) ([]byte, error) {
 			continue // a line between two messages
 		}
 		if k, v, ok := strings.Cut(l, ":"); ok && strings.EqualFold(strings.TrimSpace(k), "Content-Length") {
-			if n, err = strconv.Atoi(strings.TrimSpace(v)); err != nil || n < 0 || n > MaxBody {
+			if n, err = strconv.Atoi(strings.TrimSpace(v)); err != nil || n < 0 || n > talk.MaxBody {
 				return nil, fmt.Errorf("the message of the editor has a wrong Content-Length: %q", v)
 			}
 		}
@@ -187,11 +179,10 @@ func (f *lspForward) take(b []byte) bool {
 	case "initialized":
 		f.ready = b
 	case "textDocument/didOpen":
-		d := openDoc{m.Params.Doc.URI, m.Params.Doc.Lang, m.Params.Doc.Version, m.Params.Doc.Text}
 		if at >= 0 {
-			f.docs[at] = d
+			f.docs[at] = m.Params.Doc
 		} else {
-			f.docs = append(f.docs, d)
+			f.docs = append(f.docs, m.Params.Doc)
 		}
 	case "textDocument/didChange":
 		if n := len(m.Params.Changes); at >= 0 && n > 0 {
@@ -238,14 +229,17 @@ func (f *lspForward) ask(id string, ms []json.RawMessage, wait bool) (out []json
 	return a.Messages, a.Known
 }
 
+// now gives the session; "" while no daemon knows one.
+func (f *lspForward) now() (id string) { f.locked(func() { id = f.session }); return id }
+
 // lost notes that no daemon knows the session id any more.
 func (f *lspForward) lost(id string) {
 	f.mu.Lock()
+	defer f.mu.Unlock()
 	if f.session == id {
 		f.session = ""
 		nudge(f.wake)
 	}
-	f.mu.Unlock()
 }
 
 // send posts what the editor says, in its order, and begins the session: at first, and again when the daemon lost it.
@@ -273,9 +267,7 @@ func (f *lspForward) send() {
 			continue
 		}
 		if _, known := f.ask(id, ms, false); known {
-			f.mu.Lock()
-			f.session = id
-			f.mu.Unlock()
+			f.locked(func() { f.session = id })
 			down = time.Time{}
 			nudge(f.live)
 			if f.ended() { // the editor went while the session began
@@ -284,9 +276,7 @@ func (f *lspForward) send() {
 			continue
 		}
 		f.lost(id)
-		f.mu.Lock()
-		f.pending = append(asks(ms), f.pending...) // the documents are kept as they are; a request would be lost
-		f.mu.Unlock()
+		f.locked(func() { f.pending = append(asks(ms), f.pending...) }) // the documents are kept as they are; a request would be lost
 		now := f.w.Clock.Now()
 		if down.IsZero() {
 			down = now
@@ -296,7 +286,7 @@ func (f *lspForward) send() {
 			_ = f.w.Spawn() // a start that fails is tried again
 		}
 		again := pause
-		if now.Sub(down) >= StartWait {
+		if now.Sub(down) >= talk.StartWait {
 			again = lspAgain
 			f.alone()
 		}
@@ -317,16 +307,20 @@ func (f *lspForward) again() []json.RawMessage {
 		out = append(out, f.ready)
 	}
 	for _, d := range f.docs {
-		b, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": map[string]any{"textDocument": d}})
-		out = append(out, b)
+		out = append(out, notice("textDocument/didOpen", map[string]any{"textDocument": d}))
 	}
 	out = append(out, asks(f.pending)...)
 	for uri := range f.marked {
-		b, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "method": "textDocument/publishDiagnostics", "params": map[string]any{"uri": uri, "diagnostics": []int{}}})
-		f.write(b)
+		f.write(notice("textDocument/publishDiagnostics", map[string]any{"uri": uri, "diagnostics": []int{}}))
 	}
 	clear(f.marked)
 	return out
+}
+
+// notice is a message that wants no answer.
+func notice(method string, params any) []byte {
+	b, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "method": method, "params": params})
+	return b
 }
 
 // asks gives the requests among the messages, without the initialize.
@@ -350,16 +344,13 @@ func (f *lspForward) alone() {
 	}
 	f.told = true
 	f.result(json.RawMessage(f.beginID), lspAnswer)
-	b, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "method": "window/logMessage", "params": map[string]any{"type": 2, "message": LSPNoAnswer}})
-	f.write(b)
+	f.write(notice("window/logMessage", map[string]any{"type": 2, "message": LSPNoAnswer}))
 }
 
 // listen keeps one post open that waits for messages to the editor, and writes them in their order.
 func (f *lspForward) listen() {
 	for {
-		f.mu.Lock()
-		id := f.session
-		f.mu.Unlock()
+		id := f.now()
 		if f.ended() {
 			return
 		}
@@ -371,13 +362,13 @@ func (f *lspForward) listen() {
 			continue
 		}
 		ms, known := f.ask(id, []json.RawMessage{}, true)
-		f.mu.Lock()
-		if f.session == id {
-			for _, b := range ms {
-				f.pass(b)
+		f.locked(func() {
+			if f.session == id {
+				for _, b := range ms {
+					f.pass(b)
+				}
 			}
-		}
-		f.mu.Unlock()
+		})
 		if !known {
 			f.lost(id)
 		}
@@ -414,24 +405,17 @@ func RealLSPWorld(env map[string]string, spawn func() error) LSPWorld {
 	client := newClient(lspWait)
 	return LSPWorld{Spawn: spawn, Clock: clock.Real{},
 		ID: func() string {
-			id, err := NewToken(rand.Reader)
+			id, err := talk.NewToken(rand.Reader)
 			if err != nil {
 				return strconv.FormatInt(time.Now().UnixNano(), 16)
 			}
 			return id[:32]
 		},
 		Post: func(session string, body []byte) ([]byte, error) {
-			b, err := os.ReadFile(ConfigPath(env, runtime.GOOS, home)) // a new install, and each test hub, has another port
-			if err != nil {
-				return nil, errNoConfig
-			}
-			c, err := Decode(b)
+			c, h, err := doorOf(os.ReadFile, env, runtime.GOOS, home) // a new install, and each test hub, has another port
 			if err != nil {
 				return nil, err
 			}
-			h := http.Header{}
-			h.Set("Authorization", "Bearer "+c.Token)
-			h.Set("Content-Type", "application/json")
-			return post(client, "http://"+addr(c.Port)+"/lsp/"+session, h, body)
+			return post(client, "http://"+talk.Addr(c.Port)+"/lsp/"+session, h, body)
 		}}
 }

@@ -9,7 +9,7 @@ import (
 	"sync"
 	"sync/atomic"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 // Tree is what InGit needs of version control: the files of a commit and the paths changed since.

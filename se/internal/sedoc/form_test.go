@@ -10,6 +10,7 @@ import (
 
 	"cuelang.org/go/cue"
 
+	"se/internal/docpath"
 	"se/internal/io/files"
 	"se/internal/msg"
 	"se/internal/process"
@@ -176,7 +177,7 @@ func TestARiskHasTheWordsOfTheRegister(t *testing.T) {
 		t.Fatalf("%d holds, %v", len(holds), err)
 	}
 	for _, l := range holds[0].Items.Labels {
-		if !slices.ContainsFunc(fieldNames(raid.schema), func(n string) bool { return output.FieldName(n) == l.Name }) {
+		if !slices.ContainsFunc(docpath.Names(raid.schema), func(n string) bool { return output.FieldName(n) == l.Name }) {
 			t.Errorf("the register has no field for %q", l.Name)
 		}
 	}
@@ -203,10 +204,8 @@ func TestFormPages(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, c := range report {
-			if c.Level != Native {
-				t.Errorf("%s: %s", name, c)
-			}
+		if len(report) != 0 {
+			t.Errorf("%s: %v", name, report)
 		}
 		body, _, _ := strings.Cut(string(page), `<script type="application/json"`)
 		for _, r := range Rows(examples[name], "") { // the way of a flow is its arrow and its column
@@ -250,5 +249,38 @@ func TestPhasesAreThoseOfARequirement(t *testing.T) {
 	}
 	if want := "#Phase: " + strings.Join(here, " | ") + "\n"; !strings.Contains(string(src), want) {
 		t.Errorf("the requirement template lacks the line %s", want)
+	}
+}
+
+// A draft may give the reason of a mark before the mark, and the template sets each mark of the datum, so its reason can stand alone in
+// a complete document. The page shows the reason all the same, and no mark in the cell.
+func TestAReasonWithoutAMarkIsShown(t *testing.T) {
+	tp := pugh(t)
+	for state, k := range map[string]int{Draft: 1, Complete: 0} { // the first candidate is the datum
+		inst := clone(tp.Valid["bike-light.json"]).(map[string]any)
+		inst["candidates"].([]any)[k].(map[string]any)["marks"].(map[string]any)["price"] = map[string]any{"because": "nobody asked yet"}
+		if errs := tp.Check(inst, state); len(errs) > 0 {
+			t.Fatalf("%s: %+v", state, errs)
+		}
+		page, _, err := tp.Render(Doc{Template: tp.Ref(), ID: "D1", State: state, Instance: inst})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(page), "0 Price: nobody asked yet") || strings.Count(string(page), "<td></td>") != 2 { // the cell, and the weight of the total
+			t.Errorf("%s: the reason is not shown, or its cell has a mark:\n%s", state, page)
+		}
+	}
+}
+
+// A draft of a context may lack the stories of one that is outside: its place stays empty.
+func TestAContextWithoutStories(t *testing.T) {
+	tps, examples := forms(t)
+	tp, inst := tps["context"], clone(examples["context"]).(map[string]any)
+	for _, o := range inst["outside"].([]any) {
+		delete(o.(map[string]any), "stories")
+	}
+	page, _, err := tp.Render(Doc{Template: tp.Ref(), ID: "D1", State: Draft, Instance: inst})
+	if err != nil || strings.Contains(string(page), "nil") || !strings.Contains(string(page), `<td class="se-none"></td>`) {
+		t.Errorf("%v\n%s", err, page)
 	}
 }

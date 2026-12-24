@@ -8,19 +8,19 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
-	"se/internal/module"
+	"se/internal/module/host"
 	"se/internal/msg"
 	"se/internal/work/known"
 )
 
 // Part gives the part of the Work module (MOD1.9.2 H2): in each workspace it runs the module (Start), with the person's
 // queue that se-flow saved on this machine.
-func Part(model Model, merges func(f sio.Files, g sio.VersionControl) Merges) module.Part {
-	return func(h module.Host) (func(), error) {
+func Part(model Model, merges func(f sio.Files, g sio.VersionControl) Merges) host.Part {
+	return func(h host.Host) (func(), error) {
 		h.Each(func(top string, hb sio.Hub) func() {
-			x := gate.For(ModuleName, sio.IO{Env: h.Env, Refused: h.Refused, Files: files.Real{Root: top, Clock: clock.Real{}, Memory: h.Memory}, VCS: &vcs.Real{Dir: top, Memory: h.Memory}})
+			x := gate.For(ModuleName, sio.IO{Env: h.Env, Refused: h.Refused, Files: files.Real{Root: top, Clock: clock.Real{}, Memory: files.Of(h.Memory)}, VCS: &vcs.Real{Dir: top, Memory: files.Of(h.Memory)}})
 			m := New(nil, x.Files, model, merges(x.Files, x.VCS))
-			m.Queue = known.SavedQueue(h.Memory, h.Env, top)
+			m.Queue = known.SavedQueue(files.Of(h.Memory), h.Env, top)
 			return start(m, top, hb)
 		})
 		return func() {}, nil

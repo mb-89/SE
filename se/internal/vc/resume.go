@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 	"se/internal/vc/trail"
 )
 
@@ -27,7 +27,7 @@ type Report struct {
 // checked out from the project's remote, that one branch only (DEC-U60); a failed fetch is a warning in the
 // report. The caller passes fetch at session start and after a checkpoint only; else Resume compares with what the
 // last fetch brought, with no network. It changes no branch and no file. A branch with no checkpoint is no error (R5).
-func Resume(g sio.VersionControl, fetch bool) (Report, error) {
+func Resume(g Git, fetch bool) (Report, error) {
 	var r Report
 	var last *Checkpoint
 	_, err := g.Tip("HEAD") // with no commit yet, git log answers no plain "not found"
@@ -54,7 +54,7 @@ func Resume(g sio.VersionControl, fetch bool) (Report, error) {
 }
 
 // newest gives the newest checkpoint of ref and the ID of its commit; nil for none.
-func newest(g sio.VersionControl, ref string) (*Checkpoint, string, error) {
+func newest(g Git, ref string) (*Checkpoint, string, error) {
 	cs, err := sio.WithTrailer(g, ref, trail.TrailerVersion, 0)
 	for _, c := range cs {
 		if cp, ok := Read(c); ok {
@@ -66,7 +66,7 @@ func newest(g sio.VersionControl, ref string) (*Checkpoint, string, error) {
 
 // remote fetches the branch checked out from the project's remote, when fetch is set, and looks for a checkpoint
 // on the remote's branch that HEAD lacks (R4).
-func (r *Report) remote(g sio.VersionControl, fetch bool) {
+func (r *Report) remote(g Git, fetch bool) {
 	_, remote, none := g.DefaultBranch()
 	if none != nil || remote == "" {
 		return

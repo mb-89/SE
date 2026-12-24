@@ -10,7 +10,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"se/internal/errid"
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 	"se/internal/keep"
 	"se/internal/msg"
 )
@@ -28,7 +28,7 @@ const (
 // none of it between calls (R1, DEC-U46: no state in a module); the process keeps the IDs it gave, in IDs (U4).
 type Workspace struct {
 	Files sio.Files
-	VCS   sio.VersionControl
+	VCS   Git
 	Rand  io.Reader // the random source of new IDs; nil: crypto/rand
 	IDs   *IDs      // the IDs the process gave (NewIDs); nil: each take is atomic alone
 	By    string    // the owner of the files written: docs/decisions/, se.yaml for a new prefix

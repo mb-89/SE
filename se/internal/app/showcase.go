@@ -10,7 +10,7 @@ import (
 	"se/internal/errid"
 	"se/internal/install"
 	sio "se/internal/io"
-	"se/internal/io/localdoor"
+	"se/internal/io/localdoor/talk"
 	"se/internal/io/releases"
 	"se/internal/learn"
 	"se/internal/state"
@@ -75,7 +75,7 @@ func scratch(x sio.IO, name string, starters ...state.Starter) (here sio.IO, fol
 // liveAsk gives what the live tests of an overhaul need: a scratch project in the temp folder, and what a start of SE says of
 // this SE. With no temp folder they do not run: a project inside the person's would load the rules of that one.
 func liveAsk(x sio.IO) learn.LiveAsk {
-	ask := learn.LiveAsk{Version: releases.This(), Never: []string{localdoor.NoAnswer, "retro due"}}
+	ask := learn.LiveAsk{Version: releases.This(), Never: []string{talk.NoAnswer, "retro due"}}
 	if x.Temp == "" || x.At == nil || x.OS == nil {
 		return ask
 	}

@@ -13,63 +13,20 @@ import (
 	"maps"
 	"slices"
 	"strconv"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
-	sio "se/internal/io"
-	"se/internal/io/files"
+	sio "se/internal/io/port"
+	"se/internal/module/host"
 	"se/internal/msg"
 )
 
-// Host is what a part gets: in the daemon, from the daemon itself; in the module host, from the forwarded
-// subjects (Remote). One part runs in either place.
-type Host struct {
-	// Workspace gives the hub of the workspace whose top folder is top. A workspace the hub has not seen is
-	// registered first; false when that fails.
-	Workspace func(top string) (sio.Hub, bool)
-	// Touch marks a call through the part as activity: the hub does not stop idle under it (AB1.5 H11).
-	Touch func()
-	// Finding keeps a finding of the machine, such as a taken port (DEC-U81, HUB1.9). The daemon writes its machine
-	// findings into every workspace it opens. A finding with the ID of a kept one replaces it.
-	Finding func(msg.Finding)
-	// Clear removes the machine finding with the ID id from every workspace.
-	Clear func(id string)
-	// Session tells the daemon that the harness session id is open (true) or ended (false). While a session is open,
-	// the daemon does not stop idle (HUB1.11).
-	Session func(id string, open bool)
-	// Each runs start for each workspace bus the daemon opens, now and later, before the bus is given out (PS3.7).
-	// The stop that start gives runs before start runs again for the workspace, whose folder or values are new, and in
-	// the daemon also at its end.
-	Each func(start func(top string, h sio.Hub) (stop func()))
-	// Last runs start once every part of the process has started, and its stop before the stop of any part: a door that
-	// takes calls from outside, for the others answer them. nil in the daemon, whose parts take none (MOD1.12).
-	Last func(start func() (stop func(), err error))
-	// Env is the environment of the part's process (MOD1.9.2).
-	Env map[string]string
-	// Memory is what the process remembers of the files of the projects; nil: nothing.
-	Memory *files.Memory
-}
-
-// Refused keeps what the gate refused a part (gate.For) as a finding of the machine: a part has no answer that a person reads.
-func (h Host) Refused(err error) {
-	var r *msg.Refusal
-	if h.Finding == nil || !errors.As(err, &r) {
-		return
-	}
-	what, _, _ := strings.Cut(r.Cause, ", ")
-	h.Finding(msg.Finding{ID: r.ID.String() + "@" + strings.ReplaceAll(what, " ", "-"), Rule: r.ID.String(), Severity: "warning",
-		Cause: r.Cause, Expectation: r.Expectation, Remedy: r.Remedy, Link: "se help " + r.ID.String()})
-}
-
-// IsProject says whether top holds an SE project (C13), by what the process remembers of its files.
-func (h Host) IsProject(top string) bool {
-	return sio.IsProject(files.Real{Root: top, Memory: h.Memory})
-}
-
-// Part is a module's part: its entry point Run(h Host) (MOD1.9.2 H2). stop ends the part with its process.
-type Part func(h Host) (stop func(), err error)
+// Host and Part are what a part of a module knows of the process it runs in.
+type (
+	Host = host.Host
+	Part = host.Part
+)
 
 // HostName is the name of the module host in the install record and in its account (MOD1.9.2).
 const HostName = "modules"
@@ -193,6 +150,7 @@ type Session struct {
 // Link is the module host's connection to its account: the hub's Conn has these methods.
 type Link interface {
 	Publish(subject string, data []byte) error
+	// Subscribe calls fn with each message on subject. A request gets fn's result as its answer when it is not nil.
 	Subscribe(subject string, fn func(data []byte) []byte) (stop func(), err error)
 	Request(subject string, data []byte, timeout time.Duration) ([]byte, error)
 }
@@ -257,6 +215,14 @@ func (r OpReply) Err() error {
 	return nil
 }
 
+// ReadReply reads a reply, and gives its error.
+func ReadReply(b []byte) (r OpReply, err error) {
+	if err := json.Unmarshal(b, &r); err != nil {
+		return OpReply{}, err
+	}
+	return r, r.Err()
+}
+
 // Remote gives the Host of a module host from its link to its account (P1). env is the process environment.
 func Remote(l Link, env map[string]string) Host {
 	b := make([]byte, 4)
@@ -279,7 +245,7 @@ func Remote(l Link, env map[string]string) Host {
 type remote struct {
 	l      Link
 	mu     sync.Mutex // held for a moment only: no starter runs under it
-	starts []func(top string, h sio.Hub) func()
+	starts []Starter
 	opens  map[string]*openPlace // the workspaces open now, by name
 	once   sync.Once
 	prefix string       // makes the ids of this process unique on the machine
@@ -334,11 +300,10 @@ func (r *remote) each(start func(top string, h sio.Hub) func()) {
 
 // openPlace is a workspace in the module host.
 type openPlace struct {
-	now   Opened     // the last word of the hub (remote.mu held)
-	mu    sync.Mutex // held while its starters or its stops run
-	run   int        // the run of the starters that ran
-	ran   int        // how many of remote.starts ran in it
-	stops []func()
+	now     Opened     // the last word of the hub (remote.mu held)
+	mu      sync.Mutex // held while its starters or its stops run
+	run     int        // the run of the starters that ran
+	started Started
 }
 
 // opened runs every starter for the workspace o, once for each run of it.
@@ -361,23 +326,17 @@ func (r *remote) opened(o Opened) {
 // start runs the starters that did not run in the last run of the workspace w; those of an older run stop first. It
 // waits for them as long as the hub does: a project on a disk that does not answer holds no other project.
 func (r *remote) start(w *openPlace) {
-	AtMost(HostWait, func() {
+	host.AtMost(HostWait, func() {
 		w.mu.Lock()
 		defer w.mu.Unlock()
 		r.mu.Lock()
 		o, starts := w.now, slices.Clone(r.starts)
 		r.mu.Unlock()
 		if o.Run != w.run {
-			for _, stop := range slices.Backward(w.stops) {
-				stop()
-			}
-			w.stops, w.ran, w.run = nil, 0, o.Run
+			w.started.Stop()
+			w.run = o.Run
 		}
-		for ; w.ran < len(starts); w.ran++ {
-			if stop := starts[w.ran](o.Top, remoteHub{r: r, ws: o}); stop != nil {
-				w.stops = append(w.stops, stop)
-			}
-		}
+		w.started.Run(starts, o.Top, remoteHub{r: r, ws: o})
 	})
 }
 
@@ -411,11 +370,7 @@ func (p remotePort) do(op string, o Op) (OpReply, error) {
 	if err != nil {
 		return OpReply{}, err
 	}
-	var r OpReply
-	if err := json.Unmarshal(b, &r); err != nil {
-		return OpReply{}, err
-	}
-	return r, r.Err()
+	return ReadReply(b)
 }
 
 func (p remotePort) Write(name string, ms ...msg.Message) error {
@@ -491,7 +446,7 @@ func (p remotePort) Answer(name string, fn func(ask msg.Message) ([]msg.Message,
 			return mustJSON(ErrorReply(err))
 		}
 		var ms []msg.Message
-		if broke := Caught(func() { ms, err = fn(ask) }); broke != nil { // one bad ask ends no other part
+		if broke := host.Caught(func() { ms, err = fn(ask) }); broke != nil { // one bad ask ends no other part
 			err = broke
 		}
 		if err != nil {

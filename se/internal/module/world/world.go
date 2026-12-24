@@ -8,6 +8,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
+	"se/internal/io/files/owns"
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
@@ -41,7 +42,7 @@ func IO(mem *files.Memory, env map[string]string, top string) (sio.IO, bool) {
 func ModulesDir(env map[string]string) string { return sio.Home(env) + "/.se/" + resolve.ModulesFolder }
 
 // Modules gives the files of that folder.
-func Modules(env map[string]string) fs.FS { return files.Folder(ModulesDir(env)) }
+func Modules(env map[string]string) fs.FS { return owns.Folder(ModulesDir(env)) }
 
 // Installation gives the files of the installation of the user of env.
 func Installation(env map[string]string) sio.IO {

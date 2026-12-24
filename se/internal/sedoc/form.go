@@ -14,11 +14,12 @@ import (
 
 	"cuelang.org/go/cue"
 
+	"se/internal/docpath"
 	"se/internal/work/output"
 )
 
 // drawForm draws each field of the instance but the title, which the layout has.
-func drawForm(b *bytes.Buffer, t *Template, _ Node, inst any) { t.formFields(b, inst, "title") }
+func drawForm(b *bytes.Buffer, t *Template, inst any) { t.formFields(b, inst, "title") }
 
 // formFields draws the fields of the instance, in the order of the form, without the ones of done.
 func (t *Template) formFields(b *bytes.Buffer, inst any, done ...string) {
@@ -112,7 +113,7 @@ func valueHTML(v any) string {
 }
 
 // IsItem says whether a document of t is one item, such as a spike: it has an ID of its own among its fields.
-func (t *Template) IsItem() bool { return slices.Contains(fieldNames(t.schema), "id") }
+func (t *Template) IsItem() bool { return slices.Contains(docpath.Names(t.schema), "id") }
 
 // Questions gives what the template asks, a line for each field at the top: its name, its question and what may stand there.
 // A step shows them when it makes its file.
@@ -136,7 +137,7 @@ func (t *Template) questions(v cue.Value, p []any) []string {
 		may := allowedOf(field)
 		if op, _ := field.Eval().Expr(); op == cue.OrOp {
 			notes = append(notes, "One of "+may+".")
-		} else if x := t.example(at); x != "" && !strings.Contains(strings.Join(notes, " "), strings.Trim(x, `"`)) && (strings.Contains(may, `=~"^`) || strings.HasPrefix(x, "{") && len(fieldNames(field)) == 0) {
+		} else if x := t.example(at); x != "" && !strings.Contains(strings.Join(notes, " "), strings.Trim(x, `"`)) && (strings.Contains(may, `=~"^`) || strings.HasPrefix(x, "{") && len(docpath.Names(field)) == 0) {
 			notes = append(notes, "Such as "+x+".") // a pattern says nothing to a reader: an example does
 		}
 		if it.Selector().ConstraintType() == cue.OptionalConstraint {
@@ -159,4 +160,32 @@ func (t *Template) questions(v cue.Value, p []any) []string {
 		out = append(out, q)
 	}
 	return out
+}
+
+// Next gives the end of the answer to a write of a draft: the first field that a complete document still needs, with what the
+// template allows there and an example, so that the one who fills it in tries nothing out. "" for a complete document.
+func (t *Template) Next(d Doc) string {
+	if d.State != Draft {
+		return ""
+	}
+	all := t.Check(d.Instance, Complete)
+	open := slices.DeleteFunc(slices.Clone(all), func(e Error) bool { return e.Rule != RuleMissing })
+	if len(open) == 0 && len(all) > 0 { // a rule over several fields: each has its value, and they do not fit together
+		return "; every field has a value, but not this yet: " + all[0].Path + ": " + all[0].Allowed + "; " + all[0].Remedy
+	}
+	if len(open) == 0 {
+		return "; nothing is open: doc/patch with the state complete ends it"
+	}
+	order := docpath.Names(t.schema) // a field can rest on one that the template has before it
+	e := slices.MinFunc(open, func(a, b Error) int {
+		return slices.Index(order, docpath.Tokens(a.Path)[0]) - slices.Index(order, docpath.Tokens(b.Path)[0])
+	})
+	text := "; next: " + e.Path + ", which takes " + e.Allowed
+	if e.Example != "" {
+		text += ", such as " + e.Example
+	}
+	if n := len(open) - 1; n > 0 {
+		text += fmt.Sprintf("; %d more open after it", n)
+	}
+	return text
 }

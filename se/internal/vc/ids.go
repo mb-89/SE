@@ -18,7 +18,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"se/internal/errid"
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/msg"
 	"se/internal/vc/idform"
