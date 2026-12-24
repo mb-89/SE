@@ -15,6 +15,7 @@ import (
 	"github.com/nats-io/nats.go/jetstream"
 
 	sio "se/internal/io"
+	"se/internal/module"
 	"se/internal/resolve"
 )
 
@@ -256,7 +257,14 @@ func (c natsConn) Publish(subject string, data []byte) error {
 }
 
 func (c natsConn) Subscribe(subject string, fn func([]byte) []byte) (func(), error) {
-	return c.subscribe(subject, fn, false)
+	stop, err := module.Listen(c.nc, subject, false, fn)
+	return stop, closed(err)
+}
+
+// SubscribeEach is Subscribe with each message in a goroutine of its own: one that takes long holds no other.
+func (c natsConn) SubscribeEach(subject string, fn func([]byte) []byte) (func(), error) {
+	stop, err := module.Listen(c.nc, subject, true, fn)
+	return stop, closed(err)
 }
 
 func (c natsConn) Answer(e Endpoint, fn func([]byte) []byte) (func(), error) {
@@ -268,31 +276,6 @@ func (c natsConn) Answer(e Endpoint, fn func([]byte) []byte) (func(), error) {
 		err = c.nc.Flush()
 	}
 	return stop, closed(err)
-}
-
-// SubscribeEach is Subscribe with each message in a goroutine of its own: one that takes long holds no other.
-func (c natsConn) SubscribeEach(subject string, fn func([]byte) []byte) (func(), error) {
-	return c.subscribe(subject, fn, true)
-}
-
-// subscribe gives fn the messages on subject.
-func (c natsConn) subscribe(subject string, fn func([]byte) []byte, each bool) (func(), error) {
-	answer := func(m *nats.Msg) {
-		if r := fn(m.Data); r != nil && m.Reply != "" {
-			_ = m.Respond(r)
-		}
-	}
-	s, err := c.nc.Subscribe(subject, func(m *nats.Msg) {
-		if each {
-			go answer(m)
-		} else {
-			answer(m)
-		}
-	})
-	if err != nil {
-		return nil, closed(err)
-	}
-	return func() { _ = s.Unsubscribe() }, nil
 }
 
 func (c natsConn) Request(subject string, data []byte, timeout time.Duration) ([]byte, error) {
@@ -332,26 +315,27 @@ func (c natsConn) Bucket(name string, st Storage) (Bucket, error) {
 	if err != nil {
 		return nil, err
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), wait)
+	b := jsBucket{js: js}
+	c1, cancel := ctx()
 	defer cancel()
-	kv, err := js.KeyValue(ctx, name)
-	if errors.Is(err, jetstream.ErrBucketNotFound) {
-		if st == File {
-			if _, err = js.CreateStream(ctx, recordsOf(name)); err == nil {
-				kv, err = js.KeyValue(ctx, name)
-			}
-		} else {
-			kv, err = js.CreateKeyValue(ctx, jetstream.KeyValueConfig{Bucket: name, History: 1,
-				Storage: jetstream.MemoryStorage})
+	if st == File {
+		b.records = recordsOf(name).Name
+	}
+	kv, err := js.KeyValue(c1, name)
+	switch {
+	case !errors.Is(err, jetstream.ErrBucketNotFound):
+	case st == File:
+		if _, err = js.CreateStream(c1, recordsOf(name)); err == nil {
+			kv, err = js.KeyValue(c1, name)
 		}
+	default:
+		kv, err = js.CreateKeyValue(c1, jetstream.KeyValueConfig{Bucket: name, History: 1, Storage: jetstream.MemoryStorage})
 	}
 	if err != nil {
 		return nil, fmt.Errorf("the bucket %s: %w", name, closed(err))
 	}
-	if st == File {
-		return jsBucket{kv: kv, watches: &watches{kv: kv}, js: js, records: recordsOf(name).Name}, nil
-	}
-	return jsBucket{kv: kv, watches: &watches{kv: kv}}, nil
+	b.kv, b.watches = kv, &watches{kv: kv}
+	return b, nil
 }
 
 // recordsOf is the stream of the bucket name on disk: what CreateKeyValue makes, but a record can be erased. The streams

@@ -317,9 +317,8 @@ func (p *partHost) dial(ws string) (*Bus, error) {
 	b, err := NewBus(conn, clock.Real{}, ws, p.c, Options{Wait: PartWait, Fault: p.fault(ws)})
 	if err != nil {
 		conn.Close()
-		return nil, err
 	}
-	return b, nil
+	return b, err
 }
 
 // opens opens the workspace of a client's register (HUB1.9 F4): ask names the workspace and its top folder, and
@@ -357,16 +356,7 @@ func (m *findings) starter(_ string, h sio.Hub) func() {
 	return stop
 }
 
-// set keeps f, replacing the finding of its ID, and writes the list into each of hubs.
-func (m *findings) set(f msg.Finding, hubs []sio.Hub) {
-	m.change(func(l map[string]msg.Finding) { l[f.ID] = f }, hubs)
-}
-
-// clear removes the finding id and writes the list into each of hubs.
-func (m *findings) clear(id string, hubs []sio.Hub) {
-	m.change(func(l map[string]msg.Finding) { delete(l, id) }, hubs)
-}
-
+// change changes the list with fn and writes it into each of hubs.
 func (m *findings) change(fn func(map[string]msg.Finding), hubs []sio.Hub) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -386,13 +376,8 @@ func (m *findings) write(h sio.Hub) {
 	if err != nil {
 		return
 	}
-	ids := make([]string, 0, len(m.list))
-	for id := range m.list {
-		ids = append(ids, id)
-	}
-	slices.Sort(ids)
-	fs := make([]msg.Finding, 0, len(ids))
-	for _, id := range ids {
+	fs := make([]msg.Finding, 0, len(m.list))
+	for _, id := range slices.Sorted(maps.Keys(m.list)) {
 		f := m.list[id]
 		f.Type, f.V = "finding", msg.Version("finding")
 		fs = append(fs, f)
@@ -405,11 +390,15 @@ func (m *findings) write(h sio.Hub) {
 	_ = port.Write(MachineFindings, ms...)
 }
 
-// finding keeps f as a machine finding and writes it into every open workspace.
-func (p *partHost) finding(f msg.Finding) { p.machine.set(f, p.starts.hubs()) }
+// finding keeps f as a machine finding, in place of the one of its ID, and writes it into every open workspace.
+func (p *partHost) finding(f msg.Finding) {
+	p.machine.change(func(l map[string]msg.Finding) { l[f.ID] = f }, p.starts.hubs())
+}
 
 // clear removes the machine finding id from every open workspace.
-func (p *partHost) clear(id string) { p.machine.clear(id, p.starts.hubs()) }
+func (p *partHost) clear(id string) {
+	p.machine.change(func(l map[string]msg.Finding) { delete(l, id) }, p.starts.hubs())
+}
 
 // stopWait is how long the daemon waits at its end for its parts to stop. The process ends anyway, and with a
 // handover hooks already wait for the next one.
@@ -576,10 +565,8 @@ func (s *starts) follow(o *opened) {
 
 // tops gives the top folder of every workspace that is open.
 func (s *starts) tops() []string {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	out := make([]string, 0, len(s.opens))
-	for _, o := range s.opens {
+	out := []string{}
+	for _, o := range s.of("") {
 		out = append(out, o.top)
 	}
 	return out
@@ -587,11 +574,8 @@ func (s *starts) tops() []string {
 
 // hubs gives the hub of every workspace that is open. A workspace that opens after the call gets the machine
 // findings from its starter.
-func (s *starts) hubs() []sio.Hub {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	out := make([]sio.Hub, 0, len(s.opens))
-	for _, o := range s.opens {
+func (s *starts) hubs() (out []sio.Hub) {
+	for _, o := range s.of("") {
 		out = append(out, o.h)
 	}
 	return out

@@ -221,10 +221,15 @@ func open(m Machine, clock sio.Clock, workspace, top string, c Contracts, o Opti
 	if err != nil {
 		return nil, err
 	}
-	conn, err := lastingOver(m, clock, func(until time.Time) (conn Conn, err error) {
-		conn, b.token, err = startAt(m, clock, workspace, "", top, sooner(o.Until, until))
+	return b.join(m, func(until time.Time) (conn Conn, err error) {
+		conn, b.token, err = startAt(m, clock, workspace, "", top, until)
 		return conn, err
 	})
+}
+
+// join connects b to the hub that dial joins or starts, at most until the time that dial gets, and to each next one.
+func (b *Bus) join(m Machine, dial func(until time.Time) (Conn, error)) (*Bus, error) {
+	conn, err := lastingOver(m, b.clock, func(until time.Time) (Conn, error) { return dial(sooner(b.o.Until, until)) })
 	if err != nil {
 		return nil, err
 	}
@@ -372,39 +377,33 @@ func (p *port) role(name, kind string, lead bool) (msg.Name, string, error) {
 		return n, "", refused(errid.HubNameKind, name+" is a "+n.Kind+", not a "+kind, "a "+kind+" name for this operation",
 			"use the operation of a "+n.Kind)
 	}
-	if msg.IsFamily(name) {
-		if lead {
-			return n, "", refused(errid.HubNameFamily, p.instance+" writes the family "+name, "a writer writes one member of a family",
-				"write the member of "+name+" that its module.yaml binds to "+p.instance)
-		}
-		if !slices.ContainsFunc(p.b.wiring.Followers(name), func(r msg.PortRef) bool { return r.Instance == p.instance }) {
-			return n, "", refused(errid.HubNameUnbound, p.instance+" reads "+name+", but no port of "+p.instance+" is bound to it",
-				"an instance reads only the names its ports are bound to in its module.yaml",
-				"bind a port of "+p.instance+" to "+name+" in its module.yaml")
-		}
-		return n, "", nil // a family has no subject: its members have
+	leads, follows := "writes", "reads"
+	if kind == msg.KindRequest {
+		leads, follows = "answers", "calls"
 	}
-	subject, err := Subject(p.b.workspace, name)
-	if err != nil {
-		return n, "", err
+	family, subject := msg.IsFamily(name), ""
+	if family && lead {
+		return n, "", refused(errid.HubNameFamily, p.instance+" writes the family "+name, "a writer writes one member of a family",
+			"write the member of "+name+" that its module.yaml binds to "+p.instance)
 	}
-	l, _ := p.b.wiring.Lead(name)
-	if lead {
-		if l.Instance != p.instance {
-			what := map[string]string{msg.KindValue: "writes", msg.KindRequest: "answers"}[kind]
-			return n, "", refused(errid.HubNameLead, p.instance+" "+what+" "+name+", but the wiring names "+l.Instance,
-				"only "+l.Instance+" "+what+" "+name+" (one lead per name)",
+	if !family { // a family has no subject: its members have
+		var err error
+		if subject, err = Subject(p.b.workspace, name); err != nil {
+			return n, "", err
+		}
+		l, _ := p.b.wiring.Lead(name)
+		switch {
+		case lead && l.Instance != p.instance:
+			return n, "", refused(errid.HubNameLead, p.instance+" "+leads+" "+name+", but the wiring names "+l.Instance,
+				"only "+l.Instance+" "+leads+" "+name+" (one lead per name)",
 				"bind a port of "+p.instance+" to "+name+" in its module.yaml in place of "+l.String())
+		case lead, kind == msg.KindValue && l.Instance == p.instance: // a writer reads its own value back: a set is read, merged and written (CK1.5)
+			return n, subject, nil
 		}
-		return n, subject, nil
-	}
-	if kind == msg.KindValue && l.Instance == p.instance {
-		return n, subject, nil // a writer reads its own value back: a set is read, merged and written (CK1.5)
 	}
 	if !slices.ContainsFunc(p.b.wiring.Readers(name), func(r msg.PortRef) bool { return r.Instance == p.instance }) {
-		what := map[string]string{msg.KindValue: "reads", msg.KindRequest: "calls"}[kind]
-		return n, "", refused(errid.HubNameUnbound, p.instance+" "+what+" "+name+", but no port of "+p.instance+" is bound to it",
-			"an instance "+what+" only the names its ports are bound to in its module.yaml",
+		return n, "", refused(errid.HubNameUnbound, p.instance+" "+follows+" "+name+", but no port of "+p.instance+" is bound to it",
+			"an instance "+follows+" only the names its ports are bound to in its module.yaml",
 			"bind a port of "+p.instance+" to "+name+" in its module.yaml")
 	}
 	return n, subject, nil
@@ -1028,11 +1027,6 @@ func OpenSE(m Machine, clock sio.Clock, env map[string]string, top string, c Con
 		b.off = true
 		return b.connect(r.Conn())
 	}
-	conn, err := lastingOver(m, clock, func(until time.Time) (Conn, error) { return Join(m, clock, env, sooner(o.Until, until)) })
-	if err != nil {
-		return nil, err
-	}
-	conn.fill = b.fill
 	b.token = env[TokenEnv]
-	return b.connect(conn)
+	return b.join(m, func(until time.Time) (Conn, error) { return Join(m, clock, env, until) })
 }

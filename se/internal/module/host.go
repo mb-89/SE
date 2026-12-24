@@ -154,12 +154,12 @@ type Link interface {
 	Request(subject string, data []byte, timeout time.Duration) ([]byte, error)
 }
 
-// SubscribeEach subscribes to subject with fn; on a link that can, each message runs in a goroutine of its own, so a slow
-// one does not hold those behind it.
-func SubscribeEach(l Link, subject string, fn func(data []byte) []byte) (stop func(), err error) {
+// SubscribeTo subscribes to subject with fn; with each, on a link that can, each message runs in a goroutine of its own, so a
+// slow one does not hold those behind it.
+func SubscribeTo(l Link, each bool, subject string, fn func(data []byte) []byte) (stop func(), err error) {
 	if e, ok := l.(interface {
 		SubscribeEach(string, func([]byte) []byte) (func(), error)
-	}); ok {
+	}); ok && each {
 		return e.SubscribeEach(subject, fn)
 	}
 	return l.Subscribe(subject, fn)
@@ -376,18 +376,16 @@ func (p remotePort) do(op string, o Op) (OpReply, error) {
 }
 
 func (p remotePort) Write(name string, ms ...msg.Message) error {
-	return p.write(OpWrite, Op{Name: name}, ms)
+	_, err := p.write(OpWrite, Op{Name: name}, ms)
+	return err
 }
 
 // write asks the hub for op with ms.
-func (p remotePort) write(op string, o Op, ms []msg.Message) error {
-	raw, err := EncodeAll(ms)
-	if err != nil {
-		return err
+func (p remotePort) write(op string, o Op, ms []msg.Message) (r OpReply, err error) {
+	if o.Messages, err = EncodeAll(ms); err != nil {
+		return r, err
 	}
-	o.Messages = raw
-	_, err = p.do(op, o)
-	return err
+	return p.do(op, o)
 }
 
 func (p remotePort) Change(name string, groups []string, fn func([]msg.Message) ([]msg.Message, error)) error {
@@ -396,10 +394,10 @@ func (p remotePort) Change(name string, groups []string, fn func([]msg.Message) 
 		return err
 	}
 	ms, err := fn(v.Messages)
-	if err != nil {
-		return err
+	if err == nil {
+		_, err = p.write(OpChange, Op{Name: name, Groups: groups}, ms)
 	}
-	return p.write(OpChange, Op{Name: name, Groups: groups}, ms)
+	return err
 }
 
 func (p remotePort) Read(name string, groups ...string) (sio.Value, error) {
@@ -418,11 +416,7 @@ func (p remotePort) value(op string, o Op) (sio.Value, error) {
 }
 
 func (p remotePort) Call(name string, ask msg.Message) ([]msg.Message, error) {
-	raw, err := EncodeAll([]msg.Message{ask})
-	if err != nil {
-		return nil, err
-	}
-	r, err := p.do(OpCall, Op{Name: name, Messages: raw})
+	r, err := p.write(OpCall, Op{Name: name}, []msg.Message{ask})
 	if err != nil {
 		return nil, err
 	}
@@ -443,22 +437,17 @@ func (p remotePort) Watch(name string, fn func(sio.Value)) (func(), error) {
 
 func (p remotePort) Answer(name string, fn func(ask msg.Message) ([]msg.Message, error)) (func(), error) {
 	return p.serve(name, OpAnswer, OpUnanswer, AskSubject, slices.Contains(p.ws.Each, name), func(b []byte) []byte {
-		ask, err := msg.Decode(b)
-		if err != nil {
-			return mustJSON(ErrorReply(err))
-		}
 		var ms []msg.Message
-		if broke := Caught(func() { ms, err = fn(ask) }); broke != nil { // one bad ask ends no other part
-			err = broke
+		ask, err := msg.Decode(b)
+		if err == nil {
+			if broke := Caught(func() { ms, err = fn(ask) }); broke != nil { // one bad ask ends no other part
+				err = broke
+			}
 		}
 		if err != nil {
 			return mustJSON(ErrorReply(err))
 		}
-		raw, err := EncodeAll(ms)
-		if err != nil {
-			return mustJSON(ErrorReply(err))
-		}
-		return mustJSON(OpReply{Messages: raw})
+		return mustJSON(ValueReply(sio.Value{Messages: ms}))
 	})
 }
 
@@ -467,11 +456,7 @@ func (p remotePort) Answer(name string, fn func(ask msg.Message) ([]msg.Message,
 func (p remotePort) serve(name, op, undo string, subject func(id string) string, each bool,
 	handle func([]byte) []byte) (func(), error) {
 	id := p.r.newID()
-	subscribe := p.r.l.Subscribe
-	if each {
-		subscribe = func(s string, fn func([]byte) []byte) (func(), error) { return SubscribeEach(p.r.l, s, fn) }
-	}
-	stopSub, err := subscribe(subject(id), handle)
+	stopSub, err := SubscribeTo(p.r.l, each, subject(id), handle)
 	if err != nil {
 		return nil, err
 	}
