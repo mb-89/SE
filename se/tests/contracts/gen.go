@@ -1,14 +1,15 @@
 // Package contracts reads the contracts from their one source (MSG2): the catalog, each module's examples.cue, and the
 // modules' ports in module.yaml. It generates the contract tests that each element owes the others (AT1.4): per port
 // direction (responder, caller, writer, reader) a fixed rule gives the cases, and a reader port that relies on a field no
-// example carries gives one failing case (Q11.c). It writes the page of the contracts, ch6/i2/contracts.md, and checks
+// example carries gives one failing case (Q11.c). It makes the page of the contracts on demand, and checks
 // them against the stories (check.go, page.go).
 //
 // A case is done when a Go test claims it: a test function whose doc comment holds the line
 // "Contract: CT.<instance>.<name>.<n>". Until then the case is pending ("not built yet"). A case claimed twice is
 // an error. A test file that claims a case imports no other element's package and not the real hub (Q11.b).
 //
-//	go run ./tests/contracts/write          writes the page and the table cases.yaml (run it in se/)
+//	go run ./tests/contracts/write                  checks the contracts (run it in se/)
+//	go run ./tests/contracts/write contracts.md     writes the page too, into that file: nobody keeps it, for it follows the contracts
 package contracts
 
 import (
@@ -28,12 +29,10 @@ import (
 	"se/tests/cases/casegen"
 )
 
-// The places of the sources, of the page and of the table, from the root of the repository. The sources are in se/ (MOD1.4):
+// The places of the sources, from the root of the repository. The sources are in se/ (MOD1.4):
 // the catalog, each module's examples.cue, and the ports in each module.yaml.
 const (
-	ContractsMD = "ch6/i2/contracts.md"
-	TablePath   = "se/tests/contracts/cases.yaml"
-	// ContractsSource is the source each case of the table names: the catalog.
+	// ContractsSource is the source each case names: the catalog.
 	ContractsSource = "se/internal/msg/contracts.cue"
 	// StoriesDir holds the stories, whose commands and page actions reach the names; PairsMD the element pairs of 5.5.
 	StoriesDir = "stories"
@@ -510,21 +509,6 @@ func Markdown(s Source, cs []Case) string {
 		md = append(md, "")
 	}
 	return strings.Join(md, "\n")
-}
-
-// Table gives the table of the cases (the always-on checks are no cases), merged with the table as it is (nil:
-// none) by AT1.2's rules: a written case whose text is the same is kept; every other case is pending.
-func Table(cs []Case, old []byte) ([]byte, error) {
-	var lines []casegen.Line
-	for _, c := range cs {
-		if c.Always || c.ID == "" {
-			continue
-		}
-		lines = append(lines, casegen.Line{ID: c.ID, Table: "contracts", Source: ContractsSource,
-			Text: c.Instance + " " + c.Name + ": " + c.Text, Serves: []string{"Q11.b"}})
-	}
-	b, _, err := casegen.Merge(lines, old)
-	return b, err
 }
 
 // names gives the names of s with no family: a family stands as its members.

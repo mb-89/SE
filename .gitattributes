@@ -5,9 +5,6 @@
 # What a program writes from the module manifests, one line per thing: a join of two branches keeps the lines of both and never
 # stops. A test compares each file with its source, and se test --update <the test> writes it again.
 /se/internal/errid/ids_gen.go merge=union
-# These two: go run ./tests/contracts/write in se/.
-/ch6/i2/contracts.md merge=union
-/se/tests/contracts/cases.yaml merge=union
 /se/cmd/se/testdata/unreached.counts merge=union
 /se/internal/resolve/testdata/*.golden merge=union
 /se/internal/resolve/testdata/*.golden.json merge=union

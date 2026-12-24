@@ -1,8 +1,7 @@
 // 6.3 Contracts between elements, as CUE assume-guarantee contracts (contract-language-research.md, DEC-U34).
 // This package replaces names.yaml and types.yaml. It is the one source (MSG2): SE embeds this file, generates
 // its Go types from it (`go generate ./internal/msg`, cue exp gengotypes, steered by the @go attributes) and checks
-// every message it receives with it (MSG1.4). No JSON copy is kept; a script that needs JSON runs
-// `go run ./tests/contracts/write -view` in se/.
+// every message it receives with it (MSG1.4). No JSON copy is kept.
 // The source is in definitions (#types, #requests, #values); the regular fields at the end are the concrete
 // view that the export writes. `does` and `holds` are text for people; no test reads them.
 //
@@ -11,7 +10,7 @@
 // A request with `reserved: true` is a reserved act (F64) for each ask that meets `act`.
 // This file is the catalog (MOD1.4): each name's meaning and types. The examples, error cases and story lists of
 // a name are in examples.cue in the folder of the module that answers or writes it; examples.cue here holds their
-// shape. The page of chapter 6, ch6/i2/contracts.md, is written from them (go run ./tests/contracts/write).
+// shape. go run ./tests/contracts/write contracts.md makes a page from them.
 package msg
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -995,7 +994,7 @@ not_commands: {
 
 // ---------------------------------------------------------------------------------------------------------------
 // Choices between code that the contracts make (DEC-U34: no person reviews them), and the points still open.
-// tests/contracts/write writes both into ch6/i2/contracts.md.
+// The page that tests/contracts/write makes has both.
 
 choices: [
 	"Errors and warnings: the agent writes each refusal in the Q5 form; where a story gives the refusal text, it is the cause.",
