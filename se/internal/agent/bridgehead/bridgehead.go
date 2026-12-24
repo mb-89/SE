@@ -140,6 +140,8 @@ func RunAt(stdin []byte, env map[string]string, p Place) (int, string, string) {
 	switch {
 	case tooLong(err, a):
 		return ad.Answer(unjudged(ev.Kind, "it is long, and the sentinel did not end it in time"))
+	case waits(err): // for git, so the call is not the cause
+		out = unchecked(ev.Kind, err.Error(), p.Missed)
 	case err != nil && plain(h, a): // the sentinel answers, so it is this call that it cannot judge
 		return ad.Answer(unjudged(ev.Kind, err.Error()))
 	case err != nil: // no verdict: the call passes (DEC-U84), says so, and SE counts it
@@ -207,7 +209,13 @@ const longText = 1 << 10
 // question would only wait behind this one. For a short text it is no cause: a slow disk is no fault of the call.
 func tooLong(err error, a *msg.Action) bool {
 	var r *msg.Refusal
-	return errors.As(err, &r) && r.ID == errid.HubUnanswered && !starting(err) && len(strings.Join(a.Args, " ")) >= longText
+	return (errors.As(err, &r) && r.ID == errid.HubUnanswered && !starting(err) || waits(err)) && len(strings.Join(a.Args, " ")) >= longText
+}
+
+// waits says whether the sentinel said that git takes too long for a verdict in time (part.others).
+func waits(err error) bool {
+	var r *msg.Refusal
+	return errors.As(err, &r) && r.ID == errid.SentinelUnanswered
 }
 
 // plain says whether the sentinel gives a verdict on a call that does nothing, from the folder of the action a. When it does, and not on a

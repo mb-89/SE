@@ -44,7 +44,7 @@ func Start(mem *files.Memory, env map[string]string, top string, h sio.Hub, ms [
 	x.VCS = g
 	x = gate.For(sentinel.ModuleName, x)
 	go state.Flow(x.VCS) // a push needs what it asks, and a tool call waits 1.8 s: git tells it before
-	o, quiet := besideOthers(p)
+	o, quiet := besideOthers(p, top)
 	e, err := Sentinel(o, ms, func(cwd string) (sio.IO, func()) {
 		y := x
 		y.Dir = cwd

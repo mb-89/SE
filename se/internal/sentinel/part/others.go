@@ -4,6 +4,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"se/internal/atwork"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/module/host"
@@ -16,20 +18,22 @@ import (
 // line for the log goes there beside the verdict, and the settings are those that were written last.
 type others struct {
 	sio.HubPort
+	top   string // the folder of the project
 	lines chan msg.Message
 	late  atomic.Int64 // nobody asks the owner of the settings before this time, in Unix nanoseconds
 }
 
 const (
-	logRoom  = 1000                   // the lines that wait for a log that does not answer; more are lost
-	lookWait = 300 * time.Millisecond // how long a verdict waits for the owner of the settings
-	readWait = 500 * time.Millisecond // the same after a start of SE, when no settings are written yet: then the defaults hold
-	lateFor  = 5 * time.Second        // how long no verdict asks an owner that did not answer in time
+	judgeTime = 1200 * time.Millisecond // how long a verdict may take while git works: a tool call waits 1.8 s
+	logRoom   = 1000                    // the lines that wait for a log that does not answer; more are lost
+	lookWait  = 300 * time.Millisecond  // how long a verdict waits for the owner of the settings
+	readWait  = 500 * time.Millisecond  // the same after a start of SE, when no settings are written yet: then the defaults hold
+	lateFor   = 5 * time.Second         // how long no verdict asks an owner that did not answer in time
 )
 
-// besideOthers gives the port p as others, and its stop.
-func besideOthers(p sio.HubPort) (*others, func()) {
-	o, done := &others{HubPort: p, lines: make(chan msg.Message, logRoom)}, make(chan struct{})
+// besideOthers gives the port p of the project at top as others, and its stop.
+func besideOthers(p sio.HubPort, top string) (*others, func()) {
+	o, done := &others{HubPort: p, top: top, lines: make(chan msg.Message, logRoom)}, make(chan struct{})
 	go func() {
 		for {
 			select {
@@ -41,6 +45,34 @@ func besideOthers(p sio.HubPort) (*others, func()) {
 		}
 	}()
 	return o, func() { close(done) }
+}
+
+// Answer answers the name with fn. A tool call waits for a verdict, and git can take longer than it waits: a big repository, a slow disk. That is
+// no fault of the sentinel, and to begin again would be as slow. So while a program works for the project and the time is over, the answer
+// is that nobody checked the call. The look goes on by itself, and what git said counts for the next call. Without such a program
+// the text of the call takes the time, and no answer goes out: the hub ends this part, and the caller knows what a late answer to a
+// long text means (bridgehead). A hook of Git judges its act by itself then, with the time that it needs.
+func (o *others) Answer(name string, fn func(msg.Message) ([]msg.Message, error)) (func(), error) {
+	return o.HubPort.Answer(name, func(ask msg.Message) ([]msg.Message, error) {
+		var out []msg.Message
+		var err, broke error
+		done := make(chan struct{})
+		go func() { defer close(done); broke = host.Caught(func() { out, err = fn(ask) }) }()
+		for wait := judgeTime; ; wait = judgeTime / 20 {
+			select {
+			case <-done:
+				if broke != nil {
+					panic(broke) // the hub says which part broke
+				}
+				return out, err
+			case <-clock.Real{}.After(wait):
+				if atwork.In(o.top, 0) {
+					return nil, msg.Refuse(errid.SentinelUnanswered, "Git takes too long to say what this call changes",
+						"a verdict within "+judgeTime.String(), "nothing, when it stays rare; else look whether the disk is slow, or a virus scanner reads the project")
+				}
+			}
+		}
+	})
 }
 
 // Call sends a line of the log to the queue, and every other ask as it is.

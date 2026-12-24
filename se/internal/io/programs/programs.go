@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"se/internal/atwork"
 	sio "se/internal/io"
 )
 
@@ -381,6 +382,7 @@ func (r Real) run(name string, args []string, stdin string, env []string) (sio.R
 	if err := c.Start(); err != nil { // no right to run it, or its interpreter is not there
 		return sio.Result{}, noStart{fmt.Errorf("%s does not start: %w", name, err)}
 	}
+	defer atwork.Program(r.Dir)()
 	exit, err := exitOf(c.Wait())
 	return sio.Result{Exit: exit, Stdout: o.String(), Stderr: e.String()}, err
 }

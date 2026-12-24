@@ -29,7 +29,7 @@ func at(folder string) *place {
 
 func (p *place) mark() { now := time.Now(); p.last.Store(&now) }
 
-// Program notes a program that works in the folder, until ended. Only one that has an end of its own is noted: SE ends it when it takes too long.
+// Program notes a program that works in the folder, until ended. One that never ends holds its part for as long as the hub lets a slow part work.
 func Program(folder string) (ended func()) {
 	p := at(folder)
 	p.programs.Add(1)

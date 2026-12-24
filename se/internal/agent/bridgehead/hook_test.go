@@ -296,6 +296,21 @@ func TestATextTooLongToJudgeIsRefused(t *testing.T) {
 	}
 }
 
+// serves: Q17.g
+// Where Git takes too long for a verdict, the call passes and says that nobody checked it, also when the sentinel answers other calls at once.
+// A long text stays refused, for there an agent could hide a call.
+func TestACallThatWaitsForGitIsNotChecked(t *testing.T) {
+	for line, refused := range map[string]bool{"git push": false, strings.Repeat("git -C a push;", 100): true} {
+		f := hubkit.New(t, Instance)
+		f.Script(hubkit.Call{Name: "sentinel/check", Reply: json.RawMessage(`{"refused":{"id":"prc-008","cause":"Git takes too long","expectation":"a verdict","remedy":"none"}}`)})
+		code, out, errs := Run(pre("Bash", map[string]any{"command": line}), withBar(nil), f.Hub(), barWorld())
+		if refused != (code == 2) || !refused && (!strings.Contains(out, "[SE] not checked") || !strings.Contains(out, "Git takes too long")) {
+			t.Errorf("%.20s: exit %d, %s %s; want it refused: %v", line, code, out, errs, refused)
+		}
+		f.Done()
+	}
+}
+
 // saysUnchecked fails t unless the hook answer b tells the agent and the person that the call was not checked, and why.
 func saysUnchecked(t *testing.T, what string, b []byte, cause string) {
 	t.Helper()

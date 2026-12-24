@@ -4,7 +4,10 @@ import (
 	"errors"
 	"testing"
 	"testing/synctest"
+	"time"
 
+	"se/internal/atwork"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/msg"
@@ -16,6 +19,7 @@ import (
 type away struct {
 	sio.HubPort
 	hung              chan struct{}
+	answer            func(msg.Message) ([]msg.Message, error) // of the name that somebody answers
 	asks, reads, from int
 }
 
@@ -25,6 +29,11 @@ func (a *away) Call(string, msg.Message) ([]msg.Message, error) {
 		<-a.hung
 	}
 	return nil, errors.New("planted: the part ended")
+}
+
+func (a *away) Answer(_ string, fn func(msg.Message) ([]msg.Message, error)) (func(), error) {
+	a.answer = fn
+	return func() {}, nil
 }
 
 func (a *away) Read(string, ...string) (sio.Value, error) {
@@ -52,7 +61,7 @@ func TestTheSettingsStayWhileTheirOwnerIsAway(t *testing.T) {
 func TestAPartThatHangsHoldsNoVerdict(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		a := &away{hung: make(chan struct{}), from: 1}
-		o, stop := besideOthers(a)
+		o, stop := besideOthers(a, "")
 		c := clock.Real{}
 		from := c.Now()
 		for range logRoom + 10 {
@@ -73,4 +82,64 @@ func TestAPartThatHangsHoldsNoVerdict(t *testing.T) {
 		stop()
 		close(a.hung)
 	})
+}
+
+// serves: Q17.g
+// A verdict that waits for git says within the time of a tool call that nobody checked it, and the look goes on: to end the sentinel would
+// make the next call wait as long. Without a program of git the text itself takes the time, and then no answer goes out.
+func TestAVerdictThatWaitsForGitSaysSo(t *testing.T) {
+	for what, git := range map[string]bool{"git works": true, "the text takes the time": false} {
+		t.Run(what, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				a, top := &away{}, t.TempDir()
+				o, stop := besideOthers(a, top)
+				defer stop()
+				looked := false
+				if _, err := o.Answer(sentinel.Name, func(msg.Message) ([]msg.Message, error) {
+					if git {
+						defer atwork.Program(top)()
+					}
+					clock.Real{}.Sleep(time.Minute)
+					looked = true
+					return []msg.Message{&msg.Verdict{Allow: true}}, nil
+				}); err != nil {
+					t.Fatal(err)
+				}
+				c := clock.Real{}
+				from := c.Now()
+				out, err := a.answer(&msg.Action{})
+				took := c.Now().Sub(from)
+				if !git {
+					if err != nil || len(out) != 1 || took != time.Minute {
+						t.Errorf("%v %v after %s; want the verdict when it is there", out, err, took)
+					}
+					return
+				}
+				var r *msg.Refusal
+				if !errors.As(err, &r) || r.ID != errid.SentinelUnanswered || took != judgeTime || looked {
+					t.Errorf("%v %v after %s; want that nobody checked the call, after %s", out, err, took, judgeTime)
+				}
+				c.Sleep(time.Minute)
+				if !looked {
+					t.Error("the look ended with the answer; want that it goes on")
+				}
+			})
+		})
+	}
+}
+
+// A verdict that breaks ends the one ask, not the program of the sentinel.
+func TestAVerdictThatBreaksReachesTheHub(t *testing.T) {
+	a := &away{}
+	o, stop := besideOthers(a, "")
+	defer stop()
+	if _, err := o.Answer(sentinel.Name, func(msg.Message) ([]msg.Message, error) { panic("planted") }); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if recover() == nil {
+			t.Error("nobody hears that the verdict broke")
+		}
+	}()
+	_, _ = a.answer(&msg.Action{})
 }
