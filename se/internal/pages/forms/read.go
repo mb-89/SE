@@ -45,24 +45,24 @@ type Result struct {
 
 // Text gives the result in one line for the person.
 func (r Result) Text() string {
-	n, bad := strconv.Itoa(r.Saved)+" answers", ""
-	if r.Saved == 1 {
-		n = "1 answer"
+	text := "Saved nothing."
+	switch {
+	case r.Item == "":
+	case r.Saved == 1:
+		text = "Saved 1 answer in " + r.Item + "."
+	default:
+		text = "Saved " + strconv.Itoa(r.Saved) + " answers in " + r.Item + "."
+	}
+	if r.Comment != "" {
+		text += " " + r.Comment
 	}
 	switch len(r.Problems) {
 	case 0:
+		return text
 	case 1:
-		bad = " 1 answer needs a look:"
-	default:
-		bad = " " + strconv.Itoa(len(r.Problems)) + " answers need a look:"
+		return text + " 1 answer needs a look:"
 	}
-	if r.Comment != "" {
-		r.Comment = " " + r.Comment
-	}
-	if r.Item == "" {
-		return "Saved nothing." + r.Comment + bad
-	}
-	return "Saved " + n + " in " + r.Item + "." + r.Comment + bad
+	return text + " " + strconv.Itoa(len(r.Problems)) + " answers need a look:"
 }
 
 // bad is a problem of a value, and whether the value is wrong: a missing one stops no other answer.
@@ -139,11 +139,10 @@ func (m *Module) read(page []byte, to string) (Result, error) {
 	if !now.isNew {
 		found = append(keeps(now.Instance, answers), slices.DeleteFunc(found, func(p bad) bool { return slices.Contains(form.Fixed, p.Pointer) })...)
 	}
-	order := func(string) []int { return nil }
 	if fields, err := widgets.Fields(k.Schema(), answers); err == nil {
-		order = func(p string) []int { return rank(fields, within.Tokens(p)) }
+		order := func(b bad) []int { return rank(fields, within.Tokens(b.Pointer)) }
+		slices.SortStableFunc(found, func(a, b bad) int { return slices.Compare(order(a), order(b)) })
 	}
-	slices.SortStableFunc(found, func(a, b bad) int { return slices.Compare(order(a.Pointer), order(b.Pointer)) })
 	res, keep, wrong := Result{Problems: others}, answers, 0
 	for _, p := range found {
 		res.Problems = append(res.Problems, p.Problem)
@@ -267,13 +266,8 @@ func comment(page []byte) (who, says string) {
 		if b == nil {
 			return ""
 		}
-		r := []rune(strings.Map(func(c rune) rune {
-			if strconv.IsPrint(c) {
-				return c
-			}
-			return ' '
-		}, html.UnescapeString(string(b[1]))))
-		return strings.Join(strings.Fields(string(r)), " ")
+		words := strings.FieldsFunc(html.UnescapeString(string(b[1])), func(c rune) bool { return c == ' ' || !strconv.IsPrint(c) })
+		return strings.Join(words, " ")
 	}
 	return cmp.Or(cut(text(whoField), 80), "somebody with no name"), text(commentField)
 }

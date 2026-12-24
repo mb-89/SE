@@ -6,6 +6,7 @@ package sedoc
 // instance, without the wrong value.
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -71,57 +72,46 @@ func (t *Template) Check(inst any, state string) []Error {
 	}
 	// A wrong value can make CUE drop what depends on it (a wrong criterion key drops its marks), so the gate checks
 	// again without the wrong fields until no new one shows.
-	seen := map[string]bool{}
+	seen, clean := map[string]bool{}, any(root)
 	out := []Error{}
 	var bad [][]any
-	for range rounds {
-		clean := any(root)
-		for _, p := range bad {
-			clean = within.Without(clean, p)
-		}
-		err := t.unify(clean).Validate(cue.Concrete(state == Complete), cue.All())
-		found := false
-		for _, e := range errors.Errors(err) {
-			p := within.Blamed(root, e.Path())
-			if seen[within.Pointer(p)] || hidden(p) {
-				continue // a disjunction gives one error per choice; a hidden field follows from a wrong one
-			}
-			seen[within.Pointer(p)], found = true, true
-			bad = append(bad, p)
-			v, _ := within.Get(root, p)
-			in := t.inside(p, v)
-			for _, w := range in {
-				if at := within.Pointer(w.at); !seen[at] {
-					seen[at] = true
-					out = append(out, t.errorAt(root, clean, w.at, w.msg, err))
-				}
-			}
-			if len(in) == 0 {
-				out = append(out, t.errorAt(root, clean, p, e.Error(), err))
-			}
-		}
-		if !found {
-			break
-		}
-	}
-	if len(bad) == 0 && state == Draft {
-		return out
-	}
-	if len(bad) == 0 { // the common case, and no field is unknown
-		return t.broken(root, root, nil)
-	}
-	// CUE leaves out a field whose place a wrong value took away (the marks of a wrong criterion key): the gate
-	// names each such field as unknown, read against the instance without every wrong field found.
-	clean := any(root)
-	for _, p := range bad {
-		clean = within.Without(clean, p)
-	}
-	t.unknown(root, clean, nil, func(p []any, e Error) {
+	add := func(e Error) {
 		if !seen[e.Path] {
 			seen[e.Path] = true
 			out = append(out, e)
 		}
-	})
+	}
+	for range rounds {
+		err := t.unify(clean).Validate(cue.Concrete(state == Complete), cue.All())
+		before := len(bad)
+		for _, e := range errors.Errors(err) {
+			p := within.Blamed(root, e.Path())
+			at := within.Pointer(p)
+			if seen[at] || strings.HasPrefix(at, "/_") {
+				continue // a disjunction gives one error per choice; a hidden field follows from a wrong one
+			}
+			v, _ := within.Get(root, p)
+			for _, w := range t.inside(p, v, e.Error()) {
+				add(t.errorAt(root, clean, w.at, w.msg, err))
+			}
+			seen[at], bad = true, append(bad, p)
+		}
+		if len(bad) == before {
+			break
+		}
+		for _, p := range bad[before:] {
+			clean = within.Without(clean, p)
+		}
+	}
+	if len(bad) == 0 { // the common case, and no field is unknown
+		if state == Complete {
+			return t.broken(root, root, nil)
+		}
+		return out
+	}
+	// CUE leaves out a field whose place a wrong value took away (the marks of a wrong criterion key): the gate
+	// names each such field as unknown, read against the instance without every wrong field found.
+	t.unknown(root, clean, nil, add)
 	out = slices.DeleteFunc(out, func(e Error) bool { // CUE names a list beside its wrong entry
 		v, _ := within.Under(root, e.Path)
 		_, isList := v.([]any)
@@ -194,29 +184,25 @@ func (t *Template) broken(root map[string]any, clean any, found []Error) []Error
 		}) {
 			continue
 		}
-		rule, observed := it.Selector().Unquoted(), "nothing"
-		if v, ok := within.Under(root, at); ok {
-			b, _ := json.Marshal(v)
-			observed = string(b)
-		}
-		out = append(out, Error{Path: at, Rule: RuleBroken, Observed: observed, Allowed: rule, Remedy: "change " + at + " so that this holds: " + rule})
+		rule := it.Selector().Unquoted()
+		out = append(out, Error{Path: at, Rule: RuleBroken, Observed: observed(root, within.Path(root, within.Tokens(at))), Allowed: rule,
+			Remedy: "change " + at + " so that this holds: " + rule})
 	}
 	return out
 }
 
 // unknown walks v, the instance at the path p, and gives each field that the template, unified with clean without
 // that field, does not allow there.
-func (t *Template) unknown(v, clean any, p []any, add func([]any, Error)) {
+func (t *Template) unknown(v, clean any, p []any, add func(Error)) {
 	switch x := v.(type) {
 	case map[string]any:
 		for _, k := range slices.Sorted(maps.Keys(x)) {
 			kp := append(slices.Clone(p), any(k))
-			parent := within.At(t.unify(within.Without(clean, kp)), p)
-			if parent.Exists() && !parent.Allows(cue.Str(k)) {
+			rest := within.Without(clean, kp)
+			parent := within.At(t.unify(rest), p)
+			if _, held := within.Get(rest, p); held && !parent.Allows(cue.Str(k)) {
 				b, _ := json.Marshal(x[k])
-				allowed := strings.Join(t.order(within.Names(parent), p, clean), ", ")
-				add(kp, Error{Path: within.Pointer(kp), Rule: RuleUnknown, Observed: string(b), Allowed: allowed,
-					Remedy: "remove " + within.Pointer(kp) + ", or use one of the fields " + t.Ref() + " has there: " + allowed})
+				add(t.noField(kp, string(b), within.Names(parent), clean))
 				continue
 			}
 			if f := within.At(t.schema, kp); f.Exists() && f.IncompleteKind() == cue.TopKind {
@@ -231,54 +217,108 @@ func (t *Template) unknown(v, clean any, p []any, add func([]any, Error)) {
 	}
 }
 
+// noField gives the error of the place p, which is not among the fields names that inst can have there.
+func (t *Template) noField(p []any, observed string, names []string, inst any) Error {
+	ptr, allowed := within.Pointer(p), strings.Join(t.order(names, p[:len(p)-1], inst), ", ")
+	return Error{Path: ptr, Rule: RuleUnknown, Observed: observed, Allowed: allowed,
+		Remedy: "remove " + ptr + ", or use one of the fields " + t.Ref() + " has there: " + allowed}
+}
+
+// observed gives the value at the path p as JSON, or nothing.
+func observed(root any, p []any) string {
+	v, ok := within.Get(root, p)
+	if !ok {
+		return "nothing"
+	}
+	b, _ := json.Marshal(v)
+	return string(b)
+}
+
 // errorAt gives the error of the place p of root that CUE names with the message msg, found in clean: root
 // without the wrong fields found before.
-func (t *Template) errorAt(root map[string]any, clean any, p []any, msg string, all error) (e Error) {
-	ptr := within.Pointer(p)
+func (t *Template) errorAt(root map[string]any, clean any, p []any, msg string, all error) Error {
 	if len(p) == 0 {
 		return Error{Rule: RuleValue, Observed: "the whole instance", Allowed: firstLine(all),
 			Remedy: "fix what the template " + t.Ref() + " names"}
 	}
-	rest := t.unify(within.Without(clean, p))
-	observed := "nothing"
-	if v, ok := within.Get(root, p); ok {
-		b, _ := json.Marshal(v)
-		observed = string(b)
-	}
-	c := ""
-	defer func() { e.Constraint = c }()
+	rest := within.Without(clean, p)
+	may, own := within.At(t.unify(rest), p), within.At(t.schema, p)
+	e := Error{Path: within.Pointer(p), Rule: RuleValue, Observed: observed(root, p)}
 	switch {
 	case strings.HasSuffix(msg, "field not allowed"):
-		names := within.Names(within.At(rest, p[:len(p)-1]))
-		allowed := strings.Join(t.order(names, p[:len(p)-1], within.Without(clean, p)), ", ")
-		return Error{Path: ptr, Rule: RuleUnknown, Observed: observed, Allowed: allowed,
-			Remedy: "remove " + ptr + ", or use one of the fields " + t.Ref() + " has there: " + allowed}
-	case strings.HasSuffix(msg, "field is required but not present") || observed == "nothing": // a field with no mark and no value too
-		c = asCUE(within.At(t.schema, p))
-		return Error{Path: ptr, Rule: RuleMissing, Observed: "nothing", Allowed: allowedOf(within.At(rest, p)),
-			Example: t.example(p), Remedy: "add " + ptr + ": a complete " + t.Ref() + " needs it; or keep the state draft"}
+		return t.noField(p, e.Observed, within.Names(within.At(t.unify(rest), p[:len(p)-1])), rest)
+	case strings.HasSuffix(msg, "field is required but not present") || e.Observed == "nothing": // a field with no mark and no value too
+		e.Rule, e.Observed, e.Allowed = RuleMissing, "nothing", allowedOf(may)
+		e.Remedy = "add " + e.Path + ": a complete " + t.Ref() + " needs it; or keep the state draft"
+	default:
+		if _, isEntry := p[len(p)-1].(int); isEntry && !strings.HasPrefix(e.Observed, "{") { // an entry that is gone gives its place to the next one
+			list := p[:len(p)-1]
+			may = within.At(t.unify(within.Without(clean, list)), list).LookupPath(cue.MakePath(cue.AnyIndex))
+		}
+		if !may.Exists() { // a wrong entry takes the whole list away
+			may = own
+		}
+		e.Allowed = allowedOf(may)
+		e.Remedy = "set " + e.Path + " to a value " + t.Ref() + " allows: " + e.Allowed
 	}
-	may := within.At(rest, p)
-	if _, isEntry := p[len(p)-1].(int); isEntry && !strings.HasPrefix(observed, "{") { // an entry that is gone gives its place to the next one
-		list := p[:len(p)-1]
-		may = within.At(t.unify(within.Without(clean, list)), list).LookupPath(cue.MakePath(cue.AnyIndex))
-	}
-	if !may.Exists() { // a wrong entry takes the whole list away
-		may = within.At(t.schema, p)
-	}
-	allowed := allowedOf(may)
-	c = asCUE(within.At(t.schema, p))
-	return Error{Path: ptr, Rule: RuleValue, Observed: observed, Allowed: allowed, Example: t.example(p),
-		Remedy: "set " + ptr + " to a value " + t.Ref() + " allows: " + allowed}
+	e.Example, e.Constraint = t.example(p), asCUE(own)
+	return e
 }
 
-// hidden says whether p is in a hidden field of the template, such as _keys.
-func hidden(p []any) bool {
-	if len(p) == 0 {
-		return false
+// place is a wrong place below another one: its path, and the message of CUE.
+type place struct {
+	at  []any
+	msg string
+}
+
+// inside gives the wrong places in the value x at the path p of the instance, for CUE names a list or an object with a wrong
+// value in it as one wrong place. It is p with the message msg of CUE when x itself is wrong, such as a list that is too short.
+func (t *Template) inside(p []any, x any, msg string) []place {
+	var out []place
+	if tmpl := within.At(t.schema, p); tmpl.Exists() {
+		walk(x, tmpl.Unify(within.Value(t.ctx, x)), tmpl, p, func(at []any, msg string) { out = append(out, place{at, msg}) })
 	}
-	k, ok := p[0].(string)
-	return ok && strings.HasPrefix(k, "_")
+	if out = slices.DeleteFunc(out, func(w place) bool { return len(w.at) == len(p) }); len(out) == 0 {
+		return []place{{p, msg}}
+	}
+	return out // a disjunction gives one message per choice
+}
+
+// walk calls add for each place of x that the template tmpl does not allow; v is x unified with it. It goes into an object
+// field by field and into a list element by element; a value with nothing wrong below it is wrong as a whole.
+func walk(x any, v, tmpl cue.Value, at []any, add func([]any, string)) {
+	err := v.Validate(cue.Concrete(true))
+	if err == nil {
+		return
+	}
+	found := false
+	wrong := func(p []any, msg string) { found = true; add(p, msg) }
+	switch x := x.(type) {
+	case []any:
+		for i, e := range x {
+			if held := v.LookupPath(cue.MakePath(cue.Index(i))); held.Exists() {
+				walk(e, held, within.At(tmpl, []any{i}), append(slices.Clone(at), i), wrong)
+			}
+		}
+	case map[string]any:
+		it, no := v.Fields(cue.Optional(true))
+		for no == nil && it.Next() {
+			sel := it.Selector()
+			p := append(slices.Clone(at), any(sel.Unquoted()))
+			switch mark := sel.ConstraintType(); {
+			case !tmpl.Allows(sel): // asked of the template: the unified value has lost its closedness at a conflict
+				wrong(p, "field not allowed")
+			case mark == cue.RequiredConstraint:
+				wrong(p, "field is required but not present")
+			case mark != cue.OptionalConstraint:
+				walk(x[sel.Unquoted()], it.Value(), within.At(tmpl, p[len(p)-1:]), p, wrong)
+			}
+		}
+		found = found || no == nil
+	}
+	if !found {
+		add(at, errors.Errors(err)[0].Error())
+	}
 }
 
 // asCUE gives a constraint as CUE writes it, on one line and short.
@@ -287,15 +327,16 @@ func asCUE(v cue.Value) string {
 		return ""
 	}
 	s := strings.Join(strings.Fields(fmt.Sprint(v)), " ")
-	// CUE prints string & !="" as !="": name the kind before a bare bound or pattern.
-	for _, op := range []string{"!=", "=~", "!~", "<", ">"} {
-		if strings.HasPrefix(s, op) {
-			s = v.IncompleteKind().String() + " & " + s
-			break
-		}
+	if strings.IndexAny(s, "!=<>") == 0 { // CUE prints string & !="" as !="": name the kind before a bare bound or pattern
+		s = v.IncompleteKind().String() + " & " + s
 	}
+	return short(s)
+}
+
+// short cuts a long text of CUE.
+func short(s string) string {
 	if len(s) > 160 {
-		s = s[:157] + "..."
+		return s[:157] + "..."
 	}
 	return s
 }
@@ -304,10 +345,7 @@ func asCUE(v cue.Value) string {
 // names the template takes from the instance inst (such as the criterion keys of marks) in the order the instance
 // names them, then the rest by name.
 func (t *Template) order(names []string, p []any, inst any) []string {
-	rank := map[string]int{}
-	for i, n := range within.Names(within.At(t.schema, p)) {
-		rank[n] = i
-	}
+	rank := within.Names(within.At(t.schema, p))
 	var mention func(v any)
 	mention = func(v any) {
 		switch x := v.(type) {
@@ -320,26 +358,13 @@ func (t *Template) order(names []string, p []any, inst any) []string {
 				mention(e)
 			}
 		case string:
-			if _, ok := rank[x]; !ok {
-				rank[x] = len(rank)
-			}
+			rank = append(rank, x)
 		}
 	}
 	mention(inst)
+	at := func(n string) int { return (slices.Index(rank, n) + len(rank) + 1) % (len(rank) + 1) } // one that is not there comes last
 	out := slices.Clone(names)
-	slices.SortStableFunc(out, func(a, b string) int {
-		ra, oka := rank[a]
-		rb, okb := rank[b]
-		switch {
-		case oka && okb:
-			return ra - rb
-		case oka:
-			return -1
-		case okb:
-			return 1
-		}
-		return strings.Compare(a, b)
-	})
+	slices.SortStableFunc(out, func(a, b string) int { return cmp.Or(at(a)-at(b), strings.Compare(a, b)) })
 	return out
 }
 
@@ -383,10 +408,7 @@ func oneLine(v cue.Value) string {
 	if s == formText { // the #Text of the forms, in words
 		return "a text that is not empty and holds no <placeholder>"
 	}
-	if len(s) > 160 {
-		s = s[:157] + "..."
-	}
-	return s
+	return short(s)
 }
 
 func firstLine(err error) string { s, _, _ := strings.Cut(err.Error(), "\n"); return s }

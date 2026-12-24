@@ -4,6 +4,7 @@ package widgets
 // exactly as it was (W9), so no browser may fill in what it remembers (autocomplete). Every text of a document or a template goes through html.EscapeString.
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"html"
@@ -62,12 +63,9 @@ func (d *drawer) widget(n *node) {
 	if n.kind == Group && !n.unfit {
 		tag, name, class = "fieldset", "legend", "w group"
 	}
-	kind := n.kind
+	kind := n.drawn()
 	held := !n.unfit && n.has && slices.Contains(d.fixed, n.Pointer)
-	switch {
-	case n.unfit:
-		kind = gone
-	case held:
+	if held {
 		kind = Nothing // the script gives back the value as it is
 	}
 	bare := ""
@@ -75,7 +73,7 @@ func (d *drawer) widget(n *node) {
 		bare = " data-empty"
 	}
 	fmt.Fprintf(&d.b, "<%s class=\"%s\" data-n=\"%s\" data-k=\"%s\"%s%s>", tag, class, html.EscapeString(n.Name), kind, stored(n), bare)
-	labelled := !n.unfit && (kind == Text || kind == Whole || kind == Number)
+	labelled := kind == Text || kind == Whole || kind == Number
 	if labelled {
 		d.b.WriteString("<label>")
 	}
@@ -89,7 +87,8 @@ func (d *drawer) widget(n *node) {
 	}
 	switch {
 	case n.unfit:
-		d.held("The template does not allow this value here.", n)
+		d.refused(n)
+		d.b.WriteString(remove)
 	case held:
 		fmt.Fprintf(&d.b, "<p class=\"fixed\">%s</p>", html.EscapeString(shown(n.value)))
 	default:
@@ -142,7 +141,8 @@ func (d *drawer) control(n *node, id string) {
 		}
 		fmt.Fprintf(&d.b, "</template><button type=\"button\" class=\"btn\" data-act=\"add\">Add %s %s</button>", article, html.EscapeString(n.one))
 	case gone:
-		d.held("The template has no field here.", n)
+		d.fall("The template has no field here. The document holds: " + asJSON(n.value))
+		d.b.WriteString(remove)
 	case Nothing:
 		why := "No widget for this type yet, so it is read-only"
 		if n.waits {
@@ -151,25 +151,31 @@ func (d *drawer) control(n *node, id string) {
 		if n.has {
 			why += ": " + asJSON(n.value)
 		}
-		fmt.Fprintf(&d.b, "<p class=\"fall\">%s</p>", html.EscapeString(why))
+		d.fall(why)
 		d.readOnly = append(d.readOnly, n.Pointer)
 	}
 }
 
-// held writes a value that no control can show, with why, and the button that takes it away (W8).
-func (d *drawer) held(why string, n *node) {
-	fmt.Fprintf(&d.b, "<p class=\"fall\">%s The document holds: %s</p><button type=\"button\" class=\"btn\" data-act=\"gone\">Remove this value</button>",
-		why, html.EscapeString(asJSON(n.value)))
+// remove is the button that takes away a value that no control can show (W8).
+const remove = "<button type=\"button\" class=\"btn\" data-act=\"gone\">Remove this value</button>"
+
+// fall writes what stands in the place of a control.
+func (d *drawer) fall(text string) {
+	fmt.Fprintf(&d.b, "<p class=\"fall\">%s</p>", html.EscapeString(text))
+}
+
+func (d *drawer) refused(n *node) {
+	d.fall("The template does not allow this value here. The document holds: " + asJSON(n.value))
 }
 
 func (d *drawer) empty(what string) {
-	fmt.Fprintf(&d.b, "<p class=\"fall\">No %s yet. They come from other fields: add those, then let SE draw the form again.</p>", what)
+	d.fall("No " + what + " yet. They come from other fields: add those, then let SE draw the form again.")
 }
 
 // single writes the control of one plain value.
 func (d *drawer) single(n *node, id string) {
 	text := ""
-	if n.has && !n.unfit {
+	if n.has {
 		text = shown(n.value)
 	}
 	attrs := invalid(id)
@@ -228,27 +234,18 @@ func (d *drawer) choice(n *node, unset, id string) {
 	if n.Default != nil {
 		unset = "Not set (SE uses " + name(n.Default) + ")"
 	}
-	lab := n.Label
-	if n.Name == "" {
-		lab = "Entry"
-	}
-	on := func(yes bool, word string) string {
-		if yes {
-			return " " + word
-		}
-		return ""
-	}
+	lab := cmp.Or(n.Label, "Entry") // an entry of a list has no name
 	if len(n.Options) > buttons || n.Name == "" {
 		fmt.Fprintf(&d.b, "<select autocomplete=\"off\" aria-label=\"%s\"%s><option value=\"\">%s</option>", html.EscapeString(lab), invalid(id), html.EscapeString(unset))
 		for _, o := range opts {
-			fmt.Fprintf(&d.b, "<option value=\"%s\"%s>%s</option>", html.EscapeString(asJSON(o)), on(n.has && o == n.value, "selected"), html.EscapeString(name(o)))
+			fmt.Fprintf(&d.b, "<option value=\"%s\"%s>%s</option>", html.EscapeString(asJSON(o)), map[bool]string{true: " selected"}[n.has && o == n.value], html.EscapeString(name(o)))
 		}
 		d.b.WriteString("</select>")
 		return
 	}
 	d.names++
 	radio := func(value, text string, yes bool) {
-		fmt.Fprintf(&d.b, "<label><input type=\"radio\" autocomplete=\"off\" name=\"c%d\" value=\"%s\"%s>%s</label>", d.names, html.EscapeString(value), on(yes, "checked"), html.EscapeString(text))
+		fmt.Fprintf(&d.b, "<label><input type=\"radio\" autocomplete=\"off\" name=\"c%d\" value=\"%s\"%s>%s</label>", d.names, html.EscapeString(value), map[bool]string{true: " checked"}[yes], html.EscapeString(text))
 	}
 	fmt.Fprintf(&d.b, "<div class=\"picks\" role=\"radiogroup\" aria-label=\"%s\"%s>", html.EscapeString(lab), invalid(id))
 	for _, o := range opts {
@@ -260,16 +257,20 @@ func (d *drawer) choice(n *node, unset, id string) {
 	d.b.WriteString("</div>")
 }
 
+// drawn is the kind that the script finds at n.
+func (n *node) drawn() Kind {
+	if n.unfit {
+		return gone
+	}
+	return n.kind
+}
+
 // entry writes one entry of the list n.
 func (d *drawer) entry(n, e *node) {
 	id, texts := d.take(e.Pointer)
-	kind := e.kind
+	fmt.Fprintf(&d.b, "<div class=\"entry\" data-k=\"%s\"%s><div class=\"row\">", e.drawn(), stored(e))
 	if e.unfit {
-		kind = gone
-	}
-	fmt.Fprintf(&d.b, "<div class=\"entry\" data-k=\"%s\"%s><div class=\"row\">", kind, stored(e))
-	if e.unfit {
-		fmt.Fprintf(&d.b, "<p class=\"fall\">The template does not allow this value here. The document holds: %s</p>", html.EscapeString(asJSON(e.value)))
+		d.refused(e)
 	} else {
 		d.single(e, id)
 	}
@@ -281,13 +282,9 @@ func (d *drawer) entry(n, e *node) {
 // item writes one item of a list of objects.
 func (d *drawer) item(it *node, one string) {
 	id, texts := d.take(it.Pointer)
-	kind := Group
+	fmt.Fprintf(&d.b, "<fieldset class=\"item\" data-k=\"%s\"%s><legend>%s</legend>", it.drawn(), stored(it), html.EscapeString(it.Label))
 	if it.unfit {
-		kind = gone
-	}
-	fmt.Fprintf(&d.b, "<fieldset class=\"item\" data-k=\"%s\"%s><legend>%s</legend>", kind, stored(it), html.EscapeString(it.Label))
-	if it.unfit {
-		fmt.Fprintf(&d.b, "<p class=\"fall\">The template does not allow this value here. The document holds: %s</p>", html.EscapeString(asJSON(it.value)))
+		d.refused(it)
 	}
 	for _, f := range it.sub {
 		d.widget(f)
@@ -311,10 +308,11 @@ func (d *drawer) errors(texts []string, id string) {
 	if len(texts) == 0 {
 		return
 	}
+	d.b.WriteString("<div class=\"err\" role=\"alert\"")
 	if id != "" {
-		id = " id=\"" + id + "\""
+		d.b.WriteString(" id=\"" + id + "\"")
 	}
-	fmt.Fprintf(&d.b, "<div class=\"err\" role=\"alert\"%s>", id)
+	d.b.WriteString(">")
 	for _, t := range texts {
 		fmt.Fprintf(&d.b, "<p>%s</p>", html.EscapeString(t))
 	}

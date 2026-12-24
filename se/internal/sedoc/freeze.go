@@ -59,10 +59,7 @@ func lines(b []byte) []byte { return bytes.ReplaceAll(b, []byte("\r\n"), []byte(
 // folderName gives the name of the folder that holds set.
 func folderName(set fstest.MapFS) (string, error) {
 	h, err := TreeHash(set)
-	if err != nil {
-		return "", err
-	}
-	return h[:16], nil
+	return h[:min(16, len(h))], err
 }
 
 // keep writes the files of t to the archive, unless a folder of it holds this version. wrote are the files.
@@ -200,22 +197,15 @@ func (a archive) load(ref string, std fs.FS) (*Template, []string) {
 		return nil, edited
 	}
 	mod, name, version := splitRef(ref)
-	old, err := fs.Sub(set, Module)
-	if err != nil {
-		return nil, edited
-	}
-	src, err := fs.Sub(set, mod)
-	if err != nil {
-		return nil, edited
-	}
+	old, _ := fs.Sub(set, Module) // no path is wrong here
+	src, _ := fs.Sub(set, mod)
 	var base *Template
+	var err error
 	if ext, ok := strings.CutPrefix(extends(src, name), Module+"/"); ok && mod != Module {
-		if base, err = Load(old, ext); err != nil {
-			return nil, edited
-		}
+		base, err = Load(old, ext)
 	}
-	t, err := load(old, src, mod, name, base)
-	if err != nil {
+	t, no := load(old, src, mod, name, base)
+	if err != nil || no != nil {
 		return nil, edited
 	}
 	t.Version, t.std = version, std
@@ -262,26 +252,21 @@ func (s *Service) Standing(ref string) Version {
 
 // now gives the version that the template name of the module mod has now, or "" when SE knows none. It holds s.mu.
 func (s *Service) now(mod, name string) string {
-	if mod == Module {
-		if t, err := s.standard(name); err == nil {
+	of := s.standard
+	switch mod {
+	case ProjectSet:
+		of = s.ownTemplate
+		fallthrough
+	case Module:
+		if t, err := of(name); err == nil {
 			return t.Version
 		}
-		return ""
-	}
-	if mod == ProjectSet {
-		if t, err := s.ownTemplate(name); err == nil {
-			return t.Version
+	default:
+		if reg, err := s.registry(); err == nil {
+			return strings.TrimPrefix(reg.Components[mod].Version, "v")
 		}
-		return ""
 	}
-	if s.Files == nil {
-		return ""
-	}
-	reg, err := s.registry()
-	if err != nil {
-		return ""
-	}
-	return strings.TrimPrefix(reg.Components[mod].Version, "v")
+	return ""
 }
 
 // newerThan says whether the version a comes after b; false when one is no version of three numbers.
