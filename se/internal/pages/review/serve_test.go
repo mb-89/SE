@@ -123,7 +123,7 @@ func TestImportCommandRefusals(t *testing.T) {
 		{"no page named", map[string]any{"files": "x.html"}, "no copy names its page"},
 		{"two pages", map[string]any{"files": "q.html p.html"}, "more than one page"},
 		{"unknown page", map[string]any{"page": "nope", "files": "q.html"}, "no page nope"},
-		{"all refused", map[string]any{"page": "queue", "files": "x.html"}, "no copy was taken"},
+		{"all refused", map[string]any{"page": "queue", "files": "x.html"}, "no copy was taken (copy 1: the file holds 0 comment islands; expected one island"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

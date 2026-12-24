@@ -263,7 +263,8 @@ func TestBuildFailsOnAToolError(t *testing.T) {
 	}
 }
 
-// T9: each load from outside the file is one finding that names it; a link and a data: URI are none (F6).
+// T9: each load from outside the file is one finding that names it, by each way that HTML and CSS have; a link, a data: URI, a fragment and
+// the text of a page are none (F6).
 func TestOfflineFindsEachLoad(t *testing.T) {
 	loads := map[string]string{
 		`<script src="https://cdn.example/x.js"></script>`:               "https://cdn.example/x.js",
@@ -274,11 +275,19 @@ func TestOfflineFindsEachLoad(t *testing.T) {
 		`<img src="pics/local.png">`:                                     "pics/local.png",
 		`<div style="background: url(other.png)"></div>`:                 "other.png",
 		`<img srcset="a.png 1x, data:image/png;base64,AA 2x">`:           "a.png",
+		`<video poster=" a.png ">`:                                       "a.png", `<object data="a.pdf">`: "a.pdf", `<body background="a.png">`: "a.png", `<svg><use xlink:href="a.svg#x"/></svg>`: "a.svg#x",
+		`<svg><image href="a.png"/></svg>`: "a.png", `<style>@import 'a.css'; b{background:url('b.png')}</style>`: "b.png a.css", `<style>b{background:url( c.png )}</style>`: "c.png",
+		`<img srcset="a.png, b.png 2x, data:image/png;base64,AA 3x,c.png">`: "a.png b.png c.png", `<img src="FILE:///a"><img src="ws://a"><img src="a b:c.png">`: "FILE:///a ws://a a b:c.png",
+		`<a href="a.html" xlink:href="b">x</a><style>b{background:url(#a) url()}</style><p style="color:red" title="url(a.png)">url(a.png)</p><img src=""><img src="#a"><img src="blob:x">`: "",
 	}
 	for tag, want := range loads {
-		got := Offline([]byte("<html><body>" + tag + "</body></html>"))
-		if len(got) != 1 || !strings.Contains(got[0], want) {
-			t.Errorf("%s: got %q; want one finding naming %s", tag, got, want)
+		var got []string
+		for _, l := range Offline([]byte("<html><body>" + tag + "</body></html>")) {
+			_, u, _ := strings.Cut(l, "> loads ")
+			got = append(got, u)
+		}
+		if strings.Join(got, " ") != want {
+			t.Errorf("%s loads %q; want %q", tag, got, want)
 		}
 	}
 	if got := Offline([]byte(goodPage)); len(got) != 0 {

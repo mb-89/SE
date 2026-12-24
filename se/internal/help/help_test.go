@@ -7,6 +7,7 @@ import (
 	"testing/fstest"
 
 	"se/internal/errid"
+	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/sedoc"
@@ -242,5 +243,67 @@ func TestHelpOfAnOldID(t *testing.T) {
 		if a := Answer(builtin(t), old); !strings.HasPrefix(a.Text, "This is "+now.String()+" now. ") || a.Link != "se help "+now.String() {
 			t.Errorf("se help %s: %+v", old, a)
 		}
+	}
+}
+
+// What help says of each entry: the way to it, by each place of a command and for the value of a key, and what to read next; and of a
+// template and its fields what a person may write there, and nothing where the template says nothing.
+// serves: F8.g
+func TestWhatHelpSaysOfAnEntry(t *testing.T) {
+	es := append(append(FieldEntries(set(t)), TemplateEntries(set(t))...), Entry{Topic: "t", Kind: "term", Text: "T.", See: []string{"a", "b"}}, Entry{Topic: "go", Kind: "command", Text: "T."},
+		Entry{Topic: "run", Kind: "command", Text: "T.", Places: map[string]string{resolve.PlaceShell: "x", resolve.PlaceSession: "x", resolve.PlaceTool: "x"}},
+		Entry{Topic: "a.b", Kind: "parameter", Text: "T.", Element: "work"}, Entry{Topic: "guard.x", Kind: "guard", Text: "T.", See: []string{"a"}})
+	const see = " See also: se help requirement template."
+	for topic, want := range map[string]string{
+		"t": "T. See also: se help a, se help b.", "go": "T.", "guard.x": "T. For its value and its source: se cfg get guard.x. See also: se help a.",
+		"run":                "T. Call it: se run in the shell, /se:run in a session, the agent's tool se_run. Help does not run it.",
+		"a.b":                "T. Declared by the element work. For its value and its source: se cfg get a.b.",
+		"requirement.kind":   "The kind of requirement. One of: functional, interface, constraint, quality. Required." + see,
+		"requirement.phases": `The life cycle phases where it applies (chapter 3.1), each in quotes: "5a", "6". Each one of: 1, 2, 3, 4, 5a, 5b, 6, 7, 8. Required.` + see,
+		"requirement.tags":   "Free tags that pick guidance. From the template Item." + see,
+		"raid.type":          "One of: risk, assumption, issue, dependency, decision, debt. Required. See also: se help raid template.",
+		"sipoc template": "The template SIPOC is a nested template: it appears inside a step. A step, a command or a form of SE makes such an item; se doc create makes documents only. " +
+			"Version: se-std/item/sipoc@1.0.0. Fields: suppliers, inputs, process, outputs, customers. se help sipoc.<field> resolves a field.",
+	} {
+		if a := Answer(es, topic); a.Text != want || a.Link != "se help "+topic {
+			t.Errorf("%s: %q %q; want %q", topic, a.Text, a.Link, want)
+		}
+	}
+}
+
+// How a search ranks: words count without their case, their ending and their signs; a word of the topic counts more than any in the
+// text; two topics that fit alike give the list and no guess; and a count of the status bar is its letter.
+// serves: F8.g
+func TestHowASearchRanks(t *testing.T) {
+	es := []Entry{{Topic: "tank", Kind: "term", Text: "Holds the pump, the valve and the pipe. More."}, {Topic: "red pump", Kind: "term", Text: "Red."}, {Topic: "blue pump", Kind: "term", Text: "Blue."},
+		{Topic: "N", Kind: "term", Text: "The notes."}, {Topic: "pump template", Kind: "template", Text: "Pump."}, {Topic: "gate-review.time", Kind: "parameter", Text: "Its glass."},
+		{Topic: "tank", Kind: "command", Text: "Fills it. More."}, {Topic: "how", Kind: "command", Text: "x", Purpose: "say how"}}
+	const red, blue, tank, gate = "red pump (term): Red.", "|blue pump (term): Blue.", "|tank (term): Holds the pump, the valve and the pipe.", "gate-review.time (parameter): Its glass."
+	for q, want := range map[string]string{ // the lines of the answer, or its link
+		"Pumps!": red + blue + tank, "red pump and blue pump": red + blue + tank, "valve pipe blue": blue[1:] + tank, "review": gate, "glass": gate, "glas": "", "": "tank: Fills it.|how: say how",
+		"N01": "se help N", "n01": "", "NN1": "", "tank": "se help tank", "a red pump, please": "se help red pump",
+	} {
+		if a := Answer(es, q); strings.Join(a.Lines, "|")+a.Link != want {
+			t.Errorf("%q: %q %q\n%q\nwant %q", q, a.Text, a.Link, strings.Join(a.Lines, "|"), want)
+		}
+	}
+	if a := Answer(es, "tank"); a.Text != "Holds the pump, the valve and the pipe. More.\n\nFills it. More." {
+		t.Errorf("one topic of two entries: %q", a.Text)
+	}
+}
+
+// The value that help shows is that of the chat that asks, else that of the project, and never that of another chat.
+// serves: F8.g
+func TestTheSettingOfTheChatThatAsks(t *testing.T) {
+	of := func(s *msg.Settings, session string) *msg.Settings { s.Session = session; return s }
+	v := sio.Value{Messages: toMessages([]*msg.Settings{setting("a.b", 1, "project", "person", ""), setting("c.d", "", "default", "se", ""), of(setting("a.b", 2, "session", "agent", ""), "s-1"), of(setting("c.d", 3, "session", "agent", ""), "s-2")})}
+	for _, c := range [][3]string{{"", "a.b", "a.b: 1, source: se.yaml"}, {"s-1", "a.b", "a.b: 2, source: chat"}, {"s-1", "c.d", `c.d: "", source: default`}, {"s-2", "c.d", "c.d: 3, source: chat"}} {
+		ss, err := SettingsOf(v, c[0])
+		if a, ok := Resolve(ss, sample(t), nil, c[1]); err != nil || !ok || a.Text != c[2] || len(a.Lines) != 1 || len(ss) != 2 {
+			t.Errorf("the chat %q asks for %s: %+v %v; want %q", c[0], c[1], a, err, c[2])
+		}
+	}
+	if _, err := SettingsOf(sio.Value{Messages: []msg.Message{&msg.Answer{}}}, ""); err == nil {
+		t.Error("a value that holds no settings reads as no settings")
 	}
 }
