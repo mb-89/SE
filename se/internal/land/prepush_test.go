@@ -265,7 +265,7 @@ func TestHookOfARealPush(t *testing.T) {
 	}
 	answers("2")
 	x := sio.IO{VCS: r, Install: filepath.ToSlash(filepath.Dir(bin))}
-	if missing := githook.SetHooks(x, "release"); missing != "" {
+	if _, missing := githook.StartHooks(x, "release"); missing != "" {
 		t.Fatal(missing)
 	}
 	if out, err := run(nil, "git", "push", "-q", "origin", "main:before"); err != nil {

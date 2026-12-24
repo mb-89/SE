@@ -32,7 +32,7 @@ func BlessStep(x sio.IO, id string) cli.Answer {
 	}
 	ts, err := trailers(x, model, step)
 	if err != nil {
-		return cli.Fail(errid.StateRead, "cannot read the files of step "+id+" ("+err.Error()+")", "run se "+id+" again")
+		return cannotRead("the files of step "+id, err, "se "+id)
 	}
 	lines := sio.Trailers{{Key: vc.TrailerIssue, Value: NoIssue}, {Key: vc.TrailerBlessed, Value: name + " " + x.Clock.Now().UTC().Format(time.RFC3339)}}
 	for _, k := range []string{vc.TrailerStep, vc.TrailerInputs, vc.TrailerOutput} {

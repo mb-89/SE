@@ -75,33 +75,35 @@ func Traces(s state.Step) []string {
 	return HoldLines(s)
 }
 
-// closeForms asks the gate for each form of the step whether it is complete, and closes a draft that is. It gives what the
-// gate refuses, a sentence each.
-func closeForms(x sio.IO, s state.Step) (refused []string, err error) {
+// formFaults asks the gate for each form of the step whether it is complete, and closes a draft that is. It refuses the end of the step
+// with all that the gate refuses, a sentence each; nil for nothing.
+func formFaults(x sio.IO, s state.Step) *cli.Answer {
 	if s.Form == "" || len(s.Holds) == 0 {
-		return nil, nil
+		return nil
 	}
 	docs, other, err := wstate.Documents(x.Files, s.Holds[0].In)
-	if err != nil {
-		return nil, err
-	}
+	var refused []string
 	for _, d := range docs {
-		ours := d.Template == sedoc.Module+"/"+s.Form
-		if !ours && strings.HasPrefix(d.Template, wstate.FormPrefix) {
-			refused = append(refused, d.Path+" is a "+d.Template+", and the step takes "+sedoc.Module+"/"+s.Form)
-		}
-		if !ours || other && !strings.HasPrefix(d.Template, wstate.FormPrefix) { // a matrix beside a text, from before the forms
-			continue
-		}
-		err := closeForm(x, d.Path)
 		var no *msg.Refusal
-		if errors.As(err, &no) {
-			refused = append(refused, no.Cause)
-		} else if err != nil {
-			return nil, err
+		switch form := strings.HasPrefix(d.Template, wstate.FormPrefix); {
+		case err != nil:
+		case d.Template != sedoc.Module+"/"+s.Form && form:
+			refused = append(refused, d.Path+" is a "+d.Template+", and the step takes "+sedoc.Module+"/"+s.Form)
+		case d.Template != sedoc.Module+"/"+s.Form, other && !form: // a matrix beside a text, from before the forms
+		default:
+			if err = closeForm(x, d.Path); errors.As(err, &no) {
+				refused, err = append(refused, no.Cause), nil
+			}
 		}
 	}
-	return refused, nil
+	switch {
+	case err != nil:
+		a := cannotRead("the form of step "+s.ID, err, "se "+s.ID)
+		return &a
+	case len(refused) > 0:
+		return notDone(errid.StateStepIncomplete, s, strings.Join(refused, "; "), "answer these questions of the form with se doc patch")
+	}
+	return nil
 }
 
 // closeForm makes the document at p complete, when its gate allows it. The gate reads a form that a person edited by hand.
@@ -125,20 +127,4 @@ func closeForm(x sio.IO, p string) error {
 	_, err = askDocs(x, sedoc.PatchName, map[string]any{"path": p, "state": sedoc.Complete,
 		"patch": []map[string]any{{"op": "test", "path": sedoc.HashPath, "value": d.Hash}}})
 	return err
-}
-
-// formFaults refuses the end of a step whose form is not complete, or nil.
-func formFaults(x sio.IO, step state.Step) *cli.Answer {
-	refused, err := closeForms(x, step)
-	var a cli.Answer
-	switch {
-	case err != nil:
-		a = cli.Fail(errid.StateRead, "cannot read the form of step "+step.ID+" ("+err.Error()+")", "run se "+step.ID+" again")
-	case len(refused) > 0:
-		a = cli.Refuse(errid.StateStepIncomplete, "step "+step.ID+" is not done; nothing committed: "+strings.Join(refused, "; "),
-			"answer these questions of the form with se doc patch, then se "+step.ID)
-	default:
-		return nil
-	}
-	return &a
 }

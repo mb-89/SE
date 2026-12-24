@@ -137,11 +137,9 @@ func lead(x sio.IO, step state.Step) *cli.Answer {
 		return nil
 	}
 	if err != nil {
-		a := cli.Fail(errid.StateRead, "cannot read the README ("+err.Error()+")", "run se "+step.ID+" again")
+		a := cannotRead("the README", err, "se "+step.ID)
 		return &a
 	}
-	a := cli.Refuse(errid.StateStepDocuments, "step "+step.ID+" is not done; nothing committed: "+readme+" does not name the list of the documents",
-		"add this line to "+readme+": The documents: ["+manifestPath+"]("+manifestPath+"), then se "+step.ID)
-
-	return &a
+	return notDone(errid.StateStepDocuments, step, readme+" does not name the list of the documents",
+		"add this line to "+readme+": The documents: ["+manifestPath+"]("+manifestPath+")")
 }

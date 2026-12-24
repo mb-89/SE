@@ -21,6 +21,17 @@ func unreadable(err error, remedy string) cli.Answer {
 	return cli.Fail(errid.StateRead, err.Error(), remedy)
 }
 
+// cannotRead is SE's own failure to read something of a step; run is the command that tries once more.
+func cannotRead(what string, err error, run string) cli.Answer {
+	return cli.Fail(errid.StateRead, "cannot read "+what+" ("+err.Error()+")", "run "+run+" again")
+}
+
+// notDone refuses the end of the step: what stops it, and what to do before se <step>.
+func notDone(id errid.ID, s state.Step, cause, remedy string) *cli.Answer {
+	a := cli.Refuse(id, "step "+s.ID+" is not done; nothing committed: "+cause, remedy+", then se "+s.ID)
+	return &a
+}
+
 // ids gives the ids of the steps.
 func ids(model []state.Step) []string {
 	out := make([]string, len(model))

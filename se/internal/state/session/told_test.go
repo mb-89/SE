@@ -19,8 +19,8 @@ import (
 // se state and the note after a clear name each open step with its files, what is done, and what is next.
 func TestStateAndHandoverNameWhatIsOpen(t *testing.T) {
 	model := []state.Step{{Step: wstate.Step{ID: "1.1"}, Name: "Goals"}, {Step: wstate.Step{ID: "1.2"}, Name: "Stories"}, {Step: wstate.Step{ID: "2.1"}, Name: "Context"}}
-	s := Status{Model: model, Done: []string{"1.1", "1.2"}, Green: []string{"1.1"}, OutOfDate: []string{"1.2"}, Open: []string{"1.2"},
-		Changed: map[string][]string{"1.2": {"ch1/a.md", "ch1/b.md"}}, Next: &model[2], Local: "not pushed: 2 commits"}
+	s := Status{Model: model, States: wstate.States{Done: []string{"1.1", "1.2"}, Green: []string{"1.1"}, OutOfDate: []string{"1.2"}, Open: []string{"1.2"},
+		Changed: map[string][]string{"1.2": {"ch1/a.md", "ch1/b.md"}}}, Next: &model[2], Local: "not pushed: 2 commits"}
 	want := []string{"green: 1.1; out of date: 1.2; open: 1.2; next: 2.1 Context", "not pushed: 2 commits",
 		"1.2 changed after its last checkpoint: ch1/a.md, ch1/b.md"}
 	if got := s.Lines(); !slices.Equal(got, want) {

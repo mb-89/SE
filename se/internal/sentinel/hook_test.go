@@ -59,7 +59,7 @@ func newSite(t *testing.T) site {
 	}
 	r := vcs.At(s.dir)
 	t.Cleanup(func() { _ = r.Close() })
-	if missing := githook.SetHooks(sio.IO{VCS: r, Install: filepath.ToSlash(filepath.Join(root, "se home"))}, "stable"); missing != "" {
+	if _, missing := githook.StartHooks(sio.IO{VCS: r, Install: filepath.ToSlash(filepath.Join(root, "se home"))}, "stable"); missing != "" {
 		t.Fatal(missing)
 	}
 	return s
@@ -296,11 +296,11 @@ func TestGitHooksOfTheRepositoryStay(t *testing.T) {
 	g.Init("main")
 	x := sio.IO{VCS: g, Install: "/h/.se"}
 	g.SetConfig("hook.pre-push", "#!/bin/sh\nnpx lefthook run pre-push\n")
-	if got := githook.SetHooks(x, ""); !strings.Contains(got, ".git/hooks/pre-push") || !strings.Contains(got, "a push to the default branch") || strings.Contains(got, "a merge") || strings.Contains(got, "\n") {
+	if _, got := githook.StartHooks(x, ""); !strings.Contains(got, ".git/hooks/pre-push") || !strings.Contains(got, "a push to the default branch") || strings.Contains(got, "a merge") || strings.Contains(got, "\n") {
 		t.Errorf("one hook of its own: %q", got)
 	}
 	g.SetConfig("core.hooksPath", ".husky")
-	if got := githook.SetHooks(x, ""); !strings.Contains(got, ".husky") || !strings.Contains(got, "a merge on the default branch") {
+	if _, got := githook.StartHooks(x, ""); !strings.Contains(got, ".husky") || !strings.Contains(got, "a merge on the default branch") {
 		t.Errorf("a folder of its own: %q", got)
 	}
 }
@@ -653,7 +653,7 @@ func TestRealTheHooksComeBack(t *testing.T) {
 	x := sio.IO{VCS: r, Install: filepath.ToSlash(filepath.Join(filepath.Dir(s.dir), "se home"))}
 	set := func(what, want string) {
 		t.Helper()
-		if got := githook.SetHooks(x, "stable"); want == "" && got != "" || !strings.Contains(got, want) {
+		if _, got := githook.StartHooks(x, "stable"); want == "" && got != "" || !strings.Contains(got, want) {
 			t.Fatalf("%s: %q, want %q", what, got, want)
 		}
 	}
