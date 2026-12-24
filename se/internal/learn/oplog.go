@@ -1,4 +1,4 @@
-// Package learn is E9 Learning.
+// Package learn is E9 Learning: what other modules read of it. The retro is in learn/retro, and the notes are in learn/notes.
 package learn
 
 import (

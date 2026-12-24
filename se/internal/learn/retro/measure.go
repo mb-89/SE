@@ -1,6 +1,5 @@
-// Package retro measures the steps of the agent sessions from SE's own log (LN2.1, F22.a, DEC-10e): how long each
-// step took, which SE commands it ran and how many tokens it used. The log is the only source: AB2.4 reads the
-// transcript once and writes each step's tokens into the log; this package never opens a transcript.
+// Package retro is the retro and the overhaul: it reads what the sessions left, measures it, writes the report, and takes the answers of the
+// person (LN2, F22). The bench, the notes part of the module and the register of risks are here too, for they share its doors.
 package retro
 
 import (
@@ -19,6 +18,9 @@ const (
 	LogReadName  = "log/read"
 	SessionsName = "session/events"
 )
+
+// The steps are measured from SE's own log (LN2.1, F22.a, DEC-10e): how long each step took, which SE commands it ran and how many tokens it
+// used. AB2.4 reads the transcript once and writes each step's tokens into the log; this measure never opens a transcript.
 
 // StepMeasure is the measure of one step of one session. Duration is the sum of its runs. Tokens is -1 when no
 // line of the step carries tokens: unknown, never 0.

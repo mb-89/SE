@@ -1,7 +1,6 @@
 package retro
 
 import (
-	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -43,16 +42,12 @@ const (
 func Live(x sio.IO, ask LiveAsk) ([]live.Test, error) {
 	stamp := x.Clock.Now().UTC().Format("20060102T150405Z")
 	tests := []live.Test{ask.run(x, live.StartName, stamp+"-start", nil), ask.run(x, live.LandingName, stamp+"-change", map[string]string{liveFile: "retries = 3\n"})}
-	b, err := json.MarshalIndent(struct {
+	return tests, keepJSON(x, benchDir+"/live-"+stamp+".json", struct {
 		Format  string      `json:"format"`
 		Time    string      `json:"time"`
 		Version string      `json:"version"`
 		Tests   []live.Test `json:"tests"`
-	}{liveFormat, stamp, ask.Version, tests}, "", " ")
-	if err == nil {
-		err = x.Files.Write(benchDir+"/live-"+stamp+".json", append(b, '\n'), learn.ModuleName)
-	}
-	return tests, err
+	}{liveFormat, stamp, ask.Version, tests})
 }
 
 // run runs the test of the name in a scratch project of its own, and keeps its event stream.
