@@ -372,7 +372,7 @@ func TestRetroBuildsThePage(t *testing.T) {
 	x.Programs = p
 	r := mustRetro(t, x, Ask{})
 	want := []string{"obs-document --source .se/retros/retro-1/manifest.md --document .se/retros/retro-1/document.json",
-		"obs-html .se/retros/retro-1/document.json .se/retros/retro-1/report.html --style /.se/obs-style"}
+		"obs-html .se/retros/retro-1/document.json .se/retros/retro-1/report.html --style /.se/obs/style"}
 	if r.Page != ".se/retros/retro-1/report.html" || !slices.Equal(ran, want) {
 		t.Errorf("page %q, ran %q", r.Page, ran)
 	}

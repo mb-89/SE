@@ -41,10 +41,14 @@ func harnesses() []string { return []string{"claude", "copilot"} }
 // (CR-13 #828, #829: SE checks its prose rules itself and has no Git hook).
 func packages() []string { return []string{"git"} }
 
+// components are the packages and the optional components, in the order of the report.
+func components() []string { return append(packages(), optional()...) }
+
 // usedBy names the elements that use each package, and what a removal breaks (C21).
 func usedBy() map[string]string {
 	return map[string]string{
 		"git": "every element (SE keeps its state in Git)",
+		obs:   "the pages of SE (the documentation, the process, a review copy, the report of a retro)",
 	}
 }
 
@@ -560,9 +564,23 @@ func (s *setup) install(version, only string, start bool) cli.Answer {
 	if err := errors.Join(err, s.save()); err != nil {
 		return cli.Fail(errid.InstallWrite, err.Error(), again)
 	}
+	// Last, for SE is whole without it: a machine with no network gets its SE, and a warning.
+	var obsErr error
+	if !isolated(s.x) {
+		var line string
+		if line, obsErr = s.putObs(); obsErr == nil {
+			obsErr = s.save()
+		}
+		if line != "" {
+			lines = append(lines, line)
+		}
+	}
 	withWarn := func(a cli.Answer) cli.Answer {
 		if warn != nil {
 			a = a.Warn(warn.Cause, warn.Remedy)
+		}
+		if obsErr != nil {
+			a = a.Warn(noObs(obsErr))
 		}
 		return own.on(s.tell(a))
 	}
@@ -628,9 +646,12 @@ func (s *setup) installOne(name string) cli.Answer {
 	if a, ok := s.released(name); ok {
 		return a
 	}
+	if name == obs {
+		return s.installObs()
+	}
 	if !slices.Contains(packages(), name) {
 
-		return cli.Refuse(errid.InstallComponentUnknown, "unknown component: "+name, "one of: "+strings.Join(packages(), ", ")+"; RUNME setup list says what else there is")
+		return cli.Refuse(errid.InstallComponentUnknown, "unknown component: "+name, "one of: "+strings.Join(components(), ", ")+"; RUNME setup list says what else there is")
 	}
 	if _, ok := s.l.Components[name]; ok {
 		return cli.Result("")
@@ -706,7 +727,7 @@ func (s *setup) list() cli.Answer {
 // addable says which components there are beside the installed ones, and how each is added.
 func (s *setup) addable() []string {
 	var out []string
-	for _, p := range packages() {
+	for _, p := range components() {
 		if _, ok := s.l.Components[p]; !ok {
 			out = append(out, "to add: "+p+" (RUNME setup install "+p+")")
 		}
@@ -733,6 +754,14 @@ func (s *setup) repair() cli.Answer {
 			return cli.Fail(errid.InstallWrite, "cannot write "+p+" ("+err.Error()+")", repair)
 		}
 		s.l.Files[p] = sum(b)
+	}
+	if _, ok := s.l.Components[obs]; ok && !hasObs(s.x) {
+		if _, err := s.putObs(); err != nil {
+			cause, remedy := noObs(err)
+			left = append(left, cli.Note{Cause: cause, Remedy: remedy})
+		} else {
+			fixed = append(fixed, obs)
+		}
 	}
 	for _, h := range s.l.Harnesses {
 		if !registered(s.x, h, s.l) {
@@ -808,8 +837,11 @@ func (s *setup) remove(name string) cli.Answer {
 	if a, ok := s.removeEditable(name); ok {
 		return a
 	}
+	if name == obs {
+		return s.removeObs()
+	}
 	if !slices.Contains(packages(), name) {
-		return cli.Refuse(errid.InstallComponentUnknown, "unknown component: "+name, "one of: "+strings.Join(packages(), ", ")+"; RUNME setup list names what is here")
+		return cli.Refuse(errid.InstallComponentUnknown, "unknown component: "+name, "one of: "+strings.Join(components(), ", ")+"; RUNME setup list names what is here")
 	}
 	if _, ok := s.l.Components[name]; !ok {
 		return cli.Refuse(errid.InstallComponentNone, name+" is not installed", "RUNME setup list")
@@ -864,6 +896,9 @@ func (s *setup) removeAll(yes bool) cli.Answer {
 			left = append(left, p)
 			a = a.Warn("could not remove "+p+": "+err.Error(), s.byHand(p))
 		}
+	}
+	if err := s.dropObs(); err != nil {
+		a = a.Warn("could not remove obs: "+err.Error(), "close the sessions of SE, then RUNME setup remove")
 	}
 	for _, h := range s.l.Harnesses {
 		if err := unregister(s.x, h); err != nil {

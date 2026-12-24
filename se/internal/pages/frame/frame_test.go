@@ -143,15 +143,15 @@ func styleDir(t *testing.T, files ...string) string {
 	return d
 }
 
-// T5: a folder without style.css or assets.json is refused; the refusal names the folder and the branch (F4).
+// T5: a folder without style.css or assets.json is refused; the refusal names the folder and what brings the style (F4).
 func TestStyleFolderIsChecked(t *testing.T) {
 	if err := CheckStyle(tempFiles(), styleDir(t, "style.css", "assets.json")); err != nil {
 		t.Fatalf("a style folder is refused: %v", err)
 	}
 	for _, d := range []string{styleDir(t, "style.css"), styleDir(t, "assets.json"), filepath.Join(t.TempDir(), "none")} {
 		err := CheckStyle(tempFiles(), d)
-		if err == nil || !strings.Contains(err.Error(), d) || !strings.Contains(err.Error(), "claude/se-ui-provisional") {
-			t.Errorf("%s: got %v; want a refusal naming the folder and the branch", d, err)
+		if err == nil || !strings.Contains(err.Error(), d) || !strings.Contains(err.Error(), "RUNME setup install obs") {
+			t.Errorf("%s: got %v; want a refusal naming the folder and what brings the style", d, err)
 		}
 	}
 }

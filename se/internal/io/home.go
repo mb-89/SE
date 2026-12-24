@@ -17,19 +17,35 @@ func HomeOn(goos string, env map[string]string) string {
 	return cmp.Or(env["HOME"], env["USERPROFILE"])
 }
 
-// ObsStyleBranch is the branch of obs-html-style-generic whose checkout a page uses (DEC-U40).
-const ObsStyleBranch = "claude/se-ui-provisional"
+// The versions of obs that SE installs (DEC-U91): what draws SE's pages, at one commit each, so that every machine makes
+// the same page. ObsPackages is the day whose packages of Python they get. To take a newer obs, change these lines.
+const (
+	ObsCommit      = "95cb7c999504dcc8d412b9de6c1b36548181e4aa" // mb-89/obs, which obs.schema.json is a copy of
+	ObsHTMLCommit  = "dd2f58d1e31bb4807c52b442c0a98f6a1ca13fd7" // mb-89/obs-html
+	ObsStyleCommit = "f272fefef8bd6e4205ca737ee7be16188cfd875e" // mb-89/obs-html-style-generic
+	ObsPackages    = "2026-12-17"
+)
+
+// ObsVersion names these versions in one word, short enough for a person.
+func ObsVersion() string {
+	return ObsHTMLCommit[:8] + "+" + ObsCommit[:8] + "+" + ObsStyleCommit[:8] + "+" + ObsPackages
+}
 
 // GetObs installs what makes a page of notes: obs, obs-html and their style.
-const GetObs = `uv tool install "git+https://github.com/mb-89/obs-html@` + ObsStyleBranch + `" --with-executables-from obs, ` +
-	`and git clone -b ` + ObsStyleBranch + ` https://github.com/mb-89/obs-html-style-generic ~/.se/obs-style`
+const GetObs = "RUNME setup install obs"
 
 // ObsStyleEnv names a folder with the style of the pages that obs-html makes.
 const ObsStyleEnv = "SE_OBS_STYLE"
 
-// ObsStyle gives the folder of that style: the one that env names, else the folder obs-style of the installation.
+// ObsIn gives the folder of obs in the installation at install. All of it is there: its programs, their packages and the style.
+func ObsIn(install string) string { return install + "/obs" }
+
+// ObsBin gives the folder of the programs of obs that SE installed.
+func ObsBin(env map[string]string) string { return ObsIn(Home(env)+"/.se") + "/bin" }
+
+// ObsStyle gives the folder of that style: the one that env names, else the one that SE installed.
 func ObsStyle(env map[string]string) string {
-	return cmp.Or(env[ObsStyleEnv], Home(env)+"/.se/obs-style")
+	return cmp.Or(env[ObsStyleEnv], ObsIn(Home(env)+"/.se")+"/style")
 }
 
 // Temp gives the folder of temporary files that env names, as the OS does: TMPDIR, TEMP or TMP, else /tmp.

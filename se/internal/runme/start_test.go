@@ -11,6 +11,7 @@ import (
 
 	"se/internal/io/programs"
 	"se/internal/io/releases"
+	"se/internal/testkit/real"
 )
 
 // RUNME.cmd is the same file in every tool, and its own repository tests it (C14). These tests hold what SE adds: the
@@ -108,9 +109,11 @@ func TestTheSectionStartsSE(t *testing.T) {
 		x := exec.Command("sh", append([]string{filepath.Join(top, scriptName)}, strings.Fields(args)...)...)
 		x.Dir = t.TempDir()
 		x.Env = append(os.Environ(), "HOME="+home, "USERPROFILE="+home, "GOCACHE="+dirs[0], "GOMODCACHE="+dirs[1], "RUNME_NO_CHECK=1")
+		x.Env = append(x.Env, real.NoNetwork()...)
 		out, _ := x.CombinedOutput()
 		return string(out), x.ProcessState.ExitCode()
 	}
+	// The installs below get no obs, for this machine has no network: SE is installed all the same (DEC-U91).
 	const first = "takes some minutes the first time" // a person who sees nothing for minutes stops it
 	for i, want := range []int{1, 0} {
 		if out, exit := run("--help"); exit != 0 || strings.Count(out, first) != want {

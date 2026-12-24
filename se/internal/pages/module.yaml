@@ -136,7 +136,7 @@ rules:
   - id: pag-015
     name: pages.obs
     description: This page needs obs and obs-html, which are not on this machine.
-    remedy: install both, and the style of the pages, with the commands that the line gives
+    remedy: run RUNME setup install obs in a clone of SE; the setup of SE installs it too, where the machine has a network
     level: error
     fixed: what the command needs is not there
 help:
@@ -164,7 +164,7 @@ io: # each outside thing that the module reads or changes, and what for
   browser: what the person types into a page and saves
 proof: ["page button"]
 outside:
-  obs: {what: "obs, obs-html and obs-html-style-generic (DEP6)"}
+  obs: {what: "obs, obs-html and obs-html-style-generic (DEP6), as SE installs them (DEC-U91)"}
   browser: {what: "the browser and its File System Access", nodoor: "SE starts no browser; a page saves itself"}
 ports:
   settings: {port: in settings, name: settings/effective}

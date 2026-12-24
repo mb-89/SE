@@ -132,12 +132,15 @@ func TestThePlainRunsOfTheSetup(t *testing.T) {
 	se := releases.This()
 	const headless = "\nno terminal: no session started; start one with: claude --agent se:se"
 	for _, c := range [][2]string{
-		{"install", "installed git 2.43 (apt)\nSE " + se + " installed for claude" + headless},
+		{"install", "installed git 2.43 (apt)\ninstalled obs, which draws SE's pages\nSE " + se + " installed for claude" + headless},
 		{"install", "SE " + se + " installed for claude" + headless},
 		{"upgrade", "SE " + se + " installed for claude"},
 		{"remove git", "removed git; used by: every element (SE keeps its state in Git)"},
 		{"install git", "installed git 2.43 (apt)"},
 		{"install git", ""},
+		{"install obs", ""},
+		{"remove obs", "removed obs; used by: the pages of SE (the documentation, the process, a review copy, the report of a retro)"},
+		{"install obs", "installed obs, which draws SE's pages"},
 		{"repair", "nothing to repair"},
 		{"remove --yes -h", help},
 		{"remove --yes", "removed every SE component, with SE's settings, logs and notes; your project files are unchanged"},
@@ -149,7 +152,7 @@ func TestThePlainRunsOfTheSetup(t *testing.T) {
 		}
 	}
 	x.VCS.(*vcs.Fake).NoIdentity()
-	if a, said := run(x, "", "install", "--git-name", "Ada", "--git-email", "ada@x.org"); said != "" || !strings.Contains(a.Result, "\nGit identity saved: Ada <ada@x.org> (git config --global)\nSE ") {
+	if a, said := run(x, "", "install", "--git-name", "Ada", "--git-email", "ada@x.org"); said != "" || !strings.Contains(a.Result, "\nGit identity saved: Ada <ada@x.org> (git config --global)\ninstalled obs, which draws SE's pages\nSE ") {
 		t.Errorf("a name in the command: %q %q", a.Result, said)
 	}
 	run(x, "", "remove", "--yes")
@@ -157,13 +160,14 @@ func TestThePlainRunsOfTheSetup(t *testing.T) {
 	p := programs.NewFake()
 	p.TeachProgram("copilot", func([]string, string) sio.Result { return sio.Result{} })
 	p.Headless, x.Programs = true, p
-	if a, _ := run(x, "", "install"); a.Result != "SE "+se+" installed for copilot\nno terminal: no session started; start one with: copilot --agent se" || len(Verify(x)) > 0 {
+	if a, _ := run(x, "", "install"); a.Result != "installed obs, which draws SE's pages\nSE "+se+" installed for copilot\nno terminal: no session started; start one with: copilot --agent se" || len(Verify(x)) > 0 {
 		t.Errorf("Copilot: %q %q", a.Result, Verify(x))
 	}
 	b, _ := x.Files.Read("/h/.se/apm.lock")
 	head, _, _ := strings.Cut(string(b), " \"files\"")
 	if want := "{\n \"format\": \"apm-lock/1\",\n \"se\": \"" + se + "\",\n \"harnesses\": [\n  \"copilot\"\n ],\n \"tested_on\": [\n  \"linux\"\n ],\n \"components\": {\n" +
-		"  \"git\": {\n   \"version\": \"2.44\",\n   \"source\": \"apt\",\n   \"before\": true\n  }\n },\n"; head != want {
+		"  \"git\": {\n   \"version\": \"2.44\",\n   \"source\": \"apt\",\n   \"before\": true\n  },\n" +
+		"  \"obs\": {\n   \"version\": \"" + sio.ObsVersion() + "\",\n   \"source\": \"uv\"\n  }\n },\n"; head != want {
 		t.Errorf("the record:\n%s\nwant\n%s", head, want)
 	}
 	if a, _ := run(x, "", "remove", "--yes"); !strings.HasSuffix(a.Result, "unchanged\nkept: git (installed before SE)") {

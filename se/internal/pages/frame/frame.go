@@ -1,5 +1,5 @@
 // Package frame is SE's page frame (PG1.1): it writes a page as a small obs vault and makes one self-contained HTML
-// file of it with obs-document and obs-html, in the style of a style folder (DEC-U40). SE holds no HTML template
+// file of it with obs-document and obs-html, in the style of a style folder. SE installs all three (DEC-U91). SE holds no HTML template
 // and no look of its own; the one CSS rule it adds hides the live status in the band (F13).
 package frame
 
@@ -64,15 +64,12 @@ type Frame struct {
 	// Files is the files door: it reads the style folder and the page, and writes the temporary vault in Temp.
 	Files sio.Files
 	Clock Clock
-	Style string // a style folder: a checkout of obs-html-style-generic (DEC-U40); "" is the style that obs-html has
+	Style string // a style folder: a checkout of obs-html-style-generic (DEC-U91); "" is the style that obs-html has
 	Temp  string // the folder for the temporary vault: an absolute path in the temp folder of Files
 }
 
 // writer is the element that writes the vault and removes a failed page.
 const writer = "PG1 Pages"
-
-// StyleBranch is the branch of obs-html-style-generic whose checkout a page uses (DEC-U40).
-const StyleBranch = sio.ObsStyleBranch
 
 // Snippet is the CSS snippet of the vault (F13): the band shows nothing technical. obs-html on its provisional
 // branch shows the live status in the band and has no option to move it into the menu; this rule hides it there.
@@ -225,8 +222,8 @@ func CheckStyle(files sio.Files, dir string) error {
 		if _, err := files.Read(filepath.Join(dir, f)); err != nil && !errors.Is(err, sio.ErrNotFound) {
 			return err
 		} else if err != nil {
-			return refuse("the style folder %s has no %s; remedy: check out obs-html-style-generic on the branch %s "+
-				"(git clone -b %s https://github.com/mb-89/obs-html-style-generic) and give its folder", dir, f, StyleBranch, StyleBranch)
+			return refuse("the style folder %s has no %s; remedy: %s brings the style; a folder that %s names needs "+
+				"the files of obs-html-style-generic", dir, f, sio.GetObs, sio.ObsStyleEnv)
 		}
 	}
 	return nil
