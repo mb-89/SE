@@ -168,8 +168,6 @@ sentinel:
     level: block
     match:
       - {pattern: se pre-push --on, cause: only the person switches the check of a push by hand on, remedy: "the person does it: se pre-push --on in a terminal, in the folder of the project"}
-    writes:
-      - {pattern: .se/blessed.local, cause: only the prompt of SE writes which yes the person gave here}
     expectation: only a person does a reserved act (F64)
     remedy: the person does it
   - name: card.direct-write
@@ -382,7 +380,6 @@ ports:
 # The paths the module owns (MOD1.5): format (C41), local (never committed), items (items/put writes it).
 owns:
   - {path: ".se/corrections.yaml", format: corrections/1}
-  - {path: ".se/blessed.local", local: true} # the yeses that the person gave in a terminal here
   - {path: "AGENTS.md"}
   # The folder of a module's skills, as se new --module makes it (PS6.1).
   - {path: "skills/.gitkeep"}

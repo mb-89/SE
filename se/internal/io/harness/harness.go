@@ -194,7 +194,7 @@ func AgentEnv(env map[string]string, session string) map[string]string {
 	for _, m := range sio.Marks() {
 		out[m] = "1"
 	}
-	out[SessionVar] = session
+	out[SessionVar], out["CLAUDECODE"] = session, "1" // tools of a project ask for the second
 	return out
 }
 

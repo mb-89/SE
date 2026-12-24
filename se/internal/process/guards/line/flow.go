@@ -99,15 +99,27 @@ var recordForm = regexp.MustCompile(`(?m)(?:^|["']|\\n)(SE-[A-Z][A-Za-z-]*[ \t]*
 // a shell with a script, which can hold either. What a shell runs with -c is a command of its own here.
 func Unmasks(words []string, vars map[string]string) bool {
 	gone := func(n string) bool { v, set := vars[n]; return set && v == "" }
-	if len(words) == 0 || !slices.ContainsFunc(sio.Marks(), gone) {
+	if len(words) == 0 {
 		return false
 	}
+	marks := slices.ContainsFunc(sio.Marks(), gone)
 	switch p := shell.Program(words[0]); {
 	case oneOf("script expect unbuffer tmux screen dtach abduco winpty se", p):
-		return true
+		return marks
+	case p == "node": // the flow tool takes CLAUDECODE for the mark
+		return gone("CLAUDECODE")
 	case oneOf("sh bash zsh dash ksh pwsh", p):
 		_, inline := shell.Wrapped(words)
-		return !inline && slices.ContainsFunc(words[1:], func(w string) bool { return !strings.HasPrefix(w, "-") })
+		return (marks || gone("CLAUDECODE")) && !inline && slices.ContainsFunc(words[1:], func(w string) bool { return !strings.HasPrefix(w, "-") })
 	}
 	return false
+}
+
+// Sets says whether the simple command names a setting of Git whose name begins with section, in lower case.
+func Sets(words []string, section string) bool {
+	if len(words) == 0 || shell.Program(words[0]) != "git" {
+		return false
+	}
+	sub, rest, _ := gitSub(words[1:])
+	return sub == "config" && slices.ContainsFunc(rest, func(w string) bool { return strings.HasPrefix(strings.ToLower(w), section) })
 }

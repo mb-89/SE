@@ -38,8 +38,8 @@ func TestMain(m *testing.M) {
 	}
 	if os.Getenv(aboveEnv) == "1" {
 		n := 0
-		for _, env := range (Real{}).Above() {
-			if env["SE_TEST_MARK"] != "" {
+		for _, p := range (Real{}).Above() {
+			if p.Env["SE_TEST_MARK"] != "" {
 				n++
 			}
 		}

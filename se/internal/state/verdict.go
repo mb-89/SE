@@ -38,7 +38,7 @@ func BlessStep(x sio.IO, id string) cli.Answer {
 		lines = append(lines, sio.Trailer{Key: k, Value: ts.Get(k)})
 	}
 	if err := KeepYes(x, lines); err != nil {
-		return cli.Fail(errid.StateWrite, "cannot write "+yesPath+" ("+err.Error()+")", "run se "+id+" again")
+		return cli.Fail(errid.StateWrite, "cannot keep the yes in the settings of Git ("+err.Error()+")", "run se "+id+" again")
 	}
 	c, err := x.VCS.CommitEmpty(id+" is blessed", lines)
 	if err != nil {

@@ -26,6 +26,7 @@ import (
 	"se/internal/process/guards/shell"
 	"se/internal/resolve"
 	"se/internal/settings"
+	"se/internal/vc"
 )
 
 // The standard names the element uses (contracts.json).
@@ -443,6 +444,9 @@ func (e *Element) verdicts(a *msg.Action, runs []shell.Run, at Place) []*msg.Ver
 		}
 		if what, repo := line.Filed(r.Words, r.Vars); what != "" && at.owns(repo) {
 			add(line.Entry{Rule: flowNew, Match: "gh", Cause: "gh files the " + what + " past the checks of the flow"})
+		}
+		if line.Sets(r.Words, vc.YesSection) {
+			add(line.Entry{Rule: Reserved, Cause: "only the prompt of SE keeps which yes the person gave here"})
 		}
 		if line.Unmasks(r.Words, r.Vars) {
 			add(line.Entry{Rule: Reserved, Cause: "without the marks of its session " + shell.Program(r.Words[0]) + " takes the agent for the person"})

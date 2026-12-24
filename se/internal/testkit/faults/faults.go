@@ -370,6 +370,13 @@ func (g git) DefaultBranch() (r0 string, r1 string, err error) {
 	return g.VersionControl.DefaultBranch()
 }
 
+func (g git) Setting(key string) (r0 string, err error) {
+	if err = g.d.fails("Setting", key); err != nil {
+		return
+	}
+	return g.VersionControl.Setting(key)
+}
+
 func (g git) SetHooks(script string, names ...string) (r0 map[string]string, err error) {
 	if err = g.d.fails("SetHooks"); err != nil {
 		return

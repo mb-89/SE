@@ -123,6 +123,12 @@ func (f *Fake) SetHooks(script string, names ...string) (map[string]string, erro
 	return others, nil
 }
 
+// Setting: see sio.VersionControl.
+func (r *Real) Setting(key string) (string, error) {
+	c, err := r.config()
+	return c.get(strings.ToLower(key)), err
+}
+
 // SetConfig: see sio.VersionControl.
 func (r *Real) SetConfig(key, value string) error {
 	if value == "" {

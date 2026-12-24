@@ -1,6 +1,7 @@
 package land
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
@@ -55,6 +56,37 @@ func TestAnAgentPushesNoYesOfItsOwn(t *testing.T) {
 			}
 			bless(t, g, real)
 			bless(t, g, copied)
+			return x, g
+		}, false, false},
+		"a true yes and one that the agent wrote behind it, in one message": {func(t *testing.T, x sio.IO, _ *files.Fake, g *vcs.Fake) (sio.IO, *vcs.Fake) {
+			forged := yes(real)
+			forged[3].Value = "def" // other files
+			if err := state.KeepYes(x, yes(real)); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := g.CommitEmpty("two", append(yes(real), forged...)); err != nil {
+				t.Fatal(err)
+			}
+			return x, g
+		}, false, false},
+		"two true ones in one message, after a squash": {func(t *testing.T, x sio.IO, _ *files.Fake, g *vcs.Fake) (sio.IO, *vcs.Fake) {
+			if err := errors.Join(state.KeepYes(x, yes(real)), state.KeepYes(x, yes(copied))); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := g.CommitEmpty("two", append(yes(real), yes(copied)...)); err != nil {
+				t.Fatal(err)
+			}
+			return x, g
+		}, false, true},
+		"a true yes, copied to another step": {func(t *testing.T, x sio.IO, _ *files.Fake, g *vcs.Fake) (sio.IO, *vcs.Fake) {
+			other := yes(real)
+			other[2].Value = "gate-6"
+			if err := state.KeepYes(x, yes(real)); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := g.CommitEmpty("gate-6 is blessed", other); err != nil {
+				t.Fatal(err)
+			}
 			return x, g
 		}, false, false},
 		"a yes of another machine": {func(t *testing.T, x sio.IO, _ *files.Fake, g *vcs.Fake) (sio.IO, *vcs.Fake) {
@@ -115,9 +147,9 @@ func TestAnAgentReleasesNothing(t *testing.T) {
 	mark := map[string]string{"CLAUDE_CODE_SESSION_ID": "s"}
 	for name, c := range map[string]struct {
 		own    map[string]string
-		above  []map[string]string
+		above  []sio.Running
 		person bool
-	}{"the marks": {mark, nil, false}, "the marks taken away": {nil, []map[string]string{{}, mark}, false}, "the person": {nil, []map[string]string{{"TERM": "xterm"}}, true}} {
+	}{"the marks": {mark, nil, false}, "the marks taken away": {nil, []sio.Running{{Name: "script"}, {Name: "sh", Env: mark}}, false}, "the person": {nil, []sio.Running{{Name: "sh"}}, true}} {
 		x, tree, g, p := releaseWorld(t)
 		commit(t, tree, g, "notes/a.txt", "feat: a")
 		x.Env, p.Over = c.own, c.above

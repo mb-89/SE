@@ -58,7 +58,7 @@ func unproven(x sio.IO, remote, ref, again string) *cli.Answer {
 		if slices.ContainsFunc(sent, func(s sio.Sent) bool { return s.ID == c.ID }) {
 			a := cli.Refuse(errid.LandPushBlocked, fmt.Sprintf("commit %.7s says that %s blessed %s, and no prompt of SE took that yes here", c.ID,
 				cmp.Or(c.Trailers.Get(vc.TrailerBlessed), "somebody"), cmp.Or(c.Trailers.Get(vc.TrailerStep), "it")),
-				"is the yes theirs, the person types "+again+" in a terminal of their own; else take the commit out, and ask them")
+				"is the yes theirs, the person types "+again+" in a terminal of their own; else take the commit out, and ask them"+state.Caller(x).Below())
 			return &a
 		}
 	}

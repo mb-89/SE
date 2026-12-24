@@ -1,6 +1,7 @@
 package app
 
 import (
+	"maps"
 	"path"
 	"path/filepath"
 	"slices"
@@ -56,6 +57,12 @@ func serveMCP(x sio.IO, args []string, t cli.Term) cli.Answer {
 	}
 	if s := x.Env[harness.SessionVar]; s != "" && x.Harness.Caller(x.Env).Chat == "" { // the harness names its session
 		x.Env = harness.WithChat(x.Env, s) // so a push or a retro of the agent reads the settings of its chat
+	} else if s == "" { // the server is never the person's, also where the harness names no session
+		x.Env = maps.Clone(x.Env)
+		if x.Env == nil {
+			x.Env = map[string]string{}
+		}
+		x.Env[sio.Marks()[1]] = "1"
 	}
 	line, err := commandLine(x, true)
 	if err != nil {
