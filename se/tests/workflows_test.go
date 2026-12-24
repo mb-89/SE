@@ -6,12 +6,15 @@ import (
 	"go/parser"
 	"go/token"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
 
 	"go.yaml.in/yaml/v3"
+
+	"se/internal/testkit/real"
 )
 
 // goRun finds each go test of a step that names its tests: the names, and the rest of the line with the packages.
@@ -131,6 +134,40 @@ func TestAnEmptyRunIsFound(t *testing.T) {
 		}
 		if got, _, err := emptyRuns(b, ".."); err != nil || len(got) != c.empty {
 			t.Errorf("%s on %s: %q, %v; want %d", c.run, c.on, got, err, c.empty)
+		}
+	}
+}
+
+// The job "real" fails when a test skips itself for want of SE_REAL=1. A test that starts a paid session skips itself there on purpose, and
+// says so with both names: such a skip made each run of the job red.
+func TestRealAPaidTestThatSkipsItselfFailsNoCheck(t *testing.T) {
+	if os.Getenv("SE_REAL") != "1" {
+		t.Skip("the step runs in bash: SE_REAL=1")
+	}
+	bash, err := exec.LookPath("bash")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile("../../.github/workflows/check.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	line := regexp.MustCompile(`(?m)^ +(! grep .*skipped\.txt.*)$`).FindSubmatch(b)
+	if line == nil {
+		t.Fatal("check.yml looks no more for a test that wants SE_REAL=1")
+	}
+	dir := t.TempDir()
+	for _, c := range []struct {
+		skips string
+		ok    bool
+	}{{"TestPaid: " + real.PaidSkip + "\n", true}, {"", true}, {"TestReal: the real daemon: SE_REAL=1\nTestPaid: " + real.PaidSkip + "\n", false}} {
+		if err := os.WriteFile(filepath.Join(dir, "skipped.txt"), []byte(c.skips), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		cmd := exec.Command(bash, "-eo", "pipefail", "-c", string(line[1])) // as GitHub starts it
+		cmd.Env = append(os.Environ(), "RUNNER_TEMP="+filepath.ToSlash(dir))
+		if err := cmd.Run(); (err == nil) != c.ok {
+			t.Errorf("after the skips %q the step ends with %v; want it to pass: %v", c.skips, err, c.ok)
 		}
 	}
 }

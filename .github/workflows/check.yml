@@ -113,7 +113,7 @@ jobs:
             /--- SKIP: / { print $3 ": " why[$3] }' "$RUNNER_TEMP/real.txt" | sort -u > "$RUNNER_TEMP/skipped.txt"
           { echo "### Not run on ${{ runner.os }}: $(wc -l < "$RUNNER_TEMP/skipped.txt") tests"; sed 's/^/- /' "$RUNNER_TEMP/skipped.txt"; } | tee -a "$GITHUB_STEP_SUMMARY"
           if [ -s "$RUNNER_TEMP/skipped.txt" ]; then echo "::warning::$(wc -l < "$RUNNER_TEMP/skipped.txt") real tests not run on ${{ runner.os }}: see the summary"; fi
-          ! grep "SE_REAL=1" "$RUNNER_TEMP/skipped.txt"
+          ! grep -v "SE_PAID=1" "$RUNNER_TEMP/skipped.txt" | grep "SE_REAL=1" # a paid test skips itself here on purpose
       # This repository has no open critical finding, error or warning: the first one fails the run. The informations are
       # listed, such as a rule that did not run, and never fail it. The first line of se findings has the count of each kind.
       - name: No errors and no warnings
