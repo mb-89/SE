@@ -138,9 +138,7 @@ func (p Place) call(ev sio.Event, env map[string]string) sio.Answer {
 		}
 		return sio.Answer{}
 	}
-	if f, ok := p.Files.(sio.Files); ok {
-		doors.Edits(f, ev, a, p.Mark)
-	}
+	doors.Edits(p.Files, ev, a, p.Mark)
 	out := sio.Answer{Event: ev.Kind}
 	v, err := check(p.Hub, a)
 	switch {
@@ -244,7 +242,7 @@ func unjudged(cause string) sio.Answer {
 }
 
 // unmarked says whether the client runs in an SE project whose se.yaml has no mark (sio.Unmarked).
-func unmarked(fs start.Reader) bool {
+func unmarked(fs sio.Files) bool {
 	if fs == nil {
 		return false
 	}
@@ -255,13 +253,13 @@ func unmarked(fs start.Reader) bool {
 // project says whether the client runs in an SE project: se.yaml in the repository's root marks it. Only there the
 // sentinel judges a call, and the band's feed is written; SE keeps no file in a foreign project, so the band shows ??
 // there.
-func project(fs start.Reader) bool {
+func project(fs sio.Files) bool {
 	return fs != nil && sio.IsProject(fs)
 }
 
 // identify gives the identity of SE for a session start (AB1.3): nothing where SE's status bar shows or after a
 // compaction; else the notice for the person and the context for the agent.
-func identify(ev sio.Event, env map[string]string, fs start.Reader) sio.Answer {
+func identify(ev sio.Event, env map[string]string, fs sio.Files) sio.Answer {
 	a := sio.Answer{Event: ev.Kind}
 	if ev.Kind != "session-start" || source(ev) == "compact" || start.BarShows(ev.Dialect, env, fs) {
 		return a

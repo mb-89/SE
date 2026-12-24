@@ -10,7 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"se/internal/agent/start"
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -442,6 +441,6 @@ func TestACallWaitsForASentinelThatStarts(t *testing.T) {
 }
 
 // Run answers one hook event on h, with fs to read the files of the identity at a session start (AB1.3).
-func Run(stdin []byte, env map[string]string, h sio.Hub, fs start.Reader) (int, string, string) {
+func Run(stdin []byte, env map[string]string, h sio.Hub, fs sio.Files) (int, string, string) {
 	return RunAt(stdin, env, Place{Hub: h, Files: fs})
 }

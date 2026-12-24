@@ -12,7 +12,6 @@ import (
 
 	"se/internal/agent"
 	"se/internal/agent/doors"
-	"se/internal/agent/start"
 	"se/internal/agent/statusbar"
 	"se/internal/agent/typed"
 	sio "se/internal/io"
@@ -39,7 +38,7 @@ func Caught(event string) bool {
 type Place struct {
 	Top   string // the top folder of the workspace
 	Hub   sio.Hub
-	Files start.Reader
+	Files sio.Files
 	Notes typed.Notes
 	Feed  *statusbar.Writer
 	// Clock says how old the state is that a session start gives back; nil: nobody says it.
