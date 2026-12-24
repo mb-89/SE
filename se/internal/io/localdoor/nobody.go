@@ -46,9 +46,6 @@ func (w waiting) Accept() (net.Conn, error) {
 	return c, nil
 }
 
-// Nobody is in each answer that the hub gives in place of the program that runs the door. The transcript of a session keeps it.
-const Nobody = "its parts start, or do not come back"
-
 // nobody says to a hook that SE did nothing for it. A tool call passes, and the agent and the person hear it.
 func nobody(w http.ResponseWriter, r *http.Request) {
 	if !strings.HasPrefix(r.URL.Path, "/hook/") {

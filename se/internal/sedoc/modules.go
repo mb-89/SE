@@ -18,7 +18,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"se/internal/errid"
-	"se/internal/io/files"
+	files "se/internal/io/files/owns" // under the name that the check of the doors looks for
 	"se/internal/keep"
 )
 

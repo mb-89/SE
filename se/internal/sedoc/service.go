@@ -19,7 +19,7 @@ import (
 
 	"se/internal/derived"
 	"se/internal/errid"
-	"se/internal/io/files"
+	"se/internal/io/files/owns"
 	sio "se/internal/io/port"
 	"se/internal/keep"
 	"se/internal/msg"
@@ -44,8 +44,8 @@ const Owner = "SE documents"
 
 // Owners gives the owner table of the service's files door: the default owners, and every other path of the
 // project to SE documents. A document may not be written into another element's folder.
-func Owners(def files.Owners) files.Owners {
-	out := files.Owners{files.Root: Owner}
+func Owners(def owns.Owners) owns.Owners {
+	out := owns.Owners{owns.Root: Owner}
 	for k, v := range def {
 		out[k] = v
 	}

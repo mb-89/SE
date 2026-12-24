@@ -470,10 +470,6 @@ func (r Real) List(dir string) ([]string, error) {
 	return out, nil
 }
 
-// Folder gives the folder dir of this machine as a read-only file system, for a reader that takes an fs.FS (such
-// as the benchmark's recording folder).
-func Folder(dir string) fs.FS { return os.DirFS(dir) }
-
 // asideMax is how many old files swap tries for a file in use: <name>.old, then .old1 to .old9.
 const asideMax = 10
 

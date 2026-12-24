@@ -15,7 +15,7 @@ import (
 
 	"golang.org/x/sys/windows"
 
-	"se/internal/io/files"
+	"se/internal/io/files/owns"
 	sio "se/internal/io/port"
 )
 
@@ -85,7 +85,7 @@ func Open(root string) (*Real, error) {
 	}
 	for _, d := range []string{".git", ".se"} {
 		if fi, err := os.Stat(filepath.Join(abs, d)); err == nil && fi.IsDir() {
-			r.mark = fmt.Sprintf("%s/%s%d-%d"+files.TempMark, d, marks, os.Getpid(), uintptr(r.h))
+			r.mark = fmt.Sprintf("%s/%s%d-%d"+owns.TempMark, d, marks, os.Getpid(), uintptr(r.h))
 			break
 		}
 	}

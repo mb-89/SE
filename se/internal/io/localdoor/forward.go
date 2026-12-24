@@ -8,7 +8,6 @@ import (
 	"io"
 	"net"
 	"net/http"
-	"net/url"
 	"os"
 	"runtime"
 	"strconv"
@@ -24,25 +23,6 @@ import (
 // passes. A SessionStart with no answer starts the hub (H11), unless SE's hub is off (SE_HUB_OFF=1, HUB1.3). A
 // SessionStart that still has no answer tells the agent so (PS3.7). Where no daemon can come, a program of its own
 // answers the start (Direct).
-
-// Wait is how long the harness waits for the answer to a hook event. A call or a prompt of the agent waits for SE no
-// longer than 2 s (H10). The hooks of a session's end share 1.5 s. An event that is rare, or whose answer the agent
-// needs, has the time that git and the checks need on a slow machine. For an edit and a compaction it is shorter, as the
-// harness waits all of it for a hub that hangs: their work goes on after it, and the next start waits for that. A typed
-// command is rare too, and the person waits for its answer: /se:new makes a repository, with nine starts of git.
-func Wait(event string) time.Duration {
-	switch event {
-	case "SessionStart":
-		return 30 * time.Second
-	case "PostToolUse":
-		return 12 * time.Second
-	case "PreCompact", "UserPromptExpansion":
-		return 10 * time.Second
-	case "SessionEnd":
-		return time.Second
-	}
-	return HookWait
-}
 
 // World is what the forwarder needs of the machine.
 type World struct {
@@ -62,29 +42,8 @@ type World struct {
 // machine one takes longer (hub.startWait), but the person waits for this hook: it says NoAnswer, and the hub comes.
 const StartWait = 4 * time.Second
 
-// HookWait is how long each other hook waits for a hub that starts.
-const HookWait = 2 * time.Second
-
 // pause is the time between two posts of a SessionStart that waits.
 const pause = 50 * time.Millisecond
-
-// The headers of a hook that carry the harness's variables (H5 and H10): the role and package of a session that SE
-// started, the entry point and the version of Claude Code, and, for a session start, the PATH of the session and the
-// file that sets it for the agent's shell. Claude Code's HTTP hooks fill the first two; the forwarder fills all.
-const (
-	RoleHeader       = "X-SE-Role"
-	PackageHeader    = "X-SE-Package"
-	EntrypointHeader = "X-SE-Entrypoint"
-	AgentHeader      = "X-SE-Agent"
-	PathHeader       = "X-SE-Path"
-	EnvFileHeader    = "X-SE-Env-File"
-)
-
-// Headers maps each header to the variable it carries.
-func Headers() map[string]string {
-	return map[string]string{RoleHeader: "SE_ROLE", PackageHeader: "SE_PACKAGE", EntrypointHeader: "CLAUDE_CODE_ENTRYPOINT",
-		AgentHeader: "AI_AGENT", PathHeader: "PATH", EnvFileHeader: "CLAUDE_ENV_FILE"}
-}
 
 // Forward posts the event in and gives what to print: the daemon's answer, or nothing when there is none.
 func Forward(w World, in []byte) string {
@@ -199,23 +158,6 @@ func escape(s string) string {
 		}
 	}
 	return b.String()
-}
-
-// Unescape gives the value that a header of a hook carries. The harness writes a value as it is.
-func Unescape(s string) string {
-	if v, err := url.PathUnescape(s); err == nil {
-		return v
-	}
-	return s
-}
-
-// Event gives the name of the hook event in; "" when it is none.
-func Event(in []byte) string {
-	var m struct {
-		Hook string `json:"hook_event_name"`
-	}
-	_ = json.Unmarshal(in, &m)
-	return m.Hook
 }
 
 // isStart says whether in is a SessionStart.

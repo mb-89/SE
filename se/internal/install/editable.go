@@ -18,6 +18,7 @@ import (
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/files/owns"
 	"se/internal/io/port"
 	"se/internal/msg"
 	"se/internal/resolve"
@@ -204,7 +205,7 @@ func contentOf(x sio.IO, dir string) (string, error) {
 	if x.At != nil {
 		y := x.At(dir)
 		if ps, ok := tracked(y, dir); ok {
-			return files.TreeHash(y.Files.Read, ps)
+			return owns.TreeHash(y.Files.Read, ps)
 		}
 	}
 	ps, err := below(x, dir+"/")
@@ -213,7 +214,7 @@ func contentOf(x sio.IO, dir string) (string, error) {
 	}
 	ps = slices.DeleteFunc(ps, func(p string) bool { return strings.HasPrefix(p, ".git/") })
 	slices.Sort(ps)
-	return files.TreeHash(func(p string) ([]byte, error) { return x.Files.Read(dir + "/" + p) }, ps)
+	return owns.TreeHash(func(p string) ([]byte, error) { return x.Files.Read(dir + "/" + p) }, ps)
 }
 
 // tracked gives the files of the folder dir that Git tracks or would track, as the repository of y names them; false with

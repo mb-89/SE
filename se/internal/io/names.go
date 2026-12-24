@@ -6,6 +6,8 @@ import "se/internal/io/port"
 type (
 	Added       = port.Added
 	Answer      = port.Answer
+	AskedIssue  = port.AskedIssue
+	Asker       = port.Asker
 	Bucket      = port.Bucket
 	Caller      = port.Caller
 	Change      = port.Change

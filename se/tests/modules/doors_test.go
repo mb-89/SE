@@ -37,7 +37,7 @@ func raw() map[string]string {
 // A module gets the doors through the gate, which lets through what its manifest names (se/internal/gate). So no module opens one
 // by itself: the call stands in a call of the gate, or its file is in raw.
 func TestNoModuleOpensADoorPastTheGate(t *testing.T) {
-	doors := map[string][]string{"files": {"Real", "Folder"}, "vcs": {"Real", "In", "At", "Beside"}, "programs": {"Real"}, "harness": {"NewReal"}, "world": {"Disk", "Git", "IO", "Installation"}}
+	doors := map[string][]string{"files": {"Real", "Folder"}, "owns": {"Folder"}, "vcs": {"Real", "In", "At", "Beside"}, "programs": {"Real"}, "harness": {"NewReal"}, "world": {"Disk", "Git", "IO", "Installation"}}
 	code, open := codeOf(t), raw()
 	root, all := goFiles(t)
 	for _, f := range all {

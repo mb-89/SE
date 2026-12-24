@@ -1,4 +1,4 @@
-package localdoor
+package talk
 
 import (
 	"net/url"

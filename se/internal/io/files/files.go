@@ -8,14 +8,24 @@ import (
 	"path"
 	"strings"
 
+	"se/internal/io/files/owns"
 	sio "se/internal/io/port"
 )
 
-// Owners maps an owned path to the element that owns it. A key that ends in "/" is a folder.
-type Owners map[string]string
+// Owners says who owns a path. The owners and the local paths come from the modules' owns: (MOD1.5): se main merges them
+// (resolve.Owns) and hands them to the door in Rules. The door keeps no table of its own.
+type Owners = owns.Owners
 
-// The owners and the local paths come from the modules' owns: (MOD1.5): se main merges them (resolve.Owns) and
-// hands them to the door in Rules. The door keeps no table of its own.
+// Installer is the one module that writes the installation (C01).
+const Installer = "install"
+
+const (
+	Root     = owns.Root
+	TempMark = owns.TempMark
+)
+
+// Folder is owns.Folder.
+var Folder = owns.Folder
 
 // IsLocal says whether p is one of the local paths: a path that ends in "/" is a folder.
 func IsLocal(local []string, p string) bool {
@@ -27,10 +37,6 @@ func IsLocal(local []string, p string) bool {
 	return false
 }
 
-// TempMark is in the name of each temp file that a write of this door makes: .<file>.tmp-<number>. Git never adds a file
-// with such a name (exclude).
-const TempMark = ".tmp-"
-
 // tempNames is the pattern of these names for Git.
 const tempNames = ".*" + TempMark + "[0-9]*"
 
@@ -39,24 +45,6 @@ func IsTemp(p string) bool {
 	name := path.Base(p)
 	i := strings.LastIndex(name, TempMark)
 	return i > 0 && name[0] == '.' && strings.Trim(name[i+len(TempMark):], "0123456789") == ""
-}
-
-// Installer is the one module that writes the installation (C01).
-const Installer = "install"
-
-// Owner names the element that owns p, or "" if no element does.
-// Root is the key of the owner of every path that no other key names: the shortest prefix (SET1.1, documents).
-const Root = "/"
-
-func (o Owners) Owner(p string) string {
-	best, owner := "", ""
-	for k, v := range o {
-		ok := p == k || k == Root || (strings.HasSuffix(k, "/") && strings.HasPrefix(p, k))
-		if ok && len(k) > len(best) {
-			best, owner = k, v
-		}
-	}
-	return owner
 }
 
 // Rules are the checks both modules share.

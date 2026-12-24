@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"se/internal/io/localdoor"
+	"se/internal/io/localdoor/talk"
 	sio "se/internal/io/port"
 	"se/internal/items"
 	"se/internal/msg"
@@ -470,16 +470,16 @@ func (c *session) request(m message) {
 		_ = json.Unmarshal(m.Params, &p)
 		c.folders = nil
 		for _, f := range p.Folders {
-			c.folders = append(c.folders, &folder{dir: localdoor.PathOf(f.URI)})
+			c.folders = append(c.folders, &folder{dir: talk.PathOf(f.URI)})
 		}
 		if len(p.Folders) == 0 {
-			if dir := localdoor.PathOf(p.Root); dir != "" {
+			if dir := talk.PathOf(p.Root); dir != "" {
 				c.folders = append(c.folders, &folder{dir: dir})
 			} else if p.Path != "" {
 				c.folders = append(c.folders, &folder{dir: slashed(p.Path)})
 			}
 		}
-		info, _ := json.Marshal(map[string]any{"capabilities": json.RawMessage(localdoor.LSPCapabilities),
+		info, _ := json.Marshal(map[string]any{"capabilities": json.RawMessage(talk.LSPCapabilities),
 			"serverInfo": map[string]string{"name": "se", "version": c.s.o.Version}})
 		c.send(message{ID: m.ID, Result: info})
 	case "shutdown":
@@ -594,14 +594,14 @@ func (c *session) open() {
 
 // place finds the workspace of the document: the one with the longest top folder that holds it. The caller holds c.mu.
 func (c *session) place(d *document) {
-	file := localdoor.PathOf(d.uri)
+	file := talk.PathOf(d.uri)
 	for _, f := range c.folders {
 		if f.space == nil || d.space != nil && len(d.space.place.Top) >= len(f.space.place.Top) {
 			continue
 		}
 		if p, ok := below(f.space.place.Top, file); ok {
 			d.space, d.path = f.space, p
-			key, uri := f.space.place.Top+"\x00"+p, localdoor.URIOf(f.space.place.Top, p)
+			key, uri := f.space.place.Top+"\x00"+p, talk.URIOf(f.space.place.Top, p)
 			if c.uris[key] == "" && uri != d.uri && c.told[uri] != "" { // the editor writes this URI in another way
 				c.tell(uri, nil, nil)
 			}
@@ -630,7 +630,7 @@ func (c *session) publish(sp *space, p string) {
 	}
 	uri := c.uris[sp.place.Top+"\x00"+p]
 	if uri == "" {
-		uri = localdoor.URIOf(sp.place.Top, p)
+		uri = talk.URIOf(sp.place.Top, p)
 	}
 	fs := sp.of(p)
 	d := c.docs[uri]

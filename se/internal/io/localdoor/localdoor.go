@@ -9,10 +9,7 @@ import (
 	"cmp"
 	"crypto/rand"
 	"crypto/subtle"
-	"encoding/hex"
-	"encoding/json"
 	"errors"
-	"hash/fnv"
 	"io"
 	"mime"
 	"net"
@@ -27,102 +24,9 @@ import (
 
 	"se/internal/errid"
 	"se/internal/io/clock"
-	sio "se/internal/io/port"
+	"se/internal/io/localdoor/talk"
 	"se/internal/msg"
 )
-
-// The port range of the door (H2): under the ephemeral ranges of Linux (32768) and Windows (49152).
-const (
-	First = 27183
-	Last  = 27214
-)
-
-// MaxBody is the largest body the door reads (H6). The hook of an edit holds the file before and after it.
-const MaxBody = 64 << 20
-
-// HubDirEnv names the runtime folder of a test or development SE (hub.DirEnv): the door then takes a random port
-// and keeps its config in that folder (H4).
-const HubDirEnv = sio.HubDirEnv
-
-// Remedy is what the person does when the port is taken or none is free.
-const Remedy = "run RUNME setup install --new-port; it takes another free port and writes the hooks again"
-
-// Config is hook.json: the door's port and token (H3).
-type Config struct {
-	Port  int    `json:"port"`
-	Token string `json:"token"`
-	was   int    // the port before this one, which another program held; 0: none
-}
-
-// Bytes gives hook.json.
-func (c Config) Bytes() []byte {
-	b, _ := json.MarshalIndent(c, "", "  ")
-	return append(b, '\n')
-}
-
-// Decode reads hook.json; a broken file, no port or no token is the error errid.HubPortConfig.
-func Decode(b []byte) (Config, error) {
-	var c Config
-	if err := json.Unmarshal(b, &c); err != nil || c.Port <= 0 || c.Port > 65535 || c.Token == "" {
-		cause := "hook.json names no port and token"
-		if err != nil {
-			cause = "hook.json is broken: " + err.Error()
-		}
-		return Config{}, refusal(errid.HubPortConfig, cause, `hook.json is {"port": <1..65535>, "token": "<hex>"}`,
-			"run RUNME setup install --new-port; it writes hook.json again")
-	}
-	return c, nil
-}
-
-// ConfigPath gives the path of hook.json: in SE_HUB_DIR when it is set, else in SE's folder of the user config
-// folder of the system goos (Go's os.UserConfigDir, with the home folder home).
-func ConfigPath(env map[string]string, goos, home string) string {
-	if d := env[HubDirEnv]; d != "" {
-		return d + "/hook.json"
-	}
-	var dir string
-	switch goos {
-	case "windows":
-		dir = env["APPDATA"]
-		if dir == "" {
-			dir = home + "/AppData/Roaming"
-		}
-	case "darwin", "ios":
-		dir = home + "/Library/Application Support"
-	default:
-		dir = env["XDG_CONFIG_HOME"]
-		if dir == "" {
-			dir = home + "/.config"
-		}
-	}
-	return dir + "/se/hook.json"
-}
-
-// HooksPath gives the path of the file in which Claude Code reads the hooks of SE, with the home folder home.
-func HooksPath(env map[string]string, home string) string {
-	return cmp.Or(strings.TrimSuffix(env["CLAUDE_CONFIG_DIR"], "/"), home+"/.claude") + "/skills/se/hooks/hooks.json"
-}
-
-// StartAt gives the first port to try for the user: the range's start plus a hash of the name, mod the range.
-func StartAt(user string) int {
-	h := fnv.New32a()
-	_, _ = h.Write([]byte(user))
-	return First + int(h.Sum32()%uint32(Last-First+1))
-}
-
-// Choose gives the first port of the range, from the port from on and round the range, that is not taken; none: the error
-// errid.HubPortNone.
-func Choose(from int, taken func(port int) bool) (int, error) {
-	n := Last - First + 1
-	s := max(from-First, 0)
-	for i := range n {
-		if p := First + (s+i)%n; !taken(p) {
-			return p, nil
-		}
-	}
-	return 0, refusal(errid.HubPortNone, "every port of "+strconv.Itoa(First)+" to "+strconv.Itoa(Last)+" answers",
-		"a free loopback port for SE's local door", "stop a program that holds these ports, then "+Remedy)
-}
 
 // Answers says whether something listens on the loopback port: the real probe of Choose.
 func Answers(port int) bool {
@@ -134,21 +38,7 @@ func Answers(port int) bool {
 	return true
 }
 
-// NewToken gives a token of 32 random bytes from r, as hex (H5).
-func NewToken(r io.Reader) (string, error) {
-	b := make([]byte, 32)
-	if _, err := io.ReadFull(r, b); err != nil {
-		return "", err
-	}
-	return hex.EncodeToString(b), nil
-}
-
 func addr(port int) string { return "127.0.0.1:" + strconv.Itoa(port) }
-
-// refusal gives the error with its ID (DEC-U81).
-func refusal(id errid.ID, cause, expectation, remedy string) *msg.Refusal {
-	return msg.Refuse(id, cause, expectation, remedy)
-}
 
 // Route answers one post on the route: name is the rest of the path (the harness of a hook), body the JSON body,
 // header gives a header of the post. Its answer is the JSON body of the reply.
@@ -288,7 +178,7 @@ func (s Setup) socket() (net.Listener, Config, error) {
 		if rnd == nil {
 			rnd = rand.Reader
 		}
-		token, err := NewToken(rnd)
+		token, err := talk.NewToken(rnd)
 		if err != nil {
 			return nil, cfg, err
 		}
@@ -330,12 +220,12 @@ func (s Setup) move(path string, cfg Config) (net.Listener, Config, error) {
 	if err != nil {
 		return nil, cfg, err
 	}
-	now := Config{Port: port, Token: cfg.Token, was: cfg.Port}
+	now := Config{Port: port, Token: cfg.Token, Was: cfg.Port}
 	if err := s.Write(path, now.Bytes()); err != nil {
 		_ = ln.Close()
 		return nil, cfg, err
 	}
-	hooks := HooksPath(s.Env, s.Home)
+	hooks := talk.HooksPath(s.Env, s.Home)
 	if b, err := s.Read(hooks); err == nil && s.Env[HubDirEnv] == "" { // that file is of the hub of the person alone
 		_ = s.Write(hooks, bytes.ReplaceAll(b, []byte(addr(cfg.Port)+"/"), []byte(addr(port)+"/")))
 	}
@@ -359,8 +249,8 @@ func Open(s Setup) (stop func(), err error) {
 	case err != nil:
 		return nothing, err
 	}
-	if was := cmp.Or(s.Env[wasEnv], strconv.Itoa(cfg.was)); was != "0" && s.Refuse != nil {
-		s.Refuse(refusal(errid.HubPortTaken, "another program holds the port "+was+" of SE's hooks, so SE took the port "+strconv.Itoa(cfg.Port),
+	if was := cmp.Or(s.Env[wasEnv], strconv.Itoa(cfg.Was)); was != "0" && s.Refuse != nil {
+		s.Refuse(msg.Refuse(errid.HubPortTaken, "another program holds the port "+was+" of SE's hooks, so SE took the port "+strconv.Itoa(cfg.Port),
 			"the sentinel checks each tool call; a session that was open before still asks the old port", "start each open session again"))
 	}
 	d := New(cfg)

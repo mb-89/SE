@@ -3,6 +3,7 @@
 package port
 
 import (
+	"encoding/json"
 	"errors"
 	stdio "io"
 	"path"
@@ -369,6 +370,21 @@ type OS interface {
 	Users(pkg string) ([]string, error)
 	// Packages gives the packages on the machine with their versions.
 	Packages() (map[string]string, error)
+}
+
+// Asker reads an issue as GitHub has it now, with no sign-in, no saved answer and no other program in between: what it gives is
+// what anybody sees there. A repository that is not public answers nothing.
+type Asker interface {
+	// Open gives nil where GitHub answers for the repository "owner/name".
+	Open(repo string) error
+	// Issue gives the issue with all its comments, oldest first.
+	Issue(repo string, number int) (AskedIssue, error)
+}
+
+// AskedIssue is such an issue: its text, and each comment as GitHub gives it (JSON).
+type AskedIssue struct {
+	Body     string
+	Comments []json.RawMessage
 }
 
 // NoManager is the cause of a package operation on a machine with no system package manager (C44 error 1).
