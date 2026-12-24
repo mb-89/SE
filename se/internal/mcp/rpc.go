@@ -33,29 +33,30 @@ func readRPC(line []byte) (m rpc, answer bool, e *rpcError) {
 		return m, true, &rpcError{-32600, "invalid request: not one JSON-RPC object (batches are not supported)"}
 	}
 	method, hasMethod := o["method"]
-	if !hasMethod && (o["result"] != nil || o["error"] != nil) {
-		return m, false, nil // a response
-	}
 	m.ID, m.Params = o["id"], o["params"]
 	var id any
-	if m.ID != nil && (json.Unmarshal(m.ID, &id) != nil || !is[string](id) && !is[float64](id)) { // null is no id in MCP
+	badID := m.ID != nil && (json.Unmarshal(m.ID, &id) != nil || !is[string](id) && !is[float64](id)) // null is no id in MCP
+	if badID {
 		m.ID = nil
-		return m, true, &rpcError{-32600, "invalid request: the id must be a string or a number"}
 	}
-	var version string
-	if json.Unmarshal(o["jsonrpc"], &version) != nil || version != "2.0" {
-		return m, true, &rpcError{-32600, `invalid request: jsonrpc must be "2.0"`}
-	}
-	if !hasMethod || json.Unmarshal(method, &m.Method) != nil {
-		return m, true, &rpcError{-32600, "invalid request: no method"}
-	}
-	if m.ID == nil {
+	var version, why string
+	switch p := bytes.TrimSpace(m.Params); {
+	case !hasMethod && (o["result"] != nil || o["error"] != nil):
+		return m, false, nil // a response
+	case badID:
+		why = "the id must be a string or a number"
+	case json.Unmarshal(o["jsonrpc"], &version) != nil || version != "2.0":
+		why = `jsonrpc must be "2.0"`
+	case !hasMethod || json.Unmarshal(method, &m.Method) != nil:
+		why = "no method"
+	case m.ID == nil:
 		return m, false, nil // a notification (notifications/initialized, cancelled): no answer
-	}
-	if p := bytes.TrimSpace(m.Params); len(p) > 0 && p[0] != '{' {
+	case len(p) > 0 && p[0] != '{':
 		return m, true, &rpcError{-32602, "invalid params: params must be an object"}
+	default:
+		return m, true, nil
 	}
-	return m, true, nil
+	return m, true, &rpcError{-32600, "invalid request: " + why}
 }
 
 // reply is the JSON-RPC answer to the request ID: the result, or the error. An error to a message whose id could

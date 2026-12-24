@@ -35,11 +35,8 @@ const Instance = agent.ModuleName
 // Wait is how long a call waits for its answer (AB1 D2).
 const Wait = 2 * time.Second
 
-// The names the client uses.
-const (
-	EventsName = "session/events"
-	CheckName  = doors.CheckName
-)
+// EventsName is the value that the client writes.
+const EventsName = "session/events"
 
 // Answer gives the answer of the place to one hook event; env is the environment of its session. One that says nothing lets
 // the event pass.
@@ -49,10 +46,10 @@ func (p Place) Answer(ev sio.Event, env map[string]string) sio.Answer {
 	}
 	switch ev.Kind {
 	case "prompt":
+		if p.Hub == nil && !p.project() {
+			return sio.Answer{}
+		}
 		if p.Hub == nil {
-			if !p.project() {
-				return sio.Answer{}
-			}
 			return unfinished("UserPromptSubmit", noHub, ev)
 		}
 		back := p.work(ev, env) // the settings of the chat come first
@@ -318,8 +315,8 @@ func check(h sio.Hub, a *msg.Action) (*msg.Verdict, error) {
 	// The part that answers starts a moment after the workspace opens, or after se new made it a project: a call of that moment
 	// waits for it and does not go unchecked. No responder means that nobody has the request, so to ask again is safe.
 	c := clock.Real{}
-	ms, err := p.Call(CheckName, a)
-	for end := c.Now().Add(judgeWait); starting(err) && c.Now().Before(end); ms, err = p.Call(CheckName, a) {
+	ms, err := p.Call(doors.CheckName, a)
+	for end := c.Now().Add(judgeWait); starting(err) && c.Now().Before(end); ms, err = p.Call(doors.CheckName, a) {
 		<-c.After(judgeEvery)
 	}
 	if err != nil {
@@ -330,8 +327,8 @@ func check(h sio.Hub, a *msg.Action) (*msg.Verdict, error) {
 			return v, nil
 		}
 	}
-	return nil, msg.Refuse(errid.AgentVerdictNone, fmt.Sprintf("%s gave %d messages, and not one verdict", CheckName, len(ms)),
-		CheckName+" gives one verdict", "run RUNME setup install, which starts a new hub")
+	return nil, msg.Refuse(errid.AgentVerdictNone, fmt.Sprintf("%s gave %d messages, and not one verdict", doors.CheckName, len(ms)),
+		doors.CheckName+" gives one verdict", "run RUNME setup install, which starts a new hub")
 }
 
 // session gives the session message of a session event, or false (A3). The role and package come from env (A5).

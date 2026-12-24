@@ -245,14 +245,14 @@ func result(text string, isError bool) map[string]any {
 
 // Description gives the MCP description of a tool: its purpose, its help, and what it does for the agent.
 func Description(t resolve.Tool) string {
-	parts := []string{t.Purpose + "."}
+	text := t.Purpose + "."
 	if t.Help != "" {
-		parts = append(parts, t.Help)
+		text += " " + t.Help
 	}
 	if s := t.Places[resolve.PlaceTool]; s != "" {
-		parts = append(parts, "For the agent: "+s+".")
+		text += " For the agent: " + s + "."
 	}
-	return strings.Join(parts, " ")
+	return text
 }
 
 // kind is what an input type is in JSON: the type in the schema, the values that it takes, in words, and whether v is one.

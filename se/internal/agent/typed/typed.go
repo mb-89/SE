@@ -193,11 +193,8 @@ func (h Hook) Prompt(ev sio.Event) (sio.Answer, bool) {
 		return sio.Answer{}, false
 	}
 	b, err := h.Notes.Read(n)
-	if err != nil || len(b) == 0 {
+	if err != nil || len(b) == 0 || h.Notes.Delete(n) != nil { // told again next time rather than twice now
 		return sio.Answer{}, false
-	}
-	if err := h.Notes.Delete(n); err != nil {
-		return sio.Answer{}, false // told again next time rather than twice now
 	}
 	return sio.Answer{Event: ev.Kind, Context: "SE ran these typed commands of the person since your last turn " +
 		"(no model turn ran for them):\n" + string(b)}, true
