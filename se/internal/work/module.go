@@ -57,8 +57,8 @@ type Module struct {
 	saved  string         // the file that the queue comes from (Waiting.File)
 	queued time.Time      // when the queue that work/packages holds was read from GitHub; zero: none
 	counts map[string]any // the counts of the values as they came last; nil: none read yet
-	defs   []wstate.Step   // the step definitions of the last derivation
-	last   *wstate.States  // the states of the last derivation; nil: none yet
+	defs   []wstate.Step  // the step definitions of the last derivation
+	last   *wstate.States // the states of the last derivation; nil: none yet
 	fault  *Fault         // why the last derivation failed; nil: it did not
 	past   readGit        // what is known of the history
 	at     tip            // the history that the last derivation read

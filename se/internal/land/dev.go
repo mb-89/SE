@@ -15,7 +15,6 @@ import (
 	"se/internal/derived"
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/io/vcs"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/state"
 	"se/internal/testsel"

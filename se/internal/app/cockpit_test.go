@@ -2,7 +2,7 @@ package app
 
 import (
 	sio "se/internal/io"
-	"se/internal/said"
+	texts "se/internal/said"
 	"strings"
 	"testing"
 
@@ -38,7 +38,7 @@ func TestCockpitWithoutOrigin(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := data.CockpitLink(repo); got != said.Cockpit {
-		t.Errorf("the link: %q; want %q", got, said.Cockpit)
+	if got := data.CockpitLink(repo); got != texts.Cockpit {
+		t.Errorf("the link: %q; want %q", got, texts.Cockpit)
 	}
 }

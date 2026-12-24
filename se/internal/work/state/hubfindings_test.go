@@ -1,4 +1,4 @@
-package counts
+package state
 
 import (
 	"slices"
@@ -7,12 +7,13 @@ import (
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/testkit/hubkit"
+	"se/internal/work/counts"
 )
 
 // T4 (HUB1.9): a critical finding of the machine in findings/hub counts in the C slot of work/state, beside the
 // findings of the modules.
 func TestCCountHasHubFindings(t *testing.T) {
-	h := hubkit.New(t, "work")
+	h := hubkit.New(t, instance)
 	h.Given("findings/checks", "finding/i2-w1.yaml")
 	h.GivenMessages("findings/hub", &msg.Finding{Type: "finding", V: msg.Version("finding"), ID: "hub.port.taken",
 		Rule: "hub.port.taken", Severity: "critical", Cause: "the port 27190 of SE's local door is taken",
@@ -26,9 +27,9 @@ func TestCCountHasHubFindings(t *testing.T) {
 }
 
 // While a writer of findings has not written yet, nobody knows what it will find: the zero counts stay "?", and the
-// finding that is there  Once each writer that writes at the start of a workspace wrote its set, they are 0.
+// finding that is there counts. Once each writer that writes at the start of a workspace wrote its set, they are 0.
 func TestCountsAreUnknownUntilEachWriterWrote(t *testing.T) {
-	h := hubkit.New(t, "work")
+	h := hubkit.New(t, instance)
 	h.GivenMessages("findings/hub", &msg.Finding{Type: "finding", V: msg.Version("finding"), ID: "hub.port.taken",
 		Rule: "hub.port.taken", Severity: "critical", Cause: "port 4222 is taken", Expectation: "the local door has its port",
 		Remedy: "stop the other program on port 4222", Link: "se help hub.port.taken"})
@@ -38,7 +39,7 @@ func TestCountsAreUnknownUntilEachWriterWrote(t *testing.T) {
 		if i == len(writers) {
 			want = 0
 		}
-		counts, err := ReadCounts(h.Port())
+		counts, err := counts.ReadCounts(h.Port())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -68,7 +69,7 @@ func TestEachWriterOfFindingsIsWaitedForOrNot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	known := append(silent(), "findings/hub", "findings/checks", "findings/process", "findings/settings")
+	known := append(counts.Silent(), "findings/hub", "findings/checks", "findings/process", "findings/settings")
 	n := 0
 	for _, m := range ms {
 		for _, p := range m.Ports {

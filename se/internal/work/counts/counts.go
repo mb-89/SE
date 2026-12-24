@@ -94,18 +94,18 @@ func Counts(v sio.Value) (map[string]any, error) {
 	return out, nil
 }
 
-// silent are the members of Findings that a workspace can be without after its start, so a count cannot wait for them:
+// Silent are the members of Findings that a workspace can be without after its start, so a count cannot wait for them:
 // findings/se gets a fault of SE from the command that had it, findings/items comes with the item index, which a process
 // with no daemon starts at the first ask, nothing writes findings/install yet, and findings/toolfile is written only in a
 // project with a tool file.
-func silent() []string {
+func Silent() []string {
 	return []string{"findings/se", "findings/items", "findings/install", "findings/toolfile"}
 }
 
 // Settled says whether v, the family Findings, has the findings of each writer that gives them at the start of a
 // workspace. Until then no count of them is a zero, and nobody can say that there is no finding.
 func Settled(v sio.Value) bool {
-	return v.Provided && !slices.ContainsFunc(v.Missing, func(m string) bool { return !slices.Contains(silent(), m) })
+	return v.Provided && !slices.ContainsFunc(v.Missing, func(m string) bool { return !slices.Contains(Silent(), m) })
 }
 
 // Critical puts the count of the open critical findings into s as it is now. Each reader of work/state calls it: such a
