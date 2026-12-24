@@ -351,11 +351,10 @@ func notInForce(probs []*msg.Refusal) []msg.Message {
 			f = finding(p.ID.String(), p)
 			f.Severity = "error"
 		}
-		if seen[f.ID] {
-			continue
+		if !seen[f.ID] {
+			seen[f.ID] = true
+			out = append(out, f)
 		}
-		seen[f.ID] = true
-		out = append(out, f)
 	}
 	return out
 }

@@ -8,12 +8,11 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"se/internal/sentinel"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
-
-	"se/internal/sentinel"
 
 	"se/internal/agent"
 	"se/internal/cli"

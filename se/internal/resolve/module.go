@@ -1,6 +1,7 @@
 package resolve
 
 import (
+	"cmp"
 	_ "embed"
 	"fmt"
 	"slices"
@@ -195,21 +196,15 @@ func cause(es []cueerrors.Error) string {
 
 // fieldName writes a path as the field of a manifest: commands[0].purpose.
 func fieldName(p []string) string {
-	var b strings.Builder
+	out := ""
 	for _, s := range p {
 		if _, err := strconv.Atoi(s); err == nil {
-			b.WriteString("[" + s + "]")
-			continue
+			out += "[" + s + "]"
+		} else {
+			out += "." + strings.Trim(s, `"`)
 		}
-		if b.Len() > 0 {
-			b.WriteString(".")
-		}
-		b.WriteString(strings.Trim(s, `"`))
 	}
-	if b.Len() == 0 {
-		return "the file"
-	}
-	return b.String()
+	return cmp.Or(strings.TrimPrefix(out, "."), "the file")
 }
 
 // remedyAt gives the @remedy of the nearest field on the path p that has one.

@@ -558,12 +558,12 @@ func pinsText(pins []use) string {
 // sibling gives the address of the repository name beside the repository at url: the last part of the address
 // replaced, its .git kept (old SE's finding, step 3).
 func sibling(url, name string) string {
-	u := strings.TrimRight(url, "/\\")
-	suffix := ""
-	if strings.HasSuffix(u, ".git") {
-		u, suffix = strings.TrimSuffix(u, ".git"), ".git"
+	u, git := strings.CutSuffix(strings.TrimRight(url, "/\\"), ".git")
+	u = u[:strings.LastIndexAny(u, "/\\:")+1] + name
+	if git {
+		u += ".git"
 	}
-	return u[:strings.LastIndexAny(u, "/\\:")+1] + name + suffix
+	return u
 }
 
 func firstLine(err error) string {
