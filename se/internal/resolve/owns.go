@@ -69,6 +69,9 @@ func Owns(ms []*Manifest) (Table, []*msg.Refusal) {
 			}
 		}
 		t.Hooks = append(t.Hooks, m.Hooks...)
+		for _, name := range m.Apart {
+			t.Apart = append(t.Apart, Apart{name, m.Element})
+		}
 		for _, a := range m.Agents {
 			t.Agents[path.Base(a)] = path.Join(path.Dir(strings.TrimPrefix(m.Path(), "se/")), a)
 		}
@@ -86,11 +89,6 @@ func Owns(ms []*Manifest) (Table, []*msg.Refusal) {
 	}
 	slices.Sort(t.Local)
 	t.Parts = partsInOrder(ms)
-	for _, m := range ms {
-		for _, name := range m.Apart {
-			t.Apart = append(t.Apart, Apart{name, m.Element})
-		}
-	}
 	return t, errs
 }
 
@@ -132,8 +130,7 @@ func partsInOrder(ms []*Manifest) []string {
 // BuiltinTable gives the table of the modules built into SE. The built-in modules own each path once, so it has no
 // error; a module.yaml that does not load is a broken build.
 func BuiltinTable() Table {
-	fsys, root := Builtin()
-	ms, err := Load(fsys, root)
+	ms, err := Load(Builtin())
 	if err != nil {
 		panic("the built-in modules do not load: " + err.Error())
 	}

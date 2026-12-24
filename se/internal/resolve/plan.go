@@ -154,17 +154,10 @@ func shown(m *Manifest, d msg.Decl, modules []*Manifest, names msg.Names) []msg.
 func fault(f msg.Fault) *msg.Refusal {
 	r := f.Refusal
 	r.Cause = f.At + ": " + r.Cause
-	switch {
-	case f.Kind == msg.TwoLeads:
-		r.ID = errid.ResolveWriterTwo
-	case f.Kind == msg.NoLead:
-		r.ID = errid.ResolveNameMissing
-	case f.Kind == msg.Mismatch:
-		r.ID = errid.ResolveTypeMismatch
-	case f.Kind == msg.NoSuch:
-		r.ID = errid.ResolveNameUnknown
-	default:
-		r.ID = errid.ResolvePortBad
+	r.ID = errid.ResolvePortBad
+	if id, ok := map[msg.FaultKind]errid.ID{msg.TwoLeads: errid.ResolveWriterTwo, msg.NoLead: errid.ResolveNameMissing,
+		msg.Mismatch: errid.ResolveTypeMismatch, msg.NoSuch: errid.ResolveNameUnknown}[f.Kind]; ok {
+		r.ID = id
 	}
 	return &r
 }
@@ -181,8 +174,7 @@ func Reload(old *Plan, p Project, names msg.Names, modules []*Manifest) (*Plan, 
 
 // BuiltinPlan gives the plan of the built-in modules (se.Modules) for an empty project.
 func BuiltinPlan(names msg.Names) (*Plan, []*msg.Refusal) {
-	fsys, root := Builtin()
-	ms, err := Load(fsys, root)
+	ms, err := Load(Builtin())
 	if err != nil {
 		return nil, []*msg.Refusal{msg.Refuse(errid.ResolvePortBad, err.Error(), "the built-in modules load",
 			"correct the module.yaml the cause names")}

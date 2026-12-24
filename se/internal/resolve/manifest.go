@@ -10,6 +10,7 @@ package resolve
 
 import (
 	"bytes"
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -150,17 +151,10 @@ type Names []string
 // UnmarshalYAML reads one name or a list.
 func (n *Names) UnmarshalYAML(v *yaml.Node) error {
 	if v.Kind == yaml.SequenceNode {
-		var l []string
-		err := v.Decode(&l)
-		*n = l
-		return err
+		return v.Decode((*[]string)(n))
 	}
-	var one string
-	if err := v.Decode(&one); err != nil {
-		return err
-	}
-	*n = Names{one}
-	return nil
+	*n = Names{""}
+	return v.Decode(&(*n)[0])
 }
 
 // Command is one command: the words after `se`, its purpose (C5) and what it does in each place it declares.
@@ -385,10 +379,9 @@ func Load(fsys fs.FS, root string) ([]*Manifest, error) {
 var builtin = sync.OnceValues(func() ([]*Manifest, error) { return load(Builtin()) })
 
 func load(fsys fs.FS, root string) ([]*Manifest, error) {
-	names := Files(fsys)
 	var ms []*Manifest
 	var errs []error
-	for _, n := range names { // Files gives them sorted
+	for _, n := range Files(fsys) { // sorted
 		p := path.Join(root, n)
 		data, err := fs.ReadFile(fsys, n)
 		if err != nil {
@@ -465,16 +458,10 @@ func Items(ms []*Manifest) []*msg.Item {
 	var out []*msg.Item
 	for _, m := range ms {
 		c := *m
-		c.Commands = orEmpty(c.Commands)
-		c.Parameters = orEmpty(c.Parameters)
-		c.Rules = orEmpty(c.Rules)
+		c.Commands, c.Parameters, c.Rules = orEmpty(c.Commands), orEmpty(c.Parameters), orEmpty(c.Rules)
 		c.Help = []Entry{}
 		for _, cmd := range m.Commands {
-			text := cmd.Help
-			if text == "" {
-				text = cmd.Purpose
-			}
-			c.Help = append(c.Help, Entry{Topic: cmd.Name, Kind: "command", Text: text})
+			c.Help = append(c.Help, Entry{Topic: cmd.Name, Kind: "command", Text: cmp.Or(cmd.Help, cmd.Purpose)})
 		}
 		for _, prm := range m.Parameters {
 			c.Help = append(c.Help, Entry{Topic: prm.Key, Kind: "parameter", Text: prm.Help})
@@ -490,22 +477,13 @@ func Items(ms []*Manifest) []*msg.Item {
 		b, _ := json.Marshal(c) // plain data; it cannot fail
 		var fields map[string]any
 		_ = json.Unmarshal(b, &fields)
-		out = append(out, &msg.Item{
-			Type: "item", V: msg.Version("item"),
-			Path:     m.path,
-			Template: Template,
-			Hash:     m.hash,
-			Fields:   fields,
-		})
+		out = append(out, &msg.Item{Type: "item", V: msg.Version("item"), Path: m.path, Template: Template, Hash: m.hash, Fields: fields})
 	}
 	return out
 }
 
 func orEmpty[T any](s []T) []T {
-	if s == nil {
-		return []T{}
-	}
-	return s
+	return append([]T{}, s...)
 }
 
 // Value reads the manifests of fsys and gives the value registry/manifests.
