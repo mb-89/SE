@@ -21,7 +21,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"se/internal/api"
+	"se/internal/api/phrase"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
@@ -118,7 +118,7 @@ func Entries(b []byte) ([]Entry, *msg.Refusal) {
 		Components map[string]yaml.Node `yaml:"components"`
 	}
 	if err := yaml.Unmarshal(b, &doc); err != nil {
-		return nil, msg.Refuse(errid.ToolfileEntry, projectFile+" does not read: "+api.YAMLCause(err), wantEntry, "correct the line of "+projectFile)
+		return nil, msg.Refuse(errid.ToolfileEntry, projectFile+" does not read: "+phrase.YAMLCause(err), wantEntry, "correct the line of "+projectFile)
 	}
 	var out []Entry
 	for _, name := range slices.Sorted(maps.Keys(doc.Components)) {

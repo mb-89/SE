@@ -337,8 +337,9 @@ func OnDisk(tables map[string][]byte, gone []string) (map[string][]byte, []strin
 // All reads the tables with every case that runs, the pending ones too: a Reader of the folder TablesDir for the runner.
 type All map[string][]byte
 
-// Proven gives what holds the line of a case in place of a run: Go tests, as "internal/work::TestX" from se/, or a case of another
-// table that runs, as "tests/cases/RF.yaml::F22.vd". None for a case that runs.
+// Proven gives what holds the line of a case in place of a run: Go tests, as "internal/work::TestX" from se/ and
+// "../tools/call-listener::TestX" for a side tool, or a case of another table that runs, as "tests/cases/RF.yaml::F22.vd". None for a
+// case that runs.
 func Proven(c *yaml.Node) []string {
 	var x struct{ Proof []string }
 	_ = c.Decode(&x) // a case that does not read is the runner's to name
@@ -379,7 +380,8 @@ func proves(r Reader, proof string) error {
 	if strings.HasSuffix(place, ".yaml") {
 		return caseProves(r, "se/"+place, name)
 	}
-	files, err := r.List("se/" + place)
+	place = path.Join("se", place)
+	files, err := r.List(place)
 	if err != nil {
 		return fmt.Errorf("is no Go test: %w", err)
 	}
@@ -387,7 +389,7 @@ func proves(r Reader, proof string) error {
 		if !strings.HasSuffix(f, "_test.go") {
 			continue
 		}
-		b, err := r.Read("se/" + place + "/" + f)
+		b, err := r.Read(place + "/" + f)
 		if err != nil {
 			return err
 		}

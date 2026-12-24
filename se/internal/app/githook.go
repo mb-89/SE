@@ -12,7 +12,7 @@ import (
 	"se/internal/gate"
 	sio "se/internal/io"
 	"se/internal/io/harness"
-	"se/internal/io/vcs"
+	"se/internal/io/vcs/gitwords"
 	"se/internal/msg"
 	"se/internal/release"
 	"se/internal/state"
@@ -50,7 +50,7 @@ const NoVerdict = 2
 //
 // The act files is the look at what a commit takes: its files come on stdin, as git diff --cached --raw -z names them, and the commits that a
 // merge brings are the further words. This process looks, and the
-// sentinel hears only of what no commit takes: it knows the levels of the rules.
+// sentinel hears only of what no commit takes: it knows the levels of the rules. The act sent is the look at what a push sends.
 func gitHook(x sio.IO, args []string, stdin io.Reader, stderr io.Writer) int {
 	x.Refused = func(err error) { fmt.Fprintln(stderr, "se: "+err.Error()) }
 	x = gate.For("sentinel", x)
@@ -58,6 +58,16 @@ func gitHook(x sio.IO, args []string, stdin io.Reader, stderr io.Writer) int {
 		return 0
 	}
 	chat := x.Env[harness.SessionVar]
+	if len(args) == 4 && args[0] == "sent" { // the remote, the commit that goes out, and the one that the branch has there
+		out, err := checks.PushTakes(x, args[1], args[2], args[3], x.Env[harness.SessionVar])
+		if cause, remedy := out.Doubt(); err == nil && cause != "" {
+			fmt.Fprintln(stderr, "se: warning: "+cause+"; remedy: "+remedy)
+		}
+		for _, e := range out.Maybe {
+			fmt.Fprintln(stderr, "se: warning: "+e.Cause+"; remedy: "+e.Remedy)
+		}
+		return eachTaken(x, out.Taken, err, stderr)
+	}
 	if len(args) == 0 || args[0] != "files" {
 		return judged(x, args, stderr)
 	}
@@ -104,7 +114,7 @@ func stagedIn(raw string) (out []checks.Staged, err error) {
 // eachTaken asks the sentinel about each entry of a look at files; err: Git did not say which files there are.
 func eachTaken(x sio.IO, taken []checks.Taken, err error, stderr io.Writer) int {
 	if err != nil {
-		fmt.Fprintln(stderr, "se: SE did not look at the files ("+vcs.Line(err)+")")
+		fmt.Fprintln(stderr, "se: SE did not look at the files ("+gitwords.Line(err)+")")
 		return 2
 	}
 	code := 0

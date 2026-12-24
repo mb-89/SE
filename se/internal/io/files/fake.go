@@ -27,6 +27,8 @@ type Fake struct {
 	Repos map[string]bool
 	// Missing are absolute paths that are not on the disk (Folder), nor is what is below them: any other path is a folder. The test sets them before the first call.
 	Missing []string
+	// Over names the files in the folders above the repository (Above).
+	Over []string
 }
 
 func NewFake(r Rules) *Fake {
@@ -101,7 +103,7 @@ func (f *Fake) At(dir string) (*Fake, error) {
 	if r.Repo != "" {
 		r.Repo = path.Join(r.Repo, q)
 	}
-	return &Fake{Rules: r, m: f.m, dirs: f.dirs, links: f.links, base: f.key(q, a), mu: f.mu, disk: f.disk, Repos: f.Repos, Missing: f.Missing}, nil
+	return &Fake{Rules: r, m: f.m, dirs: f.dirs, links: f.links, base: f.key(q, a), mu: f.mu, disk: f.disk, Repos: f.Repos, Missing: f.Missing, Over: f.Over}, nil
 }
 
 func (f *Fake) In(dir string) (sio.Files, error) { return f.At(dir) }
@@ -119,6 +121,9 @@ func (f *Fake) Holder(p string) (sio.Holder, bool) {
 		return ok, se
 	})
 }
+
+// Above: see sio.Files. Over names the files that stand above the repository.
+func (f *Fake) Above(name string) bool { return slices.Contains(f.Over, name) }
 
 func (f *Fake) Folder(p string) bool {
 	if q, err := f.at(p); err == nil {

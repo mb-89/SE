@@ -15,7 +15,7 @@ each test of `ch6/i2/integration.yaml` gives one (`IT1`). `go run ./tests/cases/
 not built yet. The tables hold the written cases only: each run makes the pending ones from their lines. The package that
 turns the line green prints its case (`go run ./tests/cases/casegen/write S2.u1.e2`) and puts it into the table. It writes
 `setup`, `kind`, `run` and `want`, and keeps `id`, `source`, `text` and `serves`. Where Go tests hold the line already, the
-case names them in `proof` (`internal/work::TestX`), or a case of another table (`tests/cases/RF.yaml::F22.vd`), and has none of the four.
+case names them in `proof` (`internal/work::TestX`, or `../tools/call-listener::TestX` of a side tool), or a case of another table (`tests/cases/RF.yaml::F22.vd`), and has none of the four.
 The runner does not get it, so no test runs twice. A test that cannot fail is refused: put the fault in once, and see it turn red. The generator keeps a written case while its `text` is the same (under a new id if
 the line moved). A changed line puts it back to pending; a line that is gone removes it. A case that is not built yet
 is red once every package it needs is merged. `ch6/i2/plan.md` and the `needs:` of `ch6/i2/integration.yaml` name the
@@ -92,6 +92,15 @@ for each act of a normal day, and holds each number under its budget. `strace` c
 - `SE_REAL=1 se test se/cmd/se/costs_real_test.go::TestRealCostOfADay` counts.
 - `SE_COST_OUT=<folder>` writes what each act started and touched.
 - `SE_COST_PROJECT=<repository>` counts in a clone of that project too, with no budget.
+
+`TestRealWaitsOnASlowLaptop` says how long a person and an agent wait on such a machine. `strace` makes each start of a program and
+each open of a file longer, for the programs of the test only.
+
+- `SE_OVERHAUL=1 SE_REAL=1 SE_SLOW=300ms,10ms SE_COST_OUT=<folder> se test se/cmd/se/overhaul_test.go` measures; `waits.txt` has the table, and
+  the logs name each call with its time.
+- `SE_SLOW=0s,0s` shows what `strace` itself costs, and `SE_SLOW=plain` is this machine.
+- An open that finds no file, and one of a folder, waits too, though a scanner has nothing to look at there. The table counts them
+  (in vain). A second run with a shorter open shows how much they weigh.
 
 ## Runs
 

@@ -14,7 +14,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/releases"
-	"se/internal/io/vcs"
+	"se/internal/io/vcs/gitwords"
 	"se/internal/keep"
 	"se/internal/process"
 	"se/internal/resolve"
@@ -195,7 +195,7 @@ func projectName(x sio.IO) string {
 	if rel, err := x.Files.Rel(x.Dir); err == nil && rel != "." {
 		top = strings.TrimSuffix(top, "/"+rel)
 	}
-	common, linked := vcs.Common(top, x.Files.Read)
+	common, linked := gitwords.Common(top, x.Files.Read)
 	if !linked {
 		return path.Base(top)
 	}

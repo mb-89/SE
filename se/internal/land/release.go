@@ -6,7 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
-	"se/internal/sentinel"
+	"se/internal/io/vcs/gitwords"
+	"se/internal/sentinel/sentinelname"
 	"slices"
 	"strconv"
 	"strings"
@@ -18,7 +19,6 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/io/vcs"
 	"se/internal/learn"
 	"se/internal/private"
 	"se/internal/state"
@@ -27,7 +27,7 @@ import (
 )
 
 // owner is E8 as the files module names the owner of .se/releases/ (C02).
-const owner = sentinel.ModuleName
+const owner = sentinelname.ModuleName
 
 // releases is the folder of the release records.
 const releases = ".se/releases/"
@@ -42,13 +42,16 @@ const releases = ".se/releases/"
 // notes in the tag's message (notes), and pushes the tag. What the project declares for its places is built before the question
 // and sent after the tag (publish.go). At the end the branch of the call is checked out again.
 func Release(x sio.IO, schema state.Schema, t cli.Term) cli.Answer {
+	if t.In != nil && !state.ByPerson(x) { // an agent can give a program a terminal (script): its y is no yes
+		t.In = nil
+	}
 	x = NoChat(x)
 	if state.Mode(x) != "SE" {
 		return state.Foreign(x, "SE does not release here", "tag with git")
 	}
 	main, remote, err := x.VCS.DefaultBranch()
 	if err != nil {
-		return cli.Refuse(errid.VcDefaultNone, vcs.Line(err), state.NameDefault+", then se release")
+		return cli.Refuse(errid.VcDefaultNone, gitwords.Line(err), state.NameDefault+", then se release")
 	}
 	branch, err := ofProject(state.Read(x, schema, ""), schema, "release.branch")
 	if err != nil {
@@ -105,12 +108,12 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	untracked, dirty, err := local(x.VCS)
 	if err == nil {
 		if untracked, dirty, err = unmade(x, untracked, dirty); err != nil {
-			return cli.Fail(errid.LandPutBack, "cannot take out the record of a release that was ended ("+vcs.Line(err)+")", "se release again")
+			return cli.Fail(errid.LandPutBack, "cannot take out the record of a release that was ended ("+gitwords.Line(err)+")", "se release again")
 		}
 	}
 	switch { // every refusal that needs no check comes first: it changes nothing
 	case err != nil:
-		return cli.Fail(errid.VcGit, "cannot list the local changes ("+vcs.Line(err)+")", "se release again")
+		return cli.Fail(errid.VcGit, "cannot list the local changes ("+gitwords.Line(err)+")", "se release again")
 	case len(dirty) > 0:
 		return cli.Refuse(errid.LandUncommitted, fmt.Sprintf("uncommitted changes in %d files (%s)", len(dirty), testsel.Brief(dirty)),
 			"commit them and se push, or stash them, then se release")
@@ -121,16 +124,16 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	}
 	start, err := x.VCS.Branch()
 	if err != nil {
-		return cli.Refuse(errid.VcBranchNone, vcs.Line(err), "check out a branch, then se release")
+		return cli.Refuse(errid.VcBranchNone, gitwords.Line(err), "check out a branch, then se release")
 	}
 	dev, err := x.VCS.Head(main)
 	if err != nil {
-		return cli.Fail(errid.VcGit, "cannot read "+main+" ("+vcs.Line(err)+")", "se release again")
+		return cli.Fail(errid.VcGit, "cannot read "+main+" ("+gitwords.Line(err)+")", "se release again")
 	}
 	if start != main && start != branch && !wstate.HasFlow(x.Files) { // the branches of the cards are no work of the person's
 		mine, err := x.VCS.Log(main + "..HEAD")
 		if err != nil {
-			return cli.Fail(errid.VcGit, "cannot read "+start+" ("+vcs.Line(err)+")", "se release again")
+			return cli.Fail(errid.VcGit, "cannot read "+start+" ("+gitwords.Line(err)+")", "se release again")
 		}
 		if n := len(mine); n > 0 {
 			return cli.Refuse(errid.LandUncommitted, fmt.Sprintf("%d %s of %s not on %s, so the release would lack them", n,
@@ -141,7 +144,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	base, far, apart, err := level(x.VCS, branch, remote)
 	switch {
 	case err != nil:
-		return cli.Refuse(errid.LandRemoteSilent, "cannot read "+branch+" of "+cmp.Or(remote, "this repository")+" ("+vcs.Line(err)+")", "make it answer, then se release")
+		return cli.Refuse(errid.LandRemoteSilent, "cannot read "+branch+" of "+cmp.Or(remote, "this repository")+" ("+gitwords.Line(err)+")", "make it answer, then se release")
 	case apart:
 		return cli.Refuse(errid.LandApart, fmt.Sprintf("%s and %s/%s each have commits that the other lacks", branch, remote, branch),
 			fmt.Sprintf("git checkout %s, git merge %s/%s, git checkout %s, then se release", branch, remote, branch, start))
@@ -152,18 +155,18 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		return cli.Fail(errid.StateWrite, "cannot write "+state.UnderWayPath+" ("+err.Error()+")", "se release again")
 	}
 	if err := x.VCS.Checkout(tip); err != nil {
-		return cli.Refuse(errid.LandCheckout, "cannot check out "+branch+" ("+vcs.Line(err)+")",
+		return cli.Refuse(errid.LandCheckout, "cannot check out "+branch+" ("+gitwords.Line(err)+")",
 			"move the untracked files that "+branch+" also holds out of the way, then se release")
 	}
 	merged, err := holds(x.VCS, tip, dev.ID)
 	if err != nil {
-		return cli.Fail(errid.VcGit, "cannot read "+branch+" ("+vcs.Line(err)+")", "se release again")
+		return cli.Fail(errid.VcGit, "cannot read "+branch+" ("+gitwords.Line(err)+")", "se release again")
 	}
 	if !merged {
 		id, conflicts, err := x.VCS.Merge(main, way.Making, nil)
 		switch {
 		case err != nil:
-			return cli.Fail(errid.VcGit, "cannot merge "+main+" into "+branch+" ("+vcs.Line(err)+")", "se release again")
+			return cli.Fail(errid.VcGit, "cannot merge "+main+" into "+branch+" ("+gitwords.Line(err)+")", "se release again")
 		case len(conflicts) > 0:
 			return cli.Refuse(errid.VcConflict, "merge conflict between "+main+" and "+branch+" in "+strings.Join(conflicts, ", "),
 				"merge "+main+" into "+branch+" by hand, solve the conflicts, then se release")
@@ -172,11 +175,11 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	}
 	log, err := x.VCS.Log("HEAD")
 	if err != nil {
-		return cli.Fail(errid.VcGit, "cannot read "+branch+" ("+vcs.Line(err)+")", "se release again")
+		return cli.Fail(errid.VcGit, "cannot read "+branch+" ("+gitwords.Line(err)+")", "se release again")
 	}
 	tags, err := x.VCS.Tags()
 	if err != nil {
-		return cli.Fail(errid.VcGit, "cannot read the tags ("+vcs.Line(err)+")", "se release again")
+		return cli.Fail(errid.VcGit, "cannot read the tags ("+gitwords.Line(err)+")", "se release again")
 	}
 	last, since := lastTag(tags, log)
 	if last != "" && len(since) == 0 {
@@ -204,10 +207,10 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	}
 	files, err := x.VCS.Files(tip)
 	if err != nil {
-		return cli.Fail(errid.VcGit, "cannot list the release tree ("+vcs.Line(err)+")", "se release again")
+		return cli.Fail(errid.VcGit, "cannot list the release tree ("+gitwords.Line(err)+")", "se release again")
 	}
 	// the project settings and the defaults only (Q9); the findings of files that are gone close
-	run, err := checks.Release(x, files)
+	run, err := checks.Release(x)
 	if err != nil {
 		return stopped(err, "check the release tree")
 	}
@@ -304,7 +307,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	if t.In == nil { // an agent or a pipe: the yes is a person's. In a terminal they get the question.
 		repo := repoOf(x, remote)
 		if !asks(x, repo) {
-			a.Result = "no push, no tag: a release needs the yes of a person; the person runs se release in a terminal"
+			a.Result = "no push, no tag: a release needs the yes of a person; the person runs se release in a terminal of their own" + state.Caller(x).Below()
 			return a
 		}
 		lines := askedLines(items, nil)
@@ -353,7 +356,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 			return cli.Fail(errid.StateWrite, "cannot write "+p+" ("+err.Error()+")", "se release again")
 		}
 		if id, err = x.VCS.Commit(way.Making, nil, []string{p}); err != nil {
-			return cli.Fail(errid.VcGit, "cannot commit "+p+" ("+vcs.Line(err)+")", "se release again")
+			return cli.Fail(errid.VcGit, "cannot commit "+p+" ("+gitwords.Line(err)+")", "se release again")
 		}
 	}
 	message := "release " + version + "\n\n" + notes(since, promised) + strings.Join(items, "\n") + "\n"
@@ -371,7 +374,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		return stuck(branch, err, "se release")
 	}
 	if err := x.VCS.Tag(name, message); err != nil {
-		return cli.Fail(errid.VcGit, "cannot tag "+name+" ("+vcs.Line(err)+")", "se release again")
+		return cli.Fail(errid.VcGit, "cannot tag "+name+" ("+gitwords.Line(err)+")", "se release again")
 	}
 	a.Result = fmt.Sprintf("pushed %s %.6s; tagged %s on %s", branch, id, name, branch)
 	if remote == "" {
@@ -381,7 +384,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		if out != nil {
 			fix += ", then se release"
 		}
-		return a.Warn("tagged "+name+"; tag not pushed: "+vcs.Line(err), fix)
+		return a.Warn("tagged "+name+"; tag not pushed: "+gitwords.Line(err), fix)
 	} else {
 		a.Result += notesAt(x, remote, name)
 	}

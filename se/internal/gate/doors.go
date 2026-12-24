@@ -80,6 +80,9 @@ func (g git) Joins(from, to, remote string, names sio.Names) ([]sio.Join, error)
 func (g git) Deepen(remote string, by int, cut []string) error {
 	return do(g.may, past("Deepen", remote), func() error { return g.VersionControl.Deepen(remote, by, cut) })
 }
+func (g git) Carries(remote, id, far string, most int) (sio.Cargo, error) {
+	return ask(g.may, past("Carries", remote), func() (sio.Cargo, error) { return g.VersionControl.Carries(remote, id, far, most) })
+}
 func (g git) Outgoing(remote string, ref string, most int, wanted func(string) bool) ([]string, []sio.Sent, error) {
 	return ask2(g.may, past("Outgoing", remote, ref), func() ([]string, []sio.Sent, error) { return g.VersionControl.Outgoing(remote, ref, most, wanted) })
 }
@@ -139,9 +142,6 @@ func (g git) Merge(ref string, message string, trailers sio.Trailers) (string, [
 	return ask2(g.may, writes("Merge", ref), func() (string, []string, error) { return g.VersionControl.Merge(ref, message, trailers) })
 }
 
-func (g git) MergeInto(branch string, into string, message string, trailers sio.Trailers) (string, []string, error) {
-	return ask2(g.may, writes("MergeInto", branch, into), func() (string, []string, error) { return g.VersionControl.MergeInto(branch, into, message, trailers) })
-}
 func (g git) SameContent(base string, branch string) (bool, error) {
 	return ask(g.may, reads("SameContent", base, branch), func() (bool, error) { return g.VersionControl.SameContent(base, branch) })
 }
@@ -178,6 +178,9 @@ func (g git) Init(branch string) error {
 }
 func (g git) SetHooks(script string, names ...string) (map[string]string, error) {
 	return ask(g.may, writes("SetHooks"), func() (map[string]string, error) { return g.VersionControl.SetHooks(script, names...) })
+}
+func (g git) Setting(key string) (string, error) {
+	return ask(g.may, reads("Setting", key), func() (string, error) { return g.VersionControl.Setting(key) })
 }
 func (g git) SetConfig(key, value string) error {
 	return do(g.may, writes("SetConfig", key), func() error { return g.VersionControl.SetConfig(key, value) })

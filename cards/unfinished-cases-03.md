@@ -1,6 +1,6 @@
 # Unfinished cases of stories 3.1 and 5
 
-Nine cases stay red until something is built or the owner decides.
+Eight cases stay red until something is built or the owner decides.
 Two of them, and the installer half of a third, already have an open issue.
 
 ## A project setting says who and why, but not when (S3.1.u2.e1, S3.1.u4.e3)
@@ -36,15 +36,16 @@ Two of them, and the installer half of a third, already have an open issue.
   The story also says "was error", but the default of this rule is warning now.
 - **Proposal:** Build it: the bar counts the open findings at the levels of its own chat. The story then uses a rule that is an error by default.
 
-## Install a component by its name (S3.1.u5.e1, S3.1.u5.e2)
+## Install a component by its name (S3.1.u5.e1)
 
 **Issue:** MOD1.11 Installer outside the system (#2759)
 
-- **What:** `RUNME setup install cad` is refused: "unknown component: cad". Only `git` is known. So `RUNME setup list` cannot show cad.
+- **What:** `RUNME setup install cad` is refused: "unknown component: cad". Only `git` is known.
+  A component from a folder can be installed and is on the list, so S3.1.u5.e2 has its tests now.
 - **For whom:** a person whose project needs a tool of its own.
 - **How big:** large.
 - **Proposal:** No new issue. #2759 (Installer outside the system) moves the installer, and #2899 says that a component from another
-  repository belongs to #2759. The two lines of the story go into its checks.
+  repository belongs to #2759. The line of the story goes into its checks.
 
 ## Switch a component off for the next session (S3.1.u5.e3)
 

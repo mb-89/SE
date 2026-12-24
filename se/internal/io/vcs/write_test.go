@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	sio "se/internal/io"
+	"se/internal/io/vcs/gitwords"
 )
 
 // The writes of the real module where a second working tree of the repository is there. Real only: the fake has no files in
@@ -112,7 +113,7 @@ func TestUnstashTakesItsOwn(t *testing.T) {
 	}
 	// a change in the way: the refusal names the entry, which stays
 	write(t, other, "a.md", "newer\n")
-	if err := o.Unstash(); err == nil || !strings.Contains(Line(err), "stash@{0}") {
+	if err := o.Unstash(); err == nil || !strings.Contains(gitwords.Line(err), "stash@{0}") {
 		t.Errorf("a file in the way: %v; want the name of the entry", err)
 	}
 	git(other, "checkout", "-q", "--", "a.md")

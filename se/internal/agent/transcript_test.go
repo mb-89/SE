@@ -11,7 +11,7 @@ import (
 	"se/internal/msg/kit"
 )
 
-// The tests of AB2.4 (ch7/i2/packages/AB2.4.md). The transcript in testdata is made by hand in the shape of
+// The tests of AB2.4. The transcript in testdata is made by hand in the shape of
 // Claude Code's JSONL, with made-up content (T9).
 
 func fixture(t *testing.T, name string) []string {

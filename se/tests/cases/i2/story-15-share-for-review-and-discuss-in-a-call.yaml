@@ -45,6 +45,44 @@
     stdout_contains: ['The 200 bar pump has no margin', 'I propose', 'Shall I write it in?']
   status: ready
   note: 'SE gives the agent the comment, and nothing changes before a yes. A recorded agent proves the way, not the words.'
+- id: S15.u5.e1
+  source: stories/story-15-share-for-review-and-discuss-in-a-call.md
+  text: 'shell: se tool call-listener start # expect: offers one recording device that carries your microphone and the call''s playback'
+  serves: [S15.r5]
+  proof:
+    - ../tools/call-listener::TestACall
+    - internal/app::TestBothCommandsFromAnyFolder
+  note: 'the sound of the computer is a stand-in: one test in tools/call-listener needs a Windows computer with sound (SE_AUDIO=1)'
+- id: S15.u5.e2
+  source: stories/story-15-share-for-review-and-discuss-in-a-call.md
+  text: 'shell: se tool call-listener start # expect: reminds you to tell the others on the call that the agent follows it'
+  serves: [S15.r5]
+  proof:
+    - ../tools/call-listener::TestACall
+  note: 'the answer of start is compared word by word, and the reminder is a line of it'
+- id: S15.u6.e1
+  source: stories/story-15-share-for-review-and-discuss-in-a-call.md
+  text: 'session: follow the call; the three unclear comments are the topic # expect: the agent reads the dictated text as it comes and marks which comment each part is about'
+  serves: [S15.r6]
+  proof:
+    - ../tools/call-listener/control::TestTheTextAsItComes
+    - ../tools/call-listener/control::TestRecordedTranscriptGivesDrafts
+  note: 'the command map marks each part, and the agent runs it; no test follows a real agent in a call (#2628)'
+- id: S15.u7.e1
+  source: stories/story-15-share-for-review-and-discuss-in-a-call.md
+  text: 'shell: se tool call-listener stop # expect: every audio default and level is as before the call'
+  serves: [S15.r7]
+  proof:
+    - ../tools/call-listener::TestACall
+    - ../tools/call-listener::TestSetsNothing
+  note: 'the tool sets no default and no level, so nothing is to be put back'
+- id: S15.u7.e2
+  source: stories/story-15-share-for-review-and-discuss-in-a-call.md
+  text: 'session: propose the answers from the call # expect: an answer for each of the three comments, each with the words from the call it comes from'
+  serves: [S15.r7]
+  proof:
+    - ../tools/call-listener/control::TestRecordedTranscriptGivesDrafts
+  note: 'the command map gives the draft and the words; the agent words the answer (#2628)'
 - id: S15.u8.e1
   source: stories/story-15-share-for-review-and-discuss-in-a-call.md
   text: 'session: yes to all three # expect: the agent works the answers in and closes the three review comments'

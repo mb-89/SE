@@ -42,6 +42,8 @@ type Commands struct {
 // Desk answers the start and the end of a session, a compaction and an edit in one project.
 type Desk interface {
 	Answer(x sio.IO, ev sio.Event) sio.Answer
+	// Late gives what was found for the agent of the chat after the answers to its edits, once, with all that of each agent of it; "" for nothing.
+	Late(chat, agent string, all bool) string
 }
 
 // Run gives the part. socket is that of the door, with the handle that the hub gave. The door opens last, for its first
