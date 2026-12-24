@@ -179,7 +179,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 					return err
 				}
 			}
-			if ws := workspaceOf(data); ws != "" {
+			if ws := askOf(data).Workspace; ws != "" {
 				return a.values(ws)
 			}
 			return nil
@@ -419,11 +419,7 @@ func readRecordFile(d Doors, path string) Record {
 
 // waitIn gives how long the client that asks can wait for the module host: hostUpWait where it does not say it.
 func waitIn(ask []byte) time.Duration {
-	var a struct{ Wait string }
-	if json.Unmarshal(ask, &a) != nil || a.Wait == "" {
-		return hostUpWait
-	}
-	d, err := time.ParseDuration(a.Wait)
+	d, err := time.ParseDuration(askOf(ask).Wait)
 	if err != nil {
 		return hostUpWait
 	}

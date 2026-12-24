@@ -335,7 +335,11 @@ func (f *forward) do(op, ws string, o module.Op, h sio.Hub) (module.OpReply, err
 			if err != nil {
 				return nil, err
 			}
-			rb, err := f.ask(module.AskSubject(id), b, askLimit(h, o.Name), gone)
+			// How long a caller waits is the caller's matter; the bus tells when a part is stuck, and the daemon then ends the process.
+			rb, cut, err := askUntil(gone, func() ([]byte, error) { return f.conn.Request(module.AskSubject(id), b, askLimit(h, o.Name)) })
+			if cut {
+				err = stoppedRefusal("the module")
+			}
 			if err != nil {
 				return nil, err
 			}
@@ -358,27 +362,6 @@ func (f *forward) do(op, ws string, o module.Op, h sio.Hub) (module.OpReply, err
 		return module.OpReply{}, nil
 	}
 	return module.OpReply{}, errors.New("no operation " + op)
-}
-
-// ask gives an ask to a part of the module host and waits for its answer, or for the end of its process. How long a
-// caller waits is the caller's matter; the bus tells when a part is stuck, and the daemon then ends the process.
-func (f *forward) ask(subject string, b []byte, limit time.Duration, gone chan struct{}) ([]byte, error) {
-	type result struct {
-		b   []byte
-		err error
-	}
-	got := make(chan result, 1)
-	go func() {
-		b, err := f.conn.Request(subject, b, limit)
-		got <- result{b, err}
-	}()
-	select {
-	case r := <-got:
-		return r.b, r.err
-	case <-gone:
-		return nil, refused(errid.HubModuleStopped, "the module stopped while it answered; ask again", "a module answers each ask it takes",
-			"ask again; the hub starts the module again")
-	}
 }
 
 // askLimit gives how long the hub waits for a part of the module host that answers name on the hub h: a little longer

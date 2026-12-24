@@ -1,7 +1,6 @@
 package hub
 
 import (
-	"encoding/json"
 	"maps"
 	"slices"
 	"sync"
@@ -242,14 +241,7 @@ func (p *partHost) workspace(top string) (sio.Hub, bool) {
 	p.a.mu.Lock()
 	_, known := p.a.book[ws]
 	p.a.mu.Unlock()
-	if !known {
-		ask, _ := json.Marshal(map[string]string{"workspace": ws})
-		var r msg.Reply
-		if json.Unmarshal(p.register(ask), &r) != nil || r.Refused != nil {
-			return nil, false
-		}
-	}
-	if p.compile() != nil {
+	if !known && tokenIn(p.register(mustJSON(registerAsk{Workspace: ws}))) == "" || p.compile() != nil {
 		return nil, false
 	}
 	p.mu.Lock()
@@ -335,18 +327,9 @@ func (p *partHost) dial(ws string) (*Bus, error) {
 // written also while the port of the local door is taken. Only a top folder whose workspace is the one asked
 // opens; workspace opens each workspace once.
 func opens(ask, reply []byte, workspace func(top string) (sio.Hub, bool)) {
-	var a struct {
-		Workspace string `json:"workspace"`
-		Top       string `json:"top"`
+	if a := askOf(ask); a.Top != "" && Workspace(a.Top) == a.Workspace && tokenIn(reply) != "" {
+		_, _ = workspace(a.Top)
 	}
-	var r msg.Reply
-	if json.Unmarshal(ask, &a) != nil || json.Unmarshal(reply, &r) != nil || r.Refused != nil {
-		return
-	}
-	if a.Top == "" || Workspace(a.Top) != a.Workspace {
-		return
-	}
-	_, _ = workspace(a.Top)
 }
 
 // findings holds the daemon's machine findings (HUB1.9) and writes them into each open workspace.

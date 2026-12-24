@@ -27,10 +27,11 @@ func Off(env map[string]string) bool { return env[OffEnv] == "1" }
 type Static struct {
 	clock   sio.Clock
 	mu      sync.Mutex
-	subs    map[string][]*sub // subject -> subscriptions, in the order they came
-	buckets memBuckets        // also those of file storage: with the hub off, a process keeps its records to its end
-	streams memStreams
-	claims  *tally // the claims (HUB1.7)
+	subs    map[string][]*sub     // subject -> subscriptions, in the order they came
+	claims  *tally                // the claims (HUB1.7)
+	keeps   sync.Mutex            // guards the next two
+	buckets map[string]*memBucket // also those of file storage: with the hub off, a process keeps its records to its end
+	streams map[string]*memStream
 }
 
 // errStaticClosed is the error of a closed connection.
@@ -191,7 +192,10 @@ func (c *memConn) Bucket(name string, _ Storage) (Bucket, error) {
 	if err := c.Flush(); err != nil {
 		return nil, err
 	}
-	return memView{b: c.r.buckets.get(name), open: c.Flush}, nil
+	b, err := once(&c.r.keeps, &c.r.buckets, name, func() (*memBucket, error) {
+		return &memBucket{entries: map[string]memEntry{}, watchers: map[string][]*memWatcher{}}, nil
+	})
+	return memView{b: b, open: c.Flush}, err
 }
 
 // Stream gives the stream name in the router's memory. The subjects are the real hub's concern: here every subject is
@@ -200,5 +204,9 @@ func (c *memConn) Stream(name string, _ []string, l StreamLimits) (Stream, error
 	if err := c.Flush(); err != nil {
 		return nil, err
 	}
-	return memStreamView{s: c.r.streams.get(name, l), open: c.Flush}, nil
+	st, err := once(&c.r.keeps, &c.r.streams, name, func() (*memStream, error) { return &memStream{}, nil })
+	st.mu.Lock()
+	st.limit = l.MaxBytes // a later call sets the limits again
+	st.mu.Unlock()
+	return memStreamView{s: st, open: c.Flush}, err
 }
