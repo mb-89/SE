@@ -2,14 +2,11 @@ package checks
 
 import (
 	"fmt"
-	"maps"
 	"path"
 	"slices"
 
 	"se/internal/errid"
-	sio "se/internal/io"
 	"se/internal/items"
-	"se/internal/state"
 )
 
 // The rules that read the trace as a whole: only the graph knows what an ID is and what hangs on it. The owner of the
@@ -53,54 +50,6 @@ func (g *graph) judged() []Finding {
 		}
 	}
 	return out
-}
-
-// atLevel gives those of fs whose rule is on, at the level in force in in.
-func atLevel(in state.Layers, fs []Finding) []Finding {
-	out := []Finding{}
-	for _, f := range fs {
-		if severity, on := level(in, f.Rule, ""); on {
-			if f.Severity != "info" { // a prepared look waits for the person, and stops nothing on the way there
-				f.Severity = severity
-			}
-			out = append(out, f)
-		}
-	}
-	return out
-}
-
-// keptGraph gives what to keep so that the rules ids have the findings now and no other: those of each file with an old or a new finding.
-func keptGraph(x sio.IO, ids []string, now []Finding) (out []keptFile, err error) {
-	o, err := openAt(x, ids[0]) // the rules of the graph share one set
-	if err != nil {
-		return nil, err
-	}
-	by := map[string][]Finding{}
-	for _, f := range o.Findings {
-		if slices.Contains(ids, f.Rule) {
-			by[f.Path] = nil
-		}
-	}
-	for _, f := range now {
-		by[f.Path] = append(by[f.Path], f)
-	}
-	for _, p := range slices.Sorted(maps.Keys(by)) {
-		shaped, err := ShapeAll(by[p])
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, keptFile{p: p, ids: ids, shaped: shaped})
-	}
-	return out, nil
-}
-
-// keepGraph keeps the findings now of the rules ids, and no other of them.
-func keepGraph(x sio.IO, ids []string, now []Finding) error {
-	ks, err := keptGraph(x, ids, now)
-	if err != nil || len(ks) == 0 {
-		return err
-	}
-	return keepAll(x, ks, false)
 }
 
 // perFile gives one finding for each file of the nodes, in the order of the graph, at the line of its first node.

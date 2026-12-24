@@ -12,7 +12,6 @@ import (
 	"slices"
 	"strings"
 
-	"se/internal/api"
 	"se/internal/checks/issuerefs"
 	"se/internal/checks/testfile"
 	"se/internal/cli"
@@ -22,7 +21,6 @@ import (
 	"se/internal/items"
 	"se/internal/learn/retro"
 	"se/internal/msg"
-	"se/internal/resolve"
 	"se/internal/resolve/spelling"
 	"se/internal/state"
 )
@@ -194,39 +192,6 @@ func nearest(x sio.IO, p, usage string) string {
 	return "se check " + strings.Join(near, " or se check ")
 }
 
-// Tree gives the files of the working tree that Git tracks or would track: the files of HEAD and the files changed
-// since, the untracked ones that are not ignored included (a deleted file is in it: its check removes its findings).
-func Tree(g sio.VersionControl) ([]string, error) {
-	changed, first, err := sinceHead(g)
-	if err != nil || first {
-		return changed, err
-	}
-	committed, err := g.Files("HEAD")
-	if err != nil {
-		return nil, err
-	}
-	return slices.Compact(slices.Sorted(slices.Values(append(committed, changed...)))), nil
-}
-
-// sinceHead gives the files changed since HEAD. In a repository with no commit yet, first is true and they are every
-// file Git would track. A folder with no repository gives sio.NotChecked.
-func sinceHead(g sio.VersionControl) (changed []string, first bool, err error) {
-	changed, err = g.Changed("HEAD")
-	if err == nil {
-		return changed, false, nil
-	}
-	_, none := g.Tip("HEAD")
-	if errors.Is(none, sio.ErrNotFound) {
-		first = true
-		changed, none = g.Untracked()
-		err = none
-	}
-	if errors.Is(none, gitwords.ErrNoRepo) {
-		err = sio.NotChecked{Input: "the Git repository", Remedy: "git init makes this folder a repository"}
-	}
-	return changed, first, err
-}
-
 // gone gives the paths of the open findings that are not in paths and whose file is gone: a check of them closes
 // the findings of its rules there (C05: a checker closes its own finding when the cause is gone). A whole-tree
 // check (--all, the release) adds them.
@@ -272,10 +237,7 @@ type Result struct {
 	Found  []Finding `json:"found"`
 	Read   int       `json:"read"`
 	Missed []Missed  `json:"missed"`
-	Due    int       `json:"due"`             // the files that the owner did not check yet: ask again
-	Lost   string    `json:"lost,omitempty"`  // why the first look of the owner at the project failed, for an ask with looks
-	Nodes  []Node    `json:"nodes,omitempty"` // the trace of the project, for an ask with trace
-	Looks  []Look    `json:"looks,omitempty"` // its open looks, for an ask with looks
+	Told             // the trace of the project or its open looks, for an ask with trace or looks
 }
 
 // add adds what a run found on other files.
@@ -285,10 +247,6 @@ func (r *Result) add(more Result) {
 		r.Missed = missing(r.Missed, m.NotChecked, m.Rules...)
 	}
 }
-
-// TreePath is the path of the notes that a check of the whole tree leaves in the open findings: one per rule that it left
-// out, with the reason. The status counts them (tally.Part).
-const TreePath = "the whole tree"
 
 // left gives the rules that a check of the whole tree left out, in place of those of the check before.
 func (r Result) left() keptFile {
@@ -382,7 +340,7 @@ func (t *checkRun) looked(chat string, res *Result) error {
 		return err
 	}
 	res.Found = append(res.Found, now...)
-	fs, err := keptGraph(t.x, rules, now)
+	fs, err := keptGraph(t.X, rules, now)
 	if err != nil {
 		return err
 	}
@@ -402,7 +360,7 @@ func (t *checkRun) onTrace(chat string, rules []string) ([]Finding, error) {
 	g := t.graph()
 	g.inModule = t.inModule
 	if _, on := level(in, lookRule, ""); on {
-		open, _, err := looks(t, g)
+		open, _, err := looks(t.Run, g)
 		if err != nil {
 			return nil, err
 		}
@@ -436,10 +394,10 @@ func (t *checkRun) checkAll(chat string, ps []string, tree bool) (res Result, er
 	return res, nil
 }
 
-// check runs the rules that read p, and notes in t.rests what their findings rest on.
+// check runs the rules that read p, and notes in t.Rests what their findings rest on.
 func (t *checkRun) check(chat, p string, tree bool) (res Result, err error) {
-	t.missed, t.rests = nil, rests{}
-	prosed := isProse(t.x, p)
+	t.Missed, t.Rests = nil, Rests{}
+	prosed := isProse(t.X, p)
 	if prosed {
 		res.Found, err = t.prose(chat, p)
 	}
@@ -452,12 +410,12 @@ func (t *checkRun) check(chat, p string, tree bool) (res Result, err error) {
 	switch {
 	case errors.Is(err, sio.ErrNotFound):
 		return Result{}, nil
-	case err != nil || t.broken != nil:
-		return Result{}, cmp.Or(err, t.broken)
+	case err != nil || t.Broken != nil:
+		return Result{}, cmp.Or(err, t.Broken)
 	case ok || prosed:
 		res.Read = 1
 	}
-	res.Missed = t.missed
+	res.Missed = t.Missed
 	return res, nil
 }
 
@@ -629,48 +587,6 @@ func fileRules(formats map[string]string) []rule {
 	}
 }
 
-// toolRule is SE's rule of a check tool that did not run (C05).
-const toolRule = string(errid.ToolMissing)
-
-// FailRule is SE's rule of its own failure (C05, CR-7 G5; C43 use 4, F10): a command answered "se: critical". It is
-// a warning (CR-11 K8), on the path "se <command>" ("se state"); the same command working again closes it (app.failed).
-const FailRule = string(errid.SeFailed)
-
-// levels gives the default level of each rule, by its ID: each entry of the register that is not fixed (ER1.7). No rule is
-// locked (C04): each has rule.<id>.level, for the person. A person's level replaces the reporter's severity.
-func levels() map[string]string {
-	out := map[string]string{}
-	for _, e := range errid.Rules() {
-		out[e.ID.String()] = e.Level
-	}
-	return out
-}
-
-// level gives the severity of the rule id in force (C04), and false when the rule is off. reported is the
-// severity its reporter gave, which stands unless the person set the rule's level; "" takes the level in force.
-func level(in state.Layers, id, reported string) (string, bool) {
-	v, _ := in.Get(api.LevelKey(id))
-	if v.Value == "off" {
-		return "", false
-	}
-	if s, ok := v.Value.(string); ok && (reported == "" || v.Scope != "default") {
-		if s == resolve.LevelBlock { // what it did not stop is a finding of the highest level
-			s = "critical"
-		}
-		return s, true
-	}
-	return reported, true
-}
-
-// Settings are the settings E6 reads, with their defaults (C04).
-func Settings() map[string]any {
-	m := map[string]any{}
-	for id, level := range levels() {
-		m[api.LevelKey(id)] = level
-	}
-	return m
-}
-
 // checkFile runs the rules that read p, at the levels in force in the chat, and keeps their findings in an SE
 // project. ok is false when no rule reads p. A deleted file has no findings of these rules: they are removed, and the
 // error is sio.ErrNotFound.
@@ -701,7 +617,7 @@ func (t *checkRun) checkFile(chat, p string, tree bool) (found []Finding, ok boo
 		if !on {
 			continue
 		}
-		fs := t.costs.timed(r.id, func() []Finding { return r.find(t.x, t, p, b) })
+		fs := t.costs.timed(r.id, func() []Finding { return r.find(t.X, t, p, b) })
 		old := t.old(r, severity, p, b, fs)
 		for i, f := range fs {
 			f.Rule, f.Path, f.Severity = r.id, p, severity
@@ -748,15 +664,6 @@ func noUsers(_ sio.IO, _ *checkRun, _ string, b []byte) []Finding {
 		}
 	}
 	return out
-}
-
-// lineOf is the line of the first s in b, or 0.
-func lineOf(b []byte, s string) int {
-	i := strings.Index(string(b), s)
-	if i < 0 {
-		return 0
-	}
-	return strings.Count(string(b[:i]), "\n") + 1
 }
 
 // summary is the answer of a run: a count that lacks rules says so in the same line, for a caller may read no other.

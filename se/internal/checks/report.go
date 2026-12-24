@@ -27,9 +27,6 @@ const storyPage = "a page such as docs/stories/S1.md with the front matter id: S
 // firstOf says whether f is one of the findings for the code of a project that holds no item.
 func firstOf(f Finding) bool { return strings.HasPrefix(f.Remedy, noItem) }
 
-// codePath is the path of the one finding for all code of a project with no item.
-const codePath = "the code"
-
 // fold makes the findings of the code of a project with no item one finding, with their count: they have one cause and one
 // remedy, and each file with a finding of its own would hide the rest.
 func (r *Result) fold() {

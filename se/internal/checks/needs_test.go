@@ -53,16 +53,16 @@ func TestNoRequirementNamesThePlaceOfTheProcess(t *testing.T) {
 // The owner of the findings reads the need the same way, and anew when the project takes another process.
 func TestOwnerReadsTheRequirementsOfTheNeed(t *testing.T) {
 	w := newOwned(t, smallProject("small"))
-	if g := newRun(w.x).graph(); g.kindOf("R1") != "requirement" {
-		t.Errorf("the small process: R1 is %q; want a requirement", g.kindOf("R1"))
+	if g := newRun(w.x).graph(); kindOf(g, "R1") != "requirement" {
+		t.Errorf("the small process: R1 is %q; want a requirement", kindOf(g, "R1"))
 	}
 	w.edit("se.yaml", "project:\n  name: fees\ncomponents: {se: {config: {process: {process.size: full}}}}\n")
-	if g := newRun(w.x).graph(); g.kindOf("R1") != "" {
-		t.Errorf("the full process: R1 of docs/need.md is %q; want nothing", g.kindOf("R1"))
+	if g := newRun(w.x).graph(); kindOf(g, "R1") != "" {
+		t.Errorf("the full process: R1 of docs/need.md is %q; want nothing", kindOf(g, "R1"))
 	}
 }
 
-func (g *graph) kindOf(id string) string {
+func kindOf(g *graph, id string) string {
 	if i, ok := g.at[id]; ok {
 		return g.nodes[i].Kind
 	}

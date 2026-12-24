@@ -78,10 +78,10 @@ func verdicts(g *graph, open []Look) (out []ReqVerdict, tests [][]Node) {
 // Serving gives what a run of the tests sees, for its kept results: the hash of each test that serves a requirement, and the IDs of
 // these requirements. Nil maps: no test names one.
 func Serving(x sio.IO) (tests map[string]string, serves map[string][]string, err error) {
-	t := newRun(x)
+	t := NewRun(x)
 	g := t.graph()
-	if t.broken != nil {
-		return nil, nil, t.broken
+	if t.Broken != nil {
+		return nil, nil, t.Broken
 	}
 	for i, n := range g.nodes {
 		if n.Kind != kindTest {
@@ -101,16 +101,16 @@ func Serving(x sio.IO) (tests map[string]string, serves map[string][]string, err
 // Requirements gives what each requirement of the project stands at, and the ids that a test names and no requirement
 // has. The results are the ones that hold for the files as they are now (E7.holds).
 func Requirements(x sio.IO) ([]ReqVerdict, []Look, []string, error) {
-	t := newRun(x)
+	t := NewRun(x)
 	return t.requirements(t.graph())
 }
 
 // requirements is Requirements in the trace g.
-func (t *checkRun) requirements(g *graph) ([]ReqVerdict, []Look, []string, error) {
-	if t.broken != nil {
-		return nil, nil, nil, t.broken
+func (t *Run) requirements(g *graph) ([]ReqVerdict, []Look, []string, error) {
+	if t.Broken != nil {
+		return nil, nil, nil, t.Broken
 	}
-	x := t.x
+	x := t.X
 	var open []Look
 	var err error
 	if t.se() {
@@ -184,7 +184,7 @@ func (r *ReqVerdict) judge(tests []Node, results map[string]string) {
 
 // nameless gives one line for each ID that a test names and that nothing of the project has: a slip, or a requirement that
 // is gone. An ID that a case has is that of a story or of an integration test, which the case itself defines.
-func (t *checkRun) nameless(g *graph) []string {
+func (t *Run) nameless(g *graph) []string {
 	cases := map[string]bool{}
 	for _, n := range g.nodes {
 		if n.Kind == kindTest && CaseOf(n.ID) != "" {
@@ -258,7 +258,7 @@ func traceCheck(x sio.IO, args []string) cli.Answer {
 		}
 		names = append(names, strings.TrimSuffix(a, ","))
 	}
-	t := newRun(x)
+	t := NewRun(x)
 	g := t.graph()
 	all, open, strange, err := t.requirements(g)
 	if err != nil {
@@ -278,7 +278,7 @@ func traceCheck(x sio.IO, args []string) cli.Answer {
 	free := unneededLines(unneeded(g))
 	if len(all) == 0 && len(open) == 0 && len(free) == 0 {
 		place := "docs/requirements.md"
-		if at := newRun(x).needs(); len(at) > 0 {
+		if at := NewRun(x).needs(); len(at) > 0 {
 			place = strings.Join(at, ", ")
 		}
 		return cli.Result("no requirement found: SE reads the lines, table rows and headings with an ID on the Markdown pages of " +
@@ -489,10 +489,7 @@ func lookChanges(x sio.IO, open []Look) ([]Finding, error) {
 // works them out after each change, so a prompt starts no program. While the owner does not know them, as in its first check of
 // the project or after a change of many files, nobody tells: the next prompt does.
 func LookText(x sio.IO) string {
-	if x.Hub == nil {
-		return ""
-	}
-	res, ok := askOwner(x, "", map[string]any{"looks": true})
+	res, ok := AskOwner(x, "looks")
 	if !ok || len(todo(res.Looks)) == 0 { // what waits for the person is no work of the agent
 		return ""
 	}

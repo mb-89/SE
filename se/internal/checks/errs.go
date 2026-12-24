@@ -25,7 +25,7 @@ func errShape(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
 		t.elements()
 		return t.errs[name]
 	}}
-	t.rests.doors = path.Dir(p)
+	t.Rests.Doors = path.Dir(p)
 	for _, f := range t.doorsIn(path.Dir(p)) {
 		maps.Copy(of.Doors, f)
 	}
@@ -42,7 +42,7 @@ func (t *checkRun) doorsIn(dir string) map[string]map[string]errshape.Door {
 		return fs
 	}
 	fs := map[string]map[string]errshape.Door{}
-	names, _ := t.x.Files.List(dir) // a folder that is not there holds none
+	names, _ := t.X.Files.List(dir) // a folder that is not there holds none
 	for _, n := range names {
 		if p := path.Join(dir, n); isGo(p) {
 			if b, err := t.read(p); err == nil {

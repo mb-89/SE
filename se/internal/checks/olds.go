@@ -25,7 +25,7 @@ func (t *checkRun) old(r rule, severity, p string, b []byte, found []Finding) []
 	if r.places == nil || len(found) == 0 || !stops(severity) {
 		return nil
 	}
-	t.rests.git = true
+	t.Rests.Git = true
 	was, err := t.past()
 	if err != nil {
 		t.miss(r.id, err)
@@ -40,7 +40,7 @@ func (t *checkRun) old(r rule, severity, p string, b []byte, found []Finding) []
 			unread = unread || run == t && !errors.Is(err, sio.ErrNotFound)
 			return
 		}
-		for _, k := range r.places(run, p, b, r.find(run.x, run, p, b)) {
+		for _, k := range r.places(run, p, b, r.find(run.X, run, p, b)) {
 			n[k] += by
 		}
 	}
@@ -143,7 +143,7 @@ func (f before) List(dir string) ([]string, error) {
 // the last push.
 func (t *checkRun) past() (*checkRun, error) {
 	if t.headID == "" {
-		head, err := t.x.VCS.Tip("HEAD")
+		head, err := t.X.VCS.Tip("HEAD")
 		if errors.Is(err, sio.ErrNotFound) || errors.Is(err, gitwords.ErrNoRepo) {
 			return nil, nil
 		}
@@ -153,7 +153,7 @@ func (t *checkRun) past() (*checkRun, error) {
 		t.headID = head
 	}
 	if t.pushedAt != t.headID {
-		rev, doubt, err := lastPush(t.x)
+		rev, doubt, err := lastPush(t.X)
 		if err != nil {
 			return nil, err
 		}
@@ -169,16 +169,16 @@ func (t *checkRun) past() (*checkRun, error) {
 	if was := t.was[rev]; was != nil {
 		return was, nil
 	}
-	f := before{Files: t.x.Files, git: t.x.VCS, rev: rev}
+	f := before{Files: t.X.Files, git: t.X.VCS, rev: rev}
 	var err error
-	if f.changed, err = t.x.VCS.Changed(f.rev); err != nil {
+	if f.changed, err = t.X.VCS.Changed(f.rev); err != nil {
 		return nil, err
 	}
-	x := t.x
+	x := t.X
 	x.Files = f
 	was := newRun(x)
 	was.before = &f
-	was.listed = slices.Compact(slices.Sorted(slices.Values(append(t.tree(), f.changed...)))) // a file that came since does not read
+	was.Listed = slices.Compact(slices.Sorted(slices.Values(append(t.tree(), f.changed...)))) // a file that came since does not read
 	t.was[rev] = was
 	return was, nil
 }

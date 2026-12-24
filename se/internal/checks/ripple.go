@@ -86,7 +86,7 @@ func Looks(x sio.IO) ([]Look, error) {
 
 // looksIn is Looks with the trace that they are in.
 func looksIn(x sio.IO) (*graph, []Look, error) {
-	t := newRun(x)
+	t := NewRun(x)
 	if !t.se() {
 		return nil, nil, nil
 	}
@@ -99,8 +99,8 @@ func looksIn(x sio.IO) (*graph, []Look, error) {
 		return nil, nil, err // no text changed since the last push: no file is opened
 	}
 	g := t.graph()
-	if t.broken != nil {
-		return nil, nil, t.broken
+	if t.Broken != nil {
+		return nil, nil, t.Broken
 	}
 	ls, _, err := looks(t, g)
 	return g, ls, err
@@ -108,11 +108,9 @@ func looksIn(x sio.IO) (*graph, []Look, error) {
 
 // graph gives the trace of the project from the owner of the findings, which has read each file. While none answers, or its
 // first check of the tree still runs, this process reads the files: that is quicker than the check.
-func (t *checkRun) graph() *graph {
-	if t.x.Hub != nil {
-		if res, ok := askOwner(t.x, "", map[string]any{"trace": true}); ok {
-			return newGraph(res.Nodes)
-		}
+func (t *Run) graph() *graph {
+	if res, ok := AskOwner(t.X, "trace"); ok {
+		return newGraph(res.Nodes)
 	}
 	var all []Node
 	of := map[string][]Node{}
@@ -129,12 +127,12 @@ func (t *checkRun) graph() *graph {
 			t.miss("", errs[i])
 		}
 		if texts[i] != nil {
-			t.texts[p], of[p] = texts[i], nodes[i]
+			t.Texts[p], of[p] = texts[i], nodes[i]
 		}
 	}
 	t.lookFor(of)
 	for p, ns := range of {
-		t.marks(p, t.texts[p], ns)
+		t.marks(p, t.Texts[p], ns)
 		all = append(all, ns...)
 	}
 	return newGraph(all)
@@ -258,9 +256,9 @@ func had(g sio.VersionControl, rev string) (bool, error) {
 
 // looks gives the open looks of the graph g. still says that no text of the graph is another one than before: then no
 // change of a test or of code can open a look. Where nothing has a text, nothing can be open.
-func looks(t *checkRun, g *graph) (open []Look, still bool, err error) {
+func looks(t *Run, g *graph) (open []Look, still bool, err error) {
 	texts := slices.ContainsFunc(g.nodes, Node.wants)
-	base, _, err := lastPush(t.x) // also with no text: a project that SE did not make gets its line at the first look
+	base, _, err := lastPush(t.X) // also with no text: a project that SE did not make gets its line at the first look
 	if err != nil || base == "" || !texts {
 		return nil, err == nil && base != "", err
 	}
@@ -284,14 +282,14 @@ func looks(t *checkRun, g *graph) (open []Look, still bool, err error) {
 }
 
 // at gives the project as it was at the commit base. Only the files that changed since are read there.
-func (t *checkRun) at(base string) (*past, error) {
+func (t *Run) at(base string) (*past, error) {
 	ps, err := t.since(base)
 	if err != nil {
 		return nil, err
 	}
-	h := &past{x: t.x, base: base, changed: map[string]bool{}, texts: map[string]Node{}}
+	h := &past{x: t.X, base: base, changed: map[string]bool{}, texts: map[string]Node{}}
 	nodes := func(p string) []Node {
-		b, err := t.x.VCS.Show(base, p)
+		b, err := t.X.VCS.Show(base, p)
 		if err != nil { // the file came since
 			if !errors.Is(err, sio.ErrNotFound) {
 				t.miss("", err)
@@ -311,8 +309,8 @@ func (t *checkRun) at(base string) (*past, error) {
 			}
 		}
 	}
-	if t.broken != nil {
-		return nil, t.broken
+	if t.Broken != nil {
+		return nil, t.Broken
 	}
 	h.tests = sync.OnceValue(func() map[string]bool {
 		out := map[string]bool{}
@@ -326,7 +324,7 @@ func (t *checkRun) at(base string) (*past, error) {
 		}
 		return out
 	})
-	h.words = sync.OnceValues(func() ([]sio.Commit, error) { return sio.WithTrailer(t.x.VCS, base+"..HEAD", FitsTrailer, 0) })
+	h.words = sync.OnceValues(func() ([]sio.Commit, error) { return sio.WithTrailer(t.X.VCS, base+"..HEAD", FitsTrailer, 0) })
 	return h, nil
 }
 
@@ -552,10 +550,10 @@ func Trace(x sio.IO, args []string) cli.Answer {
 	if len(args) != 1 {
 		return cli.Refuse(errid.CliUsage, "name one item, code file or test", "se trace <id>")
 	}
-	t := newRun(x)
+	t := NewRun(x)
 	g := t.graph()
-	if t.broken != nil {
-		return cli.Fail(errid.ChecksTraceUnread, "cannot read the trace ("+t.broken.Error()+")", "se trace "+args[0])
+	if t.Broken != nil {
+		return cli.Fail(errid.ChecksTraceUnread, "cannot read the trace ("+t.Broken.Error()+")", "se trace "+args[0])
 	}
 	if g.inBacklog(args[0]) {
 		says := args[0] + " is in the backlog, and out of the trace"

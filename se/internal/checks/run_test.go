@@ -250,7 +250,7 @@ func TestNoTraceWithoutAFileThatDoesNotRead(t *testing.T) {
 	x := ruleWorld(t, map[string]string{"docs/F1.md": "---\nid: F1\nkind: requirement\n---\n\nIt works.\n"})
 	x.Files = shut{x.Files, "docs/F1.md"}
 	r := newRun(x)
-	if r.graph(); r.broken == nil {
+	if r.graph(); r.Broken == nil {
 		t.Error("the trace leaves the file out and says nothing")
 	}
 }

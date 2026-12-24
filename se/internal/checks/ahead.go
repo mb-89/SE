@@ -46,7 +46,7 @@ func (t *checkRun) ahead(ps, needs []string) map[string]*early {
 		a := readEarly(p, b)
 		got[i] = a
 		defer func() { _ = recover() }()
-		if isProse(t.x, p) {
+		if isProse(t.X, p) {
 			a.prose()
 		}
 		if path.Ext(p) == ".md" {

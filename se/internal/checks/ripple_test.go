@@ -82,7 +82,7 @@ func openLooks(t *testing.T, x sio.IO) string {
 	}
 	var out []string
 	for _, l := range ls {
-		at := l.At.short() + "<" + l.On.ID
+		at := shortOf(l.At) + "<" + l.On.ID
 		if l.Prepared != "" { // it waits for the yes of the person
 			at += "?"
 		}
@@ -91,7 +91,7 @@ func openLooks(t *testing.T, x sio.IO) string {
 	return strings.Join(out, " ")
 }
 
-func (n Node) short() string { return n.ID[strings.LastIndex(n.ID, ":")+1:] }
+func shortOf(n Node) string { return n.ID[strings.LastIndex(n.ID, ":")+1:] }
 
 func wantOpen(t *testing.T, x sio.IO, when, want string) {
 	t.Helper()

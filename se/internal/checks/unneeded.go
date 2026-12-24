@@ -6,8 +6,6 @@ import (
 
 	"se/internal/checks/testfile"
 	"se/internal/items"
-	"se/internal/vc"
-	wstate "se/internal/work/state"
 )
 
 // What no requirement needs any more (story 3.2, F37.d). When an item goes, what served it stays behind: the design, then
@@ -22,38 +20,9 @@ type Unneeded struct {
 	Whole bool     // its file holds nothing else, so the file can go
 }
 
-// gone gives those of ids that name an item that is not there: they have the form of an ID, the index knows no such item,
-// and no document of the process defines it. A part of an item without parts is the item (R1.a). With no index nothing is
-// gone.
-func (t *checkRun) gone(ids []string) []string {
-	var out []string
-	for _, id := range ids {
-		if vc.ItemForm(id) && !contractUse.MatchString(id) && !slices.Contains(out, id) {
-			out = append(out, id)
-		}
-	}
-	if len(out) == 0 {
-		return nil
-	}
-	asks := append(traceIDs(out), wholeIDs(out)...)
-	t.rests.ids = append(t.rests.ids, asks...)
-	if t.look(asks); t.index != nil {
-		return nil
-	}
-	return slices.DeleteFunc(out, func(id string) bool {
-		if slices.ContainsFunc(traceIDs([]string{id}), func(id string) bool { return t.known[id] }) {
-			return true
-		}
-		if w := wholeIDs([]string{id}); len(w) > 0 && t.known[w[0]] && !t.known[w[1]] {
-			return true
-		}
-		return wstate.Defines(t.outputs(), id, t.document)
-	})
-}
-
 // marks notes in the nodes ns of the file p which of the things that they name are gone. Code that a document of the
 // process names is needed, whatever its own line says.
-func (t *checkRun) marks(p string, b []byte, ns []Node) {
+func (t *Run) marks(p string, b []byte, ns []Node) {
 	for i, n := range ns {
 		if !canGo(n.Kind) {
 			continue
@@ -69,7 +38,7 @@ func (t *checkRun) marks(p string, b []byte, ns []Node) {
 }
 
 // lookFor asks the index at once for what the nodes of the files name, so that marks asks it nothing.
-func (t *checkRun) lookFor(of map[string][]Node) {
+func (t *Run) lookFor(of map[string][]Node) {
 	var ids []string
 	for _, ns := range of {
 		for _, n := range ns {
