@@ -127,7 +127,7 @@ func (s selection) listed(x sio.IO, m string) (listing, error) {
 	var err0 error // of the look at the files that Git ignores: then nothing is taken, and nothing is kept
 	if b, err := x.Files.Read(listFile(m)); err == nil && !s.sure && json.Unmarshal(b, &k) == nil {
 		beside, err0 = s.beside(x, k.Dirs)
-		if age := x.Clock.Now().Sub(k.At); err0 == nil && age >= 0 && age < goListFor && sameBeside(k.Beside, beside) {
+		if age := x.Clock.Now().Sub(k.At); err0 == nil && age >= 0 && age < goListFor && maps.Equal(k.Beside, beside) {
 			if k.Key == key {
 				return listing{plain: k.Plain, mains: k.Mains, dirs: k.Dirs, kept: true}, nil
 			}
@@ -173,13 +173,17 @@ func asked(x sio.IO, m string) (l listing, err error) {
 
 // asking names the question of go list as x asks it for the module in the folder m.
 func asking(x sio.IO, m string) string {
-	parts := inModule(m, goListArgs())
+	return hash([]byte(strings.Join(append(inModule(m, goListArgs()), goSettings(x)...), "\x00")))
+}
+
+// goSettings gives the settings of go that the environment holds, "<name>=<value>" each.
+func goSettings(x sio.IO) (out []string) {
 	for _, k := range slices.Sorted(maps.Keys(x.Env)) {
 		if strings.HasPrefix(k, "GO") || strings.HasPrefix(k, "CGO") {
-			parts = append(parts, k+"="+x.Env[k])
+			out = append(out, k+"="+x.Env[k])
 		}
 	}
-	return hash([]byte(strings.Join(parts, "\x00")))
+	return out
 }
 
 // remember keeps the listing for the next start of SE; head is the commit and mark the last change before go was asked. It
@@ -252,18 +256,4 @@ func (s selection) beside(x sio.IO, dirs map[string]string) (map[string]string, 
 		}
 	}
 	return out, nil
-}
-
-func sameBeside(a, b map[string]string) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	return !slices.ContainsFunc(keysOf(a), func(p string) bool { return a[p] != b[p] })
-}
-
-func keysOf(m map[string]string) (out []string) {
-	for k := range m {
-		out = append(out, k)
-	}
-	return out
 }

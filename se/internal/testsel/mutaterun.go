@@ -24,10 +24,12 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/state"
+	"se/internal/testsel/driver"
 )
 
 const (
-	mutateDir = resultsDir + "breaks/"
+	mutateMark = driver.Mark // starts the answer line of the driver
+	mutateDir  = resultsDir + "breaks/"
 	// mutateWork holds the files of the run that goes; a run that was stopped leaves them, and the next one takes them.
 	mutateWork = mutateDir + "work/"
 	mutateTree = mutateWork + "tree/" // the copy of the tree
@@ -460,7 +462,7 @@ func (w *mutateWorld) drive(ip, u string, files map[string][]byte, all []Break, 
 	if err != nil {
 		return ran, nil, err
 	}
-	if err = errors.Join(put(switchFile(w.dirs[ip]), mutateSwitch(name, len(all))), put(driverFile(w.dirs[u]), mutateDriver(testName, text))); err != nil {
+	if err = errors.Join(put(switchFile(w.dirs[ip]), driver.Switch(name, len(all))), put(driverFile(w.dirs[u]), driver.Test(testName, text))); err != nil {
 		return ran, nil, err
 	}
 	leaveOut := map[string]bool{}
@@ -517,7 +519,7 @@ func (w *mutateWorld) goTest(u string) (sio.Result, error) {
 		run = w.x.Programs.Run
 	}
 	return run("go", inModule(path.Join(mutateTree, w.m), []string{"test", "-overlay", w.root + "/" + mutateWork + "overlay.json",
-		"-vet=off", "-count=1", "-v", "-timeout=0", "-run", "^" + driverTest + "$", u}), "")
+		"-vet=off", "-count=1", "-v", "-timeout=0", "-run", "^" + driver.Name + "$", u}), "")
 }
 
 // buildError is a place that the compiler names.

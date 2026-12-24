@@ -3,6 +3,7 @@ package testsel
 import (
 	"bytes"
 	"errors"
+	"maps"
 	"slices"
 
 	"se/internal/checks"
@@ -48,13 +49,7 @@ func (o Outcome) ranNothing(x sio.IO, ask Ask, changed []string) string {
 }
 
 // reasons gives the reasons of the tests left out.
-func (o Outcome) reasons() []string {
-	var out []string
-	for _, r := range o.Left {
-		out = append(out, r)
-	}
-	return out
-}
+func (o Outcome) reasons() []string { return slices.Collect(maps.Values(o.Left)) }
 
 // stillPassed gives the end of the first line of a run with nothing to run, because each test it would run passed before
 // on the same inputs; "" for every other run.

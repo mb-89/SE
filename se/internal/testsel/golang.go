@@ -136,9 +136,14 @@ func goTests(x sio.IO, s selection) (out ran, err error) {
 	if err != nil {
 		return out, err
 	}
-	list := asked
+	list, each := asked, atonce.Each // go lists every module at the same time
 	switch {
-	case s.kept != nil:
+	case s.kept != nil: // in the goroutine of the caller, who catches a panic (Soon)
+		each = func(n int, do func(i int)) {
+			for i := range n {
+				do(i)
+			}
+		}
 		list = func(x sio.IO, m string) (l listing, err error) {
 			l.plain, l.mains, l.dirs, err = s.kept.packages(x, m, s.changed)
 			return l, err
@@ -147,7 +152,7 @@ func goTests(x sio.IO, s selection) (out ran, err error) {
 		list = s.listed
 	}
 	lists, errs := make([]listing, len(mods)), make([]error, len(mods))
-	atonce.Each(len(mods), func(i int) { lists[i], errs[i] = list(x, mods[i]) }) // go lists every module at the same time
+	each(len(mods), func(i int) { lists[i], errs[i] = list(x, mods[i]) })
 	for i, m := range mods {
 		if errs[i] != nil {
 			return out, errs[i]
@@ -798,10 +803,8 @@ func treeHashes(x sio.IO) (loose, whole string, tree map[string]bool, differ []s
 	}
 	var a, b strings.Builder
 	tree = map[string]bool{}
-	for _, k := range slices.Sorted(maps.Keys(x.Env)) {
-		if strings.HasPrefix(k, "GO") || strings.HasPrefix(k, "CGO") {
-			fmt.Fprintf(&a, "%s=%s\x00", k, x.Env[k])
-		}
+	for _, s := range goSettings(x) {
+		a.WriteString(s + "\x00")
 	}
 	for _, p := range slices.Compact(slices.Sorted(slices.Values(files))) {
 		if strings.HasPrefix(p, ".se/") {

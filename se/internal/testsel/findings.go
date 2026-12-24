@@ -158,7 +158,7 @@ func holdAll(x sio.IO, code string) error {
 		}
 	}
 	slices.Sort(r.Held)
-	return keepSeen(x, r, &s)
+	return keepResults(x, r, &s)
 }
 
 // findings gives the findings of the tests that ran: their rules closed on each test file, then the findings of each

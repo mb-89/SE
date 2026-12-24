@@ -59,7 +59,7 @@ func (a Ask) String() string {
 	return strings.Join(names, " ")
 }
 
-// The reasons a known test did not run (CK3.1 S10), in the order se test lists them.
+// The reasons a known test did not run (CK3.1 S10).
 const (
 	ReasonNotAsked   = "not asked"
 	ReasonNotTouched = "not touched by the change"
@@ -67,11 +67,6 @@ const (
 	ReasonPassed     = "passed before on the same files"
 	ReasonContract   = "stopped at a passing contract"
 )
-
-// reasons are the reasons in the order se test lists them.
-func reasons() []string {
-	return []string{ReasonNotTouched, ReasonNotAsked, ReasonSuiteOnly, ReasonPassed, ReasonContract}
-}
 
 // Choice is the selection of one run: the tests that run, and per test that does not, its reason.
 type Choice struct {
@@ -103,15 +98,13 @@ func Choose(ask Ask, known []string, touched func(id string) bool, filter func(i
 // change".
 func leftLines(left map[string]string) []string {
 	var out []string
-	for _, r := range reasons() {
-		n := 0
-		for _, v := range left {
-			if v == r {
-				n++
-			}
-		}
-		if n > 0 {
-			out = append(out, fmt.Sprintf("%d not run: %s", n, r))
+	count := map[string]int{}
+	for _, r := range left {
+		count[r]++
+	}
+	for _, r := range []string{ReasonNotTouched, ReasonNotAsked, ReasonSuiteOnly, ReasonPassed, ReasonContract} {
+		if count[r] > 0 {
+			out = append(out, fmt.Sprintf("%d not run: %s", count[r], r))
 		}
 	}
 	return out

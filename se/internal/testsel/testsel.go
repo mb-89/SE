@@ -271,7 +271,7 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 		if !s.proves() { // a run with flags proves nothing, also where no language is left for it
 			return o, nil
 		}
-		return o, keepResults(x, o.Results)
+		return o, keepResults(x, o.Results, nil)
 	}
 	if slices.ContainsFunc(langs, func(l string) bool { return l != "go" }) { // a Go test has the hash of its inputs instead
 		code, err := Code(x)
@@ -361,7 +361,7 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 		return o, err
 	}
 	o.serves = seen.serves
-	return o, keepSeen(x, o.Results, &seen)
+	return o, keepResults(x, o.Results, &seen)
 }
 
 // overTimeRemedy is what helps after a package reached its time limit.

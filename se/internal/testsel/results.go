@@ -93,10 +93,9 @@ func ResultsFor(f sio.Files, tree string) (Results, error) {
 // keepResults writes the results of their tree to `.se/results/<tree>.json` (C10, C41), only in an SE project
 // (C13). A pass or a fail kept before for the same tree stays when its test did not run now, and so does a pass that holds: the next result of the test
 // is held against it (markFlaky). A result with no hash of its inputs can say so of a pass only.
-func keepResults(x sio.IO, r Results) error { return keepSeen(x, r, nil) }
-
-// keepSeen is keepResults for a caller that knows already what the run saw (sees); nil: it is read here.
-func keepSeen(x sio.IO, r Results, s *sight) error {
+//
+// s is what the run saw (sees), of a caller that knows it already; nil: it is read here.
+func keepResults(x sio.IO, r Results, s *sight) error {
 	if state.Mode(x) != "SE" {
 		return nil
 	}
