@@ -11,8 +11,8 @@
 
 **For whom:** a developer. A user or an agent notices nothing.
 
-- **The harm it prevents:** a change of a shell rule, of the reader of lines or of the gate builds and tests a third of SE again. Measured against contest-next 1b30e0a67: a change here reaches 13.2 % of
-  the code, before 15.3 %.
+- **The harm it prevents:** a change of a shell rule, of the reader of lines or of the gate builds and tests a third of SE again. Measured against contest-next 449e80e29: a change here reaches 12.2 % of
+  the code, before 14.2 %.
 - **The one rule:** a module takes the word that it needs, or the answer, and not the reader.
 - **What is lost:** nothing. The part of the sentinel works out itself which files the line of a commit takes (`taken`), and `takes.LineTakes` judges them.
   The two halves are the same code as before, in the same order.
