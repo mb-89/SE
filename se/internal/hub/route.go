@@ -240,9 +240,6 @@ func NewBus(conn Conn, clock sio.Clock, workspace string, c Contracts, o Options
 	return b.connect(conn)
 }
 
-// badWorkspace is the error of prepare for a workspace that is no subject part.
-type badWorkspace struct{ error }
-
 // prepare gives the bus of workspace with the names, the defaults and the wiring of the compiled contracts of c, not
 // yet connected. It refuses a wiring with a fault, then a workspace that is no subject part.
 func prepare(clock sio.Clock, workspace string, c Contracts, o Options) (*Bus, error) {
@@ -269,7 +266,7 @@ func prepare(clock sio.Clock, workspace string, c Contracts, o Options) (*Bus, e
 		}
 	}
 	if _, err := Subject(workspace, "a/b"); err != nil {
-		return nil, badWorkspace{err}
+		return nil, err
 	}
 	o.Wait = cmp.Or(o.Wait, wait)
 	return &Bus{clock: clock, workspace: workspace, wiring: w, names: names, defaults: defaults,
@@ -756,26 +753,27 @@ func (p *port) Answer(name string, fn func(ask msg.Message) ([]msg.Message, erro
 
 // respond reads an ask strictly, runs fn and gives the reply (#Reply): the answer, or the refusal.
 func (p *port) respond(name string, n msg.Name, fn func(msg.Message) ([]msg.Message, error), data []byte) []byte {
+	refuse := func(err error) []byte { return refusedReply(asRefusal(err, name, p.instance)) }
 	ask, _ := msg.New(n.Type)
-	if err := msg.DecodeInto(data, ask); err != nil {
-		return refusedReply(asRefusal(err, name, p.instance))
+	err := msg.DecodeInto(data, ask)
+	if err == nil {
+		err = p.b.checker.Check(data)
 	}
-	if err := p.b.checker.Check(data); err != nil {
-		return refusedReply(asRefusal(err, name, p.instance))
+	if err != nil {
+		return refuse(err)
 	}
 	var out []msg.Message
-	var err error
 	begin := p.b.clock.Now()
 	defer func() { p.b.served.count(p.instance, name, p.b.clock.Now().Sub(begin), err != nil) }()
 	if broke := p.b.tend(name, n, func() { out, err = fn(ask) }); broke != nil {
 		err = broke
 	}
 	if err != nil {
-		return refusedReply(asRefusal(err, name, p.instance))
+		return refuse(err)
 	}
 	body, err := p.list(name, n.Answers, out, true, true)
 	if err != nil {
-		return refusedReply(asRefusal(err, name, p.instance))
+		return refuse(err)
 	}
 	return append(append([]byte(`{"answer":`), body...), '}')
 }
@@ -994,6 +992,10 @@ func OpenSE(m Machine, clock sio.Clock, env map[string]string, top string, c Con
 	var b *Bus
 	var err error
 	ws := cmp.Or(env[WorkspaceEnv], Workspace(top))
+	if _, err := Subject(ws, "a/b"); err != nil {
+		return nil, refused(errid.HubWorkspaceInvalid, "the workspace in "+WorkspaceEnv+" is not a workspace: "+err.Error(),
+			"se gives its programs the workspace name and its token", "start this program from se")
+	}
 	if Off(env) {
 		b, err = OpenStatic(cmp.Or(o.Static, NewStatic(clock)), clock, ws, c, o)
 	} else {
@@ -1001,10 +1003,6 @@ func OpenSE(m Machine, clock sio.Clock, env map[string]string, top string, c Con
 			b.token = env[TokenEnv]
 			return Join(m, clock, env, until)
 		})
-	}
-	if bad := (badWorkspace{}); errors.As(err, &bad) {
-		return nil, refused(errid.HubWorkspaceInvalid, "the workspace in "+WorkspaceEnv+" is not a workspace: "+bad.Error(),
-			"se gives its programs the workspace name and its token", "start this program from se")
 	}
 	return b, err
 }

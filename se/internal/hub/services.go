@@ -50,8 +50,7 @@ type services struct {
 
 type service struct {
 	srv  micro.Service
-	ends map[string]*endpoint // by the subject
-	ids  sync.Map             // the same by the name in micro, which reads it at any time
+	ends sync.Map // of *endpoint, by the name in micro, which reads it at any time
 }
 
 // endpoint is an endpoint with its responder. Micro takes no single endpoint away, so one whose responder stopped stays,
@@ -67,7 +66,7 @@ func (s *services) answer(nc *nats.Conn, e Endpoint, fn func([]byte) []byte) (st
 	defer s.mu.Unlock()
 	v := s.of[e.Service]
 	if v == nil {
-		v = &service{ends: map[string]*endpoint{}}
+		v = &service{}
 		if v.srv, err = micro.AddService(nc, micro.Config{Name: e.Service, Version: module.Semantic(s.version),
 			Description: "a module of SE", StatsHandler: v.counted}); err != nil {
 			return nil, err
@@ -77,17 +76,15 @@ func (s *services) answer(nc *nats.Conn, e Endpoint, fn func([]byte) []byte) (st
 		}
 		s.of[e.Service] = v
 	}
-	end := v.ends[e.Subject]
-	if end == nil {
-		end = &endpoint{Endpoint: e}
-		id := strings.ReplaceAll(e.Name, "/", "-")
-		v.ids.Store(id, end)
+	id := strings.ReplaceAll(e.Name, "/", "-") // a connection is of one workspace, so a name has one subject
+	x, there := v.ends.LoadOrStore(id, &endpoint{Endpoint: e})
+	end := x.(*endpoint)
+	if !there {
 		if err := v.srv.AddEndpoint(id, end, micro.WithEndpointSubject(e.Subject),
 			micro.WithEndpointMetadata(map[string]string{"name": e.Name})); err != nil {
-			v.ids.Delete(id)
+			v.ends.Delete(id)
 			return nil, err
 		}
-		v.ends[e.Subject] = end
 	}
 	mine := &fn
 	end.fn.Store(mine)
@@ -96,7 +93,7 @@ func (s *services) answer(nc *nats.Conn, e Endpoint, fn func([]byte) []byte) (st
 
 // counted gives what SE counted of an endpoint.
 func (v *service) counted(e *micro.Endpoint) any {
-	if end, ok := v.ids.Load(e.Name); ok && end.(*endpoint).Stats != nil {
+	if end, ok := v.ends.Load(e.Name); ok && end.(*endpoint).Stats != nil {
 		return end.(*endpoint).Stats()
 	}
 	return nil

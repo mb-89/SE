@@ -8,6 +8,8 @@ import (
 	"errors"
 	"slices"
 	"sync"
+
+	sio "se/internal/io"
 )
 
 // Storage says where a stream or a bucket keeps its entries.
@@ -24,14 +26,9 @@ const (
 // oldest entries go. 0 means no limit. There is never an age limit.
 type StreamLimits struct{ MaxBytes int64 }
 
-// Stream is one stream of the hub: an ordered record of entries, each on a subject.
-type Stream interface {
-	// Append adds data on subject, waits until the hub keeps it, and gives its sequence number.
-	Append(subject, data string) (seq uint64, err error)
-	// Read calls fn with the data of each entry on subject, from the first to the last that the stream held when
-	// Read was called, in order. fn gets no entry that came later. A stop of fn's error ends the read with it.
-	Read(subject string, fn func(data string) error) error
-}
+// Stream is one stream of the hub: an ordered record of entries, each on a subject. Append waits until the hub keeps the
+// entry. Read gives the entries from the first to the last that the stream held when it was called.
+type Stream = sio.Stream
 
 // memStream is a stream in memory.
 type memStream struct {

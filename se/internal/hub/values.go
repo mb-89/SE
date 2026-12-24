@@ -20,20 +20,13 @@ import (
 
 // Bucket is one key-value bucket of the hub. Each key holds its last entry only.
 type Bucket interface {
-	// Get gives the entry of key and its revision; sio.ErrNoKey when the bucket holds no such key.
-	Get(key string) (data []byte, revision uint64, err error)
-	// Put writes the entry of key and gives its revision.
-	Put(key string, data []byte) (revision uint64, err error)
+	sio.Bucket
 	// Swap is Put while the entry of key still has the revision rev; ErrMoved when another write came first.
 	Swap(key string, data []byte, rev uint64) (revision uint64, err error)
 	// Under gives the entries whose key is key, a dot and one more part.
 	Under(key string) (map[string][]byte, error)
 	// All gives every entry of the bucket.
 	All() (map[string][]byte, error)
-	// Delete removes key.
-	Delete(key string) error
-	// Keys gives the keys the bucket holds.
-	Keys() ([]string, error)
 	// Watch calls fn with the entries put on key after the call, each once at most and in order. Puts close together may come
 	// as one, the last. A delete is not delivered.
 	Watch(key string, fn func(data []byte)) (stop func(), err error)

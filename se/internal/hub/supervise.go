@@ -248,6 +248,13 @@ func (s *Supervisor) refuse(m *mod, r *msg.Refusal) {
 	go s.c.Down(m.comp.Name, r.Cause, true)
 }
 
+// kill ends the process of m, if one runs (s.mu not held: its exit takes it).
+func (r *run) kill() {
+	if r != nil && r.proc != nil {
+		r.proc.Kill()
+	}
+}
+
 // close closes ready once (s.mu held).
 func (r *run) close() {
 	if !r.done {
@@ -281,11 +288,8 @@ func (s *Supervisor) hello(m *mod, b []byte) {
 			"run the installer again to repair "+m.comp.Name))
 		r.stopping = true
 		r.close()
-		p := r.proc
 		s.mu.Unlock()
-		if p != nil {
-			p.Kill()
-		}
+		r.kill()
 		return
 	}
 	r.hello, m.held = true, 0
@@ -332,18 +336,18 @@ func (s *Supervisor) exited(m *mod, r *run, code int, text string) {
 // runs before that. A process that started after held is another one: it stays, and first does not run.
 func (s *Supervisor) End(name string, held time.Time, first func()) {
 	s.mu.Lock()
-	var procs []Proc
+	var runs []*run
 	for _, m := range s.mods {
-		if m.comp.Name == name && m.run != nil && m.run.proc != nil && !m.run.started.After(held) {
-			procs = append(procs, m.run.proc)
+		if m.comp.Name == name && m.run != nil && !m.run.started.After(held) {
+			runs = append(runs, m.run)
 		}
 	}
 	s.mu.Unlock()
-	if len(procs) > 0 {
+	if len(runs) > 0 {
 		first()
 	}
-	for _, p := range procs {
-		p.Kill()
+	for _, r := range runs {
+		r.kill()
 	}
 }
 
@@ -447,9 +451,7 @@ func (s *Supervisor) Register(workspace, account, modules string) (err error) {
 		old.conn.Close()
 	}
 	for _, m := range unused {
-		if m.run != nil && m.run.proc != nil {
-			m.run.proc.Kill()
-		}
+		m.run.kill()
 		m.conn.Close()
 	}
 	return nil
@@ -574,12 +576,12 @@ func (s *Supervisor) Tick() {
 func (s *Supervisor) Stop() {
 	s.mu.Lock()
 	s.stopped = true
-	var procs []Proc
+	var runs []*run
 	var conns []Conn
 	for _, m := range s.mods {
-		if m.run != nil && m.run.proc != nil {
+		if m.run != nil {
 			m.run.stopping = true
-			procs = append(procs, m.run.proc)
+			runs = append(runs, m.run)
 		}
 		conns = append(conns, m.conn)
 	}
@@ -587,8 +589,8 @@ func (s *Supervisor) Stop() {
 		conns = append(conns, w.conn)
 	}
 	s.mu.Unlock()
-	for _, p := range procs {
-		p.Kill()
+	for _, r := range runs {
+		r.kill()
 	}
 	for _, c := range conns {
 		c.Close()

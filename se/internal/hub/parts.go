@@ -12,6 +12,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/module"
 	"se/internal/module/host"
 	"se/internal/msg"
 )
@@ -429,7 +430,7 @@ func (keptBus) Close()                                      {}
 // folder is gone, no part of the workspace runs. A starter that does not come back holds its own workspace only.
 type starts struct {
 	mu     sync.Mutex // held for a moment only: no starter runs and no folder is read under it
-	fns    []func(top string, h sio.Hub) func()
+	fns    []module.Starter
 	opens  []*opened
 	folder func(top string) string // Doors.Folder; nil: the folder is not followed
 }
@@ -440,8 +441,7 @@ type opened struct {
 	h     sio.Hub
 	mu    sync.Mutex // held while the folder is read, and while its starters or its stops run
 	stamp string     // the stamp of the top folder that the starters saw
-	ran   int        // how many of starts.fns ran
-	stops []func()
+	module.Started
 }
 
 // run runs the starters that did not run for o since its last stop (o.mu held).
@@ -449,9 +449,7 @@ func (s *starts) run(o *opened) {
 	s.mu.Lock()
 	fns := slices.Clone(s.fns)
 	s.mu.Unlock()
-	for ; o.ran < len(fns); o.ran++ {
-		o.stops = append(o.stops, fns[o.ran](o.top, o.h))
-	}
+	o.Run(fns, o.top, o.h)
 }
 
 // stampOf gives the stamp of the folder top now.
@@ -460,17 +458,6 @@ func (s *starts) stampOf(top string) string {
 		return ""
 	}
 	return s.folder(top)
-}
-
-// stop runs the stops, the last first (o.mu held).
-func (o *opened) stop() {
-	stops := o.stops
-	o.stops, o.ran = nil, 0
-	for _, s := range slices.Backward(stops) {
-		if s != nil {
-			s()
-		}
-	}
 }
 
 // each adds start and runs it for every workspace that is open already.
@@ -539,7 +526,7 @@ func (s *starts) follow(o *opened, always bool) {
 	if now == o.stamp && !always {
 		return
 	}
-	o.stop()
+	o.Stop()
 	if o.stamp = now; now != "" || always {
 		s.run(o)
 	}
@@ -572,7 +559,7 @@ func (s *starts) stop() {
 	s.mu.Unlock()
 	for _, o := range slices.Backward(opens) {
 		if host.AtMost(stopWait/10, o.mu.Lock) {
-			o.stop()
+			o.Stop()
 			o.mu.Unlock()
 		}
 	}

@@ -164,7 +164,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		}})
 	ph.hosted, ph.endHost = fwd.serves, sup.End
 	defer sup.Stop() // before the server ends: every module stops with the hub (S14)
-	if d.inside != nil {
+	if d.inside != nil && d.inside.supervises != nil {
 		d.inside.supervises(sup)
 	}
 	sup.Start()

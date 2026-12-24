@@ -30,19 +30,6 @@ func (k book) bytes() []byte {
 	return b
 }
 
-// account gives the account of token: "ws-" and a hash of its workspace, so a path makes a valid account name.
-func (k book) account(token string) (string, bool) {
-	if token == "" {
-		return "", false
-	}
-	for ws, t := range k {
-		if t == token {
-			return accountOf(ws), true
-		}
-	}
-	return "", false
-}
-
 // register answers an ask {"workspace": ...} on hub.register with a msg.Reply: the workspace's token, made with
 // newToken the first time. changed says whether the book got a new token.
 func (k book) register(ask []byte, newToken func() string) (reply []byte, changed bool) {
@@ -117,14 +104,18 @@ func newAccounts(b book) *accounts {
 func (a *accounts) of(token string) (string, bool) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	acc, ok := a.book.account(token)
-	if g, granted := a.grants[token]; granted && token != "" {
-		acc, ok = g, true
-	}
 	if token == a.admin {
-		acc, ok = adminAccount, true
+		return adminAccount, true
 	}
-	return acc, ok
+	if g, ok := a.grants[token]; ok && token != "" {
+		return g, true
+	}
+	for ws, t := range a.book {
+		if t == token && token != "" {
+			return accountOf(ws), true
+		}
+	}
+	return "", false
 }
 
 // grant lets token connect to account.

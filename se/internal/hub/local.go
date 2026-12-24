@@ -113,10 +113,7 @@ func (m *Local) Standing() (Standing, error) {
 func (m *Local) Spawn() error {
 	m.mu.Lock()
 	h := &localHub{url: fmt.Sprintf("nats://hub-%d", len(m.hubs)+1), done: make(chan struct{}),
-		ended: make(chan struct{}), waits: make(chan struct{}), supervises: func(*Supervisor) {}}
-	if m.supervises != nil {
-		h.supervises = m.supervises
-	}
+		ended: make(chan struct{}), waits: make(chan struct{}), supervises: m.supervises}
 	m.hubs = append(m.hubs, h)
 	m.mu.Unlock()
 	if m.Silent {

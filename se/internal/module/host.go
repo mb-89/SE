@@ -150,6 +150,7 @@ type Session struct {
 // Link is the module host's connection to its account: the hub's Conn has these methods.
 type Link interface {
 	Publish(subject string, data []byte) error
+	// Subscribe calls fn with each message on subject. A request gets fn's result as its answer when it is not nil.
 	Subscribe(subject string, fn func(data []byte) []byte) (stop func(), err error)
 	Request(subject string, data []byte, timeout time.Duration) ([]byte, error)
 }
@@ -244,7 +245,7 @@ func Remote(l Link, env map[string]string) Host {
 type remote struct {
 	l      Link
 	mu     sync.Mutex // held for a moment only: no starter runs under it
-	starts []func(top string, h sio.Hub) func()
+	starts []Starter
 	opens  map[string]*openPlace // the workspaces open now, by name
 	once   sync.Once
 	prefix string       // makes the ids of this process unique on the machine
@@ -299,11 +300,10 @@ func (r *remote) each(start func(top string, h sio.Hub) func()) {
 
 // openPlace is a workspace in the module host.
 type openPlace struct {
-	now   Opened     // the last word of the hub (remote.mu held)
-	mu    sync.Mutex // held while its starters or its stops run
-	run   int        // the run of the starters that ran
-	ran   int        // how many of remote.starts ran in it
-	stops []func()
+	now     Opened     // the last word of the hub (remote.mu held)
+	mu      sync.Mutex // held while its starters or its stops run
+	run     int        // the run of the starters that ran
+	started Started
 }
 
 // opened runs every starter for the workspace o, once for each run of it.
@@ -333,16 +333,10 @@ func (r *remote) start(w *openPlace) {
 		o, starts := w.now, slices.Clone(r.starts)
 		r.mu.Unlock()
 		if o.Run != w.run {
-			for _, stop := range slices.Backward(w.stops) {
-				stop()
-			}
-			w.stops, w.ran, w.run = nil, 0, o.Run
+			w.started.Stop()
+			w.run = o.Run
 		}
-		for ; w.ran < len(starts); w.ran++ {
-			if stop := starts[w.ran](o.Top, remoteHub{r: r, ws: o}); stop != nil {
-				w.stops = append(w.stops, stop)
-			}
-		}
+		w.started.Run(starts, o.Top, remoteHub{r: r, ws: o})
 	})
 }
 
