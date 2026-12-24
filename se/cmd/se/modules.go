@@ -21,7 +21,7 @@ import (
 	processpart "se/internal/process/part"
 	sedocpart "se/internal/sedoc/part"
 	"se/internal/testsel/part"
-	"se/internal/work"
+	workpart "se/internal/work/part"
 )
 
 // hostParts gives the part of each module that has one (module.yaml part: true), by the module's name, and each part that runs apart, by its own. door is the socket
@@ -32,7 +32,7 @@ func hostParts(door *localdoor.Socket) map[string]host.Part {
 	keeps := remembers(mem, memoryFile)
 	parts := map[string]host.Part{"agent": agentpart.Run(agentCommands(), door), "sentinel": part.Run, "help": answers(helpAnswers()), "install": func(h host.Host) (func(), error) { return updatesPart(h, door.News) },
 		"items": itemsPart, "learn": learn.Run, "log": log.Part(openCount), "pages": both(answers(pagesAnswers()), forms.Run), "process": processpart.Run, "sedoc": sedocpart.Run,
-		"settings": settingsPart, "shell": answers(app.Answerers()...), "toolfile": toolFiles(), "vc": vcPart, "work": work.Run}
+		"settings": settingsPart, "shell": answers(app.Answerers()...), "toolfile": toolFiles(), "vc": vcPart, "work": workpart.Run}
 	for name, p := range parts {
 		parts[name] = keeps(p)
 	}

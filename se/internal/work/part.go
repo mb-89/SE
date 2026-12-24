@@ -3,33 +3,17 @@ package work
 import (
 	"path/filepath"
 
-	"se/internal/gate"
 	sio "se/internal/io"
-	"se/internal/io/clock"
-	"se/internal/io/files"
-	"se/internal/io/vcs"
-	"se/internal/module/host"
 	"se/internal/msg"
-	pstate "se/internal/state"
 )
-
-// Run is the part of the Work module (MOD1.9.2 H2): in each workspace it runs the module (Start), with the person's
-// queue that se-flow saved on this machine.
-func Run(h host.Host) (func(), error) {
-	h.Each(func(top string, hb sio.Hub) func() {
-		x := gate.For(ModuleName, sio.IO{Env: h.Env, Refused: h.Refused, Files: files.Real{Root: top, Clock: clock.Real{}, Memory: h.Memory}, VCS: &vcs.Real{Dir: top, Memory: h.Memory}})
-		return start(&Module{Files: x.Files, Queue: SavedQueue(h.Memory, h.Env, top),
-			Merges: &pstate.Merges{Files: x.Files, Git: x.VCS}}, top, hb)
-	})
-	return func() {}, nil
-}
 
 // Start runs the Work module on h for the workspace at top, whose files f reaches (WQ1.2, DEC-U46): the one writer of
 // work/state, and the answer to next/get. It gives the stop. A module that cannot start answers nothing, and a reader
 // of work/state sees that it is not known.
-func Start(top string, f sio.Files, h sio.Hub) func() { return start(&Module{Files: f}, top, h) }
+func Start(top string, f sio.Files, h sio.Hub) func() { return (&Module{Files: f}).Start(top, h) }
 
-func start(m *Module, top string, h sio.Hub) func() {
+// Start is Start for the module m.
+func (m *Module) Start(top string, h sio.Hub) func() {
 	p, err := h.Port(ModuleName)
 	if err != nil {
 		return func() {}
