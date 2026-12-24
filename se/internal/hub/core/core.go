@@ -51,7 +51,7 @@ func Machine(se, dir string, env map[string]string) (hub.Real, error) {
 func Serve(p Program) int {
 	env, start, done := p.Env, p.SE, p.Done
 	runs := p.stamp()                                                                                       // first: a new install can take the file at any time
-	b, handle, _ := programs.Process{}.Left()                                                               // what the daemon left whose place this one takes (hub.HandsOver)
+	b, handle, took := programs.Process{}.Left()                                                            // what the daemon left whose place this one takes (hub.HandsOver)
 	door := localdoor.Hold(&localdoor.Held{Env: env, Write: files.WritePrivate, Modules: programs.WithDoor, // the module host serves it
 		Runs: func(env map[string]string) bool { return env[module.NameEnv] == module.HostName }}, handle)
 	left := hub.LeftOf(b, env)
@@ -123,6 +123,14 @@ func Serve(p Program) int {
 		fmt.Fprintln(p.Errs, resolve.RefusedLine(err))
 		if hub.HubRuns(err) {
 			return hub.ExitHubRuns
+		}
+		if took { // it took the place of a hub, and cannot stand now, as with a full disk: nobody else brings a hub back
+			back := make(chan struct{})
+			go func() { defer close(back); Revive(start, p.Dir, env, &localdoor.Socket{File: door.Take()})(b) }()
+			select {
+			case <-back:
+			case <-done: // a person ends it
+			}
 		}
 		return 1
 	}
@@ -218,7 +226,7 @@ func hubStore(env map[string]string) string {
 // se, and se-hub beside it. On Windows a new install moves a running file aside (HUB1.12), so the running image's own name
 // would show no change.
 func doorsOf(se string, env map[string]string) hub.Doors {
-	return hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{},
+	return hub.Doors{Stamp: programs.StampOf, Files: files.Private, Process: programs.Process{}, Clock: clock.Real{},
 		Lock: osdoor.Real{}.TryLock, Procs: programs.Modules{},
 		Modules: hub.ModulesIn(world.ModulesDir(env), world.Modules(env), programs.Real{}.File, programs.StampOf),
 		Program: func() string { return build(programs.StampOf(se), programs.StampOf(programs.HubBeside(se))) },

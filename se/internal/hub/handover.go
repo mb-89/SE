@@ -26,9 +26,13 @@ var ErrStuck = errors.New("a part of the hub is stuck: the hub starts again")
 // ErrWoken is the end of an idle daemon that a session of the harness reached while it ended.
 var ErrWoken = errors.New("a session opened while the idle hub ended: the hub starts again")
 
+// ErrLost is the end of a daemon whose standing file went, with the runtime folder: no client finds it any more, and its lock went
+// too, so a client would start a second hub beside it.
+var ErrLost = errors.New("the runtime folder of the hub was removed: the hub starts again in a new one")
+
 // HandsOver says whether a daemon that ended with err leaves its place to another one.
 func HandsOver(err error) bool {
-	return errors.Is(err, ErrReplaced) || errors.Is(err, ErrStuck) || errors.Is(err, ErrWoken)
+	return errors.Is(err, ErrReplaced) || errors.Is(err, ErrStuck) || errors.Is(err, ErrWoken) || errors.Is(err, ErrLost)
 }
 
 // Left is what a daemon leaves to the next one.
@@ -56,7 +60,7 @@ func AgainEnv(env []string, why string, now time.Time) ([]string, bool) {
 	out := slices.DeleteFunc(slices.Clone(env), func(kv string) bool {
 		if v, ok := strings.CutPrefix(kv, againEnv+"="); ok {
 			for _, at := range strings.Split(v, ",") {
-				if n, err := strconv.ParseInt(at, 10, 64); err == nil && now.Sub(time.Unix(n, 0)) < faultWindow {
+				if n, err := strconv.ParseInt(at, 10, 64); err == nil && now.Sub(time.Unix(n, 0)).Abs() < faultWindow {
 					past = append(past, at)
 				}
 			}

@@ -295,6 +295,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	if err := files.Write(standingFile, mustJSON(me), owner); err != nil {
 		return err
 	}
+	lost := m.loses(me)
 	m.Release() // of the last daemon, or of a hook that waited no longer: a hub stands, so none is starting
 	go ph.reopen(reopen, there)
 	tick := min(max(idle/10, 10*time.Millisecond), time.Second)
@@ -324,6 +325,9 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 			}
 			if d.Modules.now() != modules {
 				return ErrReplaced
+			}
+			if lost() {
+				return ErrLost
 			}
 		}
 		broken = slices.DeleteFunc(broken, stuck.recovered)

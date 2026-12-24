@@ -52,6 +52,9 @@ type Doors struct {
 	// Folder gives the stamp of the top folder of a workspace: another one when the folder is another one, or when it
 	// becomes or stops being an SE project; "" when it is gone. nil: the daemon does not follow the folders.
 	Folder func(top string) string
+	// Stamp gives the stamp of the file at path, another one after each write; "": it is gone. nil: the daemon does not follow its
+	// standing file.
+	Stamp func(path string) string
 	// ModuleHost is the command of the module host, its program and the parts it runs (MOD1.9.2 H3); none: the
 	// daemon starts no module host.
 	ModuleHost []string
@@ -202,11 +205,11 @@ func claimLine(at time.Time, mark string) string {
 	return strconv.FormatInt(at.UnixNano(), 10) + " " + newToken() + mark
 }
 
-// fresh says whether the claim with this line still counts.
+// fresh says whether the claim with this line still counts. One that is taken later than now is of a clock that went back since.
 func (r Real) fresh(line string) bool {
 	at, _, _ := strings.Cut(line, " ")
 	n, err := strconv.ParseInt(at, 10, 64)
-	return err == nil && r.Clock.Now().Sub(time.Unix(0, n)) <= claimStale
+	return err == nil && r.Clock.Now().Sub(time.Unix(0, n)).Abs() <= claimStale
 }
 
 // handing says whether a hub has left its place to another one that does not stand yet.
@@ -214,6 +217,32 @@ func (r Real) handing() bool {
 	b, err := r.files(r.Dir).Read(claimFile)
 	line := strings.TrimSpace(string(b))
 	return err == nil && strings.HasSuffix(line, handMark) && r.fresh(line)
+}
+
+// loses gives the look whether the daemon me lost its place: its standing file is gone, or is one of another hub. A daemon that cannot
+// take the start claim stays: the next one could not stand either.
+func (r Real) loses(me Standing) (lost func() bool) {
+	if r.Stamp == nil {
+		return func() bool { return false }
+	}
+	path := filepath.Join(r.Dir, standingFile)
+	was := r.Stamp(path)
+	return func() bool {
+		now := r.Stamp(path)
+		if now == was {
+			return false
+		}
+		st, err := r.Standing()
+		switch {
+		case err == nil && st == me: // the same words in a new file
+			was = now
+			return false
+		case errors.Is(err, sio.ErrNotFound), errors.Is(err, fs.ErrNotExist), err == nil:
+			_, err = r.claim(handMark)
+			return err == nil
+		}
+		return false // it may be there, and cannot be read
+	}
 }
 
 func (r Real) Release() { _ = r.files(r.Dir).Remove(claimFile, owner) }

@@ -116,6 +116,9 @@ func TestTheHubStartsAgainThreeTimesAMinute(t *testing.T) {
 	if _, ok := AgainEnv(env, "it crashed", now.Add(2*time.Minute)); !ok {
 		t.Error("no start after a quiet minute")
 	}
+	if _, ok := AgainEnv(env, "it crashed", now.Add(-time.Hour)); !ok {
+		t.Error("no start after the clock went back by an hour: the hub would stay away for that hour")
+	}
 }
 
 // A stuck part of the daemon asks for a new daemon; a stuck part of the module host ends that process only. Both
