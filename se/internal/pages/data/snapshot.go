@@ -18,16 +18,12 @@ import (
 // ReviewDir is the folder of the snapshot files at the project top. SE keeps it out of Git (D16, DEC-U55).
 const ReviewDir = "review/"
 
-// Excluder is the version control door's Exclude: it adds a pattern to .git/info/exclude once; a pattern there
-// already is kept.
-type Excluder interface{ Exclude(pattern string) error }
-
 // Doors are what the snapshot mechanism reaches through the hub: the frame's sealed build, the files door to write
 // the declared output, the version control door, and the clock.
 type Doors struct {
 	Build func(p frame.Page) ([]byte, error)
 	Write func(path string, data []byte) error
-	VCS   Excluder
+	VCS   interface{ Exclude(pattern string) error } // keeps the folder pattern out of Git, also when it is asked again
 	Clock interface{ Now() time.Time }
 }
 

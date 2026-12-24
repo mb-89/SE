@@ -8,7 +8,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
-	"path"
+	"io/fs"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -50,9 +50,6 @@ type Runner interface {
 	Sealed(name string, args []string, stdin string) (sio.Result, error)
 }
 
-// Clock gives the time.
-type Clock interface{ Now() time.Time }
-
 // Frame builds pages. It reaches the files, the programs and the clock through doors that a main builds (AT1.5
 // B9): the frame is no door.
 type Frame struct {
@@ -60,7 +57,7 @@ type Frame struct {
 	Programs func(env []string) Runner
 	// Files is the files door: it reads the style folder and the page, and writes the temporary vault in Temp.
 	Files sio.Files
-	Clock Clock
+	Clock interface{ Now() time.Time }
 	Style string // a style folder: a checkout of obs-html-style-generic (DEC-U40); "" is the style that obs-html has
 	Temp  string // the folder for the temporary vault: an absolute path in the temp folder of Files
 }
@@ -149,13 +146,11 @@ func Vault(p Page) (map[string]string, error) {
 	files["manifest.md"] = fm + "\n" + order.String()
 	files[".obsidian/snippets/"+snippetName+".css"] = Snippet
 	for name, body := range p.Files {
-		clean := path.Clean(name)
-		_, taken := files[clean]
-		if name == "" || clean != name || path.IsAbs(clean) || clean == ".." || strings.HasPrefix(clean, "../") || taken {
+		if _, taken := files[name]; taken || !fs.ValidPath(name) {
 			return nil, refuse("the file %q cannot go into the vault: it leaves the vault or replaces a file of the "+
 				"frame; remedy: give a clean relative path that no view or item uses", name)
 		}
-		files[clean] = body
+		files[name] = body
 	}
 	return files, nil
 }
