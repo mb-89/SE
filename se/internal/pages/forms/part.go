@@ -16,7 +16,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/programs"
 	"se/internal/module"
-	"se/internal/module/world"
+	disks "se/internal/module/world"
 	"se/internal/msg"
 	"se/internal/pages"
 	"se/internal/pages/data"
@@ -40,7 +40,7 @@ func Run(h module.Host) (func(), error) {
 		}
 		// a form comes back into the folder of downloads or of uploads: in the home folder, or in the temp folder
 		home := sio.Home(h.Env)
-		x := gate.For(pages.ModuleName, sio.IO{Refused: h.Refused, Home: home, Install: home + "/.se", Files: world.Disk(h.Memory, h.Env, top)})
+		x := gate.For(pages.ModuleName, sio.IO{Refused: h.Refused, Home: home, Install: home + "/.se", Files: disks.Disk(h.Memory, h.Env, top)})
 		build := builder(frame.Frame{Programs: func(env []string) frame.Runner {
 			return gate.For(pages.ModuleName, sio.IO{Refused: h.Refused, Programs: programs.Real{Dir: top, Env: append(environ(h.Env), env...)}}).Programs
 		},

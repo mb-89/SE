@@ -8,8 +8,9 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
-	"strconv"
 	"strings"
+
+	"se/internal/sedoc/place"
 )
 
 // Op is one operation of a patch.
@@ -61,45 +62,19 @@ func Apply(doc any, ops []Op, hash string) (any, error) {
 
 // tokens splits a JSON Pointer into its reference tokens.
 func tokens(p string) ([]string, error) {
-	if p == "" {
-		return nil, nil
-	}
-	if !strings.HasPrefix(p, "/") {
+	if p != "" && !strings.HasPrefix(p, "/") {
 		return nil, fmt.Errorf("the pointer %q does not start with /", p)
 	}
-	ts := strings.Split(p[1:], "/")
-	for i, t := range ts {
-		ts[i] = strings.ReplaceAll(strings.ReplaceAll(t, "~1", "/"), "~0", "~")
-	}
-	return ts, nil
+	return place.Names(p), nil
 }
 
 // get gives the value at the pointer p of doc.
 func get(doc any, p string) (any, error) {
 	ts, err := tokens(p)
-	for _, t := range ts {
-		if err != nil {
-			break
-		}
-		switch x := doc.(type) {
-		case map[string]any:
-			var ok bool
-			if doc, ok = x[t]; !ok {
-				err = fmt.Errorf("no member %q", t)
-			}
-		case []any:
-			var i int
-			if i, err = index(t, len(x), false); err == nil {
-				doc = x[i]
-			}
-		default:
-			err = fmt.Errorf("nothing at %q", t)
-		}
-	}
 	if err != nil {
 		return nil, err
 	}
-	return doc, nil
+	return place.Get(doc, ts)
 }
 
 // change does the add, replace or remove o at the tokens ts of cur, and gives the new cur.
@@ -126,7 +101,7 @@ func change(cur any, ts []string, o Op) (any, error) {
 		x[t] = nv
 		return x, nil
 	case []any:
-		i, err := index(t, len(x), last && o.Op == "add")
+		i, err := place.Index(t, len(x), last && o.Op == "add")
 		if err != nil {
 			return nil, err
 		}
@@ -144,21 +119,6 @@ func change(cur any, ts []string, o Op) (any, error) {
 		return x, nil
 	}
 	return nil, fmt.Errorf("nothing at %q", t)
-}
-
-// index reads an array index; "-" is the end for an add.
-func index(t string, n int, add bool) (int, error) {
-	if add && t == "-" {
-		return n, nil
-	}
-	i, err := strconv.Atoi(t)
-	if err != nil || i < 0 || (t != "0" && strings.HasPrefix(t, "0")) {
-		return 0, fmt.Errorf("%q is no array index", t)
-	}
-	if i > n || (!add && i == n) {
-		return 0, fmt.Errorf("the index %d is out of the array of %d", i, n)
-	}
-	return i, nil
 }
 
 // clone copies a JSON value deeply, as decode gives JSON: float64 numbers, maps and lists of any.

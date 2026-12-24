@@ -5,20 +5,22 @@ import (
 
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/errors"
+
+	"se/internal/sedoc/place"
 )
 
 // CUE names a list or an object with a wrong value in it as one wrong place. This file goes into it, so that the error
 // stands at the element or the field that is wrong.
 
-// place is a wrong place below another one: its path, and the message of CUE.
-type place struct {
+// wrong is a wrong place below another one: its path, and the message of CUE.
+type wrong struct {
 	at  []any
 	msg string
 }
 
 // inside gives the wrong places in the value v at the path p of the instance; none when the value itself is wrong, such
 // as a list that is too short.
-func (t *Template) inside(p []any, v any) []place {
+func (t *Template) inside(p []any, v any) []wrong {
 	switch v.(type) {
 	case []any, map[string]any:
 	default:
@@ -28,10 +30,10 @@ func (t *Template) inside(p []any, v any) []place {
 	if !tmpl.Exists() {
 		return nil
 	}
-	var out []place
-	walk(tmpl.Unify(t.value(v)), tmpl, p, func(at []any, msg string) {
-		if len(at) > len(p) && !slices.ContainsFunc(out, func(o place) bool { return pointer(o.at) == pointer(at) }) {
-			out = append(out, place{at, msg}) // a disjunction gives one message per choice
+	var out []wrong
+	walk(tmpl.Unify(place.Value(t.ctx, v)), tmpl, p, func(at []any, msg string) {
+		if len(at) > len(p) && !slices.ContainsFunc(out, func(o wrong) bool { return place.Pointer(o.at) == place.Pointer(at) }) {
+			out = append(out, wrong{at, msg}) // a disjunction gives one message per choice
 		}
 	})
 	return out
@@ -66,7 +68,8 @@ func walk(v, tmpl cue.Value, at []any, add func([]any, string)) {
 				case cue.RequiredConstraint:
 					add(p, "field is required but not present")
 				default:
-					walk(it.Value(), constraint(tmpl, cue.MakePath(cue.Str(sel.Unquoted()))), p, add)
+					sub, _ := place.Field(tmpl, sel.Unquoted())
+					walk(it.Value(), sub, p, add)
 				}
 			}
 			return
@@ -79,11 +82,7 @@ func walk(v, tmpl cue.Value, at []any, add func([]any, string)) {
 func walkList(v, tmpl cue.Value, at []any, add func([]any, string)) bool {
 	found := false
 	for i, e := range elements(v) {
-		sub := tmpl.LookupPath(cue.MakePath(cue.Index(i)))
-		if !sub.Exists() {
-			sub = tmpl.LookupPath(cue.MakePath(cue.AnyIndex))
-		}
-		walk(e, sub, append(slices.Clone(at), any(i)), func(p []any, m string) {
+		walk(e, place.At(tmpl, []any{i}), append(slices.Clone(at), any(i)), func(p []any, m string) {
 			found = true
 			add(p, m)
 		})

@@ -18,6 +18,7 @@ import (
 	"se/internal/msg"
 	"se/internal/pages/forms/widgets"
 	"se/internal/sedoc"
+	"se/internal/sedoc/place"
 	"se/process/pages/form"
 )
 
@@ -222,12 +223,8 @@ func keeps(now, answers map[string]any) []bad {
 	return out
 }
 
-func tokens(p string) []string {
-	if p == "" {
-		return nil
-	}
-	return strings.Split(p[1:], "/")
-}
+// tokens gives the keys and indices of a JSON Pointer.
+func tokens(p string) []string { return place.Names(p) }
 
 var answersBlock = regexp.MustCompile(`(?s)<script type="application/json" id="se-answers">(.*?)</script>`)
 
@@ -309,7 +306,7 @@ func rank(fields []widgets.Field, ts []string) []int {
 		return append([]int{i}, rank(fields, ts[1:])...)
 	}
 	for i, f := range fields {
-		if f.Name == strings.NewReplacer("~1", "/", "~0", "~").Replace(ts[0]) {
+		if f.Name == ts[0] {
 			return append([]int{i}, rank(f.Fields, ts[1:])...)
 		}
 	}

@@ -13,6 +13,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"se/internal/sedoc/place"
 )
 
 // Render gives the HTML page of the document d and its coverage report (SET1.2).
@@ -233,7 +235,7 @@ func (t *Template) matrix(b *bytes.Buffer, n Node, inst any) {
 		}
 		for _, r := range rows {
 			key, _ := getAs[string](r, "/key")
-			at := "/marks/" + escapeToken(key)
+			at := "/marks/" + place.Escape(key)
 			if because, ok := getAs[string](c, at+"/because"); ok {
 				mark, _ := getAs[float64](c, at+"/mark")
 				criterion, _ := getAs[string](r, "/label")
@@ -291,7 +293,7 @@ func (t *Template) marks(b *bytes.Buffer, n Node, inst any) {
 		weight, _ := getAs[float64](r, "/weight")
 		fmt.Fprintf(b, "<tr><td>%s</td><td>%s</td>", html.EscapeString(label), num(weight))
 		for j, c := range cols {
-			at := "/marks/" + escapeToken(key)
+			at := "/marks/" + place.Escape(key)
 			mv, err := get(c, at+"/mark")
 			if err != nil {
 				b.WriteString("<td></td>")
@@ -348,10 +350,6 @@ func signed(x float64) string {
 		return "+" + num(x)
 	}
 	return num(x)
-}
-
-func escapeToken(k string) string {
-	return strings.ReplaceAll(strings.ReplaceAll(k, "~", "~0"), "/", "~1")
 }
 
 // getAs gives the value at the pointer p of v as a T, and whether it is one.

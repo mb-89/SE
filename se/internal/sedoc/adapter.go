@@ -18,6 +18,8 @@ import (
 
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/cuecontext"
+
+	"se/internal/sedoc/place"
 )
 
 //go:embed adapters/*.cue
@@ -252,7 +254,7 @@ func Rows(v any, at string) []Row {
 		switch x := v.(type) {
 		case map[string]any:
 			for _, k := range slices.Sorted(maps.Keys(x)) {
-				visit(x[k], p+"/"+escapeToken(k), append(slices.Clone(label), k))
+				visit(x[k], p+"/"+place.Escape(k), append(slices.Clone(label), k))
 			}
 		case []any:
 			for i, e := range x {
