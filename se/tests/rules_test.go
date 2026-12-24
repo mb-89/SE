@@ -48,11 +48,11 @@ func TestTheRulesLoadIntoEachPrompt(t *testing.T) {
 	}
 }
 
-// se test finds the tests that read a changed text from the disk by the paths in their code (testsel, textReaders). It does not look into
+// se test finds the tests that read a changed text from the disk by the paths in their code (testsel, readers). It does not look into
 // the test kits and the helpers of se/tests, so a kit names no path that leads out of its folder: the test that uses it hands the path in.
 // serves: C10
 func TestNoTestKitReadsTheTree(t *testing.T) {
-	leads := regexp.MustCompile("[\"`/]\\.\\.[\"`/]|\\b(Getwd|runtime\\.Caller)\\b|show-toplevel|Command\\(\"go\"")
+	leads := regexp.MustCompile("[\"`/]\\.\\.[\"`/]|\\b(Getwd|runtime\\.Caller|PWD)\\b|--show-(toplevel|cdup)|Command\\(\"go\"")
 	may := map[string]string{
 		"../internal/testkit/golden/golden.go": "it reads the testdata of the test that calls it",
 		"../internal/testkit/hubkit/hubkit.go": "it reads the contracts, and each test that uses it is built with them",

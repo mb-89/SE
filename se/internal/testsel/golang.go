@@ -124,6 +124,9 @@ func goTests(x sio.IO, s selection) (out Outcome, err error) {
 			after.Files, after.VCS = sio.Still(x.Files), sio.OneLook(x.VCS) // a test can write a file that is new
 			out.after = after.VCS
 			now, err := treeHashes(after)
+			if err != nil || now.loose != s.loose {
+				out.Texts = "" // nobody knows which text a test read
+			}
 			for i, r := range out.Tests {
 				if err != nil || r.Rest != now.loose && r.Rest != now.whole {
 					out.Tests[i].Rest = ""
@@ -142,6 +145,10 @@ func goTests(x sio.IO, s selection) (out Outcome, err error) {
 	lists, errs := make([]listing, len(mods)), make([]error, len(mods))
 	if s.kept == nil { // go lists every module at the same time
 		atonce.Each(len(mods), func(i int) { lists[i], errs[i] = list(x, mods[i]) })
+		if s.texts, err = textsSum(x.Files, lists); err != nil {
+			return out, err
+		}
+		out.Texts = s.texts
 	}
 	for i, m := range mods {
 		if s.kept != nil { // here, for the daemon catches a panic of its own goroutine alone (Soon)
@@ -263,20 +270,37 @@ func (l listing) depsOf(ip string) []string {
 }
 
 // texts gives the changed files of the module in the folder m that are no Go files and that a program holds (go:embed), or that are gone:
-// a program may have held them. Tests can read such a file from the disk too, and no build says so (textReaders).
+// a program may have held them. Tests can read such a file from the disk too, and no build says so (readers).
 func (l listing) texts(m string, changed []string, gone map[string]string) (out []string) {
-	held := map[string]bool{}
-	for ip, p := range l.Plain {
-		for _, f := range p.EmbedFiles {
-			held[path.Join(l.Dirs[ip], f)] = true
-		}
-	}
+	held := l.held()
 	for _, c := range changed {
 		if _, isGone := gone[c]; Language(c) != "go" && under(c, m) && (held[c] || isGone) {
 			out = append(out, c)
 		}
 	}
 	return out
+}
+
+// held gives the files that a program of the module holds (go:embed) and that are no Go files.
+func (l listing) held() map[string]bool {
+	out := map[string]bool{}
+	for ip, p := range l.Plain {
+		for _, f := range p.EmbedFiles {
+			if at := path.Join(l.Dirs[ip], f); Language(at) != "go" {
+				out[at] = true
+			}
+		}
+	}
+	return out
+}
+
+// textsSum is the hash of the files that the programs of the modules hold (held).
+func textsSum(f sio.Files, lists []listing) (string, error) {
+	held := map[string]bool{}
+	for _, l := range lists {
+		maps.Copy(held, l.held())
+	}
+	return filesHash(f, slices.Sorted(maps.Keys(held)))
 }
 
 // goneFiles gives, for each changed file that is gone, the folder of the package it was part of: the nearest one at
@@ -357,10 +381,13 @@ func goModuleTests(x sio.IO, s selection, m string, l listing) (Outcome, error) 
 		return slices.Contains(moduleFiles(m), c)
 	})
 	gone := goneFiles(x, s.changed, g.Dirs)
-	readers, err := textReaders(x, l, l.texts(m, s.changed, gone))
-	if err != nil {
-		return Outcome{}, err
+	texts, touch := l.texts(m, s.changed, gone), map[string]bool{} // touch: the tests that a changed text touches
+	for ip := range l.Plain {
+		if err := g.readers(ip, texts, touch); err != nil {
+			return Outcome{}, err
+		}
 	}
+	held, readers, looked := slices.Collect(maps.Keys(l.held())), map[string]bool{}, map[string]error{} // readers: their pass holds for the texts of now alone
 	var contracts map[string]string
 	if !s.dry { // the hook after an edit opens no test of a user
 		contracts = contractsOf(x.Files, g.modules, s.changed)
@@ -418,7 +445,7 @@ func goModuleTests(x sio.IO, s selection, m string, l listing) (Outcome, error) 
 				out.Total++
 			}
 			// The AND of the ask and the touched set, then the suite-only filter of a work run (C6).
-			if why := s.ask.leaves(t.id(), touched || s.walk[t.file] || readers[t.id()], s.work && t.suiteOnly); why != "" {
+			if why := s.ask.leaves(t.id(), touched || s.walk[t.file] || touch[t.id()], s.work && t.suiteOnly); why != "" {
 				out.Left[t.id()] = why
 			} else {
 				run.tests = append(run.tests, t)
@@ -431,10 +458,20 @@ func goModuleTests(x sio.IO, s selection, m string, l listing) (Outcome, error) 
 			build = append(build, ip)
 		}
 	}
-	kept := func(ip string, t goTest, inputs string) bool { // a pass is kept; for every test, and for one that reads the tree, it holds for the rest of the tree too
+	kept := func(ip string, t goTest, inputs string) bool { // a pass is kept; for every test, and for one that walks the tree, it holds for the rest of the tree too
 		p := pass{id: t.id(), inputs: inputs}
-		if s.all || s.walk[t.file] || readers[t.id()] {
-			p.rest = rest[ip]
+		if _, met := looked[ip]; !met && len(s.passed) > 0 && s.kept == nil { // the hook after an edit looks at no text
+			looked[ip] = g.readers(ip, held, readers)
+		}
+		switch {
+		case looked[ip] != nil: // nobody knows what the test reads
+			return false
+		case s.walk[t.file] || s.all && !s.dry:
+			if p.rest = rest[ip]; p.rest == "" { // a dry run does not know the rest
+				return false
+			}
+		case readers[t.id()]:
+			p.rest = besides(s.texts)
 		}
 		return s.passed[p]
 	}

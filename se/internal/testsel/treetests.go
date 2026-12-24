@@ -96,30 +96,31 @@ func walked(x sio.IO, base string, changed []string) (map[string]bool, error) {
 
 // anywhere is a sign in a test's code that it finds its files with no path that climbs: from the place it runs in, or through a program of
 // go, which reads what it builds.
-var anywhere = regexp.MustCompile(`\bGetwd\b|\bruntime\.Caller|show-toplevel|\bCommand\("go"`)
+var anywhere = regexp.MustCompile("\\bGetwd\\b|\\bruntime\\.Caller|\\bAbs\\([\"`]\\.?[\"`]\\)|\\bPWD\\b|--show-(toplevel|cdup)|[\"`]:(/|\\(top)|\\bCommand\\(\"go\"")
 
-// textReaders gives the ids of the tests of the packages of l that can read one of the texts from the disk (reading). The packages of a test kit
-// are not looked at: TestNoTestKitReadsTheTree holds them.
-func textReaders(x sio.IO, l listing, texts []string) (map[string]bool, error) {
-	out := map[string]bool{}
-	if len(texts) == 0 {
-		return out, nil
-	}
-	for ip, p := range l.Plain {
-		code := map[string][]byte{}
-		for _, f := range slices.Concat(p.TestGoFiles, p.XTestGoFiles) {
-			at := path.Join(l.Dirs[ip], f)
-			b, err := x.Files.Read(at)
-			if err != nil {
-				return nil, err
-			}
-			code[at] = b
-		}
-		if err := reading(l.Dirs[ip], code, texts, out); err != nil {
-			return nil, err
+// readers puts into out the ids of the tests of the package ip that can read one of the texts from the disk (reading). A text that the test
+// binary builds from does not count: it is one of its inputs. The packages of a test kit are not looked at: TestNoTestKitReadsTheTree holds them.
+func (g *goModule) readers(ip string, texts []string, out map[string]bool) error {
+	built := map[string]bool{}
+	if len(texts) > 0 {
+		for _, f := range g.built[ip] {
+			built[f] = true
 		}
 	}
-	return out, nil
+	beside := slices.DeleteFunc(slices.Clone(texts), func(c string) bool { return built[c] })
+	if len(beside) == 0 {
+		return nil
+	}
+	code := map[string][]byte{}
+	for _, f := range slices.Concat(g.Plain[ip].TestGoFiles, g.Plain[ip].XTestGoFiles) {
+		at := path.Join(g.Dirs[ip], f)
+		b, err := g.x.Files.Read(at)
+		if err != nil {
+			return err
+		}
+		code[at] = b
+	}
+	return reading(g.Dirs[ip], code, beside, out)
 }
 
 // reading puts into out the id of each test in the code of the package in the folder dir that can read one of the texts. It is on the strict

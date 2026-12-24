@@ -68,6 +68,7 @@ type selection struct {
 	progress                     io.Writer       // the progress lines of a long run (C43 use 8); nil: none
 	kept                         *Kept           // the answers of go list to use again; nil: go is asked
 	treeSum                                      // of the tree before the run; none in a dry run
+	texts                        string          // the hash of the texts that the programs hold (textsSum); none in the hook after an edit
 	extra
 }
 
@@ -131,6 +132,7 @@ func (o *Outcome) add(r Outcome) {
 	if r.after != nil {
 		o.after = r.after
 	}
+	o.Texts = cmp.Or(r.Texts, o.Texts)
 	maps.Copy(o.Left, r.Left)
 	maps.Copy(o.skipped, r.skipped)
 }

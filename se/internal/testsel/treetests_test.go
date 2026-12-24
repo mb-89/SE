@@ -1,6 +1,7 @@
 package testsel
 
 import (
+	"fmt"
 	"io/fs"
 	"os"
 	"path"
@@ -9,6 +10,7 @@ import (
 	"testing"
 
 	sio "se/internal/io"
+	"se/internal/io/files"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
 )
@@ -158,6 +160,10 @@ func TestWhichTestsReadAText(t *testing.T) {
 		"TestMain goes there":            {"x/x_test.go", "func TestMain(m *testing.M) { os.Chdir(`..`) }\nfunc TestA(t *testing.T) {}", true},
 		"a variable with no name does":   {"x/x_test.go", "var _ = os.DirFS(`..`)\nfunc TestA(t *testing.T) {}", true},
 		"it asks where it runs":          {"x/x_test.go", "func TestA(t *testing.T) { d, _ := os.Getwd(); _ = d }", true},
+		"it asks for the path of here":   {"x/x_test.go", "func TestA(t *testing.T) { d, _ := filepath.Abs(`.`); os.DirFS(filepath.Dir(filepath.Dir(d))) }", true},
+		"it takes the folder of a shell": {"x/x_test.go", "func TestA(t *testing.T) { os.DirFS(filepath.Dir(os.Getenv(`PWD`))) }", true},
+		"it asks Git for the way up":     {"x/x_test.go", "func TestA(t *testing.T) { exec.Command(`git`, `rev-parse`, `--show-cdup`) }", true},
+		"it asks Git for all files":      {"x/x_test.go", "func TestA(t *testing.T) { exec.Command(`git`, `grep`, `x`, `--`, `:/`) }", true},
 		"it builds a program":            {"x/x_test.go", "func TestA(t *testing.T) { exec.Command(\"go\", \"build\", \"se/cmd/se\") }", true},
 		"the text lies below the folder": {"m/x_test.go", "func TestA(t *testing.T) { os.ReadFile(`agents/a.md`) }", true},
 		"it reads nothing":               {"x/x_test.go", "func TestA(t *testing.T) {}", false},
@@ -180,27 +186,98 @@ func TestWhichTextsTouchTheirReaders(t *testing.T) {
 	}
 }
 
-// A changed text that a program holds runs the test that reads it from the disk, though no build says so, and its pass holds for that text alone.
-// serves: C10
-func TestAChangedTextRunsItsReaders(t *testing.T) {
+// textWorld is the module of goWorld, all committed: a holds page.html, and TestB walks a, from which its package does not build.
+func textWorld(t *testing.T) (sio.IO, *files.Fake, *[]string) {
+	t.Helper()
 	x, tree, p, _ := goWorld(t)
-	var runs []string
-	p.TeachProgram("go", goPasses(&runs, nil))
+	runs := &[]string{}
+	p.TeachProgram("go", goPasses(runs, nil))
 	list := strings.Replace(goList, `"Dir": "/r/a", "GoFiles": ["a.go"], "T`, `"Dir": "/r/a", "GoFiles": ["a.go"], "EmbedFiles": ["page.html"], "T`, 1)
 	p.Teach(programs.Line("go", goListArgs()), sio.Result{Stdout: list})
 	_ = tree.Seed("a/page.html", []byte("0\n"))
 	_ = tree.Seed("b/b_test.go", []byte("package b_test\n\nimport \"testing\"\n\nfunc TestB(t *testing.T) { filepath.WalkDir(\"../a\", look) }\n"))
-	if _, err := x.VCS.(*vcs.Fake).CommitAll("all", false); err != nil {
-		t.Fatal(err)
-	}
+	commitAll(t, x, "all")
+	return x, tree, runs
+}
+
+// A changed text that a program holds runs the test that reads it from the disk, though no build says so, and its pass holds for that text
+// alone. A dry run says the same as the run.
+// serves: C10
+func TestAChangedTextRunsItsReaders(t *testing.T) {
+	x, tree, runs := textWorld(t)
 	for i, c := range []struct {
 		text string
 		runs bool
-	}{{"1", true}, {"1", false}, {"2", true}} {
+	}{{"1", true}, {"1", false}, {"2", true}, {"1", false}} {
 		_ = tree.Seed("a/page.html", []byte(c.text+"\n"))
-		if got := ranNow(x, &runs); strings.Contains(strings.Join(got, " "), "TestB") != c.runs {
+		if said := Test(x, []string{"--dry-run"}, nil).Result; strings.Contains(said, "TestB") != c.runs {
+			t.Errorf("dry run %d: %q; want the reader: %v", i, said, c.runs)
+		}
+		if got := ranNow(x, runs); strings.Contains(strings.Join(got, " "), "TestB") != c.runs {
 			t.Errorf("run %d: %q; want the reader: %v", i, got, c.runs)
 		}
+	}
+}
+
+// The text of the pass counts also where another change touches the reader: the text can be committed by then, or beside the edit.
+// serves: C10
+func TestAPassIsForItsTextAlsoWhenCodeChanged(t *testing.T) {
+	x, tree, runs := textWorld(t)
+	_ = tree.Seed("c/c.go", []byte("package c\n\nvar V = 1\n"))
+	b := NewBackground(x)
+	open := func() bool { return slices.Contains(b.open([]string{"c/c.go"}), "b/b_test.go::TestB") }
+	if !open() {
+		t.Error("the reader has a pass before any run")
+	}
+	if ranNow(x, runs); open() {
+		t.Error("the pass does not hold for the same text")
+	}
+	_ = tree.Seed("a/page.html", []byte("1\n"))
+	if !open() {
+		t.Error("in the background the pass holds for another text")
+	}
+	if _, err := x.VCS.(*vcs.Fake).Commit("the page", nil, []string{"a/page.html"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := ranNow(x, runs); !strings.Contains(strings.Join(got, " "), "TestB") {
+		t.Errorf("the text is committed: ran %q", got)
+	}
+}
+
+// The verdict for a requirement (E7.holds) takes the pass of a reader for the text of now alone, and that of another test for its inputs.
+// serves: C10
+func TestTheVerdictTakesAPassForItsText(t *testing.T) {
+	x, tree, runs := textWorld(t)
+	_ = tree.Seed("c/c.go", []byte("package c\n\nvar V = 1\n"))
+	_ = tree.Seed("a/a.go", []byte("package a\n\nvar V = 1\n"))
+	ranNow(x, runs)
+	holds := func() string {
+		got, err := HoldsCall(x, []byte(`{"tests": ["a/a_test.go::TestA", "b/b_test.go::TestB"]}`))
+		return fmt.Sprint(got, err)
+	}
+	const a, b = "a/a_test.go::TestA:pass", "b/b_test.go::TestB:pass"
+	if got := holds(); !strings.Contains(got, a) || !strings.Contains(got, b) {
+		t.Errorf("after the run: %s", got)
+	}
+	_ = tree.Seed("b/more.yaml", []byte("a: 1\n")) // the code is another one now, and the texts are the same
+	if got := holds(); !strings.Contains(got, a) || !strings.Contains(got, b) {
+		t.Errorf("another file: %s", got)
+	}
+	_ = tree.Seed("a/page.html", []byte("1\n"))
+	if got := holds(); strings.Contains(got, b) {
+		t.Errorf("another text: %s", got)
+	}
+}
+
+// A dry run does not know the rest of the tree, so it names a test that walks the folder of a new file, also when it passed.
+func TestADryRunNamesTheTestsThatWalk(t *testing.T) {
+	x, tree, runs := textWorld(t)
+	for _, text := range []string{"1", "2"} {
+		_ = tree.Seed("a/new.toml", []byte("a = "+text+"\n"))
+		if said := Test(x, []string{"--dry-run"}, nil).Result; !strings.Contains(said, "TestB") {
+			t.Errorf("%s: %q", text, said)
+		}
+		ranNow(x, runs)
 	}
 }
 
