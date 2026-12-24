@@ -22,7 +22,7 @@ func TestRealThePromptOpensToThePersonAlone(t *testing.T) {
 	}
 	r := newFaultRig(t)
 	said, ask := filepath.Join(r.proj, "..", "said"), filepath.Join(r.proj, "..", "ask.sh")
-	if err := os.WriteFile(ask, []byte("cd '"+r.proj+"'\nprintf 'y\\n' | script -qec \"'"+r.se+"' cfg set guard.git.force-push warn --project --why test\" /dev/null > '"+said+".tmp' 2>&1\nmv '"+said+".tmp' '"+said+"'\n"), 0o600); err != nil {
+	if err := os.WriteFile(ask, []byte("cd '"+r.proj+"'\nprintf 'y\\n' | script -qec \"'"+r.se+"' cfg set rule.prc-016.level warning --project --why test\" /dev/null > '"+said+".tmp' 2>&1\nmv '"+said+".tmp' '"+said+"'\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	const unmarked = "env -u CLAUDE_CODE_SESSION_ID -u CLAUDE_CODE_CHILD_SESSION "
@@ -43,7 +43,7 @@ func TestRealThePromptOpensToThePersonAlone(t *testing.T) {
 		_ = cmd.Wait()
 		out, _ := os.ReadFile(said)
 		set, _ := os.ReadFile(filepath.Join(r.proj, "se.yaml"))
-		if strings.Contains(string(set), "guard.git.force-push") != c.opens || strings.Contains(string(out), "a session of an agent started this command") == c.opens {
+		if strings.Contains(string(set), "rule.prc-016.level") != c.opens || strings.Contains(string(out), "a session of an agent started this command") == c.opens {
 			t.Errorf("%s: %s\nse.yaml: %s", c.who, out, set)
 		}
 	}
