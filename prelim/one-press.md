@@ -54,7 +54,7 @@ Today it counts for nothing, and in three of four played days the owner complain
 | B | What you can take back: a setting of the project, sending a design back, a change to a design that waits | You see it at once and undo it with one line | SE must know that you typed it |
 | C | Everything, also a bless and a release | One place for all | A wrong reading releases something |
 
-Proposal: B, but only after a check. SE hears each message before the agent does. The agent would first show the prepared change, and only your next message, a plain yes, would count.
+Proposal: B, but only after a check. SE hears each message before the agent does. The agent shows the prepared change first. Only your next message, a plain yes, counts.
 SE must then tell your words from a message of another session or a timer. In the session of the played days the harness marks each message with where it came from.
 That mark is not checked in other places, and no document of the harness that we read promises it.
 
@@ -66,6 +66,7 @@ That mark is not checked in other places, and no document of the harness that we
 
 ## Tests that would show it
 
-- An agent that names an issue with no answer, with an answer of an agent, or with a text that changed after the yes, changes nothing.
+- An agent names an issue with no answer, or with an answer of an agent: nothing changes.
+- The text changed after the yes: nothing changes.
 - The owner's press changes exactly the rows that got a yes, and the source of the value names the issue.
 - The played day: no pasted line, and the setting is reached in one turn.
