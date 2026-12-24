@@ -18,7 +18,7 @@ import (
 	"se/internal/items/filter"
 	"se/internal/msg"
 	"se/internal/resolve"
-	wstate "se/internal/work/state"
+	"se/internal/tally"
 )
 
 // Line is the command line generated from the registry (RG1.2). Each tool that declares the place shell is the
@@ -667,7 +667,7 @@ func (l Line) status(f string, stdout, stderr io.Writer) int {
 	if err != nil {
 		return refuse(stderr, err)
 	}
-	if err := wstate.Critical(p, s); err != nil {
+	if err := tally.Critical(p, s); err != nil {
 		return refuse(stderr, err)
 	}
 	if err := l.inChat(p, s); err != nil {
@@ -675,7 +675,7 @@ func (l Line) status(f string, stdout, stderr io.Writer) int {
 	}
 	age := ""
 	if l.Clock != nil {
-		age, _ = wstate.QueueAge(s, l.Clock.Now())
+		age, _ = tally.QueueAge(s, l.Clock.Now())
 	}
 	if n, err := l.guardsOff(p); err != nil {
 		return refuse(stderr, err)
@@ -709,7 +709,7 @@ const (
 func (l Line) workState(p sio.HubPort, stderr io.Writer) (sio.Value, *msg.State, error) {
 	read := func() (sio.Value, *msg.State, error) {
 		s := &msg.State{Values: map[string]any{}}
-		v, err := p.Read(wstate.Name)
+		v, err := p.Read(tally.Name)
 		for _, m := range v.Messages {
 			if st, ok := m.(*msg.State); ok {
 				s = st

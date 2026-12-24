@@ -15,6 +15,7 @@ import (
 	"se/internal/io/releases"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/process"
+	"se/internal/resolve/spelling"
 	"se/internal/vc"
 	wstate "se/internal/work/state"
 )
@@ -366,7 +367,7 @@ func findStep(model []Step, id string) (Step, bool) {
 
 // noStep is the refusal of a step id the process model does not have, with the closest ids.
 func noStep(model []Step, id string) cli.Answer {
-	return cli.Refuse(errid.StateStepUnknown, "no step "+id+" in the process model", "use "+strings.Join(cli.Closest(id, ids(model)), " or "))
+	return cli.Refuse(errid.StateStepUnknown, "no step "+id+" in the process model", "use "+strings.Join(spelling.Closest(id, ids(model)), " or "))
 }
 
 // NameDefault is the first half of the remedy where no default branch is known. Git's setting counts for a branch that is

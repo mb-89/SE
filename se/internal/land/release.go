@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"regexp"
 	"se/internal/io/vcs/gitwords"
-	"se/internal/sentinel"
+	"se/internal/sentinel/sentinelname"
 	"slices"
 	"strconv"
 	"strings"
@@ -27,7 +27,7 @@ import (
 )
 
 // owner is E8 as the files module names the owner of .se/releases/ (C02).
-const owner = sentinel.ModuleName
+const owner = sentinelname.ModuleName
 
 // releases is the folder of the release records.
 const releases = ".se/releases/"

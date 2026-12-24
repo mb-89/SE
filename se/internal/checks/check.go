@@ -23,6 +23,7 @@ import (
 	"se/internal/learn/retro"
 	"se/internal/msg"
 	"se/internal/resolve"
+	"se/internal/resolve/spelling"
 	"se/internal/state"
 )
 
@@ -182,7 +183,7 @@ func nearest(x sio.IO, p, usage string) string {
 	if err != nil {
 		cwd = "."
 	}
-	near := cli.Near(path.Base(p), names)
+	near := spelling.Near(path.Base(p), names)
 	if len(near) == 0 {
 		return usage
 	}
@@ -296,7 +297,7 @@ func (r *Result) add(more Result) {
 }
 
 // TreePath is the path of the notes that a check of the whole tree leaves in the open findings: one per rule that it left
-// out, with the reason. The status counts them (state.Part).
+// out, with the reason. The status counts them (tally.Part).
 const TreePath = "the whole tree"
 
 // left gives the rules that a check of the whole tree left out, in place of those of the check before.

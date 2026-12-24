@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"se/internal/api"
+	"se/internal/api/phrase"
 	"se/internal/help"
 	"se/internal/pages/data"
 	"se/internal/pages/frame"
@@ -43,7 +43,7 @@ func chapters() []chapter {
 const (
 	PathFile = "stories/README.md"
 	PathKind = "kind: learning-path"
-	pathDir  = api.Source + "/blob/main/stories/"
+	pathDir  = phrase.Source + "/blob/main/stories/"
 	pathSlug = "learning-path"
 )
 

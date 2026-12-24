@@ -37,7 +37,7 @@ imports:
     - internal/sentinel/shell
   pages:
     - internal/help
-    - internal/process
+    - internal/process/processname
     - internal/sedoc
     - std
   process:

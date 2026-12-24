@@ -14,19 +14,19 @@ import (
 	"strings"
 	"time"
 
-	"se/internal/agent"
+	"se/internal/agent/agentname"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/releases"
 	"se/internal/msg"
-	wstate "se/internal/work/state"
+	"se/internal/tally"
 )
 
 // Instance is the element instance of the band in the wiring.
-const Instance = agent.ModuleName
+const Instance = agentname.ModuleName
 
 // Owner is the element that writes the feed (files.Default).
-const Owner = agent.ModuleName
+const Owner = agentname.ModuleName
 
 // File is the feed: the band's input, in the project. The mod reads it; only Refresh writes it.
 const File = ".se/status.json"
@@ -38,8 +38,8 @@ const (
 )
 
 // Names gives the values whose writes can change the feed. The findings are there for the count C, which the band reads
-// itself (wstate.Critical).
-func Names() []string { return []string{StateName, RecordName, wstate.Findings} }
+// itself (tally.Critical).
+func Names() []string { return []string{StateName, RecordName, tally.Findings} }
 
 // Letters gives the seven counts of the band, in their order (DEC-U17).
 func Letters() []string { return []string{"Q", "N", "S", "I", "W", "E", "C"} }
@@ -186,7 +186,7 @@ func Refresh(h sio.Hub, fs Files, now time.Time, n Notes) (Feed, error) {
 		}
 		for _, m := range state.Messages {
 			if s, ok := m.(*msg.State); ok {
-				errs = append(errs, wstate.Critical(p, s))
+				errs = append(errs, tally.Critical(p, s))
 			}
 		}
 		if record, err = p.Read(RecordName); err != nil {
@@ -197,7 +197,7 @@ func Refresh(h sio.Hub, fs Files, now time.Time, n Notes) (Feed, error) {
 	n.apply(&f)
 	for _, m := range state.Messages {
 		if s, ok := m.(*msg.State); ok {
-			if text, age := wstate.QueueAge(s, now); age >= oldQueue {
+			if text, age := tally.QueueAge(s, now); age >= oldQueue {
 				f.Step = strings.TrimPrefix(f.Step+"; "+text, "; ")
 			}
 		}
