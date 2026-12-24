@@ -188,24 +188,42 @@ func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
 	if len(ms) == 0 { // a list with nothing in it
 		fmt.Fprintln(stdout, "none")
 	}
+	for _, l := range Lines(ms) {
+		switch {
+		case l.Warning: // a warning is no result: standard error, exit unchanged (PS3.6 V3)
+			fmt.Fprintln(stderr, "se: "+l.Text)
+		case l.Refused:
+			fmt.Fprintln(stderr, l.Text)
+			return Refusal.exit(), true
+		default:
+			fmt.Fprintln(stdout, l.Text)
+		}
+	}
+	return 0, true
+}
+
+// Said is one text of an answer: a result, the warning of a verdict that lets the act through, or a refusal.
+type Said struct {
+	Text             string
+	Warning, Refused bool
+}
+
+// Lines gives the texts of the answer ms. The shell, the MCP tools and a typed command all show these.
+func Lines(ms []msg.Message) (out []Said) {
 	ms, more := Fold(ms)
 	for _, m := range ms {
-		if v, ok := m.(*msg.Verdict); ok && Warning(v) != "" { // a warning is no result: standard error, exit unchanged (PS3.6 V3)
-			fmt.Fprintln(stderr, "se: "+Warning(v))
-			continue
-		}
-		if v, ok := m.(*msg.Verdict); ok && !v.Allow {
-			fmt.Fprintln(stderr, VerdictLine(v))
-			return Refusal.exit(), true
-		}
-		if s := Show(m); s != "" {
-			fmt.Fprintln(stdout, s)
+		if v, ok := m.(*msg.Verdict); ok && Warning(v) != "" { // the act went through: the text says why to take care (PS3.6 V2)
+			out = append(out, Said{Text: Warning(v), Warning: true})
+		} else if ok && !v.Allow {
+			out = append(out, Said{Text: VerdictLine(v), Refused: true})
+		} else if s := Show(m); s != "" {
+			out = append(out, Said{Text: s})
 		}
 	}
 	if more != "" {
-		fmt.Fprintln(stdout, more)
+		out = append(out, Said{Text: more})
 	}
-	return 0, true
+	return out
 }
 
 // Fold takes the levels of the rules that nobody set out of a list of settings that has other ones too: there is one for each rule, and
@@ -1019,7 +1037,7 @@ func badFilter(f string, err error) *msg.Refusal {
 	return r
 }
 
-// Show gives an answer as the shell prints it; the MCP tools give the same text.
+// Show gives one message of an answer as the shell prints it.
 func Show(m msg.Message) string {
 	switch a := m.(type) {
 	case *msg.Answer:

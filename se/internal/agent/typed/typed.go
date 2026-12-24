@@ -5,6 +5,7 @@
 package typed
 
 import (
+	"cmp"
 	"errors"
 	"slices"
 	"strings"
@@ -150,27 +151,18 @@ func (h Hook) call(t resolve.Tool, args map[string]any, session string) (string,
 	if err != nil {
 		return "", nil, err
 	}
-	var out, warnings []string
-	shown, more := cli.Fold(ms)
-	for _, m := range shown {
-		if v, ok := m.(*msg.Verdict); ok && cli.Warning(v) != "" {
-			warnings = append(warnings, cli.Warning(v))
-			continue
-		}
-		if s := cli.Show(m); s != "" {
-			out = append(out, s)
-		}
-	}
 	if len(ms) == 0 { // a list with nothing in it, as in the shell
-		return "none", warnings, nil
+		return "none", nil, nil
 	}
-	if len(out) == 0 {
-		return "done", warnings, nil
+	var out, warnings []string
+	for _, l := range cli.Lines(ms) {
+		if l.Warning {
+			warnings = append(warnings, l.Text)
+		} else {
+			out = append(out, l.Text)
+		}
 	}
-	if more != "" {
-		out = append(out, more)
-	}
-	return strings.Join(out, "\n"), warnings, nil
+	return cmp.Or(strings.Join(out, "\n"), "done"), warnings, nil
 }
 
 // block is the answer that shows text to the person and stops the prompt (T4).

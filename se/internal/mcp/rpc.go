@@ -1,8 +1,10 @@
 package mcp
 
 import (
+	"bufio"
 	"bytes"
 	"encoding/json"
+	"io"
 )
 
 // The JSON-RPC 2.0 base of MCP's stdio transport: one message per line. Ported from the old app/mcp.go (M7).
@@ -38,7 +40,10 @@ func readRPC(line []byte) (m rpc, answer bool, e *rpcError) {
 	}
 	m.ID, m.Params = o["id"], o["params"]
 	var id any
-	if m.ID != nil && (json.Unmarshal(m.ID, &id) != nil || !isID(id)) {
+	_ = json.Unmarshal(m.ID, &id)
+	_, text := id.(string)
+	_, number := id.(float64)
+	if m.ID != nil && !text && !number { // null too: MCP allows none
 		m.ID = nil
 		return m, true, &rpcError{-32600, "invalid request: the id must be a string or a number"}
 	}
@@ -58,13 +63,23 @@ func readRPC(line []byte) (m rpc, answer bool, e *rpcError) {
 	return m, true, nil
 }
 
-// isID says whether a decoded id is one MCP allows: a string or a number, never null.
-func isID(id any) bool {
-	switch id.(type) {
-	case string, float64:
-		return true
+// lines gives fn each line of r that is not empty, until r ends or fn gives an error.
+func lines(r io.Reader, fn func(line []byte) error) error {
+	in := bufio.NewReader(r)
+	for {
+		line, err := in.ReadBytes('\n')
+		if line = bytes.TrimSpace(line); len(line) > 0 {
+			if err := fn(line); err != nil {
+				return err
+			}
+		}
+		if err == io.EOF {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
 	}
-	return false
 }
 
 // reply is the JSON-RPC answer to the request id: the result, or the error. An error to a message whose id could

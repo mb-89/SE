@@ -1,7 +1,6 @@
 package mcp
 
 import (
-	"bufio"
 	"bytes"
 	"encoding/json"
 	"io"
@@ -55,47 +54,28 @@ func (f Follow) Serve(in io.Reader, out io.Writer, own func(in io.Reader, out io
 			b.ended <- err
 		}()
 		go func() {
-			for r, held := bufio.NewReader(outR), again; ; {
-				line, err := r.ReadBytes('\n')
-				if line = bytes.TrimSpace(line); len(line) > 0 {
-					if held {
-						b.first <- bytes.Clone(line)
-						held = false
-					} else {
-						say(line)
-					}
+			held := again
+			_ = lines(outR, func(line []byte) error {
+				if held {
+					held = false
+					b.first <- line
+				} else {
+					say(line)
 				}
-				if err != nil {
-					return
-				}
-			}
+				return nil
+			})
 		}()
 		return b
 	}
-	lines, read := make(chan []byte), make(chan error, 1)
-	go func() {
-		r := bufio.NewReader(in)
-		for {
-			line, err := r.ReadBytes('\n')
-			if line = bytes.TrimSpace(line); len(line) > 0 {
-				lines <- line
-			}
-			if err != nil {
-				if err == io.EOF {
-					err = nil
-				}
-				read <- err
-				return
-			}
-		}
-	}()
+	asked, read := make(chan []byte), make(chan error, 1)
+	go func() { read <- lines(in, func(line []byte) error { asked <- line; return nil }) }()
 	now := start(own, false)
 	runs := f.Runs
 	var hello [][]byte // the client's initialize and its notification that it is ready: a new server gets them again
 	look := f.Clock.After(f.Every)
 	for {
 		select {
-		case line := <-lines:
+		case line := <-asked:
 			if m := method(line); m == "initialize" || m == "notifications/initialized" {
 				hello = append(hello, line)
 			}

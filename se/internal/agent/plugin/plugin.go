@@ -120,12 +120,6 @@ func events() []string {
 		"PostToolUseFailure", "PreCompact", "Stop", "SessionEnd"}
 }
 
-// httpEvents gives the events that take an HTTP hook (SP13: SessionStart and Setup take only command hooks).
-func httpEvents() []string {
-	return []string{"UserPromptExpansion", "UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure", "PreCompact",
-		"Stop", "SessionEnd"}
-}
-
 // entry is one hook of hooks.json.
 type entry struct {
 	Type           string            `json:"type"`
@@ -160,7 +154,7 @@ func HooksFile(table []Hook, d Door) ([]byte, error) {
 		e := entry{Type: "command", Command: h.Command}
 		if h.HTTP {
 			switch {
-			case !slices.Contains(httpEvents(), h.Event):
+			case h.Event == "SessionStart" || h.Event == "Setup": // SP13
 				return nil, bad(h, "Claude Code takes no HTTP hook on "+h.Event)
 			case d.Port < localdoor.First || d.Port > localdoor.Last:
 				return nil, bad(h, "the port "+strconv.Itoa(d.Port)+" is out of the door's range")

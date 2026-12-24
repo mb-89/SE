@@ -52,7 +52,7 @@ func StepContext(p sio.HubPort) (step string, lines []string, err error) {
 	for _, m := range steps.Messages {
 		if s, ok := m.(*msg.Step); ok && s.ID == step {
 			in["found"] = true
-			in["guidance"], in["tools"] = nonNil(s.Guidance), nonNil(s.Tools)
+			in["guidance"], in["tools"] = append([]string{}, s.Guidance...), append([]string{}, s.Tools...)
 			if s.Model != nil {
 				in["model"] = s.Model
 			}
@@ -62,20 +62,20 @@ func StepContext(p sio.HubPort) (step string, lines []string, err error) {
 			break
 		}
 	}
-	lines, err = guidanceLines(in)
+	lines, err = Lines("guidance.cue", guidanceRule, in)
 	return step, lines, err
 }
 
-// guidanceLines gives out.lines of the step context rule for in, the JSON input of guidance.cue (its field in).
-func guidanceLines(in any) ([]string, error) {
+// Lines gives out.lines of the CUE rule in the file name for in, the JSON input of the rule (its field in).
+func Lines(name, rule string, in any) ([]string, error) {
 	b, err := json.Marshal(in)
 	if err != nil {
 		return nil, err
 	}
 	ctx := cuecontext.New()
-	r := ctx.CompileString(guidanceRule, cue.Filename("guidance.cue"))
+	r := ctx.CompileString(rule, cue.Filename(name))
 	if r.Err() != nil {
-		return nil, fmt.Errorf("guidance.cue: %w", r.Err())
+		return nil, fmt.Errorf("%s: %w", name, r.Err())
 	}
 	data := ctx.CompileBytes(b, cue.Filename("in.json"))
 	if data.Err() != nil {
@@ -83,16 +83,9 @@ func guidanceLines(in any) ([]string, error) {
 	}
 	var lines []string
 	if err := r.FillPath(cue.ParsePath("in"), data).LookupPath(cue.ParsePath("out.lines")).Decode(&lines); err != nil {
-		return nil, fmt.Errorf("guidance.cue: %w", err)
+		return nil, fmt.Errorf("%s: %w", name, err)
 	}
 	return lines, nil
-}
-
-func nonNil(xs []string) []string {
-	if xs == nil {
-		return []string{}
-	}
-	return xs
 }
 
 // Guide gives the step context to the chats of one workspace, and remembers per chat the step it gave last. The

@@ -4,7 +4,6 @@
 package mcp
 
 import (
-	"bufio"
 	"bytes"
 	"encoding/json"
 	"fmt"
@@ -97,29 +96,21 @@ func (s Server) above(t resolve.Tool, given map[string]any) (Server, map[string]
 // Serve reads the client's messages from in, one per line (MCP stdio transport), and writes the answers to out,
 // until in ends. A method the server does not know gets -32601, and the session goes on (M6, SP12).
 func (s Server) Serve(in io.Reader, out io.Writer) error {
-	scan := bufio.NewScanner(in)
-	scan.Buffer(make([]byte, 0, 64*1024), 16<<20)
 	enc := json.NewEncoder(out)
 	enc.SetEscapeHTML(false)
-	for scan.Scan() {
-		line := bytes.TrimSpace(scan.Bytes())
-		if len(line) == 0 {
-			continue
-		}
+	err := lines(in, func(line []byte) error {
 		m, answer, e := readRPC(line)
 		if !answer {
-			continue
+			return nil
 		}
 		var result any
 		if e == nil {
 			result, e = s.serve(m, func(n any) error { return enc.Encode(n) })
 		}
-		if err := enc.Encode(reply(m.ID, result, e)); err != nil {
-			return fmt.Errorf("cannot answer the MCP client: %w", err)
-		}
-	}
-	if err := scan.Err(); err != nil {
-		return fmt.Errorf("cannot read from the MCP client: %w", err)
+		return enc.Encode(reply(m.ID, result, e))
+	})
+	if err != nil {
+		return fmt.Errorf("the connection to the MCP client broke: %w", err)
 	}
 	return nil
 }
@@ -244,23 +235,8 @@ func (s Server) call(t resolve.Tool, given map[string]any, report func(time.Dura
 		return result(cli.RefusedLine(err), true)
 	}
 	refused := false
-	ms, more := cli.Fold(ms)
-	for _, m := range ms {
-		if v, ok := m.(*msg.Verdict); ok && cli.Warning(v) != "" { // the call went through: the text says why to take care (PS3.6 V2)
-			lines = append(lines, cli.Warning(v))
-			continue
-		}
-		if v, ok := m.(*msg.Verdict); ok && !v.Allow {
-			refused = true
-			lines = append(lines, cli.VerdictLine(v))
-			continue
-		}
-		if txt := cli.Show(m); txt != "" {
-			lines = append(lines, txt)
-		}
-	}
-	if more != "" {
-		lines = append(lines, more)
+	for _, l := range cli.Lines(ms) {
+		lines, refused = append(lines, l.Text), refused || l.Refused
 	}
 	return result(strings.Join(lines, "\n"), refused)
 }
@@ -341,15 +317,16 @@ func Args(t resolve.Tool, given map[string]any) (map[string]any, []resolve.Corre
 	var fixes []resolve.Correction
 	for _, k := range names {
 		v := given[k]
-		in, ok := byKey[k]
-		if !ok {
+		in, known := byKey[k]
+		if !known {
 			found := resolve.Readings(k, keys)
 			if len(found) > 1 {
 				return nil, nil, bad(k + " " + resolve.Ambiguous(found) + "; write it in full")
 			}
-			if in, ok = byKey[first(found)]; !ok {
+			if len(found) == 0 {
 				return nil, nil, bad(t.AgentName() + " has no input " + k)
 			}
+			in = byKey[found[0]]
 			if _, twice := given[key(in)]; twice {
 				return nil, nil, bad(k + " and " + key(in) + " are the same input")
 			}
@@ -382,57 +359,36 @@ func Args(t resolve.Tool, given map[string]any) (map[string]any, []resolve.Corre
 	return args, fixes, nil
 }
 
-// first gives the first word, or "".
-func first(words []string) string {
-	if len(words) == 0 {
-		return ""
-	}
-	return words[0]
-}
-
 // value checks one argument against its input's type and values.
 func value(in resolve.Input, v any) (any, error) {
+	ok, what := true, ""
 	switch in.Type {
 	case "text":
-		s, ok := v.(string)
-		if !ok {
-			return nil, fmt.Errorf("takes a text, not %v", v)
-		}
-		if len(in.Values) > 0 && !slices.Contains(in.Values, s) {
+		var s string
+		if s, ok = v.(string); ok && len(in.Values) > 0 && !slices.Contains(in.Values, s) {
 			return nil, fmt.Errorf("takes one of %s, not %q", strings.Join(in.Values, ", "), s)
 		}
-		return s, nil
+		what = "a text"
 	case "int":
-		n, ok := v.(float64)
-		if !ok || n != math.Trunc(n) {
-			return nil, fmt.Errorf("takes a whole number, not %v", v)
+		var n float64
+		if n, ok = v.(float64); ok && n == math.Trunc(n) {
+			return int(n), nil
 		}
-		return int(n), nil
+		ok, what = false, "a whole number"
 	case "number":
-		n, ok := v.(float64)
-		if !ok {
-			return nil, fmt.Errorf("takes a number, not %v", v)
-		}
-		return n, nil
+		_, ok = v.(float64)
+		what = "a number"
 	case "bool":
-		b, ok := v.(bool)
-		if !ok {
-			return nil, fmt.Errorf("takes true or false, not %v", v)
-		}
-		return b, nil
+		_, ok = v.(bool)
+		what = "true or false"
 	case "list":
-		l, ok := v.([]any)
-		if ok {
-			for _, x := range l {
-				if _, ok = x.(string); !ok {
-					break
-				}
-			}
-		}
-		if !ok {
-			return nil, fmt.Errorf("takes a list of texts, not %v", v)
-		}
-		return l, nil
+		var l []any
+		l, ok = v.([]any)
+		ok = ok && !slices.ContainsFunc(l, func(x any) bool { _, text := x.(string); return !text })
+		what = "a list of texts"
+	}
+	if !ok {
+		return nil, fmt.Errorf("takes %s, not %v", what, v)
 	}
 	return v, nil
 }

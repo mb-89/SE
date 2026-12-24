@@ -26,10 +26,10 @@ const NoStep = "-"
 
 // Usage is the four token counts of a message, kept apart: cache reads cost less than new input (T3).
 type Usage struct {
-	Input      int // input_tokens
-	Output     int // output_tokens
-	CacheWrite int // cache_creation_input_tokens
-	CacheRead  int // cache_read_input_tokens
+	Input      int `json:"input_tokens"`
+	Output     int `json:"output_tokens"`
+	CacheWrite int `json:"cache_creation_input_tokens"`
+	CacheRead  int `json:"cache_read_input_tokens"`
 }
 
 // Tokens gives the sum of the four counts.
@@ -83,13 +83,8 @@ type line struct {
 	Type      string `json:"type"`
 	Timestamp string `json:"timestamp"`
 	Message   struct {
-		ID    string `json:"id"`
-		Usage struct {
-			Input      int `json:"input_tokens"`
-			Output     int `json:"output_tokens"`
-			CacheWrite int `json:"cache_creation_input_tokens"`
-			CacheRead  int `json:"cache_read_input_tokens"`
-		} `json:"usage"`
+		ID      string          `json:"id"`
+		Usage   Usage           `json:"usage"`
 		Content json.RawMessage `json:"content"`
 	} `json:"message"`
 }
@@ -125,9 +120,7 @@ func Read(harness string, lines []string) ([]Entry, []Skip, error) {
 			skips = append(skips, Skip{n, "timestamp " + x.Timestamp + " is no RFC 3339 time"})
 			continue
 		}
-		u := x.Message.Usage
-		e := Entry{Line: n, At: t, Kind: x.Type, Message: x.Message.ID,
-			Usage: Usage{u.Input, u.Output, u.CacheWrite, u.CacheRead}}
+		e := Entry{Line: n, At: t, Kind: x.Type, Message: x.Message.ID, Usage: x.Message.Usage}
 		if x.Type == "assistant" {
 			e.Calls = calls(x.Message.Content)
 		}

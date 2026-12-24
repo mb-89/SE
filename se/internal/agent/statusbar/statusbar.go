@@ -98,49 +98,48 @@ func Render(state, record sio.Value) (Feed, error) {
 			fmt.Sprintf("a state message of version %d", msg.Version("state")),
 			"update se, so that the status band reads the newer status")
 	}
-	if name, ok := s.Values["foreign"].(string); ok && name != "" {
+	values := asJSON(s.Values)
+	if name, ok := values["foreign"].(string); ok && name != "" {
 		f.Step = msg.NoMarker
 		return f, nil
 	}
 	for _, k := range Letters() {
-		if n, ok := count(s.Values[k]); ok {
+		if n, ok := count(values[k]); ok {
 			f.Counts[k] = n
 		}
 	}
-	_, f.Part = s.Values["part"]
-	if s.Values["flow"] == true {
+	_, f.Part = values["part"]
+	if values["flow"] == true {
 		f.Step = Flow
-	} else if step, ok := s.Values["step"]; ok {
+	} else if step, ok := values["step"]; ok {
 		f.Step = fmt.Sprint(step)
-	} else if allGreen(s.Values["steps"]) {
+	} else if allGreen(values["steps"]) {
 		f.Step = "every step is green"
 	}
-	if old := texts(s.Values["out_of_date"]); len(old) > 0 {
-		f.Step = strings.TrimPrefix(f.Step+"; out of date: "+strings.Join(old, ", "), "; ")
+	old, _ := values["out_of_date"].([]any)
+	before := "; out of date: "
+	for _, step := range old {
+		f.Step, before = strings.TrimPrefix(f.Step+before+fmt.Sprint(step), "; "), ", "
 	}
 	return f, nil
 }
 
-// allGreen says whether v, the state of each step, has steps and each is green. The value is read as JSON gives it, or
-// as its writer made it.
+// asJSON gives the values as JSON gives them: a writer in this process has its own types for a count, a list and a map.
+func asJSON(values map[string]any) (out map[string]any) {
+	b, _ := json.Marshal(values)
+	_ = json.Unmarshal(b, &out)
+	return out
+}
+
+// allGreen says whether v, the state of each step, has steps and each is green.
 func allGreen(v any) bool {
-	switch m := v.(type) {
-	case map[string]string:
-		for _, s := range m {
-			if s != "green" {
-				return false
-			}
+	steps, _ := v.(map[string]any)
+	for _, s := range steps {
+		if s != "green" {
+			return false
 		}
-		return len(m) > 0
-	case map[string]any:
-		for _, s := range m {
-			if s != "green" {
-				return false
-			}
-		}
-		return len(m) > 0
 	}
-	return false
+	return len(steps) > 0
 }
 
 // Notes are what the band shows beside the values (AB5.7): a retro or a release is due. The daemon's part
@@ -237,29 +236,8 @@ func (w *Writer) Refresh(h sio.Hub) error {
 
 // count gives a count of work/state as a number; "?" or anything else is not known.
 func count(v any) (int, bool) {
-	switch n := v.(type) {
-	case int:
-		return n, n >= 0
-	case int64:
-		return int(n), n >= 0
-	case float64:
-		return int(n), n >= 0 && n == math.Trunc(n)
-	}
-	return 0, false
-}
-
-// texts gives a list value as texts.
-func texts(v any) []string {
-	var out []string
-	switch l := v.(type) {
-	case []string:
-		out = l
-	case []any:
-		for _, x := range l {
-			out = append(out, fmt.Sprint(x))
-		}
-	}
-	return out
+	n, ok := v.(float64)
+	return int(n), ok && n >= 0 && n == math.Trunc(n)
 }
 
 //go:embed mod/hooks mod/types
