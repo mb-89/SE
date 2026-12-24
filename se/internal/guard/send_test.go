@@ -16,6 +16,7 @@ import (
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
+	"se/internal/testkit/faults"
 	"se/internal/testkit/toolcall"
 )
 
@@ -189,6 +190,28 @@ func TestFlowTextChecked(t *testing.T) {
 	refusedSend(t, "the tool", Guard(t, x, sio.Event{Kind: "pre-tool", Name: "mcp__flow__push", Cwd: "/w/proj", Args: `{"card":"7","file":"card.md"}`}), "card.md")
 	if a := call(t, x, "node .flow/flow.html help"); a.Kind != cli.Done {
 		t.Errorf("%+v", a)
+	}
+}
+
+// What the guard cannot read does not go out: with any call of a door failing for good, a push and a card with a private text are
+// not let through.
+func TestNoFaultLetsAPrivateTextOut(t *testing.T) {
+	for name, send := range map[string]func(x sio.IO) cli.Answer{
+		"a push":                     func(x sio.IO) cli.Answer { return call(t, x, "git push origin work") },
+		"a push that names no place": func(x sio.IO) cli.Answer { return call(t, x, "git push") },
+		"a card in the shell":        func(x sio.IO) cli.Answer { return call(t, x, "node .flow/flow.html push 7 card.md") },
+		"a card": func(x sio.IO) cli.Answer {
+			return Guard(t, x, sio.Event{Kind: "pre-tool", Name: "mcp__flow__push", Cwd: "/w/proj", Args: `{"card":"7","file":"card.md"}`})
+		},
+	} {
+		faults.Lasting(t, func(d *faults.Doors) {
+			x, tree, g := sending(t, public, false)
+			commit(t, tree, g, "a.md", "by Jane Roe\n", "Fix")
+			_ = tree.Seed("card.md", []byte("# A card\nby Jane Roe\n"))
+			if a := send(d.Wrap(x)); a.Kind == cli.Done {
+				t.Errorf("%s: %s fails, and it goes out: %+v", name, d.Last, a)
+			}
+		})
 	}
 }
 

@@ -105,6 +105,11 @@ type Missed struct {
 	Rules []string
 }
 
+// Unanswered says that the item index did not answer: the input is there, and the same check can say something the next time.
+func (m Missed) Unanswered() bool { return strings.HasPrefix(m.Input, theIndex) }
+
+const theIndex = "the item index ("
+
 // newRun gives a run on x.
 func newRun(x sio.IO) *checkRun {
 	x.Files = sio.Still(x.Files) // each rule on each file asks for the same documents
@@ -138,7 +143,9 @@ func (t *checkRun) layers(chat string) state.Layers {
 func (t *checkRun) steps() []state.Step {
 	if !t.project.read {
 		t.project.read = true
-		t.model, _ = state.Model(t.x.Files, t.x.VCS)
+		var err error
+		t.model, err = state.Model(t.x.Files, t.x.VCS)
+		t.miss("", err) // with no steps, the rules on their outputs would find nothing
 	}
 	return t.model
 }
@@ -251,7 +258,7 @@ func (t *checkRun) noIndex(err error) error {
 		return sio.NotChecked{Input: "the item index of an SE project", Remedy: state.NewRemedy(t.x.VCS)}
 	}
 	cause, _, _ := strings.Cut(err.Error(), "\n")
-	return sio.NotChecked{Input: "the item index (" + cause + ")", Remedy: remedyOf(err)}
+	return sio.NotChecked{Input: theIndex + cause + ")", Remedy: remedyOf(err)}
 }
 
 // remedyOf gives the remedy of a refusal of the hub.

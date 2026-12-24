@@ -80,6 +80,9 @@ func (s *Layers) add(l layer, err error) {
 	}
 }
 
+// Unread says why a layer was skipped: its file does not read, or is no settings file. nil: each one counts.
+func (s Layers) Unread() error { return errors.Join(s.errs...) }
+
 // Get is the value of key in force. The value is always one to use; an error names a layer that was skipped, or
 // the unknown key.
 func (s Layers) Get(key string) (Value, error) {

@@ -570,6 +570,9 @@ func (f *Fake) Files(ref string) ([]string, error) {
 	below = path.Clean(below)
 	part = part && below != "."
 	id, err := f.resolve(at)
+	if err != nil && part && f.repo { // as git does, for a commit or a folder that is not there
+		return nil, fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
+	}
 	if err != nil {
 		return nil, err
 	}

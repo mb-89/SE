@@ -199,6 +199,21 @@ func TestIDOnOtherBranchKnown(t *testing.T) {
 	}
 }
 
+// silent is a Git that does not answer.
+type silent struct{ sio.VersionControl }
+
+func (silent) Tips() (map[string]string, error) { return nil, vcs.ErrLate }
+func (silent) Untracked() ([]string, error)     { return nil, vcs.ErrLate }
+
+// While Git does not say which IDs the branches hold, nobody gets one: it can be in use there.
+func TestNoIDWhileGitIsSilent(t *testing.T) {
+	w, f, _ := idSpace(t)
+	w.VCS = silent{f}
+	if _, git, err := known(w); err == nil || !git {
+		t.Errorf("git %v, %v; want why the branches cannot be read", git, err)
+	}
+}
+
 // U-T6: the length grows with the known IDs of the prefix (U2). Take counts them from KnownIDs, which U-T5 tests.
 func TestLengthGrows(t *testing.T) {
 	for _, c := range []struct{ count, want int }{{0, 5}, {33000, 5}, {33600, 6}, {1100000, 7}} {

@@ -26,13 +26,24 @@ type Doors struct {
 	At   int
 	mu   sync.Mutex // a command may call its doors from more than one goroutine
 	seen []string   // the calls so far
+	asks []string   // what they asked, each with its arguments
+	ask  string     // each call that asks this fails (Lasting)
 	Last string     // the call that failed
 }
 
-func (d *Doors) fails(name string) error {
+func (d *Doors) fails(name string, of ...string) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.seen = append(d.seen, name)
+	ask := strings.Join(append([]string{name}, of...), " ")
+	d.asks = append(d.asks, ask)
+	if d.ask != "" {
+		if ask != d.ask {
+			return nil
+		}
+		d.Last = "each " + ask
+		return Err
+	}
 	if len(d.seen) != d.At {
 		return nil
 	}
@@ -73,6 +84,24 @@ func Each(t *testing.T, run func(d *Doors)) {
 		slots <- struct{}{}
 		all.Go(func() {
 			run(&Doors{At: i + 1})
+			<-slots
+		})
+	}
+	all.Wait()
+}
+
+// Lasting runs the command with no fault, and then once for each thing that it asks a door, with every call that asks it failing: a
+// file that stays closed, a branch that Git cannot read. A second try heals a call that fails once, and not this.
+func Lasting(t *testing.T, run func(d *Doors)) {
+	t.Helper()
+	var good Doors
+	run(&good)
+	slots := make(chan struct{}, runtime.GOMAXPROCS(0))
+	var all sync.WaitGroup
+	for _, ask := range slices.Compact(slices.Sorted(slices.Values(good.asks))) {
+		slots <- struct{}{}
+		all.Go(func() {
+			run(&Doors{ask: ask})
 			<-slots
 		})
 	}
@@ -141,105 +170,105 @@ func (g git) Unstash() (err error) {
 }
 
 func (g git) New(dir string) (r0 sio.VersionControl, err error) {
-	if err = g.d.fails("New"); err != nil {
+	if err = g.d.fails("New", dir); err != nil {
 		return
 	}
 	return g.VersionControl.New(dir)
 }
 
 func (g git) Log(ref string) (r0 []sio.Commit, err error) {
-	if err = g.d.fails("Log"); err != nil {
+	if err = g.d.fails("Log", ref); err != nil {
 		return
 	}
 	return g.VersionControl.Log(ref)
 }
 
 func (g git) LogSince(ref string, since time.Time) (r0 []sio.Commit, err error) {
-	if err = g.d.fails("LogSince"); err != nil {
+	if err = g.d.fails("LogSince", ref); err != nil {
 		return
 	}
 	return g.VersionControl.LogSince(ref, since)
 }
 
 func (g git) Newest(ref string, n int) (r0 []sio.Commit, err error) {
-	if err = g.d.fails("Newest"); err != nil {
+	if err = g.d.fails("Newest", ref); err != nil {
 		return
 	}
 	return g.VersionControl.Newest(ref, n)
 }
 
 func (g git) Head(ref string) (r0 sio.Commit, err error) {
-	if err = g.d.fails("Head"); err != nil {
+	if err = g.d.fails("Head", ref); err != nil {
 		return
 	}
 	return g.VersionControl.Head(ref)
 }
 
 func (g git) Tip(ref string) (r0 string, err error) {
-	if err = g.d.fails("Tip"); err != nil {
+	if err = g.d.fails("Tip", ref); err != nil {
 		return
 	}
 	return g.VersionControl.Tip(ref)
 }
 
 func (g git) Joins(from, to, remote string, names sio.Names) (r0 []sio.Join, err error) {
-	if err = g.d.fails("Joins"); err != nil {
+	if err = g.d.fails("Joins", from, to, remote); err != nil {
 		return
 	}
 	return g.VersionControl.Joins(from, to, remote, names)
 }
 
 func (g git) Deepen(remote string, by int, cut []string) (err error) {
-	if err = g.d.fails("Deepen"); err != nil {
+	if err = g.d.fails("Deepen", remote); err != nil {
 		return
 	}
 	return g.VersionControl.Deepen(remote, by, cut)
 }
 
 func (g git) Outgoing(remote string, ref string, most int, wanted func(string) bool) (r0 []string, r1 []sio.Sent, err error) {
-	if err = g.d.fails("Outgoing"); err != nil {
+	if err = g.d.fails("Outgoing", remote, ref); err != nil {
 		return
 	}
 	return g.VersionControl.Outgoing(remote, ref, most, wanted)
 }
 
 func (g git) Trailed(ref string, key string) (r0 []sio.Commit, r1 []string, err error) {
-	if err = g.d.fails("Trailed"); err != nil {
+	if err = g.d.fails("Trailed", ref, key); err != nil {
 		return
 	}
 	return g.VersionControl.Trailed(ref, key)
 }
 
 func (g git) Search(ref string, line string, most int) (r0 []sio.Commit, err error) {
-	if err = g.d.fails("Search"); err != nil {
+	if err = g.d.fails("Search", ref, line); err != nil {
 		return
 	}
 	return g.VersionControl.Search(ref, line, most)
 }
 
 func (g git) Meet(a string, b string) (r0 string, err error) {
-	if err = g.d.fails("Meet"); err != nil {
+	if err = g.d.fails("Meet", a, b); err != nil {
 		return
 	}
 	return g.VersionControl.Meet(a, b)
 }
 
 func (g git) Show(ref string, path string) (r0 []byte, err error) {
-	if err = g.d.fails("Show"); err != nil {
+	if err = g.d.fails("Show", ref, path); err != nil {
 		return
 	}
 	return g.VersionControl.Show(ref, path)
 }
 
 func (g git) Files(ref string) (r0 []string, err error) {
-	if err = g.d.fails("Files"); err != nil {
+	if err = g.d.fails("Files", ref); err != nil {
 		return
 	}
 	return g.VersionControl.Files(ref)
 }
 
 func (g git) Changed(base string) (r0 []string, err error) {
-	if err = g.d.fails("Changed"); err != nil {
+	if err = g.d.fails("Changed", base); err != nil {
 		return
 	}
 	return g.VersionControl.Changed(base)
@@ -274,7 +303,7 @@ func (g git) Uncommitted() (r0 []string, r1 []string, err error) {
 }
 
 func (g git) Unpushed(base string, branch string) (r0 []string, err error) {
-	if err = g.d.fails("Unpushed"); err != nil {
+	if err = g.d.fails("Unpushed", base, branch); err != nil {
 		return
 	}
 	return g.VersionControl.Unpushed(base, branch)
@@ -309,7 +338,7 @@ func (g git) DefaultBranch() (r0 string, r1 string, err error) {
 }
 
 func (g git) Upstream(b string) (r0 string, r1 string, err error) {
-	if err = g.d.fails("Upstream"); err != nil {
+	if err = g.d.fails("Upstream", b); err != nil {
 		return
 	}
 	return g.VersionControl.Upstream(b)
@@ -330,49 +359,49 @@ func (g git) Cut() (r0 string, err error) {
 }
 
 func (g git) Checkout(ref string) (err error) {
-	if err = g.d.fails("Checkout"); err != nil {
+	if err = g.d.fails("Checkout", ref); err != nil {
 		return
 	}
 	return g.VersionControl.Checkout(ref)
 }
 
 func (g git) CheckoutNew(branch string) (err error) {
-	if err = g.d.fails("CheckoutNew"); err != nil {
+	if err = g.d.fails("CheckoutNew", branch); err != nil {
 		return
 	}
 	return g.VersionControl.CheckoutNew(branch)
 }
 
 func (g git) BranchDelete(name string) (err error) {
-	if err = g.d.fails("BranchDelete"); err != nil {
+	if err = g.d.fails("BranchDelete", name); err != nil {
 		return
 	}
 	return g.VersionControl.BranchDelete(name)
 }
 
 func (g git) Merge(ref string, message string, trailers sio.Trailers) (r0 string, r1 []string, err error) {
-	if err = g.d.fails("Merge"); err != nil {
+	if err = g.d.fails("Merge", ref); err != nil {
 		return
 	}
 	return g.VersionControl.Merge(ref, message, trailers)
 }
 
 func (g git) MergeInto(branch string, into string, message string, trailers sio.Trailers) (r0 string, r1 []string, err error) {
-	if err = g.d.fails("MergeInto"); err != nil {
+	if err = g.d.fails("MergeInto", branch, into); err != nil {
 		return
 	}
 	return g.VersionControl.MergeInto(branch, into, message, trailers)
 }
 
 func (g git) SameContent(base string, branch string) (r0 bool, err error) {
-	if err = g.d.fails("SameContent"); err != nil {
+	if err = g.d.fails("SameContent", base, branch); err != nil {
 		return
 	}
 	return g.VersionControl.SameContent(base, branch)
 }
 
 func (g git) FastForward(branch string, id string) (err error) {
-	if err = g.d.fails("FastForward"); err != nil {
+	if err = g.d.fails("FastForward", branch, id); err != nil {
 		return
 	}
 	return g.VersionControl.FastForward(branch, id)
@@ -386,21 +415,21 @@ func (g git) Remotes() (r0 []sio.Remote, err error) {
 }
 
 func (g git) Fetch(remote string, branch string) (err error) {
-	if err = g.d.fails("Fetch"); err != nil {
+	if err = g.d.fails("Fetch", remote, branch); err != nil {
 		return
 	}
 	return g.VersionControl.Fetch(remote, branch)
 }
 
 func (g git) Push(remote string, ref string) (err error) {
-	if err = g.d.fails("Push"); err != nil {
+	if err = g.d.fails("Push", remote, ref); err != nil {
 		return
 	}
 	return g.VersionControl.Push(remote, ref)
 }
 
 func (g git) PushWithLease(remote string, branch string, expect string) (err error) {
-	if err = g.d.fails("PushWithLease"); err != nil {
+	if err = g.d.fails("PushWithLease", remote, branch, expect); err != nil {
 		return
 	}
 	return g.VersionControl.PushWithLease(remote, branch, expect)
@@ -414,28 +443,28 @@ func (g git) Tags() (r0 []sio.Tag, err error) {
 }
 
 func (g git) Tag(name string, message string) (err error) {
-	if err = g.d.fails("Tag"); err != nil {
+	if err = g.d.fails("Tag", name); err != nil {
 		return
 	}
 	return g.VersionControl.Tag(name, message)
 }
 
 func (g git) RemoteTags(url string) (r0 []sio.Tag, err error) {
-	if err = g.d.fails("RemoteTags"); err != nil {
+	if err = g.d.fails("RemoteTags", url); err != nil {
 		return
 	}
 	return g.VersionControl.RemoteTags(url)
 }
 
 func (g git) ShowRemote(url string, tag string, path string) (r0 []byte, err error) {
-	if err = g.d.fails("ShowRemote"); err != nil {
+	if err = g.d.fails("ShowRemote", url, tag, path); err != nil {
 		return
 	}
 	return g.VersionControl.ShowRemote(url, tag, path)
 }
 
 func (g git) Tracked(path string) (r0 bool, err error) {
-	if err = g.d.fails("Tracked"); err != nil {
+	if err = g.d.fails("Tracked", path); err != nil {
 		return
 	}
 	return g.VersionControl.Tracked(path)
@@ -447,49 +476,56 @@ type files struct {
 }
 
 func (g files) Read(path string) (r0 []byte, err error) {
-	if err = g.d.fails("Read"); err != nil {
+	if err = g.d.fails("Read", path); err != nil {
 		return
 	}
 	return g.Files.Read(path)
 }
 
+func (g files) Look(path string, most int) (size int64, start []byte, err error) {
+	if err = g.d.fails("Look", path); err != nil {
+		return
+	}
+	return g.Files.Look(path, most)
+}
+
 func (g files) Write(path string, data []byte, by string) (err error) {
-	if err = g.d.fails("Write"); err != nil {
+	if err = g.d.fails("Write", path); err != nil {
 		return
 	}
 	return g.Files.Write(path, data, by)
 }
 
 func (g files) Update(path, by string, change func(old []byte) ([]byte, error)) (err error) {
-	if err = g.d.fails("Update"); err != nil {
+	if err = g.d.fails("Update", path); err != nil {
 		return
 	}
 	return g.Files.Update(path, by, change)
 }
 
 func (g files) Append(path string, line string, by string) (err error) {
-	if err = g.d.fails("Append"); err != nil {
+	if err = g.d.fails("Append", path); err != nil {
 		return
 	}
 	return g.Files.Append(path, line, by)
 }
 
 func (g files) Head(path string, first string, by string) (r0 string, err error) {
-	if err = g.d.fails("Head"); err != nil {
+	if err = g.d.fails("Head", path); err != nil {
 		return
 	}
 	return g.Files.Head(path, first, by)
 }
 
 func (g files) List(dir string) (r0 []string, err error) {
-	if err = g.d.fails("List"); err != nil {
+	if err = g.d.fails("List", dir); err != nil {
 		return
 	}
 	return g.Files.List(dir)
 }
 
 func (g files) Remove(path string, by string) (err error) {
-	if err = g.d.fails("Remove"); err != nil {
+	if err = g.d.fails("Remove", path); err != nil {
 		return
 	}
 	return g.Files.Remove(path, by)

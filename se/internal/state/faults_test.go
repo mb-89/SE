@@ -118,3 +118,20 @@ func TestCommandsWithAFault(t *testing.T) {
 		})
 	}
 }
+
+// Only the merge writes the default branch. While Git does not answer, a step does not either: nobody knows then what is checked out.
+func TestNoFaultLetsAStepWriteTheDefaultBranch(t *testing.T) {
+	faults.Lasting(t, func(d *faults.Doors) {
+		x, tree, g := project(t, "main")
+		g.InitBare("/far")
+		if err := errors.Join(g.AddRemote("origin", "/far"), g.Push("origin", "main")); err != nil {
+			t.Fatal(err)
+		}
+		was, _ := g.Head("main")
+		_ = tree.Seed("ch6/goals.md", []byte("# Goals\n"))
+		a := CommitStep(d.Wrap(x), "kickoff")
+		if now, _ := g.Head("main"); a.Kind == cli.Done || now.ID != was.ID {
+			t.Errorf("%s fails, and the step is on the default branch: %+v", d.Last, a)
+		}
+	})
+}

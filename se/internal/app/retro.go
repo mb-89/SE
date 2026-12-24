@@ -68,7 +68,11 @@ func asking(x sio.IO) []string {
 		return nil // the report of this run says what is broken
 	}
 	lines := []string{"Show the report to the person, as a file or beside the chat."}
-	if !state.Flow(x.VCS) {
+	flow, err := state.Flow(x.VCS)
+	if err != nil {
+		return append(lines, "Nobody knows how the person answers it: Git does not say whether se-flow manages the project ("+err.Error()+"). Call again.")
+	}
+	if !flow {
 		open := retrospect.Questions(ds) + retrospect.NoteQuestions(learn.Noted(x.Files))
 		if open == "" {
 			return append(lines, "Nothing waits for a decision. Ask the person whether they want to say something about it; then call se_retro_answer with their own words.")
@@ -93,7 +97,10 @@ func retroAnswer(x sio.IO, args map[string]any) cli.Answer {
 	var page string
 	var err error
 	var issue work.SavedIssue
-	switch flow := state.Flow(x.VCS); {
+	flow, no := state.Flow(x.VCS)
+	switch {
+	case no != nil: // the answer of the person counts in one of the two ways, and nobody knows in which
+		err = no
 	case flow && (words != "" || number == 0):
 		err = msg.Refuse(errid.LearnRetroUnanswered, "an agent hands in no answer of the person here", "the number of the issue on which the person answered",
 			"the person answers on the issue; then give its number")
@@ -131,7 +138,7 @@ func retroAnswer(x sio.IO, args map[string]any) cli.Answer {
 		lines = append(lines, o.Title+": "+o.Text)
 		switch {
 		case o.Words == "":
-		case state.Flow(x.VCS):
+		case flow:
 			lines = append(lines, keepNote(x, o.Words))
 		default: // the session heard them, and a note of them would only come back in the next retro
 			lines = append(lines, "They stand in the report. Do now what they ask for; what is for later is a change request, and no new note, which the next retro would ask again: se change add \"<idea>\" --enters <step>.")
@@ -140,7 +147,7 @@ func retroAnswer(x sio.IO, args map[string]any) cli.Answer {
 			lines = append(lines, o.Brief)
 		}
 	}
-	if state.Flow(x.VCS) && slices.ContainsFunc(out, func(o learn.Outcome) bool { return o.Brief != "" }) {
+	if flow && slices.ContainsFunc(out, func(o learn.Outcome) bool { return o.Brief != "" }) {
 		lines = append(lines, "The issue goes to the project with node .flow/flow.html new work-item <file>.")
 	}
 	if _, ds, err := learn.Decisions(x.Files); err == nil {
@@ -148,7 +155,7 @@ func retroAnswer(x sio.IO, args map[string]any) cli.Answer {
 			lines = append(lines, "Still open: "+strings.Join(open, "; ")+".")
 		}
 	}
-	if left := retrospect.NoteQuestions(learn.Noted(x.Files)); left != "" && !state.Flow(x.VCS) {
+	if left := retrospect.NoteQuestions(learn.Noted(x.Files)); left != "" && !flow {
 		lines = append(lines, "Did the words answer an open note? Then call again with its line, such as note 1 <their words>.", strings.TrimSpace(left))
 	}
 	if page != "" {

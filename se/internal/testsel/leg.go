@@ -1,6 +1,8 @@
 package testsel
 
 import (
+	"cmp"
+	"errors"
 	"fmt"
 	"maps"
 	"path"
@@ -163,10 +165,14 @@ func leg(x sio.IO, paths []string, since string) cli.Answer {
 		}
 		return cli.Result("run\nGit does not know the commit " + since + ", so SE cannot say what changed")
 	}
-	modules, _ := checks.Modules(x.Files) // none: the folders with a module.yaml
+	modules, err := checks.Modules(x.Files) // none: the folders with a module.yaml
+	mods, gone := goModules(x, changed)
+	if err != nil && !errors.Is(err, sio.ErrNotFound) || gone != nil {
+		return cli.Result("run\nSE cannot say what the leg reaches (" + cmp.Or(gone, err).Error() + ")")
+	}
 	contracts := contractsOf(x.Files, modules, changed)
 	var why []string
-	for _, m := range goModules(x, changed) {
+	for _, m := range mods {
 		plain, _, dirs, err := goPackages(x, m)
 		if err != nil {
 			return cli.Fail(errid.TestselFailed, "cannot say what the leg builds from ("+err.Error()+")", "repair it, or run the leg")

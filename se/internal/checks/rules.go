@@ -3,6 +3,7 @@ package checks
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"path"
@@ -324,6 +325,9 @@ func templateGap(x sio.IO, t *checkRun, p string, b []byte) []Finding {
 	tp := templatesDir + s.Template + ".md"
 	template, err := x.Files.Read(tp)
 	if err != nil {
+		if !errors.Is(err, sio.ErrNotFound) {
+			t.miss(string(errid.StepHeading), err)
+		}
 		return nil
 	}
 	var out []Finding

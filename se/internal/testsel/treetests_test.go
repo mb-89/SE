@@ -134,3 +134,24 @@ func TestAPackageSharesItsPath(t *testing.T) {
 		t.Errorf("items_test.go walks %q and runner_test.go %q; want the whole tree, and nothing", got["se/tests/items_test.go"], got["se/tests/runner_test.go"])
 	}
 }
+
+// silent is a Git that names no files.
+type silent struct{ sio.VersionControl }
+
+func (silent) Files(string) ([]string, error) { return nil, vcs.ErrLate }
+
+// While Git does not name the files, nobody knows which tests walk the folder of a new one: that is no "none".
+func TestNoWalkIsKnownWhileGitIsSilent(t *testing.T) {
+	x, tree, _, _ := goWorld(t)
+	_ = tree.Seed("data/new.yaml", []byte("a: 1\n"))
+	x.VCS = silent{x.VCS}
+	if got, err := walked(x, "HEAD", []string{"data/new.yaml"}); err == nil {
+		t.Errorf("%v and no error", got)
+	}
+	if in, err := goReach(x, []string{"data/new.yaml"}); err == nil {
+		t.Errorf("a file that go can read: %v, and no error", in)
+	}
+	if loose, _, _, _, err := treeHashes(x); err == nil {
+		t.Errorf("a hash of a part of the tree: %s", loose)
+	}
+}

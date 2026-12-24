@@ -75,6 +75,14 @@ func TestTheNotesSayWhatTheProjectDoesNow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	changed := func(last string) []string {
+		t.Helper()
+		out, err := asChanged(g, model, last)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
 	need := func(lines string) {
 		t.Helper()
 		_ = tree.Seed("docs/need.md", []byte("# Need\n\n"+lines))
@@ -83,14 +91,14 @@ func TestTheNotesSayWhatTheProjectDoesNow(t *testing.T) {
 		}
 	}
 	need("- R1: It counts pumps. Check: run it and see `2 pumps`.\n- R2: It counts valves. Check: see `3`.\n")
-	if got, want := notes(nil, asChanged(g, model, "")), "- New: It counts pumps. (R1)\n- New: It counts valves. (R2)\n\n"; got != want {
+	if got, want := notes(nil, changed("")), "- New: It counts pumps. (R1)\n- New: It counts valves. (R2)\n\n"; got != want {
 		t.Errorf("the first release: %q, want %q", got, want)
 	}
 	if err := g.Tag("v0.1.0", "x"); err != nil {
 		t.Fatal(err)
 	}
 	need("- R1: It counts each pump. Check: run it and see `4 pumps`.\n- R3: It prints a table. Check: run it with `-t` and see `2 | pumps`.\n")
-	if got, want := notes(nil, asChanged(g, model, "v0.1.0")), "- Changed: It counts each pump. (R1)\n- New: It prints a table. (R3)\n- Gone: It counts valves. (R2)\n\n"; got != want {
+	if got, want := notes(nil, changed("v0.1.0")), "- Changed: It counts each pump. (R1)\n- New: It prints a table. (R3)\n- Gone: It counts valves. (R2)\n\n"; got != want {
 		t.Errorf("the next release: %q, want %q", got, want)
 	}
 }
