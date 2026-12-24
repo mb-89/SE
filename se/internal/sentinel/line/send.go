@@ -98,14 +98,14 @@ func (r Ran) Makes() bool {
 // option that gives it.
 type Said struct{ Name, Text, File string }
 
-// ghTexts gives the options of gh that take a text, each with the name of the text, and ghFiles those that take a file with one.
-func ghTexts() map[string]string {
-	return map[string]string{"--title": "title", "-t": "title", "--body": "body", "-b": "body", "--notes": "notes", "-n": "notes",
-		"--comment": "comment", "-c": "comment", "--subject": "subject", "--desc": "description", "-d": "description", "--description": "description", "--message": "message"}
+// writeForm is how the commands of gh that write take a text or a file, and ghTexts gives the name of the text of each option.
+func writeForm() shell.Grammar {
+	return shell.Grammar{Short: "tbncdFR", Long: "title body notes comment subject desc description message body-file notes-file input repo hostname", Single: true}
 }
 
-func ghFiles() map[string]string {
-	return map[string]string{"--body-file": "body", "--notes-file": "notes", "-F": "body", "--input": "input"}
+func ghTexts() map[string]string {
+	return map[string]string{"t": "title", "b": "body", "n": "notes", "c": "comment", "d": "description", "desc": "description",
+		"title": "title", "body": "body", "notes": "notes", "comment": "comment", "subject": "subject", "description": "description", "message": "message"}
 }
 
 var (
@@ -115,12 +115,11 @@ var (
 	flowTool = regexp.MustCompile(`(?:^|/)[\w.-]*flow[\w.-]*\.html$`)
 )
 
-// writes are the commands of gh that write a text to the host.
-func writes(group, verb string) bool {
-	return map[string]bool{"issue create": true, "issue edit": true, "issue comment": true, "issue close": true, "issue reopen": true,
-		"pr create": true, "pr edit": true, "pr comment": true, "pr review": true, "pr close": true, "pr merge": true, "pr reopen": true,
-		"release create": true, "release edit": true, "gist create": true, "gist edit": true, "repo create": true, "repo edit": true,
-		"label create": true, "label edit": true}[group+" "+verb]
+// ghWrites are the commands of gh that write a text to the host, by their group.
+func ghWrites() map[string]string {
+	const both = "create edit"
+	return map[string]string{"issue": both + " comment close reopen", "pr": both + " comment review close merge reopen",
+		"release": both, "gist": both, "repo": both, "label": both}
 }
 
 // Says gives the texts that the command sends, and the host that it names ("" for that of the repository). false: it is no
@@ -141,49 +140,39 @@ func (r Ran) Says() (host string, texts []Said, ok bool) {
 		return "", nil, false
 	}
 	host = r.Host
-	api := args[1] == "api"
-	if !api && (len(args) < 3 || !writes(args[1], args[2])) {
+	api, form := args[1] == "api", writeForm()
+	if api {
+		form = apiForm()
+	} else if len(args) < 3 || !shell.OneOf(ghWrites()[args[1]], args[2]) {
 		return "", nil, false
 	}
-	for i := 2; i < len(args); i++ {
-		name, v, eq := strings.Cut(args[i], "=")
-		if !strings.HasPrefix(name, "-") {
-			if args[1] == "gist" && i > 2 { // each word is a file that it sends
-				texts = append(texts, Said{Name: "file", File: args[i]})
-			}
-			continue
-		}
-		if len(name) > 2 && name[1] != '-' { // -fbody=x, -Rowner/repo
-			v, eq, name = args[i][2:], true, name[:2]
-		}
-		value := func() string {
-			if !eq && i+1 < len(args) {
-				i++
-				return args[i]
-			}
-			return v
-		}
+	c := form.Read(args[2:])
+	for _, o := range c.Opts {
+		k, text, _ := strings.Cut(o.Value, "=") // a field of the API
+		f, file := strings.CutPrefix(text, "@")
 		switch {
-		case name == "--hostname":
-			host = value()
-		case name == "-R" || name == "--repo":
-			if m := ghHost.FindStringSubmatch(value()); m != nil {
+		case o.Name == "hostname":
+			host = o.Value
+		case o.Name == "R" || o.Name == "repo":
+			if m := ghHost.FindStringSubmatch(o.Value); m != nil {
 				host = m[1]
 			}
-		case api && slices.Contains([]string{"-f", "--raw-field"}, name):
-			k, text, _ := strings.Cut(value(), "=")
+		case o.Name == "input":
+			texts = append(texts, Said{Name: "input", File: o.Value})
+		case api && (o.Name == "F" || o.Name == "field") && file:
+			texts = append(texts, Said{Name: k, File: f})
+		case api && shell.OneOf("f raw-field F field", o.Name):
 			texts = append(texts, Said{Name: k, Text: text})
-		case api && slices.Contains([]string{"-F", "--field"}, name):
-			k, text, _ := strings.Cut(value(), "=")
-			if f, file := strings.CutPrefix(text, "@"); file {
-				texts = append(texts, Said{Name: k, File: f})
-			} else {
-				texts = append(texts, Said{Name: k, Text: text})
-			}
-		case ghFiles()[name] != "" && (!api || name == "--input"):
-			texts = append(texts, Said{Name: ghFiles()[name], File: value()})
-		case ghTexts()[name] != "" && !api:
-			texts = append(texts, Said{Name: ghTexts()[name], Text: value()})
+		case api:
+		case o.Name == "F" || o.Name == "body-file" || o.Name == "notes-file":
+			texts = append(texts, Said{Name: map[bool]string{true: "notes", false: "body"}[o.Name == "notes-file"], File: o.Value})
+		case ghTexts()[o.Name] != "":
+			texts = append(texts, Said{Name: ghTexts()[o.Name], Text: o.Value})
+		}
+	}
+	if args[1] == "gist" { // each word after the verb is a file that it sends
+		for _, w := range c.Plain[min(1, len(c.Plain)):] {
+			texts = append(texts, Said{Name: "file", File: w})
 		}
 	}
 	return host, texts, true

@@ -72,7 +72,7 @@ func Match(m string, args []string, vars map[string]string) (ok bool, target str
 			v, set := vars[n]
 			return set && v == "", "", rest
 		}
-		if rest = nil; g.sub != "" {
+		if rest = g.rest; g.sub != "" {
 			rest = append([]string{g.sub}, g.rest...)
 		}
 	}

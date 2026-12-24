@@ -215,19 +215,19 @@ func prefixed(c command, but string, tell func(prog string, o Opt)) (rest comman
 	if !g.Prefix || OneOf(but, prog) {
 		return c, false
 	}
-	timed := prog != "timeout"
+	timed, ended := prog != "timeout", false // the options end at the duration, and at an assignment that env does not read
 	for c = c[1:]; len(c) > 0; {
 		w := c[0].text
 		opts, n := g.Option(wordsOf(c[:min(2, len(c))]))
 		switch {
-		case n > 0:
+		case n > 0 && !ended:
 			c = c[n:]
-		case w == "-" || w == "--":
+		case !ended && (w == "--" || w == "-" && prog == "env"):
 			opts, c = []Opt{{Name: w}}, c[1:]
 		case assignment(c[0]):
-			opts, c = []Opt{{"=", w}}, c[1:]
+			opts, c, ended = []Opt{{"=", w}}, c[1:], ended || prog != "env"
 		case !timed && (durationForm.MatchString(w) || strings.ContainsAny(w[:min(1, len(w))], "$\x00")):
-			timed, c = true, c[1:]
+			timed, ended, c = true, true, c[1:]
 		default:
 			return c, true
 		}

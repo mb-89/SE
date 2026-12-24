@@ -15,6 +15,7 @@ type Grammar struct {
 	Optional string // the letters that take a value only in their own word (sed -i.bak)
 	Long     string // the long options that take a value: after "=", or in the next word
 	Starts   bool   // a long option may be written as a start of its name (sort --out)
+	Single   bool   // a word holds one short option, and its value with "=" or without (gh -R=o/r)
 	Prefix   bool   // the program runs the rest of the line (env, sudo, xargs): the sentinel strips it
 }
 
@@ -98,6 +99,8 @@ func (g Grammar) Option(args []string) (opts []Opt, n int) {
 		switch {
 		case strings.Contains(g.Optional, c):
 			return append(opts, Opt{c, a[j+1:]}), 1
+		case j+1 < len(a) && g.Single:
+			return []Opt{{c, strings.TrimPrefix(a[j+1:], "=")}}, 1
 		case !strings.Contains(g.Short, c):
 			opts = append(opts, Opt{c, ""})
 		case j+1 < len(a):

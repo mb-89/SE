@@ -1,6 +1,7 @@
 package line
 
 import (
+	"cmp"
 	"regexp"
 	"slices"
 	"strings"
@@ -56,51 +57,31 @@ func Filed(args []string, vars map[string]string) (what, repo string) {
 		return "", ""
 	}
 	kinds := map[string]string{"issues": "issue", "pulls": "pull request", "Issue": "issue", "PullRequest": "pull request", "issue": "issue", "pr": "pull request"}
-	repo = vars["GH_REPO"]
-	method, sends, at := "", false, ""
-	for i := 2; i < len(args); i++ {
-		name, v, eq := strings.Cut(args[i], "=")
-		if !strings.HasPrefix(name, "-") {
-			if at == "" {
-				at = args[i]
-			}
-			continue
-		}
-		if len(name) > 2 && name[1] != '-' { // -XPOST, -Ro/r
-			name, v, eq = name[:2], strings.TrimPrefix(args[i][2:], "="), true
-		}
-		if !eq && slices.Contains([]string{"-R", "--repo", "-X", "--method", "-f", "--raw-field", "-F", "--field", "--input", "-H", "--header",
-			"-q", "--jq", "-t", "--template", "-p", "--preview", "--hostname", "--cache"}, name) && i+1 < len(args) {
-			i++
-			v = args[i]
-		}
-		switch name {
-		case "-R", "--repo":
-			repo = v
-		case "-X", "--method":
-			method = strings.ToUpper(v)
-		case "-f", "--raw-field", "-F", "--field", "--input":
-			sends = true
-		}
-	}
+	c := apiForm().Read(args[2:])
 	if args[1] != "api" {
 		if args[2] != "create" {
 			return "", ""
 		}
-		return kinds[args[1]], repo
+		return kinds[args[1]], cmp.Or(c.Last("R", "repo"), vars["GH_REPO"])
 	}
+	at := strings.Join(c.Plain[:min(1, len(c.Plain))], "")
 	if at == "graphql" {
 		if m := filedBy.FindStringSubmatch(strings.Join(args, " ")); m != nil {
 			return kinds[m[1]], ""
 		}
 		return "", ""
 	}
-	m := filedAt.FindStringSubmatch(at)
-	if m == nil || method != "POST" && (method != "" || !sends) {
+	m, method := filedAt.FindStringSubmatch(at), strings.ToUpper(c.Last("X", "method"))
+	if m == nil || method != "POST" && (method != "" || !c.Has("f", "raw-field", "F", "field", "input")) {
 		return "", ""
 	}
 	if repo = m[1]; strings.ContainsAny(repo, "{:$") {
 		repo = ""
 	}
 	return kinds[m[2]], repo
+}
+
+// apiForm is how gh api takes its options.
+func apiForm() shell.Grammar {
+	return shell.Grammar{Short: "RXfFHqtp", Long: "repo method raw-field field input header jq template preview hostname cache", Single: true}
 }
