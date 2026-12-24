@@ -15,7 +15,7 @@ pins: {
 		"round 5 red team": "2e16d2a6efc8"
 		"round 6 steelman": "3d3d97d1d6fc"
 		"round 7 rating": "75b230c8cffd"
-		"round 8 verdict": "5d8633829a21"
+		"round 8 verdict": "f4b86a266766"
 	}
 	"2.4": {
 		"gate preparation": "0b48928c824d"
@@ -29,7 +29,7 @@ pins: {
 		"round 5 red team": "2e16d2a6efc8"
 		"round 6 steelman": "3d3d97d1d6fc"
 		"round 7 rating": "75b230c8cffd"
-		"round 8 verdict": "5d8633829a21"
+		"round 8 verdict": "f4b86a266766"
 	}
 	"3.5": {
 		"gate preparation": "0b48928c824d"
@@ -43,7 +43,7 @@ pins: {
 		"round 5 red team": "2e16d2a6efc8"
 		"round 6 steelman": "3d3d97d1d6fc"
 		"round 7 rating": "75b230c8cffd"
-		"round 8 verdict": "5d8633829a21"
+		"round 8 verdict": "f4b86a266766"
 	}
 	"4.5": {
 		"gate preparation": "0b48928c824d"
@@ -57,7 +57,7 @@ pins: {
 		"round 5 red team": "2e16d2a6efc8"
 		"round 6 steelman": "3d3d97d1d6fc"
 		"round 7 rating": "75b230c8cffd"
-		"round 8 verdict": "5d8633829a21"
+		"round 8 verdict": "f4b86a266766"
 	}
 	"5.7": {
 		"gate preparation": "0b48928c824d"
@@ -71,7 +71,7 @@ pins: {
 		"round 5 red team": "2e16d2a6efc8"
 		"round 6 steelman": "3d3d97d1d6fc"
 		"round 7 rating": "75b230c8cffd"
-		"round 8 verdict": "5d8633829a21"
+		"round 8 verdict": "f4b86a266766"
 	}
 	"6.3": {
 		"chk-029": "6f41c01c4933"
@@ -91,7 +91,7 @@ pins: {
 		"round 5 red team": "2e16d2a6efc8"
 		"round 6 steelman": "3d3d97d1d6fc"
 		"round 7 rating": "75b230c8cffd"
-		"round 8 verdict": "5d8633829a21"
+		"round 8 verdict": "f4b86a266766"
 	}
 	"7.5": {
 		"gate preparation": "0b48928c824d"
@@ -105,6 +105,6 @@ pins: {
 		"round 5 red team": "2e16d2a6efc8"
 		"round 6 steelman": "3d3d97d1d6fc"
 		"round 7 rating": "75b230c8cffd"
-		"round 8 verdict": "5d8633829a21"
+		"round 8 verdict": "f4b86a266766"
 	}
 }

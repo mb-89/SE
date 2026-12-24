@@ -23,6 +23,7 @@ var (
 
 // open says whether a command that is typed goes on at the end of text; before says so of its begin.
 func open(text string, before bool) bool {
+	text = strings.ReplaceAll(text, "/se:", " se ") // a command of a session
 	if at := typedLine.FindAllStringIndex(text, -1); at != nil {
 		text, before = text[at[len(at)-1][0]+1:], true
 	}
@@ -33,7 +34,7 @@ func open(text string, before bool) bool {
 func bare(n ast.Node) (out []string) {
 	val := func(x ast.Expr) {
 		c, ok := x.(*ast.CallExpr)
-		if ok && slices.Contains([]string{"sio.Word", "sio.PathWord", "sio.Words", "sio.Quote", "Word", "Quote"}, types.ExprString(c.Fun)) {
+		if ok && slices.Contains([]string{"sio.Word", "sio.PathWord", "sio.Words", "sio.Quote", "Word", "Quote", "cli.Join"}, types.ExprString(c.Fun)) {
 			return
 		}
 		out = append(out, types.ExprString(x))
@@ -91,7 +92,7 @@ func bare(n ast.Node) (out []string) {
 // another ends, a value that got its name before (fix := "git push " and later fix + x), or a list that strings.Join puts into its variable first.
 func TestALineToTypeHasEachNameAsOneWord(t *testing.T) {
 	for text, want := range map[string]string{`"git push "+remote`: "remote", `"git push " + sio.Word(r) + " " + b`: "b", `"cannot read "+b`: "", `"run se "+x+"; "+y`: "x",
-		`fmt.Sprintf("%s: git checkout %s, or %s", a, b, c)`: "b", `"the push of git is "+x`: "x"} {
+		`fmt.Sprintf("%s: git checkout %s, or %s", a, b, c)`: "b", `"the push of git is "+x`: "x", `"type /se:cfg set "+k+" "+cli.Join(v)`: "k"} {
 		if got := strings.Join(bare(expr(t, text)), " "); got != want {
 			t.Errorf("%s: %q; want %q", text, got, want)
 		}
@@ -153,28 +154,29 @@ func expr(t *testing.T, s string) ast.Expr {
 func ours() map[string]string {
 	out := map[string]string{}
 	for reason, keys := range map[string]string{
-		"the ID of a step, or a file of it, which the model of the process names": `state/form.go h.In | state/form.go strings.ToLower(h.Items.Prefix) | l.Gate.ID | state/change.go enters | s.ID | step.ID | g.ID | st.Next.ID | model[0].ID | st.Model[0].ID | state/status.go e.Step | testsel/green.go step |
+		"the ID of a step, which the model of the process takes only as letters, digits and the signs . _ - /": `l.Gate.ID | state/change.go enters | s.ID | step.ID | g.ID | st.Next.ID | model[0].ID | st.Model[0].ID | state/status.go e.Step | testsel/green.go step |
 			state/checkpoint.go id | state/verdict.go id`,
 		"a command, a module, a template or a setting: its manifest or its tool file is refused with any other form than a-z, 0-9 and -": `t.Name | c.Name | g.Name | u.Name |
 			app/app.go name | app/app.go cmd | app/app.go args[0] | cli/line.go name | cli/line.go prefix | cli/line.go in.Name | toolfile/run.go a.Tool | toolfile/run.go what |
-			toolfile/run.go tool | toolfile/run.go command | help/resolve.go s.Key | help/resolve.go name | help/resolve.go strings.ToLower(src) | help/documents.go name |
+			toolfile/run.go tool | toolfile/run.go command | help/resolve.go s.Key | settings/resolve.go now | settings/cfg.go key | sentinel/verdict.go api.LevelKey(e.rules[name].ID) | agent/typed/typed.go words[0] | help/resolve.go name | help/resolve.go strings.ToLower(src) | help/documents.go name |
 			help/help.go e.Topic | help/help.go es[0].Topic | help/help.go strings.Join(e.See, ", se help ") | state/checkpoint.go st.Next.Form | state/form.go s.Form`,
 		"the ID of a rule or of an error, or a prefix of IDs that SE knows": `rule | agent/part/door.go id | agent/part/door.go r.ID.String() | checks/deps/deps.go TidyRule | checks/report.go id |
 			checks/check.go strings.Join(unread, " ") | checks/ids.go pre | items/check.go r | process/outputs.go RuleOutputMissing | process/outputs.go RuleOutputTemplate`,
-		"a text of the program, or a word that it compared with one": `state/change.go args[0] | state/change.go word | yesOption | FlowTool | state/githooks.go olderDir | land/prepush.go OnKey | settings/component/components.go LocalFile | state/form.go sedoc.Module |
+		"a text of the program, or a word that it compared with one": `checks/big.go LargeKey | checks/handover.go LargeKey | land/version.go VersionKey | state/status.go process.SizeKey |
+			state/status.go process.Full | testsel/testsel.go NotRunRule | settings/resolve.go level | state/change.go args[0] | state/change.go word | yesOption | FlowTool | state/githooks.go olderDir | land/prepush.go OnKey | settings/component/components.go LocalFile | state/form.go sedoc.Module |
 			learn/retro/findings.go flag | app/target.go done | app/target.go holdText(s) | app/target.go reviewer | app/target.go state.WithYou(s) |
 			state/checkpoint.go WithYou(*st.Next) | state.Caller(x).Below() | checks/ripple.go by.Below()`,
 		"the ID of a commit or of a request for a change, a version, a hash, or a number that was read as one": `checks/handover.go from[:min(12, len(from))] | land/confirm.go c | land/dev.go to.from | land/tree.go c.ID[:7] |
 			land/tree.go id[:7] | work/recover.go short(c.ID) | work/recover.go short(log[i].ID) | land/publish.go o.release.Version | checks/ripple.go p.issue |
 			state/change.go c.ID | work/next.go rs[0].ID | pages/forms/live.go waitName(a.Text, 0) | pages/forms/live.go waitName(key, len(l.saves))`,
 		"names that went through sio.Word one by one, a few lines above": `sentinel/gone.go quoted(all) | checks/check.go strings.Join(near, " or se check ") | checks/ripple.go strings.Join(words, " or se trace ") |
-			checks/handover.go strings.Join(paths, " ") | checks/lost.go remoteWord(remote) | checks/lost.go remoteWord(s.Remote) | state/change.go ideaWord(args[0]) |
+			checks/handover.go strings.Join(paths, " ") | settings/cfg.go typedAs | checks/lost.go remoteWord(remote) | checks/lost.go remoteWord(s.Remote) | state/change.go ideaWord(args[0]) |
 			state/change.go ideaWord(idea) | state/change.go strings.Join(words, ",") | checks/report.go next | derived/derived.go strings.Join(found, " ") | learn/retro.go of |
 			work/recover.go strings.Join(words, " ") | work/state/flow.go tool`,
 		"Git quoted it itself, in the line that it proposes": `vc/serve.go dir`,
 		"no line to type: a report, a cause or the name of a call in the log": `install/install.go s.l.SE | install/install.go offered[len(offered) - 1] | install/install.go target |
 			install/install.go lockName | install/install.go sum(b)[:4] | io/files/real.go l | io/vcs/real.go args[0] | io/vcs/shared.go strings.Join(append([]string{…}, r.Env...), "\x00") |
-			cli/input.go path | cli/line.go w | cli/line.go strings.Join(args, " ") | cli/line.go strings.Join(loose, " ") | app/below.go args[0] | land/byhand.go remote | learn/raid/cmd.go args[0] |
+			cli/input.go path | cli/line.go w | cli/line.go strings.Join(args, " ") | cli/line.go strings.Join(loose, " ") | app/below.go args[0] | install/skills.go skill | land/byhand.go remote | learn/raid/cmd.go args[0] |
 			land/tree.go why.Error() | state/underway.go u.Branch | testsel/canrun.go lang | testsel/canrun.go no.Why | sentinel/acts.go a.Args[2] | sentinel/verdict.go what |
 			sedoc/part/service.go strings.ReplaceAll(r.Kind, "/", " ") | settings/component/components.go name`,
 	} {

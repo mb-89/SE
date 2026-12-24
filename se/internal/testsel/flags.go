@@ -213,9 +213,28 @@ func Instead(x sio.IO, dir string, words []string) string {
 		line, flags = line+" -v", slices.Delete(flags, i, i+1)
 	}
 	if len(flags) > 0 {
-		line += " -- " + sio.Words(flags)
+		var words []string
+		for _, f := range flags {
+			words = append(words, flagWord(f))
+		}
+		line += " -- " + strings.Join(words, " ")
 	}
 	return line
+}
+
+// unread is a part of a word that only the shell of the caller can fill in.
+var unread = regexp.MustCompile("\\$[\\w{(@*#?$!-]|`")
+
+// flagWord gives a word of the caller as one word of the line. What only their shell can read stays open for it: a variable, the answer of a
+// command, and the home folder at the start.
+func flagWord(w string) string {
+	switch {
+	case unread.MatchString(w):
+		return `"` + strings.ReplaceAll(w, `"`, `\"`) + `"`
+	case strings.HasPrefix(w, "~/") && sio.Word(w[2:]) == w[2:]:
+		return w
+	}
+	return sio.Word(w)
 }
 
 // stands says whether the path of a test, a file or a folder is in the repository.

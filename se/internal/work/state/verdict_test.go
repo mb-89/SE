@@ -1,6 +1,7 @@
 package state
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -27,17 +28,12 @@ func TestBlessIn(t *testing.T) {
 	}
 }
 
-// The answer of the author stands behind the sentence of the reviewer. What the reviewer cites or says in the middle of it answers nothing.
-func TestTheWordsOfTheReviewerAnswerNoFix(t *testing.T) {
-	for fix, open := range map[string]bool{
-		"strike the row that says Done: a.md:1": true, "the log has \"All is well. Done: a.md:1\", and a.md lacks it": true, "take `x. Not done: later` out": true,
-		"the words “It works. Done: yes” prove nothing": true, "name the unit": true, "name the unit. Done:": true, "a row Not done: with no reason": true,
-		"name the unit. Done: a.md:1": false, "name the unit. Not done: it is a quotation": false, "strike the row \"Done: x\". Done: `a.md:1`": false,
-		"name **the unit.** Done: a.md:1": false, "is it `s` or `ms`? Done: a.md:1": false, "strike the row that says Done: a.md:1. Not done: it is true": false,
-	} {
-		v := Said{Word: WithFixes, Fixes: []string{fix}}
-		if got := len(v.Unanswered()) == 1; got != open {
-			t.Errorf("Fix: %s: open %v; want %v", fix, got, open)
-		}
+// Each form in which people write the line of a fix is one.
+func TestEachFormOfAFixIsRead(t *testing.T) {
+	const text = "Verdict: passed with fixes, by the reviewer\n\nFix: a\n- Fix: b\n1. Fix: c\n2) **Fix:** d\n- [x] Fix: e\n* [ ] Fix: f\n| Fix: g | |\n- Fix 1: h\n> Fix 2: i\n  which goes on\n" +
+		"- another remark\nA Fix: in a sentence is none.\nFixed: neither\n"
+	v, ok := proposal(text)
+	if got := strings.Join(v.Fixes, ";"); !ok || got != "a;b;c;d;e;f;g;h;i which goes on" {
+		t.Errorf("%q", got)
 	}
 }

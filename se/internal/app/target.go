@@ -76,7 +76,7 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 	case st.Waits[s.ID] != "" && st.Gate[s.ID] != "open": // an open gate with an old report gets its brief below
 		return cli.Refuse(errid.StateStepIncomplete, "step "+s.ID+" is not done: "+st.Waits[s.ID], "se state names what comes next")
 	}
-	if v, _, err := wstate.Proposal(s.Holds, x.Files); err == nil && len(v.Unanswered()) > 0 && st.Gate[s.ID] == wstate.GateOpen {
+	if len(st.Unlogged[s.ID]) > 0 && st.Gate[s.ID] == wstate.GateOpen {
 		return cli.Result(s.Label() + ": " + st.Waits[s.ID] + "; then se " + s.ID)
 	}
 	if st.Gate[s.ID] == "open" { // a gate that was passed before, after a preparation that did not say its review

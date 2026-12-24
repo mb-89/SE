@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"se/internal/cli"
 	"se/internal/derived"
 	sio "se/internal/io"
 	"se/internal/learn/retro/tracked"
@@ -276,7 +277,7 @@ func (a Allowed) with(fs []sio.Carried) string {
 			names = append(names, f.Path)
 		}
 	}
-	return "/se:cfg set " + LargeKey + " " + sio.Quote(strings.Join(names, ",")) + ` --project --why "<why>"`
+	return "/se:cfg set " + LargeKey + " " + cli.Join([]string{strings.Join(names, ",")}) + ` --project --why "<why>"`
 }
 
 // committed gives the files as the commit id has them.

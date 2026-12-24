@@ -111,6 +111,14 @@ func TestATypedCommandAboveProjects(t *testing.T) {
 	if got := typed("note", "a gap"); !strings.Contains(got, "ant, bee, cat") || !strings.Contains(got, "/se:note a gap --in ant") {
 		t.Errorf("no project is known: %s; want the choices", got)
 	}
+	below := b.Above.Below
+	b.Above.Below = func(d string) []sio.Checkout {
+		return append([]sio.Checkout{{Name: "a my app", SE: true}}, below(d)...)
+	}
+	if got := typed("note", "a gap"); !strings.Contains(got, `/se:note a gap --in \"a my app\"`) {
+		t.Errorf("a name with a blank: %s; want it as one word", got)
+	}
+	b.Above.Below = below
 	if got := typed("note", "a gap --in bee"); !strings.Contains(got, "bee has it") {
 		t.Errorf("--in bee: %s", got)
 	}
