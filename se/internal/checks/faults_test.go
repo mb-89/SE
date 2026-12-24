@@ -21,7 +21,7 @@ import (
 func TestNoFaultHidesAFinding(t *testing.T) {
 	want := []string{"docs/b.md:0: chk-025", "docs/hand.md:0: chk-026", "docs/a.md:4: chk-011", "ch6/contracts.json:1: chk-029"}
 	for _, args := range [][]string{{"docs/a.md", "docs/b.md", "docs/hand.md", "ch6/contracts.json"}, {"--all"}, {"--changed"}} {
-		world := func() (sio.IO, func(cli.Answer) error) {
+		world := func(t *testing.T) (sio.IO, func(cli.Answer) error) {
 			tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 			g := vcs.NewFake(tree)
 			g.Init("main")
@@ -52,7 +52,7 @@ func TestNoFaultHidesAFinding(t *testing.T) {
 		}
 		faults.Command(t, world, func(x sio.IO) cli.Answer { return Check(x, args) })
 		faults.Lasting(t, func(t *testing.T, d *faults.Doors) {
-			x, check := world()
+			x, check := world(t)
 			if a := Check(d.Wrap(x), args); a.Kind == cli.Done && check(a) != nil && !strings.Contains(fmt.Sprint(a.Warnings), "not checked: ") &&
 				!strings.Contains(fmt.Sprint(a.Warnings), faults.Err.Error()) {
 				t.Errorf("%s fails, and the answer does not say it: %v\n%+v", d.Last, check(a), a)

@@ -3,7 +3,7 @@
   "v": 0,
   "path": "se/internal/resolve/testdata/sample.yaml",
   "template": "manifest/1",
-  "hash": "8798bbc206a0",
+  "hash": "c790388c0fe2",
   "fields": {
     "commands": [
       {
@@ -62,25 +62,6 @@
       }
     ],
     "element": "sample",
-    "errors": [
-      {
-        "description": "Each folder that the sample changed is clean again.",
-        "expects": "no folder holds a change of the sample",
-        "id": "smp-001",
-        "level": "warning",
-        "name": "sample.clean",
-        "remedy": "undo the change that the finding names",
-        "was": "sample-clean"
-      },
-      {
-        "description": "The folder to run on is not there.",
-        "fixed": "there is nothing to run on",
-        "id": "smp-003",
-        "level": "error",
-        "name": "sample.no-target",
-        "remedy": "name a folder that exists"
-      }
-    ],
     "gone": [
       2
     ],
@@ -106,26 +87,22 @@
         "topic": "sample.mode"
       },
       {
-        "kind": "guard",
-        "text": "The sample never deletes an item, so that no work is lost.",
-        "topic": "guard.sample.no-delete"
-      },
-      {
         "kind": "rule",
+        "name": "sample.clean",
         "text": "Each folder that the sample changed is clean again. Remedy: undo the change that the finding names.",
-        "topic": "smp-001",
-        "was": [
-          "sample.clean",
-          "sample-clean"
-        ]
+        "topic": "smp-001"
       },
       {
         "kind": "error",
+        "name": "sample.no-target",
         "text": "The folder to run on is not there. Remedy: name a folder that exists.",
-        "topic": "smp-003",
-        "was": [
-          "sample.no-target"
-        ]
+        "topic": "smp-003"
+      },
+      {
+        "kind": "rule",
+        "name": "sample.no-delete",
+        "text": "The sample never deletes an item, so that no work is lost. Remedy: run se sample run without --delete.",
+        "topic": "smp-004"
       },
       {
         "kind": "term",
@@ -153,10 +130,30 @@
         "schema": "\"off\" | *\"warn\" | \"error\""
       }
     ],
-    "sentinel": [
+    "rules": [
       {
-        "expectation": "items stay; a change goes through se sample run",
-        "help": "The sample never deletes an item, so that no work is lost.",
+        "description": "Each folder that the sample changed is clean again.",
+        "expects": "no folder holds a change of the sample",
+        "id": "smp-001",
+        "level": "warning",
+        "name": "sample.clean",
+        "remedy": "undo the change that the finding names"
+      },
+      {
+        "description": "The folder to run on is not there.",
+        "fixed": "there is nothing to run on",
+        "id": "smp-003",
+        "level": "error",
+        "name": "sample.no-target",
+        "remedy": "name a folder that exists"
+      },
+      {
+        "description": "The sample never deletes an item, so that no work is lost.",
+        "doors": [
+          "command"
+        ],
+        "expects": "items stay; a change goes through se sample run",
+        "id": "smp-004",
         "level": "block",
         "match": [
           {

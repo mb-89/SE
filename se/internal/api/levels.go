@@ -3,6 +3,7 @@ package api
 import (
 	"strings"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
 )
@@ -14,6 +15,17 @@ const FromDefault = "default"
 
 // LevelKey is the key of the level of the entry id of the register.
 func LevelKey(id string) string { return "rule." + id + ".level" }
+
+// RuleID gives the ID of the rule that SE names name, else the name: a rule of an installed module is not in here.
+func RuleID(name string) string {
+	name = strings.TrimPrefix(name, "sentinel.") // as a person types it
+	for _, e := range errid.Rules() {
+		if e.Name == name {
+			return e.ID.String()
+		}
+	}
+	return name
+}
 
 // Leveled gives fs at the levels that the person set in settings (LevelOf): a finding set off is dropped.
 func Leveled(fs []msg.Finding, settings sio.Value) []msg.Finding {

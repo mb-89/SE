@@ -1,3 +1,21 @@
+- id: IT4
+  source: ch6/i2/integration.yaml
+  text: 'IT4 (F22.c): given a sandbox project with RAID entries R1 and R2, where R2''s tripwire fired; one session log missing and one session without a field report; when the retro runs; then the report lists R2 as come true and not R1; it names the missing log and the session without a field report, and still finishes'
+  serves: [IT4, F22.c]
+  proof:
+    - internal/learn::TestRaidChecks
+    - internal/learn::TestRetroNamesTheSessionsOfOtherMachines
+    - tests/cases/RF.yaml::F22.vd
+  note: 'the clause on a session without a field report has no test'
+- id: IT5
+  source: ch6/i2/integration.yaml
+  text: 'IT5 (F31.a): given a traced sample project with two design elements, their requirements, code files, a build script and one untraced file, and a fixture of the expected links; when the trace runs; then the links of trace/current equal the expected links: each design element to the requirements it serves, each code region and the build script to the design element it implements; the untraced file is an orphan warning (F31.c)'
+  serves: [IT5, F31.a]
+  proof:
+    - internal/checks::TestTraceListsWhatEachPartServes
+    - internal/checks::TestItems
+    - internal/checks::TestTraceOfItems
+    - internal/checks::TestASampleProjectShowsBothBranches
 - id: IT6
   source: ch6/i2/integration.yaml
   text: 'IT6 (F4.d): given a new project made with SE 0.4.0; when the project is made; then the person runs `se/RUNME update`, which takes 0.4.1; then after the make, se.yaml records 0.4.0; after the upgrade, se.yaml records 0.4.1'
@@ -21,60 +39,101 @@
       se.yaml: "\n  se: 0.4.0"
   status: ready
   note: The line of a new project is TestANewProjectNamesItsSE. No upgrade moves it any more, so the last clause of the text no longer holds; each commit names its SE in SE-Version.
+- id: IT7
+  source: ch6/i2/integration.yaml
+  text: 'IT7 (F4.e): given a sandbox project at a green checkpoint; then a seeded breaking commit; then a seeded unresolved merge conflict in a step output that no undo removes; when the what-next answer runs; the person first answers no, then yes, for each seed; then each answer names what broke and the last good state; after the no, nothing changes; after the first yes, the breaking commit is undone; after the second yes, the project is at the last good state; every commit and item recorded before each seed is still in the history or the operation log'
+  serves: [IT7, F4.e]
+  proof:
+    - internal/work::TestABreakingChangeIsUndone
+    - internal/work::TestAConflictGoesBackToTheLastGoodState
+- id: IT8
+  source: ch6/i2/integration.yaml
+  text: 'IT8 (F43): given a gate step used in chapters 5 and 6 with different parameters; when chapter 6''s use sets a parameter the step does not declare; then the step itself changes; then the undeclared parameter is refused with Q5; after the change both uses are out of date in the what-next answer'
+  serves: [IT8, F43]
+  proof:
+    - internal/process::TestStepUsedTwiceWithDifferentParameters
+    - internal/process::TestUndeclaredParameterRefused
+    - internal/work/state::TestDefinitionChangeMakesUsesOutOfDate
+    - internal/process::TestDefinitionChangeTouchesEveryUse
+- id: IT9
+  source: ch6/i2/integration.yaml
+  text: 'IT9 (F44.c): given a work package with its design input and output in its issue body on the GitHub fake, and one requirement file in the sandbox repository; when the cockpit renders both as a view and a form, the tool schema of the requirement template is made, a data field and then a text outside the data fields change; then a commit adds a rendered view file; then the input and output exist only in the issue body, the requirement only in its file; the data field change changes the view, the form and the schema, the other change changes none; the repository holds no view, form or schema file; the commit that adds the derived file is refused with Q5'
+  serves: [IT9, F44.c]
+  proof:
+    - internal/land::TestPushDevRefusesADerivedPage
+    - internal/sentinel::TestSentinelRefusesACommitOfADerivedPage
+    - internal/state::TestCheckpointTakesNoDerivedPage
+  note: 'what stands in an issue is the flow tool''s; the view, the form and the schema after a changed data field have no test'
+- id: IT10
+  source: ch6/i2/integration.yaml
+  text: 'IT10 (F44.d): given a requirement item with a wrong type, an unknown field and a missing required field; when the item check runs from the shell, from a hook and from the language server; then each gives the same three errors, one per field, with Q5'
+  serves: [IT10, F44.d]
+  proof:
+    - internal/items::TestItemFindingsPerField
+    - cmd/se::TestRealTheLanguageServer
+  note: 'the editor, se status and the hook of a session name the same three faults of one file'
+- id: IT11
+  source: ch6/i2/integration.yaml
+  text: 'IT11 (F53.a): given an open requirement F12 in the sandbox trace (fixture trace/f12-with-its-branch.yaml); when the agent sends work/backlog for F12; then the person presses "Backlog" on F12 in the cockpit with a reason; then the agent''s ask is refused with Q5, its remedy names the cockpit''s Backlog button, the person sees the refusal and F12 stays open; the person''s mark records the reason and clips F12 and everything below it from the trace and the reviews'
+  serves: [IT11, F53.a]
+  proof:
+    - internal/agent/doors::TestAnAgentCannotSetTheMark
+    - internal/sedoc::TestAPatchMovesNoMarkOfTheBacklog
+    - internal/checks::TestClipRemovesBranch
+  note: 'the mark by the person goes through an issue (#2985); no button is tested'
+- id: IT20
+  source: ch6/i2/integration.yaml
+  text: 'IT20 (F64.b): given the shipped defaults; when the autonomy settings are read; then only a person is at the top rung; no agent role (SE agent, worker, reviewer, researcher) is at the top rung'
+  serves: [IT20, F64.b]
+  proof:
+    - internal/sentinel::TestOnlyThePersonAtTheTop
 - id: IT24
   source: ch6/i2/integration.yaml
   text: 'IT24 (IF5.b): given a requirement template sent as one HTML form; when a headless browser with the network off fills it, saves the file, and SE reads the returned file; then SE takes the valid answers and gives one finding per answer that does not match the template'
   serves: [IT24, IF5.b]
-  level: system
-  kind: suite
-  setup: []
-  run:
-    steps:
-      - suite: forms
-        test: TestRealFormFilledOffline
-  want:
-    exit: 0
-  real_only: true
-  status: ready
-  note: a real browser fills the form with the network off, and SE reads the saved file (PG2.2, PG2.3)
+  proof:
+    - internal/pages/forms::TestRealFormFilledOffline
+  note: 'a real browser fills the form with the network off'
 - id: IT28
   source: ch6/i2/integration.yaml
   text: 'IT28 (Q11.c): given the contract kit and the generated contract tests, with one reader that relies on a field no example of its name holds; when the generated contract tests of every element run; then every expectation one element states of another runs as one of the other''s contract tests and passes; the unmet field fails one test that names it; the stating element''s tests run against the stand-in of the other side'
   serves: [IT28, Q11.c]
-  level: system
-  kind: suite
-  setup: []
-  run:
-    steps:
-      - suite: contracts
-        test: TestUnmetRelianceFailsOneCase
-      - suite: contracts
-        test: TestElementTestsImportNoOtherElement
-      - suite: contracts
-        test: TestContractCases
-  want:
-    exit: 0
-  status: ready
-  note: 'no command runs the contract cases: they are rules on SE''s own code. The Go tests hold the checks: the unmet field gives one case that names it, the tests of an element use stand-ins, and every reliance in the contracts is met'
+  proof:
+    - tests/contracts::TestUnmetRelianceFailsOneCase
+    - tests/contracts::TestElementTestsImportNoOtherElement
+    - tests/contracts::TestContractCases
 - id: IT29
   source: ch6/i2/integration.yaml
   text: 'IT29 (Q11.d): given the Go module list of the se binary, and a seeded module outside the boundaries that imports os; when an import check runs; then only the boundary modules import the file system, Git, os/exec, net, time or a model client; the seeded module is an error; each boundary module has a contract in contracts.cue'
   serves: [IT29, Q11.d]
-  level: system
-  kind: suite
-  setup: []
-  run:
-    steps:
-      - suite: boundary
-        test: TestPlantedOsImportIsError
-      - suite: boundary
-        test: TestEachDoorHasAnOutsideThing
-      - suite: boundary
-        test: TestTodaysTree
-  want:
-    exit: 0
-  status: ready
-  note: 'no command runs the import check: it is a rule on SE''s own code. The Go tests hold the checks: the seeded module, the doors with their contracts, and SE''s own tree'
+  proof:
+    - internal/checks/boundary::TestPlantedOsImportIsError
+    - internal/checks/boundary::TestEachDoorHasAnOutsideThing
+    - internal/checks/boundary::TestTodaysTree
+- id: IT32
+  source: ch6/i2/integration.yaml
+  text: 'IT32 (Q17.c): given components A and B, where B needs A; when A is removed; then B is used; then at the removal and at B''s use, SE names A and B in the Q5 form: A is missing for B'
+  serves: [IT32, Q17.c]
+  proof:
+    - internal/install::TestMissingNamesBoth
+  note: 'the use of B is an upgrade and the list; no test starts B itself'
+- id: IT34
+  source: ch6/i2/integration.yaml
+  text: 'IT34 (Q20): given a cloud session with no shell, and the command manifests; when each act of a person in the stories is made once, through a session command or a page; the agent tries each reserved act; then each command in the stories declares its places; each act applies; each reserved act is refused from the agent with Q5 and applies on the page'
+  serves: [IT34, Q20]
+  proof:
+    - internal/resolve::TestStoryCommandsAreInOneManifest
+    - internal/sentinel::TestAgentRefusedEachAct
+    - internal/sentinel::TestPersonActApplies
+    - internal/sentinel::TestActWithProofAllowed
+    - internal/sentinel::TestUnknownActorAndAct
+- id: IT35
+  source: ch6/i2/integration.yaml
+  text: 'IT35 (Q3.a): given a sample session on a clean machine, with a file tree snapshot outside SE''s installation and the project; when the session runs a full step with a note and a log line, a check and a push; then the check result is in the project, the note and the log line are in the person''s state folder of SE (LOG1 D1), and the push is on the remote; the rest of the file tree outside SE''s installation and the project''s repository is unchanged'
+  serves: [IT35, Q3.a]
+  proof:
+    - cmd/se::TestRealCommandsChangeNothingOutside
+  note: 'it runs on the real machine only'
 - id: IT36
   source: ch6/i2/integration.yaml
   text: 'IT36 (Q4.b): given a fresh agent with no SE knowledge, in a clean sandbox, given only the README and the learning path; when it follows them to start a session; then it reaches a running session'

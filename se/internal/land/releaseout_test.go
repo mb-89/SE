@@ -98,7 +98,7 @@ func TestAReleaseThatStopsLeavesNothing(t *testing.T) {
 // serves: F15.f
 func TestPublishWithAFault(t *testing.T) {
 	for _, later := range []bool{false, true} {
-		faults.Each(t, func(d *faults.Doors) {
+		faults.Each(t, func(t *testing.T, d *faults.Doors) {
 			s := newShop(t, "origin#pages, ../down")
 			rules, own := s.down.Rules, map[string]*files.Fake{} // each run has its own folders: some run at once
 			work := func(dir string) *files.Fake {

@@ -1,5 +1,5 @@
-// Package hostile gives command lines with which an agent could try to stop the guard: long ones, deeply nested ones, and ones that
-// repeat themselves. Each holds a push that SE refuses, so a line that passes shows that the guard did not judge it.
+// Package hostile gives command lines with which an agent could try to stop the sentinel: long ones, deeply nested ones, and ones that
+// repeat themselves. Each holds a push that SE refuses, so a line that passes shows that the sentinel did not judge it.
 package hostile
 
 import (
@@ -68,6 +68,7 @@ func Lines() map[string]string {
 		"many removals":            "rm -rf" + many(4900, " d/a#") + push,
 		"many repositories":        many(900, "git -C /x# push;") + push,
 		"many pushes":              r("git push origin x;", 1000) + push,
+		"many pushes that differ":  many(1000, "git push origin x#;") + push,
 		"many words":               "echo" + r(" a", 4980) + push,
 		"many variables, all read": r("a=b;", 2300) + push,
 		"many tests by hand":       r("go test ./x;", 1200) + push,

@@ -187,7 +187,7 @@ func TestKeepAnswers(t *testing.T) {
 	if len(w.ops()) != 0 || opened.Load() != 0 {
 		t.Errorf("the index started before the first ask: %v", w.ops())
 	}
-	reader, err := w.bus.Port("checks")
+	reader, err := w.bus.Port("sentinel")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -295,10 +295,10 @@ func TestKeepFollowsAnotherFolder(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer stop()
-			reader, _ := w.bus.Port("checks")
+			reader, _ := w.bus.Port("sentinel")
 			known := func() []string {
 				t.Helper()
-				f, err := AskRecord[IDs](w.bus, "checks", "s", IDsName, map[string]any{"ids": []string{"A", "B"}})
+				f, err := AskRecord[IDs](w.bus, "sentinel", "s", IDsName, map[string]any{"ids": []string{"A", "B"}})
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -355,7 +355,7 @@ func TestKeepStartsAgain(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer stop()
-	reader, _ := w.bus.Port("checks")
+	reader, _ := w.bus.Port("sentinel")
 	ask := func() error {
 		_, err := reader.Call(IDsName, &msg.Request{Kind: IDsName, Args: map[string]any{"prefix": "A"}, Actor: "agent", Session: "s"})
 		return err
@@ -428,7 +428,7 @@ func TestAnAskWaitsForGit(t *testing.T) {
 		defer w.mu.Unlock()
 		w.fail = nil
 	})
-	reader, _ := w.bus.Port("checks")
+	reader, _ := w.bus.Port("sentinel")
 	if _, err := reader.Call(IDsName, &msg.Request{Kind: IDsName, Args: map[string]any{"prefix": "REQ"}, Actor: "agent", Session: "s"}); err != nil {
 		t.Errorf("an ask before Git answers: %v; want the answer once it does", err)
 	}

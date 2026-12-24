@@ -240,7 +240,7 @@ func TestSchemaIsGenerated(t *testing.T) {
 		`"key":{"description":"the key, or a pattern with * together with --batch","type":"string"},` +
 		`"scope":{"default":"session","description":"where the setting holds - the chat (session), or the project in se.yaml; --project is short for --scope project","enum":["session","project"],"type":"string"},` +
 		`"value":{"description":"the new value","type":"string"},` +
-		`"why":{"description":"the reason; a project setting and a guard need it","type":"string"}},` +
+		`"why":{"description":"the reason; a project setting and a rule need it","type":"string"}},` +
 		`"required":["key","value"],"type":"object"}`
 	if got := asJSON(t, mcp.Schema(set)); got != want {
 		t.Errorf("cfg set:\n got %s\nwant %s", got, want)
@@ -494,7 +494,7 @@ func TestMCPShowsAWarning(t *testing.T) {
 	reg := tools(t)
 	tl, _ := reg.Get("push") // its request, push/package, answers a verdict
 	h := hubkit.New(t, mcp.Instance)
-	b, _ := json.Marshal(map[string]any{"answer": &msg.Verdict{Type: "verdict", V: 1, Allow: true, Guard: "git.no-verify",
+	b, _ := json.Marshal(map[string]any{"answer": &msg.Verdict{Type: "verdict", V: 1, Allow: true, Rule: "git.no-verify",
 		Cause:       "--no-verify skips the pre-push checks",
 		Expectation: "every push runs the pre-push checks", Remedy: "call se push", Reason: "sentinel rule git.no-verify warns"}})
 	h.Script(hubkit.Call{Name: tl.Request, Reply: b})

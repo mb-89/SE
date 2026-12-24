@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -260,5 +261,24 @@ func TestRealPlaces(t *testing.T) {
 	}
 	if log, err := last.Git.Log("HEAD"); err != nil || len(log) != 2 {
 		t.Errorf("%d commits (%v); want one for each version", len(log), err)
+	}
+}
+
+// shut is a files port on which the folder docs is there and does not read.
+type shut struct{ sio.Files }
+
+func (s shut) List(p string) ([]string, error) {
+	if path.Base(p) == "docs" {
+		return nil, errors.New("no permission")
+	}
+	return s.Files.List(p)
+}
+
+// A folder at a place that does not read is no empty one: a release would write over it.
+func TestAFolderThatDoesNotReadIsNotEmpty(t *testing.T) {
+	f := files.NewFake(files.Rules{})
+	_ = f.Seed("out/docs/a.md", []byte("theirs\n"))
+	if got, err := Tree(shut{f}, "out"); err == nil || errors.Is(err, sio.ErrNotFound) {
+		t.Errorf("%v %v; want why it does not read", got, err)
 	}
 }

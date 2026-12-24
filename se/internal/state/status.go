@@ -78,7 +78,10 @@ func ReadStatus(x sio.IO) (Status, error) {
 		return st, nil
 	}
 	if _, err := g.Head("HEAD"); errors.Is(err, sio.ErrNotFound) { // before the first commit nothing is compared: what is there is written
-		ps, _ := changes(g)
+		ps, err := changes(g)
+		if err != nil {
+			return st, err
+		}
 		for _, s := range model {
 			if mine := slices.DeleteFunc(slices.Clone(ps), func(p string) bool { return !s.owned(p) }); len(mine) > 0 {
 				st.Open, st.Changed[s.ID] = append(st.Open, s.ID), mine
@@ -91,7 +94,9 @@ func ReadStatus(x sio.IO) (Status, error) {
 			return st, err
 		}
 	}
-	if u, ok, _ := ReadUnderWay(x.Files); ok {
+	if u, ok, err := ReadUnderWay(x.Files); err != nil {
+		st.Local = err.Error() + "; remedy: se push says how to go on"
+	} else if ok {
 		cause, fix := u.Said()
 		st.Local = cause + "; remedy: " + fix
 	}
@@ -131,19 +136,22 @@ func held(g sio.VersionControl, s Step) (bool, error) {
 	return wstate.Holds(g, c.ID, workStep(s))
 }
 
-// unpushed says "not pushed" when a remote exists and the branch's commit is not the one the remote has.
+// unpushed says "not pushed" when a remote exists and the branch's commit is not the one the remote has, or that Git does not say it.
 func unpushed(g sio.VersionControl) string {
-	branch, err := g.Branch()
-	main, remote, _ := g.DefaultBranch()
-	near, nerr := g.Head("HEAD")
-	if err != nil || nerr != nil || remote == "" {
-		return ""
+	branch, noBranch := g.Branch()
+	main, remote, noMain := g.DefaultBranch()
+	near, err := g.Head("HEAD")
+	if noBranch != nil || noMain != nil || remote == "" || errors.Is(err, sio.ErrNotFound) {
+		return "" // nothing that a remote could have
 	}
-	if far, err := g.Head("refs/remotes/" + remote + "/" + branch); err == nil && far.ID == near.ID {
-		return ""
+	far, no := g.Head("refs/remotes/" + remote + "/" + branch)
+	at, none := g.Meet("refs/remotes/"+remote+"/"+main, "HEAD") // se push brings the commits of a work branch into the default branch
+	for _, e := range []error{err, no, none} {
+		if e != nil && !errors.Is(e, sio.ErrNotFound) {
+			return "nobody knows whether all is pushed: Git does not say it (" + e.Error() + ")"
+		}
 	}
-	to := "refs/remotes/" + remote + "/" + main
-	if at, err := g.Meet(to, "HEAD"); err == nil && at == near.ID { // se push brings the commits of a work branch into the default branch
+	if far.ID == near.ID || at == near.ID {
 		return ""
 	}
 	return fmt.Sprintf("not pushed: %s does not have the branch %s as it is here", remote, branch)

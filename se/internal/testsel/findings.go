@@ -2,6 +2,7 @@ package testsel
 
 import (
 	"maps"
+	"se/internal/sentinel"
 	"slices"
 	"strings"
 
@@ -251,7 +252,7 @@ func publish(x sio.IO, tests []Result) error {
 	if x.Hub == nil || state.Mode(x) != "SE" {
 		return nil
 	}
-	port, err := x.Hub.Port(checks.ModuleName)
+	port, err := x.Hub.Port(sentinel.ModuleName)
 	if err != nil {
 		return err
 	}

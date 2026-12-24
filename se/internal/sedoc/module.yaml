@@ -118,20 +118,7 @@ help:
     kind: topic
     text: 'A project can have its own templates for items, in the folder templates/. Its module.yaml lists them (templates, with data and the names), and each has a folder with a content.cue. A template with extends "se-std/item/requirement" starts from the requirement of SE. "#Requirement: open & {owner!: string}" adds a field, and a field that SE has can only become stricter. An item names it as before (template requirement), and the version is the one in the header.'
 
-# The guard rules of the sentinel (ST1.1): the setting guard.<name> switches each one.
-sentinel:
-  - name: docs.by-hand
-    help: A document of SE holds its data in one block. se doc patch checks each value and keeps the history; an edit by hand does neither. A document that SE cannot read is free, for only an edit repairs it.
-    expectation: the data of a document of SE changes through se doc patch
-    remedy: se doc patch <document> --patch <JSON Patch>; se doc get <document> gives its data now; its words around the data change with the Edit tool
-  - name: templates.home
-    help: A page that SE derives from an item is out of date at the next change of the item, so no commit takes it (PS2.4).
-    expectation: each item has one home; SE derives views, forms and tool schemas and commits none (F44.c)
-    remedy: remove the derived file from the commit (delete it, or git rm --cached <file>); SE derives it again when needed
-
-# The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
-# goes stands in gone.
-errors:
+rules:
   - id: doc-101
     name: doc.value
     description: A field of the document has a value that its form does not allow.
@@ -247,13 +234,31 @@ errors:
     description: Each field of the document is right, but two of them do not fit together.
     remedy: change the fields that the finding names, so that its rule holds
     level: error
+  - id: doc-121
+    name: docs.by-hand
+    doors: [write, command]
+    level: block
+    description: A document of SE holds its data in one block. se doc patch checks each value and keeps the history; an edit by hand does neither. A document that SE cannot read is free, for only an edit repairs it.
+    expects: the data of a document of SE changes through se doc patch
+    remedy: se doc patch <document> --patch <JSON Patch>; se doc get <document> gives its data now; its words around the data change with the Edit tool
+  - id: doc-122
+    name: templates.home
+    doors: [write, command]
+    level: block
+    description: A page that SE derives from an item is out of date at the next change of the item, so no commit takes it (PS2.4).
+    expects: each item has one home; SE derives views, forms and tool schemas and commits none (F44.c)
+    remedy: remove the derived file from the commit (delete it, or git rm --cached <file>); SE derives it again when needed
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Documents"
 code: [internal/sedoc, std]
 part: true
 note: "the write gate of SE documents; its part answers in each workspace from the module host (SET1.1, MOD1.9.2)"
-io: ["se-documents"]
+io: # each outside thing that the module reads or changes, and what for
+  project-files: the templates and the documents of the project; it writes the documents, their history and their page
+  home-folder read-only: the templates of a component that the person has in a folder of their own
+  se-yaml read-only: whether this is a project of SE
+  se-documents: the documents of the project that SE keeps; it writes them with their history and their page
 outside:
   se-documents: {what: "the SE documents of the project: each Markdown home, its history file and its HTML page (SET1.1)"}
 ports:
@@ -263,7 +268,7 @@ ports:
   render: {port: answer request answer, name: doc/render}
   trust: {port: answer request answer, name: doc/trust}
   vc-read: {port: call request item, name: vc/read}
-  guard: {port: call action verdict, name: guard/check}
+  sentinel: {port: call action verdict, name: sentinel/check}
 
 # The paths the module owns (MOD1.5): the kept versions of the templates of the project's documents (PS2.3). Git holds them.
 owns:

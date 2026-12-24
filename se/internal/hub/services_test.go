@@ -35,7 +35,7 @@ func served1(t *testing.T, b *Bus, name string) Served {
 
 // S4: the counts hold the asks over the hub and those of a part of the daemon itself, the refused ones, and the time.
 func servicesSuite(t *testing.T, b, caller *Bus, c *clock.Fake) {
-	stop, err := portOf(t, b, "process").Answer("guard/check", func(ask msg.Message) ([]msg.Message, error) {
+	stop, err := portOf(t, b, "sentinel").Answer("sentinel/check", func(ask msg.Message) ([]msg.Message, error) {
 		c.Advance(20 * time.Millisecond)
 		if ask.(*msg.Action).Tool == "rm" {
 			return nil, errors.New("disk full")
@@ -45,41 +45,41 @@ func servicesSuite(t *testing.T, b, caller *Bus, c *clock.Fake) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s := served1(t, b, "guard/check"); s != (Served{Module: "process", Name: "guard/check", Now: true}) {
+	if s := served1(t, b, "sentinel/check"); s != (Served{Module: "sentinel", Name: "sentinel/check", Now: true}) {
 		t.Errorf("before an ask: %+v", s)
 	}
 	bad := one(t, "action/a-force-push-by-the-agent.yaml").(*msg.Action)
 	bad.Tool = "rm"
 	for _, x := range []*Bus{b, caller} {
-		if _, err := portOf(t, x, "agent").Call("guard/check", one(t, "action/a-force-push-by-the-agent.yaml")); err != nil {
+		if _, err := portOf(t, x, "agent").Call("sentinel/check", one(t, "action/a-force-push-by-the-agent.yaml")); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if _, err := portOf(t, caller, "agent").Call("guard/check", bad); err == nil {
+	if _, err := portOf(t, caller, "agent").Call("sentinel/check", bad); err == nil {
 		t.Error("the bad ask was not refused")
 	}
-	want := Served{Module: "process", Name: "guard/check", Asks: 3, Refused: 1, Took: 60 * time.Millisecond, Now: true}
-	if s := served1(t, b, "guard/check"); s != want {
+	want := Served{Module: "sentinel", Name: "sentinel/check", Asks: 3, Refused: 1, Took: 60 * time.Millisecond, Now: true}
+	if s := served1(t, b, "sentinel/check"); s != want {
 		t.Errorf("after three asks: %+v; want %+v", s, want)
 	}
 	// S3: a stopped responder frees the name, and its counts stay.
 	stop()
 	want.Now = false
-	if s := served1(t, b, "guard/check"); s != want {
+	if s := served1(t, b, "sentinel/check"); s != want {
 		t.Errorf("after the stop: %+v; want %+v", s, want)
 	}
-	if _, err := portOf(t, caller, "agent").Call("guard/check", bad); err == nil || !strings.Contains(err.Error(), "no responder answers") {
+	if _, err := portOf(t, caller, "agent").Call("sentinel/check", bad); err == nil || !strings.Contains(err.Error(), "no responder answers") {
 		t.Errorf("an ask that nobody answers: %v", err)
 	}
-	if stop, err = portOf(t, b, "process").Answer("guard/check", func(msg.Message) ([]msg.Message, error) {
+	if stop, err = portOf(t, b, "sentinel").Answer("sentinel/check", func(msg.Message) ([]msg.Message, error) {
 		return kit.Load(t, "verdict/a-force-push-refused.yaml"), nil
 	}); err != nil {
 		t.Fatalf("a new responder after the stop: %v", err)
 	}
 	// S2: a second responder in one process is refused.
-	_, err = portOf(t, b, "process").Answer("guard/check", func(msg.Message) ([]msg.Message, error) { return nil, nil })
-	refusal(t, err, "answers guard/check twice")
-	if _, err := portOf(t, caller, "agent").Call("guard/check", bad); err != nil {
+	_, err = portOf(t, b, "sentinel").Answer("sentinel/check", func(msg.Message) ([]msg.Message, error) { return nil, nil })
+	refusal(t, err, "answers sentinel/check twice")
+	if _, err := portOf(t, caller, "agent").Call("sentinel/check", bad); err != nil {
 		t.Errorf("an ask to the new responder: %v", err)
 	}
 	stop()
@@ -132,7 +132,7 @@ func TestAnyClientListsTheServices(t *testing.T) {
 	for _, a := range []struct {
 		b              *Bus
 		instance, name string
-	}{{b, "vc", "ids/take"}, {b, "log", "log/read"}, {b, "log", "log/append"}, {other, "process", "guard/check"}} {
+	}{{b, "vc", "ids/take"}, {b, "log", "log/read"}, {b, "log", "log/append"}, {other, "sentinel", "sentinel/check"}} {
 		if _, err := portOf(t, a.b, a.instance).Answer(a.name, func(msg.Message) ([]msg.Message, error) { return line("REQ-1") }); err != nil {
 			t.Fatal(err)
 		}
@@ -149,7 +149,7 @@ func TestAnyClientListsTheServices(t *testing.T) {
 	if n := lookups.Load(); n != 0 {
 		t.Errorf("an answer asked the services %d times", n)
 	}
-	for service, want := range map[string][]string{"vc": {"ids/take"}, "log": {"log/append", "log/read"}, "process": nil} {
+	for service, want := range map[string][]string{"vc": {"ids/take"}, "log": {"log/append", "log/read"}, "sentinel": nil} {
 		m, err := nc.Request("$SRV.STATS."+service, nil, 200*time.Millisecond)
 		if want == nil {
 			if err == nil { // the test itself hears the ask, so nobody else says that no one answers

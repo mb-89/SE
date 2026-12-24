@@ -3,53 +3,40 @@ template: manifest/1
 element: vc
 short: vc # the prefix of all that the module registers
 
-sentinel:
-  - name: ids.ledger
-    help: The file .se/ids.local names the IDs that SE gave on this machine, so that no ID comes twice. Only se id writes it.
-    writes:
-      - {pattern: .se/ids.local, edits: true, cause: only se id writes the list of the IDs that it gave}
-    expectation: a new ID comes from se id, which gives none twice
-    remedy: se id <prefix>
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
 gone: [26, 27]
-errors:
+rules:
   - id: vc-001
     name: vc.gate.no-remote
     description: A passed gate is kept on the remote, so that another machine has it. This repository has no remote.
     remedy: add one with git remote add, then push
     level: warning
-    was: vc/gate-not-pushed/no-remote
   - id: vc-002
     name: vc.gate.moved
     description: A passed gate is kept on the remote. The branch of the remote moved while SE pushed.
     remedy: fetch, merge, then push
     level: warning
-    was: vc/gate-not-pushed/moved
   - id: vc-003
     name: vc.gate.not-merged
     description: A passed gate is kept on the remote. The branch of the remote holds commits that yours lacks.
     remedy: fetch, merge, then push. SE never forces a push
     level: warning
-    was: vc/gate-not-pushed/not-merged
   - id: vc-004
     name: vc.gate.refused
     description: A passed gate is kept on the remote, and the remote refused the push. The finding gives its reason.
     remedy: do what the reason in the finding says, then push again
     level: warning
-    was: vc/gate-not-pushed/refused
   - id: vc-005
     name: vc.gate.failed
     description: A passed gate is kept on the remote. SE could not read the branch or the remote. The finding gives the reason.
     remedy: do what the reason in the finding says, then push again
     level: warning
-    was: vc/gate-not-pushed/failed
   - id: vc-006
     name: vc.gate.missing
     description: A passed gate is kept on the remote, so that another machine has it. The remote lacks the commit of the gate.
     remedy: push the branch
     level: warning
-    was: vc/gate-not-pushed/missing
   - id: vc-007
     name: vc.git
     description: Git could not do a step that SE needs. The line gives the words of Git.
@@ -207,7 +194,7 @@ errors:
     level: error
     fixed: the command stopped here, and nothing after it ran
   - id: vc-035
-    name: private.send
+    name: private.send-stopped
     description: A text with something private in it was about to go to a host that everybody can read. SE stopped it.
     remedy: take it out, or write a neutral example such as user or example.org
     level: error
@@ -230,6 +217,15 @@ errors:
     remedy: do what the line says, then switch the hook on again
     level: error
     fixed: the command stopped here, and nothing after it ran
+  - id: vc-039
+    name: ids.ledger
+    doors: [write, command]
+    level: block
+    description: The file .se/ids.local names the IDs that SE gave on this machine, so that no ID comes twice. Only se id writes it.
+    writes:
+      - {pattern: .se/ids.local, edits: true, cause: only se id writes the list of the IDs that it gave}
+    expects: a new ID comes from se id, which gives none twice
+    remedy: se id <prefix>
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Version control"
@@ -264,14 +260,21 @@ commands:
       - name: for
         type: text
         help: what a new prefix names; needed only for a prefix SE does not know
-io: ["vcs", "forge"]
+io: # each outside thing that the module reads or changes, and what for
+  vcs: every state of the repository that another module asks for; it sets the hook of a clone that looks at each push
+  history read-only: what a push brings, to keep the words of the person on the machine
+  forge: the issues and pull requests of the project, which no program asks for today
+  project-files: the texts that a push brings, to check them; it keeps the numbers that se id gave
+  installation read-only: whether the installed SE is whole, before a push
+  se-yaml: whether this is a project of SE, and its prefixes; se id writes a new one
+  home-folder read-only: the words of the person that must not leave the machine
 outside:
+  history: {what: "the history of the repository: the commits before the present state"}
   vcs: {what: "version control, Git today: in SE's process where it can, else one Git process (Q21, DEC-U67)"}
   forge: {what: "the forge: the code host with its issues and pull requests, GitHub today (IF6, DEC-U67)"}
 ports:
   read: {port: answer request item, name: vc/read}
   write: {port: answer request answer, name: vc/write}
-  issues: {port: answer request item, name: host/issues}
   log: {port: call log answer, name: log/append}
   take: {port: answer request answer, name: ids/take}
   ids: {port: call request item, name: items/ids}

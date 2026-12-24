@@ -34,7 +34,7 @@ func published(t *testing.T, fixture, on string, open ...string) *msg.Trace {
 	for _, id := range open {
 		looks = append(looks, Look{At: g.nodes[g.at[id]], On: g.nodes[g.at[on]]})
 	}
-	h := hubkit.New(t, "checks")
+	h := hubkit.New(t, "sentinel")
 	if err := h.Port().Write(TraceName, traceOf(g, looks)); err != nil {
 		t.Fatalf("the write: %v", err)
 	}
@@ -65,7 +65,7 @@ func TestContractWritesExampleTheTraceAfterCR4(t *testing.T) {
 
 // C3: the default is unknown until the first write.
 func TestContractTraceDefault(t *testing.T) {
-	h := hubkit.New(t, "checks")
+	h := hubkit.New(t, "sentinel")
 	if v := h.Read(TraceName); v.Provided || !v.Unknown {
 		t.Errorf("%s before a write: %+v; want the default, unknown", TraceName, v)
 	}

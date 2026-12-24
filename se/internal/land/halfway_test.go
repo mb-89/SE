@@ -9,6 +9,7 @@ import (
 
 	"se/internal/api"
 	"se/internal/cli"
+	doors "se/internal/gate"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/osdoor"
@@ -262,12 +263,13 @@ func TestPushWaitsForAnother(t *testing.T) {
 	x, _, g := world(t)
 	door := osdoor.NewFake("linux")
 	x.OS, x.Dir = door, t.TempDir()
+	x = doors.For("work", x) // as se push gets its doors
 	if a := Push(x, schema(), ""); a.Kind != cli.Done {
 		t.Fatalf("%+v", a)
 	}
-	free, held := lock(x)
-	if held {
-		t.Fatal("the lock stays after the push")
+	free, held, why := lock(x)
+	if held || why != nil {
+		t.Fatal("the lock stays after the push, or there is none: ", why)
 	}
 	defer free()
 	before, _ := g.Head("HEAD")

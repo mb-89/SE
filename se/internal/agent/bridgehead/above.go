@@ -10,11 +10,11 @@ import (
 	"se/internal/agent/typed"
 	"se/internal/cli"
 	"se/internal/errid"
-	"se/internal/guard"
 	sio "se/internal/io"
 	harnessio "se/internal/io/harness"
 	"se/internal/msg"
-	"se/internal/process/guards/line"
+	"se/internal/sentinel"
+	"se/internal/sentinel/line"
 )
 
 // Above is what the route knows of a session in a folder above several projects (a cloud session with several repositories).
@@ -65,7 +65,7 @@ func (b Bridge) step(ev sio.Event) string {
 }
 
 // acts gives the projects for which the call ev runs se from a folder above them, by their top folders, and the call with that
-// answer in it: the guards of these projects judge the call, and se does what the call says. A call of se that stands in a
+// answer in it: the rules of these projects judge the call, and se does what the call says. A call of se that stands in a
 // project is of that project already.
 func (b Bridge) acts(ev sio.Event, env map[string]string) (tops []string, out sio.Event) {
 	if b.Above == nil || ev.Kind != "pre-tool" {
@@ -79,11 +79,11 @@ func (b Bridge) acts(ev sio.Event, env map[string]string) (tops []string, out si
 		return nil, ev
 	}
 	last := b.Above.Last(ev.Chat)
-	cs := guard.Calls(a, env, b.Folder)
+	cs := sentinel.Calls(a, env)
 	of := map[int]string{} // the project to put into the line, by the call
 	for i, c := range cs {
 		dir, ps := b.above(c.Dir)
-		if c.Astray { // the guard cannot follow the cd: each project judges it
+		if c.Astray { // the sentinel cannot follow the cd: each project judges it
 			dir, ps = b.above(ev.Cwd)
 			tops = append(tops, below(dir, ps, func(string) bool { return true })...)
 			continue

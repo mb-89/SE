@@ -718,19 +718,42 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			t.Fatalf("not a repository: %v", err)
 		}
 	})
-	t.Run("the upstream of a branch", func(t *testing.T) {
+	t.Run("the remote of a push", func(t *testing.T) {
 		r := make(t)
-		want := func(remote, branch string) {
-			t.Helper()
-			if rm, b, err := r.g.Upstream("main"); err != nil || rm != remote || b != branch {
-				t.Fatalf("(%q, %q) %v, want (%q, %q)", rm, b, err, remote, branch)
+		for _, c := range []struct{ key, value, want string }{
+			{"", "", ""}, {"branch.main.remote", "a", "a"}, {"remote.pushDefault", "b", "b"}, {"branch.main.pushRemote", "c", "c"},
+		} {
+			if c.key != "" {
+				r.config(c.key, c.value)
+			}
+			if got, err := r.g.PushRemote("main"); err != nil || got != c.want {
+				t.Fatalf("with %s: %q %v, want %q", c.key, got, err, c.want)
 			}
 		}
-		want("", "")
-		r.config("branch.main.remote", "backup")
-		r.config("branch.main.merge", "refs/heads/work/one")
-		want("backup", "work/one")
-		if _, _, err := make(t).norepo(t).Upstream("main"); !errors.Is(err, ErrNoRepo) {
+		if _, err := make(t).norepo(t).PushRemote("main"); !errors.Is(err, ErrNoRepo) {
+			t.Fatalf("not a repository: %v", err)
+		}
+	})
+	t.Run("a hook of SE", func(t *testing.T) {
+		r := make(t)
+		set := func(g sio.VersionControl, name, script string) (string, error) {
+			others, err := g.SetHooks(script, name)
+			return others[name], err
+		}
+		const mine, newer, other = "#!/bin/sh\n# This hook is SE's: 1\n", "#!/bin/sh\n# This hook is SE's: 2\n", "#!/bin/sh\n# another one\n"
+		for _, script := range []string{mine, mine, newer, other} { // a new SE replaces the hook of the old one
+			if other, err := set(r.g, "pre-push", script); other != "" || err != nil {
+				t.Fatalf("%q %v", other, err)
+			}
+		}
+		if other, err := set(r.g, "pre-push", mine); !strings.HasSuffix(other, "hooks/pre-push") || err != nil {
+			t.Fatalf("a hook of the repository itself: %q %v; want its path", other, err)
+		}
+		r.config("core.hooksPath", ".husky")
+		if other, err := set(r.g, "commit-msg", mine); other != ".husky" || err != nil {
+			t.Fatalf("a folder of hooks: %q %v; want its name", other, err)
+		}
+		if _, err := set(make(t).norepo(t), "pre-push", mine); !errors.Is(err, ErrNoRepo) {
 			t.Fatalf("not a repository: %v", err)
 		}
 	})
@@ -1633,7 +1656,7 @@ func TestFake(t *testing.T) {
 				}
 			},
 			norepo: func(*testing.T) sio.VersionControl { return NewFake(files.NewFake(files.Rules{})) },
-			config: f.SetConfig,
+			config: func(key, value string) { _ = f.SetConfig(key, value) },
 			stage:  f.Stage,
 			orphan: func(b string) { _ = f.Init(b) },
 			join: func(ref string) string {

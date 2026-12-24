@@ -32,7 +32,7 @@ type shop struct {
 
 const shopURL = "git@github.com:o/r.git"
 
-const shopSettings = "components: {se: {config: {checks: {release.build: npm run build, release.artifacts: dist, release.pages: site, release.places: "
+const shopSettings = "components: {se: {config: {sentinel: {release.build: npm run build, release.artifacts: dist, release.pages: site, release.places: "
 
 func newShop(t *testing.T, places string) *shop {
 	t.Helper()

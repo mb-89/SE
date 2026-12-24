@@ -1,6 +1,7 @@
 package tests
 
 import (
+	"fmt"
 	"go/ast"
 	"go/build"
 	"go/parser"
@@ -25,7 +26,7 @@ const silentPage = "silent.md"
 
 // deciding are the packages that decide.
 func deciding() []string {
-	return []string{"land", "checks", "guard", "process/part", "release", "testsel", "state", "vc", "work/state"}
+	return []string{"land", "checks", "sentinel", "sentinel/part", "process/part", "release", "testsel", "state", "vc", "work/state", "private", "items"}
 }
 
 // ownCode type-checks SE's own packages from their sources. What it knows of any other package is nothing, so an error of the standard library
@@ -35,6 +36,7 @@ type ownCode struct {
 	info *types.Info
 	pkgs map[string]*types.Package
 	of   map[string][]*ast.File
+	once map[types.Object]bool // the variables that sync.OnceValues made: two results, the second an error
 }
 
 func (c *ownCode) Import(p string) (*types.Package, error) {
@@ -75,6 +77,9 @@ func (c *ownCode) fails(e ast.Expr) (name string, at int) {
 	if !ok {
 		return "", -1
 	}
+	if id, is := call.Fun.(*ast.Ident); is && c.once[c.info.ObjectOf(id)] {
+		return id.Name, 1
+	}
 	sig, ok := c.info.TypeOf(call.Fun).(*types.Signature)
 	if !ok || sig.Results().Len() == 0 {
 		return "", -1
@@ -93,7 +98,7 @@ func (c *ownCode) fails(e ast.Expr) (name string, at int) {
 
 // silent gives the calls whose error the function drops: those that assign it to nothing, those that keep nothing of the answer, and
 // those whose error is compared with nil and no more, before the variable takes the next one.
-func (c *ownCode) silent(fn *ast.FuncDecl) []string {
+func (c *ownCode) silent(fn ast.Decl) []string {
 	var out []string
 	type set struct {
 		at    token.Pos
@@ -113,7 +118,39 @@ func (c *ownCode) silent(fn *ast.FuncDecl) []string {
 		}
 		return fn
 	}
-	ast.Inspect(fn.Body, func(n ast.Node) bool {
+	take := func(lhs, rhs []ast.Expr, end token.Pos) {
+		for _, l := range lhs {
+			if id, ok := l.(*ast.Ident); ok {
+				left[id] = true
+			}
+		}
+		for i, r := range rhs {
+			if call, ok := r.(*ast.CallExpr); ok && types.ExprString(call.Fun) == "sync.OnceValues" {
+				if id, ok := lhs[i].(*ast.Ident); ok {
+					c.once[c.info.ObjectOf(id)] = true
+				}
+			}
+			name, at := c.fails(r)
+			if at < 0 || len(rhs) > 1 && at > 0 {
+				continue
+			}
+			id, ok := lhs[i+at].(*ast.Ident)
+			if !ok {
+				continue
+			}
+			if id.Name == "_" {
+				out = append(out, name)
+			} else if o := c.info.ObjectOf(id); o != nil {
+				sets[o] = append(sets[o], set{end, name, block()})
+			}
+		}
+	}
+	drops := func(e ast.Expr) {
+		if name, at := c.fails(e); at >= 0 {
+			out = append(out, name)
+		}
+	}
+	ast.Inspect(fn, func(n ast.Node) bool {
 		if n == nil {
 			within = within[:len(within)-1]
 			return true
@@ -121,35 +158,32 @@ func (c *ownCode) silent(fn *ast.FuncDecl) []string {
 		within = append(within, n)
 		switch n := n.(type) {
 		case *ast.ExprStmt:
-			if name, at := c.fails(n.X); at >= 0 {
-				out = append(out, name)
-			}
+			drops(n.X)
+		case *ast.DeferStmt:
+			drops(n.Call)
+		case *ast.GoStmt:
+			drops(n.Call)
 		case *ast.AssignStmt:
-			for _, l := range n.Lhs {
-				if id, ok := l.(*ast.Ident); ok {
-					left[id] = true
-				}
+			take(n.Lhs, n.Rhs, n.End())
+		case *ast.ValueSpec:
+			var lhs []ast.Expr
+			for _, id := range n.Names {
+				lhs = append(lhs, id)
 			}
-			for i, r := range n.Rhs {
-				name, at := c.fails(r)
-				if at < 0 || len(n.Rhs) > 1 && at > 0 {
-					continue
-				}
-				id, ok := n.Lhs[i+at].(*ast.Ident)
-				if !ok {
-					continue
-				}
-				if id.Name == "_" {
-					out = append(out, name)
-				} else if o := c.info.ObjectOf(id); o != nil {
-					sets[o] = append(sets[o], set{n.End(), name, block()})
+			take(lhs, n.Values, n.End())
+		case *ast.CallExpr: // errors.Is(err, sio.ErrNotFound) looks for one error, and says nothing of the others
+			if types.ExprString(n.Fun) == "errors.Is" {
+				if id, ok := n.Args[0].(*ast.Ident); ok {
+					nils[id] = true
 				}
 			}
 		case *ast.BinaryExpr:
 			for _, p := range [][2]ast.Expr{{n.X, n.Y}, {n.Y, n.X}} {
 				id, ok := p[0].(*ast.Ident)
-				if other, is := p[1].(*ast.Ident); ok && is && other.Name == "nil" {
-					nils[id] = true
+				if other, is := p[1].(*ast.Ident); is && other.Name == "nil" {
+					if drops(p[0]); ok {
+						nils[id] = true
+					}
 				}
 			}
 		}
@@ -162,7 +196,7 @@ func (c *ownCode) silent(fn *ast.FuncDecl) []string {
 		}
 	}
 	results := map[types.Object]bool{}
-	if fn.Type.Results != nil {
+	if fn, ok := fn.(*ast.FuncDecl); ok && fn.Type.Results != nil {
 		for _, f := range fn.Type.Results.List {
 			for _, id := range f.Names {
 				results[c.info.ObjectOf(id)] = true
@@ -187,9 +221,9 @@ func (c *ownCode) silent(fn *ast.FuncDecl) []string {
 }
 
 func TestEachDroppedErrorHasItsReason(t *testing.T) {
-	c := &ownCode{fset: token.NewFileSet(), pkgs: map[string]*types.Package{}, of: map[string][]*ast.File{},
+	c := &ownCode{fset: token.NewFileSet(), pkgs: map[string]*types.Package{}, of: map[string][]*ast.File{}, once: map[types.Object]bool{},
 		info: &types.Info{Types: map[ast.Expr]types.TypeAndValue{}, Uses: map[*ast.Ident]types.Object{}, Defs: map[*ast.Ident]types.Object{}, Selections: map[*ast.SelectorExpr]*types.Selection{}}}
-	found := map[string]bool{}
+	found, times := map[string]bool{}, map[string]int{}
 	for _, d := range deciding() {
 		p := "se/internal/" + d
 		if _, err := c.Import(p); err != nil {
@@ -197,13 +231,21 @@ func TestEachDroppedErrorHasItsReason(t *testing.T) {
 		}
 		for _, f := range c.of[p] {
 			for _, decl := range f.Decls {
-				if fn, ok := decl.(*ast.FuncDecl); ok && fn.Body != nil {
-					for _, call := range c.silent(fn) {
-						found[d+"/"+filepath.Base(c.fset.Position(fn.Pos()).Filename)+" "+fn.Name.Name+": "+call] = true
-					}
+				name := "package"
+				if fn, ok := decl.(*ast.FuncDecl); ok {
+					name = fn.Name.Name
+				}
+				for _, call := range c.silent(decl) {
+					times[d+"/"+filepath.Base(c.fset.Position(decl.Pos()).Filename)+" "+name+": "+call]++
 				}
 			}
 		}
+	}
+	for p, n := range times { // a second one of the same call needs a look of its own
+		if n > 1 {
+			p = fmt.Sprintf("%s, %d times", p, n)
+		}
+		found[p] = true
 	}
 	b, err := os.ReadFile(silentPage)
 	if err != nil {

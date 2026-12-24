@@ -79,8 +79,7 @@ func (f *Fake) Merge(repo string, number int) error {
 	for _, m := range closesLine.FindAllStringSubmatch(p.Body, -1) {
 		n, _ := strconv.Atoi(m[1])
 		if n >= 1 && n <= len(f.issues[repo]) {
-			fi := f.issues[repo][n-1]
-			fi.State, fi.StateReason = "closed", "completed"
+			f.issues[repo][n-1] = "closed"
 		}
 	}
 	return nil
@@ -101,9 +100,7 @@ func (f *Fake) newPull(repo string, p Pull) (PullRef, error) {
 		}
 	}
 	n := len(fs.pulls[repo]) + 1
-	if err := f.write("pull", repo, n, p.Head); err != nil {
-		return PullRef{}, err
-	}
+	f.write("pull", repo, n, p.Head)
 	ref := PullRef{Number: n, URL: fmt.Sprintf("https://github.com/%s/pull/%d", repo, n), State: "open"}
 	fs.pulls[repo] = append(fs.pulls[repo], &fakePull{Pull: p, ref: ref})
 	return ref, nil
@@ -124,7 +121,6 @@ func (f *Fake) OpenPull(repo string, p Pull) (PullRef, error) {
 func (f *Fake) GetPull(repo string, number int) (PullRef, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.Reads++
 	ps := f.forge().pulls[repo]
 	if number < 1 || number > len(ps) {
 		return PullRef{}, fmt.Errorf("%s pull request %d: %w", repo, number, ErrNotFound)
@@ -135,7 +131,6 @@ func (f *Fake) GetPull(repo string, number int) (PullRef, error) {
 func (f *Fake) ListPulls(repo, head string) ([]PullRef, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.Reads++
 	var out []PullRef
 	for _, p := range f.forge().pulls[repo] {
 		if head == "" || p.Head == head {
@@ -169,9 +164,7 @@ func (f *Fake) newRelease(repo string, r Release) (ReleaseRef, error) {
 			return ReleaseRef{}, fmt.Errorf("release of %s: already exists", r.Tag)
 		}
 	}
-	if err := f.write("release", repo, 0, r.Tag); err != nil {
-		return ReleaseRef{}, err
-	}
+	f.write("release", repo, 0, r.Tag)
 	if !slices.Contains(fs.tags[repo], r.Tag) {
 		fs.tags[repo] = append(fs.tags[repo], r.Tag)
 	}
@@ -215,7 +208,6 @@ func (f *Fake) MakeRelease(repo string, r Release) (ReleaseRef, error) {
 func (f *Fake) GetRelease(repo, tag string) (ReleaseRef, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.Reads++
 	for _, o := range f.forge().rels[repo] {
 		if o.ref.Tag == tag {
 			return o.ref, nil
@@ -241,9 +233,7 @@ func (f *Fake) newAsset(repo string, id int64, name string, data []byte) (Asset,
 			return Asset{}, ErrAssetExists
 		}
 	}
-	if err := f.write("asset", repo, 0, r.ref.Tag+"/"+name); err != nil {
-		return Asset{}, err
-	}
+	f.write("asset", repo, 0, r.ref.Tag+"/"+name)
 	fs := f.forge()
 	fs.nextAst++
 	a := Asset{ID: fs.nextAst, Name: name, Size: len(data), URL: fmt.Sprintf("https://github.com/%s/releases/download/%s/%s", repo, r.ref.Tag, name)}
@@ -262,9 +252,7 @@ func (f *Fake) deleteAsset(repo string, assetID int64) error {
 	for _, r := range f.forge().rels[repo] {
 		for i, a := range r.ref.Assets {
 			if a.ID == assetID {
-				if err := f.write("unasset", repo, 0, r.ref.Tag+"/"+a.Name); err != nil {
-					return err
-				}
+				f.write("unasset", repo, 0, r.ref.Tag+"/"+a.Name)
 				r.ref.Assets = slices.Delete(slices.Clone(r.ref.Assets), i, i+1)
 				return nil
 			}
@@ -294,7 +282,6 @@ func (f *Fake) Attach(repo string, id int64, name string, data []byte) (Asset, e
 func (f *Fake) PagesSite(repo string) (Site, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.Reads++
 	s, ok := f.forge().pages[repo]
 	if !ok {
 		return Site{}, fmt.Errorf("pages of %s: %w", repo, ErrNotFound)
@@ -305,9 +292,7 @@ func (f *Fake) PagesSite(repo string) (Site, error) {
 func (f *Fake) SetPagesSource(repo, branch, path string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if err := f.write("pages", repo, 0, branch+path); err != nil {
-		return err
-	}
+	f.write("pages", repo, 0, branch+path)
 	owner, name, _ := cutRepo(repo)
 	f.forge().pages[repo] = Site{URL: fmt.Sprintf("https://%s.github.io/%s/", owner, name), Branch: branch, Path: path}
 	return nil

@@ -21,7 +21,7 @@ func (h busHub) Close()                             {}
 // minuteOf reads clock/minute on the bus b as the checks read it; "" while nothing was written.
 func minuteOf(t *testing.T, b *hub.Bus) string {
 	t.Helper()
-	p, err := b.Port("checks")
+	p, err := b.Port("sentinel")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +66,7 @@ func clockPartWritesTheMinute(t *testing.T, forwarded bool) {
 	if got := minuteOf(t, b); got != "2026-12-17T09:00Z" {
 		t.Fatalf("at the start: clock/minute %q; want 2026-12-17T09:00Z", got)
 	}
-	p, err := b.Port("checks")
+	p, err := b.Port("sentinel")
 	if err != nil {
 		t.Fatal(err)
 	}

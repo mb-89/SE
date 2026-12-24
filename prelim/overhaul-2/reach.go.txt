@@ -1,0 +1,284 @@
+// reach counts, for each way into SE (a command, a request of the hub, a rule of se check), the lines of program that it uses and
+// the lines that nothing else uses.
+// It is a tool of the overhaul, no part of SE. It ends in .txt, for a second Go module here would join each se test.
+// Usage: put it as main.go into an empty folder outside the repository; go mod init reach; go mod tidy;
+// go run . <checkout>/se > ways.yaml; then entries.py ways.yaml > entries.yaml
+//
+// The graph of calls is that of golang.org/x/tools (VTA). It follows no call through the hub, for the name of a request is
+// only text there: so each request is a way in of its own.
+package main
+
+import (
+	"fmt"
+	"go/constant"
+	"go/token"
+	"go/types"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+
+	"golang.org/x/tools/go/callgraph/cha"
+	"golang.org/x/tools/go/callgraph/vta"
+	"golang.org/x/tools/go/packages"
+	"golang.org/x/tools/go/ssa"
+	"golang.org/x/tools/go/ssa/ssautil"
+)
+
+func door(p string) bool {
+	return p == "se/internal/io" || strings.HasPrefix(p, "se/internal/io/")
+}
+func kit(p string) bool {
+	return strings.Contains(p, "/testkit") || strings.HasPrefix(p, "se/tests") || strings.HasPrefix(p, "se/tools") || strings.HasSuffix(p, "/kit")
+}
+
+func main() {
+	dir := os.Args[1]
+	fset := token.NewFileSet()
+	ps, err := packages.Load(&packages.Config{Mode: packages.LoadAllSyntax, Dir: dir, Fset: fset}, "./...")
+	if err != nil || packages.PrintErrors(ps) > 0 {
+		fmt.Fprintln(os.Stderr, "cannot load", err)
+		os.Exit(1)
+	}
+	prog, _ := ssautil.AllPackages(ps, ssa.InstantiateGenerics)
+	prog.Build()
+	all := ssautil.AllFunctions(prog)
+	g := vta.CallGraph(all, cha.CallGraph(prog))
+
+	pkg := func(f *ssa.Function) string {
+		for f.Parent() != nil {
+			f = f.Parent()
+		}
+		if o := f.Origin(); o != nil {
+			f = o
+		}
+		if f.Pkg != nil {
+			return f.Pkg.Pkg.Path()
+		}
+		if o := f.Object(); o != nil && o.Pkg() != nil {
+			return o.Pkg().Path()
+		}
+		return ""
+	}
+	// lines: each line of a function counts for the innermost function that holds it
+	type span struct {
+		file string
+		a, b int
+	}
+	at := func(f *ssa.Function) (span, bool) {
+		n := f.Syntax()
+		if n == nil || f.Synthetic != "" && f.Origin() == nil {
+			return span{}, false
+		}
+		p, q := fset.Position(n.Pos()), fset.Position(n.End())
+		return span{p.Filename, p.Line, q.Line}, true
+	}
+	ours := func(f *ssa.Function) bool { return strings.HasPrefix(pkg(f), "se/") || pkg(f) == "se" }
+	linesOf := func(fs map[*ssa.Function]bool) int {
+		seen := map[string]map[int]bool{}
+		n := 0
+		for f := range fs {
+			s, ok := at(f)
+			if !ok || !ours(f) {
+				continue
+			}
+			if seen[s.file] == nil {
+				seen[s.file] = map[int]bool{}
+			}
+			for i := s.a; i <= s.b; i++ {
+				if !seen[s.file][i] {
+					seen[s.file][i] = true
+					n++
+				}
+			}
+		}
+		return n
+	}
+
+	// -- the ways in
+	roots := map[string][]*ssa.Function{}
+	isRoot := map[*ssa.Function]bool{}
+	add := func(name string, v ssa.Value) {
+		f := function(v)
+		if f == nil {
+			return
+		}
+		for _, h := range roots[name] {
+			if h == f {
+				return
+			}
+		}
+		roots[name] = append(roots[name], f)
+		isRoot[f] = true
+	}
+	for f := range all {
+		p := pkg(f)
+		if !strings.HasPrefix(p, "se/") || kit(p) {
+			continue
+		}
+		for _, b := range f.Blocks {
+			for _, in := range b.Instrs {
+				switch i := in.(type) {
+				case *ssa.MapUpdate: // the tables commands() and calls() of the app
+					if k := text(i.Key); k != "" && p == "se/internal/app" {
+						switch f.Name() {
+						case "commands":
+							add("command "+k, i.Value)
+						case "calls":
+							add("call "+k, i.Value)
+						}
+					}
+				case ssa.CallInstruction:
+					c := i.Common()
+					switch {
+					case c.IsInvoke() && c.Method.Name() == "Answer" && len(c.Args) == 2:
+						if k := text(c.Args[0]); k != "" {
+							add("request "+k, c.Args[1])
+						}
+					case strings.HasPrefix(f.Name(), "here") && p == "se/internal/app" && len(c.Args) >= 4:
+						if n := len(c.Args); text(c.Args[n-3]) != "" {
+							add("command "+text(c.Args[n-3]), c.Args[n-1])
+						}
+					}
+				case *ssa.Store: // rule{id: ..., find: ...} of fileRules
+					fa, ok := i.Addr.(*ssa.FieldAddr)
+					if !ok || p != "se/internal/checks" || !strings.HasPrefix(f.Name(), "fileRules") {
+						continue
+					}
+					st := fa.X.Type().Underlying().(*types.Pointer).Elem().Underlying().(*types.Struct)
+					if st.Field(fa.Field).Name() == "find" {
+						if id := idBeside(fa); id != "" {
+							add("rule "+id, i.Val)
+						}
+					}
+				}
+			}
+		}
+	}
+	// next gives the functions of SE that f can run: those that it calls by name or through an interface, and those that it hands on.
+	// A call of a value that somebody handed in is left out: the graph would join each callback with each other one.
+	memo := map[*ssa.Function][]*ssa.Function{}
+	next := func(f *ssa.Function) []*ssa.Function {
+		if got, ok := memo[f]; ok {
+			return got
+		}
+		seen := map[*ssa.Function]bool{}
+		var out []*ssa.Function
+		put := func(h *ssa.Function) {
+			if h != nil && !seen[h] && (ours(h) || h.Synthetic != "") {
+				seen[h] = true
+				out = append(out, h)
+			}
+		}
+		if n := g.Nodes[f]; n != nil {
+			for _, e := range n.Out {
+				if e.Site != nil && (e.Site.Common().IsInvoke() || e.Site.Common().StaticCallee() != nil) {
+					put(e.Callee.Func)
+				}
+			}
+		}
+		for _, b := range f.Blocks {
+			for _, in := range b.Instrs {
+				for _, o := range in.Operands(nil) {
+					if h, ok := (*o).(*ssa.Function); ok {
+						put(h)
+					}
+				}
+			}
+		}
+		memo[f] = out
+		return out
+	}
+	walk := func(from []*ssa.Function, stop map[*ssa.Function]bool) map[*ssa.Function]bool {
+		seen := map[*ssa.Function]bool{}
+		todo := append([]*ssa.Function{}, from...)
+		for len(todo) > 0 {
+			f := todo[len(todo)-1]
+			todo = todo[:len(todo)-1]
+			if seen[f] {
+				continue
+			}
+			seen[f] = true
+			for _, t := range next(f) {
+				if !stop[t] && !door(pkg(t)) {
+					todo = append(todo, t)
+				}
+			}
+		}
+		return seen
+	}
+	var mains []*ssa.Function
+	for f := range all {
+		if p := pkg(f); strings.HasPrefix(p, "se/cmd/") && f.Parent() == nil && f.Name() == "main" || strings.HasPrefix(p, "se/") && !kit(p) && f.Name() == "init" {
+			mains = append(mains, f)
+		}
+	}
+	base := walk(mains, isRoot)
+	used := map[*ssa.Function]int{}
+	reach := map[string]map[*ssa.Function]bool{}
+	for n, fs := range roots {
+		reach[n] = walk(fs, isRoot)
+		for f := range reach[n] {
+			used[f]++
+		}
+	}
+	names := make([]string, 0, len(roots))
+	for n := range roots {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	fmt.Println("# The lines behind each way into SE. reach.go.txt writes it. uses: lines that it reaches, up to the I/O modules and to other ways in. alone: lines that nothing else reaches.")
+	fmt.Println("entries:")
+	for _, n := range names {
+		own := map[*ssa.Function]bool{}
+		for f := range reach[n] {
+			if used[f] == 1 && !base[f] {
+				own[f] = true
+			}
+		}
+		fmt.Printf("  %q: {uses: %d, alone: %d}\n", n, linesOf(reach[n]), linesOf(own))
+	}
+}
+
+func text(v ssa.Value) string {
+	if c, ok := v.(*ssa.Const); ok && c.Value != nil && c.Value.Kind() == constant.String {
+		return constant.StringVal(c.Value)
+	}
+	return ""
+}
+
+func function(v ssa.Value) *ssa.Function {
+	switch x := v.(type) {
+	case *ssa.Function:
+		return x
+	case *ssa.MakeClosure:
+		return function(x.Fn)
+	case *ssa.ChangeType:
+		return function(x.X)
+	case *ssa.Call: // a function that makes the rule
+		return x.Call.StaticCallee()
+	}
+	return nil
+}
+
+// idBeside gives the text that the field id of the same struct gets.
+func idBeside(fa *ssa.FieldAddr) string {
+	refs := fa.X.Referrers()
+	if refs == nil {
+		return ""
+	}
+	for _, r := range *refs {
+		o, ok := r.(*ssa.FieldAddr)
+		if !ok || o.Field != 0 {
+			continue
+		}
+		for _, w := range *o.Referrers() {
+			if s, ok := w.(*ssa.Store); ok {
+				return text(s.Val)
+			}
+		}
+	}
+	return ""
+}
+
+var _ = filepath.Join

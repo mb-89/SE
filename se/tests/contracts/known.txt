@@ -1,4 +1,2 @@
 # The errors that stood in the contracts before the check read their source (MSG2), one in a line. The list only gets
 # shorter: go run ./tests/contracts/write takes out what is gone, and a new error is refused.
-story-09-develop-and-release-se.md: the command "benchmark" reaches no name
-story-16-use-a-tool-with-or-without-se.md: the page action "flow: open the file, give a token and the repository of the side project" reaches no name

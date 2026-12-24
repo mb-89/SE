@@ -156,7 +156,7 @@ func TestTheOtherPushesWithAFault(t *testing.T) {
 	}
 	for branch, from := range map[string]func(*testing.T) *clone{"work/12": onCard, "main": onMain, "work": raises} {
 		bump := map[string]string{"work": "minor"}[branch]
-		faults.Command(t, func() (sio.IO, func(cli.Answer) error) {
+		faults.Command(t, func(t *testing.T) (sio.IO, func(cli.Answer) error) {
 			c := from(t)
 			_ = c.tree.Seed("a.md", []byte("changed\n"))
 			main := c.at.Refs["main"]

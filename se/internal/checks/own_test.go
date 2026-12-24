@@ -43,11 +43,8 @@ func inOwn(t *testing.T, has func(p string) bool, fn func(p string, b []byte)) {
 func noTestYet() map[string]string {
 	return map[string]string{
 		"C11": "SE calculates no value of a document any more",
-		"F55": "SE has no benchmark any more",
 		"F58": "the flow tool makes the streams, and its tests are in the repository of se-flow",
-		"F63": "SE has no named values any more",
-		"IF7": "SE has no benchmark any more",
-		"Q1":  "an analysis of benchmark runs, and SE has no benchmark any more",
+		"Q1":  "an analysis of the sessions, at each overhaul",
 		"Q22": "no rewrite target names a package now",
 	}
 }
@@ -80,7 +77,7 @@ func TestTheTraceOfSE(t *testing.T) {
 }
 
 // ownPaths are the files of SE's code that name a path of SE's own repository, each with its reason. Only testsel asks with it
-// whether the project is SE, which C12 does not allow: the setting guard.tests.direct in se.yaml could say the same.
+// whether the project is SE, which C12 does not allow: the setting rule.chk-121.level in se.yaml could say the same.
 func ownPaths() map[string]string {
 	return map[string]string{
 		"se/internal/checks/boundary/imports.go":  "a rule on the code of SE, which only a test of SE runs",

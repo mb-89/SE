@@ -3,6 +3,7 @@ package app
 import (
 	"se/internal/checks"
 	"se/internal/cli"
+	"se/internal/gate"
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/process"
@@ -19,7 +20,7 @@ type Answerer struct {
 // the terminal of the caller, the caller's own process answers (here). The program that runs the parts adds the answers
 // of the other modules: the command line names no module that only answers requests (MOD1.9.3).
 func Answerers() []Answerer {
-	return []Answerer{On(process.ModuleName, serveNew), {checks.ModuleName, serveFirst}}
+	return []Answerer{On(process.ModuleName, serveNew), {checks.Instance, serveFirst}}
 }
 
 // On gives the answers of module that serve gives on the module's port. A run with no hub has none.
@@ -32,14 +33,14 @@ func On(module string, serve func(p sio.HubPort, x sio.IO) (func(), error)) Answ
 		if err != nil {
 			return nil, err
 		}
-		return serve(p, x)
+		return serve(p, gate.For(module, x))
 	}}
 }
 
 // serveFirst checks a small project once when its workspace opens, beside the other work: a new hub knows no findings.
 func serveFirst(x sio.IO) (stop func(), err error) {
 	if x.Hub != nil && x.Files != nil && x.VCS != nil {
-		go func() { _ = checks.First(WithCalls(x), checks.SmallTree) }()
+		go func() { _ = checks.First(WithCalls(gate.For("sentinel", x)), checks.SmallTree) }()
 	}
 	return func() {}, nil
 }

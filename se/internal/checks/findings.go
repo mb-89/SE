@@ -15,14 +15,15 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
+	"se/internal/sentinel"
 	"se/internal/state"
 )
 
 // owner is the element of the checks in the old element list (files.Default, settings).
-const owner = ModuleName
+const owner = sentinel.ModuleName
 
-// Instance is the element instance of the checks in the wiring: the one writer of findings/checks.
-const Instance = ModuleName
+// Instance is the element instance of the checks in the wiring: the one writer of findings/sentinel.
+const Instance = sentinel.ModuleName
 
 // Calls are the calls E6 offers (C05): report_finding, resolve_finding, and open_findings {rule}: the open findings
 // of the rule, every open finding for none (the read of se findings --open).
@@ -525,9 +526,9 @@ func openAt(x sio.IO, rule string, ps ...string) (OpenFindings, error) {
 	return out, nil
 }
 
-// beside gives the open findings of the parts of SE beside the checks, such as the item index: the status bar counts them,
-// and a push does not read them.
-func beside(x sio.IO) ([]Finding, error) {
+// Beside gives the open findings of the parts of SE beside the checks, such as the item index and the settings: the status bar counts them, and
+// a release reads those of its files. A push does not read them.
+func Beside(x sio.IO) ([]Finding, error) {
 	p, err := portOf(x)
 	if p == nil || err != nil {
 		return nil, err
@@ -555,10 +556,13 @@ type OpenFindings struct {
 	Known    bool
 }
 
-// Critical gives the open critical findings, SE's own failures (F10), as notes; none when they cannot be read.
+// Critical gives the open critical findings, SE's own failures (F10), as notes; one says why when they cannot be read.
 func Critical(x sio.IO) []cli.Note {
-	fs, _ := critical(x)
+	fs, err := critical(x)
 	var out []cli.Note
+	if err != nil {
+		out = append(out, cli.Note{Cause: "nobody knows the critical findings: they do not read (" + err.Error() + ")", Remedy: remedyOf(err)})
+	}
 	for _, f := range fs {
 		out = append(out, cli.Note{Cause: f.Cause, Remedy: f.Remedy})
 	}

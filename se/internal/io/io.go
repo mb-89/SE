@@ -157,6 +157,10 @@ type Added struct {
 // ErrTooMuch says that there is more to read than the caller wants to read.
 var ErrTooMuch = errors.New("more text than the limit")
 
+// GitHook is the tool of an action that a hook of Git asks about. Its arguments are the act and what it writes: push and force
+// with the ref of the remote, commit and merge with the branch here, record with the line of the message.
+const GitHook = "git hook"
+
 // VersionControl is the one version control port (C37, VC1, DEC28): no other code runs git. The machine-local
 // paths of C41 count as ignored, with or without a .gitignore: no answer names them and no commit takes them. Its
 // calls fall in five groups: record, read, branch, combine and exchange (VC1 D1).
@@ -248,6 +252,10 @@ type VersionControl interface {
 	// Where wanted holds for none of the addresses, no commit is read; nil: they are read for each address.
 	Outgoing(remote, ref string, most int, wanted func(address string) bool) (addresses []string, sent []Sent, err error)
 
+	// Object gives the size of the file that name names, and its first most bytes at most, 0: none: name is the id of its blob, or
+	// "<commit>:<path>". A name that is not there gives ErrNotFound. It reads a file over 16 MB for its size alone.
+	Object(name string, most int) (size int64, start []byte, err error)
+
 	// Branch.
 
 	Branch() (string, error)
@@ -259,9 +267,9 @@ type VersionControl interface {
 	// init.defaultBranch names, else main or master, whichever exists (a named branch must exist). The remote
 	// is the branch's upstream remote, else the only remote, else "".
 	DefaultBranch() (branch, remote string, err error)
-	// Upstream gives what a pull with no words takes into the local branch b: the remote and the branch there; "" and "":
-	// b has none set.
-	Upstream(b string) (remote, branch string, err error)
+	// PushRemote gives the remote that a push with no words sends the local branch b to; "" when no setting names one, and Git takes
+	// origin.
+	PushRemote(b string) (string, error)
 	// Shallow says whether the repository holds only the newest commits (a shallow clone), also asked in a linked worktree.
 	Shallow() (bool, error)
 	// Cut gives a mark of where a shallow clone is cut, "" for a whole repository. A fetch that brings older commits
@@ -292,6 +300,11 @@ type VersionControl interface {
 
 	// Exchange.
 
+	// SetHooks makes script each of the named hooks of Git (githooks(5)) in the repository, for all its working trees. It replaces only
+	// a hook that SE wrote, which its second line tells. others gives what the repository has in place of a name, and that
+	// stays: a hook of its own, or a folder of hooks that its settings name. An error stops at that hook.
+	SetHooks(script string, names ...string) (others map[string]string, err error)
+
 	// Remotes gives the remotes with their URLs, sorted by name.
 	Remotes() ([]Remote, error)
 	// AddRemote names a remote and its URL. A remote of that name there already is an error (VC1.4).
@@ -317,11 +330,8 @@ type VersionControl interface {
 	// ShowRemote gives the bytes of a file of the commit that tag names in the repository at url: one commit, no
 	// history, and nothing left in this repository. A file the commit lacks: ErrNotFound.
 	ShowRemote(url, tag, path string) ([]byte, error)
-	// Hooks gives the folder of hooks that the clone names (core.hooksPath), "" for none, and whether a hook
-	// pre-push stands where Git looks now.
-	Hooks() (folder string, there bool, err error)
-	// SetHooks names the folder of hooks for this clone, and lets Git run the hooks in it.
-	SetHooks(folder string) error
+	// SetConfig writes a setting of Git for this clone; "" takes it away.
+	SetConfig(key, value string) error
 	// Tracked says whether Git tracks the file (it is in the index), whatever .gitignore says.
 	Tracked(path string) (bool, error)
 }
@@ -468,7 +478,7 @@ type Caller struct {
 	Chat string // "" for none
 	By   string // "agent" or "person"
 	// Within says that a session of the harness started the call and no chat is named: a script of the agent, or the
-	// person's own shell in the session. SE cannot tell which. By stays "person" there, for the guards.
+	// person's own shell in the session. SE cannot tell which. By stays "person" there, for the rules.
 	Within bool
 }
 
@@ -506,10 +516,10 @@ type Harness interface {
 	// SpawnDepth gives the subagent spawn depth in force under env, with the harness setting that sets it.
 	SpawnDepth(env map[string]string) (depth int, setting string)
 	// Folders gives the folders where the harness keeps its own files under env (Claude Code: its config folder
-	// and ~/.claude); the guard lets the agent write there (C29, CR-7 G3).
+	// and ~/.claude); the sentinel lets the agent write there (C29, CR-7 G3).
 	Folders(env map[string]string) []string
 	// WorkFolders gives the folders the person added to the session as working folders under env (Claude Code:
-	// permissions.additionalDirectories of its settings files); the guard lets the agent write there (#2943).
+	// permissions.additionalDirectories of its settings files); the sentinel lets the agent write there (#2943).
 	WorkFolders(env map[string]string) []string
 	// Version gives the version of the harness that runs the chat, from the chat's transcript (at: the transcript a
 	// hook event named, or ""), else from env, or "" when the harness does not say (C25, CR-7 G6). It starts no program.
@@ -617,7 +627,7 @@ type IO struct {
 	Own []string
 	// Modules is the folder of the installed modules beside SE's own (resolve.ReadInstalled); nil where the caller hands none.
 	Modules fs.FS
-	Env     map[string]string // the process environment: the harness module reads it, the guard expands it
+	Env     map[string]string // the process environment: the harness module reads it, the sentinel expands it
 	// Dir is the working folder of the call (absolute): the process's for a CLI call, the event's cwd for a hook.
 	// "" takes a relative path from the repository root.
 	Dir string
@@ -631,6 +641,8 @@ type IO struct {
 	// (CK5.6). The folder is the root; it need not be there yet. nil where the caller hands none.
 	Folder     func(dir string) Files
 	Repository func(dir string) VersionControl
+	// Refused hears each door that a manifest does not name (se/internal/gate); nil: nobody does.
+	Refused func(error)
 	// Calls are the calls the elements offer each other (package api), built once by `se` main's app.
 	Calls Calls
 	// Copy is the folder of the copy of SE that runs (absolute): the folder above the folder of the se program. Its
@@ -799,8 +811,14 @@ type Value struct {
 func Deepened(g VersionControl, remote string, cut func() ([]string, error)) error {
 	for _, by := range []int{100, 400, 1600} {
 		ids, err := cut()
-		if err != nil || len(ids) == 0 || remote == "" || g.Deepen(remote, by, ids) != nil {
+		if err != nil || len(ids) == 0 || remote == "" {
 			return err
+		}
+		if err := g.Deepen(remote, by, ids); err != nil {
+			if r := (*msg.Refusal)(nil); errors.As(err, &r) { // SE itself did not let it ask: that is no answer of the remote
+				return err
+			}
+			return nil
 		}
 	}
 	_, err := cut()

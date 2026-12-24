@@ -38,7 +38,7 @@ const (
 	biggest  = 8 << 20                // a larger file is not remembered
 	keepPace = 5 * time.Second        // how long no file enters before Keep takes the reads for over
 	keepRest = 10 * time.Minute       // the least time between two writes of the kept memory
-	loadWait = 250 * time.Millisecond // how long a read waits at a start for the kept memory: the guard reads too
+	loadWait = 250 * time.Millisecond // how long a read waits at a start for the kept memory: the sentinel reads too
 	loadLong = 10 * time.Second       // the same for a patient reader (Patient)
 	version  = 1                      // of the kept memory
 	many     = 100                    // so many opened files are worth a write of the kept memory before that time
@@ -504,7 +504,7 @@ func (m *Memory) size() (int, <-chan struct{}) {
 }
 
 // Keep keeps the memory of the project at top in the file name of the folder dir, for the next start. It takes in what is
-// there in the background: a read waits a moment for it, then opens its file, so a guard starts also while a virus scanner
+// there in the background: a read waits a moment for it, then opens its file, so a rule starts also while a virus scanner
 // holds the kept memory. It writes the file whole once the reads of a start are over, then when it is worth it. The stop
 // writes nothing and waits for nothing: the next start opens the files that changed since the last write. local are the
 // paths that SE keeps on this machine only; they are not kept.

@@ -4,7 +4,6 @@
 package app
 
 import (
-	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -21,6 +20,7 @@ import (
 	"se/internal/cli"
 	"se/internal/delegate"
 	"se/internal/errid"
+	"se/internal/gate"
 	"se/internal/install"
 	sio "se/internal/io"
 	"se/internal/io/harness"
@@ -60,10 +60,56 @@ func commands() map[string]command {
 	}
 }
 
-// own gives the commands to the command line, each on the modules x.
+// doors gives each command, by its name or by its request, the doors of x that the manifest of its module names.
+func doors(x sio.IO) func(command string, told func(error)) sio.IO {
+	of := sync.OnceValue(func() map[string]*resolve.Manifest { // at the one command that runs
+		of := map[string]*resolve.Manifest{}
+		ms, _ := manifests(x) // none: no command runs at all (commandLine)
+		for _, m := range ms {
+			for _, c := range m.Commands {
+				of[c.Name], of[c.Request] = m, m
+			}
+		}
+		return of
+	})
+	return func(command string, told func(error)) sio.IO {
+		m := of()[command]
+		if m == nil {
+			return x
+		}
+		return gate.Through(x, gate.Of(m.Element, m.IO, told))
+	}
+}
+
+// spoken gives the answer of run with a warning for each door that was refused: the code of a module may take a refusal for "nothing
+// is there", and the answer would look right.
+func spoken(run func(told func(error)) cli.Answer) cli.Answer {
+	var mu sync.Mutex
+	var no []*msg.Refusal
+	a := run(func(err error) {
+		mu.Lock()
+		defer mu.Unlock()
+		if r := (*msg.Refusal)(nil); errors.As(err, &r) && !slices.ContainsFunc(no, func(o *msg.Refusal) bool { return o.Cause == r.Cause }) {
+			no = append(no, r)
+		}
+	})
+	mu.Lock()
+	defer mu.Unlock()
+	for _, r := range no {
+		if !strings.Contains(a.Note.Cause, r.Cause) {
+			a = a.Warn(r.ID.String()+": "+r.Cause, r.Remedy)
+		}
+	}
+	return a
+}
+
+// own gives the commands to the command line, each on the doors of x that its module names.
 func own(x sio.IO) map[string]cli.Own {
-	out := map[string]cli.Own{}
+	out, handed := map[string]cli.Own{}, doors(x)
 	for name, run := range commands() {
+		run := func(_ sio.IO, words []string, t cli.Term) cli.Answer {
+			return spoken(func(told func(error)) cli.Answer { return run(handed(name, told), words, t) })
+		}
 		out[name] = func(words []string, t cli.Term) cli.Answer { return ended(x, run, name, words, t, name == "step") }
 	}
 	return out
@@ -101,21 +147,24 @@ func internalStarts() map[string]internalStart {
 // here gives the requests that the process of the caller answers itself (cli.Here): each acts on the folder, the chat
 // and the terminal of the one who asks. source names the way they came in for the op log.
 func here(x sio.IO, source string) map[string]cli.Here {
-	out := map[string]cli.Here{}
-	add := func(request, name string, x sio.IO, run func(args map[string]any, t cli.Term) cli.Answer) {
+	out, handed := map[string]cli.Here{}, doors(x)
+	add := func(request, name string, x sio.IO, run func(x sio.IO, args map[string]any, t cli.Term) cli.Answer) {
 		out[request] = func(args map[string]any, t cli.Term) cli.Answer {
-			return report(x, failed(logged(x, run(args, t), source, name), "se "+name))
+			a := spoken(func(told func(error)) cli.Answer { return run(handed(request, told), args, t) })
+			return report(x, failed(logged(x, a, source, name), "se "+name))
 		}
 	}
-	add(newName, "new", x, func(args map[string]any, _ cli.Term) cli.Answer { return newProject(x, args) })
-	add("push/package", "push", x, func(args map[string]any, _ cli.Term) cli.Answer {
+	add(newName, "new", x, func(x sio.IO, args map[string]any, _ cli.Term) cli.Answer { return newProject(x, args) })
+	add("push/package", "push", x, func(x sio.IO, args map[string]any, _ cli.Term) cli.Answer {
 		bump, _ := args["bump"].(string)
 		return land.PushWork(x, schema(), bump)
 	})
-	add("retro/run", "retro", x, func(args map[string]any, t cli.Term) cli.Answer { return retro(x, args, t) })
-	add("retro/decide", "retro answer", x, func(args map[string]any, _ cli.Term) cli.Answer { return retroAnswer(x, args) })
+	add("retro/run", "retro", x, retro)
+	add("retro/decide", "retro answer", x, func(x sio.IO, args map[string]any, _ cli.Term) cli.Answer { return retroAnswer(x, args) })
 	y := land.NoChat(x) // the findings of a release are kept at the project's levels too (Q9)
-	add("release/start", "release", y, func(_ map[string]any, t cli.Term) cli.Answer { return land.Release(y, schema(), t) })
+	add("release/start", "release", y, func(x sio.IO, _ map[string]any, t cli.Term) cli.Answer {
+		return land.Release(land.NoChat(x), schema(), t)
+	})
 	return out
 }
 
@@ -150,8 +199,7 @@ func foreign(x sio.IO) string {
 // schema is the key schema (C04): the settings that the built-in manifests declare, and the level of each rule, with their defaults.
 func schema() state.Schema { return state.NewSchema(manifestSettings(), checks.Settings()) }
 
-// manifestSettings gives the parameters of the built-in manifests and the levels of their sentinel rules, with their
-// defaults; none when they cannot load.
+// manifestSettings gives the parameters of the built-in manifests with their defaults; none when they cannot load.
 func manifestSettings() map[string]any {
 	out := map[string]any{}
 	ms, err := resolve.Load(resolve.Builtin())
@@ -161,9 +209,6 @@ func manifestSettings() map[string]any {
 	for _, m := range ms {
 		for _, p := range m.Parameters {
 			out[p.Key] = p.Default()
-		}
-		for _, r := range m.Sentinel {
-			out["guard."+r.Name] = cmp.Or(r.Level, resolve.LevelBlock)
 		}
 	}
 	return out
@@ -230,6 +275,9 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 			fmt.Fprintln(stderr, "se: in "+strings.TrimSuffix(ps[0].project.Name+": "+why, ": "))
 		}
 		return each(ps, stdin, stdout, stderr, x, alone)
+	}
+	if IsGitHook(args) {
+		return gitHook(x, args[2:], stdin, stderr)
 	}
 	if args[0] == "hook" {
 		a, kind, y := hook(x, cmd, stdin)
@@ -406,7 +454,7 @@ func Used(x sio.IO, source, name string) {
 	report(x, cli.Answer{Findings: found})
 }
 
-// Passed writes into the op log that n tool calls passed with no verdict of the guard, because of cause: the retro shows each time.
+// Passed writes into the op log that n tool calls passed with no verdict of the sentinel, because of cause: the retro shows each time.
 func Passed(x sio.IO, n int, cause string) {
 	found, _ := learn.Log(x, "hook", "tool calls", retrospect.Unchecked, fmt.Sprint(n), cause)
 	report(x, cli.Answer{Findings: found})
@@ -434,7 +482,7 @@ func hook(x sio.IO, cmd string, stdin io.Reader) (cli.Answer, string, sio.IO) {
 	}
 	ev, err := x.Harness.Event(b)
 	if err != nil {
-		// A payload in no dialect SE reads is allowed and logged: a guard that blocks all work is worse (C29).
+		// A payload in no dialect SE reads is allowed and logged: a rule that blocks all work is worse (C29).
 		a := cli.Result("")
 		if state.Mode(x) == "SE" {
 			found, _ := learn.Log(x, "hook", "se "+cmd, err.Error())
@@ -450,7 +498,10 @@ func hook(x sio.IO, cmd string, stdin io.Reader) (cli.Answer, string, sio.IO) {
 	if ev.Cwd != "" {
 		x.Dir = ev.Cwd // a relative path of the event is the event's folder's (C29)
 	}
-	a := answer(x, ev, new(testsel.Kept), nil)
+	a := spoken(func(told func(error)) cli.Answer { // the module agent answers a hook event
+		x.Refused = told
+		return answer(gate.For("agent", x), ev, new(testsel.Kept), nil)
+	})
 	if ev.Kind == "session-start" {
 		a.Result = strings.Trim(a.Result+"\n"+new(Desk).restored(x, ev).Notice, "\n")
 	}
@@ -461,7 +512,11 @@ func hook(x sio.IO, cmd string, stdin io.Reader) (cli.Answer, string, sio.IO) {
 func answer(x sio.IO, ev sio.Event, kept *testsel.Kept, said *checks.Said) cli.Answer {
 	switch ev.Kind {
 	case "session-start":
-		return state.Start(x, schema(), ev)
+		a := state.Start(x, schema(), ev)
+		if line := setHooks(x, ev.Chat); line != "" {
+			a.Result = strings.TrimPrefix(a.Result+"\n"+line, "\n")
+		}
+		return a
 	case "session-end":
 		return state.End(x, ev)
 	case "pre-compact":

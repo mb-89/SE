@@ -17,7 +17,7 @@ import (
 
 // label maps the old owner labels of files.Default to the modules (MOD1.5 P1).
 var label = map[string]string{"E2 Session and state": "work", "E3 Guidance": "process", "E4 Registry and CLI": "shell",
-	"E6 Checks": "checks", "ST1 Settings": "settings", "E7 Test selection": "checks", "E8 Land and release": "checks",
+	"E6 Checks": "sentinel", "ST1 Settings": "settings", "E7 Test selection": "sentinel", "E8 Land and release": "sentinel",
 	"E9 Learning": "learn", "Agent binding": "agent"}
 
 // oldTables reads the old tables.
@@ -47,19 +47,19 @@ func oldTables(t *testing.T) (old struct {
 func TestOwnsKeepsTodaysTable(t *testing.T) {
 	old := oldTables(t)
 	got := resolve.BuiltinTable()
-	want := map[string]string{"se.local.yaml": "settings", ".se/ids.local": "vc", ".se/faults": "checks",
-		".se/modules/":       "install",                           // the editable components of one clone (ST1.7)
-		".se/frozen/":        "sedoc",                             // the kept versions of the templates (PS2.3)
-		"docs/manifest.md":   "work",                              // the list of the documents (Story 8)
-		".se/scratch/":       "learn",                             // the one-off scripts of a session (F54.e)
-		".se/size.said.txt":  "work",                              // SE told the project's size
-		"skills/.gitkeep":    "process",                           // the folder of a module's skills (PS6.1)
-		".githooks/pre-push": "process", ".gitattributes": "work", // the hook of a push by hand (PS3.3)
-		"review/":      "pages",   // the files of the pages (PG2.3)
-		"docs/gates/":  "process", // the notes that the preparation of a gate settles (PS5.3)
-		".se/issues/":  "process", // the text of the issue of a gate (PS5.2)
-		".se/review/":  "process", // the pages of a gate without what is in the backlog (CK2.4)
-		".se/settled/": "process"} // what the settled notes said
+	want := map[string]string{"se.local.yaml": "settings", ".se/ids.local": "vc", ".se/faults": "sentinel",
+		".se/modules/":      "install", // the editable components of one clone (ST1.7)
+		".se/frozen/":       "sedoc",   // the kept versions of the templates (PS2.3)
+		"docs/manifest.md":  "work",    // the list of the documents (Story 8)
+		".se/scratch/":      "learn",   // the one-off scripts of a session (F54.e)
+		".se/size.said.txt": "work",    // SE told the project's size
+		"skills/.gitkeep":   "process", // the folder of a module's skills (PS6.1)
+		".gitattributes":    "work",
+		"review/":           "pages",   // the files of the pages (PG2.3)
+		"docs/gates/":       "process", // the notes that the preparation of a gate settles (PS5.3)
+		".se/issues/":       "process", // the text of the issue of a gate (PS5.2)
+		".se/review/":       "process", // the pages of a gate without what is in the backlog (CK2.4)
+		".se/settled/":      "process"} // what the settled notes said
 	for p, l := range old.Owners {
 		want[p] = label[l]
 	}

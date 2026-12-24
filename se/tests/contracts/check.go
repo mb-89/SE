@@ -29,6 +29,9 @@ func Known(list []byte) (out []string) {
 	return out
 }
 
+// flowPage is a line on a page of the flow tool: its file, the cockpit, or an issue there. An act on it needs no name of SE.
+var flowPage = regexp.MustCompile(`^(?:flow|cockpit|WP-\d+): `)
+
 // Fault is what a check finds. A warning is told and stops nothing.
 type Fault struct {
 	Text    string
@@ -37,8 +40,7 @@ type Fault struct {
 
 // acts are the reserved acts of F64.a with their requests. The verdict on a gate is the bless of its issue (PS5.2).
 func acts() [][2]string {
-	return [][2]string{{"project setting", "cfg/set"}, {"guard override", "cfg/set"}, {"bless", "work/bless"},
-		{"plan bless", "plan/bless"}}
+	return [][2]string{{"project setting", "cfg/set"}, {"sentinel override", "cfg/set"}, {"bless", "work/bless"}}
 }
 
 // line is a line of a story: From with an order.
@@ -165,7 +167,9 @@ func listen(s Source) told {
 					}
 				}
 				if best == "" {
-					t.faults = append(t.faults, Fault{Text: fmt.Sprintf("%s.md: the page action %q reaches no name", id, at)})
+					if !flowPage.MatchString(at) {
+						t.faults = append(t.faults, Fault{Text: fmt.Sprintf("%s.md: the page action %q reaches no name", id, at)})
+					}
 					continue
 				}
 				note(t.needs, actions[best], line{id, at})
@@ -223,7 +227,7 @@ func Check(s Source) []Fault {
 			used[c.Asks], used[c.Answers] = true, true
 		}
 		if len(s.Wiring.Readers(n)) == 0 {
-			out = append(out, Fault{n + ": no reader or caller", true})
+			add("%s: no reader or caller", n)
 		}
 	}
 	for _, x := range slices.Sorted(maps.Keys(used)) {
@@ -237,24 +241,19 @@ func Check(s Source) []Fault {
 		}
 	}
 
-	owners := map[string][]string{}
+	touched := map[string]bool{}
 	for _, i := range slices.Sorted(maps.Keys(s.Instances)) {
-		for _, e := range s.Instances[i].IO {
-			x, reads := thing(e)
-			readers, ok := s.Outside[x]
-			switch {
-			case !ok:
+		for _, e := range slices.Sorted(maps.Keys(s.Instances[i].IO)) {
+			x, _ := thing(e)
+			touched[x] = true
+			if !s.Outside[x] {
 				add("%s: unknown outside thing %q", i, x)
-			case reads && !slices.Contains(readers, i):
-				add("%s reads %s, which does not name it as a reader", i, x)
-			case !reads:
-				owners[x] = append(owners[x], i)
 			}
 		}
 	}
 	for _, x := range slices.Sorted(maps.Keys(s.Outside)) {
-		if len(owners[x]) != 1 {
-			add("the outside thing %q has %d owning modules: %s", x, len(owners[x]), strings.Join(owners[x], ", "))
+		if !touched[x] {
+			add("the outside thing %q is touched by no module", x)
 		}
 	}
 
@@ -314,7 +313,7 @@ func examples(s Source, n string, t told) (out []Fault) {
 	inst := lead.Instance
 	in, call, answer, writes := boundTo(s, inst, msg.DirIn), boundTo(s, inst, msg.DirCall), boundTo(s, inst, msg.DirAnswer), boundTo(s, inst, msg.DirOut)
 	touches := map[string]bool{}
-	for _, e := range s.Instances[inst].IO {
+	for e := range s.Instances[inst].IO {
 		x, _ := thing(e)
 		touches[x] = true
 	}

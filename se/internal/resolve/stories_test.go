@@ -32,21 +32,6 @@ func (l storyLine) String() string {
 
 var fence = regexp.MustCompile("(?s)```(\\w*)\n(.*?)```")
 
-// removed names the story commands that SE does not offer; the stories are not this package's to change. Remove an
-// entry once the story follows (UN1 Open), or once the command works.
-var removed = map[string]string{"se tool undo": "DEC-U83",
-	"se benchmark": "cli.Gone says what to do in its place", "/se:benchmark": "cli.Gone says what to do in its place"}
-
-// isRemoved says whether the line calls a removed command.
-func isRemoved(line string) bool {
-	for cmd := range removed {
-		if line == cmd || strings.HasPrefix(line, cmd+" ") {
-			return true
-		}
-	}
-	return false
-}
-
 // storyLines gives the lines of the stories that call se, and the lines that call se/RUNME.
 func storyLines(t *testing.T) (se, runme []storyLine) {
 	t.Helper()
@@ -78,9 +63,6 @@ func storyLines(t *testing.T) (se, runme []storyLine) {
 					continue
 				}
 				words := split(line)
-				if isRemoved(strings.Join(words, " ")) {
-					continue
-				}
 				switch {
 				case m[1] == "shell" && len(words) > 0 && words[0] == "se/RUNME":
 					runme = append(runme, storyLine{story, "shell", words[1:]})
@@ -203,7 +185,7 @@ func TestStoryCommandsAreInOneManifest(t *testing.T) {
 	}
 }
 
-// S2: the key of every cfg line of the stories is a parameter or a guard of one manifest; a pattern matches one.
+// S2: the key of every cfg line of the stories is a parameter or a rule of one manifest; a pattern matches one.
 func TestStoryParametersAreInOneManifest(t *testing.T) {
 	lines, _ := storyLines(t)
 	ms, d := builtinManifests(t)
@@ -212,10 +194,10 @@ func TestStoryParametersAreInOneManifest(t *testing.T) {
 		for _, p := range m.Parameters {
 			owners[p.Key] = append(owners[p.Key], m.Element)
 		}
-		for _, g := range m.Sentinel {
-			owners["guard."+g.Name] = append(owners["guard."+g.Name], m.Element)
-		}
-		for _, e := range m.Errors {
+		for _, e := range m.Rules {
+			if len(e.Doors) > 0 { // a person can name it by its name too (settings.Match)
+				owners["sentinel."+e.Name[strings.Index(e.Name, ".")+1:]] = []string{m.Element}
+			}
 			if e.Fixed == "" {
 				owners["rule."+e.ID+".level"] = append(owners["rule."+e.ID+".level"], m.Element)
 			}
@@ -235,7 +217,7 @@ func TestStoryParametersAreInOneManifest(t *testing.T) {
 			}
 			re := regexp.MustCompile("^" + strings.ReplaceAll(regexp.QuoteMeta(key), `\*`, ".*") + "$")
 			if !slices.ContainsFunc(keys(owners), re.MatchString) {
-				t.Errorf("%s: the pattern %q matches no parameter or guard of a manifest", l, key)
+				t.Errorf("%s: the pattern %q matches no parameter or rule of a manifest", l, key)
 			}
 			continue
 		}

@@ -89,7 +89,7 @@ func busSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 				t.Fatalf("%s writes findings/%s: %v", inst, inst, err)
 			}
 		}
-		write("checks", "finding/a-link-that-names-no-item.yaml")
+		write("sentinel", "finding/a-link-that-names-no-item.yaml")
 		write("items", "finding/bad-yaml-in-f12.yaml")
 		v, err := agent.Read("findings/*")
 		if err != nil || !v.Provided || v.Unknown || len(v.Messages) != 2 {
@@ -104,13 +104,13 @@ func busSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 			t.Errorf("the watch of findings/* saw %v; want the last with 3", seen)
 			mu.Unlock()
 		}
-		if err := portOf(t, b, "checks").Write("findings/*", one(t, "finding/i2-w1.yaml")); err == nil {
+		if err := portOf(t, b, "sentinel").Write("findings/*", one(t, "finding/i2-w1.yaml")); err == nil {
 			t.Error("a writer wrote the family; want a refusal")
 		}
-		if v, err := portOf(t, b, "agent").Read("findings/checks"); err != nil || len(v.Messages) != 1 {
+		if v, err := portOf(t, b, "agent").Read("findings/sentinel"); err != nil || len(v.Messages) != 1 {
 			t.Errorf("a reader of the family reads one member: %+v %v", v, err)
 		}
-		if _, err := portOf(t, b, "log").Read("findings/checks"); err == nil {
+		if _, err := portOf(t, b, "log").Read("findings/sentinel"); err == nil {
 			t.Error("log, no reader of the family, read a member; want a refusal")
 		}
 	})
@@ -209,7 +209,7 @@ func busSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 		b, _ := openBus(t, newMachine, Options{})
 		var mu sync.Mutex
 		calls := 0
-		stop, err := portOf(t, b, "process").Answer("guard/check", func(ask msg.Message) ([]msg.Message, error) {
+		stop, err := portOf(t, b, "sentinel").Answer("sentinel/check", func(ask msg.Message) ([]msg.Message, error) {
 			mu.Lock()
 			calls++
 			mu.Unlock()
@@ -222,22 +222,22 @@ func busSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 			t.Fatalf("Answer: %v", err)
 		}
 		defer stop()
-		if _, err := portOf(t, b, "checks").Answer("guard/check", func(msg.Message) ([]msg.Message, error) {
+		if _, err := portOf(t, b, "process").Answer("sentinel/check", func(msg.Message) ([]msg.Message, error) {
 			t.Error("a second responder was asked")
 			return nil, nil
 		}); err == nil {
-			t.Error("a second instance answers guard/check")
+			t.Error("a second instance answers sentinel/check")
 		} else {
-			refusal(t, err, "guard/check", "process")
+			refusal(t, err, "sentinel/check", "sentinel")
 		}
-		answer, err := portOf(t, b, "agent").Call("guard/check", one(t, "action/a-force-push-by-the-agent.yaml"))
+		answer, err := portOf(t, b, "agent").Call("sentinel/check", one(t, "action/a-force-push-by-the-agent.yaml"))
 		if err != nil {
 			t.Fatalf("Call: %v", err)
 		}
 		if len(answer) != 1 {
 			t.Fatalf("the answer: %d messages, want 1", len(answer))
 		}
-		if v, ok := answer[0].(*msg.Verdict); !ok || v.Allow || v.Guard != "guard.force-push" || v.Source != "process" {
+		if v, ok := answer[0].(*msg.Verdict); !ok || v.Allow || v.Rule != "git.force-push" || v.Source != "sentinel" {
 			t.Errorf("the answer: %#v", answer[0])
 		}
 		mu.Lock()
@@ -276,12 +276,12 @@ func busSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 	})
 	t.Run("a call with no responder is refused", func(t *testing.T) {
 		b, _ := openBus(t, newMachine, Options{Wait: 200 * time.Millisecond})
-		_, err := portOf(t, b, "agent").Call("guard/check", one(t, "action/a-force-push-by-the-agent.yaml"))
-		refusal(t, err, "guard/check", "process")
+		_, err := portOf(t, b, "agent").Call("sentinel/check", one(t, "action/a-force-push-by-the-agent.yaml"))
+		refusal(t, err, "sentinel/check", "sentinel")
 	})
 	t.Run("a responder's refusal reaches the caller", func(t *testing.T) {
 		b, _ := openBus(t, newMachine, Options{})
-		stop, err := portOf(t, b, "process").Answer("guard/check", func(ask msg.Message) ([]msg.Message, error) {
+		stop, err := portOf(t, b, "sentinel").Answer("sentinel/check", func(ask msg.Message) ([]msg.Message, error) {
 			if ask.(*msg.Action).Tool == "rm" {
 				return nil, errors.New("disk full")
 			}
@@ -292,18 +292,18 @@ func busSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 		}
 		defer stop()
 		agent := portOf(t, b, "agent")
-		_, err = agent.Call("guard/check", one(t, "action/a-force-push-by-the-agent.yaml"))
+		_, err = agent.Call("sentinel/check", one(t, "action/a-force-push-by-the-agent.yaml"))
 		if r := refusal(t, err); r.Cause != "no proof" || r.Remedy != "ask the person" {
 			t.Errorf("the refusal changed on its way: %+v", r)
 		}
 		ask := one(t, "action/a-force-push-by-the-agent.yaml").(*msg.Action)
 		ask.Tool = "rm"
-		_, err = agent.Call("guard/check", ask)
+		_, err = agent.Call("sentinel/check", ask)
 		refusal(t, err, "disk full")
 	})
 	t.Run("a newer ask is refused", func(t *testing.T) {
 		b, _ := openBus(t, newMachine, Options{})
-		stop, err := portOf(t, b, "process").Answer("guard/check", func(msg.Message) ([]msg.Message, error) {
+		stop, err := portOf(t, b, "sentinel").Answer("sentinel/check", func(msg.Message) ([]msg.Message, error) {
 			t.Error("the responder got a newer ask")
 			return kit.Load(t, "verdict/a-force-push-refused.yaml"), nil
 		})
@@ -311,7 +311,7 @@ func busSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 			t.Fatal(err)
 		}
 		defer stop()
-		subject, _ := Subject("ws-one", "guard/check")
+		subject, _ := Subject("ws-one", "sentinel/check")
 		raw, err := b.conn.Request(subject, kit.Newer(t, "action/a-force-push-by-the-agent.yaml"), time.Second)
 		if err != nil {
 			t.Fatalf("Request: %v", err)
@@ -407,17 +407,17 @@ func busSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 		b, _ := openBus(t, newMachine, Options{})
 		refusal(t, portOf(t, b, "work").Write("work/state", one(t, "finding/a-link-that-names-no-item.yaml")), "work/state", "state")
 		agent := portOf(t, b, "agent")
-		_, err := agent.Call("guard/check", one(t, "state/se-status.yaml"))
-		refusal(t, err, "guard/check", "action")
-		stop, err := portOf(t, b, "process").Answer("guard/check", func(msg.Message) ([]msg.Message, error) {
+		_, err := agent.Call("sentinel/check", one(t, "state/se-status.yaml"))
+		refusal(t, err, "sentinel/check", "action")
+		stop, err := portOf(t, b, "sentinel").Answer("sentinel/check", func(msg.Message) ([]msg.Message, error) {
 			return kit.Load(t, "state/se-status.yaml"), nil
 		})
 		if err != nil {
 			t.Fatal(err)
 		}
 		defer stop()
-		_, err = agent.Call("guard/check", one(t, "action/a-force-push-by-the-agent.yaml"))
-		refusal(t, err, "guard/check", "verdict")
+		_, err = agent.Call("sentinel/check", one(t, "action/a-force-push-by-the-agent.yaml"))
+		refusal(t, err, "sentinel/check", "verdict")
 	})
 	t.Run("a port keeps to its wiring", func(t *testing.T) {
 		b, _ := openBus(t, newMachine, Options{})
@@ -425,8 +425,8 @@ func busSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 		refusal(t, agent.Write("work/state", one(t, "state/se-status.yaml")), "work/state", "work")
 		_, err := portOf(t, b, "clock").Read("work/state")
 		refusal(t, err, "work/state")
-		_, err = portOf(t, b, "clock").Call("guard/check", one(t, "action/a-force-push-by-the-agent.yaml"))
-		refusal(t, err, "guard/check")
+		_, err = portOf(t, b, "clock").Call("sentinel/check", one(t, "action/a-force-push-by-the-agent.yaml"))
+		refusal(t, err, "sentinel/check")
 		_, err = agent.Read("no/such-name")
 		refusal(t, err, "no/such-name")
 		if _, err := b.Port("robot"); err == nil {
@@ -453,9 +453,9 @@ func TestBusReal(t *testing.T) {
 
 func TestSubject(t *testing.T) {
 	for _, c := range []struct{ ws, name, want string }{
-		{"w1", "findings/checks", "se.w1.findings.checks"},
+		{"w1", "findings/sentinel", "se.w1.findings.sentinel"},
 		{"SE-1a2b3c4d", "cfg/set", "se.SE-1a2b3c4d.cfg.set"},
-		{"w1", "work/send-back", "se.w1.work.send-back"},
+		{"w1", "snapshot/make-one", "se.w1.snapshot.make-one"},
 	} {
 		if got, err := Subject(c.ws, c.name); got != c.want || err != nil {
 			t.Errorf("Subject(%q, %q) = %q, %v; want %q", c.ws, c.name, got, err, c.want)
@@ -514,7 +514,7 @@ func TestOpenRefusesABadMember(t *testing.T) {
 
 // MOD1.2: a project whose wiring is refused gets no contracts, so no bus opens and no hub starts.
 func TestOpenRefusesBadWiring(t *testing.T) {
-	_, err := embedded(t).ForProject([]byte("components:\n  se:\n    connect:\n      process.guard: guard/nothing\n"))
+	_, err := embedded(t).ForProject([]byte("components:\n  se:\n    connect:\n      sentinel.judge: sentinel/nothing\n"))
 	var r *resolve.Refused
 	if !errors.As(err, &r) || r.Errors[0].ID != errid.ResolveNameUnknown {
 		t.Fatalf("a port moved to an unknown name: %v; want a *resolve.Refused with %s", err, errid.ResolveNameUnknown)
@@ -630,19 +630,19 @@ func TestBusChildEnv(t *testing.T) {
 func TestReceiverRefusesABadMessage(t *testing.T) {
 	f := newLocal(t, clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)))
 	b, _ := openBus(t, func(t *testing.T) machine { return machine{m: f, c: f.Clock, kill: f.Kill} }, Options{})
-	stop, err := portOf(t, b, "process").Answer("guard/check", func(msg.Message) ([]msg.Message, error) {
+	stop, err := portOf(t, b, "sentinel").Answer("sentinel/check", func(msg.Message) ([]msg.Message, error) {
 		return []msg.Message{&msg.Verdict{Allow: false, Cause: "", Expectation: "e", Remedy: "r"}}, nil
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer stop()
-	_, err = portOf(t, b, "agent").Call("guard/check", one(t, "action/a-force-push-by-the-agent.yaml"))
+	_, err = portOf(t, b, "agent").Call("sentinel/check", one(t, "action/a-force-push-by-the-agent.yaml"))
 	var r *msg.Refusal
 	if !errors.As(err, &r) || r.ID != errid.MsgRuleText || !strings.Contains(r.Cause, `"cause"`) {
 		t.Errorf("an answer with an empty cause: %v", err)
 	}
-	raw, err := b.Raw("guard/check", []byte(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"","args":[],"paths":[]}`))
+	raw, err := b.Raw("sentinel/check", []byte(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"","args":[],"paths":[]}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -695,7 +695,7 @@ func TestNoLookup(t *testing.T) {
 		return b
 	}
 	b := opens(spy)
-	stop, err := portOf(t, b, "process").Answer("guard/check", func(msg.Message) ([]msg.Message, error) {
+	stop, err := portOf(t, b, "sentinel").Answer("sentinel/check", func(msg.Message) ([]msg.Message, error) {
 		return kit.Load(t, "verdict/a-force-push-refused.yaml"), nil
 	})
 	if err != nil {
@@ -703,7 +703,7 @@ func TestNoLookup(t *testing.T) {
 	}
 	defer stop()
 	for _, caller := range []*Bus{b, opens(other)} {
-		if _, err := portOf(t, caller, "agent").Call("guard/check", one(t, "action/a-force-push-by-the-agent.yaml")); err != nil {
+		if _, err := portOf(t, caller, "agent").Call("sentinel/check", one(t, "action/a-force-push-by-the-agent.yaml")); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -713,7 +713,7 @@ func TestNoLookup(t *testing.T) {
 	spy = other
 	spy.mu.Lock()
 	defer spy.mu.Unlock()
-	want, _ := Subject("ws-one", "guard/check")
+	want, _ := Subject("ws-one", "sentinel/check")
 	if len(spy.sent) != 1 || spy.sent[0] != want {
 		t.Errorf("the bus sent to %v; want only %s, once", spy.sent, want)
 	}

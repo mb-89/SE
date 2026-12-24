@@ -130,8 +130,8 @@ func TestWhatAPushByHandHears(t *testing.T) {
 		if a.Kind != c.kind || !strings.HasPrefix(says, c.says) || c.says == quiet && says != "" {
 			t.Errorf("%s: %+v; want %q", name, a, c.says)
 		}
-		if folder, _, _ := g.Hooks(); folder != "" {
-			t.Errorf("%s: the hook is on", name)
+		if g.Config(OnKey) != "" {
+			t.Errorf("%s: the check is on", name)
 		}
 	}
 }
@@ -142,7 +142,7 @@ func TestWhatAPushByHandHears(t *testing.T) {
 // serves: F26.d
 func TestPrePushWithAFault(t *testing.T) {
 	for _, branch := range []string{"main", "release"} {
-		faults.Each(t, func(d *faults.Doors) {
+		faults.Each(t, func(t *testing.T, d *faults.Doors) {
 			x, tree, g := world(t)
 			w := &clone{x, tree, g, far(t, g)}
 			opens("chk-029", "notes/a.md", "error")(t, w)
@@ -151,21 +151,19 @@ func TestPrePushWithAFault(t *testing.T) {
 			}
 		}, inLand)
 	}
-	faults.Command(t, func() (sio.IO, func(cli.Answer) error) {
-		x, tree, g := world(t)
-		_ = tree.Seed(attributes, []byte("*.png binary"))
+	faults.Command(t, func(t *testing.T) (sio.IO, func(cli.Answer) error) {
+		x, _, g := world(t)
+		x.Install = "/se"
 		return x, func(cli.Answer) error {
-			b, _ := tree.Read(hookPath)
-			attr, _ := tree.Read(attributes)
-			if folder, _, _ := g.Hooks(); folder != hooksDir || string(b) != hookScript || !strings.HasPrefix(string(attr), "*.png binary\n") || strings.Count(string(attr), hookLine+"\n") != 1 {
-				return errors.New("the hook is not on: " + folder + " " + string(attr))
+			if g.Config(OnKey) != "true" || !strings.Contains(g.Config("hook.pre-push"), OnKey) {
+				return errors.New("the check is not on: " + g.Config(OnKey))
 			}
 			return nil
 		}
 	}, func(x sio.IO) cli.Answer { return PrePush(x, schema(), []string{"--on"}, nil) }, inLand)
 }
 
-// The guard lets a push by hand to main through only where se push cannot do it: to another repository than the one of se push.
+// The sentinel lets a push by hand to main through only where se push cannot do it: to another repository than the one of se push.
 //
 // serves: F26.d
 func TestAPushThatSePushCannotDo(t *testing.T) {
@@ -191,7 +189,7 @@ func TestAPushThatSePushCannotDo(t *testing.T) {
 func TestTheQuestionAndTheBlessWithAFault(t *testing.T) {
 	asks := regexp.MustCompile(`waits for the bless[\s\S]*git push origin [0-9a-f]{40}:refs/heads/work/release-0\.1\.0,`)
 	for _, blessed := range []bool{false, true} {
-		faults.Command(t, func() (sio.IO, func(cli.Answer) error) {
+		faults.Command(t, func(t *testing.T) (sio.IO, func(cli.Answer) error) {
 			var s *shop
 			var h *hosted
 			if blessed {
@@ -226,7 +224,7 @@ func TestTheQuestionAndTheBlessWithAFault(t *testing.T) {
 //
 // serves: F15.e, F64.a
 func TestNoFaultStretchesABless(t *testing.T) {
-	faults.Each(t, func(d *faults.Doors) {
+	faults.Each(t, func(t *testing.T, d *faults.Doors) {
 		s, h, tags := askedFor(t)
 		h.answers("bless", nil)
 		s.commit(t, "notes/a.txt", "a", "fix: a")

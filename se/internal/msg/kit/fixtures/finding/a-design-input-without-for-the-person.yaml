@@ -1,8 +1,8 @@
-# findings/checks: a finding with no line, of the design input check (DI1.1, through the template check of PS2.2).
+# findings/sentinel: a finding with no line, of the design input check (DI1.1, through the template check of PS2.2).
 type: finding
 v: 1
 at: "2026-12-14T09:12:03.120Z"
-source: checks
+source: sentinel
 id: design-input.field-missing@ch7/i2/design-input/XX1.md#body.sections.For-the-person
 rule: design-input.field-missing
 severity: error

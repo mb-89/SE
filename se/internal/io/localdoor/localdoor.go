@@ -5,6 +5,8 @@
 package localdoor
 
 import (
+	"bytes"
+	"cmp"
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/hex"
@@ -49,6 +51,7 @@ const Remedy = "run RUNME setup install --new-port; it takes another free port a
 type Config struct {
 	Port  int    `json:"port"`
 	Token string `json:"token"`
+	was   int    // the port before this one, which another program held; 0: none
 }
 
 // Bytes gives hook.json.
@@ -95,6 +98,11 @@ func ConfigPath(env map[string]string, goos, home string) string {
 	return dir + "/se/hook.json"
 }
 
+// HooksPath gives the path of the file in which Claude Code reads the hooks of SE, with the home folder home.
+func HooksPath(env map[string]string, home string) string {
+	return cmp.Or(strings.TrimSuffix(env["CLAUDE_CONFIG_DIR"], "/"), home+"/.claude") + "/skills/se/hooks/hooks.json"
+}
+
 // StartAt gives the first port to try for the user: the range's start plus a hash of the name, mod the range.
 func StartAt(user string) int {
 	h := fnv.New32a()
@@ -102,13 +110,13 @@ func StartAt(user string) int {
 	return First + int(h.Sum32()%uint32(Last-First+1))
 }
 
-// Choose gives the first port of the range, from the user's start and round the range, where nothing answers;
-// none: the error errid.HubPortNone.
-func Choose(user string, answers func(port int) bool) (int, error) {
+// Choose gives the first port of the range, from the port from on and round the range, that is not taken; none: the error
+// errid.HubPortNone.
+func Choose(from int, taken func(port int) bool) (int, error) {
 	n := Last - First + 1
-	s := StartAt(user) - First
+	s := max(from-First, 0)
 	for i := range n {
-		if p := First + (s+i)%n; !answers(p) {
+		if p := First + (s+i)%n; !taken(p) {
 			return p, nil
 		}
 	}
@@ -261,7 +269,7 @@ type Setup struct {
 	Again bool
 	// Patience is how long a port that is taken may take to get free: the door of a hub that crashed closes.
 	Patience time.Duration
-	// Refuse takes an error the program runs on with: a taken port, a broken hook.json. nil drops it.
+	// Refuse takes what the person must know: a door that moved, for its port was taken; no free port; a broken hook.json. nil drops it.
 	Refuse func(*msg.Refusal)
 }
 
@@ -269,8 +277,8 @@ type Setup struct {
 var errOpen = errors.New("no hook.json: no door")
 
 // socket opens the socket of the door, and gives it with the config of the door: with SE_HUB_DIR on a random port with a
-// new token, written to hook.json in that folder (H4); else on the port and token of the person's hook.json (H3). A
-// *msg.Refusal says that the port is taken or hook.json is broken.
+// new token, written to hook.json in that folder (H4); else on the port and token of the person's hook.json (H3), or on the next free
+// port when another program holds that one. A *msg.Refusal says that no port is free or hook.json is broken.
 func (s Setup) socket() (net.Listener, Config, error) {
 	path := ConfigPath(s.Env, s.GOOS, s.Home)
 	var cfg Config
@@ -298,9 +306,11 @@ func (s Setup) socket() (net.Listener, Config, error) {
 	for end := time.Now().Add(s.Patience); err != nil && time.Now().Before(end); ln, err = s.Listen(addr(cfg.Port)) {
 		clock.Real{}.Sleep(handPause)
 	}
+	if err != nil && !isolated {
+		ln, cfg, err = s.move(path, cfg)
+	}
 	if err != nil {
-		return nil, cfg, refusal(errid.HubPortTaken, "the port "+strconv.Itoa(cfg.Port)+" of SE's local door is taken: "+err.Error(),
-			"SE listens on the port of hook.json; while it does not, every hook passes", Remedy)
+		return nil, cfg, err
 	}
 	if isolated {
 		cfg.Port = ln.Addr().(*net.TCPAddr).Port
@@ -312,8 +322,28 @@ func (s Setup) socket() (net.Listener, Config, error) {
 	return ln, cfg, nil
 }
 
-// Open starts the door on its socket (Setup.socket). No hook.json: no door. A taken port or a broken hook.json goes to
-// Refuse, and the program runs on with no door (H7). stop closes the door.
+// move opens the socket on the next free port of the range, and writes that port where the hooks read it: hook.json, and the hooks
+// file of Claude Code. A session that is open keeps the port it read at its start.
+func (s Setup) move(path string, cfg Config) (net.Listener, Config, error) {
+	var ln net.Listener
+	port, err := Choose(cfg.Port+1, func(p int) bool { var err error; ln, err = s.Listen(addr(p)); return err != nil })
+	if err != nil {
+		return nil, cfg, err
+	}
+	now := Config{Port: port, Token: cfg.Token, was: cfg.Port}
+	if err := s.Write(path, now.Bytes()); err != nil {
+		_ = ln.Close()
+		return nil, cfg, err
+	}
+	hooks := HooksPath(s.Env, s.Home)
+	if b, err := s.Read(hooks); err == nil && s.Env[HubDirEnv] == "" { // that file is of the hub of the person alone
+		_ = s.Write(hooks, bytes.ReplaceAll(b, []byte(addr(cfg.Port)+"/"), []byte(addr(port)+"/")))
+	}
+	return ln, now, nil
+}
+
+// Open starts the door on its socket (Setup.socket). No hook.json: no door. A broken hook.json and a range with no free port go to
+// Refuse, and the program runs on with no door (H7). A door that moved is told too. stop closes the door.
 func Open(s Setup) (stop func(), err error) {
 	nothing := func() {}
 	ln, cfg, err := s.socket()
@@ -328,6 +358,10 @@ func Open(s Setup) (stop func(), err error) {
 		return nothing, nil
 	case err != nil:
 		return nothing, err
+	}
+	if was := cmp.Or(s.Env[wasEnv], strconv.Itoa(cfg.was)); was != "0" && s.Refuse != nil {
+		s.Refuse(refusal(errid.HubPortTaken, "another program holds the port "+was+" of SE's hooks, so SE took the port "+strconv.Itoa(cfg.Port),
+			"the sentinel checks each tool call; a session that was open before still asks the old port", "start each open session again"))
 	}
 	d := New(cfg)
 	for name, r := range s.Routes {
@@ -473,15 +507,15 @@ func (k *kept) Close() error {
 // Setup.Write.
 func OpenReal(env map[string]string, s *Socket, write func(string, []byte) error, routes map[string]Route, touch func(), refuse func(*msg.Refusal)) (func(), error) {
 	x := onMachine(env, s, write)
-	x.Routes, x.Touch, x.Refuse, x.Patience = routes, touch, refuse, freeWait
+	x.Routes, x.Touch, x.Refuse = routes, touch, refuse
 	return Open(x)
 }
 
-// freeWait is Setup.Patience on a real machine.
-const freeWait = time.Second
+// freeWait is Setup.Patience on a real machine: long, for a door that moves is lost to the sessions that are open.
+const freeWait = 3 * time.Second
 
 // onMachine gives what the socket s needs of this machine.
 func onMachine(env map[string]string, s *Socket, write func(string, []byte) error) Setup {
 	home, _ := os.UserHomeDir()
-	return Setup{Env: env, GOOS: runtime.GOOS, Home: home, Read: os.ReadFile, Write: write, Listen: s.listen, Again: s.File != nil, Mark: s.mark}
+	return Setup{Env: env, GOOS: runtime.GOOS, Home: home, Read: os.ReadFile, Write: write, Listen: s.listen, Patience: freeWait, Again: s.File != nil, Mark: s.mark}
 }

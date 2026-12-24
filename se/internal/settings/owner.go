@@ -345,6 +345,10 @@ func notInForce(probs []*msg.Refusal) []msg.Message {
 	seen := map[string]bool{}
 	for _, p := range probs {
 		f := finding(RuleNotInForce, p)
+		if p.ID == errid.SettingsOldName {
+			f = finding(p.ID.String(), p)
+			f.Severity = "error"
+		}
 		if seen[f.ID] {
 			continue
 		}

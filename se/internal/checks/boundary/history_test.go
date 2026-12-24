@@ -29,7 +29,7 @@ func readers() map[string]string {
 		"internal/checks/ripple.go lastPush WithTrailer":       "by itself, on the dev branch of a project with no remote; " + search,
 		"internal/checks/ripple.go looksFrom WithTrailer":      "by itself, before the first push of a new SE project; " + search,
 		"internal/checks/ripple.go at WithTrailer":             "by itself, while a look is open: the commits that are not pushed; " + search,
-		"internal/guard/send.go pushes Outgoing":               push + ", at a git push of an agent",
+		"internal/sentinel/send.go pushes Outgoing":            push + ", at a git push of an agent",
 		"internal/land/send.go kept Outgoing":                  push,
 		"internal/private/send.go Outgoing Outgoing":           push,
 		"internal/private/send.go Goes Outgoing":               push,
@@ -78,7 +78,7 @@ func TestWhoReadsTheHistory(t *testing.T) {
 	}
 	left := readers()
 	err := walkGo(os.DirFS(module(t)), "the list of who reads the history", func(fset *token.FileSet, p string, f *ast.File) {
-		if strings.HasPrefix(p, "internal/io/") || strings.HasPrefix(p, "internal/testkit/") || strings.HasPrefix(p, "tests/") {
+		if strings.HasPrefix(p, "internal/io/") || strings.HasPrefix(p, "internal/gate/") || strings.HasPrefix(p, "internal/testkit/") || strings.HasPrefix(p, "tests/") {
 			return
 		}
 		for _, d := range f.Decls {

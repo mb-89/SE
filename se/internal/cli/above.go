@@ -10,7 +10,7 @@ import (
 )
 
 // InOption names, before the command, the project that a call of se is for, in a folder above several: se --in ant next. The
-// hook of the agent writes it, after the guard of that project judged the call.
+// hook of the agent writes it, after the sentinel of that project judged the call.
 const InOption = "--in"
 
 // reach says of how many projects a command is.
@@ -73,7 +73,7 @@ type Act struct {
 
 // ActOf decides for which of the projects ps, in the folder dir, the call of se with the words after se is. last is the
 // repository in which the session worked last, "" when that is not known; same says whether two names are of one folder.
-// It is the one decision: the hook asks it before the guard, which judges the call in these projects, and writes the answer
+// It is the one decision: the hook asks it before the sentinel, which judges the call in these projects, and writes the answer
 // into the call (InOption); a call with no hook asks it itself, with no last.
 func ActOf(words []string, dir string, ps []sio.Checkout, last string, same func(a, b string) bool) Act {
 	in, words := Options(words)

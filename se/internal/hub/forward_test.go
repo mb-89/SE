@@ -55,7 +55,7 @@ func newHostRig(t *testing.T) *hostRig {
 		t.Fatal(err)
 	}
 	f, err := newForward(conn, Host{Workspace: func(string) (sio.Hub, bool) { return keptBus{h.bus}, true },
-		Touch: func() {}, Finding: func(msg.Finding) {}, Clear: func(string) {}, Session: func(string, bool) {}}, []string{"probe", "clock", "checks", "vc", "agent"})
+		Touch: func() {}, Finding: func(msg.Finding) {}, Clear: func(string) {}, Session: func(string, bool) {}}, []string{"probe", "clock", "sentinel", "vc", "agent"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -137,10 +137,10 @@ func TestForwardedPortActsAsTheInstance(t *testing.T) {
 	if err := writer.Write(clock.Name, clock.Message(at)); err != nil {
 		t.Fatalf("write as clock: %v", err)
 	}
-	if v, err := h.port("checks").Read(clock.Name); err != nil || !v.Provided {
+	if v, err := h.port("sentinel").Read(clock.Name); err != nil || !v.Provided {
 		t.Fatalf("the bus did not get the write: %+v %v", v, err)
 	}
-	reader, _ := hb.Port("checks")
+	reader, _ := hb.Port("sentinel")
 	v, err := reader.Read(clock.Name)
 	if err != nil || !v.Provided || v.Messages[0].(*msg.State).Values["minute"] != "2026-01-01T09:30Z" {
 		t.Fatalf("read as checks: %+v %v", v, err)
@@ -298,7 +298,7 @@ func TestForwardRefusesAnotherInstance(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer end()
-	other, _ := hb.Port("checks") // a right instance of the wiring, and none of the module host
+	other, _ := hb.Port("sentinel") // a right instance of the wiring, and none of the module host
 	watch := func(p sio.HubPort) error { _, err := p.Watch(clock.Name, func(sio.Value) {}); return err }
 	answer := func(p sio.HubPort, name string) error {
 		_, err := p.Answer(name, func(msg.Message) ([]msg.Message, error) {
@@ -332,7 +332,7 @@ func TestForwardRefusesAnotherInstance(t *testing.T) {
 	if err := answer(vc, "ids/take"); err != nil {
 		t.Errorf("answer as vc, which the module host runs: %v", err)
 	}
-	if v, err := h.port("checks").Count(findingsSet); err != nil || v.Counts["error"] != 0 {
+	if v, err := h.port("sentinel").Count(findingsSet); err != nil || v.Counts["error"] != 0 {
 		t.Errorf("the refused write came through: %+v %v", v.Counts, err)
 	}
 }
@@ -374,7 +374,7 @@ func TestTheFirstReadAfterAStartFindsTheParts(t *testing.T) {
 		hub.killing.Do(func() { close(hub.done) })
 		<-hub.ended
 	}()
-	if v, err := portOf(t, b, "checks").Read(clock.Name); err != nil || !v.Provided {
+	if v, err := portOf(t, b, "sentinel").Read(clock.Name); err != nil || !v.Provided {
 		t.Errorf("the first read: %+v %v; want the value that the part wrote at its start", v, err)
 	}
 }

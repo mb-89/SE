@@ -8,11 +8,11 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/msg"
-	"se/internal/process/guards/line"
+	"se/internal/sentinel/line"
 )
 
-// moveMark is the act that a tool call does when it moves the mark of the backlog, in or out (F53.a). The guard has it as
-// guard.MoveMark.
+// moveMark is the act that a tool call does when it moves the mark of the backlog, in or out (F53.a). The sentinel has it as
+// sentinel.MoveMark.
 const moveMark = "item/backlog"
 
 // aMark is the line of the mark, as a shell line may write it.
@@ -26,10 +26,10 @@ type Reader func(page []byte) (item bool, reason string, parked bool)
 // none. It reads the file that the call writes, and no other.
 func Mark(f sio.Files, ev sio.Event, read Reader) string {
 	if a, ok := Action(ev); ok && ev.Kind == "pre-tool" && shells()[ev.Name] != "" {
-		return marked(f, a, func(t string) (string, bool) { return page(f, ev, t) }, read)
+		return marked(f, a, func(t string) (string, bool) { p, ok := in(f, ev, t); return p, ok && strings.HasSuffix(p, ".md") }, read)
 	}
-	old, text, ok := edited(f, ev)
-	if !ok {
+	p, old, text, ok := edited(f, ev)
+	if !ok || !strings.HasSuffix(p, ".md") {
 		return ""
 	}
 	_, was, before := read([]byte(old))
@@ -40,12 +40,19 @@ func Mark(f sio.Files, ev sio.Event, read Reader) string {
 	return ""
 }
 
-// Words says whether the tool call ev is an edit that leaves the data of a document as it is: its front matter and its
-// blocks of SE (```se:). se doc patch changes the data and no word around it, so the guard lets such an edit through.
-func Words(f sio.Files, ev sio.Event) bool {
-	old, text, ok := edited(f, ev)
-	return ok && old != "" && dataIn(old) == dataIn(text)
+// Edit gives the text of the file of the project as the tool call ev will leave it, "" for any other call and for a very long one.
+// words: the edit leaves the data of a document as it is: its front matter and its blocks of SE (```se:). se doc patch changes the
+// data and no word around it, so the sentinel lets such an edit through.
+func Edit(f sio.Files, ev sio.Event) (text string, words bool) {
+	p, old, text, ok := edited(f, ev)
+	if len(text) > maxText {
+		text = ""
+	}
+	return text, ok && strings.HasSuffix(p, ".md") && old != "" && dataIn(old) == dataIn(text)
 }
+
+// maxText bounds the text that goes to the sentinel.
+const maxText = 1 << 20
 
 // dataIn gives the lines of a document that hold its data, with their fences.
 func dataIn(text string) string {
@@ -70,48 +77,48 @@ func dataIn(text string) string {
 	return out.String()
 }
 
-// page gives the page t of the project that the call ev names, as a path in it.
-func page(f sio.Files, ev sio.Event, t string) (string, bool) {
+// in gives the file t of the project that the call ev names, as a path in it.
+func in(f sio.Files, ev sio.Event, t string) (string, bool) {
 	if !filepath.IsAbs(t) && !strings.HasPrefix(t, "/") {
 		t = filepath.Join(ev.Cwd, t)
 	}
 	p, err := f.Rel(t)
-	return p, err == nil && strings.HasSuffix(p, ".md")
+	return p, err == nil
 }
 
-// edited gives the text of the page that a tool of the harness writes, before ("" for a new one) and after; false for any other call.
-func edited(f sio.Files, ev sio.Event) (before, after string, ok bool) {
-	var in struct {
+// edited gives the file that a tool of the harness writes, with its text before ("" for a new one) and after; false for any other call.
+func edited(f sio.Files, ev sio.Event) (p, before, after string, ok bool) {
+	var a struct {
 		File    string  `json:"file_path"`
 		Content *string `json:"content"`
 		change
 		Edits []change `json:"edits"`
 	}
-	if ev.Kind != "pre-tool" || json.Unmarshal([]byte(ev.Args), &in) != nil {
-		return "", "", false
+	if ev.Kind != "pre-tool" || json.Unmarshal([]byte(ev.Args), &a) != nil {
+		return "", "", "", false
 	}
-	p, ok := page(f, ev, in.File)
-	if in.File == "" || !ok {
-		return "", "", false
+	p, ok = in(f, ev, a.File)
+	if a.File == "" || !ok {
+		return "", "", "", false
 	}
 	b, _ := f.Read(p) // none: a new file
 	text := strings.ReplaceAll(string(b), "\r\n", "\n")
 	switch ev.Name {
 	case "Write":
-		if in.Content == nil {
-			return "", "", false
+		if a.Content == nil {
+			return "", "", "", false
 		}
-		text = *in.Content
+		text = *a.Content
 	case "Edit":
-		text = in.on(text)
+		text = a.on(text)
 	case "MultiEdit":
-		for _, c := range in.Edits {
+		for _, c := range a.Edits {
 			text = c.on(text)
 		}
 	default:
-		return "", "", false
+		return "", "", "", false
 	}
-	return string(b), text, true
+	return p, string(b), text, true
 }
 
 // change is one replacement of an edit.
@@ -147,7 +154,7 @@ func marked(f sio.Files, a *msg.Action, rel func(string) (string, bool), read Re
 	if !ok || !strings.Contains(l.Text, "backlogged") {
 		return ""
 	}
-	for _, t := range line.Read(l, nil, rel, nil, nil, nil).Targets {
+	for _, t := range line.Read(l, nil, rel, nil, nil).Targets {
 		p, ok := rel(t)
 		if !ok {
 			continue

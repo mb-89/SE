@@ -1,6 +1,6 @@
 // finding.go is CK1.1: every check speaks one finding shape, msg.Finding of MSG1.1, with a severity and four parts
 // (cause, expectation, remedy, link; Q5). It gives the id rule, the link rule, a constructor, the shape
-// of the rules of levels(), and the messages of findings/checks.
+// of the rules of levels(), and the messages of findings/sentinel.
 package checks
 
 import (
@@ -11,13 +11,14 @@ import (
 
 	"se/internal/errid"
 	"se/internal/msg"
+	"se/internal/resolve"
 )
 
 // The values the checks write. FindingsName holds the findings of the project, thousands in a large one. FaultsName
 // holds SE's own faults (OwnFault), a few at most. A hook and each line of the op log need SE's own faults
 // only, so their cost does not grow with the project.
 const (
-	FindingsName = "findings/checks"
+	FindingsName = "findings/sentinel"
 	FaultsName   = "findings/se"
 	familyName   = "findings/*" // of every part
 )
@@ -86,11 +87,14 @@ func Expectation(rule string) (string, bool) {
 // Shape gives an old finding (api.Finding) the one shape. A closed finding (no cause) and a rule with no
 // expectation are refused.
 func Shape(f Finding) (msg.Finding, error) {
+	if f.Severity == resolve.LevelBlock { // what it did not stop is a finding of the highest level
+		f.Severity = "critical"
+	}
 	e, ok := Expectation(f.Rule)
 	if !ok {
 		return msg.Finding{}, msg.Refuse(errid.ChecksFindingRule,
 			"the rule "+f.Rule+" has no expectation",
-			"the entry of a rule in the errors: of its module.yaml says what it expects",
+			"the entry of a rule in the rules: of its module.yaml says what it expects",
 			"add expects: to the entry "+f.Rule)
 	}
 	if strings.TrimSpace(f.Cause) == "" {

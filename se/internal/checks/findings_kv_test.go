@@ -19,7 +19,7 @@ import (
 	"se/internal/io/vcs"
 )
 
-// The suite of CK1.5: the open findings live in the hub value findings/checks, not in a file. It runs on the
+// The suite of CK1.5: the open findings live in the hub value findings/sentinel, not in a file. It runs on the
 // hub's daemon in this process, with a fake clock.
 
 // kvHub gives a hub that opens a new bus on the same machine after each Close, as each se command does: a

@@ -58,7 +58,7 @@ func TestSetupWithAFault(t *testing.T) {
 			c.given(good)
 			c.command(good)
 			want := state(good)
-			faults.Command(t, func() (sio.IO, func(cli.Answer) error) {
+			faults.Command(t, func(t *testing.T) (sio.IO, func(cli.Answer) error) {
 				x, _ := machine(t)
 				c.given(x)
 				return x, func(a cli.Answer) error {

@@ -27,8 +27,8 @@ func TestContractSessionEventsCompaction(t *testing.T) {
 // kit's check.
 func TestContractSessionEventsInvariant(t *testing.T) {
 	h := hubkit.New(t, Instance)
-	for range 3 {
-		h.Script(hubkit.Call{Name: "guard/check", Reply: reply(allow())})
+	for range 4 { // three calls, and the end of the one of the shell
+		h.Script(hubkit.Call{Name: "sentinel/check", Reply: reply(allow())})
 	}
 	n := 0
 	for _, ev := range events(t) {

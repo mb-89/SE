@@ -15,20 +15,20 @@ import (
 	"se/internal/agent/start"
 	"se/internal/agent/statusbar"
 	"se/internal/agent/typed"
-	"se/internal/guard"
 	sio "se/internal/io"
 	harnessio "se/internal/io/harness"
 	"se/internal/io/localdoor"
 	"se/internal/module"
 	"se/internal/msg"
 	"se/internal/resolve"
+	"se/internal/sentinel"
 )
 
 // filters is the filter table (H8, DEC-U84): the hook events the agent module catches. Any other event passes at
-// once, with no hub call. PreToolUse goes to guard/check (the sentinel's name today); the session events go to
+// once, with no hub call. PreToolUse goes to sentinel/check (the sentinel's name today); the session events go to
 // session/events; the prompt events go to the typed commands (AB6); a tool call that ended goes to the checks (Work).
 func filters() map[string]bool {
-	return map[string]bool{"PreToolUse": true, "PostToolUse": true, "SessionStart": true, "PreCompact": true, "SessionEnd": true,
+	return map[string]bool{"PreToolUse": true, "PostToolUse": true, "PostToolUseFailure": true, "SessionStart": true, "PreCompact": true, "SessionEnd": true,
 		"UserPromptSubmit": true, "UserPromptExpansion": true}
 }
 
@@ -51,7 +51,7 @@ type Place struct {
 	// InRepo says whether the folder is in a Git repository; nil: it is. Without one there is no SE project, with
 	// se.yaml or not (C13).
 	InRepo func() bool
-	// Foreign judges a call when the folder is no SE project: a verdict that refuses it, or nil (guard.Foreign). nil:
+	// Foreign judges a call when the folder is no SE project: a verdict that refuses it, or nil (sentinel.Foreign). nil:
 	// each such call passes.
 	Foreign func(a *msg.Action) *msg.Verdict
 	// Mark reads the mark of the backlog on a page; nil: no call is judged for it.
@@ -90,8 +90,6 @@ type Bridge struct {
 	Above *Above
 	// Scans says whether SE has projects below the folder, so that the calls of a session there count too (Missed); nil: no.
 	Scans func(cwd string) bool
-	// Folder says whether an absolute path is a folder now; nil: each is.
-	Folder func(abs string) bool
 	// Session tells the daemon that the harness session id is open (true) or ended (false) (HUB1.11); nil: nobody
 	// listens.
 	Session func(id string, open bool)
@@ -194,7 +192,7 @@ func (b Bridge) passed(body []byte) {
 func (b Bridge) scan(harness, transcript, event, session, cwd string, env map[string]string, p Place) {
 	b.Missed.scan(transcript, event, func(n int) {
 		if p.Passed != nil {
-			p.Passed(n, "SE did not run, or ended while it held them")
+			p.Passed(n, "SE did not run, or its parts did not")
 		}
 	}, func(file string) {
 		if p.Work == nil {
@@ -331,7 +329,7 @@ func (b Bridge) route(harness string, body []byte, header func(key string) strin
 				places = append(places, q)
 			}
 		}
-		if act.Args != ev.Args { // the guard judges the call with the answer in it
+		if act.Args != ev.Args { // the sentinel judges the call with the answer in it
 			body = put(body, "tool_input", json.RawMessage(act.Args))
 			if _, _, ok := toolOf(ev); ok {
 				_, input, _ = harnessio.Real{}.Answer(sio.Answer{Event: ev.Kind, Input: act.Args})
@@ -372,6 +370,10 @@ func (b Bridge) places(ev sio.Event, env map[string]string, p Place) []Place {
 	if !ok {
 		return []Place{p}
 	}
+	where := sentinel.Where(a, env)
+	if sentinel.Crowded(a, where) { // no look at any: the sentinel refuses it
+		return []Place{p}
+	}
 	var out []Place
 	var tops []string
 	own := false
@@ -381,7 +383,7 @@ func (b Bridge) places(ev sio.Event, env map[string]string, p Place) []Place {
 			b.Above.Take(ev.Chat, last)
 		}
 	}()
-	for _, abs := range guard.Where(a, env, b.Folder) {
+	for _, abs := range where {
 		if p.Top != "" && strings.HasPrefix(abs+"/", p.Top+"/") && p.project() { // no look at the disk
 			own, last = true, p.Top
 			continue

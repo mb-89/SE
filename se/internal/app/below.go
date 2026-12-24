@@ -22,7 +22,7 @@ type part struct {
 }
 
 // below gives the projects one folder down that answer the command args, in a folder that is no repository: a session with
-// several repositories starts there (cli.ActOf). in names the project, as the hook of the agent wrote it after the guard of
+// several repositories starts there (cli.ActOf). in names the project, as the hook of the agent wrote it after the sentinel of
 // that project judged the call. The words of a project are its own: a path counts from its top. alone: the command is for one
 // project, and why says why this one. The answer is a refusal when nobody knows which. No parts and no answer: the command
 // works where it stands, as in a project.

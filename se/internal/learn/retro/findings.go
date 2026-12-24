@@ -67,7 +67,7 @@ const (
 func Classes(r Report) []Class {
 	shares, _ := Shares(r.Chats)
 	same, seqs := Repeats(r.Chats, RepeatMin)
-	refusals, overrides, _ := Guards(r.Chats, r.Ops)
+	refusals, overrides, _ := Rules(r.Chats, r.Ops)
 	var out []Class
 	add := func(name string, fs []Finding) {
 		if len(fs) > 0 {
@@ -139,7 +139,7 @@ func Classes(r Report) []Class {
 				"tell the agent the rule before the call; when the refusal is wrong, make it a test"))
 		}
 	}
-	add("Guards that refuse again and again", fs)
+	add("rules that refuse again and again", fs)
 
 	fs = nil
 	for _, w := range Worths(r.Chats) {
@@ -148,13 +148,13 @@ func Classes(r Report) []Class {
 				"narrow its pattern, with these calls as its tests; leave it on"))
 		}
 	}
-	add("Guards that cost more than they save", fs)
+	add("rules that cost more than they save", fs)
 
 	fs = nil
 	for _, g := range overrides {
-		fs = append(fs, plan(code(g.Name), count(g.Count, "override", "overrides"), "fix the guard, or switch it on again"))
+		fs = append(fs, plan(code(g.Name), count(g.Count, "override", "overrides"), "fix the rule, or switch it on again"))
 	}
-	add("Guards that were overridden", fs)
+	add("rules that were overridden", fs)
 
 	fs = nil
 	for _, s := range r.SwitchedOff {

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"se/internal/sentinel"
 	"slices"
 	"strconv"
 	"strings"
@@ -26,7 +27,7 @@ import (
 )
 
 // owner is E8 as the files module names the owner of .se/releases/ (C02).
-const owner = checks.ModuleName
+const owner = sentinel.ModuleName
 
 // releases is the folder of the release records.
 const releases = ".se/releases/"
@@ -235,6 +236,15 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		own := f.Rule == checks.FailRule && f.Path == "se push" // closes when this push answers
 		return f.Severity == "info" || own
 	})
+	others, err := checks.Beside(x) // such as a setting that SE does not know: the project meant something, and the release would not do it
+	if err != nil {
+		return stopped(err, "read the open findings")
+	}
+	for _, f := range others { // one that names no file is of this machine
+		if f.Severity != "info" && slices.Contains(files, f.Path) {
+			open = append(open, f)
+		}
+	}
 	risks, err := learn.HighRisks(x.Files)
 	if err != nil {
 		return stopped(err, "read the RAID register")
@@ -606,7 +616,7 @@ func record(version, branch string, items []string) []byte {
 func checkedRecord(version, branch string, items []string) (string, []byte, *cli.Answer) {
 	p, b := releases+version+".yaml", record(version, branch, items)
 	if bad := checks.ReleaseProblems(p, b); len(bad) > 0 {
-		a := cli.Refuse(errid.ReleaseRecord, "no tag: the release record is wrong: "+bad[0].Cause, bad[0].Remedy)
+		a := cli.Refuse(errid.ReleaseRecordForm, "no tag: the release record is wrong: "+bad[0].Cause, bad[0].Remedy)
 		return p, b, &a
 	}
 	return p, b, nil

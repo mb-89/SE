@@ -240,7 +240,7 @@
     exit: 2
     stderr_contains: [only the person changes settings]
     remedy: /se:cfg set rule.chk-035.level warning
-    unchanged: [.se/op.log, '{hub}/findings/checks']
+    unchanged: [.se/op.log, '{hub}/findings/sentinel']
   status: ready
   wave: 2
   note: 'Two steps in the runner (by: agent): the door''s event for the command, then the run of the command the door gives back, with no session-start variables (lookback-2 M1, lookback-3 #3). The door may also refuse the call itself; both answers are a refusal with this remedy.'
@@ -294,7 +294,7 @@
     exit: 2
     stderr_contains: [se.yaml]
     remedy: /se:cfg
-    unchanged: [.se/op.log, '{hub}/findings/checks']
+    unchanged: [.se/op.log, '{hub}/findings/sentinel']
   status: ready
   note: 'The files module''s shell block list refuses a write of se.yaml by a shell command (C36 notes, C29). The write by the Write tool is F12.vb (lookback-1 #13).'
   wave: 2

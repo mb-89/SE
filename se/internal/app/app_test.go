@@ -3,6 +3,7 @@ package app
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"maps"
 	"se/internal/resolve"
 	"se/internal/testkit/fivesteps"
@@ -15,6 +16,8 @@ import (
 
 	"se/internal/api"
 	"se/internal/checks"
+	"se/internal/errid"
+	"se/internal/gate"
 	"se/internal/help"
 	"se/internal/hub"
 	sio "se/internal/io"
@@ -164,7 +167,7 @@ func daemon(t *testing.T, x sio.IO) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	owner, err := (&settings.Service{Port: sp, Files: x.Files}).Serve(x.Clock)
+	owner, err := (&settings.Service{Port: sp, Files: gate.For(settings.ModuleName, x).Files}).Serve(x.Clock)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -174,7 +177,8 @@ func daemon(t *testing.T, x sio.IO) {
 		t.Fatal(err)
 	}
 	itemindex.Serve(t, b, x.Files, x.VCS)
-	w := vc.Workspace{Files: x.Files, VCS: x.VCS, IDs: vc.NewIDs(), By: files.Owners(resolve.BuiltinTable().Owners).Owner("se.yaml"),
+	own := gate.For(vc.ModuleName, x)
+	w := vc.Workspace{Files: own.Files, VCS: own.VCS, IDs: vc.NewIDs(), By: files.Owners(resolve.BuiltinTable().Owners).Owner("se.yaml"),
 		Branches: vc.NewBranchIDs(),
 		Used: func(prefix string, ids []string) ([]string, int, error) {
 			return items.AskUsed(b, vc.ModuleName, prefix, ids)
@@ -184,13 +188,16 @@ func daemon(t *testing.T, x sio.IO) {
 		t.Fatal(err)
 	}
 	t.Cleanup(stopTake)
-	t.Cleanup(work.Start(x.Dir, x.Files, b))
+	t.Cleanup(work.Start(x.Dir, gate.For(work.ModuleName, x).Files, b))
 	t.Cleanup(answering(t, x))
 }
 
 func run(x sio.IO, stdin string, args ...string) (int, string, string) {
 	var out, errs strings.Builder
 	code := Run(args, strings.NewReader(stdin), &out, &errs, x)
+	if strings.Contains(out.String()+errs.String(), errid.ModuleDoorUnnamed.String()) { // no test here is about a refused door
+		panic(fmt.Sprintf("se %q: a module touches what its manifest does not name: %s%s", args, out.String(), errs.String()))
+	}
 	return code, out.String(), errs.String()
 }
 
@@ -611,7 +618,7 @@ func places(t *testing.T) map[string]func() (sio.IO, *files.Fake) {
 }
 
 // Finding 1 of the CR-9 review (C13 error 1, CR-9 K1): the mode is SE only in a Git repository with se.yaml at its
-// root. The guard's own tests show that it passes each call of a foreign project.
+// root. The sentinel's own tests show that it passes each call of a foreign project.
 func TestNoRepositoryIsForeign(t *testing.T) {
 	for name, make := range places(t) {
 		x, _ := make()

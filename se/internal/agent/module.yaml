@@ -6,7 +6,7 @@ short: agt # the prefix of all that the module registers
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
 gone: [8, 9, 10, 11, 12]
-errors:
+rules:
   - id: agt-001
     name: agent.command.place
     description: The command cannot be typed in a session.
@@ -65,7 +65,16 @@ errors:
 # changes it with components.se.connect.<element>.<port>.
 title: "Agent binding"
 note: "the status bar is drawn here from work/state, install/record and notes/open; the agent's own short text stays inside this element"
-io: ["harness"]
+io: # each outside thing that the module reads or changes, and what for
+  harness: the event of each tool call, and the texts of a chat
+  project-files: the state of the work for the start of a session and the status bar; it adds a line to the log of the session
+  se-yaml read-only: whether this is a project of SE, and its settings
+  vcs: whether a repository is here, its branch, and whether a release is due; the start of a session puts the hooks of SE into Git
+  history read-only: the commits since the last retro, and the steps that a commit records, for the notes of the status bar
+  installation: which SE is installed; it writes the list of the projects that the status bar shows
+  go: the tests that a change of the session touches, while the session is quiet
+  programs: the same tests in a project that is not in Go
+  home-folder read-only: the words of the person that must not leave the machine
 proof: ["typed command"]
 outside:
   harness: {what: "the agent harness: ACP, hooks, its headless command line (a process), MCP"}
@@ -79,9 +88,7 @@ ports:
   release: {port: in state, name: release/status}
   install: {port: in item, name: install/record}
   notes: {port: in note, name: notes/open}
-  start: {port: answer request session, name: session/start}
-  ask: {port: answer request answer, name: person/ask}
-  guard: {port: call action verdict, name: guard/check}
+  sentinel: {port: call action verdict, name: sentinel/check}
   next: {port: call request answer, name: next/get}
   cfg-get: {port: call request settings, name: cfg/get}
   cfg-set: {port: call request settings, name: cfg/set}
@@ -122,7 +129,7 @@ hooks:
   - {event: UserPromptExpansion, door: true}
   - {event: UserPromptSubmit, door: true}
   - {event: PostToolUse, matcher: "Write|Edit|MultiEdit", door: true}
-  - {event: PostToolUse, matcher: "Bash|PowerShell|mcp__.*__se_new", door: true} # it can have made a project, which the bar shows then
+  - {event: PostToolUse, matcher: "Bash|PowerShell|Monitor|mcp__.*__se_new", door: true} # the sentinel looks at what the call left; and it can have made a project, which the bar shows then
   - {event: PreCompact, door: true}
   - {event: SessionEnd, door: true}
 # The agent files of the module (E5), from its folder.

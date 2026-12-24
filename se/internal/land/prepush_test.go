@@ -4,7 +4,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 
@@ -12,6 +11,7 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/vcs"
+	"se/internal/state"
 )
 
 // lineTo gives the line of Git's hook for a push of what is checked out to the branch, which the remote has at far.
@@ -182,36 +182,28 @@ func TestSeededPushByHandRefused(t *testing.T) {
 	}
 }
 
-// The hook is off until a person switches it on: then the project holds the script, and the clone names its folder. A clone
-// with hooks of its own stays as it is.
+// The check is off until a person switches it on: then the hook of SE asks it in this clone. A clone with hooks of its own stays as it is.
 func TestTheHookIsSwitchedOnByAPerson(t *testing.T) {
-	x, tree, g := world(t)
+	x, _, g := world(t)
+	x.Install = "/se"
 	asked(x, lineTo(t, x, "main", none))
-	if folder, _, _ := g.Hooks(); folder != "" {
-		t.Fatalf("switched on by itself: %q", folder)
+	if g.Config(OnKey) != "" {
+		t.Fatal("switched on by itself")
 	}
-	a := PrePush(x, schema(), []string{"--on"}, nil)
-	b, _ := tree.Read(".githooks/pre-push")
-	attr, _ := tree.Read(".gitattributes")
-	if folder, _, _ := g.Hooks(); a.Kind != cli.Done || folder != ".githooks" || string(b) != hookScript || !strings.Contains(string(attr), ".githooks/* text eol=lf") ||
-		!strings.Contains(a.Result, "wrote .githooks/pre-push, .gitattributes") {
-		t.Errorf("%+v %q", a, folder)
+	if a := PrePush(x, schema(), []string{"--on"}, nil); a.Kind != cli.Done || g.Config(OnKey) != "true" || !strings.Contains(g.Config("hook.pre-push"), OnKey) {
+		t.Errorf("%+v", a)
 	}
 	if a := PrePush(x, schema(), []string{"--on"}, nil); a.Kind != cli.Done || strings.Contains(a.Result, "wrote") {
 		t.Errorf("again: %+v", a)
 	}
-	for where, set := range map[string]func(){".git/hooks": func() { g.SetOwnHook() }, ".husky": func() { _ = g.SetHooks(".husky") }} {
-		x, tree, g = world(t)
-		set()
-		was, _, _ := g.Hooks()
-		if a := PrePush(x, schema(), []string{"--on"}, nil); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, " in "+where+":") || !strings.Contains(a.Note.Remedy, "se pre-push") {
-			t.Errorf("a hook of its own: %+v", a)
+	for _, own := range []string{"core.hooksPath", "hook.pre-push"} {
+		x, _, g = world(t)
+		x.Install = "/se"
+		if err := g.SetConfig(own, "#!/bin/sh\nmake lint\n"); err != nil {
+			t.Fatal(err)
 		}
-		if _, err := tree.Read(".githooks/pre-push"); err == nil {
-			t.Error("the script was written beside the person's own hook")
-		}
-		if now, _, _ := g.Hooks(); now != was {
-			t.Errorf("the folder of the hooks is %q now", now)
+		if a := PrePush(x, schema(), []string{"--on"}, nil); a.Kind != cli.Refusal || !strings.Contains(a.Note.Remedy, "se pre-push") || g.Config(OnKey) != "" || g.Config(own) != "#!/bin/sh\nmake lint\n" {
+			t.Errorf("%s of its own: %+v", own, a)
 		}
 	}
 }
@@ -237,121 +229,71 @@ func TestMachineryBeforeThePush(t *testing.T) {
 	}
 }
 
-// The script in SE's own repository is the one that SE writes.
-func TestTheScriptOfThisRepository(t *testing.T) {
-	b, err := os.ReadFile("../../../.githooks/pre-push")
-	if err != nil || string(b) != hookScript {
-		t.Errorf("%v; remedy: copy se/internal/land/pre-push.sh to .githooks/pre-push", err)
-	}
-}
-
-// F26.d: Git itself runs the script. A refusal of se (exit code 2) stops the push; a fault of se, a missing se, a se that is
-// older than the script and SE's own push do not. The lines of Git reach se.
+// F26.d: Git itself runs the hook. In a person's terminal it asks nobody before the switch. After it, a refusal of se (exit code 2) stops the
+// push; a fault of se, a missing se and SE's own push do not. The lines of Git reach se.
 func TestHookOfARealPush(t *testing.T) {
 	if os.Getenv("SE_REAL") != "1" {
 		t.Skip("real git: SE_REAL=1")
 	}
 	dir := t.TempDir()
-	proj, bin := filepath.Join(dir, "proj"), filepath.Join(dir, "bin")
+	proj, bin := filepath.Join(dir, "proj"), filepath.Join(dir, "home", "bin")
 	run := func(env []string, name string, args ...string) (string, error) {
 		c := exec.Command(name, args...)
 		c.Dir = proj
-		c.Env = append(append(os.Environ(), "GIT_AUTHOR_NAME=x", "GIT_AUTHOR_EMAIL=x@example.com", "GIT_COMMITTER_NAME=x", "GIT_COMMITTER_EMAIL=x@example.com"), env...)
+		c.Env = append(append(os.Environ(), "CLAUDECODE=", "GIT_AUTHOR_NAME=x", "GIT_AUTHOR_EMAIL=x@example.com", "GIT_COMMITTER_NAME=x", "GIT_COMMITTER_EMAIL=x@example.com"), env...)
 		b, err := c.CombinedOutput()
 		return string(b), err
 	}
-	for _, d := range []string{filepath.Join(proj, ".githooks"), bin} {
+	for _, d := range []string{proj, bin} {
 		if err := os.MkdirAll(d, 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := os.WriteFile(filepath.Join(proj, ".githooks", "pre-push"), []byte(hookScript), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	for _, c := range [][]string{{"init", "-q", "-b", "main"}, {"init", "-q", "--bare", "../far.git"}, {"remote", "add", "origin", "../far.git"}, {"add", "."}, {"commit", "-qm", "one"}} {
+	for _, c := range [][]string{{"init", "-q", "-b", "main"}, {"init", "-q", "--bare", "../far.git"}, {"remote", "add", "origin", "../far.git"}, {"commit", "-q", "--allow-empty", "-m", "one"}} {
 		if out, err := run(nil, "git", c...); err != nil {
 			t.Fatalf("git %v: %s", c, out)
 		}
 	}
 	r := vcs.At(proj)
-	if folder, active, err := r.Hooks(); folder != "" || active || err != nil {
-		t.Fatalf("a new clone: %q %v %v", folder, active, err)
-	}
-	if err := r.SetHooks(".githooks"); err != nil {
-		t.Fatal(err)
-	}
-	if folder, active, err := r.Hooks(); folder != ".githooks" || !active || err != nil {
-		t.Fatalf("switched on: %q %v %v", folder, active, err)
-	}
-	if out, _ := run(nil, "git", "ls-files", "-s", ".githooks"); !strings.HasPrefix(out, "100755 ") {
-		t.Errorf("Git does not know that the script can run: %s", out)
-	}
 	said := filepath.ToSlash(filepath.Join(dir, "said")) // sh takes a backslash away
-	answers := func(help, code string) {                 // the exit codes of se pre-push -h, and of the question
-		text := "#!/bin/sh\nif [ \"$*\" = 'pre-push -h' ]; then exit " + help + "; fi\n" +
-			"echo \"$@\" > '" + said + "'\ncat >> '" + said + "'\necho 'se: refused' >&2\nexit " + code + "\n"
+	answers := func(code string) {                       // the exit code of se
+		text := "#!/bin/sh\necho \"$@\" > '" + said + "'\ncat >> '" + said + "'\necho 'se: refused' >&2\nexit " + code + "\n"
 		if err := os.WriteFile(filepath.Join(bin, "se"), []byte(text), 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
-	dirs := []string{bin} // and the folders of PATH with no se: the stand-in, a script of sh, is the only one
-	for _, d := range filepath.SplitList(os.Getenv("PATH")) {
-		if found, _ := filepath.Glob(filepath.Join(d, "se*")); !slices.ContainsFunc(found, func(p string) bool {
-			return filepath.Base(p) == "se" || filepath.Base(p) == "se.exe"
-		}) {
-			dirs = append(dirs, d)
-		}
+	answers("2")
+	x := sio.IO{VCS: r, Install: filepath.ToSlash(filepath.Dir(bin))}
+	if missing := state.SetHooks(x, "release"); missing != "" {
+		t.Fatal(missing)
 	}
-	path := []string{"PATH=" + strings.Join(dirs, string(filepath.ListSeparator))}
-	answers("0", "2")
-	if out, err := run(path, "git", "push", "-q", "origin", "main"); err == nil || !strings.Contains(out, "se: refused") {
+	if out, err := run(nil, "git", "push", "-q", "origin", "main:before"); err != nil {
+		t.Errorf("before the switch: %s", out)
+	}
+	if a := hookOn(x, "release"); a.Kind != cli.Done {
+		t.Fatalf("%+v", a)
+	}
+	if out, err := run(nil, "git", "push", "-q", "origin", "main"); err == nil || !strings.Contains(out, "se: refused") {
 		t.Errorf("a refusal: %v %s", err, out)
 	}
 	told, _ := os.ReadFile(said)
 	if !strings.HasPrefix(string(told), "pre-push origin --refs -\nrefs/heads/main ") || !strings.Contains(string(told), " refs/heads/main "+none) {
 		t.Errorf("se got %q", told)
 	}
-	if out, err := run(append(path, "SE_PUSH=1"), "git", "push", "-q", "origin", "main:own"); err != nil {
+	if out, err := run([]string{"SE_PUSH=1"}, "git", "push", "-q", "origin", "main:own"); err != nil {
 		t.Errorf("SE's own push: %s", out)
 	}
 	if err := r.Push("origin", "main:refs/heads/own2"); err != nil {
 		t.Errorf("a push through the port of SE: %v", err)
 	}
-	answers("0", "1")
-	if out, err := run(path, "git", "push", "-q", "origin", "main:broken"); err != nil || !strings.Contains(out, "goes unchecked") {
+	answers("1")
+	if out, err := run(nil, "git", "push", "-q", "origin", "main:broken"); err != nil || !strings.Contains(out, "goes unchecked") {
 		t.Errorf("a fault of se: %v %s", err, out)
-	}
-	answers("2", "2") // an older SE refuses each command that it does not know with 2
-	if out, err := run(path, "git", "push", "-q", "origin", "main:older"); err != nil || !strings.Contains(out, "older") || !strings.Contains(out, "goes unchecked") {
-		t.Errorf("a se that is older than the script: %v %s", err, out)
 	}
 	if err := os.Remove(filepath.Join(bin, "se")); err != nil {
 		t.Fatal(err)
 	}
-	if out, err := run(path, "git", "push", "-q", "origin", "main:without"); err != nil || !strings.Contains(out, "goes unchecked") || !strings.Contains(out, "https://github.com/mb-89/SE") {
+	if out, err := run(nil, "git", "push", "-q", "origin", "main:without"); err != nil || !strings.Contains(out, "goes unchecked") {
 		t.Errorf("without se: %v %s", err, out)
-	}
-}
-
-// A hook of the person in the folder of the project's hooks stays as it is, also one made from SE's. SE's own is written anew.
-func TestAHookOfThePersonStays(t *testing.T) {
-	for name, own := range map[string]string{"their own": "#!/bin/sh\nmake lint\n", "SE's with a line of theirs": hookScript + "make lint\n"} {
-		x, tree, g := world(t)
-		if err := tree.Seed(hookPath, []byte(own)); err != nil {
-			t.Fatal(err)
-		}
-		a := PrePush(x, schema(), []string{"--on"}, nil)
-		b, _ := tree.Read(hookPath)
-		if folder, _, _ := g.Hooks(); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, hookPath) || string(b) != own || folder != "" {
-			t.Errorf("%s: %+v, %q, the file is now %q", name, a, folder, b)
-		}
-	}
-	x, tree, _ := world(t)
-	if err := tree.Seed(hookPath, []byte(strings.ReplaceAll(hookScript, "\n", "\r\n"))); err != nil {
-		t.Fatal(err)
-	}
-	a := PrePush(x, schema(), []string{"--on"}, nil)
-	if b, _ := tree.Read(hookPath); a.Kind != cli.Done || string(b) != hookScript {
-		t.Errorf("SE's script with the line ends of Windows: %+v", a)
 	}
 }

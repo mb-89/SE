@@ -168,7 +168,7 @@ func TestContractWritesTheDefault(t *testing.T) {
 
 // C9, settings/effective: the kit checks every message the instance writes, and the invariant holds.
 func TestContractWritesWithinTheInvariant(t *testing.T) {
-	x := owner(t, map[string]string{ChatFile("s-41"): "rule.chk-001.level: {value: warning, by: person}\n", ProjectFile: "project:\ncomponents:\n  se:\n    config:\n      checks:\n        guard:\n          no-example:\n            value: \"off\"\n            why: old requirements\n      work:\n        plan.deadline: 2027-03-01\n"})
+	x := owner(t, map[string]string{ChatFile("s-41"): "rule.chk-001.level: {value: warning, by: person}\n", ProjectFile: "project:\nrule.chk-120.level: {value: \"off\", why: old requirements}\ncomponents:\n  se:\n    config:\n      work:\n        plan.deadline: 2027-03-01\n"})
 	x.h.Given("registry/manifests", "item/manifests-built-into-se.yaml")
 	ss := x.write(t)
 	invariant(t, ss)
@@ -177,7 +177,7 @@ func TestContractWritesWithinTheInvariant(t *testing.T) {
 	}
 }
 
-// invariant is the invariant of settings/effective: a set keyed by key and chat; a guard away from the default has a why.
+// invariant is the invariant of settings/effective: a set keyed by key and chat; a rule away from the default has a why.
 func invariant(t *testing.T, ss []*msg.Settings) {
 	t.Helper()
 	seen := map[string]bool{}
@@ -189,7 +189,7 @@ func invariant(t *testing.T, ss []*msg.Settings) {
 		if err := kit.Check(t, s); err != nil {
 			t.Errorf("%s: %v", s.Key, err)
 		}
-		if len(s.Key) > 6 && s.Key[:6] == "guard." && s.Source != "default" && s.Why == "" {
+		if len(s.Key) > 6 && s.Key[:6] == "sentinel." && s.Source != "default" && s.Why == "" {
 			t.Errorf("%s is %v from %s with no why", s.Key, s.Value, s.Source)
 		}
 	}

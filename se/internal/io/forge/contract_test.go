@@ -7,7 +7,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"sync"
@@ -95,16 +94,11 @@ func (h *hub) count() {
 	h.mu.Unlock()
 }
 
-// world is a repository with 12 issues: odd ones are packages, 12 is a package with the body "plan of WP-12".
+// world is a repository with 12 open issues.
 func world() *issues.Fake {
 	f := issues.NewFake(func() time.Time { return time.Unix(1_700_000_000, 0) })
-	for n := 1; n <= 12; n++ {
-		ls := []string{"bug"}
-		if n%2 == 1 || n == 12 {
-			ls = []string{"se:package", "se:iter-2"}
-		}
-		f.Add(issues.Issue{Repo: repo, Title: fmt.Sprintf("WP-%d", n), Body: fmt.Sprintf("plan of WP-%d", n), Labels: ls})
+	for range 12 {
+		f.Add(repo)
 	}
-	f.SetLink(repo, 12, f.Now(repo, 1).ID)
 	return f
 }

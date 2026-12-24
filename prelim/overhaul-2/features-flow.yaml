@@ -1,0 +1,320 @@
+# What each feature costs, from "nobody would miss it" (miss: 1) to the core (miss: 5). features.py counts it.
+at: d571d7b
+features:
+- name: Projection of the streams and their deadline
+  miss: 2
+  all: 693
+  lines:
+    program: 530
+    tests: 163
+    data: 0
+  with all above: 1 %
+  serves: F58
+  seen: not seen; built on 23 December, and no deadline is set
+  loss: Nobody says when a stream ends.
+  takes: 1
+  files:
+  - ^src/streams
+  - ^src/page/(stream-map|chart)
+  - ^src/page/cockpit\.js#The progress map
+  - ^src/commands/streams
+- name: Statistics
+  miss: 2
+  all: 611
+  lines:
+    program: 419
+    tests: 192
+    data: 0
+  with all above: 3 %
+  serves: F55, IF7
+  seen: not seen; built on 23 December
+  loss: The numbers are counted by hand.
+  takes: 2
+  files:
+  - ^src/statistics
+  - ^src/(node|commands|page)/statistics
+- name: Documents on the page
+  miss: 2
+  all: 323
+  lines:
+    program: 323
+    tests: 0
+    data: 0
+  with all above: 3 %
+  serves: IF3
+  seen: cannot say
+  loss: GitHub shows them.
+  takes: 6
+  files:
+  - ^src/page/docs
+- name: Dictation of an answer
+  miss: 2
+  all: 219
+  lines:
+    program: 219
+    tests: 0
+    data: 0
+  with all above: 4 %
+  serves: IF4
+  seen: cannot say
+  loss: The keyboard of the phone dictates as well.
+  takes: 5
+  files:
+  - ^src/page/dictate
+- name: Estimates and their calibration
+  miss: 2
+  all: 190
+  lines:
+    program: 190
+    tests: 0
+    data: 0
+  with all above: 4 %
+  serves: DEC-U50, U72
+  seen: cannot say
+  loss: No time stands at a queue.
+  takes: 3
+  files:
+  - ^src/page/cockpit\.js#Estimates
+  - ^src/page/cockpit\.js#Flow tags
+- name: Swipe through waiting items
+  miss: 2
+  all: 179
+  lines:
+    program: 179
+    tests: 0
+    data: 0
+  with all above: 4 %
+  serves: IF4
+  seen: 'cannot say: the page keeps no count'
+  loss: The list is used on the phone too.
+  takes: 4
+  files:
+  - ^src/page/cockpit\.js#Swipe
+- name: 'Runs on API credits: runner, sweep, money'
+  miss: 3
+  all: 6427
+  lines:
+    program: 4105
+    tests: 1924
+    data: 398
+  with all above: 17 %
+  serves: F57, F64
+  seen: 20 runs and 7 sweeps on GitHub; 60 comments of the runner
+  loss: Each card needs a session.
+  takes: 7
+  files:
+  - ^src/node/runner/(agent|anthropic|batch|box|cause|deps|event|git|held|money|propose|rest|result|run|settings|setup|sign-in|sweep|tries|verdict|watch|ways|workflows)
+  - ^src/commands/(run|sweep|watch|gate|setup)
+  - ^workflows/
+  - ^src/page/repo-setup
+  - ^src/(design-rule|node/door|parts)
+  - ^test/runner
+  - ^test/fixtures/(red|runner)
+- name: Work before the yes (provisional)
+  miss: 3
+  all: 1225
+  lines:
+    program: 424
+    tests: 801
+    data: 0
+  with all above: 20 %
+  serves: F57
+  seen: 115 issues of today, joined by hand and not by the command
+  loss: What waits for a yes is not built.
+  takes: 9
+  files:
+  - ^src/(node/|commands/)?provisional
+- name: A build that is held to its design, and its red run
+  miss: 3
+  all: 667
+  lines:
+    program: 594
+    tests: 73
+    data: 0
+  with all above: 21 %
+  serves: F57.b
+  seen: 16 deviations named in issues; the red run is off
+  loss: A build that left its design is found by a reader.
+  takes: 8
+  files:
+  - ^src/template/(built|tests)
+  - ^src/(node|commands)/red
+  - ^src/(red-runs|test-files)
+- name: Late changes and fixes to other issues
+  miss: 3
+  all: 663
+  lines:
+    program: 347
+    tests: 316
+    data: 0
+  with all above: 23 %
+  serves: F37, F57.i
+  seen: 2 forwards in issues
+  loss: An issue that rests on a changed one is not asked.
+  takes: 10
+  files:
+  - ^src/(travel|forward)
+  - ^src/commands/changed
+  - ^src/page/cockpit\.js#Replies
+- name: Steps of the process as cards
+  miss: 3
+  all: 120
+  lines:
+    program: 84
+    tests: 36
+    data: 0
+  with all above: 23 %
+  serves: F61, F8
+  seen: not seen; built on 23 December
+  loss: A step is done in the chat alone.
+  takes: 11
+  files:
+  - ^src/(steps|template/step)
+  - ^test/fixtures/step
+- name: The filter and the list with its fields
+  miss: 4
+  all: 583
+  lines:
+    program: 583
+    tests: 0
+    data: 0
+  with all above: 24 %
+  serves: IF4
+  seen: cannot say
+  loss: Long lists are read whole.
+  takes: 12
+  files:
+  - ^src/page/(query|filter-fields|list|labels|order)
+- name: Tests that belong to several parts, and their data
+  miss: 5
+  all: 11922
+  lines:
+    program: 353
+    tests: 11199
+    data: 370
+  with all above: 48 %
+  serves: C6
+  seen: each check
+  loss: '-'
+  takes: 20
+  files:
+  - ^test/
+  - ^contract/
+- name: Tests of the page in a browser
+  miss: 5
+  all: 6747
+  lines:
+    program: 0
+    tests: 6747
+    data: 0
+  with all above: 62 %
+  serves: C6
+  seen: each check
+  loss: The page breaks unseen.
+  takes: 19
+  files:
+  - ^test/page/
+- name: Acts and rules of a card (the engine)
+  miss: 5
+  all: 6123
+  lines:
+    program: 2656
+    tests: 1655
+    data: 1812
+  with all above: 74 %
+  serves: F56
+  seen: 131 comments of the tool, 43 claims
+  loss: No flow.
+  takes: 15
+  files:
+  - ^src/(acts|engine|model|definition|card|ref|body|blockers|manifest|owner|roles|plan|pull|order|version-order|answers|calls|sha256|yaml|settings|main|cli|api|release-note)\.js
+  - ^flow\.json
+- name: 'Cockpit: reading, showing, answering'
+  miss: 5
+  all: 4788
+  lines:
+    program: 4788
+    tests: 0
+    data: 0
+  with all above: 84 %
+  serves: F56, IF4
+  seen: 26 answers of the owner with its mark
+  loss: No page to answer on.
+  takes: 18
+  files:
+  - ^src/page/
+- name: Commands of the agent and the round of the integrator
+  miss: 5
+  all: 4441
+  lines:
+    program: 4441
+    tests: 0
+    data: 0
+  with all above: 93 %
+  serves: F56, IF1
+  seen: each worker and integrator
+  loss: No agent works a card.
+  takes: 17
+  files:
+  - ^src/(commands|node)/
+- name: Merge, by the yes or by the rule
+  miss: 5
+  all: 1281
+  lines:
+    program: 949
+    tests: 332
+    data: 0
+  with all above: 95 %
+  serves: F56, F57
+  seen: 26 runs of the workflow
+  loss: A person presses merge.
+  takes: 14
+  files:
+  - ^src/(node/runner/)?merge
+  - ^src/(same-files|stands)
+  - ^src/node/covered
+- name: Template of an issue and its checks
+  miss: 5
+  all: 1243
+  lines:
+    program: 1243
+    tests: 0
+    data: 0
+  with all above: 98 %
+  serves: F44, F56
+  seen: each issue has it; 996 runs of the gate
+  loss: A hand-in is not checked.
+  takes: 16
+  files:
+  - ^src/template/
+- name: Build and settings of the repository
+  miss: 5
+  all: 778
+  lines:
+    program: 416
+    tests: 0
+    data: 362
+  with all above: 100 %
+  serves: '-'
+  seen: each check
+  loss: '-'
+  takes: 21
+  files:
+  - .*
+- name: Privacy of what is written
+  miss: 5
+  all: 233
+  lines:
+    program: 146
+    tests: 87
+    data: 0
+  with all above: 100 %
+  serves: Q8
+  seen: each write passes it
+  loss: What nobody may cut.
+  takes: 13
+  files:
+  - ^src/private
+sum:
+  lines: 49456
+  seconds: 0

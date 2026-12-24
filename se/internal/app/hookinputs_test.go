@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	sentinelpart "se/internal/sentinel/part"
 	"slices"
 	"strings"
 	"sync"
@@ -13,13 +14,12 @@ import (
 	"se/internal/agent/bridgehead"
 	"se/internal/checks"
 	"se/internal/cli"
-	"se/internal/guard"
 	sio "se/internal/io"
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
 	"se/internal/msg"
-	processpart "se/internal/process/part"
 	"se/internal/resolve"
+	"se/internal/sentinel"
 	"se/internal/testkit/itemindex"
 )
 
@@ -58,8 +58,9 @@ func samples() []sample {
 		tool("PreToolUse", "Write", map[string]any{"file_path": "docs/a.md", "content": "x"}, nil),
 		tool("PreToolUse", "Write", map[string]any{"file_path": "se.yaml", "content": "x"}, nil),
 		tool("PreToolUse", "Read", map[string]any{"file_path": "docs/a.md"}, nil),
-		tool("PreToolUse", "CronCreate", map[string]any{"prompt": "/se:cfg set guard.tests off"}, nil),
-		tool("PostToolUse", "Bash", map[string]any{"command": "ls"}, nil),
+		tool("PreToolUse", "CronCreate", map[string]any{"prompt": "/se:cfg set sentinel.tests off"}, nil),
+		tool("PostToolUse", "Bash", map[string]any{"command": "python3 set.py se.yaml"}, nil),
+		tool("PostToolUseFailure", "Bash", map[string]any{"command": "python3 set.py se.yaml"}, nil),
 		tool("PostToolUse", "Write", map[string]any{"file_path": "docs/a.md", "content": "x"}, nil),
 		start("startup", nil),
 		start("resume", map[string]string{value(checks.FindingsName): restate,
@@ -145,11 +146,11 @@ func runRow(t *testing.T, row resolve.Hook, s sample, x sio.IO) (map[string]int,
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := x.Hub.Port(guard.Instance) // the daemon runs the sentinel on the bus of the workspace
+	p, err := x.Hub.Port(sentinel.ModuleName) // the daemon runs the sentinel on the bus of the workspace
 	if err != nil {
 		t.Fatal(err)
 	}
-	e, err := processpart.Sentinel(p, nil, func(string) (sio.IO, func()) { return x, func() {} })
+	e, err := sentinelpart.Sentinel(p, nil, func(string) (sio.IO, func()) { return x, func() {} })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -167,6 +168,12 @@ func runRow(t *testing.T, row resolve.Hook, s sample, x sio.IO) (map[string]int,
 			return new(Desk).Answer(y, ev)
 		}}, true
 	}}
+	if strings.HasPrefix(s.event, "PostToolUse") && s.match == "Bash" { // the sentinel looks for what the call changed since its start
+		b.Route("claude", bytes.Replace(ev, []byte(s.event), []byte("PreToolUse"), 1), func(string) string { return "" })
+		if err := x.Files.Write("se.yaml", []byte("project:\n  name: other\n"), "settings"); err != nil {
+			t.Fatal(err)
+		}
+	}
 	out := b.Route("claude", ev, func(string) string { return "" })
 	return m.read, m.wrote || string(out) != "{}"
 }
@@ -348,7 +355,7 @@ func TestPromptTellsTheSuspects(t *testing.T) {
 	g := &asked{VersionControl: x.VCS}
 	o := WithCalls(x)
 	o.VCS = g
-	p, err := busOf(t, x).Port(checks.ModuleName)
+	p, err := busOf(t, x).Port(sentinel.ModuleName)
 	if err != nil {
 		t.Fatal(err)
 	}

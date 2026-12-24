@@ -31,7 +31,7 @@ func TestMarkOf(t *testing.T) {
 		{"{}\n", Unmarked},
 		{"# only a comment\n", Unmarked},
 		{"steps: {}\n", Unmarked},
-		{"guard.git.force-push: {value: warn, why: x}\n", Unmarked},
+		{"rule.prc-016.level: {value: warning, why: x}\n", Unmarked},
 		{"runme:\n  run: x\nlearn.retro_every: 10\n", Unmarked},
 		{"components:\n  se: {config: {}}\n", Unmarked},
 		{"components:\n  notes: {version: 1.2.0, dev: true}\n", Unmarked},

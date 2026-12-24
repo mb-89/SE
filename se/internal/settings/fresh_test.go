@@ -2,10 +2,10 @@ package settings_test
 
 import (
 	"fmt"
+	"se/internal/sentinel"
 	"testing"
 	"time"
 
-	"se/internal/checks"
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -25,7 +25,7 @@ func (h busHub) Port(i string) (sio.HubPort, error) { return h.Bus.Port(i) }
 func TestACommandSeesTheSettingsOfNow(t *testing.T) {
 	fs := files.NewFake(files.Rules{})
 	put := func(n int) {
-		if err := fs.Seed("se.yaml", fmt.Appendf(nil, "components: {se: {config: {checks: {tests.quiet: %d}}}}\n", n)); err != nil {
+		if err := fs.Seed("se.yaml", fmt.Appendf(nil, "components: {se: {config: {sentinel: {tests.quiet: %d}}}}\n", n)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -45,7 +45,7 @@ func TestACommandSeesTheSettingsOfNow(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer stop()
-	raw, err := b.Port(checks.ModuleName)
+	raw, err := b.Port(sentinel.ModuleName)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +60,7 @@ func TestACommandSeesTheSettingsOfNow(t *testing.T) {
 		}
 		return fmt.Sprint(in["tests.quiet"].Value)
 	}
-	p, err := settings.Fresh(busHub{b}, "agent", c).Port(checks.ModuleName)
+	p, err := settings.Fresh(busHub{b}, "agent", c).Port(sentinel.ModuleName)
 	if err != nil {
 		t.Fatal(err)
 	}

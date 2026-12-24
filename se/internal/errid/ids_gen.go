@@ -4,6 +4,8 @@ package errid
 
 // Each constant is the ID of an entry. What it means stands beside this ID in the module.yaml that registers it; se help <ID> shows it.
 
+const ActsFlow known = "prc-020"
+const ActsReserved known = "prc-034"
 const AgentCommandGroup known = "agt-002"
 const AgentCommandPlace known = "agt-001"
 const AgentHookInvalid known = "agt-005"
@@ -18,6 +20,7 @@ const AppShowcaseFolder known = "cli-016"
 const BoundaryGit known = "chk-006"
 const BoundaryImport known = "chk-005"
 const BuildDeparts known = "chk-107"
+const CardDirectWrite known = "prc-035"
 const ChecksAsk known = "chk-070"
 const ChecksFailed known = "chk-066"
 const ChecksFileUnknown known = "chk-069"
@@ -65,10 +68,25 @@ const DocTrust known = "doc-109"
 const DocUnknown known = "doc-102"
 const DocValue known = "doc-101"
 const DocWrite known = "doc-118"
+const DocsByHand known = "doc-121"
 const ErrShape known = "chk-023"
 const FileForm known = "chk-108"
+const FilesLinkOutside known = "chk-123"
+const FilesOutside known = "chk-122"
 const FormatMissing known = "chk-038"
-const GuardUnanswered known = "prc-008"
+const GitBigFiles known = "prc-024"
+const GitDevBranch known = "prc-019"
+const GitFlowMerge known = "prc-021"
+const GitFlowNew known = "prc-022"
+const GitForcePush known = "prc-016"
+const GitHandover known = "prc-023"
+const GitHooksPath known = "prc-018"
+const GitManyBinaries known = "prc-038"
+const GitNoVerify known = "prc-017"
+const GitPushDev known = "wrk-003"
+const GitPushRelease known = "chk-118"
+const GitRecord known = "prc-025"
+const GitRetro known = "lrn-026"
 const HelpQuestion known = "hlp-001"
 const HubAgain known = "hub-004"
 const HubAskInvalid known = "hub-018"
@@ -125,6 +143,7 @@ const HubValuesWrite known = "hub-027"
 const HubWorkspaceInvalid known = "hub-017"
 const IdByHand known = "chk-026"
 const IdTwice known = "chk-025"
+const IdsLedger known = "vc-039"
 const InstallComponentNone known = "ins-009"
 const InstallComponentUnknown known = "ins-008"
 const InstallDoor known = "ins-011"
@@ -211,6 +230,7 @@ const LogWrite known = "log-008"
 const McpArgsInvalid known = "agt-013"
 const McpFailed known = "agt-014"
 const ModuleBlock known = "chk-033"
+const ModuleDoorUnnamed known = "hub-083"
 const MsgContractCompile known = "hub-068"
 const MsgContractFrame known = "hub-070"
 const MsgContractNames known = "hub-069"
@@ -239,7 +259,6 @@ const NotesParse known = "log-005"
 const NotesPersonOnly known = "lrn-007"
 const NotesReportForm known = "lrn-009"
 const NotesReportIncomplete known = "lrn-010"
-const NotesReportIssue known = "lrn-011"
 const NotesReportUnreadable known = "lrn-008"
 const NotesTaken known = "log-003"
 const NotesUnknown known = "lrn-023"
@@ -261,7 +280,8 @@ const PagesUnknown known = "pag-001"
 const PrivateKind known = "vc-033"
 const PrivateList known = "vc-032"
 const PrivateNote known = "vc-034"
-const PrivateSend known = "vc-035"
+const PrivateSend known = "prc-036"
+const PrivateSendStopped known = "vc-035"
 const PrivateUnread known = "vc-036"
 const ProcessAct known = "prc-011"
 const ProcessGate known = "prc-012"
@@ -290,10 +310,12 @@ const ReleaseBadStatus known = "chk-089"
 const ReleaseMergeFailed known = "chk-091"
 const ReleaseNewerStatus known = "chk-090"
 const ReleaseNoStart known = "chk-088"
-const ReleaseRecord known = "chk-106"
+const ReleaseRecord known = "chk-119"
+const ReleaseRecordForm known = "chk-106"
 const ReleaseRunning known = "chk-087"
 const ReportAnswer known = "chk-113"
 const RequirementExample known = "chk-001"
+const RequirementNoExample known = "chk-120"
 const ResolveCommandPlace known = "hub-056"
 const ResolveCommandPurpose known = "hub-055"
 const ResolveDeclaredTwice known = "hub-053"
@@ -309,9 +331,12 @@ const ResolvePortBad known = "hub-065"
 const ResolveProject known = "hub-057"
 const ResolveTypeMismatch known = "hub-064"
 const ResolveWriterTwo known = "hub-059"
+const RetroReport known = "lrn-025"
 const RetroTracked known = "chk-100"
 const SeFailed known = "chk-041"
 const SeUnexpected known = "cli-001"
+const SentinelUnanswered known = "prc-008"
+const SettingsAgentChange known = "cfg-055"
 const SettingsComponentConflict known = "cfg-026"
 const SettingsComponentCopy known = "cfg-028"
 const SettingsComponentList known = "cfg-024"
@@ -324,6 +349,7 @@ const SettingsComponentUnused known = "cfg-029"
 const SettingsFileField known = "cfg-019"
 const SettingsFileForm known = "cfg-018"
 const SettingsFileUnreadable known = "cfg-017"
+const SettingsFiles known = "cfg-054"
 const SettingsKeyMany known = "cfg-010"
 const SettingsKeyMoved known = "cfg-012"
 const SettingsKeyTwice known = "cfg-011"
@@ -339,6 +365,7 @@ const SettingsNoMark known = "cfg-002"
 const SettingsNoProject known = "cfg-003"
 const SettingsNoReason known = "cfg-005"
 const SettingsNotInForce known = "cfg-001"
+const SettingsOldName known = "cfg-056"
 const SettingsParamNoDefault known = "cfg-016"
 const SettingsParamSchema known = "cfg-015"
 const SettingsPersonOnly known = "cfg-006"
@@ -346,6 +373,14 @@ const SettingsProjectOnly known = "cfg-053"
 const SettingsQuery known = "cfg-007"
 const SettingsValue known = "cfg-014"
 const SetupBroken known = "chk-043"
+const ShellHereString known = "prc-030"
+const ShellInlineCode known = "prc-028"
+const ShellLongText known = "prc-031"
+const ShellNested known = "prc-027"
+const ShellOldShell known = "prc-033"
+const ShellPsExpanding known = "prc-029"
+const ShellUnparsed known = "prc-037"
+const ShellWrongShell known = "prc-032"
 const StateForeign known = "cfg-033"
 const StateFormat known = "cfg-035"
 const StateNewAlready known = "cfg-047"
@@ -369,6 +404,7 @@ const StepOutputSays known = "prc-001"
 const StepOutputTemplate known = "prc-007"
 const StoredEntry known = "chk-116"
 const TemplatesFrozenEdited known = "itm-010"
+const TemplatesHome known = "doc-122"
 const TestAffected known = "chk-003"
 const TestBudget known = "chk-114"
 const TestFailed known = "chk-034"
@@ -381,6 +417,7 @@ const TestkitHub known = "chk-093"
 const TestkitPort known = "chk-094"
 const TestkitRefused known = "chk-095"
 const TestkitScript known = "chk-092"
+const TestsDirect known = "chk-121"
 const TestsSandboxClone known = "chk-097"
 const TestsSandboxUrl known = "chk-096"
 const TestselFailed known = "chk-080"
@@ -409,6 +446,7 @@ const ToolfileWho known = "tlf-010"
 const ToolsBuildFailed known = "cli-004"
 const ToolsNoGo known = "cli-003"
 const ToolsNotBuilt known = "cli-002"
+const ToolsReplaced known = "prc-026"
 const TraceClipped known = "chk-047"
 const TraceLook known = "chk-027"
 const TraceNothing known = "chk-028"
@@ -464,16 +502,19 @@ func Rules() []Entry {
 		{ID: SettingsFileField, Name: "settings.file.field", Level: "warning"},
 		{ID: SettingsLocalKey, Name: "settings.local.key", Level: "warning"},
 		{ID: SettingsLevelFixed, Name: "settings.level.fixed", Level: "warning"},
-		{ID: RequirementExample, Name: "requirement.example", Level: "warning", Expects: "each requirement has an example: an input and the output you expect", Was: "no-example"},
+		{ID: SettingsFiles, Name: "settings.files", Level: "block", Doors: []string{"write", "command"}, Expects: "a settings file changes only through se cfg"},
+		{ID: SettingsAgentChange, Name: "settings.agent-change", Level: "block", Doors: []string{"command"}, Expects: "the person changes settings"},
+		{ID: SettingsOldName, Name: "settings.old-name", Level: "error"},
+		{ID: RequirementExample, Name: "requirement.example", Level: "warning", Doors: []string{"write"}, Expects: "each requirement has an example: an input and the output you expect"},
 		{ID: LinksMissing, Name: "links.missing", Level: "error"},
-		{ID: TestAffected, Name: "test.affected", Level: "error", Expects: "each test that a change reaches passes on its inputs now", Was: "tst-004"},
-		{ID: TestFlaky, Name: "test.flaky", Level: "info", Expects: "a test gives one result for its inputs", Was: "tst-005"},
+		{ID: TestAffected, Name: "test.affected", Level: "error", Expects: "each test that a change reaches passes on its inputs now"},
+		{ID: TestFlaky, Name: "test.flaky", Level: "info", Expects: "a test gives one result for its inputs"},
 		{ID: BoundaryImport, Name: "boundary.import", Level: "error"},
 		{ID: BoundaryGit, Name: "boundary.git", Level: "error"},
-		{ID: DepTidy, Name: "dep.tidy", Level: "error", Was: "dep-001"},
-		{ID: DepDuplicate, Name: "dep.duplicate", Level: "error", Was: "dep-002"},
-		{ID: ProseSentence, Name: "prose.sentence", Level: "warning", Expects: "each sentence of the prose has at most 25 words", Was: "doc-003"},
-		{ID: ProseWords, Name: "prose.words", Level: "warning", Expects: "the prose uses the common word, and no word of the blocked list", Was: "doc-003"},
+		{ID: DepTidy, Name: "dep.tidy", Level: "error"},
+		{ID: DepDuplicate, Name: "dep.duplicate", Level: "error"},
+		{ID: ProseSentence, Name: "prose.sentence", Level: "warning", Doors: []string{"write"}, Expects: "each sentence of the prose has at most 25 words"},
+		{ID: ProseWords, Name: "prose.words", Level: "warning", Doors: []string{"write"}, Expects: "the prose uses the common word, and no word of the blocked list"},
 		{ID: ProseForeshadow, Name: "prose.foreshadow", Level: "warning"},
 		{ID: ProseOnce, Name: "prose.once", Level: "warning"},
 		{ID: ProseBluf, Name: "prose.bluf", Level: "warning"},
@@ -481,50 +522,58 @@ func Rules() []Entry {
 		{ID: ProseShape, Name: "prose.shape", Level: "warning"},
 		{ID: ProseReader, Name: "prose.reader", Level: "warning"},
 		{ID: ProseBaseball, Name: "prose.baseball", Level: "warning"},
-		{ID: IssuerefsDefers, Name: "issuerefs.defers", Level: "warning", Expects: "the repository reads without the issues: no sentence sends the reader to an issue", Was: "issuerefs.defers"},
-		{ID: IssuerefsBare, Name: "issuerefs.bare", Level: "warning", Expects: "the repository reads without the issues: no sentence, list item or cell is only an issue reference", Was: "issuerefs.bare"},
-		{ID: ErrShape, Name: "err.shape", Level: "error", Expects: "each error of SE has an ID that a manifest declares, and a remedy", Was: "err.shape"},
-		{ID: IdTwice, Name: "id.twice", Level: "error", Expects: "each ID names one item of the project", Was: "ids-001"},
-		{ID: IdByHand, Name: "id.by-hand", Level: "warning", Expects: "each item ID was taken from the ID service (se id)", Was: "ids-002"},
-		{ID: TraceLook, Name: "trace.look", Level: "error", Expects: "what rests on a text was looked at after the text changed", Was: "trc-002"},
-		{ID: TraceNothing, Name: "trace.nothing", Level: "warning", Expects: "every item, code file and test names an item it serves", Was: "trc-001"},
-		{ID: ContractUnused, Name: "contract.unused", Level: "error", Expects: "every contract of the project is used by an element", Was: "des-004"},
-		{ID: LinkBroken, Name: "link.broken", Level: "warning", Expects: "every Markdown link resolves to a file of the repository", Was: "doc-001"},
-		{ID: ProseTable, Name: "prose.table", Level: "warning", Expects: "each table has a header row (Key and Value on a key-value table)", Was: "doc-003"},
-		{ID: StepHeading, Name: "step.heading", Level: "warning", Expects: "each output of a step has every heading of the step's template", Was: "tpl-001"},
-		{ID: ModuleBlock, Name: "module.block", Level: "error", Expects: "only a module's own folder holds the entries of its block list", Was: "mod-001"},
-		{ID: TestFailed, Name: "test.failed", Level: "error", Expects: "every test passes", Was: "tst-001"},
-		{ID: TestMissing, Name: "test.missing", Level: "error", Expects: "a test names each contract use and error of the project", Was: "tst-002"},
-		{ID: TestRealOld, Name: "test.real-old", Level: "error", Expects: "the suite of an I/O module ran after its code and its contract last changed", Was: "tst-003"},
-		{ID: ToolMissing, Name: "tool.missing", Level: "warning", Expects: "every check tool that a rule needs runs", Was: "se-001"},
-		{ID: FormatMissing, Name: "format.missing", Level: "error", Expects: "every stored file starts with its format line", Was: "se-002"},
-		{ID: LogGap, Name: "log.gap", Level: "warning", Expects: "SE writes every operation to the op log", Was: "se-003"},
-		{ID: TrailerStep, Name: "trailer.step", Level: "warning", Expects: "a commit trailer names a step of the process", Was: "se-005"},
-		{ID: SeFailed, Name: "se.failed", Level: "warning", Expects: "SE answers every command without a failure of its own", Was: "se-006"},
-		{ID: TestNotRun, Name: "test.not-run", Level: "warning", Expects: "the tests run when a check needs their results", Was: "se-007"},
-		{ID: SetupBroken, Name: "setup.broken", Level: "critical", Expects: "SE's own machinery (its hooks and installed files) is in force", Was: "se-008"},
-		{ID: TestOs, Name: "test.os", Level: "warning", Expects: "the suite of the OS door passes on this machine", Was: "se-009"},
+		{ID: IssuerefsDefers, Name: "issuerefs.defers", Level: "warning", Doors: []string{"write"}, Expects: "the repository reads without the issues: no sentence sends the reader to an issue"},
+		{ID: IssuerefsBare, Name: "issuerefs.bare", Level: "warning", Doors: []string{"write"}, Expects: "the repository reads without the issues: no sentence, list item or cell is only an issue reference"},
+		{ID: ErrShape, Name: "err.shape", Level: "error", Expects: "each error of SE has an ID that a manifest declares, and a remedy"},
+		{ID: IdTwice, Name: "id.twice", Level: "error", Expects: "each ID names one item of the project"},
+		{ID: IdByHand, Name: "id.by-hand", Level: "warning", Expects: "each item ID was taken from the ID service (se id)"},
+		{ID: TraceLook, Name: "trace.look", Level: "error", Expects: "what rests on a text was looked at after the text changed"},
+		{ID: TraceNothing, Name: "trace.nothing", Level: "warning", Expects: "every item, code file and test names an item it serves"},
+		{ID: ContractUnused, Name: "contract.unused", Level: "error", Doors: []string{"write"}, Expects: "every contract of the project is used by an element"},
+		{ID: LinkBroken, Name: "link.broken", Level: "warning", Doors: []string{"write"}, Expects: "every Markdown link resolves to a file of the repository"},
+		{ID: ProseTable, Name: "prose.table", Level: "warning", Doors: []string{"write"}, Expects: "each table has a header row (Key and Value on a key-value table)"},
+		{ID: StepHeading, Name: "step.heading", Level: "warning", Doors: []string{"write"}, Expects: "each output of a step has every heading of the step's template"},
+		{ID: ModuleBlock, Name: "module.block", Level: "error", Doors: []string{"write"}, Expects: "only a module's own folder holds the entries of its block list"},
+		{ID: TestFailed, Name: "test.failed", Level: "error", Expects: "every test passes"},
+		{ID: TestMissing, Name: "test.missing", Level: "error", Expects: "a test names each contract use and error of the project"},
+		{ID: TestRealOld, Name: "test.real-old", Level: "error", Expects: "the suite of an I/O module ran after its code and its contract last changed"},
+		{ID: ToolMissing, Name: "tool.missing", Level: "warning", Expects: "every check tool that a rule needs runs"},
+		{ID: FormatMissing, Name: "format.missing", Level: "error", Doors: []string{"write"}, Expects: "every stored file starts with its format line"},
+		{ID: LogGap, Name: "log.gap", Level: "warning", Expects: "SE writes every operation to the op log"},
+		{ID: TrailerStep, Name: "trailer.step", Level: "warning", Expects: "a commit trailer names a step of the process"},
+		{ID: SeFailed, Name: "se.failed", Level: "warning", Expects: "SE answers every command without a failure of its own"},
+		{ID: TestNotRun, Name: "test.not-run", Level: "warning", Expects: "the tests run when a check needs their results"},
+		{ID: SetupBroken, Name: "setup.broken", Level: "critical", Expects: "SE's own machinery (its hooks and installed files) is in force"},
+		{ID: TestOs, Name: "test.os", Level: "warning", Expects: "the suite of the OS door passes on this machine"},
 		{ID: TraceOrphan, Name: "trace.orphan", Level: "warning"},
 		{ID: TraceUnknown, Name: "trace.unknown", Level: "error"},
 		{ID: TraceClipped, Name: "trace.clipped", Level: "error", Expects: "nothing outside a backlogged branch links into it"},
 		{ID: DatalangOther, Name: "datalang.other", Level: "error"},
 		{ID: DatalangStale, Name: "datalang.stale", Level: "error"},
 		{ID: RetroTracked, Name: "retro.tracked", Level: "error", Expects: "a retro report and its times stay out of the repository (F57.h)"},
-		{ID: ReleaseRecord, Name: "release.record", Level: "error", Expects: "each release record holds what its template allows"},
+		{ID: ReleaseRecordForm, Name: "release.record-form", Level: "error", Doors: []string{"write"}, Expects: "each release record holds what its template allows"},
 		{ID: BuildDeparts, Name: "build.departs", Level: "error", Expects: "the build has the structure of step 5.5 (F57.f)"},
-		{ID: FileForm, Name: "file.form", Level: "error", Expects: "a text file is UTF-8 with no byte order mark, and has one kind of line end"},
-		{ID: LanguageNew, Name: "language.new", Level: "error", Expects: "each file is in a language that the project names"},
+		{ID: FileForm, Name: "file.form", Level: "error", Doors: []string{"write"}, Expects: "a text file is UTF-8 with no byte order mark, and has one kind of line end"},
+		{ID: LanguageNew, Name: "language.new", Level: "error", Doors: []string{"write"}, Expects: "each file is in a language that the project names"},
 		{ID: TraceTestNotRequirement, Name: "trace.test-not-requirement", Level: "warning", Expects: "each test names the requirement it verifies"},
 		{ID: TraceUnserved, Name: "trace.unserved", Level: "warning", Expects: "each requirement is served by a design, by code or by a test"},
-		{ID: ReportAnswer, Name: "report.answer", Level: "warning", Expects: "a research report opens with its answer and asks at most three questions"},
+		{ID: ReportAnswer, Name: "report.answer", Level: "warning", Doors: []string{"write"}, Expects: "a research report opens with its answer and asks at most three questions"},
 		{ID: TestBudget, Name: "test.budget", Level: "info", Expects: "each operation with a budget of cost stays within it"},
 		{ID: JoinLost, Name: "join.lost", Level: "error", Expects: "a join has what each parent added, or a message of the push names what goes"},
-		{ID: StoredEntry, Name: "stored.entry", Level: "error", Expects: "each entry of the register of risks holds what its template allows"},
+		{ID: StoredEntry, Name: "stored.entry", Level: "error", Doors: []string{"write"}, Expects: "each entry of the register of risks holds what its template allows"},
+		{ID: GitPushRelease, Name: "git.push-release", Level: "block", Doors: []string{"command"}, Expects: "the release branch and the tags move only through se release"},
+		{ID: ReleaseRecord, Name: "release.record", Level: "block", Doors: []string{"write", "command"}, Expects: "the record of a release comes from the release"},
+		{ID: RequirementNoExample, Name: "requirement.no-example", Level: "block", Doors: []string{"write", "command"}, Expects: "each requirement has an example before a push"},
+		{ID: TestsDirect, Name: "tests.direct", Level: "block", Doors: []string{"command"}, Expects: "tests run through se test, which runs only the tests the change touches; se test --all runs every test"},
+		{ID: FilesOutside, Name: "files.outside", Level: "block", Doors: []string{"write", "command"}, Expects: "an agent writes only where the session works, or into the temp folder"},
+		{ID: FilesLinkOutside, Name: "files.link-outside", Level: "block", Doors: []string{"write", "command"}, Expects: "a link in the repository leads to a file of the repository"},
 		{ID: DocValue, Name: "doc.value", Level: "error"},
 		{ID: DocUnknown, Name: "doc.unknown", Level: "error"},
 		{ID: DocMissing, Name: "doc.missing", Level: "error"},
 		{ID: DocState, Name: "doc.state", Level: "error"},
 		{ID: DocRule, Name: "doc.rule", Level: "error"},
+		{ID: DocsByHand, Name: "docs.by-hand", Level: "block", Doors: []string{"write", "command"}, Expects: "the data of a document of SE changes through se doc patch"},
+		{ID: TemplatesHome, Name: "templates.home", Level: "block", Doors: []string{"write", "command"}, Expects: "each item has one home; SE derives views, forms and tool schemas and commits none (F44.c)"},
 		{ID: HubPartPanic, Name: "hub.part.panic", Level: "critical"},
 		{ID: HubPartStuck, Name: "hub.part.stuck", Level: "critical"},
 		{ID: HubModuleDown, Name: "hub.module.down", Level: "critical"},
@@ -544,21 +593,48 @@ func Rules() []Entry {
 		{ID: ItemsFacet, Name: "items.facet", Level: "error"},
 		{ID: ItemsTooMany, Name: "items.too-many", Level: "warning"},
 		{ID: LearnReportIncomplete, Name: "learn.report-incomplete", Level: "error"},
-		{ID: StepOutputSays, Name: "step.output-says", Level: "error", Expects: "the output of a finished step says what the step must hold", Was: "step.output-says"},
+		{ID: RetroReport, Name: "retro.report", Level: "block", Doors: []string{"write", "command"}, Expects: "an answer of the person goes into the report through se_retro_answer"},
+		{ID: GitRetro, Name: "git.retro", Level: "block", Doors: []string{"command"}, Expects: "a commit adds no retro report (F57.h)"},
+		{ID: StepOutputSays, Name: "step.output-says", Level: "error", Expects: "the output of a finished step says what the step must hold"},
 		{ID: ProcessModel, Name: "process.model", Level: "error", Expects: "the files of the process model load"},
 		{ID: ProcessParam, Name: "process.param", Level: "error"},
 		{ID: ProcessGuidance, Name: "process.guidance", Level: "error"},
 		{ID: ProcessPin, Name: "process.pin", Level: "warning"},
 		{ID: StepOutputMissing, Name: "step.output-missing", Level: "warning"},
 		{ID: StepOutputTemplate, Name: "step.output-template", Level: "warning"},
-		{ID: GuardUnanswered, Name: "guard.unanswered", Level: "warning"},
+		{ID: SentinelUnanswered, Name: "sentinel.unanswered", Level: "warning"},
+		{ID: GitForcePush, Name: "git.force-push", Level: "block", Doors: []string{"command"}, Expects: "an agent pushes through se push, which merges and checks first"},
+		{ID: GitNoVerify, Name: "git.no-verify", Level: "block", Doors: []string{"command"}, Expects: "every commit and every push runs the hooks of Git"},
+		{ID: GitHooksPath, Name: "git.hooks-path", Level: "block", Doors: []string{"write", "command"}, Expects: "git runs the tracked hooks of the project"},
+		{ID: GitDevBranch, Name: "git.dev-branch", Level: "warning", Doors: []string{"command"}, Expects: "the default branch moves only through se push"},
+		{ID: ActsFlow, Name: "acts.flow", Level: "block", Doors: []string{"command"}, Expects: "only the person blesses, sends back, parks and marks urgent (F64)"},
+		{ID: GitFlowMerge, Name: "git.flow-merge", Level: "off", Doors: []string{"command"}, Expects: "a project without se-flow merges as it wants"},
+		{ID: GitFlowNew, Name: "git.flow-new", Level: "off", Doors: []string{"command"}, Expects: "a project without se-flow files its issues and pull requests as it wants"},
+		{ID: GitHandover, Name: "git.handover", Level: "block", Doors: []string{"command"}, Expects: "a commit adds no handover file"},
+		{ID: GitBigFiles, Name: "git.big-files", Level: "block", Doors: []string{"command"}, Expects: "Git holds no compiled program, no archive and no file over process.file-limit-kb (DEC-U60)"},
+		{ID: GitRecord, Name: "git.record", Level: "block", Doors: []string{"command"}, Expects: "only SE writes its records into a commit"},
+		{ID: ToolsReplaced, Name: "tools.replaced", Level: "block", Doors: []string{"command"}, Expects: "a step that a tool replaces runs through the tool"},
+		{ID: ShellNested, Name: "shell.nested", Level: "block", Doors: []string{"command"}, Expects: "one shell, never a shell inside another shell (DEC-U28 rule 2)"},
+		{ID: ShellInlineCode, Name: "shell.inline-code", Level: "block", Doors: []string{"command"}, Expects: "no code through a quoted argument (DEC-U28 rule 1)"},
+		{ID: ShellPsExpanding, Name: "shell.ps-expanding", Level: "block", Doors: []string{"command"}, Expects: "no $ or backtick inside double quotes in PowerShell (DEC-U28 rule 5)"},
+		{ID: ShellHereString, Name: "shell.here-string", Level: "block", Doors: []string{"command"}, Expects: "no expanding here-string in PowerShell (DEC-U28 rule 5)"},
+		{ID: ShellLongText, Name: "shell.long-text", Level: "block", Doors: []string{"command"}, Expects: "long text goes in a file or on standard input, never in a quoted argument (DEC-U28 rule 1)"},
+		{ID: ShellWrongShell, Name: "shell.wrong-shell", Level: "block", Doors: []string{"command"}, Expects: "the syntax of the shell the call runs in (DEC-U28 rule 6)"},
+		{ID: ShellOldShell, Name: "shell.old-shell", Level: "block", Doors: []string{"command"}, Expects: "PowerShell 7.3 or later, or bash; never Windows PowerShell 5.1 or cmd.exe (DEC-U28 rule 3)"},
+		{ID: ActsReserved, Name: "acts.reserved", Level: "block", Doors: []string{"command"}, Expects: "only a person does a reserved act (F64)"},
+		{ID: CardDirectWrite, Name: "card.direct-write", Level: "block", Doors: []string{"command"}, Expects: "a card's body goes to GitHub only through se-flow (node flow.html new or push), which writes nothing while a check fails (TR1)"},
+		{ID: PrivateSend, Name: "private.send", Level: "block", Doors: []string{"command"}, Expects: "nothing private leaves this computer for a host that everybody can read (F54.d)"},
+		{ID: ShellUnparsed, Name: "shell.unparsed", Level: "block", Doors: []string{"command"}, Expects: "a command line the sentinel can read (DEC-U28 rule 5)"},
+		{ID: GitManyBinaries, Name: "git.many-binaries", Level: "warning", Doors: []string{"command"}, Expects: "a commit adds not more than process.file-limit-kb in all of generated and binary files"},
 		{ID: ToolfileRefused, Name: "toolfile.refused", Level: "warning"},
-		{ID: VcGateNoRemote, Name: "vc.gate.no-remote", Level: "warning", Was: "vc/gate-not-pushed/no-remote"},
-		{ID: VcGateMoved, Name: "vc.gate.moved", Level: "warning", Was: "vc/gate-not-pushed/moved"},
-		{ID: VcGateNotMerged, Name: "vc.gate.not-merged", Level: "warning", Was: "vc/gate-not-pushed/not-merged"},
-		{ID: VcGateRefused, Name: "vc.gate.refused", Level: "warning", Was: "vc/gate-not-pushed/refused"},
-		{ID: VcGateFailed, Name: "vc.gate.failed", Level: "warning", Was: "vc/gate-not-pushed/failed"},
-		{ID: VcGateMissing, Name: "vc.gate.missing", Level: "warning", Was: "vc/gate-not-pushed/missing"},
+		{ID: VcGateNoRemote, Name: "vc.gate.no-remote", Level: "warning"},
+		{ID: VcGateMoved, Name: "vc.gate.moved", Level: "warning"},
+		{ID: VcGateNotMerged, Name: "vc.gate.not-merged", Level: "warning"},
+		{ID: VcGateRefused, Name: "vc.gate.refused", Level: "warning"},
+		{ID: VcGateFailed, Name: "vc.gate.failed", Level: "warning"},
+		{ID: VcGateMissing, Name: "vc.gate.missing", Level: "warning"},
+		{ID: IdsLedger, Name: "ids.ledger", Level: "block", Doors: []string{"write", "command"}, Expects: "a new ID comes from se id, which gives none twice"},
+		{ID: GitPushDev, Name: "git.push-dev", Level: "block", Doors: []string{"command"}, Expects: "the default branch moves only through se push"},
 	}
 }
 
@@ -746,7 +822,7 @@ func Errors() []Entry {
 		{ID: HubModuleBroken, Name: "hub.module.broken", Level: "error", Fixed: "SE cannot read what it needs"},
 		{ID: HubModulesNone, Name: "hub.modules.none", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: HubModulesBroken, Name: "hub.modules.broken", Level: "error", Fixed: "SE cannot read what it needs"},
-		{ID: HubPortTaken, Name: "hub.port.taken", Level: "error", Fixed: "the part that answers cannot go on"},
+		{ID: HubPortTaken, Name: "hub.port.taken", Level: "error", Fixed: "the calls of an open session go unchecked"},
 		{ID: HubPortNone, Name: "hub.port.none", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: HubPortConfig, Name: "hub.port.config", Level: "error", Fixed: "the part that answers cannot go on"},
 		{ID: ResolveManifest, Name: "resolve.manifest", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
@@ -779,6 +855,7 @@ func Errors() []Entry {
 		{ID: MsgRuleField, Name: "msg.rule.field", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: HubModuleOther, Name: "hub.module.other", Level: "error", Fixed: "the part that answers cannot go on"},
 		{ID: HubNameClient, Name: "hub.name.client", Level: "error", Fixed: "the part that answers cannot go on"},
+		{ID: ModuleDoorUnnamed, Name: "module.door.unnamed", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: InstallNone, Name: "install.none", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: InstallRecord, Name: "install.record", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: InstallSource, Name: "install.source", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
@@ -828,7 +905,6 @@ func Errors() []Entry {
 		{ID: NotesReportUnreadable, Name: "notes.report.unreadable", Level: "error", Fixed: "SE cannot read what it needs"},
 		{ID: NotesReportForm, Name: "notes.report.form", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: NotesReportIncomplete, Name: "notes.report.incomplete", Level: "error", Fixed: "the request lacks what SE needs to do it"},
-		{ID: NotesReportIssue, Name: "notes.report.issue", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: LearnBenchFailed, Name: "learn.bench.failed", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: LearnRetroFailed, Name: "learn.retro.failed", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: LearnRetroNone, Name: "learn.retro.none", Level: "error", Fixed: "what the command needs is not there"},
@@ -896,7 +972,7 @@ func Errors() []Entry {
 		{ID: PrivateList, Name: "private.list", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: PrivateKind, Name: "private.kind", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: PrivateNote, Name: "private.note", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
-		{ID: PrivateSend, Name: "private.send", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: PrivateSendStopped, Name: "private.send-stopped", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: PrivateUnread, Name: "private.unread", Level: "error", Fixed: "SE cannot read what it needs"},
 		{ID: LandHookOther, Name: "land.hook.other", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: LandHookFailed, Name: "land.hook.failed", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},

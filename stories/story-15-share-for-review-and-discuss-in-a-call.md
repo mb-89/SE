@@ -21,7 +21,7 @@ As a user, I want to send my design to colleagues who do not use SE and get thei
 | Discuss the unclear comments | The dictation app writes the text; the agent follows it |
 | After the call, stop the call listener | Restores every audio default. The agent maps what was said to the open comments and proposes answers |
 | Confirm each answer | The agent works it in |
-| One change by hand breaks the build: go one step back | Undoes the last operation locally. Nothing is pushed |
+| One change by hand breaks the build: go one step back | The agent takes the change back with Git. Nothing is pushed |
 
 ## Usage
 
@@ -79,8 +79,8 @@ yes to all three
 ```
 
 ### One change by hand breaks the build: go one step back
-```shell
-se tool undo
-# expect: the last operation is undone locally; nothing is pushed; the undo is logged
+```session
+my last change breaks the build: go one step back
+# expect: the file is as it was before the change; nothing is pushed
 ```
-Undo is a side tool too (F62). It goes one step back through jj's operation log beside Git (DEC-4d). For a project state that is broken or in conflict, SE recovers on your yes (F4.e, Story 9).
+There is no `se undo`: Git has the state before (DEC-U83). For a project state that is broken or in conflict, SE recovers on your yes (F4.e, Story 9).

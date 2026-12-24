@@ -14,7 +14,7 @@ import (
 // serves: F11.b
 func TestASettingOfTheProjectOnlyIsRefusedInAChat(t *testing.T) {
 	x := owner(t, map[string]string{ProjectFile: "", ChatFile("s-2"): "release.branch: mine\n"})
-	x.h.GivenMessages("registry/manifests", &msg.Item{Path: "m/checks.yaml", Template: "manifest/1", Hash: "1", Fields: map[string]any{"element": "checks",
+	x.h.GivenMessages("registry/manifests", &msg.Item{Path: "m/sentinel.yaml", Template: "manifest/1", Hash: "1", Fields: map[string]any{"element": "sentinel",
 		"parameters": []any{map[string]any{"key": "release.branch", "schema": `string | *"release"`, "project": true}}}})
 	x.serve(t)
 	_, err := x.ask("s-1", SetName, session("release.branch", "live"))
@@ -55,7 +55,7 @@ func TestAProjectSetShowsItsValueBesideTheOneOfTheChat(t *testing.T) {
 // serves: F11.f
 func TestASourceIsNamedAsTheHelpNamesIt(t *testing.T) {
 	x, _ := serving(t, map[string]string{ProjectFile: "", ChatFile("s-1"): "finding.level: warn\n"})
-	for query, want := range map[string]string{"source: chat": "finding.level", "source: SE": "guard.git.force-push", "by: nobody": ""} {
+	for query, want := range map[string]string{"source: chat": "finding.level", "source: SE": "plan.deadline", "by: nobody": ""} {
 		ss, err := x.ask("s-1", GetName, map[string]any{"query": query})
 		var keys []string
 		for _, s := range ss {

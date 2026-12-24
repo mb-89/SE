@@ -11,6 +11,7 @@ import (
 	"se/internal/agent/statusbar"
 	"se/internal/agent/typed"
 	"se/internal/errid"
+	"se/internal/gate"
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -47,7 +48,7 @@ func (c Commands) openDoor(h module.Host, socket *localdoor.Socket, above *statu
 	}
 	// The manifests load once, at the first call from a folder of no SE project.
 	foreign := sync.OnceValue(func() func(*msg.Action) *msg.Verdict {
-		return c.Foreign(sio.IO{Files: world.Disk(h.Memory, env, ""), Env: env})
+		return c.Foreign(gate.For(agent.ModuleName, sio.IO{Files: world.Disk(h.Memory, env, ""), Env: env, Refused: h.Refused}))
 	})
 	at := func(cwd string) (bridgehead.Place, bool) {
 		if cwd == "" {
@@ -75,15 +76,16 @@ func (c Commands) openDoor(h module.Host, socket *localdoor.Socket, above *statu
 		if !ok && top == "" {
 			return bridgehead.Place{}, false
 		}
-		fs := world.Disk(h.Memory, env, top)
+		fs := gate.Files(agent.ModuleName, env, world.Disk(h.Memory, env, top), h.Refused)
 		x := sync.OnceValue(func() sio.IO { // one for all events: its git module ends its process when nothing is read
 			x := c.IO(h.Memory, env, top)
-			x.Hub = nil
+			x.Hub, x.Refused = nil, h.Refused
 			if ok {
 				x.Hub = settings.Fresh(hb, agent.ModuleName, clock.Real{})
 			}
 			return x
 		})
+		named := func() sio.IO { return gate.For(agent.ModuleName, x()) }
 		p = bridgehead.Place{Top: filepath.ToSlash(top), Files: fs, InRepo: untilYes(func() bool { return state.InRepo(x().VCS) }),
 			Foreign: func(a *msg.Action) *msg.Verdict { return foreign()(a) }, Mark: c.Mark,
 			Work: func(ev sio.Event, env map[string]string) sio.Answer {
@@ -92,16 +94,16 @@ func (c Commands) openDoor(h module.Host, socket *localdoor.Socket, above *statu
 				if path := env["PATH"]; path != "" { // the session's: this process may be older than a program it needs
 					y.Programs = y.Programs.(programs.Real).On(path)
 				}
-				return deskOf(top).Answer(y, ev)
+				return deskOf(top).Answer(gate.For(agent.ModuleName, y), ev)
 			}}
 		if !ok { // not cached: the next call tries again. The hook says that this one was not checked
 			return p, true
 		}
 		p.Hub, p.Notes, p.Clock, p.Feed = hb, stateNotes(env, top), clock.Real{}, &statusbar.Writer{Files: fs, Clock: clock.Real{}, Notes: notes(top), Took: func(f statusbar.Feed) { _ = above.Take(top, f) }}
 		p.Guide = &agent.Guide{}
-		p.Prompt = func(chat, prompt string) (string, bool) { return c.Prompt(x, chat, prompt) }
-		p.Passed = func(n int, cause string) { c.Passed(x(), n, cause) }
-		p.Used = func(name string) { c.Used(x(), "typed", name) }
+		p.Prompt = func(chat, prompt string) (string, bool) { return c.Prompt(named, chat, prompt) }
+		p.Passed = func(n int, cause string) { c.Passed(named(), n, cause) }
+		p.Used = func(name string) { c.Used(named(), "typed", name) }
 		p.Tools = func() (*resolve.Registry, error) {
 			project, _ := fs.Read(sio.ProjectFile) // none: SE's own
 			return resolve.RegistryOf(world.Modules(env), project)
@@ -118,7 +120,7 @@ func (c Commands) openDoor(h module.Host, socket *localdoor.Socket, above *statu
 		}},
 		Clock: clock.Real{}, Session: h.Session, Paths: new(sync.Map), Seen: below(h, above),
 		Missed: &bridgehead.Missed{Read: harness.Unanswered, Tell: func(n int) { h.Finding(unanswered(n)) }},
-		Holder: world.Disk(h.Memory, env, "").Holder, Folder: world.Disk(h.Memory, env, "").Folder, At: at}
+		Holder: world.Disk(h.Memory, env, "").Holder, At: at}
 	editors := languageServer(h)
 	stop, err := localdoor.OpenReal(env, socket, files.WritePrivate, map[string]localdoor.Route{"hook": b.Route, "lsp": editors.Route}, h.Touch,
 		func(r *msg.Refusal) { h.Finding(machineFinding(r)) })
@@ -142,7 +144,7 @@ func machineFinding(r *msg.Refusal) msg.Finding {
 // unanswered gives the machine finding of n tool calls that ran with no verdict of the sentinel. Its remedy holds the
 // count too, for se status lists a finding with its remedy only.
 func unanswered(n int) msg.Finding {
-	const id = string(errid.GuardUnanswered)
+	const id = string(errid.SentinelUnanswered)
 	return msg.Finding{ID: id, Rule: id, Severity: "warning",
 		Cause:       fmt.Sprintf("tool calls that ran with no verdict of the sentinel, for SE gave no answer in time: %d", n),
 		Expectation: "the sentinel judges each tool call of an SE project",

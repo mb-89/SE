@@ -22,7 +22,7 @@ func TestErrorsHaveTheirShape(t *testing.T) {
 	}
 	ids := map[string]bool{}
 	for _, m := range ms {
-		for _, e := range m.Errors {
+		for _, e := range m.Rules {
 			ids[errid.Name(e.Name)] = true
 		}
 	}

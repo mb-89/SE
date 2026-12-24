@@ -2,6 +2,7 @@ package vcs
 
 import (
 	"bytes"
+	"cmp"
 	"crypto/sha1"
 	"encoding/hex"
 	"errors"
@@ -68,10 +69,8 @@ func (b *Bare) Accept() { b.refused, b.reason = false, "" }
 // is dated by Clock, or with no Clock at 1 Jan 2026, 00:00 UTC. It takes calls at the same time, as git does: SE reads the
 // history in the background too. A test touches its open fields, and those of a Bare, while no call runs.
 type Fake struct {
-	hooks   string // core.hooksPath
-	ownHook bool
-	Tree    *files.Fake
-	Clock   sio.Clock
+	Tree  *files.Fake
+	Clock sio.Clock
 	// Global holds the writes to Git's global settings (SetIdentity); identity is the identity Git commits with.
 	Global map[string]string
 	// Made holds the repositories New made, by folder, with the branch each starts on (a test reads it: the fake
@@ -150,10 +149,13 @@ func (f *Fake) SetIdentity(name, email string) error {
 	return nil
 }
 
-// SetConfig sets a git config key of the repository.
-func (f *Fake) SetConfig(key, value string) {
+// SetConfig: see sio.VersionControl.
+func (f *Fake) SetConfig(key, value string) error {
 	defer f.lock()()
-	f.config[key] = value
+	if f.config[key] = value; value == "" {
+		delete(f.config, key)
+	}
+	return nil
 }
 
 // SetRemoteHEAD sets the branch the HEAD of a remote names, as a clone or `git remote set-head` does.
@@ -854,15 +856,6 @@ func (f *Fake) parents(id string) []string {
 	return f.graph.commits[id].parents
 }
 
-// Upstream: see sio.VersionControl.
-func (f *Fake) Upstream(b string) (string, string, error) {
-	defer f.lock()()
-	if !f.repo {
-		return "", "", ErrNoRepo
-	}
-	return f.config["branch."+b+".remote"], strings.TrimPrefix(f.config["branch."+b+".merge"], "refs/heads/"), nil
-}
-
 // DefaultBranch: see sio.VersionControl.
 func (f *Fake) DefaultBranch() (string, string, error) {
 	defer f.lock()()
@@ -883,6 +876,15 @@ func (f *Fake) DefaultBranch() (string, string, error) {
 		remote = slices.Collect(maps.Keys(f.remotes))[0]
 	}
 	return branch, remote, nil
+}
+
+// PushRemote: see sio.VersionControl.
+func (f *Fake) PushRemote(b string) (string, error) {
+	defer f.lock()()
+	if !f.repo {
+		return "", ErrNoRepo
+	}
+	return cmp.Or(f.config["branch."+b+".pushRemote"], f.config["remote.pushDefault"], f.config["branch."+b+".remote"]), nil
 }
 
 // Stash: see sio.VersionControl. The fake has no index: staged and unstaged are one.
@@ -1332,11 +1334,8 @@ func (f *Fake) inWorktree(branch string) bool {
 	return slices.Contains(slices.Collect(maps.Values(f.worktrees)), branch)
 }
 
-// SetOwnHook puts an active hook pre-push into .git/hooks, as a person does.
-func (f *Fake) SetOwnHook() { f.ownHook = true }
-
-// Hooks: see sio.VersionControl.
-func (f *Fake) Hooks() (string, bool, error) { return f.hooks, f.hooks == "" && f.ownHook, nil }
-
-// SetHooks: see sio.VersionControl.
-func (f *Fake) SetHooks(folder string) error { f.hooks = folder; return nil }
+// Config gives a git config key of the repository, for a test.
+func (f *Fake) Config(key string) string {
+	defer f.lock()()
+	return f.config[key]
+}

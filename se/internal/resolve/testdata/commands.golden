@@ -1,9 +1,3 @@
-checks|check|check files|shell=prints the findings of the files, or what a requirement stands at
-checks|findings|list the open findings|shell=prints each open finding with its remedy
-checks|fits|say that what rests on a changed text still fits it, or waits in an issue|shell=keeps your reason; the word of a person closes the look, the word of an agent prepares it
-checks|release|start a release - run every check at full strictness, then ask to release|session=runs the release and lists what passes and what fails;shell=runs the release; it is refused while anything fails, then asks y/N;tool=runs the release for the agent up to the person's yes
-checks|test|run the tests|shell=runs the tests, and prints what failed and what did not run
-checks|trace|tell what an item, a code file or a test rests on, and what a change of it touches|shell=prints both lists
 help|help|answer a question about SE from the help entries|session=the agent shows the matching entry, or answers from the project and says that no entry exists;shell=searches the entries and prints the match or the list; starts no agent;tool=gives the agent the entries that match the question
 hub|services|list the modules of SE that run, and what each answers|session=shows the list in the chat;shell=prints the list;tool=gives the agent the list
 install|update|take the new version of SE and install it|shell=installs the new version and says what is new
@@ -23,6 +17,12 @@ sedoc|doc get|read an SE document with its hash|shell=prints the document as JSO
 sedoc|doc patch|change an SE document by a JSON Patch, all or nothing|shell=applies the patch and prints the new hash, or the wrong fields;tool=applies the patch; a wrong value is refused with the allowed values
 sedoc|doc render|write the standalone HTML page of an SE document|shell=writes the page and prints its path;tool=writes the page and gives its path
 sedoc|trust|trust the code of a template module, by its version and content hash|shell=prints the version and the hash to record
+sentinel|check|check files|shell=prints the findings of the files, or what a requirement stands at
+sentinel|findings|list the open findings|shell=prints each open finding with its remedy
+sentinel|fits|say that what rests on a changed text still fits it, or waits in an issue|shell=keeps your reason; the word of a person closes the look, the word of an agent prepares it
+sentinel|release|start a release - run every check at full strictness, then ask to release|session=runs the release and lists what passes and what fails;shell=runs the release; it is refused while anything fails, then asks y/N;tool=runs the release for the agent up to the person's yes
+sentinel|test|run the tests|shell=runs the tests, and prints what failed and what did not run
+sentinel|trace|tell what an item, a code file or a test rests on, and what a change of it touches|shell=prints both lists
 settings|cfg get|show settings with their value and source|session=prints the settings of this chat and their sources;shell=prints the project's settings and their sources;tool=gives the agent the settings of its chat
 settings|cfg reset|take a setting back, for the chat or the project|session=takes back a setting of this chat, or of the project when the person typed it;shell=takes a project setting back; the shell has no chat
 settings|cfg set|change a setting for the chat or the project|session=changes a setting for this chat, or for the project when the person typed it;shell=changes a project setting; the shell has no chat;tool=refuses the agent, because only the person changes settings, and gives the command that the person types

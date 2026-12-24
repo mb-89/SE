@@ -6,7 +6,7 @@ short: tlf # the prefix of all that the module registers
 
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
-errors:
+rules:
   - id: tlf-001
     name: toolfile.refused
     description: SE does not take a tool file that se.yaml names. The finding says which rule it breaks. The other tools of the project go on.
@@ -129,7 +129,11 @@ help:
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Tool files"
-io: ["project-files read-only", "installation read-only"]
+io: # each outside thing that the module reads or changes, and what for
+  project-files read-only: the tool files that se.yaml names
+  se-yaml read-only: which tool files the project names
+  home-folder: the plugin of SE in the harness, where it puts the skill of a tool file
+  installation read-only: which modules the user installed beside SE
 ports:
   manifests: {port: out item, name: registry/manifests}
   findings: {port: out finding, name: findings/toolfile}

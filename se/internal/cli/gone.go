@@ -19,7 +19,7 @@ func Gone() []GoneCommand {
 	return []GoneCommand{
 		{"benchmark", "give your agent the same small task twice, with SE and without, and compare what it cost and what came out"},
 		{"cfg renew", "write the new key into se.yaml by hand, in place of the old one: se status W names each old key and its new place"},
-		{"change", "make an issue of the late idea, and say in it which requirement or chapter it touches; do the same with each open request in docs/changes, which SE reads no more"},
+		{"change", "se note <text> keeps the late idea; make an issue of it when it waits longer than the next gate, and of each open request in docs/changes, which SE reads no more"},
 		{"config", "se cfg get '*' shows the settings, se cfg set <key> <value> and se cfg reset <key> change one; in a chat, /se:cfg in place of se cfg"},
 		{"raid", "write the risk into a file of its own, such as raid/R1.md; se help raid template shows its fields"},
 	}

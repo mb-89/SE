@@ -15,7 +15,7 @@ import (
 // workspace are no records.
 func TestTheRecordsOfAPart(t *testing.T) {
 	h := newHostRig(t)
-	far, end, err := newLocal(t, h.c).Forwarded(h.top, keptBus{h.bus}, "checks", "agent")
+	far, end, err := newLocal(t, h.c).Forwarded(h.top, keptBus{h.bus}, "sentinel", "agent")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -24,7 +24,7 @@ func TestTheRecordsOfAPart(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			r := hb.(sio.Recorder)
 			n := sio.RecordNames{Bucket: "kept-" + name, Stream: "LINES_" + name, Subjects: []string{name + ".>"}}
-			b, err := r.Bucket("checks", n)
+			b, err := r.Bucket("sentinel", n)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -45,11 +45,11 @@ func TestTheRecordsOfAPart(t *testing.T) {
 			if ks, err := b.Keys(); err != nil || !slices.Equal(ks, []string{"b"}) {
 				t.Errorf("the keys %v %v; want b", ks, err)
 			}
-			if _, err := r.Bucket("checks", sio.RecordNames{Bucket: BucketName("x")}); err == nil {
+			if _, err := r.Bucket("sentinel", sio.RecordNames{Bucket: BucketName("x")}); err == nil {
 				t.Error("a module opens the values of a workspace as its records")
 			}
 
-			s, err := r.Stream("checks", n)
+			s, err := r.Stream("sentinel", n)
 			if err != nil {
 				t.Fatal(err)
 			}

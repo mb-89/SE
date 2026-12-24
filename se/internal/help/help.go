@@ -1,5 +1,5 @@
 // Package help is the element Help (EX1.1, DEC-U1). It answers help/ask from the help entries of the value
-// registry/manifests: each command, parameter and guard, and each manifest's terms, topics and rules. Help names the
+// registry/manifests: each command and parameter, and each manifest's terms, topics and rules. Help names the
 // command that does what is asked, and runs nothing.
 package help
 
@@ -29,18 +29,17 @@ const (
 type Entry struct {
 	Element string
 	Topic   string
-	Kind    string // command, parameter, guard, error, term, topic or rule; template or field, from the templates
+	Kind    string // command, parameter, error, term, topic or rule; module; template or field, from the templates
 	Text    string
 	See     []string
 	Places  map[string]string // a command's places
 	Purpose string            // a command's purpose
-	Was     []string          // the IDs that an error or a rule had before
+	Name    string            // of an entry of the register, which a refusal names
 }
 
-// Entries gives the help entries of the items of registry/manifests, in their order. A command entry carries the
-// command's places and purpose.
-func Entries(items []*msg.Item) ([]Entry, error) {
-	var out []Entry
+// manifests gives the manifests that the items of registry/manifests hold, in their order.
+func manifests(items []*msg.Item) ([]resolve.Manifest, error) {
+	var out []resolve.Manifest
 	for _, it := range items {
 		b, err := json.Marshal(it.Fields)
 		var m resolve.Manifest
@@ -52,24 +51,38 @@ func Entries(items []*msg.Item) ([]Entry, error) {
 				"an item of registry/manifests with the fields of "+resolve.Template,
 				"check the writer of registry/manifests")
 		}
+		out = append(out, m)
+	}
+	return out, nil
+}
+
+// entries gives the help entries of the manifests, in their order. A command entry carries the command's places and purpose.
+func entries(ms []resolve.Manifest) []Entry {
+	var out []Entry
+	for _, m := range ms {
 		cmds := map[string]resolve.Command{}
 		for _, c := range m.Commands {
 			cmds[c.Name] = c
 		}
 		for _, e := range m.Help {
-			x := Entry{Element: m.Element, Topic: e.Topic, Kind: e.Kind, Text: e.Text, See: e.See, Was: e.Was}
+			x := Entry{Element: m.Element, Topic: e.Topic, Kind: e.Kind, Text: e.Text, See: e.See, Name: e.Name}
 			if c, ok := cmds[e.Topic]; ok && e.Kind == "command" {
 				x.Places, x.Purpose = c.Places, c.Purpose
 			}
 			out = append(out, x)
 		}
 	}
-	return out, nil
+	return out
 }
 
 // EntriesOf gives the entries of a value of registry/manifests as a reader gets it. While no writer answers and the
 // hub holds no default, the manifests built into SE are read (H8).
 func EntriesOf(v sio.Value) ([]Entry, error) {
+	ms, err := manifestsOf(v)
+	return entries(ms), err
+}
+
+func manifestsOf(v sio.Value) ([]resolve.Manifest, error) {
 	var items []*msg.Item
 	for _, m := range v.Messages {
 		it, ok := m.(*msg.Item)
@@ -85,7 +98,7 @@ func EntriesOf(v sio.Value) ([]Entry, error) {
 			return nil, err
 		}
 	}
-	return Entries(items)
+	return manifests(items)
 }
 
 // Serve answers help/ask on the port of the instance help until stop. The templates are those of se-std and those of the
@@ -118,11 +131,11 @@ func Ask(p sio.HubPort, ts Templates, ask msg.Message) ([]msg.Message, error) {
 	if err != nil {
 		return nil, err
 	}
-	es, err := EntriesOf(v)
+	ms, err := manifestsOf(v)
 	if err != nil {
 		return nil, err
 	}
-	es = append(append(es, DocumentEntries()...), TemplateEntries(ts)...)
+	es := slices.Concat(entries(ms), modules(ms), DocumentEntries(), TemplateEntries(ts))
 	sv, err := p.Read(SettingsName)
 	if err != nil {
 		return nil, err
@@ -157,13 +170,11 @@ func Answer(es []Entry, question string) *msg.Answer {
 	if hit := named(low); len(hit) > 0 {
 		return one(hit)
 	}
-	if hit := matching(es, func(e Entry) bool { return slices.Contains(e.Was, low) }); len(hit) > 0 { // an ID of before (ER1.7)
+	es = matching(es, func(e Entry) bool { return e.Kind != kindModule })
+	if hit := matching(es, func(e Entry) bool { return e.Name == low }); len(hit) > 0 { // a refusal names the rule by its name (ER1.2)
 		a := one(hit[:1])
-		a.Text = "This is " + hit[0].Topic + " now. " + a.Text
+		a.Text = "This is " + hit[0].Topic + ". " + a.Text
 		return a
-	}
-	if hit := named(guard + low); len(hit) > 0 { // a refusal of a guard names it without the word guard (ER1.2)
-		return one(hit)
 	}
 	if i := slices.IndexFunc(cli.Gone(), func(g cli.GoneCommand) bool { return g.Name == strings.TrimPrefix(low, "se ") }); i >= 0 {
 		return &msg.Answer{Text: "se " + cli.Gone()[i].Name + " is gone. In its place: " + cli.Gone()[i].Do}
@@ -247,9 +258,6 @@ func nearest(es []Entry, qw []string) []Entry {
 	return out
 }
 
-// guard starts the topic of a guard, before its name.
-const guard = "guard."
-
 func matching(es []Entry, ok func(Entry) bool) []Entry {
 	var out []Entry
 	for _, e := range es {
@@ -306,7 +314,7 @@ func Reach(e Entry) string {
 		if len(at) > 0 {
 			s = append(s, "Call it: "+strings.Join(at, ", ")+". Help does not run it.")
 		}
-	case "parameter", "guard":
+	case "parameter":
 		if e.Element != "" {
 			s = append(s, "Declared by the element "+e.Element+".")
 		}
@@ -328,7 +336,7 @@ func general(es []Entry) *msg.Answer {
 		}
 	}
 	return &msg.Answer{Lines: lines,
-		Text: "se help <words> searches the help of every command, setting, guard, term and topic; in a session, " +
+		Text: "se help <words> searches the help of every command, setting, rule, term and topic; in a session, " +
 			"/se:help <question>. Help names the command that does what you ask, and runs nothing. The commands:"}
 }
 

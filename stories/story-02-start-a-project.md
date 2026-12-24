@@ -46,7 +46,7 @@ use the 300 bar pump; the 200 bar one has no margin
 # expect: the agent records the design decision with its options and its reason (F8.d)
 # expect: an output that breaks a guardrail is a warning with cause and remedy; the status bar's W count goes up, and the work goes on
 ```
-The push guard is shown in Story 3.
+The push check is shown in Story 3.
 
 ### Ask how SE works, at any point
 ```session

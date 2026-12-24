@@ -5,7 +5,8 @@ short: clk # the prefix of all that the module registers
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Clock"
-io: ["clock"]
+io: # each outside thing that the module reads or changes, and what for
+  clock: the time
 outside:
   clock: {what: "the system clock"}
 ports:

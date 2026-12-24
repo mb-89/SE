@@ -35,7 +35,7 @@ package msg
 		from: {story: "story-03-continue-a-project", line: "se status"}
 		given: {
 			"steps/resolved":  #Fixture & {fixture: "step/brake-test-rig-iteration-2-step-3.2.yaml"}
-			"findings/checks": #Fixture & {fixture: "finding/i2-w1.yaml"}
+			"findings/sentinel": #Fixture & {fixture: "finding/i2-w1.yaml"}
 			"notes/open":      #Fixture & {fixture: "note/two-open.yaml"}
 			"trace/current":   #Fixture & {fixture: "trace/four-issues.yaml"}
 			"work/packages":   #Fixture & {fixture: "package/three-waiting.yaml"}
@@ -84,7 +84,7 @@ package msg
 	errors: "an open error finding": {
 		given: {
 			"session/events":  {"w-12": {event: "start", role: "worker", package: "WP-12", harness: "claude-code"}}
-			"findings/checks": #Fixture & {fixture: "finding/a-link-that-names-no-item.yaml"}
+			"findings/sentinel": #Fixture & {fixture: "finding/a-link-that-names-no-item.yaml"}
 		}
 		ask:            {args: {}, actor: "agent", session: "w-12"}
 		outside_assume: false
@@ -127,6 +127,13 @@ package msg
 		acts: true
 		answer: allow: true
 	}
+	examples: "the issue of the plan": {
+		from: {story: "story-11-build-your-product-on-two-fronts", line: "cockpit: on the plan, press \"Bless\""}
+		given: "steps/resolved": #Fixture & {fixture: "step/plan-with-wp-12-output-waiting.yaml"}
+		ask:  {args: {part: "output", hashes: "plan": "7c2e"}, actor: "person", proof: "page button"}
+		acts: true
+		answer: allow: true
+	}
 	examples: "the architecture": {
 		from: {story: "story-11-build-your-product-on-two-fronts", line: "cockpit: on the architecture, press \"Bless\""}
 		given: "steps/resolved": #Fixture & {fixture: "step/architecture-waiting.yaml"}
@@ -142,26 +149,5 @@ package msg
 		acts: true
 		answer: allow:           true
 		writes: "work/packages": {"WP-15": state: "input blessed", "WP-19": state: "input blessed"}
-	}
-}
-
-#requests: "work/send-back": {
-	actions: ["press \"Send back\""]
-	examples: "the cold start case is missing": {
-		from: {story: "story-10-bless-a-work-item", line: "WP-12: press \"Send back\", note \"The cold start case is missing\""}
-		given: "steps/resolved": #Fixture & {fixture: "step/plan-with-wp-12-output-waiting.yaml"}
-		ask: {args: {package: "WP-12", part: "output", note: "The cold start case is missing"}, actor: "person", proof: "page button"}
-		writes: "work/packages": "WP-12": state: "sent back"
-	}
-}
-
-#requests: "plan/bless": {
-	actions:  ["on the plan, press \"Bless\""]
-	examples: "bless the plan": {
-		from: {story: "story-11-build-your-product-on-two-fronts", line: "cockpit: on the plan, press \"Bless\""}
-		given: "steps/resolved": #Fixture & {fixture: "step/plan-two-fronts.yaml"}
-		ask:  {args: {}, actor: "person", proof: "page button"}
-		acts: true
-		answer: allow: true
 	}
 }

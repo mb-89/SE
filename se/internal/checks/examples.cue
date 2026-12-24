@@ -4,7 +4,7 @@ package msg
 
 #values: "findings/*": {
 	examples: "a link that names no item": {
-		member: "findings/checks"
+		member: "findings/sentinel"
 		given: "items/changed":                #Fixture & {fixture: "item/plan-links-f99.yaml"}
 		then: "chk-002@docs/plan.md:14": {rule: "chk-002", severity: "error", path: "docs/plan.md", line: 14, cause: "link [[F99]] names no item", expectation: "every link names an existing item", remedy: "fix the link or add F99", link: "se help chk-002"}
 	}
@@ -25,7 +25,7 @@ package msg
 		then: suspects: F12: [_, _]
 	}
 	examples: "the trace after CR-4": {
-		from: {story: "story-03.2-feed-forward-a-late-idea", line: "cockpit: open the trace, filter \"iteration: 2 and downstream: CR-4\""}
+		from: {story: "story-03.2-feed-forward-a-late-idea", line: "cockpit: open the trace, filter \"iteration: 2 and downstream: F3\""}
 		given: "items/changed": #Fixture & {fixture: "item/project-with-cr-4-at-chapter-3.yaml"}
 		then: suspects: F3: [_, _]
 	}

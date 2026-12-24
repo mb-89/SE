@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	sio "se/internal/io"
+	"se/internal/io/files"
 )
 
 // MergeOver makes the merge of the branch work, which is checked out, onto the commit base, and checks it out on no branch.
@@ -64,8 +65,15 @@ func (r *Real) asksOfAMerge() bool {
 			return true
 		}
 	}
-	es, err := os.ReadDir(filepath.Join(h.common, "hooks"))
-	return err != nil && !os.IsNotExist(err) || slices.ContainsFunc(es, func(e os.DirEntry) bool { return !strings.HasSuffix(e.Name(), ".sample") })
+	dir := filepath.Join(h.common, "hooks")
+	es, err := os.ReadDir(dir)
+	return err != nil && !os.IsNotExist(err) || slices.ContainsFunc(es, func(e os.DirEntry) bool {
+		if strings.HasSuffix(e.Name(), ".sample") {
+			return false
+		}
+		text, err := files.ReadWhole(filepath.Join(dir, e.Name()))
+		return err != nil || !ours(string(text)) // SE's own let the Git of SE through
+	})
 }
 
 // sameTree says whether two commits have the same files; false where Git's objects do not tell.

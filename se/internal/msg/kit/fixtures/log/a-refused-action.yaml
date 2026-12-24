@@ -1,4 +1,4 @@
-# guard/check logs an action that it refused: an operation with no step and no tokens.
+# sentinel/check logs an action that it refused: an operation with no step and no tokens.
 type: log
 v: 1
 session: s-41

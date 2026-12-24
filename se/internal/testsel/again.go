@@ -1,6 +1,7 @@
 package testsel
 
 import (
+	"errors"
 	"path"
 	"slices"
 	"strings"
@@ -37,7 +38,7 @@ func (r *ran) again(x sio.IO, s selection, lang string) error {
 	var names []string
 	for _, id := range s.open {
 		file, _, _ := strings.Cut(id, "::")
-		if _, err := x.Files.Read(file); err != nil || language(file) != lang || r.has(id) || settled(r.left[id]) {
+		if _, err := x.Files.Read(file); errors.Is(err, sio.ErrNotFound) || language(file) != lang || r.has(id) || settled(r.left[id]) {
 			continue
 		}
 		if lang != "go" { // pytest stops at a name that is gone, and Jest takes files
@@ -112,7 +113,7 @@ func KeepFindings(x sio.IO, o Outcome) error {
 			return true
 		}
 		_, err := x.Files.Read(f.Path)
-		gone := err != nil || met[f.Path] && result[id] == "" && o.Left[id] == ""
+		gone := errors.Is(err, sio.ErrNotFound) || met[f.Path] && result[id] == "" && o.Left[id] == ""
 		return !gone && result[id] != "pass" && missing[id] == ""
 	}
 	stays := func(f api.Finding) bool {
@@ -127,7 +128,7 @@ func KeepFindings(x sio.IO, o Outcome) error {
 			return !settled(why)
 		}
 		_, err := x.Files.Read(f.Path)
-		return err == nil && !met[f.Path] // else the test is gone
+		return !errors.Is(err, sio.ErrNotFound) && !met[f.Path] // else the test is gone
 	}
 	var closed, kept []api.Finding
 	for _, f := range open.Findings {

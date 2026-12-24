@@ -9,7 +9,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/learn/retro"
-	"se/internal/process/guards/shell"
+	"se/internal/sentinel/shell"
 )
 
 // committedScripts gives the scripts of docs/scripts/<branch>/ that the commits of the log brought and that are there still (F54.e), a

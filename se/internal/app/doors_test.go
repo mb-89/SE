@@ -24,7 +24,7 @@ import (
 
 // In a project that se-flow manages, a card's work goes into the default branch by one door: the merge job of the flow,
 // after the person's yes. This file is the table of SE's own doors to a remote, each on real Git with a bare remote. The
-// Git commands of an agent are the guard's: TestGuardFlow in se/internal/guard.
+// Git commands of an agent are the sentinel's: TestSentinelFlow in se/internal/sentinel.
 
 // flowProject is a project that se-flow manages, in a clone of a bare remote, on the card's branch work/12 with one
 // commit. git runs Git in the clone, in any folder with -C.
@@ -236,12 +236,12 @@ func TestFlowDoors(t *testing.T) {
 			fs.Temp = p.x.Temp
 			p.x.Files = fs
 			p.x.Folder = func(d string) sio.Files {
-				return files.Real{Root: d, Rules: files.Rules{Owners: files.Owners{files.Root: "checks"}}}
+				return files.Real{Root: d, Rules: files.Rules{Owners: files.Owners{files.Root: "sentinel"}}}
 			}
 			p.x.Repository = func(d string) sio.VersionControl { return vcs.Beside(p.x.Dir, d) }
 			p.git("checkout", "-q", "main")
 			for _, place := range []string{"origin#main", "origin#pages"} {
-				p.commit(t, "se.yaml", "project: {}\ncomponents: {se: {config: {checks: {release.artifacts: docs, release.places: \""+place+"\"}}}}\n")
+				p.commit(t, "se.yaml", "project: {}\ncomponents: {se: {config: {sentinel: {release.artifacts: docs, release.places: \""+place+"\"}}}}\n")
 				p.commit(t, "docs/"+strings.TrimPrefix(place, "origin#")+".md", "# Text\n")
 				main := p.at("main")
 				var out strings.Builder
@@ -328,12 +328,12 @@ func TestFlowDoorsAreAll(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{
+		"gate/doors.go", // the door itself, for the modules that name it
 		"land/dev.go", "land/release.go", "land/tree.go", "land/work.go",
 		"release/merge.go",
 		"release/place.go", // a branch for the files of a release alone: land/publish.go refuses the ones with work
-		"testkit/faults/faults.go",
-		"vc/gatepush.go", // no program calls it (cmd/se/testdata/unreached.yaml)
-		"vc/serve.go",    // vc/write: no program answers it (the same file)
+		"vc/gatepush.go",   // no program calls it (cmd/se/testdata/unreached.yaml)
+		"vc/serve.go",      // vc/write: no program answers it (the same file)
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("the files that push or move a branch: %q, want %q", got, want)

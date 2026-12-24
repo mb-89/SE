@@ -21,7 +21,8 @@ func builtin(t *testing.T) []Entry {
 	if err != nil {
 		t.Fatalf("the built-in manifests: %v", err)
 	}
-	es, err := Entries(items)
+	ms, err := manifests(items)
+	es := entries(ms)
 	if err != nil {
 		t.Fatalf("Entries: %v", err)
 	}
@@ -52,12 +53,15 @@ parameters:
   - key: workers.cap
     schema: int | *4
     help: the most workers that run at once
-sentinel:
-  - name: git.force-push
-    help: A force push is refused.
+rules:
+  - id: prc-016
+    name: git.force-push
+    doors: [command]
+    level: block
+    description: A force push is refused.
     match:
       - {pattern: git push --force, cause: a force push overwrites the remote branch}
-    expectation: a push keeps the work of others
+    expects: a push keeps the work of others
     remedy: push without --force
 help:
   - topic: worker
@@ -78,14 +82,15 @@ func sample(t *testing.T) []Entry {
 	if err != nil {
 		t.Fatalf("the sample manifest: %v", err)
 	}
-	es, err := Entries(items)
+	ms, err := manifests(items)
+	es := entries(ms)
 	if err != nil || len(es) == 0 {
 		t.Fatalf("Entries of the sample: %d entries, %v", len(es), err)
 	}
 	return es
 }
 
-// E1 (card): each command, parameter, guard, term, topic and rule of the built-in manifests is found by its topic.
+// E1 (card): each command, parameter, term, topic and rule of the built-in manifests is found by its topic.
 func TestEveryEntryIsFound(t *testing.T) {
 	es := builtin(t)
 	kinds := map[string]int{}
@@ -97,7 +102,7 @@ func TestEveryEntryIsFound(t *testing.T) {
 				a.Text, e.Topic)
 		}
 	}
-	for _, k := range []string{"command", "parameter", "guard", "term", "topic", "rule"} {
+	for _, k := range []string{"command", "parameter", "term", "topic", "rule"} {
 		if kinds[k] == 0 {
 			t.Errorf("the built-in manifests have no entry of kind %s", k)
 		}
@@ -115,7 +120,7 @@ func TestSearchRule(t *testing.T) {
 		{"how do workers start?", "se help how workers start"}, // 2: the most words win
 		{"what do we do next?", "se help next"},                // 2: a command
 		{"workers.cap", "se help workers.cap"},                 // 1: a key
-		{"git.force-push", "se help guard.git.force-push"},     // 1: a guard as its refusal names it
+		{"git.force-push", "se help prc-016"},                  // 1: a rule as its refusal names it
 	} {
 		if a := Answer(es, c.q); a.Link != c.link || len(a.Lines) != 0 {
 			t.Errorf("se help %s: link %q, lines %q; want %s", c.q, a.Link, a.Lines, c.link)
@@ -160,11 +165,10 @@ func TestSearchRule(t *testing.T) {
 func TestAnswerNamesTheCommand(t *testing.T) {
 	es := sample(t)
 	for q, want := range map[string][]string{
-		"next":                 {"se next", "/se:next"},
-		"push":                 {"se_push"},
-		"workers.cap":          {"se cfg get workers.cap"},
-		"guard.git.force-push": {"se cfg get guard.git.force-push"},
-		"worker":               {"se help next"},
+		"next":        {"se next", "/se:next"},
+		"push":        {"se_push"},
+		"workers.cap": {"se cfg get workers.cap"},
+		"worker":      {"se help next"},
 	} {
 		a := Answer(es, q)
 		for _, w := range want {
@@ -198,7 +202,7 @@ func TestHelpShowsAnError(t *testing.T) {
 	}
 	n := 0
 	for _, it := range items {
-		errs, _ := it.Fields["errors"].([]any)
+		errs, _ := it.Fields["rules"].([]any)
 		for _, e := range errs {
 			n++
 			id, says, remedy := e.(map[string]any)["id"].(string), e.(map[string]any)["description"].(string), e.(map[string]any)["remedy"].(string)
@@ -235,13 +239,11 @@ func asRefusal(err error, r **msg.Refusal) bool {
 	return ok
 }
 
-// ER1.7: nobody stands before an old number: se help <old ID> says what it is now, for the rules of before and the first
-// names of the errors.
-func TestHelpOfAnOldID(t *testing.T) {
-	for old, now := range map[string]errid.ID{"doc-001": errid.LinkBroken, "TRC-001": errid.TraceNothing, "no-example": errid.RequirementExample,
-		"prose.sentence": errid.ProseSentence, "land.nothing": errid.LandNothing, "vc/gate-not-pushed/moved": errid.VcGateMoved} {
-		if a := Answer(builtin(t), old); !strings.HasPrefix(a.Text, "This is "+now.String()+" now. ") || a.Link != "se help "+now.String() {
-			t.Errorf("se help %s: %+v", old, a)
+// ER1.2: a refusal names a rule or an error by its name, and se help <name> says its ID.
+func TestHelpOfAName(t *testing.T) {
+	for name, is := range map[string]errid.ID{"prose.sentence": errid.ProseSentence, "land.nothing": errid.LandNothing, "Files.Outside": errid.FilesOutside} {
+		if a := Answer(builtin(t), name); !strings.HasPrefix(a.Text, "This is "+is.String()+". ") || a.Link != "se help "+is.String() {
+			t.Errorf("se help %s: %+v", name, a)
 		}
 	}
 }
@@ -261,10 +263,10 @@ func TestHelpOfACommandThatIsGone(t *testing.T) {
 func TestWhatHelpSaysOfAnEntry(t *testing.T) {
 	es := append(append(FieldEntries(set(t)), TemplateEntries(set(t))...), Entry{Topic: "t", Kind: "term", Text: "T.", See: []string{"a", "b"}}, Entry{Topic: "go", Kind: "command", Text: "T."},
 		Entry{Topic: "run", Kind: "command", Text: "T.", Places: map[string]string{resolve.PlaceShell: "x", resolve.PlaceSession: "x", resolve.PlaceTool: "x"}},
-		Entry{Topic: "a.b", Kind: "parameter", Text: "T.", Element: "work"}, Entry{Topic: "guard.x", Kind: "guard", Text: "T.", See: []string{"a"}})
+		Entry{Topic: "a.b", Kind: "parameter", Text: "T.", Element: "work"})
 	const see = " See also: se help requirement template."
 	for topic, want := range map[string]string{
-		"t": "T. See also: se help a, se help b.", "go": "T.", "guard.x": "T. For its value and its source: se cfg get guard.x. See also: se help a.",
+		"t": "T. See also: se help a, se help b.", "go": "T.",
 		"run":                "T. Call it: se run in the shell, /se:run in a session, the agent's tool se_run. Help does not run it.",
 		"a.b":                "T. Declared by the element work. For its value and its source: se cfg get a.b.",
 		"requirement.kind":   "The kind of requirement. One of: functional, interface, constraint, quality. Required." + see,
@@ -314,5 +316,28 @@ func TestTheSettingOfTheChatThatAsks(t *testing.T) {
 	}
 	if _, err := SettingsOf(sio.Value{Messages: []msg.Message{&msg.Answer{}}}, ""); err == nil {
 		t.Error("a value that holds no settings reads as no settings")
+	}
+}
+
+// se help <module> says from the manifest alone what the module collects, does and puts out, and who uses that. A search does not
+// find these entries.
+func TestAModuleTellsWhatItCollectsAndPutsOut(t *testing.T) {
+	ms := []resolve.Manifest{
+		{Element: "scale", IO: map[string]string{"project-files read-only": "the loads"}, Commands: []resolve.Command{{Name: "weigh", Purpose: "weigh a load"}},
+			Ports: map[string]resolve.Port{"loads": {Port: "in item", Name: []string{"loads/now"}}, "weights": {Port: "out state", Name: []string{"weights/now"}}, "alone": {Port: "answer request answer", Name: []string{"weigh/alone"}}}},
+		{Element: "bill", Ports: map[string]resolve.Port{"w": {Port: "in state", Name: []string{"weights/now"}}}},
+		{Element: "door"},
+	}
+	want := "The module scale of SE.\nIt collects:\n- project-files read-only: the loads\n- from the other modules: loads/now\nIt does:\n- se weigh: weigh a load\n" +
+		"It puts out:\n- weigh/alone: for no other module\n- weights/now: for bill"
+	es := modules(ms)
+	if len(es) != 2 {
+		t.Fatalf("%d entries, want one for each module that is no door", len(es))
+	}
+	if a := Answer(es, "scale"); a.Text != want {
+		t.Errorf("got\n%s\nwant\n%s", a.Text, want)
+	}
+	if a := Answer(es, "what does the scale do with loads"); strings.Contains(a.Text, "It collects") {
+		t.Errorf("a search gives the entry of a module: %s", a.Text)
 	}
 }

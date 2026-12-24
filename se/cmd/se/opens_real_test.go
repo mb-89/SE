@@ -110,9 +110,9 @@ func TestRealOpensOfTheProject(t *testing.T) {
 	}
 }
 
-// The kept memory only saves time: while a virus scanner holds it at a start, the guard checks each call, and the stop
+// The kept memory only saves time: while a virus scanner holds it at a start, the sentinel checks each call, and the stop
 // does not wait for it.
-func TestRealGuardDoesNotWaitForTheKeptMemory(t *testing.T) {
+func TestRealSentinelDoesNotWaitForTheKeptMemory(t *testing.T) {
 	r := newFaultRig(t)
 	kept := ""
 	r.until("SE keeps what it read", 30*time.Second, func() bool {

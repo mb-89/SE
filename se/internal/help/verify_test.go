@@ -12,7 +12,7 @@ import (
 // kinds holds one question for each kind of question F8.g names, asked as the shell asks: a name, not a sentence.
 var kinds = []struct{ kind, question, holds string }{
 	{"command", "new", "Makes a Git repository"},
-	{"guard", "guard.git.force-push", "no worker loses another's work"},
+	{"guard", "rule.prc-016.level", "no worker loses another's work"},
 	{"parameter", "plan.deadline", "the date the plan must meet"},
 	{"term", "step", "one part of the process"},
 	{"topic", "how a step works", "SE proposes a step"},
@@ -27,7 +27,7 @@ func servedWithSettings(t *testing.T) *hubkit.Hub {
 	h := hubkit.New(t, instance)
 	h.Given(ManifestsName, given)
 	h.GivenMessages(SettingsName, toMessages([]*msg.Settings{
-		setting("guard.git.force-push", "off", "session", "agent", "the rebase of WP-12"),
+		setting("rule.prc-016.level", "off", "session", "agent", "the rebase of WP-12"),
 		setting("plan.deadline", "", "default", "se", ""),
 	})...)
 	stop, err := Serve(h.Port(), nil)

@@ -12,7 +12,7 @@ commands:
       shell: installs the new version and says what is new
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
-errors:
+rules:
   - id: ins-001
     name: install.none
     description: SE is not installed on this machine.
@@ -118,9 +118,17 @@ owns:
 # changes it with components.se.connect.<element>.<port>.
 title: "Installation"
 note: "RUNME writes the installation before the hub runs; inside the se binary this module publishes the record at start"
-io: ["installation"]
+io: # each outside thing that the module reads or changes, and what for
+  installation: the programs and the files of SE; it installs, repairs and removes them
+  project-files: the module files of an SE that runs from its source
+  se-yaml read-only: whether this is a project of SE
+  home-folder: the settings of the harness, where SE adds its plugin, and the port of its local door
+  programs: the harness and the package manager, which install the plugin and the tools
+  harness: the plugin of SE in the harness
+  vcs: the version of SE that a clone holds, and the name and the e-mail of Git
 outside:
-  installation: {what: "the installation folder: the se binary, the installed process and templates, the components, the install record; RUNME", readers: [process, toolfile]}
+  home-folder: {what: "the home folder of the person, beside SE and the project: the settings of the harness, the list of the private words, a folder that the person names"}
+  installation: {what: "the installation folder: the se binary, the installed process and templates, the components, the install record; RUNME"}
 ports:
   record: {port: out item, name: install/record}
   findings: {port: out finding, name: findings/install}

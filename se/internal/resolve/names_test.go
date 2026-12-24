@@ -8,13 +8,13 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"se/internal/sentinel"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
 
 	"se/internal/agent"
-	"se/internal/checks"
 	"se/internal/cli"
 	"se/internal/help"
 	"se/internal/hub"
@@ -271,7 +271,7 @@ func f(h interface{ Port(string) (int, error) }) {
 // T2 of MOD1.8: each module's ModuleName is the element of its module.yaml.
 func TestNameIsDeclared(t *testing.T) {
 	got := map[string]string{
-		"internal/agent/module.yaml": agent.ModuleName, "internal/checks/module.yaml": checks.ModuleName,
+		"internal/agent/module.yaml": agent.ModuleName, "internal/sentinel/module.yaml": sentinel.ModuleName,
 		"internal/cli/module.yaml": cli.ModuleName, "internal/help/module.yaml": help.ModuleName,
 		"internal/hub/module.yaml": hub.ModuleName, "internal/install/module.yaml": install.ModuleName,
 		"internal/io/clock/module.yaml": clock.ModuleName,

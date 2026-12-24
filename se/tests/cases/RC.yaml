@@ -98,7 +98,7 @@
     stdout_contains: ['pushed ', ' to main', checks 0 error]
     remote:
       origin/main: ['work: add a note', 'SE-Push-Dev: ']
-    unchanged: [refs/heads/main, refs/remotes/origin/main, origin/main, HEAD, .se, '{hub}/findings/checks']
+    unchanged: [refs/heads/main, refs/remotes/origin/main, origin/main, HEAD, .se, '{hub}/findings/sentinel']
   status: ready
   wave: 3
 - id: C7.vb
@@ -140,7 +140,7 @@
     remedy: ""
     remote:
       origin/main: null
-    unchanged: [.se, '{hub}/findings/checks']
+    unchanged: [.se, '{hub}/findings/sentinel']
   status: ready
   note: The remedy is the finding's own; its text is not fixed, so only its presence is checked.
   wave: 3
@@ -176,7 +176,7 @@
       origin/release: null
     tags:
       v0.1.0: null
-    unchanged: [refs/heads/release, .se, '{hub}/findings/checks']
+    unchanged: [refs/heads/release, .se, '{hub}/findings/sentinel']
   status: ready
   note: chk-030 is a warning (C05); a warning stops a push to release (F16).
   wave: 3
@@ -290,7 +290,7 @@
     exit: 1
     stdout_contains: [2 passed]
     files:
-      '{hub}/findings/checks': TestLeaksToGit
+      '{hub}/findings/sentinel': TestLeaksToGit
   status: ready
   note: 'The programs fake answers as go does (the go step, CR-13 #836). TestLeaksToGit fails with git cut off; TestNext passes on its own; TestRealGit is the I/O module''s suite and reaches git. C19.u6 is CR-13 part 2 #23. Exit 1: a test failed. It is a result, not a refusal (C43.u1).'
   wave: 3

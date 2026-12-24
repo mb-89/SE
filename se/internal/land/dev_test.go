@@ -325,7 +325,7 @@ func TestPushDevToANewRemote(t *testing.T) {
 }
 
 // The remote refuses commits that stand in the dev branch from before: only a person may move that branch back, for the
-// guard refuses it to an agent. With no new work the answer names no commit of the work branch.
+// sentinel refuses it to an agent. With no new work the answer names no commit of the work branch.
 func TestPushDevRefusedForCommitsFromBefore(t *testing.T) {
 	x, tree, g := world(t)
 	b := far(t, g)
@@ -368,7 +368,7 @@ func TestPushDevRefusesAHandover(t *testing.T) {
 	}
 }
 
-// PS2.4 (F44.c): a push refuses a derived page that a commit took with no guard, and one that Git lost passes.
+// PS2.4 (F44.c): a push refuses a derived page that a commit took with no rule, and one that Git lost passes.
 // serves: F44.c
 func TestPushDevRefusesADerivedPage(t *testing.T) {
 	x, tree, g := world(t)
@@ -404,7 +404,7 @@ func TestPushChecksTheTreeWhenNothingIsKnown(t *testing.T) {
 // DEC-U60: a push to dev that would add an archive or a file over 1 MB is refused, and main stays. A project that lowered the rule
 // pushes it.
 func TestPushDevRefusesABigFile(t *testing.T) {
-	for settings, stops := range map[string]bool{"": true, "components:\n  se:\n    config:\n      process:\n        guard.git.big-files: {value: warn, why: a test}\n": false} {
+	for settings, stops := range map[string]bool{"": true, "rule.prc-024.level: {value: warning, why: a test}\n": false} {
 		x, tree, g := world(t)
 		_ = tree.Seed("run.zip", []byte("PK"))
 		_ = tree.Seed("big.txt", []byte(strings.Repeat("a", 1<<20+1)))

@@ -13,6 +13,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/harness"
 	"se/internal/keep"
 	"se/internal/msg"
 	"se/internal/resolve"
@@ -43,11 +44,8 @@ func NewSchema(parts ...map[string]any) Schema {
 	return s
 }
 
-// choices are the values of a string key: the levels of a guard, else by the last part of the key.
+// choices are the values of a string key: by the last part of the key.
 func choices(key string) []string {
-	if settings.IsGuard(key) {
-		return resolve.Levels()
-	}
 	switch key[strings.LastIndex(key, ".")+1:] {
 	case "level":
 		return settings.Levels()
@@ -80,8 +78,21 @@ func (s *Layers) add(l layer, err error) {
 	}
 }
 
-// Unread says why a layer was skipped: its file does not read, or is no settings file. nil: each one counts.
-func (s Layers) Unread() error { return errors.Join(s.errs...) }
+// Unread says why a layer, or a value in it, was skipped: its file does not read, or is no settings file, or the value is none that
+// the key takes. nil: all of it counts.
+func (s Layers) Unread() error {
+	errs := slices.Clone(s.errs)
+	for _, l := range s.ls {
+		for _, key := range slices.Sorted(maps.Keys(l.keys)) {
+			if _, known := s.schema[key]; known {
+				if _, err := s.schema.value(key, l.keys[key], l.whys[key]); err != nil {
+					errs = append(errs, fmt.Errorf("%s: %w", l.path, err))
+				}
+			}
+		}
+	}
+	return errors.Join(errs...)
+}
 
 // Get is the value of key in force. The value is always one to use; an error names a layer that was skipped, or
 // the unknown key.
@@ -155,12 +166,12 @@ func (s Schema) parse(key, text string) (any, error) {
 	return text, nil
 }
 
-// value is parse for a value of a layer with its reason why: a guard away from its default needs one, as the owner of
+// value is parse for a value of a layer with its reason why: a rule away from its default needs one, as the owner of
 // settings/effective says.
 func (s Schema) value(key, text, why string) (any, error) {
 	v, err := s.parse(key, text)
-	if err == nil && settings.NeedsReason(key, v, s[key], why) {
-		return nil, fmt.Errorf("the guard %s is %s with no reason, so the layer below applies", key, text)
+	if err == nil && settings.NeedsReason(v, s[key], why) {
+		return nil, fmt.Errorf("the sentinel %s is %s with no reason, so the layer below applies", key, text)
 	}
 	return v, err
 }
@@ -247,7 +258,10 @@ func Restored(x sio.IO, chat string) (lost string, err error) {
 	if _, err := x.Files.Read(p); !errors.Is(err, sio.ErrNotFound) {
 		return "", nil // a file SE cannot read stays: its reader says so
 	}
-	entries, _ := x.Harness.Transcript(chat) // no transcript: nothing to rebuild
+	entries, err := x.Harness.Transcript(chat)
+	if err != nil && !errors.Is(err, harness.ErrNoTranscript) { // none: nothing to rebuild
+		return "", err
+	}
 	var tools *resolve.Registry
 	var rs []*msg.Request
 	var lines []string
@@ -371,7 +385,9 @@ func settingKeys(b []byte) (map[string]string, error) {
 	entries, probs := settings.ParseProject(b)
 	out := map[string]string{}
 	for k, e := range entries {
-		out[k] = text(e.Value)
+		if e.Value != nil { // a key with nothing behind it sets nothing: the layer below applies
+			out[k] = text(e.Value)
+		}
 	}
 	if len(probs) > 0 {
 		return out, errors.New(probs[0].Cause)
@@ -399,7 +415,7 @@ func text(v any) string {
 }
 
 // keyModules gives the module of each key that a module of SE declares, from the manifests (MOD1.13): its
-// parameters, without the keys of the core, and guard.<name> for each sentinel rule.
+// parameters, without the keys of the core.
 func keyModules() map[string]string {
 	out := map[string]string{}
 	ms, _ := resolve.Load(resolve.Builtin()) // the built-in manifests load: their tests say so
@@ -408,9 +424,6 @@ func keyModules() map[string]string {
 			if !p.Core {
 				out[p.Key] = m.Element
 			}
-		}
-		for _, r := range m.Sentinel {
-			out["guard."+r.Name] = m.Element
 		}
 	}
 	return out

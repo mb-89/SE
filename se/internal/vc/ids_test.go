@@ -198,6 +198,7 @@ func TestIDOnOtherBranchKnown(t *testing.T) {
 type silent struct{ sio.VersionControl }
 
 func (silent) Tips() (map[string]string, error) { return nil, vcs.ErrLate }
+func (silent) Head(string) (sio.Commit, error)  { return sio.Commit{}, vcs.ErrLate }
 func (silent) Untracked() ([]string, error)     { return nil, vcs.ErrLate }
 
 // While Git does not say which IDs the branches hold, nobody gets one: it can be in use there.

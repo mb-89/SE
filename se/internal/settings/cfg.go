@@ -12,6 +12,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"se/internal/api"
 	"se/internal/errid"
 	"se/internal/items/filter"
 	"se/internal/msg"
@@ -71,12 +72,21 @@ func like(pattern, key string) bool {
 var helpSource = regexp.MustCompile(`(?i)\bsource:\s*(?:chat|se)\b`)
 
 // Match gives the settings of ss that the query matches: a registered key, a key pattern with *, else a filter (IF4.e).
-func Match(ss []*msg.Settings, query string) ([]*msg.Settings, error) {
+//
+// sentinel.<name> is the level of a rule that looks at a command, by its name, with or without its first part: a person can type it, also with *.
+func Match(es []errid.Entry, ss []*msg.Settings, query string) ([]*msg.Settings, error) {
 	pick := func(ok func(*msg.Settings) bool) []*msg.Settings {
 		return slices.DeleteFunc(slices.Clone(ss), func(s *msg.Settings) bool { return !ok(s) })
 	}
 	if out := pick(func(s *msg.Settings) bool { return s.Key == query }); len(out) > 0 {
 		return out, nil
+	}
+	if name, ok := strings.CutPrefix(query, "sentinel."); ok && keyChars(query) {
+		keys := map[string]bool{}
+		for _, e := range es {
+			keys[api.LevelKey(e.ID.String())] = slices.Contains(e.Doors, "command") && (like(name, e.Name) || like(name, e.Name[strings.Index(e.Name, ".")+1:]))
+		}
+		return pick(func(s *msg.Settings) bool { return keys[s.Key] }), nil
 	}
 	if keyChars(query) && strings.Contains(query, "*") {
 		return pick(func(s *msg.Settings) bool { return like(query, s.Key) }), nil
@@ -149,7 +159,7 @@ func (o *Service) get(r *msg.Request) ([]msg.Message, error) {
 	}
 	ss, _ := l.in(r.Session)
 	query := strings.TrimSpace(fmt.Sprint(r.Args["query"]))
-	out, err := Match(ss, query)
+	out, err := Match(l.es, ss, query)
 	if err != nil {
 		return nil, err
 	}
@@ -205,11 +215,11 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 		return nil, err
 	}
 	ss, _ := l.in(r.Session)
-	matched, err := Match(ss, key)
+	matched, err := Match(l.es, ss, key)
 	switch {
 	case err != nil:
 		return nil, err
-	case len(matched) == 0, matched[0].Key != key && keyChars(key) && !strings.Contains(key, "*"):
+	case len(matched) == 0, matched[0].Key != key && keyChars(key) && !strings.Contains(key, "*") && !strings.HasPrefix(key, "sentinel."):
 		return nil, notFound(l.es, ss, key, matched) // a bare word is a filter too, and it names no setting the person means
 	case len(matched) > 1 && !batch:
 		return nil, msg.Refuse(errid.SettingsKeyMany, fmt.Sprintf("the key matches %d settings and a batch write needs --batch", len(matched)),
@@ -226,15 +236,15 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 	for _, p := range l.params {
 		params[p.Key] = p
 	}
-	guards := false
+	rule := false
 	for i, s := range matched {
 		p := params[s.Key]
 		if p.Project && !project && verb == "set" {
 			return nil, projectOnly(s.Key, "a chat")
 		}
-		guards = guards || p.Guard
-		if p.Guard && why == "" { // also for the default: the contract gives every guard set its reason
-			return nil, msg.Refuse(errid.SettingsNoReason, "the guard "+s.Key+" needs a reason", "a set of a guard with --why",
+		rule = rule || p.Rule
+		if p.Rule && why == "" { // also for the default: the contract gives every rule set its reason
+			return nil, msg.Refuse(errid.SettingsNoReason, "the sentinel "+s.Key+" needs a reason", "a set of a rule with --why",
 				`type it again with --why "<why>"`)
 		}
 		if verb == "reset" {
@@ -260,9 +270,10 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 				module = p.Module
 			}
 			var err error
-			if verb == "reset" {
+			b, err = without(b, oldNames(l.params, l.es, s.Key))
+			if err == nil && verb == "reset" {
 				b, err = Unset(b, module, s.Key)
-			} else {
+			} else if err == nil {
 				b, err = SetKey(b, module, s.Key, values[i])
 			}
 			if err != nil {
@@ -278,7 +289,7 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 	if project { // the value of the project, not the one that this chat has over it
 		before, _ = l.in("")
 	}
-	o.log(r, key, guards, was(before, matched, key))
+	o.log(r, key, rule, was(before, matched, key))
 	if err := o.Follow(); err != nil {
 		return nil, err
 	}
@@ -377,12 +388,12 @@ func was(before, matched []*msg.Settings, key string) string {
 	return strings.Join(out, ", ")
 }
 
-// log appends the change to the log of its chat; the shell has no chat. A guard's change is an override. The change stands
+// log appends the change to the log of its chat; the shell has no chat. A rule's change is an override. The change stands
 // when the log takes no line.
-func (o *Service) log(r *msg.Request, key string, guard bool, was string) {
+func (o *Service) log(r *msg.Request, key string, rule bool, was string) {
 	e := &msg.Log{Session: cmp.Or(r.Session, "shell"), Kind: "operation", Text: strings.Join(strings.Fields(fmt.Sprintf("cfg %s %s %v (%v, by %s, %s)",
 		strings.TrimPrefix(r.Kind, "cfg/"), key, cmp.Or(r.Args["value"], any("")), r.Args["scope"], r.Actor, was)), " ")}
-	if guard {
+	if rule {
 		e.Kind = "override"
 	}
 	if why, _ := r.Args["why"].(string); why != "" {

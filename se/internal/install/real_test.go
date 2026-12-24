@@ -57,7 +57,7 @@ func TestRealPluginLoads(t *testing.T) {
 	}
 	proj := t.TempDir()
 	start := func(more ...string) (initLine, string) {
-		cmd := exec.Command(claude, append([]string{"-p", "/se:cfg get guard.*", "--output-format", "stream-json", "--verbose",
+		cmd := exec.Command(claude, append([]string{"-p", "/se:cfg get sentinel.*", "--output-format", "stream-json", "--verbose",
 			"--max-turns", "1"}, more...)...)
 		cmd.Dir = proj
 		cmd.Env = append(slices.Clone(env), "CLAUDE_CONFIG_DIR="+home+"/.claude")

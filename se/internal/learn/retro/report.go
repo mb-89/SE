@@ -126,7 +126,7 @@ func Vault(r Report) map[string]string {
 	if len(r.Noted) > 0 {
 		notes = append(notes, b.noted(r.Noted))
 	}
-	notes = append(notes, b.time(r), b.repeats(r), b.guards(r), b.sessions(r), b.unchecked(r))
+	notes = append(notes, b.time(r), b.repeats(r), b.rules(r), b.sessions(r), b.unchecked(r))
 	notes = append(notes, decide(r.Number, Decisions(r))...)
 	var list strings.Builder
 	for _, n := range notes {
@@ -235,16 +235,16 @@ func Facts(r Report) string {
 			break
 		}
 	}
-	if refusals, _, _ := Guards(r.Chats, r.Ops); len(refusals) > 0 {
+	if refusals, _, _ := Rules(r.Chats, r.Ops); len(refusals) > 0 {
 		calls := count(total(refusals), "call", "calls")
 		if len(refusals) == 1 {
-			out = append(out, fmt.Sprintf("The guard %s refused %s.", code(refusals[0].Name), calls))
+			out = append(out, fmt.Sprintf("The rule %s refused %s.", code(refusals[0].Name), calls))
 		} else {
-			out = append(out, fmt.Sprintf("%d guards refused %s, first of all %s.", len(refusals), calls, code(refusals[0].Name)))
+			out = append(out, fmt.Sprintf("%d rules refused %s, first of all %s.", len(refusals), calls, code(refusals[0].Name)))
 		}
 	}
 	if times, calls := Passed(r.Ops); calls > 0 {
-		out = append(out, fmt.Sprintf("%s passed with no check of the guard, at %s.", sentenceStart(count(calls, "tool call", "tool calls")), count(len(times), "time", "times")))
+		out = append(out, fmt.Sprintf("%s passed with no check of the sentinel, at %s.", sentenceStart(count(calls, "tool call", "tool calls")), count(len(times), "time", "times")))
 	}
 	switch {
 	case len(r.Chats) == 0:
@@ -493,12 +493,12 @@ func (b *book) repeats(r Report) note {
 	return n
 }
 
-func (b *book) guards(r Report) note {
-	n := note{slug: "guards", title: "Guards"}
-	refusals, overrides, unseen := Guards(r.Chats, r.Ops)
+func (b *book) rules(r Report) note {
+	n := note{slug: "rules", title: "Rules"}
+	refusals, overrides, unseen := Rules(r.Chats, r.Ops)
 	var s strings.Builder
-	s.WriteString(bluf(fmt.Sprintf("Guards refused %s. The person overrode a guard %s.", count(total(refusals), "call", "calls"), count(total(overrides), "time", "times"))))
-	list := func(title, file, what, none string, gs []Guard) {
+	s.WriteString(bluf(fmt.Sprintf("rules refused %s. The person overrode a rule %s.", count(total(refusals), "call", "calls"), count(total(overrides), "time", "times"))))
+	list := func(title, file, what, none string, gs []Rule) {
 		s.WriteString("## " + title + "\n\n")
 		if len(gs) == 0 {
 			s.WriteString(none + "\n\n")
@@ -514,7 +514,7 @@ func (b *book) guards(r Report) note {
 		}
 		s.WriteString(b.table(file, head, rows) + "\n")
 	}
-	list("Refusals", "refusals", "Guard", "No guard refused a call.", refusals)
+	list("Refusals", "refusals", "Rule", "No rule refused a call.", refusals)
 	if len(refusals) > 0 {
 		s.WriteString("A refusal that is wrong becomes a test.\n\n")
 	}
@@ -524,18 +524,18 @@ func (b *book) guards(r Report) note {
 		for _, w := range ws {
 			rows = append(rows, []string{code(w.Name), fmt.Sprint(w.Refusals), took(w.Lost), fmt.Sprint(w.Same), fmt.Sprint(w.Again)})
 		}
-		s.WriteString(b.table("refusal-cost", []string{"Guard", "Refused", "Time lost", "Ran later unchanged", "Refused again at once"}, rows) + "\n")
+		s.WriteString(b.table("refusal-cost", []string{"Rule", "Refused", "Time lost", "Ran later unchanged", "Refused again at once"}, rows) + "\n")
 	}
-	list("Overrides", "overrides", "Guard", "The operation log holds no override.", overrides)
+	list("Overrides", "overrides", "Rule", "The operation log holds no override.", overrides)
 	if times, calls := Passed(r.Ops); calls > 0 {
-		s.WriteString("## Calls that passed with no check\n\nThe guard was down, or gave no verdict in time. Read what these calls did.\n\n")
+		s.WriteString("## Calls that passed with no check\n\nThe sentinel was down, or gave no verdict in time. Read what these calls did.\n\n")
 		var rows [][]string
 		for _, l := range times {
 			rows = append(rows, []string{l.At.Format(time.DateTime), l.Details[0], l.Details[1]})
 		}
 		s.WriteString(b.table("unchecked", []string{"Seen at", "Calls", "Why"}, rows) + "\n")
 	}
-	list("Calls that the guard could not read", "unread", "Program", "The guard read every call.", unseen)
+	list("Calls that the sentinel could not read", "unread", "Program", "The sentinel read every call.", unseen)
 	n.body = s.String()
 	return n
 }

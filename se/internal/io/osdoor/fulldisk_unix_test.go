@@ -32,7 +32,7 @@ func TestRealFullDisk(t *testing.T) {
 	}
 	root := t.TempDir()
 	f := files.Real{Root: root, Rules: files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners)}}
-	if err := f.Write("modules.yaml", []byte("old\n"), "checks"); err != nil {
+	if err := f.Write("modules.yaml", []byte("old\n"), "sentinel"); err != nil {
 		t.Fatal(err)
 	}
 	signal.Ignore(syscall.SIGXFSZ)
@@ -41,9 +41,9 @@ func TestRealFullDisk(t *testing.T) {
 	}
 	big := strings.Repeat("x", 5000)
 	for name, write := range map[string]func() error{
-		"Write": func() error { return f.Write("modules.yaml", []byte(big), "checks") },
+		"Write": func() error { return f.Write("modules.yaml", []byte(big), "sentinel") },
 		"Update": func() error {
-			return f.Update("modules.yaml", "checks", func([]byte) ([]byte, error) { return []byte(big), nil })
+			return f.Update("modules.yaml", "sentinel", func([]byte) ([]byte, error) { return []byte(big), nil })
 		},
 		"Append": func() error { return f.Append(".se/op.log", big, "learn") },
 		"Head":   func() error { _, err := f.Head(".se/sessions/new.yaml", big, "settings"); return err },
