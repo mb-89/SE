@@ -41,15 +41,21 @@ func push(x sio.IO, schema state.Schema, bump string) cli.Answer {
 	if err := Machinery(x); err != nil {
 		return cli.Fail(errid.ChecksFailed, "cannot keep what SE found of its own files ("+err.Error()+")", "se push again")
 	}
+	if no := unread(x, schema, strings.TrimSuffix("se push --bump "+bump, " --bump ")); no != nil {
+		return *no
+	}
 	work, err := x.VCS.Branch()
 	if err != nil {
 		return cli.Refuse(errid.VcBranchNone, vcs.Line(err), "check out the work branch, then se push")
 	}
 	main, remote, err := x.VCS.DefaultBranch()
+	flow, no := state.Flow(x.VCS)
 	switch {
 	case err != nil:
 		return cli.Refuse(errid.VcDefaultNone, vcs.Line(err), state.NameDefault+", then se push")
-	case state.Flow(x.VCS):
+	case no != nil:
+		return noFlow(no)
+	case flow:
 		return pushCard(x, schema, work, main, remote, bump)
 	case work == main:
 		return cli.Refuse(errid.VcBranchDefault, "on "+main+": no work branch to push", "se push on the work branch")
@@ -69,12 +75,16 @@ func push(x sio.IO, schema state.Schema, bump string) cli.Answer {
 	if err := x.VCS.FastForward(main, base); err != nil { // before the work: nothing may hold the branch at the end
 		return stuck(main, err, "se push")
 	}
-	number, no := raise(x, schema, work, base, bump)
-	if no != nil {
-		return *no
+	file, err := versionFile(x, schema)
+	if err != nil {
+		return *noSettings(err, strings.TrimSuffix("se push --bump "+bump, " --bump "))
 	}
-	to := target{main: main, remote: remote, far: far, base: base, version: versionFile(x, schema)}
-	none, no := to.leave(x.VCS, work)
+	number, stop := raise(x, file, work, base, bump)
+	if stop != nil {
+		return *stop
+	}
+	to := target{main: main, remote: remote, far: far, base: base, version: file}
+	none, stop := to.leave(x.VCS, work)
 	if none && remote != "" && far != base {
 		if tip, err := x.VCS.Head(base); err != nil {
 			return cli.Fail(errid.VcGit, "cannot read "+main+" ("+vcs.Line(err)+")", "se push again")
@@ -85,8 +95,8 @@ func push(x sio.IO, schema state.Schema, bump string) cli.Answer {
 			return cli.Result(fmt.Sprintf("pushed %.6s to %s: checked and merged by an earlier se push", base, main))
 		}
 	}
-	if no != nil {
-		return *no
+	if stop != nil {
+		return *stop
 	}
 	return saysVersion(number, aside(x, work, main, base, func(untracked []string) cli.Answer { return pushDev(x, schema, work, to, untracked) }))
 }
@@ -412,7 +422,11 @@ type ownTests struct {
 // through.
 func tested(x sio.IO, main, work, base, id string, changed []string) (said string, own ownTests, notes []cli.Note, no *cli.Answer) {
 	stop := func(a cli.Answer) (string, ownTests, []cli.Note, *cli.Answer) { return said, own, nil, &a }
-	command, code := testsel.Command(x), "" // code: the code on which the command passed
+	command, err := testsel.Command(x)
+	if err != nil {
+		return stop(cli.Fail(errid.TestselFailed, "cannot read which command runs the project's tests ("+err.Error()+")", "se state says what is wrong with the process; then se push again"))
+	}
+	code := "" // the code on which the command passed
 	if command != "" {
 		ran, on, red, err := testsel.RunCommand(x, command)
 		code = on

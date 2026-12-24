@@ -570,6 +570,9 @@ func (f *Fake) Files(ref string) ([]string, error) {
 	below = path.Clean(below)
 	part = part && below != "."
 	id, err := f.resolve(at)
+	if err != nil && part && f.repo { // as git does, for a commit or a folder that is not there
+		return nil, fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -654,6 +657,15 @@ func (f *Fake) Staged() ([]string, error) {
 	return slices.DeleteFunc(diff(f.treeOf(f.tip()), f.Tree.Snapshot()), func(p string) bool {
 		return !slices.Contains(f.index, p) || f.Tree.IsLocal(p)
 	}), nil
+}
+
+// Unstage: see sio.VersionControl.
+func (f *Fake) Unstage(paths []string) error {
+	if !f.repo {
+		return ErrNoRepo
+	}
+	f.index = slices.DeleteFunc(f.index, func(p string) bool { return slices.Contains(paths, p) })
+	return nil
 }
 
 // Tip: see sio.VersionControl.
@@ -1028,6 +1040,9 @@ func (f *Fake) Merge(ref, message string, trailers sio.Trailers) (string, []stri
 	}
 	if f.ancestors(ours)[theirs] {
 		return "", nil, fmt.Errorf("already up to date")
+	}
+	if s, _ := f.Staged(); len(s) > 0 {
+		return "", nil, fmt.Errorf("error: Your local changes to the following files would be overwritten by merge:\n  %s", strings.Join(s, " "))
 	}
 	tree, conflicts := f.merged(ours, theirs)
 	if len(conflicts) > 0 {

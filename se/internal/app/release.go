@@ -29,6 +29,7 @@ func releaseRun(x sio.IO, args []string, _ cli.Term) cli.Answer {
 		}
 		return cli.Fail(errid.LandReleaseFailed, err.Error(), "run se release again")
 	}
-	main, _, _ := x.VCS.DefaultBranch()
-	return cli.Result(strings.Join([]string{"merged", main, "into", release.Branch(p)}, " "))
+	main, _, _ := x.VCS.DefaultBranch() // the merge that worked read both
+	rel, _ := release.Branch(p)
+	return cli.Result(strings.Join([]string{"merged", main, "into", rel}, " "))
 }

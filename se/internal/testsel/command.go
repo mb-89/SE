@@ -1,6 +1,7 @@
 package testsel
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -23,33 +24,44 @@ const (
 )
 
 // Command gives the test command that the project declares: the setting, else the line "Test command:" that a step of the
-// process names, once the code of that step is there. "" for none.
-func Command(x sio.IO) string {
-	v, _ := state.Read(x, state.Schema{commandKey: ""}, "").Get(commandKey)
-	if v.Value != nil {
-		if c := strings.TrimSpace(fmt.Sprint(v.Value)); c != "" {
-			return c
-		}
+// process names, once the code of that step is there. "" for none. An error: nobody knows whether it declares one.
+func Command(x sio.IO) (string, error) {
+	v, err := state.Read(x, state.Schema{commandKey: ""}, "").Get(commandKey)
+	if err != nil {
+		return "", err
+	}
+	if c := strings.TrimSpace(fmt.Sprint(v.Value)); c != "" {
+		return c, nil
 	}
 	if x.Files == nil || state.Mode(x) != "SE" {
-		return ""
+		return "", nil
 	}
 	model, err := state.Model(x.Files, x.VCS)
-	if err != nil { // se state says why
-		return ""
+	if err != nil {
+		return "", err
 	}
 	for _, s := range model {
 		want, command, err := wstate.TestCommand(s.Holds, x.Files)
-		if err != nil || want != "pass" || command == "" {
+		if err != nil && !errors.Is(err, sio.ErrNotFound) {
+			return "", err
+		}
+		if want != "pass" || command == "" {
 			continue
 		}
 		for _, h := range s.Holds {
-			if text, err := wstate.Text(x.Files, h.In); h.In != "" && err == nil && strings.TrimSpace(text) != "" {
-				return command
+			if h.In == "" {
+				continue
+			}
+			text, err := wstate.Text(x.Files, h.In)
+			if err != nil && !errors.Is(err, sio.ErrNotFound) {
+				return "", err
+			}
+			if strings.TrimSpace(text) != "" {
+				return command, nil
 			}
 		}
 	}
-	return ""
+	return "", nil
 }
 
 // RunCommand runs the test command of the project on the files as they are now, and answers why they are not green: nil
@@ -106,7 +118,10 @@ func covered(command string, o Outcome) bool {
 // everyTest runs the test command after a run of every test, so that the push of the same code need not run it again. Its pass
 // is the pass of the tests that SE has no runner for.
 func everyTest(x sio.IO, o Outcome) (line string, no *cli.Note, err error) {
-	command := Command(x)
+	command, err := Command(x)
+	if err != nil {
+		return "", nil, err
+	}
 	if command == "" || state.Mode(x) != "SE" {
 		return "", nil, nil
 	}

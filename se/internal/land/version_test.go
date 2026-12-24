@@ -215,3 +215,80 @@ func TestBumpKeepsATypedNumber(t *testing.T) {
 		t.Errorf("%+v, the file holds %q; want a refusal and 5.0.0", a, b)
 	}
 }
+
+// A raise that fails names the way that raises: se push alone would push without it.
+//
+// serves: IF4.b
+func TestTheWayOnAfterARaiseThatFails(t *testing.T) {
+	x, _, g := versionWorld(t)
+	x.VCS = hooked{g}
+	if a := Push(x, versioned(), "minor"); a.Kind != cli.Critical || !strings.HasPrefix(a.Note.Remedy, "se push --bump minor") {
+		t.Errorf("%+v", a)
+	}
+	x.VCS = g
+	if a := Push(x, versioned(), "minor"); a.Kind != cli.Done || versionOn(g, "origin/main") != "1.4.0\n" {
+		t.Errorf("again: %+v, the version %q", a, versionOn(g, "origin/main"))
+	}
+}
+
+// Settings that do not read stop what rests on them, before anything moves. On the default alone SE would take another branch, or no file
+// for the number. The first read is the one of the release branch: the conflict of the merge comes after it.
+//
+// serves: F15.e, IF4.b
+func TestNothingRestsOnSettingsThatDoNotRead(t *testing.T) {
+	const cause, ofProject = "cannot read the settings (", "cannot read the settings of the project (" // a push counts on those of the chat too
+	named := state.NewSchema(schema(), state.Schema{VersionKey: ""})                                   // the default names no file: the project does
+	broken := func(t *testing.T, tree *files.Fake, g *vcs.Fake) { put(t, tree, g, "se.yaml", "release: [\n") }
+	x, tree, g := versionWorld(t)
+	broken(t, tree, g)
+	for _, on := range []string{"work", "work/12"} { // the second is the branch of a card, in a project of the flow
+		if on != "work" {
+			mustDo(t, g.CheckoutNew(on))
+			put(t, tree, g, state.FlowTool, "the tool of the flow\n")
+		}
+		a := Push(x, named, "patch")
+		if a.Kind != cli.Refusal || !strings.HasPrefix(a.Note.Cause, cause) || !strings.HasSuffix(a.Note.Remedy, "then se push --bump patch") || versionOn(g, on) != "1.3.0\n" {
+			t.Errorf("%s: %+v", on, a)
+		}
+	}
+	x, tree, g, _ = releaseWorld(t)
+	put(t, tree, g, "a.md", "one\n")
+	mustDo(t, g.Checkout("release"))
+	put(t, tree, g, "a.md", "two\n")
+	mustDo(t, g.Checkout("main"))
+	broken(t, tree, g)
+	if a, _ := release(x, "y\n"); !strings.HasPrefix(a.Note.Cause, ofProject) || !strings.HasSuffix(a.Note.Remedy, "then se release") {
+		t.Errorf("a release: %+v", a)
+	}
+	// the settings that read at first and not later: the file of the number
+	x, tree, g, _ = releaseWorld(t)
+	put(t, tree, g, "VERSION", "5.0.0\n")
+	put(t, tree, g, "se.yaml", "components: {se: {config: {checks: {release.version-file: VERSION}}}}\n")
+	for at := 1; ; at++ {
+		f := &oneRead{Files: tree, at: at}
+		x.Files = f
+		var out strings.Builder
+		a := Release(x, named, cli.Term{In: strings.NewReader("n\n"), Out: &out})
+		if f.n < at {
+			break
+		}
+		if a.Kind == cli.Done && !strings.HasPrefix(out.String(), "5.0.0 ") || a.Kind != cli.Done && !strings.Contains(a.Note.Cause, "the disk is gone") {
+			t.Errorf("the read %d of the settings fails: %+v\n%s", at, a, out.String())
+		}
+	}
+}
+
+// oneRead fails the read of se.yaml that has the number at.
+type oneRead struct {
+	sio.Files
+	at, n int
+}
+
+func (f *oneRead) Read(p string) ([]byte, error) {
+	if p == "se.yaml" {
+		if f.n++; f.n == f.at {
+			return nil, errors.New("the disk is gone")
+		}
+	}
+	return f.Files.Read(p)
+}

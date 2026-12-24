@@ -38,7 +38,7 @@ func releaseWorld(t *testing.T) (sio.IO, *files.Fake, *vcs.Fake, *programs.Fake)
 	_ = g.Checkout("main")
 	p := programs.NewFake()
 	return sio.IO{Files: tree, VCS: g, Programs: p, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
-		OS: osdoor.NewFake("linux"), Env: map[string]string{}, Hub: indexHub(t, tree, g)}, tree, g, p
+		OS: osdoor.NewFake("linux"), Env: map[string]string{}, Hub: testHub(t)}, tree, g, p
 }
 
 // commit commits a file with the message, as a push to dev brings it.

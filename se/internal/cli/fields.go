@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"strconv"
 	"strings"
 	"unicode"
 )
@@ -37,13 +36,14 @@ func Fields(s string) []string {
 	return out
 }
 
-// Join is the line Fields splits into words: a word that is empty or holds a blank or a quote is quoted.
+// Join is the line that Fields splits into these words again: a word that is empty or holds a blank or a quote is quoted, and a double quote in
+// it stands between single ones.
 func Join(words []string) string {
 	out := make([]string, len(words))
 	for i, w := range words {
 		out[i] = w
-		if w == "" || strings.ContainsAny(w, " \t\n\"'") {
-			out[i] = strconv.Quote(w)
+		if w == "" || strings.ContainsAny(w, "\"'") || strings.ContainsFunc(w, unicode.IsSpace) {
+			out[i] = `"` + strings.ReplaceAll(w, `"`, `"'"'"`) + `"`
 		}
 	}
 	return strings.Join(out, " ")

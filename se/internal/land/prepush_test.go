@@ -105,6 +105,33 @@ func TestNoVerdictPassesUnchecked(t *testing.T) {
 	}
 }
 
+// Git's hook gives a line for each branch of a push. A warning on one, as of a project with code and no modules.yaml, leaves the next one
+// to be judged.
+func TestAWarningOnOneBranchEndsNoPush(t *testing.T) {
+	x, tree, g := world(t)
+	_ = tree.Seed("a.py", []byte("x = 1\n"))
+	if _, err := g.Commit("code", nil, []string{"a.py"}); err != nil {
+		t.Fatal(err)
+	}
+	line := lineTo(t, x, "main", none)
+	if a := asked(x, line); a.Kind != cli.Done || len(a.Warnings) == 0 {
+		t.Fatalf("one branch: %+v; want a warning", a)
+	}
+	x.Home = ""
+	_ = tree.Seed(".se/private.local", []byte("Jane Roe\n"))
+	g.InitBare("https://github.com/o/r.git")
+	if err := g.AddRemote("origin", "https://github.com/o/r.git"); err != nil {
+		t.Fatal(err)
+	}
+	if err := g.Tag("v1", "for Jane Roe"); err != nil {
+		t.Fatal(err)
+	}
+	tag := strings.Replace(strings.Replace(line, "refs/heads/x", "refs/tags/v1", 1), "refs/heads/main", "refs/tags/v1", 1)
+	if a := asked(x, line+tag); a.Kind != cli.Refusal || a.Note.ID == nil {
+		t.Errorf("the tag after it holds a private text: %+v", a)
+	}
+}
+
 // noChange is a Git that cannot say what changed.
 type noChange struct{ sio.VersionControl }
 

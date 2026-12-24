@@ -215,6 +215,9 @@ func (r *Real) run(stdin string, args ...string) error {
 	return err
 }
 
+// None says that there is no repository to ask, or no git on the machine: such an error is an answer, and any other is none.
+func None(err error) bool { return errors.Is(err, ErrNoRepo) || errors.Is(err, exec.ErrNotFound) }
+
 // saysNo says whether git ended with 1 and no word: there is none, as of merge-base and of grep.
 func saysNo(err error) bool {
 	e := (*exec.ExitError)(nil)
@@ -493,6 +496,7 @@ func (r *Real) bases(ids ...string) ([]string, error) {
 	if len(ids) == 2 { // for two the order says nothing, and for more it does
 		ids = slices.Sorted(slices.Values(ids))
 	}
+	none := errors.New("they share none")
 	said, err := r.remembered(asking([]string{"merge-base"}, strings.Join(ids, " "), cut, nil), func() (string, error) {
 		switch {
 		case len(ids) == 2 && r.childOf(ids[1], ids[0]):
@@ -501,11 +505,14 @@ func (r *Real) bases(ids ...string) ([]string, error) {
 			return ids[1], nil
 		}
 		said, err := r.git("", append([]string{"merge-base", "--all"}, ids...)...)
-		if saysNo(err) { // they share none
-			return "", nil
+		if saysNo(err) { // a git that another program ended can say the same, so this answer is not kept
+			return "", none
 		}
 		return said, err
 	})
+	if errors.Is(err, none) {
+		return nil, nil
+	}
 	return strings.Fields(said), err
 }
 
@@ -885,6 +892,15 @@ func (r *Real) Staged() ([]string, error) {
 	}
 	d, err := r.git("", append([]string{"diff", "--cached", "--name-only", "--no-renames", "-z"}, r.all()...)...)
 	return names(d), err
+}
+
+func (r *Real) Unstage(paths []string) error {
+	spec := r.pathspec(paths)
+	if spec == nil {
+		return nil
+	}
+	_, err := r.git("", append([]string{"reset", "-q"}, spec...)...)
+	return err
 }
 
 func (r *Real) Unmerged() ([]string, error) {

@@ -46,10 +46,10 @@ type Git interface {
 }
 
 // Branch gives the release branch: release.branch from the project or the default, never a chat's (Q9).
-func Branch(p sio.HubPort) string {
+func Branch(p sio.HubPort) (string, error) {
 	v, err := p.Read(SettingsName)
 	if err != nil {
-		return DefaultBranch
+		return "", err
 	}
 	for _, m := range v.Messages {
 		s, ok := m.(*msg.Settings)
@@ -57,10 +57,10 @@ func Branch(p sio.HubPort) string {
 			continue
 		}
 		if b, ok := s.Value.(string); ok && b != "" {
-			return b
+			return b, nil
 		}
 	}
-	return DefaultBranch
+	return DefaultBranch, nil
 }
 
 // write writes release/status with the phase ("" for none), the passes and the fails.
@@ -92,7 +92,10 @@ func Run(p sio.HubPort, g Git) error {
 		return refusal(errid.VcDefaultNone, "no default branch: "+err.Error(),
 			"the repository names its default branch", "git config init.defaultBranch <branch>, then se release")
 	}
-	rel := Branch(p)
+	rel, err := Branch(p)
+	if err != nil {
+		return refusal(errid.ReleaseMergeFailed, "the settings that name the release branch cannot be read: "+err.Error(), "the settings say which branch takes "+main, "run se release again")
+	}
 	_, conflicts, err := g.MergeInto(main, rel, "Merge "+main+" into "+rel, nil)
 	switch {
 	case len(conflicts) > 0:

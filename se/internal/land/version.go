@@ -20,10 +20,8 @@ const VersionKey = "release.version-file"
 func bumps() []string { return []string{"major", "minor", "patch"} }
 
 // versionFile gives the file that holds the version of the project, "" for none: the project's own value, never a chat's.
-func versionFile(x sio.IO, schema state.Schema) string {
-	v, _ := state.Read(x, schema, "").Get(VersionKey)
-	p, _ := v.Value.(string)
-	return p
+func versionFile(x sio.IO, schema state.Schema) (string, error) {
+	return ofProject(state.Read(x, schema, ""), schema, VersionKey)
 }
 
 // versionAt reads the number that the file p holds at the commit ref.
@@ -51,8 +49,8 @@ func raised(v [3]int, part int) [3]int {
 // raise raises the version by the word of se push --bump and commits its file on the branch work, which is checked out. ""
 // raises nothing. It counts from the commit where work left the default branch at base, not from the newest number: two
 // branches from one commit get the same number, which Git merges with no conflict, and a second push of a branch raises
-// nothing. It never lowers a number. It gives the number, for the answer.
-func raise(x sio.IO, schema state.Schema, work, base, word string) (string, *cli.Answer) {
+// nothing. It never lowers a number. p is the file with the number. It gives the number, for the answer.
+func raise(x sio.IO, p, work, base, word string) (string, *cli.Answer) {
 	stop := func(a cli.Answer) (string, *cli.Answer) { return "", &a }
 	if word == "" {
 		return "", nil
@@ -61,34 +59,37 @@ func raise(x sio.IO, schema state.Schema, work, base, word string) (string, *cli
 	if part < 0 {
 		return stop(cli.Refuse(errid.CliUsage, "no raise is called "+word, "se push --bump patch, minor or major"))
 	}
-	p := versionFile(x, schema)
+	again := "se push --bump " + word
 	if p == "" {
 		return stop(cli.Refuse(errid.LandVersionNone, "no setting names the file with the version of the project",
 			"the person sends /se:cfg set "+VersionKey+" <file> --project --why <reason> in the chat; or leave --bump out"))
 	}
 	from, err := versionStart(x.VCS, work, base, p)
 	if err != nil {
-		return stop(cli.Fail(errid.VcGit, "cannot read "+work+" ("+vcs.Line(err)+")", "se push again"))
+		return stop(cli.Fail(errid.VcGit, "cannot read "+work+" ("+vcs.Line(err)+")", again+" again"))
 	}
 	old, err := versionAt(x.VCS, from, p)
 	if err != nil {
-		return stop(unreadable(p, from, err, "se push --bump "+word))
+		return stop(unreadable(p, from, err, again))
 	}
 	next := raised(old, part)
-	if now, err := versionAt(x.VCS, work, p); err == nil && !less(now, next) {
+	switch now, err := versionAt(x.VCS, work, p); {
+	case err != nil:
+		return stop(unreadable(p, work, err, "se push --bump "+word))
+	case !less(now, next):
 		return format(now), nil
 	}
 	if _, dirty, err := local(x.VCS); err != nil {
-		return stop(cli.Fail(errid.VcGit, "cannot list the local changes ("+vcs.Line(err)+")", "se push again"))
+		return stop(cli.Fail(errid.VcGit, "cannot list the local changes ("+vcs.Line(err)+")", again+" again"))
 	} else if b, _ := x.Files.Read(p); slices.Contains(dirty, p) && string(b) != format(next)+"\n" { // the raise would write over it; its own number is of a push that was ended
-		return stop(cli.Refuse(errid.LandUncommitted, p+" has a change that is not committed", "commit it, or take it back, then se push --bump "+word))
+		return stop(cli.Refuse(errid.LandUncommitted, p+" has a change that is not committed", "commit it, or take it back, then "+again))
 	}
 	// by "": it is a file of the project, and the door refuses one that belongs to a module of SE
 	if err := x.Files.Write(p, []byte(format(next)+"\n"), ""); err != nil {
-		return stop(cli.Fail(errid.StateWrite, "cannot write "+p+" ("+err.Error()+")", "se push again"))
+		return stop(cli.Fail(errid.StateWrite, "cannot write "+p+" ("+err.Error()+")", again+" again"))
 	}
 	if _, err := x.VCS.Commit("raise the version to "+format(next), nil, []string{p}); err != nil {
-		return stop(cli.Fail(errid.VcGit, "cannot commit "+p+" ("+vcs.Line(err)+")", "se push again"))
+		return stop(cli.Fail(errid.VcGit, "cannot commit "+p+" ("+vcs.Line(err)+")", again+" again"))
 	}
 	return format(next), nil
 }
@@ -114,10 +115,11 @@ func versionStart(g sio.VersionControl, work, base, p string) (string, error) {
 	}
 	for _, c := range slices.Backward(own) {
 		if slices.Contains(c.Files, p) {
-			if _, err := g.Show(c.ID+"~1", p); err == nil { // else the commit made the file
-				return c.ID + "~1", nil
+			_, err := g.Show(c.ID+"~1", p)
+			if errors.Is(err, sio.ErrNotFound) { // the commit made the file
+				return c.ID, nil
 			}
-			return c.ID, nil
+			return c.ID + "~1", err
 		}
 	}
 	at, err := g.Meet(base, work)

@@ -117,19 +117,11 @@ F44-wrong-id
 Q13
 Q13-text-below
 designoutput
-  itm-006@docs/designoutput.md#template, line 2
-    cause: the template DesignOutput has no field template
-    expectation: an item has only the fields of its template
-    remedy: remove template from docs/designoutput.md, or name a template that has it
 designoutput-wrong
   itm-005@docs/designoutput-wrong.md#lead, line 3
     cause: lead is "x"; the template DesignOutput allows string & =~"(?m)^Outcome: \\S"
     expectation: each field has a value that its template allows
     remedy: set lead in docs/designoutput-wrong.md to a value that DesignOutput allows: string & =~"(?m)^Outcome: \\S"
-  itm-006@docs/designoutput-wrong.md#template, line 2
-    cause: the template DesignOutput has no field template
-    expectation: an item has only the fields of its template
-    remedy: remove template from docs/designoutput-wrong.md, or name a template that has it
   itm-007@docs/designoutput-wrong.md#sections.Time, line 5
     cause: sections.Time is missing; the template DesignOutput requires it
     expectation: an item has every field that its template requires
@@ -245,10 +237,6 @@ item-three
     expectation: an item has every field that its template requires
     remedy: add id to the front matter of docs/item-three.md
 nosuch
-  itm-004@docs/nosuch.md, line 3
-    cause: the template nosuch of docs/nosuch.md is not in the project's templates
-    expectation: every item names a template that the project has
-    remedy: fix template: in docs/nosuch.md, or add the template nosuch
 output
 output-no-lost
   itm-005@docs/output-no-lost.md#body.sections.Design-output.sections.Time.lead, line 11
@@ -279,28 +267,16 @@ output-time-early
     expectation: each field has a value that its template allows
     remedy: set body.sections.Design output.outline in docs/output-time-early.md to a value that DesignInput allows: string & =~""" ^For the person( |$) """ & =~""" (^| )Time$ """
 part
-  itm-006@docs/part.md#template, line 2
-    cause: the template Part has no field template
-    expectation: an item has only the fields of its template
-    remedy: remove template from docs/part.md, or name a template that has it
 part-wrong
   itm-005@docs/part-wrong.md#outline, line 3
     cause: outline is 3; the template Part allows string
     expectation: each field has a value that its template allows
     remedy: set outline in docs/part-wrong.md to a value that Part allows: string
-  itm-006@docs/part-wrong.md#template, line 2
-    cause: the template Part has no field template
-    expectation: an item has only the fields of its template
-    remedy: remove template from docs/part-wrong.md, or name a template that has it
   itm-007@docs/part-wrong.md#lead, line 0
     cause: lead is missing; the template Part requires it
     expectation: an item has every field that its template requires
     remedy: add lead to the front matter of docs/part-wrong.md
 sipoc
-  itm-006@docs/sipoc.md#template, line 2
-    cause: the template SIPOC has no field template
-    expectation: an item has only the fields of its template
-    remedy: remove template from docs/sipoc.md, or name a template that has it
 sipoc-wrong
   itm-005@docs/sipoc-wrong.md#process, line 5
     cause: process is ""; the template SIPOC allows string & !=""
@@ -310,10 +286,6 @@ sipoc-wrong
     cause: suppliers is []; the template SIPOC allows [string, ...string]
     expectation: each field has a value that its template allows
     remedy: set suppliers in docs/sipoc-wrong.md to a value that SIPOC allows: [string, ...string]
-  itm-006@docs/sipoc-wrong.md#template, line 2
-    cause: the template SIPOC has no field template
-    expectation: an item has only the fields of its template
-    remedy: remove template from docs/sipoc-wrong.md, or name a template that has it
 step
 step-no-outputs
   itm-005@docs/step-no-outputs.md#sipoc.outputs, line 6

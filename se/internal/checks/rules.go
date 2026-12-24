@@ -3,6 +3,7 @@ package checks
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"path"
@@ -326,6 +327,17 @@ func headings(b []byte) []string {
 	return out
 }
 
+// isModel says whether p is a file of the project's own process model.
+func isModel(p string) bool { return path.Dir(p)+"/" == state.ModelPath && path.Ext(p) == ".cue" }
+
+// modelFault is prc-002: the place at which the process model does not load. The other rules check all the same.
+func modelFault(_ sio.IO, t *checkRun, p string, _ []byte) []Finding {
+	if t.steps(); t.fault.Path != p && (t.fault.Path == "" || isModel(t.fault.Path)) { // a fault of no one file stands at each
+		return nil
+	}
+	return []Finding{{Line: t.fault.Line, Cause: t.fault.Cause, Remedy: t.fault.Remedy}}
+}
+
 // templateGap is chk-032 (C05, F8): each heading of the step's template that an output of the step lacks, in an
 // SE project. The template is `templates/<template>.md` as the process model names it for the step (C15).
 func templateGap(x sio.IO, t *checkRun, p string, b []byte) []Finding {
@@ -339,6 +351,9 @@ func templateGap(x sio.IO, t *checkRun, p string, b []byte) []Finding {
 	tp := templatesDir + s.Template + ".md"
 	template, err := x.Files.Read(tp)
 	if err != nil {
+		if !errors.Is(err, sio.ErrNotFound) {
+			t.miss(string(errid.StepHeading), err)
+		}
 		return nil
 	}
 	var out []Finding

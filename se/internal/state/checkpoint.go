@@ -378,8 +378,10 @@ const NameDefault = "name a branch that is here with git config init.defaultBran
 // The fix is the first half of the remedy.
 func OnDefault(g sio.VersionControl) (cause, fix string, ok bool) {
 	const work = "switch to a work branch (git checkout -b <name>)"
-	if _, err := g.Head("HEAD"); err != nil {
+	if _, err := g.Head("HEAD"); errors.Is(err, sio.ErrNotFound) || vcs.None(err) {
 		return "", "", false // no commit yet, or no repository
+	} else if err != nil {
+		return "Git does not say what is checked out (" + vcs.Line(err) + ")", "make git status work", true
 	}
 	cur, err := g.Branch()
 	if err != nil {
@@ -393,7 +395,7 @@ func OnDefault(g sio.VersionControl) (cause, fix string, ok bool) {
 		return "", "", false // no remote: nobody else works on it, so the default branch is the work branch
 	case cur == def:
 		by, to := "se push", work
-		if Flow(g) {
+		if flow, _ := Flow(g); flow { // the words of the refusal alone
 			by, to = "the merge of the flow", ToCard
 		}
 		return def + " is the default branch; only " + by + " writes it", to, true

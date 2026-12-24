@@ -330,10 +330,13 @@ func eachText(f sio.Files, p string, do func(p, text string)) error {
 	}
 	names, lerr := f.List(p)
 	if lerr != nil {
-		if errors.Is(lerr, sio.ErrNotFound) && errors.Is(err, sio.ErrNotFound) {
-			return nil
+		switch {
+		case !errors.Is(err, sio.ErrNotFound):
+			return err
+		case !errors.Is(lerr, sio.ErrNotFound): // it is a folder, and it does not read
+			return lerr
 		}
-		return err
+		return nil
 	}
 	for _, n := range names {
 		if slices.Contains(Junk(), path.Base(n)) {
