@@ -194,7 +194,7 @@ func (b Bridge) passed(body []byte) {
 func (b Bridge) scan(harness, transcript, event, session, cwd string, env map[string]string, p Place) {
 	b.Missed.scan(transcript, event, func(n int) {
 		if p.Passed != nil {
-			p.Passed(n, "SE did not run, or ended while it held them")
+			p.Passed(n, "SE did not run, or its parts did not")
 		}
 	}, func(file string) {
 		if p.Work == nil {
