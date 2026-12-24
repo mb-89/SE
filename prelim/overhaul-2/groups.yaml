@@ -3,21 +3,21 @@
 SE:
   hub:       {folders: [se/internal/hub, se/internal/module, se/internal/toolfile, se/cmd/se-hub]}
   checks:    {folders: [se/internal/checks], hints: ["the rule chk-028 says that parts such as F54.e are not there, though they are"]}
-  learn:     {folders: [se/internal/learn, se/tools/benchmark], blank: the retro and the overhaul, hints: ["learn/notes has 27 functions that no program reaches", "the retro and the overhaul have 11,400 lines, the second biggest place in SE"]}
-  # guards waits: a trial lets Git's own hooks judge a push and a commit (provisional/act-hooks). If it holds, most of that folder goes without a contest.
+  learn:     {folders: [se/internal/learn], blank: the retro and the overhaul, hints: ["the retro and the overhaul are most of these lines, the second biggest place in SE"]}
+  # guards waits: the work on Git's own hooks and on the sentinel changes that folder. The briefs are written anew when both are joined.
   guard:     {folders: [se/internal/process, se/internal/guard], but: [se/internal/process/guards], hints: ["process/guidance.go has its own way to split front matter, beside keep.Cut"]}
   items:     {folders: [se/internal/items, se/internal/lsp], hints: ["items/put stands beside doc/patch of sedoc: two stores"]}
   testsel:   {folders: [se/internal/testsel]}
-  pages:     {folders: [se/internal/pages, se/internal/help], but: [se/internal/pages/forms], hints: ["pages/review has 39 functions that no program reaches", "dictate.js stands in the flow tool too"]}
-  sedoc:     {folders: [se/internal/sedoc, se/internal/templates, se/internal/pages/forms], blank: forms and documents, hints: ["pages/forms/widgets/shape.go reads a CUE field, and so do gate.go, choices.go and template.go of sedoc: one description of a field in sedoc is enough", "html.go, form.go and formviews.go draw by hand, beside obs-html: SE could write notes and obs-html build the page", "home.go stands beside frontmatter.go; before one goes, the gate must keep a person's own text", "freeze.go and move.go serve old versions of templates: does any project need one?", "six parts each make a sedoc.Service with its own cache"]}
+  pages:     {folders: [se/internal/pages, se/internal/help], but: [se/internal/pages/forms], hints: ["pages/view: a program uses only Slug of it (#2564 plans more)", "dictate.js stands in the flow tool too"]}
+  sedoc:     {folders: [se/internal/sedoc, se/internal/derived, se/internal/pages/forms], blank: forms and documents, hints: ["pages/forms/widgets/shape.go reads a CUE field, and so do gate.go, choices.go and template.go of sedoc: one description of a field in sedoc is enough", "html.go, form.go and formviews.go draw by hand, beside obs-html: SE could write notes and obs-html build the page", "home.go stands beside frontmatter.go; before one goes, the gate must keep a person's own text", "freeze.go serves old versions of templates: does any project need one?", "six parts each make a sedoc.Service with its own cache"]}
   state:     {folders: [se/internal/state, se/internal/keep], hints: ["se config here and se cfg in settings do one thing"]}
-  agent:     {folders: [se/internal/agent, se/internal/mcp, se/internal/delegate], hints: ["agent/notes has 24 functions that no program reaches"]}
-  work:      {folders: [se/internal/work, se/internal/vc], hints: ["32 of the 84 functions of vc are reached by no program"]}
+  agent:     {folders: [se/internal/agent, se/internal/mcp, se/internal/delegate]}
+  work:      {folders: [se/internal/work, se/internal/vc], hints: ["the list in se/cmd/se/testdata/unreached.yaml names 8 functions of vc that no program reaches; #2804 plans them"]}
   land:      {folders: [se/internal/land, se/internal/release]}
   settings:  {folders: [se/internal/settings, se/internal/resolve], hints: ["se cfg here and se config in state do one thing, and there are two ways to read a setting"]}
   app:       {folders: [se/internal/app, se/internal/cli, se/internal/api, se/internal/install, se/internal/runme, se/internal/tools, se/cmd/se, se/cmd/runme, se/cmd/se-hook, se/modules.go], hints: ["app.go names by hand which function answers a command; a table for each module would do"]}
-  words:     {folders: [se/internal/msg, se/internal/log, se/internal/private, se/internal/errid, se/internal/atonce], hints: ["msg/contract/testdata/refusals.json, 9,725 lines, compares with a program that is gone"]}
-  git-door:  {folders: [se/internal/io/vcs, se/internal/io/forge, se/internal/issues], io: true, hints: ["31 of the 40 functions of io/forge are reached by no program, and the flow tool has a client for GitHub too"]}
+  words:     {folders: [se/internal/msg, se/internal/log, se/internal/private, se/internal/errid, se/internal/atonce]}
+  git-door:  {folders: [se/internal/io/vcs, se/internal/io/forge, se/internal/issues], io: true, hints: ["27 functions of io/forge are reached by no program and wait for the owner's word: leave them, and the flow tool has a client for GitHub too"]}
   doors:     {folders: [se/internal/io], but: [se/internal/io/vcs, se/internal/io/forge], io: true, hints: ["io.go is imported by nearly all: what changes often in it could stand apart"]}
 se-flow:
   page:      {folders: [src/page, site, test/page], hints: ["cockpit.js has 3,100 lines and changes together with index.html"]}
@@ -34,12 +34,7 @@ tests:
 # after: branches that change the same files, so the line starts when they are joined. wait: what else must come first.
 sweep:
   door:      {take: ["none: the owner"], wait: "the owner's word on the door to GitHub"}
-  release:   {take: ["CK5.2"], what: "the release suite: its card was closed, and its parts stayed in five folders"}
-  recover:   {take: ["WQ1.5"], what: "taking up work again after a stop"}
-  comments:  {take: ["PG3.3", "none yet: OP1 of #2988"], what: "comments brought back from a returned copy"}
-  new-parts: {take: [internal/process/vale, internal/resolve, internal/log], what: "parts that came with provisional branches and have no card at all"}
-  names:     {take: ["the name ", internal/msg], what: "names of the hub that nobody answers, and two parts of its wiring", after: [MOD2-commands, above-projects]}
-  items:     {take: ["IT1.6"], what: "the index of items as its own module: the card is accepted, and no program reaches these parts", after: [CK6.2, hub-of-the-same-build]}
+  names:     {take: ["the name ", internal/msg], what: "names of the hub that nobody answers, and two parts of its wiring"}
   sedoc:     {take: [internal/sedoc], after: [ST1.7]}
   cases-07:  {cases: [story-07-]}
   cases-09:  {cases: [story-09-]}
@@ -48,7 +43,7 @@ sweep:
   cases-12:  {cases: [story-12-]}
   cases-16:  {cases: [story-16-]}
   cases-03:  {cases: [story-03.1-, story-05-, S7]}
-  cases-03b: {cases: [story-03.2-, story-03-, RF], after: [stories]}
-  cases-15:  {cases: [story-15-], after: [stories]}
+  cases-03b: {cases: [story-03.2-, story-03-, RF]}
+  cases-15:  {cases: [story-15-]}
   cases-int: {cases: [integration], after: ["2962"]}
   lists:     {lists: true, what: "`se/tests/contracts/known.txt`, and `noTestYet` in `se/internal/checks/own_test.go`"}

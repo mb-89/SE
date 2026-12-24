@@ -8,6 +8,10 @@
       puts each fault of the list in, one after the other, runs the tests of its folder and says: found, unseen, or does not fit any more.
       --wide: what the folder does not find is tried again with the real programs (SE_REAL=1), then with each test that the change reaches.
       With --seen, the answer of the start: an entry that misses one that was found there cannot win. The list comes from faults.py
+  judge.py made <checkout> <list of functions> [--group <name>] [--seen <file>]
+      small faults made in each function of the list, one <path>::<name> in a line (se test --mutate): how many of them a test catches, by group.
+      With --seen, the answer of the start: a group that catches a smaller share, or that was not tried to the end, cannot win. A function that the
+      entry took away is named: the judge draws another one there and asks both checkouts for it. Print it once with --numbers: without the names
 Exit code 1: the entry breaks the rule. The suite itself is run apart: se test --all, or npm test in se-flow.
 It cannot see: whether a piece of an old repair is a fault at all (read each once), whether a cut was named, a call by a text that hides an import, a test that only looks as if it checks. The judge reads."""
 import json, os, re, subprocess, sys, tempfile, yaml
@@ -192,12 +196,50 @@ def faults(d, path, name, seen, wide=False):
     return 1 if bad else 0
 
 
+def made(d, path, only, seen, bare):
+    if count.git(d, 'status', '--porcelain').strip():
+        sys.exit(f'{d} has changes; expected: a clean checkout; remedy: a fresh clone for the judge')
+    before = yaml.safe_load(open(seen, encoding='utf-8')) if seen else {}
+    all_, out, bad = [l.strip() for l in open(path, encoding='utf-8') if l.strip() and l[0] != '#'], {}, 0
+    for n, g in groups().items():
+        mine = [f for f in all_ if g['repo'] == 'SE' and inside(g, f.split('::')[0]) and (not only or n == only)]
+        if not mine:
+            continue
+        there = []
+        for f in mine:
+            p, name = f.split('::')
+            at = os.path.join(d, p)
+            kind, _, fn = name.rpartition('.')
+            if os.path.exists(at) and re.search(r'(?m)^func ' + (r'\((?:\w+ )?\*?' + kind + r'(?:\[[^\]]*\])?\) ' if kind else '') + fn + r'[\[(]', open(at, encoding='utf-8').read()):
+                there.append(f)
+        said = ''
+        for _ in range(12) if there else ():   # a call ends after five minutes, and the next one goes on
+            r = subprocess.run(['se', 'test', '--mutate', *there], cwd=d, capture_output=True, text=True)
+            said, was = r.stdout + r.stderr, said
+            left = re.search(r'(\d+) not tried', said)
+            if not left or left[1] == '0' or left[0] == (re.search(r'\d+ not tried', was) or [''])[0]:
+                break
+        m = re.search(r'(\d+) breaks in .*?(\d+) caught, (\d+) survived(?:, (\d+) not tried)?', said)
+        x = {'functions': len(there), 'tried': int(m[2]) + int(m[3]) if m else 0, 'caught': int(m[2]) if m else 0, 'not_tried': int(m[4] or 0) if m else 0}
+        if not bare:
+            x.update({'gone': [f for f in mine if f not in there], 'unseen': re.findall(r'(?m)^\S+\.go:\d+ .*', said) or ([] if m else [said[-300:]])})
+        w = before.get(n)
+        if w and w['tried'] and (x['caught'] * w['tried'] < w['caught'] * x['tried'] or x['not_tried'] > w['not_tried'] or there and not x['tried']):
+            x['breaks_the_rule'] = f"at the start {w['caught']} of {w['tried']}"
+            bad = 1
+        out[n] = x
+        print(yaml.safe_dump({n: x}, sort_keys=False, width=200, allow_unicode=True), end='', flush=True)
+    return bad
+
+
 def main(a):
     opt = lambda n, v=None: a[a.index(n) + 1] if n in a else v
     if a[:1] == ['measure']:
         return measure(os.path.abspath(a[1]), os.path.abspath(a[2]), os.path.abspath(opt('--flow')), opt('--group'), int(opt('--stage', '1')))
     if a[:1] == ['faults']:
         return faults(os.path.abspath(a[1]), a[2], opt('--group'), opt('--seen'), '--wide' in a)
+    if a[:1] == ['made']:
+        return made(os.path.abspath(a[1]), a[2], opt('--group'), opt('--seen'), '--numbers' in a)
     print(__doc__)
     return 2
 

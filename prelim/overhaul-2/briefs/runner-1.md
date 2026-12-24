@@ -4,12 +4,22 @@ Read first: `play.md` in this folder's parent. It has the rules for each entry. 
 
 - **Repository:** mb-89/se-flow. **Start at:** the head of `provisional/ovh-joined` when you begin. The numbers below are of 39d312d56. Name the commit in your last commit.
 - **Your folders:** `src/node/runner`. Outside them change only what must follow a change of yours, such as the call of a function.
-- **Your branch:** `provisional/ovh-runner-1-<your letter>`. **Wave:** 2. **Time:** one hour.
+- **Your branch:** `provisional/ovh-runner-1-<your letter>`. **Wave:** 5. **Time:** one hour.
 
 | Number | At the start | Goal |
 |---|---|---|
 | Lines of code | 3,745 | 1,872 |
 | Reach: share of the code that a change here can break | 14.7 % | 7 % |
+
+**Measured with** `python3 prelim/overhaul-2/judge.py measure <checkout of the start> <your checkout> --flow <checkout of mb-89/se-flow> --group runner --stage 1`,
+in a clone of `provisional/overhaul-2` of mb-89/SE. It also says when another measure got worse. Commit first: it reads the last commit.
+
+**What nobody may touch**
+
+- The requirements and the words of the user stories: `requirements/`, `stories/`, `use-cases/`. No requirement loses its last test.
+- The walks: `se/tests/stories`, and each test whose name begins with `TestReal`. They may get faster, and they show the same.
+- The faults that a test finds today: yours find them too. The judge has a secret list and puts them into your branch.
+- What a person, an agent or a later developer can do today, with the same words. The list "Never cut these" in `play.md` has the rest.
 
 **Who wins:** the entry that takes away the most lines, starts of programs, reads of files, impure functions or seconds, and loses nothing. Half is the aim; a tenth at
 no loss beats a half with one.
@@ -18,3 +28,12 @@ no loss beats a half with one.
 
 - **a:** Join first: what stands twice, what only hands on, what no program reaches. Rewrite nothing that you can remove.
 - **b:** Write it new: read what the callers and the tests ask for, and write the smallest thing that gives it.
+
+
+**How the judge proves the winner**
+
+1. The table above, measured again by the judge with the same command. A number of your own does not count.
+2. **The same made faults, in the start and in your branch.** A smaller share caught: out. The judge puts them into new code by hand where yours is written anew.
+3. The tests of the start run on your branch: each red one is a loss until you show where its case went.
+4. `se test --all` (`npm test` in the flow tool) is green at your last commit, and `SE_REAL=1 se test se/cmd/se/costs_real_test.go` shows no more starts and reads than before.
+5. One reader who took no part goes through your changes against `cuts/`. What is not named there counts as hidden.

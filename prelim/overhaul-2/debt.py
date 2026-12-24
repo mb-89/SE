@@ -14,12 +14,13 @@ It reads the commit that is checked out (HEAD), and changes nothing. --places ad
                 answers, known faults, requirements without a test, and acceptance cases that run nothing. With --issues in four:
                 planned (an open card of the iteration holds it), later (its card is in the backlog), maybe (its card is closed, and another open
                 one names the same file), owed (no open card). Only owed is debt.
-                A function that the list does not name itself goes with the card that has the most parts of its package
+                A function that the list does not name itself goes with the card that has the most parts of its package. Where SE keeps no
+                numbers beside the list, only the functions that it names count: what only they call is not seen
 The time of the check is no part of this: times.py and the tab Statistics have it.
 
 It does not see: imports made by name at run time, and what the page shares by attributes and events (reach); a function of Go, for which
 judge.py asks the analyzer gopure (prelim/pure, SE#3011); what nobody wrote into a list (unfinished)."""
-import ast, collections, json, os, re, subprocess, sys, yaml
+import ast, collections, json, os, re, subprocess, sys, tempfile, yaml
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -210,21 +211,65 @@ def split(d, y, parts, pending, cases, rest, issues):
     return {k: {'all': sum(v.values()), **v} for k, v in out.items()}
 
 
+PENDING = """package main
+
+import (
+	"encoding/json"
+	"os"
+
+	"se/internal/io/files"
+	"se/tests/cases/casegen"
+)
+
+func main() {
+	tables, _, _, err := casegen.Tables(files.Real{Root: ".."})
+	if err != nil {
+		panic(err)
+	}
+	out := map[string]string{}
+	for p, b := range tables {
+		out[p] = string(b)
+	}
+	_ = json.NewEncoder(os.Stdout).Encode(out)
+}
+"""
+
+
+def tables(d):
+    """path -> its cases, the empty ones too. SE keeps only the written ones and makes the others at each run, so its own generator is asked."""
+    out = {p: open(os.path.join(d, p), encoding='utf-8').read() for p in count.git(d, 'ls-files', 'se/tests/cases').decode().splitlines() if p.endswith('.yaml')}
+    gen = os.path.join(d, 'se/tests/cases/casegen/casegen.go')
+    if os.path.exists(gen) and 'func OnDisk(' in open(gen, encoding='utf-8').read():
+        with tempfile.TemporaryDirectory() as t:   # a program that stands in the module only for this one start
+            at = os.path.join(d, 'se/tests/cases/casegen/pending/main.go')
+            open(os.path.join(t, 'main.go'), 'w').write(PENDING)
+            json.dump({'Replace': {at: os.path.join(t, 'main.go')}}, open(os.path.join(t, 'overlay.json'), 'w'))
+            out.update(json.loads(run('go', 'run', '-overlay', os.path.join(t, 'overlay.json'), './tests/cases/casegen/pending', cwd=os.path.join(d, 'se'))))
+    return {p: [c for c in yaml.safe_load(b) or [] if isinstance(c, dict)] for p, b in out.items()}
+
+
+def empty(c):
+    """A case that runs nothing."""
+    return bool(c.get('todo')) or (c.get('run') or {}).get('call') == 'pending'
+
+
 def unfinished(d, issues=None):
     read = lambda p: open(os.path.join(d, p), encoding='utf-8').read()
     if not os.path.exists(os.path.join(d, 'se/cmd/se/testdata/unreached.yaml')):
         return {'all': 0}, []
-    parts = [l.split() for l in read('se/cmd/se/testdata/unreached.counts').splitlines() if l.strip()]
     y = yaml.safe_load(read('se/cmd/se/testdata/unreached.yaml'))
+    if os.path.exists(os.path.join(d, 'se/cmd/se/testdata/unreached.counts')):
+        parts = [l.split() for l in read('se/cmd/se/testdata/unreached.counts').splitlines() if l.strip()]
+    else:   # the package is all before the first dot after the last slash
+        parts = list(collections.Counter(re.match(r'(?:.*/)?[^./]*', q)[0] for g in y['waiting'] for q in g.get('parts') or []).items())
     cases, idle = collections.Counter(), []
     pending = yaml.safe_load(read('se/internal/app/testdata/pending.yaml'))['pending']
-    for p in count.git(d, 'ls-files', 'se/tests/cases').decode().splitlines():
-        for c in (yaml.safe_load(read(p)) or []) if p.endswith('.yaml') else []:
-            if isinstance(c, dict):
-                cases['all'] += 1
-                if c.get('todo') or (c.get('run') or {}).get('call') == 'pending':
-                    unit = str(((c.get('run') or {}).get('args') or {}).get('case') or '')
-                    idle.append([i for i in [re.sub(r'\.e\d+$', '', unit), *(c.get('serves') or [])] if re.match(r'S\d+\.', i)])
+    for cs in tables(d).values():
+        for c in cs:
+            cases['all'] += 1
+            if empty(c):
+                unit = str(((c.get('run') or {}).get('args') or {}).get('case') or '')
+                idle.append([i for i in [re.sub(r'\.e\d+$', '', unit), *(c.get('serves') or [])] if re.match(r'S\d+\.', i)])
     own = read('se/internal/checks/own_test.go')
     out = {'functions_that_no_program_reaches': sum(int(n) for _, n in parts),
            'names_that_nobody_answers': sum(len(g['names']) for g in y['names']),

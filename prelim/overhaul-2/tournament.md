@@ -44,6 +44,8 @@ If only one thing can be done, it is the sweep: it makes all later work smaller.
 2. `python3 prelim/overhaul-2/start.py --se <checkout> --flow <checkout> --issues <file>` writes the briefs with the numbers of that day.
 3. The judge makes the list of the faults, outside the repository: `faults.py`, then `se test --mutate` for the groups that have none:
    guard, items, pages, agent, settings, app, words and the flow tool. 60 in all. `judge.py faults` says which ones are found at the start.
+   Then `judge.py made <start> <list of functions>`: functions drawn by chance, 6 to 40 in each group of SE. With `--numbers` its answer goes into `seen.yaml`, and the briefs name the
+   share. The names stay with the judge. The flow tool has no such command yet, so there the judge puts faults in by hand.
 4. **The features go first,** once and by one agent, each in a commit of its own (`features.md`). In the rehearsal more than nine tenths of the 40 % were
    features. If three entries for each group cut the same ones, that is work done three times. The start commit is taken after that, and the numbers too.
 5. Press the lines of `briefs/start.md` from the top. Each line is a whole prompt. The brief has the rest: commit, folders, goals, way, time.
@@ -66,6 +68,7 @@ One session that took no part decides. Two more machines may run its program. Fo
 4. `python3 judge.py faults <entry> <list> --group <name> --seen <answers of the start>`. One that was found and is unseen now: out, or
    repaired in the one review. **A big entry has written the code anew, so most old faults no longer fit** (2 of 3 in the rehearsal). Then the judge
    puts the same fault into the new code by hand, or takes a made one there. Else an entry looks safe only because nothing was tried.
+   Then `judge.py made <entry> <list> --group <name> --seen <answer of the start>`: a smaller share caught is out. This one counts most in stage 2.
 5. No entry counts without a green full run at its last commit. The judge runs it again only for the winner.
 6. One review to the winner, 30 minutes for the repair. Single ideas of the others go to the keeper as a list, not as a new round.
 

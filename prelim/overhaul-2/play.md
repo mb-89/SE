@@ -4,7 +4,8 @@
 branch. You compete with others that you never see.
 
 All files named here lie in `prelim/overhaul-2` on `origin/provisional/overhaul-2` of mb-89/SE, not in your checkout: read them with
-`git show origin/provisional/overhaul-2:prelim/overhaul-2/<file>`. Leave `judge.py`, `tricks.py` and `faults.py` unread: they are the judge's.
+`git show origin/provisional/overhaul-2:prelim/overhaul-2/<file>`. Run `judge.py measure` for your numbers as often as you like. Leave
+`tricks.py`, `faults.py` and the other commands of `judge.py` alone: they are the judge's.
 
 ## Before you cut
 
