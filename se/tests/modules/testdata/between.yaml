@@ -80,6 +80,12 @@ imports:
   shell:
     - internal/agent/part
     - internal/checks
+    - internal/checks/finds
+    - internal/checks/looks
+    - internal/checks/takes
+    - internal/checks/trace
+    - internal/checks/wording
+    - internal/checks/worktree
     - internal/delegate
     - internal/help
     - internal/install
@@ -108,7 +114,7 @@ imports:
     - internal/work
     - internal/work/state
   work:
-    - internal/checks
+    - internal/checks/trace
     - internal/process
     - internal/state
     - internal/vc
