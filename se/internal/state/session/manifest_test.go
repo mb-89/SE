@@ -1,12 +1,12 @@
 package session
 
 import (
-	"se/internal/state"
-	wstate "se/internal/work/state"
 	"strings"
 	"testing"
 
 	"se/internal/cli"
+	"se/internal/state"
+	wstate "se/internal/work/state"
 )
 
 // Story 8: each end of a step keeps the list of the documents: those of the steps in their order, then the others. A line

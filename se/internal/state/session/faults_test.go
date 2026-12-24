@@ -3,7 +3,6 @@ package session
 import (
 	"errors"
 	"fmt"
-	"se/internal/state"
 	"slices"
 	"strings"
 	"testing"
@@ -12,6 +11,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
+	"se/internal/state"
 	"se/internal/testkit/faults"
 )
 

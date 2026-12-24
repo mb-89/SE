@@ -1,7 +1,6 @@
 package session
 
 import (
-	"se/internal/state"
 	"strings"
 	"testing"
 
@@ -10,6 +9,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
+	"se/internal/state"
 	"se/internal/testkit/fivesteps"
 )
 

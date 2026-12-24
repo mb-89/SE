@@ -1,7 +1,6 @@
 package session
 
 import (
-	"se/internal/state"
 	"se/internal/testkit/fivesteps"
 	"slices"
 	"strings"
@@ -14,6 +13,7 @@ import (
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
+	"se/internal/state"
 )
 
 // Finding 4 of the wave 1 review: the local files of C41 are not in the step's owned-path check and never

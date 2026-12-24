@@ -1,12 +1,12 @@
 package session
 
 import (
-	"se/internal/state"
-	wstate "se/internal/work/state"
 	"strings"
 	"testing"
 
 	"se/internal/process"
+	"se/internal/state"
+	wstate "se/internal/work/state"
 )
 
 // The page of the decisions is one that a person can write in: a new row comes behind the last one, and all else stays byte for

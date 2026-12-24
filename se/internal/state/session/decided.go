@@ -3,7 +3,6 @@ package session
 import (
 	"bytes"
 	"errors"
-	"se/internal/state"
 	"slices"
 	"strings"
 	"time"
@@ -13,6 +12,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/keep"
 	"se/internal/process"
+	"se/internal/state"
 	"se/internal/vc"
 )
 

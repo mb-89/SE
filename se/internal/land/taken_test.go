@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"se/internal/api"
-	"se/internal/state/githook"
 	"strings"
 	"testing"
 
@@ -14,6 +13,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
+	"se/internal/state/githook"
 )
 
 // A commit can come from a clone where no hook of SE looks, or where the project has a hook of its own. So each way out looks at the five

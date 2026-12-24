@@ -3,8 +3,6 @@ package session
 import (
 	"cmp"
 	"encoding/json"
-	"se/internal/state"
-	"se/internal/state/machinery"
 	"slices"
 	"strings"
 
@@ -17,6 +15,8 @@ import (
 	"se/internal/learn"
 	"se/internal/process"
 	"se/internal/process/foreign"
+	"se/internal/state"
+	"se/internal/state/machinery"
 	wstate "se/internal/work/state"
 )
 

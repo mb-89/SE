@@ -1,10 +1,10 @@
 package session
 
 import (
-	"se/internal/state"
 	"strings"
 	"testing"
 
+	"se/internal/state"
 	"se/internal/testkit/wild"
 	wstate "se/internal/work/state"
 )

@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"maps"
 	"regexp"
-	"se/internal/state"
 	"slices"
 	"strings"
 
@@ -19,6 +18,7 @@ import (
 	"se/internal/msg"
 	"se/internal/process"
 	"se/internal/resolve/spelling"
+	"se/internal/state"
 	"se/internal/vc"
 	wstate "se/internal/work/state"
 )

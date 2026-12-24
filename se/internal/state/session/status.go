@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"se/internal/state"
 	"slices"
 	"strings"
 
@@ -15,6 +14,7 @@ import (
 	"se/internal/io/releases"
 	"se/internal/msg"
 	"se/internal/process"
+	"se/internal/state"
 	"se/internal/vc"
 	wstate "se/internal/work/state"
 )

@@ -1,13 +1,13 @@
 package session
 
 import (
-	"se/internal/state"
 	"slices"
 	"strings"
 	"testing"
 
 	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/state"
 	wstate "se/internal/work/state"
 )
 

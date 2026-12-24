@@ -6,7 +6,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"regexp"
-	"se/internal/state"
 	"slices"
 	"strings"
 
@@ -15,6 +14,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/keep"
+	"se/internal/state"
 	wstate "se/internal/work/state"
 )
 

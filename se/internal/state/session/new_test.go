@@ -2,7 +2,6 @@ package session
 
 import (
 	"errors"
-	"se/internal/state"
 	"strings"
 	"testing"
 
@@ -13,6 +12,7 @@ import (
 	"se/internal/io/vcs"
 	"se/internal/msg"
 	"se/internal/resolve"
+	"se/internal/state"
 )
 
 // identityUnknown is git as it is on a host whose Git has no identity: a commit fails with git's own text.

@@ -2,7 +2,6 @@ package session
 
 import (
 	"errors"
-	"se/internal/state"
 	"se/internal/testkit/fivesteps"
 	"strings"
 	"testing"
@@ -16,6 +15,7 @@ import (
 	"se/internal/io/releases"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
+	"se/internal/state"
 )
 
 // schema is the key schema of the tests.

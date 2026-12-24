@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"path"
 	"path/filepath"
-	"se/internal/state"
 	"slices"
 	"strings"
 
@@ -20,6 +19,7 @@ import (
 	"se/internal/process"
 	"se/internal/resolve"
 	"se/internal/settings/settingsfile"
+	"se/internal/state"
 	wstate "se/internal/work/state"
 )
 

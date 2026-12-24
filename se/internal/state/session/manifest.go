@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
-	"se/internal/state"
 	"slices"
 	"strings"
 
@@ -12,6 +11,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/keep"
+	"se/internal/state"
 )
 
 // manifestPath is the page that lists the documents of a project, each as an Obsidian link, which obs makes a chapter

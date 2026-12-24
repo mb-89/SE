@@ -2,15 +2,15 @@ package session
 
 import (
 	"fmt"
-	"se/internal/state"
-	wstate "se/internal/work/state"
 	"slices"
 	"strings"
 	"testing"
 
 	"se/internal/io/harness"
 	"se/internal/settings"
+	"se/internal/state"
 	"se/internal/testkit/hubkit"
+	wstate "se/internal/work/state"
 )
 
 // What SE tells a person or an agent that lost its context. se test --mutate found that no test saw these parts: the

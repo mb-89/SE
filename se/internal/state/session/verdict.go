@@ -2,13 +2,13 @@ package session
 
 import (
 	"fmt"
-	"se/internal/state"
 	"strings"
 	"time"
 
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/state"
 	"se/internal/vc"
 )
 

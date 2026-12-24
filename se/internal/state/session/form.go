@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"path"
-	"se/internal/state"
 	"strings"
 
 	"se/internal/cli"
@@ -12,6 +11,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/sedoc"
+	"se/internal/state"
 	wstate "se/internal/work/state"
 )
 

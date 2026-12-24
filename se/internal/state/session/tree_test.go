@@ -4,12 +4,12 @@ import (
 	"io/fs"
 	"os"
 	"reflect"
-	"se/internal/state"
 	"slices"
 	"strings"
 	"testing"
 
 	"se/internal/keep"
+	"se/internal/state"
 	wstate "se/internal/work/state"
 )
 

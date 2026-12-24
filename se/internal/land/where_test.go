@@ -4,7 +4,6 @@ import (
 	"errors"
 	"path/filepath"
 	"regexp"
-	"se/internal/state/githook"
 	"strings"
 	"testing"
 
@@ -12,6 +11,7 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/vcs"
+	"se/internal/state/githook"
 	"se/internal/testkit/faults"
 )
 

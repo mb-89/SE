@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"maps"
 	"os"
-	"se/internal/state/githook"
 	"slices"
 	"strings"
 	"testing"
@@ -19,6 +18,7 @@ import (
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
 	"se/internal/state"
+	"se/internal/state/githook"
 	"se/internal/testkit/faults"
 )
 
