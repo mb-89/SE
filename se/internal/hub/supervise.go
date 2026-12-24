@@ -22,55 +22,25 @@ import (
 	"time"
 
 	"se/internal/errid"
+	"se/internal/hub/record"
 	sio "se/internal/io"
 	"se/internal/module"
 	"se/internal/msg"
 )
 
-// RecordFile is the install record of the components (S3), which the installer (IN1.8) writes.
-const RecordFile = "components.json"
+// The install record, as the hub reads it (record).
+type (
+	Component = record.Component
+	Record    = record.Record
+)
 
-// OwnModules is the folder of a project with the record of the modules that it has from folders of this machine (ST1.7).
-// The hub looks there itself for each workspace whose top folder it knows.
-const OwnModules = ".se/modules"
+const (
+	RecordFile = record.File
+	OwnModules = record.OwnModules
+)
 
-// Component is one entry of the install record.
-type Component struct {
-	Name         string   `json:"name"`
-	Version      string   `json:"version"` // the declared version, a plus and 8 hex of the program's SHA-256 (S4)
-	Program      string   `json:"program"`
-	Args         []string `json:"args,omitempty"` // the program's arguments: the module host's parts (MOD1.9.2)
-	Hub          bool     `json:"hub"`            // the hub starts it; a side tool has false (S5)
-	Names        []string `json:"names"`
-	Dependencies []string `json:"dependencies"`
-	Enabled      bool     `json:"enabled"`
-
-	parts []string // the modules whose parts the program runs: the hub forwards their operations (forward)
-}
-
-// key names the module version: one process runs for it.
-func (c Component) key() string { return c.Name + "@" + c.Version }
-
-// Record is the install record components.json.
-type Record struct {
-	Components []Component `json:"components"`
-}
-
-// ReadRecord decodes an install record strictly: an unknown field is an error.
-func ReadRecord(b []byte) (Record, error) {
-	var r Record
-	if err := strictDecode(b, &r); err != nil {
-		return Record{}, fmt.Errorf("%s: %w", RecordFile, err)
-	}
-	return r, nil
-}
-
-// strictDecode decodes b into v and refuses an unknown field.
-func strictDecode(b []byte, v any) error {
-	d := json.NewDecoder(bytes.NewReader(b))
-	d.DisallowUnknownFields()
-	return d.Decode(v)
-}
+// ReadRecord decodes an install record strictly.
+func ReadRecord(b []byte) (Record, error) { return record.Read(b) }
 
 // VersionOf gives the version of a module program: its declared version, a plus and 8 hex of the SHA-256 of
 // the program (S4).
@@ -198,7 +168,7 @@ func (s *Supervisor) Start() {
 
 // ensure gives the state of the module version of comp; the first time, it makes its account and starts it.
 func (s *Supervisor) ensure(comp Component) (*mod, error) {
-	key := comp.key()
+	key := comp.Key()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if m, ok := s.mods[key]; ok {
@@ -289,7 +259,7 @@ func (r *run) close() {
 // hello takes the hello of m's process: a match makes it ready; another protocol or other names stop it (S10).
 func (s *Supervisor) hello(m *mod, b []byte) {
 	var h module.Hello
-	err := strictDecode(b, &h)
+	err := record.Strict(b, &h)
 	s.mu.Lock()
 	r := m.run
 	if r == nil || r.hello || r.stopping {
@@ -449,7 +419,7 @@ func (s *Supervisor) Register(workspace, account, modules string) error {
 				"an install record as the installer writes it", "RUNME setup install in the project builds its modules again")
 		}
 		for _, c := range own.Components {
-			ours[c.key()] = c.Enabled // one that is off keeps no program alive
+			ours[c.Key()] = c.Enabled // one that is off keeps no program alive
 			add(c)
 		}
 	}
@@ -540,7 +510,7 @@ func (s *Supervisor) unused(old *wsState) (out []*mod) {
 		return nil
 	}
 	for key := range old.own {
-		used := slices.ContainsFunc(s.c.Record.Components, func(c Component) bool { return c.key() == key })
+		used := slices.ContainsFunc(s.c.Record.Components, func(c Component) bool { return c.Key() == key })
 		for _, w := range s.wss {
 			used = used || w.own[key]
 		}

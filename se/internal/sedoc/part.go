@@ -8,7 +8,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
-	"se/internal/module"
+	"se/internal/module/sdk"
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/std"
@@ -16,7 +16,7 @@ import (
 
 // Run is the part of the sedoc module (MOD1.9.2 H2): it makes sedoc, the write gate of SE documents, the responder
 // of doc/create, doc/patch, doc/get and doc/render in each workspace the hub opens (SET1.1, D1).
-func Run(h module.Host) (func(), error) {
+func Run(h sdk.Host) (func(), error) {
 	env := h.Env
 	h.Each(func(top string, hb sio.Hub) func() { return start(h.Memory, env, top, hb, h.Refused) })
 	return func() {}, nil
