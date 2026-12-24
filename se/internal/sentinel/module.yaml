@@ -785,8 +785,8 @@ rules:
   - id: chk-121
     name: tests.direct
     doors: [command]
-    level: block
-    description: A test run by hand runs every test; se test runs only the tests that the change touches. The rule holds where se test can run the language in the project now, and always where the project itself sets rule.chk-121.level to block.
+    level: warning
+    description: A test run by hand runs every test; se test runs only the tests that the change touches. The run goes through, and SE names the command that does it. At block SE refuses it. The rule holds where se test can run the language in the project now, and always where the project itself sets rule.chk-121.level to block.
     match:
       - {pattern: go test, cause: "go test by hand, a test run outside SE's test tool"}
       - {pattern: pytest, cause: "pytest by hand, a test run outside SE's test tool"}
@@ -839,7 +839,7 @@ title: "Sentinel"
 note: "the language server is the one I/O module of the sentinel; the rest of it is pure"
 io: # each outside thing that the module reads or changes, and what for
   editor: the texts that the person edits now, to show findings on their lines
-  go: the tests of the project that a change touches, and whether se test can run them before it refuses a test by hand
+  go: the tests of the project that a change touches, and whether se test can run them before it warns of a test by hand, or refuses it
   programs: the tests of the project that are no Go tests
   project-files: the texts that it checks; it keeps the results of tests
   se-yaml read-only: whether this is a project of SE, and its settings
@@ -876,6 +876,7 @@ ports:
   vc-read: {port: call request item, name: vc/read}
   vc-write: {port: call request answer, name: vc/write}
   log: {port: call log answer, name: log/append}
+  note: {port: call request answer, name: notes/add}
 
 # The paths the module owns (MOD1.5): format (C41), local (never committed), items (items/put writes it).
 owns:

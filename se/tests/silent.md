@@ -93,6 +93,9 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `sentinel/acts.go unhooked: at.VCS.DefaultBranch` | there is no default branch | It is the strict side: main counts as it. |
 | `sentinel/acts.go unhooked: at.VCS.Head` | the branch is not there | The question is just that. The branch of before counts then. |
 | `sentinel/acts.go unhooked: at.VCS.Tags` | the word names no tag | It counts as a branch then. This is the second net, for a repository with hooks of its own. |
+| `sentinel/gone.go kept: at.VCS.DefaultBranch` | main and master are no default branch | It is the strict side: each of the two counts as it. |
+| `sentinel/gone.go unhookedDeletes: at.VCS.Meet` | the branch is not merged | It is the strict side: the push stops. |
+| `sentinel/gone.go unhookedDeletes: at.VCS.Tip` | the branch is not merged | It is the strict side: the push stops. |
 | `sentinel/look.go ask: at.VCS.Show` | the last commit has no se.yaml | It is the strict side: the owner of the settings puts nothing back while the commit seems another one, and SE tells the change. |
 | `sentinel/look.go hold: e.ask` | nothing wrong | Nobody keeps the text then, and the look after the call tells the change, and puts nothing back. |
 | `sentinel/look.go after: at.VCS.Show` | Git did not bring the file | It is the strict side: the change is told. |

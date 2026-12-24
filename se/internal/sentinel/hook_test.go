@@ -202,7 +202,7 @@ func TestGitHookJudgesTheAct(t *testing.T) {
 		"git push -q origin HEAD:stable":                                                                          "hook pre-push push refs/heads/stable origin",
 		"git push -q origin v1":                                                                                   "hook pre-push push refs/tags/v1",
 		"git push -q origin --tags":                                                                               "hook pre-push push refs/tags/v1",
-		"git push -q origin :main || true":                                                                        "hook pre-push push refs/heads/main origin,hook pre-push delete refs/heads/main",
+		"git push -q origin :main || true":                                                                        "hook pre-push push refs/heads/main origin,hook pre-push delete origin  refs/heads/main MAIN",
 		"git push -q origin work; git commit -q --amend --allow-empty -m y; git push -qf origin work":             "hook pre-push force refs/heads/work",
 		"git checkout -q main; git merge -q w2":                                                                   "hook post-merge merge refs/heads/main",
 		"git checkout -q main; git merge -q --squash w2":                                                          "",
@@ -212,10 +212,19 @@ func TestGitHookJudgesTheAct(t *testing.T) {
 		"printf 'x\\n\\nSE-Step: build' | git commit -q --allow-empty -F -":                                       "hook commit-msg record SE-Step: build",
 		"git commit -q --allow-empty -m 'the look at SE-Fits'":                                                    "",
 		"git push -q origin work; git commit -q --allow-empty -m z; git push -q origin work":                      "",
-		"git push -q origin w2:work2; git push -q origin :work2":                                                  "hook pre-push delete refs/heads/work2",
+		"git push -q origin w2:work2; git push -q origin :work2":                                                  "hook pre-push delete origin  refs/heads/work2 W2",
+		"git push -q origin w2:work2 work:work3; git push -q origin --delete work2 work3":                         "hook pre-push delete origin  refs/heads/work2 W2 refs/heads/work3 WORK",
+		"git push -q origin w2:work2; git -c se.why='an old try; not needed' push -q origin :work2":               "hook pre-push delete origin an old try; not needed refs/heads/work2 W2",
+		"git push -q origin w2:work2; git config se.why always; git push -q origin -d work2":                      "hook pre-push delete origin  refs/heads/work2 W2", // the reason of one push, and no setting
+		"git push -q origin w2:work2; git push -q origin :work2; git push -q origin work:work2":                   "hook pre-push delete origin  refs/heads/work2 W2", // it lost nothing, or SE had asked for the reason
+		"git push -q origin w2:x; git -c se.why=y push -q origin :x; git push -q origin work:x":                   "hook pre-push delete origin y refs/heads/x W2,hook pre-push force refs/heads/x W2",
+		"git push -q origin w2:x; git -c se.why=y push -q origin :x && git push -q origin w2:x":                   "hook pre-push delete origin y refs/heads/x W2", // it comes back
+		"git push -q origin w2:x; git -c se.why=y push -q --dry-run origin :x; git push -q origin w2~1:refs/heads/z w2:x; git checkout -q w2; git commit -q --allow-empty -m n; git push -q origin w2:x": "hook pre-push delete origin y refs/heads/x W2~1",                                         // it still stands
+		"git push -q origin w2:x; git -c se.why=y push -q --dry-run origin :x; git push -q origin w2:main; git push -q origin :x; git push -q origin work:x":                                             "hook pre-push delete origin y refs/heads/x W2,hook pre-push push refs/heads/main origin", // a merged one takes the mark away
 		"git push -q origin main:work/7; git push -q origin -d work/7":                                            "",
-		"git push -q origin work:work/7; git push -q origin :work/7":                                              "hook pre-push delete refs/heads/work/7",
-		"git push -q origin main:other; git push -q origin :other":                                                "hook pre-push delete refs/heads/other",
+		"git push -q origin work:work/7; git push -q origin :work/7":                                              "hook pre-push delete origin  refs/heads/work/7 WORK",
+		"git push -q origin main:other; git push -q origin :other":                                                "", // its work is in main
+		"git push -q origin main:stable; git push -q origin :stable":                                              "hook pre-push push refs/heads/stable origin,hook pre-push push refs/heads/stable origin,hook pre-push delete origin  refs/heads/stable MAIN",
 		"git -c core.hooksPath=/ commit -q --allow-empty -m x -m 'SE-Blessed: kim now'; git push -q origin work":  "hook pre-push blessed SE-Blessed: kim now",
 		"git -c core.hooksPath=/ commit -q --allow-empty -m x -m 'SE-Blessed : kim now'; git push -q origin work": "hook pre-push blessed SE-Blessed: kim now",
 		"git commit -q --allow-empty -m x -m 'SE-Blessed : kim now'":                                              "hook commit-msg record SE-Blessed : kim now",
@@ -224,6 +233,8 @@ func TestGitHookJudgesTheAct(t *testing.T) {
 		"git worktree add -q ../two main; cd ../two; git commit -q --allow-empty -m x":                                                                                                              "hook commit-msg commit refs/heads/main",
 	} {
 		s := newSite(t)
+		id := func(b string) string { return strings.TrimSpace(s.git(s.dir, "rev-parse", b)) }
+		want = strings.NewReplacer(" MAIN", " "+id("main"), " W2~1", " "+id("w2"), " W2", " "+id("w2"), " WORK", " "+id("work")).Replace(want)
 		asked, out, ok := s.run(line)
 		if strings.Join(asked, ",") != want || !ok {
 			t.Errorf("%s:\nasked %q, want %q; it worked: %v\n%s", line, asked, want, ok, out)
@@ -323,7 +334,6 @@ func TestTheActsOfGitMeetTheRules(t *testing.T) {
 		{"push", "refs/tags/v1", false, "git.push-release", false},
 		{"push", "refs/heads/master", true, "", true}, // the default branch is main
 		{"force", "refs/heads/work", false, "git.force-push", false},
-		{"delete", "refs/heads/work", false, "git.force-push", false},
 		{"blessed", "SE-Blessed: kim now", false, "acts.flow", false},
 		{"record", "SE-Blessed : kim now", false, "acts.flow", false},
 		{"commit", "refs/heads/main", false, "git.dev-branch", true},

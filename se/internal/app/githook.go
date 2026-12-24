@@ -78,6 +78,11 @@ func gitHook(x sio.IO, args []string, stdin io.Reader, stderr io.Writer) int {
 		}
 		return eachTaken(x, out.Taken, err, stderr)
 	}
+	if len(args) > 4 && args[0] == "delete" {
+		args = away(x, args)
+	} else if len(args) > 2 && args[0] == "push" {
+		args = append(slices.Clone(args[:2]), remoteName(x, args[2]))
+	}
 	if len(args) == 0 || args[0] != "files" {
 		return judged(x, args, stderr)
 	}
@@ -93,6 +98,46 @@ func gitHook(x sio.IO, args []string, stdin io.Reader, stderr io.Writer) int {
 	}
 	no, err := checks.CommitTakes(x, files, slices.DeleteFunc(slices.Clone(args[1:]), func(a string) bool { return a == "" }), chat)
 	return eachTaken(x, no, err, stderr)
+}
+
+// remoteName gives the remote of a push by its name, where Git gives the address. The address of no remote loses its sign-in: what the sentinel says
+// goes into the log, a note and a line to type.
+func remoteName(x sio.IO, remote string) string {
+	rs, err := x.VCS.Remotes()
+	if i := slices.IndexFunc(rs, func(r sio.Remote) bool { return r.URL == remote }); err == nil && i >= 0 {
+		return rs[i].Name
+	}
+	return sio.NoLogin(remote)
+}
+
+// away makes the act of the hook, {"delete", remote, why, ref, commit, ...}, the one that the sentinel judges (sentinel.deletes): this process asks
+// the remote for its pull requests, once for all the branches. It has the time for it. A verdict of the sentinel has not, and a late one is none.
+func away(x sio.IO, args []string) []string {
+	if x.Hub != nil {
+		_, _ = x.Hub.Port(cli.ModuleName) // before the remote takes its time: a hook waits for the hub from its start on
+	}
+	pulls, err := x.VCS.Pulls(args[1])
+	silent := ""
+	if err != nil {
+		silent = sio.NoLogin(gitwords.Line(err))
+	}
+	out := []string{args[0], remoteName(x, args[1]), args[2], silent}
+	for w := args[3:]; len(w) > 1; w = w[2:] {
+		out = append(out, w[0], w[1], numbers(pulls[w[1]]))
+	}
+	return out
+}
+
+// numbers gives the pull requests of a branch as the sentinel reads them: "open 12", or "7, 9" where Git does not tell whether one is open.
+func numbers(ps []sio.Pull) string {
+	var ns []string
+	for _, p := range ps {
+		if p.Open {
+			return fmt.Sprintf("open %d", p.Number)
+		}
+		ns = append(ns, fmt.Sprint(p.Number))
+	}
+	return strings.Join(ns, ", ")
 }
 
 // stagedIn reads what git diff --cached --raw -z says: ":<mode> <mode> <blob> <blob> <letter>", a NUL, the path and a NUL for each file.

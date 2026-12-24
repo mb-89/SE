@@ -56,9 +56,21 @@ func Run(c Commands, socket *localdoor.Socket) host.Part {
 		above := &statusbar.Above{Files: x.Files, Path: x.Install + "/" + statusbar.FoldersFile, Door: socket.Port, Same: files.Same,
 			Date: func() string { return install.Date(x) }, On: func() bool { return install.Installed(x) },
 			News: socket.News}
+		forms := &formDoor{Address: socket.PageAddr}
+		h.Each(func(_ string, hb sio.Hub) func() {
+			p, err := hb.Port(agent.ModuleName)
+			if err != nil {
+				return nil
+			}
+			stop, err := forms.Serve(p)
+			if err != nil {
+				return nil
+			}
+			return stop
+		})
 		h.Last(func() (func(), error) {
 			notes := c.bandNotes(h.Memory, h.Env, clock.Real{}, socket.Port, h.Refused)
-			stop, err := c.openDoor(h, socket, above, notes)
+			stop, err := c.openDoor(h, socket, above, notes, forms.Page)
 			band(h, notes, above) // after the door: the feed names the one that opened
 			return stop, err      // the socket stays open: after a crash of the hub the next one gets it (core.Revive)
 		})
