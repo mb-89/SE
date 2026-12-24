@@ -108,18 +108,13 @@ func TestsWithoutRequirement(g *Graph) []store.Finding {
 		}
 		return others, true
 	}
-	var bare []Node
-	for _, n := range g.Nodes {
-		if n.Kind != KindTest {
-			continue
+	bare := slices.DeleteFunc(slices.Clone(g.Nodes), func(n Node) bool {
+		if n.Kind != KindTest || len(n.On) == 0 && g.InModule != nil && g.InModule(n.Path) {
+			return true
 		}
-		if len(n.On) == 0 && g.InModule != nil && g.InModule(n.Path) {
-			continue
-		}
-		if _, is := names(n); is {
-			bare = append(bare, n)
-		}
-	}
+		_, is := names(n)
+		return !is
+	})
 	return perFile(bare, func(ns []Node) store.Finding {
 		var said []string
 		for _, n := range ns {

@@ -221,7 +221,7 @@ func kindName(kind string) string {
 	return kind
 }
 
-// NodesOf gives the nodes of the file p. needs are the places of the requirements (checkRun.needs).
+// NodesOf gives the nodes of the file p. needs are the places of the requirements (Run.Needs).
 func NodesOf(p string, b []byte, needs []string) []Node {
 	if items.Planted(p) {
 		return nil

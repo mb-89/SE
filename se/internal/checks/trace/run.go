@@ -288,7 +288,7 @@ func (t *Run) Gone(ids []string) []string {
 		return nil
 	}
 	return slices.DeleteFunc(out, func(id string) bool {
-		w := WholeIDs([]string{id})
+		w := wholeIDs([]string{id})
 		return slices.ContainsFunc(TraceIDs([]string{id}), func(id string) bool { return t.Known[id] }) ||
 			len(w) > 0 && t.Known[w[0]] && !t.Known[w[1]] || wstate.Defines(t.Outputs(), id, t.Document)
 	})

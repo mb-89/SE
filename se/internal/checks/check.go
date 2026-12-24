@@ -34,7 +34,7 @@ import (
 // path is the working folder's. A path outside the repository, or one that is not there, is refused (a file that is
 // gone with open findings is checked: they close). A folder stands for the files below it, and the ID of a rule
 // narrows the answer to its findings: of every file, or of the paths named with it. Many findings come as a count per rule
-// (grouped). `se check --trace` tells what each requirement stands at (traceCheck), and `se check --cost` what each rule costs (Costs). One path that no check reads is not built yet.
+// (grouped). `se check --trace` tells what each requirement stands at (trace.Check), and `se check --cost` what each rule costs (Costs). One path that no check reads is not built yet.
 func Check(x sio.IO, args []string) cli.Answer {
 	const usage = "se check <path>, se check <rule> [<path>], se check --changed, se check --all [--release], se check --trace or se check --cost"
 	if len(args) > 0 && args[0] == "--trace" {

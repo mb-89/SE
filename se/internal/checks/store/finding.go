@@ -144,7 +144,7 @@ func Messages(name string, fs []msg.Finding) ([]msg.Message, error) {
 			return nil, msg.Refuse(errid.ChecksFindingTwice,
 				"two findings have the id "+f.ID,
 				name+" is a set keyed by id",
-				"give each finding its own id: a line or a part (checks.ID)")
+				"give each finding its own id: a line or a part (store.ID)")
 		}
 		seen[f.ID] = true
 		ms = append(ms, &f)

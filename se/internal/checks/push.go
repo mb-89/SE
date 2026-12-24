@@ -163,25 +163,22 @@ func Findings(x sio.IO, args []string) cli.Answer {
 		return cli.Refuse(errid.CliUsage, "se findings lists the open findings; it takes no "+strings.Join(args, " "), "se findings --open")
 	}
 	o, err := store.Open(x)
+	why := ""
+	if err == nil && !o.Known { // the first command after a start of the hub
+		begun := false
+		if begun, why = Begun(x); begun {
+			o, err = store.Open(x)
+		}
+	}
 	if err != nil {
 		return cli.Fail(errid.ChecksFindings, "cannot read the findings ("+err.Error()+")", "run se findings --open again: se starts the hub")
-	}
-	n := store.Unknown()
-	lacks := n.Error() + "; " + n.Remedy
-	if !o.Known { // the first command after a start of the hub
-		begun, why := Begun(x)
-		if begun {
-			if o, err = store.Open(x); err != nil {
-				return cli.Fail(errid.ChecksFindings, "cannot read the findings ("+err.Error()+")", "run se findings --open again: se starts the hub")
-			}
-		}
-		lacks = cmp.Or(why, lacks)
 	}
 	in, off := store.Split(x, o.Findings)
 	o.Findings = in
 	head := fmt.Sprintf("%d open", len(o.Findings))
 	if !o.Known { // SE's own faults are known before any check ran
-		head = "? open: " + lacks
+		n := store.Unknown()
+		head = "? open: " + cmp.Or(why, n.Error()+"; "+n.Remedy)
 	}
 	var counts []string
 	for _, s := range store.Severities() {

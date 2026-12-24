@@ -10,7 +10,7 @@ import (
 )
 
 // The contract tests of trace/current for its writer, the instance checks (CK2.1). The writer is
-// publishTrace: the owner of the findings calls it.
+// trace.Publish: the owner of the findings calls it.
 
 // published gives the trace that the checks write for the items of the fixture and the open looks at the ids open, each
 // for the change of on.

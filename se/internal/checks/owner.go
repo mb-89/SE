@@ -660,10 +660,8 @@ func (o *Owner) answer(ask msg.Message) ([]msg.Message, error) {
 		return nil, msg.Refuse(errid.MsgType, trace.RunName+" got a "+msg.NameOf(ask), "a request with paths",
 			"send a request message")
 	}
-	all, _ := r.Args["all"].(bool)
-	nodes, _ := r.Args["trace"].(bool)
-	open, _ := r.Args["looks"].(bool)
-	more, _ := r.Args["more"].(bool)
+	asks := func(what string) bool { is, _ := r.Args[what].(bool); return is }
+	all, nodes, open := asks("all"), asks("trace"), asks("looks")
 	var ps []string
 	list, _ := r.Args["paths"].([]any)
 	for _, v := range list {
@@ -671,7 +669,7 @@ func (o *Owner) answer(ask msg.Message) ([]msg.Message, error) {
 			ps = append(ps, p)
 		}
 	}
-	if kept, _ := r.Args["kept"].(bool); kept { // the run waits for no check
+	if asks("kept") { // the run waits for no check
 		o.besides.Lock()
 		o.theirs = append(o.theirs, ps...)
 		o.besides.Unlock()
@@ -698,7 +696,7 @@ func (o *Owner) answer(ask msg.Message) ([]msg.Message, error) {
 		defer func() { o.x.Files = fs }()
 	}
 	o.after()
-	if !more || o.mark == "" { // what changed before the ask counts; for one that goes on, what changed before its first ask
+	if !asks("more") || o.mark == "" { // what changed before the ask counts; for one that goes on, what changed before its first ask
 		if err := o.pull(); err != nil {
 			return nil, err
 		}
