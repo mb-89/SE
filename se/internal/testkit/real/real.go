@@ -42,7 +42,7 @@ func holds(dir, name string) bool {
 }
 
 // NoNetwork gives the variables with which a program and its children reach no host. A test that installs SE takes them: the
-// setup then brings no obs, says so in a warning, and installs all else (DEC-U91).
+// setup then brings no obs, says so in a warning, and installs all else (DEC-U92).
 func NoNetwork() (env []string) {
 	for _, k := range []string{"HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY"} {
 		env = append(env, k+"="+programs.NoRoute, strings.ToLower(k)+"="+programs.NoRoute)

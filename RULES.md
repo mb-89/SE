@@ -21,7 +21,7 @@ session and each worker. To add or change a rule, edit it here: there is no seco
 - **obs and obs-html for documents.** Reports, field reports, retros, handovers and review documents are an obs vault.
   A vault is Markdown notes, built into one page with obs-html. Use what they provide; do not build a page by hand. obs and
   obs-html are accepted dependencies of SE's first iteration, Python and uv included, until the Go port replaces them. The
-  setup of SE installs them at a fixed version (DEC-U91).
+  setup of SE installs them at a fixed version (DEC-U92).
   A handover is also published as a private artifact, so that it is not lost.
 - **Bottom line up front, then progressive disclosure.** A document opens with its bottom line at the very top:
   the verdict and the actions. Then it goes over the whole matter again, with more detail on each pass. A reader

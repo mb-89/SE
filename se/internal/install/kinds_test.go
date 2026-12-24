@@ -147,12 +147,12 @@ func TestThePlainRunsOfTheSetup(t *testing.T) {
 		{"list", "no SE component installed"},
 		{"remove", "SE is not installed; nothing of it is left"},
 	} {
-		if a, said := run(x, "", strings.Fields(c[0])...); a.Kind != cli.Done || a.Result != c[1] || said != "" || len(a.Warnings) > 0 {
+		if a, said := run(x, "", strings.Fields(c[0])...); a.Kind != cli.Done || a.Result != c[1] || strings.TrimPrefix(said, obsSays+"\n") != "" || len(a.Warnings) > 0 {
 			t.Errorf("RUNME setup %s: %q %q %+v\nwant %q", c[0], a.Result, said, a.Warnings, c[1])
 		}
 	}
 	x.VCS.(*vcs.Fake).NoIdentity()
-	if a, said := run(x, "", "install", "--git-name", "Ada", "--git-email", "ada@x.org"); said != "" || !strings.Contains(a.Result, "\nGit identity saved: Ada <ada@x.org> (git config --global)\ninstalled obs, which draws SE's pages\nSE ") {
+	if a, said := run(x, "", "install", "--git-name", "Ada", "--git-email", "ada@x.org"); said != obsSays+"\n" || !strings.Contains(a.Result, "\nGit identity saved: Ada <ada@x.org> (git config --global)\ninstalled obs, which draws SE's pages\nSE ") {
 		t.Errorf("a name in the command: %q %q", a.Result, said)
 	}
 	run(x, "", "remove", "--yes")

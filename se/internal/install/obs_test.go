@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"se/internal/cli"
 	"se/internal/errid"
@@ -41,12 +42,12 @@ func obsMachine(t *testing.T) (sio.IO, *told) {
 	return x, d
 }
 
-// DEC-U91: the setup brings obs, obs-html and the style of the pages, each at its one commit and all of it in SE's folder. The
+// DEC-U92: the setup brings obs, obs-html and the style of the pages, each at its one commit and all of it in SE's folder. The
 // next setup starts nothing for it, so it needs no network; the obs of another SE is replaced.
 func TestTheSetupBringsObsAtItsVersions(t *testing.T) {
 	x, o := obsMachine(t)
-	if a, _ := run(x, "", "install"); a.Kind != cli.Done || len(a.Warnings) > 0 || !strings.Contains(a.Result, "installed obs, which draws SE's pages") {
-		t.Fatalf("%+v", a)
+	if a, said := run(x, "", "install"); a.Kind != cli.Done || len(a.Warnings) > 0 || !strings.Contains(a.Result, "installed obs, which draws SE's pages") || said != obsSays+"\n" {
+		t.Fatalf("%q %+v", said, a)
 	}
 	all := strings.Join(*o.lines, "\n")
 	for _, want := range []string{"git+https://github.com/mb-89/obs-html@" + sio.ObsHTMLCommit + " --with-executables-from obs --overrides /h/.se/obs/pins.txt --exclude-newer " + sio.ObsPackages,
@@ -85,7 +86,7 @@ func TestASetupWithNoNetworkInstallsSE(t *testing.T) {
 	o.no = func(line string) bool { return strings.Contains(line, "://") }
 	a, _ := run(x, "", "install")
 	if a.Kind != cli.Done || !strings.Contains(a.Result, "installed for claude") || strings.Contains(a.Result, "installed obs") ||
-		!warned(a, "obs, which draws SE's pages, is not installed (uv: could not connect); all else works", "RUNME setup install obs, once the cause is fixed") {
+		!warned(a, "obs, which draws SE's pages, is not installed (could not connect); all else works", "RUNME setup install obs, once the cause is fixed") {
 		t.Errorf("%+v", a)
 	}
 	if l, _ := readLock(x); l.SE == "" || l.Components[obs].Version != "" || hasObs(x) || len(Verify(x)) > 0 {
@@ -109,7 +110,7 @@ func TestAMachineWithoutUvGetsOne(t *testing.T) {
 	x, o := obsMachine(t)
 	got := false
 	o.no = func(line string) bool {
-		got = got || strings.HasPrefix(line, "sh -c ") && strings.Contains(line, uvFrom) && strings.HasSuffix(line, " /h/.se/obs/uv")
+		got = got || strings.HasPrefix(line, "sh -c ") && strings.Contains(line, uvFrom) && strings.HasSuffix(line, " /h/.se/obs/uv "+uvFrom)
 		return !got && strings.HasSuffix(line, "--version") || strings.HasPrefix(line, "uv ")
 	}
 	if a, _ := run(x, "", "install"); len(a.Warnings) > 0 || !slices.ContainsFunc(*o.lines, func(l string) bool { return strings.HasPrefix(l, "/h/.se/obs/uv/uv tool install ") }) {
@@ -177,5 +178,37 @@ func TestAMachineWithoutNpmGetsIt(t *testing.T) {
 	o.no = func(line string) bool { return line == "npm --version" }
 	if a, _ := run(x, "", "install", "obs"); a.Kind != cli.Done || o.Installed["npm"] == "" {
 		t.Errorf("Windows: %+v, %v", a, o.Installed)
+	}
+}
+
+// A network that does not answer: one short question finds it out before git waits for minutes. The setup that starts a session asks
+// once a day; an upgrade and obs by its name ask each time.
+func TestASilentNetworkHoldsUpOneStartADay(t *testing.T) {
+	x, o := obsMachine(t)
+	o.no = func(line string) bool { return strings.HasPrefix(line, "curl ") }
+	asked := func(args ...string) int {
+		t.Helper()
+		*o.lines = nil
+		if a, _ := run(x, "", args...); len(a.Warnings) != 1 && a.Kind == cli.Done {
+			t.Errorf("RUNME setup %v: %+v", args, a)
+		}
+		return len(*o.lines)
+	}
+	for _, c := range []struct {
+		args string
+		want int
+	}{{"install", 1}, {"install", 0}, {"upgrade", 1}, {"install obs", 1}} {
+		if got := asked(strings.Fields(c.args)...); got != c.want {
+			t.Errorf("RUNME setup %s starts %d programs for obs: %q; want %d", c.args, got, *o.lines, c.want)
+		}
+	}
+	x.Clock.Sleep(24 * time.Hour)
+	if got := asked("install"); got != 1 {
+		t.Errorf("the next day it starts %d programs; want 1", got)
+	}
+	o.no = nil
+	x.Clock.Sleep(24 * time.Hour)
+	if a, _ := run(x, "", "install"); len(a.Warnings) > 0 || !hasObs(x) {
+		t.Errorf("the network is back: %+v", a)
 	}
 }

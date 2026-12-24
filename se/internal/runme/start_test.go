@@ -113,7 +113,7 @@ func TestTheSectionStartsSE(t *testing.T) {
 		out, _ := x.CombinedOutput()
 		return string(out), x.ProcessState.ExitCode()
 	}
-	// The installs below get no obs, for this machine has no network: SE is installed all the same (DEC-U91).
+	// The installs below get no obs, for this machine has no network: SE is installed all the same (DEC-U92).
 	const first = "takes some minutes the first time" // a person who sees nothing for minutes stops it
 	for i, want := range []int{1, 0} {
 		if out, exit := run("--help"); exit != 0 || strings.Count(out, first) != want {
@@ -166,12 +166,12 @@ func TestTheSectionStartsSE(t *testing.T) {
 }
 
 // Each address in the code that installs SE is one of an official source: SE's own repositories, or the release channel of
-// uv or of Node, which the install of obs needs (DEC-U91). All else comes from the package manager of the system, by the names of its packages.
+// uv or of Node, which the install of obs needs (DEC-U92). All else comes from the package manager of the system, by the names of its packages.
 // serves: Q7
 func TestInstallSourcesAreOfficial(t *testing.T) {
 	address := regexp.MustCompile(`https?://[^\s"'\x60)<>|;]+`)
 	official := func(u string) bool {
-		return strings.HasPrefix(u, "https://github.com/mb-89/") || u == "https://astral.sh/uv/install.sh" || strings.HasPrefix(u, "https://nodejs.org/dist/v")
+		return strings.HasPrefix(u, "https://github.com/mb-89/") || u == "https://astral.sh/uv/install.sh" || strings.HasPrefix(u, "https://astral.sh/uv/0.") || strings.HasPrefix(u, "https://nodejs.org/dist/v")
 	}
 	texts := map[string]string{scriptName: read(t, scriptName)}
 	for _, dir := range []string{"install", "runme", "tools"} {

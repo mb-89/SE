@@ -17,7 +17,7 @@ func HomeOn(goos string, env map[string]string) string {
 	return cmp.Or(env["HOME"], env["USERPROFILE"])
 }
 
-// The versions of obs that SE installs (DEC-U91): what draws SE's pages, at one commit each, so that every machine makes
+// The versions of obs that SE installs (DEC-U92): what draws SE's pages, at one commit each, so that every machine makes
 // the same page. ObsPackages is the day whose packages of Python they get. To take a newer obs, change these lines.
 const (
 	ObsCommit      = "95cb7c999504dcc8d412b9de6c1b36548181e4aa" // mb-89/obs, which obs.schema.json is a copy of

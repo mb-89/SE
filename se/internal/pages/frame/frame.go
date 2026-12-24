@@ -1,5 +1,5 @@
 // Package frame is SE's page frame (PG1.1): it writes a page as a small obs vault and makes one self-contained HTML
-// file of it with obs-document and obs-html, in the style of a style folder. SE installs all three (DEC-U91). SE holds no HTML template
+// file of it with obs-document and obs-html, in the style of a style folder. SE installs all three (DEC-U92). SE holds no HTML template
 // and no look of its own; the one CSS rule it adds hides the live status in the band (F13).
 package frame
 
@@ -64,7 +64,7 @@ type Frame struct {
 	// Files is the files door: it reads the style folder and the page, and writes the temporary vault in Temp.
 	Files sio.Files
 	Clock Clock
-	Style string // a style folder: a checkout of obs-html-style-generic (DEC-U91); "" is the style that obs-html has
+	Style string // a style folder: a checkout of obs-html-style-generic (DEC-U92); "" is the style that obs-html has
 	Temp  string // the folder for the temporary vault: an absolute path in the temp folder of Files
 }
 

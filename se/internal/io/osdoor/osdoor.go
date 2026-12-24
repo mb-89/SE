@@ -190,8 +190,8 @@ func (f *Fake) Start(program string, args []string, _ map[string]string, _ strin
 		}
 	}
 	if len(keys) == 0 {
-		// The fake's machine has uv, npm and Git, which bring obs (DEC-U91): a test that wants them to fail teaches it.
-		if program == "uv" || program == "npm" || program == "git" && len(args) > 0 && slices.Contains([]string{"init", "-C"}, args[0]) {
+		// The fake's machine has uv, npm, Git and curl, which bring obs (DEC-U92): a test that wants them to fail teaches it.
+		if program == "uv" || program == "npm" || program == "curl" || program == "git" && len(args) > 0 && slices.Contains([]string{"init", "-C"}, args[0]) {
 			return sio.Result{}, nil
 		}
 		// The fake's own shell answers echo.

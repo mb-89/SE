@@ -138,7 +138,7 @@ func TestRealInstallOverRunningHub(t *testing.T) {
 	}
 }
 
-// R-3 (SE_REAL=1, DEC-U91): the real setup brings obs into the folder of SE at its versions, both programs start and the style is
+// R-3 (SE_REAL=1, DEC-U92): the real setup brings obs into the folder of SE at its versions, both programs start and the style is
 // there; the next setup brings nothing, and a removal leaves nothing. It needs the network.
 func TestRealSetupBringsObs(t *testing.T) {
 	if os.Getenv("SE_REAL") != "1" {

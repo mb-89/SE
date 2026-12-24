@@ -8,7 +8,7 @@ import (
 	sio "se/internal/io"
 )
 
-// DEC-U91: obs-document and obs-html are those that SE installed, before one on the PATH, and also where the PATH names neither.
+// DEC-U92: obs-document and obs-html are those that SE installed, before one on the PATH, and also where the PATH names neither.
 // Any other program of that folder is not found through it.
 func TestTheObsOfSEGoesFirst(t *testing.T) {
 	home, other := t.TempDir(), t.TempDir()

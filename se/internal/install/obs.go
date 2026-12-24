@@ -3,8 +3,10 @@ package install
 import (
 	"cmp"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"se/internal/cli"
 	"se/internal/errid"
@@ -12,7 +14,7 @@ import (
 	"se/internal/io/files"
 )
 
-// obs is the component that draws SE's pages (DEC-U91): obs, obs-html and their style, at the versions that sio names. SE
+// obs is the component that draws SE's pages (DEC-U92): obs, obs-html and their style, at the versions that sio names. SE
 // keeps all of it in its own folder, with a Python of its own where the machine has none, so an obs of the person stays as
 // it is, and a removal of SE leaves nothing of it. SE works without it: only a page says that it needs obs.
 const obs = "obs"
@@ -22,24 +24,37 @@ const (
 	obsFrom      = "https://github.com/mb-89/obs"
 	obsHTMLFrom  = "https://github.com/mb-89/obs-html"
 	obsStyleFrom = "https://github.com/mb-89/obs-html-style-generic"
-	uvFrom       = "https://astral.sh/uv/install.sh"
+	uvFrom       = "https://astral.sh/uv/0.11.32/install.sh"
 	nodeFrom     = "https://nodejs.org/dist/v26.15.1/node-v26.15.1-"
 )
 
+// getUv installs the uv of the address $1 into the folder $0 and changes no settings of the shell. The script has the checksums of
+// its programs; its own is here. fetch, which getNode has too, gives up on a silent server and says where curl is missing.
+const (
+	fetch = `set -eu
+command -v curl >/dev/null || { echo "curl is missing; install it with the package manager of this machine" >&2; exit 1; }
+sum() { { sha256sum "$1" 2>/dev/null || shasum -a 256 "$1"; } | cut -d " " -f 1; }
+get() { # <address> <file> <checksum>
+	curl -fsSL --connect-timeout 10 --speed-limit 1000 --speed-time 20 -o "$2" "$1"
+	[ "$(sum "$2")" = "$3" ] || { echo "the file at $1 is not the one that SE knows" >&2; exit 1; }
+}
+rm -rf "$0"
+mkdir -p "$0"
+`
+	getUv = fetch + `get "$1" "$0/install.sh" 43aff33a967fe40e8c17949d8c85c65bc43f3b5c94742393c957f56ab5ba80f4
+UV_UNMANAGED_INSTALL="$0" sh "$0/install.sh"
+rm "$0/install.sh"`
+)
+
 // getNode unpacks the Node at the address $1 for this system into the folder $0. The sums are those of its release (SHASUMS256.txt).
-const getNode = `set -eu
-case "$(uname -s) $(uname -m)" in
+const getNode = fetch + `case "$(uname -s) $(uname -m)" in
 "Linux x86_64") at=linux-x64 sum=1866b4e5a0116e006cdffd40c32980429760613406df18fa5e8900efd0a662cd ;;
 "Linux aarch64") at=linux-arm64 sum=445cbe20f8dd106dabd470c81bcb0f7758684dac81dc2b68dffcb8af6de927b5 ;;
 "Darwin x86_64") at=darwin-x64 sum=e03baed9ebdf74d98987bff133984d3546458ace517fe6669c6e995ff0c61a32 ;;
 "Darwin arm64") at=darwin-arm64 sum=61736b6519adcc3142aba5a7cffe0763cd750f96b58a27ea4c95f109d9fe6515 ;;
 *) echo "no Node for $(uname -s) $(uname -m)" >&2; exit 1 ;;
 esac
-rm -rf "$0"
-mkdir -p "$0"
-curl -fsSL --retry 2 --max-time 300 -o "$0/tgz" "$1$at.tar.gz"
-got=$( (sha256sum "$0/tgz" 2>/dev/null || shasum -a 256 "$0/tgz") | cut -d " " -f 1)
-[ "$got" = "$sum" ] || { echo "the Node of $1$at.tar.gz is not the one that SE knows" >&2; exit 1; }
+get "$1$at.tar.gz" "$0/tgz" "$sum"
 tar -xzf "$0/tgz" -C "$0" --strip-components 1
 rm "$0/tgz"`
 
@@ -48,6 +63,29 @@ func optional() []string { return []string{obs} }
 
 // obsMark is the file in the folder of obs that names the version there. It is written last, so a part of an install has none.
 func obsMark(x sio.IO) string { return sio.ObsIn(x.Install) + "/version" }
+
+// obsMissed is the file that names the day on which obs could not be got.
+func obsMissed(x sio.IO) string { return sio.ObsIn(x.Install) + "/missed" }
+
+// obsBeside brings obs with an install or upgrade of SE. The setup that starts a session tries it once a day, so that a network
+// that does not answer holds up one start and not each.
+func (s *setup) obsBeside(start bool) (string, error) {
+	today := s.x.Clock.Now().UTC().Format(time.DateOnly)
+	if b, err := s.x.Files.Read(obsMissed(s.x)); start && err == nil && strings.TrimSpace(string(b)) == today && !hasObs(s.x) {
+		return "", errors.New("it could not be got today")
+	}
+	line, err := s.putObs()
+	if silent := (noAnswer{}); errors.As(err, &silent) {
+		_ = s.x.Files.Write(obsMissed(s.x), []byte(today+"\n"), files.Installer) // else the next setup tries again
+	}
+	return line, err
+}
+
+// obsSays goes before the install of obs, for that takes some seconds and room on the disk.
+const obsSays = "SE gets obs, which draws its pages: some 260 MB, once"
+
+// noAnswer is the error of a network that does not lead to GitHub.
+type noAnswer struct{ error }
 
 // hasObs says whether the obs of this SE is installed. It reads one small file, and asks no network.
 func hasObs(x sio.IO) bool {
@@ -61,6 +99,9 @@ func (s *setup) putObs() (line string, err error) {
 	if hasObs(s.x) {
 		s.l.Components[obs] = component{Version: sio.ObsVersion(), Source: "uv"}
 		return "", nil
+	}
+	if s.progress != nil {
+		fmt.Fprintln(s.progress, obsSays)
 	}
 	if err := s.slow("install obs, which draws the pages", s.fetchObs); err != nil {
 		return "", err
@@ -77,7 +118,7 @@ func (s *setup) fetchObs() error {
 	dir := sio.ObsIn(s.x.Install)
 	env := map[string]string{
 		"UV_TOOL_DIR": dir + "/tools", "UV_TOOL_BIN_DIR": dir + "/bin", "UV_PYTHON_INSTALL_DIR": dir + "/python", "UV_CACHE_DIR": dir + "/cache", "npm_config_cache": dir + "/cache/npm", "UV_CREDENTIALS_DIR": dir + "/uv-own",
-		"UV_HTTP_TIMEOUT": "20", "GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never", "GIT_HTTP_LOW_SPEED_LIMIT": "1", "GIT_HTTP_LOW_SPEED_TIME": "20",
+		"UV_HTTP_TIMEOUT": "20", "UV_HTTP_RETRIES": "1", "npm_config_fetch_timeout": "20000", "npm_config_fetch_retries": "1", "GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never", "GIT_HTTP_LOW_SPEED_LIMIT": "1", "GIT_HTTP_LOW_SPEED_TIME": "20",
 	}
 	run := func(program string, args ...string) error {
 		r, err := s.x.OS.Start(program, args, env, "")
@@ -88,6 +129,10 @@ func (s *setup) fetchObs() error {
 			return errors.New(program + ": " + err.Error())
 		}
 		return nil
+	}
+	// A network that swallows each packet: git waits for minutes there, so one short question comes first.
+	if r, err := s.x.OS.Start("curl", []string{"-sS", "-o", "/dev/null", "--connect-timeout", "10", "--max-time", "20", obsFrom}, env, ""); err == nil && r.Exit != 0 {
+		return noAnswer{errors.New(cmp.Or(lastLine(r.Stderr), "github.com does not answer"))}
 	}
 	uv, err := s.uv(run)
 	if err != nil {
@@ -163,8 +208,7 @@ func (s *setup) uv(run func(string, ...string) error) (string, error) {
 	if s.source == "winget" {
 		err = s.x.OS.Install("uv")
 	} else {
-		err = run("sh", "-c", `set -e; got=$(curl -LsSf --retry 2 --max-time 120 `+uvFrom+`); `+
-			`printf '%s\n' "$got" | env UV_UNMANAGED_INSTALL="$0" sh`, own)
+		err = run("sh", "-c", getUv, own, uvFrom)
 	}
 	if p := find(); p != "" {
 		return p, nil

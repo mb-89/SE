@@ -568,7 +568,7 @@ func (s *setup) install(version, only string, start bool) cli.Answer {
 	var obsErr error
 	if !isolated(s.x) {
 		var line string
-		if line, obsErr = s.putObs(); obsErr == nil {
+		if line, obsErr = s.obsBeside(start); obsErr == nil {
 			obsErr = s.save()
 		}
 		if line != "" {

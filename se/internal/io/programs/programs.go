@@ -125,7 +125,7 @@ func (r Real) variables() map[string]string {
 	return out
 }
 
-// ofObs gives the program name of the obs that SE installed for the person of env (DEC-U91). It goes before one on the PATH,
+// ofObs gives the program name of the obs that SE installed for the person of env (DEC-U92). It goes before one on the PATH,
 // which can be of another version, and the PATH need not name its folder.
 func ofObs(name string, env map[string]string) (string, bool) {
 	if !slices.Contains([]string{"obs-document", "obs-html"}, name) {
