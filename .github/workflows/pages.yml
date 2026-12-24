@@ -10,7 +10,7 @@ name: pages
 on:
   push:
     branches: [main]
-    paths: [.github/workflows/pages.yml, stories/README.md, "se/**/module.yaml", "se/std/item/**", "se/internal/pages/docs/**", "se/internal/pages/frame/**"]
+    paths: [.github/workflows/pages.yml, stories/README.md, "se/**/module.yaml", "se/std/item/**", "se/internal/pages/docs/**", "se/internal/pages/frame/**", se/internal/io/port/home.go]
   workflow_dispatch:
 
 permissions:
@@ -37,12 +37,8 @@ jobs:
           cache-dependency-path: se/go.sum
       - name: The documentation, at / and at /dev/
         run: |
-          (cd se && go build -o "$RUNNER_TEMP/se" ./cmd/se)
-          # What makes a page of notes, as se snapshot names it where it is missing.
-          pipx install uv
-          uv tool install "git+https://github.com/mb-89/obs-html@claude/se-ui-provisional" --with-executables-from obs
-          git clone -q -b claude/se-ui-provisional https://github.com/mb-89/obs-html-style-generic ~/.se/obs-style
-          export PATH="$HOME/.local/bin:$PATH"
+          (cd se && go build -o "$RUNNER_TEMP/" ./cmd/se ./cmd/runme)
+          "$RUNNER_TEMP/runme" setup install obs # what draws the page, at the version of this SE
           # The first call starts SE in the background; its pages are there a moment later.
           for _ in $(seq 30); do "$RUNNER_TEMP/se" snapshot docs && break; sleep 2; done
           mkdir -p site/dev
