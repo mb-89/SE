@@ -7,6 +7,7 @@ agent=$CLAUDE_CODE_SESSION_ID$CLAUDE_CODE_CHILD_SESSION # not CLAUDECODE: the te
 name=${0##*/} se=@se@
 ask() { # the sentinel of SE knows the rules and their levels; 1 is its refusal
   [ -x "$se" ] || { echo "se: not checked: SE is not there ($se), so git goes on; remedy: RUNME setup install" >&2; return 0; }
+  unset SE_HUB_OFF
   "$se" hook "$name" "$@" < /dev/null
   case $? in 0) ;; 1) exit 1 ;; *) echo "se: not checked: SE gave no answer, so git goes on; remedy: se status" >&2 ;; esac
 }

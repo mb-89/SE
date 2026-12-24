@@ -288,10 +288,11 @@ func TestTheWordsThatSwitchTheHooksOff(t *testing.T) {
 		"git commit -m x -- -n":                               "",
 		"git push -n origin work":                             "",
 		"git merge -n w2":                                     "",
-		"git push --tags":                                     "git.push-release",
-		"git push --mirror origin":                            "git.dev-branch git.flow-merge git.push-release",
-		"git push --all":                                      "git.dev-branch git.flow-merge",
-		"git push --branches origin":                          "git.dev-branch git.flow-merge",
+		"rm .git/hooks/pre-push":                              "git.hooks-path",
+		"echo x > .git/hooks/pre-push":                        "git.hooks-path",
+		"rm -r .git/hooks; git push origin v1":                "git.hooks-path",
+		"ls .git/hooks":                                       "",
+		"git clean -fdx":                                      "settings.files",
 		"git send-pack ../o.git main":                         "git.hooks-path",
 		"env -u CLAUDE_CODE_CHILD_SESSION claude -p x":        "",
 		"grep -rn -e --no-verify -e core.hooksPath . | head":  "",
@@ -435,4 +436,107 @@ func TestTheLookLeavesThePersonsEdit(t *testing.T) {
 	if v := call(After, "python3 set.py se.yaml"); !v.Allow {
 		t.Errorf("an edit before the call: %+v", v)
 	}
+}
+
+// Where the repository has hooks of its own, the words of a line are judged in the place of the hooks.
+func TestTheWordsWhereNoHookStands(t *testing.T) {
+	for line, want := range map[string]string{ // on main
+		"git checkout -b w && git commit -m x && git push":                  "",
+		"git switch -c w && git push origin HEAD":                           "",
+		"git checkout -b old && git push":                                   "git.dev-branch", // the branch is there, so Git makes none
+		"git checkout old && git push":                                      "",
+		"git checkout old -- a.txt && git push":                             "git.dev-branch",
+		"git checkout a.txt && git push":                                    "git.dev-branch",
+		"git checkout old && git checkout main && git push":                 "git.dev-branch",
+		"git checkout old && git checkout - && git push":                    "git.dev-branch",
+		"git checkout old && git switch $B && git push":                     "git.dev-branch",
+		"git checkout old; git symbolic-ref HEAD refs/heads/main; git push": "git.dev-branch",
+		"git push origin v1":                                                "git.push-release",
+		"git push --tags":                                                   "git.push-release",
+		"git push":                                                          "git.dev-branch",
+		"git push origin HEAD":                                              "git.dev-branch",
+		"git push --all origin":                                             "git.dev-branch",
+		"git push origin HEAD:work":                                         "",
+		"git push origin work":                                              "",
+		"git -C /other push":                                                "files.outside",
+		"git commit -m x":                                                   "git.dev-branch",
+		"git merge w":                                                       "git.dev-branch",
+		"git merge --squash w":                                              "",
+		"git push origin tag v1":                                            "git.push-release",
+		"git push origin main:refs/tags/v2":                                 "git.push-release",
+		"git push --follow-tags origin work":                                "git.push-release",
+		"git push --mirror origin":                                          "git.dev-branch git.push-release",
+		"git push --dry-run --tags":                                         "",
+		"git push origin $NOBODY_KNOWS":                                     "",
+	} {
+		x := newTable(t, "main")
+		x.place.Unhooked = true
+		if err := x.place.VCS.(*vcs.Fake).Tag("v1", "v1"); err != nil {
+			t.Fatal(err)
+		}
+		if err := x.place.VCS.CheckoutNew("old"); err != nil {
+			t.Fatal(err)
+		}
+		if err := x.place.VCS.Checkout("main"); err != nil {
+			t.Fatal(err)
+		}
+		got := x.rules("bash", line)
+		if got = strings.TrimSpace(strings.ReplaceAll(got, "git.flow-merge", "")); strings.Join(strings.Fields(got), " ") != want {
+			t.Errorf("%s: %q, want %q", line, got, want)
+		}
+	}
+}
+
+// The branch that a line checks out is that of what follows it.
+func TestALineThatGoesToTheDefaultBranch(t *testing.T) {
+	for line, want := range map[string]string{
+		"git checkout main && git merge work && git push":                             "git.flow-merge",
+		"git switch main && git commit --allow-empty -m x && git push origin":         "git.flow-merge",
+		"git push && git checkout main":                                               "",
+		"git switch main && git commit --allow-empty -m x; git switch work; git push": "",
+	} {
+		x := newTable(t, "work")
+		x.place.Unhooked, x.place.Flow = true, func() bool { return true }
+		got := ""
+		if v := x.verdict(t, action("agent", "hook", "bash", line)); !v.Allow {
+			got = v.Guard
+		}
+		if got != want {
+			t.Errorf("%s: %q, want %q", line, got, want)
+		}
+	}
+}
+
+// The hooks come back when something took them away or switched them off.
+func TestRealTheHooksComeBack(t *testing.T) {
+	s := newSite(t)
+	r := vcs.At(s.dir)
+	defer r.Close()
+	x := sio.IO{VCS: r, Install: filepath.ToSlash(filepath.Join(filepath.Dir(s.dir), "se home"))}
+	set := func(what, want string) {
+		t.Helper()
+		if got := SetHooks(x, "stable"); want == "" && got != "" || !strings.Contains(got, want) {
+			t.Fatalf("%s: %q, want %q", what, got, want)
+		}
+	}
+	pushed := func(what, want string) {
+		t.Helper()
+		if asked, out, _ := s.run("git push -q origin HEAD:main; git push -q -f origin main"); !strings.HasPrefix(asked[0], want) || want == "" && asked[0] != "" {
+			t.Errorf("%s: asked %q, want %q: %s", what, asked, want, out)
+		}
+	}
+	const judged = "hook pre-push push refs/heads/main"
+	for _, line := range []string{"rm .git/hooks/pre-push", "chmod -x .git/hooks/pre-push", ": > .git/hooks/pre-push && rm .git/hooks/pre-push", "rm -r .git/hooks"} {
+		set("before "+line, "")
+		s.run(line)
+		set(line, "")
+		pushed(line, judged)
+	}
+	s.run("ln -sf /nowhere/hook .git/hooks/pre-push")
+	set("a link that leads nowhere", ".git/hooks/pre-push")
+	if _, _, ok := s.run("test -L .git/hooks/pre-push && rm .git/hooks/pre-push"); !ok {
+		t.Error("the link of the person is gone")
+	}
+	s.run("git config core.hooksPath .githooks")
+	set("a folder that the settings name", ".githooks")
 }

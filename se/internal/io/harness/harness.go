@@ -390,6 +390,19 @@ func (r Real) Version(env map[string]string, chat, at string) string {
 	return named(env)
 }
 
+// marksFrom is the first version of Claude Code that sets one of the marks of a session (sio.Marks) in the shell of the agent.
+const marksFrom = "2.1.132"
+
+// Unmarked says whether the version is older than that: a program that such an agent starts cannot tell it from the person.
+func Unmarked(version string) bool {
+	part := func(v string) (out [3]int) {
+		_, _ = fmt.Sscanf(v, "%d.%d.%d", &out[0], &out[1], &out[2])
+		return out
+	}
+	v, from := part(version), part(marksFrom)
+	return v != [3]int{} && slices.Compare(v[:], from[:]) < 0
+}
+
 // tail is the part of a transcript that newest reads first, in bytes.
 const tail = 64 << 10
 

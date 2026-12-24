@@ -3,11 +3,13 @@ package guard
 import (
 	"cmp"
 	_ "embed"
+	"errors"
 	"path"
 	"slices"
 	"strings"
 
 	sio "se/internal/io"
+	"se/internal/io/vcs"
 	"se/internal/msg"
 	"se/internal/process/guards/line"
 	"se/internal/process/guards/shell"
@@ -20,6 +22,9 @@ import (
 // GitTool is the tool of an action that a hook of Git asks about. Its arguments are the act and what it writes: push and force
 // with the ref of the remote, commit and merge with the branch here, record with the line of the message.
 const GitTool = "git hook"
+
+// Line says whether the action a is a line that a shell is about to run.
+func Line(a *msg.Action) bool { return a.Tool != GitTool && a.Act != After && shell.Shell(a.Tool) }
 
 // hookText is the one script for all hooks of Git that SE needs: Git gives it the name of the hook.
 //
@@ -106,6 +111,60 @@ func (e *Element) acts(a *msg.Action, at Place) []line.Entry {
 			add(relRule, "a push of the tag "+tag+" by hand", "")
 		case isBranch && at.Release != nil && branch == at.Release():
 			add(relRule, "a push writes "+branch+", the release branch, by hand", "")
+		}
+	}
+	return out
+}
+
+// unhooked gives the entries of the pushes and the commits that the line names, where no hook of SE judges them: the repository has
+// hooks of its own. The branch is that of the moment: a checkout in the line sets it for what follows.
+func (e *Element) unhooked(rd line.Reading, rel func(string) (string, bool), at Place) []line.Entry {
+	if at.VCS == nil {
+		return nil
+	}
+	var out []line.Entry
+	act := func(what, ref string) { out = append(out, e.acts(&msg.Action{Args: []string{what, ref}}, at)...) }
+	dev, _, err := at.VCS.DefaultBranch()
+	if err != nil {
+		dev = "main"
+	}
+	on, err := at.VCS.Branch()
+	switch {
+	case errors.Is(err, vcs.ErrNoRepo): // git sends nothing
+		return nil
+	case err != nil: // it can be the default branch
+		on = dev
+	}
+	is := func(b string) bool { _, err := at.VCS.Head("refs/heads/" + b); return err == nil }
+	for _, r := range rd.Ran {
+		if _, in := rel(cmp.Or(r.Dir, ".")); !in || r.Astray {
+			continue
+		}
+		if on = r.Branch(on, dev, is); r.Commits() {
+			act("commit", "refs/heads/"+on)
+		}
+		p, ok := r.Pushed()
+		if !ok {
+			continue
+		}
+		tags, _ := at.VCS.Tags()
+		if p.Tags && len(tags) > 0 {
+			act("push", "refs/tags/"+tags[0].Name)
+		}
+		if p.All {
+			act("push", "refs/heads/"+dev)
+		}
+		for _, to := range p.To {
+			switch {
+			case to == "HEAD":
+				to = "refs/heads/" + on
+			case strings.HasPrefix(to, "refs/"):
+			case slices.ContainsFunc(tags, func(t sio.Tag) bool { return t.Name == to }):
+				to = "refs/tags/" + to
+			default:
+				to = "refs/heads/" + to
+			}
+			act("push", to)
 		}
 	}
 	return out

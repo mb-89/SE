@@ -58,6 +58,8 @@ sentinel:
       - {pattern: git CLAUDE_CODE_SESSION_ID=, cause: without the marks of its session the hooks take the agent for the person and judge nothing}
       - {pattern: git CLAUDE_CODE_CHILD_SESSION=, cause: without the marks of its session the hooks take the agent for the person and judge nothing}
       - {pattern: git send-pack, cause: git send-pack pushes past the pre-push hook}
+    writes:
+      - {pattern: .git/hooks/, cause: SE's hooks of Git stand there and judge a commit and a push}
     expectation: git runs the tracked hooks of the project
     remedy: leave core.hooksPath as the setup sets it, and call se push
     flow: {expectation: git runs the tracked hooks of the project, remedy: *flow}
@@ -65,8 +67,6 @@ sentinel:
     help: The release branch and the tags move only through se release, which checks everything first and asks the person. A tag that you push yourself in your own terminal passes.
     match:
       - {pattern: "git push {release}", cause: push to release by hand}
-      - {pattern: git push --tags, cause: git push --tags pushes every tag by hand}
-      - {pattern: git push --mirror, cause: "git push --mirror pushes every branch and tag by hand"}
     expectation: the release branch and the tags move only through se release
     remedy: se release
   - name: git.dev-branch
@@ -74,9 +74,6 @@ sentinel:
     level: warn
     match:
       - {pattern: "git push {dev}", cause: push to dev by hand}
-      - {pattern: git push --all, cause: "git push --all pushes every branch by hand, the default branch too"}
-      - {pattern: git push --branches, cause: "git push --branches pushes every branch by hand, the default branch too"}
-      - {pattern: git push --mirror, cause: "git push --mirror pushes every branch by hand, the default branch too"}
     expectation: the default branch moves only through se push
     remedy: se push
     flow: {expectation: "a card's work is on its branch work/<id>, and the default branch moves only by the merge of the flow", remedy: *flow}
@@ -85,9 +82,6 @@ sentinel:
     level: off
     match:
       - {pattern: "git push {dev}", cause: a push into the default branch past the flow}
-      - {pattern: git push --all, cause: "git push --all pushes every branch past the flow, the default branch too"}
-      - {pattern: git push --branches, cause: "git push --branches pushes every branch past the flow, the default branch too"}
-      - {pattern: git push --mirror, cause: "git push --mirror pushes every branch past the flow, the default branch too"}
       - {pattern: gh pr merge, cause: gh pr merge merges past the flow}
       - {pattern: "gh api */merge", cause: the API merges past the flow}
       - {pattern: "gh api */merges", cause: the API merges past the flow}

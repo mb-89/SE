@@ -40,11 +40,15 @@ type Real struct {
 	// Hurry says that the caller has little time, as a hook of a tool call: r takes what another part knows, and never waits
 	// for the git of another part.
 	Hurry bool
-	alone bool          // a variable that binds git to another repository does not count (Bound)
-	kept  kept          // the kept process of the object reads (kept.go)
-	once  sync.Once     // makes own
-	own   *facts        // what git said of the repository, by facts()
-	late  bool          // git did not tell At in time where the repository is
+	alone bool      // a variable that binds git to another repository does not count (Bound)
+	kept  kept      // the kept process of the object reads (kept.go)
+	once  sync.Once // makes own
+	own   *facts    // what git said of the repository, by facts()
+	late  bool      // git did not tell At in time where the repository is
+	hooks struct {  // the hooks that r set (SetHook)
+		sync.Mutex
+		set map[string]hook
+	}
 	limit time.Duration // the longest that a read may take, in place of limitOf; 0: none
 }
 

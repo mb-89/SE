@@ -68,6 +68,8 @@ type Place struct {
 	Handover func() string
 	// Home gives the cause and the remedy when the commit of the shell line rd takes a file which SE derived (PS2.4), or "".
 	Home func(rd line.Reading) (cause, remedy string)
+	// Unhooked says that not each hook of SE stands in the repository, so the words of a line are judged in their place.
+	Unhooked bool
 	// Flow says whether se-flow manages the project; nil: it does not.
 	Flow func() bool
 	// Changed tells the person that these guarded files changed while a call of the agent ran; nil: nobody hears it.

@@ -209,7 +209,7 @@ func TestRead(t *testing.T) {
 		{"wget -r http://x/", "write ."}, // finding 3 of the wave 5 review: files it cannot name in the root
 		{"wget -q -o log.txt -O - http://x", "write log.txt"},
 		{"find . -name se.yaml -delete", "refuse settings.files"},
-		{"find . -delete", "refuse settings.files"},
+		{"find . -delete", "refuse git.hooks-path"},
 		{"find .se -name '*.yaml' -delete", "refuse settings.files"},
 		{"find . -name '*.tmp' -delete", "write ."},
 		{"find build /tmp/x -name '*.o' -delete", "write build /tmp/x"},
