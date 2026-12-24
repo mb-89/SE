@@ -13,9 +13,13 @@ A change of `se/internal/io/vcs` reaches 7 % of SE, before 15 %. `land`, `work`,
 - **`gitwords` gives less:** the first line of an error, the two errors with their question, and the shared folder of Git. `From` stands in `Common`, its one user, and `Lines` in the door, which reads
   Git's answers with it. The count of the reach took old changes of `port.Lines` and `port.From` for these two. So about 5 of the 11 points that went are an end of that mistake, and no gain for a person.
 - **The program of the hub holds no Git.** It took two things from the door: the names of the variables that bind Git to a repository (`Bound`, now in `gitwords`), and the removal of old folders in the
-  temp folder (`Sweep`). The module host does that now, when it starts, beside `Tidy`. The hub starts the module host, so it still happens at each start of the hub.
+  temp folder (`Sweep`). Each module host does that now when it starts, beside `Tidy`: the one of all parts, and the one of each part that runs apart. So it runs at each start of the hub, once
+  for each host, and again when a host starts anew. It takes only folders older than an hour.
 - **The rule that no module opens a door past the gate** (`se/tests/modules/doors_test.go`) looks at `mygit.Real` and `mygit.Of` in place of `world.Git`. `se/cmd/se/modules.go` is on its list of reasons: it opens the Git of the work, and the
   part of the work puts it behind the gate, as before.
+- **What that rule cannot see:** where a function that was handed in is called under another name. So it knows by name the two that the program hands to the agent's part (`c.Git`, `c.Top`), counts a door that is handed on
+  as opened, and lets `cmd/se/modules.go` open `vcs.Real`, `vcs.In` and `mygit.Of` alone.
+- **`Origin` stands behind the gate** as a read of Git, like `Repository`.
 - **For whom:** a developer. A user would not notice it.
 - **What is lost:** a program that builds `sio.IO` and gives no `Origin` does not know the queue of se-flow. Both programs give it.
 - **How it comes back:** `known.SavedQueue` opens a `vcs.Real` itself, and `work.Part` too.

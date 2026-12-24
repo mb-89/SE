@@ -119,11 +119,11 @@ func (r *Real) pushAddresses(remote string) (addresses, known []string, err erro
 // plainURLs gives the URLs of the remote where they are what git pushes to, as they stand. nil: another setting changes
 // them (pushurl, insteadOf, pushInsteadOf, an empty URL that takes back those before it), and only git tells.
 func (c config) plainURLs(remote string) []string {
-	urls := c.values["remote."+remote+".url"]
-	if len(c.values["remote."+remote+".pushurl"]) > 0 || slices.Contains(urls, "") {
+	urls := c.Values["remote."+remote+".url"]
+	if len(c.Values["remote."+remote+".pushurl"]) > 0 || slices.Contains(urls, "") {
 		return nil
 	}
-	for k, begins := range c.values { // url.<new>.insteadof, url.<new>.pushinsteadof
+	for k, begins := range c.Values { // url.<new>.insteadof, url.<new>.pushinsteadof
 		for _, begin := range begins {
 			if strings.HasPrefix(k, "url.") && slices.ContainsFunc(urls, func(u string) bool { return strings.HasPrefix(u, begin) }) {
 				return nil

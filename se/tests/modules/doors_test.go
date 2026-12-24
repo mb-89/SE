@@ -29,8 +29,9 @@ func raw() map[string]string {
 		"internal/process/part/part.go":  "the same",
 		"internal/sedoc/modules.go":      "the folder of a component that the person names (home-folder)",
 		"internal/testsel/part/part.go":  "the files wait for the background first; the gate is in startChecks",
+		"internal/agent/part/lsp.go":     "the same, for a file in the editor",
 		"internal/work/known/queue.go":   "the queue that se-flow saved",
-		"cmd/se/modules.go":              "the Git of the work, whose part puts it behind the gate, and which project a folder belongs to, before the agent's part asks a module",
+		"cmd/se/modules.go":              "the Git of the work, whose part puts it behind the gate, and the Git of the agent's part, which says of itself where it opens one",
 	}
 }
 
@@ -38,6 +39,9 @@ func raw() map[string]string {
 // by itself: the call stands in a call of the gate, or its file is in raw. The same holds for code that is of no module.
 func TestNoModuleOpensADoorPastTheGate(t *testing.T) {
 	doors := map[string][]string{"files": {"Real", "Folder"}, "owns": {"Folder"}, "vcs": {"Real", "In", "At", "Beside"}, "programs": {"Real"}, "harness": {"NewReal"}, "world": {"Disk", "IO", "Installation"}, "mygit": {"Real", "Of"}}
+	// The program hands the agent's part its Git as two functions: a call of one opens it, too.
+	doors["c"] = []string{"Git", "Top"}
+	only := map[string][]string{"cmd/se/modules.go": {"vcs.Real", "vcs.In", "mygit.Of"}} // a file that is on the list for these doors alone
 	code, open := codeOf(t), raw()
 	root, all := goFiles(t)
 	for _, f := range all {
@@ -71,8 +75,15 @@ func TestNoModuleOpensADoorPastTheGate(t *testing.T) {
 			case *ast.CompositeLit:
 				pkg, name = of(n.Type)
 			}
-			if slices.Contains(doors[pkg], name) {
-				found = pkg + "." + name
+			if s, ok := n.(*ast.SelectorExpr); ok { // a function that opens a door, handed on; Real is a type, but for the one of mygit
+				if p, f := of(s); p != "c" && (f != "Real" || p == "mygit") {
+					pkg, name = p, f
+				}
+			}
+			if d := pkg + "." + name; slices.Contains(doors[pkg], name) {
+				if found = d; only[filepath.ToSlash(f)] != nil && !slices.Contains(only[filepath.ToSlash(f)], d) {
+					t.Errorf("%s opens the door %s, and it is on the list for %v alone", f, d, only[filepath.ToSlash(f)])
+				}
 			}
 			return true
 		})

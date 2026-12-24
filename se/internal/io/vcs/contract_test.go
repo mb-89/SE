@@ -56,6 +56,8 @@ type rig struct {
 	beside func(dir, branch string)
 	// tagElsewhere is another worker's tag on the remote's main, pushed there not through the module
 	tagElsewhere func(remote, name string)
+	// below is the module on a folder below the top, as when git did not say in time which folder is the top
+	below func(dir string) sio.VersionControl
 	// clone is a new machine: a clone of the remote's repository (git clone), as a module of its own
 	clone func(remote string) sio.VersionControl
 }
@@ -130,6 +132,43 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		}
 		if _, _, err := r.g.Outgoing("origin", "nosuch", 0, nil); err == nil {
 			t.Error("a ref that is not there gives no error")
+		}
+	})
+	t.Run("commit: the paths count from the folder of the module, also below the top", func(t *testing.T) {
+		r := make(t)
+		for _, p := range []string{"b", "r/b", "r/sub/a", "r/sub/in/c"} {
+			r.write(p, p+"\n")
+		}
+		g := r.below("r/sub")
+		for _, c := range []struct {
+			paths []string
+			want  string
+		}{{[]string{"a"}, "r/sub/a"}, {[]string{"."}, "r/sub/in/c"}, {[]string{"../b"}, "r/b"}} {
+			if _, err := g.Commit("below", nil, c.paths); err != nil {
+				t.Errorf("%v: %v", c.paths, err)
+			} else if l, err := r.g.Log("HEAD"); err != nil || strings.Join(l[0].Files, " ") != c.want {
+				t.Errorf("%v: %v %v; want %s", c.paths, l[0].Files, err, c.want)
+			}
+		}
+		if _, err := g.Commit("nothing", nil, []string{"b"}); err == nil {
+			t.Error("a path of the top is taken for one of the folder below")
+		}
+	})
+	t.Run("trailers: the double reads each message as git does", func(t *testing.T) {
+		r := make(t)
+		for m, want := range map[string]string{
+			"title\n\nK: v\nL: w": "[{K v} {L w}]", "K: v": "[]", "title\n\nK: v\n\nno trailer": "[]", "title\n\nK : v": "[{K v}]",
+			"title\n\nK: v\n  goes on": "[{K v goes on}]", "title\n\nK: v\nno trailer": "[]", "title\n\n# a comment\nK: v": "[{K v}]", "title\n\ntext\r\n\r\nK: v": "[{K v}]",
+		} {
+			id, err := r.g.CommitEmpty(m, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			c, err := r.g.Head(id)
+			cs, no := r.g.Newest("HEAD", 1)
+			if err != nil || no != nil || fmt.Sprint([]sio.Trailer(c.Trailers)) != want || fmt.Sprint([]sio.Trailer(cs[0].Trailers)) != want {
+				t.Errorf("%q: Head %v %v, Newest %v %v; want %s", m, c.Trailers, err, cs, no, want)
+			}
 		}
 	})
 	t.Run("carries: each text of each commit that the remote does not have", func(t *testing.T) {
@@ -1715,6 +1754,7 @@ func TestFake(t *testing.T) {
 				b := f.Bare(url)
 				b.Tags[name] = b.Refs["main"]
 			},
+			below: func(dir string) sio.VersionControl { f.Below = dir; return f },
 			clone: func(remote string) sio.VersionControl {
 				url, _ := f.RemoteURL(remote)
 				c, err := f.Clone(url, files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local}))
@@ -1873,6 +1913,9 @@ func realSuite(t *testing.T, env []string) {
 				sh(d, "clone", "-q", "-b", "main", filepath.Join(d, remote+".git"), w)
 				sh(w, "tag", "-a", "-m", name, name)
 				sh(w, "push", "-q", "origin", name)
+			},
+			below: func(p string) sio.VersionControl {
+				return real(t, &Real{Dir: filepath.Join(dir, p), Env: env, Local: resolve.BuiltinTable().Local})
 			},
 			clone: func(remote string) sio.VersionControl {
 				w := filepath.Join(t.TempDir(), "clone")

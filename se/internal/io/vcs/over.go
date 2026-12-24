@@ -52,7 +52,7 @@ func (r *Real) asksOfAMerge() bool {
 	if herr != nil || cerr != nil {
 		return true
 	}
-	for name := range c.values {
+	for name := range c.Values {
 		if slices.Contains([]string{"commit.gpgsign", "merge.verifysignatures", "core.hookspath"}, name) ||
 			strings.HasPrefix(name, "hook.") || strings.HasPrefix(name, "branch.") && strings.HasSuffix(name, ".mergeoptions") {
 			return true

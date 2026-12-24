@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"maps"
 	"path"
+	"regexp"
 	"slices"
 	"sort"
 	"strconv"
@@ -72,6 +73,8 @@ type Fake struct {
 	// Made holds the repositories New made, by folder, with the branch each starts on (a test reads it: the fake
 	// keeps no .git folder).
 	Made map[string]string
+	// Below is the folder from which Commit takes its paths, as of a Real whose Dir is below the top; "" for the top.
+	Below string
 	// Open are the files that Unmerged gives: a merge of the fake leaves none.
 	Open     []string
 	mu       *sync.Mutex // held by each call of the port and of the test, shared by the machines of one graph
@@ -374,7 +377,7 @@ func (f *Fake) Commit(message string, trailers sio.Trailers, paths []string) (st
 	tree := maps.Clone(f.treeOf(f.tip()))
 	in := func(p string) bool {
 		return !f.Tree.IsLocal(p) && slices.ContainsFunc(paths, func(n string) bool {
-			n = strings.TrimSuffix(path.Clean(n), "/")
+			n = path.Join(f.Below, n)
 			return n == "." || p == n || strings.HasPrefix(p, n+"/")
 		})
 	}
@@ -396,9 +399,26 @@ func (f *Fake) CommitEmpty(message string, trailers sio.Trailers) (string, error
 	return f.commit(Message(message, trailers), maps.Clone(f.treeOf(f.tip())), true)
 }
 
-// lastTrailers reads the trailers of a message: its last paragraph, if every line is "Key: value".
-func lastTrailers(msg string) sio.Trailers {
-	ts, _ := plainTrailers(strings.ReplaceAll(msg, "\r", ""))
+var (
+	comment = regexp.MustCompile(`(?m)^#.*\n?`)
+	goesOn  = regexp.MustCompile(`\n[ \t]+`)
+	oneLine = regexp.MustCompile(`^([A-Za-z0-9-]+)[ \t]*:(.*)$`)
+)
+
+// lastTrailers reads the trailers of a message as git does: its last paragraph with no comments, where a line that begins with a space goes on
+// with the one before it, if every line is a trailer. The title is none.
+func lastTrailers(msg string) (ts sio.Trailers) {
+	ps := strings.Split(strings.ReplaceAll(strings.TrimSpace(msg), "\r", ""), "\n\n")
+	if len(ps) < 2 {
+		return nil
+	}
+	for _, l := range lines(goesOn.ReplaceAllString(comment.ReplaceAllString(ps[len(ps)-1], ""), " ")) {
+		m := oneLine.FindStringSubmatch(l)
+		if m == nil {
+			return nil
+		}
+		ts = append(ts, sio.Trailer{Key: m[1], Value: strings.TrimSpace(m[2])})
+	}
 	return ts
 }
 

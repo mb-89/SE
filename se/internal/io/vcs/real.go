@@ -301,9 +301,13 @@ func (r *Real) Commit(message string, trailers sio.Trailers, paths []string) (st
 	if len(st) == 0 {
 		return "", errClean
 	}
+	below, err := r.below()
+	if err != nil {
+		return "", err
+	}
 	// a deletion that is staged leaves nothing to add, and git add refuses a path that is nowhere
 	add := r.pathspec(slices.DeleteFunc(slices.Clone(paths), func(p string) bool {
-		p = path.Clean(p)
+		p = path.Join(below, p)
 		return !slices.ContainsFunc(st, func(l string) bool { return l[1] != ' ' && (p == "." || l[3:] == p || strings.HasPrefix(l[3:], p+"/")) })
 	}))
 	if add != nil { // git add -A with no path takes the whole tree
@@ -312,6 +316,17 @@ func (r *Real) Commit(message string, trailers sio.Trailers, paths []string) (st
 		}
 	}
 	return r.commit(message, trailers, spec...)
+}
+
+// below gives the path of r.Dir from the top folder, from which git status names the files; "" at the top. No git starts there. SE works
+// below the top where git did not say in time which folder it is (In).
+func (r *Real) below() (string, error) {
+	h, err := r.where()
+	if err != nil || h.at.same(h.tree) {
+		return "", err
+	}
+	out, err := r.git("", "rev-parse", "--show-prefix")
+	return strings.TrimRight(out, "\r\n"), err
 }
 
 var errClean = errors.New("nothing to commit, working tree clean")
@@ -335,7 +350,7 @@ const format = "%H%x1f%aI%x1f%an <%ae>%x1f%B%x1f%(trailers:only,unfold)%x1f"
 // commitOf reads the fields of format, the id first.
 func commitOf(f []string) (sio.Commit, error) {
 	if len(f) < 5 {
-		return sio.Commit{}, fmt.Errorf("git log gave %q, no commit", f)
+		return sio.Commit{}, sio.ErrNotFound
 	}
 	date, err := time.Parse(time.RFC3339, f[1])
 	if err != nil {
@@ -608,21 +623,26 @@ func trailed(out, ref, key string) (cs []sio.Commit, from []string, err error) {
 }
 
 // Head gives the newest commit of ref, with no file list (VC1.5). Each commit is read once in a process, by the kept process where it can
-// (object.go), else with one git log -1.
+// (object.go), else with one git log -1. Where the kept process does not say which commit ref names, as when it is late, git log does.
 func (r *Real) Head(ref string) (sio.Commit, error) {
-	id, err := r.Tip(ref)
-	if err != nil {
-		return sio.Commit{}, err
+	ref = cmp.Or(ref, "HEAD")
+	id, no := r.id(ref)
+	if errors.Is(no, errMissing) || errors.Is(no, gitwords.ErrNoRepo) {
+		return sio.Commit{}, fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
 	}
-	return shared(r, "head "+id, func() (sio.Commit, error) {
-		o, err := r.object(id)
-		if err != nil || !o.sure {
-			out, err := r.history(id, "log", "-1", "--format="+format)
-			if err != nil {
-				return sio.Commit{}, noCommit(ref, err)
-			}
+	return shared(r, "head "+cmp.Or(id, ref), func() (sio.Commit, error) {
+		o, out, err, log := object{}, "", error(nil), []string{"log", "-1", "--format=" + format}
+		if no != nil {
+			out, err = r.git("", append(log, ref, "--")...)
+		} else if o, err = r.object(id); err != nil || !o.sure {
+			out, err = r.history(id, log...)
+		}
+		if err != nil {
+			return sio.Commit{}, noCommit(ref, err)
+		}
+		if out != "" {
 			if o.Commit, err = commitOf(strings.Split(out, "\x1f")); err != nil {
-				return sio.Commit{}, err
+				return sio.Commit{}, fmt.Errorf("%s: %w", ref, err)
 			}
 			o.sure = true
 			r.facts().keepObject(o)
@@ -1129,7 +1149,7 @@ func (r *Real) Remotes() ([]sio.Remote, error) {
 	}
 	rs := []sio.Remote{}
 	for _, n := range c.remotes() {
-		if urls := c.values["remote."+n+".url"]; len(urls) > 0 {
+		if urls := c.Values["remote."+n+".url"]; len(urls) > 0 {
 			rs = append(rs, sio.Remote{Name: n, URL: c.instead(urls[0])})
 		}
 	}

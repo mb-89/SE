@@ -189,18 +189,18 @@ func (r *Real) tip(ref string) (string, error) {
 
 // config are the settings of git: each name as git lists it, with its values, the one that counts last.
 type config struct {
-	values map[string][]string
-	files  map[string]string // each file that a setting came from or can come from, as it was then
+	Values map[string][]string
+	Files  map[string]string // each file that a setting came from or can come from, as it was then
 }
 
 // holds says whether each file that the settings rest on is as it was.
 func (c config) holds() bool {
-	for p, was := range c.files {
+	for p, was := range c.Files {
 		if stamp(p) != was {
 			return false
 		}
 	}
-	return c.files != nil
+	return c.Files != nil
 }
 
 // stamp tells one state of a file from another; "" for no file.
@@ -274,7 +274,7 @@ func (r *Real) configNow() (config, error) {
 	} else {
 		kept = ""
 	}
-	c := config{values: map[string][]string{}, files: map[string]string{}}
+	c := config{Values: map[string][]string{}, Files: map[string]string{}}
 	add := func(p, from string) string { // a file that is not there counts too: it can come
 		if below, ok := strings.CutPrefix(p, "~/"); ok {
 			p = filepath.Join(person, below)
@@ -282,8 +282,8 @@ func (r *Real) configNow() (config, error) {
 		if p = filepath.FromSlash(p); !filepath.IsAbs(p) {
 			p = filepath.Join(from, p)
 		}
-		if _, was := c.files[p]; !was {
-			c.files[p] = stamp(p)
+		if _, was := c.Files[p]; !was {
+			c.Files[p] = stamp(p)
 		}
 		return p
 	}
@@ -302,14 +302,14 @@ func (r *Real) configNow() (config, error) {
 			in = add(p, r.Dir)
 		}
 		name, value, _ := strings.Cut(parts[i+1], "\n")
-		c.values[name] = append(c.values[name], value)
+		c.Values[name] = append(c.Values[name], value)
 		if strings.HasPrefix(name, "include") && strings.HasSuffix(name, ".path") {
 			add(value, filepath.Dir(in))
 			own = true
 		}
 		own = own || name == "extensions.worktreeconfig"
 	}
-	if own || c.values["core.repositoryformatversion"] == nil { // git lists the person's settings where it finds no repository
+	if own || c.Values["core.repositoryformatversion"] == nil { // git lists the person's settings where it finds no repository
 		h, err := r.where()
 		if err != nil {
 			return config{}, err
@@ -327,7 +327,7 @@ func (r *Real) configNow() (config, error) {
 // get gives the value of a setting that counts, or "". The name is written as git lists it: small letters, but for a name
 // between two points.
 func (c config) get(name string) string {
-	if vs := c.values[name]; len(vs) > 0 {
+	if vs := c.Values[name]; len(vs) > 0 {
 		return strings.TrimSpace(vs[len(vs)-1])
 	}
 	return ""
@@ -336,7 +336,7 @@ func (c config) get(name string) string {
 // remotes gives the names of the remotes, sorted.
 func (c config) remotes() []string {
 	var out []string
-	for k := range c.values {
+	for k := range c.Values {
 		k, ok := strings.CutPrefix(k, "remote.")
 		if i := strings.LastIndex(k, "."); ok && i > 0 {
 			out = append(out, k[:i])
@@ -350,7 +350,7 @@ func (c config) remotes() []string {
 // changes that text to <new>.
 func (c config) instead(url string) string {
 	old, now := "", ""
-	for k, vs := range c.values {
+	for k, vs := range c.Values {
 		base, isURL := strings.CutPrefix(k, "url.")
 		base, isOld := strings.CutSuffix(base, ".insteadof")
 		if !isURL || !isOld {

@@ -135,7 +135,7 @@ func (r *Real) recalled(file string) (home, bool) {
 	if !ok || !yes || at != k.At || tree != k.Tree || !between(k.Dir, k.Top) || stamp(h.dir) == "" || stamp(h.common) == "" {
 		return home{}, false
 	}
-	return h, len(k.Settings) > 0 && config{files: k.Settings}.holds()
+	return h, len(k.Settings) > 0 && config{Files: k.Settings}.holds()
 }
 
 // remember keeps the answer h of git, for an SE project only: SE keeps nothing of a folder that is not its own.
@@ -156,29 +156,25 @@ const configEnding = ".config"
 // keptConfig are the settings, and each file that they rest on as it was.
 type keptConfig struct {
 	asked
-	Values map[string][]string
-	Files  map[string]string
+	config
 }
 
 func recalledConfig(file string) (config, bool) {
 	var k keptConfig
-	if !recall(file, &k) || !k.asked.holds() || len(k.Files) == 0 {
-		return config{}, false
-	}
-	c := config{values: k.Values, files: k.Files}
-	return c, c.holds()
+	ok := recall(file, &k) && k.asked.holds() && len(k.Files) > 0 && k.config.holds()
+	return k.config, ok
 }
 
 // secret finds the settings that can hold a password: a header, or a name in a URL. SE makes no copy of one.
 var secret = regexp.MustCompile(`(?i)extraheader|passw|token|secret|://[^/\s]*@`)
 
 func (c config) remember(file string) {
-	for name, vs := range c.values {
+	for name, vs := range c.Values {
 		if secret.MatchString(name) || slices.ContainsFunc(vs, secret.MatchString) {
 			return
 		}
 	}
-	keep(file, keptConfig{now(), c.values, c.files})
+	keep(file, keptConfig{now(), c})
 }
 
 // toldFile gives the file of the answer to asked (asking); "" where nothing is kept: with no memory, and of a folder that is
