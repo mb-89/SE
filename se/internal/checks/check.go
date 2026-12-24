@@ -145,7 +145,7 @@ func Check(x sio.IO, args []string) cli.Answer {
 	}
 	a := cli.Result(res.summary())
 	if changed || all || folder {
-		a = cli.Result(fmt.Sprintf("checked %d files: ", res.Read) + res.summary())
+		a.Result = fmt.Sprintf("checked %d files: ", res.Read) + a.Result
 	}
 	if unread := slices.DeleteFunc(slices.Clone(rules), func(id string) bool { return all || !slices.Contains(graphIDs(), id) }); len(unread) > 0 {
 		a.Result += "\nnot checked here, for it reads the whole project: " + strings.Join(unread, ", ") + "; se check " + strings.Join(unread, " ") + " does"
@@ -165,11 +165,13 @@ func Check(x sio.IO, args []string) cli.Answer {
 // of gives the part of r that the rules made.
 func (r Result) of(rules []string) Result {
 	r.Found = slices.DeleteFunc(slices.Clone(r.Found), func(f Finding) bool { return !slices.Contains(rules, f.Rule) })
-	r.Missed = slices.Clone(r.Missed)
-	for i := range r.Missed {
-		r.Missed[i].Rules = slices.DeleteFunc(slices.Clone(r.Missed[i].Rules), func(id string) bool { return !slices.Contains(rules, id) })
+	var missed []Missed
+	for _, m := range r.Missed {
+		if m.Rules = slices.DeleteFunc(slices.Clone(m.Rules), func(id string) bool { return !slices.Contains(rules, id) }); len(m.Rules) > 0 {
+			missed = append(missed, m)
+		}
 	}
-	r.Missed = slices.DeleteFunc(r.Missed, func(m Missed) bool { return len(m.Rules) == 0 })
+	r.Missed = missed
 	return r
 }
 
