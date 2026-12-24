@@ -1,7 +1,6 @@
 package stories
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -10,6 +9,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -202,19 +202,55 @@ func (m *Machine) Runme(t testing.TB, words ...string) (string, int) {
 }
 
 // Run runs a program of the machine in the folder dir with stdin, and gives its output, with the errors, and its exit code.
+// The terminal of the person hangs below nothing, also where an agent runs the walk: else SE sees the session above, and takes the
+// person for the agent.
 func (m *Machine) Run(t testing.TB, dir, stdin string, args ...string) (string, int) {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
-	defer cancel()
-	c := exec.CommandContext(ctx, m.find(args[0]), args[1:]...)
-	c.Dir, c.Env, c.Stdin = dir, m.Env, strings.NewReader(stdin)
-	var out bytes.Buffer
-	c.Stdout, c.Stderr = &out, &out
-	err := c.Run()
-	if c.ProcessState == nil {
-		t.Fatalf("%s: %v", strings.Join(args, " "), err)
+	at, err := os.MkdirTemp("", "terminal")
+	if err != nil {
+		t.Fatal(err)
 	}
-	return out.String(), c.ProcessState.ExitCode()
+	defer os.RemoveAll(at)
+	in, out, end := filepath.Join(at, "in"), filepath.Join(at, "out"), filepath.Join(at, "end")
+	if err := os.WriteFile(in, []byte(stdin), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	line := append([]string{m.find(args[0])}, args[1:]...)
+	if _, err := exec.LookPath("setsid"); err != nil { // there SE does not see what stands above (Programs.Above)
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+		defer cancel()
+		c := exec.CommandContext(ctx, line[0], line[1:]...)
+		c.Dir, c.Env, c.Stdin = dir, m.Env, strings.NewReader(stdin)
+		said, err := c.CombinedOutput()
+		if c.ProcessState == nil {
+			t.Fatalf("%s: %v", strings.Join(args, " "), err)
+		}
+		return string(said), c.ProcessState.ExitCode()
+	}
+	// the inner shell leads a group of its own, and its parent is gone at once
+	const own = `at=$1; shift; echo $$ > "$at/group"; "$@" < "$at/in" > "$at/out" 2>&1; echo $? > "$at/code"; mv "$at/code" "$at/end"`
+	c := exec.Command("sh", append([]string{"-c", `(setsid sh -c "$0" sh "$@" > /dev/null 2>&1 &)`, own, at}, line...)...)
+	c.Dir, c.Env = dir, m.Env
+	if said, err := c.CombinedOutput(); err != nil {
+		t.Fatalf("%s: %v\n%s", strings.Join(args, " "), err, said)
+	}
+	for until := time.Now().Add(5 * time.Minute); ; time.Sleep(5 * time.Millisecond) {
+		b, err := os.ReadFile(end)
+		if err == nil {
+			code, err := strconv.Atoi(strings.TrimSpace(string(b)))
+			said, no := os.ReadFile(out)
+			if err != nil || no != nil {
+				t.Fatalf("%s: %v, %v", strings.Join(args, " "), err, no)
+			}
+			return string(said), code
+		}
+		if time.Now().After(until) {
+			group, _ := os.ReadFile(filepath.Join(at, "group"))
+			_ = exec.Command("kill", "-9", "--", "-"+strings.TrimSpace(string(group))).Run()
+			said, _ := os.ReadFile(out)
+			t.Fatalf("%s: no end within 5 minutes\n%s", strings.Join(args, " "), said)
+		}
+	}
 }
 
 // find gives the program name on the PATH of the machine, not on the PATH of this process.

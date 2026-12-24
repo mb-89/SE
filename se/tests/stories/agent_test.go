@@ -299,7 +299,9 @@ func (a *standIn) call(t testing.TB, turn int, act Act) (out string, refused boo
 	case act.Tool == "Bash":
 		cmd, _ := in["command"].(string)
 		var code int
-		out, code = a.m.Run(t, a.dir, "", "sh", "-c", cmd)
+		shell := *a.m
+		shell.Env = append(slices.Clone(a.m.Env), "CLAUDECODE=1", "CLAUDE_CODE_SESSION_ID="+a.chat, "CLAUDE_CODE_CHILD_SESSION=1") // as Claude Code starts it
+		out, code = shell.Run(t, a.dir, "", "sh", "-c", cmd)
 		refused = code != 0
 	case act.Tool == "Write":
 		p, _ := in["file_path"].(string)
