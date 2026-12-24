@@ -11,12 +11,12 @@ import (
 
 	"se/internal/checks/say"
 	"se/internal/checks/store"
-	"se/internal/checks/testfile"
 	"se/internal/checks/trace"
 	"se/internal/checks/worktree"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/items"
+	"se/internal/keep"
 )
 
 // A join can lose work without a word: both sides build, the conflict is solved by hand, and an item, a test or a rule of one
@@ -103,7 +103,7 @@ func thingAt(p, line string) (name, words string) {
 			n := strings.TrimSpace(m[2])
 			return map[string]string{"name": "entry ", "key": "setting ", "topic": "help entry "}[m[1]] + n, n
 		}
-	case testfile.Is(p):
+	case keep.IsTest(p):
 		if at := trace.TestAt(p); at != nil {
 			if m := at.FindStringSubmatch(line); m != nil {
 				n := strings.Join(m[2:], "")

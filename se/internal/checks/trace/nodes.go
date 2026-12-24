@@ -12,8 +12,8 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"se/internal/checks/testfile"
 	"se/internal/items"
+	"se/internal/keep"
 )
 
 // The trace as one graph: a story, a use case, a requirement, an element of the design, a code file and a test are nodes,
@@ -175,7 +175,7 @@ const planFile = "packages.yaml"
 
 // HasNodes says whether the file p can give nodes to the trace.
 func HasNodes(p string) bool {
-	return path.Ext(p) == ".md" || testfile.Code(p) || HoldsCases(p) || path.Base(p) == planFile
+	return path.Ext(p) == ".md" || keep.IsCode(p) || HoldsCases(p) || path.Base(p) == planFile
 }
 
 // planOf gives the plan at p as a node that serves the requirements that every package meets; none for a file with no such
@@ -246,7 +246,7 @@ func NodesOf(p string, b []byte, needs []string) []Node {
 	if path.Base(p) == planFile {
 		return planOf(p, b)
 	}
-	if !testfile.Code(p) {
+	if !keep.IsCode(p) {
 		return nil
 	}
 	named := Named(b)

@@ -9,8 +9,8 @@ import (
 	"slices"
 	"strings"
 
-	"se/internal/checks/testfile"
 	"se/internal/items"
+	"se/internal/keep"
 )
 
 // The tests of a project as its files hold them. A project that SE did not make has them too: a test names the
@@ -55,7 +55,7 @@ type span struct {
 // own lines with the values and helpers of its file that it uses; none when it holds no test. A file in whose language SE does not see
 // the single tests is one test.
 func TestsIn(p string, b []byte) []Node {
-	if !testfile.Is(p) {
+	if !keep.IsTest(p) {
 		return nil
 	}
 	lines := strings.Split(strings.ReplaceAll(string(b), "\r\n", "\n"), "\n")

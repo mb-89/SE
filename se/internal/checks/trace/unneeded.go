@@ -5,8 +5,8 @@ import (
 	"strings"
 
 	"se/internal/checks/say"
-	"se/internal/checks/testfile"
 	"se/internal/items"
+	"se/internal/keep"
 )
 
 // What no requirement needs any more (story 3.2, F37.d). When an item goes, what served it stays behind: the design, then
@@ -80,7 +80,7 @@ func NotNeeded(g *Graph) []Unneeded {
 	listed, own := map[string]int{}, map[string]bool{} // of a page, the item that it is must be in the list too: a page has more than its rows
 	for _, u := range in {
 		listed[u.Node.Path]++
-		own[u.Node.Path] = own[u.Node.Path] || u.Node.Own || testfile.Code(u.Node.Path)
+		own[u.Node.Path] = own[u.Node.Path] || u.Node.Own || keep.IsCode(u.Node.Path)
 	}
 	var out []Unneeded
 	for i := range g.Nodes {

@@ -10,10 +10,10 @@ import (
 	"strings"
 
 	"se/internal/api"
-	"se/internal/checks/testfile"
 	"se/internal/errid/register"
 	sio "se/internal/io"
 	"se/internal/io/programs/quote"
+	"se/internal/keep"
 	"se/internal/state"
 )
 
@@ -179,7 +179,7 @@ func Big(x sio.IO, files, bases []string, allowed Allowed) (big, many Taken) {
 			large = append(large, f)
 		case f.size > allowed.Size:
 			large = append(large, f)
-		case testfile.Made(start), zero, !opened && binary[ext]:
+		case keep.Made(start), zero, !opened && binary[ext]:
 			made = append(made, f)
 		}
 	}

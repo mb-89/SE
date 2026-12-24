@@ -8,14 +8,14 @@ import (
 	"se/internal/checks/worktree"
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/vc"
+	"se/internal/vc/idform"
 )
 
 // duplicateID is chk-025 (VC2.5 U5): two Markdown files of the project hold one ID. Two machines or branches that
 // never met can draw one ID; the check finds it when their work meets. The finding is on the newer file, by its
 // first commit: that one gets a new ID. The item index says which files hold it.
 func duplicateID(_ sio.IO, t *checkRun, p string, b []byte) []store.Finding {
-	id := vc.ItemID(b)
+	id := idform.ItemID(b)
 	if id == "" {
 		return nil
 	}
@@ -23,7 +23,7 @@ func duplicateID(_ sio.IO, t *checkRun, p string, b []byte) []store.Finding {
 	if len(ps) < 2 || ps[0] == p || !slices.Contains(ps, p) {
 		return nil
 	}
-	id = vc.NormalID(id)
+	id = idform.NormalID(id)
 	return []store.Finding{{Cause: id + " is the ID of " + ps[0] + " too",
 		Remedy: "give " + p + " a new ID from the ID service (" + strings.SplitN(id, "-", 2)[0] +
 			"), and change the links to it"}}
@@ -38,11 +38,11 @@ func notTaken(x sio.IO, t *checkRun, p string, b []byte) []store.Finding {
 		return nil
 	}
 	t.Rests.Git = true // a commit ends it
-	id := vc.ItemID(b)
-	if id == "" || ledger[vc.NormalID(id)] {
+	id := idform.ItemID(b)
+	if id == "" || ledger[idform.NormalID(id)] {
 		return nil
 	}
-	if ours, err := vc.TakenPrefix(x.Files, id); !ours {
+	if ours, err := idform.TakenPrefix(x.Files, id); !ours {
 		t.Miss(string(errid.IdByHand), err)
 		return nil
 	}
@@ -57,7 +57,7 @@ func (t *checkRun) idState(x sio.IO) (map[string]bool, map[string]bool) {
 	if !t.idRead {
 		t.idRead = true
 		var err error
-		if t.ledger, err = vc.Taken(x.Files); t.ledger == nil {
+		if t.ledger, err = idform.Taken(x.Files); t.ledger == nil {
 			t.Miss(string(errid.IdByHand), err)
 			return nil, nil // nothing to check against, so Git is not asked what changed
 		}

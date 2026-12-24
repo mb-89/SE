@@ -9,7 +9,6 @@ import (
 	"slices"
 	"strings"
 
-	"se/internal/checks/testfile"
 	"se/internal/derived"
 	sio "se/internal/io"
 	"se/internal/io/programs/quote"
@@ -38,7 +37,7 @@ func private(x sio.IO, base string, files []string) (out []Taken, err error) {
 	}{
 		{HandoverName, "handover", "a handover is private and never committed (HND1)",
 			"take it out of the commit (git rm --cached <file>); SE keeps its handover in .se/handover.md, which Git ignores", state.IsHandoverFile},
-		{RetroName, "retro", "a retro and its times are private and never committed (F57.h)", testfile.RetroOut, tracked.IsFile},
+		{RetroName, "retro", "a retro and its times are private and never committed (F57.h)", tracked.Out, tracked.IsFile},
 	} {
 		ps := slices.DeleteFunc(slices.Clone(files), func(p string) bool {
 			if !k.is(p) {

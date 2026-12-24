@@ -13,11 +13,11 @@ import (
 
 	"se/internal/api"
 	"se/internal/errid"
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 	"se/internal/msg"
-	pstate "se/internal/state"
 	"se/internal/tally"
-	"se/internal/vc"
+	"se/internal/vc/trail"
+	"se/internal/work/known"
 	"se/internal/work/state"
 )
 
@@ -28,7 +28,6 @@ const (
 	itemsName    = "items/changed"
 	minuteName   = "clock/minute"
 	settingsName = "settings/effective"
-	traceName    = "trace/current"
 	notDerived   = "the step states are not derived yet: work/state holds none"
 	waitDerived  = "wait until the Work queue has read the repository, then ask again"
 	stepsUnknown = "the step definitions are not known: steps/resolved has no writer yet"
@@ -44,14 +43,14 @@ type Module struct {
 	// Folder is the base name of the repository's top folder: the name of a foreign project (WQ1.6).
 	Folder string
 	// Queue reads the person's queue; nil: not known. It is one read of a small file (savedQueue).
-	Queue func() Waiting
+	Queue func() known.Waiting
 	// Behind gives what the remote's default branch had more at the last fetch; nil: not asked.
 	Behind func() (string, error)
-	// Merges knows whether se push has a commit of its own checked out; nil: it never has.
-	Merges Merges
 	// Base is the branch the push merges into the package; "" means main.
 	Base string
 
+	model  Model      // which files are the process model; New sets it
+	merges Merges     // whether se push has a commit of its own checked out; New sets it
 	taking sync.Mutex // one takeQueue at a time: a late one must not write an older queue over a newer one
 	mu     sync.Mutex
 	saved  string         // the file that the queue comes from (Waiting.File)
@@ -65,28 +64,45 @@ type Module struct {
 	late   atomic.Bool    // a derivation waits for the end of a se push
 }
 
-// Merges says whether se push has a commit of its own checked out. It hears of each file that changes (state.Merges).
+// New gives the module on the port p for the project with the files f. Nothing else makes one: without model there is no answer to a
+// broken process, and without merges none during a push.
+func New(p sio.HubPort, f sio.Files, model Model, merges Merges) *Module {
+	return &Module{Port: p, Files: f, model: model, merges: merges}
+}
+
+// Merges says whether se push has a commit of its own checked out. The program hands it in (state.Merges).
 type Merges interface {
-	Heard(p string)
+	Heard(p string) // the file p changed
+	HeardAny()      // something changed, and nobody says which file
 	Now() bool
 }
 
-// heard tells Merges the files of v; a write with none says that any file may have changed.
-func (m *Module) heard(v sio.Value) {
-	if m.Merges == nil {
-		return
-	}
-	if len(v.Messages) == 0 {
-		m.Merges.Heard(pstate.UnderWayPath)
-	}
-	for _, x := range v.Messages {
-		if it, ok := x.(*msg.Item); ok {
-			m.Merges.Heard(it.Path)
+// NoMerges is for a process that lives as long as one command: it asks for no push of another.
+type NoMerges struct{}
+
+func (NoMerges) Heard(string) {}
+func (NoMerges) HeardAny()    {}
+func (NoMerges) Now() bool    { return false }
+
+// of gives the messages of v that are a T.
+func of[T msg.Message](v sio.Value) (out []T) {
+	for _, m := range v.Messages {
+		if x, ok := m.(T); ok {
+			out = append(out, x)
 		}
 	}
+	return out
 }
 
-func (m *Module) merging() bool { return m.Merges != nil && m.Merges.Now() }
+// heard tells merges the files of v; a write with none says that any file may have changed.
+func (m *Module) heard(v sio.Value) {
+	if len(v.Messages) == 0 {
+		m.merges.HeardAny()
+	}
+	for _, it := range of[*msg.Item](v) {
+		m.merges.Heard(it.Path)
+	}
+}
 
 // Serve answers next/get on the port until stop.
 func (m *Module) Serve() (stop func(), err error) { return m.Port.Answer(NextName, m.Ask) }
@@ -98,7 +114,7 @@ func (m *Module) Serve() (stop func(), err error) { return m.Port.Answer(NextNam
 // push. The start and each minute also take the person's queue. It runs until stop.
 func (m *Module) Run() (stop func(), err error) {
 	derive := func(sio.Value) {
-		if m.late.Store(m.merging()); !m.late.Load() {
+		if m.late.Store(m.merges.Now()); !m.late.Load() {
 			_ = m.Refresh(true)
 		}
 	}
@@ -112,7 +128,7 @@ func (m *Module) Run() (stop func(), err error) {
 		settingsName: func(sio.Value) { _ = m.Refresh(false) },
 		minuteName: func(v sio.Value) {
 			m.takeQueue()
-			if m.late.Load() || m.merging() || m.moved() {
+			if m.late.Load() || m.merges.Now() || m.moved() {
 				derive(v)
 			}
 		}}
@@ -153,12 +169,12 @@ func (m *Module) takeQueue() {
 	w := m.Queue()
 	m.mu.Lock()
 	other := w.File != m.saved
-	known := w.Read.IsZero() || w.Read.Equal(m.queued) && !other
+	same := w.Read.IsZero() || w.Read.Equal(m.queued) && !other
 	if other && w.Read.IsZero() && m.counts != nil && m.counts["Q"] != "?" {
 		m.setQ("?", w)
 	}
 	m.mu.Unlock()
-	if known || m.foreign() || m.Port.Write(PackagesName, w.Packages...) != nil {
+	if same || m.foreign() || m.Port.Write(known.PackagesName, w.Packages...) != nil {
 		return
 	}
 	m.mu.Lock()
@@ -168,7 +184,7 @@ func (m *Module) takeQueue() {
 
 // setQ writes work/state with Q and the time of the queue w; the next minute writes it again. The caller holds the lock.
 // The watch does not bring this Q when work/packages holds the same as before.
-func (m *Module) setQ(q any, w Waiting) {
+func (m *Module) setQ(q any, w known.Waiting) {
 	m.saved, m.queued = w.File, w.Read
 	if m.counts != nil { // else refresh reads them
 		m.counts["Q"] = q
@@ -196,10 +212,7 @@ func (m *Module) count(v sio.Value) {
 func (m *Module) touched(v sio.Value) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return len(v.Messages) == 0 || slices.ContainsFunc(v.Messages, func(x msg.Message) bool {
-		it, ok := x.(*msg.Item)
-		return ok && state.Owned(m.defs, it.Path)
-	})
+	return len(v.Messages) == 0 || slices.ContainsFunc(of[*msg.Item](v), func(it *msg.Item) bool { return state.Owned(m.defs, it.Path) })
 }
 
 // moved says whether the states of the last derivation are not of the history of now, or the last derivation gave none.
@@ -230,7 +243,7 @@ func (m *Module) refresh(derive bool) error {
 		}
 		m.counts = c
 	}
-	w := state.Writer{Port: m.Port, Counts: m.counts, Queued: m.queued}
+	w := Writer{Port: m.Port, Counts: m.counts, Queued: m.queued}
 	if m.foreign() { // a foreign project: SE keeps no state there, so it derives none (WQ1.6)
 		m.last, m.fault = nil, nil
 		w.Foreign = cmp.Or(m.Folder, "this repository")
@@ -247,10 +260,7 @@ func (m *Module) refresh(derive bool) error {
 	if w.Part, err = tally.Part(m.Port, m.counts); err != nil {
 		return err
 	}
-	if m.last != nil {
-		st := *m.last
-		w.States = func() (state.States, error) { return st, nil }
-	}
+	w.States = m.last
 	_, err = w.Write()
 	return err
 }
@@ -270,8 +280,8 @@ func (m *Module) project() string {
 	if err != nil || !v.Provided {
 		return ""
 	}
-	for _, x := range v.Messages {
-		if s, ok := x.(*msg.Settings); ok && s.Key == "project.name" {
+	for _, s := range of[*msg.Settings](v) {
+		if s.Key == "project.name" {
 			name, _ := s.Value.(string)
 			return name
 		}
@@ -279,32 +289,28 @@ func (m *Module) project() string {
 	return ""
 }
 
-// tip is a state of the history: its head commit ("": none), and the mark of where a shallow clone is cut.
-type tip struct{ head, cut string }
-
-func (h HubGit) tip() (tip, error) {
-	c, cut, err := h.newest("HEAD")
-	if errors.Is(err, sio.ErrNotFound) {
-		return tip{}, nil
-	}
-	return tip{c.ID, cut}, err
-}
-
 // history gives version control at the head commit. Of the log it keeps the checkpoints. When the head commit goes on from
 // the last one, only the commits after that one are read. The caller holds the lock.
 func (m *Module) history() (readGit, error) {
-	g := HubGit{m.Port}
+	g, was := HubGit{m.Port}, m.past
 	at, err := g.tip()
-	if err != nil {
-		return readGit{}, err
-	}
-	if at == m.past.tip && m.past.between != nil {
-		return m.past, nil
+	if err != nil || at == was.tip && was.between != nil {
+		return was, err
 	}
 	now := readGit{HubGit: g, tip: at, between: map[string][]string{}, held: map[string]error{}}
+	if was.head != "" && at.head != "" && was.cut == at.cut { // else older commits came
+		// A merge can bring a checkpoint that is older than one that is known: their order then needs the whole log. So
+		// does the beginning, which counts while there is no checkpoint.
+		more, edge, err := g.Trailed(was.head+".."+at.head, trail.TrailerStep)
+		if err == nil && slices.Contains(edge, was.head) && (len(edge) == 1 || len(more) == 0 && len(was.marks) > 0) {
+			now.marks, now.from, now.held = append(more, was.marks...), was.from, was.held
+			m.past = now
+			return now, nil
+		}
+	}
 	if at.head != "" {
-		if now.marks, now.from, now.held, err = m.past.upTo(g, at); err != nil {
-			return readGit{}, err
+		if now.marks, now.from, err = g.Trailed(at.head, trail.TrailerStep); err != nil {
+			return now, err
 		}
 	}
 	m.past = now
@@ -320,21 +326,6 @@ type readGit struct {
 	from    []string
 	between map[string][]string
 	held    map[string]error // "<commit>:<path>" -> what Files said of it
-}
-
-// upTo gives the checkpoints of now from h, where its history begins, and what is known of its commits.
-func (g readGit) upTo(h HubGit, now tip) (marks []sio.Commit, from []string, held map[string]error, err error) {
-	head := now.head
-	if g.head != "" && g.cut == now.cut { // else older commits came
-		// A merge can bring a checkpoint that is older than one that is known: their order then needs the whole log. So
-		// does the beginning, which counts while there is no checkpoint.
-		more, edge, err := h.Trailed(g.head+".."+head, vc.TrailerStep)
-		if err == nil && slices.Contains(edge, g.head) && (len(edge) == 1 || len(more) == 0 && len(g.marks) > 0) {
-			return append(more, g.marks...), g.from, g.held, nil
-		}
-	}
-	marks, from, err = h.Trailed(head, vc.TrailerStep)
-	return marks, from, map[string]error{}, err
 }
 
 func (g readGit) Head(string) (sio.Commit, error) {
@@ -382,15 +373,13 @@ func (m *Module) derive() error {
 	m.defs = steps
 	g, err := m.history()
 	if err != nil {
-		m.fault = &Fault{Cause: "version control did not answer: " + err.Error(),
-			Remedy: "check that the Version control element runs, then ask again"}
+		m.fault = &Fault{Cause: "version control did not answer: " + err.Error(), Remedy: "check that the Version control element runs, then ask again"}
 		return nil
 	}
 	m.at = g.tip
 	st, err := state.Read(steps, g, m.Files)
 	if err != nil {
-		m.fault = &Fault{Cause: "the step states could not be derived: " + err.Error(),
-			Remedy: "fix the cause, then ask again"}
+		m.fault = &Fault{Cause: "the step states could not be derived: " + err.Error(), Remedy: "fix the cause, then ask again"}
 		return nil
 	}
 	m.last = &st
@@ -403,11 +392,9 @@ func (m *Module) steps() (steps []state.Step, known bool, err error) {
 	if err != nil || !v.Provided {
 		return nil, false, err
 	}
-	for _, x := range v.Messages {
-		if s, ok := x.(*msg.Step); ok {
-			steps = append(steps, state.Step{ID: s.ID, Inputs: s.Inputs, Owns: s.Owns, DefHash: s.DefHash,
-				Repeatable: s.Repeatable, RenamedFrom: s.RenamedFrom, Holds: s.Holds, Gate: s.Kind == "gate"}) // a renamed step keeps its state (PS1.5)
-		}
+	for _, s := range of[*msg.Step](v) {
+		steps = append(steps, state.Step{ID: s.ID, Inputs: s.Inputs, Owns: s.Owns, DefHash: s.DefHash,
+			Repeatable: s.Repeatable, RenamedFrom: s.RenamedFrom, Holds: s.Holds, Gate: s.Kind == "gate"}) // a renamed step keeps its state (PS1.5)
 	}
 	return steps, true, nil
 }
@@ -437,43 +424,20 @@ func (m *Module) Ask(ask msg.Message) ([]msg.Message, error) {
 	if err != nil {
 		return nil, err
 	}
-	a.Flow = a.Foreign == "" && m.flow()
-	if a.Foreign == "" && !a.Flow {
-		a.Handover = m.handover()
-		if m.Behind != nil {
-			a.Behind, _ = m.Behind() // Git that does not answer is named where the steps are read
-		}
-	}
 	if a.Foreign == "" {
-		a.Unneeded = m.unneededText(m.unneeded())
-	}
-	if a.Foreign == "" {
-		v, _ := m.Port.Read("notes/open") // while nobody knows the notes, none is named
-		var open []*msg.Note
-		for _, x := range v.Messages {
-			if n, ok := x.(*msg.Note); ok {
-				open = append(open, n)
+		if a.Flow = m.flow(); !a.Flow {
+			a.Handover = m.handover()
+			if m.Behind != nil {
+				a.Behind, _ = m.Behind() // Git that does not answer is named where the steps are read
 			}
 		}
-		a.Comments = api.CommentsWait(open)
+		free, _ := known.UnneededOn(m.Port) // with no trace, none is named
+		a.Unneeded = m.unneededText(free)
+		v, _ := m.Port.Read("notes/open") // while nobody knows the notes, none is named
+		a.Comments = api.CommentsWait(of[*msg.Note](v))
 	}
 	a.Need = m.need()
 	return []msg.Message{&msg.Answer{Type: "answer", V: msg.Version("answer"), Text: a.Text(), NeedsPerson: a.Need.Waiting > 0}}, nil
-}
-
-// unneeded gives what the trace names as needed by nothing. While a look at a changed text is open it gives none: the rework
-// can give one of these its link back.
-func (m *Module) unneeded() []string {
-	v, err := m.Port.Read(traceName)
-	if err != nil {
-		return nil
-	}
-	for _, x := range v.Messages {
-		if tr, ok := x.(*msg.Trace); ok && len(tr.Suspects) == 0 {
-			return tr.Orphans
-		}
-	}
-	return nil
 }
 
 // unneededText says of the names that no requirement needs them any more, and how they go: with the issue that made them so,
@@ -487,7 +451,7 @@ func (m *Module) unneededText(names []string) string {
 		says += fmt.Sprintf(" and %d more", n)
 	}
 	way := "ask the person, and remove them only on their yes"
-	if m.Files != nil && sio.HasFlow(m.Files) {
+	if m.flow() {
 		way = "remove them on the branch of the issue that made them so, and name each in its hand-in"
 	}
 	return "no requirement needs any more: " + says + "; " + way + "; se check --trace says why"
@@ -507,7 +471,7 @@ func (m *Module) answer() (Answer, error) {
 			Remedy: "start the Process element, which writes steps/resolved, then ask again"}}}, nil
 	}
 	if len(steps) == 0 {
-		return Answer{Broken: Recovery(HubGit{m.Port}, m.Files, state.States{}, nil, []Fault{{Cause: stepsNone,
+		return Answer{Broken: Recovery(HubGit{m.Port}, m.model, m.Files, state.States{}, nil, []Fault{{Cause: stepsNone,
 			Remedy: "se status E names the file and the fault: correct it, then ask again"}})}, nil
 	}
 	m.mu.Lock()
@@ -518,7 +482,7 @@ func (m *Module) answer() (Answer, error) {
 		return Answer{Broken: []Fault{*fault}}, nil
 	case last != nil:
 		a := Next(*last, steps)
-		if faults := Recovery(HubGit{m.Port}, m.Files, *last, steps, a.Broken); len(faults) > 0 {
+		if faults := Recovery(HubGit{m.Port}, m.model, m.Files, *last, steps, a.Broken); len(faults) > 0 {
 			return Answer{Broken: faults}, nil
 		}
 		return a, nil
@@ -534,28 +498,17 @@ func (m *Module) answer() (Answer, error) {
 	return Next(st, steps), nil
 }
 
-// fromValue gives the states that work/state holds: each step's state and the out-of-date steps, in model order.
-// It carries no reason. ok is false when work/state holds no step states.
+// fromValue gives the states that work/state holds: each step's state, and the next step. It carries no reason. ok is false
+// when work/state holds no step states.
 func fromValue(v sio.Value, steps []state.Step) (state.States, bool) {
 	of, _ := tally.StepsOf(v)
-	if len(of) == 0 {
-		return state.States{}, false
-	}
 	st := state.States{Of: of}
 	for _, x := range steps {
-		switch of[x.ID] {
-		case state.Green:
-			st.Green = append(st.Green, x.ID)
-		case state.Unknown:
-			st.Unknown = append(st.Unknown, x.ID)
-		case state.OutOfDate:
-			st.OutOfDate = append(st.OutOfDate, x.ID)
+		if of[x.ID] == state.OutOfDate {
+			st.Next = cmp.Or(st.Next, x.ID)
 		}
 	}
-	if len(st.OutOfDate) > 0 {
-		st.Next = st.OutOfDate[0]
-	}
-	return st, true
+	return st, len(of) > 0
 }
 
 // HandoverPath is the project's local handover note (F6): git-ignored, never committed (HND1).
@@ -572,7 +525,8 @@ func (m *Module) handover() string {
 	if err != nil {
 		return ""
 	}
-	head := noteHead(string(b))
+	keys, _ := state.FrontMatter(b)
+	head := keys["head"]
 	if head == "" {
 		return HandoverPath
 	}
@@ -585,11 +539,10 @@ func (m *Module) handover() string {
 	if g.head == head {
 		return HandoverPath
 	}
-	later, from, err := g.HubGit.Trailed(head+".."+g.head, vc.TrailerStep)
-	switch {
-	case err != nil || !slices.Contains(from, head): // the commit is not on this branch: the note may still help
+	later, from, err := g.HubGit.Trailed(head+".."+g.head, trail.TrailerStep)
+	if err != nil || !slices.Contains(from, head) { // the commit is not on this branch: the note may still help
 		later = g.marks
-	case len(from) > 1: // a merge: the dates tell
+	} else if len(from) > 1 { // a merge: the dates tell
 		c, err := g.HubGit.Head(head)
 		if err != nil {
 			return ""
@@ -600,21 +553,4 @@ func (m *Module) handover() string {
 		return ""
 	}
 	return HandoverPath
-}
-
-// noteHead gives the head: line of the note's front matter, or "".
-func noteHead(note string) string {
-	lines := strings.Split(note, "\n")
-	if len(lines) == 0 || strings.TrimSpace(lines[0]) != "---" {
-		return ""
-	}
-	for _, l := range lines[1:] {
-		if strings.TrimSpace(l) == "---" {
-			break
-		}
-		if v, ok := strings.CutPrefix(l, "head:"); ok {
-			return strings.TrimSpace(v)
-		}
-	}
-	return ""
 }

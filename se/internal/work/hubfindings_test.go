@@ -1,4 +1,4 @@
-package state
+package work
 
 import (
 	"testing"

@@ -10,16 +10,16 @@ import (
 
 	"se/internal/checks/errshape"
 	"se/internal/checks/store"
-	"se/internal/checks/testfile"
 	"se/internal/checks/trace"
 	"se/internal/checks/worktree"
 	"se/internal/errid/register"
 	sio "se/internal/io"
 	"se/internal/items"
+	"se/internal/keep"
 	"se/internal/resolve"
 	"se/internal/sentinel/sentinelname"
 	"se/internal/state"
-	"se/internal/vc"
+	"se/internal/vc/idform"
 )
 
 // checkRun is what the rules of one check run share beside the look at the project: the findings that it keeps, and what single rules
@@ -95,7 +95,7 @@ func (t *checkRun) gather(ps []string) {
 	var ids []string
 	for _, p := range ps {
 		md := path.Ext(p) == ".md"
-		if !md && !testfile.Code(p) || items.Planted(p) {
+		if !md && !keep.IsCode(p) || items.Planted(p) {
 			continue
 		}
 		b, err := t.Read(p)
@@ -104,7 +104,7 @@ func (t *checkRun) gather(ps []string) {
 		}
 		t.Texts[p] = b
 		if md {
-			ids = append(ids, vc.ItemID(b))
+			ids = append(ids, idform.ItemID(b))
 		}
 		_, to := tracesOf(p, b)
 		ids = append(ids, trace.NamesOf(to)...)
@@ -157,14 +157,14 @@ func (t *checkRun) anItem(rule string) (some, ok bool) {
 // same gives the items that name id, when they are two or more, for rule. The one that
 // had it at the last push comes first: it keeps the ID.
 func (t *checkRun) same(rule, id string) []string {
-	t.Rests.Twice = vc.NormalID(id)
+	t.Rests.Twice = idform.NormalID(id)
 	t.Look([]string{id})
 	t.Miss(rule, t.Index)
-	ps := t.Twice[vc.NormalID(id)]
+	ps := t.Twice[idform.NormalID(id)]
 	if t.before != nil { // the index is that of today
 		ps = slices.DeleteFunc(slices.Clone(ps), func(p string) bool {
 			b, err := t.X.Files.Read(p)
-			return err != nil || vc.NormalID(vc.ItemID(b)) != vc.NormalID(id)
+			return err != nil || idform.NormalID(idform.ItemID(b)) != idform.NormalID(id)
 		})
 	}
 	if len(ps) < 2 || t.before != nil {
@@ -184,7 +184,7 @@ func (t *checkRun) same(rule, id string) []string {
 		if err != nil && !errors.Is(err, sio.ErrNotFound) {
 			t.Miss(rule, err)
 		}
-		return err == nil && vc.NormalID(vc.ItemID(b)) == vc.NormalID(id)
+		return err == nil && idform.NormalID(idform.ItemID(b)) == idform.NormalID(id)
 	}
 	var first, rest []string
 	for _, p := range ps {
@@ -216,7 +216,7 @@ func (t *checkRun) serves() map[string]bool {
 	t.Rests.Uses = true
 	served := map[string]bool{}
 	for _, p := range t.Tree() {
-		if !testfile.Code(p) {
+		if !keep.IsCode(p) {
 			continue
 		}
 		b, err := t.Read(p)

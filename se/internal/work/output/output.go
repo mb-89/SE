@@ -1,7 +1,11 @@
-package state
+// Package output reads the text of what a step writes: a file or a folder, and in it the documents that SE keeps. A filled
+// form (TPL1) reads as the text that a hold asks for: it is an output like any other, so one check judges both.
+package output
 
 import (
+	"errors"
 	"fmt"
+	"path"
 	"slices"
 	"strings"
 
@@ -11,8 +15,60 @@ import (
 	"se/internal/keep"
 )
 
-// This file reads a filled form (TPL1) as the text that a hold asks for: a form is an output like any other, so one
-// check judges both.
+// Junk are the names of the folders that a build or a test run makes. They are no output of a step.
+func Junk() []string {
+	return []string{"__pycache__", ".pytest_cache", "node_modules", ".venv", "target", "dist", "coverage"}
+}
+
+// Text gives the text of the file p, or of every text file below the folder p ("docs/"), joined; "" when missing. A
+// document that SE keeps gives the text of its fields.
+func Text(f sio.Files, p string) (string, error) {
+	var out []string
+	err := each(f, p, func(_, text string) {
+		if form, ok := formText(text); ok {
+			text = form
+		}
+		out = append(out, text)
+	})
+	return strings.Join(out, "\n"), err
+}
+
+// each calls do with the text of the file p, or of every text file below the folder p, by its path.
+func each(f sio.Files, p string, do func(p, text string)) error {
+	return EachFile(f, strings.TrimSuffix(p, "/"), func(p string, b []byte, err error) error {
+		if errors.Is(err, sio.ErrNotFound) {
+			return nil
+		}
+		if err == nil && !slices.Contains(b, 0) && !strings.HasSuffix(p, HistorySuffix) {
+			do(p, strings.ReplaceAll(string(b), "\r\n", "\n"))
+		}
+		return err
+	})
+}
+
+// EachFile calls do with the file p, or with every file below the folder p, but for what a build or a test run makes: that is no
+// output and no input. For what is not there, or does not read, do gets the error. An error of do ends it.
+func EachFile(f sio.Files, p string, do func(p string, b []byte, err error) error) error {
+	b, err := f.Read(p)
+	if err == nil {
+		return do(p, b, nil)
+	}
+	names, lerr := f.List(p)
+	switch {
+	case lerr != nil && errors.Is(err, sio.ErrNotFound): // nothing is there, or it is a folder that does not read
+		return do(p, nil, lerr)
+	case lerr != nil:
+		return do(p, nil, err)
+	}
+	for _, n := range names {
+		if n = path.Base(n); !slices.Contains(Junk(), n) {
+			if err := EachFile(f, p+"/"+n, do); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
 
 // HistorySuffix ends the name of the file beside a document that holds its history. It is no output of a step: it says what
 // the document said before.
@@ -27,9 +83,9 @@ type Document struct {
 
 // Documents gives the documents at p, a file or a folder, and says whether a text of any other kind stands there too.
 func Documents(f sio.Files, p string) (docs []Document, other bool, err error) {
-	err = eachText(f, p, func(p, text string) {
-		f, ok := keep.Cut([]byte(text))
-		if !ok || !strings.HasPrefix(keep.LF(f.Head), "se:\n") {
+	err = each(f, p, func(p, text string) {
+		f, ours := front(text)
+		if !ours {
 			other = other || strings.TrimSpace(text) != ""
 			return
 		}
@@ -41,6 +97,12 @@ func Documents(f sio.Files, p string) (docs []Document, other bool, err error) {
 		docs = append(docs, Document{Path: p, Template: name, Draft: head.SE.State != "complete"})
 	})
 	return docs, other, err
+}
+
+// front gives the front matter of a text; ok is false when it is not that of a document of SE.
+func front(text string) (f keep.Front, ok bool) {
+	f, ok = keep.Cut([]byte(text))
+	return f, ok && strings.HasPrefix(keep.LF(f.Head), "se:\n")
 }
 
 // FieldName gives the name of a field in words: why_now is "Why now".
@@ -55,8 +117,8 @@ func FieldName(k string) string {
 // formText gives the text of the home of a document that SE keeps: a heading for each field, and a line for each item of a
 // list. A document with an ID is one item itself. ok is false for any other text.
 func formText(text string) (string, bool) {
-	f, ok := keep.Cut([]byte(text))
-	if !ok || !strings.HasPrefix(keep.LF(f.Head), "se:\n") {
+	f, ok := front(text)
+	if !ok {
 		return "", false
 	}
 	_, block, _ := strings.Cut("\n"+keep.LF(f.Body), "\n```se:")
@@ -77,12 +139,12 @@ func formText(text string) (string, bool) {
 			continue
 		}
 		fmt.Fprintf(&b, "\n## %s\n\n", FieldName(k))
-		if v.Kind != yaml.SequenceNode {
+		if v.Kind == yaml.SequenceNode {
+			for _, e := range v.Content {
+				b.WriteString("- " + lineOf(e) + "\n")
+			}
+		} else {
 			b.WriteString(lineOf(v) + "\n")
-			continue
-		}
-		for _, e := range v.Content {
-			b.WriteString("- " + lineOf(e) + "\n")
 		}
 	}
 	return b.String(), true
@@ -100,15 +162,14 @@ func value(n *yaml.Node, k string) string {
 
 // lineOf gives n in one line: a mapping starts with its ID and its name, then "<Field>: <value>" for each other field.
 func lineOf(n *yaml.Node) string {
+	var parts []string
 	switch n.Kind {
 	case yaml.SequenceNode:
-		var parts []string
 		for _, e := range n.Content {
 			parts = append(parts, lineOf(e))
 		}
 		return strings.Join(parts, ", ")
 	case yaml.MappingNode:
-		var parts []string
 		heads := []string{"id", "name", "title"}
 		for _, k := range heads {
 			if v := value(n, k); v != "" {

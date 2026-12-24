@@ -11,7 +11,7 @@ import (
 	"se/internal/checks/prose"
 	"se/internal/checks/store"
 	sio "se/internal/io"
-	"se/internal/vc"
+	"se/internal/vc/idform"
 )
 
 // link is a Markdown inline link or image: [text](target "title"), or [text](<a target with spaces>).
@@ -24,11 +24,11 @@ var percentCode = regexp.MustCompile(`%[0-9A-Fa-f]{2}`)
 // A link with a scheme (https:, mailto:) or to an anchor of the same file is not read; an anchor is cut off. A target
 // names a file as it is written, or with its percent codes decoded. A docs site
 // has addresses of its own: a page with no ending, or a place from the top of the site (elsewhere). A page that says how
-// its site shows it (vc.SitePage) names a file from the top of the site too, which is one of the folders above it, and any
+// its site shows it (idform.SitePage) names a file from the top of the site too, which is one of the folders above it, and any
 // other address there; only the site can tell a dead address.
 func brokenLinks(x sio.IO, t *checkRun, p string, b []byte) []store.Finding {
 	var out []store.Finding
-	site := vc.SitePage(b)
+	site := idform.SitePage(b)
 	lines, _ := prose.Codeless(b, false)
 	for i, l := range lines {
 		for _, m := range link.FindAllStringSubmatch(l, -1) {

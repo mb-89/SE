@@ -1,4 +1,4 @@
-# The package checks is twelve packages
+# The package checks is eleven packages
 
 **What is different.** `se/internal/checks` held all. Now these stand on their own, each for those who need it:
 
@@ -14,8 +14,9 @@
 | `checks/edits` | The look before an edit is written | The sentinel |
 | `checks/prose` | The rules of a text | The checks, `se bench` |
 | `checks/say` | A count, a list that is cut, a place | The packages of the checks |
-| `checks/testfile` | Whether a file is code, a test, or the work of a program | All of them, and the work |
 | `checks` | The rules, the owner of the findings, `se check` | The command line, the push, the sentinel |
+
+Whether a file is code, a test or the work of a program says `keep`. The words of the refusal of a retro stand in `learn/retro/tracked`.
 
 `issuerefs`, `errshape`, `boundary`, `deps` and `datalang` stood apart before.
 

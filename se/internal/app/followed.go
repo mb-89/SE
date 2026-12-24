@@ -10,7 +10,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/state"
-	"se/internal/work"
+	"se/internal/work/known"
 )
 
 // This file is the check of a gate that the process was followed (PS5.5): each step of the chapter gave its output or says why
@@ -57,7 +57,7 @@ func followed(x sio.IO, s, g state.Step, model []state.Step, text string) (unsee
 
 // unneeded gives what no requirement needs any more, each with its file. The names come from the one trace of the project.
 func unneeded(x sio.IO) ([]state.Item, error) {
-	ids, err := work.Unneeded(x.Hub)
+	ids, err := known.Unneeded(x.Hub)
 	if err != nil || len(ids) == 0 {
 		return nil, err
 	}

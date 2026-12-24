@@ -11,7 +11,7 @@ import (
 	sio "se/internal/io/port"
 	"se/internal/msg"
 	"se/internal/settings/settingsfile"
-	"se/internal/vc"
+	"se/internal/vc/trail"
 	wstate "se/internal/work/state"
 	processfiles "se/process"
 )
@@ -105,18 +105,18 @@ func GoesOn(f sio.Files, g wstate.Git) bool {
 	if size, project := SizeSet(f); size != "" || !project || g == nil {
 		return false
 	}
-	marks, _, err := g.Trailed("HEAD", vc.TrailerStep)
+	marks, _, err := g.Trailed("HEAD", trail.TrailerStep)
 	if err != nil || len(marks) == 0 {
 		return false
 	}
 	steps := builtin().steps() // no id of it is one of the small process
-	named := slices.DeleteFunc(vc.Marks(marks), func(c sio.Commit) bool { return !slices.Contains(steps, c.Trailers.Get(vc.TrailerStep)) })
+	named := slices.DeleteFunc(trail.Marks(marks), func(c sio.Commit) bool { return !slices.Contains(steps, c.Trailers.Get(trail.TrailerStep)) })
 	if len(named) == 0 {
 		return false
 	}
 	full, _ := Load(processfiles.Full)
 	return slices.ContainsFunc(named, func(c sio.Commit) bool {
-		i := slices.IndexFunc(full.uses, func(u Use) bool { return u.ID == c.Trailers.Get(vc.TrailerStep) })
+		i := slices.IndexFunc(full.uses, func(u Use) bool { return u.ID == c.Trailers.Get(trail.TrailerStep) })
 		if i < 0 {
 			return false
 		}
@@ -200,6 +200,19 @@ func ProjectGuidance(f sio.Files, g wstate.Git) (*Resolution, []msg.Finding) {
 
 // ModelFile says whether the path p of the project is a file of its process model.
 func ModelFile(p string) bool { return path.Dir(p) == ModelDir && path.Ext(p) == ".cue" }
+
+// Source answers another module's questions about the process model of a project. The program hands it in, so that the module
+// imports none of the process (work.Model).
+type Source struct{}
+
+// Holds is ModelFile.
+func (Source) Holds(p string) bool { return ModelFile(p) }
+
+// In says whether the project has files of a model, and they can be read.
+func (Source) In(f sio.Files) bool {
+	m, err := ModelFiles(f)
+	return err == nil && len(m) > 0
+}
 
 // ModelFiles reads the .cue files directly in process/ into a file system, by their paths in the project; none when the
 // folder is missing. It is the one reader of a project's process model (PS1.6).

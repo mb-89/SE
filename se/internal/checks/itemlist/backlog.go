@@ -8,7 +8,7 @@ import (
 	"se/internal/checks/worktree"
 	sio "se/internal/io"
 	"se/internal/items"
-	"se/internal/vc"
+	"se/internal/vc/idform"
 )
 
 // BacklogMoves gives what the commits of work since from do to the backlog, one text for each item: "F12 goes in, with D4 and
@@ -34,7 +34,7 @@ func BacklogMoves(x sio.IO, from, work string) ([]string, error) {
 		}
 		was, before := items.Backlog(old)
 		is, after := items.Backlog(now)
-		id := vc.ItemID(now)
+		id := idform.ItemID(now)
 		switch {
 		case id == "" || before == after && was == is: // the same mark, or an item that is gone: no move of the backlog
 		case !after:

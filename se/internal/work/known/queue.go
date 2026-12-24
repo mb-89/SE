@@ -1,7 +1,6 @@
-package work
+package known
 
 import (
-	"cmp"
 	"encoding/json"
 	"path/filepath"
 	"runtime"
@@ -28,10 +27,10 @@ type Waiting struct {
 	File     string // the name of its file, one for each repository; "" with no GitHub origin
 }
 
-// waitingIn reads the queue from the file that se-flow writes beside its saved copy of GitHub's answers at each read of
+// WaitingIn reads the queue from the file that se-flow writes beside its saved copy of GitHub's answers at each read of
 // all cards (se-flow, contract/flow.cue: #Waiting). SE asks GitHub nothing: se-flow is the one reader. The cards are
 // those that se-flow's command waiting lists.
-func waitingIn(data []byte) Waiting {
+func WaitingIn(data []byte) Waiting {
 	var f struct {
 		Read    time.Time
 		Waiting []struct{ Card, State string }
@@ -50,13 +49,6 @@ func waitingIn(data []byte) Waiting {
 	return w
 }
 
-// originOf gives owner/name of the GitHub origin of the repository at top; "" for none.
-func originOf(mem *files.Memory, top string) (string, error) {
-	g := &vcs.Real{Dir: top, Memory: mem}
-	defer func() { _ = g.Close() }()
-	return sio.Origin(g)
-}
-
 // gitSettings gives a mark of the repository's own Git settings at top, which hold its remotes: each change of them
 // changes it. It starts no git.
 func gitSettings(top string) string {
@@ -66,7 +58,11 @@ func gitSettings(top string) string {
 
 // SavedQueue gives the reader of the queue of the repository at top. Keep it: it asks git only when an origin can be new.
 func SavedQueue(mem *files.Memory, env map[string]string, top string) func() Waiting {
-	return savedQueue(env, func() string { return gitSettings(top) }, func() (string, error) { return originOf(mem, top) })
+	return savedQueue(env, func() string { return gitSettings(top) }, func() (string, error) {
+		g := &vcs.Real{Dir: top, Memory: mem}
+		defer func() { _ = g.Close() }()
+		return sio.Origin(g)
+	})
 }
 
 // savedQueue gives the reader of the queue of the repository that origin names. A repository with no GitHub origin, and
@@ -85,15 +81,11 @@ func savedQueue(env map[string]string, settings func() string, origin func() (st
 			}
 			name, at = queueFile(repo), now
 		}
-		dir := copyFolder(env, runtime.GOOS)
-		if dir == "" || name == "" {
-			return Waiting{File: name}
+		var w Waiting
+		if dir := copyFolder(env, runtime.GOOS); dir != "" && name != "" {
+			b, _ := files.Real{Root: dir, Clock: clock.Real{}}.Read(name) // no file is no queue
+			w = WaitingIn(b)
 		}
-		b, err := files.Real{Root: dir, Clock: clock.Real{}}.Read(name)
-		if err != nil {
-			return Waiting{File: name}
-		}
-		w := waitingIn(b)
 		w.File = name
 		return w
 	}
@@ -117,12 +109,11 @@ func copyFolder(env map[string]string, goos string) string {
 	default:
 		return c
 	}
-	home := sio.HomeOn(goos, env)
-	if home != "" {
-		home = filepath.Join(home, ".cache")
-	}
-	if c := cmp.Or(env["XDG_CACHE_HOME"], home); c != "" {
+	if c := env["XDG_CACHE_HOME"]; c != "" {
 		return filepath.Join(c, "se-flow")
+	}
+	if home := sio.HomeOn(goos, env); home != "" {
+		return filepath.Join(home, ".cache", "se-flow")
 	}
 	return ""
 }

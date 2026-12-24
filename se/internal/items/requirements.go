@@ -10,7 +10,7 @@ import (
 
 	"se/internal/keep"
 	"se/internal/sedoc"
-	"se/internal/vc"
+	"se/internal/vc/idform"
 )
 
 // This file reads the requirements of the pages, with their texts. What defines an ID is one rule: partsOf (ids.go) takes
@@ -46,7 +46,7 @@ const (
 const Backlogged = "backlogged"
 
 // IDText is the form of the ID of a requirement.
-const IDText = vc.IDText
+const IDText = idform.IDText
 
 // marksText is an ID with the signs of Markdown around it: **R1**, [R1], `R1`
 const marksText = "[*_`\\[(]*(" + IDText + ")[*_`\\])]*"
@@ -407,7 +407,7 @@ type head struct {
 // itemHead reads the front matter of a page, line by line: a text that somebody writes now seldom reads as a whole.
 func itemHead(b []byte) (h head) {
 	text, _, _ := fenced(string(b))
-	h.id = vc.ItemID(b)
+	h.id = idform.ItemID(b)
 	template, entry, from, raid := "", "", "", false
 	for l := range strings.Lines(text) {
 		k, raw, _ := strings.Cut(l, ":")
@@ -461,7 +461,7 @@ func itemHead(b []byte) (h head) {
 // why.
 func Mark(b []byte) (item bool, reason string, parked bool) {
 	reason, parked = Backlog(b)
-	return vc.ItemID(b) != "", reason, parked
+	return idform.ItemID(b) != "", reason, parked
 }
 
 // Backlog says whether the item with the text b is in the backlog, and why; false for a text that is no item (F53.a).

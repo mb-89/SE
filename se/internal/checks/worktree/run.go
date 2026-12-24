@@ -11,17 +11,17 @@ import (
 
 	"se/internal/atonce"
 	"se/internal/checks/store"
-	"se/internal/checks/testfile"
 	"se/internal/checks/trace"
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/items"
+	"se/internal/keep"
 	"se/internal/msg"
 	"se/internal/sentinel/sentinelname"
 	"se/internal/state"
-	"se/internal/vc"
+	"se/internal/vc/idform"
 	wstate "se/internal/work/state"
 )
 
@@ -295,7 +295,7 @@ func (t *Run) Shaped(p string, b []byte) (doc string, ok bool) {
 func (t *Run) Gone(ids []string) []string {
 	var out []string
 	for _, id := range ids {
-		if vc.ItemForm(id) && !trace.ContractUse.MatchString(id) && !slices.Contains(out, id) {
+		if idform.ItemForm(id) && !trace.ContractUse.MatchString(id) && !slices.Contains(out, id) {
 			out = append(out, id)
 		}
 	}
@@ -357,7 +357,7 @@ func (t *Run) Marks(p string, b []byte, ns []trace.Node) {
 			continue
 		}
 		gone := t.Gone(n.Names())
-		if len(gone) > 0 && testfile.Code(p) {
+		if len(gone) > 0 && keep.IsCode(p) {
 			if _, ok := t.Shaped(p, b); ok {
 				continue
 			}

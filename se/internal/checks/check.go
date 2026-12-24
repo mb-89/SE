@@ -16,7 +16,6 @@ import (
 	"se/internal/checks/looks"
 	"se/internal/checks/say"
 	"se/internal/checks/store"
-	"se/internal/checks/testfile"
 	"se/internal/checks/trace"
 	"se/internal/checks/worktree"
 	"se/internal/cli"
@@ -24,6 +23,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/items"
+	"se/internal/keep"
 	"se/internal/learn/retro/tracked"
 	"se/internal/msg"
 	"se/internal/resolve/spelling"
@@ -544,9 +544,9 @@ func fileRules(formats map[string]string) []rule {
 		{id: string(errid.LinkBroken), reads: md, find: brokenLinks},
 		{id: string(errid.StepHeading), reads: md, find: templateGap},
 		{id: string(errid.ProcessModel), reads: isModel, find: modelFault, place: byCause, late: true},
-		{id: string(errid.ModuleBlock), reads: testfile.Code, find: blockUse, place: byText},
-		{id: string(errid.TestRealOld), reads: testfile.Code, find: staleSuite, place: byFile, late: true},
-		{id: string(errid.TraceNothing), reads: func(p string) bool { return md(p) || testfile.Code(p) }, find: untraced, tree: true},
+		{id: string(errid.ModuleBlock), reads: keep.IsCode, find: blockUse, place: byText},
+		{id: string(errid.TestRealOld), reads: keep.IsCode, find: staleSuite, place: byFile, late: true},
+		{id: string(errid.TraceNothing), reads: func(p string) bool { return md(p) || keep.IsCode(p) }, find: untraced, tree: true},
 		{id: string(errid.TestMissing), reads: contracts, find: untested, tree: true, place: byCause},
 		{id: string(errid.IdTwice), reads: md, find: duplicateID, tree: true, place: byItem},
 		{id: string(errid.IdByHand), reads: md, find: notTaken, tree: true},
@@ -707,7 +707,7 @@ func lines(fs []store.Finding) []string {
 
 // aRetro is the rule retro.tracked: a file that is a retro report is a finding.
 func aRetro(sio.IO, *checkRun, string, []byte) []store.Finding {
-	return []store.Finding{{Cause: "a retro report is in the repository", Remedy: testfile.RetroOut}}
+	return []store.Finding{{Cause: "a retro report is in the repository", Remedy: tracked.Out}}
 }
 
 // Breaks gives the look before a write: it runs those of the rules that can (rule.before) on the bytes b of the file p, and keeps

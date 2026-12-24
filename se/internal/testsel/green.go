@@ -10,14 +10,15 @@ import (
 	"strings"
 
 	"se/internal/checks/store"
-	"se/internal/checks/testfile"
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/releases"
 	"se/internal/items"
+	"se/internal/keep"
 	"se/internal/msg"
 	"se/internal/state"
+	"se/internal/work/output"
 	wstate "se/internal/work/state"
 )
 
@@ -181,7 +182,7 @@ func GreenPoint(x sio.IO, run Outcome, changed []string, own bool) (found []stor
 		els = append(els, Element{ID: i.ID, Paths: paths(i.Labels["Files"], tree), Uses: usesOf(i.Labels["Uses"], arch.Items.Prefix)})
 	}
 	files := slices.DeleteFunc(slices.Clone(tree), func(p string) bool {
-		return !isCode(p) || testfile.Is(p) || besides(steps, p) || ofPath(els, p) == nil && generated(x, p)
+		return !isCode(p) || keep.IsTest(p) || besides(steps, p) || ofPath(els, p) == nil && generated(x, p)
 	})
 	uses, err := goUses(x, run.listed, files)
 	if err != nil {
@@ -302,7 +303,7 @@ func isCode(p string) bool {
 // the output of a step that does not build.
 func besides(steps []state.Step, p string) bool {
 	if items.Planted(p) || slices.ContainsFunc(strings.Split(p, "/"), func(d string) bool {
-		return strings.HasPrefix(d, ".") || d == "vendor" || slices.Contains(wstate.Junk(), d)
+		return strings.HasPrefix(d, ".") || d == "vendor" || slices.Contains(output.Junk(), d)
 	}) {
 		return true
 	}
@@ -314,7 +315,7 @@ func besides(steps []state.Step, p string) bool {
 // generated says whether a program wrote the file p.
 func generated(x sio.IO, p string) bool {
 	b, err := x.Files.Read(p)
-	return err == nil && testfile.Made(b[:min(len(b), 1000)])
+	return err == nil && keep.Made(b[:min(len(b), 1000)])
 }
 
 // goUses gives which folder of Go code imports which, over all modules of the project. listed is what the tests of the

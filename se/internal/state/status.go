@@ -14,7 +14,7 @@ import (
 	"se/internal/io/releases"
 	"se/internal/msg"
 	"se/internal/process"
-	"se/internal/vc"
+	"se/internal/vc/trail"
 	wstate "se/internal/work/state"
 )
 
@@ -90,7 +90,7 @@ func ReadStatus(x sio.IO) (Status, error) {
 	}
 	st.Local = unpushed(x.VCS)
 	if !st.Flow { // a card's branch joins the newest state when it is handed in
-		if st.Behind, err = vc.Behind(x.VCS); err != nil {
+		if st.Behind, err = trail.Behind(x.VCS); err != nil {
 			return st, err
 		}
 	}

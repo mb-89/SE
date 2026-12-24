@@ -17,7 +17,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/items"
 	"se/internal/state"
-	"se/internal/vc"
+	"se/internal/vc/idform"
 	wstate "se/internal/work/state"
 )
 
@@ -29,10 +29,10 @@ type item struct {
 	traces                    []string
 }
 
-// itemOf reads the front matter of a Markdown file; false when it is no item (vc.ItemID).
+// itemOf reads the front matter of a Markdown file; false when it is no item (idform.ItemID).
 func itemOf(b []byte) (item, bool) {
 	var it item
-	for k, v := range vc.FrontKeys(b) {
+	for k, v := range idform.FrontKeys(b) {
 		switch k {
 		case "id":
 			it.id = v
@@ -46,7 +46,7 @@ func itemOf(b []byte) (item, bool) {
 			it.traces = append(it.traces, wstate.List(v)...)
 		}
 	}
-	return it, vc.ItemID(b) != ""
+	return it, idform.ItemID(b) != ""
 }
 
 // untraced is chk-028 (C30): an item, code file or test that traces to nothing. A story is the top of the trace; a
@@ -86,7 +86,7 @@ func untraced(_ sio.IO, t *checkRun, p string, b []byte) []store.Finding {
 		return bare()
 	}
 	module := slices.ContainsFunc(t.modules(""), func(m worktree.Module) bool { return slices.Contains(to, m.Name) })
-	if module && !slices.ContainsFunc(to, vc.ItemForm) {
+	if module && !slices.ContainsFunc(to, idform.ItemForm) {
 		return nil
 	}
 	switch one, ok := t.holds(string(errid.TraceNothing), trace.TraceIDs(to)); {
@@ -104,7 +104,7 @@ func untraced(_ sio.IO, t *checkRun, p string, b []byte) []store.Finding {
 			return t.unknown(p, to) // R1 of docs/need.md: a line in a document, and no item of its own
 		}
 	}
-	if code && !slices.ContainsFunc(to, vc.ItemForm) { // words that are no trace: serves: static files
+	if code && !slices.ContainsFunc(to, idform.ItemForm) { // words that are no trace: serves: static files
 		return bare()
 	}
 	cause, remedy := name+" traces to nothing", "name an existing item in its traces; an item with nothing above it is a story: write kind: story"

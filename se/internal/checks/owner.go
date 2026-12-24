@@ -19,7 +19,6 @@ import (
 	"se/internal/api"
 	"se/internal/checks/looks"
 	"se/internal/checks/store"
-	"se/internal/checks/testfile"
 	"se/internal/checks/trace"
 	"se/internal/checks/worktree"
 	"se/internal/cli"
@@ -27,6 +26,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/port"
 	"se/internal/items"
+	"se/internal/keep"
 	"se/internal/msg"
 	"se/internal/sentinel/sentinelname"
 	"se/internal/state"
@@ -402,7 +402,7 @@ func (o *Owner) pull() error {
 	}
 	if ch.All || ch.New { // it names no file that Git ignores, as the record of a push
 		o.early = nil
-		o.merges.Heard(state.UnderWayPath)
+		o.merges.HeardAny()
 		tree, err := inTree()
 		if err != nil {
 			return err
@@ -448,7 +448,7 @@ func (o *Owner) pull() error {
 				o.outside[p] = true
 				continue
 			}
-			if testfile.Code(p) {
+			if keep.IsCode(p) {
 				o.dueWhere(func(f followed) bool { return f.rests.Uses })
 			}
 		}
@@ -569,7 +569,7 @@ func (o *Owner) check(ps []string) error {
 			if held && !o.due[p] && f.sum == was.sum {
 				continue
 			}
-			if testfile.Code(p) {
+			if keep.IsCode(p) {
 				f.serves = trace.Named(b)
 			}
 			t.Texts[p], now[p] = b, f

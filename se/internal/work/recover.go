@@ -7,45 +7,36 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"sync"
 
-	"se/internal/checks/testfile"
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 	"se/internal/keep"
-	"se/internal/process"
-	"se/internal/vc"
+	"se/internal/vc/trail"
 	"se/internal/work/state"
 )
 
 // back is how far the history is read for the commit that broke the state.
 const back = "HEAD~50"
 
-// History is what Recovery reads of version control.
-type History interface {
-	state.Git
-	Log(ref string) ([]sio.Commit, error)
-	Show(ref, p string) ([]byte, error)
-	Unmerged() ([]string, error)
+// Model says of the files of a project which are its process model. The element Process has the answer (process.Source).
+type Model interface {
+	Holds(p string) bool // whether p is a file of the model
+	In(f sio.Files) bool // whether the project has files of a model, and they can be read
 }
 
 // Recovery says of a broken state how plain Git goes back (WQ1.5, F4.e). faults are the faults of the process model: each
 // gets the last commit that changed the model, the last good checkpoint before it, and the revert. Each changed file of a
 // step with a conflict is a fault of its own, with the checkpoint that holds the file without one. A file that did
 // not change since the step's checkpoint is not read. It changes nothing, and what Git does not answer is left out.
-func Recovery(g History, f sio.Files, st state.States, steps []state.Step, faults []Fault) []Fault {
+func Recovery(g HubGit, model Model, f sio.Files, st state.States, steps []state.Step, faults []Fault) []Fault {
 	if len(faults) > 0 {
-		faults = lastChange(g, f, faults)
+		faults = lastChange(g, model, f, faults)
 	}
 	if f == nil {
 		return faults
 	}
-	asked, open := false, []string(nil)
-	unmerged := func(p string) bool { // Git is asked once, and only for a file with a marker
-		if !asked {
-			asked = true
-			open, _ = g.Unmerged() // no answer: the text alone decides
-		}
-		return slices.Contains(open, p)
-	}
+	open := sync.OnceValue(func() []string { ps, _ := g.Unmerged(); return ps }) // no answer: the text alone decides
+	unmerged := func(p string) bool { return slices.Contains(open(), p) }        // Git is asked once, and only for a file with a marker
 	for _, s := range steps {
 		faults = append(faults, conflicts(g, f, s, st.Changed[s.ID], unmerged)...)
 	}
@@ -54,8 +45,8 @@ func Recovery(g History, f sio.Files, st state.States, steps []state.Step, fault
 
 // lastChange adds to the faults the last commit that changed the process model. It adds nothing while a change of the model
 // is not committed, and nothing to a checkpoint of an unknown step that is newer than that commit: the commit did not do it.
-func lastChange(g History, f sio.Files, faults []Fault) []Fault {
-	if now, err := g.Changed("HEAD"); err != nil || slices.ContainsFunc(now, process.ModelFile) {
+func lastChange(g HubGit, model Model, f sio.Files, faults []Fault) []Fault {
+	if now, err := g.Changed("HEAD"); err != nil || slices.ContainsFunc(now, model.Holds) {
 		return faults
 	}
 	ref := "HEAD"
@@ -70,18 +61,18 @@ func lastChange(g History, f sio.Files, faults []Fault) []Fault {
 		return faults
 	}
 	seen, cause, remedy := log, "", ""
-	if i := slices.IndexFunc(log, func(c sio.Commit) bool { return slices.ContainsFunc(c.Files, process.ModelFile) }); i >= 0 {
+	if i := slices.IndexFunc(log, func(c sio.Commit) bool { return slices.ContainsFunc(c.Files, model.Holds) }); i >= 0 {
 		seen = log[:i+1]
 		cause = fmt.Sprintf("; the last commit that changed the process is %.10s %q%s", log[i].ID, title(log[i]), goodBefore(g, log[i].ID))
-		remedy = "; or, on the person's yes, run git revert --no-edit " + short(log[i].ID)
-	} else if m, err := process.ModelFiles(f); old.ID == "" || err != nil || len(m) == 0 {
+		remedy = fmt.Sprintf("; or, on the person's yes, run git revert --no-edit %.10s", log[i].ID)
+	} else if old.ID == "" || !model.In(f) {
 		return faults // no commit of the project changed a model
 	} else {
 		cause = fmt.Sprintf("; no commit in %.10s..%.10s changed the process", old.ID, log[0].ID)
 	}
 	out := slices.Clone(faults)
 	for i, x := range out {
-		if x.unknown == "" || !slices.ContainsFunc(vc.Marks(seen), func(c sio.Commit) bool { return c.Trailers.Get(vc.TrailerStep) == x.unknown }) {
+		if x.unknown == "" || !slices.ContainsFunc(trail.Marks(seen), func(c sio.Commit) bool { return c.Trailers.Get(trail.TrailerStep) == x.unknown }) {
 			out[i].Cause += cause
 			out[i].Remedy += remedy
 		}
@@ -90,31 +81,31 @@ func lastChange(g History, f sio.Files, faults []Fault) []Fault {
 }
 
 // goodBefore names the newest checkpoint that is older than the commit id.
-func goodBefore(g History, id string) string {
-	marks, _, err := g.Trailed(id, vc.TrailerStep)
+func goodBefore(g HubGit, id string) string {
+	marks, _, err := g.Trailed(id, trail.TrailerStep)
 	if err != nil {
 		return ""
 	}
-	marks = vc.Marks(marks)
-	i := slices.IndexFunc(marks, func(c sio.Commit) bool { return c.ID != id })
-	if i < 0 {
-		return "; no checkpoint is older"
+	for _, c := range trail.Marks(marks) {
+		if c.ID != id {
+			return good(g, c)
+		}
 	}
-	return good(g, marks[i])
+	return "; no checkpoint is older"
 }
 
 // good names a checkpoint: its id, its step and its title.
-func good(g History, c sio.Commit) string {
+func good(g HubGit, c sio.Commit) string {
 	h, err := g.Head(c.ID) // Trailed gives no message
 	if err != nil {
 		return ""
 	}
-	return fmt.Sprintf("; the last good checkpoint is %.10s (step %s, %q)", c.ID, c.Trailers.Get(vc.TrailerStep), title(h))
+	return fmt.Sprintf("; the last good checkpoint is %.10s (step %s, %q)", c.ID, c.Trailers.Get(trail.TrailerStep), title(h))
 }
 
 // conflicts gives a fault for the changed files of the step s that hold a conflict now: one for each checkpoint that they
 // go back to. A file with a marker holds one when Git says that it is unmerged, or when its text has the whole conflict.
-func conflicts(g History, f sio.Files, s state.Step, changed []string, unmerged func(p string) bool) []Fault {
+func conflicts(g HubGit, f sio.Files, s state.Step, changed []string, unmerged func(p string) bool) []Fault {
 	var bad []string
 	for _, p := range changed {
 		if b, err := f.Read(p); err == nil && marker(b) && (whole(p, b) || unmerged(p)) {
@@ -124,12 +115,9 @@ func conflicts(g History, f sio.Files, s state.Step, changed []string, unmerged 
 	if len(bad) == 0 {
 		return nil
 	}
-	marks, _, err := g.Trailed("HEAD", vc.TrailerStep)
-	if err != nil {
-		marks = nil
-	}
-	marks = slices.DeleteFunc(vc.Marks(marks), func(c sio.Commit) bool {
-		id := c.Trailers.Get(vc.TrailerStep)
+	marks, _, _ := g.Trailed("HEAD", trail.TrailerStep) // no answer: no checkpoint is named
+	marks = slices.DeleteFunc(trail.Marks(marks), func(c sio.Commit) bool {
+		id := c.Trailers.Get(trail.TrailerStep)
 		return id != s.ID && !slices.Contains(s.RenamedFrom, id)
 	})
 	var out []Fault
@@ -147,7 +135,7 @@ func conflicts(g History, f sio.Files, s state.Step, changed []string, unmerged 
 			return true
 		})
 		if len(here) > 0 {
-			fault(here, good(g, c), "on the person's yes, run git checkout "+short(c.ID)+" -- "+strings.Join(words, " ")+", then git commit")
+			fault(here, good(g, c), fmt.Sprintf("on the person's yes, run git checkout %.10s -- %s, then git commit", c.ID, strings.Join(words, " ")))
 		}
 	}
 	if len(bad) > 0 {
@@ -158,18 +146,15 @@ func conflicts(g History, f sio.Files, s state.Step, changed []string, unmerged 
 
 // marker says whether a line of the text is a conflict marker of Git.
 func marker(b []byte) bool {
-	for _, m := range []string{"<<<<<<< ", ">>>>>>> "} {
-		if bytes.HasPrefix(b, []byte(m)) || bytes.Contains(b, []byte("\n"+m)) {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc([]string{"<<<<<<< ", ">>>>>>> "}, func(m string) bool {
+		return bytes.HasPrefix(b, []byte(m)) || bytes.Contains(b, []byte("\n"+m))
+	})
 }
 
 // whole says whether the text of the file p holds a conflict as Git writes it: its three marks in their order, each at the
 // start of a line. A test file and a code block of a Markdown file hold examples: there it says no.
 func whole(p string, b []byte) bool {
-	if testfile.Is(p) {
+	if keep.IsTest(p) {
 		return false
 	}
 	md, code, fence, seen := path.Ext(p) == ".md", false, keep.Fence{}, 0
@@ -198,8 +183,6 @@ func word(p string) string {
 	}
 	return p
 }
-
-func short(id string) string { return id[:min(10, len(id))] }
 
 func title(c sio.Commit) string {
 	t, _, _ := strings.Cut(c.Message, "\n")

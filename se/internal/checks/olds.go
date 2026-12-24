@@ -12,7 +12,7 @@ import (
 	"se/internal/io/vcs/gitwords"
 	"se/internal/items"
 	"se/internal/keep"
-	"se/internal/vc"
+	"se/internal/vc/idform"
 )
 
 // This file tells what stood in the project at the last push. A new rule finds faults in work that nobody touched: an old
@@ -90,7 +90,7 @@ func byCause(_ []byte, f store.Finding) string { return f.Cause }
 func byFile(b []byte, f store.Finding) string { return f.Cause + "\x00" + keep.LF(string(b)) }
 
 // byItem is the place of a rule about the item in the file: its ID. The cause can name another file, which can move.
-func byItem(b []byte, _ store.Finding) string { return vc.NormalID(vc.ItemID(b)) }
+func byItem(b []byte, _ store.Finding) string { return idform.NormalID(idform.ItemID(b)) }
 
 // before gives the files of the project as they were at the commit rev.
 type before struct {

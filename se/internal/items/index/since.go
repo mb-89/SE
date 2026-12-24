@@ -15,7 +15,7 @@ import (
 	sio "se/internal/io/port"
 	"se/internal/items"
 	"se/internal/msg"
-	"se/internal/vc"
+	"se/internal/vc/idform"
 )
 
 // most is the most paths that the journal holds, such as those of a build into a folder that Git ignores.
@@ -99,7 +99,7 @@ func (x *Index) idsMoved(es []*Entry) (after func()) {
 			held[id] = len(x.ids[id]) > 0
 		}
 		if names(e) {
-			id := vc.NormalID(e.Named)
+			id := idform.NormalID(e.Named)
 			named[id] = slices.Clone(x.items[id])
 		}
 	}
