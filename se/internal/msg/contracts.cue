@@ -327,6 +327,7 @@ package msg
 	assume: #types[asks]
 	if asks == "request" {assume: kind: #name...}
 	guarantee: _
+	if answers == "answer" {guarantee: #Answer}
 	// The examples, error cases and story lists of a name: in its module's examples.cue (MOD1.4), shaped by
 	// se/internal/msg/examples.cue.
 	commands?: _
@@ -664,13 +665,11 @@ package msg
 	does:     "makes a new SE project: a Git repository with se.yaml and the process's first items"
 	wait:     60 // Git makes the repository and the first commit
 	assume: args: close({name?: #Text, kind?: "project" | "module", yes?: bool}) // no name: the repository of the call becomes an SE project, on the SE that is here
-	guarantee: #Answer
 }
 
 #requests: "notes/add": {
 	does:     "records a note with its source in the notes store and returns at once"
 	assume: args: close({text: #Text, path?: #Text}) // path: the file that the note is on, such as the document of a review
-	guarantee: #Answer
 }
 
 #requests: "notes/list": {
@@ -683,27 +682,23 @@ package msg
 #requests: "notes/done": {
 	does:    "closes the open notes that ids names, with what became of them; with one wrong number it closes none"
 	assume: args: close({ids: #Text, why: #Text})
-	guarantee: #Answer
 }
 
 #requests: "notes/collect": {
 	does:    "drafts a report with one entry per open note (for a worker, its field report); asked again, checks the filled report, gives every note its disposition from the Learn element's table and deletes every collected note"
 	assume: args: close({package?: #Text, at?: #Text}) // at: the gate's step or the retro, for the report's name
-	guarantee: #Answer
 }
 
 #requests: "retro/run": {
 	does:     "runs the overhaul first when one is due or asked for, then the retro; writes the retro report as a vault in the local store"
 	wait:     600 // the overhaul lists the packages with the Go tool and builds the page
 	assume: args: close({overhaul?: bool, findings?: #Text})
-	guarantee: #Answer
 }
 
 #requests: "retro/decide": {
 	does:    "writes the person's answers to the decisions of the newest retro into its document: it reads them from the issue, and an answer that an agent wrote is none; without se-flow the words come from the chat (F22.e)"
 	wait:    600 // it builds the page again
 	assume: args: close({issue: int & >0} | {words: #Text})
-	guarantee: #Answer
 }
 
 #requests: "checks/run": {
@@ -716,7 +711,6 @@ package msg
 #requests: "release/start": {
 	does:     "merges into the release branch, runs the release suite and every monitor at full strictness, in the background; the result comes as release/status"
 	assume: args: close({})
-	guarantee: #Answer
 }
 
 #requests: "push/package": {
@@ -747,7 +741,6 @@ package msg
 	wait:     600 // a round of a tool may take minutes; the module ends it before
 	each:     true
 	assume: args: close({tool: #Text, command: #Text, args?: [...string], stdin?: string})
-	guarantee: #Answer
 }
 
 #requests: "pages/open": {
@@ -759,7 +752,6 @@ package msg
 #requests: "pages/snapshot": {
 	does:     "makes a page as one file in the review folder, such as the form of a template; the page's own rule decides what it holds (DEC-U54)"
 	assume: args: close({page: #Text, choices?: #Text})
-	guarantee: #Answer
 }
 
 #requests: "pages/form": {
@@ -784,7 +776,6 @@ package msg
 #requests: "items/requirements": {
 	does:    "lists the requirements that a filter matches, one line each with the ID and the title; with json, every field of them as one JSON list"
 	assume: args: close({filter?: #Text, json?: bool})
-	guarantee: #Answer
 }
 #requests: "items/ids": {
 	answers: "item"
@@ -834,14 +825,12 @@ package msg
 		expect?:  #Text
 		if op == "push" {expect!: #Text...} // push with the expected remote id
 	})
-	guarantee: #Answer
 }
 
 #requests: "log/append": {
 	asks:      "log"
 	does:      "appends an operation, finding, override or note to the session's log"
 	assume:    #Log
-	guarantee: #Answer
 }
 
 #requests: "log/read": {
@@ -910,26 +899,13 @@ keeps: {
 
 requests: {for n, r in #requests {
 	(n): {
-		asks: r.asks
-		answers: r.answers
-		does: r.does
-		reserved: r.reserved
-		if r.wait != _|_ {wait: r.wait}
-		if r.stuck != _|_ {stuck: r.stuck}
-		if r.each != _|_ {each: r.each}
+		for w in ["asks", "answers", "does", "reserved", "wait", "stuck", "each"] if r[w] != _|_ {(w): r[w]}
 	}
 }}
 
 values: {for n, v in #values {
 	(n): {
-		type: v.type
-		holds: v.holds
-		many: v.many
-		if v.many == "set" {key: v.key}
-		if v.group != _|_ {group: v.group}
-		if v.count != _|_ {count: v.count}
-		if v.event != _|_ {event: v.event}
-
+		for w in ["type", "holds", "many", "key", "group", "count", "event"] if v[w] != _|_ {(w): v[w]}
 		default: v.default
 	}
 }}

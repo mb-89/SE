@@ -47,9 +47,9 @@ type Checker struct {
 	ctx   *cue.Context
 	root  cue.Value
 	types cue.Value
-	keeps map[string][2][]string // type -> the stamp fields it keeps: always, in an answer (MOD1.10)
-	hash  string                 // of the source it was compiled from
-	runs  atomic.Int64           // how many messages were checked
+	keeps map[string]struct{ Always, Answer []string } // type -> the stamp fields it keeps: always, in an answer (MOD1.10)
+	hash  string                                       // of the source it was compiled from
+	runs  atomic.Int64                                 // how many messages were checked
 }
 
 // Runs gives the number of messages checked so far: a test holds the cost of a step with it.
@@ -74,15 +74,9 @@ func Compile(src string) (*Checker, error) {
 			"fix se/internal/msg/contracts.cue or the examples.cue the cause names, and run go generate ./internal/msg").See(msg.Contracts)
 	}
 	sum := sha256.Sum256([]byte(src))
-	c := &Checker{src: src, next: make(chan *Checker, 1), ctx: ctx, root: root, types: root.LookupPath(cue.ParsePath("#types")), keeps: map[string][2][]string{},
+	c := &Checker{src: src, next: make(chan *Checker, 1), ctx: ctx, root: root, types: root.LookupPath(cue.ParsePath("#types")),
 		hash: hex.EncodeToString(sum[:])}
-	it, _ := root.LookupPath(cue.ParsePath("keeps")).Fields()
-	for it != nil && it.Next() {
-		var k [2][]string
-		_ = it.Value().LookupPath(cue.ParsePath("always")).Decode(&k[0])
-		_ = it.Value().LookupPath(cue.ParsePath("answer")).Decode(&k[1])
-		c.keeps[it.Selector().Unquoted()] = k
-	}
+	_ = root.LookupPath(cue.ParsePath("keeps")).Decode(&c.keeps) // a contract of a test has none
 	return c, nil
 }
 
@@ -370,8 +364,7 @@ func (c *Checker) Defaults() map[string]json.RawMessage {
 // Keeps gives the stamp fields the type typ keeps (MOD1.10): always on every send, answer in an answer when all of
 // them are set. A type with no entry keeps none.
 func (c *Checker) Keeps(typ string) (always, answer []string) {
-	k := c.keeps[typ]
-	return k[0], k[1]
+	return c.keeps[typ].Always, c.keeps[typ].Answer
 }
 
 // Export gives the concrete view of the contracts as JSON, as `cue export` writes it: the names, their examples

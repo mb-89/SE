@@ -82,12 +82,8 @@ requests: {for n, r in #requests {
 		actions: r.actions
 		for part in ["examples", "errors"] {(part): {for en, e in r[part] {
 			(en): {
-				from: e.from
-				given: e.given
-				outside: e.outside
-				before: e.before
-				calls:  [for c in e.calls {name: c.name, reply: c.reply}]
-				ask: e.ask
+				for w in ["from", "given", "outside", "before", "ask"] {(w): e[w]}
+				calls: [for c in e.calls {name: c.name, reply: c.reply}]
 				if part == "examples" {acts: e.acts}
 				if part == "errors" {
 					outside_assume: e.outside_assume
@@ -109,27 +105,12 @@ values: {for n, v in #values {
 		actions: v.actions
 		examples: {for en, e in v.examples {
 			(en): {
-				from: e.from
-				given: e.given
-				outside: e.outside
-				when:  e.when
+				for w in ["from", "given", "outside", "when"] {(w): e[w]}
 				if e.member != "" {member: e.member}
 				calls: [for c in e.calls {name: c.name, reply: c.reply}]
-				if v.many == "one" {
-					fields: [for f, _ in e.then {
-						f
-					}]
-				}
-				if v.many == "set" {
-					fields: [for _, r in e.then for f, _ in r {
-						f
-					}]
-				}
-				if v.many == "list" {
-					fields: [for r in e.then for f, _ in r {
-						f
-					}]
-				}
+				fields: [for r in {one: [e.then], set: e.then, list: e.then}[v.many] for f, _ in r {
+					f
+				}]
 			}
 		}}
 	}

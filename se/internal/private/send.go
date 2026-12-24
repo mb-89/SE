@@ -1,6 +1,7 @@
 package private
 
 import (
+	"cmp"
 	"fmt"
 	"path"
 	"regexp"
@@ -109,12 +110,9 @@ func (l *List) Send(address string, texts []Text) error {
 
 // Where gives the path of the private list of c; `~/` is the folder home.
 func (c Config) Where(home string) string {
-	p := c.List
-	if p == "" {
-		p = DefaultList
-	}
-	if strings.HasPrefix(p, "~/") {
-		p = path.Join(home, p[2:])
+	p := cmp.Or(c.List, DefaultList)
+	if rest, ok := strings.CutPrefix(p, "~/"); ok {
+		return path.Join(home, rest)
 	}
 	return p
 }

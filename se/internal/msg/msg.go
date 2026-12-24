@@ -2,6 +2,7 @@ package msg
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -69,30 +70,15 @@ func NameOf(m Message) string {
 	return strings.ToLower(t.Elem().Name())
 }
 
-// Fields gives each JSON field of the type of m and whether it is optional (omitempty or omitzero). A field of an
-// embedded struct is shadowed by a field of the same name further out, as in encoding/json.
+// Fields gives each JSON field of the type of m and whether it is optional (omitempty or omitzero).
 func Fields(m Message) map[string]bool {
 	out := map[string]bool{}
-	var walk func(t reflect.Type, outer bool)
-	walk = func(t reflect.Type, outer bool) {
-		for i := 0; i < t.NumField(); i++ {
-			f := t.Field(i)
-			if f.Anonymous {
-				continue
-			}
-			tag := strings.Split(f.Tag.Get("json"), ",")
-			if _, seen := out[tag[0]]; seen && !outer {
-				continue
-			}
-			out[tag[0]] = optional(f.Tag.Get("json"))
-		}
-		for i := 0; i < t.NumField(); i++ {
-			if f := t.Field(i); f.Anonymous {
-				walk(f.Type, false)
-			}
-		}
+	t := reflect.TypeOf(m).Elem()
+	for i := range t.NumField() {
+		tag := t.Field(i).Tag.Get("json")
+		name, _, _ := strings.Cut(tag, ",")
+		out[name] = optional(tag)
 	}
-	walk(reflect.TypeOf(m).Elem(), true)
 	return out
 }
 
@@ -165,7 +151,7 @@ func head(data []byte) (string, error) {
 	rv, ok := raw["v"]
 	if !ok || json.Unmarshal(rv, &v) != nil || v != math.Trunc(v) {
 		return "", Refuse(errid.MsgContractFrame,
-			fmt.Sprintf("the %s message has no whole version: v is %s", name, orNone(rv)),
+			fmt.Sprintf("the %s message has no whole version: v is %s", name, cmp.Or(string(rv), "missing")),
 			fmt.Sprintf("v is %d", want),
 			fmt.Sprintf("the sender must stamp v %d; send the message with msg.Encode", want)).See(Contracts)
 	}
@@ -178,13 +164,6 @@ func head(data []byte) (string, error) {
 			fmt.Sprintf("%s with v %d", name, want), remedy).See(Contracts)
 	}
 	return name, nil
-}
-
-func orNone(b json.RawMessage) string {
-	if b == nil {
-		return "missing"
-	}
-	return string(b)
 }
 
 // body decodes data into m strictly.
@@ -265,10 +244,7 @@ func (r *Refusal) With(detail map[string]any) *Refusal {
 
 // Error gives the refusal as one line.
 func (r *Refusal) Error() string {
-	s := fmt.Sprintf("refused: %s. Expected: %s. Remedy: %s.", r.Cause, r.Expectation, r.Remedy)
-	if r.ID != nil {
-		s = "refused: " + r.ID.String() + ": " + strings.TrimPrefix(s, "refused: ")
-	}
+	s := fmt.Sprintf("refused: %s. Expected: %s. Remedy: %s.", WithID(errid.Text(r.ID), r.Cause), r.Expectation, r.Remedy)
 	if r.Link != "" {
 		s += " See " + r.Link + "."
 	}

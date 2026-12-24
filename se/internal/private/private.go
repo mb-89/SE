@@ -209,7 +209,7 @@ type Config struct {
 // alone: the patterns still hold.
 func Load(c Config, home string, read func(string) ([]byte, error)) (*List, error) {
 	b, err := read(c.Where(home))
-	if errors.Is(err, fs.ErrNotExist) {
+	if errors.Is(err, fs.ErrNotExist) || errors.Is(err, sio.ErrNotFound) {
 		return Public(), nil
 	}
 	if err != nil {
@@ -221,13 +221,7 @@ func Load(c Config, home string, read func(string) ([]byte, error)) (*List, erro
 // LoadFrom is Load with the I/O parts x. The daemon knows the home folder of the person by the environment only.
 func LoadFrom(x sio.IO, c Config) (*List, error) {
 	home := cmp.Or(x.Home, sio.Home(x.Env))
-	l, err := Load(c, home, func(p string) ([]byte, error) {
-		b, err := x.Files.Read(p)
-		if errors.Is(err, sio.ErrNotFound) {
-			return nil, fs.ErrNotExist
-		}
-		return b, err
-	})
+	l, err := Load(c, home, x.Files.Read)
 	if err != nil {
 		return nil, err
 	}

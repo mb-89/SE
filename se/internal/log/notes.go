@@ -46,21 +46,22 @@ func (n *Notes) Local(ask msg.Message) ([]msg.Message, error) {
 		return nil, err
 	}
 	a := ask.(*msg.Note)
-	if a.Op == "list" {
-		n.mu.Lock()
-		defer n.mu.Unlock()
-		return n.list()
-	}
-	if err := noteID(a.ID); err != nil {
+	if err := noteID(a.ID); err != nil && a.Op != "list" {
 		return nil, err
 	}
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	switch a.Op {
+	case "list":
+		return n.list()
 	case "keep":
 		return n.keep(a)
 	case "return":
-		kept, err := n.get(a.ID)
+		kept, err := n.load(a.ID)
+		if err == nil && kept == nil {
+			err = msg.Refuse(errid.NotesNotFound, "no local note "+a.ID, "a kept note",
+				"ask for a note that was kept with notes/local; it may have been deleted")
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -85,8 +86,7 @@ func (n *Notes) keep(a *msg.Note) ([]msg.Message, error) {
 	bare := msg.Note{ID: a.ID, Session: a.Session, Step: a.Step, Path: a.Path, Disposition: a.Disposition} // the answer has no text
 	whole := bare
 	whole.Text = a.Text
-	note := &whole
-	data, err := msg.Encode(note)
+	data, err := msg.Encode(&whole)
 	if err != nil {
 		return nil, err
 	}
@@ -99,7 +99,7 @@ func (n *Notes) keep(a *msg.Note) ([]msg.Message, error) {
 			return nil, storeRefusal(a.ID, err)
 		}
 		n.count()
-	case *old != *note:
+	case *old != whole:
 		return nil, msg.Refuse(errid.NotesTaken, "notes/local keeps another note under the id "+a.ID,
 			"one note per id", "give the new note a new id; the kept note stays")
 	}
@@ -126,16 +126,6 @@ func (n *Notes) list() ([]msg.Message, error) {
 		out = append(out, &msg.Note{ID: id, Session: kept.Session, Step: kept.Step, Path: kept.Path})
 	}
 	return out, nil
-}
-
-// get reads the kept note id. A missing note is refused with Q5.
-func (n *Notes) get(id string) (*msg.Note, error) {
-	kept, err := n.load(id)
-	if err == nil && kept == nil {
-		return nil, msg.Refuse(errid.NotesNotFound, "no local note "+id, "a kept note",
-			"ask for a note that was kept with notes/local; it may have been deleted")
-	}
-	return kept, err
 }
 
 // load reads the kept note id, without its op; nil when there is none.

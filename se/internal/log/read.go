@@ -75,8 +75,7 @@ func (l *Log) Lines(session string) (Lines, error) {
 	var b strings.Builder
 	l.mu.Lock()
 	err := l.stream.Read(Subject(session), func(line string) error {
-		b.WriteString(line)
-		b.WriteString("\n")
+		b.WriteString(line + "\n")
 		return nil
 	})
 	l.mu.Unlock()

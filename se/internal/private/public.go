@@ -32,12 +32,8 @@ func serviceEmails() []string {
 func notPlaceholder(g int, generic []string) func([]string) bool {
 	return func(groups []string) bool {
 		name := groups[g]
-		for _, s := range placeholderStarts() {
-			if strings.HasPrefix(name, s) {
-				return false
-			}
-		}
-		return !slices.Contains(generic, strings.ToLower(name))
+		return !slices.Contains(generic, strings.ToLower(name)) &&
+			!slices.ContainsFunc(placeholderStarts(), func(s string) bool { return strings.HasPrefix(name, s) })
 	}
 }
 

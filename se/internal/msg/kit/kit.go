@@ -142,10 +142,9 @@ func Refused(t T, err error) *msg.Refusal {
 		return nil
 	}
 	var empty []string
-	for _, p := range []struct{ name, v string }{{"cause", r.Cause}, {"expectation", r.Expectation},
-		{"remedy", r.Remedy}} {
-		if strings.TrimSpace(p.v) == "" {
-			empty = append(empty, p.name)
+	for _, p := range [][2]string{{"cause", r.Cause}, {"expectation", r.Expectation}, {"remedy", r.Remedy}} {
+		if strings.TrimSpace(p[1]) == "" {
+			empty = append(empty, p[0])
 		}
 	}
 	if len(empty) > 0 {
