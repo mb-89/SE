@@ -42,7 +42,7 @@ func SetKey(b []byte, module, key string, v *yaml.Node) ([]byte, error) {
 // Unset gives the settings file b without key, at the top and in the entry of its module, and without a map that then holds
 // nothing; the rest of the file stays as it is.
 func Unset(b []byte, module, key string) ([]byte, error) {
-	return without(b, []string{key, moduleKeys + module + "." + key})
+	return without(b, []string{key, "components.se.config." + module + "." + key})
 }
 
 // without gives the settings file b without the keys, each as a path from the top; b itself where it has none of them.
