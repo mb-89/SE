@@ -101,7 +101,7 @@
     look:
       - told: 8
   want:
-    stdout_contains: ['sentinel.git.force-push = off (session, person: spike, thrown away tomorrow)']
+    stdout_contains: ['rule.prc-016.level = off (session, person: spike, thrown away tomorrow)']
   status: ready
   note: 'Each rule has its line with the reason.'
 - id: S3.1.u4.e2
