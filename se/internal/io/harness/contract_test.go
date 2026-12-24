@@ -12,6 +12,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/harness/chatwords"
+	"se/internal/io/port"
 )
 
 // recorded reads the events recorded from the real harness (wave 0).
@@ -175,7 +176,7 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			t.Fatalf("no chat: %q %v", in, err)
 		}
 		e.Chat, e.Dialect = "c1", "copilot"
-		if _, err := h.Door(e, "se cfg get process.size"); !errors.Is(err, sio.ErrNoRewrite) {
+		if _, err := h.Door(e, "se cfg get process.size"); !errors.Is(err, port.ErrNoRewrite) {
 			t.Fatalf("copilot: %v", err)
 		}
 	})
@@ -394,7 +395,7 @@ func TestFakeMakeAndRecord(t *testing.T) {
 // answers ErrNoEnvFile (pilot finding: se was not on the agent's PATH).
 func TestFakePath(t *testing.T) {
 	f := NewFake(nil)
-	if err := f.Path(map[string]string{}, "/h/.se/bin"); !errors.Is(err, sio.ErrNoEnvFile) {
+	if err := f.Path(map[string]string{}, "/h/.se/bin"); !errors.Is(err, port.ErrNoEnvFile) {
 		t.Fatalf("no file: %v", err)
 	}
 	if err := f.Path(map[string]string{"CLAUDE_ENV_FILE": "/t/env.sh"}, "/h/.se/bin"); err != nil {
@@ -410,7 +411,7 @@ func TestRealPath(t *testing.T) {
 		t.Skip("real module: set SE_REAL=1")
 	}
 	h := NewReal("/work", map[string]string{})
-	if err := h.Path(map[string]string{}, "/h/.se/bin"); !errors.Is(err, sio.ErrNoEnvFile) {
+	if err := h.Path(map[string]string{}, "/h/.se/bin"); !errors.Is(err, port.ErrNoEnvFile) {
 		t.Fatalf("no file: %v", err)
 	}
 	p := filepath.Join(t.TempDir(), "env.sh")

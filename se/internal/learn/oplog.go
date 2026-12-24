@@ -78,7 +78,7 @@ func unwritten(x sio.IO) []string {
 
 // callInto makes the call name with args and reads its result into out, through JSON.
 func callInto(x sio.IO, name, args string, out any) error {
-	r, err := api.Call(x, name, json.RawMessage(args))
+	r, err := x.Call(name, json.RawMessage(args))
 	if err != nil {
 		return err
 	}

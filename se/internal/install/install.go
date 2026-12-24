@@ -24,6 +24,7 @@ import (
 	"se/internal/gate"
 	sio "se/internal/io"
 	"se/internal/io/files/owns"
+	"se/internal/io/port"
 	"se/internal/io/releases"
 	"se/internal/io/statedir/where"
 )
@@ -830,7 +831,7 @@ func (s *setup) remove(name string) cli.Answer {
 // byHand is the command that removes a package by hand.
 func (s *setup) byHand(name string) string {
 	if s.source == "winget" {
-		return "winget uninstall --id " + sio.WingetID(name)
+		return "winget uninstall --id " + port.WingetID(name)
 	}
 	return "apt remove " + name
 }
@@ -890,7 +891,7 @@ func (s *setup) removeAll(yes bool) cli.Answer {
 		}
 	}
 	var own []string // what the project of this folder keeps for itself
-	for _, p := range []string{recordPath, sio.LocalFile} {
+	for _, p := range []string{recordPath, port.LocalFile} {
 		if _, err := s.x.Files.Read(p); s.x.Dir != "" && !errors.Is(err, sio.ErrNotFound) {
 			own = append(own, p)
 		}

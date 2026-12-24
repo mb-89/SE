@@ -20,6 +20,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/harness/chatwords"
+	"se/internal/io/port"
 	"se/internal/learn/live"
 	"se/internal/learn/notes"
 	"se/internal/learn/retro"
@@ -214,7 +215,7 @@ func RunRetro(x sio.IO, ask Ask) (Retro, error) {
 	if err != nil {
 		return Retro{}, fmt.Errorf("%s cannot be listed: %w", retrosDir, err)
 	}
-	r := retro.Report{Number: last.Retro + 1, Since: last.At, Notes: -1, NoIssues: !sio.HasFlow(x.Files)}
+	r := retro.Report{Number: last.Retro + 1, Since: last.At, Notes: -1, NoIssues: !port.HasFlow(x.Files)}
 	r.NotChecked = append(r.NotChecked, retro.Missing{What: "the field reports", Why: "each one stands in the issue of its work, and SE does not read GitHub",
 		Remedy: "read the last chapter of each issue that is done"})
 	readNotes(x, &r, clean)
@@ -1041,7 +1042,7 @@ func AddFindings(x sio.IO, text string) (Retro, error) {
 	if err := writeRecord(x.Files, dir, last); err != nil {
 		return Retro{}, err
 	}
-	issues := sio.HasFlow(x.Files)
+	issues := port.HasFlow(x.Files)
 	files := retro.Renewed(string(manifest), last.Facts, n, cs, ds, issues)
 	if len(last.Notes) > 0 {
 		maps.Copy(files, retro.Settled(last.Notes))
@@ -1169,7 +1170,7 @@ func buildPage(x sio.IO, dir string) (page, how string) {
 		return "", byHand
 	}
 	if !x.Files.Folder(sio.ObsStyle(x.Env)) {
-		byHand += "\nobs-html needs its style, and " + sio.ObsStyle(x.Env) + " is no folder: " + sio.GetObs
+		byHand += "\nobs-html needs its style, and " + sio.ObsStyle(x.Env) + " is no folder: " + port.GetObs
 	}
 	for _, s := range steps { // unbatched: two look-ups on this machine
 		if !x.Programs.OnPath(s[0], x.Env) {

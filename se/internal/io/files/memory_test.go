@@ -434,7 +434,7 @@ func TestRealPatientReaderOpensANewFileOnce(t *testing.T) {
 // for that read only: the next change in the same tick is not missed.
 func TestRealHurriedReaderWaitsForNothing(t *testing.T) {
 	top, file := project(t)
-	f := sio.Hurried(Patient(Real{Root: top, Memory: NewMemory()})).(Real)
+	f := sio.Hurried(sio.Patient(Real{Root: top, Memory: NewMemory()})).(Real)
 	if f.patient {
 		t.Error("the hurried reader is patient")
 	}

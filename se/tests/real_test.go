@@ -22,7 +22,6 @@ import (
 	"time"
 
 	"se/internal/agent"
-	"se/internal/api"
 	"se/internal/app"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -372,7 +371,7 @@ func (w *realWorld) run(t *testing.T, c *Case, r Run) result {
 				return result{}
 			})
 		}
-		v, err := api.Call(app.WithCalls(w.io(c, vars)), r.Call, r.Args)
+		v, err := app.WithCalls(w.io(c, vars)).Call(r.Call, r.Args)
 		return result{Value: v, Err: err}
 	case r.Agent != "":
 		return w.agent(t, c, r)

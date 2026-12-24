@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"se/internal/agent"
-	"se/internal/api"
 	"se/internal/hub"
 	"se/internal/io/clock"
 	"se/internal/msg"
@@ -61,7 +60,7 @@ func TestRedRightReason(t *testing.T) {
 	s := world(nil)
 	for name, r := range map[string]Result{
 		"exit 3":             {Exit: 3, Stderr: "se: not implemented: new: not built yet: no element of this build answers project/new"},
-		"api":                {Err: fmt.Errorf("E2.setting: %w", api.ErrNotImplemented)},
+		"api":                {Err: fmt.Errorf("E2.setting: %w", sio.ErrNoCall)},
 		"not built refusal":  {Err: msg.Refuse(nil, "not built yet: no element of this build answers item/plan", "e", "r")},
 		"no responder (hub)": {Err: noResponder(t)},
 		"no responder (cli)": {Exit: 2, Stderr: "se: no responder answers log/append\nremedy: run the command again"},

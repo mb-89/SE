@@ -13,6 +13,7 @@ import (
 	"cmp"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"time"
 
@@ -327,14 +328,18 @@ func (x IO) Path(p string) string { return port.From(x.Dir, p) }
 // Calls maps a call name ("E2.setting") to its function.
 type Calls map[string]func(x IO, args json.RawMessage) (any, error)
 
-// Offer gives the call name of x.Calls, or nil. A call gets the I/O modules of the caller: the real ones in `se`, the fakes
-// in a test.
-func (x IO) Offer(name string) func(args json.RawMessage) (any, error) {
+// ErrNoCall is the stand-in answer of every call that no element has registered yet. It is no ErrNotImplemented: that one says that a fake
+// has no answer.
+var ErrNoCall = errors.New("not implemented")
+
+// Call runs the call name of x.Calls, or answers ErrNoCall. A call gets the I/O modules of the caller: the real ones in `se`, the
+// fakes in a test.
+func (x IO) Call(name string, args json.RawMessage) (any, error) {
 	f, ok := x.Calls[name]
 	if !ok {
-		return nil
+		return nil, fmt.Errorf("%s: %w", name, ErrNoCall)
 	}
-	return func(args json.RawMessage) (any, error) { return f(x, args) }
+	return f(x, args)
 }
 
 // Repo gives the files and the Git of x, for who reads a repository and its remotes alone.

@@ -7,8 +7,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	sio "se/internal/io"
 	"se/internal/io/files/owns"
+	sio "se/internal/io/port"
 )
 
 // This file lets the parts of a process use one look at the working tree again. Each look is a start of git, and at the start of a session five

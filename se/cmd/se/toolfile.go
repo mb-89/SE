@@ -8,9 +8,9 @@ import (
 
 	"se/internal/gate"
 	"se/internal/install"
-	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/harness"
+	sio "se/internal/io/port"
 	"se/internal/io/programs"
 	"se/internal/module"
 	"se/internal/module/world"
