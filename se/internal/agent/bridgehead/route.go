@@ -131,7 +131,13 @@ func (b Bridge) Route(harness string, body []byte, header func(key string) strin
 	missed := sync.OnceFunc(func() {
 		b.Missed.add(1)
 		if b.Missed != nil { // no answer waits for the line, and none breaks with it
-			b.Missed.scans.Go(func() { _ = host.Caught(func() { b.passed(ev.Cwd) }) })
+			b.Missed.scans.Go(func() {
+				_ = host.Caught(func() {
+					if p, ok := b.At(ev.Cwd); ok && ev.Cwd != "" && p.project() && p.Passed != nil {
+						p.Passed(1, "the sentinel gave no verdict in time")
+					}
+				})
+			})
 		}
 	})
 	var a sio.Answer // the route writes it, and nobody reads it before the route ended
@@ -169,16 +175,6 @@ func (b Bridge) withLate(event string, ev sio.Event, a sio.Answer) sio.Answer {
 	}
 	_ = json.Unmarshal(ev.Raw, &m)
 	return with(sio.Answer{Event: ev.Kind, Context: b.Late(ev.Chat, m.Agent, ev.Kind == "prompt")}, a)
-}
-
-// passed keeps in the log of the project at cwd that a tool call passed with no verdict.
-func (b Bridge) passed(cwd string) {
-	if cwd == "" {
-		return
-	}
-	if p, ok := b.At(cwd); ok && p.project() && p.Passed != nil {
-		p.Passed(1, "the sentinel gave no verdict in time")
-	}
 }
 
 // scan counts the calls of the transcript that got no answer, and gives the checks each file that such an edit wrote.

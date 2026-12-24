@@ -41,11 +41,8 @@ func languageServer(h host.Host) *lsp.Server {
 	return lsp.New(lsp.Options{Version: releases.This(), Clock: clock.Real{}, Pause: readPause, Catalog: func() (msg.Names, []*resolve.Manifest, error) { return catalog(world.Modules(h.Env)) },
 		At: func(dir string) (lsp.Place, bool, bool) {
 			at := vcs.At(dir)
-			if !at.Known() { // git did not say in time
-				return lsp.Place{}, false, true
-			}
-			if at.Dir == "" {
-				return lsp.Place{}, false, false
+			if !at.Known() || at.Dir == "" { // not known: git did not say in time
+				return lsp.Place{}, false, !at.Known()
 			}
 			fs := gate.Files(agent.ModuleName, h.Env, world.Disk(h.Memory, h.Env, at.Dir), h.Refused)
 			if !sio.IsProject(fs) { // SE keeps no findings there (C13)

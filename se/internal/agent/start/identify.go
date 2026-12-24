@@ -3,6 +3,7 @@
 package start
 
 import (
+	"cmp"
 	"encoding/json"
 	"slices"
 	"strings"
@@ -58,10 +59,7 @@ func BarShows(dialect string, env map[string]string, fs Reader) bool {
 
 // config gives Claude Code's config folder: CLAUDE_CONFIG_DIR, else .claude in the home folder.
 func config(env map[string]string) string {
-	if d := env["CLAUDE_CONFIG_DIR"]; d != "" {
-		return strings.TrimRight(d, "/\\")
-	}
-	return sio.Home(env) + "/.claude"
+	return strings.TrimRight(cmp.Or(env["CLAUDE_CONFIG_DIR"], sio.Home(env)+"/.claude"), "/\\")
 }
 
 // Identify gives SE's identity (I2, I3): SE's version, help, and the README of the installed folder when it is

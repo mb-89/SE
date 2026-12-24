@@ -43,6 +43,15 @@ type Above struct {
 	written map[string]Feed            // what stands in the file; nil: not read yet. Only the daemon writes it
 }
 
+// hold locks a, with its maps made, and gives the unlock.
+func (a *Above) hold() (free func()) {
+	a.mu.Lock()
+	if a.feeds == nil {
+		a.feeds, a.folders, a.plain = map[string]Feed{}, map[string][]Below{}, map[string]map[string]bool{}
+	}
+	return a.mu.Unlock
+}
+
 func (a *Above) changed() {
 	if a.News != nil {
 		a.News()
@@ -51,8 +60,7 @@ func (a *Above) changed() {
 
 // Left says that the project at top has no feed any more.
 func (a *Above) Left(top string) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
+	defer a.hold()()
 	delete(a.feeds, filepath.ToSlash(top))
 	a.changed()
 }
@@ -67,24 +75,21 @@ type Below struct {
 // folder yet. A call that ended (ended) can also have made a project: it looks while the folder has none, and when it came
 // from the project own, one folder down, that the last look did not find ("": from none). Else a tool call reads no folder.
 func (a *Above) Looks(folder, own string, ended bool) bool {
-	a.mu.Lock()
-	defer a.mu.Unlock()
+	defer a.hold()()
 	ps, known := a.folders[folder]
 	return !known || ended && (len(ps) == 0 || own != "" && !slices.ContainsFunc(ps, func(p Below) bool { return p.Name == own }))
 }
 
 // OfSE says whether this daemon knows a project of SE below the folder.
 func (a *Above) OfSE(folder string) bool {
-	a.mu.Lock()
-	defer a.mu.Unlock()
+	defer a.hold()()
 	return slices.ContainsFunc(a.folders[folder], func(p Below) bool { return p.Step != Flow })
 }
 
 // New gives those of names, all that is in the folder now, that a tool call has to look at: the ones that Without did not
 // keep. A folder can hold many checkouts of others, and a tool call must not open each one again.
 func (a *Above) New(folder string, names []string) []string {
-	a.mu.Lock()
-	defer a.mu.Unlock()
+	defer a.hold()()
 	return slices.DeleteFunc(slices.Clone(names), func(n string) bool { return a.plain[folder][n] })
 }
 
@@ -95,19 +100,14 @@ func (a *Above) Without(folder string, names []string, full func(name string) bo
 	for _, n := range names {
 		is[n] = full(n)
 	}
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	if a.plain == nil {
-		a.plain = map[string]map[string]bool{}
-	}
+	defer a.hold()()
 	a.plain[folder] = is
 }
 
 // Names gives the names under which this daemon knows the folder, or a feed of it stands, also of the daemon before: a
 // session asks by the name that it started with. With look it asks the disk whether another name is of the same folder.
 func (a *Above) Names(folder string, look bool) []string {
-	a.mu.Lock()
-	defer a.mu.Unlock()
+	defer a.hold()()
 	names := maps.Clone(a.read())
 	for k := range a.folders { // one with no project yet has no feed
 		names[k] = Feed{}
@@ -119,18 +119,13 @@ func (a *Above) Names(folder string, look bool) []string {
 
 // Start writes the feed "".
 func (a *Above) Start() error {
-	a.mu.Lock()
-	defer a.mu.Unlock()
+	defer a.hold()()
 	return a.write()
 }
 
 // Watch keeps the feed of the folder above the projects ps. With no project the folder has no feed.
 func (a *Above) Watch(folder string, ps []Below) error {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	if a.folders == nil {
-		a.folders = map[string][]Below{}
-	}
+	defer a.hold()()
 	for i := range ps {
 		ps[i].Top = filepath.ToSlash(ps[i].Top)
 	}
@@ -140,11 +135,7 @@ func (a *Above) Watch(folder string, ps []Below) error {
 
 // Take gets the feed f of the project at top.
 func (a *Above) Take(top string, f Feed) error {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	if a.feeds == nil {
-		a.feeds = map[string]Feed{}
-	}
+	defer a.hold()()
 	top = filepath.ToSlash(top) // the hub names it as the system does
 	if old, ok := a.feeds[top]; !ok || !reflect.DeepEqual(old, f) {
 		a.changed()

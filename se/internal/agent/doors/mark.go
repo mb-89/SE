@@ -132,15 +132,12 @@ const maxPage = 16 << 20
 
 // on gives the text s with the change.
 func (c change) on(s string) string {
-	n := 1
-	if c.All {
-		n = -1
-	}
 	if c.Old == "" && s != "" {
 		return s
 	}
-	if n < 0 && len(c.New) > 0 {
-		n = 1 + maxPage/len(c.New)
+	n := 1
+	if c.All {
+		n = 1 + maxPage/max(1, len(c.New))
 	}
 	return strings.Replace(s, c.Old, c.New, n)
 }

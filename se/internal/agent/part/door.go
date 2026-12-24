@@ -1,6 +1,7 @@
 package part
 
 import (
+	"cmp"
 	"fmt"
 	"maps"
 	"path/filepath"
@@ -144,12 +145,8 @@ func (c Commands) openDoor(h host.Host, socket *localdoor.Socket, above *statusb
 // machineFinding gives the critical machine finding of the door's refusal r (HUB1.9 F7): a taken port or a broken
 // hook.json. The person sees it in the C count and in se status C, with its remedy (ER1).
 func machineFinding(r *msg.Refusal) msg.Finding {
-	link := r.Link
-	if link == "" {
-		link = "se help " + r.ID.String()
-	}
-	return msg.Finding{ID: r.ID.String(), Rule: r.ID.String(), Severity: "critical", Cause: r.Cause, Expectation: r.Expectation,
-		Remedy: r.Remedy, Link: link}
+	id := r.ID.String()
+	return msg.Finding{ID: id, Rule: id, Severity: "critical", Cause: r.Cause, Expectation: r.Expectation, Remedy: r.Remedy, Link: cmp.Or(r.Link, "se help "+id)}
 }
 
 // unanswered gives the machine finding of n tool calls that ran with no verdict of the sentinel. Its remedy holds the

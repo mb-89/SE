@@ -30,28 +30,18 @@ type Above struct {
 	Same func(a, b string) bool
 }
 
-// project gives the place of the SE project below the folder cwd in which the session worked last. It reads nothing of the
-// folder: a prompt asks it.
-func (b Bridge) project(chat, cwd string) (Place, bool) {
-	if b.Above == nil {
-		return Place{}, false
-	}
-	top := b.Above.Last(chat)
-	up := path.Dir(filepath.ToSlash(top))
-	if top == "" || up != path.Clean(filepath.ToSlash(cwd)) && !b.Above.Same(up, cwd) {
-		return Place{}, false
-	}
-	q, ok := b.At(top)
-	return q, ok && q.Hub != nil && q.project()
-}
-
-// step gives the step context of the project in which the session works, at a prompt and at a start in the folder above it;
-// nothing for none. The first line names the project.
+// step gives the step context of the SE project in which the session worked last, at a prompt and at a start in the folder above
+// it; nothing for none. The first line names the project. It reads nothing of the folder.
 func (b Bridge) step(ev sio.Event) (a sio.Answer) {
-	if ev.Kind != "prompt" && ev.Kind != "session-start" {
+	if b.Above == nil || ev.Kind != "prompt" && ev.Kind != "session-start" {
 		return a
 	}
-	if q, ok := b.project(ev.Chat, ev.Cwd); ok {
+	top := b.Above.Last(ev.Chat)
+	up := path.Dir(filepath.ToSlash(top))
+	if top == "" || up != path.Clean(filepath.ToSlash(ev.Cwd)) && !b.Above.Same(up, ev.Cwd) {
+		return a
+	}
+	if q, ok := b.At(top); ok && q.Hub != nil && q.project() {
 		if a = q.guide(ev); a.Context != "" {
 			a.Context = "[SE] the project " + path.Base(q.Top) + ", in which this session worked last:\n" + a.Context
 		}
@@ -170,7 +160,7 @@ func withInput(ev sio.Event, key, value string) sio.Event {
 // name the project (cli.InOption; a person who types has no cd); or the refusal that names the choices. A command of no
 // project, and one that the agent does, stay with p.
 func (b Bridge) typedAbove(ev sio.Event, p Place) (Place, sio.Event, *sio.Answer) {
-	if b.Above == nil || ev.Kind != "typed-command" || !typed.Asks(ev.Name, p.Tools) {
+	if b.Above == nil || ev.Kind != "typed-command" || !typed.Asks(ev.Name, p.tools) {
 		return p, ev, nil
 	}
 	dir, ps := b.above(ev.Cwd)

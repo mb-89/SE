@@ -84,8 +84,7 @@ func Lines(file, rule string, in any) (lines []string, err error) {
 // memory is in the daemon only: after a restart, the next prompt gives the block once more. Its zero value is ready;
 // a nil Guide gives the block at each session start and nothing at a prompt.
 type Guide struct {
-	mu   sync.Mutex
-	last map[string]string // by chat: the step whose block the chat got last
+	last sync.Map // by chat: the step whose block the chat got last
 }
 
 // Context gives the lines of the step context for the hook event kind of chat: at a session start always (with
@@ -100,17 +99,10 @@ func (g *Guide) Context(p sio.HubPort, chat, kind, source string) []string {
 	if err != nil {
 		return nil
 	}
-	if g == nil {
-		return lines
+	if g != nil {
+		if last, _ := g.last.Swap(chat, step); kind == "prompt" && last == step {
+			return nil
+		}
 	}
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	if g.last == nil {
-		g.last = map[string]string{}
-	}
-	if kind == "prompt" && g.last[chat] == step {
-		return nil
-	}
-	g.last[chat] = step
 	return lines
 }

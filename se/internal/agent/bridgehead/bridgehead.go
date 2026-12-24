@@ -85,6 +85,14 @@ func (p Place) Answer(ev sio.Event, env map[string]string) sio.Answer {
 	return sio.Answer{}
 }
 
+// tools gives the commands that a person can type at the place.
+func (p Place) tools() (*resolve.Registry, error) {
+	if p.Tools == nil {
+		return resolve.Default()
+	}
+	return p.Tools()
+}
+
 // typed answers a typed command of SE that does not need the agent (AB6); the settings of the chat come first.
 func (p Place) typed(ev sio.Event, env map[string]string) sio.Answer {
 	var back sio.Answer
@@ -93,11 +101,7 @@ func (p Place) typed(ev sio.Event, env map[string]string) sio.Answer {
 			return back
 		}
 	}
-	of := p.Tools
-	if of == nil {
-		of = resolve.Default
-	}
-	tools, err := of()
+	tools, err := p.tools()
 	if err != nil {
 		return sio.Answer{Event: ev.Kind, Block: true, Reason: cli.RefusedLine(err)}
 	}

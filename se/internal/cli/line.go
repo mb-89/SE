@@ -737,14 +737,8 @@ const (
 // them are not known for a moment: it waits for them, and shows ? only for what nobody can say.
 func (l Line) workState(p sio.HubPort, stderr io.Writer) (sio.Value, *msg.State, error) {
 	read := func() (sio.Value, *msg.State, error) {
-		s := &msg.State{Values: map[string]any{}}
 		v, err := p.Read(tally.Name)
-		for _, m := range v.Messages {
-			if st, ok := m.(*msg.State); ok {
-				s = st
-			}
-		}
-		return v, s, err
+		return v, cmp.Or(tally.StateOf(v), &msg.State{Values: map[string]any{}}), err
 	}
 	v, s, err := read()
 	// With no value the part that writes it does not run, and the hub has waited for it: the checks would not answer either.

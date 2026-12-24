@@ -74,16 +74,6 @@ type Files interface {
 // add puts text behind the state text.
 func (f *Feed) add(text string) { f.Step = strings.TrimPrefix(f.Step+"; "+text, "; ") }
 
-// stateOf gives the last state message of work/state; nil for none.
-func stateOf(v sio.Value) (s *msg.State) {
-	for _, m := range v.Messages {
-		if st, ok := m.(*msg.State); ok {
-			s = st
-		}
-	}
-	return s
-}
-
 // Render gives the feed of the values work/state and install/record. A work/state of a newer major version is
 // refused (Q5); the feed then says so and shows no count.
 func Render(state, record sio.Value) (Feed, error) {
@@ -95,7 +85,7 @@ func Render(state, record sio.Value) (Feed, error) {
 			}
 		}
 	}
-	s := stateOf(state)
+	s := tally.StateOf(state)
 	if s == nil || !state.Provided {
 		return f, nil
 	}
@@ -179,7 +169,7 @@ func Refresh(h sio.Hub, fs Files, now time.Time, n Notes) (Feed, error) {
 	} else {
 		state, err = p.Read(StateName)
 		failed(err)
-		if s := stateOf(state); s != nil {
+		if s := tally.StateOf(state); s != nil {
 			failed(tally.Critical(p, s))
 		}
 		record, err = p.Read(RecordName)
@@ -188,7 +178,7 @@ func Refresh(h sio.Hub, fs Files, now time.Time, n Notes) (Feed, error) {
 	f, err := Render(state, record)
 	failed(err)
 	n.apply(&f)
-	if s := stateOf(state); s != nil {
+	if s := tally.StateOf(state); s != nil {
 		if text, age := tally.QueueAge(s, now); age >= oldQueue {
 			f.add(text)
 		}

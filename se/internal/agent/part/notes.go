@@ -27,15 +27,12 @@ const notesEvery = Look / 2
 // the disk of another. A foreign project has none of them. Who asks for the same workspace shares one answer: the feed and the hooks
 // ask at the same moment when a session starts.
 func (c Commands) bandNotes(mem *files.Memory, env map[string]string, now sio.Clock, door func() int, told func(error)) func(top string) func() statusbar.Notes {
-	var one sync.Mutex
-	tops := map[string]func() statusbar.Notes{}
+	var tops sync.Map
 	return func(top string) func() statusbar.Notes {
-		one.Lock()
-		defer one.Unlock()
-		if tops[top] == nil {
-			tops[top] = c.notesOf(now, door, func() (sio.IO, bool) { return notesIO(mem, env, top, told) })
-		}
-		return tops[top]
+		n, _ := tops.LoadOrStore(top, sync.OnceValue(func() func() statusbar.Notes {
+			return c.notesOf(now, door, func() (sio.IO, bool) { return notesIO(mem, env, top, told) })
+		}))
+		return n.(func() func() statusbar.Notes)()
 	}
 }
 
