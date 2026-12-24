@@ -8,3 +8,5 @@
 - **What follows:** a step of `place` holds the step of the queue (`work/state.Step`) and does not copy its eight fields. The state of the project holds the states of the queue
   in the same way.
 - **How it comes back:** take the commit back.
+- **The connections:** the fields of a step and of the states count for the queue now, not for `state`. So `app -> state` went from 79 to 55 names, and `app -> work` from 19 to 31.
+  All connections between modules together went from 1713 to 1692.
