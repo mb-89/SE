@@ -35,7 +35,7 @@ package msg
 		from: {story: "story-03-continue-a-project", line: "se status"}
 		given: {
 			"steps/resolved":  #Fixture & {fixture: "step/brake-test-rig-iteration-2-step-3.2.yaml"}
-			"findings/checks": #Fixture & {fixture: "finding/i2-w1.yaml"}
+			"findings/sentinel": #Fixture & {fixture: "finding/i2-w1.yaml"}
 			"notes/open":      #Fixture & {fixture: "note/two-open.yaml"}
 			"trace/current":   #Fixture & {fixture: "trace/four-issues.yaml"}
 			"work/packages":   #Fixture & {fixture: "package/three-waiting.yaml"}
@@ -84,7 +84,7 @@ package msg
 	errors: "an open error finding": {
 		given: {
 			"session/events":  {"w-12": {event: "start", role: "worker", package: "WP-12", harness: "claude-code"}}
-			"findings/checks": #Fixture & {fixture: "finding/a-link-that-names-no-item.yaml"}
+			"findings/sentinel": #Fixture & {fixture: "finding/a-link-that-names-no-item.yaml"}
 		}
 		ask:            {args: {}, actor: "agent", session: "w-12"}
 		outside_assume: false

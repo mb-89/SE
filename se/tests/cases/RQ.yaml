@@ -196,7 +196,7 @@
       - HEAD
       - origin/main
       - .se
-      - '{hub}/findings/checks'
+      - '{hub}/findings/sentinel'
   status: ready
   note: 'Release suite: the real agent on the normal way of work. The steps before the request install SE and fill the cache of Go; they do not count. When the case is slow, the record names the step to repair, and the time never grows (CK5.7).'
   suite: true
@@ -448,7 +448,7 @@
       - refs/heads/release
       - HEAD
       - .se
-      - '{hub}/findings/checks'
+      - '{hub}/findings/sentinel'
   status: ready
   note: The push to release runs from the work branch; it reads the committed dev branch. chk-030 (a broken link) is a warning, which stops a release (F16).
   wave: 3

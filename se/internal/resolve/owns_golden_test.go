@@ -17,7 +17,7 @@ import (
 
 // label maps the old owner labels of files.Default to the modules (MOD1.5 P1).
 var label = map[string]string{"E2 Session and state": "work", "E3 Guidance": "process", "E4 Registry and CLI": "shell",
-	"E6 Checks": "checks", "ST1 Settings": "settings", "E7 Test selection": "checks", "E8 Land and release": "checks",
+	"E6 Checks": "sentinel", "ST1 Settings": "settings", "E7 Test selection": "sentinel", "E8 Land and release": "sentinel",
 	"E9 Learning": "learn", "Agent binding": "agent"}
 
 // oldTables reads the old tables.
@@ -47,7 +47,7 @@ func oldTables(t *testing.T) (old struct {
 func TestOwnsKeepsTodaysTable(t *testing.T) {
 	old := oldTables(t)
 	got := resolve.BuiltinTable()
-	want := map[string]string{"se.local.yaml": "settings", ".se/ids.local": "vc", ".se/faults": "checks",
+	want := map[string]string{"se.local.yaml": "settings", ".se/ids.local": "vc", ".se/faults": "sentinel",
 		".se/modules/":      "install", // the editable components of one clone (ST1.7)
 		".se/frozen/":       "sedoc",   // the kept versions of the templates (PS2.3)
 		"docs/manifest.md":  "work",    // the list of the documents (Story 8)

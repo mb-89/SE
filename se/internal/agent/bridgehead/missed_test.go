@@ -13,7 +13,7 @@ import (
 	"se/internal/testkit/hubkit"
 )
 
-// PS3.8 T6 (C13, G5): in a foreign project the client asks no guard: each tool call passes with no output, and no
+// PS3.8 T6 (C13, G5): in a foreign project the client asks no rule: each tool call passes with no output, and no
 // call counts as missed.
 func TestForeignProjectPasses(t *testing.T) {
 	h := hubkit.New(t, Instance) // it has no script: an ask fails the test
@@ -57,7 +57,7 @@ func TestForeignProjectWritesToAnSEProject(t *testing.T) {
 		if a.Cwd != "/w/foreign" || len(a.Paths) != 1 || a.Paths[0] != "../se/se.yaml" {
 			return nil
 		}
-		return &msg.Verdict{Guard: "settings.files", Cause: "the settings of /w/se", Remedy: "ask the person"}
+		return &msg.Verdict{Rule: "settings.files", Cause: "the settings of /w/se", Remedy: "ask the person"}
 	}}
 	for file, want := range map[string]int{"../se/se.yaml": 2, "a.md": 0} {
 		ev := []byte(`{"session_id":"s-1","cwd":"/w/foreign","hook_event_name":"PreToolUse","tool_name":"Write","tool_input":{"file_path":"` + file + `"}}`)
@@ -143,7 +143,7 @@ func TestCallsWithNoVerdictAreCounted(t *testing.T) {
 	}
 }
 
-// A tool call whose workspace the daemon cannot open has no guard: it passes, says so and counts. A session
+// A tool call whose workspace the daemon cannot open has no rule: it passes, says so and counts. A session
 // start says so too, and does not count.
 func TestACallWithNoWorkspaceIsCounted(t *testing.T) {
 	var told []int

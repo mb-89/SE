@@ -85,7 +85,7 @@ func stops(t *testing.T) map[string]func(x sio.IO, g *vcs.Fake) sio.IO {
 		},
 		"a test command that fails": func(x sio.IO, g *vcs.Fake) sio.IO {
 			x.Programs, x.Clock = redCommand(), clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))
-			commit(x, g, "se.yaml", "components: {se: {config: {checks: {tests.command: make test}}}}\n")
+			commit(x, g, "se.yaml", "components: {se: {config: {sentinel: {tests.command: make test}}}}\n")
 			return x
 		},
 		"a test command of the process that fails": func(x sio.IO, g *vcs.Fake) sio.IO {

@@ -1,6 +1,7 @@
 package testsel
 
 import (
+	"se/internal/sentinel"
 	"slices"
 	"strings"
 	"testing"
@@ -282,7 +283,7 @@ func TestLevelsOfTheTestFindings(t *testing.T) {
 // A test with no hash of its inputs, such as one of pytest, has no place in results/tests: a result there is one for its
 // inputs. The others are written all the same.
 func TestResultsWithNoInputsAreLeftOut(t *testing.T) {
-	h := hubkit.New(t, "checks")
+	h := hubkit.New(t, "sentinel")
 	in := []Result{{ID: "test_a.py::test_a", Result: "pass"}, {ID: "a/a_test.go::TestA", Result: "pass", Inputs: "1f"}}
 	if err := PublishResults(h.Port(), in); err != nil {
 		t.Fatal(err)
@@ -296,7 +297,7 @@ func TestResultsWithNoInputsAreLeftOut(t *testing.T) {
 
 // Writes example "row 4 of story 3 passes": the value holds a message that meets then and the invariant.
 func TestContractResultsWritesExample(t *testing.T) {
-	h := hubkit.New(t, "checks")
+	h := hubkit.New(t, "sentinel")
 	if err := PublishResults(h.Port(), []Result{{ID: "tests/story03/row4", Result: "pass", Inputs: "9c1e07",
 		took: 0.42}}); err != nil {
 		t.Fatal(err)
@@ -314,7 +315,7 @@ func TestContractResultsWritesExample(t *testing.T) {
 
 // Writes the default: with only the inputs of the default (no result), the value equals the default, empty.
 func TestContractResultsWritesTheDefault(t *testing.T) {
-	h := hubkit.New(t, "checks")
+	h := hubkit.New(t, "sentinel")
 	def := h.Read(ResultsName)
 	if err := PublishResults(h.Port(), nil); err != nil {
 		t.Fatal(err)
@@ -327,7 +328,7 @@ func TestContractResultsWritesTheDefault(t *testing.T) {
 // Writes within the invariant: a run's results (pass, fail; skip and pending are left out) are each a #Result, one
 // per test, and the kit checks each.
 func TestContractResultsWritesWithinTheInvariant(t *testing.T) {
-	h := hubkit.New(t, "checks")
+	h := hubkit.New(t, "sentinel")
 	in := []Result{{ID: "a/a_test.go::TestA", Result: "pass", Inputs: "1f"}, {ID: "a/a_test.go::TestA2", Result: "fail",
 		Inputs: "1f", took: 1.5}, {ID: "b/b_test.go::TestB", Result: "skip", Inputs: "2e"},
 		{ID: "b/b_test.go::TestC", Result: "pending", Inputs: "2e"}}
@@ -350,7 +351,7 @@ func TestTestWritesResultsToTheHub(t *testing.T) {
 	p.TeachProgram("go", sequence(&runs, "pass"))
 	_ = tree.Seed("c/c.go", []byte("package c\n\n// C changed.\n"))
 	Test(x, nil, nil)
-	port, err := x.Hub.Port(checks.ModuleName)
+	port, err := x.Hub.Port(sentinel.ModuleName)
 	if err != nil {
 		t.Fatal(err)
 	}

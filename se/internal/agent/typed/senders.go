@@ -28,7 +28,7 @@ func sender(tool string) bool {
 }
 
 // Sender refuses a pre-tool event of a sender when a string in its input starts a line with a command of SE.
-// false: no objection; the call goes on to guard/check.
+// false: no objection; the call goes on to sentinel/check.
 func Sender(ev sio.Event) (sio.Answer, bool) {
 	if ev.Kind != "pre-tool" || !sender(ev.Name) {
 		return sio.Answer{}, false

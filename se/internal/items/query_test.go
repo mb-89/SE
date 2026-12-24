@@ -55,12 +55,12 @@ func ask(args map[string]any) *msg.Request {
 // Q-1: the contract example "the interface requirements": the answer meets #Items and the example.
 func TestContractItemsQueryInterfaceRequirements(t *testing.T) {
 	s := newServer(t, requirements(), false)
-	got := answerPaths(t)(s.hub.AskAs("checks", QueryName, contract(t, QueryName, "examples", "the interface requirements")))
+	got := answerPaths(t)(s.hub.AskAs("sentinel", QueryName, contract(t, QueryName, "examples", "the interface requirements")))
 	want := []string{"docs/requirements/IF4.md", "docs/requirements/Q21.md"}
 	if !slices.Equal(got, want) {
 		t.Errorf("the interface requirements: %v; want %v", got, want)
 	}
-	ms, _ := s.hub.AskAs("checks", QueryName, contract(t, QueryName, "examples", "the interface requirements"))
+	ms, _ := s.hub.AskAs("sentinel", QueryName, contract(t, QueryName, "examples", "the interface requirements"))
 	for _, m := range ms {
 		if it := m.(*msg.Item); !strings.HasPrefix(it.Template, "requirement") {
 			t.Errorf("an item of another template: %+v", it)
@@ -93,7 +93,7 @@ func TestOneFilterSameItems(t *testing.T) {
 	short := "kind: interface or doors"
 	stored := `file.hasProperty("kind") && kind.toString().lower().contains("interface") || se.text.contains("doors")`
 	want := []string{"docs/requirements/IF4.md", "docs/requirements/Q21.md", "notes/n1.md", "notes/plain.md"}
-	for _, caller := range []string{"pages", "work", "checks"} {
+	for _, caller := range []string{"pages", "work", "sentinel"} {
 		for _, f := range []string{short, stored} {
 			got := answerPaths(t)(s.hub.AskAs(caller, QueryName, ask(map[string]any{"filter": f})))
 			if !slices.Equal(got, want) {

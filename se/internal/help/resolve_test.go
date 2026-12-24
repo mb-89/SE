@@ -23,7 +23,7 @@ func setting(key string, value any, source, by, why string) *msg.Settings {
 // effective is a small value of settings/effective: one key from each source.
 func effective() []*msg.Settings {
 	return []*msg.Settings{
-		setting("guard.git.force-push", "off", "session", "agent", "the rebase of WP-12"),
+		setting("rule.prc-016.level", "off", "session", "agent", "the rebase of WP-12"),
 		setting("workers.cap", 2, "project", "person", "a small machine"),
 		setting("workers.idle", 300, "default", "se", ""),
 	}
@@ -32,7 +32,7 @@ func effective() []*msg.Settings {
 // R-2: each source is one short label; the answer is one line and links the help entry of the key.
 func TestSettingSources(t *testing.T) {
 	for _, c := range []struct{ key, want string }{
-		{"guard.git.force-push", "guard.git.force-push: off, source: chat"},
+		{"rule.prc-016.level", "rule.prc-016.level: off, source: chat"},
 		{"workers.cap", "workers.cap: 2, source: se.yaml"},
 		{"workers.idle", "workers.idle: 300, source: default"},
 	} {
@@ -71,9 +71,9 @@ func TestWhichQuestionsResolve(t *testing.T) {
 
 // R-3: the answer names se cfg get <key> for who and why; help runs nothing.
 func TestNamesCommandRunsNone(t *testing.T) {
-	a, ok := Resolve(effective(), sample(t), set(t), "where does guard.git.force-push come from?")
-	if !ok || len(a.Lines) == 0 || !strings.Contains(a.Lines[0], "se cfg get guard.git.force-push") {
-		t.Fatalf("the answer: %+v; want a line with se cfg get guard.git.force-push", a)
+	a, ok := Resolve(effective(), sample(t), set(t), "where does rule.prc-016.level come from?")
+	if !ok || len(a.Lines) == 0 || !strings.Contains(a.Lines[0], "se cfg get rule.prc-016.level") {
+		t.Fatalf("the answer: %+v; want a line with se cfg get rule.prc-016.level", a)
 	}
 	h := hubkit.New(t, instance)
 	h.GivenMessages(SettingsName, toMessages(effective())...)
@@ -82,7 +82,7 @@ func TestNamesCommandRunsNone(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer stop()
-	if a := whereFrom(t, h, "guard.git.force-push"); a.Text != "guard.git.force-push: off, source: chat" {
+	if a := whereFrom(t, h, "rule.prc-016.level"); a.Text != "rule.prc-016.level: off, source: chat" {
 		t.Errorf("through the hub: %q", a.Text)
 	}
 	if m := h.Made(); len(m) != 0 {
@@ -97,12 +97,8 @@ func TestUnknownKeyGivesClosest(t *testing.T) {
 	if !ok || !strings.Contains(a.Text, "no setting workers.caps") || !reflect.DeepEqual(a.Lines, []string{"workers.cap"}) {
 		t.Errorf("the answer: %+v %v; want no setting workers.caps and the closest workers.cap", a, ok)
 	}
-	a, ok = Resolve(effective(), sample(t), set(t), "where does guard.force-push come from?")
-	if !ok || !reflect.DeepEqual(a.Lines, []string{"guard.git.force-push"}) {
-		t.Errorf("the answer: %+v %v; want the closest guard.git.force-push", a, ok)
-	}
-	a, ok = Resolve(effective(), sample(t), set(t), "where does guard.something.else come from?")
-	if !ok || a.Text != "no setting guard.something.else, and no name is close to it" || len(a.Lines) != 0 {
+	a, ok = Resolve(effective(), sample(t), set(t), "where does rule.something.else come from?")
+	if !ok || a.Text != "no setting rule.something.else, and no name is close to it" || len(a.Lines) != 0 {
 		t.Errorf("the answer: %+v %v; want no guess", a, ok)
 	}
 }
@@ -121,7 +117,7 @@ func TestSameAnswersAfterRestart(t *testing.T) {
 		}
 		defer stop()
 		defer h.Done()
-		return whereFrom(t, h, "guard.git.force-push")
+		return whereFrom(t, h, "rule.prc-016.level")
 	}
 	first := ask(effective())
 	other := ask(nil)
@@ -129,7 +125,7 @@ func TestSameAnswersAfterRestart(t *testing.T) {
 	if !reflect.DeepEqual(first, again) {
 		t.Errorf("after a restart: %+v; before: %+v", again, first)
 	}
-	if other.Text != "guard.git.force-push: block, source: default" {
+	if other.Text != "rule.prc-016.level: block, source: default" {
 		t.Errorf("the other workspace: %q; want its own default", other.Text)
 	}
 }
@@ -194,9 +190,8 @@ func TestValueFromParentTemplateNamesIt(t *testing.T) {
 func TestMistypedFirstPartGivesClosest(t *testing.T) {
 	ts := set(t)
 	for q, want := range map[string]string{
-		"gaurd.git.force-push": "guard.git.force-push",
-		"requirment.status":    "requirement.status",
-		"requirement.statu":    "requirement.status",
+		"requirment.status": "requirement.status",
+		"requirement.statu": "requirement.status",
 	} {
 		a := resolved(t, ts, q)
 		if !slices.Contains(a.Lines, want) || !strings.Contains(a.Text, q) {
@@ -305,7 +300,7 @@ func TestNestedFieldTakesOuterSource(t *testing.T) {
 // key stays a setting.
 func TestTemplateBeatsSettingFirstPart(t *testing.T) {
 	ts := of(t, map[string]string{"templates/module.yaml": "templates:\n  data: [guard]\n",
-		"templates/guard/content.cue": "template: {name: \"guard\", version: \"1.0.0\", ancestry: []}\n\n// A guard item.\n" +
+		"templates/guard/content.cue": "template: {name: \"guard\", version: \"1.0.0\", ancestry: []}\n\n// A rule item.\n" +
 			"#Guard: {\n\t// Its level.\n\tlevel: \"on\" | \"off\"\n}\n",
 		"templates/guard/layout.cue": "layout: #Document & {node: \"document\", title: \"/level\", children: []}\n"})
 	if ts.Get("guard") == nil {
@@ -314,8 +309,8 @@ func TestTemplateBeatsSettingFirstPart(t *testing.T) {
 	if a := resolved(t, ts, "guard.level"); a.Text != `guard.level: "on" | "off", source: template` {
 		t.Errorf("guard.level: %q; want the field", a.Text)
 	}
-	if a := resolved(t, ts, "guard.git.force-push"); a.Text != "guard.git.force-push: off, source: chat" {
-		t.Errorf("guard.git.force-push: %q; want the setting", a.Text)
+	if a := resolved(t, ts, "rule.prc-016.level"); a.Text != "rule.prc-016.level: off, source: chat" {
+		t.Errorf("rule.prc-016.level: %q; want the setting", a.Text)
 	}
 }
 

@@ -32,7 +32,7 @@ type chapter struct {
 func chapters() []chapter {
 	return []chapter{
 		{"commands", "Commands", []string{"command"}},
-		{"settings", "Settings", []string{"parameter", "guard"}},
+		{"settings", "Settings", []string{"parameter"}},
 		{"glossary", "Glossary", []string{"term", "topic"}},
 		{"rules", "Rules and errors", []string{"rule", "error"}},
 		{"templates", "Templates", []string{"template", "field"}},

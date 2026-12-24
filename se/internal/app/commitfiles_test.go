@@ -1,0 +1,158 @@
+package app
+
+import (
+	"errors"
+	sentinelpart "se/internal/sentinel/part"
+	"strings"
+	"testing"
+
+	"se/internal/checks"
+	views "se/internal/derived"
+	sio "se/internal/io"
+	"se/internal/io/files"
+	"se/internal/io/harness"
+	"se/internal/io/vcs"
+	"se/internal/msg"
+	"se/internal/resolve"
+	"se/internal/sentinel"
+	"se/internal/settings"
+)
+
+// walks counts the looks at the whole tree.
+type walks struct {
+	sio.VersionControl
+	n *int
+}
+
+func (w walks) Uncommitted() ([]string, []string, error) {
+	*w.n++
+	return w.VersionControl.Uncommitted()
+}
+func (w walks) Changed(b string) ([]string, error) { *w.n++; return w.VersionControl.Changed(b) }
+func (w walks) Untracked() ([]string, error)       { *w.n++; return w.VersionControl.Untracked() }
+
+// guarded gives an SE project with SE installed, and its sentinel.
+func guarded(t *testing.T, yaml string) (x sio.IO, tree *files.Fake, git *vcs.Fake, looks *int) {
+	t.Helper()
+	x, _ = world(t, true)
+	x.Hub = busOf(t, x)
+	tree = files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/r", Install: "/se", Temp: "/tmp/se"})
+	_ = tree.Seed("se.yaml", []byte(yaml))
+	_ = tree.Seed("docs/old.html", []byte("<p>held</p>\n"))
+	git = vcs.NewFake(tree)
+	git.Init("main")
+	if _, err := git.CommitAll("first", true); err != nil {
+		t.Fatal(err)
+	}
+	if err := git.CheckoutNew("work"); err != nil {
+		t.Fatal(err)
+	}
+	looks = new(int)
+	x.Files, x.VCS, x.Install, x.Dir = tree, walks{git, looks}, "/se", "/r"
+	x.Env = map[string]string{harness.SessionVar: "c1"}
+	port, err := x.Hub.Port(sentinel.ModuleName)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e, err := sentinelpart.Sentinel(port, nil, func(string) (sio.IO, func()) { return x, func() {} })
+	if err != nil {
+		t.Fatal(err)
+	}
+	stop, err := e.Serve()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(stop)
+	sp, err := x.Hub.Port(settings.ModuleName)
+	if err != nil {
+		t.Fatal(err)
+	}
+	owner, err := (&settings.Service{Port: sp, Files: tree}).Serve(x.Clock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(owner)
+	return x, tree, git, looks
+}
+
+// The hook of a commit stops each file that no commit takes, at the level that the project gave the rule, and it does not walk
+// the tree. A usual commit asks nobody. What a merge brings from a branch passes, and what is new in the merge does not.
+func TestTheHookOfACommitLooksAtItsFiles(t *testing.T) {
+	page := string(views.Stamp("a.html", "docs/a.md", "note@1", []byte("<html><head></head></html>")))
+	for name, c := range map[string]struct {
+		files map[string]string
+		takes string // the paths that Git names, with a comma between them
+		merge bool
+		yaml  string
+		code  int
+		says  string
+	}{
+		"a usual commit":         {files: map[string]string{"a.go": "package a\n"}, takes: "a.go"},
+		"no file":                {},
+		"a handover":             {files: map[string]string{"docs/handover.md": "# H\n"}, takes: "docs/handover.md", code: 1, says: "git.handover: "},
+		"a retro":                {files: map[string]string{"docs/retros/retro-1.md": "# R\n"}, takes: "docs/retros/retro-1.md", code: 1, says: "git.retro: "},
+		"a program":              {files: map[string]string{"bin/x": "\x7fELF\x02"}, takes: "a.go,bin/x", code: 1, says: "git.big-files: "},
+		"a derived page":         {files: map[string]string{"docs/a.html": page}, takes: "docs/a.html", code: 1, says: "templates.home: "},
+		"a page of the person":   {files: map[string]string{"docs/a.html": "<p>a</p>\n"}, takes: "docs/a.html"},
+		"not in this commit":     {files: map[string]string{"docs/handover.md": "# H\n", "a.go": "package a\n"}, takes: "a.go"},
+		"a lower rule":           {files: map[string]string{"bin/x": "\x7fELF\x02"}, takes: "bin/x", yaml: "rule.prc-024.level: {value: warning, why: a test}", says: "warning: "},
+		"a higher size":          {files: map[string]string{"b.txt": strings.Repeat("a", 2<<20)}, takes: "b.txt", yaml: "process.file-limit-kb: {value: 4096, why: a test}"},
+		"over the size":          {files: map[string]string{"b.txt": strings.Repeat("a", 2<<20)}, takes: "b.txt", code: 1, says: "git.big-files: "},
+		"a merge brings it":      {files: map[string]string{"docs/old.html": page}, takes: "docs/old.html", merge: true},
+		"a merge, and new":       {files: map[string]string{"handover.md": "# H\n"}, takes: "handover.md", merge: true, code: 1, says: "git.handover: "},
+		"two, and one of a warn": {files: map[string]string{"bin/x": "\x7fELF\x02", "handover.md": "# H\n"}, takes: "bin/x,handover.md", yaml: "rule.prc-024.level: {value: warning, why: a test}", code: 1, says: "git.handover: "},
+	} {
+		t.Run(name, func(t *testing.T) {
+			yaml := "{}\n"
+			if c.yaml != "" {
+				yaml = "components:\n  se:\n    config:\n      process:\n        " + c.yaml + "\n"
+			}
+			x, tree, _, looks := guarded(t, yaml)
+			for p, s := range c.files {
+				_ = tree.Seed(p, []byte(s))
+			}
+			args := []string{"files", map[bool]string{true: "merge"}[c.merge]}
+			var said strings.Builder
+			in := ""
+			if c.takes != "" {
+				in = strings.ReplaceAll(c.takes, ",", "\x00") + "\x00"
+			}
+			if code := gitHook(x, args, strings.NewReader(in), &said); code != c.code || !strings.Contains(said.String(), c.says) || c.says == "" && said.Len() > 0 {
+				t.Errorf("the hook ends with %d and says %q; want %d and %q", code, said.String(), c.code, c.says)
+			}
+			if *looks > 0 {
+				t.Errorf("%d walks of the tree", *looks)
+			}
+		})
+	}
+	x, tree, _, _ := guarded(t, "{}\n")
+	_ = tree.Seed("handover.md", []byte("# H\n"))
+	x.Hub = nil
+	var said strings.Builder
+	if code := gitHook(x, []string{"files", ""}, strings.NewReader("handover.md\x00"), &said); code != 2 {
+		t.Errorf("no sentinel answers: %d %q; want 2, so the hook says that nobody judged it", code, said.String())
+	}
+	if code := gitHook(x, []string{"files", ""}, breaks{}, &said); code != 2 {
+		t.Errorf("the names do not come: %d; want 2", code)
+	}
+}
+
+type breaks struct{}
+
+func (breaks) Read([]byte) (int, error) { return 0, errors.New("the pipe broke") }
+
+// Before the call of a commit the sentinel does not walk the tree: the hook looks. Where the project has a hook of its own in that
+// place, no hook of SE looks, so the sentinel does, before the call.
+func TestTheSentinelWalksNoTreeWhereTheHookLooks(t *testing.T) {
+	for _, own := range []bool{false, true} {
+		x, tree, git, looks := guarded(t, "{}\n")
+		_ = tree.Seed("handover.md", []byte("# H\n"))
+		if own {
+			git.SetConfig("hook.commit-msg", "#!/bin/sh\nnpx commitlint\n")
+		}
+		v, err := askSentinel(x, &msg.Action{Type: "action", V: 1, Actor: "agent", Via: "hook", Tool: "bash", Args: []string{"git add -A && git commit -m x"}, Paths: []string{}, Cwd: "/r", Session: "c1"})
+		if err != nil || v.Allow == own || own && v.Rule != checks.HandoverName || (*looks > 0) != own {
+			t.Errorf("a hook of the project: %v: %+v, %v, %d walks of the tree", own, v, err, *looks)
+		}
+	}
+}

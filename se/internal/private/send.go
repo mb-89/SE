@@ -112,7 +112,7 @@ func (l *List) Send(address string, texts []Text) error {
 	if n > 1 {
 		places = fmt.Sprintf("%d places", n)
 	}
-	return msg.Refuse(errid.PrivateSend, fmt.Sprintf("the private check finds something private in %s of what goes to the public host %s: %s", places, host, strings.Join(hits, "; ")),
+	return msg.Refuse(errid.PrivateSendStopped, fmt.Sprintf("the private check finds something private in %s of what goes to the public host %s: %s", places, host, strings.Join(hits, "; ")),
 		"nothing private leaves this computer for a host that everybody can read (F54.d)",
 		"take it out, in a commit by writing the commit anew, or write a neutral example such as user or example.org; is the host not public, or that kind no secret: "+
 			"the person adds the line host:<expression> or off:<label> to their private list (setting "+KeyList+")")

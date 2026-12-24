@@ -52,12 +52,15 @@ parameters:
   - key: workers.cap
     schema: int | *4
     help: the most workers that run at once
-sentinel:
-  - name: git.force-push
-    help: A force push is refused.
+rules:
+  - id: prc-016
+    name: git.force-push
+    doors: [command]
+    level: block
+    description: A force push is refused.
     match:
       - {pattern: git push --force, cause: a force push overwrites the remote branch}
-    expectation: a push keeps the work of others
+    expects: a push keeps the work of others
     remedy: push without --force
 help:
   - topic: worker
@@ -85,7 +88,7 @@ func sample(t *testing.T) []Entry {
 	return es
 }
 
-// E1 (card): each command, parameter, guard, term, topic and rule of the built-in manifests is found by its topic.
+// E1 (card): each command, parameter, term, topic and rule of the built-in manifests is found by its topic.
 func TestEveryEntryIsFound(t *testing.T) {
 	es := builtin(t)
 	kinds := map[string]int{}
@@ -97,7 +100,7 @@ func TestEveryEntryIsFound(t *testing.T) {
 				a.Text, e.Topic)
 		}
 	}
-	for _, k := range []string{"command", "parameter", "guard", "term", "topic", "rule"} {
+	for _, k := range []string{"command", "parameter", "term", "topic", "rule"} {
 		if kinds[k] == 0 {
 			t.Errorf("the built-in manifests have no entry of kind %s", k)
 		}
@@ -115,7 +118,7 @@ func TestSearchRule(t *testing.T) {
 		{"how do workers start?", "se help how workers start"}, // 2: the most words win
 		{"what do we do next?", "se help next"},                // 2: a command
 		{"workers.cap", "se help workers.cap"},                 // 1: a key
-		{"git.force-push", "se help guard.git.force-push"},     // 1: a guard as its refusal names it
+		{"git.force-push", "se help prc-016"},                  // 1: a rule as its refusal names it
 	} {
 		if a := Answer(es, c.q); a.Link != c.link || len(a.Lines) != 0 {
 			t.Errorf("se help %s: link %q, lines %q; want %s", c.q, a.Link, a.Lines, c.link)
@@ -160,11 +163,10 @@ func TestSearchRule(t *testing.T) {
 func TestAnswerNamesTheCommand(t *testing.T) {
 	es := sample(t)
 	for q, want := range map[string][]string{
-		"next":                 {"se next", "/se:next"},
-		"push":                 {"se_push"},
-		"workers.cap":          {"se cfg get workers.cap"},
-		"guard.git.force-push": {"se cfg get guard.git.force-push"},
-		"worker":               {"se help next"},
+		"next":        {"se next", "/se:next"},
+		"push":        {"se_push"},
+		"workers.cap": {"se cfg get workers.cap"},
+		"worker":      {"se help next"},
 	} {
 		a := Answer(es, q)
 		for _, w := range want {
@@ -198,7 +200,7 @@ func TestHelpShowsAnError(t *testing.T) {
 	}
 	n := 0
 	for _, it := range items {
-		errs, _ := it.Fields["errors"].([]any)
+		errs, _ := it.Fields["rules"].([]any)
 		for _, e := range errs {
 			n++
 			id, says, remedy := e.(map[string]any)["id"].(string), e.(map[string]any)["description"].(string), e.(map[string]any)["remedy"].(string)
@@ -235,13 +237,11 @@ func asRefusal(err error, r **msg.Refusal) bool {
 	return ok
 }
 
-// ER1.7: nobody stands before an old number: se help <old ID> says what it is now, for the rules of before and the first
-// names of the errors.
-func TestHelpOfAnOldID(t *testing.T) {
-	for old, now := range map[string]errid.ID{"doc-001": errid.LinkBroken, "TRC-001": errid.TraceNothing, "no-example": errid.RequirementExample,
-		"prose.sentence": errid.ProseSentence, "land.nothing": errid.LandNothing, "vc/gate-not-pushed/moved": errid.VcGateMoved} {
-		if a := Answer(builtin(t), old); !strings.HasPrefix(a.Text, "This is "+now.String()+" now. ") || a.Link != "se help "+now.String() {
-			t.Errorf("se help %s: %+v", old, a)
+// ER1.2: a refusal names a rule or an error by its name, and se help <name> says its ID.
+func TestHelpOfAName(t *testing.T) {
+	for name, is := range map[string]errid.ID{"prose.sentence": errid.ProseSentence, "land.nothing": errid.LandNothing, "Files.Outside": errid.FilesOutside} {
+		if a := Answer(builtin(t), name); !strings.HasPrefix(a.Text, "This is "+is.String()+". ") || a.Link != "se help "+is.String() {
+			t.Errorf("se help %s: %+v", name, a)
 		}
 	}
 }
@@ -261,10 +261,10 @@ func TestHelpOfACommandThatIsGone(t *testing.T) {
 func TestWhatHelpSaysOfAnEntry(t *testing.T) {
 	es := append(append(FieldEntries(set(t)), TemplateEntries(set(t))...), Entry{Topic: "t", Kind: "term", Text: "T.", See: []string{"a", "b"}}, Entry{Topic: "go", Kind: "command", Text: "T."},
 		Entry{Topic: "run", Kind: "command", Text: "T.", Places: map[string]string{resolve.PlaceShell: "x", resolve.PlaceSession: "x", resolve.PlaceTool: "x"}},
-		Entry{Topic: "a.b", Kind: "parameter", Text: "T.", Element: "work"}, Entry{Topic: "guard.x", Kind: "guard", Text: "T.", See: []string{"a"}})
+		Entry{Topic: "a.b", Kind: "parameter", Text: "T.", Element: "work"})
 	const see = " See also: se help requirement template."
 	for topic, want := range map[string]string{
-		"t": "T. See also: se help a, se help b.", "go": "T.", "guard.x": "T. For its value and its source: se cfg get guard.x. See also: se help a.",
+		"t": "T. See also: se help a, se help b.", "go": "T.",
 		"run":                "T. Call it: se run in the shell, /se:run in a session, the agent's tool se_run. Help does not run it.",
 		"a.b":                "T. Declared by the element work. For its value and its source: se cfg get a.b.",
 		"requirement.kind":   "The kind of requirement. One of: functional, interface, constraint, quality. Required." + see,

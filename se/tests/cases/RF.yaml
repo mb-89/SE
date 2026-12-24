@@ -989,7 +989,7 @@
     stdout_starts: 'critical:'
     stdout_contains: [README.md, RUNME setup repair]
     files:
-      '{hub}/findings/checks': chk-043
+      '{hub}/findings/sentinel': chk-043
   status: ready
   note: 'MOD1.6: the block lists are built into se, so the case breaks another installed file that the lockfile check reads (C25.u3).'
   wave: 3
@@ -1024,7 +1024,7 @@
     stdout_starts: 'critical:'
     stdout_contains: [RUNME setup repair]
     files:
-      '{hub}/findings/checks': chk-043
+      '{hub}/findings/sentinel': chk-043
   status: ready
   note: '{home} is the scratch home; SE''s plugin there loses its hooks (C23.e2, AB1.1).'
   wave: 3
@@ -1058,7 +1058,7 @@
     stdout_starts: 'critical:'
     stdout_contains: [README.md, RUNME setup repair]
     files:
-      '{hub}/findings/checks': chk-043
+      '{hub}/findings/sentinel': chk-043
   status: ready
   note: 'Each installed file is "present and readable" (C25.u3); lookback-3 #23. MOD1.6: the block lists are built into se.'
   wave: 3
@@ -1094,7 +1094,7 @@
     stdout_starts: 'critical:'
     stdout_contains: [README.md, RUNME setup repair]
     files:
-      '{hub}/findings/checks': chk-043
+      '{hub}/findings/sentinel': chk-043
   status: ready
   note: 'The door is "registered and answering" (C25.u3); a changed hook script also differs from the lockfile, so the line names the file either way (lookback-3 #23).'
   wave: 3
@@ -1237,7 +1237,7 @@
     head: work
     files:
       notes/draft.md: Not committed.
-    unchanged: [refs/heads/release, .se, '{hub}/findings/checks']
+    unchanged: [refs/heads/release, .se, '{hub}/findings/sentinel']
   status: ready
   note: 'The person answers no: nothing is pushed or tagged (S5.r1). Whether the release branch holds the draft is not readable by a want; the default branch has no commit of it.'
   wave: 3
@@ -1260,7 +1260,7 @@
           components:
             se:
               config:
-                checks:
+                sentinel:
                   release.branch: stable
     - commit: 'settings: release.branch = stable'
     - file:
@@ -1279,7 +1279,7 @@
       stable: ['feat: add notes']
     refs:
       refs/heads/release: null
-    unchanged: [refs/heads/stable, .se, '{hub}/findings/checks']
+    unchanged: [refs/heads/stable, .se, '{hub}/findings/sentinel']
   status: ready
   wave: 3
 - id: F15.vc
@@ -1361,7 +1361,7 @@
     exit: 0
     stdout_contains: [on release, 'passes: all checks']
     stdout_not_contains: [TestEndToEnd]
-    unchanged: [refs/heads/release, .se, '{hub}/findings/checks']
+    unchanged: [refs/heads/release, .se, '{hub}/findings/sentinel']
   status: ready
   note: 'The programs fake answers as go does (the go step, CR-13 #836). On the default branch TestEndToEnd fails (no fixed.txt); on the merged release branch it passes. The calc code is a module of the project (modules.yaml), so it traces to its module (C30 chk-028, C8).'
   wave: 3
@@ -1443,7 +1443,7 @@
       origin/release: null
     tags:
       v0.1.0: null
-    unchanged: [refs/heads/release, .se, '{hub}/findings/checks']
+    unchanged: [refs/heads/release, .se, '{hub}/findings/sentinel']
   status: ready
   note: 'The programs fake answers as go does (the go step, CR-13 #836). C32.u5 is CR-13 part 2 #32. The calc code is a module of the project (modules.yaml), so it traces to its module (C30 chk-028, C8).'
   wave: 3
@@ -1535,7 +1535,7 @@
     remedy: ""
     tags:
       v0.1.0: null
-    unchanged: [refs/heads/release, .se, '{hub}/findings/checks']
+    unchanged: [refs/heads/release, .se, '{hub}/findings/sentinel']
   status: ready
   wave: 3
 - id: F15.vg
@@ -1558,7 +1558,7 @@
           components:
             se:
               config:
-                checks:
+                sentinel:
                   release.branch: stable
     - commit: 'settings: release.branch = stable'
     - file:
@@ -1582,7 +1582,7 @@
       origin/release: null
     refs:
       refs/heads/release: null
-    unchanged: [refs/heads/stable, refs/tags/v0.1.0, origin/stable, origin/v0.1.0, .se, '{hub}/findings/checks']
+    unchanged: [refs/heads/stable, refs/tags/v0.1.0, origin/stable, origin/v0.1.0, .se, '{hub}/findings/sentinel']
   status: ready
   note: 'lookback-3 #32.'
   wave: 3
@@ -1695,7 +1695,7 @@
       origin/release: null
     tags:
       v0.1.0: null
-    unchanged: [refs/heads/release, .se, '{hub}/findings/checks']
+    unchanged: [refs/heads/release, .se, '{hub}/findings/sentinel']
   status: ready
   wave: 3
 - id: F17.vb
@@ -2140,7 +2140,7 @@
       refs/heads/main: 'SE-Push-Dev: '
     branch_log:
       main: ['docs: a with a broken link']
-    unchanged: [refs/heads/main, HEAD, .se, '{hub}/findings/checks']
+    unchanged: [refs/heads/main, HEAD, .se, '{hub}/findings/sentinel']
   status: ready
   note: 'chk-030 is a warning (C05). An error blocks it: S2.r3c.'
   wave: 3
@@ -2183,7 +2183,7 @@
     exit: 2
     stderr_contains: [chk-043]
     remedy: RUNME setup repair
-    unchanged: [.se, .fake, '{hub}/findings/checks']
+    unchanged: [.se, .fake, '{hub}/findings/sentinel']
   status: ready
   wave: 3
   note: The harness fake records its start in .fake/ (the session the install line starts, S1.r2); that is not SE writing the project.
@@ -2215,7 +2215,7 @@
     refs:
       refs/heads/master: 'SE-Push-Dev: '
       refs/heads/main: null
-    unchanged: [refs/heads/master, HEAD, .se, '{hub}/findings/checks']
+    unchanged: [refs/heads/master, HEAD, .se, '{hub}/findings/sentinel']
   status: ready
   wave: 3
 - id: F27.v
@@ -2287,7 +2287,7 @@
     exit: 0
     stdout_contains: [chk-003 error]
     files:
-      '{hub}/findings/checks': TestAdd
+      '{hub}/findings/sentinel': TestAdd
   status: ready
   note: 'The programs fake answers as go does (the go step, CR-13 #836).'
   wave: 3
@@ -2433,7 +2433,7 @@
     exit: 0
     stdout_contains: [chk-034 error]
     files:
-      '{hub}/findings/checks': TestFails failed
+      '{hub}/findings/sentinel': TestFails failed
   status: ready
   note: 'The programs fake answers as go does (the go step, CR-13 #836). A failed test is a failed test: one run, no flaky check (CR-13 #827).'
   wave: 3
@@ -2464,7 +2464,7 @@
     remedy: se push
     unchanged: [.se]
   status: ready
-  note: The event is the recorded PreToolUse Bash event with this command. Block is the default of guard.git.push-dev; S7.json has the warn setting.
+  note: The event is the recorded PreToolUse Bash event with this command. Block is the default of sentinel.git.push-dev; S7.json has the warn setting.
   wave: 3
 - id: F28.vc
   source: F28.v
@@ -2500,7 +2500,7 @@
   text: Test both settings with a recorded manual step
   serves: [F28.v, C29.u1]
   claims:
-    - 'F28.v: a push of the release branch by hand is refused (guard.git.push-release defaults to block), remedy se release'
+    - 'F28.v: a push of the release branch by hand is refused (sentinel.git.push-release defaults to block), remedy se release'
   level: system
   reqs: [F28]
   needs: [E6]
@@ -2558,7 +2558,7 @@
   text: 'Test: a direct test command is refused; after a one-file change, asking for all tests runs a small subset; a helper change with unchanged contract results leaves its users closed'
   serves: [F29.v, C29.u2]
   claims:
-    - 'F29.v: a direct test command is refused (with guard.tests.direct = block), naming se test'
+    - 'F29.v: a direct test command is refused (with sentinel.tests.direct = block), naming se test'
   level: system
   reqs: [F29]
   needs: [E6]
@@ -2568,12 +2568,8 @@
     - file:
         path: se.yaml
         text: |
-          components:
-            se:
-              config:
-                checks:
-                  guard.tests.direct: {value: block, why: a test}
-    - commit: 'settings: guard.tests.direct = block'
+          rule.chk-121.level: {value: block, why: a test}
+    - commit: 'settings: rule.chk-121.level = block'
   run:
     hook: PreToolUse
     event:
@@ -2632,7 +2628,7 @@
     unchanged: [.se]
   status: ready
   wave: 3
-  note: 'CK3.1: the default of guard.tests.direct is block (F29.a). The rule holds where se test can run the language: the project has a Go test and go runs.'
+  note: 'CK3.1: the default of sentinel.tests.direct is block (F29.a). The rule holds where se test can run the language: the project has a Go test and go runs.'
 - id: F29.vc
   source: F29.v
   text: 'Test: a direct test command is refused; after a one-file change, asking for all tests runs a small subset; a helper change with unchanged contract results leaves its users closed'
@@ -2824,7 +2820,7 @@
           components:
             se:
               config:
-                checks:
+                sentinel:
                   tests.background: "on"
     - commit: 'settings: tests.background = on'
     - file:
@@ -2902,7 +2898,7 @@
           components:
             se:
               config:
-                checks:
+                sentinel:
                   tests.background: false
     - commit: 'settings: tests.background = false'
     - file:
@@ -2958,7 +2954,7 @@
     exit: 0
     stdout_contains: [TestAdd has no pass since a change]
     stdout_not_contains: ['tests: ']
-    unchanged: [.se/op.log, .se/results/go-list--.txt, '{hub}/findings/checks']
+    unchanged: [.se/op.log, .se/results/go-list--.txt, '{hub}/findings/sentinel']
   status: ready
   note: 'The programs fake answers as go does (the go step, CR-13 #836). C19.u7 is CR-13 part 2 #41. The hook still reports the open test (F27), so the want can fail when SE does nothing (CR-13 #836: SE_WRONG had not run it in memory before).'
   wave: 3
@@ -3766,7 +3762,7 @@
   want:
     exit: 0
     files:
-      '{hub}/findings/checks': chk-044
+      '{hub}/findings/sentinel': chk-044
     stdout_not_contains: [critical, a systematic engineering agent]
   status: ready
   note: The fake plays Windows; every operation of the OS door's suite passes there. The info level is in the finding (findings/1).
@@ -3795,7 +3791,7 @@
   want:
     exit: 0
     files:
-      '{hub}/findings/checks': C44.u7
+      '{hub}/findings/sentinel': C44.u7
     stdout_not_contains: [a systematic engineering agent]
   status: ready
   note: The fake fails the package install; the suite case of os.packages.install is C44.u7.
@@ -3824,7 +3820,7 @@
   want:
     exit: 0
     stdout_contains: ['tested on: linux']
-    unchanged: [refs/heads/release, .se, '{hub}/findings/checks']
+    unchanged: [refs/heads/release, .se, '{hub}/findings/sentinel']
   status: ready
   wave: 3
 - id: F40.ve

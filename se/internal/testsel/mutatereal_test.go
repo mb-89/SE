@@ -84,7 +84,7 @@ func TestRealMutate(t *testing.T) {
 	}
 }
 
-// A break of a guard, or of a function that gives a path, acts on the copy of the tree: the working tree stays, and the
+// A break of a rule, or of a function that gives a path, acts on the copy of the tree: the working tree stays, and the
 // break after it finds the files again, so it does not look caught.
 func TestRealMutateTouchesACopy(t *testing.T) {
 	x, do := realWorld(t, map[string]string{

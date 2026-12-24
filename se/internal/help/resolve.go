@@ -15,6 +15,7 @@ import (
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/format"
 
+	"se/internal/api"
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
@@ -89,7 +90,7 @@ func Resolve(ss []*msg.Settings, es []Entry, ts Templates, question string) (*ms
 	}
 	keys, firsts := names(ss, ts)
 	for _, w := range ws {
-		if slices.ContainsFunc(es, func(e Entry) bool { return strings.EqualFold(e.Topic, w) || strings.EqualFold(e.Topic, guard+w) }) {
+		if slices.ContainsFunc(es, func(e Entry) bool { return strings.EqualFold(e.Topic, api.RuleID(w)) }) {
 			continue
 		}
 		first, rest, _ := strings.Cut(w, ".")
@@ -141,8 +142,7 @@ func value(s *msg.Settings, es []Entry) *msg.Answer {
 	}
 	lines := []string{"se cfg get " + s.Key + " shows who set it and why; help runs nothing"}
 	for _, e := range es {
-		if (e.Kind == "parameter" || e.Kind == "guard") &&
-			(e.Topic == s.Key || "guard."+e.Topic == s.Key) {
+		if e.Kind == "parameter" && e.Topic == s.Key || e.Kind == "rule" && api.LevelKey(e.Topic) == s.Key {
 			lines = append(lines, e.Text)
 		}
 	}

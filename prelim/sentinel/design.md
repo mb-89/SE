@@ -5,7 +5,7 @@ kind: feature
 element: Sentinel
 serves: [F51.b, F51.a, F11.d, Q17.f]
 blocked_by:
-where: [se/internal/checks/, se/internal/guard/, se/internal/process/guards/, se/internal/process/part/, se/internal/process/module.yaml, se/internal/resolve/manifest.cue, se/internal/settings/, se/internal/agent/bridgehead/, se/internal/agent/doors/, se/internal/msg/contracts.cue, se/internal/land/]
+where: [se/internal/checks/, se/internal/sentinel/, se/internal/process/part/, se/internal/process/module.yaml, se/internal/resolve/manifest.cue, se/internal/settings/, se/internal/agent/bridgehead/, se/internal/agent/doors/, se/internal/msg/contracts.cue, se/internal/land/]
 refs: ["#2730", "#2727", "#2802"]
 corrects:
 inherited:
@@ -76,7 +76,7 @@ Slow rules never hold up an act:
 
 - The sentinel has two parts, each in a process of its own. The first one answers before an act. It holds only the rules for a command and for one file. The second one runs the rest: the whole project, the tests, the prose of all files.
 - The first part never waits for the second one. It reads the findings that stand.
-- The rules for one file get half a second in all. After that the act goes on, and the finding comes after it.
+- When the rules for one file take longer than the hook waits, the act goes on, and the finding comes after it.
 
 Measured on this repository, each file as a call of its own, with a break added to it:
 
@@ -87,17 +87,19 @@ Measured on this repository, each file as a call of its own, with a break added 
 What changes in names and in your settings:
 
 - The 35 rules that have only a name today, such as `git.force-push`, each get a number of the module that brings them. The name stays beside it. The IDs of the checks (`chk-...`) stay as they are.
-- `guard.<name>` becomes `rule.<id>.level`. warn becomes warning. block and off stay.
-- An old key still counts, and SE names the new one in a warning. `se cfg renew` changes all of them after your yes. So no rule that you made stricter gets weaker in between.
+- `guard.<name>` becomes `rule.<id>.level`. warn becomes warning. block and off stay. A person can still type a name: `sentinel.<name>`, also with `*`.
+- An old key no longer counts. SE names it in a warning as a key that it does not know. `se cfg renew` goes.
 - The request `guard/check` becomes `sentinel/check`, and `findings/checks` becomes `findings/sentinel`.
 - `components.se.config.checks` becomes `components.se.config.sentinel`.
+- The code of the guard and the reader of the shell line stand in `se/internal/sentinel/`. The checks stay in `se/internal/checks/`, as a part of the same module.
+- The program that judges before an act has the name `judge`.
 - The requirement F51 has the title Guards and speaks of a guard. Its text changes with this card, so your bless covers that too: a rule in place of a guard.
 
 | ID | Question | Met | ! | Evidence |
 | --- | --- | --- | --- | --- |
-| D1 | Are all interfaces named? | yes |  | Manifest: `rules` in `se/internal/resolve/manifest.cue`. Messages: #Action, #Verdict and `guard/check` in `se/internal/msg/contracts.cue`. The text after an edit: `se/internal/agent/doors/mark.go`, which makes it today for the mark of the backlog. Settings: `se/internal/settings/levels.go` and `renew.go`. Doors at commit and push: `se/internal/guard/place.go` and `se/internal/land/prepush.go`. |
-| D2 | Does it change a contract? | yes | ! | #Action gets the text of an edit as it will be. #Verdict names the rule by its ID. `guard/check` and `findings/checks` get their new names. |
-| D3 | Which traps could sink the implementation? | yes |  | An old break in a file would refuse each edit: the rules run on the old text too, and only new findings count. An old setting that is not read could open a door. An example is `guard.git.dev-branch: block`, whose default is warn. So an old key counts until it is renewed. Two processes with the same rules could differ: both read one list. A large rename meets other work: it comes after the join of the present group, in one sweep. |
+| D1 | Are all interfaces named? | yes |  | Manifest: `rules` in `se/internal/resolve/manifest.cue`. Messages: #Action, #Verdict and `sentinel/check` in `se/internal/msg/contracts.cue`. The text after an edit: `se/internal/agent/doors/mark.go`, which makes it today for the mark of the backlog. Settings: `se/internal/settings/levels.go` and `renew.go`. Doors at commit and push: `se/internal/sentinel/place.go` and `se/internal/land/prepush.go`. |
+| D2 | Does it change a contract? | yes | ! | #Action gets the text of an edit as it will be. #Verdict names the rule in the field `rule`, which was `guard`. `guard/check` and `findings/checks` get their new names. |
+| D3 | Which traps could sink the implementation? | yes |  | An old break in a file would refuse each edit: the rules run on the old text too, and only new findings count. An old setting that is not read could open a door. The se.yaml of this repository has none, and SE warns of a key that it does not know. Two processes with the same rules could differ: both read one list. A large rename meets other work: it comes after the join of the present group, in one sweep. |
 | D4 | Will the implementation be trivial? | no |  | It has new names, a contract change and a new manifest list. |
 | D5 | Can the implementation run in an API session? | yes |  | It needs nothing from the person. |
 | D7 | Does the module state only things about itself? | yes |  | Each module states its own rules in its manifest. The sentinel collects them through the registry and names no module. |
@@ -110,7 +112,7 @@ What changes in names and in your settings:
 | CH2 | The word is block, and the old value warn becomes warning | keep both words | One scale has one word for each level. |
 | CH3 | The IDs of the checks keep `chk-` | new numbers for all | They stand in settings, findings and old issues, and the word guard is not in them. |
 | CH4 | Git's own hooks judge a commit and a push of the agent | a longer reader of shell lines | The reader has thousands of lines, and each look at it finds a new hole. |
-| CH6 | The hook of Git judges by itself, and asks the sentinel only on a suspicion | ask at each commit | A normal commit starts no program. |
+| CH6 | The hook of Git asks the sentinel only on a suspicion, and judges by itself when nobody answers | ask at each commit, or let the act go on | A normal commit starts no program, and the harsh rules do not depend on a sentinel that runs. |
 | CH5 | The setting block is refused where a rule cannot look before | take it and stop the next push | The person sees at once what is possible. |
 
 ### Records

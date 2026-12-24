@@ -116,7 +116,7 @@ var forms = []string{
 	`set 'tests.exit' "on" --why "not in this chat"`,
 	"set --scope session rule.chk-035.level warning",
 	"set learn.retro_every 8 --Scope Session",
-	"set guard.files.outside off --why spike",
+	"set rule.chk-122.level off --why spike",
 	"set learn.overhaul_* 6 --batch",
 	`set 'key.startsWith("rule.chk-02")' warning --batch`,
 	`set 'value == "error"' info --batch`,
@@ -124,7 +124,7 @@ var forms = []string{
 	"set component.demo-notes off",
 	"reset learn.retro_every",
 	"reset 'rule.chk-02*' --batch",
-	"reset guard.files.outside --why done",
+	"reset rule.chk-122.level --why done",
 }
 
 // Each form of a change of a chat's setting that the command accepts goes through a restart: the file of the chat is the same again,

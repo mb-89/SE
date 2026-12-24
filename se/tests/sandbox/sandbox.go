@@ -1,4 +1,4 @@
-// Package sandbox is the sandbox repository of SB1: a fixed seed project, one reset to that seed, and a guard that
+// Package sandbox is the sandbox repository of SB1: a fixed seed project, one reset to that seed, and a rule that
 // lets no exchange reach a repository other than the sandbox.
 package sandbox
 
@@ -73,7 +73,7 @@ func refuse(id errid.ID, cause, expectation, remedy string) *msg.Refusal {
 
 // Reset makes the sandbox's main hold the seed (S3, S4): it moves the clone to the sandbox's main, makes the
 // tracked files equal the seed, commits, moves main there and pushes it. At the seed it commits and pushes nothing.
-// The clone ends on main. Each exchange goes through the guard; a clone whose origin is not the sandbox is refused
+// The clone ends on main. Each exchange goes through the sentinel; a clone whose origin is not the sandbox is refused
 // before anything changes (S6).
 func Reset(o Options) (Result, error) {
 	if strings.TrimSpace(o.URL) == "" {

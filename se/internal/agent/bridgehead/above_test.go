@@ -52,7 +52,7 @@ func (b Bridge) post(t *testing.T, event string, more map[string]any) string {
 func TestACallAboveProjectsIsRemembered(t *testing.T) {
 	b, last, hubs := three(t)
 	for _, n := range []string{"ant", "bee"} { // the end of a call of the shell
-		hubs[n].Script(hubkit.Call{Name: "guard/check", Reply: reply(allow())})
+		hubs[n].Script(hubkit.Call{Name: "sentinel/check", Reply: reply(allow())})
 	}
 	for _, c := range []struct{ line, want string }{
 		{"ls", ""}, {"cd ant && ls", "/w/ant"}, {"ls", "/w/ant"}, {"git -C bee status", "/w/bee"}, {"cd cat && ls", "/w/cat"},
@@ -145,13 +145,13 @@ func sent(t *testing.T, answer, key string) string {
 	return s
 }
 
-// A call of se from the folder above is judged by the guard of the project that it is for, with that answer in the call, and
+// A call of se from the folder above is judged by the sentinel of the project that it is for, with that answer in the call, and
 // by no other. A call that nobody can place is judged by each. se then does what the call says.
 func TestTheGuardOfTheProjectJudgesSe(t *testing.T) {
-	const off = "se cfg set guard.git.force-push off --project --why "
+	const off = "se cfg set rule.prc-016.level off --project --why "
 	for _, c := range []struct{ last, line, judges, sent string }{
 		{"/w/bee", "se next", "bee", "se --chat s-1 --in bee next"},
-		{"/w/bee", off + "ant", "bee", ""}, {"", off + "ant", "", ""}, {"/w/bee", "se --in ant cfg set guard.x off", "ant", ""},
+		{"/w/bee", off + "ant", "bee", ""}, {"", off + "ant", "", ""}, {"/w/bee", "se --in ant cfg set sentinel.x off", "ant", ""},
 		{"/w/bee", "se check ant/a.md", "ant", "se --chat s-1 --in ant check ant/a.md"},
 		{"", "se check ant/a.md bee/b.md", "ant bee", "se --chat s-1 check ant/a.md bee/b.md"},
 		{"", "se status", "ant bee", "se --chat s-1 status"}, {"", "se next", "", ""}, {"/w/bee", "se version", "", ""},
@@ -165,10 +165,10 @@ func TestTheGuardOfTheProjectJudgesSe(t *testing.T) {
 		last["s-1"] = c.last
 		v := allow()
 		if strings.Contains(c.line, "cfg set") {
-			v = &msg.Verdict{Guard: "settings", Cause: "only the person changes settings", Expectation: "a person", Reason: "no", Remedy: "type it"}
+			v = &msg.Verdict{Rule: "settings", Cause: "only the person changes settings", Expectation: "a person", Reason: "no", Remedy: "type it"}
 		}
 		for _, h := range hubs {
-			h.Script(hubkit.Call{Name: "guard/check", Reply: reply(v)})
+			h.Script(hubkit.Call{Name: "sentinel/check", Reply: reply(v)})
 		}
 		got := b.post(t, "PreToolUse", map[string]any{"tool_name": "Bash", "tool_input": map[string]any{"command": c.line}})
 		var judges []string
@@ -186,7 +186,7 @@ func TestTheGuardOfTheProjectJudgesSe(t *testing.T) {
 	}
 }
 
-// A tool of SE's server is for one project too: its guard judges the call, and the call names it.
+// A tool of SE's server is for one project too: its sentinel judges the call, and the call names it.
 func TestTheGuardOfTheProjectJudgesATool(t *testing.T) {
 	for _, c := range []struct{ last, tool, project, judges, sent string }{
 		{"/w/bee", "mcp__plugin_se_se__se_next", "", "bee", "bee"}, {"/w/bee", "mcp__plugin_se_se__se_cfg_set", "ant", "ant", ""},
@@ -196,7 +196,7 @@ func TestTheGuardOfTheProjectJudgesATool(t *testing.T) {
 		b, last, hubs := three(t)
 		last["s-1"] = c.last
 		for _, h := range hubs {
-			h.Script(hubkit.Call{Name: "guard/check", Reply: reply(allow())})
+			h.Script(hubkit.Call{Name: "sentinel/check", Reply: reply(allow())})
 		}
 		in := map[string]any{"text": "x"}
 		if c.project != "" {

@@ -131,7 +131,7 @@ func TestWhatAPushByHandHears(t *testing.T) {
 			t.Errorf("%s: %+v; want %q", name, a, c.says)
 		}
 		if g.Config(OnKey) != "" {
-			t.Errorf("%s: the hook is on", name)
+			t.Errorf("%s: the check is on", name)
 		}
 	}
 }
@@ -156,14 +156,14 @@ func TestPrePushWithAFault(t *testing.T) {
 		x.Install = "/se"
 		return x, func(cli.Answer) error {
 			if g.Config(OnKey) != "true" || !strings.Contains(g.Config("hook.pre-push"), OnKey) {
-				return errors.New("the hook is not on")
+				return errors.New("the check is not on: " + g.Config(OnKey))
 			}
 			return nil
 		}
 	}, func(x sio.IO) cli.Answer { return PrePush(x, schema(), []string{"--on"}, nil) }, inLand)
 }
 
-// The guard lets a push by hand to main through only where se push cannot do it: to another repository than the one of se push.
+// The sentinel lets a push by hand to main through only where se push cannot do it: to another repository than the one of se push.
 //
 // serves: F26.d
 func TestAPushThatSePushCannotDo(t *testing.T) {

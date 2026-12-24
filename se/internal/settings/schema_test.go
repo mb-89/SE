@@ -45,7 +45,7 @@ func refusedKey(t *testing.T, yaml string) *msg.Refusal {
 	return probs[0]
 }
 
-const quiet = "components:\n  se:\n    config:\n      checks:\n        tests:\n          %s\n"
+const quiet = "components:\n  se:\n    config:\n      sentinel:\n        tests:\n          %s\n"
 
 // T2 (card): the range of an int is in its schema: tests.quiet: 500 is refused and names 1 to 120.
 func TestRangeFromCUE(t *testing.T) {
@@ -96,22 +96,22 @@ func oneParam(schema string) sio.Value {
 		Fields: map[string]any{"element": "x", "parameters": []any{map[string]any{"key": "a.b", "schema": schema}}}}}}
 }
 
-// T5 (card): every guard.<name> key gets the three levels, with the rule's level as its default.
+// T5 (card): the level of every rule that refuses takes each level of the scale, with block as its default.
 func TestGuardSchemaFromTheRule(t *testing.T) {
 	n := 0
 	for _, p := range builtinParams(t) {
-		if !p.Guard {
+		if !p.Rule {
 			continue
 		}
 		n++
-		if d := p.Default(); d != "block" && d != "warn" && d != "off" {
-			t.Errorf("%s default %v; want a level", p.Key, d)
+		if d := p.Default(); d != "block" {
+			t.Errorf("%s default %v; want block", p.Key, d)
 		}
-		if _, r := p.take("loud", "", "se.yaml"); r == nil || !strings.Contains(r.Expectation, "one of off, warn, block") {
+		if _, r := p.take("loud", "", "se.yaml"); r == nil || !strings.Contains(r.Expectation, "one of off, info, warning, error, critical, block") {
 			t.Errorf("%s takes loud: %v; want the levels named", p.Key, r)
 		}
 	}
 	if n == 0 {
-		t.Error("no guard parameter")
+		t.Error("no rule parameter")
 	}
 }

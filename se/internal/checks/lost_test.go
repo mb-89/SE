@@ -8,15 +8,16 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
+	"se/internal/sentinel"
 )
 
-const ruleOf = "template: manifest/1\nelement: a\nsentinel:\n  - name: git.one\n"
+const ruleOf = "template: manifest/1\nelement: a\nrules:\n  - id: a-001\n    name: git.one\n"
 
 // joined is a project whose commit j joins two sides: each side changes files, and result is what the join has of them.
 // A file with the text "-" is not there. later is the message of a commit after the join, "" for none.
 func joined(t *testing.T, ours, theirs, result map[string]string, message, later string) (sio.IO, string) {
 	t.Helper()
-	tree := files.NewFake(files.Rules{Owners: files.Owners{files.Root: ModuleName}})
+	tree := files.NewFake(files.Rules{Owners: files.Owners{files.Root: sentinel.ModuleName}})
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil)}
@@ -65,14 +66,14 @@ func joined(t *testing.T, ours, theirs, result map[string]string, message, later
 func TestAJoinThatLosesWork(t *testing.T) {
 	const added = "package a\n\nfunc TestOld(t *testing.T) {}\n\nfunc TestNew(t *testing.T) {}\n"
 	const old = "package a\n\nfunc TestOld(t *testing.T) {}\n"
-	two := ruleOf + "  - name: git.two\n"
+	two := ruleOf + "  - id: a-002\n    name: git.two\n"
 	for name, c := range map[string]struct {
 		ours, theirs, result map[string]string
 		message, later, want string
 	}{
 		"nothing is lost":         {theirs: map[string]string{"a_test.go": added}, want: ""},
 		"a test":                  {theirs: map[string]string{"a_test.go": added}, result: map[string]string{"a_test.go": old}, want: "test TestNew"},
-		"a guard rule":            {theirs: map[string]string{"se/a/module.yaml": two}, result: map[string]string{"se/a/module.yaml": ruleOf}, want: "entry git.two"},
+		"a rule":                  {theirs: map[string]string{"se/a/module.yaml": two}, result: map[string]string{"se/a/module.yaml": ruleOf}, want: "entry git.two"},
 		"a test of Python":        {theirs: map[string]string{"tests/test_a.py": "def test_new():\n    pass\n"}, result: map[string]string{"tests/test_a.py": "x = 1\n"}, want: "test test_new"},
 		"a test of JavaScript":    {theirs: map[string]string{"a.test.js": "it('is new', () => {})\n"}, result: map[string]string{"a.test.js": "x()\n"}, want: "test is new"},
 		"a request on one line":   {theirs: map[string]string{"se/a/module.yaml": ruleOf + "ports:\n  p: {port: answer, name: a/ask}\n"}, result: map[string]string{"se/a/module.yaml": ruleOf}, want: "entry a/ask"},

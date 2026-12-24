@@ -87,7 +87,7 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 	}
 	lines, own := Machinery(x)
 	lines = append(lines, shell...)
-	if cause, fix, ok := OnDefault(x.VCS); ok { // the guard tells it only with the commit, and se push takes none from there
+	if cause, fix, ok := OnDefault(x.VCS); ok { // the sentinel tells it only with the commit, and se push takes none from there
 		lines = append(lines, cause+": before the first commit, "+fix)
 	}
 	var st Status

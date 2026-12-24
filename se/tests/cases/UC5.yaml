@@ -18,6 +18,6 @@
   want:
     exit: 0
     stdout_contains: [no setting has the key rule.chk-35.level, 'remedy: give one of these keys: rule.chk-035.level']
-    unchanged: [.se/op.log, '{hub}/findings/checks']
+    unchanged: [.se/op.log, '{hub}/findings/sentinel']
   status: ready
   wave: 2

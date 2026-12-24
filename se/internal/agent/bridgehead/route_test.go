@@ -37,15 +37,15 @@ func answerOf(t *testing.T, what string, b []byte) map[string]any {
 	return m
 }
 
-// H-2 (card): AB1.2's recorded session through the route gives the same guard/check asks, verdicts and
+// H-2 (card): AB1.2's recorded session through the route gives the same sentinel/check asks, verdicts and
 // session/events as T1: each answer passes, and the compaction's start carries the restated state.
 func TestRecordedSessionSameVerdicts(t *testing.T) {
 	h := hubkit.New(t, Instance)
 	h.Script(
-		hubkit.Call{Name: "guard/check", Ask: json.RawMessage(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"bash","args":["git status"],"paths":[],"cwd":"/work/proj","session":"s-41"}`), Reply: reply(allow())},
-		hubkit.Call{Name: "guard/check", Ask: json.RawMessage(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"bash","args":["git status"],"paths":[],"cwd":"/work/proj","act":"after the call","session":"s-41"}`), Reply: reply(allow())}, // its end
-		hubkit.Call{Name: "guard/check", Ask: json.RawMessage(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"ToolSearch","args":[],"paths":[],"cwd":"/work/proj","session":"s-41"}`), Reply: reply(allow())},
-		hubkit.Call{Name: "guard/check", Ask: json.RawMessage(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"mcp__se__se_ping","args":[],"paths":[],"cwd":"/work/proj","session":"s-41"}`), Reply: reply(allow())},
+		hubkit.Call{Name: "sentinel/check", Ask: json.RawMessage(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"bash","args":["git status"],"paths":[],"cwd":"/work/proj","session":"s-41"}`), Reply: reply(allow())},
+		hubkit.Call{Name: "sentinel/check", Ask: json.RawMessage(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"bash","args":["git status"],"paths":[],"cwd":"/work/proj","act":"after the call","session":"s-41"}`), Reply: reply(allow())}, // its end
+		hubkit.Call{Name: "sentinel/check", Ask: json.RawMessage(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"ToolSearch","args":[],"paths":[],"cwd":"/work/proj","session":"s-41"}`), Reply: reply(allow())},
+		hubkit.Call{Name: "sentinel/check", Ask: json.RawMessage(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"mcp__se__se_ping","args":[],"paths":[],"cwd":"/work/proj","session":"s-41"}`), Reply: reply(allow())},
 	)
 	b := Bridge{Env: idEnv(""), At: func(cwd string) (Place, bool) {
 		return Place{Hub: h.Hub(), Files: barWorld()}, cwd == "/work/proj"
@@ -121,7 +121,7 @@ func TestUnknownCwdPasses(t *testing.T) {
 func TestRefusalIsADeny(t *testing.T) {
 	h := hubkit.New(t, Instance)
 	v := kit.Load(t, "verdict/a-force-push-refused.yaml")[0].(*msg.Verdict)
-	h.Script(hubkit.Call{Name: "guard/check", Reply: reply(v)})
+	h.Script(hubkit.Call{Name: "sentinel/check", Reply: reply(v)})
 	b := Bridge{Env: idEnv(""), At: func(string) (Place, bool) { return Place{Hub: h.Hub(), Files: barWorld()}, true }}
 	a := answerOf(t, "a refusal", b.Route("claude", pre("Bash", map[string]any{"command": "git push --force origin main"}), barHeaders().Get))
 	spec, _ := a["hookSpecificOutput"].(map[string]any)
@@ -163,7 +163,7 @@ func TestHTTPForm(t *testing.T) {
 	}
 }
 
-// R-2 (card, normal tier): one PreToolUse through the local door and the route to an allowing guard/check costs
+// R-2 (card, normal tier): one PreToolUse through the local door and the route to an allowing sentinel/check costs
 // under 5 ms, counted in instructions (DEC-U38). The socket and the harness are not counted; the forwarder's own
 // cost is R-2 of se-hook (SE_REAL=1).
 func TestRouteCost(t *testing.T) {
@@ -199,7 +199,7 @@ func TestRouteCost(t *testing.T) {
 // open, SessionEnd ends it. An event with no session_id tells nothing.
 func TestRouteTellsTheSessions(t *testing.T) {
 	h := hubkit.New(t, Instance)
-	h.Script(hubkit.Call{Name: "guard/check", Reply: reply(allow())})
+	h.Script(hubkit.Call{Name: "sentinel/check", Reply: reply(allow())})
 	var told []string
 	b := Bridge{Env: idEnv(""), At: func(cwd string) (Place, bool) { return Place{Hub: h.Hub(), Files: barWorld()}, true },
 		Session: func(id string, open bool) {

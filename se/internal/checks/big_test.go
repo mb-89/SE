@@ -9,7 +9,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
-	"se/internal/process/guards/line"
+	"se/internal/sentinel/line"
 )
 
 // A commit that adds a compiled program, a file over the limit, or more than that in all of generated and binary files, is named
@@ -126,7 +126,7 @@ func (o opens) Look(p string, most int) (int64, []byte, error) {
 
 func (o opens) Read(p string) ([]byte, error) { *o.n++; return o.Files.Read(p) }
 
-// A commit of many files opens a few of them only, the largest first: the guard waits for the answer, and the rules that block must
+// A commit of many files opens a few of them only, the largest first: the sentinel waits for the answer, and the rules that block must
 // not come too late. Many small recordings are still named with all that they weigh.
 func TestACommitOfManyFilesOpensFew(t *testing.T) {
 	tree := files.NewFake(files.Rules{Repo: "/w"})
@@ -175,8 +175,8 @@ func TestWhatHidesABigFile(t *testing.T) {
 		_ = tree.Seed("z.zip", []byte("x"))
 		_ = tree.Seed("tool", []byte("\x7fELF"))
 		names = append(names, "z.zip", "tool")
-		if h, many := Big(x, names, "HEAD", quick); !strings.Contains(h.Cause, "z.zip") || !strings.Contains(many.Cause, "3 files more than the guard looks at") {
-			t.Errorf("the guard: %+v %+v", h, many)
+		if h, many := Big(x, names, "HEAD", quick); !strings.Contains(h.Cause, "z.zip") || !strings.Contains(many.Cause, "3 files more than the sentinel looks at") {
+			t.Errorf("the sentinel: %+v %+v", h, many)
 		}
 		if h, _ := Big(x, names, "HEAD", push); !strings.Contains(h.Cause, "z.zip") || !strings.Contains(h.Cause, "tool") {
 			t.Errorf("the push: %+v", h)

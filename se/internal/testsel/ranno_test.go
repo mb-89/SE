@@ -85,7 +85,7 @@ func TestExitCodes(t *testing.T) {
 			t.Helper()
 			x, write, out := feeWorld(t)
 			if on {
-				write("se.yaml", "components: {se: {config: {checks: {tests.exit: \"on\"}}}}\n")
+				write("se.yaml", "components: {se: {config: {sentinel: {tests.exit: \"on\"}}}}\n")
 			}
 			world(x, write, out)
 			var o, e strings.Builder

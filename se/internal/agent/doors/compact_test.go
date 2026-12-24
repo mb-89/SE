@@ -51,14 +51,14 @@ func same(t *testing.T, what string, got, want []string) {
 func TestCompactionLines(t *testing.T) {
 	h := hubkit.New(t, "agent")
 	h.GivenMessages("work/state", state("3.2 done, next 3.3", []string{"3.3"}, 3))
-	h.GivenMessages("findings/checks", finding("a", "chk-002", "error", "docs/plan.md", 14),
+	h.GivenMessages("findings/sentinel", finding("a", "chk-002", "error", "docs/plan.md", 14),
 		finding("b", "prose.long", "warning", "docs/plan.md", 2))
-	h.GivenMessages("findings/process", finding("c", "guard.secret", "critical", "docs/x.md", 3))
+	h.GivenMessages("findings/process", finding("c", "sentinel.secret", "critical", "docs/x.md", 3))
 	same(t, "after a compaction", restate(t, h, "compact", "AB4.3"), []string{
 		"[SE] state after compaction: package AB4.3",
 		"step: 3.2 done, next 3.3; out of date: 3.3",
 		"waiting for you: 3 items",
-		"open: critical guard.secret docs/x.md:3; error chk-002 docs/plan.md:14",
+		"open: critical sentinel.secret docs/x.md:3; error chk-002 docs/plan.md:14",
 	})
 }
 
@@ -103,7 +103,7 @@ func TestNoSettings(t *testing.T) {
 func TestOpenMostSevereFirstCapped(t *testing.T) {
 	h := hubkit.New(t, "agent")
 	h.GivenMessages("work/state", state("", nil, 0))
-	h.GivenMessages("findings/checks", finding("e1", "chk-002", "error", "b.md", 2),
+	h.GivenMessages("findings/sentinel", finding("e1", "chk-002", "error", "b.md", 2),
 		finding("e2", "chk-002", "error", "a.md", 0), finding("w1", "prose.long", "warning", "a.md", 1),
 		finding("i1", "prose.tip", "info", "a.md", 1))
 	h.GivenMessages("findings/items", finding("e3", "item.field", "error", "f.md", 1),
@@ -119,7 +119,7 @@ func TestOpenMostSevereFirstCapped(t *testing.T) {
 func TestEmptyPartsLeftOut(t *testing.T) {
 	h := hubkit.New(t, "agent")
 	h.GivenMessages("work/state", state("", []string{}, 0))
-	h.GivenMessages("findings/checks", finding("w", "prose.long", "warning", "a.md", 1))
+	h.GivenMessages("findings/sentinel", finding("w", "prose.long", "warning", "a.md", 1))
 	same(t, "nothing to restate", restate(t, h, "compact", "AB4.3"), []string{"[SE] state after compaction: package AB4.3"})
 	h2 := hubkit.New(t, "agent")
 	h2.GivenMessages("work/state", state("", nil, "?"))
@@ -147,7 +147,7 @@ func TestUnderTwoHundredTokens(t *testing.T) {
 	for i := range 10 {
 		fs = append(fs, finding(long+string(rune('a'+i)), long, "critical", long, 9999))
 	}
-	h.GivenMessages("findings/checks", fs...)
+	h.GivenMessages("findings/sentinel", fs...)
 	got := strings.Join(restate(t, h, "compact", long), "\n")
 	if n := len([]rune(got)); n > 800 {
 		t.Errorf("the largest restate has %d characters; want at most 800:\n%s", n, got)
@@ -193,7 +193,7 @@ func TestOneEmptyWriterKnowsNothing(t *testing.T) {
 	same(t, "the hub alone", restate(t, h, "compact", "AB4.3"), []string{
 		"[SE] state after compaction: package AB4.3; not known; remedy: run se once in the project to start SE's elements",
 	})
-	for _, name := range []string{"findings/checks", "findings/process", "findings/settings"} {
+	for _, name := range []string{"findings/sentinel", "findings/process", "findings/settings"} {
 		h.GivenMessages(name)
 	}
 	same(t, "each writer", restate(t, h, "compact", "AB4.3"), []string{"[SE] state after compaction: package AB4.3"})

@@ -87,8 +87,8 @@ func TestTheLogIsAnswered(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer serveLog(partHub{b}, s)()
-	guard, _ := b.Port("process")
-	if _, err := guard.Call(Name, &msg.Log{Type: "log", V: 1, Kind: "finding", Session: "s-1", Text: "refused git push"}); err != nil {
+	judge, _ := b.Port("sentinel")
+	if _, err := judge.Call(Name, &msg.Log{Type: "log", V: 1, Kind: "finding", Session: "s-1", Text: "refused git push"}); err != nil {
 		t.Errorf("log/append: %v", err)
 	}
 }

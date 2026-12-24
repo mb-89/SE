@@ -20,7 +20,7 @@ waiting:
       - internal/io/harness.Load
       - internal/io/vcs.Real.BranchDelete
       - internal/io/vcs.Real.keptPid
-  - {card: "RD1.3 #2802", parts: [internal/process/guards/shell.ReadInstallRaw]}
+  - {card: "RD1.3 #2802", parts: [internal/sentinel/shell.ReadInstallRaw]}
   - card: "RD1.4 #2803"
     parts:
       - internal/resolve.BuiltinPlan

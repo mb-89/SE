@@ -1,4 +1,4 @@
-# guard/check, example "a force push by the agent": the ask.
+# sentinel/check, example "a force push by the agent": the ask.
 type: action
 v: 1
 actor: agent

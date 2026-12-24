@@ -294,11 +294,11 @@ func checked(x sio.IO, work string, to target, id string, untracked []string) (c
 		cause, remedy := checks.HandoverRefusal(ps)
 		stop = append(stop, cli.Note{Cause: cause, Remedy: remedy + ", commit, then se push"})
 	}
-	if cause, remedy := derived.Home(x.Files, changed); cause != "" { // PS2.4: a commit that no guard saw
+	if cause, remedy := derived.Home(x.Files, changed); cause != "" { // PS2.4: a commit that no rule saw
 		stop = append(stop, cli.Note{Cause: cause, Remedy: remedy + "; commit, then se push"})
 	}
 	chat := x.Harness.Caller(x.Env).Chat
-	if big, _ := checks.Big(x, changed, base, checks.AllowedIn(x, chat)); big.Cause != "" && checks.Stops(x, chat) { // DEC-U60: a commit that no guard saw
+	if big, _ := checks.Big(x, changed, base, checks.AllowedIn(x, chat)); big.Cause != "" && checks.Stops(x, chat) { // DEC-U60: a commit that no rule saw
 		stop = append(stop, cli.Note{Cause: big.Cause, Remedy: big.Remedy + "; commit, then se push"})
 	}
 	lost, unseen, err := checks.LostInJoins(x, checks.Span{Remote: to.remote, From: base, To: id})

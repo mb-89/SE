@@ -9,9 +9,9 @@ import (
 	"se/internal/msg/kit"
 )
 
-// The contract tests of the instance agent for AB4.1 (verification.md: guard/check 4).
+// The contract tests of the instance agent for AB4.1 (verification.md: sentinel/check 4).
 
-// C1: guard/check "Sends within the assume": each action of the recorded session meets #Action.
+// C1: sentinel/check "Sends within the assume": each action of the recorded session meets #Action.
 func TestContractGuardCheckSendsWithinAssume(t *testing.T) {
 	b, err := os.ReadFile("../bridgehead/testdata/session.jsonl")
 	if err != nil {

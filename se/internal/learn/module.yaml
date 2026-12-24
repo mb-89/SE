@@ -7,7 +7,7 @@ commands:
     purpose: record a note with its source, and go on
     replaces: ["keep a note in a file of your own"]
     help: Records your words as a note, with where it came from. Nothing else happens, and the work goes on. The status bar's N count shows the open notes; the next retro lists them.
-    by-hand: {free: "a note in a file of the agent is a file like any other, so the guard cannot tell it"}
+    by-hand: {free: "a note in a file of the agent is a file like any other, so the sentinel cannot tell it"}
     places:
       shell: records the note from the shell
       session: records the note from this chat and says "noted"
@@ -49,7 +49,7 @@ commands:
   - name: retro
     purpose: run the retro, and the overhaul first when one is due
     replaces: ["read the logs and the chats of the sessions"]
-    help: Measures the sessions since the last retro and writes the report. The report says what to change, where the time went, what repeated, what guards refused, and what it could not check. It counts the files that were corrected twice or changed back and forth, with the commits, and asks you only about those that cost a further piece of work. It proposes for each one-off script since then whether it becomes a tool, stays as evidence or goes. Every third retro is an overhaul, which also measures central files, copies and old names. It proposes to drop each command that nobody ran for 90 days. An overhaul runs your agent twice in a scratch project, to see that SE starts cleanly and that a small change lands within 5 minutes. That costs the tokens of two small runs. A retro changes nothing in the project. The report stays in .se/retros/, which Git ignores.
+    help: Measures the sessions since the last retro and writes the report. The report says what to change, where the time went, what repeated, what rules refused, and what it could not check. It counts the files that were corrected twice or changed back and forth, with the commits, and asks you only about those that cost a further piece of work. It proposes for each one-off script since then whether it becomes a tool, stays as evidence or goes. Every third retro is an overhaul, which also measures central files, copies and old names. It proposes to drop each command that nobody ran for 90 days. An overhaul runs your agent twice in a scratch project, to see that SE starts cleanly and that a small change lands within 5 minutes. That costs the tokens of two small runs. A retro changes nothing in the project. The report stays in .se/retros/, which Git ignores.
     by-hand: {free: "it only reads the logs, and the report is new"}
     places:
       shell: writes the report and prints its bottom line and its place
@@ -115,7 +115,7 @@ parameters:
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
 gone: [13, 14, 15, 22]
-errors:
+rules:
   - id: lrn-001
     name: learn.report-incomplete
     description: The report on the notes still has empty fields, so the retro cannot use it.
@@ -235,6 +235,22 @@ errors:
     remedy: correct the entry that the line names
     level: error
     fixed: SE cannot read what it needs
+  - id: lrn-025
+    name: retro.report
+    doors: [write, command]
+    level: block
+    description: The answers of the person stand in the report of the retro, and later steps read them there. se_retro_answer writes them whole and checks each one.
+    writes:
+      - {pattern: ".se/retros/retro-*/", edits: true, cause: only SE writes the report of a retro}
+    expects: an answer of the person goes into the report through se_retro_answer
+    remedy: call the tool se_retro_answer with the number of the issue where the person answered; without se-flow, with the words of the person
+  - id: lrn-026
+    name: git.retro
+    doors: [command]
+    level: block
+    description: A retro and its times are private, so no commit adds a retro report.
+    expects: a commit adds no retro report (F57.h)
+    remedy: take it out of the commit (git rm --cached <file>); SE keeps its retros in .se/retros/, which Git ignores
 help:
   - topic: note
     kind: term
@@ -249,19 +265,6 @@ help:
     text: The scratch folder .se/scratch/ is the place for a script that you run once and need no more. Git ignores it. A script that made a result of a step goes with its output into docs/scripts/<branch>/ and is committed like each other file, so that you can find later what made the result. The next retro proposes for each of those whether it becomes a tool, stays as evidence or goes. It proposes a tool for each other script too that ran three times or more, when no file of the project names it. It waits for your yes.
     see: [push]
 
-# The guard rules of the sentinel (ST1.1): the setting guard.<name> switches each one.
-sentinel:
-  - name: retro.report
-    help: The answers of the person stand in the report of the retro, and later steps read them there. se_retro_answer writes them whole and checks each one.
-    writes:
-      - {pattern: ".se/retros/retro-*/", edits: true, cause: only SE writes the report of a retro}
-    expectation: an answer of the person goes into the report through se_retro_answer
-    remedy: call the tool se_retro_answer with the number of the issue where the person answered; without se-flow, with the words of the person
-  - name: git.retro
-    help: A retro and its times are private, so no commit adds a retro report.
-    expectation: a commit adds no retro report (F57.h)
-    remedy: take it out of the commit (git rm --cached <file>); SE keeps its retros in .se/retros/, which Git ignores
-# The agent files of the module: the one that runs a retro (LN2.11).
 agents: [agents/se-retro.md]
 
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml

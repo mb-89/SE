@@ -4,7 +4,6 @@
 package app
 
 import (
-	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -150,8 +149,7 @@ func foreign(x sio.IO) string {
 // schema is the key schema (C04): the settings that the built-in manifests declare, and the level of each rule, with their defaults.
 func schema() state.Schema { return state.NewSchema(manifestSettings(), checks.Settings()) }
 
-// manifestSettings gives the parameters of the built-in manifests and the levels of their sentinel rules, with their
-// defaults; none when they cannot load.
+// manifestSettings gives the parameters of the built-in manifests with their defaults; none when they cannot load.
 func manifestSettings() map[string]any {
 	out := map[string]any{}
 	ms, err := resolve.Load(resolve.Builtin())
@@ -161,9 +159,6 @@ func manifestSettings() map[string]any {
 	for _, m := range ms {
 		for _, p := range m.Parameters {
 			out[p.Key] = p.Default()
-		}
-		for _, r := range m.Sentinel {
-			out["guard."+r.Name] = cmp.Or(r.Level, resolve.LevelBlock)
 		}
 	}
 	return out
@@ -231,8 +226,8 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 		}
 		return each(ps, stdin, stdout, stderr, x, alone)
 	}
-	if len(args) > 1 && args[0] == "hook" && state.GitHooks()[args[1]] != "" {
-		return gitHook(x, args[2:], stderr)
+	if IsGitHook(args) {
+		return gitHook(x, args[2:], stdin, stderr)
 	}
 	if args[0] == "hook" {
 		a, kind, y := hook(x, cmd, stdin)
@@ -409,7 +404,7 @@ func Used(x sio.IO, source, name string) {
 	report(x, cli.Answer{Findings: found})
 }
 
-// Passed writes into the op log that n tool calls passed with no verdict of the guard, because of cause: the retro shows each time.
+// Passed writes into the op log that n tool calls passed with no verdict of the sentinel, because of cause: the retro shows each time.
 func Passed(x sio.IO, n int, cause string) {
 	found, _ := learn.Log(x, "hook", "tool calls", retrospect.Unchecked, fmt.Sprint(n), cause)
 	report(x, cli.Answer{Findings: found})
@@ -437,7 +432,7 @@ func hook(x sio.IO, cmd string, stdin io.Reader) (cli.Answer, string, sio.IO) {
 	}
 	ev, err := x.Harness.Event(b)
 	if err != nil {
-		// A payload in no dialect SE reads is allowed and logged: a guard that blocks all work is worse (C29).
+		// A payload in no dialect SE reads is allowed and logged: a rule that blocks all work is worse (C29).
 		a := cli.Result("")
 		if state.Mode(x) == "SE" {
 			found, _ := learn.Log(x, "hook", "se "+cmd, err.Error())

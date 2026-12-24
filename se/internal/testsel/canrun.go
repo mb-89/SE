@@ -5,14 +5,16 @@ import (
 	"slices"
 	"strings"
 
+	"se/internal/api"
 	"se/internal/checks"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/state"
 )
 
-// manualTest is the level of the rule of a test command by hand. Its default, block, holds where se test can run the
+// manualTest is the key of the level of the rule of a test command by hand. Its default, block, holds where se test can run the
 // language. A project that sets it to block itself is strict: the rule holds there always.
-const manualTest = "guard.tests.direct"
+func manualTest() string { return api.LevelKey(errid.TestsDirect.String()) }
 
 // runners gives the language of each test command by hand that se test replaces.
 func runners() map[string]string {
@@ -24,13 +26,13 @@ type NoRunner struct{ Why, Remedy string }
 
 // ownRepo is the file of SE's own repository that holds the rule. Who works on the rule and on se test keeps both: SE's
 // own repository is strict with no setting.
-const ownRepo = "se/internal/checks/module.yaml"
+const ownRepo = "se/internal/sentinel/module.yaml"
 
 // CanRun says whether se test can run the tests of the language in this project now: nil when it can, or when the project
-// is strict or SE's own; else why not. It asks the tools, so it takes as long as they do to start; the guard asks it only for a test
+// is strict or SE's own; else why not. It asks the tools, so it takes as long as they do to start; the sentinel asks it only for a test
 // command by hand.
 func CanRun(x sio.IO, lang string) *NoRunner {
-	if v, _ := state.Read(x, state.Schema{manualTest: "block"}, "").Get(manualTest); v.Scope == "project" && v.Value == "block" {
+	if v, _ := state.Read(x, state.Schema{manualTest(): "block"}, "").Get(manualTest()); v.Scope == "project" && v.Value == "block" {
 		return nil
 	}
 	if _, err := x.Files.Read(ownRepo); err == nil {

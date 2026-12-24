@@ -236,7 +236,7 @@ func (Real) OnPath(name string, env map[string]string) bool {
 const NoRoute = "http://127.0.0.1:9"
 
 // Sealed runs the program with a PATH that holds only the program itself (no git), every proxy variable set to
-// NoRoute and cgo off (C9). Programs that open sockets without a proxy are not cut off: the sandbox is the guard.
+// NoRoute and cgo off (C9). Programs that open sockets without a proxy are not cut off: the sandbox is the sentinel.
 func (r Real) Sealed(name string, args []string, stdin string) (sio.Result, error) {
 	p, err := r.look(name)
 	if err != nil || onList(r.list(), name) != nil {
