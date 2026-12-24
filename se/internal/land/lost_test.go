@@ -12,6 +12,7 @@ import (
 // names what went.
 func TestAPushStopsAtAJoinThatLostWork(t *testing.T) {
 	x, tree, g := world(t)
+	x = withIndex(t, x)
 	must := func(id string, err error) string {
 		t.Helper()
 		if err != nil {
