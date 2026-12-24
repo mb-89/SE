@@ -1094,14 +1094,12 @@ func (r *Real) Unstash() error {
 		return err
 	}
 	for _, l := range names(out) {
-		entry, name, _ := strings.Cut(l, " ")
-		if !strings.HasSuffix(name, ": "+r.aside()) {
-			continue
+		if entry, name, _ := strings.Cut(l, " "); strings.HasSuffix(name, ": "+r.aside()) {
+			if err := r.run("", "stash", "pop", "-q", "--index", entry); err != nil {
+				return fmt.Errorf("%s holds the changes: %w", entry, err)
+			}
+			return nil
 		}
-		if err := r.run("", "stash", "pop", "-q", "--index", entry); err != nil {
-			return fmt.Errorf("%s holds the changes: %w", entry, err)
-		}
-		return nil
 	}
 	return fmt.Errorf("no stash entry %q: %w", r.aside(), sio.ErrNotFound)
 }
@@ -1151,12 +1149,12 @@ func (r *Real) Merge(ref, message string, trailers sio.Trailers) (string, []stri
 	if err != nil {
 		return "", nil, err
 	}
-	if _, err := r.git("", "merge", "-q", "--no-ff", "--no-edit", "-m", Message(message, trailers), ref); err != nil {
+	if err := r.run("", "merge", "-q", "--no-ff", "--no-edit", "-m", Message(message, trailers), ref); err != nil {
 		conflicts, _ := r.Unmerged()
 		if len(conflicts) == 0 {
 			return "", nil, err
 		}
-		if _, err := r.git("", "merge", "--abort"); err != nil {
+		if err := r.run("", "merge", "--abort"); err != nil {
 			return "", nil, err
 		}
 		return "", conflicts, nil

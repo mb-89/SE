@@ -280,7 +280,7 @@ func (r *Real) Files(ref string) (out []string, err error) {
 	}
 	k := r.facts()
 	out, known := k.filesOf(name, asked, below)
-	if !known {
+	if !known || !isID(name) {
 		if out, err = r.walk(ref, name, below, part); err != nil {
 			return nil, err
 		}

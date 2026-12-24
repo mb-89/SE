@@ -185,20 +185,17 @@ func (f *Fake) Carries(remote, id, far string, most int) (c sio.Cargo, err error
 	for _, s := range out {
 		parents, now := f.parents(s.ID), f.treeOf(s.ID)
 		one := sent{id: s.ID, parents: len(parents)}
-		names := diff(f.treeOf(first(parents)), now)
 		for _, p := range parents {
-			d := diff(f.treeOf(p), now)
-			names = slices.DeleteFunc(names, func(n string) bool { return !slices.Contains(d, n) })
 			if !slices.ContainsFunc(out, func(o sio.Sent) bool { return o.ID == p }) && !slices.Contains(there, p) {
 				there = append(there, p)
 			}
 		}
-		for _, n := range names {
+		for _, n := range diff(f.treeOf(first(parents)), now) {
 			ch := change{path: n, now: blob(now, n)}
 			for _, p := range parents {
 				ch.was = append(ch.was, blob(f.treeOf(p), n))
 			}
-			if !f.Tree.IsLocal(n) {
+			if !f.Tree.IsLocal(n) && !slices.Contains(ch.was, ch.now) { // no parent has it so
 				one.changes = append(one.changes, ch)
 			}
 		}
