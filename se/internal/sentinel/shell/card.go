@@ -1,6 +1,7 @@
 package shell
 
 import (
+	"cmp"
 	"regexp"
 	"slices"
 	"strings"
@@ -24,10 +25,13 @@ func apiValue(name string) bool {
 		"--template --hostname -p --preview --cache"), name)
 }
 
-// body is one body a gh write sends: its text, or the file it comes from ("-" for standard input).
-type body struct {
-	text string
-	file string
+// optionAt gives the name of the option at i of the words w, and its value: what stands after its =, else the next word.
+func optionAt(w []string, i int) (name, val string) {
+	name, val, eq := strings.Cut(w[i], "=")
+	if !eq && i+1 < len(w) {
+		val = w[i+1]
+	}
+	return name, val
 }
 
 // cardWrite refuses a gh write of an issue body that holds a work item, outside se-flow's write path (TR1). It
@@ -37,84 +41,52 @@ func (r Rules) cardWrite(c command, line string) *msg.Verdict {
 	if len(c) < 3 || Program(c[0].text) != "gh" {
 		return nil
 	}
-	for _, b := range bodies(c) {
-		text := b.text
-		switch {
-		case b.file == "-":
-			text = line
-		case b.file != "" && r.Read != nil:
-			data, err := r.Read(b.file)
-			if err != nil {
-				continue
-			}
-			text = string(data)
-		case b.file != "":
-			continue
-		}
-		if cardMark.MatchString(text) {
-			return refuse(CardGuard, "gh writes the body of a card (template: work-item) around its checks")
+	texts, files := bodies(wordsOf(c))
+	for _, f := range files {
+		if f == "-" {
+			texts = append(texts, line)
+		} else if r.Read != nil {
+			b, _ := r.Read(f) // no text where it does not read
+			texts = append(texts, string(b))
 		}
 	}
-	return nil
+	if !slices.ContainsFunc(texts, cardMark.MatchString) {
+		return nil
+	}
+	return refuse(CardGuard, "gh writes the body of a card (template: work-item) around its checks")
 }
 
-// bodies gives the bodies a gh command writes to an issue: gh issue create or edit with --body or --body-file,
-// and gh api on an issue path with a body field or --input.
-func bodies(c command) []body {
-	w := make([]string, len(c))
-	for i, x := range c {
-		w[i] = x.text
+// bodies gives the bodies a gh command writes to an issue, each as a text or as the file that holds it ("-": standard input): gh issue
+// create or edit with --body or --body-file, and gh api on an issue path with a body field or --input.
+func bodies(w []string) (texts, files []string) {
+	issue := w[1] == "issue" && (w[2] == "create" || w[2] == "edit")
+	if !issue && w[1] != "api" {
+		return nil, nil
 	}
-	var out []body
-	switch {
-	case w[1] == "issue" && (w[2] == "create" || w[2] == "edit"):
-		for i := 3; i < len(w); i++ {
-			name, val, eq := strings.Cut(w[i], "=")
-			if !eq && i+1 < len(w) {
-				val = w[i+1]
-			}
-			switch name {
-			case "--body", "-b":
-				out = append(out, body{text: val})
-			case "--body-file", "-F":
-				out = append(out, body{file: val})
-			}
+	path := ""
+	for i := 2; i < len(w); i++ {
+		name, val := optionAt(w, i)
+		body, isBody := strings.CutPrefix(val, "body=")
+		file, isFile := strings.CutPrefix(body, "@")
+		switch {
+		case issue && (name == "--body" || name == "-b"):
+			texts = append(texts, val)
+		case issue && (name == "--body-file" || name == "-F"), name == "--input" && !issue:
+			files = append(files, val)
+		case issue:
+		case !strings.HasPrefix(name, "-"):
+			path = cmp.Or(path, w[i])
+		case isBody && isFile && (name == "-F" || name == "--field"):
+			files = append(files, file)
+		case isBody && slices.Contains([]string{"-f", "--raw-field", "-F", "--field"}, name):
+			texts = append(texts, body)
 		}
-	case w[1] == "api":
-		path := ""
-		var found []body
-		for i := 2; i < len(w); i++ {
-			name, val, eq := strings.Cut(w[i], "=")
-			if !strings.HasPrefix(w[i], "-") {
-				if path == "" {
-					path = w[i]
-				}
-				continue
-			}
-			if !eq && apiValue(name) && i+1 < len(w) {
-				i++
-				val = w[i]
-			}
-			switch name {
-			case "-f", "--raw-field":
-				if t, ok := strings.CutPrefix(val, "body="); ok {
-					found = append(found, body{text: t})
-				}
-			case "-F", "--field":
-				if t, ok := strings.CutPrefix(val, "body="); ok {
-					if f, isFile := strings.CutPrefix(t, "@"); isFile {
-						found = append(found, body{file: f})
-					} else {
-						found = append(found, body{text: t})
-					}
-				}
-			case "--input":
-				found = append(found, body{file: val})
-			}
-		}
-		if issuePath.MatchString(path) {
-			out = found
+		if !issue && name == w[i] && apiValue(name) {
+			i++ // its value
 		}
 	}
-	return out
+	if !issue && !issuePath.MatchString(path) {
+		return nil, nil
+	}
+	return texts, files
 }

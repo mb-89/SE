@@ -210,10 +210,10 @@ func (g files) reads(name, p string) Call  { return call(g.thing(p), name, false
 func (g files) writes(name, p string) Call { return call(g.thing(p), name, true, p) }
 
 func (g files) Read(p string) ([]byte, error) {
-	return ask(g.may, g.reads("Read", p), of(g.Files.Read, p))
+	return ask(g.may, g.reads("Read", p), func() ([]byte, error) { return g.Files.Read(p) })
 }
 func (g files) List(p string) ([]string, error) {
-	return ask(g.may, g.reads("List", p), of(g.Files.List, p))
+	return ask(g.may, g.reads("List", p), func() ([]string, error) { return g.Files.List(p) })
 }
 func (g files) Look(p string, most int) (int64, []byte, error) {
 	return ask2(g.may, g.reads("Look", p), func() (int64, []byte, error) { return g.Files.Look(p, most) })

@@ -143,21 +143,12 @@ var builtin = sync.OnceValue(func() *builtIn {
 })
 
 func loadAll(fsys fs.FS) (*Model, []msg.Finding) {
-	files, fs := read(fsys)
-	if fs != nil {
-		return &Model{}, fs
-	}
-	return load(files)
-}
-
-// read gives the process files, or the finding why they cannot be read.
-func read(fsys fs.FS) ([]file, []msg.Finding) {
-	files, err := cueFiles(fsys)
+	files, err := read(fsys)
 	if err != nil {
-		return nil, []msg.Finding{finding(ruleModel, ".", 0, "the process files cannot be read: "+err.Error(),
+		return &Model{}, []msg.Finding{finding(ruleModel, ".", 0, "the process files cannot be read: "+err.Error(),
 			"the process files are readable", "check the process folder")}
 	}
-	return files, nil
+	return load(files)
 }
 
 // file is one process file.
@@ -166,14 +157,10 @@ type file struct {
 	src  []byte
 }
 
-// cueFiles gives the schema and the .cue files of fsys, sorted by path.
-func cueFiles(fsys fs.FS) ([]file, error) {
-	schema, err := fs.ReadFile(processfiles.Schema, schemaFile)
-	if err != nil {
-		return nil, err
-	}
+// read gives the schema and the .cue files of fsys, sorted by path.
+func read(fsys fs.FS) ([]file, error) {
 	var out []file
-	err = fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
+	err := fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || path.Ext(p) != ".cue" {
 			return err
 		}
@@ -182,7 +169,7 @@ func cueFiles(fsys fs.FS) ([]file, error) {
 		return err
 	})
 	sort.Slice(out, func(i, j int) bool { return out[i].name < out[j].name })
-	return append([]file{{"se/process/" + schemaFile, schema}}, out...), err
+	return append([]file{{"se/process/" + schemaFile, mustRead(schemaFile)}}, out...), err
 }
 
 // useSite is a use as written: the step it names and its place.
@@ -409,43 +396,38 @@ func useFindings(root cue.Value, s useSite, err error) []msg.Finding {
 	}
 	var out []msg.Finding
 	seen := map[string]bool{}
-	var order []string
-	paths := map[string][]string{}
+	once := func(rule, what, cause, expect, remedy string) { // for each what
+		if !seen[what] {
+			seen[what] = true
+			out = append(out, finding(rule, s.pos.File, s.pos.Line, cause, expect, remedy))
+		}
+	}
+	var order [][]string // the paths with a fault of their own
 	texts := map[string][]string{}
 	for _, e := range cueerrors.Errors(err) {
 		p := e.Path()
 		if len(p) == 4 && p[2] == "with" && params != nil && !slices.Contains(params, p[3]) {
-			if !seen["with:"+p[3]] {
-				seen["with:"+p[3]] = true
-				out = append(out, finding(ruleParam, s.pos.File, s.pos.Line,
-					fmt.Sprintf("%s sets %s, which %s does not declare", s.id, p[3], s.step),
-					"a use sets only the parameters its step declares",
-					fmt.Sprintf("remove %s, or set one of the parameters %s declares: %s", p[3], s.step,
-						strings.Join(params, ", "))))
-			}
+			once(ruleParam, "with:"+p[3], fmt.Sprintf("%s sets %s, which %s does not declare", s.id, p[3], s.step),
+				"a use sets only the parameters its step declares",
+				fmt.Sprintf("remove %s, or set one of the parameters %s declares: %s", p[3], s.step, strings.Join(params, ", ")))
 			continue
 		}
 		if len(p) == 4 && p[2] == "_inputs" { // the schema's input check (PS1.3 C9)
-			if in := strings.Trim(p[3], `"`); !seen["in:"+in] {
-				seen["in:"+in] = true
-				out = append(out, finding(ruleModel, s.pos.File, s.pos.Line,
-					fmt.Sprintf("%s takes %s, which is no step of the process", s.id, in),
-					"each input names a step of the process, or is a path with a /",
-					fmt.Sprintf("name a step in the inputs of %s, or add the step %s", s.id, in)))
-			}
+			in := strings.Trim(p[3], `"`)
+			once(ruleModel, "in:"+in, fmt.Sprintf("%s takes %s, which is no step of the process", s.id, in),
+				"each input names a step of the process, or is a path with a /",
+				fmt.Sprintf("name a step in the inputs of %s, or add the step %s", s.id, in))
 			continue
 		}
 		key := strings.Join(p, ".")
-		if _, ok := paths[key]; !ok {
-			order = append(order, key)
-			paths[key] = p
+		if _, ok := texts[key]; !ok {
+			order, texts[key] = append(order, p), nil
 		}
 		if m := message(e); m != "" && !slices.Contains(texts[key], m) {
 			texts[key] = append(texts[key], m)
 		}
 	}
-	for _, key := range order {
-		p := paths[key]
+	for _, p := range order {
 		field := strings.Join(p[min(2, len(p)):], ".")
 		expect := "each use resolves to concrete values its step allows"
 		if len(p) == 4 && p[2] == "with" && s.step != "" {
@@ -455,7 +437,7 @@ func useFindings(root cue.Value, s useSite, err error) []msg.Finding {
 			}
 		}
 		out = append(out, finding(ruleModel, s.pos.File, s.pos.Line,
-			fmt.Sprintf("%s: %s: %s", s.id, field, strings.Join(texts[key], "; ")), expect,
+			fmt.Sprintf("%s: %s: %s", s.id, field, strings.Join(texts[strings.Join(p, ".")], "; ")), expect,
 			"fix the value of "+field+" in "+s.id))
 	}
 	return out
