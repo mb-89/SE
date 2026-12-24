@@ -5,7 +5,7 @@ kind: feature
 element: Sentinel
 serves: [F51.b, F51.a, F11.d, Q17.f]
 blocked_by:
-where: [se/internal/checks/, se/internal/guard/, se/internal/process/guards/, se/internal/process/part/, se/internal/process/module.yaml, se/internal/resolve/manifest.cue, se/internal/settings/, se/internal/agent/bridgehead/, se/internal/agent/doors/, se/internal/msg/contracts.cue, se/internal/land/]
+where: [se/internal/checks/, se/internal/sentinel/, se/internal/process/part/, se/internal/process/module.yaml, se/internal/resolve/manifest.cue, se/internal/settings/, se/internal/agent/bridgehead/, se/internal/agent/doors/, se/internal/msg/contracts.cue, se/internal/land/]
 refs: ["#2730", "#2727", "#2802"]
 corrects:
 inherited:
@@ -87,16 +87,18 @@ Measured on this repository, each file as a call of its own, with a break added 
 What changes in names and in your settings:
 
 - The 35 rules that have only a name today, such as `git.force-push`, each get a number of the module that brings them. The name stays beside it. The IDs of the checks (`chk-...`) stay as they are.
-- `guard.<name>` becomes `rule.<id>.level`. warn becomes warning. block and off stay.
+- `guard.<name>` becomes `rule.<id>.level`. warn becomes warning. block and off stay. A person can still type a name: `sentinel.<name>`, also with `*`.
 - An old key no longer counts. SE names it in a warning as a key that it does not know. `se cfg renew` goes.
 - The request `guard/check` becomes `sentinel/check`, and `findings/checks` becomes `findings/sentinel`.
 - `components.se.config.checks` becomes `components.se.config.sentinel`.
+- The code of the guard and the reader of the shell line stand in `se/internal/sentinel/`. The checks stay in `se/internal/checks/`, as a part of the same module.
+- The program that judges before an act has the name `judge`.
 - The requirement F51 has the title Guards and speaks of a guard. Its text changes with this card, so your bless covers that too: a rule in place of a guard.
 
 | ID | Question | Met | ! | Evidence |
 | --- | --- | --- | --- | --- |
-| D1 | Are all interfaces named? | yes |  | Manifest: `rules` in `se/internal/resolve/manifest.cue`. Messages: #Action, #Verdict and `guard/check` in `se/internal/msg/contracts.cue`. The text after an edit: `se/internal/agent/doors/mark.go`, which makes it today for the mark of the backlog. Settings: `se/internal/settings/levels.go` and `renew.go`. Doors at commit and push: `se/internal/guard/place.go` and `se/internal/land/prepush.go`. |
-| D2 | Does it change a contract? | yes | ! | #Action gets the text of an edit as it will be. #Verdict names the rule by its ID. `guard/check` and `findings/checks` get their new names. |
+| D1 | Are all interfaces named? | yes |  | Manifest: `rules` in `se/internal/resolve/manifest.cue`. Messages: #Action, #Verdict and `sentinel/check` in `se/internal/msg/contracts.cue`. The text after an edit: `se/internal/agent/doors/mark.go`, which makes it today for the mark of the backlog. Settings: `se/internal/settings/levels.go` and `renew.go`. Doors at commit and push: `se/internal/sentinel/place.go` and `se/internal/land/prepush.go`. |
+| D2 | Does it change a contract? | yes | ! | #Action gets the text of an edit as it will be. #Verdict names the rule in the field `rule`, which was `guard`. `guard/check` and `findings/checks` get their new names. |
 | D3 | Which traps could sink the implementation? | yes |  | An old break in a file would refuse each edit: the rules run on the old text too, and only new findings count. An old setting that is not read could open a door. The se.yaml of this repository has none, and SE warns of a key that it does not know. Two processes with the same rules could differ: both read one list. A large rename meets other work: it comes after the join of the present group, in one sweep. |
 | D4 | Will the implementation be trivial? | no |  | It has new names, a contract change and a new manifest list. |
 | D5 | Can the implementation run in an API session? | yes |  | It needs nothing from the person. |
