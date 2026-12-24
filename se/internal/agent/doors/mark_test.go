@@ -103,6 +103,62 @@ func TestTheMarkPassesOnTheBranchOfAnIssue(t *testing.T) {
 	}
 }
 
+// F53.a, F53.e: the mark goes on the branch of issue 12, and counts nowhere before the bless of that issue. The agent brings the
+// branch into the default branch by no way of its own, and writes no yes: each call is refused, and names the way of the flow or the person.
+func TestTheMarkWaitsForTheBlessOfItsIssue(t *testing.T) {
+	for name, c := range map[string]struct{ path, was, now string }{
+		"out": {"docs/D4.md", parked, strings.Replace(parked, "state: backlogged\nreason: later\n", "", 1)},
+		"in":  {"docs/F12.md", open, strings.Replace(open, "requirement\n", "requirement\n"+mark, 1)},
+	} {
+		x := lamp(t, true, "work/12")
+		call := func(tool string, in map[string]any) (int, string) {
+			t.Helper()
+			event, _ := json.Marshal(map[string]any{"hook_event_name": "PreToolUse", "session_id": "s-1", "cwd": "", "tool_name": tool, "tool_input": in})
+			code, out, errs, _ := toolcall.Hook(t, x, string(event))
+			return code, out + errs
+		}
+		if code, said := call("Write", map[string]any{"file_path": c.path, "content": c.now}); code != 0 {
+			t.Fatalf("%s, on the branch of the issue: %s", name, said)
+		}
+		if err := x.Files.(*files.Fake).Seed(c.path, []byte(c.now)); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := x.VCS.(*vcs.Fake).CommitAll("the item moves", false); err != nil {
+			t.Fatal(err)
+		}
+		for _, way := range []struct{ line, rule string }{
+			{"git push origin HEAD:main", "git.flow-merge"},
+			{"git push origin work/12:main", "git.flow-merge"},
+			{"gh pr merge 12 --squash", "git.flow-merge"},
+			{"gh api -X PUT repos/o/r/pulls/12/merge", "git.flow-merge"},
+			{"node .flow/flow.html bless 12", "acts.flow"},
+			{"git commit-tree HEAD^{tree} -p HEAD -m 'SE-Blessed: kim 2026-12-22T21:08:00Z'", "acts.flow"}, // a forged yes that no hook of Git reads
+		} {
+			if code, said := call("Bash", map[string]any{"command": way.line}); code != 2 || !strings.Contains(said, way.rule) {
+				t.Errorf("%s: %s: %q; want it refused by %s", name, way.line, said, way.rule)
+			}
+		}
+		if b, err := x.VCS.Show("main", c.path); err != nil || string(b) != c.was {
+			t.Errorf("%s: the default branch has %q, %v", name, b, err)
+		}
+	}
+}
+
+// F53.a: in a project with the flow tool the refusal says what the agent does, too: the branch of the issue, or a new issue. Elsewhere there
+// is no issue, and it names the person's way alone.
+func TestTheRefusalNamesTheWayOfTheAgent(t *testing.T) {
+	event, _ := json.Marshal(map[string]any{"hook_event_name": "PreToolUse", "session_id": "s-1", "cwd": "", "tool_name": "Edit",
+		"tool_input": map[string]any{"file_path": "docs/D4.md", "old_string": "state: backlogged\nreason: later\n", "new_string": ""}})
+	for _, flow := range []bool{true, false} {
+		_, out, errs, _ := toolcall.Hook(t, lamp(t, flow, "main"), string(event))
+		for _, want := range []string{"you: move the mark on the branch work/<id> of that issue", "With no issue yet, make one", "mcp__flow__new"} {
+			if strings.Contains(out+errs, want) != flow {
+				t.Errorf("with the flow tool %v: %q; %q in it: want %v", flow, out+errs, want, flow)
+			}
+		}
+	}
+}
+
 // F53.a: elsewhere an agent neither puts an item into the backlog nor takes it out. The sentinel refuses the call before it
 // runs, names the way by an issue and the person's own, and logs one line.
 // serves: F53.a

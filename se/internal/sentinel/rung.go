@@ -43,6 +43,10 @@ const CloseIssue = "issue/close"
 // is no request of SE: the hook reads it in the tool call. On the branch of an issue it is work that waits for the bless.
 const MoveMark = "item/backlog"
 
+// moveByIssue is what the agent does in a project of the flow in the place of MoveMark elsewhere: its work waits for the bless of an issue.
+const moveByIssue = "; you: move the mark on the branch work/<id> of that issue, and hand it in. With no issue yet, make one " +
+	"(the tool mcp__flow__new, or node .flow/flow.html new work-item <file>)"
+
 // cockpit is where the person decides on the items of the project.
 const cockpit = "in the cockpit (" + phrase.Cockpit + "), "
 
@@ -116,6 +120,9 @@ func reserved(a *msg.Action, runs []shell.Run, at Place) (*line.Entry, error) {
 	case a.Act != "":
 		if r = Permit(a.Actor, a.Proof, a.Act); r != nil && a.Proof == "" && below(a.Actor, a.Act) == nil {
 			return nil, r
+		}
+		if r != nil && a.Act == MoveMark && at.flow() {
+			r.Remedy += moveByIssue
 		}
 	case closes(runs, at):
 		r = below(a.Actor, CloseIssue)

@@ -113,7 +113,8 @@ In a project that se-flow manages (`.flow/flow.html` stands at its top):
 - The flow names the branch, and `se push` pushes it: `work/<id>`. Its answer names the hand-in. These three you put into an issue, and do not ask in the chat:
   - A removal: do it on the branch of the issue whose work made it so, else in an issue of its own. The hand-in has a list "Removed", each with its reason.
     It is an open point there, and their bless is the yes.
-  - A move into the backlog or out of it: an issue of its own, with the same open point.
+  - A move into the backlog or out of it: an issue of its own, with the same open point. The line "forward to #12: work on F12" in a bless is the word of the person:
+    take F12 out on the branch of issue 12, with no issue of its own. The bless of issue 12 is the yes.
   - A text of the person that must change: an issue of its own that shows the new sentences. They go into the text only after the yes.
 - When a decision, a goal, a requirement or a test changed and the change is in, tell the open issues: `node .flow/flow.html changed <ID>... --what
   "<text>"`, or `--wording "<text>"` when only the words did.
@@ -164,7 +165,7 @@ How you work in an SE project:
   agree to: a whole file only when SE names the file, else the lines of the item or the test.
 - Put an item into the backlog, or take it out, only when the person says so. The mark is two lines in the front matter of the item: `state: backlogged` and
   `reason: <the person's words>`. To take it out, remove both. `se trace <id>` names what leaves with it. In a project that se-flow manages you write them on the branch of
-  an issue of its own, and hand in the item, the reason and what leaves with it; elsewhere the person does.
+  the issue for it (above), and hand in the item, the reason and what leaves with it; elsewhere the person does.
 - After you write a change request into its chapter, run `se change suspects <CR>`. It names each chapter or step that
   the change does not reach. In a project with the flow tool, write one open point for them into the hand-in of the issue:
   is that right? Without it, ask the person in the chat.

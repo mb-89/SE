@@ -262,6 +262,18 @@ func TestTheAgentLeadsWithThePoint(t *testing.T) {
 	}
 }
 
+// F53.a, F53.e: the line of a bless that sends an item into the work is the word of the person, and it needs no second issue.
+func TestTheAgentTakesAForwardedItemOutOfTheBacklog(t *testing.T) {
+	b, err := os.ReadFile("../agents/se.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const want = "The line \"forward to #12: work on F12\" in a bless is the word of the person: take F12 out on the branch of issue 12, with no issue of its own"
+	if n := strings.Count(strings.Join(strings.Fields(string(b)), " "), want); n != 1 {
+		t.Errorf("the agent file says %q %d times; want once", want, n)
+	}
+}
+
 // Story 3: SE asks where it lacks something. An example that the agent makes up is no example of the person.
 func TestTheAgentAsksForAnExample(t *testing.T) {
 	b, err := os.ReadFile("../agents/se.md")
