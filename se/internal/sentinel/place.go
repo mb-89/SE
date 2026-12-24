@@ -126,20 +126,16 @@ func (e *Element) outside(at Place, abs string, gone bool) *line.Entry {
 // held judges a write to the place h in the repository that holds it: nil unless that is an SE project and the place is
 // one of the guarded paths.
 func (e *Element) held(at Place, h sio.Holder, gone bool) *line.Entry {
-	x := line.Named(e.writes, path.Clean(h.Path))
-	if x != nil && gone && (x.Edits || at.scratch(path.Join(h.Top, h.Path))) {
+	abs := path.Join(h.Top, h.Path)
+	var y line.Entry
+	switch x := line.Named(e.writes, path.Clean(h.Path)); {
+	case !h.SE, x != nil && gone && (x.Edits || at.scratch(abs)), x == nil && (gone || !at.document(h.Top, h.Path)):
 		return nil
+	case x == nil:
+		y = patched(h.Path, abs)
+	default:
+		y = x.At(abs)
 	}
-	if x == nil && h.SE && !gone && at.document(h.Top, h.Path) {
-		y := patched(h.Path, path.Join(h.Top, h.Path))
-		x = &y
-		x.Cause += " (in the SE project " + h.Top + ")"
-		return x
-	}
-	if !h.SE || x == nil {
-		return nil
-	}
-	y := x.At(path.Join(h.Top, h.Path))
 	y.Cause += " (in the SE project " + h.Top + ")"
 	return &y
 }
@@ -181,55 +177,47 @@ func crowded(a *msg.Action, env map[string]string) *line.Entry {
 	return &line.Entry{Rule: unparsed, Cause: fmt.Sprintf("the line works in more than %d places outside its folder, too many to look at before the call", mostPlaces), Remedy: plainer}
 }
 
+// wrote reads what the action a does with files, for nobody's project: the line of a shell, or the files of a tool that writes.
+func wrote(a *msg.Action, env map[string]string) line.Reading {
+	if l, sh := line.Of(a); sh {
+		return line.Read(l, env, func(string) (string, bool) { return "", false }, nil, nil)
+	}
+	if slices.Contains(writeTools(), a.Tool) {
+		return line.Reading{Targets: slices.Clone(a.Paths)}
+	}
+	return line.Reading{}
+}
+
 // Where gives the folders and files, absolute and each once, that the action a works in or writes, with the environment env. The
 // project that holds one of them judges the action.
-func Where(a *msg.Action, env map[string]string) []string {
-	var out []string
-	switch l, sh := line.Of(a); {
-	case sh:
-		rd := line.Read(l, env, func(string) (string, bool) { return "", false }, nil, nil)
-		out = slices.Concat(rd.Places, rd.Targets, rd.Folders)
-	case slices.Contains(writeTools(), a.Tool):
-		out = slices.Clone(a.Paths)
+func Where(a *msg.Action, env map[string]string) (out []string) {
+	rd, x, seen := wrote(a, env), sio.IO{Dir: a.Cwd}, map[string]bool{}
+	for _, p := range slices.Concat(rd.Places, rd.Targets, rd.Folders) {
+		if p = x.Path(cmp.Or(p, ".")); !seen[p] {
+			seen[p], out = true, append(out, p)
+		}
 	}
-	x := sio.IO{Dir: a.Cwd}
-	for i, p := range out {
-		out[i] = x.Path(cmp.Or(p, "."))
-	}
-	seen := map[string]bool{}
-	return slices.DeleteFunc(out, func(p string) bool { was := seen[p]; seen[p] = true; return was })
+	return out
 }
 
 // Foreign judges the action a from a folder of no SE project, at the place at: the SE project that holds a file the
 // action writes guards it (#2943), so its settings stay the person's; and nothing private goes to a public host (WQ4.4). The
 // folder has no rules of its own, so any other call passes and nothing is logged (C13). A refusal here has no level: no project of the call could set one.
 func (e *Element) Foreign(a *msg.Action, at Place) *msg.Verdict {
-	if x := cmp.Or(crowded(a, at.Env), personAct(a, simple(a, at.Env), at)); x != nil { // the flow tool and gh work from any folder, also for another repository
-		v := e.refusal(*x, at)
-		v.Override = ""
-		return v
-	}
-	var writes, gone []string
-	switch l, sh := line.Of(a); {
-	case sh:
-		rd := line.Read(l, at.Env, func(string) (string, bool) { return "", false }, nil, nil)
-		writes, gone = rd.Targets, rd.Gone
-	case slices.Contains(writeTools(), a.Tool):
-		writes = a.Paths
-	}
-	for _, t := range writes {
-		if h, ok := at.Files.Holder(at.Path(t)); ok {
-			if x := e.held(at, h, slices.Contains(gone, t)); x != nil {
-				v := e.refusal(*x, at)
-				v.Override = ""
-				return v
-			}
+	x := cmp.Or(crowded(a, at.Env), personAct(a, simple(a, at.Env), at)) // the flow tool and gh work from any folder, also for another repository
+	rd := wrote(a, at.Env)
+	for i := 0; x == nil && i < len(rd.Targets); i++ {
+		if h, ok := at.Files.Holder(at.Path(rd.Targets[i])); ok {
+			x = e.held(at, h, slices.Contains(rd.Gone, rd.Targets[i]))
 		}
 	}
-	if x := e.sends(a, at); x != nil {
-		v := e.refusal(*x, at)
-		v.Override = ""
-		return v
+	if x == nil {
+		x = e.sends(a, at)
 	}
-	return nil
+	if x == nil {
+		return nil
+	}
+	v := e.refusal(*x, at)
+	v.Override = ""
+	return v
 }

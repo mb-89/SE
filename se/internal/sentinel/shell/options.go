@@ -130,7 +130,9 @@ func (g Grammar) full(name string) string {
 func (g Grammar) Read(args []string) Command {
 	var c Command
 	for i := 0; i < len(args); i++ {
-		if args[i] == "--" {
+		if args[i] == "--" && g.Single { // what stands behind it is judged all the same
+			continue
+		} else if args[i] == "--" {
 			c.Plain, c.Dashed = append(c.Plain, args[i+1:]...), true
 			break
 		}
