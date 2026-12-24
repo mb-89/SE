@@ -89,7 +89,7 @@ A yes: that part goes, and with it the values that the editor offers you in a fi
 My advice: yes, if you seldom write requirements by hand in an editor. [DEC-8b, F44.e; nothing is built for it]
 
 **15. You try out a part of SE from a folder on your own computer. SE builds that part for you today. Is it enough when you build it yourself, and SE only starts it?**  
-Why: about four hundred lines go, and no such part exists yet in this project. Your requirement says that SE builds it.  
+Why: about four hundred lines go, and no such part exists yet in this project. The first try, by three test players, found that it did not work, and nobody had noticed. It is repaired since. Your requirement says that SE builds it.  
 A yes: SE no longer keeps the last good build when a new one breaks. A no: nothing changes.  
 My advice: yes. [F11.j; nothing is built for it]
 
