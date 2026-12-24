@@ -59,7 +59,7 @@ func world(t *testing.T) (sio.IO, *files.Fake, *vcs.Fake) {
 		t.Fatal(err)
 	}
 	x := sio.IO{Files: tree, VCS: g, Programs: programs.NewFake(), Harness: harness.NewFake(nil), Env: map[string]string{},
-		Hub: testHub(t)}
+		Hub: testHub(t), Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))}
 	if _, err := checks.Whole(x, "", nil); err != nil { // the whole tree was checked: the open findings are known
 		t.Fatal(err)
 	}

@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	sio "se/internal/io"
+	"se/internal/io/vcs"
 	"se/internal/msg"
 	"se/internal/process/guards/line"
 	"se/internal/vc"
@@ -23,7 +24,7 @@ func (e *Element) acts(a *msg.Action, at Place) []line.Entry {
 	act, ref := a.Args[0], a.Args[1]
 	branch, isBranch := strings.CutPrefix(ref, "refs/heads/")
 	dev, _, err := at.VCS.DefaultBranch()
-	onDev := isBranch && (branch == dev || err != nil && at.flow() && slices.Contains([]string{"main", "master"}, branch))
+	onDev := isBranch && (branch == dev || err != nil && slices.Contains([]string{"main", "master"}, branch))
 	var out []line.Entry
 	add := func(rule, cause, remedy string) {
 		out = append(out, line.Entry{Rule: rule, Cause: cause, Remedy: remedy})
@@ -78,10 +79,16 @@ func (e *Element) unhooked(rd line.Reading, rel func(string) (string, bool), at 
 	}
 	var out []line.Entry
 	act := func(what, ref string) { out = append(out, e.acts(&msg.Action{Args: []string{what, ref}}, at)...) }
-	on, _ := at.VCS.Branch()
 	dev, _, err := at.VCS.DefaultBranch()
 	if err != nil {
 		dev = "main"
+	}
+	on, err := at.VCS.Branch()
+	switch {
+	case vcs.None(err): // git sends nothing
+		return nil
+	case err != nil: // it can be the default branch
+		on = dev
 	}
 	is := func(b string) bool { _, err := at.VCS.Head("refs/heads/" + b); return err == nil }
 	for _, r := range rd.Ran {

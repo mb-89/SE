@@ -2,6 +2,7 @@ package land
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 	"io"
 	"slices"
@@ -50,6 +51,15 @@ func PrePush(x sio.IO, schema state.Schema, args []string, in io.Reader) cli.Ans
 	if on {
 		return hookOn(x, releaseBranch(x, schema))
 	}
+	a := asOne(x, schema, cmp.Or(remote, "origin"), refs, in)
+	if err := state.Read(x, schema, "").Unread(); err != nil && a.Kind == cli.Done { // which branch is the release branch, and what is an error
+		a = a.Warn("pre-push: the settings of the project do not read ("+err.Error()+"); the push was checked with the defaults", "repair the file that the line names, then push")
+	}
+	return a
+}
+
+// asOne gives the verdict on all that a push sends: the lines of Git's hook, or with no refs what is checked out.
+func asOne(x sio.IO, schema state.Schema, remote string, refs bool, in io.Reader) cli.Answer {
 	main, _, err := x.VCS.DefaultBranch()
 	if err != nil {
 		return unchecked(err)
@@ -61,8 +71,11 @@ func PrePush(x sio.IO, schema state.Schema, args []string, in io.Reader) cli.Ans
 			return unchecked(err)
 		}
 		far := none
-		if c, err := x.VCS.Head("refs/remotes/" + cmp.Or(remote, "origin") + "/" + main); err == nil {
+		c, err := x.VCS.Head("refs/remotes/" + remote + "/" + main)
+		if err == nil {
 			far = c.ID
+		} else if !errors.Is(err, sio.ErrNotFound) {
+			return unchecked(err)
 		}
 		lines = []string{"HEAD " + head.ID + " refs/heads/" + main + " " + far}
 	} else if in != nil {
@@ -74,7 +87,7 @@ func PrePush(x sio.IO, schema state.Schema, args []string, in io.Reader) cli.Ans
 			lines = strings.Split(text, "\n")
 		}
 	}
-	a := judge(x, cmp.Or(remote, "origin"), main, releaseBranch(x, schema), lines)
+	a := judge(x, remote, main, releaseBranch(x, schema), lines)
 	if !refs && a.Kind == cli.Done && a.Result == "" { // a person asked; Git's hook hears a refusal and a warning alone
 		a.Result = "a push of this commit to " + main + " may go"
 	}
@@ -126,9 +139,11 @@ func judge(x sio.IO, remote, main, release string, lines []string) cli.Answer {
 		if !isBranch || branch != main && branch != release {
 			continue
 		}
-		if a := verdict(x, branch, branch == release && branch != main, f[1], f[3]); a.Kind != cli.Done || len(a.Warnings) > 0 {
+		a := verdict(x, branch, branch == release && branch != main, f[1], f[3])
+		if a.Kind != cli.Done {
 			return a
 		}
+		said.Warnings = append(said.Warnings, a.Warnings...) // a warning ends nothing: the next line can hold what stops the push
 	}
 	return said
 }
@@ -137,12 +152,19 @@ func judge(x sio.IO, remote, main, release string, lines []string) cli.Answer {
 // a branch that the remote does not have, the commits count that its default branch main lacks. On a branch of work those count that
 // no branch of the remote has.
 func losses(x sio.IO, remote, main, id, far string, work bool) cli.Answer {
-	if _, err := x.VCS.Head(far); strings.Trim(far, "0") == "" || err != nil {
-		c, err := x.VCS.Head("refs/remotes/" + remote + "/" + main)
-		if err != nil { // nothing to compare with
+	err := sio.ErrNotFound
+	if strings.Trim(far, "0") != "" {
+		_, err = x.VCS.Head(far)
+	}
+	if errors.Is(err, sio.ErrNotFound) {
+		var c sio.Commit
+		if c, err = x.VCS.Head("refs/remotes/" + remote + "/" + main); errors.Is(err, sio.ErrNotFound) { // nothing to compare with
 			return cli.Result("")
 		}
 		far = c.ID
+	}
+	if err != nil {
+		return unchecked(err)
 	}
 	fs, unseen, err := checks.LostInJoins(x, checks.Span{Remote: remote, From: far, To: id, New: work})
 	if err != nil {
@@ -186,8 +208,9 @@ func verdict(x sio.IO, branch string, release bool, id, far string) cli.Answer {
 		return unchecked(err)
 	}
 	var stop []checks.Finding
+	var run checks.Result
 	if release {
-		if err := checks.Release(x, files); err != nil {
+		if run, err = checks.Release(x, files); err != nil {
 			return unchecked(err)
 		}
 		o, err := checks.Open(x)
@@ -200,12 +223,12 @@ func verdict(x sio.IO, branch string, release bool, id, far string) cli.Answer {
 		if err != nil {
 			return unchecked(err)
 		}
-		stop = r.Blocking
+		stop, run = r.Blocking, r.Result
 	}
 	// what se push kept of its own failure does not stop the push that repairs it
 	stop = slices.DeleteFunc(stop, func(f checks.Finding) bool { return f.Rule == checks.FailRule })
 	if len(stop) == 0 {
-		return cli.Result("")
+		return run.Tell(cli.Result(""))
 	}
 	each := blocking(stop)
 	for _, f := range stop {

@@ -87,7 +87,7 @@ func Model(f sio.Files, g wstate.Git) ([]Step, error) {
 		if at != "." && !strings.HasPrefix(at, processDir+"/") && !strings.HasPrefix(at, "se/process/") {
 			at = path.Join(processDir, at)
 		}
-		return nil, ProcessFault{Path: at, Cause: findingCause(faults[0]), Remedy: faults[0].Remedy}
+		return nil, ProcessFault{Path: at, Cause: findingCause(faults[0]), Remedy: faults[0].Remedy, Line: faults[0].Line}
 	}
 	return steps(f, m), nil
 }
@@ -104,7 +104,10 @@ func installedModel(f sio.Files, size string) ([]Step, error) {
 
 // ProcessFault is a project's process that does not load (ST1.9): the first finding of the loader, with its file,
 // line and remedy. The file is the cause, not SE: the command refuses and changes nothing (C43 use 2).
-type ProcessFault struct{ Path, Cause, Remedy string }
+type ProcessFault struct {
+	Path, Cause, Remedy string
+	Line                int
+}
 
 func (e ProcessFault) Error() string { return e.Path + ": " + e.Cause }
 

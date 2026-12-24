@@ -197,6 +197,7 @@ errors:
     description: The files of the process model load, so that SE knows the steps. The finding names the file, the line and what is wrong.
     remedy: correct the file at the line that the finding names
     level: error
+    expects: the files of the process model load
   - id: prc-003
     name: process.param
     description: A step gets only the parameters that it declares.
