@@ -237,7 +237,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 			return *no
 		}
 		if yes == nil {
-			b := ask(x, version, branch, dev.ID, tip, remote, lines)
+			b := ask(x, version, branch, dev.ID, remote, lines, way)
 			b.Warnings = append(a.Warnings, b.Warnings...)
 			return b
 		}

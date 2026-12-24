@@ -17,6 +17,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/vcs"
 	"se/internal/process"
+	"se/internal/state"
 	"se/internal/vc"
 	"se/internal/work"
 	wstate "se/internal/work/state"
@@ -148,9 +149,9 @@ func confirmed(x sio.IO, version, branch, dev, repo string, lines []string) (yes
 }
 
 // ask brings the release to the person: it writes the text of the issue, and makes the commit that its branch holds. The
-// commit has no file: its lines say which content was checked. Nothing is pushed. tip is the release tree, which stays checked
-// out.
-func ask(x sio.IO, version, branch, dev, tip, remote string, items []string) cli.Answer {
+// commit has no file: its lines say which content was checked. Nothing is pushed. way is the record of the release under way: it names
+// the commit, which belongs to no branch here, so that putBack does not take it for work that is lost.
+func ask(x sio.IO, version, branch, dev, remote string, items []string, way state.UnderWay) cli.Answer {
 	step := vc.AskRelease + version
 	id, err := askID(x.Files, step, dev)
 	if err != nil {
@@ -162,17 +163,18 @@ func ask(x sio.IO, version, branch, dev, tip, remote string, items []string) cli
 	if err := x.Files.Write(vc.AskPath(id), []byte(text), process.ModuleName); err != nil {
 		return cli.Fail(errid.StateWrite, "cannot write "+vc.AskPath(id)+" ("+err.Error()+")", "se release again")
 	}
+	way.At, way.Making = dev, "release "+version+": every check passed"
+	if err := mark(x, way); err != nil {
+		return cli.Fail(errid.StateWrite, "cannot write "+state.UnderWayPath+" ("+err.Error()+")", "se release again")
+	}
 	if err := x.VCS.Checkout(dev); err != nil {
 		return cli.Fail(errid.VcGit, "cannot check out "+dev+" ("+vcs.Line(err)+")", "se release again")
 	}
 	sum := sha256.Sum256([]byte(strings.Join(items, "\n")))
-	c, err := x.VCS.CommitEmpty("release "+version+": every check passed", sio.Trailers{{Key: vc.TrailerStep, Value: step},
+	c, err := x.VCS.CommitEmpty(way.Making, sio.Trailers{{Key: vc.TrailerStep, Value: step},
 		{Key: vc.TrailerInputs, Value: dev}, {Key: vc.TrailerOutput, Value: hex.EncodeToString(sum[:])[:12]}})
 	if err != nil {
 		return cli.Fail(errid.VcGit, "cannot commit the question of "+step+" ("+vcs.Line(err)+")", "se release again")
-	}
-	if err := x.VCS.Checkout(tip); err != nil { // the commit belongs to no branch here: putBack would take it for work that is lost
-		return cli.Fail(errid.VcGit, "cannot check out "+tip+" ("+vcs.Line(err)+")", "se release again")
 	}
 	return cli.Result("no push, no tag: " + version + " waits for the bless of the person, as an issue; its text is in " + vc.AskPath(id) + "\n" +
 		"when it is not handed in yet: git push " + cmp.Or(remote, "origin") + " " + c + ":refs/heads/work/" + id + ", then new step " + vc.AskPath(id) + " with the flow tool\n" +

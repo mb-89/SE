@@ -234,7 +234,8 @@ func (o *outgoing) run() *cli.Answer {
 		a := cli.Fail(errid.VcGit, "cannot list the local changes ("+vcs.Line(err)+")", "se release again")
 		return &a
 	}
-	if made := append(untracked, changed...); len(made) > 0 {
+	made := slices.DeleteFunc(append(untracked, changed...), func(p string) bool { return strings.HasPrefix(p, releases) }) // SE's own record, of a release that was ended
+	if len(made) > 0 {
 		return stop("the build of the release changed files that Git takes: "+testsel.Brief(made), "name what the build makes in .gitignore, commit it, then se release")
 	}
 	return nil

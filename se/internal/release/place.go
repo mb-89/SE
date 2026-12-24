@@ -243,7 +243,11 @@ func (b *OnBranch) commit(message string) (string, error) {
 	}
 	for _, p := range b.puts {
 		for _, f := range slices.Sorted(maps.Keys(p.files)) {
-			if got, err := b.Git.Show("HEAD", path.Join(p.dir, f)); err != nil || !bytes.Equal(got, p.files[f]) {
+			got, err := b.Git.Show("HEAD", path.Join(p.dir, f))
+			if err != nil {
+				return "", err
+			}
+			if !bytes.Equal(got, p.files[f]) {
 				return "", fmt.Errorf("Git changes %s, by a .gitattributes of the branch %s; take that line out there, or name another place", path.Join(p.dir, f), b.Branch)
 			}
 		}
