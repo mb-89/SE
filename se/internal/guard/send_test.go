@@ -2,6 +2,7 @@ package guard_test
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -16,6 +17,7 @@ import (
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
+	"se/internal/testkit/faults"
 	"se/internal/testkit/toolcall"
 )
 
@@ -179,6 +181,16 @@ func TestCreateSendsAsGiven(t *testing.T) {
 	}
 }
 
+// folders is a disk on which docs and the project are folders: they do not read.
+type folders struct{ sio.Files }
+
+func (f folders) Read(p string) ([]byte, error) {
+	if strings.HasSuffix(p, "docs") || strings.HasSuffix(p, "proj") {
+		return nil, errors.New("is a directory")
+	}
+	return f.Files.Read(p)
+}
+
 // F54.d: the text that a worker hands in goes to an issue: se-flow is read in the shell and as a tool.
 func TestFlowTextChecked(t *testing.T) {
 	x, tree, _ := sending(t, public, false)
@@ -189,6 +201,34 @@ func TestFlowTextChecked(t *testing.T) {
 	refusedSend(t, "the tool", Guard(t, x, sio.Event{Kind: "pre-tool", Name: "mcp__flow__push", Cwd: "/w/proj", Args: `{"card":"7","file":"card.md"}`}), "card.md")
 	if a := call(t, x, "node .flow/flow.html help"); a.Kind != cli.Done {
 		t.Errorf("%+v", a)
+	}
+	x.Files = folders{x.Files} // a path of a tool for GitHub is one there, whatever stands here
+	for _, p := range []string{"docs", "./", "card.md"} {
+		if a := Guard(t, x, sio.Event{Kind: "pre-tool", Name: "mcp__github__get_file_contents", Cwd: "/w/proj", Args: `{"owner":"o","repo":"r","path":"` + p + `"}`}); a.Kind != cli.Done {
+			t.Errorf("a read of %s on GitHub: %+v", p, a)
+		}
+	}
+}
+
+// What the guard cannot read does not go out: with any call of a door failing for good, a push and a card with a private text are
+// not let through.
+func TestNoFaultLetsAPrivateTextOut(t *testing.T) {
+	for name, send := range map[string]func(x sio.IO) cli.Answer{
+		"a push":                     func(x sio.IO) cli.Answer { return call(t, x, "git push origin work") },
+		"a push that names no place": func(x sio.IO) cli.Answer { return call(t, x, "git push") },
+		"a card in the shell":        func(x sio.IO) cli.Answer { return call(t, x, "node .flow/flow.html push 7 card.md") },
+		"a card": func(x sio.IO) cli.Answer {
+			return Guard(t, x, sio.Event{Kind: "pre-tool", Name: "mcp__flow__push", Cwd: "/w/proj", Args: `{"card":"7","file":"card.md"}`})
+		},
+	} {
+		faults.Lasting(t, func(t *testing.T, d *faults.Doors) {
+			x, tree, g := sending(t, public, false)
+			commit(t, tree, g, "a.md", "by Jane Roe\n", "Fix")
+			_ = tree.Seed("card.md", []byte("# A card\nby Jane Roe\n"))
+			if a := send(d.Wrap(x)); a.Kind == cli.Done {
+				t.Errorf("%s: %s fails, and it goes out: %+v", name, d.Last, a)
+			}
+		})
 	}
 }
 

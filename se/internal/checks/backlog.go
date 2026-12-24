@@ -1,6 +1,7 @@
 package checks
 
 import (
+	"errors"
 	"strings"
 
 	sio "se/internal/io"
@@ -21,8 +22,14 @@ func BacklogMoves(x sio.IO, from, work string) ([]string, error) {
 		if !strings.HasSuffix(p, ".md") {
 			continue
 		}
-		old, _ := x.VCS.Show(from, p) // none: a new file
-		now, _ := x.VCS.Show(work, p) // none: a file that is gone
+		old, err := x.VCS.Show(from, p)
+		if err != nil && !errors.Is(err, sio.ErrNotFound) { // none: a new file
+			return nil, err
+		}
+		now, err := x.VCS.Show(work, p)
+		if err != nil && !errors.Is(err, sio.ErrNotFound) { // none: a file that is gone
+			return nil, err
+		}
 		was, before := items.Backlog(old)
 		is, after := items.Backlog(now)
 		id := vc.ItemID(now)

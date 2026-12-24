@@ -73,7 +73,10 @@ func raise(x sio.IO, p, work, base, word string) (string, *cli.Answer) {
 		return stop(unreadable(p, from, err, again))
 	}
 	next := raised(old, part)
-	if now, err := versionAt(x.VCS, work, p); err == nil && !less(now, next) {
+	switch now, err := versionAt(x.VCS, work, p); {
+	case err != nil:
+		return stop(unreadable(p, work, err, "se push --bump "+word))
+	case !less(now, next):
 		return format(now), nil
 	}
 	if _, dirty, err := local(x.VCS); err != nil {
@@ -112,10 +115,11 @@ func versionStart(g sio.VersionControl, work, base, p string) (string, error) {
 	}
 	for _, c := range slices.Backward(own) {
 		if slices.Contains(c.Files, p) {
-			if _, err := g.Show(c.ID+"~1", p); err == nil { // else the commit made the file
-				return c.ID + "~1", nil
+			_, err := g.Show(c.ID+"~1", p)
+			if errors.Is(err, sio.ErrNotFound) { // the commit made the file
+				return c.ID, nil
 			}
-			return c.ID, nil
+			return c.ID + "~1", err
 		}
 	}
 	at, err := g.Meet(base, work)

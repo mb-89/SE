@@ -41,7 +41,10 @@ func Tree(f sio.Files, dir string) (Files, error) {
 			continue
 		}
 		below, no := f.List(path.Join(dir, p))
-		if no != nil { // no folder: a file that does not read
+		if no != nil { // no folder: a file that does not read; or a folder that does not
+			if errors.Is(err, sio.ErrNotFound) {
+				err = no
+			}
 			return nil, err
 		}
 		for _, n := range below {

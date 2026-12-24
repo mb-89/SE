@@ -236,8 +236,8 @@ func TestTheWayOnAfterARaiseThatFails(t *testing.T) {
 //
 // serves: F15.e, IF4.b
 func TestNothingRestsOnSettingsThatDoNotRead(t *testing.T) {
-	const cause = "cannot read the settings of the project ("
-	named := state.NewSchema(schema(), state.Schema{VersionKey: ""}) // the default names no file: the project does
+	const cause, ofProject = "cannot read the settings (", "cannot read the settings of the project (" // a push counts on those of the chat too
+	named := state.NewSchema(schema(), state.Schema{VersionKey: ""})                                   // the default names no file: the project does
 	broken := func(t *testing.T, tree *files.Fake, g *vcs.Fake) { put(t, tree, g, "se.yaml", "release: [\n") }
 	x, tree, g := versionWorld(t)
 	broken(t, tree, g)
@@ -257,7 +257,7 @@ func TestNothingRestsOnSettingsThatDoNotRead(t *testing.T) {
 	put(t, tree, g, "a.md", "two\n")
 	mustDo(t, g.Checkout("main"))
 	broken(t, tree, g)
-	if a, _ := release(x, "y\n"); !strings.HasPrefix(a.Note.Cause, cause) || !strings.HasSuffix(a.Note.Remedy, "then se release") {
+	if a, _ := release(x, "y\n"); !strings.HasPrefix(a.Note.Cause, ofProject) || !strings.HasSuffix(a.Note.Remedy, "then se release") {
 		t.Errorf("a release: %+v", a)
 	}
 	// the settings that read at first and not later: the file of the number

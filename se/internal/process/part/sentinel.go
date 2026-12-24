@@ -20,6 +20,7 @@ import (
 	"se/internal/resolve"
 	"se/internal/state"
 	"se/internal/testsel"
+	wstate "se/internal/work/state"
 )
 
 // Sentinel gives the sentinel (PS3.1) on port, the one guard of a tool call. at gives the I/O parts of the project of a
@@ -39,7 +40,10 @@ func Sentinel(port sio.HubPort, ms []*resolve.Manifest, at func(cwd string) (sio
 			u, c, err := x.VCS.Uncommitted()
 			return open{u, c}, err
 		})
-		flow := sync.OnceValue(func() bool { return state.Flow(x.VCS) })
+		flow := sync.OnceValue(func() bool {
+			is, err := state.Flow(x.VCS)
+			return is || err != nil && wstate.HasFlow(x.Files) // where Git does not say it, the folder does
+		})
 		return guard.Place{IO: x,
 			Release: func() string {
 				v, _ := state.Read(x, keys, a.Session).Get(release.BranchKey)

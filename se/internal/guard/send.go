@@ -62,9 +62,16 @@ func (e *Element) sends(a *msg.Action, at Place) *line.Entry {
 				texts = append(texts, private.Text{At: name, Body: text})
 			}
 		}
-		for _, p := range a.Paths { // a card that the tool of se-flow reads from a file
-			if b, err := at.Files.Read(at.Path(p)); err == nil {
+		for _, p := range a.Paths {
+			if !strings.HasPrefix(a.Tool, "mcp__flow__") { // se-flow reads a card from a file here; a path of GitHub's tools is one there
+				break
+			}
+			switch b, err := at.Files.Read(at.Path(p)); {
+			case err == nil:
 				texts = append(texts, private.Text{At: p, Body: string(b)})
+			case !errors.Is(err, sio.ErrNotFound): // the tool can read what the guard cannot
+				return refuse(msg.Refuse(errid.PrivateUnread, "the guard cannot read the file "+p+", which goes to "+github, readable,
+					"make the file readable, then send it again"))
 			}
 		}
 		return check(github, texts)
@@ -143,10 +150,11 @@ func (e *Element) sends(a *msg.Action, at Place) *line.Entry {
 				p = r.Dir + "/" + s.File
 			}
 			b, err := at.Files.Read(at.Path(p))
+			_, _, gone := at.Files.Look(at.Path(p), 0)
 			switch {
 			case err == nil:
 				texts = append(texts, private.Text{At: s.File, Line: 1, Body: string(b)})
-			case s.Text == "": // the option takes a file, and nothing else
+			case s.Text == "", gone == nil: // the option takes a file, and nothing else; or the word names one that is there
 				return refuse(msg.Refuse(errid.PrivateUnread, "the guard cannot read the file "+s.File+", which goes to "+address, readable,
 					"write the file first, and send it in a second call"))
 			}
@@ -185,7 +193,10 @@ func (e *Element) pushes(l *private.List, g sio.VersionControl, p line.Push, mad
 	if remote == "" {
 		_, r, err := g.DefaultBranch()
 		if remote = r; err != nil || r == "" {
-			rs, _ := g.Remotes()
+			rs, err := g.Remotes()
+			if err != nil {
+				return err
+			}
 			if len(rs) == 0 {
 				return nil // git has no place to push to
 			}

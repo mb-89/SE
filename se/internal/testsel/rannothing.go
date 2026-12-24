@@ -2,6 +2,7 @@ package testsel
 
 import (
 	"bytes"
+	"errors"
 	"slices"
 
 	"se/internal/checks"
@@ -27,7 +28,7 @@ func testFile(x sio.IO, p string) bool {
 		return false
 	}
 	b, err := x.Files.Read(p)
-	return err == nil && (checks.IsTest(p) || language(p) == "rust" && bytes.Contains(b, []byte("#[test]")))
+	return !errors.Is(err, sio.ErrNotFound) && (checks.IsTest(p) || language(p) == "rust" && bytes.Contains(b, []byte("#[test]")))
 }
 
 // ranNothing gives the start of the first line of a run in which no test ran although the project has some; "" for every
@@ -68,10 +69,10 @@ func (o Outcome) stillPassed() string {
 // any says whether the project has a test: one the run met, or a test file.
 func (o Outcome) any(x sio.IO, changed []string) bool { return o.Total > 0 || o.files(x, changed, "") }
 
-// files says whether the project has a test file of the language; "" for any.
+// files says whether the project has a test file of the language; "" for any. Where Git does not say it, it has one.
 func (o Outcome) files(x sio.IO, changed []string, lang string) bool {
-	committed, _ := x.VCS.Files("HEAD")
-	return slices.ContainsFunc(slices.Concat(committed, changed), func(p string) bool {
+	committed, err := x.VCS.Files("HEAD")
+	return err != nil || slices.ContainsFunc(slices.Concat(committed, changed), func(p string) bool {
 		return (lang == "" || language(p) == lang) && testFile(x, p)
 	})
 }
