@@ -431,16 +431,22 @@ func TestRealTheFirstAnswerAfterTheHubEndedIsWhole(t *testing.T) {
 	}
 }
 
+// crashed kills the hub four times, as soon as it stands again: then the starts of this minute are used up.
+func (r *faultRig) crashed() {
+	r.t.Helper()
+	for last, n := 0, 0; n < 4; n++ {
+		r.until("a hub stands", 20*time.Second, func() bool { p := r.pid(); return p != 0 && p != last && r.hook() == "deny" })
+		last = r.pid()
+		kill(r.t, last)
+	}
+	time.Sleep(2 * time.Second)
+}
+
 // A hub that crashes again and again comes back all the same, a minute later at most, with only hooks open. While it is away, each
 // call hears that nobody checked it, and none waits long for that.
 func TestRealAHubThatCrashesAgainAndAgainComesBack(t *testing.T) {
 	r := newFaultRig(t)
-	for last, n := 0, 0; n < 4; n++ {
-		r.until("a hub stands", 10*time.Second, func() bool { p := r.pid(); return p != 0 && p != last && r.hook() == "deny" })
-		last = r.pid()
-		kill(t, last)
-	}
-	time.Sleep(2 * time.Second)
+	r.crashed()
 	for range 3 {
 		if got := r.forced(r.proj); !strings.Contains(got, "not checked") {
 			t.Errorf("a call with no hub: %q; want a word in time that nobody checked it", got)
@@ -479,4 +485,12 @@ func TestRealACrashOfTheHubLeavesItsReason(t *testing.T) {
 	if ls := strings.Split(strings.TrimSpace(string(list)), "\n"); len(ls) != 2 || !strings.Contains(ls[0], " hub: it crashed (SIGABRT: abort") {
 		t.Errorf("the list of the ends:\n%s", list)
 	}
+}
+
+// A command that starts a hub in the wait, as the MCP server of a session does, gets the port of the hooks for it: the open session is checked again.
+func TestRealAHubThatIsStartedInTheWaitGetsThePort(t *testing.T) {
+	r := newFaultRig(t)
+	r.crashed()
+	r.run("status")
+	r.until("the calls at the old port are checked", 5*time.Second, func() bool { return r.hook() == "deny" })
 }

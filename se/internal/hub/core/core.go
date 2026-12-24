@@ -196,6 +196,7 @@ func Revive(se, dir string, env map[string]string, door *localdoor.Socket) func(
 				}
 				return quiet
 			},
+			Yield: shut, Starting: m.Starting,
 			Start: func(env []string, alone bool) error {
 				if alone {
 					shut()

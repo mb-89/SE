@@ -17,6 +17,11 @@ type Reviver struct {
 	Start func(env []string, alone bool) error
 	// Away answers the hooks while no hub is there, until back is called.
 	Away func() (back func())
+	// Yield gives the port of the door away, for a hub that somebody else starts now: it opens its door before it stands, and takes another
+	// port when it does not get this one soon.
+	Yield func()
+	// Starting says that somebody else starts a hub now.
+	Starting func() bool
 	// Removed says that SE is not on the machine any more.
 	Removed func() bool
 }
@@ -27,18 +32,18 @@ const (
 	crashed     = crashedWord + "; its values are derived again"
 )
 
-// reviveLook is the pause between two looks while the Reviver waits. It is short: a hub that a command starts meanwhile wants the port
-// of the door, and takes another one when it does not get it soon.
+// reviveLook is the pause between two looks while the Reviver waits: shorter than a hub waits for the port of its door.
 const reviveLook = time.Second
 
-// Run starts the hub, or waits until it may. stand is what the last hub had open (Left).
+// Run starts the hub, or waits until it may, and ends once a hub stands. stand is what the last hub had open (Left).
 func (r Reviver) Run(stand []byte) {
 	left, from := LeftOf(stand, nil), r.Clock.Now()
 	if r.again(crashed) {
 		return
 	}
 	back := r.Away()
-	for removed := 0; removed < 2 && left.needed(r.Clock.Now()); {
+	defer func() { back() }()
+	for removed := 0; left.needed(r.Clock.Now()); {
 		<-r.Clock.After(reviveLook)
 		if r.stands() {
 			back()
@@ -47,23 +52,41 @@ func (r Reviver) Run(stand []byte) {
 		}
 		if removed++; !r.Removed() {
 			removed = 0
+		} else if removed > 1 {
+			return
+		} else {
+			continue // an install can put another file there
 		}
-		if _, may := AgainEnv(r.Env, crashed, r.Clock.Now()); removed > 0 || !may {
+		if r.Starting() {
+			back()
+			r.Yield()
+			back = func() {}
+			continue
+		}
+		if _, may := AgainEnv(r.Env, crashed, r.Clock.Now()); !may {
 			continue
 		}
 		if back(); r.again(r.since(from)) {
+			back = func() {}
 			return
 		}
 		back = r.Away()
 	}
-	back()
 }
 
-// again starts the hub, when it may start now. A start that fails counts too.
+// again starts the hub, when it may start now, and says whether it stands. A start that fails counts too.
 func (r *Reviver) again(why string) bool {
 	env, may := AgainEnv(r.Env, why, r.Clock.Now())
 	r.Env = env
-	return may && r.Start(env, false) == nil
+	if !may || r.Start(env, false) != nil {
+		return false
+	}
+	for end := r.Clock.Now().Add(startWait); r.Clock.Now().Before(end); <-r.Clock.After(reviveLook / 10) {
+		if r.stands() {
+			return true
+		}
+	}
+	return false
 }
 
 // since is crashed for a hub that was away since from: the person reads for how long no call was checked.
