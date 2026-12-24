@@ -263,10 +263,6 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 	if s.fresh || s.reuse {
 		s.passed = passedIn(before)
 	}
-	missed := func(s skip, again string) {
-		o.Notes = append(o.Notes, cli.Note{Cause: s.lang + " tests not run: " + s.cause, Remedy: s.remedy + ", then se test" + again})
-		o.failed = append(o.failed, s)
-	}
 	start, now := x.Clock.Now(), x.VCS // now: the repository after the last program that ran
 	for _, l := range langs {
 		var r Outcome
@@ -298,7 +294,8 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 			case !ok:
 				remedy = "RUNME setup repair"
 			}
-			missed(skip{l, cause, remedy}, "")
+			o.Notes = append(o.Notes, cli.Note{Cause: l + " tests not run: " + cause, Remedy: remedy + ", then se test"})
+			o.failed = append(o.failed, skip{l, cause, remedy})
 			if !errors.Is(err, sio.ErrNotInstalled) {
 				o.Stopped = append(o.Stopped, l+" tests not run: "+cause)
 			}
@@ -306,7 +303,9 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 			continue
 		}
 		if s.all && l != "go" && r.Total == 0 && len(r.Tests) == 0 && hasTests(x, s, l) { // a run of every test that ran none
-			missed(skip{l, tools()[l] + " found no test in the project's test files", "check the test files and the settings of " + tools()[l]}, " --all")
+			none := skip{l, tools()[l] + " found no test in the project's test files", "check the test files and the settings of " + tools()[l]}
+			o.Notes = append(o.Notes, cli.Note{Cause: l + " tests not run: " + none.cause, Remedy: none.remedy + ", then se test --all"})
+			o.failed = append(o.failed, none)
 			continue
 		}
 		o.add(r)
