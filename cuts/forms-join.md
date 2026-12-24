@@ -6,7 +6,7 @@
 - **What they see:** SE took some rows of a list before, and somebody changed another place since. The rest of the rows is taken now, also where the rows have no names. Before,
   the answer said that this list was not taken.
 - **The harm that it prevents:** a form writes over what another person wrote since it went out.
-- **The one rule:** a value that only one of the two changed is taken; where both changed it, the document stays and the answer names the place.
+- **The one rule:** a value that only one of the two changed is taken. Where both changed it, the document stays, and the answer names the place.
 - **What is lost:** nothing.
 
 **How it comes back:** take back `follows` in `se/internal/pages/forms/back.go`.

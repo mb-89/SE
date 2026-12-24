@@ -5,7 +5,7 @@ entries of a manifest. **For whom:** nobody who uses SE. `se doc render` writes 
 adds one line to the table `draws` in `se/internal/sedoc/html.go`. They wrote an entry of a manifest and a function before.
 
 - **The harm that it prevents:** a widget that SE cannot draw disappears from a page in silence.
-- **The one rule:** the first of a widget's template and its ancestors that has a function draws it, else a table of its fields does, and the page says so.
+- **The one rule:** a widget is drawn by the function of its template or of its nearest ancestor. Else it is a table of its fields, and the page says so.
 - **What is lost:** the levels `fallback` and `none`, patterns such as `test/card/*`, and the list of tokens. Neither manifest used them for a widget, and
   no program outside SE can bring a manifest.
 
