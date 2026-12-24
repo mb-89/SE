@@ -62,7 +62,7 @@ func main() {
 	}
 	if len(os.Args) >= 2 && os.Args[1] == core.HostCommand { // the module host that the hub starts (MOD1.9.2)
 		door := &localdoor.Socket{File: programs.Process{}.Door()}
-		revive := core.Revive(self(), door)
+		revive := core.Revive(self(), hubDir(env), env, door)
 		if env[module.NameEnv] != module.HostName { // the module host does it, which knows what was open
 			revive = nil
 		}

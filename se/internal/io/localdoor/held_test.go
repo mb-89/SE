@@ -285,3 +285,41 @@ func TestAProgramThatHangsRightAfterItsFirstCallIsEnded(t *testing.T) {
 	call()
 	x.ends(t, said)
 }
+
+// While no hub is there, a tool call hears that nobody checked it, and the start of a session gets no answer: se-hook then starts a hub. After the
+// stop the socket is free for the next one.
+func TestTheHooksHearThatNoHubIsThere(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := ln.(*net.TCPListener).File()
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = ln.Close()
+	stop, err := Away(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	url := "http://" + ln.Addr().String() + "/hook/claude"
+	for event, want := range map[string]string{"PreToolUse": "not checked", "PostToolUse": "SE did nothing", "SessionStart": ""} {
+		b, err := post(newClient(talk.HookWait), url, http.Header{}, []byte(`{"hook_event_name":"`+event+`"}`))
+		if (err != nil) != (want == "") || !strings.Contains(string(b), want) {
+			t.Errorf("%s: %q %v; want %q", event, b, err, want)
+		}
+	}
+	stop()
+	_ = f.Close()
+	at := ln.Addr().String()
+	for range 100 { // the watch gives its handle back a moment later
+		if ln, err = net.Listen("tcp", at); err == nil {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if err != nil {
+		t.Fatalf("the port is not free: %v", err)
+	}
+	_ = ln.Close()
+}
