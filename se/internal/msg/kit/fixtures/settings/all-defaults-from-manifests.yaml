@@ -121,6 +121,12 @@
   v: 1
   value: ""
 - by: se
+  key: release.copy
+  source: default
+  type: settings
+  v: 1
+  value: "on"
+- by: se
   key: release.pages
   source: default
   type: settings

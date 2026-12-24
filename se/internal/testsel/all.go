@@ -1,6 +1,8 @@
 package testsel
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -19,8 +21,7 @@ import (
 // that no runner takes, a language with code and no test, and the project's own test command each stop it, or have a line.
 
 // All runs every test of every language of the files (the release suite, F15), and the test command of the project, and keeps the
-// results for the tree. It takes no kept pass: a release is rare, nobody takes it back, and an input of a test can be out of sight, as a
-// variable. What did not run gives a finding chk-042 on its file (C32 error 2), so the release stops until a person settles it: with the test command of the project, which stands
+// results for the tree. A second one takes the passes of the first on the same files and in the same environment, and of no other run. What did not run gives a finding chk-042 on its file (C32 error 2), so the release stops until a person settles it: with the test command of the project, which stands
 // for all that SE does not run itself, or with the level of the rule. A test that measured nothing here gives one too (F10.a).
 func All(x sio.IO, files []string, tree string) (Outcome, error) {
 	x.VCS = sio.OneLook(x.VCS)
@@ -28,7 +29,7 @@ func All(x sio.IO, files []string, tree string) (Outcome, error) {
 	if left, err := Filtered(x, files); err != nil || len(left) > 0 {
 		return Outcome{Results: Results{Tree: tree}, Unknown: left}, err
 	}
-	o, err := run(x, langs, selection{all: true, extra: extra{sure: true}}, tree)
+	o, err := run(x, langs, selection{all: true, reuse: true, suite: around(x), extra: extra{sure: true}}, tree)
 	if err != nil {
 		return o, err
 	}
@@ -78,6 +79,16 @@ func All(x sio.IO, files []string, tree string) (Outcome, error) {
 	}
 	o.Found = append(o.Found, measuring(o.Tests, o.skipped)...)
 	return o, nil
+}
+
+// around gives the hash of the environment, which a test can read and no hash of its files says.
+func around(x sio.IO) string {
+	var b strings.Builder
+	for _, k := range slices.Sorted(maps.Keys(x.Env)) {
+		b.WriteString(k + "=" + x.Env[k] + "\x00")
+	}
+	sum := sha256.Sum256([]byte(b.String()))
+	return hex.EncodeToString(sum[:8])
 }
 
 // harmless are the flags in GOFLAGS that leave no test out and change none.

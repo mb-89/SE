@@ -7,17 +7,31 @@ import (
 	sio "se/internal/io"
 )
 
-// A second release suite on the same files runs each test again: what a test rests on can be out of sight, as a variable.
+// C32 use 4 (F15): a second release suite on the same files takes the passes of the first. It takes none of another run, or of another
+// environment: what a test reads there no hash of its files says.
 //
 // serves: F15.b
-func TestAReleaseRunsEachTest(t *testing.T) {
-	x, _, p, _ := goWorld(t)
+func TestAllReusesPassed(t *testing.T) {
+	x, tree, p, _ := goWorld(t)
 	var runs []string
 	p.TeachProgram("go", goPasses(&runs, nil))
+	ranNow(x, &runs, "--all")
 	files, _ := x.VCS.Files("HEAD")
-	for n := range 2 {
-		if o, err := All(x, files, "t1"); err != nil || o.Passed != 3 || o.Reused != 0 || len(runs) != n+1 || runs[n] != "test -json -count=1 m/a m/b" {
-			t.Fatalf("run %d: %+v %v %q", n, o, err, runs)
+	x.Env = map[string]string{"DB": "1"}
+	for _, c := range []struct {
+		what   string
+		change func()
+		reused int
+	}{
+		{"after se test", func() {}, 0},
+		{"a second one", func() {}, 3},
+		{"with no database", func() { x.Env = map[string]string{} }, 0},
+		{"with it again", func() { x.Env = map[string]string{"DB": "1"} }, 0}, // the last run on a tree is the one that is kept
+		{"after a change", func() { _ = tree.Seed("a/a.go", []byte("package a\n\n// A changed.\n")) }, 1},
+	} {
+		c.change()
+		if o, err := All(x, files, "t1"); err != nil || o.Passed != 3 || o.Reused != c.reused {
+			t.Errorf("%s: %d reused of %d, %v; want %d", c.what, o.Reused, o.Passed, err, c.reused)
 		}
 	}
 }

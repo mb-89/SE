@@ -48,7 +48,10 @@ type ran struct {
 // suite runs the tests of a release on the files of the commit tip in a clean copy; with the setting off, and where Git makes no copy, as in a
 // world in memory, in the folder itself.
 func suite(x sio.IO, schema state.Schema, files []string, tip string) (r ran, err error) {
-	left := unknown(x, files)
+	left, err := unknown(x, files)
+	if err != nil {
+		return r, err
+	}
 	way, err := ofProject(state.Read(x, schema, ""), schema, CopyKey)
 	if err != nil {
 		return r, err
@@ -86,12 +89,12 @@ func suite(x sio.IO, schema state.Schema, files []string, tip string) (r ran, er
 
 // unknown gives what stands at the top of the folder and in no commit: what Git ignores, and what nobody committed. SE's own state is none,
 // and the packages of npm are in the copy too.
-func unknown(x sio.IO, files []string) []string {
+func unknown(x sio.IO, files []string) ([]string, error) {
 	names, err := x.Files.List(".")
 	if err != nil {
-		return nil
+		return nil, err
 	}
 	return slices.DeleteFunc(names, func(n string) bool {
 		return n == ".git" || n == ".se" || n == "node_modules" || slices.ContainsFunc(files, func(p string) bool { return p == n || strings.HasPrefix(p, n+"/") })
-	})
+	}), nil
 }

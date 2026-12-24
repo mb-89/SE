@@ -56,6 +56,7 @@ func language(p string) string {
 // out the suite-only tests. dry runs nothing: the tests are pending. update runs Go tests with the flag -update.
 type selection struct {
 	all, fresh, reuse, work, dry bool
+	suite                        string // the environment of the suite of a release, "" for another run: it takes a kept pass only of the same one, and no contract for code
 	update                       bool
 	ask                          Ask // the caller's ask (CK3.1 S9); the zero ask is all
 	base                         string
@@ -274,7 +275,7 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 	}
 	before := runs(x.Files)
 	if s.fresh || s.reuse {
-		s.passed = passedIn(before)
+		s.passed = passedIn(before, s.suite)
 	}
 	start, now := x.Clock.Now(), x.VCS // now: the repository after the last program that ran
 	var all ran
@@ -349,6 +350,9 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 		return o, nil
 	}
 	markFlaky(before, o.Tests)
+	for i := range o.Tests {
+		o.Tests[i].Suite = s.suite
+	}
 	var err error
 	if o.Output, err = keepOutput(x, o.Results); err != nil {
 		return o, err
@@ -705,7 +709,7 @@ func (k *Kept) pending(x sio.IO, p string) ([]api.Finding, error) {
 		return nil, nil
 	}
 	last := runs(x.Files)
-	s := selection{changed: []string{p}, fresh: true, work: true, dry: true, passed: passedIn(last), kept: k}
+	s := selection{changed: []string{p}, fresh: true, work: true, dry: true, passed: passedIn(last, ""), kept: k}
 	y := x
 	y.Files = k.view(x, p)
 	r, err := goTests(y, s)

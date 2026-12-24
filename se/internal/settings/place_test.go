@@ -108,3 +108,14 @@ func TestAnOldKeyIsNamed(t *testing.T) {
 		t.Errorf("after the lines: %+v", fs[0])
 	}
 }
+
+// A key one level too high, beside the modules, applies to nothing. It is told, with its place: else a test command never runs, and nobody
+// knows.
+func TestAKeyBesideTheModulesIsTold(t *testing.T) {
+	for _, text := range []string{"tests.exit: \"on\"", "tests.exit: {value: \"on\", why: a test}"} {
+		_, probs := placeOf(t, "components: {se: {config: {"+text+", sentinel: }}}\n")
+		if len(probs) != 1 || !strings.Contains(probs[0].Cause, "sets tests.exit under config, which is no module") || !strings.Contains(probs[0].Remedy, "under components.se.config.sentinel") {
+			t.Errorf("%s: %v; want one problem with the right place", text, probs)
+		}
+	}
+}

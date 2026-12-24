@@ -236,8 +236,10 @@ func parse(name string, data []byte) (map[string]Entry, []*msg.Refusal) {
 	se, _ := comps["se"].(map[string]any)
 	config, _ := se["config"].(map[string]any)
 	for _, m := range slices.Sorted(maps.Keys(config)) {
-		sub, _ := config[m].(map[string]any)
-		module = m
+		sub, isMap := config[m].(map[string]any)
+		if module = m; config[m] != nil && !isMap || hasValue(sub) { // a key where a module stands: it applies to nothing, and that is told (placed)
+			module, sub = "config", map[string]any{m: config[m]}
+		}
 		walk("", sub)
 	}
 	return out, probs

@@ -300,8 +300,8 @@ func TestOnlyTheOSDoorDependsOnTheOS(t *testing.T) {
 				bad = append(bad, rel+": a file for one system")
 			}
 		}
-		for _, w := range []string{"runtime.GOOS", "filepath.Separator", "//go:build", "// +build"} {
-			if strings.Contains(s, w) {
+		for _, w := range []string{"runtime.GOOS", "filepath.Separator", "\n//go:build", "\n// +build"} { // a constraint begins its line; within one it is a text
+			if strings.Contains("\n"+s, w) {
 				bad = append(bad, rel+": "+w)
 			}
 		}
