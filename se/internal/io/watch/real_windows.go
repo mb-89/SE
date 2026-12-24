@@ -3,7 +3,6 @@ package watch
 import (
 	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -105,27 +104,7 @@ func (r *Real) ask() error {
 // is one change.
 func (r *Real) add(rel string, found func(string)) {
 	top := filepath.Join(r.root, filepath.FromSlash(rel))
-	_ = filepath.WalkDir(top, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return nil // a folder that went away while the walk ran
-		}
-		q, err := filepath.Rel(r.root, p)
-		if err != nil || q == "." {
-			return nil
-		}
-		if q = filepath.ToSlash(q); skip(q) {
-			if d.IsDir() {
-				return filepath.SkipDir
-			}
-			return nil // the .git of a linked worktree is a file: SkipDir would skip the rest of its folder
-		}
-		if d.IsDir() {
-			r.dirs[q] = true
-		} else if found != nil {
-			found(q)
-		}
-		return nil
-	})
+	_ = r.walk(top, func(_, rel string) { r.dirs[rel] = rel != "" }, found)
 }
 
 func (r *Real) run() {

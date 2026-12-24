@@ -10,6 +10,7 @@ import (
 
 	"se/internal/agent"
 	"se/internal/hub"
+	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/msg"
 	"se/internal/testkit/cost"

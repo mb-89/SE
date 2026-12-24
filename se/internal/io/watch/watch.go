@@ -6,6 +6,7 @@ package watch
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -69,6 +70,33 @@ func (t *tree) closed() bool {
 	default:
 		return false
 	}
+}
+
+// walk calls dir for each folder at and under top, and found, if given, for each file, but for what is not watched. rel is the path from
+// the root, "" for the root itself.
+func (t *tree) walk(top string, dir func(full, rel string), found func(rel string)) error {
+	return filepath.WalkDir(top, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			if p == top {
+				return err
+			}
+			return nil // a folder that went away while the walk ran
+		}
+		rel, err := filepath.Rel(t.root, p)
+		if rel = filepath.ToSlash(rel); err != nil || rel == "." {
+			rel = ""
+		}
+		switch {
+		case skip(rel) && d.IsDir():
+			return filepath.SkipDir
+		case skip(rel): // the .git of a linked worktree is a file: SkipDir would skip the rest of its folder
+		case d.IsDir():
+			dir(p, rel)
+		case found != nil && rel != "":
+			found(rel)
+		}
+		return nil
+	})
 }
 
 // skip tells whether a path relative to the root is not watched: .git, a folder or a file, and everything in it.

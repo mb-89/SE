@@ -89,35 +89,14 @@ func (r *Real) rel(abs string) (string, bool) {
 // add watches dir and every folder under it. With found, it reports each file under dir: a file written before its
 // new folder was watched.
 func (r *Real) add(dir string, found func(string)) error {
-	return filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			if p == dir {
-				return err
-			}
-			return nil // a folder that went away while the walk ran
+	return r.walk(dir, func(p, rel string) {
+		switch err := r.w.Add(p); {
+		case err == nil:
+			r.dirs[rel] = true
+		case !errors.Is(err, fs.ErrNotExist):
+			r.blind = fmt.Errorf("watch: %s: %w", p, err)
 		}
-		rel, ok := r.rel(p)
-		if ok && skip(rel) {
-			if d.IsDir() {
-				return filepath.SkipDir
-			}
-			return nil // the .git of a linked worktree is a file: SkipDir would skip the rest of its folder
-		}
-		if d.IsDir() {
-			err := r.w.Add(p)
-			switch {
-			case err == nil:
-				r.dirs[rel] = true
-			case !errors.Is(err, fs.ErrNotExist):
-				r.blind = fmt.Errorf("watch: %s: %w", p, err)
-			}
-			return nil
-		}
-		if found != nil && ok {
-			found(rel)
-		}
-		return nil
-	})
+	}, found)
 }
 
 func (r *Real) run() {

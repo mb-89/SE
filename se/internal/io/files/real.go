@@ -2,6 +2,7 @@ package files
 
 import (
 	"bufio"
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -369,13 +370,16 @@ func (r Real) clock() sio.Clock {
 	return r.Clock
 }
 
+// lineTarget is target for a write of the line.
+func (r Real) lineTarget(p, line, by string) (string, error) {
+	full, err := r.target(p, by)
+	return full, cmp.Or(err, owns.OneLine(p, line))
+}
+
 // Append opens the file for appending only (O_APPEND) and writes the line with its line break in one write, so
 // lines that callers append at the same time do not overwrite each other.
 func (r Real) Append(p, line, by string) error {
-	full, err := r.target(p, by)
-	if err == nil {
-		err = owns.OneLine(p, line)
-	}
+	full, err := r.lineTarget(p, line, by)
 	if err != nil {
 		return err
 	}
@@ -397,10 +401,7 @@ func (r Real) Append(p, line, by string) error {
 // Head makes a missing file as a temp file with the first line, then links it to its name: the link fails when the
 // file is there, so only one caller makes it. Then it reads up to the first line break.
 func (r Real) Head(p, first, by string) (string, error) {
-	full, err := r.target(p, by)
-	if err == nil {
-		err = owns.OneLine(p, first)
-	}
+	full, err := r.lineTarget(p, first, by)
 	if err != nil {
 		return "", err
 	}

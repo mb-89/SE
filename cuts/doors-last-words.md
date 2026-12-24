@@ -12,4 +12,8 @@ then. Every other text is the same.
 **Also joined, with no difference that anybody can see:** the five places that take variables out of an environment (`without`), the two that run a program in the folder of the caller (`asCaller`), and
 the two that read `hook.json` before a post (`doorOf`).
 
+**The shorter insides of entry b** came in by hand: the fakes hold their lock in one place each, the door of the hooks is made before it serves and needs no lock, the writer of the minute is one loop, the
+watchers of the systems share their folder and their walk, and the harness has one way to the file of a chat. Each gives the same answer. `statedir` follows links as `io/files` does, so a link to a folder that is
+not there yet is followed too, and a state folder behind it in the repository is refused where it passed before.
+
 **How it comes back.** `tail` in `programs/node.go` and `tailBuffer` in `programs/modules.go`.
