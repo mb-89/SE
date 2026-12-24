@@ -78,6 +78,7 @@ type Overhaul struct {
 	NeverFired []string
 	OverBudget []string // the tests that pass over their budget of cost, each with what it counted
 	Limits     Limits
+	Prose      Prose // the facts that stand in two places
 }
 
 // The most rows of a table on the page. The file of the table holds them all.
@@ -381,7 +382,7 @@ func (b *book) overhaul(o Overhaul) []note {
 		}
 		s.WriteString(b.table(strings.ReplaceAll(strings.ToLower(k.title), " ", "-"), head, rows))
 	}
-	out := []note{{slug: "central-files", title: "Central files, copies and old names", body: s.String()}}
+	out := []note{{slug: "central-files", title: "Central files, copies and old names", body: s.String()}, b.prose(o.Prose)}
 	if len(o.NeverFired) > 0 {
 		var rows [][]string
 		for _, id := range o.NeverFired {
