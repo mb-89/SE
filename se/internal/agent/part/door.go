@@ -119,7 +119,7 @@ func (c Commands) openDoor(h module.Host, socket *localdoor.Socket, above *statu
 			return sio.ProjectsBelow(files.Real{Root: folder, Memory: h.Memory})
 		}},
 		Clock: clock.Real{}, Session: h.Session, Paths: new(sync.Map), Seen: below(h, above),
-		Missed: &bridgehead.Missed{Read: harness.Unanswered, Tell: func(n int) { h.Finding(unanswered(n)) }},
+		Missed: &bridgehead.Missed{Read: harness.Unanswered, Tell: func(n int) { h.Finding(unanswered(n)) }, Broke: h.Broke},
 		Holder: world.Disk(h.Memory, env, "").Holder, At: at}
 	editors := languageServer(h)
 	stop, err := localdoor.OpenReal(env, socket, files.WritePrivate, map[string]localdoor.Route{"hook": b.Route, "lsp": editors.Route}, h.Touch,

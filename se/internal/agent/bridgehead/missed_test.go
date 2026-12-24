@@ -161,3 +161,38 @@ func TestACallWithNoWorkspaceIsCounted(t *testing.T) {
 		t.Errorf("told %v; want the tool call only", told)
 	}
 }
+
+// The read of a transcript and the check of an edit in it run beside the hooks, where nobody above them catches a panic. One of them
+// that breaks ends no door: it is told, the other edits get their check, and the next event reads again.
+func TestAScanThatBreaksEndsNoDoor(t *testing.T) {
+	var told, worked []string
+	reads := 0
+	m := &Missed{Tell: func(int) {}, Broke: func(what string, err error) { told = append(told, what+": "+err.Error()) },
+		Read: func(_ string, from int64) (int, []string, int64, error) {
+			if reads++; reads == 1 {
+				panic("planted read")
+			}
+			return 1, []string{"/work/proj/bad.md", "/work/proj/good.md"}, from + 1, nil
+		}}
+	b := Bridge{Env: idEnv(""), Missed: m, At: func(string) (Place, bool) {
+		return Place{Hub: failing{}, Files: barWorld(), Passed: func(int, string) {}, Work: func(ev sio.Event, _ map[string]string) sio.Answer {
+			if strings.Contains(ev.Args, "bad.md") {
+				panic("planted work")
+			}
+			if ev.Kind == "post-tool" {
+				worked = append(worked, ev.Args)
+			}
+			return sio.Answer{Event: ev.Kind}
+		}}, true
+	}}
+	for range 2 {
+		b.Route("claude", []byte(`{"session_id":"s-1","cwd":"/work/proj","transcript_path":"/t/s-1.jsonl","hook_event_name":"UserPromptSubmit","prompt":"go on"}`), barHeaders().Get)
+		m.scans.Wait()
+	}
+	if reads != 2 || len(worked) != 1 || !strings.Contains(worked[0], "good.md") {
+		t.Errorf("%d reads, worked on %q; want 2, and the good file", reads, worked)
+	}
+	if len(told) != 2 || !strings.Contains(told[0], "planted read") || !strings.Contains(told[1], "planted work") {
+		t.Errorf("told %q; want both panics", told)
+	}
+}

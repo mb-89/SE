@@ -66,6 +66,7 @@ func TestAPartThatHangsHoldsNoVerdict(t *testing.T) {
 		for range 3 {
 			_ = o.look()
 		}
+		synctest.Wait() // the ask goes on beside the verdict
 		if took := c.Now().Sub(from); took != lookWait || a.asks != before+1 {
 			t.Errorf("three verdicts waited %s with %d asks; want %s and one", took, a.asks-before, lookWait)
 		}

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -173,4 +174,62 @@ func TestARefusedPartSpeaks(t *testing.T) {
 		t.Errorf("%+v", got)
 	}
 	Host{}.Refused(msg.Refuse(errid.ModuleDoorUnnamed, "a", "b", "c")) // nobody keeps findings: nothing breaks
+}
+
+// told is a link that keeps the findings of the machine.
+type told struct {
+	link
+	mu  sync.Mutex
+	got []msg.Finding
+}
+
+func (l *told) Publish(subject string, data []byte) error {
+	var f msg.Finding
+	if subject == FindingSubject && json.Unmarshal(data, &f) == nil {
+		l.mu.Lock()
+		defer l.mu.Unlock()
+		l.got = append(l.got, f)
+	}
+	return nil
+}
+
+// A starter, a stop and a watcher of a part run in no ask, so nobody above them catches a panic. It ends none of the parts of the
+// other modules and projects: it is told, and the rest goes on.
+func TestAPanicOfAPartEndsNoOther(t *testing.T) {
+	l := &told{link: link{served: map[string]func([]byte) []byte{}}}
+	h := Remote(l, nil)
+	var ran []string
+	h.Each(func(top string, hb sio.Hub) func() {
+		ran = append(ran, "first "+top)
+		if top == "/w/bad" {
+			panic("planted start")
+		}
+		p, _ := hb.Port("vc")
+		if _, err := p.Watch("clock/minute", func(sio.Value) { panic("planted watch") }); err != nil {
+			t.Error(err)
+		}
+		return func() { panic("planted stop") }
+	})
+	h.Each(func(top string, _ sio.Hub) func() { ran = append(ran, "second "+top); return nil })
+	open := func(o Opened) { l.served[WorkspacesSubject](mustJSON(o)) }
+	open(Opened{Top: "/w/bad", Workspace: "bad", Run: 1})
+	open(Opened{Top: "/w/a", Workspace: "a", Run: 1})
+	for subject, fn := range l.served {
+		if strings.HasPrefix(subject, EventSubject("")) {
+			fn(mustJSON(OpReply{}))
+		}
+	}
+	open(Opened{Top: "/w/a", Workspace: "a", Run: 2}) // the stop, then the starts again
+	if want := []string{"first /w/bad", "second /w/bad", "first /w/a", "second /w/a", "first /w/a", "second /w/a"}; !slices.Equal(ran, want) {
+		t.Errorf("the starters %q; want %q", ran, want)
+	}
+	var causes []string
+	for _, f := range l.got {
+		causes = append(causes, f.Cause)
+	}
+	for i, want := range []string{"planted start", "planted watch", "planted stop"} {
+		if len(causes) != 3 || !strings.Contains(causes[i], want) {
+			t.Fatalf("told %q; want the three panics in their order", causes)
+		}
+	}
 }

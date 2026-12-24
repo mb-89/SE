@@ -161,6 +161,7 @@ func (w *Watcher) reached(n uint64, err error) {
 	w.marks.Lock()
 	defer w.marks.Unlock()
 	if got, ok := w.waits[n]; ok {
+		delete(w.waits, n) // the system can tell of a mark twice, and nobody takes the second word
 		got <- err
 	}
 }
