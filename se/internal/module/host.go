@@ -7,7 +7,6 @@ package module
 
 import (
 	"crypto/rand"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"maps"
@@ -216,9 +215,7 @@ func (r OpReply) Err() error {
 
 // Remote gives the Host of a module host from its link to its account (P1). env is the process environment.
 func Remote(l Link, env map[string]string) Host {
-	b := make([]byte, 4)
-	_, _ = rand.Read(b)
-	r := &remote{l: l, opens: map[string]*openPlace{}, prefix: hex.EncodeToString(b)}
+	r := &remote{l: l, opens: map[string]*openPlace{}, prefix: rand.Text()[:12]}
 	return Host{
 		Workspace: r.workspace,
 		Touch:     func() { _ = l.Publish(TouchSubject, nil) },
@@ -515,6 +512,7 @@ func RunHost(s Sys, parts map[string]Part, names []string, orphan func(stand []b
 		}
 	}
 	var stand atomic.Pointer[[]byte]
+	stand.Store(new([]byte))
 	code := join(s, func(e Endpoints, hello Hello) (func(), error) {
 		l, ok := e.(Link)
 		if !ok {
@@ -554,11 +552,7 @@ func RunHost(s Sys, parts map[string]Part, names []string, orphan func(stand []b
 		return stopAll, e.Publish(HelloSubject, mustJSON(hello))
 	})
 	if code == 0 && orphan != nil {
-		var b []byte
-		if p := stand.Load(); p != nil {
-			b = *p
-		}
-		orphan(b)
+		orphan(*stand.Load())
 	}
 	return code
 }
