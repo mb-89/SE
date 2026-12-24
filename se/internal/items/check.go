@@ -83,17 +83,6 @@ func meant(docs *sedoc.Service, ref string) string {
 	return ""
 }
 
-// asMade gives the fields of e as the writer of a document takes them, without the marks that it adds itself, and whether e is a draft.
-func asMade(t *sedoc.Template, e Entry) (fields map[string]any, draft bool) {
-	fields = maps.Clone(e.Fields)
-	draft = fields[sedoc.StateKey] == sedoc.Draft
-	delete(fields, sedoc.StateKey)
-	if !t.Has("template") {
-		delete(fields, "template")
-	}
-	return fields, draft
-}
-
 // CheckItem gives the template findings of one entry under its template t of docs, in the words of the findings on fields; err
 // says why it has none.
 func CheckItem(docs *sedoc.Service, e Entry, t *sedoc.Template, err error) []msg.Finding {
@@ -118,21 +107,20 @@ func CheckItem(docs *sedoc.Service, e Entry, t *sedoc.Template, err error) []msg
 		f.Line = e.Lines["template"]
 		return []msg.Finding{f}
 	}
-	line := func(field string) int {
-		top, _, _ := strings.Cut(field, ".")
-		if top == "body" {
-			return e.BodyLine
-		}
-		return e.Lines[top]
-	}
 	if IsRaid(e.Template) {
 		return nil // chk-116 says it, and stops a push
 	}
-	fields, draft := asMade(t, e)
-	if !draft {
-		return append(fieldFindings(e.Path, t.Def(), docs.CheckItem(t, fields, e.Body), line), facetFindings(e)...)
+	// The fields as the writer of a document takes them, without the marks that it adds itself.
+	fields := maps.Clone(e.Fields)
+	draft := fields[sedoc.StateKey] == sedoc.Draft
+	delete(fields, sedoc.StateKey)
+	if !t.Has("template") {
+		delete(fields, "template")
 	}
-	fs := fieldFindings(e.Path, t.Def(), docs.CheckDraft(t, fields, e.Body), line)
+	if !draft {
+		return append(fieldFindings(e, t.Def(), docs.CheckItem(t, fields, e.Body)), facetFindings(e)...)
+	}
+	fs := fieldFindings(e, t.Def(), docs.CheckDraft(t, fields, e.Body))
 	for i := range fs {
 		fs[i].Severity = "warning" // nobody waits for a draft
 	}
@@ -180,13 +168,18 @@ func nameOf(ref string) string {
 	return strings.TrimSpace(name)
 }
 
-// fieldFindings turns the errors that the gate gives for the item at p into findings (Q5), all errors. The id is
-// <rule>@<p>#<field>, with "-" for a space. line gives the line of a field in the file, 0 for none.
-func fieldFindings(p, template string, errs []sedoc.Error, line func(field string) int) []msg.Finding {
+// fieldFindings turns the errors that the gate gives for the entry into findings (Q5), all errors. The id is
+// <rule>@<path>#<field>, with "-" for a space.
+func fieldFindings(e Entry, template string, errs []sedoc.Error) []msg.Finding {
+	p := e.Path
 	out := make([]msg.Finding, 0, len(errs))
 	for _, er := range errs {
 		field := er.Field()
-		f := msg.Finding{Rule: RuleFieldValue, Severity: "error", Path: p, Line: line(field)}
+		top, _, _ := strings.Cut(field, ".")
+		f := msg.Finding{Rule: RuleFieldValue, Severity: "error", Path: p, Line: e.Lines[top]}
+		if top == "body" {
+			f.Line = e.BodyLine
+		}
 		switch er.Rule {
 		case sedoc.RuleUnknown:
 			f.Rule = RuleFieldUnknown
