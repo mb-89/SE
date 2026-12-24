@@ -262,12 +262,6 @@ func (a *Acts) parse(l *actLog, text string) Cost {
 	return c
 }
 
-// guards says that file is a lock that a new Git (2.56, not 2.43) takes at each checkout and drops again, with no write.
-// Counted as writes, the budgets would hang on the version of Git.
-func guards(file string) bool {
-	return strings.HasSuffix(file, "/AUTO_MERGE.lock") || strings.HasSuffix(file, "/packed-refs.lock")
-}
-
 // count counts the file at p when it is below one of the folders of Acts.
 func (a *Acts) count(m map[string]int, p string) {
 	p = filepath.Clean(p)

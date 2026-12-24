@@ -25,7 +25,6 @@ import (
 	"se/internal/io/releases"
 	"se/internal/msg"
 	"se/internal/process/guards/line"
-	"se/internal/process/guards/shell"
 	"se/internal/resolve"
 	"se/internal/settings"
 )
@@ -139,9 +138,9 @@ func RunAt(stdin []byte, env map[string]string, p Place) (int, string, string) {
 	case err != nil: // no verdict: the call passes (DEC-U84), says so, and SE counts it
 		out = unchecked(ev.Kind, err.Error(), p.Missed)
 	case !v.Allow:
-		if l := seTest(a, v); l != "" {
-			if in, err := ad.Door(ev, line.WithChat(line.Line{Text: l, Kind: shell.Bash}, env, ev.Chat)); err == nil && in != "" {
-				out.Input, out.Context = in, "SE runs the tests here, so this call is now: "+l+". It runs what the change touches; se test --all runs every test"
+		if l, ok := seTest(a, v); ok {
+			if in, err := ad.Door(ev, line.WithChat(l, env, ev.Chat)); err == nil && in != "" {
+				out.Input, out.Context = in, "SE runs the tests here, so this call is now: "+l.Text+". It runs what the change touches; se test --all runs every test"
 				return ad.Answer(out)
 			}
 		}
@@ -161,17 +160,18 @@ func RunAt(stdin []byte, env map[string]string, p Place) (int, string, string) {
 // plainTest is a call that is one go test with packages, -run, -v and -count=1, and nothing that a shell reads.
 var plainTest = regexp.MustCompile(`^go test( +(-v|-count=1|-run[= ][\w/]+|\.[\w./-]*))*$`)
 
-// seTest gives the line of se test that runs in place of the call which v refuses, "" where the refusal stands: v is of another rule,
+// seTest gives the line of se test that runs in place of the call which v refuses, false where the refusal stands: v is of another rule,
 // the call is more than one plain go test, or SE knows no line that does the same.
-func seTest(a *msg.Action, v *msg.Verdict) string {
+func seTest(a *msg.Action, v *msg.Verdict) (line.Line, bool) {
 	l, ok := line.Of(a)
-	if !ok || l.Kind != shell.Bash || v.Guard != "tests.direct" || !plainTest.MatchString(strings.TrimSpace(l.Text)) {
-		return ""
+	if !ok || !l.Bash() || v.Guard != "tests.direct" || !plainTest.MatchString(strings.TrimSpace(l.Text)) {
+		return line.Line{}, false
 	}
 	if v.Remedy != "se test" && !strings.HasPrefix(v.Remedy, "se test ") || strings.Contains(v.Remedy, ";") {
-		return ""
+		return line.Line{}, false
 	}
-	return v.Remedy
+	l.Text = v.Remedy
+	return l, true
 }
 
 // work gives the answer of the elements to the event (Place.Work).
