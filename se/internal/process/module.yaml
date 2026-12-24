@@ -57,7 +57,7 @@ sentinel:
       expectation: an agent pushes the branch of its card through se push, which checks first and never forces
       remedy: &flow "call se push on the branch of the card, work/<id>; then hand the card in with the flow's push (mcp__flow__push)"
   - name: git.no-verify
-    help: Git judges a commit and a push of an agent where they happen, through the hooks that SE brings. This word skips them. A project that needs it lowers the level to warn or off.
+    help: Git judges a commit and a push of an agent where they happen, through the hooks that SE brings. This word skips them. What you type after ! in a session of Claude Code counts as the agent's. A project that needs it lowers the level to warn or off.
     level: block
     match:
       - {pattern: "* --no-verify", cause: --no-verify skips the hooks of Git that judge a commit and a push}
@@ -74,6 +74,9 @@ sentinel:
       - {pattern: git CLAUDECODE=, cause: without the variable CLAUDECODE the hooks take the agent for the person and judge nothing}
       - {pattern: git config se.pre-push *, cause: only the person switches the check of their own pushes}
       - {pattern: git send-pack, cause: git send-pack pushes past the pre-push hook}
+    writes:
+      - {pattern: .git/hooks/, cause: SE's hooks of Git stand there and judge a commit and a push}
+      - {pattern: .git/config, cause: a setting there can switch the hooks off}
     expectation: git runs the tracked hooks of the project
     remedy: leave core.hooksPath as the setup sets it, and call se push
     flow: {expectation: git runs the tracked hooks of the project, remedy: *flow}
@@ -382,7 +385,6 @@ ports:
 # The paths the module owns (MOD1.5): format (C41), local (never committed), items (items/put writes it).
 owns:
   - {path: ".se/corrections.yaml", format: corrections/1}
-  - {path: ".se/refused/", local: true}
   - {path: "AGENTS.md"}
   # The folder of a module's skills, as se new --module makes it (PS6.1).
   - {path: "skills/.gitkeep"}

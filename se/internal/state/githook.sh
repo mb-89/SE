@@ -12,15 +12,19 @@ fi
 [ -n "$CLAUDECODE" ] || exit 0 # the person's own terminal, and SE's own Git
 ask() { # the sentinel of SE knows the rules and their levels; 1 is its refusal
   [ -x "$se" ] || { echo "se: not checked: SE is not there ($se), so git goes on; remedy: RUNME setup install" >&2; return 0; }
+  unset SE_HUB_OFF
   "$se" hook "$name" "$@" < /dev/null
   case $? in 0) ;; 1) exit 1 ;; *) echo "se: not checked: SE gave no answer, so git goes on; remedy: se status" >&2 ;; esac
 }
 usual() { case $1 in refs/heads/main | refs/heads/master | refs/heads/@dev@ | refs/heads/@release@) return 0 ;; esac; return 1; }
+held() { # an amend, or a squash, keeps the records of the commits that it takes in
+  for c in HEAD ORIG_HEAD REBASE_HEAD; do git log -1 --format=%B "$c" -- 2>/dev/null; done | grep -qxF -e "$1"
+}
 head() { read -r _ at < "${GIT_DIR:-.git}/HEAD" && usual "$at"; }
 case $name in
 commit-msg)
-  while read -r l || [ -n "$l" ]; do
-    case $l in SE-Decision:*) ;; SE-[A-Z]*:*) ask record "$l" ;; esac
+  while IFS= read -r l || [ -n "$l" ]; do # IFS=: a line of a diff, or of a quoted message, begins with a space
+    case $l in SE-Decision:*) ;; SE-Blessed:*) ask record "$l" ;; SE-[A-Z]*:*) held "$l" || ask record "$l" ;; esac
   done < "$1"
   head && ask commit "$at" ;;
 post-merge) # 1: --squash moved no branch

@@ -1,6 +1,7 @@
 package line
 
 import (
+	"cmp"
 	"regexp"
 	"slices"
 	"strings"
@@ -26,6 +27,7 @@ type Ran struct {
 type Push struct {
 	Remote    string
 	Refs      []string
+	To        []string // the names that the refs get there, HEAD for the branch that is checked out
 	All, Tags bool
 	Unread    string
 }
@@ -55,7 +57,7 @@ func (r Ran) Pushed() (Push, bool) {
 		switch {
 		case src == "tag" && !refspec && i+1 < len(plain): // git push origin tag v1
 			i++
-			p.Refs = append(p.Refs, "refs/tags/"+plain[i])
+			p.Refs, p.To = append(p.Refs, "refs/tags/"+plain[i]), append(p.To, "refs/tags/"+plain[i])
 		case src == "" && dst != "": // it deletes the branch there
 			if len(plain) == 1 {
 				return Push{}, false
@@ -63,11 +65,11 @@ func (r Ran) Pushed() (Push, bool) {
 		case src == "" || strings.Contains(src, "*"): // the matching branches, or a pattern
 			p.All = true
 		default:
-			p.Refs = append(p.Refs, src)
+			p.Refs, p.To = append(p.Refs, src), append(p.To, cmp.Or(dst, src))
 		}
 	}
 	if len(plain) == 0 && !p.All && !c.has("tags") {
-		p.Refs = []string{"HEAD"}
+		p.Refs, p.To = []string{"HEAD"}, []string{"HEAD"}
 	}
 	if n := len(p.Refs); n > 0 {
 		p.Refs = slices.DeleteFunc(p.Refs, func(r string) bool { return !isKnown(r) })

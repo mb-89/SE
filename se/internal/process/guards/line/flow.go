@@ -1,6 +1,7 @@
 package line
 
 import (
+	"regexp"
 	"slices"
 	"strings"
 
@@ -52,3 +53,36 @@ func flowFile(w string) bool {
 	w = strings.ToLower(w)
 	return strings.HasSuffix(w, ".html") || strings.Contains(w, "se-flow")
 }
+
+// SkipsHooks says whether the simple command is a git commit with -n, the short form of --no-verify, which can stand in a cluster (-anm).
+// In no other command of git that runs a hook is it that word.
+func SkipsHooks(words []string) bool {
+	if len(words) == 0 || shell.Program(words[0]) != "git" {
+		return false
+	}
+	sub, rest, _ := gitSub(words[1:])
+	return sub == "commit" && grammar{short: "mFCct", optional: "uS", long: "message file author date template reuse-message " +
+		"reedit-message fixup squash cleanup trailer pathspec-from-file"}.read(rest).has("n")
+}
+
+// Records gives the records of SE (SE-Step: ...) that the simple command, in the line that holds it, writes by its words where no hook of
+// Git reads them: in the message of a tag, in a note, and in a commit of commit-tree; with commits, for no hook is there, also of a commit.
+func Records(words []string, line string, commits bool) []string {
+	if len(words) == 0 || shell.Program(words[0]) != "git" {
+		return nil
+	}
+	sub, _, _ := gitSub(words[1:])
+	if !oneOf("tag notes commit-tree", sub) && (!commits || sub != "commit") {
+		return nil
+	}
+	var out []string
+	for _, w := range append(slices.Clone(words), line) {
+		for _, m := range recordForm.FindAllStringSubmatch(w, -1) {
+			out = append(out, m[1])
+		}
+	}
+	return out
+}
+
+// recordForm is a record at the start of a line, or of a text in quotes. \n is the line break of printf.
+var recordForm = regexp.MustCompile(`(?m)(?:^|["']|\\n)(SE-[A-Z][A-Za-z-]*:[^\n"']*)`)

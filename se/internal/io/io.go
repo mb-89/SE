@@ -291,7 +291,8 @@ type VersionControl interface {
 
 	// SetHook makes script the hook name of Git (githooks(5)) in the repository, for all its working trees. It replaces only a hook
 	// that SE wrote, which its second line tells. other is what the repository has in place of it, and SetHook then
-	// changes nothing: a hook of its own, or a folder of hooks that its settings name.
+	// changes nothing: a hook of its own, or a folder of hooks that its settings name. The folder that se pre-push --on of an older SE
+	// named is SE's own: that setting goes, and the switch se.pre-push takes its place.
 	SetHook(name, script string) (other string, err error)
 
 	// Remotes gives the remotes with their URLs, sorted by name.

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"se/internal/io/files"
@@ -22,7 +23,8 @@ func ours(hook string) bool {
 }
 
 // SetHook: see sio.VersionControl. Without a folder of hooks in the settings, Git runs those of the folder that all
-// working trees share. The file is replaced in one step: a Git of the same moment runs the old or the new one.
+// working trees share. The file is replaced in one step: a Git of the same moment runs the old or the new one. A hook that stands
+// as r left it is not opened again.
 func (r *Real) SetHook(name, script string) (string, error) {
 	h, err := r.where()
 	if err != nil {
@@ -33,12 +35,35 @@ func (r *Real) SetHook(name, script string) (string, error) {
 		return "", err
 	}
 	if dir := c.get("core.hookspath"); dir != "" {
-		return dir, nil
+		if dir != olderDir || !r.older() || r.run("", "config", "--local", "--unset", "core.hooksPath") != nil {
+			return dir, nil
+		}
+		if err := r.SetConfig("se.pre-push", "true"); err != nil {
+			return "", err
+		}
 	}
 	at := filepath.Join(h.common, "hooks", name)
+	is, err := os.Lstat(at)
+	if err == nil && !is.Mode().IsRegular() { // a link is the hand of somebody else, also one that leads nowhere
+		return filepath.ToSlash(at), nil
+	}
+	r.hooks.Lock()
+	defer r.hooks.Unlock()
+	if k := r.hooks.set[name]; err == nil && k.script == script && k.info.ModTime().Equal(is.ModTime()) && k.info.Size() == is.Size() && k.info.Mode() == is.Mode() {
+		return "", nil
+	}
+	keep := func() {
+		if i, err := os.Lstat(at); err == nil {
+			if r.hooks.set == nil {
+				r.hooks.set = map[string]hook{}
+			}
+			r.hooks.set[name] = hook{script, i}
+		}
+	}
 	was, err := files.ReadWhole(at)
 	switch {
-	case err == nil && string(was) == script:
+	case err == nil && string(was) == script && is.Mode()&0o100 != 0:
+		keep()
 		return "", nil
 	case err == nil && !ours(string(was)):
 		return filepath.ToSlash(at), nil
@@ -62,8 +87,28 @@ func (r *Real) SetHook(name, script string) (string, error) {
 	}
 	if err != nil {
 		_ = os.Remove(f.Name())
+	} else {
+		keep()
 	}
 	return "", err
+}
+
+// olderDir is the folder of hooks that se pre-push --on of an older SE set, for its one hook.
+const olderDir = ".githooks"
+
+// older says whether that folder holds no hook but the one of the older SE, or is gone.
+func (r *Real) older() bool {
+	es, err := os.ReadDir(filepath.Join(r.Dir, olderDir))
+	return errors.Is(err, os.ErrNotExist) || err == nil && !slices.ContainsFunc(es, func(e os.DirEntry) bool {
+		b, err := files.ReadWhole(filepath.Join(r.Dir, olderDir, e.Name()))
+		return err != nil || !strings.Contains(string(b), `se pre-push "$1" --refs -`)
+	})
+}
+
+// hook is a hook as r left it.
+type hook struct {
+	script string
+	info   os.FileInfo
 }
 
 // SetHook: see sio.VersionControl. The hooks stand in the settings of the double as hook.<name>.
@@ -72,7 +117,7 @@ func (f *Fake) SetHook(name, script string) (string, error) {
 	if !f.repo {
 		return "", ErrNoRepo
 	}
-	if dir := f.config["core.hooksPath"]; dir != "" {
+	if dir := f.config["core.hooksPath"]; dir != "" { // the folder of the older SE: TestRealTheHooksComeBack, for the double has no files of Git
 		return dir, nil
 	}
 	if was := f.config["hook."+name]; was != "" && !ours(was) {

@@ -145,6 +145,10 @@ func (rd *reader) command(c command, vars map[string]string, s string, depth int
 	switch Program(c[0].text) {
 	case "export", "declare", "typeset", "readonly", "local":
 		for _, w := range c[1:] {
+			if len(c) > 2 && w.text != "-n" && c[1].text == "-n" && Program(c[0].text) == "export" { // the programs get it no more
+				vars[w.text] = ""
+				continue
+			}
 			if n, v, ok := strings.Cut(w.text, "="); ok && varForm.MatchString(n) {
 				vars[n] = rd.value(v, local)
 			}
