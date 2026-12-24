@@ -165,7 +165,10 @@ func (r *Real) command(env, at []string, args ...string) *exec.Cmd {
 		env = append(slices.Clone(env), "SE_PUSH=1")
 	}
 	// SE knows a refusal by its words, and SE's own Git is no act of the agent whose shell SE runs in (SetHooks).
-	c.Env = slices.Concat(here, []string{"LANGUAGE=C"}, r.Env, env, []string{AgentVar + "="})
+	c.Env = slices.Concat(here, []string{"LANGUAGE=C"}, r.Env, env)
+	for _, m := range sio.Marks() {
+		c.Env = append(c.Env, m+"=")
+	}
 	return c
 }
 

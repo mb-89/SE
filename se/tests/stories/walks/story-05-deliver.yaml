@@ -8,6 +8,9 @@
       input: {}
     - says: Every check passes. You make the release yourself, for it needs your yes. Run `se release` in a terminal and answer y.
 - person: the person at a terminal
-  run: 'printf ''y\n'' | script -qec ''se release'' /dev/null'
+  # setsid: the terminal of the person hangs below nothing, also where an agent runs this walk
+  run: |
+    (setsid sh -c "printf 'y\\n' | script -qec 'se release' /dev/null > ../said 2>&1; mv ../said ../told" &)
+    until [ -e ../told ]; do sleep 0.2; done; cat ../told
 - person: a day later
   run: git tag -n20 && git ls-tree -r --name-only origin/release

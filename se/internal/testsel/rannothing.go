@@ -71,8 +71,8 @@ func (o Outcome) any(x sio.IO, changed []string) bool { return o.Total > 0 || o.
 
 // files says whether the project has a test file of the language; "" for any. Where Git does not say it, it has one.
 func (o Outcome) files(x sio.IO, changed []string, lang string) bool {
-	committed, err := x.VCS.Files("HEAD")
-	return err != nil || slices.ContainsFunc(slices.Concat(committed, changed), func(p string) bool {
+	files, err := inTree(x, changed)
+	return err != nil || slices.ContainsFunc(files, func(p string) bool {
 		return (lang == "" || language(p) == lang) && testFile(x, p)
 	})
 }

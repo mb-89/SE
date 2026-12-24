@@ -1,6 +1,7 @@
 package checks
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -31,6 +32,48 @@ func TestCostOfTheRules(t *testing.T) {
 	want := "a check of 3 files took 50 ms; nothing was kept\n    40 ms  80 %      2 files    2 found  dear\n     1 ms   2 %      1 files    0 found  cheap"
 	if got := k.table(3, 50*time.Millisecond); got != want {
 		t.Errorf("the table:\n%s\nwant\n%s", got, want)
+	}
+}
+
+// reading counts the values that are read from the hub.
+type reading struct {
+	sio.Hub
+	n *int
+}
+
+type readingPort struct {
+	sio.HubPort
+	n *int
+}
+
+func (h reading) Port(module string) (sio.HubPort, error) {
+	p, err := h.Hub.Port(module)
+	return readingPort{p, h.n}, err
+}
+
+func (p readingPort) Read(name string, keys ...string) (sio.Value, error) {
+	*p.n++
+	return p.HubPort.Read(name, keys...)
+}
+
+// A run reads the settings once, whatever the number of its files: with a question to the hub for each file, the first look at a
+// project of 2,000 files took a third longer.
+func TestARunReadsTheSettingsOnce(t *testing.T) {
+	reads := func(files int) (n int) {
+		x, tree := proseWorld(t, "", "# A\n")
+		x.Hub = reading{x.Hub, &n}
+		run := newRun(x)
+		for i := range files {
+			p := fmt.Sprintf("docs/n%d.md", i)
+			_ = tree.Seed(p, []byte("# N\n\nSee [it](none.md).\n"))
+			if res, err := run.check("", p, true); err != nil || len(res.Found) == 0 {
+				t.Fatalf("%s: %+v, %v", p, res, err)
+			}
+		}
+		return n
+	}
+	if one, many := reads(1), reads(20); one == 0 || many != one {
+		t.Errorf("%d reads for one file and %d for 20", one, many)
 	}
 }
 

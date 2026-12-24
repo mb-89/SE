@@ -14,7 +14,6 @@ const AgentTranscriptHarness known = "agt-007"
 const AgentVerdictNone known = "agt-004"
 const AgentWorkspaceClosed known = "agt-003"
 const AppHook known = "cli-013"
-const AppReleasePlace known = "cli-014"
 const AppShowcaseAgent known = "cli-015"
 const AppShowcaseFolder known = "cli-016"
 const BoundaryGit known = "chk-006"
@@ -305,14 +304,9 @@ const ProseShape known = "chk-018"
 const ProseSte known = "chk-017"
 const ProseTable known = "chk-031"
 const ProseWords known = "chk-011"
-const ReleaseBadAsk known = "chk-086"
-const ReleaseBadStatus known = "chk-089"
-const ReleaseMergeFailed known = "chk-091"
-const ReleaseNewerStatus known = "chk-090"
 const ReleaseNoStart known = "chk-088"
 const ReleaseRecord known = "chk-119"
 const ReleaseRecordForm known = "chk-106"
-const ReleaseRunning known = "chk-087"
 const ReportAnswer known = "chk-113"
 const RequirementExample known = "chk-001"
 const RequirementNoExample known = "chk-120"
@@ -729,12 +723,7 @@ func Errors() []Entry {
 		{ID: TestselGoldenNone, Name: "testsel.golden.none", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: TestselResultsNone, Name: "testsel.results.none", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: TestselResultsUnkept, Name: "testsel.results.unkept", Level: "error", Fixed: "nothing was written, so there is nothing to go on with"},
-		{ID: ReleaseBadAsk, Name: "release.bad-ask", Level: "error", Fixed: "the request lacks what SE needs to do it"},
-		{ID: ReleaseRunning, Name: "release.running", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: ReleaseNoStart, Name: "release.no-start", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
-		{ID: ReleaseBadStatus, Name: "release.bad-status", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
-		{ID: ReleaseNewerStatus, Name: "release.newer-status", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
-		{ID: ReleaseMergeFailed, Name: "release.merge-failed", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: TestkitScript, Name: "testkit.script", Level: "error", Fixed: "the part that answers cannot go on"},
 		{ID: TestkitHub, Name: "testkit.hub", Level: "error", Fixed: "the part that answers cannot go on"},
 		{ID: TestkitPort, Name: "testkit.port", Level: "error", Fixed: "the part that answers cannot go on"},
@@ -759,7 +748,6 @@ func Errors() []Entry {
 		{ID: CliInputTwice, Name: "cli.input.twice", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: CliInputUnreadable, Name: "cli.input.unreadable", Level: "error", Fixed: "SE cannot read what it needs"},
 		{ID: AppHook, Name: "app.hook", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
-		{ID: AppReleasePlace, Name: "app.release.place", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: AppShowcaseAgent, Name: "app.showcase.agent", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: AppShowcaseFolder, Name: "app.showcase.folder", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: CliProjectWhich, Name: "cli.project.which", Level: "error", Fixed: "the request lacks what SE needs to do it"},
