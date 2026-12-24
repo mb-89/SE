@@ -87,3 +87,22 @@ func TestAHubThatACommandStartedTakesOver(t *testing.T) {
 		t.Error(got)
 	}
 }
+
+// The finding of a hub that comes after a crash has the last words of the one before, or says that there are none.
+func TestTheNextHubSaysWhyTheLastOneEnded(t *testing.T) {
+	const words = "panic: planted at se/internal/hub/x.go:1"
+	for _, c := range []struct{ why, words, want string }{
+		{"", "", ""},
+		{crashed, words, "it crashed (" + words + "); its values are derived again"},
+		{"", words, "it crashed (" + words + ")"}, // a command started this one
+		{"none ran while a session was open", words, "it crashed (" + words + "); none ran while a session was open"},
+		{"a part of the hub is stuck: doc/get", "", "a part of the hub is stuck: doc/get"},
+	} {
+		if got := (Doors{}).noted(c.why, c.words); got != c.want {
+			t.Errorf("%q, %q: %q; want %q", c.why, c.words, got, c.want)
+		}
+	}
+	if got := (Doors{}).noted(crashed, ""); !strings.Contains(got, "left no word") || !strings.HasSuffix(got, "; its values are derived again") {
+		t.Errorf("no words: %q", got)
+	}
+}

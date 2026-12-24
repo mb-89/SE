@@ -21,8 +21,11 @@ type Reviver struct {
 	Removed func() bool
 }
 
-// crashed is why a hub starts again after a crash.
-const crashed = "it crashed; its values are derived again"
+// crashed is why a hub starts again after a crash. It begins with crashedWord.
+const (
+	crashedWord = "it crashed"
+	crashed     = crashedWord + "; its values are derived again"
+)
 
 // reviveLook is the pause between two looks while the Reviver waits. It is short: a hub that a command starts meanwhile wants the port
 // of the door, and takes another one when it does not get it soon.

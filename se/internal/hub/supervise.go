@@ -168,6 +168,7 @@ type run struct {
 	hello    bool
 	done     bool // ready is closed
 	stopping bool // the hub stops it: its exit is no fault
+	stuck    bool // the hub ended it, for a part of it did not come back
 }
 
 // wsState is one registered workspace: its account, its own module folder and the hub's connection into it.
@@ -363,7 +364,10 @@ func (s *Supervisor) ended(m *mod, r *run, code int, text string) *string {
 		return nil
 	}
 	now := s.c.Clock.Now()
-	if text == "" {
+	switch {
+	case r.stuck:
+		text = "SE ended it, for a part of it did not come back"
+	case text == "":
 		text = "exit code " + strconv.Itoa(code)
 	}
 	m.lastExit = text
@@ -383,6 +387,7 @@ func (s *Supervisor) End(name string, held time.Time, first func()) {
 	var procs []Proc
 	for _, m := range s.mods {
 		if m.comp.Name == name && m.run != nil && m.run.proc != nil && !m.run.started.After(held) {
+			m.run.stuck = true
 			procs = append(procs, m.run.proc)
 		}
 	}

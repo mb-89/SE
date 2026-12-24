@@ -330,7 +330,9 @@ func TestOneHangIsOneFault(t *testing.T) {
 	r := newRig(t, testRecord(), nil)
 	const name = "echo"
 	up := make(chan string, 4)
+	said := make(chan string, 4)
 	r.tune = func(c *SuperviseConfig) {
+		c.Down = func(_, text string, _ bool) { said <- text }
 		c.Up = func(n string) {
 			if n == name { // the record holds another module too
 				up <- n
@@ -346,5 +348,8 @@ func TestOneHangIsOneFault(t *testing.T) {
 	r.sup.End(name, held.Add(-time.Second), func() { told++ })
 	if n := r.sup.Faults(name, testRecord().Components[0].Version); told != 1 || n != 1 {
 		t.Errorf("told %d times, %d faults; want one of each", told, n)
+	}
+	if got := <-said; got != "SE ended it, for a part of it did not come back" {
+		t.Errorf("the end says %q; want that SE did it", got)
 	}
 }

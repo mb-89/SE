@@ -70,8 +70,37 @@ type Doors struct {
 	// Left is what the last daemon left to this one, and at a handover what this one leaves to the next (HandsOver).
 	// nil: the daemon takes and leaves nothing.
 	Left *Left
+	// Ends keeps why the hub and its programs ended (programs.Ends); nil: nothing is kept.
+	Ends Ends
 	// inside is the daemon of a Local, in the process of its clients: its server opens no port. nil: a daemon of its own.
 	inside *localHub
+}
+
+// Ends keeps why the hub and its programs ended, also after the hub that knew it is gone.
+type Ends interface {
+	// Crashed gives the last words of the hub before this one, "" for none, and keeps those of this one from now on.
+	Crashed() string
+	// Note adds the end of who at now to a short list.
+	Note(now time.Time, who, why string)
+}
+
+// noted gives why the hub before this one ended, for the finding of this one, and adds it to the list: why is what the starter of this
+// one says, "" for nothing, and words are the last ones of the hub before.
+func (d Doors) noted(why, words string) string {
+	rest, crash := strings.CutPrefix(why, crashedWord)
+	switch {
+	case words != "":
+		if !crash {
+			rest = "; " + why
+		}
+		why = crashedWord + " (" + words + ")" + strings.TrimSuffix(rest, "; ")
+	case crash:
+		why = crashedWord + " and left no word, as when another program kills it or no memory is left" + rest
+	}
+	if why != "" && d.Ends != nil {
+		d.Ends.Note(d.Clock.Now(), "hub", why)
+	}
+	return why
 }
 
 // Modules is the folder of the installed modules (resolve.ReadInstalled).

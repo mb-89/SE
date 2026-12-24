@@ -448,3 +448,35 @@ func TestRealAHubThatCrashesAgainAndAgainComesBack(t *testing.T) {
 	}
 	r.until("the hub is back", 75*time.Second, func() bool { return r.hook() == "deny" })
 }
+
+// The hub that comes after a crash says how the last one ended, in se status and in a list that stays.
+func TestRealACrashOfTheHubLeavesItsReason(t *testing.T) {
+	r := newFaultRig(t)
+	if strings.HasSuffix(r.se, ".exe") {
+		t.Skip("Windows has no signal that makes a program tell where it is")
+	}
+	for _, x := range []struct {
+		by   syscall.Signal
+		says string
+	}{{syscall.SIGABRT, "SIGABRT: abort"}, {syscall.SIGKILL, "left no word"}} {
+		old := r.pid()
+		p, err := os.FindProcess(old)
+		if err == nil {
+			err = p.Signal(x.by)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.until("the next hub says "+x.says, 15*time.Second, func() bool { return r.pid() != old && strings.Contains(r.run("status", "W"), x.says) })
+	}
+	var list []byte
+	_ = filepath.WalkDir(filepath.Dir(r.proj), func(p string, _ os.DirEntry, _ error) error {
+		if filepath.Base(p) == "ends.txt" {
+			list, _ = os.ReadFile(p)
+		}
+		return nil
+	})
+	if ls := strings.Split(strings.TrimSpace(string(list)), "\n"); len(ls) != 2 || !strings.Contains(ls[0], " hub: it crashed (SIGABRT: abort") {
+		t.Errorf("the list of the ends:\n%s", list)
+	}
+}

@@ -30,12 +30,12 @@ rules:
     level: critical
   - id: hub-003
     name: hub.module.down
-    description: The process that runs some parts of SE ended.
+    description: The process that runs some parts of SE ended. The finding says how, and the file ends.txt in the folder se/hub of your state folder keeps the last 20 ends.
     remedy: if it stays down, run the setup of SE again
     level: critical
   - id: hub-004
     name: hub.again
-    description: SE's hub ended by itself, or a part of it was stuck, and it started again. The finding says why, and whether the values of SE were lost; SE makes them again as you work.
+    description: SE's hub ended by itself, or a part of it was stuck, and it started again. The finding says why, and whether the values of SE were lost; SE makes them again as you work. The file ends.txt in the folder se/hub of your state folder keeps the last 20 ends.
     remedy: go on; SE makes the values again as you work
     level: warning
   - id: hub-005

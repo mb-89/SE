@@ -65,6 +65,10 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		return err
 	}
 	defer unlock()
+	words := ""
+	if d.Ends != nil { // under the lock: a hub that finds another one takes no word from it
+		words = d.Ends.Crashed()
+	}
 	b, _ := files.Read(bookFile)
 	a := &auth{accounts: newAccounts(loadBook(b)), sys: newToken(), version: d.Version, imported: map[string]bool{}}
 	// JetStream keeps the values in memory and the records (the log, the local notes) on disk (HUB1.5, LOG1.4 L5). The
@@ -159,7 +163,12 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 				f.reset()
 			}
 		},
-		Down: ph.down,
+		Down: func(name, text string, broken bool) {
+			if d.Ends != nil {
+				d.Ends.Note(c.Now(), name, text)
+			}
+			ph.down(name, text, broken)
+		},
 		Up: func(name string) {
 			ph.up(name)
 			if name == module.HostName {
@@ -191,7 +200,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		}
 		ph.finding(faultFinding(string(errid.HubAgain), ModuleName, "warning", "SE's hub started again by itself: "+why))
 	}
-	if why := d.Env[WhyEnv]; why != "" {
+	if why := d.noted(d.Env[WhyEnv], words); why != "" {
 		again(why, known)
 	}
 	ph.starts.each(servicesPart(d.Version, sup))
@@ -220,7 +229,11 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		k.take(values)
 		ph.sessions.take(k.Sessions)
 		if k.Why != "" {
-			again(k.Why, k.Sessions != nil)
+			why := k.Why
+			if words == "" { // else this hub told it at its start
+				why = d.noted(why, "")
+			}
+			again(why, k.Sessions != nil)
 		}
 		go ph.reopen(k.Open, there)
 		return []byte("{}")

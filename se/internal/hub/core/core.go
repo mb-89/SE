@@ -74,6 +74,11 @@ func Serve(p Program) int {
 	doors.Runs, doors.Env = runs, env
 	doors.Left = left
 	doors.Store = hubStore(env)
+	ends := programs.Ends{Dir: p.Dir} // beside the store, which outlives a restart of the machine
+	if doors.Store != "" {
+		ends.Dir = filepath.Dir(doors.Store)
+	}
+	doors.Ends = ends
 	doors.Procs = door
 	mem := files.NewMemory()
 	doors.Folder = func(top string) string { return folderStamp(mem, top) }
@@ -124,6 +129,7 @@ func Serve(p Program) int {
 		if hub.HubRuns(err) {
 			return hub.ExitHubRuns
 		}
+		ends.Say(resolve.RefusedLine(err))
 		return 1
 	}
 	return 0
