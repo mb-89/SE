@@ -3,6 +3,7 @@ package hub
 import (
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -38,6 +39,15 @@ func TestAHubThatCrashesAgainAndAgainComesBack(t *testing.T) {
 		t.Error(got)
 	}
 	r, _, run := reviver(t, nil)
+	start := r.Start
+	r.Start = func(env []string, alone bool) error {
+		if !slices.Contains(env, WhyEnv+"="+crashed+"; no call was checked for 1m0s") {
+			t.Errorf("the next hub hears %q; want for how long no call was checked", env)
+		}
+		return start(env, alone)
+	}
+	run()
+	r, _, run = reviver(t, nil)
 	r.Env = nil
 	if got := run(); got != "start 0s" {
 		t.Errorf("the first crash: %s", got)
