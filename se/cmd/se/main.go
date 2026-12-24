@@ -52,7 +52,7 @@ func main() {
 		os.Exit(serveHub(env))
 	}
 	if len(os.Args) >= 2 && os.Args[1] == hostCommand { // the module host that the hub starts (MOD1.9.2)
-		os.Exit(module.MainHost(hostParts(), os.Args[2:], reviveHub(self())))
+		os.Exit(module.MainHost(hostParts(), os.Args[2:], reviveHub(self(), env)))
 	}
 	if len(os.Args) == 2 && os.Args[1] == "mcp" && !hub.Off(env) { // it stays as long as the session
 		go guardHub(env)
@@ -345,14 +345,22 @@ func (n *nextHub) Spawn() error {
 	return err
 }
 
-// reviveHub starts the hub again after a crash: with only hooks open, nothing else would, and each call would pass with
-// no check. Its values are gone (DEC-U73): stand says what it had open, so the new hub opens it and the writers derive
+// reviveHub starts the hub again after a crash (hub.Reviver). Its values are gone (DEC-U73): stand says what it had open, so the new hub opens it and the writers derive
 // their values again. A client that starts one at the same moment is no matter: one hub gets the lock.
-func reviveHub(start string) func(stand []byte) {
+//
+// Nobody answers the hooks while the hub is away: a hub that a command starts meanwhile must find the port of the door free.
+func reviveHub(start string, env map[string]string) func(stand []byte) {
 	return func(stand []byte) {
-		if env, ok := hub.AgainEnv(os.Environ(), "it crashed; its values are derived again", clock.Real{}.Now()); ok {
-			_ = programs.Process{}.Successor(start, []string{"hub"}, env, stand, nil, nil)
+		m, err := hub.ForSE(hubDir(env), env, hubDoors())
+		if err != nil {
+			return
 		}
+		hub.Reviver{Machine: m, Clock: clock.Real{}, Env: os.Environ(),
+			Removed: func() bool { return m.Program() == "" && m.Gone() },
+			Away:    func() func() { return func() {} },
+			Start: func(env []string, _ bool) error {
+				return programs.Process{}.Successor(start, []string{"hub"}, env, stand, nil, nil)
+			}}.Run(stand)
 	}
 }
 

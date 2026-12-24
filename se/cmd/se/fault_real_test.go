@@ -469,3 +469,14 @@ func TestRealTheHubDropsTheTokenOfItsClient(t *testing.T) {
 		}
 	}
 }
+
+// A hub that crashes again and again comes back all the same, a minute later at most, with only hooks open.
+func TestRealAHubThatCrashesAgainAndAgainComesBack(t *testing.T) {
+	r := newFaultRig(t)
+	for last, n := 0, 0; n < 4; n++ {
+		r.until("a hub stands", 10*time.Second, func() bool { p := r.pid(); return p != 0 && p != last && r.hook() == "deny" })
+		last = r.pid()
+		kill(t, last)
+	}
+	r.until("the hub is back", 75*time.Second, func() bool { return r.hook() == "deny" })
+}
