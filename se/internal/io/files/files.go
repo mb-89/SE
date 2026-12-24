@@ -5,6 +5,7 @@ package files
 
 import (
 	"fmt"
+	"math"
 	"path"
 	"strings"
 
@@ -106,24 +107,23 @@ func (r Rules) where(p string) (string, area, error) {
 	// the most specific area wins: run from the home folder, the repository holds the installation (~/.se) and the
 	// harness files (~/.claude). On a tie (the repository is the home folder) the other area wins (gate 8 r2, error 1)
 	rel, inRepo := r.under(q, r.Repo)
-	best, bestRel, found := area(0), "", false
-	type root struct {
-		root string
-		area area
+	best, short := repo, len(rel)+1
+	if !inRepo {
+		short = math.MaxInt
 	}
-	roots := []root{{r.Install, install}, {r.Temp, temp}, {r.Home, home}}
-	for _, o := range r.Own {
-		roots = append(roots, root{o, install})
-	}
-	for _, a := range roots {
-		if sub, ok := r.under(q, a.root); ok && (!inRepo || len(sub) <= len(rel)) {
-			if !found || len(sub) < len(bestRel) {
-				best, bestRel, found = a.area, sub, true
-			}
+	look := func(root string, a area) {
+		if sub, ok := r.under(q, root); ok && len(sub) < short {
+			best, short = a, len(sub)
 		}
 	}
+	look(r.Install, install)
+	look(r.Temp, temp)
+	look(r.Home, home)
+	for _, o := range r.Own {
+		look(o, install)
+	}
 	switch {
-	case found:
+	case best != repo:
 		return q, best, nil
 	case inRepo:
 		return rel, repo, nil

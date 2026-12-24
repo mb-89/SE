@@ -105,6 +105,12 @@ func Same(a, b string) bool {
 	return err == nil && no == nil && os.SameFile(x, y)
 }
 
+// at gives the file on the disk that p names, and its area.
+func (r Real) at(p string) (string, area, error) {
+	q, a, err := r.rules().where(p)
+	return r.full(q, a), a, err
+}
+
 func (r Real) full(q string, a area) string {
 	if a == repo {
 		return filepath.Join(r.Root, filepath.FromSlash(q))
@@ -145,7 +151,7 @@ func (r Real) Folder(p string) bool {
 }
 
 func (r Real) Read(p string) ([]byte, error) {
-	q, a, err := r.rules().where(p)
+	full, a, err := r.at(p)
 	if err != nil {
 		return nil, err
 	}
@@ -153,7 +159,7 @@ func (r Real) Read(p string) ([]byte, error) {
 	if r.Memory != nil && a == repo { // else it is no file of a project, such as one of the hub
 		read = r.Memory.readFile
 	}
-	b, err := read(r.full(q, a), r.patient)
+	b, err := read(full, r.patient)
 	if errors.Is(err, errNoFile) {
 		return nil, &sio.Refused{Msg: p + " is no regular file"}
 	}
@@ -170,11 +176,11 @@ func gone(err error) bool {
 
 // Look: see sio.Files.
 func (r Real) Look(p string, most int) (int64, []byte, error) {
-	q, a, err := r.rules().where(p)
+	full, _, err := r.at(p)
 	if err != nil {
 		return 0, nil, err
 	}
-	fi, err := os.Lstat(r.full(q, a))
+	fi, err := os.Lstat(full)
 	switch {
 	case gone(err):
 		return 0, nil, sio.ErrNotFound
@@ -185,7 +191,7 @@ func (r Real) Look(p string, most int) (int64, []byte, error) {
 	case most == 0:
 		return fi.Size(), nil, nil
 	}
-	f, err := os.Open(r.full(q, a))
+	f, err := os.Open(full)
 	if err != nil {
 		return 0, nil, err
 	}
@@ -197,13 +203,12 @@ func (r Real) Look(p string, most int) (int64, []byte, error) {
 // target checks a write of p by the element by and gives the file on the disk. It makes no folder: a write that
 // does not happen changes nothing (C43).
 func (r Real) target(p, by string) (string, error) {
-	rl := r.rules()
-	q, err := rl.canWrite(p, by)
+	q, err := r.rules().canWrite(p, by)
 	if err != nil {
 		return "", err
 	}
-	_, a, _ := rl.where(q)
-	return r.full(q, a), nil
+	full, _, err := r.at(q)
+	return full, err
 }
 
 // Write writes a temp file next to the file, then renames it over the file: a reader sees the old or the new
@@ -448,11 +453,11 @@ func Create(full, data string, mode os.FileMode) error {
 }
 
 func (r Real) List(dir string) ([]string, error) {
-	q, a, err := r.rules().where(dir)
+	full, _, err := r.at(dir)
 	if err != nil {
 		return nil, err
 	}
-	es, err := os.ReadDir(r.full(q, a))
+	es, err := os.ReadDir(full)
 	if gone(err) {
 		return nil, sio.ErrNotFound
 	}
