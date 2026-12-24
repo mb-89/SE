@@ -3,6 +3,7 @@ package checks
 import (
 	"bytes"
 	"cmp"
+	"errors"
 	"fmt"
 	"path"
 	"regexp"
@@ -10,6 +11,7 @@ import (
 	"strings"
 
 	sio "se/internal/io"
+	"se/internal/process/guards/shell"
 	"se/internal/state"
 )
 
@@ -21,80 +23,96 @@ const (
 	LargeKey  = "process.large-files"
 )
 
-// Allowed is what the project lets into Git: files up to Size bytes, and the files of the paths in Large, of any size and kind.
+// Allowed is what the project lets into Git: files up to Size bytes, and the files that Large names, of any size and kind.
 type Allowed struct {
 	Size  int64
-	Large []string
+	Large []string // paths, folders and patterns with *
+	Quick bool     // the guard waits
 }
 
-// AllowedIn gives what the settings of the chat allow. The tool of se-flow is one large file, and each project may hold it.
+// AllowedIn gives what the settings of the chat allow.
 func AllowedIn(x sio.IO, chat string) Allowed {
-	ls := state.Read(x, state.Schema{LimitKey: 1024, LargeKey: ""}, chat)
+	const size = 1024
+	ls := state.Read(x, state.Schema{LimitKey: size, LargeKey: ""}, chat)
 	v, _ := ls.Get(LimitKey)
 	kb, _ := v.Value.(int)
+	if kb < 1 || kb > 1<<40 { // no size that a file has
+		kb = size
+	}
 	v, _ = ls.Get(LargeKey)
 	text, _ := v.Value.(string)
-	return Allowed{int64(kb) << 10, append(strings.FieldsFunc(text, func(r rune) bool { return r == ',' || r == ' ' }), sio.FlowTool)}
+	a := Allowed{Size: int64(kb) << 10}
+	for _, l := range strings.Split(text, ",") {
+		if l = strings.TrimSpace(l); l != "" {
+			a.Large = append(a.Large, l)
+		}
+	}
+	return a
 }
 
-// has says whether the file p is one of Large: its path, a pattern with *, or a folder above it.
+// has says whether the file p may be large: Large names it, a folder above it, or a pattern of it. **/ at the start and /** at
+// the end stand for each folder. The tool of se-flow is one large file, and each project may hold it.
 func (a Allowed) has(p string) bool {
-	return slices.ContainsFunc(a.Large, func(l string) bool {
+	return p == sio.FlowTool || slices.ContainsFunc(a.Large, func(l string) bool {
+		l = strings.TrimSuffix(strings.TrimPrefix(strings.TrimPrefix(l, "./"), "/"), "/**")
+		name, any := strings.CutPrefix(l, "**/")
 		ok, _ := path.Match(l, p)
-		return ok || strings.HasPrefix(p, strings.TrimSuffix(l, "/")+"/")
+		if any && !ok {
+			ok, _ = path.Match(name, path.Base(p))
+		}
+		return ok || p == l || strings.HasPrefix(p, strings.TrimSuffix(l, "/")+"/")
 	})
 }
 
 // Stops says whether the project lets GuardBig stop a push, as it does when nobody lowered it.
-func Stops(x sio.IO) bool {
-	v, _ := state.Read(x, state.Schema{"guard." + GuardBig: "block"}, "").Get("guard." + GuardBig)
+func Stops(x sio.IO, chat string) bool {
+	v, _ := state.Read(x, state.Schema{"guard." + GuardBig: "block"}, chat).Get("guard." + GuardBig)
 	return v.Value == "block"
 }
 
 // Heavy is one finding of Big; no cause: there is none.
 type Heavy struct{ Cause, Remedy string }
 
-// The guard waits for Big, and a verdict that comes too late lets the call pass with no rule judged. So Big opens few files, on
-// any disk: mostSized is how many it asks the size of, and mostOpened how many it opens, the largest first.
+// The guard waits for Big, and a verdict that comes too late lets the call pass with no rule judged. There Big opens few files, on
+// any disk: mostSized is how many new files it asks the size of, and mostOpened how many it opens, the largest first. A push has
+// the time for all of them.
 const (
 	mostSized  = 1000
 	mostOpened = 20
 )
 
-// Big looks at the files of a commit, or of a push. big: it adds a compiled program, an archive, or a file over the
-// allowed size.// many: it adds more than that in all of smaller generated and binary files. What base holds is no addition. A file that is not
-// opened counts as binary when one with its extension is.
+// Big looks at the files of a commit, or of a push. big: it adds a compiled program, an archive, or a file over the allowed size.
+// many: it adds more than that in all of smaller generated and binary files. What base holds is no addition, also under another
+// name; but a file that grows over the size is. A file that is not opened counts as binary when one with its extension is.
 func Big(x sio.IO, files []string, base string, allowed Allowed) (big, many Heavy) {
 	type file struct {
 		path string
 		size int64
 		what string
 	}
-	var held map[string]bool
-	added := func(f file) bool { // Git is asked only when the answer matters
-		if held == nil {
-			held = map[string]bool{}
-			old, _ := x.VCS.Files(base) // with no commit yet, each file is new
-			for _, p := range old {
-				held[p] = true
-			}
+	h := &holding{x: x, base: base, files: files}
+	files = slices.DeleteFunc(slices.Clone(files), allowed.has)
+	left := 0
+	if allowed.Quick && len(files) > mostOpened {
+		if len(files) > mostSized { // the looks are for the new files
+			files = slices.DeleteFunc(files, h.path)
 		}
-		return !held[f.path]
+		names := func(is bool) []string {
+			return slices.DeleteFunc(slices.Clone(files), func(p string) bool { return archive(p) != is })
+		}
+		files = slices.Concat(names(true), names(false)) // the archives first: their name is enough
+		if left = len(files) - mostSized; left > 0 {
+			files = files[:mostSized]
+		}
 	}
 	var all []file
 	for _, p := range files {
-		if len(all) == mostSized {
-			break
-		}
-		if allowed.has(p) {
-			continue
-		}
-		if size, _, err := x.Files.Look(p, 0); err == nil { // else it is gone
+		if size, _, err := x.Files.Look(p, 0); err == nil { // else it is gone, or no file: Git keeps the text of a link
 			all = append(all, file{path: p, size: size})
 		}
 	}
-	if len(all) > mostOpened { // the opens are for the new ones
-		all = slices.DeleteFunc(all, func(f file) bool { return !added(f) })
+	if allowed.Quick && len(all) > mostOpened { // the opens are for the new files; a held one counts only when it grew
+		all = slices.DeleteFunc(all, func(f file) bool { return f.size <= allowed.Size && h.path(f.path) })
 	}
 	largest := func(a, b file) int { return cmp.Compare(b.size, a.size) }
 	slices.SortStableFunc(all, largest)
@@ -102,7 +120,8 @@ func Big(x sio.IO, files []string, base string, allowed Allowed) (big, many Heav
 	binary := map[string]bool{} // by the extension
 	for i, f := range all {
 		var start []byte
-		if i < mostOpened {
+		opened := !allowed.Quick || i < mostOpened
+		if opened {
 			_, start, _ = x.Files.Look(f.path, 1000)
 		}
 		ext := path.Ext(f.path)
@@ -119,7 +138,7 @@ func Big(x sio.IO, files []string, base string, allowed Allowed) (big, many Heav
 			large = append(large, f)
 		case f.size > allowed.Size:
 			large = append(large, f)
-		case Made(start), zero, i >= mostOpened && binary[ext]:
+		case Made(start), zero, !opened && binary[ext]:
 			made = append(made, f)
 		}
 	}
@@ -129,37 +148,116 @@ func Big(x sio.IO, files []string, base string, allowed Allowed) (big, many Heav
 		}
 		return n
 	}
-	if len(large) == 0 && total(made) <= allowed.Size { // the usual case
-		return
+	if len(large) > 0 {
+		large = slices.DeleteFunc(large, func(f file) bool {
+			return h.holds(f.path, f.size, allowed.Size) || filtered(x, f.path)
+		})
 	}
-	large = slices.DeleteFunc(large, func(f file) bool { return !added(f) })
-	made = slices.DeleteFunc(made, func(f file) bool { return !added(f) })
+	if total(made) > allowed.Size {
+		made = slices.DeleteFunc(made, func(f file) bool { return h.holds(f.path, f.size, f.size) })
+	}
 	heavy := func(says, first string) Heavy {
 		return Heavy{"the commit adds " + says + ": Git keeps it for good, also after a later commit takes it out",
-			"take it out (git rm --cached " + first + ") and write the line /" + first + " into .gitignore, or keep it in a cache outside Git; does it belong there, the person "}
+			"take it out in a call of its own (git rm --cached " + shell.Quote(first) + ") and write the line /" + first + " into .gitignore, or keep it in a cache outside Git; does it belong there, the person "}
+	}
+	allow := func(names ...string) string {
+		return "se cfg set " + LargeKey + " " + shell.Quote(strings.Join(append(slices.Clone(allowed.Large), names...), ",")) + ` --project --why "<why>"`
 	}
 	if len(large) > 0 {
-		var says []string
-		for _, f := range large[:min(len(large), 5)] {
-			says = append(says, fmt.Sprintf("%s (%s%s)", f.path, Megabytes(f.size), f.what))
+		var says, names []string
+		for _, f := range large {
+			says, names = append(says, fmt.Sprintf("%s (%s%s)", f.path, Megabytes(f.size), f.what)), append(names, f.path)
 		}
-		if n := len(large) - 5; n > 0 {
-			says = append(says, fmt.Sprintf("%d more", n))
+		if n := len(says) - 5; n > 0 {
+			says = append(says[:5], fmt.Sprintf("%d more", n))
 		}
 		big = heavy(strings.Join(says, "; "), large[0].path)
-		big.Remedy += "adds it to the setting " + LargeKey + ": se cfg set " + LargeKey + " " + large[0].path + ` --project --why "<why>"`
+		big.Remedy += "allows it: " + allow(names...)
 	}
-	if all := total(made); all > allowed.Size {
+	switch all := total(made); {
+	case all > allowed.Size:
 		many = heavy(fmt.Sprintf("%s in %d generated or binary files, the largest %s", Megabytes(all), len(made), made[0].path), made[0].path)
-		many.Remedy += "adds its folder to the setting " + LargeKey
+		many.Remedy += "allows its folder: " + allow(path.Dir(made[0].path))
+	case left > 0:
+		many = Heavy{fmt.Sprintf("the commit adds %d files more than the guard looks at in the time that it has", left), "se push looks at all of them"}
 	}
 	return big, many
+}
+
+// holding says what Git holds before a commit. It asks Git only when the answer matters.
+type holding struct {
+	x     sio.IO
+	base  string
+	files []string // of the commit
+	held  map[string]bool
+	gone  [][]byte // the texts of the files that the commit takes away: one can have another name now
+	read  bool
+}
+
+// path says whether Git holds a file of this name: in base, or in the branch that a merge brings.
+func (h *holding) path(p string) bool {
+	if h.held == nil {
+		h.held = map[string]bool{}
+		for _, ref := range []string{h.base, "MERGE_HEAD"} {
+			ps, _ := h.x.VCS.Files(ref) // with no commit, or no merge, there is none
+			for _, p := range ps {
+				h.held[p] = true
+			}
+		}
+	}
+	return h.held[p]
+}
+
+// holds says whether Git holds the file p of the size, and held it already with more than over bytes; or holds its text under a
+// name that goes.
+func (h *holding) holds(p string, size, over int64) bool {
+	if h.path(p) {
+		if size <= over {
+			return true
+		}
+		was, err := h.x.VCS.Show(h.base, p)
+		return err != nil || int64(len(was)) > over // an error: the merge brings it
+	}
+	if !h.read {
+		h.read = true
+		for _, q := range h.files {
+			if _, _, err := h.x.Files.Look(q, 0); errors.Is(err, sio.ErrNotFound) && len(h.gone) < mostOpened {
+				if b, err := h.x.VCS.Show(h.base, q); err == nil {
+					h.gone = append(h.gone, b)
+				}
+			}
+		}
+	}
+	return slices.ContainsFunc(h.gone, func(b []byte) bool {
+		if int64(len(b)) != size {
+			return false
+		}
+		now, err := h.x.Files.Read(p)
+		return err == nil && bytes.Equal(now, b)
+	})
+}
+
+// filtered says whether a filter of Git, such as Git LFS, keeps the content of the file p elsewhere: Git holds a few words of it.
+func filtered(x sio.IO, p string) bool {
+	b, _ := x.Files.Read(".gitattributes")
+	for _, l := range strings.Split(string(b), "\n") {
+		f := strings.Fields(l)
+		if len(f) < 2 || !slices.ContainsFunc(f[1:], func(a string) bool { return strings.HasPrefix(a, "filter=") }) {
+			continue
+		}
+		whole, _ := path.Match(strings.TrimPrefix(f[0], "/"), p)
+		base, _ := path.Match(f[0], path.Base(p))
+		if whole || base || strings.HasSuffix(f[0], "/**") && strings.HasPrefix(p, strings.TrimSuffix(f[0], "**")) {
+			return true
+		}
+	}
+	return false
 }
 
 // archive says whether the name is one of an archive.
 func archive(p string) bool {
 	p = strings.ToLower(p)
-	return slices.ContainsFunc([]string{".zip", ".tar", ".tgz", ".gz", ".xz", ".7z", ".bz2"}, func(e string) bool { return strings.HasSuffix(p, e) })
+	return slices.ContainsFunc([]string{".zip", ".7z", ".rar", ".tar", ".gz", ".tgz", ".xz", ".txz", ".bz2", ".tbz", ".tbz2", ".zst", ".tzst", ".lz4", ".lzma", ".z"}, func(e string) bool { return strings.HasSuffix(p, e) })
 }
 
 // compiled says whether the file that starts so is a program or a library that a compiler wrote.

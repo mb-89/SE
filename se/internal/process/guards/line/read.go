@@ -36,6 +36,7 @@ type Reading struct {
 	Places  []string    // the folder that each command works in, cd left out, as targets are given; "" is the call's own
 	Commits bool        // the line runs git commit in this repository
 	Adds    []string    // what git add of the line takes, as paths or patterns of the repository; "." for all of it
+	Forced  []string    // those of Adds that git add takes by force, also when Git ignores them
 	Updates []string    // the same of git add -u, git commit -a and the paths of git commit: only files that Git tracks
 	Calls   []Call      // the calls of se, in their order
 	Ran     []Ran       // the commands that can send something to another computer, in their order (send.go)
@@ -516,7 +517,7 @@ func (rd *Reading) adds(at string, args []string) {
 	sub, rest, _ := gitSub(args[1:])
 	to, g, all := &rd.Adds, grammar{long: "chmod pathspec-from-file"}, []string{"A", "all"}
 	switch sub {
-	case "add":
+	case "add", "stage":
 		if g.read(rest).has("u", "update") {
 			to, all = &rd.Updates, []string{"u", "update"}
 		}
@@ -533,8 +534,15 @@ func (rd *Reading) adds(at string, args []string) {
 		if !isKnown(p) {
 			continue
 		}
+		if strings.HasPrefix(p, ":") { // a pathspec with magic: it can take each file
+			*to = append(*to, ".")
+			continue
+		}
 		if q, ok := rd.rel(join(at, p)); ok {
 			*to = append(*to, q)
+			if to == &rd.Adds && c.has("f", "force") {
+				rd.Forced = append(rd.Forced, q)
+			}
 		}
 	}
 }

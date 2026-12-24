@@ -147,6 +147,9 @@ func (f *Fake) Read(p string) ([]byte, error) {
 
 // Look: see sio.Files.
 func (f *Fake) Look(p string, most int) (int64, []byte, error) {
+	if f.Linked(p) {
+		return 0, nil, &sio.Refused{Msg: p + " is no regular file"}
+	}
 	b, err := f.Read(p)
 	return int64(len(b)), b[:min(len(b), most)], err
 }

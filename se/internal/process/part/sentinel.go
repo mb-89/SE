@@ -62,7 +62,12 @@ func Sentinel(port sio.HubPort, ms []*resolve.Manifest, at func(cwd string) (sio
 					out = append(out, line.Entry{Rule: checks.GuardRetro, Cause: cause})
 				}
 				takes := slices.DeleteFunc(slices.Clone(o.untracked), func(p string) bool { return !line.Takes(rd.Adds, p) })
-				big, many := checks.Big(x, slices.Concat(takes, o.changed), "HEAD", checks.AllowedIn(x, a.Session))
+				named := slices.DeleteFunc(slices.Clone(rd.Forced), func(p string) bool { // git add -f takes a file that Git ignores
+					return slices.Contains(o.untracked, p) || slices.Contains(o.changed, p)
+				})
+				allowed := checks.AllowedIn(x, a.Session)
+				allowed.Quick = true
+				big, many := checks.Big(x, slices.Concat(takes, o.changed, named), "HEAD", allowed)
 				if big.Cause != "" {
 					out = append(out, line.Entry{Rule: checks.GuardBig, Cause: big.Cause, Remedy: big.Remedy})
 				}

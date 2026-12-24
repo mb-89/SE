@@ -59,7 +59,7 @@ type Files interface {
 	// file than its first line.
 	Head(path, first, by string) (string, error)
 	// Look gives the size of the file and its first bytes, at most most of them; it reads no more of the file. With most 0 it does not open the
-	// file.
+	// file. A link, a folder, a pipe or a device is refused: only a file has a size, and a pipe would never answer.
 	Look(path string, most int) (size int64, start []byte, err error)
 	List(dir string) ([]string, error)
 	// Linked says whether p itself is a link to another place: a symbolic link, or a junction of Windows. List and Read

@@ -148,9 +148,12 @@ func (r Real) Read(p string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	full := r.full(q, a)
 	var b []byte
-	if full := r.full(q, a); r.Memory == nil { // the hub's own files are no files of a project
+	if r.Memory == nil { // the hub's own files are no files of a project
 		b, err = ReadWhole(full)
+	} else if fi, bad := os.Stat(full); bad == nil && a == repo && !fi.Mode().IsRegular() && !fi.IsDir() {
+		return nil, &sio.Refused{Msg: p + " is no regular file"} // a read of a pipe, or of a link to one, waits for ever
 	} else {
 		b, err = r.Memory.read(full, r.patient)
 	}
@@ -166,33 +169,22 @@ func (r Real) Look(p string, most int) (int64, []byte, error) {
 	if err != nil {
 		return 0, nil, err
 	}
-	if most == 0 {
-		fi, err := os.Stat(r.full(q, a))
-		switch {
-		case errors.Is(err, os.ErrNotExist):
-			return 0, nil, sio.ErrNotFound
-		case err != nil:
-			return 0, nil, err
-		case fi.IsDir():
-			return 0, nil, &sio.Refused{Msg: p + " is a directory"}
-		}
+	fi, err := os.Lstat(r.full(q, a))
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+		return 0, nil, sio.ErrNotFound
+	case err != nil:
+		return 0, nil, err
+	case !fi.Mode().IsRegular():
+		return 0, nil, &sio.Refused{Msg: p + " is no regular file"}
+	case most == 0:
 		return fi.Size(), nil, nil
 	}
 	f, err := os.Open(r.full(q, a))
-	if errors.Is(err, os.ErrNotExist) {
-		return 0, nil, sio.ErrNotFound
-	}
 	if err != nil {
 		return 0, nil, err
 	}
 	defer f.Close()
-	fi, err := f.Stat()
-	if err != nil {
-		return 0, nil, err
-	}
-	if fi.IsDir() {
-		return 0, nil, &sio.Refused{Msg: p + " is a directory"}
-	}
 	start, err := io.ReadAll(io.LimitReader(f, int64(most)))
 	return fi.Size(), start, err
 }

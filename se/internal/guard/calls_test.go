@@ -1151,3 +1151,23 @@ func TestTheFlowToolIsNoBigFile(t *testing.T) {
 		t.Errorf("a picture that the project allows: %+v", a)
 	}
 }
+
+// The forms of git add that hid a large file, and the first commit of a project.
+func TestABigFileInEachForm(t *testing.T) {
+	for _, l := range []string{"git stage . && git commit -m x", "git add :/ && git commit -m x", `git add ":(top)bin" && git commit -m x`, "git add -f bin/se && git commit -m x"} {
+		x := flowProject(t, "work", "", true)
+		_ = x.Files.(*files.Fake).Seed("bin/se", []byte("\x7fELF"))
+		if a := call(t, x, l); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "git.big-files") {
+			t.Errorf("%s: %+v", l, a)
+		}
+	}
+	x := door(t, nil)
+	tree := x.Files.(*files.Fake)
+	g := vcs.NewFake(tree)
+	_ = g.Init("main")
+	x.VCS = g
+	_ = tree.Seed("a.zip", []byte("PK"))
+	if a := call(t, x, "git add -A && git commit -m x"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "git.big-files") {
+		t.Errorf("the first commit: %+v", a)
+	}
+}
