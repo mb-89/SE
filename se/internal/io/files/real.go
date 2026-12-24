@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	sio "se/internal/io"
@@ -160,10 +161,15 @@ func (r Real) Read(p string) ([]byte, error) {
 	default:
 		b, err = r.Memory.read(full, r.patient)
 	}
-	if errors.Is(err, os.ErrNotExist) {
+	if gone(err) {
 		return nil, sio.ErrNotFound
 	}
 	return b, err
+}
+
+// gone says whether nothing is at the path: also when a folder of it is a file now, or the path is a file and no folder.
+func gone(err error) bool {
+	return errors.Is(err, os.ErrNotExist) || errors.Is(err, syscall.ENOTDIR)
 }
 
 // Look: see sio.Files.
@@ -174,7 +180,7 @@ func (r Real) Look(p string, most int) (int64, []byte, error) {
 	}
 	fi, err := os.Lstat(r.full(q, a))
 	switch {
-	case errors.Is(err, os.ErrNotExist):
+	case gone(err):
 		return 0, nil, sio.ErrNotFound
 	case err != nil:
 		return 0, nil, err
@@ -451,7 +457,7 @@ func (r Real) List(dir string) ([]string, error) {
 		return nil, err
 	}
 	es, err := os.ReadDir(r.full(q, a))
-	if errors.Is(err, os.ErrNotExist) {
+	if gone(err) {
 		return nil, sio.ErrNotFound
 	}
 	if err != nil {

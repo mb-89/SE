@@ -48,6 +48,15 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 		if _, err := f.List("nope"); !errors.Is(err, sio.ErrNotFound) {
 			t.Fatalf("list of a missing folder: %v", err)
 		}
+		const below = ".se/sessions/b.yaml/x" // Git tells of such a file as gone, when its folder became a file
+		_, read := f.Read(below)
+		_, _, look := f.Look(below, 0)
+		_, list := f.List(below)
+		for what, err := range map[string]error{"read": read, "look": look, "list": list} {
+			if !errors.Is(err, sio.ErrNotFound) {
+				t.Errorf("%s of a path below a file: %v", what, err)
+			}
+		}
 	})
 	t.Run("append: one line per append, never a rewrite (C36 use 4)", func(t *testing.T) {
 		f, _ := make(t)
