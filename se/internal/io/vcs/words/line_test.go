@@ -1,4 +1,4 @@
-package vcs
+package words
 
 import (
 	"errors"

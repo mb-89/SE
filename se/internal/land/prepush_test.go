@@ -11,6 +11,7 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/vcs"
+	"se/internal/io/vcs/words"
 	"se/internal/state"
 )
 
@@ -108,7 +109,7 @@ func TestNoVerdictPassesUnchecked(t *testing.T) {
 // noChange is a Git that cannot say what changed.
 type noChange struct{ sio.VersionControl }
 
-func (noChange) Changed(string) ([]string, error) { return nil, vcs.ErrNoRepo }
+func (noChange) Changed(string) ([]string, error) { return nil, words.ErrNoRepo }
 
 // F54.d: a push by hand to a public host is read for private data, on each branch and tag. A host that the private list names is
 // not public, and a list that cannot be read stops the push.

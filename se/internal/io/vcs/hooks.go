@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"se/internal/io/files"
+	"se/internal/io/vcs/words"
 )
 
 // AgentVar is the variable that Claude Code sets in the shell of the agent. A hook of SE judges only where it is set.
@@ -70,7 +71,7 @@ func (r *Real) SetHook(name, script string) (string, error) {
 func (f *Fake) SetHook(name, script string) (string, error) {
 	defer f.lock()()
 	if !f.repo {
-		return "", ErrNoRepo
+		return "", words.ErrNoRepo
 	}
 	if dir := f.config["core.hooksPath"]; dir != "" {
 		return dir, nil

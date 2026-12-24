@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	sio "se/internal/io"
-	"se/internal/io/vcs"
+	"se/internal/io/vcs/words"
 	"se/internal/items"
 	"se/internal/keep"
 	"se/internal/vc"
@@ -144,7 +144,7 @@ func (f before) List(dir string) ([]string, error) {
 func (t *checkRun) past() (*checkRun, error) {
 	if t.headID == "" {
 		head, err := t.x.VCS.Tip("HEAD")
-		if errors.Is(err, sio.ErrNotFound) || errors.Is(err, vcs.ErrNoRepo) {
+		if errors.Is(err, sio.ErrNotFound) || errors.Is(err, words.ErrNoRepo) {
 			return nil, nil
 		}
 		if err != nil {

@@ -9,7 +9,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/io/vcs"
+	"se/internal/io/vcs/words"
 )
 
 // ruleCost is what one rule cost in one check of the whole tree, and what it found.
@@ -57,7 +57,7 @@ func proseGroup() string { return strings.Join(proseRules(), " ") }
 func Costs(x sio.IO) cli.Answer {
 	ps, err := Tree(x.VCS)
 	if err != nil {
-		return cli.Fail(errid.VcGit, "cannot list the files to check ("+vcs.Line(err)+")", "se check --cost")
+		return cli.Fail(errid.VcGit, "cannot list the files to check ("+words.Line(err)+")", "se check --cost")
 	}
 	t := newRun(x)
 	t.costs = &costs{clock: x.Clock, of: map[string]*ruleCost{}}

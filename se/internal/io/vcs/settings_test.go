@@ -14,6 +14,7 @@ import (
 	"time"
 
 	sio "se/internal/io"
+	"se/internal/io/vcs/words"
 )
 
 // custom is a git config with the settings that change what git writes or takes. The contract suite runs under it too.
@@ -181,8 +182,8 @@ func TestGitInAnotherLanguage(t *testing.T) {
 	if out, _ := exec.Command("git", "-C", empty, "status").CombinedOutput(); !strings.Contains(string(out), "Kein Git") {
 		t.Skipf("this git speaks one language: %s", out)
 	}
-	if _, err := (&Real{Dir: empty}).Branch(); !errors.Is(err, ErrNoRepo) {
-		t.Errorf("no repository: %v; want ErrNoRepo", err)
+	if _, err := (&Real{Dir: empty}).Branch(); !errors.Is(err, words.ErrNoRepo) {
+		t.Errorf("no repository: %v; want words.ErrNoRepo", err)
 	}
 }
 

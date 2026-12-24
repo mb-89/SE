@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	sio "se/internal/io"
+	"se/internal/io/vcs/words"
 )
 
 // Push pushes ref; a refused push answers the remote's reason, unchanged (C26).
@@ -21,7 +22,7 @@ func (r *Real) Push(remote, ref string) error {
 func (r *Real) PushWithLease(remote, branch, expect string) error {
 	if expect != "" {
 		if _, err := r.git("", "merge-base", "--is-ancestor", expect, "refs/heads/"+branch); err != nil {
-			if err == ErrNoRepo {
+			if err == words.ErrNoRepo {
 				return err
 			}
 			return fmt.Errorf("push %s to %s: %s is not in %s: %w", branch, remote, expect, branch, sio.ErrNotMerged)
@@ -46,7 +47,7 @@ func (r *Real) PushWithLease(remote, branch, expect string) error {
 // stale tells from git push --porcelain output whether git refused ref because the remote's branch is not where
 // the caller expected: a line "!\t<src>:<ref>\t[rejected] (<reason>)". A hook's refusal is "[remote rejected]".
 func stale(porcelain, ref string) bool {
-	for _, l := range lines(porcelain) {
+	for _, l := range words.Lines(porcelain) {
 		f := strings.SplitN(l, "\t", 3)
 		if len(f) == 3 && f[0] == "!" && strings.HasSuffix(f[1], ":"+ref) && strings.HasPrefix(f[2], "[rejected]") {
 			return true

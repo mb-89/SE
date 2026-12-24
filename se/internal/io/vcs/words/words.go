@@ -1,0 +1,52 @@
+// Package words holds what SE says of an answer of Git, with no Git in it: who only reads an error needs no more of the door vcs.
+package words
+
+import (
+	"errors"
+	"os/exec"
+	"strings"
+)
+
+// ErrNoRepo: the folder is not a git repository (C13 decides what that means).
+var ErrNoRepo = errors.New("no git repository here")
+
+// None says that there is no repository to ask, or no git on the machine: such an error is an answer, and any other is none.
+func None(err error) bool { return errors.Is(err, ErrNoRepo) || errors.Is(err, exec.ErrNotFound) }
+
+// Line is the line of git's message that says what happened, as SE answers in one line (C43): for a refused push
+// the remote's reason (C37), its first "remote:" line or else its "! [rejected]" line; for anything else the first
+// line that is not blank, a hint, a warning or the "To <url>" line of a push, with the first name of a list below it.
+// The module's errors keep git's text.
+func Line(err error) string {
+	ls := Lines(err.Error())
+	for _, prefix := range []string{"remote: ", "! ["} {
+		for _, l := range ls {
+			if strings.HasPrefix(l, prefix) {
+				return l
+			}
+		}
+	}
+	for i, l := range ls {
+		if !strings.HasPrefix(l, "hint:") && !strings.HasPrefix(l, "warning:") && !strings.HasPrefix(l, "To ") {
+			if strings.HasSuffix(l, ":") && i+1 < len(ls) { // the names stand below it
+				l += " " + ls[i+1]
+			}
+			return l
+		}
+	}
+	if len(ls) > 0 {
+		return ls[0]
+	}
+	return ""
+}
+
+// Lines are the lines of s that are not empty.
+func Lines(s string) []string {
+	var out []string
+	for _, l := range strings.Split(s, "\n") {
+		if l = strings.TrimSpace(l); l != "" {
+			out = append(out, l)
+		}
+	}
+	return out
+}

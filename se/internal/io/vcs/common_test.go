@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"se/internal/io/vcs/words"
 )
 
 // Common gives the folder that git itself names (git rev-parse --git-common-dir), in the main work tree and in linked ones,
@@ -41,8 +43,8 @@ func TestCommonIsWhatGitSays(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		got, linked := Common(c.top, os.ReadFile)
-		if want := from(c.top, out); real(got) != real(want) || linked != c.linked {
+		got, linked := words.Common(c.top, os.ReadFile)
+		if want := words.From(c.top, out); real(got) != real(want) || linked != c.linked {
 			t.Errorf("%s: %s, linked %v; want %s, %v", c.top, got, linked, want, c.linked)
 		}
 	}

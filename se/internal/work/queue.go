@@ -14,6 +14,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
+	"se/internal/io/vcs/words"
 	"se/internal/msg"
 )
 
@@ -59,7 +60,7 @@ func originOf(mem *files.Memory, top string) (string, error) {
 // gitSettings gives a mark of the repository's own Git settings at top, which hold its remotes: each change of them
 // changes it. It starts no git.
 func gitSettings(top string) string {
-	dir, _ := vcs.Common(top, files.ReadWhole)
+	dir, _ := words.Common(top, files.ReadWhole)
 	return programs.StampOf(filepath.Join(dir, "config"))
 }
 
