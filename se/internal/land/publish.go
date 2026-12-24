@@ -129,7 +129,7 @@ func (o *outgoing) target(place string) (pub.Target, error) {
 		return nil, errors.New("the branch " + branch + " holds the work of the project, and no file of a release goes there")
 	}
 	if private.HostOf(url) == "" && !strings.Contains(url, "://") && !filepath.IsAbs(url) && !path.IsAbs(url) { // Git takes it from the project's folder
-		url = filepath.Join(topOf(x), url)
+		url = filepath.ToSlash(filepath.Join(topOf(x), url))
 	}
 	dir := filepath.Join(x.Temp, "se", fmt.Sprintf("publish-%x", sha256.Sum256([]byte(topOf(x)+"\x00"+place)))[:20])
 	if err := x.Files.RemoveAll(filepath.ToSlash(dir), owner); err != nil { // of a release that was ended
