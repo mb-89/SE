@@ -746,9 +746,9 @@ rules:
     expects: a research report opens with its answer and asks at most three questions
   - id: chk-115
     name: join.lost
-    description: A join keeps what both sides brought. When a conflict is solved by hand, an item, a test, a case or an entry of a module can go without a word, and its tests go with it. A push asks Git what the hand took out of each of its joins.
+    description: A join keeps what both sides brought. When a conflict is solved by hand, an item, a test, a case or an entry of a module can go without a word, and its tests go with it. A push asks Git what the hand took out of each of its joins, and always shows it. It is fine when the trace holds without it.
     remedy: bring back what the finding names; or say why it goes, with its name, in the message of a commit
-    level: error
+    level: warning
     expects: "a join has what each parent added, or a message of the push names what goes"
   - id: chk-116
     name: stored.entry

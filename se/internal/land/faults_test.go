@@ -101,6 +101,7 @@ func stops(t *testing.T) map[string]func(x sio.IO, g *vcs.Fake) sio.IO {
 			return x
 		},
 		"a join that lost an item": func(x sio.IO, g *vcs.Fake) sio.IO {
+			commit(x, g, "se.yaml", "rule.chk-115.level: error\n") // a warning would stop nothing
 			lostJoin(t, x, g)
 			x.Hub = indexHub(t, x.Files, g) // the join brings an item: without an index the push stops for that alone
 			return x

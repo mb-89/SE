@@ -11,10 +11,12 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/items"
+	"se/internal/state"
 )
 
 // A join can lose work without a word: both sides build, the conflict is solved by hand, and an item, a test or a rule of one
-// side is not there any more. The tests go with it, so nothing is red. This rule asks Git what the hand took out of each join.
+// side is not there any more. The tests go with it, so nothing is red. This rule asks Git what the hand took out of each join, and each
+// push shows it. It stops none: the loss is fine when the trace holds without the thing.
 
 // LostRule is the rule of a join that lost something.
 const LostRule = string(errid.JoinLost)
@@ -69,12 +71,19 @@ func LostInJoins(x sio.IO, s Span) (found []Finding, left int, err error) {
 				continue
 			}
 			title, _, _ := strings.Cut(j.Message, "\n")
-			found = append(found, Finding{Rule: LostRule, Path: l.Path, Severity: "error",
+			found = append(found, Finding{Rule: LostRule, Path: l.Path, Severity: levels()[LostRule],
 				Cause:  fmt.Sprintf("the join %.7s (%s) lost the %s, which its parent %.7s has", j.ID, title, l.Name, l.Parent),
-				Remedy: fmt.Sprintf("bring it back from %.7s; or say why it goes, with its name, in the message of a commit", l.Parent)})
+				Remedy: fmt.Sprintf("bring it back from %.7s; or say why it goes, with its name, in the message of a commit; it is fine when the trace holds without it: se check --trace", l.Parent)})
 		}
 	}
-	return InForce(x, found), left, nil
+	if len(found) == 0 {
+		return nil, left, nil
+	}
+	in := state.Read(x, Settings(), x.Harness.Caller(x.Env).Chat)
+	if err := in.Unread(); err != nil { // on the defaults alone, what the project made an error would stop nothing
+		return nil, 0, fmt.Errorf("the settings do not read: %w", err)
+	}
+	return atLevel(in, found), left, nil
 }
 
 // NotCompared says how many joins a push did not compare, and what helps.

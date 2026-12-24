@@ -61,7 +61,7 @@ func joined(t *testing.T, ours, theirs, result map[string]string, message, later
 }
 
 // serves: F26.a
-// A join that drops what one side brought is an error of the push that brings it, and the finding names the thing, its file and
+// A join that drops what one side brought is a warning of the push that brings it, and the finding names the thing, its file and
 // the parent that has it. What one side took away on purpose, what a message names, and what moved to another file, is none.
 func TestAJoinThatLosesWork(t *testing.T) {
 	const added = "package a\n\nfunc TestOld(t *testing.T) {}\n\nfunc TestNew(t *testing.T) {}\n"
@@ -97,7 +97,7 @@ func TestAJoinThatLosesWork(t *testing.T) {
 		}
 		switch {
 		case c.want == "" && len(fs) == 0:
-		case len(fs) != 1 || c.want == "" || !strings.Contains(fs[0].Cause, "lost the "+c.want+",") || fs[0].Severity != "error" || fs[0].Remedy == "":
+		case len(fs) != 1 || c.want == "" || !strings.Contains(fs[0].Cause, "lost the "+c.want+",") || fs[0].Severity != "warning" || !strings.HasSuffix(fs[0].Remedy, "it is fine when the trace holds without it: se check --trace"):
 			t.Errorf("%s: %+v; want %q", name, fs, c.want)
 		}
 	}

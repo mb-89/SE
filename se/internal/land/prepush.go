@@ -159,7 +159,8 @@ func judge(x sio.IO, remote, main, release string, lines []string) cli.Answer {
 	return said
 }
 
-// losses refuses the push of the commit id to a branch, which the remote has at far, when one of its joins lost something. Of
+// losses warns of the push of the commit id to a branch, which the remote has at far, when one of its joins lost something. It refuses
+// the push where the project made that an error. Of
 // a branch that the remote does not have, the commits count that its default branch main lacks. On a branch of work those count that
 // no branch of the remote has.
 func losses(x sio.IO, remote, main, id, far string, work bool) cli.Answer {
@@ -181,13 +182,17 @@ func losses(x sio.IO, remote, main, id, far string, work bool) cli.Answer {
 	if err != nil {
 		return unchecked(err)
 	}
-	if fs = slices.DeleteFunc(fs, func(f checks.Finding) bool { return f.Severity != "error" }); len(fs) == 0 {
-		if unseen > 0 {
-			return cli.Result("").Warn(checks.NotCompared(unseen, remote))
-		}
-		return cli.Result("")
+	if stop := blocking(fs); len(stop) > 0 {
+		return cli.RefuseAll(errid.LandPushBlocked, "stop the push", "fix each one below, commit, then push again", stop)
 	}
-	return cli.RefuseAll(errid.LandPushBlocked, "stop the push", "fix each one below, commit, then push again", blocking(fs))
+	a := cli.Result("")
+	for _, n := range shown(fs) {
+		a = a.Warn(n.Cause, n.Remedy)
+	}
+	if unseen > 0 {
+		a = a.Warn(checks.NotCompared(unseen, remote))
+	}
+	return a
 }
 
 // verdict judges the push of the commit id to the branch, which the remote has at far. SE looks at the files in the folder,

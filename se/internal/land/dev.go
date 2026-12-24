@@ -361,7 +361,7 @@ func checked(x sio.IO, work string, to target, id string, untracked []string) (c
 	}
 	said, own, notes, no := tested(x, main, work, base, id, changed)
 	notes = append(notes, warns...)
-	stop = append(stop, blocking(lost)...)
+	stop, notes = append(stop, blocking(lost)...), append(notes, shown(lost)...)
 	if unseen > 0 {
 		cause, remedy := checks.NotCompared(unseen, to.remote)
 		notes = append(notes, cli.Note{Cause: cause, Remedy: remedy})
@@ -608,6 +608,17 @@ func blocking(found []checks.Finding) []cli.Note {
 			if f.Severity == sev {
 				out = append(out, cli.Note{Cause: sev + " " + f.Rule + " in " + at(f) + ": " + f.Cause, Remedy: f.Remedy})
 			}
+		}
+	}
+	return out
+}
+
+// shown gives what the joins of a push lost and what does not stop it, which each push shows.
+func shown(lost []checks.Finding) []cli.Note {
+	var out []cli.Note
+	for _, f := range lost {
+		if f.Severity != "critical" && f.Severity != "error" {
+			out = append(out, cli.Note{Cause: "warning " + f.Rule + " in " + at(f) + ": " + f.Cause, Remedy: f.Remedy})
 		}
 	}
 	return out

@@ -554,7 +554,7 @@ func Rules() []Entry {
 		{ID: TraceUnserved, Name: "trace.unserved", Level: "warning", Expects: "each requirement is served by a design, by code or by a test"},
 		{ID: ReportAnswer, Name: "report.answer", Level: "warning", Doors: []string{"write"}, Expects: "a research report opens with its answer and asks at most three questions"},
 		{ID: TestBudget, Name: "test.budget", Level: "info", Expects: "each operation with a budget of cost stays within it"},
-		{ID: JoinLost, Name: "join.lost", Level: "error", Expects: "a join has what each parent added, or a message of the push names what goes"},
+		{ID: JoinLost, Name: "join.lost", Level: "warning", Expects: "a join has what each parent added, or a message of the push names what goes"},
 		{ID: StoredEntry, Name: "stored.entry", Level: "error", Doors: []string{"write"}, Expects: "each entry of the register of risks holds what its template allows"},
 		{ID: GitPushRelease, Name: "git.push-release", Level: "block", Doors: []string{"command"}, Expects: "the release branch and the tags move only through se release"},
 		{ID: ReleaseRecord, Name: "release.record", Level: "block", Doors: []string{"write", "command"}, Expects: "the record of a release comes from the release"},

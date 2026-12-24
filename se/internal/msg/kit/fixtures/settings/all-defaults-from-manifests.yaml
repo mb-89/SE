@@ -557,7 +557,7 @@
   source: default
   type: settings
   v: 1
-  value: error
+  value: warning
 - by: se
   key: rule.chk-116.level
   source: default
