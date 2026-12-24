@@ -21,8 +21,8 @@ Each of these must say one day that something was not checked.
 | `sentinel/part/part.go Judge: resolve.OfProject` | the rules of the project hold | A module of the project that does not load brings no rule, and the sentinel does not say it. |
 | `sentinel/part/sentinel.go Foreign: sentinel.New` | the call was checked | SE's own rules do not load, so nothing is checked outside a project. A test loads them at each change. |
 | `sentinel/part/sentinel.go Sentinel: Get` | release is the release branch | A project with another name for it has no rule on that branch while its settings do not read. |
-| `checks/handover.go takes: Handovers` | the commit takes no handover and no retro | A commit passes while Git is slow. se push looks for a handover again, and not for a retro. |
-| `checks/handover.go takes: Retros` | the commit takes no handover and no retro | A commit passes while Git is slow. se push looks for a handover again, and not for a retro. |
+| `sentinel/part/sentinel.go Sentinel: checks.PushTakes` | the push sends no private and no large file | A push passes with no word while Git does not answer. In a repository with hooks of its own only. |
+| `sentinel/part/sentinel.go Sentinel: x.VCS.Tip` | there is no commit to send | The same. |
 | `process/part/steps.go Steps: h.Port` | the steps are those of now | Readers show the steps as unknown, and no line says why. |
 | `process/part/steps.go Steps: p.Watch` | the steps are those of now | Readers show the steps as unknown, and no line says why. |
 | `process/part/steps.go Steps: p.Write` | the steps are those of now | Readers show the steps as unknown, and no line says why. |
@@ -53,7 +53,8 @@ Each of these must say one day that something was not checked.
 | --- | --- | --- |
 | `checks/before.go NewIn: x.Files.Read` | the file has no break yet | It is the strict side: each break of the new text counts as new. |
 | `checks/big.go AllowedIn: ls.Get` | the default size counts | The default is the usual one, and se push stops at settings that do not read. |
-| `checks/big.go Stops: Get` | the rule stops the push | It is the strict side. |
+| `checks/big.go AtPush: Get` | the rule has its usual level | A large file stops the push then, and many small ones warn. |
+| `checks/big.go holds: h.x.VCS.Object` | the file was small before | It is the strict side: a large file is refused. |
 | `checks/big.go filtered: x.Files.Read` | Git keeps the content itself | It is the strict side: a large file is refused. |
 | `checks/big.go holds: h.x.Files.Read` | Git does not hold the text yet | It is the strict side: a large file is refused. |
 | `checks/big.go holds: h.x.VCS.Show` | Git does not hold the text yet | It is the strict side: a large file is refused. |
@@ -80,7 +81,9 @@ Each of these must say one day that something was not checked.
 | `checks/run.go same: t.x.Files.Read` | nothing wrong | It looks at the past, where another file can have had the ID. |
 | `checks/run.go serves: t.read` | no code serves the use | It is the strict side: the use has a finding. |
 | `checks/traces.go backlogIn: f.Read` | it is a folder | The list of the folder fails then, and that error is told. |
-| `checks/handover.go CommitTakes: x.VCS.Files` | no side of the merge holds the file | It is the strict side: each file counts as new. |
+| `checks/handover.go LineTakes: private` | nothing wrong | With no commit to compare with it asks Git nothing, so it cannot fail. |
+| `checks/handover.go RemoteHas: x.VCS.DefaultBranch` | the remote holds less than it does | It is the strict side: more files count as new. |
+| `checks/handover.go RemoteHas: x.VCS.Tip` | the remote holds less than it does | It is the strict side: more files count as new. |
 | `sentinel/acts.go acts: at.VCS.DefaultBranch` | main and master are no default branch | It is the strict side: each of the two counts as it. |
 | `sentinel/acts.go unhooked: at.VCS.DefaultBranch` | there is no default branch | It is the strict side: main counts as it. |
 | `sentinel/acts.go unhooked: at.VCS.Head` | the branch is not there | The question is just that. The branch of before counts then. |
