@@ -53,7 +53,7 @@ the screen. No judge is asked. It takes the variables of section 5, with its own
 
 ## 5. When it runs, and its ceiling
 
-It runs at releases and at overhauls, as every agent run does. It has a ceiling in dollars: the run stops there and says
+It runs in an overhaul only: not before a release, and not in any other retro. It has a ceiling in dollars: the run stops there and says
 so. In between, the recorded walks of the same stories run for free. They prove SE's side: the hooks, the tools, the files
 and the answers. They do not prove what an agent makes of SE's guidance: only a replay shows that.
 

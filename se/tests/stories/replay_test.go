@@ -23,7 +23,7 @@ import (
 
 // The replay of the learning path (stories/replay.md): an agent plays the person and has only what that person knows; the
 // session with SE is the real agent; another agent judges the screens and the projects against the story. Every run
-// costs model calls, so it belongs to the release tier.
+// costs model calls, so it runs in an overhaul only.
 
 // leg is one story of the path (path.yaml): Has is what the person has in hand, Prepare what others made before.
 // Rules decide the rows that need no judge.
@@ -74,7 +74,7 @@ const (
 func started(t *testing.T) *replay {
 	t.Helper()
 	if os.Getenv("SE_REPLAY") != "1" || !kit.Paid() {
-		t.Skip("agents walk the learning path, release tier: SE_REPLAY=1. " + kit.PaidSkip)
+		t.Skip("agents walk the learning path, in an overhaul only: SE_REPLAY=1. " + kit.PaidSkip)
 	}
 	m := NewMachine(t)
 	if !m.Real {
