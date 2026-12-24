@@ -294,9 +294,7 @@ func (p *partHost) begin(ws, top string, ready chan struct{}) {
 	}
 	p.buses[ws] = b
 	p.mu.Unlock()
-	if err := module.Caught(func() { p.starts.opened(top, keptBus{b}) }); err != nil {
-		p.fault(ws)(Fault{Name: "the project " + top, Cause: err.Error()})
-	}
+	p.starts.opened(top, keptBus{b}, func(err error) { p.fault(ws)(Fault{Name: "the project " + top, Cause: err.Error()}) })
 	b.onReset(func() { p.starts.again(top) })
 	p.stands()
 	_ = b.conn.Flush() // a client asks on another connection: its first ask finds the responders
@@ -481,6 +479,14 @@ type opened struct {
 	stamp string     // the stamp of the top folder that the starters saw
 	ran   int        // how many of starts.fns ran
 	stops []func()
+	broke func(err error) // hears of a starter or a stop that panicked
+}
+
+// caught runs fn, a starter or a stop of one part: a panic of it holds no other part, and does not end the hub.
+func (o *opened) caught(fn func()) {
+	if err := module.Caught(fn); err != nil {
+		o.broke(err)
+	}
 }
 
 // run runs the starters that did not run for o since its last stop (o.mu held).
@@ -489,7 +495,7 @@ func (s *starts) run(o *opened) {
 	fns := slices.Clone(s.fns)
 	s.mu.Unlock()
 	for ; o.ran < len(fns); o.ran++ {
-		o.stops = append(o.stops, fns[o.ran](o.top, o.h))
+		o.caught(func() { o.stops = append(o.stops, fns[o.ran](o.top, o.h)) })
 	}
 }
 
@@ -507,7 +513,7 @@ func (o *opened) stop() {
 	o.stops, o.ran = nil, 0
 	for _, s := range slices.Backward(stops) {
 		if s != nil {
-			s()
+			o.caught(s)
 		}
 	}
 }
@@ -534,8 +540,8 @@ func (s *starts) of(top string) []*opened {
 }
 
 // opened runs every starter for the new workspace bus h of top.
-func (s *starts) opened(top string, h sio.Hub) {
-	o := &opened{top: top, h: h}
+func (s *starts) opened(top string, h sio.Hub, broke func(err error)) {
+	o := &opened{top: top, h: h, broke: broke}
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	s.mu.Lock()

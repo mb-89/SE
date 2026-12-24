@@ -3,6 +3,7 @@ package hub
 import (
 	"encoding/json"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -22,13 +23,13 @@ func (nilHub) Close()                           {}
 // and one opened after; each stop runs when the daemon ends.
 func TestEachRunsForEveryWorkspace(t *testing.T) {
 	var s starts
-	s.opened("/w/a", nilHub{"a"})
+	s.opened("/w/a", nilHub{"a"}, nil)
 	var started, stopped []string
 	s.each(func(top string, h sio.Hub) func() {
 		started = append(started, top+"="+h.(nilHub).name)
 		return func() { stopped = append(stopped, top) }
 	})
-	s.opened("/w/b", nilHub{"b"})
+	s.opened("/w/b", nilHub{"b"}, nil)
 	if want := []string{"/w/a=a", "/w/b=b"}; !slices.Equal(started, want) {
 		t.Fatalf("started %v; want %v", started, want)
 	}
@@ -318,5 +319,31 @@ func TestMachineFindingsFollowTheLevel(t *testing.T) {
 	}
 	if got := r.findings(t, "/w/b"); len(got) != 1 {
 		t.Errorf("another project holds %v; want the finding", got)
+	}
+}
+
+// A starter or a stop of a part that panics when the parts of a workspace start again ends no hub, and holds no later start: it is
+// told, and the other parts of the workspace start.
+func TestAPanicOfAStarterEndsNoHub(t *testing.T) {
+	r := newMachineRig(t)
+	stamp := "one"
+	r.ph.starts.folder = func(string) string { return stamp }
+	bad := func(string, sio.Hub) func() { return func() { panic("planted stop") } }
+	r.ph.starts.each(func(top string, h sio.Hub) func() {
+		if stamp == "two" {
+			panic("planted start")
+		}
+		return bad(top, h)
+	})
+	last := 0
+	r.ph.starts.each(func(string, sio.Hub) func() { last++; return nil })
+	for i, s := range []string{"one", "two", "three"} {
+		stamp = s
+		if _, ok := r.ph.workspace("/w/a"); !ok || last != i+1 {
+			t.Fatalf("folder %s: opens %v, and the part behind the broken one started %d times; want %d", s, ok, last, i+1)
+		}
+	}
+	if got := r.findings(t, "/w/a"); len(got) != 1 || !strings.HasPrefix(got[0], "hub-001@the project /w/a") {
+		t.Errorf("the machine findings are %q; want the panic of the project's part", got)
 	}
 }
