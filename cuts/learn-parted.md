@@ -16,6 +16,9 @@ Git once for the commits of the last 90 days, and not once for each command that
 **The retros of the store** are read by one function (`records`), and the answers of a person and the judged findings are written by one (`save`). An error of the
 store that stops `se retro` has the same words. The question whether a retro is due now names the folder `.se/retros` in its error, too.
 
+**In a list that others share:** `app/testdata/pending.yaml` names the packages that the command line may import. `learn/oplog` stands beside `learn` there now. It is the same
+module and the same calls, and no new way into it.
+
 **How it comes back:** revert this commit.
 
 **Tests:** `raid_test.go` and `oplog_test.go` went with their code, and `TestIsFile` into `retro/tracked`. No case went. `project()` and the test of the bench are in `bench_test.go`.

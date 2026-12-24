@@ -252,7 +252,7 @@ func TestRetroNamesTheSessionsOfOtherMachines(t *testing.T) {
 		`{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"a","content":"git log: https://example.test/s-2"}]}}`}
 	for i, s := range []string{"s-1", "s-2", "s-2", "s-3"} {
 		_ = tree.Seed("a.md", []byte(strings.Repeat("x", i+1)))
-		if _, err := g.CommitAll("work\n\nClaude-Session: https://example.test/"+s, false); err != nil {
+		if _, err := g.CommitAll("work\n\nBuilt-By: https://example.test/b-1\nClaude-Session: https://example.test/"+s, false); err != nil {
 			t.Fatal(err)
 		}
 	}
