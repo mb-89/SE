@@ -1,6 +1,7 @@
 package testsel
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"slices"
@@ -103,7 +104,7 @@ func InShell(x sio.IO, command string) (printed string, ran bool, why string) {
 	case err != nil:
 		return r.Stdout + r.Stderr, false, err.Error()
 	case r.Exit == 126 || r.Exit == 127:
-		return r.Stdout + r.Stderr, false, last
+		return r.Stdout + r.Stderr, false, cmp.Or(last, fmt.Sprintf("exit %d", r.Exit))
 	case r.Exit != 0:
 		return r.Stdout + r.Stderr, true, fmt.Sprintf("exit %d: %s", r.Exit, last)
 	}
