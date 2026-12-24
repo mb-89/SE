@@ -17,6 +17,7 @@ import (
 	"se/internal/keep"
 	"se/internal/msg"
 	"se/internal/resolve"
+	"se/internal/resolve/spelling"
 	"se/internal/settings"
 )
 
@@ -201,7 +202,7 @@ func (s Schema) closest(name string) []string {
 			of[start] = append(of[start], k)
 		}
 	}
-	for _, start := range cli.Closest(name, slices.Sorted(maps.Keys(of))) {
+	for _, start := range spelling.Closest(name, slices.Sorted(maps.Keys(of))) {
 		near = append(near, of[start]...)
 	}
 	slices.Sort(near)

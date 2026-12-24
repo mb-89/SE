@@ -23,10 +23,8 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/vcs/gitwords"
 )
-
-// ErrNoRepo: the folder is not a git repository (C13 decides what that means).
-var ErrNoRepo = errors.New("no git repository here")
 
 // Real runs git in Dir. Env is added to the process environment (a test sets the author there). It keeps one git
 // process for the object reads (kept.go), so it is used by its pointer and closed when SE stops.
@@ -194,7 +192,7 @@ func (r *Real) gitTo(o *capped, env, at []string, stdin string, args ...string) 
 	if limit > 0 { // else what git itself started holds the caller
 		c.WaitDelay = time.Second
 	}
-	err := c.Start()
+	err := started(c)
 	if err == nil {
 		late := within(limit, c)
 		if err = c.Wait(); late() {
@@ -204,7 +202,7 @@ func (r *Real) gitTo(o *capped, env, at []string, stdin string, args ...string) 
 	if err != nil {
 		msg := causeFirst(strings.TrimSpace(e.String()))
 		if strings.Contains(msg, "not a git repository") {
-			return "", ErrNoRepo
+			return "", gitwords.ErrNoRepo
 		}
 		if msg == "" {
 			msg = strings.TrimSpace(o.String())
@@ -217,14 +215,26 @@ func (r *Real) gitTo(o *capped, env, at []string, stdin string, args ...string) 
 	return o.String(), nil
 }
 
+// noGit is the error of a machine with no git, with the words of the system.
+type noGit struct{ error }
+
+func (e noGit) Is(target error) bool { return target == gitwords.ErrNoGit }
+func (e noGit) Unwrap() error        { return e.error }
+
+// started starts the program of c, which is git. Where the machine has none, the error is gitwords.ErrNoGit.
+func started(c *exec.Cmd) error {
+	err := c.Start()
+	if errors.Is(err, exec.ErrNotFound) {
+		return noGit{err}
+	}
+	return err
+}
+
 // run runs git as git does and gives its error only.
 func (r *Real) run(stdin string, args ...string) error {
 	_, err := r.git(stdin, args...)
 	return err
 }
-
-// None says that there is no repository to ask, or no git on the machine: such an error is an answer, and any other is none.
-func None(err error) bool { return errors.Is(err, ErrNoRepo) || errors.Is(err, exec.ErrNotFound) }
 
 // saysNo says whether git ended with 1 and no word: there is none, as of merge-base and of grep.
 func saysNo(err error) bool {
@@ -242,33 +252,6 @@ func Top(dir string) string {
 
 // Known says whether git told At where the repository is, or that there is none: false when it did not in time.
 func (r *Real) Known() bool { return !r.late }
-
-// Line is the line of git's message that says what happened, as SE answers in one line (C43): for a refused push
-// the remote's reason (C37), its first "remote:" line or else its "! [rejected]" line; for anything else the first
-// line that is not blank, a hint, a warning or the "To <url>" line of a push, with the first name of a list below it.
-// The module's errors keep git's text.
-func Line(err error) string {
-	ls := lines(err.Error())
-	for _, prefix := range []string{"remote: ", "! ["} {
-		for _, l := range ls {
-			if strings.HasPrefix(l, prefix) {
-				return l
-			}
-		}
-	}
-	for i, l := range ls {
-		if !strings.HasPrefix(l, "hint:") && !strings.HasPrefix(l, "warning:") && !strings.HasPrefix(l, "To ") {
-			if strings.HasSuffix(l, ":") && i+1 < len(ls) { // the names stand below it
-				l += " " + ls[i+1]
-			}
-			return l
-		}
-	}
-	if len(ls) > 0 {
-		return ls[0]
-	}
-	return ""
-}
 
 var (
 	// breaks are the characters that end a line for a reader of a commit.
@@ -664,7 +647,7 @@ func (r *Real) Tip(ref string) (string, error) {
 		ref = "HEAD"
 	}
 	id, err := r.id(ref)
-	if errors.Is(err, errMissing) || errors.Is(err, ErrNoRepo) {
+	if errors.Is(err, errMissing) || errors.Is(err, gitwords.ErrNoRepo) {
 		return "", fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
 	}
 	return id, err
@@ -702,7 +685,7 @@ func (r *Real) head(ref, at string) (sio.Commit, error) {
 
 // noCommit gives ErrNotFound for the error of a git log that says that ref has no commit; any other error stays.
 func noCommit(ref string, err error) error {
-	if s := err.Error(); errors.Is(err, ErrNoRepo) || strings.Contains(s, "unknown revision") || strings.Contains(s, "bad revision") ||
+	if s := err.Error(); errors.Is(err, gitwords.ErrNoRepo) || strings.Contains(s, "unknown revision") || strings.Contains(s, "bad revision") ||
 		strings.Contains(s, "ambiguous argument") || strings.Contains(s, "does not have any commits") {
 		return fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
 	}
@@ -860,7 +843,7 @@ func (r *Real) Tags() ([]sio.Tag, error) {
 		return nil, err
 	}
 	var tags []sio.Tag
-	for _, l := range lines(out) {
+	for _, l := range gitwords.Lines(out) {
 		f := strings.Split(l, "\t")
 		if len(f) != 3 {
 			continue
@@ -925,17 +908,6 @@ func names(s string) []string {
 	for _, n := range strings.Split(s, "\x00") {
 		if n != "" && n != "\n" {
 			out = append(out, n)
-		}
-	}
-	return out
-}
-
-// lines are the lines of s that are not empty.
-func lines(s string) []string {
-	var out []string
-	for _, l := range strings.Split(s, "\n") {
-		if l = strings.TrimSpace(l); l != "" {
-			out = append(out, l)
 		}
 	}
 	return out
@@ -1267,7 +1239,7 @@ func (r *Real) FastForward(branch, id string) error {
 			return &sio.Refused{Msg: branch + " is checked out in " + other.Dir + ", with changes that are not committed"}
 		}
 		if err := other.run("", "merge", "-q", "--ff-only", id); err != nil { // an untracked file is in the way
-			return &sio.Refused{Msg: branch + " is checked out in " + other.Dir + ", which cannot move: " + Line(err)}
+			return &sio.Refused{Msg: branch + " is checked out in " + other.Dir + ", which cannot move: " + gitwords.Line(err)}
 		}
 		return nil
 	}
@@ -1301,7 +1273,7 @@ func (r *Real) treeOn(branch string) (*Real, error) {
 		return nil, err
 	}
 	for _, tree := range strings.Split(out, "\n\n") {
-		ls := lines(tree)
+		ls := gitwords.Lines(tree)
 		if len(ls) > 0 && slices.Contains(ls, "branch refs/heads/"+branch) &&
 			!slices.ContainsFunc(ls, func(l string) bool { return strings.HasPrefix(l, "prunable") }) {
 			return r.on(filepath.FromSlash(strings.TrimPrefix(ls[0], "worktree "))), nil
@@ -1316,14 +1288,14 @@ func (r *Real) BranchDelete(name string) error {
 
 func (r *Real) Branches() ([]string, error) {
 	out, err := r.git("", "for-each-ref", "--format=%(refname:short)", "--sort=refname", "refs/heads/")
-	return lines(out), err
+	return gitwords.Lines(out), err
 }
 
 // Tips: see sio.VersionControl.
 func (r *Real) Tips() (map[string]string, error) {
 	out, err := r.git("", "for-each-ref", "--format=%(objectname) %(refname:short)", "refs/heads/")
 	tips := map[string]string{}
-	for _, l := range lines(out) {
+	for _, l := range gitwords.Lines(out) {
 		if id, b, ok := strings.Cut(l, " "); ok {
 			tips[b] = id
 		}
@@ -1334,7 +1306,7 @@ func (r *Real) Tips() (map[string]string, error) {
 func (r *Real) Unpushed(base, branch string) ([]string, error) {
 	out, err := r.git("", "cherry", base, branch)
 	var ids []string
-	for _, l := range lines(out) {
+	for _, l := range gitwords.Lines(out) {
 		if id, ok := strings.CutPrefix(l, "+ "); ok {
 			ids = append(ids, id)
 		}
@@ -1351,7 +1323,7 @@ func (r *Real) RemoteTags(url string) ([]sio.Tag, error) {
 	}
 	ids := map[string]string{}
 	peeled := map[string]bool{}
-	for _, l := range lines(out) {
+	for _, l := range gitwords.Lines(out) {
 		id, ref, ok := strings.Cut(l, "\t")
 		name, isTag := strings.CutPrefix(ref, "refs/tags/")
 		if !ok || !isTag {

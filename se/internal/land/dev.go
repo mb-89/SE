@@ -16,7 +16,7 @@ import (
 	"se/internal/errid"
 	doors "se/internal/gate"
 	sio "se/internal/io"
-	"se/internal/io/vcs"
+	"se/internal/io/vcs/gitwords"
 	"se/internal/state"
 	"se/internal/testsel"
 )
@@ -47,13 +47,13 @@ func push(x sio.IO, schema state.Schema, bump string) cli.Answer {
 	}
 	work, err := x.VCS.Branch()
 	if err != nil {
-		return cli.Refuse(errid.VcBranchNone, vcs.Line(err), "check out the work branch, then se push")
+		return cli.Refuse(errid.VcBranchNone, gitwords.Line(err), "check out the work branch, then se push")
 	}
 	main, remote, err := x.VCS.DefaultBranch()
 	flow, no := state.Flow(x.VCS)
 	switch {
 	case err != nil:
-		return cli.Refuse(errid.VcDefaultNone, vcs.Line(err), state.NameDefault+", then se push")
+		return cli.Refuse(errid.VcDefaultNone, gitwords.Line(err), state.NameDefault+", then se push")
 	case no != nil:
 		return noFlow(no)
 	case flow:
@@ -68,7 +68,7 @@ func push(x sio.IO, schema state.Schema, bump string) cli.Answer {
 	}
 	switch {
 	case err != nil:
-		return cli.Refuse(errid.LandRemoteSilent, "cannot read "+main+" of "+cmp.Or(remote, "this repository")+" ("+vcs.Line(err)+")", "make it answer, then se push")
+		return cli.Refuse(errid.LandRemoteSilent, "cannot read "+main+" of "+cmp.Or(remote, "this repository")+" ("+gitwords.Line(err)+")", "make it answer, then se push")
 	case apart:
 		return cli.Refuse(errid.LandApart, fmt.Sprintf("%s and %s/%s each have commits that the other lacks", main, remote, main),
 			"git merge "+remote+"/"+main+", then se push")
@@ -88,7 +88,7 @@ func push(x sio.IO, schema state.Schema, bump string) cli.Answer {
 	none, stop := to.leave(x.VCS, work)
 	if none && remote != "" && far != base {
 		if tip, err := x.VCS.Head(base); err != nil {
-			return cli.Fail(errid.VcGit, "cannot read "+main+" ("+vcs.Line(err)+")", "se push again")
+			return cli.Fail(errid.VcGit, "cannot read "+main+" ("+gitwords.Line(err)+")", "se push again")
 		} else if tip.Trailers.Get("SE-Push-Dev") != "" { // merges of an earlier se push, checked then: the remote is new
 			if no := to.publish(x, base); no != nil {
 				return *no
@@ -111,7 +111,7 @@ func (to *target) leave(g sio.VersionControl, work string) (none bool, no *cli.A
 		at, err = g.Meet(to.base, tip)
 	}
 	if err != nil && !errors.Is(err, sio.ErrNotFound) {
-		a := cli.Fail(errid.VcGit, "cannot read "+work+" ("+vcs.Line(err)+")", "se push again")
+		a := cli.Fail(errid.VcGit, "cannot read "+work+" ("+gitwords.Line(err)+")", "se push again")
 		return false, &a
 	}
 	if at == "" || at != tip {
@@ -127,14 +127,14 @@ func (to *target) leave(g sio.VersionControl, work string) (none bool, no *cli.A
 func aside(x sio.IO, work, main, base string, do func(untracked []string) cli.Answer) cli.Answer {
 	untracked, dirty, err := local(x.VCS)
 	if err != nil {
-		return cli.Fail(errid.VcGit, "cannot list the local changes ("+vcs.Line(err)+")", "se push again")
+		return cli.Fail(errid.VcGit, "cannot list the local changes ("+gitwords.Line(err)+")", "se push again")
 	}
 	if err := mark(x, state.UnderWay{Branch: work, At: base, Making: mergeMessage(work, main), Aside: dirty}); err != nil {
 		return cli.Fail(errid.StateWrite, "cannot write "+state.UnderWayPath+" ("+err.Error()+")", "se push again")
 	}
 	if len(dirty) > 0 {
 		if err := x.VCS.Stash(); err != nil {
-			return cli.Fail(errid.VcGit, "cannot put the uncommitted changes aside ("+vcs.Line(err)+")", "commit or stash them, then se push")
+			return cli.Fail(errid.VcGit, "cannot put the uncommitted changes aside ("+gitwords.Line(err)+")", "commit or stash them, then se push")
 		}
 	}
 	a := do(untracked)
@@ -192,7 +192,7 @@ func stuck(branch string, err error, again string) cli.Answer {
 	if errors.As(err, &held) {
 		return cli.Refuse(errid.LandBranchHeld, held.Msg, "commit or stash the changes there (git stash -u takes the untracked files too), then "+again)
 	}
-	return cli.Fail(errid.VcGit, "cannot move "+branch+" ("+vcs.Line(err)+")", again+" again")
+	return cli.Fail(errid.VcGit, "cannot move "+branch+" ("+gitwords.Line(err)+")", again+" again")
 }
 
 // merged merges the committed work branch onto the dev branch and checks the merge, with a working tree that holds no
@@ -201,7 +201,7 @@ func stuck(branch string, err error, again string) cli.Answer {
 func merged(x sio.IO, schema state.Schema, work string, to target, untracked []string) (cli.Answer, string) {
 	pushes, err := sio.WithTrailer(x.VCS, to.base, "SE-Push-Dev", 0)
 	if err != nil {
-		return cli.Fail(errid.VcGit, "cannot read the pushes to "+to.main+" ("+vcs.Line(err)+")", "se push again"), ""
+		return cli.Fail(errid.VcGit, "cannot read the pushes to "+to.main+" ("+gitwords.Line(err)+")", "se push again"), ""
 	}
 	trailers := sio.Trailers{{Key: "SE-Push-Dev", Value: strconv.Itoa(number(pushes))}}
 	chat, err := state.ChatSettings(x, schema, x.Harness.Caller(x.Env).Chat)
@@ -212,12 +212,12 @@ func merged(x sio.IO, schema state.Schema, work string, to target, untracked []s
 		trailers = append(trailers, sio.Trailer{Key: "SE-Chat-Setting", Value: c})
 	}
 	if id, done, err := over(x.VCS, to.base, work, mergeMessage(work, to.main), trailers); done && err != nil {
-		return cli.Fail(errid.VcGit, "cannot check out the merge of "+work+" ("+vcs.Line(err)+")", "se push again"), ""
+		return cli.Fail(errid.VcGit, "cannot check out the merge of "+work+" ("+gitwords.Line(err)+")", "se push again"), ""
 	} else if done {
 		return checked(x, work, to, id, untracked)
 	}
 	if err := x.VCS.Checkout(to.base); err != nil {
-		return cli.Refuse(errid.LandCheckout, "cannot check out "+to.main+" ("+vcs.Line(err)+")",
+		return cli.Refuse(errid.LandCheckout, "cannot check out "+to.main+" ("+gitwords.Line(err)+")",
 				"move the untracked files that "+to.main+" also holds out of the way, then se push"),
 			""
 	}
@@ -256,7 +256,7 @@ func gate(x sio.IO, work string, to target, trailers sio.Trailers, untracked []s
 	id, conflicts, err := x.VCS.Merge(work, mergeMessage(work, main), trailers)
 	switch {
 	case err != nil:
-		return cli.Fail(errid.VcGit, "cannot merge "+work+" ("+vcs.Line(err)+")", "se push again"), ""
+		return cli.Fail(errid.VcGit, "cannot merge "+work+" ("+gitwords.Line(err)+")", "se push again"), ""
 	case len(conflicts) > 0:
 		return cli.Refuse(errid.VcConflict, "merge conflict with "+main+" in "+strings.Join(conflicts, ", "),
 				"merge "+main+" into "+work+", solve the conflicts"+joinVersion(conflicts, to.version)+", commit, then se push"),
@@ -318,7 +318,7 @@ func checked(x sio.IO, work string, to target, id string, untracked []string) (c
 	main, base := to.main, to.base
 	changed, err := x.VCS.Changed(base + ".." + id) // of the commits: the tree had no other change when the push began
 	if err != nil {
-		return cli.Fail(errid.VcGit, "cannot list the changed files ("+vcs.Line(err)+")", "se push again"), ""
+		return cli.Fail(errid.VcGit, "cannot list the changed files ("+gitwords.Line(err)+")", "se push again"), ""
 	}
 	changed = slices.Compact(slices.Sorted(slices.Values(slices.Concat(changed, untracked))))
 	asked := x
@@ -330,7 +330,7 @@ func checked(x sio.IO, work string, to target, id string, untracked []string) (c
 	chat := x.Harness.Caller(x.Env).Chat
 	taken, err := checks.Takes(x, base, changed, checks.AllowedIn(x, chat)) // a commit that no rule saw
 	if err != nil {
-		return cli.Fail(errid.VcGit, "cannot list the files of the merge ("+vcs.Line(err)+")", "se push again"), ""
+		return cli.Fail(errid.VcGit, "cannot list the files of the merge ("+gitwords.Line(err)+")", "se push again"), ""
 	}
 	for i := range taken {
 		taken[i].Remedy += "; commit"
@@ -338,14 +338,14 @@ func checked(x sio.IO, work string, to target, id string, untracked []string) (c
 	look := checks.Sends{Taken: taken, All: true}
 	if to.remote != "" { // else nothing goes out
 		if look, err = inCommits(x, work, to, taken, chat); err != nil {
-			return cli.Fail(errid.VcGit, "cannot list the files of the commits ("+vcs.Line(err)+")", "se push again"), ""
+			return cli.Fail(errid.VcGit, "cannot list the files of the commits ("+gitwords.Line(err)+")", "se push again"), ""
 		}
 	}
 	refused, warns := goesOut(x, look, chat, "; then se push")
 	stop = append(stop, refused...)
 	lost, unseen, err := checks.LostInJoins(x, checks.Span{Remote: to.remote, From: base, To: id})
 	if err != nil {
-		return cli.Fail(errid.VcGit, "cannot compare the joins of "+work+" with their parents ("+vcs.Line(err)+")", "se push again"), ""
+		return cli.Fail(errid.VcGit, "cannot compare the joins of "+work+" with their parents ("+gitwords.Line(err)+")", "se push again"), ""
 	}
 	r, err := checks.Blocking(asked, changed)
 	var nw state.Newer

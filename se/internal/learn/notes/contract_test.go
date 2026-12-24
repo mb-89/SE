@@ -10,7 +10,7 @@ import (
 	"se/internal/testkit/hubkit"
 )
 
-// The contract tests of the instance learn for LN1.1 (verification.md, notes/add C1-C3, notes/local C4-C5,
+// The contract tests of the instance learn for LN1.1 (notes/add C1-C3, notes/local C4-C5,
 // log/append C6-C7).
 
 const (

@@ -11,7 +11,7 @@ import (
 	"io"
 	"maps"
 	"path"
-	"se/internal/sentinel"
+	"se/internal/sentinel/sentinelname"
 	"slices"
 	"strings"
 	"time"
@@ -485,7 +485,7 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	more.partly = len(ask.Cases) > 0
 	if x.Hub != nil && more.proves() { // it starts while the tests run, for what comes after them needs it
 		up := make(chan bool)
-		go func() { defer close(up); _, _ = x.Hub.Port(sentinel.ModuleName) }()
+		go func() { defer close(up); _, _ = x.Hub.Port(sentinelname.ModuleName) }()
 		defer func() { <-up }()
 	}
 	o, err := selectTests(x, ask, "HEAD", changed, again, tree, progress, more)
@@ -696,7 +696,7 @@ func (k *Kept) Soon(x sio.IO, p string, late func(found []api.Finding, line stri
 func effectiveMode(x sio.IO) Mode {
 	v := sio.Value{Name: SettingsName}
 	if x.Hub != nil {
-		if port, err := x.Hub.Port(sentinel.ModuleName); err == nil {
+		if port, err := x.Hub.Port(sentinelname.ModuleName); err == nil {
 			if got, err := port.Read(SettingsName); err == nil {
 				v = got
 			}

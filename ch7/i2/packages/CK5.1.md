@@ -127,7 +127,7 @@ packages. CK5.2 runs the release suite on the merged tree. HUB1.4 starts the Che
 - `se/internal/registry/manifests/checks.yaml`: the parameter `release.branch` (text, default `release`). The two
   default fixtures were written again with `-update`.
 - Contract change (wiring only): the reader port `phase: in state` on `checks`, bound to `release/status`, in
-  `ports.yaml` and `wiring.yaml` and their copies. `contracts.md`, `verification.md` and `cases.json` were
+  `ports.yaml` and `wiring.yaml` and their copies. `contracts.md`, the page of 6.5 and `cases.json` were
   generated again. `contracts.cue` did not change.
 - A fixture `state/a-failing-release.yaml` for the reader test.
 - Tests: M-1 to M-7 in `merge_test.go`; in `contract_test.go` the cases `release/start.4` and

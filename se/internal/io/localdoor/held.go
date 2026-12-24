@@ -102,7 +102,7 @@ func (h *Held) wait(rounds int) (answered bool) {
 		s.hung = true
 		s.proc.Kill()
 	}
-	return rounds >= wordAt && h.socket.File != nil && sayNobody(h.socket.File) == nil
+	return rounds >= wordAt && h.socket.File != nil && sayNobody(h.socket.File, false) == nil
 }
 
 // took notes that the program that runs the door takes callers.

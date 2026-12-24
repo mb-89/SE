@@ -18,7 +18,7 @@ import (
 	"se/internal/resolve"
 )
 
-// The element tests of CK3.1 (ch7/i2/packages/CK3.1.md, "Tests").
+// The element tests of CK3.1.
 
 // goPasses answers each `go test -json` with a pass for each test of -run in each package, except the tests in
 // fail ("<import path>.<test>"), and records each run.

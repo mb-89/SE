@@ -12,7 +12,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/io/vcs"
+	"se/internal/io/vcs/gitwords"
 	"se/internal/state"
 )
 
@@ -294,7 +294,7 @@ func hookOn(x sio.IO, release string) cli.Answer {
 		return cli.Refuse(errid.LandHookOther, missing, `call SE from the hook pre-push there: se pre-push "$1" --refs -; exit code 2 stops the push`)
 	}
 	if err := x.VCS.SetConfig(OnKey, "true"); err != nil {
-		return cli.Fail(errid.LandHookFailed, "cannot switch the check on ("+vcs.Line(err)+")", "se pre-push --on again")
+		return cli.Fail(errid.LandHookFailed, "cannot switch the check on ("+gitwords.Line(err)+")", "se pre-push --on again")
 	}
 	return cli.Result(strings.TrimPrefix(moved+"\n", "\n") + "SE checks each push by hand from this clone: one to the default branch or the release branch for open errors, and one to a public host for private data. " +
 		"Off again: git config --unset " + OnKey)

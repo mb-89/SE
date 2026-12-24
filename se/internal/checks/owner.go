@@ -23,7 +23,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/items"
 	"se/internal/msg"
-	"se/internal/sentinel"
+	"se/internal/sentinel/sentinelname"
 	"se/internal/settings"
 	"se/internal/state"
 )
@@ -450,7 +450,7 @@ func (o *Owner) reads(p string) bool {
 
 // pull asks what changed since the last time, and notes the files that are due for it. The caller holds o.mu.
 func (o *Owner) pull() error {
-	ch, err := items.AskRecord[items.Changes](o.x.Hub, sentinel.ModuleName, "se", items.SinceName, map[string]any{items.FieldMark: o.mark})
+	ch, err := items.AskRecord[items.Changes](o.x.Hub, sentinelname.ModuleName, "se", items.SinceName, map[string]any{items.FieldMark: o.mark})
 	if err != nil {
 		return err
 	}
@@ -528,7 +528,7 @@ func (o *Owner) pull() error {
 		o.due[p] = o.due[p]
 	}
 	if len(ch.IDs) > 0 && o.project.some != nil { // the first item of the project came, or the last one went
-		n, err := items.AskItems(o.x.Hub, sentinel.ModuleName)
+		n, err := items.AskItems(o.x.Hub, sentinelname.ModuleName)
 		if err != nil {
 			return err
 		}

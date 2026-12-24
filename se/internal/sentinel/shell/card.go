@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strings"
 
-	"se/internal/api"
+	"se/internal/api/phrase"
 	"se/internal/msg"
 )
 
@@ -66,7 +66,7 @@ func cardTexts() (expectation, remedy, reason string) {
 	return "a card's body goes to GitHub only through se-flow (node flow.html new or push), which writes nothing " +
 			"while a check fails (TR1)",
 		"write the card to a file and run node flow.html push CARD FILE (a new card: node flow.html new KIND FILE); " +
-			"get flow.html from " + api.Cockpit,
+			"get flow.html from " + phrase.Cockpit,
 		"a card that fails a check must not leave the box"
 }
 
