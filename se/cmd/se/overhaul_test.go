@@ -306,6 +306,7 @@ func TestRealWaitsOnASlowLaptop(t *testing.T) {
 		act(n+" shell call, after", func() { hook("PostToolUse", "Bash", bash) })
 		edit(n+" edit of a text", d.text, fmt.Sprintf("\nSee [more](none%d.md).\n", i))
 		edit(n+" edit of Go", d.code, "\n// More, the "+n+".\n")
+		act(n+" call after it", func() { hook("PreToolUse", "Bash", bash) }) // it brings what the edit did not wait for
 		act(n+" se status", se("status"))
 		act(n+" se next", se("next"))
 		act(n+" se check of a file", se("check", d.text))
@@ -320,4 +321,5 @@ func TestRealWaitsOnASlowLaptop(t *testing.T) {
 	real.StopHub(d.pid())
 	act("session start, no hub runs", session("s-3"))
 	edit("edit of Go after it", d.code, "\n// More, after a start.\n")
+	act("the next call after it", func() { hook("PreToolUse", "Bash", bash) }) // it brings what the edit did not wait for
 }

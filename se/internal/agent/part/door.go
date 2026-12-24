@@ -2,7 +2,10 @@ package part
 
 import (
 	"fmt"
+	"maps"
 	"path/filepath"
+	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 
@@ -118,7 +121,20 @@ func (c Commands) openDoor(h module.Host, socket *localdoor.Socket, above *statu
 		}},
 		Clock: clock.Real{}, Session: h.Session, Paths: new(sync.Map), Seen: below(h, above),
 		Missed: &bridgehead.Missed{Read: harness.Unanswered, Tell: func(n int) { h.Finding(unanswered(n)) }},
-		Holder: world.Disk(h.Memory, env, "").Holder, Folder: world.Disk(h.Memory, env, "").Folder, At: at}
+		Holder: world.Disk(h.Memory, env, "").Holder, Folder: world.Disk(h.Memory, env, "").Folder, At: at,
+		Late: func(chat string) string { // the next call of the chat can be in another project
+			mu.Lock()
+			all := slices.Collect(maps.Values(desks))
+			mu.Unlock()
+			var out []string
+			for _, d := range all {
+				if text := d.Late(chat); text != "" {
+					out = append(out, text)
+				}
+			}
+			slices.Sort(out)
+			return strings.Join(out, "\n")
+		}}
 	editors := languageServer(h)
 	stop, err := localdoor.OpenReal(env, socket, files.WritePrivate, map[string]localdoor.Route{"hook": b.Route, "lsp": editors.Route}, h.Touch,
 		func(r *msg.Refusal) { h.Finding(machineFinding(r)) })

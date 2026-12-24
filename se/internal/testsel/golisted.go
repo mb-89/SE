@@ -55,9 +55,9 @@ func (k *Kept) view(x sio.IO, p string) sio.Files {
 	return k.seen
 }
 
-// ListTurn is how long an edit waits for the go list of the one before: as long as the hook of that one does. A start of
-// go that never ends then costs one hook.
-const ListTurn = 12 * time.Second
+// ListTurn is how long an edit waits for the go list of the one before: longer than the first list takes on a slow machine,
+// so that the edits after it start no second one. No agent waits for it (Soon).
+const ListTurn = 2 * time.Minute
 
 // listing is an answer of go list, and the mark of the index before it.
 type listing struct {

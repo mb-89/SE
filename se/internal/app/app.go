@@ -487,6 +487,7 @@ type Desk struct {
 	turn  module.Turn
 	noted atomic.Bool // this daemon wrote the handover for the next start
 	kept  testsel.Kept
+	late  later
 	back  sync.Map // the chats whose settings are there, or were restored
 }
 
@@ -511,6 +512,42 @@ func (d *Desk) restored(x sio.IO, ev sio.Event) sio.Answer {
 	return out
 }
 
+// later keeps what SE found after its answer to an edit, until an answer to the same chat takes it.
+type later struct {
+	mu sync.Mutex
+	by map[string]map[string]string // by the chat, then by the file: the last word on a file counts
+}
+
+// edited gives what the tests say to the change of the file p (testsel.Kept.Soon); what comes late waits for Late.
+func (d *Desk) edited(x sio.IO, chat, p string) ([]checks.Finding, string) {
+	return d.kept.Soon(x, p, func(found []checks.Finding, line string) {
+		text := checks.Late(x, chat, p, found, line)
+		d.late.mu.Lock()
+		defer d.late.mu.Unlock()
+		if d.late.by == nil {
+			d.late.by = map[string]map[string]string{}
+		}
+		if d.late.by[chat] == nil {
+			d.late.by[chat] = map[string]string{}
+		}
+		d.late.by[chat][p] = text
+	})
+}
+
+// Late gives what SE found for the chat after its answers to the edits, and forgets it: the caller tells the agent. "" for
+// nothing.
+func (d *Desk) Late(chat string) string {
+	d.late.mu.Lock()
+	defer d.late.mu.Unlock()
+	of := d.late.by[chat]
+	delete(d.late.by, chat)
+	var out []string
+	for _, p := range slices.Sorted(maps.Keys(of)) {
+		out = append(out, of[p])
+	}
+	return strings.Join(out, "\n")
+}
+
 // deskTurn is how long an event waits for the one before it: longer than the hook of that one, so that a program that
 // never ends costs one hook.
 const deskTurn = 12 * time.Second
@@ -520,7 +557,7 @@ const deskTurn = 12 * time.Second
 func (d *Desk) Answer(x sio.IO, ev sio.Event) sio.Answer {
 	x = WithCalls(x)
 	if ev.Kind == "post-tool" {
-		return hooked(x, answer(x, ev, &d.kept), "hook "+ev.Kind).Event(ev.Kind)
+		return hooked(x, checks.After(x, ev, d.edited), "hook "+ev.Kind).Event(ev.Kind)
 	}
 	if ev.Kind == "prompt" || ev.Kind == "typed-command" {
 		return d.restored(x, ev)

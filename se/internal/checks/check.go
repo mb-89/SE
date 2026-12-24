@@ -496,10 +496,8 @@ func After(x sio.IO, ev sio.Event, more func(x sio.IO, chat, p string) ([]Findin
 	if more != nil && err == nil {
 		var fs []Finding
 		fs, line = more(x, ev.Chat, p)
-		found, err = append(found, fs[:min(len(fs), maxMore)]...), apply(x, ev.Chat, fs)
-		if n := len(fs) - maxMore; n > 0 {
-			line = strings.TrimSuffix(fmt.Sprintf("and %d more of %s; remedy: %s\n%s", n, fs[0].Rule, fs[maxMore].Remedy, line), "\n")
-		}
+		fs, line, err = others(x, ev.Chat, fs, line)
+		found = append(found, fs...)
 	}
 	if err != nil {
 		return cli.Result("").Warn("cannot check "+p+" ("+err.Error()+")", "se check "+p)
@@ -508,6 +506,31 @@ func After(x sio.IO, ev sio.Event, more func(x sio.IO, chat, p string) ([]Findin
 		return cli.Result(line)
 	}
 	return cli.Result(strings.TrimSuffix(summary(found)+"\n"+line, "\n"))
+}
+
+// others keeps the findings fs of another element, and gives those that the answer names, with the line that counts the rest.
+func others(x sio.IO, chat string, fs []Finding, line string) ([]Finding, string, error) {
+	if n := len(fs) - maxMore; n > 0 {
+		line = strings.TrimSuffix(fmt.Sprintf("and %d more of %s; remedy: %s\n%s", n, fs[0].Rule, fs[maxMore].Remedy, line), "\n")
+	}
+	return fs[:min(len(fs), maxMore)], line, apply(x, chat, fs)
+}
+
+// Late is what the agent hears of the change of the file p after the answer to it (After), which said that a check goes on:
+// the findings fs of that check, which it keeps, and a line. It speaks with no finding too, for the agent waits for it.
+func Late(x sio.IO, chat, p string, fs []Finding, line string) string {
+	head := "[SE] checked now, after the change of " + p + ": "
+	shown, line, err := others(x, chat, fs, line)
+	if err != nil {
+		line = strings.TrimSuffix("warning: the findings are not kept ("+err.Error()+"); remedy: se check "+p+"\n"+line, "\n")
+	}
+	switch {
+	case len(shown) > 0:
+		return head + strings.TrimSuffix(summary(shown)+"\n"+line, "\n")
+	case line != "":
+		return head + line
+	}
+	return head + "no finding"
 }
 
 // prose runs the prose rules on the person's Markdown file in the chat (E6, F32, CR-13 #829): each break is a
