@@ -270,8 +270,10 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, yes bool, main, branch
 		}
 		items = append(items, "tested on: "+name)
 	}
-	if ran.inPlace != "" {
-		items = append(items, ran.inPlace)
+	for _, l := range []string{ran.inPlace, ran.env} {
+		if l != "" {
+			items = append(items, l)
+		}
 	}
 	for _, m := range run.Missed { // the person reads which rules said nothing
 		items = append(items, strings.Join(m.Rules, ", ")+" "+m.Error())
@@ -297,6 +299,16 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, yes bool, main, branch
 	if a := refuseRelease(open, ran); a.Kind != cli.Done {
 		return a
 	}
+	than, less, err := lessThan(x, schema, remote, tags, log, ran)
+	line := lessLine(than, less, err)
+	if than != "" || err != nil { // at the first release there is nothing to say
+		fmt.Fprintln(t.Out, line)
+		items = append(items, line)
+	}
+	if (yes || t.In != nil) && !state.ByPerson(x) && (err != nil || than == "" || len(less) > 0) {
+		return cli.Refuse(errid.LandReleaseFailed, "no tag: an agent says yes, and "+line,
+			"the person looks at it and runs se release; or put back what is less, then se release")
+	}
 	p, rec, wrong := checkedRecord(version, branch, items)
 	if wrong != nil { // before the branch moves and the person is asked
 		return *wrong
@@ -308,11 +320,6 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, yes bool, main, branch
 	out, places, err := declared(x, schema)
 	if err != nil {
 		return *noSettings(err, "se release")
-	}
-	if !state.ByPerson(x) && (yes || t.In != nil) {
-		if no := seen(x, last, tip); no != nil {
-			return *no
-		}
 	}
 	who, by := map[bool]string{true: "a person", false: "an agent"}[state.ByPerson(x)], "" // who said yes, for the record: a release cannot be taken back
 	switch {

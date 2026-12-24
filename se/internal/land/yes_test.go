@@ -146,60 +146,80 @@ func TestAnAgentPushesNoYesOfItsOwn(t *testing.T) {
 //
 // serves: F15.e
 func TestAnAgentReleasesOnlyWhatIsGreen(t *testing.T) {
-	for _, red := range []bool{false, true} {
-		for name, call := range map[string]func(x sio.IO) cli.Answer{
+	for name, c := range map[string]struct {
+		file, text string
+		person     bool
+		out        bool
+	}{
+		"green":                      {"notes/b.txt", "b\n", false, true},
+		"red":                        {"x.rb", "# traces: app\n", false, false}, // its tests do not run
+		"a rule off":                 {"se.yaml", "rule.chk-029.level: {value: \"off\", why: a test, by: person}\n", false, false},
+		"a rule off, and the person": {"se.yaml", "rule.chk-029.level: {value: \"off\", why: a test, by: person}\n", true, true},
+		"no test command any more":   {"se.yaml", "{}\n", false, false},
+	} {
+		for way, call := range map[string]func(x sio.IO) cli.Answer{
 			"in the call":   func(x sio.IO) cli.Answer { return Release(x, schema(), cli.Term{Out: io.Discard}, true) },
 			"in a terminal": func(x sio.IO) cli.Answer { a, _ := release(x, "y\n"); return a },
 		} {
-			x, tree, g, _ := releaseWorld(t)
-			x.Env["CLAUDE_CODE_SESSION_ID"] = "s"
-			if commit(t, tree, g, "notes/a.txt", "feat: a"); red {
-				commit(t, tree, g, "x.rb", "feat: x") // its tests do not run
+			x, tree, g, p := releaseWorld(t)
+			p.TeachProgram("sh", func([]string, string) sio.Result { return sio.Result{} })
+			copies(&x, g)
+			first := "{}\n# then\n"
+			if name == "no test command any more" {
+				first = "components: {se: {config: {sentinel: {tests.command: make check}}}}\n"
 			}
+			put(t, tree, g, "se.yaml", first)
+			if a := Release(x, schema(), cli.Term{Out: io.Discard}, true); a.Kind != cli.Done {
+				t.Fatalf("the person: %+v", a)
+			}
+			if !c.person {
+				x.Env["CLAUDE_CODE_SESSION_ID"] = "s"
+			}
+			put(t, tree, g, c.file, c.text)
 			a := call(x)
-			if tags, err := g.Tags(); err != nil || (len(tags) == 1) == red || (a.Kind == cli.Refusal) != red {
-				t.Errorf("%s, red: %v: %+v, tags %v", name, red, a, tags)
+			if tags, err := g.Tags(); err != nil || (len(tags) == 2) != c.out || (a.Kind == cli.Done) != c.out {
+				t.Errorf("%s, %s: %+v, tags %v; want it out: %v", name, way, a, tags, c.out)
 			}
 		}
 	}
 }
 
-// An agent says no yes to a release for which the project changed what the checks look at: no person has seen that. What stood at the last release
-// is no matter, and neither is another setting. The person may.
+// The first yes is the person's: there is no release to compare with, and a tag that somebody made here is none.
 //
 // serves: F15.e
-func TestAnAgentReleasesNoChangeOfTheChecks(t *testing.T) {
-	const off = "rule.chk-029.level: {value: \"off\", why: a test, by: person}\n"
-	for name, c := range map[string]struct {
-		before, now string
-		person      bool
-		stops       string
-	}{
-		"a rule off":                      {"{}\n", off, false, "rule.chk-029.level = off; it is new since v0.1.0"},
-		"a rule off, and the person":      {"{}\n", off, true, ""},
-		"off at the last release too":     {off, off + "\n", false, ""},
-		"a rule back at its default":      {off, "{}\n", false, ""},
-		"another test command":            {"{}\n", "components: {se: {config: {sentinel: {tests.command: \"true\"}}}}\n", false, "tests.command = true"},
-		"a setting that checks nothing":   {"{}\n", "project: {name: a}\n", false, ""},
-		"a rule off before the first one": {"", off, false, "no release before had it"},
-	} {
-		x, tree, g, p := releaseWorld(t)
-		p.TeachProgram("sh", func([]string, string) sio.Result { return sio.Result{} })
-		if c.before != "" {
-			put(t, tree, g, "se.yaml", c.before+"# then\n")
-			at, err := g.Tip("HEAD")
-			mustDo(t, err, g.Tag("v0.1.0", at, "release"))
+func TestTheFirstReleaseIsThePersons(t *testing.T) {
+	x, tree, g, _ := releaseWorld(t)
+	copies(&x, g)
+	put(t, tree, g, "se.yaml", "rule.chk-029.level: {value: \"off\", why: a test, by: person}\n")
+	at, err := g.Tip("HEAD")
+	mustDo(t, err, g.Tag("v0.1.0", at, "by hand"))
+	commit(t, tree, g, "notes/a.txt", "feat: a")
+	x.Env["CLAUDE_CODE_SESSION_ID"] = "s"
+	if a := Release(x, schema(), cli.Term{Out: io.Discard}, true); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "no release is out yet") {
+		t.Errorf("%+v", a)
+	}
+}
+
+// copying is a repository that gives copies of a commit, as the real one does.
+type copying struct{ *vcs.Fake }
+
+func (c copying) Apart(id string) (string, func() error, error) {
+	return id, func() error { return nil }, nil
+}
+
+// copies lets x make copies of the commits of g.
+func copies(x *sio.IO, g *vcs.Fake) {
+	x.VCS = copying{g}
+	here := *x
+	x.At = func(id string) sio.IO {
+		y := here
+		tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
+		ps, _ := g.Files(id)
+		for _, p := range ps {
+			b, _ := g.Show(id, p)
+			_ = tree.Seed(p, b)
 		}
-		put(t, tree, g, "se.yaml", c.now+"# x\n")
-		commit(t, tree, g, "notes/a.txt", "feat: a")
-		if !c.person {
-			x.Env["CLAUDE_CODE_SESSION_ID"] = "s"
-		}
-		was, _ := g.Tags()
-		a := Release(x, schema(), cli.Term{Out: io.Discard}, true)
-		tags, err := g.Tags()
-		if err != nil || (len(tags) == len(was)) != (c.stops != "") || !strings.Contains(a.Note.Cause, c.stops) {
-			t.Errorf("%s: %+v, tags %v; want a stop: %q", name, a, tags, c.stops)
-		}
+		y.Files, y.VCS = tree, copying{g}
+		return y
 	}
 }

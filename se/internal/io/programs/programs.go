@@ -79,6 +79,18 @@ func (r Real) Within(limit time.Duration) sio.Programs {
 	return r
 }
 
+// Among gives r with those variables alone whose names keep takes.
+func (r Real) Among(keep func(name string) bool) sio.Programs {
+	if r.Env == nil {
+		r.Env = os.Environ()
+	}
+	r.Env = slices.DeleteFunc(slices.Clone(r.Env), func(kv string) bool {
+		k, _, _ := strings.Cut(kv, "=")
+		return k != "" && !keep(k) // Windows has names that are empty: =C:=C:\x
+	})
+	return r
+}
+
 // On gives r with the PATH path: its programs are found on it, and get it.
 func (r Real) On(path string) Real {
 	if r.Env == nil {

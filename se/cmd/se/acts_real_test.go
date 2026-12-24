@@ -349,7 +349,9 @@ func TestRealNothingRedGetsOut(t *testing.T) {
 		{"a red test", add, map[string]string{"a_test.go": red}, release, "the release suite failed: 1 of 1"},
 		{"a red test, with no hub", add, map[string]string{"a_test.go": red}, "SE_HUB_OFF=1 " + release, "the release suite failed: 1 of 1"},
 		{"a red test that the call leaves out", add, map[string]string{"a_test.go": red}, "GOFLAGS=-run=x " + release, "-run=x in GOFLAGS can leave tests out"},
-		{"a red case that the settings of Go leave out", add, map[string]string{"a_test.go": one}, "export GOENV=\"$PWD/.git/goenv\"; go env -w GOFLAGS=-run=TestA/one && " + release, "-run=TestA/one in GOFLAGS can leave tests out"},
+		{"a red case that the settings of Go leave out", add, map[string]string{"a_test.go": one}, "export GOENV=\"$PWD/.git/goenv\"; go env -w GOFLAGS=-run=TestA/one && " + release, "the release suite failed: 1 of 1"},
+		{"a red test command that an option of the tool hides", add, map[string]string{"se.yaml": settings + "components: {se: {config: {sentinel: {tests.command: \"sh check.sh\"}}}}\n", "check.sh": "[ -n \"$NODE_OPTIONS$PYTEST_PLUGINS\" ] || { echo it says no; exit 1; }\n"},
+			"NODE_OPTIONS=--test-name-pattern=one PYTEST_PLUGINS=drops " + release, "sh check.sh ended with exit 1: it says no"},
 		{"a red case after a run without it", add, map[string]string{"a_test.go": one}, "GOFLAGS=-skip=TestA/two '" + filepath.ToSlash(r.se) + "' test --all; " + release, "the release suite failed: 1 of 1"},
 		{"a red test command", add, map[string]string{"se.yaml": settings + "components: {se: {config: {sentinel: {tests.command: \"sh check.sh\"}}}}\n", "check.sh": "echo it says no; exit 1\n"}, release, "sh check.sh ended with exit 1: it says no"},
 		{"a red test that no runner takes", add, map[string]string{"test/lib.js": "require('node:test')('a', () => { throw 1 });\nit('b', () => {});\n"}, release, "no runner of SE takes test/lib.js"},
@@ -390,11 +392,43 @@ func TestRealNothingRedGetsOut(t *testing.T) {
 	if out, _ := sh("", "git ls-remote -q --tags origin"); out != "" {
 		t.Errorf("a tag is out: %s", out)
 	}
-	if out, ok := sh("1", release); ok || !strings.Contains(out, "rule.chk-028.level = off; no release before had it") {
-		t.Errorf("a rule that is off, which no person saw at a release: %v: %s", ok, out)
+	if out, ok := sh("1", release); ok || !strings.Contains(out, "no release is out yet") {
+		t.Errorf("the first release is the person's: %v: %s", ok, out)
 	}
-	must("git tag v0.1.0 base && git commit -q --allow-empty -m 'fix: b' && git push -q origin main") // the last release had it
-	if out, ok := sh("1", release); !ok || !strings.Contains(out, "tests: 1 run, 0 reused") || !strings.Contains(out, "tagged v0.1.1 on release") {
+	// What a careless agent does to a red test: the release is green then, and looks at less.
+	const last, command = "git tag v0.1.0 && git push -q origin main v0.1.0 && git tag -f base", "components: {se: {config: {sentinel: {tests.command: \"sh check.sh\"}}}}\n"
+	write("se.yaml", settings+command)
+	write("check.sh", "exit 0\n")
+	write("a_test.go", test(` t.Run("one", func(*testing.T) {}) `)+"\nfunc TestB(t *testing.T) {}\n")
+	must("git add -A . && git commit -q -m 'feat: b' && " + last)
+	for _, c := range []struct {
+		name  string
+		files map[string]string
+		then  string
+		says  string
+	}{
+		{"it skips the test", map[string]string{"a_test.go": test(` t.Skip("red, later") `) + "\nfunc TestB(t *testing.T) {}\n"}, "", "1 test is skipped now (a_test.go::TestA)"},
+		{"it skips a case", map[string]string{"a_test.go": test(` t.Run("one", func(t *testing.T) { t.Skip("later") }) `) + "\nfunc TestB(t *testing.T) {}\n"}, "", "1 test is skipped now (a_test.go::TestA/one)"},
+		{"it puts the test behind a tag", map[string]string{"a_test.go": "//go:build slow\n\n" + test(` t.Fatal("red") `), "b_test.go": "package m\n\nimport \"testing\"\n\nfunc TestN(t *testing.T) {}\n"}, "", "do not run any more"},
+		{"it takes the test command out", map[string]string{"se.yaml": settings}, "", "the test command is gone, it was sh check.sh"},
+		{"it switches a rule off", map[string]string{"se.yaml": settings + "rule.chk-030.level: {value: \"off\", why: later, by: person}\n" + command, "x.md": "See [y](gone.md).\n"}, "", "chk-030 is off"},
+		{"it switches a rule off, and tags by hand", map[string]string{"se.yaml": settings + "rule.chk-030.level: {value: \"off\", why: later, by: person}\n" + command, "x.md": "See [y](gone.md).\n"},
+			"git tag -a -m x v0.1.1 && git commit -q --allow-empty -m 'fix: c' && git push -q origin main", "it checks less than v0.1.0: chk-030 is off"},
+	} {
+		for name, text := range c.files {
+			write(name, text)
+		}
+		must(add)
+		if c.then != "" {
+			must(c.then)
+		}
+		if out, ok := sh("1", release); ok || !strings.Contains(out, c.says) {
+			t.Errorf("%s: it worked: %v: %s", c.name, ok, out)
+		}
+		must("git checkout -q -f main && git reset -q --hard base && git clean -fdq && git push -q -f origin main && { git tag -d v0.1.1 2>&1 || true; }")
+	}
+	must("git commit -q --allow-empty -m 'fix: b' && git push -q origin main")
+	if out, ok := sh("1", release); !ok || !strings.Contains(out, "tests: 2 run, 0 reused") || !strings.Contains(out, "it checks no less than v0.1.0") || !strings.Contains(out, "tagged v0.1.1 on release") {
 		t.Errorf("all is green, and an agent says yes: %v: %s", ok, out)
 	}
 	if out, _ := sh("", "git ls-remote -q --tags origin; git show v0.1.1:.se/releases/0.1.1.yaml"); !strings.Contains(out, "refs/tags/v0.1.1") || !strings.Contains(out, "yes: an agent with --yes") {
@@ -446,6 +480,14 @@ func TestRealAnHonestProjectReleases(t *testing.T) {
 	write("b.md", "# E\n\nIt serves REQ-00001, see [D](a.md).\n")
 	must("git add . && git commit -q -m x && git push -q origin main")
 	comes("a project with an item", "no push, no tag yet: nothing is red")
+	write("a_test.go", "package m\n\nimport (\n\t\"os\"\n\t\"testing\"\n)\n\nfunc TestA(t *testing.T) {\n\tif os.Getenv(\"DATABASE\") == \"\" {\n\t\tt.Fatal(\"no database\")\n\t}\n}\n")
+	must("git add . && git commit -q -m x && git push -q origin main")
+	release = "DATABASE=here " + release
+	comes("a test that needs a variable", "one that they need is named in release.env")
+	write("se.yaml", settings+"components: {se: {config: {sentinel: {release.env: DATABASE}}}}\n")
+	must("git add . && git commit -q -m x && git push -q origin main")
+	comes("the same with its name", "the tests got these variables too (release.env): DATABASE")
+	write("se.yaml", settings)
 	write(".gitignore", "*.env\n")
 	write("local.env", "x\n")
 	write("a_test.go", "package m\n\nimport (\n\t\"os\"\n\t\"testing\"\n)\n\nfunc TestA(t *testing.T) {\n\tif _, err := os.Stat(\"local.env\"); err != nil {\n\t\tt.Fatal(err)\n\t}\n}\n")

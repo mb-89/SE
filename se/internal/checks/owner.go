@@ -869,6 +869,9 @@ func (o *Owner) findings(chat string, ps []string) (res Result, err error) {
 	return res, nil
 }
 
+// Levels gives the level of each rule in force in the project of x, with no chat; none for a rule that is off.
+func Levels(x sio.IO) map[string]string { return levelsIn(state.Read(x, Settings(), "")) }
+
 // levelsIn gives the level of each rule in force in in; none for a rule that is off.
 func levelsIn(in state.Layers) map[string]string {
 	out := map[string]string{}

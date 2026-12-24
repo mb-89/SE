@@ -57,6 +57,7 @@ func TestAFilterInTheEnvironmentStopsARelease(t *testing.T) {
 		"-short in GOFLAGS":                      {flags: "-short"},
 		"-tags=x in GOFLAGS":                     {flags: "-tags=x"},
 		"-exec=true in GOFLAGS":                  {flags: "-exec=true"},
+		"-modfile=/x/go.mod in GOFLAGS":          {flags: "-modfile=/x/go.mod"},
 		"go builds for windows/amd64":            {system: "windows"},
 		"PYTEST_ADDOPTS=-k ok can leave":         {pytest: "-k ok"},
 		"":                                       {flags: "-timeout=60m -mod=mod -p=2 -race -ldflags=-s -vet=off -shuffle=on -parallel=2", pytest: "--color=yes --tb short -q"},

@@ -89,6 +89,31 @@ func whole(x sio.IO, files []string, tree string, reuse bool) (Outcome, error) {
 	return o, nil
 }
 
+// Covered is what a suite looked at.
+type Covered struct {
+	Ran     []string // the tests with a result
+	Skipped []string // those that skipped themselves, and the cases of one
+}
+
+// Covers gives what the run looked at.
+func (o Outcome) Covers() Covered {
+	c := Covered{Skipped: slices.Sorted(maps.Keys(o.skipped))}
+	for _, t := range o.Tests {
+		if t.Result == "pass" || t.Result == "fail" {
+			c.Ran = append(c.Ran, t.ID)
+		}
+	}
+	return c
+}
+
+// Looks gives what the suite of the files looks at, green or red, with no word on what did not run. It takes the passes of a suite before.
+func Looks(x sio.IO, files []string, tree string) (Covered, error) {
+	x.VCS = sio.OneLook(x.VCS)
+	langs, _ := split(files)
+	o, err := run(x, langs, selection{all: true, reuse: true, suite: around(x), extra: extra{sure: true}}, tree)
+	return o.Covers(), err
+}
+
 // around gives the hash of the environment, which a test can read and no hash of its files says.
 func around(x sio.IO) string {
 	var b strings.Builder
@@ -100,7 +125,7 @@ func around(x sio.IO) string {
 }
 
 // harmless are the flags in GOFLAGS that leave no test out and change none.
-var harmless = regexp.MustCompile(`^--?(timeout|mod|modfile|modcacherw|buildvcs|trimpath|p|v|x|race|msan|asan|json|count|cover|ldflags|gcflags|asmflags|vet|shuffle|parallel|work|a)(=|$)`)
+var harmless = regexp.MustCompile(`^--?(timeout|mod|modcacherw|buildvcs|trimpath|p|v|x|race|msan|asan|json|count|cover|ldflags|gcflags|asmflags|vet|shuffle|parallel|work|a)(=|$)`)
 
 // plain are the options in PYTEST_ADDOPTS that do so, each with its value where it has one.
 var plain = regexp.MustCompile(`^(?:\s*(?:-[vqs]+|-r\w+|--(?:color|tb|durations|strict-markers|strict-config|no-header|no-summary|showlocals)(?:=\S*)?|--(?:color|tb|durations)\s+\w+|-n\s*\w+|-W\s*\S+))*\s*$`)

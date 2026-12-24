@@ -46,7 +46,9 @@ type ran struct {
 	testsel.Outcome
 	open    []checks.Finding // what the checks found in the copy
 	missing string           // for the remedy of a red test: what stands in the folder and not in the copy; "" for nothing
+	covers  covers           // what it looked at, to compare it with the last release
 	inPlace string           // for the report: they ran in the folder itself, with what Git does not have; "" for a copy
+	env     string           // for the report: the variables that the project names for them; "" for none
 }
 
 // suite runs the tests of a release, and the checks, on the files of the commit tip in a clean copy. With the setting off in that commit, and
@@ -63,7 +65,24 @@ func suite(x sio.IO, schema state.Schema, files []string, tip string) (r ran, er
 	g, ok := doors.As[interface {
 		Apart(id string) (dir string, end func() error, err error)
 	}](x.VCS, doors.Call{Thing: "vcs", Name: "Apart", Changes: true})
+	among := func(y, set sio.IO) (_ sio.IO, err error) { // y with the variables that the settings of set name; what the release looks at is known then
+		var out []string
+		if r.covers, err = settingsOf(set, schema); err != nil {
+			return y, err
+		}
+		if len(r.covers.env) > 0 {
+			r.env = "the tests got these variables too (" + EnvKey + "): " + strings.Join(r.covers.env, ", ")
+		}
+		if y, out = known(y, r.covers.env); len(out) > 0 {
+			r.missing += "; of the environment the tests get the usual variables alone; one that they need is named in " + EnvKey
+		}
+		return y, nil
+	}
+	defer func() { r.covers.Covered = r.Outcome.Covers() }()
 	if !ok || x.At == nil {
+		if x, err = among(x, x); err != nil {
+			return r, err
+		}
 		r.Outcome, err = run(x, files, tip)
 		return r, err
 	}
@@ -79,6 +98,9 @@ func suite(x sio.IO, schema state.Schema, files []string, tip string) (r ran, er
 		return r, err
 	}
 	if way == "off" {
+		if x, err = among(x, t); err != nil {
+			return r, err
+		}
 		r.inPlace = "the tests ran in the folder itself (" + CopyKey + ")"
 		if len(left) > 0 {
 			r.inPlace += ", with what Git does not have: " + strings.Join(left, ", ")
@@ -90,7 +112,7 @@ func suite(x sio.IO, schema state.Schema, files []string, tip string) (r ran, er
 		left = append(left, "the files of the submodules")
 	}
 	if len(left) > 0 {
-		r.missing = "; the tests ran in a clean copy of the commit, without what Git does not have: " + strings.Join(left, ", ") +
+		r.missing += "; the tests ran in a clean copy of the commit, without what Git does not have: " + strings.Join(left, ", ") +
 			"; does the project need that, let a test make it, or run them in the folder: /se:cfg set " + CopyKey + ` off --project --why "<why>"`
 	}
 	ids, err := index.Of(t.Files, files)
@@ -102,6 +124,9 @@ func suite(x sio.IO, schema state.Schema, files []string, tip string) (r ran, er
 		return r, err
 	}
 	r.open = seen.Found
+	if t, err = among(t, t); err != nil {
+		return r, err
+	}
 	r.Outcome, err = run(t, files, tip)
 	return r, err
 }
