@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net/http"
 	"os"
 	"runtime"
 	"slices"
@@ -57,12 +56,7 @@ type rpc struct {
 	ID     json.RawMessage `json:"id"`
 	Method string          `json:"method"`
 	Params struct {
-		Doc struct {
-			URI     string          `json:"uri"`
-			Lang    string          `json:"languageId"`
-			Version json.RawMessage `json:"version"`
-			Text    string          `json:"text"`
-		} `json:"textDocument"`
+		Doc     openDoc `json:"textDocument"`
 		Changes []struct {
 			Text string `json:"text"`
 		} `json:"contentChanges"`
@@ -185,11 +179,10 @@ func (f *lspForward) take(b []byte) bool {
 	case "initialized":
 		f.ready = b
 	case "textDocument/didOpen":
-		d := openDoc{m.Params.Doc.URI, m.Params.Doc.Lang, m.Params.Doc.Version, m.Params.Doc.Text}
 		if at >= 0 {
-			f.docs[at] = d
+			f.docs[at] = m.Params.Doc
 		} else {
-			f.docs = append(f.docs, d)
+			f.docs = append(f.docs, m.Params.Doc)
 		}
 	case "textDocument/didChange":
 		if n := len(m.Params.Changes); at >= 0 && n > 0 {
@@ -315,16 +308,20 @@ func (f *lspForward) again() []json.RawMessage {
 		out = append(out, f.ready)
 	}
 	for _, d := range f.docs {
-		b, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": map[string]any{"textDocument": d}})
-		out = append(out, b)
+		out = append(out, notice("textDocument/didOpen", map[string]any{"textDocument": d}))
 	}
 	out = append(out, asks(f.pending)...)
 	for uri := range f.marked {
-		b, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "method": "textDocument/publishDiagnostics", "params": map[string]any{"uri": uri, "diagnostics": []int{}}})
-		f.write(b)
+		f.write(notice("textDocument/publishDiagnostics", map[string]any{"uri": uri, "diagnostics": []int{}}))
 	}
 	clear(f.marked)
 	return out
+}
+
+// notice is a message that wants no answer.
+func notice(method string, params any) []byte {
+	b, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "method": method, "params": params})
+	return b
 }
 
 // asks gives the requests among the messages, without the initialize.
@@ -348,8 +345,7 @@ func (f *lspForward) alone() {
 	}
 	f.told = true
 	f.result(json.RawMessage(f.beginID), lspAnswer)
-	b, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "method": "window/logMessage", "params": map[string]any{"type": 2, "message": LSPNoAnswer}})
-	f.write(b)
+	f.write(notice("window/logMessage", map[string]any{"type": 2, "message": LSPNoAnswer}))
 }
 
 // listen keeps one post open that waits for messages to the editor, and writes them in their order.
@@ -419,17 +415,10 @@ func RealLSPWorld(env map[string]string, spawn func() error) LSPWorld {
 			return id[:32]
 		},
 		Post: func(session string, body []byte) ([]byte, error) {
-			b, err := os.ReadFile(terms.ConfigPath(env, runtime.GOOS, home)) // a new install, and each test hub, has another port
-			if err != nil {
-				return nil, errNoConfig
-			}
-			c, err := terms.Decode(b)
+			c, h, err := doorOf(os.ReadFile, env, runtime.GOOS, home) // a new install, and each test hub, has another port
 			if err != nil {
 				return nil, err
 			}
-			h := http.Header{}
-			h.Set("Authorization", "Bearer "+c.Token)
-			h.Set("Content-Type", "application/json")
 			return post(client, "http://"+terms.Addr(c.Port)+"/lsp/"+session, h, body)
 		}}
 }

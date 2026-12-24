@@ -43,31 +43,26 @@ func Answers(port int) bool {
 // header gives a header of the post. Its answer is the JSON body of the reply.
 type Route func(name string, body []byte, header func(key string) string) []byte
 
-// Door is the local door: its config and the routes the modules registered.
+// Door is the local door: its config and the routes the modules registered. All but ending is set before it serves.
 type Door struct {
-	mu     sync.RWMutex
 	cfg    terms.Config
 	routes map[string]Route
 	touch  func()
 	mark   func() string // of Socket; nil: none
-	ending bool          // each answer closes its connection
+	ending atomic.Bool   // each answer closes its connection
 }
 
 // end makes each answer from now on close its connection.
-func (d *Door) end() { d.mu.Lock(); d.ending = true; d.mu.Unlock() }
+func (d *Door) end() { d.ending.Store(true) }
 
 // New gives a door with the config c and no routes.
 func New(c terms.Config) *Door { return &Door{cfg: c, routes: map[string]Route{}} }
 
 // Handle registers the route name: the door hands it each post on /<name>/<rest>.
-func (d *Door) Handle(name string, r Route) {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	d.routes[name] = r
-}
+func (d *Door) Handle(name string, r Route) { d.routes[name] = r }
 
 // Touch sets fn, which the door calls on each post that passes its checks: the hub's idle timer (H11).
-func (d *Door) Touch(fn func()) { d.mu.Lock(); d.touch = fn; d.mu.Unlock() }
+func (d *Door) Touch(fn func()) { d.touch = fn }
 
 // Alive is the path on which the door says that SE runs: a GET with no token gets 204. Its answer holds nothing but the
 // mark of Socket, and
@@ -82,23 +77,21 @@ const MarkHeader = "X-SE-Mark"
 // door's, 401 for a wrong token (in constant time), 415 for a body that is not JSON, 413 for a body over MaxBody,
 // 404 for no route.
 func (d *Door) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	d.mu.RLock()
-	cfg, touch, mark := d.cfg, d.touch, d.mark
-	d.mu.RUnlock()
+	here := terms.Addr(d.cfg.Port)
 	switch {
-	case r.Method == http.MethodGet && r.URL.Path == Alive && r.Host == terms.Addr(cfg.Port):
-		if mark != nil {
-			w.Header().Set(MarkHeader, mark())
+	case r.Method == http.MethodGet && r.URL.Path == Alive && r.Host == here:
+		if d.mark != nil {
+			w.Header().Set(MarkHeader, d.mark())
 		}
 		w.WriteHeader(http.StatusNoContent)
 		return
 	case r.Method != http.MethodPost:
 		http.Error(w, "POST only", http.StatusMethodNotAllowed)
 		return
-	case r.Host != terms.Addr(cfg.Port):
+	case r.Host != here:
 		http.Error(w, "wrong Host", http.StatusMisdirectedRequest)
 		return
-	case !tokenOK(r.Header.Get("Authorization"), cfg.Token):
+	case !tokenOK(r.Header.Get("Authorization"), d.cfg.Token):
 		http.Error(w, "wrong token", http.StatusUnauthorized)
 		return
 	}
@@ -116,21 +109,16 @@ func (d *Door) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	name, rest, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, "/"), "/")
-	d.mu.RLock()
 	route := d.routes[name]
-	d.mu.RUnlock()
 	if route == nil {
 		http.Error(w, "no route "+name, http.StatusNotFound)
 		return
 	}
-	if touch != nil {
-		touch()
+	if d.touch != nil {
+		d.touch()
 	}
 	answer := route(rest, body, r.Header.Get)
-	d.mu.RLock()
-	ending := d.ending
-	d.mu.RUnlock()
-	if ending {
+	if d.ending.Load() {
 		w.Header().Set("Connection", "close")
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -173,15 +161,10 @@ func (s Setup) socket() (net.Listener, terms.Config, error) {
 	var cfg terms.Config
 	isolated := s.Env[sio.HubDirEnv] != "" && !s.Again
 	if isolated {
-		rnd := s.Rand
-		if rnd == nil {
-			rnd = rand.Reader
-		}
-		token, err := terms.NewToken(rnd)
-		if err != nil {
+		var err error
+		if cfg.Token, err = terms.NewToken(cmp.Or(s.Rand, rand.Reader)); err != nil {
 			return nil, cfg, err
 		}
-		cfg.Token = token
 	} else {
 		b, err := s.Read(path)
 		if err != nil {
@@ -280,26 +263,21 @@ func Open(s Setup) (stop func(), err error) {
 }
 
 // conns are the connections with a post on its way or in hand.
-type conns struct {
-	mu sync.Mutex
-	m  map[net.Conn]bool
-}
+type conns struct{ sync.Map }
 
 // state follows a connection (http.Server.ConnState).
 func (c *conns) state(x net.Conn, s http.ConnState) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if s != http.StateNew && s != http.StateActive {
-		delete(c.m, x)
-		return
+	if s == http.StateNew || s == http.StateActive {
+		c.Store(x, true)
+	} else {
+		c.Delete(x)
 	}
-	if c.m == nil {
-		c.m = map[net.Conn]bool{}
-	}
-	c.m[x] = true
 }
 
-func (c *conns) any() bool { c.mu.Lock(); defer c.mu.Unlock(); return len(c.m) > 0 }
+func (c *conns) any() (some bool) {
+	c.Range(func(any, any) bool { some = true; return false })
+	return some
+}
 
 // letGo is how long a door that ends still serves, so that callers at work leave their kept connections.
 const letGo = 50 * time.Millisecond
@@ -340,11 +318,14 @@ func (s *Socket) listen(a string) (net.Listener, error) {
 		if open == nil {
 			open = Listener
 		}
-		var err error
-		ln, err = open(s.File)
-		for n := 1; err != nil && n < handTries; n++ {
-			clock.Real{}.Sleep(handPause)
-			ln, err = open(s.File)
+		for n := range handTries {
+			if n > 0 {
+				clock.Real{}.Sleep(handPause)
+			}
+			var err error
+			if ln, err = open(s.File); err == nil {
+				break
+			}
 		}
 		_ = s.File.Close()
 		s.File = nil

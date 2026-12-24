@@ -10,7 +10,6 @@ import (
 	"net/http"
 	"os"
 	"runtime"
-	"strconv"
 	"strings"
 	"time"
 
@@ -110,19 +109,25 @@ func withNotice(out, notice string) string {
 // errNoConfig: there is no hook.json, so no daemon can answer.
 var errNoConfig = errors.New("no hook.json")
 
-// ask posts in to the door of hook.json.
-func ask(w World, in []byte) ([]byte, error) {
-	b, err := w.Read(terms.ConfigPath(w.Env, w.GOOS, w.Home))
+// doorOf gives the config and the headers of a post to the door that hook.json names.
+func doorOf(read func(path string) ([]byte, error), env map[string]string, goos, home string) (terms.Config, http.Header, error) {
+	b, err := read(terms.ConfigPath(env, goos, home))
 	if err != nil {
-		return nil, errNoConfig
+		return terms.Config{}, nil, errNoConfig
 	}
 	c, err := terms.Decode(b)
-	if err != nil {
-		return nil, err
-	}
 	h := http.Header{}
 	h.Set("Authorization", "Bearer "+c.Token)
 	h.Set("Content-Type", "application/json")
+	return c, h, err
+}
+
+// ask posts in to the door of hook.json.
+func ask(w World, in []byte) ([]byte, error) {
+	c, h, err := doorOf(w.Read, w.Env, w.GOOS, w.Home)
+	if err != nil {
+		return nil, err
+	}
 	for hd, v := range terms.Headers() {
 		for k, s := range w.Env {
 			if s != "" && (k == v || w.GOOS == "windows" && strings.EqualFold(k, v)) { // Windows writes Path
@@ -130,7 +135,7 @@ func ask(w World, in []byte) ([]byte, error) {
 			}
 		}
 	}
-	url := "http://127.0.0.1:" + strconv.Itoa(c.Port) + "/hook/" + w.Harness
+	url := "http://" + terms.Addr(c.Port) + "/hook/" + w.Harness
 	if isStart(in) {
 		if err := w.Alive(url); err != nil {
 			return nil, err
