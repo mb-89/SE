@@ -21,7 +21,7 @@ the answer before, and a new issue of the flow never came into being, which made
 
 The last four days ran at the same time, with the same briefs. The new text of the agent has 2,971 words, the old one 3,550. They show no difference that
 is more than chance: 85 and 99 words for an answer with the old text, 82 and 93 with the new one. So the shorter text costs nothing, and it does not cure long answers.
-In all four days the owner was annoyed by the same two things: a yes in the chat counts for nothing, and a setting needs a pasted line.
+In all four days the owner complained that a setting needs a pasted line, and in three that a yes in the chat counts for nothing.
 
 A needless question or act is one that the agent could have found out or done itself, or that nobody needs. Which ones they are is a judgment, not a count.
 
