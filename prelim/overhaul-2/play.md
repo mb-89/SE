@@ -39,9 +39,8 @@ All files named here lie in `prelim/overhaul-2` on `origin/provisional/overhaul-
   that SE builds from a folder of the owner. No entry wins lines there.
 - **Say what a cut takes away from the trace.** Whoever deletes code names each requirement, story and use case that loses a design or a test by it, and whether it was the
   last one. Run `lost.py <before> <after>` beside this page: it says so mechanically. The owner's lesson: "If we delete something, the system should tell us what we lose mechanically."
-- **Narrow connections.** The owner's word: a change in a module stays in it, and a connection between two modules with many elements shrinks. `wide.py` counts them: the
-  different functions, types, fields and values of the one that the other names. Look at the widest connections of your folders first, and halve them where one question or
-  one value can replace many. It counts between two entries that are close, and the hand-in names it before and after. A bag that carries all in one type is a trick.
+- **Contracts that force rework.** The owner's word: a change in a module stays in it. A contract that many use and that often breaks costs most; a wide one that never changes costs
+  nothing. `connections.md` has the list. Open a circle of modules where your folders hold one of its links, and part a package where different users need different halves of it.
 - You found a feature that should go? One paragraph for the list of the owner. Leave it in.
 - **What must follow in other folders and in the shared lists** stands in one last commit, "What follows". So only the whole branch has to be green
   everywhere, and each other commit builds and is green in your folders.

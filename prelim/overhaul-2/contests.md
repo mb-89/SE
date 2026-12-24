@@ -167,16 +167,20 @@ This is what depends on what. In the tournament each group of folders goes throu
   58 MB, is counted apart. Taking it out needs a force push, new names for all commits, and new clones for everybody. Agents
   can clone only the newest state: 6 MB.
 
-## 9. Narrow connections
+## 9. Contracts that force rework
 
-The challenge of the owner, for this overhaul where a wave has room, and for each later one: "Module changes need to stay local. Every connection that has many elements: reduce."
+The owner: "It's more about if a contract touches a lot so every time we touch it a lot gets reworked. In terms of interconnection matrices: if they are non-connected
+blocks, they should be split up. Weakly connected: maybe rework to split up?" `connections.md` has the first measure. `wide.py` is only a hint now.
 
-- **Number:** the elements that cross from one module into another, by `wide.py`: functions, methods, types, fields and values that the first one names. At the start 1,689 over 172 connections between
-  two modules, and 3,760 into the kit that all share. The widest: `app` to `state` with 77, `app` to `learn` with 71, `state` to `work` with 55.
-- **Goal:** half of each of the ten widest.
-- **Allowed:** one question in place of many reads, one value that says what the other side needs, a part that moves to the side that uses it.
-- **Not allowed:** one type that carries everything, a call by a text that hides a name, a copy of a rule on both sides.
-- **Wins:** the fewest elements over the widest connections. Then 3 of 10 changes from the history are done again: how many modules does each touch?
+- **Number:** the reach of a change (`fair.py`), the one of contest 3. `matrix.py` says with the same history where it comes from: for each contract how often it broke, what hangs on it,
+  and what was reworked in fact. There is no second number beside the reach.
+- **The bound:** the same commits counted by declarations and not by packages. What lies between the two is what parting can win at most.
+- **Blocks with no link** are parted at once, with a review and no contest. **Weak links** get a row each: the names that hold them, and the points without them. One that clearly pays is
+  cut. A close call, or one that changes what somebody sees, becomes a proposal for the retro with the matrix as a picture. **Strong blocks** stay, or join when they always change together.
+- **Circles:** modules that need each other in a circle cannot be changed alone. `matrix.py --circles` names the fewest uses that open each one. The goal is none.
+- **Goal:** half. A name in a third place that everybody uses wins nothing, for the way goes through it. A split whose halves change in the same commit wins nothing either, for the commit
+  touches both.
+- **For each overhaul:** run `matrix.py` with the picture first, part what has no link, open the circles, then play the contest on the packages at the top of its list.
 
 ## 8. A new look
 

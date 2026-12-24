@@ -1,0 +1,159 @@
+// uses prints who uses what in the program of SE, by declaration: one line for each pair,
+// "<package>.<declaration><TAB><package>.<declaration><TAB>s or b": s where the first one names the second in its own contract (the head of
+// a function, a type, the type of a value), b where only its body does. Then one line "@<TAB>package.declaration<TAB>file<TAB>lines" for each
+// declaration. A method and a field count as their type with a dot: "se/internal/io.Files.Read". matrix.py reads it.
+// It is a tool of the overhaul, no part of SE. It ends in .txt, for a second Go module here would join each se test.
+// Usage: put it as main.go into an empty folder outside the repository; go mod init uses; go mod tidy; go run . <checkout>/se > uses.txt
+package main
+
+import (
+	"fmt"
+	"go/ast"
+	"go/token"
+	"go/types"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+
+	"golang.org/x/tools/go/packages"
+)
+
+func main() {
+	dir, _ := filepath.Abs(os.Args[1])
+	fset := token.NewFileSet()
+	ps, err := packages.Load(&packages.Config{Mode: packages.NeedName | packages.NeedSyntax | packages.NeedTypes | packages.NeedTypesInfo | packages.NeedImports | packages.NeedDeps | packages.NeedFiles, Dir: dir, Fset: fset}, "./...")
+	if err != nil {
+		panic(err)
+	}
+	packages.PrintErrors(ps)
+	in := func(p *types.Package) bool { return p != nil && (p.Path() == "se" || strings.HasPrefix(p.Path(), "se/")) }
+	// name gives the declaration of an object: a method and a field with their type.
+	fields := map[types.Object]string{}
+	for _, p := range ps {
+		for _, n := range p.Types.Scope().Names() {
+			if t, ok := p.Types.Scope().Lookup(n).(*types.TypeName); ok {
+				var walk func(types.Type)
+				walk = func(u types.Type) {
+					switch u := u.(type) {
+					case *types.Struct:
+						for i := 0; i < u.NumFields(); i++ {
+							if f := u.Field(i); fields[f] == "" {
+								fields[f] = n + "." + f.Name()
+								walk(f.Type())
+							}
+						}
+					case *types.Interface:
+						for i := 0; i < u.NumExplicitMethods(); i++ {
+							fields[u.ExplicitMethod(i)] = n + "." + u.ExplicitMethod(i).Name()
+						}
+					case *types.Slice:
+						walk(u.Elem())
+					case *types.Map:
+						walk(u.Elem())
+					}
+				}
+				walk(t.Type().Underlying())
+			}
+		}
+	}
+	name := func(o types.Object) string {
+		if o == nil || !in(o.Pkg()) {
+			return ""
+		}
+		if f, ok := o.(*types.Func); ok {
+			o = f.Origin()
+			if r := f.Type().(*types.Signature).Recv(); r != nil && fields[o] == "" {
+				t := r.Type()
+				if q, ok := t.(*types.Pointer); ok {
+					t = q.Elem()
+				}
+				if n, ok := t.(*types.Named); ok {
+					return o.Pkg().Path() + "." + n.Obj().Name() + "." + o.Name()
+				}
+			}
+		}
+		if v, ok := o.(*types.Var); ok {
+			o = v.Origin()
+		}
+		if f := fields[o]; f != "" {
+			return o.Pkg().Path() + "." + f
+		}
+		if o.Parent() == o.Pkg().Scope() {
+			return o.Pkg().Path() + "." + o.Name()
+		}
+		return ""
+	}
+	out := map[string]bool{}
+	for _, p := range ps {
+		for _, f := range p.Syntax {
+			rel, err := filepath.Rel(dir, fset.Position(f.Pos()).Filename)
+			if err != nil || strings.HasPrefix(rel, "..") {
+				continue
+			}
+			look := func(from string, n ast.Node, kind string) {
+				if n == nil {
+					return
+				}
+				ast.Inspect(n, func(n ast.Node) bool {
+					if id, ok := n.(*ast.Ident); ok {
+						if to := name(p.TypesInfo.Uses[id]); to != "" && to != from {
+							out[from+"\t"+to+"\t"+kind] = true
+						}
+					}
+					return true
+				})
+			}
+			at := func(from string, n ast.Node) {
+				a, b := fset.Position(n.Pos()).Line, fset.Position(n.End()).Line
+				out[fmt.Sprintf("@\t%s\tse/%s\t%d", from, filepath.ToSlash(rel), b-a+1)] = true
+			}
+			for _, d := range f.Decls {
+				switch d := d.(type) {
+				case *ast.FuncDecl:
+					from := name(p.TypesInfo.Defs[d.Name])
+					if from == "" {
+						from = p.PkgPath + "." + d.Name.Name + "@" + filepath.Base(rel)
+					}
+					at(from, d)
+					if d.Recv != nil {
+						look(from, d.Recv, "s")
+					}
+					look(from, d.Type, "s")
+					if d.Body != nil {
+						look(from, d.Body, "b")
+					}
+				case *ast.GenDecl:
+					for _, s := range d.Specs {
+						switch s := s.(type) {
+						case *ast.TypeSpec:
+							from := p.PkgPath + "." + s.Name.Name
+							at(from, s)
+							look(from, s.Type, "s")
+						case *ast.ValueSpec:
+							for _, n := range s.Names {
+								from := p.PkgPath + "." + n.Name
+								if n.Name == "_" {
+									from += "@" + filepath.Base(rel)
+								}
+								at(from, s)
+								if s.Type != nil {
+									look(from, s.Type, "s")
+								}
+								for _, v := range s.Values {
+									look(from, v, "b")
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	var ls []string
+	for l := range out {
+		ls = append(ls, l)
+	}
+	sort.Strings(ls)
+	fmt.Println(strings.Join(ls, "\n"))
+}

@@ -1,0 +1,98 @@
+# Contracts that force rework, and the blocks of SE
+
+**Bottom line.** Hardly any part of SE can be split off with no work: only three packages hold parts that have no link. The real find is a circle. 16 modules with 60 % of the
+program need each other, so none of them can be changed, built or tested alone. Only 36 uses hold that circle, and 9 of its 12 links are five names or fewer. Do these first:
+
+1. **Open the circle.** 12 links, most of them one name in the wrong place. No feature changes.
+2. **Part the three packages** with no link between their halves: `msg`, `io/harness`, `mcp`. Together 0.3 points of reach.
+3. **Then the contests** on the packages where parting pays most: the doors (`io`, under way), `checks`, `resolve`, `io/files`, `state`, `cli`.
+
+Measured at 3d80a9f4f, over 1,186 different commits of the last two weeks, with `matrix.py`.
+
+## What a change costs
+
+When a commit touches a package, on average 34 % of SE hangs on that package. At the start of the contests it was 42 % over the same commits. If we count what hangs on the very
+functions and types that changed, it is 5 %. So most of the reach is no real need: it comes from packages that hold things together which have different users. Parting can win
+at most what lies between the two numbers.
+
+A contract itself seldom breaks: most changes add something or stay inside. When one breaks, the same commit has to rework other modules. The ten with the most rework:
+
+| Contract | What it is | Broke, in two weeks | Modules that it reaches | Places reworked in other modules |
+|---|---|---|---|---|
+| `state` | The state of the steps, the settings in force, checkpoints | 62 times | 6 | 291 |
+| `api` | Small shared words, such as the levels of a finding | 7 | 5 | 222 |
+| `resolve` | The manifests of the modules, read into one register | 25 | 15 | 215 |
+| `cli` | Answers and refusals of a command | 43 | 10 | 170 |
+| `msg` | The messages between modules | few | 35 | 148 |
+| `io` | The doors to files, Git, clock, network | 15 | 33 | 131 |
+| `hub` | The program that connects the modules | 155 | 2 | 123 |
+| `checks` | The findings and their rules | 142 | 4 | 117 |
+| `vc` | Checkpoints and IDs in Git | - | - | 93 |
+| `work/state` | What waits, and for whom | 14 | 5 | 75 |
+
+The last column is counted by names, so it is about right and not exact. `hub` breaks most often, but nearly nobody outside sees it: that is how it should be.
+
+## Where parting pays
+
+Points of reach that lie between "by packages" and "by declarations". One package can win a part of it, never all.
+
+| Package | Points | Touched by commits | Of SE hangs on it |
+|---|---|---|---|
+| `io` | 6.8 | 111 | 91 % |
+| `checks` | 4.0 | 234 | 24 % |
+| `resolve` | 3.7 | 80 | 64 % |
+| `io/files` | 3.1 | 64 | 60 % |
+| `state` | 3.0 | 145 | 27 % |
+| `cli` | 2.6 | 81 | 41 % |
+| `msg` | 2.1 | 28 | 95 % |
+| `vc` | 2.0 | 54 | 45 % |
+| `work/state` | 1.9 | 61 | 41 % |
+| `install` | 1.9 | 76 | 31 % |
+
+One cut alone wins little: the best single one, out of `state`, 1.4 points. The way through another package stays open until several are cut. So a contest needs a plan for a few at once.
+
+## The circle of 16
+
+`agent checks cli install items land learn lsp process release sedoc sentinel settings state testsel work`. These links close it:
+
+| From | To | What it takes from there |
+|---|---|---|
+| `release` | `sentinel` | the name of the module |
+| `work` | `checks` | one question: is this file a test |
+| `sedoc` | `settings` | the folders that stand for a component |
+| `sentinel` | `land` | one question on commits beyond the main branch |
+| `work` | `process` | two names of files |
+| `learn` | `sentinel` | one question: is this line a script |
+| `learn` | `install` | which agent is installed |
+| `sentinel` | `testsel` | two questions on tests started by hand |
+| `agent` | `install` | the installed version and its date |
+| `work` | `state` | four names on merges |
+| `sentinel` | `checks` | five questions on a changed text |
+| `state` | `install` | twelve names: the folders that a person builds from |
+
+Each one is a small thing that belongs further down, or a question that the caller can hand in. Only the last is work. A smaller circle of five (`api io module msg resolve`) hangs on four
+uses, and `pages` with the pages of the process on 26.
+
+## The matrix
+
+`matrix.svg`: a row uses the column, dark means many uses, and the number is how many commits changed both. All marks right of the grey line close a circle.
+
+## Always together
+
+`hub` and `module` changed together in 30 of 32 commits, `settings` and `settings/settingsfile` in 11 of 13. These are parts of one thing: a border between them saves nothing, and
+nobody should part them further.
+
+## As a part of each overhaul
+
+1. Run `matrix.py` with `--circles --split 16 --picture`. It reads the history once; SE itself reads none.
+2. Part what has no link. Open the circles. Both need a review and no contest.
+3. Play the contest on the top of the list, a few packages at once. The number stays the reach (`fair.py`). A split whose halves change in the same commit wins nothing there, and neither does
+   a name that moves to a third place which everybody uses.
+4. Close calls go into the retro, with the picture.
+
+## What was not measured
+
+- The messages between modules as contracts of their own. `contracts.cue` changed in 102 commits in two weeks. The widest message is `settings/effective` with 13 modules, then `log/append` with 11.
+- The formats of files and items (`se/std` changed in 43 commits).
+- A change of behaviour behind an unchanged head of a function, and a use by text.
+- About 5,000 changed declarations have no place today, because they are gone. They count in "places reworked", not in the rest.
