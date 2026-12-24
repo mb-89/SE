@@ -1,6 +1,7 @@
 package tests
 
 import (
+	"errors"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -47,38 +48,33 @@ func TestTheRulesLoadIntoEachPrompt(t *testing.T) {
 	}
 }
 
-// No build says that a test reads the text of an agent from the disk, so .github/checks.yaml names each such test: a changed sentence
-// runs them, and not each test of SE. This test finds the ones that name a text. One that walks a folder must be put there by hand.
+// se test finds the tests that read a changed text from the disk by the paths in their code (testsel, textReaders). It does not look into
+// the test kits and the helpers of se/tests, so a kit names no path that leads out of its folder: the test that uses it hands the path in.
 // serves: C10
-func TestTheListNamesEachReaderOfAnAgentText(t *testing.T) {
-	list, err := os.ReadFile("../../.github/checks.yaml")
-	if err != nil {
-		t.Fatal(err)
+func TestNoTestKitReadsTheTree(t *testing.T) {
+	leads := regexp.MustCompile("[\"`/]\\.\\.[\"`/]|\\b(Getwd|runtime\\.Caller)\\b|show-toplevel|Command\\(\"go\"")
+	may := map[string]string{
+		"../internal/testkit/golden/golden.go": "it reads the testdata of the test that calls it",
+		"../internal/testkit/hubkit/hubkit.go": "it reads the contracts, and each test that uses it is built with them",
 	}
-	text := regexp.MustCompile("[\"`]((?:\\.\\./)*agents|(?:\\.\\./)+[a-z/]+/agents)/[a-z-]+\\.md[\"`]")
-	built := "se/internal/install/" // its build holds the texts
-	found := 0
-	err = filepath.WalkDir("..", func(p string, d fs.DirEntry, err error) error {
-		if err != nil || !strings.HasSuffix(p, "_test.go") {
+	kits := 0
+	look := func(p string, d fs.DirEntry, err error) error {
+		if err != nil || !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go") {
 			return err
 		}
 		b, err := os.ReadFile(p)
-		if err != nil {
-			return err
+		if strings.Contains(string(b), "\npackage main\n") {
+			return err // a command, no kit
 		}
-		name := "se" + strings.TrimPrefix(filepath.ToSlash(p), "..")
-		for _, m := range text.FindAllString(string(b), -1) {
-			if _, err := os.Stat(filepath.Join(filepath.Dir(p), strings.Trim(m, "\"`"))); err != nil {
-				continue // the path of another tree
-			}
-			found++
-			if !strings.Contains(string(list), "- "+name+"\n") && !strings.HasPrefix(name, built) {
-				t.Errorf("%s reads %s; name it at the check \"texts of the agents\" in .github/checks.yaml", name, m)
-			}
+		kits++
+		name := filepath.ToSlash(p)
+		if at := leads.Find(regexp.MustCompile(`(?m)^\s*//.*`).ReplaceAll(b, nil)); (at != nil) != (may[name] != "") {
+			t.Errorf("%s: it leads out of its folder with %q, and the reason for it is %q", name, at, may[name])
 		}
-		return nil
-	})
-	if err != nil || found < 5 {
-		t.Fatalf("%d readers found, %v", found, err)
+		return err
+	}
+	err := errors.Join(filepath.WalkDir("../internal/testkit", look), filepath.WalkDir(".", look))
+	if err != nil || kits < 10 {
+		t.Fatalf("%d files of kits, %v", kits, err)
 	}
 }

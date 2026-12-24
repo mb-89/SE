@@ -3,6 +3,7 @@ package testsel
 import (
 	"io/fs"
 	"os"
+	"path"
 	"slices"
 	"strings"
 	"testing"
@@ -132,6 +133,74 @@ func TestAPackageSharesItsPath(t *testing.T) {
 	got := foldersRead(pkg)
 	if !slices.Contains(got["se/tests/items_test.go"], ".") || got["se/tests/runner_test.go"] != nil {
 		t.Errorf("items_test.go walks %q and runner_test.go %q; want the whole tree, and nothing", got["se/tests/items_test.go"], got["se/tests/runner_test.go"])
+	}
+}
+
+// Which tests can read a text that the program holds (reading): by the paths in their code, and in what that code names.
+// serves: C10
+func TestWhichTestsReadAText(t *testing.T) {
+	const text = "se/internal/m/agents/a.md"
+	for name, c := range map[string]struct {
+		file, code string
+		want       bool
+	}{
+		"it names the text":              {"x/x_test.go", "func TestA(t *testing.T) { os.ReadFile(`../m/agents/a.md`) }", true},
+		"it names another text":          {"x/x_test.go", "func TestA(t *testing.T) { os.ReadFile(`../m/agents/b.md`) }", false},
+		"it walks a folder above it":     {"x/x_test.go", "func TestA(t *testing.T) { filepath.WalkDir(`../..`, f) }", true},
+		"it walks a folder beside it":    {"x/x_test.go", "func TestA(t *testing.T) { filepath.WalkDir(`../n`, f) }", false},
+		"a pattern":                      {"x/x_test.go", "func TestA(t *testing.T) { filepath.Glob(`../*/agents/*.md`) }", true},
+		"the parts of a path":            {"x/x_test.go", "func TestA(t *testing.T) { files.Real{Root: filepath.Join(`..`, `..`)}.List() }", true},
+		"a path that climbs later":       {"x/x_test.go", "func TestA(t *testing.T) { os.DirFS(`testdata/../..`) }", true},
+		"a constant holds the path":      {"x/x_test.go", "const top = `../..`\nfunc TestA(t *testing.T) { os.DirFS(top) }", true},
+		"a helper of a helper walks":     {"x/x_test.go", "func a() { b() }\nfunc b() { filepath.WalkDir(`..`, f) }\nfunc TestA(t *testing.T) { a() }", true},
+		"a method of the package walks":  {"x/x_test.go", "func (w w) all() { filepath.WalkDir(`..`, f) }\nfunc TestA(t *testing.T) { w{}.all() }", true},
+		"another test walks":             {"x/x_test.go", "func TestB(t *testing.T) { filepath.WalkDir(`..`, f) }\nfunc TestA(t *testing.T) {}", false},
+		"TestMain goes there":            {"x/x_test.go", "func TestMain(m *testing.M) { os.Chdir(`..`) }\nfunc TestA(t *testing.T) {}", true},
+		"a variable with no name does":   {"x/x_test.go", "var _ = os.DirFS(`..`)\nfunc TestA(t *testing.T) {}", true},
+		"it asks where it runs":          {"x/x_test.go", "func TestA(t *testing.T) { d, _ := os.Getwd(); _ = d }", true},
+		"it builds a program":            {"x/x_test.go", "func TestA(t *testing.T) { exec.Command(\"go\", \"build\", \"se/cmd/se\") }", true},
+		"the text lies below the folder": {"m/x_test.go", "func TestA(t *testing.T) { os.ReadFile(`agents/a.md`) }", true},
+		"it reads nothing":               {"x/x_test.go", "func TestA(t *testing.T) {}", false},
+	} {
+		at, got := "se/internal/"+c.file, map[string]bool{}
+		err := reading(path.Dir(at), map[string][]byte{at: []byte("package x\n\n" + c.code + "\n")}, []string{text}, got)
+		if err != nil || got[at+"::TestA"] != c.want {
+			t.Errorf("%s: %v, %v; want %v", name, got, err, c.want)
+		}
+	}
+}
+
+// Only a text that a program holds, or held, touches the tests that read it: a text beside the code does not.
+func TestWhichTextsTouchTheirReaders(t *testing.T) {
+	l := listing{Plain: map[string]goPackage{"m": {EmbedFiles: []string{"a.md"}}}, Dirs: map[string]string{"m": "se/m"}}
+	changed := []string{"se/m/a.md", "se/m/README.md", "se/m/gone.md", "se/m/gone.go", "docs/gone.md"}
+	gone := map[string]string{"se/m/gone.md": "se/m", "se/m/gone.go": "se/m", "docs/gone.md": "."}
+	if got := l.texts("se", changed, gone); !slices.Equal(got, []string{"se/m/a.md", "se/m/gone.md"}) {
+		t.Errorf("%q", got)
+	}
+}
+
+// A changed text that a program holds runs the test that reads it from the disk, though no build says so, and its pass holds for that text alone.
+// serves: C10
+func TestAChangedTextRunsItsReaders(t *testing.T) {
+	x, tree, p, _ := goWorld(t)
+	var runs []string
+	p.TeachProgram("go", goPasses(&runs, nil))
+	list := strings.Replace(goList, `"Dir": "/r/a", "GoFiles": ["a.go"], "T`, `"Dir": "/r/a", "GoFiles": ["a.go"], "EmbedFiles": ["page.html"], "T`, 1)
+	p.Teach(programs.Line("go", goListArgs()), sio.Result{Stdout: list})
+	_ = tree.Seed("a/page.html", []byte("0\n"))
+	_ = tree.Seed("b/b_test.go", []byte("package b_test\n\nimport \"testing\"\n\nfunc TestB(t *testing.T) { filepath.WalkDir(\"../a\", look) }\n"))
+	if _, err := x.VCS.(*vcs.Fake).CommitAll("all", false); err != nil {
+		t.Fatal(err)
+	}
+	for i, c := range []struct {
+		text string
+		runs bool
+	}{{"1", true}, {"1", false}, {"2", true}} {
+		_ = tree.Seed("a/page.html", []byte(c.text+"\n"))
+		if got := ranNow(x, &runs); strings.Contains(strings.Join(got, " "), "TestB") != c.runs {
+			t.Errorf("run %d: %q; want the reader: %v", i, got, c.runs)
+		}
 	}
 }
 

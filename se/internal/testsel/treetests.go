@@ -2,6 +2,9 @@ package testsel
 
 import (
 	"errors"
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"maps"
 	"path"
 	"regexp"
@@ -19,8 +22,8 @@ import (
 // its own tables, which its package holds.
 var walksFolder = regexp.MustCompile(`\bWalkDir\(|\bfilepath\.Walk\(|\bCopyFS\(|\bGlob\(|\bReadDir\(|"ls-files"`)
 
-// climbs is a path in the code that leads out of its folder: "../../stories", or the parts of a Join: "..", "..", "stories".
-var climbs = regexp.MustCompile("[\"`]\\.\\.(?:/[^\"`\n]*)?[\"`](?:\\s*,\\s*[\"`][^\"`\n]*[\"`])*")
+// climbs is a path in the code that leads out of its folder: "../../stories", "testdata/../../x", or the parts of a Join: "..", "stories".
+var climbs = regexp.MustCompile("[\"`](?:[^\"`\n]*/)?\\.\\.(?:/[^\"`\n]*)?[\"`](?:\\s*,\\s*[\"`][^\"`\n]*[\"`])*")
 
 var aText = regexp.MustCompile("[\"`]([^\"`\n]*)[\"`]")
 
@@ -91,6 +94,102 @@ func walked(x sio.IO, base string, changed []string) (map[string]bool, error) {
 	return out, nil
 }
 
+// anywhere is a sign in a test's code that it finds its files with no path that climbs: from the place it runs in, or through a program of
+// go, which reads what it builds.
+var anywhere = regexp.MustCompile(`\bGetwd\b|\bruntime\.Caller|show-toplevel|\bCommand\("go"`)
+
+// textReaders gives the ids of the tests of the packages of l that can read one of the texts from the disk (reading). The packages of a test kit
+// are not looked at: TestNoTestKitReadsTheTree holds them.
+func textReaders(x sio.IO, l listing, texts []string) (map[string]bool, error) {
+	out := map[string]bool{}
+	if len(texts) == 0 {
+		return out, nil
+	}
+	for ip, p := range l.Plain {
+		code := map[string][]byte{}
+		for _, f := range slices.Concat(p.TestGoFiles, p.XTestGoFiles) {
+			at := path.Join(l.Dirs[ip], f)
+			b, err := x.Files.Read(at)
+			if err != nil {
+				return nil, err
+			}
+			code[at] = b
+		}
+		if err := reading(l.Dirs[ip], code, texts, out); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+// reading puts into out the id of each test in the code of the package in the folder dir that can read one of the texts. It is on the strict
+// side: a test counts when a text lies below the folder, or when its code, or code of its package that it names, step by step, has a path that
+// climbs to the text or to a folder that holds it, or can be anywhere. What stands in init, TestMain and a variable with no name counts for each
+// test.
+func reading(dir string, code map[string][]byte, texts []string, out map[string]bool) error {
+	names, reads := map[string][]string{}, map[string]bool{} // by the name of what stands at the top of a file: the names in it, and whether it can read a text
+	var ids []string
+	for at, b := range code {
+		fset := token.NewFileSet()
+		file, err := parser.ParseFile(fset, at, b, parser.SkipObjectResolution)
+		if err != nil {
+			return err
+		}
+		for _, d := range file.Decls {
+			part := b[fset.Position(d.Pos()).Offset:fset.Position(d.End()).Offset]
+			can := holds(dir, texts) || anywhere.Match(part) || slices.ContainsFunc(outside(at, part), func(to string) bool { return holds(to, texts) })
+			var in []string
+			ast.Inspect(d, func(n ast.Node) bool {
+				if id, ok := n.(*ast.Ident); ok {
+					in = append(in, id.Name)
+				}
+				return true
+			})
+			for _, name := range tops(d) {
+				names[name], reads[name] = append(names[name], in...), reads[name] || can
+				ids = append(ids, at+"::"+name)
+			}
+		}
+	}
+	for _, id := range ids {
+		_, name, _ := strings.Cut(id, "::")
+		met := map[string]bool{}
+		for todo := []string{name, "init", "TestMain", "_"}; len(todo) > 0 && !out[id]; todo = todo[1:] {
+			if n := todo[0]; !met[n] {
+				met[n], out[id] = true, reads[n]
+				todo = append(todo, names[n]...)
+			}
+		}
+	}
+	return nil
+}
+
+// tops gives the names that the declaration d gives: its function or method, or its constants and variables.
+func tops(d ast.Decl) (out []string) {
+	if fn, ok := d.(*ast.FuncDecl); ok {
+		return []string{fn.Name.Name}
+	}
+	for _, spec := range d.(*ast.GenDecl).Specs {
+		switch v := spec.(type) {
+		case *ast.TypeSpec:
+			out = append(out, v.Name.Name)
+		case *ast.ValueSpec:
+			for _, n := range v.Names {
+				out = append(out, n.Name)
+			}
+		}
+	}
+	return out
+}
+
+// holds says whether one of the files is the place at, lies below it, or has its pattern; "." is the whole tree.
+func holds(at string, files []string) bool {
+	return slices.ContainsFunc(files, func(f string) bool {
+		like, _ := path.Match(at, f)
+		return like || under(f, at)
+	})
+}
+
 // treeTests gives the Go test files that walk a folder in which one of the files came or went.
 func treeTests(x sio.IO, moved []string) (map[string]bool, error) {
 	out := map[string]bool{}
@@ -121,12 +220,7 @@ func treeTests(x sio.IO, moved []string) (map[string]bool, error) {
 	}
 	for _, pkg := range pkgs {
 		for p, folders := range foldersRead(pkg) {
-			if slices.ContainsFunc(folders, func(dir string) bool {
-				return slices.ContainsFunc(moved, func(m string) bool {
-					like, _ := path.Match(dir, m)
-					return dir == "." || like || strings.HasPrefix(m, dir+"/")
-				})
-			}) {
+			if slices.ContainsFunc(folders, func(dir string) bool { return holds(dir, moved) }) {
 				out[p] = true
 			}
 		}
