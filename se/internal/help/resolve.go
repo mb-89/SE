@@ -64,15 +64,6 @@ func SettingsOf(v sio.Value, chat string) ([]*msg.Settings, error) {
 	return out, nil
 }
 
-// ReadSettings reads one settings message from its bytes. A newer major version is refused with Q5.
-func ReadSettings(data []byte) (*msg.Settings, error) {
-	s := &msg.Settings{}
-	if err := msg.DecodeInto(data, s); err != nil {
-		return nil, err
-	}
-	return s, nil
-}
-
 // Resolve answers a question that names a setting key or a template field (EX1.3 bless: se help <name>). It says
 // false for any other question; EX1.1's search answers that. The rule for a dotted word, in this order: a setting key
 // is a setting; a help entry's topic is that entry; a first part that names a template of ts is a field; a first part
