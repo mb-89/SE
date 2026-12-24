@@ -13,6 +13,7 @@ import (
 	"se/internal/cli"
 	"se/internal/io/files"
 	"se/internal/resolve"
+	"se/internal/testkit/real"
 )
 
 // built is a release source that offers SE 7.4.0, Git 2.43 and this build's programs se and se-hook.
@@ -37,13 +38,7 @@ type initLine struct {
 // agent se:se, a skill per session word, the MCP server se connected and the hooks; after remove --all nothing of
 // it loads. The model's address is a closed local port, so no model call is made.
 func TestRealPluginLoads(t *testing.T) {
-	if os.Getenv("SE_REAL") != "1" {
-		t.Skip("SE_REAL=1 runs the real Claude Code")
-	}
-	claude, err := exec.LookPath("claude")
-	if err != nil {
-		t.Skip("no claude on the path")
-	}
+	claude, env := real.FreeAgent(t, "SE_HUB_OFF=1")
 	bin := t.TempDir()
 	build := exec.Command("go", "build", "-o", bin+"/", "se/cmd/se", "se/cmd/se-hook")
 	if out, err := build.CombinedOutput(); err != nil {
@@ -63,8 +58,7 @@ func TestRealPluginLoads(t *testing.T) {
 		cmd := exec.Command(claude, "-p", "/se:cfg get guard.*", "--output-format", "stream-json", "--verbose",
 			"--max-turns", "1")
 		cmd.Dir = proj
-		cmd.Env = append(os.Environ(), "CLAUDE_CONFIG_DIR="+home+"/.claude", "ANTHROPIC_BASE_URL=http://127.0.0.1:9",
-			"SE_HUB_OFF=1")
+		cmd.Env = append(slices.Clone(env), "CLAUDE_CONFIG_DIR="+home+"/.claude")
 		cmd.Stdin = strings.NewReader("")
 		pipe, err := cmd.StdoutPipe()
 		if err != nil {
