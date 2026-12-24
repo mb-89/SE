@@ -2,6 +2,7 @@ package line
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"se/internal/process/guards/shell"
@@ -55,5 +56,18 @@ func TestRecord(t *testing.T) {
 		if got := Record(runs, text, read); got != want {
 			t.Errorf("%s: %q, want %q", text, got, want)
 		}
+	}
+}
+
+// The words of a long message name no file: SE opens only what the commands of the line name.
+func TestRecordOpensNoWordOfTheMessage(t *testing.T) {
+	text := "cat head.txt - <<'EOF' | git commit -F -\n" + strings.Repeat("a line of the message\n", 400) + "EOF"
+	runs, err := shell.Runs(text, shell.Bash, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	opened := map[string]int{}
+	if got := Record(runs, text, func(p string) ([]byte, error) { opened[p]++; return nil, errors.New("no file") }); got != "" || opened["head.txt"] != 1 || len(opened) > 6 {
+		t.Errorf("%q, opened %v; want head.txt and the words of the two commands", got, opened)
 	}
 }

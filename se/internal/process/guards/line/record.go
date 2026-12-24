@@ -13,6 +13,8 @@ import (
 var (
 	// shortFile are short options of which the last one names the file of the message, as in -qaF.
 	shortFile = regexp.MustCompile(`^-[a-zA-Z]+[Ft]$`)
+	// fromFile is a file that a command reads as its standard input.
+	fromFile = regexp.MustCompile(`(?:^|[^<])<[ \t]*["']?([^\s<>|;&()"']+)`)
 	// recordLine is a line that Git reads as a trailer of SE. An option can stand before it in its word, and a line break can
 	// be written as \n, for printf.
 	recordLine = regexp.MustCompile(`(?m)(?:^|\\n|^-[a-zA-Z]+|^--[a-z-]+=)[ \t"']*(SE-[A-Za-z][A-Za-z-]*)[ \t]*[:=]`)
@@ -89,8 +91,18 @@ func Record(runs []shell.Run, text string, read func(p string) ([]byte, error)) 
 		if n := in(text); n != "" { // a here-document, or the text of a printf
 			return n
 		}
-		for _, w := range strings.FieldsFunc(text, func(c rune) bool { return strings.ContainsRune(" \t\n<>|;&()\"'", c) }) {
-			if n := file(w); n != "" {
+		seen := map[string]bool{}
+		for _, o := range runs { // what a command of the line can read into it; the words of the message itself name no file
+			for _, w := range o.Words {
+				if n := ""; !seen[w] {
+					if seen[w], n = true, file(w); n != "" {
+						return n
+					}
+				}
+			}
+		}
+		for _, m := range fromFile.FindAllStringSubmatch(text, -1) {
+			if n := file(m[1]); n != "" {
 				return n
 			}
 		}
