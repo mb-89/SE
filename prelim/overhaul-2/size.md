@@ -1,40 +1,42 @@
 # How big the repository is
 
-**Bottom line.** The repository had 340,217 lines and 15.3 MB. It now has 322,571 lines and 14.6 MB: five copies and made files are gone, and code
-that no program called. Nearly three quarters of the lines are Go. Tests are more lines than the program they test. Of the bytes, five things that nobody has
-to keep hold 3.3 MB. They wait for a decision in the contests.
+**Bottom line.** The repository had 340,217 lines and 15.3 MB. The cuts took 17,646 lines and 0.7 MB: copies and made files, and code that no
+program called. With the work of three other branches it now has 323,149 lines and 14.6 MB. Nearly three quarters of the lines are Go. Tests are more lines
+than the program they test. Five more things hold 3.3 MB. Three of them, with 1.7 MB, go at the start of the overhaul. The other two stay: the copy
+of the flow tool, and the trace that this tool reads.
 
 ## What it consists of
 
 | Kind | Files | Lines before | Lines now | KB before | KB now |
 |---|---|---|---|---|---|
-| Tests in Go | 694 | 123,782 | 123,336 | 4,624 | 4,605 |
-| The program in Go | 526, before 530 | 110,624 | 109,635 | 3,709 | 3,679 |
+| Tests in Go | 699 | 123,782 | 123,853 | 4,624 | 4,632 |
+| The program in Go | 529 | 110,624 | 109,548 | 3,709 | 3,682 |
 | The copy of the flow tool | 2 | 25,185 | 25,185 | 1,548 | 1,548 |
-| Documents of the design and the build | 105 | 16,513 | 16,513 | 1,302 | 1,302 |
+| Documents of the design and the build | 107 | 16,513 | 16,734 | 1,302 | 1,317 |
 | One picture | 1 | 0 | 0 | 1,266 | 1,266 |
-| Manifests, contracts and other parts of the program | 69 | 8,966 | 8,936 | 451 | 450 |
+| Manifests, contracts and other parts of the program | 69 | 8,966 | 8,915 | 451 | 450 |
 | Cases of the requirements | 47 | 11,998 | 10,398 | 392 | 333 |
-| Generated and kept | 14, before 16 | 18,989 | 4,488 | 850 | 303 |
-| Test data | 148, before 150 | 4,902 | 4,825 | 254 | 251 |
-| Requirements, stories, use cases and risks | 203 | 5,523 | 5,523 | 249 | 249 |
+| Generated and kept | 13 | 18,989 | 4,451 | 850 | 302 |
+| Test data | 148 | 4,902 | 4,806 | 254 | 251 |
+| Requirements, stories, use cases and risks | 203 | 5,523 | 5,528 | 249 | 250 |
 | Forms, process and guidance that SE ships | 221 | 6,604 | 6,604 | 236 | 236 |
 | Pages written by scripts that are gone | 8 | 2,713 | 2,713 | 195 | 195 |
 | The listener of tool calls, a side tool | 23 | 2,904 | 2,904 | 100 | 100 |
-| Rules, settings and workflows | 27 | 1,514 | 1,511 | 77 | 77 |
+| Rules, settings and workflows | 27 | 1,514 | 1,510 | 77 | 77 |
 
-A KB is 1,000 bytes. The documents do not count this page and the lines that `gone.md` got.
+"Before" is the state before the cuts. "Now" is the head that joins the cuts with MOD2, own-hub-2 and smaller-rules, so it is not the cuts alone.
+A KB is 1,000 bytes. The size of obs-html stands in `size-obs-html.md`.
 
 ## The ten largest things that can go with nothing lost
 
 | Thing | KB | Lines | State |
 |---|---|---|---|
-| The copy of the flow tool, `.flow/flow.html` | 1,548 | 25,181 | Contest: fetch it by its hash. Then the first start needs the network. |
-| The picture `ch4/i2/box/box.png` | 1,266 | 0 | Contest: its facts stand in `box.yaml` beside it; the script that drew it is gone. |
+| The copy of the flow tool, `.flow/flow.html` | 1,548 | 25,181 | Stays: without it the first start needs the network. |
+| The picture `ch4/i2/box/box.png` | 1,266 | 0 | Goes at the overhaul: its facts stand in `box.yaml` beside it. |
 | The contract cases, `se/tests/contracts/cases.yaml` | 372 | 11,408 | Gone: the test makes them. |
-| 19 documents that no other file names | 201 | 2,565 | Contest: Git keeps them. |
-| Eight pages of scripts that are gone, in `ch6/i2` and `prelim` | 195 | 2,713 | Contest: a test still reads the table of `ch6/i2/plan.md`. |
-| The trace for the flow tool, `ch6/i2/trace65.json` | 138 | 677 | Contest: the flow tool reads the file, so it changes first. |
+| 19 documents that no other file names | 201 | 2,565 | Goes at the overhaul: Git keeps them. |
+| Eight pages of scripts that are gone, in `ch6/i2` and `prelim` | 195 | 2,713 | Goes at the overhaul: a test that reads `ch6/i2/plan.md` changes first. |
+| The trace for the flow tool, `ch6/i2/trace65.json` | 138 | 677 | Stays until the flow tool changes: it reads the file. |
 | The page of the contracts, `ch6/i2/contracts.md` | 114 | 1,496 | Gone: `go run ./tests/contracts/write contracts.md` makes it. |
 | The cases that nobody has written yet | 59 | 1,600 | Gone: the runner makes them. |
 | The descriptions in the list of the errors | 42 | 446 | Gone: they stand in the manifests. |
