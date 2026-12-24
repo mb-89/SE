@@ -290,7 +290,7 @@ func (f *forward) do(op, ws string, o module.Op, h sio.Hub) (none module.OpReply
 			}
 			// How long a caller waits is the caller's matter; the bus tells when a part is stuck, and the daemon then ends the
 			// process.
-			b, err = untilGone(gone, func() ([]byte, error) { return f.conn.Request(module.AskSubject(o.ID), b, askLimit(h, o.Name)) })
+			raw, err := untilGone(gone, func() ([]byte, error) { return f.conn.Request(module.AskSubject(o.ID), b, askLimit(h, o.Name)) })
 			if errors.Is(err, errGone) {
 				return nil, refused(errid.HubModuleStopped, "the module stopped while it answered; ask again", "a module answers each ask it takes",
 					"ask again; the hub starts the module again")
@@ -298,7 +298,7 @@ func (f *forward) do(op, ws string, o module.Op, h sio.Hub) (none module.OpReply
 			if err != nil {
 				return nil, err
 			}
-			r, err := module.ReadReply(b)
+			r, err := module.ReadReply(raw)
 			if err != nil {
 				return nil, err
 			}
