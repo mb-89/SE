@@ -4,7 +4,7 @@
 
 1. **Read** `play.md` and your brief. Each entry is one agent of yours with a clone of its own in your temp folder. Give it the two pages, its letter and its folder, and nothing else.
    Start all letters at the same time. Never tell one what another does, and give no hints. Write no entry yourself.
-2. **One machine for all.** The entries share 4 cores and 15 GB. Two full runs never go at the same time: take turns with a lock (`flock <temp folder>/full.lock se test --all`).
+2. **One machine for all.** The entries share 4 cores and 15 GB. Two full runs never go at the same time: take turns with a lock (`flock -o <temp folder>/full.lock se test --all`; with no `-o` a hub that the run leaves behind keeps the lock).
    Small tests may run side by side. Each entry has its own `HOME` for se, so that no two share a hub. Watch the free space: below 10 GB, delete old build caches that you made.
 3. **Each entry pushes its own branch,** `provisional/ovh-<group>-<stage>-<letter>`, at least once in 30 minutes. No force, no other branch. Nothing goes to main,
    `provisional/dev`, `provisional/contest-start` or `provisional/contest-wins`. No issue, comment, pull request or check on GitHub.
