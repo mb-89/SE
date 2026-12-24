@@ -9,22 +9,20 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"se/internal/testkit/real"
 )
 
 // sample is a module with a plain package, one with real programs, one with faults, and files of one system.
 func sample() map[string][]byte {
 	const real, plain = "{ os.Getenv(\"SE_REAL\") }\n", "{}\n"
 	return map[string][]byte{
-		"internal/testkit/faults/faults.go": []byte("package faults\n\nfunc Each() { os.Getenv(\"SE_REAL\") }\n"),
-		"a/a_test.go":                       []byte("package a\n\nfunc TestA1(t *testing.T) {}\nfunc TestA2(t *testing.T) {}\nfunc FuzzA(f *testing.F) {}\nfunc Testing(t *testing.T) {}\n"),
-		"b/b_test.go":                       []byte("package b\n\nfunc TestB(t *testing.T) " + plain + "func TestRealB(t *testing.T) " + real),
-		"b/b_windows_test.go":               []byte("package b\n\nfunc TestRealOnWindows(t *testing.T) " + real),
-		"b/u_test.go":                       []byte("//go:" + "build !windows\n\npackage b\n\nfunc TestRealOnUnix(t *testing.T) " + real),
-		"c/c_test.go":                       []byte("package c\n\nimport \"se/internal/testkit/faults\"\n\nfunc TestC(t *testing.T) {}\nfunc TestFaults(t *testing.T) { faults.Each() }\n"),
-		walks + "/s_test.go":                []byte("package s\n\nfunc TestWalk(t *testing.T) " + real),
-		alsoOnWindows + "/l_test.go":        []byte("package l\n\nfunc TestLock(t *testing.T) {}\n"),
+		"internal/testkit/faults/faults.go":    []byte("package faults\n\nfunc Each() { os.Getenv(\"SE_REAL\") }\n"),
+		"a/a_test.go":                          []byte("package a\n\nfunc TestA1(t *testing.T) {}\nfunc TestA2(t *testing.T) {}\nfunc FuzzA(f *testing.F) {}\nfunc Testing(t *testing.T) {}\n"),
+		"b/b_test.go":                          []byte("package b\n\nfunc TestB(t *testing.T) " + plain + "func TestRealB(t *testing.T) " + real),
+		"b/b_windows_test.go":                  []byte("package b\n\nfunc TestRealOnWindows(t *testing.T) " + real),
+		"b/u_test.go":                          []byte("//go:" + "build !windows\n\npackage b\n\nfunc TestRealOnUnix(t *testing.T) " + real),
+		"c/c_test.go":                          []byte("package c\n\nimport \"se/internal/testkit/faults\"\n\nfunc TestC(t *testing.T) {}\nfunc TestFaults(t *testing.T) { faults.Each() }\n"),
+		walks + "/s_test.go":                   []byte("package s\n\nfunc TestWalk(t *testing.T) " + real),
+		"internal/io/localdoor" + "/l_test.go": []byte("package l\n\nfunc TestLock(t *testing.T) {}\n"),
 	}
 }
 
@@ -51,9 +49,9 @@ func TestMakeGivesEachTestItsKind(t *testing.T) {
 		t.Fatal(err)
 	}
 	for kind, want := range map[string][]string{
-		Plain:   {"a FuzzA", "a TestA1", "a TestA2", "b TestB", "b TestRealB", "b TestRealOnUnix", "c TestC", alsoOnWindows + " TestLock", walks + " TestWalk"},
+		Plain:   {"a FuzzA", "a TestA1", "a TestA2", "b TestB", "b TestRealB", "b TestRealOnUnix", "c TestC", "internal/io/localdoor" + " TestLock", walks + " TestWalk"},
 		Real:    {"b TestRealB", "b TestRealOnUnix", "c TestFaults"},
-		Windows: {"b TestB", "b TestRealB", "b TestRealOnWindows", "c TestC", "c TestFaults", alsoOnWindows + " TestLock", walks + " TestWalk"},
+		Windows: {"b TestB", "b TestRealB", "b TestRealOnWindows", "c TestC", "c TestFaults", "internal/io/localdoor" + " TestLock", walks + " TestWalk"},
 	} {
 		if got := ofKind(p, kind); !slices.Equal(got, want) {
 			t.Errorf("%s: %q, want %q", kind, got, want)
@@ -110,12 +108,15 @@ func TestReadKeepsWhatIsNotGreen(t *testing.T) {
 {"Action":"fail","Test":"TestBad","Elapsed":2}
 {"Action":"output","Test":"TestOut","Output":"    a_test.go:9: no browser here\n"}
 {"Action":"skip","Test":"TestOut","Elapsed":0}
+{"Action":"output","Test":"TestGood/two","Output":"    a_test.go:7: set SE_REAL=1\n"}
+{"Action":"skip","Test":"TestGood/two","Elapsed":0}
 {"Action":"output","Test":"TestHangs","Output":"last words\n"}
 {"Action":"output","Output":"panic: test timed out\n"}
 {"Action":"fail","Elapsed":3}
 no json: a build error
 `)
-	want := []Result{{Real, "a", "TestGood", "pass", 1.5, ""}, {Real, "a", "TestBad", "fail", 2, ""}, {Real, "a", "TestOut", "skip", 0, "no browser here"}}
+	want := []Result{{Real, "a", "TestGood", "pass", 1.5, ""}, {Real, "a", "TestBad", "fail", 2, ""}, {Real, "a", "TestOut", "skip", 0, "no browser here"},
+		{Real, "a", "TestGood/two", "skip", 0, "set SE_REAL=1"}}
 	if !slices.Equal(got, want) {
 		t.Errorf("%+v", got)
 	}
@@ -162,6 +163,10 @@ func TestJudgeIsRedForWhatIsMissing(t *testing.T) {
 	is := func(outcome, why string) func(*Result) {
 		return func(r *Result) { r.Outcome, r.Why = outcome, why }
 	}
+	const paid = "it starts the real agent, and each start is paid: run it with SE_REAL=1 and SE_PAID=1"
+	aCase := func(kind, test, why string) []Result {
+		return append(slices.Clone(good), Result{kind, "b", test + "/one", "skip", 0, why})
+	}
 	for name, c := range map[string]struct {
 		results              []Result
 		passed               []string
@@ -171,7 +176,12 @@ func TestJudgeIsRedForWhatIsMissing(t *testing.T) {
 		"a test failed":            {but(Plain, "TestA1", is("fail", "")), passed, "a TestA1 failed", "", ""},
 		"a test has no result":     {but(Real, "TestFaults", nil), passed, "c TestFaults has no result", "", ""},
 		"no real module":           {but(Real, "TestRealB", is("skip", "real git: set SE_REAL=1")), passed, "without the real modules", "", ""},
-		"a paid agent":             {but(Real, "TestRealB", is("skip", real.PaidSkip)), passed, "", "", "each start is paid"},
+		"a paid agent":             {but(Real, "TestRealB", is("skip", paid)), passed, "", "", "each start is paid"},
+		"no real module in a case": {aCase(Real, "TestRealB", "set SE_REAL=1"), passed, "b TestRealB/one ran without", "", ""},
+		"the same on Windows":      {aCase(Windows, "TestRealB", "set SE_REAL=1"), passed, "", "b TestRealB/one ran without", ""},
+		"no tool for a case":       {aCase(Real, "TestRealB", "no node here"), passed, "", "", "no node here"},
+		"a paid one beside a red":  {append(but(Real, "TestRealB", is("skip", paid)), Result{Real, "c", "TestFaults", "fail", 1, ""}), passed, "c TestFaults failed", "", "is paid"},
+		"a real test no part runs": {but(Plain, "TestA1", is("skip", "set SE_REAL=1")), passed, "no part gives them", "", ""},
 		"no tool":                  {but(Real, "TestRealB", is("skip", "no node here")), passed, "", "", "no node here"},
 		"a skip where none counts": {but(Plain, "TestRealB", is("skip", "real git: set SE_REAL=1")), passed, "", "", ""},
 		"a red part":               {good, passed[1:], passed[0] + ": did not end with success", "", ""},

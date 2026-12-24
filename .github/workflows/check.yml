@@ -141,6 +141,15 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0 # se check compares each text with the one of main, to see what nobody looked at again
+      # GitHub keeps what an earlier try of the same run left. This takes its place, and the last step says that the part passed now.
+      - name: This part has not passed yet
+        run: echo started > "$RUNNER_TEMP/started"
+      - uses: actions/upload-artifact@v4
+        if: ${{ runner.os == 'Linux' }}
+        with:
+          name: passed ${{ matrix.part.name }}
+          path: ${{ runner.temp }}/started
+          overwrite: true
       - uses: actions/setup-go@v5
         with:
           go-version-file: se/go.mod
