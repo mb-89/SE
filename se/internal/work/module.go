@@ -57,15 +57,15 @@ type Module struct {
 	saved  string         // the file that the queue comes from (Waiting.File)
 	queued time.Time      // when the queue that work/packages holds was read from GitHub; zero: none
 	counts map[string]any // the counts of the values as they came last; nil: none read yet
-	defs   []state.Step   // the step definitions of the last derivation
-	last   *state.States  // the states of the last derivation; nil: none yet
+	defs   []wstate.Step   // the step definitions of the last derivation
+	last   *wstate.States  // the states of the last derivation; nil: none yet
 	fault  *Fault         // why the last derivation failed; nil: it did not
 	past   readGit        // what is known of the history
 	at     tip            // the history that the last derivation read
 	late   atomic.Bool    // a derivation waits for the end of a se push
 }
 
-// Merges says whether se push has a commit of its own checked out. It hears of each file that changes (state.Merges).
+// Merges says whether se push has a commit of its own checked out. It hears of each file that changes (wstate.Merges).
 type Merges interface {
 	Heard(p string)
 	Now() bool
@@ -198,7 +198,7 @@ func (m *Module) touched(v sio.Value) bool {
 	defer m.mu.Unlock()
 	return len(v.Messages) == 0 || slices.ContainsFunc(v.Messages, func(x msg.Message) bool {
 		it, ok := x.(*msg.Item)
-		return ok && state.Owned(m.defs, it.Path)
+		return ok && wstate.Owned(m.defs, it.Path)
 	})
 }
 
@@ -214,7 +214,7 @@ func (m *Module) moved() bool {
 }
 
 // Refresh writes work/state. With derive, it first derives the step states again from steps/resolved, the log and
-// the files (state.Read over vc/read); else it keeps the states of the last derivation.
+// the files (wstate.Read over vc/read); else it keeps the states of the last derivation.
 func (m *Module) Refresh(derive bool) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -230,7 +230,7 @@ func (m *Module) refresh(derive bool) error {
 		}
 		m.counts = c
 	}
-	w := state.Writer{Port: m.Port, Counts: m.counts, Queued: m.queued}
+	w := wstate.Writer{Port: m.Port, Counts: m.counts, Queued: m.queued}
 	if m.foreign() { // a foreign project: SE keeps no state there, so it derives none (WQ1.6)
 		m.last, m.fault = nil, nil
 		w.Foreign = cmp.Or(m.Folder, "this repository")
@@ -249,7 +249,7 @@ func (m *Module) refresh(derive bool) error {
 	}
 	if m.last != nil {
 		st := *m.last
-		w.States = func() (state.States, error) { return st, nil }
+		w.States = func() (wstate.States, error) { return st, nil }
 	}
 	_, err = w.Write()
 	return err
@@ -261,7 +261,7 @@ func (m *Module) foreign() bool {
 }
 
 // flow says whether se-flow manages the project: then it has the next step, and SE proposes none.
-func (m *Module) flow() bool { return m.Files != nil && state.HasFlow(m.Files) }
+func (m *Module) flow() bool { return m.Files != nil && wstate.HasFlow(m.Files) }
 
 // project gives the project's name from settings/effective (project.name); "" when no writer provided it or it is
 // not set. SE names no iteration (WQ1.8).
@@ -347,7 +347,7 @@ func (g readGit) Head(string) (sio.Commit, error) {
 func (g readGit) Trailed(string, string) ([]sio.Commit, []string, error) { return g.marks, g.from, nil }
 
 // Files says of a path at a commit only whether it is there: the derivation asks no more. Of a whole commit it gives the
-// files, for what Git ignores is no input of a step (state.InGit).
+// files, for what Git ignores is no input of a step (wstate.InGit).
 func (g readGit) Files(ref string) ([]string, error) {
 	if !strings.Contains(ref, ":") {
 		return g.HubGit.Files(ref)
@@ -387,7 +387,7 @@ func (m *Module) derive() error {
 		return nil
 	}
 	m.at = g.tip
-	st, err := state.Read(steps, g, m.Files)
+	st, err := wstate.Read(steps, g, m.Files)
 	if err != nil {
 		m.fault = &Fault{Cause: "the step states could not be derived: " + err.Error(),
 			Remedy: "fix the cause, then ask again"}
@@ -398,14 +398,14 @@ func (m *Module) derive() error {
 }
 
 // steps reads steps/resolved: the static definitions of the steps (PS1.1). known is false while no writer wrote it.
-func (m *Module) steps() (steps []state.Step, known bool, err error) {
+func (m *Module) steps() (steps []wstate.Step, known bool, err error) {
 	v, err := m.Port.Read(stepsName)
 	if err != nil || !v.Provided {
 		return nil, false, err
 	}
 	for _, x := range v.Messages {
 		if s, ok := x.(*msg.Step); ok {
-			steps = append(steps, state.Step{ID: s.ID, Inputs: s.Inputs, Owns: s.Owns, DefHash: s.DefHash,
+			steps = append(steps, wstate.Step{ID: s.ID, Inputs: s.Inputs, Owns: s.Owns, DefHash: s.DefHash,
 				Repeatable: s.Repeatable, RenamedFrom: s.RenamedFrom, Holds: s.Holds, Gate: s.Kind == "gate"}) // a renamed step keeps its state (PS1.5)
 		}
 	}
@@ -496,7 +496,7 @@ func (m *Module) unneededText(names []string) string {
 // answer gives the answer from the step definitions and the states.
 func (m *Module) answer() (Answer, error) {
 	if m.foreign() { // no state to answer from (WQ1.7)
-		return Answer{Foreign: cmp.Or(m.Folder, "this repository"), Below: state.FlowBelow(m.Files)}, nil
+		return Answer{Foreign: cmp.Or(m.Folder, "this repository"), Below: wstate.FlowBelow(m.Files)}, nil
 	}
 	steps, known, err := m.steps()
 	if err != nil {
@@ -507,7 +507,7 @@ func (m *Module) answer() (Answer, error) {
 			Remedy: "start the Process element, which writes steps/resolved, then ask again"}}}, nil
 	}
 	if len(steps) == 0 {
-		return Answer{Broken: Recovery(HubGit{m.Port}, m.Files, state.States{}, nil, []Fault{{Cause: stepsNone,
+		return Answer{Broken: Recovery(HubGit{m.Port}, m.Files, wstate.States{}, nil, []Fault{{Cause: stepsNone,
 			Remedy: "se status E names the file and the fault: correct it, then ask again"}})}, nil
 	}
 	m.mu.Lock()
@@ -536,19 +536,19 @@ func (m *Module) answer() (Answer, error) {
 
 // fromValue gives the states that work/state holds: each step's state and the out-of-date steps, in model order.
 // It carries no reason. ok is false when work/state holds no step states.
-func fromValue(v sio.Value, steps []state.Step) (state.States, bool) {
+func fromValue(v sio.Value, steps []wstate.Step) (wstate.States, bool) {
 	of, _ := counts.StepsOf(v)
 	if len(of) == 0 {
-		return state.States{}, false
+		return wstate.States{}, false
 	}
-	st := state.States{Of: of}
+	st := wstate.States{Of: of}
 	for _, x := range steps {
 		switch of[x.ID] {
-		case state.Green:
+		case wstate.Green:
 			st.Green = append(st.Green, x.ID)
-		case state.Unknown:
+		case wstate.Unknown:
 			st.Unknown = append(st.Unknown, x.ID)
-		case state.OutOfDate:
+		case wstate.OutOfDate:
 			st.OutOfDate = append(st.OutOfDate, x.ID)
 		}
 	}
