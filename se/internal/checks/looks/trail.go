@@ -5,6 +5,7 @@ import (
 	"errors"
 	"se/internal/atonce"
 	"se/internal/checks/finds"
+	"se/internal/checks/say"
 	"se/internal/checks/trace"
 	"se/internal/checks/worktree"
 	"se/internal/errid"
@@ -143,14 +144,16 @@ func (t *Trail) Miss(rule string, err error) {
 }
 
 // leave notes that rule did not check, for the missing input n.
-func (t *Trail) leave(rule string, n sio.NotChecked) {
-	i := slices.IndexFunc(t.Missed, func(m Missed) bool { return m.Input == n.Input })
+func (t *Trail) leave(rule string, n sio.NotChecked) { t.Missed = Leave(t.Missed, n, rule) }
+
+// Leave adds to ms the rules that did not check for the missing input n: one entry for each input, with each rule once.
+func Leave(ms []Missed, n sio.NotChecked, rules ...string) []Missed {
+	i := slices.IndexFunc(ms, func(m Missed) bool { return m.Input == n.Input })
 	if i < 0 {
-		i, t.Missed = len(t.Missed), append(t.Missed, Missed{NotChecked: n})
+		return append(ms, Missed{NotChecked: n, Rules: slices.Clone(rules)})
 	}
-	if !slices.Contains(t.Missed[i].Rules, rule) {
-		t.Missed[i].Rules = append(t.Missed[i].Rules, rule)
-	}
+	ms[i].Rules = say.Once(append(ms[i].Rules, rules...)...)
+	return ms
 }
 
 // read gives the bytes of p: from the run when it read them, else from the files port.

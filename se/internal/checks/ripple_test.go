@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -691,7 +692,7 @@ func TestAMergeOfTheDevBranchOpensNothing(t *testing.T) {
 		if err := g.Checkout("main"); err != nil {
 			t.Fatal(err)
 		}
-		write("docs/use-cases.md", strings.Replace(useCases, "a flat fee", "a flat fee of "+trace.Itoa(n)+" euros", 1))
+		write("docs/use-cases.md", strings.Replace(useCases, "a flat fee", "a flat fee of "+strconv.Itoa(n)+" euros", 1))
 		commit("the lost ticket")
 		if err := g.Push("origin", "main"); err != nil {
 			t.Fatal(err)

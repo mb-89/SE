@@ -10,8 +10,8 @@ import (
 	"se/internal/checks/errshape"
 	"se/internal/checks/finds"
 	"se/internal/checks/issuerefs"
-	"se/internal/checks/wording"
 	"se/internal/checks/trace"
+	"se/internal/checks/wording"
 	"se/internal/msg"
 )
 

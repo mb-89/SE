@@ -63,10 +63,7 @@ func (t *checkRun) idState(x sio.IO) (map[string]bool, map[string]bool) {
 		}
 		ch, _, err := worktree.SinceHead(x.VCS)
 		t.Miss(string(errid.IdByHand), err)
-		t.changed = map[string]bool{}
-		for _, p := range ch {
-			t.changed[p] = true
-		}
+		t.changed = setOfAll(ch)
 	}
 	return t.ledger, t.changed
 }

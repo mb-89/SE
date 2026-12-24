@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"se/internal/checks/finds"
+	"se/internal/checks/say"
 	"se/internal/checks/trace"
 	"se/internal/checks/worktree"
 	"se/internal/errid"
@@ -82,11 +83,7 @@ func LostInJoins(x sio.IO, s Span) (found []finds.Finding, left int, err error) 
 
 // NotCompared says how many joins a push did not compare, and what helps.
 func NotCompared(left int, remote string) (cause, remedy string) {
-	joins := "1 join"
-	if left > 1 {
-		joins = fmt.Sprintf("%d joins", left)
-	}
-	return joins + " of this push not compared with what they join: this clone lacks the commits before", "git fetch --unshallow " + cmp.Or(remote, "<remote>") + ", then push again"
+	return say.Count(left, "join", "joins") + " of this push not compared with what they join: this clone lacks the commits before", "git fetch --unshallow " + cmp.Or(remote, "<remote>") + ", then push again"
 }
 
 var (

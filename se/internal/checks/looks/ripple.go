@@ -12,6 +12,7 @@ import (
 
 	"se/internal/api"
 	"se/internal/checks/finds"
+	"se/internal/checks/say"
 	"se/internal/checks/trace"
 	"se/internal/cli"
 	"se/internal/errid"
@@ -431,6 +432,14 @@ func reasonIn(message string, at trace.Node) string {
 // fitsValue is the value of FitsTrailer for the node with the ID at, and the text that on has now.
 func FitsValue(at string, on trace.Node) string { return at + " " + on.ID + " " + textHash(on.Says()) }
 
+// wordOf gives the trailer that says that the node with the ID at fits the text that on has now, or that its new text waits in the issue.
+func wordOf(at string, on trace.Node, issue string) sio.Trailer {
+	if issue == "" {
+		return sio.Trailer{Key: FitsTrailer, Value: FitsValue(at, on)}
+	}
+	return sio.Trailer{Key: IssueTrailer, Value: FitsValue(at, on) + " " + issue}
+}
+
 // apart gives the words in which two texts differ, each with the few words around it.
 func apart(was, now string) (string, string) {
 	split := func(s string) []string { return strings.Fields(strings.ReplaceAll(s, "<br>", " ")) }
@@ -560,7 +569,7 @@ func fitsArgs(args []string) (parts []fitsPart, no *cli.Answer) {
 			if err != nil || n < 1 {
 				return refuse(errid.CliUsage, fmt.Sprintf("%q is no number of an issue", value), "se fits "+quoted(p.names[0])+" --issue <number>")
 			}
-			p.issue = trace.Itoa(n)
+			p.issue = strconv.Itoa(n)
 		}
 		parts, p = append(parts, p), fitsPart{}
 	}
@@ -619,11 +628,7 @@ func Fits(x sio.IO, args []string) cli.Answer {
 			if no != nil {
 				return *no
 			}
-			for _, t := range ts {
-				if !slices.Contains(tr, t) {
-					tr = append(tr, t)
-				}
-			}
+			tr = say.Once(append(tr, ts...)...)
 			said = append(said, what)
 			if p.why != "" {
 				what += ": " + p.why
@@ -631,14 +636,19 @@ func Fits(x sio.IO, args []string) cli.Answer {
 			rows = append(rows, rowMark+what)
 		}
 	}
-	tr = append(tr, sio.Trailer{Key: SaidBy, Value: by})
 	what := strings.Join(said, ", ")
 	head := what
 	if len(said) > 2 {
 		head = fmt.Sprintf("%d places looked at", len(said))
 	}
-	if _, err := x.VCS.CommitEmpty(head+"\n\n"+strings.Join(rows, "\n"), tr); err != nil {
-		return cli.Fail(errid.VcGit, "cannot commit it ("+err.Error()+")", fitsUsage)
+	return commit(x, open, what, head, rows, tr, by, fitsUsage)
+}
+
+// commit makes the commit that holds the word of by about the looks open, with its trailers tr, and tells what is open after it. what is
+// what the word says, head and rows are the message of the commit, and again is the command for a commit that failed.
+func commit(x sio.IO, open []Look, what, head string, rows []string, tr sio.Trailers, by, again string) cli.Answer {
+	if _, err := x.VCS.CommitEmpty(head+"\n\n"+strings.Join(rows, "\n"), append(tr, sio.Trailer{Key: SaidBy, Value: by})); err != nil {
+		return cli.Fail(errid.VcGit, "cannot commit it ("+err.Error()+")", again)
 	}
 	g, left, err := looksIn(x)
 	if err == nil {
@@ -647,17 +657,14 @@ func Fits(x sio.IO, args []string) cli.Answer {
 	if err != nil {
 		return cli.Fail(errid.ChecksTraceUnread, "cannot read the open looks ("+err.Error()+")", "se check --trace")
 	}
-	if by == "agent" {
-		return cli.Result(what + ": prepared for the person; " + openLine(left)).Report(lookFindings(left, slices.Concat(open, left))...)
+	says := "prepared for the person"
+	if by != "agent" {
+		closed := slices.DeleteFunc(slices.Clone(open), func(o Look) bool {
+			return slices.ContainsFunc(left, func(l Look) bool { return l.At.ID == o.At.ID && l.On.ID == o.On.ID })
+		})
+		says = say.Count(len(closed), "look", "looks") + " closed"
 	}
-	return cli.Result(what + ": " + looksOf(closedOf(open, left)) + " closed; " + openLine(left)).Report(lookFindings(left, slices.Concat(open, left))...)
-}
-
-// closedOf gives how many looks of open are not in left.
-func closedOf(open, left []Look) int {
-	return len(slices.DeleteFunc(slices.Clone(open), func(o Look) bool {
-		return slices.ContainsFunc(left, func(l Look) bool { return l.At.ID == o.At.ID && l.On.ID == o.On.ID })
-	}))
+	return cli.Result(what + ": " + says + "; " + openLine(left)).Report(lookFindings(left, slices.Concat(open, left))...)
 }
 
 // yesOption is the option of se fits with which the person takes what an agent prepared.
@@ -686,11 +693,7 @@ func sayYes(x sio.IO, names []string) cli.Answer {
 		if i >= 0 {
 			met = append(met, names[i])
 		}
-		t := sio.Trailer{Key: FitsTrailer, Value: FitsValue(l.At.ID, l.On)}
-		if l.Issue != "" {
-			t = sio.Trailer{Key: IssueTrailer, Value: t.Value + " " + l.Issue}
-		}
-		if !slices.Contains(tr, t) {
+		if t := wordOf(l.At.ID, l.On, l.Issue); !slices.Contains(tr, t) {
 			tr, rows = append(tr, t), append(rows, rowMark+l.Prepared)
 		}
 	}
@@ -702,18 +705,8 @@ func sayYes(x sio.IO, names []string) cli.Answer {
 	if len(tr) == 0 {
 		return cli.Refuse(errid.ChecksFitsNothingOpen, "nothing waits for your yes", "se check --trace names the open looks")
 	}
-	head := "the person says yes to " + looksOf(len(tr))
-	if _, err := x.VCS.CommitEmpty(head+"\n\n"+strings.Join(slices.Compact(rows), "\n"), append(tr, sio.Trailer{Key: SaidBy, Value: "person"})); err != nil {
-		return cli.Fail(errid.VcGit, "cannot commit it ("+err.Error()+")", "se fits "+yesOption+" again")
-	}
-	g, left, err := looksIn(x)
-	if err == nil {
-		err = PublishTrace(x, g, left)
-	}
-	if err != nil {
-		return cli.Fail(errid.ChecksTraceUnread, "cannot read the open looks ("+err.Error()+")", "se check --trace")
-	}
-	return cli.Result(head + ": " + looksOf(closedOf(open, left)) + " closed; " + openLine(left)).Report(lookFindings(left, slices.Concat(open, left))...)
+	head := "the person says yes to " + say.Count(len(tr), "look", "looks")
+	return commit(x, open, head, head, slices.Compact(rows), tr, "person", "se fits "+yesOption+" again")
 }
 
 // preparedOf gives the looks that wait for the yes of the person; todo gives the others.
@@ -727,14 +720,11 @@ func todo(ls []Look) []Look {
 
 // waitLine says how many looks wait for the yes of the person; "" for none.
 func waitLine(ls []Look) string {
-	switch n := len(preparedOf(ls)); n {
-	case 0:
+	n := len(preparedOf(ls))
+	if n == 0 {
 		return ""
-	case 1:
-		return "1 look waits for the yes of the person"
-	default:
-		return fmt.Sprintf("%d looks wait for the yes of the person", n)
 	}
+	return say.Count(n, "look waits", "looks wait") + " for the yes of the person"
 }
 
 // close gives what the part says of the place n, and the trailers that close the open looks at it.
@@ -753,11 +743,7 @@ func (p fitsPart) close(n string, open []Look, by string) (what string, tr sio.T
 		default:
 			continue
 		}
-		t := sio.Trailer{Key: FitsTrailer, Value: FitsValue(at, l.On)}
-		if p.issue != "" {
-			t = sio.Trailer{Key: IssueTrailer, Value: t.Value + " " + p.issue}
-		}
-		if !slices.Contains(tr, t) {
+		if t := wordOf(at, l.On, p.issue); !slices.Contains(tr, t) {
 			tr, on = append(tr, t), append(on, l.On.NameOf())
 		}
 	}
@@ -782,22 +768,13 @@ func (p fitsPart) close(n string, open []Look, by string) (what string, tr sio.T
 // rowMark begins the line of one place in the message of the commit.
 const rowMark = "- "
 
-func looksOf(n int) string {
-	if n == 1 {
-		return "1 look"
-	}
-	return fmt.Sprintf("%d looks", n)
-}
-
 // preparedLines gives the looks that wait for the yes of the person: how many, and what the agent says of each, with its reason or
 // its issue. No line for none.
 func PreparedLines(ls []Look) (head string, rows []string) {
 	for _, l := range preparedOf(ls) {
-		if !slices.Contains(rows, l.Prepared) {
-			rows = append(rows, l.Prepared)
-		}
+		rows = append(rows, l.Prepared)
 	}
-	return waitLine(ls), rows
+	return waitLine(ls), say.Once(rows...)
 }
 
 // openLine says how many looks are open, and names the next one.

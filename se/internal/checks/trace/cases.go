@@ -45,9 +45,7 @@ func casesIn(p string, b []byte) []Node {
 			continue
 		}
 		n := Node{ID: p + "::" + c.ID, Kind: KindTest, Path: p, Line: cases[i].Line, Hash: HashOf(string(text)), Name: c.ID}
-		for _, id := range c.Serves {
-			n.Rests(id, "serves")
-		}
+		n.serve(c.Serves)
 		if len(n.On) > 0 {
 			out = append(out, n)
 		}

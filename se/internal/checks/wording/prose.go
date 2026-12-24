@@ -25,15 +25,6 @@ func ProseRules() []string {
 // maxWords is the most words a sentence has (ASD-STE100).
 const maxWords = 25
 
-// commonWords is SE's word list: a word (a pattern, any case, a whole word) and the common word to use in its place.
-func commonWords() []struct{ re, use string } {
-	return []struct{ re, use string }{
-		{"aforementioned", "this"}, {"notwithstanding", "despite"}, {"leverages?", "use"}, {"utili[sz]es?", "use"},
-		{"consolidated", "joined"}, {"canonical", "standard"}, {"deliberations", "discussions"},
-		{"subsequently", "then"}, {"commence", "start"}, {"facilitates?", "helps"}, {"in order to", "to"},
-	}
-}
-
 var (
 	// proseToken is a word or the end of a sentence. A hyphenated word, a name with an apostrophe and an identifier
 	// (F51.a, se/internal) are one word each, as ASD-STE100 counts them (rules 8.6 and 8.7). The end of a sentence
@@ -58,19 +49,20 @@ var (
 	quotedText = regexp.MustCompile(`(?m)(^|[\s(\[*_/-])("[^\s"|](?:[^"\n|]*(?:\n[ \t]*(?:[^\s"|*+#>\d-]|\d+[^\s"|\d.)])[^"\n|]*)*[^\s"|])?"|“[^”\n|]+”)`)
 )
 
+// listWord is a word of SE's list (a pattern, any case, a whole word) and the common word to use in its place.
 type listWord struct {
 	re  *regexp.Regexp
 	use string
 }
 
-// compileWords is commonWords with its patterns compiled. A text asks once, not once for each line: se check --cost shows
-// what that costs.
-func compileWords() []listWord {
-	var out []listWord
-	for _, w := range commonWords() {
-		out = append(out, listWord{regexp.MustCompile(`(?i)\b(?:` + w.re + `)\b`), w.use})
+// commonWords is SE's word list. A text asks once, not once for each line: se check --cost shows what that costs.
+func commonWords() []listWord {
+	word := func(re, use string) listWord { return listWord{regexp.MustCompile(`(?i)\b(?:` + re + `)\b`), use} }
+	return []listWord{
+		word("aforementioned", "this"), word("notwithstanding", "despite"), word("leverages?", "use"), word("utili[sz]es?", "use"),
+		word("consolidated", "joined"), word("canonical", "standard"), word("deliberations", "discussions"),
+		word("subsequently", "then"), word("commence", "start"), word("facilitates?", "helps"), word("in order to", "to"),
 	}
-	return out
 }
 
 // blank gives s with each match of re replaced by spaces: the columns of the rest stay.
@@ -129,7 +121,7 @@ type at struct {
 func Check(b []byte) []api.Finding {
 	lines, ok := Codeless(b, true)
 	found := tables(strings.Split(strings.ReplaceAll(string(b), "\r\n", "\n"), "\n"), lines, ok)
-	words := compileWords()
+	words := commonWords()
 	for i, l := range lines {
 		l = blank(linkTarget, l)
 		lines[i] = l

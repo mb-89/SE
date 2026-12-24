@@ -1,11 +1,11 @@
 package trace
 
 import (
-	"fmt"
 	"slices"
 	"strings"
 
 	"se/internal/api"
+	"se/internal/checks/say"
 	"se/internal/items"
 )
 
@@ -105,7 +105,7 @@ func (u Unneeded) why() string {
 		case 1:
 			parts = append(parts, ids[0]+", "+one)
 		default:
-			parts = append(parts, Few(ids)+", "+more)
+			parts = append(parts, say.Few(ids)+", "+more)
 		}
 	}
 	are(u.Gone, "which is gone", "which are gone")
@@ -141,14 +141,11 @@ func UnneededLines(us []Unneeded) []string {
 				}
 			}
 		}
-		file.Gone, file.On = once(file.Gone), once(file.On)
+		file.Gone, file.On = say.Once(file.Gone...), say.Once(file.On...)
 		out = append(out, "  "+name+" "+file.why())
 	}
 	if len(out) == 0 {
 		return nil
 	}
-	if n := len(out) - ShownReqs; n > 0 {
-		out = append(out[:ShownReqs], fmt.Sprintf("  %d more", n))
-	}
-	return append([]string{"no requirement needs any more:"}, out...)
+	return append([]string{"no requirement needs any more:"}, say.First(out, ShownReqs, "  %d more")...)
 }

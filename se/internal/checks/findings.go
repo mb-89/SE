@@ -129,7 +129,7 @@ func Blocking(x sio.IO, changed []string) (Report, error) {
 	if head, rows := looks.PreparedLines(open); len(rows) > 0 {
 		r.Waits = head + ": " + strings.Join(rows, "; ")
 	}
-	if severity, on := finds.Level(state.Read(x, finds.Settings(), chat), finds.LookRule, ""); on {
+	if severity, on := finds.Level(in, finds.LookRule, ""); on {
 		for _, l := range open {
 			f := l.Finding()
 			if l.Prepared != "" { // it waits for the person, who reads it with the work
@@ -155,7 +155,7 @@ func Blocking(x sio.IO, changed []string) (Report, error) {
 			continue
 		}
 		if _, err := x.Files.Read(f.Path); mine && errors.Is(err, sio.ErrNotFound) {
-			if err := finds.KeepFindings(x, f.Path, nil, nil); err != nil {
+			if err := finds.KeepAll(x, []finds.KeptFile{{Path: f.Path}}, false); err != nil {
 				return r, err
 			}
 			continue

@@ -28,28 +28,23 @@ const Instance = sentinelname.ModuleName
 // of the rule, every open finding for none (the read of se findings --open).
 func Calls() map[string]func(x sio.IO, args json.RawMessage) (any, error) {
 	return map[string]func(x sio.IO, args json.RawMessage) (any, error){
-		"E6.report_finding": func(x sio.IO, args json.RawMessage) (any, error) {
-			var f Finding
-			if err := json.Unmarshal(args, &f); err != nil {
-				return nil, err
-			}
-			return nil, ReportFinding(x, f)
-		},
-		"E6.resolve_finding": func(x sio.IO, args json.RawMessage) (any, error) {
-			var f Finding
-			if err := json.Unmarshal(args, &f); err != nil {
-				return nil, err
-			}
-			return nil, Resolve(x, f.Rule, f.Path)
-		},
-		"E6.open_findings": func(x sio.IO, args json.RawMessage) (any, error) {
-			var a struct{ Rule string }
-			if err := json.Unmarshal(args, &a); err != nil {
-				return nil, err
-			}
+		"E6.report_finding":  call(func(x sio.IO, f Finding) (any, error) { return nil, ReportFinding(x, f) }),
+		"E6.resolve_finding": call(func(x sio.IO, f Finding) (any, error) { return nil, Resolve(x, f.Rule, f.Path) }),
+		"E6.open_findings": call(func(x sio.IO, a struct{ Rule string }) (any, error) {
 			o, err := OpenAt(x, a.Rule)
 			return slices.DeleteFunc(o.Findings, func(f Finding) bool { return a.Rule != "" && f.Rule != a.Rule }), err
-		},
+		}),
+	}
+}
+
+// call gives a call that reads its arguments into an A.
+func call[A any](do func(x sio.IO, a A) (any, error)) func(x sio.IO, args json.RawMessage) (any, error) {
+	return func(x sio.IO, args json.RawMessage) (any, error) {
+		var a A
+		if err := json.Unmarshal(args, &a); err != nil {
+			return nil, err
+		}
+		return do(x, a)
 	}
 }
 
@@ -163,16 +158,15 @@ func ApplyIn(x sio.IO, chat string, fs []Finding) error {
 	if slices.ContainsFunc(fs, func(f Finding) bool { return f.Severity != "" }) {
 		in = state.Read(x, Settings(), chat)
 	}
-	of := map[string][]Finding{}
-	for _, f := range fs {
-		of[setOf(f.Rule)] = append(of[setOf(f.Rule)], f)
-	}
-	for _, name := range slices.Sorted(maps.Keys(of)) {
+	for _, name := range []string{FaultsName, FindingsName} {
+		var mine []Finding
 		var ps []string
-		for _, f := range of[name] {
-			ps = append(ps, f.Path)
+		for _, f := range fs {
+			if setOf(f.Rule) == name {
+				mine, ps = append(mine, f), append(ps, f.Path)
+			}
 		}
-		if err := change(x, name, ps, false, merge(in, of[name])); err != nil {
+		if err := change(x, name, ps, false, merge(in, mine)); err != nil {
 			return err
 		}
 	}
@@ -272,7 +266,6 @@ func Checked(x sio.IO) (bool, error) {
 	return known(v), err
 }
 
-// known says whether a writer gave the set v.
 // known says whether the set v is known: a run over the whole tree wrote it. One checked file does not make it known.
 func known(v sio.Value) bool { return v.Provided || !v.Unknown }
 
@@ -379,16 +372,6 @@ func RemedyOf(err error) string {
 		return r.Remedy
 	}
 	return "run the command again; if it fails again, check that the hub runs"
-}
-
-// keepFindings puts found in the open findings in place of the open findings of path p by the rules ids; ids nil stands
-// for every rule.
-func KeepFindings(x sio.IO, p string, ids []string, found []Finding) error {
-	shaped, err := ShapeAll(found)
-	if err != nil {
-		return err
-	}
-	return KeepAll(x, []KeptFile{{Path: p, IDs: ids, Shaped: shaped}}, false)
 }
 
 // keepAll puts the findings of each entry of ks in place of the entry's earlier ones, with one change per set. whole is
@@ -505,26 +488,31 @@ func GraphChanges(x sio.IO, ids []string, now []Finding) ([]Finding, error) {
 	return append(out, now...), nil
 }
 
-// keptGraph gives the changes fs of graphChanges as they are kept: of each file, the findings of the rules ids.
-func KeptGraph(ids []string, fs []Finding) (out []KeptFile, err error) {
-	by, order := map[string][]Finding{}, []string{}
+// Renewed gives what to keep so that the rules ids have the findings now and no other: of each file, their findings, none for a file
+// that had one.
+func Renewed(x sio.IO, ids []string, now []Finding) (out []KeptFile, err error) {
+	fs, err := GraphChanges(x, ids, now)
+	by := map[string][]Finding{}
 	for _, f := range fs {
-		if _, ok := by[f.Path]; !ok {
-			order = append(order, f.Path)
-		}
-		if by[f.Path] = by[f.Path]; f.Severity != "" {
-			by[f.Path] = append(by[f.Path], f)
-		}
+		by[f.Path] = append(by[f.Path], f)
 	}
-	slices.Sort(order)
-	for _, p := range order {
+	for _, p := range slices.Sorted(maps.Keys(by)) {
 		shaped, err := ShapeAll(by[p])
 		if err != nil {
 			return nil, err
 		}
 		out = append(out, KeptFile{Path: p, IDs: ids, Shaped: shaped})
 	}
-	return out, nil
+	return out, err
+}
+
+// Renew keeps what Renewed gives.
+func Renew(x sio.IO, ids []string, now []Finding) error {
+	ks, err := Renewed(x, ids, now)
+	if err != nil || len(ks) == 0 {
+		return err
+	}
+	return KeepAll(x, ks, false)
 }
 
 // TreePath is the path of the notes that a check of the whole tree leaves in the open findings: one per rule that it left

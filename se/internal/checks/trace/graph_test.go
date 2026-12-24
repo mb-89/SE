@@ -4,6 +4,7 @@ import (
 	"se/internal/checks/finds"
 	"se/internal/items"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -21,7 +22,7 @@ func graphOf(fs map[string]string) *Graph {
 func foundBy(fs []finds.Finding) string {
 	var out []string
 	for _, f := range fs {
-		out = append(out, f.Path+":"+Itoa(f.Line)+" "+f.Cause)
+		out = append(out, f.Path+":"+strconv.Itoa(f.Line)+" "+f.Cause)
 	}
 	return strings.Join(out, "; ")
 }

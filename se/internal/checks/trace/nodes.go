@@ -5,6 +5,7 @@ import (
 	"path"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
@@ -187,9 +188,7 @@ func planOf(p string, b []byte) []Node {
 		return nil
 	}
 	n := Node{ID: p, Kind: kindPlan, Path: p, Line: LineOf(b, "cross_cutting:"), Title: "every package", Hash: HashOf(strings.Join(plan.Every, ","))}
-	for _, id := range plan.Every {
-		n.Rests(id, WhyServes)
-	}
+	n.serve(plan.Every)
 	return []Node{n}
 }
 
@@ -234,9 +233,7 @@ func NodesOf(p string, b []byte, needs []string) []Node {
 		for _, r := range items.Definitions(p, b, needs...) {
 			n := Node{ID: r.ID, Kind: r.Kind, Later: r.Later, Path: p, Line: r.Line, Title: r.Title, Text: r.Text, List: r.Listed || r.Own,
 				Own: r.Own, Facets: r.Facets}
-			for _, id := range r.On {
-				n.Rests(id, WhyServes)
-			}
+			n.serve(r.On)
 			n.Rests(r.Under, "stands under")
 			n.Hash = HashOf(Plain(r.Text) + "\n" + strings.Join(r.On, ","))
 			out = append(out, n)
@@ -258,15 +255,9 @@ func NodesOf(p string, b []byte, needs []string) []Node {
 	}
 	var out []Node
 	if IsTest(p) {
-		for _, s := range testsIn(p, b) {
-			n := Node{ID: s.ID, Kind: KindTest, Path: p, Line: s.Line, Hash: s.Hash, Name: s.Name}
-			for _, id := range s.Serves {
-				n.Rests(id, WhyServes)
-			}
-			if len(n.On) > 0 || n.Name != "" || TestAt(p) == nil { // a file with no test in it, such as a helper, is none
-				out = append(out, n)
-			}
-		}
+		out = slices.DeleteFunc(testsIn(p, b), func(n Node) bool { // a file with no test in it, such as a helper, is none
+			return len(n.On) == 0 && n.Name == "" && TestAt(p) != nil
+		})
 	}
 	n := Node{ID: p, Kind: KindCode, Path: p, Hash: HashOf(string(b))} // of a test file: what no test of it names
 	for _, l := range named {
@@ -282,6 +273,13 @@ func NodesOf(p string, b []byte, needs []string) []Node {
 	return out
 }
 
+// serve adds the things that the node itself names.
+func (n *Node) serve(ids []string) {
+	for _, id := range ids {
+		n.Rests(id, WhyServes)
+	}
+}
+
 // rests adds what the node rests on, once.
 func (n *Node) Rests(id, why string) {
 	if id != "" && id != n.ID && !slices.ContainsFunc(n.On, func(l Link) bool { return l.ID == id }) {
@@ -293,7 +291,7 @@ func (n *Node) Rests(id, why string) {
 func (n Node) label() string {
 	at := n.Path
 	if n.Line > 0 {
-		at += ":" + Itoa(n.Line)
+		at += ":" + strconv.Itoa(n.Line)
 	}
 	if n.ID == n.Path || n.Kind == KindTest {
 		return n.ID

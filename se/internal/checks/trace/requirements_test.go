@@ -9,7 +9,7 @@ import (
 func servesOf(p, code string) string {
 	var out []string
 	for _, x := range testsIn(p, []byte(code)) {
-		out = append(out, x.ID+"="+strings.Join(x.Serves, ","))
+		out = append(out, x.ID+"="+strings.Join(x.Names(), ","))
 	}
 	return strings.Join(out, "; ")
 }
@@ -57,7 +57,7 @@ func TestADecoratorOverSeveralLines(t *testing.T) {
 		"    \"one\", \"two\",\n])\ndef test_b(n):\n    pass\n\n\nLIST = [\n    1,\n]\ndef test_c():\n    pass\n"
 	var got []string
 	for _, s := range testsIn("test/test_x.py", []byte(page)) {
-		got = append(got, s.Name+"="+strings.Join(s.Serves, ","))
+		got = append(got, s.Name+"="+strings.Join(s.Names(), ","))
 	}
 	if g := strings.Join(got, " "); g != "test_a= test_b=R1 test_c=" {
 		t.Errorf("%s", g)

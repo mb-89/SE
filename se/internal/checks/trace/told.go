@@ -2,7 +2,6 @@ package trace
 
 import (
 	"fmt"
-	"se/internal/items"
 	"se/internal/resolve/spelling"
 	"slices"
 	"strings"
@@ -54,11 +53,9 @@ func (g *Graph) Told(i int, part string) string {
 	}
 	lines := []string{head}
 	up := g.Reach(i, above)
-	slices.Reverse(up)
 	if len(up) == 0 {
 		lines = append(lines, "rests on: nothing")
 	} else {
-		slices.SortStableFunc(up, func(a, b int) int { return Stage(g.Nodes[b].Kind) - Stage(g.Nodes[a].Kind) })
 		slices.SortStableFunc(up, func(a, b int) int {
 			if d := Stage(g.Nodes[b].Kind) - Stage(g.Nodes[a].Kind); d != 0 {
 				return d
@@ -68,13 +65,13 @@ func (g *Graph) Told(i int, part string) string {
 		lines = append(lines, fmt.Sprintf("rests on %d, the nearest first:", len(up)))
 		in := append(slices.Clone(up), i)
 		for _, u := range up {
-			lines = append(lines, g.row(u)+": "+g.because(g.Below[u], in, u, true))
+			lines = append(lines, g.row(u)+": "+g.because(g.Below[u], in, true))
 		}
 	}
 	down := g.Reach(i, below)
 	if len(down) == 0 {
 		gap := ""
-		if n.Kind == items.KindRequirement || n.Kind == items.KindUseCase || n.Kind == items.KindStory {
+		if n.Wants() {
 			gap = " (a gap: nothing serves it)"
 		}
 		return strings.Join(append(lines, "a change touches: nothing"+gap), "\n")
@@ -92,7 +89,7 @@ func (g *Graph) Told(i int, part string) string {
 				lines = append(lines, fmt.Sprintf("  %-11s %d more: %s", KindName(kind), n-k, g.Shorts(down[k:n])))
 				break
 			}
-			lines = append(lines, g.row(d)+": "+g.because(g.Above[d], in, d, false))
+			lines = append(lines, g.row(d)+": "+g.because(g.Above[d], in, false))
 		}
 		down = down[n:]
 	}
@@ -137,7 +134,7 @@ func (g *Graph) short(i int) string {
 
 // because gives the reason of the links es of a line, of those that stay among the nodes in: "serves R1, R2", or from the
 // other side "R1, R2 serve it".
-func (g *Graph) because(es []Edge, in []int, _ int, other bool) string {
+func (g *Graph) because(es []Edge, in []int, other bool) string {
 	by := map[string][]string{}
 	var whys []string
 	for _, e := range es {

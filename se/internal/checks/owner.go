@@ -297,15 +297,7 @@ func (o *Owner) judge() error {
 	found := g.Judged()
 	now := finds.AtLevel(o.layers(), found)
 	if o.kept == nil || !slices.Equal(o.kept, now) {
-		fs, err := finds.GraphChanges(o.x, trace.GraphIDs(), now)
-		if err != nil {
-			return err
-		}
-		ks, err := finds.KeptGraph(trace.GraphIDs(), fs)
-		if err == nil && len(ks) > 0 {
-			err = finds.KeepAll(o.x, ks, false)
-		}
-		if err != nil {
+		if err := finds.Renew(o.x, trace.GraphIDs(), now); err != nil {
 			return err
 		}
 	}
@@ -352,15 +344,7 @@ func (o *Owner) look() error {
 			open = nil
 		}
 	}
-	fs, err := finds.GraphChanges(o.x, []string{finds.LookRule}, now)
-	if err != nil {
-		return err
-	}
-	ks, err := finds.KeptGraph([]string{finds.LookRule}, fs)
-	if err == nil && len(ks) > 0 {
-		err = finds.KeepAll(o.x, ks, false)
-	}
-	if err == nil {
+	if err = finds.Renew(o.x, []string{finds.LookRule}, now); err == nil {
 		err = looks.PublishTrace(o.x, g, open)
 	}
 	if err == nil {
@@ -404,30 +388,22 @@ func (o *Owner) pull() error {
 	}
 	files.Learn(o.x.Files, ch.Files)
 	var tree map[string]bool // the files of the tree, asked at the first need
-	inTree := func() (map[string]bool, error) {
+	needTree := func() error {
 		if tree != nil {
-			return tree, nil
+			return nil
 		}
 		ps, err := worktree.Tree(o.x.VCS)
-		if err != nil {
-			return nil, err
-		}
-		tree = make(map[string]bool, len(ps))
-		for _, p := range ps {
-			tree[p] = true
-		}
-		return tree, nil
+		tree = setOfAll(ps)
+		return err
 	}
 	for _, p := range ch.Paths {
 		o.merges.Heard(p)
 		delete(o.early, p)
 	}
-	if ch.All || ch.New {
-		o.early = nil
-	}
 	if ch.All || ch.New { // it names no file that Git ignores, as the record of a push
+		o.early = nil
 		o.merges.Heard(state.UnderWayPath)
-		if _, err := inTree(); err != nil {
+		if err := needTree(); err != nil {
 			return err
 		}
 		ch.Paths = slices.Concat(slices.Collect(maps.Keys(tree)), slices.Collect(maps.Keys(o.files)), slices.Collect(maps.Keys(o.inputs)))
@@ -436,7 +412,7 @@ func (o *Owner) pull() error {
 	for _, p := range ch.Paths {
 		if was, in := o.inputs[p]; !anew && restsOn(p) && o.sum(p) != was {
 			if anew = in; !in { // a new file, which Git can ignore
-				if _, err := inTree(); err != nil {
+				if err := needTree(); err != nil {
 					return err
 				}
 				anew = tree[p]
@@ -444,7 +420,7 @@ func (o *Owner) pull() error {
 		}
 	}
 	if anew {
-		if _, err := inTree(); err != nil {
+		if err := needTree(); err != nil {
 			return err
 		}
 		if err := o.again(tree); err != nil {
@@ -462,7 +438,7 @@ func (o *Owner) pull() error {
 			if !o.reads(p) || o.outside[p] || !worktree.Exists(o.x.Files, p) {
 				continue
 			}
-			if _, err := inTree(); err != nil {
+			if err := needTree(); err != nil {
 				return err
 			}
 			if !tree[p] {

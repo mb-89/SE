@@ -16,18 +16,6 @@ import (
 // requirement it checks in a comment line `serves: <id>`. The requirements themselves the Items element reads
 // (items.Requirements), which holds the one rule of what defines an ID.
 
-// Requirement is one requirement as the Items element reads it.
-type Requirement = items.Requirement
-
-// ServingTest is one test: its id as se test gives it ("<file>::<name>"), the ids its comments name, and the hash of
-// its own lines with the values and helpers of its file that it uses.
-type ServingTest struct {
-	ID, File, Name string
-	Line           int
-	Serves         []string
-	Hash           string
-}
-
 func HashOf(s string) string {
 	h := sha256.Sum256([]byte(s))
 	return hex.EncodeToString(h[:])
@@ -68,21 +56,15 @@ type span struct {
 	name      string
 }
 
-// testsIn gives the tests of the file p; none when it holds no test. A file in whose language SE does not see the
-// single tests is one test.
-func testsIn(p string, b []byte) []ServingTest {
+// testsIn gives the tests of the file p, each with the ids that its comments name, and the hash of its own lines with the values and
+// helpers of its file that it uses; none when it holds no test. A file in whose language SE does not see the single tests is one test.
+func testsIn(p string, b []byte) []Node {
 	if !IsTest(p) {
 		return nil
 	}
 	lines := strings.Split(strings.ReplaceAll(string(b), "\r\n", "\n"), "\n")
-	marked := map[int][]string{} // line -> the ids it names
-	for i, l := range lines {
-		for _, v := range Comments([]byte(l), "serves", "traces") {
-			marked[i] = append(marked[i], IDs(v)...)
-		}
-	}
-	at := TestAt(p)
 	var tests []span
+	at := TestAt(p)
 	for i := 0; at != nil && i < len(lines); i++ {
 		if m := at.FindStringSubmatch(lines[i]); m != nil {
 			s := testSpan(p, lines, i, len(m[1]), strings.Join(m[2:], ""))
@@ -90,28 +72,31 @@ func testsIn(p string, b []byte) []ServingTest {
 			i = s.end - 1
 		}
 	}
-	if len(tests) == 0 {
-		var all []string
-		for _, i := range sortedKeys(marked) {
-			all = append(all, marked[i]...)
-		}
-		return []ServingTest{{ID: p, File: p, Serves: all, Hash: HashOf(string(b))}}
-	}
 	inTest := func(i int) bool {
 		return slices.ContainsFunc(tests, func(s span) bool { return i >= s.from && i < s.end })
 	}
-	var file []string // the ids that stand outside every test: each test of the file serves them
-	for _, i := range sortedKeys(marked) {
+	marked := make([][]string, len(lines)) // the ids that each line names
+	var file []string                      // those outside every test: each test of the file serves them
+	for i, l := range lines {
+		for _, v := range Comments([]byte(l), "serves", "traces") {
+			marked[i] = append(marked[i], IDs(v)...)
+		}
 		if !inTest(i) {
 			file = append(file, marked[i]...)
 		}
 	}
+	if len(tests) == 0 {
+		n := Node{ID: p, Kind: KindTest, Path: p, Hash: HashOf(string(b))}
+		n.serve(file)
+		return []Node{n}
+	}
 	parts := chunks(lines, inTest)
-	var out []ServingTest
+	var out []Node
 	for _, s := range tests {
-		t := ServingTest{ID: p + "::" + s.name, File: p, Name: s.name, Line: s.from + 1, Serves: slices.Clone(file)}
-		for i := s.from; i < s.end; i++ {
-			t.Serves = append(t.Serves, marked[i]...)
+		n := Node{ID: p + "::" + s.name, Kind: KindTest, Path: p, Name: s.name, Line: s.from + 1}
+		n.serve(file)
+		for _, ids := range marked[s.from:s.end] {
+			n.serve(ids)
 		}
 		own := solid(lines[s.from:s.end])
 		words := map[string]bool{}
@@ -123,8 +108,8 @@ func testsIn(p string, b []byte) []ServingTest {
 				own += "\n" + c.text
 			}
 		}
-		t.Hash = HashOf(own + "\n" + strings.Join(file, ","))
-		out = append(out, t)
+		n.Hash = HashOf(own + "\n" + strings.Join(file, ","))
+		out = append(out, n)
 	}
 	return out
 }
@@ -239,16 +224,6 @@ func solid(lines []string) string {
 		}
 	}
 	return strings.Join(out, "\n")
-}
-
-// sortedKeys gives the keys of m in order.
-func sortedKeys(m map[int][]string) []int {
-	var out []int
-	for k := range m {
-		out = append(out, k)
-	}
-	slices.Sort(out)
-	return out
 }
 
 // ran says whether the result of the test id belongs to t: its id, a case of it (pytest: "[...]"), or a name of Jest,

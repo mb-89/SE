@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"se/internal/api"
+	"se/internal/checks/say"
 	"se/internal/checks/worktree"
 	sio "se/internal/io"
 	"se/internal/state"
@@ -81,8 +82,10 @@ func AtPush(x sio.IO, rule, chat string) string {
 	return level
 }
 
-// Heavy is one finding of Big; no cause: there is none.
-type Heavy struct{ Cause, Remedy string }
+// with gives the command that allows the files names too.
+func (a Allowed) with(names ...string) string {
+	return "/se:cfg set " + LargeKey + " " + sio.Quote(strings.Join(say.Once(append(slices.Clone(a.Large), names...)...), ",")) + ` --project --why "<why>"`
+}
 
 // The sentinel waits for Big, and a verdict that comes too late lets the call pass with no rule judged. There Big opens few files, on
 // any disk: mostSized is how many new files it asks the size of, and mostOpened how many it opens, the largest first. A push has
@@ -92,10 +95,10 @@ const (
 	mostOpened = 20
 )
 
-// Big looks at the files of a commit, or of a push. big: it adds a compiled program, an archive, or a file over the allowed size.
+// Big looks at the files of a commit, or of a push; an entry with no cause is none. big: it adds a compiled program, an archive, or a file over the allowed size.
 // many: it adds more than that in all of smaller generated and binary files. What one of the commits bases holds is no addition, also under another
 // name; but a file that grows over the size is. A file that is not opened counts as binary when one with its extension is.
-func Big(x sio.IO, files, bases []string, allowed Allowed) (big, many Heavy) {
+func Big(x sio.IO, files, bases []string, allowed Allowed) (big, many Taken) {
 	type file struct {
 		path string
 		size int64
@@ -179,30 +182,24 @@ func Big(x sio.IO, files, bases []string, allowed Allowed) (big, many Heavy) {
 	if total(made) > allowed.Size {
 		made = slices.DeleteFunc(made, func(f file) bool { return h.holds(f.path, f.size, f.size) })
 	}
-	heavy := func(says, first string) Heavy {
-		return Heavy{"the commit adds " + says + ": Git keeps it for good, also after a later commit takes it out",
-			"take it out in a call of its own (git rm --cached " + sio.Quote(first) + ") and write the line /" + first + " into .gitignore, or keep it in a cache outside Git; does it belong there, the person "}
-	}
-	allow := func(names ...string) string {
-		return "/se:cfg set " + LargeKey + " " + sio.Quote(strings.Join(append(slices.Clone(allowed.Large), names...), ",")) + ` --project --why "<why>"`
+	heavy := func(rule, says, first string) Taken {
+		return Taken{Rule: rule, Cause: "the commit adds " + says + ": Git keeps it for good, also after a later commit takes it out",
+			Remedy: "take it out in a call of its own (git rm --cached " + sio.Quote(first) + ") and write the line /" + first + " into .gitignore, or keep it in a cache outside Git; does it belong there, the person "}
 	}
 	if len(large) > 0 {
 		var says, names []string
 		for _, f := range large {
 			says, names = append(says, fmt.Sprintf("%s (%s%s)", f.path, Megabytes(f.size), f.what)), append(names, f.path)
 		}
-		if n := len(says) - 5; n > 0 {
-			says = append(says[:5], fmt.Sprintf("%d more", n))
-		}
-		big = heavy(strings.Join(says, "; "), large[0].path)
-		big.Remedy += "allows it: " + allow(names...)
+		big = heavy(BigName, strings.Join(say.First(says, 5, "%d more"), "; "), large[0].path)
+		big.Remedy += "allows it: " + allowed.with(names...)
 	}
 	switch all := total(made); {
 	case all > allowed.Size:
-		many = heavy(fmt.Sprintf("%s in %d generated or binary files, the largest %s", Megabytes(all), len(made), made[0].path), made[0].path)
-		many.Remedy += "allows its folder: " + allow(path.Dir(made[0].path))
+		many = heavy(ManyName, fmt.Sprintf("%s in %d generated or binary files, the largest %s", Megabytes(all), len(made), made[0].path), made[0].path)
+		many.Remedy += "allows its folder: " + allowed.with(path.Dir(made[0].path))
 	case left > 0:
-		many = Heavy{fmt.Sprintf("the commit adds %d files more than the sentinel looks at in the time that it has", left), "the push looks at all of them"}
+		many = Taken{Rule: ManyName, Cause: fmt.Sprintf("the commit adds %d files more than the sentinel looks at in the time that it has", left), Remedy: "the push looks at all of them"}
 	}
 	return big, many
 }

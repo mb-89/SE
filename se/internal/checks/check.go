@@ -16,8 +16,9 @@ import (
 	"se/internal/checks/finds"
 	"se/internal/checks/issuerefs"
 	"se/internal/checks/looks"
-	"se/internal/checks/wording"
+	"se/internal/checks/say"
 	"se/internal/checks/trace"
+	"se/internal/checks/wording"
 	"se/internal/checks/worktree"
 	"se/internal/cli"
 	"se/internal/errid"
@@ -244,16 +245,7 @@ type Result struct {
 func (r *Result) add(more Result) {
 	r.Found, r.Read = append(r.Found, more.Found...), r.Read+more.Read
 	for _, m := range more.Missed {
-		i := slices.IndexFunc(r.Missed, func(o looks.Missed) bool { return o.Input == m.Input })
-		if i < 0 {
-			r.Missed = append(r.Missed, looks.Missed{NotChecked: m.NotChecked, Rules: slices.Clone(m.Rules)})
-			continue
-		}
-		for _, id := range m.Rules {
-			if !slices.Contains(r.Missed[i].Rules, id) {
-				r.Missed[i].Rules = append(r.Missed[i].Rules, id)
-			}
-		}
+		r.Missed = looks.Leave(r.Missed, m.NotChecked, m.Rules...)
 	}
 }
 
@@ -356,12 +348,8 @@ func (t *checkRun) looked(chat string, res *Result) ([]finds.KeptFile, error) {
 	if err != nil {
 		return nil, err
 	}
-	fs, err := finds.GraphChanges(t.X, rules, now)
-	if err != nil {
-		return nil, err
-	}
 	res.Found = append(res.Found, now...)
-	return finds.KeptGraph(rules, fs)
+	return finds.Renewed(t.X, rules, now)
 }
 
 // onTrace gives the open looks and the findings of the rules of the graph, at the levels in force in the chat.
@@ -731,22 +719,15 @@ func (r Result) summary() string {
 
 // leftOut gives what a count of findings adds when n rules did not run; "" for none.
 func leftOut(n int) string {
-	switch n {
-	case 0:
+	if n == 0 {
 		return ""
-	case 1:
-		return ", 1 rule not checked"
 	}
-	return fmt.Sprintf(", %d rules not checked", n)
+	return ", " + say.Count(n, "rule", "rules") + " not checked"
 }
 
 // summary is the answer of a check (C17): the count, then one line per finding with its remedy.
 func summary(found []finds.Finding) string {
-	head := fmt.Sprintf("%d findings", len(found))
-	if len(found) == 1 {
-		head = "1 finding"
-	}
-	return strings.Join(append([]string{head}, lines(found)...), "\n")
+	return strings.Join(append([]string{say.Count(len(found), "finding", "findings")}, lines(found)...), "\n")
 }
 
 // lines gives one line per finding with its remedy.

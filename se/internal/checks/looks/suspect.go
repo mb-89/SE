@@ -9,6 +9,7 @@ import (
 
 	"se/internal/api"
 	"se/internal/checks/finds"
+	"se/internal/checks/say"
 	"se/internal/checks/trace"
 	"se/internal/cli"
 	"se/internal/errid"
@@ -70,7 +71,7 @@ func Verdicts(g *trace.Graph, open []Look) (out []ReqVerdict, tests [][]trace.No
 			}
 		}
 		if len(old) > 0 {
-			v.State, v.Why = StateSuspect, "its text changed and "+trace.Few(old)+" did not"
+			v.State, v.Why = StateSuspect, "its text changed and "+say.Few(old)+" did not"
 		}
 		out, tests = append(out, v), append(tests, ts)
 	}
@@ -166,18 +167,16 @@ func (r *ReqVerdict) judge(tests []trace.Node, results map[string]string) {
 			if trace.CaseOf(s.ID) != "" {
 				file = "--all" // the file of a case names no test that se test can take
 			}
-			if !slices.Contains(files, file) {
-				files = append(files, file)
-			}
+			files = append(files, file)
 		}
 	}
 	switch {
 	case len(failed) > 0:
-		r.State, r.Why = StateFailed, trace.Few(failed)+" failed"
+		r.State, r.Why = StateFailed, say.Few(failed)+" failed"
 	case r.State == StateSuspect:
 	case len(open) > 0:
-		r.State, r.Why = StateNotRun, "no result of "+trace.Few(open)+" for the files as they are now"
-		if r.again = files; slices.Contains(files, "--all") {
+		r.State, r.Why = StateNotRun, "no result of "+say.Few(open)+" for the files as they are now"
+		if r.again = say.Once(files...); slices.Contains(files, "--all") {
 			r.again = []string{"--all"}
 		}
 	default:
@@ -207,11 +206,7 @@ func (t *Trail) nameless(g *trace.Graph) []string {
 	}
 	var out []string
 	for _, id := range slices.Sorted(maps.Keys(by)) {
-		word := "1 test names"
-		if n := len(by[id]); n > 1 {
-			word = fmt.Sprintf("%d tests name", n)
-		}
-		out = append(out, fmt.Sprintf("%s %s, which nothing in the project defines: %s", word, id, trace.Few(by[id])))
+		out = append(out, fmt.Sprintf("%s %s, which nothing in the project defines: %s", say.Count(len(by[id]), "test names", "tests name"), id, say.Few(by[id])))
 	}
 	return out
 }
@@ -221,7 +216,7 @@ func (r ReqVerdict) lines() []string {
 	head := fmt.Sprintf("%s %s (%s:%d): %s", r.Req.ID, r.State, r.Req.Path, r.Req.Line, r.Why)
 	switch r.State {
 	case StateFine:
-		return []string{r.Req.ID + " fine: " + trace.Few(r.Tests)}
+		return []string{r.Req.ID + " fine: " + say.Few(r.Tests)}
 	case StateSuspect:
 		return append([]string{head}, r.Look.lines()...)
 	case StateFailed:
@@ -373,7 +368,7 @@ func parts(x sio.IO, g *trace.Graph) ([]string, error) {
 	}
 	out := shown("what each design item serves:", design)
 	if len(free) > 0 && len(design) > 0 {
-		out = append(out, "design items that reach no requirement: "+trace.Few(free))
+		out = append(out, "design items that reach no requirement: "+say.Few(free))
 	}
 	var sole []string
 	for i, n := range g.Nodes {
@@ -421,11 +416,10 @@ func lookLines(ls []Look, shown int) []string {
 	if len(ls) > shown {
 		var on []string
 		for _, l := range ls {
-			if !slices.Contains(on, quoted(l.On.ID)) {
-				on = append(on, quoted(l.On.ID))
-			}
+			on = append(on, quoted(l.On.ID))
 		}
 		slices.Sort(on)
+		on = slices.Compact(on)
 		head = fmt.Sprintf("look again at %d. These changed: %s. In the order of work:", len(ls), strings.Join(on, " "))
 	}
 	out := []string{head}

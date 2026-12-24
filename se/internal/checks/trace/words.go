@@ -2,7 +2,6 @@ package trace
 
 import (
 	"bytes"
-	"fmt"
 	"path"
 	"regexp"
 	"se/internal/api"
@@ -130,30 +129,9 @@ func LineOf(b []byte, s string) int {
 	return strings.Count(string(b[:i]), "\n") + 1
 }
 
-func Itoa(n int) string { return strconv.Itoa(n) }
-
-// few names the first three of the ids and counts the rest.
-func Few(ids []string) string {
-	if len(ids) <= 3 {
-		return strings.Join(ids, ", ")
-	}
-	return fmt.Sprintf("%s and %d more", strings.Join(ids[:3], ", "), len(ids)-3)
-}
-
-// once gives each of ids once, in their order.
-func once(ids []string) []string {
-	var out []string
-	for _, id := range ids {
-		if !slices.Contains(out, id) {
-			out = append(out, id)
-		}
-	}
-	return out
-}
-
 func Place(f api.Finding) string {
 	if f.Line > 0 {
-		return f.Path + ":" + Itoa(f.Line)
+		return f.Path + ":" + strconv.Itoa(f.Line)
 	}
 	return f.Path
 }

@@ -7,6 +7,7 @@ import (
 	"path"
 	"se/internal/checks/finds"
 	"se/internal/checks/looks"
+	"se/internal/checks/say"
 	"slices"
 	"strings"
 )
@@ -46,11 +47,7 @@ func (r *Result) fold() {
 	if one == nil {
 		return
 	}
-	files := "1 code file"
-	if n > 1 {
-		files = fmt.Sprintf("%d code files", n)
-	}
-	one.Cause = fmt.Sprintf("the project has no item, so nothing says what its code is for: %s with no serves line, such as %s", files, one.Cause)
+	one.Cause = fmt.Sprintf("the project has no item, so nothing says what its code is for: %s with no serves line, such as %s", say.Count(n, "code file", "code files"), one.Cause)
 	r.Found = append(r.Found, *one)
 }
 

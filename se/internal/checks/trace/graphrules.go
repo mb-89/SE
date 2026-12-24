@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"se/internal/api"
+	"se/internal/checks/say"
 	"se/internal/errid"
 	"se/internal/items"
 )
@@ -128,15 +129,12 @@ func testsWithoutRequirement(g *Graph) []api.Finding {
 				s = path.Base(n.Path)
 			}
 			if others, _ := names(n); len(others) > 0 {
-				s += " (serves " + Few(others) + ")"
+				s += " (serves " + say.Few(others) + ")"
 			}
 			said = append(said, s)
 		}
-		head := "1 test names"
-		if len(ns) > 1 {
-			head = fmt.Sprintf("%d tests name", len(ns))
-		}
-		return api.Finding{Cause: fmt.Sprintf("%s: %s no requirement: %s", ns[0].Path, head, Few(said)),
+		head := say.Count(len(ns), "test names", "tests name")
+		return api.Finding{Cause: fmt.Sprintf("%s: %s no requirement: %s", ns[0].Path, head, say.Few(said)),
 			Remedy: "write above each test the comment line serves: <id>, with the ID of its requirement"}
 	})
 }
@@ -171,11 +169,8 @@ func Unserved(g *Graph) []api.Finding {
 		for _, n := range ns {
 			ids = append(ids, n.ID)
 		}
-		head := "1 requirement has"
-		if len(ns) > 1 {
-			head = fmt.Sprintf("%d requirements have", len(ns))
-		}
-		return api.Finding{Cause: fmt.Sprintf("%s: %s no design, no code and no test: %s", ns[0].Path, head, Few(ids)),
+		head := say.Count(len(ns), "requirement has", "requirements have")
+		return api.Finding{Cause: fmt.Sprintf("%s: %s no design, no code and no test: %s", ns[0].Path, head, say.Few(ids)),
 			Remedy: "add serves: <id> to what serves it; or drop the requirement, or put it into the backlog"}
 	})
 }
