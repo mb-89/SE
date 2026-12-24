@@ -13,7 +13,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = 'mb-89/SE'
 ORDER = [2515, 2816, 2516, 2517, 2518, 2519, 2712, 2985, 2626, 2627, 2628, 2559, 2560, 2572, 2564]
 # The integrator's word for each open point: the issue that takes it, or the person.
-DISPOSITIONS = {2516: {'OP1': '#2985', 'OP2': '#2517', 'OP3': '#3035'}, 2517: {'OP1': '#2662'}, 2628: {'OP1': '#2627'},
+DISPOSITIONS = {2516: {'OP1': '#2985', 'OP2': '#2517', 'OP3': '#3035', 'OP4': '#2985'}, 2517: {'OP1': '#2662'}, 2628: {'OP1': '#2627'},
                 2712: {'OP1': 'person'}, 2627: {'OP1': 'person'}, 2564: {'OP2': 'person'}}
 
 
