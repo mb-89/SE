@@ -381,3 +381,16 @@ func TestErrorsHaveIDs(t *testing.T) {
 		}
 	}
 }
+
+// An entry of a list that is of a wrong type takes no field from the entries beside it.
+func TestOneWrongEntryLeavesTheOthersTheirFields(t *testing.T) {
+	schema := cuecontext.New().CompileString(`close({rows!: [...close({name!: string})]})`)
+	doc := map[string]any{"rows": []any{7.5, map[string]any{"name": "Decide"}}}
+	d, err := Form(schema, doc, []Problem{{Pointer: "/rows/0", Text: "no object"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(d.HTML, "has no field here") || strings.Count(d.HTML, ">\nDecide</textarea>") != 1 {
+		t.Errorf("the entry beside the wrong one: %s", d.HTML)
+	}
+}
