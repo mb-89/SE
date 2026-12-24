@@ -5,7 +5,7 @@ import (
 	"errors"
 	"slices"
 
-	"se/internal/checks"
+	"se/internal/checks/testfile"
 	sio "se/internal/io"
 )
 
@@ -28,7 +28,7 @@ func testFile(x sio.IO, p string) bool {
 		return false
 	}
 	b, err := x.Files.Read(p)
-	return !errors.Is(err, sio.ErrNotFound) && (checks.IsTest(p) || language(p) == "rust" && bytes.Contains(b, []byte("#[test]")))
+	return !errors.Is(err, sio.ErrNotFound) && (testfile.Is(p) || language(p) == "rust" && bytes.Contains(b, []byte("#[test]")))
 }
 
 // ranNothing gives the start of the first line of a run in which no test ran although the project has some; "" for every

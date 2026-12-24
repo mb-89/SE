@@ -11,6 +11,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"se/internal/checks/errshape"
+	"se/internal/checks/testfile"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/items"
@@ -212,7 +213,7 @@ func (t *checkRun) gather(ps []string) {
 	var ids []string
 	for _, p := range ps {
 		md := path.Ext(p) == ".md"
-		if !md && !isCode(p) || items.Planted(p) {
+		if !md && !testfile.Code(p) || items.Planted(p) {
 			continue
 		}
 		b, err := t.read(p)
@@ -401,7 +402,7 @@ func (t *checkRun) serves() map[string]bool {
 	t.rests.uses = true
 	served := map[string]bool{}
 	for _, p := range t.tree() {
-		if !isCode(p) {
+		if !testfile.Code(p) {
 			continue
 		}
 		b, err := t.read(p)

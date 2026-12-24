@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"se/internal/checks"
+	"se/internal/checks/testfile"
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
@@ -180,7 +181,7 @@ func GreenPoint(x sio.IO, run Outcome, changed []string, own bool) (found []chec
 		els = append(els, Element{ID: i.ID, Paths: paths(i.Labels["Files"], tree), Uses: usesOf(i.Labels["Uses"], arch.Items.Prefix)})
 	}
 	files := slices.DeleteFunc(slices.Clone(tree), func(p string) bool {
-		return !isCode(p) || checks.IsTest(p) || besides(steps, p) || ofPath(els, p) == nil && generated(x, p)
+		return !isCode(p) || testfile.Is(p) || besides(steps, p) || ofPath(els, p) == nil && generated(x, p)
 	})
 	uses, err := goUses(x, run.listed, files)
 	if err != nil {
@@ -313,7 +314,7 @@ func besides(steps []state.Step, p string) bool {
 // generated says whether a program wrote the file p.
 func generated(x sio.IO, p string) bool {
 	b, err := x.Files.Read(p)
-	return err == nil && checks.Made(b[:min(len(b), 1000)])
+	return err == nil && testfile.Made(b[:min(len(b), 1000)])
 }
 
 // goUses gives which folder of Go code imports which, over all modules of the project. listed is what the tests of the

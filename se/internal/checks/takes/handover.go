@@ -1,4 +1,6 @@
-package checks
+// Package takes looks at the files that a commit or a push takes: a private text, a file that SE derived, and what makes the repository
+// large for good stay out of it.
+package takes
 
 import (
 	"errors"
@@ -7,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"se/internal/checks/testfile"
 	"se/internal/derived"
 	sio "se/internal/io"
 	"se/internal/learn/retro"
@@ -21,60 +24,41 @@ const (
 	HomeName     = "templates.home"
 )
 
-// Handovers are the handover files that a commit would add (HND1, the person's decision of 20 Dec: a handover is
-// private, in version control it is a leak): docs/handover.md, HANDOVER.md or handover.md in any folder
-// (state.IsHandoverFile). changed are the files that differ from the commit base. One that is gone, or that base
-// already holds, is no addition.
-func Handovers(x sio.IO, changed []string, base string) ([]string, error) {
-	return added(x, changed, base, state.IsHandoverFile)
-}
-
-// Retros are the reports of a retro that a commit would add (F57.h, retro.IsFile), as Handovers.
-func Retros(x sio.IO, changed []string, base string) ([]string, error) {
-	return added(x, changed, base, retro.IsFile)
-}
-
-func added(x sio.IO, changed []string, base string, is func(p string) bool) ([]string, error) {
-	var out []string
-	for _, p := range changed {
-		if is(p) && exists(x.Files, p) {
-			out = append(out, p)
-		}
-	}
-	if len(out) == 0 { // the usual case: what base holds does not count
-		return nil, nil
-	}
-	if base == "" {
-		return out, nil
-	}
-	old, err := x.VCS.Files(base)
-	if err != nil {
-		return nil, err
-	}
-	return slices.DeleteFunc(out, func(p string) bool { return slices.Contains(old, p) }), nil
-}
-
-// HandoverRefusal gives the cause and the remedy of a commit or a push that adds the handover files ps.
-func HandoverRefusal(ps []string) (cause, remedy string) {
-	return "the commit adds a handover (" + strings.Join(ps, ", ") + "): a handover is private and never committed (HND1)",
-		"take it out of the commit (git rm --cached <file>); SE keeps its handover in .se/handover.md, which Git ignores"
-}
-
-// RetroRefusal gives the cause and the remedy of a commit that adds the retro reports ps.
-func RetroRefusal(ps []string) (cause, remedy string) {
-	return "the commit adds a retro (" + strings.Join(ps, ", ") + "): a retro and its times are private and never committed (F57.h)", retroOut
-}
-
-// retroOut is the remedy for a retro report in the repository.
-const retroOut = "take it out of the commit (git rm --cached <file>); SE keeps its retros in .se/retros/, which Git ignores"
-
-// aRetro is the rule retro.tracked: a file that is a retro report is a finding.
-func aRetro(sio.IO, *checkRun, string, []byte) []Finding {
-	return []Finding{{Cause: "a retro report is in the repository", Remedy: retroOut}}
-}
-
 // Taken is a refusal of one of the looks at the files of a commit or a push.
 type Taken = line.Entry
+
+// private gives the entries of the private files among files that a commit would add. A handover is private, in version control it is a leak
+// (HND1): docs/handover.md, HANDOVER.md or handover.md in any folder (state.IsHandoverFile). So is the report of a retro (F57.h). A
+// file that is gone, or that the commit base ("": none) already holds, is no addition.
+func private(x sio.IO, base string, files []string) (out []Taken, err error) {
+	for _, k := range []struct {
+		rule, what, why, remedy string
+		is                      func(p string) bool
+	}{
+		{HandoverName, "handover", "a handover is private and never committed (HND1)",
+			"take it out of the commit (git rm --cached <file>); SE keeps its handover in .se/handover.md, which Git ignores", state.IsHandoverFile},
+		{RetroName, "retro", "a retro and its times are private and never committed (F57.h)", testfile.RetroOut, retro.IsFile},
+	} {
+		ps := slices.DeleteFunc(slices.Clone(files), func(p string) bool {
+			if !k.is(p) {
+				return true
+			}
+			_, err := x.Files.Read(p)
+			return errors.Is(err, sio.ErrNotFound)
+		})
+		if len(ps) > 0 && base != "" {
+			old, err := x.VCS.Files(base)
+			if err != nil {
+				return nil, err
+			}
+			ps = slices.DeleteFunc(ps, func(p string) bool { return slices.Contains(old, p) })
+		}
+		if len(ps) > 0 {
+			out = append(out, Taken{Rule: k.rule, Cause: "the commit adds a " + k.what + " (" + strings.Join(ps, ", ") + "): " + k.why, Remedy: k.remedy})
+		}
+	}
+	return out, nil
+}
 
 // Staged is a file as a commit takes it from the index: the id of its blob, "" for one that the commit takes away, and that of the blob
 // which HEAD has there, "" for a new name.
@@ -102,7 +86,8 @@ func CommitTakes(x sio.IO, files []Staged, brings []string, chat string) ([]Take
 			all = append(all, f.Path)
 		}
 	}
-	x.Files = staged{x.Files, x.VCS, blobs}
+	// another program can have changed the files on the disk since they went into the index
+	x.Files = inGit{x.Files, x.VCS, func(p string) (string, bool) { id, ok := blobs[p]; return id, ok }}
 	small := names // of a merge, only what no side holds under the name
 	if len(brings) > 0 {
 		for _, ref := range bases {
@@ -116,29 +101,30 @@ func CommitTakes(x sio.IO, files []Staged, brings []string, chat string) ([]Take
 	return look(x, bases, small, all, AllowedIn(x, chat))
 }
 
-// staged gives the files of a commit as the index has them: another program can have changed them on the disk since.
-type staged struct {
+// inGit gives the files as Git holds them, and not as they are on the disk: blob names the object of a path, "" for a file that is gone; ok
+// false: the disk has it.
+type inGit struct {
 	sio.Files
-	git   sio.VersionControl
-	blobs map[string]string
+	git  sio.VersionControl
+	blob func(p string) (name string, ok bool)
 }
 
-func (s staged) Read(p string) ([]byte, error) {
-	if _, ok := s.blobs[p]; !ok {
-		return s.Files.Read(p)
+func (g inGit) Read(p string) ([]byte, error) {
+	if _, ok := g.blob(p); !ok {
+		return g.Files.Read(p)
 	}
-	_, b, err := s.Look(p, math.MaxInt)
+	_, b, err := g.Look(p, math.MaxInt)
 	return b, err
 }
 
-func (s staged) Look(p string, most int) (int64, []byte, error) {
-	switch id, ok := s.blobs[p]; {
+func (g inGit) Look(p string, most int) (int64, []byte, error) {
+	switch name, ok := g.blob(p); {
 	case !ok:
-		return s.Files.Look(p, most)
-	case id == "":
+		return g.Files.Look(p, most)
+	case name == "":
 		return 0, nil, sio.ErrNotFound
 	default:
-		return s.git.Object(id, most)
+		return g.git.Object(name, most)
 	}
 }
 
@@ -177,7 +163,7 @@ func PushTakes(x sio.IO, remote, id, far, chat string) (Sends, error) {
 	out := Sends{All: c.All}
 	allowed := AllowedIn(x, chat)
 	now := x
-	now.Files = committed{x.Files, x.VCS, id}
+	now.Files = inGit{x.Files, x.VCS, func(p string) (string, bool) { return id + ":" + p, true }}
 	hit := map[string][]sio.Carried{}
 	var last, fresh []string // of the last commit: the texts that are new, and the files among them that are
 	for _, f := range c.Files {
@@ -229,12 +215,8 @@ func PushTakes(x sio.IO, remote, id, far, chat string) (Sends, error) {
 	if !c.Known {
 		at = &out.Maybe
 	}
-	if _, many := Big(now, fresh, nil, allowed); many.Cause != "" {
-		*at = append(*at, Taken{Rule: ManyName, Cause: many.Cause, Remedy: many.Remedy})
-	}
-	if cause, remedy := derived.Home(now.Files, last); cause != "" {
-		*at = append(*at, Taken{Rule: HomeName, Cause: cause, Remedy: remedy})
-	}
+	_, many := Big(now, fresh, nil, allowed)
+	*at = withCause(*at, many, home(now.Files, last))
 	return out, nil
 }
 
@@ -242,17 +224,15 @@ func PushTakes(x sio.IO, remote, id, far, chat string) (Sends, error) {
 // commit of the remote. The way out changes nothing when one of its steps fails.
 func inHistory(rule string, fs []sio.Carried, c sio.Cargo, allowed Allowed) Taken {
 	what := map[string]string{HandoverName: "a handover", RetroName: "a retro", BigName: "a large file"}[rule]
-	var says, paths []string
+	var says, paths, names []string
 	for _, f := range fs {
+		names = append(names, f.Path)
 		if p := sio.Quote(f.Path); !slices.Contains(paths, p) {
 			paths = append(paths, p)
 			says = append(says, fmt.Sprintf("%s in the commit %.7s", f.Path, f.Commit))
 		}
 	}
-	if n := len(says) - 5; n > 0 {
-		says = append(says[:5], fmt.Sprintf("%d more", n))
-	}
-	out := Taken{Rule: rule, Cause: "the push adds " + what + " (" + strings.Join(says, ", ") + "): the remote keeps it for good, also when a later commit takes it out"}
+	out := Taken{Rule: rule, Cause: "the push adds " + what + " (" + strings.Join(firstFive(says), ", ") + "): the remote keeps it for good, also when a later commit takes it out"}
 	switch from := c.From; {
 	case from != "":
 		out.Remedy = "make one commit of these commits without it; what SE wrote into them goes with them: git diff --cached --quiet && git reset -q --soft " + from[:min(12, len(from))] +
@@ -263,33 +243,9 @@ func inHistory(rule string, fs []sio.Carried, c sio.Cargo, allowed Allowed) Take
 		out.Remedy = "take it out of the commit that brings it, before the push; a join of branches stands in between, so make the joins again after it, or ask the person"
 	}
 	if rule == BigName {
-		out.Remedy += "; does it belong there, the person allows it: " + allowed.with(fs)
+		out.Remedy += "; does it belong there, the person allows it: " + allowed.with(names...)
 	}
 	return out
-}
-
-// with gives the command that allows the files fs too.
-func (a Allowed) with(fs []sio.Carried) string {
-	names := slices.Clone(a.Large)
-	for _, f := range fs {
-		if !slices.Contains(names, f.Path) {
-			names = append(names, f.Path)
-		}
-	}
-	return "/se:cfg set " + LargeKey + " " + sio.Quote(strings.Join(names, ",")) + ` --project --why "<why>"`
-}
-
-// committed gives the files as the commit id has them.
-type committed struct {
-	sio.Files
-	git sio.VersionControl
-	id  string
-}
-
-func (c committed) Read(p string) ([]byte, error) { return c.git.Show(c.id, p) }
-
-func (c committed) Look(p string, most int) (int64, []byte, error) {
-	return c.git.Object(c.id+":"+p, most)
 }
 
 // LineTakes gives the refusals of the commit of the shell line rd, before it runs: what CommitTakes gives, as far as the line
@@ -307,7 +263,7 @@ func LineTakes(x sio.IO, untracked, changed []string, rd line.Reading, chat stri
 	if err != nil { // nobody knows whether HEAD holds them, so each counts as new
 		out, _ = private(x, "", all)
 	}
-	return slices.Concat(out, heavy(x, []string{"HEAD", "MERGE_HEAD"}, slices.Concat(all, named), allowed))
+	return withCause(out, both(Big(x, slices.Concat(all, named), []string{"HEAD", "MERGE_HEAD"}, allowed))...)
 }
 
 // Takes gives the refusals for files that come to what the commit base holds; "": it holds nothing.
@@ -330,43 +286,22 @@ func look(x sio.IO, bases, files, all []string, allowed Allowed) ([]Taken, error
 	if err != nil {
 		return nil, err
 	}
-	out = append(out, heavy(x, bases, all, allowed)...) // where Git does not say what it holds, each file is new
-	if cause, remedy := derived.Home(x.Files, files); cause != "" {
-		out = append(out, Taken{Rule: HomeName, Cause: cause, Remedy: remedy})
-	}
-	return out, nil
+	out = withCause(out, both(Big(x, all, bases, allowed))...) // where Git does not say what it holds, each file is new
+	return withCause(out, home(x.Files, files)), nil
 }
 
-// private gives the entries of the handovers and the retros among files that base does not hold.
-func private(x sio.IO, base string, files []string) (out []Taken, err error) {
-	ps, err := Handovers(x, files, base)
-	if err != nil {
-		return nil, err
-	}
-	if len(ps) > 0 {
-		cause, remedy := HandoverRefusal(ps)
-		out = append(out, Taken{Rule: HandoverName, Cause: cause, Remedy: remedy})
-	}
-	if ps, err = Retros(x, files, base); err != nil {
-		return nil, err
-	}
-	if len(ps) > 0 {
-		cause, remedy := RetroRefusal(ps)
-		out = append(out, Taken{Rule: RetroName, Cause: cause, Remedy: remedy})
-	}
-	return out, nil
+// both gives the two entries of Big as a list.
+func both(big, many Taken) []Taken { return []Taken{big, many} }
+
+// withCause gives out and those of more that found something.
+func withCause(out []Taken, more ...Taken) []Taken {
+	return append(out, slices.DeleteFunc(more, func(e Taken) bool { return e.Cause == "" })...)
 }
 
-// heavy gives the entries of the large and the many binary files among files.
-func heavy(x sio.IO, bases, files []string, allowed Allowed) (out []Taken) {
-	big, many := Big(x, files, bases, allowed)
-	if big.Cause != "" {
-		out = append(out, Taken{Rule: BigName, Cause: big.Cause, Remedy: big.Remedy})
-	}
-	if many.Cause != "" {
-		out = append(out, Taken{Rule: ManyName, Cause: many.Cause, Remedy: many.Remedy})
-	}
-	return out
+// home gives the entry of the files that SE derived; with no cause for none.
+func home(f sio.Files, ps []string) Taken {
+	cause, remedy := derived.Home(f, ps)
+	return Taken{Rule: HomeName, Cause: cause, Remedy: remedy}
 }
 
 // fewReads is how many changed files Views reads before it asks Git which of them are staged.

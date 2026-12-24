@@ -9,6 +9,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"se/internal/checks/testfile"
 	"se/internal/items"
 )
 
@@ -174,7 +175,7 @@ const planFile = "packages.yaml"
 
 // hasNodes says whether the file p can give nodes to the trace.
 func hasNodes(p string) bool {
-	return path.Ext(p) == ".md" || isCode(p) || holdsCases(p) || path.Base(p) == planFile
+	return path.Ext(p) == ".md" || testfile.Code(p) || holdsCases(p) || path.Base(p) == planFile
 }
 
 // planOf gives the plan at p as a node that serves the requirements that every package meets; none for a file with no such
@@ -249,7 +250,7 @@ func nodesOf(p string, b []byte, needs []string) []Node {
 	if path.Base(p) == planFile {
 		return planOf(p, b)
 	}
-	if !isCode(p) {
+	if !testfile.Code(p) {
 		return nil
 	}
 	named := comments(b, "serves", "traces")
@@ -257,7 +258,7 @@ func nodesOf(p string, b []byte, needs []string) []Node {
 		return nil
 	}
 	var out []Node
-	if IsTest(p) {
+	if testfile.Is(p) {
 		for _, s := range testsIn(p, b) {
 			n := Node{ID: s.ID, Kind: kindTest, Path: p, Line: s.Line, Hash: s.Hash, Name: s.Name}
 			for _, id := range s.Serves {

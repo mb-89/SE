@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"se/internal/checks"
+	"se/internal/checks/testfile"
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
@@ -38,7 +39,7 @@ func retro(x sio.IO, args map[string]any, t cli.Term) cli.Answer {
 	case judged:
 		r, err = learn.AddFindings(x, findings)
 	default:
-		r, err = learn.RunRetro(x, learn.Ask{Overhaul: asked, Rules: switchable(), Commands: droppable(x), Live: liveAsk(x), IsTest: checks.IsTest})
+		r, err = learn.RunRetro(x, learn.Ask{Overhaul: asked, Rules: switchable(), Commands: droppable(x), Live: liveAsk(x), IsTest: testfile.Is})
 	}
 	var refused *msg.Refusal
 	switch {

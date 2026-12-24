@@ -15,6 +15,7 @@ import (
 
 	"se/internal/api"
 	"se/internal/checks/issuerefs"
+	"se/internal/checks/testfile"
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
@@ -645,9 +646,9 @@ func fileRules(formats map[string]string) []rule {
 		{id: string(errid.LinkBroken), reads: md, find: brokenLinks},
 		{id: string(errid.StepHeading), reads: md, find: templateGap},
 		{id: string(errid.ProcessModel), reads: isModel, find: modelFault, places: byCause, late: true},
-		{id: string(errid.ModuleBlock), reads: isCode, find: blockUse, places: byText},
-		{id: string(errid.TestRealOld), reads: isCode, find: staleSuite, places: byFile, late: true},
-		{id: string(errid.TraceNothing), reads: func(p string) bool { return md(p) || isCode(p) }, find: untraced, tree: true},
+		{id: string(errid.ModuleBlock), reads: testfile.Code, find: blockUse, places: byText},
+		{id: string(errid.TestRealOld), reads: testfile.Code, find: staleSuite, places: byFile, late: true},
+		{id: string(errid.TraceNothing), reads: func(p string) bool { return md(p) || testfile.Code(p) }, find: untraced, tree: true},
 		{id: string(errid.TestMissing), reads: contracts, find: untested, tree: true, places: byCause},
 		{id: string(errid.IdTwice), reads: md, find: duplicateID, tree: true, places: byItem},
 		{id: string(errid.IdByHand), reads: md, find: notTaken, tree: true},
@@ -847,4 +848,9 @@ func lines(fs []Finding) []string {
 		out = append(out, fmt.Sprintf("%s:%d: %s %s%s; remedy: %s", f.Path, f.Line, f.Rule, f.Severity, cause, f.Remedy))
 	}
 	return out
+}
+
+// aRetro is the rule retro.tracked: a file that is a retro report is a finding.
+func aRetro(sio.IO, *checkRun, string, []byte) []Finding {
+	return []Finding{{Cause: "a retro report is in the repository", Remedy: testfile.RetroOut}}
 }

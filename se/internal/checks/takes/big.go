@@ -1,4 +1,4 @@
-package checks
+package takes
 
 import (
 	"bytes"
@@ -6,11 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"path"
-	"regexp"
 	"slices"
 	"strings"
 
 	"se/internal/api"
+	"se/internal/checks/testfile"
 	sio "se/internal/io"
 	"se/internal/state"
 )
@@ -64,6 +64,25 @@ func (a Allowed) has(p string) bool {
 	})
 }
 
+// with gives the command that allows the files or folders names too.
+func (a Allowed) with(names ...string) string {
+	all := slices.Clone(a.Large)
+	for _, n := range names {
+		if !slices.Contains(all, n) {
+			all = append(all, n)
+		}
+	}
+	return "/se:cfg set " + LargeKey + " " + sio.Quote(strings.Join(all, ",")) + ` --project --why "<why>"`
+}
+
+// firstFive gives the first five of says, and how many more there are.
+func firstFive(says []string) []string {
+	if n := len(says) - 5; n > 0 {
+		return append(says[:5], fmt.Sprintf("%d more", n))
+	}
+	return says
+}
+
 // unread stands in for the size of a file that is there and does not read: nobody knows that it is small.
 func unread(err error) string {
 	return ", which does not read (" + err.Error() + "), so nobody knows its size"
@@ -81,9 +100,6 @@ func AtPush(x sio.IO, rule, chat string) string {
 	return level
 }
 
-// Heavy is one finding of Big; no cause: there is none.
-type Heavy struct{ Cause, Remedy string }
-
 // The sentinel waits for Big, and a verdict that comes too late lets the call pass with no rule judged. There Big opens few files, on
 // any disk: mostSized is how many new files it asks the size of, and mostOpened how many it opens, the largest first. A push has
 // the time for all of them.
@@ -92,10 +108,10 @@ const (
 	mostOpened = 20
 )
 
-// Big looks at the files of a commit, or of a push. big: it adds a compiled program, an archive, or a file over the allowed size.
+// Big looks at the files of a commit, or of a push, and gives two entries; one with no cause found nothing. big: it adds a compiled program, an archive, or a file over the allowed size.
 // many: it adds more than that in all of smaller generated and binary files. What one of the commits bases holds is no addition, also under another
 // name; but a file that grows over the size is. A file that is not opened counts as binary when one with its extension is.
-func Big(x sio.IO, files, bases []string, allowed Allowed) (big, many Heavy) {
+func Big(x sio.IO, files, bases []string, allowed Allowed) (big, many Taken) {
 	type file struct {
 		path string
 		size int64
@@ -161,7 +177,7 @@ func Big(x sio.IO, files, bases []string, allowed Allowed) (big, many Heavy) {
 			large = append(large, f)
 		case f.size > allowed.Size:
 			large = append(large, f)
-		case Made(start), zero, !opened && binary[ext]:
+		case testfile.Made(start), zero, !opened && binary[ext]:
 			made = append(made, f)
 		}
 	}
@@ -179,30 +195,25 @@ func Big(x sio.IO, files, bases []string, allowed Allowed) (big, many Heavy) {
 	if total(made) > allowed.Size {
 		made = slices.DeleteFunc(made, func(f file) bool { return h.holds(f.path, f.size, f.size) })
 	}
-	heavy := func(says, first string) Heavy {
-		return Heavy{"the commit adds " + says + ": Git keeps it for good, also after a later commit takes it out",
-			"take it out in a call of its own (git rm --cached " + sio.Quote(first) + ") and write the line /" + first + " into .gitignore, or keep it in a cache outside Git; does it belong there, the person "}
-	}
-	allow := func(names ...string) string {
-		return "/se:cfg set " + LargeKey + " " + sio.Quote(strings.Join(append(slices.Clone(allowed.Large), names...), ",")) + ` --project --why "<why>"`
+	heavy := func(rule, says, first string) Taken {
+		return Taken{Rule: rule, Cause: "the commit adds " + says + ": Git keeps it for good, also after a later commit takes it out",
+			Remedy: "take it out in a call of its own (git rm --cached " + sio.Quote(first) + ") and write the line /" + first + " into .gitignore, or keep it in a cache outside Git; does it belong there, the person "}
 	}
 	if len(large) > 0 {
 		var says, names []string
 		for _, f := range large {
 			says, names = append(says, fmt.Sprintf("%s (%s%s)", f.path, Megabytes(f.size), f.what)), append(names, f.path)
 		}
-		if n := len(says) - 5; n > 0 {
-			says = append(says[:5], fmt.Sprintf("%d more", n))
-		}
-		big = heavy(strings.Join(says, "; "), large[0].path)
-		big.Remedy += "allows it: " + allow(names...)
+		big = heavy(BigName, strings.Join(firstFive(says), "; "), large[0].path)
+		big.Remedy += "allows it: " + allowed.with(names...)
 	}
 	switch all := total(made); {
 	case all > allowed.Size:
-		many = heavy(fmt.Sprintf("%s in %d generated or binary files, the largest %s", Megabytes(all), len(made), made[0].path), made[0].path)
-		many.Remedy += "allows its folder: " + allow(path.Dir(made[0].path))
+		many = heavy(ManyName, fmt.Sprintf("%s in %d generated or binary files, the largest %s", Megabytes(all), len(made), made[0].path), made[0].path)
+		many.Remedy += "allows its folder: " + allowed.with(path.Dir(made[0].path))
 	case left > 0:
-		many = Heavy{fmt.Sprintf("the commit adds %d files more than the sentinel looks at in the time that it has", left), "the push looks at all of them"}
+		many = Taken{Rule: ManyName, Cause: fmt.Sprintf("the commit adds %d files more than the sentinel looks at in the time that it has", left),
+			Remedy: "the push looks at all of them"}
 	}
 	return big, many
 }
@@ -297,12 +308,6 @@ func compiled(start []byte) bool {
 	}
 	return bytes.HasPrefix(start, []byte("MZ")) && bytes.IndexByte(start, 0) > 0 // Windows; a text has no zero byte
 }
-
-// madeBy is the line of a file that a program wrote.
-var madeBy = regexp.MustCompile(`Code generated .* DO NOT EDIT|@generated`)
-
-// Made says whether the file that starts so says that a program wrote it.
-func Made(start []byte) bool { return madeBy.Match(start) }
 
 // Megabytes gives a size for a person.
 func Megabytes(n int64) string {

@@ -23,7 +23,7 @@ func readers() map[string]string {
 	)
 	return map[string]string{
 		"internal/checks/lost.go LostInJoins Joins": push, "internal/checks/lost.go LostInJoins Log": push + ", and only after a join that lost something",
-		"internal/checks/handover.go PushTakes Carries":        push + ", at each way to push, and their newest 1,000",
+		"internal/checks/takes/handover.go PushTakes Carries":  push + ", at each way to push, and their newest 1,000",
 		"internal/checks/check.go sinceCheckpoint WithTrailer": "se check with no path; " + search,
 		"internal/checks/ripple.go lastPush Meet":              "by itself: " + meet,
 		"internal/checks/ripple.go lastPush Trailed":           "by itself, in a shallow clone alone that is cut after the last push: the commits of the branch that it has",

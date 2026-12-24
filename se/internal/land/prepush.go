@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"se/internal/checks"
+	"se/internal/checks/takes"
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
@@ -130,7 +131,7 @@ func judge(x sio.IO, remote, main, release string, lines []string) cli.Answer {
 		}
 		branch, isBranch := strings.CutPrefix(f[2], "refs/heads/")
 		if isBranch {
-			sends, err := checks.PushTakes(x, remote, f[1], f[3], "")
+			sends, err := takes.PushTakes(x, remote, f[1], f[3], "")
 			if err != nil {
 				return unchecked(err)
 			}

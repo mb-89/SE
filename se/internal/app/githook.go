@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"se/internal/checks"
+	"se/internal/checks/takes"
 	"se/internal/cli"
 	"se/internal/gate"
 	sio "se/internal/io"
@@ -59,7 +59,7 @@ func gitHook(x sio.IO, args []string, stdin io.Reader, stderr io.Writer) int {
 	}
 	chat := x.Env[harness.SessionVar]
 	if len(args) == 4 && args[0] == "sent" { // the remote, the commit that goes out, and the one that the branch has there
-		out, err := checks.PushTakes(x, args[1], args[2], args[3], x.Env[harness.SessionVar])
+		out, err := takes.PushTakes(x, args[1], args[2], args[3], x.Env[harness.SessionVar])
 		if cause, remedy := out.Doubt(); err == nil && cause != "" {
 			fmt.Fprintln(stderr, "se: warning: "+cause+"; remedy: "+remedy)
 		}
@@ -81,12 +81,12 @@ func gitHook(x sio.IO, args []string, stdin io.Reader, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "se: "+err.Error())
 		return 2
 	}
-	no, err := checks.CommitTakes(x, files, slices.DeleteFunc(slices.Clone(args[1:]), func(a string) bool { return a == "" }), chat)
+	no, err := takes.CommitTakes(x, files, slices.DeleteFunc(slices.Clone(args[1:]), func(a string) bool { return a == "" }), chat)
 	return eachTaken(x, no, err, stderr)
 }
 
 // stagedIn reads what git diff --cached --raw -z says: ":<mode> <mode> <blob> <blob> <letter>", a NUL, the path and a NUL for each file.
-func stagedIn(raw string) (out []checks.Staged, err error) {
+func stagedIn(raw string) (out []takes.Staged, err error) {
 	words := strings.Split(strings.TrimSuffix(raw, "\x00"), "\x00")
 	if raw == "" {
 		return nil, nil
@@ -96,7 +96,7 @@ func stagedIn(raw string) (out []checks.Staged, err error) {
 		if len(f) != 5 || f[0][0] != ':' || i+1 == len(words) {
 			return nil, fmt.Errorf("git named the files of the commit in a form that SE does not know: %q", words[i])
 		}
-		is := checks.Staged{Path: words[i+1], Blob: f[3], Was: f[2]}
+		is := takes.Staged{Path: words[i+1], Blob: f[3], Was: f[2]}
 		if f[0] == ":000000" {
 			is.Was = ""
 		}
@@ -112,7 +112,7 @@ func stagedIn(raw string) (out []checks.Staged, err error) {
 }
 
 // eachTaken asks the sentinel about each entry of a look at files; err: Git did not say which files there are.
-func eachTaken(x sio.IO, taken []checks.Taken, err error, stderr io.Writer) int {
+func eachTaken(x sio.IO, taken []takes.Taken, err error, stderr io.Writer) int {
 	if err != nil {
 		fmt.Fprintln(stderr, "se: SE did not look at the files ("+gitwords.Line(err)+")")
 		return 2
