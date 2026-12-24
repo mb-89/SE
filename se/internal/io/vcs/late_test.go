@@ -38,3 +38,25 @@ func TestAGitThatHangsIsEnded(t *testing.T) {
 		}
 	}
 }
+
+// Git's files do not tell the commit of a tag. The process that knows it can be late: then git log tells it, as for a push or a release that
+// asks once.
+func TestATagIsReadWhereTheKeptProcessIsLate(t *testing.T) {
+	r := keptRepo(t)
+	run(t, r.Dir, "tag", "-am", "one", "v1")
+	want, err := r.Head("HEAD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir, _ := testGit(t)
+	put(t, dir, "hang", " cat-file ")
+	q := real(t, &Real{Dir: r.Dir, Env: r.Env, limit: time.Second})
+	if c, err := q.Head("v1"); err != nil || c.ID != want.ID || c.Message != want.Message {
+		t.Errorf("%+v %v; want %s", c, err, want.ID)
+	}
+	put(t, dir, "hang", " cat-file ")
+	q = real(t, &Real{Dir: r.Dir, Env: r.Env, limit: time.Second})
+	if same, err := q.SameContent("v1", "HEAD"); err != nil || !same {
+		t.Errorf("the content of the tag: %v %v; want the same", same, err)
+	}
+}

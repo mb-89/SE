@@ -9,12 +9,12 @@ import (
 	"se/internal/state"
 )
 
-// owner is the module that the files of a session belong to: the one of the change requests.
-const owner = "work"
+// Owner is the module that the files of a session belong to: the one of the change requests.
+const Owner = "work"
 
-// unreadable answers a stored file that cannot be read: a newer major or content SE cannot read is a refusal (C41
+// Unreadable answers a stored file that cannot be read: a newer major or content SE cannot read is a refusal (C41
 // use 2, C43 use 2), anything else SE's failure with the remedy.
-func unreadable(err error, remedy string) cli.Answer {
+func Unreadable(err error, remedy string) cli.Answer {
 	if id, cause, r, ok := api.AsRefusal(err); ok {
 		return cli.Refuse(id, cause, r)
 	}

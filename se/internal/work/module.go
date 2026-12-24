@@ -435,9 +435,26 @@ func (m *Module) Ask(ask msg.Message) ([]msg.Message, error) {
 		a.Unneeded = m.unneededText(free)
 		v, _ := m.Port.Read("notes/open") // while nobody knows the notes, none is named
 		a.Comments = api.CommentsWait(of[*msg.Note](v))
+		a.Due = m.due()
 	}
 	a.Need = m.need()
 	return []msg.Message{&msg.Answer{Type: "answer", V: msg.Version("answer"), Text: a.Text(), NeedsPerson: a.Need.Waiting > 0}}, nil
+}
+
+// due gives the line on the change requests whose gate came, from the states of the last derivation; "" before the first.
+func (m *Module) due() string {
+	m.mu.Lock()
+	defs, last := m.defs, m.last
+	m.mu.Unlock()
+	if last == nil || m.Files == nil {
+		return ""
+	}
+	rs, err := state.OpenRequests(m.Files)
+	line := due(*last, rs, defs)
+	if err != nil {
+		line = strings.TrimPrefix(line+"\nwhich change requests wait is not known: "+err.Error(), "\n")
+	}
+	return line
 }
 
 // unneededText says of the names that no requirement needs them any more, and how they go: with the issue that made them so,

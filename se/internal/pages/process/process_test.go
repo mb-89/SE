@@ -103,6 +103,26 @@ func TestStatesOnThePage(t *testing.T) {
 	}
 }
 
+// F37.b: a step names the change requests that enter there, and no other step does.
+func TestTheChangeRequestsOfAStepAreOnThePage(t *testing.T) {
+	steps := process()
+	steps[3].(*msg.Step).Changes = []string{"CR-4", "CR-11"}
+	h := hubkit.New(t, "pages")
+	h.GivenMessages(stepsName, steps...)
+	h.GivenMessages(stateName, states(late()))
+	m, err := Read(h.Port())
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := Content(m)
+	if got, want := row(t, p, "chapter-2", "**2.1"), "| **2.1 User stories** | 🟠 out of date, changed by CR-4, CR-11 |"; got != want {
+		t.Errorf("%s\nwant\n%s", got, want)
+	}
+	if got := row(t, p, "chapter-2", "2.2"); strings.Contains(got, "changed by") {
+		t.Errorf("the step after it: %s", got)
+	}
+}
+
 // A step whose state nobody gave shows "?", never green.
 func TestUnknownIsNeverGreen(t *testing.T) {
 	_, p := shows(t, nil)

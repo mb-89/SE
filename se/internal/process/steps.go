@@ -180,14 +180,27 @@ func ProjectSteps(f sio.Files, g wstate.Git) ([]msg.Step, []Use, []msg.Finding) 
 		for _, u := range r.Uses() {
 			uses = append(uses, u.Use)
 		}
-		return r.Steps(), uses, nil
+		return withRequests(r.Steps(), f), uses, nil
 	}
 	m, fs := Load(project)
 	if hasError(fs) {
 		return nil, nil, fs
 	}
 	r, _ := Resolve(m, project)
-	return r.Steps(), m.Uses(), nil
+	return withRequests(r.Steps(), f), m.Uses(), nil
+}
+
+// withRequests puts the ID of each open change request at the step that it enters (F37.b). A request that enters at a step
+// the process does not have stands nowhere: se change says so.
+func withRequests(steps []msg.Step, f sio.Files) []msg.Step {
+	rs, _ := wstate.OpenRequests(f)
+	for _, r := range rs {
+		i := slices.IndexFunc(steps, func(s msg.Step) bool { return s.ID == r.Enters || slices.Contains(s.RenamedFrom, r.Enters) })
+		if i >= 0 {
+			steps[i].Changes = append(steps[i].Changes, r.ID)
+		}
+	}
+	return steps
 }
 
 // ProjectGuidance gives the process of the project whose files and history f and g reach, with the installed notes that the tags of its

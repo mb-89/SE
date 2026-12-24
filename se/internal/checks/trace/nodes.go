@@ -14,6 +14,7 @@ import (
 
 	"se/internal/items"
 	"se/internal/keep"
+	wstate "se/internal/work/state"
 )
 
 // The trace as one graph: a story, a use case, a requirement, an element of the design, a code file and a test are nodes,
@@ -30,11 +31,14 @@ type Node struct {
 	Text  string   `json:"text,omitempty"` // of an item: what it says, on one line
 	Hash  string   `json:"hash"`           // of its text and its links, or of the lines of a test
 	On    []Link   `json:"on,omitempty"`
-	Name  string   `json:"name,omitempty"`  // of a test: its name in its file
-	Gone  []string `json:"gone,omitempty"`  // those of the IDs that it names that nobody has (marks)
-	Own   bool     `json:"own,omitempty"`   // of an item: it is the page itself
-	Later bool     `json:"later,omitempty"` // it is in the backlog
-	List  bool     `json:"list,omitempty"`  // its place says what it is: it wins from another place that names its ID
+	Name  string   `json:"name,omitempty"` // of a test: its name in its file
+	Gone  []string `json:"gone,omitempty"` // those of the IDs that it names that nobody has (marks)
+	// Changes are the items that an open change request names. They are no links: a change request is nothing to look at
+	// again.
+	Changes []string `json:"changes,omitempty"`
+	Own     bool     `json:"own,omitempty"`   // of an item: it is the page itself
+	Later   bool     `json:"later,omitempty"` // it is in the backlog
+	List    bool     `json:"list,omitempty"`  // its place says what it is: it wins from another place that names its ID
 	// Facets are those of a requirement in front matter. Any other item has its facets in its text alone.
 	Facets []items.Facet `json:"facets,omitempty"`
 	Part   string        // of a node that another rests on: the facets that this one names (R1.a), "" for the whole
@@ -169,13 +173,13 @@ const (
 	kindPlan = "plan"
 )
 
-// planFile is the name of a plan of work packages. Its list cross_cutting names the requirements that every package meets, so
+// PlanFile is the name of a plan of work packages. Its list cross_cutting names the requirements that every package meets, so
 // no single one names them.
-const planFile = "packages.yaml"
+const PlanFile = "packages.yaml"
 
 // HasNodes says whether the file p can give nodes to the trace.
 func HasNodes(p string) bool {
-	return path.Ext(p) == ".md" || keep.IsCode(p) || HoldsCases(p) || path.Base(p) == planFile
+	return path.Ext(p) == ".md" || keep.IsCode(p) || HoldsCases(p) || path.Base(p) == PlanFile
 }
 
 // planOf gives the plan at p as a node that serves the requirements that every package meets; none for a file with no such
@@ -190,6 +194,17 @@ func planOf(p string, b []byte) []Node {
 	n := Node{ID: p, Kind: kindPlan, Path: p, Line: LineOf(b, "cross_cutting:"), Title: "every package", Hash: HashOf(strings.Join(plan.Every, ","))}
 	n.serves(plan.Every)
 	return []Node{n}
+}
+
+// changedBy gives the items that the change request id at p changes while it is open, else none.
+func changedBy(p, id string, b []byte) []string {
+	if !wstate.IsRequest(p) {
+		return nil
+	}
+	if c, _ := wstate.ParseRequest(id, b); c.State == "open" {
+		return c.Changes
+	}
+	return nil
 }
 
 // WhyServes is the Why of a link that the node itself names.
@@ -236,6 +251,9 @@ func NodesOf(p string, b []byte, needs []string) []Node {
 			n.serves(r.On)
 			n.Rests(r.Under, "stands under")
 			n.Hash = HashOf(Plain(r.Text) + "\n" + strings.Join(r.On, ","))
+			if r.Own {
+				n.Changes = changedBy(p, r.ID, b)
+			}
 			out = append(out, n)
 		}
 		return out
@@ -243,7 +261,7 @@ func NodesOf(p string, b []byte, needs []string) []Node {
 	if HoldsCases(p) {
 		return casesIn(p, b)
 	}
-	if path.Base(p) == planFile {
+	if path.Base(p) == PlanFile {
 		return planOf(p, b)
 	}
 	if !keep.IsCode(p) {
@@ -294,11 +312,11 @@ func (n Node) label() string {
 	if n.ID == n.Path || n.Kind == KindTest {
 		return n.ID
 	}
-	return strings.TrimSpace(n.ID+" "+n.called()) + " (" + at + ")"
+	return strings.TrimSpace(n.ID+" "+n.Called()) + " (" + at + ")"
 }
 
 // called is what a person calls the node: its title, else the start of its text.
-func (n Node) called() string {
+func (n Node) Called() string {
 	s := strings.Join(strings.Fields(strings.ReplaceAll(cmp.Or(n.Title, n.Text), "<br>", " ")), " ")
 	if r := []rune(s); len(r) > 70 {
 		s = strings.TrimRight(string(r[:67]), " ,;:") + "..."

@@ -1,7 +1,8 @@
 // Package bridgehead is the far side of the hook bridgehead (AB1.5, DEC-U84): it runs in the daemon, behind the
 // local door's hook route. It turns one hook event into a hub message of the instance agent and the verdict into
 // the hook's answer. Its filter table names the events it catches; any other event passes at once. When SE cannot
-// answer, the call passes with no text: a stalled SE must never stall the agent (DEC-3b, C25).
+// answer, the call passes with no text: a stalled SE must never stall the agent (DEC-3b, C25). The route and the
+// benchmark's replay (BM1.1) both call Place.Answer, so the replay measures the logic that ships.
 package bridgehead
 
 import (

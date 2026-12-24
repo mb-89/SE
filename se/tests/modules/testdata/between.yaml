@@ -17,6 +17,13 @@ imports:
     - internal/state
     - internal/work/known
     - internal/work/state
+  benchmark:
+    - internal/agent/bridgehead
+    - internal/agent/doors
+    - internal/log
+    - internal/settings
+    - internal/vc/toperson
+    - internal/vc/trail
   help:
     - internal/cli
     - internal/sedoc
@@ -88,6 +95,7 @@ imports:
     - internal/checks
     - internal/checks/edits
     - internal/checks/itemlist
+    - internal/checks/joinloss
     - internal/checks/looks
     - internal/checks/prose
     - internal/checks/store
@@ -103,6 +111,7 @@ imports:
     - internal/learn
     - internal/learn/notes
     - internal/learn/oplog
+    - internal/learn/raid
     - internal/learn/retro
     - internal/log
     - internal/mcp
@@ -118,7 +127,9 @@ imports:
     - internal/settings
     - internal/settings/component
     - internal/state
+    - internal/state/change
     - internal/state/githook
+    - internal/state/late
     - internal/state/session
     - internal/testsel
     - internal/testsel/part

@@ -137,6 +137,19 @@ func TestCloseReachesTheGitBehindTheGate(t *testing.T) {
 	}
 }
 
+// The origin of a repository is a question to Git: only a module that names Git gets an answer, and the refusal is heard.
+func TestTheOriginStandsBehindTheGate(t *testing.T) {
+	var heard []error
+	x := sio.IO{Origin: func(dir string) (string, error) { return "acme/" + dir, nil }}
+	tell := func(err error) { heard = append(heard, err) }
+	if o, err := Through(x, Of("demo", map[string]string{"clock": "the time"}, tell)).Origin("app"); o != "" || !Refused(err) || len(heard) != 1 {
+		t.Errorf("a module that does not name Git: %q %v, heard %v", o, err, heard)
+	}
+	if o, err := Through(x, Of("demo", map[string]string{"vcs" + ReadOnly: "the origin"}, tell)).Origin("app"); o != "acme/app" || err != nil || len(heard) != 1 {
+		t.Errorf("a module that reads Git: %q %v, heard %v", o, err, heard)
+	}
+}
+
 // Each module says of each thing what for, in one sentence with no end mark.
 func TestEachThingHasItsSentence(t *testing.T) {
 	ms, err := resolve.Load(resolve.Builtin())

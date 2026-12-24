@@ -38,6 +38,7 @@ type Run struct {
 	Kinds   map[string]bool     // the letters of the IDs that were asked for and that an ID of the project has (items.Letters)
 	Index   error               // why the index did not answer; nil: it did
 	Listed  []string            // the files of the project (tree)
+	Also    []string            // files that the tree of now can lack: a run on the past has them (AsAt)
 	Rests   Rests               // what the findings of the file in work rest on
 	Missed  []Missed            // the rules that could not do their work on the file in work
 	Broken  error               // an input that is there and cannot be read: the run gives no answer
@@ -211,6 +212,9 @@ func (t *Run) Tree() []string {
 	if t.Listed == nil {
 		ps, err := Tree(t.X.VCS)
 		t.Miss("", err)
+		if len(t.Also) > 0 { // one that came since does not read
+			ps = slices.Compact(slices.Sorted(slices.Values(append(ps, t.Also...))))
+		}
 		t.Listed = ps
 	}
 	return slices.DeleteFunc(slices.Clone(t.Listed), items.Planted)

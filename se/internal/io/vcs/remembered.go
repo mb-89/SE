@@ -14,6 +14,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/vcs/gitwords"
 )
 
 // This file keeps answers of git over the end of a program: where a repository is, its settings, and what the history says of
@@ -30,14 +31,39 @@ const (
 // Keep makes each Real of the memory mem keep in the folder dir where its repository is. dir is SE's own, for this user.
 func Keep(mem *files.Memory, dir string) { mem.Beside(keptHomes, func() any { return dir }) }
 
+// asked says when git gave a kept answer.
+type asked struct {
+	Version int
+	Asked   time.Time
+}
+
+func (a asked) holds() bool {
+	age := time.Since(a.Asked)
+	return a.Version == keptVersion && age >= 0 && age <= keptFor
+}
+
+func now() asked { return asked{keptVersion, time.Now()} }
+
+// recall reads the answer k that is kept in the file.
+func recall(file string, k any) bool {
+	b, err := os.ReadFile(file)
+	return err == nil && json.Unmarshal(b, k) == nil
+}
+
+// keep keeps the answer k in the file. A failed write costs the next program its question.
+func keep(file string, k any) {
+	if b, err := json.Marshal(k); err == nil {
+		_ = files.WritePrivate(file, b)
+	}
+}
+
 // keptHome is one answer of git, in a file of its own.
 type keptHome struct {
-	Version          int
+	asked
 	Dir              string // the folder asked for
 	Top, Git, Common string // home
 	At, Tree         keptPlace
 	Settings         map[string]string // the files of the person's settings, each as it was
-	Asked            time.Time
 }
 
 // keptPlace is a place without the open file system: the number of the folder on the disk.
@@ -68,7 +94,7 @@ func (r *Real) keptFile() string {
 	env := r.environment()
 	for _, name := range slices.Sorted(maps.Keys(env)) {
 		switch {
-		case slices.Contains(append(Bound(), "GIT_CEILING_DIRECTORIES", "GIT_DISCOVERY_ACROSS_FILESYSTEM"), name):
+		case slices.Contains(append(gitwords.Bound(), "GIT_CEILING_DIRECTORIES", "GIT_DISCOVERY_ACROSS_FILESYSTEM"), name):
 			return ""
 		case strings.HasPrefix(name, "GIT_CONFIG"):
 			is = append(is, name+"="+env[name])
@@ -100,11 +126,7 @@ func (r *Real) personal() map[string]string {
 // recalled gives the answer that is kept, when it still holds.
 func (r *Real) recalled(file string) (home, bool) {
 	var k keptHome
-	b, err := os.ReadFile(file)
-	if err != nil || json.Unmarshal(b, &k) != nil || k.Version != keptVersion || k.Dir != r.Dir {
-		return home{}, false
-	}
-	if age := time.Since(k.Asked); age < 0 || age > keptFor {
+	if !recall(file, &k) || !k.asked.holds() || k.Dir != r.Dir {
 		return home{}, false
 	}
 	h := home{top: k.Top, dir: k.Git, common: k.Common, at: placeOf(k.Dir), tree: placeOf(k.Top)}
@@ -113,27 +135,19 @@ func (r *Real) recalled(file string) (home, bool) {
 	if !ok || !yes || at != k.At || tree != k.Tree || !between(k.Dir, k.Top) || stamp(h.dir) == "" || stamp(h.common) == "" {
 		return home{}, false
 	}
-	for p, was := range k.Settings {
-		if stamp(p) != was {
-			return home{}, false
-		}
-	}
-	return h, len(k.Settings) > 0
+	return h, len(k.Settings) > 0 && config{Files: k.Settings}.holds()
 }
 
-// remember keeps the answer h of git, for an SE project only: SE keeps nothing of a folder that is not its own. A failed
-// write costs the next program its question.
+// remember keeps the answer h of git, for an SE project only: SE keeps nothing of a folder that is not its own.
 func (r *Real) remember(file string, h home) {
-	k := keptHome{Version: keptVersion, Dir: r.Dir, Top: h.top, Git: h.dir, Common: h.common, Settings: r.personal(), Asked: time.Now()}
+	k := keptHome{asked: now(), Dir: r.Dir, Top: h.top, Git: h.dir, Common: h.common, Settings: r.personal()}
 	var ok, yes bool
 	k.At, ok = keptPlaceOf(h.at)
 	k.Tree, yes = keptPlaceOf(h.tree)
 	if !ok || !yes || h.top == "" || !between(k.Dir, k.Top) || !sio.IsProject(files.Real{Root: h.top, Memory: r.Memory}) {
 		return
 	}
-	if b, err := json.Marshal(k); err == nil {
-		_ = files.WritePrivate(file, b)
-	}
+	keep(file, k)
 }
 
 // configEnding is the ending of the file with the settings of a repository.
@@ -141,37 +155,26 @@ const configEnding = ".config"
 
 // keptConfig are the settings, and each file that they rest on as it was.
 type keptConfig struct {
-	Version int
-	Values  map[string][]string
-	Files   map[string]string
-	Asked   time.Time
+	asked
+	config
 }
 
 func recalledConfig(file string) (config, bool) {
 	var k keptConfig
-	b, err := os.ReadFile(file)
-	if err != nil || json.Unmarshal(b, &k) != nil || k.Version != keptVersion || len(k.Files) == 0 {
-		return config{}, false
-	}
-	if age := time.Since(k.Asked); age < 0 || age > keptFor {
-		return config{}, false
-	}
-	c := config{values: k.Values, files: k.Files}
-	return c, c.holds()
+	ok := recall(file, &k) && k.asked.holds() && len(k.Files) > 0 && k.config.holds()
+	return k.config, ok
 }
 
 // secret finds the settings that can hold a password: a header, or a name in a URL. SE makes no copy of one.
 var secret = regexp.MustCompile(`(?i)extraheader|passw|token|secret|://[^/\s]*@`)
 
 func (c config) remember(file string) {
-	for name, vs := range c.values {
+	for name, vs := range c.Values {
 		if secret.MatchString(name) || slices.ContainsFunc(vs, secret.MatchString) {
 			return
 		}
 	}
-	if b, err := json.Marshal(keptConfig{keptVersion, c.values, c.files, time.Now()}); err == nil {
-		_ = files.WritePrivate(file, b)
-	}
+	keep(file, keptConfig{now(), c})
 }
 
 // toldFile gives the file of the answer to asked (asking); "" where nothing is kept: with no memory, and of a folder that is

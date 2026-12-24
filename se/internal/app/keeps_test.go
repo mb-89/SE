@@ -10,6 +10,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"se/internal/checks"
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -18,11 +19,13 @@ import (
 	"se/internal/io/vcs"
 	"se/internal/items"
 	"se/internal/learn"
+	"se/internal/learn/raid"
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/sedoc"
 	docpart "se/internal/sedoc/part"
 	"se/internal/settings"
+	"se/internal/state/change"
 	"se/internal/testkit/fivesteps"
 	"se/internal/testkit/itemindex"
 	"se/std"
@@ -116,6 +119,8 @@ func writers(t *testing.T) []writer {
 		old: [2]string{fmt.Sprintf("estimate_min: %v\n", c.(map[string]any)["estimate_min"])}, now: [2]string{"estimate_min: 77\n"},
 		run: patch("cards/"+id+".md", "/estimate_min", 77)})
 
+	const asked = "---\n# from the talk\nformat: change/1\nid: CR-1\nenters: s2\nchanges: [ F1, F2 ]\nstate: open\nmine: 'x'\n---\n\n\n  An idea.\n\nMore.\n\n\n"
+	const risk = "---\nid: R1\n# asked for\ntype: risk\nprobability:   2\nimpact: 3   # days\nstate: 'open'\n---\n\n\nIt is late.\n\nMore.\n\n\n"
 	const item = "---\nid: F1\n\n# asked for\ntemplate: finding   # its form\nlist: [a,b]\nstate:   'open'\n---\nBody.  \n\n\n\ttabs\n"
 	const config = "# mine\nproject: {name: rig}\n\nlearn.x:   3   # three\n\n\n# the end\n"
 	const trust = "# mine\nproject: {name: rig}\n\ncomponents:\n  acme:\n    remote:   r   # ours\n    version: v1.0.0\n\n# the end\n"
@@ -125,6 +130,12 @@ func writers(t *testing.T) []writer {
 		w.old, w.now = one(old, now)
 		ws = append(ws, w)
 	}
+	add("se change drop", "docs/changes/CR-1.md", asked, "state: open\n", "state: closed\nreason: not needed\n", func(x sio.IO) error {
+		return said(change.Run(x, []string{"drop", "CR-1", "--reason", "not needed"}, nil))
+	})
+	add("se raid close", "raid/R1.md", risk, "state: 'open'\n", "state: 'closed: over'\n", func(x sio.IO) error {
+		return said(raid.Raid(x, []string{"close", "R1", "--reason", "over"}, "", checks.RaidGate))
+	})
 	add("items/put", "docs/findings/F1.md", item, "state:   'open'", "state: 'done'", func(x sio.IO) error {
 		x.Hub = testHub(t, clock.NewFake(time.Date(2026, 12, 23, 10, 0, 0, 0, time.UTC)))
 		h := busOf(t, x)
@@ -147,6 +158,19 @@ func writers(t *testing.T) []writer {
 			return sedoc.SetTrust(b, "acme", sedoc.Trust{Version: "v1.0.0", Hash: "ab"})
 		})
 	})
+	add("se change enter", "docs/changes/CR-1.md", strings.Replace(asked, "enters: s2", "enters: 6.1", 1), "mine: 'x'\n", "mine: 'x'\nwhen: now\n", func(x sio.IO) error {
+		return said(change.Run(x, []string{"enter", "CR-1", "now"}, nil))
+	})
+	moved := ws[0]
+	old := pugh.Name + "@0.9.0"
+	moved.name, moved.old, moved.now = "se new moves "+moved.path, [2]string{"se-std/" + old}, [2]string{pugh.Ref()}
+	moved.file = strings.Replace(moved.file, pugh.Ref(), "se-std/"+old, 1)
+	moved.run = func(x sio.IO) error {
+		s := &docpart.Service{Service: sedoc.Service{Files: x.Files, Std: std.FS}, Clock: x.Clock}
+		_, err := s.Move(&msg.Request{Kind: sedoc.MoveName, Actor: "person", Args: map[string]any{"paths": []string{moved.path}, "write": true}})
+		return err
+	}
+	ws = append(ws, moved)
 	return ws
 }
 

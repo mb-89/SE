@@ -42,8 +42,7 @@ type Web struct {
 	// Now is the clock door's time, for the reset time of the rate limit.
 	Now func() time.Time
 
-	listing sync.Mutex // one list at a time: the second one finds the pages of the first
-	mu      sync.Mutex
+	listing sync.Mutex      // one list at a time: the second one finds the pages of the first
 	pages   map[string]page // url -> the last 200 of that url
 }
 
@@ -148,9 +147,7 @@ func (d *Web) list(u string) ([][]byte, error) {
 	defer d.listing.Unlock()
 	var out [][]byte
 	for u != "" {
-		d.mu.Lock()
 		old := d.pages[u]
-		d.mu.Unlock()
 		b, h, status, err := d.do(http.MethodGet, u, nil, old.etag)
 		if err != nil {
 			return nil, err
@@ -164,12 +161,10 @@ func (d *Web) list(u string) ([][]byte, error) {
 		if m := nextLink.FindStringSubmatch(h.Get("Link")); m != nil {
 			p.next = m[1]
 		}
-		d.mu.Lock()
 		if d.pages == nil {
 			d.pages = map[string]page{}
 		}
 		d.pages[u] = p
-		d.mu.Unlock()
 		out = append(out, b)
 		u = p.next
 	}

@@ -21,6 +21,7 @@ import (
 	"se/internal/learn"
 	"se/internal/log"
 	"se/internal/module/host"
+	"se/internal/module/world/mygit"
 	"se/internal/pages/forms"
 	"se/internal/process"
 	processpart "se/internal/process/part"
@@ -36,6 +37,7 @@ import (
 func hostParts(door *localdoor.Socket) map[string]host.Part {
 	mem := newMemory(environ())
 	vcs.Tidy(mem, clock.Real{}.Now())
+	vcs.Sweep(clock.Real{}.Now())
 	keeps := remembers(mem, memoryFile)
 	parts := map[string]host.Part{"agent": agentpart.Run(agentCommands(), install.Installed, install.Date, door), "sentinel": part.Run, "help": answers(helpAnswers()), "install": func(h host.Host) (func(), error) { return updatesPart(h, door.News) },
 		"items": itemsPart, "learn": learn.Run, "log": log.Part(openCount), "pages": both(answers(pagesAnswers()), forms.Run), "process": processpart.Run, "sedoc": sedocpart.Run,
@@ -58,7 +60,7 @@ func theSentinel() sentinelpart.Part {
 	return sentinelpart.New(edits.NewIn, takes.LineTakes, testsel.ByHand, testsel.Instead)
 }
 
-// workDoors gives the work the files and the Git of the workspace at top, through the gate.
+// workDoors gives the work the files and the Git of the workspace at top, through the gate. The Git has no local paths.
 func workDoors(h host.Host, top string) sio.IO {
 	mem := files.Of(h.Memory)
 	return gate.For(work.ModuleName, sio.IO{Env: h.Env, Refused: h.Refused, Files: files.Real{Root: top, Clock: clock.Real{}, Memory: mem}, VCS: &vcs.Real{Dir: top, Memory: mem}})
@@ -69,7 +71,8 @@ func merges(f sio.Files, g sio.VersionControl) work.Merges { return &state.Merge
 
 // agentCommands gives the hook door the commands of the command line that answer the events of a session.
 func agentCommands() agentpart.Commands {
-	return agentpart.Commands{Desk: func() agentpart.Desk { return new(app.Desk) }, Prompt: app.PromptText, Used: app.Used, Passed: app.Passed, Foreign: sentinelpart.Foreign, Mark: items.Mark,
+	top := func(mem *files.Memory, dir string) (string, bool) { g := vcs.In(mem, dir); return g.Dir, g.Known() }
+	return agentpart.Commands{Git: mygit.Of, Top: top, Desk: func() agentpart.Desk { return new(app.Desk) }, Prompt: app.PromptText, Used: app.Used, Passed: app.Passed, Foreign: sentinelpart.Foreign, Mark: items.Mark,
 		ReleaseDue: func() func(x sio.IO) (bool, error) { return new(land.Waiting).ReleaseDue },
 		IO: func(mem *files.Memory, env map[string]string, top string) sio.IO {
 			return modules(top, env, new([]*vcs.Real), nil, mem, time.Time{})

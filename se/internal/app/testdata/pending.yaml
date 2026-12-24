@@ -11,10 +11,10 @@ pending:
     packages: [checks, checks/itemlist, checks/store, checks/worktree, land, learn, learn/notes, learn/retro, process, state, state/session, work/known, work/output, work/state]
   - card: "MOD2 #2863" # and the starts that no person types: the server of the agent's tools, and the hooks of Git, which know the release branch
     commands: ["step <id>"]
-    packages: [checks/takes, mcp, release, state, state/session]
+    packages: [checks/joinloss, checks/takes, mcp, release, state, state/late, state/session]
   - card: "MOD2 #2863" # the commands that read their words themselves
-    commands: [bench, check, findings, fits, mode, pre-push, showcase, state, step, test, trace, update, version]
-    packages: [checks, checks/itemlist, checks/looks, checks/store, editable, install, land, learn, settings/component, state, state/githook, state/session, testsel] # settings/component, editable: the editable tags for the setup
+    commands: [bench, change, check, findings, fits, mode, pre-push, raid, showcase, state, step, test, trace, update, version]
+    packages: [checks, checks/itemlist, checks/looks, checks/store, editable, install, land, learn, learn/raid, settings/component, state, state/change, state/githook, state/session, testsel] # settings/component, editable: the editable tags for the setup
   - card: "MOD2 #2863" # no command of its own: the settings of every module in one table, which se new reads
     commands: ["the table of the settings"]
     packages: [checks/store, delegate, land, learn, state, vc/toperson, vc/trail]

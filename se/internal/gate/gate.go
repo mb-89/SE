@@ -51,6 +51,11 @@ func Through(x sio.IO, may May) sio.IO {
 	if in := x.Folder; in != nil {
 		x.Folder = func(dir string) sio.Files { return files{in(dir), may, at} }
 	}
+	if in := x.Origin; in != nil {
+		x.Origin = func(dir string) (string, error) {
+			return ask(may, reads("Remotes", dir), func() (string, error) { return in(dir) })
+		}
+	}
 	if in := x.Repository; in != nil {
 		x.Repository = func(dir string) sio.VersionControl { return git{in(dir), may} }
 	}

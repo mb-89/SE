@@ -2,7 +2,6 @@ package checks
 
 import (
 	"errors"
-	"path"
 	"regexp"
 	"slices"
 	"strings"
@@ -58,7 +57,7 @@ func (t *checkRun) old(r rule, severity, p string, b []byte, found []store.Findi
 		}
 		if more == nil {
 			more = map[string]int{}
-			for _, q := range slices.Compact(slices.Sorted(slices.Values(append(slices.Clone(was.before.changed), p)))) {
+			for _, q := range slices.Compact(slices.Sorted(slices.Values(append(slices.Clone(was.before.Changed), p)))) {
 				if r.reads(q) && !items.Planted(q) {
 					count(t, q, 1, more)
 					count(was, q, -1, more)
@@ -92,34 +91,6 @@ func byFile(b []byte, f store.Finding) string { return f.Cause + "\x00" + keep.L
 // byItem is the place of a rule about the item in the file: its ID. The cause can name another file, which can move.
 func byItem(b []byte, _ store.Finding) string { return idform.NormalID(idform.ItemID(b)) }
 
-// before gives the files of the project as they were at the commit rev.
-type before struct {
-	sio.Files
-	git     sio.VersionControl
-	rev     string
-	changed []string // the files that differ from rev now
-}
-
-func (f before) Read(p string) ([]byte, error) {
-	if slices.Contains(f.changed, p) {
-		return f.git.Show(f.rev, p)
-	}
-	return f.Files.Read(p)
-}
-
-func (f before) List(dir string) ([]string, error) {
-	names, _ := f.Files.List(dir) // a folder that is gone now can have been there
-	names = slices.DeleteFunc(names, func(n string) bool { return slices.Contains(f.changed, path.Join(dir, n)) })
-	for _, p := range f.changed {
-		if path.Dir(p) == path.Clean(dir) {
-			if _, err := f.Read(p); err == nil {
-				names = append(names, path.Base(p))
-			}
-		}
-	}
-	return names, nil
-}
-
 // past gives a run on the project as it was at the last push, read once per run; nil with no commit, and where Git does not tell
 // the last push.
 func (t *checkRun) past() (*checkRun, error) {
@@ -147,19 +118,22 @@ func (t *checkRun) past() (*checkRun, error) {
 	if rev == "" {
 		return nil, nil // nobody knows what is old, so nothing is
 	}
+	return t.asAt(rev)
+}
+
+// asAt gives a run on the project as it was at the commit rev, read once per run.
+func (t *checkRun) asAt(rev string) (*checkRun, error) {
 	if was := t.was[rev]; was != nil {
 		return was, nil
 	}
-	f := before{Files: t.X.Files, git: t.X.VCS, rev: rev}
-	var err error
-	if f.changed, err = t.Since(rev); err != nil {
+	f, err := t.Before(rev)
+	if err != nil {
 		return nil, err
 	}
 	x := t.X
 	x.Files = f
 	was := newRun(x)
-	was.before = &f
-	was.Listed = slices.Compact(slices.Sorted(slices.Values(append(t.Tree(), f.changed...)))) // a file that came since does not read
+	was.before, was.Also = f, f.Changed
 	t.was[rev] = was
 	return was, nil
 }

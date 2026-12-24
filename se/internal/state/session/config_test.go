@@ -211,7 +211,7 @@ func TestStartLogsTheHarnessVersion(t *testing.T) {
 func TestStartLeavesOutTheProjectsName(t *testing.T) {
 	x, tree, _ := project(t, "work")
 	_ = tree.Seed("se.yaml", []byte("project:\n  name: SE\n  se: "+releases.This()+"\n"))
-	s := state.NewSchema(schema, map[string]any{"project.name": "", "project.se": ""})
+	s := state.NewSchema(schema, map[string]any{"project.name": "", VersionKey: ""})
 	if a := Start(x, s, startEvent("startup"), install.Verify, install.TestedOn()); a.Result != "" {
 		t.Errorf("got %q; want no text", a.Result)
 	}

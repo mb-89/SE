@@ -31,38 +31,19 @@ func (r *Real) Lost(remote, id string, gone []string) ([]sio.Commit, error) {
 }
 
 // Lost: see sio.VersionControl.
-func (f *Fake) Lost(remote, id string, gone []string) ([]sio.Commit, error) {
+func (f *Fake) Lost(remote, id string, gone []string) (cs []sio.Commit, err error) {
 	if _, err := f.Head(id); err != nil {
 		return nil, err
 	}
-	address, isRemote := f.RemoteURL(remote)
-	if !isRemote {
-		address = remote
-	}
-	rs, err := f.Remotes()
+	there, err := f.thereOf(remote, append(slices.Clone(gone), "HEAD")...)
 	if err != nil {
 		return nil, err
 	}
 	defer f.lock()()
-	ids := f.ancestors(id)
-	for _, r := range rs {
-		if r.URL != address {
-			continue
-		}
-		for b, tip := range f.under("refs/remotes/" + r.Name + "/") {
-			if b == "HEAD" || slices.Contains(gone, b) {
-				continue
-			}
-			for c := range f.ancestors(tip) {
-				delete(ids, c)
-			}
+	for _, c := range slices.Backward(f.sorted(f.ancestors(id))) {
+		if !there[c] {
+			cs = append(cs, f.graph.commits[c].out())
 		}
 	}
-	var out []sio.Commit
-	for _, c := range slices.Backward(f.sorted(ids)) {
-		n := f.graph.commits[c].out()
-		n.Files = nil
-		out = append(out, n)
-	}
-	return out, nil
+	return cs, nil
 }

@@ -6,7 +6,6 @@ import (
 
 	"se/internal/checks"
 	"se/internal/checks/joinloss"
-	"se/internal/checks/store"
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
@@ -58,23 +57,19 @@ func pushWork(end ender, x sio.IO, schema state.Schema, bump string, verify Veri
 	end.must(Machinery(x, verify), cli.Fail, errid.ChecksFailed, "cannot keep what SE found of its own files", "se push again")
 	r, err := checks.Blocking(x, paths)
 	end.must(err, cli.Fail, errid.ChecksFailed, "cannot check the work", "se push again")
-	stop, unseen := r.Blocking, 0
+	stop, told := blocking(r.Blocking), []cli.Note(nil)
 	if far.ID != "" {
-		var lost []store.Finding
-		lost, unseen, err = joinloss.LostInJoins(x, joinloss.Span{Remote: remote, From: far.ID, To: head.ID})
-		end.git(err, "compare the joins of "+main+" with their parents", "se push")
-		stop = append(stop, lost...)
+		gone, warns, err := lost(x, joinloss.Span{Remote: remote, From: far.ID, To: head.ID})
+		end.git(err, "tell what the push of "+main+" loses", "se push")
+		stop, told = append(stop, gone...), warns
 	}
-	end.when(len(stop) > 0, cli.RefuseAll(errid.LandPushBlocked, "stop the push", "fix each one below, commit, then se push", blocking(stop)))
+	end.when(len(stop) > 0, cli.RefuseAll(errid.LandPushBlocked, "stop the push", "fix each one below, commit, then se push", stop))
 	kept(end, x, remote, main, "se push")
 	if err := x.VCS.Push(remote, main); err != nil {
 		return cli.Refuse(errid.LandRemoteRefused, fmt.Sprintf("%s does not take %s: %s", remote, main, gitwords.Line(err)), "fix what the remote names, then se push")
 	}
 	a := cli.Result(fmt.Sprintf("pushed %.7s to %s/%s: no open error", head.ID, remote, main))
-	if unseen > 0 {
-		a = a.Warn(joinloss.NotCompared(unseen, remote))
-	}
-	return left(x, r.Tell(a), remote, main, done)
+	return left(x, r.Tell(tell(a, told)), remote, main, done)
 }
 
 // managed says whether se-flow manages the project. It halts where nobody knows it: then nobody knows which branch a push may write.

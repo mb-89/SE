@@ -4,7 +4,6 @@ import (
 	"path/filepath"
 
 	sio "se/internal/io"
-	"se/internal/io/files"
 	"se/internal/module/host"
 	"se/internal/msg"
 	"se/internal/work/known"
@@ -17,7 +16,7 @@ func Part(doors func(h host.Host, top string) sio.IO, model Model, merges func(f
 		h.Each(func(top string, hb sio.Hub) func() {
 			x := doors(h, top)
 			m := New(nil, x.Files, model, merges(x.Files, x.VCS))
-			m.Queue = known.SavedQueue(files.Of(h.Memory), h.Env, top)
+			m.Queue = known.SavedQueue(h.Env, top, func(string) (string, error) { return sio.Origin(x.VCS) })
 			return start(m, top, hb)
 		})
 		return func() {}, nil

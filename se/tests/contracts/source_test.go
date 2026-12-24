@@ -1,7 +1,9 @@
 package contracts
 
 import (
+	"encoding/json"
 	"io/fs"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -59,6 +61,29 @@ func TestNoNewContractFault(t *testing.T) {
 	}
 	for _, g := range gone {
 		t.Errorf("%s: this error is gone; run go run ./tests/contracts/write in se/, which takes it out: %s", KnownPath, g)
+	}
+}
+
+// C5 (MSG2): the view shows the members of a family, each with the examples of its writer, and not the family.
+func TestViewListsMembers(t *testing.T) {
+	b, err := View(load(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var v struct {
+		Values, Requests map[string]struct{ Examples map[string]json.RawMessage }
+	}
+	if err := json.Unmarshal(b, &v); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := v.Values["findings/*"]; ok {
+		t.Error("the view lists the family findings/*; want its members")
+	}
+	if ex := v.Values["findings/sentinel"].Examples; len(ex) != 1 || ex["a link that names no item"] == nil {
+		t.Errorf("findings/sentinel has the examples %v; want its own one", slices.Collect(maps.Keys(ex)))
+	}
+	if len(v.Requests) == 0 {
+		t.Error("the view lists no request")
 	}
 }
 

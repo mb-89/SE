@@ -54,6 +54,7 @@ func Acts() []Act {
 	return []Act{
 		{"cfg/set", "/se:cfg set in the chat"},
 		{"cfg/reset", "/se:cfg reset in the chat"},
+		{"cfg/renew", "/se:cfg renew in the chat"},
 		{"doc/trust", "se trust in a terminal"},
 		{"work/bless", cockpit + `press "Bless" on the item`},
 		{MoveMark, cockpit + `bless the issue that moves the mark on its branch work/<id>; in a project without the flow tool, ` +

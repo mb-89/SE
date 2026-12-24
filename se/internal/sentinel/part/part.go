@@ -13,6 +13,7 @@ import (
 	"se/internal/io/vcs"
 	"se/internal/module/host"
 	"se/internal/module/world"
+	"se/internal/module/world/mygit"
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/sentinel"
@@ -71,7 +72,7 @@ func (q Part) Start(mem *files.Memory, env map[string]string, top string, h sio.
 	go state.Flow(x.VCS) // a push needs what it asks, and a tool call waits 1.8 s: git tells it before
 	o, quiet := besideOthers(p)
 	tests := x // what se test needs to say whether it can run the tests here
-	tests.VCS, tests.Programs = world.Git(mem, top), programs.Real{Dir: top}
+	tests.VCS, tests.Programs = mygit.Of(mem, top), programs.Real{Dir: top}
 	tests = gate.For(sentinel.ModuleName, tests)
 	stop, err := q.On(o, ms, o.look, tests, func(cwd string) (sio.IO, func()) {
 		y := x

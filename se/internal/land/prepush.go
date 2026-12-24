@@ -147,7 +147,7 @@ func judge(end ender, x sio.IO, remote, main, release string, lines []string, ve
 	return said
 }
 
-// losses refuses the push of the commit id to a branch, which the remote has at far, when one of its joins lost something. Of
+// losses refuses the push of the commit id to a branch, which the remote has at far, when it loses something: in one of its joins, or by what it deletes. Of
 // a branch that the remote does not have, the commits count that its default branch main lacks. On a branch of work those count that
 // no branch of the remote has.
 func losses(end ender, x sio.IO, remote, main, id, far string, work bool) cli.Answer {
@@ -163,7 +163,11 @@ func losses(end ender, x sio.IO, remote, main, id, far string, work bool) cli.An
 		far = c.ID
 	}
 	end.known(err)
-	stop, warns, err := lost(x, joinloss.Span{Remote: remote, From: far, To: id, New: work})
+	span := joinloss.Span{Remote: remote, From: far, To: id, New: work}
+	if work {
+		span.Main = "refs/remotes/" + remote + "/" + main
+	}
+	stop, warns, err := lost(x, span)
 	end.known(err)
 	if len(stop) > 0 {
 		return cli.RefuseAll(errid.LandPushBlocked, "stop the push", "fix each one below, commit, then push again", stop)

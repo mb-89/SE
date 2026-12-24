@@ -38,6 +38,7 @@ import (
 	"se/internal/module"
 	"se/internal/module/host"
 	"se/internal/module/world"
+	"se/internal/module/world/mygit"
 	"se/internal/process"
 	processpart "se/internal/process/part"
 	"se/internal/release"
@@ -193,6 +194,7 @@ func modules(dir string, env map[string]string, opened *[]*vcs.Real, static *hub
 			return files.Real{Root: d, Rules: files.Rules{Owners: files.Owners{files.Root: release.Owner}}, Clock: clock.Real{}}
 		},
 		Repository: func(d string) sio.VersionControl { return vcs.Beside(top, d) },
+		Origin:     func(d string) (string, error) { return sio.Origin(mygit.Of(nil, d)) },
 		Copy:       copyDir,
 		CopyFiles: files.Real{Root: copyDir, Rules: files.Rules{Owners: files.Owners{tools.Cache: tools.Owner},
 			Temp: os.TempDir()}, Clock: clock.Real{}},
@@ -228,7 +230,7 @@ func seHub(env map[string]string, top string, static *hub.Static, mem *files.Mem
 				return nil, err
 			}
 		}
-		if hub.Off(env) { // a run with the hub off (HUB1.3): route inside this process
+		if hub.Off(env) { // the benchmark's run with the hub off (HUB1.3): route inside this process
 			b, err := hub.OpenSE(nil, clock.Real{}, env, top, c, hub.Options{Static: static})
 			if err == nil { // no daemon: this process runs the daemon's parts of one workspace itself (PS1.5)
 				startSettings(disk(settings.ModuleName, mem, env, top, nil), b, clock.Real{})

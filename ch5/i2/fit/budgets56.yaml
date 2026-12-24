@@ -1,0 +1,66 @@
+# 5.6 step 3: number budgets split over the elements on their path (design targets for chapter 6, not measurements).
+# Seconds of SE's own time on the reference machine; model and network waits are logged, never budgeted (Methods:
+# Timing budgets). Each budget keeps a margin first (at least 15 %); budgets56.py checks that the parts add up.
+# Worst case per Q18: 3 workers in parallel and 2,000 trace items, a cold warm index after a start.
+budgets:
+- id: Q2.install
+  req: "Q2: finish the install line on a clean machine"
+  limit: 300
+  margin: 60
+  parts:
+    Installation: {s: 200, what: "package manager installs and the SE binary in place (downloads are network waits)"}
+    Agent binding: {s: 20, what: "generate and register the harness plugin and the MCP entry"}
+    Hub (fixed block): {s: 5, what: "start the machine's hub and the project's workspace"}
+    Items: {s: 10, what: "first warm index of the showcase project"}
+    Process steps: {s: 5, what: "load and check the process model (CUE)"}
+- id: Q2.next
+  req: "Q2: answer what do we do next"
+  limit: 30
+  margin: 6
+  parts:
+    Agent binding: {s: 1, what: "the MCP call in and the answer out"}
+    Hub (fixed block): {s: 0.5, what: "request and answer on the bus"}
+    Items: {s: 13, what: "cold warm index of 2,000 items (Q18); 0.2 s when warm"}
+    Process steps: {s: 5, what: "load the model, resolve the step and its guidance"}
+    Work queue: {s: 3, what: "derive the waiting actions per role (issue reads are network waits)"}
+    Settings: {s: 1, what: "read the settings items"}
+    Log: {s: 0.5, what: "record the request"}
+- id: Q2.push
+  req: "Q2: push a one-file change whose tests pass to the dev branch"
+  limit: 300
+  margin: 100
+  parts:
+    Agent binding: {s: 1, what: "the push request in, the verdict out"}
+    Version control: {s: 10, what: "commit, merge dev into the work branch (fetch and push are network waits)"}
+    Checks: {s: 173, what: "select tests (5), run the affected tests (worst: the whole suite, 120, Q11.a), the other checks on the warm model (28), a retest after dev moved under 3 workers (20)"}
+    Process steps: {s: 5, what: "the pre-push guard's verdict"}
+    Work queue: {s: 5, what: "the merge rule: pull request, retest when main moved"}
+    Items: {s: 5, what: "reconcile the index with the merged tree"}
+    Log: {s: 1, what: "record the push and its verdict"}
+- id: Q11.suite
+  req: "Q11.a: SE's full test suite"
+  limit: 120
+  margin: 24
+  parts:
+    Hub (fixed block): {s: 10, what: "the contract kit over every message type"}
+    Process steps: {s: 12, what: "model, templates, guards"}
+    Checks: {s: 15, what: "checks on fixture projects"}
+    Work queue: {s: 12, what: "plan, dispatch, bless, merge with fakes"}
+    Items: {s: 12, what: "warm index, reconcile, derivations"}
+    Agent binding: {s: 8, what: "adapters against the fake harness"}
+    Pages: {s: 8, what: "pages and forms rendered and read back"}
+    Version control: {s: 6, what: "the port against the fake and once the real Git"}
+    Settings: {s: 4, what: "settings items and levels"}
+    Log: {s: 3, what: "log records and replay"}
+    Learn: {s: 3, what: "notes, field report, private check"}
+    Installation: {s: 3, what: "the side tools with their fakes (Installation, Undo, Benchmark, Explain, Call listener)"}
+- id: F10.finding
+  req: "F10.a: a monitor's finding reaches the agent"
+  limit: 60
+  margin: 12
+  parts:
+    Items: {s: 2, what: "the watcher sees the change and updates the index"}
+    Checks: {s: 44, what: "the monitors run on the warm model"}
+    Hub (fixed block): {s: 0.5, what: "the finding on the bus"}
+    Agent binding: {s: 1, what: "the finding into the agent's next hook (the agent's own turn is a model wait)"}
+    Log: {s: 0.5, what: "record the finding"}

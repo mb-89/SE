@@ -19,6 +19,7 @@ import (
 	"se/internal/process"
 	"se/internal/resolve/spelling"
 	"se/internal/state"
+	"se/internal/state/late"
 	"se/internal/vc/trail"
 	wstate "se/internal/work/state"
 )
@@ -88,18 +89,38 @@ func CommitStep(x sio.IO, stepID string, end Ending) cli.Answer {
 	if err != nil {
 		return cannotRead("the files of step "+step.ID, err, run)
 	}
-	id, err := x.VCS.Commit("step "+step.ID, append(ts, ran...), changed)
+	ts = append(ts, ran...)
+	for _, l := range end.Late {
+		if l.Size != late.SizeTools {
+			ts = append(ts, sio.Trailer{Key: wstate.TrailerReview, Value: l.Says()})
+		}
+	}
+	id, err := x.VCS.Commit("step "+step.ID, ts, changed)
 	if err != nil {
 		if no := undo(); no != nil {
 			return cli.Fail(errid.VcGit, "checkpoint commit failed ("+err.Error()+"), and "+file+" keeps the decision of it ("+no.Error()+")", "take its last row out, then run "+run+" again")
 		}
 		return cli.Fail(errid.VcGit, "checkpoint commit failed ("+err.Error()+")", "run "+run+" again")
 	}
+	var stands []string
+	for _, l := range end.Late {
+		if l.Size != late.SizeTools {
+			if wstate.HasFlow(x.Files) { // after names no step of SE there
+				stands = append(stands, l.Step.ID+": "+l.Says())
+			}
+			continue
+		}
+		line, a := Carry(x, model, l)
+		if a != nil {
+			return *a
+		}
+		stands = append(stands, line)
+	}
 	n := fmt.Sprintf("%d files", len(changed))
 	if len(changed) == 1 {
 		n = "1 file"
 	}
-	done := cli.Result(strings.Join(append([]string{fmt.Sprintf("committed %.6s: step %s (%s)", id, step.ID, n) + notMine(model, left)}, after(x)...), "\n"))
+	done := cli.Result(strings.Join(append([]string{fmt.Sprintf("committed %.6s: step %s (%s)", id, step.ID, n) + notMine(model, left)}, append(stands, after(x)...)...), "\n"))
 	if _, maybe, err := dropped(x, model, step); err == nil && len(maybe) > 0 { // the end stands: only a reader can say whether it belongs to it
 		done = done.Warn(strings.Join(maybe, "; "), "take it out where it belongs to what went; leave it where it is another thing, or says why it went")
 	}
@@ -108,6 +129,20 @@ func CommitStep(x sio.IO, stepID string, end Ending) cli.Answer {
 			"tell the person what to do there, as its Seen says; then write the result that they give and run se "+step.ID+" again")
 	}
 	return done
+}
+
+// Carry writes that what was said of the gate stands for the text of now, which SE checked alone (F37.e), and gives the line
+// that says so.
+func Carry(x sio.IO, model []state.Step, l late.Gate) (string, *cli.Answer) {
+	ts, err := trailers(x, model, l.Step)
+	if err == nil {
+		_, err = x.VCS.CommitEmpty(l.Step.ID+": "+l.Says(), append(ts, sio.Trailer{Key: wstate.TrailerReview, Value: l.Says()}))
+	}
+	if err != nil {
+		a := cli.Fail(errid.VcGit, "cannot write that the checks were enough for "+l.Step.ID+" ("+err.Error()+")", "se "+l.Step.ID)
+		return "", &a
+	}
+	return l.Step.ID + ": no new review, " + l.Why, nil
 }
 
 // notMine names the changed files that a checkpoint left, with what commits them: their own step, or git.
@@ -189,7 +224,7 @@ func runTests(x sio.IO, step state.Step) (sio.Trailers, *cli.Answer) {
 		return refuse("the tests fail: "+command+tail, "repair the code")
 	case want == "fail" && r.Exit == 0:
 		if st, err := ReadStatus(x); err == nil && st.Inputs[step.ID] != "" { // red before: the code is there now
-			return append(trailer, sio.Trailer{Key: trailerReason, Value: "the tests changed after the build and pass"}), nil
+			return append(trailer, sio.Trailer{Key: wstate.TrailerReason, Value: "the tests changed after the build and pass"}), nil
 		}
 		return refuse("the tests pass before the build, so they show nothing: "+command,
 			"make each test check what the program does, with no code in place of the build")
@@ -316,13 +351,18 @@ func stepFor(x sio.IO, id, again string) ([]state.Step, state.Step, *cli.Answer)
 	}
 	model, err := state.Model(x.Files, x.VCS)
 	if err != nil {
-		return refuse(unreadable(err, "check "+state.ModelPath))
+		return refuse(Unreadable(err, "check "+state.ModelPath))
 	}
 	step, ok := state.Find(model, id)
 	if !ok {
-		return refuse(cli.Refuse(errid.StateStepUnknown, "no step "+id+" in the process model", "use "+strings.Join(spelling.Closest(id, ids(model)), " or ")))
+		return refuse(NoStep(model, id))
 	}
 	return model, step, nil
+}
+
+// NoStep refuses an ID that is no step of the model.
+func NoStep(model []state.Step, id string) cli.Answer {
+	return cli.Refuse(errid.StateStepUnknown, "no step "+id+" in the process model", "use "+strings.Join(spelling.Closest(id, ids(model)), " or "))
 }
 
 // OnDefault gives the cause of the refusal of an E2 commit that is not on a work branch (C02 error 4): only E8
@@ -368,13 +408,10 @@ const GateNotes = "docs/gates/"
 // may be the person's own file. The project settings file is never one: the person set it, and commits it (C04).
 func elementOnly(model []state.Step, p string) bool {
 	mine := slices.Contains([]string{"AGENTS.md", ".gitignore", ".se/corrections.yaml", manifestPath}, p) ||
-		slices.ContainsFunc([]string{"docs/decisions/", GateNotes, ".se/frozen/"}, func(dir string) bool { return strings.HasPrefix(p, dir) })
+		slices.ContainsFunc([]string{"docs/decisions/", GateNotes, ".se/frozen/", wstate.ChangesDir + "/"}, func(dir string) bool { return strings.HasPrefix(p, dir) })
 	_, owned := state.Owner(model, p)
 	return mine && !owned
 }
-
-// trailerReason holds why a person or an agent set something by hand.
-const trailerReason = "SE-Reason"
 
 // StepCmd is `se step done <id> --reason <why>` (C42 error 4): it marks a step done whose trailer a squash or a rebase
 // removed, with an empty checkpoint that carries the trailers and the reason. The step's output must be there. It gives no word of
@@ -420,7 +457,7 @@ func StepCmd(x sio.IO, args []string) cli.Answer {
 	if err != nil {
 		return cannotRead("the files of step "+id, err, run)
 	}
-	c, err := x.VCS.CommitEmpty("step "+id+" (marked done)", append(ts, sio.Trailer{Key: trailerReason, Value: args[3]}))
+	c, err := x.VCS.CommitEmpty("step "+id+" (marked done)", append(ts, sio.Trailer{Key: wstate.TrailerReason, Value: args[3]}))
 	if err != nil {
 		return cli.Fail(errid.VcGit, "checkpoint commit failed ("+err.Error()+")", "run "+run+" again")
 	}

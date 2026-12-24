@@ -1,0 +1,461 @@
+7a:
+  A3 Scoped YAML files: {}
+  A5 Files true, hub KV a projection:
+    modularity:
+      mark: 1
+      because: Readers subscribe to a KV watch on the hub instead of knowing the file layout, which fits the rule that modules talk only through the hub; the files stay the truth, so a hand edit is still seen (row 7 A5, probe P2).
+      basis: guessed
+  A4 Hub KV only:
+    guardrails:
+      mark: 1
+      because: A change can only enter through a hub request that checks the actor, while a YAML file can be written by the agent's own file tools; the KV history keeps who and why for every change (probe P2).
+      basis: sourced
+    state-and-recovery:
+      mark: -1
+      because: Project settings live only in one machine's KV bucket, not in the repository, so a colleague's clone or a fresh machine does not see them and F11.c's repository record is missing (row 7 A4, F11.c).
+      basis: guessed
+    version-moves:
+      mark: -1
+      because: An update must carry a JetStream KV bucket and its key scheme across nats-server versions, where A3 has plain files (row 7 A4).
+      basis: guessed
+    without-an-agent:
+      mark: -1
+      because: A person cannot change a setting by editing a file; the KV does not see a hand edit (probe P2, F11.e), so only the CLI or the agent remain.
+      basis: sourced
+  A8 Settings as items:
+    modularity:
+      mark: 1
+      because: C4 shrinks to a resolver and the store is the item store row 4 owns, so one store fewer and a settings change touches fewer components (row 7 A8, trimming).
+      basis: guessed
+    version-moves:
+      mark: 1
+      because: Settings share the item format, so an update migrates one stored format instead of two.
+      basis: guessed
+    state-and-recovery:
+      mark: 1
+      because: A project setting is shown and recovered like any other item, with its history in the repository, so the same state view covers it (row 7 A8).
+      basis: guessed
+    without-an-agent:
+      mark: 1
+      because: A person changes a project setting in the same HTML form used for any item (IF4), not only by command.
+      basis: guessed
+    guardrails:
+      mark: -1
+      because: An item write is ordinary work for an agent; the reserved-act check (F64) must tell a setting item from other items on the write path, or an agent's item edit changes a setting.
+      basis: guessed
+  A7 Event-sourced:
+    state-and-recovery:
+      mark: 1
+      because: The effective setting is a fold over the hub's operation log, so after a crash it is rebuilt by replay and who, when and why is always present (row 7 A7, H0).
+      basis: sourced
+    version-moves:
+      mark: -1
+      because: Old events must stay replayable after every format change, a known cost of event sourcing (Fowler, cited in row 7).
+      basis: sourced
+7b:
+  B1 File keyed by session: {}
+  B2 Re-stated at compaction:
+    guidance:
+      mark: 1
+      because: After a compaction or resume the agent gets its non-default settings back in context, so it follows them and SE can point to what it was told (row 7 B2; PreCompact and SessionStart compact in both harnesses' hook docs).
+      basis: sourced
+    efficiency:
+      mark: 1
+      because: An agent that forgot a setting after compaction costs a correction round; a short re-statement at a few compactions per chat avoids it.
+      basis: guessed
+  B3 Rebuilt from the transcript:
+    state-and-recovery:
+      mark: 1
+      because: A lost chat file no longer loses the chat's settings; they are replayed from the transcript the harness keeps (row 7 B3, A14).
+      basis: sourced
+    version-moves:
+      mark: -1
+      because: The replay depends on each harness's transcript format, which changes with harness versions; probe P1 of row 10 needed one adapter per harness.
+      basis: sourced
+    guardrails:
+      mark: -1
+      because: A replay that does not tell a person's line from an agent's line applies a settings command the agent wrote, getting around the reserved-act check (F64).
+      basis: guessed
+7c:
+  C1 Typed command caught before the model:
+    efficiency:
+      mark: 1
+      because: The person sets or overrides where they already talk to the agent, without switching to a terminal; F11.a names a settings command in the chat (row 7 C1).
+      basis: sourced
+    without-an-agent:
+      mark: -1
+      because: The act exists only inside an agent chat; a person working by hand with the CLI has no route through it, where C3 is a plain command.
+      basis: guessed
+  C3 Terminal command: {}
+  C4 Act on an SE page:
+    efficiency:
+      mark: 1
+      because: Settings, overrides and blesses happen on the same SE page the person already uses as the primary interface, so no switch to a terminal per act (row 7 C4, cockpit decision).
+      basis: sourced
+    two-fronts:
+      mark: 1
+      because: The person's reserved acts sit in the one queue page where items reach them twice, so blessing and overriding do not need the agent's chat or terminal while workers run (row 7 C4, F56).
+      basis: guessed
+    guardrails:
+      mark: 1
+      because: 'The proof is a token the page holds, outside the agent''s shell path, so a careless agent cannot run the act by command the way it could slip an obfuscated se set past C3''s string guard (probe P3: markers are hints only).'
+      basis: guessed
+  C7 Harness ask:
+    efficiency:
+      mark: 1
+      because: The person answers yes or no at the moment of need and types no command; the agent supplies the why (row 7 C7).
+      basis: guessed
+    two-fronts:
+      mark: -1
+      because: The yes needs the person at that agent's chat, so a background worker waits while the person designs elsewhere; Copilot's cloud agent treats ask as deny (Copilot CLI hooks reference, row 7 C7).
+      basis: sourced
+    without-an-agent:
+      mark: -1
+      because: The proof exists only inside a harness dialog; without an agent there is no ask to answer.
+      basis: guessed
+  C5 OS user:
+    guardrails:
+      mark: 2
+      because: The hub and store run with rights the agent's process lacks, so no shell trick or unset marker gets around it; least privilege (Saltzer and Schroeder, row 7 heuristics; probe P3 shows markers are only hints).
+      basis: sourced
+    efficiency:
+      mark: -1
+      because: Each reserved act adds an OS check (sudo or UAC) the person must pass.
+      basis: guessed
+    version-moves:
+      mark: -1
+      because: Install and update must create and keep a separate service user and rights per OS, which costs setup on Windows (row 7 open question 1).
+      basis: sourced
+  C6 Signed act:
+    guardrails:
+      mark: 1
+      because: A signature needs a key with presence, which the agent cannot produce; but a cached passphrase in a key agent lets any process of the same user sign, so only a hardware touch makes it a full wall (row 7 C6, git signing).
+      basis: guessed
+    efficiency:
+      mark: -1
+      because: Each reserved act costs the person a passphrase or a key touch on top of the act.
+      basis: guessed
+7d:
+  D1 Pre-tool hook to the hub: {}
+  D3 MCP cage:
+    efficiency:
+      mark: -2
+      because: The cage cost 29,300 tokens per turn in quackitect v3 and was dropped in v4, far beyond twice the overhead of a hook call (row 7 D3).
+      basis: sourced
+    guidance:
+      mark: -1
+      because: Every SE tool definition is loaded on every turn, the opposite of giving only the tools a step needs (row 7 D3, 29,300 tokens per turn).
+      basis: sourced
+    guardrails:
+      mark: 1
+      because: With every native tool denied, each project act passes through SE's tools, so no shell command slips past a string match (row 7 D3).
+      basis: sourced
+    stays-in-bounds:
+      mark: 1
+      because: The guard sees every act as a typed tool call with its target path, not a shell string it must parse (row 7 D3; pruned note on Bash bypassing deny rules, issue 46740).
+      basis: sourced
+    modularity:
+      mark: -1
+      because: Every kind of project act must exist as an SE tool, so a new kind of work changes the tool server as well as its own component.
+      basis: guessed
+  D2 OS sandbox:
+    stays-in-bounds:
+      mark: 1
+      because: The OS stops any write outside the repository and installation whatever the command, which a pre-tool hook reading strings cannot; but Claude Code's sandbox does not run on native Windows (row 7 D2).
+      basis: sourced
+    guardrails:
+      mark: -2
+      because: 'A sandbox only fences files; it gives no verdict per action, so a refused --no-verify, a reserved-act command from the agent (C3) and guard levels are no longer enforced (row 7 D2, pruned: OS sandbox as the only wall).'
+      basis: sourced
+    version-moves:
+      mark: -1
+      because: The guard depends on each harness's sandbox and its OS features, which move with harness versions (row 7 D2).
+      basis: guessed
+7e:
+  E1 Tracked pre-push hook:
+    version-moves:
+      mark: 1
+      because: The hook is tracked in the repository, so a new hook version reaches every clone with a pull instead of a reinstall per clone (row 7 E1, core.hooksPath).
+      basis: guessed
+  E2 Local gate remote:
+    guardrails:
+      mark: 1
+      because: The pre-receive hook of the local gate refused the push even with --no-verify; a direct push to the host still passes (probe P1).
+      basis: sourced
+    state-and-recovery:
+      mark: -1
+      because: Work sits in a local bare repository before it is forwarded, so a crash between gate and forward leaves the state split across two remotes.
+      basis: guessed
+    version-moves:
+      mark: -1
+      because: Each clone needs a bare gate repository and remote setup that updates must keep and migrate.
+      basis: guessed
+  E3 Hook by RUNME: {}
+7f:
+  F3 One action:
+    guardrails:
+      mark: 1
+      because: The wall stands again after one let-through action, so a forgotten override cannot leave a guard down (row 7 F3, Codex per-request approval).
+      basis: sourced
+    efficiency:
+      mark: -1
+      because: Each further refused action of the same kind asks the person again, where a lowered level is asked once.
+      basis: guessed
+  F2 Time-boxed:
+    guardrails:
+      mark: 1
+      because: The override expires after a set time or at the chat's end, as bypasses do in process safety and break-glass access, so no lowered guard is forgotten (row 7 F2, IEC 61511).
+      basis: sourced
+  F4 Lowered level: {}
+  F1 Tag:
+    modularity:
+      mark: -1
+      because: A separate override object beside guard levels is a second mechanism where F4 uses the settings change alone (row 7 F4 trimming).
+      basis: guessed
+10a:
+  N3 One file per note, outside the repo: {}
+  N4 Session artifact:
+    state-and-recovery:
+      mark: 1
+      because: The notes live with the session in the harness, so they outlast a lost cloud container and the retro can read them from an archived session (F54.b, IF1.f).
+      basis: guessed
+    version-moves:
+      mark: -1
+      because: The store depends on each harness's artifact interface, an outside tool that moves with the harness (row 10 N4).
+      basis: guessed
+    without-an-agent:
+      mark: -1
+      because: A person working by hand has no session artifact; notes then need the file fallback (F54.b).
+      basis: guessed
+    modularity:
+      mark: -1
+      because: One adapter per harness plus the local-file fallback means two stores where N3 has one.
+      basis: guessed
+  N5 Hub note:
+    efficiency:
+      mark: 1
+      because: Capture is one call that is acknowledged at once and written off the work's path, so the step goes on without waiting (row 10 N5, F54.a).
+      basis: guessed
+    modularity:
+      mark: 1
+      because: Notes go through the hub like every other module's messages, so the store behind C13 can change without touching the callers.
+      basis: guessed
+  N7 Marker in the transcript:
+    efficiency:
+      mark: 1
+      because: A note is one tagged line in the agent's output; no tool call and no store.
+      basis: guessed
+    version-moves:
+      mark: -1
+      because: The close step must read tagged lines from each harness's transcript format; probe P1 needed one adapter per harness.
+      basis: sourced
+    without-an-agent:
+      mark: -1
+      because: A person without a chat has no transcript to write a note into.
+      basis: guessed
+10b:
+  R2 Session-end hook: {}
+  N8 Digest at checkpoints:
+    state-and-recovery:
+      mark: 1
+      because: A session that crashes or is archived without a close loses at most the notes since its last checkpoint (row 10 N8).
+      basis: sourced
+    efficiency:
+      mark: -1
+      because: Mapping notes to findings at every compaction is a model turn per checkpoint, not once per session.
+      basis: guessed
+  R8 Empty session, no report:
+    efficiency:
+      mark: 1
+      because: A session with no notes and no findings closes with no agent turn (row 10 R8).
+      basis: sourced
+    tools:
+      mark: 1
+      because: The empty close is written by the tool, deterministically.
+      basis: sourced
+    without-an-agent:
+      mark: 1
+      because: That close needs no agent at all.
+      basis: guessed
+10c:
+  R5 Pattern scrub: {}
+  R7 Pattern scrub plus the person reads:
+    guardrails:
+      mark: 1
+      because: The person catches what has no pattern, such as a colleague's name, which the scrub missed in probe P1, before the report leaves.
+      basis: sourced
+    efficiency:
+      mark: -1
+      because: The person is asked once more per closed session.
+      basis: sourced
+  R6 gitleaks:
+    version-moves:
+      mark: -1
+      because: An outside binary and its rule set that RUNME installs and every update must keep in step (row 10 R6).
+      basis: sourced
+10d:
+  M1 Transcript adapters: {}
+  M5 Hub log:
+    state-and-recovery:
+      mark: 1
+      because: Step times and SE tool calls come from the hub's own log, which exists even when a transcript is missing or unreadable (row 10 M5, F22.h).
+      basis: guessed
+    version-moves:
+      mark: 1
+      because: Less depends on harness transcript formats; only native tool calls and tokens still need them.
+      basis: guessed
+  M3 OpenTelemetry:
+    version-moves:
+      mark: -1
+      because: The GenAI semantic conventions are still marked development, and a local collector is one more outside tool to keep (row 10 M3).
+      basis: sourced
+  M4 ccusage:
+    version-moves:
+      mark: -1
+      because: An npm tool that reads Claude Code's transcript layout, so it moves with both (row 10 M4).
+      basis: sourced
+10e:
+  A6 Exceedance per step:
+    tools:
+      mark: 1
+      because: The exceedance table is computed from logs and per-step budgets, deterministically (row 10 A6).
+      basis: sourced
+    efficiency:
+      mark: 1
+      because: The retro finds the costly steps without a model reading transcripts.
+      basis: guessed
+    without-an-agent:
+      mark: 1
+      because: A person can produce and read the table from the CLI.
+      basis: guessed
+  A3 Repeated sequences:
+    tools:
+      mark: 1
+      because: A deterministic miner lists the repeats that F22.d turns into tool proposals; the n-gram probe ran in 2 ms, though it counts retries as repeats (probe P1).
+      basis: sourced
+    efficiency:
+      mark: 1
+      because: Proposals come without model calls.
+      basis: sourced
+    without-an-agent:
+      mark: 1
+      because: The miner runs from the CLI with no agent.
+      basis: guessed
+  A4 Model induction:
+    guidance:
+      mark: 1
+      because: A model writes reusable sub-routines as guidance proposals; the paper reports 24.6% and 51.1% relative gains (Agent Workflow Memory, row 10 A4).
+      basis: sourced
+    efficiency:
+      mark: -1
+      because: Each retro adds a model reading past trajectories.
+      basis: guessed
+    without-an-agent:
+      mark: -1
+      because: The finding needs a model.
+      basis: guessed
+  A8 Micro-retro at close: {}
+10f:
+  B2 Ordinary work item: {}
+  B3 Made once by a strong model:
+    guardrails:
+      mark: -1
+      because: The tool goes from proposal to tool without the inner loop's two blesses, so unreviewed work lands (row 10 B3 against B2).
+      basis: guessed
+    lean-output:
+      mark: -1
+      because: Libraries made this way grow redundant, as a later paper warns (row 10 B3).
+      basis: sourced
+    efficiency:
+      mark: 1
+      because: The person blesses nothing for the tool.
+      basis: guessed
+  B4 Skill evaluated with and without:
+    guidance:
+      mark: 1
+      because: The result is guidance loaded on demand, with an eval that shows whether it helps (skill-creator, row 10 B4).
+      basis: sourced
+    lean-output:
+      mark: 1
+      because: A skill that does not help is found by the with-and-without eval.
+      basis: sourced
+    tools:
+      mark: -1
+      because: A skill guides an agent; it is no deterministic tool that runs the step (F22.e).
+      basis: guessed
+    efficiency:
+      mark: -1
+      because: Each accepted proposal adds eval runs with and without the skill.
+      basis: guessed
+    without-an-agent:
+      mark: -1
+      because: A skill needs an agent to run.
+      basis: guessed
+doubts:
+  - facet: 7a
+    option: A4 Hub KV only
+    doubt: F11.e needs a hand edit to apply at the next read; the KV does not see it (probe P2).
+    settled_by: Confirm A4 is paired with A5 or a file watcher, or drop the hand-edit facet.
+  - facet: 7a
+    option: A7 Event-sourced
+    doubt: A hand edit of the snapshot file disagrees with the fold over the log; which wins is open (F11.e).
+    settled_by: A probe that edits the snapshot by hand and reads the setting.
+  - facet: 7b
+    option: B3 Rebuilt from the transcript
+    doubt: Whether both harnesses' transcripts mark which lines a person typed.
+    settled_by: Inspect a recorded Claude Code and Copilot CLI transcript for the author of each prompt line.
+  - facet: 7c
+    option: C1 Typed command caught before the model
+    doubt: Copilot's userPromptSubmitted cannot block from a config hook, and in a child session the parent agent writes the prompt.
+    settled_by: The skipped live probe (about five minutes at a terminal), plus a check of a child-session marker per harness.
+  - facet: 7c
+    option: C4 Act on an SE page
+    doubt: The agent runs as the same OS user and could fetch the page or read its token.
+    settled_by: 'A probe: can an agent with shell access read the page token and post the act?'
+  - facet: 7c
+    option: C5 OS user
+    doubt: A separate service user may need admin rights the corporate Windows machine does not grant.
+    settled_by: Try the setup without admin on the target Windows machine.
+  - facet: 7c
+    option: C7 Harness ask
+    doubt: In auto-approve or bypass modes the harness may not show the ask to a person.
+    settled_by: Test a hook ask decision in each permission mode of both harnesses.
+  - facet: 7d
+    option: D2 OS sandbox
+    doubt: Claude Code's sandbox does not run on native Windows.
+    settled_by: Check the target machines' OS or WSL2 availability.
+  - facet: 7e
+    option: E2 Local gate remote
+    doubt: A direct push to the host still passes the gate.
+    settled_by: Decide open question 2 of row 7 (log it per A20 or stop it).
+  - facet: 10a
+    option: N4 Session artifact
+    doubt: Which harnesses offer a private session artifact at all.
+    settled_by: Inspection per harness (F54.b).
+  - facet: 10a
+    option: N5 Hub note
+    doubt: A note acknowledged but not yet written is lost if the hub dies in between, unless the hub stream persists it.
+    settled_by: 'Probe: kill the hub after the ack and check the note.'
+  - facet: 10e
+    option: A3 Repeated sequences
+    doubt: A retry after a failure counts as a repeat (probe P1).
+    settled_by: A probe on a real recorded transcript that tells retries from repeats.
+synergies:
+  - options: [7d D1, 7e E1]
+    idea: The pre-tool guard refuses an agent's --no-verify or hooksPath change, so together they cover agent pushes completely; only a hand push needs A20's after-the-fact check.
+  - options: [7c C7, 7f F3]
+    idea: 'A harness ask is naturally a one-action override: the person''s yes lets exactly that action through.'
+  - options: [7c C4, 7f F2]
+    idea: An override made on the SE page can show its expiry and the open overrides, like a lockout board.
+  - options: [7a A7, 10d M5]
+    idea: One hub operation log serves as the settings record, the override log the retro reads (F51.d) and the step-time measure.
+  - options: [10d M5, 10e A6]
+    idea: Step times from the hub log feed the exceedance table with no transcript.
+  - options: [10e A3, 10f B2]
+    idea: A mined repeat becomes a work item with its payback attached; the miner's next run shows whether the tool removed the repeat.
+  - options: [10a N5, 10b N8]
+    idea: Notes on the hub can be digested at checkpoints without reading files.
+  - options: [10c R7, 7c C4]
+    idea: The person's read of the scrubbed report happens on the same page as other reserved acts.
+  - options: [7c, F64]
+    idea: 'Unlisted function: one ''prove a person'' service that every reserved act (setting, override, backlog, bless, gate verdict) calls, so the channel is chosen once.'

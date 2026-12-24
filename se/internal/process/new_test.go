@@ -23,7 +23,7 @@ func made(t *testing.T, name string, starters ...session.Starter) (sio.IO, *file
 	b := resolve.BuiltinTable()
 	tree := files.NewFake(files.Rules{Owners: files.Owners(b.Owners), Local: b.Local})
 	x := sio.IO{Files: tree, VCS: vcs.NewFake(tree), Env: map[string]string{}}
-	return x, tree, session.New(x, []string{name}, starters...)
+	return x, tree, session.New(x, cli.Term{}, false, []string{name}, starters...)
 }
 
 // T1 and T2 of PS6.1 (F11.h): a module is a project whose se.yaml says that it is a module, with a folder for its

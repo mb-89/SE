@@ -11,7 +11,6 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/releases"
-	"se/internal/io/vcs"
 	"se/internal/lsp"
 	"se/internal/module/host"
 	"se/internal/module/world"
@@ -38,11 +37,11 @@ func catalog(installed fs.FS) (wiring.Names, []*resolve.Manifest, error) {
 const readPause = 250 * time.Millisecond
 
 // languageServer is the server of the route lsp of the host h.
-func languageServer(h host.Host) *lsp.Server {
+func (c Commands) languageServer(h host.Host) *lsp.Server {
 	return lsp.New(lsp.Options{Version: releases.This(), Clock: clock.Real{}, Pause: readPause, Catalog: func() (wiring.Names, []*resolve.Manifest, error) { return catalog(world.Modules(h.Env)) },
 		At: func(dir string) (lsp.Place, bool, bool) {
-			at := vcs.At(dir)
-			return placeAt(h, at.Dir, at.Known())
+			top, known := c.Top(nil, dir)
+			return placeAt(h, top, known)
 		}})
 }
 

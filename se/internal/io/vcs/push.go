@@ -21,7 +21,7 @@ func (r *Real) Push(remote, ref string) error {
 // Git gives no typed refusal; the --porcelain lines tell a stale lease from a hook's refusal.
 func (r *Real) PushWithLease(remote, branch, expect string) error {
 	if expect != "" {
-		if _, err := r.git("", "merge-base", "--is-ancestor", expect, "refs/heads/"+branch); err != nil {
+		if err := r.run("", "merge-base", "--is-ancestor", expect, "refs/heads/"+branch); err != nil {
 			if err == gitwords.ErrNoRepo {
 				return err
 			}
@@ -47,7 +47,7 @@ func (r *Real) PushWithLease(remote, branch, expect string) error {
 // stale tells from git push --porcelain output whether git refused ref because the remote's branch is not where
 // the caller expected: a line "!\t<src>:<ref>\t[rejected] (<reason>)". A hook's refusal is "[remote rejected]".
 func stale(porcelain, ref string) bool {
-	for _, l := range gitwords.Lines(porcelain) {
+	for _, l := range lines(porcelain) {
 		f := strings.SplitN(l, "\t", 3)
 		if len(f) == 3 && f[0] == "!" && strings.HasSuffix(f[1], ":"+ref) && strings.HasPrefix(f[2], "[rejected]") {
 			return true

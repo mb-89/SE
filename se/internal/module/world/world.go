@@ -10,7 +10,6 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/files/owns"
 	"se/internal/io/harness"
-	"se/internal/io/vcs"
 	"se/internal/resolve"
 )
 
@@ -23,26 +22,20 @@ func Disk(mem *files.Memory, env map[string]string, top string) files.Real {
 		Temp: sio.Temp(env), Install: home + "/.se", Home: home}, Clock: clock.Real{}, Memory: mem}
 }
 
-// Git gives the Git of the repository at top.
-func Git(mem *files.Memory, top string) *vcs.Real {
-	return &vcs.Real{Dir: top, Local: resolve.BuiltinTable().Local, Memory: mem}
-}
-
-// IO gives the I/O modules of the workspace at top but for the programs, and whether it is an SE project.
-func IO(mem *files.Memory, env map[string]string, top string) (sio.IO, bool) {
+// IO gives the I/O modules of the workspace at top but for the programs, and whether it is an SE project. git opens its Git (mygit.Of).
+func IO(mem *files.Memory, env map[string]string, top string, git func(mem *files.Memory, top string) sio.VersionControl) (sio.IO, bool) {
 	fs := Disk(mem, env, top)
 	if !sio.IsProject(fs) {
 		return sio.IO{}, false
 	}
-	return sio.IO{Files: fs, VCS: Git(mem, top), Clock: clock.Real{},
+	return sio.IO{Files: fs, VCS: git(mem, top), Clock: clock.Real{},
 		Harness: harness.NewReal(top, env), Env: env, Dir: top}, true
 }
 
-// ModulesDir gives the folder of the installed modules of the user of env.
-func ModulesDir(env map[string]string) string { return sio.Home(env) + "/.se/" + resolve.ModulesFolder }
-
-// Modules gives the files of that folder.
-func Modules(env map[string]string) fs.FS { return owns.Folder(ModulesDir(env)) }
+// Modules gives the files of the folder of the installed modules of the user of env.
+func Modules(env map[string]string) fs.FS {
+	return owns.Folder(sio.Home(env) + "/.se/" + resolve.ModulesFolder)
+}
 
 // Installation gives the files of the installation of the user of env.
 func Installation(env map[string]string) sio.IO {

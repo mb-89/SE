@@ -143,16 +143,18 @@ func run(from, name, to, limit string) error {
 			one.Lock()
 			defer one.Unlock()
 			results = append(results, got...)
-			seconds := 0.0
+			seconds, tests := 0.0, 0
 			for _, g := range got {
-				seconds += g.Seconds
+				if !strings.Contains(g.Test, "/") { // else a case that was skipped
+					seconds, tests = seconds+g.Seconds, tests+1
+				}
 			}
 			word := "ok  "
 			if err != nil || r.Exit != 0 || why != "" {
 				word = "FAIL"
 				bad = append(bad, u.Dir)
 			}
-			fmt.Printf("%s %s: %d of %d tests have a result, %.0f s\n", word, u.Dir, len(got), len(u.Tests), seconds)
+			fmt.Printf("%s %s: %d of %d tests have a result, %.0f s\n", word, u.Dir, tests, len(u.Tests), seconds)
 			if word == "FAIL" {
 				fmt.Printf("::group::%s\n%s%s\n::endgroup::\n", u.Dir, why, r.Stderr)
 				if err != nil {
@@ -188,12 +190,12 @@ func judge(from, folder, times string) error {
 		}
 		results = append(results, r...)
 	}
-	ended, err := filepath.Glob(filepath.Join(folder, "passed *"))
+	ended, err := filepath.Glob(filepath.Join(folder, "passed *", "passed"))
 	if err != nil {
 		return err
 	}
 	for i, f := range ended {
-		ended[i] = strings.TrimPrefix(filepath.Base(f), "passed ")
+		ended[i] = strings.TrimPrefix(filepath.Base(filepath.Dir(f)), "passed ")
 	}
 	v := p.Judge(results, ended)
 	list := func(title string, of []string) {

@@ -10,7 +10,7 @@ import (
 
 // modules holds each element's module.yaml, its contract.cue and its agent files (MOD1.7, MOD1.4). The pattern names no module.
 //
-//go:embed internal/*/module.yaml internal/io/*/module.yaml internal/*/contract.cue internal/io/*/contract.cue internal/*/agents/*.md
+//go:embed internal/*/module.yaml internal/io/*/module.yaml tools/*/module.yaml internal/*/contract.cue internal/io/*/contract.cue tools/*/contract.cue internal/*/agents/*.md
 var modules embed.FS
 
 // Modules gives the module files, at their paths below the module root se/.

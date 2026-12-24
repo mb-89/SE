@@ -35,7 +35,7 @@ type checkRun struct {
 	changed map[string]bool
 	idRead  bool
 	was     map[string]*checkRun // the project at a commit of its past, by the commit (past)
-	before  *before              // the files of the commit that this run is on; nil: those of now
+	before  *worktree.Before     // the files of the commit that this run is on; nil: those of now
 	headID  string               // the head commit, once past asked for it
 	last    *early               // what the text of the last file says (told)
 	early   map[string]*early    // what the texts alone say, by the file (ahead)
