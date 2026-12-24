@@ -24,11 +24,10 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `checks/olds.go List: f.Files.List` | the file was not there at the last push | A finding is new then, and counts. It is the strict side. |
 | `checks/olds.go List: f.Read` | the file was not there at the last push | A finding is new then, and counts. It is the strict side. |
 | `checks/owner.go askOwner: items.AskRecord[Result]` | the owner did not answer | The caller checks the files itself. |
+| `checks/owner.go Begun: items.AskRecord[Result]` | the counts are not known yet | The answer shows ? in place of the counts, and never none. |
 | `checks/owner.go history: o.x.VCS.Tip` | no commit came | The next look asks again. |
 | `checks/owner.go look: o.x.VCS.Tip` | no commit came | The next look asks again. |
 | `checks/owner.go sum: o.x.Files.Read` | the file is gone | The file is due again, and its check says why it does not read. |
-| `checks/owner.go work: o.pull` | nothing wrong | It is tried again after a minute. The ask of a command says why it fails. |
-| `checks/owner.go work: o.step` | nothing wrong | It is tried again after a minute. The ask of a command says why it fails. |
 | `checks/rules.go document: t.read` | the document names no such file | It is the strict side: the file has a finding. |
 | `checks/run.go element: t.x.Files.Read` | the folder is no module | It is the strict side: its files belong to no module, and have a finding. |
 | `checks/run.go gather: t.read` | nothing wrong | The check of the same file reads it again and says why. |

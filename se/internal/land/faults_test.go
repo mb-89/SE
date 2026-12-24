@@ -116,7 +116,7 @@ func redCommand() *programs.Fake {
 
 // faulty runs the command with each fault, once and for good.
 func faulty(t *testing.T, run func(d *faults.Doors)) {
-	faults.Each(t, run)
+	faults.Each(t, run, inLand) // each call would keep a hub open until the test ends: more than 13 GB
 	faults.Lasting(t, run)
 }
 
