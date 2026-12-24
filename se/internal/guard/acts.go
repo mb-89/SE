@@ -71,7 +71,7 @@ func (e *Element) acts(a *msg.Action, at Place) []line.Entry {
 }
 
 // unhooked gives the entries of the pushes and the commits that the line names, where no hook of SE judges them: the repository has
-// hooks of its own. A branch is taken as the line finds it.
+// hooks of its own. The branch is that of the moment: a checkout in the line sets it for what follows.
 func (e *Element) unhooked(rd line.Reading, rel func(string) (string, bool), at Place) []line.Entry {
 	if at.VCS == nil {
 		return nil
@@ -79,12 +79,20 @@ func (e *Element) unhooked(rd line.Reading, rel func(string) (string, bool), at 
 	var out []line.Entry
 	act := func(what, ref string) { out = append(out, e.acts(&msg.Action{Args: []string{what, ref}}, at)...) }
 	on, _ := at.VCS.Branch()
-	if rd.Commits {
-		act("commit", "refs/heads/"+on)
+	dev, _, err := at.VCS.DefaultBranch()
+	if err != nil {
+		dev = "main"
 	}
+	is := func(b string) bool { _, err := at.VCS.Head("refs/heads/" + b); return err == nil }
 	for _, r := range rd.Ran {
+		if _, in := rel(cmpDot(r.Dir)); !in || r.Astray {
+			continue
+		}
+		if on = r.Branch(on, dev, is); r.Commits() {
+			act("commit", "refs/heads/"+on)
+		}
 		p, ok := r.Pushed()
-		if _, in := rel(cmpDot(r.Dir)); !ok || !in || r.Astray {
+		if !ok {
 			continue
 		}
 		tags, _ := at.VCS.Tags()
@@ -92,9 +100,7 @@ func (e *Element) unhooked(rd line.Reading, rel func(string) (string, bool), at 
 			act("push", "refs/tags/"+tags[0].Name)
 		}
 		if p.All {
-			if dev, _, err := at.VCS.DefaultBranch(); err == nil {
-				act("push", "refs/heads/"+dev)
-			}
+			act("push", "refs/heads/"+dev)
 		}
 		for _, to := range p.To {
 			switch {
