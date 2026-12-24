@@ -1,61 +1,17 @@
 package vc
 
 import (
+	"cmp"
 	"errors"
 	"path"
-	"slices"
 	"strings"
 
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/releases"
 	"se/internal/msg"
+	"se/internal/vc/trail"
 )
-
-// The trailers of a checkpoint (VC2 D3), in the order of the message.
-const (
-	TrailerStep    = "SE-Step"
-	TrailerInputs  = "SE-Inputs"
-	TrailerOutput  = "SE-Output"
-	TrailerVersion = "SE-Version"
-)
-
-// The trailers that the flow tool writes for a blessed issue. A step names itself after them, with its evidence: the
-// SE-Inputs and SE-Output of its checkpoint on the branch.
-const (
-	TrailerIssue   = "SE-Issue"   // owner/name#n
-	TrailerBlessed = "SE-Blessed" // "<login> <time>"
-)
-
-// YesSection begins the name of each setting of Git that says which yes the person gave in a terminal here.
-const YesSection = "se-yes."
-
-// Marks gives each checkpoint and each bless of commits as a commit of its own, newest first, with the ID of the commit that
-// holds it. A squash drops the commits of a branch, so its message holds their checkpoints, oldest first, and then the bless.
-func Marks(commits []sio.Commit) []sio.Commit {
-	var out []sio.Commit
-	for _, c := range commits {
-		var parts []sio.Trailers
-		named := true // the part has its step
-		for _, t := range c.Trailers {
-			if t.Key == TrailerIssue || t.Key == TrailerStep && named {
-				parts, named = append(parts, nil), false
-			}
-			if len(parts) == 0 {
-				continue
-			}
-			parts[len(parts)-1] = append(parts[len(parts)-1], t)
-			named = named || t.Key == TrailerStep
-		}
-		for _, p := range slices.Backward(parts) {
-			if p.Get(TrailerStep) != "" {
-				c.Trailers = p
-				out = append(out, c)
-			}
-		}
-	}
-	return out
-}
 
 // Checkpoint is one checkpoint of a step on the work branch (VC2.1, DEC-4b). Step "" is a handover-only checkpoint
 // (before a compaction or a clear): it commits no file and marks no step.
@@ -88,27 +44,23 @@ func Commit(g sio.VersionControl, c Checkpoint, owner func(path string) string) 
 	if r := onDefault(g); r != nil {
 		return Result{}, r
 	}
-	changed, err := g.Changed("HEAD")
-	if err != nil {
-		changed, err = g.Untracked() // a repository with no commit yet: every file is new
-	}
+	paths, err := differs(g, "HEAD")
 	if err != nil {
 		return Result{}, msg.Refuse(errid.VcNoRepository, "the changed files cannot be read: "+firstLine(err),
 			"a checkpoint runs in a Git repository", "run it in the project's repository")
 	}
 	var r Result
-	for _, p := range changed {
+	for _, p := range paths {
 		if c.Step != "" && owned(p, c.Owns) {
 			r.Committed = append(r.Committed, p)
 			continue
 		}
-		o := "no step"
+		l := Left{Path: p}
 		if owner != nil {
-			if x := owner(p); x != "" {
-				o = x
-			}
+			l.Owner = owner(p)
 		}
-		r.Left = append(r.Left, Left{Path: p, Owner: o})
+		l.Owner = cmp.Or(l.Owner, "no step")
+		r.Left = append(r.Left, l)
 	}
 	if c.Step == "" {
 		r.ID, err = g.CommitEmpty(c.message(), c.trailers())
@@ -168,31 +120,23 @@ func owned(p string, owns []string) bool {
 
 // message gives the title and the handover paragraph (K6). The port adds the trailers as the last paragraph.
 func (c Checkpoint) message() string {
-	title := c.Title
-	if title == "" {
-		title = "handover"
-		if c.Step != "" {
-			title = "step " + c.Step
-		}
+	title := "handover"
+	if c.Step != "" {
+		title = "step " + c.Step
 	}
-	return title + "\n\nopen: " + none(c.Handover.Open) + "\ndone: " + none(c.Handover.Done) + "\nnext: " +
-		none(c.Handover.Next)
+	return cmp.Or(c.Title, title) + "\n\nopen: " + none(c.Handover.Open) + "\ndone: " + none(c.Handover.Done) + "\nnext: " + none(c.Handover.Next)
 }
 
 // trailers gives SE-Step, SE-Inputs and SE-Version; a handover-only checkpoint has SE-Version only.
 func (c Checkpoint) trailers() sio.Trailers {
-	v := c.Version
-	if v == "" {
-		v = releases.This()
-	}
 	var ts sio.Trailers
 	if c.Step != "" {
-		ts = append(ts, sio.Trailer{Key: TrailerStep, Value: c.Step})
+		ts = append(ts, sio.Trailer{Key: trail.TrailerStep, Value: c.Step})
 		if c.Inputs != "" {
-			ts = append(ts, sio.Trailer{Key: TrailerInputs, Value: c.Inputs})
+			ts = append(ts, sio.Trailer{Key: trail.TrailerInputs, Value: c.Inputs})
 		}
 	}
-	return append(ts, sio.Trailer{Key: TrailerVersion, Value: v})
+	return append(ts, sio.Trailer{Key: trail.TrailerVersion, Value: cmp.Or(c.Version, releases.This())})
 }
 
 func none(s string) string {
@@ -205,25 +149,16 @@ func none(s string) string {
 // Read gives the checkpoint that a commit holds: its step, inputs, version, title and handover. A commit with no
 // SE-Version trailer is no checkpoint (K8). The owned paths are not in the commit.
 func Read(cm sio.Commit) (Checkpoint, bool) {
-	v := cm.Trailers.Get(TrailerVersion)
-	if v == "" {
+	title, rest, _ := strings.Cut(cm.Message, "\n\n")
+	c := Checkpoint{Step: cm.Trailers.Get(trail.TrailerStep), Inputs: cm.Trailers.Get(trail.TrailerInputs), Version: cm.Trailers.Get(trail.TrailerVersion),
+		Title: strings.TrimSpace(title)}
+	if c.Version == "" {
 		return Checkpoint{}, false
 	}
-	c := Checkpoint{Step: cm.Trailers.Get(TrailerStep), Inputs: cm.Trailers.Get(TrailerInputs), Version: v}
-	paras := strings.Split(cm.Message, "\n\n")
-	c.Title = strings.TrimSpace(paras[0])
-	for _, para := range paras[1:] {
-		for _, l := range strings.Split(para, "\n") {
-			k, val, ok := strings.Cut(l, ": ")
-			switch {
-			case !ok:
-			case k == "open":
-				c.Handover.Open = val
-			case k == "done":
-				c.Handover.Done = val
-			case k == "next":
-				c.Handover.Next = val
-			}
+	for l := range strings.Lines(rest) {
+		k, v, ok := strings.Cut(strings.TrimSuffix(l, "\n"), ": ")
+		if to := map[string]*string{"open": &c.Handover.Open, "done": &c.Handover.Done, "next": &c.Handover.Next}[k]; ok && to != nil {
+			*to = v
 		}
 	}
 	return c, true

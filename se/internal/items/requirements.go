@@ -8,7 +8,7 @@ import (
 
 	"se/internal/keep"
 	"se/internal/sedoc"
-	"se/internal/vc"
+	"se/internal/vc/idform"
 )
 
 // This file reads the requirements of the pages, with their texts. What defines an ID is one rule: partsOf (ids.go) takes
@@ -45,7 +45,7 @@ const backlogged = "backlogged"
 
 const (
 	// IDText is the form of the ID of a requirement.
-	IDText = vc.IDText
+	IDText = idform.IDText
 	// marks are the signs of Markdown around an ID: **R1**, [R1], `R1`
 	marksText = "[*_`\\[(]*(" + IDText + ")[*_`\\])]*"
 )
@@ -448,5 +448,5 @@ func itemHead(b []byte) (id, kind, state, title string, on []string) {
 	if template == KindRequirement { // its field kind says which kind of requirement it is
 		kind = ""
 	}
-	return vc.ItemID(b), cmp.Or(kind, template), state, title, append(on, tracedOf(head)...)
+	return idform.ItemID(b), cmp.Or(kind, template), state, title, append(on, tracedOf(head)...)
 }

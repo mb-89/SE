@@ -17,6 +17,7 @@ import (
 	"se/internal/items"
 	"se/internal/msg"
 	"se/internal/state"
+	"se/internal/work/output"
 	wstate "se/internal/work/state"
 )
 
@@ -301,7 +302,7 @@ func isCode(p string) bool {
 // the output of a step that does not build.
 func besides(steps []state.Step, p string) bool {
 	if items.Planted(p) || slices.ContainsFunc(strings.Split(p, "/"), func(d string) bool {
-		return strings.HasPrefix(d, ".") || d == "vendor" || slices.Contains(wstate.Junk(), d)
+		return strings.HasPrefix(d, ".") || d == "vendor" || slices.Contains(output.Junk(), d)
 	}) {
 		return true
 	}

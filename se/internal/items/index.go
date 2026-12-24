@@ -32,7 +32,7 @@ import (
 	"se/internal/io/statedir"
 	"se/internal/keep"
 	"se/internal/msg"
-	"se/internal/vc"
+	"se/internal/vc/idform"
 )
 
 // File is the name of the saved index in its state folder.
@@ -429,7 +429,7 @@ func parse(p string, data []byte) Entry {
 			e.Template = t
 		}
 	}
-	e.Named = vc.ItemID(data)
+	e.Named = idform.ItemID(data)
 	e.Parts = partsOf(p, e.Named, data)
 	e.Links = append(bracketed(head), bracketed(uncoded(body))...)
 	if len(e.Links) == 0 {
@@ -536,7 +536,7 @@ func (x *Index) keys(e *Entry, do func(l lookup, key string)) {
 		do(x.kinds, Letters(id))
 	}
 	if e.names() {
-		do(x.items, vc.NormalID(e.Named))
+		do(x.items, idform.NormalID(e.Named))
 	}
 }
 
@@ -563,7 +563,7 @@ func (x *Index) use(id string) {
 
 // name notes the ID in the name of the file at p, which is no Markdown. The caller holds the write lock.
 func (x *Index) name(p string) {
-	if id := vc.NameID(p); id != "" {
+	if id := idform.NameID(p); id != "" {
 		x.others[id] = true
 		x.use(id)
 	}
@@ -575,9 +575,9 @@ func (x *Index) put(e *Entry) {
 	x.entries[e.Path] = e
 	x.keys(e, func(l lookup, key string) { l.add(key, e.Path) })
 	if e.Named != "" {
-		x.use(vc.NormalID(e.Named))
+		x.use(idform.NormalID(e.Named))
 	}
-	x.use(vc.NameID(e.Path))
+	x.use(idform.NameID(e.Path))
 }
 
 // drop takes the entry of p out of the index and its lookups. The caller holds the write lock.

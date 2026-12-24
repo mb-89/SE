@@ -12,7 +12,8 @@ import (
 	sio "se/internal/io"
 	"se/internal/process"
 	"se/internal/state"
-	"se/internal/vc"
+	"se/internal/vc/trail"
+	"se/internal/work/output"
 	wstate "se/internal/work/state"
 )
 
@@ -28,10 +29,10 @@ func ownTerminal(x sio.IO, t cli.Term) bool {
 // issueID gives the ID of the next issue of the gate: its name, and after a bless the name with a number, as gate-6.2. The flow
 // tool gives each ID, and each branch work/<ID>, to one issue only.
 func issueID(x sio.IO, gate string) (string, error) {
-	cs, _, err := x.VCS.Trailed("HEAD", vc.TrailerStep)
+	cs, _, err := x.VCS.Trailed("HEAD", trail.TrailerStep)
 	blessed := map[string]bool{}
-	for _, c := range vc.Marks(cs) {
-		if b, ok := wstate.BlessIn(c); ok && c.Trailers.Get(vc.TrailerStep) == gate {
+	for _, c := range trail.Marks(cs) {
+		if b, ok := wstate.BlessIn(c); ok && c.Trailers.Get(trail.TrailerStep) == gate {
 			blessed[b.Issue] = true
 		}
 	}
@@ -52,7 +53,7 @@ func handIn(x sio.IO, s state.Step, flow bool, t cli.Term) cli.Answer {
 		text, err = issueOf(x, s, id)
 	}
 	if err == nil {
-		err = x.Files.Write(vc.AskPath(id), []byte(text), process.ModuleName)
+		err = x.Files.Write(trail.AskPath(id), []byte(text), process.ModuleName)
 	}
 	if err != nil {
 		return cli.Fail(errid.StateWrite, "cannot write the text of the issue of "+s.ID+" ("+err.Error()+")", "se "+s.ID+" again")
@@ -69,8 +70,8 @@ func handIn(x sio.IO, s state.Step, flow bool, t cli.Term) cli.Answer {
 	if !s.Judged() {
 		add = "add a row to its table Choices for each choice, with what stood against it and why\n"
 	}
-	return cli.Result(s.ID + ": ready for the person, as an issue; its text is in " + vc.AskPath(id) + "\n" + add +
-		"hand it in: git push " + remote + " " + branch + ":work/" + id + ", then new step " + vc.AskPath(id) + " with the flow tool\n" +
+	return cli.Result(s.ID + ": ready for the person, as an issue; its text is in " + trail.AskPath(id) + "\n" + add +
+		"hand it in: git push " + remote + " " + branch + ":work/" + id + ", then new step " + trail.AskPath(id) + " with the flow tool\n" +
 		"the bless of the person comes back with the merge of the branch; a send back is work on this branch")
 }
 
@@ -109,7 +110,7 @@ func blessHere(x sio.IO, s state.Step, t cli.Term) cli.Answer {
 // says, a choice for each thing that the person decided in the chapter (F61.d) and for each open point that has its place, and a
 // question for each backlogged item (F53.d). That of another step has its output, and the agent adds its choices.
 func issueOf(x sio.IO, s state.Step, id string) (string, error) {
-	ask := vc.Ask{ID: id, Step: s.ID, Name: cmp.Or(s.Name, "The gate of the chapter"), Event: "the result of " + s.ID,
+	ask := trail.Ask{ID: id, Step: s.ID, Name: cmp.Or(s.Name, "The gate of the chapter"), Event: "the result of " + s.ID,
 		Outcome: s.Label() + " is done, and the next step may start.",
 		Result:  "the output is in " + state.Places(s),
 		Check:   "`se " + s.ID + "` ended the step: its output says what it must hold",
@@ -207,7 +208,7 @@ func backlogged(x sio.IO) ([]state.Item, error) {
 func outputOf(x sio.IO, s state.Step) (string, error) {
 	var out []string
 	for _, p := range s.Owns {
-		t, err := wstate.Text(x.Files, p)
+		t, err := output.Text(x.Files, p)
 		if err != nil {
 			return "", err
 		}

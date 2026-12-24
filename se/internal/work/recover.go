@@ -12,7 +12,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/keep"
 	"se/internal/process"
-	"se/internal/vc"
+	"se/internal/vc/trail"
 	"se/internal/work/state"
 )
 
@@ -81,7 +81,7 @@ func lastChange(g History, f sio.Files, faults []Fault) []Fault {
 	}
 	out := slices.Clone(faults)
 	for i, x := range out {
-		if x.unknown == "" || !slices.ContainsFunc(vc.Marks(seen), func(c sio.Commit) bool { return c.Trailers.Get(vc.TrailerStep) == x.unknown }) {
+		if x.unknown == "" || !slices.ContainsFunc(trail.Marks(seen), func(c sio.Commit) bool { return c.Trailers.Get(trail.TrailerStep) == x.unknown }) {
 			out[i].Cause += cause
 			out[i].Remedy += remedy
 		}
@@ -91,11 +91,11 @@ func lastChange(g History, f sio.Files, faults []Fault) []Fault {
 
 // goodBefore names the newest checkpoint that is older than the commit id.
 func goodBefore(g History, id string) string {
-	marks, _, err := g.Trailed(id, vc.TrailerStep)
+	marks, _, err := g.Trailed(id, trail.TrailerStep)
 	if err != nil {
 		return ""
 	}
-	marks = vc.Marks(marks)
+	marks = trail.Marks(marks)
 	i := slices.IndexFunc(marks, func(c sio.Commit) bool { return c.ID != id })
 	if i < 0 {
 		return "; no checkpoint is older"
@@ -109,7 +109,7 @@ func good(g History, c sio.Commit) string {
 	if err != nil {
 		return ""
 	}
-	return fmt.Sprintf("; the last good checkpoint is %.10s (step %s, %q)", c.ID, c.Trailers.Get(vc.TrailerStep), title(h))
+	return fmt.Sprintf("; the last good checkpoint is %.10s (step %s, %q)", c.ID, c.Trailers.Get(trail.TrailerStep), title(h))
 }
 
 // conflicts gives a fault for the changed files of the step s that hold a conflict now: one for each checkpoint that they
@@ -124,12 +124,12 @@ func conflicts(g History, f sio.Files, s state.Step, changed []string, unmerged 
 	if len(bad) == 0 {
 		return nil
 	}
-	marks, _, err := g.Trailed("HEAD", vc.TrailerStep)
+	marks, _, err := g.Trailed("HEAD", trail.TrailerStep)
 	if err != nil {
 		marks = nil
 	}
-	marks = slices.DeleteFunc(vc.Marks(marks), func(c sio.Commit) bool {
-		id := c.Trailers.Get(vc.TrailerStep)
+	marks = slices.DeleteFunc(trail.Marks(marks), func(c sio.Commit) bool {
+		id := c.Trailers.Get(trail.TrailerStep)
 		return id != s.ID && !slices.Contains(s.RenamedFrom, id)
 	})
 	var out []Fault

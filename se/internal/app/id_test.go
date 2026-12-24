@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/vc"
+	"se/internal/vc/idform"
 )
 
 var idForm = regexp.MustCompile(`^REQ-[0-9A-Z]{5}$`)
@@ -18,7 +18,7 @@ func TestAgentTakesAnID(t *testing.T) {
 	if isErr || !idForm.MatchString(strings.TrimSpace(text)) {
 		t.Fatalf("se_id: %q, error %v", text, isErr)
 	}
-	if taken, err := vc.Taken(x.Files); err != nil || !taken[strings.TrimSpace(text)] {
+	if taken, err := idform.Taken(x.Files); err != nil || !taken[strings.TrimSpace(text)] {
 		t.Errorf("the ledger does not hold %s", text)
 	}
 }

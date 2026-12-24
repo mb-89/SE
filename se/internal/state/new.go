@@ -19,6 +19,7 @@ import (
 	"se/internal/process"
 	"se/internal/resolve"
 	"se/internal/settings"
+	"se/internal/work/output"
 	wstate "se/internal/work/state"
 )
 
@@ -241,7 +242,7 @@ func missing(f sio.Files, name string, starters []Starter, fresh bool) ([]string
 	have := strings.Split(strings.ReplaceAll(string(old), "\r\n", "\n"), "\n")
 	var lack []string
 	if fresh { // a new project: no test run of it may stand in the way of a checkpoint
-		for _, d := range wstate.Junk() {
+		for _, d := range output.Junk() {
 			junk = append(junk, d+"/")
 		}
 	}

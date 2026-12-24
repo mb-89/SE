@@ -35,41 +35,29 @@ type Pushed struct {
 // (refs/remotes/<remote>/<branch>); when the remote moved to a commit this branch holds, a second try takes that id.
 // A push that fails is a finding, never an error: the gate and its commit stand.
 func PushGate(g sio.VersionControl, gate string) Pushed {
-	p := Pushed{}
-	branch, remote, f := target(g, gate)
-	p.Branch = branch
-	if f != nil {
-		p.Finding = f
+	var p Pushed
+	if p.Branch, p.Remote, p.Finding = target(g, gate); p.Finding != nil {
 		return p
 	}
-	p.Remote = remote
-	expect := ""
-	if c, err := g.Head("refs/remotes/" + remote + "/" + branch); err == nil {
-		expect = c.ID
-	}
-	err := g.PushWithLease(remote, branch, expect)
+	branch, there := p.Branch, p.Remote+"/"+p.Branch
+	seen, _ := g.Head("refs/remotes/" + there) // with no commit there, none is expected
+	err := g.PushWithLease(p.Remote, branch, seen.ID)
 	var moved *sio.Moved
-	if errors.As(err, &moved) && moved.Now != expect {
-		err = g.PushWithLease(remote, branch, moved.Now) // the remote moved to a commit this branch may hold (G4)
+	if errors.As(err, &moved) && moved.Now != seen.ID {
+		err = g.PushWithLease(p.Remote, branch, moved.Now) // the remote moved to a commit this branch may hold (G4)
 	}
-	pull := "git fetch " + remote + " " + branch + ", merge " + remote + "/" + branch + " into " + branch +
-		", then push it with git push " + remote + " " + branch
+	push := "push it with git push " + p.Remote + " " + branch
+	pull := "git fetch " + p.Remote + " " + branch + ", merge " + there + " into " + branch + ", then " + push
 	switch {
 	case err == nil:
+		at, _ := g.Head("refs/heads/" + branch)
+		p.ID = at.ID
 	case errors.Is(err, sio.ErrNotMerged):
-		p.Finding = finding(gate, RuleNotMerged, remote+"/"+branch+" holds commits that "+branch+
-			" lacks (another machine pushed it)", pull)
-		return p
+		p.Finding = finding(gate, RuleNotMerged, there+" holds commits that "+branch+" lacks (another machine pushed it)", pull)
 	case errors.As(err, &moved):
-		p.Finding = finding(gate, RuleMoved, remote+"/"+branch+" moved during the push; it is at "+moved.Now, pull)
-		return p
+		p.Finding = finding(gate, RuleMoved, there+" moved during the push; it is at "+moved.Now, pull)
 	default:
-		p.Finding = finding(gate, RuleRefused, remote+" refused the push of "+branch+": "+firstLine(err),
-			"fix what the remote names, then push it with git push "+remote+" "+branch)
-		return p
-	}
-	if c, err := g.Head("refs/heads/" + branch); err == nil {
-		p.ID = c.ID
+		p.Finding = finding(gate, RuleRefused, p.Remote+" refused the push of "+branch+": "+firstLine(err), "fix what the remote names, then "+push)
 	}
 	return p
 }
@@ -101,14 +89,10 @@ func target(g sio.VersionControl, gate string) (branch, remote string, f *msg.Fi
 		return branch, "", finding(gate, RuleFailed, "the remote is not known: "+firstLine(err),
 			"name the default branch with git config init.defaultBranch <branch>, then push "+branch)
 	case remote == "":
-		return branch, "", noRemote(gate)
+		return branch, "", finding(gate, RuleNoRemote, "the repository has no remote; a new machine does not get gate "+gate,
+			"add one with git remote add origin <url>, then push the work branch")
 	}
 	return branch, remote, nil
-}
-
-func noRemote(gate string) *msg.Finding {
-	return finding(gate, RuleNoRemote, "the repository has no remote; a new machine does not get gate "+gate,
-		"add one with git remote add origin <url>, then push the work branch")
 }
 
 // finding gives the gate push finding of gate in the Q5 shape, a warning: the gate stands.
@@ -116,3 +100,5 @@ func finding(gate, rule, cause, remedy string) *msg.Finding {
 	return &msg.Finding{Type: "finding", V: msg.Version("finding"), ID: FindingID(gate), Rule: rule,
 		Severity: "warning", Step: gate, Cause: cause, Expectation: expectation, Remedy: remedy, Link: "se help " + rule}
 }
+
+func short(id string) string { return id[:min(7, len(id))] }

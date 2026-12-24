@@ -11,6 +11,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/sedoc"
+	"se/internal/work/output"
 	wstate "se/internal/work/state"
 )
 
@@ -22,7 +23,7 @@ func ToForm(f sio.Files, s Step) bool {
 	if s.Form == "" || len(s.Holds) == 0 {
 		return false
 	}
-	docs, other, err := wstate.Documents(f, s.Holds[0].In)
+	docs, other, err := output.Documents(f, s.Holds[0].In)
 	return err == nil && len(docs) == 0 && !other
 }
 
@@ -80,7 +81,7 @@ func closeForms(x sio.IO, s Step) (refused []string, err error) {
 	if s.Form == "" || len(s.Holds) == 0 {
 		return nil, nil
 	}
-	docs, other, err := wstate.Documents(x.Files, s.Holds[0].In)
+	docs, other, err := output.Documents(x.Files, s.Holds[0].In)
 	if err != nil {
 		return nil, err
 	}

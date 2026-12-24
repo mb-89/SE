@@ -14,7 +14,7 @@ import (
 
 	"se/internal/io/files"
 	"se/internal/msg"
-	"se/internal/vc"
+	"se/internal/vc/idform"
 )
 
 const (
@@ -117,7 +117,7 @@ func (x *Index) idsMoved(es []*Entry) (after func()) {
 			held[id] = len(x.ids[id]) > 0
 		}
 		if e.names() {
-			id := vc.NormalID(e.Named)
+			id := idform.NormalID(e.Named)
 			named[id] = slices.Clone(x.items[id])
 		}
 	}

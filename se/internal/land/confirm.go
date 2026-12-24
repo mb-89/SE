@@ -18,7 +18,7 @@ import (
 	"se/internal/io/vcs/gitwords"
 	"se/internal/process"
 	"se/internal/state"
-	"se/internal/vc"
+	"se/internal/vc/trail"
 	"se/internal/work"
 	wstate "se/internal/work/state"
 )
@@ -32,9 +32,9 @@ import (
 
 // question gives the lines of the issue on which the person decides, as SE writes them: which version, of which commit, and what the
 // yes does.
-func question(version, branch, dev string) vc.Ask {
-	step := vc.AskRelease + version
-	return vc.Ask{ID: step, Step: step, Name: "Release " + version, Event: "the release tree passed every check",
+func question(version, branch, dev string) trail.Ask {
+	step := trail.AskRelease + version
+	return trail.Ask{ID: step, Step: step, Name: "Release " + version, Event: "the release tree passed every check",
 		Outcome: version + " is on the branch " + branch + " with its tag, and everybody who updates gets it.",
 		Result:  "the content of " + dev + " passed every check and the release suite",
 		Check:   "`se release` ended with no open finding and no failed test",
@@ -111,19 +111,19 @@ func confirmed(x sio.IO, version, branch, dev, repo string, lines []string) (yes
 		return nil, &a
 	}
 	const terminal = "a person runs se release in a terminal"
-	step := vc.AskRelease + version
-	cs, _, err := x.VCS.Trailed(dev, vc.TrailerIssue)
+	step := trail.AskRelease + version
+	cs, _, err := x.VCS.Trailed(dev, trail.TrailerIssue)
 	if err != nil {
 		return refuse(errid.VcGit, "cannot read the issue of "+step+" ("+gitwords.Line(err)+")", "se release again")
 	}
-	marks := vc.Marks(cs)
+	marks := trail.Marks(cs)
 	i := slices.IndexFunc(marks, func(c sio.Commit) bool {
-		return c.Trailers.Get(vc.TrailerStep) == step && c.Trailers.Get(vc.TrailerIssue) != ""
+		return c.Trailers.Get(trail.TrailerStep) == step && c.Trailers.Get(trail.TrailerIssue) != ""
 	})
 	if i < 0 {
 		return nil, nil
 	}
-	issue, err := work.AskIssue(x, repo, marks[i].Trailers.Get(vc.TrailerIssue))
+	issue, err := work.AskIssue(x, repo, marks[i].Trailers.Get(trail.TrailerIssue))
 	if err != nil {
 		return refuse(errid.LandRemoteSilent, "GitHub did not say who blessed "+version+" ("+err.Error()+")", "se release again when it answers, or "+terminal)
 	}
@@ -152,7 +152,7 @@ func confirmed(x sio.IO, version, branch, dev, repo string, lines []string) (yes
 // commit has no file: its lines say which content was checked. Nothing is pushed. way is the record of the release under way: it names
 // the commit, which belongs to no branch here, so that putBack does not take it for work that is lost.
 func ask(x sio.IO, version, branch, dev, remote string, items []string, way state.UnderWay) cli.Answer {
-	step := vc.AskRelease + version
+	step := trail.AskRelease + version
 	id, err := askID(x.Files, step, dev)
 	if err != nil {
 		return cli.Fail(errid.StateRead, "cannot read the issues of "+step+" ("+err.Error()+")", "se release again")
@@ -160,8 +160,8 @@ func ask(x sio.IO, version, branch, dev, remote string, items []string, way stat
 	q := question(version, branch, dev)
 	q.ID, q.Lines = id, items
 	text := q.Text(x.Clock.Now())
-	if err := x.Files.Write(vc.AskPath(id), []byte(text), process.ModuleName); err != nil {
-		return cli.Fail(errid.StateWrite, "cannot write "+vc.AskPath(id)+" ("+err.Error()+")", "se release again")
+	if err := x.Files.Write(trail.AskPath(id), []byte(text), process.ModuleName); err != nil {
+		return cli.Fail(errid.StateWrite, "cannot write "+trail.AskPath(id)+" ("+err.Error()+")", "se release again")
 	}
 	way.At = dev
 	unwritten := func(err error) cli.Answer {
@@ -178,13 +178,13 @@ func ask(x sio.IO, version, branch, dev, remote string, items []string, way stat
 		return unwritten(err)
 	}
 	sum := sha256.Sum256([]byte(strings.Join(items, "\n")))
-	c, err := x.VCS.CommitEmpty(way.Making, sio.Trailers{{Key: vc.TrailerStep, Value: step},
-		{Key: vc.TrailerInputs, Value: dev}, {Key: vc.TrailerOutput, Value: hex.EncodeToString(sum[:])[:12]}})
+	c, err := x.VCS.CommitEmpty(way.Making, sio.Trailers{{Key: trail.TrailerStep, Value: step},
+		{Key: trail.TrailerInputs, Value: dev}, {Key: trail.TrailerOutput, Value: hex.EncodeToString(sum[:])[:12]}})
 	if err != nil {
 		return cli.Fail(errid.VcGit, "cannot commit the question of "+step+" ("+gitwords.Line(err)+")", "se release again")
 	}
-	return cli.Result("no push, no tag: " + version + " waits for the bless of the person, as an issue; its text is in " + vc.AskPath(id) + "\n" +
-		"when it is not handed in yet: git push " + cmp.Or(remote, "origin") + " " + c + ":refs/heads/work/" + id + ", then new step " + vc.AskPath(id) + " with the flow tool\n" +
+	return cli.Result("no push, no tag: " + version + " waits for the bless of the person, as an issue; its text is in " + trail.AskPath(id) + "\n" +
+		"when it is not handed in yet: git push " + cmp.Or(remote, "origin") + " " + c + ":refs/heads/work/" + id + ", then new step " + trail.AskPath(id) + " with the flow tool\n" +
 		"after the bless: git pull, then se release")
 }
 
@@ -192,7 +192,7 @@ func ask(x sio.IO, version, branch, dev, remote string, items []string, way stat
 // gives each ID to one issue only.
 func askID(f sio.Files, step, dev string) (string, error) {
 	for n, id := 2, step; ; n, id = n+1, fmt.Sprintf("%s.%d", step, n) {
-		b, err := f.Read(vc.AskPath(id))
+		b, err := f.Read(trail.AskPath(id))
 		if err != nil || strings.Contains(string(b), dev) {
 			if err != nil && !errors.Is(err, sio.ErrNotFound) {
 				return "", err

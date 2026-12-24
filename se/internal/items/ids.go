@@ -16,7 +16,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
-	"se/internal/vc"
+	"se/internal/vc/idform"
 )
 
 // IDsName is the request that says which IDs the project holds.
@@ -140,7 +140,7 @@ func (x *Index) Known(ids []string) (known []string, twice map[string][]string) 
 		if len(x.ids[id]) > 0 {
 			known = append(known, id)
 		}
-		if n := vc.NormalID(id); len(x.items[n]) > 1 {
+		if n := idform.NormalID(id); len(x.items[n]) > 1 {
 			twice[n] = slices.Clone(x.items[n])
 		}
 	}
@@ -183,7 +183,7 @@ func (x *Index) Used(prefix string, ids []string) (used []string, count int) {
 	x.mu.RLock()
 	defer x.mu.RUnlock()
 	for _, id := range ids {
-		if id = vc.NormalID(id); x.used[id] {
+		if id = idform.NormalID(id); x.used[id] {
 			used = append(used, id)
 		}
 	}

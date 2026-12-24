@@ -16,7 +16,8 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/msg"
-	"se/internal/vc"
+	"se/internal/vc/trail"
+	"se/internal/work/output"
 )
 
 // The states of a step (C42).
@@ -40,11 +41,8 @@ type Step struct {
 
 // Owned says whether one of the steps owns p. A step reads only files that a step owns, so another file changes no state.
 func Owned(steps []Step, p string) bool {
-	return slices.ContainsFunc(steps, func(s Step) bool { return s.ownerOf(p) != "" })
+	return slices.ContainsFunc(steps, func(s Step) bool { return OwnerOf(s.Owns, p) != "" })
 }
-
-// ownerOf gives the owned path of the step that holds p, or "".
-func (s Step) ownerOf(p string) string { return OwnerOf(s.Owns, p) }
 
 // OwnerOf gives the path of owns that holds p, or "": p itself, a folder that ends in "/", or "*.<ext>", which holds each
 // file with that ending at the top of the project.
@@ -100,10 +98,24 @@ func Read(steps []Step, g Git, f sio.Files) (States, error) {
 	st := States{Of: map[string]string{}, Changed: map[string][]string{}, Inputs: map[string]string{},
 		Missing: map[string][]string{}, Waits: map[string]string{}, Blessed: map[string]Bless{}}
 	if g == nil {
-		return st, st.derive(steps, f, map[string]bool{})
+		return st, st.derive(steps, f, nil)
 	}
-	ids := map[string]string{} // trailer value -> step id
-	byID := map[string]Step{}
+	head, err := g.Head("HEAD")
+	if errors.Is(err, sio.ErrNotFound) { // no commit yet: no step is done
+		return st, st.derive(steps, f, nil)
+	}
+	if err != nil {
+		return st, fmt.Errorf("the head commit could not be read: %w", err)
+	}
+	marks, from, err := g.Trailed(head.ID, trail.TrailerStep)
+	if err != nil {
+		return st, fmt.Errorf("the checkpoints could not be read: %w", err)
+	}
+	tree, err := g.Changed(head.ID) // the files that differ from the head commit now
+	if err != nil {
+		return st, fmt.Errorf("the changes of the working tree could not be read: %w", err)
+	}
+	ids, byID := map[string]string{}, map[string]Step{} // trailer value -> step id -> step
 	for _, s := range steps {
 		for _, old := range s.RenamedFrom {
 			ids[old] = s.ID
@@ -112,73 +124,51 @@ func Read(steps []Step, g Git, f sio.Files) (States, error) {
 	for _, s := range steps {
 		ids[s.ID], byID[s.ID] = s.ID, s
 	}
-	head, err := g.Head("HEAD")
-	if errors.Is(err, sio.ErrNotFound) { // no commit yet: no step is done
-		return st, st.derive(steps, f, map[string]bool{})
-	}
-	if err != nil {
-		return st, fmt.Errorf("the head commit could not be read: %w", err)
-	}
-	marks, from, err := g.Trailed(head.ID, vc.TrailerStep)
-	if err != nil {
-		return st, fmt.Errorf("the checkpoints could not be read: %w", err)
-	}
-	tree, err := g.Changed(head.ID) // the files that differ from the head commit now
-	if err != nil {
-		return st, fmt.Errorf("the changes of the working tree could not be read: %w", err)
-	}
 	f = inGitAt(g, f, head.ID, tree)
-	marks, others, err := copies(vc.Marks(marks), ids, byID, f)
+	marks, others, err := copies(trail.Marks(marks), ids, byID, f)
 	if err != nil {
 		return st, err
 	}
 	checkpoint := map[string]string{} // step -> its newest checkpoint commit
 	last := ""                        // the newest checkpoint commit of any step
 	for _, c := range marks {
-		t := c.Trailers.Get(vc.TrailerStep)
+		t := c.Trailers.Get(trail.TrailerStep)
 		id, ok := ids[t]
-		switch {
-		case !ok:
-			if !vc.IsAsk(t) && !slices.Contains(st.Strange, t) {
+		if !ok {
+			if !trail.IsAsk(t) && !slices.Contains(st.Strange, t) {
 				st.Strange = append(st.Strange, t)
 			}
 			continue
-		case checkpoint[id] == "":
+		}
+		if checkpoint[id] == "" {
 			holds, err := Holds(g, c.ID, byID[id])
 			if err != nil {
 				return st, fmt.Errorf("the checkpoint of step %s could not be read: %w", id, err)
 			}
 			if holds {
-				checkpoint[id], st.Inputs[id] = c.ID, c.Trailers.Get(vc.TrailerInputs)
+				checkpoint[id], st.Inputs[id] = c.ID, c.Trailers.Get(trail.TrailerInputs)
 			}
 		}
-		if last == "" {
-			last = c.ID
-		}
+		last = cmp.Or(last, c.ID)
 	}
 	if last == "" && len(from) > 0 {
 		last = from[0]
 	}
-	since := map[string][]string{} // commit -> the files changed since it, uncommitted ones included
-	done := map[string]bool{}
 	of := map[string][]Step{} // commit -> the steps that are compared with it
 	for _, s := range steps {
 		cp := cmp.Or(checkpoint[s.ID], last)
 		of[cp] = append(of[cp], s)
 	}
+	since := map[string][]string{} // commit -> the files changed since it, uncommitted ones included
+	done := map[string]bool{}
 	for _, s := range steps {
 		cp, ok := cmp.Or(checkpoint[s.ID], last), checkpoint[s.ID] != ""
-		if _, ok := since[cp]; !ok && cp != "" {
+		if _, known := since[cp]; !known && cp != "" {
 			if since[cp], err = sinceCommit(g, of[cp], cp, head.ID, tree); err != nil {
 				return st, fmt.Errorf("the changes since the checkpoint %s could not be read: %w", cp, err)
 			}
 		}
-		var mine []string
-		for _, p := range since[cp] {
-			if s.ownerOf(p) != "" {
-				mine = append(mine, p)
-			}
-		}
+		mine := slices.DeleteFunc(slices.Clone(since[cp]), func(p string) bool { return OwnerOf(s.Owns, p) == "" })
 		if len(mine) == 0 && !ok && others[s.ID] {
 			mine = s.Owns
 		}
@@ -193,7 +183,7 @@ func Read(steps []Step, g Git, f sio.Files) (States, error) {
 	}
 	for _, s := range steps {
 		for _, in := range s.Inputs {
-			if done[s.ID] && !done[in] && checkpoint[in] == "" && !repeatable(steps, in) {
+			if done[s.ID] && !done[in] && checkpoint[in] == "" && !byID[in].Repeatable {
 				st.Early = append(st.Early, Early{s.ID, in})
 			}
 		}
@@ -211,11 +201,11 @@ func copies(marks []sio.Commit, ids map[string]string, byID map[string]Step, f s
 	now := map[string]string{} // step -> the hash of its output
 	others = map[string]bool{}
 	for _, c := range marks {
-		id, said := ids[c.Trailers.Get(vc.TrailerStep)], c.Trailers.Get(vc.TrailerOutput)
+		id, said := ids[c.Trailers.Get(trail.TrailerStep)], c.Trailers.Get(trail.TrailerOutput)
 		if _, ok := BlessIn(c); ok && said == "" {
 			continue
 		}
-		if id != "" && said != "" && c.Trailers.Get(vc.TrailerVersion) == "" { // SE writes its version, the flow tool does not
+		if id != "" && said != "" && c.Trailers.Get(trail.TrailerVersion) == "" { // SE writes its version, the flow tool does not
 			if now[id] == "" {
 				if now[id], err = OutputHash(byID[id], f); err != nil {
 					return nil, nil, err
@@ -275,25 +265,23 @@ func (st *States) derive(steps []Step, f sio.Files, done map[string]bool) error 
 		}
 		// A step with no inputs and a checkpoint with no SE-Inputs (a checkpoint made by hand) has nothing to compare.
 		compare := len(s.Inputs) > 0 || s.DefHash != "" && st.Inputs[s.ID] != ""
+		is := Green
 		switch {
 		case !done[s.ID] || len(st.Changed[s.ID]) > 0 || len(st.Missing[s.ID]) > 0 || st.Waits[s.ID] != "" || compare && st.Inputs[s.ID] != hash:
-			if !s.Repeatable {
-				st.OutOfDate = append(st.OutOfDate, s.ID)
-				st.Of[s.ID] = OutOfDate
-				if st.Next == "" {
-					st.Next = s.ID
-				}
-			}
+			is = OutOfDate
 		case slices.ContainsFunc(s.Inputs, func(in string) bool { return !green[in] && !repeatable(steps, in) }):
-			if !s.Repeatable {
-				st.Unknown = append(st.Unknown, s.ID)
-				st.Of[s.ID] = Unknown
-			}
-		default:
-			green[s.ID] = true
-			st.Green = append(st.Green, s.ID)
-			st.Of[s.ID] = Green
+			is = Unknown
 		}
+		green[s.ID] = is == Green
+		if is != Green && s.Repeatable {
+			continue
+		}
+		st.Of[s.ID] = is
+		list := map[string]*[]string{Green: &st.Green, Unknown: &st.Unknown, OutOfDate: &st.OutOfDate}[is]
+		*list = append(*list, s.ID)
+	}
+	if len(st.OutOfDate) > 0 {
+		st.Next = st.OutOfDate[0]
 	}
 	st.Gate = st.Gates(steps)
 	for _, s := range steps { // a bless is on what the preparation handed over: with that step not done there is none
@@ -391,27 +379,21 @@ func OutputHash(s Step, f sio.Files) (string, error) {
 // linesOf gives the lines of the files at paths.
 func linesOf(paths []string, f sio.Files) (lines []string, err error) {
 	for _, p := range paths {
+		at := []string{strings.TrimSuffix(p, "/")}
 		if strings.HasPrefix(p, "*") {
 			names, err := f.List(".")
 			if err != nil && !errors.Is(err, sio.ErrNotFound) {
 				return nil, err
 			}
-			for _, n := range names {
-				if OwnerOf([]string{p}, n) != "" {
-					got, err := walk(f, n)
-					if err != nil {
-						return nil, err
-					}
-					lines = append(lines, got...)
-				}
+			at = slices.DeleteFunc(slices.Clone(names), func(n string) bool { return OwnerOf([]string{p}, n) == "" })
+		}
+		for _, a := range at {
+			got, err := walk(f, a)
+			if err != nil {
+				return nil, err
 			}
-			continue
+			lines = append(lines, got...)
 		}
-		got, err := walk(f, strings.TrimSuffix(p, "/"))
-		if err != nil {
-			return nil, err
-		}
-		lines = append(lines, got...)
 	}
 	return lines, nil
 }
@@ -436,7 +418,7 @@ func walk(f sio.Files, p string) ([]string, error) {
 	}
 	var out []string
 	for _, n := range names {
-		if slices.Contains(Junk(), path.Base(n)) { // a test run writes them: they are no input
+		if slices.Contains(output.Junk(), path.Base(n)) { // a test run writes them: they are no input
 			continue
 		}
 		got, err := walk(f, p+"/"+n)

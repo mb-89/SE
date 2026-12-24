@@ -11,7 +11,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/settings"
-	"se/internal/vc"
+	"se/internal/vc/trail"
 	wstate "se/internal/work/state"
 	processfiles "se/process"
 )
@@ -105,18 +105,18 @@ func GoesOn(f sio.Files, g wstate.Git) bool {
 	if size, project := SizeSet(f); size != "" || !project || g == nil {
 		return false
 	}
-	marks, _, err := g.Trailed("HEAD", vc.TrailerStep)
+	marks, _, err := g.Trailed("HEAD", trail.TrailerStep)
 	if err != nil || len(marks) == 0 {
 		return false
 	}
 	steps := builtin().steps() // no id of it is one of the small process
-	named := slices.DeleteFunc(vc.Marks(marks), func(c sio.Commit) bool { return !slices.Contains(steps, c.Trailers.Get(vc.TrailerStep)) })
+	named := slices.DeleteFunc(trail.Marks(marks), func(c sio.Commit) bool { return !slices.Contains(steps, c.Trailers.Get(trail.TrailerStep)) })
 	if len(named) == 0 {
 		return false
 	}
 	full, _ := Load(processfiles.Full)
 	return slices.ContainsFunc(named, func(c sio.Commit) bool {
-		i := slices.IndexFunc(full.uses, func(u Use) bool { return u.ID == c.Trailers.Get(vc.TrailerStep) })
+		i := slices.IndexFunc(full.uses, func(u Use) bool { return u.ID == c.Trailers.Get(trail.TrailerStep) })
 		if i < 0 {
 			return false
 		}

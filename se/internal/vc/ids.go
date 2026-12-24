@@ -7,13 +7,11 @@ package vc
 import (
 	"crypto/rand"
 	"errors"
+	"fmt"
 	"io"
-	"iter"
 	"maps"
 	"path"
-	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 
@@ -22,36 +20,15 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/vcs/gitwords"
-	"se/internal/keep"
 	"se/internal/msg"
+	"se/internal/vc/idform"
 )
-
-// crockford is the alphabet of an ID's body: no I, L, O or U.
-const crockford = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 
 // MaxTake is the most IDs one take gives.
 const MaxTake = 100
 
-// Ledger is the file of the IDs that Take gave on this machine (VC2.6 I5): one ID per line, machine-local. The rule
-// chk-026 finds an item ID of a known prefix that it does not hold.
-const Ledger = ".se/ids.local"
-
 // ledgerHead is the first line of the ledger.
 const ledgerHead = "# The IDs that se id gave on this machine (VC2.6). Machine-local: never committed."
-
-// settingsFile is the project's settings; its keys ids.prefixes.<P> hold the project's own prefixes (U6).
-const settingsFile = "se.yaml"
-
-// PrefixKeys starts the keys of the project's own prefixes in se.yaml: ids.prefixes.<P>.
-const PrefixKeys = "ids.prefixes."
-
-// Prefixes gives SE's own prefixes and what each names (U6). A project adds its own in se.yaml.
-func Prefixes() map[string]string {
-	return map[string]string{
-		"REQ": "requirement", "DI": "design input", "DO": "design output", "RSK": "risk", "D": "decision",
-		"N": "note",
-	}
-}
 
 // IDs makes the takes that share it atomic: one take at a time, and no ID twice, also before the first taker wrote
 // its ID to a file (U4). The process builds one and hands it to every workspace (no global state).
@@ -68,15 +45,12 @@ func NewIDs() *IDs { return &IDs{given: map[string]bool{}} }
 // tree (written as w.By, not committed); with no description it is refused. A known prefix ignores the description.
 // Takers that share w.IDs never get one ID.
 func Take(w Workspace, prefix string, n int, description string) ([]string, error) {
-	prefix = strings.ToUpper(strings.TrimSpace(prefix))
-	description = strings.TrimSpace(description)
-	if !prefixForm(prefix) {
-		return nil, refuse(errid.VcIdPrefix, "the prefix "+strconv.Quote(prefix)+" has the wrong form",
-			"a prefix is 1 to 4 letters", "use a prefix such as REQ or D")
+	prefix, description = strings.ToUpper(strings.TrimSpace(prefix)), strings.TrimSpace(description)
+	if !idform.IsPrefix(prefix) {
+		return nil, msg.Refuse(errid.VcIdPrefix, fmt.Sprintf("the prefix %q has the wrong form", prefix), "a prefix is 1 to 4 letters", "use a prefix such as REQ or D")
 	}
 	if n < 1 || n > MaxTake {
-		return nil, refuse(errid.VcIdCount, "a take of "+strconv.Itoa(n)+" IDs", "a take gives 1 to "+strconv.Itoa(MaxTake)+" IDs",
-			"ask for 1 to "+strconv.Itoa(MaxTake)+" IDs")
+		return nil, msg.Refuse(errid.VcIdCount, fmt.Sprintf("a take of %d IDs", n), fmt.Sprintf("a take gives 1 to %d IDs", MaxTake), fmt.Sprintf("ask for 1 to %d IDs", MaxTake))
 	}
 	t := w.IDs
 	if t == nil {
@@ -84,25 +58,15 @@ func Take(w Workspace, prefix string, n int, description string) ([]string, erro
 	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	prefixes, err := projectPrefixes(w.Files)
-	if err != nil {
+	if err := knowPrefix(w, prefix, description); err != nil {
 		return nil, err
-	}
-	if _, ok := prefixes[prefix]; !ok {
-		if description == "" {
-			return nil, refuse(errid.VcIdNew, "the prefix "+prefix+" is not known", "a new prefix comes with a description",
-				"give a description of what "+prefix+" names, or use one of "+strings.Join(slices.Sorted(maps.Keys(prefixes)), ", "))
-		}
-		if err := addPrefix(w, prefix, description); err != nil {
-			return nil, err
-		}
 	}
 	seen, git, err := known(w)
 	if err != nil {
 		return nil, err
 	}
 	if git && w.Used == nil {
-		return nil, refuse(errid.VcIdIndex, "this take has no item index", "the item index says the IDs that the working tree uses",
+		return nil, msg.Refuse(errid.VcIdIndex, "this take has no item index", "the item index says the IDs that the working tree uses",
 			"take IDs with se id")
 	}
 	count := 0
@@ -120,11 +84,14 @@ func Take(w Workspace, prefix string, n int, description string) ([]string, erro
 	for len(out) < n {
 		var draws []string
 		for len(draws) < n-len(out) {
-			body, err := draw(src, size)
-			if err != nil {
-				return nil, refuse(errid.VcIdRandom, "no random source: "+firstLine(err), "an ID is drawn at random", "check the system")
+			b := make([]byte, size)
+			if _, err := io.ReadFull(src, b); err != nil {
+				return nil, msg.Refuse(errid.VcIdRandom, "no random source: "+firstLine(err), "an ID is drawn at random", "check the system")
 			}
-			if id := prefix + "-" + body; !seen[id] && !t.given[id] && !slices.Contains(draws, id) {
+			for i := range b {
+				b[i] = idform.Crockford[b[i]&31]
+			}
+			if id := prefix + "-" + string(b); !seen[id] && !t.given[id] && !slices.Contains(draws, id) {
 				draws = append(draws, id)
 			}
 		}
@@ -144,43 +111,15 @@ func Take(w Workspace, prefix string, n int, description string) ([]string, erro
 	for _, id := range out {
 		t.given[id] = true
 	}
-	_, err = w.Files.Head(Ledger, ledgerHead, ModuleName)
+	_, err = w.Files.Head(idform.Ledger, ledgerHead, ModuleName)
 	for i := 0; err == nil && i < len(out); i++ {
-		err = w.Files.Append(Ledger, out[i], ModuleName)
+		err = w.Files.Append(idform.Ledger, out[i], ModuleName)
 	}
 	if err != nil {
-		return nil, refuse(errid.VcIdLedger, "the ledger "+Ledger+" cannot be written: "+firstLine(err), "Take records each ID it gives",
+		return nil, msg.Refuse(errid.VcIdLedger, "the ledger "+idform.Ledger+" cannot be written: "+firstLine(err), "Take records each ID it gives",
 			"check the folder .se of the project")
 	}
 	return out, nil
-}
-
-// Taken gives the IDs of the ledger; nil when there is no ledger.
-func Taken(f sio.Files) (map[string]bool, error) {
-	b, err := f.Read(Ledger)
-	if errors.Is(err, sio.ErrNotFound) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, refuse(errid.VcIdLedger, "the ledger "+Ledger+" cannot be read: "+firstLine(err), "it holds the IDs that se id gave on this machine",
-			"check the folder .se of the project")
-	}
-	out := map[string]bool{}
-	for _, l := range strings.Split(string(b), "\n") {
-		if l = strings.TrimSpace(l); l != "" && !strings.HasPrefix(l, "#") {
-			out[NormalID(l)] = true
-		}
-	}
-	return out, nil
-}
-
-// NormalID gives id in its one written form: upper case, with I and L read as 1 and O as 0 in the body (U1).
-func NormalID(id string) string {
-	prefix, body, ok := strings.Cut(strings.ToUpper(strings.TrimSpace(id)), "-")
-	if !ok {
-		return strings.ToUpper(strings.TrimSpace(id))
-	}
-	return prefix + "-" + strings.NewReplacer("I", "1", "L", "1", "O", "0").Replace(body)
 }
 
 // bodyLength is the smallest length L of at least 5 with count × 1,000 < 32^L (U2).
@@ -192,88 +131,31 @@ func bodyLength(count int) int {
 	return l
 }
 
-// draw gives size characters of Crockford base32 from src.
-func draw(src io.Reader, size int) (string, error) {
-	b := make([]byte, size)
-	if _, err := io.ReadFull(src, b); err != nil {
-		return "", err
+// knowPrefix adds a prefix that the project does not know, with its description, to the end of se.yaml as the dotted key
+// ids.prefixes.<prefix> (U7). The calling step commits it.
+func knowPrefix(w Workspace, prefix, description string) error {
+	prefixes, err := idform.Prefixes(w.Files)
+	if _, ok := prefixes[prefix]; ok || err != nil {
+		return err
 	}
-	for i := range b {
-		b[i] = crockford[b[i]&31]
+	if description == "" {
+		return msg.Refuse(errid.VcIdNew, "the prefix "+prefix+" is not known", "a new prefix comes with a description",
+			"give a description of what "+prefix+" names, or use one of "+strings.Join(slices.Sorted(maps.Keys(prefixes)), ", "))
 	}
-	return string(b), nil
-}
-
-func prefixForm(p string) bool {
-	if len(p) < 1 || len(p) > 4 {
-		return false
-	}
-	for _, r := range p {
-		if r < 'A' || r > 'Z' {
-			return false
-		}
-	}
-	return true
-}
-
-// projectPrefixes gives SE's prefixes and the project's own from se.yaml (ids.prefixes.<P>, dotted or nested).
-func projectPrefixes(f sio.Files) (map[string]string, error) {
-	out := Prefixes()
-	b, err := f.Read(settingsFile)
-	if errors.Is(err, sio.ErrNotFound) {
-		return out, nil
-	}
-	if err != nil {
-		return nil, refuse(errid.SettingsFileUnreadable, settingsFile+" cannot be read: "+firstLine(err), "the project's prefixes are in "+settingsFile,
-			"check "+settingsFile)
-	}
-	var doc map[string]any
-	if err := yaml.Unmarshal(b, &doc); err != nil {
-		return nil, refuse(errid.SettingsFileForm, settingsFile+" is no YAML: "+firstLine(err), "the project's prefixes are in "+settingsFile,
-			"fix "+settingsFile)
-	}
-	flat := map[string]any{}
-	flatten("", doc, flat)
-	for k, v := range flat {
-		if p, ok := strings.CutPrefix(k, PrefixKeys); ok && prefixForm(strings.ToUpper(p)) {
-			s, _ := v.(string)
-			out[strings.ToUpper(p)] = s
-		}
-	}
-	return out, nil
-}
-
-func flatten(at string, v any, out map[string]any) {
-	m, ok := v.(map[string]any)
-	if !ok {
-		out[at] = v
-		return
-	}
-	for k, x := range m {
-		if at != "" {
-			k = at + "." + k
-		}
-		flatten(k, x, out)
-	}
-}
-
-// addPrefix adds the dotted key ids.prefixes.<prefix> to the end of se.yaml (U7). The calling step commits it.
-func addPrefix(w Workspace, prefix, description string) error {
 	if !sio.IsProject(w.Files) { // SE writes nothing into the se.yaml of another tool (C13)
-		return refuse(errid.VcIdNew, "the prefix "+prefix+" is new, and this repository is no SE project", "an SE project keeps its new prefixes in "+settingsFile,
+		return msg.Refuse(errid.VcIdNew, "the prefix "+prefix+" is new, and this repository is no SE project", "an SE project keeps its new prefixes in "+idform.Settings,
 			"run se new to make it one, or use a prefix of SE")
 	}
 	v, err := yaml.Marshal(description)
 	if err != nil {
 		return err
 	}
-	line := PrefixKeys + prefix + ": " + strings.TrimSpace(string(v)) + "\n"
-	err = w.Files.Update(settingsFile, w.By, func(old []byte) ([]byte, error) {
-		return sio.AddKeys(old, line)
+	err = w.Files.Update(idform.Settings, w.By, func(old []byte) ([]byte, error) {
+		return sio.AddKeys(old, idform.PrefixKeys+prefix+": "+strings.TrimSpace(string(v))+"\n")
 	})
 	if err != nil {
-		return refuse(errid.StateWrite, "the prefix "+prefix+" cannot be added to "+settingsFile+": "+firstLine(err),
-			"a new prefix is kept in "+settingsFile, "call with the owner of "+settingsFile+", or add the prefix there")
+		return msg.Refuse(errid.StateWrite, "the prefix "+prefix+" cannot be added to "+idform.Settings+": "+firstLine(err),
+			"a new prefix is kept in "+idform.Settings, "call with the owner of "+idform.Settings+", or add the prefix there")
 	}
 	return nil
 }
@@ -292,7 +174,7 @@ func NewBranchIDs() *BranchIDs { return &BranchIDs{tips: map[string]bool{}, ids:
 // known gives the IDs that this machine knows outside its working tree, in their normal form: those that it gave
 // (Ledger) and those of the local branches. git is false where there is no repository, so no index and no branch.
 func known(w Workspace) (ids map[string]bool, git bool, err error) {
-	out, err := Taken(w.Files)
+	out, err := idform.Taken(w.Files)
 	if err != nil {
 		return nil, false, err
 	}
@@ -304,7 +186,7 @@ func known(w Workspace) (ids map[string]bool, git bool, err error) {
 		if _, no := w.VCS.Untracked(); gitwords.None(no) {
 			return out, false, nil
 		}
-		return nil, true, refuse(errid.VcGit, "the branches cannot be read: "+firstLine(err), "an ID is unique in every local branch",
+		return nil, true, msg.Refuse(errid.VcGit, "the branches cannot be read: "+firstLine(err), "an ID is unique in every local branch",
 			"check the repository with git branch")
 	}
 	b := w.Branches
@@ -335,21 +217,21 @@ func (b *BranchIDs) read(w Workspace, tips map[string]string) error {
 		}
 		ps, err := w.VCS.Files(tip)
 		if err != nil {
-			return refuse(errid.VcGit, "the branch "+br+" cannot be read: "+firstLine(err), "an ID is unique in every local branch",
+			return msg.Refuse(errid.VcGit, "the branch "+br+" cannot be read: "+firstLine(err), "an ID is unique in every local branch",
 				"check the branch with git log "+br)
 		}
 		for _, p := range ps {
-			if id := NameID(p); id != "" {
+			if id := idform.NameID(p); id != "" {
 				b.ids[id] = true
 			}
 			if path.Ext(p) == ".md" && !here[p] {
 				text, err := w.VCS.Show(tip, p)
 				if err != nil && !errors.Is(err, sio.ErrNotFound) {
-					return refuse(errid.VcGit, p+" of the branch "+br+" cannot be read: "+firstLine(err), "an ID is unique in every local branch",
+					return msg.Refuse(errid.VcGit, p+" of the branch "+br+" cannot be read: "+firstLine(err), "an ID is unique in every local branch",
 						"check the branch with git log "+br)
 				}
-				if id := frontID(text); id != "" {
-					b.ids[NormalID(id)] = true
+				if id := idform.ItemID(text); id != "" {
+					b.ids[idform.NormalID(id)] = true
 				}
 			}
 		}
@@ -365,12 +247,10 @@ func workingTree(w Workspace) (map[string]bool, error) {
 	for _, p := range tree {
 		here[p] = true
 	}
-	ch, err := w.VCS.Changed("HEAD")
+	ch, err := differs(w.VCS, "HEAD")
 	if err != nil {
-		if ch, err = w.VCS.Untracked(); err != nil {
-			return nil, refuse(errid.VcGit, "the working tree cannot be read: "+firstLine(err), "Git says which files changed",
-				"check the repository with git status")
-		}
+		return nil, msg.Refuse(errid.VcGit, "the working tree cannot be read: "+firstLine(err), "Git says which files changed",
+			"check the repository with git status")
 	}
 	for _, p := range ch {
 		_, err := w.Files.Read(p)
@@ -379,101 +259,12 @@ func workingTree(w Workspace) (map[string]bool, error) {
 	return here, nil
 }
 
-// NameID gives the ID a file's name holds ("docs/decisions/D-7K3MQ.md" holds D-7K3MQ), or "".
-func NameID(p string) string {
-	base := strings.TrimSuffix(path.Base(p), path.Ext(p))
-	if pre, body, ok := strings.Cut(base, "-"); ok && prefixForm(pre) && body != "" && isBody(body) {
-		return NormalID(base)
-	}
-	return ""
-}
-
-// IDText is the form of the ID of a requirement.
-const IDText = `[A-Z][A-Za-z]*(?:[-_][A-Z]+)*[-_]?\d+(?:[.-]\d+)*(?:\.?[a-z])?`
-
-var numbered = regexp.MustCompile(`^` + IDText + `$`)
-
-func isBody(s string) bool {
-	for _, r := range strings.ToUpper(s) {
-		if !strings.ContainsRune(crockford+"ILO", r) {
-			return false
-		}
-	}
-	return true
-}
-
-// frontID gives the id of the item that a Markdown file is, by its front matter, or "". A page of a docs site has an id
-// too, its address there (intro, 1_simple_cli): it names an item only when it has the form of an item's ID or is in
-// capitals, or when the page says what the item is.
-func frontID(b []byte) string {
-	id := ""
-	said := false
-	for k, v := range FrontKeys(b) {
-		switch k {
-		case "id":
-			id = v
-		case "kind", "template", "state", "traces", "serves":
-			said = true
-		}
-	}
-	if said || ItemForm(id) || id != "" && id[0] >= 'A' && id[0] <= 'Z' && id == strings.ToUpper(id) {
-		return id
-	}
-	return ""
-}
-
-// ItemForm says whether id has the form of an item's ID, which no word of a text has: that of a requirement (R1), or a
-// prefix with a body from the ID service (REQ-7K3MQ), in lower case only with a prefix of SE.
-func ItemForm(id string) bool {
-	up := strings.ToUpper(id)
-	prefix, body, _ := strings.Cut(up, "-")
-	return numbered.MatchString(id) || len(body) >= 5 && NameID(up) != "" && (id == up || Prefixes()[prefix] != "")
-}
-
-// SitePage says whether the Markdown file is a page of a docs site: its front matter says how the site shows it, and
-// it is no item.
-func SitePage(b []byte) bool {
-	if frontID(b) != "" {
-		return false
-	}
-	for k := range FrontKeys(b) {
-		switch k {
-		case "id", "title", "authors", "slug", "layout", "permalink", "sidebar_label", "sidebar_position", "hide_title", "nav_order":
-			return true
-		}
-	}
-	return false
-}
-
-// FrontKeys gives each top-level key of a Markdown file's front matter with its value, and each key of se:, where a
-// document from a template of SE has its own. Any other indented one is of something in the page. None for a file with no
-// front matter.
-func FrontKeys(b []byte) iter.Seq2[string, string] {
-	return func(yield func(k, v string) bool) {
-		f, ok := keep.Cut(b)
-		if !ok {
-			return
-		}
-		own := false // in se:
-		for _, l := range strings.Split(keep.LF(f.Head), "\n") {
-			if !strings.HasPrefix(l, " ") {
-				own = strings.TrimRight(l, " ") == "se:"
-			} else if own {
-				l = strings.TrimLeft(l, " ")
-			}
-			if k, v, ok := strings.Cut(l, ":"); ok && !yield(strings.TrimRight(k, " "), strings.Trim(strings.TrimSpace(v), `"'`)) {
-				return
-			}
-		}
-	}
-}
-
 // TakeAsk answers one ask of ids/take (VC2.6): {prefix, n (1 by default), for}. The answer lists the IDs, one per
 // line.
 func TakeAsk(w Workspace, ask msg.Message) ([]msg.Message, error) {
 	r, ok := ask.(*msg.Request)
 	if !ok {
-		return nil, refuse(errid.MsgType, "ids/take got no request", "a request message", "send a request")
+		return nil, msg.Refuse(errid.MsgType, "ids/take got no request", "a request message", "send a request")
 	}
 	prefix, _ := r.Args["prefix"].(string)
 	n := 1
@@ -489,18 +280,4 @@ func TakeAsk(w Workspace, ask msg.Message) ([]msg.Message, error) {
 		return nil, err
 	}
 	return []msg.Message{&msg.Answer{Lines: ids}}, nil
-}
-
-// ItemID gives the ID that an item's front matter names, or "".
-func ItemID(b []byte) string { return frontID(b) }
-
-// TakenPrefix says whether id has the form of an ID that Take gives, of a prefix SE or the project knows.
-func TakenPrefix(f sio.Files, id string) (bool, error) {
-	pre, body, ok := strings.Cut(NormalID(id), "-")
-	if !ok || !prefixForm(pre) || !isBody(body) || len(body) < 5 {
-		return false, nil
-	}
-	known, err := projectPrefixes(f)
-	_, ok = known[pre]
-	return ok, err
 }

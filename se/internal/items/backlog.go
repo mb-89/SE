@@ -5,13 +5,13 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"se/internal/vc"
+	"se/internal/vc/idform"
 )
 
 // The mark of the backlog (F53.a): the front matter of an item says state: backlogged, and why in reason.
 
 // IsItem says whether the page with the text b is an item: its front matter names its ID.
-func IsItem(b []byte) bool { return vc.ItemID(b) != "" }
+func IsItem(b []byte) bool { return idform.ItemID(b) != "" }
 
 // Mark reads the mark of the page with the text b: whether it is an item, whether that is in the backlog, and why.
 func Mark(b []byte) (item bool, reason string, parked bool) {

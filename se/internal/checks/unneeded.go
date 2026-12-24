@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"se/internal/items"
-	"se/internal/vc"
+	"se/internal/vc/idform"
 	wstate "se/internal/work/state"
 )
 
@@ -28,7 +28,7 @@ type Unneeded struct {
 func (t *checkRun) gone(ids []string) []string {
 	var out []string
 	for _, id := range ids {
-		if vc.ItemForm(id) && !contractUse.MatchString(id) && !slices.Contains(out, id) {
+		if idform.ItemForm(id) && !contractUse.MatchString(id) && !slices.Contains(out, id) {
 			out = append(out, id)
 		}
 	}

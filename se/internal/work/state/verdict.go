@@ -9,7 +9,8 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/msg"
-	"se/internal/vc"
+	"se/internal/vc/trail"
+	"se/internal/work/output"
 )
 
 // This file reads how a gate passes. A gate is an issue like every other: the agents write the preparation and the report on
@@ -32,11 +33,11 @@ type Bless struct {
 
 // BlessIn gives the bless that the mark c records; false for none.
 func BlessIn(c sio.Commit) (Bless, bool) {
-	by := strings.TrimSpace(c.Trailers.Get(vc.TrailerBlessed))
+	by := strings.TrimSpace(c.Trailers.Get(trail.TrailerBlessed))
 	if by == "" {
 		return Bless{}, false
 	}
-	b := Bless{By: by, Issue: c.Trailers.Get(vc.TrailerIssue), Commit: c.ID, At: c.Date}
+	b := Bless{By: by, Issue: c.Trailers.Get(trail.TrailerIssue), Commit: c.ID, At: c.Date}
 	if i := strings.LastIndex(by, " "); i > 0 { // a name of Git can hold blanks, the login of an issue has none
 		if t, err := time.Parse(time.RFC3339, by[i+1:]); err == nil {
 			b.By, b.At = by[:i], t
@@ -64,7 +65,7 @@ func PointFaults(holds []msg.Hold, f sio.Files) ([]string, error) {
 		if !h.Verdict {
 			continue
 		}
-		text, err := textOf(f, h.In)
+		text, err := output.Text(f, h.In)
 		if err != nil {
 			return nil, err
 		}
@@ -112,7 +113,7 @@ var fixLine = regexp.MustCompile(`(?im)^[\s>#*-]*Fix\**\s*:\**[ \t]*(\S.*?)\s*$`
 func Proposal(holds []msg.Hold, f sio.Files) (Said, bool, error) {
 	for _, h := range holds {
 		if h.Verdict {
-			text, err := textOf(f, h.In)
+			text, err := output.Text(f, h.In)
 			if err != nil {
 				return Said{}, false, err
 			}
@@ -169,7 +170,7 @@ func (st *States) judge(steps []Step, marks []sio.Commit, ids map[string]string,
 		var b Bless
 		blessed := false
 		for i, c := range marks {
-			id := ids[c.Trailers.Get(vc.TrailerStep)]
+			id := ids[c.Trailers.Get(trail.TrailerStep)]
 			if id != s.ID && !slices.Contains(s.Inputs, id) {
 				continue
 			}
@@ -206,11 +207,8 @@ func (st *States) judge(steps []Step, marks []sio.Commit, ids map[string]string,
 // again says whether the checkpoint c is the one before it of its step once more, with the same evidence: a squash of a branch
 // that began on another branch brings the checkpoints of that branch a second time. ids gives the step of a trailer.
 func again(c sio.Commit, older []sio.Commit, ids map[string]string) bool {
-	step := func(m sio.Commit) string { return ids[m.Trailers.Get(vc.TrailerStep)] }
+	step := func(m sio.Commit) string { return ids[m.Trailers.Get(trail.TrailerStep)] }
 	i := slices.IndexFunc(older, func(m sio.Commit) bool { return step(m) == step(c) })
 	same := func(key string) bool { return c.Trailers.Get(key) == older[i].Trailers.Get(key) }
-	return i >= 0 && c.Trailers.Get(vc.TrailerOutput) != "" && same(vc.TrailerInputs) && same(vc.TrailerOutput)
+	return i >= 0 && c.Trailers.Get(trail.TrailerOutput) != "" && same(trail.TrailerInputs) && same(trail.TrailerOutput)
 }
-
-// Text gives the text of the file p, or of every text file below the folder p.
-func Text(f sio.Files, p string) (string, error) { return textOf(f, p) }

@@ -17,7 +17,7 @@ import (
 	"se/internal/msg"
 	pstate "se/internal/state"
 	"se/internal/tally"
-	"se/internal/vc"
+	"se/internal/vc/trail"
 	"se/internal/work/state"
 )
 
@@ -28,7 +28,6 @@ const (
 	itemsName    = "items/changed"
 	minuteName   = "clock/minute"
 	settingsName = "settings/effective"
-	traceName    = "trace/current"
 	notDerived   = "the step states are not derived yet: work/state holds none"
 	waitDerived  = "wait until the Work queue has read the repository, then ask again"
 	stepsUnknown = "the step definitions are not known: steps/resolved has no writer yet"
@@ -230,7 +229,7 @@ func (m *Module) refresh(derive bool) error {
 		}
 		m.counts = c
 	}
-	w := state.Writer{Port: m.Port, Counts: m.counts, Queued: m.queued}
+	w := Writer{Port: m.Port, Counts: m.counts, Queued: m.queued}
 	if m.foreign() { // a foreign project: SE keeps no state there, so it derives none (WQ1.6)
 		m.last, m.fault = nil, nil
 		w.Foreign = cmp.Or(m.Folder, "this repository")
@@ -247,10 +246,7 @@ func (m *Module) refresh(derive bool) error {
 	if w.Part, err = tally.Part(m.Port, m.counts); err != nil {
 		return err
 	}
-	if m.last != nil {
-		st := *m.last
-		w.States = func() (state.States, error) { return st, nil }
-	}
+	w.States = m.last
 	_, err = w.Write()
 	return err
 }
@@ -277,17 +273,6 @@ func (m *Module) project() string {
 		}
 	}
 	return ""
-}
-
-// tip is a state of the history: its head commit ("": none), and the mark of where a shallow clone is cut.
-type tip struct{ head, cut string }
-
-func (h HubGit) tip() (tip, error) {
-	c, cut, err := h.newest("HEAD")
-	if errors.Is(err, sio.ErrNotFound) {
-		return tip{}, nil
-	}
-	return tip{c.ID, cut}, err
 }
 
 // history gives version control at the head commit. Of the log it keeps the checkpoints. When the head commit goes on from
@@ -328,12 +313,12 @@ func (g readGit) upTo(h HubGit, now tip) (marks []sio.Commit, from []string, hel
 	if g.head != "" && g.cut == now.cut { // else older commits came
 		// A merge can bring a checkpoint that is older than one that is known: their order then needs the whole log. So
 		// does the beginning, which counts while there is no checkpoint.
-		more, edge, err := h.Trailed(g.head+".."+head, vc.TrailerStep)
+		more, edge, err := h.Trailed(g.head+".."+head, trail.TrailerStep)
 		if err == nil && slices.Contains(edge, g.head) && (len(edge) == 1 || len(more) == 0 && len(g.marks) > 0) {
 			return append(more, g.marks...), g.from, g.held, nil
 		}
 	}
-	marks, from, err = h.Trailed(head, vc.TrailerStep)
+	marks, from, err = h.Trailed(head, trail.TrailerStep)
 	return marks, from, map[string]error{}, err
 }
 
@@ -382,15 +367,13 @@ func (m *Module) derive() error {
 	m.defs = steps
 	g, err := m.history()
 	if err != nil {
-		m.fault = &Fault{Cause: "version control did not answer: " + err.Error(),
-			Remedy: "check that the Version control element runs, then ask again"}
+		m.fault = &Fault{Cause: "version control did not answer: " + err.Error(), Remedy: "check that the Version control element runs, then ask again"}
 		return nil
 	}
 	m.at = g.tip
 	st, err := state.Read(steps, g, m.Files)
 	if err != nil {
-		m.fault = &Fault{Cause: "the step states could not be derived: " + err.Error(),
-			Remedy: "fix the cause, then ask again"}
+		m.fault = &Fault{Cause: "the step states could not be derived: " + err.Error(), Remedy: "fix the cause, then ask again"}
 		return nil
 	}
 	m.last = &st
@@ -437,17 +420,15 @@ func (m *Module) Ask(ask msg.Message) ([]msg.Message, error) {
 	if err != nil {
 		return nil, err
 	}
-	a.Flow = a.Foreign == "" && m.flow()
-	if a.Foreign == "" && !a.Flow {
-		a.Handover = m.handover()
-		if m.Behind != nil {
-			a.Behind, _ = m.Behind() // Git that does not answer is named where the steps are read
+	if a.Foreign == "" {
+		if a.Flow = m.flow(); !a.Flow {
+			a.Handover = m.handover()
+			if m.Behind != nil {
+				a.Behind, _ = m.Behind() // Git that does not answer is named where the steps are read
+			}
 		}
-	}
-	if a.Foreign == "" {
-		a.Unneeded = m.unneededText(m.unneeded())
-	}
-	if a.Foreign == "" {
+		free, _ := unneeded(m.Port) // with no trace, none is named
+		a.Unneeded = m.unneededText(free)
 		v, _ := m.Port.Read("notes/open") // while nobody knows the notes, none is named
 		var open []*msg.Note
 		for _, x := range v.Messages {
@@ -461,21 +442,6 @@ func (m *Module) Ask(ask msg.Message) ([]msg.Message, error) {
 	return []msg.Message{&msg.Answer{Type: "answer", V: msg.Version("answer"), Text: a.Text(), NeedsPerson: a.Need.Waiting > 0}}, nil
 }
 
-// unneeded gives what the trace names as needed by nothing. While a look at a changed text is open it gives none: the rework
-// can give one of these its link back.
-func (m *Module) unneeded() []string {
-	v, err := m.Port.Read(traceName)
-	if err != nil {
-		return nil
-	}
-	for _, x := range v.Messages {
-		if tr, ok := x.(*msg.Trace); ok && len(tr.Suspects) == 0 {
-			return tr.Orphans
-		}
-	}
-	return nil
-}
-
 // unneededText says of the names that no requirement needs them any more, and how they go: with the issue that made them so,
 // whose bless is the person's yes; in a project without the flow tool, after a yes in the chat. "" for no name.
 func (m *Module) unneededText(names []string) string {
@@ -487,7 +453,7 @@ func (m *Module) unneededText(names []string) string {
 		says += fmt.Sprintf(" and %d more", n)
 	}
 	way := "ask the person, and remove them only on their yes"
-	if m.Files != nil && sio.HasFlow(m.Files) {
+	if m.flow() {
 		way = "remove them on the branch of the issue that made them so, and name each in its hand-in"
 	}
 	return "no requirement needs any more: " + says + "; " + way + "; se check --trace says why"
@@ -534,28 +500,16 @@ func (m *Module) answer() (Answer, error) {
 	return Next(st, steps), nil
 }
 
-// fromValue gives the states that work/state holds: each step's state and the out-of-date steps, in model order.
-// It carries no reason. ok is false when work/state holds no step states.
+// fromValue gives the states that work/state holds: each step's state, and the next step. It carries no reason. ok is false when work/state holds no step states.
 func fromValue(v sio.Value, steps []state.Step) (state.States, bool) {
 	of, _ := tally.StepsOf(v)
-	if len(of) == 0 {
-		return state.States{}, false
-	}
 	st := state.States{Of: of}
 	for _, x := range steps {
-		switch of[x.ID] {
-		case state.Green:
-			st.Green = append(st.Green, x.ID)
-		case state.Unknown:
-			st.Unknown = append(st.Unknown, x.ID)
-		case state.OutOfDate:
-			st.OutOfDate = append(st.OutOfDate, x.ID)
+		if of[x.ID] == state.OutOfDate {
+			st.Next = cmp.Or(st.Next, x.ID)
 		}
 	}
-	if len(st.OutOfDate) > 0 {
-		st.Next = st.OutOfDate[0]
-	}
-	return st, true
+	return st, len(of) > 0
 }
 
 // HandoverPath is the project's local handover note (F6): git-ignored, never committed (HND1).
@@ -572,7 +526,8 @@ func (m *Module) handover() string {
 	if err != nil {
 		return ""
 	}
-	head := noteHead(string(b))
+	keys, _ := state.FrontMatter(b)
+	head := keys["head"]
 	if head == "" {
 		return HandoverPath
 	}
@@ -585,11 +540,10 @@ func (m *Module) handover() string {
 	if g.head == head {
 		return HandoverPath
 	}
-	later, from, err := g.HubGit.Trailed(head+".."+g.head, vc.TrailerStep)
-	switch {
-	case err != nil || !slices.Contains(from, head): // the commit is not on this branch: the note may still help
+	later, from, err := g.HubGit.Trailed(head+".."+g.head, trail.TrailerStep)
+	if err != nil || !slices.Contains(from, head) { // the commit is not on this branch: the note may still help
 		later = g.marks
-	case len(from) > 1: // a merge: the dates tell
+	} else if len(from) > 1 { // a merge: the dates tell
 		c, err := g.HubGit.Head(head)
 		if err != nil {
 			return ""
@@ -600,21 +554,4 @@ func (m *Module) handover() string {
 		return ""
 	}
 	return HandoverPath
-}
-
-// noteHead gives the head: line of the note's front matter, or "".
-func noteHead(note string) string {
-	lines := strings.Split(note, "\n")
-	if len(lines) == 0 || strings.TrimSpace(lines[0]) != "---" {
-		return ""
-	}
-	for _, l := range lines[1:] {
-		if strings.TrimSpace(l) == "---" {
-			break
-		}
-		if v, ok := strings.CutPrefix(l, "head:"); ok {
-			return strings.TrimSpace(v)
-		}
-	}
-	return ""
 }
