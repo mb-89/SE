@@ -249,7 +249,7 @@ func (o *Owner) know() (again time.Duration, err error) {
 	}
 	if again = resting(); again == 0 {
 		known, err := o.looks(o.x.Clock.After(allWait), false)
-		if err == nil && !known && o.looking != nil {
+		if err == nil && !known && (o.looking != nil || o.anew) {
 			o.late = true
 			if err = o.leave(); err == nil {
 				_, err = o.looks(nil, false)
@@ -303,15 +303,15 @@ func (o *Owner) looks(limit <-chan time.Time, asked bool) (known bool, err error
 			known = len(o.due) == 0
 			break
 		}
-		ended := false
+		passed := false
 		o.mu.Unlock()
 		select {
 		case <-done:
-			ended = true
 		case <-limit:
+			passed = true
 		}
 		o.mu.Lock()
-		if !ended || o.lookErr != nil {
+		if passed && (o.looking != nil || o.anew) || o.lookErr != nil { // a look that ended just now counts, for nobody else waits for it
 			return false, o.lookErr
 		}
 		if o.anew || o.looking != nil { // the next look is the one that counts, and another waiter can have begun it
