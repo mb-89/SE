@@ -46,7 +46,7 @@ func newSite(t *testing.T) site {
 			t.Fatal(err)
 		}
 	}
-	write(filepath.Join(bin, "se"), "#!/bin/sh\nif [ \"$3\" = files ]; then { echo \"$3 $4\"; tr '\\000' '\\n'; } >> '"+s.log+".files'; else echo \"$*\" >> '"+s.log+"'; fi\nexit $(cat '"+s.exit+"')\n", 0o755)
+	write(filepath.Join(bin, "se"), "#!/bin/sh\nif [ \"$3\" = sent ]; then echo \"$3 $4 $5 $6\" >> '"+s.log+".sent'; elif [ \"$3\" = files ]; then { echo \"$3 $(($#-3))\"; tr '\\000' '\\n'; } >> '"+s.log+".files'; else echo \"$*\" >> '"+s.log+"'; fi\nexit $(cat '"+s.exit+"')\n", 0o755)
 	s.answers("0")
 	s.git(root, "init", "-q", "--bare", "-b", "main", "origin.git")
 	s.git(root, "init", "-q", "-b", "main", "proj")
@@ -93,13 +93,26 @@ func (s site) run(line string, env ...string) (asked []string, out string, ok bo
 	return strings.Split(strings.TrimSpace(string(log)), "\n"), string(b), err == nil
 }
 
-// takes runs a line, and gives what the hook of a commit says of the files that each commit of it takes.
+// takes runs a line, and gives what the hook of a commit says of the files that each commit of it takes: "files", with the number of the
+// commits that a merge brings, and the paths, with a - before one that goes.
 func (s site) takes(line string) (files, out string, ok bool) {
 	s.t.Helper()
 	_ = os.Remove(s.log + ".files")
 	_, out, ok = s.run(line)
 	b, _ := os.ReadFile(s.log + ".files")
-	return strings.ReplaceAll(strings.TrimSpace(string(b)), "\n", ","), out, ok
+	var says []string
+	gone := false
+	for _, l := range strings.Split(strings.TrimSpace(string(b)), "\n") {
+		switch {
+		case strings.HasPrefix(l, ":"):
+			gone = strings.HasSuffix(l, " D")
+		case gone:
+			says, gone = append(says, "-"+l), false
+		case l != "":
+			says = append(says, l)
+		}
+	}
+	return strings.Join(says, ","), out, ok
 }
 
 // The hook of a commit names the files that the commit takes, and no other: Git says it, whatever the line looks like. A person's commit
@@ -107,20 +120,22 @@ func (s site) takes(line string) (files, out string, ok bool) {
 func TestTheHookOfACommitNamesItsFiles(t *testing.T) {
 	const two = "echo a > a.txt; echo b > b.txt; "
 	for line, want := range map[string]string{
-		two + "git add a.txt; git commit -qm x":                                                                               "files ,a.txt",
-		two + "git add -A && git commit -qm x":                                                                                "files ,a.txt,b.txt",
-		two + "git add -A; git commit -qm x b.txt":                                                                            "files ,b.txt",
-		"echo a > 'a b.txt'; git add .; git commit -qm x":                                                                     "files ,a b.txt",
-		two + "git add -A; git commit -qm x; echo c >> a.txt; git commit -qam y":                                              "files ,a.txt,b.txt,files ,a.txt",
-		two + "git add -A; git commit -qm x; git rm -q a.txt; git commit -qm y":                                               "files ,a.txt,b.txt,files",
-		two + "printf 'git add a.txt\\ngit commit -qm x\\n' > ../x.sh; sh ../x.sh":                                            "files ,a.txt",
-		two + "git add a.txt; git commit -qm x; git add b.txt; git commit -q --amend --no-edit":                               "files ,a.txt,files ,b.txt",
-		"mkdir -p d; cd d; echo a > a.txt; git add .; git commit -qm x":                                                       "files ,d/a.txt",
-		"git worktree add -q ../two -b two; cd ../two; echo a > a.txt; git add .; git commit -qm x":                           "files ,a.txt",
-		"echo a > .gitignore; git add .; git commit -qm x; echo a > a; git add -f a; git commit -qm y":                        "files ,.gitignore,files ,a",
-		"git checkout -q w2; echo a > a.txt; git add .; git commit -qm x; git checkout -q work; git merge -q --no-ff -m y w2": "files ,a.txt,files merge,a.txt",
-		two + "git add a.txt; CLAUDECODE= git commit -qm x":                                                                   "",
-		two + "git add a.txt; git stash -q; git stash pop -q; git log -1 >/dev/null":                                          "",
+		two + "git add a.txt; git commit -qm x":                                                                                     "files 0,a.txt",
+		two + "git add -A && git commit -qm x":                                                                                      "files 0,a.txt,b.txt",
+		two + "git add -A; git commit -qm x b.txt":                                                                                  "files 0,b.txt",
+		"echo a > 'a b.txt'; git add .; git commit -qm x":                                                                           "files 0,a b.txt",
+		two + "git add -A; git commit -qm x; echo c >> a.txt; git commit -qam y":                                                    "files 0,a.txt,b.txt,files 0,a.txt",
+		two + "git add -A; git commit -qm x; git rm -q a.txt; git commit -qm y":                                                     "files 0,a.txt,b.txt,files 0,-a.txt",
+		two + "printf 'git add a.txt\\ngit commit -qm x\\n' > ../x.sh; sh ../x.sh":                                                  "files 0,a.txt",
+		two + "git add a.txt; git commit -qm x; git add b.txt; git commit -q --amend --no-edit":                                     "files 0,a.txt,files 0,b.txt",
+		"mkdir -p d; cd d; echo a > a.txt; git add .; git commit -qm x":                                                             "files 0,d/a.txt",
+		"git worktree add -q ../two -b two; cd ../two; echo a > a.txt; git add .; git commit -qm x":                                 "files 0,a.txt",
+		"echo a > .gitignore; git add .; git commit -qm x; echo a > a; git add -f a; git commit -qm y":                              "files 0,.gitignore,files 0,a",
+		"git checkout -q w2; echo a > a.txt; git add .; git commit -qm x; git checkout -q work; git merge -q --no-ff -m y w2":       "files 0,a.txt,files 1,a.txt",
+		"echo a > a.txt; git add .; git commit -qm x; git mv a.txt b.txt; git commit -qm y":                                         "files 0,a.txt,files 0,-a.txt,b.txt",
+		"for n in 1 2 3; do git checkout -q -b t$n work; echo $n > $n; git add .; git commit -qm $n; done; git merge -q -m y t1 t2": "files 0,1,files 0,2,files 0,3,files 2,1,2",
+		two + "git add a.txt; CLAUDECODE= git commit -qm x":                                                                         "",
+		two + "git add a.txt; git stash -q; git stash pop -q; git log -1 >/dev/null":                                                "",
 	} {
 		s := newSite(t)
 		if got, out, ok := s.takes(line); got != want || !ok {
@@ -136,6 +151,34 @@ func TestTheHookOfACommitNamesItsFiles(t *testing.T) {
 	s.answers("2")
 	if _, out, ok := s.takes("git commit -qm x"); !ok || !strings.Contains(out, "not checked") {
 		t.Errorf("with no answer of SE: it worked: %v, and says %q; want the commit, and that nobody looked", ok, out)
+	}
+}
+
+// The hook of a push names the remote, the commit that goes out and the one that the branch has there, for each branch: SE looks at the
+// files between them. It stops the push when SE refuses, and asks nothing for a branch that goes.
+func TestTheHookOfAPushNamesItsCommits(t *testing.T) {
+	const none = "0000000000000000000000000000000000000000"
+	s := newSite(t)
+	id := strings.TrimSpace(s.git(s.dir, "rev-parse", "work"))
+	sent := func(line, code string) (string, bool) {
+		_ = os.Remove(s.log + ".sent")
+		s.answers(code)
+		_, _, ok := s.run(line)
+		b, _ := os.ReadFile(s.log + ".sent")
+		return strings.TrimSpace(string(b)), ok
+	}
+	if got, ok := sent("git push -q origin work", "1"); ok || got != "sent origin "+id+" "+none {
+		t.Errorf("a refused push: it worked: %v, asked %q", ok, got)
+	}
+	if got, ok := sent("git push -q origin work", "0"); !ok || got != "sent origin "+id+" "+none {
+		t.Errorf("a new branch: it worked: %v, asked %q", ok, got)
+	}
+	got, ok := sent("git commit -q --allow-empty -m more; git push -q origin work", "0")
+	if now := strings.TrimSpace(s.git(s.dir, "rev-parse", "work")); !ok || got != "sent origin "+now+" "+id {
+		t.Errorf("a branch that the remote has: it worked: %v, asked %q", ok, got)
+	}
+	if got, ok := sent("git push -q origin :work", "0"); !ok || got != "" {
+		t.Errorf("a branch that goes: it worked: %v, asked %q", ok, got)
 	}
 }
 

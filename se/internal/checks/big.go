@@ -69,10 +69,17 @@ func unread(err error) string {
 	return ", which does not read (" + err.Error() + "), so nobody knows its size"
 }
 
-// Stops says whether the project lets BigName stop a push, as it does when nobody lowered it.
-func Stops(x sio.IO, chat string) bool {
-	v, _ := state.Read(x, state.Schema{api.LevelKey(api.RuleID(BigName)): "block"}, chat).Get(api.LevelKey(api.RuleID(BigName)))
-	return v.Value == "block"
+// AtPush gives what an entry of Takes does to a push: a level. The project can lower the two rules on heavy files; a
+// private or a derived file never goes out.
+func AtPush(x sio.IO, rule, chat string) string {
+	given := map[string]string{BigName: "block", ManyName: "warning"}[rule]
+	if given == "" {
+		return "block"
+	}
+	key := api.LevelKey(api.RuleID(rule))
+	v, _ := state.Read(x, state.Schema{key: given}, chat).Get(key)
+	level, _ := v.Value.(string)
+	return level
 }
 
 // Heavy is one finding of Big; no cause: there is none.
@@ -87,16 +94,16 @@ const (
 )
 
 // Big looks at the files of a commit, or of a push. big: it adds a compiled program, an archive, or a file over the allowed size.
-// many: it adds more than that in all of smaller generated and binary files. What base holds is no addition, also under another
+// many: it adds more than that in all of smaller generated and binary files. What one of the commits bases holds is no addition, also under another
 // name; but a file that grows over the size is. A file that is not opened counts as binary when one with its extension is.
-func Big(x sio.IO, files []string, base string, allowed Allowed) (big, many Heavy) {
+func Big(x sio.IO, files, bases []string, allowed Allowed) (big, many Heavy) {
 	type file struct {
 		path string
 		size int64
 		what string
 		shut bool // it is there, and does not read
 	}
-	h := &holding{x: x, base: base, files: files}
+	h := &holding{x: x, bases: bases, files: files}
 	files = slices.DeleteFunc(slices.Clone(files), allowed.has)
 	left := 0
 	if allowed.Quick && len(files) > mostOpened {
@@ -204,18 +211,18 @@ func Big(x sio.IO, files []string, base string, allowed Allowed) (big, many Heav
 // holding says what Git holds before a commit. It asks Git only when the answer matters.
 type holding struct {
 	x     sio.IO
-	base  string
+	bases []string // the commit before, and those that a merge brings
 	files []string // of the commit
 	held  map[string]bool
 	gone  [][]byte // the texts of the files that the commit takes away: one can have another name now
 	read  bool
 }
 
-// path says whether Git holds a file of this name: in base, or in the branch that a merge brings.
+// path says whether Git holds a file of this name.
 func (h *holding) path(p string) bool {
 	if h.held == nil {
 		h.held = map[string]bool{}
-		for _, ref := range []string{h.base, "MERGE_HEAD"} {
+		for _, ref := range h.bases {
 			ps, _ := h.x.VCS.Files(ref) // with no commit, or no merge, there is none
 			for _, p := range ps {
 				h.held[p] = true
@@ -232,15 +239,20 @@ func (h *holding) holds(p string, size, over int64) bool {
 		if size <= over {
 			return true
 		}
-		was, err := h.x.VCS.Show(h.base, p)
-		return errors.Is(err, sio.ErrNotFound) || err == nil && int64(len(was)) > over // not there: the merge brings it
+		return slices.ContainsFunc(h.bases, func(b string) bool {
+			was, _, err := h.x.VCS.Object(b+":"+p, 0)
+			return err == nil && was > over
+		})
 	}
 	if !h.read {
 		h.read = true
 		for _, q := range h.files {
 			if _, _, err := h.x.Files.Look(q, 0); errors.Is(err, sio.ErrNotFound) && len(h.gone) < mostOpened {
-				if b, err := h.x.VCS.Show(h.base, q); err == nil {
-					h.gone = append(h.gone, b)
+				for _, base := range h.bases {
+					if b, err := h.x.VCS.Show(base, q); err == nil {
+						h.gone = append(h.gone, b)
+						break
+					}
 				}
 			}
 		}

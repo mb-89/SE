@@ -4,12 +4,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 
 	"se/internal/checks"
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/harness"
+	"se/internal/io/vcs"
 	"se/internal/msg"
 	"se/internal/release"
 	"se/internal/state"
@@ -51,11 +53,21 @@ const NoVerdict = 2
 // gitHook answers a hook of Git (state.SetHooks): it asks the sentinel about the act in args. 1 refuses it. After NoVerdict
 // Git goes on.
 //
-// The act files is the look at what a commit takes: the paths come on stdin, with a NUL after each. This process looks, and the
-// sentinel hears only of what no commit takes: it knows the levels of the rules.
+// The act files is the look at what a commit takes: its files come on stdin, as git diff --cached --raw -z names them, and the commits that a
+// merge brings are the further words. This process looks, and the
+// sentinel hears only of what no commit takes: it knows the levels of the rules. The act sent is the same look at what a push sends.
 func gitHook(x sio.IO, args []string, stdin io.Reader, stderr io.Writer) int {
 	if state.Mode(x) != "SE" {
 		return 0
+	}
+	chat := x.Env[harness.SessionVar]
+	if len(args) == 4 && args[0] == "sent" { // the remote, the commit, and the one that the branch has there
+		no, all, err := checks.PushTakes(x, args[1], args[2], checks.RemoteHas(x, args[1], args[3]), chat)
+		if err == nil && !all {
+			cause, remedy := checks.Unread()
+			fmt.Fprintln(stderr, "se: warning: "+cause+"; remedy: "+remedy)
+		}
+		return eachTaken(x, no, err, stderr)
 	}
 	if len(args) == 0 || args[0] != "files" {
 		return judged(x, args, stderr)
@@ -65,9 +77,45 @@ func gitHook(x sio.IO, args []string, stdin io.Reader, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "se: the files of the commit do not read ("+err.Error()+")")
 		return NoVerdict
 	}
-	files := strings.FieldsFunc(string(b), func(r rune) bool { return r == 0 })
+	files, err := stagedIn(string(b))
+	if err != nil {
+		fmt.Fprintln(stderr, "se: "+err.Error())
+		return 2
+	}
+	no, err := checks.CommitTakes(x, files, slices.DeleteFunc(slices.Clone(args[1:]), func(a string) bool { return a == "" }), chat)
+	return eachTaken(x, no, err, stderr)
+}
+
+// stagedIn reads what git diff --cached --raw -z says: ":<mode> <mode> <blob> <blob> <letter>", a NUL, the path and a NUL for each file.
+func stagedIn(raw string) (out []checks.Staged, err error) {
+	words := strings.Split(strings.TrimSuffix(raw, "\x00"), "\x00")
+	if raw == "" {
+		return nil, nil
+	}
+	for i := 0; i < len(words); i += 2 {
+		f := strings.Fields(words[i])
+		if len(f) != 5 || f[0][0] != ':' || i+1 == len(words) {
+			return nil, fmt.Errorf("git named the files of the commit in a form that SE does not know: %q", words[i])
+		}
+		switch f[1] {
+		case "160000": // a submodule
+		case "000000":
+			out = append(out, checks.Staged{Path: words[i+1]})
+		default:
+			out = append(out, checks.Staged{Path: words[i+1], Blob: f[3]})
+		}
+	}
+	return out, nil
+}
+
+// eachTaken asks the sentinel about each entry of a look at files; err: Git did not say which files there are.
+func eachTaken(x sio.IO, taken []checks.Taken, err error, stderr io.Writer) int {
+	if err != nil {
+		fmt.Fprintln(stderr, "se: SE did not look at the files ("+vcs.Line(err)+")")
+		return 2
+	}
 	code := 0
-	for _, no := range checks.CommitTakes(x, files, len(args) > 1 && args[1] == "merge", x.Env[harness.SessionVar]) {
+	for _, no := range taken {
 		code = worse(code, judged(x, []string{"files", no.Rule, no.Cause, no.Remedy}, stderr))
 	}
 	return code

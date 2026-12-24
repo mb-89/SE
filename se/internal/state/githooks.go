@@ -79,25 +79,32 @@ func AdoptHooks(x sio.IO, release string) string {
 // SetHooks makes the hooks of Git in the repository of x, with release as its release branch, and says what is missing: ""
 // when all are there. A hook that the repository has itself stays, and nothing runs in its place.
 func SetHooks(x sio.IO, release string) string {
-	if x.VCS == nil || x.Install == "" {
+	names, why := MissingHooks(x, release)
+	if len(names) == 0 {
 		return ""
 	}
-	text := script(x, release)
 	var missing []string
-	at := ""
-	hooks := GitHooks()
+	for _, n := range names {
+		missing = append(missing, GitHooks()[n])
+	}
+	return why + ": no hook of SE judges " + strings.Join(missing, "; ") +
+		"; remedy: do these acts through se push and se release"
+}
+
+// MissingHooks is SetHooks, with the names of the hooks that are missing and why.
+func MissingHooks(x sio.IO, release string) (names []string, why string) {
+	if x.VCS == nil || x.Install == "" {
+		return nil, ""
+	}
+	text := script(x, release)
 	for _, n := range []string{"commit-msg", "post-merge", "pre-push"} {
 		other, err := x.VCS.SetHook(n, text)
 		switch {
 		case err != nil:
-			missing, at = append(missing, hooks[n]), "SE cannot write its hooks of Git ("+err.Error()+")"
+			names, why = append(names, n), "SE cannot write its hooks of Git ("+err.Error()+")"
 		case other != "":
-			missing, at = append(missing, hooks[n]), "the repository has its own hooks of Git ("+other+"), and SE leaves them"
+			names, why = append(names, n), "the repository has its own hooks of Git ("+other+"), and SE leaves them"
 		}
 	}
-	if missing == nil {
-		return ""
-	}
-	return at + ": no hook of SE judges " + strings.Join(missing, "; ") +
-		"; remedy: do these acts through se push and se release"
+	return names, why
 }
