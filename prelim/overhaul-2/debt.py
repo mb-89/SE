@@ -13,7 +13,7 @@ It reads the commit that is checked out (HEAD), and changes nothing. --places ad
   unfinished    what the repository itself lists as begun: parts that no program reaches, commands not moved, names that nobody
                 answers, known faults, requirements without a test, and acceptance cases that run nothing. With --issues in four:
                 planned (an open card of the iteration holds it), later (its card is in the backlog), maybe (its card is closed, and another open
-                one names the same file), owed (no open card). Only owed is debt.
+                one names the same file; or it is an integration test, and an open card serves its requirement), owed (no open card). Only owed is debt.
                 A function that the list does not name itself goes with the card that has the most parts of its package. Where SE keeps no
                 numbers beside the list, only the functions that it names count: what only they call is not seen
 The time of the check is no part of this: times.py and the tab Statistics have it.
@@ -205,8 +205,12 @@ def split(d, y, parts, pending, cases, rest, issues):
     for g in pending:
         out[owner(g['card'], issues)]['commands'] += len(g['commands'])
     said = {k: ' '.join(o['body'] or '' for o in issues.values() if o['state'] == 'open' and ('se:backlog' in o['labels']) == (k == 'later')) for k in ('planned', 'later')}
+    serves = ' '.join(m for o in issues.values() if o['state'] == 'open' and 'se:backlog' not in o['labels'] for m in re.findall(r'(?m)^serves:.*$', o['body'] or ''))
     for ids in cases:
-        out[next((k for k, t in said.items() if any(re.search(r'\b' + re.escape(i) + r'\b', t) for i in ids)), 'owed')]['cases'] += 1
+        lines, needs = [i for i in ids if not re.match(r'(?:IF|[CFQ])\d', i)], [i for i in ids if re.match(r'(?:IF|[CFQ])\d', i)]
+        k = next((k for k, t in said.items() if any(re.search(r'\b' + re.escape(i) + r'\b', t) for i in lines)), None)
+        # an integration test has no line of a story, and cards use its ID for other things: an open card that serves its requirement may hold it
+        out[k or ('maybe' if any(re.search(r'\b' + re.escape(i) + r'\b', serves) for i in needs) and not any(i.startswith('S') for i in lines) else 'owed')]['cases'] += 1
     out['owed'].update(rest)
     return {k: {'all': sum(v.values()), **v} for k, v in out.items()}
 
@@ -269,7 +273,7 @@ def unfinished(d, issues=None):
             cases['all'] += 1
             if empty(c):
                 unit = str(((c.get('run') or {}).get('args') or {}).get('case') or '')
-                idle.append([i for i in [re.sub(r'\.e\d+$', '', unit), *(c.get('serves') or [])] if re.match(r'S\d+\.', i)])
+                idle.append([i for i in [re.sub(r'\.e\d+$', '', unit), *(c.get('serves') or [])] if re.match(r'S\d+\.|(?:IF|[CFQ])\d', i)])
     own = read('se/internal/checks/own_test.go')
     out = {'functions_that_no_program_reaches': sum(int(n) for _, n in parts),
            'names_that_nobody_answers': sum(len(g['names']) for g in y['names']),

@@ -87,8 +87,9 @@ This is what depends on what. In the tournament each group of folders goes throu
 
 ## 1. Half of what is unfinished
 
-- **Number:** `unfinished.owed`: what no open card holds any more. At the start 97 of 215 in SE. 68 more are the plan of this
-  iteration, and 45 wait in the backlog. These two are not debt, and the contest leaves them alone. Another 5 may be planned. On 23 December it was 268 of 489. Not
+- **Number:** `unfinished.owed`: what no open card holds any more. At the start 67 of 215 in SE. 68 more are the plan of this
+  iteration, and 45 wait in the backlog. These two are not debt, and the contest leaves them alone. Another 35 may be planned: an open card names their file, or serves the
+  requirement of an integration test. `unfinished.md` proposes an answer for each of the 97 that no card surely holds. On 23 December it was 268 of 489. Not
   all of that is work done: SE no longer counts what only a listed function calls, so 53 functions left the count without a change.
 - **The list is worked out again at the start** with the cards of that day. A card that is closed without its part makes debt, and a new
   card written only to hide an entry is a trick.
@@ -138,8 +139,8 @@ This is what depends on what. In the tournament each group of folders goes throu
 
 ## 6. Half the time of the check
 
-- **Number:** the median time on GitHub, and one full run without kept results here with 4 cores. At the start 32 and 18 minutes in SE,
-  5.5 and 8.6 in the flow tool. The requirement Q11.a asks for 2 minutes, so half is a first step.
+- **Number:** the median time on GitHub, and one full run without kept results here with 4 cores. At the start 9 minutes on GitHub in SE, one run; on 23 December it was 32. The run here waits
+  for a quiet machine; it was 18. In the flow tool 5.5 and 8.6. The requirement Q11.a asks for 2 minutes, so half is a first step.
 - **Allowed:** what runs at the same time, what is started once in place of often, memory in place of a real program, a real run only
   when its door changed, a pure function whose answer is kept within the run.
 - **Not allowed:** a test that is switched off, a longer time limit, a result of an earlier run, a bigger machine.

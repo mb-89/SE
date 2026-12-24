@@ -8,7 +8,7 @@ Read first: `play.md` in this folder's parent, then the part "6. Half the time o
 
 | Number | Today, at `a515e3637` | Goal |
 |---|---|---|
-| The check on GitHub, from its start to its last job | not measured yet: the judge does it before the start | half |
+| The check on GitHub, from its start to its last job | 9 min | 4 min |
 | One full run on 4 cores with nothing kept, and nothing else running | not measured yet: the judge does it before the start | half |
 
 **Measured with** `gh api repos/mb-89/SE/actions/runs/<run>/jobs` (the first start, the last end; the median of three runs), and with `time se test --all` in a new clone with an empty

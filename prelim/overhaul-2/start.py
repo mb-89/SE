@@ -246,6 +246,7 @@ Read first: the part "The sweep" in `play.md`. It is no contest, and it finishes
 - **Measured with** `python3 prelim/overhaul-2/debt.py <your checkout> --flow <checkout of mb-89/se-flow> --issues <file>`, the part `unfinished: owed`. Today: {owes}. Goal: none is left without one of the three answers.
 - **Nobody may touch** the words of a user story, a requirement, or the lines of others in the lists.
 - **The judge proves it** so: the count again; each entry that went, with its answer; for a case that works now, the fault that turns it red; a green `se test --all`.
+- **Read first** `unfinished.md` in this folder's parent: it has a proposed answer for each entry, read and not tried. Three decisions there wait for the owner: leave their entries.
 - A few cases belong to an open card. Look for the line of the story in the open issues first, and leave those.
 """
     return head + '\n'.join(text), now, later

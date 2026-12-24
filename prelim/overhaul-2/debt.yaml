@@ -28,13 +28,14 @@ SE:
       functions: 27
       cases: 18
     maybe:
-      all: 5
+      all: 35
       functions: 5
+      cases: 30
     owed:
-      all: 97
+      all: 67
       functions: 9
       names: 5
-      cases: 74
+      cases: 44
       faults: 2
       requirements: 7
   places:
