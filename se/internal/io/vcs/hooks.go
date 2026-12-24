@@ -9,9 +9,6 @@ import (
 	"se/internal/io/files"
 )
 
-// AgentVar is the variable that Claude Code sets in the shell of the agent. A hook of SE judges only where it is set.
-const AgentVar = "CLAUDECODE"
-
 // ours says whether the hook was is one of SE: its second line is that of script.
 func ours(was, script string) bool {
 	line := func(s string) string {

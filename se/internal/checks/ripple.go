@@ -894,10 +894,14 @@ func AgentFits(x sio.IO) (string, error) {
 		if c.Trailers.Get(SaidBy) == "person" {
 			continue // only a record that says so is the person's
 		}
+		was := n
 		for _, t := range c.Trailers {
 			if t.Key == FitsTrailer {
 				n++
 			}
+		}
+		if n == was {
+			continue
 		}
 		what, rest, _ := strings.Cut(c.Message, "\n")
 		why, _, _ := strings.Cut(strings.TrimSpace(rest), "\n")

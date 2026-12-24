@@ -2,7 +2,12 @@ package checks
 
 import (
 	"fmt"
+	"slices"
 	"testing"
+
+	"se/internal/io/files"
+	"se/internal/io/vcs"
+	"se/internal/state"
 )
 
 // The person finds in the open findings that a settings file changed while a command of the agent ran. It stands through a check, and
@@ -53,4 +58,56 @@ func TestAChangedSettingsFileStaysToldUntilItIsCommitted(t *testing.T) {
 			t.Errorf("%s: %s", how, got)
 		}
 	}
+}
+
+// The finding of a changed settings file goes where Git's file has other ends of lines than its commit (core.autocrlf), stands while a
+// running se push has the change aside, and stops no release where no commit has the file yet.
+func TestAChangedSettingsFileIsJudgedByItsText(t *testing.T) {
+	x := ruleWorld(t, nil)
+	tree := x.Files.(*files.Fake)
+	g := vcs.NewFake(tree)
+	g.Init("main")
+	x.VCS = g
+	open := func() (out []string) {
+		t.Helper()
+		o, err := openAt(x, changedRule)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, f := range o.Findings {
+			out = append(out, f.Path+" "+f.Severity)
+		}
+		return out
+	}
+	want := func(what string, fs ...string) {
+		t.Helper()
+		if got := open(); !slices.Equal(got, fs) {
+			t.Errorf("%s: %q, want %q", what, got, fs)
+		}
+	}
+	put := func(p, text string) {
+		t.Helper()
+		if err := tree.Seed(p, []byte(text)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	SettingsChanged(x, []string{"se.yaml"})
+	want("no commit has the file", "se.yaml info")
+	put("se.yaml", "# a1\nproject:\n  name: p\n")
+	if _, err := g.CommitAll("settings", true); err != nil {
+		t.Fatal(err)
+	}
+	want("committed")
+
+	put("se.yaml", "# a2\r\nproject:\r\n  name: p\r\n")
+	SettingsChanged(x, []string{"se.yaml"})
+	want("changed", "se.yaml warning")
+	put(state.UnderWayPath, "branch: work\naside: [se.yaml]\n")
+	put("se.yaml", "# a1\nproject:\n  name: p\n") // the push put the change aside
+	want("while a push has it aside", "se.yaml warning")
+	put(state.UnderWayPath, "branch: [\n")
+	want("while nobody knows what is aside", "se.yaml warning")
+	tree.Delete(state.UnderWayPath)
+	put("se.yaml", "# a1\r\nproject:\r\n  name: p\r\n")
+	want("taken back, with the ends of lines of Windows")
 }

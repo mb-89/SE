@@ -2,7 +2,7 @@
 # This hook is SE's: SE writes it at the start of a session, and only where the repository has none of its own.
 # It judges the act of an agent where Git does it. A normal act ends here with no start of a program, but for a push that
 # moves a branch of the remote: it asks Git whether it overwrites one.
-[ -n "$CLAUDECODE" ] || exit 0 # the person's own terminal, and SE's own Git
+[ -n "$CLAUDE_CODE_CHILD_SESSION$CLAUDE_CODE_SESSION_ID" ] || exit 0 # the person's own terminal, and SE's own Git
 name=${0##*/} se=@se@
 ask() { # the sentinel of SE knows the rules and their levels; 1 is its refusal
   [ -x "$se" ] || { echo "se: not checked: SE is not there ($se), so git goes on; remedy: RUNME setup install" >&2; return 0; }
@@ -13,7 +13,7 @@ usual() { case $1 in refs/heads/main | refs/heads/master | refs/heads/@dev@ | re
 head() { read -r _ at < "${GIT_DIR:-.git}/HEAD" && usual "$at"; }
 case $name in
 commit-msg)
-  while read -r l || [ -n "$l" ]; do
+  while IFS= read -r l || [ -n "$l" ]; do # a line with an indent is a quote of another commit: git merge --squash
     case $l in SE-[A-Z]*:*) ask record "$l" ;; esac
   done < "$1"
   head && ask commit "$at" ;;

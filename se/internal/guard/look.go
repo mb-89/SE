@@ -20,10 +20,17 @@ import (
 // After is the act of an action that tells the end of a tool call which the sentinel let through.
 const After = "after the call"
 
-// looks are the calls that may still run and whose line names a guarded file, by their session and line, each with the texts before it.
+// looks are the calls that may still run and whose line names a guarded file, by their session and line.
 type looks struct {
 	mu   sync.Mutex
-	open map[string]map[string][]byte
+	open map[string]look
+}
+
+// look is what held before a call: the texts of the guarded files, and the settings of the rules, which the call can change.
+type look struct {
+	texts   map[string][]byte
+	sw      map[string]*msg.Settings
+	unknown error
 }
 
 // maxOpen bounds the calls whose end nobody told.
@@ -113,21 +120,23 @@ func (e *Element) before(a *msg.Action, runs []shell.Run, at Place) {
 	if len(ws) == 0 {
 		return
 	}
+	sw, unknown := e.switches(a.Session)
 	e.looks.mu.Lock()
 	defer e.looks.mu.Unlock()
 	if e.looks.open == nil || len(e.looks.open) >= maxOpen {
-		e.looks.open = map[string]map[string][]byte{}
+		e.looks.open = map[string]look{}
 	}
-	e.looks.open[callOf(a)] = was
+	e.looks.open[callOf(a)] = look{was, sw, unknown}
 }
 
-// after looks at the guarded files that the call a named, now that it ended, and tells what changed, at the level of the rule: the agent
+// after looks at the guarded files that the call a named, now that it ended, and tells what changed, at the level that the rule had before it: the agent
 // by the verdict, and the person by Place.Changed. It puts nothing back: the person can have changed the file while the call ran, by
 // se config or in an editor. A text that HEAD has is Git's, which brought another branch.
 func (e *Element) after(a *msg.Action, at Place) *msg.Verdict {
 	pass := &msg.Verdict{Allow: true, Reason: "the call changed no guarded file"}
 	e.looks.mu.Lock()
-	was, ok := e.looks.open[callOf(a)]
+	from, ok := e.looks.open[callOf(a)]
+	was := from.texts
 	delete(e.looks.open, callOf(a))
 	e.looks.mu.Unlock()
 	if !ok || at.Files == nil {
@@ -138,7 +147,7 @@ func (e *Element) after(a *msg.Action, at Place) *msg.Verdict {
 			return false
 		}
 		b, err := at.VCS.Show("HEAD", p)
-		return err == nil && bytes.Equal(b, is)
+		return err == nil && sio.SameText(b, is)
 	}
 	var found []*msg.Verdict
 	var all []string
@@ -165,7 +174,7 @@ func (e *Element) after(a *msg.Action, at Place) *msg.Verdict {
 	if len(found) == 0 {
 		return pass
 	}
-	v := e.answer(a, found, nil, at)[0].(*msg.Verdict)
+	v := e.answerBy(a, found, nil, at, from.sw, from.unknown)[0].(*msg.Verdict)
 	if v.Cause != "" && at.Changed != nil { // no cause: the person switched the rule off
 		at.Changed(all)
 	}

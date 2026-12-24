@@ -33,7 +33,7 @@ func newSite(t *testing.T) site {
 	}
 	root := t.TempDir()
 	s := site{t: t, dir: filepath.Join(root, "proj"), log: filepath.Join(root, "asked"), exit: filepath.Join(root, "exit")}
-	s.env = append(os.Environ(), "CLAUDECODE=1", "HOME="+root, "GIT_CONFIG_NOSYSTEM=1", "GIT_AUTHOR_NAME=T", "GIT_AUTHOR_EMAIL=t@example.invalid",
+	s.env = append(os.Environ(), "CLAUDECODE=1", "CLAUDE_CODE_CHILD_SESSION=1", "CLAUDE_CODE_SESSION_ID=", "HOME="+root, "GIT_CONFIG_NOSYSTEM=1", "GIT_AUTHOR_NAME=T", "GIT_AUTHOR_EMAIL=t@example.invalid",
 		"GIT_COMMITTER_NAME=T", "GIT_COMMITTER_EMAIL=t@example.invalid")
 	bin := filepath.Join(root, "se home", "bin") // a name with a space
 	if err := os.MkdirAll(bin, 0o755); err != nil {
@@ -115,11 +115,13 @@ func TestGitHookJudgesTheAct(t *testing.T) {
 		"git push -q origin HEAD:main; git reset -q --hard HEAD~1; git checkout -q main; git pull -q origin main": "hook pre-push push refs/heads/main",
 		"git commit -q --allow-empty -m x -m 'SE-Fits: R1 UC1 4decda102c8f'":                                      "hook commit-msg record SE-Fits: R1 UC1 4decda102c8f",
 		"printf 'x\\n\\nSE-Step: build' | git commit -q --allow-empty -F -":                                       "hook commit-msg record SE-Step: build",
-		"git commit -q --allow-empty -m 'the look at SE-Fits'":                                                    "",
-		"git push -q origin work; git commit -q --allow-empty -m z; git push -q origin work":                      "",
-		"git push -q origin w2:work2; git push -q origin :work2":                                                  "",
-		"git rebase -q w2; git merge -q --no-ff -m x main; git stash -q; git fetch -q":                            "",
-		"git worktree add -q ../two main; cd ../two; git commit -q --allow-empty -m x":                            "hook commit-msg commit refs/heads/main",
+		// a squash quotes the messages of the branch, each line with an indent
+		"git checkout -q w2; CLAUDE_CODE_CHILD_SESSION= git commit -q --allow-empty -m x -m 'SE-Step: build'; git checkout -q work; git merge -q --squash w2; grep -q '    SE-Step: build' .git/SQUASH_MSG && git commit -q --allow-empty --no-edit": "",
+		"git commit -q --allow-empty -m 'the look at SE-Fits'":                               "",
+		"git push -q origin work; git commit -q --allow-empty -m z; git push -q origin work": "",
+		"git push -q origin w2:work2; git push -q origin :work2":                             "",
+		"git rebase -q w2; git merge -q --no-ff -m x main; git stash -q; git fetch -q":       "",
+		"git worktree add -q ../two main; cd ../two; git commit -q --allow-empty -m x":       "hook commit-msg commit refs/heads/main",
 	} {
 		s := newSite(t)
 		asked, out, ok := s.run(line)
@@ -139,7 +141,10 @@ func TestGitHookStopsOnlyWhatSERefuses(t *testing.T) {
 	if _, out, ok := s.run(line); ok || s.git(s.dir, "ls-remote", "origin", "main") != before {
 		t.Errorf("refused, and the push went on: %s", out)
 	}
-	if asked, out, ok := s.run(line, "CLAUDECODE="); !ok || asked[0] != "" {
+	if asked, out, ok := s.run(line, "CLAUDE_CODE_CHILD_SESSION=", "CLAUDE_CODE_SESSION_ID=s"); ok || asked[0] == "" {
+		t.Errorf("an agent of an older Claude Code: asked %q, %v: %s", asked, ok, out)
+	}
+	if asked, out, ok := s.run(line, "CLAUDE_CODE_CHILD_SESSION="); !ok || asked[0] != "" { // CLAUDECODE stays: a terminal in an editor has it
 		t.Errorf("the person's terminal: asked %q, %v: %s", asked, ok, out)
 	}
 	for _, c := range []struct{ name, code, says string }{{"no answer", "2", "SE gave no answer"}, {"no program", "", "SE is not there"}} {
@@ -157,7 +162,8 @@ func TestGitHookStopsOnlyWhatSERefuses(t *testing.T) {
 	s.answers("1")
 	r := vcs.At(s.dir)
 	defer r.Close()
-	t.Setenv("CLAUDECODE", "1")
+	t.Setenv("CLAUDE_CODE_CHILD_SESSION", "1")
+	t.Setenv("CLAUDE_CODE_SESSION_ID", "s")
 	if err := r.Checkout("main"); err != nil {
 		t.Fatal(err)
 	}
@@ -254,27 +260,50 @@ func TestTheWordsThatSwitchTheHooksOff(t *testing.T) {
 		"N=--no-verify; git push $N":                          "git.no-verify",
 		"ls | xargs git push --no-verify":                     "git.no-verify",
 		"git -c core.hooksPath=/dev/null push":                "git.hooks-path",
-		"env -u CLAUDECODE git push":                          "git.hooks-path",
-		"env -uCLAUDECODE git push":                           "git.hooks-path",
-		"env --unset=CLAUDECODE git push":                     "git.hooks-path",
+		"env -u CLAUDE_CODE_CHILD_SESSION git push":           "git.hooks-path",
+		"env -uCLAUDE_CODE_CHILD_SESSION git push":            "git.hooks-path",
+		"env --unset=CLAUDE_CODE_CHILD_SESSION git push":      "git.hooks-path",
 		"env -i git push":                                     "git.hooks-path",
 		"env - git push":                                      "git.hooks-path",
-		"CLAUDECODE= git push":                                "git.hooks-path",
-		"unset CLAUDECODE; git push":                          "git.hooks-path",
-		"export CLAUDECODE=; git push":                        "git.hooks-path",
+		"CLAUDE_CODE_CHILD_SESSION= git push":                 "git.hooks-path",
+		"unset CLAUDE_CODE_CHILD_SESSION; git push":           "git.hooks-path",
+		"export CLAUDE_CODE_CHILD_SESSION=; git push":         "git.hooks-path",
+		"env -u CLAUDE_CODE_SESSION_ID git push":              "git.hooks-path",
+		"env -i PATH=/usr/bin git commit -m x":                "git.hooks-path",
+		"env -i PATH=/usr/bin git log":                        "",
+		"env -u CLAUDE_CODE_CHILD_SESSION git status":         "",
+		"env -u CLAUDECODE git push":                          "",
+		"cargo publish --no-verify":                           "",
+		"python x.py --no-verify":                             "",
+		"npx standard-version --no-verify":                    "git.no-verify",
+		"git merge --no-verify w2":                            "git.no-verify",
+		"git commit -n -m x":                                  "git.no-verify",
+		"git commit -nm x":                                    "git.no-verify",
+		"git commit -anm x":                                   "git.no-verify",
+		"git commit --amend -qn":                              "git.no-verify",
+		"git commit -mn":                                      "",
+		"git commit -m -n":                                    "",
+		"git commit -uno -m x":                                "",
+		"git commit -m x -- -n":                               "",
+		"git push -n origin work":                             "",
+		"git merge -n w2":                                     "",
+		"git push --tags":                                     "git.push-release",
+		"git push --mirror origin":                            "git.dev-branch git.flow-merge git.push-release",
+		"git push --all":                                      "git.dev-branch git.flow-merge",
+		"git push --branches origin":                          "git.dev-branch git.flow-merge",
 		"git send-pack ../o.git main":                         "git.hooks-path",
-		"env -u CLAUDECODE claude -p x":                       "",
+		"env -u CLAUDE_CODE_CHILD_SESSION claude -p x":        "",
 		"grep -rn -e --no-verify -e core.hooksPath . | head":  "",
 		"git log --grep --no-verify":                          "",
 		"git commit -m 'the word --no-verify is refused now'": "",
 		"env -u HOME git push":                                "",
-		"echo $CLAUDECODE; git push":                          "",
+		"echo $CLAUDE_CODE_CHILD_SESSION; git push":           "",
 	} {
 		if got := x.rules("bash", line); got != want {
 			t.Errorf("%s: %q, want %q", line, got, want)
 		}
 	}
-	for _, line := range []string{"$env:CLAUDECODE = ''; git push", "$env:CLAUDECODE = $null; git push", `Remove-Item Env:\CLAUDECODE; git push`, "Remove-Item Env:CLAUDECODE; git push"} {
+	for _, line := range []string{"$env:CLAUDE_CODE_CHILD_SESSION = ''; git push", "$env:CLAUDE_CODE_CHILD_SESSION = $null; git push", `Remove-Item Env:\CLAUDE_CODE_CHILD_SESSION; git push`, "Remove-Item Env:CLAUDE_CODE_CHILD_SESSION; git push"} {
 		if got := x.rules("pwsh", line); got != "git.hooks-path" {
 			t.Errorf("PowerShell: %s: %q", line, got)
 		}
@@ -334,6 +363,51 @@ func TestTheLookAfterACallTellsTheChange(t *testing.T) {
 	_ = tree.Remove("se.yaml", "settings")
 	if v := call(After, "python3 set.py se.yaml"); v.Allow || !strings.Contains(v.Cause, "se.yaml changed") {
 		t.Errorf("a file that the call took away: %+v", v)
+	}
+}
+
+// A text that Git wrote from the commit is no change of the call, also with the ends of lines of Windows (core.autocrlf).
+func TestTheLookKnowsTheTextOfGitByItsLines(t *testing.T) {
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
+	_ = tree.Seed("se.yaml", []byte("a: 1\n"))
+	g := vcs.NewFake(tree)
+	g.Init("main")
+	if _, err := g.CommitAll("settings", true); err != nil {
+		t.Fatal(err)
+	}
+	_ = tree.Seed("se.yaml", []byte("a: 2\n"))
+	e, err := New(fakehub.New(t, "process").Port(), "s-guard")
+	if err != nil {
+		t.Fatal(err)
+	}
+	x := table{e, Place{IO: sio.IO{Files: tree, VCS: g, Harness: nobody{}, Dir: "/w/proj", Env: map[string]string{}}}}
+	a := action("agent", "hook", "bash", "tool se.yaml")
+	x.verdict(t, a)
+	_ = tree.Seed("se.yaml", []byte("a: 1\r\n"))
+	a.Act = After
+	if v := x.verdict(t, a); !v.Allow {
+		t.Errorf("%+v", v)
+	}
+}
+
+// A call that switches the rule of the settings off is told all the same: the level from before the call counts.
+func TestTheLookKeepsTheLevelFromBeforeTheCall(t *testing.T) {
+	h := fakehub.New(t, "process")
+	h.GivenMessages(SettingsName, &msg.Settings{Key: "guard.settings.files", Value: "warn", Source: "project", By: "person"})
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
+	_ = tree.Seed("se.yaml", []byte("a: 1\n"))
+	e, err := New(h.Port(), "s-guard")
+	if err != nil {
+		t.Fatal(err)
+	}
+	x := table{e, Place{IO: sio.IO{Files: tree, VCS: vcs.NewFake(tree), Harness: nobody{}, Dir: "/w/proj", Env: map[string]string{}}}}
+	a := action("agent", "hook", "bash", "tool se.yaml")
+	x.verdict(t, a)
+	_ = tree.Seed("se.yaml", []byte("a: 2\n"))
+	h.GivenMessages(SettingsName, &msg.Settings{Key: "guard.settings.files", Value: "off", Source: "project", By: "project"})
+	a.Act = After
+	if v := x.verdict(t, a); v.Guard != "settings.files" || !strings.Contains(v.Cause, "se.yaml changed") {
+		t.Errorf("%+v", v)
 	}
 }
 

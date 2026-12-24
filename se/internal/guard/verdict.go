@@ -235,6 +235,11 @@ func (e *Element) answer(a *msg.Action, found []*msg.Verdict, most map[*msg.Verd
 		return []msg.Message{&msg.Verdict{Allow: true, Reason: "no sentinel rule matches the action"}}
 	}
 	sw, unknown := e.switches(a.Session)
+	return e.answerBy(a, found, most, at, sw, unknown)
+}
+
+// answerBy is answer with the settings sw of the rules; unknown says why they are not known.
+func (e *Element) answerBy(a *msg.Action, found []*msg.Verdict, most map[*msg.Verdict]string, at Place, sw map[string]*msg.Settings, unknown error) []msg.Message {
 	var blocks, warns, offs []*msg.Verdict
 	for _, v := range found {
 		if unknown != nil { // the rule's own level holds, and the verdict says that a setting would not

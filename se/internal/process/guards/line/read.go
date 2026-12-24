@@ -365,7 +365,7 @@ func (rd *Reading) adds(at string, args []string) {
 			to, all = &rd.Updates, []string{"u", "update"}
 		}
 	case "commit":
-		to, g, all = &rd.Updates, grammar{short: "mFCct", long: "message file reuse-message reedit-message template author date fixup squash cleanup"}, []string{"a", "all"}
+		to, g, all = &rd.Updates, commitOptions(), []string{"a", "all"}
 	default:
 		return
 	}
@@ -381,6 +381,11 @@ func (rd *Reading) adds(at string, args []string) {
 			*to = append(*to, q)
 		}
 	}
+}
+
+// commitOptions is the grammar of git commit.
+func commitOptions() grammar {
+	return grammar{short: "mFCct", optional: "Su", long: "message file reuse-message reedit-message template author date fixup squash cleanup trailer pathspec-from-file"}
 }
 
 // Takes says whether one of the paths or patterns of Adds or Updates takes the path p of the repository.
