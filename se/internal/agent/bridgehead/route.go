@@ -18,6 +18,7 @@ import (
 	sio "se/internal/io"
 	harnessio "se/internal/io/harness"
 	"se/internal/io/localdoor"
+	"se/internal/io/localdoor/hookport"
 	"se/internal/module"
 	"se/internal/msg"
 	"se/internal/resolve"
@@ -106,8 +107,8 @@ type Bridge struct {
 func pass() []byte { return []byte(`{}`) }
 
 // answerWait is how long a hook waits for the route: a little less than the harness waits for the answer
-// (localdoor.Wait, AB1.5 H14), so that it always gets one that says what happened. The work goes on after it.
-func answerWait(event string) time.Duration { return localdoor.Wait(event) - 200*time.Millisecond }
+// (hookport.Wait, AB1.5 H14), so that it always gets one that says what happened. The work goes on after it.
+func answerWait(event string) time.Duration { return hookport.Wait(event) - 200*time.Millisecond }
 
 // Route answers one hook post of the harness (route). A tool call whose answer does not come, because something in
 // the daemon is stuck or breaks, passes, and its answer says that nobody checked it. Such a call counts once, also when
@@ -289,8 +290,8 @@ func (b Bridge) route(harness string, body []byte, header func(key string) strin
 	p.Missed = missed
 	env := map[string]string{}
 	maps.Copy(env, b.Env)
-	for hd, v := range localdoor.Headers() {
-		if hd != localdoor.PathHeader { // every other one is of the session that started the daemon
+	for hd, v := range hookport.Headers() {
+		if hd != hookport.PathHeader { // every other one is of the session that started the daemon
 			delete(env, v)
 		}
 		if s := header(hd); s != "" && !strings.HasPrefix(s, "$") { // "$SE_ROLE": the variable was not set
@@ -298,7 +299,7 @@ func (b Bridge) route(harness string, body []byte, header func(key string) strin
 		}
 	}
 	if b.Paths != nil {
-		if path := header(localdoor.PathHeader); path != "" {
+		if path := header(hookport.PathHeader); path != "" {
 			b.Paths.Store(m.Session, localdoor.Unescape(path))
 		} else if path, ok := b.Paths.Load(m.Session); ok {
 			set(env, "PATH", path.(string))

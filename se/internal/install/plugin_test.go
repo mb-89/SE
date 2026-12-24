@@ -12,7 +12,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/doorset"
 	"se/internal/io/files"
-	"se/internal/io/localdoor"
+	"se/internal/io/localdoor/hookport"
 	"se/internal/io/programs"
 	"se/internal/io/releases"
 	"se/internal/resolve"
@@ -36,7 +36,7 @@ func wantPlugin(t *testing.T, x doorset.IO, version string) map[string][]byte {
 	if err != nil {
 		t.Fatalf("hook.json: %v", err)
 	}
-	c, err := localdoor.Decode(b)
+	c, err := hookport.Decode(b)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,8 +71,8 @@ func TestPersonSettingsUntouched(t *testing.T) {
 	if err != nil {
 		t.Fatalf("hook.json: %v", err)
 	}
-	c, err := localdoor.Decode(b)
-	if err != nil || c.Port < localdoor.First || c.Port > localdoor.Last || len(c.Token) != 64 {
+	c, err := hookport.Decode(b)
+	if err != nil || c.Port < hookport.First || c.Port > hookport.Last || len(c.Token) != 64 {
 		t.Errorf("hook.json: %+v, %v", c, err)
 	}
 	for _, p := range []string{hookConfig, claudePlugin + "hooks/hooks.json"} {
@@ -93,7 +93,7 @@ func TestPersonSettingsUntouched(t *testing.T) {
 		t.Fatalf("install --new-port: %+v", a)
 	}
 	b3, _ := x.Files.Read(hookConfig)
-	if c3, err := localdoor.Decode(b3); err != nil || c3.Port == c.Port || c3.Token == c.Token {
+	if c3, err := hookport.Decode(b3); err != nil || c3.Port == c.Port || c3.Token == c.Token {
 		t.Errorf("--new-port: %+v, %v; want another port than %d and a new token", c3, err, c.Port)
 	}
 	if v := Verify(x); len(v) > 0 {

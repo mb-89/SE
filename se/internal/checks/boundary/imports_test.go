@@ -99,6 +99,8 @@ func TestDoorsMayTouch(t *testing.T) {
 		"internal/io/x/y.go":   "package x\n\nimport \"time\"\n\nvar now = time.Now\n",
 		"internal/io/x/z/z.go": "package z\n\nimport \"os/exec\"\n\nvar c = exec.Command\n",
 	}))
+	contract := "internal/io/" + contracts()[0] + "/x.go" // it stands beside the doors, and is none
+	one(t, imports(t, map[string]string{contract: osPlant}), contract, 5)
 }
 
 // I-7, DEC-U46 and DEC-U63: the hub is no door. A lock, a file or a clock read in the hub is a finding like in any

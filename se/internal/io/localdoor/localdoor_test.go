@@ -15,13 +15,15 @@ import (
 	"time"
 
 	"se/internal/errid"
+	sio "se/internal/io"
+	"se/internal/io/localdoor/hookport"
 	"se/internal/msg"
 )
 
 // door gives a door on port 27190 with the token t and one route "hook" that echoes the name and the role header.
 func door(t *testing.T) *Door {
 	t.Helper()
-	d := New(Config{Port: 27190, Token: strings.Repeat("ab", 32)})
+	d := New(hookport.Config{Port: 27190, Token: strings.Repeat("ab", 32)})
 	d.Handle("hook", func(name string, body []byte, h func(string) string) []byte {
 		return []byte(`{"name":"` + name + `","role":"` + h("X-SE-Role") + `"}`)
 	})
@@ -58,7 +60,7 @@ func TestRefusals(t *testing.T) {
 		{"Host on another port", "/hook/claude", "127.0.0.1:1", tok, "application/json", "{}", 421},
 		{"form body", "/hook/claude", host, tok, "application/x-www-form-urlencoded", "a=b", 415},
 		{"unknown route", "/lsp/x", host, tok, "application/json", "{}", 404},
-		{"a body over the limit", "/hook/claude", host, tok, "application/json", `"` + strings.Repeat("x", MaxBody) + `"`, 413},
+		{"a body over the limit", "/hook/claude", host, tok, "application/json", `"` + strings.Repeat("x", hookport.MaxBody) + `"`, 413},
 	} {
 		if w := postTo(d, c.path, c.host, c.token, c.kind, c.body); w.Code != c.code {
 			t.Errorf("%s: HTTP %d; want %d", c.what, w.Code, c.code)
@@ -119,35 +121,35 @@ func TestTheDoorSaysThatSERuns(t *testing.T) {
 // H-5: the start in the range comes from the user name; the walk goes round the range; a full range gives
 // hub.port.none.
 func TestPortChoice(t *testing.T) {
-	a, b := StartAt("alice"), StartAt("bob")
+	a, b := hookport.StartAt("alice"), hookport.StartAt("bob")
 	for _, p := range []int{a, b} {
-		if p < First || p > Last {
-			t.Fatalf("start %d is out of %d..%d", p, First, Last)
+		if p < hookport.First || p > hookport.Last {
+			t.Fatalf("start %d is out of %d..%d", p, hookport.First, hookport.Last)
 		}
 	}
 	if a == b {
 		t.Errorf("alice and bob start at one port %d", a)
 	}
-	if StartAt("alice") != a {
+	if hookport.StartAt("alice") != a {
 		t.Error("the start of one user changes")
 	}
-	if p, err := Choose(a, func(int) bool { return false }); err != nil || p != a {
+	if p, err := hookport.Choose(a, func(int) bool { return false }); err != nil || p != a {
 		t.Errorf("all free: %d, %v; want %d", p, err, a)
 	}
 	taken := map[int]bool{}
-	for p := a; p <= Last; p++ {
+	for p := a; p <= hookport.Last; p++ {
 		taken[p] = true
 	}
-	if p, err := Choose(a, func(p int) bool { return taken[p] }); a != First && (err != nil || p != First) {
-		t.Errorf("the top of the range taken: %d, %v; want the walk round to %d", p, err, First)
+	if p, err := hookport.Choose(a, func(p int) bool { return taken[p] }); a != hookport.First && (err != nil || p != hookport.First) {
+		t.Errorf("the top of the range taken: %d, %v; want the walk round to %d", p, err, hookport.First)
 	}
-	_, err := Choose(a, func(int) bool { return true })
+	_, err := hookport.Choose(a, func(int) bool { return true })
 	var r *msg.Refusal
 	if !errors.As(err, &r) || r.ID != errid.HubPortNone || r.Remedy == "" {
 		t.Errorf("a full range: %v; want the refusal %s with a remedy", err, errid.HubPortNone)
 	}
-	if Last-First+1 != 32 || First != 27183 {
-		t.Errorf("the range %d..%d", First, Last)
+	if hookport.Last-hookport.First+1 != 32 || hookport.First != 27183 {
+		t.Errorf("the range %d..%d", hookport.First, hookport.Last)
 	}
 }
 
@@ -184,7 +186,7 @@ func (l *stubListener) Addr() net.Addr { return &net.TCPAddr{IP: net.IPv4(127, 0
 // name it, with the token as it was. The person hears that open sessions still ask the old port.
 func TestPortTaken(t *testing.T) {
 	const hooks = "/h/.claude/skills/se/hooks/hooks.json"
-	fs := memFiles{"/cfg/se/hook.json": Config{Port: 27190, Token: "t"}.Bytes(), hooks: []byte(`"http://127.0.0.1:27190/hook/claude"`)}
+	fs := memFiles{"/cfg/se/hook.json": hookport.Config{Port: 27190, Token: "t"}.Bytes(), hooks: []byte(`"http://127.0.0.1:27190/hook/claude"`)}
 	var got []*msg.Refusal
 	stop, err := Open(Setup{Env: map[string]string{"XDG_CONFIG_HOME": "/cfg"}, GOOS: "linux", Home: "/h", Read: fs.read, Write: fs.write,
 		Listen: func(a string) (net.Listener, error) {
@@ -198,7 +200,7 @@ func TestPortTaken(t *testing.T) {
 		t.Fatal(err)
 	}
 	stop()
-	if c, err := Decode(fs["/cfg/se/hook.json"]); err != nil || c != (Config{Port: 27192, Token: "t"}) {
+	if c, err := hookport.Decode(fs["/cfg/se/hook.json"]); err != nil || c != (hookport.Config{Port: 27192, Token: "t"}) {
 		t.Errorf("hook.json names %+v (%v); want the port 27192 with the same token", c, err)
 	}
 	if s := string(fs[hooks]); s != `"http://127.0.0.1:27192/hook/claude"` {
@@ -211,7 +213,7 @@ func TestPortTaken(t *testing.T) {
 
 // H-6: with no free port in the whole range the hub runs on with no door, and the refusal names the remedy.
 func TestNoPortFree(t *testing.T) {
-	fs := memFiles{"/cfg/se/hook.json": Config{Port: 27190, Token: "t"}.Bytes()}
+	fs := memFiles{"/cfg/se/hook.json": hookport.Config{Port: 27190, Token: "t"}.Bytes()}
 	var got []*msg.Refusal
 	stop, err := Open(Setup{Env: map[string]string{"XDG_CONFIG_HOME": "/cfg"}, GOOS: "linux", Home: "/h", Read: fs.read, Write: fs.write,
 		Listen: func(string) (net.Listener, error) { return nil, errors.New("address already in use") },
@@ -228,7 +230,7 @@ func TestNoPortFree(t *testing.T) {
 // H-7: with SE_HUB_DIR the door takes a random port and writes hook.json in that folder, with a new token; the
 // person's hook.json stays as it is.
 func TestHubDirIsolated(t *testing.T) {
-	person := Config{Port: 27190, Token: "the-persons"}.Bytes()
+	person := hookport.Config{Port: 27190, Token: "the-persons"}.Bytes()
 	fs := memFiles{"/cfg/se/hook.json": person}
 	l := &stubListener{port: 40001, closed: make(chan struct{})}
 	var addr string
@@ -242,7 +244,7 @@ func TestHubDirIsolated(t *testing.T) {
 	if addr != "127.0.0.1:0" {
 		t.Errorf("listened on %q; want a random loopback port", addr)
 	}
-	c, err := Decode(fs["/run/x/hook.json"])
+	c, err := hookport.Decode(fs["/run/x/hook.json"])
 	if err != nil || c.Port != 40001 || len(c.Token) != 64 {
 		t.Errorf("hook.json in SE_HUB_DIR: %+v, %v; want port 40001 and a 64 hex token", c, err)
 	}
@@ -264,7 +266,7 @@ func TestConfigPath(t *testing.T) {
 		{map[string]string{}, "windows", "/h/AppData/Roaming/se/hook.json"},
 		{map[string]string{"SE_HUB_DIR": "/run/x"}, "linux", "/run/x/hook.json"},
 	} {
-		if got := ConfigPath(c.env, c.goos, "/h"); got != c.want {
+		if got := hookport.ConfigPath(c.env, c.goos, "/h"); got != c.want {
 			t.Errorf("%s %v: %q; want %q", c.goos, c.env, got, c.want)
 		}
 	}
@@ -273,14 +275,14 @@ func TestConfigPath(t *testing.T) {
 // A broken hook.json is an error with an ID; a good one reads back.
 func TestDecode(t *testing.T) {
 	var r *msg.Refusal
-	if _, err := Decode([]byte(`{"port":"x"}`)); !errors.As(err, &r) || r.ID != errid.HubPortConfig {
+	if _, err := hookport.Decode([]byte(`{"port":"x"}`)); !errors.As(err, &r) || r.ID != errid.HubPortConfig {
 		t.Errorf("broken: %v; want %s", err, errid.HubPortConfig)
 	}
-	if _, err := Decode([]byte(`{"port":27190}`)); !errors.As(err, &r) || r.ID != errid.HubPortConfig {
+	if _, err := hookport.Decode([]byte(`{"port":27190}`)); !errors.As(err, &r) || r.ID != errid.HubPortConfig {
 		t.Errorf("no token: %v; want %s", err, errid.HubPortConfig)
 	}
-	c := Config{Port: 27190, Token: "t"}
-	if got, err := Decode(c.Bytes()); err != nil || got != c {
+	c := hookport.Config{Port: 27190, Token: "t"}
+	if got, err := hookport.Decode(c.Bytes()); err != nil || got != c {
 		t.Errorf("round trip: %+v, %v", got, err)
 	}
 	var m map[string]any
@@ -419,7 +421,7 @@ func TestAHandleThatIsNoSocketOpensANewOne(t *testing.T) {
 // The door of a real socket ends, also when no caller came: a daemon that waits for it forever never stops.
 func TestADoorOnASocketEnds(t *testing.T) {
 	s := &Socket{}
-	stop, err := Open(Setup{Env: map[string]string{HubDirEnv: "/run/x"}, Listen: s.listen,
+	stop, err := Open(Setup{Env: map[string]string{sio.HubDirEnv: "/run/x"}, Listen: s.listen,
 		Write: func(string, []byte) error { return nil }})
 	if err != nil {
 		t.Fatal(err)
@@ -482,14 +484,14 @@ func TestADoorThatEndsAnswersItsLastHook(t *testing.T) {
 	defer here.Close()
 	_ = here.SetDeadline(time.Now().Add(5 * time.Second)) // a hang guard only
 	files := memFiles{}
-	stop, err := Open(Setup{Env: map[string]string{HubDirEnv: "/run/t"}, Read: files.read, Write: files.write,
+	stop, err := Open(Setup{Env: map[string]string{sio.HubDirEnv: "/run/t"}, Read: files.read, Write: files.write,
 		Listen: func(string) (net.Listener, error) {
 			return &lateListener{closed: make(chan struct{}), conn: there, port: 27190}, nil
 		}, Routes: map[string]Route{"hook": func(string, []byte, func(string) string) []byte { return []byte(`{}`) }}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	c, err := Decode(files["/run/t/hook.json"])
+	c, err := hookport.Decode(files["/run/t/hook.json"])
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -520,7 +522,7 @@ func (heldListener) Addr() net.Addr            { return &net.TCPAddr{IP: net.IPv
 // A door whose socket does not let go still ends, so the daemon can leave its place to the next one.
 func TestAHeldSocketDoesNotHoldTheDoor(t *testing.T) {
 	files := memFiles{}
-	stop, err := Open(Setup{Env: map[string]string{HubDirEnv: "/run/t"}, Read: files.read, Write: files.write,
+	stop, err := Open(Setup{Env: map[string]string{sio.HubDirEnv: "/run/t"}, Read: files.read, Write: files.write,
 		Listen: func(string) (net.Listener, error) { return heldListener{}, nil }})
 	if err != nil {
 		t.Fatal(err)

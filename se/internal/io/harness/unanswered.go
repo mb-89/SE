@@ -8,7 +8,7 @@ import (
 	"slices"
 	"strings"
 
-	"se/internal/io/localdoor"
+	"se/internal/io/localdoor/hookport"
 )
 
 // Unanswered counts the tool calls in the transcript at path that ran with no answer of SE's hook, or with the word of
@@ -88,7 +88,7 @@ func unanswered(l []byte) (event, call string) {
 			missed = said == "socket hang up" || strings.HasPrefix(said, "read E") || strings.HasPrefix(said, "write E")
 		}
 	case "hook_success":
-		missed = strings.Contains(a.Stdout, localdoor.Nobody)
+		missed = strings.Contains(a.Stdout, hookport.Nobody)
 	case "hook_cancelled":
 		missed = a.TimedOut && strings.HasSuffix(a.Command, ourRoute)
 	}

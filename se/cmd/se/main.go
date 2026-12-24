@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"se/internal/io/doorset"
+	"se/internal/io/localdoor/hookport"
 	"se/internal/io/vcport"
 	sentinelpart "se/internal/sentinel/part"
 	"strconv"
@@ -152,7 +153,7 @@ func hookEnd(args []string, now time.Time) time.Time {
 	if args[1] == "SessionStart" { // it may be the first call of the day
 		return now.Add(localdoor.StartWait)
 	}
-	return now.Add(localdoor.HookWait)
+	return now.Add(hookport.HookWait)
 }
 
 // modules are the real modules of the repository that holds the folder dir, rooted at its top folder (C13: the
@@ -198,7 +199,7 @@ func modules(dir string, env map[string]string, opened *[]*vcs.Real, static *hub
 			Temp: os.TempDir()}, Clock: clock.Real{}},
 		Forge:   forge.Ask(forge.API, clock.Real{}.Now),
 		Hub:     settings.Fresh(h, cli.ModuleName, clock.Real{}),
-		Answers: localdoor.Answers,
+		Answers: hookport.Answers,
 	}
 }
 

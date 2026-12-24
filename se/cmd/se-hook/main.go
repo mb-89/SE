@@ -12,6 +12,7 @@ import (
 
 	"se/internal/io/harness"
 	"se/internal/io/localdoor"
+	"se/internal/io/localdoor/hookport"
 	"se/internal/io/programs"
 	"se/internal/io/statedir"
 )
@@ -66,7 +67,7 @@ func main() {
 			dialect = os.Args[i+2]
 		}
 	}
-	in, _ := io.ReadAll(io.LimitReader(os.Stdin, localdoor.MaxBody)) // an unreadable input passes
+	in, _ := io.ReadAll(io.LimitReader(os.Stdin, hookport.MaxBody)) // an unreadable input passes
 	env := map[string]string{}
 	for _, kv := range os.Environ() {
 		if k, v, ok := strings.Cut(kv, "="); ok {

@@ -1,19 +1,20 @@
-package localdoor
+// Package inprocess connects a program to a server that runs in it.
+package inprocess
 
 import (
 	"net"
 	"sync"
 )
 
-// InProcess gives connections to the server Of that take at once what the client writes, as those of the system do. The
+// Server gives connections to the server Of that take at once what the client writes, as those of the system do. The
 // NATS server's own ones hold each side until the other reads: a server that refuses a token, and a client that still
 // writes, then wait for each other.
-type InProcess struct {
+type Server struct {
 	Of interface{ InProcessConn() (net.Conn, error) }
 }
 
 // InProcessConn connects to the server.
-func (s InProcess) InProcessConn() (net.Conn, error) {
+func (s Server) InProcessConn() (net.Conn, error) {
 	c, err := s.Of.InProcessConn()
 	if err != nil {
 		return nil, err

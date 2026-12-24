@@ -16,7 +16,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/doorset"
 	"se/internal/io/files"
-	"se/internal/io/localdoor"
+	"se/internal/io/localdoor/hookport"
 	"se/internal/resolve"
 )
 
@@ -32,7 +32,7 @@ func Agent(h string) string {
 // (CLAUDE_CONFIG_DIR, else ~/.claude). Claude Code loads a plugin there at user scope as se@skills-dir, on a
 // machine and in a cloud session alike (AB1.1), with no settings to write.
 func pluginDir(x doorset.IO) string {
-	return strings.TrimSuffix(localdoor.HooksPath(x.Env, x.Home), "hooks/hooks.json")
+	return strings.TrimSuffix(hookport.HooksPath(x.Env, x.Home), "hooks/hooks.json")
 }
 
 // agentDir is the folder of the agent files of a harness that has no plugin of SE (Copilot).
@@ -80,16 +80,16 @@ func doorPath(x doorset.IO) string {
 	if x.OS != nil {
 		goos, _, _ = x.OS.Name()
 	}
-	return localdoor.ConfigPath(x.Env, goos, x.Home)
+	return hookport.ConfigPath(x.Env, goos, x.Home)
 }
 
 // readDoor reads hook.json.
-func readDoor(x doorset.IO) (localdoor.Config, error) {
+func readDoor(x doorset.IO) (hookport.Config, error) {
 	b, err := x.Files.Read(doorPath(x))
 	if err != nil {
-		return localdoor.Config{}, err
+		return hookport.Config{}, err
 	}
-	return localdoor.Decode(b)
+	return hookport.Decode(b)
 }
 
 // ensureDoor writes hook.json unless a good one is there (H2, H3): the first free port of the range from the
@@ -107,16 +107,16 @@ func ensureDoor(x doorset.IO, renew bool) error {
 	if user == "" {
 		user = x.Home
 	}
-	port, err := localdoor.Choose(localdoor.StartAt(user), func(p int) bool { return p == old.Port || x.Answers != nil && x.Answers(p) })
+	port, err := hookport.Choose(hookport.StartAt(user), func(p int) bool { return p == old.Port || x.Answers != nil && x.Answers(p) })
 	if err != nil {
 		return err
 	}
-	token, err := localdoor.NewToken(rand.Reader)
+	token, err := hookport.NewToken(rand.Reader)
 	if err != nil {
 		return err
 	}
 	p := doorPath(x)
-	if err := x.Files.Write(p, localdoor.Config{Port: port, Token: token}.Bytes(), files.Installer); err != nil {
+	if err := x.Files.Write(p, hookport.Config{Port: port, Token: token}.Bytes(), files.Installer); err != nil {
 		return err
 	}
 	if x.OS != nil {
@@ -126,7 +126,7 @@ func ensureDoor(x doorset.IO, renew bool) error {
 }
 
 // isolated says whether this is a test or development SE (SE_HUB_DIR set): it writes no harness file (H4).
-func isolated(x doorset.IO) bool { return x.Env[localdoor.HubDirEnv] != "" }
+func isolated(x doorset.IO) bool { return x.Env[sio.HubDirEnv] != "" }
 
 // register writes the files of SE, as the lock l has it, for the harness h: for Claude Code the plugin, whole, and no file
 // of an older plugin; for Copilot the agent files.

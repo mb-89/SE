@@ -8,6 +8,8 @@ import (
 	"os"
 	"strings"
 	"time"
+
+	"se/internal/io/localdoor/hookport"
 )
 
 // sayNobody answers each caller that waits in the socket f now, in place of the program that runs the door: that program starts, or
@@ -46,20 +48,17 @@ func (w waiting) Accept() (net.Conn, error) {
 	return c, nil
 }
 
-// Nobody is in each answer that the hub gives in place of the program that runs the door. The transcript of a session keeps it.
-const Nobody = "its parts start, or do not come back"
-
 // nobody says to a hook that SE did nothing for it. A tool call passes, and the agent and the person hear it.
 func nobody(w http.ResponseWriter, r *http.Request) {
 	if !strings.HasPrefix(r.URL.Path, "/hook/") {
 		http.Error(w, "SE starts; ask again", http.StatusServiceUnavailable)
 		return
 	}
-	body, _ := io.ReadAll(io.LimitReader(r.Body, 64<<20))
+	body, _ := io.ReadAll(io.LimitReader(r.Body, hookport.MaxBody))
 	event := Event(body)
-	a := map[string]any{"systemMessage": "SE did nothing for the hook " + event + ": " + Nobody + "; se status says more"}
+	a := map[string]any{"systemMessage": "SE did nothing for the hook " + event + ": " + hookport.Nobody + "; se status says more"}
 	if event == "PreToolUse" {
-		const text = "SE did not check this call, so it passes: " + Nobody
+		const text = "SE did not check this call, so it passes: " + hookport.Nobody
 		a = map[string]any{"systemMessage": text, "hookSpecificOutput": map[string]any{"hookEventName": event,
 			"additionalContext": "[SE] not checked: " + text + ". No rule of SE looked at it; tell the person when it changed something"}}
 	}

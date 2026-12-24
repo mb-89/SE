@@ -8,7 +8,9 @@ import (
 	"testing"
 	"time"
 
+	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/localdoor/hookport"
 )
 
 // rig is the forwarder's world: hook.json (or none), the daemon's answer (or an error) and the spawn of the hub.
@@ -70,7 +72,7 @@ const preToolEv = `{"session_id":"s-1","cwd":"/w","hook_event_name":"PreToolUse"
 
 // H-1 (card): with no hook.json, a refused connection or no answer, every call passes: no output and no start.
 func TestNoDaemonPasses(t *testing.T) {
-	cfg := Config{Port: 27190, Token: strings.Repeat("ab", 32)}.Bytes()
+	cfg := hookport.Config{Port: 27190, Token: strings.Repeat("ab", 32)}.Bytes()
 	for _, c := range []struct {
 		what string
 		r    *rig
@@ -90,7 +92,7 @@ func TestNoDaemonPasses(t *testing.T) {
 // The forwarder posts stdin as it is to the door's hook route with the token and the role, package and entry
 // point headers, and prints the daemon's answer.
 func TestForwardPosts(t *testing.T) {
-	r := &rig{config: Config{Port: 27190, Token: strings.Repeat("ab", 32)}.Bytes(),
+	r := &rig{config: hookport.Config{Port: 27190, Token: strings.Repeat("ab", 32)}.Bytes(),
 		answer: []byte(`{"systemMessage":"SE"}`)}
 	out := r.run("copilot", startEv, map[string]string{"SE_ROLE": "worker", "SE_PACKAGE": "AB1.5", "CLAUDE_CODE_ENTRYPOINT": "cli",
 		"AI_AGENT": "claude-code_2-1-354_harness", "PATH": "/bin", "CLAUDE_ENV_FILE": "/h/env.sh", "HOME": "/h"})
@@ -115,7 +117,7 @@ func TestForwardPosts(t *testing.T) {
 // A SessionStart with no daemon starts the hub and posts again until its door answers, so the first message of the
 // session still names SE. It waits as long as a slow first start may take, and a post that waits does not add to it.
 func TestStartWaitsForTheHub(t *testing.T) {
-	r := &rig{config: Config{Port: 27190, Token: strings.Repeat("ab", 32)}.Bytes(),
+	r := &rig{config: hookport.Config{Port: 27190, Token: strings.Repeat("ab", 32)}.Bytes(),
 		err: errors.New("connect: connection refused"), answer: []byte(`{"systemMessage":"SE"}`), upAt: StartWait - 100*time.Millisecond}
 	if out := r.run("claude", startEv, nil); out != `{"systemMessage":"SE"}`+"\n" || r.spawned != 1 {
 		t.Errorf("stdout %q, %d hub starts; want the answer and 1 start", out, r.spawned)
@@ -129,7 +131,7 @@ func TestStartWaitsForTheHub(t *testing.T) {
 // A hub that hangs still takes the connection, and another one could not start beside it: the start says so after a short
 // ask, and not after the time that a slow answer may take. An answer that does not come is not asked for again.
 func TestAHubThatHangsCostsTheStartAMoment(t *testing.T) {
-	cfg := Config{Port: 27190, Token: strings.Repeat("ab", 32)}.Bytes()
+	cfg := hookport.Config{Port: 27190, Token: strings.Repeat("ab", 32)}.Bytes()
 	r := &rig{config: cfg, hangs: true}
 	if out := r.run("claude", startEv, nil); !strings.Contains(out, NoAnswer) || r.spawned+r.posts != 0 {
 		t.Errorf("a hub that hangs: stdout %q, %d starts, %d posts; want the notice only", out, r.spawned, r.posts)
@@ -143,7 +145,7 @@ func TestAHubThatHangsCostsTheStartAMoment(t *testing.T) {
 // Where no daemon can come, a program of its own answers the start of a session: the hub is off, or there is no
 // hook.json, which the person has to know. Any other event starts nothing (TestNoDaemonPasses).
 func TestAStartWithNoDaemonIsAnswered(t *testing.T) {
-	cfg := Config{Port: 27190, Token: strings.Repeat("ab", 32)}.Bytes()
+	cfg := hookport.Config{Port: 27190, Token: strings.Repeat("ab", 32)}.Bytes()
 	r := &rig{config: cfg, err: errors.New("connect: connection refused"), direct: "the state\n"}
 	if out := r.run("claude", startEv, map[string]string{"SE_HUB_OFF": "1"}); out != "the state\n" || r.spawned != 0 || r.posts != 1 {
 		t.Errorf("hub off: stdout %q, %d starts, %d posts; want the state, no start, one post", out, r.spawned, r.posts)
@@ -166,7 +168,7 @@ func TestAStartWithNoDaemonIsAnswered(t *testing.T) {
 		}
 	}
 	r = &rig{err: errors.New("connect: connection refused")} // a daemon of its own folder writes the file
-	if r.run("claude", startEv, map[string]string{HubDirEnv: "/run/t"}); r.spawned != 1 {
+	if r.run("claude", startEv, map[string]string{sio.HubDirEnv: "/run/t"}); r.spawned != 1 {
 		t.Errorf("no hook.json yet in the folder of a development SE: %d starts; want 1", r.spawned)
 	}
 }
@@ -175,9 +177,9 @@ func TestAStartWithNoDaemonIsAnswered(t *testing.T) {
 // harness, which escapes nothing, stays as it is.
 func TestAHeaderCarriesAnyValue(t *testing.T) {
 	const path = "/home/Jos\u00e9/50%/bin:/bin\n"
-	r := &rig{config: Config{Port: 27190, Token: strings.Repeat("ab", 32)}.Bytes()}
+	r := &rig{config: hookport.Config{Port: 27190, Token: strings.Repeat("ab", 32)}.Bytes()}
 	r.run("claude", startEv, map[string]string{"PATH": path})
-	got := r.hdr.Get(PathHeader)
+	got := r.hdr.Get(hookport.PathHeader)
 	if strings.ContainsFunc(got, func(c rune) bool { return c < ' ' || c > '~' }) || Unescape(got) != path {
 		t.Errorf("the header %q gives %q; want plain ASCII that gives %q", got, Unescape(got), path)
 	}
@@ -189,7 +191,7 @@ func TestAHeaderCarriesAnyValue(t *testing.T) {
 // T6b (PS3.7, the integrator at bless): a SessionStart that gets no answer, after the hub was started, tells the
 // agent once that SE does not answer and what that means. Every call still passes (DEC-U84).
 func TestHubDownSaysSo(t *testing.T) {
-	r := &rig{config: Config{Port: 27190, Token: strings.Repeat("ab", 32)}.Bytes(), err: errors.New("connect: connection refused")}
+	r := &rig{config: hookport.Config{Port: 27190, Token: strings.Repeat("ab", 32)}.Bytes(), err: errors.New("connect: connection refused")}
 	out := r.run("claude", startEv, nil)
 	if r.spawned != 1 || r.shells != 1 || !strings.Contains(out, `"hookEventName":"SessionStart"`) || !strings.Contains(out, NoAnswer) {
 		t.Errorf("SessionStart with no hub: stdout %q, %d hub starts, %d times se on the PATH; want one start, the notice, and the se it names",

@@ -13,7 +13,7 @@ import (
 	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/harness"
-	"se/internal/io/localdoor"
+	"se/internal/io/localdoor/hookport"
 	"se/internal/io/osdoor"
 	"se/internal/io/programs"
 	"se/internal/io/releases"
@@ -80,7 +80,7 @@ func modules(dir string, env map[string]string, opened *[]*vcs.Real) doorset.IO 
 		Dir:      dir,
 		Temp:     os.TempDir(),
 		At:       func(d string) doorset.IO { return modules(d, env, opened) },
-		Answers:  localdoor.Answers,
+		Answers:  hookport.Answers,
 	}
 }
 
@@ -94,7 +94,7 @@ func own(env map[string]string, home string) []string {
 	if filepath.Base(run) == "run" { // <cache>/se/run
 		run = filepath.Dir(run)
 	}
-	out := []string{run, filepath.Dir(filepath.FromSlash(localdoor.ConfigPath(env, runtime.GOOS, home)))}
+	out := []string{run, filepath.Dir(filepath.FromSlash(hookport.ConfigPath(env, runtime.GOOS, home)))}
 	if state, err := statedir.Root(osdoor.Real{}, "hub"); err == nil {
 		out = append(out, filepath.Dir(state))
 	}

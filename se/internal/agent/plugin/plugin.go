@@ -17,7 +17,7 @@ import (
 	"se/internal/agent/statusbar"
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/io/localdoor"
+	"se/internal/io/localdoor/hookport"
 	"se/internal/msg"
 	"se/internal/resolve"
 )
@@ -39,7 +39,7 @@ type Input struct {
 	Exe     string            // the suffix of an installed program's file: .exe on Windows, else "" (CI1.2)
 }
 
-// Door is the port and token of SE's local door (localdoor.Config, H3).
+// Door is the port and token of SE's local door (hookport.Config, H3).
 type Door struct {
 	Port  int
 	Token string
@@ -138,7 +138,7 @@ type entry struct {
 
 // HooksFile gives hooks.json of the table: per event, one entry per row, in the table's order. Each entry is built
 // from a Go struct and checked before it is given (H13): a known event; for HTTP, an event that takes it, the
-// door's literal loopback URL with a port of the range, a token of 64 hex, a timeout (localdoor.Wait); for a command, a command. A failed check gives the error errid.AgentHookInvalid and no file. The band's mod is the hooks module (AB5).
+// door's literal loopback URL with a port of the range, a token of 64 hex, a timeout (hookport.Wait); for a command, a command. A failed check gives the error errid.AgentHookInvalid and no file. The band's mod is the hooks module (AB5).
 func HooksFile(table []Hook, d Door) ([]byte, error) {
 	type group struct {
 		Matcher string  `json:"matcher,omitempty"`
@@ -162,15 +162,15 @@ func HooksFile(table []Hook, d Door) ([]byte, error) {
 			switch {
 			case !slices.Contains(httpEvents(), h.Event):
 				return nil, bad(h, "Claude Code takes no HTTP hook on "+h.Event)
-			case d.Port < localdoor.First || d.Port > localdoor.Last:
+			case d.Port < hookport.First || d.Port > hookport.Last:
 				return nil, bad(h, "the port "+strconv.Itoa(d.Port)+" is out of the door's range")
 			case !isToken(d.Token):
 				return nil, bad(h, "the token is no 64 hex")
 			}
-			e = entry{Type: "http", URL: "http://127.0.0.1:" + strconv.Itoa(d.Port) + "/hook/claude", Timeout: int(localdoor.Wait(h.Event).Seconds()),
+			e = entry{Type: "http", URL: "http://127.0.0.1:" + strconv.Itoa(d.Port) + "/hook/claude", Timeout: int(hookport.Wait(h.Event).Seconds()),
 				Headers: map[string]string{"Authorization": "Bearer " + d.Token}}
-			for _, hd := range []string{localdoor.PackageHeader, localdoor.RoleHeader} { // what a tool call and a session's end need
-				v := localdoor.Headers()[hd]
+			for _, hd := range []string{hookport.PackageHeader, hookport.RoleHeader} { // what a tool call and a session's end need
+				v := hookport.Headers()[hd]
 				e.Headers[hd], e.AllowedEnvVars = "$"+v, append(e.AllowedEnvVars, v)
 			}
 		} else if strings.TrimSpace(h.Command) == "" {

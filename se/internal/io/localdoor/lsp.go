@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net/http"
 	"os"
 	"runtime"
 	"slices"
@@ -18,6 +17,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/localdoor/hookport"
 )
 
 // The forwarder of the language server (CK6.1): `se lsp`, which an editor starts. It gives the editor's messages to the
@@ -146,7 +146,7 @@ func frame(r *bufio.Reader) ([]byte, error) {
 			continue // a line between two messages
 		}
 		if k, v, ok := strings.Cut(l, ":"); ok && strings.EqualFold(strings.TrimSpace(k), "Content-Length") {
-			if n, err = strconv.Atoi(strings.TrimSpace(v)); err != nil || n < 0 || n > MaxBody {
+			if n, err = strconv.Atoi(strings.TrimSpace(v)); err != nil || n < 0 || n > hookport.MaxBody {
 				return nil, fmt.Errorf("the message of the editor has a wrong Content-Length: %q", v)
 			}
 		}
@@ -414,24 +414,17 @@ func RealLSPWorld(env map[string]string, spawn func() error) LSPWorld {
 	client := newClient(lspWait)
 	return LSPWorld{Spawn: spawn, Clock: clock.Real{},
 		ID: func() string {
-			id, err := NewToken(rand.Reader)
+			id, err := hookport.NewToken(rand.Reader)
 			if err != nil {
 				return strconv.FormatInt(time.Now().UnixNano(), 16)
 			}
 			return id[:32]
 		},
 		Post: func(session string, body []byte) ([]byte, error) {
-			b, err := os.ReadFile(ConfigPath(env, runtime.GOOS, home)) // a new install, and each test hub, has another port
-			if err != nil {
-				return nil, errNoConfig
-			}
-			c, err := Decode(b)
+			url, h, err := caller(os.ReadFile, env, runtime.GOOS, home) // a new install, and each test hub, has another port
 			if err != nil {
 				return nil, err
 			}
-			h := http.Header{}
-			h.Set("Authorization", "Bearer "+c.Token)
-			h.Set("Content-Type", "application/json")
-			return post(client, "http://"+addr(c.Port)+"/lsp/"+session, h, body)
+			return post(client, url+"/lsp/"+session, h, body)
 		}}
 }
