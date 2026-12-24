@@ -61,13 +61,13 @@ type SuperviseConfig struct {
 	URL    string // where the hub listens, for the module programs
 	Locks  string // the folder of the module version locks
 	// Gone is called when a process of a module ended by itself, before the next one starts: what it served on the
-	// hub ends with it. nil: nothing to end.
+	// hub ends with it.
 	Gone func(name string)
 	// Down hears that a module ended by itself, with its exit text, or could not start. broken: it stays down for now.
 	Down func(name, text string, broken bool)
 	// Up hears that a module said hello: it serves, for the first time or again.
 	Up func(name string)
-	// Wait gives the wait that the contracts declare for a request, 0 for none; nil: no request declares one.
+	// Wait gives the wait that the contracts declare for a request, 0 for none.
 	Wait func(name string) time.Duration
 }
 
@@ -144,18 +144,6 @@ type provider struct {
 
 // NewSupervisor gives a supervisor that has started nothing yet.
 func NewSupervisor(c SuperviseConfig) *Supervisor {
-	if c.Gone == nil {
-		c.Gone = func(string) {}
-	}
-	if c.Down == nil {
-		c.Down = func(string, string, bool) {}
-	}
-	if c.Up == nil {
-		c.Up = func(string) {}
-	}
-	if c.Wait == nil {
-		c.Wait = func(string) time.Duration { return 0 }
-	}
 	return &Supervisor{c: c, mods: map[string]*mod{}, wss: map[string]*wsState{}}
 }
 
