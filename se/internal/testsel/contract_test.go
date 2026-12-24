@@ -14,7 +14,7 @@ func SelectAsk(x sio.IO, ask Ask, base string, changed []string, tree string) (O
 	return selectTests(x, ask, base, changed, nil, tree, nil, extra{})
 }
 
-// The element tests of CK3.2 (ch7/i2/packages/CK3.2.md, "Tests"). K-5 is CK3.1's S-8,
+// The element tests of CK3.2. Its fifth test is the eighth of CK3.1,
 // TestRippleStopsAtPassingContract, kept as it is.
 
 // keptSuitePass runs the world of contractWorld once in full on c v1 (both tests pass and are kept), then changes
