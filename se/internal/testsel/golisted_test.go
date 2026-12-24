@@ -88,6 +88,12 @@ func TestTheHookAfterAnEditKeepsTheGoList(t *testing.T) {
 	edit("an edit in a function", "a/a.go", "package a\n\nfunc F() { _ = 1 }\n", 0)
 	edit("an edit of a test", "a/a_test.go", "package a\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) { F() }\n", 0)
 	edit("an edit of an external test", "b/b_test.go", "package b_test\n\nimport \"testing\"\n\nfunc TestB(t *testing.T) { _ = 1 }\n", 0)
+	// The hook parses no file and hashes no file that did not change: before, each edit did so with each test file of the project.
+	sio.Told(kept.seen, "tests ", "a/a_test.go", func([]byte, error) (in testsOf) {
+		t.Error("an edit parses the test files of other packages again")
+		return in
+	})
+	sio.Told(kept.seen, "hash", "b/b.go", func([]byte, error) (h hashed) { t.Error("an edit hashes a file again that did not change"); return h })
 	if ids := pending(kept, x, "b/b_test.go"); len(ids) != 1 || ids[0].Path != "b/b_test.go" {
 		t.Errorf("the tests with no pass: %+v; want TestB, as with a new answer of go", ids)
 	}

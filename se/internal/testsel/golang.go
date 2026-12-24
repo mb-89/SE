@@ -680,51 +680,70 @@ var leavesFolder = regexp.MustCompile("[\"`/\\\\]\\.\\.\\.?[\"`/\\\\]|\\b(Getwd|
 // the prefix and a name that does not start with a lower-case letter (the `go test` rule). A file with the line
 // `se: suite-only` holds suite-only tests (C6). kinds are more prefixes to take, such as Benchmark. leaves says whether a file reads outside the folder (leavesFolder).
 func goTestNames(x sio.IO, pkg, dir string, files []string, kinds ...string) (out []goTest, leaves bool, err error) {
-	fset := token.NewFileSet()
 	for _, f := range files {
 		p := path.Join(dir, f)
-		b, err := x.Files.Read(p)
-		if err != nil {
-			return nil, false, err
+		in := sio.Told(x.Files, "tests "+strings.Join(kinds, " "), p, func(b []byte, err error) testsOf { return testsIn(p, b, err, kinds) })
+		if in.err != nil {
+			return nil, false, in.err
 		}
-		file, err := parser.ParseFile(fset, p, b, parser.SkipObjectResolution|parser.ParseComments)
-		if err != nil {
-			return nil, false, err
-		}
-		leaves = leaves || leavesFolder.Match(b)
-		only := suiteOnly.Match(b)
-		add := func(name string, at token.Pos) {
-			out = append(out, goTest{pkg, name, p, fset.Position(at).Line, only})
-		}
-		for _, d := range file.Decls {
-			fn, ok := d.(*ast.FuncDecl)
-			if !ok || fn.Recv != nil || len(fn.Type.Params.List) != 1 {
-				continue
-			}
-			if fn.Name.Name == "TestMain" && takesM(fn) {
-				continue
-			}
-			rest, test := strings.CutPrefix(fn.Name.Name, "Test")
-			if !test {
-				rest, test = strings.CutPrefix(fn.Name.Name, "Fuzz")
-			}
-			for _, k := range kinds {
-				if !test {
-					rest, test = strings.CutPrefix(fn.Name.Name, k)
-				}
-			}
-			if r, _ := utf8.DecodeRuneInString(rest); test && (rest == "" || !unicode.IsLower(r)) {
-				add(fn.Name.Name, fn.Pos())
-			}
-		}
-		for _, e := range doc.Examples(file) {
-			if e.Output != "" || e.EmptyOutput { // go only compiles the others
-				add("Example"+e.Name, e.Code.Pos())
-			}
+		leaves = leaves || in.leaves
+		for _, t := range in.tests {
+			t.pkg = pkg
+			out = append(out, t)
 		}
 	}
 	slices.SortFunc(out, func(a, b goTest) int { return strings.Compare(a.name, b.name) })
 	return out, leaves, nil
+}
+
+// testsOf is what goTestNames finds in one file, with no package.
+type testsOf struct {
+	tests  []goTest
+	leaves bool
+	err    error
+}
+
+func testsIn(p string, b []byte, err error, kinds []string) (in testsOf) {
+	if err != nil {
+		return testsOf{err: err}
+	}
+	fset := token.NewFileSet()
+	file, err := parser.ParseFile(fset, p, b, parser.SkipObjectResolution|parser.ParseComments)
+	if err != nil {
+		return testsOf{err: err}
+	}
+	in.leaves = leavesFolder.Match(b)
+	only := suiteOnly.Match(b)
+	add := func(name string, at token.Pos) {
+		in.tests = append(in.tests, goTest{name: name, file: p, line: fset.Position(at).Line, suiteOnly: only})
+	}
+	for _, d := range file.Decls {
+		fn, ok := d.(*ast.FuncDecl)
+		if !ok || fn.Recv != nil || len(fn.Type.Params.List) != 1 {
+			continue
+		}
+		if fn.Name.Name == "TestMain" && takesM(fn) {
+			continue
+		}
+		rest, test := strings.CutPrefix(fn.Name.Name, "Test")
+		if !test {
+			rest, test = strings.CutPrefix(fn.Name.Name, "Fuzz")
+		}
+		for _, k := range kinds {
+			if !test {
+				rest, test = strings.CutPrefix(fn.Name.Name, k)
+			}
+		}
+		if r, _ := utf8.DecodeRuneInString(rest); test && (rest == "" || !unicode.IsLower(r)) {
+			add(fn.Name.Name, fn.Pos())
+		}
+	}
+	for _, e := range doc.Examples(file) {
+		if e.Output != "" || e.EmptyOutput { // go only compiles the others
+			add("Example"+e.Name, e.Code.Pos())
+		}
+	}
+	return in
 }
 
 // takesM says whether the function takes a *testing.M: the TestMain of its package, no test.

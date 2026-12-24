@@ -720,23 +720,40 @@ func (k *Kept) pending(x sio.IO, p string) ([]api.Finding, error) {
 	if err != nil {
 		return nil, err
 	}
-	r.tests = slices.DeleteFunc(r.tests, func(t Result) bool { return !ranIn(last, t.ID) && added(x, t.ID) })
+	ran, texts := idsOf(last), map[string]string{}
+	r.tests = slices.DeleteFunc(r.tests, func(t Result) bool { return !ran[t.ID] && added(x, texts, t.ID) })
 	return slices.DeleteFunc(leveled(x, findings(r.tests)), func(f api.Finding) bool { return f.Severity == "" }), nil
 }
 
-// ranIn says whether one of the runs has a result of the test id.
-func ranIn(kept []Results, id string) bool {
-	return slices.ContainsFunc(kept, func(r Results) bool {
-		return slices.ContainsFunc(r.Tests, func(t Result) bool { return t.ID == id })
-	})
+// idsOf gives the tests that have a result in one of the runs.
+func idsOf(kept []Results) map[string]bool {
+	out := map[string]bool{}
+	for _, r := range kept {
+		for _, t := range r.Tests {
+			out[t.ID] = true
+		}
+	}
+	return out
 }
 
-// added says whether the last commit has no test id. Where Git does not say it, the test counts as an old one.
-func added(x sio.IO, id string) bool {
+// added says whether the last commit has no test id. Where Git does not say it, the test counts as an old one. texts holds the files of
+// that commit that were asked for, each once: "" for one that it does not have.
+func added(x sio.IO, texts map[string]string, id string) bool {
 	file, name, _ := strings.Cut(id, "::")
-	b, err := x.VCS.Show("HEAD", file)
-	return errors.Is(err, sio.ErrNotFound) || err == nil && !strings.Contains(string(b), "\nfunc "+name+"(")
+	text, asked := texts[file]
+	if !asked {
+		b, err := x.VCS.Show("HEAD", file)
+		if err != nil && !errors.Is(err, sio.ErrNotFound) {
+			b = []byte(anyTest)
+		}
+		text = string(b)
+		texts[file] = text
+	}
+	return text != anyTest && !strings.Contains(text, "\nfunc "+name+"(")
 }
+
+// anyTest stands for the text of a file of which Git does not say what it holds.
+const anyTest = "?"
 
 // Line gives the results of a run that ran tests: "; 34 passed in 9 s", with the failed ones; "" for none.
 func Line(o Outcome) string {
@@ -835,16 +852,28 @@ func treeOf(x sio.IO, changed []string) (string, error) {
 func filesHash(f sio.Files, paths []string) (string, error) {
 	var b strings.Builder
 	for _, p := range paths {
-		var data []byte
+		one := hashed{sum: hash(nil)}
 		if !strings.HasSuffix(p, "/") {
-			var err error
-			if data, err = f.Read(p); err != nil && !errors.Is(err, sio.ErrNotFound) {
-				return "", err
+			if one = sio.Told(f, "hash", p, hashOf); one.err != nil {
+				return "", one.err
 			}
 		}
-		fmt.Fprintf(&b, "%s\x00%s\x00", p, hash(data))
+		fmt.Fprintf(&b, "%s\x00%s\x00", p, one.sum)
 	}
 	return hash([]byte(b.String())), nil
+}
+
+// hashed is the hash of one file, or why it does not read.
+type hashed struct {
+	sum string
+	err error
+}
+
+func hashOf(b []byte, err error) hashed {
+	if errors.Is(err, sio.ErrNotFound) {
+		b, err = nil, nil
+	}
+	return hashed{hash(b), err}
 }
 
 // hash is the SHA-256 of the bytes, in hex.
