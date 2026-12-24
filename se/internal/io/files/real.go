@@ -461,16 +461,6 @@ func (r Real) List(dir string) ([]string, error) {
 	return out, nil
 }
 
-// Linked says whether p is a link: os.Lstat calls a junction of Windows irregular.
-func (r Real) Linked(p string) bool {
-	q := clean(p)
-	if !abs(q) {
-		q = r.full(q, repo)
-	}
-	fi, err := os.Lstat(filepath.FromSlash(q))
-	return err == nil && fi.Mode()&(fs.ModeSymlink|fs.ModeIrregular) != 0
-}
-
 // Folder gives the folder dir of this machine as a read-only file system, for a reader that takes an fs.FS (such
 // as the benchmark's recording folder).
 func Folder(dir string) fs.FS { return os.DirFS(dir) }

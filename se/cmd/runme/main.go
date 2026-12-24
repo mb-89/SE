@@ -28,6 +28,7 @@ func main() {
 		dir = "."
 	}
 	env := environment()
+	statedir.Leave(env)    // the setup is of the installed SE, whatever program started this one
 	var opened []*vcs.Real // the git modules: each keeps a git process for its reads, closed when SE stops (VC1.1)
 	code := runme.Run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr, modules(dir, env, &opened))
 	for _, g := range opened {

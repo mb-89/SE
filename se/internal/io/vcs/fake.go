@@ -82,7 +82,8 @@ type Fake struct {
 	mu        *sync.Mutex // held by each call of the port and of the test, shared by the machines of one graph
 	identity  *[2]string
 	graph     *graph
-	cut       string // SetCut
+	cut       string            // SetCut
+	solved    map[string]string // SolveJoin
 	repo      bool
 	head      string              // the current branch, or "HEAD" when detached: the ref "HEAD" then holds the commit
 	refs      map[string]string   // full ref name -> commit

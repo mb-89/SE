@@ -297,8 +297,10 @@ func (r *remote) each(start func(top string, h sio.Hub) func()) {
 	r.starts = append(r.starts, start)
 	opens := slices.Collect(maps.Values(r.opens))
 	r.mu.Unlock()
+	var wg sync.WaitGroup // beside each other: a start with many projects takes no longer than with one
+	defer wg.Wait()
 	for _, w := range opens {
-		r.start(w)
+		wg.Go(func() { r.start(w) })
 	}
 	r.once.Do(func() {
 		_, _ = r.l.Subscribe(WorkspacesSubject, func(b []byte) []byte {
@@ -312,7 +314,7 @@ func (r *remote) each(start func(top string, h sio.Hub) func()) {
 		var os []Opened
 		if err == nil && json.Unmarshal(b, &os) == nil {
 			for _, o := range os {
-				r.opened(o)
+				wg.Go(func() { r.opened(o) })
 			}
 		}
 	})

@@ -66,6 +66,8 @@ type Place struct {
 	// gives their answer. Before a prompt and a typed command of SE it brings back the settings of the chat; Block: they are not
 	// back, so the command does not run. env is the environment of the event. nil: they do nothing.
 	Work func(ev sio.Event, env map[string]string) sio.Answer
+	// Passed keeps in the log of the project that n calls passed with no verdict, because of cause; nil: nobody keeps it.
+	Passed func(n int, cause string)
 	// Missed counts a call that passed with no verdict; nil: nobody counts. The route sets it from the bridge.
 	Missed func()
 }
@@ -114,6 +116,9 @@ func answerWait(event string) time.Duration { return localdoor.Wait(event) - 200
 // the late route ends with no verdict after the answer.
 func (b Bridge) Route(harness string, body []byte, header func(key string) string) []byte {
 	event := localdoor.Event(body)
+	if event == "" && harness == "claude" && len(body) > 0 {
+		return refused("the call cannot be read: it is no JSON that names its event, or it is nested too deep")
+	}
 	var late <-chan time.Time
 	if b.Clock != nil {
 		late = b.Clock.After(answerWait(event))
@@ -123,7 +128,12 @@ func (b Bridge) Route(harness string, body []byte, header func(key string) strin
 		broke  error
 	}
 	got := make(chan result, 1)
-	missed := sync.OnceFunc(func() { b.Missed.add(1) })
+	missed := sync.OnceFunc(func() {
+		b.Missed.add(1)
+		if b.Missed != nil { // no answer waits for the line, and none breaks with it
+			b.Missed.scans.Go(func() { _ = module.Caught(func() { b.passed(body) }) })
+		}
+	})
 	go func() {
 		var r result
 		r.broke = module.Caught(func() { r.answer = b.route(harness, body, header, missed) })
@@ -136,6 +146,9 @@ func (b Bridge) Route(harness string, body []byte, header func(key string) strin
 			return r.answer
 		}
 		cause = r.broke.Error()
+		if event == "PreToolUse" && harness == "claude" && module.Caught(func() { b.route(harness, still(body), header, func() {}) }) == nil {
+			return refused(cause) // SE judges a call that does nothing, so this one is the cause
+		}
 	case <-late:
 	}
 	if harness != "claude" {
@@ -143,10 +156,56 @@ func (b Bridge) Route(harness string, body []byte, header func(key string) strin
 	}
 	a := unfinished(event, cause, body)
 	if event == "PreToolUse" {
-		a = unchecked("pre-tool", cause, missed)
+		a = unchecked("pre-tool", cause, func() { go missed() }) // the answer does not wait for the count
 	}
 	code, out, errs := harnessio.Real{}.Answer(a)
 	return httpForm(event, code, out, errs)
+}
+
+// refused is the answer to a tool call that SE cannot judge, because of cause, while it judges others.
+func refused(cause string) []byte {
+	code, out, errs := harnessio.Real{}.Answer(unjudged("pre-tool", cause))
+	return httpForm("PreToolUse", code, out, errs)
+}
+
+// still gives the tool call of body with a line that does nothing in place of its own.
+func still(body []byte) []byte {
+	m := map[string]json.RawMessage{}
+	_ = json.Unmarshal(body, &m)
+	m["tool_name"], m["tool_input"] = json.RawMessage(`"Bash"`), json.RawMessage(`{"command":"true"}`)
+	b, _ := json.Marshal(m)
+	return b
+}
+
+// passed keeps in the log of its project that the tool call of body passed with no verdict.
+func (b Bridge) passed(body []byte) {
+	var m struct {
+		Cwd string `json:"cwd"`
+	}
+	if json.Unmarshal(body, &m) != nil || m.Cwd == "" {
+		return
+	}
+	if p, ok := b.At(m.Cwd); ok && p.project() && p.Passed != nil {
+		p.Passed(1, "the sentinel gave no verdict in time")
+	}
+}
+
+// scan counts the calls of the transcript that got no answer, and gives the checks each file that such an edit wrote.
+func (b Bridge) scan(harness, transcript, event, session, cwd string, env map[string]string, p Place) {
+	b.Missed.scan(transcript, event, func(n int) {
+		if p.Passed != nil {
+			p.Passed(n, "SE did not run, or ended while it held them")
+		}
+	}, func(file string) {
+		if p.Work == nil {
+			return
+		}
+		args, _ := json.Marshal(map[string]string{"file_path": file})
+		ev := sio.Event{Kind: "post-tool", Dialect: harness, Name: "Edit", Args: string(args), Chat: session, Cwd: cwd, Raw: []byte(`{}`)}
+		for _, q := range b.places(ev, env, p) {
+			q.work(ev, env)
+		}
+	})
 }
 
 // unfinished is the answer of a hook whose work did not end in time, or broke. Silence would look like an edit with no
@@ -251,15 +310,7 @@ func (b Bridge) route(harness string, body []byte, header func(key string) strin
 		}
 	}
 	if p.project() || b.Scans != nil && b.Scans(m.Cwd) {
-		b.Missed.scan(m.Record, m.Hook, func(file string) {
-			if p.Work != nil {
-				args, _ := json.Marshal(map[string]string{"file_path": file})
-				ev := sio.Event{Kind: "post-tool", Dialect: harness, Name: "Edit", Args: string(args), Chat: m.Session, Cwd: m.Cwd, Raw: []byte(`{}`)}
-				for _, q := range b.places(ev, env, p) {
-					q.work(ev, env)
-				}
-			}
-		})
+		b.scan(harness, m.Record, m.Hook, m.Session, m.Cwd, env, p)
 	}
 	places := []Place{p}
 	input := "" // the input of a tool of SE, with its project

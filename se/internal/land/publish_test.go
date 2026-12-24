@@ -141,6 +141,22 @@ func TestReleasePublishes(t *testing.T) {
 	}
 }
 
+// F15.f: the question names the folder at a place that somebody changed, before the release writes over it.
+func TestTheQuestionNamesAChangedPage(t *testing.T) {
+	s := newShop(t, "../down")
+	if a, _ := s.release("y\n"); a.Kind != cli.Done {
+		t.Fatalf("%+v", a)
+	}
+	s.commit(t, "src.txt", "two", "feat: two")
+	_ = s.down.Seed("dev/index.html", []byte("a note"))
+	if a, said := s.release("n\n"); a.Kind != cli.Done || !strings.Contains(said, "the release writes over it: dev/ of ../down\n") || s.at("dev/index.html") != "a note" {
+		t.Errorf("a no: %+v %q", a, said)
+	}
+	if a, _ := s.release("y\n"); a.Kind != cli.Done || s.at("dev/index.html") != "page of two" {
+		t.Errorf("a yes: %+v, dev %q", a, s.at("dev/index.html"))
+	}
+}
+
 // Q9.a: the notes at the place name each setting of the project that differs from its default, as the question does.
 func TestNotesListTheSettings(t *testing.T) {
 	s := newShop(t, "../down")
@@ -181,7 +197,7 @@ func TestReleaseStopsBeforeTheQuestion(t *testing.T) {
 		"the build leaves a file":     {"../down", "changed files that Git takes: made.txt", func(s *shop) { s.litter = true }},
 		"a place in the project":      {"down", "the place down: the folder is in the project", nil},
 		"a parent of the project":     {"..", "the place ..: the folder holds the project itself", func(s *shop) { s.down.Rules.Repo = "/w" }},
-		"a folder dev/ of a person":   {"../down", "the folder dev/ there is not one that SE wrote (it holds thesis.md)", func(s *shop) { _ = s.down.Seed("dev/thesis.md", []byte("x")) }},
+		"a folder dev/ of a person":   {"../down", "the place ../down: it holds dev, and no mark of SE", func(s *shop) { _ = s.down.Seed("dev/thesis.md", []byte("x")) }},
 		"a remote that is not there":  {"far#pages", "the project has no such remote", nil},
 		"the default branch":          {"origin#main", "the branch main holds the work of the project", nil},
 		"the release branch":          {"../down, origin#release", "the branch release holds the work of the project", nil},
@@ -218,7 +234,7 @@ func TestReleasePublishesTheLastTagAgain(t *testing.T) {
 	s := newShop(t, "origin#pages, ../down")
 	s.down.Rules.Owners = files.Owners{} // nobody can write there
 	a, _ := s.release("y\n")
-	if a.Kind != cli.Done || len(a.Warnings) != 1 || !strings.HasPrefix(a.Warnings[0].Cause, "v0.1.0 is tagged; publish ../down, the files: ") || a.Warnings[0].Remedy != "se release again" ||
+	if a.Kind != cli.Done || len(a.Warnings) != 1 || !strings.HasPrefix(a.Warnings[0].Cause, "v0.1.0 is tagged; publish ../down: ") || a.Warnings[0].Remedy != "se release again" ||
 		!strings.Contains(a.Result, "; published to origin#pages") {
 		t.Fatalf("%+v", a)
 	}

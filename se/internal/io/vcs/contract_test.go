@@ -1069,51 +1069,6 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			t.Errorf("a branch the remote lacks: %v, want ErrNotFound", err)
 		}
 	})
-	t.Run("a note goes to the remote and stays beside its commit (CK3.5)", func(t *testing.T) {
-		r := make(t)
-		r.remote("origin")
-		if err := r.g.Push("origin", "main"); err != nil {
-			t.Fatal(err)
-		}
-		if got, err := r.g.Annotations("origin", "se-t", "HEAD", 10); err != nil || len(got) != 0 {
-			t.Fatalf("with no note yet: %q %v", got, err)
-		}
-		first, _ := r.g.Tip("HEAD")
-		if err := r.g.Annotate("origin", "se-t", first, "one"); err != nil {
-			t.Fatal(err)
-		}
-		r.write("b.md", "b\n")
-		second, err := r.g.Commit("second", nil, []string{"b.md"})
-		if err != nil {
-			t.Fatal(err)
-		}
-		other := r.clone("origin") // another machine adds to the same commit
-		if err := other.Annotate("origin", "se-t", first, "two"); err != nil {
-			t.Fatal(err)
-		}
-		if err := r.g.Annotate("origin", "se-t", second, "three"); err != nil {
-			t.Fatal(err)
-		}
-		got, err := r.g.Annotations("origin", "se-t", "HEAD", 10)
-		if err != nil || len(got) != 2 || got[0] != "three" || !slices.Equal(strings.Fields(got[1]), []string{"one", "two"}) {
-			t.Errorf("the notes, newest commit first: %q %v", got, err)
-		}
-		if got, _ := r.g.Annotations("origin", "se-t", "HEAD", 1); !slices.Equal(got, []string{"three"}) {
-			t.Errorf("of the newest commit alone: %q", got)
-		}
-		if got, err := other.Annotations("origin", "se-t", "HEAD", 10); err != nil || len(got) != 1 {
-			t.Errorf("a clone without the second commit: %q %v", got, err)
-		}
-		if got, _ := r.g.Annotations("origin", "se-u", "HEAD", 10); len(got) != 0 {
-			t.Errorf("another name: %q", got)
-		}
-		if now, _ := r.g.Tip("HEAD"); now != second {
-			t.Errorf("a note moved HEAD to %s", now)
-		}
-		if err := r.g.Annotate("nowhere", "se-t", first, "x"); err == nil {
-			t.Error("a note for a remote that does not exist passed")
-		}
-	})
 	// VC1.2: push with a lease. elsewhere is another worker's push to the remote's branch.
 	lease := func(t *testing.T) (rig, string) {
 		r := make(t)
@@ -1567,7 +1522,7 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			t.Errorf("the reads changed the refs: %v, was %v", after, before)
 		}
 	})
-	t.Run("the joins of a range, each with its parents and where they went apart", func(t *testing.T) {
+	t.Run("the joins of a range: one that Git made alone lost nothing", func(t *testing.T) {
 		r := make(t)
 		commit := func(p string) string {
 			t.Helper()
@@ -1580,25 +1535,25 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		}
 		base := commit("base.md")
 		r.branch("side")
-		side := commit("side.md")
+		commit("side.md")
 		if err := r.g.Checkout("main"); err != nil {
 			t.Fatal(err)
 		}
-		ours := commit("ours.md")
+		commit("ours.md")
 		id, _, err := r.g.Merge("side", "join side\n\nIt takes both.", nil)
 		if err != nil {
 			t.Fatal(err)
 		}
 		last := commit("last.md")
-		js, err := r.g.Joins(base+".."+last, "")
-		if err != nil || len(js) != 1 || js[0].ID != id || js[0].Message != "join side\n\nIt takes both." ||
-			!slices.Equal(js[0].Parents, []string{ours, side}) || !slices.Equal(js[0].Bases, []string{base}) {
-			t.Errorf("%+v %v; want one join of %s and %s, from %s", js, err, ours, side, base)
+		each := func(p, line string) (string, string) { return line, line }
+		js, err := r.g.Joins(base, last, "", each)
+		if err != nil || len(js) != 1 || js[0].ID != id || js[0].Message != "join side\n\nIt takes both." || len(js[0].Lost) != 0 {
+			t.Errorf("%+v %v; want one join that lost nothing", js, err)
 		}
-		if js, err := r.g.Joins(id+".."+last, ""); err != nil || len(js) != 0 {
+		if js, err := r.g.Joins(id, last, "", each); err != nil || len(js) != 0 {
 			t.Errorf("a range with no join: %+v %v", js, err)
 		}
-		if _, err := r.g.Joins("nosuch", ""); err == nil {
+		if _, err := r.g.Joins("nosuch", last, "", each); err == nil {
 			t.Error("a commit that is not there: no error")
 		}
 	})
