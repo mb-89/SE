@@ -633,7 +633,10 @@ func trailed(out, ref, key string) (cs []sio.Commit, from []string, err error) {
 // (object.go), else with one git log -1. Where the kept process does not say which commit ref names, as when it is late, git log does.
 func (r *Real) Head(ref string) (sio.Commit, error) {
 	ref = cmp.Or(ref, "HEAD")
-	id, no := r.id(ref)
+	id, no := ref, error(nil)
+	if !isID(ref) { // an ID asks nobody
+		id, no = r.id(ref)
+	}
 	if errors.Is(no, errMissing) || errors.Is(no, gitwords.ErrNoRepo) {
 		return sio.Commit{}, fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
 	}
