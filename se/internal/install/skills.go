@@ -46,35 +46,30 @@ func skillsOf(x sio.IO, l lock, taken map[string][]byte) skills {
 	for _, k := range slices.SortedFunc(maps.Keys(in), func(a, b [2]string) int { return strings.Compare(a[0]+"/"+a[1], b[0]+"/"+b[1]) }) {
 		comp, skill := k[0], k[1]
 		from, to := componentsDir+comp+"/skills/"+skill+"/", "skills/"+skill+"/"
-		leave := func(cause, remedy string) {
-			out.warned = append(out.warned, cli.Note{Cause: "the skill " + skill + " of " + comp + " is left out: " + cause, Remedy: remedy})
-		}
+		read, bad, remedy := map[string][]byte{}, "", "give the skill another name in "+comp // bad: why it is left out
 		switch {
 		case holds(taken, to):
-			leave("/se:"+skill+" is a command of SE", "give the skill another name in "+comp)
-			continue
+			bad = "/se:" + skill + " is a command of SE"
 		case owner[skill] != "":
-			leave(owner[skill]+" brings one of that name", "remove one of the two components, or give the skill another name")
-			continue
+			bad, remedy = owner[skill]+" brings one of that name", "remove one of the two components, or give the skill another name"
 		case !skillName.MatchString(skill):
-			leave("its name is not lowercase words joined by -", "give the skill another name in "+comp)
-			continue
+			bad = "its name is not lowercase words joined by -"
 		case !slices.Contains(in[k], from+"SKILL.md"):
-			leave("it has no SKILL.md", "add "+from+"SKILL.md in "+comp)
-			continue
-		}
-		read, bad := map[string][]byte{}, ""
-		for _, p := range in[k] {
-			b, err := x.Files.Read(x.Install + "/" + p)
-			if err != nil {
-				bad = p + " cannot be read (" + err.Error() + ")"
-			} else if sum(b) != l.Files[p] {
-				bad = p + " differs from the lockfile"
+			bad, remedy = "it has no SKILL.md", "add "+from+"SKILL.md in "+comp
+		default:
+			remedy = "remove " + comp + " and install it again"
+			for _, p := range in[k] {
+				b, err := x.Files.Read(x.Install + "/" + p)
+				if err != nil {
+					bad = p + " cannot be read (" + err.Error() + ")"
+				} else if sum(b) != l.Files[p] {
+					bad = p + " differs from the lockfile"
+				}
+				read[to+strings.TrimPrefix(p, from)] = b
 			}
-			read[to+strings.TrimPrefix(p, from)] = b
 		}
 		if bad != "" {
-			leave(bad, "remove "+comp+" and install it again")
+			out.warned = append(out.warned, cli.Note{Cause: "the skill " + skill + " of " + comp + " is left out: " + bad, Remedy: remedy})
 			continue
 		}
 		maps.Copy(out.files, read)

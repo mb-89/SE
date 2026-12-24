@@ -117,12 +117,7 @@ func isolated(x sio.IO) bool { return x.Env[sio.HubDirEnv] != "" }
 // of an older plugin; for Copilot the agent files.
 func register(x sio.IO, h string, l lock) error {
 	if h != "claude" {
-		for name, b := range agents() {
-			if err := x.Files.Write(x.Home+agentDir(h)+name, b, owns.Installer); err != nil {
-				return err
-			}
-		}
-		return nil
+		return writeAll(x, x.Home+agentDir(h), agents())
 	}
 	want, err := generated(x, l)
 	if err != nil {
@@ -145,13 +140,19 @@ func register(x sio.IO, h string, l lock) error {
 	if err := emptied(x, dir, gone, want); err != nil {
 		return err
 	}
-	for p, b := range want {
+	err = writeAll(x, dir, want)
+	if err == nil && x.OS != nil { // the hooks file holds the door's token: only the user reads it (H5)
+		err = x.OS.Mode(dir+"hooks/hooks.json", 0o600)
+	}
+	return err
+}
+
+// writeAll writes the files into the folder dir.
+func writeAll(x sio.IO, dir string, files map[string][]byte) error {
+	for p, b := range files {
 		if err := x.Files.Write(dir+p, b, owns.Installer); err != nil {
 			return err
 		}
-	}
-	if x.OS != nil { // the hooks file holds the door's token: only the user reads it (H5)
-		return x.OS.Mode(dir+"hooks/hooks.json", 0o600)
 	}
 	return nil
 }
