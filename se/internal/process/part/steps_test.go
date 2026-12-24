@@ -11,6 +11,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
+	"se/internal/module/modname"
 	"se/internal/msg"
 	"se/internal/process"
 	"se/internal/testkit/hubkit"
@@ -26,7 +27,7 @@ func TestProcessPartWritesSteps(t *testing.T) {
 		}
 	}
 	seed(sampleModel("a"))
-	h := hubkit.New(t, process.ModuleName)
+	h := hubkit.New(t, modname.Process)
 	stop := Steps(tree, nil, h.Hub())
 	defer stop()
 	ids := func() []string {
@@ -56,7 +57,7 @@ func TestTheFirstSettingsWriteNoStepsAgain(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners{files.Root: "test"}})
 	_ = tree.Seed("se.yaml", []byte("project:\n  name: p\n"))
 	_ = tree.Seed("process/model.cue", []byte(sampleModel("a")))
-	h := hubkit.New(t, process.ModuleName)
+	h := hubkit.New(t, modname.Process)
 	defer Steps(tree, nil, h.Hub())()
 	_ = tree.Seed("process/model.cue", []byte(sampleModel("b")))
 	h.GivenMessages("settings/effective", &msg.Settings{Type: "settings", V: msg.Version("settings"), Key: process.SizeKey,
@@ -75,7 +76,7 @@ func TestTheStepsFollowTheSize(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	h := hubkit.New(t, process.ModuleName)
+	h := hubkit.New(t, modname.Process)
 	tell := func(source, value string) {
 		h.GivenMessages("settings/effective", &msg.Settings{Type: "settings", V: msg.Version("settings"), Key: process.SizeKey,
 			Value: value, Source: source, By: "se", Why: "a test"})
@@ -128,7 +129,7 @@ func TestTheStepsFollowASizeThatIsTheDefault(t *testing.T) {
 	if _, err := g.Commit("a step", sio.Trailers{{Key: "SE-Step", Value: "6.4"}}, []string{"se.yaml", "ch6/work-packages/a.md"}); err != nil {
 		t.Fatal(err)
 	}
-	h := hubkit.New(t, process.ModuleName)
+	h := hubkit.New(t, modname.Process)
 	tell := func(source string) {
 		h.GivenMessages("settings/effective", &msg.Settings{Type: "settings", V: msg.Version("settings"), Key: process.SizeKey,
 			Value: "small", Source: source, By: "se", Why: "a test"})
@@ -155,7 +156,7 @@ func TestTheStepsFollowASizeThatIsTheDefault(t *testing.T) {
 // A model that does not load has no steps, and findings/process says why: the steps of the last good model do not stay.
 func TestABrokenModelHasNoSteps(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners{files.Root: "test"}})
-	h := hubkit.New(t, process.ModuleName)
+	h := hubkit.New(t, modname.Process)
 	for _, c := range []struct {
 		src           string
 		steps, faults int
@@ -228,7 +229,7 @@ func TestProcessPartJudgesOutputs(t *testing.T) {
 		}
 	}
 	seed("process/model.cue", strings.Replace(sampleModel("a"), "owns:", "template: \"requirement\"\n\towns:", 1))
-	h := hubkit.New(t, process.ModuleName)
+	h := hubkit.New(t, modname.Process)
 	defer Steps(tree, nil, h.Hub())()
 	want := func(when string, ids ...string) {
 		t.Helper()

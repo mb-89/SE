@@ -17,7 +17,7 @@ import (
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
 	"se/internal/items"
-	"se/internal/learn"
+	"se/internal/module/modname"
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/sedoc"
@@ -128,7 +128,7 @@ func writers(t *testing.T) []writer {
 		x.Hub = testHub(t, clock.NewFake(time.Date(2026, 12, 23, 10, 0, 0, 0, time.UTC)))
 		h := busOf(t, x)
 		itemindex.Serve(t, h, x.Files, x.VCS)
-		p, err := h.Port(learn.ModuleName)
+		p, err := h.Port(modname.Learn)
 		if err != nil {
 			return err
 		}
@@ -137,12 +137,12 @@ func writers(t *testing.T) []writer {
 		return err
 	})
 	add("a setting set", "se.yaml", config, "learn.x:   3   # three\n", "learn.x: 4   # three\n", func(x sio.IO) error {
-		return x.Files.Update("se.yaml", settings.ModuleName, func(b []byte) ([]byte, error) {
+		return x.Files.Update("se.yaml", modname.Settings, func(b []byte) ([]byte, error) {
 			return settings.SetKey(b, "", "learn.x", &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!int", Value: "4"})
 		})
 	})
 	add("a trust recorded", "se.yaml", trust, "version: v1.0.0\n", "version: v1.0.0\n    trust:\n      version: v1.0.0\n      hash: ab\n", func(x sio.IO) error {
-		return x.Files.Update("se.yaml", settings.ModuleName, func(b []byte) ([]byte, error) {
+		return x.Files.Update("se.yaml", modname.Settings, func(b []byte) ([]byte, error) {
 			return sedoc.SetTrust(b, "acme", sedoc.Trust{Version: "v1.0.0", Hash: "ab"})
 		})
 	})
@@ -205,7 +205,7 @@ func show(s string) string {
 func writerWorld(t *testing.T, w writer, file string) (sio.IO, *files.Fake) {
 	t.Helper()
 	table := resolve.BuiltinTable()
-	owners := files.Owners{files.Root: sedoc.Owner, "docs/findings/": learn.ModuleName}
+	owners := files.Owners{files.Root: sedoc.Owner, "docs/findings/": modname.Learn}
 	for k, v := range table.Owners {
 		owners[k] = v
 	}

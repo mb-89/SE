@@ -7,14 +7,14 @@ import (
 	"testing"
 
 	sio "se/internal/io"
-	"se/internal/log"
+	"se/internal/module/modname"
 	"se/internal/msg"
 )
 
 // localNotes answers notes/local on the hub of x from the notes open, by id, as the store of this machine does.
 func localNotes(t *testing.T, x sio.IO, open map[string]string) {
 	t.Helper()
-	p, err := busOf(t, x).Port(log.ModuleName)
+	p, err := busOf(t, x).Port(modname.Log)
 	if err != nil {
 		t.Fatal(err)
 	}

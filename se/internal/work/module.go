@@ -17,7 +17,8 @@ import (
 	"se/internal/msg"
 	pstate "se/internal/state"
 	"se/internal/vc"
-	"se/internal/work/state"
+	"se/internal/work/counts"
+	wstate "se/internal/work/state"
 )
 
 // The names the module reads, writes and answers.
@@ -115,7 +116,7 @@ func (m *Module) Run() (stop func(), err error) {
 				derive(v)
 			}
 		}}
-	for _, name := range state.Counted() {
+	for _, name := range counts.Counted() {
 		watches[name] = m.count
 	}
 	var stops []func()
@@ -177,7 +178,7 @@ func (m *Module) setQ(q any, w Waiting) {
 
 // count writes work/state with the counts of v, a counted value that changed. It reads no other counted value again.
 func (m *Module) count(v sio.Value) {
-	c, err := state.Counts(v)
+	c, err := counts.Counts(v)
 	if err != nil {
 		return // a value of a newer version: the counts stay as they are
 	}
@@ -223,7 +224,7 @@ func (m *Module) Refresh(derive bool) error {
 // refresh is Refresh with the lock held.
 func (m *Module) refresh(derive bool) error {
 	if m.counts == nil {
-		c, err := state.ReadCounts(m.Port)
+		c, err := counts.ReadCounts(m.Port)
 		if err != nil {
 			return err
 		}
@@ -243,7 +244,7 @@ func (m *Module) refresh(derive bool) error {
 	}
 	w.Project, w.Flow = m.project(), m.flow()
 	var err error
-	if w.Part, err = state.Part(m.Port, m.counts); err != nil {
+	if w.Part, err = counts.Part(m.Port, m.counts); err != nil {
 		return err
 	}
 	if m.last != nil {
@@ -522,7 +523,7 @@ func (m *Module) answer() (Answer, error) {
 		}
 		return a, nil
 	}
-	v, err := m.Port.Read(state.Name)
+	v, err := m.Port.Read(counts.Name)
 	if err != nil {
 		return Answer{}, err
 	}
@@ -536,7 +537,7 @@ func (m *Module) answer() (Answer, error) {
 // fromValue gives the states that work/state holds: each step's state and the out-of-date steps, in model order.
 // It carries no reason. ok is false when work/state holds no step states.
 func fromValue(v sio.Value, steps []state.Step) (state.States, bool) {
-	of, _ := state.StepsOf(v)
+	of, _ := counts.StepsOf(v)
 	if len(of) == 0 {
 		return state.States{}, false
 	}

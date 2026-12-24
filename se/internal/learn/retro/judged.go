@@ -12,9 +12,9 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"se/internal/api"
 	"se/internal/errid"
 	"se/internal/msg"
+	"se/internal/said"
 )
 
 // judged is one finding as an agent gives it: with an action, or with a decision when two or more ways are good (F22.d).
@@ -202,7 +202,7 @@ func Judge(cs []Class, ds []Decision, text string, clean func(string) string) ([
 	dec := yaml.NewDecoder(bytes.NewReader([]byte(text)))
 	dec.KnownFields(true)
 	if err := dec.Decode(&in); err != nil && !errors.Is(err, io.EOF) {
-		return nil, nil, 0, refuse(api.YAMLCause(err))
+		return nil, nil, 0, refuse(said.YAMLCause(err))
 	}
 	if len(in) == 0 {
 		return nil, nil, 0, refuse("there is none")

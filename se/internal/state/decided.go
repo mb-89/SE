@@ -11,6 +11,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/keep"
+	"se/internal/module/modname"
 	"se/internal/process"
 	"se/internal/vc"
 )
@@ -133,14 +134,14 @@ func decide(x sio.IO, s Step, with Ending) (p string, undo func(), err error) {
 		rows = append(rows, decidedRow+strings.Join(row, " | ")+" |")
 	}
 	now := withRows(was, rows)
-	if err := keep.Replace(x.Files, p, process.ModuleName, was, now); err != nil {
+	if err := keep.Replace(x.Files, p, modname.Process, was, now); err != nil {
 		return "", undo, err
 	}
 	return p, func() { // where another hand wrote since then, its text stays
 		if was != nil {
-			_ = keep.Replace(x.Files, p, process.ModuleName, now, was)
+			_ = keep.Replace(x.Files, p, modname.Process, now, was)
 		} else if is, err := x.Files.Read(p); err == nil && bytes.Equal(is, now) {
-			_ = x.Files.Remove(p, process.ModuleName)
+			_ = x.Files.Remove(p, modname.Process)
 		}
 	}, nil
 }

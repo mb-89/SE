@@ -4,8 +4,8 @@ import (
 	"errors"
 
 	sio "se/internal/io"
+	"se/internal/module/modname"
 	"se/internal/msg"
-	"se/internal/settings"
 )
 
 // askDocs sends a request to the documents' part, the one writer of documents, and gives the lines of its answers.
@@ -13,7 +13,7 @@ func askDocs(x sio.IO, name string, args map[string]any) ([]string, error) {
 	if x.Hub == nil {
 		return nil, errors.New("SE's hub does not run")
 	}
-	p, err := x.Hub.Port(settings.ModuleName)
+	p, err := x.Hub.Port(modname.Settings)
 	if err != nil {
 		return nil, err
 	}

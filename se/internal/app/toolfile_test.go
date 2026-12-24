@@ -12,6 +12,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/harness"
 	"se/internal/io/programs"
+	"se/internal/module/modname"
 	"se/internal/msg"
 	"se/internal/toolfile"
 )
@@ -92,7 +93,7 @@ func TestCommandsInEachPlace(t *testing.T) {
 	if code, out, _ := run(x, "", "tool", "greeter", "sign"); code != 5 || !strings.Contains(out, "sign") {
 		t.Errorf("the person's own command: %d %q", code, out)
 	}
-	p, err := busOf(t, x).Port(toolfile.ModuleName)
+	p, err := busOf(t, x).Port(modname.Toolfile)
 	if err != nil {
 		t.Fatal(err)
 	}

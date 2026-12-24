@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"maps"
+	"se/internal/module/modname"
 	"se/internal/resolve"
 	"se/internal/testkit/fivesteps"
 	"se/internal/testkit/hubkit"
@@ -28,7 +29,6 @@ import (
 	"se/internal/items"
 	"se/internal/learn"
 	"se/internal/msg"
-	"se/internal/pages"
 	"se/internal/pages/data"
 	"se/internal/process"
 	"se/internal/settings"
@@ -125,8 +125,8 @@ func answering(t *testing.T, x sio.IO) (stop func()) {
 	x.Hub = busOf(t, x)
 	var stops []func()
 	for _, a := range append(Answerers(), // and those that the daemon adds
-		On(pages.ModuleName, func(p sio.HubPort, x sio.IO) (func(), error) { return data.ServeCockpit(p, x.VCS) }),
-		On(help.ModuleName, func(p sio.HubPort, x sio.IO) (func(), error) { return help.Serve(p, x.Files) })) {
+		On(modname.Pages, func(p sio.HubPort, x sio.IO) (func(), error) { return data.ServeCockpit(p, x.VCS) }),
+		On(modname.Help, func(p sio.HubPort, x sio.IO) (func(), error) { return help.Serve(p, x.Files) })) {
 		s, err := a.Serve(x)
 		if err != nil {
 			t.Fatalf("the answers of %s: %v", a.Module, err)
@@ -153,14 +153,14 @@ func daemon(t *testing.T, x sio.IO) {
 	for i := range steps {
 		ms[i] = &steps[i]
 	}
-	p, err := b.Port(process.ModuleName)
+	p, err := b.Port(modname.Process)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := p.Write("steps/resolved", ms...); err != nil {
 		t.Fatal(err)
 	}
-	sp, err := b.Port(settings.ModuleName)
+	sp, err := b.Port(modname.Settings)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -169,7 +169,7 @@ func daemon(t *testing.T, x sio.IO) {
 		t.Fatal(err)
 	}
 	t.Cleanup(owner)
-	vp, err := b.Port(vc.ModuleName)
+	vp, err := b.Port(modname.Vc)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -177,7 +177,7 @@ func daemon(t *testing.T, x sio.IO) {
 	w := vc.Workspace{Files: x.Files, VCS: x.VCS, IDs: vc.NewIDs(), By: files.Owners(resolve.BuiltinTable().Owners).Owner("se.yaml"),
 		Branches: vc.NewBranchIDs(),
 		Used: func(prefix string, ids []string) ([]string, int, error) {
-			return items.AskUsed(b, vc.ModuleName, prefix, ids)
+			return items.AskUsed(b, modname.Vc, prefix, ids)
 		}}
 	stopTake, err := vp.Answer("ids/take", func(ask msg.Message) ([]msg.Message, error) { return vc.TakeAsk(w, ask) })
 	if err != nil {

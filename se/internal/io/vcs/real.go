@@ -23,7 +23,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/files"
-	"se/internal/io/vcs/words"
+	"se/internal/io/vcs/gitwords"
 )
 
 // Real runs git in Dir. Env is added to the process environment (a test sets the author there). It keeps one git
@@ -195,7 +195,7 @@ func (r *Real) gitTo(o *capped, env, at []string, stdin string, args ...string) 
 	if err != nil {
 		msg := causeFirst(strings.TrimSpace(e.String()))
 		if strings.Contains(msg, "not a git repository") {
-			return "", words.ErrNoRepo
+			return "", gitwords.ErrNoRepo
 		}
 		if msg == "" {
 			msg = strings.TrimSpace(o.String())
@@ -622,7 +622,7 @@ func (r *Real) Tip(ref string) (string, error) {
 		ref = "HEAD"
 	}
 	id, err := r.id(ref)
-	if errors.Is(err, errMissing) || errors.Is(err, words.ErrNoRepo) {
+	if errors.Is(err, errMissing) || errors.Is(err, gitwords.ErrNoRepo) {
 		return "", fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
 	}
 	return id, err
@@ -660,7 +660,7 @@ func (r *Real) head(ref, at string) (sio.Commit, error) {
 
 // noCommit gives ErrNotFound for the error of a git log that says that ref has no commit; any other error stays.
 func noCommit(ref string, err error) error {
-	if s := err.Error(); errors.Is(err, words.ErrNoRepo) || strings.Contains(s, "unknown revision") || strings.Contains(s, "bad revision") ||
+	if s := err.Error(); errors.Is(err, gitwords.ErrNoRepo) || strings.Contains(s, "unknown revision") || strings.Contains(s, "bad revision") ||
 		strings.Contains(s, "ambiguous argument") || strings.Contains(s, "does not have any commits") {
 		return fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
 	}
@@ -818,7 +818,7 @@ func (r *Real) Tags() ([]sio.Tag, error) {
 		return nil, err
 	}
 	var tags []sio.Tag
-	for _, l := range words.Lines(out) {
+	for _, l := range gitwords.Lines(out) {
 		f := strings.Split(l, "\t")
 		if len(f) != 3 {
 			continue
@@ -1149,7 +1149,7 @@ func (r *Real) FastForward(branch, id string) error {
 			return &sio.Refused{Msg: branch + " is checked out in " + other.Dir + ", with changes that are not committed"}
 		}
 		if err := other.run("", "merge", "-q", "--ff-only", id); err != nil { // an untracked file is in the way
-			return &sio.Refused{Msg: branch + " is checked out in " + other.Dir + ", which cannot move: " + words.Line(err)}
+			return &sio.Refused{Msg: branch + " is checked out in " + other.Dir + ", which cannot move: " + gitwords.Line(err)}
 		}
 		return nil
 	}
@@ -1183,7 +1183,7 @@ func (r *Real) treeOn(branch string) (*Real, error) {
 		return nil, err
 	}
 	for _, tree := range strings.Split(out, "\n\n") {
-		ls := words.Lines(tree)
+		ls := gitwords.Lines(tree)
 		if len(ls) > 0 && slices.Contains(ls, "branch refs/heads/"+branch) &&
 			!slices.ContainsFunc(ls, func(l string) bool { return strings.HasPrefix(l, "prunable") }) {
 			return r.on(filepath.FromSlash(strings.TrimPrefix(ls[0], "worktree "))), nil
@@ -1198,14 +1198,14 @@ func (r *Real) BranchDelete(name string) error {
 
 func (r *Real) Branches() ([]string, error) {
 	out, err := r.git("", "for-each-ref", "--format=%(refname:short)", "--sort=refname", "refs/heads/")
-	return words.Lines(out), err
+	return gitwords.Lines(out), err
 }
 
 // Tips: see sio.VersionControl.
 func (r *Real) Tips() (map[string]string, error) {
 	out, err := r.git("", "for-each-ref", "--format=%(objectname) %(refname:short)", "refs/heads/")
 	tips := map[string]string{}
-	for _, l := range words.Lines(out) {
+	for _, l := range gitwords.Lines(out) {
 		if id, b, ok := strings.Cut(l, " "); ok {
 			tips[b] = id
 		}
@@ -1216,7 +1216,7 @@ func (r *Real) Tips() (map[string]string, error) {
 func (r *Real) Unpushed(base, branch string) ([]string, error) {
 	out, err := r.git("", "cherry", base, branch)
 	var ids []string
-	for _, l := range words.Lines(out) {
+	for _, l := range gitwords.Lines(out) {
 		if id, ok := strings.CutPrefix(l, "+ "); ok {
 			ids = append(ids, id)
 		}
@@ -1233,7 +1233,7 @@ func (r *Real) RemoteTags(url string) ([]sio.Tag, error) {
 	}
 	ids := map[string]string{}
 	peeled := map[string]bool{}
-	for _, l := range words.Lines(out) {
+	for _, l := range gitwords.Lines(out) {
 		id, ref, ok := strings.Cut(l, "\t")
 		name, isTag := strings.CutPrefix(ref, "refs/tags/")
 		if !ok || !isTag {

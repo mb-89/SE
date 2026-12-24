@@ -7,10 +7,10 @@ import (
 	"slices"
 	"strings"
 
-	"se/internal/api"
 	"se/internal/help"
 	"se/internal/pages/data"
 	"se/internal/pages/frame"
+	"se/internal/said"
 )
 
 // Name is the name of the page: se snapshot docs.
@@ -43,7 +43,7 @@ func chapters() []chapter {
 const (
 	PathFile = "stories/README.md"
 	PathKind = "kind: learning-path"
-	pathDir  = api.Source + "/blob/main/stories/"
+	pathDir  = said.Source + "/blob/main/stories/"
 	pathSlug = "learning-path"
 )
 

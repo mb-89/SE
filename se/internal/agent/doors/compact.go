@@ -13,7 +13,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/msg"
-	wstate "se/internal/work/state"
+	"se/internal/work/counts"
 )
 
 // rule is the restate rule: what is picked, the order, the caps and the words (D3). Go holds none of them.
@@ -40,7 +40,7 @@ func Restate(p sio.HubPort, source, pkg string, clock interface{ Now() time.Time
 		in["known"] = true
 		in["state"] = v.Messages[0]
 		if s, ok := v.Messages[0].(*msg.State); ok && clock != nil {
-			in["age"], _ = wstate.QueueAge(s, clock.Now())
+			in["age"], _ = counts.QueueAge(s, clock.Now())
 		}
 	}
 	picked, err := severities([]byte(rule))
@@ -53,7 +53,7 @@ func Restate(p sio.HubPort, source, pkg string, clock interface{ Now() time.Time
 		if err != nil {
 			return nil, err
 		}
-		if wstate.Settled(v) {
+		if counts.Settled(v) {
 			in["known"] = true
 		}
 		for _, m := range v.Messages {

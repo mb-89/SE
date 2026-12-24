@@ -5,11 +5,11 @@ import (
 	"testing"
 	"time"
 
-	"se/internal/checks"
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
+	"se/internal/module/modname"
 	"se/internal/msg"
 	"se/internal/settings"
 	"se/internal/testkit/hubkit"
@@ -45,7 +45,7 @@ func TestACommandSeesTheSettingsOfNow(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer stop()
-	raw, err := b.Port(checks.ModuleName)
+	raw, err := b.Port(modname.Checks)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +60,7 @@ func TestACommandSeesTheSettingsOfNow(t *testing.T) {
 		}
 		return fmt.Sprint(in["tests.quiet"].Value)
 	}
-	p, err := settings.Fresh(busHub{b}, "agent", c).Port(checks.ModuleName)
+	p, err := settings.Fresh(busHub{b}, "agent", c).Port(modname.Checks)
 	if err != nil {
 		t.Fatal(err)
 	}

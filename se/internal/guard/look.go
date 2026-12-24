@@ -10,11 +10,10 @@ import (
 	"sync"
 
 	sio "se/internal/io"
+	"se/internal/module/modname"
 	"se/internal/msg"
-	"se/internal/process"
 	"se/internal/process/guards/line"
 	"se/internal/process/guards/shell"
-	"se/internal/settings"
 )
 
 // The reader of lines knows the common programs that write a file. For any other one, the guarded files themselves tell what a call
@@ -199,15 +198,15 @@ func (e *Element) putBack(f sio.Files, p string, was []byte) string {
 	}
 	if err == nil {
 		to := refusedFolder + path.Base(p)
-		if err := f.Write(to, b, process.ModuleName); err != nil {
+		if err := f.Write(to, b, modname.Process); err != nil {
 			return "SE cannot keep the refused text (" + err.Error() + "), so " + p + " stays as the call left it: tell the person"
 		}
 		kept = ", and the refused text is in " + to
 	}
 	if was == nil {
-		err = f.Remove(p, settings.ModuleName)
+		err = f.Remove(p, modname.Settings)
 	} else {
-		err = f.Write(p, was, settings.ModuleName)
+		err = f.Write(p, was, modname.Settings)
 	}
 	if err != nil {
 		return "SE cannot put " + p + " back (" + err.Error() + "): tell the person" + kept

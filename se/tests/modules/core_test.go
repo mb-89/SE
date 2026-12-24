@@ -17,7 +17,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"se/internal/hub"
+	"se/internal/module/modname"
 	"se/internal/resolve"
 	"se/internal/testkit/real"
 )
@@ -34,7 +34,7 @@ func codeOf(t *testing.T) owners {
 	}
 	out := owners{}
 	for _, m := range ms {
-		if m.Element == hub.ModuleName || strings.Contains(m.Path(), "/internal/io/") { // the core and the doors, which it reaches the world through
+		if m.Element == modname.Hub || strings.Contains(m.Path(), "/internal/io/") { // the core and the doors, which it reaches the world through
 			continue
 		}
 		for _, d := range m.Code {

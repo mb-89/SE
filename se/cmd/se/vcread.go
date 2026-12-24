@@ -6,6 +6,7 @@ import (
 	"se/internal/io/vcs"
 	"se/internal/items"
 	"se/internal/module"
+	"se/internal/module/modname"
 	"se/internal/module/world"
 	"se/internal/msg"
 	"se/internal/resolve"
@@ -32,7 +33,7 @@ func gitOf(mem *files.Memory, top string) *vcs.Real {
 // startVCRead answers vc/read and ids/take on h over the Git g and the files of the workspace at top, and gives the
 // stop, which closes g.
 func startVCRead(g *vcs.Real, mem *files.Memory, env map[string]string, top string, h sio.Hub, ids *vc.IDs) func() {
-	p, err := h.Port(vc.ModuleName)
+	p, err := h.Port(modname.Vc)
 	if err != nil {
 		_ = g.Close()
 		return func() {}
@@ -56,7 +57,7 @@ func startVCRead(g *vcs.Real, mem *files.Memory, env map[string]string, top stri
 	w := vc.Workspace{Files: fs, VCS: g, IDs: ids, By: files.Owners(resolve.BuiltinTable().Owners).Owner("se.yaml"),
 		Branches: vc.NewBranchIDs(),
 		Used: func(prefix string, ids []string) ([]string, int, error) {
-			return items.AskUsed(h, vc.ModuleName, prefix, ids)
+			return items.AskUsed(h, modname.Vc, prefix, ids)
 		}}
 	stopTake, err := p.Answer("ids/take", func(ask msg.Message) ([]msg.Message, error) { return vc.TakeAsk(w, ask) })
 	if err != nil {

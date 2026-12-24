@@ -11,7 +11,7 @@ import (
 
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/io/vcs/words"
+	"se/internal/io/vcs/gitwords"
 	"se/internal/msg"
 	"se/internal/private"
 	"se/internal/process/guards/line"
@@ -197,7 +197,7 @@ func together(of map[string][]func() error) error {
 				}
 			}()
 			for _, push := range of[d] {
-				if err := push(); err != nil && !errors.Is(err, words.ErrNoRepo) { // no repository: git sends nothing
+				if err := push(); err != nil && !errors.Is(err, gitwords.ErrNoRepo) { // no repository: git sends nothing
 					errs[i] = err
 					return
 				}

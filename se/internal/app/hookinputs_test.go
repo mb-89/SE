@@ -17,6 +17,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
+	"se/internal/module/modname"
 	"se/internal/msg"
 	processpart "se/internal/process/part"
 	"se/internal/resolve"
@@ -355,7 +356,7 @@ func TestPromptTellsTheSuspects(t *testing.T) {
 	g := &asked{VersionControl: x.VCS}
 	o := WithCalls(x)
 	o.VCS = g
-	p, err := busOf(t, x).Port(checks.ModuleName)
+	p, err := busOf(t, x).Port(modname.Checks)
 	if err != nil {
 		t.Fatal(err)
 	}

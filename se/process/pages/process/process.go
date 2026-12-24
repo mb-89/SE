@@ -9,17 +9,17 @@ import (
 	"strconv"
 	"strings"
 
-	"se/internal/api"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/module/modname"
 	"se/internal/msg"
 	"se/internal/pages/data"
 	"se/internal/pages/frame"
-	steps "se/internal/process"
+	"se/internal/said"
 )
 
 // Name is the name of the page, se snapshot process: that of the module whose steps it shows.
-const Name = steps.ModuleName
+const Name = modname.Process
 
 // The values of the hub that the page reads.
 const (
@@ -257,7 +257,7 @@ func Content(m Model) frame.Page {
 	}
 	if s, ok := m.first(func(s Step) bool { return s.State == open && s.ID == about }); ok {
 		if m.Flow {
-			b.WriteString("Bless it in [the cockpit](" + api.Cockpit + ").\n\n")
+			b.WriteString("Bless it in [the cockpit](" + said.Cockpit + ").\n\n")
 		} else {
 			b.WriteString("Type in your terminal: `se " + s.ID + "`\n\n")
 		}

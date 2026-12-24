@@ -9,9 +9,9 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"se/internal/api"
 	"se/internal/errid"
 	"se/internal/msg"
+	"se/internal/said"
 )
 
 // Self is the component every project has: SE itself. Its modules are the built-in ones (MOD1.2 P1).
@@ -40,7 +40,7 @@ func ReadProject(data []byte) (Project, error) {
 		} `yaml:"components"`
 	}
 	if err := yaml.Unmarshal(data, &doc); err != nil {
-		return Project{}, msg.Refuse(errid.ResolveProject, "se.yaml does not read: "+api.YAMLCause(err),
+		return Project{}, msg.Refuse(errid.ResolveProject, "se.yaml does not read: "+said.YAMLCause(err),
 			"se.yaml is YAML; components.se.connect maps <module>.<port> to a name or a link",
 			"correct se.yaml")
 	}

@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"io"
 
-	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/harness"
+	"se/internal/module/modname"
 	"se/internal/msg"
 	"se/internal/release"
 	"se/internal/state"
@@ -62,7 +62,7 @@ func askSentinel(x sio.IO, a *msg.Action) (*msg.Verdict, error) {
 	if x.Hub == nil {
 		return nil, errors.New("no hub in this run")
 	}
-	p, err := x.Hub.Port(cli.ModuleName)
+	p, err := x.Hub.Port(modname.Shell)
 	if err != nil {
 		return nil, err
 	}

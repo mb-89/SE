@@ -16,8 +16,8 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
+	"se/internal/module/modname"
 	"se/internal/msg"
-	"se/internal/pages"
 	"se/internal/pages/forms/widgets"
 	"se/internal/resolve"
 	"se/internal/sedoc"
@@ -70,12 +70,12 @@ func newWorld(t *testing.T, project map[string]string) *world {
 		}
 		return p
 	}
-	stop, err := (&sedoc.Service{Files: tree, Clock: now, Std: std.FS}).Serve(port(sedoc.ModuleName))
+	stop, err := (&sedoc.Service{Files: tree, Clock: now, Std: std.FS}).Serve(port(modname.Sedoc))
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(stop)
-	w := &world{t: t, tree: tree, agent: port("agent"), learn: port("learn"), pages: &Workspace{Port: port(pages.ModuleName), Files: tree, Clock: now}}
+	w := &world{t: t, tree: tree, agent: port("agent"), learn: port("learn"), pages: &Workspace{Port: port(modname.Pages), Files: tree, Clock: now}}
 	if err := w.pages.load(); err != nil {
 		t.Fatal(err)
 	}

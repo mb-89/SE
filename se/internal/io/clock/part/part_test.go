@@ -8,6 +8,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/module"
+	"se/internal/module/modname"
 	"se/internal/msg"
 	"se/internal/testkit/hubkit"
 )
@@ -46,7 +47,7 @@ func viaHost(t *testing.T, b *hub.Bus, forwarded bool) sio.Hub {
 	if !forwarded {
 		return busHub{b}
 	}
-	hb, stop, err := hubkit.Machine(t, clock.NewFake(time.Date(2026, 12, 17, 9, 0, 30, 0, time.UTC))).Forwarded("/work/proj", busHub{b}, clock.ModuleName)
+	hb, stop, err := hubkit.Machine(t, clock.NewFake(time.Date(2026, 12, 17, 9, 0, 30, 0, time.UTC))).Forwarded("/work/proj", busHub{b}, modname.Clock)
 	if err != nil {
 		t.Fatal(err)
 	}

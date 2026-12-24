@@ -16,7 +16,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/items"
-	selog "se/internal/log"
+	"se/internal/module/modname"
 	"se/internal/msg"
 	processpart "se/internal/process/part"
 	"se/internal/resolve"
@@ -60,7 +60,7 @@ func (s *SE) Hook(t testing.TB, x sio.IO, event string) (code int, out, errs str
 		t.Fatal(err)
 	}
 	defer b.Close()
-	if p, err := b.Port(selog.ModuleName); err != nil {
+	if p, err := b.Port(modname.Log); err != nil {
 		t.Fatal(err)
 	} else if stop, err := p.Answer(guard.LogName, func(m msg.Message) ([]msg.Message, error) {
 		l := m.(*msg.Log)
@@ -83,7 +83,7 @@ func (s *SE) Hook(t testing.TB, x sio.IO, event string) (code int, out, errs str
 		}
 	}
 	// The owner of the settings, as the daemon starts it (cmd/se/settings.go): the levels of the rules come from it.
-	op, err := b.Port(settings.ModuleName)
+	op, err := b.Port(modname.Settings)
 	if err != nil {
 		t.Fatal(err)
 	}

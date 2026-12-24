@@ -26,6 +26,7 @@ import (
 	"se/internal/land"
 	"se/internal/learn"
 	retrospect "se/internal/learn/retro"
+	"se/internal/module/modname"
 	"se/internal/msg"
 	processpart "se/internal/process/part"
 	"se/internal/resolve"
@@ -195,7 +196,7 @@ func TestEachBlockedActHasItsWay(t *testing.T) {
 			}
 		}},
 		"settings.files": {edit: "se.yaml", way: func(t *testing.T, x sio.IO, _ *vcs.Fake) { // the person types se cfg set
-			h := hubkit.New(t, settings.ModuleName)
+			h := hubkit.New(t, modname.Settings)
 			stop, err := (&settings.Service{Port: h.Port(), Files: x.Files}).Serve(x.Clock)
 			if err != nil {
 				t.Fatal(err)
@@ -208,7 +209,7 @@ func TestEachBlockedActHasItsWay(t *testing.T) {
 			holds(t, x, "se.yaml", "rule.chk-035.level")
 		}},
 		"ids.ledger": {line: "echo REQ-AAAAA >> .se/ids.local", way: func(t *testing.T, x sio.IO, _ *vcs.Fake) {
-			ids, err := vc.Take(vc.Workspace{Files: x.Files, VCS: x.VCS, By: vc.ModuleName, Used: func(string, []string) ([]string, int, error) { return nil, 0, nil }}, "REQ", 1, "")
+			ids, err := vc.Take(vc.Workspace{Files: x.Files, VCS: x.VCS, By: modname.Vc, Used: func(string, []string) ([]string, int, error) { return nil, 0, nil }}, "REQ", 1, "")
 			if err != nil || len(ids) != 1 {
 				t.Fatalf("%v, %v", ids, err)
 			}

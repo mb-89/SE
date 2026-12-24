@@ -15,6 +15,7 @@ import (
 	"se/internal/learn"
 	"se/internal/learn/notes"
 	retrospect "se/internal/learn/retro"
+	"se/internal/module/modname"
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/state"
@@ -170,7 +171,7 @@ func keepNote(x sio.IO, words string) string {
 	if x.Harness != nil {
 		session = x.Harness.Caller(x.Env).Chat
 	}
-	p, err := x.Hub.Port(cli.ModuleName)
+	p, err := x.Hub.Port(modname.Shell)
 	if err == nil {
 		_, err = p.Call(notes.AddName, &msg.Request{Kind: notes.AddName, Actor: "agent", Session: session, Args: map[string]any{"text": words}})
 	}

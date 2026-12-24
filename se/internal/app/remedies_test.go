@@ -19,6 +19,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	"se/internal/help"
+	"se/internal/module/modname"
 	"se/internal/msg"
 	"se/internal/process"
 	"se/internal/resolve"
@@ -178,7 +179,7 @@ func (s source) rules() []string {
 func TestEachHelpLinkLeadsToItsEntry(t *testing.T) {
 	x, _ := world(t, true)
 	daemon(t, x)
-	shell, err := x.Hub.Port(cli.ModuleName)
+	shell, err := x.Hub.Port(modname.Shell)
 	if err != nil {
 		t.Fatal(err)
 	}

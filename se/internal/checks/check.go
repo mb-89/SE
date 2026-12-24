@@ -18,10 +18,12 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/io/vcs/words"
+	"se/internal/io/vcs/gitwords"
 	"se/internal/items"
 	"se/internal/learn/retro"
+	"se/internal/module/modname"
 	"se/internal/resolve"
+	"se/internal/spelling"
 	"se/internal/state"
 )
 
@@ -77,7 +79,7 @@ func Check(x sio.IO, args []string) cli.Answer {
 		if isDir(x.Files, p) {
 			tree, err := Tree(x.VCS)
 			if err != nil {
-				return cli.Fail(errid.VcGit, "cannot list the files to check ("+words.Line(err)+")", "se check <path>")
+				return cli.Fail(errid.VcGit, "cannot list the files to check ("+gitwords.Line(err)+")", "se check <path>")
 			}
 			folder = true
 			paths = slices.DeleteFunc(paths, func(q string) bool { return q == p })
@@ -107,7 +109,7 @@ func Check(x sio.IO, args []string) cli.Answer {
 		paths, err = Tree(x.VCS)
 	}
 	if err != nil {
-		return cli.Fail(errid.VcGit, "cannot list the files to check ("+words.Line(err)+")", "se check <path>")
+		return cli.Fail(errid.VcGit, "cannot list the files to check ("+gitwords.Line(err)+")", "se check <path>")
 	}
 	chat := x.Harness.Caller(x.Env).Chat
 	if release {
@@ -181,7 +183,7 @@ func nearest(x sio.IO, p, usage string) string {
 	if err != nil {
 		cwd = "."
 	}
-	near := cli.Near(path.Base(p), names)
+	near := spelling.Near(path.Base(p), names)
 	if len(near) == 0 {
 		return usage
 	}
@@ -220,7 +222,7 @@ func sinceHead(g sio.VersionControl) (changed []string, first bool, err error) {
 		changed, none = g.Untracked()
 		err = none
 	}
-	if errors.Is(none, words.ErrNoRepo) {
+	if errors.Is(none, gitwords.ErrNoRepo) {
 		err = sio.NotChecked{Input: "the Git repository", Remedy: "git init makes this folder a repository"}
 	}
 	return changed, first, err
@@ -351,7 +353,7 @@ func paths(x sio.IO, chat string, ps []string, tree, whole bool) (Result, error)
 	res, err := unfolded(x, chat, ps, tree, whole)
 	if x.Hub != nil && len(ps) > 0 {
 		// Without an answer there is no owner, and one that comes later reads each file after this run.
-		_, _ = items.AskRecord[Result](x.Hub, cli.ModuleName, chat, RunName, map[string]any{"paths": ps, "kept": true})
+		_, _ = items.AskRecord[Result](x.Hub, modname.Shell, chat, RunName, map[string]any{"paths": ps, "kept": true})
 	}
 	res.fold()
 	return res, err

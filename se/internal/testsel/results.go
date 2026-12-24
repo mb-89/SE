@@ -7,15 +7,15 @@ import (
 	"slices"
 	"strings"
 
-	"se/internal/checks"
 	sio "se/internal/io"
+	"se/internal/module/modname"
 	"se/internal/state"
 )
 
 const (
 	resultsDir    = ".se/results/"
 	resultsFormat = "results/1"
-	owner         = checks.ModuleName
+	owner         = modname.Checks
 )
 
 // Result is the result of one test (C10): its id (`<file>::<test>`, C19), "pass", "fail", "skip", "pending" (not

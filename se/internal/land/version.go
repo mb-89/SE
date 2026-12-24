@@ -9,7 +9,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/io/vcs/words"
+	"se/internal/io/vcs/gitwords"
 	"se/internal/state"
 )
 
@@ -68,7 +68,7 @@ func raise(x sio.IO, schema state.Schema, work, base, word string) (string, *cli
 	}
 	from, err := versionStart(x.VCS, work, base, p)
 	if err != nil {
-		return stop(cli.Fail(errid.VcGit, "cannot read "+work+" ("+words.Line(err)+")", "se push again"))
+		return stop(cli.Fail(errid.VcGit, "cannot read "+work+" ("+gitwords.Line(err)+")", "se push again"))
 	}
 	old, err := versionAt(x.VCS, from, p)
 	if err != nil {
@@ -82,7 +82,7 @@ func raise(x sio.IO, schema state.Schema, work, base, word string) (string, *cli
 		return format(now), nil
 	}
 	if _, dirty, err := local(x.VCS); err != nil {
-		return stop(cli.Fail(errid.VcGit, "cannot list the local changes ("+words.Line(err)+")", "se push again"))
+		return stop(cli.Fail(errid.VcGit, "cannot list the local changes ("+gitwords.Line(err)+")", "se push again"))
 	} else if b, _ := x.Files.Read(p); slices.Contains(dirty, p) && string(b) != format(next)+"\n" { // the raise would write over it; its own number is of a push that was ended
 		return stop(cli.Refuse(errid.LandUncommitted, p+" has a change that is not committed", "commit it, or take it back, then se push --bump "+word))
 	}
@@ -91,7 +91,7 @@ func raise(x sio.IO, schema state.Schema, work, base, word string) (string, *cli
 		return stop(cli.Fail(errid.StateWrite, "cannot write "+p+" ("+err.Error()+")", "se push again"))
 	}
 	if _, err := x.VCS.Commit("raise the version to "+format(next), nil, []string{p}); err != nil {
-		return stop(cli.Fail(errid.VcGit, "cannot commit "+p+" ("+words.Line(err)+")", "se push again"))
+		return stop(cli.Fail(errid.VcGit, "cannot commit "+p+" ("+gitwords.Line(err)+")", "se push again"))
 	}
 	return format(next), nil
 }

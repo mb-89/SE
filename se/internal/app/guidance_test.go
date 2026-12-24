@@ -6,9 +6,9 @@ import (
 	"testing"
 
 	"se/internal/agent"
+	"se/internal/module/modname"
 	"se/internal/msg"
 	"se/internal/process"
-	"se/internal/work"
 )
 
 // F8.a, F9: the session gets the guidance of the step in work from the installed process, each note with its text, and
@@ -41,13 +41,13 @@ func TestASessionHoldsTheGuidanceOfItsStep(t *testing.T) {
 	if len(notes) < 2 {
 		t.Fatalf("the installed process has the notes %v: this test compares nothing", notes)
 	}
-	write(process.ModuleName, agent.StepsName, ms...)
-	p, err := b.Port(agent.ModuleName)
+	write(modname.Process, agent.StepsName, ms...)
+	p, err := b.Port(modname.Agent)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, s := range steps {
-		write(work.ModuleName, agent.StateName, &msg.State{Type: "state", V: msg.Version("state"), Kind: "status", Values: map[string]any{"step": s.ID}})
+		write(modname.Work, agent.StateName, &msg.State{Type: "state", V: msg.Version("state"), Kind: "status", Values: map[string]any{"step": s.ID}})
 		at, lines, err := agent.StepContext(p)
 		if err != nil || at != s.ID || len(lines) == 0 {
 			t.Fatalf("step %s: %q %q %v", s.ID, at, lines, err)

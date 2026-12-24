@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"se/internal/errid"
+	"se/internal/spelling"
 )
 
 // Finding 12 of the wave 1 review: every answer line is one line, also when the cause holds git's text.
@@ -69,7 +70,7 @@ func TestRefusalLineHasID(t *testing.T) {
 func TestNear(t *testing.T) {
 	names := []string{".gitignore", "goals.md", "se.yaml"}
 	for name, want := range map[string]string{"goal.md": "goals.md", "se.yam": "se.yaml", "nofile.md": "", "x": ""} {
-		if got := strings.Join(Near(name, names), " "); got != want {
+		if got := strings.Join(spelling.Near(name, names), " "); got != want {
 			t.Errorf("%s: %q, want %q", name, got, want)
 		}
 	}

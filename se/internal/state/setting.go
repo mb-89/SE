@@ -14,13 +14,15 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/keep"
+	"se/internal/module/modname"
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/settings"
+	"se/internal/spelling"
 )
 
 const (
-	projectFile = settings.ProjectFile // se.yaml (DEC-U13)
+	projectFile = sio.ProjectFile // se.yaml (DEC-U13)
 	owner       = "work"
 )
 
@@ -187,7 +189,7 @@ func (s Schema) closest(name string) []string {
 			of[start] = append(of[start], k)
 		}
 	}
-	for _, start := range cli.Closest(name, slices.Sorted(maps.Keys(of))) {
+	for _, start := range spelling.Closest(name, slices.Sorted(maps.Keys(of))) {
 		near = append(near, of[start]...)
 	}
 	slices.Sort(near)
@@ -271,7 +273,7 @@ func Restored(x sio.IO, chat string) (lost string, err error) {
 	if x.Hub == nil {
 		return "", errors.New("the hub does not answer")
 	}
-	port, err := x.Hub.Port(settings.ModuleName)
+	port, err := x.Hub.Port(modname.Settings)
 	if err != nil {
 		return "", err
 	}
@@ -297,7 +299,7 @@ func Restored(x sio.IO, chat string) (lost string, err error) {
 	if len(b) == 0 {
 		return "", nil
 	}
-	err = keep.Replace(x.Files, p, settings.ModuleName, nil, b)
+	err = keep.Replace(x.Files, p, modname.Settings, nil, b)
 	if errors.Is(err, keep.ErrChanged) {
 		return "", nil // another call made it meanwhile
 	}

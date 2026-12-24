@@ -13,8 +13,8 @@ import (
 	"se/internal/keep"
 	"se/internal/learn"
 	"se/internal/learn/notes"
+	"se/internal/module/modname"
 	"se/internal/msg"
-	"se/internal/process"
 	"se/internal/state"
 	wstate "se/internal/work/state"
 )
@@ -122,7 +122,7 @@ func prepared(x sio.IO, s state.Step, model []state.Step, t cli.Term) (done func
 	if len(blank) > 0 {
 		b, err := r.With(file, blank)
 		if err == nil {
-			err = keep.Replace(x.Files, notesPath(s.ID), process.ModuleName, file, b)
+			err = keep.Replace(x.Files, notesPath(s.ID), modname.Process, file, b)
 		}
 		if err != nil {
 			return refuse("cannot write "+notesPath(s.ID)+" ("+err.Error()+")", "check the folder")
@@ -221,7 +221,7 @@ func readNow(x sio.IO, shown []notes.Open) error {
 			b = append(b, n.ID+"\n"...)
 		}
 	}
-	return x.Files.Write(shownPath, b, process.ModuleName)
+	return x.Files.Write(shownPath, b, modname.Process)
 }
 
 // keepSettled adds the text of each note to settledPath, with its answer, who gave it and when.
@@ -246,7 +246,7 @@ func keepSettled(x sio.IO, g state.Step, open []notes.Open, r notes.Report) erro
 			b = append(b, "- why: "+why+"\n"...)
 		}
 	}
-	return x.Files.Write(settledPath, b, process.ModuleName)
+	return x.Files.Write(settledPath, b, modname.Process)
 }
 
 // stepDone is se step done: the preparation of a gate still needs its open notes settled.

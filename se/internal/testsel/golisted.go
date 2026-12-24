@@ -11,10 +11,10 @@ import (
 	"sync"
 	"time"
 
-	"se/internal/checks"
 	sio "se/internal/io"
 	"se/internal/items"
 	"se/internal/module"
+	"se/internal/module/modname"
 )
 
 // This file keeps the last answer of go list for the hook after an edit. An edit inside a function changes nothing that
@@ -114,7 +114,7 @@ func since(x sio.IO, mark string) (items.Changes, error) {
 	if x.Hub == nil {
 		return items.Changes{}, sio.ErrNotFound
 	}
-	return items.AskRecord[items.Changes](x.Hub, checks.ModuleName, "", items.SinceName, map[string]any{items.FieldMark: mark})
+	return items.AskRecord[items.Changes](x.Hub, modname.Checks, "", items.SinceName, map[string]any{items.FieldMark: mark})
 }
 
 // files gives each file that a package or its tests are built from, with its package.

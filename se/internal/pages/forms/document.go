@@ -9,8 +9,8 @@ import (
 	"se/internal/api"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/module/modname"
 	"se/internal/msg"
-	"se/internal/pages"
 	"se/internal/pages/data"
 	"se/internal/pages/frame"
 	"se/internal/pages/review"
@@ -115,7 +115,7 @@ func (f folder) Write(name string, b []byte) error {
 	if err := (ignored{f.files}).Exclude(data.ReviewDir); err != nil {
 		return err
 	}
-	return f.files.Write(f.dir+name, b, pages.ModuleName)
+	return f.files.Write(f.dir+name, b, modname.Pages)
 }
 
 func (f folder) List() ([]string, error) {

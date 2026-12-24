@@ -2,10 +2,9 @@ package app
 
 import (
 	"se/internal/checks"
-	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/module/modname"
 	"se/internal/msg"
-	"se/internal/process"
 )
 
 // Answerer is one element's answers, given once per workspace: the module that must be installed, and
@@ -19,7 +18,7 @@ type Answerer struct {
 // the terminal of the caller, the caller's own process answers (here). The program that runs the parts adds the answers
 // of the other modules: the command line names no module that only answers requests (MOD1.9.3).
 func Answerers() []Answerer {
-	return []Answerer{On(process.ModuleName, serveNew), {checks.ModuleName, serveFirst}}
+	return []Answerer{On(modname.Process, serveNew), {modname.Checks, serveFirst}}
 }
 
 // On gives the answers of module that serve gives on the module's port. A run with no hub has none.
@@ -53,7 +52,7 @@ func derived(x sio.IO) {
 	if x.Hub == nil {
 		return
 	}
-	if p, err := x.Hub.Port(cli.ModuleName); err == nil {
+	if p, err := x.Hub.Port(modname.Shell); err == nil {
 		_, _ = p.Call(nextName, &msg.Request{Kind: nextName, Actor: "person"})
 	}
 }

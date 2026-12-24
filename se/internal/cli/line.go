@@ -18,7 +18,7 @@ import (
 	"se/internal/items/filter"
 	"se/internal/msg"
 	"se/internal/resolve"
-	wstate "se/internal/work/state"
+	wcounts "se/internal/work/counts"
 )
 
 // Line is the command line generated from the registry (RG1.2). Each tool that declares the place shell is the
@@ -673,7 +673,7 @@ func (l Line) status(f string, stdout, stderr io.Writer) int {
 	if s == nil {
 		s = &msg.State{Values: map[string]any{}}
 	}
-	if err := wstate.Critical(p, s); err != nil {
+	if err := wcounts.Critical(p, s); err != nil {
 		return refuse(stderr, err)
 	}
 	if err := l.inChat(p, s); err != nil {
@@ -681,7 +681,7 @@ func (l Line) status(f string, stdout, stderr io.Writer) int {
 	}
 	age := ""
 	if l.Clock != nil {
-		age, _ = wstate.QueueAge(s, l.Clock.Now())
+		age, _ = wcounts.QueueAge(s, l.Clock.Now())
 	}
 	if n, err := l.guardsOff(p); err != nil {
 		return refuse(stderr, err)

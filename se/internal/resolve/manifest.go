@@ -25,9 +25,9 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"se"
-	"se/internal/api"
 	"se/internal/errid"
 	"se/internal/msg"
+	"se/internal/said"
 )
 
 // Template is the template of a manifest.
@@ -315,11 +315,11 @@ func decode(path string, data []byte) (*Manifest, error) {
 	bad := func(cause, remedy string) (*Manifest, error) {
 		return nil, refuse(path, []broken{{field: "the file", cause: cause, remedy: remedy}})
 	}
-	dec := yaml.NewDecoder(bytes.NewReader(bytes.ReplaceAll(data, []byte("{cockpit}"), []byte(api.Cockpit))))
+	dec := yaml.NewDecoder(bytes.NewReader(bytes.ReplaceAll(data, []byte("{cockpit}"), []byte(said.Cockpit))))
 	dec.KnownFields(true)
 	var m Manifest
 	if err := dec.Decode(&m); err != nil {
-		cause := api.YAMLCause(err)
+		cause := said.YAMLCause(err)
 		if errors.Is(err, io.EOF) {
 			cause = "the file is empty"
 		}

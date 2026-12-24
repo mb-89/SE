@@ -13,24 +13,8 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/agent"
-	"se/internal/checks"
-	"se/internal/cli"
-	"se/internal/help"
-	"se/internal/hub"
-	"se/internal/install"
-	"se/internal/io/clock"
-	"se/internal/items"
-	"se/internal/learn"
-	selog "se/internal/log"
-	"se/internal/pages"
-	"se/internal/process"
+	"se/internal/module/modname"
 	"se/internal/resolve"
-	"se/internal/sedoc"
-	"se/internal/settings"
-	"se/internal/toolfile"
-	"se/internal/vc"
-	"se/internal/work"
 )
 
 // words are the constants that name a module and may, each with its reason: the word means something else, or the
@@ -253,7 +237,7 @@ import (
 )
 
 func f(h interface{ Port(string) (int, error) }) {
-	_, _ = h.Port(clock.ModuleName)
+	_, _ = h.Port(modname.Clock)
 	_, _ = h.Port(own.ModuleName)
 	_, _ = h.Port(tick.ModuleName)
 }
@@ -271,15 +255,15 @@ func f(h interface{ Port(string) (int, error) }) {
 // T2 of MOD1.8: each module's ModuleName is the element of its module.yaml.
 func TestNameIsDeclared(t *testing.T) {
 	got := map[string]string{
-		"internal/agent/module.yaml": agent.ModuleName, "internal/checks/module.yaml": checks.ModuleName,
-		"internal/cli/module.yaml": cli.ModuleName, "internal/help/module.yaml": help.ModuleName,
-		"internal/hub/module.yaml": hub.ModuleName, "internal/install/module.yaml": install.ModuleName,
-		"internal/io/clock/module.yaml": clock.ModuleName,
-		"internal/items/module.yaml":    items.ModuleName, "internal/learn/module.yaml": learn.ModuleName,
-		"internal/log/module.yaml": selog.ModuleName, "internal/pages/module.yaml": pages.ModuleName,
-		"internal/process/module.yaml": process.ModuleName, "internal/settings/module.yaml": settings.ModuleName,
-		"internal/sedoc/module.yaml":    sedoc.ModuleName,
-		"internal/toolfile/module.yaml": toolfile.ModuleName, "internal/vc/module.yaml": vc.ModuleName, "internal/work/module.yaml": work.ModuleName,
+		"internal/agent/module.yaml": modname.Agent, "internal/checks/module.yaml": modname.Checks,
+		"internal/cli/module.yaml": modname.Shell, "internal/help/module.yaml": modname.Help,
+		"internal/hub/module.yaml": modname.Hub, "internal/install/module.yaml": modname.Install,
+		"internal/io/clock/module.yaml": modname.Clock,
+		"internal/items/module.yaml":    modname.Items, "internal/learn/module.yaml": modname.Learn,
+		"internal/log/module.yaml": modname.Log, "internal/pages/module.yaml": modname.Pages,
+		"internal/process/module.yaml": modname.Process, "internal/settings/module.yaml": modname.Settings,
+		"internal/sedoc/module.yaml":    modname.Sedoc,
+		"internal/toolfile/module.yaml": modname.Toolfile, "internal/vc/module.yaml": modname.Vc, "internal/work/module.yaml": modname.Work,
 	}
 	ms := builtinModules(t)
 	if len(ms) != len(got) {

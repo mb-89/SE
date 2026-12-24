@@ -21,9 +21,9 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/module/modname"
 	"se/internal/msg"
 	"se/internal/private"
-	"se/internal/process"
 	"se/internal/process/guards/line"
 	"se/internal/process/guards/shell"
 	"se/internal/resolve"
@@ -39,7 +39,7 @@ const (
 )
 
 // Instance is the module of the wiring that answers guard/check.
-const Instance = process.ModuleName
+const Instance = modname.Process
 
 // Element is the sentinel: the sentinel rules of all manifests, what they match and the port it answers on.
 type Element struct {

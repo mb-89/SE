@@ -9,16 +9,16 @@ import (
 	"slices"
 	"strings"
 
-	"se/internal/agent"
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/module/modname"
 	"se/internal/msg"
 	"se/internal/resolve"
 )
 
 // instance is the hook client's instance in the wiring.
-const instance = agent.ModuleName
+const instance = modname.Agent
 
 // prefix starts the name of each of SE's typed commands: the plugin se.
 const prefix = "se:"

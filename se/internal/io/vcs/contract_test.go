@@ -15,7 +15,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
-	"se/internal/io/vcs/words"
+	"se/internal/io/vcs/gitwords"
 	"se/internal/resolve"
 )
 
@@ -715,7 +715,7 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		}
 		r.head("origin", "main")
 		want("main", "backup") // origin/HEAD beats init.defaultBranch
-		if _, _, err := make(t).norepo(t).DefaultBranch(); !errors.Is(err, words.ErrNoRepo) {
+		if _, _, err := make(t).norepo(t).DefaultBranch(); !errors.Is(err, gitwords.ErrNoRepo) {
 			t.Fatalf("not a repository: %v", err)
 		}
 	})
@@ -734,7 +734,7 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		if other, err := r.g.SetHook("commit-msg", mine); other != ".husky" || err != nil {
 			t.Fatalf("a folder of hooks: %q %v; want its name", other, err)
 		}
-		if _, err := make(t).norepo(t).SetHook("pre-push", mine); !errors.Is(err, words.ErrNoRepo) {
+		if _, err := make(t).norepo(t).SetHook("pre-push", mine); !errors.Is(err, gitwords.ErrNoRepo) {
 			t.Fatalf("not a repository: %v", err)
 		}
 	})
@@ -743,7 +743,7 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		if on, err := r.g.Shallow(); on || err != nil {
 			t.Fatalf("%v %v", on, err)
 		}
-		if _, err := r.norepo(t).Shallow(); !errors.Is(err, words.ErrNoRepo) {
+		if _, err := r.norepo(t).Shallow(); !errors.Is(err, gitwords.ErrNoRepo) {
 			t.Fatalf("not a repository: %v", err)
 		}
 	})
@@ -1576,13 +1576,13 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 	})
 	t.Run("not a repository", func(t *testing.T) {
 		g := make(t).norepo(t)
-		if _, err := g.Log("HEAD"); !errors.Is(err, words.ErrNoRepo) || err.Error() != "no git repository here" {
+		if _, err := g.Log("HEAD"); !errors.Is(err, gitwords.ErrNoRepo) || err.Error() != "no git repository here" {
 			t.Fatalf("got %v", err)
 		}
-		if _, err := g.Show("HEAD", "a.md"); !errors.Is(err, words.ErrNoRepo) {
+		if _, err := g.Show("HEAD", "a.md"); !errors.Is(err, gitwords.ErrNoRepo) {
 			t.Fatalf("show: %v", err)
 		}
-		if _, err := g.Files("HEAD"); !errors.Is(err, words.ErrNoRepo) {
+		if _, err := g.Files("HEAD"); !errors.Is(err, gitwords.ErrNoRepo) {
 			t.Fatalf("files: %v", err)
 		}
 		if _, err := g.Head("HEAD"); !errors.Is(err, sio.ErrNotFound) { // a folder with no repository has no commit

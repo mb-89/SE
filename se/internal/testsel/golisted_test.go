@@ -14,6 +14,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/programs"
 	"se/internal/items"
+	"se/internal/module/modname"
 	"se/internal/msg"
 )
 
@@ -37,7 +38,7 @@ func TestTheHookAfterAnEditKeepsTheGoList(t *testing.T) {
 		starts++
 		return sio.Result{Stdout: list}
 	})
-	port, err := x.Hub.Port(items.ModuleName)
+	port, err := x.Hub.Port(modname.Items)
 	if err != nil {
 		t.Fatal(err)
 	}

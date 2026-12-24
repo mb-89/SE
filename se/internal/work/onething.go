@@ -8,7 +8,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/msg"
-	"se/internal/work/state"
+	"se/internal/work/counts"
 )
 
 // Need is the one decision that waits for the person (F7.e). Its zero value says that SE does not know.
@@ -23,7 +23,7 @@ type Need struct {
 // OneThing gives the need from v, the value work/packages, which se-flow read at the time read. It counts what Q counts.
 // When more than one issue waits, it names none: se-flow has the order of the queue, and SE makes no second one.
 func OneThing(v sio.Value, read time.Time) Need {
-	q, err := state.Queue(v)
+	q, err := counts.Queue(v)
 	if err != nil { // a newer SE wrote it
 		return unknown(err)
 	}

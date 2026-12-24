@@ -18,7 +18,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/files"
-	"se/internal/io/vcs/words"
+	"se/internal/io/vcs/gitwords"
 )
 
 // The fake is one commit graph: every commit of a machine, of the machines cloned from it or made by New, and of
@@ -227,7 +227,7 @@ func (f *Fake) under(prefix string) map[string]string {
 func (f *Fake) AddRemote(name, url string) error {
 	defer f.lock()()
 	if !f.repo {
-		return words.ErrNoRepo
+		return gitwords.ErrNoRepo
 	}
 	if _, ok := f.remotes[name]; ok {
 		return fmt.Errorf("error: remote %s already exists.", name)
@@ -251,7 +251,7 @@ func (f *Fake) tip() string { return f.refs[f.headRef()] }
 // a tag or a commit id. "<ref>~<n>" is the n-th first parent of ref.
 func (f *Fake) resolve(ref string) (string, error) {
 	if !f.repo {
-		return "", words.ErrNoRepo
+		return "", gitwords.ErrNoRepo
 	}
 	if of, up, ok := strings.Cut(ref, "~"); ok {
 		id, err := f.resolve(of)
@@ -325,7 +325,7 @@ func (f *Fake) add(parents []string, message string, tree map[string][]byte, cha
 // commit commits tree on HEAD.
 func (f *Fake) commit(message string, tree map[string][]byte, allowEmpty bool) (string, error) {
 	if !f.repo {
-		return "", words.ErrNoRepo
+		return "", gitwords.ErrNoRepo
 	}
 	parent := f.tip()
 	changed := diff(f.treeOf(parent), tree)
@@ -353,7 +353,7 @@ func (f *Fake) CommitAll(message string, allowEmpty bool) (string, error) {
 func (f *Fake) Commit(message string, trailers sio.Trailers, paths []string) (string, error) {
 	defer f.lock()()
 	if !f.repo {
-		return "", words.ErrNoRepo
+		return "", gitwords.ErrNoRepo
 	}
 	now := f.Tree.Snapshot()
 	tree := maps.Clone(f.treeOf(f.tip()))
@@ -588,7 +588,7 @@ func (f *Fake) Files(ref string) ([]string, error) {
 func (f *Fake) Tags() ([]sio.Tag, error) {
 	defer f.lock()()
 	if !f.repo {
-		return nil, words.ErrNoRepo
+		return nil, gitwords.ErrNoRepo
 	}
 	return tagList(f.under("refs/tags/"), nil), nil
 }
@@ -633,7 +633,7 @@ func (f *Fake) Unmerged() ([]string, error) {
 func (f *Fake) Untracked() ([]string, error) {
 	defer f.lock()()
 	if !f.repo {
-		return nil, words.ErrNoRepo
+		return nil, gitwords.ErrNoRepo
 	}
 	head := f.treeOf(f.tip())
 	var out []string
@@ -652,7 +652,7 @@ func (f *Fake) Stage(p string) { f.index = append(f.index, p) }
 // Staged gives the paths of Stage that the working tree has otherwise than HEAD.
 func (f *Fake) Staged() ([]string, error) {
 	if !f.repo {
-		return nil, words.ErrNoRepo
+		return nil, gitwords.ErrNoRepo
 	}
 	return slices.DeleteFunc(diff(f.treeOf(f.tip()), f.Tree.Snapshot()), func(p string) bool {
 		return !slices.Contains(f.index, p) || f.Tree.IsLocal(p)
@@ -681,7 +681,7 @@ func (f *Fake) Uncommitted() (untracked, changed []string, err error) {
 func (f *Fake) Tracked(p string) (bool, error) {
 	defer f.lock()()
 	if !f.repo {
-		return false, words.ErrNoRepo
+		return false, gitwords.ErrNoRepo
 	}
 	_, ok := f.treeOf(f.tip())[path.Clean(p)]
 	return ok, nil
@@ -711,7 +711,7 @@ func (f *Fake) New(dir string) (sio.VersionControl, error) {
 func (f *Fake) Branch() (string, error) {
 	defer f.lock()()
 	if !f.repo {
-		return "", words.ErrNoRepo
+		return "", gitwords.ErrNoRepo
 	}
 	if f.head == "HEAD" {
 		return "", fmt.Errorf("fatal: ref HEAD is not a symbolic ref")
@@ -722,7 +722,7 @@ func (f *Fake) Branch() (string, error) {
 func (f *Fake) Branches() ([]string, error) {
 	defer f.lock()()
 	if !f.repo {
-		return nil, words.ErrNoRepo
+		return nil, gitwords.ErrNoRepo
 	}
 	return slices.Sorted(maps.Keys(f.under("refs/heads/"))), nil
 }
@@ -731,7 +731,7 @@ func (f *Fake) Branches() ([]string, error) {
 func (f *Fake) Tips() (map[string]string, error) {
 	defer f.lock()()
 	if !f.repo {
-		return nil, words.ErrNoRepo
+		return nil, gitwords.ErrNoRepo
 	}
 	return f.under("refs/heads/"), nil
 }
@@ -741,7 +741,7 @@ func (f *Fake) Tips() (map[string]string, error) {
 func (f *Fake) Checkout(ref string) error {
 	defer f.lock()()
 	if !f.repo {
-		return words.ErrNoRepo
+		return gitwords.ErrNoRepo
 	}
 	id, branch := f.refs["refs/heads/"+ref]
 	if !branch && f.graph.commits[ref] == nil {
@@ -795,7 +795,7 @@ func (f *Fake) put(tree map[string][]byte, paths []string) {
 func (f *Fake) CheckoutNew(branch string) error {
 	defer f.lock()()
 	if !f.repo {
-		return words.ErrNoRepo
+		return gitwords.ErrNoRepo
 	}
 	if _, ok := f.refs["refs/heads/"+branch]; ok {
 		return fmt.Errorf("fatal: a branch named '%s' already exists", branch)
@@ -826,7 +826,7 @@ func (f *Fake) SetShallow(on bool) {
 func (f *Fake) Cut() (string, error) {
 	defer f.lock()()
 	if !f.repo {
-		return "", words.ErrNoRepo
+		return "", gitwords.ErrNoRepo
 	}
 	return f.cut, nil
 }
@@ -849,7 +849,7 @@ func (f *Fake) parents(id string) []string {
 func (f *Fake) DefaultBranch() (string, string, error) {
 	defer f.lock()()
 	if !f.repo {
-		return "", "", words.ErrNoRepo
+		return "", "", gitwords.ErrNoRepo
 	}
 	branch := f.heads["origin"]
 	for _, b := range []string{f.config["init.defaultBranch"], "main", "master"} {
@@ -871,7 +871,7 @@ func (f *Fake) DefaultBranch() (string, string, error) {
 func (f *Fake) Stash() error {
 	defer f.lock()()
 	if !f.repo {
-		return words.ErrNoRepo
+		return gitwords.ErrNoRepo
 	}
 	head := f.treeOf(f.tip())
 	now := f.Tree.Snapshot()
@@ -910,7 +910,7 @@ func (f *Fake) Unstash() error {
 // to none.
 func (f *Fake) far(remote string) (*Bare, string, error) {
 	if !f.repo {
-		return nil, "", words.ErrNoRepo
+		return nil, "", gitwords.ErrNoRepo
 	}
 	url, ok := f.remotes[remote]
 	if !ok {
@@ -1001,7 +1001,7 @@ func (f *Fake) Fetch(remote, branch string) error {
 func (f *Fake) Remotes() ([]sio.Remote, error) {
 	defer f.lock()()
 	if !f.repo {
-		return nil, words.ErrNoRepo
+		return nil, gitwords.ErrNoRepo
 	}
 	out := []sio.Remote{}
 	for _, n := range slices.Sorted(maps.Keys(f.remotes)) {
@@ -1039,7 +1039,7 @@ func (f *Fake) Merge(ref, message string, trailers sio.Trailers) (string, []stri
 func (f *Fake) MergeInto(branch, into, message string, trailers sio.Trailers) (string, []string, error) {
 	defer f.lock()()
 	if !f.repo {
-		return "", nil, words.ErrNoRepo
+		return "", nil, gitwords.ErrNoRepo
 	}
 	if into == f.head || f.inWorktree(into) {
 		return "", nil, fmt.Errorf("fatal: %s is checked out", into)
@@ -1112,7 +1112,7 @@ func (f *Fake) FastForward(branch, id string) error {
 	old, ok := f.refs["refs/heads/"+branch]
 	switch {
 	case !f.repo:
-		return words.ErrNoRepo
+		return gitwords.ErrNoRepo
 	case branch == "HEAD":
 		return fmt.Errorf("fatal: no branch %s", branch)
 	case !ok && f.graph.commits[id] != nil: // a missing branch starts at id
@@ -1132,7 +1132,7 @@ func (f *Fake) BranchDelete(name string) error {
 	defer f.lock()()
 	switch _, ok := f.refs["refs/heads/"+name]; {
 	case !f.repo:
-		return words.ErrNoRepo
+		return gitwords.ErrNoRepo
 	case !ok:
 		return fmt.Errorf("error: branch '%s' not found", name)
 	case name == f.head || f.inWorktree(name):
@@ -1281,7 +1281,7 @@ func (f *Fake) Release(url, tag string, tree map[string]string) string {
 func (f *Fake) AddWorktree(dir, branch, base string) error {
 	defer f.lock()()
 	if !f.repo {
-		return words.ErrNoRepo
+		return gitwords.ErrNoRepo
 	}
 	dir = filepath.Clean(dir)
 	if _, ok := f.worktrees[dir]; ok {

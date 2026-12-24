@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"se/internal/resolve"
+	"se/internal/spelling"
 )
 
 // The tests of RG1.4: input is corrected only when one reading is certain (F33).
@@ -47,7 +48,7 @@ func TestLetterCaseWins(t *testing.T) {
 	if got := resolve.Readings("ERROR", []string{"errors", "error"}); !slices.Equal(got, []string{"error"}) {
 		t.Errorf("ERROR: %v, want error", got)
 	}
-	if resolve.Distance("ab", "ba") != 1 || resolve.Distance("scope", "scop") != 1 || resolve.Distance("a", "abc") != 2 {
+	if spelling.Distance("ab", "ba") != 1 || spelling.Distance("scope", "scop") != 1 || spelling.Distance("a", "abc") != 2 {
 		t.Error("Distance is not the optimal string alignment distance")
 	}
 }

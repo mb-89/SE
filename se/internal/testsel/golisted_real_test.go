@@ -17,6 +17,7 @@ import (
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
 	"se/internal/items"
+	"se/internal/module/modname"
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/testkit/hubkit"
@@ -72,7 +73,7 @@ func TestRealAKeptGoListIsThatOfGo(t *testing.T) {
 		return hubkit.Machine(t, c).Own(c, "test", hubkit.Contracts(t), hub.Options{})
 	})
 	t.Cleanup(h.Close)
-	port, err := h.Port(items.ModuleName)
+	port, err := h.Port(modname.Items)
 	if err != nil {
 		t.Fatal(err)
 	}

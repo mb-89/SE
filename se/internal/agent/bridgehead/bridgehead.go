@@ -22,6 +22,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/harness"
 	"se/internal/io/releases"
+	"se/internal/module/modname"
 	"se/internal/msg"
 	"se/internal/process/guards/line"
 	"se/internal/resolve"
@@ -29,7 +30,7 @@ import (
 )
 
 // Instance is the element instance of the client in the wiring.
-const Instance = agent.ModuleName
+const Instance = modname.Agent
 
 // Wait is how long a call waits for its answer (AB1 D2).
 const Wait = 2 * time.Second

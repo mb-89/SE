@@ -11,6 +11,7 @@ import (
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/module/modname"
 	"se/internal/msg"
 	"se/internal/msg/contract"
 	"se/internal/testkit/hubkit"
@@ -118,7 +119,7 @@ func TestAStepCostsItsChange(t *testing.T) {
 		}
 		t.Cleanup(stays.Close)
 		seed(t, stays, open)
-		p, err := stays.Port(work.ModuleName)
+		p, err := stays.Port(modname.Work)
 		if err != nil {
 			t.Fatal(err)
 		}

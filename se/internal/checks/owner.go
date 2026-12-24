@@ -16,13 +16,12 @@ import (
 	"time"
 
 	"se/internal/api"
-	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/items"
+	"se/internal/module/modname"
 	"se/internal/msg"
-	"se/internal/settings"
 	"se/internal/state"
 )
 
@@ -390,7 +389,7 @@ func (o *Owner) nodes() []Node {
 // the modules, the process with its templates, and what Git ignores.
 func restsOn(p string) bool {
 	dir, base := path.Dir(p)+"/", path.Base(p)
-	return !items.Planted(p) && (p == settings.ProjectFile || p == modulesPath || base == manifestName || base == ".gitignore" ||
+	return !items.Planted(p) && (p == sio.ProjectFile || p == modulesPath || base == manifestName || base == ".gitignore" ||
 		dir == state.ModelPath && path.Ext(p) == ".cue" || dir == templatesDir && path.Ext(p) == ".md")
 }
 
@@ -842,7 +841,7 @@ func askOwner(x sio.IO, chat string, args map[string]any) (Result, bool) {
 	args = maps.Clone(args)
 	least, at := -1, time.Time{} // the fewest files that were due, and since when
 	for {
-		res, err := items.AskRecord[Result](x.Hub, cli.ModuleName, chat, RunName, args)
+		res, err := items.AskRecord[Result](x.Hub, modname.Shell, chat, RunName, args)
 		if err != nil || res.Due == 0 || args["trace"] != nil || args["looks"] != nil {
 			return res, err == nil && res.Due == 0
 		}

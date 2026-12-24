@@ -13,6 +13,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/learn"
+	"se/internal/module/modname"
 	"se/internal/msg"
 	"se/internal/process"
 	"se/internal/state"
@@ -178,7 +179,7 @@ func withoutBacklog(x sio.IO, b process.Brief, clipped []string, cut func(string
 			gone = append(gone, p)
 		case !bytes.Equal(out, page):
 			c := process.Copy{Page: p, At: dir + "/" + p}
-			if err := x.Files.Write(c.At, out, process.ModuleName); err != nil {
+			if err := x.Files.Write(c.At, out, modname.Process); err != nil {
 				return nil, nil, err
 			}
 			copies = append(copies, c)
@@ -196,13 +197,13 @@ func emptied(f sio.Files, dir string) error {
 	}
 	for _, n := range names {
 		p := dir + "/" + n
-		if f.Remove(p, process.ModuleName) == nil {
+		if f.Remove(p, modname.Process) == nil {
 			continue
 		}
 		if err := emptied(f, p); err != nil { // a folder with files in it
 			return err
 		}
-		if err := f.Remove(p, process.ModuleName); err != nil {
+		if err := f.Remove(p, modname.Process); err != nil {
 			return err
 		}
 	}

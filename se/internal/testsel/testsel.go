@@ -20,6 +20,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/module/modname"
 	"se/internal/state"
 )
 
@@ -454,7 +455,7 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	more.partly = len(ask.Cases) > 0
 	if x.Hub != nil && more.proves() { // it starts while the tests run, for what comes after them needs it
 		up := make(chan bool)
-		go func() { defer close(up); _, _ = x.Hub.Port(checks.ModuleName) }()
+		go func() { defer close(up); _, _ = x.Hub.Port(modname.Checks) }()
 		defer func() { <-up }()
 	}
 	o, err := selectTests(x, ask, "HEAD", changed, again, tree, progress, more)
@@ -612,7 +613,7 @@ func (k *Kept) AfterChange(x sio.IO, _, p string) ([]api.Finding, string) {
 func effectiveMode(x sio.IO) Mode {
 	v := sio.Value{Name: SettingsName}
 	if x.Hub != nil {
-		if port, err := x.Hub.Port(checks.ModuleName); err == nil {
+		if port, err := x.Hub.Port(modname.Checks); err == nil {
 			if got, err := port.Read(SettingsName); err == nil {
 				v = got
 			}

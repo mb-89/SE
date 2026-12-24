@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"se/internal/hub"
+	"se/internal/module/modname"
 	"se/internal/resolve"
 )
 
@@ -25,7 +26,7 @@ func TestCoreNamesNoModule(t *testing.T) {
 	}
 	code := map[string]string{} // package path -> module
 	for _, m := range ms {
-		if m.Element == hub.ModuleName { // the hub is the core; its module.yaml declares its machine findings (HUB1.9)
+		if m.Element == modname.Hub { // the hub is the core; its module.yaml declares its machine findings (HUB1.9)
 			continue
 		}
 		for _, d := range m.Code {

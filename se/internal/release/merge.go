@@ -8,15 +8,15 @@ import (
 	"fmt"
 	"strings"
 
-	"se/internal/checks"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/module/modname"
 	"se/internal/msg"
 )
 
 // The names of the instance checks in the wiring.
 const (
-	Instance     = checks.ModuleName
+	Instance     = modname.Checks
 	StartName    = "release/start"
 	StatusName   = "release/status"
 	SettingsName = "settings/effective"

@@ -16,12 +16,12 @@ import (
 	"cuelang.org/go/cue/format"
 
 	"se/internal/api"
-	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/sedoc"
 	"se/internal/settings"
+	"se/internal/spelling"
 )
 
 // SettingsName is the value of the effective settings that help reads (the wiring, help.settings).
@@ -31,7 +31,7 @@ const SettingsName = settings.Name
 func label(source string) string {
 	switch source {
 	case settings.FromProject:
-		return settings.ProjectFile
+		return sio.ProjectFile
 	case settings.FromSession:
 		return "chat"
 	}
@@ -103,7 +103,7 @@ func Resolve(ss []*msg.Settings, es []Entry, ts Templates, question string) (*ms
 		if firsts[first] {
 			return closest("setting "+w, settings.Closest(keys, w)), true
 		}
-		if near := cli.Near(w, keys); len(near) > 0 {
+		if near := spelling.Near(w, keys); len(near) > 0 {
 			return closest("setting or template field "+w, near), true
 		}
 	}

@@ -5,6 +5,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/module"
+	"se/internal/module/modname"
 )
 
 // Run is the part of the clock module (MOD1.16): it writes clock/minute in each workspace. The writers stop with their
@@ -18,7 +19,7 @@ func Run(h module.Host) (func(), error) {
 // until its stop. It is the one writer of clock/minute in a running SE.
 func Minutes(c sio.Clock) func(top string, h sio.Hub) func() {
 	return func(_ string, h sio.Hub) func() {
-		p, err := h.Port(clock.ModuleName)
+		p, err := h.Port(modname.Clock)
 		if err != nil {
 			return func() {}
 		}

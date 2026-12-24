@@ -20,6 +20,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/programs"
+	"se/internal/module/modname"
 	"se/internal/resolve"
 	"se/internal/testkit/real"
 )
@@ -214,7 +215,7 @@ func TestTheCoreNamesNoModule(t *testing.T) {
 	}
 	var modules []string
 	for _, m := range ms {
-		if m.Element != hub.ModuleName && !strings.Contains(m.Path(), "/internal/io/") { // the hub is the core, and reaches the world through the doors
+		if m.Element != modname.Hub && !strings.Contains(m.Path(), "/internal/io/") { // the hub is the core, and reaches the world through the doors
 			modules = append(modules, m.Element)
 		}
 	}

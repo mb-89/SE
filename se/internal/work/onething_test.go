@@ -9,6 +9,7 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/msg"
+	"se/internal/work/counts"
 	"se/internal/work/state"
 )
 
@@ -97,7 +98,7 @@ func TestTheNeedAndQAgree(t *testing.T) {
 		if n.Line() != c.want {
 			t.Errorf("%q; want %q", n.Line(), c.want)
 		}
-		q, _ := state.Queue(c.v)
+		q, _ := counts.Queue(c.v)
 		if count, _ := q.(int); (count > 0) != (n.Waiting > 0) || n.Waiting != count {
 			t.Errorf("Q is %v and the need counts %d", q, n.Waiting)
 		}

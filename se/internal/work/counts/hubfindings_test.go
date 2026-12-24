@@ -1,4 +1,4 @@
-package state
+package counts
 
 import (
 	"slices"
@@ -26,7 +26,7 @@ func TestCCountHasHubFindings(t *testing.T) {
 }
 
 // While a writer of findings has not written yet, nobody knows what it will find: the zero counts stay "?", and the
-// finding that is there counts. Once each writer that writes at the start of a workspace wrote its set, they are 0.
+// finding that is there  Once each writer that writes at the start of a workspace wrote its set, they are 0.
 func TestCountsAreUnknownUntilEachWriterWrote(t *testing.T) {
 	h := hubkit.New(t, instance)
 	h.GivenMessages("findings/hub", &msg.Finding{Type: "finding", V: msg.Version("finding"), ID: "hub.port.taken",

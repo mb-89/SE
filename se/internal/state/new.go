@@ -14,11 +14,11 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/releases"
-	"se/internal/io/vcs/words"
+	"se/internal/io/vcs/gitwords"
 	"se/internal/keep"
+	"se/internal/module/modname"
 	"se/internal/process"
 	"se/internal/resolve"
-	"se/internal/settings"
 	wstate "se/internal/work/state"
 )
 
@@ -195,7 +195,7 @@ func projectName(x sio.IO) string {
 	if rel, err := x.Files.Rel(x.Dir); err == nil && rel != "." {
 		top = strings.TrimSuffix(top, "/"+rel)
 	}
-	common, linked := words.Common(top, x.Files.Read)
+	common, linked := gitwords.Common(top, x.Files.Read)
 	if !linked {
 		return path.Base(top)
 	}
@@ -224,7 +224,7 @@ func missing(f sio.Files, name string, starters []Starter, fresh bool) ([]string
 	if b, err := f.Read(projectFile); err == nil && sio.MarkOf(b) != sio.Marked || errors.Is(err, sio.ErrNotFound) {
 		now, err := marked(b, name)
 		if err == nil {
-			err = keep.Replace(f, projectFile, settings.ModuleName, b, now)
+			err = keep.Replace(f, projectFile, modname.Settings, b, now)
 		}
 		if err != nil {
 			return nil, err

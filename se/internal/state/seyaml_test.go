@@ -8,6 +8,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
+	"se/internal/module/modname"
 	"se/internal/resolve"
 	st "se/internal/settings"
 )
@@ -18,7 +19,7 @@ func TestSeYamlMarksTheProject(t *testing.T) {
 	if m := Mode(x); m != "SE" {
 		t.Fatalf("with se.yaml: %s", m)
 	}
-	_ = tree.Remove("se.yaml", st.ModuleName)
+	_ = tree.Remove("se.yaml", modname.Settings)
 	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
 	if m := Mode(x); m != "foreign" {
 		t.Fatalf("with only se.toml: %s", m)

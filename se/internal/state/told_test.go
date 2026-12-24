@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"se/internal/io/harness"
-	"se/internal/settings"
+	"se/internal/module/modname"
 	"se/internal/testkit/hubkit"
 )
 
@@ -85,7 +85,7 @@ func blocked(event, answer, line string) string {
 func TestATypedSettingOutlastsTheMachine(t *testing.T) {
 	schema := NewSchema(schema, map[string]any{"rule.chk-122.level": "block"})
 	const fits = "learn.retro_every = 9 (session, person)"
-	h := hubkit.New(t, settings.ModuleName)
+	h := hubkit.New(t, modname.Settings)
 	for name, c := range map[string]struct {
 		log  []string
 		want map[string]Value

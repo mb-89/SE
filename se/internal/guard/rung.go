@@ -1,11 +1,11 @@
 package guard
 
 import (
-	"se/internal/api"
 	"se/internal/errid"
 	"se/internal/msg"
 	"se/internal/process/guards/line"
 	"se/internal/process/guards/shell"
+	"se/internal/said"
 )
 
 // Rung is a rung of the autonomy scale of the method, lowest first.
@@ -44,7 +44,7 @@ const CloseIssue = "issue/close"
 const MoveMark = "item/backlog"
 
 // cockpit is where the person decides on the items of the project.
-const cockpit = "in the cockpit (" + api.Cockpit + "), "
+const cockpit = "in the cockpit (" + said.Cockpit + "), "
 
 // Acts gives the reserved acts: each reserved request of contracts.cue by its name, the move of the mark of the backlog, and
 // the close of an issue.

@@ -8,6 +8,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/programs"
 	"se/internal/module"
+	"se/internal/module/modname"
 	"se/internal/module/world"
 	"se/internal/testsel"
 )
@@ -45,7 +46,7 @@ func workspaceIO(mem *files.Memory, env map[string]string, top string) (sio.IO, 
 // (checks.Own).
 func startChecks(_ string, x sio.IO, h sio.Hub) func() {
 	x.Hub = h
-	p, err := h.Port(checks.ModuleName)
+	p, err := h.Port(modname.Checks)
 	if err != nil {
 		return func() {}
 	}

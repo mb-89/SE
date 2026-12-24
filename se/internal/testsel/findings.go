@@ -10,6 +10,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/module/modname"
 	"se/internal/msg"
 	"se/internal/state"
 )
@@ -251,7 +252,7 @@ func publish(x sio.IO, tests []Result) error {
 	if x.Hub == nil || state.Mode(x) != "SE" {
 		return nil
 	}
-	port, err := x.Hub.Port(checks.ModuleName)
+	port, err := x.Hub.Port(modname.Checks)
 	if err != nil {
 		return err
 	}

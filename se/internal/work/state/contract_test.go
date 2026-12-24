@@ -9,6 +9,7 @@ import (
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/testkit/hubkit"
+	"se/internal/work/counts"
 )
 
 const instance = "work"
@@ -17,7 +18,7 @@ const instance = "work"
 func write(t *testing.T, h *hubkit.Hub, w Writer) *msg.State {
 	t.Helper()
 	w.Port = h.Port()
-	c, err := ReadCounts(w.Port)
+	c, err := counts.ReadCounts(w.Port)
 	if err != nil {
 		t.Fatalf("ReadCounts: %v", err)
 	}
@@ -26,7 +27,7 @@ func write(t *testing.T, h *hubkit.Hub, w Writer) *msg.State {
 	if err != nil {
 		t.Fatalf("Write: %v", err)
 	}
-	v := h.Read(Name)
+	v := h.Read(counts.Name)
 	if !v.Provided || len(v.Messages) != 1 {
 		t.Fatalf("work/state after Write: %+v", v)
 	}
@@ -90,7 +91,7 @@ func TestContractWritesSeStatus(t *testing.T) {
 //
 // Contract: CT.work.work/state.2
 func TestContractWritesTheDefault(t *testing.T) {
-	def := hubkit.New(t, instance).Read(Name)
+	def := hubkit.New(t, instance).Read(counts.Name)
 	if def.Provided || len(def.Messages) != 1 {
 		t.Fatalf("the default: %+v", def)
 	}
@@ -110,7 +111,7 @@ func TestContractQueueReadsTheDefault(t *testing.T) {
 	if err != nil || v.Provided {
 		t.Fatalf("Read: %+v %v; want the default, not provided", v, err)
 	}
-	if q, err := Queue(v); err != nil || q != "?" {
+	if q, err := counts.Queue(v); err != nil || q != "?" {
 		t.Errorf("Q = %v %v, want ?", q, err)
 	}
 }
@@ -121,7 +122,7 @@ func TestContractQueueReadsTheDefault(t *testing.T) {
 // Contract: CT.work.work/packages.6
 func TestContractQueueReadsTheExamples(t *testing.T) {
 	read := func(m msg.Message) error {
-		q, err := Queue(sio.Value{Name: "work/packages", Messages: []msg.Message{m}, Provided: true})
+		q, err := counts.Queue(sio.Value{Name: "work/packages", Messages: []msg.Message{m}, Provided: true})
 		if err == nil && q != 0 && q != 1 {
 			t.Errorf("Q = %v", q)
 		}
@@ -139,7 +140,7 @@ func TestContractQueueRefusesNewer(t *testing.T) {
 	if err := json.Unmarshal(kit.Newer(t, "package/wp-12-output-waiting.yaml"), &p); err != nil {
 		t.Fatal(err)
 	}
-	_, err := Queue(sio.Value{Name: "work/packages", Messages: []msg.Message{&p}, Provided: true})
+	_, err := counts.Queue(sio.Value{Name: "work/packages", Messages: []msg.Message{&p}, Provided: true})
 	kit.Refused(t, err)
 }
 

@@ -9,6 +9,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/learn"
+	"se/internal/module/modname"
 	"se/internal/module/world"
 	"se/internal/settings"
 	"se/internal/state"
@@ -77,13 +78,13 @@ func readNotes(x sio.IO, kept *keptNotes) statusbar.Notes {
 	if x.Files == nil {
 		return statusbar.Notes{}
 	}
-	b, err := x.Files.Read(settings.ProjectFile)
+	b, err := x.Files.Read(sio.ProjectFile)
 	if err != nil {
 		return statusbar.Notes{}
 	}
 	every := 20 // the default of the manifest of learn
 	p, _ := settings.ParseProject(b)
-	if e := p["learn.retro_every"]; e.Module == learn.ModuleName { // at the top of the file it does not apply
+	if e := p["learn.retro_every"]; e.Module == modname.Learn { // at the top of the file it does not apply
 		switch v := e.Value.(type) {
 		case int:
 			every = v

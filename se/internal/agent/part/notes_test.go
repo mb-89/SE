@@ -8,14 +8,13 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
-	"se/internal/settings"
 )
 
 // Q21: the notes are read once in notesEvery, however often the band asks, and each ask gets what the last read gave. The modules of
 // the workspace are made once.
 func TestTheNotesAreReadOnceInAWhile(t *testing.T) {
 	tree := files.NewFake(files.Rules{})
-	_ = tree.Seed(settings.ProjectFile, []byte("project: {name: p}\n"))
+	_ = tree.Seed(sio.ProjectFile, []byte("project: {name: p}\n"))
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	reads, opens := 0, 0

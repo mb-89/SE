@@ -8,9 +8,9 @@ import (
 	"se/internal/checks"
 	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/module/modname"
 	"se/internal/msg"
 	"se/internal/msg/kit"
-	"se/internal/settings"
 	"se/internal/testkit/cost"
 	"se/internal/testkit/hubkit"
 )
@@ -252,7 +252,7 @@ func TestLevelsOfTheTestFindings(t *testing.T) {
 		{"off", "off", [2][]string{nil, nil}},
 	} {
 		x, tree, p, _ := goWorld(t)
-		port, err := x.Hub.Port(settings.ModuleName)
+		port, err := x.Hub.Port(modname.Settings)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -350,7 +350,7 @@ func TestTestWritesResultsToTheHub(t *testing.T) {
 	p.TeachProgram("go", sequence(&runs, "pass"))
 	_ = tree.Seed("c/c.go", []byte("package c\n\n// C changed.\n"))
 	Test(x, nil, nil)
-	port, err := x.Hub.Port(checks.ModuleName)
+	port, err := x.Hub.Port(modname.Checks)
 	if err != nil {
 		t.Fatal(err)
 	}

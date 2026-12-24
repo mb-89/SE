@@ -14,10 +14,9 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"se/internal/cli"
 	"se/internal/errid"
-	"se/internal/hub"
 	sio "se/internal/io"
+	"se/internal/module/modname"
 	"se/internal/msg"
 	"se/internal/resolve"
 )
@@ -57,7 +56,7 @@ type sentPort struct {
 
 func (h *sentHub) Port(instance string) (sio.HubPort, error) {
 	p, err := h.Hub.Port(instance)
-	if err != nil || instance != cli.ModuleName {
+	if err != nil || instance != modname.Shell {
 		return p, err
 	}
 	return sentPort{p, h}, nil
@@ -75,7 +74,7 @@ func hostedAnswers(t *testing.T, x sio.IO, ms []*resolve.Manifest) {
 	b := busOf(t, x)
 	here := here(x, "cli")
 	for _, m := range ms {
-		if !m.Part && m.Element != hub.ModuleName { // the hub answers its own
+		if !m.Part && m.Element != modname.Hub { // the hub answers its own
 			continue
 		}
 		p, err := b.Port(m.Element)
@@ -230,7 +229,7 @@ func TestOnlyPendingCommandsImportModules(t *testing.T) {
 		}
 		for _, im := range f.Imports {
 			p, _ := strconv.Unquote(im.Path.Value)
-			if p, ok := strings.CutPrefix(p, "se/"); ok && of(p) != cli.ModuleName && of(p) != "hub" {
+			if p, ok := strings.CutPrefix(p, "se/"); ok && of(p) != modname.Shell && of(p) != "hub" {
 				got[strings.TrimPrefix(p, "internal/")] = true
 			}
 		}

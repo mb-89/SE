@@ -1,4 +1,4 @@
-package words
+package gitwords
 
 import (
 	"path/filepath"

@@ -4,6 +4,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/module"
+	"se/internal/module/modname"
 	"se/internal/settings"
 )
 
@@ -18,7 +19,7 @@ func settingsPart(h module.Host) (func(), error) {
 // startSettings starts the owner of settings/effective (ST1.1, ST1.2) of the workspace whose files f reaches, on the
 // bus h, and gives its stop. With no owner the value has no writer, and each reader says so.
 func startSettings(f sio.Files, h sio.Hub, c sio.Clock) (stop func()) {
-	p, err := h.Port(settings.ModuleName)
+	p, err := h.Port(modname.Settings)
 	if err != nil {
 		return func() {}
 	}

@@ -12,15 +12,15 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"se/internal/checks"
 	sio "se/internal/io"
+	"se/internal/module/modname"
 )
 
 // The two kinds of place (CK5.6): a folder, and a branch of a Git remote, such as the one that a website is made from. SE writes only
 // into a place that is empty or holds its mark. All in a place with the mark is SE's, and the folders of a release are made anew there.
 
 // Owner is who writes the files of a place.
-const Owner = checks.ModuleName
+const Owner = modname.Checks
 
 // MarkFile is the mark, at the top of a place: each folder that SE wrote there, with the hash of what it wrote.
 const MarkFile = "se-published.yaml"

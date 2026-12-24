@@ -20,10 +20,10 @@ const root = "../.."
 // mode (DEC-U13) and the band's feed is written (AB5). The file sets only keys that an element registers, and it
 // names the project, so se status names it.
 func TestThisRepositoryIsAnSEProject(t *testing.T) {
-	if _, err := os.Stat(filepath.Join(root, settings.ProjectFile)); err != nil {
-		t.Fatalf("%s at the top of the repository: %v; want the project file, so SE is in SE mode here", settings.ProjectFile, err)
+	if _, err := os.Stat(filepath.Join(root, sio.ProjectFile)); err != nil {
+		t.Fatalf("%s at the top of the repository: %v; want the project file, so SE is in SE mode here", sio.ProjectFile, err)
 	}
-	b, err := os.ReadFile(filepath.Join(root, settings.ProjectFile))
+	b, err := os.ReadFile(filepath.Join(root, sio.ProjectFile))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,10 +43,10 @@ func TestThisRepositoryIsAnSEProject(t *testing.T) {
 	}
 	_, more := settings.Resolve(params, nil, keys, nil)
 	for _, p := range append(probs, more...) {
-		t.Errorf("%s: %s; remedy: %s", settings.ProjectFile, p.Cause, p.Remedy)
+		t.Errorf("%s: %s; remedy: %s", sio.ProjectFile, p.Cause, p.Remedy)
 	}
 	if keys["project.name"].Value != "SE" {
-		t.Errorf("%s project.name %v; want SE, so se status names the project", settings.ProjectFile, keys["project.name"].Value)
+		t.Errorf("%s project.name %v; want SE, so se status names the project", sio.ProjectFile, keys["project.name"].Value)
 	}
 }
 

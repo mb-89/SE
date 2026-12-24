@@ -12,6 +12,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/harness"
+	"se/internal/module/modname"
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/settings"
@@ -37,7 +38,7 @@ func newRestarts(t *testing.T) *restarts {
 	x := hubWorld(t)
 	r := &restarts{t: t, x: x, tree: x.Files.(*files.Fake), desk: new(Desk)}
 	r.installed("demo-notes")
-	p, err := x.Hub.Port(settings.ModuleName)
+	p, err := x.Hub.Port(modname.Settings)
 	if err != nil {
 		t.Fatal(err)
 	}

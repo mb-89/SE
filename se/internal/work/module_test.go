@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"reflect"
 	"se/internal/msg/kit"
+	"se/internal/work/counts"
 	"slices"
 	"strings"
 	"testing"
@@ -193,7 +194,7 @@ func (x *bus) asked() *msg.Answer {
 // status gives the steps of work/state.
 func (x *bus) status() map[string]any {
 	x.t.Helper()
-	v, err := x.shell.Read(state.Name)
+	v, err := x.shell.Read(counts.Name)
 	if err != nil || !v.Provided {
 		x.t.Fatalf("work/state: %+v, %v", v, err)
 	}
@@ -242,7 +243,7 @@ func TestNextWritesNothing(t *testing.T) {
 // revisions gives the revision of every value the module may write.
 func (x *bus) revisions() map[string]string {
 	out := map[string]string{}
-	for _, n := range []string{state.Name, "work/packages", "plan/schedule"} {
+	for _, n := range []string{counts.Name, "work/packages", "plan/schedule"} {
 		v, _ := x.shell.Read(n)
 		out[n] = strings.TrimSpace(strings.Join(encoded(v), "|"))
 	}
@@ -557,7 +558,7 @@ func TestTheStatusSaysWhatItsFindingsLack(t *testing.T) {
 		if err := x.b.Settle(); err != nil {
 			t.Fatal(err)
 		}
-		v, err := x.shell.Read(state.Name)
+		v, err := x.shell.Read(counts.Name)
 		if err != nil {
 			t.Fatal(err)
 		}

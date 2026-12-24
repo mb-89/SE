@@ -14,6 +14,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
+	"se/internal/module/modname"
 	"se/internal/module/world"
 	"se/internal/msg"
 	"se/internal/resolve"
@@ -48,7 +49,7 @@ func liveIn(t *testing.T, f sio.Files, se string) (bridgehead.Bridge, *hub.Bus) 
 	}
 	t.Cleanup(b.Close)
 	if f != nil {
-		p, err := b.Port(settings.ModuleName)
+		p, err := b.Port(modname.Settings)
 		if err != nil {
 			t.Fatal(err)
 		}

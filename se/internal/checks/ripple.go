@@ -16,6 +16,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/items"
+	"se/internal/spelling"
 	"se/internal/state"
 )
 
@@ -583,7 +584,7 @@ func (g *graph) named(id string) (i int, part string, near []string) {
 	if len(tests) > 1 {
 		return -1, "", tests[:min(len(tests), 3)]
 	}
-	return -1, "", cli.Closest(id, all)
+	return -1, "", spelling.Closest(id, all)
 }
 
 // told is the answer about the node i, or about its facet part: what names another facet of it does not hang on this one, and

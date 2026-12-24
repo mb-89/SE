@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"se/internal/module/modname"
 	"se/internal/resolve"
 	"se/internal/testkit/fivesteps"
 	"se/internal/testkit/hubkit"
@@ -29,7 +30,6 @@ import (
 	"se/internal/io/programs"
 	"se/internal/io/releases"
 	"se/internal/io/vcs"
-	"se/internal/pages"
 	"se/internal/pages/data"
 	"se/internal/runme"
 	"se/internal/settings"
@@ -88,7 +88,7 @@ func newMemory(t *testing.T) *memory {
 		t.Fatal(err)
 	}
 	t.Cleanup(daemon.Close)
-	port, err := daemon.Port(settings.ModuleName)
+	port, err := daemon.Port(modname.Settings)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -154,10 +154,10 @@ func (m *memory) answer(x sio.IO) {
 	m.quiet()
 	x.Hub = hub.Kept(m.daemon)
 	for _, a := range append(app.Answerers(), // and those that the daemon adds
-		app.On(settings.ModuleName, func(_ sio.HubPort, x sio.IO) (func(), error) { return m.settings.Serve(x.Clock) }),
-		app.On(pages.ModuleName, func(p sio.HubPort, x sio.IO) (func(), error) { return data.ServeCockpit(p, x.VCS) }),
-		app.On(help.ModuleName, func(p sio.HubPort, x sio.IO) (func(), error) { return help.Serve(p, x.Files) })) {
-		if a.Module == checks.ModuleName { // the daemon's first check of a project: a case counts the findings of its own run
+		app.On(modname.Settings, func(_ sio.HubPort, x sio.IO) (func(), error) { return m.settings.Serve(x.Clock) }),
+		app.On(modname.Pages, func(p sio.HubPort, x sio.IO) (func(), error) { return data.ServeCockpit(p, x.VCS) }),
+		app.On(modname.Help, func(p sio.HubPort, x sio.IO) (func(), error) { return help.Serve(p, x.Files) })) {
+		if a.Module == modname.Checks { // the daemon's first check of a project: a case counts the findings of its own run
 			continue
 		}
 		if stop, err := a.Serve(x); err == nil {

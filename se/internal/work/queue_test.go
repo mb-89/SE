@@ -9,7 +9,7 @@ import (
 
 	"se/internal/hub"
 	sio "se/internal/io"
-	"se/internal/work/state"
+	"se/internal/work/counts"
 )
 
 // partHub is a workspace's hub on the bus b.
@@ -150,9 +150,9 @@ func TestQFollowsTheSavedQueue(t *testing.T) {
 	want("two cards", 2, "2026-12-14T09:00:00Z")
 	saved.Read = saved.Read.Add(time.Hour)
 	want("the same cards, read again", 2, "2026-12-14T10:00:00Z")
-	before := x.revisions()[state.Name]
+	before := x.revisions()[counts.Name]
 	x.minute()
-	if now := x.revisions()[state.Name]; now != before {
+	if now := x.revisions()[counts.Name]; now != before {
 		t.Errorf("a minute with no new read wrote work/state")
 	}
 	saved = Waiting{}

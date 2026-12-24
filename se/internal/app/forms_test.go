@@ -9,6 +9,7 @@ import (
 
 	"se/internal/cli"
 	"se/internal/io/programs"
+	"se/internal/module/modname"
 	"se/internal/msg"
 	"se/internal/sedoc"
 	"se/internal/state"
@@ -33,7 +34,7 @@ func formed(t *testing.T) (x sio.IO, seed func(p, text string), ask func(name st
 	}
 	seed("se.yaml", "project: {}\ncomponents: {se: {config: {process: {process.size: full}}}}\n")
 	docs := &sedoc.Service{Files: tree, Clock: x.Clock, Std: std.FS}
-	p, err := busOf(t, x).Port(sedoc.ModuleName)
+	p, err := busOf(t, x).Port(modname.Sedoc)
 	if err != nil {
 		t.Fatal(err)
 	}

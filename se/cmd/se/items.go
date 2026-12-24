@@ -16,6 +16,7 @@ import (
 	"se/internal/io/watch"
 	"se/internal/items"
 	"se/internal/module"
+	"se/internal/module/modname"
 	"se/internal/module/world"
 	"se/internal/msg"
 	"se/internal/process"
@@ -84,7 +85,7 @@ func remembers(mem *files.Memory, name string) func(module.Part) module.Part {
 // of an SE project starts at once, so that the first ask finds it warm; a folder that is no SE project gets its index
 // at the first ask, as no command of SE may come. A process with no daemon watches no files: it ends soon.
 func startItems(mem *files.Memory, env map[string]string, top string, h sio.Hub, watches bool) func() {
-	p, err := h.Port(items.ModuleName)
+	p, err := h.Port(modname.Items)
 	if err != nil {
 		return func() {}
 	}

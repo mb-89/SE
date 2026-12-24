@@ -22,6 +22,7 @@ import (
 	"se/internal/io/statedir"
 	"se/internal/io/vcs"
 	"se/internal/module"
+	"se/internal/module/modname"
 	"se/internal/module/world"
 	"se/internal/msg"
 	"se/internal/resolve"
@@ -80,7 +81,7 @@ func (c Commands) openDoor(h module.Host, socket *localdoor.Socket, above *statu
 			x := c.IO(h.Memory, env, top)
 			x.Hub = nil
 			if ok {
-				x.Hub = settings.Fresh(hb, agent.ModuleName, clock.Real{})
+				x.Hub = settings.Fresh(hb, modname.Agent, clock.Real{})
 			}
 			return x
 		})

@@ -30,6 +30,7 @@ import (
 	"se/internal/module"
 	"se/internal/msg"
 	"se/internal/resolve"
+	"se/internal/spelling"
 	"se/internal/state"
 	"se/internal/testsel"
 	side "se/internal/tools"
@@ -337,7 +338,7 @@ func other(x sio.IO, args []string, stdin io.Reader, stdout, stderr io.Writer, l
 			return cli.Refuse(errid.CliCommandUnknown, says, way).Write(cmd, stdout, stderr)
 		}
 		if !ok {
-			return cli.Refuse(errid.CliCommandUnknown, "unknown command "+args[0], "use "+strings.Join(cli.Closest(args[0], names), " or ")+
+			return cli.Refuse(errid.CliCommandUnknown, "unknown command "+args[0], "use "+strings.Join(spelling.Closest(args[0], names), " or ")+
 				"; se -h lists the commands").Write(cmd, stdout, stderr)
 		}
 		fmt.Fprintln(stderr, "se: corrected: "+args[0]+" -> "+fixed)

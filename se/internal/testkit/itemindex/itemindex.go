@@ -10,6 +10,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/statedir"
 	"se/internal/items"
+	"se/internal/module/modname"
 	"se/internal/msg"
 	"se/internal/vc"
 )
@@ -30,7 +31,7 @@ func Follow(t testing.TB, h sio.Hub, f sio.Files, g sio.VersionControl, c sio.Cl
 			t.Fatal(err)
 		}
 	}
-	vp, err := h.Port(vc.ModuleName)
+	vp, err := h.Port(modname.Vc)
 	must(err)
 	if stop, err := vp.Answer("vc/read", func(ask msg.Message) ([]msg.Message, error) {
 		data, err := msg.Encode(ask)
@@ -45,7 +46,7 @@ func Follow(t testing.TB, h sio.Hub, f sio.Files, g sio.VersionControl, c sio.Cl
 	}); err == nil {
 		t.Cleanup(stop)
 	}
-	p, err := h.Port(items.ModuleName)
+	p, err := h.Port(modname.Items)
 	must(err)
 	o := items.KeepOptions{Options: items.Options{Port: p, Tree: f, Store: statedir.NewFake(), Root: "/r"}, Clock: c}
 	if src != nil {

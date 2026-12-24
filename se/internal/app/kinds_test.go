@@ -13,6 +13,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/osdoor"
 	"se/internal/io/programs"
+	"se/internal/module/modname"
 	"se/internal/msg"
 )
 
@@ -161,7 +162,7 @@ func TestTheDaemonMakesAProject(t *testing.T) {
 	x, tree := world(t, false)
 	x.Hub = busOf(t, x)
 	answering(t, x)
-	p, err := x.Hub.Port(cli.ModuleName)
+	p, err := x.Hub.Port(modname.Shell)
 	if err != nil {
 		t.Fatal(err)
 	}

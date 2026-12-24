@@ -8,10 +8,10 @@ import (
 	"maps"
 	"slices"
 
-	"se/internal/api"
 	"se/internal/errid"
 	"se/internal/msg"
 	"se/internal/pages/frame"
+	"se/internal/said"
 )
 
 // Kind is what a page is made of: a vault that obs-html builds, or a file that its package draws whole. The cockpit is no page of SE: it is
@@ -91,9 +91,9 @@ func (l *List) unknown(name string) error {
 // page, which shows the person's stored list.
 func CockpitLink(repo string) string {
 	if repo == "" {
-		return api.Cockpit
+		return said.Cockpit
 	}
-	return api.Cockpit + "#repos=" + repo
+	return said.Cockpit + "#repos=" + repo
 }
 
 // HoldsAll keeps the whole page: every view and item with all its fields. Documents use it (DEC-U54).

@@ -32,6 +32,7 @@ import (
 	"se/internal/io/vcs"
 	"se/internal/mcp"
 	"se/internal/module"
+	"se/internal/module/modname"
 	"se/internal/module/world"
 	processpart "se/internal/process/part"
 	"se/internal/release"
@@ -185,7 +186,7 @@ func modules(dir string, env map[string]string, opened *[]*vcs.Real, static *hub
 		CopyFiles: files.Real{Root: copyDir, Rules: files.Rules{Owners: files.Owners{tools.Cache: tools.Owner},
 			Temp: os.TempDir()}, Clock: clock.Real{}},
 		Forge:   forge.Ask(forge.API, clock.Real{}.Now),
-		Hub:     settings.Fresh(h, cli.ModuleName, clock.Real{}),
+		Hub:     settings.Fresh(h, modname.Shell, clock.Real{}),
 		Answers: localdoor.Answers,
 	}
 }
@@ -211,7 +212,7 @@ func seHub(env map[string]string, top string, static *hub.Static, mem *files.Mem
 		}
 		// the project's se.yaml may move ports (components.se.connect): the whole wiring is checked again, and
 		// any error stops the start (MOD1.2)
-		if b, err := (files.Real{Root: top, Memory: mem}).Read(settings.ProjectFile); err == nil {
+		if b, err := (files.Real{Root: top, Memory: mem}).Read(sio.ProjectFile); err == nil {
 			if c, err = c.ForProject(b); err != nil {
 				return nil, err
 			}

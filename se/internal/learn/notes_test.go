@@ -15,6 +15,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/learn/notes"
 	"se/internal/log"
+	"se/internal/module/modname"
 	"se/internal/msg"
 	"se/internal/testkit/hubkit"
 )
@@ -51,7 +52,7 @@ func noteStore(t *testing.T) hub.Bucket {
 // serveNotes answers notes/local on b from store.
 func serveNotes(t *testing.T, b *hub.Bus, store hub.Bucket) {
 	t.Helper()
-	p, err := b.Port(log.ModuleName)
+	p, err := b.Port(modname.Log)
 	if err != nil {
 		t.Fatal(err)
 	}

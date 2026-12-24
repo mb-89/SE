@@ -12,7 +12,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/vcs"
-	"se/internal/io/vcs/words"
+	"se/internal/io/vcs/gitwords"
 	"se/internal/state"
 	"se/internal/testsel"
 )
@@ -114,7 +114,7 @@ func putBack(x sio.IO, again string) (told string, left []cli.Note, no *cli.Answ
 	if err != nil { // no branch is checked out
 		c, err := x.VCS.Head("HEAD")
 		if err != nil {
-			return refuse(cli.Fail(errid.VcGit, "cannot read HEAD ("+words.Line(err)+")", again))
+			return refuse(cli.Fail(errid.VcGit, "cannot read HEAD ("+gitwords.Line(err)+")", again))
 		}
 		if first, _, _ := strings.Cut(c.Message, "\n"); c.ID != u.At && first != u.Making {
 			return refuse(cli.Refuse(errid.LandHalfWay, "a push was ended half way, and the commit "+c.ID[:7]+" was made since then on no branch",
@@ -135,7 +135,7 @@ func putBack(x sio.IO, again string) (told string, left []cli.Note, no *cli.Answ
 		case err == nil:
 			told += ", and the uncommitted changes of " + u.Branch + " are back"
 		case !errors.Is(err, sio.ErrNotFound):
-			return refuse(cli.Fail(errid.LandPutBack, "cannot give back the uncommitted changes of "+u.Branch+" ("+words.Line(err)+")",
+			return refuse(cli.Fail(errid.LandPutBack, "cannot give back the uncommitted changes of "+u.Branch+" ("+gitwords.Line(err)+")",
 				"commit the changed files, then git stash pop; after a conflict solve it, commit, then git stash drop; then "+again))
 		default: // they never left, or the person took them back, or the folder has another name now
 			_, dirty, err := local(x.VCS)
@@ -156,7 +156,7 @@ func putBack(x sio.IO, again string) (told string, left []cli.Note, no *cli.Answ
 func backWith(x sio.IO, u state.UnderWay, again string) (left []cli.Note, no *cli.Answer) {
 	_, dirty, err := local(x.VCS)
 	if err != nil {
-		a := cli.Fail(errid.VcGit, "cannot list the local changes ("+words.Line(err)+")", again)
+		a := cli.Fail(errid.VcGit, "cannot list the local changes ("+gitwords.Line(err)+")", again)
 		return nil, &a
 	}
 	keep := func() {
@@ -176,7 +176,7 @@ func backWith(x sio.IO, u state.UnderWay, again string) (left []cli.Note, no *cl
 		err = x.VCS.Checkout(u.Branch)
 	}
 	if err != nil {
-		a := cli.Fail(errid.LandPutBack, "cannot check out "+u.Branch+" again ("+words.Line(err)+")",
+		a := cli.Fail(errid.LandPutBack, "cannot check out "+u.Branch+" again ("+gitwords.Line(err)+")",
 			"git merge --abort, if a merge is open; git checkout "+u.Branch+"; then "+again)
 		return left, &a
 	}
@@ -244,5 +244,5 @@ func publish(g sio.VersionControl, remote, branch, id, far string) (cause string
 	case ferr == nil && now != far:
 		return branch + " of " + remote + " moved on meanwhile", true
 	}
-	return words.Line(err), false
+	return gitwords.Line(err), false
 }

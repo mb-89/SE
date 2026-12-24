@@ -10,7 +10,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/process"
+	"se/internal/module/modname"
 	"se/internal/state"
 	"se/internal/vc"
 	wstate "se/internal/work/state"
@@ -53,7 +53,7 @@ func handIn(x sio.IO, s state.Step, flow bool, t cli.Term) cli.Answer {
 		text, err = issueOf(x, s, id)
 	}
 	if err == nil {
-		err = x.Files.Write(vc.AskPath(id), []byte(text), process.ModuleName)
+		err = x.Files.Write(vc.AskPath(id), []byte(text), modname.Process)
 	}
 	if err != nil {
 		return cli.Fail(errid.StateWrite, "cannot write the text of the issue of "+s.ID+" ("+err.Error()+")", "se "+s.ID+" again")

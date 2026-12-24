@@ -16,8 +16,8 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/programs"
 	"se/internal/module"
+	"se/internal/module/modname"
 	"se/internal/msg"
-	"se/internal/pages"
 	"se/internal/pages/data"
 	"se/internal/pages/frame"
 	"se/internal/pages/review"
@@ -35,7 +35,7 @@ const Name = "pages/form"
 func Run(h module.Host) (func(), error) {
 	owned, home := resolve.BuiltinTable(), sio.Home(h.Env)
 	h.Each(func(top string, hb sio.Hub) func() {
-		p, err := hb.Port(pages.ModuleName)
+		p, err := hb.Port(modname.Pages)
 		if err != nil {
 			return func() {}
 		}
@@ -229,7 +229,7 @@ func (w *Workspace) snapshot(r *msg.Request) ([]msg.Message, error) {
 		}
 	}
 	return (&data.Module{List: list, Snap: data.Doors{Build: w.Build, VCS: ignored{w.Files}, Clock: w.Clock,
-		Write: func(p string, b []byte) error { return w.Files.Write(p, b, pages.ModuleName) }}}).Snapshot(r)
+		Write: func(p string, b []byte) error { return w.Files.Write(p, b, modname.Pages) }}}).Snapshot(r)
 }
 
 // ignored keeps the folder of the snapshots out of Git by a .gitignore in it, so no Git has to run.
@@ -240,7 +240,7 @@ func (i ignored) Exclude(dir string) error {
 	if _, err := i.files.Read(p); err == nil {
 		return nil
 	}
-	return i.files.Write(p, []byte("*\n"), pages.ModuleName)
+	return i.files.Write(p, []byte("*\n"), modname.Pages)
 }
 
 // take answers pages/form: it reads the returned file, in the project or outside it.

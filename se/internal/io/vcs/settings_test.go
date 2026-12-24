@@ -14,7 +14,7 @@ import (
 	"time"
 
 	sio "se/internal/io"
-	"se/internal/io/vcs/words"
+	"se/internal/io/vcs/gitwords"
 )
 
 // custom is a git config with the settings that change what git writes or takes. The contract suite runs under it too.
@@ -182,8 +182,8 @@ func TestGitInAnotherLanguage(t *testing.T) {
 	if out, _ := exec.Command("git", "-C", empty, "status").CombinedOutput(); !strings.Contains(string(out), "Kein Git") {
 		t.Skipf("this git speaks one language: %s", out)
 	}
-	if _, err := (&Real{Dir: empty}).Branch(); !errors.Is(err, words.ErrNoRepo) {
-		t.Errorf("no repository: %v; want words.ErrNoRepo", err)
+	if _, err := (&Real{Dir: empty}).Branch(); !errors.Is(err, gitwords.ErrNoRepo) {
+		t.Errorf("no repository: %v; want gitwords.ErrNoRepo", err)
 	}
 }
 
@@ -296,7 +296,7 @@ func TestATouchedFileAndARefusedPushUnderSettings(t *testing.T) {
 	if ch, err := r.Changed("HEAD"); err != nil || len(ch) > 0 {
 		t.Errorf("a touched file: changed %v %v; want none", ch, err)
 	}
-	if err := r.Push(remote, "main"); err == nil || !strings.HasPrefix(Line(err), "! [rejected]") || strings.Contains(err.Error(), "\x1b") {
+	if err := r.Push(remote, "main"); err == nil || !strings.HasPrefix(gitwords.Line(err), "! [rejected]") || strings.Contains(err.Error(), "\x1b") {
 		t.Errorf("a refused push: %q; want its line first, and no colour", err)
 	}
 }

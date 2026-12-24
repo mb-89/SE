@@ -1,5 +1,5 @@
-// Package words holds what SE says of an answer of Git, with no Git in it: who only reads an error needs no more of the door vcs.
-package words
+// Package gitwords holds what SE says of an answer of Git, with no Git in it: who only reads an error needs no more of the door vcs.
+package gitwords
 
 import (
 	"errors"

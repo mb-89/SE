@@ -13,8 +13,9 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/releases"
-	"se/internal/io/vcs/words"
+	"se/internal/io/vcs/gitwords"
 	"se/internal/process"
+	"se/internal/spelling"
 	"se/internal/vc"
 	wstate "se/internal/work/state"
 )
@@ -364,7 +365,7 @@ func findStep(model []Step, id string) (Step, bool) {
 
 // noStep is the refusal of a step id the process model does not have, with the closest ids.
 func noStep(model []Step, id string) cli.Answer {
-	return cli.Refuse(errid.StateStepUnknown, "no step "+id+" in the process model", "use "+strings.Join(cli.Closest(id, ids(model)), " or "))
+	return cli.Refuse(errid.StateStepUnknown, "no step "+id+" in the process model", "use "+strings.Join(spelling.Closest(id, ids(model)), " or "))
 }
 
 // NameDefault is the first half of the remedy where no default branch is known. Git's setting counts for a branch that is
@@ -378,19 +379,19 @@ const NameDefault = "name a branch that is here with git config init.defaultBran
 // The fix is the first half of the remedy.
 func OnDefault(g sio.VersionControl) (cause, fix string, ok bool) {
 	const work = "switch to a work branch (git checkout -b <name>)"
-	if _, err := g.Head("HEAD"); errors.Is(err, sio.ErrNotFound) || words.None(err) {
+	if _, err := g.Head("HEAD"); errors.Is(err, sio.ErrNotFound) || gitwords.None(err) {
 		return "", "", false // no commit yet, or no repository
 	} else if err != nil {
-		return "Git does not say what is checked out (" + words.Line(err) + ")", "make git status work", true
+		return "Git does not say what is checked out (" + gitwords.Line(err) + ")", "make git status work", true
 	}
 	cur, err := g.Branch()
 	if err != nil {
-		return "no branch is checked out (" + words.Line(err) + ")", work, true
+		return "no branch is checked out (" + gitwords.Line(err) + ")", work, true
 	}
 	def, remote, err := g.DefaultBranch()
 	switch {
 	case err != nil:
-		return words.Line(err), NameDefault, true
+		return gitwords.Line(err), NameDefault, true
 	case remote == "" && cur == def:
 		return "", "", false // no remote: nobody else works on it, so the default branch is the work branch
 	case cur == def:

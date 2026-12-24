@@ -9,10 +9,12 @@ import (
 
 	"se/internal/api"
 	sio "se/internal/io"
+	"se/internal/module/modname"
 	"se/internal/msg"
 	"se/internal/process"
 	"se/internal/sedoc"
 	"se/internal/settings"
+	"se/internal/work/counts"
 	wstate "se/internal/work/state"
 	"se/std"
 )
@@ -22,7 +24,7 @@ import (
 // findings/process says why a model gives no steps, and what the outputs of the finished steps lack (process.Outputs): after a
 // change of the step states, and of a file that such a step owns. It gives the stop.
 func Steps(f sio.Files, g wstate.Git, h sio.Hub) func() {
-	p, err := h.Port(process.ModuleName)
+	p, err := h.Port(modname.Process)
 	if err != nil {
 		return func() {}
 	}
@@ -117,8 +119,8 @@ func Steps(f sio.Files, g wstate.Git, h sio.Hub) func() {
 	if err != nil {
 		return stop
 	}
-	still, err := p.Watch(wstate.Name, func(v sio.Value) {
-		now, gates := wstate.StepsOf(v)
+	still, err := p.Watch(counts.Name, func(v sio.Value) {
+		now, gates := counts.StepsOf(v)
 		maps.Copy(now, gates)
 		mu.Lock()
 		defer mu.Unlock()
