@@ -1,7 +1,6 @@
 package osdoor
 
 import (
-	"bufio"
 	"bytes"
 	"errors"
 	"os"
@@ -28,10 +27,9 @@ func (Real) Name() (string, string, error) {
 		b, err := os.ReadFile("/etc/os-release")
 		if err == nil {
 			v := map[string]string{}
-			sc := bufio.NewScanner(bytes.NewReader(b))
-			for sc.Scan() {
-				if k, val, ok := strings.Cut(sc.Text(), "="); ok {
-					v[k] = strings.Trim(val, `"'`)
+			for _, l := range strings.Split(string(b), "\n") {
+				if k, val, ok := strings.Cut(l, "="); ok {
+					v[k] = strings.Trim(val, "\"'\r")
 				}
 			}
 			if s := strings.TrimSpace(v["NAME"] + " " + v["VERSION_ID"]); s != "" {

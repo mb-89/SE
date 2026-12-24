@@ -8,3 +8,5 @@
 - The harness door: six functions that a method of the same name only called. They are the methods now.
 - The programs door: the copy of an environment without some variables, the start of a program of the list, and the hand-over to a tool, each once.
 - The OS door asks for one package, Git, and no longer goes through a list of one.
+- The connection to a server in the same program waits on a condition, and not on a channel and a word in it.
+- The fake system finds the longest taught line in one pass, and the name of a Linux is read line by line without a scanner.

@@ -19,7 +19,8 @@ func (s Server) InProcessConn() (net.Conn, error) {
 	if err != nil {
 		return nil, err
 	}
-	q := &queued{Conn: c, more: make(chan struct{}, 1)}
+	q := &queued{Conn: c}
+	q.more.L = &q.mu
 	go q.send()
 	return q, nil
 }
@@ -28,9 +29,9 @@ func (s Server) InProcessConn() (net.Conn, error) {
 type queued struct {
 	net.Conn
 	mu   sync.Mutex
+	more sync.Cond // there is something to send, or the end
 	out  []byte
-	err  error         // the end of the connection
-	more chan struct{} // holds a word when there is something to send, or the end
+	err  error // the end of the connection
 }
 
 func (c *queued) Write(b []byte) (int, error) {
@@ -40,32 +41,26 @@ func (c *queued) Write(b []byte) (int, error) {
 		return 0, c.err
 	}
 	c.out = append(c.out, b...)
-	c.tell()
+	c.more.Signal()
 	return len(b), nil
 }
 
-func (c *queued) tell() {
-	select {
-	case c.more <- struct{}{}:
-	default:
-	}
-}
-
-// send writes to the other side until the connection ends.
+// send writes to the other side until the connection ends: what was written before the end goes first.
 func (c *queued) send() {
-	for range c.more {
+	defer c.Conn.Close()
+	for {
 		c.mu.Lock()
-		out, err := c.out, c.err
+		for len(c.out) == 0 && c.err == nil {
+			c.more.Wait()
+		}
+		out := c.out
 		c.out = nil
 		c.mu.Unlock()
-		if len(out) > 0 {
-			if _, werr := c.Conn.Write(out); werr != nil {
-				err = werr
-				c.end(err)
-			}
+		if len(out) == 0 {
+			return
 		}
-		if err != nil {
-			_ = c.Conn.Close()
+		if _, err := c.Conn.Write(out); err != nil {
+			c.end(err)
 			return
 		}
 	}
@@ -77,7 +72,7 @@ func (c *queued) end(err error) {
 	if c.err == nil {
 		c.err = err
 	}
-	c.tell()
+	c.more.Signal()
 }
 
 // Close ends the connection once what was written is sent.

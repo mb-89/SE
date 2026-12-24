@@ -9,7 +9,6 @@ import (
 	"io/fs"
 	"maps"
 	"slices"
-	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -179,13 +178,13 @@ func (f *Fake) Start(program string, args []string, _ map[string]string, _ strin
 	line := strings.TrimSpace(program + " " + strings.Join(args, " "))
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	var keys []string
+	best := ""
 	for k := range f.taught {
-		if line == k || strings.HasPrefix(line, k+" ") {
-			keys = append(keys, k)
+		if len(k) > len(best) && (line == k || strings.HasPrefix(line, k+" ")) {
+			best = k
 		}
 	}
-	if len(keys) == 0 {
+	if best == "" {
 		// The fake's own shell answers echo.
 		if sh, flag := sys(f.OS).shell(); program == sh && len(args) == 2 && args[0] == flag && strings.HasPrefix(args[1], "echo ") {
 			end := "\n"
@@ -196,8 +195,7 @@ func (f *Fake) Start(program string, args []string, _ map[string]string, _ strin
 		}
 		return sio.Result{}, fmt.Errorf("not taught: %s", line)
 	}
-	sort.Slice(keys, func(i, j int) bool { return len(keys[i]) > len(keys[j]) })
-	return f.taught[keys[0]], nil
+	return f.taught[best], nil
 }
 
 func (f *Fake) Env(key string) (string, bool, error) {
