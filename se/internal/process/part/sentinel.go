@@ -32,8 +32,16 @@ func Sentinel(port sio.HubPort, ms []*resolve.Manifest, at func(cwd string) (sio
 		return nil, err
 	}
 	keys := state.Schema{release.BranchKey: "release", checks.LimitKey: 1024}
+	var hooks sync.Once
 	return e.In(func(a *msg.Action) (guard.Place, func()) {
 		x, done := at(a.Cwd)
+		hooks.Do(func() { // a call can work in a project where no session starts
+			if state.Mode(x) == "SE" {
+				v, _ := state.Read(x, keys, a.Session).Get(release.BranchKey)
+				branch, _ := v.Value.(string)
+				state.SetHooks(x, branch)
+			}
+		})
 		type open struct{ untracked, changed []string }
 		uncommitted := sync.OnceValues(func() (open, error) { // asked once for the rules of a commit
 			u, c, err := x.VCS.Uncommitted()

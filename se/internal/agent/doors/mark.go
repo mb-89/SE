@@ -147,7 +147,7 @@ func marked(f sio.Files, a *msg.Action, rel func(string) (string, bool), read Re
 	if !ok || !strings.Contains(l.Text, "backlogged") {
 		return ""
 	}
-	for _, t := range line.Read(l, nil, rel, nil, nil, nil).Targets {
+	for _, t := range line.Read(l, nil, rel, nil, nil).Targets {
 		p, ok := rel(t)
 		if !ok {
 			continue

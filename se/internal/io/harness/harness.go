@@ -80,6 +80,9 @@ func parse(stdin []byte) (sio.Event, error) {
 		return ev, ErrUnknown
 	}
 	k, ok := kinds()[m.Hook]
+	if m.Hook == "PostToolUseFailure" { // the end of a call whose tool failed: a shell line that gives an error did its work all the same
+		k, ok = "post-tool", true
+	}
 	if !ok || (k == "pre-tool" || k == "post-tool") && m.Tool == "" {
 		return ev, ErrUnknown
 	}
@@ -201,11 +204,8 @@ func caller(env map[string]string) sio.Caller {
 	if c := env[chatVar]; c != "" {
 		return sio.Caller{Chat: c, By: "agent"}
 	}
-	return sio.Caller{By: "person", Within: env[sessionVar] != "" || env[withinVar] != ""}
+	return sio.Caller{By: "person", Within: env[SessionVar] != "" || env[withinVar] != ""}
 }
-
-// sessionVar is Claude Code's own variable of a program that a session starts: the id of that session.
-const sessionVar = "CLAUDE_CODE_SESSION_ID"
 
 // spawnDepth gives the spawn depth: the setting's whole number, else 1.
 func spawnDepth(env map[string]string) (int, string) {
@@ -249,7 +249,7 @@ type dialect struct{}
 func (dialect) Event(stdin []byte) (sio.Event, error)   { return parse(stdin) }
 func (dialect) Caller(env map[string]string) sio.Caller { return caller(env) }
 func (dialect) Starter(env map[string]string) string {
-	return cmp.Or(env[chatVar], env[sessionVar])
+	return cmp.Or(env[chatVar], env[SessionVar])
 }
 func (dialect) Door(ev sio.Event, cmd string) (string, error)  { return door(ev, cmd) }
 func (dialect) SpawnDepth(env map[string]string) (int, string) { return spawnDepth(env) }

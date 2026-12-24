@@ -80,7 +80,7 @@ func (e *Element) sends(a *msg.Action, at Place) *line.Entry {
 		return at.Repo(at.Path(cmpDot(r.Dir)))
 	}
 	made := false
-	ran := line.Read(l, at.Env, func(string) (string, bool) { return "", false }, nil, nil, nil).Ran
+	ran := line.Read(l, at.Env, func(string) (string, bool) { return "", false }, nil, nil).Ran
 	from := map[string]bool{} // the folders that something goes out of
 	for _, r := range ran {
 		_, pushes := r.Pushed()

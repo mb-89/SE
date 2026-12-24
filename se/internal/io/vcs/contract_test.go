@@ -718,19 +718,22 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			t.Fatalf("not a repository: %v", err)
 		}
 	})
-	t.Run("the upstream of a branch", func(t *testing.T) {
+	t.Run("a hook of SE", func(t *testing.T) {
 		r := make(t)
-		want := func(remote, branch string) {
-			t.Helper()
-			if rm, b, err := r.g.Upstream("main"); err != nil || rm != remote || b != branch {
-				t.Fatalf("(%q, %q) %v, want (%q, %q)", rm, b, err, remote, branch)
+		const mine, newer = "#!/bin/sh\n# SE's\nexit 0\n", "#!/bin/sh\n# SE's\nexit 1\n"
+		for _, script := range []string{mine, mine, newer} { // a new SE replaces the hook of the old one
+			if other, err := r.g.SetHook("pre-push", script); other != "" || err != nil {
+				t.Fatalf("%q %v", other, err)
 			}
 		}
-		want("", "")
-		r.config("branch.main.remote", "backup")
-		r.config("branch.main.merge", "refs/heads/work/one")
-		want("backup", "work/one")
-		if _, _, err := make(t).norepo(t).Upstream("main"); !errors.Is(err, ErrNoRepo) {
+		if other, err := r.g.SetHook("pre-push", "#!/bin/sh\n# another one\n"); !strings.HasSuffix(other, "hooks/pre-push") || err != nil {
+			t.Fatalf("a hook of the repository itself: %q %v; want its path", other, err)
+		}
+		r.config("core.hooksPath", ".husky")
+		if other, err := r.g.SetHook("commit-msg", mine); other != ".husky" || err != nil {
+			t.Fatalf("a folder of hooks: %q %v; want its name", other, err)
+		}
+		if _, err := make(t).norepo(t).SetHook("pre-push", mine); !errors.Is(err, ErrNoRepo) {
 			t.Fatalf("not a repository: %v", err)
 		}
 	})
@@ -1615,7 +1618,7 @@ func TestFake(t *testing.T) {
 				}
 			},
 			norepo: func(*testing.T) sio.VersionControl { return NewFake(files.NewFake(files.Rules{})) },
-			config: f.SetConfig,
+			config: func(key, value string) { _ = f.SetConfig(key, value) },
 			stage:  f.Stage,
 			orphan: func(b string) { _ = f.Init(b) },
 			join: func(ref string) string {

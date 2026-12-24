@@ -39,7 +39,7 @@ func (r Ran) Pushed() (Push, bool) {
 	if sub != "push" {
 		return Push{}, false
 	}
-	c := landGrammar(sub).read(rest)
+	c := grammar{short: "o", long: "push-option repo receive-pack exec"}.read(rest)
 	if c.has("d", "delete", "n", "dry-run") {
 		return Push{}, false
 	}
@@ -94,8 +94,8 @@ func (r Ran) Makes() bool {
 		return false
 	}
 	sub, rest, _ := gitSub(r.Args[1:])
-	return oneOf("commit am rebase commit-tree update-ref fast-import filter-branch", sub) || len(landed(sub, rest)) > 0 && sub != "push" && sub != "fetch" ||
-		sub == "tag" && gitWritesIn(r.Args)
+	return oneOf("commit am rebase commit-tree update-ref fast-import filter-branch merge cherry-pick revert pull reset", sub) ||
+		oneOf("branch checkout switch tag", sub) && gitWritesIn(r.Args) && len(rest) > 0
 }
 
 // Said is one text that a command sends: its words, or the file that holds them ("-" for standard input), and the name of the

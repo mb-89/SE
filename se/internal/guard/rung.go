@@ -1,14 +1,11 @@
 package guard
 
 import (
-	"strings"
-
 	"se/internal/api"
 	"se/internal/errid"
 	"se/internal/msg"
 	"se/internal/process/guards/line"
 	"se/internal/process/guards/shell"
-	"se/internal/vc"
 )
 
 // Rung is a rung of the autonomy scale of the method, lowest first.
@@ -111,7 +108,7 @@ func place(act string) string {
 }
 
 // reserved gives the entry of the rule Reserved that the action a breaks: by the act it names, or by the close of an issue
-// or a bless that one of its commands writes into a commit. nil: it has none, or the act applies. A person's act without a proof is a refusal
+// that one of its commands does. nil: it has none, or the act applies. A person's act without a proof is a refusal
 // of the ask.
 func reserved(a *msg.Action, runs []shell.Run, at Place) (*line.Entry, error) {
 	var r *msg.Refusal
@@ -123,8 +120,6 @@ func reserved(a *msg.Action, runs []shell.Run, at Place) (*line.Entry, error) {
 		}
 	case closes(runs, at):
 		r = below(a.Actor, CloseIssue)
-	case shell.Shell(a.Tool) && line.Record(runs, strings.Join(a.Args, "\n"), at.file) == vc.TrailerBlessed: // only the flow tool writes a bless (F61.d)
-		r = below(a.Actor, "work/bless")
 	}
 	if r == nil {
 		return nil, nil

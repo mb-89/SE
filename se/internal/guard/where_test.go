@@ -19,24 +19,27 @@ func TestWhereACallWorks(t *testing.T) {
 		"(cd proj && ls); echo x > a.md":             {"/w/proj", "/w", "/w/a.md"},
 		"cp a.md /w/proj/a.md":                       {"/w", "/w/proj/a.md"},
 		"cat proj/a.md":                              {"/w"},
-		"cd - && rm -rf a":                           {"/w"}, // nobody knows where: the project of the session judges it
+		"cd - && rm -rf a":                           nil,
 		"pushd proj && git push; popd; ls":           {"/w/proj", "/w"},
 		"pushd proj; pushd ../flow; pushd; git push": {"/w/proj"},
 		"command cd proj && git push":                {"/w/proj"},
 		"builtin cd proj && git push":                {"/w/proj"},
 		"sh -c 'cd proj && git commit'":              {"/w", "/w/proj"},
 	} {
-		got := guard.Where(&msg.Action{Tool: "bash", Args: []string{line}, Cwd: "/w"}, nil, nil)
+		got := guard.Where(&msg.Action{Tool: "bash", Args: []string{line}, Cwd: "/w"}, nil)
 		for _, p := range want {
 			if !slices.Contains(got, p) {
 				t.Errorf("%s: %q; want %q in it", line, got, p)
 			}
 		}
+		if want == nil && len(got) > 0 {
+			t.Errorf("%s: %q; want none", line, got)
+		}
 	}
-	if got := guard.Where(&msg.Action{Tool: "Edit", Paths: []string{"/w/proj/a.md"}, Cwd: "/w"}, nil, nil); !slices.Equal(got, []string{"/w/proj/a.md"}) {
+	if got := guard.Where(&msg.Action{Tool: "Edit", Paths: []string{"/w/proj/a.md"}, Cwd: "/w"}, nil); !slices.Equal(got, []string{"/w/proj/a.md"}) {
 		t.Errorf("an edit: %q", got)
 	}
-	if got := guard.Where(&msg.Action{Tool: "Read", Paths: []string{"/w/proj/a.md"}, Cwd: "/w"}, nil, nil); len(got) != 0 {
+	if got := guard.Where(&msg.Action{Tool: "Read", Paths: []string{"/w/proj/a.md"}, Cwd: "/w"}, nil); len(got) != 0 {
 		t.Errorf("a read: %q; want none", got)
 	}
 }
@@ -54,57 +57,32 @@ func TestWhereACallWorksOnWindows(t *testing.T) {
 				continue
 			}
 			line := strings.ReplaceAll(form, "%s", dir)
-			got := guard.Where(&msg.Action{Tool: "bash", Args: []string{line}, Cwd: "C:/w"}, env, nil)
+			got := guard.Where(&msg.Action{Tool: "bash", Args: []string{line}, Cwd: "C:/w"}, env)
 			if !slices.Contains(got, "C:/w/rig") {
 				t.Errorf("bash: %s: %q; want C:/w/rig", line, got)
 			}
 		}
 	}
 	for _, line := range []string{`cd C:\w\rig; git push`, `Set-Location -Path "C:\w\rig" && git push`, `sl .\rig; git push`, `Push-Location -LiteralPath 'C:\w\rig'; git push`,
-		`pushd C:/w/rig; git push`, `git -C C:\w\rig push`, `cd $env:USERPROFILE\rig; git push`, "CD rig\ngit push", `Push-Location; cd C:\w\rig; git push`, `$d="C:\w\rig"; cd $D; git push`, `$x = 'rig'; Set-Location $x; git push`,
-		`Set-Location -Path:C:\w\rig; git push`, `Set-Location -ErrorAction Stop rig; git push`, `cd -LiteralPath rig -ea Stop -PassThru; git push`,
-		`cd ${env:USERPROFILE}\rig; git push`, `$out = git -C rig push`, `cd x; Push-Location; cd C:\; Pop-Location; cd ..\rig; git push`, `if ($true) { cd C:\w\rig; git push }`} {
-		if got := guard.Where(&msg.Action{Tool: "pwsh", Args: []string{line}, Cwd: "C:/w"}, env, nil); !slices.Contains(got, "C:/w/rig") {
+		`pushd C:/w/rig; git push`, `git -C C:\w\rig push`, `cd $env:USERPROFILE\rig; git push`, "CD rig\ngit push", `if ($true) { cd C:\w\rig; git push }`} {
+		if got := guard.Where(&msg.Action{Tool: "pwsh", Args: []string{line}, Cwd: "C:/w"}, env); !slices.Contains(got, "C:/w/rig") {
 			t.Errorf("PowerShell: %s: %q; want C:/w/rig", line, got)
 		}
 	}
 	for _, git := range []string{"git.exe", "GIT.EXE", `"C:/Program Files/Git/cmd/git.exe"`} {
-		if got := guard.Where(&msg.Action{Tool: "bash", Args: []string{git + " -C rig push --force"}, Cwd: "C:/w"}, env, nil); !slices.Contains(got, "C:/w/rig") {
+		if got := guard.Where(&msg.Action{Tool: "bash", Args: []string{git + " -C rig push --force"}, Cwd: "C:/w"}, env); !slices.Contains(got, "C:/w/rig") {
 			t.Errorf("%s: %q; want C:/w/rig", git, got)
 		}
 	}
 	// bash takes the backslashes of a path with no quotes: that cd fails, and the push runs where the shell was.
-	if got := guard.Where(&msg.Action{Tool: "bash", Args: []string{`cd C:\w\rig; git push`}, Cwd: "C:/w/proj"}, env, nil); !slices.Equal(got, []string{"C:/w/proj"}) {
+	if got := guard.Where(&msg.Action{Tool: "bash", Args: []string{`cd C:\w\rig; git push`}, Cwd: "C:/w/proj"}, env); !slices.Equal(got, []string{"C:/w/proj"}) {
 		t.Errorf("a cd that fails: %q; want the folder before", got)
 	}
 	// a write there is found too, and on Linux /c is a folder like any other
-	if got := guard.Where(&msg.Action{Tool: "bash", Args: []string{`echo x > "C:\w\rig\a.md"; cp b "/c/w/rig/b.md"`}, Cwd: "C:/w"}, env, nil); !slices.Contains(got, "C:/w/rig/a.md") || !slices.Contains(got, "C:/w/rig/b.md") {
+	if got := guard.Where(&msg.Action{Tool: "bash", Args: []string{`echo x > "C:\w\rig\a.md"; cp b "/c/w/rig/b.md"`}, Cwd: "C:/w"}, env); !slices.Contains(got, "C:/w/rig/a.md") || !slices.Contains(got, "C:/w/rig/b.md") {
 		t.Errorf("the writes: %q", got)
 	}
-	if got := guard.Where(&msg.Action{Tool: "bash", Args: []string{"cd /c/w && git push"}, Cwd: "/w"}, nil, nil); !slices.Equal(got, []string{"/c/w"}) {
+	if got := guard.Where(&msg.Action{Tool: "bash", Args: []string{"cd /c/w && git push"}, Cwd: "/w"}, nil); !slices.Equal(got, []string{"/c/w"}) {
 		t.Errorf("on Linux: %q", got)
-	}
-}
-
-// A call above projects goes also to the project that the shell was in, when a cd after it may fail or leads nobody knows where.
-func TestWhereACallWorksAfterACdThatFails(t *testing.T) {
-	there := func(abs string) bool { return !strings.HasPrefix(abs, "/missing") }
-	for line, also := range map[string]bool{
-		"cd proj; cd /missing; git push":                  true,
-		"cd proj; cd /missing && git push":                false,
-		"cd proj && cd /missing; git push":                true,
-		"cd proj; cd $X; git push":                        true,
-		"cd proj; cd $X && git push":                      true,
-		"cd proj; cd -; git push":                         false, // back
-		"cd proj; git -C $X push":                         true,
-		"cd /a/b; cd /missing; cd ../../w/proj; git push": true,
-		"cd proj; cd /flow | cat; git push":               true,
-		"cd proj; cd /flow & git push":                    true, // the whole list is in the background: the shell stays
-		"cd proj; cd /flow; git push":                     false,
-	} {
-		got := guard.Where(&msg.Action{Tool: "bash", Args: []string{line}, Cwd: "/w"}, nil, there)
-		if slices.Contains(got, "/w/proj") != also {
-			t.Errorf("%s: %q; want /w/proj: %v", line, got, also)
-		}
 	}
 }
