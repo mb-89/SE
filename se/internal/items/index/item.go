@@ -82,14 +82,6 @@ func (s *Server) on(p sio.HubPort) {
 	}
 }
 
-// asks gives the answer of each request of the element.
-func asks() map[string]func(*Server, *msg.Request) ([]msg.Message, error) {
-	return map[string]func(*Server, *msg.Request) ([]msg.Message, error){
-		GetName: (*Server).get, PutName: (*Server).put, QueryName: (*Server).query,
-		RequirementsName: (*Server).requirements, items.IDsName: (*Server).ids, items.SinceName: (*Server).since,
-	}
-}
-
 // answerAll answers each request of the element on p with ask.
 func answerAll(p sio.HubPort, ask func(msg.Message) ([]msg.Message, error)) (stop func(), err error) {
 	var stops []func()
@@ -98,7 +90,7 @@ func answerAll(p sio.HubPort, ask func(msg.Message) ([]msg.Message, error)) (sto
 			stop()
 		}
 	}
-	for name := range asks() {
+	for _, name := range []string{GetName, PutName, QueryName, RequirementsName, items.IDsName, items.SinceName} {
 		stop, err := p.Answer(name, ask)
 		if err != nil {
 			stopAll()
@@ -127,10 +119,21 @@ func (s *Server) Ask(ask msg.Message) ([]msg.Message, error) {
 				"an answer from the index is the answer of the files", "check the files and Git as the cause says, then ask again")
 		}
 	}
-	if answer, ok := asks()[r.Kind]; ok {
-		return answer(s, r)
+	switch r.Kind {
+	case GetName:
+		return s.get(r)
+	case PutName:
+		return s.put(r)
+	case QueryName:
+		return s.query(r)
+	case RequirementsName:
+		return s.requirements(r)
+	case items.IDsName:
+		return s.ids(r)
+	case items.SinceName:
+		return s.since(r)
 	}
-	return nil, msg.Refuse(errid.ItemsAsk, "items does not answer "+r.Kind, "items answers "+strings.Join(slices.Sorted(maps.Keys(asks())), ", "),
+	return nil, msg.Refuse(errid.ItemsAsk, "items does not answer "+r.Kind, "items answers items/get, items/put, items/query, items/requirements, items/ids and files/since",
 		"ask the element that answers "+r.Kind)
 }
 

@@ -91,37 +91,35 @@ func (k *keeper) start() *run {
 	}
 	go func() {
 		defer close(r.ready)
-		r.err = k.open(r)
+		r.s, r.w, r.err = k.open()
 	}()
 	return r
 }
 
 // open builds or loads the index and starts its watcher. The watcher is open before the index reads a file, so that
 // no change falls between the two.
-func (k *keeper) open(r *run) error {
+func (k *keeper) open() (s *Server, w *Watcher, err error) {
 	var src sio.Watcher
 	if k.o.Open != nil {
 		src = opened(k.o.Open) // when it does not open, the watcher tries again
-	}
-	fail := func(err error) error {
-		if src != nil {
-			_ = src.Close()
-		}
-		return err
+		defer func() {
+			if err != nil && src != nil {
+				_ = src.Close()
+			}
+		}()
 	}
 	x, _, err := Start(k.o.Options)
 	if err != nil {
-		return fail(err)
+		return nil, nil, err
 	}
-	srv := NewServer(x, k.o.Tree)
-	srv.on(k.o.Port)
-	w, err := Watch(x, WatchOptions{KeepOptions: k.o, Source: src, Reporter: srv.rep, Moved: func() { k.again(openWait) }})
+	s = NewServer(x, k.o.Tree)
+	s.on(k.o.Port)
+	w, err = Watch(x, WatchOptions{KeepOptions: k.o, Source: src, Reporter: s.rep, Moved: func() { k.again(openWait) }})
 	if err != nil {
-		return fail(err)
+		return nil, nil, err
 	}
-	srv.Fresh = w.Fresh
-	r.w, r.s = w, srv
-	return nil
+	s.Fresh = w.Fresh
+	return s, w, nil
 }
 
 // again starts the index until one is there, and waits after each try: the part that asks Git can come after this one, and a
