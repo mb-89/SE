@@ -74,41 +74,38 @@ var number = regexp.MustCompile(`\d+`)
 // a cause can name another line.
 func byText(_ *checkRun, _ string, b []byte, found []Finding) []string {
 	lines := strings.Split(string(b), "\n")
+	return placesOf(found, func(f Finding) string {
+		line := ""
+		if f.Line > 0 && f.Line <= len(lines) {
+			line = strings.Join(strings.Fields(lines[f.Line-1]), " ")
+		}
+		return line + "\x00" + number.ReplaceAllString(f.Cause, "#")
+	})
+}
+
+// placesOf gives the place of each finding.
+func placesOf(found []Finding, place func(f Finding) string) []string {
 	out := make([]string, len(found))
 	for i, f := range found {
-		if f.Line > 0 && f.Line <= len(lines) {
-			out[i] = strings.Join(strings.Fields(lines[f.Line-1]), " ")
-		}
-		out[i] += "\x00" + number.ReplaceAllString(f.Cause, "#")
+		out[i] = place(f)
 	}
 	return out
 }
 
 // byCause are the places of a rule whose cause names the thing itself, such as an entry of a contract.
 func byCause(_ *checkRun, _ string, _ []byte, found []Finding) []string {
-	out := make([]string, len(found))
-	for i, f := range found {
-		out[i] = f.Cause
-	}
-	return out
+	return placesOf(found, func(f Finding) string { return f.Cause })
 }
 
 // byFile is the place of a rule about a whole file: each change of the file makes a new one.
 func byFile(_ *checkRun, _ string, b []byte, found []Finding) []string {
-	out := byCause(nil, "", nil, found)
-	for i := range out {
-		out[i] += "\x00" + keep.LF(string(b)) // Git gives the line ends of the system to each checkout
-	}
-	return out
+	text := keep.LF(string(b)) // Git gives the line ends of the system to each checkout
+	return placesOf(found, func(f Finding) string { return f.Cause + "\x00" + text })
 }
 
 // byItem is the place of a rule about the item in the file: its ID. The cause can name another file, which can move.
 func byItem(_ *checkRun, _ string, b []byte, found []Finding) []string {
-	out := make([]string, len(found))
-	for i := range out {
-		out[i] = vc.NormalID(vc.ItemID(b))
-	}
-	return out
+	return placesOf(found, func(Finding) string { return vc.NormalID(vc.ItemID(b)) })
 }
 
 // before gives the files of the project as they were at the commit rev.

@@ -1,6 +1,6 @@
 // finding.go is CK1.1: every check speaks one finding shape, msg.Finding of MSG1.1, with a severity and four parts
-// (cause, expectation, remedy, link; Q5). It gives the id rule, the link rule, a constructor, the shape
-// of the rules of levels(), and the messages of findings/sentinel.
+// (cause, expectation, remedy, link; Q5). The package shape makes one. This file gives the shape of the findings of the
+// rules of levels(), and the messages of findings/sentinel.
 package checks
 
 import (

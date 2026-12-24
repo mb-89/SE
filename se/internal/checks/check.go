@@ -367,19 +367,17 @@ func unfolded(x sio.IO, chat string, ps []string, tree, whole bool) (Result, err
 	t := newRun(x)
 	t.whole = whole
 	res, err := t.checkAll(chat, ps, tree)
+	if whole = whole && t.se(); err == nil && whole { // only an SE project keeps findings (C13)
+		var fs []keptFile
+		var code keptFile
+		if fs, err = t.looked(chat, &res); err == nil {
+			if code, err = res.folded(); err == nil {
+				t.kept = append(append(t.kept, fs...), code, res.left())
+			}
+		}
+	}
 	if err != nil {
 		return Result{}, errors.Join(err, t.flush(false))
-	}
-	if whole = whole && t.se(); whole { // only an SE project keeps findings (C13)
-		fs, err := t.looked(chat, &res)
-		if err != nil {
-			return Result{}, errors.Join(err, t.flush(false))
-		}
-		code, err := res.folded()
-		if err != nil {
-			return Result{}, errors.Join(err, t.flush(false))
-		}
-		t.kept = append(append(t.kept, fs...), code, res.left())
 	}
 	return res, t.flush(whole)
 }
@@ -507,17 +505,11 @@ func After(x sio.IO, ev sio.Event, said *Said, more func(x sio.IO, chat, p strin
 		return cli.Result("").Warn("cannot check "+p+" ("+err.Error()+")", "se check "+p)
 	}
 	fresh, open := said.sift(ev.Chat, p, found)
-	var out []string
+	out := []string{open, line}
 	if len(fresh) > 0 {
-		out = append(out, summary(fresh))
+		out = []string{summary(fresh), open, line}
 	}
-	if open != "" {
-		out = append(out, open)
-	}
-	if line != "" {
-		out = append(out, line)
-	}
-	return cli.Result(strings.Join(out, "\n"))
+	return cli.Result(strings.Join(slices.DeleteFunc(out, func(s string) bool { return s == "" }), "\n"))
 }
 
 // others keeps the findings fs of another element, and gives those that the answer names, with the line that counts the rest.
