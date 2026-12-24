@@ -1,11 +1,13 @@
 package state
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"path"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
@@ -19,6 +21,8 @@ import (
 	"se/internal/keep/confirmed"
 	"se/internal/process"
 	"se/internal/resolve"
+	"se/internal/sedoc"
+	"se/internal/settings"
 	"se/internal/settings/settingsfile"
 	wstate "se/internal/work/state"
 )
@@ -36,13 +40,14 @@ type Starter func(f sio.Files) ([]string, error)
 // the new folder <name>. It needs no server: the answer offers a remote. The hooks of Git are SE's from then on, so that a push is checked with no session too. With no name, in a repository (an SE project or
 // a foreign one), it writes only what is missing of an SE project there and commits nothing (CR-8 H2): the default
 // branch takes no commit but the first (C02), so the person commits it. The agent may run it too: it passes on the
-// person's ask (Q3, CR-9 K3).
-func New(x sio.IO, args []string, starters ...Starter) cli.Answer {
+// person's ask (Q3, CR-9 K3). With no name it also brings a project of another SE to this one (renew.go), after a yes: at the
+// terminal t, or the yes that the person gave the agent.
+func New(x sio.IO, t cli.Term, yes bool, args []string, starters ...Starter) cli.Answer {
 	if len(args) == 0 {
 		if !InRepo(x.VCS) && empty(x.Files) { // as with a name: the project is made in the empty folder, and has its name
 			return Make(x, projectName(x), true, starters...)
 		}
-		return here(x, starters)
+		return here(x, t, yes, starters)
 	}
 	if len(args) != 1 || strings.HasPrefix(args[0], "-") {
 		return cli.Refuse(errid.CliUsage, "se new takes one name", "se new <name>")
@@ -181,12 +186,51 @@ func Choice(f sio.Files, g wstate.Git) string {
 	return "process: small, " + strings.Join(ids(model), ", ") + "; SE proposes the full process, with chapters and gates, when the project outgrows it; it starts with se " + model[0].ID
 }
 
-// here is `se new` with no name: the missing files of an SE project in the repository of the call. A file that is there stays as it is, but for the lines that it lacks.
-func here(x sio.IO, starters []Starter) cli.Answer {
+// here is `se new` with no name: the missing files of an SE project in the repository of the call, and what another SE needs of
+// the files that are there. It works all of it out first, asks once when a document or a setting changes, and writes the line of
+// the version last: what stops before it is found again by the next session.
+func here(x sio.IO, t cli.Term, yes bool, starters []Starter) cli.Answer {
 	if !InRepo(x.VCS) {
 		return cli.Refuse(errid.VcNoRepository, "not in a Git repository, and this folder is not empty", "se new <name> makes a new project in a new folder")
 	}
 	name := projectName(x)
+	mark, err := x.Files.Read(projectFile)
+	if err != nil && !errors.Is(err, sio.ErrNotFound) {
+		return cli.Fail(errid.StateRead, "cannot read "+projectFile+" ("+err.Error()+")", "se new again")
+	}
+	var keys, left, docs []string
+	was := On(x)
+	ahead := newer(was, releases.This())           // then an upgrade of SE is the way, and nothing is taken back
+	if sio.MarkOf(mark) != sio.Foreign && !ahead { // else the file is another tool's, and no SE wrote a document here
+		if _, keys, left, err = settings.Renewed(mark); err != nil {
+			return cli.Fail(errid.StateRead, "cannot read the settings of the project ("+err.Error()+")", "se new again")
+		}
+		if docs, err = documents(x); err != nil {
+			return cli.Fail(errid.VcGit, "cannot list the files of the project ("+gitwords.Line(err)+")", "se new again")
+		}
+	}
+	moves, silent := move(x, docs, false)
+	own := OwnTerminal(x, t)
+	var waiting []string // the settings are the person's alone (F64.a): for a call of an agent they wait
+	if !own {
+		waiting, keys = keys, nil
+	}
+	changes := slices.Clone(keys)
+	for _, m := range moves {
+		if m.Result != sedoc.MoveStays {
+			changes = append(changes, said(m))
+		}
+	}
+	if len(changes) > 0 && !yes {
+		list := "SE " + releases.This() + " changes this:\n" + strings.Join(changes, "\n")
+		if !own {
+			return cli.Result(list + "\nnothing is changed yet; tell the person this list, and run se new --yes after they agreed")
+		}
+		fmt.Fprintln(t.Out, list)
+		if !t.Confirm("Change them?") {
+			return cli.Result("nothing changed; the project stays as it is")
+		}
+	}
 	paths, err := missing(x.Files, name, starters, false)
 	switch {
 	case errors.Is(err, sio.ErrNoPlace):
@@ -194,13 +238,80 @@ func here(x sio.IO, starters []Starter) cli.Answer {
 	case err != nil:
 		return cli.Fail(errid.StateWrite, "cannot write the files of the project ("+err.Error()+")", "se new again")
 	}
+	wrote := func(p string) {
+		if !slices.Contains(paths, p) {
+			paths = append(paths, p)
+		}
+	}
+	change := func(step confirmed.Step, with func(b []byte) ([]byte, error)) error { // recorded: SE puts back what an agent changed, and keeps this
+		changed := false
+		err := confirmed.Change(x.Files, projectFile, settingsfile.ModuleName, func(_ string, old []byte, _ confirmed.Step) ([]byte, error) {
+			b, err := with(old)
+			changed = err == nil && !bytes.Equal(b, old)
+			return b, err
+		}, step)
+		if changed {
+			wrote(projectFile)
+		}
+		return err
+	}
+	if len(keys) > 0 {
+		if err := change(confirmed.Step{Do: confirmed.DoRenew}, func(b []byte) ([]byte, error) { b, _, _, err := settings.Renewed(b); return b, err }); err != nil {
+			return cli.Fail(errid.StateWrite, "cannot write "+projectFile+" ("+err.Error()+")", "se new again")
+		}
+	}
+	if slices.ContainsFunc(moves, func(m sedoc.Move) bool { return m.Result != sedoc.MoveStays }) {
+		if moves, err = move(x, docs, true); err != nil {
+			return cli.Fail(errid.StateWrite, "cannot bring the documents to this SE ("+err.Error()+")", "se new again, which goes on where it stopped")
+		}
+	}
+	whole := silent == nil && !ahead
+	unfit := false
+	var lines []string
+	lines = append(append(lines, keys...), left...)
+	for _, m := range moves {
+		lines = append(lines, said(m))
+		if m.Result == sedoc.MoveStays {
+			unfit = true
+			continue
+		}
+		wrote(m.Path)
+		wrote(sedoc.HistoryPath(m.Path))
+	}
+	if whole && !unfit && len(waiting) == 0 {
+		if err := change(confirmed.Step{Do: confirmed.DoSet, Key: VersionKey, Text: []byte(strconv.Quote(releases.This()))}, versioned); err != nil {
+			return cli.Refuse(errid.StateNewMark, "se new cannot add the version of SE to se.yaml: "+err.Error(), "add the line se: "+releases.This()+" below project: in se.yaml by hand")
+		}
+		if was != "" && was != releases.This() {
+			lines = append(lines, "the project is on SE "+releases.This()+" now; it was on "+was)
+		}
+	}
 	a := cli.Result("SE project: nothing is missing")
 	if len(paths) > 0 {
 		them := "them"
 		if len(paths) == 1 {
 			them = "it"
 		}
-		a.Result = "SE project: wrote " + strings.Join(paths, ", ") + "; commit " + them + "\n" + Choice(x.Files, x.VCS)
+		a.Result = "SE project: wrote " + strings.Join(paths, ", ") + "; commit " + them
+	}
+	for _, l := range lines {
+		a.Result += "\n" + l
+	}
+	if len(paths) > 0 {
+		a.Result += "\n" + Choice(x.Files, x.VCS)
+	}
+	const again = ", then se new"
+	if silent != nil {
+		a = a.Warn("the part of SE that writes documents did not answer ("+silent.Error()+"), so SE does not know whether the documents fit", "se new again")
+	}
+	if unfit {
+		a = a.Warn("a document does not fit SE "+releases.This()+", so the project stays on the version that it was on", "change the document as its line says"+again)
+	}
+	if len(waiting) > 0 {
+		a = a.Warn("se.yaml has settings under a name of an older SE, so they do not count: "+strings.Join(waiting, "; "), settings.UseRenew+again)
+	}
+	if ahead {
+		a = a.Warn(Behind(x), "RUNME setup upgrade")
 	}
 	return withHooks(x, a)
 }

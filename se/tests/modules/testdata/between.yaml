@@ -14,6 +14,11 @@ imports:
     - internal/state
     - internal/work
     - internal/work/state
+  benchmark:
+    - internal/agent/bridgehead
+    - internal/log
+    - internal/settings
+    - internal/vc
   help:
     - internal/cli
     - internal/sedoc
@@ -90,6 +95,7 @@ imports:
     - internal/learn
     - internal/learn/notes
     - internal/learn/oplog
+    - internal/learn/raid
     - internal/learn/retro
     - internal/log
     - internal/mcp

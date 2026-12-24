@@ -29,6 +29,7 @@ import (
 	"se/internal/land"
 	"se/internal/learn"
 	"se/internal/learn/oplog"
+	"se/internal/learn/raid"
 	retrospect "se/internal/learn/retro"
 	"se/internal/module/host"
 	"se/internal/msg"
@@ -48,6 +49,10 @@ func commands() map[string]command {
 	return map[string]command{
 		"bench": func(x sio.IO, args []string, _ cli.Term) cli.Answer {
 			return learn.Bench(x, args, foreign(x), benchUses(), liveAsk(x))
+		},
+		"change": func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.Change(x, args, checks.Items) },
+		"raid": func(x sio.IO, args []string, _ cli.Term) cli.Answer {
+			return raid.Raid(x, args, foreign(x), checks.RaidGate)
 		},
 		"pre-push": func(x sio.IO, args []string, t cli.Term) cli.Answer { return land.PrePush(x, schema(), args, t.In) },
 		"update":   func(x sio.IO, args []string, t cli.Term) cli.Answer { return install.Update(x, args, t.Err) },
@@ -157,7 +162,7 @@ func here(x sio.IO, source string) map[string]cli.Here {
 			return report(x, failed(logged(x, a, source, name), "se "+name))
 		}
 	}
-	add(newName, "new", x, func(x sio.IO, args map[string]any, _ cli.Term) cli.Answer { return newProject(x, args) })
+	add(newName, "new", x, func(x sio.IO, args map[string]any, t cli.Term) cli.Answer { return newProject(x, args, t) })
 	add("push/package", "push", x, func(x sio.IO, args map[string]any, _ cli.Term) cli.Answer {
 		bump, _ := args["bump"].(string)
 		return land.PushWork(x, schema(), bump)

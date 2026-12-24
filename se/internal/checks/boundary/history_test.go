@@ -23,6 +23,8 @@ func readers() map[string]string {
 	)
 	return map[string]string{
 		"internal/checks/lost.go LostInJoins Joins": push, "internal/checks/lost.go LostInJoins Log": push + ", and only after a join that lost something",
+		"internal/checks/lost.go LostByDeletion Log":           push + ", and only after a deletion that took something from somebody",
+		"internal/checks/lost.go Lost Meet":                    push + ": " + meet,
 		"internal/checks/handover.go PushTakes Carries":        push + ", at each way to push, and their newest 1,000",
 		"internal/checks/check.go sinceCheckpoint WithTrailer": "se check with no path; " + search,
 		"internal/checks/ripple.go lastPush Meet":              "by itself: " + meet,
@@ -56,6 +58,7 @@ func readers() map[string]string {
 		"internal/app/handin.go issueID Trailed":               "the end of a gate: which issues it had",
 		"internal/state/decided.go decidedThis WithTrailer":    "se step done; " + search,
 		"internal/state/dropped.go goneItems Trailed":          "the end of a step: what its output had before",
+		"internal/state/review.go Base Trailed":                "a gate: where it was last reviewed",
 		"internal/vc/behind.go Behind Log":                     "by itself, in the status: the commits of the last git fetch that are not here, none in a clone that is not behind; it counts them",
 		"internal/state/status.go unpushed Meet":               "by itself: " + meet,
 		"internal/process/steps.go GoesOn Trailed":             steps,

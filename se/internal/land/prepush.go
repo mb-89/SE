@@ -168,8 +168,8 @@ func judge(x sio.IO, remote, main, release string, lines []string) cli.Answer {
 	return said
 }
 
-// losses warns of the push of the commit id to a branch, which the remote has at far, when one of its joins lost something. It refuses
-// the push where the project made that an error. Of
+// losses refuses the push of the commit id to a branch, which the remote has at far, when what it deletes is still wanted there. What its
+// joins lost it only tells, but where the project made that an error. Of
 // a branch that the remote does not have, the commits count that its default branch main lacks. On a branch of work those count that
 // no branch of the remote has.
 func losses(x sio.IO, remote, main, id, far string, work bool) cli.Answer {
@@ -187,15 +187,20 @@ func losses(x sio.IO, remote, main, id, far string, work bool) cli.Answer {
 	if err != nil {
 		return unchecked(err)
 	}
-	fs, unseen, err := checks.LostInJoins(x, checks.Span{Remote: remote, From: far, To: id, New: work})
+	span := checks.Span{Remote: remote, From: far, To: id, New: work}
+	if work {
+		span.Main = "refs/remotes/" + remote + "/" + main
+	}
+	fs, unseen, err := checks.Lost(x, span)
 	if err != nil {
 		return unchecked(err)
 	}
+	fs, told := losing(fs)
 	if stop := blocking(fs); len(stop) > 0 {
 		return cli.RefuseAll(errid.LandPushBlocked, "stop the push", "fix each one below, commit, then push again", stop)
 	}
 	a := cli.Result("")
-	for _, n := range shown(fs) {
+	for _, n := range told {
 		a = a.Warn(n.Cause, n.Remedy)
 	}
 	if unseen > 0 {

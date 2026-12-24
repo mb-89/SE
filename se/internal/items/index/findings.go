@@ -160,7 +160,9 @@ func (x *Index) Findings() []msg.Finding {
 
 func (x *Index) indexFindings() (out []msg.Finding) {
 	for _, p := range x.now.paths() {
-		out = append(out, x.targets().Findings(*x.entries[p])...)
+		e := x.entries[p]
+		x.valueFindings(p, e, func(f msg.Finding) { out = append(out, f) })
+		out = append(out, x.targets().Findings(*e)...)
 	}
 	return out
 }

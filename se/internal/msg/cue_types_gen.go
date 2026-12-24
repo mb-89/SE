@@ -265,6 +265,8 @@ type Step struct {
 
 	OpenPoints []OpenPoint `json:"open_points,omitzero"`
 
+	Changes []string `json:"changes,omitzero"`
+
 	Fixes []string `json:"fixes,omitzero"`
 
 	Holds []Hold `json:"holds,omitzero"`

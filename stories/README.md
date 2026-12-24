@@ -57,7 +57,7 @@ You do something, and it breaks. You recover with help from the team and SE.
 Full story: [[story-09-develop-and-release-se|Story 9: develop and release SE]]
 
 **Side story · Story 9: develop and release SE**
-The story switches to the colleague who develops SE. They change it and release it, while you work on.
+The story switches to the colleague who develops SE. They change it, release it and run the benchmark, while you work on.
 
 **Side story · Story 16: use a tool with or without SE**
 

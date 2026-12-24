@@ -40,7 +40,15 @@ func noFormat(formats map[string]string, p string, b []byte) []Finding {
 	return []Finding{{Line: 1, Cause: "no format line; " + f + " required", Remedy: "add the format line of " + f + " at the top of " + p}}
 }
 
-// wrongEntry is chk-116: what items.EntryFindings says of an entry of the register, which a person writes by hand.
+// RaidGate gives the first thing that the template does not allow in the text of the entry at p (raid.Gate).
+func RaidGate(p, text string) (cause, remedy string) {
+	for _, f := range wrongEntry(sio.IO{}, nil, p, []byte(text)) {
+		return f.Cause, f.Remedy
+	}
+	return "", ""
+}
+
+// wrongEntry is chk-116: what items.EntryFindings says of an entry of the register, which se raid or a person writes.
 func wrongEntry(_ sio.IO, _ *checkRun, p string, b []byte) []Finding {
 	var out []Finding
 	for _, f := range items.EntryFindings(p, b) {

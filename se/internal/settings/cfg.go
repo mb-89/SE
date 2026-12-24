@@ -247,7 +247,7 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 			return nil, err
 		}
 	}
-	err = confirmed.Change(o.Files, file, ModuleName, edit, steps...)
+	err = confirmed.Change(o.Files, file, ModuleName, o.edit, steps...)
 	if errors.As(err, new(confirmed.Unrecorded)) { // the person's change counts all the same
 		err = o.unrecorded(file, steps)
 	}
@@ -274,8 +274,16 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 	return messages(append(out, hides...)), nil
 }
 
-// edit makes a step of cfg/set or cfg/reset on the text b of the settings file p (confirmed.Edit).
-func edit(p string, b []byte, s confirmed.Step) ([]byte, error) {
+// edit makes a step of cfg/set, cfg/reset or cfg/renew on the text b of the settings file p (confirmed.Edit).
+func (o *Service) edit(p string, b []byte, s confirmed.Step) ([]byte, error) {
+	if s.Do == confirmed.DoRenew { // with the names that the parts of the project know, as renew has them
+		l, err := o.layers([]file{{path: p, data: b}})
+		if err != nil {
+			return nil, err
+		}
+		now, _, _, err := l.renewed(b)
+		return now, err
+	}
 	now, err := without(b, s.Old)
 	if err == nil && s.Do == confirmed.DoReset {
 		now, err = Unset(now, s.Module, s.Key)
@@ -289,10 +297,15 @@ func edit(p string, b []byte, s confirmed.Step) ([]byte, error) {
 		}
 	}
 	if err != nil {
-		return nil, msg.Refuse(errid.SettingsFileForm, p+": "+err.Error(), "a change of a setting keeps all else in the file",
-			"change the setting in "+p+" by hand")
+		return nil, unkept(p, err)
 	}
 	return now, nil
+}
+
+// unkept refuses a change that cannot be written around what a person wrote in the file.
+func unkept(file string, err error) error {
+	return msg.Refuse(errid.SettingsFileForm, file+": "+err.Error(), "a change of a setting keeps all else in the file",
+		"change the setting in "+file+" by hand")
 }
 
 // byKey gives the settings that l has in the chat, "" for the project, by their keys.

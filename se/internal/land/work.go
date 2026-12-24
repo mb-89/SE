@@ -76,13 +76,14 @@ func PushWork(x sio.IO, schema state.Schema, bump string) cli.Answer {
 	if err != nil {
 		return cli.Fail(errid.ChecksFailed, "cannot check the work ("+err.Error()+")", "se push again")
 	}
-	unseen := 0
-	var lost []checks.Finding
+	unseen, told := 0, []cli.Note(nil)
 	if far.ID != "" {
-		lost, unseen, err = checks.LostInJoins(x, checks.Span{Remote: remote, From: far.ID, To: head.ID})
+		var lost []checks.Finding
+		lost, unseen, err = checks.Lost(x, checks.Span{Remote: remote, From: far.ID, To: head.ID})
 		if err != nil {
-			return cli.Fail(errid.VcGit, "cannot compare the joins of "+main+" with their parents ("+gitwords.Line(err)+")", "se push again")
+			return cli.Fail(errid.VcGit, "cannot tell what the push of "+main+" loses ("+gitwords.Line(err)+")", "se push again")
 		}
+		lost, told = losing(lost)
 		r.Blocking = append(r.Blocking, lost...)
 	}
 	if stop := blocking(r.Blocking); len(stop) > 0 {
@@ -95,7 +96,7 @@ func PushWork(x sio.IO, schema state.Schema, bump string) cli.Answer {
 		return cli.Refuse(errid.LandRemoteRefused, fmt.Sprintf("%s does not take %s: %s", remote, main, gitwords.Line(err)), "fix what the remote names, then se push")
 	}
 	a := cli.Result(fmt.Sprintf("pushed %.7s to %s/%s: no open error", head.ID, remote, main))
-	for _, n := range shown(lost) {
+	for _, n := range told {
 		a = a.Warn(n.Cause, n.Remedy)
 	}
 	if unseen > 0 {

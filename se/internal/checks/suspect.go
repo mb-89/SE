@@ -344,6 +344,13 @@ func traceCheck(x sio.IO, args []string) cli.Answer {
 			return cli.Fail(errid.ChecksFindings, "cannot read the open findings ("+err.Error()+")", "se check --trace")
 		}
 		lines = append(lines, more...)
+		gone, err := LostSincePush(x)
+		if err != nil {
+			return cli.Fail(errid.ChecksTraceUnread, "cannot tell what the work since the last push took away ("+err.Error()+")", "se check --trace")
+		}
+		if len(gone) > 0 {
+			lines = append(append(lines, "what the work since the last push takes away:"), gone...)
+		}
 	}
 	if state.Mode(x) != "SE" && slices.ContainsFunc(vs, func(v ReqVerdict) bool { return v.State == StateNotRun }) {
 		lines = append(lines, "SE keeps no test results and no looks here: this is no SE project. A file se.yaml at the top of the repository, empty or not, makes it one")

@@ -65,9 +65,9 @@ func TestRefusals(t *testing.T) {
 		args          []string
 		cause, remedy string
 	}{
-		{[]string{"install", "nothing"}, "unknown component: nothing", "one of: git; RUNME setup list says what else there is"},
+		{[]string{"install", "nothing"}, "unknown component: nothing", "one of: git, obs; RUNME setup list says what else there is"},
 		{[]string{"install", "--version", "6.0.0"}, "this folder holds SE " + releases.This() + ", not 6.0.0", "take that version in the clone of SE: git switch --detach v6.0.0, then RUNME setup install in a terminal; git switch - goes back"},
-		{[]string{"remove", "nothing"}, "unknown component: nothing", "one of: git; RUNME setup list names what is here"},
+		{[]string{"remove", "nothing"}, "unknown component: nothing", "one of: git, obs; RUNME setup list names what is here"},
 		{[]string{"remove", "git", "se"}, "RUNME setup remove takes one component at most", "RUNME setup remove"},
 		{[]string{"frobnicate"}, "unknown setup command: frobnicate", "RUNME setup install, upgrade, list, repair or remove"},
 	} {
@@ -325,7 +325,7 @@ func TestAgentFiles(t *testing.T) {
 }
 
 // CR-13 #828: SE has no Git hook; lefthook's was never wired either. The install writes no hooks/pre-push and no
-// file of a package component; the packages are Git only.
+// file of a package component; the packages are Git only, and obs is no package.
 func TestNoGitHook(t *testing.T) {
 	x, o := machine(t)
 	if a, _ := run(x, "", "install"); a.Kind != cli.Done {
@@ -339,7 +339,7 @@ func TestNoGitHook(t *testing.T) {
 			t.Errorf("a file of the se component: %s", p)
 		}
 	}
-	if l, _ := readLock(x); len(l.Components) != 1 || l.Components["git"].Version == "" {
+	if l, _ := readLock(x); len(l.Components) != 2 || l.Components["git"].Version == "" || l.Components[obs].Version == "" {
 		t.Fatalf("lock %+v", l)
 	}
 	if len(o.Installed) != 1 || o.Installed["git"] == "" {

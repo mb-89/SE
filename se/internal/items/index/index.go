@@ -95,6 +95,8 @@ type Index struct {
 	used    map[string]bool // each ID in its normal form that an item or a file name uses, or used since the start (ids.go)
 	counts  map[string]int  // the number of used by prefix
 	others  map[string]bool // the IDs in the names of files that are no Markdown
+	valued  map[string]bool // the paths with a link to a value (values.go)
+	kept    keptValues      // the computed derived values and compiled calculations (derive.go)
 	gen     uint64          // the number of changes, for the tests
 	now     *derived        // what the queries made of the index since its last change
 	texts   sync.Map        // *Entry to its lower-case text, which a search reads; it goes with the entry
@@ -137,7 +139,7 @@ func (x *Index) changed() {
 // newIndex gives an index of es, as a start would leave it.
 func newIndex(es ...Entry) *Index {
 	x := &Index{working: map[string]bool{}, entries: map[string]*Entry{}, used: map[string]bool{}, counts: map[string]int{},
-		others: map[string]bool{}, journal: newJournal(), byID: lookup{}, byName: lookup{}, ids: lookup{}, kinds: lookup{}, items: lookup{}}
+		others: map[string]bool{}, valued: map[string]bool{}, journal: newJournal(), byID: lookup{}, byName: lookup{}, ids: lookup{}, kinds: lookup{}, items: lookup{}}
 	for i := range es {
 		x.put(&es[i])
 	}
@@ -434,6 +436,9 @@ func (x *Index) put(e *Entry) {
 		x.use(vc.NormalID(e.Named))
 	}
 	x.use(vc.NameID(e.Path))
+	if slices.ContainsFunc(e.Links, func(t string) bool { return valueName(anchor(t)) != "" }) {
+		x.valued[e.Path] = true
+	}
 }
 
 // drop takes the entry of p out of the index and its lookups. The caller holds the write lock.
@@ -443,6 +448,7 @@ func (x *Index) drop(p string) {
 		return
 	}
 	x.keys(e, func(l lookup, key string) { l.drop(key, p) })
+	delete(x.valued, p)
 	delete(x.entries, p)
 	x.texts.Delete(e)
 }

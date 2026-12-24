@@ -57,8 +57,10 @@ func Check(docs *sedoc.Service, e Entry, t *sedoc.Template, err error) []msg.Fin
 	fields := maps.Clone(e.Fields)
 	draft := fields[sedoc.StateKey] == sedoc.Draft
 	delete(fields, sedoc.StateKey)
-	if !t.Has("template") {
-		delete(fields, "template")
+	for _, k := range []string{"template", "values"} { // any item can name values (F63.a), and the index checks them
+		if !t.Has(k) {
+			delete(fields, k)
+		}
 	}
 	if !draft {
 		return append(fieldFindings(e, t.Def(), docs.CheckItem(t, fields, e.Body)), facetFindings(e)...)

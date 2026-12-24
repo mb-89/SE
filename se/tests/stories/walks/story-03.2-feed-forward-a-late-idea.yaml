@@ -1,18 +1,18 @@
 - person: The rig also needs a cold start test, at -20 °C. Take it in at once.
   agent:
     - tool: Bash
-      input: {command: 'se note "a cold start test at -20 °C"'}
-    - says: The idea is kept as a note, and it goes into the need. The tests in work go on.
+      input: {command: 'se change add "a cold start test at -20 °C" --enters need && se change enter CR-1 now'}
+    - says: The idea is kept as CR-1, and it enters at the need. The tests in work go on.
 - person: /se:note check whether the cold start test needs a climate chamber
 - person: how many notes are open
-  run: se status N && se note list
+  run: se status N
 - person: Feed it in now. You start the rig at -20 °C and see the force within 2 s.
   agent:
     - tool: Bash
       input:
         command: |
           printf '%s\n' '- R2: It gives the force at -20 °C too. Check: run `go run ./src 200 32 -20` and see `force 16085 N` within 2 s.' >> docs/need.md
-          se need --decided "a cold start test at -20 °C" --yes "Feed it in now."
+          se need --decided "a cold start test at -20 °C (CR-1)" --yes "Feed it in now."
     - says: The need has the cold start as R2. The shape is out of date now.
 - person: /se:next
   agent:

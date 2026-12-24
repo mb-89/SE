@@ -205,7 +205,7 @@ groups:
     packages:
       HUB1.1: {title: Start or join the hub, kind: enabler, serves: [Q2, Q17.b], in: [SP1, MSG1.1], estimate_min: 120, do: "Start the machine's hub in se, or join the running one.", out: hub start and join, where: [se/internal/hub/start.go], test: "a second se joins; a program without the workspace token is refused"}
       HUB1.2: {title: Values and requests, kind: enabler, serves: [Q11.c, Q14], in: [HUB1.1, MSG1.3], estimate_min: 90, do: "Carry values with defaults and requests with one responder; stamp each message.", out: Subscribe and request, where: [se/internal/hub/route.go], test: "a value reads its default before the first write; a request reaches its one responder"}
-      HUB1.3: {title: Hub off for the benchmark, kind: enabler, serves: [Q18], in: [HUB1.2], estimate_min: 60, do: "Route messages inside the process when the hub is switched off.", out: hub-off switch, where: [se/internal/hub/static.go], test: "hub on and hub off pass the same contract suite"}
+      HUB1.3: {title: Hub off for the benchmark, kind: enabler, serves: [F55.e, Q18], in: [HUB1.2], estimate_min: 60, do: "Route messages inside the process when the hub is switched off.", out: hub-off switch, where: [se/internal/hub/static.go], test: "hub on and hub off pass the same contract suite"}
       HUB1.4: {title: Elements in the hub on first use, kind: enabler, serves: [DEC-U41], in: [HUB1.3, MF1.1, LOG1.1, IT1.1, CL1, HUB1.5, HUB1.6, HUB1.7], estimate_min: 180, do: "Start each module program per workspace on its first request (MOD1 D2); answer starting at once; state sets are key ranges in memory; an idle exit resets every value (DEC-U73).", out: element activation in the hub, where: [se/internal/hub/activate.go], test: "a first request to Log starts Log in the hub and is answered; a request during start gets starting at once; after an idle exit every value reads its default"}
       HUB1.5: {title: Process model on the hub, kind: enabler, serves: [DEC-U57, Q11.c], in: [HUB1.2, CL1], estimate_min: 120, do: "Turn on JetStream and keep every value of the process model in one in-memory store per workspace, seeded with the contract defaults (DEC-U73); port the held map, the .read responders and the fallback, then delete them.", out: process model on the hub, where: [se/internal/hub/route.go, se/internal/io/clock/], test: "a value outlives its writer; a read without a writer gives the default; a watch sees each write once; clock/minute is a process model value like any other", refs: ["ch5/i2/dependency-use.md, NATS point 2"]}
       HUB1.6: {title: Modules as micro services, kind: enabler, serves: [DEC-U57, Q17.b], in: [HUB1.5], estimate_min: 120, do: "Register each module with nats.go/micro (name, version, protocol version; one endpoint per request in a queue group); read $SRV.INFO at the start handshake and $SRV.STATS for time per request; delete the answering map.", out: micro services, where: [se/internal/hub/], test: "a second responder of one name in another process is refused; stats show each request"}
@@ -254,11 +254,11 @@ groups:
     phase: enabler
     review: agent
     packages:
-      IT1.1: {title: Warm index, kind: feature, serves: [Q21.a, Q21.c, IF3.a, IF3.b, DEC-4a], in: [HUB1.2, VC1.1], estimate_min: 120, do: "Index the project's items at start and keep it on disk.", out: warm index, where: [se/internal/items/index.go], test: "2,000 items index within the Q2 budget; a restart reconciles, not rebuilds"}
-      IT1.2: {title: Fresh within a second, kind: feature, serves: [Q21.d, Q21.e], in: [IT1.1], estimate_min: 75, do: "Watch files and publish each change within a second.", out: file watcher, where: [se/internal/items/watch.go], test: "an outside edit reaches the hub within a second", names: [items/changed]}
-      IT1.3: {title: Get and put an item, kind: feature, serves: [C10], in: [IT1.1], estimate_min: 60, do: "Read and write an item; refuse a writer that is not its owner.", out: item get and put, where: [se/internal/items/item.go], test: "a write by a non-owner is refused", names: [items/get, items/put]}
-      IT1.4: {title: Link index, kind: feature, serves: [Q21.b], in: [IT1.1], estimate_min: 75, do: "Answer the links to and from an item from the index.", out: link index, where: [se/internal/items/links.go], test: "links both ways within the Q21 budget on 50,000 items"}
-      IT1.5: {title: Item findings, kind: feature, serves: [F31.e], in: [IT1.4], estimate_min: 30, do: "Report a link to a missing item as an error.", out: item findings, where: [se/internal/items/findings.go], test: "a link to a deleted item gives an error finding", names: [findings/items]}
+      IT1.1: {title: Warm index, kind: feature, serves: [Q21.a, Q21.c, IF3.a, IF3.b, DEC-4a], in: [HUB1.2, VC1.1], estimate_min: 120, do: "Index the project's items at start and keep it on disk.", out: warm index, where: [se/internal/items/index/index.go], test: "2,000 items index within the Q2 budget; a restart reconciles, not rebuilds"}
+      IT1.2: {title: Fresh within a second, kind: feature, serves: [Q21.d, Q21.e], in: [IT1.1], estimate_min: 75, do: "Watch files and publish each change within a second.", out: file watcher, where: [se/internal/items/index/watch.go], test: "an outside edit reaches the hub within a second", names: [items/changed]}
+      IT1.3: {title: Get and put an item, kind: feature, serves: [C10], in: [IT1.1], estimate_min: 60, do: "Read and write an item; refuse a writer that is not its owner.", out: item get and put, where: [se/internal/items/index/item.go], test: "a write by a non-owner is refused", names: [items/get, items/put]}
+      IT1.4: {title: Link index, kind: feature, serves: [Q21.b], in: [IT1.1], estimate_min: 75, do: "Answer the links to and from an item from the index.", out: link index, where: [se/internal/items/index/index.go], test: "links both ways within the Q21 budget on 50,000 items"}
+      IT1.5: {title: Item findings, kind: feature, serves: [F31.e], in: [IT1.4], estimate_min: 30, do: "Report a link to a missing item as an error.", out: item findings, where: [se/internal/items/index/findings.go], test: "a link to a deleted item gives an error finding", names: [findings/items]}
       IT1.6: {title: Index as its own module, kind: feature, serves: [DEC-U57, Q21.c], in: [HUB1.5, IT1.1], estimate_min: 90, do: "Run the index in its own module process behind items/*, with a query cache and the watcher.", out: index module, where: [se/internal/items/], test: "a restart reconciles from the saved index; a watcher sees an item change once"}
 
   PG1:
@@ -349,8 +349,8 @@ groups:
     element: Items
     review: person
     packages:
-      IT2.1: {title: Name a value and use it, kind: feature, serves: [], in: [IT1.4], estimate_min: 90, do: "Name a value in any item and show it at every linked use.", out: named values, where: [se/internal/items/values/name.go], test: "a value shows in two documents; a link to a missing name is an error"}
-      IT2.2: {title: Changes and guesses, kind: feature, serves: [], in: [IT2.1], estimate_min: 75, do: "Show a changed value everywhere and mark guesses with ~ at each use; a change does not make other items out of date: the change ripple is a backlog item (the person, at the bless).", out: value updates, where: [se/internal/items/values/change.go], test: "a change reaches both uses; no other item goes out of date; a guess shows ~"}
+      IT2.1: {title: Name a value and use it, kind: feature, serves: [F63.a, F63.b, F63.e], in: [IT1.4], estimate_min: 90, do: "Name a value in any item and show it at every linked use.", out: named values, where: [se/internal/items/values/name.go], test: "a value shows in two documents; a link to a missing name is an error"}
+      IT2.2: {title: Changes and guesses, kind: feature, serves: [F63.c, F63.d], in: [IT2.1], estimate_min: 75, do: "Show a changed value everywhere and mark guesses with ~ at each use; a change does not make other items out of date: the change ripple is a backlog item (the person, at the bless).", out: value updates, where: [se/internal/items/values/change.go], test: "a change reaches both uses; no other item goes out of date; a guess shows ~"}
       IT2.3: {title: Derivations, kind: feature, serves: [C11.a, C11.b, C11.c, C11.d], in: [IT2.1], estimate_min: 120, do: "Compute derivations as CUE expressions over named values; refuse flow; cache with its inputs; the value shape becomes a CUE definition and IT2.1's Go parser goes (IT2.2 finding).", out: derivations, where: [se/internal/items/values/derive.go], test: "a derivation with a condition is refused; a changed input marks a cached result out of date; units are checked (IT2.1 Parse gives float64 and a unit text)"}
 
   IT3:
@@ -359,7 +359,7 @@ groups:
     review: person
     packages:
       IT3.1: {title: Filter parser, kind: feature, serves: [IF4.e], in: [], estimate_min: 75, do: "Parse words, name: value, and, or, not, brackets, wildcards, regex.", out: filter parser, where: [se/internal/items/filter/], test: "each form parses; a bad filter names the place of the error"}
-      IT3.2: {title: Queries over the index, kind: feature, serves: [IF4.e, Q21.b], in: [IT3.1, IT1.4], estimate_min: 60, do: "Answer a filter over the index.", out: item queries, where: [se/internal/items/query.go], test: "one filter gives the same items in the shell, the session and a page", names: [items/query]}
+      IT3.2: {title: Queries over the index, kind: feature, serves: [IF4.e, Q21.b], in: [IT3.1, IT1.4], estimate_min: 60, do: "Answer a filter over the index.", out: item queries, where: [se/internal/items/index/query.go], test: "one filter gives the same items in the shell, the session and a page", names: [items/query]}
 
   ST1:
     title: Settings
@@ -673,7 +673,7 @@ groups:
     element: Pages
     review: person
     packages:
-      PG13: {title: Benchmark ask page, kind: page, serves: [], in: [PG1.5, BM1.2, MSG1.2], estimate_min: 90, do: "Design and build the benchmark ask with its recommendation.", out: benchmark ask page, where: [se/process/pages/benchmark/], test: "page test kit passes; nothing runs without a yes"}
+      PG13: {title: Benchmark ask page, kind: page, serves: [F55.a], in: [PG1.5, BM1.2, MSG1.2], estimate_min: 90, do: "Design and build the benchmark ask with its recommendation.", out: benchmark ask page, where: [se/process/pages/benchmark/], test: "page test kit passes; nothing runs without a yes"}
 
   PG14:
     title: Release confirmation page
@@ -844,8 +844,8 @@ groups:
     review: person
     packages:
       BM1.1: {title: Replay, kind: tool, serves: [DEC-10g, DEC-U12, Q1], in: [LOG1.2, AB1.2, MSG1.2], estimate_min: 90, do: "Replay recorded sessions through SE's hooks and checks.", out: replay, where: [tools/benchmark/replay/], test: "a recorded session replays with the same verdicts; overhead reported against Q2", open: ["Gate 5 GN5-4: a container engine for benchmark runs, or none"]}
-      BM1.2: {title: Runs on a yes, kind: tool, serves: [DEC19], in: [BM1.1, MSG1.2], estimate_min: 75, do: "Run with and without SE on a yes; keep the history.", out: benchmark runs, where: [tools/benchmark/run/], test: "a release asks and runs nothing without yes; a new model starts a new baseline", names: [benchmark/run, benchmark/history, benchmark/advice]}
-      BM1.3: {title: Fault stop and hub off, kind: tool, serves: [], in: [BM1.2, HUB1.3], estimate_min: 60, do: "Stop after repeated harness faults; run with the hub off too.", out: run guards, where: [tools/benchmark/run/guard.go], test: "a fault in three jobs stops the run; both hub results recorded"}
+      BM1.2: {title: Runs on a yes, kind: tool, serves: [F55.a, F55.b, F55.c, IF7.a, IF7.b, DEC19], in: [BM1.1, MSG1.2], estimate_min: 75, do: "Run with and without SE on a yes; keep the history.", out: benchmark runs, where: [tools/benchmark/run/], test: "a release asks and runs nothing without yes; a new model starts a new baseline", names: [benchmark/run, benchmark/history, benchmark/advice]}
+      BM1.3: {title: Fault stop and hub off, kind: tool, serves: [F55.d, F55.e], in: [BM1.2, HUB1.3], estimate_min: 60, do: "Stop after repeated harness faults; run with the hub off too.", out: run guards, where: [tools/benchmark/run/guard.go], test: "a fault in three jobs stops the run; both hub results recorded"}
 
   DOC1:
     title: Documentation

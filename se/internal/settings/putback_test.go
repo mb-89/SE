@@ -435,3 +435,22 @@ func TestPutBackAfterARestart(t *testing.T) {
 }
 
 var _ sio.Files = failing{}
+
+// serves: F51.e
+//
+// The person renews the old keys while a command of an agent runs, which then writes its older text over them: the new names stand.
+func TestPutBackKeepsTheRenewedKeys(t *testing.T) {
+	const old = "project: {name: x}\nfinding.prose.bluf: info\ntests.quiet: 5\n"
+	x := owner(t, map[string]string{ProjectFile: old}) // with the manifests of SE, which know the old key
+	x.serve(t)
+	x.hold(t, "a")
+	if _, err := x.h.Ask(RenewName, &msg.Request{Kind: RenewName, Args: map[string]any{"scope": "project"}, Actor: "person", Proof: "typed command"}); err != nil {
+		t.Fatal(err)
+	}
+	renewed := x.text(ProjectFile)
+	x.put(t, ProjectFile, newText)
+	did := x.ended(t, "a", "")
+	if !strings.Contains(renewed, "rule.chk-016.level") || x.text(ProjectFile) != renewed || did[ProjectFile] != "back "+strings.TrimSpace(newText) {
+		t.Errorf("%v; se.yaml is\n%s\nwant\n%s", did, x.text(ProjectFile), renewed)
+	}
+}

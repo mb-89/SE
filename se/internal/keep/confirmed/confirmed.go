@@ -23,6 +23,7 @@ const Kept = ".se/settings/"
 const (
 	DoSet   = "set"   // the key gets the value
 	DoReset = "reset" // the key goes
+	DoRenew = "renew" // each old key gets its name of now
 	DoAdd   = "add"   // the text goes to the end, as new top keys
 	DoNew   = "new"   // the text is the file, where none is
 	DoBack  = "back"  // SE put this text back
@@ -38,7 +39,7 @@ type Step struct {
 	Text   []byte   `json:"text,omitempty"` // the value in YAML, or the text; as bytes, for a file can hold any
 }
 
-// Edit makes a step of the owner of the settings, DoSet or DoReset, on the text b of the file p.
+// Edit makes a step of the owner of the settings, DoSet, DoReset or DoRenew, on the text b of the file p.
 type Edit func(p string, b []byte, s Step) ([]byte, error)
 
 // Apply gives the text b of the file p after the step; nil: no file. A nil edit: it is a step of another part of SE.

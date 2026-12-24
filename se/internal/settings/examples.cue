@@ -164,3 +164,12 @@ package msg
 		reply: refused: {cause: "SE has no text of the settings files from before the call", expectation: "the sentinel tells the start of a call before its end", remedy: "look at the settings files yourself"}
 	}
 }
+
+#requests: "cfg/renew": {
+	commands: ["cfg renew"]
+	examples: "no old key": {
+		acts: true
+		ask: {args: scope: "project", actor: "person", proof: "typed command"}
+		answer: text: "renewed 0 of 0 old keys in se.yaml"
+	}
+}

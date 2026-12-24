@@ -68,7 +68,7 @@ func (h *hold) covers(p string) bool {
 }
 
 // since gives the text that the file p had after the writes of the record r that came after b; nil: no file. An error: nobody can say.
-func (b base) since(p string, r *confirmed.Record) ([]byte, error) {
+func (b base) since(p string, r *confirmed.Record, edit confirmed.Edit) ([]byte, error) {
 	switch {
 	case r == nil && b.id == "":
 		return b.text, nil
@@ -148,7 +148,7 @@ func (o *Service) hold(r *msg.Request) ([]msg.Message, error) {
 				continue
 			}
 			rec, _ := o.recorded(p)
-			if want, err := x.files[p].since(p, rec); err != nil || confirmed.Sum(want) != confirmed.Sum(b.text) {
+			if want, err := x.files[p].since(p, rec, o.edit); err != nil || confirmed.Sum(want) != confirmed.Sum(b.text) {
 				b.doubt = "it was changed already when the call started, while another call ran"
 				h.files[p] = b
 			}
@@ -259,7 +259,7 @@ func (o *Service) unrecorded(p string, steps []confirmed.Step) error {
 			h.files[p] = b
 		}
 	}
-	return o.Files.Update(p, ModuleName, func(b []byte) ([]byte, error) { return confirmed.Made(p, b, edit, steps) })
+	return o.Files.Update(p, ModuleName, func(b []byte) ([]byte, error) { return confirmed.Made(p, b, o.edit, steps) })
 }
 
 // putBack answers cfg/put-back at the end of a call: each settings file that is not what it was before, with the changes that the
@@ -341,7 +341,7 @@ func (o *Service) back(h *hold, p, seen, head string) *msg.Item {
 		r, err := o.recorded(p)
 		var want []byte
 		if err == nil {
-			want, err = b.since(p, r)
+			want, err = b.since(p, r, o.edit)
 		}
 		if err == nil && confirmed.Sum(want) == confirmed.Sum(is) && (want == nil) == (is == nil) {
 			return nil, nil

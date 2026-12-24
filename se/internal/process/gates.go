@@ -122,6 +122,12 @@ type Brief struct {
 	Paths  []string // the owned paths of the chapter's steps, the gate preparation included
 	Method []Note   // the notes of the gate, in the order of the resolution
 	Report string   // the folder that the gate owns
+	// Since and Changed are of a late change (F37.e): the commit of the last review, and each thing that
+	// changed since, with its two texts. Paths then holds only the files that changed and the last report.
+	Since   string
+	Changed []Changed
+	Part    string // the heading of the part of the report about the change
+	delta   []Note // the notes of the method for a change alone
 	// Gone and Copies are of the backlog (F53.b): what the reviewer does not read, and for each page that holds some of it
 	// the copy without it.
 	Gone   []string
@@ -147,16 +153,30 @@ func (b Brief) Without(gone []string, copies []Copy) Brief {
 	return b
 }
 
+// Changed is a thing whose text changed, or its file when the file has no item.
+type Changed struct{ Name, Was, Now string }
+
 // Text gives the brief as the task of the reviewer.
 func (b Brief) Text() string {
 	lines := []string{"Review " + b.Gate + ". Read only these files of the chapter: " + strings.Join(b.Paths, ", ") + "."}
+	if b.Since != "" {
+		lines[0] = "Review the change of " + b.Gate + " since the last review, of the commit " + b.Since + ", and nothing else. Read only these files: " + strings.Join(b.Paths, ", ") + "."
+	}
 	lines = append(lines, b.LeftOut()...)
+	if b.Since != "" {
+		for _, c := range b.Changed {
+			lines = append(lines, "", c.Name+" was:", quoted(c.Was), c.Name+" is now:", quoted(c.Now))
+		}
+	}
 	for _, n := range b.Method {
 		if n.Text != "" {
 			lines = append(lines, "", n.Name, strings.TrimSpace(n.Text))
 		}
 	}
 	end := "Write the report into " + b.Report + ", and change nothing else."
+	if b.Since != "" {
+		end = "Keep the last report in " + b.Report + ", add the heading \"" + b.Part + "\" with your findings on the change alone, write the line \"Verdict:\" anew, and change nothing else."
+	}
 	return strings.Join(append(lines, "", end), "\n")
 }
 
@@ -175,6 +195,25 @@ func (b Brief) LeftOut() (lines []string) {
 	return lines
 }
 
+// quoted gives a text as a quotation of Markdown; "nothing" for none.
+func quoted(text string) string {
+	if strings.TrimSpace(text) == "" {
+		return "> nothing"
+	}
+	return "> " + strings.ReplaceAll(strings.TrimSpace(text), "\n", "\n> ")
+}
+
+// DeltaNote is the note of the method for the review of a change alone.
+const DeltaNote = "review of a change"
+
+// ForChange cuts the brief to a change since the commit since: the files paths, and the note of the method for it.
+func (b Brief) ForChange(since, part string, paths []string, changed []Changed) Brief {
+	b.Since, b.Part, b.Changed = since, part, changed
+	b.Paths = append(slices.Clone(paths), b.Report)
+	b.Method = b.delta
+	return b
+}
+
 // BriefOf gives the brief of the gate. The caller reads the files as the gate preparation handed them over.
 func BriefOf(r *Resolution, gate string) (Brief, error) {
 	g, ok := r.Use(gate)
@@ -183,7 +222,13 @@ func BriefOf(r *Resolution, gate string) (Brief, error) {
 			"se state names the gates")
 	}
 	b := Brief{Gate: gate, Report: g.Owns[0]}
-	b.Method = append(b.Method, g.Notes...)
+	for _, n := range g.Notes {
+		if n.Name == DeltaNote {
+			b.delta = append(b.delta, n)
+		} else {
+			b.Method = append(b.Method, n)
+		}
+	}
 	for _, u := range r.Uses() {
 		if u.Chapter == g.Chapter && u.Kind != "gate" {
 			for _, p := range u.Owns {

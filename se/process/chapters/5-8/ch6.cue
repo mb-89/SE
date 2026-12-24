@@ -241,11 +241,11 @@ uses: {
 			process: [
 				"1. Write (agent): one integration test per such sentence, in the example format.",
 				"2. Judge only where no mechanical test can check: a fixture, a rubric, a pass rule, and why no mechanical test can substitute.",
-				"3. Read (a reader who did not write the tests): each test against its words. A gap is a late idea: a note, and an issue when it waits (story 3.2).",
+				"3. Read (a reader who did not write the tests): each test against its words; a gap is a change request.",
 			]
 			outputs: [
 				"The integration tests, each naming the words it serves and the packages it needs",
-				"The gaps from the read, as notes or issues",
+				"The change requests from the read",
 			]
 			customers: [
 				"6.7 Work plan: the green points",
