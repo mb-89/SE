@@ -18,6 +18,10 @@ func Unneeded(h sio.Hub) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
+	return unneeded(p)
+}
+
+func unneeded(p sio.HubPort) ([]string, error) {
 	v, err := p.Read("trace/current")
 	if err != nil {
 		return nil, err

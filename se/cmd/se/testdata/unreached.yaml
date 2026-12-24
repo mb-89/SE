@@ -29,14 +29,14 @@ waiting:
       - internal/resolve.Reload
   - card: "RD1.5 #2804"
     parts:
-      - internal/vc.Commit
-      - internal/vc.Decide
-      - internal/vc.GateFinding
-      - internal/vc.PushGate
-      - internal/vc.ReadDecision
-      - internal/vc.Report.Lines
-      - internal/vc.Report.Short
-      - internal/vc.Resume
+      - internal/vc/serve.Commit
+      - internal/vc/serve.Decide
+      - internal/vc/serve.GateFinding
+      - internal/vc/serve.PushGate
+      - internal/vc/serve.ReadDecision
+      - internal/vc/serve.Report.Lines
+      - internal/vc/serve.Report.Short
+      - internal/vc/serve.Resume
       - internal/work.Module.Raw
       - internal/work.Module.Serve
   - card: "RD1.6 #2805"

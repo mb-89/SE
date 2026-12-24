@@ -38,6 +38,7 @@ import (
 	"se/internal/state"
 	"se/internal/testkit/itemindex"
 	"se/internal/vc"
+	"se/internal/vc/serve"
 	"se/internal/work"
 )
 
@@ -178,12 +179,12 @@ func daemon(t *testing.T, x sio.IO) {
 	}
 	itemindex.Serve(t, b, x.Files, x.VCS)
 	own := gate.For(vc.ModuleName, x)
-	w := vc.Workspace{Files: own.Files, VCS: own.VCS, IDs: vc.NewIDs(), By: files.Owners(resolve.BuiltinTable().Owners).Owner("se.yaml"),
-		Branches: vc.NewBranchIDs(),
+	w := serve.Workspace{Files: own.Files, VCS: own.VCS, IDs: serve.NewIDs(), By: files.Owners(resolve.BuiltinTable().Owners).Owner("se.yaml"),
+		Branches: serve.NewBranchIDs(),
 		Used: func(prefix string, ids []string) ([]string, int, error) {
 			return items.AskUsed(b, vc.ModuleName, prefix, ids)
 		}}
-	stopTake, err := vp.Answer("ids/take", func(ask msg.Message) ([]msg.Message, error) { return vc.TakeAsk(w, ask) })
+	stopTake, err := vp.Answer("ids/take", func(ask msg.Message) ([]msg.Message, error) { return serve.TakeAsk(w, ask) })
 	if err != nil {
 		t.Fatal(err)
 	}

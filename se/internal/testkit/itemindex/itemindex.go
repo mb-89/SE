@@ -12,6 +12,7 @@ import (
 	"se/internal/items"
 	"se/internal/msg"
 	"se/internal/vc"
+	"se/internal/vc/serve"
 )
 
 // Serve answers vc/read, when no other part does, and the requests of items on h, over the files f and the Git g. It
@@ -37,7 +38,7 @@ func Follow(t testing.TB, h sio.Hub, f sio.Files, g sio.VersionControl, c sio.Cl
 		if err != nil {
 			return nil, err
 		}
-		m, err := vc.Serve(g, data)
+		m, err := serve.Serve(g, data)
 		if err != nil {
 			return nil, err
 		}

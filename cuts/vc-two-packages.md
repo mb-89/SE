@@ -1,0 +1,16 @@
+# The package vc is two packages
+
+- **What is different:** `se/internal/vc` held two things. 26 files read from it the names of the trailers and the form of an ID. Only
+  the program se and the test kit used the rest. The rest is now `se/internal/vc/serve`: the answers of vc/read, vc/write and ids/take, the
+  checkpoint, the gate push, the records and the resume.
+- **For whom:** a developer. `vc.Take` is `serve.Take`, and so are `Serve`, `TakeAsk`, `Workspace`, `IDs`, `BranchIDs`, `Commit`,
+  `Decide`, `ReadDecision`, `PushGate`, `GateFinding`, `Resume` and `Report`. `vc.Marks`, `vc.ItemID`, `vc.Taken`, the trailers and `vc.Ask` stay.
+  `cards/recover.md` and #2804 name the old place. `se/cmd/se/testdata/unreached.yaml` has the new one.
+- **The harm that the one package prevented:** none. Its callers built and tested 1,000 lines that they never call.
+- **The one rule:** what others read stands in `vc`, and what answers stands in `serve`.
+- **What is lost:** nothing that a user sees. A cause that has more than one line, of a ledger or an se.yaml that SE cannot read, now gets the
+  closing parenthesis that `msg.First` adds.
+- **An honest limit of the number:** the old commits follow the files that moved. A few of them changed the trailers, which stay in `vc`.
+- **The tests:** each went with its code, with no other change than the package names. `TestMarksOfASquash`, `TestItemIDOfAPage` and
+  `TestAnItemWithWindowsLineEnds` stay in `vc`.
+- **How it comes back:** move the files of `serve` one folder up.

@@ -11,7 +11,7 @@ import (
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
-	"se/internal/vc"
+	"se/internal/vc/serve"
 )
 
 // VC2.5 U-T7: after a merge, two items with one ID give chk-025 (error) on the one that came since the last push only.
@@ -59,7 +59,7 @@ func TestHandMadeIDFinding(t *testing.T) {
 	if _, err := g.CommitAll("start", false); err != nil {
 		t.Fatal(err)
 	}
-	ids, err := vc.Take(vc.Workspace{Files: tree, VCS: g, By: "settings", Used: func(string, []string) ([]string, int, error) { return nil, 0, nil }}, "REQ", 1, "")
+	ids, err := serve.Take(serve.Workspace{Files: tree, VCS: g, By: "settings", Used: func(string, []string) ([]string, int, error) { return nil, 0, nil }}, "REQ", 1, "")
 	if err != nil {
 		t.Fatal(err)
 	}

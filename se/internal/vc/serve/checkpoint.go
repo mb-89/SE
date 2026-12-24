@@ -1,61 +1,16 @@
-package vc
+package serve
 
 import (
 	"errors"
 	"path"
-	"slices"
 	"strings"
 
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/releases"
 	"se/internal/msg"
+	"se/internal/vc"
 )
-
-// The trailers of a checkpoint (VC2 D3), in the order of the message.
-const (
-	TrailerStep    = "SE-Step"
-	TrailerInputs  = "SE-Inputs"
-	TrailerOutput  = "SE-Output"
-	TrailerVersion = "SE-Version"
-)
-
-// The trailers that the flow tool writes for a blessed issue. A step names itself after them, with its evidence: the
-// SE-Inputs and SE-Output of its checkpoint on the branch.
-const (
-	TrailerIssue   = "SE-Issue"   // owner/name#n
-	TrailerBlessed = "SE-Blessed" // "<login> <time>"
-)
-
-// YesSection begins the name of each setting of Git that says which yes the person gave in a terminal here.
-const YesSection = "se-yes."
-
-// Marks gives each checkpoint and each bless of commits as a commit of its own, newest first, with the ID of the commit that
-// holds it. A squash drops the commits of a branch, so its message holds their checkpoints, oldest first, and then the bless.
-func Marks(commits []sio.Commit) []sio.Commit {
-	var out []sio.Commit
-	for _, c := range commits {
-		var parts []sio.Trailers
-		named := true // the part has its step
-		for _, t := range c.Trailers {
-			if t.Key == TrailerIssue || t.Key == TrailerStep && named {
-				parts, named = append(parts, nil), false
-			}
-			if len(parts) == 0 {
-				continue
-			}
-			parts[len(parts)-1] = append(parts[len(parts)-1], t)
-			named = named || t.Key == TrailerStep
-		}
-		for _, p := range slices.Backward(parts) {
-			if p.Get(TrailerStep) != "" {
-				c.Trailers = p
-				out = append(out, c)
-			}
-		}
-	}
-	return out
-}
 
 // Checkpoint is one checkpoint of a step on the work branch (VC2.1, DEC-4b). Step "" is a handover-only checkpoint
 // (before a compaction or a clear): it commits no file and marks no step.
@@ -187,12 +142,12 @@ func (c Checkpoint) trailers() sio.Trailers {
 	}
 	var ts sio.Trailers
 	if c.Step != "" {
-		ts = append(ts, sio.Trailer{Key: TrailerStep, Value: c.Step})
+		ts = append(ts, sio.Trailer{Key: vc.TrailerStep, Value: c.Step})
 		if c.Inputs != "" {
-			ts = append(ts, sio.Trailer{Key: TrailerInputs, Value: c.Inputs})
+			ts = append(ts, sio.Trailer{Key: vc.TrailerInputs, Value: c.Inputs})
 		}
 	}
-	return append(ts, sio.Trailer{Key: TrailerVersion, Value: v})
+	return append(ts, sio.Trailer{Key: vc.TrailerVersion, Value: v})
 }
 
 func none(s string) string {
@@ -205,11 +160,11 @@ func none(s string) string {
 // Read gives the checkpoint that a commit holds: its step, inputs, version, title and handover. A commit with no
 // SE-Version trailer is no checkpoint (K8). The owned paths are not in the commit.
 func Read(cm sio.Commit) (Checkpoint, bool) {
-	v := cm.Trailers.Get(TrailerVersion)
+	v := cm.Trailers.Get(vc.TrailerVersion)
 	if v == "" {
 		return Checkpoint{}, false
 	}
-	c := Checkpoint{Step: cm.Trailers.Get(TrailerStep), Inputs: cm.Trailers.Get(TrailerInputs), Version: v}
+	c := Checkpoint{Step: cm.Trailers.Get(vc.TrailerStep), Inputs: cm.Trailers.Get(vc.TrailerInputs), Version: v}
 	paras := strings.Split(cm.Message, "\n\n")
 	c.Title = strings.TrimSpace(paras[0])
 	for _, para := range paras[1:] {

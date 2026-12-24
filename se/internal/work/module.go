@@ -28,7 +28,6 @@ const (
 	itemsName    = "items/changed"
 	minuteName   = "clock/minute"
 	settingsName = "settings/effective"
-	traceName    = "trace/current"
 	notDerived   = "the step states are not derived yet: work/state holds none"
 	waitDerived  = "wait until the Work queue has read the repository, then ask again"
 	stepsUnknown = "the step definitions are not known: steps/resolved has no writer yet"
@@ -49,8 +48,6 @@ type Module struct {
 	Behind func() (string, error)
 	// Merges knows whether se push has a commit of its own checked out; nil: it never has.
 	Merges Merges
-	// Base is the branch the push merges into the package; "" means main.
-	Base string
 
 	taking sync.Mutex // one takeQueue at a time: a late one must not write an older queue over a newer one
 	mu     sync.Mutex
@@ -230,7 +227,7 @@ func (m *Module) refresh(derive bool) error {
 		}
 		m.counts = c
 	}
-	w := state.Writer{Port: m.Port, Counts: m.counts, Queued: m.queued}
+	w := Writer{Port: m.Port, Counts: m.counts, Queued: m.queued}
 	if m.foreign() { // a foreign project: SE keeps no state there, so it derives none (WQ1.6)
 		m.last, m.fault = nil, nil
 		w.Foreign = cmp.Or(m.Folder, "this repository")
@@ -247,10 +244,7 @@ func (m *Module) refresh(derive bool) error {
 	if w.Part, err = tally.Part(m.Port, m.counts); err != nil {
 		return err
 	}
-	if m.last != nil {
-		st := *m.last
-		w.States = func() (state.States, error) { return st, nil }
-	}
+	w.States = m.last
 	_, err = w.Write()
 	return err
 }
@@ -437,18 +431,16 @@ func (m *Module) Ask(ask msg.Message) ([]msg.Message, error) {
 	if err != nil {
 		return nil, err
 	}
-	a.Flow = a.Foreign == "" && m.flow()
-	if a.Foreign == "" && !a.Flow {
-		a.Handover = m.handover()
-		if m.Behind != nil {
-			a.Behind, _ = m.Behind() // Git that does not answer is named where the steps are read
+	if a.Foreign == "" {
+		if a.Flow = m.flow(); !a.Flow {
+			a.Handover = m.handover()
+			if m.Behind != nil {
+				a.Behind, _ = m.Behind() // Git that does not answer is named where the steps are read
+			}
 		}
-	}
-	if a.Foreign == "" {
-		a.Unneeded = m.unneededText(m.unneeded())
-	}
-	if a.Foreign == "" {
-		v, _ := m.Port.Read("notes/open") // while nobody knows the notes, none is named
+		names, _ := unneeded(m.Port) // while nobody knows the trace or the notes, none is named
+		a.Unneeded = m.unneededText(names)
+		v, _ := m.Port.Read("notes/open")
 		var open []*msg.Note
 		for _, x := range v.Messages {
 			if n, ok := x.(*msg.Note); ok {
@@ -459,21 +451,6 @@ func (m *Module) Ask(ask msg.Message) ([]msg.Message, error) {
 	}
 	a.Need = m.need()
 	return []msg.Message{&msg.Answer{Type: "answer", V: msg.Version("answer"), Text: a.Text(), NeedsPerson: a.Need.Waiting > 0}}, nil
-}
-
-// unneeded gives what the trace names as needed by nothing. While a look at a changed text is open it gives none: the rework
-// can give one of these its link back.
-func (m *Module) unneeded() []string {
-	v, err := m.Port.Read(traceName)
-	if err != nil {
-		return nil
-	}
-	for _, x := range v.Messages {
-		if tr, ok := x.(*msg.Trace); ok && len(tr.Suspects) == 0 {
-			return tr.Orphans
-		}
-	}
-	return nil
 }
 
 // unneededText says of the names that no requirement needs them any more, and how they go: with the issue that made them so,
@@ -561,60 +538,38 @@ func fromValue(v sio.Value, steps []state.Step) (state.States, bool) {
 // HandoverPath is the project's local handover note (F6): git-ignored, never committed (HND1).
 const HandoverPath = ".se/handover.md"
 
-// handover gives HandoverPath when the local note is newer than the last checkpoint (AB5.7): no checkpoint goes on from
-// the commit that its head: line names, a merge brought none that is newer, or the note names no commit. It gives "" with no
-// note, or a note a checkpoint followed. On a clone there is no note: the state comes from the commits only.
+// handover gives HandoverPath when the local note is newer than the last checkpoint (AB5.7), else "". On a clone there is no
+// note: the state comes from the commits only.
 func (m *Module) handover() string {
 	if m.Files == nil {
 		return ""
 	}
 	b, err := m.Files.Read(HandoverPath)
-	if err != nil {
-		return ""
-	}
-	head := noteHead(string(b))
-	if head == "" {
-		return HandoverPath
-	}
-	m.mu.Lock()
-	g, err := m.history()
-	m.mu.Unlock()
-	if err != nil {
-		return ""
-	}
-	if g.head == head {
-		return HandoverPath
-	}
-	later, from, err := g.HubGit.Trailed(head+".."+g.head, vc.TrailerStep)
-	switch {
-	case err != nil || !slices.Contains(from, head): // the commit is not on this branch: the note may still help
-		later = g.marks
-	case len(from) > 1: // a merge: the dates tell
-		c, err := g.HubGit.Head(head)
-		if err != nil {
-			return ""
-		}
-		later = slices.DeleteFunc(later, func(x sio.Commit) bool { return x.Date.Before(c.Date) })
-	}
-	if len(later) > 0 {
+	if keys, _ := state.FrontMatter(b); err != nil || m.followed(keys["head"]) {
 		return ""
 	}
 	return HandoverPath
 }
 
-// noteHead gives the head: line of the note's front matter, or "".
-func noteHead(note string) string {
-	lines := strings.Split(note, "\n")
-	if len(lines) == 0 || strings.TrimSpace(lines[0]) != "---" {
-		return ""
+// followed says whether a checkpoint goes on from the commit head, which a note names; "" is none. A history that cannot be
+// read counts as one.
+func (m *Module) followed(head string) bool {
+	if head == "" {
+		return false
 	}
-	for _, l := range lines[1:] {
-		if strings.TrimSpace(l) == "---" {
-			break
-		}
-		if v, ok := strings.CutPrefix(l, "head:"); ok {
-			return strings.TrimSpace(v)
-		}
+	m.mu.Lock()
+	g, err := m.history()
+	m.mu.Unlock()
+	if err != nil || g.head == head {
+		return err != nil
 	}
-	return ""
+	later, from, err := g.HubGit.Trailed(head+".."+g.head, vc.TrailerStep)
+	switch {
+	case err != nil || !slices.Contains(from, head): // the commit is not on this branch: the note may still help
+		return len(g.marks) > 0
+	case len(from) > 1: // a merge: the dates tell
+		c, err := g.HubGit.Head(head)
+		return err != nil || slices.ContainsFunc(later, func(x sio.Commit) bool { return !x.Date.Before(c.Date) })
+	}
+	return len(later) > 0
 }

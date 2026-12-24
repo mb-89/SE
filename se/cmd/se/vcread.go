@@ -11,13 +11,14 @@ import (
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/vc"
+	"se/internal/vc/serve"
 )
 
 // vcPart is the part of the module vc: it answers vc/read in each workspace, over the workspace's Git (PS1.5): the Work
 // module reads the history through it, with no command line in between. It also answers ids/take (VC2.6), with one set of
 // given IDs for the process, so two takers never get one ID.
 func vcPart(h module.Host) (func(), error) {
-	ids := vc.NewIDs()
+	ids := serve.NewIDs()
 	h.Each(func(top string, hb sio.Hub) func() {
 		g := gitOf(h.Memory, top)
 		return startVCRead(g, h.Memory, h.Env, top, hb, ids, h.Refused)
@@ -32,7 +33,7 @@ func gitOf(mem *files.Memory, top string) *vcs.Real {
 
 // startVCRead answers vc/read and ids/take on h over the Git g and the files of the workspace at top, and gives the
 // stop, which closes g.
-func startVCRead(g *vcs.Real, mem *files.Memory, env map[string]string, top string, h sio.Hub, ids *vc.IDs, told func(error)) func() {
+func startVCRead(g *vcs.Real, mem *files.Memory, env map[string]string, top string, h sio.Hub, ids *serve.IDs, told func(error)) func() {
 	p, err := h.Port(vc.ModuleName)
 	if err != nil {
 		_ = g.Close()
@@ -44,7 +45,7 @@ func startVCRead(g *vcs.Real, mem *files.Memory, env map[string]string, top stri
 		if err != nil {
 			return nil, err
 		}
-		m, err := vc.Serve(x.VCS, data)
+		m, err := serve.Serve(x.VCS, data)
 		if err != nil {
 			return nil, err
 		}
@@ -54,12 +55,12 @@ func startVCRead(g *vcs.Real, mem *files.Memory, env map[string]string, top stri
 		_ = g.Close()
 		return func() {}
 	}
-	w := vc.Workspace{Files: x.Files, VCS: x.VCS, IDs: ids, By: files.Owners(resolve.BuiltinTable().Owners).Owner("se.yaml"),
-		Branches: vc.NewBranchIDs(),
+	w := serve.Workspace{Files: x.Files, VCS: x.VCS, IDs: ids, By: files.Owners(resolve.BuiltinTable().Owners).Owner("se.yaml"),
+		Branches: serve.NewBranchIDs(),
 		Used: func(prefix string, ids []string) ([]string, int, error) {
 			return items.AskUsed(h, vc.ModuleName, prefix, ids)
 		}}
-	stopTake, err := p.Answer("ids/take", func(ask msg.Message) ([]msg.Message, error) { return vc.TakeAsk(w, ask) })
+	stopTake, err := p.Answer("ids/take", func(ask msg.Message) ([]msg.Message, error) { return serve.TakeAsk(w, ask) })
 	if err != nil {
 		stop()
 		_ = g.Close()

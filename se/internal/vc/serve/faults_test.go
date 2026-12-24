@@ -1,4 +1,4 @@
-package vc_test
+package serve_test
 
 import (
 	"bytes"
@@ -14,6 +14,7 @@ import (
 	"se/internal/resolve"
 	"se/internal/testkit/faults"
 	"se/internal/vc"
+	"se/internal/vc/serve"
 )
 
 // Whatever call of a door fails during a take, no ID is given twice: none that the ledger, another branch or the working
@@ -50,7 +51,7 @@ func TestNoFaultGivesAnIDTwice(t *testing.T) {
 		seed(vc.Ledger, "# format: ids/1\nREQ-AAAAA\n")
 		x := d.Wrap(sio.IO{Files: tree, VCS: g})
 		draws := bytes.NewReader(slices.Concat(bytes.Repeat([]byte{10}, 5), bytes.Repeat([]byte{11}, 5), bytes.Repeat([]byte{12}, 5))) // A, B, C
-		ids, err := vc.Take(vc.Workspace{Files: x.Files, VCS: x.VCS, By: "work", IDs: vc.NewIDs(), Branches: vc.NewBranchIDs(),
+		ids, err := serve.Take(serve.Workspace{Files: x.Files, VCS: x.VCS, By: "work", IDs: serve.NewIDs(), Branches: serve.NewBranchIDs(),
 			Rand: io.MultiReader(draws, rand.Reader),
 			Used: func(_ string, ids []string) ([]string, int, error) { // the item index stands on its own door
 				return slices.DeleteFunc(slices.Clone(ids), func(id string) bool { return id != "REQ-CCCCC" }), 1, nil

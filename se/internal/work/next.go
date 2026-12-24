@@ -3,7 +3,7 @@
 package work
 
 import (
-	"fmt"
+	"cmp"
 	"slices"
 	"strings"
 
@@ -82,7 +82,12 @@ func Next(st state.States, steps []state.Step) Answer {
 		return Answer{Done: true}
 	}
 	a.Next, a.Reason = st.Next, reason(st, st.Next)
-	readers := readersOf(steps, st.Next)
+	readers := map[string]bool{} // the steps that read from it, directly or through other steps
+	for range steps {
+		for _, s := range steps {
+			readers[s.ID] = slices.ContainsFunc(s.Inputs, func(in string) bool { return in == st.Next || readers[in] })
+		}
+	}
 	for _, s := range steps {
 		if readers[s.ID] && st.Of[s.ID] != state.Green && st.Of[s.ID] != "" {
 			a.Then = append(a.Then, s.ID)
@@ -108,58 +113,31 @@ func reason(st state.States, id string) string {
 	return "its inputs or its definition changed"
 }
 
-// readersOf gives the steps that read from id, directly or through other steps.
-func readersOf(steps []state.Step, id string) map[string]bool {
-	out := map[string]bool{}
-	for grew := true; grew; {
-		grew = false
-		for _, s := range steps {
-			if out[s.ID] {
-				continue
-			}
-			if slices.ContainsFunc(s.Inputs, func(in string) bool { return in == id || out[in] }) {
-				out[s.ID], grew = true, true
-			}
-		}
-	}
-	return out
-}
-
 // cycle gives the first cycle in the inputs, from a step back to itself, or nil.
 func cycle(steps []state.Step) []string {
 	inputs := map[string][]string{}
 	for _, s := range steps {
 		inputs[s.ID] = s.Inputs
 	}
-	const (
-		open = 1
-		shut = 2
-	)
-	mark := map[string]int{}
-	var path, found []string
-	var visit func(id string) bool
-	visit = func(id string) bool {
-		switch mark[id] {
-		case shut:
-			return false
-		case open:
-			i := slices.Index(path, id)
-			found = append(slices.Clone(path[i:]), id)
-			return true
+	none := map[string]bool{} // the steps from which no path comes back
+	var visit func(path []string, id string) []string
+	visit = func(path []string, id string) []string {
+		if i := slices.Index(path, id); i >= 0 {
+			return append(slices.Clone(path[i:]), id)
 		}
-		mark[id] = open
-		path = append(path, id)
 		for _, in := range inputs[id] {
-			if visit(in) {
-				return true
+			if none[in] {
+				continue
+			}
+			if found := visit(append(path, id), in); found != nil {
+				return found
 			}
 		}
-		path = path[:len(path)-1]
-		mark[id] = shut
-		return false
+		none[id] = true
+		return nil
 	}
 	for _, s := range steps {
-		if visit(s.ID) {
+		if found := visit(nil, s.ID); found != nil {
 			return found
 		}
 	}
@@ -173,50 +151,45 @@ const shownUnneeded = 10
 // project that se-flow manages the lines of the flow come first, and no step of SE follows. The need ends each answer.
 func (a Answer) Text() string { return strings.Join(append(a.lines(), a.Need.Line()), "\n") }
 
-func (a Answer) lines() []string {
-	var lines []string
-	if a.Comments != "" && a.Foreign == "" {
-		lines = append(lines, a.Comments)
+func (a Answer) lines() (lines []string) {
+	add := func(before, text string) {
+		if text != "" {
+			lines = append(lines, before+text)
+		}
 	}
-	if a.Flow {
-		lines = append(lines, state.FlowNext, state.FlowRole)
+	broken := func() {
 		for _, f := range a.Broken {
-			if !f.wait {
+			if !a.Flow || !f.wait {
 				lines = append(lines, "broken: "+f.Cause, "remedy: "+f.Remedy)
 			}
 		}
+	}
+	add("", a.Comments)
+	if a.Flow {
+		lines = append(lines, state.FlowNext, state.FlowRole)
+		broken()
 		return lines
 	}
-	if a.Behind != "" && a.Foreign == "" { // first: what is next may be done there already
-		lines = append(lines, a.Behind)
-	}
+	add("", a.Behind) // first: what is next may be done there already
 	switch {
-	case a.Foreign != "" && a.Below != "":
-		lines = append(lines, "foreign: "+a.Foreign+" is no SE project: SE keeps no state here", a.Below)
 	case a.Foreign != "":
-		lines = append(lines, "foreign: "+a.Foreign+" is no SE project: SE keeps no state here",
-			"remedy: se new makes this folder an SE project")
+		add("", "foreign: "+a.Foreign+" is no SE project: SE keeps no state here")
+		add("", cmp.Or(a.Below, "remedy: se new makes this folder an SE project"))
 	case len(a.Broken) > 0:
-		for _, f := range a.Broken {
-			lines = append(lines, "broken: "+f.Cause, "remedy: "+f.Remedy)
-		}
+		broken()
 	case a.Done:
-		lines = append(lines, "done: every step is green")
+		add("", "done: every step is green")
 	default:
-		l := fmt.Sprintf("next: %s: out of date", a.Next)
+		l := "next: " + a.Next + ": out of date"
 		if a.Reason != "" {
 			l += " (" + a.Reason + ")"
 		}
-		lines = append(lines, l)
+		add("", l)
 		if len(a.Then) > 0 {
-			lines = append(lines, fmt.Sprintf("then: %s wait until %s is green", strings.Join(a.Then, " "), a.Next))
+			add("then: ", strings.Join(a.Then, " ")+" wait until "+a.Next+" is green")
 		}
 	}
-	if a.Unneeded != "" && a.Foreign == "" {
-		lines = append(lines, a.Unneeded)
-	}
-	if a.Handover != "" && a.Foreign == "" {
-		lines = append(lines, "handover: "+a.Handover)
-	}
+	add("", a.Unneeded)
+	add("handover: ", a.Handover)
 	return lines
 }

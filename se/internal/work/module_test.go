@@ -16,7 +16,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/msg"
 	"se/internal/testkit/hubkit"
-	"se/internal/vc"
+	"se/internal/vc/serve"
 	"se/internal/work/state"
 )
 
@@ -69,7 +69,7 @@ func newBus(t *testing.T, r *rig) *bus {
 		if err != nil {
 			return nil, err
 		}
-		got, err := vc.Serve(r.g, data)
+		got, err := serve.Serve(r.g, data)
 		if err != nil {
 			return nil, err
 		}

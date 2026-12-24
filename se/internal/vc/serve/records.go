@@ -1,4 +1,4 @@
-package vc
+package serve
 
 import (
 	"errors"
@@ -13,6 +13,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/keep"
+	"se/internal/msg"
 )
 
 // TrailerRecord names the record that a record's commit holds (R6).
@@ -85,19 +86,19 @@ func Decide(w Workspace, d Decision) (Recorded, error) {
 	}
 	switch {
 	case d.Title == "":
-		return Recorded{}, refuse(errid.VcDecisionIncomplete, "the decision has no title", expect, "give it a title")
+		return Recorded{}, msg.Refuse(errid.VcDecisionIncomplete, "the decision has no title", expect, "give it a title")
 	case len(d.Options) < 2 || slices.Contains(names, ""):
-		return Recorded{}, refuse(errid.VcDecisionIncomplete, "the decision names "+strconv.Itoa(len(d.Options))+" options", expect,
+		return Recorded{}, msg.Refuse(errid.VcDecisionIncomplete, "the decision names "+strconv.Itoa(len(d.Options))+" options", expect,
 			"name each option you weighed, the chosen one included")
 	case !slices.Contains(names, d.Choice):
-		return Recorded{}, refuse(errid.VcDecisionIncomplete, "the choice "+strconv.Quote(d.Choice)+" is none of the options", expect,
+		return Recorded{}, msg.Refuse(errid.VcDecisionIncomplete, "the choice "+strconv.Quote(d.Choice)+" is none of the options", expect,
 			"choose one of "+strings.Join(names, ", "))
 	case d.Reason == "":
-		return Recorded{}, refuse(errid.VcDecisionIncomplete, "the decision has no reason", expect, "say why this option was chosen")
+		return Recorded{}, msg.Refuse(errid.VcDecisionIncomplete, "the decision has no reason", expect, "say why this option was chosen")
 	}
 	if d.Replaces != "" {
 		if _, err := w.Files.Read(recordPath(d.Replaces)); err != nil || !strings.HasPrefix(d.Replaces, decisionPfx) {
-			return Recorded{}, refuse(errid.VcDecisionUnknown, "the decision replaces "+d.Replaces+", which is no decision of the project",
+			return Recorded{}, msg.Refuse(errid.VcDecisionUnknown, "the decision replaces "+d.Replaces+", which is no decision of the project",
 				"replaces names an earlier decision", "name an existing decision D-<id>, or leave replaces out")
 		}
 	}
@@ -148,7 +149,7 @@ func record(w Workspace, prefix string, build func(id string) (head any, body, m
 		text += "\n" + body + "\n"
 	}
 	if err := keep.Replace(w.Files, p, w.By, nil, []byte(text)); err != nil {
-		return Recorded{}, refuse(errid.StateWrite, p+" cannot be written: "+firstLine(err), "the caller owns "+path.Dir(p),
+		return Recorded{}, msg.Refuse(errid.StateWrite, p+" cannot be written: "+firstLine(err), "the caller owns "+path.Dir(p),
 			"call with the owner of "+path.Dir(p))
 	}
 	return commitRecord(w, ids[0], message)
@@ -166,7 +167,7 @@ func commitRecord(w Workspace, id, message string) (Recorded, error) {
 	var err error
 	r.Commit, err = w.VCS.Commit(message, sio.Trailers{{Key: TrailerRecord, Value: id}}, []string{p})
 	if err != nil {
-		return r, refuse(errid.VcGit, id+" is written, but its commit failed: "+firstLine(err),
+		return r, msg.Refuse(errid.VcGit, id+" is written, but its commit failed: "+firstLine(err),
 			"a record is committed at once, alone", "commit "+p+", or let the next checkpoint take it")
 	}
 	return r, nil

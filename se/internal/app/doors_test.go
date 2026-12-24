@@ -19,7 +19,7 @@ import (
 	"se/internal/land"
 	"se/internal/msg"
 	"se/internal/resolve"
-	"se/internal/vc"
+	"se/internal/vc/serve"
 )
 
 // In a project that se-flow manages, a card's work goes into the default branch by one door: the merge job of the flow,
@@ -255,7 +255,7 @@ func TestFlowDoors(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if m, err := vc.Serve(p.x.VCS, b); err == nil {
+				if m, err := serve.Serve(p.x.VCS, b); err == nil {
 					t.Errorf("vc/read %v answers %+v", args, m)
 				}
 			}

@@ -178,7 +178,7 @@ func (x *Index) Items() int {
 }
 
 // Used gives those of ids, in their normal form, that the working tree uses or used since the index started, in an item
-// or in the name of a file, and how many IDs of the prefix there are. Of a branch, the ID service knows (vc.BranchIDs).
+// or in the name of a file, and how many IDs of the prefix there are. Of a branch, the ID service knows (serve.BranchIDs).
 func (x *Index) Used(prefix string, ids []string) (used []string, count int) {
 	x.mu.RLock()
 	defer x.mu.RUnlock()

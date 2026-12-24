@@ -43,7 +43,7 @@ import (
 	"se/internal/settings"
 	"se/internal/toolfile"
 	"se/internal/tools"
-	"se/internal/vc"
+	"se/internal/vc/serve"
 	"se/internal/work"
 )
 
@@ -234,7 +234,7 @@ func seHub(env map[string]string, top string, static *hub.Static, mem *files.Mem
 				processpart.Steps(x.Files, x.VCS, b)
 				sentinelpart.Start(mem, env, top, b, nil, nil)
 				_, _ = hub.ServeServices(b, releases.This(), nil)
-				startVCRead(gitOf(mem, top), mem, env, top, b, vc.NewIDs(), nil)
+				startVCRead(gitOf(mem, top), mem, env, top, b, serve.NewIDs(), nil)
 				for _, a := range append(app.Answerers(), pagesAnswers(), helpAnswers()) {
 					startAnswers(mem, env, top, b, a, nil)
 				}

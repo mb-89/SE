@@ -41,24 +41,15 @@ func (h HubGit) Trailed(ref, _ string) (cs []sio.Commit, from []string, err erro
 
 // Files gives the paths of the files at ref, sorted, or sio.ErrNotFound for a path that the commit does not hold.
 func (h HubGit) Files(ref string) ([]string, error) {
-	var out []string
-	err := h.decode(map[string]any{"op": "files", "ref": ref}, "files", &out)
+	out, err := asked[[]string](h, "files", ref)
 	return out, unheld(err)
 }
 
 // Behind gives what the remote's default branch had more at the last fetch, in words; "" for nothing.
-func (h HubGit) Behind() (string, error) {
-	var out string
-	err := h.decode(map[string]any{"op": "behind"}, "behind", &out)
-	return out, err
-}
+func (h HubGit) Behind() (string, error) { return asked[string](h, "behind", "HEAD") }
 
 // Log gives the commits of ref with their files, newest first; a range "a..b" gives the commits of b that a lacks.
-func (h HubGit) Log(ref string) ([]sio.Commit, error) {
-	var out []sio.Commit
-	err := h.decode(map[string]any{"op": "log", "ref": ref}, "log", &out)
-	return out, err
-}
+func (h HubGit) Log(ref string) ([]sio.Commit, error) { return asked[[]sio.Commit](h, "log", ref) }
 
 // Show gives the file p at ref, or sio.ErrNotFound.
 func (h HubGit) Show(ref, p string) ([]byte, error) {
@@ -99,27 +90,19 @@ func unheld(err error) error {
 }
 
 // Changed gives the paths where the working tree differs from base, untracked files included.
-func (h HubGit) Changed(base string) ([]string, error) {
-	var out []string
-	err := h.decode(map[string]any{"op": "changed", "ref": base}, "changed", &out)
-	return out, err
-}
+func (h HubGit) Changed(base string) ([]string, error) { return asked[[]string](h, "changed", base) }
 
 // Unmerged gives the files that a merge left with a conflict.
-func (h HubGit) Unmerged() ([]string, error) {
-	var out []string
-	err := h.decode(map[string]any{"op": "unmerged"}, "unmerged", &out)
-	return out, err
-}
+func (h HubGit) Unmerged() ([]string, error) { return asked[[]string](h, "unmerged", "HEAD") }
 
-// decode asks vc/read with args and reads the field of the answer's item into out: the wire's commits (id, date,
-// author, message, trailers, files) and lists are the JSON form of the Go values.
-func (h HubGit) decode(args map[string]any, name string, out any) error {
-	it, err := h.call(args)
+// asked asks vc/read for op at ref and gives the field of the answer that has the name of the op: the wire's commits (id,
+// date, author, message, trailers, files) and lists are the JSON form of the Go values.
+func asked[T any](h HubGit, op, ref string) (out T, err error) {
+	it, err := h.call(map[string]any{"op": op, "ref": ref})
 	if err != nil {
-		return err
+		return out, err
 	}
-	return field(it, name, out)
+	return out, field(it, op, &out)
 }
 
 func field(it *msg.Item, name string, out any) error {

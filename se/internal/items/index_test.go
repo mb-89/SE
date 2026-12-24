@@ -25,7 +25,7 @@ import (
 	"se/internal/resolve"
 	"se/internal/testkit/cost"
 	"se/internal/testkit/hubkit"
-	"se/internal/vc"
+	"se/internal/vc/serve"
 )
 
 // world is a project on the git fake, the real bus on the local machine, with the vc element answering vc/read
@@ -81,7 +81,7 @@ func newWorldWith(t *testing.T, owners files.Owners) *world {
 		if err != nil {
 			return nil, err
 		}
-		m, err := vc.Serve(g, data)
+		m, err := serve.Serve(g, data)
 		if err != nil {
 			return nil, err
 		}
