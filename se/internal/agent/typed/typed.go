@@ -147,24 +147,9 @@ func (h Hook) call(t resolve.Tool, args map[string]any, session string) (string,
 	if err != nil {
 		return "", nil, err
 	}
-	var out, warnings []string
-	shown, more := cli.Fold(ms)
-	for _, m := range shown {
-		if v, ok := m.(*msg.Verdict); ok && cli.Warning(v) != "" {
-			warnings = append(warnings, cli.Warning(v))
-			continue
-		}
-		if s := cli.Show(m); s != "" {
-			out = append(out, s)
-		}
-	}
-	switch {
-	case len(ms) == 0: // a list with nothing in it, as in the shell
-		out = []string{"none"}
-	case len(out) == 0:
+	out, warnings, refusals := cli.Lines(ms)
+	if out = append(out, refusals...); len(out) == 0 {
 		out = []string{"done"}
-	case more != "":
-		out = append(out, more)
 	}
 	return strings.Join(out, "\n"), warnings, nil
 }

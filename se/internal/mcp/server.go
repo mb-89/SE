@@ -204,14 +204,11 @@ func (s Server) call(t resolve.Tool, given map[string]any, report func(time.Dura
 		return refused(err)
 	}
 	var lines []string
-	say := func(line string) {
-		if line != "" {
-			lines = append(lines, line)
-		}
+	if in != "" {
+		lines = append(lines, in)
 	}
-	say(in)
 	for _, f := range fixes { // the corrections come first in the text (C43 use 9, F33)
-		say(f.Line())
+		lines = append(lines, f.Line())
 	}
 	maps.Copy(args, t.Fixed)
 	if here := s.Here[t.Request]; here != nil {
@@ -242,21 +239,8 @@ func (s Server) call(t resolve.Tool, given map[string]any, report func(time.Dura
 	}); err != nil {
 		return refused(err)
 	}
-	isError := false
-	ms, more := cli.Fold(ms)
-	for _, m := range ms {
-		switch v, _ := m.(*msg.Verdict); {
-		case cli.Warning(v) != "": // the call went through: the text says why to take care (PS3.6 V2)
-			say(cli.Warning(v))
-		case v != nil && !v.Allow:
-			isError = true
-			say(cli.VerdictLine(v))
-		default:
-			say(cli.Show(m))
-		}
-	}
-	say(more)
-	return result(strings.Join(lines, "\n"), isError)
+	out, warnings, refusals := cli.Lines(ms)
+	return result(strings.Join(slices.Concat(lines, warnings, out, refusals), "\n"), len(refusals) > 0)
 }
 
 // result is the result of a tools/call: the text, and whether it is a tool error (MCP: a refusal or a failure of
@@ -276,9 +260,6 @@ func Description(t resolve.Tool) string {
 	}
 	return strings.Join(parts, " ")
 }
-
-// key gives the args key of an input: its name with _ for - (RG1.2 L4).
-func key(in resolve.Input) string { return strings.ReplaceAll(in.Name, "-", "_") }
 
 // kind is what an input type is in JSON: the type in the schema, the values that it takes, in words, and whether v is one.
 type kind struct {
@@ -321,9 +302,9 @@ func Schema(t resolve.Tool) map[string]any {
 		if in.Default != nil {
 			p["default"] = in.Default
 		}
-		props[key(in)] = p
+		props[cli.Key(in)] = p
 		if in.Required {
-			required = append(required, key(in))
+			required = append(required, cli.Key(in))
 		}
 	}
 	s := map[string]any{"type": "object", "properties": props, "additionalProperties": false}
@@ -344,7 +325,7 @@ func Args(t resolve.Tool, given map[string]any) (map[string]any, []resolve.Corre
 	}
 	byKey := map[string]resolve.Input{}
 	for _, in := range t.Inputs {
-		byKey[key(in)] = in
+		byKey[cli.Key(in)] = in
 	}
 	keys := slices.Sorted(maps.Keys(byKey))
 	args := map[string]any{}
@@ -366,20 +347,15 @@ func Args(t resolve.Tool, given map[string]any) (map[string]any, []resolve.Corre
 			fixes = append(fixes, resolve.Correction{From: k, To: to})
 		}
 		in := byKey[to]
-		if s, ok := v.(string); ok && in.Type == "text" && len(in.Values) > 0 {
-			switch found := resolve.Readings(s, in.Values); {
-			case len(found) > 1:
-				return nil, nil, bad(fmt.Sprintf("%s %q %s; write it in full", to, s, resolve.Ambiguous(found)))
-			case len(found) == 1 && found[0] != s:
-				fixes = append(fixes, resolve.Correction{Input: to, From: s, To: found[0]})
-				v = found[0]
-			}
-		}
 		if kind, ok := kinds()[in.Type]; ok && !kind.is(v) {
 			return nil, nil, bad(fmt.Sprintf("%s takes %s, not %v", to, kind.takes, v))
 		}
-		if s, _ := v.(string); in.Type == "text" && len(in.Values) > 0 && !slices.Contains(in.Values, s) {
-			return nil, nil, bad(fmt.Sprintf("%s takes one of %s, not %q", to, strings.Join(in.Values, ", "), s))
+		if in.Type == "text" && len(in.Values) > 0 {
+			s, fix, err := cli.Corrected(in, to, v.(string))
+			if err != nil {
+				return nil, nil, bad(to + " " + err.Error())
+			}
+			v, fixes = s, append(fixes, fix...)
 		}
 		if in.Type == "int" {
 			v = int(v.(float64))
@@ -387,13 +363,13 @@ func Args(t resolve.Tool, given map[string]any) (map[string]any, []resolve.Corre
 		args[to] = v
 	}
 	for _, in := range t.Inputs {
-		if _, ok := args[key(in)]; ok {
+		if _, ok := args[cli.Key(in)]; ok {
 			continue
 		}
 		if in.Default != nil {
-			args[key(in)] = in.Default
+			args[cli.Key(in)] = in.Default
 		} else if in.Required {
-			return nil, nil, bad(t.AgentName() + " needs " + key(in))
+			return nil, nil, bad(t.AgentName() + " needs " + cli.Key(in))
 		}
 	}
 	return args, fixes, nil
