@@ -87,12 +87,8 @@ func (l *List) Send(address string, texts []Text) error {
 		return nil
 	}
 	var hits []string
-	n := 0
 	for _, t := range texts {
 		for _, h := range l.Hits(t) {
-			if n++; n > maxShown {
-				continue
-			}
 			at := t.At
 			if t.Line > 0 {
 				at = fmt.Sprintf("%s line %d", at, t.Line+h.Line-1)
@@ -102,11 +98,12 @@ func (l *List) Send(address string, texts []Text) error {
 			hits = append(hits, fmt.Sprintf("%s column %d: %s", at, h.Column, h.Label))
 		}
 	}
+	n := len(hits)
 	if n == 0 {
 		return nil
 	}
 	if n > maxShown {
-		hits = append(hits, fmt.Sprintf("and %d more", n-maxShown))
+		hits = append(hits[:maxShown], fmt.Sprintf("and %d more", n-maxShown))
 	}
 	places := "1 place"
 	if n > 1 {

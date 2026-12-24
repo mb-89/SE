@@ -21,6 +21,7 @@ import (
 	"se/internal/resolve"
 	"se/internal/sentinel"
 	"se/internal/testkit/itemindex"
+	"se/internal/voice"
 )
 
 // The parts of a project that grow with its age. A hook runs on the agent's time, so what it reads must not grow
@@ -71,6 +72,7 @@ func samples() []sample {
 		{"UserPromptSubmit", "", map[string]any{"prompt": "go on"}, map[string]string{transcript: gone}},
 		{"UserPromptSubmit", "", map[string]any{"prompt": "/se-config set learn.retro_every 7"}, map[string]string{transcript: gone}},
 		{"PreCompact", "auto", map[string]any{"trigger": "auto"}, nil},
+		{"Stop", "", map[string]any{"last_assistant_message": "The page utilizes a cache.", "stop_hook_active": false}, nil},
 		{"SessionEnd", "clear", map[string]any{"reason": "clear"}, nil},
 		{"SessionEnd", "logout", map[string]any{"reason": "logout"}, nil},
 	}
@@ -159,7 +161,25 @@ func runRow(t *testing.T, row resolve.Hook, s sample, x sio.IO) (map[string]int,
 		t.Fatal(err)
 	}
 	defer stop()
-	b := bridgehead.Bridge{At: func(string) (bridgehead.Place, bool) {
+	if s.event == "Stop" { // a message is sent back only where the person made its rule an error
+		set, err := x.Hub.Port("settings")
+		if err == nil {
+			err = set.Write(voice.SettingsName, &msg.Settings{Key: "rule.chk-011.level", Value: "error", Source: "project", By: "person"})
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		p, err := x.Hub.Port(voice.ModuleName)
+		if err != nil {
+			t.Fatal(err)
+		}
+		done, err := voice.Serve(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer done()
+	}
+	b := bridgehead.Bridge{Turns: &bridgehead.Turns{}, At: func(string) (bridgehead.Place, bool) {
 		return bridgehead.Place{Hub: x.Hub, Files: x.Files, Prompt: func(chat, prompt string) (string, bool) {
 			return PromptText(func() sio.IO { return x }, chat, prompt)
 		}, Work: func(ev sio.Event, env map[string]string) sio.Answer {

@@ -6,9 +6,10 @@ import (
 
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/keep/confirmed"
 	"se/internal/msg"
 	registry "se/internal/resolve"
-	"se/internal/settings"
+	"se/internal/settings/settingsfile"
 )
 
 // Module gives the starter of se new --module (state.Starter, PS6.1). A module is an SE project whose se.yaml has the
@@ -32,7 +33,7 @@ func Module(name string) (func(f sio.Files) ([]string, error), error) {
 		if _, err := f.Read(sio.ProjectFile); err != nil {
 			return nil, err
 		}
-		if err := settings.Change(f, sio.ProjectFile, settings.ModuleName, settings.Step{Do: settings.DoAdd, Text: []byte(section)}); err != nil {
+		if err := confirmed.Change(f, sio.ProjectFile, settingsfile.ModuleName, nil, confirmed.Step{Do: confirmed.DoAdd, Text: []byte(section)}); err != nil {
 			return nil, err
 		}
 		const skills = "skills/.gitkeep"

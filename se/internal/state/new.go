@@ -16,9 +16,10 @@ import (
 	"se/internal/io/releases"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/keep"
+	"se/internal/keep/confirmed"
 	"se/internal/process"
 	"se/internal/resolve"
-	"se/internal/settings"
+	"se/internal/settings/settingsfile"
 	wstate "se/internal/work/state"
 )
 
@@ -240,7 +241,7 @@ func missing(f sio.Files, name string, starters []Starter, fresh bool) ([]string
 	if b, err := f.Read(projectFile); err == nil && sio.MarkOf(b) != sio.Marked || errors.Is(err, sio.ErrNotFound) {
 		text, err := mark(name)
 		if err == nil {
-			err = settings.Change(f, projectFile, settings.ModuleName, settings.Step{Do: settings.DoAdd, Text: text})
+			err = confirmed.Change(f, projectFile, settingsfile.ModuleName, nil, confirmed.Step{Do: confirmed.DoAdd, Text: text})
 		}
 		if err != nil {
 			return nil, err

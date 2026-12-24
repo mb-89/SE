@@ -120,11 +120,13 @@ func TestANoteLeftToTheRetroIsNotDeleted(t *testing.T) {
 	r.Entries[0].Disposition = ForRetro
 	h := hubkit.New(t, instance)
 	h.Script(putCall(t))
+	h.Script(holds(2, left[0])...) // no delete comes before the count
 	if fs, err := (Reporter{Port: h.Port(), List: private.Public()}).File(r, left); err != nil || len(fs) != 0 {
 		t.Fatalf("%v %v", rules(fs), err)
 	}
-	if got := sent(h, LocalName); len(got) != 0 {
-		t.Errorf("the note is gone: %+v", got)
+	h.Done()
+	if o := open(t, h); len(o) != 1 || o[left[0].ID] == nil {
+		t.Errorf("notes/open: %v; want the note", o)
 	}
 	for text, want := range map[string]bool{"form form/context: no climate": true, "form pugh: no unit": true, "form a team": false, "form x:": false, "the form pugh: no unit": false} {
 		if OfForm(text) != want {
@@ -180,6 +182,7 @@ func TestPrivateTermNeverLeaves(t *testing.T) {
 	h := hubkit.New(t, instance)
 	h.Script(putCall(t))
 	h.Script(deleteCalls(t, "n-3")...)
+	h.Script(holds(2)...)
 	rp := Reporter{Port: h.Port(), List: list}
 	if fs, err := rp.File(r, notes); err != nil || len(fs) != 0 {
 		t.Fatalf("File: %v, %v", rules(fs), err)
@@ -200,14 +203,7 @@ func TestPrivateTermNeverLeaves(t *testing.T) {
 func TestReportedNotesDeleted(t *testing.T) {
 	notes := workerNotes()[:2]
 	h := hubkit.New(t, instance)
-	l := New(h.Port(), Local{Port: h.Port()}, []msg.Message{notes[0], notes[1], &msg.Note{ID: "n-7",
-		Session: "s-41"}})
-	stop, err := l.Serve()
-	if err != nil {
-		t.Fatalf("Serve: %v", err)
-	}
-	t.Cleanup(stop)
-	rp := Reporter{Port: h.Port(), List: private.Public(), Learn: l}
+	rp := Reporter{Port: h.Port(), List: private.Public()}
 	bad := fullReport(notes)
 	bad.Entries = bad.Entries[:1]
 	if fs, err := rp.File(bad, notes); err != nil || len(fs) != 1 {
@@ -219,6 +215,7 @@ func TestReportedNotesDeleted(t *testing.T) {
 	h.Script(putCall(t))
 	h.Script(deleteCalls(t, "n-3")...)
 	h.Script(deleteCalls(t, "n-4")...)
+	h.Script(holds(2, &msg.Note{ID: "n-7", Session: "s-41"})...)
 	if fs, err := rp.File(fullReport(notes), notes); err != nil || len(fs) != 0 {
 		t.Fatalf("File: %v, %v", rules(fs), err)
 	}

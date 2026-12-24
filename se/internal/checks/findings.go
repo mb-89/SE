@@ -300,7 +300,7 @@ func WrongDocuments(x sio.IO, changed []string) ([]Finding, error) {
 	}
 	fs := []Finding{}
 	for _, f := range wrong {
-		if f.Rule != items.RuleEntry { // the rules of the checks have it
+		if f.Rule != string(errid.StoredEntry) { // the rules of the checks have it
 			fs = append(fs, old(f))
 		}
 	}

@@ -123,6 +123,22 @@ func Proposal(holds []msg.Hold, f sio.Files) (Said, bool, error) {
 	return Said{}, false, nil
 }
 
+// answered is what the author writes behind a fix: what became of it, with its proof or its reason.
+var answered = regexp.MustCompile(`\b(?:Done|Not done):\s*\S`)
+
+// Unanswered gives the fixes of the report that do not say yet what became of them.
+func (v Said) Unanswered() []string {
+	return slices.DeleteFunc(slices.Clone(v.Fixes), answered.MatchString)
+}
+
+// Words gives the verdict for the person, with each fix and what became of it.
+func (v Said) Words() string {
+	return strings.Join(append([]string{v.Word}, v.Fixes...), "; ")
+}
+
+// LogFixes says how the author logs the fixes of a review. Nobody reviews them again: the person comes next.
+const LogFixes = `write behind each line "Fix:" of the report "Done: <proof>" or "Not done: <reason>"`
+
 func proposal(text string) (Said, bool) {
 	m := verdictForm.FindStringSubmatch(line(text, "Verdict"))
 	if m == nil || len(words(m[2])) == 0 {
@@ -188,13 +204,15 @@ func (st *States) judge(steps []Step, marks []sio.Commit, ids map[string]string,
 		switch {
 		case err != nil:
 			return err
+		case len(p.Unanswered()) > 0 && (newer != s.ID || len(p.Unanswered()) < len(p.Fixes)): // repaired, or logged in part
+			st.Waits[s.ID] = "the fixes of its review are not logged: " + strings.Join(p.Unanswered(), "; ") + ": " + LogFixes
 		case newer != s.ID:
 			st.Waits[s.ID] = "its report is older than the gate preparation: a reviewer with a fresh context writes a new one"
-		case p.Word == Passed:
+		case p.Word == Passed, p.Word == WithFixes && len(p.Unanswered()) == 0:
 			st.HandIn = append(st.HandIn, s.ID)
 			st.Waits[s.ID] = "waits for the bless of the person"
 		default: // the reviewer found something: the agents repair it before the person sees the gate
-			st.Waits[s.ID] = "the reviewer says " + strings.Join(append([]string{p.Word}, p.Fixes...), "; ") + ": repair the chapter, and end the gate preparation again"
+			st.Waits[s.ID] = "the reviewer says " + p.Words() + ": repair the chapter, and end the gate preparation again"
 			for _, in := range s.Inputs {
 				st.Waits[in] = s.ID + ": " + st.Waits[s.ID]
 			}

@@ -53,7 +53,7 @@ func (f *oneChat) Read(p string) ([]byte, error) {
 }
 
 func (f *oneChat) List(dir string) ([]string, error) {
-	if dir != Chats {
+	if dir != chats {
 		return f.Files.List(dir)
 	}
 	return []string{path.Base(f.path)}, nil

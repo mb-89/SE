@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"path"
 	"regexp"
 	"slices"
 	"strings"
@@ -15,15 +16,11 @@ import (
 
 	"se/internal/api"
 	"se/internal/errid"
+	"se/internal/errid/register"
 	"se/internal/items/filter"
+	"se/internal/keep/confirmed"
 	"se/internal/msg"
-)
-
-// The requests the owner answers.
-const (
-	GetName   = "cfg/get"
-	SetName   = "cfg/set"
-	ResetName = "cfg/reset"
+	"se/internal/settings/settingsfile"
 )
 
 func sorted[V any](m map[string]V) []string { return slices.Sorted(maps.Keys(m)) }
@@ -45,28 +42,13 @@ func (r row) SE(name string) (any, bool) {
 	return nil, false
 }
 
-// keyChars says whether q holds only the characters of a key and *.
-func keyChars(q string) bool {
-	return !strings.ContainsFunc(q, func(c rune) bool {
-		return !strings.ContainsRune("*.-_", c) && (c < 'a' || c > 'z') && (c < 'A' || c > 'Z') && (c < '0' || c > '9')
-	})
-}
+// keyChars finds a text that holds only the characters of a key and *.
+var keyChars = regexp.MustCompile(`^[a-zA-Z0-9*._-]*$`)
 
 // like says whether the key matches the pattern, where * stands for any run of characters, dots included.
 func like(pattern, key string) bool {
-	parts := strings.Split(pattern, "*")
-	if len(parts) == 1 {
-		return pattern == key
-	}
-	key, ok := strings.CutPrefix(key, parts[0])
-	for _, p := range parts[1 : len(parts)-1] {
-		i := strings.Index(key, p)
-		if i < 0 {
-			return false
-		}
-		key = key[i+len(p):]
-	}
-	return ok && strings.HasSuffix(key, parts[len(parts)-1])
+	ok, _ := path.Match(pattern, strings.ReplaceAll(key, "/", ".")) // there * stops at a slash alone
+	return ok
 }
 
 // helpSource finds a source by the name that the help gives it, where the value has another word.
@@ -75,21 +57,21 @@ var helpSource = regexp.MustCompile(`(?i)\bsource:\s*(?:chat|se)\b`)
 // Match gives the settings of ss that the query matches: a registered key, a key pattern with *, else a filter (IF4.e).
 //
 // sentinel.<name> is the level of a rule that looks at a command, by its name, with or without its first part: a person can type it, also with *.
-func Match(es []errid.Entry, ss []*msg.Settings, query string) ([]*msg.Settings, error) {
+func Match(es []register.Entry, ss []*msg.Settings, query string) ([]*msg.Settings, error) {
 	pick := func(ok func(*msg.Settings) bool) []*msg.Settings {
 		return slices.DeleteFunc(slices.Clone(ss), func(s *msg.Settings) bool { return !ok(s) })
 	}
 	if out := pick(func(s *msg.Settings) bool { return s.Key == query }); len(out) > 0 {
 		return out, nil
 	}
-	if name, ok := strings.CutPrefix(query, "sentinel."); ok && keyChars(query) {
+	if name, ok := strings.CutPrefix(query, "sentinel."); ok && keyChars.MatchString(query) {
 		keys := map[string]bool{}
 		for _, e := range es {
 			keys[api.LevelKey(e.ID.String())] = slices.Contains(e.Doors, "command") && (like(name, e.Name) || like(name, e.Name[strings.Index(e.Name, ".")+1:]))
 		}
 		return pick(func(s *msg.Settings) bool { return keys[s.Key] }), nil
 	}
-	if keyChars(query) && strings.Contains(query, "*") {
+	if keyChars.MatchString(query) && strings.Contains(query, "*") {
 		return pick(func(s *msg.Settings) bool { return like(query, s.Key) }), nil
 	}
 	n, err := filter.Box(helpSource.ReplaceAllStringFunc(query, func(s string) string {
@@ -110,24 +92,18 @@ func Match(es []errid.Entry, ss []*msg.Settings, query string) ([]*msg.Settings,
 }
 
 // notFound is the refusal of a query that names no one setting: it gives the keys it can mean (F11.g).
-func notFound(es []errid.Entry, ss []*msg.Settings, query string, near []*msg.Settings) error {
+func notFound(es []register.Entry, ss []*msg.Settings, query string, near []*msg.Settings) error {
 	const want = "a key that a manifest declares"
-	if name, ok := strings.CutPrefix(query, "component."); ok && keyChars(query) {
+	if name, ok := strings.CutPrefix(query, "component."); ok && keyChars.MatchString(query) {
 		return msg.Refuse(errid.SettingsKeyUnknown, "no setting has the key "+query+": the project uses no component "+name+" that has a switch", want,
 			"se/RUNME.cmd setup list names what the project uses; a tool file goes off when its entry leaves "+ProjectFile)
 	}
-	if r := NoLevel(es, query, "se cfg"); r != nil {
+	if r := settingsfile.NoLevel(es, query, "se cfg"); r != nil {
 		return r
 	}
-	var keys, names []string
-	for _, s := range ss {
-		keys = append(keys, s.Key)
-	}
-	for _, s := range near {
-		names = append(names, s.Key)
-	}
+	names := keysOf(near)
 	if len(names) == 0 {
-		names = Closest(keys, query)
+		names = Closest(keysOf(ss), query)
 	}
 	if len(names) > 6 {
 		names = append(names[:6], "others")
@@ -137,6 +113,14 @@ func notFound(es []errid.Entry, ss []*msg.Settings, query string, near []*msg.Se
 		remedy = "give one of these keys: " + strings.Join(names, ", ")
 	}
 	return msg.Refuse(errid.SettingsKeyUnknown, "no setting has the key "+query, want, remedy)
+}
+
+func keysOf(ss []*msg.Settings) []string {
+	var out []string
+	for _, s := range ss {
+		out = append(out, s.Key)
+	}
+	return out
 }
 
 // messages gives ss as messages.
@@ -151,10 +135,7 @@ func messages(ss []*msg.Settings) []msg.Message {
 // get answers cfg/get: each setting the query matches, with its value, its source and who set it (F11.f). It looks at
 // the files first: from its answer on, settings/effective holds what it gives.
 func (o *Service) get(r *msg.Request) ([]msg.Message, error) {
-	if err := o.Follow(); err != nil {
-		return nil, err
-	}
-	l, err := o.layers(o.files())
+	l, err := o.follow(true)
 	if err != nil {
 		return nil, err
 	}
@@ -164,7 +145,7 @@ func (o *Service) get(r *msg.Request) ([]msg.Message, error) {
 	if err != nil {
 		return nil, err
 	}
-	if len(out) == 0 && keyChars(query) {
+	if len(out) == 0 && keyChars.MatchString(query) {
 		return nil, notFound(l.es, ss, query, nil)
 	}
 	return messages(out), nil // a filter can find nothing
@@ -189,7 +170,7 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 			"the person sends /se:"+typedAs+` --project --why "<why>" in the chat`)
 	case r.Actor != "person":
 		way := `/se:` + typedAs + ` --why "<why>" in this chat, with --project for the whole project`
-		if o.projectOnly(key) {
+		if l, err := o.layers(o.files()); err == nil && slices.ContainsFunc(l.params, func(p Param) bool { return p.Key == key && p.Project }) {
 			way = `/se:` + typedAs + ` --project --why "<why>" in this chat`
 		}
 		return nil, msg.Refuse(errid.SettingsPersonOnly, "only the person changes settings (C39)", "a set that the person typed", "ask the person to type "+way)
@@ -206,7 +187,7 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 			ProjectFile+" at the top of the project, with the key project:", "se new makes it an SE project")
 	}
 	for _, f := range now { // an edit of a file that does not read would drop what the person wrote
-		if _, probs := parse(f.path, f.data); f.err != nil || len(probs) > 0 && (f.path == file || project && f.chat == "") {
+		if _, probs := settingsfile.Parse(f.path, f.data); f.err != nil || len(probs) > 0 && (f.path == file || project && f.chat == "") {
 			return nil, msg.Refuse(errid.SettingsFileForm, f.path+" does not read as settings", "a settings file in YAML",
 				"fix "+f.path+" first; se status W names the line")
 		}
@@ -220,24 +201,23 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 	switch {
 	case err != nil:
 		return nil, err
-	case len(matched) == 0, matched[0].Key != key && keyChars(key) && !strings.Contains(key, "*") && !strings.HasPrefix(key, "sentinel."):
+	case len(matched) == 0, matched[0].Key != key && keyChars.MatchString(key) && !strings.Contains(key, "*") && !strings.HasPrefix(key, "sentinel."):
 		return nil, notFound(l.es, ss, key, matched) // a bare word is a filter too, and it names no setting the person means
 	case len(matched) > 1 && !batch:
 		return nil, msg.Refuse(errid.SettingsKeyMany, fmt.Sprintf("the key matches %d settings and a batch write needs --batch", len(matched)),
 			"a key that matches more than one setting comes with --batch",
 			"give --batch, or a key that matches one setting")
 	}
-	layer := r.Session // the answer shows the layer that was set
+	layer := r.Session // the answer and the log show the layer that was set
 	if project {
-		layer = ""
+		layer, file = "", ProjectFile
 	}
 	old := byKey(l, layer)
-	steps := make([]Step, len(matched))
-	params := map[string]Param{}
+	steps := make([]confirmed.Step, len(matched))
+	params, rule := map[string]Param{}, false
 	for _, p := range l.params {
 		params[p.Key] = p
 	}
-	rule := false
 	for i, s := range matched {
 		p := params[s.Key]
 		if p.Project && !project && verb == "set" {
@@ -248,44 +228,34 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 			return nil, msg.Refuse(errid.SettingsNoReason, "the sentinel "+s.Key+" needs a reason", "a set of a rule with --why",
 				`type it again with --why "<why>"`)
 		}
-		steps[i] = Step{Do: verb, Key: s.Key, Old: oldNames(l.params, l.es, s.Key)}
+		steps[i] = confirmed.Step{Do: verb, Key: s.Key, Old: oldNames(l.params, l.es, s.Key)}
 		if project && !p.Core {
 			steps[i].Module = p.Module
 		}
-		if verb == DoReset {
+		if verb == confirmed.DoReset {
 			continue
 		}
 		v, refused := p.take(typed(p, r.Args["value"]), why, setCommand)
 		if refused != nil {
 			return nil, refused
 		}
-		n := &yaml.Node{}
-		if err := n.Encode(v); err != nil {
+		n, err := long(v, why)
+		if err != nil {
 			return nil, err
 		}
-		if steps[i].Text, err = yaml.Marshal(Long(n, why)); err != nil {
+		if steps[i].Text, err = yaml.Marshal(n); err != nil {
 			return nil, err
 		}
 	}
-	if project {
-		file = ProjectFile
-	}
-	err = Change(o.Files, file, ModuleName, steps...)
-	if errors.As(err, new(unrecorded)) { // the person's change counts all the same
+	err = confirmed.Change(o.Files, file, ModuleName, edit, steps...)
+	if errors.As(err, new(confirmed.Unrecorded)) { // the person's change counts all the same
 		err = o.unrecorded(file, steps)
 	}
 	if err != nil {
 		return nil, err
 	}
-	before := ss
-	if project { // the value of the project, not the one that this chat has over it
-		before, _ = l.in("")
-	}
-	o.log(r, key, rule, was(before, matched, key))
-	if err := o.Follow(); err != nil {
-		return nil, err
-	}
-	if l, err = o.layers(o.files()); err != nil {
+	o.log(r, key, rule, was(old, matched, key))
+	if l, err = o.follow(true); err != nil {
 		return nil, err
 	}
 	set, inChat := byKey(l, layer), byKey(l, r.Session)
@@ -304,6 +274,27 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 	return messages(append(out, hides...)), nil
 }
 
+// edit makes a step of cfg/set or cfg/reset on the text b of the settings file p (confirmed.Edit).
+func edit(p string, b []byte, s confirmed.Step) ([]byte, error) {
+	now, err := without(b, s.Old)
+	if err == nil && s.Do == confirmed.DoReset {
+		now, err = Unset(now, s.Module, s.Key)
+	} else if err == nil {
+		var doc yaml.Node
+		switch err = yaml.Unmarshal(s.Text, &doc); {
+		case err == nil && len(doc.Content) == 1:
+			now, err = SetKey(now, s.Module, s.Key, doc.Content[0])
+		case err == nil:
+			err = errors.New("the value of " + s.Key + " is empty")
+		}
+	}
+	if err != nil {
+		return nil, msg.Refuse(errid.SettingsFileForm, p+": "+err.Error(), "a change of a setting keeps all else in the file",
+			"change the setting in "+p+" by hand")
+	}
+	return now, nil
+}
+
 // byKey gives the settings that l has in the chat, "" for the project, by their keys.
 func byKey(l layers, chat string) map[string]*msg.Settings {
 	out := map[string]*msg.Settings{}
@@ -320,20 +311,11 @@ func projectOnly(key, where string) *msg.Refusal {
 		"a value in "+ProjectFile, "the person sets it for the project, in the chat: /se:cfg set "+key+` <value> --project --why "<why>"`)
 }
 
-// unkept refuses a change that cannot be written around what a person wrote in the file.
-func unkept(file string, err error) error {
-	return msg.Refuse(errid.SettingsFileForm, file+": "+err.Error(), "a change of a setting keeps all else in the file",
-		"change the setting in "+file+" by hand")
-}
-
 // typed gives the value of the command, a text, in the type of the parameter: 3 is a number for an int, and on stays a
 // text for a parameter whose schema takes a text. The default says which kind a schema of several kinds means.
 func typed(p Param, v any) any {
 	s, ok := v.(string)
-	if !ok {
-		return v
-	}
-	if _, isText := p.Default().(string); isText {
+	if _, isText := p.Default().(string); !ok || isText {
 		return v
 	}
 	var out any
@@ -343,39 +325,27 @@ func typed(p Param, v any) any {
 	return out
 }
 
-// Long gives the long form of a value, {value, why, by}: a set replaces the reason of the value before it too.
-func Long(v *yaml.Node, why string) *yaml.Node {
-	n := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map", Style: yaml.FlowStyle}
-	for _, f := range []struct {
-		k string
-		v *yaml.Node
-	}{{"value", v}, {"why", scalarNode(why)}, {"by", scalarNode("person")}} {
-		if f.v.Value != "" || f.k == "value" {
-			n.Content = append(n.Content, scalarNode(f.k), f.v)
-		}
-	}
-	return n
-}
-
-func scalarNode(s string) *yaml.Node {
-	return &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: s}
+// long gives the long form of a value, {value, why, by}: a set replaces the reason of the value before it too.
+func long(v any, why string) (*yaml.Node, error) {
+	n := &yaml.Node{}
+	err := n.Encode(struct {
+		Value any
+		Why   string `yaml:",omitempty"`
+		By    string
+	}{v, why, "person"})
+	n.Style = yaml.FlowStyle
+	return n, err
 }
 
 // was says what each matched setting had in the settings before: "was 5", with its key where the command gave a pattern.
-func was(before, matched []*msg.Settings, key string) string {
-	old := map[string]string{}
-	for _, s := range before {
-		if old[s.Key] = fmt.Sprint(s.Value); s.Value == "" {
-			old[s.Key] = `""`
-		}
-	}
+func was(old map[string]*msg.Settings, matched []*msg.Settings, key string) string {
 	var out []string
 	for _, s := range matched {
-		name := s.Key + " "
-		if s.Key == key {
-			name = ""
+		v := fmt.Sprint(old[s.Key].Value)
+		if v == "" {
+			v = `""`
 		}
-		out = append(out, name+"was "+old[s.Key])
+		out = append(out, strings.TrimPrefix(s.Key+" was "+v, key+" "))
 	}
 	return strings.Join(out, ", ")
 }
@@ -392,10 +362,4 @@ func (o *Service) log(r *msg.Request, key string, rule bool, was string) {
 		e.Text += ": " + why
 	}
 	_, _ = o.Port.Call("log/append", e)
-}
-
-// projectOnly says whether key is the one of a setting that counts for the project only.
-func (o *Service) projectOnly(key string) bool {
-	l, err := o.layers(o.files())
-	return err == nil && slices.ContainsFunc(l.params, func(p Param) bool { return p.Key == key && p.Project })
 }

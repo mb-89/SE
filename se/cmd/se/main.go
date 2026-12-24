@@ -35,6 +35,7 @@ import (
 	"se/internal/io/vcs"
 	"se/internal/mcp"
 	"se/internal/module"
+	"se/internal/module/host"
 	"se/internal/module/world"
 	"se/internal/process"
 	processpart "se/internal/process/part"
@@ -59,7 +60,7 @@ func main() {
 	}
 	if len(os.Args) >= 2 && os.Args[1] == core.HostCommand { // the module host that the hub starts (MOD1.9.2)
 		door := &localdoor.Socket{File: programs.Process{}.Door()}
-		revive := core.Revive(self(), door)
+		revive := core.Revive(self(), hubDir(env), env, door)
 		if env[module.NameEnv] != module.HostName { // the module host does it, which knows what was open
 			revive = nil
 		}
@@ -256,7 +257,7 @@ const updatesEvery = time.Hour
 
 // updatesPart is the part of the module install: it asks RUNME for a new version of SE, for the star on the band. A test or
 // development hub (SE_HUB_DIR) has no installation.
-func updatesPart(h module.Host, looked func()) (func(), error) {
+func updatesPart(h host.Host, looked func()) (func(), error) {
 	done := make(chan struct{})
 	stop := func() { close(done) }
 	if h.Env[hub.DirEnv] != "" {

@@ -7,7 +7,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/clock"
-	"se/internal/module"
+	"se/internal/module/host"
 	"se/internal/msg"
 	"se/internal/sentinel"
 	"se/internal/settings"
@@ -66,7 +66,7 @@ func (o *others) look() error {
 	if from.UnixNano() < o.late.Load() {
 		return nil
 	}
-	ok := module.AtMost(lookWait, func() { _ = settings.Look(o.HubPort) })
+	ok := host.AtMost(lookWait, func() { _ = settings.Look(o.HubPort) })
 	for {
 		if v, err := o.Read(sentinel.SettingsName); err == nil && v.Provided {
 			break
@@ -95,7 +95,7 @@ func (o *others) settings(name string, r *msg.Request) (ms []msg.Message, err er
 		err error
 	}
 	got := make(chan answer, 1)
-	if !module.AtMost(wait, func() { ms, err := o.HubPort.Call(name, r); got <- answer{ms, err} }) {
+	if !host.AtMost(wait, func() { ms, err := o.HubPort.Call(name, r); got <- answer{ms, err} }) {
 		o.late.Store(c.Now().Add(lateFor).UnixNano())
 		return nil, errLate
 	}

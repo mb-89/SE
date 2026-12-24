@@ -19,7 +19,7 @@ import (
 func SetKey(b []byte, module, key string, v *yaml.Node) ([]byte, error) {
 	doc, top := tree(b)
 	if module != "" {
-		// the copy is found as Unset finds it: it never sits under components, whose keys are no settings
+		// the copy never sits under components, whose keys are no settings. Its map stays, empty: a comment in it could have no place
 		if m, _, i := lookup(top, key); i >= 0 {
 			m.Content = slices.Delete(m.Content, i, i+2)
 		}
@@ -42,12 +42,11 @@ func SetKey(b []byte, module, key string, v *yaml.Node) ([]byte, error) {
 // Unset gives the settings file b without key, at the top and in the entry of its module, and without a map that then holds
 // nothing; the rest of the file stays as it is.
 func Unset(b []byte, module, key string) ([]byte, error) {
-	doc, top := tree(b)
-	take(top, key)
+	keys := []string{key}
 	if module != "" {
-		take(top, "components.se.config."+module+"."+key)
+		keys = append(keys, "components.se.config."+module+"."+key)
 	}
-	return keep.YAML(b, doc)
+	return without(b, keys)
 }
 
 // without gives the settings file b without the keys, each as a path from the top; b itself where it has none of them.

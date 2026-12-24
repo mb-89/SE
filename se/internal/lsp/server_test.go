@@ -218,6 +218,10 @@ func TestTextReplacesSavedItemFindings(t *testing.T) {
 	const both = uri + ": 1 4 itm-004, 3 6 doc-003"
 	w.want("a template that nobody knows", told(e.post(true, false)), both)
 	w.want("the same, open", told(e.post(true, false, text("didOpen", uri, good, 1))), both)
+
+	// A facet that is wrong in the saved file is wrong until the text says otherwise, and it is told once.
+	w.finds("/w", "findings/items", finding("itm-025", "error", "docs/F1.md", 5, "facet"))
+	w.want("a facet that the text has repaired", told(e.post(true, false)), uri+": 3 6 doc-003")
 }
 
 // F44.e: a fault in the facets of a requirement is one of its text too: the finding of the saved file goes with its repair, and

@@ -15,6 +15,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/msg"
+	"se/internal/msg/toolwords"
 	"se/internal/private"
 	"se/internal/sentinel/line"
 )
@@ -27,7 +28,7 @@ const mostSent = 1 << 20
 
 // quietly gives the arguments of an action without its texts.
 func quietly(args []string) []string {
-	return slices.DeleteFunc(slices.Clone(args), func(a string) bool { return strings.HasPrefix(a, private.TextMark) })
+	return slices.DeleteFunc(slices.Clone(args), func(a string) bool { return strings.HasPrefix(a, toolwords.TextMark) })
 }
 
 // sends gives the entry of the rule private.send that the action meets at the place, or nil.
@@ -58,10 +59,10 @@ func (e *Element) sends(a *msg.Action, at Place) *line.Entry {
 		return nil
 	}
 	const github = "https://github.com"
-	if line.SendsTexts(a.Tool, a.Args) {
+	if toolwords.SendsTexts(a.Tool, a.Args) {
 		var texts []private.Text
 		for _, s := range a.Args {
-			if s, ok := strings.CutPrefix(s, private.TextMark); ok {
+			if s, ok := strings.CutPrefix(s, toolwords.TextMark); ok {
 				name, text, _ := strings.Cut(s, "=")
 				texts = append(texts, private.Text{At: name, Body: text})
 			}

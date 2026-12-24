@@ -85,7 +85,7 @@ func blessHere(x sio.IO, s state.Step, t cli.Term) cli.Answer {
 	if err != nil {
 		return cli.Fail(errid.StateRead, "cannot read the report of "+s.ID+" ("+err.Error()+")", "se "+s.ID+" again")
 	}
-	says := s.ID + ": the reviewer says " + said.Word + "; the report is in " + state.Places(s)
+	says := s.ID + ": the reviewer says " + said.Words() + "; the report is in " + state.Places(s)
 	if !ownTerminal(x, t) {
 		return cli.Result(says).Warn("only the person passes "+s.ID, "the person reads the report and types se "+s.ID+" in a terminal of their own"+state.Caller(x).Below())
 	}

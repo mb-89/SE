@@ -137,3 +137,17 @@ func TestWrongKeyNamesItsMarks(t *testing.T) {
 		}
 	}
 }
+
+// An entry of a wrong kind makes CUE lose its whole list: the error still names what an entry may hold.
+func TestAWrongEntryNamesItsFields(t *testing.T) {
+	tp, err := Load(std.FS, "form/usage")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, v := range tp.Valid {
+		v.(map[string]any)["usage"].([]any)[1] = "x"
+		if errs := tp.Check(v, Draft); len(errs) != 1 || errs[0].Path != "/usage/1" || errs[0].Allowed != "an object with story, try_this, see_this" {
+			t.Errorf("%+v", errs)
+		}
+	}
+}

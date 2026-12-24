@@ -11,6 +11,7 @@ import (
 	"sync"
 
 	sio "se/internal/io"
+	"se/internal/keep/confirmed"
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/sentinel/line"
@@ -55,7 +56,7 @@ func (e *Element) named(a *msg.Action, runs []shell.Run) []line.Entry {
 	}
 	var out []line.Entry
 	for _, w := range e.writes {
-		if w.Match == settings.Kept { // SE itself writes there while a call runs
+		if w.Match == confirmed.Kept { // SE itself writes there while a call runs
 			continue
 		}
 		in := func(text string) bool { return names(text, w.Match) }
@@ -170,7 +171,7 @@ func (e *Element) ask(name string, a *msg.Action, ws []line.Entry, at Place, arg
 	args["call"], args["head"] = callOf(a), ""
 	if at.VCS != nil && slices.ContainsFunc(ws, func(w line.Entry) bool { return w.Match == settings.ProjectFile }) {
 		if b, err := at.VCS.Show("HEAD", settings.ProjectFile); err == nil {
-			args["head"] = settings.Sum(b)
+			args["head"] = confirmed.Sum(b)
 		}
 	}
 	ms, err := e.owner(name, &msg.Request{Type: "request", V: 1, Kind: name, Args: args, Actor: "agent", Session: a.Session})
@@ -211,7 +212,7 @@ func (e *Element) putBack(a *msg.Action, ws []line.Entry, at Place) (v *msg.Verd
 		seen := map[string]any{}
 		for _, w := range ws {
 			for p, b := range texts(at.Files, w) {
-				seen[p] = settings.Sum(b)
+				seen[p] = confirmed.Sum(b)
 			}
 		}
 		ms, err := e.ask(settings.PutBackName, a, ws, at, map[string]any{"seen": seen})

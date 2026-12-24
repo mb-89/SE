@@ -16,10 +16,11 @@ import (
 	"se/internal/api"
 	"se/internal/cli"
 	"se/internal/errid"
+	"se/internal/errid/register"
 	sio "se/internal/io"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/items"
-	"se/internal/learn/retro"
+	"se/internal/learn/retro/tracked"
 	"se/internal/msg"
 	"se/internal/prose"
 	"se/internal/prose/issuerefs"
@@ -476,6 +477,9 @@ func (t *checkRun) check(chat, p string, tree bool) (res Result, err error) {
 	return res, nil
 }
 
+// Prose gives the breaks of the prose rules in a Markdown text (prose.Check), for the measurement of se bench.
+func Prose(b []byte) []Finding { return prose.Check(b) }
+
 // isProse: the person's Markdown files are prose (F32); a Markdown file an element owns, and test data, is not.
 func isProse(x sio.IO, p string) bool {
 	return path.Ext(p) == ".md" && x.Files.Owner(p) == "" && !items.Planted(p)
@@ -652,7 +656,7 @@ func fileRules(formats map[string]string) []rule {
 		{id: string(errid.TestMissing), reads: contracts, find: untested, tree: true, places: byCause},
 		{id: string(errid.IdTwice), reads: md, find: duplicateID, tree: true, places: byItem},
 		{id: string(errid.IdByHand), reads: md, find: notTaken, tree: true},
-		{id: string(errid.RetroTracked), reads: retro.IsFile, find: aRetro, places: byCause, late: true},
+		{id: string(errid.RetroTracked), reads: tracked.IsFile, find: aRetro, places: byCause, late: true},
 		{id: ExampleRule, reads: md, find: noExample},
 		{id: issuerefs.Defers, reads: md, find: issueRefs(issuerefs.Defers)},
 		{id: issuerefs.Bare, reads: md, find: issueRefs(issuerefs.Bare)},
@@ -671,7 +675,7 @@ const FailRule = string(errid.SeFailed)
 // locked (C04): each has rule.<id>.level, for the person. A person's level replaces the reporter's severity.
 func levels() map[string]string {
 	out := map[string]string{}
-	for _, e := range errid.Rules() {
+	for _, e := range register.Rules() {
 		out[e.ID.String()] = e.Level
 	}
 	return out

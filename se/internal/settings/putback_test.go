@@ -9,19 +9,20 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/keep/confirmed"
 	"se/internal/msg"
 )
 
 const (
 	oldText = "# mine\nproject: {name: x}\ntests.quiet: 5\n"
 	newText = "project: {name: x}\ntests.quiet: 99\n"
-	inChat  = Chats + "c1.yaml"
+	inChat  = chats + "c1.yaml"
 )
 
 // hold tells the owner that a call starts, as the sentinel does.
 func (x *harness) hold(t *testing.T, call string) {
 	t.Helper()
-	if _, err := x.h.AskAs("sentinel", HoldName, &msg.Request{Kind: HoldName, Actor: "agent", Args: map[string]any{"call": call, "head": "", "paths": []any{ProjectFile, Chats}}}); err != nil {
+	if _, err := x.h.AskAs("sentinel", HoldName, &msg.Request{Kind: HoldName, Actor: "agent", Args: map[string]any{"call": call, "head": "", "paths": []any{ProjectFile, chats}}}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -30,9 +31,9 @@ func (x *harness) hold(t *testing.T, call string) {
 func (x *harness) ended(t *testing.T, call, head string) map[string]string {
 	t.Helper()
 	seen := map[string]any{}
-	for _, p := range []string{ProjectFile, inChat, Chats + "new.yaml"} {
+	for _, p := range []string{ProjectFile, inChat, chats + "new.yaml"} {
 		if b, err := x.tree.Read(p); err == nil {
-			seen[p] = Sum(append([]byte{}, b...))
+			seen[p] = confirmed.Sum(append([]byte{}, b...))
 		}
 	}
 	return x.endedAt(t, call, head, seen)
@@ -120,30 +121,30 @@ func TestPutBackKeepsWhatThePersonConfirmed(t *testing.T) {
 		}, oldText, "back"},
 		"a prefix of SE": {func(t *testing.T, x *harness) {
 			x.put(t, ProjectFile, newText)
-			if err := Change(x.tree, ProjectFile, ModuleName, Step{Do: DoAdd, Text: []byte("ids.prefixes.AB: a\n")}); err != nil {
+			if err := confirmed.Change(x.tree, ProjectFile, ModuleName, nil, confirmed.Step{Do: confirmed.DoAdd, Text: []byte("ids.prefixes.AB: a\n")}); err != nil {
 				t.Fatal(err)
 			}
 		}, oldText + "ids.prefixes.AB: a\n", "back"},
 		"more changes than the record keeps": {func(t *testing.T, x *harness) {
-			for range most + 1 {
+			for range confirmed.Most + 1 {
 				x.sets(t, "tests.quiet", "7")
 			}
 			x.put(t, ProjectFile, newText)
 		}, newText, "stays there were too many changes meanwhile"},
 		"the record goes": {func(t *testing.T, x *harness) {
 			x.sets(t, "tests.quiet", "7")
-			x.tree.Delete(recordOf(ProjectFile))
+			x.tree.Delete(confirmed.PathOf(ProjectFile))
 			x.put(t, ProjectFile, newText)
 		}, newText, "stays the record of the changes that the person confirmed was lost"},
 		"the record goes and comes": {func(t *testing.T, x *harness) {
 			x.sets(t, "tests.quiet", "7")
-			x.tree.Delete(recordOf(ProjectFile))
+			x.tree.Delete(confirmed.PathOf(ProjectFile))
 			x.put(t, ProjectFile, newText)
 			x.sets(t, "plan.deadline", "soon")
 		}, newText + place + deadline, "stays the record"},
 		"the record does not read": {func(t *testing.T, x *harness) {
 			x.sets(t, "tests.quiet", "7")
-			x.put(t, recordOf(ProjectFile), "{")
+			x.put(t, confirmed.PathOf(ProjectFile), "{")
 			x.put(t, ProjectFile, newText)
 		}, newText, "stays the record"},
 	} {
@@ -173,18 +174,18 @@ func TestPutBackOfAChat(t *testing.T) {
 	x, _ := serving(t, map[string]string{ProjectFile: oldText, inChat: "tests.quiet: 3\n"})
 	x.hold(t, "a")
 	x.put(t, inChat, "tests.quiet: 9\n")
-	x.put(t, Chats+"new.yaml", "tests.quiet: 9\n")
+	x.put(t, chats+"new.yaml", "tests.quiet: 9\n")
 	got := x.ended(t, "a", "")
-	if got[inChat] != "back tests.quiet: 9" || got[Chats+"new.yaml"] != "back tests.quiet: 9" || x.text(inChat) != "tests.quiet: 3\n" || x.text(Chats+"new.yaml") != "none" {
-		t.Errorf("%v; %q, %q", got, x.text(inChat), x.text(Chats+"new.yaml"))
+	if got[inChat] != "back tests.quiet: 9" || got[chats+"new.yaml"] != "back tests.quiet: 9" || x.text(inChat) != "tests.quiet: 3\n" || x.text(chats+"new.yaml") != "none" {
+		t.Errorf("%v; %q, %q", got, x.text(inChat), x.text(chats+"new.yaml"))
 	}
 	x.hold(t, "b")
 	x.tree.Delete(inChat)
 	if _, err := x.ask("new", SetName, map[string]any{"key": "tests.quiet", "value": "8", "scope": "session"}); err != nil {
 		t.Fatal(err)
 	}
-	if got := x.ended(t, "b", ""); len(got) != 1 || got[inChat] != "back" || x.text(inChat) != "tests.quiet: 3\n" || !strings.Contains(x.text(Chats+"new.yaml"), "8") {
-		t.Errorf("%v; %q, %q", got, x.text(inChat), x.text(Chats+"new.yaml"))
+	if got := x.ended(t, "b", ""); len(got) != 1 || got[inChat] != "back" || x.text(inChat) != "tests.quiet: 3\n" || !strings.Contains(x.text(chats+"new.yaml"), "8") {
+		t.Errorf("%v; %q, %q", got, x.text(inChat), x.text(chats+"new.yaml"))
 	}
 }
 
@@ -256,7 +257,7 @@ func TestPutBackNeverWritesOverATextThatNobodySaw(t *testing.T) {
 	x, _ := serving(t, map[string]string{ProjectFile: oldText})
 	x.hold(t, "a")
 	x.put(t, ProjectFile, newText)
-	seen := map[string]any{ProjectFile: Sum([]byte(newText))}
+	seen := map[string]any{ProjectFile: confirmed.Sum([]byte(newText))}
 	x.sets(t, "tests.quiet", "7")
 	is := x.text(ProjectFile)
 	if got := x.endedAt(t, "a", "", seen); got[ProjectFile] != Again || x.text(ProjectFile) != is {
@@ -280,12 +281,12 @@ func TestPutBackLeavesWhatGitBrought(t *testing.T) {
 			x.sets(t, "tests.quiet", "7")
 		}
 		is := x.text(ProjectFile)
-		if got := x.ended(t, "a", Sum([]byte(brought))); len(got) != 0 || x.text(ProjectFile) != is {
+		if got := x.ended(t, "a", confirmed.Sum([]byte(brought))); len(got) != 0 || x.text(ProjectFile) != is {
 			t.Errorf("set %v: %v; %s", set, got, x.text(ProjectFile))
 		}
 		x.hold(t, "b")
 		x.put(t, ProjectFile, newText)
-		if got := x.ended(t, "b", Sum([]byte("another")))[ProjectFile]; !strings.HasPrefix(got, "stays Git") || x.text(ProjectFile) != newText {
+		if got := x.ended(t, "b", confirmed.Sum([]byte("another")))[ProjectFile]; !strings.HasPrefix(got, "stays Git") || x.text(ProjectFile) != newText {
 			t.Errorf("%q; %s", got, x.text(ProjectFile))
 		}
 	}
@@ -329,7 +330,7 @@ func TestPutBackIsForTheSentinelOnly(t *testing.T) {
 	x.put(t, ProjectFile, newText)
 	args := map[string]map[string]any{
 		HoldName:    {"call": "b", "head": "", "paths": []any{ProjectFile}},
-		PutBackName: {"call": "a", "head": "", "seen": map[string]any{ProjectFile: Sum([]byte(newText))}},
+		PutBackName: {"call": "a", "head": "", "seen": map[string]any{ProjectFile: confirmed.Sum([]byte(newText))}},
 	}
 	for name, as := range args {
 		for _, by := range []string{"agent", "shell", "pages"} {
@@ -371,12 +372,12 @@ func TestPutBackWithoutARecord(t *testing.T) {
 	x.s.Files = f
 	x.serve(t)
 	x.hold(t, "a")
-	f.no = recordOf(ProjectFile)
+	f.no = confirmed.PathOf(ProjectFile)
 	x.sets(t, "tests.quiet", "7")
 	if x.text(ProjectFile) != quiet7 {
 		t.Fatalf("the person's change: %s", x.text(ProjectFile))
 	}
-	if err := Change(f, ProjectFile, ModuleName, Step{Do: DoAdd, Text: []byte("a: b\n")}); !errors.As(err, new(unrecorded)) || x.text(ProjectFile) != quiet7 {
+	if err := confirmed.Change(f, ProjectFile, ModuleName, nil, confirmed.Step{Do: confirmed.DoAdd, Text: []byte("a: b\n")}); !errors.As(err, new(confirmed.Unrecorded)) || x.text(ProjectFile) != quiet7 {
 		t.Errorf("a write of SE: %v; %s", err, x.text(ProjectFile))
 	}
 	f.no = ""
@@ -411,7 +412,7 @@ func (f failing) Update(p, by string, change func([]byte) ([]byte, error)) error
 func TestAFailedChangeIsNoConfirmedOne(t *testing.T) {
 	x, _ := serving(t, map[string]string{ProjectFile: oldText})
 	x.hold(t, "a")
-	if err := Change(failing{x.tree}, ProjectFile, ModuleName, Step{Do: DoAdd, Text: []byte("a: b\n")}); err == nil {
+	if err := confirmed.Change(failing{x.tree}, ProjectFile, ModuleName, nil, confirmed.Step{Do: confirmed.DoAdd, Text: []byte("a: b\n")}); err == nil {
 		t.Fatal("the write worked")
 	}
 	x.put(t, ProjectFile, newText)

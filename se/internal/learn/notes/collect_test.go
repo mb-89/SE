@@ -23,24 +23,16 @@ func (f files) read(p string) ([]byte, error) {
 	return []byte(s), nil
 }
 
-// collectorOn gives a test hub with the note capture and the collectors served, the open notes saved, and the
-// project files f.
-func collectorOn(t *testing.T, f files, saved ...msg.Message) (*hubkit.Hub, *Learn) {
+// collectorOn gives a test hub with the note capture and the collector served, and the project files f.
+func collectorOn(t *testing.T, f files) *hubkit.Hub {
 	t.Helper()
-	h := hubkit.New(t, instance)
-	l := New(h.Port(), Local{Port: h.Port()}, saved)
-	stop, err := l.Serve()
+	h := learnOn(t)
+	stop, err := NewCollector(Reporter{Port: h.Port(), List: private.Public()}, f.read).Serve()
 	if err != nil {
-		t.Fatalf("Serve: %v", err)
+		t.Fatalf("Serve the collector: %v", err)
 	}
 	t.Cleanup(stop)
-	c := NewCollector(l, Reporter{Port: h.Port(), List: private.Public()}, f.read)
-	stopC, err := c.Serve()
-	if err != nil {
-		t.Fatalf("Serve the collectors: %v", err)
-	}
-	t.Cleanup(stopC)
-	return h, l
+	return h
 }
 
 // collectAsk is an ask of notes/collect from a gate step (at) or a worker (pkg).
@@ -103,8 +95,14 @@ func learning(id string) Entry {
 // files the filled report and deletes the note.
 func TestOpenNoteCollectedByNextGate(t *testing.T) {
 	f := files{}
-	h, _ := collectorOn(t, f, &msg.Note{ID: "n-1", Session: "s-41"})
+	h := collectorOn(t, f)
+	n := &msg.Note{ID: "n-1", Session: "s-41"}
+	h.Script(holds(2, n)...)
+	if err := Taken(h.Port(), nil); err != nil {
+		t.Fatal(err)
+	}
 	path := ".se/retros/notes-3.2.md"
+	h.Script(holds(1, n)...)
 	h.Script(putAt(t, path, "finding"))
 	text := collected(t, h, "process", collectAsk("3.2", "", "s-41"))
 	if !strings.Contains(text, path) || !strings.Contains(text, "1 entry to fill") {
@@ -114,8 +112,10 @@ func TestOpenNoteCollectedByNextGate(t *testing.T) {
 		t.Errorf("the draft deleted the note: %v", o)
 	}
 	f[path] = Report{At: "3.2", Entries: []Entry{learning("n-1")}}.Render()
+	h.Script(holds(1, n)...)
 	h.Script(putAt(t, path, "finding"))
 	h.Script(deletesOf(t, "n-1", "s-41")...)
+	h.Script(holds(2)...)
 	text = collected(t, h, "process", collectAsk("3.2", "", "s-41"))
 	if !strings.Contains(text, "collected 1 note") {
 		t.Errorf("the second collect answered %q; want collected 1 note", text)
@@ -130,19 +130,23 @@ func TestOpenNoteCollectedByNextGate(t *testing.T) {
 // open point: the note is deleted, the point is in the report, and in its table (PS2.12).
 func TestNoteCollectedByNextRetro(t *testing.T) {
 	f := files{}
-	h, _ := collectorOn(t, f)
+	h := collectorOn(t, f)
 	ask := askOf(t, examplesAsk)
-	h.Script(keepCall(t, "s-41", textOf(ask)))
+	h.Script(keepCalls("s-41", textOf(ask))...)
 	if _, err := h.AskAs("agent", AddName, ask); err != nil {
 		t.Fatalf("notes/add: %v", err)
 	}
 	id := ID("s-41", textOf(ask))
+	n := &msg.Note{ID: id, Session: "s-41"}
 	path := ".se/retros/notes-retro-3.md"
+	h.Script(holds(1, n)...)
 	h.Script(putAt(t, path, "finding"))
 	collected(t, h, "work", collectAsk("retro-3", "", "s-41"))
 	f[path] = Report{At: "retro-3", Entries: []Entry{{Note: id, Disposition: OpenPoint, Fields: pointFields()}}}.Render()
+	h.Script(holds(1, n)...)
 	h.Script(putAt(t, path, "finding"))
 	h.Script(deletesOf(t, id, "s-41")...)
+	h.Script(holds(2)...)
 	collected(t, h, "work", collectAsk("retro-3", "", "s-41"))
 	if o := open(t, h); len(o) != 0 {
 		t.Errorf("notes/open after the retro: %v; want none (no note is left after a collect)", o)
@@ -160,11 +164,18 @@ func TestNoteCollectedByNextRetro(t *testing.T) {
 // A collect whose report misses a note refuses, names the note and leaves every note.
 func TestFailingCollectLeavesEveryNote(t *testing.T) {
 	f := files{}
-	h, _ := collectorOn(t, f, &msg.Note{ID: "n-1", Session: "s-41"}, &msg.Note{ID: "n-2", Session: "s-41"})
+	h := collectorOn(t, f)
+	two := []*msg.Note{{ID: "n-1", Session: "s-41"}, {ID: "n-2", Session: "s-41"}}
+	h.Script(holds(2, two...)...)
+	if err := Taken(h.Port(), nil); err != nil {
+		t.Fatal(err)
+	}
 	path := ".se/retros/notes-3.2.md"
+	h.Script(holds(1, two...)...)
 	h.Script(putAt(t, path, "finding"))
 	collected(t, h, "process", collectAsk("3.2", "", "s-41"))
 	f[path] = Report{At: "3.2", Entries: []Entry{learning("n-1")}}.Render()
+	h.Script(holds(1, two...)...)
 	_, err := h.Ask(CollectName, collectAsk("3.2", "", "s-41"))
 	if r := kit.Refused(t, err); r != nil && !strings.Contains(r.Cause, "n-2") {
 		t.Errorf("the refusal %q; want it to name n-2", r.Cause)
@@ -175,9 +186,17 @@ func TestFailingCollectLeavesEveryNote(t *testing.T) {
 	h.Done()
 }
 
-// C-T3: a note that was saved twice counts once.
+// C-T3: a note that was sent twice counts once.
 func TestANoteSavedTwiceCountsOnce(t *testing.T) {
-	h, _ := collectorOn(t, files{}, &msg.Note{ID: "n-1", Session: "s-41"}, &msg.Note{ID: "n-1", Session: "s-41"})
+	h := collectorOn(t, files{})
+	ask := askOf(t, examplesAsk)
+	for range 2 {
+		h.Script(keepCalls("s-41", textOf(ask))...)
+		if _, err := h.AskAs("agent", AddName, ask); err != nil {
+			t.Fatalf("notes/add: %v", err)
+		}
+	}
+	h.Script(holds(1, &msg.Note{ID: ID("s-41", textOf(ask)), Session: "s-41"})...)
 	h.Script(putAt(t, ".se/retros/notes-3.2.md", "finding"))
 	if text := collected(t, h, "process", collectAsk("3.2", "", "s-41")); !strings.Contains(text,
 		"1 entry to fill") {
@@ -188,7 +207,8 @@ func TestANoteSavedTwiceCountsOnce(t *testing.T) {
 
 // C-T4: no open notes: no draft, no items/put.
 func TestNoOpenNotesNoDraft(t *testing.T) {
-	h, _ := collectorOn(t, files{})
+	h := collectorOn(t, files{})
+	h.Script(holds(1)...)
 	if text := collected(t, h, "process", collectAsk("3.2", "", "s-41")); text != "no open notes" {
 		t.Errorf("the collect answered %q; want no open notes", text)
 	}
@@ -202,7 +222,7 @@ func TestNoOpenNotesNoDraft(t *testing.T) {
 //
 // Contract: CT.learn.notes/list.1
 func TestListGivesTextOnlyToPerson(t *testing.T) {
-	h, _ := collectorOn(t, files{}, &msg.Note{ID: "n-1", Session: "s-41"})
+	h := learnOn(t)
 	_, err := h.AskAs("agent", ListName, &msg.Request{Kind: ListName, Args: map[string]any{}, Actor: "agent",
 		Session: "s-41"})
 	kit.Refused(t, err)
@@ -212,7 +232,7 @@ func TestListGivesTextOnlyToPerson(t *testing.T) {
 	ask, _ := json.Marshal(map[string]any{"op": "return", "id": "n-1"})
 	reply, _ := json.Marshal(map[string]any{"answer": map[string]any{"type": "note", "v": 1, "id": "n-1",
 		"session": "s-41", "text": "check whether the cold start test needs a climate chamber"}})
-	h.Script(hubkit.Call{Name: "notes/local", Ask: ask, Reply: reply})
+	h.Script(local(map[string]any{"op": "list"}, []any{wire("n-1", "s-41")}), hubkit.Call{Name: "notes/local", Ask: ask, Reply: reply})
 	a, err := h.AskAs("pages", ListName, &msg.Request{Kind: ListName, Args: map[string]any{}, Actor: "person",
 		Proof: "page button"})
 	if err != nil || len(a) != 1 {
@@ -227,7 +247,9 @@ func TestListGivesTextOnlyToPerson(t *testing.T) {
 // C-T7: a collect with a package is the worker's field report (LN1.3): only the worker's notes.
 func TestPackageCollectIsFieldReport(t *testing.T) {
 	f := files{}
-	h, _ := collectorOn(t, f, &msg.Note{ID: "n-3", Session: "w-12"}, &msg.Note{ID: "n-7", Session: "s-41"})
+	h := collectorOn(t, f)
+	worker, main := &msg.Note{ID: "n-3", Session: "w-12"}, &msg.Note{ID: "n-7", Session: "s-41"}
+	h.Script(holds(1, worker, main)...)
 	r := Report{Package: "WP-12"}
 	h.Script(putAt(t, r.Path(), "finding"))
 	if text := collected(t, h, "work", collectAsk("", "WP-12", "w-12")); !strings.Contains(text,
@@ -236,8 +258,10 @@ func TestPackageCollectIsFieldReport(t *testing.T) {
 	}
 	r.Entries = []Entry{learning("n-3")}
 	f[r.Path()] = r.Render()
+	h.Script(holds(1, worker, main)...)
 	h.Script(putAt(t, r.Path(), "finding"))
 	h.Script(deletesOf(t, "n-3", "w-12")...)
+	h.Script(holds(2, main)...)
 	collected(t, h, "work", collectAsk("", "WP-12", "w-12"))
 	if o := open(t, h); len(o) != 1 || o["n-7"] == nil {
 		t.Errorf("notes/open: %v; want only the main session's n-7", o)
@@ -268,7 +292,8 @@ func TestDispositionsAreOneTable(t *testing.T) {
 //
 // Contract: CT.learn.notes/collect.1
 func TestContractCollectWorkerFinishes(t *testing.T) {
-	h, _ := collectorOn(t, files{}, &msg.Note{ID: "n-3", Session: "w-12"})
+	h := collectorOn(t, files{})
+	h.Script(holds(1, &msg.Note{ID: "n-3", Session: "w-12"})...)
 	ask, _ := json.Marshal(map[string]any{"source": "learn", "args": map[string]any{
 		"path": "docs/findings/field-report-WP-12.md", "template": "finding"}})
 	reply, _ := json.Marshal(map[string]any{"answer": map[string]any{"type": "item", "v": 1,
@@ -288,7 +313,7 @@ func TestContractCollectWorkerFinishes(t *testing.T) {
 // Contract: CT.learn.notes/collect.2 CT.learn.notes/list.2
 func TestContractCollectAndListRefuseNewer(t *testing.T) {
 	for _, name := range []string{CollectName, ListName} {
-		h, _ := collectorOn(t, files{}, &msg.Note{ID: "n-1", Session: "s-41"})
+		h := collectorOn(t, files{})
 		raw, _ := json.Marshal(map[string]any{"type": "request", "v": 2, "kind": name, "args": map[string]any{},
 			"actor": "person", "proof": "page button", "session": "s-41"})
 		_, err := h.AskRaw(name, raw)
@@ -303,8 +328,18 @@ func TestContractCollectAndListRefuseNewer(t *testing.T) {
 //
 // Contract: CT.learn.notes/open.1 CT.learn.notes/open.2
 func TestContractOpenTwoNotes(t *testing.T) {
-	saved := kit.Load(t, "note/two-open-notes.yaml")
-	h, _ := collectorOn(t, files{}, saved...)
+	h := learnOn(t)
+	if o := open(t, h); len(o) != 0 {
+		t.Errorf("the default notes/open: %v; want empty", o)
+	}
+	var two []*msg.Note
+	for _, m := range kit.Load(t, "note/two-open-notes.yaml") {
+		two = append(two, m.(*msg.Note))
+	}
+	h.Script(holds(2, two...)...)
+	if err := Taken(h.Port(), nil); err != nil {
+		t.Fatal(err)
+	}
 	o := open(t, h)
 	if len(o) != 2 || o["n-1"] == nil || o["n-2"] == nil {
 		t.Errorf("notes/open: %v; want n-1 and n-2", o)
@@ -313,9 +348,5 @@ func TestContractOpenTwoNotes(t *testing.T) {
 		if n.Text != "" || n.Disposition != "" || n.Op != "" {
 			t.Errorf("notes/open %s carries text, disposition or op: %+v", id, n)
 		}
-	}
-	h2, _ := collectorOn(t, files{})
-	if o := open(t, h2); len(o) != 0 {
-		t.Errorf("the default notes/open: %v; want empty", o)
 	}
 }

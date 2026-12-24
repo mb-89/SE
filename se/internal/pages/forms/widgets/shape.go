@@ -14,7 +14,8 @@ import (
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/ast"
 	"cuelang.org/go/cue/errors"
-	cuejson "cuelang.org/go/encoding/json"
+
+	"se/internal/docpath"
 )
 
 // gone is the kind of a value at a place that the template does not have.
@@ -23,7 +24,6 @@ const gone Kind = "gone"
 // node is a field with its value in the document.
 type node struct {
 	Field
-	kind  Kind    // the kind it is drawn with: Kind, or gone
 	value any     // what the document holds there
 	has   bool    // whether it holds something there
 	waits bool    // its place comes from an unfinished part of the document
@@ -44,14 +44,7 @@ type reader struct {
 	loose  []any          // documents that a shape was read from when clean did not give one
 }
 
-func (r *reader) unify(v any) cue.Value {
-	b, _ := json.Marshal(v)          // it came from JSON
-	x, err := cuejson.Extract("", b) // not CompileBytes: a context keeps every source compiled in it
-	if err != nil {
-		return r.schema.Context().CompileString("_|_")
-	}
-	return r.schema.Unify(r.schema.Context().BuildExpr(x))
-}
+func (r *reader) unify(v any) cue.Value { return r.schema.Unify(docpath.Value(r.schema.Context(), v)) }
 
 // rounds bounds the search for wrong values: each round can show some that the last one hid.
 const rounds = 8
@@ -60,17 +53,14 @@ const rounds = 8
 // away the fields that depend on it.
 func (r *reader) sound(doc any, problems []Problem) any {
 	for _, p := range problems {
-		if at, ok := place(doc, p.Pointer); ok && len(at) > 0 {
-			doc = without(doc, at)
-		}
+		doc = without(doc, docpath.Path(doc, docpath.Tokens(p.Pointer)))
 	}
 	for range rounds {
 		found := false
 		for _, e := range errors.Errors(r.unify(doc).Validate(cue.All())) {
-			if at := pathIn(doc, e.Path()); len(at) > 0 {
-				if _, ok := get(doc, at); ok {
-					doc, found = without(doc, at), true
-				}
+			at := docpath.Blamed(doc, e.Path())
+			if _, ok := docpath.Get(doc, at); ok && len(at) > 0 {
+				doc, found = without(doc, at), true
 			}
 		}
 		if !found {
@@ -91,23 +81,23 @@ func (r *reader) root() []*node {
 func (r *reader) fields(p []any, bare cue.Value, loosely bool) []*node {
 	full := bare
 	if !loosely {
-		full = at(r.whole, p)
+		full = docpath.At(r.whole, p)
 	}
-	names := fieldNames(bare)
+	names := docpath.Names(bare)
 	declared := len(names)
-	for _, n := range fieldNames(full) {
+	for _, n := range docpath.Names(full) {
 		if !slices.Contains(names, n) {
 			names = append(names, n)
 		}
 	}
-	held, _ := get(r.inst, p)
+	held, _ := docpath.Get(r.inst, p)
 	values, _ := held.(map[string]any)
-	decl := fieldNames(at(r.schema, anyIndex(p)))
+	decl := docpath.Names(docpath.At(r.schema, p))
 	var out []*node
 	for i, name := range names {
-		v, mark := lookup(at(r.without(append(slices.Clone(p), name)), p), name)
+		v, mark := docpath.Field(docpath.At(r.without(append(slices.Clone(p), name)), p), name)
 		if !v.Exists() && i < declared {
-			v, mark = lookup(bare, name)
+			v, mark = docpath.Field(bare, name)
 		}
 		if !v.Exists() {
 			continue // only the document has it: an open struct, or a place that is gone
@@ -130,10 +120,10 @@ func (r *reader) fields(p []any, bare cue.Value, loosely bool) []*node {
 		if slices.ContainsFunc(out, func(n *node) bool { return n.Name == name }) {
 			continue
 		}
-		n := &node{Field: Field{Name: name, Pointer: pointer(append(slices.Clone(p), name)), Kind: Nothing, Label: name},
-			kind: gone, value: values[name], has: true}
+		n := &node{Field: Field{Name: name, Pointer: docpath.Pointer(append(slices.Clone(p), name)), Kind: gone, Label: name},
+			value: values[name], has: true}
 		if loosely || open(full) {
-			n.kind, n.waits = Nothing, loosely
+			n.Kind, n.waits = Nothing, loosely
 		}
 		out = append(out, n)
 	}
@@ -142,8 +132,8 @@ func (r *reader) fields(p []any, bare cue.Value, loosely bool) []*node {
 
 // node gives the node of the field at the path p, whose shape without its value is v.
 func (r *reader) node(p []any, name string, v cue.Value) *node {
-	n := &node{Field: Field{Name: name, Pointer: pointer(p), Help: help(v)}}
-	n.value, n.has = get(r.inst, p)
+	n := &node{Field: Field{Name: name, Pointer: docpath.Pointer(p), Help: help(v)}}
+	n.value, n.has = docpath.Get(r.inst, p)
 	loosely := false
 	if v.IncompleteKind() == cue.BottomKind {
 		if l := r.loosely(p); l.Exists() && l.IncompleteKind() != cue.BottomKind {
@@ -151,7 +141,6 @@ func (r *reader) node(p []any, name string, v cue.Value) *node {
 		}
 	}
 	n.Kind, n.Options = kindOf(v)
-	n.kind = n.Kind
 	n.Hint, n.form = hint(v, n.Kind)
 	if d, ok := v.Default(); ok && n.Kind != Group && n.Kind != List && n.Kind != Items {
 		if x, ok := plain(d); ok {
@@ -170,7 +159,7 @@ func (r *reader) node(p []any, name string, v cue.Value) *node {
 		entry := func(i any) *node {
 			e := r.node(append(slices.Clone(p), i), "", v.LookupPath(cue.MakePath(cue.AnyIndex)))
 			if e.Help = ""; e.Kind == Nothing { // its options come from an empty part of the document
-				e.Kind, e.kind = Choice, Choice
+				e.Kind = Choice
 			}
 			return e
 		}
@@ -183,11 +172,11 @@ func (r *reader) node(p []any, name string, v cue.Value) *node {
 		n.unfit, n.one = n.has && !isList, singular(name)
 		for i := range list {
 			ip := append(slices.Clone(p), i)
-			it := &node{Field: Field{Pointer: pointer(ip), Kind: Group}, kind: Group, value: list[i], has: true}
+			it := &node{Field: Field{Pointer: docpath.Pointer(ip), Kind: Group}, value: list[i], has: true}
 			if _, isMap := list[i].(map[string]any); !isMap {
 				it.unfit = true
 			} else {
-				bare := at(r.without(ip), ip)
+				bare := docpath.At(r.without(ip), ip)
 				it.sub = r.fields(ip, bare, false)
 			}
 			it.Label = itemLabel(it.sub, n.one, i)
@@ -206,11 +195,11 @@ func (r *reader) node(p []any, name string, v cue.Value) *node {
 // next gives the fields of the item that the list at the path p does not have yet, with the pointer index "-". The list
 // gets one more, empty item, so that the item's fields can come from the rest of the document.
 func (r *reader) next(p []any, list cue.Value) []*node {
-	held, _ := get(r.clean, p)
+	held, _ := docpath.Get(r.clean, p)
 	have, _ := held.([]any)
 	saved := *r
 	defer func() { *r = saved }()
-	add := func(doc any) any { return with(doc, p, append(slices.Clone(have), map[string]any{})) }
+	add := func(doc any) any { return docpath.With(doc, p, append(slices.Clone(have), map[string]any{})) }
 	r.clean, r.inst = add(r.clean), map[string]any{}
 	for i, l := range r.loose {
 		r.loose = slices.Clone(r.loose)
@@ -218,12 +207,12 @@ func (r *reader) next(p []any, list cue.Value) []*node {
 	}
 	r.whole = r.unify(r.clean)
 	ip := append(slices.Clone(p), len(have))
-	bare := at(r.whole, ip)
+	bare := docpath.At(r.whole, ip)
 	if !bare.Exists() {
 		bare = list.LookupPath(cue.MakePath(cue.AnyIndex))
 	}
 	ns := r.fields(ip, bare, false)
-	from, to := pointer(ip), pointer(append(slices.Clone(p), "-"))
+	from, to := docpath.Pointer(ip), docpath.Pointer(append(slices.Clone(p), "-"))
 	var rename func(ns []*node)
 	rename = func(ns []*node) {
 		for _, n := range ns {
@@ -238,7 +227,7 @@ func (r *reader) next(p []any, list cue.Value) []*node {
 
 // without gives the template unified with the sound document without the value at the path p.
 func (r *reader) without(p []any) cue.Value {
-	if _, ok := get(r.clean, p); !ok {
+	if _, ok := docpath.Get(r.clean, p); !ok {
 		return r.whole
 	}
 	return r.unify(without(r.clean, p))
@@ -247,13 +236,13 @@ func (r *reader) without(p []any) cue.Value {
 // loosely gives the shape at the path p from a document that lacks the unfinished items of other lists: one criterion
 // without its key hides the marks of all. It gives no value when no such item is to blame.
 func (r *reader) loosely(p []any) cue.Value {
-	shape := func(doc any) cue.Value { return at(r.unify(without(doc, p)), p) }
+	look := func(doc any) cue.Value { return docpath.At(r.unify(without(doc, p)), p) }
 	for _, l := range r.loose {
-		if v := shape(l); v.IncompleteKind() != cue.BottomKind {
+		if v := look(l); v.IncompleteKind() != cue.BottomKind {
 			return v
 		}
 	}
-	lists, items := map[string][]any{}, map[string][]int{}
+	var bad [][]any // the unfinished items of other lists, in the order of the document
 	var find func(v any, q []any)
 	find = func(v any, q []any) {
 		switch x := v.(type) {
@@ -262,47 +251,39 @@ func (r *reader) loosely(p []any) cue.Value {
 				find(x[k], append(slices.Clone(q), k))
 			}
 		case []any:
-			if under(p, q) {
-				return
-			}
 			for i := range x {
-				if at(r.whole, append(slices.Clone(q), i)).Validate(cue.Concrete(true)) != nil {
-					lists[pointer(q)], items[pointer(q)] = q, append(items[pointer(q)], i)
+				at := append(slices.Clone(q), i)
+				if !under(p, q) && docpath.At(r.whole, at).Validate(cue.Concrete(true)) != nil {
+					bad = append(bad, at)
 				}
 			}
 		}
 	}
 	find(r.clean, nil)
-	drop := func(but string, keep int) any {
+	drop := func(keep int) any {
 		doc := r.clean
-		for _, k := range slices.Sorted(maps.Keys(lists)) {
-			held, _ := get(doc, lists[k])
-			var rest []any
-			for i, x := range held.([]any) {
-				if !slices.Contains(items[k], i) || k == but && i == keep {
-					rest = append(rest, x)
-				}
+		for j, at := range slices.Backward(bad) { // the last one first, so that the others keep their index
+			if j != keep {
+				list, i := at[:len(at)-1], at[len(at)-1].(int)
+				held, _ := docpath.Get(doc, list)
+				doc = docpath.With(doc, list, slices.Delete(slices.Clone(held.([]any)), i, i+1))
 			}
-			if rest == nil {
-				rest = []any{}
-			}
-			doc = with(doc, lists[k], rest)
 		}
 		return doc
 	}
-	if len(lists) == 0 || shape(drop("", -1)).IncompleteKind() == cue.BottomKind {
+	if len(bad) == 0 || look(drop(-1)).IncompleteKind() == cue.BottomKind {
 		return cue.Value{}
 	}
-	for _, k := range slices.Sorted(maps.Keys(lists)) { // an item that is not to blame comes back
-		for _, i := range slices.Clone(items[k]) {
-			if shape(drop(k, i)).IncompleteKind() != cue.BottomKind {
-				items[k] = slices.DeleteFunc(items[k], func(j int) bool { return j == i })
-			}
+	for j := 0; j < len(bad); { // an item that is not to blame comes back
+		if look(drop(j)).IncompleteKind() == cue.BottomKind {
+			j++
+		} else {
+			bad = slices.Delete(bad, j, j+1)
 		}
 	}
-	doc := drop("", -1)
+	doc := drop(-1)
 	r.loose = append(r.loose, doc)
-	return shape(doc)
+	return look(doc)
 }
 
 // mentions says whether the text s is a value in v.
@@ -315,6 +296,19 @@ func mentions(v any, s string) bool {
 		return slices.ContainsFunc(x, has)
 	}
 	return v == s
+}
+
+// without gives doc without the value at the path p; a list with a wrong plain entry is left out whole.
+func without(doc any, p []any) any {
+	old, ok := docpath.Get(doc, p)
+	if !ok || len(p) == 0 {
+		return doc
+	}
+	_, isEntry := p[len(p)-1].(int)
+	if _, isMap := old.(map[string]any); isEntry && !isMap {
+		return without(doc, p[:len(p)-1])
+	}
+	return docpath.Without(doc, p)
 }
 
 // under says whether the path p goes through q.
@@ -496,9 +490,11 @@ func bounds(v cue.Value, k Kind) string {
 	if k == Whole {
 		what = "a whole number"
 	}
-	var low, high string
+	var low, high string // from 1, to 5; else more than 1, less than 5
+	bound := map[cue.Op]string{cue.GreaterThanEqualOp: "at least ", cue.GreaterThanOp: "more than ", cue.LessThanEqualOp: "at most ", cue.LessThanOp: "less than "}
 	conjuncts(v.Eval(), func(op cue.Op, x cue.Value) {
-		s := strings.TrimSpace(strings.Join(strings.Fields(textOf(x)), " "))
+		p, _ := plain(x)
+		s := shown(p)
 		if n, err := x.Int64(); err == nil && k == Whole { // more than 0 is at least 1
 			switch op {
 			case cue.GreaterThanOp:
@@ -508,14 +504,10 @@ func bounds(v cue.Value, k Kind) string {
 			}
 		}
 		switch op {
-		case cue.GreaterThanEqualOp:
-			low = "at least " + s
-		case cue.GreaterThanOp:
-			low = "more than " + s
-		case cue.LessThanEqualOp:
-			high = "at most " + s
-		case cue.LessThanOp:
-			high = "less than " + s
+		case cue.GreaterThanEqualOp, cue.GreaterThanOp:
+			low = bound[op] + s
+		case cue.LessThanEqualOp, cue.LessThanOp:
+			high = bound[op] + s
 		}
 	})
 	a, from := strings.CutPrefix(low, "at least ")
@@ -531,12 +523,6 @@ func bounds(v cue.Value, k Kind) string {
 	return what
 }
 
-// textOf gives the plain value x as text.
-func textOf(x cue.Value) string {
-	p, _ := plain(x)
-	return shown(p)
-}
-
 // conjuncts calls f with each operator of one argument that v is made of: a bound or a pattern.
 func conjuncts(v cue.Value, f func(op cue.Op, x cue.Value)) {
 	op, args := v.Expr()
@@ -548,61 +534,4 @@ func conjuncts(v cue.Value, f func(op cue.Op, x cue.Value)) {
 	case op != cue.NoOp && len(args) == 1:
 		f(op, args[0])
 	}
-}
-
-// lookup gives the field name of the struct v and its mark: 0, or that it is required or optional.
-func lookup(v cue.Value, name string) (cue.Value, cue.SelectorType) {
-	s := cue.Str(name)
-	if f := v.LookupPath(cue.MakePath(s)); f.Exists() {
-		return f, 0
-	}
-	if it, err := v.Fields(cue.Optional(true)); err == nil { // a path with a ! also finds a field with a ?
-		for it.Next() {
-			if it.Selector().LabelType() == cue.StringLabel && it.Selector().Unquoted() == name {
-				return it.Value(), it.FieldType().ConstraintType()
-			}
-		}
-	}
-	return v.LookupPath(cue.MakePath(s)), 0
-}
-
-// at gives what v has or allows at the path p.
-func at(v cue.Value, p []any) cue.Value {
-	for _, s := range p {
-		switch x := s.(type) {
-		case string:
-			v, _ = lookup(v, x)
-		case int:
-			if x < 0 {
-				v = v.LookupPath(cue.MakePath(cue.AnyIndex))
-			} else {
-				v = v.LookupPath(cue.MakePath(cue.Index(x)))
-			}
-		}
-	}
-	return v
-}
-
-// anyIndex gives p with each list index as any index.
-func anyIndex(p []any) []any {
-	out := slices.Clone(p)
-	for i, s := range out {
-		if _, ok := s.(int); ok {
-			out[i] = -1
-		}
-	}
-	return out
-}
-
-// fieldNames gives the names of the fields that v has or allows.
-func fieldNames(v cue.Value) []string {
-	var out []string
-	if it, err := v.Fields(cue.Optional(true)); v.Exists() && err == nil {
-		for it.Next() {
-			if it.Selector().LabelType() == cue.StringLabel {
-				out = append(out, it.Selector().Unquoted())
-			}
-		}
-	}
-	return out
 }

@@ -17,6 +17,7 @@ import (
 	"se/internal/io/harness"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
+	"se/internal/learn/oplog"
 	"se/internal/learn/retro"
 	"se/internal/resolve"
 )
@@ -142,7 +143,7 @@ func TestRetroReadsFromTheLastOne(t *testing.T) {
 	h.Chats["c1"] = []string{`{"type":"user","timestamp":"2026-01-08T08:00:00Z"}`}
 	mustRetro(t, x, Ask{})
 	c.Advance(2 * time.Hour)
-	if _, err := Log(x, "hook", "session start", "ok", "transcript=/h/projects/p/gone.jsonl"); err != nil {
+	if _, err := oplog.Log(x, "hook", "session start", "ok", "transcript=/h/projects/p/gone.jsonl"); err != nil {
 		t.Fatal(err)
 	}
 	h.Chats["c2"] = []string{`{"type":"user","timestamp":"2026-01-08T10:00:00Z"}`}
@@ -175,7 +176,7 @@ func TestOverhaulIsDue(t *testing.T) {
 		t.Errorf("asked for: %+v", o)
 	}
 	c.Advance(time.Hour)
-	if _, err := Log(x, "cli", "se release", "refused", "suite-only=calc.TestEndToEnd"); err != nil {
+	if _, err := oplog.Log(x, "cli", "se release", "refused", "suite-only=calc.TestEndToEnd"); err != nil {
 		t.Fatal(err)
 	}
 	if o := mustRetro(t, x, Ask{}).Report.Overhaul; o == nil || !strings.Contains(o.Why, "full suite failed") {
@@ -215,6 +216,14 @@ func TestRetroDue(t *testing.T) {
 	if due, _ := (&Pushes{}).RetroDue(x, 1); due {
 		t.Error("due right after a retro")
 	}
+	b, _ := tree.Read(".se/retros/retro-1/retro.yaml")
+	_ = tree.Seed(".se/retros/retro-2/retro.yaml", b)
+	reads := &readCount{Files: x.Files}
+	x.Files = reads
+	if due, err := (&Pushes{}).RetroDue(x, 1); due || err != nil || reads.n != 1 {
+		t.Errorf("two retros: due %v, %v, with %d records read; want the newest alone", due, err, reads.n)
+	}
+	x.Files = tree
 	var kept Pushes
 	for i, want := range []bool{false, false, true} {
 		if i == 2 {
@@ -229,6 +238,17 @@ func TestRetroDue(t *testing.T) {
 			t.Errorf("ask %d read the log %d times", i, logs.n)
 		}
 	}
+}
+
+// readCount counts the files that are read.
+type readCount struct {
+	sio.Files
+	n int
+}
+
+func (r *readCount) Read(p string) ([]byte, error) {
+	r.n++
+	return r.Files.Read(p)
 }
 
 // logCount counts the searches of the log.
@@ -251,7 +271,7 @@ func TestRetroNamesTheSessionsOfOtherMachines(t *testing.T) {
 		`{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"a","content":"git log: https://example.test/s-2"}]}}`}
 	for i, s := range []string{"s-1", "s-2", "s-2", "s-3"} {
 		_ = tree.Seed("a.md", []byte(strings.Repeat("x", i+1)))
-		if _, err := g.CommitAll("work\n\nClaude-Session: https://example.test/"+s, false); err != nil {
+		if _, err := g.CommitAll("work\n\nBuilt-By: https://example.test/b-1\nClaude-Session: https://example.test/"+s, false); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -446,7 +466,7 @@ func TestRetroHidesSecretsBeforeItCuts(t *testing.T) {
 		}
 	}
 	h.Chats["c1"] = lines
-	if _, err := Log(x, "cli", "se "+strings.Repeat("y", 45)+" alice.smithson@mailbox.test", "refused"); err != nil {
+	if _, err := oplog.Log(x, "cli", "se "+strings.Repeat("y", 45)+" alice.smithson@mailbox.test", "refused"); err != nil {
 		t.Fatal(err)
 	}
 	r := mustRetro(t, x, Ask{})
@@ -594,7 +614,7 @@ func TestAnAnswerFromTheIssue(t *testing.T) {
 func TestReportNamesItsGaps(t *testing.T) {
 	x, tree, _, h, _ := retroWorld(t)
 	h.Chats["c1"] = []string{`{"type":"assistant","uuid":"u1","timestamp":"2026-01-08T08:00:00Z","message":{"content":[{"type":"tool_use","id":"t1","name":"Bash","input":{"command":"make all"}}]}}`}
-	if _, err := Log(x, "hook", "session start", "ok", "transcript=/h/projects/p/gone.jsonl"); err != nil {
+	if _, err := oplog.Log(x, "hook", "session start", "ok", "transcript=/h/projects/p/gone.jsonl"); err != nil {
 		t.Fatal(err)
 	}
 	r := mustRetro(t, x, Ask{})
@@ -722,5 +742,25 @@ func TestRetroInAShallowClone(t *testing.T) {
 		if want := map[bool]int{true: 4, false: 2}[reach]; r.Commits != want || (len(r.Redone) == 1) != reach {
 			t.Errorf("with a remote %v: %d commits, done again %+v; want %d commits", reach, r.Commits, r.Redone, want)
 		}
+	}
+}
+
+// F22.g: a link is no second home of the text that it leads to, and a text outside the project is not read.
+// serves: F22.g
+func TestALinkIsNoSecondHome(t *testing.T) {
+	x, tree, g, _, _ := retroWorld(t)
+	const fact = "The pump never runs above 80 percent of its full speed.\n"
+	_ = tree.Seed("AGENTS.md", []byte(fact))
+	_ = tree.Seed("CLAUDE.md", []byte(fact))
+	_ = tree.Seed("notes.md", []byte("None.\n"))
+	if _, err := g.CommitAll("texts", true); err != nil {
+		t.Fatal(err)
+	}
+	if two := mustRetro(t, x, Ask{Overhaul: true}).Report.Overhaul.Prose.Twice; len(two) != 1 {
+		t.Fatalf("two files with one text: %+v", two)
+	}
+	tree.Link("CLAUDE.md", "AGENTS.md")
+	if two := mustRetro(t, x, Ask{Overhaul: true}).Report.Overhaul.Prose.Twice; len(two) != 0 {
+		t.Errorf("a link counts as a second home: %+v", two)
 	}
 }

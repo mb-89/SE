@@ -2,24 +2,13 @@ package line
 
 import (
 	"strings"
+
+	"se/internal/msg/toolwords"
 )
 
 // This file knows what a tool of a GitHub server does by the act in its own name. Each harness names a server as it likes
 // (github, plugin_github_github, a UUID), so a rule never names a server. A tool that writes stands for the command that
 // does the same: every rule then meets it as it meets that command, with the same words.
-
-// free are the tools that write on GitHub where no rule meets the command that does the same: each was looked at.
-// The state that an issue tool closes with is read apart (shell.Closes).
-const free = `actions_run_trigger add_comment_to_pending_review add_issue_comment add_pull_request_review_comment
-	add_reply_to_pull_request_comment add_sub_issue assign_copilot_to_issue cancel_workflow_run create_branch create_gist
-	create_pull_request_review create_release create_repository delete_gist
-	delete_pending_pull_request_review delete_repository delete_workflow_run_logs disable_pr_auto_merge
-	disable_pull_request_auto_merge dismiss_notification fork_repository label_write manage_notification_subscription
-	manage_repository_notification_subscription mark_all_notifications_read projects_write pull_request_review_write
-	remove_sub_issue reprioritize_sub_issue request_copilot_review request_pull_request_reviewers rerun_failed_jobs
-	rerun_workflow_run resolve_review_thread run_secret_scanning run_workflow star_repository sub_issue_write
-	submit_pending_pull_request_review unresolve_review_thread unstar_repository update_gist update_issue update_issue_comment
-	update_issue_status update_pull_request update_pull_request_branch`
 
 // GitHub gives the command that the tool of an MCP server stands for; args are what the hook read of its input, as name=value.
 // The words are nil for a tool that no rule has to meet, and known is false for one that nobody has looked at.
@@ -67,31 +56,8 @@ func GitHub(tool string, args []string) (words []string, known bool) {
 		}
 		return nil, true
 	default:
-		for _, f := range strings.Fields(free) {
-			if f == name {
-				return nil, true
-			}
-		}
-		return nil, reads(name)
+		return nil, toolwords.Known(name)
 	}
-}
-
-// SendsTexts says whether the tool writes texts to another computer: a tool of a server for GitHub or for se-flow. A harness can name
-// a server by a UUID, so a tool that writes on GitHub counts by its own name. args are those of GitHub.
-func SendsTexts(tool string, args []string) bool {
-	server, _, ok := strings.Cut(strings.TrimPrefix(tool, "mcp__"), "__")
-	if !ok || !strings.HasPrefix(tool, "mcp__") {
-		return false
-	}
-	if server == "flow" || strings.Contains(strings.ToLower(server), "github") {
-		return true
-	}
-	name := tool[strings.LastIndex(tool, "__")+2:]
-	if name == "delete_file" && Repository(args) == "" { // a server for other files has one too
-		return false
-	}
-	_, known := GitHub(tool, args)
-	return known && !reads(name)
 }
 
 // Repository gives the repository that a tool of GitHub works on, as OWNER/REPO; "" where its input does not name both.
@@ -108,14 +74,4 @@ func Repository(args []string) string {
 		return ""
 	}
 	return of("owner") + "/" + of("repo")
-}
-
-// reads says whether the name of a tool is that of one that only reads.
-func reads(name string) bool {
-	for _, p := range []string{"get_", "list_", "search_"} {
-		if strings.HasPrefix(name, p) {
-			return true
-		}
-	}
-	return strings.HasSuffix(name, "_read") || strings.HasSuffix(name, "_get") || strings.HasSuffix(name, "_list")
 }

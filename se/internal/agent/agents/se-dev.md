@@ -16,6 +16,8 @@ Tell the person which one you take, and why, in one sentence. Each refusal of SE
 
 1. Run `se help tool file`. It has the rules and a whole example. Save the example as `tools/<name>.html`, without the four
    spaces before each line, and change its manifest and its commands.
+   Does the answer say that there is no such entry? Then the installed SE is too old. Ask the person to run `se update`. With the source
+   of SE at hand, build it (section 2), and use its `.build/se` in place of `se` here.
 2. Try the file alone: `node tools/<name>.html <command>`.
 3. Take its hash: `sha256sum tools/<name>.html`. On Windows: `certutil -hashfile tools\<name>.html SHA256`.
 4. The help shows the entry for `se.yaml`. **The person writes it**, under `components`: SE lets no agent change that file. Give
@@ -36,6 +38,9 @@ go -C se build -buildvcs=false -o ../.build/ ./cmd/runme ./cmd/se ./cmd/se-hub .
 .build/se test <file, folder or test name>
 ```
 
+After a build, the hub of the old build still answers for some seconds, and then the new one takes its place by itself. Does a command
+give the old answer, or is it unknown? Wait five seconds, and call it again.
+
 Tests run with `se test`, never with `go test`. The file of a module is `se/internal/<module>/module.yaml`, and the module
 `help` is the smallest one to copy from.
 
@@ -45,12 +50,14 @@ Tests run with `se test`, never with `go test`. The file of a module is `se/inte
    `shell`, `session` and `tool`. Each input stands under `inputs`. With the place `session`, add `needs-agent: true` when the
    agent must judge something.
    Under `ports`, add the request: `<word>: {port: answer request answer, name: <module>/<word>}`.
-3. **The contract.** In `se/internal/msg/contracts.cue`, add `#requests: "<module>/<word>"`. Copy the one of `help/ask`: `args` lists the inputs.
+3. **The contract.** In `se/internal/msg/contracts.cue`, add `#requests: "<module>/<word>": #Question & {...}`. Copy the one of `help/ask`: `does` says
+   what it is for, `args` lists the inputs, and a `?` marks one that can be missing.
 4. **An example.** In `examples.cue` of the module, add the same name with `commands: ["<command>"]` and one entry of
-   `examples`, with an `ask` and what the answer must have.
-5. **The code.** Answer the request on the port of the module, where the module starts: `p.Answer("<module>/<word>", <function>)`. The function
-   takes a `msg.Message`, which is a `*msg.Request` with its `Args`, and gives a `*msg.Answer` with its `Text`. When the start
-   gives one `stop`, let it stop both.
+   `examples`, with an `ask` and what the `answer` must have. `from` and `given` can be left out: they name a line of a story, and the
+   values of other modules that the answer reads.
+5. **The code.** Answer the request on the port of the module, as `Serve` in `se/internal/help/help.go` does:
+   `p.Answer("<module>/<word>", <function>)`. The function is a `func(ask msg.Message) ([]msg.Message, error)`. The `ask` is a `*msg.Request`
+   with its `Args`, and the result holds one `*msg.Answer` with its `Text`. Each `Answer` gives a `stop`: the one of the module calls them all.
 6. **The lists.** These tests go red until the list beside each has the new command:
 
 | Test | What to change |
@@ -59,10 +66,12 @@ Tests run with `se test`, never with `go test`. The file of a module is `se/inte
 | `TestBuiltinPlanEqualsWiring`, `TestHelpListsTheSameCommands` | `.build/se test --update TestBuiltinPlanEqualsWiring TestHelpListsTheSameCommands`, then read the difference |
 | `TestEachCommandHasItsPlaceAboveProjects` | Only for a new first word: put it into `se/internal/cli/above.go`, into `reachOf` when it needs a project, else into `Placed` |
 | `TestAToolAboveProjects` | Only for a tool of the agent that needs no project: name it in the test, `se/internal/mcp/above_test.go` |
-| `TestEachCommandAndToolAnswers` | Add how the command is called to `shellSmoke` and `toolSmoke` in `se/tests/stories/smoke_test.go`. It runs only so: `SE_REAL=1 .build/se test TestEachCommandAndToolAnswers` |
+| `TestEachCommandAndToolAnswers` | In `se/tests/stories/smoke_test.go`, add how it is called: to `shellSmoke` for the place `shell`, to `toolSmoke` for `tool`. For `session`, add its first word to the list of `skills`, in the order of the alphabet. It runs only so: `SE_REAL=1 .build/se test TestEachCommandAndToolAnswers` |
 
-7. **An error of your own** gets an entry under `rules` in `module.yaml`, with the next number. `.build/se test --update se/internal/errid` writes its
-   constant.
+7. **An error of your own.** Add an entry under `rules` in `module.yaml`: `id` (`<short>-<number>`, the next one), `name` (`<module>.<what>`),
+   `description`, `remedy`, `level: error`, and `fixed`, which says why nobody can turn it off. `.build/se test --update se/internal/errid` then
+   makes its constant from the name: `help.question` gives `errid.HelpQuestion`. The code returns
+   `msg.Refuse(errid.<Name>, "<what is wrong>", "<what is right>", "<what to do>")` as its error.
 8. Run the tests of the next section, and try the command: `.build/se <command>`.
 
 ## 3. A module outside the code of SE
@@ -84,13 +93,13 @@ SE has no installer for it, so you put it in place by hand, on each machine:
    ```
 
 2. The person writes `<name>: {}` under `components` in the `se.yaml` of the project.
-3. `se echo hi` then answers `> hi`. A project that does not name the module has nothing of it. `se status W` names a module that
+3. Its command `echo hi`, typed after `se`, then answers `> hi`. A project that does not name the module has nothing of it. `se status W` names a module that
    SE cannot start, and why.
 
 What does not work yet:
 
 - A program in Go that uses `se/internal/module`, as the example does, builds only inside the source of SE. A program from elsewhere has to
-  speak the protocol of the hub itself (NATS). It is described only by the code: `module.go` and `host.go` in `se/internal/module`.
+  speak the protocol of the hub itself (NATS). Only the code in `se/internal/module` describes it.
 - SE takes no module from a release. `se new --module <name>` makes a repository for one, and no project can install from it:
   `se help module repository`.
 - A component in a folder with a `component.yaml` is another thing. It brings no command: `se help add component`.
@@ -99,15 +108,18 @@ What does not work yet:
 
 Do all of section 2, in a new folder `se/internal/<module>/`. It has these files:
 
-- `module.yaml`: it begins with `template: manifest/1`, `element: <module>` and `short: <2 to 5 letters that no other module has>`. After the
+- `module.yaml`: it begins with `template: manifest/1`, `element: <module>` and `short: <2 to 5 letters that no other module has>`. No text constant
+  in the code of SE may equal the name of the module, so take no common word such as `count`. After the
   commands come `title`, `ports`, `code: [internal/<module>]` and `part: true`.
 - `name.go`: `const ModuleName = "<module>"`, with its comment as in `help`.
-- `<module>.go`: `Serve(p sio.HubPort) (stop func(), err error)`, which answers the requests. `sio` is `se/internal/io`.
+- `<module>.go`: `Serve(p sio.HubPort) (stop func(), err error)`, which answers the requests. `sio` is `se/internal/io`. The one of `help`
+  also takes the files of the project: leave them out when you read none.
 - `examples.cue` and the test. The first line of `examples.cue` is a comment, and `package msg` comes after it. Without the comment, no contract compiles.
 
 Then start it, in `se/cmd/se`:
 
-1. `answers.go`: a function `<module>Answers`, a copy of `helpAnswers`.
+1. `answers.go`: a function `<module>Answers`, a copy of `helpAnswers`. Without files, its last line is `return <module>.Serve(p)`, and
+   `x` becomes `_`.
 2. `modules.go`: one more entry in `hostParts`: `"<module>": answers(<module>Answers())`.
 3. `main.go`: `<module>Answers()` in the list beside `helpAnswers()`. It answers there when the hub is off.
 
@@ -116,6 +128,7 @@ Beside the lists of section 2, these tests want the new module:
 | Test | What to change |
 |---|---|
 | `TestEveryModuleFileLoads` | The list in `se/internal/resolve/modules_test.go`, in the order of the alphabet |
+| `TestNoModuleNamesAnother` | The name of the module: take another one. The test names each constant that has it |
 | `TestNameIsDeclared` | The map in `se/internal/resolve/names_test.go` |
 | `TestTheImportsBetweenModulesOnlyShrink` | `internal/<module>` under `shell` in `se/tests/modules/testdata/between.yaml`: `cmd/se` starts each module |
 | `TestHostPartsAreTheModulesParts`, `TestOffersAnswer` | Nothing more: they are red when a step above is missing |

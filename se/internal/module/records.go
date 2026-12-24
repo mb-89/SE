@@ -6,6 +6,7 @@ import (
 	"sync"
 
 	sio "se/internal/io"
+	"se/internal/io/clock"
 )
 
 // The records of a workspace (sio.Recorder) through the forwarded subjects: the module host reaches no workspace account,
@@ -110,5 +111,15 @@ func (r remoteRecords) Read(subject string, fn func(data string) error) error {
 		if len(ls) == 0 && !waits(more) {
 			return errors.New("the hub gives no more lines")
 		}
+	}
+}
+
+// waits waits for more as long as for an answer of the hub, and says whether it came.
+func waits(more <-chan struct{}) bool {
+	select {
+	case <-more:
+		return true
+	case <-clock.Real{}.After(HostWait):
+		return false
 	}
 }

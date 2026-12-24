@@ -1,0 +1,120 @@
+- class: Text on what it does not own
+  what: se.md, which goes into the prompt of each SE session, retells what the commands of SE say themselves, such as what `se push` does, the options of `se cfg` and how a finding goes into the retro.
+  evidence: se/internal/agent/agents/se.md:82, se/internal/agent/agents/se.md:88, se/internal/agent/agents/se.md:90, se/internal/agent/agents/se.md:157, se/internal/agent/agents/se.md:175, se/internal/agent/agents/se.md:183; the same words in se/internal/learn/retro/decisions.go:216
+  action: keep how a command works in its help, its answer and its remedy; se/internal/agent/agents/se.md keeps one line for each - when to run the command, and what only the person may do
+- class: Facts in two places
+  what: When a tier of tests runs, and that a case outside its tier is skipped and counted, stands at nine places of the test README and once more in the rules.
+  evidence: se/tests/README.md:51, se/tests/README.md:59, se/tests/README.md:102, se/tests/README.md:103, se/tests/README.md:107, se/tests/README.md:129, se/tests/README.md:130, se/tests/README.md:207, se/tests/README.md:263, RULES.md:8
+  action: keep when a tier runs in RULES.md, and the variables with what they run in the section "Runs" of se/tests/README.md; that README drops the section "Three tiers", and its other places name the tier only
+- class: Facts in two places
+  what: The rules tell an agent to say always whether it needs something, and SE's agent file tells it to say nothing when it needs nothing, and the requirement F7.e says the first.
+  evidence: RULES.md:6, se/internal/agent/agents/se.md:200, se/internal/agent/agents/se.md:202, requirements/F7.md:36, backlog.md:71
+  action: ask the person which one holds. If it is se/internal/agent/agents/se.md, the newer text, F7.e changes with its test, and RULES.md loses "always say whether you need something from the person" and keeps "name exactly one thing"; backlog.md loses the item
+- class: Facts in two places
+  what: What follows a review of a gate stands in four texts that differ - no second review, a next review that reads only the change, or a second review after a failed one.
+  evidence: RULES.md:49, se/process/guidance/gates/gate-prep.md:19, se/process/guidance/gates/round-8-verdict.md:10, se/process/guidance/gates/round-8-verdict.md:11, se/internal/msg/contracts.cue:148; prelim/overhaul-2/gone.md:21 says that the smaller review of a late change is gone
+  action: keep it in se/process/guidance/gates/round-8-verdict.md, with one answer for each verdict, and take out "the next review reads only the change"; RULES.md and gate-prep.md keep only how a fix is logged, and refer to it; contracts.cue loses its remark
+- class: Facts in two places
+  what: The rules say that agents use MCP and people the CLI, but SE's agent file tells the agent to run SE in the shell.
+  evidence: RULES.md:12, se/internal/agent/agents/se.md:77, backlog.md:62
+  action: ask the person which one holds, for the texts contradict each other; keep it in RULES.md, correct se/internal/agent/agents/se.md, and backlog.md loses the item
+- class: Facts in two places
+  what: SE's agent file says to run tests with `se test` and never with `go test`, and the test README gives `go test` as the command for the tables.
+  evidence: se/internal/agent/agents/se.md:147, se/tests/README.md:7, se/tests/README.md:13, se/tests/README.md:51, se/tests/README.md:98, se/tests/README.md:99; se/tests/README.md:38 and se/tests/README.md:90 use `se test`
+  action: keep it in se/internal/agent/agents/se.md; se/tests/README.md writes each command as `se test`, or says in one sentence why its tables need `go test`
+- class: Facts in two places
+  what: SE's agent file tells in six places when to ask the person and when to decide alone, each with other words and other exceptions.
+  evidence: se/internal/agent/agents/se.md:15, se/internal/agent/agents/se.md:24, se/internal/agent/agents/se.md:27, se/internal/agent/agents/se.md:37, se/internal/agent/agents/se.md:96, se/internal/agent/agents/se.md:100
+  action: keep one list "When you ask" at line 96 of se/internal/agent/agents/se.md, with the round of questions of a new task in it; the other places lose it
+- class: Facts in two places
+  what: What to do with a requirement that has no example stands twice in SE's agent file, and only the second says to write the requirement down at once.
+  evidence: se/internal/agent/agents/se.md:40, se/internal/agent/agents/se.md:130
+  action: keep it at line 130 of se/internal/agent/agents/se.md, with "never make up an example of your own" in it; line 40 loses it
+- class: Text on what it does not own
+  what: The rules retell the design of se-flow, such as who starts whom, what a round does and which changes go by the rule, though the tool `how` and flow.yaml give it.
+  evidence: RULES.md:58, RULES.md:61, RULES.md:39, flow.yaml:13, flow.yaml:20
+  action: keep it in se-flow (the tool `how`) and flow.yaml; RULES.md keeps "work the cards only through the flow, as its tool `how` says", "a worker starts no agent of its own" and what an executive summary must hold
+- class: Counts and states that go out of step
+  what: The rules give the state of an earlier iteration - Python tools in `tools/` and `book/gen.py` that are gone, a spike to do first, "this iteration" and "iteration 2".
+  evidence: RULES.md:57, RULES.md:12, RULES.md:22; no Python file is left in tools/, and there is no folder book/
+  action: RULES.md keeps "everything SE ships or tests is Go, but for obs and obs-html" once, at line 57, and loses the list of files, the iterations and the spike; line 22 loses the acceptance of the dependencies
+- class: Counts and states that go out of step
+  what: Five principles end with what the overhaul reports, but the overhaul has no chapter on the principles any more, as the record of the removed features says.
+  evidence: PRINCIPLES.md:5, PRINCIPLES.md:12, PRINCIPLES.md:17, PRINCIPLES.md:22, PRINCIPLES.md:25, PRINCIPLES.md:28; prelim/overhaul-2/gone.md:15, prelim/overhaul-2/gone.md:47
+  action: keep each principle in PRINCIPLES.md without its last sentence and without "the overhaul checks them"; if an agent of the overhaul shall look for them, one line in the text of that agent says so and refers to PRINCIPLES.md
+- class: Text its reader cannot use
+  what: The test README cites contracts and change requests by numbers, such as C22, C41 and CR-13 #836, and its reader finds no living text that defines them.
+  evidence: se/tests/README.md:4, se/tests/README.md:56, se/tests/README.md:99, se/tests/README.md:129, se/tests/README.md:157, se/tests/README.md:165, se/tests/README.md:166, se/tests/README.md:171, se/tests/README.md:183, se/tests/README.md:268
+  action: se/tests/README.md loses each number of a contract or a change request, for the sentence beside it says the rule already; keep only the forms of the case IDs in the table of the fields
+- class: Hard words
+  what: Cells of the tables in the test README hold up to ten sentences each, with several keys or steps in one cell, so that nobody finds one of them.
+  evidence: se/tests/README.md:99, se/tests/README.md:100, se/tests/README.md:101, se/tests/README.md:165, se/tests/README.md:167, se/tests/README.md:183, se/tests/README.md:187, se/tests/README.md:238
+  action: keep one line for each kind of step in the table of se/tests/README.md; the keys of `os`, `go`, `cli` and `suite` go to the doc comments of the code that reads them, and the table refers to that file
+- class: Counts and states that go out of step
+  what: The test README sends the reader to `ch7/board-export.json` for the numbers of the story rows, and that file is gone.
+  evidence: se/tests/README.md:141
+  action: se/tests/README.md names the files in stories/ as the source of the row numbers
+- class: Counts and states that go out of step
+  what: The test README says that a command nobody answers has `waits-for` in its manifest, and no manifest or program under se/ has that key.
+  evidence: se/tests/README.md:46
+  action: se/tests/README.md loses the sentence; the comment above TestEachCommandAndToolAnswers in se/tests/stories/smoke_test.go:114 says what holds
+- class: Counts and states that go out of step
+  what: The pattern catalog lists as ideas what SE has or cannot use as written, such as fake time for concurrent code "on Go 1.24, where it is an experiment", while SE is on Go 1.26 and uses it.
+  evidence: patterns.md:67; se/go.mod:3, se/cmd/se/idle_test.go:72
+  action: patterns.md loses each row that SE uses now, as its line 7 promises, beginning with row 20; the state of SE does not belong in the column "Where SE would use it"
+- class: Text on what it does not own
+  what: The pattern catalog says that the overhaul checks it under F25, and there is no requirement F25; neither the overhaul in F22 nor the process names the catalog.
+  evidence: patterns.md:3, patterns.md:44, backlog.md:51, requirements/F22.md:47
+  action: ask the person whether the overhaul reads the catalog; if yes, F22.g says it and patterns.md refers to F22.g; if no, patterns.md and backlog.md lose the claim. patterns.md:44 also loses F49, which is gone
+- class: Facts in two places
+  what: The rules have two principles of design again - only doors meet the outside world, and a kept result has a cheap key such as an ETag.
+  evidence: RULES.md:7, RULES.md:14, PRINCIPLES.md:19, PRINCIPLES.md:23
+  action: keep both in PRINCIPLES.md, and move "Derive, do not store" there beside "Read once, share the answer"; RULES.md:7 keeps only what a test may do
+- class: Facts in two places
+  what: The form of a finding for `se_retro` is written out in two agent files, once more in the help of the tool, and in part in SE's agent file.
+  evidence: se/internal/learn/agents/se-retro.md:17, se/internal/process/agents/se-prose-review.md:59, se/internal/learn/module.yaml:65, se/internal/agent/agents/se.md:187
+  action: keep it in the help of `se_retro` (se/internal/learn/module.yaml), with the example of a decision; se-retro.md refers to it; se-prose-review.md has no such tool, so its caller gives it the form, or a test keeps its copy equal
+- class: Facts in two places
+  what: When an impact blocks a gate stands in the rules and in round 7, and the rules add in another place that every condition blocks.
+  evidence: RULES.md:77, RULES.md:9, se/process/guidance/gates/round-7-rating.md:9, backlog.md:68
+  action: keep it in se/process/guidance/gates/round-7-rating.md, which SE gives the reviewer; RULES.md merges lines 9 and 77 into one rule that refers to it; backlog.md loses the item
+- class: Text on what it does not own
+  what: The rules explain how obs builds a document - what a vault is, how a callout goes into the abstract, and the order of its chapters.
+  evidence: RULES.md:21, RULES.md:27
+  action: keep it in the documentation of obs and obs-html; RULES.md keeps which documents are an obs vault, that the bottom line and the actions come first, and that a handover is published as a private artifact
+- class: Facts in two places
+  what: What to do with a remark, a correction or a late idea of the person stands five times in SE's agent file, three times with the same command `se note`.
+  evidence: se/internal/agent/agents/se.md:119, se/internal/agent/agents/se.md:149, se/internal/agent/agents/se.md:165, se/internal/agent/agents/se.md:167, se/internal/agent/agents/se.md:194
+  action: keep one item at line 165 of se/internal/agent/agents/se.md - keep a correction, a remark or an idea at once with `se note`, and go on; line 119 keeps "a remark is no order", the other places lose it
+- class: Facts in two places
+  what: On which branch a commit stands, and that se-flow names it, is told in three sections of SE's agent file.
+  evidence: se/internal/agent/agents/se.md:70, se/internal/agent/agents/se.md:83, se/internal/agent/agents/se.md:134
+  action: keep a branch rule only in the section of its kind of project in se/internal/agent/agents/se.md - line 70 for a foreign project, line 134 for an SE project; line 59 gets one sentence for a project of se-flow, and lines 83 and 85 lose it
+- class: Text its reader cannot use
+  what: The rules and the principles tell their own history, such as a date, cards that had to be undone and which old decision is reversed, against their own rule on dates.
+  evidence: PRINCIPLES.md:10, PRINCIPLES.md:11, RULES.md:12, RULES.md:69
+  action: PRINCIPLES.md loses the sentence "On 20 Dec ..."; RULES.md loses "from iteration 2, reverses CR-13 #814"; Git keeps both
+- class: Counts and states that go out of step
+  what: The rules allow commits to the branch `concept-research`, and the remote has no branch of that name.
+  evidence: RULES.md:74
+  action: RULES.md loses the sentence
+- class: Counts and states that go out of step
+  what: The rules keep the state of the platforms and of Copilot, and speak of a benchmark that is gone.
+  evidence: RULES.md:65, RULES.md:66, stories/README.md:143, raid/D1.md:11, prelim/overhaul-2/gone.md:63
+  action: keep Copilot in stories/README.md and Windows in raid/D1.md; RULES.md keeps "SE depends on no feature of one harness"
+- class: Counts and states that go out of step
+  what: The test README says what is not built or not recorded yet, such as the real release source and two hook events.
+  evidence: se/tests/README.md:273, se/tests/README.md:279, se/internal/io/releases/releases.go:24
+  action: keep the first in the comment of se/internal/io/releases/releases.go, and make an issue of the second when it is still wanted; se/tests/README.md loses both
+- class: Facts in two places
+  what: Each stand-in, the variable for transcripts and the two smoke cases are explained in two places of the test README or in the file itself.
+  evidence: se/tests/README.md:43, se/tests/README.md:207, se/tests/README.md:164, se/tests/README.md:277, se/tests/README.md:281
+  action: se/tests/README.md keeps the variable at line 207 and the stand-in in the table of the setup steps; line 43 refers to "Agent runs", and lines 277 and 281 go
+- class: Hard words
+  what: SE's agent file uses "worker" for an agent of se-flow in one section and for any background agent in another.
+  evidence: se/internal/agent/agents/se.md:65, se/internal/agent/agents/se.md:123, se/internal/agent/agents/se.md:193
+  action: se/internal/agent/agents/se.md says "an agent in the background" at lines 123 and 193, and keeps "worker" for se-flow
+- class: Text that says the obvious
+  what: Three notes of the interfaces step say their own name again and tell the agent nothing that it can do, and the note `des-004.md` holds the rule chk-029.
+  evidence: se/process/guidance/interfaces/iface-check.md:7, se/process/guidance/interfaces/iface-list.md:7, se/process/guidance/interfaces/des-004.md:7
+  action: each tool note names the command to run and when, or goes with its place in the step; des-004.md gets the name of its rule and loses the sentence that says the rule a second time

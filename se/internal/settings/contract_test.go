@@ -10,6 +10,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/keep/confirmed"
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/testkit/golden"
@@ -36,7 +37,7 @@ type harness struct {
 func owner(t *testing.T, given map[string]string) *harness {
 	t.Helper()
 	h := hubkit.New(t, instance)
-	x := &harness{h: h, tree: files.NewFake(files.Rules{Owners: files.Owners{ProjectFile: instance, Chats: instance, Kept: instance}})}
+	x := &harness{h: h, tree: files.NewFake(files.Rules{Owners: files.Owners{ProjectFile: instance, chats: instance, confirmed.Kept: instance}})}
 	for p, text := range given {
 		x.put(t, p, text)
 	}

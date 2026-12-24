@@ -14,6 +14,7 @@ import (
 	"unicode"
 
 	"se/internal/errid"
+	"se/internal/errid/register"
 	"se/internal/msg"
 )
 
@@ -71,7 +72,7 @@ var itemID = regexp.MustCompile(`\b[A-Z]{1,4}\d+(?:\.\d+)*\.(?:\d+|[a-z])\b|\b(?
 func named(s string) [][]int {
 	loc := find(s)
 	for _, m := range itemID.FindAllStringIndex(s, -1) {
-		if id := s[m[0]:m[1]]; id[0] >= 'a' && !slices.ContainsFunc(errid.Entries(), func(e errid.Entry) bool { return e.ID.String() == id }) {
+		if id := s[m[0]:m[1]]; id[0] >= 'a' && !slices.ContainsFunc(register.Entries(), func(e register.Entry) bool { return e.ID.String() == id }) {
 			continue // sha-256
 		}
 		loc = append(loc, m)

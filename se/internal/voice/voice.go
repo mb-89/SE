@@ -12,8 +12,9 @@ import (
 
 	"se/internal/api"
 	"se/internal/errid"
+	"se/internal/errid/register"
 	sio "se/internal/io"
-	"se/internal/module"
+	"se/internal/module/host"
 	"se/internal/msg"
 	"se/internal/prose"
 	"se/internal/prose/issuerefs"
@@ -26,7 +27,7 @@ const (
 )
 
 // Run is the part of the module: it answers voice/check in each workspace that the hub opens.
-func Run(h module.Host) (func(), error) {
+func Run(h host.Host) (func(), error) {
 	h.Each(func(_ string, hb sio.Hub) func() {
 		p, err := hb.Port(ModuleName)
 		if err != nil {
@@ -165,7 +166,7 @@ func Check(text string, known []string) []msg.Finding {
 func finding(rule string, n int, cause, remedy string) msg.Finding {
 	f := msg.Finding{Type: "finding", V: msg.Version("finding"), ID: fmt.Sprintf("%s@message:%d", rule, n), Rule: rule, Severity: "warning",
 		Cause: cause, Expectation: "a message follows the prose rules of SE (F32)", Remedy: remedy, Link: "se help " + rule}
-	for _, e := range errid.Rules() {
+	for _, e := range register.Rules() {
 		if e.ID.String() == rule {
 			f.Severity, f.Expectation = e.Level, cmp.Or(e.Expects, f.Expectation)
 		}

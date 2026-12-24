@@ -9,7 +9,7 @@ import (
 	"se/internal/io/harness"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
-	"se/internal/module"
+	"se/internal/module/host"
 	"se/internal/module/world"
 	"se/internal/msg"
 	"se/internal/resolve"
@@ -20,7 +20,7 @@ import (
 )
 
 // Judge is the part that runs in a program of its own (module.yaml apart), so that no fault of another part holds it (PS3.7).
-func Judge(h module.Host) (func(), error) {
+func Judge(h host.Host) (func(), error) {
 	h.Each(func(top string, hb sio.Hub) func() {
 		project, _ := gate.Files(sentinel.ModuleName, h.Env, world.Disk(h.Memory, h.Env, top), h.Refused).Read(sio.ProjectFile) // none: SE's own
 		ms, _, _ := resolve.OfProject(world.Modules(h.Env), project)
