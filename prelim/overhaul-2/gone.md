@@ -41,7 +41,7 @@ One way is kept in each case.
 | 11 | The advice to run or to skip stands in the issue that asks for a run | A second page for it |
 | 12 | The small review of a late change | Always the whole chapter |
 
-A late idea (8) can become an issue later: the flow tool writes the issue, with the step, the state and the reason that `docs/changes/CR-1.md` holds now.
+A late idea (8) can become an issue later. The flow tool then writes it, with the step, the state and the reason that `docs/changes/CR-1.md` holds now.
 `se change`, `se next` and the process view then read these requests from the issues, and `docs/changes` goes.
 
 A command that is gone says what to do in its place. The one list for this is `se/internal/cli/gone.go`; only `config` is on it now.

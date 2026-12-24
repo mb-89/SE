@@ -25,8 +25,8 @@ Everything stands on the branch `provisional/unfinished`. Decision 1 is one comm
 
 ## Each changed sentence of question 2
 
-The sentences on the benchmark, on named values and on the change request read again as before. So of decision 2 only S15.u9.e1 stands. What the features do not reach yet stands in the lists of the tests: the commands of story 9 wait for #2632, and two lines of story 3.2 for #2527
-and #2528.
+The sentences on the benchmark, on named values and on the change request read again as before. So of decision 2 only S15.u9.e1 stands. What the features do not reach yet stands in the lists of the tests.
+The commands of story 9 wait for #2632, and two lines of story 3.2 for #2527 and #2528.
 
 | Subject | Where | Before | After |
 |---|---|---|---|
