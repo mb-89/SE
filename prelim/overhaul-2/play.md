@@ -38,7 +38,7 @@ All files named here lie in `prelim/overhaul-2` on `origin/provisional/overhaul-
 - **These stay and grow, by the owner's word:** the web server for forms (it comes back), the findings while somebody types in the editor (the language server), and a module
   that SE builds from a folder of the owner. No entry wins lines there.
 - **Say what a cut takes away from the trace.** Whoever deletes code names each requirement, story and use case that loses a design or a test by it, and whether it was the
-  last one. Compare `se check --trace` before and after. The owner's lesson: "If we delete something, the system should tell us what we lose mechanically."
+  last one. Run `lost.py <before> <after>` beside this page: it says so mechanically. The owner's lesson: "If we delete something, the system should tell us what we lose mechanically."
 - **Narrow connections.** The owner's word: a change in a module stays in it, and a connection between two modules with many elements shrinks. `wide.py` counts them: the
   different functions, types, fields and values of the one that the other names. Look at the widest connections of your folders first, and halve them where one question or
   one value can replace many. It counts between two entries that are close, and the hand-in names it before and after. A bag that carries all in one type is a trick.
