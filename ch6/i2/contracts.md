@@ -4,7 +4,7 @@ Generated from the contracts that SE runs: `se/internal/msg/contracts.cue`, and 
 
 Check: 0 errors, 8 known errors, 15 warnings. 27 values, 50 requests, 15 types, 18 instances, 17 outside things.
 
-Counts: 123 examples, 25 error cases, 778 generated tests (180 responder, 288 caller, 60 writer, 250 reader), and 145 checks that are always on.
+Counts: 123 examples, 25 error cases, 769 generated tests (180 responder, 288 caller, 60 writer, 241 reader), and 145 checks that are always on.
 
 ## Check
 
@@ -133,7 +133,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `push/package` | request | request → verdict | work | agent, shell | 1 | 2 |
 | `registry/manifests` | value | item | toolfile | agent, help, settings, shell | 1 | 0 |
 | `release/start` | request | request → answer | checks | agent, shell | 3 | 0 |
-| `release/status` | value | state | checks | agent, benchmark, pages, shell | 1 | 0 |
+| `release/status` | value | state | checks | benchmark | 1 | 0 |
 | `results/tests` | value | result | checks | pages, work | 1 | 0 |
 | `retro/decide` | request | request → answer | learn | agent | 1 | 0 |
 | `retro/run` | request | request → answer | learn | agent, shell | 1 | 0 |
@@ -153,7 +153,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 
 ## Contract tests per instance
 
-### agent (Agent binding): 114 tests
+### agent (Agent binding): 111 tests
 
 - `benchmark/advice`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -306,10 +306,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Takes the answer of example "/se:release": the fake responder gives it; the caller does not fail
   - Takes the answer of example "se release": the fake responder gives it; the caller does not fail
   - Takes the answer of example "se release of SE 0.4.0": the fake responder gives it; the caller does not fail
-- `release/status`
-  - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
-  - Reads example "a failing release" (MSG1 `Expects`)
-  - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 - `retro/decide`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "bless decision 2": the fake responder gives it; the caller does not fail
@@ -449,7 +445,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Passes on the refusal of error case "the repository name is taken": its cause, expectation and remedy reach the output unchanged (Q5)
   - Passes on the refusal of error case "the remote moved": its cause, expectation and remedy reach the output unchanged (Q5)
 
-### shell (Command line): 100 tests
+### shell (Command line): 97 tests
 
 - `benchmark/advice`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -599,10 +595,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Takes the answer of example "/se:release": the fake responder gives it; the caller does not fail
   - Takes the answer of example "se release": the fake responder gives it; the caller does not fail
   - Takes the answer of example "se release of SE 0.4.0": the fake responder gives it; the caller does not fail
-- `release/status`
-  - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
-  - Reads example "a failing release" (MSG1 `Expects`)
-  - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 - `retro/run`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "/se:retro": the fake responder gives it; the caller does not fail
@@ -806,7 +798,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Answers example "a session without artifact tools": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 
-### pages (Pages): 105 tests
+### pages (Pages): 102 tests
 
 - `benchmark/advice`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -908,10 +900,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "the progress map" (MSG1 `Expects`)
   - Reads example "the progress map of the streams" (MSG1 `Expects`)
-  - Refuses a newer major version: the example message with v: 2; a refusal with Q5
-- `release/status`
-  - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
-  - Reads example "a failing release" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 - `results/tests`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -1451,12 +1439,12 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Benchmark | Items | items/put, items/query |
 | Benchmark | Log | log/append, log/read |
 | Benchmark | Pages | benchmark/advice |
-| Checks | Agent binding | findings/checks, findings/se, release/start (answer), release/status |
+| Checks | Agent binding | findings/checks, findings/se, release/start (answer) |
 | Checks | Benchmark | release/status |
-| Checks | Command line | checks/run (answer), findings/checks, findings/se, release/start (answer), release/status |
+| Checks | Command line | checks/run (answer), findings/checks, findings/se, release/start (answer) |
 | Checks | Items | files/since, items/ids, items/query |
 | Checks | Log | log/append |
-| Checks | Pages | findings/checks, findings/se, release/status, results/tests, trace/current |
+| Checks | Pages | findings/checks, findings/se, results/tests, trace/current |
 | Checks | Process steps | guard/check |
 | Checks | Version control | vc/read, vc/write |
 | Checks | Work queue | findings/checks, findings/se, results/tests, trace/current |

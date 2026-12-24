@@ -139,7 +139,7 @@ sentinel:
     remedy: copy the file into the repository, or leave it where it is
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
-gone: [24, 112]
+gone: [24, 91, 112]
 errors:
   - id: chk-001
     name: requirement.example
@@ -689,12 +689,6 @@ errors:
     name: release.newer-status
     description: A newer SE than yours started the release.
     remedy: update SE, then run se release again
-    level: error
-    fixed: the command stopped here, and nothing after it ran
-  - id: chk-091
-    name: release.merge-failed
-    description: Git could not join the main branch and the release branch.
-    remedy: do what the line says, then run se release again
     level: error
     fixed: the command stopped here, and nothing after it ran
   - id: chk-092

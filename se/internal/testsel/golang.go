@@ -69,9 +69,9 @@ func inModule(dir string, args []string) []string {
 // goModules gives the folders of the Go modules of the repository: each folder with a go.mod, committed or changed,
 // but under vendor/ or testdata/ (Go reads no module there). None: the root, where go names the missing go.mod.
 func goModules(x sio.IO, changed []string) []string {
-	files, _ := x.VCS.Files("HEAD")
+	files, _ := inTree(x, changed)
 	var dirs []string
-	for _, p := range slices.Concat(files, changed) {
+	for _, p := range files {
 		if path.Base(p) != "go.mod" || slices.ContainsFunc(strings.Split(p, "/"), func(e string) bool { return e == "vendor" || e == "testdata" }) {
 			continue
 		}
@@ -764,8 +764,8 @@ func buildFiles(plain map[string]goPackage, dirs map[string]string, deps []strin
 // Go's and which any test can read; and of all, for the tests that leave their folder (leavesFolder). Both hold the
 // settings of go; and the paths in them, and those that differ from HEAD. SE's own files in .se/ are not the project's. A file that cannot be read counts as its error.
 func treeHashes(x sio.IO) (loose, whole string, tree map[string]bool, differ []string) {
-	committed, _ := x.VCS.Files("HEAD")
 	differ, _ = x.VCS.Changed("HEAD")
+	files, _ := inTree(x, differ)
 	var a, b strings.Builder
 	tree = map[string]bool{}
 	for _, k := range slices.Sorted(maps.Keys(x.Env)) {
@@ -773,7 +773,7 @@ func treeHashes(x sio.IO) (loose, whole string, tree map[string]bool, differ []s
 			fmt.Fprintf(&a, "%s=%s\x00", k, x.Env[k])
 		}
 	}
-	for _, p := range slices.Compact(slices.Sorted(slices.Values(slices.Concat(committed, differ)))) {
+	for _, p := range slices.Compact(slices.Sorted(slices.Values(files))) {
 		if strings.HasPrefix(p, ".se/") {
 			continue
 		}
@@ -799,9 +799,9 @@ func treeHashes(x sio.IO) (loose, whole string, tree map[string]bool, differ []s
 // testdata gives per package the files of its testdata folder: committed at HEAD, changed, or in the folder though Git
 // ignores them.
 func testdata(x sio.IO, s selection, dirs map[string]string) map[string][]string {
-	committed, _ := x.VCS.Files("HEAD")
+	files, _ := inTree(x, s.changed)
 	out := map[string][]string{}
-	for _, f := range slices.Concat(committed, s.changed) {
+	for _, f := range files {
 		for ip, dir := range dirs {
 			if strings.HasPrefix(f, path.Join(dir, "testdata")+"/") && !slices.Contains(out[ip], f) {
 				out[ip] = append(out[ip], f)

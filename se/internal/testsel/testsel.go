@@ -156,17 +156,22 @@ func Select(x sio.IO, base string, changed []string, tree string) (Outcome, erro
 	return selectTests(x, AskAll(), base, changed, nil, tree, nil, extra{})
 }
 
+// inTree gives the files of HEAD and the changed ones; one of HEAD can be gone.
+func inTree(x sio.IO, changed []string) ([]string, error) {
+	committed, err := x.VCS.Files("HEAD")
+	return slices.Concat(committed, changed), err
+}
+
 // selectTests runs the tests of the ask, then the tool's filter, with the progress lines on progress. But for a named test, a
 // test that passed before on the same inputs does not run (S4); nor does a user of a module whose contract suite passes (S8). An ask for every test, or by name, does not look at
 // the change: it takes the languages of the whole tree. The tests open run too.
 func selectTests(x sio.IO, ask Ask, base string, changed, open []string, tree string, progress io.Writer, more extra) (Outcome, error) {
 	files, all := changed, ask.Every || len(ask.Names) > 0
 	if all {
-		committed, err := x.VCS.Files("HEAD")
-		if err != nil {
+		var err error
+		if files, err = inTree(x, changed); err != nil {
 			return Outcome{}, err
 		}
-		files = slices.Concat(committed, changed)
 	}
 	langs, none := split(files)
 	walk := map[string]bool{}

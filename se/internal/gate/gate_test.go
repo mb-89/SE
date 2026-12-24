@@ -22,9 +22,9 @@ func TestEachMethodOfADoorAsksTheGate(t *testing.T) {
 		door any
 		free string // the methods that ask nothing
 	}{
-		{git{nil, may}, ""},
+		{git{struct{ sio.VersionControl }{}, may}, ""},
 		{files{nil, may, at}, "Folder Holder In Linked Owner Rel Within"},
-		{system{nil, may}, "Abs Env Join Lines Lock Name Start Users"},
+		{system{struct{ sio.OS }{}, may}, "Abs Env Join Lines Lock Name Start Users"},
 		{programs{nil, may}, "Detach File OnPath Terminal Tool Where"},
 		{chats{nil, may}, "Answer Caller Door Event Folders Path SpawnDepth Starter Version WorkFolders"},
 		{forge{nil, may}, ""},
@@ -51,9 +51,6 @@ func refuses(m reflect.Value, no error) (asked bool) {
 	}
 	for _, o := range m.Call(in) {
 		if err, ok := o.Interface().(error); ok && errors.Is(err, no) {
-			asked = true
-		}
-		if r, ok := o.Interface().(sio.Result); ok && strings.Contains(r.Stderr, no.Error()) {
 			asked = true
 		}
 	}

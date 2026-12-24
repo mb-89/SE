@@ -1,3 +1,4 @@
+// Package release is the release of Checks (CK5): its record, its places and what goes to them.
 package release
 
 import (

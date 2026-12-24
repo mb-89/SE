@@ -102,12 +102,12 @@ func treeTests(x sio.IO, moved []string) map[string]bool {
 	if len(moved) == 0 {
 		return out
 	}
-	files, err := x.VCS.Files("HEAD")
+	files, err := inTree(x, moved)
 	if err != nil {
 		return out
 	}
 	pkgs := map[string]map[string][]byte{}
-	for _, p := range slices.Concat(files, moved) {
+	for _, p := range files {
 		if !strings.HasSuffix(p, "_test.go") || slices.Contains(strings.Split(p, "/"), "testdata") {
 			continue
 		}

@@ -181,7 +181,6 @@ ports:
   packages: {port: in package, name: work/packages}
   plan: {port: in package, name: plan/schedule}
   status: {port: in state, name: work/state}
-  release: {port: in state, name: release/status}
   notes: {port: in note, name: notes/open}
   advice: {port: in answer, name: benchmark/advice}
   open: {port: answer request answer, name: pages/open}

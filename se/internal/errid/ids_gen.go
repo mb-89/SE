@@ -607,8 +607,6 @@ const (
 	ReleaseBadAsk known = "chk-086"
 	// ReleaseBadStatus: SE cannot tell how far the release is.
 	ReleaseBadStatus known = "chk-089"
-	// ReleaseMergeFailed: Git could not join the main branch and the release branch.
-	ReleaseMergeFailed known = "chk-091"
 	// ReleaseNewerStatus: A newer SE than yours started the release.
 	ReleaseNewerStatus known = "chk-090"
 	// ReleaseNoStart: The release could not start.
@@ -1179,7 +1177,6 @@ func Errors() []Entry {
 		{ID: ReleaseNoStart, Name: "release.no-start", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: ReleaseBadStatus, Name: "release.bad-status", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: ReleaseNewerStatus, Name: "release.newer-status", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
-		{ID: ReleaseMergeFailed, Name: "release.merge-failed", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: TestkitScript, Name: "testkit.script", Level: "error", Fixed: "the part that answers cannot go on"},
 		{ID: TestkitHub, Name: "testkit.hub", Level: "error", Fixed: "the part that answers cannot go on"},
 		{ID: TestkitPort, Name: "testkit.port", Level: "error", Fixed: "the part that answers cannot go on"},

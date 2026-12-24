@@ -1502,54 +1502,6 @@
       written: true
   status: ready
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: CT.agent.release/status.1
-  source: se/internal/msg/contracts.cue
-  text: 'agent release/status: Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail'
-  serves: [Q11.b]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: CT.agent.release/status.1
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: CT.agent.release/status.2
-  source: se/internal/msg/contracts.cue
-  text: 'agent release/status: Reads example "a failing release" (MSG1 `Expects`)'
-  serves: [Q11.b]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: CT.agent.release/status.2
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: CT.agent.release/status.3
-  source: se/internal/msg/contracts.cue
-  text: 'agent release/status: Refuses a newer major version: the example message with v: 2; a refusal with Q5'
-  serves: [Q11.b]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: CT.agent.release/status.3
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.agent.retro/decide.1
   source: se/internal/msg/contracts.cue
   text: 'agent retro/decide: Takes the answer of example "bless decision 2": the fake responder gives it; the caller does not fail'
@@ -4408,54 +4360,6 @@
   run:
     args:
       case: CT.shell.release/start.3
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: CT.shell.release/status.1
-  source: se/internal/msg/contracts.cue
-  text: 'shell release/status: Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail'
-  serves: [Q11.b]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: CT.shell.release/status.1
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: CT.shell.release/status.2
-  source: se/internal/msg/contracts.cue
-  text: 'shell release/status: Reads example "a failing release" (MSG1 `Expects`)'
-  serves: [Q11.b]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: CT.shell.release/status.2
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: CT.shell.release/status.3
-  source: se/internal/msg/contracts.cue
-  text: 'shell release/status: Refuses a newer major version: the example message with v: 2; a refusal with Q5'
-  serves: [Q11.b]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: CT.shell.release/status.3
     call: pending
   want:
     result:
@@ -7416,54 +7320,6 @@
   run:
     args:
       case: CT.pages.plan/schedule.4
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: CT.pages.release/status.1
-  source: se/internal/msg/contracts.cue
-  text: 'pages release/status: Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail'
-  serves: [Q11.b]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: CT.pages.release/status.1
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: CT.pages.release/status.2
-  source: se/internal/msg/contracts.cue
-  text: 'pages release/status: Reads example "a failing release" (MSG1 `Expects`)'
-  serves: [Q11.b]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: CT.pages.release/status.2
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: CT.pages.release/status.3
-  source: se/internal/msg/contracts.cue
-  text: 'pages release/status: Refuses a newer major version: the example message with v: 2; a refusal with Q5'
-  serves: [Q11.b]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: CT.pages.release/status.3
     call: pending
   want:
     result:

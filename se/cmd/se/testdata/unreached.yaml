@@ -154,7 +154,7 @@ waiting:
 names:
   - {card: "AB2.1 #2547", names: [session/start]}
   - {card: "AB3.2 #2551", names: [person/ask]}
-  - {card: "BM1.3 #2632", names: [benchmark/advice, benchmark/history, benchmark/run]}
+  - {card: "BM1.3 #2632", names: [benchmark/advice, benchmark/history, benchmark/run, release/status]}
   - {card: "PS5.3 #2517", names: [notes/collect]}
   - {card: "LN1.6 #2662", names: [notes/artifact]}
   - {card: "MOD1 #2678", names: [install/record]}
