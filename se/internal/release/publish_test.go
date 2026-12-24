@@ -107,8 +107,9 @@ func TestPublishChecksFirst(t *testing.T) {
 	}
 	r := sample("v0.2.0")
 	r.WithPages, r.Pages, r.Dev = false, nil, nil
-	if err := r.Check(); err != nil {
-		t.Errorf("a project with no pages: %v", err)
+	f := &fakeTarget{files: Files{}}
+	if err := Publish(f, r); err != nil || listed(f.files) != "artifacts/v0.2.0/notes.md=# v0.2.0 artifacts/v0.2.0/se.zip=zip v0.2.0" {
+		t.Errorf("a project with no pages: %v, the place has %s", err, listed(f.files))
 	}
 }
 

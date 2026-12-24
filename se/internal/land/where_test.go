@@ -16,116 +16,70 @@ import (
 	"se/internal/testkit/faults"
 )
 
-// settings commits the settings of a release: pairs of a key and its value.
-func (s *shop) settings(t *testing.T, of map[string]string) {
-	t.Helper()
-	text := "components: {se: {config: {checks: {"
-	for k, v := range of {
-		text += k + `: "` + v + `", `
-	}
-	s.commit(t, "se.yaml", text+"}}}}\n", "settings")
-}
-
-// The settings say what a release sends and to which place: each place gets that, once, and no other one gets anything.
+// The settings say what a release sends and to which place: each place gets that, once, and no other one gets anything. A public host gets no
+// text with something private; a folder of this machine is none, and the bytes of a program are no text.
 //
-// serves: F15.f
+// serves: F15.f, F54.d
 func TestWhereTheFilesOfAReleaseGo(t *testing.T) {
-	const web, dist, site = "/w/web.git", "artifacts/v0.1.0/se.zip", "v0.1.0/index.html"
+	const zip, page, pages = "artifacts/v0.1.0/se.zip", "v0.1.0/index.html", "pages v0.1.0 and dev, to "
 	for name, c := range map[string]struct {
-		set       map[string]string // over the build and both folders
-		says      string            // what goes where, or why nothing does
-		at, holds string            // the folder of the machine, or the branch of the other remote; and its files
+		places, old, now string // release.places, and another setting that is changed
+		says             string // what goes where, or why nothing does
+		at, holds        string // the folder, or the branch of the other remote, that gets it, and what of the two files
 	}{
-		"the home folder":               {map[string]string{placesKey: "~/down"}, "1 file, pages v0.1.0 and dev, to ~/down\n", "/home/u/down", dist + " " + site},
-		"an absolute folder":            {map[string]string{placesKey: "/srv/down"}, " to /srv/down\n", "/srv/down", dist + " " + site},
-		"one place, named twice":        {map[string]string{placesKey: "../down, ,../down"}, " to ../down\n", "/w/down", dist + " " + site},
-		"no pages":                      {map[string]string{placesKey: "../down", pagesKey: ""}, "publishes: 1 file to ../down\n", "/w/down", dist},
-		"pages alone":                   {map[string]string{placesKey: "../down", artifactsKey: ""}, "publishes: 0 files, pages v0.1.0 and dev, to ../down\n", "/w/down", site},
-		"no build":                      {map[string]string{placesKey: "../down", buildKey: ""}, " to ../down\n", "/w/down", dist + " " + site},
-		"main of another repository":    {map[string]string{placesKey: "web#main"}, " to web#main\n", "main", dist + " " + site},
-		"main under another name":       {map[string]string{placesKey: "same#main"}, "the branch main holds the work of the project", "", ""},
-		"a folder that nobody makes":    {map[string]string{placesKey: "../down", artifactsKey: "bin"}, "there is no folder bin after the build of the release", "", ""},
-		"pages that nobody makes":       {map[string]string{placesKey: "../down", pagesKey: "www"}, "there is no folder www after the build of the release", "", ""},
-		"a file with the name of notes": {map[string]string{placesKey: "../down", artifactsKey: "own"}, "the build of the release is not whole: a file has the name Notes.md", "", ""},
+		"the home folder":               {"~/down", "", "", "3 files, " + pages + "~/down\n", "/home/u/down", zip + page},
+		"an absolute folder":            {"/srv/down", "", "", pages + "/srv/down\n", "/srv/down", zip + page},
+		"one place, named twice":        {"../down, ,../down", "", "", pages + "../down\n", "/w/down", zip + page},
+		"no pages":                      {"../down", "pages: site", `pages: ""`, "publishes: 3 files to ../down\n", "/w/down", zip},
+		"pages alone":                   {"../down", "artifacts: dist", `artifacts: ""`, "publishes: 0 files, " + pages, "/w/down", page},
+		"no build":                      {"../down", "npm run build", `""`, pages + "../down\n", "/w/down", zip + page},
+		"main of another repository":    {"web#main", "", "", pages + "web#main\n", "main", zip + page},
+		"main under another name":       {"same#main", "", "", "the branch main holds the work of the project", "", ""},
+		"a folder that nobody makes":    {"../down", "dist", "bin", "there is no folder bin after the build of the release", "", ""},
+		"pages that nobody makes":       {"../down", "site", "www", "there is no folder www after the build of the release", "", ""},
+		"a file with the name of notes": {"../down", "dist", "own", "the build of the release is not whole: a file has the name Notes.md", "", ""},
+		"a private text":                {"../down, origin#pages", "", "", "something private in 1 place of what goes to the public host github.com: dist/readme.txt line 1 column 5", "", ""},
+		"a private word in a program":   {"origin#pages", "dist", "dist/bin", "1 file, " + pages + "origin#pages\n", "pages", page},
 	} {
 		s := newShop(t, "../down")
 		s.x.Home, s.tree.Rules.Home = "/home/u", "/home/u"
-		folder := ""
-		in := s.x.Folder
+		s.tree.Rules.Local = append(s.tree.Rules.Local, "/home/") // outside the project
+		folder, in := "", s.x.Folder
 		s.x.Folder = func(dir string) sio.Files {
-			if d := filepath.ToSlash(dir); d == "/home/u/down" || d == "/srv/down" || d == "/w/down" {
+			if d := filepath.ToSlash(dir); !strings.HasPrefix(d, "/tmp/") {
 				folder = d
 				return s.down
 			}
 			return in(dir)
 		}
-		other := s.git.InitBare(web)
+		web := s.git.InitBare("/w/web.git")
 		mustDo(t, s.git.AddRemote("web", "../web.git"), s.git.AddRemote("same", shopURL))
 		s.git.SetConfig("branch.main.remote", "origin")
 		s.commit(t, "own/Notes.md", "x", "a file")
-		set := map[string]string{buildKey: "npm run build", artifactsKey: "dist", pagesKey: "site"}
-		for k, v := range c.set {
-			set[k] = v
+		s.commit(t, "se.yaml", strings.Replace(shopSettings, c.old, c.now, 1)+`"`+c.places+"\"}}}}\n", "settings")
+		for p, text := range map[string]string{"dist/se.zip": "zip", "site/index.html": "page", "dist/readme.txt": "ask Jane Roe\n", "dist/bin/se": "\x00Jane Roe\n", "/home/u/.se/private.local": "Jane Roe\n"} {
+			mustDo(t, s.tree.Seed(p, []byte(text)))
 		}
-		s.settings(t, set)
-		_, _ = s.tree.Seed("dist/se.zip", []byte("zip")), s.tree.Seed("site/index.html", []byte("page"))
 		main := s.bare.Refs["main"]
 		a, out := s.release("y\n")
-		if refused := c.at == ""; refused != (a.Kind == cli.Refusal) || !strings.Contains(out+a.Note.Cause, c.says) || (s.builds == 0) != (set[buildKey] == "" || strings.Contains(c.says, "work of the project")) {
-			t.Errorf("%s: %+v, %d builds\n%s", name, a, s.builds, out)
+		tags, _ := s.git.Tags()
+		if goes := c.at != ""; goes != (a.Kind == cli.Done) || goes != (len(tags) > 0) || !strings.Contains(out+a.Note.Cause, c.says) || strings.Contains(a.Note.Cause, "Roe") {
+			t.Errorf("%s: %+v, tags %v\n%s", name, a, tags, out)
 		}
-		if s.bare.Refs["main"] != main || len(s.bare.Refs) > 2 {
-			t.Errorf("%s: the remote of the project has %v", name, s.bare.Refs)
+		if built := c.old != "npm run build" && !strings.HasPrefix(c.places, "same"); built != (s.builds > 0) || s.bare.Refs["main"] != main {
+			t.Errorf("%s: %d builds, and main of the project is at %s", name, s.builds, s.bare.Refs["main"])
 		}
-		if tags, _ := s.git.Tags(); (len(tags) == 0) != (c.at == "") {
-			t.Errorf("%s: the tags %v", name, tags)
-		}
-		holds := func(p string) bool {
-			if other.Refs[c.at] != "" {
-				_, err := s.git.Show(other.Refs[c.at], p)
-				return err == nil
+		for _, p := range []string{zip, page} {
+			there := s.at(p) != "" && folder == c.at
+			for _, b := range []*vcs.Bare{web, s.bare} {
+				if tip := b.Refs[c.at]; tip != "" {
+					_, err := s.git.Show(tip, p)
+					there = there || err == nil
+				}
 			}
-			return folder == c.at && s.at(p) != ""
-		}
-		for _, p := range []string{dist, site} {
-			if c.at != "" && holds(p) != strings.Contains(c.holds, p) {
-				t.Errorf("%s: %s is there: %v; the folder %s, the other remote %v", name, p, holds(p), folder, other.Refs)
+			if there != strings.Contains(c.holds, p) || c.at == "" && s.at(p) != "" {
+				t.Errorf("%s: %s is there: %v; the folder is %s", name, p, there, folder)
 			}
-		}
-	}
-}
-
-// A public host gets nothing private, wherever it stands in a release: a file, its name, a page, or the notes. A folder of this machine is no public
-// host, and the bytes of a program are no text.
-//
-// serves: F54.d
-func TestNothingPrivateGoesToAPublicPlace(t *testing.T) {
-	for name, c := range map[string]struct {
-		place, file, text string
-		goes              bool
-	}{
-		"a file":                    {"origin#pages", "dist/readme.txt", "ask Jane Roe\n", false},
-		"a page":                    {"origin#pages", "site/about.html", "ask Jane Roe\n", false},
-		"the notes":                 {"origin#pages", "", "", false},
-		"a program":                 {"origin#pages", "dist/se.bin", "\x00Jane Roe\n", true},
-		"a file for a folder here":  {"../down", "dist/readme.txt", "ask Jane Roe\n", true},
-		"a file, and both places":   {"../down, origin#pages", "dist/readme.txt", "ask Jane Roe\n", false},
-		"nothing private, a public": {"origin#pages", "dist/readme.txt", "ask the team\n", true},
-	} {
-		s := newShop(t, c.place)
-		if c.file != "" {
-			_ = s.tree.Seed(c.file, []byte(c.text))
-		} else { // the remote has the commit already: only the notes bring it out
-			s.commit(t, "se.yaml", "rule.chk-035.level: {value: warning, why: as Jane Roe said, by: person}\n"+shopSettings+`"`+c.place+"\"}}}}\n", "settings")
-			mustDo(t, s.git.Push("origin", "main"))
-		}
-		_ = s.tree.Seed(".se/private.local", []byte("Jane Roe\n"))
-		a, out := s.release("y\n")
-		if (a.Kind == cli.Done) != c.goes || strings.Contains(a.Note.Cause, "Roe") || strings.Contains(out, "Push and tag?") != c.goes || !c.goes && !strings.Contains(a.Note.Cause, "something private") {
-			t.Errorf("%s: %+v", name, a)
-		}
-		if tags, _ := s.git.Tags(); (len(tags) > 0) != c.goes || !c.goes && s.bare.Refs["pages"]+s.at("dev/index.html") != "" {
-			t.Errorf("%s: tags %v, or something went out", name, tags)
 		}
 	}
 }

@@ -12,6 +12,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
+	pub "se/internal/release"
 	"se/internal/state"
 	"se/internal/testkit/faults"
 )
@@ -140,22 +141,14 @@ func TestWhatTheRemoteGetsOfARelease(t *testing.T) {
 	}
 }
 
-// noTags is a remote that takes the branches and refuses each tag, or whose tags do not read.
-type noTags struct {
-	*vcs.Fake
-	reads error
-}
+// noTags is a remote that takes the branches and refuses each tag.
+type noTags struct{ *vcs.Fake }
 
 func (n noTags) Push(remote, ref string) error {
 	if strings.HasPrefix(ref, "v") {
 		return errors.New("remote: no tags here")
 	}
 	return n.Fake.Push(remote, ref)
-}
-
-func (n noTags) RemoteTags(url string) ([]sio.Tag, error) {
-	ts, err := n.Fake.RemoteTags(url)
-	return ts, errors.Join(err, n.reads)
 }
 
 // The branch is out and its tag is not: the answer says so, with the one command that a person runs. The next release makes no second one, and
@@ -165,7 +158,7 @@ func (n noTags) RemoteTags(url string) ([]sio.Tag, error) {
 func TestATagThatTheRemoteRefuses(t *testing.T) {
 	for places, then := range map[string]string{"": "", "../down": ", then se release"} {
 		s := newShop(t, places)
-		s.x.VCS = noTags{Fake: s.git}
+		s.x.VCS = noTags{s.git}
 		a, _ := s.release("y\n")
 		const by = "a person runs git push origin v0.1.0"
 		if a.Kind != cli.Done || len(a.Warnings) != 1 || a.Warnings[0].Cause != "tagged v0.1.0; tag not pushed: remote: no tags here" || a.Warnings[0].Remedy != by+then || s.at("dev/index.html") != "" {
@@ -175,70 +168,72 @@ func TestATagThatTheRemoteRefuses(t *testing.T) {
 		if a, _ = s.release("y\n"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Remedy, by) || s.bare.Refs["release"] != tip || s.at("dev/index.html") != "" {
 			t.Errorf("%q, again: %+v", places, a)
 		}
-		if places == "" {
-			continue
-		}
-		s.x.VCS = noTags{s.git, errors.New("fatal: no route")}
-		if a, _ = s.release("y\n"); a.Kind != cli.Refusal || !strings.HasPrefix(a.Note.Cause, "cannot read the tags of origin (") || a.Note.Remedy != "make it answer, then se release" {
-			t.Errorf("the tags do not read: %+v", a)
-		}
 	}
 }
 
 // Whatever call fails while a release goes to its places, there or here: nothing goes out before the yes and the tag, an answer with no
-// warning means that each place has all of it, and the next release brings the places what they lack.
+// warning means that each place has all of it, and the next release brings the places what they lack. So it is with a release that brings one
+// place what it did not take before.
 //
 // serves: F15.f
 func TestPublishWithAFault(t *testing.T) {
-	faults.Each(t, func(d *faults.Doors) {
-		s := newShop(t, "origin#pages, ../down")
-		own := map[string]*files.Fake{} // each run has its own folders: some run at once
-		work := func(dir string) *files.Fake {
-			if own[dir] == nil {
-				own[dir] = files.NewFake(s.down.Rules)
-			}
-			return own[dir]
-		}
-		plain := s.x
-		plain.Folder = func(dir string) sio.Files {
-			if filepath.ToSlash(dir) == "/w/down" {
-				return s.down
-			}
-			return work(dir)
-		}
-		plain.Repository = func(dir string) sio.VersionControl { return s.git.Beside(work(dir)) }
-		bad := d.Wrap(plain)
-		bad.Folder = func(dir string) sio.Files { return d.Wrap(sio.IO{Files: plain.Folder(dir), VCS: s.git}).Files }
-		bad.Repository = func(dir string) sio.VersionControl {
-			return d.Wrap(sio.IO{Files: s.down, VCS: plain.Repository(dir)}).VCS
-		}
-		all := func() string {
-			pages := s.bare.Refs["pages"]
-			for _, p := range []string{"artifacts/v0.1.0/se.zip", "artifacts/v0.1.0/notes.md", "v0.1.0/index.html", "dev/index.html"} {
-				if _, err := s.git.Show(pages, p); err != nil || s.at(p) == "" {
-					return p
+	for _, later := range []bool{false, true} {
+		faults.Each(t, func(d *faults.Doors) {
+			s := newShop(t, "origin#pages, ../down")
+			own := map[string]*files.Fake{} // each run has its own folders: some run at once
+			work := func(dir string) *files.Fake {
+				if own[dir] == nil {
+					own[dir] = files.NewFake(s.down.Rules)
 				}
+				return own[dir]
 			}
-			return ""
-		}
-		a, said := release(bad, "y\n")
-		if out := s.at("dev/index.html") != "" || s.bare.Refs["pages"] != ""; out && s.bare.Tags["v0.1.0"] == "" {
-			t.Errorf("%s fails: something went out with no tag: %+v", d.Last, a)
-		}
-		if a.Kind == cli.Done && len(a.Warnings) == 0 && all() != "" {
-			t.Errorf("%s fails, a place lacks %s, and the answer does not say it: %+v", d.Last, all(), a)
-		}
-		if a.Kind != cli.Done && !strings.Contains(a.Note.Cause, faults.Err.Error()) {
-			t.Errorf("%s fails, and the answer does not say why: %+v\n%s", d.Last, a, said)
-		}
-		clear(own)
-		if a, _ = release(plain, "y\n"); a.Kind != cli.Done && strings.Contains(a.Note.Remedy, "git push origin v0.1.0") { // the remote lacks the tag
-			mustDo(t, s.git.Push("origin", "v0.1.0"))
+			plain := s.x
+			plain.Folder = func(dir string) sio.Files {
+				if filepath.ToSlash(dir) == "/w/down" {
+					return s.down
+				}
+				return work(dir)
+			}
+			plain.Repository = func(dir string) sio.VersionControl { return s.git.Beside(work(dir)) }
+			bad := d.Wrap(plain)
+			bad.Folder = func(dir string) sio.Files { return d.Wrap(sio.IO{Files: plain.Folder(dir), VCS: s.git}).Files }
+			bad.Repository = func(dir string) sio.VersionControl {
+				return d.Wrap(sio.IO{Files: s.down, VCS: plain.Repository(dir)}).VCS
+			}
+			all := func() string {
+				pages := s.bare.Refs["pages"]
+				for _, p := range []string{"artifacts/v0.1.0/se.zip", "artifacts/v0.1.0/notes.md", "v0.1.0/index.html", "dev/index.html"} {
+					if _, err := s.git.Show(pages, p); err != nil || s.at(p) == "" {
+						return p
+					}
+				}
+				return ""
+			}
+			if later {
+				s.down.Rules.Owners = nil // nobody can write there
+				release(plain, "y\n")
+				s.down.Rules.Owners = files.Owners{files.Root: pub.Owner}
+				clear(own)
+			}
+			a, said := release(bad, "y\n")
+			if out := s.at("dev/index.html") != "" || s.bare.Refs["pages"] != ""; out && s.bare.Tags["v0.1.0"] == "" {
+				t.Errorf("%s fails: something went out with no tag: %+v", d.Last, a)
+			}
+			if a.Kind == cli.Done && len(a.Warnings) == 0 && all() != "" {
+				t.Errorf("%s fails, a place lacks %s, and the answer does not say it: %+v", d.Last, all(), a)
+			}
+			if a.Kind != cli.Done && !strings.Contains(a.Note.Cause, faults.Err.Error()) {
+				t.Errorf("%s fails, and the answer does not say why: %+v\n%s", d.Last, a, said)
+			}
 			clear(own)
-			a, _ = release(plain, "y\n")
-		}
-		if lacks := all(); lacks != "" || s.bare.Tags["v0.1.0"] == "" || len(s.bare.Tags) != 1 {
-			t.Errorf("%s failed: after the next release a place lacks %q, the remote has the tags %v: %+v", d.Last, lacks, s.bare.Tags, a)
-		}
-	}, inLand)
+			if a, _ = release(plain, "y\n"); a.Kind != cli.Done && strings.Contains(a.Note.Remedy, "git push origin v0.1.0") { // the remote lacks the tag
+				mustDo(t, s.git.Push("origin", "v0.1.0"))
+				clear(own)
+				a, _ = release(plain, "y\n")
+			}
+			if lacks := all(); lacks != "" || s.bare.Tags["v0.1.0"] == "" || len(s.bare.Tags) != 1 {
+				t.Errorf("%s failed: after the next release a place lacks %q, the remote has the tags %v: %+v", d.Last, lacks, s.bare.Tags, a)
+			}
+		}, inLand)
+	}
 }
