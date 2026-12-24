@@ -1,11 +1,13 @@
-package items
+package index
 
 import (
 	"slices"
 	"strings"
 	"testing"
 
+	"se/internal/errid"
 	"se/internal/io/files"
+	"se/internal/items"
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/resolve"
@@ -16,7 +18,7 @@ const badYAMLFixture = "finding/bad-yaml-in-f12.yaml"
 // openReporter gives a reporter whose requirement template allows each item: these tests are about the links and the YAML.
 func openReporter(t *testing.T, w *world) *Reporter {
 	t.Helper()
-	rep := NewReporter(w.port)
+	rep := NewReporter(w.port, w.tree)
 	withTemplate(t, rep, "requirement", "template: {name: \"item/requirement\", version: \"1.0.0\", ancestry: [], home: \"front-matter\"}\n\n#Requirement: {...}\n")
 	return rep
 }
@@ -31,7 +33,7 @@ func findingRig(t *testing.T, w *world) *rig {
 // findings gives the value of findings/items as pages reads it, by id.
 func (r *rig) findings() (map[string]*msg.Finding, bool) {
 	r.t.Helper()
-	v := r.changedOf(FindingsName)
+	v := r.changedOf(items.FindingsName)
 	out := map[string]*msg.Finding{}
 	for _, m := range v.Messages {
 		f, ok := m.(*msg.Finding)
@@ -98,7 +100,7 @@ func TestContractFindingsItemsBadYAML(t *testing.T) {
 		t.Fatalf("findings/items: provided %v, %v; want %s", ok, ids(fs), id)
 	}
 	f := fs[id]
-	if f.Rule != RuleUnreadable || f.Path != "docs/requirements/F12.md" || !strings.Contains(f.Cause, "YAML") {
+	if f.Rule != string(errid.ItemsUnreadable) || f.Path != "docs/requirements/F12.md" || !strings.Contains(f.Cause, "YAML") {
 		t.Errorf("the finding: %+v", f)
 	}
 	q5(t, f)
@@ -114,7 +116,7 @@ func TestContractFindingsItemsDefault(t *testing.T) {
 	w.commit()
 	x, _ := w.start()
 	before := watchOn(t, w, x) // a watcher with no reporter writes no finding
-	if v := before.changedOf(FindingsName); v.Provided || !v.Unknown {
+	if v := before.changedOf(items.FindingsName); v.Provided || !v.Unknown {
 		t.Errorf("findings/items before a report: provided %v, unknown %v; want the default #Unknown", v.Provided,
 			v.Unknown)
 	}
@@ -191,7 +193,7 @@ func TestLinkToADeletedItem(t *testing.T) {
 		t.Fatalf("findings/items after the delete: %v; want %v", ids(fs), want)
 	}
 	f := fs[want[0]]
-	if f.Rule != RuleLinkMissing || f.Path != "docs/F12.md" || !strings.Contains(f.Cause, "[[F13]]") ||
+	if f.Rule != string(errid.ItemsLinkMissing) || f.Path != "docs/F12.md" || !strings.Contains(f.Cause, "[[F13]]") ||
 		!strings.Contains(f.Remedy, "F13") {
 		t.Errorf("the finding: %+v", f)
 	}
@@ -217,7 +219,7 @@ func TestAmbiguousLink(t *testing.T) {
 	if f == nil {
 		t.Fatalf("findings/items: %v; want itm-002@docs/a.md#c", ids(fs))
 	}
-	if f.Rule != RuleLinkAmbiguous || !strings.Contains(f.Cause, "docs/c.md") || !strings.Contains(f.Cause, "docs/sub/c.md") {
+	if f.Rule != string(errid.ItemsLinkAmbiguous) || !strings.Contains(f.Cause, "docs/c.md") || !strings.Contains(f.Cause, "docs/sub/c.md") {
 		t.Errorf("the finding: %+v; want the rule and both files in the cause", f)
 	}
 	if len(fs) != 1 {
@@ -234,7 +236,7 @@ func TestPutAndIndexFindingsTogether(t *testing.T) {
 	w.seed("docs/F13.md", "---\nid: F13\n---\n")
 	w.commit()
 	x, _ := w.start()
-	rep := NewReporter(w.port)
+	rep := NewReporter(w.port, w.tree)
 	withTemplate(t, rep, "review", reviewSrc)
 	r := watchWith(t, w, x, rep)
 	s := NewServer(x, w.tree)
@@ -243,7 +245,7 @@ func TestPutAndIndexFindingsTogether(t *testing.T) {
 	put := func(answer string) {
 		t.Helper()
 		was, _ := x.Hash("docs/review/gate-6.md")
-		ask := &msg.Request{Kind: PutName, Args: map[string]any{"path": "docs/review/gate-6.md", "template": "review",
+		ask := &msg.Request{Kind: items.PutName, Args: map[string]any{"path": "docs/review/gate-6.md", "template": "review",
 			"fields": map[string]any{"F12": answer}, "was": was}, Actor: "person", Proof: "page button", Session: "s-41"}
 		ask.Source = "pages"
 		if _, err := s.Ask(ask); err != nil {
@@ -283,11 +285,8 @@ func TestReportOncePerChange(t *testing.T) {
 		t.Fatal(err)
 	}
 	writes := rep.n
-	x.mu.RLock()
-	k, kept := x.states[stateFindings]
-	x.mu.RUnlock()
-	if !kept || k.gen != x.generation() {
-		t.Errorf("the index findings are not kept for this generation: %v %+v", kept, k)
+	if a, b := x.Findings(), x.Findings(); len(a) != 1 || &a[0] != &b[0] {
+		t.Errorf("the index findings are not kept for this state of the index: %v %v", a, b)
 	}
 	if err := rep.Index(x); err != nil {
 		t.Fatal(err)
@@ -295,7 +294,7 @@ func TestReportOncePerChange(t *testing.T) {
 	if rep.n != writes {
 		t.Errorf("a second report with no change: %d writes; want none", rep.n-writes)
 	}
-	if got := IndexFindings(x); len(got) != 1 || got[0].ID != "itm-001@docs/F12.md#gone" {
-		t.Errorf("IndexFindings: %+v", got)
+	if got := x.Findings(); len(got) != 1 || got[0].ID != "itm-001@docs/F12.md#gone" {
+		t.Errorf("Findings: %+v", got)
 	}
 }

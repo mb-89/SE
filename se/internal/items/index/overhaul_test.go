@@ -1,10 +1,11 @@
-package items
+package index
 
 import (
 	"fmt"
 	"testing"
 	"time"
 
+	"se/internal/items"
 	"se/internal/testkit/cost"
 )
 
@@ -40,7 +41,7 @@ func TestOverhaulQueriesAtFiftyThousand(t *testing.T) {
 func TestOverhaulLinksAtFiftyThousand(t *testing.T) {
 	cost.Overhaul(t)
 	const n, hub = 50000, 5000
-	x := fromEntries(linkEntries(n, hub))
+	x := newIndex(linkEntries(n, hub)...)
 	for _, q := range linkQueries(x, hub) {
 		cost.Turns(t, q.name+" at 50,000 items", 100*time.Millisecond, cost.Same(func() { q.ok() }))
 	}
@@ -50,13 +51,13 @@ func TestOverhaulLinksAtFiftyThousand(t *testing.T) {
 func TestOverhaulBurstAtFiftyThousand(t *testing.T) {
 	cost.Overhaul(t)
 	w := newWorld(t)
-	x := fromEntries(fiftyThousand(50000))
+	x := newIndex(fiftyThousand(50000)...)
 	r := watchOn(t, w, x)
 	turn := 0
-	cost.Turns(t, "one burst at 50,000 items", (time.Second-Window)/2, func() func() {
+	cost.Turns(t, "one burst at 50,000 items", (time.Second-items.Window)/2, func() func() {
 		turn++
 		r.edit("docs/R4242.md", item("R4242", "Requirement", fmt.Sprintf("The needle word is quokka %d.", turn)))
 		r.waitArmed()
-		return func() { r.clock.Advance(Window); r.nextBurst() }
+		return func() { r.clock.Advance(items.Window); r.nextBurst() }
 	})
 }

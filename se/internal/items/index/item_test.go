@@ -1,4 +1,4 @@
-package items
+package index
 
 import (
 	"encoding/json"
@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"se/internal/io/files"
+	"se/internal/items"
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/resolve"
@@ -35,13 +36,13 @@ func newServerOn(t *testing.T, tree *files.Fake, project map[string]string, revi
 		if err := tree.Seed(p, []byte(text)); err != nil {
 			t.Fatal(err)
 		}
-		es = append(es, parse(p, []byte(text)))
+		es = append(es, items.Parse(p, []byte(text)))
 	}
-	x := fromEntries(es)
+	x := newIndex(es...)
 	h := hubkit.New(t, "items")
 	s := NewServer(x, tree)
 	if review {
-		rep := NewReporter(h.Port())
+		rep := NewReporter(h.Port(), tree)
 		withTemplate(t, rep, "review", reviewSrc)
 		s.rep = rep
 	}
@@ -363,12 +364,12 @@ func TestItemsPutSourceIsTheStamp(t *testing.T) {
 func TestAPageMakesANewItem(t *testing.T) {
 	s := newServer(t, nil, false)
 	ask := func(p string) *msg.Request {
-		return &msg.Request{Kind: PutName, Actor: "person", Args: map[string]any{"path": p, "template": "requirement", "fields": map[string]any{"id": "F9"}, "was": ""}}
+		return &msg.Request{Kind: items.PutName, Actor: "person", Args: map[string]any{"path": p, "template": "requirement", "fields": map[string]any{"id": "F9"}, "was": ""}}
 	}
-	if it := answered(t)(s.hub.AskAs("pages", PutName, ask("docs/req/f9.md"))); it.Fields["id"] != "F9" {
+	if it := answered(t)(s.hub.AskAs("pages", items.PutName, ask("docs/req/f9.md"))); it.Fields["id"] != "F9" {
 		t.Errorf("the new item: %+v", it)
 	}
-	if _, err := s.hub.AskAs("pages", PutName, ask("src/f9.md")); err == nil || !strings.Contains(err.Error(), "does not own") {
+	if _, err := s.hub.AskAs("pages", items.PutName, ask("src/f9.md")); err == nil || !strings.Contains(err.Error(), "does not own") {
 		t.Errorf("a path that no element owns: %v", err)
 	}
 }
@@ -377,14 +378,14 @@ func TestAPageMakesANewItem(t *testing.T) {
 func TestAClearedAnswerGoesOut(t *testing.T) {
 	s := newServer(t, map[string]string{"docs/req/f9.md": "---\nid: F9\nrationale: why\ntitle: T\n---\nBody.\n"}, false)
 	was, _ := s.x.Hash("docs/req/f9.md")
-	ask := &msg.Request{Kind: PutName, Actor: "person", Args: map[string]any{"path": "docs/req/f9.md", "template": "requirement", "fields": map[string]any{"rationale": nil}, "was": was}}
-	it := answered(t)(s.hub.AskAs("pages", PutName, ask))
+	ask := &msg.Request{Kind: items.PutName, Actor: "person", Args: map[string]any{"path": "docs/req/f9.md", "template": "requirement", "fields": map[string]any{"rationale": nil}, "was": was}}
+	it := answered(t)(s.hub.AskAs("pages", items.PutName, ask))
 	if _, there := it.Fields["rationale"]; there || it.Fields["title"] != "T" || it.Body != "Body.\n" {
 		t.Errorf("%+v", it)
 	}
 	ask.Source = ""
 	delete(ask.Args, "was")
-	it = answered(t)(s.hub.AskAs("process", PutName, ask))
+	it = answered(t)(s.hub.AskAs("process", items.PutName, ask))
 	if _, there := it.Fields["rationale"]; !there {
 		t.Errorf("a null of process: %+v", it)
 	}
@@ -393,9 +394,9 @@ func TestAClearedAnswerGoesOut(t *testing.T) {
 // V-6: a put of a field with a name of SE is refused; nothing is written.
 func TestPutRefusesAFieldOfSE(t *testing.T) {
 	s := newServer(t, nil, false)
-	ask := &msg.Request{Kind: PutName, Args: map[string]any{"path": "docs/findings/x.md", "template": "finding",
+	ask := &msg.Request{Kind: items.PutName, Args: map[string]any{"path": "docs/findings/x.md", "template": "finding",
 		"fields": map[string]any{"se.mine": []any{}}}, Actor: "agent"}
-	_, err := s.hub.AskAs("learn", PutName, ask)
+	_, err := s.hub.AskAs("learn", items.PutName, ask)
 	if r := kit.Refused(t, err); r != nil && !strings.Contains(r.Cause, "se.mine") {
 		t.Errorf("the cause %q", r.Cause)
 	}

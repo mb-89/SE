@@ -1,4 +1,4 @@
-package items
+package index
 
 // This file keeps the warm index fresh while SE runs (IT1.2, IT1 D4, Q21.d, Q21.e). A file watcher (the door
 // se/internal/io/watch) reports the paths that change. The first event of a burst arms a timer of Window on the
@@ -6,8 +6,6 @@ package items
 // derive, and the items that changed are written to items/changed. What changed is kept for files/since (since.go).
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"maps"
@@ -19,37 +17,21 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/items"
 	"se/internal/msg"
 )
 
-// ChangedName is the value of the items that changed on disk (contracts.cue).
-const ChangedName = "items/changed"
-
-// Window is the time from the first event of a burst to its read. It groups an editor's save and a checkout into
-// one derive, and leaves the rest of Q21.d's second for the read and the derive.
-const Window = 100 * time.Millisecond
-
-// WatchOptions are what the watcher needs.
+// WatchOptions are what the watcher needs beside the options of the element. With Open set, another watcher door opens a
+// minute after one ended or did not open; what changed in between counts.
 type WatchOptions struct {
-	Port    sio.HubPort // the port of the instance items: vc/read, and the writer of items/changed
-	Tree    sio.Files   // the working tree, read only
-	Session string      // the session of the asks; "" gives "se"
-	Source  sio.Watcher // the file watcher door; nil: no watcher, and each Fresh reads what Git says changed
-	// Open, when set, gives another watcher door a minute after one ended or did not open. What changed in between counts.
-	Open func() (sio.Watcher, error)
+	KeepOptions
+	Source sio.Watcher // the file watcher door; nil: no watcher, and each Fresh reads what Git says changed
 	// Moved, when set, is called when the folder at the path of the tree is another one than the watched one. The index is
 	// then of a folder that is gone, and the watcher ends.
-	Moved  func()
-	Clock  sio.Clock // the clock port: the timer of a burst
-	Window time.Duration
+	Moved func()
 	// Reporter, when set, reports the findings of the index at start and after each burst that changed it (IT1.5), or that
 	// changed what they rest on (templatesRestOn).
 	Reporter *Reporter
-	// Also, when set, says of a file that is no Markdown, or is gone, whether items/changed names it too: a reader
-	// follows it.
-	Also func(p string) bool
-	// Local, when set, says of a path that SE keeps it on this machine only: its change is no change of the project.
-	Local func(p string) bool
 	// OnBurst, when set, is called after each burst, in the watcher's goroutine.
 	OnBurst func(Burst)
 
@@ -93,24 +75,15 @@ const openWait = time.Minute
 
 // Watch writes the empty items/changed (no change yet) and starts the watcher on x.
 func Watch(x *Index, o WatchOptions) (*Watcher, error) {
-	if x == nil || o.Port == nil || o.Tree == nil || o.Clock == nil {
-		return nil, errors.New("items: Watch needs an index, a port, the working tree and a clock")
-	}
-	if o.Session == "" {
-		o.Session = "se"
-	}
-	if o.Window <= 0 {
-		o.Window = Window
-	}
-	w := &Watcher{x: x, o: o, c: &client{o: Options{Port: o.Port, Tree: o.Tree, Session: o.Session}},
+	w := &Watcher{x: x, o: o, c: &client{o: o.Options},
 		src: o.Source, seen: map[string]string{}, waits: map[uint64]chan error{}, stop: make(chan struct{}), done: make(chan struct{})}
 	x.mu.RLock()
 	for p, e := range x.entries {
 		w.seen[p] = e.Hash
 	}
 	x.mu.RUnlock()
-	if err := o.Port.Write(ChangedName); err != nil {
-		return nil, fmt.Errorf("items: write %s: %w", ChangedName, err)
+	if err := o.Port.Write(items.ChangedName); err != nil {
+		return nil, fmt.Errorf("items: write %s: %w", items.ChangedName, err)
 	}
 	if o.Reporter != nil {
 		w.untold = o.Reporter.Index(x) != nil // the index is there without them, and the next burst tells them
@@ -135,12 +108,12 @@ func (w *Watcher) Fresh() error {
 	n, got := w.last, make(chan error, 1)
 	w.waits[n] = got
 	w.marks.Unlock()
+	defer func() {
+		w.marks.Lock()
+		delete(w.waits, n)
+		w.marks.Unlock()
+	}()
 	if src != nil {
-		defer func() {
-			w.marks.Lock()
-			delete(w.waits, n)
-			w.marks.Unlock()
-		}()
 		if src.Mark(n) == nil {
 			select {
 			case err := <-got:
@@ -176,22 +149,20 @@ func (w *Watcher) run() {
 	defer close(w.done)
 	src := w.o.Source
 	for {
-		if src != nil {
-			w.follow(src)
-			if w.o.Moved != nil && !w.stopped() && !src.Here() {
-				w.moved.Store(true)
-				w.use(nil)
-				_ = src.Close()
-				go w.o.Moved()
-				return
-			}
-		}
+		ended := src != nil && w.follow(src)
 		if w.o.Open == nil {
 			return
+		}
+		if ended && w.o.Moved != nil && !src.Here() {
+			w.moved.Store(true)
 		}
 		w.use(nil)
 		if src != nil {
 			_ = src.Close()
+		}
+		if w.moved.Load() && w.o.Moved != nil {
+			go w.o.Moved()
+			return
 		}
 		select {
 		case <-w.stop:
@@ -203,16 +174,6 @@ func (w *Watcher) run() {
 		if b := w.flush(nil, true, false); w.o.OnBurst != nil {
 			w.o.OnBurst(b)
 		}
-	}
-}
-
-// stopped says whether Close was called.
-func (w *Watcher) stopped() bool {
-	select {
-	case <-w.stop:
-		return true
-	default:
-		return false
 	}
 }
 
@@ -231,8 +192,8 @@ func (w *Watcher) use(src sio.Watcher) {
 	w.src = src
 }
 
-// follow takes the changes of src in until Close, or until src ends.
-func (w *Watcher) follow(source sio.Watcher) {
+// follow takes the changes of src in until Close, or until src ends: then it says so.
+func (w *Watcher) follow(source sio.Watcher) (ended bool) {
 	pending, lost, failed := map[string]bool{}, false, false
 	var timer <-chan time.Time
 	arm := func(d time.Duration) {
@@ -272,10 +233,10 @@ func (w *Watcher) follow(source sio.Watcher) {
 	for {
 		select {
 		case <-w.stop:
-			return
+			return false
 		case c, ok := <-src:
 			if !ok {
-				return
+				return true
 			}
 			if c.Mark > 0 { // a Fresh waits: the burst ends now
 				w.reached(c.Mark, flush(true))
@@ -284,20 +245,18 @@ func (w *Watcher) follow(source sio.Watcher) {
 			add(c)
 			if timer == nil || failed {
 				failed = false
-				arm(w.o.Window)
+				arm(items.Window)
 			}
 		case <-timer:
 			// The events that are queued now belong to this burst.
-		drain:
-			for {
+			for more := true; more; {
 				select {
 				case c, ok := <-src:
-					if !ok {
-						break drain
+					if more = ok; ok {
+						add(c)
 					}
-					add(c)
 				default:
-					break drain
+					more = false
 				}
 			}
 			err := flush(len(marks) > 0)
@@ -323,49 +282,41 @@ func (w *Watcher) flush(pending map[string]bool, lost, waited bool) Burst {
 	paths, also := map[string]bool{}, map[string]bool{}
 	follow := func(p string) bool { return w.o.Also != nil && w.o.Also(p) }
 	var others []string // the paths that are no Markdown
-	for p := range pending {
-		if strings.HasPrefix(p, ".git/") {
-			continue
-		}
-		if markdown(p) {
+	take := func(p string, named bool) {
+		switch {
+		case strings.HasPrefix(p, ".git/"):
+		case markdown(p):
 			paths[p] = true
-			continue
+		default:
+			others = append(others, p)
+			if named && follow(p) {
+				also[p] = true
+			}
 		}
-		others = append(others, p)
-		if follow(p) {
-			also[p] = true
-		}
+	}
+	for p := range pending {
+		take(p, true)
 	}
 	w.x.mu.RLock()
 	base := w.x.base
 	working := slices.Collect(maps.Keys(w.x.working))
 	known := slices.Collect(maps.Keys(w.x.journal.paths))
 	w.x.mu.RUnlock()
-	var moved map[string]bool // the paths that differ from the base; asked once per burst at most
-	changedAtBase := func() map[string]bool {
-		if moved == nil {
-			moved = w.c.pathSet("changed", at(base), fail)
+	// The paths that differ from the base, and those at the base: each is asked once per burst at most.
+	moved := sync.OnceValue(func() map[string]bool { return w.c.pathSet("changed", at(base), fail) })
+	atBase := sync.OnceValue(func() map[string]bool {
+		if base == "" { // the first commit can come with the file in one burst, or there is none yet
+			return w.c.pathSet("files", at(base), func(error) {})
 		}
-		return moved
-	}
+		return w.c.pathSet("files", base, fail)
+	})
 	if lost {
 		b.Rescan = true
-		for p := range changedAtBase() {
-			if markdown(p) {
-				paths[p] = true
-				continue
-			}
-			others = append(others, p)
-			if follow(p) {
-				also[p] = true
-			}
+		for p := range moved() {
+			take(p, true)
 		}
 		for _, p := range append(working, known...) {
-			if markdown(p) {
-				paths[p] = true
-			} else {
-				others = append(others, p)
-			}
+			take(p, false)
 		}
 		for p := range w.seen { // a file that is as in the base again is in no list of Git
 			if !markdown(p) {
@@ -374,11 +325,11 @@ func (w *Watcher) flush(pending map[string]bool, lost, waited bool) Burst {
 		}
 	}
 
-	var put []Entry
-	var fresh []Entry // paths not in the index: Git decides whether they are items (not ignored)
+	var apply []Entry
+	var news []msg.Message
 	for _, p := range slices.Sorted(maps.Keys(paths)) {
 		data, err := tree.Read(p)
-		_, known := w.x.Get(p)
+		was, known := w.x.Get(p)
 		if errors.Is(err, sio.ErrNotFound) {
 			if known {
 				b.Gone = append(b.Gone, p)
@@ -394,54 +345,29 @@ func (w *Watcher) flush(pending map[string]bool, lost, waited bool) Burst {
 			continue
 		}
 		b.Read++
-		e := parse(p, data)
-		if known {
-			put = append(put, e)
-		} else {
-			fresh = append(fresh, e)
+		if !known && !moved()[p] && !atBase()[p] {
+			continue // Git ignores it: it is no item
 		}
-	}
-	if len(fresh) > 0 {
-		ok := changedAtBase()
-		var atBase map[string]bool
-		for _, e := range fresh {
-			if !ok[e.Path] && atBase == nil {
-				said := fail
-				if base == "" { // the first commit can come with the file in one burst, or there is none yet
-					said = func(error) {}
-				}
-				atBase = w.c.pathSet("files", at(base), said)
-			}
-			if ok[e.Path] || atBase[e.Path] {
-				put = append(put, e)
-			}
-		}
-	}
-
-	var apply []Entry
-	var items []msg.Message
-	for _, e := range put {
-		if h, ok := w.x.Hash(e.Path); !ok || h != e.Hash {
+		e := items.Parse(p, data)
+		if was.Hash != e.Hash {
 			apply = append(apply, e)
 		}
-		if w.seen[e.Path] == e.Hash {
-			continue
+		if w.seen[p] != e.Hash {
+			w.seen[p] = e.Hash
+			b.Changed = append(b.Changed, p)
+			news = append(news, answer(e)) // a file with no template is an item too (IT3.2)
 		}
-		w.seen[e.Path] = e.Hash
-		b.Changed = append(b.Changed, e.Path)
-		items = append(items, answer(e)) // a file with no template is an item too (IT3.2)
 	}
 	for _, p := range slices.Sorted(maps.Keys(also)) {
 		data, err := tree.Read(p) // a file that is gone has the hash of no bytes
-		h := sha256.Sum256(data)
-		at := hex.EncodeToString(h[:])
+		at := items.HashOf(data)
 		if err == nil && w.seen[p] == at {
 			continue
 		}
 		if w.seen[p] = at; err != nil {
 			delete(w.seen, p) // its next text is a change, an empty one too
 		}
-		items = append(items, &msg.Item{Path: p, Hash: at, Fields: map[string]any{}})
+		news = append(news, &msg.Item{Path: p, Hash: at, Fields: map[string]any{}})
 	}
 	w.x.apply(apply, b.Gone)
 	w.x.mu.Lock()
@@ -457,12 +383,12 @@ func (w *Watcher) flush(pending map[string]bool, lost, waited bool) Burst {
 	if w.o.Reporter != nil && (w.untold || len(apply) > 0 || len(b.Gone) > 0 || slices.ContainsFunc(others, templatesRestOn)) {
 		err := w.o.Reporter.Index(w.x)
 		if w.untold = err != nil; w.untold {
-			fail(fmt.Errorf("items: write %s: %w", FindingsName, err))
+			fail(fmt.Errorf("items: write %s: %w", items.FindingsName, err))
 		}
 	}
-	if len(items) > 0 {
-		if err := w.o.Port.Write(ChangedName, items...); err != nil {
-			fail(fmt.Errorf("items: write %s: %w", ChangedName, err))
+	if len(news) > 0 {
+		if err := w.o.Port.Write(items.ChangedName, news...); err != nil {
+			fail(fmt.Errorf("items: write %s: %w", items.ChangedName, err))
 		}
 	}
 	return b
@@ -476,66 +402,11 @@ func (w *Watcher) tell() error {
 	if mark == w.told {
 		return nil
 	}
-	if err := w.o.Port.Write(FilesName, &msg.State{Kind: "files", Values: map[string]any{FieldMark: mark}}); err != nil {
-		return fmt.Errorf("items: write %s: %w", FilesName, err)
+	if err := w.o.Port.Write(items.FilesName, &msg.State{Kind: "files", Values: map[string]any{items.FieldMark: mark}}); err != nil {
+		return fmt.Errorf("items: write %s: %w", items.FilesName, err)
 	}
 	w.told = mark
 	return nil
-}
-
-// apply puts the entries in the index and takes the gone paths out, as one change. A path from the working tree
-// differs from the base until the next re-base. No entry and no path: no change.
-func (x *Index) apply(es []Entry, gone []string) {
-	if len(es) == 0 && len(gone) == 0 {
-		return
-	}
-	x.mu.Lock()
-	defer x.mu.Unlock()
-	x.gen++
-	var both []*Entry // the entries before the change and after it
-	for i := range es {
-		both = append(both, x.entries[es[i].Path], &es[i])
-	}
-	for _, p := range gone {
-		both = append(both, x.entries[p])
-	}
-	defer x.idsMoved(both)()
-	for i := range es {
-		x.put(&es[i])
-		x.working[es[i].Path] = true
-	}
-	for _, p := range gone {
-		x.drop(p)
-		x.working[p] = true
-	}
-}
-
-// kept is a derived value and the generation of the index it was computed at.
-type kept struct {
-	gen uint64
-	val any
-}
-
-// State gives the derived value of key (Q21.e). compute runs when the index changed since the value was kept, or
-// when no value is kept; else the kept value comes back. compute reads the index; it must not change it.
-func (x *Index) State(key string, compute func() any) any {
-	x.mu.RLock()
-	gen := x.gen
-	k, ok := x.states[key]
-	x.mu.RUnlock()
-	if ok && k.gen == gen {
-		return k.val
-	}
-	v := compute()
-	x.mu.Lock()
-	if x.states == nil {
-		x.states = map[string]kept{}
-	}
-	if x.gen == gen { // a change during compute: do not keep a value of the old index
-		x.states[key] = kept{gen, v}
-	}
-	x.mu.Unlock()
-	return v
 }
 
 // pathSet gives the paths of vc/read op at ref as a set. A failed vc/read goes to fail and gives the empty set.

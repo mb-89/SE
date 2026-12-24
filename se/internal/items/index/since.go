@@ -1,4 +1,4 @@
-package items
+package index
 
 // This file answers files/since: which files of the project changed after a change that the caller names, and which IDs
 // came or went with them. The index is the one follower of the files. Who keeps something per file asks here, and
@@ -13,32 +13,13 @@ import (
 	"strings"
 
 	"se/internal/io/files"
+	"se/internal/items"
 	"se/internal/msg"
 	"se/internal/vc"
 )
 
-const (
-	// SinceName is the request for the changes after a mark.
-	SinceName = "files/since"
-	// FilesName is the value that holds the mark of the last change.
-	FilesName = "files/changed"
-	// FieldMark is the mark in the value of FilesName.
-	FieldMark = "mark"
-)
-
 // most is the most paths that the journal holds, such as those of a build into a folder that Git ignores.
 const most = 20000
-
-// Changes is the answer of files/since.
-type Changes struct {
-	Mark  string   `json:"mark"`            // the last change: name it in the next ask
-	Paths []string `json:"paths"`           // the files that changed, came or went; a file of a lost event may have its old bytes
-	IDs   []string `json:"ids"`             // the IDs that came or went
-	Twice []string `json:"twice"`           // the IDs, in their normal form, whose items changed while two or more name them
-	All   bool     `json:"all"`             // the paths are too many to name: each file may have changed
-	New   bool     `json:"new"`             // the index does not know the mark: nothing that was known before holds
-	Files []byte   `json:"files,omitempty"` // the bytes of these files, for files.Learn: the asker opens none of them again
-}
 
 // journal notes for each path and ID the number of its last change since the index started.
 type journal struct {
@@ -71,11 +52,11 @@ func (j *journal) moved(ps ...string) {
 }
 
 // Since gives the changes after mark; "" stands for no mark.
-func (x *Index) Since(mark string) Changes {
+func (x *Index) Since(mark string) items.Changes {
 	x.mu.RLock()
 	defer x.mu.RUnlock()
 	j := &x.journal
-	out := Changes{Mark: j.mark()}
+	out := items.Changes{Mark: j.mark()}
 	start, num, _ := strings.Cut(mark, ".")
 	n, err := strconv.ParseUint(num, 10, 64)
 	if start != j.start || err != nil {
@@ -83,13 +64,14 @@ func (x *Index) Since(mark string) Changes {
 		return out
 	}
 	after := func(m map[string]uint64) []string {
-		return slices.Sorted(func(yield func(string) bool) {
-			for k, at := range m {
-				if at > n && !yield(k) {
-					return
-				}
+		var out []string
+		for k, at := range m {
+			if at > n {
+				out = append(out, k)
 			}
-		})
+		}
+		slices.Sort(out)
+		return out
 	}
 	out.Paths, out.IDs, out.Twice, out.All = after(j.paths), after(j.ids), after(j.twice), n < j.floor
 	return out
@@ -113,10 +95,10 @@ func (x *Index) idsMoved(es []*Entry) (after func()) {
 		if e == nil {
 			continue
 		}
-		for _, id := range e.defines() {
+		for _, id := range defines(e) {
 			held[id] = len(x.ids[id]) > 0
 		}
-		if e.names() {
+		if names(e) {
 			id := vc.NormalID(e.Named)
 			named[id] = slices.Clone(x.items[id])
 		}
@@ -138,15 +120,15 @@ func (x *Index) idsMoved(es []*Entry) (after func()) {
 
 // since answers files/since.
 func (s *Server) since(r *msg.Request) ([]msg.Message, error) {
-	if err := args(r, nil, []string{FieldMark}); err != nil {
+	if err := args(r, nil, []string{items.FieldMark}); err != nil {
 		return nil, err
 	}
-	mark, _ := r.Args[FieldMark].(string)
+	mark, _ := r.Args[items.FieldMark].(string)
 	ch := s.x.Since(mark)
 	ps := ch.Paths
 	if ch.New { // each file may have changed: what this process had to open, it changed since the last run
 		ps = files.Opened(s.tree)
 	}
 	ch.Files = files.Share(s.tree, ps)
-	return Record(SinceName, ch)
+	return items.Record(items.SinceName, ch)
 }

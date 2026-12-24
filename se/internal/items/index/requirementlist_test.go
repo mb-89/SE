@@ -1,4 +1,4 @@
-package items
+package index
 
 import (
 	"encoding/json"
@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"se/internal/cli"
+	"se/internal/items"
 	"se/internal/msg"
 )
 
@@ -23,13 +24,13 @@ func pumps() map[string]string {
 }
 
 func askRequirements(args map[string]any) *msg.Request {
-	return &msg.Request{Kind: RequirementsName, Args: args, Actor: "person"}
+	return &msg.Request{Kind: items.RequirementsName, Args: args, Actor: "person"}
 }
 
 // The contract example: the list has the count, then one line each.
 func TestContractItemsRequirements(t *testing.T) {
 	s := newServer(t, requirements(), false)
-	ms, err := s.hub.AskAs(cli.ModuleName, RequirementsName, contract(t, RequirementsName, "examples", "the interface requirements as a list"))
+	ms, err := s.hub.AskAs(cli.ModuleName, items.RequirementsName, contract(t, items.RequirementsName, "examples", "the interface requirements as a list"))
 	if err != nil || len(ms) != 1 || cli.Show(ms[0]) != "2 of 3 requirements\nIF4\nQ21" {
 		t.Fatalf("%v %v", ms, err)
 	}
@@ -43,7 +44,7 @@ func TestRequirementsByFilter(t *testing.T) {
 	s := newServer(t, pumps(), false)
 	show := func(args map[string]any) string {
 		t.Helper()
-		ms, err := s.hub.AskAs(cli.ModuleName, RequirementsName, askRequirements(args))
+		ms, err := s.hub.AskAs(cli.ModuleName, items.RequirementsName, askRequirements(args))
 		if err != nil || len(ms) != 1 {
 			t.Fatalf("%v: %v %v", args, ms, err)
 		}
@@ -77,10 +78,10 @@ func TestRequirementsByFilter(t *testing.T) {
 	if got := show(map[string]any{"filter": "phases: 9", "json": true}); got != "[]" {
 		t.Errorf("json with no match: %q; want an empty list", got)
 	}
-	if _, err := s.hub.AskAs(cli.ModuleName, RequirementsName, askRequirements(map[string]any{"filter": "(kind: quality"})); err == nil || !strings.Contains(err.Error(), "cannot be read") {
+	if _, err := s.hub.AskAs(cli.ModuleName, items.RequirementsName, askRequirements(map[string]any{"filter": "(kind: quality"})); err == nil || !strings.Contains(err.Error(), "cannot be read") {
 		t.Errorf("a broken filter: %v", err)
 	}
-	if ms, err := newServer(t, map[string]string{"notes/plain.md": "x\n"}, false).hub.AskAs(cli.ModuleName, RequirementsName, askRequirements(nil)); err != nil || !strings.Contains(cli.Show(ms[0]), "no page has the template requirement") {
+	if ms, err := newServer(t, map[string]string{"notes/plain.md": "x\n"}, false).hub.AskAs(cli.ModuleName, items.RequirementsName, askRequirements(nil)); err != nil || !strings.Contains(cli.Show(ms[0]), "no page has the template requirement") {
 		t.Errorf("a project without such a page: %v %v", ms, err)
 	}
 }

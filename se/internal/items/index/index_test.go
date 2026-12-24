@@ -1,4 +1,4 @@
-package items
+package index
 
 import (
 	"crypto/sha256"
@@ -20,6 +20,7 @@ import (
 	"se/internal/io/osdoor"
 	"se/internal/io/statedir"
 	"se/internal/io/vcs"
+	"se/internal/items"
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/resolve"
@@ -383,6 +384,41 @@ func TestRestartRebuilds(t *testing.T) {
 	})
 }
 
+// headless is the port of an element whose Git does not name the head commit.
+type headless struct{ sio.HubPort }
+
+func (p headless) Call(name string, ask msg.Message) ([]msg.Message, error) {
+	if r, ok := ask.(*msg.Request); ok && r.Args["op"] == "head" {
+		return nil, errors.New("git hangs")
+	}
+	return p.HubPort.Call(name, ask)
+}
+
+// Git fails while a start moves the base: the index is right on the old one, and the next start moves it.
+func TestAStartThatCannotMoveItsBaseKeepsIt(t *testing.T) {
+	w := newWorld(t)
+	for i := range 60 {
+		w.seed(fmt.Sprintf("docs/I%d.md", i), item(fmt.Sprintf("I%d", i), "Item", ""))
+	}
+	w.commit()
+	w.start()
+	for i := range 60 {
+		w.seed(fmt.Sprintf("docs/I%d.md", i), item(fmt.Sprintf("I%d", i), "Edited", ""))
+	}
+	w.commit()
+	o := w.opts()
+	o.Port = headless{w.port}
+	x, s, err := Start(o)
+	if err != nil || s.Rebuilt || s.Read != 60 || !strings.Contains(s.Warning, "git hangs") {
+		t.Fatalf("stats %+v, %v; want a reconcile of the 60 paths, and the warning", s, err)
+	}
+	equalFresh(t, w, x)
+	w.start()
+	if _, s := w.start(); s.Rebuilt || s.Read != 0 {
+		t.Errorf("a restart on the new base: %+v; want no read", s)
+	}
+}
+
 // T9 (IF3.a, IF3.b): a link check over a sample project.
 func TestLinkCheck(t *testing.T) {
 	w := newWorld(t)
@@ -612,8 +648,8 @@ func costQueries(t *testing.T, budget time.Duration, qs []query) {
 // needleIndex gives the index of 50,000 items where R31337 holds the word quokka.
 func needleIndex() *Index {
 	es := fiftyThousand(50000)
-	es[31337] = parse("docs/R31337.md", []byte(item("R31337", "Requirement", "The needle word is quokka.")))
-	return fromEntries(es)
+	es[31337] = items.Parse("docs/R31337.md", []byte(item("R31337", "Requirement", "The needle word is quokka.")))
+	return newIndex(es...)
 }
 
 // indexQueries are the queries of T11 (TestQueriesAtFiftyThousand, and the overhaul).

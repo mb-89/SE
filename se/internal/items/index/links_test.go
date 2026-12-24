@@ -1,4 +1,4 @@
-package items
+package index
 
 import (
 	"fmt"
@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"se/internal/items"
 )
 
 // sample is a small project with links of every form IT1.1 resolves.
@@ -19,9 +21,9 @@ func sample() *Index {
 		"docs/c.md":       "---\nid: c2\n---\nA second c, so the name c is not one file's.\n",
 		"notes/lonely.md": "No front matter, no links.\n",
 	} {
-		es = append(es, parse(p, []byte(text)))
+		es = append(es, items.Parse(p, []byte(text)))
 	}
-	return fromEntries(es)
+	return newIndex(es...)
 }
 
 // K1: links both ways on a sample project.
@@ -29,30 +31,30 @@ func TestLinksBothWays(t *testing.T) {
 	x := sample()
 	l := func(from, target, to string) Link { return Link{From: from, Target: target, To: to} }
 	for _, c := range []struct {
-		path     string
-		from, to []Link
+		path string
+		from []Link
+		to   []any
 	}{
 		{"docs/a.md",
 			[]Link{l("docs/a.md", "docs/b.md", "docs/b.md"), l("docs/a.md", "docs/c", "docs/c.md"),
 				l("docs/a.md", "C-id", "docs/sub/c.md"), l("docs/a.md", "A", "docs/a.md"),
 				l("docs/a.md", "nowhere", "")},
-			[]Link{l("docs/a.md", "A", "docs/a.md"), l("docs/b.md", "docs/a#part|the start", "docs/a.md")}},
+			linksOf("docs/a.md", "docs/b.md")},
 		{"docs/b.md",
 			[]Link{l("docs/b.md", "docs/a#part|the start", "docs/a.md"), l("docs/b.md", "docs/sub/c", "docs/sub/c.md"),
 				l("docs/b.md", "docs/sub/c", "docs/sub/c.md"), l("docs/b.md", "c", ""),
 				l("docs/b.md", "lonely", "notes/lonely.md")},
-			[]Link{l("docs/a.md", "docs/b.md", "docs/b.md")}},
-		{"docs/c.md", nil, []Link{l("docs/a.md", "docs/c", "docs/c.md")}},
-		{"docs/sub/c.md", nil, []Link{l("docs/a.md", "C-id", "docs/sub/c.md"),
-			l("docs/b.md", "docs/sub/c", "docs/sub/c.md"), l("docs/b.md", "docs/sub/c", "docs/sub/c.md")}},
-		{"notes/lonely.md", nil, []Link{l("docs/b.md", "lonely", "notes/lonely.md")}},
+			linksOf("docs/a.md")},
+		{"docs/c.md", nil, linksOf("docs/a.md")},
+		{"docs/sub/c.md", nil, linksOf("docs/a.md", "docs/b.md", "docs/b.md")},
+		{"notes/lonely.md", nil, linksOf("docs/b.md")},
 		{"docs/missing.md", nil, nil},
 	} {
 		from, to := x.Links(c.path), x.Backlinks(c.path)
 		if !reflect.DeepEqual(norm(from), norm(c.from)) {
 			t.Errorf("links from %s:\n got %v\nwant %v", c.path, from, c.from)
 		}
-		if !reflect.DeepEqual(norm(to), norm(c.to)) {
+		if !reflect.DeepEqual(to, c.to) {
 			t.Errorf("links to %s:\n got %v\nwant %v", c.path, to, c.to)
 		}
 	}
@@ -69,17 +71,16 @@ func norm(ls []Link) []Link {
 // K2: the backlinks follow a change of an item.
 func TestBacklinksFollowAPut(t *testing.T) {
 	x := sample()
-	x.apply([]Entry{parse("docs/a.md", []byte("---\nid: A\n---\nNow only [[B]].\n"))}, nil)
-	if to := x.Backlinks("docs/sub/c.md"); len(to) != 2 || to[0].From != "docs/b.md" {
+	x.apply([]Entry{items.Parse("docs/a.md", []byte("---\nid: A\n---\nNow only [[B]].\n"))}, nil)
+	if to := x.Backlinks("docs/sub/c.md"); !reflect.DeepEqual(to, linksOf("docs/b.md", "docs/b.md")) {
 		t.Errorf("links to docs/sub/c.md after the put: %v; want the two of docs/b.md", to)
 	}
-	want := []Link{{From: "docs/a.md", Target: "B", To: "docs/b.md"}}
+	want := linksOf("docs/a.md")
 	if to := x.Backlinks("docs/b.md"); !reflect.DeepEqual(to, want) {
 		t.Errorf("links to docs/b.md after the put: %v; want %v", to, want)
 	}
-	x.apply([]Entry{parse("notes/new.md", []byte("A new note on [[lonely]].\n"))}, nil)
-	want = []Link{{From: "docs/b.md", Target: "lonely", To: "notes/lonely.md"},
-		{From: "notes/new.md", Target: "lonely", To: "notes/lonely.md"}}
+	x.apply([]Entry{items.Parse("notes/new.md", []byte("A new note on [[lonely]].\n"))}, nil)
+	want = linksOf("docs/b.md", "notes/new.md")
 	if to := x.Backlinks("notes/lonely.md"); !reflect.DeepEqual(to, want) {
 		t.Errorf("links to notes/lonely.md after a new item: %v; want %v", to, want)
 	}
@@ -88,7 +89,7 @@ func TestBacklinksFollowAPut(t *testing.T) {
 // K3: an index made from the saved entries gives the same backlinks.
 func TestBacklinksAfterRestart(t *testing.T) {
 	x := sample()
-	y := fromEntries(x.All())
+	y := newIndex(x.All()...)
 	for _, e := range x.All() {
 		if a, b := x.Backlinks(e.Path), y.Backlinks(e.Path); !reflect.DeepEqual(a, b) {
 			t.Errorf("links to %s: %v before, %v after", e.Path, a, b)
@@ -103,8 +104,8 @@ func TestBacklinksAreCopies(t *testing.T) {
 	if len(to) == 0 {
 		t.Fatal("no links to docs/sub/c.md")
 	}
-	to[0].From = "changed"
-	if again := x.Backlinks("docs/sub/c.md"); again[0].From == "changed" {
+	to[0] = "changed"
+	if again := x.Backlinks("docs/sub/c.md"); again[0] == "changed" {
 		t.Error("a change of an answer changed the index")
 	}
 }
@@ -119,7 +120,7 @@ func TestLinksBothWaysAtFiftyThousand(t *testing.T) {
 	const n, hub = 50000, 5000
 	const budget = 100 * time.Millisecond
 	t.Parallel()
-	costQueries(t, budget/2, linkQueries(fromEntries(linkEntries(n, hub)), hub))
+	costQueries(t, budget/2, linkQueries(newIndex(linkEntries(n, hub)...), hub))
 }
 
 // linkEntries gives n entries with three links each; every n/hub-th entry also links to HUB, entry 0.
@@ -135,7 +136,7 @@ func linkEntries(n, hub int) []Entry {
 		if i == 0 {
 			id = "HUB"
 		}
-		es = append(es, parse(fmt.Sprintf("docs/R%d.md", i), []byte(item(id, "Requirement", text))))
+		es = append(es, items.Parse(fmt.Sprintf("docs/R%d.md", i), []byte(item(id, "Requirement", text))))
 	}
 	return es
 }

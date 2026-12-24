@@ -133,7 +133,7 @@ func newDay(t *testing.T, from string) day {
 		}
 		git("checkout", "-qB", "main")
 		git("remote", "remove", "origin")
-		code, text = "se/internal/items/watch.go", "STORY.md"
+		code, text = "se/internal/items/index/watch.go", "STORY.md"
 	} else {
 		put(in(".gitignore"), "/.se/\n/tests/now\n")
 		put(in("tests/now"), "start")

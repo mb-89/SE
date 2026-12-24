@@ -1,4 +1,4 @@
-package items
+package index
 
 import (
 	"fmt"
@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"se/internal/errid"
 	"se/internal/testkit/golden"
 )
 
@@ -15,7 +16,7 @@ import (
 func samples(t *testing.T) map[string]string {
 	t.Helper()
 	file := func(name string) string {
-		b, err := os.ReadFile("../sedoc/testdata/items/" + name)
+		b, err := os.ReadFile("../../sedoc/testdata/items/" + name)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -116,7 +117,7 @@ func TestSameFindingsThroughTheGate(t *testing.T) {
 	byItem := map[string][]string{}
 	for _, id := range ids(fs) {
 		f := fs[id]
-		if strings.HasPrefix(id, RuleFieldValue) || strings.HasPrefix(id, RuleFieldUnknown) || strings.HasPrefix(id, RuleFieldMissing) || strings.HasPrefix(id, RuleTemplateUnknown) || strings.HasPrefix(id, RuleFacet) {
+		if strings.HasPrefix(id, string(errid.ItemsFieldValue)) || strings.HasPrefix(id, string(errid.ItemsFieldUnknown)) || strings.HasPrefix(id, string(errid.ItemsFieldMissing)) || strings.HasPrefix(id, string(errid.ItemsTemplateUnknown)) || strings.HasPrefix(id, string(errid.ItemsFacet)) {
 			q5(t, f)
 			name := strings.TrimSuffix(strings.TrimPrefix(f.Path, "docs/"), ".md")
 			byItem[name] = append(byItem[name], fmt.Sprintf("  %s, line %d\n    cause: %s\n    expectation: %s\n    remedy: %s\n", id, f.Line, f.Cause, f.Expectation, f.Remedy))
@@ -153,7 +154,7 @@ func TestSameFindingsThroughTheGate(t *testing.T) {
 
 func sampleReporter(t *testing.T, w *world) *Reporter {
 	t.Helper()
-	rep := NewReporter(w.port)
+	rep := NewReporter(w.port, w.tree)
 	return rep
 }
 
@@ -162,8 +163,8 @@ func sampleReporter(t *testing.T, w *world) *Reporter {
 func TestItemOfAProjectsOwnTemplate(t *testing.T) {
 	const cue = "template: {name: \"requirement\", version: \"1.0.0\", extends: \"se-std/item/requirement\"}\n\n#Requirement: open & {\n\towner!: string & !=\"\"\n}\n"
 	for what, c := range map[string]struct{ cue, id, cause string }{
-		"one more field": {cue, RuleFieldMissing + "@docs/F44.md#owner", "owner is missing; the template Requirement requires it"},
-		"a wrong one":    {strings.Replace(cue, "owner!: string & !=\"\"", "why: int", 1), RuleTemplateUnknown + "@docs/F44.md", "contradicts"},
+		"one more field": {cue, string(errid.ItemsFieldMissing) + "@docs/F44.md#owner", "owner is missing; the template Requirement requires it"},
+		"a wrong one":    {strings.Replace(cue, "owner!: string & !=\"\"", "why: int", 1), string(errid.ItemsTemplateUnknown) + "@docs/F44.md", "contradicts"},
 	} {
 		w := newWorld(t)
 		w.seed("docs/F44.md", samples(t)["F44"])
@@ -171,8 +172,7 @@ func TestItemOfAProjectsOwnTemplate(t *testing.T) {
 		w.seed("templates/requirement/content.cue", c.cue)
 		w.commit()
 		x, _ := w.start()
-		rep := NewReporter(w.port)
-		rep.Tree(w.tree)
+		rep := NewReporter(w.port, w.tree)
 		r := watchWith(t, w, x, rep)
 		fs, _ := r.findings()
 		if !slices.Equal(ids(fs), []string{c.id}) || !strings.Contains(fs[c.id].Cause, c.cause) {
