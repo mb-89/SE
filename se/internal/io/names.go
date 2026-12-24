@@ -19,14 +19,12 @@ type (
 	Holder      = port.Holder
 	Hub         = port.Hub
 	HubPort     = port.HubPort
-	InRepo      = port.InRepo
 	Late        = port.Late
 	Lines       = port.Lines
 	Mark        = port.Mark
 	Moved       = port.Moved
 	OS          = port.OS
 	Proc        = port.Proc
-	Process     = port.Process
 	Procs       = port.Procs
 	Programs    = port.Programs
 	RecordNames = port.RecordNames
@@ -36,7 +34,6 @@ type (
 	Repo        = port.Repo
 	Result      = port.Result
 	Sent        = port.Sent
-	Stream      = port.Stream
 	Tag         = port.Tag
 	Text        = port.Text
 	Trailer     = port.Trailer
@@ -46,20 +43,17 @@ type (
 )
 
 const (
-	FlowTool        = port.FlowTool
-	Foreign         = port.Foreign
-	GetObs          = port.GetObs
-	HubDirEnv       = port.HubDirEnv
-	HubTokenEnv     = port.HubTokenEnv
-	HubWorkspaceEnv = port.HubWorkspaceEnv
-	LocalFile       = port.LocalFile
-	MarkLine        = port.MarkLine
-	Marked          = port.Marked
-	ObsStyleBranch  = port.ObsStyleBranch
-	ProjectFile     = port.ProjectFile
-	ScratchDir      = port.ScratchDir
-	ScriptsDir      = port.ScriptsDir
-	Unmarked        = port.Unmarked
+	FlowTool    = port.FlowTool
+	Foreign     = port.Foreign
+	GetObs      = port.GetObs
+	HubDirEnv   = port.HubDirEnv
+	LocalFile   = port.LocalFile
+	MarkLine    = port.MarkLine
+	Marked      = port.Marked
+	ProjectFile = port.ProjectFile
+	ScratchDir  = port.ScratchDir
+	ScriptsDir  = port.ScriptsDir
+	Unmarked    = port.Unmarked
 )
 
 var (
@@ -76,7 +70,6 @@ var (
 	ErrNotMerged      = port.ErrNotMerged
 	ErrTooMuch        = port.ErrTooMuch
 	Forget            = port.Forget
-	From              = port.From
 	HasFlow           = port.HasFlow
 	Home              = port.Home
 	HomeOn            = port.HomeOn
@@ -84,7 +77,9 @@ var (
 	MarkOf            = port.MarkOf
 	NoIdentity        = port.NoIdentity
 	ObsStyle          = port.ObsStyle
+	Origin            = port.Origin
 	ProjectsBelow     = port.ProjectsBelow
+	RepoOf            = port.RepoOf
 	Still             = port.Still
 	Temp              = port.Temp
 	WingetID          = port.WingetID
