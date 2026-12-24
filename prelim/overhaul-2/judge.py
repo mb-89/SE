@@ -112,9 +112,10 @@ def goals(was, g, stage):
 
 def measure(a, b, flow, name, stage):
     g = groups()[name]
-    log, to = debt.commits(a), moved(a, b)
-    was = numbers(a, flow, g, log)
-    now = numbers(b, flow, g, [[to.get(p, p) for p in c] for c in log])
+    import fair   # each old change counts where the changed part stands now: a file that was split does not drop out
+    first = fair.Tree(a, a)
+    was = numbers(a, flow, g, fair.fair(a, first, first)[0])
+    now = numbers(b, flow, g, fair.fair(a, fair.Tree(a, b), first)[0])
     less = lambda k, w='group': round(100 * (was[w][k] - now[w][k]) / was[w][k], 1) if was[w][k] else 0.0
     goal = goals(was['group'], g, stage)
     out = {'group': name, 'stage': stage, 'start': was, 'entry': now, 'less_pct': {k: less(k) for k in was['group']}, 'less_pct_all': {k: less(k, 'all') for k in was['all']},

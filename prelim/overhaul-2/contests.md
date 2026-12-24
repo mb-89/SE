@@ -111,6 +111,8 @@ This is what depends on what. In the tournament each group of folders goes throu
 
 - **Number:** `reach_pct`, over the 200 commits before the start. The list stays the same for all entries. At the start 47.7 in SE,
   32.6 in the flow tool. Two heads compare only over the same commits: 16 of 115 commits make a third of the number, so another window gives another number.
+- **The count is fair to a split.** `debt.py` forgets the old changes of a file that was parted or taken away, so an entry that parts a file looked too good. `fair.py` gives
+  each old change to the file that holds the changed part now, and `judge.py measure` uses it.
 - **The goal is half.** Ten known cuts bring a third (`reach.md`, simulated, two of them tried). Half needs a change of the shape, such as parting `sio.IO`: `ports.md`
   has what that brings and costs. So an entry is rated by the points it gains, and not by whether it reaches half.
 - **Allowed:** cut an import that is not needed, turn one round, split what changes often from what everybody needs, join two
