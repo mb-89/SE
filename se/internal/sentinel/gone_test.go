@@ -255,6 +255,37 @@ func TestABranchWithAPullRequest(t *testing.T) {
 	}
 }
 
+// After a squash merge the branch of a card is not merged for Git. Its pull request, which is no longer open, tells it from an issue under way.
+func TestTheBranchOfACardAfterItsMerge(t *testing.T) {
+	f := newFar(t, true)
+	f.notes(`{"answer":{"type":"answer","v":1,"text":"noted n-1","needs_person":false}}`)
+	if v := f.pushTo("origin", "", "", map[string]string{"work/7": "9"}, "work/7"); v.Allow || !strings.Contains(v.Cause, "work/7 is the branch of pull request #9, perhaps open: look first") || !strings.Contains(v.Remedy, "se.why") {
+		t.Errorf("without a reason: %+v; want one stop that names the reason", v)
+	}
+	if v := f.pushTo("origin", "it is merged", "", map[string]string{"work/7": "9"}, "work/7"); !v.Allow {
+		t.Errorf("with a reason: %+v", v)
+	}
+	for pull, want := range map[string]string{"open 9": "the open pull request #9", "": "the branch of an issue"} {
+		if v := f.pushTo("origin", "a reason", "", map[string]string{"work/7": pull}, "work/7"); v.Allow || !strings.Contains(v.Cause, want) || strings.Contains(v.Remedy, "se.why") {
+			t.Errorf("the pull request %q: %+v; want it refused, whatever the reason", pull, v)
+		}
+	}
+	if v := f.pushTo("origin", "a reason", "no answer", nil, "work/7"); v.Allow || !strings.Contains(v.Cause, "no answer") {
+		t.Errorf("a remote that does not answer: %+v; want it refused, and why", v)
+	}
+	x := table{f.e, f.at}
+	x.place.Unhooked = true
+	x.place.Env = map[string]string{"HOME": "/home/p"}
+	if err := errors.Join(f.at.VCS.Checkout("main"), f.at.VCS.CheckoutNew("work/8"), f.at.VCS.Push("origin", "work/8"), f.at.VCS.Fetch("origin", "work/8")); err != nil {
+		t.Fatal(err)
+	}
+	for l, want := range map[string]string{"git push origin :work/7": deleted, "git push origin :work/8": ""} { // past hooks of the repository
+		if got := x.rules("Bash", l); got != want {
+			t.Errorf("%s: %q; want %q", l, got, want)
+		}
+	}
+}
+
 // Git takes names that a shell reads as commands. Each line that SE proposes holds them as one word.
 func TestANameIsOneWordOfTheProposedLine(t *testing.T) {
 	const name, remote = "a;touch${IFS}pwned", "o;rigin"

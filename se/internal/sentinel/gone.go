@@ -42,7 +42,7 @@ func (e *Element) deletes(a *msg.Action, at Place) []msg.Message {
 	stop := func(cause, remedy string) []msg.Message {
 		return e.answer(a, []*msg.Verdict{e.refusal(line.Entry{Rule: deleted, Cause: cause, Remedy: remedy}, at)}, at)
 	}
-	if cause := kept(all, at); cause != "" {
+	if cause := kept(all, silent == "", at); cause != "" {
 		return stop("the push deletes "+cause, leave)
 	}
 	if silent != "" {
@@ -72,8 +72,9 @@ func (e *Element) deletes(a *msg.Action, at Place) []msg.Message {
 // leave is the remedy for a branch that no reason of an agent deletes.
 const leave = "leave this branch, and tell the person, who can delete it; no reason of an agent does"
 
-// kept names the first branch of all that no agent deletes, with what it is; "" for none.
-func kept(all []goes, at Place) string {
+// kept names the first branch of all that no agent deletes, with what it is; "" for none. told says that the remote told its pull requests: a card whose pull
+// request is no longer open was merged by squash, or is given up, and Git does not see either.
+func kept(all []goes, told bool, at Place) string {
 	dev, _, err := at.VCS.DefaultBranch()
 	for _, g := range all {
 		switch {
@@ -81,8 +82,8 @@ func kept(all []goes, at Place) string {
 			return g.name + ", the default branch"
 		case at.Release != nil && g.name == at.Release():
 			return g.name + ", the release branch"
-		case state.CardBranch(g.name) && at.flow(): // a merged one never gets here: the hook of Git lets it go
-			return g.name + ", the branch of an issue: SE does not see its work in the default branch, so it takes the issue as under way"
+		case told && g.pull == "" && state.CardBranch(g.name) && at.flow(): // a merged one never gets here: the hook of Git lets it go
+			return g.name + ", the branch of an issue: SE does not see its work in the default branch, and it has no pull request, so SE takes the issue as under way"
 		case strings.HasPrefix(g.pull, "open "):
 			return g.name + ", the branch of the open pull request #" + strings.TrimPrefix(g.pull, "open ")
 		}
@@ -222,7 +223,7 @@ func (e *Element) unhookedDeletes(r line.Ran, dev string, at Place) (out []line.
 		if strings.HasPrefix(n, "refs/tags/") {
 			continue
 		}
-		cause := kept([]goes{{name: n}}, at)
+		cause := kept([]goes{{name: n}}, false, at)
 		if cause == "" {
 			tip, err := at.VCS.Tip("refs/remotes/" + remote + "/" + n)
 			if err == nil {
