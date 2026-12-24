@@ -102,9 +102,9 @@ type Bridge struct {
 	// Paths keeps the PATH of each open session, by its id: only the start of a session brings it, and an edit needs its
 	// programs. nil: an edit has the daemon's.
 	Paths *sync.Map
-	// Late gives what SE found for the chat after its answers to the edits, once: it goes to the agent with the next answer.
-	// "" for nothing; nil: SE says all at once.
-	Late func(chat string) string
+	// Late gives what SE found for the agent of the chat after its answers to the edits, once: it goes to the agent with the next answer. agent
+	// is the subagent, "" for the agent of the session; all takes that of each subagent too. "" for nothing; nil: SE says all at once.
+	Late func(chat, agent string, all bool) string
 }
 
 // pass gives the default answer: the call goes on.
@@ -166,13 +166,15 @@ func (b Bridge) Route(harness string, body []byte, header func(key string) strin
 }
 
 // withLate gives the answer to the event of body with what Late has for its chat. Only an answer that the agent reads takes
-// it: one to a call that goes on, or to a prompt. The answer is on its way then, so it is not lost with one that came too late.
+// it: one to a call that goes on, or to a prompt. The answer is on its way then, so it is not lost with one that came too late. At a
+// prompt no subagent works in the foreground, so the agent of the session hears what is left of theirs.
 func (b Bridge) withLate(harness, event string, body, answer []byte) []byte {
 	if b.Late == nil || harness != "claude" || !slices.Contains([]string{"PreToolUse", "PostToolUse", "UserPromptSubmit", "SessionStart"}, event) {
 		return answer
 	}
 	var m struct {
 		Session string `json:"session_id"`
+		Agent   string `json:"agent_id"`
 	}
 	var a struct {
 		Decision string `json:"decision"`
@@ -183,7 +185,7 @@ func (b Bridge) withLate(harness, event string, body, answer []byte) []byte {
 	if json.Unmarshal(body, &m) != nil || m.Session == "" || json.Unmarshal(answer, &a) != nil || a.Decision != "" || a.Spec.Permission != "" {
 		return answer
 	}
-	text := b.Late(m.Session)
+	text := b.Late(m.Session, m.Agent, event == "UserPromptSubmit")
 	if text == "" {
 		return answer
 	}

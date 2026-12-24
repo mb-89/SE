@@ -18,6 +18,7 @@ import (
 type extra struct {
 	flags  []string
 	partly bool // only cases of a test run
+	sure   bool // a push or a release rests on the run: go is asked for the packages of this tree, whatever is kept
 }
 
 // flagsOf cuts the arguments of se test at --: what stands behind it is the runner's. -v is short for it.
@@ -140,7 +141,7 @@ const (
 )
 
 // Instead gives the line of se test that does what the test command words does by hand in the folder dir of the repository ("": its top),
-// ready to copy. "" where SE cannot tell: the command names what is not there, or it is no test command.
+// ready to copy. For every test of the project it is se test, which takes what the change touches. "" where SE cannot tell: the command names what is not there, or it is no test command.
 func Instead(x sio.IO, dir string, words []string) string {
 	if len(words) == 0 {
 		return ""
@@ -164,7 +165,7 @@ func Instead(x sio.IO, dir string, words []string) string {
 		return ""
 	}
 	var names, flags []string
-	run := ""
+	run, deep := "", false // deep: a folder with all below it
 	for i := 0; i < len(args); i++ {
 		a := args[i]
 		if !strings.HasPrefix(a, "-") {
@@ -172,7 +173,7 @@ func Instead(x sio.IO, dir string, words []string) string {
 			if lang == "go" && !strings.HasPrefix(a, ".") || !stands(x, p) { // a package by its import path
 				return ""
 			}
-			names = append(names, p)
+			names, deep = append(names, p), deep || strings.HasSuffix(a, "...")
 			continue
 		}
 		name, v, inline := strings.Cut(strings.TrimLeft(a, "-"), "=")
@@ -195,14 +196,17 @@ func Instead(x sio.IO, dir string, words []string) string {
 		names = []string{path.Join(dir, ".")}
 	}
 	if run != "" {
-		if t := testNamed(x, names, run); t != "" {
+		if t := testNamed(x, names, run); t != "" && !deep {
 			names = append(names, t)
 		} else {
 			flags = append([]string{"-run", run}, flags...)
 		}
 	}
 	if len(flags) == 0 && len(names) == 1 && names[0] == "." {
-		return "se test" // only what the change touches
+		return "se test" // what the change touches; the refusal says that se test --all runs every test
+	}
+	if len(names) == 1 && names[0] == "." && len(flags) == 1 && flags[0] == "-v" {
+		return "se test -v"
 	}
 	line := "se test " + cli.Join(names)
 	if i := slices.Index(flags, "-v"); i >= 0 && !slices.Contains(flags, "-args") {
@@ -224,23 +228,41 @@ func stands(x sio.IO, p string) bool {
 	return err == nil
 }
 
-// testNamed gives the pattern run of go as the name of one test, with its cases, when a file of the folders has that test; "" else: a pattern of go
-// can mean many.
+// testNamed gives the pattern run of go as the name of one test, with its cases, when it fits that one test alone in the files of the
+// folders; "" else: TestA fits TestAlso too.
 func testNamed(x sio.IO, folders []string, run string) string {
 	test, sub, _ := strings.Cut(run, "/")
-	test = strings.TrimSuffix(strings.TrimPrefix(test, "^"), "$")
+	fits, err := regexp.Compile(test)
+	if err != nil {
+		return ""
+	}
 	if sub != "" {
 		sub = "/" + sub
 	}
-	if !goName.MatchString(test) {
-		return ""
-	}
+	one := ""
 	for _, dir := range folders {
 		for _, p := range goFiles(x, dir) {
-			if b, err := x.Files.Read(p); err == nil && strings.HasSuffix(p, "_test.go") && strings.Contains(string(b), "func "+test+"(") {
-				return test + sub
+			if !strings.HasSuffix(p, "_test.go") {
+				continue
+			}
+			b, _ := x.Files.Read(p)
+			for _, m := range testFunc.FindAllSubmatch(b, -1) {
+				name := string(m[1])
+				if !fits.MatchString(name) || name == one {
+					continue
+				}
+				if one != "" || !goName.MatchString(name) {
+					return ""
+				}
+				one = name
 			}
 		}
 	}
-	return ""
+	if one == "" {
+		return ""
+	}
+	return one + sub
 }
+
+// testFunc finds the tests in a Go file.
+var testFunc = regexp.MustCompile(`(?m)^func ((?:Test|Fuzz|Example)\w*)\(`)

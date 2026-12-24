@@ -230,4 +230,25 @@ func TestTheRemovalWaitsForTheHub(t *testing.T) {
 			t.Errorf("%q", a.Result)
 		}
 	}
+	_ = p.x.Files.Remove(recordPath, files.Installer)
+	if a := p.done("remove", "--yes"); !strings.HasPrefix(a.Result, "SE is not installed\nkept: "+sio.LocalFile+" of this project") {
+		t.Errorf("with the local settings alone: %q", a.Result)
+	}
+	x, o := machine(t)
+	x.Files = stuckFolder{x.Files}
+	if a, _ := run(x, "", "remove", "--yes"); a.Result != "SE is not installed" || !warned(a, "could not remove /h/.se", "RUNME setup remove") {
+		t.Errorf("a folder that does not go: %+v", a)
+	}
+	x, o = machine(t) // git does not go, and the list of what is left cannot be written
+	done(t, x, "install")
+	o.Fail = []string{"remove git"}
+	x.Files = brokenFiles{x.Files, broken("write /h/.se/apm.lock")}
+	if a, _ := run(x, "", "remove", "--yes"); a.Kind != cli.Critical || !strings.Contains(a.Note.Cause, "cannot write the lockfile") {
+		t.Errorf("the list of what is left is lost: %+v", a)
+	}
 }
+
+// stuckFolder keeps each folder that somebody wants to remove.
+type stuckFolder struct{ sio.Files }
+
+func (stuckFolder) RemoveAll(string, string) error { return errors.New("a program uses it") }

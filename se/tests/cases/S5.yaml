@@ -18,6 +18,7 @@
     - file:
         path: se.yaml
         text: |
+          project:
           rule.chk-031.level: {value: "off", why: half-built, by: person}
     - commit: 'settings: rule.chk-031.level = off'
   run:
@@ -247,6 +248,7 @@
     - file:
         path: se.yaml
         text: |
+          project:
           rule.chk-031.level: {value: "off", why: half-built, by: person}
     - commit: 'settings: rule.chk-031.level = off'
     - file:

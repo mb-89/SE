@@ -146,7 +146,7 @@ func Check(x sio.IO, args []string) cli.Answer {
 		a.Result += "\nnot checked here, for it reads the whole project: " + strings.Join(unread, ", ") + "; se check " + strings.Join(unread, " ") + " does"
 	}
 	if all && len(rules) == 0 {
-		fs, err := beside(x)
+		fs, err := Beside(x)
 		if err != nil {
 			return cli.Fail(errid.ChecksFindings, "cannot read the open findings ("+err.Error()+")", "se check --all again")
 		}
@@ -478,7 +478,9 @@ const maxMore = 5
 //
 // more gives the findings other elements report on the changed file and a line to add (E7: the tests it affects
 // with no pass, F27, and their background run, F30).
-func After(x sio.IO, ev sio.Event, more func(x sio.IO, chat, p string) ([]Finding, string)) cli.Answer {
+//
+// said remembers what the chat heard: each finding is told whole once, and again when it was gone in between (nil: at each change).
+func After(x sio.IO, ev sio.Event, said *Said, more func(x sio.IO, chat, p string) ([]Finding, string)) cli.Answer {
 	var in struct {
 		Path string `json:"file_path"`
 	}
@@ -503,35 +505,63 @@ func After(x sio.IO, ev sio.Event, more func(x sio.IO, chat, p string) ([]Findin
 	if err != nil {
 		return cli.Result("").Warn("cannot check "+p+" ("+err.Error()+")", "se check "+p)
 	}
-	if len(found) == 0 {
-		return cli.Result(line)
+	fresh, open := said.sift(ev.Chat, p, found)
+	var out []string
+	if len(fresh) > 0 {
+		out = append(out, summary(fresh))
 	}
-	return cli.Result(strings.TrimSuffix(summary(found)+"\n"+line, "\n"))
+	if open != "" {
+		out = append(out, open)
+	}
+	if line != "" {
+		out = append(out, line)
+	}
+	return cli.Result(strings.Join(out, "\n"))
 }
 
 // others keeps the findings fs of another element, and gives those that the answer names, with the line that counts the rest.
 func others(x sio.IO, chat string, fs []Finding, line string) ([]Finding, string, error) {
-	if n := len(fs) - maxMore; n > 0 {
-		line = strings.TrimSuffix(fmt.Sprintf("and %d more of %s; remedy: %s\n%s", n, fs[0].Rule, fs[maxMore].Remedy, line), "\n")
+	if len(fs) > maxMore {
+		line = more(fs, line)
 	}
 	return fs[:min(len(fs), maxMore)], line, apply(x, chat, fs)
 }
 
-// Late is what the agent hears of the change of the file p after the answer to it (After), which said that a check goes on:
-// the findings fs of that check, which it keeps, and a line. It speaks with no finding too, for the agent waits for it.
-func Late(x sio.IO, chat, p string, fs []Finding, line string) string {
-	head := "[SE] checked now, after the change of " + p + ": "
-	shown, line, err := others(x, chat, fs, line)
-	if err != nil {
-		line = strings.TrimSuffix("warning: the findings are not kept ("+err.Error()+"); remedy: se check "+p+"\n"+line, "\n")
+// more gives the line that counts the findings fs beyond those that an answer names, before line.
+func more(fs []Finding, line string) string {
+	return strings.TrimSuffix(fmt.Sprintf("and %d more of %s; remedy: %s\n%s", len(fs)-maxMore, fs[0].Rule, fs[maxMore].Remedy, line), "\n")
+}
+
+// Late keeps the findings fs of a check that ended after the answer to the change of the file p (After), and gives the text for the agent,
+// which waits for it: so it speaks with no finding too. The text is made when it is told. The agent can have repaired what the check found
+// meanwhile, so it names only what is open then.
+func Late(x sio.IO, chat, p string, fs []Finding, line string) (tell func() string) {
+	kept := apply(x, chat, fs)
+	return func() string {
+		now, line := fs, line
+		if o, err := Open(x); err == nil && kept == nil {
+			now = slices.DeleteFunc(slices.Clone(fs), func(f Finding) bool {
+				return !slices.ContainsFunc(o.Findings, func(g Finding) bool { return g.Rule == f.Rule && g.Path == f.Path && g.Cause == f.Cause })
+			})
+			if len(now) < len(fs) { // it counts those of then
+				line = ""
+			}
+		}
+		if n := len(now) - maxMore; n > 0 {
+			line, now = more(now, line), now[:maxMore]
+		}
+		if kept != nil {
+			line = strings.TrimSuffix("warning: the findings are not kept ("+kept.Error()+"); remedy: se check "+p+"\n"+line, "\n")
+		}
+		head := "[SE] checked now, after the change of " + p + ": "
+		switch {
+		case len(now) > 0:
+			return head + strings.TrimSuffix(summary(now)+"\n"+line, "\n")
+		case line != "":
+			return head + line
+		}
+		return head + "no finding"
 	}
-	switch {
-	case len(shown) > 0:
-		return head + strings.TrimSuffix(summary(shown)+"\n"+line, "\n")
-	case line != "":
-		return head + line
-	}
-	return head + "no finding"
 }
 
 // prose runs the prose rules on the person's Markdown file in the chat (E6, F32, CR-13 #829): each break is a

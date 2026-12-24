@@ -64,7 +64,7 @@ func TestARunThatRanNothingSaysSo(t *testing.T) {
 	x, _, p, _ := goWorld(t)
 	p.TeachProgram("go", goPasses(new([]string), nil))
 	Test(x, []string{"--all"}, nil)
-	if got := first(Test(x, []string{"--all"}, nil)); got != "0 selected of 3 (changed: 0 files): each passed before on the same inputs" {
+	if got := first(Test(x, []string{"--all"}, nil)); got != "0 selected of 3 (changed: 0 files): each passed before on the same inputs; chosen by the list of packages that go gave before" {
 		t.Errorf("passed before: %s", got)
 	}
 	x, _, out := feeWorld(t)

@@ -224,6 +224,8 @@ type VersionControl interface {
 	Untracked() ([]string, error)
 	// Staged gives the paths whose staged state differs from HEAD: what a git commit with no path takes.
 	Staged() ([]string, error)
+	// Unstage takes the paths out of what the next commit takes; the files stay as they are.
+	Unstage(paths []string) error
 	// Unmerged gives the files of a merge that Git could not join and that nobody has added since.
 	Unmerged() ([]string, error)
 	// Uncommitted gives what is not committed: the files that Git does not track, and the others that differ from HEAD.

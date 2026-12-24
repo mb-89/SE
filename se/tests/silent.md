@@ -56,6 +56,7 @@ Each of these must say one day that something was not checked.
 | `checks/big.go holds: h.x.Files.Read` | Git does not hold the text yet | It is the strict side: a large file is refused. |
 | `checks/big.go holds: h.x.VCS.Show` | Git does not hold the text yet | It is the strict side: a large file is refused. |
 | `checks/big.go path: h.x.VCS.Files` | each file is new | It is the strict side: a large file is refused. |
+| `checks/check.go Late: Open` | what the look found is told | It was open a moment before. |
 | `checks/check.go level: in.Get` | the default level counts | se push and se release stop at settings that do not read. A check says it as a finding of the settings. |
 | `checks/check.go nearest: x.Files.List` | there is no file of a like name | Only the hint of a refusal rests on it. |
 | `checks/check.go nearest: x.Files.Rel` | there is no file of a like name | Only the hint of a refusal rests on it. |
@@ -100,10 +101,11 @@ Each of these must say one day that something was not checked.
 | `land/publish.go target: x.Files.RemoveAll` | nothing wrong | It tidies the temp folder. The next release empties it first, and stops when it cannot. |
 | `land/release.go notesAt: x.VCS.Remotes` | the notes have no address | Only a line of the answer rests on it. |
 | `land/tree.go backWith: x.VCS.Commit` | nothing wrong | The checkout after it fails then, and that error is told. |
+| `land/tree.go onBranch: g.Tips` | no branch holds the commit | It is the strict side: the push stops, and names the way to keep the commit. |
+| `land/tree.go onBranch: holds` | no branch holds the commit | It is the strict side: the push stops, and names the way to keep the commit. |
 | `land/tree.go publish: fetched` | nothing wrong | The push failed, and its own error is told. |
 | `land/tree.go putBack: x.VCS.Branch` | no branch is checked out | The commit that is checked out is read next, and its error stops the push. |
 | `land/version.go raise: x.Files.Read` | the file holds another number | It is the strict side: the raise is refused. |
-| `land/version.go versionFile: Get` | no file names the version | The push and the release stopped before at settings that do not read. |
 | `land/work.go PushWork: checks.First` | nothing wrong | The push itself refuses while the findings are not known, and names the check. |
 | `land/work.go PushWork: x.VCS.Branch` | nothing wrong | The push asks again and refuses. |
 | `land/work.go left: local` | nothing wrong | The push is done. Only the words on what is left are missing. |
@@ -179,9 +181,11 @@ Each of these must say one day that something was not checked.
 | `testsel/list.go readers: listOf` | the list names no test | The run of the checks reads the same list, and stops. |
 | `testsel/listkept.go listed: x.Files.Read` | nothing wrong | Go is asked again. |
 | `testsel/listkept.go listed: s.beside` | nothing wrong | Go is asked again, and its answer is not kept. |
-| `testsel/listkept.go listed: x.VCS.Changed` | nothing wrong | The answer of go is not kept. |
+| `testsel/listkept.go listed: treeHashes` | nothing wrong | The answer of go is not kept. |
 | `testsel/listkept.go listed: x.VCS.Tip` | nothing wrong | Go is asked again. |
+| `testsel/listkept.go others: x.Files.Read` | nothing wrong | The file counts as changed, and go is asked. |
 | `testsel/listkept.go remember: since` | nothing wrong | Go is asked again. |
+| `testsel/listkept.go sums: x.Files.Read` | the file has no hash | Git tells of its change, as it did before there was a hash. |
 | `testsel/listkept.go remember: x.VCS.Changed` | nothing wrong | Go is asked again. |
 | `testsel/listkept.go remember: x.VCS.Files` | nothing wrong | Go is asked again. |
 | `testsel/listkept.go remember: x.VCS.Tip` | nothing wrong | Go is asked again. |

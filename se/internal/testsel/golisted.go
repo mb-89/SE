@@ -64,6 +64,7 @@ type listing struct {
 	mark         string
 	plain, mains map[string]goPackage
 	dirs         map[string]string
+	kept         bool // a run took it from an earlier one, and asked go nothing
 }
 
 // packages is goPackages for the hook after the edit of the files edited: it starts go only when the listing that k
@@ -143,6 +144,12 @@ func (l listing) holds(x sio.IO, changed []string) bool {
 		}
 		ip, known := of[c]
 		switch {
+		case err != nil && !known: // it came and went; or it is a folder that went, with what was in it
+			for f := range of {
+				if strings.HasPrefix(f, c+"/") {
+					return false
+				}
+			}
 		case (err == nil) != known:
 			if l.near(c, of) {
 				return false
@@ -154,19 +161,12 @@ func (l listing) holds(x sio.IO, changed []string) bool {
 	return true
 }
 
-// near says whether go list can take the file c, which came, or went: a Go file, a file in the folder of a package or
-// below one that embeds files, or a folder with such files.
+// near says whether go list can take the file c, which came, or went: a Go file, or a file in the folder of a package or
+// below one that embeds files.
 func (l listing) near(c string, of map[string]string) bool {
-	if slices.Contains(strings.Split(c, "/"), "testdata") {
-		return false
-	}
-	if _, known := of[c]; known || path.Ext(c) == ".go" {
+	// a folder testdata is no package by itself: a file there counts where a package embeds it, or where one is imported from there
+	if _, known := of[c]; known || path.Ext(c) == ".go" && !slices.Contains(strings.Split(c, "/"), "testdata") {
 		return true
-	}
-	for f := range of {
-		if strings.HasPrefix(f, c+"/") {
-			return true
-		}
 	}
 	for ip, dir := range l.dirs {
 		if p := l.plain[ip]; path.Dir(c) == dir || (dir == "." || strings.HasPrefix(c, dir+"/")) && p.embeds() {
@@ -208,7 +208,7 @@ func (p goPackage) same(x sio.IO, dir, c string) bool {
 			return false
 		}
 		for l := range strings.Lines(string(b)) {
-			if names, ok := strings.CutPrefix(l, "//go:embed"); ok { // a quoted name is another one here: then go is asked
+			if names, ok := strings.CutPrefix(strings.TrimLeft(l, " \t"), "//go:embed"); ok { // a quoted name is another one here: then go is asked
 				embeds = append(embeds, strings.Fields(names)...)
 			}
 		}

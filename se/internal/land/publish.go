@@ -240,8 +240,7 @@ func (o *outgoing) run() *cli.Answer {
 		a := cli.Fail(errid.VcGit, "cannot list the local changes ("+vcs.Line(err)+")", "se release again")
 		return &a
 	}
-	made := slices.DeleteFunc(append(untracked, changed...), func(p string) bool { return strings.HasPrefix(p, releases) }) // SE's own record, of a release that was ended
-	if len(made) > 0 {
+	if made := append(untracked, changed...); len(made) > 0 {
 		return stop("the build of the release changed files that Git takes: "+testsel.Brief(made), "name what the build makes in .gitignore, commit it, then se release")
 	}
 	return nil
@@ -381,7 +380,7 @@ func told(version, notes string, items []string) string {
 func publishAgain(x sio.IO, schema state.Schema, t cli.Term, remote, last string, log []sio.Commit, tags []sio.Tag, dev, tip string, way state.UnderWay) *cli.Answer {
 	o, places, err := declared(x, schema)
 	if err != nil {
-		return noSettings(err)
+		return noSettings(err, "se release")
 	}
 	if o == nil {
 		return nil

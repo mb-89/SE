@@ -138,12 +138,12 @@ func goTests(x sio.IO, s selection) (ran, error) {
 	lists := make([]func() (listing, error), len(mods))
 	if s.kept == nil { // go lists every module at the same time
 		atonce.Each(len(mods), func(i int) {
-			list := goPackages
+			list := asked
 			if s.whole != "" {
 				list = s.listed
 			}
-			plain, mains, dirs, err := list(x, mods[i])
-			lists[i] = func() (listing, error) { return listing{plain: plain, mains: mains, dirs: dirs}, err }
+			l, err := list(x, mods[i])
+			lists[i] = func() (listing, error) { return l, err }
 		})
 	}
 	for i, m := range mods {
@@ -302,7 +302,7 @@ func goModuleTests(x sio.IO, s selection, m string, list func() (listing, error)
 	if !s.dry { // the hook after an edit opens no test of a user
 		contracts = contractsOf(x.Files, modules, s.changed)
 	}
-	out := ran{left: map[string]string{}, skipped: map[string]string{}, listed: []listing{{plain: plain, dirs: dirs}}}
+	out := ran{left: map[string]string{}, skipped: map[string]string{}, listed: []listing{{plain: plain, dirs: dirs, kept: l.kept}}}
 	var todo []goPkg
 	built := map[string][]string{} // per package with tests: the files of the repository its test binary builds from
 	known := map[string][]goTest{} // per package with tests: its tests

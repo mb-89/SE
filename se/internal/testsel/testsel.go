@@ -154,7 +154,7 @@ type skip struct{ lang, cause, remedy string }
 // base, and keeps the results for the tree (C10), for every test that the change touches. A language with no selector
 // affects none of its tests: a note says its tests run in the release suite (R4).
 func Select(x sio.IO, base string, changed []string, tree string) (Outcome, error) {
-	return selectTests(x, AskAll(), base, changed, nil, tree, nil, extra{})
+	return selectTests(x, AskAll(), base, changed, nil, tree, nil, extra{sure: true})
 }
 
 // selectTests runs the tests of the ask, then the tool's filter, with the progress lines on progress. But for a named test, a
@@ -212,7 +212,7 @@ func noRunner(langs []string) []cli.Note {
 // chk-042 on the language's first file (C32 error 2). A test that measured nothing here gives one too (F10.a).
 func All(x sio.IO, files []string, tree string) (Outcome, error) {
 	langs, none := split(files)
-	o, err := run(x, langs, selection{all: true, reuse: true}, tree)
+	o, err := run(x, langs, selection{all: true, reuse: true, extra: extra{sure: true}}, tree)
 	o.Notes, o.none = append(o.Notes, noRunner(none)...), none
 	var skipped []skip
 	for _, l := range none {
@@ -497,7 +497,7 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	if o.Total > 0 {
 		head += fmt.Sprintf(" of %d", o.Total)
 	}
-	lines = append(lines, o.ranNothing(x, ask, changed)+head+" ("+scope+")"+Line(o)+o.stillPassed())
+	lines = append(lines, o.ranNothing(x, ask, changed)+head+" ("+scope+")"+Line(o)+o.stillPassed()+o.byKept())
 	if !more.proves() {
 		lines = append(lines, more.says(ask))
 	}
@@ -735,6 +735,14 @@ func Line(o Outcome) string {
 		s += fmt.Sprintf(", %d not run", n)
 	}
 	return s + fmt.Sprintf(" in %.0f s", o.Took.Seconds()) + o.silent()
+}
+
+// byKept says that the tests were chosen by a list of the packages that go gave to an earlier run; "" when go was asked. A push asks go.
+func (o Outcome) byKept() string {
+	if slices.ContainsFunc(o.listed, func(l listing) bool { return l.kept }) {
+		return "; chosen by the list of packages that go gave before"
+	}
+	return ""
 }
 
 // silent names the languages whose tests did not run at all: no count holds them. "" for none.

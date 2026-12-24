@@ -317,7 +317,7 @@ func TestTheLateTextGoesWithAnAnswerThatTheAgentReads(t *testing.T) {
 				h.Script(hubkit.Call{Name: "guard/check", Reply: reply(c.judge)})
 			}
 			taken, clk, held := 0, clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)), make(chan bool)
-			b := Bridge{Env: idEnv(""), Clock: clk, Late: func(chat string) string {
+			b := Bridge{Env: idEnv(""), Clock: clk, Late: func(chat, _ string, _ bool) string {
 				if chat != "s-1" {
 					t.Errorf("asked for the chat %q", chat)
 				}

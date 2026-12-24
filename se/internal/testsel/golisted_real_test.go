@@ -103,7 +103,7 @@ func TestRealAKeptGoListIsThatOfGo(t *testing.T) {
 		if (gotErr == nil) != (wantErr == nil) {
 			t.Fatalf("%s: %v; go says %v", what, gotErr, wantErr)
 		}
-		a, b := plainJSON(t, got.kept()), plainJSON(t, want.kept())
+		a, b := plainJSON(t, got.toKeep()), plainJSON(t, want.toKeep())
 		if a != b {
 			t.Fatalf("%s:\n%s\ngo says\n%s", what, a, b)
 		}
@@ -117,12 +117,12 @@ func TestRealAKeptGoListIsThatOfGo(t *testing.T) {
 		}
 		var got, want listing
 		var gotErr, wantErr error
-		got.plain, got.mains, got.dirs, gotErr = s.listed(x, ".")
+		got, gotErr = s.listed(x, ".")
 		want.plain, want.mains, want.dirs, wantErr = goPackages(x, ".")
 		if (gotErr == nil) != (wantErr == nil) {
 			t.Fatalf("a command, %s: %v; go says %v", what, gotErr, wantErr)
 		}
-		if a, b := plainJSON(t, got.kept()), plainJSON(t, want.kept()); a != b {
+		if a, b := plainJSON(t, got.toKeep()), plainJSON(t, want.toKeep()); a != b {
 			t.Fatalf("a command, %s:\n%s\ngo says\n%s", what, a, b)
 		}
 	}
@@ -197,7 +197,7 @@ func TestRealAKeptGoListIsThatOfGo(t *testing.T) {
 		if s.loose, s.whole, s.tree, s.differ, err = treeHashes(x); err != nil {
 			t.Fatal(err)
 		}
-		if _, _, _, err := s.listed(x, "."); err != nil {
+		if _, err := s.listed(x, "."); err != nil {
 			t.Fatal(err)
 		}
 		return starts != was
