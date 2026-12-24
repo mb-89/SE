@@ -281,6 +281,12 @@ func (noFiles) Read(p string) ([]byte, error) {
 	return nil, errors.New("the replay reads no file: " + p)
 }
 
+// logStream opens the log of a replay on the connection conn, as the module log keeps it.
+func logStream(conn hub.Conn) (hub.Stream, error) {
+	n := selog.Records("replay")
+	return conn.Stream(n.Stream, n.Subjects, hub.StreamLimits{MaxBytes: n.MaxBytes})
+}
+
 // Run replays rec. It refuses only when the bus or the Log cannot start, or the log cannot be read.
 func Run(rec *Recording, o Options) (*Report, error) {
 	if o.Clock == nil {
@@ -292,7 +298,7 @@ func Run(rec *Recording, o Options) (*Report, error) {
 	if o.Store == nil {
 		conn := hub.NewStatic(clock.Real{}).Conn()
 		defer conn.Close()
-		st, err := selog.OpenStream(conn, "replay")
+		st, err := logStream(conn)
 		if err != nil {
 			return nil, err
 		}

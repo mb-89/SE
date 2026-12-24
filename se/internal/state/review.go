@@ -89,34 +89,39 @@ func brief(ids []string) string {
 
 // Base gives the commit on which the gate was last reviewed: the newest checkpoint of its report, or the merge that brought it in
 // blessed. A checkpoint with a reason (se step done of an older SE) is no review. false for a gate that has none.
-func Base(g sio.VersionControl, gate Step) (string, bool, error) {
+func Base(g sio.VersionControl, gate Step) (sio.Commit, bool, error) {
 	if _, err := g.Head("HEAD"); errors.Is(err, sio.ErrNotFound) {
-		return "", false, nil
+		return sio.Commit{}, false, nil
 	} else if err != nil {
-		return "", false, err
+		return sio.Commit{}, false, err
 	}
 	cs, _, err := g.Trailed("HEAD", vc.TrailerStep)
 	if err != nil {
-		return "", false, err
+		return sio.Commit{}, false, err
 	}
 	for _, c := range vc.Marks(cs) {
 		if id := c.Trailers.Get(vc.TrailerStep); (id == gate.ID || slices.Contains(gate.RenamedFrom, id)) && c.Trailers.Get(wstate.TrailerReview) == "" && c.Trailers.Get(trailerReason) == "" {
-			return c.ID, true, nil
+			return c, true, nil
 		}
 	}
-	return "", false, nil
+	return sio.Commit{}, false, nil
 }
 
-// ReviewOf gives the review of the gate for the files as they are now; false for a gate with no report yet, and for one whose
-// report says failed.
+// ReviewOf gives the review of the gate for the files as they are now; false for a gate with no report yet, for one whose
+// report says failed, and for one whose fixes are not blessed yet.
 func ReviewOf(x sio.IO, model []Step, gate Step, trace Items, defined Definitions) (Review, bool, error) {
-	base, ok, err := Base(x.VCS, gate)
+	last, ok, err := Base(x.VCS, gate)
 	if err != nil || !ok {
 		return Review{}, false, err
 	}
-	if p, _, err := wstate.Proposal(gate.Holds, x.Files); err != nil || p.Word == wstate.Failed { // it failed: the whole chapter again
+	p, _, err := wstate.Proposal(gate.Holds, x.Files)
+	if err != nil || p.Word == wstate.Failed { // it failed: the whole chapter again
 		return Review{}, false, err
 	}
+	if _, blessed := wstate.BlessIn(last); p.Word == wstate.WithFixes && !blessed { // the change is the repair of its fixes, which the report logs: no second review
+		return Review{}, false, nil
+	}
+	base := last.ID
 	r := Review{Base: base}
 	files, err := x.VCS.Changed(base)
 	if err != nil {
@@ -128,15 +133,15 @@ func ReviewOf(x sio.IO, model []Step, gate Step, trace Items, defined Definition
 		if !ok {
 			continue
 		}
-		was, err := x.VCS.Show(base, p)
-		if err != nil && !errors.Is(err, sio.ErrNotFound) {
-			return Review{}, false, err
+		was, no := x.VCS.Show(base, p)
+		if no != nil && !errors.Is(no, sio.ErrNotFound) {
+			return Review{}, false, no
 		}
 		now, err := x.Files.Read(p)
 		if err != nil && !errors.Is(err, sio.ErrNotFound) {
 			return Review{}, false, err
 		}
-		if same(string(was), string(now)) {
+		if (no == nil) == (err == nil) && sameFile(p, string(was), string(now)) { // a file that comes or goes is a change, an empty one too
 			continue
 		}
 		r.Paths, r.Edits = append(r.Paths, p), append(r.Edits, edits(s, p, string(was), string(now), defined)...)
@@ -189,9 +194,6 @@ func ChapterSteps(model []Step, gate Step) []Step {
 	}
 	return out
 }
-
-// same says whether two texts have the same words: a new layout is no change.
-func same(a, b string) bool { return slices.Equal(strings.Fields(a), strings.Fields(b)) }
 
 // kindText is the kind of a changed text or code that is no item.
 const kindText = "text"
@@ -250,7 +252,7 @@ func edits(s Step, p, was, now string, defined Definitions) []Edit {
 	var out []Edit
 	for _, id := range order {
 		h := found[id]
-		if !same(h.was, h.now) && (id != own || len(order) == 1) {
+		if !samePage(h.was, h.now) && (id != own || len(order) == 1) {
 			out = append(out, Edit{Item: Item{ID: id, Kind: h.kind, Path: p}, Was: h.was, Now: h.now})
 		}
 	}

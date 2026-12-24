@@ -19,7 +19,7 @@ The numbers are those of the first version of `features.md`. The commits are "Ba
 | 8 | Late ideas by a command | 54c5df269 | `se change` keeps a late idea as a change request in Git | Revert; seven lists need a hand, and its own file goes by hand |
 | 10 | Named values | 944234586 | A value in several documents is changed in one place | Revert; one generated page goes by hand |
 | 11 | Benchmark of SE | 888f61a64 | Story 9 names the benchmark again. No command starts it before #2632 | Revert; one list needs a hand, and three pages go by hand |
-| 12, in part | Smaller review of a late change | 57b897d6a | A late change in a chapter gets a small review, not a whole one | 8 needs it: take 8 out first. Two files need a hand |
+| 12, in part | Smaller review of a late change | 57b897d6a | A late change in a chapter gets a small review, not a whole one. It gets none where it touches no requirement, interface, budget or decision: then the checks run, and your bless stands. So a changed sentence of plain text, such as "must stop" into "must not stop", comes to you without a review (F37.e) | 8 needs it: take 8 out first. Two files need a hand |
 
 Each revert was tried alone on this branch; Git names the files that need a hand. 7 and 8 share one function,
 in the commit dbe453ae0; it stays while one of them does. After a revert, renew the generated files: run the test that is red with
@@ -44,6 +44,16 @@ A late idea (8) can become an issue later: the flow tool writes the issue, with 
 `se change`, `se next` and the process view then read these requests from the issues, and `docs/changes` goes.
 
 A command that is gone says what to do in its place. The one list for this is `se/internal/cli/gone.go`; only `config` is on it now.
+
+## What is known and stays
+
+| Number | What | Why it stays |
+|---|---|---|
+| 7 | Nobody notes who closed an entry in `raid/`, and when | The reason stands in the entry; Git has the person and the time |
+| 7, 8 | Two branches can give the same number, such as R24 or CR-3 | Git stops the merge with a conflict, and no text is lost |
+| 8, 12 | `se change gates` names a gate for a small review, and the gate then asks for the checks alone | A gate looks at the text of its own chapter. The answer says so now |
+| 10 | An item that shows a changed value is not marked out of date | The plan decided that with IT2.2, against the words of F63.c |
+| 10 | No page shows the values yet; `items/get` gives them | It was so before the feature went |
 
 ## Code that only tests called
 

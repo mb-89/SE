@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"se/internal/checks/errshape"
-	"se/internal/errid"
+	"se/internal/errid/register"
 	"se/internal/resolve"
 )
 
@@ -23,7 +23,7 @@ func TestErrorsHaveTheirShape(t *testing.T) {
 	ids := map[string]bool{}
 	for _, m := range ms {
 		for _, e := range m.Rules {
-			ids[errid.Name(e.Name)] = true
+			ids[register.Name(e.Name)] = true
 		}
 	}
 	top := filepath.Join("..", "..", "..")

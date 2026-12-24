@@ -9,7 +9,7 @@ import (
 
 	"se/internal/derived"
 	sio "se/internal/io"
-	"se/internal/learn/retro"
+	"se/internal/learn/retro/tracked"
 	"se/internal/sentinel/line"
 	"se/internal/state"
 )
@@ -29,9 +29,9 @@ func Handovers(x sio.IO, changed []string, base string) ([]string, error) {
 	return added(x, changed, base, state.IsHandoverFile)
 }
 
-// Retros are the reports of a retro that a commit would add (F57.h, retro.IsFile), as Handovers.
+// Retros are the reports of a retro that a commit would add (F57.h, tracked.IsFile), as Handovers.
 func Retros(x sio.IO, changed []string, base string) ([]string, error) {
-	return added(x, changed, base, retro.IsFile)
+	return added(x, changed, base, tracked.IsFile)
 }
 
 func added(x sio.IO, changed []string, base string, is func(p string) bool) ([]string, error) {
@@ -191,7 +191,7 @@ func PushTakes(x sio.IO, remote, id, far, chat string) (Sends, error) {
 		case isNew && state.IsHandoverFile(f.Path):
 			hit[HandoverName] = append(hit[HandoverName], f)
 			continue
-		case isNew && retro.IsFile(f.Path):
+		case isNew && tracked.IsFile(f.Path):
 			hit[RetroName] = append(hit[RetroName], f)
 			continue
 		case allowed.has(f.Path) || filtered(now, f.Path):

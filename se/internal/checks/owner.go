@@ -24,7 +24,6 @@ import (
 	"se/internal/items"
 	"se/internal/msg"
 	"se/internal/sentinel/sentinelname"
-	"se/internal/settings"
 	"se/internal/state"
 )
 
@@ -442,7 +441,7 @@ func (o *Owner) nodes() []Node {
 // the modules, the process with its templates, and what Git ignores.
 func restsOn(p string) bool {
 	dir, base := path.Dir(p)+"/", path.Base(p)
-	return !items.Planted(p) && (p == settings.ProjectFile || p == modulesPath || base == manifestName || base == ".gitignore" ||
+	return !items.Planted(p) && (p == sio.ProjectFile || p == modulesPath || base == manifestName || base == ".gitignore" ||
 		dir == state.ModelPath && path.Ext(p) == ".cue" || dir == templatesDir && path.Ext(p) == ".md")
 }
 

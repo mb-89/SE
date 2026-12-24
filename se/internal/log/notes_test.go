@@ -118,6 +118,21 @@ func TestKeepTwice(t *testing.T) {
 	}
 }
 
+// A note that was kept without its file gets it when it comes again, and is still one note. Without a file, or with another one, it stays as it is.
+func TestAKeptNoteGetsItsFile(t *testing.T) {
+	h := notesOn(t, newBucket(t))
+	for i, c := range [][2]string{{"", ""}, {"docs/need.md", "docs/need.md"}, {"", "docs/need.md"}, {"docs/other.md", "docs/need.md"}} {
+		ask := keepAskOf(t)
+		ask.Path = c[0]
+		if _, err := h.Ask(NotesName, ask); err != nil {
+			t.Fatalf("keep %d: %v", i, err)
+		}
+		if n, err := note(t, h, "return"); err != nil || n.Path != c[1] || n.Text != keepAskOf(t).Text {
+			t.Errorf("keep %d on %q: %+v %v; want the file %q", i, c[0], n, err, c[1])
+		}
+	}
+}
+
 // N-5: return gives the text; after a delete, return is refused; a second delete is answered.
 func TestReturnAndDelete(t *testing.T) {
 	h := notesOn(t, newBucket(t))

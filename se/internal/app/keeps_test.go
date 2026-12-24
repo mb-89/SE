@@ -19,9 +19,11 @@ import (
 	"se/internal/io/vcs"
 	"se/internal/items"
 	"se/internal/learn"
+	"se/internal/learn/raid"
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/sedoc"
+	docpart "se/internal/sedoc/part"
 	"se/internal/settings"
 	"se/internal/state"
 	"se/internal/testkit/fivesteps"
@@ -69,7 +71,7 @@ func said(a cli.Answer) error {
 
 func patch(p, field string, v any) func(x sio.IO) error {
 	return func(x sio.IO) error {
-		s := &sedoc.Service{Files: x.Files, Clock: x.Clock, Std: std.FS}
+		s := &docpart.Service{Service: sedoc.Service{Files: x.Files, Std: std.FS}, Clock: x.Clock}
 		_, err := s.Patch(&msg.Request{Kind: sedoc.PatchName, Actor: "agent", Args: map[string]any{"path": p,
 			"patch": []any{map[string]any{"op": "replace", "path": field, "value": v}}}})
 		return err
@@ -132,7 +134,7 @@ func writers(t *testing.T) []writer {
 		return said(state.Change(x, []string{"drop", "CR-1", "--reason", "not needed"}, nil))
 	})
 	add("se raid close", "raid/R1.md", risk, "state: 'open'\n", "state: 'closed: over'\n", func(x sio.IO) error {
-		return said(learn.Raid(x, []string{"close", "R1", "--reason", "over"}, "", checks.RaidGate))
+		return said(raid.Raid(x, []string{"close", "R1", "--reason", "over"}, "", checks.RaidGate))
 	})
 	add("items/put", "docs/findings/F1.md", item, "state:   'open'", "state: 'done'", func(x sio.IO) error {
 		x.Hub = testHub(t, clock.NewFake(time.Date(2026, 12, 23, 10, 0, 0, 0, time.UTC)))
@@ -164,7 +166,7 @@ func writers(t *testing.T) []writer {
 	moved.name, moved.old, moved.now = "se new moves "+moved.path, [2]string{"se-std/" + old}, [2]string{pugh.Ref()}
 	moved.file = strings.Replace(moved.file, pugh.Ref(), "se-std/"+old, 1)
 	moved.run = func(x sio.IO) error {
-		s := &sedoc.Service{Files: x.Files, Clock: x.Clock, Std: std.FS}
+		s := &docpart.Service{Service: sedoc.Service{Files: x.Files, Std: std.FS}, Clock: x.Clock}
 		_, err := s.Move(&msg.Request{Kind: sedoc.MoveName, Actor: "person", Args: map[string]any{"paths": []string{moved.path}, "write": true}})
 		return err
 	}
@@ -228,7 +230,7 @@ func show(s string) string {
 func writerWorld(t *testing.T, w writer, file string) (sio.IO, *files.Fake) {
 	t.Helper()
 	table := resolve.BuiltinTable()
-	owners := files.Owners{files.Root: sedoc.Owner, "docs/findings/": learn.ModuleName}
+	owners := files.Owners{files.Root: docpart.Owner, "docs/findings/": learn.ModuleName}
 	for k, v := range table.Owners {
 		owners[k] = v
 	}

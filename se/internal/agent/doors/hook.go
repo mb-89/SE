@@ -8,7 +8,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/msg"
-	"se/internal/private"
+	"se/internal/msg/toolwords"
 	"se/internal/sentinel"
 )
 
@@ -66,8 +66,8 @@ func Action(ev sio.Event) (*msg.Action, bool) {
 			}
 		}
 		slices.Sort(a.Args)
-		if private.SendsTexts(ev.Name) { // the private check reads them, and the log does not keep them (WQ4.4)
-			a.Args = append(a.Args, private.Texts(json.RawMessage(ev.Args))...)
+		if toolwords.SendsTexts(ev.Name) { // the private check reads them, and the log does not keep them (WQ4.4)
+			a.Args = append(a.Args, toolwords.Texts(json.RawMessage(ev.Args))...)
 			var file struct {
 				File string `json:"file"`
 			}

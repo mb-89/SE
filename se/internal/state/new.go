@@ -21,6 +21,7 @@ import (
 	"se/internal/resolve"
 	"se/internal/sedoc"
 	"se/internal/settings"
+	"se/internal/settings/settingsfile"
 	wstate "se/internal/work/state"
 )
 
@@ -226,7 +227,7 @@ func here(x sio.IO, t cli.Term, yes bool, starters []Starter) cli.Answer {
 	}
 	change := func(with func(b []byte) ([]byte, error)) error {
 		changed := false
-		err := x.Files.Update(projectFile, settings.ModuleName, func(old []byte) ([]byte, error) {
+		err := x.Files.Update(projectFile, settingsfile.ModuleName, func(old []byte) ([]byte, error) {
 			b, err := with(old)
 			changed = err == nil && !bytes.Equal(b, old)
 			return b, err
@@ -333,7 +334,7 @@ func missing(f sio.Files, name string, starters []Starter, fresh bool) ([]string
 	if b, err := f.Read(projectFile); err == nil && sio.MarkOf(b) != sio.Marked || errors.Is(err, sio.ErrNotFound) {
 		now, err := marked(b, name)
 		if err == nil {
-			err = keep.Replace(f, projectFile, settings.ModuleName, b, now)
+			err = keep.Replace(f, projectFile, settingsfile.ModuleName, b, now)
 		}
 		if err != nil {
 			return nil, err

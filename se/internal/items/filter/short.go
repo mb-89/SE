@@ -11,32 +11,32 @@ import (
 
 // clause reads a word, a quoted text, a /pattern/, or name: value; first is read already.
 func (p *parser) clause(first token) (*Node, error) {
-	if first.kind == "name" && p.is(":") {
-		p.i++
-		field, negated := first.text, false
-		if strings.HasPrefix(field, "-") && len(field) > 1 {
-			field, negated = field[1:], true
+	at, isName := first.at, first.kind == "name"
+	hasValue := isName && p.is(":")
+	if isName && !hasValue && p.words != nil {
+		if field, value, ok := p.words(first.text); ok {
+			return fieldTest(field, token{kind: "name", text: value, at: at}, at), nil
 		}
+	}
+	negated := isName && strings.HasPrefix(first.text, "-") && len(first.text) > 1
+	if negated {
+		first.text = first.text[1:]
+	}
+	var n *Node
+	if hasValue {
+		p.i++
 		if !listed("name string regexp", p.peek().kind) {
-			return nil, fail(first.at, quote(field+":")+" has no value", "a value after the colon",
+			return nil, fail(at, quote(first.text+":")+" has no value", "a value after the colon",
 				"write a value after the colon, or remove the name")
 		}
-		n := fieldTest(field, p.next(), first.at)
-		if negated {
-			return node("unary", first.at, "!", n), nil
-		}
-		return n, nil
+		n = fieldTest(first.text, p.next(), at)
+	} else {
+		n = test(seText(at), first)
 	}
-	if first.kind == "name" && p.words != nil {
-		if field, value, ok := p.words(first.text); ok {
-			return fieldTest(field, token{kind: "name", text: value, at: first.at}, first.at), nil
-		}
+	if negated {
+		n = node("unary", at, "!", n)
 	}
-	if first.kind == "name" && strings.HasPrefix(first.text, "-") && len(first.text) > 1 {
-		first.text = first.text[1:]
-		return node("unary", first.at, "!", test(seText(first.at), first)), nil
-	}
-	return test(seText(first.at), first), nil
+	return n, nil
 }
 
 // seText is se.text: the id, the fields and the body of an item, in lower case (spike L5). A bare word is found in

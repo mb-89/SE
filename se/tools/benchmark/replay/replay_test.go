@@ -92,7 +92,7 @@ func (s *steps) Now() time.Time {
 // options gives the options of a test replay: fake clocks, a fake log stream, version 0.4.0.
 func options(rs ...Responder) (Options, hub.Stream) {
 	conn := hub.NewStatic(clock.NewFake(at)).Conn()
-	store, err := selog.OpenStream(conn, "replay")
+	store, err := logStream(conn)
 	if err != nil {
 		panic(err)
 	}

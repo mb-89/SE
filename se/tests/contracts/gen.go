@@ -41,7 +41,7 @@ const (
 )
 
 // exampleDirs are the folders, from the root of the repository, whose subfolders hold the examples.cue files: the
-// patterns of contract.ExamplePatterns.
+// patterns of examples.Files.
 func exampleDirs() []string { return []string{"se/internal", "se/internal/io", "se/tools"} }
 
 // Reader reads the sources; files.Real and files.Fake fit it.

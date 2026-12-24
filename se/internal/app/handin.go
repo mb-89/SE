@@ -75,7 +75,7 @@ func blessHere(x sio.IO, s state.Step, t cli.Term) cli.Answer {
 	if err != nil {
 		return cli.Fail(errid.StateRead, "cannot read the report of "+s.ID+" ("+err.Error()+")", "se "+s.ID+" again")
 	}
-	says := s.ID + ": the reviewer says " + said.Word + "; the report is in " + state.Places(s)
+	says := s.ID + ": the reviewer says " + said.Words() + "; the report is in " + state.Places(s)
 	if !state.OwnTerminal(x, t) {
 		return cli.Result(says).Warn("only the person passes "+s.ID, "the person reads the report and types se "+s.ID+" in a terminal of their own"+state.Caller(x).Below())
 	}
@@ -120,7 +120,7 @@ func issueOf(x sio.IO, s state.Step, id string) (string, error) {
 		return "", err
 	}
 	ask.Outcome = s.ID + " is passed, and the next chapter may start."
-	ask.Result = "the reviewer says " + said.Word + "; the report is in " + state.Places(s)
+	ask.Result = "the reviewer says " + said.Words() + "; the report is in " + state.Places(s)
 	ask.Check = "`se " + s.ID + "` ended the gate: the preparation is done, and each open point has its place"
 	ask.Bottom = "the reviewer says " + said.Word + ". " + smallFix
 	ds, err := decidedIn(x, s)

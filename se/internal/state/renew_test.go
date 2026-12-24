@@ -17,6 +17,7 @@ import (
 	"se/internal/io/vcs"
 	"se/internal/msg"
 	"se/internal/sedoc"
+	docpart "se/internal/sedoc/part"
 	"se/std"
 )
 
@@ -24,7 +25,7 @@ import (
 type docs struct {
 	sio.Hub
 	sio.HubPort
-	s   *sedoc.Service
+	s   *docpart.Service
 	err error
 }
 
@@ -84,8 +85,8 @@ const (
 func older(t *testing.T, weight string) (sio.IO, *files.Fake, *docs) {
 	t.Helper()
 	x, tree, g := project(t, "work")
-	tree.Rules.Owners = sedoc.Owners(tree.Rules.Owners)
-	was := &sedoc.Service{Files: tree, Clock: x.Clock, Std: std.FS}
+	tree.Rules.Owners = docpart.Owners(tree.Rules.Owners)
+	was := &docpart.Service{Service: sedoc.Service{Files: tree, Std: std.FS}, Clock: x.Clock}
 	b, err := fs.ReadFile(std.FS, "pugh/examples/valid/transport.json")
 	if err != nil {
 		t.Fatal(err)
@@ -98,7 +99,7 @@ func older(t *testing.T, weight string) (sio.IO, *files.Fake, *docs) {
 	if _, err := g.CommitAll("all", false); err != nil {
 		t.Fatal(err)
 	}
-	h := &docs{s: &sedoc.Service{Files: tree, Clock: x.Clock, Std: pughs(t, next, weight)}}
+	h := &docs{s: &docpart.Service{Service: sedoc.Service{Files: tree, Std: pughs(t, next, weight)}, Clock: x.Clock}}
 	x.Hub, x.Dir, x.Programs = h, "/w/demo", programs.NewFake()
 	return x, tree, h
 }

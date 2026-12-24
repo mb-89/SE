@@ -51,7 +51,7 @@ func isEntry(p string) bool { return path.Dir(p) == "raid" && path.Ext(p) == ".m
 // entryName is the name of a file that is an entry by its name alone, with no template line: raid/R1.md.
 var entryName = regexp.MustCompile(`^raid/[A-Z]+-?[0-9]+\.md$`)
 
-// RaidGate gives the first thing that the template does not allow in the text of the entry at p (learn.Gate).
+// RaidGate gives the first thing that the template does not allow in the text of the entry at p (raid.Gate).
 func RaidGate(p, text string) (cause, remedy string) {
 	for _, f := range wrongEntry(sio.IO{}, nil, p, []byte(text)) {
 		return f.Cause, f.Remedy

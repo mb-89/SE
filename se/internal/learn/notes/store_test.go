@@ -16,18 +16,20 @@ import (
 // store on a test hub; notes/local and notes/artifact are scripted.
 
 // sharedOn serves Learn with the shared store, with the saved notes/open.
-func sharedOn(t *testing.T, saved ...msg.Message) (*hubkit.Hub, *Shared, *Learn) {
+func sharedOn(t *testing.T, saved ...msg.Message) (*hubkit.Hub, *Shared) {
 	t.Helper()
 	h := hubkit.New(t, instance)
 	s := NewShared(h.Port(), saved)
-	l := NewWith(h.Port(), s, saved)
-	stop, err := l.Serve()
+	stop, err := s.Serve()
 	if err != nil {
 		t.Fatalf("Serve: %v", err)
 	}
 	t.Cleanup(stop)
-	return h, s, l
+	return h, s
 }
+
+// keepIn is the scripted notes/local call that keeps text of session. The shared store counts for itself, so no list follows.
+func keepIn(session, text string) hubkit.Call { return keepCalls(session, text)[0] }
 
 // noArtifacts is a cause that notes/artifact may give where the session has no artifact tools: the ID says which refusal it
 // is, not the words.
@@ -92,10 +94,10 @@ func answerText(t *testing.T, h *hubkit.Hub, ask msg.Message) string {
 
 // S-1, the card: per harness, the notes artifact where offered, else local.
 func TestPerHarness(t *testing.T) {
-	h, s, _ := sharedOn(t)
+	h, s := sharedOn(t)
 	ask := askOf(t, climateAsk)
 	id := ID("s-41", textOf(ask))
-	h.Script(keepCall(t, "s-41", textOf(ask)), artKeep(id, "s-41", textOf(ask), ""),
+	h.Script(keepIn("s-41", textOf(ask)), artKeep(id, "s-41", textOf(ask), ""),
 		artReturn(id, "s-41", textOf(ask), ""), localDelete(id, "s-41"))
 	if got := answerText(t, h, ask); got != "noted "+id {
 		t.Errorf("the answer %q; want %q", got, "noted "+id)
@@ -106,8 +108,8 @@ func TestPerHarness(t *testing.T) {
 	}
 	h.Done()
 
-	h2, _, _ := sharedOn(t)
-	h2.Script(keepCall(t, "s-41", textOf(ask)), artKeep(id, "s-41", textOf(ask), noArtifacts))
+	h2, _ := sharedOn(t)
+	h2.Script(keepIn("s-41", textOf(ask)), artKeep(id, "s-41", textOf(ask), noArtifacts))
 	if got := answerText(t, h2, ask); got != "noted "+id+" (kept locally: no notes artifact here)" {
 		t.Errorf("the answer with no artifact tools %q", got)
 	}
@@ -116,10 +118,10 @@ func TestPerHarness(t *testing.T) {
 
 // S-2: local first; a refused notes/artifact still gives "noted", with the reason.
 func TestLocalFirst(t *testing.T) {
-	h, _, _ := sharedOn(t)
+	h, _ := sharedOn(t)
 	ask := askOf(t, climateAsk)
 	id := ID("s-41", textOf(ask))
-	h.Script(keepCall(t, "s-41", textOf(ask)), artKeep(id, "s-41", textOf(ask), "the agent binding is not running"))
+	h.Script(keepIn("s-41", textOf(ask)), artKeep(id, "s-41", textOf(ask), "the agent binding is not running"))
 	got := answerText(t, h, ask)
 	if !strings.HasPrefix(got, "noted "+id+" (kept locally: the artifact refused: the agent binding is not running") {
 		t.Errorf("the answer %q", got)
@@ -133,10 +135,10 @@ func TestLocalFirst(t *testing.T) {
 
 // S-3: a queued note that the artifact does not hold yet keeps its local copy, and is sent again.
 func TestAQueuedNoteStaysLocal(t *testing.T) {
-	h, s, _ := sharedOn(t)
+	h, s := sharedOn(t)
 	ask := askOf(t, climateAsk)
 	id := ID("s-41", textOf(ask))
-	h.Script(keepCall(t, "s-41", textOf(ask)), artKeep(id, "s-41", textOf(ask), ""),
+	h.Script(keepIn("s-41", textOf(ask)), artKeep(id, "s-41", textOf(ask), ""),
 		artReturn(id, "", "", "not seen in the notes artifact yet: "+id),
 		localReturn(id, "s-41", textOf(ask)), artKeep(id, "s-41", textOf(ask), ""))
 	answerText(t, h, ask)
@@ -154,12 +156,12 @@ func TestAQueuedNoteStaysLocal(t *testing.T) {
 
 // S-4: a note kept where the artifact was not offered moves at the next session start of another session.
 func TestALocalNoteMovesLater(t *testing.T) {
-	h, s, l := sharedOn(t)
+	h, s := sharedOn(t)
 	moved := make(chan string, 4)
-	l.moved = func(session string) { moved <- session }
+	s.moved = func(session string) { moved <- session }
 	ask := askOf(t, climateAsk)
 	id := ID("s-41", textOf(ask))
-	h.Script(keepCall(t, "s-41", textOf(ask)), artKeep(id, "s-41", textOf(ask), noArtifacts),
+	h.Script(keepIn("s-41", textOf(ask)), artKeep(id, "s-41", textOf(ask), noArtifacts),
 		artReturn(id, "", "", "not seen in the notes artifact yet: "+id),
 		localReturn(id, "s-41", textOf(ask)), artKeep(id, "s-41", textOf(ask), ""),
 		artReturn(id, "s-41", textOf(ask), ""), localDelete(id, "s-41"))
@@ -180,7 +182,7 @@ func TestALocalNoteMovesLater(t *testing.T) {
 // S-5: after a restart, the saved open notes are moving; a lost outbox gets the note again; it moves once.
 func TestReSendAfterRestart(t *testing.T) {
 	saved := &msg.Note{ID: "n-000000000001", Session: "s-40"}
-	h, s, _ := sharedOn(t, saved)
+	h, s := sharedOn(t, saved)
 	h.Script(artReturn(saved.ID, "", "", "not seen in the notes artifact yet: "+saved.ID),
 		localReturn(saved.ID, "s-40", "the rig needs a second sensor"),
 		artKeep(saved.ID, "s-40", "the rig needs a second sensor", ""),
@@ -195,12 +197,12 @@ func TestReSendAfterRestart(t *testing.T) {
 
 // S-6: a project with notes.store local never calls notes/artifact, and says so.
 func TestOptOut(t *testing.T) {
-	h, s, _ := sharedOn(t)
+	h, s := sharedOn(t)
 	h.GivenMessages("settings/effective", &msg.Settings{Type: "settings", V: 1, Key: StoreSetting,
 		Value: "local", Source: "project", By: "person"})
 	ask := askOf(t, climateAsk)
 	id := ID("s-41", textOf(ask))
-	h.Script(keepCall(t, "s-41", textOf(ask)))
+	h.Script(keepIn("s-41", textOf(ask)))
 	if got := answerText(t, h, ask); got != "noted "+id+" (kept locally: this project keeps notes local)" {
 		t.Errorf("the answer %q", got)
 	}
@@ -215,10 +217,10 @@ func TestOptOut(t *testing.T) {
 
 // S-8: neither the log lines nor notes/open hold a note's text.
 func TestNoTextInLogOrCount(t *testing.T) {
-	h, _, _ := sharedOn(t)
+	h, _ := sharedOn(t)
 	ask := askOf(t, climateAsk)
 	id := ID("s-41", textOf(ask))
-	h.Script(keepCall(t, "s-41", textOf(ask)), artKeep(id, "s-41", textOf(ask), ""))
+	h.Script(keepIn("s-41", textOf(ask)), artKeep(id, "s-41", textOf(ask), ""))
 	answerText(t, h, ask)
 	if l := logLine(t, h); strings.Contains(l.Text, "climate") || l.Text != id+" kept locally, queued for the notes artifact" {
 		t.Errorf("the log line %q", l.Text)
@@ -233,11 +235,11 @@ func TestNoTextInLogOrCount(t *testing.T) {
 
 // S-9 (bless): a session with no artifact tools keeps every note local, with no error, and asks notes/artifact once.
 func TestNoArtifactToolsStaysLocal(t *testing.T) {
-	h, s, _ := sharedOn(t)
+	h, s := sharedOn(t)
 	c1, c2 := askOf(t, climateAsk), askOf(t, examplesAsk)
 	id1, id2 := ID("s-41", textOf(c1)), ID("s-41", textOf(c2))
-	h.Script(keepCall(t, "s-41", textOf(c1)), artKeep(id1, "s-41", textOf(c1), noArtifacts),
-		keepCall(t, "s-41", textOf(c2)))
+	h.Script(keepIn("s-41", textOf(c1)), artKeep(id1, "s-41", textOf(c1), noArtifacts),
+		keepIn("s-41", textOf(c2)))
 	if got := answerText(t, h, c1); got != "noted "+id1+" (kept locally: no notes artifact here)" {
 		t.Errorf("the first answer %q", got)
 	}
@@ -260,10 +262,10 @@ func TestNoArtifactToolsStaysLocal(t *testing.T) {
 // C1-C3 (verification.md, LN1.2: notes/artifact 3), the caller side: the keep and the return are within assume,
 // the answer and the refusal of the examples are taken.
 func TestContractArtifactCaller(t *testing.T) {
-	h, s, _ := sharedOn(t)
+	h, s := sharedOn(t)
 	ask := askOf(t, climateAsk)
 	id := ID("s-41", textOf(ask))
-	h.Script(keepCall(t, "s-41", textOf(ask)), artKeep(id, "s-41", textOf(ask), ""),
+	h.Script(keepIn("s-41", textOf(ask)), artKeep(id, "s-41", textOf(ask), ""),
 		artReturn(id, "s-41", textOf(ask), ""), localDelete(id, "s-41"))
 	answerText(t, h, ask)
 	s.Move("s-41")
@@ -283,6 +285,30 @@ func TestContractArtifactCaller(t *testing.T) {
 			t.Errorf("a keep with no text or session: %+v", n)
 		}
 	}
-	kit.Expects(t, func(m msg.Message) error { _, err := kept(m); return err }, localAnswer, "id", "session")
+	kit.Expects(t, func(m msg.Message) error { return kept(noteOf([]msg.Message{m})) }, localAnswer, "id", "session")
+	h.Done()
+}
+
+// The list gives each text from the artifact, else from the local store, and to a person alone. Closed notes go from both stores, also where
+// the session has no artifact tools.
+func TestListAndCloseOfBothStores(t *testing.T) {
+	h, s := sharedOn(t, &msg.Note{ID: "n-1", Session: "s-41"}, &msg.Note{ID: "n-2", Session: "s-41"})
+	if _, err := s.List(&msg.Request{Kind: ListName, Args: map[string]any{}, Actor: "agent"}); kit.Refused(t, err) == nil || len(h.Made()) != 0 {
+		t.Errorf("an agent gets the list: %v", err)
+	}
+	h.Script(artReturn("n-1", "s-41", "the text there", ""), artReturn("n-2", "", "", noArtifacts), localReturn("n-2", "s-41", "the local text"))
+	a, err := s.List(&msg.Request{Kind: ListName, Args: map[string]any{}, Actor: "person", Proof: "page button"})
+	if err != nil || len(a) != 2 || a[0].(*msg.Note).Text != "the text there" || a[1].(*msg.Note).Text != "the local text" {
+		t.Errorf("the list: %v, %v", a, err)
+	}
+	gone := func(id, refused string) hubkit.Call {
+		c := localDelete(id, "s-41")
+		c.Name, c.Reply = ArtifactName, reply(noteAnswer(id, "s-41", ""), refused)
+		return c
+	}
+	h.Script(gone("n-1", ""), localDelete("n-1", "s-41"), gone("n-2", noArtifacts), localDelete("n-2", "s-41"))
+	if err := s.Close([]Open{{ID: "n-1", Session: "s-41"}, {ID: "n-2", Session: "s-41"}}); err != nil || len(open(t, h)) != 0 || len(s.Moving()) != 0 {
+		t.Errorf("after the close: %v, open %v, moving %v", err, open(t, h), s.Moving())
+	}
 	h.Done()
 }

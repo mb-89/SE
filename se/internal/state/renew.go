@@ -16,6 +16,7 @@ import (
 	"se/internal/msg"
 	"se/internal/sedoc"
 	"se/internal/settings"
+	"se/internal/settings/settingsfile"
 )
 
 // A project is on the version of SE that its files fit (IN1.6, Q6): the line project.se of se.yaml names it. After another SE is
@@ -165,7 +166,7 @@ func askDocs(x sio.IO, name string, args map[string]any) ([]string, error) {
 	if x.Hub == nil {
 		return nil, errors.New("SE's hub does not run")
 	}
-	p, err := x.Hub.Port(settings.ModuleName)
+	p, err := x.Hub.Port(settingsfile.ModuleName)
 	if err != nil {
 		return nil, err
 	}

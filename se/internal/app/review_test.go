@@ -8,6 +8,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/state"
 	"se/internal/testkit/fivesteps"
+	"se/internal/vc"
 )
 
 // threeGates is a process with the steps of SE that hold requirements, decisions, budgets and contracts, and their gates.
@@ -81,6 +82,8 @@ func TestSizeOfAReview(t *testing.T) {
 		{"a decision of the gate", "gate-5", "ch5/dec/d.md", "- D1: One hub for each.\n- D2: Files stay local (serves F1).\n", "review of the whole chapter, the decision D1 changed"},
 		{"a budget", "gate-5", "ch5/fit/f.md", "It starts in 3 seconds.\n", "review of the change only, ch5/fit/f.md changed since the last review"},
 		{"a contract", "gate-6", "ch6/contracts/c.md", "It takes a folder and gives a number.\n", "review of the change only, ch6/contracts/c.md changed since the last review"},
+		{"a contract in two paragraphs", "gate-6", "ch6/contracts/c.md", "It takes a file\n\nand gives a number.\n", "review of the change only, ch6/contracts/c.md changed since the last review"},
+		{"a new empty file", "gate-6", "ch6/contracts/e.yaml", "", "review of the change only, ch6/contracts/e.yaml changed since the last review"},
 		{"another chapter", "gate-6", "ch5/fit/f.md", "It starts in 3 seconds.\n", "checks only, the text of the chapter is the one of the last review"},
 	} {
 		was, no := x.Files.Read(c.path)
@@ -199,5 +202,28 @@ func TestStepDoneIsNoReviewOfAGate(t *testing.T) {
 	st, err := state.ReadStatus(x)
 	if err != nil || st.Gate["gate-5"] == "passed" || strings.Contains(out, "no new review") {
 		t.Errorf("the gate is %q after se gate-5: %d %q %q %v", st.Gate["gate-5"], code, out, errs, err)
+	}
+}
+
+// serves: F61.d
+// After "passed with fixes", se <gate> asks the author for the log and starts no second reviewer. The issue shows each fix to the person.
+func TestFixesAreLoggedAndNotReviewedAgain(t *testing.T) {
+	x, write := threePassed(t)
+	const review = "The review.\n\n## Open points\n\nnone\n\nVerdict: passed with fixes, by the reviewer\nFix: name the unit"
+	write("ch3/notes/n.md", "How we all work on it.\n")
+	ends(t, x, "", "3.1", "committed")
+	write("ch3/gate-prep/p.md", "Handed over again.\n")
+	ends(t, x, "", "3.5", "committed")
+	write("ch3/gate/r.md", review+"\n")
+	ends(t, x, "", "gate-3", "committed")
+	write("ch3/gate-prep/p.md", "Handed over after the fix.\n")
+	ends(t, x, "", "3.5", "committed")
+	if code, out, errs := run(x, "", "gate-3"); code != 0 || !strings.Contains(out, "not logged: name the unit") || strings.Contains(out, "reviewer with a fresh context") {
+		t.Errorf("se gate-3 after the repair: %d %q %q", code, out, errs)
+	}
+	write("ch3/gate/r.md", review+". Done: n.md names it\n")
+	ends(t, x, "", "gate-3", "ready for the person, as an issue")
+	if text, err := x.Files.Read(vc.AskPath("gate-3.2")); err != nil || !strings.Contains(string(text), "name the unit. Done: n.md names it") {
+		t.Errorf("the issue does not show the fix: %v\n%s", err, text)
 	}
 }

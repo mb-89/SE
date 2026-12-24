@@ -129,7 +129,7 @@ func deleteCalls(t *testing.T, id string) []hubkit.Call {
 	ask, _ := json.Marshal(map[string]any{"op": "delete", "id": id, "session": "w-12"})
 	reply, _ := json.Marshal(map[string]any{"answer": map[string]any{"type": "note", "v": 1, "id": id,
 		"session": "w-12"}})
-	return []hubkit.Call{{Name: "notes/artifact", Ask: ask, Reply: reply}, {Name: "notes/local", Ask: ask, Reply: reply}}
+	return []hubkit.Call{{Name: "notes/local", Ask: ask, Reply: reply}}
 }
 
 // sent gives the asks of the calls of name that h saw.
@@ -159,6 +159,7 @@ func TestPrivateTermNeverLeaves(t *testing.T) {
 	h := hubkit.New(t, instance)
 	h.Script(putCall(t))
 	h.Script(deleteCalls(t, "n-3")...)
+	h.Script(holds(2)...)
 	rp := Reporter{Port: h.Port(), List: list}
 	if fs, err := rp.File(r, notes); err != nil || len(fs) != 0 {
 		t.Fatalf("File: %v, %v", rules(fs), err)
@@ -175,18 +176,11 @@ func TestPrivateTermNeverLeaves(t *testing.T) {
 	h.Done()
 }
 
-// L-T7: reported notes are deleted from both stores and from notes/open; a failing report deletes nothing.
+// L-T7: reported notes are deleted from the store and from notes/open; a failing report deletes nothing.
 func TestReportedNotesDeleted(t *testing.T) {
 	notes := workerNotes()[:2]
 	h := hubkit.New(t, instance)
-	l := NewWith(h.Port(), Local{Port: h.Port()}, []msg.Message{notes[0], notes[1], &msg.Note{ID: "n-7",
-		Session: "s-41"}})
-	stop, err := l.Serve()
-	if err != nil {
-		t.Fatalf("Serve: %v", err)
-	}
-	t.Cleanup(stop)
-	rp := Reporter{Port: h.Port(), List: private.Public(), Learn: l}
+	rp := Reporter{Port: h.Port(), List: private.Public()}
 	bad := fullReport(notes)
 	bad.Entries = bad.Entries[:1]
 	if fs, err := rp.File(bad, notes); err != nil || len(fs) != 1 {
@@ -198,6 +192,7 @@ func TestReportedNotesDeleted(t *testing.T) {
 	h.Script(putCall(t))
 	h.Script(deleteCalls(t, "n-3")...)
 	h.Script(deleteCalls(t, "n-4")...)
+	h.Script(holds(2, &msg.Note{ID: "n-7", Session: "s-41"})...)
 	if fs, err := rp.File(fullReport(notes), notes); err != nil || len(fs) != 0 {
 		t.Fatalf("File: %v, %v", rules(fs), err)
 	}
@@ -205,22 +200,6 @@ func TestReportedNotesDeleted(t *testing.T) {
 	if o := open(t, h); len(o) != 1 || o["n-7"] == nil {
 		t.Errorf("notes/open: %v; want only the note of the main session, n-7", o)
 	}
-}
-
-// A session with no artifact tools: the refusal of notes/artifact does not stop the local delete.
-func TestNoArtifactsStillDeletesLocal(t *testing.T) {
-	notes := workerNotes()[:1]
-	h := hubkit.New(t, instance)
-	h.Script(putCall(t))
-	cs := deleteCalls(t, "n-3")
-	cs[0].Reply, _ = json.Marshal(map[string]any{"refused": map[string]any{"id": refusedID(noArtifacts), "cause": noArtifacts,
-		"expectation": "the harness has artifact tools", "remedy": "keep the note with notes/local"}})
-	h.Script(cs...)
-	rp := Reporter{Port: h.Port(), List: private.Public()}
-	if _, err := rp.File(fullReport(notes), notes); err != nil {
-		t.Fatalf("File: %v", err)
-	}
-	h.Done()
 }
 
 // pointFields are the fields of an entry that is a right open point.

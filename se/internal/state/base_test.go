@@ -23,7 +23,7 @@ func TestAReasonIsNoReview(t *testing.T) {
 	}
 	want := mark()
 	mark(sio.Trailer{Key: "SE-Reason", Value: "it holds"})
-	if got, ok, err := Base(g, Step{ID: "gate-5"}); got != want || !ok || err != nil {
-		t.Errorf("the base is %s %v %v; want the review %s", got, ok, err, want)
+	if got, ok, err := Base(g, Step{ID: "gate-5"}); got.ID != want || !ok || err != nil {
+		t.Errorf("the base is %s %v %v; want the review %s", got.ID, ok, err, want)
 	}
 }

@@ -1,7 +1,9 @@
 package state
 
 import (
+	"strconv"
 	"strings"
+	"sync"
 	"testing"
 
 	"se/internal/cli"
@@ -211,7 +213,7 @@ func TestChangeSuspects(t *testing.T) {
 	if a := change(t, x, "suspects", "CR-1"); a.Result != "s3: F11 (rework); G3: DEC3 (check); s6: C04 (check)" {
 		t.Fatalf("%+v", a)
 	}
-	if a := change(t, x, "gates", "CR-1"); a.Result != "delta review: G3 (requirement, interface, decision touched)" {
+	if a := change(t, x, "gates", "CR-1"); a.Result != "delta review: G3 (requirement, interface, decision touched); the checks alone where the text of its chapter stays as it is" {
 		t.Fatalf("%+v", a)
 	}
 	_ = tree.Seed("docs/changes/CR-2.md", []byte("---\nformat: change/1\nid: CR-2\nenters: s6\nchanges: [C04]\nstate: open\n---\n"))
@@ -310,5 +312,27 @@ func TestTheIDsOfAList(t *testing.T) {
 	}
 	if k, _ := wstate.FrontMatter([]byte("---\nid: A\ntraces: &x [F1, *x]\n---\n")); k["traces"] != "[F1, *x]" {
 		t.Errorf("a list that holds itself: %v", k)
+	}
+}
+
+// Two sessions that keep an idea at the same moment both keep it, each with its own number.
+func TestChangeAddAtOnce(t *testing.T) {
+	x, tree, _ := project(t, "work")
+	_ = tree.Seed(stepsFile, []byte(changeModel))
+	var wg sync.WaitGroup
+	got := make([]cli.Answer, 8)
+	for i := range got {
+		wg.Go(func() { got[i] = Change(x, []string{"add", "idea " + strconv.Itoa(i), "--enters", "s2"}, nil) })
+	}
+	wg.Wait()
+	kept := map[string]bool{}
+	for _, a := range got {
+		if a.Kind != cli.Done {
+			t.Fatalf("%+v", a)
+		}
+		kept[strings.Fields(a.Result)[4]] = true
+	}
+	if names, err := tree.List("docs/changes"); err != nil || len(names) != 8 || len(kept) != 8 {
+		t.Errorf("8 ideas gave %d numbers and %d files, %v", len(kept), len(names), err)
 	}
 }

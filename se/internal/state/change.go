@@ -166,17 +166,23 @@ func add(x sio.IO, model []Step, idea string, opts []string, items Items) cli.An
 			says = place + " is the earliest one it touches; "
 		}
 	}
-	names, err := x.Files.List(wstate.ChangesDir)
-	if err != nil && !errors.Is(err, sio.ErrNotFound) {
-		return cli.Fail(errid.StateRead, "cannot read "+wstate.ChangesDir+" ("+err.Error()+")", "run se change add again")
-	}
-	n := 0
-	for _, name := range names {
-		n = max(n, wstate.RequestNumber(name))
-	}
-	c := wstate.Request{ID: fmt.Sprintf("CR-%d", n+1), Enters: enters, State: "open", Changes: changes, Idea: idea}
-	if a, ok := writeChange(x, c, nil, c.Text(), "add"); !ok {
-		return a
+	c := wstate.Request{Enters: enters, State: "open", Changes: changes, Idea: idea}
+	for { // another session can take the number in between
+		names, err := x.Files.List(wstate.ChangesDir)
+		if err != nil && !errors.Is(err, sio.ErrNotFound) {
+			return cli.Fail(errid.StateRead, "cannot read "+wstate.ChangesDir+" ("+err.Error()+")", "run se change add again")
+		}
+		n := 0
+		for _, name := range names {
+			n = max(n, wstate.RequestNumber(name))
+		}
+		c.ID = fmt.Sprintf("CR-%d", n+1)
+		if err = keep.Replace(x.Files, c.Path(), owner, nil, c.Text()); err == nil {
+			break
+		}
+		if !errors.Is(err, keep.ErrChanged) {
+			return notWritten(c, err, "add")
+		}
 	}
 	ask := "ask the person: now, or at the next gate? then se change enter " + c.ID + " now, or se change enter " + c.ID + " gate"
 	if !slices.ContainsFunc(model, func(s Step) bool { return s.Gate }) { // the small process has none
@@ -188,9 +194,13 @@ func add(x sio.IO, model []Step, idea string, opts []string, items Items) cli.An
 // writeChange writes now over the file of the request, which was was.
 func writeChange(x sio.IO, c wstate.Request, was, now []byte, word string) (cli.Answer, bool) {
 	if err := keep.Replace(x.Files, c.Path(), owner, was, now); err != nil {
-		return cli.Fail(errid.StateWrite, "cannot write "+c.Path()+" ("+err.Error()+")", "run se change "+word+" again"), false
+		return notWritten(c, err, word), false
 	}
 	return cli.Answer{}, true
+}
+
+func notWritten(c wstate.Request, err error, word string) cli.Answer {
+	return cli.Fail(errid.StateWrite, "cannot write "+c.Path()+" ("+err.Error()+")", "run se change "+word+" again")
 }
 
 // enter keeps the person's word on when the request goes in: now, or at the next gate, which it names, so that a gate that
@@ -359,7 +369,7 @@ func gateLines(later []Step, c wstate.Request, rework, check map[string]bool, al
 		}
 	}
 	if len(delta) > 0 {
-		lines = append(lines, "delta review: "+strings.Join(delta, ", ")+" ("+strings.Join(touched, ", ")+" touched)")
+		lines = append(lines, "delta review: "+strings.Join(delta, ", ")+" ("+strings.Join(touched, ", ")+" touched); the checks alone where the text of its chapter stays as it is")
 	}
 	if len(tools) > 0 {
 		lines = append(lines, "tools only: "+strings.Join(tools, ", "))

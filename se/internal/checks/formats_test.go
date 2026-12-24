@@ -6,7 +6,7 @@ import (
 
 	"se/internal/cli"
 	"se/internal/errid"
-	"se/internal/learn"
+	"se/internal/learn/raid"
 )
 
 // C09, chk-116: se raid writes only what the template of an entry allows, and se check finds nothing in it.
@@ -26,7 +26,7 @@ func TestSeRaidHoldsToTheTemplate(t *testing.T) {
 		{"risk|Late|--p|6|--i|1", "the field probability is 6"},
 		{"risk|Late|--p|high|--i|1", "the field probability is \"high\""},
 	} {
-		a := learn.Raid(x, append([]string{"add"}, strings.Split(c.args, "|")...), "", RaidGate)
+		a := raid.Raid(x, append([]string{"add"}, strings.Split(c.args, "|")...), "", RaidGate)
 		if c.no != "" {
 			if a.Kind != cli.Refusal || a.Note.ID != errid.LearnRaidEntry || !strings.Contains(a.Note.Cause, c.no) || !strings.Contains(a.Note.Remedy, "se raid add <risk|") {
 				t.Errorf("%s: %+v; want %q", c.args, a, c.no)
@@ -43,7 +43,7 @@ func TestSeRaidHoldsToTheTemplate(t *testing.T) {
 	}
 	for _, n := range names {
 		id := strings.TrimSuffix(n, ".md")
-		if a := learn.Raid(x, []string{"close", id, "--reason", "it's: over"}, "", RaidGate); a.Kind != cli.Done {
+		if a := raid.Raid(x, []string{"close", id, "--reason", "it's: over"}, "", RaidGate); a.Kind != cli.Done {
 			t.Errorf("%+v", a)
 		}
 		b, _ := x.Files.Read("raid/" + n)

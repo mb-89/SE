@@ -76,10 +76,8 @@ func (f Finding) decision() bool { return strings.HasPrefix(f.Action, choiceMark
 func Unfiled(cs []Class) int {
 	n := 0
 	for _, c := range cs {
-		for _, f := range c.Findings {
-			if f.Issue == 0 && !f.decision() && !here(c.Name) && !waits(c.Name) {
-				n++
-			}
+		if !here(c.Name) && !waits(c.Name) {
+			n += len(Those(c.Findings, func(f Finding) bool { return f.Issue == 0 && !f.decision() }))
 		}
 	}
 	return n
@@ -95,12 +93,14 @@ const choiceMark = "[["
 
 // Each gives the class with f done to each of its texts.
 func (c Class) Each(f func(string) string) Class {
-	c.Name, c.Findings = f(c.Name), slices.Clone(c.Findings)
-	for i, x := range c.Findings {
-		x.What, x.Evidence, x.Action = f(x.What), f(x.Evidence), f(x.Action)
-		c.Findings[i] = x
-	}
+	c.Name, c.Findings = f(c.Name), Each(c.Findings, func(x Finding) Finding { return x.Each(f) })
 	return c
+}
+
+// Each gives the finding with f done to each of its texts.
+func (x Finding) Each(f func(string) string) Finding {
+	x.What, x.Evidence, x.Action = f(x.What), f(x.Evidence), f(x.Action)
+	return x
 }
 
 var keyForm = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
@@ -301,26 +301,22 @@ func next(ds []Decision) int {
 // pugh gives the decision matrix of d for obs: today is the datum, each option a candidate.
 func pugh(d Decision) string {
 	type criterion struct {
-		Key    string `yaml:"key"`
-		Label  string `yaml:"label"`
-		Weight int    `yaml:"weight"`
-		Better string `yaml:"better"`
-		Kind   string `yaml:"kind"`
+		Criterion    `yaml:",inline"`
+		Better, Kind string
 	}
 	type candidate struct {
-		Key   string         `yaml:"key"`
-		Label string         `yaml:"label"`
-		Marks map[string]int `yaml:"marks"`
+		Key, Label string
+		Marks      map[string]int
 	}
 	m := struct {
-		Title      string              `yaml:"title"`
-		Criteria   []criterion         `yaml:"criteria"`
-		Datum      map[string][]string `yaml:"datum"`
-		Candidates []candidate         `yaml:"candidates"`
+		Title      string
+		Criteria   []criterion
+		Datum      map[string][]string
+		Candidates []candidate
 	}{Title: d.Title, Datum: map[string][]string{"prefer": {"today"}}}
 	none := map[string]int{}
 	for _, k := range d.Criteria {
-		m.Criteria = append(m.Criteria, criterion{k.Key, k.Label, k.Weight, "higher", "judged"})
+		m.Criteria = append(m.Criteria, criterion{k, "higher", "judged"})
 		none[k.Key] = 0
 	}
 	m.Candidates = []candidate{{"today", "Today: " + d.Today, none}}
