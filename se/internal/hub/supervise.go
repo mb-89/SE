@@ -376,16 +376,20 @@ func (s *Supervisor) ended(m *mod, r *run, code int, text string) *string {
 	return &text
 }
 
-// End ends the process of the module name, which is stuck: its exit is a fault, so the hub starts it again.
-func (s *Supervisor) End(name string) {
+// End ends the process of the module name, which is stuck with what it got at held: its exit is a fault, so the hub starts it again. first
+// runs before that. A process that started after held is another one: it stays, and first does not run.
+func (s *Supervisor) End(name string, held time.Time, first func()) {
 	s.mu.Lock()
 	var procs []Proc
 	for _, m := range s.mods {
-		if m.comp.Name == name && m.run != nil && m.run.proc != nil {
+		if m.comp.Name == name && m.run != nil && m.run.proc != nil && !m.run.started.After(held) {
 			procs = append(procs, m.run.proc)
 		}
 	}
 	s.mu.Unlock()
+	if len(procs) > 0 {
+		first()
+	}
 	for _, p := range procs {
 		p.Kill()
 	}

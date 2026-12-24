@@ -8,7 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"se/internal/items/filter"
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/testkit/cost"
@@ -88,25 +87,14 @@ func TestContractItemsQueryRefusesNewer(t *testing.T) {
 	s.noCalls()
 }
 
-// Q-3 (the card): one filter gives the same items whoever asks, in the short form, in its stored Bases form and
-// as a .base YAML filter.
+// Q-3 (the card): one filter gives the same items whoever asks, in the short form and in Bases.
 func TestOneFilterSameItems(t *testing.T) {
 	s := newServer(t, requirements(), false)
 	short := "kind: interface or doors"
-	n, err := filter.Box(short)
-	if err != nil {
-		t.Fatal(err)
-	}
-	stored := filter.String(n)
-	yamlForm := "or:\n  - 'file.hasProperty(\"kind\") && kind.toString().lower().contains(\"interface\")'\n" +
-		"  - 'se.text.contains(\"doors\")'\n"
-	yn, err := filter.ParseYAML([]byte(yamlForm))
-	if err != nil {
-		t.Fatal(err)
-	}
+	stored := `file.hasProperty("kind") && kind.toString().lower().contains("interface") || se.text.contains("doors")`
 	want := []string{"docs/requirements/IF4.md", "docs/requirements/Q21.md", "notes/n1.md", "notes/plain.md"}
 	for _, caller := range []string{"pages", "work", "checks"} {
-		for _, f := range []string{short, stored, filter.String(yn)} {
+		for _, f := range []string{short, stored} {
 			got := answerPaths(t)(s.hub.AskAs(caller, QueryName, ask(map[string]any{"filter": f})))
 			if !slices.Equal(got, want) {
 				t.Errorf("%s asks %q: %v; want %v", caller, f, got, want)

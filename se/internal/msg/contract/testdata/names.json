@@ -1,29 +1,8 @@
 {
-  "benchmark/advice": {
-    "Kind": "value",
-    "Type": "answer",
-    "Answers": "",
-    "Default": {}
-  },
-  "benchmark/history": {
-    "Kind": "request",
-    "Type": "request",
-    "Answers": "answer"
-  },
-  "benchmark/run": {
-    "Kind": "request",
-    "Type": "request",
-    "Answers": "answer"
-  },
   "cfg/get": {
     "Kind": "request",
     "Type": "request",
     "Answers": "settings"
-  },
-  "cfg/renew": {
-    "Kind": "request",
-    "Type": "request",
-    "Answers": "answer"
   },
   "cfg/reset": {
     "Kind": "request",
@@ -76,11 +55,6 @@
     "Kind": "request",
     "Type": "request",
     "Answers": "item"
-  },
-  "doc/move": {
-    "Kind": "request",
-    "Type": "request",
-    "Answers": "answer"
   },
   "doc/trust": {
     "Kind": "request",
@@ -154,17 +128,6 @@
     "Type": "request",
     "Answers": "item"
   },
-  "joins/compared": {
-    "Kind": "value",
-    "Type": "state",
-    "Answers": "",
-    "Default": {
-      "type": "state",
-      "kind": "joins",
-      "v": 1,
-      "values": {}
-    }
-  },
   "items/requirements": {
     "Kind": "request",
     "Type": "request",
@@ -190,11 +153,6 @@
     "Type": "request",
     "Answers": "answer"
   },
-  "notes/artifact": {
-    "Kind": "request",
-    "Type": "note",
-    "Answers": "note"
-  },
   "notes/collect": {
     "Kind": "request",
     "Type": "request",
@@ -215,14 +173,6 @@
     "Type": "note",
     "Answers": "note"
   },
-  "notes/mirror": {
-    "Kind": "value",
-    "Type": "note",
-    "Answers": "",
-    "Default": {
-      "unknown": true
-    }
-  },
   "notes/open": {
     "Kind": "value",
     "Type": "note",
@@ -232,11 +182,6 @@
     }
   },
   "pages/form": {
-    "Kind": "request",
-    "Type": "request",
-    "Answers": "answer"
-  },
-  "pages/import": {
     "Kind": "request",
     "Type": "request",
     "Answers": "answer"

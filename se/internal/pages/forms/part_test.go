@@ -52,6 +52,20 @@ func TestSnapshotOfAnItem(t *testing.T) {
 	if r, ok := err.(*msg.Refusal); !ok || r.ID != errid.PagesFormGone {
 		t.Errorf("an ID that nothing has: %v", err)
 	}
+	// the project gets a template of its own, and the next form is of that one
+	_ = w.tree.Seed("templates/module.yaml", []byte("templates:\n  data: [requirement]\n"))
+	_ = w.tree.Seed("templates/requirement/content.cue", []byte("template: {name: \"requirement\", version: \"1.0.0\", extends: \"se-std/item/requirement\"}\n\n#Requirement: open & {\n\t// Who answers.\n\towner!: string\n}\n"))
+	ms, err := ask("new")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := w.tree.Read(ms[0].(*msg.Answer).Link); !strings.Contains(string(b), "project/requirement@1.0.0") {
+		t.Error("the form is not of the template that the project has now")
+	}
+	stop()
+	if _, err := ask("new"); err == nil {
+		t.Error("a form is made after the stop")
+	}
 }
 
 // PG15 (IF4.c): se snapshot docs makes the documentation as one file. It holds the help of SE and the learning path of the

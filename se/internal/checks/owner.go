@@ -380,7 +380,7 @@ func publishTrace(x sio.IO, g *graph, open []Look) error {
 }
 
 // traceOf gives the trace as it stands on the hub: what each node rests on, the open looks as its suspects, and what nothing
-// needs any more as its orphans. An open change request has the items that it changes as its links.
+// needs any more as its orphans.
 func traceOf(g *graph, open []Look) *msg.Trace {
 	tr := &msg.Trace{Type: "trace", V: msg.Version("trace"), Links: map[string][]string{}, Orphans: []string{},
 		Suspects: map[string][]string{}, Clipped: append([]string{}, g.clipped...)}
@@ -388,9 +388,6 @@ func traceOf(g *graph, open []Look) *msg.Trace {
 		tr.Orphans = append(tr.Orphans, u.Node.ID)
 	}
 	for i, n := range g.nodes {
-		if len(n.Changes) > 0 {
-			tr.Links[n.ID] = slices.Clone(n.Changes)
-		}
 		for _, e := range g.above[i] {
 			tr.Links[n.ID] = append(tr.Links[n.ID], g.nodes[e.to].ID)
 		}

@@ -341,7 +341,6 @@ func Open(s Setup) (stop func(), err error) {
 	go func() { defer close(served); _ = srv.Serve(ln) }()
 	return func() { // the posts in hand get their answer first; a hook waits at most 2 s for it
 		d.end()
-		clock.Real{}.Sleep(letGo)
 		end := time.Now().Add(2 * time.Second)
 		go func() { _ = ln.Close() }() // a socket that does not let go does not hold the daemon, which ends anyway
 		select {
@@ -349,6 +348,7 @@ func Open(s Setup) (stop func(), err error) {
 		case <-clock.Real{}.After(2 * time.Second):
 			return
 		}
+		clock.Real{}.Sleep(letGo) // a new caller waits in the socket for the next door meanwhile
 		for busy.any() && time.Now().Before(end) {
 			clock.Real{}.Sleep(time.Millisecond)
 		}
@@ -395,15 +395,7 @@ type Socket struct {
 	port atomic.Int32
 	born atomic.Int64                         // when this program opened the door
 	news atomic.Int64                         // how often News was called
-	open func(*os.File) (net.Listener, error) // nil: net.FileListener
-}
-
-// Free lets the socket go.
-func (s *Socket) Free() {
-	if s.File != nil {
-		_ = s.File.Close()
-		s.File = nil
-	}
+	open func(*os.File) (net.Listener, error) // nil: Listener
 }
 
 // News says that something changed that the status bands show: the mark of the door is another one from now on.
@@ -423,7 +415,7 @@ func (s *Socket) listen(a string) (net.Listener, error) {
 	if s.File != nil {
 		open := s.open
 		if open == nil {
-			open = net.FileListener
+			open = Listener
 		}
 		var err error
 		ln, err = open(s.File)

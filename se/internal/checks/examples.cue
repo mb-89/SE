@@ -27,7 +27,7 @@ package msg
 	examples: "the trace after CR-4": {
 		from: {story: "story-03.2-feed-forward-a-late-idea", line: "cockpit: open the trace, filter \"iteration: 2 and downstream: CR-4\""}
 		given: "items/changed": #Fixture & {fixture: "item/project-with-cr-4-at-chapter-3.yaml"}
-		then: links: "CR-4": [_, ...]
+		then: suspects: F3: [_, _]
 	}
 }
 
@@ -46,13 +46,6 @@ package msg
 			{name: "vc/write", ask: {args: {op: "merge", into: "release"}}, reply: answer: {text: "", needs_person: false}},
 		]
 		then: values: fails: [_, ...]
-	}
-}
-
-#values: "joins/compared": {
-	examples: "a push that brought one join": {
-		given: "items/changed": #Fixture & {fixture: "item/f12-with-two-suspects.yaml"}
-		then: {kind: "joins", values: whole: [_]}
 	}
 }
 

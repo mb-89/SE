@@ -44,17 +44,18 @@ type outgoing struct {
 	targets                 []pub.Target
 	urls                    []string // of the places that are a branch of a remote
 	release                 pub.Release
+	changed                 []string // the folders at the places that somebody changed, and that the release makes anew
 	ends                    []func()
 	agent                   bool // no person is there who can say yes to a second try
 }
 
 // declared gives what the project declares, nil when it names no place: then a release sends nothing.
-func declared(x sio.IO, schema state.Schema) (o *outgoing, places []string) {
+func declared(x sio.IO, schema state.Schema) (o *outgoing, places []string, err error) {
 	ls := state.Read(x, schema, "")
 	text := func(key string) string {
-		v, _ := ls.Get(key)
-		s, _ := v.Value.(string)
-		return strings.TrimSpace(s)
+		s, no := ofProject(ls, schema, key)
+		err = errors.Join(err, no)
+		return s
 	}
 	for _, p := range strings.Split(text(placesKey), ",") {
 		if p = strings.TrimSpace(p); p != "" && !slices.Contains(places, p) {
@@ -62,9 +63,10 @@ func declared(x sio.IO, schema state.Schema) (o *outgoing, places []string) {
 		}
 	}
 	if len(places) == 0 {
-		return nil, nil
+		return nil, nil, err
 	}
-	return &outgoing{x: x, branch: text("release.branch"), build: text(buildKey), artifacts: text(artifactsKey), pages: text(pagesKey)}, places
+	o = &outgoing{x: x, branch: text("release.branch"), build: text(buildKey), artifacts: text(artifactsKey), pages: text(pagesKey)}
+	return o, places, err
 }
 
 // open opens each place, so that one that cannot take the release stops it before the question. close ends their work.
@@ -107,7 +109,7 @@ func (o *outgoing) target(place string) (pub.Target, error) {
 		if _, err := at.Rel(filepath.ToSlash(topOf(x))); err == nil {
 			return nil, errors.New("the folder holds the project itself")
 		}
-		return pub.OpenFolder(place, at)
+		return &pub.Folder{Place: place, At: at}, nil
 	}
 	rs, err := x.VCS.Remotes()
 	if err != nil {
@@ -127,7 +129,7 @@ func (o *outgoing) target(place string) (pub.Target, error) {
 		return nil, errors.New("the branch " + branch + " holds the work of the project, and no file of a release goes there")
 	}
 	if private.HostOf(url) == "" && !strings.Contains(url, "://") && !filepath.IsAbs(url) && !path.IsAbs(url) { // Git takes it from the project's folder
-		url = filepath.Join(topOf(x), url)
+		url = filepath.ToSlash(filepath.Join(topOf(x), url))
 	}
 	dir := filepath.Join(x.Temp, "se", fmt.Sprintf("publish-%x", sha256.Sum256([]byte(topOf(x)+"\x00"+place)))[:20])
 	if err := x.Files.RemoveAll(filepath.ToSlash(dir), owner); err != nil { // of a release that was ended
@@ -203,10 +205,14 @@ func (o *outgoing) make(version, notes, dev, tip string, way state.UnderWay) *cl
 	if no := o.private(); no != nil {
 		return no
 	}
-	for _, t := range o.targets { // nothing that SE did not write is changed there, and each file arrives as it is
-		if err := t.Takes(o.release); err != nil {
+	for _, t := range o.targets { // a place that is not SE's takes nothing, and each file arrives as it is
+		changed, err := t.Takes(o.release)
+		if err != nil {
 			a := cli.Refuse(errid.LandPublishPlace, "no release to the place "+t.Name()+": "+vcs.Line(err), "do that, or correct "+placesKey+", then se release")
 			return &a
+		}
+		for _, dir := range changed {
+			o.changed = append(o.changed, dir+" of "+t.Name())
 		}
 	}
 	return nil
@@ -234,7 +240,8 @@ func (o *outgoing) run() *cli.Answer {
 		a := cli.Fail(errid.VcGit, "cannot list the local changes ("+vcs.Line(err)+")", "se release again")
 		return &a
 	}
-	if made := append(untracked, changed...); len(made) > 0 {
+	made := slices.DeleteFunc(append(untracked, changed...), func(p string) bool { return strings.HasPrefix(p, releases) }) // SE's own record, of a release that was ended
+	if len(made) > 0 {
 		return stop("the build of the release changed files that Git takes: "+testsel.Brief(made), "name what the build makes in .gitignore, commit it, then se release")
 	}
 	return nil
@@ -291,7 +298,11 @@ func (o *outgoing) line() string {
 	if o.release.WithPages {
 		files += ", pages " + o.release.Version + " and " + pub.DevPages + ","
 	}
-	return "publishes: " + files + " to " + strings.Join(o.names(), ", ")
+	out := "publishes: " + files + " to " + strings.Join(o.names(), ", ")
+	if len(o.changed) > 0 {
+		out += "\nsomebody changed what SE wrote there, and the release writes over it: " + strings.Join(o.changed, ", ")
+	}
+	return out
 }
 
 func (o *outgoing) names() (out []string) {
@@ -308,11 +319,7 @@ func (o *outgoing) send(a cli.Answer) cli.Answer {
 			if i > 0 {
 				a.Result += "; published to " + strings.Join(o.names()[:i], ", ")
 			}
-			at, step := t.Name(), (*pub.StepError)(nil)
-			if errors.As(err, &step) {
-				at, err = at+", "+step.Step, step.Err
-			}
-			return a.Warn(o.release.Version+" is tagged; publish "+at+": "+vcs.Line(err), o.again())
+			return a.Warn(o.release.Version+" is tagged; publish "+t.Name()+": "+vcs.Line(err), o.again())
 		}
 	}
 	a.Result += "; published to " + strings.Join(o.names(), ", ")
@@ -372,7 +379,10 @@ func told(version, notes string, items []string) string {
 // publishAgain publishes the last release, which the tag last names and whose tree is checked out, to each place that does not
 // have all of it. nil: no place lacks it.
 func publishAgain(x sio.IO, schema state.Schema, t cli.Term, remote, last string, log []sio.Commit, tags []sio.Tag, dev, tip string, way state.UnderWay) *cli.Answer {
-	o, places := declared(x, schema)
+	o, places, err := declared(x, schema)
+	if err != nil {
+		return noSettings(err)
+	}
 	if o == nil {
 		return nil
 	}

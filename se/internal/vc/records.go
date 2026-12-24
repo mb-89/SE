@@ -21,9 +21,7 @@ const TrailerRecord = "SE-Record"
 // The folders of the records (R2, R3) and the prefixes of their ids.
 const (
 	decisionsDir = "docs/decisions"
-	changesDir   = "docs/changes"
 	decisionPfx  = "D-"
-	changePfx    = "CR-"
 )
 
 // Workspace is what each call gets: the project's ports and the owner the files are written as. The package keeps
@@ -33,7 +31,7 @@ type Workspace struct {
 	VCS   sio.VersionControl
 	Rand  io.Reader // the random source of new IDs; nil: crypto/rand
 	IDs   *IDs      // the IDs the process gave (NewIDs); nil: each take is atomic alone
-	By    string    // the owner of the files written: docs/decisions/, docs/changes/, se.yaml for a new prefix
+	By    string    // the owner of the files written: docs/decisions/, se.yaml for a new prefix
 	// Used says which of ids, of the prefix, the working tree uses or used, and how many IDs of the prefix there are:
 	// the item index answers it (items/ids).
 	Used func(prefix string, ids []string) (used []string, count int, err error)
@@ -55,9 +53,6 @@ type Decision struct {
 	Body     string // more text, after the front matter
 }
 
-// ChangeRequest is one change request (R3): a late idea. Chapter is the earliest chapter it touches, when known.
-type ChangeRequest struct{ Title, Chapter, Body string }
-
 // Recorded is what a call wrote: the record's id and path, and its commit. Commit is "" when the record waits for
 // the next checkpoint; Note then says why (R7).
 type Recorded struct{ ID, Path, Commit, Note string }
@@ -77,15 +72,6 @@ type decisionFile struct {
 	Reason   string       `yaml:"reason"`
 	By       string       `yaml:"by,omitempty"`
 	Replaces string       `yaml:"replaces,omitempty"`
-}
-
-type changeFile struct {
-	ID       string `yaml:"id"`
-	Template string `yaml:"template"`
-	Title    string `yaml:"title"`
-	Chapter  string `yaml:"chapter,omitempty"`
-	State    string `yaml:"state"`
-	Closed   string `yaml:"closed,omitempty"`
 }
 
 // Decide records the decision d under a new ID D-<body> and commits it at once, alone (R2, R6). A decision with no title,
@@ -124,73 +110,6 @@ func Decide(w Workspace, d Decision) (Recorded, error) {
 		f.ID = id
 		return f, d.Body, "decision " + id + ": " + d.Title
 	})
-}
-
-// Request records the late idea cr under a new ID CR-<body>, state open, and commits it at once, alone (R3, R6). The
-// current work goes on: no other file changes.
-func Request(w Workspace, cr ChangeRequest) (Recorded, error) {
-	title := strings.TrimSpace(cr.Title)
-	if title == "" {
-		return Recorded{}, refuse(errid.VcChangeIncomplete, "the change request has no title", "a change request names the idea in a title",
-			"give it a title")
-	}
-	f := changeFile{Template: "change-request", Title: title, Chapter: strings.TrimSpace(cr.Chapter), State: "open"}
-	return record(w, changePfx, func(id string) (any, string, string) {
-		f.ID = id
-		return f, cr.Body, "change request " + id + ": " + title
-	})
-}
-
-// Close closes the change request id with the reason: state closed, the reason in closed. The file stays; SE never
-// deletes a record (R4). A decision is never closed: a new decision replaces it.
-func Close(w Workspace, id, reason string) (Recorded, error) {
-	reason = strings.TrimSpace(reason)
-	switch {
-	case strings.HasPrefix(id, decisionPfx):
-		return Recorded{}, refuse(errid.VcChangeOther, id+" is a decision; a decision is not closed",
-			"a decision stays as it was decided, so its reason stays readable",
-			"record a new decision whose replaces names "+id)
-	case !strings.HasPrefix(id, changePfx):
-		return Recorded{}, refuse(errid.VcChangeOther, id+" is no change request", "Close takes a CR-<id>", "name a change request")
-	case reason == "":
-		return Recorded{}, refuse(errid.VcChangeIncomplete, "closing "+id+" gives no reason", "a closed change request keeps why it was dropped",
-			"say why the idea is dropped")
-	}
-	p := recordPath(id)
-	b, err := w.Files.Read(p)
-	if err != nil {
-		return Recorded{}, refuse(errid.StateChangeUnknown, "no change request "+id+" ("+firstLine(err)+")", "Close takes an existing CR-<id>",
-			"name a change request of "+changesDir)
-	}
-	var f changeFile
-	if _, err := front(b, &f); err != nil {
-		return Recorded{}, refuse(errid.StateFormat, p+" cannot be read: "+firstLine(err), "a change request is front matter, then text",
-			"fix the front matter of "+p)
-	}
-	if f.State == "closed" {
-		return Recorded{}, refuse(errid.StateChangeClosed, id+" is closed already", "Close takes an open change request", "nothing to do")
-	}
-	now, err := closed(b, reason)
-	if err == nil {
-		err = keep.Replace(w.Files, p, w.By, b, now)
-	}
-	if err != nil {
-		return Recorded{}, refuse(errid.StateWrite, p+" cannot be written: "+firstLine(err), "a close changes the state and the reason alone",
-			"repair "+p+" as the cause says, or close "+id+" again")
-	}
-	return commitRecord(w, id, "close "+id+": "+f.Title)
-}
-
-// closed gives the change request b with the state closed and the reason; all else in it stays.
-func closed(b []byte, reason string) ([]byte, error) {
-	f, _ := keep.Cut(b) // front has read it
-	h, err := keep.Set([]byte(f.Head), [2]string{"state", "closed"}, [2]string{"closed", reason})
-	var lost keep.Lost
-	if errors.As(err, &lost) {
-		return nil, lost.Below(1)
-	}
-	f.Head = string(h)
-	return f.Bytes(), err
 }
 
 // ReadDecision gives the decision id back from its file.
@@ -255,9 +174,6 @@ func commitRecord(w Workspace, id, message string) (Recorded, error) {
 
 // recordPath gives the file of the record id.
 func recordPath(id string) string {
-	if strings.HasPrefix(id, changePfx) {
-		return changesDir + "/" + id + ".md"
-	}
 	return decisionsDir + "/" + id + ".md"
 }
 

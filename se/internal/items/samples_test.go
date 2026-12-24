@@ -154,7 +154,6 @@ func TestSameFindingsThroughTheGate(t *testing.T) {
 func sampleReporter(t *testing.T, w *world) *Reporter {
 	t.Helper()
 	rep := NewReporter(w.port)
-	rep.CheckItems()
 	return rep
 }
 
@@ -174,7 +173,6 @@ func TestItemOfAProjectsOwnTemplate(t *testing.T) {
 		x, _ := w.start()
 		rep := NewReporter(w.port)
 		rep.Tree(w.tree)
-		rep.CheckItems()
 		r := watchWith(t, w, x, rep)
 		fs, _ := r.findings()
 		if !slices.Equal(ids(fs), []string{c.id}) || !strings.Contains(fs[c.id].Cause, c.cause) {

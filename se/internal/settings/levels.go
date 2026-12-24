@@ -71,9 +71,33 @@ func NoLevel(es []errid.Entry, key, where string) *msg.Refusal {
 	if strings.HasSuffix(key, ".on") {
 		remedy = "set " + names + " to off in place of " + key + " false"
 	}
-	if where == ProjectFile {
-		remedy = useRenew
-	}
 	return msg.Refuse(errid.SettingsKeyUnknown, where+" sets "+key+", which is "+names+" now",
 		"the ID of the rule, as its finding shows it", remedy)
+}
+
+// renamed gives the entry of the register es that an old key of a level names, or a key of an entry that is fixed, and the
+// keys it has now: more than one where a rule of before is several now, and none where the entry is fixed.
+func renamed(es []errid.Entry, key string) (e errid.Entry, now []string, ok bool) {
+	old, finding := strings.CutPrefix(key, "finding.")
+	part := "level"
+	if !finding {
+		rest, isRule := strings.CutPrefix(key, "rule.")
+		i := strings.LastIndex(rest, ".")
+		if !isRule || i < 0 {
+			return e, nil, false
+		}
+		old, part = rest[:i], rest[i+1:]
+	}
+	for _, x := range es {
+		if (old == "" || old != x.Was && old != x.Name) && (finding || old != x.ID.String() || x.Fixed == "" && part != "on") {
+			continue
+		}
+		if !ok {
+			e, ok = x, true
+		}
+		if x.Fixed == "" && (part == "level" || part == "on") {
+			now = append(now, api.LevelKey(x.ID.String())) // rule.<id>.on of an older SE is the level off
+		}
+	}
+	return e, now, ok
 }

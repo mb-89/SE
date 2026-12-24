@@ -43,8 +43,8 @@ func (f *Fake) Link(link, target string) {
 	f.links[clean(link)] = clean(target)
 }
 
-// Linked says whether p is a link that Link made.
-func (f *Fake) Linked(p string) bool {
+// linked says whether p is a link that Link made.
+func (f *Fake) linked(p string) bool {
 	q := clean(p)
 	if !abs(q) {
 		q = path.Join(f.Repo, q)
@@ -147,6 +147,9 @@ func (f *Fake) Read(p string) ([]byte, error) {
 
 // Look: see sio.Files.
 func (f *Fake) Look(p string, most int) (int64, []byte, error) {
+	if f.linked(p) {
+		return 0, nil, &sio.Refused{Msg: p + " is no regular file"}
+	}
 	b, err := f.Read(p)
 	return int64(len(b)), b[:min(len(b), most)], err
 }

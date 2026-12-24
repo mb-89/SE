@@ -56,14 +56,9 @@ func (r *reader) unify(v any) cue.Value {
 // rounds bounds the search for wrong values: each round can show some that the last one hid.
 const rounds = 8
 
-// sound gives the document without the values at the problems and those that the template refuses: a wrong value takes
+// sound gives the document without the values that the template refuses: a wrong value takes
 // away the fields that depend on it.
-func (r *reader) sound(doc any, problems []Problem) any {
-	for _, p := range problems {
-		if at, ok := place(doc, p.Pointer); ok && len(at) > 0 {
-			doc = without(doc, at)
-		}
-	}
+func (r *reader) sound(doc any) any {
 	for range rounds {
 		found := false
 		for _, e := range errors.Errors(r.unify(doc).Validate(cue.All())) {

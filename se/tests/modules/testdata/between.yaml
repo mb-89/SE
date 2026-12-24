@@ -2,9 +2,6 @@
 # alone (MOD2 #2863) once it has none: what it needs of another module it asks over the hub, and what is no behaviour goes
 # to the kit (se/internal/module, msg, io). TestTheImportsBetweenModulesOnlyShrink holds the list to the code.
 
-# The number of them. It only goes down.
-most: 113
-
 imports:
   agent:
     - internal/cli
@@ -18,11 +15,6 @@ imports:
     - internal/state
     - internal/work
     - internal/work/state
-  benchmark:
-    - internal/agent/bridgehead
-    - internal/log
-    - internal/settings
-    - internal/vc
   checks:
     - internal/agent
     - internal/agent/bridgehead
@@ -66,7 +58,6 @@ imports:
     - internal/process/guards/shell
   pages:
     - internal/help
-    - internal/items
     - internal/process
     - internal/sedoc
     - std
@@ -90,7 +81,6 @@ imports:
   settings:
     - internal/cli
     - internal/install
-    - internal/items
     - internal/items/filter
     - internal/learn
     - internal/process

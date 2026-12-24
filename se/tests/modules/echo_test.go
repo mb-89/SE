@@ -3,6 +3,7 @@
 package modules
 
 import (
+	"errors"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -104,11 +105,25 @@ func (r *rig) install(change map[string]func(string) string) {
 	}
 	real.Build(r.t, next, "echo", echoDir)
 	old := filepath.Join(at, "echo")
-	_ = os.Rename(old, filepath.Join(at, ".echo.old"))
-	if err := os.Rename(next, old); err != nil {
+	aside, err := os.MkdirTemp(at, ".echo.old") // one for each time: Windows keeps the program that still runs, and its folder
+	if err != nil {
 		r.t.Fatal(err)
 	}
-	_ = os.RemoveAll(filepath.Join(at, ".echo.old")) // Windows keeps the program that still runs
+	r.move(old, filepath.Join(aside, "echo"))
+	r.move(next, old)
+	_ = os.RemoveAll(aside)
+}
+
+// move renames a folder, also one that is not there. Windows refuses it while a program reads a file in it, so it tries for a while.
+func (r *rig) move(from, to string) {
+	r.t.Helper()
+	err := os.Rename(from, to)
+	for end := time.Now().Add(10 * time.Second); err != nil && !errors.Is(err, fs.ErrNotExist) && time.Now().Before(end); time.Sleep(50 * time.Millisecond) {
+		err = os.Rename(from, to)
+	}
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		r.t.Fatal(err)
+	}
 }
 
 // until waits for the answer of se in the project to have want.

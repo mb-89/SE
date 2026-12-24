@@ -54,7 +54,12 @@ func main() {
 		os.Exit(core.Serve(coreProgram(env)))
 	}
 	if len(os.Args) >= 2 && os.Args[1] == core.HostCommand { // the module host that the hub starts (MOD1.9.2)
-		os.Exit(module.MainHost(hostParts(&localdoor.Socket{File: programs.Process{}.Door()}), os.Args[2:], core.Revive(self())))
+		door := &localdoor.Socket{File: programs.Process{}.Door()}
+		revive := core.Revive(self(), door)
+		if env[module.NameEnv] != module.HostName { // the module host does it, which knows what was open
+			revive = nil
+		}
+		os.Exit(module.MainHost(hostParts(door), os.Args[2:], revive))
 	}
 	if isLSP(os.Args[1:]) { // the editor starts it, and it stays as long as the editor
 		os.Exit(serveLSP(env))
@@ -206,7 +211,7 @@ func seHub(env map[string]string, top string, static *hub.Static, mem *files.Mem
 				return nil, err
 			}
 		}
-		if hub.Off(env) { // the benchmark's run with the hub off (HUB1.3): route inside this process
+		if hub.Off(env) { // a run with the hub off (HUB1.3): route inside this process
 			b, err := hub.OpenSE(nil, clock.Real{}, env, top, c, hub.Options{Static: static})
 			if err == nil { // no daemon: this process runs the daemon's parts of one workspace itself (PS1.5)
 				startSettings(disk(mem, env, top), b, clock.Real{})

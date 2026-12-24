@@ -66,7 +66,7 @@ func Walk(t *testing.T, m *Machine, dir, table string) Agent {
 }
 
 // walkOf is Walk for a story with more than one walk: it judges the cases of the table that name this walk. The walk with the
-// name of the table also reports the cases with no run yet.
+// name of the table also names the cases that look at no walk.
 func walkOf(t *testing.T, m *Machine, dir, walk, table string) Agent {
 	t.Helper()
 	b, err := os.ReadFile("walks/" + walk + ".yaml")
@@ -157,7 +157,7 @@ func walkOf(t *testing.T, m *Machine, dir, walk, table string) Agent {
 				t.Fatal(err)
 			}
 			if s.Story == "" {
-				t.Skip("pending: the case has no run yet")
+				t.Skip("the case looks at no walk: the runner of the tables runs it")
 			}
 			out, ok := seen[c.ID]
 			if !ok {
@@ -321,7 +321,8 @@ func (c *commands) session(t testing.TB, m *Machine, dir string, turn int) {
 }
 
 // newer puts a clone in the home as the one that SE was installed from. Its install is that of the SE under test, and its
-// branch has a newer version. The next hub asks its RUNME what is new.
+// branch has a newer version. The next hub asks its RUNME what is new. No hub runs until then: the whole walk stands
+// in the lock of kit.Setup.
 func (m *Machine) newer(t testing.TB) {
 	t.Helper()
 	top, err := filepath.Abs("../../..")

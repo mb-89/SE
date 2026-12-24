@@ -251,11 +251,6 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 	if len(langs) == 0 {
 		return o, keepResults(x, o.Results)
 	}
-	if slices.Contains(langs, "go") {
-		if n := readBaseline(x); n != nil {
-			o.Notes = append(o.Notes, *n)
-		}
-	}
 	if slices.ContainsFunc(langs, func(l string) bool { return l != "go" }) { // a Go test has the hash of its inputs instead
 		code, err := Code(x)
 		if err != nil {

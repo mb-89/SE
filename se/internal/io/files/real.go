@@ -148,10 +148,16 @@ func (r Real) Read(p string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	full := r.full(q, a)
 	var b []byte
-	if full := r.full(q, a); r.Memory == nil { // the hub's own files are no files of a project
+	switch {
+	case r.Memory == nil: // the hub's own files are no files of a project
 		b, err = ReadWhole(full)
-	} else {
+	case a == repo:
+		if b, err = r.Memory.readFile(full, r.patient); errors.Is(err, errNoFile) {
+			return nil, &sio.Refused{Msg: p + " is no regular file"}
+		}
+	default:
 		b, err = r.Memory.read(full, r.patient)
 	}
 	if errors.Is(err, os.ErrNotExist) {
@@ -166,33 +172,22 @@ func (r Real) Look(p string, most int) (int64, []byte, error) {
 	if err != nil {
 		return 0, nil, err
 	}
-	if most == 0 {
-		fi, err := os.Stat(r.full(q, a))
-		switch {
-		case errors.Is(err, os.ErrNotExist):
-			return 0, nil, sio.ErrNotFound
-		case err != nil:
-			return 0, nil, err
-		case fi.IsDir():
-			return 0, nil, &sio.Refused{Msg: p + " is a directory"}
-		}
+	fi, err := os.Lstat(r.full(q, a))
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+		return 0, nil, sio.ErrNotFound
+	case err != nil:
+		return 0, nil, err
+	case !fi.Mode().IsRegular():
+		return 0, nil, &sio.Refused{Msg: p + " is no regular file"}
+	case most == 0:
 		return fi.Size(), nil, nil
 	}
 	f, err := os.Open(r.full(q, a))
-	if errors.Is(err, os.ErrNotExist) {
-		return 0, nil, sio.ErrNotFound
-	}
 	if err != nil {
 		return 0, nil, err
 	}
 	defer f.Close()
-	fi, err := f.Stat()
-	if err != nil {
-		return 0, nil, err
-	}
-	if fi.IsDir() {
-		return 0, nil, &sio.Refused{Msg: p + " is a directory"}
-	}
 	start, err := io.ReadAll(io.LimitReader(f, int64(most)))
 	return fi.Size(), start, err
 }
@@ -467,16 +462,6 @@ func (r Real) List(dir string) ([]string, error) {
 		out = append(out, e.Name())
 	}
 	return out, nil
-}
-
-// Linked says whether p is a link: os.Lstat calls a junction of Windows irregular.
-func (r Real) Linked(p string) bool {
-	q := clean(p)
-	if !abs(q) {
-		q = r.full(q, repo)
-	}
-	fi, err := os.Lstat(filepath.FromSlash(q))
-	return err == nil && fi.Mode()&(fs.ModeSymlink|fs.ModeIrregular) != 0
 }
 
 // Folder gives the folder dir of this machine as a read-only file system, for a reader that takes an fs.FS (such

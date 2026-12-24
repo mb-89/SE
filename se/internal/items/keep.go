@@ -58,7 +58,7 @@ func Keep(o KeepOptions) (stop func(), err error) {
 		return nil, err
 	}
 	if o.Now {
-		k.start()
+		go k.first()
 	}
 	return func() { stopAnswers(); k.close() }, nil
 }
@@ -124,6 +124,23 @@ func (k *keeper) open(r *run) error {
 	return nil
 }
 
+// first starts the index with no ask. The part that asks Git can come after this one, so a start that fails is tried again, each time
+// after twice the wait. After a minute nobody comes: the next ask starts it.
+func (k *keeper) first() {
+	for wait := 50 * time.Millisecond; wait < openWait; wait *= 2 {
+		r := k.start()
+		<-r.ready
+		if r.err == nil {
+			return
+		}
+		select {
+		case <-k.end:
+			return
+		case <-k.o.Clock.After(wait):
+		}
+	}
+}
+
 // again starts the index for the folder that is at the path now. It tries until one starts: the folder can be missing yet.
 func (k *keeper) again() {
 	for {
@@ -165,23 +182,28 @@ func (k *keeper) ask(ask msg.Message) ([]msg.Message, error) {
 	return out, err
 }
 
-// once answers one ask from the index that runs now, and gives the run.
+// once answers one ask from the index that runs now, and gives the run. An ask that comes before the part that asks Git waits for it.
 func (k *keeper) once(ask msg.Message) ([]msg.Message, *run, error) {
-	r := k.start()
-	select {
-	case <-r.ready:
-	case <-k.o.Clock.After(readyWait):
+	for end := k.o.Clock.Now().Add(readyWait); ; k.o.Clock.Sleep(50 * time.Millisecond) {
+		r := k.start()
 		select {
-		case <-r.ready: // a clock that a test moved
-		default:
-			return nil, &run{}, refuse(errid.ItemsStarting, "SE still reads the project's items for the first time",
-				"the item index is there before it is asked", "wait some seconds, then run the command again")
+		case <-r.ready:
+		case <-k.o.Clock.After(readyWait):
+			select {
+			case <-r.ready: // a clock that a test moved
+			default:
+				return nil, &run{}, refuse(errid.ItemsStarting, "SE still reads the project's items for the first time",
+					"the item index is there before it is asked", "wait some seconds, then run the command again")
+			}
 		}
+		if refusedWith(r.err, errid.HubUnanswered) && k.o.Clock.Now().Before(end) {
+			continue
+		}
+		if r.err != nil {
+			return nil, &run{}, refuse(errid.ItemsIndex, "the item index did not start: "+r.err.Error(), "SE reads the project's items at its start",
+				"check the files and Git as the cause says, then run the command again")
+		}
+		out, err := r.s.Ask(ask)
+		return out, r, err
 	}
-	if r.err != nil {
-		return nil, &run{}, refuse(errid.ItemsIndex, "the item index did not start: "+r.err.Error(), "SE reads the project's items at its start",
-			"check the files and Git as the cause says, then run the command again")
-	}
-	out, err := r.s.Ask(ask)
-	return out, r, err
 }

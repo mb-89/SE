@@ -226,7 +226,7 @@ func TestRealProgramStarts(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return real.Child(st.Pid, "se")
+		return real.ChildWith(st.Pid, "se", "checks")
 	}
 	const long = "This sentence goes on and on and on and on and on and on and on and on and on and on and on and on until it ends.\n"
 	type row struct {
@@ -255,7 +255,8 @@ func TestRealProgramStarts(t *testing.T) {
 		{"a tool call", bash("git status"), 0},
 		// The guard has 1.8 s for each: a git that it waits for can let the call through as not checked.
 		// One git tells where the push goes. For a public host two more read what it sends: its tag, and its commits.
-		{"the guard of a push", bash("git push origin main"), 1},
+		// The git that reads the commits ends after a minute with no ask. On a slow machine that minute is over here, and it starts again.
+		{"the guard of a push", bash("git push origin main"), 2},
 		{"the guard of a commit and a push", bash("git commit -am x && git push"), 2}, // where it goes, and which files the commit takes
 		{"the first edit of a text", edit("notes.md", "# Notes\n\n"+long), 0},
 		{"an edit of a text", edit("notes.md", "# Notes\n\nFine.\n"), 0},
