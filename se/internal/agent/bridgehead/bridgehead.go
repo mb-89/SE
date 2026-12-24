@@ -18,6 +18,7 @@ import (
 	"se/internal/agent/typed"
 	"se/internal/cli"
 	"se/internal/errid"
+	"se/internal/gate"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/harness"
@@ -147,7 +148,7 @@ func (p Place) judge(ev sio.Event, env map[string]string) sio.Answer {
 		}
 		return sio.Answer{}
 	}
-	if f, ok := p.Files.(sio.Files); ok {
+	if f, ok := gate.As[sio.Files](p.Files, gate.Call{Thing: "project-files", Name: "Rel"}); ok {
 		a.Text, a.Words = doors.Edit(f, ev)
 		if p.Mark != nil {
 			a.Act = doors.Mark(f, ev, p.Mark)
