@@ -106,7 +106,7 @@ func newMachineRig(t *testing.T) *machineRig {
 	}
 	a := &auth{accounts: newAccounts(book{})}
 	r := &machineRig{started: map[string]int{}}
-	r.ph = &partHost{a: a, buses: map[string]*Bus{}, c: contracts,
+	r.ph = &partHost{a: a, clock: clock.Real{}, buses: map[string]*Bus{}, c: contracts,
 		register: func(ask []byte) []byte {
 			a.mu.Lock()
 			defer a.mu.Unlock()

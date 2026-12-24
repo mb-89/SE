@@ -251,7 +251,7 @@ type Result struct {
 	Found  []Finding `json:"found"`
 	Read   int       `json:"read"`
 	Missed []Missed  `json:"missed"`
-	Due    int       `json:"due"`             // the files that the owner did not check yet: ask again
+	Due    int       `json:"due"`             // the files that the owner did not check yet, or 1 while the open looks are not known: ask again
 	Nodes  []Node    `json:"nodes,omitempty"` // the trace of the project, for an ask with trace
 	Looks  []Look    `json:"looks,omitempty"` // its open looks, for an ask with looks
 }
@@ -331,7 +331,7 @@ func paths(x sio.IO, chat string, ps []string, tree, whole bool) (Result, error)
 	res, err := unfolded(x, chat, ps, tree, whole)
 	if x.Hub != nil && len(ps) > 0 {
 		// Without an answer there is no owner, and one that comes later reads each file after this run.
-		_, _ = items.AskRecord[Result](x.Hub, cli.ModuleName, chat, RunName, map[string]any{"paths": ps, "kept": true})
+		_, _ = items.AskRecord[Result](x.Hub, cli.ModuleName, chat, RunName, map[string]any{"paths": ps, "kept": true, "all": whole})
 	}
 	res.fold()
 	return res, err

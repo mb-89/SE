@@ -9,6 +9,7 @@ package hub
 // that other contracts wrote.
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"slices"
@@ -43,29 +44,49 @@ type Left struct {
 const (
 	// WhyEnv says why; the hub tells it as a finding.
 	WhyEnv = "SE_HUB_WHY"
-	// againEnv holds the times of the last starts of this kind, as Unix seconds.
+	// againEnv holds the last starts of this kind, each as "<Unix seconds>:<part>": the part that was stuck, "" for a crash.
 	againEnv = "SE_HUB_AGAIN"
 )
 
 // AgainEnv gives the environment of a hub that starts again by itself at now because of why. false: it did so three
 // times within a minute, so another start would not help.
 func AgainEnv(env []string, why string, now time.Time) ([]string, bool) {
+	return againIn(env, "", why, now, faultWindow)
+}
+
+// StuckEnv is AgainEnv for a hub that ended with err, a stuck part. A part takes longer than its limit before it counts as
+// stuck, so three times do not fall in a minute: here the starts of againAfter count, or of a minute for a part with a short limit (againWithin). Each part has its own count: slow work
+// of one does not cost the guard its new start.
+func StuckEnv(env []string, err error, now time.Time) ([]string, bool) {
+	var s stuck
+	errors.As(err, &s)
+	return againIn(env, s.part, err.Error(), now, cmp.Or(s.again, againAfter))
+}
+
+func againIn(env []string, part, why string, now time.Time, within time.Duration) ([]string, bool) {
 	var past []string
+	n := 0
 	out := slices.DeleteFunc(slices.Clone(env), func(kv string) bool {
 		if v, ok := strings.CutPrefix(kv, againEnv+"="); ok {
 			for _, at := range strings.Split(v, ",") {
-				if n, err := strconv.ParseInt(at, 10, 64); err == nil && now.Sub(time.Unix(n, 0)) < faultWindow {
-					past = append(past, at)
+				start, of, _ := strings.Cut(at, ":")
+				sec, err := strconv.ParseInt(start, 10, 64)
+				age := now.Sub(time.Unix(sec, 0))
+				if err != nil || age >= againAfter || of == part && age >= within {
+					continue
+				}
+				if past = append(past, at); of == part {
+					n++
 				}
 			}
 			return true
 		}
 		return strings.HasPrefix(kv, WhyEnv+"=")
 	})
-	if len(past) >= maxFaults {
+	if n >= maxFaults {
 		return env, false
 	}
-	past = append(past, strconv.FormatInt(now.Unix(), 10))
+	past = append(past, strconv.FormatInt(now.Unix(), 10)+":"+part)
 	return append(out, WhyEnv+"="+why, againEnv+"="+strings.Join(past, ",")), true
 }
 

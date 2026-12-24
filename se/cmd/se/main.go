@@ -260,7 +260,7 @@ func serveHub(env map[string]string) int {
 	if hub.HandsOver(err) { // another daemon takes over, with the lock now free
 		next := left.InEnv(os.Environ())
 		if errors.Is(err, hub.ErrStuck) {
-			next, _ = hub.AgainEnv(next, err.Error(), clock.Real{}.Now())
+			next, _ = hub.StuckEnv(next, err, clock.Real{}.Now())
 		}
 		b, _ := json.Marshal(left)
 		m := &nextHub{Real: hub.Real{Dir: hubDir(env), Doors: doors}, start: func() error {
