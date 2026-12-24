@@ -1,6 +1,6 @@
 # Where each view of the board is now
 
-62 of 71 views are covered. 9 need your decision: accept the loss, or name a home.
+63 of 71 views are covered. 8 need your decision: accept the loss, or name a home.
 
 ## Your decision
 
@@ -13,7 +13,6 @@
 | table | # / Open point / Impact / Difficulty / Blocking / Status | none: the points of gate 4 are in Git (gate-reviews/gate4-answers.md); those of gate 5 are on the board alone | open |
 | table | # / Finding / Impact / Difficulty / Blocking / Answer (round 7) | none: the answers of round 7 at gates 6 and 7 are on the board alone | open |
 | table | # / Point / Impact / Difficulty / Blocking / Answer (round 7) | none: the answers of round 7 at gates 6 and 7 are on the board alone | open |
-| page | Backlog | none: ideas for later; 6 of 79 lines are in Git. An idea that you still want needs an issue | open |
 | page | Handover | none: how agents work on the board. A handover is private, so it never goes into this repository | open |
 
 Retired: not yet. When you retire the board, write the date and your name here.
@@ -83,6 +82,7 @@ Retired: not yet. When you retire the board, write the date and your name here.
 | table | 6.4 Work packages / Step model: suppliers, inputs, process, outputs, customers, enablers | `se/process/chapters/5-8/ch6.cue` | covered |
 | table | 6.8 Red for the right reason / Step model: suppliers, inputs, process, outputs, customers, | `se/process/chapters/5-8/ch6.cue` | covered |
 | page | Methods | `board-export/method.md` | covered |
+| page | Backlog | `board-export/ideas.md` | covered |
 | page | RAID register | `raid/` | covered |
 
 Written by `tools/board_coverage.py` from the elements file of the board. The tool changes nothing on the board.

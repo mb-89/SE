@@ -1,5 +1,5 @@
 # Backlog
-Ideas and open work for the next iteration. One line each, with a link to the notes. The board card e951 holds the older talk items.
+Ideas and open work for the next iteration. One line each, with a link to the notes. The ideas of the old board are in [board-export/ideas.md](board-export/ideas.md).
 
 ## Bridges as remotes
 Notes: [ch8/bridges.md](ch8/bridges.md). Diagrams: [ch8/bridges.html](ch8/bridges.html). Prior art: [ch8/git-research.md](ch8/git-research.md).
