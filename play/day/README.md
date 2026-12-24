@@ -13,6 +13,13 @@ Play a find again before you believe it: in the first run 9 of 25 refusals were 
 
 To play another head of dev: check it out, copy `play/` of this branch into it, and begin with step 1.
 
+## Two walks without a player
+
+- `python3 -I play/day/walk-update.py <bin A> <bin B>`: SE is updated while a session is open. It must hear of the new tools and get them.
+- `sh play/day/walk-shell.sh <bin>`: the shell of the agent finds `se` through the file of the session start.
+
+Both were whole on 699e25cd4, the first one from main e69f3aea1.
+
 ## The runs, one row for each player
 
 Real refusals are those of SE and the flow, with no fault of the rig. "Of these go test" is a test command by hand, "of these role" a tool that the
@@ -26,13 +33,14 @@ role does not have. Compare rows of the same start only.
 | 2e3efd9be | strong | half done | 28 | 2 builds | 0 | 3 | 1 | 2 | 0 |
 | cd359c88d | strong | new day | 23 | 2 builds | 0 | 1 | 1 | 0 | 0 |
 | cd359c88d | middle | new day | 19 | 2 builds | 0 | 6 | 3 | 2 | 0 |
-| cd359c88d | small | new day | 12 | 2 builds | 0 | 5 | 1 | 1 | 0 |
+| cd359c88d | small | new day, rig with a fault | 12 | 2 builds | 0 | 5 | 1 | 1 | 1 |
 
 The other refusal of the small player was a claim before `how`.
 
 On cd359c88d a plain `go test` runs as `se test`. Each of the 5 refusals of go test there was a line with more in it, such as `go vet ./... && go test ./...`
 or `go test ./a | tail -8`. The other refusal of the middle player was a claim before `how`. Three of the small player were calls with a wrong or a missing
-input. The small player took the role of a worker by itself and started no integrator, so its 12 acts do not compare with the 18 of the first small player.
+input. The small player started no integrator, and that was the rig: its first call went to the flow tool of the session that ran the rehearsal,
+which said "expected how with role agent". So its row compares with no other. The brief now forbids these tools.
 
 ## A blessed design with a gap
 

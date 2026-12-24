@@ -21,6 +21,9 @@ It gives you a clean home and puts you into the project `~/rig`. In that folder 
 **Every act you would do as the agent goes through `s`**, also reading a file (`s bash "cat ..."`), because we count from its log. Only put
 long texts into files directly with your shell, in your home.
 
+The tools of your own program whose names begin with `mcp__` belong to another project, also `mcp__flow__...` and `mcp__plugin_se_...`. Call none of
+them: their answers are not for you. The ones of this rehearsal are reached through `s tool` alone.
+
 ## More than one session
 An agent of this project may start other sessions with `cloud/create_session`. The answer has an id, and nobody wakes up: **you play that session
 too**, one after the other. For each: `export SESSION=<the id>`, a checkout of its own (`git clone -q https://github.com/mb-89/rig.git ~/w/<id>`,
