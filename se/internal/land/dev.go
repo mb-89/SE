@@ -17,7 +17,7 @@ import (
 	"se/internal/checks/takes"
 	"se/internal/cli"
 	"se/internal/errid"
-	doors "se/internal/gate"
+	"se/internal/gate/behind"
 	sio "se/internal/io"
 	"se/internal/state"
 	"se/internal/testsel/words"
@@ -234,9 +234,9 @@ func (l Land) pushDev(end ender, x sio.IO, schema state.Schema, work string, to 
 
 // over makes the merge of a push with the shortcut of the real Git (vcs.Real.MergeOver); done is false where it has none.
 func over(g sio.VersionControl, base, work, message string, trailers sio.Trailers) (id string, done bool, err error) {
-	if d, ok := doors.As[interface {
+	if d, ok := behind.As[interface {
 		MergeOver(base, work, message string, trailers sio.Trailers) (string, bool, error)
-	}](g, doors.Call{Thing: "vcs", Name: "MergeOver", Changes: true}); ok {
+	}](g, behind.Call{Thing: "vcs", Name: "MergeOver", Changes: true}); ok {
 		return d.MergeOver(base, work, message, trailers)
 	}
 	return "", false, nil

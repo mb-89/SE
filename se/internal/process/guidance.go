@@ -73,12 +73,7 @@ func InstalledGuidance(size string) (*Resolution, []msg.Finding) {
 func Resolve(m *Model, fsys fs.FS) (*Resolution, []msg.Finding) {
 	r := &Resolution{uses: map[string]Resolved{}}
 	ctx := cuecontext.New()
-	src, err := fs.ReadFile(processfiles.Schema, guidanceFile)
-	if err != nil {
-		return r, []msg.Finding{finding(ruleGuidance, guidanceFile, 0, "SE's guidance logic cannot be read: "+
-			err.Error(), "the program holds its guidance logic", "install SE again")}
-	}
-	base := ctx.CompileBytes(src, cue.Filename("se/process/"+guidanceFile))
+	base := ctx.CompileBytes(mustRead(guidanceFile), cue.Filename("se/process/"+guidanceFile))
 	tags := map[string]any{}
 	for _, u := range m.uses {
 		set := map[string]bool{}
@@ -99,7 +94,7 @@ func Resolve(m *Model, fsys fs.FS) (*Resolution, []msg.Finding) {
 	v := fillNotes(base, notes)
 	if dups := duplicates(v, notes); len(dups) > 0 {
 		for _, dup := range dups {
-			out = append(out, finding(ruleGuidance, dup, 1, "two notes are named "+notes[dup].name(v),
+			out = append(out, finding(ruleGuidance, dup, 1, "two notes are named "+notes[dup].name(),
 				"each note has its own name", "rename one of the notes"))
 			delete(notes, dup)
 		}
@@ -115,7 +110,7 @@ func Resolve(m *Model, fsys fs.FS) (*Resolution, []msg.Finding) {
 		} `json:"notes"`
 		Drift []string `json:"drift"`
 	}
-	err = v.LookupPath(cue.ParsePath("notes")).Decode(&all)
+	err := v.LookupPath(cue.ParsePath("notes")).Decode(&all)
 	if err == nil {
 		err = v.LookupPath(cue.ParsePath("resolved")).Decode(&dec)
 	}
@@ -149,7 +144,7 @@ func Resolve(m *Model, fsys fs.FS) (*Resolution, []msg.Finding) {
 		for set.Next() {
 			ts = append(ts, set.Selector().Unquoted())
 		}
-		f := finding(ruleGuidance, o, 1, "the note "+notes[o].name(v)+" reaches no step; its tags: "+
+		f := finding(ruleGuidance, o, 1, "the note "+notes[o].name()+" reaches no step; its tags: "+
 			strings.Join(ts, ", "), "each note reaches a step that has all of its tags",
 			"fix the note's tags, or delete the note")
 		f.Severity = "warning"
@@ -165,7 +160,7 @@ type noteFile struct {
 }
 
 // name gives the note's name as CUE has it.
-func (n noteFile) name(v cue.Value) string {
+func (n noteFile) name() string {
 	s, _ := n.front.LookupPath(cue.ParsePath("name")).String()
 	return s
 }
@@ -233,18 +228,11 @@ func duplicates(v cue.Value, notes map[string]noteFile) []string {
 	if err := v.LookupPath(cue.ParsePath("names")).Validate(cue.Concrete(true)); err == nil {
 		return nil
 	}
-	by := map[string][]string{}
-	for _, rel := range slices.Sorted(maps.Keys(notes)) {
-		by[notes[rel].name(v)] = append(by[notes[rel].name(v)], rel)
+	count := map[string]int{}
+	for _, n := range notes {
+		count[n.name()]++
 	}
-	var out []string
-	for _, files := range by {
-		if len(files) > 1 {
-			out = append(out, files...)
-		}
-	}
-	slices.Sort(out)
-	return out
+	return slices.DeleteFunc(slices.Sorted(maps.Keys(notes)), func(rel string) bool { return count[notes[rel].name()] < 2 })
 }
 
 // splitFront splits a note into its YAML front matter and its body, with the blank lines before the body dropped.

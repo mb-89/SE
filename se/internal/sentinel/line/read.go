@@ -160,19 +160,15 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 	if err != nil {
 		return
 	}
-	expand := func(w string, lookup func(string) (string, bool)) (string, bool) {
+	expand := func(w string) (string, bool) {
 		if rd.left < 0 {
 			rd.Unread = true
 			return unknown, false
 		}
-		v, ok := expand(w, lookup)
+		v, ok := expand(w, vars)
 		if rd.left -= len(w) + len(v); v == tooLong {
 			rd.left = -1
 		}
-		return v, ok
-	}
-	lookup := func(n string) (string, bool) {
-		v, ok := vars[n]
 		return v, ok
 	}
 	type frame struct {
@@ -207,7 +203,7 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 			if !ok {
 				break
 			}
-			if v, ok := expand(words[0], lookup); ok {
+			if v, ok := expand(words[0]); ok {
 				vars[n] = v[len(n)+1:]
 			} else {
 				delete(vars, n)
@@ -217,7 +213,7 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 		var args []string
 		split := false // a variable gave more than one word
 		for _, w := range words {
-			v, _ := expand(w, lookup)
+			v, _ := expand(w)
 			if fs := strings.Fields(v); strings.HasPrefix(w, "$") && !strings.HasPrefix(w, "$(") && len(fs) > 1 { // no quotes: its parts are words
 				args, split = append(args, fs...), true
 				continue
@@ -226,7 +222,7 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 		}
 		var targets []string
 		for _, t := range c.Redirects {
-			if v, ok := expand(t, lookup); ok && !quiet(v) {
+			if v, ok := expand(t); ok && !quiet(v) {
 				targets = append(targets, v)
 			}
 		}
@@ -282,7 +278,7 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 		if len(args) > 1 && slices.Contains([]string{"git", "gh", "node"}, shell.Program(args[0])) {
 			rd.Ran = append(rd.Ran, Ran{Args: args, Dir: gitAt, Astray: gitAt == unknownDir, Host: vars["GH_HOST"], Line: line})
 		}
-		if len(args) > 0 && shell.Program(args[0]) == "git" {
+		if isGit(args) {
 			writesIn := gitWritesIn(args)
 			if moved && gitAt != unknownDir && writesIn {
 				rd.Folders = append(rd.Folders, gitAt)
@@ -315,7 +311,7 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 		if prog := shell.Program(args[0]); prog == "se" || strings.Contains(args[0], unknown) { // the second can be se: each project below judges it
 			x := Call{Words: args[1:], Dir: at, Astray: at == unknownDir || prog != "se"}
 			if k := len(c.Words) - len(args); depth == 0 && !split && k >= 0 && prog == "se" {
-				if v, ok := expand(c.Words[k], lookup); ok && v == args[0] { // an option can be put into the line here
+				if v, ok := expand(c.Words[k]); ok && v == args[0] { // an option can be put into the line here
 					x.end = c.Ends[k]
 				}
 			}
@@ -337,13 +333,9 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 					vars[n] = v
 				}
 			}
-			continue
 		}
-		if inner, ok := shell.Wrapped(args); ok {
-			if depth < maxDepth {
-				rd.line(inner, maps.Clone(vars), at, depth+1)
-			}
-			continue
+		if inner, ok := shell.Wrapped(args); ok && depth < maxDepth {
+			rd.line(inner, maps.Clone(vars), at, depth+1)
 		}
 	}
 }
@@ -429,18 +421,15 @@ func (rd *Reading) placed(text string) {
 			ends = append(ends, c.Ends[0])
 		}
 	}
-	n := 0
+	var calls []*Call
 	for i := range rd.Calls {
 		if rd.Calls[i].end > 0 {
-			if n < len(ends) {
-				rd.Calls[i].end = ends[n]
-			}
-			n++
+			calls = append(calls, &rd.Calls[i])
 		}
 	}
-	for i := range rd.Calls {
-		if n != len(ends) {
-			rd.Calls[i].end = 0
+	for i, c := range calls {
+		if c.end = 0; len(calls) == len(ends) {
+			c.end = ends[i]
 		}
 	}
 }
@@ -481,14 +470,14 @@ func (rd *Reading) git(at string, args []string, vars map[string]string) {
 			rd.Hits = append(rd.Hits, Hit{Entry: e, words: args, target: target})
 		}
 	}
-	sub, _, _ := gitSub(args[1:])
+	sub, _, _ := gitVerb(args)
 	rd.Commits = rd.Commits || sub == "commit"
 }
 
 // adds keeps what a git add or a git commit takes beside what is staged already: the paths it names, from the folder at,
 // or all with --all and no path. A path that the sentinel cannot read is left out.
 func (rd *Reading) adds(at string, args []string) {
-	sub, rest, _ := gitSub(args[1:])
+	sub, rest, _ := gitVerb(args)
 	to, g, all := &rd.Adds, grammar{long: "chmod pathspec-from-file"}, []string{"A", "all"}
 	switch sub {
 	case "add", "stage":

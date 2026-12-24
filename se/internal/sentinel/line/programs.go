@@ -3,7 +3,10 @@ package line
 import (
 	"cmp"
 	"path"
+	"regexp"
+	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"se/internal/sentinel/shell"
 )
@@ -44,22 +47,15 @@ func effects(args []string) effect {
 			ef.writes = c.plain[1:] // the mode or the owner
 		}
 	case "dd":
-		for _, a := range c.plain {
-			if f, ok := strings.CutPrefix(a, "of="); ok {
-				ef.writes = []string{f}
-				break
-			}
+		if i := slices.IndexFunc(c.plain, func(a string) bool { return strings.HasPrefix(a, "of=") }); i >= 0 {
+			ef.writes = []string{c.plain[i][len("of="):]}
 		}
 	case "sed":
 		ef = sed(c)
 	case "curl":
 		ef.writes = curl(c)
 	case "wget", "tar", "unzip":
-		files, into := fetched(prog, c)
-		ef.writes = files
-		if into != "" {
-			ef.writes = append(ef.writes, into)
-		}
+		ef.writes = fetched(prog, c)
 	case "find":
 		ef = found(args)
 	case "sort":
@@ -107,11 +103,8 @@ func copied(prog string, c command) effect {
 		if c.has("remove-source-files") {
 			ef.trees = folders(nil, false, sources...)
 		}
-		for _, o := range c.opts {
-			if strings.HasPrefix(o.name, "del") {
-				ef.trees = append(ef.trees, folders(nil, false, dest)...)
-				break
-			}
+		if slices.ContainsFunc(c.opts, func(o opt) bool { return strings.HasPrefix(o.name, "del") }) {
+			ef.trees = append(ef.trees, folders(nil, false, dest)...)
 		}
 		for _, d := range c.values("link-dest") {
 			ef.links = append(ef.links, [2]string{dest, join(dest, d)})
@@ -168,70 +161,59 @@ func curl(c command) []string {
 			}
 		}
 	}
-	var out []string
-	dir := c.last("output-dir")
-	for _, o := range outs {
-		if o != "-" && o != "" {
-			out = append(out, join(dir, o))
-		}
+	named := func(files []string) []string {
+		return slices.DeleteFunc(files, func(f string) bool { return f == "-" || f == "" })
 	}
-	for _, f := range c.values("D", "c", "dump-header", "cookie-jar", "trace", "trace-ascii", "stderr", "libcurl", "etag-save") {
-		if f != "-" && f != "" {
-			out = append(out, f)
-		}
+	outs = named(outs)
+	for i, o := range outs {
+		outs[i] = join(c.last("output-dir"), o)
 	}
-	return out
+	return append(outs, named(c.values("D", "c", "dump-header", "cookie-jar", "trace", "trace-ascii", "stderr", "libcurl", "etag-save"))...)
 }
 
-// fetched gives what wget, tar and unzip write: files they name, and the folder they fill (into, "" for none).
+// fetched gives what wget, tar and unzip write: files they name, and the folder they fill.
 // wget writes -O/--output-document, the logs of -o and -a, the cookies of --save-cookies; else each URL's file
 // (index.html for none) in -P/--directory-prefix; a recursive download fills that folder. tar writes the archive it
 // creates, appends to or changes (-f/--file; "-" is stdout), or extracts into -C/--directory, else its own folder;
 // listing and comparing write nothing. unzip extracts into -d, else its own folder; listing, testing and writing to
 // stdout (-l, -t, -v, -z, -Z, -p, -c) write nothing.
-func fetched(prog string, c command) (files []string, into string) {
+func fetched(prog string, c command) (files []string) {
 	switch prog {
 	case "wget":
 		files = c.values("o", "a", "output-file", "append-output", "save-cookies")
 		prefix := c.last("P", "directory-prefix")
 		switch doc := c.last("O", "output-document"); {
+		case doc == "-":
 		case doc != "":
-			if doc != "-" {
-				files = append(files, doc)
-			}
+			files = append(files, doc)
 		case c.has("r", "m", "p", "recursive", "mirror", "page-requisites"):
-			return files, join(prefix, ".")
+			files = append(files, join(prefix, "."))
 		default:
 			for _, u := range c.plain {
 				files = append(files, join(prefix, cmp.Or(remote(u), "index.html")))
 			}
 		}
-		return files, ""
 	case "tar":
 		mode := ""
 		for _, o := range c.opts {
-			switch {
-			case oneOf("x extract get", o.name):
-				mode = "x"
-			case oneOf("c r u A create append update concatenate catenate delete", o.name):
-				mode = "write"
-			case oneOf("t d list diff compare", o.name):
-				mode = "read"
+			for m, names := range map[string]string{"extract": "x extract get", "read": "t d list diff compare",
+				"write": "c r u A create append update concatenate catenate delete"} {
+				if oneOf(names, o.name) {
+					mode = m
+				}
 			}
 		}
-		file := c.last("f", "file")
-		switch {
-		case mode == "x":
-			return nil, cmp.Or(c.last("C", "directory"), ".")
-		case mode == "write" && file != "" && file != "-":
-			return []string{file}, ""
+		if mode == "extract" {
+			files = []string{cmp.Or(c.last("C", "directory"), ".")}
+		} else if file := c.last("f", "file"); mode == "write" && file != "" && file != "-" {
+			files = []string{file}
 		}
-		return nil, ""
+	case "unzip":
+		if !c.has("l", "t", "v", "z", "Z", "p", "c") {
+			files = []string{cmp.Or(c.last("d"), ".")}
+		}
 	}
-	if c.has("l", "t", "v", "z", "Z", "p", "c") { // unzip
-		return nil, ""
-	}
-	return nil, cmp.Or(c.last("d"), ".")
+	return files
 }
 
 // unbundled gives the arguments of tar with the letters of a first word without a dash as options, each value in
@@ -261,18 +243,11 @@ type tree struct {
 
 // takes says whether a file of the name n below the folder may go.
 func (t tree) takes(n string) bool {
-	if len(t.names) == 0 {
-		return true
-	}
-	for _, p := range t.names {
-		if ok, _ := path.Match(p, n); ok {
-			return true
-		}
-		if ok, _ := path.Match(p, strings.ToLower(n)); ok {
-			return true
-		}
-	}
-	return false
+	return len(t.names) == 0 || slices.ContainsFunc(t.names, func(p string) bool {
+		as, _ := path.Match(p, n)
+		low, _ := path.Match(p, strings.ToLower(n))
+		return as || low
+	})
 }
 
 // found reads a find command (args[0] is find): it may empty its start folders (-delete, with its name tests), it
@@ -360,117 +335,90 @@ func sed(c command) effect {
 	return ef
 }
 
+// sedLine is the address of a line in a sed script: its number, a step, or the last one.
+var sedLine = regexp.MustCompile(`^(?:\$|[0-9+~][0-9]*(?:~[0-9]*)?)`)
+
+// past gives what stands in s after the next d that is not escaped.
+func past(s string, d rune) string {
+	escaped := false
+	for i, r := range s {
+		switch {
+		case escaped:
+			escaped = false
+		case r == d:
+			return s[i+utf8.RuneLen(r):]
+		default:
+			escaped = r == '\\'
+		}
+	}
+	return ""
+}
+
 // sedScript reads a sed script (GNU sed): the files its w and W commands and the w flag of s write. A file name, a
 // label and the text of a, i and c go to the end of the line.
 func sedScript(sc string) (files []string) {
-	rs := []rune(sc)
-	i := 0
-	more := func() bool { return i < len(rs) }
-	skip := func(set string) {
-		for more() && strings.ContainsRune(set, rs[i]) {
-			i++
-		}
+	const space = " \t"
+	skip := func(set string) { sc = strings.TrimLeft(sc, set) }
+	next := func() rune {
+		r, n := utf8.DecodeRuneInString(sc)
+		sc = sc[n:]
+		return r
 	}
-	line := func() string { // the rest of the line
-		j := i
-		for j < len(rs) && rs[j] != '\n' {
-			j++
+	to := func(set string) (part string) { // up to the next character of set
+		n := strings.IndexAny(sc, set)
+		if n < 0 {
+			n = len(sc)
 		}
-		s := string(rs[i:j])
-		i = j
-		return s
+		part, sc = sc[:n], sc[n:]
+		return part
 	}
-	until := func(d rune) { // past the next d that is not escaped
-		for more() && rs[i] != d {
-			if rs[i] == '\\' {
-				i++
-			}
-			i++
-		}
-		i++
-	}
-	const space, digits = " \t", "0123456789"
 	address := func() {
 		skip(space)
-		switch {
-		case !more():
-		case rs[i] == '$':
-			i++
-		case rs[i] >= '0' && rs[i] <= '9' || rs[i] == '+' || rs[i] == '~':
-			i++
-			skip(digits)
-			if more() && rs[i] == '~' {
-				i++
-				skip(digits)
-			}
-		case rs[i] == '/' || rs[i] == '\\':
-			d := rs[i]
+		if n := len(sedLine.FindString(sc)); n > 0 {
+			sc = sc[n:]
+		} else if strings.HasPrefix(sc, "/") || strings.HasPrefix(sc, `\`) {
+			d := next()
 			if d == '\\' {
-				i++
-				if !more() {
-					return
-				}
-				d = rs[i]
+				d = next()
 			}
-			i++
-			until(d)
-			skip("IM")
+			sc = strings.TrimLeft(past(sc, d), "IM")
 		}
+		skip(space)
 	}
-	for more() {
+	for {
 		skip(" \t\n;")
-		address()
-		if skip(space); more() && rs[i] == ',' {
-			i++
+		if address(); strings.HasPrefix(sc, ",") {
+			sc = sc[1:]
 			address()
 		}
-		if skip(space); more() && rs[i] == '!' {
-			i++
+		if strings.HasPrefix(sc, "!") {
+			sc = sc[1:]
 			skip(space)
 		}
-		if !more() {
-			break
+		if sc == "" {
+			return files
 		}
-		c := rs[i]
-		i++
-		switch c {
-		case 'q', 'Q', 'l', 'L':
-			skip(space)
-			skip(digits)
+		switch c := next(); c {
 		case ':', 'b', 't', 'T', 'v':
-			for more() && rs[i] != ';' && rs[i] != '\n' {
-				i++
-			}
+			to(";\n")
 		case 'a', 'i', 'c':
-			for {
-				l := line()
-				if !strings.HasSuffix(l, "\\") || !more() {
-					break
-				}
-				i++ // a line that ends in "\" goes on
+			for strings.HasSuffix(to("\n"), `\`) && sc != "" { // a line that ends in "\" goes on
+				sc = sc[1:]
 			}
 		case '#', 'r', 'R', 'e':
-			line()
+			to("\n")
 		case 'w', 'W':
 			skip(space)
-			files = append(files, line())
+			files = append(files, to("\n"))
 		case 's', 'y':
-			if !more() {
-				break
-			}
-			d := rs[i]
-			i++
-			until(d)
-			until(d)
-			for c == 's' && more() && !strings.ContainsRune(";\n}", rs[i]) {
-				f := rs[i]
-				i++
-				if f == 'w' {
+			d := next()
+			sc = past(past(sc, d), d)
+			for c == 's' && sc != "" && !strings.ContainsAny(sc[:1], ";\n}") {
+				if next() == 'w' {
 					skip(space)
-					files = append(files, line())
+					files = append(files, to("\n"))
 				}
 			}
 		}
 	}
-	return files
 }

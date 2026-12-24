@@ -6,8 +6,8 @@ import (
 
 	"se/internal/api"
 	"se/internal/errid"
-	"se/internal/gate"
 	sio "se/internal/io"
+	"se/internal/msg"
 	"se/internal/state"
 	"se/internal/testsel"
 )
@@ -41,7 +41,7 @@ func Why(x sio.IO, match string) string {
 		return ""
 	}
 	err := testsel.Starts(x, lang)
-	if err == nil || gate.Refused(err) {
+	if err == nil || msg.Is(err, errid.ModuleDoorUnnamed) {
 		return ""
 	}
 	why, _, _ := strings.Cut(err.Error(), "; remedy: ")

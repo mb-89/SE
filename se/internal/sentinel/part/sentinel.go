@@ -21,6 +21,7 @@ import (
 	"se/internal/sedoc"
 	"se/internal/sentinel"
 	"se/internal/sentinel/line"
+	"se/internal/sentinel/sentinelname"
 	"se/internal/sentinel/shell"
 	"se/internal/state"
 	"se/internal/state/githook"
@@ -73,7 +74,7 @@ func Sentinel(port sio.HubPort, ms []*resolve.Manifest, breaks Breaks, takes Tak
 				if err != nil {
 					return []line.Entry{unseen("commit", err, "git show --stat")}
 				}
-				return takes(x, o.untracked, o.changed, rd, a.Session)
+				return taken(takes, x, o.untracked, o.changed, rd, a.Session)
 			}
 			p.Home = func(rd line.Reading) (cause, remedy string) {
 				o, err := uncommitted()
@@ -88,9 +89,22 @@ func Sentinel(port sio.HubPort, ms []*resolve.Manifest, breaks Breaks, takes Tak
 	}), nil
 }
 
+// taken asks takes about the files of the commit of the shell line rd. untracked and changed are the files that are not committed.
+func taken(takes Takes, x sio.IO, untracked, changed []string, rd line.Reading, chat string) (out []line.Entry) {
+	// a file that Git does not track only when the line adds it; the others are staged or known
+	files := slices.Concat(slices.DeleteFunc(slices.Clone(untracked), func(p string) bool { return !line.Takes(rd.Adds, p) }), changed)
+	forced := slices.DeleteFunc(slices.Clone(rd.Forced), func(p string) bool { // git add -f takes a file that Git ignores
+		return slices.Contains(untracked, p) || slices.Contains(changed, p)
+	})
+	for _, f := range takes(x, files, forced, chat) {
+		out = append(out, line.Entry{Rule: f.Rule, Cause: f.Cause, Remedy: f.Remedy})
+	}
+	return out
+}
+
 // unseen says that nobody looked at the files of the act, for Git did not answer; look is the command that shows them. It warns.
 func unseen(act string, err error, look string) line.Entry {
-	return line.Entry{Rule: line.ManyName, Cause: "this " + act + " was not checked for large files, a handover or a retro: Git does not say what it takes (" + gitwords.Line(err) + ")",
+	return line.Entry{Rule: sentinelname.ManyName, Cause: "this " + act + " was not checked for large files, a handover or a retro: Git does not say what it takes (" + gitwords.Line(err) + ")",
 		Remedy: "look at what it takes: " + look}
 }
 

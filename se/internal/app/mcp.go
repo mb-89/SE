@@ -9,7 +9,7 @@ import (
 
 	"se/internal/cli"
 	"se/internal/errid"
-	"se/internal/gate"
+	"se/internal/gate/behind"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/harness/chatwords"
@@ -71,7 +71,7 @@ func serveMCP(x sio.IO, ts Tests, args []string, t cli.Term) cli.Answer {
 	}
 	s := mcp.Server{Tools: line.Tools, Here: here(x, ts, "mcp"), Used: func(name string) { Used(x, "mcp", name) }, Hub: x.Hub, Clock: x.Clock,
 		Session: x.Harness.Starter(x.Env), Version: releases.This()}
-	if v, ok := gate.As[interface{ Top() string }](x.VCS, gate.Call{Thing: "vcs", Name: "Top"}); ok && state.InRepo(x.VCS) {
+	if v, ok := behind.As[interface{ Top() string }](x.VCS, behind.Call{Thing: "vcs", Name: "Top"}); ok && state.InRepo(x.VCS) {
 		s.Stands = path.Base(filepath.ToSlash(v.Top()))
 	}
 	if x.At != nil && x.Files != nil && !state.InRepo(x.VCS) {

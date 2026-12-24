@@ -14,7 +14,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/programs/quote"
 	"se/internal/keep"
-	"se/internal/sentinel/line"
+	"se/internal/sentinel/sentinelname"
 	"se/internal/state"
 )
 
@@ -93,7 +93,7 @@ func unread(err error) string {
 // AtPush gives what an entry of a look does to a push: a level, the one that the project gave the rule.
 func AtPush(x sio.IO, rule, chat string) string {
 	given := "block"
-	if rule == line.ManyName {
+	if rule == sentinelname.ManyName {
 		given = "warning"
 	}
 	key := api.LevelKey(register.RuleID(rule))
@@ -209,10 +209,10 @@ func Big(x sio.IO, files, bases []string, allowed Allowed) (big, many Taken) {
 	}
 	switch all := total(made); {
 	case all > allowed.Size:
-		many = heavy(line.ManyName, fmt.Sprintf("%s in %d generated or binary files, the largest %s", Megabytes(all), len(made), made[0].path), made[0].path)
+		many = heavy(sentinelname.ManyName, fmt.Sprintf("%s in %d generated or binary files, the largest %s", Megabytes(all), len(made), made[0].path), made[0].path)
 		many.Remedy += "allows its folder: " + allowed.with(path.Dir(made[0].path))
 	case left > 0:
-		many = Taken{Rule: line.ManyName, Cause: fmt.Sprintf("the commit adds %d files more than the sentinel looks at in the time that it has", left),
+		many = Taken{Rule: sentinelname.ManyName, Cause: fmt.Sprintf("the commit adds %d files more than the sentinel looks at in the time that it has", left),
 			Remedy: "the push looks at all of them"}
 	}
 	return big, many

@@ -4,6 +4,7 @@
 package shell
 
 import (
+	"fmt"
 	"path"
 	"regexp"
 	"slices"
@@ -13,6 +14,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io/port"
 	"se/internal/msg"
+	"se/internal/resolve"
 )
 
 // Rules are the shell rules with what the install record tells them.
@@ -29,10 +31,8 @@ type Rules struct {
 // Prefix starts the name of each shell rule.
 const Prefix = "shell."
 
-// FileRoute is the remedy every refusal names (DEC-U28 rule 1).
-const FileRoute = "write the script to a file in the scratch folder " + sio.ScratchDir + " and run it by its path " +
-	"(python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input " +
-	"(git commit -F msg.txt, gh issue create --body-file b.md)"
+// FileRoute is what a refusal says when the manifest of its rule does not load (DEC-U28 rule 1).
+const FileRoute = "write the script to a file in the scratch folder " + sio.ScratchDir + " and run it by its path"
 
 // dialect gives the dialect of a shell tool: "bash", "ps", "old" for a shell with the old argument passing, or ""
 // for a tool that is no shell.
@@ -119,11 +119,8 @@ func (r Rules) command(c command, ps bool) []*msg.Verdict {
 		add(refuse("old-shell", prog+" is started as a program"))
 	}
 	add(inline(prog, c))
-	for _, w := range c {
-		if w.hereExp {
-			add(refuse("here-string", "an expanding here-string (@\"...\"@) in "+prog))
-			break
-		}
+	if slices.ContainsFunc(c, func(w word) bool { return w.hereExp }) {
+		add(refuse("here-string", "an expanding here-string (@\"...\"@) in "+prog))
 	}
 	add(wrongShell(c, ps))
 	for _, w := range c {
@@ -174,6 +171,10 @@ var varForm = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 // gives the assignments: before the command and as arguments of env. A variable that env takes away is empty.
 func stripVars(c command) (command, map[string]string) {
 	vars := map[string]string{}
+	set := func(w string) {
+		k, v, _ := strings.Cut(w, "=")
+		vars[k] = v
+	}
 	for len(c) > 0 {
 		if ws := wordsOf(c); Looked(ws) {
 			return c, vars
@@ -182,76 +183,68 @@ func stripVars(c command) (command, map[string]string) {
 			continue
 		}
 		t := c[0].text
-		if t == "&" || t == "." && len(c) > 1 {
+		letters, runs := prefixValues()[Program(t)]
+		switch {
+		case t == "&" || t == "." && len(c) > 1:
 			c = c[1:]
-			continue
-		}
-		if assignment(c[0]) {
-			k, v, _ := strings.Cut(t, "=")
-			vars[k] = v
+		case assignment(c[0]):
+			set(t)
 			c = c[1:]
-			continue
-		}
-		p := Program(t)
-		letters, ok := prefixValues()[p]
-		if !ok {
+		case runs:
+			c = options(Program(t), letters, c[1:], vars, set)
+		default:
 			return c, vars
 		}
-		c = c[1:]
-		for len(c) > 0 {
-			w := c[0].text
-			switch {
-			case p == "timeout" && (duration(w) || strings.HasPrefix(w, "$")):
-				c = c[1:]
-				goto next
-			case p == "env" && assignment(c[0]):
-				k, v, _ := strings.Cut(w, "=")
-				vars[k] = v
-				c = c[1:]
-			case p == "env" && (w == "-" || w == "-i" || w == "--ignore-environment"):
-				for _, m := range sio.Marks() {
-					vars[m] = ""
-				}
-				c = c[1:]
-			case p == "env" && (w == "-S" || w == "--split-string") && len(c) > 1: // its value is the words of the command
-				var in command
-				for _, f := range strings.Fields(c[1].text) {
-					in = append(in, word{text: f})
-				}
-				c = append(in, c[2:]...)
-			case p == "env" && strings.HasPrefix(w, "-u"), p == "env" && strings.HasPrefix(w, "--unset"):
-				c = c[1:]
-				if n := strings.TrimLeft(strings.TrimPrefix(strings.TrimPrefix(w, "--unset"), "-u"), "="); n != "" {
-					vars[n] = ""
-				} else if len(c) > 0 {
-					vars[c[0].text] = ""
-					c = c[1:]
-				}
-			case strings.HasPrefix(w, "--"):
-				name, _, eq := strings.Cut(w[2:], "=")
-				c = c[1:]
-				if !eq && longValue(name) && len(c) > 0 {
-					c = c[1:]
-				}
-			case strings.HasPrefix(w, "-") && len(w) > 1:
-				c = c[1:]
-				if strings.ContainsRune(letters, rune(w[len(w)-1])) && len(c) > 0 {
-					c = c[1:] // the value of the option's last letter
-				}
-			default:
-				goto next
-			}
-		}
-	next:
 	}
 	return c, vars
 }
 
+// options removes the options of the prefix program p at the start of c. letters are its short options that take a value.
+func options(p, letters string, c command, vars map[string]string, set func(assignment string)) command {
+	for len(c) > 0 {
+		w, env := c[0].text, p == "env"
+		switch {
+		case p == "timeout" && (durationForm.MatchString(w) || strings.HasPrefix(w, "$")):
+			return c[1:]
+		case env && assignment(c[0]):
+			set(w)
+			c = c[1:]
+		case env && (w == "-" || w == "-i" || w == "--ignore-environment"):
+			for _, m := range sio.Marks() {
+				vars[m] = ""
+			}
+			c = c[1:]
+		case env && (w == "-S" || w == "--split-string") && len(c) > 1: // its value is the words of the command
+			var in command
+			for _, f := range strings.Fields(c[1].text) {
+				in = append(in, word{text: f})
+			}
+			c = append(in, c[2:]...)
+		case env && (strings.HasPrefix(w, "-u") || strings.HasPrefix(w, "--unset")):
+			c = c[1:]
+			n := strings.TrimLeft(strings.TrimPrefix(strings.TrimPrefix(w, "--unset"), "-u"), "=")
+			if n == "" && len(c) > 0 {
+				n, c = c[0].text, c[1:]
+			}
+			vars[n] = ""
+		case strings.HasPrefix(w, "-") && len(w) > 1:
+			name, _, eq := strings.Cut(strings.TrimPrefix(w, "--"), "=")
+			valued := !eq && longValue(name)
+			if !strings.HasPrefix(w, "--") {
+				valued = strings.ContainsRune(letters, rune(w[len(w)-1])) // the value of the option's last letter
+			}
+			if c = c[1:]; valued && len(c) > 0 {
+				c = c[1:]
+			}
+		default:
+			return c
+		}
+	}
+	return c
+}
+
 // durationForm is a duration of timeout (60, 1.5m).
 var durationForm = regexp.MustCompile(`^[0-9.]+[smhd]?$`)
-
-// duration is whether w is a duration of timeout.
-func duration(w string) bool { return durationForm.MatchString(w) }
 
 // nested refuses a shell that runs an inline script (DEC-U28 rule 2).
 func nested(prog string, c command) *msg.Verdict {
@@ -336,7 +329,7 @@ func inlineOptions(prog string) []string {
 // inline refuses an interpreter that gets quoted code as an argument (DEC-U28 rule 1).
 func inline(prog string, c command) *msg.Verdict {
 	opts := inlineOptions(prog)
-	for i := 1; i+1 < len(c) && opts != nil; i++ {
+	for i := 1; i+1 < len(c); i++ {
 		if slices.Contains(opts, c[i].text) && c[i+1].quoted {
 			return refuse("inline-code", prog+" "+c[i].text+" gets its code in a quoted argument")
 		}
@@ -353,10 +346,8 @@ func wrongShell(c command, ps bool) *msg.Verdict {
 		if cmdlet.MatchString(c[0].text) {
 			return refuse("wrong-shell", c[0].text+" is a PowerShell command; the shell is bash")
 		}
-		for _, w := range c {
-			if strings.Contains(w.text, "$env:") {
-				return refuse("wrong-shell", "$env: is PowerShell syntax; the shell is bash")
-			}
+		if slices.ContainsFunc(c, func(w word) bool { return strings.Contains(w.text, "$env:") }) {
+			return refuse("wrong-shell", "$env: is PowerShell syntax; the shell is bash")
 		}
 		return nil
 	}
@@ -385,45 +376,21 @@ func old(v string) bool {
 	return err1 == nil && err2 == nil && (major < 7 || major == 7 && minor < 3)
 }
 
-// texts are the cause, expectation and remedy of each rule.
-func texts(rule string) (expectation, remedy, reason string) {
-	switch rule {
-	case "nested":
-		return "one shell, never a shell inside another shell (DEC-U28 rule 2)",
-			"run the command in this shell, or " + FileRoute,
-			"the outer shell changes the quotes and the $ variables of the inner script"
-	case "inline-code":
-		return "no code through a quoted argument (DEC-U28 rule 1)", FileRoute,
-			"the shell changes the quotes of code in an argument"
-	case "ps-expanding":
-		return "no $ or backtick inside double quotes in PowerShell (DEC-U28 rule 5)",
-			"use single quotes for literal text, or " + FileRoute,
-			"PowerShell expands $ and the backtick inside double quotes and changes the text"
-	case "here-string":
-		return "no expanding here-string in PowerShell (DEC-U28 rule 5)",
-			"use a single-quoted here-string (@'...'@), or " + FileRoute,
-			"an expanding here-string changes every $ and backtick of the text"
-	case "long-text":
-		return "long text goes in a file or on standard input, never in a quoted argument (DEC-U28 rule 1)",
-			FileRoute, "the shell changes line breaks, code spans and quotes of long text"
-	case "wrong-shell":
-		return "the syntax of the shell the call runs in (DEC-U28 rule 6)",
-			"use the syntax of this shell, or " + FileRoute,
-			"the other shell's syntax does something else here"
-	case "old-shell":
-		return "PowerShell 7.3 or later, or bash; never Windows PowerShell 5.1 or cmd.exe (DEC-U28 rule 3)",
-			"run the call in pwsh 7.3 or later (install it with the setup), or " + FileRoute,
-			"the old shells pass arguments to programs as one string and break quotes and empty arguments"
-	}
-	return "a command line the sentinel can read (DEC-U28 rule 5)", FileRoute,
-		"the sentinel cannot see what the line runs"
-}
-
-// refuse gives the refusal of a rule with its cause.
+// refuse gives the refusal of a rule with its cause. The manifest of the rule holds its texts.
 func refuse(rule, cause string) *msg.Verdict {
-	expectation, remedy, reason := texts(rule)
-	return &msg.Verdict{Allow: false, Cause: cause, Expectation: expectation, Remedy: remedy, Reason: reason,
-		Rule: Prefix + rule}
+	v := &msg.Verdict{Cause: cause, Rule: Prefix + rule, Remedy: FileRoute}
+	if rule == CardGuard {
+		v.Rule = rule
+	}
+	ms, _ := resolve.Load(resolve.Builtin())
+	for _, m := range ms {
+		for _, r := range m.Rules {
+			if r.Name == v.Rule {
+				v.Expectation, v.Remedy, v.Reason = r.Expects, r.Remedy, r.Description
+			}
+		}
+	}
+	return v
 }
 
 // FromInstall reads the rules' inputs from a value of install/record: the installed pwsh version
@@ -438,22 +405,11 @@ func FromInstall(v sio.Value) (Rules, error) {
 		}
 		if cs, ok := it.Fields["components"].(map[string]any); ok {
 			if p, ok := cs["pwsh"]; ok {
-				r.Pwsh = strings.TrimSpace(strings.TrimPrefix(toText(p), "v"))
+				r.Pwsh = strings.TrimSpace(strings.TrimPrefix(fmt.Sprint(p), "v"))
 			}
 		}
 	}
 	return r, nil
-}
-
-// toText gives a YAML or JSON scalar as text.
-func toText(v any) string {
-	switch x := v.(type) {
-	case string:
-		return x
-	case float64:
-		return strconv.FormatFloat(x, 'f', -1, 64)
-	}
-	return ""
 }
 
 // ReadInstallRaw reads one message of install/record from its bytes. A newer major version is refused with Q5.

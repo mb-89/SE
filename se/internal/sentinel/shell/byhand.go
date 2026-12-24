@@ -63,11 +63,8 @@ func (r Rules) Blessing(w []string, line string) string {
 		return ""
 	}
 	texts := append(r.sent(w, line), line)
-	for i, x := range w {
-		name, val, eq := strings.Cut(x, "=")
-		if !eq && i+1 < len(w) {
-			val = w[i+1]
-		}
+	for i := range w {
+		name, val := optionAt(w, i)
 		if l := blessedLabel.FindString(val); !api && l != "" && slices.Contains([]string{"-l", "--label", "--add-label"}, name) {
 			return "the label " + l
 		}
@@ -95,20 +92,13 @@ func (r Rules) Blessing(w []string, line string) string {
 // asks says whether the call of the API only reads, or takes something away: its method is GET or DELETE.
 func asks(w []string) bool {
 	for i, x := range w {
-		m := ""
-		switch {
-		case x == "-G" || x == "--get":
-			return true
-		case (x == "-X" || x == "--method" || x == "--request") && i+1 < len(w):
-			m = w[i+1]
-		default:
-			for _, p := range []string{"-X", "--method=", "--request="} {
-				if v, ok := strings.CutPrefix(x, p); ok {
-					m = v
-				}
-			}
+		name, m := optionAt(w, i)
+		if short, ok := strings.CutPrefix(x, "-X"); ok && short != "" {
+			m = short
+		} else if !slices.Contains([]string{"-X", "--method", "--request"}, name) {
+			m = ""
 		}
-		if m = strings.ToUpper(m); m == "GET" || m == "DELETE" {
+		if m = strings.ToUpper(m); m == "GET" || m == "DELETE" || x == "-G" || x == "--get" {
 			return true
 		}
 	}

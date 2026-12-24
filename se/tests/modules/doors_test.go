@@ -24,7 +24,7 @@ func raw() map[string]string {
 		"internal/agent/part/band.go":                  "the same, for the folder above the projects",
 		"internal/agent/part/lsp.go":                   "the same, for a file in the editor",
 		"internal/work/known/queue.go":                 "the queue that se-flow saved",
-		"cmd/se/modules.go":                            "the Git of the work, whose part puts it behind the gate, and the Git of the agent's part, which says of itself where it opens one",
+		"cmd/se/modules.go":                            "the Git of the agent's part, which says of itself where it opens one; that of the work stands in the call of the gate",
 		"internal/agent/part/part.go":                  "the gate is two lines below",
 		"internal/agent/part/notes.go":                 "the gate is at the end of the function",
 		"internal/pages/forms/part.go":                 "whether obs is installed",
@@ -42,7 +42,7 @@ func TestNoModuleOpensADoorPastTheGate(t *testing.T) {
 	doors := map[string][]string{"files": {"Real", "Folder"}, "owns": {"Folder"}, "vcs": {"Real", "In", "At", "Beside"}, "programs": {"Real"}, "harness": {"NewReal"}, "world": {"Disk", "IO", "Installation"}, "mygit": {"Real", "Of"}}
 	// The program hands the agent's part its Git as two functions: a call of one opens it, too.
 	doors["c"] = []string{"Git", "Top"}
-	only := map[string][]string{"cmd/se/modules.go": {"vcs.Real", "vcs.In", "mygit.Of"}} // a file that is on the list for these doors alone
+	only := map[string][]string{"cmd/se/modules.go": {"vcs.In", "mygit.Of"}} // a file that is on the list for these doors alone
 	code, open := codeOf(t), raw()
 	root, all := goFiles(t)
 	for _, f := range all {
@@ -67,7 +67,7 @@ func TestNoModuleOpensADoorPastTheGate(t *testing.T) {
 			switch n := n.(type) {
 			case *ast.TypeAssertExpr: // behind the gate the door is another type, so the answer would be a silent no
 				if _, field := of(n.X); slices.Contains([]string{"Files", "VCS", "OS", "Programs", "Harness", "Forge"}, field) && open[filepath.ToSlash(f)] == "" {
-					t.Errorf("%s asks what kind of door x.%s is: ask gate.As, which looks behind the gate", f, field)
+					t.Errorf("%s asks what kind of door x.%s is: ask behind.As, which looks behind the gate", f, field)
 				}
 			case *ast.CallExpr:
 				if pkg, name = of(n.Fun); pkg == "gate" {

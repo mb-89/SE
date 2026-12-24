@@ -5,25 +5,21 @@ package gate
 
 import (
 	"cmp"
-	"errors"
 	"path"
 	"strings"
 
 	"se/internal/errid"
+	"se/internal/gate/behind"
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/resolve"
 )
 
-// Call is one call of a door: the outside thing that it is for, its name, whether it changes the thing, and what it is of, such as a path.
-type Call struct {
-	Thing, Name string
-	Changes     bool
-	Of          []string
-}
-
-// May says why a call may not be made, or nil.
-type May func(Call) error
+// Call and May are those of who asks what stands behind a gate.
+type (
+	Call = behind.Call
+	May  = behind.May
+)
 
 // Through gives x with each of its doors behind may.
 func Through(x sio.IO, may May) sio.IO {
@@ -85,10 +81,7 @@ func Of(module string, names map[string]string, told ...func(error)) May {
 }
 
 // Refused says whether err is the refusal of a gate, and not what the door itself says.
-func Refused(err error) bool {
-	var r *msg.Refusal
-	return errors.As(err, &r) && r.ID == errid.ModuleDoorUnnamed
-}
+func Refused(err error) bool { return msg.Is(err, errid.ModuleDoorUnnamed) }
 
 // For gives the module of SE the doors of x that its manifest names. x.Refused hears each refusal.
 func For(module string, x sio.IO) sio.IO {
@@ -109,23 +102,6 @@ func For(module string, x sio.IO) sio.IO {
 func Files(module string, env map[string]string, f sio.Files, told func(error)) sio.Files {
 	return For(module, sio.IO{Env: env, Files: f, Refused: told}).Files
 }
-
-// As gives the ability T that only the door of the real machine has, such as a lock that does not wait: through the gate, where
-// the module may make the call c, and of a door with no gate too. ok is false where the door has none.
-func As[T any](door any, c Call) (t T, ok bool) {
-	if g, gated := door.(interface{ behind() (any, May) }); gated {
-		inner, may := g.behind()
-		if may(c) != nil {
-			return t, false
-		}
-		return As[T](inner, c)
-	}
-	t, ok = door.(T)
-	return t, ok
-}
-
-func (g git) behind() (any, May)    { return g.VersionControl, g.may }
-func (g system) behind() (any, May) { return g.OS, g.may }
 
 // ReadOnly ends the name of a thing that a module only reads.
 const ReadOnly = " read-only"
