@@ -60,3 +60,21 @@
     stdout_contains: ['none', 'weight: 5']
   status: ready
   note: 'The agent changes the document and closes the comment, each with a command of SE.'
+- id: S15.u9.e1
+  source: stories/story-15-share-for-review-and-discuss-in-a-call.md
+  text: 'session: my last change breaks the build: go one step back # expect: the file is as it was before the change; nothing is pushed'
+  serves: [S15.r9]
+  level: system
+  kind: installed
+  setup: []
+  run:
+    story: story-15-share-for-review-and-discuss-in-a-call
+    look:
+      - ran: 9
+      - says: 10
+      - ran: 11
+  want:
+    stdout_contains: ['M docs/pump.md', 'as it was before your change', 'weight: 5']
+    stdout_not_contains: ['broken']
+  status: ready
+  note: 'Git takes the change back (DEC-U83). The project of the walk has no remote.'

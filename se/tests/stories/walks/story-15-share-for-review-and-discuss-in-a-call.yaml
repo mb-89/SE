@@ -36,3 +36,12 @@
     - says: The margin counts 5 now, and the comment of Ben is closed.
 - person: what is left of it
   run: se note list; cat docs/pump.md
+- person: the good state, and then a change of mine that breaks the page
+  run: git add docs && git commit -q -m "The margin counts 5" && echo broken > docs/pump.md && git status --short docs
+- person: My last change breaks the build. Go one step back.
+  agent:
+    - tool: Bash
+      input: {command: git restore docs/pump.md}
+    - says: docs/pump.md is as it was before your change. Nothing is pushed.
+- person: what stands there now
+  run: git status --short docs && cat docs/pump.md
