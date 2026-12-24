@@ -50,13 +50,12 @@ func (e Unreadable) Refusal() (id errid.ID, cause, remedy string) {
 // Format checks the format line of the stored file path (CheckFormat): a newer major is Newer; no format line, or
 // another format, is Unreadable.
 func Format(path, got, want string) error {
-	err := CheckFormat(got, want)
-	var nw Newer
-	switch {
-	case err == nil || errors.As(err, &nw):
-		return err
-	case got == "":
+	if got == "" {
 		return Unreadable{path, want, "no format line"}
+	}
+	err := CheckFormat(got, want)
+	if err == nil || errors.As(err, new(Newer)) {
+		return err
 	}
 	return Unreadable{path, want, err.Error()}
 }
@@ -67,9 +66,8 @@ func AsRefusal(err error) (id errid.ID, cause, remedy string, ok bool) {
 	var r interface {
 		Refusal() (errid.ID, string, string)
 	}
-	if errors.As(err, &r) {
+	if ok = errors.As(err, &r); ok {
 		id, cause, remedy = r.Refusal()
-		return id, cause, remedy, true
 	}
-	return nil, "", "", false
+	return id, cause, remedy, ok
 }

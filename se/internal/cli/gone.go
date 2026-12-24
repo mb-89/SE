@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"slices"
 	"strings"
 
 	"se/internal/errid"
@@ -24,10 +23,10 @@ func Gone() []GoneCommand {
 // goneRefusal is the refusal of words that name a command of before.
 func goneRefusal(args []string) (*msg.Refusal, bool) {
 	line := strings.ToLower(strings.Join(args, " ")) + " "
-	i := slices.IndexFunc(Gone(), func(g GoneCommand) bool { return strings.HasPrefix(line, g.Name+" ") })
-	if i < 0 {
-		return nil, false
+	for _, g := range Gone() {
+		if strings.HasPrefix(line, g.Name+" ") {
+			return msg.Refuse(errid.CliCommandUnknown, "se "+g.Name+" is gone", "a command that se -h lists", g.Do), true
+		}
 	}
-	g := Gone()[i]
-	return msg.Refuse(errid.CliCommandUnknown, "se "+g.Name+" is gone", "a command that se -h lists", g.Do), true
+	return nil, false
 }

@@ -19,12 +19,10 @@ func LevelKey(id string) string { return "rule." + id + ".level" }
 func Leveled(fs []msg.Finding, settings sio.Value) []msg.Finding {
 	out := make([]msg.Finding, 0, len(fs))
 	for _, f := range fs {
-		level, ok := LevelOf(settings, f.Rule, f.Severity)
-		if !ok {
-			continue
+		if level, ok := LevelOf(settings, f.Rule, f.Severity); ok {
+			f.Severity = level
+			out = append(out, f)
 		}
-		f.Severity = level
-		out = append(out, f)
 	}
 	return out
 }

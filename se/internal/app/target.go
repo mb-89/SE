@@ -232,10 +232,11 @@ func emptied(f sio.Files, dir string) error {
 		if f.Remove(p, process.ModuleName) == nil {
 			continue
 		}
-		if err := emptied(f, p); err != nil { // a folder with files in it
-			return err
+		err := emptied(f, p) // a folder with files in it
+		if err == nil {
+			err = f.Remove(p, process.ModuleName)
 		}
-		if err := f.Remove(p, process.ModuleName); err != nil {
+		if err != nil {
 			return err
 		}
 	}

@@ -13,5 +13,3 @@ package tools
 // the tool's main package builds on every system SE supports (Windows, Linux); code for one system sits below it
 // behind build tags. A tool is its own Go module and cannot import SE's code, so it writes the line itself. The
 // launcher passes the line and the exit code through unchanged.
-
-// The IDs of the launcher's own errors. Each is a *msg.Refusal with this ID.
