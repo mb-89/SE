@@ -40,7 +40,7 @@ func Query(x *Index, template, text string) ([]items.Entry, error) {
 	x.mu.RLock()
 	defer x.mu.RUnlock()
 	var out []items.Entry
-	r := &entryRecord{x: x}
+	r := &entryRecord{x: x, linked: map[string]map[string]bool{}}
 	run := filter.NewRunner(n)
 	for _, p := range x.sorted() {
 		e := x.entries[p]
@@ -67,8 +67,9 @@ func ofTemplate(t, want string) bool {
 
 // entryRecord is an entry as a record of the filter. Its reads run under the index's read lock.
 type entryRecord struct {
-	x *Index
-	e *items.Entry
+	x      *Index
+	e      *items.Entry
+	linked map[string]map[string]bool // a path to the items that link to it, filled by HasLink
 }
 
 // Property gives a field of the front matter. The field traces holds what the facets name, too: an item serves what one of
@@ -133,10 +134,19 @@ func (r *entryRecord) SE(name string) (any, bool) {
 	return nil, false
 }
 
-// HasLink tells whether the entry links to the path p. For no item, a link to p as written counts.
+// HasLink tells whether the entry links to the path p. For an item, the reverse map of the links (IT1.4) gives the
+// items that link to it, as a set built once per query. For no item, a link to p as written counts.
 func (r *entryRecord) HasLink(p string) bool {
-	return slices.Contains(r.LinksOf(r.e.Path), p) ||
-		slices.ContainsFunc(r.e.Links, func(t string) bool { return linkName(t) == p && r.x.resolve(t) == "" })
+	if r.x.entries[p] == nil {
+		return slices.ContainsFunc(r.e.Links, func(t string) bool { return linkName(t) == p && r.x.resolve(t) == "" })
+	}
+	if r.linked[p] == nil {
+		r.linked[p] = map[string]bool{}
+		for _, l := range r.x.backlinks()[p] {
+			r.linked[p][l.From] = true
+		}
+	}
+	return r.linked[p][r.e.Path]
 }
 
 func (r *entryRecord) Resolve(target string) string { return r.x.resolve(target) }

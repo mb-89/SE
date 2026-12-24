@@ -53,12 +53,15 @@ func (x *Index) backlinks() map[string][]Link {
 }
 
 // lower gives the lower-case text of e: its id, its fields and its body. It is kept until e leaves the index (drop).
+// The caller holds the read lock.
 func (x *Index) lower(e *items.Entry) string {
-	if t, ok := x.texts.Load(e); ok {
-		return t.(string)
+	x.textsMu.Lock()
+	defer x.textsMu.Unlock()
+	t, ok := x.texts[e]
+	if !ok {
+		f, _ := json.Marshal(e.Fields)
+		t = strings.ToLower(e.ID + "\n" + string(f) + "\n" + e.Body)
+		x.texts[e] = t
 	}
-	f, _ := json.Marshal(e.Fields)
-	t := strings.ToLower(e.ID + "\n" + string(f) + "\n" + e.Body)
-	x.texts.Store(e, t)
 	return t
 }

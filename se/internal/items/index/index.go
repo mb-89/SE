@@ -101,12 +101,13 @@ type Index struct {
 	back    made[map[string][]Link] // path to the links that reach it (lazy.go)
 	trace   made[*trace]            // se.downstreamOf and se.upstreamOf (query.go)
 	found   made[[]msg.Finding]     // the findings of the links and the front matter (findings.go)
-	texts   sync.Map                // *items.Entry to its lower-case text, which a search reads (lazy.go)
-	journal journal                 // what changed since the start (since.go)
+	texts   map[*items.Entry]string // the lower-case text of an entry, which a search reads (lazy.go)
+	textsMu sync.Mutex
+	journal journal // what changed since the start (since.go)
 }
 
 func newIndex() *Index {
-	x := &Index{working: map[string]bool{}, entries: map[string]*items.Entry{}, used: map[string]bool{}, others: map[string]bool{}, journal: newJournal()}
+	x := &Index{working: map[string]bool{}, entries: map[string]*items.Entry{}, used: map[string]bool{}, others: map[string]bool{}, texts: map[*items.Entry]string{}, journal: newJournal()}
 	x.derive()
 	return x
 }
@@ -399,7 +400,7 @@ func (x *Index) drop(p string) {
 	}
 	x.keys(e, func(l lookup, key string) { l.drop(key, p) })
 	delete(x.entries, p)
-	x.texts.Delete(e)
+	delete(x.texts, e)
 }
 
 // derive makes the lookups of every entry again.
