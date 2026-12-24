@@ -1,5 +1,6 @@
-// Package learn is E9 Learning.
-package learn
+// Package oplog writes and reads the operation log of a project (C06). It stands apart from the retro, because the state of the steps
+// writes the log at each start of a session and needs nothing else of Learn.
+package oplog
 
 import (
 	"encoding/json"
@@ -16,10 +17,9 @@ import (
 )
 
 const (
-	opLogPath   = ".se/op.log"
-	opLogFormat = "op-log/1"
-	formatLine  = "# format: "
-	owner       = ModuleName
+	Path       = ".se/op.log"
+	logFormat  = "op-log/1"
+	formatLine = "# format: "
 )
 
 // flat keeps one entry on one line: a tab or a line break in a field is written as its escape.
@@ -41,15 +41,15 @@ func Log(x sio.IO, source, operation, result string, details ...string) ([]api.F
 	err := write(x, append(lines, append([]string{now, source, operation, result}, details...))...)
 	switch {
 	case err != nil:
-		remedy := "make " + opLogPath + " a file SE can append to"
+		remedy := "make " + Path + " a file SE can append to"
 		var nw api.Newer
 		if errors.As(err, &nw) {
 			_, _, remedy = nw.Refusal()
 		}
-		return []api.Finding{{Rule: unwrittenRule, Path: opLogPath, Severity: "warning",
+		return []api.Finding{{Rule: unwrittenRule, Path: Path, Severity: "warning",
 			Cause: "op-log not written since " + now + " (" + err.Error() + ")", Remedy: remedy}}, err
 	case len(gaps) > 0:
-		return []api.Finding{api.Closed(unwrittenRule, opLogPath)}, nil
+		return []api.Finding{api.Closed(unwrittenRule, Path)}, nil
 	}
 	return nil, nil
 }
@@ -66,7 +66,7 @@ const (
 // unwritten gives the cause of each open chk-039 finding (E6, C05): the log has lines that were not written.
 func unwritten(x sio.IO) []string {
 	var fs []struct{ Cause string }
-	if callInto(x, "E6.open_findings", `{"rule": "`+unwrittenRule+`"}`, &fs) != nil {
+	if Into(x, "E6.open_findings", `{"rule": "`+unwrittenRule+`"}`, &fs) != nil {
 		return nil
 	}
 	var out []string
@@ -76,8 +76,8 @@ func unwritten(x sio.IO) []string {
 	return out
 }
 
-// callInto makes the call name with args and reads its result into out, through JSON.
-func callInto(x sio.IO, name, args string, out any) error {
+// Into makes the call name with args and reads its result into out, through JSON.
+func Into(x sio.IO, name, args string, out any) error {
 	r, err := api.Call(x, name, json.RawMessage(args))
 	if err != nil {
 		return err
@@ -86,10 +86,20 @@ func callInto(x sio.IO, name, args string, out any) error {
 	return json.Unmarshal(b, out)
 }
 
-// logLines gives the lines of the log; none when there is no log. A log in a newer major format is refused
+// Setting gives the value of a setting in the project, and the scope that set it.
+func Setting(x sio.IO, key string) (value any, scope string) {
+	var v struct {
+		Value any
+		Scope string
+	}
+	_ = Into(x, "E2.setting", `{"key": "`+key+`", "release": true}`, &v) // a value always comes
+	return v.Value, v.Scope
+}
+
+// Lines gives the lines of the log; none when there is no log. A log in a newer major format is refused
 // (api.Newer, C41 use 2); an older one, or one with no format line, is read as it is.
-func logLines(x sio.IO) ([]string, error) {
-	b, err := x.Files.Read(opLogPath)
+func Lines(x sio.IO) ([]string, error) {
+	b, err := x.Files.Read(Path)
 	switch {
 	case errors.Is(err, sio.ErrNotFound):
 		return nil, nil
@@ -106,8 +116,8 @@ func logLines(x sio.IO) ([]string, error) {
 // checkFormat checks the first line of the log: a format line of a newer major format is refused (C41 use 2).
 func checkFormat(first string) error {
 	if f, ok := strings.CutPrefix(first, formatLine); ok {
-		if err := api.CheckFormat(strings.TrimSpace(f), opLogFormat); err != nil {
-			return fmt.Errorf("%s: %w", opLogPath, err)
+		if err := api.CheckFormat(strings.TrimSpace(f), logFormat); err != nil {
+			return fmt.Errorf("%s: %w", Path, err)
 		}
 	}
 	return nil
@@ -116,7 +126,7 @@ func checkFormat(first string) error {
 // write appends lines of fields to the log; a new log gets the format line first, made in one step with the file
 // (C41). It reads only the log's first line. A log in a newer major format is not written (C41 use 2).
 func write(x sio.IO, add ...[]string) error {
-	first, err := x.Files.Head(opLogPath, formatLine+opLogFormat, owner)
+	first, err := x.Files.Head(Path, formatLine+logFormat, ModuleName)
 	if err == nil {
 		err = checkFormat(first)
 	}
@@ -127,7 +137,7 @@ func write(x sio.IO, add ...[]string) error {
 		for i, f := range fields {
 			fields[i] = flat.Replace(f)
 		}
-		if err := x.Files.Append(opLogPath, strings.Join(fields, "\t"), owner); err != nil {
+		if err := x.Files.Append(Path, strings.Join(fields, "\t"), ModuleName); err != nil {
 			return err
 		}
 	}
@@ -165,15 +175,15 @@ const transcriptDetail = "transcript="
 // TranscriptDetail is the detail of a session start line that names the chat's transcript p.
 func TranscriptDetail(p string) string { return transcriptDetail + p }
 
-// Transcript gives the transcript the last session start logged, or "".
-func Transcript(x sio.IO) string {
-	lines, _ := logLines(x)
-	for i := len(lines) - 1; i >= 0; i-- {
-		for _, f := range strings.Split(lines[i], "\t") {
+// Transcripts gives the transcripts that the session starts in the lines name, in their order.
+func Transcripts(lines []string) []string {
+	var out []string
+	for _, l := range lines {
+		for _, f := range strings.Split(l, "\t") {
 			if p, ok := strings.CutPrefix(f, transcriptDetail); ok {
-				return p
+				out = append(out, p)
 			}
 		}
 	}
-	return ""
+	return out
 }

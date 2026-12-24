@@ -19,7 +19,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/vcs"
-	"se/internal/learn"
+	"se/internal/learn/raid"
 	"se/internal/private"
 	"se/internal/state"
 	"se/internal/testsel"
@@ -245,7 +245,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 			open = append(open, f)
 		}
 	}
-	risks, err := learn.HighRisks(x.Files)
+	risks, err := raid.HighRisks(x.Files)
 	if err != nil {
 		return stopped(err, "read the RAID register")
 	}

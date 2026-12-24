@@ -18,7 +18,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/vcs"
-	"se/internal/learn"
+	"se/internal/learn/privacy"
 	"se/internal/private"
 	pub "se/internal/release"
 	"se/internal/state"
@@ -268,7 +268,7 @@ func (o *outgoing) private() *cli.Answer {
 		return nil
 	}
 	again := "se release"
-	list, err := learn.PrivateList(o.x)
+	list, err := privacy.PrivateList(o.x)
 	texts := []private.Text{{At: "the notes of the release", Body: o.release.Notes}}
 	for _, part := range []struct {
 		dir   string

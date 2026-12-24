@@ -1,0 +1,21 @@
+# Learn is parted by who needs what
+
+**What is different:** the operation log, the register of risks, the private list and the question "is this a report of a retro" are packages of their own
+below `se/internal/learn`: `oplog`, `raid`, `privacy`, `retro/tracked`. Before, the state of the steps, the push, the sentinel and `se check` each imported the
+whole retro for one function.
+
+**For whom:** a developer. A user notices nothing.
+
+- **The harm it prevents:** a change of the retro makes half of SE be built and tested again.
+- **The one rule:** who needs one word of Learn imports the package of that word.
+- **What is lost:** nothing. The functions kept their names, but for `Transcript(x)`, which read the log again; `Transcripts(lines)` takes the lines.
+
+**Fewer reads in one retro.** The operation log is read once and not three or four times. Git lists the files of the project once and not two or three times. An overhaul asks
+Git once for the commits of the last 90 days, and not once for each command that nobody ran.
+
+**The retros of the store** are read by one function (`records`), and the answers of a person and the judged findings are written by one (`save`). An error of the
+store that stops `se retro` has the same words. The question whether a retro is due now names the folder `.se/retros` in its error, too.
+
+**How it comes back:** revert this commit.
+
+**Tests:** `raid_test.go` and `oplog_test.go` went with their code, and `TestIsFile` into `retro/tracked`. No case went. `project()` and the test of the bench are in `bench_test.go`.

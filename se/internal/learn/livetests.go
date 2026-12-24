@@ -49,7 +49,7 @@ func Live(x sio.IO, ask LiveAsk) ([]live.Test, error) {
 		Tests   []live.Test `json:"tests"`
 	}{liveFormat, stamp, ask.Version, tests}, "", " ")
 	if err == nil {
-		err = x.Files.Write(benchDir+"/live-"+stamp+".json", append(b, '\n'), owner)
+		err = x.Files.Write(benchDir+"/live-"+stamp+".json", append(b, '\n'), ModuleName)
 	}
 	return tests, err
 }
@@ -68,14 +68,14 @@ func (ask LiveAsk) run(x sio.IO, name, id string, files map[string]string) live.
 	}
 	t := ask.judge(y, name, func(stream string) string {
 		p := benchDir + "/live-" + id + ".jsonl"
-		if err := x.Files.Write(p, []byte(stream), owner); err != nil {
+		if err := x.Files.Write(p, []byte(stream), ModuleName); err != nil {
 			return ""
 		}
 		return p
 	})
 	if t.Result != live.Pass {
 		t.Cause += "; its project is still in " + folder
-	} else if err := x.Files.RemoveAll(folder, owner); err != nil {
+	} else if err := x.Files.RemoveAll(folder, ModuleName); err != nil {
 		t.Measured += "; " + folder + " could not be removed"
 	}
 	return t

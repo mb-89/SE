@@ -17,6 +17,7 @@ import (
 	"se/internal/io/harness"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
+	"se/internal/learn/oplog"
 	"se/internal/learn/retro"
 	"se/internal/resolve"
 )
@@ -142,7 +143,7 @@ func TestRetroReadsFromTheLastOne(t *testing.T) {
 	h.Chats["c1"] = []string{`{"type":"user","timestamp":"2026-01-08T08:00:00Z"}`}
 	mustRetro(t, x, Ask{})
 	c.Advance(2 * time.Hour)
-	if _, err := Log(x, "hook", "session start", "ok", "transcript=/h/projects/p/gone.jsonl"); err != nil {
+	if _, err := oplog.Log(x, "hook", "session start", "ok", "transcript=/h/projects/p/gone.jsonl"); err != nil {
 		t.Fatal(err)
 	}
 	h.Chats["c2"] = []string{`{"type":"user","timestamp":"2026-01-08T10:00:00Z"}`}
@@ -175,7 +176,7 @@ func TestOverhaulIsDue(t *testing.T) {
 		t.Errorf("asked for: %+v", o)
 	}
 	c.Advance(time.Hour)
-	if _, err := Log(x, "cli", "se release", "refused", "suite-only=calc.TestEndToEnd"); err != nil {
+	if _, err := oplog.Log(x, "cli", "se release", "refused", "suite-only=calc.TestEndToEnd"); err != nil {
 		t.Fatal(err)
 	}
 	if o := mustRetro(t, x, Ask{}).Report.Overhaul; o == nil || !strings.Contains(o.Why, "full suite failed") {
@@ -446,7 +447,7 @@ func TestRetroHidesSecretsBeforeItCuts(t *testing.T) {
 		}
 	}
 	h.Chats["c1"] = lines
-	if _, err := Log(x, "cli", "se "+strings.Repeat("y", 45)+" alice.smithson@mailbox.test", "refused"); err != nil {
+	if _, err := oplog.Log(x, "cli", "se "+strings.Repeat("y", 45)+" alice.smithson@mailbox.test", "refused"); err != nil {
 		t.Fatal(err)
 	}
 	r := mustRetro(t, x, Ask{})
@@ -594,7 +595,7 @@ func TestAnAnswerFromTheIssue(t *testing.T) {
 func TestReportNamesItsGaps(t *testing.T) {
 	x, tree, _, h, _ := retroWorld(t)
 	h.Chats["c1"] = []string{`{"type":"assistant","uuid":"u1","timestamp":"2026-01-08T08:00:00Z","message":{"content":[{"type":"tool_use","id":"t1","name":"Bash","input":{"command":"make all"}}]}}`}
-	if _, err := Log(x, "hook", "session start", "ok", "transcript=/h/projects/p/gone.jsonl"); err != nil {
+	if _, err := oplog.Log(x, "hook", "session start", "ok", "transcript=/h/projects/p/gone.jsonl"); err != nil {
 		t.Fatal(err)
 	}
 	r := mustRetro(t, x, Ask{})

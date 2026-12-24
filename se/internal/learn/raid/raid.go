@@ -1,4 +1,5 @@
-package learn
+// Package raid reads the register of risks of a project (C09), for the retro and for a release.
+package raid
 
 import (
 	"cmp"
@@ -17,9 +18,9 @@ import (
 )
 
 const (
-	raidFolder = "raid" // the RAID register (C09): each entry is a file, from the template se-std/item/raid
-	// raidTable is the register of an older SE, a table with the format raidFormat. SE reads it no more, and says so.
-	raidTable, raidFormat = "docs/raid.md", "format: raid/1"
+	Folder = "raid" // the RAID register (C09): each entry is a file, from the template se-std/item/raid
+	// table is the register of an older SE, a table with the format tableFormat. SE reads it no more, and says so.
+	table, tableFormat = "docs/raid.md", "format: raid/1"
 	// highImpact: a risk of this impact or more needs a tripwire (C09 error 1) and is a high risk for a release.
 	highImpact = 4
 )
@@ -59,13 +60,13 @@ func wrongRegister(cause, remedy string) error { return &unread{cause, remedy} }
 // entryName is the name of a file that is an entry: R1, DEC14.
 var entryName = regexp.MustCompile(`^[A-Z]+-?[0-9]+$`)
 
-// loadRaid reads the register from f; no folder: no entries. A file with another name, such as README.md, is none.
-func loadRaid(f sio.Files) ([]entry, error) {
-	if b, err := f.Read(raidTable); err == nil && strings.Contains(string(b), raidFormat) { // no risk is left out in silence
-		return nil, wrongRegister(raidTable+" is the table of an older SE, which is read no more", "write each open entry into a file of its own, such as "+
-			raidFolder+"/R1.md, by the template se-std/item/raid, and delete the table")
+// load reads the register from f; no folder: no entries. A file with another name, such as README.md, is none.
+func load(f sio.Files) ([]entry, error) {
+	if b, err := f.Read(table); err == nil && strings.Contains(string(b), tableFormat) { // no risk is left out in silence
+		return nil, wrongRegister(table+" is the table of an older SE, which is read no more", "write each open entry into a file of its own, such as "+
+			Folder+"/R1.md, by the template se-std/item/raid, and delete the table")
 	}
-	names, err := f.List(raidFolder)
+	names, err := f.List(Folder)
 	if errors.Is(err, sio.ErrNotFound) {
 		return nil, nil
 	} else if err != nil {
@@ -77,7 +78,7 @@ func loadRaid(f sio.Files) ([]entry, error) {
 		if !ok {
 			continue
 		}
-		p := raidFolder + "/" + name
+		p := Folder + "/" + name
 		b, err := f.Read(p)
 		if err != nil {
 			return nil, err
@@ -108,7 +109,7 @@ func loadRaid(f sio.Files) ([]entry, error) {
 // HighRisks gives the open high risks of the RAID register (C09) for the release report (E8): each risk with
 // impact 4 or more that is not closed, as "R3 <entry> (P2 I4; tripwire: <sign>)". No register: none.
 func HighRisks(f sio.Files) ([]string, error) {
-	entries, err := loadRaid(f)
+	entries, err := load(f)
 	if err != nil {
 		return nil, err
 	}
@@ -121,9 +122,10 @@ func HighRisks(f sio.Files) ([]string, error) {
 	return high, nil
 }
 
-// cameTrue runs the check of each open entry of the register through sh (C09 use 1): exit 0 means the condition
-// came true, "R1 <entry>" (F22). A check that cannot run is an error that names the entry.
-func cameTrue(x sio.IO, entries []entry) (out []string, err error) {
+// CameTrue runs the check of each open entry of the register through sh (C09 use 1): exit 0 means the condition
+// came true, "R1 <entry>" (F22). any says whether the register has an entry. A check that cannot run is an error that names the entry.
+func CameTrue(x sio.IO) (out []string, any bool, err error) {
+	entries, err := load(x.Files)
 	for _, e := range entries {
 		if e.Check == "" || e.Closed {
 			continue
@@ -135,5 +137,5 @@ func cameTrue(x sio.IO, entries []entry) (out []string, err error) {
 			out = append(out, e.ID+" "+e.Text)
 		}
 	}
-	return out, err
+	return out, len(entries) > 0, err
 }
