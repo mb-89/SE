@@ -7,3 +7,5 @@
    in the install record, `Supervisor.Register` with its answers, `Supervisor.forward`, `module.Run` and `module.Serve`. The installer writes no
    name, so only the test module `endpoints` uses it. Issues #2651 and #2863 still speak of it. Lost: the answers "is starting", "is broken"
    and "is disabled" for a name, unless the other way learns them.
+
+**Not tested on this branch:** the tests that start real programs (`SE_REAL=1`), and a run with the race detector, which `se test` cannot do here.
