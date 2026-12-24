@@ -89,11 +89,11 @@ func (a *Above) New(folder string, names []string) []string {
 }
 
 // Without keeps that none of names, all that is in the folder, is a project. A folder with nothing in it is not kept: a
-// project may be made there next.
+// project may be made there next. full says whether a name that this daemon does not know yet has something in it.
 func (a *Above) Without(folder string, names []string, full func(name string) bool) {
-	is := map[string]bool{}
+	news, is := a.New(folder, names), map[string]bool{}
 	for _, n := range names {
-		is[n] = full(n)
+		is[n] = !slices.Contains(news, n) || full(n)
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()

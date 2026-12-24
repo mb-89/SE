@@ -302,12 +302,6 @@ func port(h sio.Hub) (sio.HubPort, error) {
 	return h.Port(Instance)
 }
 
-// noVerdict is the refusal of an answer of sentinel/check that is not one verdict: it gave what.
-func noVerdict(what string) error {
-	return msg.Refuse(errid.AgentVerdictNone, doors.CheckName+" gave "+what,
-		doors.CheckName+" gives one verdict", "run RUNME setup install, which starts a new hub")
-}
-
 // How long a tool call waits for a sentinel that starts, and how often it asks: well under the wait of the hook.
 const (
 	judgeWait  = 1500 * time.Millisecond
@@ -337,14 +331,13 @@ func check(h sio.Hub, a *msg.Action) (*msg.Verdict, error) {
 	if err != nil {
 		return nil, err
 	}
-	if len(ms) != 1 {
-		return nil, noVerdict(strconv.Itoa(len(ms)) + " messages")
+	if len(ms) == 1 {
+		if v, ok := ms[0].(*msg.Verdict); ok {
+			return v, nil
+		}
 	}
-	v, ok := ms[0].(*msg.Verdict)
-	if !ok {
-		return nil, noVerdict("a message that is no verdict")
-	}
-	return v, nil
+	return nil, msg.Refuse(errid.AgentVerdictNone, doors.CheckName+" gave "+strconv.Itoa(len(ms))+" messages that are not one verdict",
+		doors.CheckName+" gives one verdict", "run RUNME setup install, which starts a new hub")
 }
 
 // session gives the session message of a session event, or false (A3). The role and package come from env (A5).

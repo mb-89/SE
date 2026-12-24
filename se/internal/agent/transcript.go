@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"maps"
 	"slices"
-	"sort"
 	"strings"
 	"time"
 
@@ -185,10 +184,8 @@ func PerStep(entries []Entry, marks []*msg.Log) []StepCost {
 		seen[m.Step] = true
 		steps = append(steps, StepCost{Step: m.Step, Start: t})
 	}
-	sort.SliceStable(steps, func(i, j int) bool { return steps[i].Start.Before(steps[j].Start) })
-
-	es := append([]Entry(nil), entries...)
-	sort.SliceStable(es, func(i, j int) bool { return es[i].At.Before(es[j].At) })
+	slices.SortStableFunc(steps, func(a, b StepCost) int { return a.Start.Compare(b.Start) })
+	es := slices.SortedStableFunc(slices.Values(entries), func(a, b Entry) int { return a.At.Compare(b.At) })
 	if len(es) > 0 && (len(steps) == 0 || es[0].At.Before(steps[0].Start)) {
 		steps = append([]StepCost{{Step: NoStep, Start: es[0].At}}, steps...)
 	}
