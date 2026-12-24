@@ -29,5 +29,6 @@ are other ones:
 | `ServingTest`, `servedBy` | `trace.Node`, `trace.Named` |
 | `Prose`, `itoa` | `prose.Find`, `strconv.Itoa` |
 | `run.refs.found` | `run.last.refs()` |
+| `byText(t, p, b, found)` and its kin, for a list | `byText(b, f)`, for one finding |
 
 **How it comes back:** revert the three commits that move the files.
