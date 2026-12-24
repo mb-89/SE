@@ -101,7 +101,7 @@ func NewFake(tree *files.Fake) *Fake {
 	return &Fake{Tree: tree, mu: &sync.Mutex{}, Global: map[string]string{}, identity: &[2]string{"SE Test", "test@example.invalid"},
 		graph: &graph{commits: map[string]*commit{}}, refs: map[string]string{}, remotes: map[string]string{},
 		bares: map[string]*Bare{}, config: map[string]string{}, heads: map[string]string{},
-		worktrees: map[string]string{}, tagged: map[string]string{}}
+		worktrees: map[string]string{}, tagged: map[string]string{}, Made: map[string]string{}}
 }
 
 // lock holds the fake until the function it gives is called: defer f.lock()(). A call that holds it calls no exported
@@ -365,11 +365,7 @@ func (f *Fake) Commit(message string, trailers sio.Trailers, paths []string) (st
 			return n == "." || p == n || strings.HasPrefix(p, n+"/")
 		})
 	}
-	for p := range tree {
-		if _, ok := now[p]; !ok && in(p) {
-			delete(tree, p)
-		}
-	}
+	maps.DeleteFunc(tree, func(p string, _ []byte) bool { return in(p) })
 	for p, b := range now {
 		if in(p) {
 			tree[p] = b
@@ -461,10 +457,7 @@ func (f *Fake) Head(ref string) (sio.Commit, error) {
 	defer f.lock()()
 	id, err := f.resolve(ref)
 	if err != nil {
-		if ref == "" {
-			ref = "HEAD"
-		}
-		return sio.Commit{}, fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
+		return sio.Commit{}, fmt.Errorf("%s: %w", cmp.Or(ref, "HEAD"), sio.ErrNotFound)
 	}
 	return f.graph.commits[id].out(), nil
 }
@@ -706,13 +699,7 @@ func (f *Fake) New(dir string) (sio.VersionControl, error) {
 	if err != nil {
 		return nil, err
 	}
-	branch := f.config["init.defaultBranch"]
-	if branch == "" {
-		branch = "main"
-	}
-	if f.Made == nil {
-		f.Made = map[string]string{}
-	}
+	branch := cmp.Or(f.config["init.defaultBranch"], "main")
 	f.Made[dir] = branch
 	return f.machine(t, branch), nil
 }
@@ -917,10 +904,16 @@ func (f *Fake) far(remote string) (*Bare, string, error) {
 	if !ok {
 		url = remote
 	}
+	b, err := f.answers(url)
+	return b, url, err
+}
+
+// answers gives the bare repository at url, or git's error for a url that leads to none.
+func (f *Fake) answers(url string) (*Bare, error) {
 	if b := f.bare(url); b != nil {
-		return b, url, nil
+		return b, nil
 	}
-	return nil, url, noRepoAt(url)
+	return nil, fmt.Errorf("fatal: '%s' does not appear to be a git repository\nfatal: Could not read from remote repository.\n\nPlease make sure you have the correct access rights\nand the repository exists.", url)
 }
 
 func (f *Fake) Push(remote, ref string) error {
@@ -1190,9 +1183,9 @@ func (f *Fake) Clone(url string, tree *files.Fake) (*Fake, error) {
 // RemoteTags: see sio.VersionControl. The bare repository at url answers; none there: git's error.
 func (f *Fake) RemoteTags(url string) ([]sio.Tag, error) {
 	defer f.lock()()
-	b := f.bare(url)
-	if b == nil {
-		return nil, noRepoAt(url)
+	b, err := f.answers(url)
+	if err != nil {
+		return nil, err
 	}
 	return tagList(b.Tags, []sio.Tag{}), nil
 }
@@ -1200,9 +1193,9 @@ func (f *Fake) RemoteTags(url string) ([]sio.Tag, error) {
 // ShowRemote: see sio.VersionControl.
 func (f *Fake) ShowRemote(url, tag, p string) ([]byte, error) {
 	defer f.lock()()
-	b := f.bare(url)
-	if b == nil {
-		return nil, noRepoAt(url)
+	b, err := f.answers(url)
+	if err != nil {
+		return nil, err
 	}
 	id, ok := b.Tags[tag]
 	if !ok {
@@ -1221,11 +1214,6 @@ func tagList(names map[string]string, out []sio.Tag) []sio.Tag {
 		out = append(out, sio.Tag{Name: n, ID: names[n]})
 	}
 	return out
-}
-
-// noRepoAt is git's error for a url that leads to no repository.
-func noRepoAt(url string) error {
-	return fmt.Errorf("fatal: '%s' does not appear to be a git repository\nfatal: Could not read from remote repository.\n\nPlease make sure you have the correct access rights\nand the repository exists.", url)
 }
 
 // Release makes a commit of another repository, with the files and no parent, and tags it on the bare repository at

@@ -596,7 +596,7 @@ func (r *Real) Head(ref string) (sio.Commit, error) {
 			o.Trailers = slices.Clone(o.Trailers)
 			return o.Commit, nil
 		}
-	} else if errors.Is(err, sio.ErrNotFound) {
+	} else if errors.Is(err, sio.ErrNotFound) && !isID(ref) { // of an ID git says what is wrong
 		return sio.Commit{}, err
 	}
 	out, err := r.said(cmp.Or(id, ref), []string{"log", "-1", "--format=" + format}, []string{"--"})
@@ -986,10 +986,10 @@ func (r *Real) New(dir string) (sio.VersionControl, error) {
 		return nil, err
 	}
 	branch, err := r.git("", "config", "--get", "init.defaultBranch")
-	if branch = strings.TrimSpace(branch); err != nil || branch == "" {
-		branch = "main"
+	if err != nil {
+		branch = ""
 	}
-	if _, err := r.git("", "init", "-q", "-b", branch, dir); err != nil {
+	if err := r.run("", "init", "-q", "-b", cmp.Or(strings.TrimSpace(branch), "main"), dir); err != nil {
 		return nil, err
 	}
 	return r.on(filepath.Join(r.Dir, filepath.FromSlash(dir))), nil

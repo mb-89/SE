@@ -289,7 +289,9 @@ func (r *Real) show(ref, p string) ([]byte, error) {
 // ref: no process starts for it again.
 func (r *Real) Files(ref string) ([]string, error) {
 	out, err := r.filesAt(ref)
-	return slices.DeleteFunc(out, func(p string) bool { return owns.IsLocal(r.Local, p) }), err
+	return slices.DeleteFunc(out, func(p string) bool {
+		return owns.IsLocal(r.Local, p) && !strings.HasSuffix(ref, ":"+p) // a file that the caller names is no secret
+	}), err
 }
 
 // filesAt is Files with the local paths.
