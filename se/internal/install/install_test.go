@@ -163,6 +163,14 @@ func TestSideToolsAreInstalled(t *testing.T) {
 			t.Errorf("an install from %q: %+v; the tools are there: %v", here, a, there("listener/go.mod"))
 		}
 	}
+	x.Env["here"] = "" // and so does an upgrade to another release with no clone
+	x.Releases = releases.NewFake([]string{releases.This(), "99.0.0"}, nil)
+	if a, _ := run(x, "", "upgrade"); a.Kind != cli.Done || !there("listener/go.mod") {
+		t.Errorf("another release with no clone: %+v; the tools are there: %v", a, there("listener/go.mod"))
+	}
+	if l, err := readLock(x); err != nil || l.SE != "99.0.0" {
+		t.Errorf("the release: %s %v", l.SE, err)
+	}
 	x.Env["here"] = "/h/src/se"
 	run(x, "", "remove", "--yes")
 	if there("listener/go.mod") || there("listener/main.go") {

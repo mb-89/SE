@@ -234,8 +234,10 @@ func put(x sio.IO, l *lock, name string) error {
 		if _, err := sideTools(x); err != nil {
 			return err
 		}
-		if err := dropTools(x, l, ps); err != nil {
-			return err
+		if x.Env["here"] != "" { // an install that knows no clone keeps the tools
+			if err := dropTools(x, l, ps); err != nil {
+				return err
+			}
 		}
 	}
 	for _, p := range ps {

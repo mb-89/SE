@@ -95,7 +95,7 @@ func playerOf(rec device, ds []device) (device, bool) {
 }
 
 // unknown tells what to do when no recording device has a name that SE knows: Windows translates the name of Stereo Mix, and
-// SE does not know every language. It gives the names to look at, "" when there is no recording device.
+// SE does not know every language. It gives the names of those that are there, "" when there is no recording device.
 func unknown(ds []device) string {
 	var names []string
 	for _, d := range ds {
@@ -106,8 +106,8 @@ func unknown(ds []device) string {
 	if len(names) == 0 {
 		return ""
 	}
-	return " under a name that SE knows (English, German, French, Spanish and Italian); if one of these records what the computer plays, it is this way: " +
-		strings.Join(names, ", ") + "; name its devices yourself, as with a loop cable"
+	return " under a name that SE knows (English, German, French, Spanish and Italian); the recording devices here are " +
+		strings.Join(names, ", ") + "; if one of them is Stereo Mix, SE cannot use it under this name: use a virtual cable"
 }
 
 // report gives a line for each route, with what a person can do for it, and whether one is ready.
