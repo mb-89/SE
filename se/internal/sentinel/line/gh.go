@@ -34,7 +34,7 @@ func ghCommand(args []string) []string {
 			}
 		}
 	}
-	if len(named) == 2 && named[1] == "new" && (named[0] == "issue" || named[0] == "pr") {
+	if len(named) == 2 && named[1] == "new" && oneOf("issue pr release gist repo", named[0]) {
 		named[1] = "create"
 	}
 	return slices.Concat(args[:1], named, rest)

@@ -276,7 +276,7 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 			}
 		}
 		gitAt, moved := gitFolder(at, args)
-		if len(args) > 1 && slices.Contains([]string{"git", "gh", "node"}, shell.Program(args[0])) {
+		if len(args) > 1 && slices.Contains([]string{"git", "gh", "node", "curl"}, shell.Program(args[0])) {
 			rd.Ran = append(rd.Ran, Ran{Args: args, Dir: gitAt, Astray: gitAt == unknownDir, Host: vars["GH_HOST"], Line: line})
 		}
 		if len(args) > 0 && shell.Program(args[0]) == "git" {

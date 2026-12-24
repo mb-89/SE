@@ -1,10 +1,12 @@
 package sentinel
 
 import (
+	"bytes"
 	"cmp"
 	"errors"
 	"fmt"
 	"maps"
+	"path"
 	"slices"
 	"strings"
 	"sync"
@@ -18,7 +20,7 @@ import (
 )
 
 // This file reads what an agent sends to a public host (WQ4.4, F54.d), in each project, also in one that is not SE's: a git
-// push, a text of gh or of se-flow, and a call of a tool for GitHub or for se-flow.
+// push, a text of gh, of curl or of se-flow, and a call of a tool for GitHub or for se-flow.
 
 // mostSent is how much text of a push the sentinel reads: a verdict that comes after the time of a hook lets the call pass.
 const mostSent = 1 << 20
@@ -56,7 +58,7 @@ func (e *Element) sends(a *msg.Action, at Place) *line.Entry {
 		return nil
 	}
 	const github = "https://github.com"
-	if private.SendsTexts(a.Tool) {
+	if line.SendsTexts(a.Tool, a.Args) {
 		var texts []private.Text
 		for _, s := range a.Args {
 			if s, ok := strings.CutPrefix(s, private.TextMark); ok {
@@ -154,7 +156,8 @@ func (e *Element) sends(a *msg.Action, at Place) *line.Entry {
 			}
 		}
 		var texts []private.Text
-		for _, s := range said {
+		left := int64(mostSent)
+		for _, s := range matched(at, r.Dir, said) {
 			if s.File == "-" {
 				texts = append(texts, private.Text{At: s.Name, Body: r.Line})
 				continue
@@ -165,9 +168,16 @@ func (e *Element) sends(a *msg.Action, at Place) *line.Entry {
 			if s.File == "" {
 				continue
 			}
-			p := s.File
-			if r.Dir != "" {
-				p = r.Dir + "/" + s.File
+			p := inFolder(r.Dir, s.File)
+			if s.Any {
+				size, start, err := at.Files.Look(at.Path(p), 8000)
+				if err == nil && bytes.IndexByte(start, 0) >= 0 { // as git tells a program or a picture from a text
+					continue
+				}
+				if left -= size; err == nil && left < 0 {
+					return refuse(msg.Refuse(errid.PrivateUnread, fmt.Sprintf("the call sends more than %d MB of text in files, too much to read before the call", mostSent>>20), readable,
+						"send fewer files, or smaller ones, in one call"))
+				}
 			}
 			b, err := at.Files.Read(at.Path(p))
 			_, _, gone := at.Files.Look(at.Path(p), 0)
@@ -184,6 +194,37 @@ func (e *Element) sends(a *msg.Action, at Place) *line.Entry {
 		}
 	}
 	return nil
+}
+
+// inFolder gives the path of a word that a program in the folder dir reads as a file.
+func inFolder(dir, p string) string {
+	if dir == "" || path.IsAbs(p) || sio.Drive(p) {
+		return p
+	}
+	return dir + "/" + p
+}
+
+// matched gives said with the files that a pattern of the shell names, such as dist/*.txt, in place of the pattern. One that names none
+// stays: nobody can read it.
+func matched(at Place, dir string, said []line.Said) (out []line.Said) {
+	for _, s := range said {
+		folder, pattern := path.Split(s.File)
+		if !s.Any || !strings.ContainsAny(pattern, "*?[") {
+			out = append(out, s)
+			continue
+		}
+		names, _ := at.Files.List(at.Path(inFolder(dir, cmpDot(strings.TrimSuffix(folder, "/")))))
+		n := len(out)
+		for _, name := range names {
+			if ok, _ := path.Match(pattern, name); ok && strings.HasPrefix(name, ".") == strings.HasPrefix(pattern, ".") {
+				out = append(out, line.Said{Name: s.Name, File: folder + name, Any: true})
+			}
+		}
+		if len(out) == n {
+			out = append(out, s)
+		}
+	}
+	return out
 }
 
 // together reads the pushes of all folders at the same time, for git starts for each and the call waits: so many folders take as long

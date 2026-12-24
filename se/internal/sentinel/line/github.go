@@ -76,6 +76,24 @@ func GitHub(tool string, args []string) (words []string, known bool) {
 	}
 }
 
+// SendsTexts says whether the tool writes texts to another computer: a tool of a server for GitHub or for se-flow. A harness can name
+// a server by a UUID, so a tool that writes on GitHub counts by its own name. args are those of GitHub.
+func SendsTexts(tool string, args []string) bool {
+	server, _, ok := strings.Cut(strings.TrimPrefix(tool, "mcp__"), "__")
+	if !ok || !strings.HasPrefix(tool, "mcp__") {
+		return false
+	}
+	if server == "flow" || strings.Contains(strings.ToLower(server), "github") {
+		return true
+	}
+	name := tool[strings.LastIndex(tool, "__")+2:]
+	if name == "delete_file" && Repository(args) == "" { // a server for other files has one too
+		return false
+	}
+	_, known := GitHub(tool, args)
+	return known && !reads(name)
+}
+
 // Repository gives the repository that a tool of GitHub works on, as OWNER/REPO; "" where its input does not name both.
 func Repository(args []string) string {
 	of := func(name string) string {

@@ -9,10 +9,10 @@ import (
 	"se/internal/sentinel/shell"
 )
 
-// This file reads what a command sends to another computer (WQ4.4): the refs of a git push, and the texts that gh and the tool
-// of se-flow write there.
+// This file reads what a command sends to another computer (WQ4.4): the refs of a git push, and the texts that gh, curl
+// and the tool of se-flow write there.
 
-// Ran is a command of the line that can send: git, gh or node. Dir is the folder that it works in, as targets are given; Astray
+// Ran is a command of the line that can send: git, gh, node or curl. Dir is the folder that it works in, as targets are given; Astray
 // says that the sentinel cannot follow the line there. Line is the line that holds it, with its here-documents.
 type Ran struct {
 	Args   []string
@@ -101,8 +101,11 @@ func (r Ran) Makes() bool {
 }
 
 // Said is one text that a command sends: its words, or the file that holds them ("-" for standard input), and the name of the
-// option that gives it.
-type Said struct{ Name, Text, File string }
+// option that gives it. Any says that the file can be of any kind, such as a program: one that is no text holds none.
+type Said struct {
+	Name, Text, File string
+	Any              bool
+}
 
 // ghTexts gives the options of gh that take a text, each with the name of the text, and ghFiles those that take a file with one.
 func ghTexts() map[string]string {
@@ -125,14 +128,80 @@ var (
 func writes(group, verb string) bool {
 	return map[string]bool{"issue create": true, "issue edit": true, "issue comment": true, "issue close": true, "issue reopen": true,
 		"pr create": true, "pr edit": true, "pr comment": true, "pr review": true, "pr close": true, "pr merge": true, "pr reopen": true,
-		"release create": true, "release edit": true, "gist create": true, "gist edit": true, "repo create": true, "repo edit": true,
+		"release create": true, "release edit": true, "release upload": true, "gist create": true, "gist edit": true, "repo create": true, "repo edit": true,
 		"label create": true, "label edit": true}[group+" "+verb]
 }
 
+// assets gives the files that gh release sends with the tag, args being the words after its verb. The name that a file gets there
+// stands behind a number sign.
+func assets(args []string) (out []Said) {
+	plain := grammar{short: "nFtR", long: "notes notes-file title target discussion-category notes-start-tag repo"}.read(args).plain
+	for _, w := range plain[min(1, len(plain)):] {
+		file, label, _ := strings.Cut(w, "#")
+		out = append(out, Said{Name: "file", File: file, Any: true})
+		if label != "" {
+			out = append(out, Said{Name: "the name of " + file, Text: label})
+		}
+	}
+	return out
+}
+
+// posted gives the texts that a curl sends to the API of GitHub, and the host. false: it goes elsewhere, or sends none.
+func posted(args []string) (host string, texts []Said, ok bool) {
+	c := grammars()["curl"].read(args)
+	for _, u := range append(c.values("url"), c.plain...) {
+		if _, rest, scheme := strings.Cut(u, "://"); scheme {
+			u = rest
+		}
+		at, _, _ := strings.Cut(u, "/")
+		at, _, _ = strings.Cut(at[strings.LastIndex(at, "@")+1:], ":")
+		if at = strings.ToLower(at); oneOf("api.github.com uploads.github.com", at) {
+			host = at
+		}
+	}
+	if host == "" {
+		return "", nil, false
+	}
+	file := func(name, f string) { texts = append(texts, Said{Name: name, File: f, Any: true}) }
+	text := func(name, t string) { texts = append(texts, Said{Name: name, Text: t}) }
+	for _, o := range c.opts {
+		switch {
+		case oneOf("d data data-ascii data-binary json", o.name):
+			if f, is := strings.CutPrefix(o.value, "@"); is {
+				file("data", f)
+			} else {
+				text("data", o.value)
+			}
+		case o.name == "data-urlencode": // content, name=content, @file or name@file
+			if before, f, is := strings.Cut(o.value, "@"); is && !strings.Contains(before, "=") {
+				file("data", f)
+			} else {
+				text("data", o.value)
+			}
+		case oneOf("F form", o.name): // name=content, name=@file or name=<file, each with ;type=
+			name, v, _ := strings.Cut(o.value, "=")
+			if strings.HasPrefix(v, "@") || strings.HasPrefix(v, "<") {
+				f, _, _ := strings.Cut(v[1:], ";")
+				file(name, strings.Trim(f, `"`))
+			} else {
+				text(name, v)
+			}
+		case oneOf("data-raw form-string", o.name):
+			text("data", o.value)
+		case oneOf("T upload-file", o.name):
+			file("file", o.value)
+		}
+	}
+	return host, texts, len(texts) > 0
+}
+
 // Says gives the texts that the command sends, and the host that it names ("" for that of the repository). false: it is no
-// command of gh or of se-flow that sends a text.
+// command of gh, of curl to GitHub or of se-flow that sends a text.
 func (r Ran) Says() (host string, texts []Said, ok bool) {
 	args := ghCommand(r.Args)
+	if shell.Program(args[0]) == "curl" {
+		return posted(args[1:])
+	}
 	if shell.Program(args[0]) == "node" && len(args) > 2 && flowTool.MatchString(args[1]) {
 		for _, w := range args[2:] { // a card's file, or a text: the sentinel reads the file when there is one
 			_, v, eq := strings.Cut(w, "=")
@@ -150,6 +219,10 @@ func (r Ran) Says() (host string, texts []Said, ok bool) {
 	api := args[1] == "api"
 	if !api && (len(args) < 3 || !writes(args[1], args[2])) {
 		return "", nil, false
+	}
+	release := args[1] == "release"
+	if release && oneOf("create upload", args[2]) {
+		texts = assets(args[3:])
 	}
 	for i := 2; i < len(args); i++ {
 		name, v, eq := strings.Cut(args[i], "=")
@@ -188,7 +261,7 @@ func (r Ran) Says() (host string, texts []Said, ok bool) {
 			}
 		case ghFiles()[name] != "" && (!api || name == "--input"):
 			texts = append(texts, Said{Name: ghFiles()[name], File: value()})
-		case ghTexts()[name] != "" && !api:
+		case ghTexts()[name] != "" && !api && !(release && name == "-d"): // -d makes the release a draft
 			texts = append(texts, Said{Name: ghTexts()[name], Text: value()})
 		}
 	}

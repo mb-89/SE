@@ -163,6 +163,50 @@ func TestCommentToPublicHostRefused(t *testing.T) {
 	}
 }
 
+// F54.d: each tool that writes on GitHub has its texts read, whatever its harness calls the server. A tool of another server that has a name
+// like one of them, and one that only reads, go as before.
+func TestEachToolThatWritesOnGitHubIsRead(t *testing.T) {
+	x, _, _ := sending(t, public, false)
+	at := `"owner":"o","repo":"r","note":"ask Jane Roe"}`
+	for _, name := range []string{"create_release", "add_pull_request_review_comment", "create_pull_request_review", "submit_pending_pull_request_review", "add_comment_to_pending_review",
+		"add_reply_to_pull_request_comment", "update_issue_comment", "push_files", "create_or_update_file", "delete_file", "sub_issue_write", "pull_request_review_write", "update_pull_request",
+		"create_repository", "create_branch", "issue_write", "merge_pull_request", "create_gist", "label_write", "projects_write"} {
+		for _, server := range servers {
+			a := Guard(t, x, sio.Event{Kind: "pre-tool", Name: "mcp__" + server + "__" + name, Cwd: "/w/proj", Chat: "c1", Args: "{" + at})
+			refusedSend(t, name+" of "+server, a, "note column 5")
+		}
+	}
+	for tool, args := range map[string]string{"mcp__" + servers[0] + "__get_file_contents": "{" + at, "mcp__disk__delete_file": `{"path":"notes/Jane Roe.md"}`, "mcp__chat__send": "{" + at} {
+		if a := Guard(t, x, sio.Event{Kind: "pre-tool", Name: tool, Cwd: "/w/proj", Chat: "c1", Args: args}); a.Kind != cli.Done && strings.Contains(a.Note.Cause, "private.send") {
+			t.Errorf("%s: %+v", tool, a)
+		}
+	}
+}
+
+// F54.d: the files of a release and what curl sends to the API of GitHub are read before they go. A file that is no text holds none.
+func TestFilesOfAReleaseAndCurlAreRead(t *testing.T) {
+	x, tree, _ := sending(t, public, false)
+	for p, s := range map[string]string{"dist/notes.txt": "fine\nby Jane Roe\n", "dist/fine.txt": "fine\n", "bin/se": "\x7fELF\x00by Jane Roe\n", "big.txt": strings.Repeat("a line of text\n", 80000)} {
+		_ = tree.Seed(p, []byte(s))
+	}
+	const issues, assets = "https://api.github.com/repos/o/r/issues", "https://uploads.github.com/repos/o/r/releases/1/assets?name=a"
+	for _, line := range []string{"gh release create v1 dist/notes.txt", "gh release create -d v1 --title x dist/fine.txt dist/notes.txt", "gh release new v1 -n x bin/se dist/notes.txt",
+		"gh release upload v1 dist/notes.txt --clobber", "gh release upload v1 'dist/fine.txt#for Jane Roe'", "gh release upload v1 dist/*.txt", "cd dist && gh release upload v1 notes.txt",
+		"cd dist && gh release upload v1 /w/proj/dist/notes.txt", "gh release upload v1 dist/nosuch.txt", "gh release upload v1 big.txt",
+		`curl -X POST -H "Authorization: Bearer $T" ` + issues + ` -d '{"title":"ask Jane Roe"}'`, `curl -sSd '{"title":"ask Jane Roe"}' api.github.com/repos/o/r/issues`,
+		"curl " + issues + " --data @dist/notes.txt", "curl --json @dist/notes.txt --url " + issues, "curl " + issues + " -d @- <<'EOF'\nJane Roe\nEOF",
+		"curl --data-binary @dist/notes.txt '" + assets + "'", "curl -T dist/notes.txt '" + assets + "'", "curl -F 'file=@dist/notes.txt;type=text/plain' '" + assets + "'",
+		"curl --data-urlencode 'body=ask Jane Roe' " + issues, "curl --data-urlencode body@dist/notes.txt " + issues} {
+		refusedSend(t, line, call(t, x, line))
+	}
+	for _, line := range []string{"gh release create v1 dist/fine.txt bin/se", "gh release upload v1 bin/*", "gh release view v1", "gh release download v1", "curl " + issues, "curl " + issues + " -d '{\"title\":\"a fault\"}'",
+		"curl --data-binary @bin/se '" + assets + "'", "curl https://git.example.org/x -d 'Jane Roe'"} {
+		if a := call(t, x, line); a.Kind != cli.Done {
+			t.Errorf("%s: %+v", line, a)
+		}
+	}
+}
+
 // F54.d: a clean text goes as it is, a host of the person's own gets each text, and the log keeps no text of a tool.
 func TestCreateSendsAsGiven(t *testing.T) {
 	x, tree, _ := sending(t, public, true)

@@ -298,7 +298,7 @@ rules:
     name: private.send
     doors: [command]
     level: block
-    description: "Everybody can read what stands at a public host, so SE reads each text before it goes there: a push, a pull request, an issue or a comment."
+    description: "Everybody can read what stands at a public host, so SE reads each text before it goes there: a push, a pull request, an issue, a comment or a file of a release. It reads what git, gh, a tool for GitHub and a curl to the API of GitHub send. A file that is no text, such as a program, is not read."
     expects: "nothing private leaves this computer for a host that everybody can read (F54.d)"
     remedy: "take it out, or write a neutral example such as user or example.org, then send it again"
   - id: prc-037
