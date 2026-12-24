@@ -12,7 +12,7 @@ A change of `se/internal/io/vcs` reaches 7 % of SE, before 15 %. `land`, `work`,
   Now the folder of the call counts there. `vcs.Top` had no other user and went: it was `vcs.At(dir).Dir`.
 - **`gitwords` gives less:** the first line of an error, the two errors with their question, and the shared folder of Git. `From` stands in `Common`, its one user, and `Lines` in the door, which reads
   Git's answers with it. The count of the reach took old changes of `port.Lines` and `port.From`
-  for these two. On contest-next 18e20dfc the group goes from 22.0 % to 5.6 %; with the two names alone taken away it would say 11.4 %. So the gain that a developer has is the one from 11.4 % to 5.6 %.
+  for these two. On contest-next 18e20dfc the group goes from 22.0 % to 5.7 %; with the two names alone taken away it would say 11.4 %. So the gain that a developer has is the one from 11.4 % to 5.7 %.
 - **The program of the hub holds no Git.** It took two things from the door: the names of the variables that bind Git to a repository (`Bound`, now in `gitwords`), and the removal of old folders in the
   temp folder (`Sweep`). Each module host does that now when it starts, beside `Tidy`: the one of all parts, and the one of each part that runs apart. So it runs at each start of the hub, once
   for each host, and again when a host starts anew. It takes only folders older than an hour.
