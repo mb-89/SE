@@ -18,13 +18,10 @@ func (Process) Exe() (string, error) { return os.Executable() }
 // (TL1.1 L3). A link that cannot be resolved gives the path as it is.
 func (p Process) Installed() (string, error) {
 	exe, err := p.Exe()
-	if err != nil {
-		return "", err
-	}
-	if real, err := filepath.EvalSymlinks(exe); err == nil {
+	if real, no := filepath.EvalSymlinks(exe); no == nil {
 		exe = real
 	}
-	return exe, nil
+	return exe, err
 }
 
 func (Process) Pid() int { return os.Getpid() }

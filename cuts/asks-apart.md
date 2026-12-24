@@ -17,7 +17,7 @@ the port of Git does not reach it.
 - **The one rule that would do:** a package names what it asks of Git, and only what hands the doors on takes `IO`.
 - **What is lost:** a new question of `vc` to Git now stands in four places and not in three: `vc/git.go`, `io.go`, the real door and the fake. The compiler names the one that is missing.
 
-**What the number does not say.** Who changes the arguments of a call that `vc` uses still changes `vc`. The reach no longer counts that. Of the changes of the port in the
-last 200 commits one was of that kind: none in `vc`, `private` or `settings` followed the others.
+**What the number does not say.** Who changes the arguments of a call that `vc` uses still changes `vc`. The reach no longer counts that. Of the 15 commits among
+the last 200 that changed `io.go`, one also changed code of these packages, and that one gave a word another name everywhere.
 
 **How it comes back.** `git revert` of the commit.

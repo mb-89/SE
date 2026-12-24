@@ -8,7 +8,6 @@ import (
 	"io"
 	"os/exec"
 	"path/filepath"
-	"strings"
 	"sync"
 	"time"
 
@@ -27,10 +26,7 @@ func (r Real) Script(file string, args []string, stdin io.Reader, stdout, stderr
 	if err != nil {
 		return 0, err
 	}
-	c.Dir = "" // the caller's own folder, as without SE: a file that the caller names is found
-	c.Stdin, c.Stdout, c.Stderr = stdin, stdout, stderr
-	c.WaitDelay = time.Second // a reader that is no file may give nothing more, and hold the end of the program
-	return exitOf(c.Run())
+	return handOver(c, stdin, stdout, stderr) // a file that the caller names is found, as without SE
 }
 
 // script gives the command node <file> args for the file of the project.
@@ -44,9 +40,6 @@ func (r Real) script(file string, args []string) (*exec.Cmd, error) {
 	}
 	return r.command(node, p, append([]string{filepath.Join(r.Dir, filepath.FromSlash(file))}, args...), nil, false)
 }
-
-// saidLines is how many of the last lines on its error stream the error of a process that ended names.
-const saidLines = 5
 
 // Lines is a kept process of a tool file (sio.Lines): it starts at the first ask, answers one line for each line, and ends
 // after Idle with no ask. On Windows a process holds its folder, and a person could not rename the project.
@@ -68,7 +61,7 @@ type running struct {
 	cmd  *exec.Cmd
 	in   io.WriteCloser
 	out  *bufio.Reader
-	said *tail
+	said *tailBuffer
 }
 
 // Ask gives the process one line and gives the line that it answers. A process that takes longer than limit is ended
@@ -124,7 +117,7 @@ func (l *Lines) start() (*running, error) {
 	if err != nil {
 		return nil, err
 	}
-	p := &running{cmd: c, in: in, out: bufio.NewReaderSize(out, 1<<16), said: &tail{}}
+	p := &running{cmd: c, in: in, out: bufio.NewReaderSize(out, 1<<16), said: &tailBuffer{}}
 	c.Stderr, c.WaitDelay = p.said, time.Second
 	if err := c.Start(); err != nil {
 		return nil, fmt.Errorf("%s does not start: %w", l.File, err)
@@ -206,27 +199,4 @@ func (p *running) end() error {
 	defer t.Stop()
 	_, _ = io.Copy(io.Discard, p.out)
 	return p.cmd.Wait() // it waits for the error stream too
-}
-
-// tail keeps the last lines of an error stream.
-type tail struct {
-	mu  sync.Mutex
-	buf []byte
-}
-
-func (t *tail) Write(b []byte) (int, error) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	t.buf = append(t.buf, b...)
-	if len(t.buf) > 1<<14 {
-		t.buf = append([]byte(nil), t.buf[len(t.buf)-1<<13:]...)
-	}
-	return len(b), nil
-}
-
-func (t *tail) String() string {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	ls := strings.Split(strings.TrimSpace(string(t.buf)), "\n")
-	return strings.TrimSpace(strings.Join(ls[max(len(ls)-saidLines, 0):], "\n"))
 }
