@@ -7,7 +7,7 @@ commands:
   - name: cfg get
     purpose: show settings with their value and source
     replaces: ["read se.yaml and the defaults of the code"]
-    help: Shows each setting that matches the query, with its value, its source (chat, project or SE) and who set it. Give * for every setting.
+    help: Shows each setting that matches the query, with its value, its source (chat, project or SE) and who set it.
     by-hand: {free: "it only reads"}
     places:
       shell: prints the project's settings and their sources
@@ -22,7 +22,7 @@ commands:
         required: true
   - name: cfg set
     purpose: change a setting for the chat or the project
-    help: Changes a setting for this chat, or for the project with --project. A project setting and a rule are reserved acts of a person and need --why. A query that matches more than one key needs --batch.
+    help: Changes a setting for this chat, or for the project with --project. Only you can do it. se help change setting says how.
     by-hand: {refused-by: [settings.files]}
     places:
       shell: changes a project setting; the shell has no chat
@@ -50,14 +50,14 @@ commands:
         help: allow a pattern that matches more than one key
       - name: why
         type: text
-        help: the reason; a project setting and a rule need it
+        help: the reason; a project setting needs it, and in a chat a rule that blocks by default
     replaces: [edit se.yaml by hand]
     reserved: # F64.a: a project setting and a rule override; the act of cfg/set in contracts.cue
       - scope: project
       - key: sentinel.*
   - name: cfg reset
     purpose: take a setting back, for the chat or the project
-    help: Takes the value of the setting out of this chat, or out of se.yaml with --project. The project's value or the default of SE then holds again. A project setting and a rule are reserved acts of a person and need --why. A pattern that matches more than one key needs --batch.
+    help: Takes the value of the setting out of this chat, or out of se.yaml with --project. The project's value or the default of SE then holds again. Only you can do it. se help change setting says how.
     by-hand: {refused-by: [settings.files]}
     places:
       shell: takes a project setting back; the shell has no chat
@@ -79,7 +79,7 @@ commands:
         help: allow a pattern that matches more than one key
       - name: why
         type: text
-        help: the reason; a project setting and a rule need it
+        help: the reason; a project setting needs it, and in a chat a rule that blocks by default
     replaces: [edit se.yaml by hand]
     reserved: # F64.a: a project setting and a rule override; the act of cfg/reset in contracts.cue
       - scope: project
@@ -417,7 +417,7 @@ rules:
     name: settings.files
     doors: [write, command]
     level: block
-    description: Only se cfg changes the settings files, so that each change is the person's and is logged (C04).
+    description: Only se cfg changes the settings files, so that each change is the person's and is logged.
     writes:
       - {pattern: se.yaml, cause: only se cfg changes the settings (C04)}
       - {pattern: .se/sessions/, cause: only se cfg changes the settings (C04)}
@@ -446,41 +446,39 @@ help:
     text: "se-flow shows the issues of a project and lets agents work them. Take its one file, flow.html, into a folder outside the project. Run node flow.html setup in the project: it lists each step, and setup --write puts the tool, its workflows and its agents there. An SE project can take it as a tool file too: se help tool file says how."
   - topic: reset setting
     kind: topic
-    text: "Type /se:cfg reset <key> in the session: the setting of the chat goes, and the one of the project or the default counts again. For the project, add --project --why \"<why>\" to the line."
+    text: 'Type /se:cfg reset <key> in the session: the setting of the chat goes, and the one of the project or the default counts again. se help change setting says what to add for the project.'
     see: [cfg reset, cfg get, cfg set]
   - topic: switch rule
     kind: topic
-    text: "Type /se:cfg set sentinel.<name> off --why \"<why>\" in the session. sentinel.* with --batch takes all rules that look at a command. It holds for this chat only. Only you can do it."
+    text: Type /se:cfg set sentinel.<name> off --why "<why>" in the session. sentinel.* with --batch takes all rules that look at a command. It holds for this chat only; se help change setting says what to add for the project.
     see: [cfg set, cfg get]
   - topic: finding level
     kind: topic
-    text: "Type /se:cfg set rule.<id>.level <level> in the session, such as rule.chk-030.level warning. It holds for this chat, and a push of this chat takes it. A release counts only the settings of the project: add --project --why \"<why>\" to the line for that. se help rules says what each level does."
+    text: Type /se:cfg set rule.<id>.level <level> in the session, such as rule.chk-030.level warning. It holds for this chat, and a push of this chat takes it. A release counts only the settings of the project. se help change setting says what to add for the project, and se help rules says what each level does.
     see: [cfg set]
   - topic: rules
     kind: topic
-    text: "Each rule of SE has one setting, rule.<id>.level. You set it, and no agent can. off - the rule does not look. info - SE keeps a line that you can ask for. warning - SE tells the agent and you, and all goes on. error - the same, and the push stops until it is repaired. critical - the same, and SE names it first. block - SE refuses the act, such as an edit that brings a new long sentence, and nothing is written. A rule that sees a thing only after it is done takes no block, and SE says so. For this chat, type /se:cfg set rule.<id>.level <level>; for the project, add --project --why \"<why>\" to the line. A release counts only the settings of the project. se cfg get 'rule.*' lists all rules with their level, and se help <id> says what one is for."
+    text: A rule of SE has the setting rule.<id>.level. You set it, and no agent can. An error that stops what you asked has none, and neither has a rule that se cfg get does not list. off - the rule does not look. info - SE keeps a line that you can ask for. warning - SE tells the agent and you, and all goes on. error - the same, and the push stops until it is repaired. critical - the same, and SE names it first. block - SE refuses the act, such as an edit that brings a new long sentence, and nothing is written. A rule that sees a thing only after it is done takes no block, and SE says so. se help finding level says how you change a level. se cfg get 'rule.*' lists all rules with their level, and se help <id> says what one is for.
     see: [cfg set, cfg get]
   - topic: add component
     kind: topic
-    text: "SE has no catalogue of components. To add a tool of your own, make a tool file: one HTML file, such as se-flow, with an entry under components in se.yaml. se help tool file says how, with a whole example. You write an entry in se.yaml yourself, in an editor: SE lets no agent change that file, but an agent can give you the line. A component in a folder is for a program that lives in the hub: it runs beside SE for this one project. It adds no command to se and no tool to the agent. The folder is on this machine, and Git holds it. The hub of SE starts it only when its module.yaml names a request that it answers, such as ports: {ask: {port: answer request answer, name: mine/ask}}, under template: manifest/1 and element: mine; the program then speaks the protocol of the hub, NATS. The folder se/internal/module/testdata/endpoints in the repository of SE is a small one.
-      The folder has component.yaml with the line name: <name>, a copy of the file RUNME.cmd of SE, and a se.yaml with the section runme:. need: names the programs it needs, prepare: builds it, and run: starts it, as in run: $here/tool serve. The values take no quotes, and the head of RUNME.cmd says more.
-      Name it in se.yaml of your project, components: {<name>: {version: \"^1.0\"}}, then run se/RUNME.cmd setup install --editable <folder>, and after each change there se/RUNME.cmd setup install. se/RUNME.cmd setup list names what the project uses, and whether each runs. To take one away, take its line out of se.yaml, then se/RUNME.cmd setup remove <name>. /se:cfg set component.<name> off --project --why \"<why>\" in the chat, and then setup install, switches it off. A tool file has no switch: take its entry out of se.yaml."
+    text: 'SE has no catalogue of components. To add a tool of your own, make a tool file: one HTML file with an entry under components in se.yaml. se help tool file says how, with a whole example. You write the entry yourself, in an editor. SE lets no agent change se.yaml, but an agent can give you the line. A component in a folder is for a program that lives in the hub and runs beside SE for this one project. It adds no command to se and no tool to the agent. The folder is on this machine, and Git holds it. The hub of SE starts it only when its module.yaml names a request that it answers. Such a file has template: manifest/1, element: mine and ports: {ask: {port: answer request answer, name: mine/ask}}. The program then speaks the protocol of the hub, NATS. A small example is the folder se/internal/module/testdata/endpoints in the repository of SE. Your folder has component.yaml with the line name: <name>, a copy of the file RUNME.cmd of SE, and a se.yaml with the section runme:. need: names the programs it needs, prepare: builds it, and run: starts it, as in run: $here/tool serve. The values take no quotes, and the head of RUNME.cmd says more. Name it in se.yaml of your project, components: {<name>: {version: "^1.0"}}, then run se/RUNME.cmd setup install --editable <folder>. After each change there, run se/RUNME.cmd setup install. se/RUNME.cmd setup list names what the project uses, and whether each runs. To take one away, take its line out of se.yaml, then se/RUNME.cmd setup remove <name>. /se:cfg set component.<name> off --project --why "<why>" in the chat, and then setup install, switches it off. A tool file has no switch: take its entry out of se.yaml.'
     see: [cfg set]
   - topic: change setting
     kind: topic
-    text: "Type /se:cfg set <key> <value> in the session: it holds for this chat only. For the whole project, add --project --why \"<why>\" to the line. /se:cfg get <key> shows what is set and where it comes from, and /se:cfg reset <key> takes it back. The level of a finding is the setting rule.<ID>.level."
+    text: 'Type /se:cfg set <key> <value> in the session: it holds for this chat only. Only you can change a setting, never an agent. For the whole project, add --project --why "<why>" to the line. A rule that blocks by default needs --why for this chat too. A pattern that matches more than one setting needs --batch. /se:cfg get <key> shows what is set and where it comes from, and /se:cfg reset <key> takes it back, with the same additions. The level of a finding is the setting rule.<ID>.level.'
     see: [cfg set, cfg get, cfg reset]
   - topic: source
     kind: term
-    text: The source of a setting tells where its value comes from. It is the chat, the project (se.yaml) or the default of SE. The chat wins over the project, and the project wins over the default.
+    text: The source of a setting tells where its value comes from. It is the chat, the project (se.yaml) or the default of SE. The chat wins over the project, and the project over the default.
     see: [cfg get]
   - topic: backlog
     kind: topic
-    text: "What waits for later is in the backlog: a feature, a requirement or another item that you postpone. Only you put it there, never an agent. In a project with the flow tool, ask an agent to do it on the branch of an issue: your bless of that issue is the yes. In another project, write two lines into the front matter of the item yourself: state: backlogged and reason: <why>. SE then leaves the item and all below it out of the trace, the reviews and the next steps. A link to it from the work is an error (chk-047). A gate asks you of each: keep it there, or work on it? se requirements \"state: backlogged\" lists the requirements that wait. To take an item back, take both lines out."
+    text: 'The backlog holds what you postpone: a feature, a requirement or another item. Only you put it there, never an agent. In a project with the flow tool, ask an agent to do it on the branch of an issue. Your bless of that issue is the yes. In another project, write two lines into the front matter of the item yourself: state: backlogged and reason: <why>. SE then leaves the item and all below it out of the trace, the reviews and the next steps. A link to it from the work is an error (chk-047). A gate asks you of each: keep it there, or work on it? se requirements "state: backlogged" lists the requirements that wait. To take an item back, take both lines out.'
     see: [requirements]
   - topic: component
     kind: term
-    text: "A component is a part that one project adds to SE, by an entry under components: in its se.yaml: a tool file, or, for a program that lives in the hub, a folder of this machine. You write the entry yourself: SE lets no agent change that file. se help add component says how you add one, switch it off and take it away."
+    text: 'A component is a part that one project adds to SE, by an entry under components: in its se.yaml. It is a tool file, or a folder of this machine with a program that lives in the hub. se help add component says how you add one, switch it off and take it away.'
     see: [cfg set]
 
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml

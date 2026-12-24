@@ -36,7 +36,8 @@ func (e *Element) acts(a *msg.Action, at Place) []line.Entry {
 		case "SE-Decision": // who builds a decision of a retro writes it
 
 		case vc.TrailerBlessed:
-			add(flowActs, "the message of the commit has "+name+", the yes of the person", "")
+			add(flowActs, "the message of the commit has "+name+", the yes of the person",
+				"tell the person: they bless in the cockpit; in a project without se-flow they type se <gate> in a terminal of their own")
 		default:
 			add(record, "the message of the commit has a record of SE: "+ref, "")
 		}
