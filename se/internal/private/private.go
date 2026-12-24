@@ -16,7 +16,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
-	"sort"
 	"strings"
 	"unicode/utf8"
 
@@ -160,13 +159,7 @@ func (l *List) scrub(text string, counts func(pattern, []string) bool) (string, 
 	if len(spans) == 0 {
 		return text, nil
 	}
-	sort.Slice(spans, func(i, j int) bool {
-		a, b := spans[i], spans[j]
-		if a.start != b.start {
-			return a.start < b.start
-		}
-		return a.end > b.end
-	})
+	slices.SortStableFunc(spans, func(a, b span) int { return cmp.Or(a.start-b.start, b.end-a.end) }) // of two at one place the longer one first
 	var out strings.Builder
 	var hits []Hit
 	at := 0
