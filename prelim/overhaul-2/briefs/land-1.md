@@ -17,3 +17,7 @@ no loss beats a half with one.
 
 - **a:** Join first: what stands twice, what only hands on, what no program reaches. Rewrite nothing that you can remove.
 - **b:** Write it new: read what the callers and the tests ask for, and write the smallest thing that gives it.
+
+**Seen by others, checked by nobody:**
+
+- places of a release (publish.go, 422 lines, with release/ledger.go and place.go, 510): SE could write only into a folder or branch that is empty or holds its mark file

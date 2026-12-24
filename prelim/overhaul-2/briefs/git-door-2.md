@@ -20,4 +20,5 @@ no loss beats a half with one.
 
 **Seen by others, checked by nobody:**
 
+- kept answers (io/vcs/remembered.go, 227 lines): git rev-parse takes 1.4 ms here. Measure on Windows before you take it out. joins.go goes with checks/lost.go
 - 31 of the 40 functions of io/forge are reached by no program, and the flow tool has a client for GitHub too

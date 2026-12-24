@@ -19,3 +19,7 @@ no loss beats a half with one.
 - **a:** Join first: what stands twice, what only hands on, what no program reaches. Rewrite nothing that you can remove.
 - **b:** Write it new: read what the callers and the tests ask for, and write the smallest thing that gives it.
 - **c:** Order first: decide what the callers may see, hide the rest, and take out what then has no use.
+
+**Seen by others, checked by nobody:**
+
+- kept answers (listkept.go 196 lines, baseline.go 177): baseline is off by default and nobody has such a note

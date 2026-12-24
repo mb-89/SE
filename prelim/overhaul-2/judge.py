@@ -179,7 +179,8 @@ def faults(d, path, name, seen, wide=False):
                         subprocess.run(['git', '-C', d, 'stash', '-q'], check=True)
                         still = set(tests(d, red[:3], real)[1])
                         subprocess.run(['git', '-C', d, 'stash', 'pop', '-q'], check=True)
-                        real_red = [t for t in red if t not in still] if len(still) < len(red[:3]) else []
+                        again = set(tests(d, red[:3], real)[1])   # and one that is red only now and then has found nothing either
+                        real_red = [t for t in red if t not in still and (t in again or t not in red[:3])] if again - still else []
                         what = f'{word}\t{len(real_red)} red, first {real_red[0]}' if real_red else 'unseen'
                     if what != 'unseen':
                         break
