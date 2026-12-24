@@ -396,7 +396,9 @@ func settingKeys(b []byte) (map[string]string, error) {
 	entries, probs := settings.ParseProject(b)
 	out := map[string]string{}
 	for k, e := range entries {
-		out[k] = text(e.Value)
+		if e.Value != nil { // a key with nothing behind it sets nothing: the layer below applies
+			out[k] = text(e.Value)
+		}
 	}
 	if len(probs) > 0 {
 		return out, errors.New(probs[0].Cause)

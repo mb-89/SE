@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
 	"strconv"
@@ -19,6 +20,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/vcs"
 	"se/internal/learn"
+	"se/internal/settings"
 	"se/internal/state"
 	"se/internal/testsel"
 	wstate "se/internal/work/state"
@@ -50,9 +52,18 @@ func Release(x sio.IO, schema state.Schema, t cli.Term) cli.Answer {
 	if err != nil {
 		return cli.Refuse(errid.VcDefaultNone, vcs.Line(err), state.NameDefault+", then se release")
 	}
-	v, err := state.Read(x, schema, "").Get("release.branch")
+	in := state.Read(x, schema, "")
+	v, err := in.Get("release.branch")
 	if _, known := schema["release.branch"]; known && err != nil { // the default alone could be another branch than the project's
 		return cli.Refuse(errid.SettingsFileUnreadable, "cannot read the settings of the project ("+err.Error()+")", "repair what the cause names, then se release")
+	}
+	b, _ := x.Files.Read("se.yaml")
+	set, _ := settings.ParseProject(b)
+	for _, key := range slices.Sorted(maps.Keys(set)) { // a slip here would send the release to the default branch with no word
+		if at, err := in.Get(key); strings.HasPrefix(key, "release.") && (err != nil || at.Scope != "project") {
+			return cli.Refuse(errid.SettingsKeyUnknown, "se.yaml sets "+key+", and SE does not take it: the release would go to "+fmt.Sprint(v.Value),
+				"write release.branch: <branch> under components.se.config.checks, or take "+key+" out; then se release")
+		}
 	}
 	branch, _ := v.Value.(string)
 	return inTree(x, "se release", func() cli.Answer { return toRelease(x, schema, t, main, branch, remote) })
