@@ -381,11 +381,10 @@ func eventually(t *testing.T, what string, ok func() bool) {
 	t.Error(what)
 }
 
-// With no component, SE's own manifests hold the parameters. The owner loads them once, not once per read.
+// With no component, SE's own manifests hold the parameters. A process loads them once, not once per read.
 func TestOwnerLoadsItsManifestsOnce(t *testing.T) {
-	x := owner(t, map[string]string{settings.ProjectFile: ""})
-	a, err := x.s.builtin()
-	b, _ := x.s.builtin()
+	a, err := builtin()
+	b, _ := builtin()
 	if err != nil || len(a) == 0 || &a[0] != &b[0] {
 		t.Errorf("%d and %d manifests, %v; want the same list", len(a), len(b), err)
 	}

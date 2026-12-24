@@ -63,6 +63,7 @@ imports:
     - internal/process
     - internal/sedoc
     - internal/settings
+    - internal/settings/effective
     - internal/state
     - internal/vc
     - internal/work

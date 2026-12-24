@@ -73,20 +73,19 @@ func Components(x sio.IO, root string) Plan {
 	if p != nil {
 		return Plan{Refused: []*msg.Refusal{p}}
 	}
-	tags, probs := settings.Tags(x)
-	r.editable = tags
-	plan := r.run()
-	plan.Refused = append(probs, plan.Refused...)
-	return plan
+	return r.withTags()
 }
 
 // Editable gives the plan of the editable components of the clone at root alone: each tag of se.local.yaml that a list of
 // the project, or of another editable component, names. It asks no remote.
 func Editable(x sio.IO, root string) Plan {
-	tags, probs := settings.Tags(x)
-	r := &resolver{x: x, root: root, name: filepath.Base(filepath.FromSlash(root)), editable: tags, here: true}
-	plan := Plan{}
-	if len(tags) > 0 {
+	return (&resolver{x: x, root: root, name: filepath.Base(filepath.FromSlash(root)), here: true}).withTags()
+}
+
+// withTags runs r with the editable tags of the clone.
+func (r *resolver) withTags() (plan Plan) {
+	tags, probs := settings.Tags(r.x)
+	if r.editable = tags; !r.here || len(tags) > 0 {
 		plan = r.run()
 	}
 	plan.Refused = append(probs, plan.Refused...)
@@ -127,13 +126,8 @@ func ReadLock(f sio.Files) (Lock, error) {
 	if err != nil && !errors.Is(err, sio.ErrNotFound) {
 		return l, err
 	}
-	if err == nil {
-		if err := yaml.Unmarshal(b, &l); err != nil {
-			return l, fmt.Errorf("%s is no YAML lock: %s", LockFile, phrase.YAMLCause(err))
-		}
-	}
-	if l.Components == nil {
-		l.Components = map[string]Locked{}
+	if err := yaml.Unmarshal(b, &l); err != nil { // of no file, b is empty
+		return l, fmt.Errorf("%s is no YAML lock: %s", LockFile, phrase.YAMLCause(err))
 	}
 	return l, nil
 }
