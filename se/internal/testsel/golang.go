@@ -54,7 +54,7 @@ func goModules(x sio.IO, changed []string) ([]string, error) {
 		if path.Base(p) != "go.mod" || slices.ContainsFunc(strings.Split(p, "/"), func(e string) bool { return e == "vendor" || e == "testdata" }) {
 			continue
 		}
-		if _, err := x.Files.Read(p); !errors.Is(err, sio.ErrNotFound) { // go says why it cannot read one
+		if !isGone(x, p) { // go says why it cannot read one
 			dirs = append(dirs, path.Dir(p))
 		}
 	}
@@ -276,7 +276,7 @@ func goneFiles(x sio.IO, changed []string, dirs map[string]string) map[string]st
 	folders := slices.Collect(maps.Values(dirs))
 	out := map[string]string{}
 	for _, c := range changed {
-		if _, err := x.Files.Read(c); !errors.Is(err, sio.ErrNotFound) {
+		if !isGone(x, c) {
 			continue
 		}
 		d := path.Dir(c)
@@ -818,7 +818,7 @@ func testdata(x sio.IO, s selection, dirs map[string]string) (map[string][]strin
 			if slices.Contains(out[ip], f) {
 				continue
 			}
-			if _, err := x.Files.Read(f); !errors.Is(err, sio.ErrNotFound) { // the hash of the inputs says why one does not read
+			if !isGone(x, f) { // the hash of the inputs says why one does not read
 				out[ip] = append(out[ip], f)
 			}
 		}

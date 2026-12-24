@@ -567,15 +567,7 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 // knows says whether the run met a test that the name names.
 func (o Outcome) knows(name string) bool {
 	a := Ask{Names: []string{name}}
-	if slices.ContainsFunc(o.Tests, func(t Result) bool { return a.Wants(t.ID) }) {
-		return true
-	}
-	for id := range o.Left {
-		if a.Wants(id) {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(o.Tests, func(t Result) bool { return a.Wants(t.ID) }) || slices.ContainsFunc(slices.Collect(maps.Keys(o.Left)), a.Wants)
 }
 
 // lacks gives those of the bare names of tests that no test of the run has.

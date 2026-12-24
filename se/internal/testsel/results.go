@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"se/internal/api"
 	sio "se/internal/io"
 	"se/internal/sentinel/sentinelname"
 	"se/internal/state"
@@ -40,6 +41,12 @@ type Result struct {
 	out   string            // what a failed test printed
 	took  float64           // the seconds that go gives for it
 	over  string            // the budgets of cost that it is over, "; " between them: what it counted, and the budget
+}
+
+// isGone says whether the file p is not there. One that does not read is there.
+func isGone(x sio.IO, p string) bool {
+	_, err := x.Files.Read(p)
+	return errors.Is(err, sio.ErrNotFound)
 }
 
 // fileOf gives the file in the id of a test.
@@ -83,7 +90,7 @@ func ResultsFor(f sio.Files, tree string) (Results, error) {
 		return Results{}, fmt.Errorf("%s: %w", p, err)
 	}
 	if r.Format != "" {
-		if err := state.CheckFormat(r.Format, resultsFormat); err != nil {
+		if err := api.CheckFormat(r.Format, resultsFormat); err != nil {
 			return Results{}, fmt.Errorf("%s: %w", p, err)
 		}
 	}

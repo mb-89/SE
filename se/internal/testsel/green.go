@@ -2,8 +2,8 @@ package testsel
 
 import (
 	"cmp"
-	"errors"
 	"fmt"
+	"maps"
 	"path"
 	"regexp"
 	"slices"
@@ -264,8 +264,7 @@ func testID(v string) string {
 
 // there says whether the file of the test id is there, also when it does not read.
 func there(x sio.IO, id string) bool {
-	_, err := x.Files.Read(fileOf(id))
-	return !errors.Is(err, sio.ErrNotFound)
+	return !isGone(x, fileOf(id))
 }
 
 // paths gives the files and folders of the tree that a value names. "./" is the whole tree.
@@ -336,9 +335,7 @@ func goUses(x sio.IO, listed []listing, files []string) ([]Use, error) {
 	}
 	dirs := map[string]string{}
 	for _, l := range listed {
-		for ip, d := range l.dirs {
-			dirs[ip] = d
-		}
+		maps.Copy(dirs, l.dirs)
 	}
 	code := map[string]bool{} // the folders with code to compare
 	for _, f := range files {

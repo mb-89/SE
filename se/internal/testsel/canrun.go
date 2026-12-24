@@ -56,12 +56,13 @@ func CanRun(x sio.IO, lang string) *NoRunner {
 			break
 		}
 		for _, m := range mods {
-			if err = ran0(x, "go", inModule(m, goListArgs()), "go list"); err != nil {
+			r, no := x.Programs.Run("go", inModule(m, goListArgs()), "")
+			if err = ended(r, no, "go list"); err != nil {
 				break
 			}
 		}
 	case "python": // with --version twice pytest reads every option, starts no test and tells its plugins
-		err = pytestStopped(ranWith(x, "pytest", "--testmon", "--version", "--version"))
+		err = pytestStopped(x.Programs.Run("pytest", []string{"--testmon", "--version", "--version"}, ""))
 	case "javascript":
 		r, no := runJest(x, "--version")
 		err = ended(r, no, "jest")
@@ -84,22 +85,10 @@ func ByHand(x sio.IO, match string) string {
 	return ""
 }
 
-// ranWith runs the program with the arguments.
-func ranWith(x sio.IO, name string, args ...string) (sio.Result, error) {
-	return x.Programs.Run(name, args, "")
-}
-
-// ran0 runs the program and tells how it ended.
-func ran0(x sio.IO, name string, args []string, what string) error {
-	r, err := ranWith(x, name, args...)
-	return ended(r, err, what)
-}
-
 // ended is nil for a run that ended with 0, else its error or the first line it printed as an error of what.
 func ended(r sio.Result, err error, what string) error {
 	if err != nil || r.Exit == 0 {
 		return err
 	}
-	line, _, _ := strings.Cut(strings.TrimSpace(r.Stderr), "\n")
-	return fmt.Errorf("%s: %s", what, line)
+	return fmt.Errorf("%s: %s", what, firstLine(r.Stderr))
 }
