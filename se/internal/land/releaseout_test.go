@@ -72,7 +72,7 @@ func TestAReleaseThatStopsLeavesNothing(t *testing.T) {
 			_ = c.tree.Seed(".se/private.local", []byte("Jane Roe\n"))
 		}, "the private check finds something private in ", "then se release"},
 		"settings that do not read":              {func(t *testing.T, c *clone) { put(t, c.tree, c.g, "se.yaml", "release: [\n") }, "cannot read the settings of the project (", "then se release"},
-		"a register of risks that does not read": {func(t *testing.T, c *clone) { put(t, c.tree, c.g, "raid/R1.md", "# Costs\n") }, "cannot read the RAID register (raid/R1.md", "se release again"},
+		"a register of risks that does not read": {func(t *testing.T, c *clone) { put(t, c.tree, c.g, "raid/R1.md", "# Costs\n") }, "raid/R1.md has no front matter", "then se release"},
 	} {
 		x, tree, g, _ := releaseWorld(t)
 		w := &clone{x, tree, g, g.InitBare(url)}

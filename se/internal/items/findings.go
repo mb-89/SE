@@ -26,6 +26,7 @@ const (
 	RuleLinkMissing   = string(errid.ItemsLinkMissing)
 	RuleLinkAmbiguous = string(errid.ItemsLinkAmbiguous)
 	RuleUnreadable    = string(errid.ItemsUnreadable)
+	RuleTooMany       = string(errid.ItemsTooMany) // a warning
 )
 
 // The rules of the template check (PS2.2). Each has the severity error.

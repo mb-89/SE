@@ -76,6 +76,7 @@ type Watcher struct {
 	done chan struct{}
 	once sync.Once
 
+	untold   bool        // the last write of the findings failed; flushing holds it
 	moved    atomic.Bool // the folder is another one: what the index holds is not of it
 	flushing sync.Mutex  // one flush at a time: the watcher's, or a rescan of Fresh
 	marks    sync.Mutex
@@ -112,8 +113,7 @@ func Watch(x *Index, o WatchOptions) (*Watcher, error) {
 		return nil, fmt.Errorf("items: write %s: %w", ChangedName, err)
 	}
 	if o.Reporter != nil {
-		// A failed write is written again after the next burst.
-		_ = o.Reporter.Index(x)
+		w.untold = o.Reporter.Index(x) != nil // the index is there without them, and the next burst tells them
 	}
 	if err := w.tell(); err != nil {
 		return nil, err
@@ -454,8 +454,9 @@ func (w *Watcher) flush(pending map[string]bool, lost, waited bool) Burst {
 	if err := w.tell(); err != nil {
 		fail(err)
 	}
-	if w.o.Reporter != nil && (len(apply) > 0 || len(b.Gone) > 0 || slices.ContainsFunc(others, versionsRestOn)) {
-		if err := w.o.Reporter.Index(w.x); err != nil {
+	if w.o.Reporter != nil && (w.untold || len(apply) > 0 || len(b.Gone) > 0 || slices.ContainsFunc(others, versionsRestOn)) {
+		err := w.o.Reporter.Index(w.x)
+		if w.untold = err != nil; w.untold {
 			fail(fmt.Errorf("items: write %s: %w", FindingsName, err))
 		}
 	}

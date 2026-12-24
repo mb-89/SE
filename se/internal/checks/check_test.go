@@ -127,8 +127,8 @@ func TestCheckRelativePaths(t *testing.T) {
 	}
 }
 
-// PS2.8 (F44.d): chk-116 names what is wrong in an entry of the RAID register, and closes when the file is right. A page of another
-// template in the folder, or of none, is no entry.
+// PS2.8 (F44.d): chk-116 names what is wrong in an entry of the RAID register, and closes when the file is right. A file with the name
+// of an entry is one also without a template line. A draft can lack a field. A page of another template, or with no front matter, is no entry.
 func TestARiskAgainstItsTemplate(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	g := vcs.NewFake(tree)
@@ -143,7 +143,9 @@ func TestARiskAgainstItsTemplate(t *testing.T) {
 		{head + "impact: 5\n---\n\nIt breaks\n", "raid/R1.md:1: chk-116 error (the entry has no tripwire)"},
 		{head + "impact: 9\ntripwire: a sign\n---\n\nIt breaks\n", "raid/R1.md:6: chk-116 error (the field impact is 9)"},
 		{head + "impact: 5\ntripwire: a sign\n---\n\nIt breaks\n", ""},
-		{"---\ntype: rsk\n---\n\nMine\n", ""},
+		{"---\ntype: Risk\nprobability: 2\nimpact: high\n---\n\nMine\n", "raid/R1.md:2: chk-116 error (the field type is \"Risk\")"},
+		{"---\ntemplate: page\ntype: rsk\n---\n\nMine\n", ""},
+		{"---\ntemplate: se-std/item/raid\ntype: risk\nse-state: draft\n---\n\nIt breaks\n", ""},
 		{"# Mine\n", ""},
 	} {
 		_ = tree.Seed("raid/R1.md", []byte(c.text))
