@@ -216,8 +216,8 @@ type noStart struct{ error }
 
 func (e noStart) Unwrap() error { return e.error }
 
-// goPackages reads `go list` of the module in the folder m: its packages as built for use, by import path, the test
-// binary of each package with tests, by the package's import path, and the folder of each in the repository.
+// goPackages reads `go list` of the module in the folder m. Of what a package builds from it takes the packages of the project only: those of
+// go itself are most of them, and nobody asks for them.
 func goPackages(x sio.IO, m string) (l listing, err error) {
 	r, err := x.Programs.Run("go", inModule(m, goListArgs()), "")
 	if err != nil {
@@ -230,17 +230,26 @@ func goPackages(x sio.IO, m string) (l listing, err error) {
 	if err != nil {
 		return l, fmt.Errorf("go list: %w", err)
 	}
-	l = listing{plain: map[string]goPackage{}, mains: map[string]goPackage{}, dirs: map[string]string{}}
+	l = listing{Plain: map[string]goPackage{}, Mains: map[string]goPackage{}, Dirs: map[string]string{}}
 	for _, p := range pkgs {
 		under, isMain := strings.CutSuffix(p.ImportPath, ".test")
 		switch {
 		case p.ForTest != "":
 		case isMain:
-			l.mains[under] = p
+			l.Mains[under] = goPackage{Deps: p.Deps}
 		case !p.Standard:
 			if dir, err := x.Files.Rel(p.Dir); err == nil { // else a package outside the repository (the module cache)
-				l.plain[p.ImportPath], l.dirs[p.ImportPath] = p, dir
+				l.Plain[p.ImportPath], l.Dirs[p.ImportPath] = p, dir
 			}
+		}
+	}
+	for _, ps := range []map[string]goPackage{l.Plain, l.Mains} {
+		for ip, p := range ps {
+			p.Deps = slices.DeleteFunc(p.Deps, func(d string) bool {
+				d, _, _ = strings.Cut(d, " ")
+				return l.Dirs[d] == ""
+			})
+			ps[ip] = p
 		}
 	}
 	return l, nil
@@ -249,9 +258,9 @@ func goPackages(x sio.IO, m string) (l listing, err error) {
 // depsOf gives the packages of the module that the package ip and its test binary build from: itself first.
 func (l listing) depsOf(ip string) []string {
 	deps := []string{ip}
-	for _, d := range slices.Concat(l.plain[ip].Deps, l.mains[ip].Deps) {
+	for _, d := range slices.Concat(l.Plain[ip].Deps, l.Mains[ip].Deps) {
 		d, _, _ = strings.Cut(d, " ")
-		if _, ok := l.plain[d]; ok && !slices.Contains(deps, d) {
+		if _, ok := l.Plain[d]; ok && !slices.Contains(deps, d) {
 			deps = append(deps, d)
 		}
 	}
@@ -294,21 +303,21 @@ func moduleOf(x sio.IO, m string, l listing, changed []string, kinds ...string) 
 	if err != nil && !errors.Is(err, sio.ErrNotFound) {
 		return nil, err
 	}
-	data, err := testdata(x, changed, l.dirs)
+	data, err := testdata(x, changed, l.Dirs)
 	if err != nil {
 		return nil, err
 	}
 	g := &goModule{x: x, m: m, listing: l, modules: modules, deps: map[string][]string{}, built: map[string][]string{},
 		tests: map[string][]goTest{}, leaves: map[string]bool{}, suiteOK: map[string]bool{}}
-	ips := slices.Sorted(maps.Keys(l.plain))
+	ips := slices.Sorted(maps.Keys(l.Plain))
 	names := make([]struct {
 		tests  []goTest
 		leaves bool
 		err    error
 	}, len(ips))
 	atonce.Each(len(ips), func(i int) {
-		p, n := l.plain[ips[i]], &names[i]
-		n.tests, n.leaves, n.err = goTestNames(x, ips[i], l.dirs[ips[i]], slices.Concat(p.TestGoFiles, p.XTestGoFiles), kinds...)
+		p, n := l.Plain[ips[i]], &names[i]
+		n.tests, n.leaves, n.err = goTestNames(x, ips[i], l.Dirs[ips[i]], slices.Concat(p.TestGoFiles, p.XTestGoFiles), kinds...)
 	})
 	for i, ip := range ips {
 		if names[i].err != nil {
@@ -335,7 +344,7 @@ func goModuleTests(x sio.IO, s selection, m string, l listing) (Outcome, error) 
 	every := s.all || slices.ContainsFunc(s.changed, func(c string) bool {
 		return slices.Contains(moduleFiles(m), c)
 	})
-	gone := goneFiles(x, s.changed, g.dirs)
+	gone := goneFiles(x, s.changed, g.Dirs)
 	var contracts map[string]string
 	if !s.dry { // the hook after an edit opens no test of a user
 		contracts = contractsOf(x.Files, g.modules, s.changed)
@@ -345,20 +354,20 @@ func goModuleTests(x sio.IO, s selection, m string, l listing) (Outcome, error) 
 	rest := map[string]string{}  // per package with tests: the hash of what its tests can read beside the files it builds from
 	leaving := map[string]bool{} // per package that only a test builds from: whether its code leaves the folder
 	var build []string           // the packages to compile, because no test does
-	for _, ip := range slices.Sorted(maps.Keys(g.plain)) {
-		p, tests, deps, leaves := g.plain[ip], g.tests[ip], g.deps[ip], g.leaves[ip]
+	for _, ip := range slices.Sorted(maps.Keys(g.Plain)) {
+		p, tests, deps, leaves := g.Plain[ip], g.tests[ip], g.deps[ip], g.leaves[ip]
 		for c, folder := range contracts { // it is part of the tests of a user (Q11.e): a pass from before says nothing of it
-			if !under(g.dirs[ip], folder) && slices.ContainsFunc(deps, func(d string) bool { return under(g.dirs[d], folder) }) && !slices.Contains(g.built[ip], c) {
+			if !under(g.Dirs[ip], folder) && slices.ContainsFunc(deps, func(d string) bool { return under(g.Dirs[d], folder) }) && !slices.Contains(g.built[ip], c) {
 				g.built[ip] = append(g.built[ip], c)
 			}
 		}
 		touched := every || slices.ContainsFunc(s.changed, func(c string) bool {
 			was, isGone := gone[c]
-			return slices.Contains(g.built[ip], c) || isGone && (was == g.dirs[ip] || !strings.HasSuffix(c, "_test.go") &&
-				slices.ContainsFunc(deps, func(d string) bool { return g.dirs[d] == was }))
+			return slices.Contains(g.built[ip], c) || isGone && (was == g.Dirs[ip] || !strings.HasSuffix(c, "_test.go") &&
+				slices.ContainsFunc(deps, func(d string) bool { return g.Dirs[d] == was }))
 		})
 		wanted := slices.ContainsFunc(append(p.GoFiles, "."), func(f string) bool {
-			return s.ask.Wants(path.Join(g.dirs[ip], f) + "::" + buildName)
+			return s.ask.Wants(path.Join(g.Dirs[ip], f) + "::" + buildName)
 		})
 		if len(tests) == 0 {
 			if touched && wanted {
@@ -374,8 +383,8 @@ func goModuleTests(x sio.IO, s selection, m string, l listing) (Outcome, error) 
 				continue // the package's own code: the test names the folder it works on
 			}
 			if _, met := leaving[d]; !met {
-				leaving[d] = slices.ContainsFunc(g.plain[d].GoFiles, func(f string) bool {
-					b, err := x.Files.Read(path.Join(g.dirs[d], f))
+				leaving[d] = slices.ContainsFunc(g.Plain[d].GoFiles, func(f string) bool {
+					b, err := x.Files.Read(path.Join(g.Dirs[d], f))
 					return err != nil || leavesFolder.Match(b)
 				})
 			}
@@ -472,7 +481,7 @@ func goModuleTests(x sio.IO, s selection, m string, l listing) (Outcome, error) 
 			}
 		}
 		for _, ip := range slices.Sorted(maps.Keys(report.stopped)) {
-			out.OverTime = append(out.OverTime, report.overTime(ip, g.dirs[ip], sel))
+			out.OverTime = append(out.OverTime, report.overTime(ip, g.Dirs[ip], sel))
 		}
 		for _, t := range sel {
 			res, text := report.of(t)
@@ -540,7 +549,7 @@ func (g *goModule) build(s selection, pkgs []string, out *Outcome) error {
 			}
 		}
 		for _, ip := range part {
-			text, dir := slashed(broken[ip]), g.dirs[ip]
+			text, dir := slashed(broken[ip]), g.Dirs[ip]
 			switch {
 			case text == "":
 				out.built = append(out.built, dir)
@@ -549,7 +558,7 @@ func (g *goModule) build(s selection, pkgs []string, out *Outcome) error {
 				out.skipped[dir+"::build"] = firstLine(text)
 				continue
 			}
-			file, line := path.Join(dir, append(g.plain[ip].GoFiles, "go.mod")[0]), 1
+			file, line := path.Join(dir, append(g.Plain[ip].GoFiles, "go.mod")[0]), 1
 			if at := buildPlace.FindStringSubmatch(text); at != nil {
 				file = path.Join(g.m, at[1])
 				line, _ = strconv.Atoi(at[2])
@@ -589,9 +598,9 @@ func firstLine(s string) string {
 func (g *goModule) ready(todo []goPkg) []goPkg {
 	var out []goPkg
 	for _, p := range todo {
-		own, _ := checks.ModuleOf(g.modules, g.dirs[p.ip]+"/")
+		own, _ := checks.ModuleOf(g.modules, g.Dirs[p.ip]+"/")
 		if !slices.ContainsFunc(g.deps[p.ip][1:], func(d string) bool {
-			md, ok := checks.ModuleOf(g.modules, g.dirs[d]+"/")
+			md, ok := checks.ModuleOf(g.modules, g.Dirs[d]+"/")
 			return ok && md.Name != own.Name && slices.ContainsFunc(todo, func(p goPkg) bool { return p.runs(md.Suite) })
 		}) {
 			out = append(out, p)
@@ -713,20 +722,11 @@ func goTestNames(x sio.IO, pkg, dir string, files []string, kinds ...string) (ou
 			if !ok || fn.Recv != nil || len(fn.Type.Params.List) != 1 {
 				continue
 			}
-			if fn.Name.Name == "TestMain" && takesM(fn) {
-				continue
-			}
-			rest, test := strings.CutPrefix(fn.Name.Name, "Test")
-			if !test {
-				rest, test = strings.CutPrefix(fn.Name.Name, "Fuzz")
-			}
-			for _, k := range kinds {
-				if !test {
-					rest, test = strings.CutPrefix(fn.Name.Name, k)
+			for _, k := range append([]string{"Test", "Fuzz"}, kinds...) {
+				rest, is := strings.CutPrefix(fn.Name.Name, k)
+				if r, _ := utf8.DecodeRuneInString(rest); is && (rest == "" || !unicode.IsLower(r)) && !(rest == "Main" && takesM(fn)) {
+					add(fn.Name.Name, fn.Pos())
 				}
-			}
-			if r, _ := utf8.DecodeRuneInString(rest); test && (rest == "" || !unicode.IsLower(r)) {
-				add(fn.Name.Name, fn.Pos())
 			}
 		}
 		for _, e := range doc.Examples(file) {
@@ -741,8 +741,8 @@ func goTestNames(x sio.IO, pkg, dir string, files []string, kinds ...string) (ou
 
 // takesM says whether the function takes a *testing.M: the TestMain of its package, no test.
 func takesM(fn *ast.FuncDecl) bool {
-	p, _ := fn.Type.Params.List[0].Type.(*ast.StarExpr)
-	if p == nil {
+	p, ok := fn.Type.Params.List[0].Type.(*ast.StarExpr)
+	if !ok {
 		return false
 	}
 	sel, ok := p.X.(*ast.SelectorExpr)
@@ -757,7 +757,7 @@ var suiteOnly = regexp.MustCompile(`(?m)^\s*(//|#)\s*se: suite-only\s*$`)
 // files they embed, and the moduleFiles of the module. A package of another module of
 // modules.yaml whose suite passed counts as that suite's file (F29, DEC-8g): contract says whether one did.
 func (g *goModule) inputs(ip string) (sum string, contract bool, err error) {
-	files, dir := moduleFiles(g.m), g.dirs[ip]
+	files, dir := moduleFiles(g.m), g.Dirs[ip]
 	own, _ := checks.ModuleOf(g.modules, dir+"/")
 	for _, f := range g.built[ip] {
 		if md, ok := checks.ModuleOf(g.modules, f); ok && md.Name != own.Name && g.suiteOK[md.Name] && !strings.HasPrefix(f, dir+"/") {
@@ -779,13 +779,13 @@ func (g *goModule) inputs(ip string) (sum string, contract bool, err error) {
 func buildFiles(l listing, deps, testdata []string) []string {
 	var out []string
 	for i, d := range deps {
-		p := l.plain[d]
+		p := l.Plain[d]
 		names := p.sources()
 		if i == 0 {
 			names = slices.Concat(names, p.TestGoFiles, p.XTestGoFiles, p.TestEmbedFiles, p.XTestEmbedFiles)
 		}
 		for _, n := range names {
-			out = append(out, path.Join(l.dirs[d], n))
+			out = append(out, path.Join(l.Dirs[d], n))
 		}
 	}
 	return append(out, testdata...)
@@ -893,23 +893,17 @@ func below(f sio.Files, dir string, depth int) ([]string, error) {
 	if errors.Is(err, sio.ErrNotFound) || depth == 0 {
 		return nil, nil
 	}
-	if err != nil {
-		return nil, err
-	}
 	var out []string
 	for _, n := range names {
 		p := path.Join(dir, n)
-		if _, err := f.List(p); err != nil { // no folder
+		if _, no := f.List(p); no != nil { // no folder
 			out = append(out, p)
-		} else {
-			more, err := below(f, p, depth-1)
-			if err != nil {
-				return nil, err
-			}
-			out = append(out, more...)
+			continue
 		}
+		more, no := below(f, p, depth-1)
+		out, err = append(out, more...), errors.Join(err, no)
 	}
-	return out, nil
+	return out, err
 }
 
 // goReport is what `go test -json` says. The keys are "<import path>.<Test>" and "<import path>": result holds pass,
@@ -1101,7 +1095,7 @@ func (g *goModule) keptContracts(todo []goPkg, kept func(ip string, t goTest, in
 				continue
 			}
 			for ip, tests := range g.tests { // the package of the module's suite file
-				if g.dirs[ip] != path.Dir(md.Suite) || !(goPkg{tests: tests}).runs(md.Suite) {
+				if g.Dirs[ip] != path.Dir(md.Suite) || !(goPkg{tests: tests}).runs(md.Suite) {
 					continue
 				}
 				sum, _, err := g.inputs(ip)

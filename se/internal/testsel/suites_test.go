@@ -44,7 +44,7 @@ func TestIOStale(t *testing.T) {
 
 // F29: a user's package runs after the suites of the other modules it builds from; with a loop, all at once.
 func TestGoReady(t *testing.T) {
-	g := &goModule{listing: listing{dirs: map[string]string{"m/help": "help", "m/user": "user"}},
+	g := &goModule{listing: listing{Dirs: map[string]string{"m/help": "help", "m/user": "user"}},
 		modules: []checks.Module{{Name: "help", Folder: "help", Suite: "help/c_test.go"}, {Name: "user", Folder: "user", Suite: "user/u_test.go"}},
 		deps:    map[string][]string{"m/help": {"m/help"}, "m/user": {"m/user", "m/help"}}}
 	todo := []goPkg{{"m/user", []goTest{{file: "user/u_test.go"}}}, {"m/help", []goTest{{file: "help/c_test.go"}}}}

@@ -91,14 +91,14 @@ func boundOf(f sio.Files, modules []checks.Module, dir string) bound {
 // contracts gives for a changed file of a contract the folder of its module.
 func (l listing) reachedBy(x sio.IO, modules []checks.Module, paths, changed, ruling []string, contracts map[string]string) []string {
 	in, files := map[string]bound{}, map[string][]string{} // of each package
-	for ip, p := range l.plain {
-		in[ip] = boundOf(x.Files, modules, l.dirs[ip])
+	for ip, p := range l.Plain {
+		in[ip] = boundOf(x.Files, modules, l.Dirs[ip])
 		for _, f := range p.sources() {
-			files[ip] = append(files[ip], path.Join(l.dirs[ip], f))
+			files[ip] = append(files[ip], path.Join(l.Dirs[ip], f))
 		}
 	}
-	for c, dir := range goneFiles(x, changed, l.dirs) { // go names only the files that are there
-		for ip, d := range l.dirs {
+	for c, dir := range goneFiles(x, changed, l.Dirs) { // go names only the files that are there
+		for ip, d := range l.Dirs {
 			if d == dir && !strings.HasSuffix(c, "_test.go") {
 				files[ip] = append(files[ip], c)
 			}
@@ -106,12 +106,12 @@ func (l listing) reachedBy(x sio.IO, modules []checks.Module, paths, changed, ru
 	}
 	reached := map[string]string{} // by file: why it counts
 	module := map[string]string{}  // by the folder of a module with a contract: a package of the leg that builds from it
-	for _, ip := range slices.Sorted(maps.Keys(l.plain)) {
-		dir, own := l.dirs[ip], in[ip]
+	for _, ip := range slices.Sorted(maps.Keys(l.Plain)) {
+		dir, own := l.Dirs[ip], in[ip]
 		if !slices.ContainsFunc(paths, func(p string) bool { return under(dir, p) }) {
 			continue // no package of the leg
 		}
-		for _, d := range l.plain[ip].Deps {
+		for _, d := range l.Plain[ip].Deps {
 			dep, ok := in[d]
 			why := "it is in no module"
 			switch {

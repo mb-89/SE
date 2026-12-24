@@ -7,6 +7,7 @@ package testsel
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -117,7 +118,7 @@ func mutate(x sio.IO, ask Ask, changed []string) (Mutation, error) {
 		if err != nil {
 			return out, err
 		}
-		for _, ip := range slices.Sorted(maps.Keys(w.plain)) {
+		for _, ip := range slices.Sorted(maps.Keys(w.Plain)) {
 			if err := w.breakPackage(ip, ask, start.Add(mutateLimit), &out); err != nil {
 				return out, err
 			}
@@ -171,10 +172,10 @@ func mutateWorldOf(x sio.IO, m string, changed []string) (*mutateWorld, error) {
 		return nil, err
 	}
 	w.loose, files = sum.loose, slices.Concat(files, moduleFiles(m))
-	for ip, p := range l.plain {
+	for ip, p := range l.Plain {
 		abs := strings.ReplaceAll(p.Dir, `\`, "/")
-		w.root = strings.TrimSuffix(strings.TrimSuffix(abs, l.dirs[ip]), "/")
-		if l.dirs[ip] == "." {
+		w.root = strings.TrimSuffix(strings.TrimSuffix(abs, l.Dirs[ip]), "/")
+		if l.Dirs[ip] == "." {
 			w.root = abs
 		}
 		all := w.tests[ip]
@@ -229,8 +230,8 @@ func (w *mutateWorld) chosen(all []Break, files map[string][]byte, ask Ask) []Br
 // nearest first: its own, then those that build from the fewest packages.
 func (w *mutateWorld) breakPackage(ip string, ask Ask, until time.Time, out *Mutation) error {
 	files := map[string][]byte{}
-	for _, f := range w.plain[ip].GoFiles {
-		p := path.Join(w.dirs[ip], f)
+	for _, f := range w.Plain[ip].GoFiles {
+		p := path.Join(w.Dirs[ip], f)
 		b, err := w.x.Files.Read(p)
 		if err != nil {
 			return err
@@ -263,10 +264,7 @@ func (w *mutateWorld) breakPackage(ip string, ask Ask, until time.Time, out *Mut
 			}
 			return len(w.deps[u])
 		}
-		if c := rank(a) - rank(b); c != 0 {
-			return c
-		}
-		return strings.Compare(a, b)
+		return cmp.Or(rank(a)-rank(b), strings.Compare(a, b))
 	})
 	reached, later := map[int]int{}, map[int]bool{}
 	notAsked := map[string]bool{}
@@ -275,7 +273,7 @@ func (w *mutateWorld) breakPackage(ip string, ask Ask, until time.Time, out *Mut
 			break
 		}
 		for _, t := range w.only[u] {
-			notAsked[w.dirs[u]+"::"+t.name] = true
+			notAsked[w.Dirs[u]+"::"+t.name] = true
 		}
 		if len(w.tests[u]) == 0 {
 			continue
@@ -283,7 +281,7 @@ func (w *mutateWorld) breakPackage(ip string, ask Ask, until time.Time, out *Mut
 		kept, err := w.try(ip, u, files, all, todo, until)
 		if err != nil {
 			out.Notes = append(out.Notes, cli.Note{Cause: "the breaks of " + ip + " not tried on the tests of " + u + ": " + err.Error(),
-				Remedy: "se test " + w.dirs[u] + ", then se test --mutate " + w.dirs[ip]})
+				Remedy: "se test " + w.Dirs[u] + ", then se test --mutate " + w.Dirs[ip]})
 			for _, b := range todo {
 				later[b.n] = true
 			}
@@ -293,7 +291,7 @@ func (w *mutateWorld) breakPackage(ip string, ask Ask, until time.Time, out *Mut
 		for n, t := range kept.Known {
 			switch {
 			case t.Skips:
-				notAsked[w.dirs[u]+"::"+n] = true
+				notAsked[w.Dirs[u]+"::"+n] = true
 			case !t.Passes:
 				alone = append(alone, n)
 			}
@@ -306,7 +304,7 @@ func (w *mutateWorld) breakPackage(ip string, ask Ask, until time.Time, out *Mut
 		if len(alone) > 0 {
 			slices.Sort(alone)
 			out.Notes = append(out.Notes, cli.Note{Cause: fmt.Sprintf("%d %s of %s left out, for they do not pass with no break in a copy of the tree (it keeps no file modes): %s",
-				len(alone), plural(len(alone), "test"), u, Brief(alone)), Remedy: "se test " + w.dirs[u]})
+				len(alone), plural(len(alone), "test"), u, Brief(alone)), Remedy: "se test " + w.Dirs[u]})
 		}
 		todo = slices.DeleteFunc(todo, func(b Break) bool {
 			if slices.Contains(kept.Unbuilt, b.id) {
@@ -425,7 +423,7 @@ func (w *mutateWorld) drive(ip, u string, files map[string][]byte, all []Break, 
 	if err != nil {
 		return ran, nil, err
 	}
-	if err = errors.Join(put(switchFile(w.dirs[ip]), mutateSwitch(name, len(all))), put(driverFile(w.dirs[u]), mutateDriver(testName, text))); err != nil {
+	if err = errors.Join(put(switchFile(w.Dirs[ip]), mutateSwitch(name, len(all))), put(driverFile(w.Dirs[u]), mutateDriver(testName, text))); err != nil {
 		return ran, nil, err
 	}
 	leaveOut := map[string]bool{}

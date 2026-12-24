@@ -25,12 +25,11 @@ import (
 
 // Kept keeps the listing of each module of one project between two edits.
 type Kept struct {
-	turn host.Turn          // go starts for one edit at a time
-	mu   sync.Mutex         // held for a moment only
-	by   map[string]listing // by the folder of the module
-	look sync.Mutex         // held by view
-	seen sio.Files          // the files as the last edit saw them (view)
-	mark string             // of the index, before seen
+	turn host.Turn  // go starts for one edit at a time
+	by   sync.Map   // the folder of a module -> its listing; an edit that waited too long for its turn reads and writes beside another
+	look sync.Mutex // held by view
+	seen sio.Files  // the files as the last edit saw them (view)
+	mark string     // of the index, before seen
 
 	saving sync.WaitGroup // the listings on their way to the disk
 }
@@ -61,36 +60,38 @@ const ListTurn = 2 * time.Minute
 
 // listing is an answer of go list, and the mark of the index before it.
 type listing struct {
-	mark         string
-	plain, mains map[string]goPackage
-	dirs         map[string]string
-	kept         bool // a run took it from an earlier one, and asked go nothing
+	Plain map[string]goPackage `json:"plain"` // the packages of the project as built for use, by import path
+	Mains map[string]goPackage `json:"mains"` // the test binary of each package with tests, by the package's import path
+	Dirs  map[string]string    `json:"dirs"`  // the folder of each package in the repository
+	mark  string
+	kept  bool // a run took it from an earlier one, and asked go nothing
 }
 
 // packages is goPackages for the hook after the edit of the files edited: it starts go only when the listing that k
 // keeps does not hold.
 func (k *Kept) packages(x sio.IO, m string, edited []string) (l listing, err error) {
 	defer k.turn.Take(x.Clock, ListTurn)()
-	k.mu.Lock()
-	l, ok := k.by[m]
-	k.mu.Unlock()
+	was, ok := k.by.Load(m)
+	l, _ = was.(listing)
 	c, err := since(x, l.mark)
 	if err != nil { // no index tells what changed
 		return goPackages(x, m)
 	}
 	if !ok || c.New { // SE started since
-		var changed []string
-		l, changed, ok = remembered(x, m, x.VCS.Changed)
-		ok = ok && l.holds(x, slices.Concat(changed, edited))
+		var k keptListing
+		if k, ok = keptFor(x, m); ok && len(k.Beside) == 0 { // an ignored file can have changed, and nothing tells of it
+			changed, err := x.VCS.Changed(k.Head) // an error: the commit is gone
+			l, ok = k.listing, err == nil && k.holds(x, slices.Concat(k.Loose, changed, edited))
+		} else {
+			ok = false
+		}
 	} else {
 		ok = !c.All && l.holds(x, slices.Concat(c.Paths, edited))
 	}
 	if !ok {
 		head, no := x.VCS.Tip("HEAD")
 		if l, err = goPackages(x, m); err != nil {
-			k.mu.Lock()
-			delete(k.by, m)
-			k.mu.Unlock()
+			k.by.Delete(m)
 			return l, err
 		}
 		if no == nil {
@@ -102,12 +103,7 @@ func (k *Kept) packages(x sio.IO, m string, edited []string) (l listing, err err
 		}
 	}
 	l.mark = c.Mark
-	k.mu.Lock()
-	defer k.mu.Unlock()
-	if k.by == nil {
-		k.by = map[string]listing{}
-	}
-	k.by[m] = l
+	k.by.Store(m, l)
 	return l, nil
 }
 
@@ -122,9 +118,9 @@ func since(x sio.IO, mark string) (items.Changes, error) {
 // files gives each file that a package or its tests are built from, with its package.
 func (l listing) files() map[string]string {
 	of := map[string]string{}
-	for ip, p := range l.plain {
+	for ip, p := range l.Plain {
 		for _, f := range slices.Concat(p.sources(), p.TestGoFiles, p.XTestGoFiles, p.TestEmbedFiles, p.XTestEmbedFiles) {
-			of[path.Join(l.dirs[ip], f)] = ip
+			of[path.Join(l.Dirs[ip], f)] = ip
 		}
 	}
 	return of
@@ -154,7 +150,7 @@ func (l listing) holds(x sio.IO, changed []string) bool {
 			if l.near(c, of) {
 				return false
 			}
-		case known && path.Ext(c) == ".go" && !l.plain[ip].same(x, l.dirs[ip], c):
+		case known && path.Ext(c) == ".go" && !l.Plain[ip].same(x, l.Dirs[ip], c):
 			return false
 		}
 	}
@@ -168,8 +164,8 @@ func (l listing) near(c string, of map[string]string) bool {
 	if _, known := of[c]; known || path.Ext(c) == ".go" && !slices.Contains(strings.Split(c, "/"), "testdata") {
 		return true
 	}
-	for ip, dir := range l.dirs {
-		if p := l.plain[ip]; path.Dir(c) == dir || (dir == "." || strings.HasPrefix(c, dir+"/")) && p.embeds() {
+	for ip, dir := range l.Dirs {
+		if p := l.Plain[ip]; path.Dir(c) == dir || (dir == "." || strings.HasPrefix(c, dir+"/")) && p.embeds() {
 			return true
 		}
 	}

@@ -103,7 +103,7 @@ func TestRealAKeptGoListIsThatOfGo(t *testing.T) {
 		if (gotErr == nil) != (wantErr == nil) {
 			t.Fatalf("%s: %v; go says %v", what, gotErr, wantErr)
 		}
-		a, b := plainJSON(t, got.toKeep()), plainJSON(t, want.toKeep())
+		a, b := plainJSON(t, got), plainJSON(t, want)
 		if a != b {
 			t.Fatalf("%s:\n%s\ngo says\n%s", what, a, b)
 		}
@@ -122,7 +122,7 @@ func TestRealAKeptGoListIsThatOfGo(t *testing.T) {
 		if (gotErr == nil) != (wantErr == nil) {
 			t.Fatalf("a command, %s: %v; go says %v", what, gotErr, wantErr)
 		}
-		if a, b := plainJSON(t, got.toKeep()), plainJSON(t, want.toKeep()); a != b {
+		if a, b := plainJSON(t, got), plainJSON(t, want); a != b {
 			t.Fatalf("a command, %s:\n%s\ngo says\n%s", what, a, b)
 		}
 	}

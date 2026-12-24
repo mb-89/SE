@@ -325,7 +325,7 @@ func goUses(x sio.IO, listed []listing, files []string) ([]Use, error) {
 	}
 	dirs := map[string]string{}
 	for _, l := range listed {
-		maps.Copy(dirs, l.dirs)
+		maps.Copy(dirs, l.Dirs)
 	}
 	code := map[string]bool{} // the folders with code to compare
 	for _, f := range files {
@@ -333,7 +333,7 @@ func goUses(x sio.IO, listed []listing, files []string) ([]Use, error) {
 	}
 	var out []Use
 	for _, l := range listed {
-		for ip, p := range l.plain {
+		for ip, p := range l.Plain {
 			for _, to := range p.Imports {
 				if d, ok := dirs[to]; ok && code[dirs[ip]] && code[d] {
 					out = append(out, Use{dirs[ip], d})
