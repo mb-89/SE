@@ -6,7 +6,7 @@ import (
 	"strings"
 	"unicode"
 
-	"se/internal/checks"
+	"se/internal/checks/trace"
 	sio "se/internal/io"
 )
 
@@ -25,7 +25,7 @@ type reader struct {
 func (r reader) casesOf(t Result, tests map[string]string) map[string]string {
 	var out map[string]string
 	for id := range tests {
-		name := checks.CaseOf(id)
+		name := trace.CaseOf(id)
 		if name == "" {
 			continue
 		}

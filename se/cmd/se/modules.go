@@ -6,6 +6,9 @@ import (
 
 	agentpart "se/internal/agent/part"
 	"se/internal/app"
+	"se/internal/checks/edits"
+	"se/internal/checks/takes"
+	"se/internal/install"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	clockpart "se/internal/io/clock/part"
@@ -23,6 +26,7 @@ import (
 	processpart "se/internal/process/part"
 	sedocpart "se/internal/sedoc/part"
 	"se/internal/state"
+	"se/internal/testsel"
 	"se/internal/testsel/part"
 	"se/internal/work"
 )
@@ -34,19 +38,30 @@ func hostParts(door *localdoor.Socket) map[string]host.Part {
 	vcs.Tidy(mem, clock.Real{}.Now())
 	vcs.Sweep(clock.Real{}.Now())
 	keeps := remembers(mem, memoryFile)
-	parts := map[string]host.Part{"agent": agentpart.Run(agentCommands(), door), "sentinel": part.Run, "help": answers(helpAnswers()), "install": func(h host.Host) (func(), error) { return updatesPart(h, door.News) },
+	parts := map[string]host.Part{"agent": agentpart.Run(agentCommands(), install.Installed, install.Date, door), "sentinel": part.Run, "help": answers(helpAnswers()), "install": func(h host.Host) (func(), error) { return updatesPart(h, door.News) },
 		"items": itemsPart, "learn": learn.Run, "log": log.Part(openCount), "pages": both(answers(pagesAnswers()), forms.Run), "process": processpart.Run, "sedoc": sedocpart.Run,
 		"settings": settingsPart, "shell": answers(app.Answerers()...), "toolfile": toolFiles(), "vc": vcPart, "work": work.Part(process.Source{}, plainGit, merges)}
 	for name, p := range parts {
 		parts[name] = keeps(p)
 	}
-	parts["clock"], parts["judge"] = clockpart.Run, remembers(mem, "judge-"+memoryFile)(sentinelpart.Judge)
+	parts["clock"], parts["judge"] = clockPart, remembers(mem, "judge-"+memoryFile)(theSentinel().Judge)
 	return parts
 }
 
 // plainGit opens the Git of the repository at top, with no local paths.
 func plainGit(mem *files.Memory, top string) sio.VersionControl {
 	return &vcs.Real{Dir: top, Memory: mem}
+}
+
+// clockPart is the part of the clock.
+func clockPart(h host.Host) (func(), error) {
+	clockpart.Run(h.Each)
+	return func() {}, nil
+}
+
+// theSentinel gives the part of the sentinel, with its questions to the checks and to the tests.
+func theSentinel() sentinelpart.Part {
+	return sentinelpart.New(edits.NewIn, takes.LineTakes, testsel.ByHand, testsel.Instead)
 }
 
 // merges says for the work whether a se push has the tree of the project with the files f and the Git g.

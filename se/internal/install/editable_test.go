@@ -7,13 +7,13 @@ import (
 	"testing"
 
 	"se/internal/cli"
+	"se/internal/editable"
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/osdoor"
 	"se/internal/io/programs"
 	"se/internal/io/releases"
-	settings "se/internal/settings/component"
 )
 
 // echoModule is the manifest of a component that answers one request.
@@ -146,7 +146,7 @@ func TestFailedBuildKeepsTheLastGood(t *testing.T) {
 	if a, _ := run(p.x, "", "install", "--editable", "/h/echo"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "undefined: x") {
 		t.Fatalf("the first build fails: %+v", a)
 	}
-	if tags, _ := settings.Tags(p.x); len(tags) != 0 || len(p.record().Components) != 0 {
+	if tags, _ := editable.Tags(p.x); len(tags) != 0 || len(p.record().Components) != 0 {
 		t.Errorf("it left the tag %v and the record %+v", tags, p.record())
 	}
 	p.fail = ""

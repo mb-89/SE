@@ -7,6 +7,9 @@ import (
 	"strings"
 )
 
+// Out is the remedy for a report in the repository: of the rule that finds one there, and of the commit that would add one.
+const Out = "take it out of the commit (git rm --cached <file>); SE keeps its retros in .se/retros/, which Git ignores"
+
 // IsFile says whether p is a report of a retro, which no commit adds (F57.h): a file in docs/retros/ or docs/retro/, or one
 // named retro.md or retro-<n>.md in any folder. The reports that SE keeps in .se/ are none: Git ignores them.
 func IsFile(p string) bool {

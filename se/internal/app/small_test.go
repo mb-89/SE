@@ -6,10 +6,12 @@ import (
 	"testing"
 
 	"se/internal/checks"
+	"se/internal/checks/store"
 	sio "se/internal/io"
 	"se/internal/io/programs"
 	"se/internal/process"
 	"se/internal/state"
+	"se/internal/state/session"
 	"se/internal/testkit/outputs"
 	"se/internal/testsel"
 )
@@ -79,7 +81,7 @@ func small(t *testing.T) (sio.IO, func(p, text string), func(exit int, out strin
 
 func green(t *testing.T, x sio.IO) []string {
 	t.Helper()
-	st, err := state.ReadStatus(x)
+	st, err := session.ReadStatus(x)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -253,14 +255,14 @@ func TestRedAndGreen(t *testing.T) {
 		t.Errorf("build with red tests: %d %q", code, errs)
 	}
 	// an edit marks each test it touches as one with no pass; the green tests of the build close that
-	open := func() []checks.Finding {
-		o, err := checks.Open(x)
+	open := func() []store.Finding {
+		o, err := store.Open(x)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return slices.DeleteFunc(o.Findings, func(f checks.Finding) bool { return !testsel.Waits(f.Rule) })
+		return slices.DeleteFunc(o.Findings, func(f store.Finding) bool { return !testsel.Waits(f.Rule) })
 	}
-	if err := checks.ReportFinding(x, checks.Finding{Rule: testsel.AffectedRule, Path: "tests/test_dupes.py", Severity: "error",
+	if err := store.ReportFinding(x, store.Finding{Rule: testsel.AffectedRule, Path: "tests/test_dupes.py", Severity: "error",
 		Cause: "Dupes has no pass since a change it builds from", Remedy: "fix it, then se test"}); err != nil || len(open()) != 1 {
 		t.Fatalf("the finding of the edit: %v %v", err, open())
 	}
@@ -363,7 +365,7 @@ func TestEmptiedOutputIsAFinding(t *testing.T) {
 	if _, err := x.VCS.Commit("step need", sio.Trailers{{Key: "SE-Step", Value: "need"}}, []string{"docs/need.md"}); err != nil {
 		t.Fatal(err)
 	}
-	st, err := state.ReadStatus(x)
+	st, err := session.ReadStatus(x)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -372,12 +374,12 @@ func TestEmptiedOutputIsAFinding(t *testing.T) {
 	}
 	found := false
 	for _, f := range st.Found {
-		found = found || f.Rule == state.OutputRule && f.Path == "docs/need.md" && strings.Contains(f.Cause, "Who and why")
+		found = found || f.Rule == session.OutputRule && f.Path == "docs/need.md" && strings.Contains(f.Cause, "Who and why")
 	}
 	if !found {
 		t.Errorf("no finding names what docs/need.md lacks: %+v", st.Found)
 	}
-	if _, _, errs := run(x, "", "state"); errs != "" || !strings.Contains(findingsOf(x), state.OutputRule) {
+	if _, _, errs := run(x, "", "state"); errs != "" || !strings.Contains(findingsOf(x), session.OutputRule) {
 		t.Errorf("the finding is not kept: %q %s", errs, findingsOf(x))
 	}
 }
@@ -394,7 +396,7 @@ func TestANewRequirementIsNoErrorOfTheNextSteps(t *testing.T) {
 		if _, _, errs := run(x, "", "state"); errs != "" {
 			t.Fatal(errs)
 		}
-		return strings.Contains(findingsOf(x), state.OutputRule)
+		return strings.Contains(findingsOf(x), session.OutputRule)
 	}
 	write("docs/need.md", strings.Replace(goodNeed, "- R1:", "- R7: It is quick. Check: run it on 10 photos and see the end in 1 s.\n- R1:", 1))
 	if lacks() {
@@ -522,7 +524,7 @@ func TestFullProcessFromVisionToTheLastGate(t *testing.T) {
 		t.Fatalf("%d steps, %v", len(model), err)
 	}
 	for i, s := range model {
-		st, err := state.ReadStatus(x)
+		st, err := session.ReadStatus(x)
 		if err != nil || st.Next == nil || st.Next.ID != s.ID {
 			t.Fatalf("before %s: next is %+v, %v", s.ID, st.Next, err)
 		}
@@ -558,7 +560,7 @@ func TestFullProcessFromVisionToTheLastGate(t *testing.T) {
 			t.Fatalf("se %s (%d of %d): %d %q %q", s.ID, i+1, len(model), code, out, errs)
 		}
 		if s.Gate {
-			if st, err := state.ReadStatus(x); err != nil || st.Next == nil || st.Next.ID != s.ID {
+			if st, err := session.ReadStatus(x); err != nil || st.Next == nil || st.Next.ID != s.ID {
 				t.Fatalf("%s passed with no bless of the person: next is %+v, %v", s.ID, st.Next, err)
 			}
 			blesses(t, x, s.ID)
@@ -586,7 +588,7 @@ func TestAProjectOfTheFullProcessGoesOn(t *testing.T) {
 			if _, err := x.VCS.Commit("a step", sio.Trailers{{Key: "SE-Step", Value: c.step}}, []string{"se.yaml", c.output}); err != nil {
 				t.Fatal(err)
 			}
-			st, err := state.ReadStatus(x)
+			st, err := session.ReadStatus(x)
 			if err != nil || st.Size != c.want || (len(st.Model) > 50) != (c.want == process.Full) {
 				t.Errorf("size %q with %d steps, %v; want %s", st.Size, len(st.Model), err, c.want)
 			}
@@ -630,7 +632,7 @@ func TestARequirementWithNoExampleIsAWarning(t *testing.T) {
 		if code, _, errs := run(x, "", "check", "docs/need.md"); code != 0 {
 			t.Fatalf("se check: %d %q", code, errs)
 		}
-		o, err := checks.Open(x)
+		o, err := store.Open(x)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -666,8 +668,8 @@ func TestTheEndOfAStepNamesAMissingExample(t *testing.T) {
 	if code != 0 || !strings.Contains(out, "R3 has no example") || !strings.Contains(out, "docs/need.md:") {
 		t.Errorf("se need: %d %q %q; want the finding in the answer", code, out, errs)
 	}
-	o, err := checks.Open(x)
-	if err != nil || !slices.ContainsFunc(o.Findings, func(f checks.Finding) bool { return f.Rule == checks.ExampleRule }) {
+	o, err := store.Open(x)
+	if err != nil || !slices.ContainsFunc(o.Findings, func(f store.Finding) bool { return f.Rule == checks.ExampleRule }) {
 		t.Errorf("open findings %v %v; want the one of R3", o.Findings, err)
 	}
 	if strings.Contains(out, "chk-028") { // a rule of the whole tree is for the push and se check
@@ -711,7 +713,7 @@ func TestTheShapeIsTheTraceOfASmallProject(t *testing.T) {
 	if code, _, errs := run(x, "", "check", "--all"); code != 0 {
 		t.Fatal(errs)
 	}
-	o, err := checks.Open(x)
+	o, err := store.Open(x)
 	if err != nil {
 		t.Fatal(err)
 	}

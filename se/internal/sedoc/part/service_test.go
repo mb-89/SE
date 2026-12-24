@@ -72,8 +72,9 @@ func TestPatchAllOrNothing(t *testing.T) {
 			map[string]any{"op": "replace", "path": "/title", "value": "New title"},
 		},
 	} {
-		if _, err := s.Patch(req(sedoc.PatchName, map[string]any{"path": "docs/transport.md", "patch": patch})); err == nil {
-			t.Errorf("%s: the patch passed", name)
+		_, err := s.Patch(req(sedoc.PatchName, map[string]any{"path": "docs/transport.md", "patch": patch}))
+		if r, ok := err.(*msg.Refusal); !ok || r.Detail["last_good"] != nil || strings.Contains(r.Remedy, "snapshot") { // the home is good: there is nothing to restore
+			t.Errorf("%s: %+v; want a refusal that names no snapshot", name, err)
 		}
 		if after, _ := fs.Read("docs/transport.md"); !bytes.Equal(before, after) {
 			t.Errorf("%s: the home changed", name)

@@ -187,6 +187,19 @@ func pathOf(s string) string {
 	return strings.TrimPrefix(s, "b/")
 }
 
+// thereOf gives the commits that the branches of the remote hold here, but for the branches gone: those of each remote with its address.
+func (f *Fake) thereOf(remote string, gone ...string) (map[string]bool, error) {
+	address, _ := f.RemoteURL(remote)
+	there := map[string]bool{}
+	rs, err := f.Remotes()
+	for _, r := range rs {
+		if r.URL == cmp.Or(address, remote) {
+			maps.Copy(there, f.reached("refs/remotes/"+r.Name+"/", gone...))
+		}
+	}
+	return there, err
+}
+
 // Outgoing: see sio.VersionControl. A line that is in no parent is one that the commit adds.
 func (f *Fake) Outgoing(remote, ref string, most int, wanted func(string) bool) ([]string, []sio.Sent, error) {
 	if !f.repo {
@@ -201,13 +214,7 @@ func (f *Fake) Outgoing(remote, ref string, most int, wanted func(string) bool) 
 	if err != nil {
 		return []string{address}, nil, err
 	}
-	there := map[string]bool{}
-	rs, _ := f.Remotes()
-	for _, r := range rs {
-		if r.URL == address {
-			maps.Copy(there, f.reached("refs/remotes/"+r.Name+"/"))
-		}
-	}
+	there, _ := f.thereOf(remote)
 	ids := f.ancestors(id)
 	maps.DeleteFunc(ids, func(c string, _ bool) bool { return there[c] })
 	var out []sio.Sent

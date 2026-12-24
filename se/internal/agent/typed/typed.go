@@ -5,6 +5,7 @@
 package typed
 
 import (
+	"cmp"
 	"errors"
 	"slices"
 	"strings"
@@ -101,14 +102,11 @@ func (h Hook) Typed(ev sio.Event) (sio.Answer, bool) {
 }
 
 // Asks says whether the typed command name asks SE for something of a project: it is one of the session commands of tools
-// (nil: SE's own) that SE answers itself.
+// that SE answers itself.
 func Asks(name string, tools func() (*resolve.Registry, error)) bool {
 	name, ok := strings.CutPrefix(name, prefix)
 	if !ok || name == "" {
 		return false
-	}
-	if tools == nil {
-		tools = resolve.Default
 	}
 	reg, err := tools()
 	if err != nil {
@@ -150,27 +148,8 @@ func (h Hook) call(t resolve.Tool, args map[string]any, session string) (string,
 	if err != nil {
 		return "", nil, err
 	}
-	var out, warnings []string
-	shown, more := cli.Fold(ms)
-	for _, m := range shown {
-		if v, ok := m.(*msg.Verdict); ok && cli.Warning(v) != "" {
-			warnings = append(warnings, cli.Warning(v))
-			continue
-		}
-		if s := cli.Show(m); s != "" {
-			out = append(out, s)
-		}
-	}
-	if len(ms) == 0 { // a list with nothing in it, as in the shell
-		return "none", warnings, nil
-	}
-	if len(out) == 0 {
-		return "done", warnings, nil
-	}
-	if more != "" {
-		out = append(out, more)
-	}
-	return strings.Join(out, "\n"), warnings, nil
+	out, warnings, refusals := cli.Lines(ms)
+	return cmp.Or(strings.Join(append(out, refusals...), "\n"), "done"), warnings, nil
 }
 
 // block is the answer that shows text to the person and stops the prompt (T4).

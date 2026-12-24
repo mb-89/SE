@@ -24,6 +24,7 @@ import (
 	"se/internal/gate"
 	sio "se/internal/io"
 	"se/internal/io/files/owns"
+	"se/internal/io/harness/chatwords"
 	"se/internal/io/port"
 	"se/internal/io/releases"
 	"se/internal/io/statedir/where"
@@ -580,13 +581,13 @@ func (s *setup) install(version, only string, start bool) cli.Answer {
 		return withWarn(cli.Result(report))
 	}
 	if !s.x.Programs.Terminal(s.t.In) { // headless: no session can take the terminal; the install is done
-		return withWarn(cli.Result(report + "\nno terminal: no session started; start one with: " + found[0] + " --agent " + Agent(found[0])))
+		return withWarn(cli.Result(report + "\nno terminal: no session started; start one with: " + found[0] + " --agent " + chatwords.Agent(found[0])))
 	}
 	// The report comes first; then the session gets the terminal, and its exit code is the command's (C38 use 6).
 	fmt.Fprintln(s.t.Out, report)
-	exit, err := s.x.Programs.Interactive(found[0], []string{"--agent", Agent(found[0])}, s.t.In, s.t.Out, s.progress)
+	exit, err := s.x.Programs.Interactive(found[0], []string{"--agent", chatwords.Agent(found[0])}, s.t.In, s.t.Out, s.progress)
 	if err != nil {
-		return withWarn(cli.Result("").Warn("cannot start "+found[0]+" ("+err.Error()+")", found[0]+" --agent "+Agent(found[0])))
+		return withWarn(cli.Result("").Warn("cannot start "+found[0]+" ("+err.Error()+")", found[0]+" --agent "+chatwords.Agent(found[0])))
 	}
 	return withWarn(cli.Answer{Exit: exit})
 }

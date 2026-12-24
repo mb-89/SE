@@ -44,63 +44,48 @@ func StepContext(p sio.HubPort) (step string, lines []string, err error) {
 	if step == "" {
 		return "", nil, nil
 	}
-	in := map[string]any{"step": step, "found": false}
+	in := struct { // what is not there has its default in the rule
+		Step     string              `json:"step"`
+		Found    bool                `json:"found"`
+		Guidance []string            `json:"guidance,omitempty"`
+		Tools    []string            `json:"tools,omitempty"`
+		Model    map[string][]string `json:"model,omitempty"`
+		Texts    map[string]string   `json:"texts,omitempty"`
+	}{Step: step}
 	steps, err := p.Read(StepsName)
 	if err != nil {
 		return "", nil, err
 	}
 	for _, m := range steps.Messages {
 		if s, ok := m.(*msg.Step); ok && s.ID == step {
-			in["found"] = true
-			in["guidance"], in["tools"] = nonNil(s.Guidance), nonNil(s.Tools)
-			if s.Model != nil {
-				in["model"] = s.Model
-			}
-			if s.Texts != nil {
-				in["texts"] = s.Texts
-			}
+			in.Found, in.Guidance, in.Tools, in.Model, in.Texts = true, s.Guidance, s.Tools, s.Model, s.Texts
 			break
 		}
 	}
-	lines, err = guidanceLines(in)
+	lines, err = Lines("guidance.cue", guidanceRule, in)
 	return step, lines, err
 }
 
-// guidanceLines gives out.lines of the step context rule for in, the JSON input of guidance.cue (its field in).
-func guidanceLines(in any) ([]string, error) {
+// Lines gives out.lines of a rule in CUE for in, the JSON input that the rule holds in its field in. file is the name of the rule.
+func Lines(file, rule string, in any) (lines []string, err error) {
 	b, err := json.Marshal(in)
 	if err != nil {
 		return nil, err
 	}
 	ctx := cuecontext.New()
-	r := ctx.CompileString(guidanceRule, cue.Filename("guidance.cue"))
-	if r.Err() != nil {
-		return nil, fmt.Errorf("guidance.cue: %w", r.Err())
-	}
+	r := ctx.CompileString(rule, cue.Filename(file)) // a value that does not compile gives its error at the end
 	data := ctx.CompileBytes(b, cue.Filename("in.json"))
-	if data.Err() != nil {
-		return nil, data.Err()
-	}
-	var lines []string
 	if err := r.FillPath(cue.ParsePath("in"), data).LookupPath(cue.ParsePath("out.lines")).Decode(&lines); err != nil {
-		return nil, fmt.Errorf("guidance.cue: %w", err)
+		return nil, fmt.Errorf("%s: %w", file, err)
 	}
 	return lines, nil
-}
-
-func nonNil(xs []string) []string {
-	if xs == nil {
-		return []string{}
-	}
-	return xs
 }
 
 // Guide gives the step context to the chats of one workspace, and remembers per chat the step it gave last. The
 // memory is in the daemon only: after a restart, the next prompt gives the block once more. Its zero value is ready;
 // a nil Guide gives the block at each session start and nothing at a prompt.
 type Guide struct {
-	mu   sync.Mutex
-	last map[string]string // by chat: the step whose block the chat got last
+	last sync.Map // by chat: the step whose block the chat got last
 }
 
 // Context gives the lines of the step context for the hook event kind of chat: at a session start always (with
@@ -115,17 +100,10 @@ func (g *Guide) Context(p sio.HubPort, chat, kind, source string) []string {
 	if err != nil {
 		return nil
 	}
-	if g == nil {
-		return lines
+	if g != nil {
+		if last, _ := g.last.Swap(chat, step); kind == "prompt" && last == step {
+			return nil
+		}
 	}
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	if g.last == nil {
-		g.last = map[string]string{}
-	}
-	if kind == "prompt" && g.last[chat] == step {
-		return nil
-	}
-	g.last[chat] = step
 	return lines
 }

@@ -145,22 +145,24 @@ func TestRefusalIsADeny(t *testing.T) {
 	}
 }
 
-// The command answer of AB1.2 in its HTTP form: a block, a context and a plain context.
+// The answer of AB1.2 in its HTTP form: a block, a refusal, a context, a notice, and a new input of the call only before it.
 func TestHTTPForm(t *testing.T) {
 	for _, c := range []struct {
-		event     string
-		code      int
-		out, errs string
-		want      string
+		event string
+		a     sio.Answer
+		want  string
 	}{
-		{"PreToolUse", 0, "", "", `{}`},
-		{"UserPromptExpansion", 0, `{"decision":"block","reason":"done"}` + "\n", "", `{"decision":"block","reason":"done"}`},
-		{"UserPromptSubmit", 2, "", "no\n", `{"decision":"block","reason":"no"}`},
-		{"SessionStart", 0, "plain", "", `{"hookSpecificOutput":{"additionalContext":"plain","hookEventName":"SessionStart"}}`},
-		{"PreToolUse", 2, "", "a force push; remedy: push a branch\n", `{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"a force push; remedy: push a branch"}}`},
+		{"PreToolUse", sio.Answer{}, `{}`},
+		{"UserPromptExpansion", sio.Answer{Block: true, Reason: "done", Context: "not read"}, `{"decision":"block","reason":"done"}`},
+		{"UserPromptSubmit", sio.Answer{Refuse: true, Reason: "no"}, `{"decision":"block","reason":"no"}`},
+		{"SessionStart", sio.Answer{Context: "plain"}, `{"hookSpecificOutput":{"additionalContext":"plain","hookEventName":"SessionStart"}}`},
+		{"PostToolUseFailure", sio.Answer{Context: "<a>", Notice: "n", Input: "{}"}, `{"hookSpecificOutput":{"additionalContext":"<a>","hookEventName":"PostToolUseFailure"},"systemMessage":"n"}`},
+		{"PreToolUse", sio.Answer{Input: `{"command":"x"}`}, `{"hookSpecificOutput":{"hookEventName":"PreToolUse","updatedInput":{"command":"x"}}}`},
+		{"PreToolUse", sio.Answer{Input: "{}", Notice: "not checked"}, `{"hookSpecificOutput":{"hookEventName":"PreToolUse","updatedInput":{}},"systemMessage":"not checked"}`},
+		{"PreToolUse", sio.Answer{Refuse: true, Reason: "a force push", Remedy: "push a branch"}, `{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"a force push; remedy: push a branch"}}`},
 	} {
-		if got := string(httpForm(c.event, c.code, c.out, c.errs)); got != c.want {
-			t.Errorf("%s exit %d: %s; want %s", c.event, c.code, got, c.want)
+		if got := string(httpForm(c.event, c.a)); got != c.want {
+			t.Errorf("%s %+v: %s; want %s", c.event, c.a, got, c.want)
 		}
 	}
 }

@@ -1,8 +1,8 @@
 package part
 
 import (
+	"cmp"
 	"fmt"
-	"maps"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -19,7 +19,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
-	"se/internal/io/harness"
+	"se/internal/io/harness/missed"
 	"se/internal/io/localdoor"
 	"se/internal/io/osdoor"
 	"se/internal/io/programs"
@@ -35,20 +35,11 @@ import (
 
 // openDoor runs SE's local door (AB1.5) with the agent's hook route and the route of the language server, on socket, and
 // gives its stop. notes are the band's, also when a hook writes the feed (AB5.7).
-func (c Commands) openDoor(h host.Host, socket *localdoor.Socket, above *statusbar.Above, notes func(top string) func() statusbar.Notes) (func(), error) {
+func (c Commands) openDoor(h host.Host, socket *localdoor.Socket, above *statusbar.Above, notes func(top string) func() statusbar.Notes, pages localdoor.Page) (func(), error) {
 	env := h.Env
-	var mu sync.Mutex
-	places := map[string]bridgehead.Place{} // by cwd: git and the state folder are read once per folder
-	tops := map[string]string{}             // by cwd, also for a folder of no workspace
-	desks := map[string]Desk{}              // by top folder: the sessions of a project share it
-	deskOf := func(top string) Desk {
-		mu.Lock()
-		defer mu.Unlock()
-		if desks[top] == nil {
-			desks[top] = c.Desk()
-		}
-		return desks[top]
-	}
+	// By the folder of a session: its place, and its top folder, also for a folder of no workspace. So git and the state folder are read
+	// once per folder. By the top folder: the desk, which the sessions of a project share.
+	var places, tops, desks sync.Map
 	// The manifests load once, at the first call from a folder of no SE project.
 	foreign := sync.OnceValue(func() func(*msg.Action) *msg.Verdict {
 		return c.Foreign(gate.For(agent.ModuleName, sio.IO{Files: world.Disk(files.Of(files.Of(h.Memory)), env, ""), Env: env, Refused: h.Refused}))
@@ -57,20 +48,17 @@ func (c Commands) openDoor(h host.Host, socket *localdoor.Socket, above *statusb
 		if cwd == "" {
 			return bridgehead.Place{}, false
 		}
-		mu.Lock()
-		p, ok := places[cwd]
-		top, seen := tops[cwd]
-		mu.Unlock()
-		if ok {
-			return p, true
+		if p, ok := places.Load(cwd); ok {
+			return p.(bridgehead.Place), true
 		}
-		if !seen {
-			if top, seen = c.Top(files.Of(files.Of(h.Memory)), cwd); seen {
-				mu.Lock()
-				tops[cwd] = top
-				mu.Unlock()
-			}
+		top, seen := "", false
+		if t, ok := tops.Load(cwd); ok {
+			top, seen = t.(string), true
+		} else if at, known := c.Top(files.Of(h.Memory), cwd); known {
+			top, seen = at, true
+			tops.Store(cwd, top)
 		}
+		ok := false
 		var hb sio.Hub
 		if seen { // else git did not say in time which workspace it is, and the next event asks again
 			hb, ok = h.Workspace(top)
@@ -88,7 +76,7 @@ func (c Commands) openDoor(h host.Host, socket *localdoor.Socket, above *statusb
 			return x
 		})
 		named := func() sio.IO { return gate.For(agent.ModuleName, x()) }
-		p = bridgehead.Place{Top: filepath.ToSlash(top), Files: fs, InRepo: untilYes(func() bool { return state.InRepo(x().VCS) }),
+		p := bridgehead.Place{Top: filepath.ToSlash(top), Files: fs, InRepo: untilYes(func() bool { return state.InRepo(x().VCS) }),
 			Foreign: func(a *msg.Action) *msg.Verdict { return foreign()(a) }, Mark: c.Mark,
 			Work: func(ev sio.Event, env map[string]string) sio.Answer {
 				y := x()
@@ -96,7 +84,8 @@ func (c Commands) openDoor(h host.Host, socket *localdoor.Socket, above *statusb
 				if path := env["PATH"]; path != "" { // the session's: this process may be older than a program it needs
 					y.Programs = y.Programs.(programs.Real).On(path)
 				}
-				return deskOf(top).Answer(gate.For(agent.ModuleName, y), ev)
+				desk, _ := desks.LoadOrStore(top, c.Desk())
+				return desk.(Desk).Answer(gate.For(agent.ModuleName, y), ev)
 			}}
 		if !ok { // not cached: the next call tries again. The hook says that this one was not checked
 			return p, true
@@ -110,9 +99,7 @@ func (c Commands) openDoor(h host.Host, socket *localdoor.Socket, above *statusb
 			project, _ := fs.Read(sio.ProjectFile) // none: SE's own
 			return resolve.RegistryOf(world.Modules(env), project)
 		}
-		mu.Lock()
-		places[cwd] = p
-		mu.Unlock()
+		places.Store(cwd, p)
 		return p, true
 	}
 	w := &worked{}
@@ -121,23 +108,21 @@ func (c Commands) openDoor(h host.Host, socket *localdoor.Socket, above *statusb
 			return sio.ProjectsBelow(files.Real{Root: folder, Memory: files.Of(files.Of(h.Memory))})
 		}},
 		Clock: clock.Real{}, Session: h.Session, Paths: new(sync.Map), Seen: c.below(h, above),
-		Missed: &bridgehead.Missed{Read: harness.Unanswered, Tell: func(n int) { h.Finding(unanswered(n)) }},
+		Missed: &bridgehead.Missed{Read: missed.Read, Tell: func(n int) { h.Finding(unanswered(n)) }},
 		Holder: world.Disk(files.Of(h.Memory), env, "").Holder, At: at,
 		Late: func(chat, agent string, every bool) string { // the next call of the chat can be in another project
-			mu.Lock()
-			all := slices.Collect(maps.Values(desks))
-			mu.Unlock()
 			var out []string
-			for _, d := range all {
-				if text := d.Late(chat, agent, every); text != "" {
+			desks.Range(func(_, d any) bool {
+				if text := d.(Desk).Late(chat, agent, every); text != "" {
 					out = append(out, text)
 				}
-			}
+				return true
+			})
 			slices.Sort(out)
 			return strings.Join(out, "\n")
 		}}
 	editors := c.languageServer(h)
-	stop, err := localdoor.OpenReal(env, socket, files.WritePrivate, map[string]localdoor.Route{"hook": b.Route, "lsp": editors.Route}, h.Touch,
+	stop, err := localdoor.OpenReal(env, socket, files.WritePrivate, map[string]localdoor.Route{"hook": b.Route, "lsp": editors.Route}, pages, h.Touch,
 		func(r *msg.Refusal) { h.Finding(machineFinding(r)) })
 	return func() { // first the posts that wait for a finding: the door waits for each post in hand
 		editors.Close()
@@ -148,12 +133,8 @@ func (c Commands) openDoor(h host.Host, socket *localdoor.Socket, above *statusb
 // machineFinding gives the critical machine finding of the door's refusal r (HUB1.9 F7): a taken port or a broken
 // hook.json. The person sees it in the C count and in se status C, with its remedy (ER1).
 func machineFinding(r *msg.Refusal) msg.Finding {
-	link := r.Link
-	if link == "" {
-		link = "se help " + r.ID.String()
-	}
 	return msg.Finding{ID: r.ID.String(), Rule: r.ID.String(), Severity: "critical", Cause: r.Cause, Expectation: r.Expectation,
-		Remedy: r.Remedy, Link: link}
+		Remedy: r.Remedy, Link: cmp.Or(r.Link, "se help "+r.ID.String())}
 }
 
 // unanswered gives the machine finding of n tool calls that ran with no verdict of the sentinel. Its remedy holds the

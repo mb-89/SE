@@ -313,8 +313,8 @@ func servers(t *testing.T, fsys fs.FS) (out []string) {
 	return out
 }
 
-// IF4.c, DEC-U90: SE serves no page. The local port for the hooks is the one web server of SE, and no door leads to a
-// browser. A program that only asks a server, as the door to GitHub does, is no server.
+// IF4.c, IF4.h, DEC-U91: SE has one door to the network. The local port for the hooks is the one web server of SE, and shows a
+// form to the person at this computer too. A program that only asks a server, as the door to GitHub does, is no server.
 func TestOnlyTheLocalDoorListens(t *testing.T) {
 	planted := servers(t, tree(map[string]string{
 		"internal/pages/p.go": "package pages\n\nimport (\n\t\"net\"\n\tweb \"net/http\"\n)\n\n" +
@@ -328,10 +328,10 @@ func TestOnlyTheLocalDoorListens(t *testing.T) {
 	}
 	today := os.DirFS(module(t))
 	for _, s := range servers(t, today) {
-		t.Errorf("%s; SE serves no page: give a link or a file", s)
+		t.Errorf("%s; SE has one server, internal/io/localdoor: ask it for an address (door/page), or give a file", s)
 	}
 	if _, err := fs.Stat(today, "internal/io/browser"); err == nil {
-		t.Error("internal/io/browser is back; SE opens no browser")
+		t.Error("internal/io/browser is back; the local door is the one way to a browser, and SE starts none")
 	}
 }
 

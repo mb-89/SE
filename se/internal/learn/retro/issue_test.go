@@ -42,6 +42,7 @@ func TestAnswersComeFromTheIssue(t *testing.T) {
 		"a note picks":        {[]string{key(`{"act":"bless","lines":{"OP2":"bless"},"notes":{"OP2":"B, at night is enough"}}`, "**Blessed**\n\n- OP2: Blessed. B, at night is enough")}, "decision-01 bless ; decision-02 pick B, at night is enough"},
 		"a note on a bless":   {[]string{key(`{"act":"bless","notes":{"OP1":"with a short name"}}`, "**Blessed**")}, "decision-01 bless with a short name; decision-02 bless "},
 		"one sent back":       {[]string{key(`{"act":"send-back","lines":{"OP1":"bless","OP2":"send-back"},"notes":{"OP2":"why at all?"}}`, "**Sent back** (design)\n\n- OP1: Blessed\n- OP2: Sent back. why at all?")}, "decision-01 bless ; decision-02 ask why at all?"},
+		"sent back alone":     {[]string{key(`{"act":"send-back","lines":{"OP1":"bless","OP2":"send-back"}}`, "**Sent back** (design)")}, "decision-01 bless ; decision-02 ask sent back without words"},
 		"a no":                {[]string{key(`{"act":"send-back","lines":{"OP1":"send-back"},"notes":{"OP1":"no, too much work"}}`, "**Sent back**")}, "decision-01 decline no, too much work"},
 		"plain words":         {[]string{"1: yes, with a short name\nOP2 B\nThe report is long."}, "decision-01 bless yes, with a short name; decision-02 pick B; anything-else  The report is long."},
 		"the newest counts":   {[]string{"1 no", "1 yes"}, "decision-01 bless yes"},

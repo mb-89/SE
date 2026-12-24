@@ -13,6 +13,7 @@ import (
 	"se/internal/sedoc"
 	docpart "se/internal/sedoc/part"
 	"se/internal/state"
+	"se/internal/state/session"
 	"se/internal/testkit/outputs"
 	"se/std"
 
@@ -73,7 +74,7 @@ func plain(t *testing.T, x sio.IO, seed func(p, text string), s state.Step) {
 	}
 	x.Programs.(*programs.Fake).Teach("sh -c make test", sio.Result{Exit: exit, Stdout: "Ran 2 tests"})
 	if s.Chapter < 5 && !s.Gate { // no form there: the commit alone is enough, and quicker than the command
-		if a := state.CommitStep(x, s.ID, state.Ending{Own: true}); a.Kind != cli.Done {
+		if a := session.CommitStep(x, s.ID, session.Ending{Own: true}); a.Kind != cli.Done {
 			t.Fatalf("the step %s: %+v", s.ID, a)
 		}
 		return

@@ -9,8 +9,8 @@ import (
 
 	"se/internal/cli"
 	"se/internal/errid"
-	"se/internal/install"
 	sio "se/internal/io"
+	"se/internal/io/harness/chatwords"
 )
 
 const (
@@ -131,7 +131,7 @@ const agentLimit = 80
 // (C31 use 4, F25): "reference task with SE: <n> % of the plain agent's time (limit 80 %)".
 func benchAgent(x sio.IO) (string, error) {
 	var times [2]float64
-	for i, args := range [][]string{{"-p", referenceTask, "--agent", install.Agent("claude")}, {"-p", referenceTask}} {
+	for i, args := range [][]string{{"-p", referenceTask, "--agent", chatwords.Agent("claude")}, {"-p", referenceTask}} {
 		var r sio.Result
 		var err error
 		times[i] = seconds(x, func() { r, err = x.Programs.Run("claude", args, "") })

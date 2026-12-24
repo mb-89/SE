@@ -13,7 +13,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/osdoor"
 	"se/internal/io/programs"
-	"se/internal/msg"
+	"se/internal/msg/wiring"
 )
 
 // values gives how each value of the wiring stands in the hub that runs: true when its writer wrote it. It asks as
@@ -35,8 +35,8 @@ func (r *faultRig) values() map[string]bool {
 	var all []string
 	for n, x := range names {
 		switch {
-		case x.Kind != msg.KindValue:
-		case msg.IsFamily(n):
+		case x.Kind != wiring.KindValue:
+		case wiring.IsFamily(n):
 			all = append(all, c.Plan().Members(n)...)
 		default:
 			all = append(all, n)

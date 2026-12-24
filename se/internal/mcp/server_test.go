@@ -10,6 +10,7 @@ import (
 	"se/internal/mcp"
 	"se/internal/msg"
 	"se/internal/msg/kit"
+	"se/internal/msg/wiring"
 	"se/internal/resolve"
 	"se/internal/testkit/hubkit"
 )
@@ -240,7 +241,7 @@ func TestSchemaIsGenerated(t *testing.T) {
 		`"key":{"description":"the key, or a pattern with * together with --batch","type":"string"},` +
 		`"scope":{"default":"session","description":"where the setting holds - the chat (session), or the project in se.yaml; --project is short for --scope project","enum":["session","project"],"type":"string"},` +
 		`"value":{"description":"the new value","type":"string"},` +
-		`"why":{"description":"the reason; a project setting and a rule need it","type":"string"}},` +
+		`"why":{"description":"the reason; a project setting needs it, and in a chat a rule that blocks by default","type":"string"}},` +
 		`"required":["key","value"],"type":"object"}`
 	if got := asJSON(t, mcp.Schema(set)); got != want {
 		t.Errorf("cfg set:\n got %s\nwant %s", got, want)
@@ -483,7 +484,7 @@ func TestToolRequestsAreTheAgents(t *testing.T) {
 	_ = names
 	w := c.Wiring
 	for _, tl := range tools(t).In(resolve.PlaceTool) {
-		if !slices.ContainsFunc(w.Followers(tl.Request), func(p msg.PortRef) bool { return p.Instance == mcp.Instance }) {
+		if !slices.ContainsFunc(w.Followers(tl.Request), func(p wiring.PortRef) bool { return p.Instance == mcp.Instance }) {
 			t.Errorf("%s sends %s, which the instance %s does not call (its module.yaml)", tl.AgentName(), tl.Request, mcp.Instance)
 		}
 	}
@@ -505,5 +506,15 @@ func TestMCPShowsAWarning(t *testing.T) {
 	if len(got) != 1 || got[0].Error != nil || got[0].Result.IsError ||
 		!strings.Contains(text(got[0]), "warning: git.no-verify: --no-verify skips the pre-push checks") {
 		t.Errorf("call: %s; want the warning line and isError false", out)
+	}
+}
+
+// A message that is too long gets an error, and the session goes on with the next one: the server of se mcp stands behind Follow, whose
+// end is the end of the session.
+func TestAMessageTooLongEndsAlone(t *testing.T) {
+	ping := `{"jsonrpc":"2.0","id":2,"method":"ping"}`
+	got, _ := serve(t, mcp.Server{Tools: tools(t)}, `{"jsonrpc":"2.0","id":1,"method":"ping","params":{"x":"`+strings.Repeat("x", 17<<20)+`"}}`, ping)
+	if len(got) != 2 || got[0].Error == nil || !strings.Contains(got[0].Error.Message, "longer than 16 MB") || string(got[1].ID) != "2" || got[1].Error != nil {
+		t.Errorf("%d answers; want an error for the long message, then the answer to the next one", len(got))
 	}
 }

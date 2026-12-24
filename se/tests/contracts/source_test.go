@@ -3,17 +3,21 @@ package contracts
 import (
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
 	"testing"
 
+	"se/internal/msg"
 	"se/internal/msg/contract"
+	"se/internal/msg/wiring"
+	"se/internal/resolve"
 )
 
-// C1 (MSG2): the contracts have one source: every CUE file that declares #values or #requests is the catalog or the
-// examples.cue of a module. What a spike measured with (ch5/*/spikes) is no contract.
+// C1 (MSG2): the contracts have one source: every CUE file that declares #values or #requests is the shared file, or the contract.cue or
+// the examples.cue of a module. What a spike measured with (ch5/*/spikes) is no contract.
 func TestContractsHaveOneSource(t *testing.T) {
 	declares := regexp.MustCompile(`(?m)^#(values|requests):`)
 	found := 0
@@ -37,8 +41,8 @@ func TestContractsHaveOneSource(t *testing.T) {
 			return err
 		}
 		found++
-		if rel != ContractsSource && !(strings.HasPrefix(rel, "se/") && d.Name() == "examples.cue") {
-			t.Errorf("%s declares contracts too; their one source is %s with the examples.cue of each module", rel, ContractsSource)
+		if rel != ContractsSource && !(strings.HasPrefix(rel, "se/") && (d.Name() == "examples.cue" || d.Name() == "contract.cue")) {
+			t.Errorf("%s declares contracts too; their one source is %s with the contract.cue and the examples.cue of each module", rel, ContractsSource)
 		}
 		return nil
 	})
@@ -231,5 +235,37 @@ requests: "a/ask": {asks: "action", answers: "answer", examples: r: {ask: ` + as
 			continue
 		}
 		t.Errorf("%s: %q; want %q", name, got, c.want)
+	}
+}
+
+// MOD1.4: each name stands in the contract.cue of the module that answers or writes it, and the shared file names a family alone.
+func TestEachNameStandsWithItsOwner(t *testing.T) {
+	ms, err := resolve.Load(resolve.Builtin())
+	if err != nil {
+		t.Fatal(err)
+	}
+	owner := map[string]string{} // a folder of code -> its module
+	for _, m := range ms {
+		for _, d := range m.Code {
+			owner[d] = m.Element
+		}
+	}
+	a, n := regexp.MustCompile(`(?m)^#(?:values|requests): "([^"]+)"`), 0
+	for _, m := range a.FindAllStringSubmatch(msg.ContractsCUE, -1) {
+		if !wiring.IsFamily(m[1]) {
+			t.Errorf("%s has the name %s; want it in the contract.cue of its module", msg.Contracts, m[1])
+		}
+	}
+	w := load(t).Wiring
+	for _, f := range contract.Own() {
+		for _, m := range a.FindAllStringSubmatch(f.Src, -1) {
+			n++
+			if lead, _ := w.Lead(m[1]); lead.Instance != owner[path.Dir(f.Name)] {
+				t.Errorf("%s has the name %s of the module %s", f.Name, m[1], lead.Instance)
+			}
+		}
+	}
+	if n < 50 {
+		t.Errorf("only %d names", n)
 	}
 }

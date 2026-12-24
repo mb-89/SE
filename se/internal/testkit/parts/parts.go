@@ -17,6 +17,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"se/internal/testkit/real/named"
 )
@@ -50,6 +51,9 @@ const alsoOnWindows = "internal/io/localdoor"
 // walks has the walks through the stories. They ask for the real modules only to take a real agent, and the machines of GitHub have
 // none: there they would do in Real what they did in Plain.
 const walks = "tests/stories"
+
+// forMoney is in the reason of a test that starts a paid agent (real.PaidSkip). No machine of GitHub has one, so nothing is missing there.
+const forMoney = "SE_PAID=1"
 
 const (
 	unknown  = 1.0 // the seconds of a test that no run has measured
@@ -312,7 +316,7 @@ func (p Plan) Judge(results []Result, passed []string) Verdict {
 					continue
 				case r.Outcome == "fail":
 					bad(u.Dir + " " + t + " failed")
-				case r.Outcome == "skip" && part.Kind != Plain && strings.Contains(r.Why, "SE_REAL=1"):
+				case r.Outcome == "skip" && part.Kind != Plain && strings.Contains(r.Why, "SE_REAL=1") && !strings.Contains(r.Why, forMoney):
 					bad(u.Dir + " " + t + " ran without the real modules: " + r.Why)
 				case r.Outcome == "skip" && part.Kind != Plain:
 					v.Skipped = append(v.Skipped, k+": "+r.Why)
@@ -334,4 +338,32 @@ func (p Plan) Judge(results []Result, passed []string) Verdict {
 		}
 	}
 	return v
+}
+
+// most is how long a full battery may take (Q11). With the machines of kinds it takes about nine minutes.
+const most = 15 * time.Minute
+
+// Job is a job of a run, as GitHub gives it. Ended is zero while it runs.
+type Job struct {
+	Name    string    `json:"name"`
+	Asked   time.Time `json:"created_at"`
+	Started time.Time `json:"started_at"`
+	Ended   time.Time `json:"completed_at"`
+}
+
+// Slow says that the jobs together took longer than a battery may, and which one ended last; "" when they did not. The time that this one
+// waited for a machine is no time of the battery.
+func Slow(jobs []Job) string {
+	jobs = slices.DeleteFunc(slices.Clone(jobs), func(j Job) bool { return j.Ended.IsZero() })
+	if len(jobs) == 0 {
+		return ""
+	}
+	first := slices.MinFunc(jobs, func(a, b Job) int { return a.Asked.Compare(b.Asked) })
+	last := slices.MaxFunc(jobs, func(a, b Job) int { return a.Ended.Compare(b.Ended) })
+	took := last.Ended.Sub(first.Asked) - last.Started.Sub(last.Asked)
+	if took <= most {
+		return ""
+	}
+	return fmt.Sprintf("the battery took %.0f minutes, and %.0f is the most; %s ended last, after %.0f minutes of work",
+		took.Minutes(), most.Minutes(), last.Name, last.Ended.Sub(last.Started).Minutes())
 }

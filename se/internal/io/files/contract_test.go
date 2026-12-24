@@ -278,6 +278,44 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 			}
 		}
 	})
+	t.Run("stamp: each change gives another one, also what came and went", func(t *testing.T) {
+		f, _ := make(t)
+		const p = "docs/decisions/0001-a.md"
+		write := func(p, s string) {
+			t.Helper()
+			if err := f.Write(p, []byte(s), "process"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		stamp := func(p string) string {
+			s, err := f.Stamp(p)
+			if (s == "") != (err != nil) {
+				t.Errorf("%s has the stamp %q and the error %v", p, s, err)
+			}
+			return s
+		}
+		write(p, "abcdef")
+		file, folder := stamp(p), stamp("docs/decisions")
+		if file == "" || folder == "" || stamp(p) != file || stamp("docs/decisions") != folder {
+			t.Fatalf("nothing changed: %q and %q, then %q and %q", file, folder, stamp(p), stamp("docs/decisions"))
+		}
+		write(p, "fedcba")
+		write(p, "abcdef")
+		if s := stamp(p); s == "" || s == file {
+			t.Errorf("a change that was put back: %q; it was %q", s, file)
+		}
+		folder = stamp("docs/decisions")
+		write("docs/decisions/0002-b.md", "b")
+		if err := f.Remove("docs/decisions/0002-b.md", "process"); err != nil {
+			t.Fatal(err)
+		}
+		if s := stamp("docs/decisions"); s == "" || s == folder {
+			t.Errorf("a file that came and went: %q; it was %q", s, folder)
+		}
+		if s, err := f.Stamp("docs/nosuch"); s != "" || !errors.Is(err, sio.ErrNotFound) {
+			t.Errorf("nothing is there: %q, %v", s, err)
+		}
+	})
 	t.Run("look: a link is no file", func(t *testing.T) {
 		f, r := make(t)
 		if err := f.Write("docs/decisions/0001-a.md", []byte("abcdef"), "process"); err != nil {

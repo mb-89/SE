@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/msg"
+	"se/internal/msg/wiring"
 	"se/tests/contracts"
 	"se/tests/runner"
 )
@@ -17,7 +17,7 @@ func gen(id, call string) runner.Case {
 }
 
 // ct plants a contract case.
-func ct(id, name string, dir msg.Dir) contracts.Case {
+func ct(id, name string, dir wiring.Dir) contracts.Case {
 	return contracts.Case{ID: id, Instance: "i", Name: name, Dir: dir, Text: "t"}
 }
 
@@ -90,7 +90,7 @@ func TestWrittenCaseIsGreen(t *testing.T) {
 
 // F57.b: an unclaimed answer case is red "not implemented"; a claimed one is green.
 func TestAnswerCase(t *testing.T) {
-	cs := Cases{Contract: []contracts.Case{ct("CT.a.x.1", "x", msg.DirAnswer), ct("CT.a.x.2", "x", msg.DirAnswer)}}
+	cs := Cases{Contract: []contracts.Case{ct("CT.a.x.1", "x", wiring.DirAnswer), ct("CT.a.x.2", "x", wiring.DirAnswer)}}
 	res := Run(cs, claim("CT.a.x.2"), nil)
 	it, ok := find(res.Red, "CT.a.x.1")
 	if !ok || it.Reason != runner.ReasonNotImplemented || !strings.HasPrefix(it.Cause, "not implemented: no Go test claims CT.a.x.1") || res.Green != 1 {
@@ -100,7 +100,7 @@ func TestAnswerCase(t *testing.T) {
 
 // F57.b: a call case whose responder has an unclaimed case is red "no responder: <name>".
 func TestCallWithoutResponder(t *testing.T) {
-	cs := Cases{Contract: []contracts.Case{ct("CT.a.x.1", "x", msg.DirAnswer), ct("CT.b.x.1", "x", msg.DirCall)}}
+	cs := Cases{Contract: []contracts.Case{ct("CT.a.x.1", "x", wiring.DirAnswer), ct("CT.b.x.1", "x", wiring.DirCall)}}
 	res := Run(cs, claim(), nil)
 	it, ok := find(res.Red, "CT.b.x.1")
 	if !ok || it.Reason != runner.ReasonNoResponder || it.Cause != "no responder: x" {
@@ -110,7 +110,7 @@ func TestCallWithoutResponder(t *testing.T) {
 
 // F57.b: a reader whose writer has an unclaimed case is red "not implemented: the writer of <name>".
 func TestReadWithoutWriter(t *testing.T) {
-	cs := Cases{Contract: []contracts.Case{ct("CT.a.v.1", "v", msg.DirOut), ct("CT.b.v.1", "v", msg.DirIn)}}
+	cs := Cases{Contract: []contracts.Case{ct("CT.a.v.1", "v", wiring.DirOut), ct("CT.b.v.1", "v", wiring.DirIn)}}
 	res := Run(cs, claim(), nil)
 	it, ok := find(res.Red, "CT.b.v.1")
 	if !ok || it.Reason != runner.ReasonNotImplemented || it.Cause != "not implemented: the writer of v" {
@@ -121,8 +121,8 @@ func TestReadWithoutWriter(t *testing.T) {
 // F57.b, new 6.5 sentence: a call case whose responder has every case claimed shows as pending, and does not
 // fail the run.
 func TestCallWithResponderIsPending(t *testing.T) {
-	cs := Cases{Contract: []contracts.Case{ct("CT.a.x.1", "x", msg.DirAnswer), ct("CT.a.x.2", "x", msg.DirAnswer),
-		ct("CT.b.x.1", "x", msg.DirCall), ct("CT.c.v.1", "v", msg.DirOut), ct("CT.d.v.1", "v", msg.DirIn)}}
+	cs := Cases{Contract: []contracts.Case{ct("CT.a.x.1", "x", wiring.DirAnswer), ct("CT.a.x.2", "x", wiring.DirAnswer),
+		ct("CT.b.x.1", "x", wiring.DirCall), ct("CT.c.v.1", "v", wiring.DirOut), ct("CT.d.v.1", "v", wiring.DirIn)}}
 	res := Run(cs, claim("CT.a.x.1", "CT.a.x.2", "CT.c.v.1"), nil)
 	if it, ok := find(res.Pending, "CT.b.x.1"); !ok || it.Name != "x" {
 		t.Errorf("pending %+v; want CT.b.x.1 waiting for the caller of x", res.Pending)
@@ -137,9 +137,9 @@ func TestCallWithResponderIsPending(t *testing.T) {
 
 // F57.b: a contract case in error is counted under the contract check and is no error of the red run.
 func TestContractErrorIsReportedOnce(t *testing.T) {
-	bad := ct("CT.relies.i.p.f", "v", msg.DirIn)
+	bad := ct("CT.relies.i.p.f", "v", wiring.DirIn)
 	bad.Unmet = "unmet: x"
-	twice := ct("CT.a.y.1", "y", msg.DirAnswer)
+	twice := ct("CT.a.y.1", "y", wiring.DirAnswer)
 	cl := claim("CT.a.y.1")
 	cl.By["CT.a.y.1"] = append(cl.By["CT.a.y.1"], "y_test.go:TestY")
 	res := Run(Cases{Contract: []contracts.Case{bad, twice}}, cl, nil)
@@ -161,7 +161,7 @@ func TestReport(t *testing.T) {
 	build := func() string {
 		var ran []string
 		cs := Cases{Generated: []runner.Case{gen("S2.u1", "pending"), gen("S1.u1", "pending"), gen("S3.u1", "version")},
-			Contract: []contracts.Case{ct("CT.a.x.1", "x", msg.DirAnswer), ct("CT.b.x.1", "x", msg.DirCall), ct("CT.c.z.1", "z", msg.DirOut), ct("CT.d.z.1", "z", msg.DirIn)}}
+			Contract: []contracts.Case{ct("CT.a.x.1", "x", wiring.DirAnswer), ct("CT.b.x.1", "x", wiring.DirCall), ct("CT.c.z.1", "z", wiring.DirOut), ct("CT.d.z.1", "z", wiring.DirIn)}}
 		return Report(Run(cs, claim("CT.c.z.1"), runWith(notImplemented, &ran)))
 	}
 	a := build()

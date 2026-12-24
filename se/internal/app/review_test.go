@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	sio "se/internal/io"
-	"se/internal/state"
+	"se/internal/state/session"
 	"se/internal/testkit/fivesteps"
 )
 
@@ -73,7 +73,7 @@ func TestALateChangeIsReviewedAsAWhole(t *testing.T) {
 	}
 	write("ch3/gate/r.md", "The second review.\n\n## Open points\n\nnone\n\nVerdict: passed, by the second reviewer\n")
 	ends(t, x, "", "gate-3", "gate-3: ready for the person, as an issue")
-	if st, err := state.ReadStatus(x); err != nil || st.Gate["gate-3"] == "passed" {
+	if st, err := session.ReadStatus(x); err != nil || st.Gate["gate-3"] == "passed" {
 		t.Errorf("the gate is %q before the bless, %v", st.Gate["gate-3"], err)
 	}
 	blesses(t, x, "gate-3")
@@ -96,8 +96,31 @@ func TestStepDoneIsNoReviewOfAGate(t *testing.T) {
 		t.Errorf("step done of a gate: %d %q", code, errs)
 	}
 	code, out, errs := run(x, "", "gate-5")
-	st, err := state.ReadStatus(x)
+	st, err := session.ReadStatus(x)
 	if err != nil || st.Gate["gate-5"] == "passed" {
 		t.Errorf("the gate is %q after se gate-5: %d %q %q %v", st.Gate["gate-5"], code, out, errs, err)
+	}
+}
+
+// serves: F61.d
+// After "passed with fixes", se <gate> asks the author for the log and starts no second reviewer. The issue shows each fix to the person.
+func TestFixesAreLoggedAndNotReviewedAgain(t *testing.T) {
+	x, write := threePassed(t)
+	const review = "The review.\n\n## Open points\n\nnone\n\nVerdict: passed with fixes, by the reviewer\nFix: name the unit"
+	write("ch3/notes/n.md", "How we all work on it.\n")
+	ends(t, x, "", "3.1", "committed")
+	write("ch3/gate-prep/p.md", "Handed over again.\n")
+	ends(t, x, "", "3.5", "committed")
+	write("ch3/gate/r.md", review+"\n")
+	ends(t, x, "", "gate-3", "committed")
+	write("ch3/gate-prep/p.md", "Handed over after the fix.\n")
+	ends(t, x, "", "3.5", "committed")
+	if code, out, errs := run(x, "", "gate-3"); code != 0 || !strings.Contains(out, "not logged: name the unit") || strings.Contains(out, "reviewer with a fresh context") {
+		t.Errorf("se gate-3 after the repair: %d %q %q", code, out, errs)
+	}
+	write("ch3/gate/r.md", review+". Done: n.md names it\n")
+	ends(t, x, "", "gate-3", "ready for the person, as an issue")
+	if text, err := x.Files.Read(".se/issues/gate-3.2.md"); err != nil || !strings.Contains(string(text), "name the unit. Done: n.md names it") {
+		t.Errorf("the issue does not show the fix: %v\n%s", err, text)
 	}
 }

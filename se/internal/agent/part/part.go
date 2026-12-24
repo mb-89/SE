@@ -7,7 +7,6 @@ import (
 	"se/internal/agent/doors"
 	"se/internal/agent/statusbar"
 	"se/internal/gate"
-	"se/internal/install"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
@@ -50,19 +49,32 @@ type Desk interface {
 	Late(chat, agent string, all bool) string
 }
 
-// Run gives the part. socket is that of the door, with the handle that the hub gave. The door opens last, for its first
+// Run gives the part. installed says whether this machine has an installed SE, and date gives the day of its commit (install). socket is that
+// of the door, with the handle that the hub gave. The door opens last, for its first
 // hook asks the sentinel, and closes first.
-func Run(c Commands, socket *localdoor.Socket) host.Part {
+func Run(c Commands, installed func(x sio.IO) bool, date func(x sio.IO) string, socket *localdoor.Socket) host.Part {
 	return func(h host.Host) (func(), error) {
 		x := world.Installation(h.Env)
 		x.Refused = h.Refused
 		x = gate.For(agent.ModuleName, x)
 		above := &statusbar.Above{Files: x.Files, Path: x.Install + "/" + statusbar.FoldersFile, Door: socket.Port, Same: files.Same,
-			Date: func() string { return install.Date(x) }, On: func() bool { return install.Installed(x) },
+			Date: func() string { return date(x) }, On: func() bool { return installed(x) },
 			News: socket.News}
+		forms := &formDoor{Address: socket.PageAddr}
+		h.Each(func(_ string, hb sio.Hub) func() {
+			p, err := hb.Port(agent.ModuleName)
+			if err != nil {
+				return nil
+			}
+			stop, err := forms.Serve(p)
+			if err != nil {
+				return nil
+			}
+			return stop
+		})
 		h.Last(func() (func(), error) {
-			notes := c.bandNotes(files.Of(files.Of(h.Memory)), h.Env, clock.Real{}, socket.Port, h.Refused)
-			stop, err := c.openDoor(h, socket, above, notes)
+			notes := c.bandNotes(files.Of(files.Of(h.Memory)), h.Env, clock.Real{}, socket.Port, date, h.Refused)
+			stop, err := c.openDoor(h, socket, above, notes, forms.Page)
 			band(h, notes, above) // after the door: the feed names the one that opened
 			return stop, err      // the socket stays open: after a crash of the hub the next one gets it (core.Revive)
 		})

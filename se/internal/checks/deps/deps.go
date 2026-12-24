@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"se/internal/checks/store"
 	"se/internal/errid"
 	sio "se/internal/io/port"
 	"se/internal/msg"
@@ -47,11 +48,6 @@ var version = regexp.MustCompile(`(/v[0-9]+|\.v[0-9]+)$`)
 // base gives the module path without its major version.
 func base(m string) string { return version.ReplaceAllString(m, "") }
 
-func finding(rule, part, cause, expectation, remedy string) msg.Finding {
-	return msg.Finding{Type: "finding", V: 1, ID: rule + "@" + goMod + "#" + part, Rule: rule, Severity: "error",
-		Path: goMod, Cause: cause, Expectation: expectation, Remedy: remedy, Link: "se help " + rule}
-}
-
 // Duplicates gives one chk-008 finding for each row of the job table that holds two or more modules that go.mod
 // requires directly (no "// indirect").
 func Duplicates(gomod []byte) []msg.Finding {
@@ -67,7 +63,7 @@ func Duplicates(gomod []byte) []msg.Finding {
 		if len(in) < 2 {
 			continue
 		}
-		out = append(out, finding(DuplicateRule, j.name,
+		out = append(out, store.New(DuplicateRule, "error", goMod, 0, j.name,
 			"go.mod requires "+strings.Join(in, " and ")+" directly, and both do the job: "+j.name,
 			"one direct module for each job, so that SE keeps one way to do it",
 			"move the code to one of them ("+strings.Join(in, ", ")+") and drop the others from go.mod, or change the job table in se/internal/checks/deps/deps.go"))
@@ -75,35 +71,25 @@ func Duplicates(gomod []byte) []msg.Finding {
 	return out
 }
 
+// requires is each requirement of a go.mod: the lines of a block, or the one line.
+var requires = regexp.MustCompile(`(?ms)^require \((.*?)^\)|^require ([^(\n]+)`)
+
 // directs gives the modules go.mod requires without "// indirect", in file order.
-func directs(gomod []byte) []string {
-	var out []string
-	inBlock := false
-	for _, l := range strings.Split(string(gomod), "\n") {
-		l = strings.TrimSpace(l)
-		switch {
-		case l == "require (":
-			inBlock = true
-			continue
-		case inBlock && l == ")":
-			inBlock = false
-			continue
-		}
-		if !inBlock {
-			rest, ok := strings.CutPrefix(l, "require ")
-			if !ok || strings.HasPrefix(rest, "(") {
-				continue
+func directs(gomod []byte) (out []string) {
+	for _, m := range requires.FindAllSubmatch(gomod, -1) {
+		for l := range strings.Lines(string(m[1]) + string(m[2])) {
+			if f, indirect := requirement(l); len(f) > 1 && !indirect {
+				out = append(out, f[0])
 			}
-			l = rest
 		}
-		code, comment, _ := strings.Cut(l, "//")
-		f := strings.Fields(code)
-		if len(f) < 2 || strings.HasPrefix(strings.TrimSpace(comment), "indirect") {
-			continue
-		}
-		out = append(out, f[0])
 	}
 	return out
+}
+
+// requirement gives the words of one line of a go.mod, and whether the line is marked "// indirect".
+func requirement(l string) (words []string, indirect bool) {
+	code, comment, _ := strings.Cut(l, "//")
+	return strings.Fields(code), strings.HasPrefix(strings.TrimSpace(comment), "indirect")
 }
 
 // change is what go mod tidy does to the requirement of one module.
@@ -119,10 +105,8 @@ type change struct {
 // another cause is an error.
 func Tidy(p sio.Programs, env map[string]string) ([]msg.Finding, error) {
 	if !p.OnPath("go", env) {
-		return []msg.Finding{{Type: "finding", V: 1, ID: TidyRule + "@" + goMod + "#skipped", Rule: TidyRule,
-			Severity: "information", Path: goMod, Cause: "Go is not installed: the dependency check is skipped",
-			Expectation: "Go runs go mod tidy -diff on go.mod", Remedy: "install Go, then run the check again",
-			Link: "se help " + TidyRule}}, nil
+		return []msg.Finding{store.New(TidyRule, "information", goMod, 0, "skipped", "Go is not installed: the dependency check is skipped",
+			"Go runs go mod tidy -diff on go.mod", "install Go, then run the check again")}, nil
 	}
 	r, err := p.Sealed("go", []string{"mod", "tidy", "-diff"}, "")
 	if err != nil {
@@ -146,28 +130,23 @@ func Tidy(p sio.Programs, env map[string]string) ([]msg.Finding, error) {
 }
 
 // changes reads the +/- lines of the diff of go.mod, one change for each module, in the order of the diff.
-func changes(diff string) []change {
-	var order []string
-	by := map[string]*change{}
+func changes(diff string) (out []*change) {
 	for _, l := range strings.Split(diff, "\n") {
 		if strings.HasPrefix(l, "---") || strings.HasPrefix(l, "+++") || len(l) < 2 || (l[0] != '-' && l[0] != '+') {
 			continue
 		}
-		code, comment, _ := strings.Cut(l[1:], "//")
-		f := strings.Fields(code)
+		f, ind := requirement(l[1:])
 		if len(f) < 2 {
 			continue // a line of go, module, a bracket
 		}
 		if f[0] == "require" {
 			f = f[1:]
 		}
-		c := by[f[0]]
-		if c == nil {
-			c = &change{module: f[0]}
-			by[f[0]] = c
-			order = append(order, f[0])
+		i := slices.IndexFunc(out, func(c *change) bool { return c.module == f[0] })
+		if i < 0 {
+			i, out = len(out), append(out, &change{module: f[0]})
 		}
-		ind := strings.HasPrefix(strings.TrimSpace(comment), "indirect")
+		c := out[i]
 		if l[0] == '-' {
 			c.gone = true
 			if !c.added {
@@ -177,14 +156,10 @@ func changes(diff string) []change {
 			c.added, c.indirect = true, ind
 		}
 	}
-	out := make([]change, 0, len(order))
-	for _, m := range order {
-		out = append(out, *by[m])
-	}
 	return out
 }
 
-func tidyFinding(c change) msg.Finding {
+func tidyFinding(c *change) msg.Finding {
 	var cause, remedy string
 	switch {
 	case c.gone && c.added && c.indirect:
@@ -200,5 +175,5 @@ func tidyFinding(c change) msg.Finding {
 	if c.gone && !c.added {
 		remedy = "run go mod tidy to drop " + c.module + " from go.mod"
 	}
-	return finding(TidyRule, c.module, cause, "go mod tidy leaves go.mod as it is", remedy)
+	return store.New(TidyRule, "error", goMod, 0, c.module, cause, "go mod tidy leaves go.mod as it is", remedy)
 }

@@ -2,10 +2,13 @@
 # alone (MOD2 #2863) once it has none: what it needs of another module it asks over the hub, and what is no behaviour goes
 # to the kit (se/internal/module, msg, io). TestTheImportsBetweenModulesOnlyShrink holds the list to the code.
 
+# circle: the links that still close a circle of folders (TestNoFoldersNeedEachOther). Never add one: move the question into a package below
+# both, or hand the answer in where cmd/se puts the parts together. A link that is gone comes off.
+circle: []
+
 imports:
   agent:
     - internal/cli
-    - internal/install
     - internal/learn
     - internal/lsp
     - internal/sentinel
@@ -30,9 +33,7 @@ imports:
     - std
   learn:
     - internal/cli
-    - internal/install
     - internal/private
-    - internal/sentinel/shell
   pages:
     - internal/help
     - internal/process/processname
@@ -46,7 +47,6 @@ imports:
     - internal/work/state
     - std
   sedoc:
-    - internal/settings/component
     - internal/work/output
   sentinel:
     - internal/agent
@@ -64,6 +64,7 @@ imports:
     - internal/sedoc
     - internal/settings
     - internal/state
+    - internal/state/githook
     - internal/vc
     - internal/vc/idform
     - internal/vc/toperson
@@ -74,7 +75,6 @@ imports:
     - std
   settings:
     - internal/cli
-    - internal/install
     - internal/items/filter
     - internal/learn/oplog
     - internal/process
@@ -86,6 +86,13 @@ imports:
   shell:
     - internal/agent/part
     - internal/checks
+    - internal/checks/edits
+    - internal/checks/itemlist
+    - internal/checks/looks
+    - internal/checks/prose
+    - internal/checks/store
+    - internal/checks/takes
+    - internal/checks/worktree
     - internal/delegate
     - internal/help
     - internal/install
@@ -99,6 +106,7 @@ imports:
     - internal/learn/retro
     - internal/log
     - internal/mcp
+    - internal/mcp/follow
     - internal/pages
     - internal/pages/data
     - internal/pages/forms
@@ -108,7 +116,10 @@ imports:
     - internal/sedoc/part
     - internal/sentinel/part
     - internal/settings
+    - internal/settings/component
     - internal/state
+    - internal/state/githook
+    - internal/state/session
     - internal/testsel
     - internal/testsel/part
     - internal/toolfile

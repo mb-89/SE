@@ -28,7 +28,7 @@ const Instance = agentname.ModuleName
 // Owner is the element that writes the feed (files.Default).
 const Owner = agentname.ModuleName
 
-// File is the feed: the band's input, in the project. The mod reads it; only Refresh writes it.
+// File is the feed: the band's input, in the project. The mod reads it; only Writer.Refresh writes it.
 const File = ".se/status.json"
 
 // The values the band reads.
@@ -82,12 +82,7 @@ func Render(state, record sio.Value) (Feed, error) {
 			}
 		}
 	}
-	var s *msg.State
-	for _, m := range state.Messages {
-		if st, ok := m.(*msg.State); ok {
-			s = st
-		}
-	}
+	s := tally.StateOf(state)
 	if s == nil || !state.Provided {
 		return f, nil
 	}
@@ -102,45 +97,45 @@ func Render(state, record sio.Value) (Feed, error) {
 		f.Step = msg.NoMarker
 		return f, nil
 	}
+	b, err := json.Marshal(s.Values) // a writer in this process has its own types for a count, a list and a map; JSON gives one form for all
+	if err != nil {
+		return f, err
+	}
+	values := map[string]any{}
+	_ = json.Unmarshal(b, &values)
 	for _, k := range Letters() {
-		if n, ok := count(s.Values[k]); ok {
-			f.Counts[k] = n
+		if n, ok := values[k].(float64); ok && n >= 0 && n == math.Trunc(n) { // "?" is not known
+			f.Counts[k] = int(n)
 		}
 	}
-	_, f.Part = s.Values["part"]
-	if s.Values["flow"] == true {
+	_, f.Part = values["part"]
+	if values["flow"] == true {
 		f.Step = Flow
-	} else if step, ok := s.Values["step"]; ok {
+	} else if step, ok := values["step"]; ok {
 		f.Step = fmt.Sprint(step)
-	} else if allGreen(s.Values["steps"]) {
+	} else if allGreen(values["steps"]) {
 		f.Step = "every step is green"
 	}
-	if old := texts(s.Values["out_of_date"]); len(old) > 0 {
-		f.Step = strings.TrimPrefix(f.Step+"; out of date: "+strings.Join(old, ", "), "; ")
+	var old []string
+	steps, _ := values["out_of_date"].([]any)
+	for _, step := range steps {
+		old = append(old, fmt.Sprint(step))
+	}
+	if len(old) > 0 {
+		f.say("out of date: " + strings.Join(old, ", "))
 	}
 	return f, nil
 }
 
-// allGreen says whether v, the state of each step, has steps and each is green. The value is read as JSON gives it, or
-// as its writer made it.
+// allGreen says whether v, the state of each step, has steps and each is green.
 func allGreen(v any) bool {
-	switch m := v.(type) {
-	case map[string]string:
-		for _, s := range m {
-			if s != "green" {
-				return false
-			}
+	steps, _ := v.(map[string]any)
+	for _, s := range steps {
+		if s != "green" {
+			return false
 		}
-		return len(m) > 0
-	case map[string]any:
-		for _, s := range m {
-			if s != "green" {
-				return false
-			}
-		}
-		return len(m) > 0
 	}
-	return false
+	return len(steps) > 0
 }
 
 // Notes are what the band shows beside the values (AB5.7): a retro or a release is due. The daemon's part
@@ -159,21 +154,31 @@ func (n Notes) apply(f *Feed) {
 	if f.Step == msg.NoMarker {
 		return
 	}
-	for _, due := range []struct {
-		on   bool
-		what string
-	}{{n.ReleaseDue, "release due"}, {n.RetroDue, "retro due"}} {
-		if due.on {
-			f.Step = strings.TrimPrefix(f.Step+"; "+due.what, "; ")
-		}
+	if n.ReleaseDue {
+		f.say("release due")
+	}
+	if n.RetroDue {
+		f.say("retro due")
 	}
 }
 
-// Refresh reads work/state and install/record on h, writes the feed to fs and gives it, with the notes n on the band (AB5.7), as
-// it is at now. It writes only a feed that is not the one in fs: a write costs more than a read, most of all where a
+// say adds the text to the state text of line 2.
+func (f *Feed) say(text string) { f.Step = strings.TrimPrefix(f.Step+"; "+text, "; ") }
+
+// Writer writes the feed with the daemon's clock (AB5.4). Notes, when set, gives the
+// band's notes (AB5.7). Took, when set, gets each feed.
+type Writer struct {
+	Files Files
+	Clock interface{ Now() time.Time }
+	Notes func() Notes
+	Took  func(Feed)
+}
+
+// Refresh reads work/state and install/record on h and writes the feed with the notes, as it is at the writer's time. It writes only a
+// feed that is not the one in Files: a write costs more than a read, most of all where a
 // virus scanner reads each written file. With no hub, or a value it cannot read, the feed still holds SE's version, so
 // the band shows from the session start; the error says what failed.
-func Refresh(h sio.Hub, fs Files, now time.Time, n Notes) (Feed, error) {
+func (w *Writer) Refresh(h sio.Hub) error {
 	var state, record sio.Value
 	var errs []error
 	if h == nil {
@@ -184,82 +189,33 @@ func Refresh(h sio.Hub, fs Files, now time.Time, n Notes) (Feed, error) {
 		if state, err = p.Read(StateName); err != nil {
 			errs = append(errs, err)
 		}
-		for _, m := range state.Messages {
-			if s, ok := m.(*msg.State); ok {
-				errs = append(errs, tally.Critical(p, s))
-			}
+		if s := tally.StateOf(state); s != nil {
+			errs = append(errs, tally.Critical(p, s))
 		}
 		if record, err = p.Read(RecordName); err != nil {
 			errs = append(errs, err)
 		}
 	}
 	f, err := Render(state, record)
-	n.apply(&f)
-	for _, m := range state.Messages {
-		if s, ok := m.(*msg.State); ok {
-			if text, age := tally.QueueAge(s, now); age >= oldQueue {
-				f.Step = strings.TrimPrefix(f.Step+"; "+text, "; ")
-			}
-		}
-	}
 	errs = append(errs, err)
-	b, _ := json.Marshal(f)
-	if old, err := fs.Read(File); err == nil && bytes.Equal(old, b) {
-		return f, errors.Join(errs...)
-	}
-	if err := fs.Write(File, b, Owner); err != nil {
-		errs = append(errs, err)
-	}
-	return f, errors.Join(errs...)
-}
-
-// Writer writes the feed with the daemon's clock (AB5.4). A nil Writer writes nothing. Notes, when set, gives the
-// band's notes (AB5.7). Took, when set, gets each feed.
-type Writer struct {
-	Files Files
-	Clock interface{ Now() time.Time }
-	Notes func() Notes
-	Took  func(Feed)
-}
-
-// Refresh writes the feed from h at the writer's time.
-func (w *Writer) Refresh(h sio.Hub) error {
 	var n Notes
 	if w.Notes != nil {
 		n = w.Notes()
 	}
-	f, err := Refresh(h, w.Files, w.Clock.Now(), n)
+	n.apply(&f)
+	if s := tally.StateOf(state); s != nil {
+		if text, age := tally.QueueAge(s, w.Clock.Now()); age >= oldQueue {
+			f.say(text)
+		}
+	}
+	b, _ := json.Marshal(f)
+	if old, err := w.Files.Read(File); err != nil || !bytes.Equal(old, b) {
+		errs = append(errs, w.Files.Write(File, b, Owner))
+	}
 	if w.Took != nil {
 		w.Took(f)
 	}
-	return err
-}
-
-// count gives a count of work/state as a number; "?" or anything else is not known.
-func count(v any) (int, bool) {
-	switch n := v.(type) {
-	case int:
-		return n, n >= 0
-	case int64:
-		return int(n), n >= 0
-	case float64:
-		return int(n), n >= 0 && n == math.Trunc(n)
-	}
-	return 0, false
-}
-
-// texts gives a list value as texts.
-func texts(v any) []string {
-	var out []string
-	switch l := v.(type) {
-	case []string:
-		out = l
-	case []any:
-		for _, x := range l {
-			out = append(out, fmt.Sprint(x))
-		}
-	}
-	return out
+	return errors.Join(errs...)
 }
 
 //go:embed mod/hooks mod/types

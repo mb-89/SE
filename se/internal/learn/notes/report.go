@@ -18,6 +18,7 @@ import (
 	sio "se/internal/io/port"
 	"se/internal/keep"
 	"se/internal/msg"
+	"se/internal/msg/openpoint"
 	"se/internal/private"
 )
 
@@ -193,7 +194,7 @@ func (e Entry) problems(table []Disposition) []string {
 		}
 	}
 	if d.Name == OpenPoint && len(out) == 0 {
-		out = e.point("OP1").Faults()
+		out = openpoint.Faults(e.point("OP1"))
 	}
 	return out
 }
@@ -234,7 +235,7 @@ func (r Report) Render() string {
 		}
 	}
 	if ps := r.Points(); len(ps) > 0 {
-		b.WriteString("\n## " + msg.PointsHeading + "\n\n" + msg.PointTable(ps))
+		b.WriteString("\n## " + openpoint.PointsHeading + "\n\n" + openpoint.PointTable(ps))
 	}
 	return b.String()
 }
@@ -277,7 +278,7 @@ func (r Report) With(file []byte, ids []string) ([]byte, error) {
 	f.Head = string(h)
 	lines, eol := strings.SplitAfter(f.Body, "\n"), keep.EOL(f.Open)
 	text = keep.Like(f.Open, text)
-	if at := slices.IndexFunc(lines, func(l string) bool { return strings.TrimSpace(l) == "## "+msg.PointsHeading }); at >= 0 {
+	if at := slices.IndexFunc(lines, func(l string) bool { return strings.TrimSpace(l) == "## "+openpoint.PointsHeading }); at >= 0 {
 		f.Body = strings.Join(lines[:at], "") + text + strings.Join(lines[at:], "")
 	} else {
 		if f.Body != "" && !strings.HasSuffix(f.Body, "\n") {
@@ -322,7 +323,7 @@ func Parse(text string) (Report, error) {
 	r := Report{Package: f.Package, At: f.At}
 	var cur *Entry
 	for i, line := range strings.Split(keep.LF(c.Body), "\n") {
-		if strings.TrimSpace(line) == "## "+msg.PointsHeading { // SE makes this part from the entries
+		if strings.TrimSpace(line) == "## "+openpoint.PointsHeading { // SE makes this part from the entries
 			break
 		}
 		if id, ok := strings.CutPrefix(line, "## "); ok {

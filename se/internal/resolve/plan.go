@@ -12,6 +12,7 @@ import (
 	"se/internal/api/phrase"
 	"se/internal/errid"
 	"se/internal/msg"
+	"se/internal/msg/wiring"
 )
 
 // Self is the component every project has: SE itself. Its modules are the built-in ones (MOD1.2 P1).
@@ -22,7 +23,7 @@ var linkForm = regexp.MustCompile(`^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$`)
 
 // Plan is the result of a check that passed: the wiring, the modules it loads, and the info findings.
 type Plan struct {
-	Wiring  *msg.Wiring
+	Wiring  *wiring.Wiring
 	Modules []*Manifest
 	Info    []*msg.Refusal // resolve.link.direct, one per direct link
 }
@@ -49,7 +50,7 @@ func ReadProject(data []byte) (Project, error) {
 
 // Check builds the wiring of the modules for the project, by the names of the catalog. It is pure: it gives a plan,
 // or every error and no plan (MOD1 D10). Each module with ports is a candidate (MOD1.2 P1).
-func Check(p Project, names msg.Names, modules []*Manifest) (*Plan, []*msg.Refusal) {
+func Check(p Project, names wiring.Names, modules []*Manifest) (*Plan, []*msg.Refusal) {
 	var errs, info []*msg.Refusal
 	noPort := func(cause, exp, remedy string) {
 		errs = append(errs, msg.Refuse(errid.ResolveLinkUnknown, "se.yaml "+cause+", but no candidate module has that port", exp, remedy+", or add the module to components"))
@@ -82,9 +83,9 @@ func Check(p Project, names msg.Names, modules []*Manifest) (*Plan, []*msg.Refus
 			noPort("connects "+key, "components.se.connect names <module>.<port> of a module of the project", "correct the key")
 		}
 	}
-	var decls []msg.Decl
+	var decls []wiring.Decl
 	for _, m := range cands {
-		d := msg.Decl{Instance: m.Element}
+		d := wiring.Decl{Instance: m.Element}
 		for _, local := range slices.Sorted(maps.Keys(m.Ports)) {
 			pt := m.Ports[local]
 			key := m.Element + "." + local
@@ -104,14 +105,14 @@ func Check(p Project, names msg.Names, modules []*Manifest) (*Plan, []*msg.Refus
 						"prefer a standard name in connect:"))
 				}
 			}
-			d.Ports = append(d.Ports, msg.PortDecl{Name: local, Spec: pt.Port, Relies: pt.Relies, Names: ns,
+			d.Ports = append(d.Ports, wiring.PortDecl{Name: local, Spec: pt.Port, Relies: pt.Relies, Names: ns,
 				Optional: pt.Optional})
 		}
 		d.Ports = append(d.Ports, shown(m, d, modules, names)...)
 		decls = append(decls, d)
 	}
-	w, err := msg.BuildWiring(decls, names)
-	if r, ok := err.(*msg.WiringRefused); ok {
+	w, err := wiring.BuildWiring(decls, names)
+	if r, ok := err.(*wiring.WiringRefused); ok {
 		for _, f := range r.Faults {
 			errs = append(errs, fault(f))
 		}
@@ -126,32 +127,32 @@ func Check(p Project, names msg.Names, modules []*Manifest) (*Plan, []*msg.Refus
 
 // shown gives the ports by which the module m, declared as d, asks the requests of the commands that it shows
 // (Manifest.Shows), without those that it has a port for. So a new command needs no change of the modules that show it.
-func shown(m *Manifest, d msg.Decl, modules []*Manifest, names msg.Names) []msg.PortDecl {
-	var out []msg.PortDecl
-	has := func(ps []msg.PortDecl, request string) bool {
-		return slices.ContainsFunc(ps, func(p msg.PortDecl) bool { return slices.Contains(p.Names, request) })
+func shown(m *Manifest, d wiring.Decl, modules []*Manifest, names wiring.Names) []wiring.PortDecl {
+	var out []wiring.PortDecl
+	has := func(ps []wiring.PortDecl, request string) bool {
+		return slices.ContainsFunc(ps, func(p wiring.PortDecl) bool { return slices.Contains(p.Names, request) })
 	}
 	for _, x := range modules {
 		for _, c := range x.Commands {
 			n, ok := names[c.Request]
-			if !ok || n.Kind != msg.KindRequest || !slices.ContainsFunc(m.Shows, func(place string) bool { _, in := c.Places[place]; return in }) ||
+			if !ok || n.Kind != wiring.KindRequest || !slices.ContainsFunc(m.Shows, func(place string) bool { _, in := c.Places[place]; return in }) ||
 				has(d.Ports, c.Request) || has(out, c.Request) {
 				continue
 			}
-			out = append(out, msg.PortDecl{Name: "command-" + strings.ReplaceAll(c.Request, "/", "-"),
-				Spec: string(msg.DirCall) + " " + n.Type + " " + n.Answers, Names: []string{c.Request}, Optional: true})
+			out = append(out, wiring.PortDecl{Name: "command-" + strings.ReplaceAll(c.Request, "/", "-"),
+				Spec: string(wiring.DirCall) + " " + n.Type + " " + n.Answers, Names: []string{c.Request}, Optional: true})
 		}
 	}
 	return out
 }
 
 // fault gives the refusal of one fault of the wiring, with the resolver's ID.
-func fault(f msg.Fault) *msg.Refusal {
+func fault(f wiring.Fault) *msg.Refusal {
 	r := f.Refusal
 	r.Cause = f.At + ": " + r.Cause
 	r.ID = errid.ResolvePortBad
-	if id, ok := map[msg.FaultKind]errid.ID{msg.TwoLeads: errid.ResolveWriterTwo, msg.NoLead: errid.ResolveNameMissing,
-		msg.Mismatch: errid.ResolveTypeMismatch, msg.NoSuch: errid.ResolveNameUnknown}[f.Kind]; ok {
+	if id, ok := map[wiring.FaultKind]errid.ID{wiring.TwoLeads: errid.ResolveWriterTwo, wiring.NoLead: errid.ResolveNameMissing,
+		wiring.Mismatch: errid.ResolveTypeMismatch, wiring.NoSuch: errid.ResolveNameUnknown}[f.Kind]; ok {
 		r.ID = id
 	}
 	return &r
@@ -159,7 +160,7 @@ func fault(f msg.Fault) *msg.Refusal {
 
 // Reload checks the project again (MOD1 D11). On success it gives the new plan; on errors it gives the old plan
 // and the errors, so the running system stays.
-func Reload(old *Plan, p Project, names msg.Names, modules []*Manifest) (*Plan, []*msg.Refusal) {
+func Reload(old *Plan, p Project, names wiring.Names, modules []*Manifest) (*Plan, []*msg.Refusal) {
 	plan, errs := Check(p, names, modules)
 	if len(errs) > 0 {
 		return old, errs
@@ -168,7 +169,7 @@ func Reload(old *Plan, p Project, names msg.Names, modules []*Manifest) (*Plan, 
 }
 
 // BuiltinPlan gives the plan of the built-in modules (se.Modules) for an empty project.
-func BuiltinPlan(names msg.Names) (*Plan, []*msg.Refusal) {
+func BuiltinPlan(names wiring.Names) (*Plan, []*msg.Refusal) {
 	ms, err := Load(Builtin())
 	if err != nil {
 		return nil, []*msg.Refusal{msg.Refuse(errid.ResolvePortBad, err.Error(), "the built-in modules load",

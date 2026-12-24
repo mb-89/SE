@@ -1,18 +1,14 @@
-// Package part is the part of the clock module (MOD1.16). It is a package of its own: the module host uses the clock.
+// Package part is the part of the clock module (MOD1.16). It is a package of its own: the module host uses the clock, and the clock knows no host.
 package part
 
 import (
 	"se/internal/io/clock"
 	sio "se/internal/io/port"
-	"se/internal/module/host"
 )
 
-// Run is the part of the clock module (MOD1.16): it writes clock/minute in each workspace. The writers stop with their
-// workspaces.
-func Run(h host.Host) (func(), error) {
-	h.Each(Minutes(clock.Real{}))
-	return func() {}, nil
-}
+// Run is the part of the clock module (MOD1.16): it writes clock/minute in each workspace that each hands out (host.Host.Each). The
+// writers stop with their workspaces.
+func Run(each func(start func(top string, h sio.Hub) (stop func()))) { each(Minutes(clock.Real{})) }
 
 // Minutes gives the starter of the clock part: clock/minute on the bus of each workspace, on the clock c (CL1),
 // until its stop. It is the one writer of clock/minute in a running SE.

@@ -117,7 +117,7 @@ func TestRealGitStopsWhatADeadSentinelLetsPass(t *testing.T) {
 	defer func() { close(end); <-ended }()
 	time.Sleep(100 * time.Millisecond)
 	for line, rule := range map[string]string{"git push -q origin HEAD:main": "git.push-dev", "git push -q -f origin work": "git.force-push", "git push -q origin :release": "git.push-release",
-		"git push -q origin --delete work": "git.force-push", "git commit -q -m handover": "git.handover"} {
+		"git push -q origin --delete work": "git.delete-branch", "git -c se.why=x push -q origin :work": "git.delete-branch", "git commit -q -m handover": "git.handover"} {
 		if got := r.post(r.proj, "PreToolUse", "Bash", map[string]any{"command": line}); !strings.Contains(got, "not checked") {
 			t.Errorf("%s with a dead sentinel: %.300s; want it to pass with the word that nobody checked it", line, got)
 		}
@@ -130,6 +130,137 @@ func TestRealGitStopsWhatADeadSentinelLetsPass(t *testing.T) {
 	}
 	if out, ok := sh("1", "git push -q origin HEAD:refs/heads/other"); !ok {
 		t.Errorf("a push of a work branch: %s", out)
+	}
+}
+
+// SE_REAL=1: an agent deletes branches on the remote. What is merged, or on another branch too, goes; other work stops once with what would be
+// lost, and goes with a reason, which the person then reads in a note. A push that gives such a branch another history is refused.
+func TestRealAnAgentDeletesABranchThatNobodyNeeds(t *testing.T) {
+	r := newFaultRig(t)
+	far := filepath.ToSlash(filepath.Join(filepath.Dir(r.proj), "far.git"))
+	sh := func(agent, line string) (string, bool) {
+		c := exec.Command("sh", "-c", line)
+		c.Dir = r.proj
+		c.Env = append(slices.Clone(r.env), "CLAUDECODE="+agent, "CLAUDE_CODE_SESSION_ID="+agent, "CLAUDE_CODE_CHILD_SESSION="+agent, "GIT_AUTHOR_NAME=Ann", "GIT_AUTHOR_EMAIL=t@example.com", "GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@example.com")
+		out, err := c.CombinedOutput()
+		return string(out), err == nil
+	}
+	if out, ok := sh("", "git checkout -q -B main && git add se.yaml && git commit -q -m first && git init -q --bare -b main '"+far+"' && git remote add origin '"+far+"' && git push -q origin main main:merged &&"+
+		" git checkout -q -b old && git commit -q --allow-empty -m one && git push -q origin old old:copy old:gone old:gone2 && git commit -q --allow-empty -m two && git push -q origin old:own old:own2 &&"+
+		" git checkout -q -b new main && git commit -q --allow-empty -m new"); !ok {
+		t.Fatal(out)
+	}
+	has := func(b string) bool { out, _ := sh("", "git ls-remote --heads '"+far+"' "+b); return out != "" }
+	if out, ok := sh("1", "git push -q origin :merged"); !ok || strings.Contains(out, "se: ") || has("merged") {
+		t.Errorf("a merged branch: %v %s; want it to go with no word", ok, out)
+	}
+	if out, ok := sh("1", "git push -q origin --delete gone gone2"); !ok || !strings.Contains(out, "nothing is lost") || has("gone") || has("gone2") {
+		t.Errorf("work that is on copy too: %v %s", ok, out)
+	}
+	out, ok := sh("1", "git push -q origin :own :own2")
+	t.Log(out)
+	if ok || !strings.Contains(out, "own has 1 commit by Ann, 0 days old; own2 has 1 commit") || !strings.Contains(out, "-c se.why=") || !has("own") || !has("own2") {
+		t.Errorf("work that is nowhere else: %v %s; want it stopped", ok, out)
+	}
+	if out, ok := sh("1", "git push -q origin :own :own2 && git push -q origin new:own"); ok || !has("own") {
+		t.Errorf("a forced push in two steps: %v %s", ok, out)
+	}
+	id, _ := sh("", "git rev-parse old")
+	id = strings.TrimSpace(id)
+	out, ok = sh("1", `git -c se.why="the idea was dropped" push -q origin --delete own own2`)
+	t.Log(out)
+	if !ok || !strings.Contains(out, "noted for the person") || has("own") || has("own2") {
+		t.Errorf("with a reason: %v %s", ok, out)
+	}
+	if out := r.run("status"); !strings.Contains(out, "N 1 ") {
+		t.Errorf("the count of the bar: %s", out)
+	}
+	_ = r.run("retro")
+	shown := false
+	reports, _ := filepath.Glob(filepath.Join(r.proj, ".se", "retros", "retro-1", "*"))
+	for _, p := range reports {
+		b, _ := os.ReadFile(p)
+		shown = shown || strings.Contains(string(b), "own (commit "+id) && strings.Contains(string(b), "the idea was dropped")
+	}
+	if !shown {
+		t.Errorf("no report of the retro shows the note: %q", reports)
+	}
+	out, ok = sh("1", "git push -q origin new:own")
+	t.Log(out)
+	if ok || !strings.Contains(out, "git.force-push") || !strings.Contains(out, "another history") || has("own") {
+		t.Errorf("the branch comes back with another history: %v %s; want it refused", ok, out)
+	}
+	if out, ok := sh("1", "git branch -q -D old && git gc -q --prune=now && git push -q origin "+id+":refs/heads/own"); !ok || !has("own") {
+		t.Errorf("the branch comes back as it was: %v %s", ok, out)
+	}
+}
+
+// SE_REAL=1: the pull requests of the remote, as GitHub keeps them, decide too; a remote that does not say them stops the push, and none waits
+// for ever. An address with a sign-in leaves it nowhere.
+func TestRealADeletionAsksForThePullRequests(t *testing.T) {
+	r := newFaultRig(t)
+	far := filepath.ToSlash(filepath.Join(filepath.Dir(r.proj), "far.git"))
+	sh := func(agent, line string) (string, bool) {
+		c := exec.Command("sh", "-c", line)
+		c.Dir = r.proj
+		c.Env = append(slices.Clone(r.env), "CLAUDECODE="+agent, "CLAUDE_CODE_SESSION_ID="+agent, "CLAUDE_CODE_CHILD_SESSION="+agent, "GIT_AUTHOR_NAME=Ann", "GIT_AUTHOR_EMAIL=t@example.com", "GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@example.com")
+		out, err := c.CombinedOutput()
+		return string(out), err == nil
+	}
+	if out, ok := sh("", "git checkout -q -B main && git add se.yaml && git commit -q -m first && git init -q --bare -b main '"+far+"' && git remote add origin '"+far+"' && git push -q origin main &&"+
+		" for b in open shut plain slow far; do git checkout -q -b $b main && git commit -q --allow-empty -m $b && git push -q origin $b || exit 1; done &&"+
+		" git -C '"+far+"' update-ref refs/pull/12/head open && git -C '"+far+"' update-ref refs/pull/12/merge main && git -C '"+far+"' update-ref refs/pull/7/head shut &&"+
+		" git config url.'"+far+"'.insteadOf https://ann:s3cr3tword@example.invalid/far.git"); !ok {
+		t.Fatal(out)
+	}
+	has := func(b string) bool {
+		out, _ := sh("", "git ls-remote '"+far+"' refs/heads/"+b)
+		return out != ""
+	}
+	out, ok := sh("1", "git -c se.why=old push -q origin :open")
+	t.Log(out)
+	if ok || !strings.Contains(out, "open, the branch of the open pull request #12") || !has("open") {
+		t.Errorf("an open pull request: %v %s", ok, out)
+	}
+	out, ok = sh("1", "git push -q origin :shut")
+	t.Log(out)
+	if ok || !strings.Contains(out, "pull request #7, perhaps open") || !has("shut") {
+		t.Errorf("one that is perhaps open: %v %s", ok, out)
+	}
+	if out, ok := sh("1", "git -c se.why=closed push -q origin :shut"); !ok || has("shut") {
+		t.Errorf("with a reason: %v %s", ok, out)
+	}
+	const address = "https://ann:s3cr3tword@example.invalid/far.git"
+	out, ok = sh("1", "git push -q "+address+" :far")
+	t.Log(out)
+	if ok || strings.Contains(out, "s3cr3tword") || !strings.Contains(out, "push 'https://example.invalid/far.git' --delete far") {
+		t.Errorf("an address with a sign-in: %v %s", ok, out)
+	}
+	if out, ok := sh("1", "git -c se.why=x push -q "+address+" :far"); !ok || strings.Contains(out, "s3cr3tword") || has("far") {
+		t.Errorf("an address with a sign-in, with a reason: %v %s", ok, out)
+	}
+	_ = r.run("retro")
+	_ = filepath.WalkDir(filepath.Dir(r.proj), func(p string, d os.DirEntry, err error) error {
+		if err == nil && d.Type().IsRegular() && filepath.Base(p) != "config" { // the setting of the test itself
+			if b, _ := os.ReadFile(p); strings.Contains(string(b), "s3cr3tword") {
+				t.Errorf("%s holds the sign-in", p)
+			}
+		}
+		return nil
+	})
+	if out, ok := sh("", "git config remote.origin.uploadpack 'sleep 60; git-upload-pack'"); !ok {
+		t.Fatal(out)
+	}
+	out, ok = sh("1", "git -c se.why=x push -q origin :slow")
+	t.Log(out)
+	if ok || !strings.Contains(out, "did not say it") || !strings.Contains(out, "did not end in time") || !has("slow") {
+		t.Errorf("a remote that takes its time: %v %s", ok, out)
+	}
+	if out, ok := sh("", "git config --unset remote.origin.uploadpack && rm .git/hooks/pre-push && echo '#!/bin/sh' > .git/hooks/pre-push && chmod +x .git/hooks/pre-push"); !ok {
+		t.Fatal(out)
+	}
+	if got := r.post(r.proj, "PreToolUse", "Bash", map[string]any{"command": "git push origin --delete plain"}); got != "deny" {
+		t.Errorf("past the repository's own hook: %s", got)
 	}
 }
 

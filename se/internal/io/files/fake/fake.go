@@ -3,6 +3,7 @@ package fake
 
 import (
 	"bytes"
+	"fmt"
 	"maps"
 	"path"
 	"slices"
@@ -19,6 +20,7 @@ import (
 type Files struct {
 	owns.Rules
 	m     map[string][]byte // a folder that Mkdir made ends in "/"
+	ticks map[string]int    // how often each file and folder changed: Stamp
 	links map[string]string // absolute link path to its absolute target: Link
 	base  string            // the folder of the repository in the map ("" for the root): At
 	mu    *sync.Mutex       // Update's lock; its change may call the fake
@@ -33,7 +35,7 @@ type Files struct {
 }
 
 func New(r owns.Rules) *Files {
-	f := &Files{Rules: r, m: map[string][]byte{}, links: map[string]string{}, mu: &sync.Mutex{},
+	f := &Files{Rules: r, m: map[string][]byte{}, ticks: map[string]int{}, links: map[string]string{}, mu: &sync.Mutex{},
 		disk: &sync.RWMutex{}}
 	f.Resolve = f.resolve
 	return f
@@ -104,7 +106,7 @@ func (f *Files) At(dir string) (*Files, error) {
 	if r.Repo != "" {
 		r.Repo = path.Join(r.Repo, q)
 	}
-	return &Files{Rules: r, m: f.m, links: f.links, base: f.key(q, in), mu: f.mu, disk: f.disk, Repos: f.Repos, Missing: f.Missing, Over: f.Over}, nil
+	return &Files{Rules: r, m: f.m, ticks: f.ticks, links: f.links, base: f.key(q, in), mu: f.mu, disk: f.disk, Repos: f.Repos, Missing: f.Missing, Over: f.Over}, nil
 }
 
 func (f *Files) In(dir string) (sio.Files, error) { return f.At(dir) }
@@ -151,6 +153,28 @@ func (f *Files) Look(p string, most int) (int64, []byte, error) {
 	}
 	b, err := f.Read(p)
 	return int64(len(b)), b[:min(len(b), most)], err
+}
+
+// Stamp: see sio.Files.
+func (f *Files) Stamp(p string) (string, error) {
+	q, err := f.at(p)
+	if err != nil {
+		return "", err
+	}
+	f.disk.RLock()
+	defer f.disk.RUnlock()
+	if _, file := f.m[q]; !file && q != "." && !f.isDir(q) {
+		return "", fmt.Errorf("stamp %s: %w", p, sio.ErrNotFound)
+	}
+	return fmt.Sprint(f.ticks[q], " ", len(f.m[q])), nil
+}
+
+// changes counts a change of the file or the folder q, and one of each folder above it where the name came or went (f.disk held).
+func (f *Files) changes(q string, name bool) {
+	for f.ticks[q]++; name && q != "." && q != "/"; {
+		q = path.Dir(q)
+		f.ticks[q]++
+	}
 }
 
 func (f *Files) Write(p string, data []byte, by string) error {
@@ -227,6 +251,8 @@ func (f *Files) put(q string, data []byte) error {
 	if f.isDir(q) {
 		return &sio.Refused{Msg: q + " is a directory"}
 	}
+	_, was := f.m[q]
+	f.changes(q, !was)
 	f.m[q] = append([]byte(nil), data...)
 	return nil
 }
@@ -287,6 +313,7 @@ func (f *Files) Mkdir(p string) error {
 	if _, ok := f.m[q]; ok {
 		return &sio.Refused{Msg: q + " is a file"}
 	}
+	f.changes(q, true)
 	for d := q; d != "." && d != "/"; d = path.Dir(d) {
 		f.m[d+"/"] = nil
 	}
@@ -309,6 +336,7 @@ func (f *Files) Remove(p, by string) error {
 		}
 		delete(f.m, k+"/")
 	}
+	f.changes(k, true)
 	delete(f.m, k)
 	return nil
 }
@@ -321,7 +349,14 @@ func (f *Files) RemoveAll(dir, by string) error {
 	}
 	f.disk.Lock()
 	defer f.disk.Unlock()
-	maps.DeleteFunc(f.m, func(q string, _ []byte) bool { return q == k || strings.HasPrefix(q, k+"/") })
+	in := func(q string) bool { return q == k || strings.HasPrefix(q, k+"/") }
+	for q := range f.m {
+		if in(q) {
+			f.changes(strings.TrimSuffix(q, "/"), true)
+		}
+	}
+	f.changes(k, true)
+	maps.DeleteFunc(f.m, func(q string, _ []byte) bool { return in(q) })
 	return nil
 }
 
@@ -330,6 +365,7 @@ func (f *Files) Delete(p string) {
 	if q, err := f.at(p); err == nil {
 		f.disk.Lock()
 		defer f.disk.Unlock()
+		f.changes(q, true)
 		delete(f.m, q)
 	}
 }

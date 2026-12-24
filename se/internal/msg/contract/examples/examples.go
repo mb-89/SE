@@ -1,4 +1,4 @@
-// Package examples joins the catalog of the contracts with the examples of each module, for the tests: SE embeds the catalog only.
+// Package examples joins the contracts with the examples of each module, for the tests: SE embeds the contracts only.
 package examples
 
 import (
@@ -31,12 +31,12 @@ func Files(root fs.FS) ([]contract.File, error) {
 	return files, nil
 }
 
-// Full compiles the catalog SE is built with and every examples file in root: the contracts with their examples, error
+// Full compiles the contracts SE is built with and every examples file in root: the contracts with their examples, error
 // cases and story lists.
 func Full(root fs.FS) (*contract.Checker, error) {
 	files, err := Files(root)
 	if err != nil {
 		return nil, err
 	}
-	return contract.CompileWith(msg.ContractsCUE, files)
+	return contract.CompileWith(msg.ContractsCUE, append(contract.Own(), files...))
 }

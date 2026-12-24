@@ -15,6 +15,7 @@
   from an import to a text, and no dependence on the value went away.
 - **The harm** of the one package: a change of `se cfg` reached 44 % of SE, because five modules read one constant or one file with it. Now it reaches 10 %.
 - **The one rule:** who only looks into a settings file imports the package that reads the file, not the owner.
+- **One order changed:** `se.local.yaml` with two faults, a key that does not belong there and an entry with no path, names the key first now (cfg-021). Before, the entry (cfg-022) came first where the key stands after `components` in the alphabet. Both are said, as before.
 - **What is lost:** nothing. The file `replay-is-handed-in.md` has the step that goes with it.
 - **Tests:** `components_test.go` moved with its code. The tests of `install` import `component` under the name `settings`.
 - **How it comes back:** move the files of the two folders up, and rename the package in the callers.

@@ -48,8 +48,9 @@ type graph struct {
 
 // Bare is a bare repository in memory: the far side of a remote.
 type Bare struct {
-	Refs    map[string]string // branch -> commit
-	Tags    map[string]string // tag -> commit: a pushed tag (git push <remote> <tag>)
+	Refs    map[string]string     // branch -> commit
+	Tags    map[string]string     // tag -> commit: a pushed tag (git push <remote> <tag>)
+	Pulls   map[string][]sio.Pull // commit -> its pull requests, as GitHub has them
 	refused bool
 	reason  string
 }
@@ -186,7 +187,7 @@ func (f *Fake) InitBare(url string) *Bare {
 }
 
 func (f *Fake) initBare(url string) *Bare {
-	b := &Bare{Refs: map[string]string{}, Tags: map[string]string{}}
+	b := &Bare{Refs: map[string]string{}, Tags: map[string]string{}, Pulls: map[string][]sio.Pull{}}
 	f.bares[path.Clean(url)] = b
 	return b
 }
@@ -545,11 +546,13 @@ func (f *Fake) before(id string) map[string][]byte {
 	return f.treeOf(slices.Concat(f.parents(id), []string{""})[0])
 }
 
-// reached gives the commits of the refs whose full name starts with prefix.
-func (f *Fake) reached(prefix string) map[string]bool {
+// reached gives the commits of the refs whose full name starts with prefix, but for those with the rest without.
+func (f *Fake) reached(prefix string, without ...string) map[string]bool {
 	all := map[string]bool{}
-	for _, tip := range f.under(prefix) {
-		maps.Copy(all, f.ancestors(tip))
+	for name, tip := range f.under(prefix) {
+		if !slices.Contains(without, name) {
+			maps.Copy(all, f.ancestors(tip))
+		}
 	}
 	return all
 }

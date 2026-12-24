@@ -1,4 +1,4 @@
-// Package chatwords names the chats of the harness: how a program is told its chat, and the folder of the transcripts of a project.
+// Package chatwords has the words that the harness and SE share for a chat: how a program is told its chat, the name of SE's agent, and the folder of the transcripts of a project.
 package chatwords
 
 import "regexp"

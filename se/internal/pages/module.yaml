@@ -6,7 +6,7 @@ commands:
   - name: cockpit
     purpose: open the cockpit
     replaces: ["look for the address of the page"]
-    help: Gives the link of the cockpit, se-flow's page for the project's cards ({cockpit}). It shows the queue, the plan and what waits for you.
+    help: Gives the link of the cockpit ({cockpit}).
     by-hand: {free: "it only opens a page"}
     places:
       shell: prints the link of the cockpit
@@ -16,7 +16,7 @@ commands:
   - name: snapshot
     purpose: make a page of SE as one file
     replaces: ["write a form with its fields and rules by hand"]
-    help: Writes a page of SE as one HTML file, which opens without a network, also on a phone. A Markdown document of the project, for example docs/shape.md, becomes a review copy - whoever gets it writes a comment beside each paragraph, without SE, and se form puts the comments of the returned file at their places. The page docs is the documentation of SE. The page process shows the state of each step and each gate. A page such as form-requirement is the form of a template. Whoever gets a form opens it in a browser, fills it without SE and without a network, and presses Save. SE asks first which item it is for, or new for something that is not there yet; --choices answers that. se form reads the filled file.
+    help: Writes a page of SE as one HTML file, which opens without a network, also on a phone. A Markdown document of the project, for example docs/shape.md, becomes a review copy; se help review copy says what to do with it. The page docs is the documentation of SE. The page process shows the state of each step and each gate. A page such as form-requirement is the form of a template. Whoever gets a form fills it in a browser, without SE, and presses Save. SE asks first which item it is for, or new for something that is not there yet; --choices answers that. se form reads the filled file.
     by-hand: {free: "a page by hand is a file like any other, so the sentinel cannot tell it"}
     places:
       shell: writes the file and prints its path, or what it needs to know first
@@ -32,18 +32,18 @@ commands:
         type: text
         help: the answers to what it asks, for example item=new or item=F12
   - name: form
-    purpose: take the answers of a form, or the comments of a review copy, that came back
-    replaces: ["copy the answers of a form into the document"]
-    help: Reads a review copy or a filled form page that came back. Each comment on a review copy becomes a note with the words that it is on, and stands at its place in the next copy. It names each comment whose place is gone, with the nearest one. No text of the document changes. Of a form, each good answer goes into the document or item that the form was made for, and each bad one is named with what is allowed there. A form for something new needs --to with its file. When somebody else changed the file since the form went out, each answer that they did not touch goes in; a value that both changed stays, and is named. A comment on the form is kept as a note. The same form can come back with its answers corrected.
+    purpose: let the person fill in a form, or take one that came back
+    replaces: ["copy the answers of a form into the document", "ask the person for each value in the chat"]
+    help: Gives the person a form for a document or an item, named by its file or its ID, or for something new, named by form-<template> with --to. On the computer of the person that is a link - they fill in the page and press Save, and the answers are in the document. The link works on this computer only, for two hours or until the form is complete. se form wait ends when they press Save. Where the browser of the person does not reach SE, as in a cloud session, it makes the form as a file and says so. It also reads a review copy or a filled form page that came back. Each comment on a review copy becomes a note with the words that it is on, and stands at its place in the next copy. It names each comment whose place is gone, with the nearest one. No text of the document changes. Of a form, each good answer goes into the document or item that the form was made for. Each bad one is named, with what is allowed there. A form for something new needs --to with its file. When somebody else changed the file since the form went out, each answer that they did not touch goes in. A value that both changed stays, and is named. A comment on the form is kept as a note. The same form can come back with its answers corrected.
     by-hand: {free: "an answer goes into a file that the agent may also write for another reason"}
     places:
-      shell: saves the good answers and prints a line for each bad one
-      tool: saves the good answers and names each bad one
+      shell: prints the link of the form, or saves the good answers of a filled one and prints a line for each bad one
+      tool: gives the link for the person and the command that waits for them, or saves the good answers of a filled one and names each bad one
     request: pages/form
     inputs:
       - name: file
         type: text
-        help: the form page or the review copy that came back
+        help: the document or item to fill in, by its file or its ID, or form-<template> for a new one; or the form page or the review copy that came back
         path: true
         positional: true
         required: true
@@ -51,6 +51,20 @@ commands:
         type: text
         help: the Markdown file of a new document or item, for example docs/store.md
         path: true
+  - name: form wait
+    purpose: wait until the person pressed Save on a form
+    replaces: ["ask the person whether the form is filled"]
+    help: Ends when the person presses Save on the form with this name, and says what was saved and what is still open. se form gives the name. It opens no page. Run it in the background, so that the work and the chat go on meanwhile. An agent goes on by itself when it ends. Nobody has to run it - the answers are in the document without it.
+    by-hand: {free: "it only waits"}
+    places:
+      shell: waits for the person, then prints what was saved and what is still open
+    request: pages/filled
+    inputs:
+      - name: key
+        type: text
+        help: the name of the wait, as se form gives it
+        positional: true
+        required: true
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
 gone: [5]
@@ -99,7 +113,7 @@ rules:
     fixed: what the command needs is not there
   - id: pag-009
     name: pages.form.changed
-    description: Somebody else changed the document or item since the form went out, so SE wrote none of the answers.
+    description: The document or item has another template now than its form, so SE wrote none of the answers.
     remedy: make a new form of it, and copy the answers over
     level: error
     fixed: the command stopped here, and nothing after it ran
@@ -139,14 +153,30 @@ rules:
     remedy: install both, and the style of the pages, with the commands that the line gives
     level: error
     fixed: what the command needs is not there
+  - id: pag-016
+    name: pages.form.closed
+    description: The form is closed. It is complete, its time is over, or SE started again since.
+    remedy: make a new one with se form and the document or the template
+    level: error
+    fixed: what the command needs is not there
+  - id: pag-017
+    name: pages.form.quiet
+    description: Nobody pressed Save on the form in its time.
+    remedy: ask the person whether they still want to fill it in, and give them a new link with se form
+    level: error
+    fixed: the command waits for a person, and none came
 help:
+  - topic: form
+    kind: term
+    text: "A form is a page on which you fill in a document, an item or a step yourself. Ask the agent for it, or run se form <document>. SE gives a link that works on this computer only. Press Save, and your answers are in the document and the agent goes on. In a cloud session the browser on your computer does not reach SE: you get the form as a file, fill it in, press Save, and put it into the chat. A form is no issue."
+    see: [form, snapshot]
   - topic: review copy
     kind: term
     text: "A review copy is a document of your project as one HTML file, for people without SE. Make it with se snapshot <document>, such as se snapshot docs/shape.md, and send the file. Each reader writes comments beside the paragraphs in a browser, saves, and sends the file back. Then se form <file> puts each comment at its place. In a session, ask the agent for it: export my design for a review."
     see: [snapshot, form]
   - topic: cockpit
     kind: term
-    text: The cockpit is the set of pages where you read and decide. Its pages are the queue, the trace, the plan, the progress map, the reviews and the settings view.
+    text: The cockpit is se-flow's page for the cards of your project, where you read and decide. It shows the queue, the plan and what waits for you.
     see: [cockpit]
 
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
@@ -165,7 +195,7 @@ io: # each outside thing that the module reads or changes, and what for
 proof: ["page button"]
 outside:
   obs: {what: "obs, obs-html and obs-html-style-generic (DEP6)"}
-  browser: {what: "the browser and its File System Access", nodoor: "SE starts no browser; a page saves itself"}
+  browser: {what: "the browser of the person, which the local port shows a form, and its File System Access"}
 ports:
   settings: {port: in settings, name: settings/effective}
   items: {port: in item, name: items/changed}
@@ -181,6 +211,9 @@ ports:
   open: {port: answer request answer, name: pages/open}
   snapshot: {port: answer request answer, name: pages/snapshot}
   form: {port: answer request answer, name: pages/form}
+  form-served: {port: answer request answer, name: pages/served}
+  form-filled: {port: answer request answer, name: pages/filled}
+  door: {port: call request answer, name: door/page}
   doc-get: {port: call request answer, name: doc/get}
   doc-create: {port: call request answer, name: doc/create}
   doc-patch: {port: call request answer, name: doc/patch}
@@ -195,7 +228,7 @@ ports:
   log: {port: call log answer, name: log/append}
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.
-code: [internal/pages, process/pages]
+code: [internal/pages]
 
 # The paths the module owns (MOD1.5): the files of its pages. A .gitignore in the folder keeps them out of Git.
 owns:

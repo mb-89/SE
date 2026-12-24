@@ -8,7 +8,9 @@ import (
 
 	"se/internal/agent/bridgehead"
 	"se/internal/api"
-	"se/internal/checks"
+	"se/internal/checks/edits"
+	"se/internal/checks/store"
+	"se/internal/checks/takes"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
@@ -46,7 +48,7 @@ func lateWorld(t *testing.T, agent string) (x sio.IO, says func(chat, event stri
 	if err != nil {
 		t.Fatal(err)
 	}
-	e, err := sentinelpart.Sentinel(port, nil, func(string) (sio.IO, func()) { return x, func() {} })
+	e, err := sentinelpart.Sentinel(port, nil, edits.NewIn, takes.LineTakes, func(string) (sio.IO, func()) { return x, func() {} })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -144,12 +146,12 @@ func TestTheLateFindingReachesTheAgentAtItsNextCall(t *testing.T) {
 func TestTheLateTextIsOfTheMomentWhenItIsTold(t *testing.T) {
 	x, says, ready := lateWorld(t, "")
 	ready()
-	o, err := checks.Open(x)
+	o, err := store.Open(x)
 	if err != nil || len(o.Findings) == 0 {
 		t.Fatalf("%+v, %v", o, err)
 	}
 	for _, f := range o.Findings {
-		if err := checks.Apply(x, []checks.Finding{api.Closed(f.Rule, f.Path)}); err != nil {
+		if err := store.Apply(x, []store.Finding{api.Closed(f.Rule, f.Path)}); err != nil {
 			t.Fatal(err)
 		}
 	}

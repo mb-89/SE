@@ -9,6 +9,8 @@ adds one line to the function `drawings` in `se/internal/sedoc/html.go`. They wr
 - **What is lost:** the levels `fallback` and `none`, patterns such as `test/card/*`, and the list of tokens. Neither manifest used them for a widget, and
   no program outside SE can bring a manifest.
 
+- **Repaired on the way:** in a draft of a context, a neighbour with no stories has an empty cell in the table. The page showed `<nil>` there before.
+
 Gone with it: `se/std/structure/adapter.cue`, `LoadManifest`, `Adapters`, `RenderWith`.
 
 **Where the tests went:** `TestExactBeatsPattern` and `TestNoneIsNotApplicable` stand as cases in `TestAncestorFallback`, but for the patterns and the levels, which are gone.

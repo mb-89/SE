@@ -142,4 +142,4 @@
       - 'tested on: linux'
     stdout_not_contains: ['to take it: RUNME.cmd update']
   status: ready
-  note: 'The clone of the walk is a small one, whose install is the one of the SE under test. The hub, the hooks and the tools of an open session follow the installed program: HUB1.10, and mcp.Follow.'
+  note: 'The clone of the walk is a small one, whose install is the one of the SE under test. The hub, the hooks and the tools of an open session follow the installed program: HUB1.10, and mcp/follow.'

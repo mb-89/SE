@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/msg"
+	"se/internal/msg/wiring"
 	"se/internal/resolve"
 	"se/internal/testkit/hubkit"
 )
@@ -31,8 +31,8 @@ func place(text string) (string, position) {
 }
 
 // names gives the catalog of SE as it is.
-func names(t *testing.T) func() (msg.Names, []*resolve.Manifest, error) {
-	return func() (msg.Names, []*resolve.Manifest, error) {
+func names(t *testing.T) func() (wiring.Names, []*resolve.Manifest, error) {
+	return func() (wiring.Names, []*resolve.Manifest, error) {
 		names, err := hubkit.Contracts(t).Checker.Names()
 		if err != nil {
 			return nil, nil, err

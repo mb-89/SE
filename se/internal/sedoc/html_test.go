@@ -97,6 +97,20 @@ func TestAncestorFallback(t *testing.T) {
 	}
 }
 
+// A phone shows no title of a cell, so below a matrix each reason stands with the sign of its mark.
+func TestAReasonStandsWithTheSignOfItsMark(t *testing.T) {
+	tp := pugh(t)
+	page, _, err := tp.Render(Doc{Template: tp.Ref(), ID: "m", State: Complete, Instance: tp.Valid["transport.json"]})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"+2 Cost: no fuel", "-2 Speed: an hour longer each way"} {
+		if !strings.Contains(string(page), want) {
+			t.Errorf("no %q in the page", want)
+		}
+	}
+}
+
 // T6 (SET1.2): home to HTML with a fallback to home is byte for byte the same; the data block holds the whole
 // instance.
 func TestFieldTableRoundTrip(t *testing.T) {

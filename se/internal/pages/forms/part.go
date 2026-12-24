@@ -20,11 +20,11 @@ import (
 	"se/internal/msg"
 	"se/internal/pages"
 	"se/internal/pages/data"
+	"se/internal/pages/form"
 	"se/internal/pages/frame"
 	"se/internal/pages/review"
 	"se/internal/resolve"
 	"se/internal/sedoc"
-	"se/process/pages/form"
 	"se/std"
 )
 
@@ -48,7 +48,7 @@ func Run(h host.Host) (func(), error) {
 		},
 			Files: x.Files, Clock: clock.Real{}, Style: sio.ObsStyle(h.Env), Temp: sio.Temp(h.Env)},
 			func(program string) bool { return programs.Real{}.OnPath(program, h.Env) })
-		stop, err := (&Workspace{Port: p, Files: x.Files, Clock: clock.Real{}, Build: build}).Serve()
+		stop, err := (&Workspace{Port: p, Files: x.Files, Clock: clock.Real{}, Build: build, Away: away(h.Env), Owners: files.Owners(owned.Items)}).Serve()
 		if err != nil {
 			return func() {}
 		}
@@ -68,17 +68,20 @@ func environ(env map[string]string) []string {
 
 // Workspace is what the pages of one workspace need.
 type Workspace struct {
-	Port  sio.HubPort
-	Files sio.Files
-	Clock sio.Clock
-	Build func(frame.Page) ([]byte, error) // makes the file of a page of notes
+	Port   sio.HubPort
+	Files  sio.Files
+	Clock  sio.Clock
+	Build  func(frame.Page) ([]byte, error) // makes the file of a page of notes
+	Owners files.Owners                     // who owns the files of the items; nil: nobody asks
+	Away   string                           // why the browser of the person does not reach this computer; "" when it does
 
-	mu    sync.Mutex     // one form at a time: a template of CUE is not for several goroutines at once
-	in    form.Input     // the templates of documents
-	items *sedoc.Service // the templates of items
+	mu    sync.Mutex       // one form at a time: a template of CUE is not for several goroutines at once
+	in    form.Input       // the templates of documents
+	items *sedoc.Service   // the templates of items
+	live  map[string]*live // the forms that a person has open, by the key of the address
 }
 
-// Serve answers pages/snapshot and pages/form until stop. The templates load at the first of them, so a workspace that
+// Serve answers pages/snapshot, pages/form and the requests of an open form until stop. The templates load at the first of them, so a workspace that
 // uses no form pays nothing.
 func (w *Workspace) Serve() (stop func(), err error) {
 	var stops []func()
@@ -87,11 +90,17 @@ func (w *Workspace) Serve() (stop func(), err error) {
 			s()
 		}
 	}
-	for name, answer := range map[string]func(r *msg.Request) ([]msg.Message, error){Name: w.take, data.SnapshotName: w.snapshot} {
+	gone := make(chan struct{}) // ends each wait for a person
+	stops = append(stops, sync.OnceFunc(func() { close(gone) }))
+	for name, answer := range map[string]func(r *msg.Request) ([]msg.Message, error){Name: w.take, data.SnapshotName: w.snapshot, ServedName: w.served,
+		FilledName: func(r *msg.Request) ([]msg.Message, error) { return w.filled(r, gone) }} {
 		s, err := w.Port.Answer(name, func(ask msg.Message) ([]msg.Message, error) {
 			r, ok := ask.(*msg.Request)
 			if !ok {
 				return nil, msg.Refuse(errid.MsgType, name+" got a "+msg.NameOf(ask), "a request", "send a request on "+name)
+			}
+			if name == FilledName { // it waits for a person, and locks for itself
+				return answer(r)
 			}
 			w.mu.Lock()
 			defer w.mu.Unlock()
@@ -246,11 +255,14 @@ func (i ignored) Exclude(dir string) error {
 	return i.files.Write(p, []byte("*\n"), pages.ModuleName)
 }
 
-// take answers pages/form: it reads the returned file, in the project or outside it.
+// take answers pages/form: it reads the returned file, in the project or outside it, or gives the form of what file names.
 func (w *Workspace) take(r *msg.Request) ([]msg.Message, error) {
 	file, _ := r.Args["file"].(string)
 	to, _ := r.Args["to"].(string)
 	b, err := w.Files.Read(file)
+	if page, item := w.asked(file, err == nil); page != "" || item != "" {
+		return w.show(r, page, item, to)
+	}
 	if err != nil {
 		return nil, msg.Refuse(errid.PagesFormNone, "the form cannot be read: "+err.Error(), "the file that came back", "check the path; it lies in the project, or in a folder of the person")
 	}

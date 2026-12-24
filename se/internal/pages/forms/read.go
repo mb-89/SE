@@ -17,9 +17,9 @@ import (
 	"se/internal/docpath"
 	"se/internal/errid"
 	"se/internal/msg"
+	"se/internal/pages/form"
 	"se/internal/pages/forms/widgets"
 	"se/internal/sedoc"
-	"se/process/pages/form"
 )
 
 // Module reads returned forms in one workspace.
@@ -41,6 +41,8 @@ type Result struct {
 	Item     string            // the file that got the answers; "" when nothing was written
 	Saved    int               // how many answers were taken
 	Problems []widgets.Problem // each bad answer with its place, in the order of the form
+
+	base map[string]any // what the page stands on from now on: its answers, and for each that was not taken the value from before
 }
 
 // Text gives the result in one line for the person.
@@ -122,7 +124,7 @@ func (m *Module) read(page []byte, to string) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	homed := home != ""
+	sent, homed := answers, home != ""
 	home, now, err := m.target(k, d, home, to, answers)
 	if err != nil {
 		return Result{}, err
@@ -137,7 +139,7 @@ func (m *Module) read(page []byte, to string) (Result, error) {
 
 	found := k.check(answers)
 	if !now.isNew {
-		found = append(keeps(now.Instance, answers), slices.DeleteFunc(found, func(p bad) bool { return slices.Contains(form.Fixed, p.Pointer) })...)
+		found = append(keeps(now.Instance, answers), slices.DeleteFunc(found, func(p bad) bool { return slices.Contains(form.Fixed(), p.Pointer) })...)
 	}
 	if fields, err := widgets.Fields(k.Schema(), answers); err == nil {
 		order := func(b bad) []int { return rank(fields, docpath.Tokens(b.Pointer)) }
@@ -170,7 +172,15 @@ func (m *Module) read(page []byte, to string) (Result, error) {
 	if stops {
 		return res, nil
 	}
-	res.Item, res.Saved = home, changed(now.Instance, keep)
+	res.Item, res.Saved, res.base = home, changed(now.Instance, keep), sent
+	for _, p := range others {
+		res.base, _ = back(res.base, was, docpath.Tokens(p.Pointer)).(map[string]any)
+	}
+	for _, p := range found {
+		if p.wrong {
+			res.base, _ = back(res.base, was, docpath.Tokens(p.Pointer)).(map[string]any)
+		}
+	}
 	if res.Saved > 0 || now.isNew {
 		if err := k.write(m, home, now, keep, open); err != nil {
 			return Result{}, err
@@ -212,7 +222,7 @@ func (m *Module) target(k kind, d sedoc.Doc, home, to string, answers map[string
 // keeps gives a problem for each value that the form shows and nobody changes in it, when the answers bring another one.
 func keeps(now, answers map[string]any) []bad {
 	var out []bad
-	for _, p := range form.Fixed {
+	for _, p := range form.Fixed() {
 		k := strings.TrimPrefix(p, "/")
 		if old := under(now, k); old != any(none{}) && !alike(old, under(answers, k)) {
 			s, _ := old.(string)
@@ -239,7 +249,7 @@ func answersOf(page []byte, was map[string]any) (map[string]any, error) {
 	return out, nil
 }
 
-// What a person wrote beside the fields (the page of process/pages/form).
+// What a person wrote beside the fields (the page of internal/pages/form).
 var (
 	whoField     = regexp.MustCompile(`<input id="se-who"[^>]*? value="([^"]*)"`)
 	commentField = regexp.MustCompile(`(?s)<textarea id="se-comment"[^>]*>(.*?)</textarea>`)

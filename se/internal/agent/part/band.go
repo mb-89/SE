@@ -86,11 +86,7 @@ func (c Commands) below(h host.Host, above *statusbar.Above) func(event, cwd str
 			}
 		}
 		if len(ps) == 0 {
-			news := above.New(folder, all)
 			above.Without(folder, all, func(n string) bool {
-				if !slices.Contains(news, n) {
-					return true
-				}
 				in, err := list.List(n)
 				return err != nil || len(in) > 0
 			})

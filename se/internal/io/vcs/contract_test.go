@@ -58,6 +58,8 @@ type rig struct {
 	tagElsewhere func(remote, name string)
 	// below is the module on a folder below the top, as when git did not say in time which folder is the top
 	below func(dir string) sio.VersionControl
+	// pull is a pull request at the remote's main, as GitHub keeps one: refs/pull/<n>/head, and a merge while it is open
+	pull func(remote string, n int, open bool)
 	// clone is a new machine: a clone of the remote's repository (git clone), as a module of its own
 	clone func(remote string) sio.VersionControl
 }
@@ -169,6 +171,84 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			if err != nil || no != nil || fmt.Sprint([]sio.Trailer(c.Trailers)) != want || fmt.Sprint([]sio.Trailer(cs[0].Trailers)) != want {
 				t.Errorf("%q: Head %v %v, Newest %v %v; want %s", m, c.Trailers, err, cs, no, want)
 			}
+		}
+	})
+	t.Run("lost: the commits that go with the branches that a push deletes", func(t *testing.T) {
+		r := make(t)
+		url := r.remote("origin")
+		push := func(b string) {
+			t.Helper()
+			if err := errors.Join(r.g.Push("origin", b), r.g.Fetch("origin", b)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		push("main")
+		id := map[string]string{}
+		for _, b := range []string{"a", "a/b", "c"} { // each goes on from the one before it; Git has no a beside a/b
+			name := strings.ReplaceAll(b, "/", "-")
+			r.branch(name)
+			r.write(name+".txt", b+"\n")
+			var err error
+			if id[b], err = r.g.Commit("of "+b, nil, []string{name + ".txt"}); err != nil {
+				t.Fatal(err)
+			}
+			push(name)
+		}
+		r.head("origin", "main")
+		says := func(remote, of string, gone ...string) string {
+			t.Helper()
+			cs, err := r.g.Lost(remote, of, gone)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var out []string
+			for _, c := range cs {
+				if c.Author != r.author || c.Date.IsZero() || len(c.Files) > 0 {
+					t.Errorf("a commit %+v; want its author and its date, and no files", c)
+				}
+				out = append(out, strings.TrimSpace(c.Message))
+			}
+			return strings.Join(out, ", ")
+		}
+		for _, c := range []struct {
+			remote, id string
+			gone       []string
+			want       string
+		}{
+			{"origin", id["a"], []string{"a"}, ""},
+			{"origin", id["c"], []string{"c"}, "of c"},
+			{url, id["c"], []string{"c"}, "of c"},
+			{"origin", id["c"], []string{"a", "a-b", "c"}, "of c, of a/b, of a"},
+			{"origin", id["c"], []string{"c", "a-b"}, "of c, of a/b"},
+			{"https://github.com/o/r.git", id["a"], []string{"a"}, "of a, start"}, // nobody here knows what that place has
+		} {
+			if got := says(c.remote, c.id, c.gone...); got != c.want {
+				t.Errorf("%s without %v: %q; want %q", c.remote, c.gone, got, c.want)
+			}
+		}
+		if _, err := r.g.Lost("origin", strings.Repeat("a", 40), []string{"a"}); !errors.Is(err, sio.ErrNotFound) {
+			t.Errorf("a commit that is not here: %v; want ErrNotFound", err)
+		}
+	})
+	t.Run("pulls: the pull requests of the remote by the commit of their branch", func(t *testing.T) {
+		r := make(t)
+		url := r.remote("origin")
+		if err := r.g.Push("origin", "main"); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := r.g.Pulls("origin"); err != nil || len(got) > 0 {
+			t.Errorf("a remote with none: %v %v", got, err)
+		}
+		r.pull("origin", 7, false)
+		r.pull("origin", 12, true)
+		id, _ := r.g.Tip("HEAD")
+		for _, to := range []string{"origin", url} {
+			if got, err := r.g.Pulls(to); err != nil || len(got) != 1 || !slices.Equal(got[id], []sio.Pull{{Number: 7}, {Number: 12, Open: true}}) {
+				t.Errorf("of %s: %v %v; want 7, and 12 that is open, at %s", to, got, err, id)
+			}
+		}
+		if _, err := r.g.Pulls(url + "-none"); err == nil {
+			t.Error("a remote that does not answer has no error")
 		}
 	})
 	t.Run("carries: each text of each commit that the remote does not have", func(t *testing.T) {
@@ -1755,6 +1835,12 @@ func TestFake(t *testing.T) {
 				b.Tags[name] = b.Refs["main"]
 			},
 			below: func(dir string) sio.VersionControl { f.Below = dir; return f },
+			pull: func(remote string, n int, open bool) {
+				url, _ := f.RemoteURL(remote)
+				b := f.Bare(url)
+				id := b.Refs["main"]
+				b.Pulls[id] = append(b.Pulls[id], sio.Pull{Number: n, Open: open})
+			},
 			clone: func(remote string) sio.VersionControl {
 				url, _ := f.RemoteURL(remote)
 				c, err := f.Clone(url, files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local}))
@@ -1916,6 +2002,13 @@ func realSuite(t *testing.T, env []string) {
 			},
 			below: func(p string) sio.VersionControl {
 				return real(t, &Real{Dir: filepath.Join(dir, p), Env: env, Local: resolve.BuiltinTable().Local})
+			},
+			pull: func(remote string, n int, open bool) {
+				bare := filepath.Join(d, remote+".git")
+				sh(bare, "update-ref", fmt.Sprintf("refs/pull/%d/head", n), "refs/heads/main")
+				if open {
+					sh(bare, "update-ref", fmt.Sprintf("refs/pull/%d/merge", n), "refs/heads/main")
+				}
 			},
 			clone: func(remote string) sio.VersionControl {
 				w := filepath.Join(t.TempDir(), "clone")

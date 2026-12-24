@@ -3,6 +3,7 @@ package land
 import (
 	"errors"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"se/internal/cli"
@@ -10,6 +11,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/vcs"
 	"se/internal/state"
+	"se/internal/testkit/faults"
 )
 
 // versioned is schema with the setting that names VERSION as the file with the project's version.
@@ -61,7 +63,7 @@ func versionOn(g *vcs.Fake, ref string) string {
 func TestPushBumps(t *testing.T) {
 	for _, c := range []struct{ word, want string }{{"patch", "1.3.1"}, {"minor", "1.4.0"}, {"major", "2.0.0"}, {"", "1.3.0"}} {
 		x, _, g := versionWorld(t)
-		a := Push(x, versioned(), c.word)
+		a := Push(x, versioned(), c.word, verify)
 		if a.Kind != cli.Done || versionOn(g, "origin/main") != c.want+"\n" ||
 			strings.Contains(a.Result, "the version is "+c.want) != (c.word != "") {
 			t.Errorf("bump %q: %+v, the version %q; want %s", c.word, a, versionOn(g, "origin/main"), c.want)
@@ -69,10 +71,10 @@ func TestPushBumps(t *testing.T) {
 	}
 	x, _, g := versionWorld(t)
 	was, _ := g.Tip("work")
-	if a := Push(x, versioned(), "huge"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Remedy, "patch, minor or major") {
+	if a := Push(x, versioned(), "huge", verify); a.Kind != cli.Refusal || !strings.Contains(a.Note.Remedy, "patch, minor or major") {
 		t.Errorf("another word: %+v", a)
 	}
-	if a := Push(x, state.NewSchema(schema(), state.Schema{VersionKey: ""}), "patch"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Remedy, VersionKey) {
+	if a := Push(x, state.NewSchema(schema(), state.Schema{VersionKey: ""}), "patch", verify); a.Kind != cli.Refusal || !strings.Contains(a.Note.Remedy, VersionKey) {
 		t.Errorf("no setting: %+v; want a remedy with the setting", a)
 	}
 	if now, _ := g.Tip("work"); now != was || versionOn(g, "origin/main") != "1.3.0\n" {
@@ -81,7 +83,7 @@ func TestPushBumps(t *testing.T) {
 	if err := g.Checkout("main"); err != nil {
 		t.Fatal(err)
 	}
-	if a := PushWork(x, versioned(), "patch"); a.Kind != cli.Refusal || versionOn(g, "main") != "1.3.0\n" {
+	if a := PushWork(x, versioned(), "patch", verify); a.Kind != cli.Refusal || versionOn(g, "main") != "1.3.0\n" {
 		t.Errorf("on the default branch: %+v", a)
 	}
 }
@@ -97,7 +99,7 @@ func TestTwoPushesOneNumber(t *testing.T) {
 		if err := g.Checkout(branch); err != nil {
 			t.Fatal(err)
 		}
-		if a := Push(x, versioned(), "minor"); a.Kind != cli.Done || versionOn(g, "origin/main") != "1.4.0\n" {
+		if a := Push(x, versioned(), "minor", verify); a.Kind != cli.Done || versionOn(g, "origin/main") != "1.4.0\n" {
 			t.Fatalf("%s: %+v, the version %q; want 1.4.0", branch, a, versionOn(g, "origin/main"))
 		}
 	}
@@ -108,7 +110,7 @@ func TestTwoPushesOneNumber(t *testing.T) {
 func TestBumpTwice(t *testing.T) {
 	x, tree, g := versionWorld(t)
 	put(t, tree, g, "ch6/contracts.json", noUsers)
-	a := Push(x, versioned(), "patch")
+	a := Push(x, versioned(), "patch", verify)
 	if a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause+a.Note.Remedy, "1.3.1") || versionOn(g, "work") != "1.3.1\n" {
 		t.Fatalf("a push that a check stops: %+v; want the raise kept and named", a)
 	}
@@ -123,11 +125,11 @@ func TestBumpTwice(t *testing.T) {
 	if _, conflicts, err := onto(g, "work", "main"); err != nil || len(conflicts) != 0 {
 		t.Fatal(err, conflicts)
 	}
-	if a := Push(x, versioned(), "patch"); a.Kind != cli.Done || versionOn(g, "origin/main") != "1.3.1\n" {
+	if a := Push(x, versioned(), "patch", verify); a.Kind != cli.Done || versionOn(g, "origin/main") != "1.3.1\n" {
 		t.Fatalf("again: %+v, the version %q; want 1.3.1", a, versionOn(g, "origin/main"))
 	}
 	put(t, tree, g, "e.md", "e\n")
-	if a := Push(x, versioned(), "patch"); a.Kind != cli.Done || versionOn(g, "origin/main") != "1.3.2\n" {
+	if a := Push(x, versioned(), "patch", verify); a.Kind != cli.Done || versionOn(g, "origin/main") != "1.3.2\n" {
 		t.Fatalf("after the merge: %+v, the version %q; want 1.3.2", a, versionOn(g, "origin/main"))
 	}
 }
@@ -144,7 +146,7 @@ func TestPushOfACardBumps(t *testing.T) {
 	}
 	for _, p := range []string{"f.md", "g.md"} {
 		put(t, tree, g, p, "text\n")
-		if a := Push(x, versioned(), "minor"); a.Kind != cli.Done || !strings.Contains(a.Result, "the version is 1.4.0") {
+		if a := Push(x, versioned(), "minor", verify); a.Kind != cli.Done || !strings.Contains(a.Result, "the version is 1.4.0") {
 			t.Fatalf("%s: %+v", p, a)
 		}
 		if card, main := versionOn(g, "origin/work/12"), versionOn(g, "origin/main"); card != "1.4.0\n" || main != "1.3.0\n" {
@@ -160,20 +162,20 @@ func TestTwoRaisesThatDiffer(t *testing.T) {
 		t.Fatal(err)
 	}
 	put(t, tree, g, "c.md", "c\n")
-	if a := Push(x, versioned(), "minor"); a.Kind != cli.Done {
+	if a := Push(x, versioned(), "minor", verify); a.Kind != cli.Done {
 		t.Fatalf("other: %+v", a)
 	}
 	if err := g.Checkout("work"); err != nil {
 		t.Fatal(err)
 	}
-	if a := Push(x, versioned(), "patch"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Remedy, "keep the higher number in VERSION, commit, then se push") {
+	if a := Push(x, versioned(), "patch", verify); a.Kind != cli.Refusal || !strings.Contains(a.Note.Remedy, "keep the higher number in VERSION, commit, then se push") {
 		t.Fatalf("work: %+v; want the conflict with its remedy", a)
 	}
 	put(t, tree, g, "VERSION", "1.4.0\n") // as the person joins them
 	if _, conflicts, err := onto(g, "work", "origin/main"); err != nil || len(conflicts) != 0 {
 		t.Fatal(err, conflicts)
 	}
-	if a := Push(x, versioned(), "patch"); a.Kind != cli.Done || versionOn(g, "origin/main") != "1.4.0\n" {
+	if a := Push(x, versioned(), "patch", verify); a.Kind != cli.Done || versionOn(g, "origin/main") != "1.4.0\n" {
 		t.Fatalf("joined: %+v, the version %q; want 1.4.0", a, versionOn(g, "origin/main"))
 	}
 }
@@ -184,7 +186,7 @@ func TestReleaseTakesTheVersion(t *testing.T) {
 	put(t, tree, g, "VERSION", "1.3.0\n")
 	ask := func() (cli.Answer, string) {
 		var out strings.Builder
-		a := Release(x, versioned(), cli.Term{In: strings.NewReader("y\n"), Out: &out})
+		a := Release(x, versioned(), cli.Term{In: strings.NewReader("y\n"), Out: &out}, verify)
 		return a, out.String()
 	}
 	if a, out := ask(); a.Result != "tagged v1.3.0 on release; not pushed: no remote" || !strings.HasPrefix(out, "1.3.0 (first release) on release") {
@@ -209,7 +211,7 @@ func TestBumpKeepsATypedNumber(t *testing.T) {
 	x, tree, g := versionWorld(t)
 	_ = tree.Seed("VERSION", []byte("5.0.0\n"))
 	was, _ := g.Tip("work")
-	a := Push(x, versioned(), "patch")
+	a := Push(x, versioned(), "patch", verify)
 	b, _ := tree.Read("VERSION")
 	if now, _ := g.Tip("work"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "VERSION") || string(b) != "5.0.0\n" || now != was {
 		t.Errorf("%+v, the file holds %q; want a refusal and 5.0.0", a, b)
@@ -222,11 +224,11 @@ func TestBumpKeepsATypedNumber(t *testing.T) {
 func TestTheWayOnAfterARaiseThatFails(t *testing.T) {
 	x, _, g := versionWorld(t)
 	x.VCS = hooked{g}
-	if a := Push(x, versioned(), "minor"); a.Kind != cli.Critical || !strings.HasPrefix(a.Note.Remedy, "se push --bump minor") {
+	if a := Push(x, versioned(), "minor", verify); a.Kind != cli.Critical || !strings.HasPrefix(a.Note.Remedy, "se push --bump minor") {
 		t.Errorf("%+v", a)
 	}
 	x.VCS = g
-	if a := Push(x, versioned(), "minor"); a.Kind != cli.Done || versionOn(g, "origin/main") != "1.4.0\n" {
+	if a := Push(x, versioned(), "minor", verify); a.Kind != cli.Done || versionOn(g, "origin/main") != "1.4.0\n" {
 		t.Errorf("again: %+v, the version %q", a, versionOn(g, "origin/main"))
 	}
 }
@@ -246,7 +248,7 @@ func TestNothingRestsOnSettingsThatDoNotRead(t *testing.T) {
 			mustDo(t, g.CheckoutNew(on))
 			put(t, tree, g, state.FlowTool, "the tool of the flow\n")
 		}
-		a := Push(x, named, "patch")
+		a := Push(x, named, "patch", verify)
 		if a.Kind != cli.Refusal || !strings.HasPrefix(a.Note.Cause, cause) || !strings.HasSuffix(a.Note.Remedy, "then se push --bump patch") || versionOn(g, on) != "1.3.0\n" {
 			t.Errorf("%s: %+v", on, a)
 		}
@@ -268,7 +270,7 @@ func TestNothingRestsOnSettingsThatDoNotRead(t *testing.T) {
 		f := &oneRead{Files: tree, at: at}
 		x.Files = f
 		var out strings.Builder
-		a := Release(x, named, cli.Term{In: strings.NewReader("n\n"), Out: &out})
+		a := Release(x, named, cli.Term{In: strings.NewReader("n\n"), Out: &out}, verify)
 		if f.n < at {
 			break
 		}
@@ -301,5 +303,31 @@ func TestAnEmptySettingIsTheDefault(t *testing.T) {
 	put(t, tree, g, "se.yaml", "components: {se: {config: {sentinel: {release.branch: }}}}\n")
 	if a, _ := release(x, "y\n"); a.Kind != cli.Done || !strings.Contains(a.Result, "tagged v0.1.0 on release") {
 		t.Errorf("%+v", a)
+	}
+}
+
+// A setting that breaks in the middle of a push stops it before it moves anything: the default branch here stays behind the remote's.
+//
+// serves: IF4.b
+func TestSettingsThatBreakMoveNoBranch(t *testing.T) {
+	var met atomic.Int64
+	faults.Each(t, func(t *testing.T, d *faults.Doors) {
+		x, _, g := versionWorld(t)
+		machine(t, g)("c.md", "c\n")
+		was, err := g.Tip("main")
+		if err != nil {
+			t.Fatal(err)
+		}
+		a := Push(d.Wrap(x), versioned(), "", verify)
+		if !strings.HasPrefix(a.Note.Cause, "cannot read the settings of the project (") {
+			return
+		}
+		met.Add(1)
+		if now, _ := g.Tip("main"); now != was {
+			t.Errorf("%s fails, and main moved from %.7s to %.7s: %+v", d.Last, was, now, a.Note)
+		}
+	}, inLand)
+	if met.Load() == 0 {
+		t.Error("no fault hits the setting")
 	}
 }

@@ -1,11 +1,13 @@
 package checks
 
 import (
+	"cmp"
 	"path"
 	"regexp"
 	"slices"
 	"strings"
 
+	"se/internal/checks/store"
 	sio "se/internal/io"
 	"se/internal/items"
 	"se/internal/state"
@@ -19,32 +21,18 @@ const languagesKey = "checks.languages"
 
 // languagesOf gives the languages of which the file at p needs one, by its ending or as the build file of a tool; none for any other.
 func languagesOf(p string) []string {
-	switch path.Base(p) {
-	case "CMakeLists.txt":
-		return []string{"c", "c++"}
-	case "build.zig":
-		return []string{"zig"}
-	case "Cargo.toml":
-		return []string{"rust"}
-	case "pom.xml", "build.gradle", "build.gradle.kts":
-		return []string{"java", "kotlin"}
-	}
-	if path.Ext(p) == ".h" {
-		return []string{"c", "c++"}
-	}
-	if l := map[string]string{".go": "go", ".py": "python", ".js": "javascript", ".jsx": "javascript", ".mjs": "javascript", ".cjs": "javascript",
+	needs := map[string]string{"CMakeLists.txt": "c c++", "build.zig": "zig", "Cargo.toml": "rust", "pom.xml": "java kotlin",
+		"build.gradle": "java kotlin", "build.gradle.kts": "java kotlin",
+		".h": "c c++", ".go": "go", ".py": "python", ".js": "javascript", ".jsx": "javascript", ".mjs": "javascript", ".cjs": "javascript",
 		".ts": "typescript", ".tsx": "typescript", ".rs": "rust", ".java": "java", ".kt": "kotlin", ".c": "c", ".cc": "c++", ".cpp": "c++",
-		".hpp": "c++", ".zig": "zig", ".cs": "csharp", ".rb": "ruby", ".swift": "swift", ".php": "php"}[path.Ext(p)]; l != "" {
-		return []string{l}
-	}
-	return nil
+		".hpp": "c++", ".zig": "zig", ".cs": "csharp", ".rb": "ruby", ".swift": "swift", ".php": "php"}
+	return strings.Fields(cmp.Or(needs[path.Base(p)], needs[path.Ext(p)]))
 }
 
 // languages gives the languages that the project names, read once for a run; a value of a chat does not count.
 func (t *checkRun) languages() []string {
 	if t.project.languages == nil {
-		v, _ := state.Read(t.x, state.Schema{languagesKey: ""}, "").Get(languagesKey)
-		text, _ := v.Value.(string)
+		text := state.Text(t.X, state.Schema{languagesKey: ""}, "", languagesKey)
 		t.project.languages = append([]string{}, strings.FieldsFunc(strings.ToLower(text), func(r rune) bool { return r == ',' || r == ' ' })...)
 	}
 	return t.project.languages
@@ -54,13 +42,13 @@ func (t *checkRun) languages() []string {
 var needsC = regexp.MustCompile(`(?m)^(?:import\s+|\s+)"C"\s*(?://.*|/\*.*)?$`)
 
 // newLanguage gives the finding of a file whose language the project does not name.
-func newLanguage(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
+func newLanguage(_ sio.IO, t *checkRun, p string, b []byte) []store.Finding {
 	named := t.languages()
 	if len(named) == 0 || items.Planted(p) {
 		return nil
 	}
-	is := func(l, why string) []Finding {
-		return []Finding{{Line: 1, Cause: why + ", and the languages of this project are " + strings.Join(named, ", "),
+	is := func(l, why string) []store.Finding {
+		return []store.Finding{{Line: 1, Cause: why + ", and the languages of this project are " + strings.Join(named, ", "),
 			Remedy: "write it in one of these; or let the person decide, record the decision and add " + l + " to the setting " + languagesKey}}
 	}
 	ls := languagesOf(p)
