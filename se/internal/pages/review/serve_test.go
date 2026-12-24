@@ -14,7 +14,7 @@ import (
 	"se/internal/msg/kit"
 )
 
-// The command `se review import` (PG3.3 I7): its handler, in memory. The files door is a map.
+// The answer to a copy that comes back (PG3.3 I7), in memory. The files door is a map.
 
 func marked(page string, b []byte) []byte {
 	return []byte(strings.Replace(string(b), "<html>", `<html><head><meta name="se-snapshot" content="page=`+page+`; rule=holds-all; id=x; made=2026-12-14T09:00:00Z"></head>`, 1))
@@ -40,7 +40,7 @@ func importer(files map[string][]byte) (*Importer, *memStore, *notes) {
 }
 
 func ask(args map[string]any) *msg.Request {
-	return &msg.Request{Kind: ImportName, Args: args, Actor: "person", Proof: "typed command"}
+	return &msg.Request{Kind: "pages/form", Args: args, Actor: "person", Proof: "typed command"}
 }
 
 func answerOf(t *testing.T, ms []msg.Message, err error) *msg.Answer {

@@ -14,10 +14,7 @@ import (
 	"se/internal/msg"
 )
 
-// ImportName is the request the person's command `se review import` sends (PG3.3 I7).
-const ImportName = "pages/import"
-
-// Importer answers pages/import: it reads the saved copies through the files door, finds the page they are of, takes
+// Importer brings the comments of saved copies back (PG3.3): it reads the saved copies through the files door, finds the page they are of, takes
 // today's page and gives both to Intake.Import. The module that builds it gives Today and Read.
 type Importer struct {
 	Intake *Intake
@@ -28,11 +25,6 @@ type Importer struct {
 	Read func(path string) ([]byte, error)
 	// Number gives the function that says the number of the open note with a text, "" for none that is open. nil: nobody knows.
 	Number func() (func(note string) string, error)
-}
-
-// Serve answers pages/import on the port of the instance pages until stop.
-func (m *Importer) Serve(p sio.HubPort) (stop func(), err error) {
-	return p.Answer(ImportName, m.Answer)
 }
 
 var metaPage = regexp.MustCompile(`(?i)<meta\s+name="se-snapshot"\s+content="([^"]*)"`)
@@ -55,13 +47,12 @@ func CopyPage(b []byte) string {
 // reader, so that a node id of a copy and of today's page match (I3).
 func TodayNodes(built []byte) []Node { return snapshotNodes(built) }
 
-// Answer is the answer of pages/import (I1, I6, I7), and of pages/form for a copy of a document: that one names its one file in
-// file.
+// Answer is the answer of pages/form for a copy of a document (I1, I6, I7): the ask names one copy in file, or more in files.
 func (m *Importer) Answer(ask msg.Message) ([]msg.Message, error) {
 	r, ok := ask.(*msg.Request)
 	if !ok {
-		return nil, msg.Refuse(errid.MsgType, fmt.Sprintf("%s got a %s message", ImportName, msg.NameOf(ask)),
-			"a request message", "send a request on "+ImportName)
+		return nil, msg.Refuse(errid.MsgType, "the import of comments got a "+msg.NameOf(ask)+" message",
+			"a request message", "send a request")
 	}
 	name, _ := r.Args["page"].(string)
 	files, _ := r.Args["files"].(string)

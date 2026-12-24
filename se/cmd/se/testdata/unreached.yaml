@@ -90,7 +90,6 @@ waiting:
       - internal/vc.Report.Lines
       - internal/vc.Report.Short
       - internal/vc.Resume
-  - {card: "PG3.3 #2562", parts: [internal/pages/review.Importer.Serve, internal/pages/review.Intake.Take, internal/pages/review.View, internal/pages/review.parse]}
   - card: "VC3.2, the forge door for pull requests and releases"
     parts:
       - internal/io/forge.Real.Attach
@@ -132,4 +131,3 @@ names:
   - {card: "PS3.3 #2510", names: [vc/write]}
   - {card: "WQ5.2 #2593", names: [work/bless]}
   - {card: "WQ5.4 #2595", names: [work/send-back]}
-  - {card: "PG3.3 #2562", names: [pages/import]}

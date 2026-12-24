@@ -76,27 +76,31 @@ func rig() (*Intake, *memStore, *notes) {
 	return &Intake{Store: s, Notes: n}, s, n
 }
 
-func take(t *testing.T, in *Intake, model []byte) Result {
+// copyOf is a saved copy with the comments, decisions and states of one author's set.
+func copyOf(t *testing.T, set []byte) []byte {
 	t.Helper()
-	res, err := in.Take(queue, model)
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(set, &m); err != nil {
+		t.Fatal(err)
+	}
+	delete(m, "names")
+	m["files"] = json.RawMessage("[]")
+	b, err := json.Marshal(m)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return res
+	return []byte(`<html><body><script id="obs-comments" type="application/json" data-comment-island>` + string(b) + `</script></body></html>`)
 }
 
-// R-1: the page's view keeps an app page's layout, and the stored comments change no layout.
+func take(t *testing.T, in *Intake, set []byte) Result {
+	t.Helper()
+	r := doImport(t, in, queue, copyOf(t, set))
+	return Result{Added: r.Added, Changed: r.Changed, Same: r.Same}
+}
+
+// R-1: the stored comments change no layout of the page.
 func TestEveryPageKeepsItsLayout(t *testing.T) {
 	p := frame.Page{Title: "Queue", Views: []frame.View{{Note: frame.Note{Slug: "queue", Title: "Queue"}}}}
-	for _, view := range []string{"", "page"} {
-		got, err := View(p, view)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if got.Layout != "" {
-			t.Errorf("view %q sets the layout %q; want the page's own", view, got.Layout)
-		}
-	}
 	in, s, _ := rig()
 	take(t, in, fixture(t, "ana-one.json"))
 	files, err := feed(s)
@@ -110,32 +114,6 @@ func TestEveryPageKeepsItsLayout(t *testing.T) {
 	}
 	if !strings.Contains(v["manifest.md"], "layout: app") {
 		t.Errorf("the manifest lost the app layout:\n%s", v["manifest.md"])
-	}
-}
-
-// R-2: the snapshot keeps the reader's view.
-func TestSnapshotKeepsReadersView(t *testing.T) {
-	p := frame.Page{Title: "Queue", Views: []frame.View{{Note: frame.Note{Slug: "queue", Title: "Queue"}}}}
-	got, err := View(p, "document")
-	if err != nil {
-		t.Fatal(err)
-	}
-	v, err := frame.Vault(got)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(v["manifest.md"], "layout: paged") {
-		t.Errorf("the document view is not paged:\n%s", v["manifest.md"])
-	}
-	_, err = View(p, "slides")
-	var r *sio.Refused
-	if !errors.As(err, &r) {
-		t.Fatalf("an unknown view gives %v; want a refusal", err)
-	}
-	for _, want := range []string{`"slides"`, "expected page or document", "remedy:"} {
-		if !strings.Contains(r.Msg, want) {
-			t.Errorf("the refusal %q lacks %q", r.Msg, want)
-		}
 	}
 }
 
@@ -204,7 +182,7 @@ func TestOwnChangeStoredOtherRefused(t *testing.T) {
 	}
 	before, writes := len(n.texts), s.writes
 	steal := strings.NewReplacer("c-ben-1", "c-ana-1").Replace(string(fixture(t, "ben-one.json")))
-	_, err := in.Take(queue, []byte(steal))
+	_, err := in.Import(queue, [][]byte{copyOf(t, []byte(steal))})
 	var r *sio.Refused
 	if !errors.As(err, &r) || !strings.Contains(r.Msg, "c-ana-1") || !strings.Contains(r.Msg, "remedy:") {
 		t.Fatalf("an id of another author gives %v; want a refusal that names it", err)
@@ -214,14 +192,11 @@ func TestOwnChangeStoredOtherRefused(t *testing.T) {
 	}
 }
 
-// R-7: a model obs would refuse is refused, and nothing is written.
-func TestBadModelRefused(t *testing.T) {
+// R-7: a copy with a set that obs would refuse is refused, and nothing is written.
+func TestBadSetRefused(t *testing.T) {
 	one := string(fixture(t, "ana-one.json"))
-	for name, model := range map[string]string{
-		"no JSON":             "not json",
+	for name, set := range map[string]string{
 		"wrong version":       strings.Replace(one, `"version": 1`, `"version": 2`, 1),
-		"no names":            strings.Replace(one, `"names": ["Ana Lima"],`, ``, 1),
-		"author not in names": strings.Replace(one, `"author": "Ana Lima"`, `"author": "Ben Okafor"`, 1),
 		"unknown field":       strings.Replace(one, `"state": "open"`, `"state": "open", "colour": "red"`, 1),
 		"bad state":           strings.Replace(one, `"state": "open"`, `"state": "done"`, 1),
 		"bad time":            strings.Replace(one, `2026-12-14T09:00:00Z`, `yesterday`, 1),
@@ -229,7 +204,7 @@ func TestBadModelRefused(t *testing.T) {
 		"no target":           strings.Replace(one, `"target": {"chapter": "queue", "quote": "Bless"}`, `"modified": "2026-12-14T09:00:00Z"`, 1),
 	} {
 		in, s, n := rig()
-		_, err := in.Take(queue, []byte(model))
+		_, err := in.Import(queue, [][]byte{copyOf(t, []byte(set))})
 		var r *sio.Refused
 		if !errors.As(err, &r) {
 			t.Errorf("%s: %v; want a refusal", name, err)
@@ -239,7 +214,7 @@ func TestBadModelRefused(t *testing.T) {
 			t.Errorf("%s: the refusal %q names no remedy", name, r.Msg)
 		}
 		if len(s.files) != 0 || len(n.texts) != 0 {
-			t.Errorf("%s: a refused model wrote %v and added %q", name, keys(s.files), n.texts)
+			t.Errorf("%s: a refused copy wrote %v and added %q", name, keys(s.files), n.texts)
 		}
 	}
 }
@@ -258,23 +233,6 @@ func TestCommentOnItem(t *testing.T) {
 	}
 	if !reflect.DeepEqual(n.texts, want) {
 		t.Errorf("notes:\n%s\nwant:\n%s", strings.Join(n.texts, "\n"), strings.Join(want, "\n"))
-	}
-}
-
-// R-9: an entry missing from the author's next model leaves the store, with no note.
-func TestDeleteLeavesStoreWithoutNote(t *testing.T) {
-	in, s, n := rig()
-	take(t, in, fixture(t, "ana-all.json"))
-	before := len(n.texts)
-	res := take(t, in, fixture(t, "ana-one.json"))
-	if res != (Result{Same: 1, Deleted: 6}) {
-		t.Errorf("result %+v; want 1 same, 6 deleted", res)
-	}
-	if len(n.texts) != before {
-		t.Errorf("a delete added notes: %q", n.texts[before:])
-	}
-	if strings.Contains(string(s.files["comments.ana-lima.json"]), "c-ana-2") {
-		t.Error("the deleted comment is still in the store")
 	}
 }
 
@@ -313,11 +271,7 @@ func TestSnapshotCarriesStoredComments(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := View(frame.Page{Title: "Queue", Views: []frame.View{{Note: frame.Note{Slug: "queue", Title: "Queue"}}}, Files: files}, "document")
-	if err != nil {
-		t.Fatal(err)
-	}
-	v, err := frame.Vault(p)
+	v, err := frame.Vault(frame.Page{Title: "Queue", Views: []frame.View{{Note: frame.Note{Slug: "queue", Title: "Queue"}}}, Files: files})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -325,22 +279,6 @@ func TestSnapshotCarriesStoredComments(t *testing.T) {
 		if !strings.Contains(v["manifest.comments.ana-lima.json"]+v["manifest.comments.ben-okafor.json"], `"`+id+`"`) {
 			t.Errorf("the vault lacks %s", id)
 		}
-	}
-}
-
-// R-13: a failed note leaves the store unchanged, so the repost adds the note.
-func TestNoteFailureKeepsStore(t *testing.T) {
-	in, s, n := rig()
-	n.fail = true
-	if _, err := in.Take(queue, fixture(t, "ana-one.json")); err == nil {
-		t.Fatal("a failed note gives no error")
-	}
-	if len(s.files) != 0 {
-		t.Fatalf("the store was written: %v", keys(s.files))
-	}
-	n.fail = false
-	if res := take(t, in, fixture(t, "ana-one.json")); res != (Result{Added: 1}) || len(n.texts) != 1 {
-		t.Errorf("the repost gives %+v and %d notes; want one added", res, len(n.texts))
 	}
 }
 

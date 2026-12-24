@@ -188,7 +188,6 @@ ports:
   services: {port: call request answer, name: hub/services}
   tool-run: {port: call request answer, name: tool/run}
   snapshot: {port: call request answer, name: pages/snapshot}
-  review-import: {port: call request answer, name: pages/import}
   doc-create: {port: call request answer, name: doc/create}
   doc-patch: {port: call request answer, name: doc/patch}
   doc-get: {port: call request answer, name: doc/get}

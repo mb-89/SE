@@ -177,7 +177,6 @@ ports:
   doc-get: {port: call request answer, name: doc/get}
   doc-create: {port: call request answer, name: doc/create}
   doc-patch: {port: call request answer, name: doc/patch}
-  review-import: {port: answer request answer, name: pages/import}
   note: {port: call request answer, name: notes/add}
   query: {port: call request item, name: items/query}
   get: {port: call request item, name: items/get}

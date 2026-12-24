@@ -102,17 +102,17 @@ func TestGivenIsRead(t *testing.T) {
 func TestScriptAnsweredInOrder(t *testing.T) {
 	f := run(t, func(kt T) {
 		h := New(kt, "agent")
-		h.Script(Call{Name: "release/start", Reply: answerJSON("one")}, Call{Name: "pages/import", Reply: answerJSON("FAIL")})
+		h.Script(Call{Name: "release/start", Reply: answerJSON("one")}, Call{Name: "pages/form", Reply: answerJSON("FAIL")})
 		p := h.Port()
 		ask := kit.Load(kt, "request/se-next-in-story-3.yaml")[0].(*msg.Request)
-		for _, c := range []struct{ name, text string }{{"release/start", "one"}, {"pages/import", "FAIL"}} {
+		for _, c := range []struct{ name, text string }{{"release/start", "one"}, {"pages/form", "FAIL"}} {
 			ask.Kind = c.name
 			a, err := p.Call(c.name, ask)
 			if err != nil || len(a) != 1 || a[0].(*msg.Answer).Text != c.text {
 				kt.Errorf("%s: %v %v", c.name, a, err)
 			}
 		}
-		if m := h.Made(); len(m) != 2 || m[0].Name != "release/start" || !strings.Contains(string(m[1].Ask), `"pages/import"`) {
+		if m := h.Made(); len(m) != 2 || m[0].Name != "release/start" || !strings.Contains(string(m[1].Ask), `"pages/form"`) {
 			kt.Errorf("the calls made: %+v", m)
 		}
 		h.Done()
@@ -141,15 +141,15 @@ func TestUnscriptedCallFails(t *testing.T) {
 func TestCallOutOfOrderFails(t *testing.T) {
 	f := run(t, func(kt T) {
 		h := New(kt, "agent")
-		h.Script(Call{Name: "release/start", Reply: answerJSON("")}, Call{Name: "pages/import", Reply: answerJSON("")})
+		h.Script(Call{Name: "release/start", Reply: answerJSON("")}, Call{Name: "pages/form", Reply: answerJSON("")})
 		ask := kit.Load(kt, "request/se-next-in-story-3.yaml")[0].(*msg.Request)
-		ask.Kind = "pages/import"
-		_, _ = h.Port().Call("pages/import", ask)
+		ask.Kind = "pages/form"
+		_, _ = h.Port().Call("pages/form", ask)
 		ask.Kind = "release/start"
 		_, _ = h.Port().Call("release/start", ask)
 		h.Done()
 	})
-	fails(t, f, "pages/import", "release/start")
+	fails(t, f, "pages/form", "release/start")
 }
 
 // F5b: an ask that differs from the scripted ask fails.
