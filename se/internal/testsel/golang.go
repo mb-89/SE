@@ -69,12 +69,12 @@ func inModule(dir string, args []string) []string {
 // goModules gives the folders of the Go modules of the repository: each folder with a go.mod, committed or changed,
 // but under vendor/ or testdata/ (Go reads no module there). None: the root, where go names the missing go.mod.
 func goModules(x sio.IO, changed []string) ([]string, error) {
-	files, err := x.VCS.Files("HEAD")
+	files, err := inTree(x, changed)
 	if err != nil {
 		return nil, err
 	}
 	var dirs []string
-	for _, p := range slices.Concat(files, changed) {
+	for _, p := range files {
 		if path.Base(p) != "go.mod" || slices.ContainsFunc(strings.Split(p, "/"), func(e string) bool { return e == "vendor" || e == "testdata" }) {
 			continue
 		}
@@ -107,13 +107,11 @@ func moduleFiles(m string) []string {
 // It runs the selected tests of each module of the repository with `go test -json`, in the module's folder, and keeps
 // per test the hash of the files it builds from. A file that changes meanwhile takes from a result what it says of the
 // files (goModuleTests, and here of the rest of the tree): nobody knows which content the test read.
-func goTests(x sio.IO, s selection) (ran, error) {
-	var out ran
+func goTests(x sio.IO, s selection) (out ran, err error) {
 	if s.kept == nil { // else it is the view of an edit already
 		x.Files = sio.Still(x.Files) // each package builds from hundreds of files, and most of them share these
 	}
 	if !s.dry {
-		var err error
 		if s.loose, s.whole, s.tree, s.differ, err = treeHashes(x); err != nil {
 			return out, err
 		}
@@ -122,7 +120,8 @@ func goTests(x sio.IO, s selection) (ran, error) {
 				return // no program ran since: the tree of before is that of now
 			}
 			after := x
-			after.Files = sio.Still(x.Files)
+			after.Files, after.VCS = sio.Still(x.Files), sio.OneLook(x.VCS) // a test can write a file that is new
+			out.after = after.VCS
 			loose, whole, _, _, err := treeHashes(after)
 			for i, r := range out.tests {
 				if err != nil || r.Rest != loose && r.Rest != whole {
@@ -138,12 +137,12 @@ func goTests(x sio.IO, s selection) (ran, error) {
 	lists := make([]func() (listing, error), len(mods))
 	if s.kept == nil { // go lists every module at the same time
 		atonce.Each(len(mods), func(i int) {
-			list := goPackages
+			list := asked
 			if s.whole != "" {
 				list = s.listed
 			}
-			plain, mains, dirs, err := list(x, mods[i])
-			lists[i] = func() (listing, error) { return listing{plain: plain, mains: mains, dirs: dirs}, err }
+			l, err := list(x, mods[i])
+			lists[i] = func() (listing, error) { return l, err }
 		})
 	}
 	for i, m := range mods {
@@ -302,7 +301,7 @@ func goModuleTests(x sio.IO, s selection, m string, list func() (listing, error)
 	if !s.dry { // the hook after an edit opens no test of a user
 		contracts = contractsOf(x.Files, modules, s.changed)
 	}
-	out := ran{left: map[string]string{}, skipped: map[string]string{}, listed: []listing{{plain: plain, dirs: dirs}}}
+	out := ran{left: map[string]string{}, skipped: map[string]string{}, listed: []listing{{plain: plain, dirs: dirs, kept: l.kept}}}
 	var todo []goPkg
 	built := map[string][]string{} // per package with tests: the files of the repository its test binary builds from
 	known := map[string][]goTest{} // per package with tests: its tests
@@ -785,9 +784,10 @@ func buildFiles(plain map[string]goPackage, dirs map[string]string, deps []strin
 // Go's and which any test can read; and of all, for the tests that leave their folder (leavesFolder). Both hold the
 // settings of go; and the paths in them, and those that differ from HEAD. SE's own files in .se/ are not the project's. A file that cannot be read counts as its error.
 func treeHashes(x sio.IO) (loose, whole string, tree map[string]bool, differ []string, err error) {
-	committed, err := x.VCS.Files("HEAD")
+	differ, err = x.VCS.Changed("HEAD")
+	var files []string
 	if err == nil {
-		differ, err = x.VCS.Changed("HEAD")
+		files, err = inTree(x, differ)
 	}
 	if err != nil { // a hash of a part of the tree would let a pass hold for another tree
 		return "", "", nil, nil, err
@@ -799,7 +799,7 @@ func treeHashes(x sio.IO) (loose, whole string, tree map[string]bool, differ []s
 			fmt.Fprintf(&a, "%s=%s\x00", k, x.Env[k])
 		}
 	}
-	for _, p := range slices.Compact(slices.Sorted(slices.Values(slices.Concat(committed, differ)))) {
+	for _, p := range slices.Compact(slices.Sorted(slices.Values(files))) {
 		if strings.HasPrefix(p, ".se/") {
 			continue
 		}
@@ -825,12 +825,12 @@ func treeHashes(x sio.IO) (loose, whole string, tree map[string]bool, differ []s
 // testdata gives per package the files of its testdata folder: committed at HEAD, changed, or in the folder though Git
 // ignores them.
 func testdata(x sio.IO, s selection, dirs map[string]string) (map[string][]string, error) {
-	committed, err := x.VCS.Files("HEAD")
+	files, err := inTree(x, s.changed)
 	if err != nil {
 		return nil, err
 	}
 	out := map[string][]string{}
-	for _, f := range slices.Concat(committed, s.changed) {
+	for _, f := range files {
 		for ip, dir := range dirs {
 			if strings.HasPrefix(f, path.Join(dir, "testdata")+"/") && !slices.Contains(out[ip], f) {
 				out[ip] = append(out[ip], f)
@@ -838,6 +838,9 @@ func testdata(x sio.IO, s selection, dirs map[string]string) (map[string][]strin
 		}
 	}
 	for ip, dir := range dirs {
+		if in, err := x.Files.List(dir); err == nil && !slices.Contains(in, "testdata") {
+			continue
+		}
 		names, err := below(x.Files, path.Join(dir, "testdata"), maxDepth)
 		if err != nil {
 			return nil, err

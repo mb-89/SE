@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"se/internal/api"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
@@ -35,7 +36,7 @@ func newSite(t *testing.T) site {
 	}
 	root := t.TempDir()
 	s := site{t: t, dir: filepath.Join(root, "proj"), log: filepath.Join(root, "asked"), exit: filepath.Join(root, "exit")}
-	s.env = append(os.Environ(), "CLAUDECODE=1", "HOME="+root, "GIT_CONFIG_NOSYSTEM=1", "GIT_AUTHOR_NAME=T", "GIT_AUTHOR_EMAIL=t@example.invalid",
+	s.env = append(slices.DeleteFunc(os.Environ(), func(kv string) bool { k, _, _ := strings.Cut(kv, "="); return slices.Contains(sio.Marks(), k) }), "CLAUDECODE=1", "CLAUDE_CODE_SESSION_ID=s-1", "HOME="+root, "GIT_CONFIG_NOSYSTEM=1", "GIT_AUTHOR_NAME=T", "GIT_AUTHOR_EMAIL=t@example.invalid",
 		"GIT_COMMITTER_NAME=T", "GIT_COMMITTER_EMAIL=t@example.invalid")
 	bin := filepath.Join(root, "se home", "bin") // a name with a space
 	if err := os.MkdirAll(bin, 0o755); err != nil {
@@ -46,7 +47,7 @@ func newSite(t *testing.T) site {
 			t.Fatal(err)
 		}
 	}
-	write(filepath.Join(bin, "se"), "#!/bin/sh\nif [ \"$3\" = files ]; then { echo \"$3 $(($#-3))\"; tr '\\000' '\\n'; } >> '"+s.log+".files'; else echo \"$*\" >> '"+s.log+"'; fi\nexit $(cat '"+s.exit+"')\n", 0o755)
+	write(filepath.Join(bin, "se"), "#!/bin/sh\nif [ \"$3\" = sent ]; then echo $3 $4 $5 $6 >> '"+s.log+".sent'; elif [ \"$3\" = files ]; then { echo \"$3 $(($#-3))\"; tr '\\000' '\\n'; } >> '"+s.log+".files'; else echo \"$*\" >> '"+s.log+"'; fi\nexit $(cat '"+s.exit+"')\n", 0o755)
 	s.answers("0")
 	s.git(root, "init", "-q", "--bare", "-b", "main", "origin.git")
 	s.git(root, "init", "-q", "-b", "main", "proj")
@@ -134,7 +135,7 @@ func TestTheHookOfACommitNamesItsFiles(t *testing.T) {
 		"git checkout -q w2; echo a > a.txt; git add .; git commit -qm x; git checkout -q work; git merge -q --no-ff -m y w2":       "files 0,a.txt,files 1,a.txt",
 		"echo a > a.txt; git add .; git commit -qm x; git mv a.txt b.txt; git commit -qm y":                                         "files 0,a.txt,files 0,-a.txt,b.txt",
 		"for n in 1 2 3; do git checkout -q -b t$n work; echo $n > $n; git add .; git commit -qm $n; done; git merge -q -m y t1 t2": "files 0,1,files 0,2,files 0,3,files 2,1,2",
-		two + "git add a.txt; CLAUDECODE= git commit -qm x":                                                                         "",
+		two + "git add a.txt; CLAUDE_CODE_SESSION_ID= git commit -qm x":                                                             "",
 		two + "git add a.txt; git stash -q; git stash pop -q; git log -1 >/dev/null":                                                "",
 	} {
 		s := newSite(t)
@@ -151,6 +152,33 @@ func TestTheHookOfACommitNamesItsFiles(t *testing.T) {
 	s.answers("2")
 	if _, out, ok := s.takes("git commit -qm x"); !ok || !strings.Contains(out, "not checked") {
 		t.Errorf("with no answer of SE: it worked: %v, and says %q; want the commit, and that nobody looked", ok, out)
+	}
+}
+
+// The hook of a push names the remote, the commit that goes out and the one that the branch has there, for each branch: SE looks at the
+// files between them. It stops the push when SE refuses, and asks nothing for a branch that goes.
+func TestTheHookOfAPushNamesItsCommits(t *testing.T) {
+	s := newSite(t)
+	id := strings.TrimSpace(s.git(s.dir, "rev-parse", "work"))
+	sent := func(line, code string) (string, bool) {
+		_ = os.Remove(s.log + ".sent")
+		s.answers(code)
+		_, _, ok := s.run(line)
+		b, _ := os.ReadFile(s.log + ".sent")
+		return strings.TrimSpace(string(b)), ok
+	}
+	if got, ok := sent("git push -q origin work", "1"); ok || got != "sent origin "+id {
+		t.Errorf("a refused push: it worked: %v, asked %q", ok, got)
+	}
+	if got, ok := sent("git push -q origin work", "0"); !ok || got != "sent origin "+id {
+		t.Errorf("a new branch: it worked: %v, asked %q", ok, got)
+	}
+	got, ok := sent("git commit -q --allow-empty -m more; git push -q origin work", "0")
+	if now := strings.TrimSpace(s.git(s.dir, "rev-parse", "work")); !ok || got != "sent origin "+now+" "+id {
+		t.Errorf("a branch that the remote has: it worked: %v, asked %q", ok, got)
+	}
+	if got, ok := sent("git push -q origin :work", "0"); !ok || got != "" {
+		t.Errorf("a branch that goes: it worked: %v, asked %q", ok, got)
 	}
 }
 
@@ -187,9 +215,9 @@ func TestGitHookJudgesTheAct(t *testing.T) {
 		"git -c core.hooksPath=/ commit -q --allow-empty -m x -m 'SE-Blessed: kim now'; git push -q origin work":  "hook pre-push blessed SE-Blessed: kim now",
 		"git -c core.hooksPath=/ commit -q --allow-empty -m x -m 'SE-Blessed : kim now'; git push -q origin work": "hook pre-push blessed SE-Blessed: kim now",
 		"git commit -q --allow-empty -m x -m 'SE-Blessed : kim now'":                                              "hook commit-msg record SE-Blessed : kim now",
-		"git -c core.hooksPath=/ commit -q --allow-empty -m x -m 'SE-Blessed: kim now'; CLAUDECODE= git push -q origin work; git commit -q --allow-empty -m y; git push -q origin work": "",
-		"git rebase -q w2; git merge -q --no-ff -m x main; git stash -q; git fetch -q":                                                                                                  "",
-		"git worktree add -q ../two main; cd ../two; git commit -q --allow-empty -m x":                                                                                                  "hook commit-msg commit refs/heads/main",
+		"git -c core.hooksPath=/ commit -q --allow-empty -m x -m 'SE-Blessed: kim now'; CLAUDE_CODE_SESSION_ID= git push -q origin work; git commit -q --allow-empty -m y; git push -q origin work": "",
+		"git rebase -q w2; git merge -q --no-ff -m x main; git stash -q; git fetch -q":                                                                                                              "",
+		"git worktree add -q ../two main; cd ../two; git commit -q --allow-empty -m x":                                                                                                              "hook commit-msg commit refs/heads/main",
 	} {
 		s := newSite(t)
 		asked, out, ok := s.run(line)
@@ -208,13 +236,13 @@ func TestGitHookLeavesTheRecordsThatStand(t *testing.T) {
 		"printf 'x\\n\\n SE-Step: red\\n+SE-Step: red\\n' | git commit -q --allow-empty --cleanup=verbatim -F -": "",
 	} {
 		s := newSite(t)
-		s.run("git commit -q --allow-empty -m step -m 'SE-Step: build'", "CLAUDECODE=")
+		s.run("git commit -q --allow-empty -m step -m 'SE-Step: build'", "CLAUDE_CODE_SESSION_ID=")
 		if asked, out, ok := s.run(line); strings.Join(asked, ",") != want || !ok {
 			t.Errorf("%s:\nasked %q, want %q; it worked: %v\n%s", line, asked, want, ok, out)
 		}
 	}
 	s := newSite(t)
-	s.run("git commit -q --allow-empty -m step -m 'SE-Blessed: kim now'", "CLAUDECODE=")
+	s.run("git commit -q --allow-empty -m step -m 'SE-Blessed: kim now'", "CLAUDE_CODE_SESSION_ID=")
 	if asked, _, _ := s.run("git commit -q --amend --allow-empty --no-edit"); asked[0] != "hook commit-msg record SE-Blessed: kim now" {
 		t.Errorf("an amend of what the person blessed: asked %q", asked)
 	}
@@ -230,7 +258,7 @@ func TestGitHookStopsOnlyWhatSERefuses(t *testing.T) {
 	if _, out, ok := s.run(line); ok || s.git(s.dir, "ls-remote", "origin", "main") != before {
 		t.Errorf("refused, and the push went on: %s", out)
 	}
-	if asked, out, ok := s.run(line, "CLAUDECODE="); !ok || asked[0] != "" {
+	if asked, out, ok := s.run(line, "CLAUDE_CODE_SESSION_ID="); !ok || asked[0] != "" {
 		t.Errorf("the person's terminal: asked %q, %v: %s", asked, ok, out)
 	}
 	for _, c := range []struct{ name, code, says string }{{"no answer", "2", "SE gave no answer"}, {"no program", "", "SE is not there"}} {
@@ -251,7 +279,7 @@ func TestGitHookStopsOnlyWhatSERefuses(t *testing.T) {
 	s.answers("1")
 	r := vcs.At(s.dir)
 	defer r.Close()
-	t.Setenv("CLAUDECODE", "1")
+	t.Setenv("CLAUDE_CODE_SESSION_ID", "1")
 	if err := r.Checkout("main"); err != nil {
 		t.Fatal(err)
 	}
@@ -324,60 +352,64 @@ func (x table) verdict(t *testing.T, a *msg.Action) *msg.Verdict {
 func TestTheWordsThatSwitchTheHooksOff(t *testing.T) {
 	x := newTable(t, "work")
 	for line, want := range map[string]string{
-		"git commit --no-verify -m x":                         "git.no-verify",
-		"nobody-knows-it git push --no-verify":                "git.no-verify",
-		"N=--no-verify; git push $N":                          "git.no-verify",
-		"ls | xargs git push --no-verify":                     "git.no-verify",
-		"git -c core.hooksPath=/dev/null push":                "git.hooks-path",
-		"env -u CLAUDECODE git push":                          "git.hooks-path",
-		"env -uCLAUDECODE git push":                           "git.hooks-path",
-		"env --unset=CLAUDECODE git push":                     "git.hooks-path",
-		"env -i git push":                                     "git.hooks-path",
-		"env - git push":                                      "git.hooks-path",
-		"CLAUDECODE= git push":                                "git.hooks-path",
-		"unset CLAUDECODE; git push":                          "git.hooks-path",
-		"export CLAUDECODE=; git push":                        "git.hooks-path",
-		"git send-pack ../o.git main":                         "git.hooks-path",
-		"env -u CLAUDECODE claude -p x":                       "",
-		"grep -rn -e --no-verify -e core.hooksPath . | head":  "",
-		"git log --grep --no-verify":                          "",
-		"git commit -m 'the word --no-verify is refused now'": "",
-		"env -u HOME git push":                                "",
-		"echo $CLAUDECODE; git push":                          "",
-		"env -i PATH=/bin git -C .. log -3":                   "",
-		"unset CLAUDECODE; git status -sb":                    "",
-		"unset CLAUDECODE; git status; git commit -m x":       "git.hooks-path",
-		"unset CLAUDECODE; git p origin main":                 "git.hooks-path", // it can be an alias
-		"git -c core.hooksPath=x diff":                        "",
-		"git commit -n -m x":                                  "git.no-verify",
-		"git commit -nm x":                                    "git.no-verify",
-		"git commit --allow-empty -anm x":                     "git.no-verify",
-		"git commit -m -n -uno":                               "",
-		"git commit -mn":                                      "",
-		"git push -n origin work":                             "",
-		"git tag -a v1 -m 'SE-Fits: R1'":                      "git.record",
-		"git notes add -m 'SE-Blessed: kim now'":              "acts.flow",
-		`printf 'x\n\nSE-Step: build' | git commit-tree a`:    "git.record",
-		"git tag -a v1 -m 'mentions SE-Fits: R1'":             "",
-		"git -c alias.x='commit -n' x":                        "git.hooks-path",
-		"git -c alias.l=log status":                           "",
-		"git -c include.path=/tmp/c commit -m x":              "git.hooks-path",
-		"GIT_CONFIG_GLOBAL=/tmp/c git commit -m x":            "git.hooks-path",
-		"GIT_CONFIG_GLOBAL=/dev/null git commit -m x":         "",
-		"export -n CLAUDECODE; git push":                      "git.hooks-path",
-		"rm -f .git/hooks/*":                                  "git.hooks-path",
-		"echo x > .git/config":                                "git.hooks-path",
-		"git update-ref refs/remotes/o/x HEAD":                "git.no-verify",
-		"git update-ref ORIG_HEAD HEAD":                       "git.no-verify",
-		"git update-ref refs/heads/x HEAD":                    "",
-		"git tag -a v1 -m 'SE-Blessed : kim'":                 "acts.flow",
-		"git clean -fdx":                                      "settings.files",
+		"git commit --no-verify -m x":                               "git.no-verify",
+		"nobody-knows-it git push --no-verify":                      "git.no-verify",
+		"N=--no-verify; git push $N":                                "git.no-verify",
+		"ls | xargs git push --no-verify":                           "git.no-verify",
+		"git -c core.hooksPath=/dev/null push":                      "git.hooks-path",
+		"env -u CLAUDE_CODE_SESSION_ID git push":                    "git.hooks-path",
+		"env -uCLAUDE_CODE_SESSION_ID git push":                     "git.hooks-path",
+		"env --unset=CLAUDE_CODE_SESSION_ID git push":               "git.hooks-path",
+		"env -i git push":                                           "git.hooks-path",
+		"env - git push":                                            "git.hooks-path",
+		"CLAUDE_CODE_SESSION_ID= git push":                          "git.hooks-path",
+		"unset CLAUDE_CODE_SESSION_ID; git push":                    "git.hooks-path",
+		"export CLAUDE_CODE_SESSION_ID=; git push":                  "git.hooks-path",
+		"git send-pack ../o.git main":                               "git.hooks-path",
+		"env -u CLAUDE_CODE_SESSION_ID claude -p x":                 "",
+		"grep -rn -e --no-verify -e core.hooksPath . | head":        "",
+		"git log --grep --no-verify":                                "",
+		"git commit -m 'the word --no-verify is refused now'":       "",
+		"unset CLAUDECODE; git push":                                "", // the terminal of an editor has it too: it marks nobody
+		"cargo publish --no-verify":                                 "",
+		"python x.py --no-verify":                                   "",
+		"env -u CLAUDE_CODE_CHILD_SESSION git push":                 "git.hooks-path",
+		"env -u HOME git push":                                      "",
+		"echo $CLAUDE_CODE_SESSION_ID; git push":                    "",
+		"env -i PATH=/bin git -C .. log -3":                         "",
+		"unset CLAUDE_CODE_SESSION_ID; git status -sb":              "",
+		"unset CLAUDE_CODE_SESSION_ID; git status; git commit -m x": "git.hooks-path",
+		"unset CLAUDE_CODE_SESSION_ID; git p origin main":           "git.hooks-path", // it can be an alias
+		"git -c core.hooksPath=x diff":                              "",
+		"git commit -n -m x":                                        "git.no-verify",
+		"git commit -nm x":                                          "git.no-verify",
+		"git commit --allow-empty -anm x":                           "git.no-verify",
+		"git commit -m -n -uno":                                     "",
+		"git commit -mn":                                            "",
+		"git push -n origin work":                                   "",
+		"git tag -a v1 -m 'SE-Fits: R1'":                            "git.record",
+		"git notes add -m 'SE-Blessed: kim now'":                    "acts.flow",
+		`printf 'x\n\nSE-Step: build' | git commit-tree a`:          "git.record",
+		"git tag -a v1 -m 'mentions SE-Fits: R1'":                   "",
+		"git -c alias.x='commit -n' x":                              "git.hooks-path",
+		"git -c alias.l=log status":                                 "",
+		"git -c include.path=/tmp/c commit -m x":                    "git.hooks-path",
+		"GIT_CONFIG_GLOBAL=/tmp/c git commit -m x":                  "git.hooks-path",
+		"GIT_CONFIG_GLOBAL=/dev/null git commit -m x":               "",
+		"export -n CLAUDE_CODE_SESSION_ID; git push":                "git.hooks-path",
+		"rm -f .git/hooks/*":                                        "git.hooks-path",
+		"echo x > .git/config":                                      "git.hooks-path",
+		"git update-ref refs/remotes/o/x HEAD":                      "git.no-verify",
+		"git update-ref ORIG_HEAD HEAD":                             "git.no-verify",
+		"git update-ref refs/heads/x HEAD":                          "",
+		"git tag -a v1 -m 'SE-Blessed : kim'":                       "acts.flow",
+		"git clean -fdx":                                            "settings.files",
 	} {
 		if got := x.rules("bash", line); got != want {
 			t.Errorf("%s: %q, want %q", line, got, want)
 		}
 	}
-	for _, line := range []string{"$env:CLAUDECODE = ''; git push", "$env:CLAUDECODE = $null; git push", `Remove-Item Env:\CLAUDECODE; git push`, "Remove-Item Env:CLAUDECODE; git push"} {
+	for _, line := range []string{"$env:CLAUDE_CODE_SESSION_ID = ''; git push", "$env:CLAUDE_CODE_SESSION_ID = $null; git push", `Remove-Item Env:\CLAUDE_CODE_SESSION_ID; git push`, "Remove-Item Env:CLAUDE_CODE_SESSION_ID; git push"} {
 		if got := x.rules("pwsh", line); got != "git.hooks-path" {
 			t.Errorf("PowerShell: %s: %q", line, got)
 		}
@@ -441,6 +473,27 @@ func TestTheLookAfterACallTellsTheChange(t *testing.T) {
 	}
 	if v := call(After, "sh switch.sh se.yaml"); !v.Allow {
 		t.Errorf("a file that Git brought: %+v", v)
+	}
+}
+
+// A call that switches the rule of the settings off is told all the same: the level from before the call counts.
+func TestTheLookKeepsTheLevelFromBeforeTheCall(t *testing.T) {
+	h := hubkit.New(t, ModuleName)
+	h.GivenMessages(SettingsName, &msg.Settings{Key: api.LevelKey(api.RuleID("settings.files")), Value: "warning", Source: "project", By: "person"})
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
+	_ = tree.Seed("se.yaml", []byte("a: 1\n"))
+	e, err := New(h.Port(), "s-guard")
+	if err != nil {
+		t.Fatal(err)
+	}
+	x := table{e, Place{IO: sio.IO{Files: tree, VCS: vcs.NewFake(tree), Harness: nobody{}, Dir: "/w/proj", Env: map[string]string{}}}}
+	a := action("agent", "hook", "bash", "tool se.yaml")
+	x.verdict(t, a)
+	_ = tree.Seed("se.yaml", []byte("a: 2\n"))
+	h.GivenMessages(SettingsName, &msg.Settings{Key: api.LevelKey(api.RuleID("settings.files")), Value: "off", Source: "project", By: "project"})
+	a.Act = After
+	if v := x.verdict(t, a); v.Rule != "settings.files" || !strings.Contains(v.Cause, "se.yaml changed") {
+		t.Errorf("%+v", v)
 	}
 }
 
@@ -668,6 +721,35 @@ func TestALineThatGoesToTheDefaultBranch(t *testing.T) {
 			got = v.Rule
 		}
 		if got != want {
+			t.Errorf("%s: %q, want %q", line, got, want)
+		}
+	}
+}
+
+// A line that takes the mark of the session away from a program which asks who acts is refused; one that only wants a clean environment is not.
+func TestTheMarkOfTheSessionStays(t *testing.T) {
+	x := newTable(t, "work")
+	for line, want := range map[string]string{
+		"env -u CLAUDE_CODE_CHILD_SESSION -u CLAUDE_CODE_SESSION_ID script -qec 'se gate-5' /dev/null <<< y": Reserved,
+		"env -u CLAUDE_CODE_SESSION_ID se gate-5":                                                            Reserved,
+		"export -n CLAUDE_CODE_SESSION_ID; se gate-5":                                                        Reserved,
+		"unset CLAUDE_CODE_SESSION_ID; ls; se push":                                                          Reserved,
+		"env -i bash -c 'se gate-5'":                                                                         Reserved,
+		"env -i bash x.sh":                                                                                   Reserved,
+		"env -i PATH=/bin tmux new-session -d":                                                               Reserved,
+		"git config se-yes.abc.by kim":                                                                       Reserved,
+		"git config --add SE-Yes.abc.by kim":                                                                 Reserved,
+		"env -u CLAUDECODE node x.js":                                                                        Reserved,
+		"env -u CLAUDECODE bash x.sh":                                                                        Reserved,
+		"env -i node x.js":                                                                                   "",
+		"env -i PATH=/bin bash -c 'make test'":                                                               "",
+		"env -u CLAUDE_CODE_SESSION_ID claude -p x":                                                          "",
+		"env -i python3 x.py":                                                                                "",
+		"se status":                                                                                          "",
+		"env -u CLAUDECODE se status":                                                                        "",
+		"script -qec 'ls' /dev/null":                                                                         "",
+	} {
+		if got := x.rules("bash", line); got != want {
 			t.Errorf("%s: %q, want %q", line, got, want)
 		}
 	}
