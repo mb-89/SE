@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strings"
 
-	"se/internal/private/toolwords"
+	"se/internal/msg/toolwords"
 )
 
 var (

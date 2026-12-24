@@ -13,8 +13,8 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/vcs"
 	"se/internal/msg"
+	"se/internal/msg/toolwords"
 	"se/internal/private"
-	"se/internal/private/toolwords"
 	"se/internal/sentinel/line"
 )
 

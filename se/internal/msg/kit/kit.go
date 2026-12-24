@@ -16,7 +16,6 @@ import (
 	"path"
 	"sort"
 	"strings"
-	"sync"
 
 	"se/internal/msg"
 	"se/internal/msg/contract"
@@ -55,7 +54,10 @@ func Sends(t T, sent any, fixture string) {
 	}
 	m, err := msg.Decode(data)
 	if err == nil {
-		err = check(data)
+		var c *contract.Checker
+		if c, err = contract.New(); err == nil {
+			err = c.Check(data)
+		}
 	}
 	if err != nil {
 		t.Errorf("kit: the element sends a message that its readers refuse: %v", err)
@@ -191,38 +193,32 @@ func inSomeFixture(t T, name, f string) bool {
 	return false
 }
 
-// contracts are compiled once for all the tests of a package: a check changes nothing in them.
-var contracts = sync.OnceValues(contract.New)
-
-// check checks one encoded message against the contracts.
-func check(data []byte) error {
-	c, err := contracts()
-	if err != nil {
-		return err
-	}
-	return c.Check(data)
-}
-
 // Check checks messages against the rules of their types in contracts.cue, as every receiver does (MSG1.4). It
-// gives the first refusal, or nil.
+// gives the first refusal, or nil. It compiles the contracts once per call.
 func Check(t T, ms ...msg.Message) error {
 	t.Helper()
-	of := Checker(t)
+	check := Checker(t)
 	for _, m := range ms {
-		if err := of(m); err != nil {
+		if err := check(m); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// Checker gives a check of one message against contracts.cue.
-func Checker(T) func(msg.Message) error {
+// Checker gives a check of one message against contracts.cue that compiles the contracts once: for a test that
+// checks many messages.
+func Checker(t T) func(msg.Message) error {
+	t.Helper()
+	c, err := contract.New()
+	if err != nil {
+		t.Fatalf("kit: %v", err)
+	}
 	return func(m msg.Message) error {
 		b, err := msg.Encode(m)
 		if err != nil {
 			return err
 		}
-		return check(b)
+		return c.Check(b)
 	}
 }

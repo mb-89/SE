@@ -7,3 +7,7 @@
 - **The one rule:** who refuses something needs an ID; who reads levels needs the list.
 - **What is lost:** nothing. Each entry stands in the list as before, and the test of the generator compares both files.
 - **How it comes back:** revert the commit.
+
+**A test of the start that does not compile here** needs other names and nothing else: `errid.Rules`, `errid.Errors`, `errid.Entry` and `errid.Entries` are
+`errlist.` now, `api.RuleID` is `errlist.RuleID`, and `private.SendsTexts` is `toolwords.SendsTexts`. The tests of the start that this touches: `settings/resolve_test.go`,
+`sentinel/calls_test.go`, `sentinel/contract_test.go`, `land/taken_test.go` and `errid/errid_test.go`, whose generator writes two files.
