@@ -13,8 +13,15 @@ import (
 // serves: F26.d
 func TestAPushThatSePushCannotDo(t *testing.T) {
 	for line, want := range map[string]string{"git push origin main": "", "git push": "", "git push mirror main": "", "git push far main": "to far, and se push goes to origin"} {
-		g := vcs.NewFake(files.NewFake(files.Rules{}))
-		g.Init("main")
+		tree := files.NewFake(files.Rules{})
+		g := vcs.NewFake(tree)
+		_ = tree.Seed("a.md", []byte("a\n"))
+		if err := g.Init("main"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := g.CommitAll("start", false); err != nil {
+			t.Fatal(err)
+		}
 		if got := beyond(g, line); got != "" {
 			t.Errorf("%s with no remote: %q", line, got)
 		}
