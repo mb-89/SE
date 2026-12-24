@@ -139,16 +139,15 @@ func (t *checkRun) anItem(rule string) (some, ok bool) {
 	if !t.IsSE() {
 		return true, true
 	}
-	if t.some == nil {
-		if t.Index == nil {
-			n, err := items.AskItems(t.X.Hub, sentinelname.ModuleName)
-			if err == nil {
-				some = n > 0
-				t.some = &some
-				return some, true
-			}
+	if t.some == nil && t.Index == nil {
+		if n, err := items.AskItems(t.X.Hub, sentinelname.ModuleName); err != nil {
 			t.Index = t.NoIndex(err)
+		} else {
+			some = n > 0
+			t.some = &some
 		}
+	}
+	if t.some == nil {
 		t.Miss(rule, t.Index)
 		return false, false
 	}

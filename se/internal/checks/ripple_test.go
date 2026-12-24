@@ -1028,7 +1028,7 @@ func TestADecoratorOverSeveralLines(t *testing.T) {
 		"    \"one\", \"two\",\n])\ndef test_b(n):\n    pass\n\n\nLIST = [\n    1,\n]\ndef test_c():\n    pass\n"
 	var got []string
 	for _, s := range trace.TestsIn("test/test_x.py", []byte(page)) {
-		got = append(got, s.Name+"="+strings.Join(s.Serves, ","))
+		got = append(got, s.Name+"="+namedBy(s))
 	}
 	if g := strings.Join(got, " "); g != "test_a= test_b=R1 test_c=" {
 		t.Errorf("%s", g)

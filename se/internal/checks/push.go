@@ -2,7 +2,6 @@ package checks
 
 import (
 	"cmp"
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -117,40 +116,24 @@ func Blocking(x sio.IO, changed []string) (Report, error) {
 	if head, rows := trace.PreparedLines(open); len(rows) > 0 {
 		r.Waits = head + ": " + strings.Join(rows, "; ")
 	}
-	if severity, on := store.Level(in, trace.LookRule, ""); on {
-		for _, l := range open {
-			f := l.Finding()
-			if l.Prepared != "" { // it waits for the person, who reads it with the work
-				r.Found = append(r.Found, f)
-				continue
-			}
-			f.Severity = severity
-			if stops(severity) {
-				r.Blocking = append(r.Blocking, f)
-			}
-			r.Found = append(r.Found, f)
-		}
-	}
-	for _, f := range r.Found { // the code of a project with no item, when a person made that an error: it is kept for the whole tree
-		if f.Path == trace.CodePath && stops(f.Severity) {
+	looks := store.AtLevel(in, trace.LookFound(open)) // a prepared one stops nothing: it waits for the person, who reads it with the work
+	for _, f := range slices.Concat(looks, r.Found) { // and the code of a project with no item, when a person made that an error: it is kept for the whole tree
+		if stops(f.Severity) && (f.Rule == trace.LookRule || f.Path == trace.CodePath) {
 			r.Blocking = append(r.Blocking, f)
 		}
 	}
+	r.Found = append(r.Found, looks...)
 	stop = slices.DeleteFunc(stop, func(f store.Finding) bool { return slices.Contains(changed, f.Path) })
 	for _, f := range append(o.Findings, stop...) {
-		mine := slices.Contains(changed, f.Path)
-		if !stops(f.Severity) {
-			continue
+		switch {
+		case !stops(f.Severity):
+		case slices.Contains(changed, f.Path) && !exists(x.Files, f.Path):
+			err = cmp.Or(err, store.KeepAll(x, []store.KeptFile{{Path: f.Path}}, false))
+		default:
+			r.Blocking = append(r.Blocking, f)
 		}
-		if _, err := x.Files.Read(f.Path); mine && errors.Is(err, sio.ErrNotFound) {
-			if err := store.KeepAll(x, []store.KeptFile{{Path: f.Path}}, false); err != nil {
-				return r, err
-			}
-			continue
-		}
-		r.Blocking = append(r.Blocking, f)
 	}
-	return r, nil
+	return r, err
 }
 
 // SmallTree is the most files of a tree that SE checks unasked: well under a second of work.

@@ -251,13 +251,9 @@ func NodesOf(p string, b []byte, needs []string) []Node {
 		return nil
 	}
 	var out []Node
-	if testfile.Is(p) {
-		for _, s := range TestsIn(p, b) {
-			n := Node{ID: s.ID, Kind: KindTest, Path: p, Line: s.Line, Hash: s.Hash, Name: s.Name}
-			n.serves(s.Serves)
-			if len(n.On) > 0 || n.Name != "" || TestAt(p) == nil { // a file with no test in it, such as a helper, is none
-				out = append(out, n)
-			}
+	for _, n := range TestsIn(p, b) {
+		if len(n.On) > 0 || n.Name != "" || TestAt(p) == nil { // a file with no test in it, such as a helper, is none
+			out = append(out, n)
 		}
 	}
 	n := Node{ID: p, Kind: KindCode, Path: p, Hash: HashOf(string(b))} // of a test file: what no test of it names

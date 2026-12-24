@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
-	"maps"
 	"path"
 	"regexp"
 	"slices"
@@ -17,18 +16,6 @@ import (
 // The tests of a project as its files hold them. A project that SE did not make has them too: a test names the
 // requirement it checks in a comment line `serves: <id>`. The requirements themselves the Items element reads
 // (items.Requirements), which holds the one rule of what defines an ID.
-
-// Requirement is one requirement as the Items element reads it.
-type Requirement = items.Requirement
-
-// ServingTest is one test: its id as se test gives it ("<file>::<name>"), the ids its comments name, and the hash of
-// its own lines with the values and helpers of its file that it uses.
-type ServingTest struct {
-	ID, Name string
-	Line     int
-	Serves   []string
-	Hash     string
-}
 
 func HashOf(s string) string {
 	h := sha256.Sum256([]byte(s))
@@ -64,14 +51,15 @@ type span struct {
 	name      string
 }
 
-// TestsIn gives the tests of the file p; none when it holds no test. A file in whose language SE does not see the
-// single tests is one test.
-func TestsIn(p string, b []byte) []ServingTest {
+// TestsIn gives the tests of the file p, each with its id as se test gives it ("<file>::<name>"), what its comments name, and the hash of its
+// own lines with the values and helpers of its file that it uses; none when it holds no test. A file in whose language SE does not see
+// the single tests is one test.
+func TestsIn(p string, b []byte) []Node {
 	if !testfile.Is(p) {
 		return nil
 	}
 	lines := strings.Split(strings.ReplaceAll(string(b), "\r\n", "\n"), "\n")
-	marked := map[int][]string{} // line -> the ids it names
+	marked := make([][]string, len(lines)) // of each line, the ids it names
 	for i, l := range lines {
 		for _, v := range Comments([]byte(l), "serves", "traces") {
 			marked[i] = append(marked[i], IDs(v)...)
@@ -87,28 +75,24 @@ func TestsIn(p string, b []byte) []ServingTest {
 		}
 	}
 	if len(tests) == 0 {
-		var all []string
-		for _, i := range slices.Sorted(maps.Keys(marked)) {
-			all = append(all, marked[i]...)
-		}
-		return []ServingTest{{ID: p, Serves: all, Hash: HashOf(string(b))}}
+		whole := Node{ID: p, Kind: KindTest, Path: p, Hash: HashOf(string(b))}
+		whole.serves(slices.Concat(marked...))
+		return []Node{whole}
 	}
 	inTest := func(i int) bool {
 		return slices.ContainsFunc(tests, func(s span) bool { return i >= s.from && i < s.end })
 	}
 	var file []string // the ids that stand outside every test: each test of the file serves them
-	for _, i := range slices.Sorted(maps.Keys(marked)) {
+	for i, ids := range marked {
 		if !inTest(i) {
-			file = append(file, marked[i]...)
+			file = append(file, ids...)
 		}
 	}
 	parts := chunks(lines, inTest)
-	var out []ServingTest
+	var out []Node
 	for _, s := range tests {
-		t := ServingTest{ID: p + "::" + s.name, Name: s.name, Line: s.from + 1, Serves: slices.Clone(file)}
-		for i := s.from; i < s.end; i++ {
-			t.Serves = append(t.Serves, marked[i]...)
-		}
+		t := Node{ID: p + "::" + s.name, Kind: KindTest, Path: p, Name: s.name, Line: s.from + 1}
+		t.serves(slices.Concat(file, slices.Concat(marked[s.from:s.end]...)))
 		own := solid(lines[s.from:s.end])
 		words := map[string]bool{}
 		for _, w := range word.FindAllString(own, -1) {

@@ -7,11 +7,20 @@ import (
 	"se/internal/checks/trace"
 )
 
+// namedBy gives the ids that the test names.
+func namedBy(n trace.Node) string {
+	var ids []string
+	for _, l := range n.On {
+		ids = append(ids, l.ID)
+	}
+	return strings.Join(ids, ",")
+}
+
 // servesOf gives "<test>=<ids>" of each test of the file.
 func servesOf(p, code string) string {
 	var out []string
 	for _, x := range trace.TestsIn(p, []byte(code)) {
-		out = append(out, x.ID+"="+strings.Join(x.Serves, ","))
+		out = append(out, x.ID+"="+namedBy(x))
 	}
 	return strings.Join(out, "; ")
 }
