@@ -173,13 +173,19 @@ func TestTheHookIsSwitchedOnByAPerson(t *testing.T) {
 	if a := PrePush(x, schema(), []string{"--on"}, nil); a.Kind != cli.Done || strings.Contains(a.Result, "wrote") {
 		t.Errorf("again: %+v", a)
 	}
-	x, tree, g = world(t)
-	g.SetOwnHook()
-	if a := PrePush(x, schema(), []string{"--on"}, nil); a.Kind != cli.Refusal || !strings.Contains(a.Note.Remedy, "se pre-push") {
-		t.Errorf("a hook of its own: %+v", a)
-	}
-	if _, err := tree.Read(".githooks/pre-push"); err == nil {
-		t.Error("the script was written beside the person's own hook")
+	for where, set := range map[string]func(){".git/hooks": func() { g.SetOwnHook() }, ".husky": func() { _ = g.SetHooks(".husky") }} {
+		x, tree, g = world(t)
+		set()
+		was, _, _ := g.Hooks()
+		if a := PrePush(x, schema(), []string{"--on"}, nil); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, " in "+where+":") || !strings.Contains(a.Note.Remedy, "se pre-push") {
+			t.Errorf("a hook of its own: %+v", a)
+		}
+		if _, err := tree.Read(".githooks/pre-push"); err == nil {
+			t.Error("the script was written beside the person's own hook")
+		}
+		if now, _, _ := g.Hooks(); now != was {
+			t.Errorf("the folder of the hooks is %q now", now)
+		}
 	}
 }
 

@@ -27,7 +27,7 @@ package msg
 	examples: "the trace after CR-4": {
 		from: {story: "story-03.2-feed-forward-a-late-idea", line: "cockpit: open the trace, filter \"iteration: 2 and downstream: CR-4\""}
 		given: "items/changed": #Fixture & {fixture: "item/project-with-cr-4-at-chapter-3.yaml"}
-		then: links: "CR-4": [_, ...]
+		then: suspects: F3: [_, _]
 	}
 }
 
@@ -35,17 +35,6 @@ package msg
 	examples: "row 4 of story 3 passes": {
 		given: "items/changed": #Fixture & {fixture: "item/story-03-row-4-inputs.yaml"}
 		then: "story-03/row-4": {inputs: =~"^5d2a", pass: true}
-	}
-}
-
-#values: "release/status": {
-	examples: "a failing release": {
-		given: "items/changed": #Fixture & {fixture: "item/project-with-an-open-warning.yaml"}
-		when: [{name: "release/start", ask: {args: {}, actor: "person", proof: "typed command"}}]
-		calls: [
-			{name: "vc/write", ask: {args: {op: "merge", into: "release"}}, reply: answer: {text: "", needs_person: false}},
-		]
-		then: values: fails: [_, ...]
 	}
 }
 
@@ -71,7 +60,6 @@ package msg
 			{name: "vc/write", ask: {args: {op: "merge", into: "release"}}, reply: answer: {text: "", needs_person: false}},
 		]
 		ask: {args: {}, actor: "person", proof: "typed command", session: "s-41"}
-		writes: "release/status": values: fails: [_, ...]
 	}
 	examples: "se release": {
 		from: {story: "story-05-deliver", line: "se release"}
@@ -80,7 +68,6 @@ package msg
 			{name: "vc/write", ask: {args: {op: "merge", into: "release"}}, reply: answer: {text: "", needs_person: false}},
 		]
 		ask: {args: {}, actor: "person", proof: "typed command"}
-		writes: "release/status": values: {phase: "waiting for the person", fails: []}
 	}
 	examples: "se release of SE 0.4.0": {
 		from: {story: "story-09-develop-and-release-se", line: "se release"}
@@ -89,7 +76,6 @@ package msg
 			{name: "vc/write", ask: {args: {op: "merge", into: "release"}}, reply: answer: {text: "", needs_person: false}},
 		]
 		ask: {args: {}, actor: "person", proof: "typed command"}
-		writes: "release/status": values: phase: "waiting for the person"
 	}
 }
 

@@ -1,5 +1,0 @@
-# benchmark/advice, example "advice at the release of 0.4.0".
-type: answer
-v: 1
-text: "Run the benchmark on 0.4.0: the hooks changed since the last run."
-needs_person: true

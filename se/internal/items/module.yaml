@@ -23,6 +23,7 @@ commands:
 
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
+gone: [11, 12, 13, 14, 15]
 errors:
   - id: itm-001
     name: items.link-missing
@@ -73,31 +74,6 @@ errors:
     name: templates.frozen-edited
     description: The folder .se/frozen keeps the template versions of started items as they were. SE does not use a folder whose files changed.
     remedy: restore the folder from Git
-    level: error
-  - id: itm-011
-    name: values.missing
-    description: A text that shows a named value links to a value that exists.
-    remedy: correct the name, or define the value in the item
-    level: error
-  - id: itm-012
-    name: values.clash
-    description: A name stands for one value in an item.
-    remedy: give one of the two values another name
-    level: error
-  - id: itm-013
-    name: values.bad
-    description: A named value has the form that SE reads - a number with its unit, or a text. The finding says what is wrong with it.
-    remedy: write the value as the finding says
-    level: error
-  - id: itm-014
-    name: values.flow
-    description: A derived value only calculates with other values.
-    remedy: take out what the finding names
-    level: error
-  - id: itm-015
-    name: values.derive
-    description: A derived value can be calculated. The finding says what stops it - a missing input, units that do not fit, a division by zero, or a value that uses itself.
-    remedy: correct what the finding names
     level: error
   - id: itm-016
     name: items.ask

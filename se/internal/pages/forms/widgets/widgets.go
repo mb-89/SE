@@ -82,7 +82,7 @@ func (e *Error) Error() string {
 
 // Fields gives the fields of the template schema in its order, as the document inst shapes them.
 func Fields(schema cue.Value, inst any) ([]Field, error) {
-	r, err := read(schema, inst, nil)
+	r, err := read(schema, inst)
 	if err != nil {
 		return nil, err
 	}
@@ -92,7 +92,7 @@ func Fields(schema cue.Value, inst any) ([]Field, error) {
 // Form draws the document inst with the widgets of the template schema. Each problem is shown at its widget, and one
 // with no widget at the top. A value at a pointer of fixed is SE's: it is shown, and nobody changes it.
 func Form(schema cue.Value, inst any, problems []Problem, fixed ...string) (Drawn, error) {
-	r, err := read(schema, inst, problems)
+	r, err := read(schema, inst)
 	if err != nil {
 		return Drawn{}, err
 	}
@@ -102,11 +102,7 @@ func Form(schema cue.Value, inst any, problems []Problem, fixed ...string) (Draw
 // Allowed says in words what the template schema allows at each pointer of at, in the document inst that holds a wrong
 // value or none there. A place that the template does not have is not in it.
 func Allowed(schema cue.Value, inst any, at []string) (map[string]string, error) {
-	var ps []Problem
-	for _, p := range at {
-		ps = append(ps, Problem{Pointer: p})
-	}
-	r, err := read(schema, inst, ps)
+	r, err := read(schema, inst)
 	if err != nil {
 		return nil, err
 	}
@@ -180,8 +176,8 @@ func inside(s string) string {
 	return s
 }
 
-// read makes the reader of the document inst, whose values at the pointers of the problems are wrong.
-func read(schema cue.Value, inst any, problems []Problem) (*reader, error) {
+// read makes the reader of the document inst.
+func read(schema cue.Value, inst any) (*reader, error) {
 	bad := func(cause string) error {
 		return &Error{ID: BadTemplate, Cause: cause, Expectation: "a CUE definition with fields, without an error",
 			Remedy: "fix the template, or give the definition of its content"}
@@ -204,7 +200,7 @@ func read(schema cue.Value, inst any, problems []Problem) (*reader, error) {
 			Remedy: "give the content of the document as an object"}
 	}
 	r := &reader{schema: schema, inst: doc}
-	r.clean = r.sound(doc, problems)
+	r.clean = r.sound(doc)
 	r.whole = r.unify(r.clean)
 	return r, nil
 }

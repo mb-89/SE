@@ -192,8 +192,7 @@ func number(v any) int {
 	return 0
 }
 
-// List answers one ask of notes/list: each open note with its text, for a person only (F54, LN1.2). The text comes
-// from the notes artifact, or from the local store when the artifact does not hold the note.
+// List answers one ask of notes/list: each open note with its text, for a person only (F54, LN1.2).
 func (c *Collector) List(ask msg.Message) ([]msg.Message, error) {
 	if err := personOnly(ask); err != nil {
 		return nil, err
@@ -278,13 +277,11 @@ func Done(p sio.HubPort, ask msg.Message) ([]msg.Message, error) {
 	return []msg.Message{&msg.Answer{Text: count(len(closing), "note is", "notes are") + " done; " + count(len(open)-len(closing), "stays", "stay") + " open"}}, nil
 }
 
-// text gives n with its text from the notes artifact, else from notes/local, else without its text.
+// text gives n with its text from notes/local, else without its text.
 func (c *Collector) text(n *msg.Note) *msg.Note {
-	for _, name := range []string{ArtifactName, LocalName} {
-		a, err := c.rp.Port.Call(name, &msg.Note{Op: "return", ID: n.ID, Session: n.Session})
-		if t, ok := answerOf(a).(*msg.Note); err == nil && ok {
-			return &msg.Note{ID: n.ID, Session: n.Session, Step: n.Step, Path: n.Path, Text: t.Text}
-		}
+	a, err := c.rp.Port.Call(LocalName, &msg.Note{Op: "return", ID: n.ID, Session: n.Session})
+	if t, ok := answerOf(a).(*msg.Note); err == nil && ok {
+		return &msg.Note{ID: n.ID, Session: n.Session, Step: n.Step, Path: n.Path, Text: t.Text}
 	}
 	return &msg.Note{ID: n.ID, Session: n.Session, Step: n.Step, Path: n.Path}
 }

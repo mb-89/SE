@@ -3,7 +3,7 @@
 # An RD1 card or RG1.8 beside a part means that no card calls it: that card rewrites its folder and leaves the part out.
 
 # Code that only tests use, by folder. A fake beside its door is known by its name.
-test-tools: [internal/checks/boundary, internal/checks/datalang, internal/checks/deps, internal/msg/kit, internal/testkit, tests, tools/benchmark]
+test-tools: [internal/checks/boundary, internal/checks/datalang, internal/checks/deps, internal/msg/kit, internal/testkit, tests]
 
 # A package (internal/items) or a function (internal/vc.Commit), with all that only it reaches.
 waiting:
@@ -29,12 +29,14 @@ waiting:
       - internal/resolve.Reload
   - card: "RD1.5 #2804"
     parts:
-      - internal/vc.Close
+      - internal/vc.Commit
       - internal/vc.Decide
       - internal/vc.GateFinding
       - internal/vc.PushGate
       - internal/vc.ReadDecision
-      - internal/vc.Request
+      - internal/vc.Report.Lines
+      - internal/vc.Report.Short
+      - internal/vc.Resume
       - internal/work.Module.Raw
       - internal/work.Module.Serve
   - card: "RD1.6 #2805"
@@ -55,29 +57,8 @@ waiting:
       - internal/hub.Claims.Release
       - internal/hub.Claims.Watch
   - {card: "ST1.7 #2500", parts: [internal/settings.Pin]}
-  - card: "IT1.6 #2655"
-    parts:
-      - internal/items.Index.Backlinks
-      - internal/items.Index.Broken
-      - internal/items.Index.ByID
-      - internal/items.Index.Linked
-      - internal/items.Index.Search
-      - internal/items.Index.generation
-      - internal/items.Index.stale
-      - internal/items.Reporter.CheckItems
-      - internal/items.Reporter.checks
-      - internal/items.Server.Raw
-      - internal/items.Server.Report
-      - internal/items.Server.Serve
-      - internal/items/values.Shape
-      - internal/items/filter.Parse
-      - internal/items/filter.ParseYAML
-      - internal/items/filter.Run
-      - internal/items/filter.Shorthand
-      - internal/items/filter.String
   - {card: "LN1.7 #2905", parts: [internal/agent.LogLines, internal/agent.PerStep, internal/agent.Read, internal/learn/retro.MostTime]}
-  - {card: "LN1.6 #2662", parts: [internal/agent/notes, internal/learn/notes.New, internal/learn/notes.Learn.Serve, internal/learn/notes.Shared.Moving]}
-  - {card: "PS5.3 #2517", parts: [internal/learn/notes.Collector.Serve, internal/learn/notes.NewCollector]}
+  - {card: "PS5.3 #2517", parts: [internal/learn/notes.Learn.Serve, internal/learn/notes.Collector.Serve, internal/learn/notes.NewCollector]}
   # The Work module reads the queue that se-flow saved, so no program opens the door to GitHub.
   - card: "none: the owner decides what happens to the door to GitHub"
     parts:
@@ -90,37 +71,6 @@ waiting:
       - internal/io/forge.Real.NewLabel
       - internal/io/forge.Real.Unlink
       - internal/io/forge.Real.Update
-  - card: "WQ1.5 #2580"
-    parts:
-      - internal/vc.Commit
-      - internal/vc.Report.Lines
-      - internal/vc.Report.Short
-      - internal/vc.Resume
-  # A page with a field needs dictation (PG16 #2923): the frame has no script for it, and se-flow serves one.
-  - card: "PG2.3 #2560"
-    parts:
-  # The comments of a returned copy become notes: open point 1 of #2988, which has no issue of its own yet.
-  - {card: "none yet: OP1 of #2988", parts: [internal/pages/data.ReadBack]}
-  - card: "PG5 #2564" # the view of an item list, for the pages that obs draws
-    parts:
-      - internal/pages/view.Embed
-      - internal/pages/view.Holds.Keep
-      - internal/pages/view.Page
-      - internal/pages/view.ParseTemplate
-      - internal/pages/view.Table
-      - internal/pages/view.cut
-      - internal/pages/view.firstText
-      - internal/pages/view.humanize
-      - internal/pages/view.indexText
-      - internal/pages/view.lead
-      - internal/pages/view.node.get
-      - internal/pages/view.node.str
-      - internal/pages/view.readNode
-      - internal/pages/view.refuse
-      - internal/pages/view.resolve
-      - internal/pages/view.text
-      - internal/pages/view.title
-  - {card: "PG3.3 #2562", parts: [internal/pages/review.Importer.Serve, internal/pages/review.Intake.Take, internal/pages/review.View, internal/pages/review.parse]}
   - card: "VC3.2, the forge door for pull requests and releases"
     parts:
       - internal/io/forge.Real.Attach
@@ -154,9 +104,7 @@ waiting:
 names:
   - {card: "AB2.1 #2547", names: [session/start]}
   - {card: "AB3.2 #2551", names: [person/ask]}
-  - {card: "BM1.3 #2632", names: [benchmark/advice, benchmark/history, benchmark/run, release/status]}
   - {card: "PS5.3 #2517", names: [notes/collect]}
-  - {card: "LN1.6 #2662", names: [notes/artifact]}
   - {card: "MOD1 #2678", names: [install/record]}
   - {card: "none: the owner decides what happens to the door to GitHub", names: [host/issues]}
   - {card: "PG6 #2566", names: [plan/bless]}
@@ -164,5 +112,3 @@ names:
   - {card: "PS3.3 #2510", names: [vc/write]}
   - {card: "WQ5.2 #2593", names: [work/bless]}
   - {card: "WQ5.4 #2595", names: [work/send-back]}
-  - {card: "LN1.6 #2662", names: [notes/mirror]}
-  - {card: "PG3.3 #2562", names: [pages/import]}

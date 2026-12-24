@@ -14,7 +14,7 @@ import (
 	"se/internal/msg/kit"
 )
 
-// The command `se review import` (PG3.3 I7): its handler, in memory. The files door is a map.
+// The answer to a copy that comes back (PG3.3 I7), in memory. The files door is a map.
 
 func marked(page string, b []byte) []byte {
 	return []byte(strings.Replace(string(b), "<html>", `<html><head><meta name="se-snapshot" content="page=`+page+`; rule=holds-all; id=x; made=2026-12-14T09:00:00Z"></head>`, 1))
@@ -40,7 +40,7 @@ func importer(files map[string][]byte) (*Importer, *memStore, *notes) {
 }
 
 func ask(args map[string]any) *msg.Request {
-	return &msg.Request{Kind: ImportName, Args: args, Actor: "person", Proof: "typed command"}
+	return &msg.Request{Kind: "pages/form", Args: args, Actor: "person", Proof: "typed command"}
 }
 
 func answerOf(t *testing.T, ms []msg.Message, err error) *msg.Answer {
@@ -123,7 +123,7 @@ func TestImportCommandRefusals(t *testing.T) {
 		{"no page named", map[string]any{"files": "x.html"}, "no copy names its page"},
 		{"two pages", map[string]any{"files": "q.html p.html"}, "more than one page"},
 		{"unknown page", map[string]any{"page": "nope", "files": "q.html"}, "no page nope"},
-		{"all refused", map[string]any{"page": "queue", "files": "x.html"}, "no copy was taken"},
+		{"all refused", map[string]any{"page": "queue", "files": "x.html"}, "no copy was taken (copy 1: the file holds 0 comment islands; expected one island"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

@@ -21,12 +21,11 @@ const (
 	localAnswer = "note/a-note-kept-locally.yaml"
 )
 
-// learnOn serves notes/add on a test hub as the instance learn, with the saved notes/open and the local store only
-// (the capture tests of LN1.1; the shared store has its own tests, store_test.go).
+// learnOn serves notes/add on a test hub as the instance learn, with the saved notes/open and the store of this machine.
 func learnOn(t *testing.T, saved ...msg.Message) *hubkit.Hub {
 	t.Helper()
 	h := hubkit.New(t, instance)
-	stop, err := NewWith(h.Port(), Local{Port: h.Port()}, saved).Serve()
+	stop, err := New(h.Port(), Local{Port: h.Port()}, saved).Serve()
 	if err != nil {
 		t.Fatalf("Serve: %v", err)
 	}
@@ -63,8 +62,7 @@ func open(t *testing.T, h *hubkit.Hub) map[string]*msg.Note {
 	return out
 }
 
-// example runs the ask of fixture, with notes/local scripted in place of the example's notes/artifact call (bless,
-// Open 1), and checks the answer and the write.
+// example runs the ask of fixture, with notes/local scripted, and checks the answer and the write.
 func example(t *testing.T, fixture string) {
 	h := learnOn(t)
 	ask := askOf(t, fixture)

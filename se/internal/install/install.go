@@ -889,7 +889,9 @@ func (s *setup) removeAll(yes bool) cli.Answer {
 			a = a.Warn("could not remove "+dir+": "+err.Error(), "close the sessions of SE, then RUNME setup remove")
 		}
 	}
-	if none {
+	_, record, _ := readRecord(s.x)
+	record = record && s.x.Dir != ""
+	if none && !record {
 		a.Result = "SE is not installed; nothing of it is left"
 		return a
 	}
@@ -898,10 +900,13 @@ func (s *setup) removeAll(yes bool) cli.Answer {
 		what += " but " + strings.Join(left, ", ")
 	}
 	lines := []string{what + ", with SE's settings, logs and notes; your project files are unchanged"}
+	if none {
+		lines[0] = "SE is not installed"
+	}
 	if len(kept) > 0 {
 		lines = append(lines, "kept: "+strings.Join(kept, ", "))
 	}
-	if _, there, _ := readRecord(s.x); s.x.Dir != "" && there {
+	if record {
 		lines = append(lines, "kept: "+recordPath+" and "+sio.LocalFile+" of this project; delete them by hand when you do not want them")
 	}
 	a.Result = strings.Join(lines, "\n")

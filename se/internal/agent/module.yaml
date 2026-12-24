@@ -5,6 +5,7 @@ short: agt # the prefix of all that the module registers
 
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
+gone: [8, 9, 10, 11, 12]
 errors:
   - id: agt-001
     name: agent.command.place
@@ -48,36 +49,6 @@ errors:
     remedy: read the tokens of another harness from its usage stream
     level: error
     fixed: the command stopped here, and nothing after it ran
-  - id: agt-008
-    name: agent.artifact.none
-    description: The session has no artifact tools, so it cannot keep notes in an artifact.
-    remedy: keep the note on this machine
-    level: error
-    fixed: what the command needs is not there
-  - id: agt-009
-    name: agent.artifact.ask
-    description: The request for the notes artifact lacks a part, or asks for something that is not there.
-    remedy: send what the line names
-    level: error
-    fixed: the request lacks what SE needs to do it
-  - id: agt-010
-    name: agent.artifact.unseen
-    description: The session did not yet write or read the note in the notes artifact.
-    remedy: keep the local copy; the note is written or read on a later step
-    level: error
-    fixed: the command stopped here, and nothing after it ran
-  - id: agt-011
-    name: agent.artifact.unread
-    description: SE deletes a note only after it read it in the notes artifact.
-    remedy: ask for a fresh read of the notes artifact, then delete
-    level: error
-    fixed: SE cannot read what it needs
-  - id: agt-012
-    name: agent.artifact.changed
-    description: The note changed in the notes artifact since SE read it.
-    remedy: read the notes artifact again, check the note, then delete it
-    level: error
-    fixed: the command stopped here, and nothing after it ran
   - id: agt-013
     name: mcp.args.invalid
     description: The arguments of the tool do not fit its schema.
@@ -105,7 +76,7 @@ io: # each outside thing that the module reads or changes, and what for
   home-folder read-only: the words of the person that must not leave the machine
 proof: ["typed command"]
 outside:
-  harness: {what: "the agent harness: ACP, hooks, its headless command line (a process), MCP, its artifact tools"}
+  harness: {what: "the agent harness: ACP, hooks, its headless command line (a process), MCP"}
 ports:
   events: {port: out session, name: session/events}
   settings: {port: in settings, name: settings/effective}
@@ -115,11 +86,8 @@ ports:
   status: {port: in state, name: work/state}
   install: {port: in item, name: install/record}
   notes: {port: in note, name: notes/open}
-  mirror: {port: out note, name: notes/mirror}
-  advice: {port: in answer, name: benchmark/advice}
   start: {port: answer request session, name: session/start}
   ask: {port: answer request answer, name: person/ask}
-  notes-artifact: {port: answer note note, name: notes/artifact}
   guard: {port: call action verdict, name: guard/check}
   next: {port: call request answer, name: next/get}
   cfg-get: {port: call request settings, name: cfg/get}
@@ -132,14 +100,11 @@ ports:
   retro: {port: call request answer, name: retro/run}
   decide: {port: call request answer, name: retro/decide}
   release-start: {port: call request answer, name: release/start}
-  benchmark: {port: call request answer, name: benchmark/run}
-  history: {port: call request answer, name: benchmark/history}
   push: {port: call request verdict, name: push/package}
   cockpit: {port: call request answer, name: pages/open}
   services: {port: call request answer, name: hub/services}
   tool-run: {port: call request answer, name: tool/run}
   snapshot: {port: call request answer, name: pages/snapshot}
-  review-import: {port: call request answer, name: pages/import}
   doc-create: {port: call request answer, name: doc/create}
   doc-patch: {port: call request answer, name: doc/patch}
   doc-get: {port: call request answer, name: doc/get}

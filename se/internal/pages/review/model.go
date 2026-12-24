@@ -64,19 +64,6 @@ type lists struct {
 	States    []json.RawMessage `json:"states"`
 }
 
-// parse checks a model in obs's returned form, of one author, and gives it as an overlay. The principal is the first
-// name's file-name form.
-func parse(c *comments.Checker, b []byte) (*overlay, error) {
-	if err := c.Check(comments.FormReturned, b); err != nil {
-		return nil, err
-	}
-	var m lists
-	if err := json.Unmarshal(b, &m); err != nil {
-		return nil, err
-	}
-	return build(m)
-}
-
 // parseStored reads an overlay file of the store.
 func parseStored(c *comments.Checker, b []byte) (*overlay, error) {
 	if err := c.Check(comments.FormOverlay, b); err != nil {

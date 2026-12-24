@@ -133,6 +133,58 @@ func (g git) Merge(ref string, message string, trailers sio.Trailers) (string, [
 	return ask2(g.may, writes("Merge"), func() (string, []string, error) { return g.VersionControl.Merge(ref, message, trailers) })
 }
 
+func (g git) SameContent(base string, branch string) (bool, error) {
+	return ask(g.may, reads("SameContent"), func() (bool, error) { return g.VersionControl.SameContent(base, branch) })
+}
+func (g git) FastForward(branch string, id string) error {
+	return do(g.may, writes("FastForward"), func() error { return g.VersionControl.FastForward(branch, id) })
+}
+func (g git) Remotes() ([]sio.Remote, error) {
+	return ask(g.may, reads("Remotes"), g.VersionControl.Remotes)
+}
+func (g git) Fetch(remote string, branch string) error {
+	return do(g.may, writes("Fetch"), func() error { return g.VersionControl.Fetch(remote, branch) })
+}
+func (g git) Push(remote string, ref string) error {
+	return do(g.may, writes("Push"), func() error { return g.VersionControl.Push(remote, ref) })
+}
+func (g git) PushWithLease(remote string, branch string, expect string) error {
+	return do(g.may, writes("PushWithLease"), func() error { return g.VersionControl.PushWithLease(remote, branch, expect) })
+}
+func (g git) Tags() ([]sio.Tag, error) { return ask(g.may, reads("Tags"), g.VersionControl.Tags) }
+func (g git) Tag(name string, message string) error {
+	return do(g.may, writes("Tag"), func() error { return g.VersionControl.Tag(name, message) })
+}
+func (g git) RemoteTags(url string) ([]sio.Tag, error) {
+	return ask(g.may, reads("RemoteTags"), func() ([]sio.Tag, error) { return g.VersionControl.RemoteTags(url) })
+}
+func (g git) ShowRemote(url string, tag string, path string) ([]byte, error) {
+	return ask(g.may, reads("ShowRemote"), func() ([]byte, error) { return g.VersionControl.ShowRemote(url, tag, path) })
+}
+func (g git) Tracked(path string) (bool, error) {
+	return ask(g.may, reads("Tracked"), func() (bool, error) { return g.VersionControl.Tracked(path) })
+}
+func (g git) Init(branch string) error {
+	return do(g.may, writes("Init"), func() error { return g.VersionControl.Init(branch) })
+}
+func (g git) AddRemote(name string, url string) error {
+	return do(g.may, writes("AddRemote"), func() error { return g.VersionControl.AddRemote(name, url) })
+}
+func (g git) Hooks() (string, bool, error) {
+	return ask2(g.may, reads("Hooks"), g.VersionControl.Hooks)
+}
+func (g git) SetHooks(dir string) error {
+	return do(g.may, writes("SetHooks"), func() error { return g.VersionControl.SetHooks(dir) })
+}
+
+// Close ends the Git behind, where it has something to end.
+func (g git) Close() error {
+	if c, ok := g.VersionControl.(io.Closer); ok {
+		return c.Close()
+	}
+	return nil
+}
+
 type files struct {
 	sio.Files
 	may May

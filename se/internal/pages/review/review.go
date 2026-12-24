@@ -19,7 +19,6 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/msg"
-	"se/internal/pages/frame"
 	"se/internal/pages/review/comments"
 )
 
@@ -36,7 +35,7 @@ type Page struct {
 type Node struct{ ID, Text string }
 
 // Result counts the entries of one model: new, changed, removed by the author, and the same as stored.
-type Result struct{ Added, Changed, Deleted, Same int }
+type Result struct{ Added, Changed, Same int }
 
 // Store keeps the overlay files of a page, by file name, in the page's private state folder (R8). Read of a
 // missing file gives an error that is fs.ErrNotExist.
@@ -64,67 +63,6 @@ type Intake struct {
 const notePrefix = "Outside comment, not checked. "
 
 func refuse(format string, a ...any) error { return &sio.Refused{Msg: fmt.Sprintf(format, a...)} }
-
-// Take takes one author's whole set of comments, decisions and states in obs's returned form (R5). The set replaces
-// the author's stored set (R7). Each added or changed entry gives one note; the store is written only after every
-// note is added (R9). A model obs would refuse is refused, and nothing is written.
-func (in *Intake) Take(p Page, model []byte) (Result, error) {
-	if in.Check == nil {
-		c, err := comments.New()
-		if err != nil {
-			return Result{}, err
-		}
-		in.Check = c
-	}
-	m, err := parse(in.Check, model)
-	if err != nil {
-		return Result{}, err
-	}
-	stored, err := in.read()
-	if err != nil {
-		return Result{}, err
-	}
-	own := stored[m.principal]
-	delete(stored, m.principal)
-	owner := map[string]string{} // id to principal, of the other authors
-	for pr, o := range stored {
-		for _, e := range o.entries {
-			owner[e.id] = pr
-		}
-	}
-	for _, e := range m.entries {
-		if pr, ok := owner[e.id]; ok {
-			return Result{}, refuse("the entry %s is %s's; expected only entries of %s; remedy: give a new entry a new id",
-				e.id, pr, m.principal)
-		}
-	}
-	union := []*overlay{m}
-	for _, o := range stored {
-		union = append(union, o)
-	}
-	if err := checkUnion(in.Check, union); err != nil {
-		return Result{}, err
-	}
-
-	res, texts := diffEntries(p, own, m, union)
-	if res.Added+res.Changed+res.Deleted == 0 {
-		return res, nil
-	}
-	for _, t := range texts {
-		if !t.note {
-			continue
-		}
-		if _, err := in.Notes.Add(t.text); err != nil {
-			return Result{}, fmt.Errorf("a comment of %s on %s is not kept as a note, and the store is unchanged: %w",
-				m.names[0], p.Name, err)
-		}
-	}
-	b, err := m.file()
-	if err != nil {
-		return Result{}, err
-	}
-	return res, in.Store.Write(fileName(m.principal), b)
-}
 
 // told is what a reader did, in words. It is a note too, but for a comment that they resolved: that one waits for nobody.
 type told struct {
@@ -159,7 +97,6 @@ func diffEntries(p Page, own, m *overlay, union []*overlay) (Result, []told) {
 	var texts []told
 	for _, e := range m.entries {
 		before, known := old[e.id]
-		delete(old, e.id)
 		switch {
 		case !known:
 			res.Added++
@@ -171,7 +108,6 @@ func diffEntries(p Page, own, m *overlay, union []*overlay) (Result, []told) {
 			res.Same++
 		}
 	}
-	res.Deleted = len(old)
 	return res, texts
 }
 
@@ -212,19 +148,6 @@ func principalOf(name string) (string, bool) {
 	}
 	pr := strings.TrimSuffix(strings.TrimPrefix(name, "comments."), ".json")
 	return pr, principalRE.MatchString(pr)
-}
-
-// View sets the view a snapshot opens in (R3): "page" (or "") keeps the page's own layout, "document" is obs-html's
-// paged layout.
-func View(p frame.Page, view string) (frame.Page, error) {
-	switch view {
-	case "", "page":
-		return p, nil
-	case "document":
-		p.Layout = "paged"
-		return p, nil
-	}
-	return p, refuse("the view %q is not known; expected page or document; remedy: choose view=page or view=document", view)
 }
 
 // fileNameForm is an author's principal, as obs-html forms it: no accents, lower case, other characters runs of "-".

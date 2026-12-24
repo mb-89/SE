@@ -13,11 +13,19 @@ import (
 
 const badYAMLFixture = "finding/bad-yaml-in-f12.yaml"
 
+// openReporter gives a reporter whose requirement template allows each item: these tests are about the links and the YAML.
+func openReporter(t *testing.T, w *world) *Reporter {
+	t.Helper()
+	rep := NewReporter(w.port)
+	withTemplate(t, rep, "requirement", "template: {name: \"item/requirement\", version: \"1.0.0\", ancestry: [], home: \"front-matter\"}\n\n#Requirement: {...}\n")
+	return rep
+}
+
 // findingRig is the rig of IT1.2 whose watcher reports the index findings.
 func findingRig(t *testing.T, w *world) *rig {
 	t.Helper()
 	x, _ := w.start()
-	return watchWith(t, w, x, NewReporter(w.port))
+	return watchWith(t, w, x, openReporter(t, w))
 }
 
 // findings gives the value of findings/items as pages reads it, by id.
@@ -110,7 +118,7 @@ func TestContractFindingsItemsDefault(t *testing.T) {
 		t.Errorf("findings/items before a report: provided %v, unknown %v; want the default #Unknown", v.Provided,
 			v.Unknown)
 	}
-	r := watchWith(t, w, x, NewReporter(w.port))
+	r := watchWith(t, w, x, openReporter(t, w))
 	if fs, ok := r.findings(); !ok || len(fs) != 0 {
 		t.Errorf("findings/items of a clean project: provided %v, %v; want the empty set", ok, ids(fs))
 	}
@@ -230,7 +238,7 @@ func TestPutAndIndexFindingsTogether(t *testing.T) {
 	withTemplate(t, rep, "review", reviewSrc)
 	r := watchWith(t, w, x, rep)
 	s := NewServer(x, w.tree)
-	s.Report(rep)
+	s.rep = rep
 	missing := "itm-001@docs/review/gate-6.md#F99"
 	put := func(answer string) {
 		t.Helper()
@@ -270,7 +278,7 @@ func TestReportOncePerChange(t *testing.T) {
 	w.seed("docs/F12.md", item("F12", "One", "See [[gone]]."))
 	w.commit()
 	x, _ := w.start()
-	rep := NewReporter(w.port)
+	rep := openReporter(t, w)
 	if err := rep.Index(x); err != nil {
 		t.Fatal(err)
 	}
