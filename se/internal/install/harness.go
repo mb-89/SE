@@ -189,15 +189,10 @@ func registered(x sio.IO, h string, l lock) bool {
 	}
 	have, err := below(x, pluginDir(x))
 	have = slices.DeleteFunc(have, func(p string) bool { return want[p] == nil && toolSkill(x, p) })
-	if err != nil || len(have) != len(want) {
-		return false
-	}
-	for _, p := range have {
-		if b, err := x.Files.Read(pluginDir(x) + p); err != nil || string(b) != string(want[p]) {
-			return false
-		}
-	}
-	return true
+	return err == nil && len(have) == len(want) && !slices.ContainsFunc(have, func(p string) bool {
+		b, err := x.Files.Read(pluginDir(x) + p)
+		return err != nil || !bytes.Equal(b, want[p])
+	})
 }
 
 // below gives the files below dir, relative to it; none for no folder.

@@ -644,14 +644,12 @@ func (s *setup) installOne(name string) cli.Answer {
 		}
 	}
 	a := s.installPackage(name, want)
-	if a.Kind == cli.Done {
-		d := s.done(name)
-		if d.Kind != cli.Done {
-			return d
-		}
-		a.Warnings = append(a.Warnings, d.Warnings...)
+	if a.Kind != cli.Done {
+		return a
 	}
-	return a
+	d := s.done(name)
+	d.Result = a.Result
+	return d
 }
 
 // done writes the files of the component name and the lockfile.
