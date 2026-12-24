@@ -13,17 +13,17 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/clock"
-	"se/internal/module"
+	"se/internal/module/sdk"
 	"se/internal/msg"
 )
 
 // Part is a part that the program hands the daemon to run beside its modules (AB1.5): SE's local door with the
 // routes of its modules. The hub names no part and relies on none (DEC-U88). stop ends the part with the daemon.
 // It is the module SDK's Part, so one part runs in the daemon or in the module host (MOD1.9.2 H1).
-type Part = module.Part
+type Part = sdk.Part
 
 // Host is what the daemon offers a part: the module SDK's Host (MOD1.9.2 H1).
-type Host = module.Host
+type Host = sdk.Host
 
 // PartWait is how long a part's call waits for its answer: under the 2 s timeout of a hook (AB1.5 H14).
 const PartWait = 1500 * time.Millisecond
@@ -269,7 +269,7 @@ func (p *partHost) workspace(top string) (sio.Hub, bool) {
 	case <-clock.Real{}.After(PartWait):
 		return nil, false
 	}
-	if !module.AtMost(PartWait, func() { p.starts.renew(top) }) { // no ask reaches the parts of the folder that was there
+	if !sdk.AtMost(PartWait, func() { p.starts.renew(top) }) { // no ask reaches the parts of the folder that was there
 		return nil, false
 	}
 	p.mu.Lock()
@@ -294,7 +294,7 @@ func (p *partHost) begin(ws, top string, ready chan struct{}) {
 	}
 	p.buses[ws] = b
 	p.mu.Unlock()
-	if err := module.Caught(func() { p.starts.opened(top, keptBus{b}) }); err != nil {
+	if err := sdk.Caught(func() { p.starts.opened(top, keptBus{b}) }); err != nil {
 		p.fault(ws)(Fault{Name: "the project " + top, Cause: err.Error()})
 	}
 	b.onReset(func() { p.starts.again(top) })
@@ -438,7 +438,7 @@ const partStopWait = 5 * time.Second
 // within runs stop and goes on after limit when it has not come back: a daemon that waits for a part that does not
 // stop would keep its place for ever, and nobody would notice.
 func within(limit time.Duration, stop func()) {
-	module.AtMost(limit, func() { _ = module.Caught(stop) })
+	sdk.AtMost(limit, func() { _ = sdk.Caught(stop) })
 }
 
 // close stops the starts and closes the buses of the parts. A part that does not come back from its stop, or an item
@@ -518,7 +518,7 @@ func (s *starts) each(start func(top string, h sio.Hub) func()) {
 	s.fns = append(s.fns, start)
 	s.mu.Unlock()
 	for _, o := range s.of("") {
-		module.AtMost(PartWait, func() {
+		sdk.AtMost(PartWait, func() {
 			o.mu.Lock()
 			defer o.mu.Unlock()
 			s.run(o)
@@ -622,7 +622,7 @@ func (s *starts) stop() {
 	s.opens = nil
 	s.mu.Unlock()
 	for _, o := range slices.Backward(opens) {
-		if module.AtMost(stopWait/10, o.mu.Lock) {
+		if sdk.AtMost(stopWait/10, o.mu.Lock) {
 			o.stop()
 			o.mu.Unlock()
 		}

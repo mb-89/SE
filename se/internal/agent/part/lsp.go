@@ -12,7 +12,7 @@ import (
 	"se/internal/io/releases"
 	"se/internal/io/vcs"
 	"se/internal/lsp"
-	"se/internal/module"
+	"se/internal/module/sdk"
 	"se/internal/module/world"
 	"se/internal/msg"
 	"se/internal/resolve"
@@ -37,7 +37,7 @@ func catalog(installed fs.FS) (msg.Names, []*resolve.Manifest, error) {
 const readPause = 250 * time.Millisecond
 
 // languageServer is the server of the route lsp of the host h.
-func languageServer(h module.Host) *lsp.Server {
+func languageServer(h sdk.Host) *lsp.Server {
 	return lsp.New(lsp.Options{Version: releases.This(), Clock: clock.Real{}, Pause: readPause, Catalog: func() (msg.Names, []*resolve.Manifest, error) { return catalog(world.Modules(h.Env)) },
 		At: func(dir string) (lsp.Place, bool, bool) {
 			at := vcs.At(dir)

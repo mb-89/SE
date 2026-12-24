@@ -12,7 +12,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/programs"
-	"se/internal/module"
+	"se/internal/module/sdk"
 	"se/internal/module/world"
 	"se/internal/toolfile"
 	side "se/internal/tools"
@@ -22,9 +22,9 @@ import (
 const toolIdle = 5 * time.Minute
 
 // toolFiles is the part of the module toolfile (TF2).
-func toolFiles() module.Part {
+func toolFiles() sdk.Part {
 	return toolfile.Part(seHas,
-		func(h module.Host, top string) toolfile.Door { return toolDoor{h.Memory, h.Env, top, h.Refused} })
+		func(h sdk.Host, top string) toolfile.Door { return toolDoor{h.Memory, h.Env, top, h.Refused} })
 }
 
 // seHas says whether this SE has a side tool with the name.

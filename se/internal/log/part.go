@@ -8,7 +8,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/statedir"
-	"se/internal/module"
+	"se/internal/module/sdk"
 	"se/internal/msg"
 )
 
@@ -18,11 +18,11 @@ import (
 //
 // open gives, for the environment of the process, who learns how many notes of the workspace at top are kept, at the start
 // and after each change; nil: nobody asks.
-func Part(open func(env map[string]string) func(top string, n int)) module.Part {
-	return func(h module.Host) (func(), error) { return run(h, open(h.Env), statedir.Beside(h.Env)) }
+func Part(open func(env map[string]string) func(top string, n int)) sdk.Part {
+	return func(h sdk.Host) (func(), error) { return run(h, open(h.Env), statedir.Beside(h.Env)) }
 }
 
-func run(host module.Host, told func(top string, n int), elsewhere string) (func(), error) {
+func run(host sdk.Host, told func(top string, n int), elsewhere string) (func(), error) {
 	host.Each(Starter(told, elsewhere, func(top string, h sio.Hub) (sio.Bucket, bool) {
 		r, ok := h.(sio.Recorder)
 		if !ok || !host.IsProject(top) {

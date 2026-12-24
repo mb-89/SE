@@ -14,7 +14,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/localdoor"
-	"se/internal/module"
+	"se/internal/module/sdk"
 	"se/internal/msg"
 	"se/internal/testkit/hubkit"
 )
@@ -50,7 +50,7 @@ func busy() map[string]struct {
 // A module that is started and that nobody uses does nothing. Each part runs alone in a project that is open, for an hour of a clock that
 // jumps from one timer to the next. What wakes in this hour takes memory, and that is counted.
 func TestAModuleThatNobodyUsesDoesNothing(t *testing.T) {
-	all := func() map[string]module.Part { return hostParts(new(localdoor.Socket)) }
+	all := func() map[string]sdk.Part { return hostParts(new(localdoor.Socket)) }
 	t.Setenv(sio.HubDirEnv, t.TempDir()) // what SE keeps goes there
 	t.Setenv("PATH", "")                 // the clock that jumps waits for a real git, which SE keeps for a minute
 	contracts := hubkit.Contracts(t)
@@ -75,7 +75,7 @@ func TestAModuleThatNobodyUsesDoesNothing(t *testing.T) {
 					t.Fatal(err)
 				}
 				var stops []func()
-				h := module.Host{Workspace: func(string) (sio.Hub, bool) { return oneBus{b}, true }, Touch: func() {}, Finding: func(msg.Finding) {}, Clear: func(string) {},
+				h := sdk.Host{Workspace: func(string) (sio.Hub, bool) { return oneBus{b}, true }, Touch: func() {}, Finding: func(msg.Finding) {}, Clear: func(string) {},
 					Session: func(string, bool) {}, Env: env,
 					Each: func(start func(string, sio.Hub) func()) {
 						if s := start(top, oneBus{b}); s != nil {

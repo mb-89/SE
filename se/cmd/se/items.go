@@ -16,7 +16,7 @@ import (
 	"se/internal/io/statedir"
 	"se/internal/io/watch"
 	"se/internal/items"
-	"se/internal/module"
+	"se/internal/module/sdk"
 	"se/internal/module/world"
 	"se/internal/msg"
 	"se/internal/process"
@@ -26,7 +26,7 @@ import (
 
 // itemsPart is the part of the module items: it runs the item index in each workspace (IT1.1, IT1.2), answers the requests
 // of items and follows the changes of the files.
-func itemsPart(h module.Host) (func(), error) {
+func itemsPart(h sdk.Host) (func(), error) {
 	h.Each(func(top string, hb sio.Hub) func() { return startItems(h.Memory, h.Env, top, hb, true, h.Refused) })
 	return func() {}, nil
 }
@@ -44,11 +44,11 @@ const memoryFile = "files.gob"
 
 // remembers gives each part of a process the memory mem, and keeps that over a restart: the parts open a project file
 // only when the file changed (files.Keep). name is the file: two programs never write one.
-func remembers(mem *files.Memory, name string) func(module.Part) module.Part {
+func remembers(mem *files.Memory, name string) func(sdk.Part) sdk.Part {
 	var mu sync.Mutex
 	stops := map[string]func(){} // by the top folder
-	return func(p module.Part) module.Part {
-		return func(h module.Host) (func(), error) {
+	return func(p sdk.Part) sdk.Part {
+		return func(h sdk.Host) (func(), error) {
 			h.Memory = mem
 			h.Each(func(top string, _ sio.Hub) func() {
 				mu.Lock()

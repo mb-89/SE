@@ -7,7 +7,7 @@ import (
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
-	"se/internal/module"
+	"se/internal/module/sdk"
 	"se/internal/msg"
 	"se/internal/testkit/hubkit"
 )
@@ -98,7 +98,7 @@ func clockPartWritesTheMinute(t *testing.T, forwarded bool) {
 // MOD1.16.a: Run, the entry point that the module host calls, starts the minutes in each workspace.
 func TestClockRunStartsTheMinutes(t *testing.T) {
 	var starts []func(string, sio.Hub) func()
-	stop, err := Run(module.Host{Each: func(start func(string, sio.Hub) func()) { starts = append(starts, start) }})
+	stop, err := Run(sdk.Host{Each: func(start func(string, sio.Hub) func()) { starts = append(starts, start) }})
 	if err != nil || len(starts) != 1 {
 		t.Fatalf("Run: %d starters, %v; want one", len(starts), err)
 	}

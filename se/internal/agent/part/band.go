@@ -14,7 +14,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
-	"se/internal/module"
+	"se/internal/module/sdk"
 	"se/internal/module/world"
 	"se/internal/work"
 	wstate "se/internal/work/state"
@@ -29,7 +29,7 @@ const (
 
 // band keeps the status band's feed right in each workspace the hub opens (AB5.4): at once, and when a value that it shows
 // is written. The notes name the port of the local door: the band asks there whether SE lives, so no write has to say it.
-func band(h module.Host, notes func(top string) func() statusbar.Notes, above *statusbar.Above) {
+func band(h sdk.Host, notes func(top string) func() statusbar.Notes, above *statusbar.Above) {
 	h.Each(func(top string, hb sio.Hub) func() {
 		fs := gate.Files(agent.ModuleName, h.Env, world.Disk(h.Memory, h.Env, top), h.Refused) // once, not at each look: it parses the manifests of the modules
 		return feeder(clock.Real{}, notes, feedOf(fs, above.Left), above.Take)(top, hb)
@@ -40,7 +40,7 @@ func band(h module.Host, notes func(top string) func() statusbar.Notes, above *s
 // below keeps the feed of the folder above the projects, for the events of a session that started there: a cloud session
 // with several repositories does. The projects are the folders one down that are of SE, or that se-flow manages. The hub
 // opens each of SE, as if a session worked there. A tool call looks only where a project can be new (statusbar.Above.Looks).
-func below(h module.Host, above *statusbar.Above) func(event, cwd string) {
+func below(h sdk.Host, above *statusbar.Above) func(event, cwd string) {
 	fs := world.Disk(h.Memory, h.Env, "")
 	var queues sync.Map // the reader of the queue of each project that is not of SE, by its top folder
 	return func(event, cwd string) {

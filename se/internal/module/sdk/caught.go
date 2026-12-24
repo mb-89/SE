@@ -1,4 +1,4 @@
-package module
+package sdk
 
 import (
 	"fmt"
@@ -48,14 +48,4 @@ func place(stack string) string {
 		at = at[i+1:]
 	}
 	return " at " + at
-}
-
-// waits waits for more as long as for an answer of the hub, and says whether it came.
-func waits(more <-chan struct{}) bool {
-	select {
-	case <-more:
-		return true
-	case <-clock.Real{}.After(HostWait):
-		return false
-	}
 }

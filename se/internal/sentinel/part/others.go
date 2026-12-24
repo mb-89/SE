@@ -6,7 +6,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/clock"
-	"se/internal/module"
+	"se/internal/module/sdk"
 	"se/internal/msg"
 	"se/internal/sentinel"
 	"se/internal/settings"
@@ -63,7 +63,7 @@ func (o *others) look() error {
 	if from.UnixNano() < o.late.Load() {
 		return nil
 	}
-	ok := module.AtMost(lookWait, func() { _ = settings.Look(o.HubPort) })
+	ok := sdk.AtMost(lookWait, func() { _ = settings.Look(o.HubPort) })
 	for {
 		if v, err := o.Read(sentinel.SettingsName); err == nil && v.Provided {
 			break

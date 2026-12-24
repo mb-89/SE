@@ -16,7 +16,7 @@ import (
 	"se/internal/land"
 	"se/internal/learn"
 	"se/internal/log"
-	"se/internal/module"
+	"se/internal/module/sdk"
 	"se/internal/pages/forms"
 	processpart "se/internal/process/part"
 	"se/internal/sedoc"
@@ -26,11 +26,11 @@ import (
 
 // hostParts gives the part of each module that has one (module.yaml part: true), by the module's name, and each part that runs apart, by its own. door is the socket
 // of the local door that the hub holds.
-func hostParts(door *localdoor.Socket) map[string]module.Part {
+func hostParts(door *localdoor.Socket) map[string]sdk.Part {
 	mem := newMemory(environ())
 	vcs.Tidy(mem, clock.Real{}.Now())
 	keeps := remembers(mem, memoryFile)
-	parts := map[string]module.Part{"agent": agentpart.Run(agentCommands(), door), "sentinel": part.Run, "help": answers(helpAnswers()), "install": func(h module.Host) (func(), error) { return updatesPart(h, door.News) },
+	parts := map[string]sdk.Part{"agent": agentpart.Run(agentCommands(), door), "sentinel": part.Run, "help": answers(helpAnswers()), "install": func(h sdk.Host) (func(), error) { return updatesPart(h, door.News) },
 		"items": itemsPart, "learn": learn.Run, "log": log.Part(openCount), "pages": both(answers(pagesAnswers()), forms.Run), "process": processpart.Run, "sedoc": sedoc.Run,
 		"settings": settingsPart, "shell": answers(app.Answerers()...), "toolfile": toolFiles(), "vc": vcPart, "work": work.Run}
 	for name, p := range parts {
