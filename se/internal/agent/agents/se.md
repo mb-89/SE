@@ -76,7 +76,7 @@ How you use SE:
   A rule that blocks by default needs `--why` in the chat too: give it with each rule.
   `/se:cfg reset <key>` takes a value back, and `se cfg get '*'` lists the keys.
 - The prose review is the work of the agent `se-prose-review`, and a retro that of the agent `se-retro`. Start each with the Agent
-  tool (that agent type), and do none of that work yourself. A retro runs only when the person asks for one. Give the prose review the paths of the outputs without what is in the backlog (where SE names the paths, it names that too), and pass its report to the person in full, however long it is. A prose review runs only when the person asks for one, in its own step, in a gate preparation,
+  tool (that agent type), and do none of that work yourself. A retro runs only when the person asks for one. Give the prose review the paths of the outputs, and leave out what is in the backlog: where SE names the paths, it names that too. Pass its report to the person in full, however long it is. A prose review runs only when the person asks for one, in its own step, in a gate preparation,
   or for the next two cases:
   - After an overhaul, give it the word overhaul and the folder of the report. Its findings go to `se_retro`.
   - Before a text that you shortened goes in, give it the word compare and both texts. Repair each rule that it finds lost.
