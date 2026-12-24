@@ -47,13 +47,13 @@ func newFaultRig(t *testing.T) *faultRig {
 	if strings.HasSuffix(os.Args[0], ".exe") {
 		exe = ".exe"
 	}
-	r := &faultRig{t: t, se: filepath.Join(tmp, "se"+exe), proj: filepath.Join(tmp, "proj"), token: strings.Repeat("ab", 32)}
-	for _, d := range []string{"xdg", "cfg/se", "home", "proj"} {
+	r := &faultRig{t: t, se: filepath.Join(tmp, "home", ".se", "bin", "se"+exe), proj: filepath.Join(tmp, "proj"), token: strings.Repeat("ab", 32)}
+	for _, d := range []string{"xdg", "cfg/se", "home/.se/bin", "proj"} {
 		if err := os.MkdirAll(filepath.Join(tmp, d), 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}
-	real.BuildSE(t, tmp)
+	real.BuildSE(t, filepath.Dir(r.se)) // the installed one: another has a hub of its own
 	if err := os.WriteFile(filepath.Join(r.proj, "se.yaml"), []byte("project:\n  name: proj\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
