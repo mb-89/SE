@@ -37,6 +37,9 @@ func BlessStep(x sio.IO, id string) cli.Answer {
 	for _, k := range []string{vc.TrailerStep, vc.TrailerInputs, vc.TrailerOutput} {
 		lines = append(lines, sio.Trailer{Key: k, Value: ts.Get(k)})
 	}
+	if err := KeepYes(x, lines); err != nil {
+		return cli.Fail(errid.StateWrite, "cannot write "+yesPath+" ("+err.Error()+")", "run se "+id+" again")
+	}
 	c, err := x.VCS.CommitEmpty(id+" is blessed", lines)
 	if err != nil {
 		return cli.Fail(errid.VcGit, "the commit of the bless failed ("+err.Error()+")", "run se "+id+" again")

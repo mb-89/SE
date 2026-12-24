@@ -478,7 +478,7 @@ func TestPowerShellTakesAwayAsBashDoes(t *testing.T) {
 	for line, want := range map[string]string{
 		`Remove-Item -Recurse -Force C:\Users\p\docs`:                "files.outside",
 		`ri -r /home/p/docs`:                                         "files.outside",
-		`Remove-Item -Path .se -Recurse`:                             "settings.files",
+		`Remove-Item -Path .se -Recurse`:                             "acts.reserved settings.files",
 		`Move-Item -Path se.yaml -Destination old.yaml`:              "settings.files",
 		`Move-Item a.txt -Destination /home/p/x -Force`:              "files.outside",
 		`Remove-Item -Recurse -Force build; Move-Item a.txt b\c.txt`: "",
@@ -567,6 +567,31 @@ func TestALineThatGoesToTheDefaultBranch(t *testing.T) {
 			got = v.Guard
 		}
 		if got != want {
+			t.Errorf("%s: %q, want %q", line, got, want)
+		}
+	}
+}
+
+// A line that takes the mark of the session away from a program which asks who acts is refused; one that only wants a clean environment is not.
+func TestTheMarkOfTheSessionStays(t *testing.T) {
+	x := newTable(t, "work")
+	for line, want := range map[string]string{
+		"env -u CLAUDECODE -u CLAUDE_CODE_SESSION_ID script -qec 'se gate-5' /dev/null <<< y": Reserved,
+		"env -u CLAUDECODE se gate-5":             Reserved,
+		"env -u CLAUDE_CODE_SESSION_ID se gate-5": Reserved,
+		"export -n CLAUDECODE; se gate-5":         Reserved,
+		"unset CLAUDECODE; ls; se push":           Reserved,
+		"env -i bash -c 'se gate-5'":              Reserved,
+		"env -i bash x.sh":                        Reserved,
+		"env -i PATH=/bin tmux new-session -d":    Reserved,
+		"echo y > .se/blessed.local":              Reserved,
+		"env -i PATH=/bin bash -c 'make test'":    "",
+		"env -u CLAUDECODE claude -p x":           "",
+		"env -i python3 x.py":                     "",
+		"se status":                               "",
+		"script -qec 'ls' /dev/null":              "",
+	} {
+		if got := x.rules("bash", line); got != want {
 			t.Errorf("%s: %q, want %q", line, got, want)
 		}
 	}

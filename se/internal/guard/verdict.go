@@ -444,6 +444,9 @@ func (e *Element) verdicts(a *msg.Action, runs []shell.Run, at Place) []*msg.Ver
 		if what, repo := line.Filed(r.Words, r.Vars); what != "" && at.owns(repo) {
 			add(line.Entry{Rule: flowNew, Match: "gh", Cause: "gh files the " + what + " past the checks of the flow"})
 		}
+		if line.Unmasks(r.Words, r.Vars) {
+			add(line.Entry{Rule: Reserved, Cause: "without the marks of its session " + shell.Program(r.Words[0]) + " takes the agent for the person"})
+		}
 		if how := line.SkipsHooks(r.Words); how != "" {
 			add(line.Entry{Rule: noVerify, Cause: how})
 		}

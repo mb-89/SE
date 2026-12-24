@@ -105,6 +105,8 @@ Each of these must say one day that something was not checked.
 | `land/publish.go target: x.Files.Rel` | the folder is outside the project | The question is just that: the error is the answer. |
 | `land/publish.go target: x.Files.RemoveAll` | nothing wrong | It tidies the temp folder. The next release empties it first, and stops when it cannot. |
 | `land/release.go notesAt: x.VCS.Remotes` | the notes have no address | Only a line of the answer rests on it. |
+| `land/send.go unproven: x.VCS.DefaultBranch` | the whole history goes out | It is the strict side: SE looks at each yes of the branch. |
+| `land/send.go unproven: x.VCS.Tip` | the whole history goes out | It is the strict side: SE looks at each yes of the branch. |
 | `land/tree.go backWith: x.VCS.Commit` | nothing wrong | The checkout after it fails then, and that error is told. |
 | `land/tree.go onBranch: g.Tips` | no branch holds the commit | It is the strict side: the push stops, and names the way to keep the commit. |
 | `land/tree.go onBranch: holds` | no branch holds the commit | It is the strict side: the push stops, and names the way to keep the commit. |
