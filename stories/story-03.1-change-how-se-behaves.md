@@ -14,7 +14,7 @@ As a user, I want to change how SE behaves while I work, for this chat or for th
 | You do | SE does |
 |---|---|
 | Type a settings command in the chat for this chat: the level of a monitor's finding, a rule, or a value | Changes it at once, logs it, and keeps it until this chat ends |
-| Set it for the project, in the shell or on the cockpit's settings view | Writes it into `se.yaml`, and records who changed it, when and why. `cfg get` and the settings view show it as long as it differs from the default |
+| Set it for the project, in the chat or in the shell | Writes it into `se.yaml`, and records who changed it, when and why. `cfg get` shows it as long as it differs from the default |
 | Ask what is set | Shows each setting that differs from SE's default, and where it comes from |
 | Change any setting, also to override a rule of the sentinel, or every rule that stops a command at once | Does it. Only your command changes a setting, never the agent. The defaults are SE's advice; a change is your call. Each override is logged, and the retro reads it |
 | Add a component for the project, or switch one off that it does not use | Runs your tool file in the shell and in a session, and loads only the components the project chose. Your own tools stay in your own repository |
@@ -34,20 +34,20 @@ the filter language. SE's defaults are not set through `cfg`: they change in SE'
 /se:cfg set rule.*.level warning --batch
 # expect: sets the 12 settings for this chat and lists them
 ```
-Without `--project`, a setting holds for this chat. A chat setting is not a reserved act: the person types it, or
-asks the agent in plain words (F11.a, F11.d).
+Without `--project`, a setting holds for this chat. Only you change a setting: the agent
+can only tell you the command (F11.a, F11.d).
 
-### Set it for the project, in the shell or on the cockpit's settings view
+### Set it for the project, in the chat or in the shell
 ```shell
 se cfg set rule.chk-001.level warning --project --why "the old requirements have no examples yet"
 # expect: `se.yaml` holds the value with who, when and why
 se cfg set rule.chk-001.level warning
 # expect: refused: "the shell has no chat; give --project"
 ```
-A project setting is a reserved act: the shell or the cockpit's settings view, never the chat (F11.d, F64, DEC22).
+A project setting is a reserved act of yours (F11.d, F64). Type it in the chat, or answer y in the shell.
 ```session
-/se:cfg set rule.chk-001.level warning --project
-# expect: refused: "a project setting is set in the shell or on the cockpit's settings view"
+/se:cfg set rule.chk-001.level warning --project --why "the old requirements have no examples yet"
+# expect: `se.yaml` holds the value with who and why
 ```
 If spike SP7 holds, SE catches this typed command before the model and applies it. The person typed it, so it counts
 as the person's act.

@@ -59,6 +59,11 @@
     stdout_contains: ['the shell has no chat; give --project']
   status: ready
   note: 'The refusal has its cause and its remedy.'
+- id: S3.1.u2.e3
+  source: stories/story-03.1-change-how-se-behaves.md
+  text: 'session: /se:cfg set rule.chk-001.level warning --project --why "the old requirements have no examples yet" # expect: `se.yaml` holds the value with who and why'
+  serves: [S3.1.r2]
+  proof: ['tests/cases/S3.1.yaml::S3.1.r2']
 - id: S3.1.u3.e1
   source: stories/story-03.1-change-how-se-behaves.md
   text: 'session: /se:cfg get rule.chk-001.level # expect: "rule.chk-001.level = warning (chat, set by you, with the time)"'
