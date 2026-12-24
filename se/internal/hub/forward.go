@@ -314,11 +314,11 @@ func (f *forward) do(op, ws string, o module.Op, h sio.Hub) (r module.OpReply, e
 // ask gives an ask to the responder id of the module host and waits for its answer, or for the end of its process. How long
 // a caller waits is the caller's matter; the bus tells when a part is stuck, and the daemon then ends the process.
 func (f *forward) ask(id string, ask msg.Message, limit time.Duration, gone chan struct{}) ([]msg.Message, error) {
-	b, err := msg.Encode(ask)
+	data, err := msg.Encode(ask)
 	if err != nil {
 		return nil, err
 	}
-	b, cut, err := askUntil(gone, func() ([]byte, error) { return f.conn.Request(module.AskSubject(id), b, limit) })
+	b, cut, err := askUntil(gone, func() ([]byte, error) { return f.conn.Request(module.AskSubject(id), data, limit) })
 	if cut {
 		err = stoppedRefusal("the module")
 	}

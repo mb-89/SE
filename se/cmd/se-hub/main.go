@@ -7,22 +7,16 @@ import (
 	"os"
 	"os/signal"
 	"runtime"
-	"strings"
 	"syscall"
 
 	"se/internal/hub/core"
 	"se/internal/io/programs"
 	"se/internal/io/statedir"
+	"se/internal/module"
 )
 
 func main() {
-	env := map[string]string{}
-	for _, kv := range os.Environ() {
-		if k, v, ok := strings.Cut(kv, "="); ok {
-			env[k] = v
-		}
-	}
-	os.Exit(run(env))
+	os.Exit(run(module.Vars(os.Environ())))
 }
 
 // run serves the hub and gives the exit code.

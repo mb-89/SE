@@ -108,8 +108,7 @@ type lasting struct {
 	url    string // where conn's hub listens
 	epoch  int    // counts the hubs
 	closed bool   // the client closed it
-	subs   map[int]*lastSub
-	next   int
+	subs   map[*lastSub]bool
 	open   map[string]Bucket  // the buckets of conn that are open, by name
 	values string             // the bucket of the values, which ends with its hub; "": not opened yet
 	fill   func(Bucket) error // fills the bucket of the values with the defaults (seed)
@@ -156,7 +155,7 @@ type lastSub struct {
 
 // lastingOver gives the lasting connection that dial makes.
 func lastingOver(m Machine, c sio.Clock, dial func(until time.Time) (Conn, error)) (*lasting, error) {
-	l := &lasting{m: m, clock: c, dial: dial, subs: map[int]*lastSub{}, open: map[string]Bucket{}, vain: map[string]time.Time{}}
+	l := &lasting{m: m, clock: c, dial: dial, subs: map[*lastSub]bool{}, open: map[string]Bucket{}, vain: map[string]time.Time{}}
 	return l, l.join()
 }
 
@@ -262,7 +261,7 @@ func (l *lasting) renew() error {
 			return err
 		}
 	}
-	for _, s := range l.subs {
+	for s := range l.subs {
 		stop, err := s.start()
 		if err != nil {
 			return err
@@ -290,14 +289,11 @@ func (l *lasting) raw(name string, st Storage) (Bucket, error) {
 // keep starts a subscription on the hub, and on each next one, until its stop.
 func (l *lasting) keep(start func() (func(), error)) (func(), error) {
 	s := &lastSub{start: start}
-	id := 0
 	err := l.do(func(Conn, int) (err error) {
 		l.mu.Lock()
 		defer l.mu.Unlock()
 		if s.stop, err = start(); err == nil {
-			l.next++
-			id = l.next
-			l.subs[id] = s
+			l.subs[s] = true
 		}
 		return err
 	}, l.again)
@@ -306,7 +302,7 @@ func (l *lasting) keep(start func() (func(), error)) (func(), error) {
 	}
 	return func() {
 		l.mu.Lock()
-		delete(l.subs, id)
+		delete(l.subs, s)
 		stop := s.stop
 		l.mu.Unlock()
 		stop()

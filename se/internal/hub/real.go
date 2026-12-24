@@ -1,6 +1,7 @@
 package hub
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -477,22 +478,18 @@ func (c natsConn) Stream(name string, subjects []string, l StreamLimits) (Stream
 	cx, cancel := ctx()
 	defer cancel()
 	cfg := jetstream.StreamConfig{Name: name, Subjects: subjects, Storage: jetstream.FileStorage,
-		Retention: jetstream.LimitsPolicy, Discard: jetstream.DiscardOld, MaxBytes: -1}
-	if l.MaxBytes > 0 {
-		cfg.MaxBytes = l.MaxBytes
-	}
+		Retention: jetstream.LimitsPolicy, Discard: jetstream.DiscardOld, MaxBytes: cmp.Or(max(l.MaxBytes, 0), -1)}
 	st, err := js.CreateOrUpdateStream(cx, cfg)
 	if err != nil {
 		return nil, fmt.Errorf("the stream %s: %w", name, closed(err))
 	}
-	return jsStream{js: js, st: st, name: name}, nil
+	return jsStream{js: js, st: st}, nil
 }
 
 // jsStream is a Stream in JetStream.
 type jsStream struct {
-	js   jetstream.JetStream
-	st   jetstream.Stream
-	name string
+	js jetstream.JetStream
+	st jetstream.Stream
 }
 
 func (s jsStream) Append(subject, data string) (uint64, error) {

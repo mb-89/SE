@@ -19,12 +19,7 @@ func Main(names []string, handle Handler) int { return Run(realSys(), names, han
 // the module starts is not the module.
 func realSys() Sys {
 	p := osdoor.Real{}
-	env := map[string]string{}
-	for _, kv := range p.Environ() {
-		if k, v, ok := strings.Cut(kv, "="); ok {
-			env[k] = v
-		}
-	}
+	env := Vars(p.Environ())
 	for _, k := range []string{NameEnv, VersionEnv, TokenEnv, URLEnv, LocksEnv} {
 		p.Forget(k)
 	}
@@ -32,6 +27,17 @@ func realSys() Sys {
 		Dial: func(url, token, service, version string) (Endpoints, error) {
 			return Dial(url, token, service, version, nats.Timeout(time.Second))
 		}}
+}
+
+// Vars gives the variables of environ, each "name=value", by name.
+func Vars(environ []string) map[string]string {
+	env := map[string]string{}
+	for _, kv := range environ {
+		if k, v, ok := strings.Cut(kv, "="); ok {
+			env[k] = v
+		}
+	}
+	return env
 }
 
 // Dial connects to the hub with no reconnect: the module ends when its connection closes (S15). Its names are

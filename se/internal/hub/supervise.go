@@ -359,7 +359,17 @@ func (s *Supervisor) Register(workspace, account, modules string) error {
 		return nil
 	}
 	s.mu.Unlock()
-	comps := slices.DeleteFunc(slices.Clone(s.c.Record.Components), func(c Component) bool { return !c.Hub })
+	var comps []Component
+	add := func(c Component) { // the last one of a name counts
+		if i := slices.IndexFunc(comps, func(x Component) bool { return x.Name == c.Name }); i >= 0 && c.Hub {
+			comps[i] = c
+		} else if c.Hub {
+			comps = append(comps, c)
+		}
+	}
+	for _, c := range s.c.Record.Components {
+		add(c)
+	}
 	ours := map[string]bool{}
 	if len(record) > 0 {
 		own, err := ReadRecord(record)
@@ -369,14 +379,7 @@ func (s *Supervisor) Register(workspace, account, modules string) error {
 		}
 		for _, c := range own.Components {
 			ours[c.Key()] = c.Enabled // one that is off keeps no program alive
-			if !c.Hub {
-				continue
-			}
-			if i := slices.IndexFunc(comps, func(x Component) bool { return x.Name == c.Name }); i >= 0 {
-				comps[i] = c
-			} else {
-				comps = append(comps, c)
-			}
+			add(c)
 		}
 	}
 	conn, err := s.c.Dial(account)
