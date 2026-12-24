@@ -110,8 +110,7 @@ func jestTests(x sio.IO, s selection) (ran, error) {
 		return ran{}, nil
 	}
 	for _, n := range names { // Jest takes test path patterns: a file or a folder, not a test name
-		n, _, _ = strings.Cut(n, "::")
-		args = append(args, n)
+		args = append(args, fileOf(n))
 	}
 	if !s.proves() { // some flags print beside the answer in JSON, so SE reads the exit alone
 		args = slices.DeleteFunc(args, func(a string) bool { return a == "--json" })
@@ -197,8 +196,7 @@ func hasTests(x sio.IO, s selection, lang string) bool {
 	}
 	var ask Ask
 	for _, n := range s.ask.Names {
-		n, _, _ = strings.Cut(n, "::")
-		ask.Names = append(ask.Names, n)
+		ask.Names = append(ask.Names, fileOf(n))
 	}
 	files, err := inTree(x, s.changed)
 	return err != nil || slices.ContainsFunc(files, func(p string) bool {
@@ -228,7 +226,7 @@ func askedFor(a Ask, lang string) ([]string, bool) {
 	}
 	var out []string
 	for _, n := range a.Names {
-		file, _, _ := strings.Cut(n, "::")
+		file := fileOf(n)
 		if l := language(file); l == lang || l == "" && path.Ext(file) == "" {
 			out = append(out, n)
 		}

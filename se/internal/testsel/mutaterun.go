@@ -181,8 +181,8 @@ func mutateWorldOf(x sio.IO, m string, changed []string) (*mutateWorld, error) {
 	if err != nil {
 		return nil, err
 	}
-	modules, err := checks.Modules(x.Files)
-	if err != nil && !errors.Is(err, sio.ErrNotFound) {
+	modules, err := modulesOf(x)
+	if err != nil {
 		return nil, err
 	}
 	w := &mutateWorld{x: x, m: m, changed: changed, plain: plain, dirs: dirs, modules: modules,

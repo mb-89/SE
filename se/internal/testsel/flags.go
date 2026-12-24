@@ -220,7 +220,7 @@ func Instead(x sio.IO, dir string, words []string) string {
 
 // stands says whether the path of a test, a file or a folder is in the repository.
 func stands(x sio.IO, p string) bool {
-	p, _, _ = strings.Cut(p, "::")
+	p = fileOf(p)
 	if _, err := x.Files.Read(p); err == nil {
 		return true
 	}

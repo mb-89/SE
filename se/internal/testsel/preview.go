@@ -20,17 +20,14 @@ import (
 // preview is `se test --dry-run`: the tests that the same call without it would run, and it runs none. It knows the Go tests
 // alone; the other languages tell their selection only when they run.
 func preview(x sio.IO, ask Ask, changed []string) cli.Answer {
-	s := selection{ask: ask, all: ask.Every || ask.named(), base: "HEAD", changed: changed, work: true, dry: true}
-	if s.fresh = !ask.named(); s.fresh {
-		s.passed = passed(x.Files)
-	}
-	if !s.all {
-		var err error
-		if s.walk, err = walked(x, "HEAD", changed); err != nil {
-			return cli.Fail(errid.TestselFailed, "cannot select the tests ("+err.Error()+")", "se test")
+	s, err := chosen(x, ask, "HEAD", changed)
+	var r ran
+	if err == nil {
+		if s.dry = true; s.fresh {
+			s.passed = passed(x.Files)
 		}
+		r, err = goTests(x, s)
 	}
-	r, err := goTests(x, s)
 	if err != nil {
 		return cli.Fail(errid.TestselFailed, "cannot select the tests ("+err.Error()+")", "se test")
 	}
@@ -44,7 +41,7 @@ func preview(x sio.IO, ask Ask, changed []string) cli.Answer {
 			return cli.Fail(errid.TestselFailed, "cannot read the open findings, whose tests run too ("+err.Error()+")", "se test --dry-run again")
 		}
 		for _, id := range openIDs(open.Findings) {
-			if file, _, _ := strings.Cut(id, "::"); language(file) == "go" && !slices.Contains(ids, id) {
+			if language(fileOf(id)) == "go" && !slices.Contains(ids, id) {
 				ids = append(ids, id)
 			}
 		}
@@ -56,8 +53,7 @@ func preview(x sio.IO, ask Ask, changed []string) cli.Answer {
 	}
 	count := map[string]int{}
 	for _, id := range ids {
-		file, _, _ := strings.Cut(id, "::")
-		count[path.Dir(file)]++
+		count[path.Dir(fileOf(id))]++
 	}
 	folders := slices.SortedFunc(maps.Keys(count), func(a, b string) int { return cmp.Or(count[b]-count[a], strings.Compare(a, b)) })
 	for i, f := range folders {

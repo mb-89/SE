@@ -43,10 +43,7 @@ const notMeasured = "not measured: "
 func unmeasured(skipped map[string]string) map[string]string {
 	out := map[string]string{}
 	for _, id := range slices.Sorted(maps.Keys(skipped)) {
-		test := id
-		if t, sub := caseOf(id); sub {
-			test = t
-		}
+		test, _ := caseOf(id)
 		if out[test] == "" && strings.HasPrefix(skipped[id], notMeasured) {
 			out[test] = skipped[id]
 		}
@@ -104,16 +101,17 @@ func AllPass(x sio.IO, code string) (*cli.Note, error) {
 	if err != nil {
 		return nil, err
 	}
-	var closed []api.Finding
-	for _, f := range open.Findings {
-		if Waits(f.Rule) {
-			closed = append(closed, api.Closed(f.Rule, f.Path))
+	return nil, checks.Apply(x, closing(open.Findings, Waits))
+}
+
+// closing gives what closes those of the findings whose rule is one that is says yes to.
+func closing(fs []api.Finding, is func(rule string) bool) (out []api.Finding) {
+	for _, f := range fs {
+		if is(f.Rule) {
+			out = append(out, api.Closed(f.Rule, f.Path))
 		}
 	}
-	if len(closed) == 0 {
-		return nil, nil
-	}
-	return nil, checks.Apply(x, closed)
+	return out
 }
 
 // holdAll keeps for the files as they are now, whose code has the hash code, that each test which serves a requirement passed
@@ -168,7 +166,7 @@ func holdAll(x sio.IO, code string) error {
 func findings(tests []Result) []api.Finding {
 	var out []api.Finding
 	for _, t := range tests {
-		if file, _, _ := strings.Cut(t.ID, "::"); !slices.ContainsFunc(out, func(f api.Finding) bool { return f.Path == file }) {
+		if file := fileOf(t.ID); !slices.ContainsFunc(out, func(f api.Finding) bool { return f.Path == file }) {
 			out = append(out, api.Closed(TestRule, file), api.Closed(AffectedRule, file), api.Closed(FlakyRule, file), api.Closed(BudgetRule, file))
 		}
 	}

@@ -9,6 +9,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"go/types"
 	"maps"
 	"path"
 	"slices"
@@ -198,21 +199,21 @@ func writesField(a *ast.AssignStmt) bool {
 // calls gives a break for each call among the statements whose results nobody takes, and for each write of a field: it is left out.
 func (b *breaker) calls(list []ast.Stmt) {
 	for _, s := range list {
-		if a, ok := s.(*ast.AssignStmt); ok && writesField(a) {
-			if on, ok := b.add(s.Pos(), "write", "leaves out the write: "+b.text(a)); ok {
-				b.edits = append(b.edits, edit{b.offset(s.Pos()), "if !" + on + " { "}, edit{b.offset(s.End()), " }"})
+		kind, what := "", ""
+		switch s := s.(type) {
+		case *ast.AssignStmt:
+			if writesField(s) {
+				kind, what = "write", "leaves out the write: "
 			}
+		case *ast.ExprStmt:
+			if call, ok := s.X.(*ast.CallExpr); ok && !slices.Contains(plainCalls(), called(call)) {
+				kind, what = "call", "leaves out the call: "
+			}
+		}
+		if kind == "" {
 			continue
 		}
-		x, ok := s.(*ast.ExprStmt)
-		if !ok {
-			continue
-		}
-		call, ok := x.X.(*ast.CallExpr)
-		if !ok || slices.Contains(plainCalls(), called(call)) {
-			continue
-		}
-		if on, ok := b.add(s.Pos(), "call", "leaves out the call: "+b.text(call)); ok {
+		if on, ok := b.add(s.Pos(), kind, what+b.text(s)); ok {
 			b.edits = append(b.edits, edit{b.offset(s.Pos()), "if !" + on + " { "}, edit{b.offset(s.End()), " }"})
 		}
 	}
@@ -267,23 +268,8 @@ func funcName(fn *ast.FuncDecl) string {
 	if fn.Recv == nil || len(fn.Recv.List) == 0 {
 		return fn.Name.Name
 	}
-	t := fn.Recv.List[0].Type
-	for {
-		switch x := t.(type) {
-		case *ast.StarExpr:
-			t = x.X
-			continue
-		case *ast.IndexExpr:
-			t = x.X
-			continue
-		case *ast.IndexListExpr:
-			t = x.X
-			continue
-		case *ast.Ident:
-			return x.Name + "." + fn.Name.Name
-		}
-		return fn.Name.Name
-	}
+	t, _, _ := strings.Cut(strings.TrimLeft(types.ExprString(fn.Recv.List[0].Type), "*("), "[") // a type with parameters: W[T]
+	return strings.TrimRight(t, ")") + "." + fn.Name.Name
 }
 
 // givesNothing says whether the body does nothing but give the zero value of each result: a break of it is no fault.

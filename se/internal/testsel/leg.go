@@ -59,6 +59,15 @@ func contractsOf(f sio.Files, modules []checks.Module, changed []string) map[str
 	return out
 }
 
+// modulesOf gives the modules of modules.yaml; none for a project with no such list.
+func modulesOf(x sio.IO) ([]checks.Module, error) {
+	modules, err := checks.Modules(x.Files)
+	if errors.Is(err, sio.ErrNotFound) {
+		return nil, nil
+	}
+	return modules, err
+}
+
 // under says whether the path p is the path top, or lies below it: se/ab is not below se/a.
 func under(p, top string) bool { return top == "." || p == top || strings.HasPrefix(p, top+"/") }
 
@@ -94,55 +103,56 @@ type legPackage struct {
 	in    bound
 }
 
+// open says why a change behind dep reaches the package p, which builds from it: no contract stands between the two. "" where one does.
+func (p legPackage) open(dep legPackage) string {
+	switch {
+	case dep.in.folder == "":
+		return "it is in no module"
+	case dep.in.folder == p.in.folder:
+		return "both are in the module " + p.in.folder
+	case !dep.in.contract:
+		return "its module " + dep.in.folder + " has no contract"
+	}
+	return ""
+}
+
 // legDecide says whether a change of the files changed reaches the leg of the paths, with a line for each file that
 // decides: a file of the leg; one of ruling, the files that rule the build of each package; a file of a package that the
 // code of the leg builds from, with no contract between the two; or the contract of another module that it builds from.
 // contracts gives for a changed file of a contract the folder of its module.
 func legDecide(paths, changed, ruling []string, pkgs map[string]legPackage, contracts map[string]string) []string {
-	reached := map[string]string{} // by file: why it counts
-	module := map[string]string{}  // by the folder of a module with a contract: a package of the leg that builds from it
-	for _, ip := range slices.Sorted(maps.Keys(pkgs)) {
-		own := pkgs[ip]
-		if !slices.ContainsFunc(paths, func(p string) bool { return under(own.dir, p) }) {
-			continue // no package of the leg
+	why := func(c string) string {
+		if at := slices.IndexFunc(paths, func(p string) bool { return under(c, p) }); at >= 0 {
+			return "it is below " + paths[at]
 		}
-		for _, d := range own.deps {
-			dep, ok := pkgs[d]
-			why := "it is in no module"
-			switch {
-			case !ok: // a package of Go, or of another project
-				continue
-			case dep.in.folder == "":
-			case dep.in.folder == own.in.folder:
-				why = "both are in the module " + own.in.folder
-			case !dep.in.contract:
-				why = "its module " + dep.in.folder + " has no contract"
-			default:
-				if module[dep.in.folder] == "" {
-					module[dep.in.folder] = own.dir
-				}
-				continue
+		if slices.Contains(ruling, c) {
+			return "it rules the build of every package"
+		}
+		reached := ""
+		for _, ip := range slices.Sorted(maps.Keys(pkgs)) {
+			own := pkgs[ip]
+			if !slices.ContainsFunc(paths, func(p string) bool { return under(own.dir, p) }) {
+				continue // no package of the leg
 			}
-			for _, f := range dep.files {
-				if reached[f] == "" {
-					reached[f] = own.dir + " builds from it, and " + why
+			for _, d := range own.deps {
+				dep, ok := pkgs[d]
+				if !ok { // a package of Go, or of another project
+					continue
+				}
+				switch open := own.open(dep); {
+				case open == "" && dep.in.folder == contracts[c]:
+					return "it is of the contract of " + contracts[c] + ", and " + own.dir + " builds from that module"
+				case open != "" && reached == "" && slices.Contains(dep.files, c):
+					reached = own.dir + " builds from it, and " + open
 				}
 			}
 		}
+		return reached
 	}
 	var out []string
 	for _, c := range changed {
-		at := slices.IndexFunc(paths, func(p string) bool { return under(c, p) })
-		folder := contracts[c]
-		switch {
-		case at >= 0:
-			out = append(out, c+": it is below "+paths[at])
-		case slices.Contains(ruling, c):
-			out = append(out, c+": it rules the build of every package")
-		case folder != "" && module[folder] != "":
-			out = append(out, c+": it is of the contract of "+folder+", and "+module[folder]+" builds from that module")
-		case reached[c] != "":
-			out = append(out, c+": "+reached[c])
+		if w := why(c); w != "" {
+			out = append(out, c+": "+w)
 		}
 	}
 	return out
@@ -165,9 +175,9 @@ func leg(x sio.IO, paths []string, since string) cli.Answer {
 		}
 		return cli.Result("run\nGit does not know the commit " + since + ", so SE cannot say what changed")
 	}
-	modules, err := checks.Modules(x.Files) // none: the folders with a module.yaml
+	modules, err := modulesOf(x) // none: the folders with a module.yaml
 	mods, gone := goModules(x, changed)
-	if err != nil && !errors.Is(err, sio.ErrNotFound) || gone != nil {
+	if err != nil || gone != nil {
 		return cli.Result("run\nSE cannot say what the leg reaches (" + cmp.Or(gone, err).Error() + ")")
 	}
 	contracts := contractsOf(x.Files, modules, changed)

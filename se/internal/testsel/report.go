@@ -59,11 +59,13 @@ func tail(text string) []string {
 }
 
 // caseOf gives the id of the test that the id of a case, "<file>_test.go::<Test>/<case>", belongs to. Only a Go test has
-// cases: a slash in the name of any other test is part of its name.
+// cases: a slash in the name of any other test is part of its name, and the id is that of the test.
 func caseOf(id string) (test string, ok bool) {
 	file, name, _ := strings.Cut(id, "::")
-	t, _, ok := strings.Cut(name, "/")
-	return file + "::" + t, ok && strings.HasSuffix(file, "_test.go")
+	if t, _, sub := strings.Cut(name, "/"); sub && strings.HasSuffix(file, "_test.go") {
+		return file + "::" + t, true
+	}
+	return id, false
 }
 
 // skipLine names what did not run by its reasons, the most frequent first: "43 tests not run, 5 cases of other tests not

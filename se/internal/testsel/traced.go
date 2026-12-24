@@ -129,16 +129,14 @@ func HoldsCall(x sio.IO, args json.RawMessage) (any, error) {
 	var open []string // the Go tests whose pass can hold for their inputs
 	wants := map[string]bool{}
 	for _, id := range a.Tests {
-		file, _, _ := strings.Cut(id, "::")
 		wants[id] = checks.CaseOf(id) != "" && (cases[id] == "" || cases[id] == "skip")
-		if out[id] == "" && language(file) == "go" {
+		if out[id] == "" && language(fileOf(id)) == "go" {
 			open = append(open, id)
 		}
 	}
 	for _, r := range kept {
 		for _, t := range r.Tests {
-			file, _, _ := strings.Cut(t.ID, "::")
-			if out[t.ID] == "" && language(file) == "go" && !slices.Contains(open, t.ID) && slices.ContainsFunc(slices.Collect(maps.Keys(t.Cases)), func(id string) bool { return wants[id] }) {
+			if out[t.ID] == "" && language(fileOf(t.ID)) == "go" && !slices.Contains(open, t.ID) && slices.ContainsFunc(slices.Collect(maps.Keys(t.Cases)), func(id string) bool { return wants[id] }) {
 				open = append(open, t.ID)
 			}
 		}
@@ -230,7 +228,7 @@ func held(x sio.IO, now []Result) []string {
 	known := map[string]bool{}
 	for _, r := range runs(x.Files) {
 		for _, t := range r.Tests {
-			file, _, _ := strings.Cut(t.ID, "::")
+			file := fileOf(t.ID)
 			if known[t.ID] || language(file) != "python" {
 				continue
 			}

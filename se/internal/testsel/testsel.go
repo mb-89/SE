@@ -139,17 +139,11 @@ type Outcome struct {
 	// Output is the file with the full output of the failed tests; "" for none.
 	Output string
 	// Skips names the tests that skipped themselves, in one line; "" for none.
-	Skips string
-	// Printed is all that the runners printed, for a run whose caller wants it.
-	Printed string
-	serves  map[string][]string // the requirements of each test that serves one (sight)
-	failed  []skip              // the languages whose tool did not run
-	none    []string            // the languages that SE has no runner for
-	built   []string            // the folders of the packages that were only compiled, and build
-	asked   []string            // the tests and files that ran for their open finding
-	listed  []listing           // what go list said of each Go module, when the run asked it
-	// skipped holds the reason of each test, or case of one, that skipped itself.
-	skipped map[string]string
+	Skips  string
+	ran                        // what the adapters gave, all together
+	serves map[string][]string // the requirements of each test that serves one (sight)
+	failed []skip              // the languages whose tool did not run
+	none   []string            // the languages that SE has no runner for
 }
 
 // skip is a language whose tests did not run, and why.
@@ -173,37 +167,43 @@ func inTree(x sio.IO, changed []string) ([]string, error) {
 // test that passed before on the same inputs does not run (S4); nor does a user of a module whose contract suite passes (S8). An ask for every test, or by name, does not look at
 // the change: it takes the languages of the whole tree. The tests open run too.
 func selectTests(x sio.IO, ask Ask, base string, changed, open []string, tree string, progress io.Writer, more extra) (Outcome, error) {
-	files, all := changed, ask.Every || ask.named()
-	if all {
+	files := changed
+	if ask.Every || ask.named() {
 		var err error
 		if files, err = inTree(x, changed); err != nil {
 			return Outcome{}, err
 		}
 	}
+	s, err := chosen(x, ask, base, changed)
+	if err != nil {
+		return Outcome{}, err
+	}
+	s.open, s.fresh, s.progress, s.extra = open, s.fresh && more.proves(), progress, more
 	langs, none := split(files)
 	if len(ask.Tests) > 0 { // the names are of Go tests: no other runner is asked, so none can speak for a name that no test has
 		langs = slices.DeleteFunc(langs, func(l string) bool { return l != "go" })
 	}
-	walk := map[string]bool{}
-	if !all {
-		var err error
-		if walk, err = walked(x, base, changed); err != nil {
-			return Outcome{}, err
-		}
-	}
 	if !slices.Contains(langs, "go") {
 		if in, err := goReach(x, files); err != nil {
 			return Outcome{}, err
-		} else if in || len(walk) > 0 {
+		} else if in || len(s.walk) > 0 {
 			langs = append(langs, "go")
 		}
 	}
-	o, err := run(x, langs, selection{ask: ask, all: all, base: base, changed: changed, open: open, walk: walk, work: true,
-		fresh: !ask.named() && more.proves(), progress: progress, extra: more}, tree)
+	o, err := run(x, langs, s, tree)
 	if !ask.named() {
 		o.Notes, o.none = append(o.Notes, noRunner(none)...), none
 	}
 	return o, err
+}
+
+// chosen gives what a run for the ask selects.
+func chosen(x sio.IO, ask Ask, base string, changed []string) (s selection, err error) {
+	s = selection{ask: ask, all: ask.Every || ask.named(), base: base, changed: changed, work: true, fresh: !ask.named(), walk: map[string]bool{}}
+	if !s.all {
+		s.walk, err = walked(x, base, changed)
+	}
+	return s, err
 }
 
 // noRunnerFor is why the tests of a language with no runner did not run, before the name of the language.
@@ -263,8 +263,7 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 	o := Outcome{Results: Results{Tree: tree}}
 	touched := langs
 	for _, id := range s.open {
-		file, _, _ := strings.Cut(id, "::")
-		if l, _ := split([]string{file}); len(l) > 0 && !slices.Contains(langs, l[0]) {
+		if l, _ := split([]string{fileOf(id)}); len(l) > 0 && !slices.Contains(langs, l[0]) {
 			langs = append(slices.Clip(langs), l[0])
 		}
 	}
@@ -286,7 +285,6 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 		s.passed = passedIn(before)
 	}
 	start, now := x.Clock.Now(), x.VCS // now: the repository after the last program that ran
-	var all ran
 	for _, l := range langs {
 		var r ran
 		err := cli.Slow(x.Clock, s.progress, start, l+" tests", func() (err error) {
@@ -322,7 +320,7 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 			if !errors.Is(err, sio.ErrNotInstalled) {
 				o.Stopped = append(o.Stopped, l+" tests not run: "+cause)
 			}
-			all.add(r) // what it ran before it stopped
+			o.add(r) // what it ran before it stopped
 			continue
 		}
 		if s.all && l != "go" && r.total == 0 && len(r.tests) == 0 && hasTests(x, s, l) { // a run of every test that ran none
@@ -331,25 +329,16 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 			o.failed = append(o.failed, none)
 			continue
 		}
-		all.add(r)
+		o.add(r)
 	}
-	o.Total, o.Reused, o.SuiteOnly, o.Left, o.Tests = all.total, all.reused, all.suiteOnly, all.left, all.tests
-	o.built, o.asked, o.skipped, o.OverTime, o.listed = all.built, all.asked, all.skipped, all.overTime, all.listed
-	o.Selected, o.Printed = len(o.Tests), all.printed
+	o.Total, o.Reused, o.SuiteOnly, o.Left, o.Tests, o.OverTime, o.Selected = o.total, o.reused, o.suiteOnly, o.left, o.tests, o.overTime, len(o.tests)
 	if slices.Contains(langs, "python") && !s.all && s.ask.All && len(o.failed) == 0 {
 		o.Held = held(x, o.Tests)
 	}
-	for _, t := range o.Tests {
-		switch t.Result {
-		case "pass":
-			o.Passed++
-		case "fail":
-			o.Failed++
-		}
-	}
+	o.Passed, o.Failed = len(o.ids("pass")), len(o.ids("fail"))
 	o.Took, x.VCS = x.Clock.Now().Sub(start), now
 	o.SkippedUnaffected = max(o.Total-o.Selected, 0)
-	if o.Skips = skipLine(all.skipped); o.Skips != "" {
+	if o.Skips = skipLine(o.skipped); o.Skips != "" {
 		o.Notes = append(o.Notes, cli.Note{Cause: o.Skips, Remedy: "give each what its reason names, then se test <test>"})
 	}
 	if !s.proves() {
@@ -398,7 +387,7 @@ const listed = 50
 // none (preview.go). --checks runs the checks of the project beyond the tests (list.go); a run for a change runs the quick ones that it touches,
 // and names the others.
 func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
-	ask, update, mutate, asLeg, dry, since := AskAll(), false, false, false, false, ""
+	ask, since, on := AskAll(), "", map[string]bool{}
 	args, more := flagsOf(args)
 	if len(args) > 0 && args[0] == "--checks" {
 		return runList(x, args[1:], progress)
@@ -408,22 +397,16 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 		case i > 0 && args[i-1] == "--since":
 			since = a
 		case a == "--since" && i+1 < len(args):
-		case a == "--leg":
-			asLeg = true
-		case a == "--all":
-			ask.Every = true
-		case a == "--update":
-			update = true
-		case a == "--mutate":
-			mutate = true
-		case a == "--dry-run":
-			dry = true
+		case slices.Contains([]string{"--leg", "--all", "--update", "--mutate", "--dry-run"}, a):
+			on[a] = true
 		case strings.HasPrefix(a, "-"):
 			return cli.Refuse(errid.CliUsage, "unknown option "+a, Usage)
 		default:
 			ask = ask.with(x, strings.ReplaceAll(a, `\`, "/")) // a Windows shell completes a path with backslashes
 		}
 	}
+	update, mutate, asLeg, dry := on["--update"], on["--mutate"], on["--leg"], on["--dry-run"]
+	ask.Every = on["--all"]
 	switch {
 	case (len(more.flags) > 0 || len(ask.Cases) > 0) && (asLeg || dry || update || mutate):
 		return cli.Refuse(errid.CliUsage, "flags for the runner and a case of a test go with a run of tests alone", Usage)
@@ -469,8 +452,6 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 				"name a golden test: its failure names the command")
 		}
 		lines = append(lines, "renewed: "+strings.Join(renewed, ", "))
-	}
-	if update {
 		x.VCS = sio.OneLook(live) // it wrote files
 	}
 	tree, err := treeOf(x, changed)
@@ -515,7 +496,7 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 			missing = strings.Fields(ask.String())
 		}
 	}
-	if len(missing) > 0 && o.Selected == 0 && o.Printed == "" { // a run of benchmarks alone has no test, and prints
+	if len(missing) > 0 && o.Selected == 0 && o.printed == "" { // a run of benchmarks alone has no test, and prints
 		return cli.Refuse(errid.TestselUnknown, "no test matches "+strings.Join(missing, " "), "name a test, a test file or a folder by its path from the top of the repository")
 	}
 	head := fmt.Sprintf("%d selected", o.Selected)
@@ -562,7 +543,7 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 		}
 	}
 	if more.shows() {
-		lines = append(lines, "printed:", strings.TrimRight(o.Printed, "\n"))
+		lines = append(lines, "printed:", strings.TrimRight(o.printed, "\n"))
 	}
 	a := Tell(cli.Result(strings.Join(append(lines, traced...), "\n")), o)
 	if red != nil {
@@ -747,12 +728,7 @@ func Line(o Outcome) string {
 	if o.Failed > 0 {
 		s += fmt.Sprintf(", %d failed", o.Failed)
 	}
-	late := 0
-	for _, t := range o.Tests {
-		if t.Result == "stopped" {
-			late++
-		}
-	}
+	late := len(o.ids("stopped"))
 	if late > 0 {
 		s += fmt.Sprintf(", %d not finished", late)
 	}
@@ -803,10 +779,13 @@ func (o Outcome) Read(then string) string {
 }
 
 // FailedIDs gives the ids of the tests that failed.
-func (o Outcome) FailedIDs() []string {
+func (o Outcome) FailedIDs() []string { return o.ids("fail") }
+
+// ids gives the ids of the tests with the result.
+func (o Outcome) ids(result string) []string {
 	var ids []string
 	for _, t := range o.Tests {
-		if t.Result == "fail" {
+		if t.Result == result {
 			ids = append(ids, t.ID)
 		}
 	}

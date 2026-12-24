@@ -264,8 +264,7 @@ func testID(v string) string {
 
 // there says whether the file of the test id is there, also when it does not read.
 func there(x sio.IO, id string) bool {
-	file, _, _ := strings.Cut(id, "::")
-	_, err := x.Files.Read(file)
+	_, err := x.Files.Read(fileOf(id))
 	return !errors.Is(err, sio.ErrNotFound)
 }
 
