@@ -116,8 +116,9 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 	if err != nil {
 		return cli.Fail(errid.StateRead, "cannot leave out of the brief what is in the backlog ("+err.Error()+")", "se "+s.ID+" again")
 	}
+	holds := strings.Join(append([]string{""}, session.HoldLines(s)...), "\n") // what the output must hold, on lines of its own
 	a := cli.Result(s.Label() + ": run (" + from + "): " + first + "write " + session.Places(s) +
-		", then se " + s.ID + session.WithYou(s) + done + strings.Join(append([]string{""}, session.HoldLines(s)...), "\n") + reviewer) // what the output must hold, on lines of its own
+		", then se " + s.ID + session.WithYou(s) + done + holds + reviewer)
 	if first != "" || len(waiting) > 0 || !session.ToForm(x.Files, s) {
 		return a
 	}

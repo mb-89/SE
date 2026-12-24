@@ -368,14 +368,11 @@ func Setup(x sio.IO, args []string, t cli.Term, progress io.Writer, tags Tags) c
 }
 
 func (s *setup) installArgs(args []string) (version, only string, err error) {
+	takes := map[string]*string{"--version": &version, "--git-name": &s.name, "--git-email": &s.email}
 	for i := 0; i < len(args); i++ {
-		switch {
-		case args[i] == "--version" && i+1 < len(args):
-			version, i = args[i+1], i+1
-		case args[i] == "--git-name" && i+1 < len(args):
-			s.name, i = args[i+1], i+1
-		case args[i] == "--git-email" && i+1 < len(args):
-			s.email, i = args[i+1], i+1
+		switch to := takes[args[i]]; {
+		case to != nil && i+1 < len(args):
+			*to, i = args[i+1], i+1
 		case args[i] == "--new-port":
 			s.newPort = true
 		case !strings.HasPrefix(args[i], "-") && only == "":

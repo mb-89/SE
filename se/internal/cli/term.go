@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bytes"
 	"fmt"
 	"io"
 	"strings"
@@ -33,19 +34,11 @@ func (t Term) line() string {
 	if t.In == nil {
 		return ""
 	}
-	var b strings.Builder
-	one := make([]byte, 1)
-	for {
-		n, err := t.In.Read(one)
-		if n == 1 {
-			if one[0] == '\n' {
-				break
-			}
-			b.WriteByte(one[0])
-		}
-		if err != nil {
-			break
-		}
+	var out []byte
+	for one, err := make([]byte, 1), error(nil); err == nil && !bytes.HasSuffix(out, []byte("\n")); {
+		n := 0
+		n, err = t.In.Read(one)
+		out = append(out, one[:n]...)
 	}
-	return strings.TrimSpace(b.String())
+	return strings.TrimSpace(string(out))
 }
