@@ -20,7 +20,6 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"se/internal/keep"
-	"se/internal/work/state"
 )
 
 // Doc is one document: its template reference, its ID, its state and its instance.
@@ -30,7 +29,7 @@ type Doc struct {
 	State    string `json:"state"`
 	Instance any    `json:"instance"`
 
-	note string // what the answer says beside its text (Service.keep)
+	Note string `json:"-"` // what the answer to a request says beside its text
 }
 
 // Hash gives the hash of an instance: of its canonical JSON (keys sorted), as 16 hex digits.
@@ -325,20 +324,4 @@ func jsonable(v any) any {
 		return out
 	}
 	return v
-}
-
-// HistoryPath gives the history file of the home at p: <home without .md>.history.jsonl (D11).
-func HistoryPath(p string) string { return strings.TrimSuffix(p, ".md") + state.HistorySuffix }
-
-// Snapshot is one line of a document's history (D11).
-type Snapshot struct {
-	Hash     string `json:"hash"`
-	Parent   string `json:"parent"`
-	Template string `json:"template"`
-	ID       string `json:"id"`
-	State    string `json:"state"`
-	Actor    string `json:"actor"`
-	Cause    string `json:"cause"` // create, patch or edit
-	At       string `json:"at"`
-	Instance any    `json:"instance"`
 }

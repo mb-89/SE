@@ -85,8 +85,6 @@ waiting:
       - internal/msg.Wiring.NamesOf
       - internal/msg.Wiring.Port
       - internal/sedoc.Registry.Code
-      - internal/sedoc.SetTrust
-      - internal/sedoc.Template.Accepts
 
 # A request or a value of the hub that a manifest declares and no part of a program gives.
 names:
