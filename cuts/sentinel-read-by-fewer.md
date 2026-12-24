@@ -5,7 +5,7 @@
 - **What is different, for a developer:** `checks.LineTakes` and `checks.Views` get what the line names as a value, `checks.Named`: two questions and one list.
   Before, they got the whole `line.Reading`. `checks.Taken` is a type of its own with the rule, the cause and the remedy, and no other name of `line.Entry`.
   `IsScript` stands in `learn/retro`, beside the scripts. The sentinel never asked it.
-- **The harm it prevents:** a change of the reader of shell lines reached 37 % of SE, because Learn asked one question of four lines there, and the checks took one type.
+- **The harm it prevents:** a change of the reader of shell lines reached 37 % of SE. Learn asked one question of four lines there, and the checks took one type.
 - **The one rule:** who needs an answer of the sentinel gets the answer, and not the reader.
 - **What is lost:** nothing. No command line is judged otherwise.
 - **The trace:** no requirement, story or use case loses a design or a test.

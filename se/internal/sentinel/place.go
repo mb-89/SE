@@ -214,8 +214,10 @@ func (e *Element) Foreign(a *msg.Action, at Place) *msg.Verdict {
 	if x == nil {
 		rd := alone(a, at.Env)
 		for _, t := range rd.Targets {
-			if h, ok := at.Files.Holder(at.Path(t)); ok && x == nil {
-				x = e.held(at, h, slices.Contains(rd.Gone, t))
+			if h, ok := at.Files.Holder(at.Path(t)); ok {
+				if x = e.held(at, h, slices.Contains(rd.Gone, t)); x != nil {
+					break
+				}
 			}
 		}
 	}
