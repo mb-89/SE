@@ -297,25 +297,21 @@ func (r *Real) pathspec(paths []string) []string {
 // what else is staged stays staged and uncommitted.
 func (r *Real) Commit(message string, trailers sio.Trailers, paths []string) (string, error) {
 	spec := r.pathspec(paths)
-	st := ""
-	if spec != nil {
-		var err error
-		if st, err = r.git("", append([]string{"status", "--porcelain"}, spec...)...); err != nil {
-			return "", err
-		}
+	if spec == nil {
+		return "", errClean
 	}
-	if strings.TrimSpace(st) == "" {
-		return "", errors.New("nothing to commit, working tree clean")
-	}
-	there, err := r.git("", append([]string{"ls-files", "-z", "--cached", "--others", "--exclude-standard"}, spec...)...)
+	out, err := r.git("", append([]string{"status", "--porcelain", "-z", "--untracked-files=all", "--no-renames"}, spec...)...)
 	if err != nil {
 		return "", err
 	}
-	fs := names(there)
+	st := names(out) // "XY <path>": Y is what the working tree has otherwise than the index
+	if len(st) == 0 {
+		return "", errClean
+	}
 	// a deletion that is staged leaves nothing to add, and git add refuses a path that is nowhere
 	add := r.pathspec(slices.DeleteFunc(slices.Clone(paths), func(p string) bool {
 		p = path.Clean(p)
-		return p != "." && !slices.ContainsFunc(fs, func(f string) bool { return f == p || strings.HasPrefix(f, p+"/") })
+		return !slices.ContainsFunc(st, func(l string) bool { return l[1] != ' ' && (p == "." || l[3:] == p || strings.HasPrefix(l[3:], p+"/")) })
 	}))
 	if add != nil { // git add -A with no path takes the whole tree
 		if err := r.run("", append([]string{"add", "-A"}, add...)...); err != nil {
@@ -324,6 +320,8 @@ func (r *Real) Commit(message string, trailers sio.Trailers, paths []string) (st
 	}
 	return r.commit(message, trailers, spec...)
 }
+
+var errClean = errors.New("nothing to commit, working tree clean")
 
 // CommitEmpty commits nothing but the message ("git commit --allow-empty --only" with no paths).
 func (r *Real) CommitEmpty(message string, trailers sio.Trailers) (string, error) {
