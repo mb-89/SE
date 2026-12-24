@@ -16,11 +16,10 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/localdoor"
-	"se/internal/items/itemkit"
+	"se/internal/items"
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/sedoc"
-	"se/internal/sentinel"
 	"se/std"
 )
 
@@ -236,7 +235,7 @@ const findings = "findings/*"
 
 // start reads the findings and follows them until stop.
 func (sp *space) start() {
-	port, err := sp.place.Hub.Port(sentinel.ModuleName)
+	port, err := sp.place.Hub.Port(ModuleName)
 	if err != nil {
 		return
 	}
@@ -594,7 +593,7 @@ func (c *session) publish(sp *space, p string) {
 	}
 	fs := sp.of(p)
 	d := c.docs[uri]
-	if d != nil && strings.HasSuffix(p, ".md") && !itemkit.Planted(p) {
+	if d != nil && strings.HasSuffix(p, ".md") && !items.Planted(p) {
 		sp.docs.Own() // a changed template of the project counts from this text on
 		// An item can name a template that nothing reads yet, and se check does not mark it: the daemon alone says that a
 		// template is unknown.
@@ -602,7 +601,7 @@ func (c *session) publish(sp *space, p string) {
 			return slices.Contains([]string{string(errid.ItemsUnreadable), string(errid.ItemsFieldValue), string(errid.ItemsFieldUnknown), string(errid.ItemsFieldMissing)}, f.Rule)
 		}
 		fs = slices.DeleteFunc(slices.Clone(fs), ofText)
-		for _, f := range itemkit.CheckText(p, []byte(d.text), sp.docs) {
+		for _, f := range items.CheckText(p, []byte(d.text), sp.docs) {
 			if f.Rule != string(errid.ItemsTemplateUnknown) {
 				fs = append(fs, f)
 			}
