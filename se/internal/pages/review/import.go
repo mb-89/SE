@@ -271,19 +271,15 @@ func placeEntry(p Page, it *item) (entry, *Placed, error) {
 	rec := &Placed{ID: e.id, Author: e.author, Quote: shorten(quote), From: from, Gone: to == ""}
 	rec.To = cmp.Or(to, nearest(p, it.snapshot, from))
 	rec.Near = shorten(textOf(p.Nodes, rec.To))
-	var m map[string]any
-	if err := json.Unmarshal(e.raw, &m); err != nil {
-		return e, nil, err
-	}
-	t, _ := m["target"].(map[string]any)
-	delete(t, "start")
-	delete(t, "end")
-	if t["node"] = rec.To; rec.To == "" {
-		delete(t, "node")
-		delete(t, "field")
-	}
-	raw, _ := json.Marshal(m)
-	e, err := decodeEntry("comments", raw)
+	e, err := decodeEntry("comments", edited(e.raw, func(m map[string]any) {
+		t := m["target"].(map[string]any)
+		delete(t, "start")
+		delete(t, "end")
+		if t["node"] = rec.To; rec.To == "" {
+			delete(t, "node")
+			delete(t, "field")
+		}
+	}))
 	return e, rec, err
 }
 

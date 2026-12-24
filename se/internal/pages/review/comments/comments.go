@@ -41,8 +41,6 @@ const (
 	FormOverlay Form = "obs's overlay file of one principal, version 1"
 )
 
-const remedy = "remedy: send the comments as obs-html writes them (obs's comments.schema.json)"
-
 // Island is what a saved copy's comment island holds. Decisions and states are kept as obs writes them.
 type Island struct {
 	Files, Names      []string
@@ -101,7 +99,8 @@ func New() (*Checker, error) {
 }
 
 func refuse(f Form, cause string) error {
-	return &sio.Refused{Msg: cause + "; expected " + string(f) + "; " + remedy}
+	return &sio.Refused{Msg: cause + "; expected " + string(f) +
+		"; remedy: send the comments as obs-html writes them (obs's comments.schema.json)"}
 }
 
 // Check checks one comment set as the form f. A set that obs's schema or SE's rules refuse gives *io.Refused with

@@ -7,7 +7,6 @@ package review
 import (
 	"bytes"
 	"cmp"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -162,21 +161,18 @@ func noteText(p Page, e entry, changed bool, comments map[string]entry) string {
 			where += `, at "` + shorten(quote) + `"`
 		}
 	}
-	switch e.kind {
-	case "decisions":
-		return fmt.Sprintf("%s%s %s what stands on %s.", notePrefix, e.author, e.state, where)
-	case "states":
-		verb := map[string]string{"resolved": "resolved", "open": "reopened"}[e.state]
-		return fmt.Sprintf("%s%s %s a comment on %s: %s", notePrefix, e.author, verb, where, of.text)
-	}
-	verb := "on"
+	did, text := "on", e.text
 	switch {
+	case e.kind == "decisions":
+		return notePrefix + e.author + " " + e.state + " what stands on " + where + "."
+	case e.kind == "states":
+		did, text = map[string]string{"resolved": "resolved", "open": "reopened"}[e.state]+" a comment on", of.text
 	case changed:
-		verb = "changed a comment on"
+		did = "changed a comment on"
 	case e.about != "":
-		verb = "replied on"
+		did = "replied on"
 	}
-	return fmt.Sprintf("%s%s %s %s: %s", notePrefix, e.author, verb, where, e.text)
+	return notePrefix + e.author + " " + did + " " + where + ": " + text
 }
 
 // textOf gives the words of the node id, "" for none.
@@ -225,16 +221,8 @@ func (in *Intake) Shown(p Page, waits func(note string) bool) (map[string]string
 	out := map[string]string{}
 	for pr, o := range stored {
 		for i, e := range o.entries {
-			if e.kind != "comments" || waits(noteText(p, e, false, all)) || waits(noteText(p, e, true, all)) {
-				continue
-			}
-			var m map[string]any
-			if err := json.Unmarshal(e.raw, &m); err != nil {
-				return nil, err
-			}
-			m["state"] = "resolved"
-			if o.entries[i].raw, err = json.Marshal(m); err != nil {
-				return nil, err
+			if e.kind == "comments" && !waits(noteText(p, e, false, all)) && !waits(noteText(p, e, true, all)) {
+				o.entries[i].raw = edited(e.raw, func(m map[string]any) { m["state"] = "resolved" })
 			}
 		}
 		out["manifest."+fileName(pr)] = string(o.file())

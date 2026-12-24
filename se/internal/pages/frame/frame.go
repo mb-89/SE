@@ -92,14 +92,13 @@ func (f Frame) Own() string {
 
 func refuse(format string, a ...any) error { return &sio.Refused{Msg: fmt.Sprintf(format, a...)} }
 
-func checkNote(n Note, seen map[string]bool) error {
+func checkNote(n Note, files map[string]string) error {
 	if !slugRE.MatchString(n.Slug) || n.Slug == "manifest" {
 		return refuse("the note slug %q is not allowed; remedy: use lower-case letters, digits and hyphens, not \"manifest\"", n.Slug)
 	}
-	if seen[n.Slug] {
+	if _, twice := files[n.Slug+".md"]; twice {
 		return refuse("the note slug %q is used twice; remedy: give each view and item its own slug", n.Slug)
 	}
-	seen[n.Slug] = true
 	if strings.TrimSpace(n.Title) == "" || strings.ContainsAny(n.Title, "[]|\n\r") {
 		return refuse("the title %q of note %s is not allowed; remedy: a title on one line, without [, ] or |", n.Title, n.Slug)
 	}
@@ -125,14 +124,6 @@ func frontMatter(title string, fields map[string]any) (string, error) {
 	return out + "---\n", nil
 }
 
-func noteFile(n Note) (string, error) {
-	fm, err := frontMatter(n.Title, n.Fields)
-	if err != nil {
-		return "", fmt.Errorf("note %s: %w", n.Slug, err)
-	}
-	return fm + "\n# " + n.Title + "\n\n" + strings.TrimSpace(n.Body) + "\n", nil
-}
-
 // Vault gives the files of the page's vault, by path in the vault: the manifest with the app layout and the views
 // in order (F2, F3), one note per view and item, and the band snippet (F13).
 func Vault(p Page) (map[string]string, error) {
@@ -142,34 +133,34 @@ func Vault(p Page) (map[string]string, error) {
 	if len(p.Views) == 0 {
 		return nil, refuse("the page %q has no view; remedy: give the page at least one view", p.Title)
 	}
-	files := map[string]string{}
-	seen := map[string]bool{}
-	order := ""
-	add := func(n Note, indent string) error {
-		if err := checkNote(n, seen); err != nil {
-			return err
-		}
-		f, err := noteFile(n)
-		files[n.Slug+".md"] = f
-		order += fmt.Sprintf("%s- [[%s|%s]]\n", indent, n.Slug, n.Title)
-		return err
+	type line struct {
+		Note
+		start string // of its line in the contents; "" for none
 	}
-	var unlisted []Note
+	var notes []line
 	for _, v := range p.Views {
-		if err := add(v.Note, ""); err != nil {
-			return nil, err
-		}
+		notes = append(notes, line{v.Note, "- "})
 		for _, it := range v.Items {
-			if err := add(it, "  "); err != nil {
-				return nil, err
-			}
+			notes = append(notes, line{it, "  - "})
 		}
-		unlisted = append(unlisted, v.Unlisted...)
 	}
-	listed := order
-	for _, n := range unlisted { // after the listed ones, so a refusal names the listed note first
-		if err := add(n, ""); err != nil {
+	for _, v := range p.Views { // after the listed ones, so a refusal names the listed note first
+		for _, n := range v.Unlisted {
+			notes = append(notes, line{Note: n})
+		}
+	}
+	files, contents := map[string]string{}, ""
+	for _, n := range notes {
+		if err := checkNote(n.Note, files); err != nil {
 			return nil, err
+		}
+		fm, err := frontMatter(n.Title, n.Fields)
+		if err != nil {
+			return nil, fmt.Errorf("note %s: %w", n.Slug, err)
+		}
+		files[n.Slug+".md"] = fm + "\n# " + n.Title + "\n\n" + strings.TrimSpace(n.Body) + "\n"
+		if n.start != "" {
+			contents += fmt.Sprintf("%s[[%s|%s]]\n", n.start, n.Slug, n.Title)
 		}
 	}
 	fm, err := frontMatter(p.Title, map[string]any{
@@ -178,7 +169,7 @@ func Vault(p Page) (map[string]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	files["manifest.md"] = fm + "\n" + listed
+	files["manifest.md"] = fm + "\n" + contents
 	files[".obsidian/snippets/"+snippetName+".css"] = Snippet
 	for name, body := range p.Files {
 		if _, taken := files[name]; taken || !fs.ValidPath(name) {

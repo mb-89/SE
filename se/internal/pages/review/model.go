@@ -102,6 +102,15 @@ func decodeEntry(kind string, b []byte) (entry, error) {
 	return e, nil
 }
 
+// edited gives the checked entry raw with a change.
+func edited(raw []byte, change func(m map[string]any)) []byte {
+	var m map[string]any
+	_ = json.Unmarshal(raw, &m)
+	change(m)
+	b, _ := json.Marshal(m)
+	return b
+}
+
 // file gives the overlay as obs's overlay file.
 func (o *overlay) file() []byte {
 	of := map[string][]json.RawMessage{"comments": {}, "decisions": {}, "states": {}}

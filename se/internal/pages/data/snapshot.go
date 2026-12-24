@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"html"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -44,7 +45,7 @@ func Snapshot(l *List, d Doors, ask Ask, name string, choices map[string]string)
 	p, ok := l.pages[name]
 	if !ok {
 		return Result{}, msg.Refuse(errid.PagesUnknown, "no page "+name, "a page of SE's page list",
-			"ask for one of: "+fmt.Sprint(l.Names()))
+			"ask for one of: "+fmt.Sprint(slices.Sorted(maps.Keys(l.pages))))
 	}
 	if p.Rule == nil {
 		return Result{}, msg.Refuse(errid.PagesSnapshotNone, "the page "+name+" has no snapshot rule",
