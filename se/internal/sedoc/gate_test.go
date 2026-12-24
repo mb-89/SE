@@ -4,9 +4,11 @@ import (
 	"encoding/json"
 	"io/fs"
 	"maps"
+	"slices"
 	"strings"
 	"testing"
 
+	"se/internal/sedoc/place"
 	"se/std"
 )
 
@@ -135,5 +137,30 @@ func TestWrongKeyNamesItsMarks(t *testing.T) {
 		if !maps.Equal(got, want) {
 			t.Errorf("%s, a wrong criterion key: %v; want %v", state, got, want)
 		}
+	}
+}
+
+// The names that a template keeps are those that CUE gives, at each place, and a document that brings keys of its own does
+// not make it keep more and more.
+func TestKeptNamesAreThoseOfTheTemplate(t *testing.T) {
+	tp := pugh(t)
+	same := func(p ...any) {
+		t.Helper()
+		for range 2 {
+			if got, want := tp.declared(p), place.Fields(tp.at(p)); !slices.Equal(got, want) {
+				t.Errorf("%v: %v; want %v", p, got, want)
+			}
+		}
+	}
+	same()
+	same("candidates", 0)
+	same("criteria", 1)
+	same("candidates", 0, "marks")
+	for i := range mostNames {
+		tp.declared([]any{"marks", i})
+	}
+	same("candidates", 1)
+	if len(tp.names) != mostNames {
+		t.Errorf("the template keeps the names of %d places; want %d", len(tp.names), mostNames)
 	}
 }

@@ -99,19 +99,14 @@ func DevFetch(name string, c Component) (fs.FS, error) {
 func TreeHash(fsys fs.FS) (string, error) {
 	var ps []string
 	err := fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
+		switch {
+		case err != nil:
 			return err
+		case d.IsDir() && d.Name() == ".git":
+			return fs.SkipDir
+		case d.Type().IsRegular():
+			ps = append(ps, p)
 		}
-		if d.IsDir() {
-			if d.Name() == ".git" {
-				return fs.SkipDir
-			}
-			return nil
-		}
-		if !d.Type().IsRegular() {
-			return nil
-		}
-		ps = append(ps, p)
 		return nil
 	})
 	if err != nil {

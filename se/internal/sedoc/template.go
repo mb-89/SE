@@ -13,6 +13,7 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"sync"
 
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/ast"
@@ -46,6 +47,8 @@ type Template struct {
 	doc           []*ast.CommentGroup // the comment of its open shape, or of its definition
 	sources       map[string]string   // each field at the top, and the definition that wrote it
 	files         map[string][]byte   // the files that make it, as <module>/<path>, for the archive (PS2.3)
+	mu            sync.Mutex          // of names
+	names         map[string][]string // the names of the fields at each place that was asked for (declared)
 }
 
 // Ref gives the template reference of a home: se-std/<name>@<version>.
@@ -125,7 +128,7 @@ func load(std, src fs.FS, mod, name string, base *Template) (*Template, error) {
 	}
 	ctx := cuecontext.New()
 	file := mod + "/" + name + "/content.cue"
-	t := &Template{Name: name, Mod: mod, HomeForm: HomeFenced, ctx: ctx, std: whole, content: content, file: file, files: got}
+	t := &Template{Name: name, Mod: mod, HomeForm: HomeFenced, ctx: ctx, std: whole, content: content, file: file, files: got, names: map[string][]string{}}
 	var c cue.Value
 	if mod == Module { // a template of se-std: its ancestry is in se-std too (SET1.4)
 		c, err = compile(ctx, std, t, name, content)

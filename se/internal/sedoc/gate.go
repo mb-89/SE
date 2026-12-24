@@ -270,6 +270,24 @@ func hidden(p []any) bool {
 // at gives what the template has at the path p, whatever the instance holds.
 func (t *Template) at(p []any) cue.Value { return place.At(t.schema, p) }
 
+// mostNames bounds what a template keeps of its field names: a document can bring keys of its own, such as those of the marks.
+const mostNames = 1000
+
+// declared gives the names of the fields that the template has at the path p. They follow from the two alone, and the
+// template never changes, so each place is asked of CUE once.
+func (t *Template) declared(p []any) []string {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	at := place.Pointer(p)
+	names, known := t.names[at]
+	if !known {
+		if names = place.Fields(t.at(p)); len(t.names) < mostNames {
+			t.names[at] = names
+		}
+	}
+	return names
+}
+
 // asCUE gives a constraint as CUE writes it, on one line and short.
 func asCUE(v cue.Value) string {
 	if !v.Exists() {
@@ -301,7 +319,7 @@ func short(s string) string {
 // names them, then the rest by name.
 func (t *Template) order(names []string, p []any, inst any) []string {
 	rank := map[string]int{}
-	for i, n := range place.Fields(t.at(p)) {
+	for i, n := range t.declared(p) {
 		rank[n] = i
 	}
 	var mention func(v any)
