@@ -2,6 +2,7 @@ package land
 
 import (
 	"bytes"
+	"fmt"
 	"path"
 	"strings"
 	"testing"
@@ -320,6 +321,32 @@ func TestNoReleaseOnSettingsThatDoNotRead(t *testing.T) {
 	if now, _ := g.Head("release"); a.Kind != cli.Refusal || out != "" || now.ID != was.ID ||
 		!strings.HasPrefix(a.Note.Cause, "cannot read the settings of the project (") {
 		t.Fatalf("got %+v\n%q; release was %s, is %s", a, out, was.ID, now.ID)
+	}
+}
+
+// A slip in the settings of the release stops it: the project named a branch, and the release would go to another one with no word. A rule that the
+// project switched off stops none.
+//
+// serves: F15
+func TestNoReleaseOnASettingThatSEDoesNotTake(t *testing.T) {
+	const nested = "components: {se: {config: {checks: {%s}}}}\n"
+	for text, key := range map[string]string{
+		fmt.Sprintf(nested, "release.brunch: live"):         "release.brunch",
+		fmt.Sprintf(nested, "release.branch: {valu: live}"): "release.branch.valu",
+		fmt.Sprintf(nested, "release.branch: "):             "release.branch",
+		"release.branch: live\n":                            "release.branch", // at the top a key of a module does not count
+		fmt.Sprintf(nested, "rule.chk-031.on: false"):       "",
+		fmt.Sprintf(nested, "release.branch: release"):      "",
+	} {
+		x, tree, g, _ := releaseWorld(t)
+		_ = tree.Seed("se.yaml", []byte(text))
+		if _, err := g.Commit("setting", nil, []string{"se.yaml"}); err != nil {
+			t.Fatal(err)
+		}
+		a, _ := release(x, "y\n")
+		if tags, _ := g.Tags(); (key != "") != (a.Kind == cli.Refusal) || (key != "") != (len(tags) == 0) || key != "" && !strings.HasPrefix(a.Note.Cause, "se.yaml sets "+key+", and SE does not take it") {
+			t.Errorf("%s: %+v, tags %v", text, a, tags)
+		}
 	}
 }
 
