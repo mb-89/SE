@@ -1,15 +1,16 @@
-package private
+// Package toolwords names the tools of an agent that write texts to another computer, and carries their texts in an action. The hook
+// puts them there, and the sentinel reads them.
+package toolwords
 
 import (
 	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
-
-	"se/internal/msg"
 )
 
-// This file names the tools of an agent that write texts to another computer, and carries their texts in an action.
+// TextMark begins an argument of an Action that is a text of a tool: "text body=...". The log does not keep it.
+const TextMark = "text "
 
 // writers gives the tools of GitHub's own server that send a text. A harness can name that server by a UUID, so its name
 // alone does not say what it is.
@@ -38,7 +39,7 @@ func Texts(input json.RawMessage) []string {
 	walk = func(name string, v any) {
 		switch x := v.(type) {
 		case string:
-			out = append(out, msg.TextMark+name+"="+x)
+			out = append(out, TextMark+name+"="+x)
 		case []any:
 			for i, e := range x {
 				walk(fmt.Sprintf("%s.%d", name, i), e)

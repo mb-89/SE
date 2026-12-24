@@ -38,9 +38,6 @@ func (*Package) message()  {}
 func (*Log) message()      {}
 func (*Note) message()     {}
 
-// TextMark begins an argument of an Action that is a text of a tool: "text body=...". The log does not keep it.
-const TextMark = "text "
-
 // StampOf gives the stamp fields of m: its type, its version, and the hub's time and source (#Stamp).
 func StampOf(m Message) Stamp {
 	v := reflect.ValueOf(m).Elem()
