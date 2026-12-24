@@ -1026,7 +1026,7 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
 - **Why:** 6.8 found no runner in the cut for the stories and the integration tests. It also found no package that
   generates the contract tests, and no import check for IT29. Three tests held already on the concept files or with SE
   doing nothing (IT23, IT28, IT35). Their then now needs the built system.
-- **Applies to:** `ch6/i2/packages.yaml`, `ch6/i2/integration.yaml`, `ch6/i2/red68.py`, `ch6/i2/red.md`.
+- **Applies to:** `ch6/i2/packages.yaml`, `ch6/i2/integration.yaml`, `ch6/i2/red68.py`.
 
 ### DEC-U37 The fixes of Gate 6
 

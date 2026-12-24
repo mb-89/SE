@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"se/internal/io/vcs/gitwords"
 )
 
 func TestLine(t *testing.T) {
@@ -17,7 +19,7 @@ func TestLine(t *testing.T) {
 		"fatal: expected 'acknowledgments', received 'packfile'\nwarning: push negotiation failed; proceeding anyway with push\nTo .git/remote.git\n ! [remote rejected] main -> main (pre-receive hook declined)\nerror: failed to push some refs to '.git/remote.git'": "! [remote rejected] main -> main (pre-receive hook declined)",
 		"hint: only hints": "hint: only hints",
 	} {
-		if got := Line(errors.New(in)); got != want {
+		if got := gitwords.Line(errors.New(in)); got != want {
 			t.Errorf("Line(%q) = %q, want %q", in, got, want)
 		}
 	}

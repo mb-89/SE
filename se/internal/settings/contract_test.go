@@ -16,7 +16,7 @@ import (
 	"se/internal/testkit/hubkit"
 )
 
-// The contract tests of the instance settings for ST1.1 (verification.md: install/record C1-C2, registry/manifests C4-C5,
+// The contract tests of the instance settings for ST1.1 (install/record C1-C2, registry/manifests C4-C5,
 // settings/effective 3). Run `se test --update se/internal/settings` after a change of a built-in manifest: it
 // writes the default fixture of settings/effective again.
 

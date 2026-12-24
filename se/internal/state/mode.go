@@ -9,7 +9,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/io/vcs"
+	"se/internal/io/vcs/gitwords"
 	wstate "se/internal/work/state"
 )
 
@@ -25,7 +25,7 @@ func Mode(x sio.IO) string {
 // InRepo says whether the call is in a Git repository.
 func InRepo(g sio.VersionControl) bool {
 	_, err := g.Branch()
-	return !errors.Is(err, vcs.ErrNoRepo)
+	return !errors.Is(err, gitwords.ErrNoRepo)
 }
 
 // Theirs says whether the call stands in a repository with work in it that is no SE project: its own rules count there. An
@@ -52,7 +52,7 @@ func Flow(g sio.VersionControl) (is bool, err error) {
 		if len(ps) > 0 && no == nil {
 			return true, nil
 		}
-		if no != nil && !errors.Is(no, sio.ErrNotFound) && !vcs.None(no) {
+		if no != nil && !errors.Is(no, sio.ErrNotFound) && !gitwords.None(no) {
 			err = cmp.Or(err, no)
 		}
 	}

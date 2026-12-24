@@ -14,8 +14,8 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
+	"se/internal/tally"
 	"se/internal/testkit/cost"
-	"se/internal/work/state"
 )
 
 // The remedy of a finding of a test is "se test", with nothing named: it closes the finding when the test is right again.
@@ -262,7 +262,7 @@ func TestAMeasurementThatDidNotRunIsKept(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n, err := state.ReadCounts(port); err != nil || n["I"] != 1 {
+	if n, err := tally.ReadCounts(port); err != nil || n["I"] != 1 {
 		t.Errorf("se status counts %v %v; want 1 information", n, err)
 	}
 	_ = tree.Seed("b/b.go", []byte("package b\n\n// changed\n"))

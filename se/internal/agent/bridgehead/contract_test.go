@@ -7,7 +7,7 @@ import (
 	"se/internal/testkit/hubkit"
 )
 
-// The contract tests of the instance agent for AB1.2 (verification.md: session/events 3).
+// The contract tests of the instance agent for AB1.2 (session/events 3).
 
 // C1: session/events "Writes example 'a compaction'".
 func TestContractSessionEventsCompaction(t *testing.T) {

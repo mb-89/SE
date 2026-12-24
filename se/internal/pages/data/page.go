@@ -8,7 +8,7 @@ import (
 	"maps"
 	"slices"
 
-	"se/internal/api"
+	"se/internal/api/phrase"
 	"se/internal/errid"
 	"se/internal/msg"
 	"se/internal/pages/frame"
@@ -91,9 +91,9 @@ func (l *List) unknown(name string) error {
 // page, which shows the person's stored list.
 func CockpitLink(repo string) string {
 	if repo == "" {
-		return api.Cockpit
+		return phrase.Cockpit
 	}
-	return api.Cockpit + "#repos=" + repo
+	return phrase.Cockpit + "#repos=" + repo
 }
 
 // HoldsAll keeps the whole page: every view and item with all its fields. Documents use it (DEC-U54).

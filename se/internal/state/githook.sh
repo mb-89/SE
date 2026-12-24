@@ -3,13 +3,14 @@
 # It judges the act of an agent where Git does it. A normal act ends here with no start of a program, but for a push that
 # moves a branch of the remote: it asks Git whether it overwrites one. A person's push is checked where they switched that on: se pre-push --on
 name=${0##*/} se=@se@
-[ -n "$SE_PUSH" ] && [ -z "$CLAUDECODE" ] && exit 0 # SE pushes, and has checked
+agent=$CLAUDE_CODE_SESSION_ID$CLAUDE_CODE_CHILD_SESSION # not CLAUDECODE: the terminal of an editor has it too
+[ -n "$SE_PUSH" ] && [ -z "$agent" ] && exit 0 # SE pushes, and has checked
 if [ "$name" = pre-push ]; then refs=$(cat); fi
 if [ "$name" = pre-push ] && [ -z "$SE_PUSH" ] && [ "$(git config --get se.pre-push)" = true ]; then
   printf '%s\n' "$refs" | "$se" pre-push "$1" --refs -
   case $? in 0) ;; 2) exit 1 ;; *) echo "se: pre-push: SE gave no answer; the push goes unchecked" >&2 ;; esac
 fi
-[ -n "$CLAUDECODE" ] || exit 0 # the person's own terminal, and SE's own Git
+[ -n "$agent" ] || exit 0 # the person's own terminal, and SE's own Git
 ask() { # the sentinel of SE knows the rules and their levels; 1 is its refusal
   [ -x "$se" ] || { echo "se: not checked: SE is not there ($se), so git goes on; remedy: RUNME setup install" >&2; [ "$1" != files ] || cat > /dev/null; return 0; } # else git diff breaks off
   unset SE_HUB_OFF
@@ -45,6 +46,7 @@ pre-push)
     case $new in $none*) gone "$1" "$ref" "$old" || ask delete "$ref"; continue ;; esac
     case $old in $none*) old= ;; *) git merge-base --is-ancestor "$old" "$new" 2>/dev/null || ask force "$ref" ;; esac
     # Git reads the trailers, as SE does: SE-Blessed : x is one too
+    ask sent "$1" "$new" "$old"
     yes=$(git log --format='%(trailers:only,unfold)' "$new" --not --remotes $old -- 2>/dev/null | grep -m 1 '^SE-Blessed *:') && ask blessed "$yes"
   done <<REFS
 $refs

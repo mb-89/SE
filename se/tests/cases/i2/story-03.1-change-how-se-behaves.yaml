@@ -119,3 +119,11 @@
     stdout_contains: ['only the person changes settings']
   status: ready
   note: 'The remedy names what the person types.'
+- id: S3.1.u5.e2
+  source: stories/story-03.1-change-how-se-behaves.md
+  text: 'shell: se/RUNME setup list # expect: SE and each installed component with its version; cad is in it'
+  serves: [S3.1.r5]
+  proof:
+    - internal/install::TestListFirstLine
+    - internal/install::TestEntryFromTheFolder
+  note: 'a component comes from a folder today (setup install --editable); #2759 brings those of another repository'
