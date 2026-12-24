@@ -1,7 +1,7 @@
 # One reader of a page, not two
 
-- **What is different:** the IDs that a page defines came from two readers: one for the requirements, and a second one that walked the same
-  lines for tables, sections and facets. Now one reader walks the page, and `Parts` listens to it. The front matter is read once, not four times.
+- **What is different:** the IDs that a page defines came from two readers. One was for the requirements. The other walked the same lines
+  again for tables, sections and facets. Now one reader walks the page, and `Parts` listens to it. The front matter is read once, not four times.
 - **For whom:** nobody notices it. The 402 pages of this repository give the same definitions, requirements and IDs in both. So did 50,000
   pages mixed at random from their lines, but for two odd ones below.
 - **Two odd pages read better:** a block of code that opens with `~~~` ends at `~~~`, and no longer at a line of three backticks. A second
