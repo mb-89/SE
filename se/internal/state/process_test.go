@@ -9,6 +9,7 @@ import (
 	"se/internal/api"
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/msg"
 	"se/internal/process"
 	"se/internal/resolve"
 )
@@ -35,7 +36,8 @@ func TestProjectProcessCUE(t *testing.T) {
 	want := []Step{
 		{ID: "plan", Name: "Plan", Inputs: []string{}, Owns: []string{"plan.md"}, RenamedFrom: []string{"p"}, Template: "plan"},
 		{ID: "build", Name: "Build", Inputs: []string{"plan"}, Owns: []string{"src/"}, Repeatable: true, RenamedFrom: []string{}},
-		{ID: "ship", Name: "Ship", Inputs: []string{"build"}, Owns: []string{"release.md"}, Gate: true, RenamedFrom: []string{}},
+		{ID: "ship", Name: "Ship", Inputs: []string{"build"}, Owns: []string{"release.md"}, Gate: true, RenamedFrom: []string{},
+			Holds: []msg.Hold{{In: "release.md", Verdict: true}}}, // each gate has the word of a reviewer (F61.d)
 	}
 	for i := range got {
 		// WQ1.1 W3: a step of a CUE process carries the hash of its definition.

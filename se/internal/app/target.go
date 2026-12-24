@@ -38,6 +38,9 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 	case len(st.Missing[s.ID]) > 0 && len(st.Changed[s.ID]) == 0:
 		return cli.Refuse(errid.StateStepIncomplete, "step "+s.ID+" is not done: "+strings.Join(st.Missing[s.ID], "; "), "write what is missing, then se "+s.ID)
 	case len(st.Changed[s.ID]) > 0:
+		if a := tooEarly(x, st, s, model); a != nil {
+			return *a
+		}
 		done, refused := prepared(x, s, model, t)
 		if refused != nil {
 			return *refused
@@ -65,11 +68,12 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 			return *a
 		}
 	}
-	var paths, waiting []string
+	if v, _, err := wstate.Proposal(s.Holds, x.Files); err == nil && len(v.Unanswered()) > 0 && st.Gate[s.ID] == wstate.GateOpen {
+		return cli.Result(s.Label() + ": " + st.Waits[s.ID] + "; then se " + s.ID)
+	}
+	var paths []string
+	waiting := notDone(st, s, model)
 	for _, in := range s.Inputs {
-		if !st.Is(in, "green") && slices.ContainsFunc(model, func(m state.Step) bool { return m.ID == in && !m.Repeatable }) {
-			waiting = append(waiting, in)
-		}
 		for _, m := range model {
 			if m.ID == in {
 				paths = append(paths, state.Places(m))
@@ -93,6 +97,36 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 	}
 	return cli.Result(s.Label() + ": run (" + from + "): " + first + "write " + state.Places(s) +
 		", then se " + s.ID + done + cmp.Or(brief(x, s, len(waiting) > 0), holdText(s)))
+}
+
+// notDone gives the steps that s reads from and that are not green. A repeatable one holds nothing back.
+func notDone(st state.Status, s state.Step, model []state.Step) []string {
+	return slices.DeleteFunc(slices.Clone(s.Inputs), func(in string) bool {
+		return st.Is(in, "green") || !slices.ContainsFunc(model, func(m state.Step) bool { return m.ID == in && !m.Repeatable })
+	})
+}
+
+// tooEarly refuses the end of a gate whose report is not on what the preparation handed over: the preparation is not done, or what
+// the last review found is not repaired yet. nil for any other step.
+func tooEarly(x sio.IO, st state.Status, s state.Step, model []state.Step) *cli.Answer {
+	if !s.Gate {
+		return nil
+	}
+	refuse := func(cause, remedy string) *cli.Answer {
+		a := cli.Refuse(errid.StateStepIncomplete, "step "+s.ID+" is not done; nothing committed: "+cause, remedy)
+		return &a
+	}
+	if early := notDone(st, s, model); len(early) > 0 {
+		return refuse(strings.Join(early, ", ")+" is not done, and the report is on what it hands over", "end "+early[0]+" with se "+early[0]+", then se "+s.ID)
+	}
+	said, err := state.Unrepaired(x, s)
+	if err != nil {
+		return refuse("the last report cannot be read ("+err.Error()+")", "se "+s.ID+" again")
+	}
+	if said != "" {
+		return refuse("the reviewer said "+said+", and there is no newer preparation", "repair the chapter, end "+strings.Join(s.Inputs, ", ")+" again; then the report")
+	}
+	return nil
 }
 
 // brief gives what the fresh reviewer of the gate s gets (F61.b), for the agent to pass on; "" for a step that is no gate

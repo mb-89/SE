@@ -393,6 +393,30 @@ func section(text, name string) (string, bool) {
 	return strings.Join(out, "\n"), level > 0
 }
 
+// heads gives the headings of the text that section takes for the name.
+func heads(text, name string) []string {
+	fence := false
+	var out []string
+	for _, l := range strings.Split(text, "\n") {
+		if strings.HasPrefix(strings.TrimSpace(l), "```") {
+			fence = !fence
+		}
+		if m := heading.FindStringSubmatch(l); m != nil && !fence && strings.HasPrefix(squeeze(m[2])+" ", squeeze(name)+" ") {
+			out = append(out, m[2])
+		}
+	}
+	return out
+}
+
+// lines gives the value of each line "<name>: <value>" of the text, as line reads the first one.
+func lines(text, name string) []string {
+	var out []string
+	for _, m := range regexp.MustCompile(`(?im)^[\s>#*-]*`+regexp.QuoteMeta(name)+`\**\s*:\**[ \t]*(.*)$`).FindAllStringSubmatch(text, -1) {
+		out = append(out, strings.TrimSpace(m[1]))
+	}
+	return out
+}
+
 // line gives the value of the line "<name>: <value>"; list marks and bold around the name are allowed. A value on the
 // next lines, as in a code block, counts too.
 func line(text, name string) string {

@@ -3,6 +3,7 @@ package state
 import (
 	"errors"
 	"path"
+	"slices"
 	"strings"
 	"sync"
 
@@ -24,6 +25,43 @@ func InGit(g Tree, f sio.Files) sio.Files { return inGitAt(g, f, "HEAD", nil) }
 // inGitAt is InGit for the commit ref, with the paths changed since when they are known already.
 func inGitAt(g Tree, f sio.Files, ref string, changed []string) *inGit {
 	return &inGit{Files: f, g: g, ref: ref, changed: changed}
+}
+
+// AtCommit gives the files of the commit ref to read and to list. It has nothing else of sio.Files.
+func AtCommit(g interface {
+	Files(ref string) ([]string, error)
+	Show(ref, p string) ([]byte, error)
+}, ref string) (sio.Files, error) {
+	ps, err := g.Files(ref)
+	return committed{paths: ps, show: func(p string) ([]byte, error) { return g.Show(ref, p) }}, err
+}
+
+type committed struct {
+	sio.Files
+	paths []string
+	show  func(p string) ([]byte, error)
+}
+
+func (c committed) Read(p string) ([]byte, error) {
+	if !slices.Contains(c.paths, p) {
+		return nil, sio.ErrNotFound
+	}
+	return c.show(p)
+}
+
+func (c committed) List(p string) ([]string, error) {
+	var out []string
+	for _, q := range c.paths {
+		if rest, ok := strings.CutPrefix(q, strings.TrimSuffix(p, "/")+"/"); ok {
+			if n, _, _ := strings.Cut(rest, "/"); !slices.Contains(out, n) {
+				out = append(out, n)
+			}
+		}
+	}
+	if len(out) == 0 {
+		return nil, sio.ErrNotFound
+	}
+	return out, nil
 }
 
 type inGit struct {

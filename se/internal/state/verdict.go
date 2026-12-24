@@ -1,7 +1,9 @@
 package state
 
 import (
+	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -9,7 +11,39 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/vc"
+	wstate "se/internal/work/state"
 )
+
+// Unrepaired gives what the reviewer said in the last report of the gate that is committed, while nobody handed a repair over: with
+// "failed", or with fixes that have no word yet, a new preparation comes before a new word (F61.d). "" when the report may end.
+func Unrepaired(x sio.IO, gate Step) (string, error) {
+	if _, err := x.VCS.Head("HEAD"); errors.Is(err, sio.ErrNotFound) {
+		return "", nil
+	}
+	cs, _, err := x.VCS.Trailed("HEAD", vc.TrailerStep)
+	if err != nil {
+		return "", err
+	}
+	for _, c := range vc.Marks(cs) {
+		id := c.Trailers.Get(vc.TrailerStep)
+		if slices.Contains(gate.Inputs, id) {
+			return "", nil
+		}
+		if id != gate.ID && !slices.Contains(gate.RenamedFrom, id) || c.Trailers.Get(wstate.TrailerReview) != "" {
+			continue
+		}
+		f, err := wstate.AtCommit(x.VCS, c.ID)
+		if err != nil {
+			return "", err
+		}
+		p, _, err := wstate.Proposal(gate.Holds, f)
+		if p.Word == wstate.Failed || p.Word == wstate.WithFixes && len(p.Unanswered()) == len(p.Fixes) {
+			return p.Words(), err
+		}
+		return "", err
+	}
+	return "", nil
+}
 
 // BlessStep records the bless of the person on the step id in a project without issues: a commit with the lines that the merge
 // of a blessed issue has, so that the state of a gate reads one form (wstate.BlessIn). The caller asked the person in a terminal

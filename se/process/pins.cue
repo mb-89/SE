@@ -14,8 +14,8 @@ pins: {
 		"round 4 goals and traces": "431b9f935099"
 		"round 5 red team": "2e16d2a6efc8"
 		"round 6 steelman": "3d3d97d1d6fc"
-		"round 7 rating": "75b230c8cffd"
-		"round 8 verdict": "3876994bbe55"
+		"round 7 rating": "8b876496753c"
+		"round 8 verdict": "f4b86a266766"
 	}
 	"2.4": {
 		"gate preparation": "f4e0379d479e"
@@ -28,8 +28,8 @@ pins: {
 		"round 4 goals and traces": "431b9f935099"
 		"round 5 red team": "2e16d2a6efc8"
 		"round 6 steelman": "3d3d97d1d6fc"
-		"round 7 rating": "75b230c8cffd"
-		"round 8 verdict": "3876994bbe55"
+		"round 7 rating": "8b876496753c"
+		"round 8 verdict": "f4b86a266766"
 	}
 	"3.5": {
 		"gate preparation": "f4e0379d479e"
@@ -42,8 +42,8 @@ pins: {
 		"round 4 goals and traces": "431b9f935099"
 		"round 5 red team": "2e16d2a6efc8"
 		"round 6 steelman": "3d3d97d1d6fc"
-		"round 7 rating": "75b230c8cffd"
-		"round 8 verdict": "3876994bbe55"
+		"round 7 rating": "8b876496753c"
+		"round 8 verdict": "f4b86a266766"
 	}
 	"4.5": {
 		"gate preparation": "f4e0379d479e"
@@ -56,8 +56,8 @@ pins: {
 		"round 4 goals and traces": "431b9f935099"
 		"round 5 red team": "2e16d2a6efc8"
 		"round 6 steelman": "3d3d97d1d6fc"
-		"round 7 rating": "75b230c8cffd"
-		"round 8 verdict": "3876994bbe55"
+		"round 7 rating": "8b876496753c"
+		"round 8 verdict": "f4b86a266766"
 	}
 	"5.7": {
 		"gate preparation": "f4e0379d479e"
@@ -70,8 +70,8 @@ pins: {
 		"round 4 goals and traces": "431b9f935099"
 		"round 5 red team": "2e16d2a6efc8"
 		"round 6 steelman": "3d3d97d1d6fc"
-		"round 7 rating": "75b230c8cffd"
-		"round 8 verdict": "3876994bbe55"
+		"round 7 rating": "8b876496753c"
+		"round 8 verdict": "f4b86a266766"
 	}
 	"6.3": {
 		"chk-029": "9a777dcf2f38"
@@ -90,8 +90,8 @@ pins: {
 		"round 4 goals and traces": "431b9f935099"
 		"round 5 red team": "2e16d2a6efc8"
 		"round 6 steelman": "3d3d97d1d6fc"
-		"round 7 rating": "75b230c8cffd"
-		"round 8 verdict": "3876994bbe55"
+		"round 7 rating": "8b876496753c"
+		"round 8 verdict": "f4b86a266766"
 	}
 	"7.5": {
 		"gate preparation": "f4e0379d479e"
@@ -104,7 +104,7 @@ pins: {
 		"round 4 goals and traces": "431b9f935099"
 		"round 5 red team": "2e16d2a6efc8"
 		"round 6 steelman": "3d3d97d1d6fc"
-		"round 7 rating": "75b230c8cffd"
-		"round 8 verdict": "3876994bbe55"
+		"round 7 rating": "8b876496753c"
+		"round 8 verdict": "f4b86a266766"
 	}
 }

@@ -12,6 +12,7 @@ Write the open points into a section "Open points", or the word none. The sectio
 `| ID | Point | Problem | Needs | Why not you | Proposal | Disposition |`
 
 - Problem starts with how much the point matters: `Criticality: high.`, `medium` or `low`, for impact H, M or L.
+  SE takes no high point in a review that passes, for it blocks. SE does not see the difficulty: block an impact M with difficulty H yourself.
 - Needs is `decision`, `mechanism`, `access` or `design`.
 - Disposition is where the point goes: an issue (`#12`), a later chapter (`chapter 6`), `backlog`, or `person`. A chapter
   passes only when no point says `person` or nothing. SE brings a point for a later chapter back at the gate of that chapter.

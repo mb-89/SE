@@ -10,6 +10,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/msg"
 	"se/internal/process"
 	"se/internal/state"
 	"se/internal/vc"
@@ -20,10 +21,9 @@ import (
 // hands it in with the flow tool, and the bless comes back with the merge of the branch (wstate.BlessIn). SE asks GitHub nothing.
 // A project without the flow tool has no issues: there the person answers y in a terminal of their own (blessHere).
 
-// ownTerminal says whether a person typed the command in a terminal of their own: no agent, and nothing inside a session.
+// ownTerminal says whether a person typed the command in a terminal of their own: no agent, and nothing inside or below a session.
 func ownTerminal(x sio.IO, t cli.Term) bool {
-	c := x.Harness.Caller(x.Env)
-	return c.By == "person" && !c.Within && t.In != nil && x.Programs != nil && x.Programs.Terminal(t.In)
+	return state.OwnTerminal(x, t)
 }
 
 // issuePath is the file with the text of the issue. It stays on this machine.
@@ -61,13 +61,41 @@ func handIn(x sio.IO, s state.Step, flow bool, t cli.Term) cli.Answer {
 	if err != nil {
 		return cli.Fail(errid.StateWrite, "cannot write the text of the issue of "+s.ID+" ("+err.Error()+")", "se "+s.ID+" again")
 	}
+	report, err := outputOf(x, s)
+	if err != nil {
+		return cli.Fail(errid.StateRead, "cannot read the report of "+s.ID+" ("+err.Error()+")", "se "+s.ID+" again")
+	}
+	points, _ := wstate.Points(report)
 	branch, err := x.VCS.Branch()
 	if err != nil {
 		return cli.Fail(errid.VcGit, "cannot read the branch ("+err.Error()+")", "se "+s.ID+" again")
 	}
 	return cli.Result(s.ID + ": ready for the person, as an issue; its text is in " + issuePath(id) + "\n" +
 		"hand it in: git push origin " + branch + ":work/" + id + ", then new step " + issuePath(id) + " with the flow tool\n" +
-		"the bless of the person comes back with the merge of the branch; a send back is work on this branch")
+		toIssues(points) + "the bless of the person comes back with the merge of the branch; a send back is work on this branch")
+}
+
+// toIssues names each point that goes to an issue, a line for the agent: SE asks GitHub nothing, so that issue does not know of it
+// (PS2.12). "" for none.
+func toIssues(points []msg.OpenPoint) string {
+	var out []string
+	for _, p := range points {
+		if strings.Contains(p.Disposition, "#") {
+			out = append(out, p.ID+" into "+p.Disposition+" ("+p.Point+")")
+		}
+	}
+	if len(out) == 0 {
+		return ""
+	}
+	return "write each point into its issue, which does not know of it: " + strings.Join(out, ", ") + "\n"
+}
+
+// byWeight gives the points in the order of how much they matter, the most first.
+func byWeight(points []msg.OpenPoint) []msg.OpenPoint {
+	weight := map[string]int{"high": 0, "medium": 1, "low": 2}
+	out := slices.Clone(points)
+	slices.SortStableFunc(out, func(a, b msg.OpenPoint) int { return weight[a.Criticality] - weight[b.Criticality] })
+	return out
 }
 
 // blessHere asks the person for their bless of the gate s, in a terminal of their own. The yes writes the lines that the merge of
@@ -77,9 +105,9 @@ func blessHere(x sio.IO, s state.Step, t cli.Term) cli.Answer {
 	if err != nil {
 		return cli.Fail(errid.StateRead, "cannot read the report of "+s.ID+" ("+err.Error()+")", "se "+s.ID+" again")
 	}
-	says := s.ID + ": the reviewer says " + said.Word + "; the report is in " + state.Places(s)
+	says := s.ID + ": the reviewer says " + said.Words() + "; the report is in " + state.Places(s)
 	if !ownTerminal(x, t) {
-		return cli.Result(says).Warn("only the person passes "+s.ID, "the person reads the report and types se "+s.ID+" in a terminal of their own")
+		return cli.Result(says).Warn("only the person passes "+s.ID, "the person reads the report and types se "+s.ID+" in a terminal of their own"+state.Caller(x).Below())
 	}
 	items, err := backlogged(x)
 	if err != nil {
@@ -120,12 +148,12 @@ func issueOf(x sio.IO, s state.Step, id string) (string, error) {
 	b.WriteString("---\ntemplate: step\nid: " + id + "\nstep: " + s.ID + "\nestimate_min: 15\n---\n# " + id + " " + cmp.Or(s.Name, "The gate of the chapter") + "\n\n## Versions\n\n")
 	b.WriteString("| Version | Date | Event | By | What changed |\n| --- | --- | --- | --- | --- |\n" + row("v1", x.Clock.Now().Format("2006-01-02"), "Card", "", "the report of the reviewer"))
 	b.WriteString("\n## Result\n\nOutcome: " + s.ID + " is passed, and the next chapter may start.\n\n| ID | Question | Met | ! | Evidence |\n| --- | --- | --- | --- | --- |\n")
-	b.WriteString(row("S1", "What is the result?", "yes", "", "the reviewer says "+said.Word+"; the report is in "+state.Places(s)))
+	b.WriteString(row("S1", "What is the result?", "yes", "", "the reviewer says "+said.Words()+"; the report is in "+state.Places(s)))
 	b.WriteString(row("S2", "Does the step pass its checks?", "yes", "", "`se "+s.ID+"` ended the gate: the preparation is done, and each open point has its place"))
 	if len(points) > 0 {
 		b.WriteString("\n### Choices\n\n| ID | Choice | Instead of | Why |\n| --- | --- | --- | --- |\n")
-		for i, p := range points {
-			b.WriteString(row("CH"+strconv.Itoa(i+1), "point "+p.ID+" of the report goes to "+p.Disposition+": "+p.Point, "settle it before this gate", cmp.Or(p.Problem, p.Proposal)))
+		for i, p := range byWeight(points) {
+			b.WriteString(row("CH"+strconv.Itoa(i+1), p.Criticality+": point "+p.ID+" of the report goes to "+p.Disposition+": "+p.Point, "settle it before this gate", cmp.Or(p.Problem, p.Proposal)))
 		}
 	}
 	if len(items) > 0 {

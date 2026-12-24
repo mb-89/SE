@@ -60,7 +60,7 @@ func Points(text string) ([]msg.OpenPoint, []string) {
 }
 
 // PointFaults gives what the open points of a review lack (PS2.12), for each hold with a verdict: each is whole, and a
-// review that lets the chapter pass has none without a place to go. The end of the gate asks for them (Missing does not):
+// review that lets the chapter pass has none without a place to go, and none that is high. The end of the gate asks for them (Missing does not):
 // a review that has its bless stays as it is.
 func PointFaults(holds []msg.Hold, f sio.Files) ([]string, error) {
 	var out []string
@@ -75,6 +75,9 @@ func PointFaults(holds []msg.Hold, f sio.Files) ([]string, error) {
 		if _, ok := section(text, msg.PointsHeading); !ok {
 			out = append(out, fmt.Sprintf("%s has no heading %q: %s", h.In, msg.PointsHeading, pointsSay))
 			continue
+		}
+		if n := len(heads(text, msg.PointsHeading)); n > 1 {
+			out = append(out, fmt.Sprintf("%s has %d headings %q: one review has one table", h.In, n, msg.PointsHeading))
 		}
 		ps, faults := Points(text)
 		for _, x := range faults {
@@ -91,6 +94,9 @@ func PointFaults(holds []msg.Hold, f sio.Files) ([]string, error) {
 					to = "ask the person, and write what they say as its Disposition: an issue, a later chapter or backlog"
 				}
 				out = append(out, p.ID+" of "+h.In+" has no place to go: "+to)
+			}
+			if v.Word != Failed && p.Criticality == "high" {
+				out = append(out, p.ID+" of "+h.In+" is high: repair the chapter first, after the word failed; or rate the point lower")
 			}
 		}
 	}
@@ -127,6 +133,22 @@ func Proposal(holds []msg.Hold, f sio.Files) (Said, bool, error) {
 	return Said{}, false, nil
 }
 
+// answered is what the author writes behind a fix: what became of it, with its proof or its reason.
+var answered = regexp.MustCompile(`\b(?:Done|Not done):\s*\S`)
+
+// Unanswered gives the fixes of the report that do not say yet what became of them.
+func (v Said) Unanswered() []string {
+	return slices.DeleteFunc(slices.Clone(v.Fixes), answered.MatchString)
+}
+
+// Words gives the verdict for the person, with each fix and what became of it.
+func (v Said) Words() string {
+	return strings.Join(append([]string{v.Word}, v.Fixes...), "; ")
+}
+
+// LogFixes says how the author logs the fixes of a review. Nobody reviews them again: the person comes next.
+const LogFixes = `write behind each line "Fix:" of the report "Done: <proof>" or "Not done: <reason>"`
+
 func proposal(text string) (Said, bool) {
 	m := verdictForm.FindStringSubmatch(line(text, "Verdict"))
 	if m == nil || len(words(m[2])) == 0 {
@@ -144,7 +166,15 @@ func proposal(text string) (Said, bool) {
 // verdictFaults gives what the line of the verdict in the report text of the hold h lacks.
 func verdictFaults(h msg.Hold, text string) []string {
 	v, ok := proposal(text)
+	var said []string // SE reads the first one, so nobody would see a second
+	for _, l := range lines(text, "Verdict") {
+		if m := verdictForm.FindStringSubmatch(l); m != nil {
+			said = append(said, strings.ToLower(m[1]))
+		}
+	}
 	switch {
+	case len(said) > 1:
+		return []string{fmt.Sprintf("%s has %d lines with a verdict (%s): one review has one; take the old report out", h.In, len(said), strings.Join(said, ", "))}
 	case !ok:
 		return []string{h.In + " has no line " + verdictLines}
 	case v.Word == WithFixes && len(v.Fixes) == 0:
@@ -200,13 +230,15 @@ func (st *States) judge(steps []Step, marks []sio.Commit, ids map[string]string,
 			return err
 		case newer != s.ID && review != "": // it was blessed before
 			st.Waits[s.ID] = review
+		case len(p.Unanswered()) > 0 && (newer != s.ID || len(p.Unanswered()) < len(p.Fixes)): // repaired, or logged in part
+			st.Waits[s.ID] = "the fixes of its review are not logged: " + strings.Join(p.Unanswered(), "; ") + ": " + LogFixes
 		case newer != s.ID:
 			st.Waits[s.ID] = "its report is older than the gate preparation: a reviewer with a fresh context writes a new one"
-		case p.Word == Passed:
+		case p.Word == Passed, p.Word == WithFixes && len(p.Unanswered()) == 0:
 			st.HandIn = append(st.HandIn, s.ID)
 			st.Waits[s.ID] = "waits for the bless of the person"
 		default: // the reviewer found something: the agents repair it before the person sees the gate
-			st.Waits[s.ID] = "the reviewer says " + strings.Join(append([]string{p.Word}, p.Fixes...), "; ") + ": repair the chapter, and end the gate preparation again"
+			st.Waits[s.ID] = "the reviewer says " + p.Words() + ": repair the chapter, and end the gate preparation again"
 			for _, in := range s.Inputs {
 				st.Waits[in] = s.ID + ": " + st.Waits[s.ID]
 			}

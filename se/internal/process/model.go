@@ -227,10 +227,29 @@ func load(files []file) (*Model, []msg.Finding) {
 		} else {
 			u.DefHash = u.ResHash // a use of no definition: its own values are its definition
 		}
-		m.uses = append(m.uses, u)
+		m.uses = append(m.uses, judged(u))
 	}
 	inChapters(m.uses)
 	return m, append(out, gateFindings(m.uses)...)
+}
+
+// judged gives a gate the word of its reviewer among what its report must say, where the process leaves it out: no process of a
+// project takes the review and the bless of the person away from a gate (F61.d). Another step stays as it is.
+func judged(u Use) Use {
+	if u.Kind != "gate" || len(u.Owns) == 0 {
+		return u
+	}
+	own := func(h msg.Hold) bool { return slices.Contains(u.Owns, h.In) }
+	if slices.ContainsFunc(u.Holds, func(h msg.Hold) bool { return h.Verdict && own(h) }) {
+		return u
+	}
+	u.Holds = slices.Clone(u.Holds)
+	if i := slices.IndexFunc(u.Holds, own); i >= 0 {
+		u.Holds[i].Verdict = true
+	} else {
+		u.Holds = append(u.Holds, msg.Hold{In: u.Owns[0], Verdict: true})
+	}
+	return u
 }
 
 // resolveAgain binds the names of the merged file anew: the parser bound each name in its own file, so a reference

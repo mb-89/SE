@@ -241,6 +241,11 @@ func (st Status) Lines() []string {
 	if st.Local != "" {
 		lines = append(lines, st.Local)
 	}
+	for _, s := range st.Model { // with the flow no step is next, so nothing above says what a gate waits for
+		if w := st.Waits[s.ID]; st.Flow && s.Gate && w != "" {
+			lines = append(lines, s.ID+": "+w)
+		}
+	}
 	for _, s := range st.Model {
 		if m := st.Missing[s.ID]; len(m) > 0 {
 			lines = append(lines, s.ID+" has an output that is not enough: "+strings.Join(m, "; "))

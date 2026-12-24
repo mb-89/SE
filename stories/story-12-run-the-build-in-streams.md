@@ -82,4 +82,4 @@ cockpit: on gate 6, open the review
 cockpit: on gate 6, press "Bless"
 # expect: refused while an item has no answer
 ```
-The gate verdict is a reserved act (F61, F64), blessed in the cockpit's process view; there is no `se gate`.
+The gate verdict is a reserved act (F61, F64): you bless the issue of the gate in the cockpit. There is no `se gate`.
