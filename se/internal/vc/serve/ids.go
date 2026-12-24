@@ -203,8 +203,7 @@ func known(w Workspace) (ids map[string]bool, git bool, err error) {
 		if _, no := w.VCS.Untracked(); gitwords.None(no) {
 			return out, false, nil
 		}
-		return nil, true, msg.Refuse(errid.VcGit, "the branches cannot be read: "+firstLine(err), "an ID is unique in every local branch",
-			"check the repository with git branch")
+		return nil, true, unread("the branches", err, "check the repository with git branch")
 	}
 	b := w.Branches
 	if b == nil {
@@ -217,12 +216,17 @@ func known(w Workspace) (ids map[string]bool, git bool, err error) {
 	return out, true, nil
 }
 
+// unread is the refusal of a take for what Git does not say.
+func unread(what string, err error, remedy string) error {
+	return msg.Refuse(errid.VcGit, what+" cannot be read: "+firstLine(err), "an ID is unique in every local branch", remedy)
+}
+
 // read reads the trees of the tips that were not read yet: the name of each file, and the front matter id of each
 // Markdown file that the working tree lacks; the item index says the others.
 func (b *BranchIDs) read(w Workspace, tips map[string]string) error {
 	var here map[string]bool
 	for _, br := range slices.Sorted(maps.Keys(tips)) {
-		tip := tips[br]
+		tip, look := tips[br], "check the branch with git log "+br
 		if b.tips[tip] {
 			continue
 		}
@@ -234,27 +238,27 @@ func (b *BranchIDs) read(w Workspace, tips map[string]string) error {
 		}
 		ps, err := w.VCS.Files(tip)
 		if err != nil {
-			return msg.Refuse(errid.VcGit, "the branch "+br+" cannot be read: "+firstLine(err), "an ID is unique in every local branch",
-				"check the branch with git log "+br)
+			return unread("the branch "+br, err, look)
 		}
 		for _, p := range ps {
-			if id := vc.NameID(p); id != "" {
-				b.ids[id] = true
-			}
+			b.add(vc.NameID(p))
 			if path.Ext(p) == ".md" && !here[p] {
 				text, err := w.VCS.Show(tip, p)
 				if err != nil && !errors.Is(err, sio.ErrNotFound) {
-					return msg.Refuse(errid.VcGit, p+" of the branch "+br+" cannot be read: "+firstLine(err), "an ID is unique in every local branch",
-						"check the branch with git log "+br)
+					return unread(p+" of the branch "+br, err, look)
 				}
-				if id := vc.ItemID(text); id != "" {
-					b.ids[vc.NormalID(id)] = true
-				}
+				b.add(vc.ItemID(text))
 			}
 		}
 		b.tips[tip] = true
 	}
 	return nil
+}
+
+func (b *BranchIDs) add(id string) {
+	if id != "" {
+		b.ids[vc.NormalID(id)] = true
+	}
 }
 
 // workingTree gives the files of the working tree: those at HEAD and those changed since, when they exist.
@@ -266,10 +270,10 @@ func workingTree(w Workspace) (map[string]bool, error) {
 	}
 	ch, err := w.VCS.Changed("HEAD")
 	if err != nil {
-		if ch, err = w.VCS.Untracked(); err != nil {
-			return nil, msg.Refuse(errid.VcGit, "the working tree cannot be read: "+firstLine(err), "Git says which files changed",
-				"check the repository with git status")
-		}
+		ch, err = w.VCS.Untracked()
+	}
+	if err != nil {
+		return nil, unread("the working tree", err, "check the repository with git status")
 	}
 	for _, p := range ch {
 		_, err := w.Files.Read(p)

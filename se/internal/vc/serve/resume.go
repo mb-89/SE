@@ -1,6 +1,7 @@
 package serve
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"strings"
@@ -82,14 +83,11 @@ func (r *Report) remote(g sio.VersionControl, fetch bool) {
 		}
 	}
 	far, err := sio.WithTrailer(g, "HEAD.."+remote+"/"+branch, vc.TrailerVersion, 0)
-	if err != nil {
-		if !errors.Is(err, sio.ErrNotFound) { // else the branch is not on the remote yet
-			r.Warning = firstLine(err)
-		}
-		return
+	if err != nil && !errors.Is(err, sio.ErrNotFound) { // else the branch is not on the remote yet
+		r.Warning = firstLine(err)
 	}
 	for _, c := range far {
-		if cp, ok := Read(c); ok {
+		if cp, ok := Read(c); ok && err == nil {
 			r.Newer, r.NewerID = &cp, c.ID
 			return
 		}
@@ -99,76 +97,59 @@ func (r *Report) remote(g sio.VersionControl, fetch bool) {
 // Short gives the status bar words (R7): "3.2 done, next 3.3", then the markers "after it: …", "remote has …, pull
 // first" or "remote not checked", joined with "; ".
 func (r Report) Short() string {
-	var parts []string
-	if !r.Found {
-		parts = append(parts, "no checkpoint yet")
+	parts := []string{"no checkpoint yet"}
+	if r.Found {
+		h := r.Last.Handover
+		done, next := r.Last.Step+" done", "nothing next"
+		if r.Last.Step == "" {
+			done = "handover"
+			if o := word(h.Open); o != "" {
+				done = o + " open"
+			}
+		}
+		if n := word(h.Next); n != "" {
+			next = "next " + n
+		}
+		parts[0] = done + ", " + next
+		var after []string
+		if n := len(r.After); n > 0 {
+			after = append(after, count(n, "commit"))
+		}
 		if n := len(r.Changed); n > 0 {
-			parts = append(parts, count(n, "file")+" changed")
+			after = append(after, count(n, "file"))
 		}
-		return strings.Join(append(parts, r.remoteWords()...), "; ")
-	}
-	head := r.Last.Step + " done"
-	if r.Last.Step == "" {
-		head = "handover"
-		if o := word(r.Last.Handover.Open); o != "" {
-			head = o + " open"
+		if len(after) > 0 {
+			parts = append(parts, "after it: "+strings.Join(after, ", "))
 		}
+	} else if n := len(r.Changed); n > 0 {
+		parts = append(parts, count(n, "file")+" changed")
 	}
-	if n := word(r.Last.Handover.Next); n != "" {
-		head += ", next " + n
-	} else {
-		head += ", nothing next"
-	}
-	parts = append(parts, head)
-	var after []string
-	if n := len(r.After); n > 0 {
-		after = append(after, count(n, "commit"))
-	}
-	if n := len(r.Changed); n > 0 {
-		after = append(after, count(n, "file"))
-	}
-	if len(after) > 0 {
-		parts = append(parts, "after it: "+strings.Join(after, ", "))
-	}
-	return strings.Join(append(parts, r.remoteWords()...), "; ")
-}
-
-func (r Report) remoteWords() []string {
 	switch {
 	case r.Warning != "":
-		return []string{"remote not checked"}
-	case r.Newer != nil && r.Newer.Step != "":
-		return []string{"remote has " + r.Newer.Step + ", pull first"}
+		parts = append(parts, "remote not checked")
 	case r.Newer != nil:
-		return []string{"remote has a newer handover, pull first"}
+		parts = append(parts, "remote has "+cmp.Or(r.Newer.Step, "a newer handover")+", pull first")
 	}
-	return nil
+	return strings.Join(parts, "; ")
 }
 
 // Lines gives the longer form, on demand (R6): at most four lines.
 func (r Report) Lines() []string {
-	var lines []string
+	lines := []string{"no checkpoint yet"}
 	if r.Found {
-		name := r.Last.Title
-		if r.Last.Step != "" && !strings.HasPrefix(name, r.Last.Step+" ") {
-			name = r.Last.Step + " " + name
+		h, titles := r.Last.Handover, r.After
+		commits := count(len(titles), "commit")
+		if len(titles) > 5 {
+			titles = append(titles[:5:5], "...")
 		}
-		lines = append(lines, "last checkpoint: "+name+" ("+short(r.ID)+")",
-			"done: "+none(r.Last.Handover.Done)+" / open: "+none(r.Last.Handover.Open)+" / next: "+none(r.Last.Handover.Next))
-		commits := count(len(r.After), "commit")
-		if len(r.After) > 0 {
-			titles := r.After
-			if len(titles) > 5 {
-				titles = append(titles[:5:5], "...")
-			}
+		if len(titles) > 0 {
 			commits += " (" + strings.Join(titles, "; ") + ")"
 		}
-		lines = append(lines, "after it: "+commits+", "+r.changedText())
-	} else {
-		lines = append(lines, "no checkpoint yet")
-		if len(r.Changed) > 0 {
-			lines = append(lines, r.changedText())
-		}
+		lines = []string{"last checkpoint: " + r.Last.name() + " (" + short(r.ID) + ")",
+			"done: " + none(h.Done) + " / open: " + none(h.Open) + " / next: " + none(h.Next),
+			"after it: " + commits + ", " + r.changedText()}
+	} else if len(r.Changed) > 0 {
+		lines = append(lines, r.changedText())
 	}
 	switch {
 	case r.Warning != "":
@@ -176,11 +157,19 @@ func (r Report) Lines() []string {
 	case r.Newer != nil:
 		name := "a handover"
 		if r.Newer.Step != "" {
-			name = r.Newer.Step + " " + strings.TrimPrefix(r.Newer.Title, r.Newer.Step+" ")
+			name = r.Newer.name()
 		}
 		lines = append(lines, "remote "+r.Remote+" has a newer checkpoint: "+name+" ("+short(r.NewerID)+"); pull the branch first")
 	}
 	return lines
+}
+
+// name gives the title of the checkpoint, which begins with its step.
+func (c Checkpoint) name() string {
+	if c.Step == "" || strings.HasPrefix(c.Title, c.Step+" ") {
+		return c.Title
+	}
+	return c.Step + " " + c.Title
 }
 
 func (r Report) changedText() string {

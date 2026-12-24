@@ -1,6 +1,7 @@
 package serve
 
 import (
+	"cmp"
 	"errors"
 	"path"
 	"strings"
@@ -57,13 +58,11 @@ func Commit(g sio.VersionControl, c Checkpoint, owner func(path string) string) 
 			r.Committed = append(r.Committed, p)
 			continue
 		}
-		o := "no step"
+		by := ""
 		if owner != nil {
-			if x := owner(p); x != "" {
-				o = x
-			}
+			by = owner(p)
 		}
-		r.Left = append(r.Left, Left{Path: p, Owner: o})
+		r.Left = append(r.Left, Left{Path: p, Owner: cmp.Or(by, "no step")})
 	}
 	if c.Step == "" {
 		r.ID, err = g.CommitEmpty(c.message(), c.trailers())
@@ -123,23 +122,16 @@ func owned(p string, owns []string) bool {
 
 // message gives the title and the handover paragraph (K6). The port adds the trailers as the last paragraph.
 func (c Checkpoint) message() string {
-	title := c.Title
-	if title == "" {
-		title = "handover"
-		if c.Step != "" {
-			title = "step " + c.Step
-		}
+	title := "handover"
+	if c.Step != "" {
+		title = "step " + c.Step
 	}
-	return title + "\n\nopen: " + none(c.Handover.Open) + "\ndone: " + none(c.Handover.Done) + "\nnext: " +
+	return cmp.Or(c.Title, title) + "\n\nopen: " + none(c.Handover.Open) + "\ndone: " + none(c.Handover.Done) + "\nnext: " +
 		none(c.Handover.Next)
 }
 
 // trailers gives SE-Step, SE-Inputs and SE-Version; a handover-only checkpoint has SE-Version only.
 func (c Checkpoint) trailers() sio.Trailers {
-	v := c.Version
-	if v == "" {
-		v = releases.This()
-	}
 	var ts sio.Trailers
 	if c.Step != "" {
 		ts = append(ts, sio.Trailer{Key: vc.TrailerStep, Value: c.Step})
@@ -147,7 +139,7 @@ func (c Checkpoint) trailers() sio.Trailers {
 			ts = append(ts, sio.Trailer{Key: vc.TrailerInputs, Value: c.Inputs})
 		}
 	}
-	return append(ts, sio.Trailer{Key: vc.TrailerVersion, Value: v})
+	return append(ts, sio.Trailer{Key: vc.TrailerVersion, Value: cmp.Or(c.Version, releases.This())})
 }
 
 func none(s string) string {
@@ -165,20 +157,12 @@ func Read(cm sio.Commit) (Checkpoint, bool) {
 		return Checkpoint{}, false
 	}
 	c := Checkpoint{Step: cm.Trailers.Get(vc.TrailerStep), Inputs: cm.Trailers.Get(vc.TrailerInputs), Version: v}
-	paras := strings.Split(cm.Message, "\n\n")
-	c.Title = strings.TrimSpace(paras[0])
-	for _, para := range paras[1:] {
-		for _, l := range strings.Split(para, "\n") {
-			k, val, ok := strings.Cut(l, ": ")
-			switch {
-			case !ok:
-			case k == "open":
-				c.Handover.Open = val
-			case k == "done":
-				c.Handover.Done = val
-			case k == "next":
-				c.Handover.Next = val
-			}
+	title, rest, _ := strings.Cut(cm.Message, "\n\n")
+	c.Title = strings.TrimSpace(title)
+	field := map[string]*string{"open": &c.Handover.Open, "done": &c.Handover.Done, "next": &c.Handover.Next}
+	for _, l := range strings.Split(rest, "\n") {
+		if k, v, ok := strings.Cut(l, ": "); ok && field[k] != nil {
+			*field[k] = v
 		}
 	}
 	return c, true
