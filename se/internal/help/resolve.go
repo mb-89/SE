@@ -6,9 +6,10 @@ package help
 // a setting and why.
 
 import (
+	"cmp"
 	"fmt"
 	"maps"
-	"path"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -77,12 +78,7 @@ func ReadSettings(data []byte) (*msg.Settings, error) {
 // is a setting; a help entry's topic is that entry; a first part that names a template of ts is a field; a first part
 // of a setting key is a mistyped setting; else the near keys and fields, if any.
 func Resolve(ss []*msg.Settings, es []Entry, ts Templates, question string) (*msg.Answer, bool) {
-	var ws []string
-	for _, w := range tokens(question) {
-		if dotted(w) {
-			ws = append(ws, w)
-		}
-	}
+	ws := slices.DeleteFunc(tokens(question), func(w string) bool { return !dotted.MatchString(w) })
 	for _, w := range ws {
 		if i := slices.IndexFunc(ss, func(s *msg.Settings) bool { return s.Key == w }); i >= 0 {
 			return value(ss[i], es), true
@@ -153,17 +149,14 @@ func value(s *msg.Settings, es []Entry) *msg.Answer {
 // field answers a field path of template t: its value in the merged template and the template that set its top
 // field, named in the link. It gives nil for no such field.
 func field(t *sedoc.Template, path string) *msg.Answer {
-	parts := strings.Split(path, ".")
 	v, ok := t.Schema(), true
-	for _, p := range parts {
+	for p := range strings.SplitSeq(path, ".") {
 		if v, ok = child(v, p); !ok {
 			return nil
 		}
 	}
-	src := t.Source(parts[0])
-	if src == "" {
-		src = t.Def()
-	}
+	top, _, _ := strings.Cut(path, ".")
+	src := cmp.Or(t.Source(top), t.Def())
 	return &msg.Answer{
 		Text: fmt.Sprintf("%s.%s: %s, source: template", strings.ToLower(t.Def()), path, oneLine(v)),
 		Link: "se help " + strings.ToLower(src) + " template"}
@@ -238,10 +231,7 @@ func TemplateEntries(ts Templates) []Entry {
 			}
 			fields = append(fields, f)
 		}
-		var parts []string
-		if text != "" {
-			parts = append(parts, text)
-		}
+		parts := []string{text}
 		if len(t.Parents) > 0 {
 			parts = append(parts, "Parents: "+strings.Join(t.Parents, ", ")+".")
 		}
@@ -300,28 +290,6 @@ func tokens(q string) []string {
 	return out
 }
 
-// dotted says whether w has the form of a key or a field: two or more parts joined by dots, each part a letter
-// first, then letters, digits or hyphens.
-func dotted(w string) bool {
-	parts := strings.Split(w, ".")
-	if len(parts) < 2 {
-		return false
-	}
-	for _, p := range parts {
-		if p == "" || p[0] < 'a' || p[0] > 'z' || strings.Trim(p, "abcdefghijklmnopqrstuvwxyz0123456789-") != "" {
-			return false
-		}
-	}
-	return true
-}
-
-// DocumentEntries gives one help entry for each document that se doc create makes, kind document, topic "<name> document":
-// what its template says of itself, and the command that makes it.
-func DocumentEntries() []Entry {
-	var out []Entry
-	for _, d := range documents() {
-		out = append(out, Entry{Topic: strings.ReplaceAll(path.Base(d.Name), "-", " ") + " document", Kind: "document",
-			Text: d.Says + " se doc create se-std/" + d.Name + " <file.md> --instance '{}' starts one, and its answer names each field."})
-	}
-	return out
-}
+// dotted has the form of a key or a field: two or more parts joined by dots, each part a letter first, then letters, digits
+// or hyphens.
+var dotted = regexp.MustCompile(`^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+$`)

@@ -200,21 +200,21 @@ func TestHelpShowsAnError(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	n := 0
+	n, es := 0, builtin(t)
 	for _, it := range items {
 		errs, _ := it.Fields["rules"].([]any)
 		for _, e := range errs {
 			n++
 			id, says, remedy := e.(map[string]any)["id"].(string), e.(map[string]any)["description"].(string), e.(map[string]any)["remedy"].(string)
-			if a, ok := Resolve(nil, builtin(t), ts, id); ok {
+			if a, ok := Resolve(nil, es, ts, id); ok {
 				t.Errorf("se help %s is taken for a setting or a field: %+v", id, a)
 			}
-			if a := Answer(builtin(t), id); a.Link != "se help "+id || !strings.Contains(a.Text, says) || !strings.Contains(a.Text, remedy) {
+			if a := Answer(es, id); a.Link != "se help "+id || !strings.Contains(a.Text, says) || !strings.Contains(a.Text, remedy) {
 				t.Errorf("se help %s: %+v", id, a)
 			}
 		}
 	}
-	if a := Answer(builtin(t), errid.ToolsNotBuilt.String()); n < 4 || a.Text != "This copy of SE does not hold the side tool. Remedy: update SE; se -h lists the commands." {
+	if a := Answer(es, errid.ToolsNotBuilt.String()); n < 4 || a.Text != "This copy of SE does not hold the side tool. Remedy: update SE; se -h lists the commands." {
 		t.Errorf("%d errors; se help cli-002: %+v", n, a)
 	}
 }
