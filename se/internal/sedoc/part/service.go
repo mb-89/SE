@@ -133,9 +133,6 @@ func (s *Documents) Create(r *msg.Request) (*msg.Answer, error) {
 	if err != nil {
 		return nil, err
 	}
-	if a.State == "" {
-		a.State = sedoc.Draft
-	}
 	if err := fromText(&a.Instance, "the instance", "the instance as one JSON object",
 		"give the instance as JSON, for example from a file with -"); err != nil {
 		return nil, err
@@ -151,24 +148,16 @@ func (s *Documents) Create(r *msg.Request) (*msg.Answer, error) {
 	if _, err := s.Files.Read(p); err == nil {
 		return nil, exists(p)
 	}
-	inst := a.Instance
-	if errs := t.Check(inst, a.State); len(errs) > 0 {
+	d := sedoc.Doc{Template: t.Ref(), ID: strings.TrimSuffix(path.Base(p), ".md"), State: cmp.Or(a.State, sedoc.Draft), Instance: a.Instance}
+	if errs := t.Check(d.Instance, d.State); len(errs) > 0 {
 		return nil, refused(p, t, errs, nil)
 	}
-	d := sedoc.Doc{Template: t.Ref(), ID: idOf(p), State: a.State, Instance: inst}
 	t.Seal(&d)
 	b, err := t.Home(d)
 	if err != nil {
 		return nil, err
 	}
-	if err := s.backlog(r, p, nil, inst); err != nil {
-		return nil, err
-	}
-	h, err := s.write(t, p, nil, b, &d, "", r.Actor, "create")
-	if err != nil {
-		return nil, err
-	}
-	return answer(fmt.Sprintf("created %s: %s, id %s, state %s, hash %s", p, d.Template, d.ID, d.State, h)+t.Next(d), d, h), nil
+	return s.write(r, t, p, nil, nil, b, d)
 }
 
 func exists(p string) *msg.Refusal {
@@ -197,20 +186,15 @@ func (s *Documents) Patch(r *msg.Request) (*msg.Answer, error) {
 		return nil, err
 	}
 	was := d
-	base := sedoc.Hash(d.Instance)
-	inst, err := sedoc.Apply(d.Instance, ops, base)
+	d.Instance, err = sedoc.Apply(d.Instance, ops, sedoc.Hash(d.Instance))
 	if err != nil {
 		return nil, msg.Refuse(errid.DocPatch, "the patch of "+p+" is refused: "+err.Error()+"; nothing changed",
 			"a patch applies all or nothing", "fix the operation and send the whole patch again")
 	}
-	state := d.State
-	if a.State != "" {
-		state = a.State
-	}
-	if errs := t.Check(inst, state); len(errs) > 0 {
+	d.State = cmp.Or(a.State, d.State)
+	if errs := t.Check(d.Instance, d.State); len(errs) > 0 {
 		return nil, refused(p, t, errs, nil)
 	}
-	d.Instance, d.State = inst, state
 	t.Seal(&d)
 	b, err = t.Over(old, was, d)
 	var lost keep.Lost
@@ -221,14 +205,7 @@ func (s *Documents) Patch(r *msg.Request) (*msg.Answer, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := s.backlog(r, p, was.Instance, d.Instance); err != nil {
-		return nil, err
-	}
-	h, err := s.write(t, p, old, b, &d, base, r.Actor, "patch")
-	if err != nil {
-		return nil, err
-	}
-	return answer(fmt.Sprintf("patched %s: state %s, hash %s", p, d.State, h)+t.Next(d), d, h), nil
+	return s.write(r, t, p, old, was.Instance, b, d)
 }
 
 // Get gives a document: doc/get {path} or {from: page.html}. A home that a person edited is read through the
@@ -252,13 +229,13 @@ func (s *Documents) Get(r *msg.Request) (*msg.Answer, error) {
 		if err != nil {
 			return nil, msg.Refuse(errid.DocPage, a.From+": "+err.Error(), "a page that doc/render wrote", "render it again")
 		}
-		return answer("read "+a.From, d, sedoc.Hash(d.Instance)), nil
+		return answer("read "+a.From, d), nil
 	}
 	p, _, d, _, err := s.read(a.Path, r.Actor)
 	if err != nil {
 		return nil, err
 	}
-	return answer("read "+p, d, sedoc.Hash(d.Instance)), nil
+	return answer("read "+p, d), nil
 }
 
 // Render writes the standalone page: doc/render {path, out}. The answer lists the content the page does not show.
@@ -332,38 +309,41 @@ func (s *Documents) read(given, actor string) (string, []byte, sedoc.Doc, *sedoc
 		if err := s.keep(t, &d); err != nil {
 			return "", nil, sedoc.Doc{}, nil, err
 		}
-		if err := s.snapshot(p, d, h, parent, orPerson(actor), "edit"); err != nil {
+		if err := s.snapshot(p, d, h, parent, cmp.Or(actor, "person"), "edit"); err != nil {
 			return "", nil, sedoc.Doc{}, nil, err
 		}
 	}
 	return p, b, d, t, nil
 }
 
-func orPerson(actor string) string {
-	if actor == "" {
-		return "person"
+// write writes b, the home of d, in the place of old, which holds the instance was (nil: a new one), with its snapshot.
+func (s *Documents) write(r *msg.Request, t *sedoc.Template, p string, old []byte, was any, b []byte, d sedoc.Doc) (*msg.Answer, error) {
+	if err := s.backlog(r, p, was, d.Instance); err != nil {
+		return nil, err
 	}
-	return actor
-}
-
-// write writes b, the home of d, in the place of was (nil: a new one) with its snapshot, and gives the hash.
-func (s *Documents) write(t *sedoc.Template, p string, was, b []byte, d *sedoc.Doc, parent, actor, cause string) (string, error) {
-	if err := s.keep(t, d); err != nil {
-		return "", err
+	if err := s.keep(t, &d); err != nil {
+		return nil, err
 	}
-	err := keep.Replace(s.Files, p, Owner, was, b)
-	if errors.Is(err, keep.ErrChanged) && was == nil {
-		return "", exists(p)
-	}
-	if errors.Is(err, keep.ErrChanged) {
-		return "", msg.Refuse(errid.DocWrite, p+": "+err.Error(), "a patch changes the document that it read", "send the patch again: it reads "+p+" anew")
-	}
-	if err != nil {
-		return "", msg.Refuse(errid.DocWrite, p+" cannot be written: "+err.Error(), "SE writes the document's home",
+	err := keep.Replace(s.Files, p, Owner, old, b)
+	switch {
+	case errors.Is(err, keep.ErrChanged) && old == nil:
+		return nil, exists(p)
+	case errors.Is(err, keep.ErrChanged):
+		return nil, msg.Refuse(errid.DocWrite, p+": "+err.Error(), "a patch changes the document that it read", "send the patch again: it reads "+p+" anew")
+	case err != nil:
+		return nil, msg.Refuse(errid.DocWrite, p+" cannot be written: "+err.Error(), "SE writes the document's home",
 			"give a path that SE may write")
 	}
-	h := sedoc.Hash(d.Instance)
-	return h, s.snapshot(p, *d, h, parent, actor, cause)
+	h, parent, cause := sedoc.Hash(d.Instance), "", "create"
+	text := fmt.Sprintf("created %s: %s, id %s, state %s, hash %s", p, d.Template, d.ID, d.State, h)
+	if old != nil {
+		parent, cause = sedoc.Hash(was), "patch"
+		text = fmt.Sprintf("patched %s: state %s, hash %s", p, d.State, h)
+	}
+	if err := s.snapshot(p, d, h, parent, r.Actor, cause); err != nil {
+		return nil, err
+	}
+	return answer(text+t.Next(d), d), nil
 }
 
 // moveMark is the reserved act of putting an item into the backlog or taking it out (F53.a). The sentinel has it as sentinel.MoveMark.
@@ -371,13 +351,11 @@ const moveMark = "item/backlog"
 
 // backlog asks the sentinel before a write moves the mark of the backlog: no hook sees the fields that a request writes.
 func (s *Documents) backlog(r *msg.Request, p string, was, now any) error {
-	parked := func(instance any) (bool, any) {
-		m, _ := instance.(map[string]any)
-		in := m["state"] == "backlogged"
-		if !in {
-			return false, nil
+	parked := func(instance any) (in bool, why any) {
+		if m, _ := instance.(map[string]any); m["state"] == "backlogged" {
+			return true, m["reason"]
 		}
-		return true, m["reason"]
+		return false, nil
 	}
 	in, why := parked(was)
 	is, said := parked(now)
@@ -388,14 +366,11 @@ func (s *Documents) backlog(r *msg.Request, p string, was, now any) error {
 		Args: []string{}, Paths: []string{p}, Act: moveMark, Session: r.Session})
 }
 
-// idOf gives a document's ID: the name of its home without .md.
-func idOf(p string) string { return strings.TrimSuffix(path.Base(p), ".md") }
-
-func answer(text string, d sedoc.Doc, h string) *msg.Answer {
+func answer(text string, d sedoc.Doc) *msg.Answer {
 	b, _ := json.Marshal(struct {
 		sedoc.Doc
 		Hash string `json:"hash"`
-	}{d, h})
+	}{d, sedoc.Hash(d.Instance)})
 	return &msg.Answer{Text: text + d.Note, Lines: []string{string(b)}}
 }
 

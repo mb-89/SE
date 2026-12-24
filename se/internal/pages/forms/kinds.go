@@ -37,7 +37,7 @@ func (m *Module) kind(ref string) (kind, error) {
 	if item {
 		t, err = m.Docs.ItemTemplate(name)
 	} else {
-		t, err = sedoc.Load(m.Docs.Std, sedoc.TemplateName(ref))
+		t, err = m.Docs.Template(sedoc.Module + "/" + sedoc.TemplateName(ref))
 	}
 	switch {
 	case err != nil:

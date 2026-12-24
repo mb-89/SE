@@ -113,7 +113,7 @@ func text1(inst any) string {
 }
 
 func copied(v any) any {
-	return clone(jsonable(v))
+	return clone(keep.JSON(v))
 }
 
 // The same for a document whose fields are its front matter and whose parts are its Markdown.

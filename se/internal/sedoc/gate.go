@@ -284,7 +284,7 @@ func asCUE(v cue.Value) string {
 	if !v.Exists() {
 		return ""
 	}
-	s := strings.Join(strings.Fields(fmt.Sprint(v)), " ")
+	s := inOneLine(v)
 	// CUE prints string & !="" as !="": name the kind before a bare bound or pattern.
 	for _, op := range []string{"!=", "=~", "!~", "<", ">"} {
 		if strings.HasPrefix(s, op) {
@@ -292,6 +292,13 @@ func asCUE(v cue.Value) string {
 			break
 		}
 	}
+	return short(s)
+}
+
+// inOneLine gives a value as CUE writes it, on one line.
+func inOneLine(v cue.Value) string { return strings.Join(strings.Fields(fmt.Sprint(v)), " ") }
+
+func short(s string) string {
 	if len(s) > 160 {
 		s = s[:157] + "..."
 	}
@@ -377,14 +384,11 @@ func allowedOf(f cue.Value) string {
 const formText = `!="" & !~"<[a-z][^<>]*>"`
 
 func oneLine(v cue.Value) string {
-	s := strings.Join(strings.Fields(fmt.Sprint(v)), " ")
+	s := inOneLine(v)
 	if s == formText { // the #Text of the forms, in words
 		return "a text that is not empty and holds no <placeholder>"
 	}
-	if len(s) > 160 {
-		s = s[:157] + "..."
-	}
-	return s
+	return short(s)
 }
 
 func firstLine(err error) string { s, _, _ := strings.Cut(err.Error(), "\n"); return s }

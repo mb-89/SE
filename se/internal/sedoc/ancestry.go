@@ -181,15 +181,9 @@ func compile(ctx *cue.Context, std fs.FS, t *Template, name string, content []by
 // importsFirst gives the declarations ds with the imports in front, as CUE asks: those of a child come after the fields
 // of its ancestors.
 func importsFirst(ds []ast.Decl) []ast.Decl {
-	var imports, rest []ast.Decl
-	for _, d := range ds {
-		if _, ok := d.(*ast.ImportDecl); ok {
-			imports = append(imports, d)
-		} else {
-			rest = append(rest, d)
-		}
-	}
-	return append(imports, rest...)
+	isImport := func(d ast.Decl) bool { _, ok := d.(*ast.ImportDecl); return ok }
+	imports := slices.DeleteFunc(slices.Clone(ds), func(d ast.Decl) bool { return !isImport(d) })
+	return append(imports, slices.DeleteFunc(slices.Clone(ds), isImport)...)
 }
 
 // fieldsOfDef notes def as the source of each field that the definition #def of a template writes: in the struct that it closes,
