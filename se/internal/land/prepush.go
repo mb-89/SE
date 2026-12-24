@@ -211,8 +211,15 @@ func verdict(x sio.IO, branch string, release bool, id, far string) cli.Answer {
 	if err != nil {
 		return unchecked(err)
 	}
-	if open := slices.DeleteFunc(slices.Clone(files), func(p string) bool { return !slices.Contains(dirty, p) }); len(open) > 0 {
-		return cli.Refuse(errid.LandUncommitted, "the push to "+branch+" is not checked: pushed files have changes that are not committed ("+strings.Join(open[:min(3, len(open))], ", ")+")",
+	open, which := slices.DeleteFunc(slices.Clone(files), func(p string) bool { return !slices.Contains(dirty, p) }), "pushed files"
+	if release { // its check reads every file from the disk, so a change of any file can hide an error that goes out
+		if _, open, err = local(x.VCS); err != nil {
+			return unchecked(err)
+		}
+		which = "files"
+	}
+	if len(open) > 0 {
+		return cli.Refuse(errid.LandUncommitted, "the push to "+branch+" is not checked: "+which+" have changes that are not committed ("+strings.Join(open[:min(3, len(open))], ", ")+")",
 			"commit them, or put them aside with git stash; then push again")
 	}
 	if err := Machinery(x); err != nil {

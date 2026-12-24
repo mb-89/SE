@@ -28,6 +28,8 @@ Without that, each act takes less than 0.4 s here.
 - After an edit of Go the hook does not wait longer than about 1 s. The full result can come later, up to 15 s after the first edit.
 - The first commit is not in the table: it took 2.6 to 11.8 s in all runs, by how many files Git itself read again.
 - Each column is one run. Two states of this work before the last ran twice each: the times of `se test` and `se push` differed by less than 1 s.
+- The table is from before the last repairs. After them, `se test` took 25 to 29 s and `se push` 58 to 60 s on another, slower machine. That
+  machine gave 28 to 31 s and 59 to 60 s for the state before the single look at the tree. So `se test` wins about 3 s, and `se push` about 1 s.
 - In SE's own repository the first `se status` after a start of SE takes 1.7 s, and took 2.6 s. That is not simulated.
 
 ## Open points

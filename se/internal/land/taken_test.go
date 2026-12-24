@@ -203,3 +203,29 @@ func TestAPushByHandToTheReleaseChecksTheWholeTree(t *testing.T) {
 		t.Errorf("docs/a.md names a file that is gone: %+v; want a refusal", a)
 	}
 }
+
+// The check of a release reads each file from the disk. So a change that is not committed stops a push by hand to the release branch, also in a file
+// that the push leaves alone: it can hide an error that goes out. To another branch it stops nothing, and a file that Git does not track neither.
+func TestAPushByHandToTheReleaseStopsForEachLocalChange(t *testing.T) {
+	x, tree, g := world(t)
+	_ = tree.Seed("docs/a.md", []byte("See [it](gone.md).\n"))
+	old, err := g.CommitAll("the link goes nowhere", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = tree.Seed("docs/b.md", []byte("B.\n"))
+	if _, err := g.CommitAll("work", false); err != nil {
+		t.Fatal(err)
+	}
+	_ = tree.Seed("draft.txt", []byte("not tracked\n"))
+	if a := asked(x, lineTo(t, x, "release", old)); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "chk-030") {
+		t.Fatalf("the error of docs/a.md: %+v; want it named", a)
+	}
+	_ = tree.Seed("docs/a.md", []byte("See it.\n"))
+	if a := asked(x, lineTo(t, x, "release", old)); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "not committed (docs/a.md)") {
+		t.Errorf("a local change hides the error: %+v; want a refusal that names docs/a.md alone", a)
+	}
+	if a := asked(x, lineTo(t, x, "main", old)); a.Kind != cli.Done {
+		t.Errorf("to main: %+v", a)
+	}
+}
