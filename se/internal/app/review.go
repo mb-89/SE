@@ -14,7 +14,6 @@ import (
 	"se/internal/state"
 	"se/internal/state/late"
 	"se/internal/state/session"
-	"se/internal/testsel"
 	wstate "se/internal/work/state"
 )
 
@@ -33,7 +32,7 @@ func reviewOf(x sio.IO, g state.Step) (late.Review, bool, error) {
 // reviewed looks at the end of the step s before its commit. For the preparation of a gate that was passed, it gives the
 // review that follows, and refuses the end when only the checks are asked for and they find an error. For the gate itself, it
 // refuses a report that says nothing of the change.
-func reviewed(x sio.IO, s state.Step, model []state.Step) (with []late.Gate, refused *cli.Answer) {
+func reviewed(x sio.IO, ts Tests, s state.Step, model []state.Step) (with []late.Gate, refused *cli.Answer) {
 	g, prepares := gateOf(model, s)
 	if s.Gate && chapterOf(s) != "" {
 		g = s
@@ -51,7 +50,7 @@ func reviewed(x sio.IO, s state.Step, model []state.Step) (with []late.Gate, ref
 	case !ok:
 		return nil, nil
 	case prepares && r.Size == late.SizeTools:
-		if cause, remedy := failing(x, g, model, r); cause != "" {
+		if cause, remedy := failing(x, ts, g, model, r); cause != "" {
 			return refuse(g.ID+" needs only SE's checks, and they find: "+cause, remedy)
 		}
 	case !prepares && r.Size == late.SizeDelta:
@@ -80,12 +79,12 @@ func hasPart(report, heading string) bool {
 }
 
 // onlyChecks ends the open gate g without a reviewer when its change needs only the checks; nil when it needs more.
-func onlyChecks(x sio.IO, g state.Step, model []state.Step) *cli.Answer {
+func onlyChecks(x sio.IO, ts Tests, g state.Step, model []state.Step) *cli.Answer {
 	r, ok, err := reviewOf(x, g)
 	if err != nil || !ok || r.Size != late.SizeTools {
 		return nil
 	}
-	if cause, remedy := failing(x, g, model, r); cause != "" {
+	if cause, remedy := failing(x, ts, g, model, r); cause != "" {
 		a := cli.Refuse(errid.StateStepIncomplete, g.ID+" needs only SE's checks, and they find: "+cause, remedy+", then se "+g.ID)
 		return &a
 	}
@@ -99,7 +98,7 @@ func onlyChecks(x sio.IO, g state.Step, model []state.Step) *cli.Answer {
 
 // failing runs what takes the place of a review: the checks on the changed files, and the test command when a step of the
 // chapter names one whose tests pass. It gives the first errors, or "".
-func failing(x sio.IO, g state.Step, model []state.Step, r late.Review) (cause, remedy string) {
+func failing(x sio.IO, ts Tests, g state.Step, model []state.Step, r late.Review) (cause, remedy string) {
 	if len(r.Paths) == 0 {
 		return "", ""
 	}
@@ -114,18 +113,26 @@ func failing(x sio.IO, g state.Step, model []state.Step, r late.Review) (cause, 
 		}
 	}
 	if len(causes) > 0 {
-		return testsel.Brief(causes), testsel.Brief(slices.Compact(remedies))
+		return few(causes), few(slices.Compact(remedies))
 	}
 	for _, s := range state.ChapterSteps(model, g) {
 		want, command, err := wstate.TestCommand(s.Holds, x.Files)
 		if err != nil || want != "pass" || command == "" {
 			continue
 		}
-		if _, _, no, err := testsel.RunCommand(x, command); err != nil {
+		if no, err := ts.Command(x, command); err != nil {
 			return "the tests did not run (" + err.Error() + ")", "se test"
 		} else if no != nil {
 			return no.Cause, no.Remedy
 		}
 	}
 	return "", ""
+}
+
+// few names the first three and counts the rest.
+func few(says []string) string {
+	if len(says) > 3 {
+		says = append(slices.Clone(says[:2]), fmt.Sprintf("%s and %d more", says[2], len(says)-3))
+	}
+	return strings.Join(says, ", ")
 }

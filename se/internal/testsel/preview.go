@@ -13,6 +13,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/testsel/words"
 )
 
 // This file is what se test tells about its cost: which tests a call would run, before it runs, and the slow ones after it.
@@ -22,7 +23,7 @@ import (
 func preview(x sio.IO, ask Ask, changed []string) cli.Answer {
 	s := selection{ask: ask, all: ask.Every || ask.named(), base: "HEAD", changed: changed, work: true, dry: true}
 	if s.fresh = !ask.named(); s.fresh {
-		s.passed = passed(x.Files)
+		s.passed = passedIn(runs(x.Files))
 	}
 	if !s.all {
 		var err error
@@ -34,8 +35,8 @@ func preview(x sio.IO, ask Ask, changed []string) cli.Answer {
 	if err != nil {
 		return cli.Fail(errid.TestselFailed, "cannot select the tests ("+err.Error()+")", "se test")
 	}
-	ids := make([]string, len(r.tests))
-	for i, t := range r.tests {
+	ids := make([]string, len(r.Tests))
+	for i, t := range r.Tests {
 		ids[i] = t.ID
 	}
 	if ask.All { // a test with an open finding runs too, changed or not
@@ -44,20 +45,19 @@ func preview(x sio.IO, ask Ask, changed []string) cli.Answer {
 			return cli.Fail(errid.TestselFailed, "cannot read the open findings, whose tests run too ("+err.Error()+")", "se test --dry-run again")
 		}
 		for _, id := range openIDs(open.Findings) {
-			if file, _, _ := strings.Cut(id, "::"); language(file) == "go" && !slices.Contains(ids, id) {
+			if Language(fileOf(id)) == "go" && !slices.Contains(ids, id) {
 				ids = append(ids, id)
 			}
 		}
 	}
 	slices.Sort(ids)
-	lines := []string{fmt.Sprintf("%d Go %s would run, and none ran", len(ids), plural(len(ids), "test"))}
+	lines := []string{fmt.Sprintf("%d Go %s would run, and none ran", len(ids), words.Plural(len(ids), "test"))}
 	if len(ids) <= listed {
 		return cli.Result(strings.Join(append(lines, ids...), "\n"))
 	}
 	count := map[string]int{}
 	for _, id := range ids {
-		file, _, _ := strings.Cut(id, "::")
-		count[path.Dir(file)]++
+		count[path.Dir(fileOf(id))]++
 	}
 	folders := slices.SortedFunc(maps.Keys(count), func(a, b string) int { return cmp.Or(count[b]-count[a], strings.Compare(a, b)) })
 	for i, f := range folders {

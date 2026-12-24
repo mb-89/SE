@@ -44,6 +44,7 @@ import (
 	"se/internal/release"
 	"se/internal/resolve"
 	"se/internal/settings"
+	testselpart "se/internal/testsel/part"
 	"se/internal/toolfile"
 	"se/internal/tools"
 	"se/internal/vc"
@@ -79,7 +80,7 @@ func main() {
 	x := modules(dir, env, &opened, hub.NewStatic(clock.Real{}), mem, hookEnd(os.Args[1:], clock.Real{}.Now()))
 	code := 0
 	run := func(in io.Reader, out io.Writer) error {
-		code = app.Run(os.Args[1:], in, out, os.Stderr, x)
+		code = app.Run(os.Args[1:], in, out, os.Stderr, x, testselpart.Tests{})
 		return nil
 	}
 	if len(os.Args) == 2 && os.Args[1] == "mcp" {
@@ -172,6 +173,8 @@ func modules(dir string, env map[string]string, opened *[]*vcs.Real, static *hub
 	if folder, err := indexFolder(env, top); err == nil {
 		mem.Recall(folder, memoryFile, top, owned.Local)
 	}
+	called := testselpart.Calls()
+	called[toolfile.Call] = toolfile.Of(seHas)
 	return sio.IO{
 		Files: files.Real{Root: top, Rules: files.Rules{Owners: files.Owners(owned.Owners), Local: owned.Local, Temp: os.TempDir(), Install: install, Home: home},
 			Clock: clock.Real{}, Memory: mem},
@@ -185,7 +188,7 @@ func modules(dir string, env map[string]string, opened *[]*vcs.Real, static *hub
 		Home:     home,
 		Install:  install,
 		Modules:  world.Modules(env),
-		Calls:    sio.Calls{toolfile.Call: toolfile.Of(seHas)},
+		Calls:    called,
 		Env:      env,
 		Dir:      dir,
 		Temp:     os.TempDir(),

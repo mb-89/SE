@@ -40,7 +40,7 @@ func callTool(t *testing.T, x sio.IO, name, args string) (string, bool) {
 	}, "\n")
 	var buf strings.Builder
 	defer answering(t, x)()
-	if a := serveMCP(x, nil, cli.Term{In: strings.NewReader(in), Out: &buf}); a.Kind != cli.Done {
+	if a := serveMCP(x, theTests, nil, cli.Term{In: strings.NewReader(in), Out: &buf}); a.Kind != cli.Done {
 		t.Fatalf("se mcp: %+v", a)
 	}
 	out := buf.String()
@@ -60,7 +60,7 @@ func callTool(t *testing.T, x sio.IO, name, args string) (string, bool) {
 // The sentinel takes these requests as answered without asking the hub: the process that asks answers them itself.
 func TestTheCallerAnswersWhatTheBlockListsSay(t *testing.T) {
 	x, _ := world(t, true)
-	own := here(x, "cli")
+	own := here(x, theTests, "cli")
 	for _, r := range sentinelpart.Callers() {
 		if own[r] == nil {
 			t.Errorf("no caller answers %s", r)

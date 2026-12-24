@@ -214,7 +214,7 @@ func TestEachCommandOfARemedyRuns(t *testing.T) {
 	x, _ := world(t, true)
 	daemon(t, x)
 	defer answering(t, x)()
-	line, err := commandLine(x, false)
+	line, err := commandLine(x, theTests, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -381,11 +381,11 @@ func eachText(t *testing.T, check func(where, text string)) {
 // files.
 func TestTheCommandsOfTheTextsExist(t *testing.T) {
 	x, _ := world(t, true)
-	line, err := commandLine(x, false)
+	line, err := commandLine(x, theTests, false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	others := slices.Collect(maps.Keys(internalStarts())) // SE's own texts name them, as mcp in a refusal of se mcp
+	others := slices.Collect(maps.Keys(internalStarts(theTests))) // SE's own texts name them, as mcp in a refusal of se mcp
 	small, probs := process.Installed(process.Small)
 	if len(probs) > 0 {
 		t.Fatal(probs)

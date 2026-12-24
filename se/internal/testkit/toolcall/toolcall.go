@@ -27,7 +27,7 @@ import (
 	"se/internal/sentinel"
 	"se/internal/settings"
 	"se/internal/state"
-	"se/internal/testsel"
+	"se/internal/testsel/byhand"
 )
 
 // bus is one bus as the hub of a workspace.
@@ -118,7 +118,7 @@ func (s *SE) Hook(t testing.TB, x sio.IO, event string) (code int, out, errs str
 		if step.Rule == "tests.direct" {
 			return ""
 		}
-		return sentinelpart.HandWay(x, step, at, testsel.ByHand, func(string) bool { return true })
+		return sentinelpart.HandWay(x, step, at, byhand.Why, func(string) bool { return true })
 	})
 	stop, err := e.WithSettings(owner.Follow).Serve()
 	if err != nil {

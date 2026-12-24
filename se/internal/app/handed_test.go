@@ -23,7 +23,7 @@ func TestEachCommandHasTheDoorsThatItNeeds(t *testing.T) {
 		"showcase": {""}, "state": {""}, "status": {"", "S"}, "step": {"", "done kickoff --reason squashed"}, "test": {"", "--all", "--checks"}, "trace": {"", "F1"}, "update": {""}, "version": {""},
 		"cfg get": {"*"}, "cfg renew": {""}, "form": {"/h/Downloads/form.html"}, "help": {"vc"},
 	}
-	for name := range commands() {
+	for name := range commands(theTests) {
 		if lines[name] == nil {
 			t.Errorf("se %s has no line here", name)
 		}

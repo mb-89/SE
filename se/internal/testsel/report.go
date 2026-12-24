@@ -6,6 +6,8 @@ import (
 	"maps"
 	"slices"
 	"strings"
+
+	"se/internal/testsel/words"
 )
 
 // The bounds of what se test prints of the failed tests; the full output is in the file of keepOutput.
@@ -71,18 +73,21 @@ func caseOf(id string) (test string, ok bool) {
 // answer counts, so both give one number. Reasons with the same words before their first colon are one: "todo, such as
 // todo: the page (7)".
 func skipLine(skipped map[string]string) string {
-	if len(skipped) == 0 {
-		return ""
-	}
-	skipped = maps.Clone(skipped)
-	maps.DeleteFunc(skipped, func(id, _ string) bool { // a case of a test that is counted itself
-		test, sub := caseOf(id)
-		return sub && skipped[test] != ""
-	})
-	kinds := map[string][]string{}
+	kinds, tests, cases := map[string][]string{}, 0, 0
 	for _, id := range slices.Sorted(maps.Keys(skipped)) {
+		switch test, sub := caseOf(id); {
+		case sub && skipped[test] != "": // a case of a test that is counted itself
+			continue
+		case sub:
+			cases++
+		default:
+			tests++
+		}
 		kind, _, _ := strings.Cut(skipped[id], ":")
 		kinds[kind] = append(kinds[kind], skipped[id])
+	}
+	if len(kinds) == 0 {
+		return ""
 	}
 	byCount := slices.SortedFunc(maps.Keys(kinds), func(a, b string) int {
 		return cmp.Or(len(kinds[b])-len(kinds[a]), strings.Compare(a, b))
@@ -100,18 +105,12 @@ func skipLine(skipped map[string]string) string {
 	if n := len(byCount) - len(parts); n > 0 {
 		parts = append(parts, fmt.Sprintf("%d more reasons", n))
 	}
-	cases := 0
-	for id := range skipped {
-		if _, sub := caseOf(id); sub {
-			cases++
-		}
-	}
 	var head []string
-	if n := len(skipped) - cases; n > 0 {
-		head = append(head, fmt.Sprintf("%d %s not run", n, plural(n, "test")))
+	if tests > 0 {
+		head = append(head, fmt.Sprintf("%d %s not run", tests, words.Plural(tests, "test")))
 	}
 	if cases > 0 {
-		head = append(head, fmt.Sprintf("%d %s of other tests not run", cases, plural(cases, "case")))
+		head = append(head, fmt.Sprintf("%d %s of other tests not run", cases, words.Plural(cases, "case")))
 	}
 	return strings.Join(head, ", ") + ": " + strings.Join(parts, ", ")
 }

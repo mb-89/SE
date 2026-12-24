@@ -25,7 +25,7 @@ import (
 // retro is `se retro` and the agent's se_retro (C31, LN2): it writes the report and gives the bottom line and the place.
 // This process answers, because the retro reads the project at the call's own folder. A person at a terminal also gets
 // the text of the open notes; an agent gets their number, which the bottom line has: a note is private.
-func retro(x sio.IO, args map[string]any, t cli.Term) cli.Answer {
+func retro(x sio.IO, ts Tests, args map[string]any, t cli.Term) cli.Answer {
 	if state.Mode(x) != "SE" {
 		return state.Foreign(x, "SE keeps no retro here", "")
 	}
@@ -39,7 +39,7 @@ func retro(x sio.IO, args map[string]any, t cli.Term) cli.Answer {
 	case judged:
 		r, err = learn.AddFindings(x, findings)
 	default:
-		r, err = learn.RunRetro(x, learn.Ask{Overhaul: asked, Rules: switchable(), Commands: droppable(x), Live: liveAsk(x), IsTest: keep.IsTest})
+		r, err = learn.RunRetro(x, learn.Ask{Overhaul: asked, Rules: switchable(), Commands: droppable(x, ts), Live: liveAsk(x), IsTest: keep.IsTest})
 	}
 	var refused *msg.Refusal
 	switch {
@@ -191,7 +191,7 @@ func keepNote(x sio.IO, words string) string {
 // droppable gives the commands that this project can drop: those of its tool files, those of a module that its se.yaml names,
 // and those of a module whose source it holds, as SE's own repository does. In any other project, SE's own commands are not its
 // to drop. Each has the file that brought it, and a text that stands there since then.
-func droppable(x sio.IO) []learn.Command {
+func droppable(x sio.IO, ts Tests) []learn.Command {
 	ms, err := manifests(x)
 	own, err2 := resolve.Load(resolve.Builtin())
 	if errors.Join(err, err2) != nil {
@@ -202,7 +202,7 @@ func droppable(x sio.IO) []learn.Command {
 			ms = append(ms, got.(ownTools).Manifests()...)
 		}
 	}
-	mine, answered := commands(), here(x, "")
+	mine, answered := commands(ts), here(x, ts, "")
 	var out []learn.Command
 	for _, m := range ms {
 		source, installed := m.Path(), false

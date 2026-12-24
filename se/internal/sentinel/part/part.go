@@ -28,9 +28,9 @@ type (
 	Breaks func(x sio.IO, p, text string, rules []string) []api.Finding
 	// Takes gives the refusals of a commit by the shell line rd, of the files that are not committed (takes.LineTakes).
 	Takes func(x sio.IO, untracked, changed []string, rd line.Reading, chat string) []line.Entry
-	// ByHand says why the test command match passes by hand in the project of x now, or "" (testsel.ByHand).
+	// ByHand says why the test command match passes by hand in the project of x now, or "" (byhand.Why).
 	ByHand func(x sio.IO, match string) string
-	// Instead gives the line of se test for the test command words in the folder dir, or "" (testsel.Instead).
+	// Instead gives the line of se test for the test command words in the folder dir, or "" (byhand.Instead).
 	Instead func(x sio.IO, dir string, words []string) string
 )
 

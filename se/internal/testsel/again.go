@@ -2,6 +2,7 @@ package testsel
 
 import (
 	"errors"
+	"maps"
 	"path"
 	"slices"
 	"strings"
@@ -34,11 +35,11 @@ func idOf(f api.Finding) string {
 // again runs by its name each test of s.open in the language that the run left out: its finding names se test as the
 // remedy, also when nothing changed since HEAD. A test with a kept pass or a passing contract needs no run, and a work
 // run has no suite-only test.
-func (r *ran) again(x sio.IO, s selection, lang string) error {
+func (r *Outcome) again(x sio.IO, s selection, lang string) error {
 	var names []string
 	for _, id := range s.open {
-		file, _, _ := strings.Cut(id, "::")
-		if _, err := x.Files.Read(file); errors.Is(err, sio.ErrNotFound) || language(file) != lang || r.has(id) || settled(r.left[id]) {
+		file := fileOf(id)
+		if _, err := x.Files.Read(file); errors.Is(err, sio.ErrNotFound) || Language(file) != lang || r.has(id) || settled(r.Left[id]) {
 			continue
 		}
 		if lang != "go" { // pytest stops at a name that is gone, and Jest takes files
@@ -54,30 +55,20 @@ func (r *ran) again(x sio.IO, s selection, lang string) error {
 	if err != nil {
 		return err
 	}
-	o.tests = slices.DeleteFunc(o.tests, func(t Result) bool { return r.has(t.ID) })
-	o.left, o.suiteOnly = pick(o.left, names), nil
-	o.total = max(o.total-r.total, 0) // both know the same tests
+	o.Tests = slices.DeleteFunc(o.Tests, func(t Result) bool { return r.has(t.ID) })
+	maps.DeleteFunc(o.Left, func(id, _ string) bool { return !slices.Contains(names, id) })
+	o.SuiteOnly = nil
+	o.Total = max(o.Total-r.Total, 0) // both know the same tests
 	r.add(o)
-	for _, t := range o.tests {
-		delete(r.left, t.ID)
+	for _, t := range o.Tests {
+		delete(r.Left, t.ID)
 	}
 	r.asked = append(r.asked, names...)
 	return nil
 }
 
-// pick gives the entries of m with the keys.
-func pick(m map[string]string, keys []string) map[string]string {
-	out := map[string]string{}
-	for _, k := range keys {
-		if v, ok := m[k]; ok {
-			out[k] = v
-		}
-	}
-	return out
-}
-
-func (r ran) has(id string) bool {
-	return slices.ContainsFunc(r.tests, func(t Result) bool { return t.ID == id })
+func (o Outcome) has(id string) bool {
+	return slices.ContainsFunc(o.Tests, func(t Result) bool { return t.ID == id })
 }
 
 // settled says whether a test that did not run for the reason has no open failure: it holds a pass, or the release
@@ -95,16 +86,10 @@ func KeepFindings(x sio.IO, o Outcome) error {
 	}
 	result, met := map[string]string{}, map[string]bool{} // of each test that ran, and each file that the run read
 	for _, t := range o.Tests {
-		file, _, _ := strings.Cut(t.ID, "::")
-		result[t.ID], met[file] = t.Result, true
+		result[t.ID], met[fileOf(t.ID)] = t.Result, true
 	}
-	for id := range o.Left {
-		file, _, _ := strings.Cut(id, "::")
-		met[file] = true
-	}
-	for _, id := range o.asked {
-		file, _, _ := strings.Cut(id, "::")
-		met[file] = true
+	for _, id := range slices.AppendSeq(slices.Clone(o.asked), maps.Keys(o.Left)) {
+		met[fileOf(id)] = true
 	}
 	missing := unmeasured(o.skipped)
 	waits := func(f api.Finding) bool { // whether a finding chk-042 stays; a new one takes the place of a missing measurement
@@ -133,19 +118,10 @@ func KeepFindings(x sio.IO, o Outcome) error {
 	var closed, kept []api.Finding
 	for _, f := range open.Findings {
 		switch {
-		case f.Rule == NotRunRule:
-			if waits(f) {
-				kept = append(kept, f)
-			} else {
-				closed = append(closed, api.Closed(f.Rule, f.Path))
-			}
-			continue
-		case !Judged(f.Rule):
-			continue
-		}
-		if stays(f) {
+		case f.Rule != NotRunRule && !Judged(f.Rule):
+		case f.Rule == NotRunRule && waits(f) || f.Rule != NotRunRule && stays(f):
 			kept = append(kept, f)
-		} else {
+		default:
 			closed = append(closed, api.Closed(f.Rule, f.Path))
 		}
 	}

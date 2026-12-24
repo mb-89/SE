@@ -52,7 +52,7 @@ func TestFlagsReachTheRunner(t *testing.T) {
 		if len(ran) != 1 || ran[0] != c.run || !strings.Contains(a.Result, "1 passed") {
 			t.Errorf("se test %s ran %q; want %q\n%+v", c.args, ran, c.run, a)
 		}
-		if kept := len(passed(x.Files)) > 0; kept != c.proves || strings.Contains(a.Result, "no pass is kept") == c.proves {
+		if kept := len(passedIn(runs(x.Files))) > 0; kept != c.proves || strings.Contains(a.Result, "no pass is kept") == c.proves {
 			t.Errorf("se test %s: a pass is kept: %v; want %v\n%s", c.args, kept, c.proves, a.Result)
 		}
 		if shows := strings.Contains(a.Result, "a_test.go:5: seen"); shows != (!c.proves || strings.Contains(c.args, "-v")) {
@@ -111,48 +111,6 @@ func TestFlagsOfPytest(t *testing.T) {
 	a := Test(x, []string{"tests/test_fee.py", "--", "-k", "adult", "-x"}, nil)
 	if len(ran) != 1 || !strings.HasSuffix(ran[0], "-k adult -x tests/test_fee.py") || !strings.Contains(a.Result, "no pass is kept") || len(runs(x.Files)) > 0 {
 		t.Errorf("%q\n%+v", ran, a)
-	}
-}
-
-// The refusal of a run by hand names the line of se test that does the same, ready to copy.
-// serves: F29.a
-func TestTheLineInsteadOfARunByHand(t *testing.T) {
-	x, tree, _, _ := goWorld(t)
-	_ = tree.Seed("tests/test_y.py", []byte("def test_f(): pass\n"))
-	_ = tree.Seed("web/a.test.js", []byte("test('a', () => {})\n"))
-	for hand, want := range map[string]string{
-		"go test ./...":                           "se test",
-		"go test -v ./...":                        "se test -v",
-		"go test ./a":                             "se test a",
-		"go test ./a/...":                         "se test a",
-		"go test -count=1 -run TestA ./a":         "se test a -- -run TestA", // it fits TestA2 too
-		"go test -run TestA2 ./a":                 "se test a TestA2",
-		"go test -run TestB ./b":                  "se test b TestB",
-		"go test -run TestB ./b/...":              "se test b -- -run TestB", // a folder below may have one more
-		"go test -run ^TestA$ ./a -v":             "se test a TestA -v",
-		"go test -run ^TestA$/one ./a":            "se test a TestA/one",
-		"go test -run Tes ./a":                    "se test a -- -run Tes",
-		"go test -race -timeout 5m ./a ./b":       "se test a b -- -race -timeout 5m",
-		"go test -run xxx -bench . -benchmem ./a": "se test a -- -run xxx -bench . -benchmem",
-		"go test -count=20 -run TestB ./b":        "se test b TestB -- -count=20",
-		"go test -race ./...":                     "se test . -- -race",
-		"go test ./a -args -deep":                 "se test a -- -args -deep",
-		"go -C a test -run TestA2":                "se test a TestA2",
-		"go test":                                 "se test",
-		"go test ./gone":                          "",
-		"go test m/a":                             "",
-		"pytest":                                  "se test",
-		"pytest -q tests/test_y.py::test_f":       "se test tests/test_y.py::test_f",
-		"pytest -k f tests":                       "se test tests -- -k f",
-		"npx jest web/a.test.js -t a --coverage":  "se test web/a.test.js -- -t a --coverage",
-		"go build ./...":                          "",
-	} {
-		if got := Instead(x, "", strings.Fields(hand)); got != want {
-			t.Errorf("%s: %q; want %q", hand, got, want)
-		}
-	}
-	if got := Instead(x, "a", strings.Fields("go test -run TestA2 .")); got != "se test a TestA2" {
-		t.Errorf("in the folder a: %q", got)
 	}
 }
 

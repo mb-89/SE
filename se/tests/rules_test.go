@@ -1,7 +1,10 @@
 package tests
 
 import (
+	"errors"
+	"io/fs"
 	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -42,5 +45,36 @@ func TestTheRulesLoadIntoEachPrompt(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// se test finds the tests that read a changed text from the disk by the paths in their code (testsel, readers). It does not look into
+// the test kits and the helpers of se/tests, so a kit names no path that leads out of its folder: the test that uses it hands the path in.
+// serves: C10
+func TestNoTestKitReadsTheTree(t *testing.T) {
+	leads := regexp.MustCompile("[\"`/]\\.\\.[\"`/]|\\b(Getwd|runtime\\.Caller|PWD)\\b|--show-(toplevel|cdup)|Command\\(\"go\"")
+	may := map[string]string{
+		"../internal/testkit/golden/golden.go": "it reads the testdata of the test that calls it",
+		"../internal/testkit/hubkit/hubkit.go": "it reads the contracts, and each test that uses it is built with them",
+	}
+	kits := 0
+	look := func(p string, d fs.DirEntry, err error) error {
+		if err != nil || !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go") {
+			return err
+		}
+		b, err := os.ReadFile(p)
+		if strings.Contains(string(b), "\npackage main\n") {
+			return err // a command, no kit
+		}
+		kits++
+		name := filepath.ToSlash(p)
+		if at := leads.Find(regexp.MustCompile(`(?m)^\s*//.*`).ReplaceAll(b, nil)); (at != nil) != (may[name] != "") {
+			t.Errorf("%s: it leads out of its folder with %q, and the reason for it is %q", name, at, may[name])
+		}
+		return err
+	}
+	err := errors.Join(filepath.WalkDir("../internal/testkit", look), filepath.WalkDir(".", look))
+	if err != nil || kits < 10 {
+		t.Fatalf("%d files of kits, %v", kits, err)
 	}
 }

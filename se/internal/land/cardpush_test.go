@@ -181,7 +181,7 @@ func TestTheOtherPushesWithAFault(t *testing.T) {
 				a.Note.Cause += ": " + faults.Err.Error()
 			}
 			return a
-		}, inLand)
+		}, inLand, inTests)
 	}
 }
 

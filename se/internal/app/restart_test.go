@@ -35,7 +35,7 @@ const chat1 = ".se/sessions/c1.yaml"
 
 func newRestarts(t *testing.T) *restarts {
 	x := hubWorld(t)
-	r := &restarts{t: t, x: x, tree: x.Files.(*files.Fake), desk: new(Desk)}
+	r := &restarts{t: t, x: x, tree: x.Files.(*files.Fake), desk: desk()}
 	r.installed("demo-notes")
 	p, err := x.Hub.Port(settings.ModuleName)
 	if err != nil {
@@ -100,7 +100,7 @@ func (r *restarts) types(x sio.IO, line string) string {
 
 // restart takes the machine away: a new daemon, and no file of the chat. The transcript stays.
 func (r *restarts) restart() {
-	r.desk = new(Desk)
+	r.desk = desk()
 	r.tree.Delete(chat1)
 	r.x.Harness.(*harness.Fake).Chats["c1"] = slices.Clone(r.log)
 }
@@ -200,7 +200,7 @@ func TestALostSettingIsNamedOnce(t *testing.T) {
 			strings.Count(a, "\n") != 1 || !strings.Contains(a, "type again: /se:cfg set component.demo-notes off (") {
 			t.Errorf("others %v: %q; want %s, and one line for the lost one", others, a, want)
 		}
-		r.desk = new(Desk) // the daemon starts again, and the machine does not
+		r.desk = desk() // the daemon starts again, and the machine does not
 		if a := r.hook(r.x, "UserPromptSubmit", map[string]any{"prompt": "go on"}); a != "" {
 			t.Errorf("others %v: named again: %q", others, a)
 		}

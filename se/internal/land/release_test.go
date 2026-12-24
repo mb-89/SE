@@ -21,6 +21,7 @@ import (
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/testsel"
+	"se/internal/testsel/part"
 )
 
 // releaseWorld is an SE project on main with commits but no tag, and a release branch at its first commit; the
@@ -375,12 +376,12 @@ func TestSuiteOnlyFailed(t *testing.T) {
 	o := testsel.Outcome{SuiteOnly: []string{"m/a.TestE2E", "m/a.TestBig"}}
 	o.Tests = []testsel.Result{{ID: "m/a.TestE2E", Result: "fail"}, {ID: "m/a.TestBig", Result: "fail"},
 		{ID: "m/b.TestB", Result: "fail"}, {ID: "m/c.TestC", Result: "pass"}}
-	a := refuseRelease(nil, o)
+	a := refuseRelease(nil, part.Told(o))
 	if a.Kind != cli.Refusal || strings.Join(a.Details, " ") != "suite-only=m/a.TestE2E,m/a.TestBig" {
 		t.Fatalf("%+v", a)
 	}
 	o.SuiteOnly = nil
-	if a := refuseRelease(nil, o); len(a.Details) != 0 {
+	if a := refuseRelease(nil, part.Told(o)); len(a.Details) != 0 {
 		t.Fatalf("%+v", a)
 	}
 }
@@ -388,7 +389,7 @@ func TestSuiteOnlyFailed(t *testing.T) {
 // A suite that go stopped at its time limit has no failed test, and no release goes on with it.
 func TestNoReleaseWithASuiteOverItsTime(t *testing.T) {
 	o := testsel.Outcome{OverTime: []string{"the package a was stopped after 10m"}}
-	if a := refuseRelease(nil, o); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, o.OverTime[0]) {
+	if a := refuseRelease(nil, part.Told(o)); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, o.OverTime[0]) {
 		t.Fatalf("%+v", a)
 	}
 }
@@ -399,16 +400,16 @@ func TestSuiteOnlyFailedWithFindings(t *testing.T) {
 	o := testsel.Outcome{SuiteOnly: []string{"m/a.TestE2E"}}
 	o.Tests = []testsel.Result{{ID: "m/a.TestE2E", Result: "fail"}}
 	open := []store.Finding{{Rule: "chk-028", Path: "a.go", Severity: "warning", Remedy: "r"}}
-	a := refuseRelease(open, o)
+	a := refuseRelease(open, part.Told(o))
 	if a.Kind != cli.Refusal || !strings.HasPrefix(a.Note.Cause, "no tag: 1 open finding") ||
 		strings.Join(a.Details, " ") != "findings=1 suite-only=m/a.TestE2E" {
 		t.Fatalf("%+v", a)
 	}
-	if a := refuseRelease(nil, o); a.Kind != cli.Refusal || strings.Join(a.Details, " ") != "suite-only=m/a.TestE2E" {
+	if a := refuseRelease(nil, part.Told(o)); a.Kind != cli.Refusal || strings.Join(a.Details, " ") != "suite-only=m/a.TestE2E" {
 		t.Fatalf("%+v", a)
 	}
 	o.Tests[0].Result = "pass"
-	if a := refuseRelease(nil, o); a.Kind != cli.Done {
+	if a := refuseRelease(nil, part.Told(o)); a.Kind != cli.Done {
 		t.Fatalf("%+v", a)
 	}
 }

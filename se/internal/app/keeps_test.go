@@ -28,6 +28,7 @@ import (
 	"se/internal/state/change"
 	"se/internal/testkit/fivesteps"
 	"se/internal/testkit/itemindex"
+	testselpart "se/internal/testsel/part"
 	"se/std"
 )
 
@@ -248,6 +249,6 @@ func writerWorld(t *testing.T, w writer, file string) (sio.IO, *files.Fake) {
 	if err := g.CheckoutNew("work"); err != nil {
 		t.Fatal(err)
 	}
-	return sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Env: map[string]string{},
+	return sio.IO{Calls: testselpart.Calls(), Files: tree, VCS: g, Harness: harness.NewFake(nil), Env: map[string]string{},
 		Clock: clock.NewFake(time.Date(2026, 12, 23, 10, 0, 0, 0, time.UTC))}, tree
 }

@@ -44,15 +44,15 @@ func TestIOStale(t *testing.T) {
 
 // F29: a user's package runs after the suites of the other modules it builds from; with a loop, all at once.
 func TestGoReady(t *testing.T) {
-	ms := []worktree.Module{{Name: "help", Folder: "help", Suite: "help/c_test.go"}, {Name: "user", Folder: "user", Suite: "user/u_test.go"}}
-	dirs := map[string]string{"m/help": "help", "m/user": "user"}
-	help := goPkg{"m/help", []string{"m/help"}, []goTest{{file: "help/c_test.go"}}}
-	user := goPkg{"m/user", []string{"m/user", "m/help"}, []goTest{{file: "user/u_test.go"}}}
-	if g := goReady([]goPkg{user, help}, ms, dirs); len(g) != 1 || g[0].ip != "m/help" {
-		t.Fatalf("%+v", g)
+	g := &goModule{listing: listing{Dirs: map[string]string{"m/help": "help", "m/user": "user"}},
+		modules: []worktree.Module{{Name: "help", Folder: "help", Suite: "help/c_test.go"}, {Name: "user", Folder: "user", Suite: "user/u_test.go"}},
+		deps:    map[string][]string{"m/help": {"m/help"}, "m/user": {"m/user", "m/help"}}}
+	todo := []goPkg{{"m/user", []goTest{{file: "user/u_test.go"}}}, {"m/help", []goTest{{file: "help/c_test.go"}}}}
+	if r := g.ready(todo); len(r) != 1 || r[0].ip != "m/help" {
+		t.Fatalf("%+v", r)
 	}
-	help.deps = []string{"m/help", "m/user"}
-	if g := goReady([]goPkg{user, help}, ms, dirs); len(g) != 2 {
-		t.Fatalf("loop: %+v", g)
+	g.deps["m/help"] = []string{"m/help", "m/user"}
+	if r := g.ready(todo); len(r) != 2 {
+		t.Fatalf("loop: %+v", r)
 	}
 }

@@ -109,7 +109,7 @@ func TestWhoReadsTheHistory(t *testing.T) {
 					name = fn.Name.Name
 				}
 				who := p + " " + name + " " + s.Sel.Name
-				if _, ok := readers()[who]; !ok && !(s.Sel.Name == "Log" && name == "refuseRelease") {
+				if _, ok := readers()[who]; !ok && !(s.Sel.Name == "Log" && name == "Told") {
 					t.Errorf("%s: %s asks Git for more than the newest commit; expected: nobody new does; remedy: compare with the last push, or give it a line in readers() with its reason", fset.Position(c.Pos()), who)
 				}
 				delete(left, who)

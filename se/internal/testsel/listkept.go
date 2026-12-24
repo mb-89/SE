@@ -30,12 +30,10 @@ const goListFor = 24 * time.Hour
 
 // keptListing is the answer: the packages of the project only.
 type keptListing struct {
-	Key    string               `json:"key"` // of the tree; "" for an answer that the hook kept
-	At     time.Time            `json:"at"`
-	Plain  map[string]goPackage `json:"plain"`
-	Mains  map[string]goPackage `json:"mains"`
-	Dirs   map[string]string    `json:"dirs"`
-	Beside map[string]string    `json:"beside"` // the Go files in the folders of the packages that Git ignores -> their hash
+	listing
+	Key    string            `json:"key"` // of the tree; "" for an answer that the hook kept
+	At     time.Time         `json:"at"`
+	Beside map[string]string `json:"beside"` // the Go files in the folders of the packages that Git ignores -> their hash
 
 	Sums map[string]string `json:"sums"` // the files that the packages are built from -> their hash; none from the hook
 
@@ -45,27 +43,6 @@ type keptListing struct {
 	Asked string   `json:"asked"` // the question: what is asked, and what of the environment changes the answer
 	Head  string   `json:"head"`  // the commit that was checked out; "" where Git did not say
 	Loose []string `json:"loose"` // the files that differed from it
-}
-
-// toKeep gives the part of l that is kept: the packages of go itself are most of them, and nobody asks for them.
-func (l listing) toKeep() keptListing {
-	k := keptListing{Plain: map[string]goPackage{}, Mains: map[string]goPackage{}, Dirs: l.dirs}
-	own := func(ds []string) (out []string) {
-		for _, d := range ds {
-			if ip, _, _ := strings.Cut(d, " "); l.dirs[ip] != "" {
-				out = append(out, d)
-			}
-		}
-		return out
-	}
-	for ip, p := range l.plain {
-		p.Deps = own(p.Deps)
-		k.Plain[ip] = p
-	}
-	for ip, p := range l.mains {
-		k.Mains[ip] = goPackage{ImportPath: p.ImportPath, Deps: own(p.Deps)}
-	}
-	return k
 }
 
 // others gives the files of the packages whose content is not that of then, for Git does not tell each: not that the target of a link
@@ -115,16 +92,13 @@ func fromOutside(x sio.IO, m string) bool {
 // listed is goPackages, from the kept answer when that still holds: the listing says so.
 func (s selection) listed(x sio.IO, m string) (listing, error) {
 	if fromOutside(x, m) {
-		return asked(x, m)
+		return goPackages(x, m)
 	}
 	var k keptListing
-	key, beside := hash([]byte("1 "+m+" "+s.whole)), map[string]string(nil)
+	key, beside := hash([]byte("1 "+m+" "+s.whole)), map[string]string(nil) // two modules can share a file, so the key has the folder
 	head, no := x.VCS.Tip("HEAD")
 	keep := func(x sio.IO, l listing, at time.Time, read, set string) { // for the next command
-		k := l.toKeep()
-		k.Sums = sums(x, l)
-		k.Key, k.At, k.Beside, k.Asked, k.Loose = key, at, beside, asking(x, m), s.differ
-		k.Reads, k.Set = read, set
+		k := keptListing{listing: l, Key: key, At: at, Beside: beside, Sums: sums(x, l), Asked: asking(x, m), Loose: s.differ, Reads: read, Set: set}
 		if no == nil {
 			k.Head = head
 		}
@@ -135,14 +109,16 @@ func (s selection) listed(x sio.IO, m string) (listing, error) {
 		now, err := listReads(x, m, s.tree)
 		if age := x.Clock.Now().Sub(k.At); err == nil && now.key == k.Reads && age >= 0 && age < goListFor {
 			if set, err := goSettings(x, m); err == nil && set.key == k.Set {
-				return listing{plain: k.Plain, mains: k.Mains, dirs: k.Dirs, kept: true}, nil
+				k.kept = true
+				return k.listing, nil
 			}
 		}
 	} else if err == nil && !s.sure && json.Unmarshal(b, &k) == nil {
 		beside, err0 = s.beside(x, k.Dirs)
-		if age := x.Clock.Now().Sub(k.At); err0 == nil && age >= 0 && age < goListFor && sameBeside(k.Beside, beside) {
+		if age := x.Clock.Now().Sub(k.At); err0 == nil && age >= 0 && age < goListFor && maps.Equal(k.Beside, beside) {
 			if k.Key == key {
-				return listing{plain: k.Plain, mains: k.Mains, dirs: k.Dirs, kept: true}, nil
+				k.kept = true
+				return k.listing, nil
 			}
 			l, changed, ok := remembered(x, m, func(from string) ([]string, error) {
 				if no == nil && from == head {
@@ -158,13 +134,13 @@ func (s selection) listed(x sio.IO, m string) (listing, error) {
 		}
 	}
 	w := watch(x, m, s.tree)
-	l, err := asked(x, m)
+	l, err := goPackages(x, m)
 	if err != nil {
 		return l, err
 	}
 	after := x
 	after.Files = sio.Still(x.Files) // the files as they are now, after go looked
-	if beside, err0 = s.beside(after, l.dirs); err0 == nil {
+	if beside, err0 = s.beside(after, l.Dirs); err0 == nil {
 		for p := range l.files() {
 			if _, ignored := beside[p]; !ignored && !s.tree[p] { // go saw a file that came since, or one that Git ignores
 				after.VCS = sio.OneLook(x.VCS)
@@ -172,7 +148,7 @@ func (s selection) listed(x sio.IO, m string) (listing, error) {
 			}
 		}
 		// Where a file changed while go looked, nobody knows of which tree the answer is, so none is kept: the next command asks go again.
-		if _, whole, _, _, err := treeHashes(after); err == nil && whole == s.whole {
+		if now, err := treeHashes(after); err == nil && now.whole == s.whole {
 			read, set := w.saw(after, l)
 			keep(after, l, x.Clock.Now(), read, set)
 		}
@@ -212,21 +188,9 @@ func (w watched) saw(x sio.IO, l listing) (read, set string) {
 	return w.reads.key, w.set.key
 }
 
-// asked is goPackages as a listing.
-func asked(x sio.IO, m string) (l listing, err error) {
-	l.plain, l.mains, l.dirs, err = goPackages(x, m)
-	return l, err
-}
-
 // asking names the question of go list as x asks it for the module in the folder m.
 func asking(x sio.IO, m string) string {
-	parts := inModule(m, goListArgs())
-	for _, k := range slices.Sorted(maps.Keys(x.Env)) {
-		if strings.HasPrefix(k, "GO") || strings.HasPrefix(k, "CGO") {
-			parts = append(parts, k+"="+x.Env[k])
-		}
-	}
-	return hash([]byte(strings.Join(parts, "\x00")))
+	return hash([]byte(strings.Join(append(inModule(m, goListArgs()), goEnv(x)...), "\x00")))
 }
 
 // remember keeps the listing for the next start of SE; head is the commit and mark the last change before go was asked. It
@@ -244,8 +208,7 @@ func (l listing) remember(x sio.IO, m, head, mark string, w watched) {
 	if now, err := x.VCS.Tip("HEAD"); err != nil || now != head {
 		return
 	}
-	k := l.toKeep()
-	k.At, k.Asked, k.Head, k.Loose = x.Clock.Now(), asking(x, m), head, slices.Concat(loose, during.Paths)
+	k := keptListing{listing: l, At: x.Clock.Now(), Asked: asking(x, m), Head: head, Loose: slices.Concat(loose, during.Paths)}
 	committed, err := x.VCS.Files("HEAD")
 	if err != nil {
 		return
@@ -277,7 +240,7 @@ func remembered(x sio.IO, m string, differ func(from string) ([]string, error)) 
 	if changed, err = differ(k.Head); err != nil { // the commit is gone
 		return l, nil, false
 	}
-	return listing{plain: k.Plain, mains: k.Mains, dirs: k.Dirs}, slices.Concat(k.Loose, changed), true
+	return k.listing, slices.Concat(k.Loose, changed), true
 }
 
 // beside gives the Go files in the folders dirs that are not in the hash of the tree, for Git ignores them, each with its hash.
@@ -302,18 +265,4 @@ func (s selection) beside(x sio.IO, dirs map[string]string) (map[string]string, 
 		}
 	}
 	return out, nil
-}
-
-func sameBeside(a, b map[string]string) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	return !slices.ContainsFunc(keysOf(a), func(p string) bool { return a[p] != b[p] })
-}
-
-func keysOf(m map[string]string) (out []string) {
-	for k := range m {
-		out = append(out, k)
-	}
-	return out
 }

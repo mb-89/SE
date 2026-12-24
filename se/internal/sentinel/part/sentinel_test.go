@@ -25,7 +25,7 @@ import (
 	"se/internal/sentinel"
 	"se/internal/settings"
 	"se/internal/testkit/hubkit"
-	"se/internal/testsel"
+	"se/internal/testsel/byhand"
 )
 
 // busHub is a sio.Hub over one bus.
@@ -35,7 +35,7 @@ func (h busHub) Port(i string) (sio.HubPort, error) { return h.b.Port(i) }
 func (h busHub) Close()                             {}
 
 // ofSE is the part as the program of SE puts it together.
-func ofSE() Part { return New(edits.NewIn, takes.LineTakes, testsel.ByHand, testsel.Instead) }
+func ofSE() Part { return New(edits.NewIn, takes.LineTakes, byhand.Why, byhand.Instead) }
 
 // live gives the bridgehead of one workspace whose bus has the sentinel started by the part (PS3.7), and the bus. No owner of the settings runs.
 func live(t *testing.T) (bridgehead.Bridge, *hub.Bus) {

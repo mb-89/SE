@@ -110,7 +110,7 @@ func TestEachCommandHasItsPlaceAboveProjects(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	names := slices.Collect(maps.Keys(commands()))
+	names := slices.Collect(maps.Keys(commands(theTests)))
 	for _, c := range reg.In(resolve.PlaceShell) {
 		names = append(names, strings.Fields(c.Name)[0])
 	}

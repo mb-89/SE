@@ -34,6 +34,7 @@ imports:
     - internal/agent/statusbar
     - internal/app
     - internal/cli
+    - internal/testsel/part
   items:
     - internal/sedoc
     - internal/vc/idform
@@ -131,7 +132,6 @@ imports:
     - internal/state/githook
     - internal/state/late
     - internal/state/session
-    - internal/testsel
     - internal/testsel/part
     - internal/toolfile
     - internal/vc

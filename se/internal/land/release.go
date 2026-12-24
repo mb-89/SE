@@ -23,7 +23,7 @@ import (
 	"se/internal/learn/raid"
 	"se/internal/private"
 	"se/internal/state"
-	"se/internal/testsel"
+	"se/internal/testsel/words"
 	wstate "se/internal/work/state"
 )
 
@@ -42,7 +42,7 @@ const releases = ".se/releases/"
 // on yes, or on the bless of its issue (confirm.go), it commits the record (.se/releases/<version>.yaml), pushes the release branch and tags its tip, with the release
 // notes in the tag's message (notes), and pushes the tag. What the project declares for its places is built before the question
 // and sent after the tag (publish.go). At the end the branch of the call is checked out again.
-func Release(x sio.IO, schema state.Schema, t cli.Term, verify Verify) cli.Answer {
+func (l Land) Release(x sio.IO, schema state.Schema, t cli.Term, verify Verify) cli.Answer {
 	if t.In != nil && !state.ByPerson(x) { // an agent can give a program a terminal (script): its y is no yes
 		t.In = nil
 	}
@@ -54,7 +54,7 @@ func Release(x sio.IO, schema state.Schema, t cli.Term, verify Verify) cli.Answe
 		main, remote, err := x.VCS.DefaultBranch()
 		end.must(err, cli.Refuse, errid.VcDefaultNone, "", state.NameDefault+", then se release")
 		branch := ofProject(end, state.Read(x, schema, ""), schema, "release.branch", "se release")
-		return inTree(x, "se release", func(end ender) cli.Answer { return toRelease(end, x, schema, t, main, branch, remote, verify) })
+		return inTree(x, "se release", func(end ender) cli.Answer { return l.toRelease(end, x, schema, t, main, branch, remote, verify) })
 	})
 }
 
@@ -95,7 +95,7 @@ func unmade(x sio.IO, untracked, dirty []string) (u, d []string, err error) {
 
 // toRelease does the push to release from the branch of the call. It leaves the release tree checked out: inTree checks
 // that branch out again.
-func toRelease(end ender, x sio.IO, schema state.Schema, t cli.Term, main, branch, remote string, verify Verify) cli.Answer {
+func (l Land) toRelease(end ender, x sio.IO, schema state.Schema, t cli.Term, main, branch, remote string, verify Verify) cli.Answer {
 	const again = "se release"
 	end.must(Machinery(x, verify), cli.Fail, errid.ChecksFailed, "cannot keep what SE found of its own files", "se release again")
 	// every refusal that needs no check comes first: it changes nothing
@@ -103,7 +103,7 @@ func toRelease(end ender, x sio.IO, schema state.Schema, t cli.Term, main, branc
 	end.git(err, "list the local changes", again)
 	untracked, dirty, err = unmade(x, untracked, dirty)
 	end.must(err, cli.Fail, errid.LandPutBack, "cannot take out the record of a release that was ended", "se release again")
-	end.when(len(dirty) > 0, cli.Refuse(errid.LandUncommitted, fmt.Sprintf("uncommitted changes in %d files (%s)", len(dirty), testsel.Brief(dirty)),
+	end.when(len(dirty) > 0, cli.Refuse(errid.LandUncommitted, fmt.Sprintf("uncommitted changes in %d files (%s)", len(dirty), words.Brief(dirty)),
 		"commit them and se push, or stash them, then se release"))
 	drafts := unkept(end, x, untracked) // the release tree does not show them
 	start, err := x.VCS.Branch()
@@ -167,13 +167,13 @@ func toRelease(end ender, x sio.IO, schema state.Schema, t cli.Term, main, branc
 	// the project settings and the defaults only (Q9); the findings of files that are gone close
 	run, err := checks.Release(x)
 	end.able(err, "check the release tree")
-	suite, err := testsel.All(x, files, tip)
+	suite, err := l.Tests.Suite(x, files, tip)
 	end.able(err, "run the release suite")
 	settings := state.OffDefault(x, schema)
-	open := openNow(end, x, files, suite.Found)
+	open := openNow(end, x, files, suite.Findings)
 	risks, err := raid.HighRisks(x.Files)
 	end.able(err, "read the RAID register")
-	items := report(version, kind, branch, main, since, suite, settings, risks, open)
+	items := report(version, kind, branch, main, since, suite.Result, settings, risks, open)
 	if x.OS != nil { // the operating system the suites ran on (F40)
 		name, _, err := x.OS.Name()
 		if err != nil {
@@ -190,7 +190,7 @@ func toRelease(end ender, x sio.IO, schema state.Schema, t cli.Term, main, branc
 		items = slices.Insert(items, 1, "steps not done: "+strings.Join(left, ", ")+"; the release may not do what the need says") // before what passes
 	}
 	if len(drafts) > 0 {
-		items = append(items, "not in it, for no step has ended with it: "+testsel.Brief(drafts))
+		items = append(items, "not in it, for no step has ended with it: "+words.Brief(drafts))
 	}
 	promised, err := wants(x, last)
 	end.able(err, "read what the release promises")
@@ -203,7 +203,7 @@ func toRelease(end ender, x sio.IO, schema state.Schema, t cli.Term, main, branc
 	if _, _, wrong := checkedRecord(version, branch, items); wrong != nil { // before the branch moves and the person is asked
 		return *wrong
 	}
-	a := testsel.Tell(cli.Result(""), suite)
+	a := cli.Answer{Warnings: suite.Warnings}
 	forward(end, x, branch, tip, again) // the release branch is prepared, also for a no (F15)
 	out, places := declared(end, x, schema)
 	by := ""         // who said yes, for the record: a release cannot be taken back
@@ -283,7 +283,7 @@ func openNow(end ender, x sio.IO, files []string, suite []api.Finding) []store.F
 	o, err := store.Open(x)
 	end.able(err, "read the open findings")
 	for _, f := range o.Findings { // the tests that did not run now: their findings replace the open ones (C32 error 2)
-		if f.Rule == testsel.NotRunRule {
+		if f.Rule == string(errid.TestNotRun) {
 			found = append(found, api.Closed(f.Rule, f.Path))
 		}
 	}
@@ -425,7 +425,7 @@ func bump(a, b [3]int) string {
 // release branch with the pushes to dev since the last tag, what passed, the tests run and reused, the languages
 // whose tests did not run (chk-042 switched off), the tests that skipped themselves, the project settings off their
 // defaults, the pushes to dev under chat settings and the open high risks.
-func report(version, kind, branch, main string, since []sio.Commit, suite testsel.Outcome, settings, risks []string, open []store.Finding) []string {
+func report(version, kind, branch, main string, since []sio.Commit, tests string, settings, risks []string, open []store.Finding) []string {
 	pushes := 0
 	var chat []string
 	for _, c := range since {
@@ -453,17 +453,8 @@ func report(version, kind, branch, main string, since []sio.Commit, suite testse
 		passes = "checks: " + counted(len(open), "open finding", "open findings") + ": " + strings.Join(each, ", ")
 	}
 	items := []string{fmt.Sprintf("%s (%s) on %s: %s to %s", version, kind, branch, counted(pushes, "push", "pushes"), main), passes}
-	if suite.Selected > 0 {
-		items = append(items, fmt.Sprintf("tests: %d run, %d reused (passed on the same files)", suite.Selected-suite.Reused, suite.Reused))
-	}
-	if only := suiteOnlyFailed(suite); len(only) > 0 { // the next se retro is an overhaul (F25)
-		items = append(items, "suite-only test failed: "+strings.Join(only, ", ")+"; overhaul due: run se retro")
-	}
-	if len(suite.NotRun) > 0 { // only when the person switched chk-042 off
-		items = append(items, "tests not run: "+strings.Join(suite.NotRun, ", "))
-	}
-	if suite.Skips != "" {
-		items = append(items, suite.Skips)
+	if tests != "" {
+		items = append(items, strings.Split(tests, "\n")...)
 	}
 	items = append(items,
 		"project settings off default: "+cmp.Or(strings.Join(settings, "; "), "none"),
@@ -493,13 +484,10 @@ func checkedRecord(version, branch string, items []string) (string, []byte, *cli
 	return p, b, nil
 }
 
-// refuseRelease refuses a release with open findings (F16: each with its cause), or a suite that failed or did not end, else answers Done.
-// Failed suite-only tests are logged as suite-only=<ids> on either refusal, so the next se retro is an overhaul (C32 use 5, F25).
-func refuseRelease(open []store.Finding, suite testsel.Outcome) cli.Answer {
-	var a cli.Answer
-	ids := suite.FailedIDs()
-	switch {
-	case len(open) > 0:
+// refuseRelease refuses a release with open findings (F16: each with its cause), or one that the suite stops, else answers Done.
+// What the log keeps of the suite, the failed suite-only tests, is in either refusal, so the next se retro is an overhaul (C32 use 5, F25).
+func refuseRelease(open []store.Finding, suite cli.Answer) cli.Answer {
+	if len(open) > 0 {
 		var each, fixes []string
 		for _, f := range open {
 			s := f.Rule + " " + f.Severity + " in " + at(f)
@@ -511,23 +499,9 @@ func refuseRelease(open []store.Finding, suite testsel.Outcome) cli.Answer {
 				fixes = append(fixes, f.Remedy)
 			}
 		}
-		a = cli.Refuse(errid.LandReleaseFindings, "no tag: "+counted(len(open), "open finding", "open findings")+": "+strings.Join(each, ", "),
-			strings.Join(fixes, "; ")+"; then se release").Log(fmt.Sprintf("findings=%d", len(open)))
-	case len(ids) > 0:
-		a = cli.Refuse(errid.TestselRed, fmt.Sprintf("the release suite failed: %d of %d tests (%s)", len(ids), suite.Selected, testsel.Brief(ids)),
-			"make them pass on a work branch, se push, then se release")
-	case len(suite.OverTime) > 0:
-		a = cli.Refuse(errid.TestselStopped, "the release suite did not end: "+strings.Join(suite.OverTime, "; "), testsel.OverTimeRemedy+"; then se release")
-	default:
-		return cli.Result("")
+		return cli.Refuse(errid.LandReleaseFindings, "no tag: "+counted(len(open), "open finding", "open findings")+": "+strings.Join(each, ", "),
+			strings.Join(fixes, "; ")+"; then se release").
+			Log(append([]string{fmt.Sprintf("findings=%d", len(open))}, suite.Details...)...)
 	}
-	if only := suiteOnlyFailed(suite); len(only) > 0 {
-		a = a.Log("suite-only=" + strings.Join(only, ","))
-	}
-	return a
-}
-
-// suiteOnlyFailed gives the failed tests that run only in the release suite.
-func suiteOnlyFailed(suite testsel.Outcome) []string {
-	return slices.DeleteFunc(suite.FailedIDs(), func(id string) bool { return !slices.Contains(suite.SuiteOnly, id) })
+	return cli.Answer{Kind: suite.Kind, Note: suite.Note, Details: suite.Details}
 }

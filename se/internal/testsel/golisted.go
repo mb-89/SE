@@ -61,15 +61,16 @@ const ListTurn = 2 * time.Minute
 
 // listing is an answer of go list, and the mark of the index before it.
 type listing struct {
-	mark         string
-	plain, mains map[string]goPackage
-	dirs         map[string]string
-	kept         bool // a run took it from an earlier one, and asked go nothing
+	mark  string
+	Plain map[string]goPackage `json:"plain"`
+	Mains map[string]goPackage `json:"mains"` // the test binaries: only what they build from
+	Dirs  map[string]string    `json:"dirs"`
+	kept  bool                 // a run took it from an earlier one, and asked go nothing
 }
 
 // packages is goPackages for the hook after the edit of the files edited: it starts go only when the listing that k
 // keeps does not hold.
-func (k *Kept) packages(x sio.IO, m string, edited []string) (plain, mains map[string]goPackage, dirs map[string]string, err error) {
+func (k *Kept) packages(x sio.IO, m string, edited []string) (listing, error) {
 	defer k.turn.Take(x.Clock, ListTurn)()
 	k.mu.Lock()
 	l, ok := k.by[m]
@@ -88,11 +89,11 @@ func (k *Kept) packages(x sio.IO, m string, edited []string) (plain, mains map[s
 	if !ok {
 		head, no := x.VCS.Tip("HEAD")
 		w := watch(x, m, nil)
-		if l.plain, l.mains, l.dirs, err = goPackages(x, m); err != nil {
+		if l, err = goPackages(x, m); err != nil {
 			k.mu.Lock()
 			delete(k.by, m)
 			k.mu.Unlock()
-			return nil, nil, nil, err
+			return l, err
 		}
 		if no == nil {
 			k.saving.Add(1)
@@ -109,7 +110,7 @@ func (k *Kept) packages(x sio.IO, m string, edited []string) (plain, mains map[s
 		k.by = map[string]listing{}
 	}
 	k.by[m] = l
-	return l.plain, l.mains, l.dirs, nil
+	return l, nil
 }
 
 // since asks the index of the workspace what changed after mark.
@@ -123,9 +124,9 @@ func since(x sio.IO, mark string) (items.Changes, error) {
 // files gives each file that a package or its tests are built from, with its package.
 func (l listing) files() map[string]string {
 	of := map[string]string{}
-	for ip, p := range l.plain {
+	for ip, p := range l.Plain {
 		for _, f := range slices.Concat(p.sources(), p.TestGoFiles, p.XTestGoFiles, p.TestEmbedFiles, p.XTestEmbedFiles) {
-			of[path.Join(l.dirs[ip], f)] = ip
+			of[path.Join(l.Dirs[ip], f)] = ip
 		}
 	}
 	return of
@@ -155,7 +156,7 @@ func (l listing) holds(x sio.IO, changed []string) bool {
 			if l.near(c, of) {
 				return false
 			}
-		case known && path.Ext(c) == ".go" && !l.plain[ip].same(x, l.dirs[ip], c):
+		case known && path.Ext(c) == ".go" && !l.Plain[ip].same(x, l.Dirs[ip], c):
 			return false
 		}
 	}
@@ -169,8 +170,8 @@ func (l listing) near(c string, of map[string]string) bool {
 	if _, known := of[c]; known || path.Ext(c) == ".go" && !slices.Contains(strings.Split(c, "/"), "testdata") {
 		return true
 	}
-	for ip, dir := range l.dirs {
-		if p := l.plain[ip]; path.Dir(c) == dir || (dir == "." || strings.HasPrefix(c, dir+"/")) && p.embeds() {
+	for ip, dir := range l.Dirs {
+		if p := l.Plain[ip]; path.Dir(c) == dir || (dir == "." || strings.HasPrefix(c, dir+"/")) && p.embeds() {
 			return true
 		}
 	}

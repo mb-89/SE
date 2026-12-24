@@ -26,7 +26,6 @@ import (
 	processpart "se/internal/process/part"
 	sedocpart "se/internal/sedoc/part"
 	"se/internal/state"
-	"se/internal/testsel"
 	"se/internal/testsel/part"
 	"se/internal/work"
 )
@@ -61,7 +60,7 @@ func clockPart(h host.Host) (func(), error) {
 
 // theSentinel gives the part of the sentinel, with its questions to the checks and to the tests.
 func theSentinel() sentinelpart.Part {
-	return sentinelpart.New(edits.NewIn, takes.LineTakes, testsel.ByHand, testsel.Instead)
+	return sentinelpart.New(edits.NewIn, takes.LineTakes, part.Tests{}.ByHand, part.Tests{}.Instead)
 }
 
 // merges says for the work whether a se push has the tree of the project with the files f and the Git g.
@@ -70,7 +69,10 @@ func merges(f sio.Files, g sio.VersionControl) work.Merges { return &state.Merge
 // agentCommands gives the hook door the commands of the command line that answer the events of a session.
 func agentCommands() agentpart.Commands {
 	top := func(mem *files.Memory, dir string) (string, bool) { g := vcs.In(mem, dir); return g.Dir, g.Known() }
-	return agentpart.Commands{Git: mygit.Of, Top: top, Desk: func() agentpart.Desk { return new(app.Desk) }, Prompt: app.PromptText, Used: app.Used, Passed: app.Passed, Foreign: sentinelpart.Foreign, Mark: items.Mark,
+	return agentpart.Commands{Git: mygit.Of, Top: top, Desk: func() agentpart.Desk {
+		_, soon := part.Tests{}.Edits()
+		return &app.Desk{Soon: soon}
+	}, Prompt: app.PromptText, Used: app.Used, Passed: app.Passed, Foreign: sentinelpart.Foreign, Mark: items.Mark,
 		ReleaseDue: func() func(x sio.IO) (bool, error) { return new(land.Waiting).ReleaseDue },
 		IO: func(mem *files.Memory, env map[string]string, top string) sio.IO {
 			return modules(top, env, new([]*vcs.Real), nil, mem, time.Time{})

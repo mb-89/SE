@@ -22,7 +22,7 @@ import (
 	"se/internal/private"
 	pub "se/internal/release"
 	"se/internal/state"
-	"se/internal/testsel"
+	"se/internal/testsel/words"
 )
 
 // What se release sends to the places of the project (CK5.6, F15.f): it builds and looks at all of it before it asks the
@@ -191,9 +191,9 @@ func (o *outgoing) run(end ender) {
 	if o.build == "" {
 		return
 	}
-	r, why := testsel.InShell(o.x, o.build)
+	r, why := words.InShell(o.x, o.build)
 	if why == "" && r.Exit != 0 {
-		why = fmt.Sprintf("it ended with exit %d: %s", r.Exit, testsel.LastLine(r.Stdout+"\n"+r.Stderr))
+		why = fmt.Sprintf("it ended with exit %d: %s", r.Exit, words.LastLine(r.Stdout+"\n"+r.Stderr))
 	}
 	if why != "" {
 		badBuild(end, "the build of the release failed: "+o.build+": "+why, "make it pass on a work branch, se push, then se release")
@@ -201,7 +201,7 @@ func (o *outgoing) run(end ender) {
 	untracked, changed, err := local(o.x.VCS)
 	end.git(err, "list the local changes", "se release")
 	if made := append(untracked, changed...); len(made) > 0 {
-		badBuild(end, "the build of the release changed files that Git takes: "+testsel.Brief(made), "name what the build makes in .gitignore, commit it, then se release")
+		badBuild(end, "the build of the release changed files that Git takes: "+words.Brief(made), "name what the build makes in .gitignore, commit it, then se release")
 	}
 }
 

@@ -20,6 +20,7 @@ import (
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
+	testselpart "se/internal/testsel/part"
 	side "se/internal/tools"
 )
 
@@ -122,7 +123,7 @@ func TestOffersAnswer(t *testing.T) {
 	withSideTool(t, &x)
 	run := func(stdin string, words ...string) string {
 		var out, errs strings.Builder
-		app.Run(words, strings.NewReader(stdin), &out, &errs, x)
+		app.Run(words, strings.NewReader(stdin), &out, &errs, x, testselpart.Tests{})
 		return out.String() + errs.String()
 	}
 	hosted := []string{"doc/create", "doc/patch", "doc/get", "doc/render", "notes/add", "notes/list", "notes/done", "pages/form", "pages/filled", "pages/snapshot"} // the module host and the store on disk

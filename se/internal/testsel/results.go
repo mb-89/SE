@@ -60,7 +60,12 @@ type Results struct {
 	At     string            `json:"at,omitempty"`
 	Code   string            `json:"code,omitempty"`
 	Traced map[string]string `json:"traced,omitempty"`
+	// Texts is the hash of the texts that the Go programs hold (textsSum): the pass of a test that reads one from the disk holds for them alone.
+	Texts string `json:"texts,omitempty"`
 }
+
+// besides is the rest of a pass that holds for the texts with this hash (Results.Texts), whatever the other files are.
+func besides(texts string) string { return "texts " + texts }
 
 // ResultsFor gives the results of the tree, kept in `.se/results/<tree>.json` (C41 results/1). A newer major is
 // refused (api.Newer); an older major, or a file with no format line, is read as it is.
@@ -88,10 +93,8 @@ func ResultsFor(f sio.Files, tree string) (Results, error) {
 // keepResults writes the results of their tree to `.se/results/<tree>.json` (C10, C41), only in an SE project
 // (C13). A pass or a fail kept before for the same tree stays when its test did not run now, and so does a pass that holds: the next result of the test
 // is held against it (markFlaky). A result with no hash of its inputs can say so of a pass only.
-func keepResults(x sio.IO, r Results) error { return keepSeen(x, r, nil) }
-
-// keepSeen is keepResults for a caller that knows already what the run saw (sees); nil: it is read here.
-func keepSeen(x sio.IO, r Results, s *sight) error {
+// s is what the run saw (sees); nil: it is read here.
+func keepResults(x sio.IO, r Results, s *sight) error {
 	if state.Mode(x) != "SE" {
 		return nil
 	}
@@ -101,6 +104,9 @@ func keepSeen(x sio.IO, r Results, s *sight) error {
 	}
 	last, err := ResultsFor(x.Files, r.Tree)
 	if err == nil {
+		if len(r.Tests) == 0 { // else nobody knows whether a test read the texts of the last run
+			r.Texts = last.Texts
+		}
 		for _, t := range last.Tests {
 			if (t.Result == "pass" || t.Result == "fail" && t.Inputs != "") && !now[t.ID] {
 				r.Tests = append(slices.Clip(r.Tests), t)
@@ -139,37 +145,25 @@ func keepOutput(x sio.IO, r Results) (string, error) {
 	return p, x.Files.Write(p, []byte(b.String()), owner)
 }
 
-// ResultsCall is the call E7.results_for {tree} (C10).
-func ResultsCall(x sio.IO, args json.RawMessage) (any, error) {
-	var a struct{ Tree string }
-	if err := json.Unmarshal(args, &a); err != nil || a.Tree == "" {
-		return nil, fmt.Errorf("results_for needs a tree")
-	}
-	return ResultsFor(x.Files, a.Tree)
-}
-
-// passed gives the passed results with inputs of every tree kept in .se/results/ (F15: a release suite reuses them),
-// each with its rest and without. A result that failed on the same files counts no pass, and a flaky one neither: the files
-// do not decide it.
-func passed(f sio.Files) map[pass]bool { return passedIn(runs(f)) }
-
 // pass is the pass of a test for its inputs, and with rest for the rest of the tree too.
 type pass struct{ id, inputs, rest string }
 
-// passedIn is passed of the kept runs.
+// passedIn gives the passed results with inputs of the kept runs (F15: a release suite reuses them),
+// each with its rest, with the texts of its run, and without. A result that failed on the same files counts no pass, and a flaky one neither: the files
+// do not decide it.
 func passedIn(kept []Results) map[pass]bool {
 	out := map[pass]bool{}
 	var failed []pass
 	for _, r := range kept {
 		for _, t := range r.Tests {
 			p := pass{t.ID, t.Inputs, t.Rest}
-			alone := pass{id: t.ID, inputs: t.Inputs}
+			alone, texts := pass{id: t.ID, inputs: t.Inputs}, pass{t.ID, t.Inputs, besides(r.Texts)}
 			switch {
 			case t.Inputs == "":
 			case t.Result == "fail" || t.Flaky:
-				failed = append(failed, p, alone)
+				failed = append(failed, p, alone, texts)
 			case t.Result == "pass":
-				out[p], out[alone] = true, true
+				out[p], out[alone], out[texts] = true, true, true
 			}
 		}
 	}

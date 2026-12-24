@@ -1,8 +1,7 @@
-package testsel
-
-// mutate.go gives the breaks of a Go package: small faults, each behind a number, all in one build. A break is on
+// Package breaks gives the breaks of a Go package: small faults, each behind a number, all in one build. A break is on
 // only when the process has its number in the environment (mutaterun.go), so one build tries them all, one at a time.
 // It inserts text only and no line break: each line keeps its number.
+package breaks
 
 import (
 	"fmt"
@@ -16,19 +15,16 @@ import (
 	"strings"
 )
 
-// mutateVersion is part of the key of each kept try: a change of the breaks or of the driver makes it a new one.
-const mutateVersion = "mutate/4"
-
 // Break is one fault put into the function Func ("Name" or "Type.Name") of the file File.
 type Break struct {
 	File, Func string
 	Line       int
 	What       string // what the fault does: "gives nothing", "the condition is never true: v > n"
-	id         string // its name in the kept tries: the same as long as the function is the same
-	n          int    // its number in the build
+	ID         string // its name in the kept tries: the same as long as the function is the same
+	N          int    // its number in the build
 }
 
-// breakFunc is the switch each break asks, and breakField gives a value or, with the break on, none: functions that mutateSwitch
+// breakFunc is the switch each break asks, and breakField gives a value or, with the break on, none: functions that Switch
 // adds to the package.
 const (
 	breakFunc  = "seBreak"
@@ -46,9 +42,9 @@ type edit struct {
 	text string
 }
 
-// breaksOf gives the breaks of the files of one package (path -> source), in the order of the files, and the files
+// Of gives the breaks of the files of one package (path -> source), in the order of the files, and the files
 // with every break in, except those that leave out holds by id (they did not build).
-func breaksOf(files map[string][]byte, leaveOut map[string]bool) ([]Break, map[string][]byte, error) {
+func Of(files map[string][]byte, leaveOut map[string]bool) ([]Break, map[string][]byte, error) {
 	var all []Break
 	out := map[string][]byte{}
 	for _, p := range slices.Sorted(maps.Keys(files)) {
@@ -103,33 +99,33 @@ func (b *breaker) text(n ast.Node) string {
 	return s
 }
 
-// add notes a break of the kind at p and gives the call of its switch; false when it is left out.
-func (b *breaker) add(p token.Pos, kind, what string) (string, bool) {
+// add notes a break of the kind at p. put writes its edits with the call of its switch; a break that is left out gets none.
+func (b *breaker) add(p token.Pos, kind, what string, put func(on string)) {
 	key := b.path + " " + b.fn + " " + kind
 	b.seen[key]++
 	br := Break{File: b.path, Func: b.fn, Line: b.fset.Position(p).Line, What: what,
-		id: key + " " + strconv.Itoa(b.seen[key]), n: len(*b.all) + 1}
+		ID: key + " " + strconv.Itoa(b.seen[key]), N: len(*b.all) + 1}
 	*b.all = append(*b.all, br)
-	return fmt.Sprintf("%s(%d)", breakFunc, br.n), !b.leaveOut[br.id]
+	if !b.leaveOut[br.ID] {
+		put(fmt.Sprintf("%s(%d)", breakFunc, br.N))
+	}
 }
+
+// put inserts text at p.
+func (b *breaker) put(p token.Pos, text string) { b.edits = append(b.edits, edit{b.offset(p), text}) }
 
 // function gives the breaks of one function: it gives nothing at once, it says true at once, a condition that is
 // always or never true, a call or the write of a field that is left out, and a copy that loses a field.
 func (b *breaker) function(fn *ast.FuncDecl) {
 	b.fn = funcName(fn)
-	in := b.offset(fn.Body.Lbrace) + 1
-	if types, ok := b.results(fn); ok && !givesNothing(fn.Body) {
+	if kinds, ok := b.results(fn); ok && !givesNothing(fn.Body) {
 		back := "return"
-		for i, t := range types {
-			back += sep(i) + "*new(" + t + ")"
+		if len(kinds) > 0 {
+			back += " *new(" + strings.Join(kinds, "), *new(") + ")"
 		}
-		if on, ok := b.add(fn.Pos(), "nothing", "gives nothing at once"); ok {
-			b.edits = append(b.edits, edit{in, " if " + on + " { " + back + " };"})
-		}
-		if len(types) == 1 && types[0] == "bool" && !gives(fn.Body, "true") {
-			if on, ok := b.add(fn.Pos(), "true", "says true at once"); ok {
-				b.edits = append(b.edits, edit{in, " if " + on + " { return true };"})
-			}
+		b.add(fn.Pos(), "nothing", "gives nothing at once", func(on string) { b.put(fn.Body.Lbrace+1, " if "+on+" { "+back+" };") })
+		if len(kinds) == 1 && kinds[0] == "bool" && !gives(fn.Body, "true") {
+			b.add(fn.Pos(), "true", "says true at once", func(on string) { b.put(fn.Body.Lbrace+1, " if "+on+" { return true };") })
 		}
 	}
 	ast.Inspect(fn.Body, func(n ast.Node) bool {
@@ -159,28 +155,22 @@ func (b *breaker) function(fn *ast.FuncDecl) {
 
 // condition gives the two breaks of a condition.
 func (b *breaker) condition(e ast.Expr) {
-	what := b.text(e)
-	always, okA := b.add(e.Pos(), "always", "the condition is always true: "+what)
-	never, okN := b.add(e.Pos(), "never", "the condition is never true: "+what)
 	before, after := "(", ")"
-	if okA {
-		after += " || " + always
-	}
-	if okN {
-		before, after = "("+before, after+") && !"+never
-	}
-	b.edits = append(b.edits, edit{b.offset(e.Pos()), before}, edit{b.offset(e.End()), after})
+	b.add(e.Pos(), "always", "the condition is always true: "+b.text(e), func(on string) { after += " || " + on })
+	b.add(e.Pos(), "never", "the condition is never true: "+b.text(e), func(on string) { before, after = "("+before, after+") && !"+on })
+	b.put(e.Pos(), before)
+	b.put(e.End(), after)
 }
 
 // copied gives the break of a field that a value takes from another one, as Clock: r.Clock: the copy loses it.
 func (b *breaker) copied(kv *ast.KeyValueExpr) {
 	key, isName := kv.Key.(*ast.Ident)
 	from, isField := kv.Value.(*ast.SelectorExpr)
-	if !isName || !isField || from.Sel.Name != key.Name {
-		return
-	}
-	if on, ok := b.add(kv.Pos(), "field", "the copy loses the field: "+b.text(kv)); ok {
-		b.edits = append(b.edits, edit{b.offset(from.Pos()), breakField + "(" + on + ", "}, edit{b.offset(from.End()), ")"})
+	if isName && isField && from.Sel.Name == key.Name {
+		b.add(kv.Pos(), "field", "the copy loses the field: "+b.text(kv), func(on string) {
+			b.put(from.Pos(), breakField+"("+on+", ")
+			b.put(from.End(), ")")
+		})
 	}
 }
 
@@ -198,22 +188,19 @@ func writesField(a *ast.AssignStmt) bool {
 // calls gives a break for each call among the statements whose results nobody takes, and for each write of a field: it is left out.
 func (b *breaker) calls(list []ast.Stmt) {
 	for _, s := range list {
-		if a, ok := s.(*ast.AssignStmt); ok && writesField(a) {
-			if on, ok := b.add(s.Pos(), "write", "leaves out the write: "+b.text(a)); ok {
-				b.edits = append(b.edits, edit{b.offset(s.Pos()), "if !" + on + " { "}, edit{b.offset(s.End()), " }"})
+		leaveOut := func(on string) {
+			b.put(s.Pos(), "if !"+on+" { ")
+			b.put(s.End(), " }")
+		}
+		switch s := s.(type) {
+		case *ast.AssignStmt:
+			if writesField(s) {
+				b.add(s.Pos(), "write", "leaves out the write: "+b.text(s), leaveOut)
 			}
-			continue
-		}
-		x, ok := s.(*ast.ExprStmt)
-		if !ok {
-			continue
-		}
-		call, ok := x.X.(*ast.CallExpr)
-		if !ok || slices.Contains(plainCalls(), called(call)) {
-			continue
-		}
-		if on, ok := b.add(s.Pos(), "call", "leaves out the call: "+b.text(call)); ok {
-			b.edits = append(b.edits, edit{b.offset(s.Pos()), "if !" + on + " { "}, edit{b.offset(s.End()), " }"})
+		case *ast.ExprStmt:
+			if call, ok := s.X.(*ast.CallExpr); ok && !slices.Contains(plainCalls(), called(call)) {
+				b.add(s.Pos(), "call", "leaves out the call: "+b.text(call), leaveOut)
+			}
 		}
 	}
 }
@@ -264,26 +251,16 @@ func (b *breaker) results(fn *ast.FuncDecl) ([]string, bool) {
 
 // funcName gives "Name", or "Type.Name" of a method.
 func funcName(fn *ast.FuncDecl) string {
-	if fn.Recv == nil || len(fn.Recv.List) == 0 {
-		return fn.Name.Name
+	name := ""
+	if fn.Recv != nil && len(fn.Recv.List) > 0 {
+		ast.Inspect(fn.Recv.List[0].Type, func(n ast.Node) bool { // the first word: a type parameter stands behind it
+			if t, ok := n.(*ast.Ident); ok && name == "" {
+				name = t.Name + "."
+			}
+			return true
+		})
 	}
-	t := fn.Recv.List[0].Type
-	for {
-		switch x := t.(type) {
-		case *ast.StarExpr:
-			t = x.X
-			continue
-		case *ast.IndexExpr:
-			t = x.X
-			continue
-		case *ast.IndexListExpr:
-			t = x.X
-			continue
-		case *ast.Ident:
-			return x.Name + "." + fn.Name.Name
-		}
-		return fn.Name.Name
-	}
+	return name + fn.Name.Name
 }
 
 // givesNothing says whether the body does nothing but give the zero value of each result: a break of it is no fault.
@@ -341,8 +318,8 @@ func funcTexts(p string, src []byte) map[string]string {
 	return out
 }
 
-// packageName gives the name in the package line of the source.
-func packageName(p string, src []byte) (string, error) {
+// PackageName gives the name in the package line of the source.
+func PackageName(p string, src []byte) (string, error) {
 	f, err := parser.ParseFile(token.NewFileSet(), p, src, parser.PackageClauseOnly)
 	if err != nil {
 		return "", err
@@ -356,8 +333,8 @@ const (
 	reachedVar = "SE_BREAK_REACHED"
 )
 
-// mutateSwitch is the file that a package with n breaks gets: the switch, and the note of the breaks a run reaches.
-func mutateSwitch(pkg string, n int) []byte {
+// Switch is the file that a package with n breaks gets: the switch, and the note of the breaks a run reaches.
+func Switch(pkg string, n int) []byte {
 	return []byte(strings.NewReplacer("PKG", pkg, "SIZE", strconv.Itoa(n+1), "BREAKVAR", breakVar, "REACHEDVAR", reachedVar,
 		"SWITCH", breakFunc, "FIELD", breakField).Replace(`package PKG
 
@@ -392,23 +369,23 @@ func FIELD[T any](on bool, v T) (none T) {
 `))
 }
 
-// mutateDriver is the test file that a package with tests gets for one run: a test that runs the test binary itself. It
+// Driver is the test file that a package with tests gets for one run: a test that runs the test binary itself. It
 // first runs each test with no break, to see which breaks it reaches: beside a copy of itself and other tests, and when
 // that fails, with nothing beside it (a fixed port). Then it runs each break with only the tests that reach it. A break
 // is caught when a test fails with it and then passes without it: else something else failed it (a full disk, a file
 // that a break took away), and the break counts as not tried. A slow test of many cases counts as its cases
 // ("TestCases/C04.u2"): a break then runs only the cases that reach it. plan is the JSON of a mutatePlan; the answer
-// is one line with the mark mutateMark and the JSON of a mutateRan.
-func mutateDriver(pkg string, plan []byte) []byte {
+// is one line with the mark Mark and the JSON of a mutateRan.
+func Driver(pkg string, plan []byte) []byte {
 	return []byte(strings.NewReplacer("PKG", pkg, "PLAN", strconv.Quote(string(plan)), "BREAKVAR", breakVar, "REACHEDVAR", reachedVar,
-		"MARK", mutateMark).Replace(driverText))
+		"MARK", Mark).Replace(driverText))
 }
 
-// mutateMark starts the answer line of the driver.
-const mutateMark = "se-breaks: "
+// Mark starts the answer line of the driver.
+const Mark = "se-breaks: "
 
-// driverTest is the name of the driver's test.
-const driverTest = "TestSEBreaks"
+// DriverTest is the name of the driver's test.
+const DriverTest = "TestSEBreaks"
 
 const driverText = `package PKG
 
@@ -612,8 +589,8 @@ func TestSEBreaks(t *setesting.T) {
 }
 `
 
-// touchedFuncs gives the functions of the file p that differ between two sources, as "<file>::<Func>".
-func touchedFuncs(p string, before, now []byte) map[string]bool {
+// Touched gives the functions of the file p that differ between two sources, as "<file>::<Func>".
+func Touched(p string, before, now []byte) map[string]bool {
 	out, old := map[string]bool{}, funcTexts(p, before)
 	for name, text := range funcTexts(p, now) {
 		if old[name] != text {
@@ -623,14 +600,6 @@ func touchedFuncs(p string, before, now []byte) map[string]bool {
 	return out
 }
 
-// switchFile and driverFile are the names of the two files a run adds to a package; no file has them on disk.
-func switchFile(dir string) string { return path.Join(dir, "se_breaks_switch.go") }
-func driverFile(dir string) string { return path.Join(dir, "se_breaks_test.go") }
-
-// sep gives what stands before the i-th value of a return.
-func sep(i int) string {
-	if i == 0 {
-		return " "
-	}
-	return ", "
-}
+// SwitchFile and DriverFile are the names of the two files a run adds to a package; no file has them on disk.
+func SwitchFile(dir string) string { return path.Join(dir, "se_breaks_switch.go") }
+func DriverFile(dir string) string { return path.Join(dir, "se_breaks_test.go") }

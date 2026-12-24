@@ -97,14 +97,14 @@ func TestRealAKeptGoListIsThatOfGo(t *testing.T) {
 		was, k := starts, new(Kept)
 		var got, want listing
 		var gotErr, wantErr error
-		got.plain, got.mains, got.dirs, gotErr = k.packages(x, ".", nil)
+		got, gotErr = k.packages(x, ".", nil)
 		k.saving.Wait()
 		started = starts != was
-		want.plain, want.mains, want.dirs, wantErr = goPackages(x, ".")
+		want, wantErr = goPackages(x, ".")
 		if (gotErr == nil) != (wantErr == nil) {
 			t.Fatalf("%s: %v; go says %v", what, gotErr, wantErr)
 		}
-		a, b := plainJSON(t, got.toKeep()), plainJSON(t, want.toKeep())
+		a, b := plainJSON(t, got), plainJSON(t, want)
 		if a != b {
 			t.Fatalf("%s:\n%s\ngo says\n%s", what, a, b)
 		}
@@ -113,17 +113,17 @@ func TestRealAKeptGoListIsThatOfGo(t *testing.T) {
 	command := func(what string) { // as se test and se push ask, with what the step before kept
 		t.Helper()
 		s, err := selection{}, error(nil)
-		if s.loose, s.whole, s.tree, s.differ, err = treeHashes(x); err != nil {
+		if s.treeSum, err = treeHashes(x); err != nil {
 			t.Fatal(err)
 		}
 		var got, want listing
 		var gotErr, wantErr error
 		got, gotErr = s.listed(x, ".")
-		want.plain, want.mains, want.dirs, wantErr = goPackages(x, ".")
+		want, wantErr = goPackages(x, ".")
 		if (gotErr == nil) != (wantErr == nil) {
 			t.Fatalf("a command, %s: %v; go says %v", what, gotErr, wantErr)
 		}
-		if a, b := plainJSON(t, got.toKeep()), plainJSON(t, want.toKeep()); a != b {
+		if a, b := plainJSON(t, got), plainJSON(t, want); a != b {
 			t.Fatalf("a command, %s:\n%s\ngo says\n%s", what, a, b)
 		}
 	}
@@ -195,7 +195,7 @@ func TestRealAKeptGoListIsThatOfGo(t *testing.T) {
 		t.Helper()
 		was, s := starts, selection{}
 		var err error
-		if s.loose, s.whole, s.tree, s.differ, err = treeHashes(x); err != nil {
+		if s.treeSum, err = treeHashes(x); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := s.listed(x, "."); err != nil {
@@ -229,7 +229,7 @@ func TestRealAKeptGoListIsThatOfGo(t *testing.T) {
 	put("go.mod", "module m\n\ngo 1.24\n")
 	for range 2 {
 		k := new(Kept)
-		if _, _, _, err := k.packages(x, ".", []string{"go.mod"}); err != nil {
+		if _, err := k.packages(x, ".", []string{"go.mod"}); err != nil {
 			t.Fatal(err)
 		}
 		k.saving.Wait()

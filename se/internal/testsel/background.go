@@ -130,15 +130,23 @@ func (b *Background) Minute(m Mode) ([]string, []api.Finding) {
 	}
 	now := b.x.Clock.Now()
 	var quiet, busy []string
-	gos := slices.DeleteFunc(slices.Clone(changed), func(p string) bool { return language(p) != "go" })
-	b.look(changed, gos, now)
+	gos := slices.DeleteFunc(slices.Clone(changed), func(p string) bool { return Language(p) != "go" })
+	seen := map[string]touch{} // a file that is no longer changed is forgotten
 	for _, p := range gos {
-		if now.Sub(b.seen[p].at) >= m.Quiet {
+		h := "gone"
+		if data, err := b.x.Files.Read(p); err == nil {
+			h = hash(data)
+		}
+		if seen[p] = b.seen[p]; seen[p].hash != h { // a file not seen yet has no hash
+			seen[p] = touch{hash: h, at: now}
+		}
+		if now.Sub(seen[p].at) >= m.Quiet {
 			quiet = append(quiet, p)
 		} else {
 			busy = append(busy, p)
 		}
 	}
+	b.seen = seen
 	if len(quiet) == 0 {
 		return nil, nil
 	}
@@ -163,44 +171,13 @@ func (b *Background) Minute(m Mode) ([]string, []api.Finding) {
 	return ids, nil
 }
 
-// hash gives the hash of the content of the file p; a file that is gone has the hash "gone".
-func (b *Background) hash(p string) string {
-	data, err := b.x.Files.Read(p)
-	if err != nil {
-		return "gone"
-	}
-	return hash(data)
-}
-
 // open gives the ids of the open tests that the files ps affect: no pass kept for their inputs now.
 func (b *Background) open(ps []string) []string {
-	r, err := goTests(b.x, selection{changed: ps, fresh: true, work: true, dry: true, passed: passed(b.x.Files)})
+	r, err := goTests(b.x, selection{changed: ps, fresh: true, work: true, dry: true, passed: passedIn(runs(b.x.Files))})
 	if err != nil {
 		return nil
 	}
-	var ids []string
-	for _, t := range r.tests {
-		if t.Result == "pending" {
-			ids = append(ids, t.ID)
-		}
-	}
-	slices.Sort(ids)
-	return slices.Compact(ids)
-}
-
-// look forgets the files seen that are no longer changed, and notes for each of ps its content and when that content
-// was first seen.
-func (b *Background) look(changed, ps []string, now time.Time) {
-	for p := range b.seen {
-		if !slices.Contains(changed, p) {
-			delete(b.seen, p)
-		}
-	}
-	for _, p := range ps {
-		if h := b.hash(p); b.seen[p].hash != h { // a file not seen yet has no hash
-			b.seen[p] = touch{hash: h, at: now}
-		}
-	}
+	return slices.Compact(slices.Sorted(slices.Values(r.ids("pending"))))
 }
 
 // stateOf is one hash of the changed files seen, with their hashes: the state of the inputs.

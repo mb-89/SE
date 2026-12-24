@@ -150,7 +150,7 @@ func TestPrePushWithAFault(t *testing.T) {
 			if a := asked(d.Wrap(x), lineTo(t, x, branch, w.at.Refs["main"])); a.Kind == cli.Done && len(a.Warnings) == 0 {
 				t.Errorf("%s fails, and the push to %s goes with no word: %+v", d.Last, branch, a)
 			}
-		}, inLand)
+		}, inLand, inTests)
 	}
 	faults.Command(t, func(t *testing.T) (sio.IO, func(cli.Answer) error) {
 		x, _, g := world(t)
@@ -199,7 +199,7 @@ func TestTheQuestionAndTheBlessWithAFault(t *testing.T) {
 				}
 				return nil
 			}
-		}, func(x sio.IO) cli.Answer { a, _ := byAgent(x); return a }, inLand)
+		}, func(x sio.IO) cli.Answer { a, _ := byAgent(x); return a }, inLand, inTests)
 	}
 }
 
@@ -214,5 +214,5 @@ func TestNoFaultStretchesABless(t *testing.T) {
 		if a, _ := byAgent(d.Wrap(s.x)); tags() != 0 || len(s.bare.Tags) > 0 {
 			t.Errorf("%s fails, and the release goes out: %+v", d.Last, a)
 		}
-	}, inLand)
+	}, inLand, inTests)
 }

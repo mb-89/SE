@@ -1,7 +1,6 @@
 package testsel
 
 import (
-	"cmp"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -16,6 +15,8 @@ import (
 	"se/internal/checks/worktree"
 	sio "se/internal/io"
 	"se/internal/state"
+	"se/internal/testsel/goreport"
+	"se/internal/testsel/words"
 )
 
 // What the kept results say to the verdict per requirement (checks, chk-027): which
@@ -109,7 +110,7 @@ func HoldsCall(x sio.IO, args json.RawMessage) (any, error) {
 			if _, ok := out[t.ID]; !ok {
 				out[t.ID] = t.Result
 				for id, res := range t.Cases {
-					cases[id] = worse(cases[id], res)
+					cases[id] = goreport.Worse(cases[id], res)
 				}
 			}
 		}
@@ -124,28 +125,29 @@ func HoldsCall(x sio.IO, args json.RawMessage) (any, error) {
 		}
 	}
 	var open []string // the Go tests whose pass can hold for their inputs
-	wants := map[string]bool{}
-	for _, id := range a.Tests {
-		file, _, _ := strings.Cut(id, "::")
-		wants[id] = trace.CaseOf(id) != "" && (cases[id] == "" || cases[id] == "skip")
-		if out[id] == "" && language(file) == "go" {
+	ask := func(id string) {
+		if out[id] == "" && Language(fileOf(id)) == "go" && !slices.Contains(open, id) {
 			open = append(open, id)
 		}
 	}
+	wants := map[string]bool{}
+	for _, id := range a.Tests {
+		wants[id] = trace.CaseOf(id) != "" && (cases[id] == "" || cases[id] == "skip")
+		ask(id)
+	}
 	for _, r := range kept {
 		for _, t := range r.Tests {
-			file, _, _ := strings.Cut(t.ID, "::")
-			if out[t.ID] == "" && language(file) == "go" && !slices.Contains(open, t.ID) && slices.ContainsFunc(slices.Collect(maps.Keys(t.Cases)), func(id string) bool { return wants[id] }) {
-				open = append(open, t.ID)
+			if slices.ContainsFunc(slices.Collect(maps.Keys(t.Cases)), func(id string) bool { return wants[id] }) {
+				ask(t.ID)
 			}
 		}
 	}
 	if len(open) > 0 { // else go list is not needed: the usual case
 		r, err := goTests(x, selection{all: true, ask: Ask{Names: open}, reuse: true, work: true, dry: true, passed: passedIn(kept)})
 		if err != nil {
-			r.tests = nil // go does not run: its tests have no result
+			r.Tests = nil // go does not run: its tests have no result
 		}
-		for _, t := range r.tests {
+		for _, t := range r.Tests {
 			if _, ok := out[t.ID]; ok || t.Result != "pass" {
 				continue
 			}
@@ -166,36 +168,23 @@ func HoldsCall(x sio.IO, args json.RawMessage) (any, error) {
 // keptCases adds to cases what the newest kept pass of the test t for its inputs says of them. The table of the cases is no
 // input of the Go test, so a case that changed since has no result.
 func keptCases(x sio.IO, kept []Results, t Result, cases map[string]string) error {
-	i, j := -1, -1
-	for n, r := range kept {
-		if j = slices.IndexFunc(r.Tests, func(o Result) bool { return o.ID == t.ID && o.Inputs == t.Inputs && o.Result == "pass" }); j >= 0 {
-			i = n
-			break
+	for _, r := range kept {
+		j := slices.IndexFunc(r.Tests, func(o Result) bool { return o.ID == t.ID && o.Inputs == t.Inputs && o.Result == "pass" })
+		if j < 0 {
+			continue
 		}
-	}
-	if i < 0 || len(kept[i].Tests[j].Cases) == 0 {
-		return nil
-	}
-	now, _, err := looks.Serving(x)
-	if err != nil {
+		if len(r.Tests[j].Cases) == 0 {
+			return nil
+		}
+		now, _, err := looks.Serving(x)
+		for id, sum := range now {
+			if res := r.Tests[j].Cases[id]; res != "" && r.Traced[id] == sum {
+				cases[id] = goreport.Worse(cases[id], res)
+			}
+		}
 		return err
 	}
-	for id, sum := range now {
-		if res := kept[i].Tests[j].Cases[id]; res != "" && kept[i].Traced[id] == sum {
-			cases[id] = worse(cases[id], res)
-		}
-	}
 	return nil
-}
-
-// worse gives the result of a case that two runs gave a result: a fail wins, and a skip says nothing beside a pass.
-func worse(a, b string) string {
-	for _, r := range []string{"fail", "pass"} {
-		if a == r || b == r {
-			return r
-		}
-	}
-	return cmp.Or(a, b)
 }
 
 // Code is the hash of the files a test can depend on: every file of the tree but the pages, which hold no code, and
@@ -219,20 +208,19 @@ func Code(x sio.IO) (string, error) {
 // held gives the passes that hold after a run of pytest-testmon: it ran every test that the change touches and every
 // test that failed, so a test it left out keeps its last pass.
 func held(x sio.IO, now []Result) []string {
-	ran := map[string]bool{}
-	for _, t := range now {
-		ran[t.ID] = true
-	}
 	var out []string
 	known := map[string]bool{}
+	for _, t := range now {
+		known[t.ID] = true
+	}
 	for _, r := range runs(x.Files) {
 		for _, t := range r.Tests {
-			file, _, _ := strings.Cut(t.ID, "::")
-			if known[t.ID] || language(file) != "python" {
+			file := fileOf(t.ID)
+			if known[t.ID] || Language(file) != "python" {
 				continue
 			}
 			known[t.ID] = true
-			if _, err := x.Files.Read(file); err == nil && t.Result == "pass" && !ran[t.ID] {
+			if _, err := x.Files.Read(file); err == nil && t.Result == "pass" {
 				out = append(out, t.ID)
 			}
 		}
@@ -257,26 +245,18 @@ func (o Outcome) servedLines() []string {
 	}
 	var passed, failed, open []string
 	for _, r := range slices.Sorted(maps.Keys(of)) {
-		ran, pass, fail := 0, 0, 0
+		n := map[string]int{} // of each result, "" for a test that did not run
 		for _, id := range of[r] {
-			switch result[id] {
-			case "pass":
-				ran, pass = ran+1, pass+1
-			case "fail":
-				ran, fail = ran+1, fail+1
-			case "":
-			default:
-				ran++
-			}
+			n[result[id]]++
 		}
-		switch {
-		case ran == 0:
-		case fail > 0:
+		switch all := len(of[r]); {
+		case n[""] == all:
+		case n["fail"] > 0:
 			failed = append(failed, r)
-		case pass == len(of[r]):
+		case n["pass"] == all:
 			passed = append(passed, r)
 		default:
-			open = append(open, fmt.Sprintf("%s (%d of %d passed here)", r, pass, len(of[r])))
+			open = append(open, fmt.Sprintf("%s (%d of %d passed here)", r, n["pass"], all))
 		}
 	}
 	var out []string
@@ -285,7 +265,7 @@ func (o Outcome) servedLines() []string {
 		ids  []string
 	}{{"requirements that failed: ", failed}, {"requirements with every test passed: ", passed}, {"requirements with more tests: ", open}} {
 		if len(l.ids) > 0 {
-			out = append(out, l.says+Brief(l.ids))
+			out = append(out, l.says+words.Brief(l.ids))
 		}
 	}
 	if len(open) > 0 {

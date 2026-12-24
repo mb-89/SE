@@ -26,12 +26,15 @@ import (
 // inLand has the fault tests fail a call below each line of this package, not one of each kind alone.
 const inLand = "se/internal/land"
 
+// inTests is the package that asks the tests for a push and a release.
+const inTests = "se/internal/testsel/part"
+
 // lines is inLand for a push and a release, which fail at each call with SE_REAL=1.
 func lines() []string {
 	if os.Getenv("SE_REAL") == "1" {
 		return nil
 	}
-	return []string{inLand}
+	return []string{inLand, inTests}
 }
 
 // Whatever call fails during a push, the person reads it, has every change, and the next push does the whole job.
@@ -119,7 +122,7 @@ func redCommand() *programs.Fake {
 
 // faulty runs the command with each fault, once and for good.
 func faulty(t *testing.T, run func(t *testing.T, d *faults.Doors)) {
-	faults.Each(t, run, inLand)
+	faults.Each(t, run, inLand, inTests)
 	faults.Lasting(t, run)
 }
 

@@ -22,6 +22,7 @@ import (
 	"se/internal/io/vcs"
 	"se/internal/resolve"
 	"se/internal/runme"
+	testselpart "se/internal/testsel/part"
 )
 
 func main() {
@@ -32,7 +33,7 @@ func main() {
 	env := environment()
 	statedir.Leave(env)    // the setup is of the installed SE, whatever program started this one
 	var opened []*vcs.Real // the git modules: each keeps a git process for its reads, closed when SE stops (VC1.1)
-	code := runme.Run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr, modules(dir, env, &opened))
+	code := runme.Run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr, modules(dir, env, &opened), testselpart.Tests{})
 	for _, g := range opened {
 		_ = g.Close()
 	}
@@ -82,6 +83,7 @@ func modules(dir string, env map[string]string, opened *[]*vcs.Real) sio.IO {
 		Origin:   func(d string) (string, error) { return sio.Origin(&vcs.Real{Dir: d}) },
 		Temp:     os.TempDir(),
 		At:       func(d string) sio.IO { return modules(d, env, opened) },
+		Calls:    testselpart.Calls(),
 		Answers:  localdoor.Answers,
 	}
 }

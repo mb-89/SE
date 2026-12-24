@@ -8,6 +8,7 @@ import (
 
 	"se/internal/checks/trace"
 	sio "se/internal/io"
+	"se/internal/testsel/goreport"
 )
 
 // A table of cases is data (checks, cases.go), and a test of the project runs it: each case is a sub-test with the ID of the
@@ -31,7 +32,7 @@ func (r reader) casesOf(t Result, tests map[string]string) map[string]string {
 		}
 		res := t.Cases[id] // it is kept already
 		if res == "" {
-			if res = worse(t.Cases[name], t.Cases[subtest(name)]); res == "" || !r.reads(t.ID, strings.TrimSuffix(id, "::"+name)) {
+			if res = goreport.Worse(t.Cases[name], t.Cases[subtest(name)]); res == "" || !r.reads(t.ID, strings.TrimSuffix(id, "::"+name)) {
 				continue
 			}
 		}
@@ -45,14 +46,14 @@ func (r reader) casesOf(t Result, tests map[string]string) map[string]string {
 
 // reads says whether the code of the test names the table, or lies above it.
 func (r reader) reads(test, table string) bool {
-	file, _, _ := strings.Cut(test, "::")
+	file := fileOf(test)
 	dir := path.Dir(file)
 	if dir == "." || strings.HasPrefix(table, dir+"/") {
 		return true
 	}
 	from := []string{file}
-	if language(file) == "go" { // the package shares its code
-		from = goFiles(r.x, dir)
+	if Language(file) == "go" { // the package shares its code
+		from = GoFiles(r.x, dir)
 	}
 	for _, p := range from {
 		text, ok := r.texts[p]
@@ -73,8 +74,8 @@ func (r reader) reads(test, table string) bool {
 	return false
 }
 
-// goFiles gives the Go files of the folder.
-func goFiles(x sio.IO, dir string) []string {
+// GoFiles gives the Go files of the folder.
+func GoFiles(x sio.IO, dir string) []string {
 	names, _ := x.Files.List(dir)
 	var out []string
 	for _, n := range names {

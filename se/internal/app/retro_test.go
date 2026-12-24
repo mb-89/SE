@@ -331,13 +331,13 @@ func TestRetroAnswerIsNoShellCommand(t *testing.T) {
 // A project can drop the commands of the modules whose source it holds. The commands of the installed SE are not its to drop.
 func TestAProjectDropsItsOwnCommandsOnly(t *testing.T) {
 	x, tree := world(t, true)
-	if got := droppable(x); len(got) != 0 {
+	if got := droppable(x, theTests); len(got) != 0 {
 		t.Errorf("a project that uses SE: %+v; want none", got)
 	}
 	_ = tree.Seed("se/internal/sentinel/module.yaml", []byte("template: manifest/1\n"))
 	_ = tree.Seed("se/internal/work/module.yaml", []byte("template: manifest/1\n"))
 	sent := map[string]bool{}
-	for _, c := range droppable(x) {
+	for _, c := range droppable(x, theTests) {
 		sent[c.Name] = c.Sent
 	}
 	if s, ok := sent["trace"]; !ok || s {
@@ -355,7 +355,7 @@ func TestAProjectDropsItsOwnCommandsOnly(t *testing.T) {
 // The tool file of a project is its own to drop.
 func TestAProjectDropsItsToolFiles(t *testing.T) {
 	x, _ := withSample(t)
-	got := droppable(x)
+	got := droppable(x, theTests)
 	if len(got) == 0 {
 		t.Fatal("no command of the tool file")
 	}

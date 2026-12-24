@@ -17,6 +17,7 @@ import (
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
 	"se/internal/testsel"
+	"se/internal/testsel/part"
 )
 
 // What a person loses when a push or a release goes on where it must stop. se test --mutate found that no test saw
@@ -386,7 +387,7 @@ func TestReportSaysWhatIsOpen(t *testing.T) {
 		{[]store.Finding{f("chk-031", "warning")}, "checks: 1 open finding: chk-031 (warning)"},
 		{[]store.Finding{f("chk-029", "error"), f("chk-031", "warning")}, "checks: 2 open findings: chk-029 (error), chk-031 (warning)"},
 	} {
-		got := report("1.2.0", "minor", "release", "main", since, testsel.Outcome{}, nil, nil, c.open)
+		got := report("1.2.0", "minor", "release", "main", since, "", nil, nil, c.open)
 		want := []string{"1.2.0 (minor) on release: 2 pushes to main", c.want, "project settings off default: none",
 			"chat settings: ignored, checks run again with project settings",
 			"pushes to main under chat settings since the last tag: 1 (push 4: rule.chk-031.level=off)", "high risks: none"}
@@ -396,7 +397,7 @@ func TestReportSaysWhatIsOpen(t *testing.T) {
 	}
 	o := testsel.Outcome{SuiteOnly: []string{"m/a.TestBig"}, Skips: "1 test skipped itself: real git"}
 	o.Tests = []testsel.Result{{ID: "m/a.TestBig", Result: "fail"}}
-	got := strings.Join(report("1.2.0", "minor", "release", "main", nil, o, nil, nil, nil), "\n")
+	got := strings.Join(report("1.2.0", "minor", "release", "main", nil, part.Told(o).Result, nil, nil, nil), "\n")
 	if !strings.Contains(got, "\nsuite-only test failed: m/a.TestBig; overhaul due: run se retro\n1 test skipped itself: real git\n") {
 		t.Errorf("the suite: %s", got)
 	}

@@ -130,7 +130,7 @@ func (r *reads) still(x sio.IO) bool {
 
 // covers says whether r looked at each folder and each file of the project that the answer l names.
 func (r *reads) covers(l listing) bool {
-	for _, d := range l.dirs {
+	for _, d := range l.Dirs {
 		if !r.folders[d] {
 			return false
 		}
@@ -441,8 +441,8 @@ func (s goSet) context(x sio.IO) build.Context {
 // that has another text now, but the size and the time of before.
 func (l listing) agrees(x sio.IO, set goSet) bool {
 	c := set.context(x)
-	for ip, p := range l.plain {
-		dir := l.dirs[ip]
+	for ip, p := range l.Plain {
+		dir := l.Dirs[ip]
 		outer := p
 		outer.Name += "_test"
 		if !p.told(x, dir, slices.Concat(p.GoFiles, p.CgoFiles), p.Imports, p.EmbedPatterns) || !p.told(x, dir, p.TestGoFiles, p.TestImports, p.TestEmbedPatterns) ||

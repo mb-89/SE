@@ -323,7 +323,7 @@ func TestNoPushTakesAListOfAMovingTree(t *testing.T) {
 			} else {
 				quietIndex(t, x)
 				k := new(Kept)
-				if _, _, _, err := k.packages(x, ".", nil); err != nil {
+				if _, err := k.packages(x, ".", nil); err != nil {
 					t.Fatal(err)
 				}
 				k.saving.Wait()
@@ -344,12 +344,12 @@ func TestWhatGoAnsweredIsCheckedOnceMore(t *testing.T) {
 	}{
 		"all is as it was": {func(*files.Fake, *listing, *programs.Fake) {}, true},
 		"a package in a hidden folder": {func(_ *files.Fake, l *listing, _ *programs.Fake) {
-			l.dirs["m/h"] = ".local"
+			l.Dirs["m/h"] = ".local"
 		}, false},
 		"a file that nobody looked at": {func(_ *files.Fake, l *listing, _ *programs.Fake) {
-			a := l.plain["m/a"]
+			a := l.Plain["m/a"]
 			a.EmbedFiles = []string{".hidden"}
-			l.plain["m/a"] = a
+			l.Plain["m/a"] = a
 		}, false},
 		"the settings changed": {func(_ *files.Fake, _ *listing, p *programs.Fake) {
 			p.Teach(programs.Line("go", goEnvArgs()), sio.Result{Stdout: `{"GOVERSION": "go1.27.5", "GOFLAGS": "-tags=x"}`})
@@ -364,7 +364,7 @@ func TestWhatGoAnsweredIsCheckedOnceMore(t *testing.T) {
 	} {
 		x, tree, p, _ := goWorld(t)
 		p.Teach(programs.Line("go", goListArgs()), sio.Result{Stdout: namedList()})
-		l, err := asked(x, ".")
+		l, err := goPackages(x, ".")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -377,7 +377,7 @@ func TestWhatGoAnsweredIsCheckedOnceMore(t *testing.T) {
 	// go took the package from what it kept of another text with the same size and time: all looks as it was
 	x, tree, p, _ := goWorld(t)
 	p.Teach(programs.Line("go", goListArgs()), sio.Result{Stdout: namedList()})
-	l, err := asked(x, ".")
+	l, err := goPackages(x, ".")
 	if err != nil {
 		t.Fatal(err)
 	}

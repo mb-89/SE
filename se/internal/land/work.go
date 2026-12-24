@@ -11,18 +11,18 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/state"
-	"se/internal/testsel"
+	"se/internal/testsel/words"
 )
 
 // PushWork pushes the committed work of the project (push/package from a session with no package, and se push): on a work
 // branch as Push does, and in a project that se-flow manages on every branch. On the default branch, the work of a project that had no remote until now, it checks the
 // files that the remote lacks and pushes the branch. With no remote it says how to add one.
 // bump, "" for none, raises the version, on a work branch only.
-func PushWork(x sio.IO, schema state.Schema, bump string, verify Verify) cli.Answer {
-	return answered(func(end ender) cli.Answer { return pushWork(end, x, schema, bump, verify) })
+func (l Land) PushWork(x sio.IO, schema state.Schema, bump string, verify Verify) cli.Answer {
+	return answered(func(end ender) cli.Answer { return l.pushWork(end, x, schema, bump, verify) })
 }
 
-func pushWork(end ender, x sio.IO, schema state.Schema, bump string, verify Verify) cli.Answer {
+func (l Land) pushWork(end ender, x sio.IO, schema state.Schema, bump string, verify Verify) cli.Answer {
 	if state.Mode(x) != "SE" {
 		return state.Foreign(x, "SE does not push here", "push with git")
 	}
@@ -32,7 +32,7 @@ func pushWork(end ender, x sio.IO, schema state.Schema, bump string, verify Veri
 	flow := managed(end, x)
 	if err != nil || work != main || flow {
 		_ = checks.First(x, false) // Push refuses while the findings are not known, and names the check
-		a := Push(x, schema, bump, verify)
+		a := l.Push(x, schema, bump, verify)
 		if flow {
 			return left(x, a, remote, work, "next: "+state.HandIn)
 		}
@@ -106,7 +106,7 @@ func left(x sio.IO, a cli.Answer, remote, to, next string) cli.Answer {
 	}
 	files := "every file is committed"
 	if open := append(dirty, untracked...); len(open) > 0 {
-		files = "not committed, so not pushed: " + testsel.Brief(open)
+		files = "not committed, so not pushed: " + words.Brief(open)
 	}
 	a.Result = fmt.Sprintf("%s\n%s/%s holds every commit of %s; you are on %s; %s; %s",
 		strings.TrimSpace(a.Result), remote, to, work, work, files, next)
