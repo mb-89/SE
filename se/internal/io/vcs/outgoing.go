@@ -233,15 +233,13 @@ func (f *Fake) Outgoing(remote, ref string, most int, wanted func(string) bool) 
 			return nil, nil, err
 		}
 		s := sio.Sent{Commit: c}
-		var before []map[string]bool
+		had := map[string]bool{}
 		for _, p := range f.parents(id) {
-			had := map[string]bool{}
 			for path, b := range f.treeOf(p) {
 				for l := range strings.Lines(string(b)) {
 					had[path+"\x00"+strings.TrimSuffix(l, "\n")] = true
 				}
 			}
-			before = append(before, had)
 		}
 		tree := f.treeOf(id)
 		for _, path := range slices.Sorted(maps.Keys(tree)) {
@@ -249,7 +247,7 @@ func (f *Fake) Outgoing(remote, ref string, most int, wanted func(string) bool) 
 			for l := range strings.Lines(string(tree[path])) {
 				n++
 				l = strings.TrimSuffix(l, "\n")
-				if slices.ContainsFunc(before, func(had map[string]bool) bool { return had[path+"\x00"+l] }) {
+				if had[path+"\x00"+l] {
 					continue
 				}
 				if size += len(l) + 1; most > 0 && size > most {

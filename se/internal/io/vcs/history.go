@@ -24,20 +24,20 @@ func (r *Real) history(ref string, args ...string) (string, error) {
 // said gives the answer of git to args, ref and then more. No start of git tells that nothing is between a commit and
 // itself.
 func (r *Real) said(ref string, args, more []string) (string, error) {
-	ids, err := r.fixed(ref)
-	if err != nil {
-		return r.git("", slices.Concat(args, []string{ref}, more)...)
-	}
+	ids, no := r.fixed(ref)
 	if from, to, ok := strings.Cut(ids, ".."); ok && from == to {
 		return "", nil
 	}
-	cut, err := r.seen()
-	if err != nil {
-		return r.git("", slices.Concat(args, []string{ids}, more)...)
+	cut := ""
+	if no == nil {
+		ref = ids
+		cut, no = r.seen()
 	}
-	return r.remembered(asking(args, ids, cut, more), func() (string, error) {
-		return r.git("", slices.Concat(args, []string{ids}, more)...)
-	})
+	ask := func() (string, error) { return r.git("", slices.Concat(args, []string{ref}, more)...) }
+	if no != nil {
+		return ask()
+	}
+	return r.remembered(asking(args, ids, cut, more), ask)
 }
 
 // remembered gives the answer to asked (asking) that is kept, here or by another program, else the one of ask, which it keeps.
@@ -51,22 +51,18 @@ func (r *Real) remembered(asked string, ask func() (string, error)) (string, err
 		if !strings.Contains(asked, "\x00--since=") { // each such question is of another moment: nobody asks it again
 			file = r.toldFile(asked)
 		}
-		said, ok, err := "", false, error(nil)
-		if file != "" {
-			said, ok = readTold(file, asked)
-		}
+		said, ok := readTold(file, asked)
 		if !ok {
-			said, err = ask()
-			if err == nil && len(said) <= toldSize && file != "" {
-				writeTold(file, asked, said)
+			var err error
+			if said, err = ask(); err != nil || len(said) > toldSize {
+				return said, err
 			}
+			writeTold(file, asked, said)
 		}
-		if err == nil && len(said) <= toldSize {
-			k.mu.Lock()
-			defer k.mu.Unlock()
-			k.told = append(k.told[max(0, len(k.told)-toldMost+1):], answer{asked, said})
-		}
-		return said, err
+		k.mu.Lock()
+		defer k.mu.Unlock()
+		k.told = append(k.told[max(0, len(k.told)-toldMost+1):], answer{asked, said})
+		return said, nil
 	})
 }
 

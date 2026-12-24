@@ -53,11 +53,7 @@ const patience = 3 * time.Second
 // facts gives what this process knows of the repository of r: with a Memory, one for each Real of the same folder.
 func (r *Real) facts() *facts {
 	r.once.Do(func() {
-		if r.own != nil {
-			return
-		}
-		r.own = newFacts()
-		if r.Memory != nil {
+		if r.own = newFacts(); r.Memory != nil {
 			r.own = r.Memory.Beside(r.place(), func() any { return newFacts() }).(*facts)
 		}
 	})

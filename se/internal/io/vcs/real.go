@@ -344,16 +344,6 @@ func (r *Real) CommitEmpty(message string, trailers sio.Trailers) (string, error
 // format is the log format of a commit: id, date, author, message and trailers, each closed by \x1f.
 const format = "%H%x1f%aI%x1f%an <%ae>%x1f%B%x1f%(trailers:only,unfold)%x1f"
 
-// commitOf reads the fields of format, the id first.
-func commitOf(f []string) (sio.Commit, error) {
-	date, err := time.Parse(time.RFC3339, f[1])
-	if err != nil {
-		return sio.Commit{}, err
-	}
-	return sio.Commit{ID: strings.TrimSpace(f[0]), Date: date, Author: f[2], Message: strings.TrimSpace(f[3]),
-		Trailers: trailers(f[4])}, nil
-}
-
 func (r *Real) Log(ref string) ([]sio.Commit, error) { return r.LogSince(ref, time.Time{}) }
 
 // LogSince gives the commits of ref made at since or later (git log --since).
@@ -390,10 +380,11 @@ func (r *Real) commits(ref string, args ...string) ([]sio.Commit, error) {
 		if len(f) < 6 {
 			continue
 		}
-		c, err := commitOf(f)
+		date, err := time.Parse(time.RFC3339, f[1])
 		if err != nil {
 			return nil, err
 		}
+		c := sio.Commit{ID: strings.TrimSpace(f[0]), Date: date, Author: f[2], Message: strings.TrimSpace(f[3]), Trailers: trailers(f[4])}
 		changes, err := changesOf(f[5], "")
 		if err != nil {
 			return nil, err
@@ -599,19 +590,15 @@ func (r *Real) Head(ref string) (sio.Commit, error) {
 	} else if errors.Is(err, sio.ErrNotFound) && !isID(ref) { // of an ID git says what is wrong
 		return sio.Commit{}, err
 	}
-	out, err := r.said(cmp.Or(id, ref), []string{"log", "-1", "--format=" + format}, []string{"--"})
+	cs, err := r.commits(cmp.Or(id, ref), "log", "-1", "--format=%x1e"+format, "-z")
 	if err != nil {
 		return sio.Commit{}, noCommit(ref, err)
 	}
-	f := strings.Split(out, "\x1f")
-	if len(f) < 5 {
+	if len(cs) == 0 {
 		return sio.Commit{}, fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
 	}
-	c, err := commitOf(f)
-	if err == nil {
-		r.facts().keep(c.ID, object{Commit: c, sure: true})
-	}
-	return c, err
+	r.facts().keep(cs[0].ID, object{Commit: cs[0], sure: true})
+	return cs[0], nil
 }
 
 // Tip: see sio.VersionControl.
@@ -650,15 +637,14 @@ func (r *Real) index() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	for _, kv := range r.command(nil, nil, "diff").Env { // a hook of git can work on an index of its own
-		if p, ok := strings.CutPrefix(kv, "GIT_INDEX_FILE="); ok && p != "" {
-			if !filepath.IsAbs(p) {
-				p = filepath.Join(cmp.Or(h.top, r.Dir), p)
-			}
-			return p, nil
-		}
+	p := r.environment()["GIT_INDEX_FILE"] // a hook of git can work on an index of its own
+	if p == "" {
+		return filepath.Join(h.dir, "index"), nil
 	}
-	return filepath.Join(h.dir, "index"), nil
+	if !filepath.IsAbs(p) {
+		p = filepath.Join(cmp.Or(h.top, r.Dir), p)
+	}
+	return p, nil
 }
 
 // ownIndex gives git with a copy of the index, and the end of the copy. git diff writes the index again after an edit,

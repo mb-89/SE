@@ -63,12 +63,14 @@ type keptPlace struct {
 	Config        string
 }
 
-func keptPlaceOf(p place) (k keptPlace, ok bool) {
-	if p.dir == nil {
-		return k, false
+// keptPlaces gives the two places of h; false where the system tells no number, or a folder is not there.
+func keptPlaces(h home) (at, tree keptPlace, ok bool) {
+	if h.at.dir == nil || h.tree.dir == nil {
+		return at, tree, false
 	}
-	k = keptPlace{files.Number(p.dir), p.owner, p.config}
-	return k, k.Folder != 0
+	at = keptPlace{files.Number(h.at.dir), h.at.owner, h.at.config}
+	tree = keptPlace{files.Number(h.tree.dir), h.tree.owner, h.tree.config}
+	return at, tree, at.Folder != 0 && tree.Folder != 0
 }
 
 // keptFile gives the file of the answer for r; "" where nothing is kept, or where a variable tells git another repository.
@@ -121,9 +123,8 @@ func (r *Real) recalled(file string) (home, bool) {
 		return home{}, false
 	}
 	h := home{top: k.Top, dir: k.Git, common: k.Common, at: placeOf(k.Dir), tree: placeOf(k.Top)}
-	at, ok := keptPlaceOf(h.at)
-	tree, yes := keptPlaceOf(h.tree)
-	if !ok || !yes || at != k.At || tree != k.Tree || !between(k.Dir, k.Top) || stamp(h.dir) == "" || stamp(h.common) == "" {
+	at, tree, ok := keptPlaces(h)
+	if !ok || at != k.At || tree != k.Tree || !between(k.Dir, k.Top) || stamp(h.dir) == "" || stamp(h.common) == "" {
 		return home{}, false
 	}
 	return h, len(k.Settings) > 0 && asTheyWere(k.Settings)
@@ -133,10 +134,9 @@ func (r *Real) recalled(file string) (home, bool) {
 // write costs the next program its question.
 func (r *Real) remember(file string, h home) {
 	k := keptHome{keptHead: keptHead{keptVersion, time.Now()}, Dir: r.Dir, Top: h.top, Git: h.dir, Common: h.common, Settings: r.personal()}
-	var ok, yes bool
-	k.At, ok = keptPlaceOf(h.at)
-	k.Tree, yes = keptPlaceOf(h.tree)
-	if !ok || !yes || h.top == "" || !between(k.Dir, k.Top) || !sio.IsProject(files.Real{Root: h.top, Memory: r.Memory}) {
+	var ok bool
+	k.At, k.Tree, ok = keptPlaces(h)
+	if !ok || h.top == "" || !between(k.Dir, k.Top) || !sio.IsProject(files.Real{Root: h.top, Memory: r.Memory}) {
 		return
 	}
 	if b, err := json.Marshal(k); err == nil {
@@ -194,8 +194,11 @@ func (r *Real) toldFile(asked string) string {
 // toldEnding is the ending of the file of an answer on the history. The file holds the question first, then the answer.
 const toldEnding = ".told"
 
-// readTold gives the answer to asked that another program kept.
+// readTold gives the answer to asked that another program kept; the file "" keeps nothing.
 func readTold(file, asked string) (said string, ok bool) {
+	if file == "" {
+		return "", false
+	}
 	b, err := os.ReadFile(file)
 	if err != nil {
 		return "", false
@@ -208,6 +211,9 @@ func readTold(file, asked string) (said string, ok bool) {
 }
 
 func writeTold(file, asked, said string) {
+	if file == "" {
+		return
+	}
 	text := asked + "\x00\x00" + said
 	sum := sha256.Sum256([]byte(text))
 	_ = files.WritePrivate(file, append(sum[:], text...)) // else the next program asks git

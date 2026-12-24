@@ -146,7 +146,8 @@ func (k *kept) stop() error {
 // ask sends one command and reads its answer: the header, and with "contents" the object. A broken pipe restarts
 // the process once and asks again. Where git names no repository, the error is git's. A process that does not answer in
 // time is ended, so that the next ask gets a new one.
-func (k *kept) ask(r *Real, verb, obj string) (id, typ string, body []byte, err error) {
+func (r *Real) ask(verb, obj string) (id, typ string, body []byte, err error) {
+	k := &r.kept
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	defer k.used()
@@ -219,10 +220,6 @@ func (k *kept) once(verb, obj string) (id, typ string, body []byte, err error) {
 		body = body[:n]
 	}
 	return
-}
-
-func (r *Real) ask(verb, obj string) (string, string, []byte, error) {
-	return r.kept.ask(r, verb, obj)
 }
 
 // Close ends the kept process; a later read starts a new one. `se` main closes its module when it stops.
@@ -320,14 +317,11 @@ func (r *Real) filesAt(ref string) (out []string, err error) {
 	var walk func(tree, prefix string) error
 	walk = func(tree, prefix string) error {
 		oid, typ, b, err := r.ask("contents", tree)
-		if errors.Is(err, errMissing) {
+		if errors.Is(err, errMissing) || err == nil && typ != "tree" {
 			return fmt.Errorf("fatal: not a tree object: %s", ref)
 		}
 		if err != nil {
 			return err
-		}
-		if typ != "tree" {
-			return fmt.Errorf("fatal: not a tree object: %s", ref)
 		}
 		size := len(oid) / 2 // the bytes of an ID in a tree: 20, or 32 in a SHA-256 repository
 		for len(b) > 0 {
