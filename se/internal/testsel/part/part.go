@@ -17,7 +17,7 @@ import (
 // an SE project it starts the element, which checks each file when it changes and tests the files once they are quiet.
 func Run(h module.Host) (func(), error) {
 	env := h.Env
-	h.Each(Checker(func(top string) (sio.IO, bool) { return workspaceIO(h.Memory, env, top) }, startChecks))
+	h.Each(Checker(func(top string) (sio.IO, bool) { return workspaceIO(h.Memory, env, top, h.Refused) }, startChecks))
 	return func() {}, nil
 }
 
@@ -35,9 +35,9 @@ func Checker(io func(top string) (sio.IO, bool), start func(top string, x sio.IO
 
 // workspaceIO gives the I/O modules of the workspace at top that the element needs, and whether it is an SE
 // project.
-func workspaceIO(mem *files.Memory, env map[string]string, top string) (sio.IO, bool) {
+func workspaceIO(mem *files.Memory, env map[string]string, top string, told func(error)) (sio.IO, bool) {
 	x, ok := world.IO(mem, env, top)
-	x.Programs = programs.Real{Dir: top}
+	x.Programs, x.Refused = programs.Real{Dir: top}, told
 	x.Calls = sio.Calls{"E7.io_stale": testsel.IOStaleCall}
 	return x, ok
 }

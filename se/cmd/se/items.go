@@ -27,7 +27,7 @@ import (
 // itemsPart is the part of the module items: it runs the item index in each workspace (IT1.1, IT1.2), answers the requests
 // of items and follows the changes of the files.
 func itemsPart(h module.Host) (func(), error) {
-	h.Each(func(top string, hb sio.Hub) func() { return startItems(h.Memory, h.Env, top, hb, true) })
+	h.Each(func(top string, hb sio.Hub) func() { return startItems(h.Memory, h.Env, top, hb, true, h.Refused) })
 	return func() {}, nil
 }
 
@@ -61,7 +61,7 @@ func remembers(mem *files.Memory, name string) func(module.Part) module.Part {
 						stops[top] = mem.Keep(folder, name, top, resolve.BuiltinTable().Local, clock.Real{})
 					}
 				}
-				if stop := stops[top]; stop != nil && !sio.IsProject(disk(items.ModuleName, mem, h.Env, top)) { // the se.yaml of another tool
+				if stop := stops[top]; stop != nil && !sio.IsProject(disk(items.ModuleName, mem, h.Env, top, h.Refused)) { // the se.yaml of another tool
 					stop()
 					delete(stops, top)
 				}
@@ -84,7 +84,7 @@ func remembers(mem *files.Memory, name string) func(module.Part) module.Part {
 // startItems answers the requests of items on h for the workspace at top, and gives the stop. With watches the index
 // of an SE project starts at once, so that the first ask finds it warm; a folder that is no SE project gets its index
 // at the first ask, as no command of SE may come. A process with no daemon watches no files: it ends soon.
-func startItems(mem *files.Memory, env map[string]string, top string, h sio.Hub, watches bool) func() {
+func startItems(mem *files.Memory, env map[string]string, top string, h sio.Hub, watches bool, told func(error)) func() {
 	p, err := h.Port(items.ModuleName)
 	if err != nil {
 		return func() {}
@@ -95,14 +95,14 @@ func startItems(mem *files.Memory, env map[string]string, top string, h sio.Hub,
 	}
 	table, tree := resolve.BuiltinTable(), world.Disk(mem, env, top)
 	maps.Copy(tree.Rules.Owners, table.Items) // items/put writes these for their modules, and no other part does
-	fs, local := gate.For(items.ModuleName, sio.IO{Env: env, Files: files.Patient(tree)}).Files, table.Local
+	fs, local := gate.For(items.ModuleName, sio.IO{Env: env, Refused: told, Files: files.Patient(tree)}).Files, table.Local
 	owned, stopSteps := followSteps(p)
 	o := items.KeepOptions{Options: items.Options{Port: p, Tree: fs, Store: &lateStore{dir: folder, repo: top}, Root: top}, Clock: clock.Real{},
 		Also: func(p string) bool { return process.ModelFile(p) || owned(p) || p == state.UnderWayPath },
 		// The record of a se push tells the parts that wait for its end.
 		Local: func(p string) bool { return p != state.UnderWayPath && files.IsLocal(local, p) || files.IsTemp(p) }}
 	if watches {
-		o.Now = sio.IsProject(disk(items.ModuleName, mem, env, top)) // the start of the workspace waits for this one
+		o.Now = sio.IsProject(disk(items.ModuleName, mem, env, top, told)) // the start of the workspace waits for this one
 		o.Source = func() (sio.Watcher, error) {
 			w, err := watch.Open(top)
 			if err != nil {

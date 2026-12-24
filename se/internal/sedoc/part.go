@@ -18,12 +18,12 @@ import (
 // of doc/create, doc/patch, doc/get and doc/render in each workspace the hub opens (SET1.1, D1).
 func Run(h module.Host) (func(), error) {
 	env := h.Env
-	h.Each(func(top string, hb sio.Hub) func() { return start(h.Memory, env, top, hb) })
+	h.Each(func(top string, hb sio.Hub) func() { return start(h.Memory, env, top, hb, h.Refused) })
 	return func() {}, nil
 }
 
 // start starts sedoc on the bus h of the workspace at top and gives its stop.
-func start(mem *files.Memory, env map[string]string, top string, h sio.Hub) func() {
+func start(mem *files.Memory, env map[string]string, top string, h sio.Hub, told func(error)) func() {
 	p, err := h.Port(ModuleName)
 	if err != nil {
 		return func() {}
@@ -31,7 +31,7 @@ func start(mem *files.Memory, env map[string]string, top string, h sio.Hub) func
 	home := sio.Home(env)
 	owned := resolve.BuiltinTable() // the owned and local paths of the modules (MOD1.5)
 	fs := gate.Files(ModuleName, env, files.Real{Root: top, Rules: files.Rules{Owners: Owners(files.Owners(owned.Owners)), Local: owned.Local,
-		Temp: sio.Temp(env), Install: home + "/.se", Home: home}, Clock: clock.Real{}, Memory: mem})
+		Temp: sio.Temp(env), Install: home + "/.se", Home: home}, Clock: clock.Real{}, Memory: mem}, told)
 	stop, err := (&Service{Files: fs, Top: top, Clock: clock.Real{}, Std: std.FS, Changed: func() ([]string, error) { return changed(p) },
 		Permit: func(a *msg.Action) error { return permitted(p, a) }}).Serve(p)
 	if err != nil {

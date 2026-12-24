@@ -97,11 +97,12 @@ func TestWhatAPathIsOf(t *testing.T) {
 			t.Errorf("a project in the home folder: %s is of %s, want %s", p, got, want)
 		}
 	}
+	heard := 0
 	fs := disk.NewFake(disk.Rules{Install: "/h/.se", Home: "/h"})
 	if err := fs.Seed("/h/.se/lock", nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Files("log", map[string]string{"HOME": "/h"}, fs).Read("/h/.se/lock"); !Refused(err) {
+	if _, err := Files("log", map[string]string{"HOME": "/h"}, fs, func(error) { heard++ }).Read("/h/.se/lock"); !Refused(err) || heard != 1 {
 		t.Errorf("the log reads the installation: %v", err)
 	}
 }

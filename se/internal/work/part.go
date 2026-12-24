@@ -17,7 +17,7 @@ import (
 // queue that se-flow saved on this machine.
 func Run(h module.Host) (func(), error) {
 	h.Each(func(top string, hb sio.Hub) func() {
-		x := gate.For(ModuleName, sio.IO{Env: h.Env, Files: files.Real{Root: top, Clock: clock.Real{}, Memory: h.Memory}, VCS: &vcs.Real{Dir: top, Memory: h.Memory}})
+		x := gate.For(ModuleName, sio.IO{Env: h.Env, Refused: h.Refused, Files: files.Real{Root: top, Clock: clock.Real{}, Memory: h.Memory}, VCS: &vcs.Real{Dir: top, Memory: h.Memory}})
 		return start(&Module{Files: x.Files, Queue: SavedQueue(h.Memory, h.Env, top),
 			Merges: &pstate.Merges{Files: x.Files, Git: x.VCS}}, top, hb)
 	})

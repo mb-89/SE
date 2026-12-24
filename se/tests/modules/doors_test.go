@@ -24,6 +24,7 @@ func raw() map[string]string {
 		"internal/agent/part/door.go":   "which project a folder belongs to, before any module is asked",
 		"internal/agent/part/band.go":   "the same, for the folder above the projects",
 		"internal/agent/part/lsp.go":    "the same, for a file in the editor",
+		"internal/agent/part/part.go":   "the gate is two lines below",
 		"internal/agent/part/notes.go":  "the gate is at the end of the function",
 		"internal/pages/forms/part.go":  "whether obs is installed",
 		"internal/process/part/part.go": "one Git for all calls, which the part closes; the gate is around what it reads",

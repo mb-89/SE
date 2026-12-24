@@ -84,8 +84,8 @@ func Refused(err error) bool {
 	return errors.As(err, &r) && r.ID == errid.ModuleDoorUnnamed
 }
 
-// For gives the module of SE the doors of x that its manifest names.
-func For(module string, x sio.IO, told ...func(error)) sio.IO {
+// For gives the module of SE the doors of x that its manifest names. x.Refused hears each refusal.
+func For(module string, x sio.IO) sio.IO {
 	ms, _ := resolve.Load(resolve.Builtin()) // none: the module gets no door
 	var names map[string]string
 	for _, m := range ms {
@@ -93,12 +93,15 @@ func For(module string, x sio.IO, told ...func(error)) sio.IO {
 			names = m.IO
 		}
 	}
-	return Through(x, Of(module, names, told...))
+	if x.Refused == nil {
+		return Through(x, Of(module, names))
+	}
+	return Through(x, Of(module, names, x.Refused))
 }
 
-// Files gives the module of SE the files f of the user of env, as far as its manifest names them.
-func Files(module string, env map[string]string, f sio.Files) sio.Files {
-	return For(module, sio.IO{Env: env, Files: f}).Files
+// Files gives the module of SE the files f of the user of env, as far as its manifest names them. told hears each refusal.
+func Files(module string, env map[string]string, f sio.Files, told func(error)) sio.Files {
+	return For(module, sio.IO{Env: env, Files: f, Refused: told}).Files
 }
 
 // As gives the ability T that only the door of the real machine has, such as a lock that does not wait: through the gate, where

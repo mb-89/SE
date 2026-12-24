@@ -216,16 +216,16 @@ func seHub(env map[string]string, top string, static *hub.Static, mem *files.Mem
 		if hub.Off(env) { // the benchmark's run with the hub off (HUB1.3): route inside this process
 			b, err := hub.OpenSE(nil, clock.Real{}, env, top, c, hub.Options{Static: static})
 			if err == nil { // no daemon: this process runs the daemon's parts of one workspace itself (PS1.5)
-				startSettings(disk(settings.ModuleName, mem, env, top), b, clock.Real{})
+				startSettings(disk(settings.ModuleName, mem, env, top, nil), b, clock.Real{})
 				x := gate.For(process.ModuleName, sio.IO{Env: env, Files: world.Disk(mem, env, top), VCS: gitOf(mem, top)})
 				processpart.Steps(x.Files, x.VCS, b)
 				_, _ = hub.ServeServices(b, releases.This(), nil)
-				startVCRead(gitOf(mem, top), mem, env, top, b, vc.NewIDs())
+				startVCRead(gitOf(mem, top), mem, env, top, b, vc.NewIDs(), nil)
 				for _, a := range append(app.Answerers(), pagesAnswers(), helpAnswers()) {
-					startAnswers(mem, env, top, b, a)
+					startAnswers(mem, env, top, b, a, nil)
 				}
-				startItems(mem, env, top, b, false)
-				work.Start(top, disk(work.ModuleName, mem, env, top), b)
+				startItems(mem, env, top, b, false, nil)
+				work.Start(top, disk(work.ModuleName, mem, env, top, nil), b)
 			}
 			return b, err
 		}
@@ -249,7 +249,7 @@ func updatesPart(h module.Host, looked func()) (func(), error) {
 		return stop, nil
 	}
 	x := world.Installation(h.Env)
-	x.Programs = programs.Real{}
+	x.Programs, x.Refused = programs.Real{}, h.Refused
 	x = gate.For(install.ModuleName, x)
 	go func() {
 		for next := 5 * time.Second; ; next = updatesEvery { // the install that started this hub writes its record last
@@ -265,9 +265,10 @@ func updatesPart(h module.Host, looked func()) (func(), error) {
 	return stop, nil
 }
 
-// disk is, for the module, the files port of the repository at top, or of no repository when top is "".
-func disk(module string, mem *files.Memory, env map[string]string, top string) sio.Files {
-	return gate.Files(module, env, world.Disk(mem, env, top))
+// disk is, for the module, the files port of the repository at top, or of no repository when top is "". told hears each
+// refusal of the gate; nil in a process with no daemon.
+func disk(module string, mem *files.Memory, env map[string]string, top string, told func(error)) sio.Files {
+	return gate.Files(module, env, world.Disk(mem, env, top), told)
 }
 
 // guardHub keeps a hub on the machine while this program runs (hub.Guard).

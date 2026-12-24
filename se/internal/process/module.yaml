@@ -377,6 +377,8 @@ io: # each outside thing that the module reads or changes, and what for
   vcs: what the project holds and where its default branch is, to judge a tool call; se new makes the first commit
   history read-only: which steps a commit records, and what a push of the agent would bring
   home-folder read-only: the words of the person that must not leave the machine
+  go: whether se test can run the Go tests here, before a test command by hand is refused; it runs none
+  programs: the same of pytest and jest
 ports:
   steps: {port: out step, name: steps/resolved}
   gates: {port: out step, name: steps/gates}

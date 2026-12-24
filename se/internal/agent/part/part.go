@@ -48,12 +48,14 @@ type Desk interface {
 // hook asks the sentinel, and closes first.
 func Run(c Commands, socket *localdoor.Socket) module.Part {
 	return func(h module.Host) (func(), error) {
-		x := gate.For(agent.ModuleName, world.Installation(h.Env))
+		x := world.Installation(h.Env)
+		x.Refused = h.Refused
+		x = gate.For(agent.ModuleName, x)
 		above := &statusbar.Above{Files: x.Files, Path: x.Install + "/" + statusbar.FoldersFile, Door: socket.Port, Same: files.Same,
 			Date: func() string { return install.Date(x) }, On: func() bool { return install.Installed(x) },
 			News: socket.News}
 		h.Last(func() (func(), error) {
-			notes := c.bandNotes(h.Memory, h.Env, clock.Real{}, socket.Port)
+			notes := c.bandNotes(h.Memory, h.Env, clock.Real{}, socket.Port, h.Refused)
 			stop, err := c.openDoor(h, socket, above, notes)
 			band(h, notes, above) // after the door: the feed names the one that opened
 			return stop, err      // the socket stays open: after a crash of the hub the next one gets it (core.Revive)

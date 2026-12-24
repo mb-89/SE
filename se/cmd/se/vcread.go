@@ -20,7 +20,7 @@ func vcPart(h module.Host) (func(), error) {
 	ids := vc.NewIDs()
 	h.Each(func(top string, hb sio.Hub) func() {
 		g := gitOf(h.Memory, top)
-		return startVCRead(g, h.Memory, h.Env, top, hb, ids)
+		return startVCRead(g, h.Memory, h.Env, top, hb, ids, h.Refused)
 	})
 	return func() {}, nil
 }
@@ -32,13 +32,13 @@ func gitOf(mem *files.Memory, top string) *vcs.Real {
 
 // startVCRead answers vc/read and ids/take on h over the Git g and the files of the workspace at top, and gives the
 // stop, which closes g.
-func startVCRead(g *vcs.Real, mem *files.Memory, env map[string]string, top string, h sio.Hub, ids *vc.IDs) func() {
+func startVCRead(g *vcs.Real, mem *files.Memory, env map[string]string, top string, h sio.Hub, ids *vc.IDs, told func(error)) func() {
 	p, err := h.Port(vc.ModuleName)
 	if err != nil {
 		_ = g.Close()
 		return func() {}
 	}
-	x := gate.For(vc.ModuleName, sio.IO{Env: env, Files: world.Disk(mem, env, top), VCS: g})
+	x := gate.For(vc.ModuleName, sio.IO{Env: env, Refused: told, Files: world.Disk(mem, env, top), VCS: g})
 	stop, err := p.Answer("vc/read", func(ask msg.Message) ([]msg.Message, error) {
 		data, err := msg.Encode(ask)
 		if err != nil {

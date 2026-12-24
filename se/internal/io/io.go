@@ -627,6 +627,8 @@ type IO struct {
 	// (CK5.6). The folder is the root; it need not be there yet. nil where the caller hands none.
 	Folder     func(dir string) Files
 	Repository func(dir string) VersionControl
+	// Refused hears each door that a manifest does not name (se/internal/gate); nil: nobody does.
+	Refused func(error)
 	// Calls are the calls the elements offer each other (package api), built once by `se` main's app.
 	Calls Calls
 	// Copy is the folder of the copy of SE that runs (absolute): the folder above the folder of the se program. Its

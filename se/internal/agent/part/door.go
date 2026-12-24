@@ -48,7 +48,7 @@ func (c Commands) openDoor(h module.Host, socket *localdoor.Socket, above *statu
 	}
 	// The manifests load once, at the first call from a folder of no SE project.
 	foreign := sync.OnceValue(func() func(*msg.Action) *msg.Verdict {
-		return c.Foreign(gate.For(agent.ModuleName, sio.IO{Files: world.Disk(h.Memory, env, ""), Env: env}))
+		return c.Foreign(gate.For(agent.ModuleName, sio.IO{Files: world.Disk(h.Memory, env, ""), Env: env, Refused: h.Refused}))
 	})
 	at := func(cwd string) (bridgehead.Place, bool) {
 		if cwd == "" {
@@ -76,10 +76,10 @@ func (c Commands) openDoor(h module.Host, socket *localdoor.Socket, above *statu
 		if !ok && top == "" {
 			return bridgehead.Place{}, false
 		}
-		fs := gate.Files(agent.ModuleName, env, world.Disk(h.Memory, env, top))
+		fs := gate.Files(agent.ModuleName, env, world.Disk(h.Memory, env, top), h.Refused)
 		x := sync.OnceValue(func() sio.IO { // one for all events: its git module ends its process when nothing is read
 			x := c.IO(h.Memory, env, top)
-			x.Hub = nil
+			x.Hub, x.Refused = nil, h.Refused
 			if ok {
 				x.Hub = settings.Fresh(hb, agent.ModuleName, clock.Real{})
 			}

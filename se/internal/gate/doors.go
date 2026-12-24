@@ -502,7 +502,7 @@ func (g system) Packages() (map[string]string, error) {
 	return g.OS.Packages()
 }
 
-// programs is the door of the programs: one that starts and then breaks ends with exit 2 and its error on stderr.
+// programs is the door of the programs.
 type programs struct {
 	sio.Programs
 	may May
@@ -510,14 +510,14 @@ type programs struct {
 
 func (g programs) Run(name string, args []string, stdin string) (sio.Result, error) {
 	if err := g.may(Call{program(name), "Run of " + name, true}); err != nil {
-		return sio.Result{Exit: 2, Stderr: name + ": " + err.Error() + "\n"}, nil
+		return sio.Result{}, err
 	}
 	return g.Programs.Run(name, args, stdin)
 }
 
 func (g programs) Sealed(name string, args []string, stdin string) (sio.Result, error) {
 	if err := g.may(Call{program(name), "Run of " + name, true}); err != nil {
-		return sio.Result{Exit: 2, Stderr: name + ": " + err.Error() + "\n"}, nil
+		return sio.Result{}, err
 	}
 	return g.Programs.Sealed(name, args, stdin)
 }

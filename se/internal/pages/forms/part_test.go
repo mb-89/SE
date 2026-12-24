@@ -122,10 +122,10 @@ func TestARefusedStyleIsNoMissingStyle(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := frame.CheckStyle(gate.Files(pages.ModuleName, env, tree), sio.ObsStyle(env)); err != nil {
+	if err := frame.CheckStyle(gate.Files(pages.ModuleName, env, tree, nil), sio.ObsStyle(env)); err != nil {
 		t.Errorf("the pages cannot read their style: %v", err)
 	}
-	_, err := builder(frame.Frame{Files: gate.Files("log", env, tree), Style: sio.ObsStyle(env)}, func(string) bool { return true })(frame.Page{})
+	_, err := builder(frame.Frame{Files: gate.Files("log", env, tree, nil), Style: sio.ObsStyle(env)}, func(string) bool { return true })(frame.Page{})
 	if !gate.Refused(err) {
 		t.Errorf("a refused style: %v", err)
 	}

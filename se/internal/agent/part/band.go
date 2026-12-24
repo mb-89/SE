@@ -31,7 +31,7 @@ const (
 // is written. The notes name the port of the local door: the band asks there whether SE lives, so no write has to say it.
 func band(h module.Host, notes func(top string) func() statusbar.Notes, above *statusbar.Above) {
 	h.Each(func(top string, hb sio.Hub) func() {
-		fs := gate.Files(agent.ModuleName, h.Env, world.Disk(h.Memory, h.Env, top)) // once, not at each look: it parses the manifests of the modules
+		fs := gate.Files(agent.ModuleName, h.Env, world.Disk(h.Memory, h.Env, top), h.Refused) // once, not at each look: it parses the manifests of the modules
 		return feeder(clock.Real{}, notes, feedOf(fs, above.Left), above.Take)(top, hb)
 	})
 	_ = above.Start()
@@ -59,7 +59,7 @@ func below(h module.Host, above *statusbar.Above) func(event, cwd string) {
 		if len(names) == 0 {
 			return
 		}
-		list := gate.Files(agent.ModuleName, h.Env, files.Real{Root: folder, Memory: h.Memory})
+		list := gate.Files(agent.ModuleName, h.Env, files.Real{Root: folder, Memory: h.Memory}, h.Refused)
 		var ps []statusbar.Below
 		var se []string
 		all := sio.Below(list, func(string) bool { return true })

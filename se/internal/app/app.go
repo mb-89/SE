@@ -508,7 +508,8 @@ func hook(x sio.IO, cmd string, stdin io.Reader) (cli.Answer, string, sio.IO) {
 		x.Dir = ev.Cwd // a relative path of the event is the event's folder's (C29)
 	}
 	a := spoken(func(told func(error)) cli.Answer { // the module agent answers a hook event
-		return answer(gate.For("agent", x, told), ev, new(testsel.Kept))
+		x.Refused = told
+		return answer(gate.For("agent", x), ev, new(testsel.Kept))
 	})
 	if ev.Kind == "session-start" {
 		a.Result = strings.Trim(a.Result+"\n"+new(Desk).restored(x, ev).Notice, "\n")
