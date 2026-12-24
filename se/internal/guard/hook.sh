@@ -2,7 +2,8 @@
 # This hook is SE's: SE writes it at the start of a session, and only where the repository has none of its own.
 # It judges the act of an agent where Git does it. A normal act ends here with no start of a program, but for a push that
 # moves a branch of the remote: it asks Git whether it overwrites one.
-[ -n "$CLAUDE_CODE_CHILD_SESSION$CLAUDE_CODE_SESSION_ID" ] || exit 0 # the person's own terminal, and SE's own Git
+agent=$CLAUDE_CODE_SESSION_ID$CLAUDE_CODE_CHILD_SESSION # not CLAUDECODE: the terminal of an editor has it too
+[ -n "$agent" ] || exit 0 # the person's own terminal, and SE's own Git
 name=${0##*/} se=@se@
 ask() { # the sentinel of SE knows the rules and their levels; 1 is its refusal
   [ -x "$se" ] || { echo "se: not checked: SE is not there ($se), so git goes on; remedy: RUNME setup install" >&2; return 0; }

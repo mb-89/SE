@@ -209,7 +209,7 @@ func stripVars(c command) (command, map[string]string) {
 				vars[k] = v
 				c = c[1:]
 			case p == "env" && (w == "-" || w == "-i" || w == "--ignore-environment"):
-				for _, n := range sio.AgentVars() {
+				for _, n := range sio.Marks() {
 					vars[n] = ""
 				}
 				c = c[1:]
