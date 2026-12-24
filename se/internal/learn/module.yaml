@@ -154,7 +154,7 @@ rules:
   - id: lrn-007
     name: notes.person-only
     description: The list of your open notes is for you alone. An agent does not read it.
-    remedy: type se note list in a terminal of your own; se status N gives their number
+    remedy: the person runs se note list in a terminal of their own; se status N gives their number
     level: error
     fixed: only the person decides this
   - id: lrn-008
