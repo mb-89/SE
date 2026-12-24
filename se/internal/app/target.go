@@ -60,7 +60,7 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 		if err != nil {
 			return cli.Fail(errid.StateRead, "cannot read the code of the project ("+err.Error()+")", "se "+s.ID+" again")
 		}
-		a := done(checked(x, passed(x, s, code, state.CommitStep(x, s.ID, state.Ending{Late: late, Said: said, Own: ownTerminal(x, t)}))))
+		a := done(checked(x, passed(x, s, code, state.CommitStep(x, s.ID, state.Ending{Late: late, Said: said, Own: state.OwnTerminal(x, t)}))))
 		if st, err := state.ReadStatus(x); a.Kind == cli.Done && err == nil && slices.Contains(st.HandIn, s.ID) {
 			v := handIn(x, s, st.Flow, t)
 			v.Warnings = append(a.Warnings, v.Warnings...)

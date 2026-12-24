@@ -56,7 +56,7 @@ func TestTheLevelOfARuleThatIsGone(t *testing.T) {
 // a key of the core stays at the top.
 func TestOldPlaceRefused(t *testing.T) {
 	ss, probs := placeOf(t, "tests.exit: \"on\"\nproject.name: demo\n")
-	if len(probs) != 1 || probs[0].ID != errid.SettingsKeyMoved || !strings.Contains(probs[0].Remedy, "write tests.exit: <value> under components.se.config.sentinel") {
+	if len(probs) != 1 || probs[0].ID != errid.SettingsKeyMoved || !strings.Contains(probs[0].Expectation, "components.se.config.sentinel") || !strings.Contains(probs[0].Remedy, "/se:cfg renew") {
 		t.Fatalf("problems %v; want one %s naming components.se.config.sentinel", probs, errid.SettingsKeyMoved)
 	}
 	if s := find(t, ss, "tests.exit"); s.Source != "default" {
@@ -83,15 +83,11 @@ func TestAnOldKeyIsNamed(t *testing.T) {
 		}
 		return out
 	}
-	for _, want := range []string{
-		`/se:cfg set rule.prc-019.level warning --project --why "<why>"`,
-		`/se:cfg set tests.command 'make check' --project --why "<why>"`,
-		`/se:cfg set rule.prc-038.level block --why "<why>"`,
-	} {
+	for old, want := range map[string]string{"guard.git.dev-branch": UseRenew, "tests.command": UseRenew, "guard.git.many-binaries": `/se:cfg set rule.prc-038.level block --why "<why>"`} {
 		if !slices.ContainsFunc(open(), func(f *msg.Finding) bool {
-			return f.Severity == "error" && f.Rule == errid.SettingsOldName.String() && strings.Contains(f.Remedy, want)
+			return f.Severity == "error" && f.Rule == errid.SettingsOldName.String() && strings.Contains(f.Cause, old) && strings.Contains(f.Remedy, want)
 		}) {
-			t.Errorf("no error gives the line %s: %+v", want, open())
+			t.Errorf("no error on %s says %s: %+v", old, want, open())
 		}
 	}
 	set := func(key, value, scope string) {
@@ -101,8 +97,13 @@ func TestAnOldKeyIsNamed(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	set("rule.prc-019.level", "warning", "project")
-	set("tests.command", "make check", "project")
+	if _, err := x.s.renew(&msg.Request{Kind: RenewName, Actor: "person", Proof: "typed command", Args: map[string]any{"scope": "project"}}); err != nil {
+		t.Fatal(err)
+	}
+	const now = "project:\n  name: a\nrule.chk-009.level: block\ncomponents:\n  se:\n    config:\n      sentinel:\n        tests.command: make check\nrule.prc-019.level: {value: warning, why: a test}\n"
+	if got := x.file(ProjectFile); got != now {
+		t.Errorf("se.yaml:\n%s\nwant\n%s", got, now)
+	}
 	set("rule.prc-038.level", "block", "session")
 	if fs := open(); len(fs) > 0 {
 		t.Errorf("after the lines: %+v", fs[0])

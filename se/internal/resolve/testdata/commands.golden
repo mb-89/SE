@@ -25,6 +25,7 @@ sentinel|release|start a release - run every check at full strictness, then ask 
 sentinel|test|run the tests|shell=runs the tests, and prints what failed and what did not run
 sentinel|trace|tell what an item, a code file or a test rests on, and what a change of it touches|shell=prints both lists
 settings|cfg get|show settings with their value and source|session=prints the settings of this chat and their sources;shell=prints the project's settings and their sources;tool=gives the agent the settings of its chat
+settings|cfg renew|write the old keys of se.yaml as SE names them now|session=renews the keys when the person typed it;shell=renews the keys and prints each one
 settings|cfg reset|take a setting back, for the chat or the project|session=takes back a setting of this chat, or of the project when the person typed it;shell=takes a project setting back; the shell has no chat
 settings|cfg set|change a setting for the chat or the project|session=changes a setting for this chat, or for the project when the person typed it;shell=changes a project setting; the shell has no chat;tool=refuses the agent, because only the person changes settings, and gives the command that the person types
 settings|change|keep an idea for an earlier step as a change request|shell=writes the change request, or lists what it makes suspect

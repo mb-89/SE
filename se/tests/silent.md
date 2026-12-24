@@ -159,6 +159,7 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `state/new.go Choice: Model` | nothing wrong | Only a name or a hint rests on it. |
 | `state/new.go empty: f.List` | nothing wrong | Only a name or a hint rests on it. |
 | `state/new.go projectName: x.Files.Rel` | nothing wrong | Only a name or a hint rests on it. |
+| `state/renew.go On: Get` | the project names no version of SE | A se.yaml that does not read is an error of its own at each start, and nothing moves in it. |
 | `state/setting.go Restored: x.Files.Read` | the settings of the chat are there | Their reader says why they do not read. |
 | `state/setting.go Who: s.schema.value` | the default counts | The reader of the value has the error. |
 | `state/setting.go keyModules: resolve.Load` | nothing wrong | SE's own manifests are in the program, and a test loads them. |

@@ -6,7 +6,7 @@ commands:
   - name: new
     purpose: make a new SE project
     replaces: ["run git init, and write se.yaml by hand"]
-    help: Makes a Git repository with se.yaml and names the first step of the process. In an empty folder the project is made there, else in a new folder with its name. It needs no server; its answer says how to add one.
+    help: Makes a Git repository with se.yaml and names the first step of the process. In an empty folder the project is made there, else in a new folder with its name. In a project of another SE it brings the documents and the settings to the SE that is here, after one yes, and writes the version into se.yaml. It needs no server; its answer says how to add one.
     by-hand: {free: "the folder is no project of SE before, so no module is live there"}
     places:
       shell: makes the project here, or in a new folder
@@ -23,6 +23,9 @@ commands:
         help: what the repository holds, a project or a module of SE
         values: [project, module]
         default: project
+      - name: "yes"
+        type: bool
+        help: the person agreed to the changes that se new listed; without it, se new lists them and changes nothing before a yes
 parameters:
   - key: process.size
     project: true

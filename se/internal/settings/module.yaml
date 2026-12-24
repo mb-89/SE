@@ -84,6 +84,23 @@ commands:
     reserved: # F64.a: a project setting and a rule override; the act of cfg/reset in contracts.cue
       - scope: project
       - key: sentinel.*
+  - name: cfg renew
+    purpose: write the old keys of se.yaml as SE names them now
+    help: An older SE wrote some settings under another name or at another place. This writes each of them as SE names it now, with its value and its reason. A key that SE does not know stays, and the answer names it.
+    by-hand: {refused-by: [settings.files]}
+    places:
+      shell: renews the keys and prints each one
+      session: renews the keys when the person typed it
+    request: cfg/renew
+    inputs:
+      - name: scope
+        type: text
+        help: the settings of the project, in se.yaml
+        values: [project]
+        default: project
+    replaces: [edit se.yaml by hand]
+    reserved: # F64.a: it changes the settings of the project
+      - scope: project
   - name: change
     purpose: keep an idea for an earlier step as a change request
     by-hand: {free: "only an edit writes the rest of a change request"}
@@ -126,7 +143,7 @@ parameters:
   - key: project.se
     core: true
     schema: 'string | *""'
-    help: the version of SE that made the project; se new writes it
+    help: the version of SE that the files of the project fit; se new writes it, when it brought the project to the SE that is here
 
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
@@ -191,12 +208,12 @@ rules:
   - id: cfg-012
     name: settings.key.moved
     description: The key belongs to a module of SE, and it stands at the top of se.yaml. There it has no effect.
-    remedy: move the key to the place that the finding names
+    remedy: send /se:cfg renew in the chat; it moves the key to its place
     level: warning
   - id: cfg-013
     name: settings.module.unknown
     description: The key stands in se.yaml under a module that it does not belong to, so it has no effect.
-    remedy: move the key to the place that the finding names
+    remedy: send /se:cfg renew in the chat; it moves the key to its place
     level: warning
   - id: cfg-014
     name: settings.value
@@ -457,7 +474,7 @@ rules:
   - id: cfg-056
     name: settings.old-name
     description: A setting stands under a name of an older SE, so it does not count. A rule that you made stricter has its usual level then.
-    remedy: send the line that the finding gives; it writes the setting under its new name and takes the old one out
+    remedy: send /se:cfg renew in the chat; it writes the setting under its new name and takes the old one out
     level: error
 help:
   - topic: add flow tool
@@ -528,6 +545,8 @@ ports:
   get: {port: answer request settings, name: cfg/get}
   set: {port: answer request settings, name: cfg/set}
   reset: {port: answer request settings, name: cfg/reset}
+  renew: {port: answer request answer, name: cfg/renew}
+  move: {port: call request answer, name: doc/move}
   # a step makes its file from its form and closes it (TPL1)
   form-create: {port: call request answer, name: doc/create}
   form-get: {port: call request answer, name: doc/get}

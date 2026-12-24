@@ -127,21 +127,3 @@ func lookup(m *yaml.Node, key string) (*yaml.Node, string, int) {
 	}
 	return deepest, rest, -1
 }
-
-// take takes key out of the map m, and each map that holds nothing more with it.
-func take(m *yaml.Node, key string) bool {
-	if i := index(m, key); i >= 0 {
-		m.Content = slices.Delete(m.Content, i, i+2)
-		return true
-	}
-	for i := 0; i+1 < len(m.Content); i += 2 {
-		rest, ok := strings.CutPrefix(key, m.Content[i].Value+".")
-		if v := m.Content[i+1]; ok && v.Kind == yaml.MappingNode && index(v, "value") < 0 && take(v, rest) {
-			if len(v.Content) == 0 {
-				m.Content = slices.Delete(m.Content, i, i+2)
-			}
-			return true
-		}
-	}
-	return false
-}

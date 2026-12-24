@@ -17,7 +17,6 @@ type GoneCommand struct {
 // Gone lists the commands that SE had, in the order of their names: the one place for all of them. SE asks it only for words that are no command now.
 func Gone() []GoneCommand {
 	return []GoneCommand{
-		{"cfg renew", "write the new key into se.yaml by hand, in place of the old one: se status W names each old key and its new place"},
 		{"config", "se cfg get '*' shows the settings, se cfg set <key> <value> and se cfg reset <key> change one; in a chat, /se:cfg in place of se cfg"},
 	}
 }

@@ -278,7 +278,7 @@ func Resolve(params []Param, es []errid.Entry, project map[string]Entry, session
 	for _, k := range slices.Sorted(maps.Keys(project)) {
 		p, ok := byKey[k]
 		if !ok {
-			probs = append(probs, cmp.Or(oldLevel(es, k, project[k].Value, ProjectFile, ` --project`), unknown(keys, es, k, ProjectFile)))
+			probs = append(probs, cmp.Or(oldLevel(es, k, project[k].Value, ProjectFile), unknown(keys, es, k, ProjectFile)))
 			continue
 		}
 		if r := placed(p, project[k], modules); r != nil {
@@ -289,7 +289,7 @@ func Resolve(params []Param, es []errid.Entry, project map[string]Entry, session
 	sess := map[string]Override{}
 	for _, o := range session {
 		if _, ok := byKey[o.Key]; !ok {
-			probs = append(probs, cmp.Or(oldLevel(es, o.Key, o.Value, "the session", ""), unknown(keys, es, o.Key, "the session")))
+			probs = append(probs, cmp.Or(oldLevel(es, o.Key, o.Value, "the session"), unknown(keys, es, o.Key, "the session")))
 			continue
 		}
 		sess[o.Key] = o
@@ -328,23 +328,22 @@ func placed(p Param, e Entry, modules map[string]bool) *msg.Refusal {
 		return nil
 	}
 	where := "components.se.config." + p.Module
-	there := "take it out there, and write " + p.Key + ": <value> under " + where + ", whole as it is here"
 	switch {
 	case e.Module == "" && !p.Core:
 		return msg.Refuse(errid.SettingsKeyMoved, ProjectFile+" sets "+p.Key+" at the top; it is a key of "+p.Module,
-			"a module's key sits under "+where, there)
+			"a module's key sits under "+where, UseRenew)
 	case e.Module != "" && p.Core:
 		return msg.Refuse(errid.SettingsModuleUnknown, ProjectFile+" sets the core key "+p.Key+" under "+e.Module,
-			"a key of the core sits at the top of "+ProjectFile, "move "+p.Key+" to the top of "+ProjectFile+" by hand")
+			"a key of the core sits at the top of "+ProjectFile, UseRenew)
 	case e.Module == oldModule:
 		return msg.Refuse(errid.SettingsOldName, ProjectFile+" sets "+p.Key+" under components.se.config."+oldModule+", a name of an older SE, so it does not count",
-			"a module's key sits under "+where, fmt.Sprintf(`the person sends /se:cfg set %s '%v' --project --why "<why>" in the chat; that takes the old one out`, p.Key, e.Value))
+			"a module's key sits under "+where, UseRenew)
 	case e.Module != "" && e.Module != p.Module:
 		cause := ProjectFile + " sets " + p.Key + " under " + e.Module + ", which is not its module " + p.Module
 		if !modules[e.Module] {
 			cause = ProjectFile + " sets " + p.Key + " under " + e.Module + ", which is no module of the project"
 		}
-		return msg.Refuse(errid.SettingsModuleUnknown, cause, "a module's key sits under "+where, there)
+		return msg.Refuse(errid.SettingsModuleUnknown, cause, "a module's key sits under "+where, UseRenew)
 	}
 	return nil
 }
@@ -355,19 +354,53 @@ const (
 	oldStart  = "guard."
 )
 
-// oldLevel is the refusal of the key of a rule in an older SE, with the line that writes the value under its key of now; nil for any
-// other key. A stricter rule must not fall back in silence.
-func oldLevel(es []errid.Entry, key string, value any, where, scope string) *msg.Refusal {
-	i := slices.IndexFunc(es, func(e errid.Entry) bool { return key == oldStart+e.Name })
+// renamed gives the key of now for the level of a rule under a key of an older SE: guard.<name>, finding.<name>, rule.<name>.level and
+// rule.<name or ID>.on. "" is any other key, and one of an entry that is fixed: it has no level.
+func renamed(es []errid.Entry, key string) string {
+	name, old := strings.CutPrefix(key, oldStart)
+	if !old {
+		name, old = strings.CutPrefix(key, "finding.")
+	}
+	rest, isRule := strings.CutPrefix(key, "rule.")
+	on := false
+	if isRule {
+		if name, on = strings.CutSuffix(rest, onEnd); !on {
+			name, old = strings.CutSuffix(rest, ".level")
+		}
+	}
+	i := slices.IndexFunc(es, func(e errid.Entry) bool {
+		return e.Fixed == "" && ((old || on) && name == e.Name || on && name == e.ID.String())
+	})
 	if i < 0 {
+		return ""
+	}
+	return api.LevelKey(es[i].ID.String())
+}
+
+// onEnd ends the key of the switch of a rule in an older SE: false is the level off now, and true says nothing.
+const onEnd = ".on"
+
+// oldLevel is the refusal of the key of a rule in an older SE, with what writes the value under its key of now; nil for any other key. A
+// stricter rule must not fall back in silence. where is the file or the session.
+func oldLevel(es []errid.Entry, key string, value any, where string) *msg.Refusal {
+	now := renamed(es, key)
+	if now == "" {
 		return nil
 	}
-	now, level := api.LevelKey(es[i].ID.String()), fmt.Sprint(value)
-	if level == "warn" {
-		level = "warning"
+	remedy := UseRenew
+	if where != ProjectFile {
+		level := fmt.Sprint(value)
+		if was, ok := oldLevels()[level]; ok {
+			level = was
+		}
+		remedy = "the person sends /se:cfg set " + now + " " + level + ` --why "<why>" in the chat; that takes the old one out`
 	}
-	return msg.Refuse(errid.SettingsOldName, where+" sets "+key+", the key of an older SE, so the rule has its usual level", "the key "+now,
-		"the person sends /se:cfg set "+now+" "+level+scope+` --why "<why>" in the chat; that takes the old one out`)
+	return msg.Refuse(errid.SettingsOldName, where+" sets "+key+", the key of an older SE, so the rule has its usual level", "the key "+now, remedy)
+}
+
+// oldLevels gives the level of now for the word of an older SE.
+func oldLevels() map[string]string {
+	return map[string]string{"warn": "warning", "information": "info", "false": "off"}
 }
 
 // oldNames gives where an older SE kept the setting key in a settings file: the rule by its name in the entry of any module, and any other
