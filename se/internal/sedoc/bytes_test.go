@@ -44,20 +44,20 @@ func TestALongDocumentIsCheckedInTime(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	long := func(name any) map[string]any {
+	long := func(name any, n int) map[string]any {
 		var fs []any
-		for i := range 100 {
+		for i := range n {
 			fs = append(fs, map[string]any{"letter": string(rune('a' + i%26)), "name": name, "text": "x", "verification": map[string]any{"methods": []any{"test"}, "pass": "Test: x"}})
 		}
 		return map[string]any{"template": tp.Ref(), "id": "F1", "kind": "functional", "statement": "SE shall x", "facets": fs, "color": "red"}
 	}
 	var es []Error
-	if mb := wild.Takes(func() { es = tp.Check(long("x"), Complete) }); mb > 100 || len(es) == 0 {
+	if mb := wild.Takes(func() { es = tp.Check(long("x", 100), Complete) }); mb > 100 || len(es) == 0 {
 		t.Errorf("a wrong field: %d MB, %+v; want 100 MB at most", mb, es)
 	}
-	es = tp.Check(long(3.0), Complete)
+	es = tp.Check(long(3.0, mostErrors+50), Complete)
 	if last := es[len(es)-1]; len(es) != mostErrors+1 || last.Path != "" || !strings.Contains(last.Remedy, "SE then names the others") {
-		t.Errorf("a hundred wrong fields: %d errors, the last %+v; want %d and a word about the others", len(es), last, mostErrors)
+		t.Errorf("too many wrong fields: %d errors, the last %+v; want %d and a word about the others", len(es), last, mostErrors)
 	}
 	if mb := wild.Takes(func() { Parts(strings.Repeat("## Entry\nx\n", 5000)) }); mb > 100 {
 		t.Errorf("%d MB for a heading that comes 5000 times", mb)

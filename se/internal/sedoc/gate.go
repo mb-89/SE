@@ -58,7 +58,7 @@ func (e Error) Field() string {
 const rounds = 6
 
 // mostErrors is how many wrong places one check names: for each, CUE reads the whole instance again.
-const mostErrors = 50
+const mostErrors = 200
 
 // Check gives the errors of the instance inst under t in the state state, sorted by path. A draft gives no error
 // for a missing required value: only a complete instance is validated as concrete.
