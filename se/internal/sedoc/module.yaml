@@ -267,6 +267,7 @@ ports:
   get: {port: answer request answer, name: doc/get}
   render: {port: answer request answer, name: doc/render}
   trust: {port: answer request answer, name: doc/trust}
+  move: {port: answer request answer, name: doc/move}
   vc-read: {port: call request item, name: vc/read}
   sentinel: {port: call action verdict, name: sentinel/check}
 

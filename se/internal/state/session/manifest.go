@@ -50,7 +50,7 @@ func list(x sio.IO, model []state.Step, step state.Step, later []string) (string
 	if text == string(read) {
 		return "", nil
 	}
-	return manifestPath, keep.Replace(x.Files, manifestPath, owner, read, []byte(text))
+	return manifestPath, keep.Replace(x.Files, manifestPath, Owner, read, []byte(text))
 }
 
 // withDocs gives the manifest old with a line for each document of names, the files in docs/. A line of the person stays; a document that

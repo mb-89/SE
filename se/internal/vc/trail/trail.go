@@ -30,7 +30,10 @@ const YesSection = "se-yes."
 // AskRelease begins the step of the question that comes before a release; the version stands behind it.
 const AskRelease = "release-"
 
-var askStep = regexp.MustCompile(`^` + AskRelease + `\d+\.\d+\.\d+$`)
+// AskBenchmark begins the step of the question that comes before a run of the benchmark; the version stands behind it.
+const AskBenchmark = "benchmark-"
+
+var askStep = regexp.MustCompile(`^(?:` + AskRelease + `|` + AskBenchmark + `)\d+\.\d+\.\d+$`)
 
 // IsAsk says whether the step of a trailer is a question that no process has, and so no step of a process.
 func IsAsk(step string) bool { return askStep.MatchString(step) }

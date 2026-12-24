@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/vc/trail"
 )
@@ -34,6 +35,11 @@ func Caller(x sio.IO) sio.Caller {
 
 // ByPerson says whether the person started the command, outside every session.
 func ByPerson(x sio.IO) bool { c := Caller(x); return c.By == "person" && !c.Within }
+
+// OwnTerminal says whether a person typed the command in a terminal of their own.
+func OwnTerminal(x sio.IO, t cli.Term) bool {
+	return t.In != nil && x.Programs != nil && x.Programs.Terminal(t.In) && ByPerson(x)
+}
 
 // yesKey is the setting of Git, in this clone alone, that says who blessed what in a terminal here, and when. All working trees of the clone
 // share it. The ID of the commit is not in it, for a rebase changes that, and the yes holds for the same content.

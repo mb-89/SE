@@ -1,5 +1,5 @@
 // Package toperson writes the text of a question to the person, an issue like every other work: SE writes its text, an agent hands it
-// in with the flow tool, and the merge of its branch records the bless of the person (trail.Marks). A gate is one, and so is a release.
+// in with the flow tool, and the merge of its branch records the bless of the person (trail.Marks). A gate is one, and so is a release and a benchmark run.
 package toperson
 
 import (

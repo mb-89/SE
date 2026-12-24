@@ -60,11 +60,12 @@ package msg
 	answers: "item"
 	does:    "writes an item in a path the caller owns, or the answer fields of a returned form, checked against the template (PG2)"
 	assume: {
-		source: "learn" | "pages" | "process"
+		source: "learn" | "pages" | "process" | "benchmark"
 		// was: the hash of the file that the caller read, "" for no file; a file that is another one now is refused
 		args: close({path: #Text, template: #Text, fields: {...}, body?: string, was?: string})
-		// the owners of the paths (packages.yaml `where`, LN1, PG2)
+		// the owners of the paths (packages.yaml `where`, LN1, BM1.2, PG2)
 		if source == "learn" {args: path: =~"^(docs/findings|[.]se/retros)/"}
+		if source == "benchmark" {args: path: =~"^tools/benchmark/history/"}
 		if source == "process" {args: path: =~"^docs/" & !~"^docs/findings/"}
 		if source == "pages" {args: {was: string, body?: _|_}} // only the answer fields of a returned form
 	}

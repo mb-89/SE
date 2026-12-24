@@ -42,7 +42,7 @@ func Handover(x sio.IO) cli.Answer {
 	}
 	st, err := ReadStatus(x)
 	if err != nil {
-		return unreadable(err, "check "+state.ModelPath+", then se state")
+		return Unreadable(err, "check "+state.ModelPath+", then se state")
 	}
 	head := ""
 	if c, err := x.VCS.Head("HEAD"); err == nil {
@@ -50,7 +50,7 @@ func Handover(x sio.IO) cli.Answer {
 	}
 	was, err := x.Files.Read(handoverPath)
 	if err == nil || errors.Is(err, sio.ErrNotFound) { // a note that cannot be read stays
-		err = keep.Replace(x.Files, handoverPath, owner, was, []byte(handoverText(st, head, byHand(was))))
+		err = keep.Replace(x.Files, handoverPath, Owner, was, []byte(handoverText(st, head, byHand(was))))
 	}
 	if err != nil {
 		return cli.Fail(errid.StateWrite, "cannot write "+handoverPath+" ("+err.Error()+")", "check the folder .se/, then se state")
@@ -102,7 +102,7 @@ func tellShown(files sio.Files, b []byte) {
 		return
 	}
 	f.Head += shownLine + keep.EOL(f.Open)
-	_ = keep.Replace(files, handoverPath, owner, b, f.Bytes())
+	_ = keep.Replace(files, handoverPath, Owner, b, f.Bytes())
 }
 
 // sumOf is the mark of a text that SE wrote.

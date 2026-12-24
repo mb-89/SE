@@ -50,6 +50,9 @@ func Start(x sio.IO, schema state.Schema, ev sio.Event, verify func(sio.IO) []st
 	}
 	lines, own := state.Machinery(verify(x))
 	lines = append(lines, shell...)
+	if behind := Behind(x); behind != "" {
+		lines = append(lines, behind)
+	}
 	if cause, fix, ok := OnDefault(x.VCS); ok { // the sentinel tells it only with the commit, and se push takes none from there
 		lines = append(lines, cause+": before the first commit, "+fix)
 	}
@@ -113,7 +116,7 @@ func SizeNote(x sio.IO) string {
 	if own, err := process.ModelFiles(x.Files); err != nil || len(own) > 0 || !process.GoesOn(x.Files, x.VCS) {
 		return ""
 	}
-	_ = x.Files.Write(sizeSaid, []byte("said\n"), owner) // else the next start says it again
+	_ = x.Files.Write(sizeSaid, []byte("said\n"), Owner) // else the next start says it again
 	return "SE: the commits of this project hold steps of the full process, so it goes on with that one; the setting " +
 		process.SizeKey + " in " + sio.ProjectFile + ", small or full, decides it"
 }

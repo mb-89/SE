@@ -13,6 +13,7 @@ import (
 	"se/internal/keep"
 	"se/internal/process"
 	"se/internal/state"
+	"se/internal/state/late"
 	"se/internal/vc/trail"
 )
 
@@ -27,8 +28,9 @@ type Decision struct {
 
 // Ending is what the end of a step takes along.
 type Ending struct {
-	Said []Decision // what the person decided, as the agent brings it
-	Own  bool       // the person typed the command in a terminal of their own: that is their yes
+	Late []late.Gate // the reviews of the gates that the step prepares, for a late change
+	Said []Decision  // what the person decided, as the agent brings it
+	Own  bool        // the person typed the command in a terminal of their own: that is their yes
 }
 
 const (

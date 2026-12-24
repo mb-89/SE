@@ -146,6 +146,7 @@ package msg
 	parameters:   {...}
 	templates:    {[string]: #Text} @go(,type=map[string]string)
 	open_points?: [...#OpenPoint]    @go(OpenPoints,type=[]OpenPoint) // of a gate: what its review left open (PS2.12)
+	changes?:     [...#Text]        @go(,type=[]string)      // the change requests placed in this step
 	fixes?:       [...#Text]        @go(,type=[]string)      // a gate passed with fixes: what the author repairs and logs; the note "round 8 verdict" says what follows
 	holds?:       [...#Hold]        @go(,type=[]Hold)        // what its output must say: a step whose output does not say it is not green
 }
@@ -242,6 +243,16 @@ package msg
 	tokens?: int & >=0 @go(,type=*int)
 }
 
+// A question to the notes artifact that names no note: refresh asks for a new read of it (LN1.6). Go writes the id and
+// the session of such an ask empty.
+#NoteQuery: {
+	#Stamp...
+	type:     "note"
+	id?:      ""
+	session?: string
+	op:       "refresh"
+} @go(-)
+
 #Note: {
 	#Stamp...
 	type:         "note"
@@ -280,7 +291,7 @@ package msg
 	result:  #Result
 	package: #Package
 	log:     #Log
-	note:    #Note
+	note:    #Note | #NoteQuery
 } @go(-)
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -372,6 +383,7 @@ package msg
 #Results:     {[string]~(K,_): #Result & {test: K}} @go(-)
 #Packages:    {[string]~(K,_): #Package & {id: K}} @go(-)
 #Notes:       {[string]~(K,_): #Note & {id: K}} @go(-)
+#NoteAsk:     #Note & {op: "keep" | "return" | "delete", if op == "keep" {text!: #Text}} @go(-)
 
 // ---------------------------------------------------------------------------------------------------------------
 // What more than one module names: a finding set, the path of a document, and the family of the findings.
@@ -410,19 +422,20 @@ choices: [
 	"Errors and warnings: the agent writes each refusal in the Q5 form; where a story gives the refusal text, it is the cause.",
 	"settings: `was` gives the value before a change (story 3.1, \"was error\").",
 	"action: `proof` carries the proof of a person; sentinel/check refuses a reserved act without it.",
-	"note: `op` (keep, return, delete, list) on an ask to a note store. list has the id and the session \"*\". notes/open never carries `text`.",
+	"note: `op` (keep, return, delete, list, refresh) on an ask to a note store. list has the id and the session \"*\", refresh has none. notes/open and notes/mirror never carry `text`.",
 	"finding: `id` and `step`; each findings value is a set keyed by `id`.",
 	"package: `since` (the age in its state), `stream`, `reviewer`, `sync_points`, `green_points`; no estimate (DEC-U26).",
-	"step: `fixes`. A step is not started, in work, green, out of date or unknown. A gate is not ready, open, passed or failed.",
+	"step: `changes` (the change requests placed in it) and `fixes`. A step is not started, in work, green, out of date or unknown. A gate is not ready, open, passed or failed.",
 	"answer: `lines` holds a list, one line per entry (se help gate).",
 	"Shapes: trace links and suspects per requirement, orphans and clipped as lists. result.duration is in seconds. state.values of release are phase, passes and fails. state.values of status are Q N S I W E C, project and step. item.fields of the manifests and the install record.",
 	"Request args: as in each `assume`, from the story lines, names.yaml and the command line.",
 	"Calls: the order in each example is the contract.",
-	"items/put owners: learn writes docs/findings/ and .se/retros/. process writes the rest of docs/. pages writes only the answer fields of a returned form.",
+	"items/put owners: learn writes docs/findings/ and .se/retros/. benchmark writes tools/benchmark/history/. process writes the rest of docs/. pages writes only the answer fields of a returned form.",
 	"vc/read gives its result as an item: `fields` hold the log, the files or the remotes.",
 	"An error case may end in an answer, not a refusal. This holds for main moved (fetch, merge, retest) and for a form answer the template does not allow (a finding).",
 	"log/append: the fake hub answers it for every caller; a listed log/append call must happen.",
 	"A chat setting from the shell is outside assume (a session setting needs a session), so the shell does not send it.",
+	"benchmark/run without --no-ask answers with needs_person and the question \"Run the benchmark on 0.4.0?\".",
 	"\"Needs you:\" at the end of each answer is the agent's prose, not a contract.",
 	"Test data: the session/events example names its harness; fixture files are written by the owning packages.",
 ]
@@ -431,7 +444,7 @@ open: []
 
 // ---------------------------------------------------------------------------------------------------------------
 // The concrete view of the catalog, as `cue export` writes it. internal/msg/examples.cue adds each name's examples to it
-// for the tests.
+// for the tests. The scripts of chapter 6 read it (tests/contracts/write -view).
 
 types: {for t, _ in #types {(t): v: 1}}
 

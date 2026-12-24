@@ -29,8 +29,8 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `checks/store/levels.go LevelsOf: p.Read` | the default level counts | The rule holds at the level that the caller gives. |
 | `checks/store/levels.go LevelsOf: PortOf` | the default level counts | The rule holds at the level that the caller gives. |
 | `checks/links.go isDir: f.List` | the link leads nowhere | It is the strict side: a link is called broken. |
-| `checks/olds.go List: f.Files.List` | the file was not there at the last push | A finding is new then, and counts. It is the strict side. |
-| `checks/olds.go List: f.Read` | the file was not there at the last push | A finding is new then, and counts. It is the strict side. |
+| `checks/worktree/past.go List: f.Files.List` | the file was not there at the last push | A finding is new then, and counts. It is the strict side. |
+| `checks/worktree/past.go List: f.Read` | the file was not there at the last push | A finding is new then, and counts. It is the strict side. |
 | `checks/olds.go old: run.Read` | the place is new | It is the strict side: a new place has the level of the rule. |
 | `checks/owner.go Begun: items.AskRecord[looks.Told]` | the owner did not begin | se state and se findings show ? and "not known" then, and no number. |
 | `checks/owner.go askOwner: items.AskRecord[Result]` | the owner did not answer | The caller checks the files itself. |
@@ -38,6 +38,7 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `checks/owner.go history: o.x.VCS.Tip` | no commit came | The next look asks again. |
 | `checks/owner.go look: o.x.VCS.Tip` | no commit came | The next look asks again. |
 | `checks/owner.go sum: o.x.Files.Read` | the file is gone | The file is due again, and its check says why it does not read. |
+| `items/index/derive.go derivedList: x.valueAt` | the item has no such value | The rule itm-014 or itm-015 names the value and what stops it. |
 | `checks/owner.go tell: store.Apply` | the owner said it | It is tried again with the next change. |
 | `checks/worktree/run.go Document: t.Read` | the document names no such file | It is the strict side: the file has a finding. |
 | `checks/run.go element: t.X.Files.Read` | the folder is no module | It is the strict side: its files belong to no module, and have a finding. |
@@ -53,6 +54,7 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `items/index/item.go put: s.rep.Index` | nothing wrong | The search has its answer. Only the findings of the items wait for the next change. |
 | `items/index/keep.go open: src.Close` | nothing wrong | It ends a watch. |
 | `items/index/query.go Query: run.Match` | the item does not match | The query was read before, and each item has the same fields. |
+| `items/index/values.go usesOf: x.valueAt` | the link shows no value | The rule itm-014 or itm-015 names the value and what stops it. |
 | `items/index/watch.go Fresh: src.Mark` | the index knows each change | The index reads the disk then, or tells it with the next change. |
 | `items/index/watch.go Watch: o.Reporter.Index` | the index knows each change | The index reads the disk then, or tells it with the next change. |
 | `items/index/watch.go flush: tree.Read` | the index knows each change | The index reads the disk then, or tells it with the next change. |
@@ -126,6 +128,8 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `sentinel/verdict.go shellRules: e.port.Read` | nothing wrong | The version of the shell is unknown then, and the rules take the strict reading. |
 | `sentinel/verdict.go shellRules: shell.FromInstall` | nothing wrong | The version of the shell is unknown then, and the rules take the strict reading. |
 | `sentinel/verdict.go simple: shell.Runs` | nothing wrong | The rule shell.unparsed refuses the same line. |
+| `state/change/change.go Run: session.ReadStatus` | the next step is not known | Only the hint of a refusal rests on it. |
+| `state/change/change.go readChange: f.List` | there is no request of a like name | Only the hint of a refusal rests on it. |
 | `state/session/checkpoint.go CommitStep: dropped` | nothing is in doubt | The same question stopped the step before when it had no answer. |
 | `state/session/checkpoint.go OnDefault: state.Flow` | nothing wrong | It is refused in any case. Only its words rest on it. |
 | `state/session/checkpoint.go StepCmd: wstate.TestCommand` | nothing wrong | The run of the tests reads the same command, and refuses. |
@@ -149,6 +153,7 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `state/session/handover.go tellShown: keep.Replace` | nothing wrong | The handover is shown once more. |
 | `state/mode.go Flow: g.DefaultBranch` | nothing wrong | HEAD answers alone then. se push refuses without a default branch. |
 | `state/mode.go InRepo: g.Branch` | the folder is in a repository | It is the strict side: the rules of a project hold. |
+| `state/session/renew.go On: Get` | the project names no version of SE | A se.yaml that does not read is an error of its own at each start, and nothing moves in it. |
 | `state/session/new.go Choice: state.Model` | nothing wrong | Only a name or a hint rests on it. |
 | `state/mode.go Empty: f.List` | nothing wrong | Only a name or a hint rests on it. |
 | `state/session/new.go projectName: x.Files.Rel` | nothing wrong | Only a name or a hint rests on it. |

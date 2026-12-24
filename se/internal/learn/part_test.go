@@ -36,11 +36,15 @@ func TestLearnPartStarts(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		// A stand-in for the Log element's store, which answers on its own name.
+		// Stand-ins for the Log element's store and for the agent's binding, which answer on their own names.
 		log, _ := b.Port("log")
 		if _, err := log.Answer("notes/local", func(msg.Message) ([]msg.Message, error) {
 			return []msg.Message{&msg.Note{ID: "n-000000000001", Session: "s-41"}}, nil
 		}); err != nil {
+			t.Fatal(err)
+		}
+		agent, _ := b.Port("agent")
+		if _, err := agent.Answer("notes/artifact", func(msg.Message) ([]msg.Message, error) { return nil, nil }); err != nil {
 			t.Fatal(err)
 		}
 		stop := Starter(func(string) bool { return w.project })("/work/proj", partHub{b})
