@@ -8,7 +8,7 @@ tags: [review]
 The person decides, by the bless of the issue of the gate, or in their terminal where the project has no issues. Say what you found in a line `Verdict: <word>, by <your role>`, with one of these words:
 
 - `passed`: the gate goes to the person.
-- `passed with fixes`: small repairs come before the person sees the gate. Write a line `Fix: ...` for each, with its place.
+- `passed with fixes`: small repairs come before the person sees the gate. Write a line `Fix: ...` for each, with its place. End it with a full stop, and begin no sentence in it with `Done:`.
 - `failed`: the work very likely misses its goals, or it is too incomplete to judge. Name the repairs that block.
 
 What follows a verdict stands here alone:

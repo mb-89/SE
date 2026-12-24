@@ -123,12 +123,17 @@ func Proposal(holds []msg.Hold, f sio.Files) (Said, bool, error) {
 	return Said{}, false, nil
 }
 
-// answered is what the author writes behind a fix: what became of it, with its proof or its reason.
-var answered = regexp.MustCompile(`\b(?:Done|Not done):\s*\S`)
+var (
+	// answered is what the author writes behind the sentence of a fix: what became of it, with its proof or its reason. The words Done: inside
+	// that sentence are the reviewer's.
+	answered = regexp.MustCompile(`[.!?][*_)]*\s+(?:Done|Not done):\s*\S`)
+	// cited is a text that a fix cites: nobody answers in it.
+	cited = regexp.MustCompile("\"[^\"]*\"|“[^”]*”|`[^`]*`")
+)
 
 // Unanswered gives the fixes of the report that do not say yet what became of them.
 func (v Said) Unanswered() []string {
-	return slices.DeleteFunc(slices.Clone(v.Fixes), answered.MatchString)
+	return slices.DeleteFunc(slices.Clone(v.Fixes), func(fix string) bool { return answered.MatchString(cited.ReplaceAllString(fix, "x")) })
 }
 
 // Words gives the verdict for the person, with each fix and what became of it.
@@ -137,7 +142,7 @@ func (v Said) Words() string {
 }
 
 // LogFixes says how the author logs the fixes of a review. Nobody reviews them again: the person comes next.
-const LogFixes = `write behind each line "Fix:" of the report "Done: <proof>" or "Not done: <reason>"`
+const LogFixes = `write behind each line "Fix:" of the report, after its full stop, "Done: <proof>" or "Not done: <reason>"`
 
 func proposal(text string) (Said, bool) {
 	m := verdictForm.FindStringSubmatch(line(text, "Verdict"))
