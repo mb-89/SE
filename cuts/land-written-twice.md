@@ -11,6 +11,8 @@
 - **A setting of the project** comes from `setting`, before from four places. `se pre-push` reads the settings once and not up to three times. A push reads the file with the version in one place,
   before it looks at the branches. When the settings break in the moment between, the push stops with the same words, a step earlier.
 - **The newest version tag** comes from `newest`, for a release and for the question whether one is due.
+- **The builds of a release** are one loop, over the version in work and the release. Before, each step of it stood there twice.
+- **The lines of a push by hand** are judged in one row of steps, with no case for a tag in the middle.
 - **What is lost:** nothing.
 
-**How it comes back:** take this commit back.
+**How it comes back:** take back the commits that changed this file.

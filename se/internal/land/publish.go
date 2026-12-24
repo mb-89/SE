@@ -150,50 +150,39 @@ func (o *outgoing) target(place string) (pub.Target, error) {
 func (o *outgoing) make(version, notes, dev, tip string, way state.UnderWay) *cli.Answer {
 	x := o.x
 	o.release = pub.Release{Version: version, WithPages: o.pages != "", Notes: notes}
-	at := func(id string) *cli.Answer {
-		way.At = id
-		if err := mark(x, way); err != nil {
-			return halt(noMark(err, "se release"))
-		}
-		if err := x.VCS.Checkout(id); err != nil {
-			return halt(cli.Refuse(errid.LandCheckout, "cannot check out "+id[:min(7, len(id))]+" ("+gitwords.Line(err)+")", "se release again"))
-		}
-		return nil
-	}
-	apart := false
+	builds := []string{tip}
 	if o.pages != "" {
 		diff, err := x.VCS.Changed(dev + ".." + tip)
 		if err != nil {
 			return halt(cli.Fail(errid.VcGit, "cannot compare the release with the version in work ("+gitwords.Line(err)+")", "se release again"))
 		}
-		apart = slices.ContainsFunc(diff, func(p string) bool { return !strings.HasPrefix(p, releases) })
-	}
-	var no *cli.Answer
-	if apart {
-		if no = at(dev); no != nil {
-			return no
-		}
-		if no = o.run(); no != nil {
-			return no
-		}
-		if o.release.Dev, no = o.folder(pagesKey, o.pages); no != nil {
-			return no
-		}
-		if no = at(tip); no != nil {
-			return no
+		if slices.ContainsFunc(diff, func(p string) bool { return !strings.HasPrefix(p, releases) }) {
+			builds = []string{dev, tip}
 		}
 	}
-	if no = o.run(); no != nil {
-		return no
-	}
-	if o.release.Artifacts, no = o.folder(artifactsKey, o.artifacts); no != nil {
-		return no
-	}
-	if o.release.Pages, no = o.folder(pagesKey, o.pages); no != nil {
-		return no
-	}
-	if !apart {
-		o.release.Dev = o.release.Pages
+	for i, id := range builds {
+		if len(builds) > 1 {
+			way.At = id
+			if err := mark(x, way); err != nil {
+				return halt(noMark(err, "se release"))
+			}
+			if err := x.VCS.Checkout(id); err != nil {
+				return halt(cli.Refuse(errid.LandCheckout, "cannot check out "+id[:min(7, len(id))]+" ("+gitwords.Line(err)+")", "se release again"))
+			}
+		}
+		no := o.run()
+		if no == nil && id == tip {
+			o.release.Artifacts, no = o.folder(artifactsKey, o.artifacts)
+		}
+		if no == nil {
+			o.release.Pages, no = o.folder(pagesKey, o.pages)
+		}
+		if no != nil {
+			return no
+		}
+		if i == 0 { // with one build the two sets of pages are the same
+			o.release.Dev = o.release.Pages
+		}
 	}
 	if err := o.release.Check(); err != nil {
 		return stop("the build of the release is not whole: "+err.Error(), "correct "+buildKey+", "+artifactsKey+" or "+pagesKey+", then se release")

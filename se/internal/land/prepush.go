@@ -124,30 +124,30 @@ func judge(x sio.IO, remote, main, release string, lines []string) cli.Answer {
 			return *no
 		}
 		branch, isBranch := strings.CutPrefix(f[2], "refs/heads/")
-		if isBranch {
-			sends, err := checks.PushTakes(x, remote, f[1], f[3], "")
-			if err != nil {
-				return unchecked(err)
-			}
-			stop, warns := goesOut(x, sends, "", "; then push again")
-			if len(stop) > 0 {
-				return cli.RefuseAll(errid.LandPushBlocked, "stop the push", "fix each one below, then push again", stop)
-			}
-			said = tell(said, warns)
-			a := losses(x, remote, main, f[1], f[3], branch != main && branch != release)
-			if a.Kind != cli.Done {
-				return a
-			}
-			said.Warnings = append(said.Warnings, a.Warnings...)
-		}
-		if !isBranch || branch != main && branch != release {
+		if !isBranch {
 			continue
 		}
-		a := verdict(x, branch, branch == release && branch != main, f[1], f[3])
+		sends, err := checks.PushTakes(x, remote, f[1], f[3], "")
+		if err != nil {
+			return unchecked(err)
+		}
+		stop, warns := goesOut(x, sends, "", "; then push again")
+		if len(stop) > 0 {
+			return cli.RefuseAll(errid.LandPushBlocked, "stop the push", "fix each one below, then push again", stop)
+		}
+		work := branch != main && branch != release
+		a := losses(x, remote, main, f[1], f[3], work)
 		if a.Kind != cli.Done {
 			return a
 		}
-		said.Warnings = append(said.Warnings, a.Warnings...) // a warning ends nothing: the next line can hold what stops the push
+		said = tell(said, slices.Concat(warns, a.Warnings))
+		if work {
+			continue
+		}
+		if a = verdict(x, branch, branch != main, f[1], f[3]); a.Kind != cli.Done {
+			return a
+		}
+		said = tell(said, a.Warnings) // a warning ends nothing: the next line can hold what stops the push
 	}
 	return said
 }
