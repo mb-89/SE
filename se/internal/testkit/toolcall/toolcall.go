@@ -12,6 +12,7 @@ import (
 	"se/internal/agent/bridgehead"
 	"se/internal/cli"
 	"se/internal/errid"
+	"se/internal/gate"
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -93,6 +94,8 @@ func (s *SE) Hook(t testing.TB, x sio.IO, event string) (code int, out, errs str
 		t.Fatal(err)
 	}
 	defer stopOwner()
+	x.Refused = func(err error) { t.Error(err) }
+	x = gate.For(sentinel.ModuleName, x)
 	e, err := sentinelpart.Sentinel(p, ms, func(cwd string) (sio.IO, func()) {
 		y := x
 		if cwd != "" {

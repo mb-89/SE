@@ -3,6 +3,7 @@ package app
 import (
 	"se/internal/checks"
 	"se/internal/cli"
+	"se/internal/gate"
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/process"
@@ -32,14 +33,14 @@ func On(module string, serve func(p sio.HubPort, x sio.IO) (func(), error)) Answ
 		if err != nil {
 			return nil, err
 		}
-		return serve(p, x)
+		return serve(p, gate.For(module, x))
 	}}
 }
 
 // serveFirst checks a small project once when its workspace opens, beside the other work: a new hub knows no findings.
 func serveFirst(x sio.IO) (stop func(), err error) {
 	if x.Hub != nil && x.Files != nil && x.VCS != nil {
-		go func() { _ = checks.First(WithCalls(x), checks.SmallTree) }()
+		go func() { _ = checks.First(WithCalls(gate.For(sentinelName, x)), checks.SmallTree) }()
 	}
 	return func() {}, nil
 }

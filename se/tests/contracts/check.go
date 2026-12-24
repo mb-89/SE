@@ -227,7 +227,7 @@ func Check(s Source) []Fault {
 			used[c.Asks], used[c.Answers] = true, true
 		}
 		if len(s.Wiring.Readers(n)) == 0 {
-			out = append(out, Fault{n + ": no reader or caller", true})
+			add("%s: no reader or caller", n)
 		}
 	}
 	for _, x := range slices.Sorted(maps.Keys(used)) {
@@ -241,24 +241,19 @@ func Check(s Source) []Fault {
 		}
 	}
 
-	owners := map[string][]string{}
+	touched := map[string]bool{}
 	for _, i := range slices.Sorted(maps.Keys(s.Instances)) {
-		for _, e := range s.Instances[i].IO {
-			x, reads := thing(e)
-			readers, ok := s.Outside[x]
-			switch {
-			case !ok:
+		for _, e := range slices.Sorted(maps.Keys(s.Instances[i].IO)) {
+			x, _ := thing(e)
+			touched[x] = true
+			if !s.Outside[x] {
 				add("%s: unknown outside thing %q", i, x)
-			case reads && !slices.Contains(readers, i):
-				add("%s reads %s, which does not name it as a reader", i, x)
-			case !reads:
-				owners[x] = append(owners[x], i)
 			}
 		}
 	}
 	for _, x := range slices.Sorted(maps.Keys(s.Outside)) {
-		if len(owners[x]) != 1 {
-			add("the outside thing %q has %d owning modules: %s", x, len(owners[x]), strings.Join(owners[x], ", "))
+		if !touched[x] {
+			add("the outside thing %q is touched by no module", x)
 		}
 	}
 
@@ -318,7 +313,7 @@ func examples(s Source, n string, t told) (out []Fault) {
 	inst := lead.Instance
 	in, call, answer, writes := boundTo(s, inst, msg.DirIn), boundTo(s, inst, msg.DirCall), boundTo(s, inst, msg.DirAnswer), boundTo(s, inst, msg.DirOut)
 	touches := map[string]bool{}
-	for _, e := range s.Instances[inst].IO {
+	for e := range s.Instances[inst].IO {
 		x, _ := thing(e)
 		touches[x] = true
 	}

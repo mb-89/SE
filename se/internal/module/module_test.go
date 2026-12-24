@@ -2,13 +2,16 @@ package module
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/msg"
 )
 
 // ends is Endpoints in memory: it keeps the endpoints and the publishes.
@@ -158,4 +161,16 @@ func TestAModuleKeepsItsTokenToItself(t *testing.T) {
 			t.Errorf("%s: %q is still in the environment, and the module has %q", k, v, s.Env[k])
 		}
 	}
+}
+
+// A part has no answer that a person reads, so what the gate refuses it becomes a finding of the machine, one for each thing.
+func TestARefusedPartSpeaks(t *testing.T) {
+	var got []msg.Finding
+	h := Host{Finding: func(f msg.Finding) { got = append(got, f) }}
+	h.Refused(errors.New("no refusal"))
+	h.Refused(msg.Refuse(errid.ModuleDoorUnnamed, "the module demo reads go (Run of go), and its manifest does not name it", "a name", "report it"))
+	if len(got) != 1 || got[0].ID != "hub-083@the-module-demo-reads-go-(Run-of-go)" || got[0].Severity != "warning" || got[0].Remedy != "report it" {
+		t.Errorf("%+v", got)
+	}
+	Host{}.Refused(msg.Refuse(errid.ModuleDoorUnnamed, "a", "b", "c")) // nobody keeps findings: nothing breaks
 }

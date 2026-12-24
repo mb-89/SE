@@ -8,6 +8,7 @@ import (
 
 	"se/internal/checks"
 	"se/internal/cli"
+	"se/internal/gate"
 	sio "se/internal/io"
 	"se/internal/io/harness"
 	"se/internal/msg"
@@ -48,6 +49,8 @@ const NoVerdict = 2
 // The act files is the look at what a commit takes: the paths come on stdin, with a NUL after each. This process looks, and the
 // sentinel hears only of what no commit takes: it knows the levels of the rules.
 func gitHook(x sio.IO, args []string, stdin io.Reader, stderr io.Writer) int {
+	x.Refused = func(err error) { fmt.Fprintln(stderr, "se: "+err.Error()) }
+	x = gate.For(sentinelName, x)
 	if state.Mode(x) != "SE" {
 		return 0
 	}
@@ -111,6 +114,9 @@ func askSentinel(x sio.IO, a *msg.Action) (*msg.Verdict, error) {
 	}
 	return nil, errors.New(sentinelCheck + " gave no verdict")
 }
+
+// sentinelName is the module whose checks and judge this process runs too.
+const sentinelName = "sentinel"
 
 // sentinelCheck is the request that the sentinel answers.
 const sentinelCheck = "sentinel/check"

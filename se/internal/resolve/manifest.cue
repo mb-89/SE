@@ -36,7 +36,7 @@ import (
 	// The module's place in the wiring (MOD1.2).
 	title?:   string
 	note?:    string
-	io?:      [...string]
+	io?: {[string]: #Text} // Go reads the list of a module from before too (Things)
 	proof?:   [...string]
 	outside?: {[string]: #Outside}
 	ports?:   {[#ID]: #Port} @remedy("write each port's local name as a-z, 0-9, -")
@@ -177,7 +177,6 @@ import (
 
 #Outside: {
 	what?:    string
-	readers?: [...string]
 	nodoor?:  string
 }
 

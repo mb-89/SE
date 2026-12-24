@@ -78,7 +78,7 @@ func TestWhoReadsTheHistory(t *testing.T) {
 	}
 	left := readers()
 	err := walkGo(os.DirFS(module(t)), "the list of who reads the history", func(fset *token.FileSet, p string, f *ast.File) {
-		if strings.HasPrefix(p, "internal/io/") || strings.HasPrefix(p, "internal/testkit/") || strings.HasPrefix(p, "tests/") {
+		if strings.HasPrefix(p, "internal/io/") || strings.HasPrefix(p, "internal/gate/") || strings.HasPrefix(p, "internal/testkit/") || strings.HasPrefix(p, "tests/") {
 			return
 		}
 		for _, d := range f.Decls {

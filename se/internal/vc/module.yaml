@@ -260,8 +260,16 @@ commands:
       - name: for
         type: text
         help: what a new prefix names; needed only for a prefix SE does not know
-io: ["vcs", "forge"]
+io: # each outside thing that the module reads or changes, and what for
+  vcs: every state of the repository that another module asks for; it sets the hook of a clone that looks at each push
+  history read-only: what a push brings, to keep the words of the person on the machine
+  forge: the issues and pull requests of the project, which no program asks for today
+  project-files: the texts that a push brings, to check them; it keeps the numbers that se id gave
+  installation read-only: whether the installed SE is whole, before a push
+  se-yaml: whether this is a project of SE, and its prefixes; se id writes a new one
+  home-folder read-only: the words of the person that must not leave the machine
 outside:
+  history: {what: "the history of the repository: the commits before the present state"}
   vcs: {what: "version control, Git today: in SE's process where it can, else one Git process (Q21, DEC-U67)"}
   forge: {what: "the forge: the code host with its issues and pull requests, GitHub today (IF6, DEC-U67)"}
 ports:

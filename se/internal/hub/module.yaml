@@ -505,11 +505,18 @@ rules:
     remedy: answer the request in a part of the module, which the hub runs
     level: error
     fixed: the part that answers cannot go on
+  - id: hub-083
+    name: module.door.unnamed
+    description: A part of SE wanted to read or change something that its module file does not name, so SE stopped it.
+    remedy: report the line as a fault of SE
+    level: error
+    fixed: the command stopped here, and nothing after it ran
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Hub"
 note: "the hub daemon writes the machine's findings, such as a door that moved to another port, into each workspace (HUB1.9)"
-io: ["local-door"]
+io: # each outside thing that the module reads or changes, and what for
+  local-door: the hook events of a session and the asks of an editor on this machine
 outside:
   local-door: {what: "the loopback port of SE's local door, from hook.json: the hub holds its socket, and the module host answers on it (AB1.5)"}
 ports:
@@ -518,4 +525,4 @@ ports:
   services: {port: answer request answer, name: hub/services}
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.
-code: [internal/hub, cmd/se-hub, internal/api, internal/errid, internal/io, internal/keep, internal/module, internal/msg, internal/resolve]
+code: [internal/hub, cmd/se-hub, internal/api, internal/errid, internal/gate, internal/io, internal/keep, internal/module, internal/msg, internal/resolve]

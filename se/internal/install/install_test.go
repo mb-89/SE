@@ -8,7 +8,9 @@ import (
 	"testing"
 	"time"
 
+	"se/internal/agent/plugin"
 	"se/internal/cli"
+	"se/internal/gate"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
@@ -527,4 +529,21 @@ func TestNewBuildSameVersionReplacesPrograms(t *testing.T) {
 func want(x sio.IO) []byte {
 	b, _ := x.Releases.Program("se")
 	return b
+}
+
+// The module of the tool files puts the skill of a tool into the plugin, on the doors that its manifest names. A door that SE holds
+// shut is no missing plugin.
+func TestTheSkillOfAToolFileReachesThePlugin(t *testing.T) {
+	x, _ := machine(t)
+	run(x, "", "install")
+	if err := ToolSkill(gate.For("toolfile", x), "greeter"); err != nil {
+		t.Fatal(err)
+	}
+	p, want := plugin.ToolSkill("greeter")
+	if b, err := x.Files.Read(pluginDir(x) + p); err != nil || !bytes.Equal(b, want) {
+		t.Errorf("the skill: %q, %v", b, err)
+	}
+	if err := ToolSkill(gate.For("log", x), "other"); err == nil {
+		t.Error("a refused plugin looks like none")
+	}
 }

@@ -8,6 +8,7 @@ import (
 	"se/internal/api"
 	"se/internal/checks"
 	"se/internal/errid"
+	"se/internal/gate"
 	sio "se/internal/io"
 	"se/internal/state"
 )
@@ -22,7 +23,10 @@ func runners() map[string]string {
 }
 
 // NoRunner says why se test cannot run the tests of a language in the project now, and what helps ("" for nothing).
-type NoRunner struct{ Why, Remedy string }
+type NoRunner struct {
+	Why, Remedy string
+	err         error
+}
 
 // ownRepo is the file of SE's own repository that holds the rule. Who works on the rule and on se test keeps both: SE's
 // own repository is strict with no setting.
@@ -40,7 +44,7 @@ func CanRun(x sio.IO, lang string) *NoRunner {
 	}
 	tree, err := checks.Tree(x.VCS)
 	if err != nil {
-		return &NoRunner{Why: err.Error()}
+		return &NoRunner{Why: err.Error(), err: err}
 	}
 	if !slices.ContainsFunc(tree, func(p string) bool { return language(p) == lang && testFile(x, p) }) {
 		return &NoRunner{Why: "the project has no " + lang + " test that se test sees"}
@@ -66,14 +70,14 @@ func CanRun(x sio.IO, lang string) *NoRunner {
 		return nil
 	}
 	why, remedy, _ := strings.Cut(err.Error(), "; remedy: ")
-	return &NoRunner{Why: why, Remedy: remedy}
+	return &NoRunner{Why: why, Remedy: remedy, err: err}
 }
 
 // ByHand gives why the test command match passes by hand in this project now, or "": for the sentinel rule
-// tests.direct.
+// tests.direct. A door that the gate refuses says nothing of the project, so the rule holds.
 func ByHand(x sio.IO, match string) string {
 	if lang := runners()[match]; lang != "" {
-		if no := CanRun(x, lang); no != nil {
+		if no := CanRun(x, lang); no != nil && !gate.Refused(no.err) {
 			return "se test cannot run the " + lang + " tests here (" + no.Why + ")"
 		}
 	}
