@@ -1,7 +1,7 @@
 # The answer to a hook stays one value until it goes out
 
-- **What is different:** the daemon built the answer to a hook as the output of a command (an exit code and two texts), made JSON of it, read that JSON again to join it with the
-  next answer, and wrote it anew. Now it joins the answers as values and writes the JSON once. The texts are the same. In some rare cases the answer is better:
+- **What is different:** the daemon built the answer to a hook as the output of a command: an exit code and two texts. It made JSON of it. To join two answers it read
+  that JSON again and wrote it anew. Now it joins the answers as values and writes the JSON once. The texts are the same. In some rare cases the answer is better:
 
   | Case | Before | Now |
   |---|---|---|

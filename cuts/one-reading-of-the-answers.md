@@ -10,7 +10,7 @@
   | A shell command with a refusal and other answers behind it | it stopped at the refusal | it shows them too, and ends with 2 as before |
 - **For whom:** a person who types a command, and an agent.
 - **The harm** that the three ways prevented: none.
-- **The one rule:** a verdict that lets a call through with a cause is a warning, one that does not is a refusal, and all else is the result.
+- **The one rule:** a verdict that lets a call through with a cause is a warning. One that does not is a refusal. All else is the result.
 - **What is lost:** nothing.
 - **How it comes back:** revert the commit "One place reads the answers of a request".
 - **Also shared now:** `cli.Corrected` reads one of the values of an input for the shell and for the tools of the agent. The words are the same.
