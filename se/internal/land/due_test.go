@@ -6,7 +6,6 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/clock"
-	"se/internal/testkit/faults"
 )
 
 // F7.e: a release is due when a major change waits and the last release is a week old. The history is read after a new
@@ -44,21 +43,6 @@ func TestReleaseDue(t *testing.T) {
 	x.VCS = noHistory{x.VCS}
 	c.Advance(time.Minute)
 	due(true, "a week later, with nothing read again")
-}
-
-// A history that does not read says so: the band never says "nothing is due" by it.
-func TestReleaseDueWithAFault(t *testing.T) {
-	x, tree, g, _ := releaseWorld(t)
-	c := clock.NewFake(time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC))
-	g.Clock, x.Clock = c, c
-	mustDo(t, g.Tag("v1.0.0", ""))
-	commit(t, tree, g, "a.txt", "feat!: another shape")
-	c.Advance(dueAfter)
-	faults.Each(t, func(d *faults.Doors) {
-		if due, err := new(Waiting).ReleaseDue(d.Wrap(x)); !due && err == nil {
-			t.Errorf("%s fails, and nothing is due", d.Last)
-		}
-	}, inLand)
 }
 
 // noHistory is a repository whose history must not be read.

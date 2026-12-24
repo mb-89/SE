@@ -1,10 +1,8 @@
 package land
 
 import (
-	"errors"
 	"fmt"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 
@@ -93,83 +91,6 @@ func TestAReleaseThatStopsLeavesNothing(t *testing.T) {
 	}
 }
 
-// The remote gets one commit on the release branch and the tag on it, which hold the main of here and what the release branch of the
-// remote had from another machine. main at the remote stays. The record and the message of the tag say what the person read, and who said yes.
-//
-// serves: F15.e
-func TestWhatTheRemoteGetsOfARelease(t *testing.T) {
-	x, tree, g, _ := releaseWorld(t)
-	result := "PASSED"
-	x = pyWorld(t, x, func(p, s string) { put(t, tree, g, p, s) }, &result)
-	put(t, tree, g, "docs/raid.md", "---\nformat: raid/1\n---\n\n| id | type | entry | probability | impact | tripwire | fallback | source |\n|---|---|---|---|---|---|---|---|\n| R7 | risk | It rains | 2 | 5 | wet | f | me |\n")
-	b := far(t, g)
-	mustDo(t, g.Push("origin", "release"))
-	(&clone{x, tree, g, b}).elsewhere(t, "release", "hotfix.txt")
-	hotfix, main := b.Refs["release"], b.Refs["main"]
-	commit(t, tree, g, "notes/a.txt", "feat: a")
-	m := &messages{Fake: g}
-	x.VCS = m
-	a, out := release(x, "y\n")
-	tip := b.Refs["release"]
-	if a.Kind != cli.Done || len(a.Warnings) > 0 || a.Result != "pushed release "+tip[:6]+"; tagged v0.1.0 on release" {
-		t.Fatalf("%+v\n%s", a, out)
-	}
-	if b.Tags["v0.1.0"] != tip || b.Refs["main"] != main || len(b.Refs) != 2 || len(b.Tags) != 1 || mustLog(t, g, "release") != tip {
-		t.Errorf("the remote has %v and %v; release here is at %s", b.Refs, b.Tags, mustLog(t, g, "release"))
-	}
-	for _, p := range []string{"hotfix.txt", "notes/a.txt"} {
-		if _, err := g.Show(tip, p); err != nil {
-			t.Errorf("the release lacks %s: %v", p, err)
-		}
-	}
-	if in, err := holds(g, tip, hotfix); !in || err != nil {
-		t.Errorf("the release branch of the other machine is not in it: %v", err)
-	}
-	log, _ := g.Log(hotfix + ".." + tip)
-	if len(log) == 0 || log[0].Message != "release 0.1.0" || !slices.Equal(log[0].Files, []string{".se/releases/0.1.0.yaml"}) {
-		t.Errorf("the last commit is %+v; want the record alone", log)
-	}
-	rec, err := g.Show(tip, ".se/releases/0.1.0.yaml")
-	for _, want := range []string{"tests: 1 run, 0 reused (passed on the same files)", "high risks: R7 It rains (P2 I5; tripwire: wet)", "yes: a person in a terminal"} {
-		if err != nil || !strings.Contains(string(rec), want) || !strings.Contains(m.tags[0], want+"\n") {
-			t.Errorf("no %q in the record or the tag: %v\n%s\n%s", want, err, rec, m.tags[0])
-		}
-	}
-	if !strings.Contains(string(rec), "version: 0.1.0\nbranch: release\n") {
-		t.Errorf("the record:\n%s", rec)
-	}
-}
-
-// noTags is a remote that takes the branches and refuses each tag.
-type noTags struct{ *vcs.Fake }
-
-func (n noTags) Push(remote, ref string) error {
-	if strings.HasPrefix(ref, "v") {
-		return errors.New("remote: no tags here")
-	}
-	return n.Fake.Push(remote, ref)
-}
-
-// The branch is out and its tag is not: the answer says so, with the one command that a person runs. The next release makes no second one, and
-// publishes nothing under a tag that nobody else has.
-//
-// serves: F15.e
-func TestATagThatTheRemoteRefuses(t *testing.T) {
-	for places, then := range map[string]string{"": "", "../down": ", then se release"} {
-		s := newShop(t, places)
-		s.x.VCS = noTags{s.git}
-		a, _ := s.release("y\n")
-		const by = "a person runs git push origin v0.1.0"
-		if a.Kind != cli.Done || len(a.Warnings) != 1 || a.Warnings[0].Cause != "tagged v0.1.0; tag not pushed: remote: no tags here" || a.Warnings[0].Remedy != by+then || s.at("dev/index.html") != "" {
-			t.Errorf("%q: %+v", places, a)
-		}
-		tip := s.bare.Refs["release"]
-		if a, _ = s.release("y\n"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Remedy, by) || s.bare.Refs["release"] != tip || s.at("dev/index.html") != "" {
-			t.Errorf("%q, again: %+v", places, a)
-		}
-	}
-}
-
 // Whatever call fails while a release goes to its places, there or here: nothing goes out before the yes and the tag, an answer with no
 // warning means that each place has all of it, and the next release brings the places what they lack. So it is with a release that brings one
 // place what it did not take before.
@@ -217,6 +138,9 @@ func TestPublishWithAFault(t *testing.T) {
 			a, said := release(bad, "y\n")
 			if out := s.at("dev/index.html") != "" || s.bare.Refs["pages"] != ""; out && s.bare.Tags["v0.1.0"] == "" {
 				t.Errorf("%s fails: something went out with no tag: %+v", d.Last, a)
+			}
+			if tag := s.bare.Tags["v0.1.0"]; a.Kind == cli.Done && tag == "" && (len(a.Warnings) != 1 || !strings.HasPrefix(a.Warnings[0].Cause, "tagged v0.1.0; tag not pushed: ") || a.Warnings[0].Remedy != "a person runs git push origin v0.1.0, then se release") {
+				t.Errorf("%s fails, the remote has no tag, and the answer does not say it: %+v", d.Last, a)
 			}
 			if a.Kind == cli.Done && len(a.Warnings) == 0 && all() != "" {
 				t.Errorf("%s fails, a place lacks %s, and the answer does not say it: %+v", d.Last, all(), a)

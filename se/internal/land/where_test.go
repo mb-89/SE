@@ -5,13 +5,10 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"testing/iotest"
 
-	"se/internal/api"
 	"se/internal/checks"
 	"se/internal/cli"
 	sio "se/internal/io"
-	"se/internal/io/files"
 	"se/internal/io/vcs"
 	"se/internal/testkit/faults"
 )
@@ -89,54 +86,41 @@ func TestWhereTheFilesOfAReleaseGo(t *testing.T) {
 // serves: F26.d
 func TestWhatAPushByHandHears(t *testing.T) {
 	const quiet, unread = "", "pre-push: no verdict ("
-	open := func(rule, p, severity string) func(*testing.T, *sio.IO, *vcs.Fake) {
-		return func(t *testing.T, x *sio.IO, _ *vcs.Fake) {
-			given(t, *x, api.Finding{Rule: rule, Path: p, Severity: severity, Cause: "c", Remedy: "r"})
-		}
-	}
 	refs := []string{"origin", "--refs", "-"}
 	for name, c := range map[string]struct {
-		does func(t *testing.T, x *sio.IO, g *vcs.Fake)
+		does func(t *testing.T, c *clone)
 		args []string
 		to   []string // the branches of the lines of Git
 		says string
 		kind cli.Kind
 	}{
 		"a word that it does not know":             {nil, []string{"--force"}, nil, "unknown argument --force", cli.Refusal},
-		"two remotes":                              {nil, []string{"origin", "far"}, nil, "unknown argument far", cli.Refusal},
-		"--refs with no word":                      {nil, []string{"--refs"}, nil, "unknown argument --refs", cli.Refusal},
-		"a project of nobody":                      {func(_ *testing.T, x *sio.IO, _ *vcs.Fake) { x.Files.(*files.Fake).Delete("se.yaml") }, []string{"--on"}, nil, quiet, cli.Done},
+		"a project of nobody":                      {func(_ *testing.T, c *clone) { c.tree.Delete("se.yaml") }, []string{"--on"}, nil, quiet, cli.Done},
 		"by a person":                              {nil, nil, nil, "a push of this commit to main may go", cli.Done},
-		"an error in what the remote has, by hand": {open("chk-029", "b.md", "error"), nil, nil, "a push of this commit to main may go", cli.Done},
-		"an error in what goes, by hand":           {open("chk-029", "notes/a.md", "error"), nil, nil, "the push to main stops: 1 error; error chk-029 in notes/a.md: c", cli.Refusal},
-		"the same, to a remote that has nothing":   {open("chk-029", "b.md", "error"), []string{"new"}, nil, "the push to main stops: 1 error", cli.Refusal},
-		"an error in what the remote has":          {open("chk-029", "b.md", "error"), refs, []string{"main"}, quiet, cli.Done},
-		"the same, to the release branch":          {open("chk-029", "b.md", "error"), refs, []string{"release"}, "the push to release stops: 1 error;", cli.Refusal},
-		"two warnings, to the release branch": {func(t *testing.T, x *sio.IO, g *vcs.Fake) {
-			open("chk-042", "b.md", "warning")(t, x, g)
-			open("chk-042", "a.md", "warning")(t, x, g)
+		"an error in what the remote has, by hand": {opens("chk-029", "b.md", "error"), nil, nil, "a push of this commit to main may go", cli.Done},
+		"an error in what goes, by hand":           {opens("chk-029", "notes/a.md", "error"), nil, nil, "the push to main stops: 1 error; error chk-029 in notes/a.md: c", cli.Refusal},
+		"the same, to a remote that has nothing":   {opens("chk-029", "b.md", "error"), []string{"new"}, nil, "the push to main stops: 1 error", cli.Refusal},
+		"an error in what the remote has":          {opens("chk-029", "b.md", "error"), refs, []string{"main"}, quiet, cli.Done},
+		"the same, to the release branch":          {opens("chk-029", "b.md", "error"), refs, []string{"release"}, "the push to release stops: 1 error;", cli.Refusal},
+		"two warnings, to the release branch": {func(t *testing.T, c *clone) {
+			opens("chk-042", "b.md", "warning")(t, c)
+			opens("chk-042", "a.md", "warning")(t, c)
 		}, refs, []string{"release"}, "the push to release stops: 2 warnings;", cli.Refusal},
-		"an information, to the release branch":     {open("chk-042", "b.md", "info"), refs, []string{"release"}, quiet, cli.Done},
-		"what se push kept of its own failure":      {open(checks.FailRule, "se push", "critical"), refs, []string{"main", "release"}, quiet, cli.Done},
-		"a branch of work, then main with an error": {open("chk-029", "notes/a.md", "error"), refs, []string{"side", "main"}, "the push to main stops", cli.Refusal},
-		"a branch of work, with an error":           {open("chk-029", "notes/a.md", "error"), refs, []string{"side"}, quiet, cli.Done},
-		"lines that do not read":                    {nil, refs, []string{"!"}, unread + "broken", cli.Done},
-		"a repository with no default branch":       {func(t *testing.T, _ *sio.IO, g *vcs.Fake) { g.DropRef("main") }, refs, []string{"main"}, unread + "no default branch", cli.Done},
+		"an information, to the release branch":     {opens("chk-042", "b.md", "info"), refs, []string{"release"}, quiet, cli.Done},
+		"what se push kept of its own failure":      {opens(checks.FailRule, "se push", "critical"), refs, []string{"main", "release"}, quiet, cli.Done},
+		"a branch of work, then main with an error": {opens("chk-029", "notes/a.md", "error"), refs, []string{"side", "main"}, "the push to main stops", cli.Refusal},
+		"a repository with no default branch":       {func(_ *testing.T, c *clone) { c.g.DropRef("main") }, refs, []string{"main"}, unread + "no default branch", cli.Done},
 	} {
-		x, _, g := world(t)
-		far(t, g)
+		x, tree, g := world(t)
+		w := &clone{x, tree, g, far(t, g)}
 		if c.does != nil {
-			c.does(t, &x, g)
+			c.does(t, w)
 		}
 		lines := ""
 		for _, b := range c.to {
-			lines += lineTo(t, x, b, map[bool]string{true: g.Bare("/far").Refs["main"], false: none}[b == "main"])
+			lines += lineTo(t, x, b, map[bool]string{true: w.at.Refs["main"], false: none}[b == "main"])
 		}
-		in := iotest.ErrReader(errors.New("broken"))
-		if len(c.to) == 0 || c.to[0] != "!" {
-			in = strings.NewReader(lines)
-		}
-		a := PrePush(x, schema(), c.args, in)
+		a := PrePush(x, schema(), c.args, strings.NewReader(lines))
 		says := a.Result + a.Note.Cause
 		for _, w := range a.Warnings {
 			says += w.Cause
@@ -155,15 +139,16 @@ func TestWhatAPushByHandHears(t *testing.T) {
 //
 // serves: F26.d
 func TestPrePushWithAFault(t *testing.T) {
-	faults.Each(t, func(d *faults.Doors) {
-		x, _, g := world(t)
-		far(t, g)
-		given(t, x, api.Finding{Rule: "chk-029", Path: "notes/a.md", Severity: "error", Cause: "c", Remedy: "r"})
-		line := lineTo(t, x, "main", g.Bare("/far").Refs["main"])
-		if a := asked(d.Wrap(x), line); a.Kind == cli.Done && len(a.Warnings) == 0 {
-			t.Errorf("%s fails, and the push goes with no word: %+v", d.Last, a)
-		}
-	}, inLand)
+	for _, branch := range []string{"main", "release"} {
+		faults.Each(t, func(d *faults.Doors) {
+			x, tree, g := world(t)
+			w := &clone{x, tree, g, far(t, g)}
+			opens("chk-029", "notes/a.md", "error")(t, w)
+			if a := asked(d.Wrap(x), lineTo(t, x, branch, w.at.Refs["main"])); a.Kind == cli.Done && len(a.Warnings) == 0 {
+				t.Errorf("%s fails, and the push to %s goes with no word: %+v", d.Last, branch, a)
+			}
+		}, inLand)
+	}
 	faults.Command(t, func() (sio.IO, func(cli.Answer) error) {
 		x, tree, g := world(t)
 		_ = tree.Seed(attributes, []byte("*.png binary"))

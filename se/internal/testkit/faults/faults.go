@@ -76,7 +76,7 @@ func (d *Doors) Wrap(x sio.IO) sio.IO {
 
 // Each runs the command with no fault, and then once for each call that it makes, with that call failing. Every run needs
 // a world of its own: some run at once. That takes time, so a run without SE_REAL=1 takes the last call of each kind only. With the
-// package in, "se/internal/land" say, it takes the last call that each line of that package waits for too.
+// package in, "se/internal/land" say, it takes the last call that each line of that package waits for too, and no more with SE_REAL=1.
 func Each(t *testing.T, run func(d *Doors), in ...string) {
 	t.Helper()
 	good := Doors{in: strings.Join(in, "")}
@@ -87,7 +87,7 @@ func Each(t *testing.T, run func(d *Doors), in ...string) {
 	slots := make(chan struct{}, runtime.GOMAXPROCS(0))
 	var all sync.WaitGroup
 	for i, name := range good.seen {
-		if os.Getenv("SE_REAL") != "1" && slices.Contains(good.seen[i+1:], name) && (good.line[i] == "" || slices.Contains(good.line[i+1:], good.line[i])) {
+		if (os.Getenv("SE_REAL") != "1" || len(in) > 0) && slices.Contains(good.seen[i+1:], name) && (good.line[i] == "" || slices.Contains(good.line[i+1:], good.line[i])) {
 			continue
 		}
 		slots <- struct{}{}

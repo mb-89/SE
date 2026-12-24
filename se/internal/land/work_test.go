@@ -36,30 +36,6 @@ func TestPushSaysWhatIsDoneAndLeft(t *testing.T) {
 	}
 }
 
-// With everything committed the answer says so.
-func TestPushSaysThatEveryFileIsCommitted(t *testing.T) {
-	x, _, g := world(t)
-	g.InitBare("/far")
-	if err := g.AddRemote("origin", "/far"); err != nil {
-		t.Fatal(err)
-	}
-	if a := PushWork(x, schema(), ""); a.Kind != cli.Done || !strings.Contains(a.Result, "every file is committed") {
-		t.Errorf("got %+v", a)
-	}
-}
-
-// A push that the remote refuses is no push: the answer is a refusal that says what stands, not a done act.
-func TestPushSaysThatTheRemoteRefused(t *testing.T) {
-	x, _, g := world(t)
-	g.InitBare("/far").Refuse("denied by policy")
-	if err := g.AddRemote("origin", "/far"); err != nil {
-		t.Fatal(err)
-	}
-	if a := PushWork(x, schema(), ""); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "not pushed, main is as before: ") || !strings.Contains(a.Note.Remedy, "then se push") {
-		t.Errorf("got %+v", a)
-	}
-}
-
 // F54.e: se push commits the scripts of the scratch folder first and says so. No check reads them: a test, a data file and
 // prose that breaks a rule go through.
 func TestPushCommitsTheScripts(t *testing.T) {

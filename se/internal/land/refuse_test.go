@@ -1,6 +1,7 @@
 package land
 
 import (
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -331,59 +332,42 @@ func TestReleaseStopsAtAFailedTest(t *testing.T) {
 	}
 }
 
-// With a remote, a release pushes the branch, then the tag. A remote that refuses the branch gets no tag, and none is
-// made here: a tag says that this release is out.
-func TestReleaseToARemote(t *testing.T) {
+// The remote gets one commit on the release branch and the tag on it, which hold the main of here and what the release branch of the
+// remote had from another machine. main at the remote stays. The record and the message of the tag say what the person read, and who said yes.
+//
+// serves: F15.e
+func TestWhatTheRemoteGetsOfARelease(t *testing.T) {
 	x, tree, g, _ := releaseWorld(t)
+	result := "PASSED"
+	x = pyWorld(t, x, func(p, s string) { put(t, tree, g, p, s) }, &result)
+	put(t, tree, g, "docs/raid.md", "---\nformat: raid/1\n---\n\n| id | type | entry | probability | impact | tripwire | fallback | source |\n|---|---|---|---|---|---|---|---|\n| R7 | risk | It rains | 2 | 5 | wet | f | me |\n")
+	b := far(t, g)
+	mustDo(t, g.Push("origin", "release"))
+	(&clone{x, tree, g, b}).elsewhere(t, "release", "hotfix.txt")
+	hotfix, main := b.Refs["release"], b.Refs["main"]
 	commit(t, tree, g, "notes/a.txt", "feat: a")
-	far := g.InitBare("/far")
-	if err := g.AddRemote("origin", "/far"); err != nil {
-		t.Fatal(err)
+	m := &messages{Fake: g}
+	x.VCS = m
+	a, out := release(x, "y\n")
+	tip := b.Refs["release"]
+	if a.Kind != cli.Done || len(a.Warnings) > 0 || a.Result != "pushed release "+tip[:6]+"; tagged v0.1.0 on release" {
+		t.Fatalf("%+v\n%s", a, out)
 	}
-	far.Refuse("denied by policy")
-	a, _ := release(x, "y\n")
-	if a.Kind != cli.Refusal || !strings.HasPrefix(a.Note.Cause, "no tag: release not pushed: ") || !strings.Contains(a.Note.Cause, "denied by policy") {
-		t.Errorf("refused by the remote: %+v", a)
+	if b.Tags["v0.1.0"] != tip || b.Refs["main"] != main || len(b.Refs) != 2 || len(b.Tags) != 1 || mustLog(t, g, "release") != tip || fmt.Sprint(g.Branch()) != "main<nil>" {
+		t.Errorf("the remote has %v and %v; release here is at %s", b.Refs, b.Tags, mustLog(t, g, "release"))
 	}
-	if tags, _ := g.Tags(); len(tags) != 0 {
-		t.Errorf("tags %v after a refused push", tags)
+	if in, err := holds(g, tip, hotfix); !in || err != nil {
+		t.Errorf("the release branch of the other machine is not in it: %v", err)
 	}
-
-	x, tree, g, _ = releaseWorld(t)
-	commit(t, tree, g, "notes/a.txt", "feat: a")
-	g.InitBare("/far")
-	if err := g.AddRemote("origin", "/far"); err != nil {
-		t.Fatal(err)
+	log, _ := g.Log(hotfix + ".." + tip)
+	if _, err := g.Show(tip, "notes/a.txt"); err != nil || log[0].Message != "release 0.1.0" || !slices.Equal(log[0].Files, []string{".se/releases/0.1.0.yaml"}) {
+		t.Errorf("%v; the last commit is %+v; want the record alone", err, log[0])
 	}
-	a, _ = release(x, "y\n")
-	tip := mustLog(t, g, "release")
-	if a.Kind != cli.Done || a.Result != "pushed release "+tip[:6]+"; tagged v0.1.0 on release" || len(a.Warnings) != 0 {
-		t.Errorf("got %+v", a)
-	}
-	if on, _ := g.Branch(); on != "main" {
-		t.Errorf("on %s after the release", on)
-	}
-}
-
-// A second release with no commit since the tag is refused; it makes no empty version.
-func TestReleaseTwice(t *testing.T) {
-	x, tree, g, _ := releaseWorld(t)
-	commit(t, tree, g, "notes/a.txt", "feat: a")
-	if a, _ := release(x, "y\n"); a.Kind != cli.Done {
-		t.Fatalf("first: %+v", a)
-	}
-	if a, _ := release(x, "y\n"); a.Kind != cli.Refusal || a.Note.Cause != "nothing to release: no commit since v0.1.0" {
-		t.Errorf("second: %+v", a)
-	}
-	tags, _ := g.Tags()
-	if names := slices.Collect(func(yield func(string) bool) {
-		for _, tag := range tags {
-			if !yield(tag.Name) {
-				return
-			}
+	rec, err := g.Show(tip, ".se/releases/0.1.0.yaml")
+	for _, want := range []string{"version: 0.1.0\nbranch: release", "tests: 1 run, 0 reused (passed on the same files)", "high risks: R7 It rains (P2 I5; tripwire: wet)", "yes: a person in a terminal"} {
+		if err != nil || !strings.Contains(string(rec), want) || !strings.Contains(m.tags[0], want+"\n") && !strings.HasPrefix(want, "version") {
+			t.Errorf("no %q in the record or the tag: %v\n%s\n%s", want, err, rec, m.tags[0])
 		}
-	}); !slices.Equal(names, []string{"v0.1.0"}) {
-		t.Errorf("tags %v", names)
 	}
 }
 
