@@ -51,12 +51,9 @@ func modules(ms []resolve.Manifest) []Entry {
 			continue // a door: the modules name what it leads to
 		}
 		text := "The module " + m.Element + " of SE."
-		for _, part := range []struct {
-			title string
-			lines []string
-		}{{"It collects:", collects}, {"It does:", does}, {"It puts out:", puts}} {
-			if len(part.lines) > 0 {
-				text += "\n" + part.title + "\n- " + strings.Join(part.lines, "\n- ")
+		for i, lines := range [][]string{collects, does, puts} {
+			if len(lines) > 0 {
+				text += "\nIt " + []string{"collects", "does", "puts out"}[i] + ":\n- " + strings.Join(lines, "\n- ")
 			}
 		}
 		out = append(out, Entry{Element: m.Element, Topic: m.Element, Kind: kindModule, Text: text})

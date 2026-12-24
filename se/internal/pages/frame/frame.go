@@ -4,6 +4,7 @@
 package frame
 
 import (
+	"cmp"
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
@@ -13,7 +14,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -111,33 +111,18 @@ func checkNote(n Note, seen map[string]bool) error {
 
 // frontMatter writes the title first, then the other fields in name order.
 func frontMatter(title string, fields map[string]any) (string, error) {
-	keys := make([]string, 0, len(fields))
-	for k := range fields {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	doc := &yaml.Node{Kind: yaml.MappingNode}
-	put := func(k string, v any) error {
-		n := &yaml.Node{}
-		if err := n.Encode(v); err != nil {
-			return fmt.Errorf("front-matter field %s: %w", k, err)
+	out := "---\n"
+	for _, part := range []map[string]any{{"title": title}, fields} {
+		if len(part) == 0 {
+			continue
 		}
-		doc.Content = append(doc.Content, &yaml.Node{Kind: yaml.ScalarNode, Value: k}, n)
-		return nil
-	}
-	if err := put("title", title); err != nil {
-		return "", err
-	}
-	for _, k := range keys {
-		if err := put(k, fields[k]); err != nil {
+		b, err := yaml.Marshal(part)
+		if err != nil {
 			return "", err
 		}
+		out += string(b)
 	}
-	b, err := yaml.Marshal(doc)
-	if err != nil {
-		return "", err
-	}
-	return "---\n" + string(b) + "---\n", nil
+	return out + "---\n", nil
 }
 
 func noteFile(n Note) (string, error) {
@@ -159,19 +144,17 @@ func Vault(p Page) (map[string]string, error) {
 	}
 	files := map[string]string{}
 	seen := map[string]bool{}
-	var order strings.Builder
+	order := ""
 	add := func(n Note, indent string) error {
 		if err := checkNote(n, seen); err != nil {
 			return err
 		}
 		f, err := noteFile(n)
-		if err != nil {
-			return err
-		}
 		files[n.Slug+".md"] = f
-		fmt.Fprintf(&order, "%s- [[%s|%s]]\n", indent, n.Slug, n.Title)
-		return nil
+		order += fmt.Sprintf("%s- [[%s|%s]]\n", indent, n.Slug, n.Title)
+		return err
 	}
+	var unlisted []Note
 	for _, v := range p.Views {
 		if err := add(v.Note, ""); err != nil {
 			return nil, err
@@ -181,31 +164,21 @@ func Vault(p Page) (map[string]string, error) {
 				return nil, err
 			}
 		}
+		unlisted = append(unlisted, v.Unlisted...)
 	}
-	// Unlisted notes after the listed ones, so a refusal names the listed note first.
-	for _, v := range p.Views {
-		for _, n := range v.Unlisted {
-			if err := checkNote(n, seen); err != nil {
-				return nil, err
-			}
-			f, err := noteFile(n)
-			if err != nil {
-				return nil, err
-			}
-			files[n.Slug+".md"] = f
+	listed := order
+	for _, n := range unlisted { // after the listed ones, so a refusal names the listed note first
+		if err := add(n, ""); err != nil {
+			return nil, err
 		}
 	}
-	layout := p.Layout
-	if layout == "" {
-		layout = "app"
-	}
 	fm, err := frontMatter(p.Title, map[string]any{
-		"obsHtml": map[string]any{"layout": layout, "appearance": "system", "cssSnippets": []string{snippetName}},
+		"obsHtml": map[string]any{"layout": cmp.Or(p.Layout, "app"), "appearance": "system", "cssSnippets": []string{snippetName}},
 	})
 	if err != nil {
 		return nil, err
 	}
-	files["manifest.md"] = fm + "\n" + order.String()
+	files["manifest.md"] = fm + "\n" + listed
 	files[".obsidian/snippets/"+snippetName+".css"] = Snippet
 	for name, body := range p.Files {
 		clean := path.Clean(name)
@@ -282,19 +255,16 @@ func (f Frame) Build(p Page, out string) (err error) {
 	return nil
 }
 
-// remove removes the temporary vault: the files written, then their folders from the deepest up, then tmp.
+// remove removes the files written, their folders and then tmp: a path that lies in another one is longer, so it goes first.
 func (f Frame) remove(tmp string, written []string) {
-	dirs := map[string]bool{}
+	paths := map[string]bool{tmp: true}
 	for _, p := range written {
-		_ = f.Files.Remove(p, writer)
-		for d := filepath.Dir(p); len(d) > len(tmp); d = filepath.Dir(d) {
-			dirs[d] = true
+		for ; len(p) > len(tmp); p = filepath.Dir(p) {
+			paths[p] = true
 		}
 	}
-	deep := slices.Collect(maps.Keys(dirs))
-	slices.SortFunc(deep, func(a, b string) int { return len(b) - len(a) })
-	for _, d := range append(deep, tmp) {
-		_ = f.Files.Remove(d, writer)
+	for _, p := range slices.SortedFunc(maps.Keys(paths), func(a, b string) int { return len(b) - len(a) }) {
+		_ = f.Files.Remove(p, writer)
 	}
 }
 
@@ -304,11 +274,7 @@ func run(r Runner, name string, args ...string) error {
 		return err
 	}
 	if res.Exit != 0 {
-		msg := strings.TrimSpace(res.Stderr)
-		if msg == "" {
-			msg = strings.TrimSpace(res.Stdout)
-		}
-		return errors.New(name + " failed (exit " + strconv.Itoa(res.Exit) + "): " + msg)
+		return fmt.Errorf("%s failed (exit %d): %s", name, res.Exit, cmp.Or(strings.TrimSpace(res.Stderr), strings.TrimSpace(res.Stdout)))
 	}
 	return nil
 }

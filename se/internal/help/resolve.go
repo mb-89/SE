@@ -6,9 +6,12 @@ package help
 // a setting and why.
 
 import (
+	"cmp"
 	"fmt"
+	"io/fs"
 	"maps"
 	"path"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -22,6 +25,7 @@ import (
 	"se/internal/resolve/spelling"
 	"se/internal/sedoc"
 	"se/internal/settings"
+	"se/std"
 )
 
 // SettingsName is the value of the effective settings that help reads (the wiring, help.settings).
@@ -77,12 +81,7 @@ func ReadSettings(data []byte) (*msg.Settings, error) {
 // is a setting; a help entry's topic is that entry; a first part that names a template of ts is a field; a first part
 // of a setting key is a mistyped setting; else the near keys and fields, if any.
 func Resolve(ss []*msg.Settings, es []Entry, ts Templates, question string) (*msg.Answer, bool) {
-	var ws []string
-	for _, w := range tokens(question) {
-		if dotted(w) {
-			ws = append(ws, w)
-		}
-	}
+	ws := keysIn(question)
 	for _, w := range ws {
 		if i := slices.IndexFunc(ss, func(s *msg.Settings) bool { return s.Key == w }); i >= 0 {
 			return value(ss[i], es), true
@@ -129,17 +128,13 @@ func closest(what string, near []string) *msg.Answer {
 	if len(near) == 0 {
 		return &msg.Answer{Text: "no " + what + ", and no name is close to it"}
 	}
-	return &msg.Answer{Lines: near,
-		Text: "no " + what + "; the closest follow (se help <name> resolves one)"}
+	return &msg.Answer{Lines: near, Text: "no " + what + "; the closest follow (se help <name> resolves one)"}
 }
 
 // value is the answer for one setting: one line, the link to its help entry, the command for who and why, and the
 // text of its entry, so the link leads to it (EX1.3 bless).
 func value(s *msg.Settings, es []Entry) *msg.Answer {
-	v := fmt.Sprint(s.Value)
-	if v == "" {
-		v = `""`
-	}
+	v := cmp.Or(fmt.Sprint(s.Value), `""`)
 	lines := []string{"se cfg get " + s.Key + " shows who set it and why; help runs nothing"}
 	for _, e := range es {
 		if e.Kind == "parameter" && e.Topic == s.Key || e.Kind == "rule" && api.LevelKey(e.Topic) == s.Key {
@@ -160,10 +155,7 @@ func field(t *sedoc.Template, path string) *msg.Answer {
 			return nil
 		}
 	}
-	src := t.Source(parts[0])
-	if src == "" {
-		src = t.Def()
-	}
+	src := cmp.Or(t.Source(parts[0]), t.Def())
 	return &msg.Answer{
 		Text: fmt.Sprintf("%s.%s: %s, source: template", strings.ToLower(t.Def()), path, oneLine(v)),
 		Link: "se help " + strings.ToLower(src) + " template"}
@@ -231,17 +223,13 @@ func TemplateEntries(ts Templates) []Entry {
 			}
 		}
 		var fields []string
-		for _, f := range fieldsOf(t) {
-			f = strings.TrimPrefix(f, name+".")
+		for _, f := range t.Fields() {
 			if src := t.Source(f); src != "" && src != t.Def() {
 				f += " (from " + src + ")"
 			}
 			fields = append(fields, f)
 		}
-		var parts []string
-		if text != "" {
-			parts = append(parts, text)
-		}
+		parts := []string{text}
 		if len(t.Parents) > 0 {
 			parts = append(parts, "Parents: "+strings.Join(t.Parents, ", ")+".")
 		}
@@ -262,8 +250,7 @@ func FieldEntries(ts Templates) []Entry {
 		for _, e := range t.Check(map[string]any{}, sedoc.Complete) {
 			must[e.Field()] = true // an empty item lacks what every item must have
 		}
-		for _, topic := range fieldsOf(t) {
-			f := topic[strings.Index(topic, ".")+1:]
+		for _, f := range t.Fields() {
 			var parts []string
 			c, listed := t.Choices(f)
 			if c.Doc != "" {
@@ -282,46 +269,52 @@ func FieldEntries(ts Templates) []Entry {
 			if src := t.Source(f); src != "" && src != t.Def() {
 				parts = append(parts, "From the template "+src+".")
 			}
-			out = append(out, Entry{Topic: topic, Kind: "field", Text: strings.Join(parts, " "),
+			out = append(out, Entry{Topic: strings.ToLower(t.Def()) + "." + f, Kind: "field", Text: strings.Join(parts, " "),
 				See: []string{strings.ToLower(n) + " template"}})
 		}
 	}
 	return out
 }
 
-// tokens gives the words of a question in lower case, with quotes and end marks cut off.
-func tokens(q string) []string {
-	var out []string
-	for _, f := range strings.Fields(strings.ToLower(q)) {
-		if w := strings.Trim(f, "`'\"?!,;:.()"); w != "" {
-			out = append(out, w)
-		}
+// key is the form of a key or a field: two or more parts joined by dots, each part a letter first, then letters, digits or
+// hyphens.
+var key = regexp.MustCompile(`^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+$`)
+
+// keysIn gives the words of a question that have the form of a key, in lower case, with quotes and end marks cut off.
+func keysIn(q string) []string {
+	ws := strings.Fields(strings.ToLower(q))
+	for i, w := range ws {
+		ws[i] = strings.Trim(w, "`'\"?!,;:.()")
 	}
-	return out
+	return slices.DeleteFunc(ws, func(w string) bool { return !key.MatchString(w) })
 }
 
-// dotted says whether w has the form of a key or a field: two or more parts joined by dots, each part a letter
-// first, then letters, digits or hyphens.
-func dotted(w string) bool {
-	parts := strings.Split(w, ".")
-	if len(parts) < 2 {
-		return false
-	}
-	for _, p := range parts {
-		if p == "" || p[0] < 'a' || p[0] > 'z' || strings.Trim(p, "abcdefghijklmnopqrstuvwxyz0123456789-") != "" {
-			return false
-		}
-	}
-	return true
-}
+// number is the number of a work package in a comment: nothing for a reader.
+var number = regexp.MustCompile(` \([A-Z][^)]*\d[^)]*\)`)
 
 // DocumentEntries gives one help entry for each document that se doc create makes, kind document, topic "<name> document":
-// what its template says of itself, and the command that makes it.
+// what its template says of itself, and the command that makes it. The base form is no document, and neither is the template of an
+// item.
 func DocumentEntries() []Entry {
 	var out []Entry
-	for _, d := range documents() {
-		out = append(out, Entry{Topic: strings.ReplaceAll(path.Base(d.Name), "-", " ") + " document", Kind: "document",
-			Text: d.Says + " se doc create se-std/" + d.Name + " <file.md> --instance '{}' starts one, and its answer names each field."})
-	}
+	_ = fs.WalkDir(std.FS, ".", func(p string, _ fs.DirEntry, err error) error {
+		name := path.Dir(p)
+		if _, item := sedoc.ItemName(sedoc.Module + "/" + name); err != nil || path.Base(p) != "content.cue" || name == "form" || item {
+			return err
+		}
+		b, err := fs.ReadFile(std.FS, p)
+		var says []string
+		for l := range strings.Lines(string(b)) {
+			l, comment := strings.CutPrefix(strings.TrimSpace(l), "//")
+			if !comment {
+				break
+			}
+			says = append(says, strings.TrimSpace(l))
+		}
+		out = append(out, Entry{Topic: strings.ReplaceAll(path.Base(name), "-", " ") + " document", Kind: "document",
+			Text: number.ReplaceAllString(strings.Join(says, " "), "") +
+				" se doc create se-std/" + name + " <file.md> --instance '{}' starts one, and its answer names each field."})
+		return err
+	})
 	return out
 }

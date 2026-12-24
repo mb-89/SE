@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"io"
 	"regexp"
+	"slices"
 	"strings"
 
 	"golang.org/x/net/html"
@@ -67,29 +68,19 @@ func attrLoads(tag string, a html.Attribute) []string {
 // srcset gives the addresses of a srcset: each is a run without white space, and its descriptors run to the next
 // comma (HTML, "parse a srcset attribute"). A data: address may hold commas of its own.
 func srcset(v string) []string {
+	const space = " \t\n\r\f"
 	var out []string
-	for {
-		v = strings.TrimLeft(v, " \t\n\r\f,")
-		if v == "" {
-			return out
+	for v = strings.TrimLeft(v, space+","); v != ""; v = strings.TrimLeft(v, space+",") {
+		u, rest := v, ""
+		if end := strings.IndexAny(v, space); end >= 0 {
+			u, rest = v[:end], v[end:]
 		}
-		end := strings.IndexAny(v, " \t\n\r\f")
-		if end < 0 {
-			end = len(v)
+		if !strings.HasSuffix(u, ",") { // else it has no descriptors: the comma ends the candidate
+			_, rest, _ = strings.Cut(rest, ",")
 		}
-		u := v[:end]
-		v = v[end:]
-		if trimmed := strings.TrimRight(u, ","); trimmed != u {
-			out = append(out, trimmed) // no descriptors: the comma ends the candidate
-			continue
-		}
-		out = append(out, u)
-		if i := strings.IndexByte(v, ','); i >= 0 {
-			v = v[i+1:]
-		} else {
-			v = ""
-		}
+		out, v = append(out, strings.TrimRight(u, ",")), rest
 	}
+	return out
 }
 
 var (
@@ -111,19 +102,12 @@ func cssLoads(css string) []string {
 // outside says whether an address leaves the file: a network scheme, a scheme-relative address, or a path to
 // another file. An empty address, a #fragment and the schemes that a browser resolves inside the page are not.
 func outside(u string) bool {
-	if u == "" || strings.HasPrefix(u, "#") {
-		return false
-	}
-	if strings.HasPrefix(u, "//") {
-		return true
-	}
 	scheme, _, ok := strings.Cut(u, ":")
-	if ok && schemeRE.MatchString(scheme) {
-		switch strings.ToLower(scheme) {
-		case "http", "https", "ftp", "file", "ws", "wss":
-			return true
-		}
-		return false // data:, blob:, about:, and schemes no browser fetches
+	switch {
+	case u == "" || strings.HasPrefix(u, "#"):
+		return false
+	case strings.HasPrefix(u, "//") || !ok || !schemeRE.MatchString(scheme):
+		return true // a relative path: another file
 	}
-	return true // a relative path: another file
+	return slices.Contains([]string{"http", "https", "ftp", "file", "ws", "wss"}, strings.ToLower(scheme)) // no browser fetches the others
 }

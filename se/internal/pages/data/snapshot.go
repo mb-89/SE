@@ -2,7 +2,6 @@ package data
 
 import (
 	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"html"
@@ -42,9 +41,10 @@ type Result struct {
 // marker, builds one static file, checks it offline, and writes it into review/, out of Git. A page with no rule is
 // refused (D12). A rule's question without a choice gives the questions and builds nothing (D13).
 func Snapshot(l *List, d Doors, ask Ask, name string, choices map[string]string) (Result, error) {
-	p, ok := l.Get(name)
+	p, ok := l.pages[name]
 	if !ok {
-		return Result{}, l.unknown(name)
+		return Result{}, msg.Refuse(errid.PagesUnknown, "no page "+name, "a page of SE's page list",
+			"ask for one of: "+fmt.Sprint(l.Names()))
 	}
 	if p.Rule == nil {
 		return Result{}, msg.Refuse(errid.PagesSnapshotNone, "the page "+name+" has no snapshot rule",
@@ -116,5 +116,5 @@ func keep(d Doors, m Marker, b []byte) (Result, error) {
 // id is a snapshot's ID: the time it was made and the start of the hash of its content.
 func id(made time.Time, content []byte) string {
 	h := sha256.Sum256(content)
-	return made.UTC().Format("20060102T150405Z") + "-" + hex.EncodeToString(h[:3])
+	return fmt.Sprintf("%s-%x", made.UTC().Format("20060102T150405Z"), h[:3])
 }

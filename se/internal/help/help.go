@@ -4,6 +4,7 @@
 package help
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"slices"
@@ -164,10 +165,7 @@ func Answer(es []Entry, question string) *msg.Answer {
 		return general(es)
 	}
 	low := strings.ToLower(strings.TrimRight(q, "?!. "))
-	named := func(topic string) []Entry {
-		return matching(es, func(e Entry) bool { return strings.ToLower(e.Topic) == topic })
-	}
-	if hit := named(low); len(hit) > 0 {
+	if hit := matching(es, func(e Entry) bool { return strings.ToLower(e.Topic) == low }); len(hit) > 0 {
 		return one(hit)
 	}
 	es = matching(es, func(e Entry) bool { return e.Kind != kindModule })
@@ -176,27 +174,27 @@ func Answer(es []Entry, question string) *msg.Answer {
 		a.Text = "This is " + hit[0].Topic + ". " + a.Text
 		return a
 	}
-	if i := slices.IndexFunc(cli.Gone(), func(g cli.GoneCommand) bool { return g.Name == strings.TrimPrefix(low, "se ") }); i >= 0 {
-		return &msg.Answer{Text: "se " + cli.Gone()[i].Name + " is gone. In its place: " + cli.Gone()[i].Do}
+	for _, g := range cli.Gone() {
+		if g.Name == strings.TrimPrefix(low, "se ") {
+			return &msg.Answer{Text: "se " + g.Name + " is gone. In its place: " + g.Do}
+		}
 	}
 
 	qw := words(q)
-	best, size := "", 0
-	tie := false
+	var best []Entry // the entries with the most words in their topic
+	size := 1
 	for _, e := range es {
 		tw := words(e.Topic)
-		if len(tw) == 0 || !subset(tw, qw) {
+		if len(tw) < size || !subset(tw, qw) {
 			continue
 		}
-		switch {
-		case len(tw) > size:
-			best, size, tie = e.Topic, len(tw), false
-		case len(tw) == size && e.Topic != best:
-			tie = true
+		if len(tw) > size {
+			best, size = nil, len(tw)
 		}
+		best = append(best, e)
 	}
-	if size > 0 && !tie {
-		return one(matching(es, func(e Entry) bool { return e.Topic == best }))
+	if len(best) > 0 && len(matching(best, func(e Entry) bool { return e.Topic != best[0].Topic })) == 0 {
+		return one(best)
 	}
 	if near := nearest(es, qw); len(near) > 0 {
 		a := &msg.Answer{Text: fmt.Sprintf("no exact help entry for %q; %d entries match", q, len(near))}
@@ -219,37 +217,28 @@ func Answer(es []Entry, question string) *msg.Answer {
 // most is how many entries an answer lists: nobody reads more.
 const most = 12
 
-// everyday gives the words of a question that say nothing of its matter.
-func everyday() []string {
-	return words("how what where when which who why do does did is are can could should would i my me we you it its the this that to of in on for from with and or not get make use work se")
-}
-
 // nearest gives the entries that share a word with the question, the best first: a word in the topic counts more than one in
-// the text. A question of nothing but everyday words is taken as it is.
+// the text. The everyday words of a question say nothing of its matter; one of nothing but these is taken as it is.
 func nearest(es []Entry, qw []string) []Entry {
-	plain := everyday()
-	if rest := slices.DeleteFunc(slices.Clone(qw), func(w string) bool { return slices.Contains(plain, w) }); len(rest) > 0 {
+	everyday := words("could should would its from not get make use work se")
+	if rest := slices.DeleteFunc(slices.Clone(qw), func(w string) bool { return slices.Contains(everyday, w) }); len(rest) > 0 {
 		qw = rest
 	}
 	score := map[string]int{}
-	points := func(e Entry) int {
-		topic, text, n := words(e.Topic), words(e.Text), 0
-		for _, w := range qw {
-			switch {
-			case slices.Contains(topic, w):
-				n += 1000
-			case slices.Contains(text, w):
-				n++
-			}
-		}
-		return n
-	}
 	var out []Entry
 	for _, e := range es {
 		if e.Kind == "template" { // SE's own items: no command makes one, so a search offers the documents only
 			continue
 		}
-		if n := points(e); n > 0 {
+		topic, text, n := words(e.Topic), words(e.Text), 0
+		for _, w := range qw {
+			if slices.Contains(topic, w) {
+				n += 1000
+			} else if slices.Contains(text, w) {
+				n++
+			}
+		}
+		if n > 0 {
 			score[e.Kind+" "+e.Topic] = n
 			out = append(out, e)
 		}
@@ -259,13 +248,7 @@ func nearest(es []Entry, qw []string) []Entry {
 }
 
 func matching(es []Entry, ok func(Entry) bool) []Entry {
-	var out []Entry
-	for _, e := range es {
-		if ok(e) {
-			out = append(out, e)
-		}
-	}
-	return out
+	return slices.DeleteFunc(slices.Clone(es), func(e Entry) bool { return !ok(e) })
 }
 
 // one answers with the entries of one topic, one paragraph each, and the way to each (H3, H4).
@@ -279,48 +262,41 @@ func one(es []Entry) *msg.Answer {
 
 // way says how to reach what an entry describes, and names the entries it sees.
 func way(e Entry) string {
-	var s []string
+	s := ""
 	if r := Reach(e); r != "" {
-		s = append(s, r)
+		s = " " + r
 	}
 	if len(e.See) > 0 {
-		var see []string
-		for _, x := range e.See {
-			see = append(see, "se help "+x)
-		}
-		s = append(s, "See also: "+strings.Join(see, ", ")+".")
+		s += " See also: se help " + strings.Join(e.See, ", se help ") + "."
 	}
-	if len(s) == 0 {
-		return ""
-	}
-	return " " + strings.Join(s, " ")
+	return s
 }
 
 // Reach says how to reach what an entry describes: the command in its places, or the value of a key. "" for the others.
 func Reach(e Entry) string {
-	var s []string
 	switch e.Kind {
 	case "command":
 		var at []string
-		if _, ok := e.Places[resolve.PlaceShell]; ok {
-			at = append(at, "se "+e.Topic+" in the shell")
-		}
-		if _, ok := e.Places[resolve.PlaceSession]; ok {
-			at = append(at, "/se:"+e.Topic+" in a session")
-		}
-		if _, ok := e.Places[resolve.PlaceTool]; ok {
-			at = append(at, "the agent's tool "+resolve.Tool{Command: resolve.Command{Name: e.Topic}}.AgentName())
+		for _, x := range [][2]string{
+			{resolve.PlaceShell, "se " + e.Topic + " in the shell"},
+			{resolve.PlaceSession, "/se:" + e.Topic + " in a session"},
+			{resolve.PlaceTool, "the agent's tool " + resolve.Tool{Command: resolve.Command{Name: e.Topic}}.AgentName()},
+		} {
+			if _, ok := e.Places[x[0]]; ok {
+				at = append(at, x[1])
+			}
 		}
 		if len(at) > 0 {
-			s = append(s, "Call it: "+strings.Join(at, ", ")+". Help does not run it.")
+			return "Call it: " + strings.Join(at, ", ") + ". Help does not run it."
 		}
 	case "parameter":
+		s := "For its value and its source: se cfg get " + e.Topic + "."
 		if e.Element != "" {
-			s = append(s, "Declared by the element "+e.Element+".")
+			s = "Declared by the element " + e.Element + ". " + s
 		}
-		s = append(s, "For its value and its source: se cfg get "+e.Topic+".")
+		return s
 	}
-	return strings.Join(s, " ")
+	return ""
 }
 
 // general is the help with no question: how to search, then one line per command with its purpose (H5).
@@ -328,11 +304,7 @@ func general(es []Entry) *msg.Answer {
 	var lines []string
 	for _, e := range es {
 		if e.Kind == "command" {
-			p := e.Purpose
-			if p == "" {
-				p = Sentence(e.Text)
-			}
-			lines = append(lines, e.Topic+": "+p)
+			lines = append(lines, e.Topic+": "+cmp.Or(e.Purpose, Sentence(e.Text)))
 		}
 	}
 	return &msg.Answer{Lines: lines,
@@ -375,10 +347,8 @@ func words(s string) []string {
 		return !unicode.IsLetter(r) && !unicode.IsDigit(r) && r != '.' && r != '-'
 	}) {
 		add(f)
-		if strings.ContainsAny(strings.Trim(f, ".-"), ".-") {
-			for _, part := range strings.FieldsFunc(f, func(r rune) bool { return r == '.' || r == '-' }) {
-				add(part)
-			}
+		for _, part := range strings.FieldsFunc(f, func(r rune) bool { return r == '.' || r == '-' }) {
+			add(part)
 		}
 	}
 	return out
@@ -386,10 +356,5 @@ func words(s string) []string {
 
 // subset says whether every word of a is a word of b.
 func subset(a, b []string) bool {
-	for _, w := range a {
-		if !slices.Contains(b, w) {
-			return false
-		}
-	}
-	return true
+	return !slices.ContainsFunc(a, func(w string) bool { return !slices.Contains(b, w) })
 }
