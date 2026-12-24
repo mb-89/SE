@@ -243,8 +243,23 @@ func (r *Real) id(ref string) (string, error) {
 	return id, err
 }
 
-// Show: see sio.VersionControl. A missing ref or path is ErrNotFound.
+// Show: see sio.VersionControl. A missing ref or path is ErrNotFound. Each command asks what the project file was at the last push,
+// so that answer is kept for the next program too: a file of a commit that is named by its ID never changes.
 func (r *Real) Show(ref, p string) ([]byte, error) {
+	if !isID(ref) || path.Clean(p) != sio.ProjectFile {
+		return r.show(ref, p)
+	}
+	said, err := r.remembered(asking([]string{"show", sio.ProjectFile}, ref, "", nil), func() (string, error) {
+		b, err := r.show(ref, p)
+		return string(b), err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return []byte(said), nil
+}
+
+func (r *Real) show(ref, p string) ([]byte, error) {
 	_, typ, b, err := r.ask("contents", ref+":"+path.Clean(p)) // ./p would be a path from the folder of the process
 	switch {
 	case errors.Is(err, errMissing):

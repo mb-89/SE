@@ -42,7 +42,7 @@ func TestRealCostOfADay(t *testing.T) {
 		// The look at a fresh clone can fall in here, when git did not see each file at the start.
 		"the first edit of a Go file":  {5, 1400, 8, 16500},
 		"the first se status":          {2, 13, 2, 75},
-		"the first se check of a file": {3, 42, 3, 145},
+		"the first se check of a file": {2, 25, 3, 145},
 		"the first se check --all":     {5, 500, 4, 2200},
 		"the first se test":            {17, 858, 19, 19323},
 		"the first git commit":         {6, 110, 7, 1700},
@@ -51,10 +51,10 @@ func TestRealCostOfADay(t *testing.T) {
 		// The look of the hub at what the push made can fall in here; the first prompt has none.
 		"the second prompt":                    {1, 22, 3, 190},
 		"the second shell call":                {0, 3, 2, 55},
-		"the second edit of a text":            {0, 12, 2, 240},
+		"the second edit of a text":            {0, 6, 2, 240},
 		"the second edit of a Go file":         {3, 60, 4, 710},
 		"the second se status":                 {2, 13, 2, 75},
-		"the second se check of a file":        {3, 42, 3, 145},
+		"the second se check of a file":        {2, 25, 3, 145},
 		"the second se check --all":            {4, 65, 3, 1250},
 		"the second se test":                   {17, 893, 19, 19412},
 		"the second git commit":                {10, 200, 10, 2000},
