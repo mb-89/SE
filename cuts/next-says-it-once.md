@@ -6,4 +6,4 @@
   note whose front matter has no end has no `head:` line now, so se next names the note, also when a checkpoint came after it.
 - **The harm it prevented:** two readers of one thing can differ. **The one rule:** one reader for each thing.
   **What is lost:** nothing else.
-- **How it comes back:** take this commit back for `module.go`, `next.go`, `vcread.go` and `unneeded.go`.
+- **How it comes back:** take `module.go`, `next.go`, `vcread.go`, `unneeded.go`, `onething.go` and `recover.go` from the start.

@@ -124,10 +124,7 @@ func conflicts(g History, f sio.Files, s state.Step, changed []string, unmerged 
 	if len(bad) == 0 {
 		return nil
 	}
-	marks, _, err := g.Trailed("HEAD", vc.TrailerStep)
-	if err != nil {
-		marks = nil
-	}
+	marks, _, _ := g.Trailed("HEAD", vc.TrailerStep) // no answer names no checkpoint
 	marks = slices.DeleteFunc(vc.Marks(marks), func(c sio.Commit) bool {
 		id := c.Trailers.Get(vc.TrailerStep)
 		return id != s.ID && !slices.Contains(s.RenamedFrom, id)

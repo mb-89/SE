@@ -23,7 +23,7 @@ import (
 func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 	var out []string
 	for _, h := range holds {
-		text, err := textOf(f, h.In)
+		text, err := Text(f, h.In)
 		if err != nil {
 			return nil, err
 		}
@@ -84,7 +84,7 @@ func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 			out = append(out, verdictFaults(h, text)...)
 		}
 		for _, n := range h.Names {
-			from, err := textOf(f, n.From)
+			from, err := Text(f, n.From)
 			if err != nil {
 				return nil, err
 			}
@@ -160,8 +160,8 @@ func ItemTexts(h msg.Hold, text string) []ItemText {
 		return nil
 	}
 	var out []ItemText
-	for _, id := range itemIDs(text, h.Items.Prefix) {
-		out = append(out, ItemText{id, strings.TrimSpace(strings.TrimLeft(item(text, h.Items.Prefix, id), ":.* "))})
+	for _, i := range itemsIn(text, h.Items.Prefix) {
+		out = append(out, ItemText{i.id, strings.TrimSpace(strings.TrimLeft(i.text, ":.* "))})
 	}
 	return out
 }
@@ -175,7 +175,7 @@ type Item struct {
 // Items gives the items that the output of a hold defines, in their order; none for an output that is not there or says
 // that it was skipped.
 func Items(h msg.Hold, f sio.Files) ([]Item, error) {
-	text, err := textOf(f, h.In)
+	text, err := Text(f, h.In)
 	if err != nil || h.Skip && says(line(text, "Skipped")) {
 		return nil, err
 	}
@@ -193,16 +193,16 @@ func Items(h msg.Hold, f sio.Files) ([]Item, error) {
 // itemFaults gives the faults of the items a hold defines.
 func itemFaults(h msg.Hold, text string) []string {
 	i := h.Items
-	ids := itemIDs(text, i.Prefix)
-	if len(ids) == 0 {
+	items := itemsIn(text, i.Prefix)
+	if len(items) == 0 {
 		return []string{fmt.Sprintf(`%s has no item; write lines such as "- %s1: ...": %s`, h.In, i.Prefix, i.Says)}
 	}
 	var out []string
-	if i.Results && len(openIn(h, text)) == len(ids) {
+	if i.Results && len(openIn(h, text)) == len(items) {
 		out = append(out, h.In+` has only open results: do the checks that you can do, and write "Result: pass" or "Result: fail"`)
 	}
-	for _, id := range ids {
-		body := item(text, i.Prefix, id)
+	for _, it := range items {
+		id, body := it.id, it.text
 		lead, labels := body, asWritten(i.Labels, body)
 		for _, l := range labels {
 			if at := labelAt(lead, l.Name); at >= 0 {
@@ -248,9 +248,9 @@ const resultOpen = "open"
 // openIn gives the items of a hold whose result is open.
 func openIn(h msg.Hold, text string) []string {
 	var out []string
-	for _, id := range itemIDs(text, h.Items.Prefix) {
-		if r := words(label(item(text, h.Items.Prefix, id), "Result", h.Items.Labels)); len(r) > 0 && r[0] == resultOpen {
-			out = append(out, id)
+	for _, i := range itemsIn(text, h.Items.Prefix) {
+		if r := words(label(i.text, "Result", h.Items.Labels)); len(r) > 0 && r[0] == resultOpen {
+			out = append(out, i.id)
 		}
 	}
 	return out
@@ -263,7 +263,7 @@ func Open(holds []msg.Hold, f sio.Files) []string {
 		if h.Items == nil || !h.Items.Results {
 			continue
 		}
-		text, err := textOf(f, h.In)
+		text, err := Text(f, h.In)
 		if err != nil {
 			continue
 		}
@@ -281,7 +281,7 @@ func TestCommand(holds []msg.Hold, f sio.Files) (want, command string, err error
 		if h.Tests == "" {
 			continue
 		}
-		text, err := textOf(f, h.Command)
+		text, err := Text(f, h.Command)
 		if err != nil {
 			return "", "", err
 		}
@@ -305,9 +305,9 @@ func Junk() []string {
 	return []string{"__pycache__", ".pytest_cache", "node_modules", ".venv", "target", "dist", "coverage"}
 }
 
-// textOf gives the text of the file p, or of every text file below the folder p ("docs/"), joined; "" when missing. A
+// Text gives the text of the file p, or of every text file below the folder p ("docs/"), joined; "" when missing. A
 // document that SE keeps gives the text of its fields.
-func textOf(f sio.Files, p string) (string, error) {
+func Text(f sio.Files, p string) (string, error) {
 	var out []string
 	err := eachText(f, p, func(_, text string) {
 		if form, ok := formText(text); ok {
@@ -320,29 +320,36 @@ func textOf(f sio.Files, p string) (string, error) {
 
 // eachText calls do with the text of the file p, or of every text file below the folder p, by its path.
 func eachText(f sio.Files, p string, do func(p, text string)) error {
-	p = strings.TrimSuffix(p, "/")
-	b, err := f.Read(p)
-	if err == nil {
-		if !slices.Contains(b, 0) && !strings.HasSuffix(p, HistorySuffix) {
+	return eachFile(f, strings.TrimSuffix(p, "/"), func(p string, b []byte, err error) error {
+		switch {
+		case errors.Is(err, sio.ErrNotFound):
+			return nil
+		case err == nil && !slices.Contains(b, 0) && !strings.HasSuffix(p, HistorySuffix):
 			do(p, strings.ReplaceAll(string(b), "\r\n", "\n"))
 		}
-		return nil
+		return err
+	})
+}
+
+// eachFile calls do with the file p, or with every file below the folder p, but for what a build or a test run makes. For what
+// is not there, or does not read, do gets the error. An error of do ends it.
+func eachFile(f sio.Files, p string, do func(p string, b []byte, err error) error) error {
+	b, err := f.Read(p)
+	if err == nil {
+		return do(p, b, nil)
 	}
 	names, lerr := f.List(p)
-	if lerr != nil {
-		switch {
-		case !errors.Is(err, sio.ErrNotFound):
-			return err
-		case !errors.Is(lerr, sio.ErrNotFound): // it is a folder, and it does not read
-			return lerr
-		}
-		return nil
+	switch {
+	case lerr != nil && errors.Is(err, sio.ErrNotFound): // nothing is there, or it is a folder that does not read
+		return do(p, nil, lerr)
+	case lerr != nil:
+		return do(p, nil, err)
 	}
 	for _, n := range names {
-		if slices.Contains(Junk(), path.Base(n)) {
+		if n = path.Base(n); slices.Contains(Junk(), n) {
 			continue
 		}
-		if err := eachText(f, p+"/"+path.Base(n), do); err != nil {
+		if err := eachFile(f, p+"/"+n, do); err != nil {
 			return err
 		}
 	}
@@ -437,40 +444,45 @@ func line(text, name string) string {
 	return ""
 }
 
-// itemStart finds the lines that define an item of the prefix: "- R1: ...", "### R1 ...", "**R1** ...", "| R1 | ...".
-func itemStart(prefix string) *regexp.Regexp {
-	return regexp.MustCompile(`(?m)^[\s>#*|+-]*` + prefix + `([0-9]+)\b`)
+// found is an item where a text defines it.
+type found struct {
+	id   string
+	text string // from its name to the next item, or to the next heading that is no item
+	line int    // where it starts
+}
+
+var nextHeading = regexp.MustCompile(`(?m)^#{1,6}\s`)
+
+// itemsIn gives the items of the prefix that a text defines, in their order: "- R1: ...", "### R1 ...", "**R1** ...",
+// "| R1 | ...". Of an item that stands there twice the first counts.
+func itemsIn(text, prefix string) []found {
+	var out []found
+	starts := regexp.MustCompile(`(?m)^[\s>#*|+-]*`+prefix+`([0-9]+)\b`).FindAllStringSubmatchIndex(text, -1)
+	for i, m := range starts {
+		n, _ := strconv.Atoi(text[m[2]:m[3]])
+		id := prefix + strconv.Itoa(n)
+		if slices.ContainsFunc(out, func(f found) bool { return f.id == id }) {
+			continue
+		}
+		body := text[m[1]:]
+		if i+1 < len(starts) {
+			body = text[m[1]:starts[i+1][0]]
+		}
+		if h := nextHeading.FindStringIndex(body); h != nil {
+			body = body[:h[0]]
+		}
+		out = append(out, found{id, body, 1 + strings.Count(text[:m[2]], "\n")})
+	}
+	return out
 }
 
 // itemIDs gives the ids of the items that a text defines, in their order.
 func itemIDs(text, prefix string) []string {
 	var out []string
-	for _, m := range itemStart(prefix).FindAllStringSubmatch(text, -1) {
-		if n, _ := strconv.Atoi(m[1]); !slices.Contains(out, prefix+strconv.Itoa(n)) {
-			out = append(out, prefix+strconv.Itoa(n))
-		}
+	for _, i := range itemsIn(text, prefix) {
+		out = append(out, i.id)
 	}
 	return out
-}
-
-// item gives the text of the item id: from its line to the next item, or to the next heading that is no item.
-func item(text, prefix, id string) string {
-	starts := itemStart(prefix).FindAllStringSubmatchIndex(text, -1)
-	for i, m := range starts {
-		if n, _ := strconv.Atoi(text[m[2]:m[3]]); prefix+strconv.Itoa(n) != id {
-			continue
-		}
-		end := len(text)
-		if i+1 < len(starts) {
-			end = starts[i+1][0]
-		}
-		body := text[m[1]:end]
-		if h := regexp.MustCompile(`(?m)^#{1,6}\s`).FindStringIndex(body); h != nil {
-			body = body[:h[0]]
-		}
-		return body
-	}
-	return ""
 }
 
 // labelAt gives the place of the label "<name>:" in a text, or -1.
@@ -572,17 +584,10 @@ func NoExample(h msg.Hold, text string) []Lack {
 		if !l.Example {
 			continue
 		}
-		for _, id := range itemIDs(text, h.Items.Prefix) {
-			if concrete.MatchString(label(item(text, h.Items.Prefix, id), l.Name, h.Items.Labels)) {
-				continue
+		for _, i := range itemsIn(text, h.Items.Prefix) {
+			if !concrete.MatchString(label(i.text, l.Name, h.Items.Labels)) {
+				out = append(out, Lack{i.id, i.line})
 			}
-			line := 0
-			for _, m := range itemStart(h.Items.Prefix).FindAllStringSubmatchIndex(text, -1) {
-				if n, _ := strconv.Atoi(text[m[2]:m[3]]); line == 0 && h.Items.Prefix+strconv.Itoa(n) == id {
-					line = 1 + strings.Count(text[:m[2]], "\n")
-				}
-			}
-			out = append(out, Lack{id, line})
 		}
 	}
 	return out
@@ -598,7 +603,7 @@ func names(text, id string) bool {
 // Named gives those of ids that the output of the hold has as its own, an item with a result or the name of a test (TestR3Limit,
 // test_r3_limit), and those that only stand in it, as the word R3. A variable r3 is no such name.
 func Named(h msg.Hold, f sio.Files, ids []string) (own, named []string, err error) {
-	text, err := textOf(f, h.In)
+	text, err := Text(f, h.In)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -618,28 +623,17 @@ func Named(h msg.Hold, f sio.Files, ids []string) (own, named []string, err erro
 
 // Count gives how many items of the prefix the file p defines.
 func Count(f sio.Files, p, prefix string) int {
-	text, _ := textOf(f, p) // a file that cannot be read defines none
+	text, _ := Text(f, p) // a file that cannot be read defines none
 	return len(itemIDs(text, prefix))
 }
 
 // Files gives how many files are below the folder p, without the folders that a build makes.
-func Files(f sio.Files, p string) int {
-	p = strings.TrimSuffix(p, "/")
-	names, err := f.List(p)
-	if err != nil {
-		return 0
-	}
-	n := 0
-	for _, name := range names {
-		name = path.Base(name)
-		if slices.Contains(Junk(), name) {
-			continue
-		}
-		if _, err := f.Read(p + "/" + name); err == nil {
+func Files(f sio.Files, p string) (n int) {
+	_ = eachFile(f, strings.TrimSuffix(p, "/"), func(_ string, _ []byte, err error) error {
+		if err == nil { // one that does not read does not count
 			n++
-		} else {
-			n += Files(f, p+"/"+name)
 		}
-	}
+		return nil
+	})
 	return n
 }

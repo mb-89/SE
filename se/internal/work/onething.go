@@ -34,11 +34,8 @@ func OneThing(v sio.Value, read time.Time) Need {
 	need := Need{known: true, Waiting: n, read: read}
 	for _, m := range v.Messages {
 		if p, ok := m.(*msg.Package); ok && n == 1 {
-			switch p.State {
-			case "input waiting":
-				need.what = "the design of " + p.Issue
-			case "output waiting":
-				need.what = "the output of " + p.Issue
+			if part := map[string]string{"input waiting": "design", "output waiting": "output"}[p.State]; part != "" {
+				need.what = "the " + part + " of " + p.Issue
 			}
 		}
 	}

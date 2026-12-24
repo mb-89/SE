@@ -123,14 +123,16 @@ func (m *Module) Run() (stop func(), err error) {
 		}
 	}
 	for name, fn := range watches {
-		s, err := m.Port.Watch(name, fn)
-		if err != nil {
-			stopAll()
-			return nil, err
+		s, no := m.Port.Watch(name, fn)
+		if err = no; err != nil {
+			break
 		}
 		stops = append(stops, s)
 	}
-	if err := m.Refresh(true); err != nil {
+	if err == nil {
+		err = m.Refresh(true)
+	}
+	if err != nil {
 		stopAll()
 		return nil, err
 	}
@@ -381,13 +383,11 @@ func (m *Module) derive() error {
 		return nil
 	}
 	m.at = g.tip
-	st, err := state.Read(steps, g, m.Files)
-	if err != nil {
-		m.fault = &Fault{Cause: "the step states could not be derived: " + err.Error(),
-			Remedy: "fix the cause, then ask again"}
-		return nil
+	if st, err := state.Read(steps, g, m.Files); err != nil {
+		m.fault = &Fault{Cause: "the step states could not be derived: " + err.Error(), Remedy: "fix the cause, then ask again"}
+	} else {
+		m.last = &st
 	}
-	m.last = &st
 	return nil
 }
 
@@ -511,28 +511,15 @@ func (m *Module) answer() (Answer, error) {
 	return Next(st, steps), nil
 }
 
-// fromValue gives the states that work/state holds: each step's state and the out-of-date steps, in model order.
-// It carries no reason. ok is false when work/state holds no step states.
+// fromValue gives the states that work/state holds: each step's state and the first step that is out of date. It carries no
+// reason. ok is false when work/state holds no step states.
 func fromValue(v sio.Value, steps []state.Step) (state.States, bool) {
 	of, _ := tally.StepsOf(v)
-	if len(of) == 0 {
-		return state.States{}, false
-	}
 	st := state.States{Of: of}
-	for _, x := range steps {
-		switch of[x.ID] {
-		case state.Green:
-			st.Green = append(st.Green, x.ID)
-		case state.Unknown:
-			st.Unknown = append(st.Unknown, x.ID)
-		case state.OutOfDate:
-			st.OutOfDate = append(st.OutOfDate, x.ID)
-		}
+	if i := slices.IndexFunc(steps, func(s state.Step) bool { return of[s.ID] == state.OutOfDate }); i >= 0 {
+		st.Next = steps[i].ID
 	}
-	if len(st.OutOfDate) > 0 {
-		st.Next = st.OutOfDate[0]
-	}
-	return st, true
+	return st, len(of) > 0
 }
 
 // HandoverPath is the project's local handover note (F6): git-ignored, never committed (HND1).

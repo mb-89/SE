@@ -10,7 +10,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"path"
 	"slices"
 	"strings"
 
@@ -100,7 +99,7 @@ func Read(steps []Step, g Git, f sio.Files) (States, error) {
 	st := States{Of: map[string]string{}, Changed: map[string][]string{}, Inputs: map[string]string{},
 		Missing: map[string][]string{}, Waits: map[string]string{}, Blessed: map[string]Bless{}}
 	if g == nil {
-		return st, st.derive(steps, f, map[string]bool{})
+		return st, st.derive(steps, f, nil)
 	}
 	ids := map[string]string{} // trailer value -> step id
 	byID := map[string]Step{}
@@ -114,7 +113,7 @@ func Read(steps []Step, g Git, f sio.Files) (States, error) {
 	}
 	head, err := g.Head("HEAD")
 	if errors.Is(err, sio.ErrNotFound) { // no commit yet: no step is done
-		return st, st.derive(steps, f, map[string]bool{})
+		return st, st.derive(steps, f, nil)
 	}
 	if err != nil {
 		return st, fmt.Errorf("the head commit could not be read: %w", err)
@@ -173,12 +172,7 @@ func Read(steps []Step, g Git, f sio.Files) (States, error) {
 				return st, fmt.Errorf("the changes since the checkpoint %s could not be read: %w", cp, err)
 			}
 		}
-		var mine []string
-		for _, p := range since[cp] {
-			if s.ownerOf(p) != "" {
-				mine = append(mine, p)
-			}
-		}
+		mine := slices.DeleteFunc(slices.Clone(since[cp]), func(p string) bool { return s.ownerOf(p) == "" })
 		if len(mine) == 0 && !ok && others[s.ID] {
 			mine = s.Owns
 		}
@@ -391,61 +385,41 @@ func OutputHash(s Step, f sio.Files) (string, error) {
 // linesOf gives the lines of the files at paths.
 func linesOf(paths []string, f sio.Files) (lines []string, err error) {
 	for _, p := range paths {
+		at := []string{strings.TrimSuffix(p, "/")}
 		if strings.HasPrefix(p, "*") {
 			names, err := f.List(".")
 			if err != nil && !errors.Is(err, sio.ErrNotFound) {
 				return nil, err
 			}
-			for _, n := range names {
-				if OwnerOf([]string{p}, n) != "" {
-					got, err := walk(f, n)
-					if err != nil {
-						return nil, err
-					}
-					lines = append(lines, got...)
-				}
+			at = slices.DeleteFunc(names, func(n string) bool { return OwnerOf([]string{p}, n) == "" })
+		}
+		for _, n := range at {
+			got, err := walk(f, n)
+			if err != nil {
+				return nil, err
 			}
-			continue
+			lines = append(lines, got...)
 		}
-		got, err := walk(f, strings.TrimSuffix(p, "/"))
-		if err != nil {
-			return nil, err
-		}
-		lines = append(lines, got...)
 	}
 	return lines, nil
 }
 
 // walk gives the lines of the files at p (a folder: each file below it).
-func walk(f sio.Files, p string) ([]string, error) {
-	b, err := f.Read(p)
-	if err == nil {
+func walk(f sio.Files, p string) (lines []string, err error) {
+	err = eachFile(f, p, func(p string, b []byte, err error) error {
+		if errors.Is(err, sio.ErrNotFound) {
+			lines = append(lines, p+" missing")
+			return nil
+		} else if err != nil {
+			return err
+		}
 		if !bytes.Contains(b, []byte{0}) { // git takes a file with a NUL for no text, too
 			b = bytes.ReplaceAll(b, []byte("\r\n"), []byte("\n"))
 		}
-		return []string{p + " sha256=" + sum(b)}, nil
-	}
-	names, lerr := f.List(p)
-	switch {
-	case errors.Is(lerr, sio.ErrNotFound) && errors.Is(err, sio.ErrNotFound):
-		return []string{p + " missing"}, nil
-	case lerr != nil && errors.Is(err, sio.ErrNotFound):
-		return nil, lerr
-	case lerr != nil:
-		return nil, err
-	}
-	var out []string
-	for _, n := range names {
-		if slices.Contains(Junk(), path.Base(n)) { // a test run writes them: they are no input
-			continue
-		}
-		got, err := walk(f, p+"/"+n)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, got...)
-	}
-	return out, nil
+		lines = append(lines, p+" sha256="+sum(b))
+		return nil
+	})
+	return lines, err
 }
 
 // sum is the SHA-256 of data in hex.

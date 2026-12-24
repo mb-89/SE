@@ -112,6 +112,9 @@ type comment struct {
 // ofPerson says whether a person of the project wrote the comment by themselves. An agent writes under the same name: GitHub
 // names the app that it writes through, and se-flow and Claude Code mark what they write.
 func (c comment) ofPerson() bool {
-	return c.App == nil && c.User.Type == "User" && slices.Contains([]string{"OWNER", "MEMBER", "COLLABORATOR"}, c.Role) &&
-		!written.MatchString(c.Body)
+	return c.App == nil && c.User.Type == "User" && c.ofProject() && !written.MatchString(c.Body)
+}
+
+func (c comment) ofProject() bool {
+	return slices.Contains([]string{"OWNER", "MEMBER", "COLLABORATOR"}, c.Role)
 }

@@ -2,6 +2,7 @@ package state
 
 import (
 	"fmt"
+	"iter"
 	"slices"
 	"strings"
 
@@ -28,8 +29,8 @@ type Document struct {
 // Documents gives the documents at p, a file or a folder, and says whether a text of any other kind stands there too.
 func Documents(f sio.Files, p string) (docs []Document, other bool, err error) {
 	err = eachText(f, p, func(p, text string) {
-		f, ok := keep.Cut([]byte(text))
-		if !ok || !strings.HasPrefix(keep.LF(f.Head), "se:\n") {
+		f, ok := kept(text)
+		if !ok {
 			other = other || strings.TrimSpace(text) != ""
 			return
 		}
@@ -52,11 +53,25 @@ func FieldName(k string) string {
 	return strings.ToUpper(s[:1]) + s[1:]
 }
 
+// kept cuts the text of a document that SE keeps at its front matter; ok is false for any other text.
+func kept(text string) (f keep.Front, ok bool) {
+	f, ok = keep.Cut([]byte(text))
+	return f, ok && strings.HasPrefix(keep.LF(f.Head), "se:\n")
+}
+
+// fields gives each field of the mapping n with its value.
+func fields(n *yaml.Node) iter.Seq2[string, *yaml.Node] {
+	return func(yield func(k string, v *yaml.Node) bool) {
+		for i := 0; i+1 < len(n.Content) && yield(n.Content[i].Value, n.Content[i+1]); i += 2 {
+		}
+	}
+}
+
 // formText gives the text of the home of a document that SE keeps: a heading for each field, and a line for each item of a
 // list. A document with an ID is one item itself. ok is false for any other text.
 func formText(text string) (string, bool) {
-	f, ok := keep.Cut([]byte(text))
-	if !ok || !strings.HasPrefix(keep.LF(f.Head), "se:\n") {
+	f, ok := kept(text)
+	if !ok {
 		return "", false
 	}
 	_, block, _ := strings.Cut("\n"+keep.LF(f.Body), "\n```se:")
@@ -71,8 +86,7 @@ func formText(text string) (string, bool) {
 	if id := value(root, "id"); id != "" {
 		fmt.Fprintf(&b, "- %s\n", lineOf(root))
 	}
-	for i := 0; i+1 < len(root.Content); i += 2 {
-		k, v := root.Content[i].Value, root.Content[i+1]
+	for k, v := range fields(root) {
 		if k == "id" || k == "title" {
 			continue
 		}
@@ -90,9 +104,9 @@ func formText(text string) (string, bool) {
 
 // value gives the plain value of the field k of the mapping n, or "".
 func value(n *yaml.Node, k string) string {
-	for i := 0; i+1 < len(n.Content); i += 2 {
-		if n.Content[i].Value == k {
-			return n.Content[i+1].Value
+	for name, v := range fields(n) {
+		if name == k {
+			return v.Value
 		}
 	}
 	return ""
@@ -100,24 +114,23 @@ func value(n *yaml.Node, k string) string {
 
 // lineOf gives n in one line: a mapping starts with its ID and its name, then "<Field>: <value>" for each other field.
 func lineOf(n *yaml.Node) string {
+	var parts []string
 	switch n.Kind {
 	case yaml.SequenceNode:
-		var parts []string
 		for _, e := range n.Content {
 			parts = append(parts, lineOf(e))
 		}
 		return strings.Join(parts, ", ")
 	case yaml.MappingNode:
-		var parts []string
 		heads := []string{"id", "name", "title"}
 		for _, k := range heads {
 			if v := value(n, k); v != "" {
 				parts = append(parts, v)
 			}
 		}
-		for i := 0; i+1 < len(n.Content); i += 2 {
-			if k := n.Content[i].Value; !slices.Contains(heads, k) {
-				parts = append(parts, FieldName(k)+": "+lineOf(n.Content[i+1]))
+		for k, v := range fields(n) {
+			if !slices.Contains(heads, k) {
+				parts = append(parts, FieldName(k)+": "+lineOf(v))
 			}
 		}
 		return strings.Join(parts, " ")

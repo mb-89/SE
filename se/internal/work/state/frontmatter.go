@@ -19,12 +19,12 @@ func FrontMatter(b []byte) (map[string]string, string) {
 	}
 	var doc yaml.Node
 	if yaml.Unmarshal([]byte(f.Head), &doc) == nil && len(doc.Content) == 1 && doc.Content[0].Kind == yaml.MappingNode {
-		for i, m := 0, doc.Content[0].Content; i+1 < len(m); i += 2 {
-			switch v := m[i+1]; v.Kind {
+		for k, v := range fields(doc.Content[0]) {
+			switch v.Kind {
 			case yaml.ScalarNode, yaml.AliasNode:
-				keys[m[i].Value] = strings.TrimSpace(strings.Join(texts(v), ""))
+				keys[k] = strings.TrimSpace(strings.Join(texts(v), ""))
 			case yaml.SequenceNode:
-				keys[m[i].Value] = "[" + strings.Join(texts(v), ", ") + "]"
+				keys[k] = "[" + strings.Join(texts(v), ", ") + "]"
 			}
 		}
 		return keys, keep.LF(f.Body)
@@ -48,8 +48,8 @@ func texts(n *yaml.Node) (out []string) {
 		}
 		return out
 	case yaml.MappingNode:
-		for i := 0; i+1 < len(n.Content); i += 2 {
-			out = append(out, n.Content[i].Value+": "+strings.Join(texts(n.Content[i+1]), " "))
+		for k, v := range fields(n) {
+			out = append(out, k+": "+strings.Join(texts(v), " "))
 		}
 		return out
 	}

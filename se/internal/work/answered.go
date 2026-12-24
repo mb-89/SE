@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -67,7 +66,7 @@ var answerRecord = regexp.MustCompile(`^<!-- se:answer (\{.*?\}) -->`)
 func (a Answered) Blessed() (yes SavedComment, err error) {
 	var last *comment
 	for i, c := range a.Comments {
-		known := c.User.Type == "Bot" || slices.Contains([]string{"OWNER", "MEMBER", "COLLABORATOR"}, c.Role) // a stranger answers nothing
+		known := c.User.Type == "Bot" || c.ofProject() // a stranger answers nothing
 		if known && strings.HasPrefix(c.Body, "<!-- se:answer") && (last == nil || !c.At.Before(last.At)) {
 			last = &a.Comments[i]
 		}

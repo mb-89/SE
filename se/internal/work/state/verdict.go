@@ -64,7 +64,7 @@ func PointFaults(holds []msg.Hold, f sio.Files) ([]string, error) {
 		if !h.Verdict {
 			continue
 		}
-		text, err := textOf(f, h.In)
+		text, err := Text(f, h.In)
 		if err != nil {
 			return nil, err
 		}
@@ -110,17 +110,13 @@ var fixLine = regexp.MustCompile(`(?im)^[\s>#*-]*Fix\**\s*:\**[ \t]*(\S.*?)\s*$`
 
 // Proposal gives what the report of a gate says; false when it has no word of a verdict, or no name.
 func Proposal(holds []msg.Hold, f sio.Files) (Said, bool, error) {
-	for _, h := range holds {
-		if h.Verdict {
-			text, err := textOf(f, h.In)
-			if err != nil {
-				return Said{}, false, err
-			}
-			v, ok := proposal(text)
-			return v, ok, nil
-		}
+	i := slices.IndexFunc(holds, func(h msg.Hold) bool { return h.Verdict })
+	if i < 0 {
+		return Said{}, false, nil
 	}
-	return Said{}, false, nil
+	text, err := Text(f, holds[i].In)
+	v, ok := proposal(text)
+	return v, ok && err == nil, err
 }
 
 func proposal(text string) (Said, bool) {
@@ -211,6 +207,3 @@ func again(c sio.Commit, older []sio.Commit, ids map[string]string) bool {
 	same := func(key string) bool { return c.Trailers.Get(key) == older[i].Trailers.Get(key) }
 	return i >= 0 && c.Trailers.Get(vc.TrailerOutput) != "" && same(vc.TrailerInputs) && same(vc.TrailerOutput)
 }
-
-// Text gives the text of the file p, or of every text file below the folder p.
-func Text(f sio.Files, p string) (string, error) { return textOf(f, p) }
