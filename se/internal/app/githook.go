@@ -9,6 +9,7 @@ import (
 
 	"se/internal/checks"
 	"se/internal/cli"
+	"se/internal/gate"
 	sio "se/internal/io"
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
@@ -51,6 +52,8 @@ const NoVerdict = 2
 // merge brings are the further words. This process looks, and the
 // sentinel hears only of what no commit takes: it knows the levels of the rules.
 func gitHook(x sio.IO, args []string, stdin io.Reader, stderr io.Writer) int {
+	x.Refused = func(err error) { fmt.Fprintln(stderr, "se: "+err.Error()) }
+	x = gate.For("sentinel", x)
 	if state.Mode(x) != "SE" {
 		return 0
 	}

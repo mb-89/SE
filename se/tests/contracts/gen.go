@@ -130,7 +130,7 @@ type Contract struct {
 type Instance struct {
 	Element string
 	Proof   []string
-	IO      []string // the outside things that it touches; "<thing> read-only" for one that it only reads
+	IO      map[string]string // each outside thing that it touches, and what for; "<thing> read-only" for one that it only reads
 }
 
 // Source is the loaded contracts: the contract of each name, the instances and the wiring.
@@ -139,13 +139,13 @@ type Source struct {
 	Instances map[string]Instance
 	Wiring    *msg.Wiring
 
-	Types       []string            // the types of the messages
-	NotCommands map[string]string   // the words of the stories that look like commands and are none
-	Choices     []string            // the choices between code that the contracts make
-	Open        []string            // the open points of the contracts
-	Outside     map[string][]string // each outside thing with the modules that only read it
-	Stories     map[string]string   // the text of each story, by its file name without .md
-	Pairs       string              // the text of PairsMD
+	Types       []string          // the types of the messages
+	NotCommands map[string]string // the words of the stories that look like commands and are none
+	Choices     []string          // the choices between code that the contracts make
+	Open        []string          // the open points of the contracts
+	Outside     map[string]bool   // the outside things
+	Stories     map[string]string // the text of each story, by its file name without .md
+	Pairs       string            // the text of PairsMD
 
 	doc map[string]json.RawMessage // the concrete view, the families still as one name
 	src string                     // the joined CUE source, for Keeps
@@ -254,7 +254,7 @@ func Parse(contractsCUE []byte, modules []contract.File, examples ...contract.Fi
 		return Source{}, fmt.Errorf("the export of contracts.cue: %w", err)
 	}
 	s := Source{Contracts: map[string]Contract{}, Instances: map[string]Instance{}, Wiring: w, Types: slices.Sorted(maps.Keys(doc.Types)),
-		NotCommands: doc.NotCommands, Choices: doc.Choices, Open: doc.Open, Outside: map[string][]string{}}
+		NotCommands: doc.NotCommands, Choices: doc.Choices, Open: doc.Open, Outside: map[string]bool{}}
 	if err := json.Unmarshal(contractsJSON, &s.doc); err != nil {
 		return Source{}, err
 	}
@@ -282,8 +282,8 @@ func Parse(contractsCUE []byte, modules []contract.File, examples ...contract.Fi
 		s.Instances[m.Element] = Instance{Element: m.Title, Proof: m.Proof, IO: m.IO}
 	}
 	for _, m := range ms { // a door has no port, and may own a thing
-		for thing, o := range m.Outside {
-			s.Outside[thing] = o.Readers
+		for thing := range m.Outside {
+			s.Outside[thing] = true
 		}
 	}
 	return s, nil

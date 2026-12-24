@@ -107,3 +107,20 @@ func TestAProjectHasTheModulesThatItNames(t *testing.T) {
 		}
 	}
 }
+
+// A module that was made before the reasons lists its outside things only. It stays a module, by the strict reading too.
+func TestAModuleWithTheOldListOfThingsStays(t *testing.T) {
+	for list, things := range map[string]int{"[]": 0, "[project-files read-only, go]": 2, "{go: the tests}": 1} {
+		text := module("ant", "ant", "ant") + "io: " + list + "\n"
+		reg, err := resolve.RegistryOf(folder(map[string]string{"ant/module.yaml": text}), []byte("components: {ant: {}}\n"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, ok := reg.Get("ant"); !ok {
+			t.Errorf("io: %s: the module is gone", list)
+		}
+		if m, err := resolve.Parse("ant/module.yaml", []byte(text)); err != nil || len(m.IO) != things {
+			t.Errorf("io: %s: %+v, %v", list, m, err)
+		}
+	}
+}

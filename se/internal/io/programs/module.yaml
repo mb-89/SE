@@ -9,10 +9,12 @@ gone: [1, 2, 3]
 rules: []
 
 title: "Programs"
+outside:
+  programs: {what: "each program that SE starts and that has no name of its own here: obs, the tests of a project, the package manager"}
 ports: {}
 
 door:
-  leads: [go, obs, terminal, installation]
+  leads: [go, programs, obs, terminal, installation]
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.
 code: [internal/io/programs]

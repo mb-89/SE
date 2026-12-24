@@ -446,6 +446,7 @@ func TestAProofStandsInPlaceOfARun(t *testing.T) {
 			_ = c.Decode(&h)
 			ids = append(ids, h.ID)
 		}
+		slices.Sort(ids) // read gives them in no order
 		return ids
 	}
 	put(StoriesDir+"/story-02-start.md", story)

@@ -9,6 +9,7 @@ import (
 
 	"se/internal/api"
 	"se/internal/cli"
+	doors "se/internal/gate"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/osdoor"
@@ -262,6 +263,7 @@ func TestPushWaitsForAnother(t *testing.T) {
 	x, _, g := world(t)
 	door := osdoor.NewFake("linux")
 	x.OS, x.Dir = door, t.TempDir()
+	x = doors.For("work", x) // as se push gets its doors
 	if a := Push(x, schema(), ""); a.Kind != cli.Done {
 		t.Fatalf("%+v", a)
 	}

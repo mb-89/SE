@@ -162,7 +162,14 @@ rules:
 # changes it with components.se.connect.<element>.<port>.
 title: "Command line"
 note: "the se command line, generated from the manifests (RG1); its y/N prompt is one proof of a person (F64)"
-io: ["terminal"]
+io: # each outside thing that the module reads or changes, and what for
+  terminal: the words of a command, and the answer of the person at the prompt
+  project-files: the files of the example project, which it makes for se showcase
+  se-yaml: the settings of that example project
+  vcs: the repository of that example project
+  history read-only: how large the process of that example project is
+  harness: the agent that opens that example project
+  programs: the other agents that can open it
 proof: ["shell prompt", "typed command"]
 outside:
   terminal: {what: "the terminal: arguments, output, exit code, the y/N prompt"}

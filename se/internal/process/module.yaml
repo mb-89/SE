@@ -412,7 +412,12 @@ help:
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Process steps"
-io: ["installation read-only"]
+io: # each outside thing that the module reads or changes, and what for
+  installation read-only: the process and the templates that SE brings
+  project-files: the steps of the project and what they own; se new writes the first files
+  se-yaml: the settings of the project; se new writes the first ones
+  vcs: what the project holds and where its default branch is; se new makes the first commit
+  history read-only: which steps a commit records
 ports:
   steps: {port: out step, name: steps/resolved}
   gates: {port: out step, name: steps/gates}

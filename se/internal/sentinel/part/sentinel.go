@@ -8,6 +8,7 @@ import (
 	"sync"
 
 	"se/internal/checks"
+	"se/internal/gate"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
@@ -103,7 +104,7 @@ func documents(x sio.IO) func(top, p string) bool {
 	return func(top, p string) bool {
 		f := x.Files
 		if top != "" {
-			f = files.Real{Root: top}
+			f = gate.Files(sentinel.ModuleName, x.Env, files.Real{Root: top}, x.Refused)
 		}
 		return checks.Patched(f, p)
 	}
@@ -141,7 +142,7 @@ func repo(x sio.IO) func(dir string) sio.VersionControl {
 		if x.VCS != nil && dir == path.Clean(filepath.ToSlash(x.Dir)) {
 			return x.VCS
 		}
-		return vcs.At(filepath.FromSlash(dir))
+		return gate.For(sentinel.ModuleName, sio.IO{Env: x.Env, Refused: x.Refused, VCS: vcs.At(filepath.FromSlash(dir))}).VCS
 	}
 }
 

@@ -255,7 +255,7 @@ func ToolSkill(x sio.IO, name string) error {
 	if isolated(x) {
 		return nil
 	}
-	if _, err := x.Files.Read(pluginDir(x) + ".claude-plugin/plugin.json"); err != nil {
+	if _, err := x.Files.Read(pluginDir(x) + ".claude-plugin/plugin.json"); errors.Is(err, sio.ErrNotFound) {
 		return nil // no plugin: the install makes it, and the next start of the hub writes the command
 	}
 	p, text := plugin.ToolSkill(name)

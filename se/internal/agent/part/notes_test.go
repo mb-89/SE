@@ -47,7 +47,7 @@ func TestTheNotesOfAProjectHaveOneReader(t *testing.T) {
 		readers++
 		return func(sio.IO) (bool, error) { return false, nil }
 	}}
-	notes := c.bandNotes(nil, nil, clock.Real{}, func() int { return 7 })
+	notes := c.bandNotes(nil, nil, clock.Real{}, func() int { return 7 }, nil)
 	for _, top := range []string{"/w/a", "/w/b", "/w/a", "/w/a"} {
 		if notes(top) == nil {
 			t.Fatal("no notes")
