@@ -402,10 +402,8 @@ func (e *Element) verdicts(a *msg.Action, runs []shell.Run, at Place) []*msg.Ver
 	for _, r := range runs {
 		for _, c := range e.commands {
 			if x, ok := c.Meets(r.Words, r.Vars); ok && !seen[c.Rule] {
-				if e.instead != nil {
-					if l := e.instead(c.Rule, r.Words, at); l != "" {
-						x.Remedy = l
-					}
+				if l := e.ready(a, runs, r, c, at); l != "" {
+					x.Remedy = l
 				}
 				add(x)
 			}

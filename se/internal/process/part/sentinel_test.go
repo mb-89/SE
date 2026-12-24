@@ -228,27 +228,26 @@ func TestHookJudgesWrites(t *testing.T) {
 	}
 }
 
-// A plain go test runs as se test, and the agent hears so. A call that is more than that is refused, with the line to run.
+// A test run by hand is refused in each form, and SE changes no call. The refusal has the line to run in its place, ready to copy: the
+// whole line of the agent, and se test alone for what names no test that is there.
 // serves: F29.a
-func TestAPlainGoTestRunsAsSeTest(t *testing.T) {
+func TestAGoTestByHandIsRefusedWithTheLineToRun(t *testing.T) {
 	br, _ := liveIn(t, nil, "components: {se: {config: {checks: {guard.tests.direct: block}}}}\n") // the rule holds with no Go here
 	for call, want := range map[string]string{
-		"go test ./...":                   "se --chat s-1 test",
-		"go test -v ./":                   "se --chat s-1 test . -v",
-		"go test -run TestNone ./...":     "se --chat s-1 test . -- -run TestNone",
-		"go test -race ./...":             "",
-		"go test ./... | tail -3":         "",
-		"cd a && go test ./...":           "",
-		"go test ./... > out.txt":         "",
-		"go vet ./... && go test ./...":   "",
-		"go test -run 'A|B' ./...":        "",
-		"go test -coverprofile=c ./...":   "",
-		"go test ./...; git push --force": "",
+		"go test ./...":                 "se test",
+		"go test -v ./...":              "se test -v",
+		"go test -run TestA ./...":      "se test . -- -run TestA",
+		"go test ./nothere/...":         "se test",
+		"go test ./docs ./nothere":      "se test",
+		"go test -run TestA ./nothere":  "se test",
+		"go test ./... | tail -3":       "se test",
+		"go vet ./... && go test ./...": "go vet ./... && se test",
+		"gofmt -l .; go vet ./... && go test -race ./... 2>&1 | tail -5": "gofmt -l .; go vet ./... && se test . -- -race",
 	} {
 		answer := br.Route("claude", bash(call), noHeader)
-		d, _, context := decision(t, answer)
-		if want == "" && d != "deny" || want != "" && (d != "" || !strings.Contains(string(answer), `"command":"`+want+`"`) || !strings.Contains(context, "SE runs the tests here")) {
-			t.Errorf("%s: %s; want %q", call, answer, want)
+		d, reason, _ := decision(t, answer)
+		if d != "deny" || strings.Contains(string(answer), "updatedInput") || !strings.HasSuffix(reason, "; remedy: "+want) || !strings.Contains(reason, "se test --all runs every test") {
+			t.Errorf("%s: %s; want the remedy %q", call, answer, want)
 		}
 	}
 }
