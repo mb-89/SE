@@ -32,7 +32,7 @@ func (h holding) FastForward(branch, id string) error {
 // A release that stops leaves no tag, here or at the remote, and the release branch of the remote as it was. The branch of the call is
 // checked out, and the answer names the way on.
 //
-// serves: F15.e, F16.a
+// serves: F15.e
 func TestAReleaseThatStopsLeavesNothing(t *testing.T) {
 	const url, moves = "https://github.com/o/r.git", "a release branch that moves meanwhile"
 	for name, c := range map[string]struct {
