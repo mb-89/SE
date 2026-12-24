@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"se/internal/api"
+	"se/internal/checks/codefile"
 	"se/internal/checks/issuerefs"
 	"se/internal/cli"
 	"se/internal/errid"
@@ -645,9 +646,9 @@ func fileRules(formats map[string]string) []rule {
 		{id: string(errid.LinkBroken), reads: md, find: brokenLinks},
 		{id: string(errid.StepHeading), reads: md, find: templateGap},
 		{id: string(errid.ProcessModel), reads: isModel, find: modelFault, places: byCause, late: true},
-		{id: string(errid.ModuleBlock), reads: isCode, find: blockUse, places: byText},
-		{id: string(errid.TestRealOld), reads: isCode, find: staleSuite, places: byFile, late: true},
-		{id: string(errid.TraceNothing), reads: func(p string) bool { return md(p) || isCode(p) }, find: untraced, tree: true},
+		{id: string(errid.ModuleBlock), reads: codefile.Is, find: blockUse, places: byText},
+		{id: string(errid.TestRealOld), reads: codefile.Is, find: staleSuite, places: byFile, late: true},
+		{id: string(errid.TraceNothing), reads: func(p string) bool { return md(p) || codefile.Is(p) }, find: untraced, tree: true},
 		{id: string(errid.TestMissing), reads: contracts, find: untested, tree: true, places: byCause},
 		{id: string(errid.IdTwice), reads: md, find: duplicateID, tree: true, places: byItem},
 		{id: string(errid.IdByHand), reads: md, find: notTaken, tree: true},

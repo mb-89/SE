@@ -12,6 +12,7 @@ import (
 
 	"se/internal/api"
 	"se/internal/checks"
+	"se/internal/checks/intogit"
 	"se/internal/cli"
 	"se/internal/errid"
 	doors "se/internal/gate"
@@ -277,18 +278,18 @@ func over(g sio.VersionControl, base, work, message string, trailers sio.Trailer
 
 // inCommits adds to taken, which is about the merged tree, what the commits of work send: a file that a later commit takes out goes too. Where
 // both speak of a rule only the second is told: its way out takes the file out of the commit too.
-func inCommits(x sio.IO, work string, to target, taken []checks.Taken, chat string) (checks.Sends, error) {
+func inCommits(x sio.IO, work string, to target, taken []intogit.Taken, chat string) (intogit.Sends, error) {
 	id, err := x.VCS.Tip(work)
 	if err != nil {
-		return checks.Sends{}, err
+		return intogit.Sends{}, err
 	}
-	s, err := checks.PushTakes(x, to.remote, id, "", chat)
+	s, err := intogit.PushTakes(x, to.remote, id, "", chat)
 	if err != nil {
 		return s, err
 	}
 	s.Taken, s.Maybe = append(s.Taken, s.Maybe...), nil // the push has just asked the remote
 	for _, e := range taken {
-		if !slices.ContainsFunc(s.Taken, func(o checks.Taken) bool { return o.Rule == e.Rule }) {
+		if !slices.ContainsFunc(s.Taken, func(o intogit.Taken) bool { return o.Rule == e.Rule }) {
 			s.Taken = append(s.Taken, e)
 		}
 	}
@@ -296,13 +297,13 @@ func inCommits(x sio.IO, work string, to target, taken []checks.Taken, chat stri
 }
 
 // goesOut gives what the look at the files of a push stops, and what it only tells, by the level of each rule. then ends each remedy.
-func goesOut(x sio.IO, s checks.Sends, chat, then string) (stop, warns []cli.Note) {
+func goesOut(x sio.IO, s intogit.Sends, chat, then string) (stop, warns []cli.Note) {
 	if cause, remedy := s.Doubt(); cause != "" {
 		warns = append(warns, cli.Note{Cause: cause, Remedy: remedy})
 	}
 	for i, e := range slices.Concat(s.Taken, s.Maybe) {
 		n := cli.Note{Cause: e.Cause, Remedy: e.Remedy + then}
-		switch level := checks.AtPush(x, e.Rule, chat); {
+		switch level := intogit.AtPush(x, e.Rule, chat); {
 		case level == "off" || level == "info":
 		case level == "warning" || i >= len(s.Taken):
 			warns = append(warns, n)
@@ -328,14 +329,14 @@ func checked(x sio.IO, work string, to target, id string, untracked []string) (c
 	var details []string
 	changed = slices.DeleteFunc(changed, func(p string) bool { return slices.Contains(untracked, p) })
 	chat := x.Harness.Caller(x.Env).Chat
-	taken, err := checks.Takes(x, base, changed, checks.AllowedIn(x, chat)) // a commit that no rule saw
+	taken, err := intogit.Takes(x, base, changed, intogit.AllowedIn(x, chat)) // a commit that no rule saw
 	if err != nil {
 		return cli.Fail(errid.VcGit, "cannot list the files of the merge ("+gitwords.Line(err)+")", "se push again"), ""
 	}
 	for i := range taken {
 		taken[i].Remedy += "; commit"
 	}
-	look := checks.Sends{Taken: taken, All: true}
+	look := intogit.Sends{Taken: taken, All: true}
 	if to.remote != "" { // else nothing goes out
 		if look, err = inCommits(x, work, to, taken, chat); err != nil {
 			return cli.Fail(errid.VcGit, "cannot list the files of the commits ("+gitwords.Line(err)+")", "se push again"), ""
@@ -369,7 +370,7 @@ func checked(x sio.IO, work string, to target, id string, untracked []string) (c
 	if r.Blocking, err = still(x, r.Blocking); err != nil {
 		return cli.Fail(errid.StateRead, "cannot read the findings of the tests ("+err.Error()+")", "se push again"), ""
 	}
-	if slices.ContainsFunc(taken, func(e checks.Taken) bool { return e.Rule == checks.RetroName }) { // one word for a retro is enough
+	if slices.ContainsFunc(taken, func(e intogit.Taken) bool { return e.Rule == intogit.RetroName }) { // one word for a retro is enough
 		r.Blocking = slices.DeleteFunc(r.Blocking, func(f checks.Finding) bool { return f.Rule == string(errid.RetroTracked) })
 	}
 	if len(r.Blocking) > 0 {

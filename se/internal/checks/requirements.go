@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"se/internal/checks/codefile"
 	"se/internal/items"
 )
 
@@ -34,9 +35,6 @@ func hashOf(s string) string {
 }
 
 var (
-	testPath = regexp.MustCompile(`(?i)(?:^|/)(?:tests?|specs?|__tests__)/|(?:^|[/_.-])(?:test|spec)[_.-]|[_.-](?:tests?|spec)\.\w+$`)
-	namedEnd = regexp.MustCompile(`Tests?\.\w+$`) // FeeTest.java
-
 	goTestAt = regexp.MustCompile(`^()func (Test\w*)\(\w+ \*testing\.T\)`)
 	pyTestAt = regexp.MustCompile(`^(\s*)(?:async\s+)?def\s+(test\w*)\s*\(`)
 	jsTestAt = regexp.MustCompile("^(\\s*)(?:test|it)(?:\\.\\w+)*(?:\\(.*\\))?\\s*\\(\\s*(?:'([^']*)'|\"([^\"]*)\"|`([^`]*)`)")
@@ -44,9 +42,6 @@ var (
 	defined  = regexp.MustCompile(`^(?:export\s+)?(?:async\s+)?(?:def|class|func|function|type|var|const|let)\s+(\w+)|^(\w+)\s*(?::[^=]+)?=[^=]|^\s+(\w+)\s*(?:\w+\s*)?=[^=]`)
 	word     = regexp.MustCompile(`\w+`)
 )
-
-// IsTest says whether the code file p holds tests, by its name or its folder.
-func IsTest(p string) bool { return isCode(p) && (testPath.MatchString(p) || namedEnd.MatchString(p)) }
 
 // testAt gives the reading of a test's first line for the language of p: the indent and the name; nil for a language
 // whose tests SE cannot tell apart.
@@ -71,7 +66,7 @@ type span struct {
 // testsIn gives the tests of the file p; none when it holds no test. A file in whose language SE does not see the
 // single tests is one test.
 func testsIn(p string, b []byte) []ServingTest {
-	if !IsTest(p) {
+	if !codefile.IsTest(p) {
 		return nil
 	}
 	lines := strings.Split(strings.ReplaceAll(string(b), "\r\n", "\n"), "\n")

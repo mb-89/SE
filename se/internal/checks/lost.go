@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"se/internal/checks/codefile"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/items"
@@ -101,7 +102,7 @@ func thingAt(p, line string) (name, words string) {
 			n := strings.TrimSpace(m[2])
 			return map[string]string{"name": "entry ", "key": "setting ", "topic": "help entry "}[m[1]] + n, n
 		}
-	case IsTest(p):
+	case codefile.IsTest(p):
 		if at := testAt(p); at != nil {
 			if m := at.FindStringSubmatch(line); m != nil {
 				n := strings.Join(m[2:], "")

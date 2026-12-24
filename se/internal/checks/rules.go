@@ -80,12 +80,6 @@ func ModuleOf(ms []Module, p string) (Module, bool) {
 	return Module{}, false
 }
 
-// isCode: a source file of a language (the trace and block-list rules read it).
-func isCode(p string) bool {
-	return slices.Contains([]string{".go", ".py", ".js", ".jsx", ".ts", ".tsx", ".rs", ".java", ".kt", ".c", ".h",
-		".cpp", ".cs", ".rb", ".swift", ".php"}, path.Ext(p))
-}
-
 var (
 	facetOf   = regexp.MustCompile(`^(.*\d)\.?([a-z])$`) // a facet of an item: F31.a
 	commentAt = regexp.MustCompile(`(?m)^\s*(?://|#|--|/?\*)\s*((?i:traces|serves)):\s*(.+?)\s*(?:\*/)?\s*$`)
@@ -446,4 +440,10 @@ func untested(_ sio.IO, t *checkRun, _ string, b []byte) []Finding {
 		}
 	}
 	return out
+}
+
+// aRetro is the rule retro.tracked: a file that is a retro report is a finding.
+func aRetro(sio.IO, *checkRun, string, []byte) []Finding {
+	return []Finding{{Cause: "a retro report is in the repository",
+		Remedy: "take it out of the commit (git rm --cached <file>); SE keeps its retros in .se/retros/, which Git ignores"}}
 }

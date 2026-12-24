@@ -5,6 +5,7 @@ import (
 	"path"
 	"slices"
 
+	"se/internal/checks/codefile"
 	sio "se/internal/io"
 	"se/internal/items"
 )
@@ -22,7 +23,7 @@ func needsMark() []string { return []string{".cs", ".ps1", ".psm1", ".csv"} }
 
 // isText says whether the rule reads the file at p. A planted file of a test keeps its form.
 func isText(p string) bool {
-	return (isCode(p) || slices.Contains(texts(), path.Ext(p))) && !slices.Contains(needsMark(), path.Ext(p)) && !items.Planted(p)
+	return (codefile.Is(p) || slices.Contains(texts(), path.Ext(p))) && !slices.Contains(needsMark(), path.Ext(p)) && !items.Planted(p)
 }
 
 // otherForm gives the finding of a text file in another form; none for a right one.

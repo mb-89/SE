@@ -1,4 +1,4 @@
-package checks
+package intogit
 
 import (
 	"bytes"
@@ -6,11 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"path"
-	"regexp"
 	"slices"
 	"strings"
 
 	"se/internal/api"
+	"se/internal/checks/codefile"
 	sio "se/internal/io"
 	"se/internal/state"
 )
@@ -161,7 +161,7 @@ func Big(x sio.IO, files, bases []string, allowed Allowed) (big, many Heavy) {
 			large = append(large, f)
 		case f.size > allowed.Size:
 			large = append(large, f)
-		case Made(start), zero, !opened && binary[ext]:
+		case codefile.Made(start), zero, !opened && binary[ext]:
 			made = append(made, f)
 		}
 	}
@@ -297,12 +297,6 @@ func compiled(start []byte) bool {
 	}
 	return bytes.HasPrefix(start, []byte("MZ")) && bytes.IndexByte(start, 0) > 0 // Windows; a text has no zero byte
 }
-
-// madeBy is the line of a file that a program wrote.
-var madeBy = regexp.MustCompile(`Code generated .* DO NOT EDIT|@generated`)
-
-// Made says whether the file that starts so says that a program wrote it.
-func Made(start []byte) bool { return madeBy.Match(start) }
 
 // Megabytes gives a size for a person.
 func Megabytes(n int64) string {

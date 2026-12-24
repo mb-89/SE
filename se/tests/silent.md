@@ -8,14 +8,14 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | --- | --- | --- |
 | `checks/ahead.go ahead: t.x.Files.Read` | it was not read ahead | The check of the file reads it in its turn, and tells the error. |
 | `checks/before.go NewIn: x.Files.Read` | the file has no break yet | It is the strict side: each break of the new text counts as new. |
-| `checks/big.go AllowedIn: ls.Get, 2 times` | the default size counts | The default is the usual one, and se push stops at settings that do not read. |
-| `checks/big.go AtPush: Get` | the rule has its usual level | A large file stops the push then, and many small ones warn. |
-| `checks/big.go filtered: x.Files.Read` | Git keeps the content itself | It is the strict side: a large file is refused. |
-| `checks/big.go holds: h.x.Files.Look` | Git does not hold the text yet | It is the strict side: a large file is refused. |
-| `checks/big.go holds: h.x.Files.Read` | Git does not hold the text yet | It is the strict side: a large file is refused. |
-| `checks/big.go holds: h.x.VCS.Object` | Git does not hold the text yet | It is the strict side: a large file is refused. |
-| `checks/big.go holds: h.x.VCS.Show` | Git does not hold the text yet | It is the strict side: a large file is refused. |
-| `checks/big.go path: h.x.VCS.Files` | each file is new | It is the strict side: a large file is refused. |
+| `checks/intogit/big.go AllowedIn: ls.Get, 2 times` | the default size counts | The default is the usual one, and se push stops at settings that do not read. |
+| `checks/intogit/big.go AtPush: Get` | the rule has its usual level | A large file stops the push then, and many small ones warn. |
+| `checks/intogit/big.go filtered: x.Files.Read` | Git keeps the content itself | It is the strict side: a large file is refused. |
+| `checks/intogit/big.go holds: h.x.Files.Look` | Git does not hold the text yet | It is the strict side: a large file is refused. |
+| `checks/intogit/big.go holds: h.x.Files.Read` | Git does not hold the text yet | It is the strict side: a large file is refused. |
+| `checks/intogit/big.go holds: h.x.VCS.Object` | Git does not hold the text yet | It is the strict side: a large file is refused. |
+| `checks/intogit/big.go holds: h.x.VCS.Show` | Git does not hold the text yet | It is the strict side: a large file is refused. |
+| `checks/intogit/big.go path: h.x.VCS.Files` | each file is new | It is the strict side: a large file is refused. |
 | `checks/check.go Check: x.Files.Read` | the file is there | The check of the file says why it does not read. |
 | `checks/check.go exists: f.Read` | the file is there | It is the strict side: it is checked, and the check says why it does not read. |
 | `checks/check.go gone: x.Files.Read` | the file is there | It is the strict side: its findings stay open. |
@@ -26,7 +26,7 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `checks/errs.go doorsIn: t.read` | a function takes no ID | The rule is on the code of SE alone, and its test reads the same files. |
 | `checks/errs.go doorsIn: t.x.Files.List` | a function takes no ID | The rule is on the code of SE alone, and its test reads the same files. |
 | `checks/findings.go Blocking: x.Files.Read` | the file is there | It is the strict side: its findings stop the push. |
-| `checks/handover.go LineTakes: private, 2 times` | the last commit does not hold the file | It is the strict side: each file counts as new. The second ask needs no Git, so it cannot fail. |
+| `checks/intogit/handover.go LineTakes: private, 2 times` | the last commit does not hold the file | It is the strict side: each file counts as new. The second ask needs no Git, so it cannot fail. |
 | `checks/example.go LevelsOf: p.Read` | the default level counts | The rule holds at the level that the caller gives. |
 | `checks/example.go LevelsOf: portOf` | the default level counts | The rule holds at the level that the caller gives. |
 | `checks/languages.go languages: Get` | the project names no language | se push stops at settings that do not read. |

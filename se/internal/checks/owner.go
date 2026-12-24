@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"se/internal/api"
+	"se/internal/checks/codefile"
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
@@ -521,7 +522,7 @@ func (o *Owner) pull() error {
 				o.outside[p] = true
 				continue
 			}
-			if isCode(p) {
+			if codefile.Is(p) {
 				o.dueWhere(func(f followed) bool { return f.rests.uses })
 			}
 		}
@@ -650,7 +651,7 @@ func (o *Owner) check(ps []string) error {
 			if held && !o.due[p] && f.sum == was.sum {
 				continue
 			}
-			if isCode(p) {
+			if codefile.Is(p) {
 				f.serves = servedBy(b)
 			}
 			t.texts[p], now[p] = b, f
