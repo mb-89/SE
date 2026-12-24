@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"reflect"
 	"se/internal/msg/kit"
+	"se/internal/process"
 	"se/internal/tally"
 	"slices"
 	"strings"
@@ -19,6 +20,9 @@ import (
 	"se/internal/vc"
 	"se/internal/work/state"
 )
+
+// model asks the element Process, as in the program.
+var model = process.Source{}
 
 // bus is a rig on a hub in this process: the vc element answers vc/read over the rig's Git, process writes
 // steps/resolved, items writes items/changed, and the Work module runs on the port of work.
@@ -79,7 +83,7 @@ func newBus(t *testing.T, r *rig) *bus {
 		t.Fatal(err)
 	}
 	t.Cleanup(stop)
-	x.m = &Module{Port: x.work, Files: r.tree}
+	x.m = New(x.work, r.tree, model)
 	return x
 }
 
@@ -533,7 +537,7 @@ func TestAnAskReadsTheTree(t *testing.T) {
 	r.all()
 	x := newBus(t, r)
 	x.resolved()
-	t.Cleanup(Start("/work/proj", r.tree, partHub{x.b}))
+	t.Cleanup(Start("/work/proj", r.tree, model, partHub{x.b}))
 	if got := x.ask(); got != "done: every step is green" {
 		t.Fatalf("text %q", got)
 	}

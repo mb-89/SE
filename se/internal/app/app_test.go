@@ -188,7 +188,7 @@ func daemon(t *testing.T, x sio.IO) {
 		t.Fatal(err)
 	}
 	t.Cleanup(stopTake)
-	t.Cleanup(work.Start(x.Dir, gate.For(work.ModuleName, x).Files, b))
+	t.Cleanup(work.Start(x.Dir, gate.For(work.ModuleName, x).Files, process.Source{}, b))
 	t.Cleanup(answering(t, x))
 }
 

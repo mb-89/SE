@@ -11,7 +11,6 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/keep"
-	"se/internal/process"
 	"se/internal/vc/trail"
 	"se/internal/work/state"
 )
@@ -19,13 +18,19 @@ import (
 // back is how far the history is read for the commit that broke the state.
 const back = "HEAD~50"
 
+// Model says of the files of a project which are its process model. The element Process has the answer (process.Source).
+type Model interface {
+	Holds(p string) bool // whether p is a file of the model
+	In(f sio.Files) bool // whether the project has files of a model, and they can be read
+}
+
 // Recovery says of a broken state how plain Git goes back (WQ1.5, F4.e). faults are the faults of the process model: each
 // gets the last commit that changed the model, the last good checkpoint before it, and the revert. Each changed file of a
 // step with a conflict is a fault of its own, with the checkpoint that holds the file without one. A file that did
 // not change since the step's checkpoint is not read. It changes nothing, and what Git does not answer is left out.
-func Recovery(g HubGit, f sio.Files, st state.States, steps []state.Step, faults []Fault) []Fault {
+func Recovery(g HubGit, model Model, f sio.Files, st state.States, steps []state.Step, faults []Fault) []Fault {
 	if len(faults) > 0 {
-		faults = lastChange(g, f, faults)
+		faults = lastChange(g, model, f, faults)
 	}
 	if f == nil {
 		return faults
@@ -40,8 +45,8 @@ func Recovery(g HubGit, f sio.Files, st state.States, steps []state.Step, faults
 
 // lastChange adds to the faults the last commit that changed the process model. It adds nothing while a change of the model
 // is not committed, and nothing to a checkpoint of an unknown step that is newer than that commit: the commit did not do it.
-func lastChange(g HubGit, f sio.Files, faults []Fault) []Fault {
-	if now, err := g.Changed("HEAD"); err != nil || slices.ContainsFunc(now, process.ModelFile) {
+func lastChange(g HubGit, model Model, f sio.Files, faults []Fault) []Fault {
+	if now, err := g.Changed("HEAD"); err != nil || slices.ContainsFunc(now, model.Holds) {
 		return faults
 	}
 	ref := "HEAD"
@@ -56,11 +61,11 @@ func lastChange(g HubGit, f sio.Files, faults []Fault) []Fault {
 		return faults
 	}
 	seen, cause, remedy := log, "", ""
-	if i := slices.IndexFunc(log, func(c sio.Commit) bool { return slices.ContainsFunc(c.Files, process.ModelFile) }); i >= 0 {
+	if i := slices.IndexFunc(log, func(c sio.Commit) bool { return slices.ContainsFunc(c.Files, model.Holds) }); i >= 0 {
 		seen = log[:i+1]
 		cause = fmt.Sprintf("; the last commit that changed the process is %.10s %q%s", log[i].ID, title(log[i]), goodBefore(g, log[i].ID))
 		remedy = fmt.Sprintf("; or, on the person's yes, run git revert --no-edit %.10s", log[i].ID)
-	} else if m, err := process.ModelFiles(f); old.ID == "" || err != nil || len(m) == 0 {
+	} else if old.ID == "" || !model.In(f) {
 		return faults // no commit of the project changed a model
 	} else {
 		cause = fmt.Sprintf("; no commit in %.10s..%.10s changed the process", old.ID, log[0].ID)

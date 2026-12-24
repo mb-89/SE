@@ -118,6 +118,5 @@ imports:
     - internal/work/output
     - internal/work/state
   work:
-    - internal/process
     - internal/state
     - internal/vc/trail

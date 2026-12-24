@@ -52,6 +52,7 @@ type Module struct {
 	// Base is the branch the push merges into the package; "" means main.
 	Base string
 
+	model  Model      // which files are the process model; New sets it
 	taking sync.Mutex // one takeQueue at a time: a late one must not write an older queue over a newer one
 	mu     sync.Mutex
 	saved  string         // the file that the queue comes from (Waiting.File)
@@ -63,6 +64,12 @@ type Module struct {
 	past   readGit        // what is known of the history
 	at     tip            // the history that the last derivation read
 	late   atomic.Bool    // a derivation waits for the end of a se push
+}
+
+// New gives the module on the port p for the project with the files f. Nothing else makes one: without model there is no answer to a
+// broken process.
+func New(p sio.HubPort, f sio.Files, model Model) *Module {
+	return &Module{Port: p, Files: f, model: model}
 }
 
 // Merges says whether se push has a commit of its own checked out. It hears of each file that changes (state.Merges).
@@ -463,7 +470,7 @@ func (m *Module) answer() (Answer, error) {
 			Remedy: "start the Process element, which writes steps/resolved, then ask again"}}}, nil
 	}
 	if len(steps) == 0 {
-		return Answer{Broken: Recovery(HubGit{m.Port}, m.Files, state.States{}, nil, []Fault{{Cause: stepsNone,
+		return Answer{Broken: Recovery(HubGit{m.Port}, m.model, m.Files, state.States{}, nil, []Fault{{Cause: stepsNone,
 			Remedy: "se status E names the file and the fault: correct it, then ask again"}})}, nil
 	}
 	m.mu.Lock()
@@ -474,7 +481,7 @@ func (m *Module) answer() (Answer, error) {
 		return Answer{Broken: []Fault{*fault}}, nil
 	case last != nil:
 		a := Next(*last, steps)
-		if faults := Recovery(HubGit{m.Port}, m.Files, *last, steps, a.Broken); len(faults) > 0 {
+		if faults := Recovery(HubGit{m.Port}, m.model, m.Files, *last, steps, a.Broken); len(faults) > 0 {
 			return Answer{Broken: faults}, nil
 		}
 		return a, nil

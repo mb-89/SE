@@ -13,6 +13,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/msg"
 	"se/internal/msg/contract"
+	"se/internal/process"
 	"se/internal/testkit/hubkit"
 	"se/internal/work"
 )
@@ -122,7 +123,7 @@ func TestAStepCostsItsChange(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		stop, err := (&work.Module{Port: p, Files: x.Files}).Run()
+		stop, err := work.New(p, x.Files, process.Source{}).Run()
 		if err != nil {
 			t.Fatal(err)
 		}

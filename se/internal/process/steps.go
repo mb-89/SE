@@ -201,6 +201,19 @@ func ProjectGuidance(f sio.Files, g wstate.Git) (*Resolution, []msg.Finding) {
 // ModelFile says whether the path p of the project is a file of its process model.
 func ModelFile(p string) bool { return path.Dir(p) == ModelDir && path.Ext(p) == ".cue" }
 
+// Source answers another module's questions about the process model of a project. The program hands it in, so that the module
+// imports none of the process (work.Model).
+type Source struct{}
+
+// Holds is ModelFile.
+func (Source) Holds(p string) bool { return ModelFile(p) }
+
+// In says whether the project has files of a model, and they can be read.
+func (Source) In(f sio.Files) bool {
+	m, err := ModelFiles(f)
+	return err == nil && len(m) > 0
+}
+
 // ModelFiles reads the .cue files directly in process/ into a file system, by their paths in the project; none when the
 // folder is missing. It is the one reader of a project's process model (PS1.6).
 func ModelFiles(f sio.Files) (fstest.MapFS, error) {
