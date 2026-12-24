@@ -432,15 +432,6 @@ func split(x sio.IO, fs []Finding) (in []Finding, off []Off) {
 	return in, off
 }
 
-// leftLines gives one line per rule that the check of the whole tree left out.
-func leftLines(fs []Finding) []string {
-	var out []string
-	for _, f := range fs {
-		out = append(out, f.Rule+" "+f.Cause+"; remedy: "+f.Remedy)
-	}
-	return out
-}
-
 // unknown is the answer of a reader of the open findings while no check of the whole tree ran since the hub started.
 func unknown() sio.NotChecked {
 	return sio.NotChecked{Input: "a check of the whole tree", Remedy: "run se check --all"}
