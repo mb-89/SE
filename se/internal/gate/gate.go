@@ -5,7 +5,6 @@ package gate
 
 import (
 	"cmp"
-	"errors"
 	"path"
 	"strings"
 
@@ -80,10 +79,7 @@ func Of(module string, names map[string]string, told ...func(error)) May {
 }
 
 // Refused says whether err is the refusal of a gate, and not what the door itself says.
-func Refused(err error) bool {
-	var r *msg.Refusal
-	return errors.As(err, &r) && r.ID == errid.ModuleDoorUnnamed
-}
+func Refused(err error) bool { return msg.Is(err, errid.ModuleDoorUnnamed) }
 
 // For gives the module of SE the doors of x that its manifest names. x.Refused hears each refusal.
 func For(module string, x sio.IO) sio.IO {
@@ -105,22 +101,14 @@ func Files(module string, env map[string]string, f sio.Files, told func(error)) 
 	return For(module, sio.IO{Env: env, Files: f, Refused: told}).Files
 }
 
-// As gives the ability T that only the door of the real machine has, such as a lock that does not wait: through the gate, where
-// the module may make the call c, and of a door with no gate too. ok is false where the door has none.
-func As[T any](door any, c Call) (t T, ok bool) {
-	if g, gated := door.(interface{ behind() (any, May) }); gated {
-		inner, may := g.behind()
-		if may(c) != nil {
-			return t, false
-		}
-		return As[T](inner, c)
-	}
-	t, ok = door.(T)
-	return t, ok
+// Behind gives the door behind the gate where the module may make the call (behind.As).
+func (g git) Behind(thing, name string, changes bool) (any, bool) {
+	return g.VersionControl, g.may(Call{thing, name, changes, nil}) == nil
 }
 
-func (g git) behind() (any, May)    { return g.VersionControl, g.may }
-func (g system) behind() (any, May) { return g.OS, g.may }
+func (g system) Behind(thing, name string, changes bool) (any, bool) {
+	return g.OS, g.may(Call{thing, name, changes, nil}) == nil
+}
 
 // ReadOnly ends the name of a thing that a module only reads.
 const ReadOnly = " read-only"

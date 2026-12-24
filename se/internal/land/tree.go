@@ -10,7 +10,7 @@ import (
 
 	"se/internal/cli"
 	"se/internal/errid"
-	doors "se/internal/gate"
+	"se/internal/gate/behind"
 	sio "se/internal/io"
 	"se/internal/io/vcs"
 	"se/internal/io/vcs/gitwords"
@@ -65,7 +65,7 @@ func tell(a cli.Answer, notes []cli.Note) cli.Answer {
 
 // topOf gives the top folder of the working tree of x; the Git door that x has knows it.
 func topOf(x sio.IO) string {
-	if g, ok := doors.As[interface{ Top() string }](x.VCS, doors.Call{Thing: "vcs", Name: "Top"}); ok {
+	if g, ok := behind.As[interface{ Top() string }](x.VCS, "vcs", "Top", false); ok {
 		return g.Top()
 	}
 	return vcs.Top(x.Dir)
@@ -75,9 +75,9 @@ func topOf(x sio.IO) string {
 // door it takes nothing. On a disk with no locks it does not either, and why says it.
 func lock(x sio.IO) (free func(), held bool, why error) {
 	free = func() {}
-	door, ok := doors.As[interface {
+	door, ok := behind.As[interface {
 		TryLock(path string) (unlock func(), held bool, err error)
-	}](x.OS, doors.Call{Thing: "project-files", Name: "TryLock", Changes: true})
+	}](x.OS, "project-files", "TryLock", true)
 	if !ok || x.Dir == "" {
 		return free, false, nil
 	}
