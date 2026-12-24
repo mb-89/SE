@@ -53,7 +53,7 @@ const (
 )
 
 // Works is the ask on WorksSubject: whether the program worked in the folder Top within the last time, or a program of it still
-// does (atwork.Work). The answer is "yes", and anything else is no.
+// does (files.Work). The answer is "yes", and anything else is no.
 type Works struct {
 	Top    string        `json:"top"`
 	Within time.Duration `json:"within"`

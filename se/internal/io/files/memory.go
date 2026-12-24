@@ -24,7 +24,6 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
-	"se/internal/io/atwork"
 	"slices"
 	"strings"
 	"sync"
@@ -85,7 +84,7 @@ type Memory struct {
 	loads map[string]*load // by the top folder: the kept memory that comes in (Keep)
 	born  int64            // when the process started, in nanoseconds
 	other map[string]any   // what another door keeps in this process (Beside)
-	work  atwork.Work      // what the process does now
+	work  Work             // what the process does now
 }
 
 // load is a kept memory that comes in. Each channel closes when it is there, or when a read waited long enough.
@@ -103,7 +102,7 @@ func NewMemory() *Memory {
 }
 
 // AtWork gives the sign of life of the process; nil for no memory.
-func (m *Memory) AtWork() *atwork.Work {
+func (m *Memory) AtWork() *Work {
 	if m == nil {
 		return nil
 	}

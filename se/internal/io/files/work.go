@@ -1,7 +1,4 @@
-// Package atwork is the sign of life of a process: whether it works in a project now. The doors give it, for all work of SE that takes
-// long goes through one: a program that runs, a file that is read. The hub asks for it before it ends a part that is late, for
-// slow is not dead: who ends work that goes on begins it again from nothing, and it is as slow the next time.
-package atwork
+package files
 
 import (
 	"path/filepath"
@@ -10,25 +7,28 @@ import (
 	"time"
 )
 
-// Work is what a process does in each project now; files.Memory holds the one of its process. It is safe at the same time. nil: nobody notes it.
-type Work struct{ places sync.Map } // *place by the folder
+// Work is the sign of life of a process: what it does in each project now. Memory holds the one of its process. The doors note it, for all
+// work of SE that takes long goes through one: a program that runs, a file that is read. The hub asks for it before it ends a part that is late, for
+// slow is not dead: who ends work that goes on begins it again from nothing, and it is as slow the next time. It is safe at the same time.
+// nil: nobody notes it.
+type Work struct{ places sync.Map } // *workplace by the folder
 
-// place is the work in one folder.
-type place struct {
+// workplace is the work in one folder.
+type workplace struct {
 	programs atomic.Int64              // that run now
 	last     atomic.Pointer[time.Time] // when a file was read or a program ended
 }
 
-func (w *Work) at(folder string) *place {
+func (w *Work) at(folder string) *workplace {
 	key := filepath.ToSlash(folder)
 	if p, ok := w.places.Load(key); ok {
-		return p.(*place)
+		return p.(*workplace)
 	}
-	p, _ := w.places.LoadOrStore(key, &place{})
-	return p.(*place)
+	p, _ := w.places.LoadOrStore(key, &workplace{})
+	return p.(*workplace)
 }
 
-func (p *place) mark() { now := time.Now(); p.last.Store(&now) }
+func (p *workplace) mark() { now := time.Now(); p.last.Store(&now) }
 
 // Program notes a program that works in the folder, until ended. One that never ends holds its part for as long as the hub lets a slow
 // part work.
@@ -57,6 +57,6 @@ func (w *Work) In(folder string, within time.Duration) bool {
 	if !ok {
 		return false
 	}
-	last := p.(*place).last.Load()
-	return p.(*place).programs.Load() > 0 || last != nil && time.Since(*last) < within
+	last := p.(*workplace).last.Load()
+	return p.(*workplace).programs.Load() > 0 || last != nil && time.Since(*last) < within
 }

@@ -1,4 +1,4 @@
-package atwork
+package files
 
 import (
 	"testing"

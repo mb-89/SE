@@ -11,7 +11,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
-	"se/internal/io/atwork"
 	"slices"
 	"strings"
 	"sync"
@@ -70,8 +69,9 @@ type Real struct {
 	// Hub, if set, gives SE_WORKSPACE_TOKEN and SE_WORKSPACE of the open bus; every program that joins the hub gets
 	// them in place of inherited ones (HUB1.2 finding, PR1 P6).
 	Hub func() map[string]string
-	// Work notes each program that runs, as the sign of life of this process; nil: nobody asks for it.
-	Work *atwork.Work
+	// Works notes that a program works in the folder, until ended: the sign of life of this process (files.Work.Program); nil: nobody
+	// asks for it.
+	Works func(folder string) (ended func())
 }
 
 // On gives r with the PATH path: its programs are found on it, and get it.
@@ -384,7 +384,9 @@ func (r Real) run(name string, args []string, stdin string, env []string) (sio.R
 	if err := c.Start(); err != nil { // no right to run it, or its interpreter is not there
 		return sio.Result{}, noStart{fmt.Errorf("%s does not start: %w", name, err)}
 	}
-	defer r.Work.Program(r.Dir)()
+	if r.Works != nil {
+		defer r.Works(r.Dir)()
+	}
 	exit, err := exitOf(c.Wait())
 	return sio.Result{Exit: exit, Stdout: o.String(), Stderr: e.String()}, err
 }

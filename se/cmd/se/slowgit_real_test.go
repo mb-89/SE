@@ -59,9 +59,8 @@ func TestRealASlowGitEndsNoSentinel(t *testing.T) {
 	slow(true)
 	unchecked := 0
 	for range 6 {
-		from := time.Now()
 		got := r.post(r.proj, "PreToolUse", "Bash", map[string]any{"command": "git push origin work"})
-		t.Logf("after %s: %.300s", time.Since(from).Round(10*time.Millisecond), got)
+		t.Logf("%.300s", got)
 		if strings.Contains(got, "[SE] not checked") {
 			unchecked++
 		}

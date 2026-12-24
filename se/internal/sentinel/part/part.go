@@ -59,7 +59,7 @@ func Start(mem *files.Memory, env map[string]string, top string, h sio.Hub, ms [
 	}
 	o.words = wordsOf(x, o, ms)
 	tests := x // what se test needs to say whether it can run the tests here
-	tests.VCS, tests.Programs = world.Git(mem, top), programs.Real{Dir: top, Work: mem.AtWork()}
+	tests.VCS, tests.Programs = world.Git(mem, top), programs.Real{Dir: top, Works: mem.AtWork().Program}
 	tests = gate.For(sentinel.ModuleName, tests)
 	stop, err := e.WithSettings(o.look).
 		Unless(func(s sentinel.Step, at sentinel.Place) string {

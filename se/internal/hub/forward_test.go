@@ -10,8 +10,8 @@ import (
 
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/io/atwork"
 	"se/internal/io/clock"
+	"se/internal/io/files"
 	"se/internal/module"
 	"se/internal/msg"
 )
@@ -24,7 +24,7 @@ const hostBin = "/se/se"
 type hostRig struct {
 	*rig
 	top    string
-	work   atwork.Work // of the module host
+	work   files.Work // of the module host
 	bus    *Bus
 	got    chan sio.Hub
 	fwd    *forward
