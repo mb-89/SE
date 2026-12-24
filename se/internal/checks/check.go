@@ -337,6 +337,11 @@ func Whole(x sio.IO, chat string, ps []string) (Result, error) {
 	if res, ok := asked(x, chat, nil, true); ok {
 		return res, nil
 	}
+	return anew(x, chat, ps)
+}
+
+// anew is Whole by this process alone: it reads each file, and asks the owner for nothing.
+func anew(x sio.IO, chat string, ps []string) (Result, error) {
 	gone, err := gone(x, ps)
 	if err != nil {
 		return Result{}, err
