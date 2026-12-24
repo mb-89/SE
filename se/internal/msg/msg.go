@@ -16,52 +16,32 @@ import (
 // Contracts is the file that defines the types. Refusals name it.
 const Contracts = "se/internal/msg/contracts.cue"
 
-// typeNames are the names of the message types, sorted. A function, not a table: SE keeps no package state.
-func typeNames() []string {
-	return []string{"action", "answer", "finding", "item", "log", "note", "package", "request", "result", "session",
-		"settings", "state", "step", "trace", "verdict"}
-}
-
-// newEmpty gives a new, empty message of the type name, or nil.
-func newEmpty(name string) Message {
-	switch name {
-	case "session":
-		return &Session{}
-	case "action":
-		return &Action{}
-	case "verdict":
-		return &Verdict{}
-	case "request":
-		return &Request{}
-	case "answer":
-		return &Answer{}
-	case "finding":
-		return &Finding{}
-	case "item":
-		return &Item{}
-	case "state":
-		return &State{}
-	case "settings":
-		return &Settings{}
-	case "step":
-		return &Step{}
-	case "trace":
-		return &Trace{}
-	case "result":
-		return &Result{}
-	case "package":
-		return &Package{}
-	case "log":
-		return &Log{}
-	case "note":
-		return &Note{}
-	}
-	return nil
+// types gives an empty message of each type, sorted by name. A function, not a table: SE keeps no package state.
+func types() []Message {
+	return []Message{&Action{}, &Answer{}, &Finding{}, &Item{}, &Log{}, &Note{}, &Package{}, &Request{}, &Result{}, &Session{},
+		&Settings{}, &State{}, &Step{}, &Trace{}, &Verdict{}}
 }
 
 // Types gives the names of the message types, sorted.
 func Types() []string {
-	return typeNames()
+	var out []string
+	for _, m := range types() {
+		out = append(out, typeName(m))
+	}
+	return out
+}
+
+// typeName gives the name of the type of m: that of its Go type, in lower case.
+func typeName(m Message) string { return strings.ToLower(reflect.TypeOf(m).Elem().Name()) }
+
+// newEmpty gives a new, empty message of the type name, or nil.
+func newEmpty(name string) Message {
+	for _, m := range types() {
+		if typeName(m) == name {
+			return m
+		}
+	}
+	return nil
 }
 
 // New gives a new, empty message of the type name, stamped with its type and version.
@@ -85,39 +65,29 @@ func Version(name string) int {
 
 // NameOf gives the type name of m, or "" when m is not a message type of this package.
 func NameOf(m Message) string {
-	for _, n := range typeNames() {
-		if reflect.TypeOf(newEmpty(n)) == reflect.TypeOf(m) {
-			return n
+	for _, x := range types() {
+		if reflect.TypeOf(x) == reflect.TypeOf(m) {
+			return typeName(x)
 		}
 	}
 	return ""
 }
 
-// Fields gives each JSON field of the type of m and whether it is optional (omitempty or omitzero). A field of an
-// embedded struct is shadowed by a field of the same name further out, as in encoding/json.
+// Fields gives each JSON field of the type of m and whether it is optional.
 func Fields(m Message) map[string]bool {
 	out := map[string]bool{}
-	var walk func(t reflect.Type, outer bool)
-	walk = func(t reflect.Type, outer bool) {
-		for i := 0; i < t.NumField(); i++ {
-			f := t.Field(i)
-			if f.Anonymous {
-				continue
-			}
-			tag := strings.Split(f.Tag.Get("json"), ",")
-			if _, seen := out[tag[0]]; seen && !outer {
-				continue
-			}
-			out[tag[0]] = optional(f.Tag.Get("json"))
-		}
-		for i := 0; i < t.NumField(); i++ {
-			if f := t.Field(i); f.Anonymous {
-				walk(f.Type, false)
-			}
-		}
+	for f := range reflect.TypeOf(m).Elem().Fields() {
+		name, optional := jsonField(f)
+		out[name] = optional
 	}
-	walk(reflect.TypeOf(m).Elem(), true)
 	return out
+}
+
+// jsonField gives the name of a field in JSON, and whether it is optional: omitempty, or omitzero, which the generator of CUE
+// v0.18 writes (MSG1.7).
+func jsonField(f reflect.StructField) (name string, optional bool) {
+	opts := strings.Split(f.Tag.Get("json"), ",")
+	return opts[0], slices.Contains(opts[1:], "omitempty") || slices.Contains(opts[1:], "omitzero")
 }
 
 // Encode stamps m with its type and version, writes its nil required lists and maps as empty ones and writes it as
@@ -193,17 +163,13 @@ func head(data []byte) (string, error) {
 			fmt.Sprintf("v is %d", want),
 			fmt.Sprintf("the sender must stamp v %d; send the message with msg.Encode", want)).See(Contracts)
 	}
-	switch {
-	case int(v) > want:
-		return "", Refuse(errid.MsgVersion,
-			fmt.Sprintf("%s v%d is newer than this se reads (v%d)", name, int(v), want),
-			fmt.Sprintf("%s with v %d", name, want),
-			"update se on this machine, so that every process on the hub reads the same versions").See(Contracts)
-	case int(v) < want:
-		return "", Refuse(errid.MsgVersion,
-			fmt.Sprintf("%s v%d is older than this se reads (v%d)", name, int(v), want),
-			fmt.Sprintf("%s with v %d", name, want),
-			"update se for the sender, so that it stamps v "+fmt.Sprint(want)).See(Contracts)
+	if got := int(v); got != want {
+		age, remedy := "newer", "update se on this machine, so that every process on the hub reads the same versions"
+		if got < want {
+			age, remedy = "older", "update se for the sender, so that it stamps v "+fmt.Sprint(want)
+		}
+		return "", Refuse(errid.MsgVersion, fmt.Sprintf("%s v%d is %s than this se reads (v%d)", name, got, age, want),
+			fmt.Sprintf("%s with v %d", name, want), remedy).See(Contracts)
 	}
 	return name, nil
 }
@@ -236,21 +202,16 @@ func body(data []byte, name string, m Message) error {
 // fillRequired sets each nil slice or map of v that is not optional (no omitempty or omitzero) to an empty one, so that it
 // encodes as [] or {} and not as null.
 func fillRequired(v reflect.Value) {
-	t := v.Type()
-	for i := 0; i < t.NumField(); i++ {
-		f, fv := t.Field(i), v.Field(i)
-		if optional(f.Tag.Get("json")) {
+	for i := range v.NumField() {
+		f := v.Field(i)
+		if _, optional := jsonField(v.Type().Field(i)); optional {
 			continue
 		}
-		switch fv.Kind() {
-		case reflect.Slice:
-			if fv.IsNil() {
-				fv.Set(reflect.MakeSlice(fv.Type(), 0, 0))
-			}
-		case reflect.Map:
-			if fv.IsNil() {
-				fv.Set(reflect.MakeMap(fv.Type()))
-			}
+		if f.Kind() == reflect.Slice && f.IsNil() {
+			f.Set(reflect.MakeSlice(f.Type(), 0, 0))
+		}
+		if f.Kind() == reflect.Map && f.IsNil() {
+			f.Set(reflect.MakeMap(f.Type()))
 		}
 	}
 }
@@ -294,21 +255,11 @@ func (r *Refusal) With(detail map[string]any) *Refusal {
 
 // Error gives the refusal as one line.
 func (r *Refusal) Error() string {
-	s := fmt.Sprintf("refused: %s. Expected: %s. Remedy: %s.", r.Cause, r.Expectation, r.Remedy)
-	if r.ID != nil {
-		s = "refused: " + r.ID.String() + ": " + strings.TrimPrefix(s, "refused: ")
-	}
+	s := fmt.Sprintf("refused: %s. Expected: %s. Remedy: %s.", WithID(errid.Text(r.ID), r.Cause), r.Expectation, r.Remedy)
 	if r.Link != "" {
 		s += " See " + r.Link + "."
 	}
 	return s
-}
-
-// optional says whether a json tag marks its field optional: omitempty, or omitzero, which the generator of CUE v0.18
-// writes (MSG1.7).
-func optional(tag string) bool {
-	opts := strings.Split(tag, ",")[1:]
-	return slices.Contains(opts, "omitempty") || slices.Contains(opts, "omitzero")
 }
 
 // NoMarker is what SE says in a project without its marker, the key project: of se.yaml (stories 2 and 4): what it found, and no guess at why. It
