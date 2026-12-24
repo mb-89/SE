@@ -274,7 +274,7 @@ func (b Bridge) route(harness string, body []byte, header func(key string) strin
 		return pass()
 	}
 	if b.Seen != nil && m.Cwd != "" {
-		go b.Seen(m.Hook, m.Cwd)
+		go func() { _ = b.Missed.caught("the look for projects at a hook", func() { b.Seen(m.Hook, m.Cwd) }) }()
 	}
 	p, ok := b.At(m.Cwd)
 	if m.Hook == "SessionStart" || m.Hook == "UserPromptExpansion" && typed.Ours(m.Command) {
