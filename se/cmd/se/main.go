@@ -357,7 +357,7 @@ func reviveHub(start string, env map[string]string) func(stand []byte) {
 		}
 		hub.Reviver{Machine: m, Clock: clock.Real{}, Env: os.Environ(),
 			Removed: func() bool { return m.Program() == "" && m.Gone() },
-			Away:    func() func() { return func() {} },
+			Away:    func() func() { return func() {} }, Yield: func() {}, Starting: m.Starting,
 			Start: func(env []string, _ bool) error {
 				return programs.Process{}.Successor(start, []string{"hub"}, env, stand, nil, nil)
 			}}.Run(stand)

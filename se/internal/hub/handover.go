@@ -72,7 +72,7 @@ func againIn(env []string, part, why string, now time.Time, within time.Duration
 				start, of, _ := strings.Cut(at, ":")
 				sec, err := strconv.ParseInt(start, 10, 64)
 				age := now.Sub(time.Unix(sec, 0))
-				if err != nil || age >= againAfter || of == part && age >= within {
+				if err != nil || age <= -faultWindow || age >= againAfter || of == part && age >= within {
 					continue
 				}
 				if past = append(past, at); of == part {
