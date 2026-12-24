@@ -66,24 +66,17 @@ func StepContext(p sio.HubPort) (step string, lines []string, err error) {
 	return step, lines, err
 }
 
-// Lines gives out.lines of the CUE rule in the file name for in, the JSON input of the rule (its field in).
-func Lines(name, rule string, in any) ([]string, error) {
+// Lines gives out.lines of a rule in CUE for in, the JSON input that the rule holds in its field in. file is the name of the rule.
+func Lines(file, rule string, in any) (lines []string, err error) {
 	b, err := json.Marshal(in)
 	if err != nil {
 		return nil, err
 	}
 	ctx := cuecontext.New()
-	r := ctx.CompileString(rule, cue.Filename(name))
-	if r.Err() != nil {
-		return nil, fmt.Errorf("%s: %w", name, r.Err())
-	}
+	r := ctx.CompileString(rule, cue.Filename(file)) // a value that does not compile gives its error at the end
 	data := ctx.CompileBytes(b, cue.Filename("in.json"))
-	if data.Err() != nil {
-		return nil, data.Err()
-	}
-	var lines []string
 	if err := r.FillPath(cue.ParsePath("in"), data).LookupPath(cue.ParsePath("out.lines")).Decode(&lines); err != nil {
-		return nil, fmt.Errorf("%s: %w", name, err)
+		return nil, fmt.Errorf("%s: %w", file, err)
 	}
 	return lines, nil
 }
@@ -92,8 +85,7 @@ func Lines(name, rule string, in any) ([]string, error) {
 // memory is in the daemon only: after a restart, the next prompt gives the block once more. Its zero value is ready;
 // a nil Guide gives the block at each session start and nothing at a prompt.
 type Guide struct {
-	mu   sync.Mutex
-	last map[string]string // by chat: the step whose block the chat got last
+	last sync.Map // by chat: the step whose block the chat got last
 }
 
 // Context gives the lines of the step context for the hook event kind of chat: at a session start always (with
@@ -108,17 +100,10 @@ func (g *Guide) Context(p sio.HubPort, chat, kind, source string) []string {
 	if err != nil {
 		return nil
 	}
-	if g == nil {
-		return lines
+	if g != nil {
+		if last, _ := g.last.Swap(chat, step); kind == "prompt" && last == step {
+			return nil
+		}
 	}
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	if g.last == nil {
-		g.last = map[string]string{}
-	}
-	if kind == "prompt" && g.last[chat] == step {
-		return nil
-	}
-	g.last[chat] = step
 	return lines
 }

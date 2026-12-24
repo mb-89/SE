@@ -61,10 +61,7 @@ func (b Bridge) acts(ev sio.Event, env map[string]string) (tops []string, out si
 	if words, project, ok := toolOf(ev); ok {
 		return b.toolActs(ev, words, project)
 	}
-	a, ok := doors.Action(ev)
-	if !ok {
-		return nil, ev
-	}
+	a, _ := doors.Action(ev)
 	last := b.Above.Last(ev.Chat)
 	cs := sentinel.Calls(a, env)
 	of := map[int]string{} // the project to put into the line, by the call
@@ -165,7 +162,7 @@ func withInput(ev sio.Event, key, value string) sio.Event {
 // name the project (cli.InOption; a person who types has no cd); or the refusal that names the choices. A command of no
 // project, and one that the agent does, stay with p.
 func (b Bridge) typedAbove(ev sio.Event, p Place) (Place, sio.Event, *sio.Answer) {
-	if b.Above == nil || ev.Kind != "typed-command" || !typed.Asks(ev.Name, p.tools()) {
+	if b.Above == nil || ev.Kind != "typed-command" || !typed.Asks(ev.Name, p.tools) {
 		return p, ev, nil
 	}
 	dir, ps := b.above(ev.Cwd)

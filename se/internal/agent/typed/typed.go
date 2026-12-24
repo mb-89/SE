@@ -148,18 +148,8 @@ func (h Hook) call(t resolve.Tool, args map[string]any, session string) (string,
 	if err != nil {
 		return "", nil, err
 	}
-	if len(ms) == 0 { // a list with nothing in it, as in the shell
-		return "none", nil, nil
-	}
-	var out, warnings []string
-	for _, l := range cli.Lines(ms) {
-		if l.Warning {
-			warnings = append(warnings, l.Text)
-		} else {
-			out = append(out, l.Text)
-		}
-	}
-	return cmp.Or(strings.Join(out, "\n"), "done"), warnings, nil
+	out, warnings, refusals := cli.Lines(ms)
+	return cmp.Or(strings.Join(append(out, refusals...), "\n"), "done"), warnings, nil
 }
 
 // block is the answer that shows text to the person and stops the prompt (T4).

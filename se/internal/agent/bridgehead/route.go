@@ -101,17 +101,6 @@ type Bridge struct {
 	Late func(chat, agent string, all bool) string
 }
 
-// post is what the route reads of each event itself, also of one that SE has no kind for.
-type post struct {
-	Hook    string `json:"hook_event_name"`
-	Cwd     string `json:"cwd"`
-	Session string `json:"session_id"`
-	Agent   string `json:"agent_id"`
-	Tool    string `json:"tool_name"`
-	Command string `json:"command_name"`
-	Record  string `json:"transcript_path"`
-}
-
 // answerWait is how long a hook waits for the route: a little less than the harness waits for the answer
 // (localdoor.Wait, AB1.5 H14), so that it always gets one that says what happened. The work goes on after it.
 func answerWait(event string) time.Duration { return localdoor.Wait(event) - 200*time.Millisecond }
@@ -124,18 +113,17 @@ func (b Bridge) Route(harness string, body []byte, header func(key string) strin
 	if harness != "claude" {
 		return []byte(`{}`)
 	}
-	var m post
-	broken := json.Unmarshal(body, &m)
-	if m.Hook == "" && len(body) > 0 {
+	hook := localdoor.Event(body)
+	if hook == "" && len(body) > 0 {
 		return httpForm("PreToolUse", unjudged("the call cannot be read: it is no JSON that names its event, or it is nested too deep"))
 	}
-	if broken != nil {
+	ev, err := harnessio.Real{}.Event(body)
+	if err != nil { // no event that SE reads (C29)
 		return []byte(`{}`)
 	}
-	ev, _ := harnessio.Real{}.Event(body) // of the kind unknown when SE does not read it (C29)
 	var late <-chan time.Time
 	if b.Clock != nil {
-		late = b.Clock.After(answerWait(m.Hook))
+		late = b.Clock.After(answerWait(hook))
 	}
 	type result struct {
 		answer sio.Answer
@@ -145,43 +133,47 @@ func (b Bridge) Route(harness string, body []byte, header func(key string) strin
 	missed := sync.OnceFunc(func() {
 		b.Missed.add(1)
 		if b.Missed != nil { // no answer waits for the line, and none breaks with it
-			b.Missed.scans.Go(func() { _ = host.Caught(func() { b.passed(m.Cwd) }) })
+			b.Missed.scans.Go(func() { _ = host.Caught(func() { b.passed(ev.Cwd) }) })
 		}
 	})
 	go func() {
 		var r result
-		r.broke = host.Caught(func() { r.answer = b.route(m, ev, header, missed) })
+		r.broke = host.Caught(func() { r.answer = b.route(hook, ev, header, missed) })
 		got <- r
 	}()
-	cause := "no answer within " + answerWait(m.Hook).String()
+	cause := "no answer within " + answerWait(hook).String()
 	select {
 	case r := <-got:
 		if r.broke == nil {
-			return httpForm(m.Hook, b.withLate(m, r.answer))
+			return httpForm(hook, b.withLate(hook, ev, r.answer))
 		}
 		cause = r.broke.Error()
-		still := ev
+		still := ev // the call with a line that does nothing in place of its own
 		still.Name, still.Args = "Bash", `{"command":"true"}`
-		if m.Hook == "PreToolUse" && host.Caught(func() { b.route(m, still, header, func() {}) }) == nil {
-			return httpForm(m.Hook, unjudged(cause)) // SE judges a call that does nothing, so this one is the cause
+		if hook == "PreToolUse" && host.Caught(func() { b.route(hook, still, header, func() {}) }) == nil {
+			return httpForm(hook, unjudged(cause)) // SE judges a call that does nothing, so this one is the cause
 		}
 	case <-late:
 	}
-	if m.Hook == "PreToolUse" {
-		return httpForm(m.Hook, unchecked(cause, func() { go missed() })) // the answer does not wait for the count
+	if hook == "PreToolUse" {
+		return httpForm(hook, unchecked(cause, func() { go missed() })) // the answer does not wait for the count
 	}
-	return httpForm(m.Hook, unfinished(m, cause))
+	return httpForm(hook, unfinished(hook, cause, ev))
 }
 
-// withLate gives the answer a to the event m with what Late has for its chat. Only an answer that the agent reads takes
+// withLate gives the answer a to the hook with what Late has for its chat before it. Only an answer that the agent reads takes
 // it: one to a call that goes on, or to a prompt. The answer is on its way then, so it is not lost with one that came too late. At a
 // prompt no subagent works in the foreground, so the agent of the session hears what is left of theirs.
-func (b Bridge) withLate(m post, a sio.Answer) sio.Answer {
-	if b.Late == nil || m.Session == "" || a.Block || a.Refuse ||
-		!slices.Contains([]string{"PreToolUse", "PostToolUse", "UserPromptSubmit", "SessionStart"}, m.Hook) {
+func (b Bridge) withLate(hook string, ev sio.Event, a sio.Answer) sio.Answer {
+	if b.Late == nil || ev.Chat == "" || a.Block || a.Refuse ||
+		!slices.Contains([]string{"PreToolUse", "PostToolUse", "UserPromptSubmit", "SessionStart"}, hook) {
 		return a
 	}
-	return with(sio.Answer{Context: b.Late(m.Session, m.Agent, m.Hook == "UserPromptSubmit")}, a)
+	var m struct {
+		Agent string `json:"agent_id"`
+	}
+	_ = json.Unmarshal(ev.Raw, &m)
+	return with(sio.Answer{Context: b.Late(ev.Chat, m.Agent, ev.Kind == "prompt")}, a)
 }
 
 // passed keeps in the log of its project that a tool call in the folder cwd passed with no verdict.
@@ -194,9 +186,9 @@ func (b Bridge) passed(cwd string) {
 	}
 }
 
-// scan counts the calls of the transcript of m that got no answer, and gives the checks each file that such an edit wrote.
-func (b Bridge) scan(m post, env map[string]string, p Place) {
-	b.Missed.scan(m.Record, m.Hook, func(n int) {
+// scan counts the calls of the transcript of ev that got no answer, and gives the checks each file that such an edit wrote.
+func (b Bridge) scan(hook string, ev sio.Event, env map[string]string, p Place) {
+	b.Missed.scan(ev.Transcript, hook, func(n int) {
 		if p.Passed != nil {
 			p.Passed(n, "SE did not run, or its parts did not")
 		}
@@ -205,17 +197,17 @@ func (b Bridge) scan(m post, env map[string]string, p Place) {
 			return
 		}
 		args, _ := json.Marshal(map[string]string{"file_path": file})
-		ev := sio.Event{Kind: "post-tool", Dialect: "claude", Name: "Edit", Args: string(args), Chat: m.Session, Cwd: m.Cwd, Raw: []byte(`{}`)}
-		for _, q := range b.places(ev, env, p) {
-			q.work(ev, env)
+		edit := sio.Event{Kind: "post-tool", Dialect: ev.Dialect, Name: "Edit", Args: string(args), Chat: ev.Chat, Cwd: ev.Cwd, Raw: []byte(`{}`)}
+		for _, q := range b.places(edit, env, p) {
+			q.work(edit, env)
 		}
 	})
 }
 
-// unfinished is the answer of a hook whose work did not end in time, or broke. Silence would look like an edit with no
+// unfinished is the answer to the event ev of a hook whose work did not end in time, or broke. Silence would look like an edit with no
 // finding, like a session that SE knows, like a typed command of SE that the agent has to do, and like a prompt with
 // nothing to tell. At any other event nobody misses the work: no answer.
-func unfinished(m post, cause string) sio.Answer {
+func unfinished(hook, cause string, ev sio.Event) sio.Answer {
 	remedies := map[string]string{
 		"PostToolUse": "[SE] not checked yet: SE did not finish the check of this edit (" + cause + "), so that it names no " +
 			"finding does not mean that there is none; remedy: later, run se check on the file",
@@ -223,38 +215,38 @@ func unfinished(m post, cause string) sio.Answer {
 		"PreCompact":   "",
 		"UserPromptSubmit": "[SE] SE did not finish its work for this prompt (" + cause + "): a new step or an open look can be missing here; " +
 			"remedy: run se status, which names the step and what is open",
-		"UserPromptExpansion": "[SE] SE did not finish /" + m.Command + " (" + cause + "), and its work may go on: do not do it a second time; " +
+		"UserPromptExpansion": "[SE] SE did not finish /" + ev.Name + " (" + cause + "), and its work may go on: do not do it a second time; " +
 			"remedy: run se status, which shows what is there",
 	}
-	text, ok := remedies[m.Hook]
-	if !ok || m.Hook == "UserPromptExpansion" && !typed.Ours(m.Command) ||
-		m.Hook == "PostToolUse" && !slices.Contains([]string{"Write", "Edit", "MultiEdit"}, m.Tool) { // no check follows the end of another tool
+	text, ok := remedies[hook]
+	if !ok || hook == "UserPromptExpansion" && !typed.Ours(ev.Name) ||
+		hook == "PostToolUse" && !slices.Contains([]string{"Write", "Edit", "MultiEdit"}, ev.Name) { // no check follows the end of another tool
 		return sio.Answer{}
 	}
-	return sio.Answer{Notice: "SE did not finish its work for the hook " + m.Hook + ": " + cause, Context: text}
+	return sio.Answer{Notice: "SE did not finish its work for the hook " + hook + ": " + cause, Context: text}
 }
 
 // openTries is how often a hook with time asks again for a workspace that still opens: each ask waits up to 1.5 s
 // (hub.PartWait), so all of them end before the time of a typed command does.
 const openTries = 5
 
-// route answers the hook event m: nothing unless the filter table catches the event and SE answers. ev is the event as SE reads
-// it. missed counts the call as one with no verdict.
-func (b Bridge) route(m post, ev sio.Event, header func(key string) string, missed func()) sio.Answer {
-	if b.Session != nil && m.Session != "" { // HUB1.11: an open session holds the hub
-		b.Session(m.Session, m.Hook != "SessionEnd")
+// route answers the event ev of the hook: with nothing unless the filter table catches it and SE answers. missed counts the call as
+// one with no verdict.
+func (b Bridge) route(hook string, ev sio.Event, header func(key string) string, missed func()) sio.Answer {
+	if b.Session != nil && ev.Chat != "" { // HUB1.11: an open session holds the hub
+		b.Session(ev.Chat, ev.Kind != "session-end")
 	}
-	if !Caught(m.Hook) {
+	if !Caught(hook) {
 		return sio.Answer{}
 	}
-	if b.Seen != nil && m.Cwd != "" {
-		go b.Seen(m.Hook, m.Cwd)
+	if b.Seen != nil && ev.Cwd != "" {
+		go b.Seen(hook, ev.Cwd)
 	}
-	p, ok := b.At(m.Cwd)
-	if m.Hook == "SessionStart" || m.Hook == "UserPromptExpansion" && typed.Ours(m.Command) {
+	p, ok := b.At(ev.Cwd)
+	if ev.Kind == "session-start" || ev.Kind == "typed-command" && typed.Ours(ev.Name) {
 		// At waits as long as a prompt can. These two have more time, and their answer comes from the hub.
 		for tries := openTries; ok && p.Hub == nil && tries > 0; tries-- {
-			p, ok = b.At(m.Cwd)
+			p, ok = b.At(ev.Cwd)
 		}
 	}
 	if !ok {
@@ -272,19 +264,16 @@ func (b Bridge) route(m post, ev sio.Event, header func(key string) string, miss
 	}
 	if b.Paths != nil {
 		if path := header(localdoor.PathHeader); path != "" {
-			b.Paths.Store(m.Session, localdoor.Unescape(path))
-		} else if path, ok := b.Paths.Load(m.Session); ok {
+			b.Paths.Store(ev.Chat, localdoor.Unescape(path))
+		} else if path, ok := b.Paths.Load(ev.Chat); ok {
 			set(env, "PATH", path.(string))
 		}
-		if m.Hook == "SessionEnd" {
-			b.Paths.Delete(m.Session)
+		if ev.Kind == "session-end" {
+			b.Paths.Delete(ev.Chat)
 		}
 	}
-	if p.project() || b.Scans != nil && b.Scans(m.Cwd) {
-		b.scan(m, env, p)
-	}
-	if ev.Kind == "unknown" {
-		return sio.Answer{}
+	if p.project() || b.Scans != nil && b.Scans(ev.Cwd) {
+		b.scan(hook, ev, env, p)
 	}
 	q, ev, asks := b.typedAbove(ev, p)
 	if asks != nil {
@@ -303,7 +292,7 @@ func (b Bridge) route(m post, ev sio.Event, header func(key string) string, miss
 	}
 	for _, q := range places { // the sentinel judges the call with the answer in it
 		q.Missed = missed
-		a := Answer(act, env, q)
+		a := q.Answer(act, env)
 		if a.Refuse {
 			return a // one that refuses is enough
 		}
@@ -312,9 +301,9 @@ func (b Bridge) route(m post, ev sio.Event, header func(key string) string, miss
 	if !p.project() {
 		out = with(out, b.step(ev))
 	}
-	if m.Hook == "UserPromptSubmit" && p.Prompt != nil {
-		if text, ok := p.Prompt(m.Session, ev.Args); ok { // the prompt goes on: the transcript keeps it for C04 error 4
-			out.Context = both(out.Context, text)
+	if ev.Kind == "prompt" && p.Prompt != nil {
+		if text, ok := p.Prompt(ev.Chat, ev.Args); ok { // the prompt goes on: the transcript keeps it for C04 error 4
+			out = with(out, sio.Answer{Context: text})
 		}
 	}
 	return out
@@ -328,10 +317,7 @@ func (b Bridge) places(ev sio.Event, env map[string]string, p Place) []Place {
 		return []Place{p}
 	}
 	ev.Kind = "pre-tool"
-	a, ok := doors.Action(ev)
-	if !ok {
-		return []Place{p}
-	}
+	a, _ := doors.Action(ev)
 	where := sentinel.Where(a, env)
 	if sentinel.Crowded(a, where) { // no look at any: the sentinel refuses it
 		return []Place{p}
@@ -340,34 +326,28 @@ func (b Bridge) places(ev sio.Event, env map[string]string, p Place) []Place {
 	var tops []string
 	own := false
 	last := "" // the repository that the call works in; the last one, when there are several
-	defer func() {
-		if b.Above != nil && last != "" && ev.Chat != "" {
-			b.Above.Take(ev.Chat, last)
-		}
-	}()
 	for _, abs := range where {
-		if p.Top != "" && strings.HasPrefix(abs+"/", p.Top+"/") && p.project() { // no look at the disk
-			own, last = true, p.Top
-			continue
+		h, ok := sio.Holder{Top: p.Top}, true
+		if p.Top == "" || !strings.HasPrefix(abs+"/", p.Top+"/") || !p.project() { // else no look at the disk
+			h, ok = b.Holder(abs)
 		}
-		h, ok := b.Holder(abs)
 		if ok && h.Top != "" {
 			last = h.Top
 		}
 		if !ok || !h.SE || h.Top == p.Top {
 			own = true
-			continue
+		} else if !slices.Contains(tops, h.Top) {
+			tops = append(tops, h.Top)
+			q, ok := b.At(h.Top)
+			if ok && q.Top != "" && q.Top == p.Top { // the session's own project: Windows and git can write its name in two ways
+				own = true
+			} else if ok {
+				out = append(out, q)
+			}
 		}
-		if slices.Contains(tops, h.Top) {
-			continue
-		}
-		tops = append(tops, h.Top)
-		switch q, ok := b.At(h.Top); {
-		case ok && q.Top != "" && q.Top == p.Top: // the session's own project: Windows and git can write its name in two ways
-			own = true
-		case ok:
-			out = append(out, q)
-		}
+	}
+	if b.Above != nil && last != "" && ev.Chat != "" {
+		b.Above.Take(ev.Chat, last)
 	}
 	if own || len(out) == 0 {
 		out = append([]Place{p}, out...)

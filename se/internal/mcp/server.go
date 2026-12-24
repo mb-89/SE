@@ -98,16 +98,16 @@ func (s Server) above(t resolve.Tool, given map[string]any) (Server, map[string]
 func (s Server) Serve(in io.Reader, out io.Writer) error {
 	enc := json.NewEncoder(out)
 	enc.SetEscapeHTML(false)
-	err := lines(in, func(line []byte) error {
+	err := lines(in, maxLine, func(line []byte) error {
 		m, answer, e := readRPC(line)
 		if !answer {
 			return nil
 		}
 		var result any
 		if e == nil {
-			result, e = s.serve(m, func(n any) error { return enc.Encode(n) })
+			result, e = s.serve(m, enc.Encode)
 		}
-		return enc.Encode(reply(m.ID, result, e))
+		return enc.Encode(reply{e, m.ID, "2.0", result})
 	})
 	if err != nil {
 		return fmt.Errorf("the connection to the MCP client broke: %w", err)
@@ -124,12 +124,11 @@ func (s Server) serve(m rpc, notify func(any) error) (any, *rpcError) {
 			Version string `json:"protocolVersion"`
 		}
 		_ = json.Unmarshal(m.Params, &p) // no version asked: the newest
-		v := Versions()[0]
-		if slices.Contains(Versions(), p.Version) {
-			v = p.Version
+		if !slices.Contains(Versions(), p.Version) {
+			p.Version = Versions()[0]
 		}
 		return map[string]any{
-			"protocolVersion": v,
+			"protocolVersion": p.Version,
 			"capabilities":    map[string]any{"tools": map[string]any{"listChanged": true}},
 			"serverInfo":      map[string]any{"name": "se", "version": s.Version},
 		}, nil
@@ -233,11 +232,8 @@ func (s Server) call(t resolve.Tool, given map[string]any, report func(time.Dura
 	if err != nil {
 		return "", true, err
 	}
-	refused := false
-	for _, l := range cli.Lines(ms) {
-		lines, refused = append(lines, l.Text), refused || l.Refused
-	}
-	return strings.Join(lines, "\n"), refused, nil
+	out, warnings, refusals := cli.Lines(ms)
+	return strings.Join(slices.Concat(lines, warnings, out, refusals), "\n"), len(refusals) > 0, nil
 }
 
 // Description gives the MCP description of a tool: its purpose, its help, and what it does for the agent.
@@ -252,6 +248,28 @@ func Description(t resolve.Tool) string {
 	return out
 }
 
+// kind is what an input type is in JSON: the type in the schema, the values that it takes, in words, and whether v is one.
+type kind struct {
+	schema, takes string
+	is            func(v any) bool
+}
+
+// kinds give the kind of each input type; any has none.
+func kinds() map[string]kind {
+	return map[string]kind{
+		"text":   {"string", "a text", is[string]},
+		"int":    {"integer", "a whole number", func(v any) bool { n, ok := v.(float64); return ok && n == math.Trunc(n) }},
+		"number": {"number", "a number", is[float64]},
+		"bool":   {"boolean", "true or false", is[bool]},
+		"list": {"array", "a list of texts", func(v any) bool {
+			l, ok := v.([]any)
+			return ok && !slices.ContainsFunc(l, func(x any) bool { return !is[string](x) })
+		}},
+	}
+}
+
+func is[T any](v any) bool { _, ok := v.(T); return ok }
+
 // Schema gives the MCP input schema of a tool, generated from its inputs (M2): one property per input, by its args
 // key, with its type, its values, its default and its help.
 func Schema(t resolve.Tool) map[string]any {
@@ -259,8 +277,8 @@ func Schema(t resolve.Tool) map[string]any {
 	var required []string
 	for _, in := range t.Inputs {
 		p := map[string]any{"description": in.Help}
-		if typ, ok := map[string]string{"text": "string", "int": "integer", "number": "number", "bool": "boolean", "list": "array"}[in.Type]; ok { // any has none
-			p["type"] = typ
+		if k, ok := kinds()[in.Type]; ok {
+			p["type"] = k.schema
 		}
 		if in.Type == "list" {
 			p["items"] = map[string]any{"type": "string"}
@@ -296,79 +314,50 @@ func Args(t resolve.Tool, given map[string]any) (map[string]any, []resolve.Corre
 	for _, in := range t.Inputs {
 		byKey[cli.Key(in)] = in
 	}
-	names := slices.Sorted(maps.Keys(given))
 	keys := slices.Sorted(maps.Keys(byKey))
 	args := map[string]any{}
 	var fixes []resolve.Correction
-	for _, k := range names {
-		v := given[k]
-		in, known := byKey[k]
-		if !known {
-			found := resolve.Readings(k, keys)
-			if len(found) > 1 {
+	for _, k := range slices.Sorted(maps.Keys(given)) {
+		v, to := given[k], k
+		if _, ok := byKey[k]; !ok {
+			switch found := resolve.Readings(k, keys); len(found) {
+			case 0:
+				return nil, nil, bad(t.AgentName() + " has no input " + k)
+			case 1:
+				to = found[0]
+			default:
 				return nil, nil, bad(k + " " + resolve.Ambiguous(found) + "; write it in full")
 			}
-			if len(found) == 0 {
-				return nil, nil, bad(t.AgentName() + " has no input " + k)
+			if _, twice := given[to]; twice {
+				return nil, nil, bad(k + " and " + to + " are the same input")
 			}
-			in = byKey[found[0]]
-			if _, twice := given[cli.Key(in)]; twice {
-				return nil, nil, bad(k + " and " + cli.Key(in) + " are the same input")
-			}
-			fixes = append(fixes, resolve.Correction{From: k, To: cli.Key(in)})
+			fixes = append(fixes, resolve.Correction{From: k, To: to})
 		}
-		if s, ok := v.(string); ok && in.Type == "text" {
-			word, fix, err := cli.Corrected(in, cli.Key(in), s)
+		in := byKey[to]
+		if kind, ok := kinds()[in.Type]; ok && !kind.is(v) {
+			return nil, nil, bad(fmt.Sprintf("%s takes %s, not %v", to, kind.takes, v))
+		}
+		if in.Type == "text" && len(in.Values) > 0 {
+			s, fix, err := cli.Corrected(in, to, v.(string))
 			if err != nil {
-				return nil, nil, bad(cli.Key(in) + " " + err.Error())
+				return nil, nil, bad(to + " " + err.Error())
 			}
-			v, fixes = word, append(fixes, fix...)
+			v, fixes = s, append(fixes, fix...)
 		}
-		v, err := value(in, v)
-		if err != nil {
-			return nil, nil, bad(cli.Key(in) + " " + err.Error())
+		if in.Type == "int" {
+			v = int(v.(float64))
 		}
-		args[cli.Key(in)] = v
+		args[to] = v
 	}
 	for _, in := range t.Inputs {
-		_, ok := args[cli.Key(in)]
-		switch {
-		case !ok && in.Default != nil:
+		if _, ok := args[cli.Key(in)]; ok {
+			continue
+		}
+		if in.Default != nil {
 			args[cli.Key(in)] = in.Default
-		case !ok && in.Required:
+		} else if in.Required {
 			return nil, nil, bad(t.AgentName() + " needs " + cli.Key(in))
 		}
 	}
 	return args, fixes, nil
-}
-
-// value checks one argument against its input's type. cli.Corrected checked the values.
-func value(in resolve.Input, v any) (any, error) {
-	ok, what := true, ""
-	switch in.Type {
-	case "text":
-		_, ok = v.(string)
-		what = "a text"
-	case "int":
-		var n float64
-		if n, ok = v.(float64); ok && n == math.Trunc(n) {
-			return int(n), nil
-		}
-		ok, what = false, "a whole number"
-	case "number":
-		_, ok = v.(float64)
-		what = "a number"
-	case "bool":
-		_, ok = v.(bool)
-		what = "true or false"
-	case "list":
-		var l []any
-		l, ok = v.([]any)
-		ok = ok && !slices.ContainsFunc(l, func(x any) bool { _, text := x.(string); return !text })
-		what = "a list of texts"
-	}
-	if !ok {
-		return nil, fmt.Errorf("takes %s, not %v", what, v)
-	}
-	return v, nil
 }

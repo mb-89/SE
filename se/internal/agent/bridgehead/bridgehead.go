@@ -37,102 +37,122 @@ const Wait = 2 * time.Second
 // EventsName is the value that the session messages go to.
 const EventsName = "session/events"
 
-// Answer answers the hook event ev at the place p, its hub, files, notes, feed and guide. The guide (AB1.4) adds the step
-// context at a session start, and at a prompt whose step changed in that chat.
-func Answer(ev sio.Event, env map[string]string, p Place) sio.Answer {
+// Answer gives the answer of the place to one hook event; env is the environment of its session. One that says nothing lets the
+// event pass.
+func (p Place) Answer(ev sio.Event, env map[string]string) sio.Answer {
 	if p.Feed != nil && (ev.Kind == "session-start" || ev.Kind == "prompt") && project(p.Files) {
 		_ = p.Feed.Refresh(p.Hub) // the band shows what it can; a failure never stalls the agent (C25)
 	}
 	switch ev.Kind {
 	case "prompt":
-		if p.Hub == nil {
-			if !p.project() {
-				return sio.Answer{}
-			}
-			return unfinished(post{Hook: "UserPromptSubmit"}, noHub)
-		}
-		back := p.work(ev, env) // the settings of the chat come first
-		if back.Block {
-			return back
-		}
-		note, _ := typed.Hook{Notes: p.Notes}.Prompt(ev)
-		return with(with(note, back), sio.Answer{Context: p.guide(ev)})
-	case "typed-command": // AB6
-		if !typed.Ours(ev.Name) {
-			return sio.Answer{}
-		}
-		back := p.work(ev, env)
-		if back.Block {
-			return back
-		}
-		tools, err := p.tools()()
-		if err != nil {
-			return sio.Answer{Event: ev.Kind, Block: true, Reason: cli.RefusedLine(err)}
-		}
-		a, ok := typed.Hook{Tools: tools, Hub: p.Hub, Notes: p.Notes, Used: p.Used}.Typed(ev)
-		if ok {
-			a.Reason = strings.TrimSuffix(a.Reason+"\n"+back.Notice, "\n")
-		}
-		return a
+		return p.prompt(ev, env)
+	case "typed-command":
+		return p.typed(ev, env)
 	case "session-start", "pre-compact", "session-end":
 		return p.session(ev, env)
-	case "post-tool":
-		if a, ok := doors.Ended(ev); ok { // the sentinel looks at what the call left, also when that is no se.yaml any more; no answer: the next look finds it
-			if v, err := check(p.Hub, a); err == nil && v.Cause != "" {
-				r, what := refusal(ev, v), "refused"
-				if v.Allow {
-					what = "warning"
-				}
-				return sio.Answer{Event: ev.Kind, Context: "[SE] " + what + " after the call: " + r.Reason + "; remedy: " + r.Remedy}
-			}
-		}
-		return p.work(ev, env)
 	case "pre-tool":
-		if a, ok := typed.Sender(ev); ok {
+		if a, no := typed.Sender(ev); no {
 			return a
 		}
-		return p.call(ev, env)
+		return p.judge(ev, env)
+	case "post-tool":
+		return p.ended(ev, env)
 	}
 	return sio.Answer{}
 }
 
-// session answers a session event: it tells the hub, and gives the identity of SE and the state at a start.
+// prompt answers a prompt: the settings of the chat, what the agent has to know of the typed commands, and the step context when the step
+// changed in the chat (AB1.4).
+func (p Place) prompt(ev sio.Event, env map[string]string) sio.Answer {
+	if p.Hub == nil && !p.project() {
+		return sio.Answer{}
+	}
+	if p.Hub == nil {
+		return unfinished("UserPromptSubmit", noHub, ev)
+	}
+	back := p.work(ev, env) // the settings of the chat come first
+	if back.Block {
+		return back
+	}
+	note, _ := typed.Hook{Notes: p.Notes}.Prompt(ev)
+	return with(with(note, back), sio.Answer{Context: p.guide(ev)})
+}
+
+// typed answers a typed command of SE that does not need the agent (AB6); the settings of the chat come first.
+func (p Place) typed(ev sio.Event, env map[string]string) sio.Answer {
+	if !typed.Ours(ev.Name) {
+		return sio.Answer{}
+	}
+	back := p.work(ev, env)
+	if back.Block {
+		return back
+	}
+	tools, err := p.tools()
+	if err != nil {
+		return sio.Answer{Event: ev.Kind, Block: true, Reason: cli.RefusedLine(err)}
+	}
+	a, ok := typed.Hook{Tools: tools, Hub: p.Hub, Notes: p.Notes, Used: p.Used}.Typed(ev)
+	if ok {
+		a.Reason = strings.TrimSuffix(a.Reason+"\n"+back.Notice, "\n")
+	}
+	return a
+}
+
+// ended answers a tool call that ran. The sentinel looks at what a call of a shell left, also when that is no se.yaml any more; no
+// answer: the next look finds it.
+func (p Place) ended(ev sio.Event, env map[string]string) sio.Answer {
+	if a, ok := doors.Ended(ev); ok {
+		if v, err := check(p.Hub, a); err == nil && v.Cause != "" {
+			r, what := refusal(ev, v), "refused"
+			if v.Allow {
+				what = "warning"
+			}
+			return sio.Answer{Event: ev.Kind, Context: "[SE] " + what + " after the call: " + r.Reason + "; remedy: " + r.Remedy}
+		}
+	}
+	return p.work(ev, env)
+}
+
+// session answers the start and the end of a session, and a compaction: it tells the hub, and gives the work of the elements. At a start it
+// says too who SE is, its state and the step context (AB1.4).
 func (p Place) session(ev sio.Event, env map[string]string) sio.Answer {
 	s, _ := session(ev, env)
 	h, err := port(p.Hub)
 	if err == nil {
 		err = h.Write(EventsName, s)
 	}
-	start, src := ev.Kind == "session-start", source(ev)
-	a := with(p.work(ev, env), identify(ev, env, p.Files))
-	// No hub: the start still identifies (DEC-U84), and says that SE does not know the project yet.
-	if p.Hub == nil && start && p.project() {
-		a = with(a, unfinished(post{Hook: "SessionStart"}, noHub))
-	}
-	if err == nil {
-		if start && (src == "compact" || src == "resume") { // AB4.3 D1; an error gives no line
-			state, _ := doors.Restate(h, src, env["SE_PACKAGE"], p.Clock)
-			a.Context = both(a.Context, strings.Join(state, "\n"))
-		}
-		a.Context = both(a.Context, p.guide(ev))
-	}
-	if !start || p.Files == nil {
+	a := p.work(ev, env)
+	if ev.Kind != "session-start" {
 		return a
 	}
-	if b, err := p.Files.Read(sio.ProjectFile); err == nil && sio.MarkOf(b) == sio.Unmarked { // an SE project whose se.yaml has no mark
-		r := settings.NoMark()
-		line := "SE: " + r.Cause + "; remedy: " + r.Remedy
-		a = with(a, sio.Answer{Notice: line, Context: line})
+	src := source(ev)
+	if src != "compact" && !start.BarShows(ev.Dialect, env, p.Files) { // who SE is, where its status bar does not show it (AB1.3)
+		id := start.Identify(releases.This(), sio.Home(env)+"/.se", p.Files)
+		a = with(a, sio.Answer{Notice: id.Notice, Context: id.Context})
+	}
+	if p.Hub == nil && p.project() { // no hub: the start still says who SE is (DEC-U84), and that SE does not know the project yet
+		a = with(a, unfinished("SessionStart", noHub, ev))
+	}
+	if err == nil {
+		if src == "compact" || src == "resume" { // AB4.3 D1; an error gives no line
+			state, _ := doors.Restate(h, src, env["SE_PACKAGE"], p.Clock)
+			a = with(a, sio.Answer{Context: strings.Join(state, "\n")})
+		}
+		a = with(a, sio.Answer{Context: p.guide(ev)})
+	}
+	if p.Files != nil {
+		if b, err := p.Files.Read(sio.ProjectFile); err == nil && sio.MarkOf(b) == sio.Unmarked { // an SE project whose se.yaml has no mark
+			r := settings.NoMark()
+			line := "SE: " + r.Cause + "; remedy: " + r.Remedy
+			a = with(a, sio.Answer{Notice: line, Context: line})
+		}
 	}
 	return a
 }
 
-// call answers a tool call before it runs, with the verdict of the sentinel.
-func (p Place) call(ev sio.Event, env map[string]string) sio.Answer {
-	a, ok := doors.Action(ev)
-	if !ok {
-		return sio.Answer{}
-	}
+// judge answers a tool call before it runs, with the verdict of the sentinel.
+func (p Place) judge(ev sio.Event, env map[string]string) sio.Answer {
+	a, _ := doors.Action(ev)
 	if !p.project() { // the rules of SE judge no call of a foreign project (C13); an SE project it writes to guards itself
 		if p.Foreign != nil {
 			if v := p.Foreign(a); v != nil {
@@ -162,12 +182,12 @@ func (p Place) call(ev sio.Event, env map[string]string) sio.Answer {
 	return out
 }
 
-// tools gives what gives the commands that a person can type in the project.
-func (p Place) tools() func() (*resolve.Registry, error) {
+// tools gives the commands that a person can type at the place.
+func (p Place) tools() (*resolve.Registry, error) {
 	if p.Tools == nil {
-		return resolve.Default
+		return resolve.Default()
 	}
-	return p.Tools
+	return p.Tools()
 }
 
 // work gives the answer of the elements to the event (Place.Work).
@@ -178,20 +198,18 @@ func (p Place) work(ev sio.Event, env map[string]string) sio.Answer {
 	return p.Work(ev, env)
 }
 
-// with gives one answer out of two that let the call pass: the lines of b after those of a.
+// with gives one answer of two that let the call pass: what each of them says, once, the lines of b after those of a, and the input that one
+// of them gives in place of the call's own.
 func with(a, b sio.Answer) sio.Answer {
-	a.Event, a.Input = cmp.Or(a.Event, b.Event), cmp.Or(a.Input, b.Input)
-	a.Block, a.Reason = a.Block || b.Block, cmp.Or(a.Reason, b.Reason)
-	a.Notice, a.Context = both(a.Notice, b.Notice), both(a.Context, b.Context)
-	return a
-}
-
-// both gives the lines of b after those of a; what both say, once.
-func both(a, b string) string {
-	if a == b {
-		return b
+	once := func(x, y string) string {
+		if x == y {
+			return x
+		}
+		return strings.Trim(x+"\n"+y, "\n")
 	}
-	return strings.Trim(a+"\n"+b, "\n")
+	a.Notice, a.Context, a.Reason = once(a.Notice, b.Notice), once(a.Context, b.Context), once(a.Reason, b.Reason)
+	a.Event, a.Input, a.Block = cmp.Or(a.Event, b.Event), cmp.Or(a.Input, b.Input), a.Block || b.Block
+	return a
 }
 
 // refusal gives the answer of a verdict that refuses the call.
@@ -249,18 +267,6 @@ func unjudged(cause string) sio.Answer {
 // there.
 func project(fs sio.Files) bool {
 	return fs != nil && sio.IsProject(fs)
-}
-
-// identify gives the identity of SE for a session start (AB1.3): nothing where SE's status bar shows or after a
-// compaction; else the notice for the person and the context for the agent.
-func identify(ev sio.Event, env map[string]string, fs sio.Files) sio.Answer {
-	a := sio.Answer{Event: ev.Kind}
-	if ev.Kind != "session-start" || source(ev) == "compact" || start.BarShows(ev.Dialect, env, fs) {
-		return a
-	}
-	id := start.Identify(releases.This(), sio.Home(env)+"/.se", fs)
-	a.Notice, a.Context = id.Notice, id.Context
-	return a
 }
 
 // source gives the source of a session start: startup, resume, clear or compact.
@@ -334,19 +340,12 @@ func check(h sio.Hub, a *msg.Action) (*msg.Verdict, error) {
 
 // session gives the session message of a session event, or false (A3). The role and package come from env (A5).
 func session(ev sio.Event, env map[string]string) (*msg.Session, bool) {
-	var event string
-	switch ev.Kind {
-	case "session-start":
-		event = "start"
-		if src := source(ev); src == "resume" || src == "compact" {
-			event = "resume"
-		}
-	case "pre-compact":
-		event = "compaction"
-	case "session-end":
-		event = "end"
-	default:
+	event, ok := map[string]string{"session-start": "start", "pre-compact": "compaction", "session-end": "end"}[ev.Kind]
+	if !ok {
 		return nil, false
+	}
+	if src := source(ev); event == "start" && (src == "resume" || src == "compact") {
+		event = "resume"
 	}
 	role := "main"
 	if env["SE_ROLE"] == "worker" {

@@ -185,45 +185,43 @@ func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
 		}
 		return refuse(stderr, err), true
 	}
-	if len(ms) == 0 { // a list with nothing in it
-		fmt.Fprintln(stdout, "none")
+	out, warnings, refusals := Lines(ms)
+	for _, w := range warnings { // a warning is no result: standard error, exit unchanged (PS3.6 V3)
+		fmt.Fprintln(stderr, "se: "+w)
 	}
-	for _, l := range Lines(ms) {
-		switch {
-		case l.Warning: // a warning is no result: standard error, exit unchanged (PS3.6 V3)
-			fmt.Fprintln(stderr, "se: "+l.Text)
-		case l.Refused:
-			fmt.Fprintln(stderr, l.Text)
-			return Refusal.exit(), true
-		default:
-			fmt.Fprintln(stdout, l.Text)
-		}
+	for _, s := range out {
+		fmt.Fprintln(stdout, s)
+	}
+	for _, r := range refusals {
+		fmt.Fprintln(stderr, r)
+	}
+	if len(refusals) > 0 {
+		return Refusal.exit(), true
 	}
 	return 0, true
 }
 
-// Said is one text of an answer: a result, the warning of a verdict that lets the act through, or a refusal.
-type Said struct {
-	Text             string
-	Warning, Refused bool
-}
-
-// Lines gives the texts of the answer ms. The shell, the MCP tools and a typed command all show these.
-func Lines(ms []msg.Message) (out []Said) {
+// Lines gives what the answers of a request say: the lines of the result, the warnings of the verdicts that let the call through,
+// and the lines of those that refuse it. The shell, the tools of the agent and the typed commands show the same.
+func Lines(ms []msg.Message) (out, warnings, refusals []string) {
+	if len(ms) == 0 { // a list with nothing in it
+		return []string{"none"}, nil, nil
+	}
 	ms, more := Fold(ms)
 	for _, m := range ms {
-		if v, ok := m.(*msg.Verdict); ok && Warning(v) != "" { // the act went through: the text says why to take care (PS3.6 V2)
-			out = append(out, Said{Text: Warning(v), Warning: true})
-		} else if ok && !v.Allow {
-			out = append(out, Said{Text: VerdictLine(v), Refused: true})
+		v, _ := m.(*msg.Verdict)
+		if w := Warning(v); w != "" {
+			warnings = append(warnings, w)
+		} else if v != nil && !v.Allow {
+			refusals = append(refusals, VerdictLine(v))
 		} else if s := Show(m); s != "" {
-			out = append(out, Said{Text: s})
+			out = append(out, s)
 		}
 	}
 	if more != "" {
-		out = append(out, Said{Text: more})
+		out = append(out, more)
 	}
-	return out
+	return out, warnings, refusals
 }
 
 // Fold takes the levels of the rules that nobody set out of a list of settings that has other ones too: there is one for each rule, and
@@ -739,14 +737,8 @@ const (
 // them are not known for a moment: it waits for them, and shows ? only for what nobody can say.
 func (l Line) workState(p sio.HubPort, stderr io.Writer) (sio.Value, *msg.State, error) {
 	read := func() (sio.Value, *msg.State, error) {
-		s := &msg.State{Values: map[string]any{}}
 		v, err := p.Read(tally.Name)
-		for _, m := range v.Messages {
-			if st, ok := m.(*msg.State); ok {
-				s = st
-			}
-		}
-		return v, s, err
+		return v, cmp.Or(tally.StateOf(v), &msg.State{Values: map[string]any{}}), err
 	}
 	v, s, err := read()
 	// With no value the part that writes it does not run, and the hub has waited for it: the checks would not answer either.

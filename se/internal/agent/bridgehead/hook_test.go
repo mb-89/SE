@@ -90,7 +90,7 @@ func TestARecordedSessionPassesThrough(t *testing.T) {
 		code, out, errs := Run(ev, withBar(nil), h.Hub(), barWorld())
 		want := ""
 		if strings.Contains(string(ev), `"compact"`) { // the restated state after a compaction (AB4.3)
-			want = "[SE] state after compaction: not known; remedy: run se once in the project to start SE's elements"
+			want = told("[SE] state after compaction: not known; remedy: run se once in the project to start SE's elements")
 		}
 		if code != 0 || out != want || errs != "" {
 			t.Errorf("%s: exit %d, stdout %q, stderr %q; want exit 0 and %q", kind(ev), code, out, errs, want)

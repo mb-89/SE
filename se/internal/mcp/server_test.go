@@ -507,3 +507,13 @@ func TestMCPShowsAWarning(t *testing.T) {
 		t.Errorf("call: %s; want the warning line and isError false", out)
 	}
 }
+
+// A message that is too long gets an error, and the session goes on with the next one: the server of se mcp stands behind Follow, whose
+// end is the end of the session.
+func TestAMessageTooLongEndsAlone(t *testing.T) {
+	ping := `{"jsonrpc":"2.0","id":2,"method":"ping"}`
+	got, _ := serve(t, mcp.Server{Tools: tools(t)}, `{"jsonrpc":"2.0","id":1,"method":"ping","params":{"x":"`+strings.Repeat("x", 17<<20)+`"}}`, ping)
+	if len(got) != 2 || got[0].Error == nil || !strings.Contains(got[0].Error.Message, "longer than 16 MB") || string(got[1].ID) != "2" || got[1].Error != nil {
+		t.Errorf("%d answers; want an error for the long message, then the answer to the next one", len(got))
+	}
+}

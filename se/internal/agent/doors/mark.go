@@ -54,19 +54,17 @@ const maxText = 1 << 20
 // dataIn gives the lines of a document that hold its data, with their fences.
 func dataIn(text string) string {
 	var out strings.Builder
-	front, block := false, false
+	end := "" // of the data in which the line stands; "" for a line with no data
 	for i, l := range strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n") {
-		at := strings.TrimRight(l, " \t")
-		switch {
+		switch at := strings.TrimRight(l, " \t"); {
+		case end != "" && at == end:
+			end = ""
+		case end != "":
 		case i == 0 && at == "---":
-			front = true
-		case front && at == "---":
-			front = false
-		case block && at == "```":
-			block = false
-		case !front && !block && strings.HasPrefix(at, "```se:"):
-			block = true
-		case !front && !block:
+			end = at
+		case strings.HasPrefix(at, "```se:"):
+			end = "```"
+		default:
 			continue
 		}
 		out.WriteString(l + "\n")

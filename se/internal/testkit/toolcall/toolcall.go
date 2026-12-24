@@ -4,6 +4,7 @@ package toolcall
 
 import (
 	"encoding/json"
+	"net/url"
 	sentinelpart "se/internal/sentinel/part"
 	"strings"
 	"testing"
@@ -16,7 +17,7 @@ import (
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
-	"se/internal/io/harness"
+	"se/internal/io/localdoor"
 	"se/internal/items"
 	selog "se/internal/log"
 	"se/internal/msg"
@@ -52,7 +53,7 @@ func Hook(t testing.TB, x sio.IO, event string) (code int, out, errs string, log
 	return s.Hook(t, x, event)
 }
 
-// Hook answers the hook event on the project x: the exit code, standard output and standard error for the harness,
+// Hook answers the hook event on the project x: the answer that the harness gets, as code 2 with the reason for a refusal and else the JSON, "" for one that says nothing,
 // and the lines of the sentinel's log (its kind and its text).
 func (s *SE) Hook(t testing.TB, x sio.IO, event string) (code int, out, errs string, log []string) {
 	t.Helper()
@@ -121,15 +122,24 @@ func (s *SE) Hook(t testing.TB, x sio.IO, event string) (code int, out, errs str
 		t.Fatal(err)
 	}
 	defer stop()
-	missed := func() { t.Errorf("the sentinel gave no verdict on %s", event) }
-	ad := harness.Real{}
-	ev, err := ad.Event([]byte(event))
-	if err != nil { // no event SE reads: it passes (C29)
-		return 0, "", "", log
+	place := bridgehead.Place{Hub: bus{b}, Files: x.Files, InRepo: func() bool { return state.InRepo(x.VCS) }, Foreign: sentinelpart.Foreign(x), Mark: items.Mark}
+	bridge := bridgehead.Bridge{Env: x.Env, At: func(string) (bridgehead.Place, bool) { return place, true },
+		Missed: &bridgehead.Missed{Tell: func(int) { t.Errorf("the sentinel gave no verdict on %s", event) }}}
+	header := func(key string) string { return url.PathEscape(x.Env[localdoor.Headers()[key]]) } // what the harness sends of the session
+	answer := bridge.Route("claude", []byte(event), header)
+	var a struct {
+		Spec struct {
+			Permission string `json:"permissionDecision"`
+			Reason     string `json:"permissionDecisionReason"`
+		} `json:"hookSpecificOutput"`
 	}
-	code, out, errs = ad.Answer(bridgehead.Answer(ev, x.Env, bridgehead.Place{Hub: bus{b}, Files: x.Files, InRepo: func() bool { return state.InRepo(x.VCS) },
-		Foreign: sentinelpart.Foreign(x), Mark: items.Mark, Missed: missed}))
-	return code, out, errs, log
+	if err := json.Unmarshal(answer, &a); err != nil {
+		t.Fatalf("%s: %v", answer, err)
+	}
+	if a.Spec.Permission == "deny" {
+		return 2, "", a.Spec.Reason, log
+	}
+	return 0, strings.TrimPrefix(string(answer), "{}"), "", log
 }
 
 // Answer answers the event ev on the project x: a refusal with its cause and remedy, or done with the warnings of

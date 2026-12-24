@@ -82,7 +82,7 @@ func Render(state, record sio.Value) (Feed, error) {
 			}
 		}
 	}
-	s := stateOf(state)
+	s := tally.StateOf(state)
 	if s == nil || !state.Provided {
 		return f, nil
 	}
@@ -93,14 +93,19 @@ func Render(state, record sio.Value) (Feed, error) {
 			fmt.Sprintf("a state message of version %d", msg.Version("state")),
 			"update se, so that the status band reads the newer status")
 	}
-	values := asJSON(s.Values)
-	if name, ok := values["foreign"].(string); ok && name != "" {
+	if name, ok := s.Values["foreign"].(string); ok && name != "" {
 		f.Step = msg.NoMarker
 		return f, nil
 	}
+	b, err := json.Marshal(s.Values) // a writer in this process has its own types for a count, a list and a map; JSON gives one form for all
+	if err != nil {
+		return f, err
+	}
+	values := map[string]any{}
+	_ = json.Unmarshal(b, &values)
 	for _, k := range Letters() {
-		if n, ok := count(values[k]); ok {
-			f.Counts[k] = n
+		if n, ok := values[k].(float64); ok && n >= 0 && n == math.Trunc(n) { // "?" is not known
+			f.Counts[k] = int(n)
 		}
 	}
 	_, f.Part = values["part"]
@@ -120,23 +125,6 @@ func Render(state, record sio.Value) (Feed, error) {
 		f.say("out of date: " + strings.Join(old, ", "))
 	}
 	return f, nil
-}
-
-// stateOf gives the state in the value work/state; nil when it has none.
-func stateOf(v sio.Value) *msg.State {
-	for _, m := range v.Messages {
-		if s, ok := m.(*msg.State); ok {
-			return s
-		}
-	}
-	return nil
-}
-
-// asJSON gives the values as JSON gives them: a writer in this process has its own types for a count, a list and a map.
-func asJSON(values map[string]any) (out map[string]any) {
-	b, _ := json.Marshal(values)
-	_ = json.Unmarshal(b, &out)
-	return out
 }
 
 // allGreen says whether v, the state of each step, has steps and each is green.
@@ -201,7 +189,7 @@ func (w *Writer) Refresh(h sio.Hub) error {
 		if state, err = p.Read(StateName); err != nil {
 			errs = append(errs, err)
 		}
-		if s := stateOf(state); s != nil {
+		if s := tally.StateOf(state); s != nil {
 			errs = append(errs, tally.Critical(p, s))
 		}
 		if record, err = p.Read(RecordName); err != nil {
@@ -215,7 +203,7 @@ func (w *Writer) Refresh(h sio.Hub) error {
 		n = w.Notes()
 	}
 	n.apply(&f)
-	if s := stateOf(state); s != nil {
+	if s := tally.StateOf(state); s != nil {
 		if text, age := tally.QueueAge(s, w.Clock.Now()); age >= oldQueue {
 			f.say(text)
 		}
@@ -228,12 +216,6 @@ func (w *Writer) Refresh(h sio.Hub) error {
 		w.Took(f)
 	}
 	return errors.Join(errs...)
-}
-
-// count gives a count of work/state as a number; "?" or anything else is not known.
-func count(v any) (int, bool) {
-	n, ok := v.(float64)
-	return int(n), ok && n >= 0 && n == math.Trunc(n)
 }
 
 //go:embed mod/hooks mod/types
