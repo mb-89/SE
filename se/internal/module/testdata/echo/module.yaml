@@ -25,7 +25,7 @@ parameters:
     help: what stands before the text
 rules:
   - id: ech-001
-    name: echo.loud
+    name: echo.asked-loud
     description: Echo was asked to be loud, and it is never loud.
     remedy: run se echo without --loud
     level: error

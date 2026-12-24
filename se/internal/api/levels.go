@@ -18,6 +18,7 @@ func LevelKey(id string) string { return "rule." + id + ".level" }
 
 // RuleID gives the ID of the rule that SE names name, else the name: a rule of an installed module is not in here.
 func RuleID(name string) string {
+	name = strings.TrimPrefix(name, "guard.") // as an older SE named the setting
 	for _, e := range errid.Rules() {
 		if e.Name == name {
 			return e.ID.String()

@@ -11,6 +11,7 @@ import (
 
 	"se/internal/errid"
 	"se/internal/msg"
+	"se/internal/resolve"
 )
 
 // The values the checks write. FindingsName holds the findings of the project, thousands in a large one. FaultsName
@@ -86,11 +87,14 @@ func Expectation(rule string) (string, bool) {
 // Shape gives an old finding (api.Finding) the one shape. A closed finding (no cause) and a rule with no
 // expectation are refused.
 func Shape(f Finding) (msg.Finding, error) {
+	if f.Severity == resolve.LevelBlock { // what it did not stop is a finding of the highest level
+		f.Severity = "critical"
+	}
 	e, ok := Expectation(f.Rule)
 	if !ok {
 		return msg.Finding{}, msg.Refuse(errid.ChecksFindingRule,
 			"the rule "+f.Rule+" has no expectation",
-			"the entry of a rule in the errors: of its module.yaml says what it expects",
+			"the entry of a rule in the rules: of its module.yaml says what it expects",
 			"add expects: to the entry "+f.Rule)
 	}
 	if strings.TrimSpace(f.Cause) == "" {

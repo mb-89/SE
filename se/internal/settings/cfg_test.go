@@ -223,7 +223,7 @@ func TestRefusalOfAKeyNamesWhatHelps(t *testing.T) {
 // The query forms of cfg get: a key, a key pattern, the short form of a filter and a Bases filter.
 func TestQueryForms(t *testing.T) {
 	x, _ := serving(t, map[string]string{ProjectFile: "", ChatFile("s-1"): "finding.level: warn\n"})
-	for query, want := range map[string]string{"tests.quiet": "tests.quiet", "finding.*": "finding.level", "*.level": "finding.level rule.links.level",
+	for query, want := range map[string]string{"tests.quiet": "tests.quiet", "finding.*": "finding.level", "*.level": "finding.level rule.links.level rule.prc-016.level",
 		"source: session": "finding.level", `value == "warn"`: "finding.level"} {
 		ss, err := x.ask("s-1", GetName, map[string]any{"query": query})
 		var keys []string
@@ -334,8 +334,8 @@ func TestSetIsLoggedByItsKind(t *testing.T) {
 		{"", SetName, toProject("plan.deadline", "2027-03-01"),
 			`shell operation cfg set plan.deadline 2027-03-01 (project, by person, was ""): because`},
 		{"s-1", SetName, toProject("finding.level", "off"), "s-1 operation cfg set finding.level off (project, by person, was error): because"},
-		{"", SetName, with(toProject("*.level", "warn"), "batch", true),
-			"shell operation cfg set *.level warn (project, by person, finding.level was off, rule.links.level was error): because"},
+		{"", SetName, with(toProject("*s.level", "warn"), "batch", true),
+			"shell operation cfg set *s.level warn (project, by person, rule.links.level was error): because"},
 		{"", ResetName, toProject("tests.quiet", nil), "shell operation cfg reset tests.quiet (project, by person, was 4): because"},
 		{"", SetName, toProject("rule.prc-016.level", "warning"),
 			"shell override cfg set rule.prc-016.level warning (project, by person, was block): because"},

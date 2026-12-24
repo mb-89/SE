@@ -142,7 +142,7 @@ import (
 	expects?: #Text @remedy("give expects a text")
 	// The ID that it had in the settings before. A setting with it is refused, and the refusal names the new one.
 	was?: #Text @remedy("give was the old ID")
-	if level == "block" {doors!: [_, ...] @remedy("name the doors at which the rule looks before the act; without one it cannot block")}
+	if level != _|_ if level == "block" {doors!: [_, ...] @remedy("name the doors at which the rule looks before the act; without one it cannot block")}
 	// Where the rule looks before the act. Only there it can block.
 	doors?: [..."write" | "command"] @remedy("name the doors: write, command")
 	// The commands and the paths that the rule refuses before the act.

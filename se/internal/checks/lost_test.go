@@ -11,7 +11,7 @@ import (
 	"se/internal/io/vcs"
 )
 
-const ruleOf = "template: manifest/1\nelement: a\nsentinel:\n  - name: git.one\n"
+const ruleOf = "template: manifest/1\nelement: a\nrules:\n  - id: a-001\n    name: git.one\n"
 
 // solved is Git with one join, whose content is that of the commit as: the fake solves no conflict by hand.
 type solved struct {
@@ -81,14 +81,14 @@ func joined(t *testing.T, ours, theirs, result map[string]string, message, later
 func TestAJoinThatLosesWork(t *testing.T) {
 	const added = "package a\n\nfunc TestOld(t *testing.T) {}\n\nfunc TestNew(t *testing.T) {}\n"
 	const old = "package a\n\nfunc TestOld(t *testing.T) {}\n"
-	two := ruleOf + "  - name: git.two\n"
+	two := ruleOf + "  - id: a-002\n    name: git.two\n"
 	for name, c := range map[string]struct {
 		ours, theirs, result map[string]string
 		message, later, want string
 	}{
 		"nothing is lost":         {theirs: map[string]string{"a_test.go": added}, want: ""},
 		"a test":                  {theirs: map[string]string{"a_test.go": added}, result: map[string]string{"a_test.go": old}, want: "test TestNew"},
-		"a rule":            {theirs: map[string]string{"se/a/module.yaml": two}, result: map[string]string{"se/a/module.yaml": ruleOf}, want: "error git.two"},
+		"a rule":                  {theirs: map[string]string{"se/a/module.yaml": two}, result: map[string]string{"se/a/module.yaml": ruleOf}, want: "error git.two"},
 		"what both had":           {result: map[string]string{"a_test.go": "-"}, want: "test TestOld"},
 		"one side took it away":   {ours: map[string]string{"a_test.go": "-"}, want: ""},
 		"it moved":                {theirs: map[string]string{"a_test.go": added}, result: map[string]string{"a_test.go": old, "b_test.go": "package a\n\nfunc TestNew(t *testing.T) {}\n"}, want: ""},

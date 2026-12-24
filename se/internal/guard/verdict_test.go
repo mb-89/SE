@@ -60,7 +60,7 @@ func TestBlockedActionHasCauseExpectationRemedy(t *testing.T) {
 		v := verdict(t, h, action("agent", "acp", tool, c.args...))
 		g := registered(t, c.guard)
 		if v.Allow || v.Guard != c.guard || v.Cause == "" || v.Expectation != g.Expects || v.Remedy != g.Remedy ||
-			v.Reason != g.Description || v.Override != `se cfg set guard.`+c.guard+` off --why "<why>"` {
+			v.Reason != g.Description || v.Override != `se cfg set rule.`+g.ID+`.level off --why "<why>"` {
 			t.Errorf("%s %v: %+v; want refused by %s with the texts of its manifest and the override", tool, c.args, v,
 				c.guard)
 		}

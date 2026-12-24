@@ -97,12 +97,8 @@ func TestUnknownKeyGivesClosest(t *testing.T) {
 	if !ok || !strings.Contains(a.Text, "no setting workers.caps") || !reflect.DeepEqual(a.Lines, []string{"workers.cap"}) {
 		t.Errorf("the answer: %+v %v; want no setting workers.caps and the closest workers.cap", a, ok)
 	}
-	a, ok = Resolve(effective(), sample(t), set(t), "where does guard.force-push come from?")
-	if !ok || !reflect.DeepEqual(a.Lines, []string{"rule.prc-016.level"}) {
-		t.Errorf("the answer: %+v %v; want the closest rule.prc-016.level", a, ok)
-	}
-	a, ok = Resolve(effective(), sample(t), set(t), "where does guard.something.else come from?")
-	if !ok || a.Text != "no setting guard.something.else, and no name is close to it" || len(a.Lines) != 0 {
+	a, ok = Resolve(effective(), sample(t), set(t), "where does rule.something.else come from?")
+	if !ok || a.Text != "no setting rule.something.else, and no name is close to it" || len(a.Lines) != 0 {
 		t.Errorf("the answer: %+v %v; want no guess", a, ok)
 	}
 }
@@ -194,9 +190,8 @@ func TestValueFromParentTemplateNamesIt(t *testing.T) {
 func TestMistypedFirstPartGivesClosest(t *testing.T) {
 	ts := set(t)
 	for q, want := range map[string]string{
-		"gaurd.git.force-push": "rule.prc-016.level",
-		"requirment.status":    "requirement.status",
-		"requirement.statu":    "requirement.status",
+		"requirment.status": "requirement.status",
+		"requirement.statu": "requirement.status",
 	} {
 		a := resolved(t, ts, q)
 		if !slices.Contains(a.Lines, want) || !strings.Contains(a.Text, q) {

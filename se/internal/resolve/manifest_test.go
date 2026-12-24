@@ -171,7 +171,7 @@ func TestClashIsRefused(t *testing.T) {
 	}{
 		{"command", map[string]string{"a.yaml": minimal, "b.yaml": other("other", "commands:\n  - {name: sample run, purpose: p, places: {tool: t}}\n")}, "sample run"},
 		{"parameter", map[string]string{"a.yaml": minimal + "parameters:\n  - {key: k.x, schema: int | *1, help: h}\n", "b.yaml": other("other", "parameters:\n  - {key: k.x, schema: int | *1, help: h}\n")}, "k.x"},
-		{"sentinel rule", map[string]string{"a.yaml": minimal + "rules:\n  - {id: smp-009, name: sample.g, doors: [command], level: block, description: d, expects: e, remedy: r}\n", "b.yaml": other("other", "rules:\n  - {id: smp-009, name: sample.g, doors: [command], level: block, description: d, expects: e, remedy: r}\n")}, "sample.g"},
+		{"rule", map[string]string{"a.yaml": minimal + "rules:\n  - {id: smp-009, name: sample.g, doors: [command], level: block, description: d, expects: e, remedy: r}\n", "b.yaml": other("other", "rules:\n  - {id: smp-009, name: sample.g, doors: [command], level: block, description: d, expects: e, remedy: r}\n")}, "smp-009"},
 		{"element", map[string]string{"a.yaml": minimal, "b.yaml": other("sample", "")}, "sample"},
 		{"see", map[string]string{"a.yaml": minimal + "help:\n  - {topic: t, kind: term, text: x, see: [sample walk]}\n"}, "sample walk"},
 		{"broken file", map[string]string{"a.yaml": minimal, "b.yaml": "template: manifest/1\nowner: x\n"}, "b.yaml"},

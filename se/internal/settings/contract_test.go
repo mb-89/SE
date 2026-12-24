@@ -168,7 +168,7 @@ func TestContractWritesTheDefault(t *testing.T) {
 
 // C9, settings/effective: the kit checks every message the instance writes, and the invariant holds.
 func TestContractWritesWithinTheInvariant(t *testing.T) {
-	x := owner(t, map[string]string{ChatFile("s-41"): "rule.chk-001.level: {value: warning, by: person}\n", ProjectFile: "project:\ncomponents:\n  se:\n    config:\n      checks:\n        guard:\n          no-example:\n            value: \"off\"\n            why: old requirements\n      work:\n        plan.deadline: 2027-03-01\n"})
+	x := owner(t, map[string]string{ChatFile("s-41"): "rule.chk-001.level: {value: warning, by: person}\n", ProjectFile: "project:\nrule.chk-120.level: {value: \"off\", why: old requirements}\ncomponents:\n  se:\n    config:\n      work:\n        plan.deadline: 2027-03-01\n"})
 	x.h.Given("registry/manifests", "item/manifests-built-into-se.yaml")
 	ss := x.write(t)
 	invariant(t, ss)

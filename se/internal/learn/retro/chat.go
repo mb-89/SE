@@ -289,7 +289,7 @@ var hookError = regexp.MustCompile(`^PreToolUse:\S+ hook error: (?:\[[^\]]*\]: )
 var ruleName = regexp.MustCompile(`^([a-z][a-z0-9]*(?:[.-][a-z0-9]+)+): `)
 
 // switchName is the setting that a refusal of SE names at its end: "rule.chk-122.level switches the rule to warning".
-var switchName = regexp.MustCompile(`(guard\.[a-z0-9.-]+) switches the rule`)
+var switchName = regexp.MustCompile(`((?:guard|rule)\.[a-z0-9.-]+) switches the rule`)
 
 // Permission is the guard name of a call that the harness's own permission check, or the person at its prompt,
 // refused.

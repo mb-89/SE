@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"se/internal/api"
-	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/msg/kit"

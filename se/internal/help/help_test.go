@@ -52,7 +52,7 @@ parameters:
     schema: int | *4
     help: the most workers that run at once
 rules:
-  - id: wor-901
+  - id: prc-016
     name: git.force-push
     doors: [command]
     level: block
@@ -99,7 +99,7 @@ func TestEveryEntryIsFound(t *testing.T) {
 				a.Text, e.Topic)
 		}
 	}
-	for _, k := range []string{"command", "parameter", "guard", "term", "topic", "rule"} {
+	for _, k := range []string{"command", "parameter", "term", "topic", "rule"} {
 		if kinds[k] == 0 {
 			t.Errorf("the built-in manifests have no entry of kind %s", k)
 		}
@@ -117,7 +117,7 @@ func TestSearchRule(t *testing.T) {
 		{"how do workers start?", "se help how workers start"}, // 2: the most words win
 		{"what do we do next?", "se help next"},                // 2: a command
 		{"workers.cap", "se help workers.cap"},                 // 1: a key
-		{"git.force-push", "se help rule.prc-016.level"},     // 1: a guard as its refusal names it
+		{"git.force-push", "se help prc-016"},                  // 1: a rule as its refusal names it
 	} {
 		if a := Answer(es, c.q); a.Link != c.link || len(a.Lines) != 0 {
 			t.Errorf("se help %s: link %q, lines %q; want %s", c.q, a.Link, a.Lines, c.link)
@@ -162,11 +162,10 @@ func TestSearchRule(t *testing.T) {
 func TestAnswerNamesTheCommand(t *testing.T) {
 	es := sample(t)
 	for q, want := range map[string][]string{
-		"next":                 {"se next", "/se:next"},
-		"push":                 {"se_push"},
-		"workers.cap":          {"se cfg get workers.cap"},
-		"rule.prc-016.level": {"se cfg get rule.prc-016.level"},
-		"worker":               {"se help next"},
+		"next":        {"se next", "/se:next"},
+		"push":        {"se_push"},
+		"workers.cap": {"se cfg get workers.cap"},
+		"worker":      {"se help next"},
 	} {
 		a := Answer(es, q)
 		for _, w := range want {
@@ -200,7 +199,7 @@ func TestHelpShowsAnError(t *testing.T) {
 	}
 	n := 0
 	for _, it := range items {
-		errs, _ := it.Fields["errors"].([]any)
+		errs, _ := it.Fields["rules"].([]any)
 		for _, e := range errs {
 			n++
 			id, says, remedy := e.(map[string]any)["id"].(string), e.(map[string]any)["description"].(string), e.(map[string]any)["remedy"].(string)

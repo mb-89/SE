@@ -38,7 +38,7 @@ func everyFinding(t *testing.T) map[string][]msg.Finding {
 	rules := mapsKeys(levels())
 	slices.Sort(rules)
 	for _, rule := range rules {
-		if _, ok := Expectation(rule); !ok { // a rule of another element, which shapes its findings itself
+		if _, ok := Expectation(rule); !ok || levels()[rule] == "off" { // a rule of another element, which shapes its findings itself
 			continue
 		}
 		f, err := Shape(Finding{Rule: rule, Path: "docs/a.md", Line: 3, Severity: levels()[rule],

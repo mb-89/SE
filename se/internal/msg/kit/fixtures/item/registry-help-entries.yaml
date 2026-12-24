@@ -24,7 +24,7 @@
         remedy: pull, merge, and push without --force
     help:
       - {topic: new, kind: command, text: Makes a Git repository with se.yaml and the first items of the process.}
-      - {topic: rule.prc-016.level, kind: guard, text: A force push is refused so that no worker loses another's work.}
+      - {topic: prc-016, kind: rule, text: A force push is refused so that no worker loses another's work.}
       - {topic: step, kind: term, text: "A step is one part of the process, with its guidance, its tools, its parameters and its outputs.", see: [next]}
       - {topic: how a step works, kind: topic, text: "SE proposes a step with its reason. On your yes, it follows the step's guidance and produces its outputs. At the end of the step's gate, you review and bless.", see: [next]}
       - {topic: gate review, kind: term, text: "At a gate, you review the outputs of the steps before it and bless them, or send them back with a note."}
