@@ -667,6 +667,9 @@ func (f *Fake) Uncommitted() (untracked, changed []string, err error) {
 	if untracked, err = f.Untracked(); err != nil {
 		return nil, nil, err
 	}
+	if _, no := f.Tip("HEAD"); no != nil { // no commit yet
+		return untracked, nil, nil
+	}
 	changed, err = f.Changed("HEAD")
 	return untracked, slices.DeleteFunc(changed, func(p string) bool { return slices.Contains(untracked, p) }), err
 }

@@ -2,6 +2,7 @@ package checks
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -26,6 +27,8 @@ func TestACommitAddsNoBigFile(t *testing.T) {
 		{"a compiled program", "git add -A && git commit -m x", map[string]string{"bin/se": elf, "b.md": "b"}, []string{"bin/se (1 KB, a compiled program)", "git rm --cached bin/se", "/bin/se into .gitignore"}, "b.md"},
 		{"a program of Windows", "git add . && git commit -m x", map[string]string{"se.exe": exe}, []string{"se.exe (1 KB, a compiled program)"}, ""},
 		{"a text that starts as one", "git add . && git commit -m x", map[string]string{"a.md": "MZ is a name"}, nil, ""},
+		{"a small archive", "git add . && git commit -m x", map[string]string{"run.TAR.gz": "x"}, []string{"run.TAR.gz (1 KB, an archive)"}, ""},
+		{"files that the project allows", "git add . && git commit -m x", map[string]string{"kept/a/se": elf, "data/x.zip": "x", "pages/[id].bin": elf, "a/b/c.psd": elf}, nil, ""},
 		{"files over the limit, the largest first", "git add -A && git commit -m x", map[string]string{"a.bin": strings.Repeat("a", 1100), "b.bin": strings.Repeat("b", 3000)}, []string{"b.bin (3 KB); a.bin (2 KB)"}, "program"},
 		{"a file of the limit", "git add -A && git commit -m x", map[string]string{"a.bin": strings.Repeat("a", 1024)}, nil, ""},
 		{"files that a program wrote, over it in all", "git add -A && git commit -m x", map[string]string{"a.go": made, "b.go": made, "c.md": "c"}, []string{"2 KB in 2 generated or binary files", "a.go"}, "c.md"},
@@ -36,7 +39,7 @@ func TestACommitAddsNoBigFile(t *testing.T) {
 		tree := files.NewFake(files.Rules{Repo: "/w"})
 		g := vcs.NewFake(tree)
 		_ = g.Init("main")
-		_ = tree.Seed("old.bin", []byte(elf))
+		_ = tree.Seed("old.bin", []byte(elf+strings.Repeat("o", 2000)))
 		if _, err := g.CommitAll("first", true); err != nil {
 			t.Fatal(err)
 		}
@@ -51,7 +54,12 @@ func TestACommitAddsNoBigFile(t *testing.T) {
 		}
 		k, _ := shell.KindOf("bash")
 		rd := line.Read(line.Line{Text: c.call, Kind: k}, nil, func(p string) (string, bool) { return strings.TrimPrefix(p, "/w/"), true }, nil, nil, nil)
-		cause, remedy := Big(x, untracked, changed, rd, 1024)
+		files := slices.Concat(slices.DeleteFunc(untracked, func(p string) bool { return !line.Takes(rd.Adds, p) }), changed)
+		big, many := Big(x, files, "HEAD", Allowed{Size: 1024, Large: []string{"./kept/", "data/*.zip", "pages/[id].bin", "**/*.psd"}, Quick: true})
+		cause, remedy := big.Cause+many.Cause, big.Remedy+many.Remedy
+		if small := strings.Contains(strings.Join(c.want, " "), "in 2 generated"); (many.Cause != "") != small || (big.Cause != "") != (len(c.want) > 0 && !small) {
+			t.Errorf("%s: big %+v, many %+v", c.what, big, many)
+		}
 		if (cause != "") != (len(c.want) > 0) || strings.Contains(cause, "old.bin") || c.not != "" && strings.Contains(cause, c.not) {
 			t.Errorf("%s: %q; want %q", c.what, cause, c.want)
 		}
@@ -70,15 +78,14 @@ func TestOldBigFilesAreLeftAlone(t *testing.T) {
 	g := vcs.NewFake(tree)
 	_ = g.Init("main")
 	recording := func(p, mark string, n int) { _ = tree.Seed(p, []byte("\x1a\x00"+mark+strings.Repeat("a", n))) }
-	k, _ := shell.KindOf("bash")
-	rd := line.Read(line.Line{Text: "git add -A && git commit -m x", Kind: k}, nil, func(p string) (string, bool) { return strings.TrimPrefix(p, "/w/"), true }, nil, nil, nil)
 	commit := func(what, want string) {
 		t.Helper()
 		untracked, changed, err := g.Uncommitted()
 		if err != nil {
 			t.Fatal(err)
 		}
-		cause, _ := Big(sio.IO{Files: tree, VCS: g, Dir: "/w"}, untracked, changed, rd, 1024)
+		big, many := Big(sio.IO{Files: tree, VCS: g, Dir: "/w"}, slices.Concat(untracked, changed), "HEAD", Allowed{Size: 1024, Large: []string{"./kept/", "data/*.zip", "pages/[id].bin", "**/*.psd"}, Quick: true})
+		cause := big.Cause + many.Cause
 		if (cause != "") != (want != "") || !strings.Contains(cause, want) || want != "" && strings.Contains(cause, "old") {
 			t.Errorf("%s: %q; want %q", what, cause, want)
 		}
@@ -143,10 +150,94 @@ func TestACommitOfManyFilesOpensFew(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	k, _ := shell.KindOf("bash")
-	rd := line.Read(line.Line{Text: "git add -A && git commit -m x", Kind: k}, nil, func(p string) (string, bool) { return strings.TrimPrefix(p, "/w/"), true }, nil, nil, nil)
-	cause, _ := Big(sio.IO{Files: opens{tree, &n}, VCS: g, Dir: "/w"}, untracked, changed, rd, 100<<10)
+	_, many := Big(sio.IO{Files: opens{tree, &n}, VCS: g, Dir: "/w"}, slices.Concat(untracked, changed), "HEAD", Allowed{Size: 100 << 10, Quick: true})
+	cause := many.Cause
 	if n > 20 || !strings.Contains(cause, "150 KB in 300 generated or binary files") {
 		t.Errorf("%d files opened, and %q; want 20 at most, and the 300 recordings", n, cause)
 	}
+}
+
+// What the first reader of the rule found, each as a case: names and places that hid a large file, and files that are none.
+func TestWhatHidesABigFile(t *testing.T) {
+	big := strings.Repeat("b", 3000)
+	world := func() (*files.Fake, *vcs.Fake, sio.IO) {
+		tree := files.NewFake(files.Rules{Repo: "/w"})
+		g := vcs.NewFake(tree)
+		_ = g.Init("main")
+		return tree, g, sio.IO{Files: tree, VCS: g, Dir: "/w"}
+	}
+	quick, push := Allowed{Size: 1024, Large: []string{"old one.png"}, Quick: true}, Allowed{Size: 1024}
+	t.Run("behind a thousand files", func(t *testing.T) {
+		tree, _, x := world()
+		var names []string
+		for i := range 1001 {
+			names = append(names, fmt.Sprintf("a/%d.md", i))
+			_ = tree.Seed(names[i], []byte("x"))
+		}
+		_ = tree.Seed("z.zip", []byte("x"))
+		_ = tree.Seed("tool", []byte("\x7fELF"))
+		names = append(names, "z.zip", "tool")
+		if h, many := Big(x, names, "HEAD", quick); !strings.Contains(h.Cause, "z.zip") || !strings.Contains(many.Cause, "3 files more than the guard looks at") {
+			t.Errorf("the guard: %+v %+v", h, many)
+		}
+		if h, _ := Big(x, names, "HEAD", push); !strings.Contains(h.Cause, "z.zip") || !strings.Contains(h.Cause, "tool") {
+			t.Errorf("the push: %+v", h)
+		}
+	})
+	t.Run("the remedy keeps what is allowed, and names all in quotes", func(t *testing.T) {
+		tree, _, x := world()
+		_ = tree.Seed("my box.png", []byte(big))
+		_ = tree.Seed("b.png", []byte(big))
+		h, _ := Big(x, []string{"my box.png", "b.png"}, "HEAD", quick)
+		if !strings.Contains(h.Remedy, "se cfg set process.large-files 'old one.png,my box.png,b.png' --project") || !strings.Contains(h.Remedy, "git rm --cached 'my box.png'") {
+			t.Errorf("%s", h.Remedy)
+		}
+	})
+	t.Run("another name, a growing file, a link and a filter", func(t *testing.T) {
+		tree, g, x := world()
+		_ = tree.Seed("held.txt", []byte(big))
+		_ = tree.Seed("small.txt", []byte("s"))
+		if _, err := g.CommitAll("first", true); err != nil {
+			t.Fatal(err)
+		}
+		tree.Delete("held.txt")
+		_ = tree.Seed("moved.txt", []byte(big))
+		if h, _ := Big(x, []string{"held.txt", "moved.txt"}, "HEAD", quick); h.Cause != "" {
+			t.Errorf("a file under another name: %+v", h)
+		}
+		_ = tree.Seed("small.txt", []byte(big))
+		if h, _ := Big(x, []string{"small.txt"}, "HEAD", quick); !strings.Contains(h.Cause, "small.txt (3 KB)") {
+			t.Errorf("a file that grew: %+v", h)
+		}
+		_ = tree.Seed(".gitattributes", []byte("*.psd filter=lfs diff=lfs -text\n"))
+		_ = tree.Seed("a/b.psd", []byte(big))
+		tree.Link("/w/l", "/w/moved.txt")
+		if h, _ := Big(x, []string{"a/b.psd", "l"}, "HEAD", quick); h.Cause != "" {
+			t.Errorf("a file of Git LFS, and a link: %+v", h)
+		}
+	})
+	t.Run("a merge brings a file that the other side holds", func(t *testing.T) {
+		tree, g, x := world()
+		_ = tree.Seed("a.md", []byte("a"))
+		if _, err := g.CommitAll("first", true); err != nil {
+			t.Fatal(err)
+		}
+		_ = tree.Seed("theirs.txt", []byte(big))
+		if h, _ := Big(x, []string{"theirs.txt"}, "HEAD", quick); h.Cause == "" {
+			t.Fatal("no merge under way, and the file passes")
+		}
+		if err := g.CheckoutNew("MERGE_HEAD"); err != nil { // Git's name for the side that comes in, here a branch
+			t.Fatal(err)
+		}
+		if _, err := g.CommitAll("theirs", false); err != nil {
+			t.Fatal(err)
+		}
+		if err := g.Checkout("main"); err != nil {
+			t.Fatal(err)
+		}
+		_ = tree.Seed("theirs.txt", []byte(big))
+		if h, _ := Big(x, []string{"theirs.txt"}, "HEAD", quick); h.Cause != "" {
+			t.Errorf("%+v", h)
+		}
+	})
 }
