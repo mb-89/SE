@@ -56,7 +56,6 @@ const (
 type Contracts struct {
 	Checker *contract.Checker
 	Wiring  *msg.Wiring
-	Info    []*msg.Refusal // the plan's info findings: resolve.link.direct
 	// Installed are the modules beside SE's own that are in the catalog and the wiring; its Broken says why others are not.
 	Installed resolve.Installed
 }
@@ -136,7 +135,7 @@ func (c Contracts) ForProject(seYAML []byte) (Contracts, error) {
 	if len(errs) > 0 {
 		return Contracts{}, &resolve.Refused{Errors: errs}
 	}
-	c.Wiring, c.Info = plan.Wiring, plan.Info
+	c.Wiring = plan.Wiring
 	return c, nil
 }
 

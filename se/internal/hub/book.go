@@ -85,9 +85,7 @@ func (k book) register(ask []byte, newToken func() string) (reply []byte, change
 // newToken gives 32 random bytes in hex (HUB1 D3).
 func newToken() string {
 	b := make([]byte, 32)
-	if _, err := rand.Read(b); err != nil {
-		panic(err)
-	}
+	_, _ = rand.Read(b) // it ends the program when the system gives none
 	return hex.EncodeToString(b)
 }
 

@@ -114,17 +114,15 @@ type Supervisor struct {
 // mod is one module version: its account, the hub's connection into it, its process and its faults.
 type mod struct {
 	comp      Component
-	account   string
 	token     string
 	conn      Conn
 	run       *run
 	faults    []time.Time
-	broken    time.Time    // broken until this time; zero when it is not broken
+	broken    bool         // it had too many faults, and takes no ask until next
 	lastExit  string       // the exit text of the last fault
 	refusal   *msg.Refusal // a failed handshake or start: no restart until the installer repairs it
-	retry     bool         // a held copy: start again at the first Tick from next on
 	held      int          // how many starts in a row found another copy
-	next      time.Time
+	next      time.Time    // a broken one and a held copy: start again at the first Tick from then on
 	lastStart time.Duration
 }
 
@@ -176,9 +174,9 @@ func (s *Supervisor) ensure(comp Component) (*mod, error) {
 	if s.stopped {
 		return nil, errors.New("the hub stops")
 	}
-	m := &mod{comp: comp, account: ModuleAccount(comp.Name, comp.Version), token: newToken()}
-	s.c.Grant(m.token, m.account)
-	conn, err := s.c.Dial(m.account)
+	m, account := &mod{comp: comp, token: newToken()}, ModuleAccount(comp.Name, comp.Version)
+	s.c.Grant(m.token, account)
+	conn, err := s.c.Dial(account)
 	if err != nil {
 		return nil, err
 	}
@@ -199,7 +197,7 @@ func (s *Supervisor) ensure(comp Component) (*mod, error) {
 // start starts a process of m (s.mu held).
 func (s *Supervisor) start(m *mod) {
 	r := &run{started: s.c.Clock.Now(), ready: make(chan struct{}), gone: make(chan struct{})}
-	m.run, m.retry = r, false
+	m.run, m.next, m.broken = r, time.Time{}, false
 	env := map[string]string{module.NameEnv: m.comp.Name, module.VersionEnv: m.comp.Version,
 		module.TokenEnv: m.token, module.URLEnv: s.c.URL, module.LocksEnv: s.c.Locks}
 	p, err := s.c.Procs.Start(m.comp.Program, m.comp.Args, env, func(code int, text string) { s.exited(m, r, code, text) })
@@ -302,25 +300,14 @@ func kill(procs []Proc) {
 }
 
 // exited takes the exit of m's process r: an exit the hub did not ask for is a fault, and the hub starts the
-// module again, up to three faults within a minute (S13). A held copy (exit code 4) is no fault. The next process starts
-// before Down hears of the fault, for Down waits for the hub.
+// module again, up to three faults within a minute (S13). A held copy (exit code 4) is no fault.
 func (s *Supervisor) exited(m *mod, r *run, code int, text string) {
-	if text == "" {
-		text = "exit code " + strconv.Itoa(code)
-	}
-	if fault, broken := s.ended(m, r, code, text); fault && s.c.Down != nil {
-		s.c.Down(m.comp.Name, text, broken)
-	}
-}
-
-// ended does the work of exited, and says whether the exit was a fault and the module is broken now.
-func (s *Supervisor) ended(m *mod, r *run, code int, text string) (fault, broken bool) {
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	r.close()
 	close(r.gone)
 	if m.run != r || r.stopping || s.stopped {
-		return false, false
+		s.mu.Unlock()
+		return
 	}
 	m.run = nil
 	if s.c.Gone != nil {
@@ -329,17 +316,25 @@ func (s *Supervisor) ended(m *mod, r *run, code int, text string) (fault, broken
 	now := s.c.Clock.Now()
 	if code == module.ExitHeld {
 		m.held++
-		m.retry, m.next = true, now.Add(heldWait(m.held))
-		return false, false
+		m.next = now.Add(heldWait(m.held))
+		s.mu.Unlock()
+		return
+	}
+	if text == "" {
+		text = "exit code " + strconv.Itoa(code)
 	}
 	m.lastExit = text
 	m.faults = append(recent(m.faults, now), now)
-	if len(m.faults) >= maxFaults {
-		m.broken = now.Add(brokenFor)
-		return true, true
+	broken := len(m.faults) >= maxFaults
+	if broken {
+		m.broken, m.next = true, now.Add(brokenFor)
+	} else {
+		s.start(m)
 	}
-	s.start(m)
-	return true, false
+	s.mu.Unlock()
+	if s.c.Down != nil { // after the next start: the word waits for the hub
+		s.c.Down(m.comp.Name, text, broken)
+	}
 }
 
 // End ends the process of the module name, which is stuck with what it got at held: its exit is a fault, so the hub starts it again. first
@@ -361,13 +356,7 @@ func (s *Supervisor) End(name string, held time.Time, first func()) {
 
 // recent gives the times of ts within the fault window before now.
 func recent(ts []time.Time, now time.Time) []time.Time {
-	var out []time.Time
-	for _, t := range ts {
-		if now.Sub(t) < faultWindow {
-			out = append(out, t)
-		}
-	}
-	return out
+	return slices.DeleteFunc(slices.Clone(ts), func(t time.Time) bool { return now.Sub(t) >= faultWindow })
 }
 
 // Register answers the module names in workspace's account. modules is the folder of the workspace's own module
@@ -416,13 +405,13 @@ func (s *Supervisor) Register(workspace, account, modules string) error {
 		return err
 	}
 	w := &wsState{modules: modules, record: string(record), own: ours, conn: conn, names: map[string]*mod{}, served: map[string]*Served{}}
-	for _, comp := range comps {
-		if err := s.answer(w, workspace, comp); err != nil {
-			conn.Close()
-			return err
-		}
+	for i := 0; i < len(comps) && err == nil; i++ {
+		err = s.answer(w, workspace, comps[i])
 	}
-	if err := conn.Flush(); err != nil { // the client asks on another connection: its first ask finds the names
+	if err == nil { // the client asks on another connection: its first ask finds the names
+		err = conn.Flush()
+	}
+	if err != nil {
 		conn.Close()
 		return err
 	}
@@ -435,8 +424,8 @@ func (s *Supervisor) Register(workspace, account, modules string) error {
 		old.conn.Close()
 	}
 	for _, m := range unused {
-		if m.run != nil && m.run.proc != nil {
-			m.run.proc.Kill()
+		if m.run != nil {
+			kill([]Proc{m.run.proc})
 		}
 		m.conn.Close()
 	}
@@ -564,7 +553,7 @@ func (s *Supervisor) running(m *mod) (*run, *msg.Refusal) {
 	switch {
 	case m.refusal != nil:
 		return nil, m.refusal
-	case s.c.Clock.Now().Before(m.broken):
+	case m.broken && s.c.Clock.Now().Before(m.next):
 		return nil, refused(errid.HubModuleBroken, fmt.Sprintf("%s is broken: it failed %d times within a minute; last exit: %s", m.comp.Name,
 			len(m.faults), m.lastExit), "a module runs until the hub stops it",
 			"ask again in a minute; if it fails again, run the installer again to repair "+m.comp.Name)
@@ -620,17 +609,13 @@ func (s *Supervisor) Tick() {
 	}
 	now := s.c.Clock.Now()
 	for _, m := range s.mods {
-		if m.run != nil || m.refusal != nil {
+		if m.run != nil || m.refusal != nil || m.next.IsZero() || now.Before(m.next) {
 			continue
 		}
-		if m.retry {
-			if !now.Before(m.next) {
-				s.start(m)
-			}
-		} else if !m.broken.IsZero() && !now.Before(m.broken) {
-			m.broken, m.faults = time.Time{}, nil
-			s.start(m)
+		if m.broken {
+			m.faults = nil
 		}
+		s.start(m)
 	}
 }
 

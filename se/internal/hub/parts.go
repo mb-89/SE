@@ -8,11 +8,11 @@ import (
 
 	"github.com/nats-io/nats-server/v2/server"
 
-	"se/internal/api"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/module"
+	"se/internal/module/sdk"
 	"se/internal/msg"
 )
 
@@ -380,12 +380,7 @@ func (m *findings) write(h sio.Hub) {
 	for _, id := range slices.Sorted(maps.Keys(m.list)) {
 		fs = append(fs, m.list[id])
 	}
-	levels, _ := port.Read(settingsName) // not to be read: the levels as they are
-	ms := make([]msg.Message, 0, len(fs))
-	for _, f := range api.Leveled(fs, levels) {
-		ms = append(ms, &f)
-	}
-	_ = port.Write(MachineFindings, ms...)
+	_ = sdk.WriteFindings(port, MachineFindings, fs)
 }
 
 // finding keeps f as a machine finding, in place of the one of its ID, and writes it into every open workspace.
@@ -497,7 +492,12 @@ func (s *starts) opened(top string, h sio.Hub) {
 	s.mu.Lock()
 	s.opens = append(s.opens, o)
 	s.mu.Unlock()
-	o.stamp = s.stampOf(top)
+	s.fresh(o)
+}
+
+// fresh runs the starters for the folder that is there now (o locked).
+func (s *starts) fresh(o *opened) {
+	o.stamp = s.stampOf(o.top)
 	s.run(o)
 }
 
@@ -506,8 +506,7 @@ func (s *starts) again(top string) {
 	for _, o := range s.of(top) {
 		o.Lock()
 		o.Stop()
-		o.stamp = s.stampOf(top)
-		s.run(o)
+		s.fresh(o)
 		o.Unlock()
 	}
 }
