@@ -15,18 +15,11 @@ func Common(top string, read func(string) ([]byte, error)) (dir string, linked b
 	if err != nil || !isFile {
 		return dir, false
 	}
-	dir = From(top, to)
+	if dir = filepath.Clean(filepath.FromSlash(strings.TrimSpace(to))); !filepath.IsAbs(dir) {
+		dir = filepath.Join(top, dir)
+	}
 	if trees := filepath.Dir(dir); filepath.Base(trees) == "worktrees" {
 		return filepath.Dir(trees), true
 	}
 	return dir, false // a submodule
-}
-
-// From gives the path that a file of Git names in the folder dir.
-func From(dir, p string) string {
-	p = filepath.FromSlash(strings.TrimSpace(p))
-	if filepath.IsAbs(p) {
-		return filepath.Clean(p)
-	}
-	return filepath.Join(dir, p)
 }

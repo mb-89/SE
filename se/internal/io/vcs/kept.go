@@ -12,7 +12,7 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -48,17 +48,12 @@ type place struct {
 }
 
 func placeOf(dir string) place {
-	p := place{}
-	p.dir, _ = os.Stat(dir)
-	if p.dir != nil {
+	p := place{config: stamp(filepath.Join(dir, ".git", "config"))}
+	if p.config == "" { // a linked worktree: .git is a file that names its repository
+		p.config = stamp(filepath.Join(dir, ".git"))
+	}
+	if p.dir, _ = os.Stat(dir); p.dir != nil {
 		p.owner = owner(p.dir)
-	}
-	fi, err := os.Stat(filepath.Join(dir, ".git", "config"))
-	if err != nil { // a linked worktree: .git is a file that names its repository
-		fi, err = os.Stat(filepath.Join(dir, ".git"))
-	}
-	if err == nil {
-		p.config = fmt.Sprint(fi.Size(), " ", fi.ModTime().UnixNano())
 	}
 	return p
 }
@@ -202,10 +197,7 @@ func (k *kept) once(verb, obj string) (id, typ string, body []byte, err error) {
 	if len(f) != 3 {
 		return "", "", nil, fmt.Errorf("%w: %s: %s", errAnswer, obj, strings.TrimSpace(h))
 	}
-	id, typ = f[0], f[1]
-	if verb == "info" {
-		body = []byte(f[2]) // the size
-	}
+	id, typ, body = f[0], f[1], []byte(f[2]) // the size
 	if verb == "contents" {
 		n, cerr := strconv.Atoi(f[2])
 		if cerr != nil {
@@ -283,39 +275,41 @@ func (r *Real) show(ref, p string) ([]byte, error) {
 	return b, nil
 }
 
-// Files: see sio.VersionControl. It walks the tree of ref, or of a part of it, through the kept process; a submodule is listed as a
-// path, as `git ls-tree -r` lists it. The list of the last commit is kept, and for a part of a tree the last list of each
-// ref: no process starts for it again.
-func (r *Real) Files(ref string) (out []string, err error) {
+// Files: see sio.VersionControl. The list of the last commit is kept, and for a part of a tree the last list of each ref: no process starts
+// for it again.
+func (r *Real) Files(ref string) ([]string, error) {
 	name, below, part := strings.Cut(ref, ":")
 	below = path.Clean(below)
-	part = part && below != "."
-	asked, local := "", r.Local
-	if part {
-		asked, local = ref, about(local, below)
+	asked := ""
+	if part = part && below != "."; part {
+		asked = ref
 	}
-	if id, no := r.tip(name); no == nil {
-		if l, ok := r.facts().filesOf(id, asked, below, local); ok {
-			return l.files, l.err
-		}
-		defer func() {
-			if err == nil || errors.Is(err, sio.ErrNotFound) {
-				r.facts().keepFiles(asked, local, listed{id, out, err})
-			}
-		}()
+	id, no := r.tip(name)
+	l, ok := listed{}, false
+	if no == nil {
+		l, ok = r.facts().filesOf(id, asked, below)
 		name = id
 	}
+	if !ok {
+		l.id = id
+		if l.files, l.err = r.list(ref, name, below, part); no == nil && (l.err == nil || errors.Is(l.err, sio.ErrNotFound)) {
+			r.facts().keepFiles(asked, l)
+		}
+	}
+	return slices.DeleteFunc(slices.Clone(l.files), func(p string) bool { return p != below && owns.IsLocal(r.Local, p) }), l.err
+}
+
+// list walks the tree of the commit name, or the part of it at the path below, through the kept process. It lists a submodule as a path, as
+// `git ls-tree -r` does. ref is what the caller asked for.
+func (r *Real) list(ref, name, below string, part bool) (out []string, err error) {
 	var walk func(tree, prefix string) error
 	walk = func(tree, prefix string) error {
 		oid, typ, b, err := r.ask("contents", tree)
-		if errors.Is(err, errMissing) {
+		if errors.Is(err, errMissing) || err == nil && typ != "tree" {
 			return fmt.Errorf("fatal: not a tree object: %s", ref)
 		}
 		if err != nil {
 			return err
-		}
-		if typ != "tree" {
-			return fmt.Errorf("fatal: not a tree object: %s", ref)
 		}
 		size := len(oid) / 2 // the bytes of an ID in a tree: 20, or 32 in a SHA-256 repository
 		for len(b) > 0 {
@@ -324,17 +318,13 @@ func (r *Real) Files(ref string) (out []string, err error) {
 			if sp < 0 || nul < sp || len(b) < nul+1+size {
 				return fmt.Errorf("cat-file: a tree entry of %s cannot be read", ref)
 			}
-			mode, name := string(b[:sp]), string(b[sp+1:nul])
+			mode, p := string(b[:sp]), prefix+string(b[sp+1:nul])
 			id := hex.EncodeToString(b[nul+1 : nul+1+size])
 			b = b[nul+1+size:]
-			if mode == "40000" {
-				if err := walk(id, prefix+name+"/"); err != nil {
-					return err
-				}
-				continue
-			}
-			if p := prefix + name; !owns.IsLocal(r.Local, p) {
+			if mode != "40000" {
 				out = append(out, p)
+			} else if err := walk(id, p+"/"); err != nil {
+				return err
 			}
 		}
 		return nil
@@ -353,6 +343,6 @@ func (r *Real) Files(ref string) (out []string, err error) {
 		}
 	}
 	err = walk(tree, prefix)
-	sort.Strings(out)
+	slices.Sort(out)
 	return out, err
 }

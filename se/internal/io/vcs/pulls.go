@@ -9,7 +9,6 @@ import (
 	"time"
 
 	sio "se/internal/io"
-	"se/internal/io/vcs/gitwords"
 )
 
 // pullWait is the longest that the remote may take to name its pull requests. Another answer than this one waits for a push of an agent.
@@ -31,12 +30,12 @@ func (r *Real) Pulls(remote string) (map[string][]sio.Pull, error) {
 		at = addresses[0]
 	}
 	brief := &Real{Dir: r.Dir, Env: r.Env, alone: r.alone, limit: cmp.Or(r.limit, pullWait)}
-	out, err := brief.gitWith([]string{"GIT_TERMINAL_PROMPT=0", "GCM_INTERACTIVE=never"}, "", "ls-remote", "--", at, "refs/pull/*")
+	out, err := brief.gitAt([]string{"GIT_TERMINAL_PROMPT=0", "GCM_INTERACTIVE=never"}, nil, "", "ls-remote", "--", at, "refs/pull/*")
 	if err != nil {
 		return nil, err
 	}
 	pulls, open := map[string][]sio.Pull{}, map[int]bool{}
-	for _, l := range gitwords.Lines(out) {
+	for _, l := range lines(out) {
 		id, ref, _ := strings.Cut(l, "\t")
 		number, kind, _ := strings.Cut(strings.TrimPrefix(ref, "refs/pull/"), "/")
 		n, err := strconv.Atoi(number)
@@ -60,14 +59,11 @@ func (r *Real) Pulls(remote string) (map[string][]sio.Pull, error) {
 
 // Pulls: see sio.VersionControl.
 func (f *Fake) Pulls(remote string) (map[string][]sio.Pull, error) {
-	address, isRemote := f.RemoteURL(remote)
-	if !isRemote {
-		address = remote
-	}
+	address, _ := f.RemoteURL(remote)
 	defer f.lock()()
-	b := f.bare(address)
-	if b == nil {
-		return nil, noRepoAt(address)
+	b, err := f.at(cmp.Or(address, remote))
+	if err != nil {
+		return nil, err
 	}
 	return b.Pulls, nil
 }

@@ -68,7 +68,11 @@ func (r *Real) Outgoing(remote, ref string, most int, wanted func(string) bool) 
 		args = append(args, "--not") // back to what counts
 	}
 	args = append(args, "--end-of-options", cmp.Or(ref, "HEAD"))
-	log, err := r.gitMost(most, append(args, "--")...)
+	o := &capped{most: most}
+	log, err := r.gitTo(o, nil, []string{"-c", "core.quotePath=false"}, "", append(args, "--")...)
+	if o.full {
+		err = sio.ErrTooMuch
+	}
 	if err != nil {
 		return addresses, nil, err
 	}
@@ -90,7 +94,7 @@ func (r *Real) pushAddresses(remote string) (addresses, known []string, err erro
 		return nil, nil, err
 	}
 	at := map[string][]string{}
-	for _, l := range gitwords.Lines(out) {
+	for _, l := range lines(out) {
 		name, address, _ := strings.Cut(l, "\t")
 		if address, ok := strings.CutSuffix(address, " (push)"); ok {
 			at[name] = append(at[name], address)
@@ -115,11 +119,11 @@ func (r *Real) pushAddresses(remote string) (addresses, known []string, err erro
 // plainURLs gives the URLs of the remote where they are what git pushes to, as they stand. nil: another setting changes
 // them (pushurl, insteadOf, pushInsteadOf, an empty URL that takes back those before it), and only git tells.
 func (c config) plainURLs(remote string) []string {
-	urls := c.values["remote."+remote+".url"]
-	if len(c.values["remote."+remote+".pushurl"]) > 0 || slices.Contains(urls, "") {
+	urls := c.Values["remote."+remote+".url"]
+	if len(c.Values["remote."+remote+".pushurl"]) > 0 || slices.Contains(urls, "") {
 		return nil
 	}
-	for k, begins := range c.values { // url.<new>.insteadof, url.<new>.pushinsteadof
+	for k, begins := range c.Values { // url.<new>.insteadof, url.<new>.pushinsteadof
 		for _, begin := range begins {
 			if strings.HasPrefix(k, "url.") && slices.ContainsFunc(urls, func(u string) bool { return strings.HasPrefix(u, begin) }) {
 				return nil
@@ -127,16 +131,6 @@ func (c config) plainURLs(remote string) []string {
 		}
 	}
 	return slices.Clone(urls)
-}
-
-// gitMost is git for an answer of at most so many bytes: more gives sio.ErrTooMuch, and git ends.
-func (r *Real) gitMost(most int, args ...string) (string, error) {
-	o := &capped{most: most}
-	out, err := r.gitTo(o, nil, []string{"-c", "core.quotePath=false"}, "", args...)
-	if o.full {
-		return "", sio.ErrTooMuch
-	}
-	return out, err
 }
 
 var hunkHead = regexp.MustCompile(`^(@@+) .*\+(\d+)(?:,\d+)? @@`)
@@ -193,15 +187,26 @@ func pathOf(s string) string {
 	return strings.TrimPrefix(s, "b/")
 }
 
+// thereOf gives the commits that the branches of the remote hold here, but for the branches gone: those of each remote with its address.
+func (f *Fake) thereOf(remote string, gone ...string) (map[string]bool, error) {
+	address, _ := f.RemoteURL(remote)
+	there := map[string]bool{}
+	rs, err := f.Remotes()
+	for _, r := range rs {
+		if r.URL == cmp.Or(address, remote) {
+			maps.Copy(there, f.reached("refs/remotes/"+r.Name+"/", gone...))
+		}
+	}
+	return there, err
+}
+
 // Outgoing: see sio.VersionControl. A line that is in no parent is one that the commit adds.
 func (f *Fake) Outgoing(remote, ref string, most int, wanted func(string) bool) ([]string, []sio.Sent, error) {
 	if !f.repo {
 		return nil, nil, gitwords.ErrNoRepo
 	}
-	address, isRemote := f.RemoteURL(remote)
-	if !isRemote {
-		address = remote
-	}
+	address, _ := f.RemoteURL(remote)
+	address = cmp.Or(address, remote)
 	if wanted != nil && !wanted(address) {
 		return []string{address}, nil, nil
 	}
@@ -209,52 +214,33 @@ func (f *Fake) Outgoing(remote, ref string, most int, wanted func(string) bool) 
 	if err != nil {
 		return []string{address}, nil, err
 	}
-	there := map[string]bool{}
-	rs, _ := f.Remotes()
-	for _, r := range rs {
-		if r.URL != address {
-			continue
-		}
-		for _, tip := range f.under("refs/remotes/" + r.Name + "/") {
-			for c := range f.ancestors(tip) {
-				there[c] = true
-			}
-		}
-	}
+	there, _ := f.thereOf(remote)
 	ids := f.ancestors(id)
-	for c := range there {
-		delete(ids, c)
-	}
+	maps.DeleteFunc(ids, func(c string, _ bool) bool { return there[c] })
 	var out []sio.Sent
 	size := 0
 	if text, ok := f.tagged[strings.TrimPrefix(ref, "refs/tags/")]; ok {
 		out = append(out, sio.Sent{Commit: sio.Commit{ID: "tag " + strings.TrimPrefix(ref, "refs/tags/"), Message: text}})
 	}
-	old := f.sorted(ids)
-	slices.Reverse(old)
-	for _, id := range old {
+	for _, id := range slices.Backward(f.sorted(ids)) {
 		c, err := f.Head(id)
 		if err != nil {
 			return nil, nil, err
 		}
 		s := sio.Sent{Commit: c}
-		var before []map[string]bool
-		for _, p := range f.parents(id) {
-			had := map[string]bool{}
-			for path, b := range f.treeOf(p) {
-				for l := range strings.Lines(string(b)) {
-					had[path+"\x00"+strings.TrimSuffix(l, "\n")] = true
-				}
-			}
-			before = append(before, had)
-		}
 		tree := f.treeOf(id)
 		for _, path := range slices.Sorted(maps.Keys(tree)) {
+			had := map[string]bool{} // the lines of the parents
+			for _, p := range f.parents(id) {
+				for l := range strings.Lines(string(f.treeOf(p)[path])) {
+					had[strings.TrimSuffix(l, "\n")] = true
+				}
+			}
 			n, next := 0, 0
 			for l := range strings.Lines(string(tree[path])) {
 				n++
 				l = strings.TrimSuffix(l, "\n")
-				if slices.ContainsFunc(before, func(had map[string]bool) bool { return had[path+"\x00"+l] }) {
+				if had[l] {
 					continue
 				}
 				if size += len(l) + 1; most > 0 && size > most {

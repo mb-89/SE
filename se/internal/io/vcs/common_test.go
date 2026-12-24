@@ -3,6 +3,7 @@ package vcs
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"se/internal/io/vcs/gitwords"
@@ -44,7 +45,11 @@ func TestCommonIsWhatGitSays(t *testing.T) {
 			t.Fatal(err)
 		}
 		got, linked := gitwords.Common(c.top, os.ReadFile)
-		if want := gitwords.From(c.top, out); real(got) != real(want) || linked != c.linked {
+		want := strings.TrimSpace(out)
+		if !filepath.IsAbs(want) {
+			want = filepath.Join(c.top, want)
+		}
+		if real(got) != real(want) || linked != c.linked {
 			t.Errorf("%s: %s, linked %v; want %s, %v", c.top, got, linked, want, c.linked)
 		}
 	}

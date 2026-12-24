@@ -8,6 +8,7 @@ import (
 	"se/internal/items"
 	"se/internal/module/host"
 	"se/internal/module/world"
+	"se/internal/module/world/mygit"
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/vc"
@@ -27,7 +28,7 @@ func vcPart(h host.Host) (func(), error) {
 
 // gitOf gives the Git that answers vc/read for the workspace at top.
 func gitOf(mem *files.Memory, top string) *vcs.Real {
-	return world.Git(mem, top)
+	return mygit.Real(mem, top)
 }
 
 // startVCRead answers vc/read and ids/take on h over the Git g and the files of the workspace at top, and gives the

@@ -11,6 +11,7 @@ import (
 	"se/internal/io/programs"
 	"se/internal/module/host"
 	"se/internal/module/world"
+	"se/internal/module/world/mygit"
 	"se/internal/sentinel/sentinelname"
 	"se/internal/testsel"
 )
@@ -38,7 +39,7 @@ func Checker(io func(top string) (sio.IO, bool), start func(top string, x sio.IO
 // workspaceIO gives the I/O modules of the workspace at top that the element needs, and whether it is an SE
 // project.
 func workspaceIO(mem *files.Memory, env map[string]string, top string, told func(error)) (sio.IO, bool) {
-	x, ok := world.IO(mem, env, top)
+	x, ok := world.IO(mem, env, top, mygit.Of)
 	x.Programs, x.Refused = programs.Real{Dir: top}, told
 	x.Calls = sio.Calls{"E7.io_stale": testsel.IOStaleCall}
 	return x, ok

@@ -41,13 +41,17 @@ func (r *Real) object(id string) (object, error) {
 	if o, err = objectOf(id, string(b)); err != nil {
 		return object{}, err
 	}
-	k.mu.Lock()
-	defer k.mu.Unlock()
-	if k.objects == nil || len(k.objects) > objectsMost {
-		k.objects = map[string]object{}
-	}
-	k.objects[id] = o
+	k.keepObject(o)
 	return o, nil
+}
+
+func (f *facts) keepObject(o object) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.objects == nil || len(f.objects) > objectsMost {
+		f.objects = map[string]object{}
+	}
+	f.objects[o.ID] = o
 }
 
 // objectOf reads the text of a commit: its headers, a blank line and the message.
@@ -92,6 +96,9 @@ func signed(s string) (who string, at time.Time, err error) {
 // mayTrail finds a line that git can take for a trailer, or for one that it wrote.
 var mayTrail = regexp.MustCompile(`(?m)^(?:[A-Za-z0-9-]+[ \t]*:|\(cherry picked from commit )`)
 
+// trailerLine is a line that is a trailer for each reader.
+var trailerLine = regexp.MustCompile(`^[A-Za-z0-9-]+: .*\S`)
+
 // plainTrailers reads the trailers of a message where nobody can read them in two ways: the last paragraph is not the first
 // one, and each of its lines is "Key: value"; or no line of it can be one. sure is false for any other.
 func plainTrailers(message string) (ts sio.Trailers, sure bool) {
@@ -105,11 +112,9 @@ func plainTrailers(message string) (ts sio.Trailers, sure bool) {
 		return nil, true
 	}
 	for _, l := range strings.Split(last, "\n") {
-		key, value, ok := strings.Cut(l, ": ")
-		if !ok || strings.TrimSpace(value) == "" || strings.Trim(key, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-") != "" || key == "" {
+		if !trailerLine.MatchString(l) {
 			return nil, false
 		}
-		ts = append(ts, sio.Trailer{Key: key, Value: strings.TrimSpace(value)})
 	}
-	return ts, true
+	return trailers(last), true
 }

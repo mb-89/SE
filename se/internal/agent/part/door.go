@@ -25,7 +25,6 @@ import (
 	"se/internal/io/programs"
 	"se/internal/io/statedir"
 	"se/internal/io/statedir/where"
-	"se/internal/io/vcs"
 	"se/internal/module/host"
 	"se/internal/module/world"
 	"se/internal/msg"
@@ -55,8 +54,8 @@ func (c Commands) openDoor(h host.Host, socket *localdoor.Socket, above *statusb
 		top, seen := "", false
 		if t, ok := tops.Load(cwd); ok {
 			top, seen = t.(string), true
-		} else if at := vcs.In(files.Of(h.Memory), cwd); at.Known() {
-			top, seen = at.Dir, true
+		} else if at, known := c.Top(files.Of(h.Memory), cwd); known {
+			top, seen = at, true
 			tops.Store(cwd, top)
 		}
 		ok := false
@@ -108,7 +107,7 @@ func (c Commands) openDoor(h host.Host, socket *localdoor.Socket, above *statusb
 		Above: &bridgehead.Above{Take: w.Take, Last: w.Last, Same: files.Same, Below: func(folder string) []sio.Checkout {
 			return sio.ProjectsBelow(files.Real{Root: folder, Memory: files.Of(h.Memory)})
 		}},
-		Clock: clock.Real{}, Session: h.Session, Paths: new(sync.Map), Seen: below(h, above),
+		Clock: clock.Real{}, Session: h.Session, Paths: new(sync.Map), Seen: c.below(h, above),
 		Missed: &bridgehead.Missed{Read: missed.Read, Tell: func(n int) { h.Finding(unanswered(n)) }},
 		Holder: world.Disk(files.Of(h.Memory), env, "").Holder, At: at,
 		Late: func(chat, agent string, every bool) string { // the next call of the chat can be in another project
@@ -122,7 +121,7 @@ func (c Commands) openDoor(h host.Host, socket *localdoor.Socket, above *statusb
 			slices.Sort(out)
 			return strings.Join(out, "\n")
 		}}
-	editors := languageServer(h)
+	editors := c.languageServer(h)
 	stop, err := localdoor.OpenReal(env, socket, files.WritePrivate, map[string]localdoor.Route{"hook": b.Route, "lsp": editors.Route}, pages, h.Touch,
 		func(r *msg.Refusal) { h.Finding(machineFinding(r)) })
 	return func() { // first the posts that wait for a finding: the door waits for each post in hand

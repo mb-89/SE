@@ -12,7 +12,6 @@ import (
 	"se/internal/io/files"
 	sio "se/internal/io/port"
 	"se/internal/io/programs"
-	"se/internal/io/vcs"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/msg"
 )
@@ -56,13 +55,13 @@ func gitSettings(top string) string {
 	return programs.StampOf(filepath.Join(dir, "config"))
 }
 
-// SavedQueue gives the reader of the queue of the repository at top. Keep it: it asks git only when an origin can be new.
-func SavedQueue(mem *files.Memory, env map[string]string, top string) func() Waiting {
-	return savedQueue(env, func() string { return gitSettings(top) }, func() (string, error) {
-		g := &vcs.Real{Dir: top, Memory: mem}
-		defer func() { _ = g.Close() }()
-		return sio.Origin(g)
-	})
+// SavedQueue gives the reader of the queue of the repository at top. origin gives owner/name of the GitHub origin of the repository in a
+// folder; nil: no queue is known. Keep the reader: it asks git only when an origin can be new.
+func SavedQueue(env map[string]string, top string, origin func(dir string) (string, error)) func() Waiting {
+	if origin == nil {
+		return func() Waiting { return Waiting{} }
+	}
+	return savedQueue(env, func() string { return gitSettings(top) }, func() (string, error) { return origin(top) })
 }
 
 // savedQueue gives the reader of the queue of the repository that origin names. A repository with no GitHub origin, and

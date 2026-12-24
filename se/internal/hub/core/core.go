@@ -15,14 +15,14 @@ import (
 	"se/internal/hub"
 	"se/internal/io/clock"
 	"se/internal/io/files"
+	"se/internal/io/files/owns"
 	"se/internal/io/localdoor"
 	"se/internal/io/osdoor"
 	sio "se/internal/io/port"
 	"se/internal/io/programs"
 	"se/internal/io/statedir/where"
-	"se/internal/io/vcs"
+	"se/internal/io/vcs/gitwords"
 	"se/internal/module"
-	"se/internal/module/world"
 	"se/internal/resolve"
 )
 
@@ -57,11 +57,10 @@ func Serve(p Program) int {
 	left := hub.LeftOf(b, env)
 	osdoor.Real{}.Forget(hub.WhyEnv) // told once: no child of this daemon tells it again
 	// The call that started this daemon may be a hook of git, or of an agent that joined another workspace.
-	for _, k := range slices.Concat(vcs.Bound(), hub.ClientEnv(), []string{hub.LeftEnv}) {
+	for _, k := range slices.Concat(gitwords.Bound(), hub.ClientEnv(), []string{hub.LeftEnv}) {
 		osdoor.Real{}.Forget(k)
 		delete(env, k)
 	}
-	vcs.Sweep(clock.Real{}.Now())
 	record := env[hub.RecordEnv]
 	if record == "" { // the install record of the installed SE (C01, DEC-U47)
 		record = filepath.Join(sio.Home(env), ".se", hub.RecordFile)
@@ -219,9 +218,10 @@ func hubStore(env map[string]string) string {
 // se, and se-hub beside it. On Windows a new install moves a running file aside (HUB1.12), so the running image's own name
 // would show no change.
 func doorsOf(se string, env map[string]string) hub.Doors {
+	modules := sio.Home(env) + "/.se/" + resolve.ModulesFolder
 	return hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{},
 		Lock: osdoor.Real{}.TryLock, Procs: programs.Modules{},
-		Modules: hub.ModulesIn(world.ModulesDir(env), world.Modules(env), programs.Real{}.File, programs.StampOf),
+		Modules: hub.ModulesIn(modules, owns.Folder(modules), programs.Real{}.File, programs.StampOf),
 		Program: func() string { return build(programs.StampOf(se), programs.StampOf(programs.HubBeside(se))) },
 		Gone:    func() bool { return files.Gone(se) }}
 }
