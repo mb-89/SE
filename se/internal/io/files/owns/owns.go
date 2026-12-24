@@ -5,10 +5,13 @@ package owns
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"strings"
+
+	"se/internal/io/port"
 )
 
 // Owners maps an owned path to the element that owns it. A key that ends in "/" is a folder.
@@ -52,4 +55,32 @@ func TreeHash(read func(p string) ([]byte, error), paths []string) (string, erro
 		h.Write(b)
 	}
 	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
+// Below gives the files below the folder dir, which ends in /, relative to it; none for no folder.
+func Below(f port.Tree, dir string) (out []string, err error) {
+	var walk func(rel string) error
+	walk = func(rel string) error {
+		names, err := f.List(dir + rel)
+		if err != nil {
+			return err
+		}
+		for _, n := range names {
+			_, file := f.Read(dir + rel + n)
+			if file == nil {
+				out = append(out, rel+n)
+			} else if folder := walk(rel + n + "/"); folder != nil { // neither can be read
+				return fmt.Errorf("%v; %v", file, folder)
+			}
+		}
+		return nil
+	}
+	_, err = f.List(dir)
+	if errors.Is(err, port.ErrNotFound) {
+		return nil, nil
+	}
+	if err == nil {
+		err = walk("")
+	}
+	return out, err
 }

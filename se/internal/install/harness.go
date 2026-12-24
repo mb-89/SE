@@ -17,7 +17,6 @@ import (
 	"se/internal/io/files/owns"
 	"se/internal/io/localdoor/talk"
 	"se/internal/resolve"
-	"se/internal/tools"
 )
 
 // pluginDir gives the folder of SE's plugin for Claude Code: se in the skills folder of its config folder
@@ -197,7 +196,7 @@ func registered(x sio.IO, h string, l lock) bool {
 }
 
 // below gives the files below dir, relative to it; none for no folder.
-func below(x sio.IO, dir string) ([]string, error) { return tools.Below(x.Files, dir) }
+func below(x sio.IO, dir string) ([]string, error) { return owns.Below(x.Files, dir) }
 
 // toolSkill says whether the file p of the plugin is the session command of a tool file: the module toolfile writes it, and
 // the install leaves it.
