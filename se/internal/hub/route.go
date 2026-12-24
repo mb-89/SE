@@ -186,7 +186,7 @@ type Bus struct {
 	seed     string     // the seed of a bucket that only this build opened
 	changing sync.Mutex // held while a set in groups changes: its head and its groups change together
 
-	mu        sync.Mutex // guards what follows, and token
+	mu        sync.Mutex                     // guards what follows, and token
 	answering map[string]func([]byte) []byte // the requests this bus answers; nil: its responder is not on the hub yet
 	served    asked                          // the requests that this bus answered; it keeps those of a stopped responder
 	leaving   bool                           // the daemon leaves its place: no new ask from outside (leave)

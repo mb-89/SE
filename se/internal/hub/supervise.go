@@ -106,12 +106,10 @@ type mod struct {
 	conn      Conn
 	run       *run
 	faults    []time.Time
-	broken    time.Time    // broken until this time; zero when it is not broken
 	lastExit  string       // the exit text of the last fault
 	refusal   *msg.Refusal // a failed handshake or start: no restart until the installer repairs it
-	retry     bool         // a held copy: start again at the first Tick from next on
 	held      int          // how many starts in a row found another copy
-	next      time.Time
+	next      time.Time    // when a broken module or a held copy starts again, at the first Tick from then on; zero: none waits
 	lastStart time.Duration
 }
 
@@ -190,7 +188,7 @@ func (s *Supervisor) ensure(comp Component) (*mod, error) {
 // start starts a process of m (s.mu held).
 func (s *Supervisor) start(m *mod) {
 	r := &run{started: s.c.Clock.Now(), ready: make(chan struct{}), gone: make(chan struct{})}
-	m.run, m.retry = r, false
+	m.run, m.next = r, time.Time{}
 	env := map[string]string{module.NameEnv: m.comp.Name, module.VersionEnv: m.comp.Version,
 		module.TokenEnv: m.token, module.URLEnv: s.c.URL, module.LocksEnv: s.c.Locks}
 	p, err := s.c.Procs.Start(m.comp.Program, m.comp.Args, env, func(code int, text string) { s.exited(m, r, code, text) })
@@ -303,16 +301,16 @@ func (s *Supervisor) exited(m *mod, r *run, code int, text string) {
 	now := s.c.Clock.Now()
 	if code == module.ExitHeld {
 		m.held++
-		m.retry, m.next = true, now.Add(heldWait(m.held))
+		m.next = now.Add(heldWait(m.held))
 		s.mu.Unlock()
 		return
 	}
 	m.lastExit = cmp.Or(text, "exit code "+strconv.Itoa(code))
 	text = m.lastExit
 	m.faults = append(recent(m.faults, now), now)
-	broken := len(m.faults) >= maxFaults
+	broken := m.broken()
 	if broken {
-		m.broken = now.Add(brokenFor)
+		m.next = now.Add(brokenFor)
 	} else {
 		s.start(m)
 	}
@@ -338,6 +336,9 @@ func (s *Supervisor) End(name string, held time.Time, first func()) {
 		r.kill()
 	}
 }
+
+// broken says whether m failed too often: it waits until next, and starts again with no fault.
+func (m *mod) broken() bool { return len(m.faults) >= maxFaults }
 
 // recent gives the times of ts within the fault window before now.
 func recent(ts []time.Time, now time.Time) []time.Time {
@@ -525,7 +526,7 @@ func (s *Supervisor) serving(m *mod) (*run, *msg.Refusal) {
 	switch {
 	case m.refusal != nil:
 		return nil, m.refusal
-	case s.c.Clock.Now().Before(m.broken):
+	case m.broken() && s.c.Clock.Now().Before(m.next):
 		return nil, refused(errid.HubModuleBroken, fmt.Sprintf("%s is broken: it failed %d times within a minute; last exit: %s", m.comp.Name,
 			len(m.faults), m.lastExit), "a module runs until the hub stops it",
 			"ask again in a minute; if it fails again, run the installer again to repair "+m.comp.Name)
@@ -546,17 +547,13 @@ func (s *Supervisor) Tick() {
 	}
 	now := s.c.Clock.Now()
 	for _, m := range s.mods {
-		if m.run != nil || m.refusal != nil {
+		if m.refusal != nil || m.next.IsZero() || now.Before(m.next) {
 			continue
 		}
-		if m.retry {
-			if !now.Before(m.next) {
-				s.start(m)
-			}
-		} else if !m.broken.IsZero() && !now.Before(m.broken) {
-			m.broken, m.faults = time.Time{}, nil
-			s.start(m)
+		if m.broken() {
+			m.faults = nil
 		}
+		s.start(m)
 	}
 }
 
