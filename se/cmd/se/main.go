@@ -12,7 +12,6 @@ import (
 	"runtime"
 	"se/internal/io/localdoor/talk"
 	"se/internal/io/statedir/where"
-	sentinelpart "se/internal/sentinel/part"
 	"strconv"
 	"strings"
 	"syscall"
@@ -235,7 +234,7 @@ func seHub(env map[string]string, top string, static *hub.Static, mem *files.Mem
 				startSettings(disk(settings.ModuleName, mem, env, top, nil), b, clock.Real{})
 				x := gate.For(process.ModuleName, sio.IO{Env: env, Files: world.Disk(mem, env, top), VCS: gitOf(mem, top)})
 				processpart.Steps(x.Files, x.VCS, b)
-				sentinelpart.Start(mem, env, top, b, nil, nil)
+				theSentinel().Start(mem, env, top, b, nil, nil)
 				_, _ = hub.ServeServices(b, releases.This(), nil)
 				startVCRead(gitOf(mem, top), mem, env, top, b, vc.NewIDs(), nil)
 				for _, a := range append(app.Answerers(), pagesAnswers(), helpAnswers()) {

@@ -14,13 +14,13 @@ import (
 	"se/internal/errid/register"
 	sio "se/internal/io"
 	"se/internal/io/programs/quote"
+	"se/internal/sentinel/line"
 	"se/internal/state"
 )
 
 // The rules of the sentinel for what makes the repository large for good (DEC-U60), and the setting of their limit.
 const (
 	BigName  = "git.big-files"
-	ManyName = "git.many-binaries"
 	LimitKey = "process.file-limit-kb"
 	LargeKey = "process.large-files"
 )
@@ -74,7 +74,7 @@ func unread(err error) string {
 // AtPush gives what an entry of a look does to a push: a level, the one that the project gave the rule.
 func AtPush(x sio.IO, rule, chat string) string {
 	given := "block"
-	if rule == ManyName {
+	if rule == line.ManyName {
 		given = "warning"
 	}
 	key := api.LevelKey(register.RuleID(rule))

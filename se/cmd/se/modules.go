@@ -6,6 +6,7 @@ import (
 
 	agentpart "se/internal/agent/part"
 	"se/internal/app"
+	"se/internal/checks"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	clockpart "se/internal/io/clock/part"
@@ -20,6 +21,7 @@ import (
 	"se/internal/pages/forms"
 	processpart "se/internal/process/part"
 	sedocpart "se/internal/sedoc/part"
+	"se/internal/testsel"
 	"se/internal/testsel/part"
 	"se/internal/work"
 )
@@ -36,8 +38,13 @@ func hostParts(door *localdoor.Socket) map[string]host.Part {
 	for name, p := range parts {
 		parts[name] = keeps(p)
 	}
-	parts["clock"], parts["judge"] = clockpart.Run, remembers(mem, "judge-"+memoryFile)(sentinelpart.Judge)
+	parts["clock"], parts["judge"] = clockpart.Run, remembers(mem, "judge-"+memoryFile)(theSentinel().Judge)
 	return parts
+}
+
+// theSentinel gives the part of the sentinel, with its questions to the checks and to the tests.
+func theSentinel() sentinelpart.Part {
+	return sentinelpart.New(checks.NewIn, checks.LineTakes, testsel.ByHand, testsel.Instead)
 }
 
 // agentCommands gives the hook door the commands of the command line that answer the events of a session.

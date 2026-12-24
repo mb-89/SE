@@ -231,7 +231,7 @@ func PushTakes(x sio.IO, remote, id, far, chat string) (Sends, error) {
 		at = &out.Maybe
 	}
 	if _, many := Big(now, fresh, nil, allowed); many.Cause != "" {
-		*at = append(*at, Taken{Rule: ManyName, Cause: many.Cause, Remedy: many.Remedy})
+		*at = append(*at, Taken{Rule: line.ManyName, Cause: many.Cause, Remedy: many.Remedy})
 	}
 	if cause, remedy := derived.Home(now.Files, last); cause != "" {
 		*at = append(*at, Taken{Rule: HomeName, Cause: cause, Remedy: remedy})
@@ -294,7 +294,7 @@ func (c committed) Look(p string, most int) (int64, []byte, error) {
 }
 
 // LineTakes gives the refusals of the commit of the shell line rd, before it runs: what CommitTakes gives, as far as the line
-// says what it takes, but for the files that SE derived (Views). It is for a repository where no hook of SE stands. untracked and
+// says what it takes, but for the files that SE derived, for which the sentinel looks itself. It is for a repository where no hook of SE stands. untracked and
 // changed are the files that are not committed.
 func LineTakes(x sio.IO, untracked, changed []string, rd line.Reading, chat string) []Taken {
 	// a file that Git does not track only when the line adds it; the others are staged or known
@@ -365,41 +365,7 @@ func heavy(x sio.IO, bases, files []string, allowed Allowed) (out []Taken) {
 		out = append(out, Taken{Rule: BigName, Cause: big.Cause, Remedy: big.Remedy})
 	}
 	if many.Cause != "" {
-		out = append(out, Taken{Rule: ManyName, Cause: many.Cause, Remedy: many.Remedy})
+		out = append(out, Taken{Rule: line.ManyName, Cause: many.Cause, Remedy: many.Remedy})
 	}
 	return out
-}
-
-// fewReads is how many changed files Views reads before it asks Git which of them are staged.
-const fewReads = 20
-
-// Views gives the cause and the remedy of the git commit of the shell line rd that takes a file which SE derived (PS2.4), or "".
-// untracked and changed are the files that are not committed, as VersionControl.Uncommitted gives them. A commit takes
-// what is staged and what the line names; any other file, also a derived one that Git holds, does not stop it.
-func Views(x sio.IO, untracked, changed []string, rd line.Reading) (cause, remedy string, err error) {
-	var takes, rest []string
-	for _, p := range untracked {
-		if derived.Viewable(p) && line.Takes(rd.Adds, p) {
-			takes = append(takes, p)
-		}
-	}
-	for _, p := range changed {
-		switch {
-		case !derived.Viewable(p):
-		case line.Takes(rd.Adds, p) || line.Takes(rd.Updates, p):
-			takes = append(takes, p)
-		default:
-			rest = append(rest, p)
-		}
-	}
-	among, _ := derived.Home(x.Files, rest)
-	if len(rest) > fewReads || among != "" { // else no start of Git: none of them is a view
-		staged, err := x.VCS.Staged()
-		if err != nil {
-			return "", "", err
-		}
-		takes = append(takes, slices.DeleteFunc(rest, func(p string) bool { return !slices.Contains(staged, p) })...)
-	}
-	cause, remedy = derived.Home(x.Files, takes)
-	return cause, remedy, nil
 }
