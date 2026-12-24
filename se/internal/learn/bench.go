@@ -150,6 +150,9 @@ func seconds(x sio.IO, f func()) float64 {
 	return x.Clock.Now().Sub(t).Seconds()
 }
 
+// benchFile is a path that this module owns, also in the scratch repository.
+const benchFile = "docs/scripts/bench.md"
+
 // BenchCommit is the checkpoint use of the bench: one commit of one changed file with the trailers of a
 // checkpoint (C02), in a scratch repository in .se/bench/ (made on the first run).
 func BenchCommit(x sio.IO) error {
@@ -161,7 +164,7 @@ func BenchCommit(x sio.IO) error {
 	if err != nil {
 		return err
 	}
-	const p = raidPath  // a path E9 owns, also in the scratch repository
+	const p = benchFile
 	old, _ := f.Read(p) // none on the first run
 	n, _ := strconv.Atoi(strings.TrimSpace(string(old)))
 	if err := f.Write(p, []byte(strconv.Itoa(n+1)+"\n"), owner); err != nil {

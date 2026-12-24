@@ -50,7 +50,6 @@
     ".se/releases/": "release/1",
     ".se/results/": "results/1",
     "docs/decisions/": "madr/4",
-    "docs/raid.md": "raid/1",
     ".se/retros/": "retro/1",
     "modules.yaml": "modules/1",
     "registry/": "component/1"
@@ -90,7 +89,6 @@
     ".se/status.json": "Agent binding",
     "AGENTS.md": "E3 Guidance",
     "docs/decisions/": "E3 Guidance",
-    "docs/raid.md": "E9 Learning",
     ".se/retros/": "E9 Learning",
     "modules.yaml": "E6 Checks",
     "process/": "E2 Session and state",

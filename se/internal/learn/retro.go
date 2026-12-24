@@ -452,10 +452,12 @@ func readProject(x sio.IO, ask Ask, r *retro.Report) {
 	not := func(what, why, remedy string) {
 		r.NotChecked = append(r.NotChecked, retro.Missing{What: what, Why: why, Remedy: remedy})
 	}
-	if rows, _, err := loadRaid(x.Files); err == nil && rows == nil {
-		not("the risks that came true", "there is no entry in "+raidPath+" or "+raidFolder+"/", "write one there by hand")
+	if entries, err := loadRaid(x.Files); err != nil {
+		not("the risks that came true", err.Error(), "do what the reason says")
+	} else if entries == nil {
+		not("the risks that came true", "there is no entry in "+raidFolder+"/", "write one there by hand")
 	} else {
-		came, err := cameTrue(x)
+		came, err := cameTrue(x, entries)
 		r.CameTrue = came
 		if err != nil {
 			not("some risks of the RAID register", err.Error(), "fix the check of the entry")

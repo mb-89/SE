@@ -1036,41 +1036,6 @@
   "Why": ""
  },
  {
-  "Key": "rule.itm-011.level",
-  "Value": "error",
-  "Source": "default",
-  "By": "se",
-  "Why": ""
- },
- {
-  "Key": "rule.itm-012.level",
-  "Value": "error",
-  "Source": "default",
-  "By": "se",
-  "Why": ""
- },
- {
-  "Key": "rule.itm-013.level",
-  "Value": "error",
-  "Source": "default",
-  "By": "se",
-  "Why": ""
- },
- {
-  "Key": "rule.itm-014.level",
-  "Value": "error",
-  "Source": "default",
-  "By": "se",
-  "Why": ""
- },
- {
-  "Key": "rule.itm-015.level",
-  "Value": "error",
-  "Source": "default",
-  "By": "se",
-  "Why": ""
- },
- {
   "Key": "rule.itm-025.level",
   "Value": "error",
   "Source": "default",

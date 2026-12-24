@@ -65,7 +65,6 @@ func TestMissingFormatLine(t *testing.T) {
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	x := sio.IO{Files: tree, VCS: repo(tree), Harness: harness.NewFake(nil), Env: map[string]string{}}
 	for p, text := range map[string]string{
-		"docs/raid.md":             "# RAID\n",
 		"docs/decisions/0001-a.md": "---\nstatus: proposed\n---\n# A\n",
 		"modules.yaml":             "module: []\n",
 	} {
@@ -77,7 +76,6 @@ func TestMissingFormatLine(t *testing.T) {
 		}
 	}
 	for p, text := range map[string]string{
-		"docs/raid.md":             "---\nformat: raid/1\n---\n# RAID\n",
 		"docs/decisions/0001-a.md": "---\nformat: madr/4\nstatus: proposed\n---\n",
 		".se/op.log":               "# format: op-log/1\n",
 		"modules.yaml":             "format: modules/1\n",

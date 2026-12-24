@@ -1885,16 +1885,31 @@
         text: |
           the tripwire fired
     - file:
-        path: docs/raid.md
+        path: raid/R1.md
         text: |
           ---
-          format: raid/1
+          template: se-std/item/raid
+          type: risk
+          probability: 3
+          impact: 3
+          tripwire: trip.txt exists
+          check: test -f trip.txt
           ---
 
-          | id | type | entry | probability | impact | tripwire | fallback | source | check |
-          |---|---|---|---|---|---|---|---|---|
-          | R1 | risk | APM changes its manifest | 3 | 3 | trip.txt exists |  | person | test -f trip.txt |
-          | R2 | risk | Git drops a flag | 2 | 2 | never |  | person | test -f none.txt |
+          APM changes its manifest
+    - file:
+        path: raid/R2.md
+        text: |
+          ---
+          template: se-std/item/raid
+          type: risk
+          probability: 2
+          impact: 2
+          tripwire: never
+          check: test -f none.txt
+          ---
+
+          Git drops a flag
   run:
     steps:
       - cmd: se retro

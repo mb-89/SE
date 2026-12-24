@@ -351,7 +351,7 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 		}
 		// Finding 14 of the wave 4 review (C43: a refusal changes nothing): an update that writes nothing makes no
 		// folder.
-		if err := f.Update("docs/raid.md", "learn", func([]byte) ([]byte, error) { return nil, stop }); err != stop {
+		if err := f.Update("docs/scripts/a.md", "learn", func([]byte) ([]byte, error) { return nil, stop }); err != stop {
 			t.Fatalf("a refused change: %v", err)
 		}
 		if l, err := f.List("docs"); !errors.Is(err, sio.ErrNotFound) {

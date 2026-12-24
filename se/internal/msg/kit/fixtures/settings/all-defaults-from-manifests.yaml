@@ -889,36 +889,6 @@
   v: 1
   value: error
 - by: se
-  key: rule.itm-011.level
-  source: default
-  type: settings
-  v: 1
-  value: error
-- by: se
-  key: rule.itm-012.level
-  source: default
-  type: settings
-  v: 1
-  value: error
-- by: se
-  key: rule.itm-013.level
-  source: default
-  type: settings
-  v: 1
-  value: error
-- by: se
-  key: rule.itm-014.level
-  source: default
-  type: settings
-  v: 1
-  value: error
-- by: se
-  key: rule.itm-015.level
-  source: default
-  type: settings
-  v: 1
-  value: error
-- by: se
   key: rule.itm-025.level
   source: default
   type: settings

@@ -283,7 +283,6 @@ ports:
 owns:
   - {path: ".se/bench/", format: bench/1, local: true}
   - {path: ".se/op.log", format: op-log/1, local: true}
-  - {path: "docs/raid.md", format: raid/1}
   - {path: ".se/retros/", format: retro/1, local: true}
   - {path: ".se/scratch/", local: true}
   - {path: "docs/scripts/", format: scripts/1}

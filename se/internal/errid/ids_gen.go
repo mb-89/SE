@@ -729,7 +729,7 @@ const (
 	StepOutputSays known = "prc-001"
 	// StepOutputTemplate: Each output of a step has the step's template, so that SE can check it.
 	StepOutputTemplate known = "prc-007"
-	// StoredEntry: Every entry of a file that SE keeps for you holds what its template allows, also one that somebody typed by hand. A row that SE cannot read would be lost without a word. A finding names the entry, the line and what to do. The register of risks, docs/raid.md, is such a file.
+	// StoredEntry: An entry of the register of risks, a file such as raid/R1.md, holds what its template allows. A person writes it by hand, and the release and the retro read it. A finding names what is wrong in it.
 	StoredEntry known = "chk-116"
 	// TemplatesFrozenEdited: The folder .se/frozen keeps the template versions of started items as they were. SE does not use a folder whose files changed.
 	TemplatesFrozenEdited known = "itm-010"
@@ -967,7 +967,7 @@ func Rules() []Entry {
 		{ID: ReportAnswer, Name: "report.answer", Level: "warning", Expects: "a research report opens with its answer and asks at most three questions"},
 		{ID: TestBudget, Name: "test.budget", Level: "info", Expects: "each operation with a budget of cost stays within it"},
 		{ID: JoinLost, Name: "join.lost", Level: "error", Expects: "a join has what each parent added, or a message of the push names what goes"},
-		{ID: StoredEntry, Name: "stored.entry", Level: "error", Expects: "each entry of a stored file holds what its template allows"},
+		{ID: StoredEntry, Name: "stored.entry", Level: "error", Expects: "each entry of the register of risks holds what its template allows"},
 		{ID: JoinNumber, Name: "join.number", Level: "error", Expects: "each registered number stands for one thing"},
 		{ID: DocValue, Name: "doc.value", Level: "error"},
 		{ID: DocUnknown, Name: "doc.unknown", Level: "error"},

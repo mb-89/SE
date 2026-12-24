@@ -835,10 +835,10 @@ errors:
     expects: "a join has what each parent added, or a message of the push names what goes"
   - id: chk-116
     name: stored.entry
-    description: Every entry of a file that SE keeps for you holds what its template allows, also one that somebody typed by hand. A row that SE cannot read would be lost without a word. A finding names the entry, the line and what to do. The register of risks, docs/raid.md, is such a file.
+    description: An entry of the register of risks, a file such as raid/R1.md, holds what its template allows. A person writes it by hand, and the release and the retro read it. A finding names what is wrong in it.
     remedy: correct the entry as the finding says
     level: error
-    expects: each entry of a stored file holds what its template allows
+    expects: each entry of the register of risks holds what its template allows
   - id: chk-117
     name: join.number
     description: Each number of a register, such as that of an error or of a requirement, means one thing. Two branches can take the same next number while they are apart, and Git joins both without a conflict. A push looks at each of its joins for that.
