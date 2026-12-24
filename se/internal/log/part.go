@@ -4,11 +4,11 @@ import (
 	"sync"
 
 	"se/internal/errid"
-	"se/internal/hub"
+	"se/internal/hub/known"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/statedir"
-	"se/internal/module"
+	"se/internal/module/host"
 	"se/internal/msg"
 )
 
@@ -18,26 +18,26 @@ import (
 //
 // open gives, for the environment of the process, who learns how many notes of the workspace at top are kept, at the start
 // and after each change; nil: nobody asks.
-func Part(open func(env map[string]string) func(top string, n int)) module.Part {
-	return func(h module.Host) (func(), error) { return run(h, open(h.Env), statedir.Beside(h.Env)) }
+func Part(open func(env map[string]string) func(top string, n int)) host.Part {
+	return func(h host.Host) (func(), error) { return run(h, open(h.Env), statedir.Beside(h.Env)) }
 }
 
-func run(host module.Host, told func(top string, n int), elsewhere string) (func(), error) {
+func run(in host.Host, told func(top string, n int), elsewhere string) (func(), error) {
 	records := func(top string, h sio.Hub) (sio.Recorder, bool) {
 		r, ok := h.(sio.Recorder)
-		return r, ok && host.IsProject(top)
+		return r, ok && in.IsProject(top)
 	}
-	host.Each(Starter(told, elsewhere, func(top string, h sio.Hub) (sio.Bucket, bool) {
+	in.Each(Starter(told, elsewhere, func(top string, h sio.Hub) (sio.Bucket, bool) {
 		r, ok := records(top, h)
 		if !ok {
 			return nil, false
 		}
-		b, err := r.Bucket(ModuleName, Records(hub.Workspace(top)))
+		b, err := r.Bucket(ModuleName, Records(known.Workspace(top)))
 		return b, err == nil
 	}))
-	host.Each(func(top string, h sio.Hub) func() {
+	in.Each(func(top string, h sio.Hub) func() {
 		if r, ok := records(top, h); ok {
-			if s, err := r.Stream(ModuleName, Records(hub.Workspace(top))); err == nil {
+			if s, err := r.Stream(ModuleName, Records(known.Workspace(top))); err == nil {
 				return serveLog(h, s)
 			}
 		}

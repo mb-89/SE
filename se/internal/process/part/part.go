@@ -5,13 +5,13 @@ package part
 import (
 	"se/internal/gate"
 	sio "se/internal/io"
-	"se/internal/module"
+	"se/internal/module/host"
 	"se/internal/module/world"
 	"se/internal/process"
 )
 
 // Run is the part of the Process module: it writes steps/resolved (PS1.5).
-func Run(h module.Host) (func(), error) {
+func Run(h host.Host) (func(), error) {
 	h.Each(func(top string, hb sio.Hub) func() {
 		g := world.Git(h.Memory, top)
 		x := gate.For(process.ModuleName, sio.IO{Env: h.Env, Refused: h.Refused, Files: world.Disk(h.Memory, h.Env, top), VCS: g})
