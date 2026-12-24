@@ -1624,7 +1624,7 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 
 func TestFake(t *testing.T) {
 	suite(t, func(t *testing.T) rig {
-		spares := 0
+		spares, besides := 0, map[string]string{} // the other working trees: folder -> branch
 		tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 		f := NewFake(tree)
 		f.Clock = clock.NewFake(date)
@@ -1704,13 +1704,11 @@ func TestFake(t *testing.T) {
 			},
 			spare: func() string { spares++; return fmt.Sprintf("/state/worktrees/w%d", spares) },
 			worktree: func(dir string) (string, string, bool) {
-				branch, ok := f.Worktree(dir)
+				branch, ok := besides[dir]
 				return branch, f.refs["refs/heads/"+branch], ok
 			},
 			beside: func(dir, branch string) {
-				if err := f.AddWorktree(dir, branch, "main"); err != nil {
-					t.Fatal(err)
-				}
+				besides[dir], f.refs["refs/heads/"+branch] = branch, f.refs["refs/heads/main"]
 			},
 			tagElsewhere: func(remote, name string) {
 				url, _ := f.RemoteURL(remote)

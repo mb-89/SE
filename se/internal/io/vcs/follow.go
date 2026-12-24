@@ -43,10 +43,7 @@ type follower struct {
 // memory of r use a look at the tree again while src told of no change since.
 func (r *Real) Follow(src sio.Watcher) sio.Watcher {
 	w := &follower{Watcher: src, local: r.Local, out: make(chan sio.Change, cap(src.Changes())), end: make(chan struct{}), last: firstMark, waits: map[uint64]chan struct{}{}}
-	f := r.facts()
-	f.mu.Lock()
-	f.watch = w
-	f.mu.Unlock()
+	note(r.facts(), &r.facts().watch, w)
 	go w.run()
 	return w
 }
@@ -100,14 +97,7 @@ func (w *follower) still(since uint64) bool {
 	if w.Watcher.Mark(n) != nil {
 		return false
 	}
-	late := time.NewTimer(markLimit)
-	defer late.Stop()
-	select {
-	case <-came:
-	case <-late.C:
-		return false
-	}
-	return !w.over.Load() && w.events.Load() == since
+	return ends(came, markLimit) && !w.over.Load() && w.events.Load() == since
 }
 
 // seenTree is a look and what held when it began.
@@ -122,10 +112,7 @@ type seenTree struct {
 
 // begin notes what holds now, for a look that starts then; nil: no watcher follows the tree.
 func (r *Real) begin(index string) *seenTree {
-	f := r.facts()
-	f.mu.Lock()
-	w := f.watch
-	f.mu.Unlock()
+	w := fact(r.facts(), &r.facts().watch)
 	if w == nil || w.over.Load() {
 		return nil
 	}

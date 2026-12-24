@@ -11,8 +11,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"se/internal/io/vcs/gitwords"
 )
 
 // gitEnv names the git of the machine for the git of a test. The git of a test is a copy of this test program with the
@@ -129,6 +127,6 @@ func counted(t *testing.T) (n func() []string) {
 	return func() []string {
 		b, _ := os.ReadFile(log)
 		_ = os.Remove(log)
-		return gitwords.Lines(string(b))
+		return lines(string(b))
 	}
 }

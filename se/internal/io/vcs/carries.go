@@ -10,7 +10,6 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/files/owns"
-	"se/internal/io/vcs/gitwords"
 )
 
 // change is one file that a commit has otherwise than each of its parents.
@@ -109,7 +108,7 @@ func (r *Real) Carries(remote, id, far string, most int) (c sio.Cargo, err error
 	if err != nil {
 		return c, err
 	}
-	c.Files = elsewhere(c.Files, gitwords.Lines(nowhere))
+	c.Files = elsewhere(c.Files, lines(nowhere))
 	return c, nil
 }
 
@@ -178,18 +177,14 @@ func (f *Fake) Carries(remote, id, far string, most int) (c sio.Cargo, err error
 	var there []string
 	sizes := map[string]int64{}
 	blob := func(tree map[string][]byte, p string) string {
-		b, ok := tree[p]
-		if !ok {
-			return ""
-		}
-		id := BlobID(b)
-		sizes[id] = int64(len(b))
+		id := blobIn(tree, p)
+		sizes[id] = int64(len(tree[p]))
 		return id
 	}
 	for _, s := range out {
 		parents, now := f.parents(s.ID), f.treeOf(s.ID)
 		one := sent{id: s.ID, parents: len(parents)}
-		names := diff(f.treeOf(first(parents)), now)
+		names := diff(f.before(s.ID), now)
 		for _, p := range parents {
 			d := diff(f.treeOf(p), now)
 			names = slices.DeleteFunc(names, func(n string) bool { return !slices.Contains(d, n) })
@@ -216,12 +211,8 @@ func (f *Fake) Carries(remote, id, far string, most int) (c sio.Cargo, err error
 		return name, sizes[name], nil
 	}, id)
 	if err == nil && !knows {
-		nowhere := f.ancestors(at)
-		for _, tip := range f.under("refs/remotes/") {
-			for a := range f.ancestors(tip) {
-				delete(nowhere, a)
-			}
-		}
+		nowhere, there := f.ancestors(at), f.reached("refs/remotes/")
+		maps.DeleteFunc(nowhere, func(c string, _ bool) bool { return there[c] })
 		c.Files = elsewhere(c.Files, slices.Collect(maps.Keys(nowhere)))
 	}
 	return c, err
@@ -237,12 +228,4 @@ func elsewhere(fs []sio.Carried, nowhere []string) []sio.Carried {
 		fs[i].Elsewhere = !none[f.Commit]
 	}
 	return fs
-}
-
-// first gives the first of ps, "" for none.
-func first(ps []string) string {
-	if len(ps) == 0 {
-		return ""
-	}
-	return ps[0]
 }

@@ -51,22 +51,20 @@ func (r *Real) remembered(asked string, ask func() (string, error)) (string, err
 		if !strings.Contains(asked, "\x00--since=") { // each such question is of another moment: nobody asks it again
 			file = r.toldFile(asked)
 		}
-		said, ok, err := "", false, error(nil)
-		if file != "" {
-			said, ok = readTold(file, asked)
-		}
+		said, ok := readTold(file, asked)
 		if !ok {
-			said, err = ask()
-			if err == nil && len(said) <= toldSize && file != "" {
+			var err error
+			if said, err = ask(); err != nil || len(said) > toldSize {
+				return said, err
+			}
+			if file != "" {
 				writeTold(file, asked, said)
 			}
 		}
-		if err == nil && len(said) <= toldSize {
-			k.mu.Lock()
-			defer k.mu.Unlock()
-			k.told = append(k.told[max(0, len(k.told)-toldMost+1):], answer{asked, said})
-		}
-		return said, err
+		k.mu.Lock()
+		defer k.mu.Unlock()
+		k.told = append(k.told[max(0, len(k.told)-toldMost+1):], answer{asked, said})
+		return said, nil
 	})
 }
 

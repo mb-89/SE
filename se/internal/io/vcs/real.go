@@ -105,7 +105,7 @@ func Sweep(now time.Time) {
 }
 
 func (r *Real) git(stdin string, args ...string) (string, error) {
-	return r.gitWith(nil, stdin, args...)
+	return r.gitAt(nil, nil, stdin, args...)
 }
 
 // causeFirst gives git's error text without its warnings of line ends, where it says more: with core.autocrlf, as Git
@@ -173,12 +173,7 @@ func (r *Real) command(env, at []string, args ...string) *exec.Cmd {
 	return c
 }
 
-// gitWith is git with more variables of the environment for this one call.
-func (r *Real) gitWith(env []string, stdin string, args ...string) (string, error) {
-	return r.gitAt(env, nil, stdin, args...)
-}
-
-// gitAt is gitWith with more flags before the name of the command.
+// gitAt is git with more variables of the environment for this one call, and with more flags before the name of the command.
 func (r *Real) gitAt(env, at []string, stdin string, args ...string) (string, error) {
 	return r.gitTo(&capped{}, env, at, stdin, args...)
 }
@@ -245,11 +240,6 @@ func saysNo(err error) bool {
 
 // Top gives the folder in which r works: for one of At, the top folder.
 func (r *Real) Top() string { return r.Dir }
-
-// Top gives the top folder of the work tree that holds the folder dir, or dir when none does (C13: foreign).
-func Top(dir string) string {
-	return At(dir).Dir
-}
 
 // Known says whether git told At where the repository is, or that there is none: false when it did not in time.
 func (r *Real) Known() bool { return !r.late }
@@ -328,19 +318,21 @@ func (r *Real) Commit(message string, trailers sio.Trailers, paths []string) (st
 		return p != "." && !slices.ContainsFunc(fs, func(f string) bool { return f == p || strings.HasPrefix(f, p+"/") })
 	}))
 	if add != nil { // git add -A with no path takes the whole tree
-		if _, err := r.git("", append([]string{"add", "-A"}, add...)...); err != nil {
+		if err := r.run("", append([]string{"add", "-A"}, add...)...); err != nil {
 			return "", err
 		}
 	}
-	if _, err := r.git(Message(message, trailers), append([]string{"commit", "-q", "-F", "-"}, spec...)...); err != nil {
-		return "", err
-	}
-	return r.id("HEAD")
+	return r.commit(message, trailers, spec...)
 }
 
 // CommitEmpty commits nothing but the message ("git commit --allow-empty --only" with no paths).
 func (r *Real) CommitEmpty(message string, trailers sio.Trailers) (string, error) {
-	if _, err := r.git(Message(message, trailers), "commit", "-q", "--allow-empty", "--only", "-F", "-"); err != nil {
+	return r.commit(message, trailers, "--allow-empty", "--only")
+}
+
+// commit makes a commit with the message, of what more says, and gives its ID.
+func (r *Real) commit(message string, trailers sio.Trailers, more ...string) (string, error) {
+	if err := r.run(Message(message, trailers), append([]string{"commit", "-q", "-F", "-"}, more...)...); err != nil {
 		return "", err
 	}
 	return r.id("HEAD")
@@ -351,6 +343,9 @@ const format = "%H%x1f%aI%x1f%an <%ae>%x1f%B%x1f%(trailers:only,unfold)%x1f"
 
 // commitOf reads the fields of format, the id first.
 func commitOf(f []string) (sio.Commit, error) {
+	if len(f) < 5 {
+		return sio.Commit{}, fmt.Errorf("git log gave %q, no commit", f)
+	}
 	date, err := time.Parse(time.RFC3339, f[1])
 	if err != nil {
 		return sio.Commit{}, err
@@ -471,11 +466,25 @@ func (r *Real) Meet(a, b string) (string, error) {
 	return ids[0], nil
 }
 
+// headed gives the values of the lines name in the head of the commit id, such as its parents. errAsk: it is no commit.
+func (r *Real) headed(id, name string) (values []string, err error) {
+	_, typ, b, err := r.ask("contents", id)
+	if err == nil && typ != "commit" {
+		err = errAsk
+	}
+	head, _, _ := strings.Cut(string(b), "\n\n")
+	for _, l := range strings.Split(head, "\n") {
+		if v, ok := strings.CutPrefix(l, name+" "); ok && err == nil {
+			values = append(values, v)
+		}
+	}
+	return values, err
+}
+
 // childOf says whether the commit id has the parent up, as the commit itself says. Where it does not read, nobody knows.
 func (r *Real) childOf(id, up string) bool {
-	_, _, b, err := r.ask("contents", id)
-	head, _, _ := strings.Cut(string(b), "\n\n")
-	return err == nil && slices.Contains(strings.Split(head, "\n"), "parent "+up)
+	ups, _ := r.headed(id, "parent")
+	return slices.Contains(ups, up)
 }
 
 // bases gives the newest commits that all of ids go on from, the best one first; none where they share none. An answer is kept, so
@@ -607,39 +616,29 @@ func trailed(out, ref, key string) (cs []sio.Commit, from []string, err error) {
 	return cs, from, nil
 }
 
-// Head gives the newest commit of ref, with no file list: one git log -1 (VC1.5). While ref names the commit of the last
-// call, or a branch that is not there, no process starts.
+// Head gives the newest commit of ref, with no file list (VC1.5). Each commit is read once in a process, by the kept process where it can
+// (object.go), else with one git log -1.
 func (r *Real) Head(ref string) (sio.Commit, error) {
-	if ref == "" {
-		ref = "HEAD"
+	id, err := r.Tip(ref)
+	if err != nil {
+		return sio.Commit{}, err
 	}
-	k := r.facts()
-	id, err := r.tip(ref)
-	if errors.Is(err, errMissing) {
-		return sio.Commit{}, fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
-	}
-	k.mu.Lock()
-	last, was := k.heads[ref]
-	k.mu.Unlock()
-	if err != nil && was {
-		id, err = r.id(ref)
-	}
-	if err == nil {
-		if last.ID == id {
-			return last, nil
-		}
-		return shared(r, "head "+id, func() (sio.Commit, error) {
-			c, ok := k.headOf(id)
-			if !ok {
-				return r.head(ref, id)
+	return shared(r, "head "+id, func() (sio.Commit, error) {
+		o, err := r.object(id)
+		if err != nil || !o.sure {
+			out, err := r.history(id, "log", "-1", "--format="+format)
+			if err != nil {
+				return sio.Commit{}, noCommit(ref, err)
 			}
-			k.mu.Lock()
-			defer k.mu.Unlock()
-			k.heads[ref] = c
-			return c, nil
-		})
-	}
-	return r.head(ref, ref)
+			if o.Commit, err = commitOf(strings.Split(out, "\x1f")); err != nil {
+				return sio.Commit{}, err
+			}
+			o.sure = true
+			r.facts().keepObject(o)
+		}
+		o.Trailers = slices.Clone(o.Trailers)
+		return o.Commit, nil
+	})
 }
 
 // Tip: see sio.VersionControl.
@@ -652,36 +651,6 @@ func (r *Real) Tip(ref string) (string, error) {
 		return "", fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
 	}
 	return id, err
-}
-
-// head asks git for the commit that at names, and keeps it for ref.
-func (r *Real) head(ref, at string) (sio.Commit, error) {
-	if isID(at) {
-		if o, err := r.object(at); err == nil && o.sure {
-			o.Trailers = slices.Clone(o.Trailers)
-			k := r.facts()
-			k.mu.Lock()
-			defer k.mu.Unlock()
-			k.heads[ref] = o.Commit
-			return o.Commit, nil
-		}
-	}
-	out, err := r.said(at, []string{"log", "-1", "--format=" + format}, []string{"--"})
-	if err != nil {
-		return sio.Commit{}, noCommit(ref, err)
-	}
-	f := strings.Split(out, "\x1f")
-	if len(f) < 5 {
-		return sio.Commit{}, fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
-	}
-	c, err := commitOf(f)
-	if err == nil {
-		k := r.facts()
-		k.mu.Lock()
-		defer k.mu.Unlock()
-		k.heads[ref] = c
-	}
-	return c, err
 }
 
 // noCommit gives ErrNotFound for the error of a git log that says that ref has no commit; any other error stays.
@@ -710,15 +679,11 @@ func (r *Real) index() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	for _, kv := range r.command(nil, nil, "diff").Env { // a hook of git can work on an index of its own
-		if p, ok := strings.CutPrefix(kv, "GIT_INDEX_FILE="); ok && p != "" {
-			if !filepath.IsAbs(p) {
-				p = filepath.Join(cmp.Or(h.top, r.Dir), p)
-			}
-			return p, nil
-		}
+	p := cmp.Or(r.environment()["GIT_INDEX_FILE"], filepath.Join(h.dir, "index")) // a hook of git can work on an index of its own
+	if !filepath.IsAbs(p) {
+		p = filepath.Join(cmp.Or(h.top, r.Dir), p)
 	}
-	return filepath.Join(h.dir, "index"), nil
+	return p, nil
 }
 
 // ownIndex gives git with a copy of the index, and the end of the copy. git diff writes the index again after an edit,
@@ -729,7 +694,7 @@ func (r *Real) index() (string, error) {
 // submodule, and would write it again.
 func (r *Real) ownIndex(index string) (git gitFunc, copied bool, done func()) {
 	env, none := []string{"GIT_OPTIONAL_LOCKS=0"}, func() {}
-	git = func(stdin string, args ...string) (string, error) { return r.gitWith(env, stdin, args...) }
+	git = func(stdin string, args ...string) (string, error) { return r.gitAt(env, nil, stdin, args...) }
 	st, err := os.Stat(index) // before the read: a write between the two makes the copy older, so git reads more, not less
 	if err != nil {
 		return git, false, none
@@ -766,6 +731,18 @@ func (r *Real) ownIndex(index string) (git gitFunc, copied bool, done func()) {
 	return git, true, done
 }
 
+// nameOnly is a git diff that gives the paths alone.
+func nameOnly(more ...string) []string {
+	return append([]string{"diff", "--name-only", "--no-renames", "-z"}, more...)
+}
+
+// sorted gives the paths of the lists, each once.
+func sorted(lists ...[]string) []string {
+	out := slices.Concat(lists...)
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
 func (r *Real) Changed(base string) ([]string, error) {
 	index, err := r.index()
 	if err != nil {
@@ -775,7 +752,7 @@ func (r *Real) Changed(base string) ([]string, error) {
 		if r.sameTree(from, to) { // such as a merge and the work that it merged
 			return nil, nil
 		}
-		d, err := r.said(base, []string{"diff", "--name-only", "--no-renames", "-z"}, r.all())
+		d, err := r.said(base, nameOnly(), r.all())
 		return names(d), err
 	}
 	u, free := []string(nil), errAsk
@@ -785,16 +762,12 @@ func (r *Real) Changed(base string) ([]string, error) {
 		case errors.Is(err, ErrLate):
 			return nil, err
 		case err == nil && n.sure && r.isHead(base):
-			out := slices.Concat(n.changed, n.untracked)
-			sort.Strings(out)
-			return slices.Compact(out), nil
+			return sorted(n.changed, n.untracked), nil
 		case err == nil && n.sure && len(n.changed)+len(n.untracked) == 0:
 			// The tree is as in HEAD, so the two commits say it, and what git says of them is kept (said).
-			d, err := r.said(base+".."+head, []string{"diff", "--name-only", "--no-renames", "-z"}, r.all())
+			d, err := r.said(base+".."+head, nameOnly(), r.all())
 			if now, no := r.tip("HEAD"); err == nil && no == nil && now == head { // else HEAD moved meanwhile
-				out := names(d)
-				sort.Strings(out)
-				return slices.Compact(out), nil
+				return sorted(names(d)), nil
 			}
 		}
 		u, free = n.untracked, err
@@ -809,10 +782,8 @@ func (r *Real) Changed(base string) ([]string, error) {
 	git, copied, done := r.ownIndex(index)
 	defer done()
 	diff := func() ([]string, error) {
-		d, err := git("", append([]string{"diff", "--name-only", "--no-renames", "-z", base}, r.all()...)...)
-		ps := names(d)
-		sort.Strings(ps)
-		return ps, err
+		d, err := git("", append(nameOnly(base), r.all()...)...)
+		return sorted(names(d)), err
 	}
 	d, err := diff()
 	if err != nil {
@@ -829,9 +800,7 @@ func (r *Real) Changed(base string) ([]string, error) {
 			}
 		} // a file that git cannot read counts as changed
 	}
-	out := append(d, u...)
-	sort.Strings(out)
-	return slices.Compact(out), nil
+	return sorted(d, u), nil
 }
 
 // Tags: an annotated tag names the commit it points to (%(*objectname)), a lightweight one its own object.
@@ -844,7 +813,7 @@ func (r *Real) Tags() ([]sio.Tag, error) {
 		return nil, err
 	}
 	var tags []sio.Tag
-	for _, l := range gitwords.Lines(out) {
+	for _, l := range lines(out) {
 		f := strings.Split(l, "\t")
 		if len(f) != 3 {
 			continue
@@ -869,9 +838,7 @@ func (r *Real) Untracked() ([]string, error) {
 		args = append(args, "--cached")
 	}
 	out, err := r.git("", append(args, r.all()...)...)
-	u := names(out)
-	sort.Strings(u) // with --cached git gives two lists
-	return u, err
+	return sorted(names(out)), err // with --cached git gives two lists
 }
 
 func (r *Real) Staged() ([]string, error) {
@@ -882,7 +849,7 @@ func (r *Real) Staged() ([]string, error) {
 	if n, err := r.look(index); err == nil && n.sure || errors.Is(err, ErrLate) {
 		return n.staged, err
 	}
-	d, err := r.git("", append([]string{"diff", "--cached", "--name-only", "--no-renames", "-z"}, r.all()...)...)
+	d, err := r.git("", append(nameOnly("--cached"), r.all()...)...)
 	return names(d), err
 }
 
@@ -891,8 +858,7 @@ func (r *Real) Unstage(paths []string) error {
 	if spec == nil {
 		return nil
 	}
-	_, err := r.git("", append([]string{"reset", "-q"}, spec...)...)
-	return err
+	return r.run("", append([]string{"reset", "-q"}, spec...)...)
 }
 
 func (r *Real) Unmerged() ([]string, error) {
@@ -901,6 +867,17 @@ func (r *Real) Unmerged() ([]string, error) {
 	}
 	u, err := r.git("", "diff", "--name-only", "-z", "--diff-filter=U")
 	return names(u), err
+}
+
+// lines are the lines of s that are not empty.
+func lines(s string) []string {
+	var out []string
+	for l := range strings.Lines(s) {
+		if l = strings.TrimSpace(l); l != "" {
+			out = append(out, l)
+		}
+	}
+	return out
 }
 
 // names are the paths of git's -z output: NUL after each, no quotes, every byte as it is (C37 porcelain).
@@ -936,18 +913,27 @@ func (r *Real) Shallow() (bool, error) {
 	return cut != "", err
 }
 
-// Cut: see sio.VersionControl. Git keeps the commits at which the history is cut in the file shallow: in a linked
-// worktree, of the main repository.
+// Cut: see sio.VersionControl.
 func (r *Real) Cut() (string, error) {
-	h, err := r.where()
-	if err != nil {
+	b, err := r.shallow()
+	if err != nil || len(b) == 0 {
 		return "", err
 	}
-	b, err := r.read(filepath.Join(h.common, "shallow"))
-	if errors.Is(err, os.ErrNotExist) || err == nil && len(b) == 0 {
-		return "", nil
+	return fmt.Sprintf("%x", sha256.Sum256(b)), nil
+}
+
+// shallow gives the file in which Git keeps the commits at which the history is cut: in a linked worktree, of the main repository. It is
+// empty for a whole repository.
+func (r *Real) shallow() ([]byte, error) {
+	h, err := r.where()
+	if err != nil {
+		return nil, err
 	}
-	return fmt.Sprintf("%x", sha256.Sum256(b)), err
+	b, err := r.read(filepath.Join(h.common, "shallow"))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	return b, err
 }
 
 // seen gives a mark of what makes Git show another history than its commits tell: where a shallow clone is cut, the objects
@@ -958,26 +944,20 @@ func (r *Real) seen() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var is []string
-	add := func(name string, b []byte, err error) error {
-		if errors.Is(err, os.ErrNotExist) || err == nil && len(b) == 0 {
-			return nil
-		}
-		is = append(is, name+" "+string(b))
-		return err
-	}
-	for _, name := range []string{"shallow", "info/grafts", "reftable/tables.list"} { // the last one holds the refs, where no files do
-		b, err := r.read(filepath.Join(h.common, filepath.FromSlash(name)))
-		if err := add(name, b, err); err != nil {
-			return "", err
-		}
-	}
+	at := []string{"shallow", "info/grafts", "reftable/tables.list"} // the last one holds the refs, where no files do
 	const replaced = "refs/replace/"
 	es, _ := os.ReadDir(filepath.Join(h.common, filepath.FromSlash(replaced)))
 	for _, e := range es {
-		b, err := r.read(filepath.Join(h.common, filepath.FromSlash(replaced), e.Name()))
-		if err := add(replaced+e.Name(), b, err); err != nil {
+		at = append(at, replaced+e.Name())
+	}
+	var is []string
+	for _, name := range at {
+		b, err := r.read(filepath.Join(h.common, filepath.FromSlash(name)))
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
 			return "", err
+		}
+		if len(b) > 0 {
+			is = append(is, name+" "+string(b))
 		}
 	}
 	packed, err := r.read(filepath.Join(h.common, "packed-refs"))
@@ -1014,13 +994,11 @@ func (r *Real) DefaultBranch() (string, string, error) {
 		far, err = r.git("", "symbolic-ref", "-q", remotes+"origin/HEAD")
 		far = "ref: " + strings.TrimSpace(far)
 	}
-	branch, init := "", c.get("init.defaultbranch")
+	branch := ""
 	if b, ok := strings.CutPrefix(far, "ref: "+remotes); ok && err == nil {
 		branch = strings.TrimPrefix(strings.TrimSpace(b), "origin/")
-	} else if exists(init) {
-		branch = init
-	} else if i := slices.IndexFunc([]string{"main", "master"}, exists); i >= 0 {
-		branch = []string{"main", "master"}[i]
+	} else if names := []string{c.get("init.defaultbranch"), "main", "master"}; slices.ContainsFunc(names, exists) {
+		branch = names[slices.IndexFunc(names, exists)]
 	} else {
 		return "", "", errors.New("no default branch: no origin/HEAD, no init.defaultBranch, no main or master")
 	}
@@ -1052,7 +1030,7 @@ func (r *Real) New(dir string) (sio.VersionControl, error) {
 	if branch = strings.TrimSpace(branch); err != nil || branch == "" {
 		branch = "main"
 	}
-	if _, err := r.git("", "init", "-q", "-b", branch, dir); err != nil {
+	if err := r.run("", "init", "-q", "-b", branch, dir); err != nil {
 		return nil, err
 	}
 	return r.on(filepath.Join(r.Dir, filepath.FromSlash(dir))), nil
@@ -1063,14 +1041,12 @@ func (r *Real) on(dir string) *Real { return &Real{Dir: dir, Env: r.Env, Local: 
 
 // Init: see sio.VersionControl.
 func (r *Real) Init(branch string) error {
-	_, err := r.git("", "init", "-q", "-b", branch)
-	return err
+	return r.run("", "init", "-q", "-b", branch)
 }
 
 // AddRemote: see sio.VersionControl.
 func (r *Real) AddRemote(name, url string) error {
-	_, err := r.git("", "remote", "add", name, url)
-	return err
+	return r.run("", "remote", "add", name, url)
 }
 
 // RealIdentity is the identity door (sio.Identity) on the git program. Env is added to the process environment.
@@ -1115,11 +1091,10 @@ func (r RealIdentity) Identity() (string, string, error) {
 // SetIdentity: see sio.Identity.
 func (r RealIdentity) SetIdentity(name, email string) error {
 	g := &Real{Dir: ".", Env: r.Env}
-	if _, err := g.git("", "config", "--global", "user.name", name); err != nil {
+	if err := g.run("", "config", "--global", "user.name", name); err != nil {
 		return err
 	}
-	_, err := g.git("", "config", "--global", "user.email", email)
-	return err
+	return g.run("", "config", "--global", "user.email", email)
 }
 
 // folder checks that dir names a folder below the working folder.
@@ -1251,12 +1226,7 @@ func (r *Real) FastForward(branch, id string) error {
 	case old == id: // it is there
 		return nil
 	}
-	if !r.parent(old, id) { // the merge of a push has the old commit as a parent
-		_, err = r.git("", "merge-base", "--is-ancestor", old, id)
-	} else {
-		err = nil
-	}
-	if err != nil {
+	if !r.childOf(id, old) && r.run("", "merge-base", "--is-ancestor", old, id) != nil { // the merge of a push has the old commit as a parent
 		return fmt.Errorf("not a fast-forward: %s is not an ancestor of %s", branch, id)
 	}
 	return r.run("", "update-ref", "refs/heads/"+branch, id, old)
@@ -1274,7 +1244,7 @@ func (r *Real) treeOn(branch string) (*Real, error) {
 		return nil, err
 	}
 	for _, tree := range strings.Split(out, "\n\n") {
-		ls := gitwords.Lines(tree)
+		ls := lines(tree)
 		if len(ls) > 0 && slices.Contains(ls, "branch refs/heads/"+branch) &&
 			!slices.ContainsFunc(ls, func(l string) bool { return strings.HasPrefix(l, "prunable") }) {
 			return r.on(filepath.FromSlash(strings.TrimPrefix(ls[0], "worktree "))), nil
@@ -1289,14 +1259,14 @@ func (r *Real) BranchDelete(name string) error {
 
 func (r *Real) Branches() ([]string, error) {
 	out, err := r.git("", "for-each-ref", "--format=%(refname:short)", "--sort=refname", "refs/heads/")
-	return gitwords.Lines(out), err
+	return lines(out), err
 }
 
 // Tips: see sio.VersionControl.
 func (r *Real) Tips() (map[string]string, error) {
 	out, err := r.git("", "for-each-ref", "--format=%(objectname) %(refname:short)", "refs/heads/")
 	tips := map[string]string{}
-	for _, l := range gitwords.Lines(out) {
+	for _, l := range lines(out) {
 		if id, b, ok := strings.Cut(l, " "); ok {
 			tips[b] = id
 		}
@@ -1307,7 +1277,7 @@ func (r *Real) Tips() (map[string]string, error) {
 func (r *Real) Unpushed(base, branch string) ([]string, error) {
 	out, err := r.git("", "cherry", base, branch)
 	var ids []string
-	for _, l := range gitwords.Lines(out) {
+	for _, l := range lines(out) {
 		if id, ok := strings.CutPrefix(l, "+ "); ok {
 			ids = append(ids, id)
 		}
@@ -1316,24 +1286,17 @@ func (r *Real) Unpushed(base, branch string) ([]string, error) {
 }
 
 // RemoteTags: see sio.VersionControl. An annotated tag is listed twice, the second time peeled (<tag>^{}): the
-// peeled line names the commit and wins.
+// peeled line comes after the other one, names the commit and wins.
 func (r *Real) RemoteTags(url string) ([]sio.Tag, error) {
 	out, err := r.git("", "ls-remote", "--tags", "--", url)
 	if err != nil {
 		return nil, err
 	}
 	ids := map[string]string{}
-	peeled := map[string]bool{}
-	for _, l := range gitwords.Lines(out) {
-		id, ref, ok := strings.Cut(l, "\t")
-		name, isTag := strings.CutPrefix(ref, "refs/tags/")
-		if !ok || !isTag {
-			continue
-		}
-		if n, p := strings.CutSuffix(name, "^{}"); p {
-			ids[n], peeled[n] = id, true
-		} else if !peeled[name] {
-			ids[name] = id
+	for _, l := range lines(out) {
+		id, ref, _ := strings.Cut(l, "\t")
+		if name, isTag := strings.CutPrefix(ref, "refs/tags/"); isTag {
+			ids[strings.TrimSuffix(name, "^{}")] = id
 		}
 	}
 	return tagList(ids, []sio.Tag{}), nil

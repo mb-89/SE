@@ -34,12 +34,17 @@ func hostParts(door *localdoor.Socket) map[string]host.Part {
 	keeps := remembers(mem, memoryFile)
 	parts := map[string]host.Part{"agent": agentpart.Run(agentCommands(), door), "sentinel": part.Run, "help": answers(helpAnswers()), "install": func(h host.Host) (func(), error) { return updatesPart(h, door.News) },
 		"items": itemsPart, "learn": learn.Run, "log": log.Part(openCount), "pages": both(answers(pagesAnswers()), forms.Run), "process": processpart.Run, "sedoc": sedocpart.Run,
-		"settings": settingsPart, "shell": answers(app.Answerers()...), "toolfile": toolFiles(), "vc": vcPart, "work": work.Part(process.Source{}, merges)}
+		"settings": settingsPart, "shell": answers(app.Answerers()...), "toolfile": toolFiles(), "vc": vcPart, "work": work.Part(process.Source{}, plainGit, merges)}
 	for name, p := range parts {
 		parts[name] = keeps(p)
 	}
 	parts["clock"], parts["judge"] = clockpart.Run, remembers(mem, "judge-"+memoryFile)(sentinelpart.Judge)
 	return parts
+}
+
+// plainGit opens the Git of the repository at top, with no local paths.
+func plainGit(mem *files.Memory, top string) sio.VersionControl {
+	return &vcs.Real{Dir: top, Memory: mem}
 }
 
 // merges says for the work whether a se push has the tree of the project with the files f and the Git g.

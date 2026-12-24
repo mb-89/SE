@@ -41,15 +41,8 @@ func (r *Real) settled(base, tip string) bool {
 
 // treeID gives the ID of the files of the commit id.
 func (r *Real) treeID(id string) (string, error) {
-	_, typ, b, err := r.ask("contents", id)
-	if err != nil {
-		return "", err
-	}
-	tree, ok := strings.CutPrefix(string(b), "tree ")
-	if tree, _, _ = strings.Cut(tree, "\n"); typ != "commit" || !ok || !isID(tree) {
-		return "", errAsk
-	}
-	return tree, nil
+	trees, err := r.headed(id, "tree")
+	return strings.Join(trees, ""), err
 }
 
 // asksOfAMerge says whether the person or the repository has a hook or a setting that git merge heeds and MergeOver does not.

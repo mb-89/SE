@@ -4,7 +4,7 @@ import "strings"
 
 // SameContent: see sio.VersionControl. On a conflict git gives a tree too, and exit code 1: that tree says nothing.
 func (r *Real) SameContent(base, branch string) (bool, error) {
-	want, err := r.git("", "rev-parse", "--verify", "-q", base+"^{tree}")
+	want, _, _, err := r.ask("info", base+"^{tree}")
 	if err != nil {
 		return false, err
 	}
@@ -16,5 +16,5 @@ func (r *Real) SameContent(base, branch string) (bool, error) {
 		}
 		return false, err
 	}
-	return len(parts) == 1 && strings.TrimSpace(parts[0]) == strings.TrimSpace(want), nil
+	return len(parts) == 1 && strings.TrimSpace(parts[0]) == want, nil
 }

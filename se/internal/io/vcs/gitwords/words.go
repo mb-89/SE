@@ -4,6 +4,7 @@ package gitwords
 
 import (
 	"errors"
+	"slices"
 	"strings"
 )
 
@@ -21,7 +22,11 @@ func None(err error) bool { return errors.Is(err, ErrNoRepo) || errors.Is(err, E
 // line that is not blank, a hint, a warning or the "To <url>" line of a push, with the first name of a list below it.
 // The module's errors keep git's text.
 func Line(err error) string {
-	ls := Lines(err.Error())
+	ls := strings.Split(err.Error(), "\n")
+	for i, l := range ls {
+		ls[i] = strings.TrimSpace(l)
+	}
+	ls = slices.DeleteFunc(ls, func(l string) bool { return l == "" })
 	for _, prefix := range []string{"remote: ", "! ["} {
 		for _, l := range ls {
 			if strings.HasPrefix(l, prefix) {
@@ -41,15 +46,4 @@ func Line(err error) string {
 		return ls[0]
 	}
 	return ""
-}
-
-// Lines are the lines of s that are not empty.
-func Lines(s string) []string {
-	var out []string
-	for _, l := range strings.Split(s, "\n") {
-		if l = strings.TrimSpace(l); l != "" {
-			out = append(out, l)
-		}
-	}
-	return out
 }

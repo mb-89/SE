@@ -31,7 +31,7 @@ type home struct {
 // errAsk: the files do not say it plainly, so git must.
 var errAsk = errors.New("ask git")
 
-// At gives the git of the repository that holds the folder dir, in its top folder; in dir where there is none.
+// At gives the git of the repository that holds the folder dir, in its top folder; in dir where there is none (C13: foreign).
 func At(dir string) *Real { return In(nil, dir) }
 
 // glance is how long a look at the folder of the repository counts: one act asks tens of times whether it is still the same.
@@ -44,15 +44,11 @@ func (r *Real) where() (home, error) {
 	holds := func(h home) bool {
 		ok := h.dir != "" && h.at.same(placeOf(r.Dir)) && h.tree.same(placeOf(h.top))
 		if ok {
-			k.mu.Lock()
-			k.seen = time.Now()
-			k.mu.Unlock()
+			note(k, &k.seen, time.Now())
 		}
 		return ok
 	}
-	k.mu.Lock()
-	h, seen := k.home, k.seen
-	k.mu.Unlock()
+	seen, h := fact(k, &k.seen), fact(k, &k.home) // in this order: a home can only be newer than its look
 	if h.dir != "" && r.Memory != nil && time.Since(seen) < glance || holds(h) {
 		return h, nil
 	}
@@ -68,7 +64,7 @@ func (r *Real) whereNow() (home, error) {
 	file := r.keptFile()
 	if file != "" {
 		if h, ok := r.recalled(file); ok {
-			r.keepHome(h)
+			note(r.facts(), &r.facts().home, h)
 			return h, nil
 		}
 	}
@@ -86,18 +82,11 @@ func (r *Real) whereNow() (home, error) {
 		h.common = filepath.Join(r.Dir, h.common)
 	}
 	h.tree = placeOf(h.top)
-	r.keepHome(h)
+	note(r.facts(), &r.facts().home, h)
 	if file != "" {
 		r.remember(file, h)
 	}
 	return h, nil
-}
-
-func (r *Real) keepHome(h home) {
-	k := r.facts()
-	k.mu.Lock()
-	defer k.mu.Unlock()
-	k.home = h
 }
 
 // read gives the bytes of one of git's own files, which it opens when the file changed.
@@ -225,10 +214,7 @@ func stamp(p string) string {
 
 // config gives the settings of the repository: git lists them once, and again when one of their files changed.
 func (r *Real) config() (config, error) {
-	k := r.facts()
-	k.mu.Lock()
-	c := k.config
-	k.mu.Unlock()
+	c := fact(r.facts(), &r.facts().config)
 	if c.holds() {
 		return c, nil
 	}
@@ -282,7 +268,7 @@ func (r *Real) configNow() (config, error) {
 	if kept != "" && r.environment()["GIT_CONFIG_COUNT"] == "" && sio.IsProject(files.Real{Root: r.Dir, Memory: r.Memory}) {
 		kept = strings.TrimSuffix(kept, ".json") + configEnding
 		if c, ok := recalledConfig(kept); ok {
-			r.keepConfig(c)
+			note(r.facts(), &r.facts().config, c)
 			return c, nil
 		}
 	} else {
@@ -331,18 +317,11 @@ func (r *Real) configNow() (config, error) {
 		add("HEAD", h.dir)
 		add("config.worktree", h.dir)
 	}
-	r.keepConfig(c)
+	note(r.facts(), &r.facts().config, c)
 	if kept != "" {
 		c.remember(kept)
 	}
 	return c, nil
-}
-
-func (r *Real) keepConfig(c config) {
-	k := r.facts()
-	k.mu.Lock()
-	defer k.mu.Unlock()
-	k.config = c
 }
 
 // get gives the value of a setting that counts, or "". The name is written as git lists it: small letters, but for a name

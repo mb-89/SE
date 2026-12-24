@@ -337,7 +337,7 @@ func (f relFiles) Rel(p string) (string, error) {
 func TestOverhaulInAShallowClone(t *testing.T) {
 	x, _, g, _, _ := retroWorld(t)
 	for _, on := range []bool{false, true} {
-		g.SetShallow(on)
+		g.SetCut(map[bool]string{true: "shallow"}[on])
 		if r := mustRetro(t, x, Ask{Overhaul: true}).Report; names(r.NotChecked, "the whole churn") != on {
 			t.Errorf("shallow %v: not checked: %+v", on, r.NotChecked)
 		}

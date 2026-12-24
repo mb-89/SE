@@ -325,6 +325,8 @@ type IO struct {
 	// (CK5.6). The folder is the root; it need not be there yet. nil where the caller hands none.
 	Folder     func(dir string) Files
 	Repository func(dir string) VersionControl
+	// Origin gives owner/name of the GitHub origin of the repository in the folder dir, "" for none; nil where the caller hands none.
+	Origin func(dir string) (string, error)
 	// Refused hears each door that a manifest does not name (se/internal/gate); nil: nobody does.
 	Refused func(error)
 	// Calls are the calls the elements offer each other (package api), built once by `se` main's app.

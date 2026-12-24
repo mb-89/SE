@@ -30,7 +30,7 @@ func TestRealAKeptGoListIsThatOfGo(t *testing.T) {
 	if os.Getenv("SE_REAL") != "1" {
 		t.Skip("real module: set SE_REAL=1")
 	}
-	top, home := vcs.Top(t.TempDir()), t.TempDir()
+	top, home := vcs.At(t.TempDir()).Dir, t.TempDir()
 	env := []string{"HOME=" + home, "GIT_CONFIG_GLOBAL=" + filepath.Join(home, "none"), "GIT_CONFIG_NOSYSTEM=1", "GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@example.invalid",
 		"GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@example.invalid"}
 	git := func(args ...string) {

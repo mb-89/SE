@@ -68,7 +68,11 @@ func (r *Real) Outgoing(remote, ref string, most int, wanted func(string) bool) 
 		args = append(args, "--not") // back to what counts
 	}
 	args = append(args, "--end-of-options", cmp.Or(ref, "HEAD"))
-	log, err := r.gitMost(most, append(args, "--")...)
+	o := &capped{most: most}
+	log, err := r.gitTo(o, nil, []string{"-c", "core.quotePath=false"}, "", append(args, "--")...)
+	if o.full {
+		err = sio.ErrTooMuch
+	}
 	if err != nil {
 		return addresses, nil, err
 	}
@@ -90,7 +94,7 @@ func (r *Real) pushAddresses(remote string) (addresses, known []string, err erro
 		return nil, nil, err
 	}
 	at := map[string][]string{}
-	for _, l := range gitwords.Lines(out) {
+	for _, l := range lines(out) {
 		name, address, _ := strings.Cut(l, "\t")
 		if address, ok := strings.CutSuffix(address, " (push)"); ok {
 			at[name] = append(at[name], address)
@@ -127,16 +131,6 @@ func (c config) plainURLs(remote string) []string {
 		}
 	}
 	return slices.Clone(urls)
-}
-
-// gitMost is git for an answer of at most so many bytes: more gives sio.ErrTooMuch, and git ends.
-func (r *Real) gitMost(most int, args ...string) (string, error) {
-	o := &capped{most: most}
-	out, err := r.gitTo(o, nil, []string{"-c", "core.quotePath=false"}, "", args...)
-	if o.full {
-		return "", sio.ErrTooMuch
-	}
-	return out, err
 }
 
 var hunkHead = regexp.MustCompile(`^(@@+) .*\+(\d+)(?:,\d+)? @@`)
@@ -212,19 +206,12 @@ func (f *Fake) Outgoing(remote, ref string, most int, wanted func(string) bool) 
 	there := map[string]bool{}
 	rs, _ := f.Remotes()
 	for _, r := range rs {
-		if r.URL != address {
-			continue
-		}
-		for _, tip := range f.under("refs/remotes/" + r.Name + "/") {
-			for c := range f.ancestors(tip) {
-				there[c] = true
-			}
+		if r.URL == address {
+			maps.Copy(there, f.reached("refs/remotes/"+r.Name+"/"))
 		}
 	}
 	ids := f.ancestors(id)
-	for c := range there {
-		delete(ids, c)
-	}
+	maps.DeleteFunc(ids, func(c string, _ bool) bool { return there[c] })
 	var out []sio.Sent
 	size := 0
 	if text, ok := f.tagged[strings.TrimPrefix(ref, "refs/tags/")]; ok {

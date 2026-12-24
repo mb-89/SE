@@ -79,6 +79,7 @@ func modules(dir string, env map[string]string, opened *[]*vcs.Real) sio.IO {
 		Own:      own,
 		Env:      env,
 		Dir:      dir,
+		Origin:   func(d string) (string, error) { return sio.Origin(&vcs.Real{Dir: d}) },
 		Temp:     os.TempDir(),
 		At:       func(d string) sio.IO { return modules(d, env, opened) },
 		Answers:  localdoor.Answers,
