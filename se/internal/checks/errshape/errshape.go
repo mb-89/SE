@@ -267,15 +267,7 @@ func (s *source) answers(t *ast.FuncType, body *ast.BlockStmt) {
 			if len(n.Results) != 2 {
 				break
 			}
-			c, ok := n.Results[1].(*ast.CallExpr)
-			if !ok {
-				break
-			}
-			fn, ok := c.Fun.(*ast.SelectorExpr)
-			if !ok {
-				break
-			}
-			if x, ok := fn.X.(*ast.Ident); ok && (s.imports[x.Name] == "errors" && fn.Sel.Name == "New" || s.imports[x.Name] == "fmt" && fn.Sel.Name == "Errorf") {
+			if c, ok := n.Results[1].(*ast.CallExpr); ok && (s.is(c.Fun, "errors", "New") || s.is(c.Fun, "fmt", "Errorf")) {
 				s.place(n, "the answer is a Go error with no ID", "answer with msg.Refuse; for a new error, "+Register)
 			}
 		}

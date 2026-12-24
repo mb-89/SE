@@ -769,22 +769,24 @@ func issueRefs(rule string) func(x sio.IO, _ *checkRun, p string, b []byte) []Fi
 
 // noUsers is chk-029: a contract that no element uses.
 func noUsers(_ sio.IO, _ *checkRun, _ string, b []byte) []Finding {
-	var doc struct {
-		Contracts map[string]struct {
-			Users []string `json:"users"`
-		} `json:"contracts"`
-	}
-	if json.Unmarshal(b, &doc) != nil {
-		return nil
-	}
 	var out []Finding
-	for _, id := range slices.Sorted(maps.Keys(doc.Contracts)) {
-		if len(doc.Contracts[id].Users) == 0 {
+	contracts := contractsIn[struct{ Users []string }](b)
+	for _, id := range slices.Sorted(maps.Keys(contracts)) {
+		if len(contracts[id].Users) == 0 {
 			out = append(out, Finding{Line: lineOf(b, `"`+id+`"`), Cause: id + " has no users",
 				Remedy: "name the elements that use " + id + " in its users, or remove " + id})
 		}
 	}
 	return out
+}
+
+// contractsIn gives what C reads of each contract of a contracts.json, by its ID; none for a file that does not read so.
+func contractsIn[C any](b []byte) map[string]C {
+	var doc struct{ Contracts map[string]C }
+	if json.Unmarshal(b, &doc) != nil {
+		return nil
+	}
+	return doc.Contracts
 }
 
 // lineOf is the line of the first s in b, or 0.

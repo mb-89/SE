@@ -28,29 +28,22 @@ const Instance = sentinelname.ModuleName
 // Calls are the calls E6 offers (C05): report_finding, resolve_finding, and open_findings {rule}: the open findings
 // of the rule, every open finding for none (the read of se findings --open).
 func Calls() map[string]func(x sio.IO, args json.RawMessage) (any, error) {
+	of := func(do func(x sio.IO, f Finding) (any, error)) func(sio.IO, json.RawMessage) (any, error) {
+		return func(x sio.IO, args json.RawMessage) (any, error) {
+			var f Finding
+			if err := json.Unmarshal(args, &f); err != nil {
+				return nil, err
+			}
+			return do(x, f)
+		}
+	}
 	return map[string]func(x sio.IO, args json.RawMessage) (any, error){
-		"E6.report_finding": func(x sio.IO, args json.RawMessage) (any, error) {
-			var f Finding
-			if err := json.Unmarshal(args, &f); err != nil {
-				return nil, err
-			}
-			return nil, ReportFinding(x, f)
-		},
-		"E6.resolve_finding": func(x sio.IO, args json.RawMessage) (any, error) {
-			var f Finding
-			if err := json.Unmarshal(args, &f); err != nil {
-				return nil, err
-			}
-			return nil, Resolve(x, f.Rule, f.Path)
-		},
-		"E6.open_findings": func(x sio.IO, args json.RawMessage) (any, error) {
-			var a struct{ Rule string }
-			if err := json.Unmarshal(args, &a); err != nil {
-				return nil, err
-			}
+		"E6.report_finding":  of(func(x sio.IO, f Finding) (any, error) { return nil, ReportFinding(x, f) }),
+		"E6.resolve_finding": of(func(x sio.IO, f Finding) (any, error) { return nil, Resolve(x, f.Rule, f.Path) }),
+		"E6.open_findings": of(func(x sio.IO, a Finding) (any, error) {
 			o, err := openAt(x, a.Rule)
 			return slices.DeleteFunc(o.Findings, func(f Finding) bool { return a.Rule != "" && f.Rule != a.Rule }), err
-		},
+		}),
 	}
 }
 
@@ -244,7 +237,7 @@ func Blocking(x sio.IO, changed []string) (Report, error) {
 			continue
 		}
 		if _, err := x.Files.Read(f.Path); mine && errors.Is(err, sio.ErrNotFound) {
-			if err := keepFindings(x, f.Path, nil, nil); err != nil {
+			if err := keepAll(x, []keptFile{{p: f.Path}}, false); err != nil {
 				return r, err
 			}
 			continue
@@ -287,9 +280,6 @@ func Apply(x sio.IO, fs []Finding) error { return apply(x, x.Harness.Caller(x.En
 // InForce gives fs at the levels in force in the chat (rule.<id>), as Apply keeps them, for a finding that is told and
 // not kept; one of a rule that is off is left out.
 func InForce(x sio.IO, fs []Finding) []Finding {
-	if len(fs) == 0 {
-		return nil
-	}
 	in, _ := split(x, fs)
 	return in
 }
@@ -388,7 +378,11 @@ func Findings(x sio.IO, args []string) cli.Answer {
 		head += " (" + strings.Join(counts, ", ") + ")"
 	}
 	head += leftOut(len(o.Left))
-	said := append(append([]string{head}, leftLines(o.Left)...), lines(o.Findings)...)
+	said := []string{head}
+	for _, f := range o.Left { // the rules that the check of the whole tree left out
+		said = append(said, f.Rule+" "+f.Cause+"; remedy: "+f.Remedy)
+	}
+	said = append(said, lines(o.Findings)...)
 	for _, f := range off {
 		said = append(said, f.Line())
 	}
@@ -590,16 +584,6 @@ func critical(x sio.IO) ([]Finding, error) {
 		}
 	}
 	return out, nil
-}
-
-// keepFindings puts found in the open findings in place of the open findings of path p by the rules ids; ids nil stands
-// for every rule.
-func keepFindings(x sio.IO, p string, ids []string, found []Finding) error {
-	shaped, err := ShapeAll(found)
-	if err != nil {
-		return err
-	}
-	return keepAll(x, []keptFile{{p: p, ids: ids, shaped: shaped}}, false)
 }
 
 // keepAll puts the findings of each entry of ks in place of the entry's earlier ones, with one change per set. whole is

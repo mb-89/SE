@@ -85,26 +85,17 @@ var (
 	commentAt = regexp.MustCompile(`(?m)^\s*(?://|#|--|/?\*)\s*((?i:traces|serves)):\s*(.+?)\s*(?:\*/)?\s*$`)
 )
 
-// item is the front matter of a Markdown item (C30): id, kind, state, template, and what it traces to (`traces` or `serves`, D2).
+// item is the front matter of a Markdown item (C30), and what it traces to (`traces` or `serves`, D2).
 type item struct {
-	id, kind, state, template string
-	traces                    []string
+	keys   map[string]string
+	traces []string
 }
 
 // itemOf reads the front matter of a Markdown file; false when it is no item (vc.ItemID).
 func itemOf(b []byte) (item, bool) {
-	var it item
+	it := item{keys: map[string]string{}}
 	for k, v := range vc.FrontKeys(b) {
-		switch k {
-		case "id":
-			it.id = v
-		case "kind":
-			it.kind = v
-		case "state":
-			it.state = v
-		case "template":
-			it.template = v
-		case "traces", "serves":
+		if it.keys[k] = v; k == "traces" || k == "serves" {
 			it.traces = append(it.traces, wstate.List(v)...)
 		}
 	}
@@ -266,10 +257,10 @@ func (t *checkRun) document(p string) string {
 func tracesOf(p string, b []byte) (name string, to []string) {
 	if path.Ext(p) == ".md" {
 		it, ok := itemOf(b)
-		if !ok || it.kind == "story" || it.state == "backlogged" || items.IsRaid(it.template) { // a risk serves nothing
+		if !ok || it.keys["kind"] == "story" || it.keys["state"] == "backlogged" || items.IsRaid(it.keys["template"]) { // a risk serves nothing
 			return "", nil
 		}
-		return it.id, it.traces
+		return it.keys["id"], it.traces
 	}
 	return p, servedBy(b)
 }
@@ -409,25 +400,22 @@ func staleSuite(x sio.IO, t *checkRun, p string, _ []byte) []Finding {
 // untested is chk-035 (C17, F39): each contract use and error of the project's contracts that no test names in a
 // comment line `serves: <C..>.u<n>`.
 func untested(_ sio.IO, t *checkRun, _ string, b []byte) []Finding {
-	var doc struct {
-		Contracts map[string]struct{ Uses, Errors []string } `json:"contracts"`
-	}
-	if json.Unmarshal(b, &doc) != nil {
+	contracts := contractsIn[struct{ Uses, Errors []string }](b)
+	if contracts == nil {
 		return nil
 	}
 	served := t.serves()
 	var out []Finding
-	for _, id := range slices.Sorted(maps.Keys(doc.Contracts)) {
-		c := doc.Contracts[id]
-		for _, l := range []struct {
-			kind string
-			n    int
-		}{{"u", len(c.Uses)}, {"e", len(c.Errors)}} {
-			for n := 1; n <= l.n; n++ {
-				if u := fmt.Sprintf("%s.%s%d", id, l.kind, n); !served[u] {
-					out = append(out, Finding{Line: lineOf(b, `"`+id+`"`), Cause: u + " has no test",
-						Remedy: "add a test with the comment line serves: " + u})
-				}
+	for _, id := range slices.Sorted(maps.Keys(contracts)) {
+		c := contracts[id]
+		for n := range len(c.Uses) + len(c.Errors) {
+			u := fmt.Sprintf("%s.u%d", id, n+1)
+			if k := n - len(c.Uses); k >= 0 {
+				u = fmt.Sprintf("%s.e%d", id, k+1)
+			}
+			if !served[u] {
+				out = append(out, Finding{Line: lineOf(b, `"`+id+`"`), Cause: u + " has no test",
+					Remedy: "add a test with the comment line serves: " + u})
 			}
 		}
 	}

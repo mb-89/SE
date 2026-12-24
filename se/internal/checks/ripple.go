@@ -218,11 +218,11 @@ func looksFrom(x sio.IO, ref, head string) (string, error) {
 	var said []string
 	if len(cs) > 0 {
 		first := cs[len(cs)-1]
-		if v := first.Trailers.Get(state.LookLine); v != state.Here {
-			said = append(said, v)
-		} else {
+		v := first.Trailers.Get(state.LookLine)
+		if v == state.Here {
 			return first.ID, nil
 		}
+		said = append(said, v)
 	}
 	b, err := x.Files.Read(lineFile)
 	if err != nil && !errors.Is(err, sio.ErrNotFound) {
@@ -851,18 +851,14 @@ func giveWord(x sio.IO, open []Look, what, message string, tr sio.Trailers, by, 
 	if err != nil {
 		return cli.Fail(errid.ChecksTraceUnread, "cannot read the open looks ("+err.Error()+")", "se check --trace")
 	}
-	did := looksOf(closedOf(open, left)) + " closed"
+	closed := slices.DeleteFunc(slices.Clone(open), func(o Look) bool {
+		return slices.ContainsFunc(left, func(l Look) bool { return l.At.ID == o.At.ID && l.On.ID == o.On.ID })
+	})
+	did := looksOf(len(closed)) + " closed"
 	if by == "agent" {
 		did = "prepared for the person"
 	}
 	return cli.Result(what + ": " + did + "; " + openLine(left)).Report(lookFindings(left, slices.Concat(open, left))...)
-}
-
-// closedOf gives how many looks of open are not in left.
-func closedOf(open, left []Look) int {
-	return len(slices.DeleteFunc(slices.Clone(open), func(o Look) bool {
-		return slices.ContainsFunc(left, func(l Look) bool { return l.At.ID == o.At.ID && l.On.ID == o.On.ID })
-	}))
 }
 
 // yesOption is the option of se fits with which the person takes what an agent prepared.

@@ -102,12 +102,14 @@ func directs(gomod []byte) []string {
 	return out
 }
 
-// change is what go mod tidy does to the requirement of one module.
-type change struct {
-	module      string
-	gone, added bool // a line of the module goes, a line comes
-	indirect    bool // the line that comes (or the one that goes, with no new one) is marked indirect
-}
+// change is what go mod tidy does to the requirement of one module: how it is marked in the line that goes and in the one that comes,
+// "" for no such line.
+type change struct{ module, was, is string }
+
+const (
+	direct   = "direct"
+	indirect = "indirect"
+)
 
 // Tidy runs `go mod tidy -diff` through the programs door p, which stands in the module's folder, and gives one
 // chk-007 finding for each module whose requirement it would remove, add or re-mark. Go runs sealed, so the module
@@ -140,9 +142,7 @@ func Tidy(p sio.Programs, env map[string]string) ([]msg.Finding, error) {
 }
 
 // changes reads the +/- lines of the diff of go.mod, one change for each module, in the order of the diff.
-func changes(diff string) []change {
-	var order []string
-	by := map[string]*change{}
+func changes(diff string) (out []change) {
 	for _, l := range strings.Split(diff, "\n") {
 		if strings.HasPrefix(l, "---") || strings.HasPrefix(l, "+++") || len(l) < 2 || (l[0] != '-' && l[0] != '+') {
 			continue
@@ -155,44 +155,35 @@ func changes(diff string) []change {
 		if f[0] == "require" {
 			f = f[1:]
 		}
-		c := by[f[0]]
-		if c == nil {
-			c = &change{module: f[0]}
-			by[f[0]] = c
-			order = append(order, f[0])
+		i := slices.IndexFunc(out, func(c change) bool { return c.module == f[0] })
+		if i < 0 {
+			i, out = len(out), append(out, change{module: f[0]})
 		}
-		ind := strings.HasPrefix(strings.TrimSpace(comment), "indirect")
+		mark := direct
+		if strings.HasPrefix(strings.TrimSpace(comment), indirect) {
+			mark = indirect
+		}
 		if l[0] == '-' {
-			c.gone = true
-			if !c.added {
-				c.indirect = ind
-			}
+			out[i].was = mark
 		} else {
-			c.added, c.indirect = true, ind
+			out[i].is = mark
 		}
-	}
-	out := make([]change, 0, len(order))
-	for _, m := range order {
-		out = append(out, *by[m])
 	}
 	return out
 }
 
 func tidyFinding(c change) msg.Finding {
-	var cause, remedy string
+	remedy := "run go mod tidy, or drop the import that is not needed"
+	var cause string
 	switch {
-	case c.gone && c.added && c.indirect:
-		cause = c.module + " is required directly, but only a module it brings uses it: it must be marked indirect"
-	case c.gone && c.added:
-		cause = c.module + " is marked indirect, but SE's own code imports it: it is direct"
-	case c.gone:
-		cause = c.module + " is unused: nothing in SE imports it"
-	default:
+	case c.is == "":
+		cause, remedy = c.module+" is unused: nothing in SE imports it", "run go mod tidy to drop "+c.module+" from go.mod"
+	case c.was == "":
 		cause = c.module + " is missing from go.mod: SE's code needs it"
-	}
-	remedy = "run go mod tidy, or drop the import that is not needed"
-	if c.gone && !c.added {
-		remedy = "run go mod tidy to drop " + c.module + " from go.mod"
+	case c.is == indirect:
+		cause = c.module + " is required directly, but only a module it brings uses it: it must be marked indirect"
+	default:
+		cause = c.module + " is marked indirect, but SE's own code imports it: it is direct"
 	}
 	return shape.New(TidyRule, "error", goMod, 0, c.module, cause, "go mod tidy leaves go.mod as it is", remedy)
 }

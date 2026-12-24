@@ -64,12 +64,6 @@ func wiring() map[string][]string {
 	}
 }
 
-// hit is one break in a file.
-type hit struct {
-	line                       int
-	cause, expectation, remedy string
-}
-
 // Imports gives an error finding for each reach of the outside world outside the doors (AT1.5): an import of B2
 // outside a door or a main, a use of os, os/signal or syscall in a main beyond wiring, a read of the clock outside a
 // door, and an import of test support by code outside it. fsys is the module's top folder. Test files and the
@@ -79,9 +73,7 @@ func Imports(fsys fs.FS) ([]msg.Finding, error) {
 	module := moduleName(fsys)
 	var out []msg.Finding
 	err := walkGo(fsys, "the import check", func(fset *token.FileSet, p string, f *ast.File) {
-		for _, h := range breaks(fset, f, p, module) {
-			out = append(out, shape.New(ImportRule, "error", p, h.line, "", h.cause, h.expectation, h.remedy))
-		}
+		out = append(out, breaks(fset, f, p, module)...)
 	})
 	return out, err
 }
@@ -97,18 +89,19 @@ func moduleName(fsys fs.FS) string {
 	return "se"
 }
 
-// breaks gives the breaks of the parsed file f at p.
-func breaks(fset *token.FileSet, f *ast.File, p, module string) []hit {
-	line := func(n ast.Node) int { return fset.Position(n.Pos()).Line }
+// breaks gives a finding for each break of the parsed file f at p.
+func breaks(fset *token.FileSet, f *ast.File, p, module string) (out []msg.Finding) {
+	hit := func(n ast.Node, cause, expectation, remedy string) {
+		out = append(out, shape.New(ImportRule, "error", p, fset.Position(n.Pos()).Line, "", cause, expectation, remedy))
+	}
 	support := slices.ContainsFunc(testSupport(), func(dir string) bool { return strings.HasPrefix(p, dir) })
-	var out []hit
 	for _, im := range f.Imports {
 		ip, _ := strconv.Unquote(im.Path.Value)
 		for _, dir := range testSupport() {
 			if !support && strings.HasPrefix(ip+"/", module+"/"+dir) {
-				out = append(out, hit{line(im), p + " imports the test support " + ip,
+				hit(im, p+" imports the test support "+ip,
 					"only test code and test support import test support, so it is never in a program SE ships (AT1.5 B4)",
-					"move the code it needs out of test support, or move this code into a _test.go file"})
+					"move the code it needs out of test support, or move this code into a _test.go file")
 			}
 		}
 	}
@@ -126,9 +119,9 @@ func breaks(fset *token.FileSet, f *ast.File, p, module string) []hit {
 		_, wires := wiring()[ip]
 		if ip == "time" || (main && wires) {
 			if local == "." || local == "_" {
-				out = append(out, hit{line(im), p + " imports " + strconv.Quote(ip) + " as " + local +
-					", which hides its uses", "the uses of " + ip + " are named, so the check sees them",
-					"import " + strconv.Quote(ip) + " by its name"})
+				hit(im, p+" imports "+strconv.Quote(ip)+" as "+local+
+					", which hides its uses", "the uses of "+ip+" are named, so the check sees them",
+					"import "+strconv.Quote(ip)+" by its name")
 				continue
 			}
 			names[local] = ip
@@ -139,8 +132,8 @@ func breaks(fset *token.FileSet, f *ast.File, p, module string) []hit {
 			if main {
 				exp = "a main only wires doors; " + exp
 			}
-			out = append(out, hit{line(im), p + " imports " + strconv.Quote(ip) + " and so reaches " + what, exp,
-				"use " + door})
+			hit(im, p+" imports "+strconv.Quote(ip)+" and so reaches "+what, exp,
+				"use "+door)
 		}
 	}
 	ast.Inspect(f, func(n ast.Node) bool {
@@ -160,16 +153,16 @@ func breaks(fset *token.FileSet, f *ast.File, p, module string) []hit {
 			if main {
 				exp = "a main only wires doors; " + exp
 			}
-			out = append(out, hit{line(s), p + " reads the system clock with time." + s.Sel.Name, exp,
-				"take a sio.Clock and call it"})
+			hit(s, p+" reads the system clock with time."+s.Sel.Name, exp,
+				"take a sio.Clock and call it")
 		case ip != "time" && !slices.Contains(wiring()[ip], s.Sel.Name):
-			out = append(out, hit{line(s), p + " uses " + x.Name + "." + s.Sel.Name + " in a main",
-				"a main only wires doors: arguments, standard streams, environment, working folder, signals, exit " +
-					"(AT1.5 B10)", "move the work behind a door in se/" + DoorFolder + " and call it"})
+			hit(s, p+" uses "+x.Name+"."+s.Sel.Name+" in a main",
+				"a main only wires doors: arguments, standard streams, environment, working folder, signals, exit "+
+					"(AT1.5 B10)", "move the work behind a door in se/"+DoorFolder+" and call it")
 		}
 		return true
 	})
-	slices.SortStableFunc(out, func(a, b hit) int { return a.line - b.line })
+	slices.SortStableFunc(out, func(a, b msg.Finding) int { return a.Line - b.Line })
 	return out
 }
 

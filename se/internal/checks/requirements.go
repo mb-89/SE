@@ -66,13 +66,6 @@ func testsIn(p string, b []byte) []ServingTest {
 			i = s.end - 1
 		}
 	}
-	if len(tests) == 0 {
-		var all []string
-		for _, i := range slices.Sorted(maps.Keys(marked)) {
-			all = append(all, marked[i]...)
-		}
-		return []ServingTest{{ID: p, Serves: all, Hash: hashOf(string(b))}}
-	}
 	inTest := func(i int) bool {
 		return slices.ContainsFunc(tests, func(s span) bool { return i >= s.from && i < s.end })
 	}
@@ -81,6 +74,9 @@ func testsIn(p string, b []byte) []ServingTest {
 		if !inTest(i) {
 			file = append(file, marked[i]...)
 		}
+	}
+	if len(tests) == 0 {
+		return []ServingTest{{ID: p, Serves: file, Hash: hashOf(string(b))}}
 	}
 	parts := chunks(lines, inTest)
 	var out []ServingTest
@@ -128,14 +124,14 @@ func testSpan(p string, lines []string, at, indent int, name string) span {
 	depth := func(l string) int { return len(l) - len(strings.TrimLeft(l, " \t")) }
 	for s.from > 0 {
 		l := strings.TrimSpace(lines[s.from-1])
-		if depth(lines[s.from-1]) != indent || l == "" || !slices.ContainsFunc([]string{"//", "#", "@", "*", "/*"}, func(m string) bool { return strings.HasPrefix(l, m) }) {
-			if d := decorator(lines, s.from, indent, depth); d >= 0 {
-				s.from = d
-				continue
-			}
+		next := s.from - 1
+		if depth(lines[next]) != indent || !slices.ContainsFunc([]string{"//", "#", "@", "*", "/*"}, func(m string) bool { return strings.HasPrefix(l, m) }) {
+			next = decorator(lines, s.from, indent, depth)
+		}
+		if next < 0 {
 			break
 		}
-		s.from--
+		s.from = next
 	}
 	python := path.Ext(p) == ".py"
 	if !python && strings.HasSuffix(strings.TrimRight(lines[at], "; \t"), map[bool]string{true: "}", false: ")"}[path.Ext(p) == ".go"]) {
@@ -146,14 +142,13 @@ func testSpan(p string, lines []string, at, indent int, name string) span {
 		if strings.TrimSpace(l) == "" || depth(l) > indent {
 			continue
 		}
-		closes := strings.ContainsAny(l[indent:indent+1], ")]}")
-		if closes && !python {
+		if len(l) > indent && strings.ContainsAny(l[indent:indent+1], ")]}") {
+			if python {
+				continue
+			}
 			s.end++
-			break
 		}
-		if !closes {
-			break
-		}
+		break
 	}
 	for s.end > at+1 && strings.TrimSpace(lines[s.end-1]) == "" {
 		s.end--

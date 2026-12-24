@@ -51,10 +51,10 @@ var (
 	abbrev = regexp.MustCompile(`(?i)(?:\b(?:cf|e\.g|i\.e|vs|etc|approx|no)|\b[a-z])\.$`)
 )
 
-// unit is one thing to read: a sentence, a list item or a table cell, with the lines its characters come from.
+// unit is one thing to read: a sentence, a list item or a table cell. Its text keeps the ends of its lines, and line is the first one.
 type unit struct {
-	text  string
-	lines []int // lines[i] is the line of text[i]
+	text string
+	line int
 }
 
 // Check gives the findings of the Markdown file p with the content data, in the order of their lines. Front
@@ -72,7 +72,7 @@ func Check(p string, data []byte) []msg.Finding {
 		if rule == "" {
 			continue
 		}
-		line := u.lines[loc[0][1]-1] // the line where the reference ends
+		line := u.line + strings.Count(u.text[:loc[0][1]], "\n") // the line where the reference ends
 		f := shape.New(rule, "warning", p, line, "", cause, expectation, remedy)
 		if seen[f.ID] {
 			continue
@@ -88,7 +88,7 @@ func Check(p string, data []byte) []msg.Finding {
 func judge(u unit, loc [][]int) (rule, cause string) {
 	first := u.text[loc[0][0]:loc[0][1]]
 	masked, bare := mask(u.text, loc)
-	sentence := strings.TrimSpace(u.text)
+	sentence := strings.TrimSpace(strings.ReplaceAll(u.text, "\n", " "))
 	if deferral.MatchString(masked) {
 		return Defers, fmt.Sprintf("the sentence %q sends the reader to %s", clip(sentence), first)
 	}
@@ -158,10 +158,11 @@ func clip(s string) string {
 func units(doc string) []unit {
 	lines := strings.Split(strings.ReplaceAll(doc, "\r\n", "\n"), "\n")
 	var out []unit
-	var block []unit // the lines of the paragraph that is open, as units of one line
+	var block []string // the lines of the paragraph that is open
+	first := 0         // and the number of its first one
 	flush := func() {
 		if len(block) > 0 {
-			out = append(out, sentences(join(block))...)
+			out = append(out, sentences(unit{strings.Join(block, "\n"), first})...)
 		}
 		block = nil
 	}
@@ -188,7 +189,9 @@ func units(doc string) []unit {
 			if body != l || heading.MatchString(l) {
 				flush()
 			}
-			block = append(block, unit{text: strings.TrimSpace(body), lines: fill(len(strings.TrimSpace(body)), n)})
+			if block = append(block, strings.TrimSpace(body)); len(block) == 1 {
+				first = n
+			}
 		}
 	}
 	flush()
@@ -206,14 +209,6 @@ func strip(l string) string {
 	return mdLink.ReplaceAllString(l, "$1")
 }
 
-func fill(n, line int) []int {
-	out := make([]int, n)
-	for i := range out {
-		out[i] = line
-	}
-	return out
-}
-
 // cells gives the cells of a table row at line n; the separator row gives none.
 func cells(t string, n int) []unit {
 	var out []unit
@@ -222,41 +217,27 @@ func cells(t string, n int) []unit {
 		if strings.Trim(c, "-: ") == "" {
 			continue
 		}
-		out = append(out, unit{text: c, lines: fill(len(c), n)})
+		out = append(out, unit{c, n})
 	}
 	return out
-}
-
-// join makes one unit of the lines of a paragraph.
-func join(b []unit) unit {
-	var u unit
-	for i, x := range b {
-		if i > 0 {
-			u.text += " "
-			u.lines = append(u.lines, x.lines[0])
-		}
-		u.text += x.text
-		u.lines = append(u.lines, x.lines...)
-	}
-	return u
 }
 
 // sentences cuts a unit at each full stop, question mark or exclamation mark that ends a sentence.
 func sentences(u unit) []unit {
 	var out []unit
 	from := 0
-	for i := 0; i < len(u.text); i++ {
-		c := u.text[i]
-		if (c == '.' || c == '!' || c == '?') && (i+1 == len(u.text) || u.text[i+1] == ' ') &&
+	add := func(to int) {
+		out = append(out, unit{u.text[from:to], u.line + strings.Count(u.text[:from], "\n")})
+		from = to
+	}
+	for i := range len(u.text) {
+		if strings.ContainsRune(".!?", rune(u.text[i])) && (i+1 == len(u.text) || strings.ContainsRune(" \n", rune(u.text[i+1]))) &&
 			!abbrev.MatchString(u.text[from:i+1]) {
-			out = append(out, slice(u, from, i+1))
-			from = i + 1
+			add(i + 1)
 		}
 	}
 	if from < len(u.text) {
-		out = append(out, slice(u, from, len(u.text)))
+		add(len(u.text))
 	}
 	return out
 }
-
-func slice(u unit, a, b int) unit { return unit{text: u.text[a:b], lines: u.lines[a:b]} }
