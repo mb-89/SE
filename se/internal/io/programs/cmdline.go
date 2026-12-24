@@ -98,11 +98,7 @@ func ChildEnv(base []string, hub map[string]string) []string {
 	if len(hub) == 0 {
 		return base
 	}
-	out := slices.DeleteFunc(slices.Clone(base), func(kv string) bool {
-		k, _, _ := strings.Cut(kv, "=")
-		_, ok := hub[k]
-		return ok
-	})
+	out := without(base, func(k string) bool { _, ok := hub[k]; return ok })
 	for _, k := range slices.Sorted(maps.Keys(hub)) {
 		out = append(out, k+"="+hub[k])
 	}

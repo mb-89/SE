@@ -66,14 +66,14 @@ func (r Real) rules() Rules {
 			r.Repo = filepath.ToSlash(abs)
 		}
 	}
-	r.Rules.real = realPath
+	r.Rules.real = RealPath
 	return r.Rules
 }
 
-// realPath gives the absolute path p with its symbolic links resolved and, on Windows, its short 8.3 names made
+// RealPath gives the absolute path p with its symbolic links resolved and, on Windows, its short 8.3 names made
 // long (CI1.5): the longest part of it that exists is resolved, and the rest (a file not written yet) is added as it
 // is. A link to a target that does not exist yet leads there all the same (up to 40 such links, as the disk allows).
-func realPath(p string) string {
+func RealPath(p string) string {
 	dir, rest := long(filepath.FromSlash(p)), ""
 	for links := 0; ; {
 		if d, err := filepath.EvalSymlinks(dir); err == nil {

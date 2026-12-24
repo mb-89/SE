@@ -24,13 +24,7 @@ const node = "node"
 // Script: see sio.Programs.
 func (r Real) Script(file string, args []string, stdin io.Reader, stdout, stderr io.Writer) (int, error) {
 	c, err := r.script(file, args)
-	if err != nil {
-		return 0, err
-	}
-	c.Dir = "" // the caller's own folder, as without SE: a file that the caller names is found
-	c.Stdin, c.Stdout, c.Stderr = stdin, stdout, stderr
-	c.WaitDelay = time.Second // a reader that is no file may give nothing more, and hold the end of the program
-	return exitOf(c.Run())
+	return handOver(c, err, stdin, stdout, stderr)
 }
 
 // script gives the command node <file> args for the file of the project.
@@ -208,7 +202,7 @@ func (p *running) end() error {
 	return p.cmd.Wait() // it waits for the error stream too
 }
 
-// tail keeps the last lines of an error stream.
+// tail keeps the end of an error stream, 8 KB at the least.
 type tail struct {
 	mu  sync.Mutex
 	buf []byte
@@ -224,9 +218,25 @@ func (t *tail) Write(b []byte) (int, error) {
 	return len(b), nil
 }
 
-func (t *tail) String() string {
+func (t *tail) lines() []string {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	ls := strings.Split(strings.TrimSpace(string(t.buf)), "\n")
+	return strings.Split(strings.TrimSpace(string(t.buf)), "\n")
+}
+
+func (t *tail) String() string {
+	ls := t.lines()
 	return strings.TrimSpace(strings.Join(ls[max(len(ls)-saidLines, 0):], "\n"))
+}
+
+// last gives what the program said at its end: the line of a panic or a fatal error, else the last line that is not
+// empty.
+func (t *tail) last() string {
+	ls := t.lines()
+	for _, l := range ls {
+		if strings.HasPrefix(l, "panic: ") || strings.HasPrefix(l, "fatal error: ") {
+			return strings.TrimSpace(l)
+		}
+	}
+	return strings.TrimSpace(ls[len(ls)-1])
 }

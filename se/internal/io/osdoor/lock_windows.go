@@ -16,21 +16,21 @@ const (
 
 // Lock takes an exclusive LockFileEx lock on the path and waits for it.
 func (Real) Lock(path string) (func(), error) {
-	unlock, _, err := lockFile(path, 0o644, lockExclusive)
+	unlock, _, err := lockFile(path, lockExclusive)
 	return unlock, err
 }
 
 // TryLock takes an exclusive LockFileEx lock on the path at once (LOCKFILE_FAIL_IMMEDIATELY); held is true when
 // another holder has it (HUB1.4 S2).
 func (Real) TryLock(path string) (unlock func(), held bool, err error) {
-	return lockFile(path, 0o600, lockExclusive|lockFailImmediately)
+	return lockFile(path, lockExclusive|lockFailImmediately)
 }
 
-// lockFile opens the path (made with mode) and takes the LockFileEx lock with flags; held: another holder has it.
-func lockFile(path string, mode os.FileMode, flags uintptr) (unlock func(), held bool, err error) {
+// lockFile opens the path (made when it is missing) and takes the LockFileEx lock with flags; held: another holder has it.
+func lockFile(path string, flags uintptr) (unlock func(), held bool, err error) {
 	kernel32 := syscall.NewLazyDLL("kernel32.dll")
 	lockFileEx, unlockFileEx := kernel32.NewProc("LockFileEx"), kernel32.NewProc("UnlockFileEx")
-	f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE, mode)
+	f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE, 0o644)
 	if err != nil {
 		return nil, false, err
 	}

@@ -11,10 +11,10 @@ import (
 func TestLongKeepsTheRest(t *testing.T) {
 	dir := t.TempDir()
 	p := filepath.Join(dir, "not", "written", "yet.txt")
-	if got := filepath.ToSlash(realPath(p)); !strings.HasSuffix(got, "/not/written/yet.txt") {
-		t.Errorf("realPath(%s) = %s; want the rest kept", p, got)
+	if got := filepath.ToSlash(RealPath(p)); !strings.HasSuffix(got, "/not/written/yet.txt") {
+		t.Errorf("RealPath(%s) = %s; want the rest kept", p, got)
 	}
-	if a, b := realPath(long(dir)), realPath(dir); a != b {
+	if a, b := RealPath(long(dir)), RealPath(dir); a != b {
 		t.Errorf("long changed the real path of %s: %s, want %s", dir, a, b)
 	}
 	f := Real{Root: t.TempDir(), Rules: Rules{Temp: filepath.ToSlash(dir)}}

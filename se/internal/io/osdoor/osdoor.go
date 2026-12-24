@@ -20,13 +20,6 @@ import (
 // sys is what an operating system decides: its name, separator, line ending and package manager.
 type sys string
 
-func (s sys) sep() string {
-	if s == "windows" {
-		return `\`
-	}
-	return "/"
-}
-
 func (s sys) join(parts ...string) string {
 	var keep []string
 	for _, p := range parts {
@@ -34,7 +27,10 @@ func (s sys) join(parts ...string) string {
 			keep = append(keep, p)
 		}
 	}
-	return strings.Join(keep, s.sep())
+	if s == "windows" {
+		return strings.Join(keep, `\`)
+	}
+	return strings.Join(keep, "/")
 }
 
 // lines splits on the line ending of the system: \r\n on Windows, \n elsewhere. A last line ending gives no empty line.
@@ -172,9 +168,9 @@ func (f *Fake) Abs(p string) (string, error) {
 	if strings.HasPrefix(p, "/") || (len(p) > 2 && p[1] == ':') {
 		return p, nil
 	}
-	root := map[string]string{"windows": `C:\work`}[f.OS]
-	if root == "" {
-		root = "/work"
+	root := "/work"
+	if f.OS == "windows" {
+		root = `C:\work`
 	}
 	return sys(f.OS).join(root, p), nil
 }
@@ -192,9 +188,9 @@ func (f *Fake) Start(program string, args []string, _ map[string]string, _ strin
 	if len(keys) == 0 {
 		// The fake's own shell answers echo.
 		if sh, flag := sys(f.OS).shell(); program == sh && len(args) == 2 && args[0] == flag && strings.HasPrefix(args[1], "echo ") {
-			end := map[string]string{"windows": "\r\n"}[f.OS]
-			if end == "" {
-				end = "\n"
+			end := "\n"
+			if f.OS == "windows" {
+				end = "\r\n"
 			}
 			return sio.Result{Stdout: strings.TrimPrefix(args[1], "echo ") + end}, nil
 		}

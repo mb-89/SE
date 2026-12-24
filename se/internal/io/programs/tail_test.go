@@ -9,7 +9,7 @@ func TestTheTailNamesThePanic(t *testing.T) {
 		{"fatal error: all goroutines are asleep - deadlock!\n\ngoroutine 1\n", "fatal error: all goroutines are asleep - deadlock!"},
 		{"first\nlast\n\n", "last"}, {"", ""},
 	} {
-		b := &tailBuffer{}
+		b := &tail{}
 		_, _ = b.Write([]byte(c.said))
 		if got := b.last(); got != c.want {
 			t.Errorf("%q: %q; want %q", c.said, got, c.want)

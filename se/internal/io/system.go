@@ -59,7 +59,7 @@ type OS interface {
 	// Lines splits text into lines, without the line ending of the system.
 	Lines(b []byte) ([]string, error)
 	// Install installs a package through the system package manager (winget on Windows, apt on Linux); "git=2.43"
-	// names the version. No package manager: the Refused error of NoManager.
+	// names the version. No package manager: a Refused error (C44 error 1).
 	Install(pkg string) error
 	// Remove removes a package through the system package manager.
 	Remove(pkg string) error
@@ -69,9 +69,6 @@ type OS interface {
 	// Packages gives the packages on the machine with their versions.
 	Packages() (map[string]string, error)
 }
-
-// NoManager is the cause of a package operation on a machine with no system package manager (C44 error 1).
-const NoManager = "no system package manager found (winget or apt)"
 
 // Releases is the source of SE's releases and of the package versions they require (C22).
 type Releases interface {

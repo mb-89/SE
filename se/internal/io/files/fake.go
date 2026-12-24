@@ -292,7 +292,7 @@ func (f *Fake) Mkdir(p string) error {
 	if _, ok := f.m[q]; ok {
 		return &sio.Refused{Msg: q + " is a file"}
 	}
-	for d := q; d != "." && d != "/"; d = parent(d) {
+	for d := q; d != "." && d != "/"; d = path.Dir(d) {
 		f.dirs[d] = true
 	}
 	return nil
@@ -355,15 +355,4 @@ func (f *Fake) Snapshot() map[string][]byte {
 		out[k] = append([]byte(nil), v...)
 	}
 	return out
-}
-
-func parent(p string) string {
-	i := strings.LastIndex(p, "/")
-	if i < 0 {
-		return "."
-	}
-	if i == 0 {
-		return "/"
-	}
-	return p[:i]
 }

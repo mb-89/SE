@@ -54,30 +54,13 @@ func Root(o sio.OS, workspace string) (string, error) {
 	return o.Join(append(base, "se", workspace)...)
 }
 
-// Outside refuses dir when it is repo or lies below it, also through a link. what names the folder in the refusal.
+// Outside refuses dir when it is repo or lies below it, also through a link, and before dir is made. what names the folder in the
+// refusal.
 func Outside(dir, repo, what string) error {
 	if err := outside(filepath.Clean(dir), filepath.Clean(repo), what); err != nil {
 		return err
 	}
-	return outside(resolved(dir), resolved(repo), what)
-}
-
-// resolved gives p with the links of its deepest existing folder resolved, so a link into the repository is seen
-// before any folder is made.
-func resolved(p string) string {
-	p = filepath.Clean(p)
-	var rest []string
-	for {
-		if r, err := filepath.EvalSymlinks(p); err == nil {
-			return filepath.Join(append([]string{r}, rest...)...)
-		}
-		parent := filepath.Dir(p)
-		if parent == p {
-			return filepath.Join(append([]string{p}, rest...)...)
-		}
-		rest = append([]string{filepath.Base(p)}, rest...)
-		p = parent
-	}
+	return outside(files.RealPath(filepath.Clean(dir)), files.RealPath(filepath.Clean(repo)), what)
 }
 
 func outside(dir, repo, what string) error {
@@ -179,28 +162,22 @@ func (r *Real) List() ([]string, error) {
 	return out, nil
 }
 
-// Fake is the door in memory.
+// Fake is the door in memory: the fake of the files door, with the names of this one.
 type Fake struct {
-	mu    sync.Mutex
-	files map[string][]byte
+	files *files.Fake
+	mu    sync.Mutex // guards fail
 	fail  error
 }
 
 // NewFake gives an empty fake.
-func NewFake() *Fake { return &Fake{files: map[string][]byte{}} }
+func NewFake() *Fake { return &Fake{files: files.NewFake(files.Rules{})} }
 
 // Read: see Real.Read.
 func (f *Fake) Read(n string) ([]byte, error) {
 	if err := name(n); err != nil {
 		return nil, err
 	}
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	b, ok := f.files[n]
-	if !ok {
-		return nil, sio.ErrNotFound
-	}
-	return append([]byte(nil), b...), nil
+	return f.files.Read(n)
 }
 
 // Write: see Real.Write.
@@ -213,30 +190,20 @@ func (f *Fake) Write(n string, data []byte) error {
 	if f.fail != nil {
 		return f.fail
 	}
-	f.files[n] = append([]byte(nil), data...)
-	return nil
+	return f.files.Seed(n, data)
 }
 
 // Delete: see Real.Delete.
 func (f *Fake) Delete(n string) error {
-	if err := name(n); err != nil {
-		return err
+	_, err := f.Read(n)
+	if err == nil {
+		f.files.Delete(n)
 	}
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if _, ok := f.files[n]; !ok {
-		return sio.ErrNotFound
-	}
-	delete(f.files, n)
-	return nil
+	return err
 }
 
 // List: see Real.List.
-func (f *Fake) List() ([]string, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	return slices.Sorted(maps.Keys(f.files)), nil
-}
+func (f *Fake) List() ([]string, error) { return slices.Sorted(maps.Keys(f.files.Snapshot())), nil }
 
 // Fail makes each later Write fail with err; nil heals the fake.
 func (f *Fake) Fail(err error) {

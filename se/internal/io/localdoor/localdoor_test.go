@@ -23,11 +23,9 @@ import (
 // door gives a door on port 27190 with the token t and one route "hook" that echoes the name and the role header.
 func door(t *testing.T) *Door {
 	t.Helper()
-	d := New(hookport.Config{Port: 27190, Token: strings.Repeat("ab", 32)})
-	d.Handle("hook", func(name string, body []byte, h func(string) string) []byte {
+	return New(hookport.Config{Port: 27190, Token: strings.Repeat("ab", 32)}, map[string]Route{"hook": func(name string, body []byte, h func(string) string) []byte {
 		return []byte(`{"name":"` + name + `","role":"` + h("X-SE-Role") + `"}`)
-	})
-	return d
+	}})
 }
 
 // postTo sends body to the door d through an in-memory recorder: no socket.
@@ -84,7 +82,7 @@ func TestRefusals(t *testing.T) {
 // It is no use of SE, so it does not touch the idle timer: a session that stands open would keep the hub up for ever.
 func TestTheDoorSaysThatSERuns(t *testing.T) {
 	d, touched := door(t), false
-	d.Touch(func() { touched = true })
+	d.touch = func() { touched = true }
 	for _, c := range []struct {
 		method, host string
 		code         int
@@ -452,7 +450,7 @@ func TestADoorThatEndsLetsItsConnectionsGo(t *testing.T) {
 	if got := ask(); got != "" {
 		t.Errorf("a door at work answers with Connection %q; want the connection kept", got)
 	}
-	d.end()
+	d.ending.Store(true)
 	if got := ask(); got != "close" {
 		t.Errorf("a door that ends answers with Connection %q; want close", got)
 	}

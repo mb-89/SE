@@ -171,9 +171,8 @@ func TestRouteCost(t *testing.T) {
 	const budget, n = 5 * time.Millisecond, 200
 	h := allowingBus(t)
 	tok := strings.Repeat("ab", 32)
-	d := localdoor.New(hookport.Config{Port: 27190, Token: tok})
 	b := Bridge{Env: idEnv(""), At: func(string) (Place, bool) { return Place{Hub: h, Files: barWorld()}, true }}
-	d.Handle("hook", b.Route)
+	d := localdoor.New(hookport.Config{Port: 27190, Token: tok}, map[string]localdoor.Route{"hook": b.Route})
 	ev := pre("Bash", map[string]any{"command": "git status"})
 	call := func() string {
 		r := httptest.NewRequest(http.MethodPost, "/hook/claude", bytes.NewReader(ev))

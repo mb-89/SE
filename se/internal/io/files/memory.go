@@ -117,24 +117,18 @@ func (m *Memory) Beside(name string, make func() any) any {
 
 // Patient gives the files f for a reader that has time: it rather waits a moment than opens a file for nothing. It waits
 // for the kept memory at a start, and for a file that changed just now.
-func Patient(f sio.Files) sio.Files {
-	r, ok := f.(Real)
-	if !ok {
-		return f
-	}
-	r.patient = true
-	return r
-}
+func Patient(f sio.Files) sio.Files { return waits(f, true) }
 
 // Hurried gives the files f for a reader in whose place an agent or a person waits, as after an edit: it opens a file that
 // changed just now, and the next reader opens it once more.
-func Hurried(f sio.Files) sio.Files {
-	r, ok := f.(Real)
-	if !ok {
-		return f
+func Hurried(f sio.Files) sio.Files { return waits(f, false) }
+
+func waits(f sio.Files, patient bool) sio.Files {
+	if r, ok := f.(Real); ok {
+		r.patient = patient
+		return r
 	}
-	r.patient = false
-	return r
+	return f
 }
 
 // place is where the memory of one project is kept.

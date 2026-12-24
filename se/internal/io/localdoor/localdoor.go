@@ -33,31 +33,17 @@ import (
 // header gives a header of the post. Its answer is the JSON body of the reply.
 type Route func(name string, body []byte, header func(key string) string) []byte
 
-// Door is the local door: its config and the routes the modules registered.
+// Door is the local door: its config and the routes that the modules gave. What it has before it serves does not change after.
 type Door struct {
-	mu     sync.RWMutex
 	cfg    hookport.Config
-	routes map[string]Route
-	touch  func()
-	mark   func() string // of Socket; nil: none
-	ending bool          // each answer closes its connection
+	routes map[string]Route // by name: the door hands each post on /<name>/<rest> to it
+	touch  func()           // called on each post that passes the checks of the door: the hub's idle timer (H11); nil: nobody hears
+	mark   func() string    // of Socket; nil: none
+	ending atomic.Bool      // each answer from now on closes its connection
 }
 
-// end makes each answer from now on close its connection.
-func (d *Door) end() { d.mu.Lock(); d.ending = true; d.mu.Unlock() }
-
-// New gives a door with the config c and no routes.
-func New(c hookport.Config) *Door { return &Door{cfg: c, routes: map[string]Route{}} }
-
-// Handle registers the route name: the door hands it each post on /<name>/<rest>.
-func (d *Door) Handle(name string, r Route) {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	d.routes[name] = r
-}
-
-// Touch sets fn, which the door calls on each post that passes its checks: the hub's idle timer (H11).
-func (d *Door) Touch(fn func()) { d.mu.Lock(); d.touch = fn; d.mu.Unlock() }
+// New gives a door with the config c and the routes.
+func New(c hookport.Config, routes map[string]Route) *Door { return &Door{cfg: c, routes: routes} }
 
 // Alive is the path on which the door says that SE runs: a GET with no token gets 204. Its answer holds nothing but the
 // mark of Socket, and
@@ -72,23 +58,20 @@ const MarkHeader = "X-SE-Mark"
 // door's, 401 for a wrong token (in constant time), 415 for a body that is not JSON, 413 for a body over MaxBody,
 // 404 for no route.
 func (d *Door) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	d.mu.RLock()
-	cfg, touch, mark := d.cfg, d.touch, d.mark
-	d.mu.RUnlock()
 	switch {
-	case r.Method == http.MethodGet && r.URL.Path == Alive && r.Host == hookport.Addr(cfg.Port):
-		if mark != nil {
-			w.Header().Set(MarkHeader, mark())
+	case r.Method == http.MethodGet && r.URL.Path == Alive && r.Host == hookport.Addr(d.cfg.Port):
+		if d.mark != nil {
+			w.Header().Set(MarkHeader, d.mark())
 		}
 		w.WriteHeader(http.StatusNoContent)
 		return
 	case r.Method != http.MethodPost:
 		http.Error(w, "POST only", http.StatusMethodNotAllowed)
 		return
-	case r.Host != hookport.Addr(cfg.Port):
+	case r.Host != hookport.Addr(d.cfg.Port):
 		http.Error(w, "wrong Host", http.StatusMisdirectedRequest)
 		return
-	case !tokenOK(r.Header.Get("Authorization"), cfg.Token):
+	case !tokenOK(r.Header.Get("Authorization"), d.cfg.Token):
 		http.Error(w, "wrong token", http.StatusUnauthorized)
 		return
 	}
@@ -106,21 +89,16 @@ func (d *Door) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	name, rest, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, "/"), "/")
-	d.mu.RLock()
 	route := d.routes[name]
-	d.mu.RUnlock()
 	if route == nil {
 		http.Error(w, "no route "+name, http.StatusNotFound)
 		return
 	}
-	if touch != nil {
-		touch()
+	if d.touch != nil {
+		d.touch()
 	}
 	answer := route(rest, body, r.Header.Get)
-	d.mu.RLock()
-	ending := d.ending
-	d.mu.RUnlock()
-	if ending {
+	if d.ending.Load() {
 		w.Header().Set("Connection", "close")
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -242,18 +220,14 @@ func Open(s Setup) (stop func(), err error) {
 		s.Refuse(msg.Refuse(errid.HubPortTaken, "another program holds the port "+was+" of SE's hooks, so SE took the port "+strconv.Itoa(cfg.Port),
 			"the sentinel checks each tool call; a session that was open before still asks the old port", "start each open session again"))
 	}
-	d := New(cfg)
-	for name, r := range s.Routes {
-		d.Handle(name, r)
-	}
-	d.Touch(s.Touch)
-	d.mark = s.Mark
+	d := New(cfg, s.Routes)
+	d.touch, d.mark = s.Touch, s.Mark
 	busy := &conns{}
 	srv := &http.Server{Handler: d, ReadHeaderTimeout: 2 * time.Second, ConnState: busy.state}
 	served := make(chan struct{})
 	go func() { defer close(served); _ = srv.Serve(ln) }()
 	return func() { // the posts in hand get their answer first; a hook waits at most 2 s for it
-		d.end()
+		d.ending.Store(true)
 		end := time.Now().Add(2 * time.Second)
 		go func() { _ = ln.Close() }() // a socket that does not let go does not hold the daemon, which ends anyway
 		select {
