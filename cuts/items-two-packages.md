@@ -7,3 +7,6 @@
 - **The one rule:** what other modules import of a module holds nothing that runs.
 - **What is lost:** nothing. Two lines more stand in `between.yaml`: the same pairs of modules, with the new folder.
 - **How it comes back:** move the files of `items/index` one folder up, and take the prefix `items.` off.
+- **Names that moved for a developer:** `KeepOptions`, `Options`, `Keep`, `Folder`, `NewServer`, `NewReporter`, `Watch`, `Query` and `Start` are in `items/index`. `KeepOptions.Source` is `Open`.
+  `CheckText` is in `items` as before. `TextRules` and the names `Rule...` went: the constants of `errid` say the same.
+- **Tests that moved:** the tests of the index went with it, under their names. `TestAMentionIsNoDefinition`, `TestTheFacetsOfSEsRequirements`, and those of the requirements and the backlog stay in `items`.
