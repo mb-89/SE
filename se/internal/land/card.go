@@ -77,6 +77,6 @@ func pushCard(x sio.IO, schema state.Schema, work, main, remote, bump string) cl
 		if len(moves) > 0 { // the person sees it before the hand-in, also when the issue is about something else (F53.a)
 			a.Result += "\nthe backlog changes: " + strings.Join(moves, "; ") + "; say so in the hand-in, and ask the person there"
 		}
-		return shared(x, a, remote, head.ID, id, head.ID)
+		return a
 	}))
 }

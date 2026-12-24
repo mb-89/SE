@@ -1055,51 +1055,6 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			t.Errorf("a branch the remote lacks: %v, want ErrNotFound", err)
 		}
 	})
-	t.Run("a note goes to the remote and stays beside its commit (CK3.5)", func(t *testing.T) {
-		r := make(t)
-		r.remote("origin")
-		if err := r.g.Push("origin", "main"); err != nil {
-			t.Fatal(err)
-		}
-		if got, err := r.g.Annotations("origin", "se-t", "HEAD", 10); err != nil || len(got) != 0 {
-			t.Fatalf("with no note yet: %q %v", got, err)
-		}
-		first, _ := r.g.Tip("HEAD")
-		if err := r.g.Annotate("origin", "se-t", first, "one"); err != nil {
-			t.Fatal(err)
-		}
-		r.write("b.md", "b\n")
-		second, err := r.g.Commit("second", nil, []string{"b.md"})
-		if err != nil {
-			t.Fatal(err)
-		}
-		other := r.clone("origin") // another machine adds to the same commit
-		if err := other.Annotate("origin", "se-t", first, "two"); err != nil {
-			t.Fatal(err)
-		}
-		if err := r.g.Annotate("origin", "se-t", second, "three"); err != nil {
-			t.Fatal(err)
-		}
-		got, err := r.g.Annotations("origin", "se-t", "HEAD", 10)
-		if err != nil || len(got) != 2 || got[0] != "three" || !slices.Equal(strings.Fields(got[1]), []string{"one", "two"}) {
-			t.Errorf("the notes, newest commit first: %q %v", got, err)
-		}
-		if got, _ := r.g.Annotations("origin", "se-t", "HEAD", 1); !slices.Equal(got, []string{"three"}) {
-			t.Errorf("of the newest commit alone: %q", got)
-		}
-		if got, err := other.Annotations("origin", "se-t", "HEAD", 10); err != nil || len(got) != 1 {
-			t.Errorf("a clone without the second commit: %q %v", got, err)
-		}
-		if got, _ := r.g.Annotations("origin", "se-u", "HEAD", 10); len(got) != 0 {
-			t.Errorf("another name: %q", got)
-		}
-		if now, _ := r.g.Tip("HEAD"); now != second {
-			t.Errorf("a note moved HEAD to %s", now)
-		}
-		if err := r.g.Annotate("nowhere", "se-t", first, "x"); err == nil {
-			t.Error("a note for a remote that does not exist passed")
-		}
-	})
 	// VC1.2: push with a lease. elsewhere is another worker's push to the remote's branch.
 	lease := func(t *testing.T) (rig, string) {
 		r := make(t)

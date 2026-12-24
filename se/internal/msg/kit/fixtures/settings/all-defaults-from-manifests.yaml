@@ -1027,12 +1027,6 @@
   v: 1
   value: "off"
 - by: se
-  key: tests.baseline
-  source: default
-  type: settings
-  v: 1
-  value: "off"
-- by: se
   key: tests.command
   source: default
   type: settings

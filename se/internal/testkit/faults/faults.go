@@ -413,20 +413,6 @@ func (g git) PushWithLease(remote string, branch string, expect string) (err err
 	return g.VersionControl.PushWithLease(remote, branch, expect)
 }
 
-func (g git) Annotations(remote string, name string, ref string, n int) (r0 []string, err error) {
-	if err = g.d.fails("Annotations"); err != nil {
-		return
-	}
-	return g.VersionControl.Annotations(remote, name, ref, n)
-}
-
-func (g git) Annotate(remote string, name string, id string, text string) (err error) {
-	if err = g.d.fails("Annotate"); err != nil {
-		return
-	}
-	return g.VersionControl.Annotate(remote, name, id, text)
-}
-
 func (g git) Tags() (r0 []sio.Tag, err error) {
 	if err = g.d.fails("Tags"); err != nil {
 		return
