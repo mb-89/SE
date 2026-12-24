@@ -14,7 +14,7 @@
       entry took away is named: the judge draws another one there and asks both checkouts for it. Print it once with --numbers: without the names
 Exit code 1: the entry breaks the rule. The suite itself is run apart: se test --all, or npm test in se-flow.
 It cannot see: whether a piece of an old repair is a fault at all (read each once), whether a cut was named, a call by a text that hides an import, a test that only looks as if it checks. The judge reads."""
-import json, os, re, subprocess, sys, tempfile, yaml
+import json, os, re, shutil, subprocess, sys, tempfile, yaml
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -213,12 +213,14 @@ def made(d, path, only, seen, bare):
             if os.path.exists(at) and re.search(r'(?m)^func ' + (r'\((?:\w+ )?\*?' + kind + r'(?:\[[^\]]*\])?\) ' if kind else '') + fn + r'[\[(]', open(at, encoding='utf-8').read()):
                 there.append(f)
         said = ''
+        cache = tempfile.mkdtemp(prefix='overhaul-made-')   # each fault builds a program: 51 GB lay in the shared cache after one night
         for _ in range(12) if there else ():   # a call ends after five minutes, and the next one goes on
-            r = subprocess.run(['se', 'test', '--mutate', *there], cwd=d, capture_output=True, text=True)
+            r = subprocess.run(['se', 'test', '--mutate', *there], cwd=d, capture_output=True, text=True, env={**os.environ, 'GOCACHE': cache})
             said, was = r.stdout + r.stderr, said
             left = re.search(r'(\d+) not tried', said)
             if not left or left[1] == '0' or left[0] == (re.search(r'\d+ not tried', was) or [''])[0]:
                 break
+        shutil.rmtree(cache, ignore_errors=True)
         m = re.search(r'(\d+) breaks in .*?(\d+) caught, (\d+) survived(?:, (\d+) not tried)?', said)
         x = {'functions': len(there), 'tried': int(m[2]) + int(m[3]) if m else 0, 'caught': int(m[2]) if m else 0, 'not_tried': int(m[4] or 0) if m else 0}
         if not bare:
