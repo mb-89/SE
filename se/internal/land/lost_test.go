@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"se/internal/checks"
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/files"
@@ -58,6 +59,13 @@ func TestAPushStopsAtAJoinThatLostWork(t *testing.T) {
 	if a := Push(x, schema(), ""); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, want) {
 		t.Errorf("se push: %+v", a)
 	}
+	tree := x.Files.(*files.Fake)
+	was, _ := tree.Read("se.yaml")
+	_ = tree.Seed("se.yaml", []byte(string(was)+"rule."+checks.LostRule+".level: block\n"))
+	if a := asked(x, lineTo(t, x, "work", main)); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, want) {
+		t.Errorf("by hand, at the highest level: %+v", a)
+	}
+	_ = tree.Seed("se.yaml", was)
 	if _, err := g.CommitEmpty("F1 goes: UC1 says it already", nil); err != nil {
 		t.Fatal(err)
 	}
