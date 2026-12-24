@@ -36,7 +36,7 @@ func startWorld(t *testing.T) daemonWorld {
 	}
 	tmp := t.TempDir()
 	xdg := filepath.Join(tmp, "xdg")
-	d := daemonWorld{bin: filepath.Join(tmp, "bin"), cfg: filepath.Join(tmp, "cfg"), home: filepath.Join(tmp, "home"),
+	d := daemonWorld{bin: filepath.Join(tmp, "home", ".se", "bin"), cfg: filepath.Join(tmp, "cfg"), home: filepath.Join(tmp, "home"),
 		proj: filepath.Join(tmp, "proj")}
 	for _, p := range []string{d.bin, xdg, filepath.Join(d.cfg, "se"), d.home, d.proj} {
 		if err := os.MkdirAll(p, 0o700); err != nil {

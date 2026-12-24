@@ -286,7 +286,7 @@ help:
     see: [retro]
   - topic: scratch
     kind: term
-    text: The scratch folder .se/scratch/ is the place for a one-off script and its output. Git ignores it. SE commits at the push what is in it, under docs/scripts/, so that you can find later what made a result. A file with private data stays where it is, and a warning at the push names it. The next retro proposes for each one whether it becomes a tool, stays as evidence or goes. It proposes a tool for each other script too that ran three times or more, when no file of the project names it. It waits for your yes.
+    text: The scratch folder .se/scratch/ is the place for a script that you run once and need no more. Git ignores it. A script that made a result of a step goes with its output into docs/scripts/<branch>/ and is committed like each other file, so that you can find later what made the result. The next retro proposes for each of those whether it becomes a tool, stays as evidence or goes. It proposes a tool for each other script too that ran three times or more, when no file of the project names it. It waits for your yes.
     see: [push]
 
 agents: [agents/se-retro.md]
@@ -321,7 +321,6 @@ owns:
   - {path: "docs/raid.md", format: raid/1}
   - {path: ".se/retros/", format: retro/1, local: true}
   - {path: ".se/scratch/", local: true}
-  - {path: "docs/scripts/", format: scripts/1}
   - {path: ".se/retros/", items: true} # what the retro says of the notes
   - {path: "docs/findings/", items: true, remedy: "write the field report under docs/findings/"}
 

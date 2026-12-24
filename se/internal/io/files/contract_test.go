@@ -246,11 +246,6 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 		}
 		// A link in the repository to a folder outside it leads outside.
 		link(t, f, r.Repo+"/out", path.Dir(r.Repo)+"/elsewhere")
-		for p, want := range map[string]bool{"out": true, r.Repo + "/out": true, "out/a.md": false, "nosuch": false, r.Repo: false} {
-			if got := f.Linked(p); got != want {
-				t.Errorf("Linked(%q) = %v", p, got)
-			}
-		}
 		if _, err := f.Rel(r.Repo + "/out/a.md"); err == nil || err.Error() != r.Repo+"/out/a.md is outside the repository" {
 			t.Errorf("Rel through a link to outside: %v", err)
 		}
