@@ -32,11 +32,15 @@ func pushCard(x sio.IO, schema state.Schema, work, main, remote, bump string) cl
 	if err != nil {
 		return unread(main, err)
 	}
-	to := target{main: main, base: cmp.Or(onMain, near), version: versionFile(x, schema), blessed: true}
+	file, err := versionFile(x, schema)
+	if err != nil {
+		return *noSettings(err, strings.TrimSuffix("se push --bump "+bump, " --bump "))
+	}
+	to := target{main: main, base: cmp.Or(onMain, near), version: file, blessed: true}
 	if onMain != "" {
 		to.main = remote + "/" + main // main here may be behind it
 	}
-	number, no := raise(x, schema, work, to.base, bump)
+	number, no := raise(x, file, work, to.base, bump)
 	if no != nil {
 		return *no
 	}

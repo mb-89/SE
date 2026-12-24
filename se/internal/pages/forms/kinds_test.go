@@ -13,6 +13,7 @@ import (
 	"se/internal/pages/forms/widgets"
 	"se/internal/pages/frame"
 	"se/internal/sedoc"
+	"se/std"
 )
 
 // PG2.2: which value stands where one answer is wrong. A value goes back where it is certain which one is meant; else the whole old list
@@ -215,5 +216,38 @@ func TestWhatTheProjectHolds(t *testing.T) {
 	}
 	if _, err := w.pages.document("docs/none.md"); err == nil || !strings.Contains(err.Error(), "the document docs/none.md cannot be read: not found") {
 		t.Error(err)
+	}
+}
+
+// Two mistakes at once: an old key in the marks and a wrong name of the winner. What is allowed for the name comes from the candidates, and these
+// stay in, though a check of the whole document finds their fault at the candidate and not at the mark.
+//
+// serves: IF5.b
+func TestTheChoicesStayWhereAnotherAnswerIsWrong(t *testing.T) {
+	w := newWorld(t, nil)
+	pugh, err := sedoc.Load(std.FS, "pugh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	k, err := w.kind(pugh.Ref())
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := std.FS.ReadFile("pugh/examples/valid/bike-light.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc := object(t, string(b))
+	marks := doc["candidates"].([]any)[1].(map[string]any)["marks"].(map[string]any)
+	marks["old-key"] = map[string]any{"mark": 1.0}
+	doc["winner"].(map[string]any)["candidate"] = "nobody"
+	said := ""
+	for _, p := range k.check(doc) {
+		if p.Pointer == "/winner/candidate" {
+			said = p.Text
+		}
+	}
+	if !strings.Contains(said, "today, sensor, dynamo") {
+		t.Errorf("the winner: %q", said)
 	}
 }

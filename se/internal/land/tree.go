@@ -115,7 +115,7 @@ func putBack(x sio.IO, again string) (told string, left []cli.Note, no *cli.Answ
 		if err != nil {
 			return refuse(cli.Fail(errid.VcGit, "cannot read HEAD ("+vcs.Line(err)+")", again))
 		}
-		if first, _, _ := strings.Cut(c.Message, "\n"); c.ID != u.At && first != u.Making {
+		if first, _, _ := strings.Cut(c.Message, "\n"); c.ID != u.At && first != u.Making && !onBranch(x.VCS, c.ID) {
 			return refuse(cli.Refuse(errid.LandHalfWay, "a push was ended half way, and the commit "+c.ID[:7]+" was made since then on no branch",
 				"git branch <name> "+c.ID[:7]+", git checkout "+u.Branch+", then "+again))
 		}
@@ -151,9 +151,26 @@ func putBack(x sio.IO, again string) (told string, left []cli.Note, no *cli.Answ
 	return told, left, nil
 }
 
+// onBranch says whether a branch holds the commit id: then no checkout loses it.
+func onBranch(g sio.VersionControl, id string) bool {
+	tips, err := g.Tips()
+	if err != nil {
+		return false
+	}
+	for _, tip := range tips {
+		if in, err := holds(g, tip, id); err == nil && in {
+			return true
+		}
+	}
+	return false
+}
+
 // backWith checks out the branch of u again, where a local change can be in the way: that one goes into a commit of its own.
 func backWith(x sio.IO, u state.UnderWay, again string) (left []cli.Note, no *cli.Answer) {
-	_, dirty, err := local(x.VCS)
+	untracked, dirty, err := local(x.VCS)
+	if err == nil {
+		_, dirty, err = unmade(x, untracked, dirty)
+	}
 	if err != nil {
 		a := cli.Fail(errid.VcGit, "cannot list the local changes ("+vcs.Line(err)+")", again)
 		return nil, &a
@@ -164,9 +181,7 @@ func backWith(x sio.IO, u state.UnderWay, again string) (left []cli.Note, no *cl
 				Remedy: "git show " + id[:7] + ", and git checkout " + id[:7] + " -- <file> to take a file from it"})
 		}
 	}
-	if slices.ContainsFunc(dirty, func(p string) bool {
-		return slices.Contains(u.Aside, p) || strings.HasPrefix(p, releases) // the record of a release that is not made
-	}) {
+	if slices.ContainsFunc(dirty, func(p string) bool { return slices.Contains(u.Aside, p) }) {
 		keep()
 	}
 	err = x.VCS.Checkout(u.Branch)

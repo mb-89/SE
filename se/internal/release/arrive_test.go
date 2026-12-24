@@ -71,7 +71,7 @@ func TestAPlaceWithAFault(t *testing.T) {
 			}
 			p, no := open(plain)
 			mustDo(t, no)
-			if there, no := p.Has("v0.2.0"); no != nil || there != strings.Contains(holds(), "artifacts/v0.2.0/notes.md") {
+			if there, no := p.Has("v0.2.0"); no != nil || there != (holds() == want) { // the notes come last: a place that has them has all
 				t.Errorf("branch %v, after %s: has %v %v, and it holds %s", branch, d.Last, there, no, holds())
 			}
 			if err := try(plain, sample("v0.2.0")); err != nil || holds() != want {
@@ -94,6 +94,7 @@ type strange struct {
 	changes string
 	lost    bool
 	refuses string // what the remote says
+	unread  *int   // the read of the remote branch that fails: 1 for the next one
 }
 
 func (s strange) Show(ref, p string) ([]byte, error) {
@@ -102,6 +103,15 @@ func (s strange) Show(ref, p string) ([]byte, error) {
 		b = append(b, '\n')
 	}
 	return b, err
+}
+
+func (s strange) Tip(ref string) (string, error) {
+	if s.unread != nil && strings.HasPrefix(ref, "refs/remotes/") {
+		if *s.unread--; *s.unread == 0 {
+			return "", errors.New("the disk is gone")
+		}
+	}
+	return s.Fake.Tip(ref)
 }
 
 func (s strange) Push(remote, ref string) error {
@@ -168,6 +178,24 @@ func TestAMergeThatFailsSaysWhy(t *testing.T) {
 		v := status(t, h)
 		if fails, _ := v["fails"].([]any); len(fails) != 1 || !strings.HasPrefix(fails[0].(string), c.cause) || v["phase"] != nil {
 			t.Errorf("%s: release/status %v", want, v)
+		}
+	}
+}
+
+// The branch is read before a push and after one that was refused. A read that fails is told as itself: it is no branch that is not there.
+//
+// serves: F15.f
+func TestABranchThatCannotBeRead(t *testing.T) {
+	const url = "/far.git"
+	for _, at := range []int{1, 2} {
+		g, bare := far(t, url, "a.html", MarkFile)
+		tree, unread := fakeFolder(), 0
+		b, err := OpenBranch("origin#pages", url, "pages", tree, strange{Fake: g.Beside(tree), unread: &unread})
+		mustDo(t, err)
+		bare.Refuse("the branch is protected")
+		unread = at
+		if err := b.Send(sample("v0.2.0")); err == nil || !strings.Contains(err.Error(), "the disk is gone") {
+			t.Errorf("the read %d fails: %v", at, err)
 		}
 	}
 }

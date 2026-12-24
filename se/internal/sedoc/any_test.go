@@ -3,6 +3,7 @@ package sedoc
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -176,4 +177,26 @@ func TestAnyItemKeepsItsText(t *testing.T) {
 		t.Errorf("%d of %d are refused", n, runs)
 	}
 	t.Log(refused)
+}
+
+// A list where the template wants one value is an error with its place, and no crash: CUE gives a list of a conflict its places as fields.
+//
+// serves: F44.a
+func TestAListWhereOneValueBelongsIsAnError(t *testing.T) {
+	pugh, err := Load(std.FS, "pugh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for want, candidate := range map[string]any{
+		"/candidates/0": "x", // what the datum may be comes from the candidates, so theirs comes first
+		"/datum":        map[string]any{"key": "today", "label": "Today", "what": "The light of today"},
+	} {
+		for _, state := range []string{Draft, Complete} {
+			es := pugh.Check(map[string]any{"title": "T", "candidates": []any{candidate}, "datum": []any{"x"},
+				"criteria": []any{map[string]any{"key": "a", "label": "A", "weight": 5.0}}}, state)
+			if !slices.ContainsFunc(es, func(e Error) bool { return e.Path == want }) {
+				t.Errorf("%s, %s: %+v", want, state, es)
+			}
+		}
+	}
 }

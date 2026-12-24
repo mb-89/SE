@@ -884,6 +884,15 @@ func (r *Real) Staged() ([]string, error) {
 	return names(d), err
 }
 
+func (r *Real) Unstage(paths []string) error {
+	spec := r.pathspec(paths)
+	if spec == nil {
+		return nil
+	}
+	_, err := r.git("", append([]string{"reset", "-q"}, spec...)...)
+	return err
+}
+
 func (r *Real) Unmerged() ([]string, error) {
 	if _, err := r.where(); err != nil {
 		return nil, err // git diff itself would compare two files, with no repository

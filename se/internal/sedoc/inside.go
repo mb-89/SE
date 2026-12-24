@@ -49,9 +49,13 @@ func walk(v, tmpl cue.Value, at []any, add func([]any, string)) {
 		return
 	}
 	if k == cue.StructKind || k == cue.BottomKind {
-		if it, err := v.Fields(cue.Optional(true)); err == nil {
+		if it, no := v.Fields(cue.Optional(true)); no == nil {
 			for it.Next() {
 				sel := it.Selector()
+				if sel.LabelType() != cue.StringLabel { // the element of a list where the template wants another value: the place itself is wrong
+					add(at, errors.Errors(err)[0].Error())
+					return
+				}
 				p := append(slices.Clone(at), any(sel.Unquoted()))
 				if !tmpl.Allows(sel) { // asked of the template: the unified value has lost its closedness at a conflict
 					add(p, "field not allowed")
