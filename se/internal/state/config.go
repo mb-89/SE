@@ -13,7 +13,7 @@ import (
 	"se/internal/install"
 	sio "se/internal/io"
 	"se/internal/io/releases"
-	"se/internal/learn"
+	"se/internal/learn/oplog"
 	"se/internal/process"
 	"se/internal/process/foreign"
 	"se/internal/settings"
@@ -114,9 +114,9 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 	v := cmp.Or(x.Harness.Version(x.Env, ev.Chat, ev.Transcript), "unknown")
 	details := []string{"se_version=" + releases.This(), "harness=" + ev.Dialect, "harness_version=" + v}
 	if ev.Transcript != "" {
-		details = append(details, learn.TranscriptDetail(ev.Transcript))
+		details = append(details, oplog.TranscriptDetail+ev.Transcript)
 	}
-	found, _ := learn.Log(x, "hook", "session start", "ok", details...)
+	found, _ := oplog.Log(x, "hook", "session start", "ok", details...)
 	found = append(found, osSuite(x)...)
 	a := cli.Result(strings.Join(lines, "\n")).Report(append(append(found, st.Found...), own)...)
 	if err != nil {

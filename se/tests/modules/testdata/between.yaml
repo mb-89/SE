@@ -55,7 +55,7 @@ imports:
     - internal/cli
     - internal/items
     - internal/learn
-    - internal/learn/retro
+    - internal/learn/oplog
     - internal/log
     - internal/pages/frame
     - internal/private
@@ -71,7 +71,7 @@ imports:
     - internal/cli
     - internal/install
     - internal/items/filter
-    - internal/learn
+    - internal/learn/oplog
     - internal/process
     - internal/process/foreign
     - internal/sedoc
@@ -88,6 +88,7 @@ imports:
     - internal/land
     - internal/learn
     - internal/learn/notes
+    - internal/learn/oplog
     - internal/learn/retro
     - internal/log
     - internal/mcp

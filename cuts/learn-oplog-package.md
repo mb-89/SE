@@ -9,3 +9,5 @@
 - **What is lost:** nothing. The format, the owner and the lines of the log are the same. The two tests moved with the code:
   `TestLogFormatLineOnce` to `oplog/oplog_test.go`, and `TestIsFile` from `retro/report_test.go` to `oplog/file_test.go`.
 - **How it comes back:** move the two files back, and turn the names round.
+- **The lists:** `between.yaml` has the new package for `sentinel` and `settings` in place of the old one. For `shell` it is one line more, as `app` needs both.
+  `pending.yaml` names it for the hook in place of `learn`.

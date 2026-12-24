@@ -8,7 +8,7 @@ import (
 
 	"se/internal/derived"
 	sio "se/internal/io"
-	"se/internal/learn/retro"
+	"se/internal/learn/oplog"
 	"se/internal/sentinel/line"
 	"se/internal/state"
 )
@@ -28,9 +28,9 @@ func Handovers(x sio.IO, changed []string, base string) ([]string, error) {
 	return added(x, changed, base, state.IsHandoverFile)
 }
 
-// Retros are the reports of a retro that a commit would add (F57.h, retro.IsFile), as Handovers.
+// Retros are the reports of a retro that a commit would add (F57.h, oplog.IsFile), as Handovers.
 func Retros(x sio.IO, changed []string, base string) ([]string, error) {
-	return added(x, changed, base, retro.IsFile)
+	return added(x, changed, base, oplog.IsFile)
 }
 
 func added(x sio.IO, changed []string, base string, is func(p string) bool) ([]string, error) {
