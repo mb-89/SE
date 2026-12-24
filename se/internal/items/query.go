@@ -310,7 +310,7 @@ func (s *Server) query(r *msg.Request) ([]msg.Message, error) {
 	}
 	out := make([]msg.Message, 0, len(es))
 	for _, e := range es {
-		out = append(out, answer(e))
+		out = append(out, s.x.derived(e))
 	}
 	return out, nil
 }

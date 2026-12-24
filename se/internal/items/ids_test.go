@@ -84,7 +84,7 @@ func TestChangesEqualAFreshIndex(t *testing.T) {
 			es = append(es, parse(p, []byte(t)))
 		}
 		fresh := fromEntries(es)
-		for _, l := range [][2]any{{x.byID, fresh.byID}, {x.byName, fresh.byName}, {x.ids, fresh.ids}, {x.items, fresh.items}} {
+		for _, l := range [][2]any{{x.byID, fresh.byID}, {x.byName, fresh.byName}, {x.ids, fresh.ids}, {x.items, fresh.items}, {x.valued, fresh.valued}} {
 			if !reflect.DeepEqual(l[0], l[1]) {
 				t.Fatalf("step %d, %s: %v; a fresh index has %v", step, p, l[0], l[1])
 			}
@@ -110,6 +110,7 @@ func TestAChangeCostsItsFile(t *testing.T) {
 		x := fromEntries(es)
 		return testing.AllocsPerRun(50, func() {
 			x.apply([]Entry{parse("docs/n7.md", []byte(named("R-7", "[[R-1]]\n")))}, nil)
+			x.views()
 			x.Known([]string{"R-7", "R-8"})
 		})
 	}

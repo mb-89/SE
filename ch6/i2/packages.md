@@ -336,8 +336,8 @@ Items; review: person
 
 | ID | Title | Kind | Do | Out | In | Serves | Round |
 |---|---|---|---|---|---|---|---|
-| IT2.1 | Name a value and use it | feature | Name a value in any item and show it at every linked use. | named values | IT1.4 | - | 45 |
-| IT2.2 | Changes and guesses | feature | Show a changed value everywhere and mark guesses at each use. | value updates | IT2.1 | - | 61 |
+| IT2.1 | Name a value and use it | feature | Name a value in any item and show it at every linked use. | named values | IT1.4 | F63.a, F63.b, F63.e | 45 |
+| IT2.2 | Changes and guesses | feature | Show a changed value everywhere and mark guesses at each use. | value updates | IT2.1 | F63.c, F63.d | 61 |
 | IT2.3 | Derivations | feature | Compute derivations from named values; refuse flow; cache with its inputs. | derivations | IT2.1 | C11.a, C11.b, C11.c, C11.d | 62 |
 
 ### IT3 The filter language

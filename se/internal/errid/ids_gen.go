@@ -458,6 +458,11 @@ const TraceTestNotRequirement known = "chk-110"
 const TraceUnknown known = "chk-046"
 const TraceUnserved known = "chk-111"
 const TrailerStep known = "chk-040"
+const ValuesBad known = "itm-013"
+const ValuesClash known = "itm-012"
+const ValuesDerive known = "itm-015"
+const ValuesFlow known = "itm-014"
+const ValuesMissing known = "itm-011"
 const VcAsk known = "vc-013"
 const VcBranchDefault known = "vc-011"
 const VcBranchNone known = "vc-010"
@@ -593,6 +598,11 @@ func Rules() []Entry {
 		{ID: ItemsTemplateOld, Name: "items.template-old", Level: "warning"},
 		{ID: ItemsTemplateVersionMissing, Name: "items.template-version-missing", Level: "error"},
 		{ID: TemplatesFrozenEdited, Name: "templates.frozen-edited", Level: "error"},
+		{ID: ValuesMissing, Name: "values.missing", Level: "error"},
+		{ID: ValuesClash, Name: "values.clash", Level: "error"},
+		{ID: ValuesBad, Name: "values.bad", Level: "error"},
+		{ID: ValuesFlow, Name: "values.flow", Level: "error"},
+		{ID: ValuesDerive, Name: "values.derive", Level: "error"},
 		{ID: ItemsFacet, Name: "items.facet", Level: "error"},
 		{ID: ItemsTooMany, Name: "items.too-many", Level: "warning"},
 		{ID: LearnReportIncomplete, Name: "learn.report-incomplete", Level: "error"},

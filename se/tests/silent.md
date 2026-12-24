@@ -47,6 +47,7 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `checks/run.go serves: t.read` | no code serves the use | It is the strict side: the use has a finding. |
 | `checks/suspect.go ExitsRed: Get` | tests.exit is on | It is the strict side: a red run gives a red exit. |
 | `checks/traces.go backlogIn: f.Read` | it is a folder | The list of the folder fails then, and that error is told. |
+| `items/derive.go derivedList: x.valueAt` | the item has no such value | The rule itm-014 or itm-015 names the value and what stops it. |
 | `items/fields.go newUnion: p.Watch` | the levels are those of before | The next change of an item or a level writes them again. |
 | `items/fields.go newUnion: r.write` | the levels are those of before | The next change of an item or a level writes them again. |
 | `items/fields.go write: r.port.Read` | the levels are those of before | The next change of an item or a level writes them again. |
@@ -54,6 +55,7 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `items/item.go merge: setKey` | nothing wrong | The value is a text that SE wrote, and each such text is YAML. |
 | `items/keep.go open: src.Close` | nothing wrong | It ends a watch. |
 | `items/query.go Query: run.Match` | the item does not match | The query was read before, and each item has the same fields. |
+| `items/values.go usesOf: x.valueAt` | the link shows no value | The rule itm-014 or itm-015 names the value and what stops it. |
 | `items/watch.go Fresh: src.Mark` | the index knows each change | The index reads the disk then, or tells it with the next change. |
 | `items/watch.go Watch: o.Reporter.Index` | the index knows each change | The index reads the disk then, or tells it with the next change. |
 | `items/watch.go flush: tree.Read` | the index knows each change | The index reads the disk then, or tells it with the next change. |

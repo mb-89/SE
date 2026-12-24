@@ -349,8 +349,8 @@ groups:
     element: Items
     review: person
     packages:
-      IT2.1: {title: Name a value and use it, kind: feature, serves: [], in: [IT1.4], estimate_min: 90, do: "Name a value in any item and show it at every linked use.", out: named values, where: [se/internal/items/values/name.go], test: "a value shows in two documents; a link to a missing name is an error"}
-      IT2.2: {title: Changes and guesses, kind: feature, serves: [], in: [IT2.1], estimate_min: 75, do: "Show a changed value everywhere and mark guesses with ~ at each use; a change does not make other items out of date: the change ripple is a backlog item (the person, at the bless).", out: value updates, where: [se/internal/items/values/change.go], test: "a change reaches both uses; no other item goes out of date; a guess shows ~"}
+      IT2.1: {title: Name a value and use it, kind: feature, serves: [F63.a, F63.b, F63.e], in: [IT1.4], estimate_min: 90, do: "Name a value in any item and show it at every linked use.", out: named values, where: [se/internal/items/values/name.go], test: "a value shows in two documents; a link to a missing name is an error"}
+      IT2.2: {title: Changes and guesses, kind: feature, serves: [F63.c, F63.d], in: [IT2.1], estimate_min: 75, do: "Show a changed value everywhere and mark guesses with ~ at each use; a change does not make other items out of date: the change ripple is a backlog item (the person, at the bless).", out: value updates, where: [se/internal/items/values/change.go], test: "a change reaches both uses; no other item goes out of date; a guess shows ~"}
       IT2.3: {title: Derivations, kind: feature, serves: [C11.a, C11.b, C11.c, C11.d], in: [IT2.1], estimate_min: 120, do: "Compute derivations as CUE expressions over named values; refuse flow; cache with its inputs; the value shape becomes a CUE definition and IT2.1's Go parser goes (IT2.2 finding).", out: derivations, where: [se/internal/items/values/derive.go], test: "a derivation with a condition is refused; a changed input marks a cached result out of date; units are checked (IT2.1 Parse gives float64 and a unit text)"}
 
   IT3:

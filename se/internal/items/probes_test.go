@@ -1,11 +1,13 @@
 package items
 
 import (
+	"maps"
 	"slices"
 	"sort"
 	"strings"
 
 	sio "se/internal/io"
+	"se/internal/items/values"
 	"se/internal/msg"
 )
 
@@ -89,4 +91,36 @@ func (x *Index) Links(p string) []Link {
 		out = append(out, Link{From: p, Target: t, To: x.resolve(t)})
 	}
 	return out
+}
+
+// cached gives the kept result of the value name of the item at p.
+func (x *Index) cached(p, name string) (values.Cached, bool) {
+	x.kept.mu.Lock()
+	defer x.kept.mu.Unlock()
+	c, ok := x.kept.results[p+"#"+name]
+	return c.Cached, ok
+}
+
+// stale names the inputs of the kept result of p#name whose values changed since it was computed. It computes
+// nothing and keeps nothing.
+func (x *Index) stale(p, name string) []string {
+	c, ok := x.cached(p, name)
+	if !ok {
+		return nil
+	}
+	l := x.locked()
+	e, ok := l.get(p)
+	if !ok {
+		return []string{p}
+	}
+	vs, _ := x.values().Parse(e.Fields)
+	v, ok := vs[name]
+	if !ok || v.Kind != values.Derived {
+		return []string{p + "#" + name}
+	}
+	_, in, err := x.inputsOf(l, p, v, []string{p + "#" + name})
+	if err != nil {
+		return slices.Sorted(maps.Keys(c.Inputs))
+	}
+	return c.Stale(in)
 }

@@ -29,7 +29,6 @@ const (
 	GetName      = "items/get"
 	PutName      = "items/put"
 	FindingsName = "findings/items"
-	ownPrefix    = "se." // the names of SE's own fields: a query has them, and no put writes one
 )
 
 // remedy gives the remedy of a writer outside its paths: its module's remedy: (MOD1.5), or else the items paths it
@@ -153,7 +152,7 @@ func (s *Server) get(r *msg.Request) ([]msg.Message, error) {
 		return nil, refuse(errid.ItemsUnknown, p+" is no item in the index", "items/get reads an item that the warm index holds",
 			"check the path; items/query lists the items")
 	}
-	return []msg.Message{answer(e)}, nil
+	return []msg.Message{s.x.derived(e)}, nil
 }
 
 // answer gives the item message of an entry (#Item).
@@ -195,8 +194,9 @@ func (s *Server) put(r *msg.Request) ([]msg.Message, error) {
 			"give fields, {} for none")
 	}
 	for _, k := range slices.Sorted(maps.Keys(fields)) {
-		if strings.HasPrefix(k, ownPrefix) {
-			return nil, refuse(errid.ItemsAsk, "the field "+k+" has a name of SE", "the names that start with "+ownPrefix+" are SE's own, for its queries", "leave out "+k)
+		if strings.HasPrefix(k, derivedPrefix) {
+			return nil, refuse(errid.ItemsAsk, "the field "+k+" is derived by SE", "a put writes inputs only; fields that start "+
+				"with "+derivedPrefix+" are computed on read (C11)", "leave out "+k)
 		}
 	}
 	body, hasBody := r.Args["body"]

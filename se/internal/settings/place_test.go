@@ -46,8 +46,8 @@ func TestKeyOfNoCandidate(t *testing.T) {
 
 // The level of a rule that is gone names no other rule: none is what it meant.
 func TestTheLevelOfARuleThatIsGone(t *testing.T) {
-	_, probs := placeOf(t, "rule.itm-013.level: warning\n")
-	if len(probs) != 1 || probs[0].ID != errid.SettingsKeyUnknown || !strings.Contains(probs[0].Cause, "a rule that SE does not have") || probs[0].Remedy != "remove rule.itm-013.level from se.yaml" {
+	_, probs := placeOf(t, "rule.chk-086.level: warning\n")
+	if len(probs) != 1 || probs[0].ID != errid.SettingsKeyUnknown || !strings.Contains(probs[0].Cause, "a rule that SE does not have") || probs[0].Remedy != "remove rule.chk-086.level from se.yaml" {
 		t.Errorf("%v; want that the rule is gone, and no other one", probs)
 	}
 }

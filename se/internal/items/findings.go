@@ -309,6 +309,7 @@ func IndexFindings(x *Index) []msg.Finding {
 			f := unreadable(p, e.Problem)
 			byID[f.ID] = f
 		}
+		x.valueFindings(p, e, byID)
 		for _, t := range e.Links {
 			if x.resolve(t) != "" {
 				continue
