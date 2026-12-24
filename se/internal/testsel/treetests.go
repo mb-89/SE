@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	sio "se/internal/io"
+	"se/internal/testsel/reads"
 )
 
 // A test that walks a folder outside its own package reads files that no build names, so its result can change when a file
@@ -18,31 +19,6 @@ import (
 // on purpose: such a test names the files that it reads. TestCases of se/tests is one: it runs for minutes, and it reads only
 // its own tables, which its package holds.
 var walksFolder = regexp.MustCompile(`\bWalkDir\(|\bfilepath\.Walk\(|\bCopyFS\(|\bGlob\(|\bReadDir\(|"ls-files"`)
-
-// climbs is a path in the code that leads out of its folder: "../../stories", or the parts of a Join: "..", "..", "stories".
-var climbs = regexp.MustCompile("[\"`]\\.\\.(?:/[^\"`\n]*)?[\"`](?:\\s*,\\s*[\"`][^\"`\n]*[\"`])*")
-
-var aText = regexp.MustCompile("[\"`]([^\"`\n]*)[\"`]")
-
-// outside gives the folders outside its own, and the patterns of files, that the code b of the file p names, from the top of the
-// repository; "." is the whole tree.
-func outside(p string, b []byte) []string {
-	var out []string
-	for _, l := range climbs.FindAllString(string(b), -1) {
-		var parts []string
-		for _, m := range aText.FindAllStringSubmatch(l, -1) {
-			parts = append(parts, m[1])
-		}
-		to := parts[0]
-		if to == ".." {
-			to = path.Join(parts...)
-		}
-		if to = path.Join(path.Dir(p), to); to != ".." && !strings.HasPrefix(to, "../") && !slices.Contains(out, to) {
-			out = append(out, to)
-		}
-	}
-	return out
-}
 
 // aTest is a test in a Go file.
 var aTest = regexp.MustCompile(`(?m)^func Test`)
@@ -54,7 +30,7 @@ func foldersRead(pkg map[string][]byte) map[string][]string {
 	var folders []string
 	shared := false
 	for _, p := range slices.Sorted(maps.Keys(pkg)) {
-		for _, d := range outside(p, pkg[p]) {
+		for _, d := range reads.Outside(p, pkg[p]) {
 			if !slices.Contains(folders, d) {
 				folders = append(folders, d)
 			}

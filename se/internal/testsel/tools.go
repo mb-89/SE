@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	sio "se/internal/io"
+	"se/internal/testsel/reads"
 )
 
 // pyTests is the Python adapter (C19 standard: pytest-testmon 2.x). testmon keeps its own selection key: it runs the
@@ -228,7 +229,7 @@ func askedFor(x sio.IO, s selection, lang string) ([]string, bool) {
 	var out []string
 	for _, n := range a.Names {
 		file := fileOf(n)
-		if l := language(file); l == lang || l == "" && path.Ext(file) == "" {
+		if l := reads.Language(file); l == lang || l == "" && path.Ext(file) == "" {
 			out = append(out, n)
 		}
 	}

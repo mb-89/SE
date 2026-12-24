@@ -8,6 +8,7 @@ import (
 
 	"se/internal/checks"
 	sio "se/internal/io"
+	"se/internal/testsel/reads"
 )
 
 // A run that ran nothing must not look like a pass: its first line starts with why, and with tests.exit on its exit code
@@ -25,11 +26,11 @@ func tools() map[string]string { return map[string]string{"python": "pytest", "j
 
 // testFile says whether the file p of the project holds tests: by its name or its folder, or a Rust file with a test in it.
 func testFile(x sio.IO, p string) bool {
-	if language(p) == "" {
+	if reads.Language(p) == "" {
 		return false
 	}
 	b, err := x.Files.Read(p)
-	return !errors.Is(err, sio.ErrNotFound) && (checks.IsTest(p) || language(p) == "rust" && bytes.Contains(b, []byte("#[test]")))
+	return !errors.Is(err, sio.ErrNotFound) && (checks.IsTest(p) || reads.Language(p) == "rust" && bytes.Contains(b, []byte("#[test]")))
 }
 
 // ranNothing gives the start of the first line of a run in which no test ran although the project has some; "" for every
@@ -68,7 +69,7 @@ func (o Outcome) any(x sio.IO, changed []string) bool { return o.Total > 0 || o.
 func (o Outcome) files(x sio.IO, changed []string, lang string) bool {
 	files, err := inTree(x, changed)
 	return err != nil || slices.ContainsFunc(files, func(p string) bool {
-		return (lang == "" || language(p) == lang) && testFile(x, p)
+		return (lang == "" || reads.Language(p) == lang) && testFile(x, p)
 	})
 }
 

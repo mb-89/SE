@@ -20,6 +20,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
+	"se/internal/testsel/reads"
 )
 
 // The settings of background runs (manifest of Checks) and the names the element reads (the wiring: checks.clock,
@@ -130,7 +131,7 @@ func (b *Background) Minute(m Mode) ([]string, []api.Finding) {
 	}
 	now := b.x.Clock.Now()
 	var quiet, busy []string
-	gos := slices.DeleteFunc(slices.Clone(changed), func(p string) bool { return language(p) != "go" })
+	gos := slices.DeleteFunc(slices.Clone(changed), func(p string) bool { return reads.Language(p) != "go" })
 	b.look(changed, gos, now)
 	for _, p := range gos {
 		if now.Sub(b.seen[p].at) >= m.Quiet {

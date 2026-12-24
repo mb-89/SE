@@ -14,6 +14,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/state"
 	"se/internal/testsel/events"
+	"se/internal/testsel/reads"
 )
 
 // What the kept results say to the verdict per requirement (checks, chk-027): which
@@ -62,11 +63,11 @@ func noted(x sio.IO, r Results, s *sight) (Results, error) {
 		s = &now
 	}
 	r.Traced = s.tests
-	tables := reader{x: x, texts: map[string]string{}}
+	tables := reads.In(x.Files)
 	for i, t := range r.Tests {
 		if t.Cases != nil {
 			r.Tests = slices.Clone(r.Tests)
-			r.Tests[i].Cases = tables.casesOf(t, r.Traced)
+			r.Tests[i].Cases = tables.Cases(t.ID, t.Cases, r.Traced)
 		}
 	}
 	if r.Traced == nil {
@@ -130,13 +131,13 @@ func HoldsCall(x sio.IO, args json.RawMessage) (any, error) {
 	wants := map[string]bool{}
 	for _, id := range a.Tests {
 		wants[id] = checks.CaseOf(id) != "" && (cases[id] == "" || cases[id] == "skip")
-		if out[id] == "" && language(fileOf(id)) == "go" {
+		if out[id] == "" && reads.Language(fileOf(id)) == "go" {
 			open = append(open, id)
 		}
 	}
 	for _, r := range kept {
 		for _, t := range r.Tests {
-			if out[t.ID] == "" && language(fileOf(t.ID)) == "go" && !slices.Contains(open, t.ID) && slices.ContainsFunc(slices.Collect(maps.Keys(t.Cases)), func(id string) bool { return wants[id] }) {
+			if out[t.ID] == "" && reads.Language(fileOf(t.ID)) == "go" && !slices.Contains(open, t.ID) && slices.ContainsFunc(slices.Collect(maps.Keys(t.Cases)), func(id string) bool { return wants[id] }) {
 				open = append(open, t.ID)
 			}
 		}
@@ -216,7 +217,7 @@ func held(x sio.IO, now []Result) []string {
 	for _, r := range runs(x.Files) {
 		for _, t := range r.Tests {
 			file := fileOf(t.ID)
-			if known[t.ID] || language(file) != "python" {
+			if known[t.ID] || reads.Language(file) != "python" {
 				continue
 			}
 			known[t.ID] = true

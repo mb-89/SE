@@ -1,4 +1,4 @@
-// Package golist reads what Go says of a package: the answer of go list, and the tests in its files.
+// Package golist reads what Go says of a package: the answer of go list, and the tests and functions in its files.
 package golist
 
 import (
@@ -152,3 +152,48 @@ func Tests(p string, b []byte, kinds ...string) (out []Test, err error) {
 
 // suiteOnly is the line that marks a test file suite-only (C6).
 var suiteOnly = regexp.MustCompile(`(?m)^\s*(//|#)\s*se: suite-only\s*$`)
+
+// FuncName gives "Name", or "Type.Name" of a method.
+func FuncName(fn *ast.FuncDecl) string {
+	if fn.Recv == nil || len(fn.Recv.List) == 0 {
+		return fn.Name.Name
+	}
+	t, _, _ := strings.Cut(strings.TrimLeft(types.ExprString(fn.Recv.List[0].Type), "*("), "[") // a type with parameters: W[T]
+	return strings.TrimRight(t, ")") + "." + fn.Name.Name
+}
+
+// Touched gives the functions of the file p that differ between two sources, as "<file>::<Func>".
+func Touched(p string, before, now []byte) map[string]bool {
+	out, old := map[string]bool{}, funcTexts(p, before)
+	for name, text := range funcTexts(p, now) {
+		if old[name] != text {
+			out[p+"::"+name] = true
+		}
+	}
+	return out
+}
+
+// funcTexts gives the source of each function of the file, by its name; nil when it does not read.
+func funcTexts(p string, src []byte) map[string]string {
+	fset := token.NewFileSet()
+	file, err := parser.ParseFile(fset, p, src, parser.SkipObjectResolution)
+	if err != nil {
+		return nil
+	}
+	out := map[string]string{}
+	for _, d := range file.Decls {
+		if fn, ok := d.(*ast.FuncDecl); ok {
+			out[FuncName(fn)] += string(src[fset.Position(fn.Pos()).Offset:fset.Position(fn.End()).Offset])
+		}
+	}
+	return out
+}
+
+// PackageName gives the name in the package line of the source.
+func PackageName(p string, src []byte) (string, error) {
+	f, err := parser.ParseFile(token.NewFileSet(), p, src, parser.PackageClauseOnly)
+	if err != nil {
+		return "", err
+	}
+	return f.Name.Name, nil
+}

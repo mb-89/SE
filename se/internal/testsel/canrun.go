@@ -11,6 +11,7 @@ import (
 	"se/internal/gate"
 	sio "se/internal/io"
 	"se/internal/state"
+	"se/internal/testsel/reads"
 )
 
 // manualTest is the key of the level of the rule of a test command by hand. Its default, block, holds where se test can run the
@@ -46,7 +47,7 @@ func CanRun(x sio.IO, lang string) *NoRunner {
 	if err != nil {
 		return &NoRunner{Why: err.Error(), err: err}
 	}
-	if !slices.ContainsFunc(tree, func(p string) bool { return language(p) == lang && testFile(x, p) }) {
+	if !slices.ContainsFunc(tree, func(p string) bool { return reads.Language(p) == lang && testFile(x, p) }) {
 		return &NoRunner{Why: "the project has no " + lang + " test that se test sees"}
 	}
 	switch lang {

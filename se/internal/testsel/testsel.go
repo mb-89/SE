@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"io"
 	"maps"
-	"path"
 	"slices"
 	"strings"
 	"time"
@@ -23,32 +22,12 @@ import (
 	"se/internal/module/host"
 	"se/internal/sentinel/sentinelname"
 	"se/internal/state"
+	"se/internal/testsel/reads"
 )
 
 // NotRunRule is SE's rule of tests that did not run in the release suite (C05, C32 error 2): a warning, so it stops
 // the tag until the tests run or the person switches it off (F16).
 const NotRunRule = string(errid.TestNotRun)
-
-// languages maps a file extension to its language.
-func languages() map[string]string {
-	return map[string]string{
-		".go": "go", ".py": "python", ".js": "javascript", ".jsx": "javascript", ".ts": "javascript", ".tsx": "javascript",
-		".rs": "rust", ".java": "java", ".kt": "kotlin", ".c": "c", ".h": "c", ".cpp": "c++", ".cs": "c#", ".rb": "ruby",
-		".swift": "swift", ".php": "php",
-	}
-}
-
-// language gives the language of the file p, or "". go.mod and go.sum are Go's. A one-off script that SE keeps has none: it
-// is no code of the project.
-func language(p string) string {
-	if strings.HasPrefix(p, sio.ScriptsDir) {
-		return ""
-	}
-	if b := path.Base(p); b == "go.mod" || b == "go.sum" {
-		return "go"
-	}
-	return languages()[path.Ext(p)]
-}
 
 // selection is what a run asks a language's adapter: every test (all), or the tests the changed files affect, the
 // changes being against the commit base. passed holds the passes kept before, by id and inputs: fresh leaves out
@@ -232,7 +211,7 @@ func All(x sio.IO, files []string, tree string) (Outcome, error) {
 		skipped = append(skipped, skip{l, noRunnerFor + l, "run the " + l + " tests by hand, then run " + off})
 	}
 	for _, s := range append(skipped, o.failed...) {
-		i := slices.IndexFunc(files, func(p string) bool { return language(p) == s.lang })
+		i := slices.IndexFunc(files, func(p string) bool { return reads.Language(p) == s.lang })
 		o.NotRun = append(o.NotRun, s.lang)
 		o.Found = append(o.Found, api.Finding{Rule: NotRunRule, Path: files[i], Severity: "warning",
 			Cause: "tests not run: " + s.cause, Remedy: s.remedy})
@@ -244,7 +223,7 @@ func All(x sio.IO, files []string, tree string) (Outcome, error) {
 // split gives the languages of the files that have an adapter, and those that have none, each once.
 func split(files []string) (langs, none []string) {
 	for _, p := range files {
-		l := language(p)
+		l := reads.Language(p)
 		_, ok := adapters()[l]
 		switch {
 		case l == "" || slices.Contains(langs, l) || slices.Contains(none, l):
@@ -509,27 +488,21 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	}
 	lines = append(lines, testLines(o)...)
 	lines = append(lines, slowLine(o)...)
-	lines = append(lines, leftLines(o.Left)...)
-	if left := o.suiteLeft(); left != "" {
-		lines = append(lines, left)
-	}
+	lines = append(append(lines, leftLines(o.Left)...), o.suiteLeft())
 	var listed Checked
 	if !ask.named() && more.proves() {
 		if listed, err = Checks(x, changed, WithChange); err != nil {
 			listed.Red = []cli.Note{{Cause: "cannot run the checks of the project (" + err.Error() + ")", Remedy: "correct " + ListPath}}
 		}
-		if l := listed.Line(); l != "" {
-			lines = append(lines, l)
-		}
+		lines = append(lines, listed.Line())
 	}
-	var own string // the test command of the project
-	var red *cli.Note
-	if ask.Every && more.proves() {
-		if own, red, err = everyTest(x, o); err != nil {
+	if ask.Every && more.proves() { // the test command of the project
+		own, red, err := everyTest(x, o)
+		if err != nil {
 			return cli.Fail(errid.TestselResultsUnkept, "cannot keep the result of the project's test command ("+err.Error()+")", "se test --all")
 		}
-		if own != "" {
-			lines = append(lines, own)
+		if lines = append(lines, own); red != nil {
+			listed.Red = append([]cli.Note{{Cause: red.Cause, Remedy: red.Remedy + ", then se test --all"}}, listed.Red...)
 		}
 	}
 	var traced []string // last: the test command of the project gives results too
@@ -542,18 +515,16 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 			return cli.Fail(errid.ChecksTraceUnread, "cannot check the requirements ("+err.Error()+")", "se check --trace")
 		}
 	}
+	lines = slices.DeleteFunc(lines, func(l string) bool { return l == "" })
 	if more.shows() {
 		lines = append(lines, "printed:", strings.TrimRight(o.printed, "\n"))
 	}
 	a := Tell(cli.Result(strings.Join(append(lines, traced...), "\n")), o)
-	if red != nil {
-		a = a.Warn(red.Cause, red.Remedy+", then se test --all")
-	}
 	for _, n := range listed.Red {
 		a = a.Warn(n.Cause, n.Remedy)
 	}
 	switch {
-	case o.Failed > 0 || red != nil || len(listed.Red) > 0 || len(o.OverTime) > 0: // a script and a chain with && stop here
+	case o.Failed > 0 || len(listed.Red) > 0 || len(o.OverTime) > 0: // a script and a chain with && stop here
 		a.Exit = exitFailed
 	case checks.ExitsRed(x):
 		a.Exit = o.exit(x, ask, changed)
@@ -682,7 +653,7 @@ func effectiveMode(x sio.IO) Mode {
 // inputs (F27): the PostToolUse hook reports them. None outside an SE project, and with the error when go does not run. A test
 // that the work adds has none until it ran once: whoever writes it can have no pass yet. se push runs it in any case.
 func (k *Kept) pending(x sio.IO, p string) ([]api.Finding, error) {
-	if language(p) != "go" || state.Mode(x) != "SE" {
+	if reads.Language(p) != "go" || state.Mode(x) != "SE" {
 		return nil, nil
 	}
 	last := runs(x.Files)

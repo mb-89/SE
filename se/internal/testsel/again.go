@@ -9,6 +9,7 @@ import (
 	"se/internal/api"
 	"se/internal/checks"
 	sio "se/internal/io"
+	"se/internal/testsel/reads"
 )
 
 // openIDs gives the ids of the tests with an open finding that waits for a pass.
@@ -38,7 +39,7 @@ func (r *ran) again(x sio.IO, s selection, lang string) error {
 	var names []string
 	for _, id := range s.open {
 		file := fileOf(id)
-		if isGone(x, file) || language(file) != lang || r.has(id) || settled(r.left[id]) {
+		if isGone(x, file) || reads.Language(file) != lang || r.has(id) || settled(r.left[id]) {
 			continue
 		}
 		if lang != "go" { // pytest stops at a name that is gone, and Jest takes files

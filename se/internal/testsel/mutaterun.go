@@ -26,6 +26,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/state"
 	"se/internal/testsel/driver"
+	"se/internal/testsel/golist"
 )
 
 const (
@@ -231,7 +232,7 @@ func (w *mutateWorld) chosen(all []Break, files map[string][]byte, ask Ask) []Br
 	for p, now := range files {
 		if slices.Contains(w.changed, p) {
 			before, _ := w.x.VCS.Show("HEAD", p) // a new file has none: all its functions are new
-			maps.Copy(touched, touchedFuncs(p, before, now))
+			maps.Copy(touched, golist.Touched(p, before, now))
 		}
 	}
 	return slices.DeleteFunc(slices.Clone(all), func(b Break) bool { return !touched[b.File+"::"+b.Func] })
@@ -416,7 +417,7 @@ func (w *mutateWorld) drive(ip, u string, files map[string][]byte, all []Break, 
 	}
 	name, first := "", w.pkgs[u].tests[0].file
 	for p, b := range files {
-		if name, err = packageName(p, b); err != nil {
+		if name, err = golist.PackageName(p, b); err != nil {
 			return ran, nil, err
 		}
 	}
@@ -424,7 +425,7 @@ func (w *mutateWorld) drive(ip, u string, files map[string][]byte, all []Break, 
 	if err != nil {
 		return ran, nil, err
 	}
-	testName, err := packageName(first, src)
+	testName, err := golist.PackageName(first, src)
 	if err != nil {
 		return ran, nil, err
 	}
@@ -556,13 +557,10 @@ func (o Mutation) lines() []string {
 	}
 	out := []string{head + fmt.Sprintf(", in %.0f s", o.Took.Seconds())}
 	var unseen, uncalled, order []string
-	called := map[string]bool{}       // false: no test calls the function
+	silent := map[string]bool{}       // the functions that no test calls
 	places := map[string][]Survivor{} // per function: the breaks no test reaches
 	for _, s := range o.Survivors {
 		at := s.File + "::" + s.Func
-		if _, met := called[at]; !met {
-			called[at] = true
-		}
 		switch {
 		case s.Reached > 0:
 			tests := "1 test gets there, and it passes"
@@ -571,7 +569,7 @@ func (o Mutation) lines() []string {
 			}
 			unseen = append(unseen, fmt.Sprintf("%s:%d %s: %s; %s", s.File, s.Line, s.Func, s.What, tests))
 		case s.id == s.File+" "+s.Func+" nothing 1":
-			called[at] = false
+			silent[at] = true
 			uncalled = append(uncalled, fmt.Sprintf("%s:%d %s: no test calls it", s.File, s.Line, s.Func))
 		default:
 			if places[at] == nil {
@@ -582,7 +580,7 @@ func (o Mutation) lines() []string {
 	}
 	out = append(append(out, unseen...), uncalled...)
 	for _, at := range order {
-		if called[at] {
+		if !silent[at] {
 			out = append(out, unreachedLine(places[at]))
 		}
 	}

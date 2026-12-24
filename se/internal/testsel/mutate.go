@@ -9,7 +9,6 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"go/types"
 	"maps"
 	"path"
 	"slices"
@@ -17,6 +16,7 @@ import (
 	"strings"
 
 	"se/internal/testsel/driver"
+	"se/internal/testsel/golist"
 )
 
 // mutateVersion is part of the key of each kept try: a change of the breaks or of the driver makes it a new one.
@@ -112,7 +112,7 @@ func (b *breaker) add(p token.Pos, kind, what string) (string, bool) {
 // function gives the breaks of one function: it gives nothing at once, it says true at once, a condition that is
 // always or never true, a call or the write of a field that is left out, and a copy that loses a field.
 func (b *breaker) function(fn *ast.FuncDecl) {
-	b.fn = funcName(fn)
+	b.fn = golist.FuncName(fn)
 	in := b.offset(fn.Body.Lbrace) + 1
 	if types, ok := b.results(fn); ok && !givesNothing(fn.Body) {
 		back := "return"
@@ -258,15 +258,6 @@ func (b *breaker) results(fn *ast.FuncDecl) ([]string, bool) {
 	return types, !hidden
 }
 
-// funcName gives "Name", or "Type.Name" of a method.
-func funcName(fn *ast.FuncDecl) string {
-	if fn.Recv == nil || len(fn.Recv.List) == 0 {
-		return fn.Name.Name
-	}
-	t, _, _ := strings.Cut(strings.TrimLeft(types.ExprString(fn.Recv.List[0].Type), "*("), "[") // a type with parameters: W[T]
-	return strings.TrimRight(t, ")") + "." + fn.Name.Name
-}
-
 // givesNothing says whether the body does nothing but give the zero value of each result: a break of it is no fault.
 func givesNothing(body *ast.BlockStmt) bool {
 	if len(body.List) == 0 {
@@ -304,42 +295,6 @@ func gives(body *ast.BlockStmt, word string) bool {
 	}
 	id, ok := r.Results[0].(*ast.Ident)
 	return ok && id.Name == word
-}
-
-// funcTexts gives the source of each function of the file, by its name; nil when it does not read.
-func funcTexts(p string, src []byte) map[string]string {
-	fset := token.NewFileSet()
-	file, err := parser.ParseFile(fset, p, src, parser.SkipObjectResolution)
-	if err != nil {
-		return nil
-	}
-	out := map[string]string{}
-	for _, d := range file.Decls {
-		if fn, ok := d.(*ast.FuncDecl); ok {
-			out[funcName(fn)] += string(src[fset.Position(fn.Pos()).Offset:fset.Position(fn.End()).Offset])
-		}
-	}
-	return out
-}
-
-// packageName gives the name in the package line of the source.
-func packageName(p string, src []byte) (string, error) {
-	f, err := parser.ParseFile(token.NewFileSet(), p, src, parser.PackageClauseOnly)
-	if err != nil {
-		return "", err
-	}
-	return f.Name.Name, nil
-}
-
-// touchedFuncs gives the functions of the file p that differ between two sources, as "<file>::<Func>".
-func touchedFuncs(p string, before, now []byte) map[string]bool {
-	out, old := map[string]bool{}, funcTexts(p, before)
-	for name, text := range funcTexts(p, now) {
-		if old[name] != text {
-			out[p+"::"+name] = true
-		}
-	}
-	return out
 }
 
 // switchFile and driverFile are the names of the two files a run adds to a package; no file has them on disk.

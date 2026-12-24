@@ -8,6 +8,7 @@ import (
 
 	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/testsel/reads"
 )
 
 // The flags of a runner (se test <what> -- <flags>), and one case of a test. They reach go test, pytest or Jest as they are. Most of
@@ -240,7 +241,7 @@ func testNamed(x sio.IO, folders []string, run string) string {
 	}
 	one := ""
 	for _, dir := range folders {
-		for _, p := range goFiles(x, dir) {
+		for _, p := range reads.GoFiles(x.Files, dir) {
 			if !strings.HasSuffix(p, "_test.go") {
 				continue
 			}
