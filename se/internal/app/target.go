@@ -66,15 +66,12 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 			return cli.Fail(errid.StateRead, "cannot read the code of the project ("+err.Error()+")", "se "+s.ID+" again")
 		}
 		a := done(checked(x, passed(x, s, code, session.CommitStep(x, s.ID, session.Ending{Late: after, Said: said, Own: state.OwnTerminal(x, t)}))))
-		if st, err := session.ReadStatus(x); a.Kind == cli.Done && err == nil && slices.Contains(st.HandIn, s.ID) {
-			v := handIn(x, s, st.Flow, t)
-			v.Warnings = append(a.Warnings, v.Warnings...)
-			v.Result = strings.Trim(a.Result+"\n"+v.Result, "\n")
-			return v
+		if a.Kind != cli.Done {
+			return a
 		}
-		if a.Kind == cli.Done && s.End == process.EndBless && !s.Gate {
+		if now, err := session.ReadStatus(x); s.End == process.EndBless && !s.Gate || err == nil && slices.Contains(now.HandIn, s.ID) {
 			v := handIn(x, s, st.Flow, t)
-			v.Warnings, v.Result = append(a.Warnings, v.Warnings...), a.Result+"\n"+v.Result
+			v.Warnings, v.Result = append(a.Warnings, v.Warnings...), strings.Trim(a.Result+"\n"+v.Result, "\n")
 			return v
 		}
 		return a
@@ -91,13 +88,13 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 	}
 	var paths, waiting []string
 	for _, in := range s.Inputs {
-		if !st.Is(in, "green") && slices.ContainsFunc(model, func(m state.Step) bool { return m.ID == in && !m.Repeatable }) {
-			waiting = append(waiting, in)
+		i := slices.IndexFunc(model, func(m state.Step) bool { return m.ID == in })
+		if i < 0 {
+			continue
 		}
-		for _, m := range model {
-			if m.ID == in {
-				paths = append(paths, session.Places(m))
-			}
+		paths = append(paths, session.Places(model[i]))
+		if !st.Is(in, "green") && !model[i].Repeatable {
+			waiting = append(waiting, in)
 		}
 	}
 	from := "no inputs"

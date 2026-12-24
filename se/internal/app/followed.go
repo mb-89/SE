@@ -22,8 +22,7 @@ import (
 // unseen says that the trace could not be read, so that the second question has no answer.
 func followed(x sio.IO, s, g state.Step, model []state.Step, text string) (unseen *cli.Note, refused *cli.Answer) {
 	refuse := func(cause, remedy string) (*cli.Note, *cli.Answer) {
-		a := cli.Refuse(errid.StateStepIncomplete, "step "+s.ID+" is not done; nothing committed: "+cause, remedy+", then se "+s.ID)
-		return nil, &a
+		return nil, session.NotDone(errid.StateStepIncomplete, s, cause, remedy)
 	}
 	st, err := session.ReadStatus(x)
 	if err != nil {

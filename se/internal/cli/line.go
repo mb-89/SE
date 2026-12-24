@@ -88,11 +88,10 @@ func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
 		if no, was := goneRefusal(args); was {
 			return refuse(stderr, no), true
 		}
-		group := l.group(args)
+		prefix, group := l.group(args)
 		if len(group) == 0 {
 			return 0, false
 		}
-		prefix := strings.Join(args[:l.groupDepth(args)], " ")
 		if slices.ContainsFunc(args, HelpWord) {
 			fmt.Fprint(stdout, table("usage: se "+prefix+" <command>; se "+prefix+" <command> -h gives its usage", group))
 			return 0, true
@@ -189,12 +188,8 @@ func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
 	for _, w := range warnings { // a warning is no result: standard error, exit unchanged (PS3.6 V3)
 		fmt.Fprintln(stderr, "se: "+w)
 	}
-	for _, s := range out {
-		fmt.Fprintln(stdout, s)
-	}
-	for _, r := range refusals {
-		fmt.Fprintln(stderr, r)
-	}
+	printed(stdout, out)
+	printed(stderr, refusals)
 	if len(refusals) > 0 {
 		return Refusal.exit(), true
 	}
@@ -266,10 +261,7 @@ func Warning(v *msg.Verdict) string {
 	if v == nil || !v.Allow || v.Cause == "" {
 		return ""
 	}
-	if v.Rule == "" {
-		return "warning: " + v.Cause
-	}
-	return "warning: " + v.Rule + ": " + v.Cause
+	return "warning: " + strings.TrimPrefix(v.Rule+": "+v.Cause, ": ")
 }
 
 // Find gives the registered tool that the words start with: the longest run of words that names one, in any place.
@@ -287,35 +279,19 @@ func (l Line) Find(words []string) (string, bool) {
 func (l Line) Names() []string {
 	var out []string
 	for _, t := range l.Tools.In(resolve.PlaceShell) {
-		if w := strings.Fields(t.Name)[0]; !slices.Contains(out, w) {
-			out = append(out, w)
-		}
+		out = append(out, strings.Fields(t.Name)[0])
 	}
 	slices.Sort(out)
-	return out
+	return slices.Compact(out)
 }
 
-// groupDepth gives how many of the first words start the names of shell commands.
-func (l Line) groupDepth(words []string) int {
-	n := 0
-	for n < len(words) && len(l.under(words[:n+1])) > 0 {
-		n++
+// group gives the shell commands whose names go on after the first words of words, as many of these as match, and these words.
+func (l Line) group(words []string) (prefix string, out []resolve.Tool) {
+	for n := len(words); n > 0 && len(out) == 0; n-- {
+		prefix = strings.Join(words[:n], " ")
+		out = slices.DeleteFunc(l.Tools.In(resolve.PlaceShell), func(t resolve.Tool) bool { return !strings.HasPrefix(t.Name, prefix+" ") })
 	}
-	return n
-}
-
-// group gives the shell commands whose names start with the leading words of words, as many as match.
-func (l Line) group(words []string) []resolve.Tool {
-	n := l.groupDepth(words)
-	if n == 0 {
-		return nil
-	}
-	return l.under(words[:n])
-}
-
-func (l Line) under(prefix []string) []resolve.Tool {
-	p := strings.Join(prefix, " ") + " "
-	return slices.DeleteFunc(l.Tools.In(resolve.PlaceShell), func(t resolve.Tool) bool { return !strings.HasPrefix(t.Name+" ", p) || t.Name == strings.TrimSpace(p) })
+	return prefix, out
 }
 
 // Usage is se -h: how to call se, and each shell command with its purpose.
@@ -571,27 +547,26 @@ func value(in resolve.Input, word string) (any, error) {
 	if len(in.Values) > 0 && !slices.Contains(in.Values, word) {
 		return nil, fmt.Errorf("takes one of %s, not %q", strings.Join(in.Values, ", "), word)
 	}
+	var v any
+	var err error
+	what := ""
 	switch in.Type {
 	case "int":
-		n, err := strconv.Atoi(word)
-		if err != nil {
-			return nil, fmt.Errorf("takes a whole number, not %q", word)
-		}
-		return n, nil
+		what = "a whole number"
+		v, err = strconv.Atoi(word)
 	case "number":
-		n, err := strconv.ParseFloat(word, 64)
-		if err != nil {
-			return nil, fmt.Errorf("takes a number, not %q", word)
-		}
-		return n, nil
+		what = "a number"
+		v, err = strconv.ParseFloat(word, 64)
 	case "bool":
-		b, err := strconv.ParseBool(word)
-		if err != nil {
-			return nil, fmt.Errorf("takes true or false, not %q", word)
-		}
-		return b, nil
+		what = "true or false"
+		v, err = strconv.ParseBool(word)
+	default:
+		return word, nil
 	}
-	return word, nil
+	if err != nil {
+		return nil, fmt.Errorf("takes %s, not %q", what, word)
+	}
+	return v, nil
 }
 
 // elsewhere is the refusal of a tool that does not declare the shell: it names the places it declares.
@@ -772,29 +747,28 @@ func toCome(s *msg.State) bool {
 // known), and why the findings are not whole.
 func summary(s *msg.State, age string, theirs bool) string {
 	if theirs { // SE counts nothing there, also while the state is still that of the SE project it was
-		s, age = &msg.State{Values: map[string]any{}}, ""
+		s = &msg.State{}
 	}
-	var cs []string
+	var cs, where, lacks []string
 	for _, k := range kinds() {
 		cs = append(cs, k.letter+" "+at(s, k.letter))
 	}
 	out := strings.Join(cs, " ")
-	var where []string
-	for _, k := range []string{"project", "step"} { // no iteration: SE names versions (WQ1.8)
-		if x, ok := s.Values[k]; ok {
-			where = append(where, strings.TrimSpace(map[string]string{"project": "", "step": "step "}[k]+fmt.Sprint(x)))
-		}
-	}
-	if theirs { // also while the state is still that of the SE project it was
+	if theirs {
 		return msg.NoMarker + "; se check --all gives advice: " + out
 	}
 	if _, ok := s.Values["foreign"]; ok {
 		return "no project here yet: tell the agent what you want to build, or se new <name>: " + out
 	}
+	if x, ok := s.Values["project"]; ok { // no iteration: SE names versions (WQ1.8)
+		where = append(where, strings.TrimSpace(fmt.Sprint(x)))
+	}
+	if x, ok := s.Values["step"]; ok {
+		where = append(where, strings.TrimSpace("step "+fmt.Sprint(x)))
+	}
 	if len(where) > 0 {
 		out = strings.Join(where, ", ") + ": " + out
 	}
-	var lacks []string
 	if age != "" {
 		lacks = append(lacks, age)
 	}
@@ -884,11 +858,7 @@ func counts(s *msg.State, fs map[string][]msg.Finding, sel *filter.Node, f, age 
 		if x, err := strconv.Atoi(n); err == nil {
 			cell = fmt.Sprintf("%02d", x)
 		}
-		more := k.more
-		if more == "" {
-			more = "the findings below"
-		}
-		fmt.Fprintf(&b, "%s%s  %s; more: %s\n", k.letter, cell, k.what, more)
+		fmt.Fprintf(&b, "%s%s  %s; more: %s\n", k.letter, cell, k.what, cmp.Or(k.more, "the findings below"))
 		if k.more == "" { // a finding count: its items are in the findings family
 			list := fs[k.letter]
 			switch {
@@ -925,11 +895,6 @@ func noQueue(s *msg.State) string {
 	return "SE found no saved queue of se-flow for the GitHub origin of this project; run se-flow's command waiting; if that does not help, update se-flow and SE"
 }
 
-// letter gives the count letter of a finding severity (DEC-U17).
-func letter(severity string) string {
-	return map[string]string{"info": "I", "warning": "W", "error": "E", "critical": "C"}[severity]
-}
-
 // readFindings reads the findings family (findings/*, every writer) and sorts the findings by letter, then by ID.
 func (l Line) readFindings(p sio.HubPort) (map[string][]msg.Finding, error) {
 	v, err := p.Read(findingsName)
@@ -940,12 +905,13 @@ func (l Line) readFindings(p sio.HubPort) (map[string][]msg.Finding, error) {
 	if err != nil {
 		return nil, err
 	}
+	letter := map[string]string{"info": "I", "warning": "W", "error": "E", "critical": "C"} // of a severity (DEC-U17)
 	out := map[string][]msg.Finding{}
 	for _, m := range v.Messages {
 		if x, ok := m.(*msg.Finding); ok {
 			f := *x
 			if f.Severity = cmp.Or(own[api.LevelKey(f.Rule)], f.Severity); f.Severity != "off" {
-				out[letter(f.Severity)] = append(out[letter(f.Severity)], f)
+				out[letter[f.Severity]] = append(out[letter[f.Severity]], f)
 			}
 		}
 	}
@@ -955,27 +921,21 @@ func (l Line) readFindings(p sio.HubPort) (map[string][]msg.Finding, error) {
 	return out, nil
 }
 
-// chatLevels gives the levels that the chat which asks has of its own (F11).
+// chatLevels gives the levels that the chat which asks has of its own (F11), by the key of the level.
 func (l Line) chatLevels(p sio.HubPort) (map[string]string, error) {
-	if l.Caller == nil || l.Caller().Chat == "" {
+	chat := l.caller().Chat
+	if chat == "" {
 		return nil, nil
 	}
 	v, err := p.Read("settings/effective")
-	return api.ChatLevels(v, l.Caller().Chat), err
+	return api.ChatLevels(v, chat), err
 }
 
-// guardsOff counts the rules that the person switched off for the chat which asks.
+// guardsOff counts the rules that refuse by their default and that the person switched off for the chat which asks.
 func (l Line) guardsOff(p sio.HubPort) (n int, err error) {
-	if l.Caller == nil || l.Caller().Chat == "" {
-		return 0, nil
-	}
-	blocks := map[string]bool{} // the rules that refuse by their default
+	own, err := l.chatLevels(p)
 	for _, e := range register.Rules() {
-		blocks[api.LevelKey(e.ID.String())] = e.Level == "block"
-	}
-	v, err := p.Read("settings/effective")
-	for _, m := range v.Messages {
-		if s, ok := m.(*msg.Settings); ok && s.Session == l.Caller().Chat && blocks[s.Key] && s.Value == "off" {
+		if e.Level == "block" && own[api.LevelKey(e.ID.String())] == "off" {
 			n++
 		}
 	}
@@ -1033,11 +993,10 @@ func badFilter(f string, err error) *msg.Refusal {
 func Show(m msg.Message) string {
 	switch a := m.(type) {
 	case *msg.Answer:
-		lines := []string{}
+		lines := slices.Clone(a.Lines)
 		if a.Text != "" {
-			lines = append(lines, a.Text)
+			lines = slices.Insert(lines, 0, a.Text)
 		}
-		lines = append(lines, a.Lines...)
 		if a.Link != "" {
 			lines = append(lines, a.Link)
 		}

@@ -5,6 +5,7 @@ package cli
 import (
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 
 	"se/internal/api"
@@ -62,7 +63,7 @@ func (k Kind) exit() int { return [...]int{Done: 0, Refusal: 2, Critical: 1, Not
 type Answer struct {
 	Kind     Kind
 	Result   string   // Done: stdout
-	Warnings []Note   // Done: stderr
+	Warnings []Note   // Done and NotBuilt: stderr
 	Note     Note     // Refusal, Critical
 	Each     []Note   // Refusal: every cause that stops it, each with its remedy; Note says how many
 	Details  []string // what the op log keeps with the command ("rule=chk-035"), C06
@@ -124,6 +125,29 @@ func (a Answer) Warn(cause, remedy string) Answer {
 	return a
 }
 
+// warned gives the lines of the warnings.
+func (a Answer) warned() (out []string) {
+	for _, w := range a.Warnings {
+		out = append(out, w.line("warning"))
+	}
+	return out
+}
+
+// printed writes each line to w.
+func printed(w io.Writer, ls []string) {
+	for _, l := range ls {
+		fmt.Fprintln(w, l)
+	}
+}
+
+// WarnOf adds a warning for each of ns.
+func (a Answer) WarnOf(ns ...Note) Answer {
+	for _, n := range ns {
+		a = a.Warn(n.Cause, n.Remedy)
+	}
+	return a
+}
+
 // Write prints the answer of the command cmd and gives its exit code.
 func (a Answer) Write(cmd string, stdout, stderr io.Writer) int {
 	switch a.Kind {
@@ -131,9 +155,7 @@ func (a Answer) Write(cmd string, stdout, stderr io.Writer) int {
 		if a.Result != "" {
 			fmt.Fprintln(stdout, a.Result)
 		}
-		for _, w := range a.Warnings {
-			fmt.Fprintln(stderr, w.line("warning"))
-		}
+		printed(stderr, a.warned())
 		if a.Exit != 0 {
 			return a.Exit
 		}
@@ -145,9 +167,7 @@ func (a Answer) Write(cmd string, stdout, stderr io.Writer) int {
 	case Critical:
 		fmt.Fprintln(stderr, a.Note.line("critical"))
 	case NotBuilt:
-		for _, w := range a.Warnings {
-			fmt.Fprintln(stderr, w.line("warning"))
-		}
+		printed(stderr, a.warned())
 		fmt.Fprintln(stderr, "se: not implemented:", cmd)
 	}
 	return a.Kind.exit()
@@ -159,12 +179,9 @@ func (a Answer) Event(event string) sio.Answer {
 	ans := sio.Answer{Event: event, Input: a.Input}
 	switch a.Kind {
 	case Done:
-		lines := []string{}
+		lines := a.warned()
 		if a.Result != "" {
-			lines = append(lines, a.Result)
-		}
-		for _, w := range a.Warnings {
-			lines = append(lines, w.line("warning"))
+			lines = slices.Insert(lines, 0, a.Result)
 		}
 		ans.Context = strings.Join(lines, "\n")
 	case Refusal:
@@ -187,9 +204,7 @@ func (a Answer) Hook(h interface {
 	io.WriteString(stdout, o)
 	io.WriteString(stderr, e)
 	if a.Kind == Done {
-		for _, w := range a.Warnings {
-			fmt.Fprintln(stderr, w.line("warning")) // for the person too (C43 use 3)
-		}
+		printed(stderr, a.warned()) // for the person too (C43 use 3)
 	}
 	return code
 }

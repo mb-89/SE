@@ -26,8 +26,8 @@ func cannotRead(what string, err error, run string) cli.Answer {
 	return cli.Fail(errid.StateRead, "cannot read "+what+" ("+err.Error()+")", "run "+run+" again")
 }
 
-// notDone refuses the end of the step: what stops it, and what to do before se <step>.
-func notDone(id errid.ID, s state.Step, cause, remedy string) *cli.Answer {
+// NotDone refuses the end of the step: what stops it, and what to do before se <step>.
+func NotDone(id errid.ID, s state.Step, cause, remedy string) *cli.Answer {
 	a := cli.Refuse(id, "step "+s.ID+" is not done; nothing committed: "+cause, remedy+", then se "+s.ID)
 	return &a
 }

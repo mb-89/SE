@@ -115,14 +115,8 @@ func (s *setup) tell(a cli.Answer) cli.Answer {
 	if !slices.Contains(s.l.Harnesses, "claude") {
 		return a
 	}
-	k, err := s.skillsNow()
-	if err != nil {
-		return a
-	}
-	for _, n := range k.warned {
-		a = a.Warn(n.Cause, n.Remedy)
-	}
-	return a
+	k, _ := s.skillsNow() // a plugin that cannot be made has none
+	return a.WarnOf(k.warned...)
 }
 
 // foreign says whether the file p of the installation is one of a component that SE's release does not hold: SE cannot write

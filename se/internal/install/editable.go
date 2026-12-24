@@ -62,13 +62,6 @@ type builds struct {
 	notes []cli.Note
 }
 
-func (b builds) on(a cli.Answer) cli.Answer {
-	for _, n := range b.notes {
-		a = a.Warn(n.Cause, n.Remedy)
-	}
-	return a
-}
-
 func (b *builds) say(r *msg.Refusal) {
 	b.notes = append(b.notes, cli.Note{Cause: r.Cause, Remedy: r.Remedy})
 }
@@ -244,51 +237,51 @@ func tracked(y sio.IO, dir string) ([]string, bool) {
 	}), true
 }
 
-// needs gives the components that the se.yaml of the folder dir ("" for the project's own) asks for, sorted, without those
-// for its development alone and without what brings its own source: modules of templates and tool files.
-func needs(x sio.IO, dir string) []string {
+// asked is an entry of the components in a se.yaml.
+type asked struct {
+	Name     string `yaml:"-"`
+	Dev      bool   `yaml:"dev"`
+	Optional bool   `yaml:"optional"`
+	Remote   string `yaml:"remote"`
+	Path     string `yaml:"path"`
+	Source   string `yaml:"source"`
+	Version  string `yaml:"version"`
+	File     string `yaml:"sha256"`
+}
+
+// askedIn gives the components that the se.yaml of the folder dir names ("" for the project's own), sorted; none where it does not read.
+func askedIn(x sio.IO, dir string) (out []asked) {
 	b, err := x.Files.Read(path.Join(dir, sio.ProjectFile))
 	var doc struct {
-		Components map[string]struct {
-			Dev      bool   `yaml:"dev"`
-			Optional bool   `yaml:"optional"`
-			Remote   string `yaml:"remote"`
-			Path     string `yaml:"path"`
-			File     string `yaml:"sha256"`
-		} `yaml:"components"`
+		Components map[string]asked `yaml:"components"`
 	}
 	if err != nil || yaml.Unmarshal(b, &doc) != nil {
 		return nil
 	}
-	var out []string
 	for _, n := range slices.Sorted(maps.Keys(doc.Components)) {
-		if c := doc.Components[n]; n != "se" && !c.Dev && !c.Optional && c.Remote == "" && c.Path == "" && c.File == "" {
-			out = append(out, n)
+		c := doc.Components[n]
+		c.Name = n
+		out = append(out, c)
+	}
+	return out
+}
+
+// needs gives the components that the se.yaml of the folder dir asks for, without those for its development alone and without what
+// brings its own source: modules of templates and tool files.
+func needs(x sio.IO, dir string) (out []string) {
+	for _, c := range askedIn(x, dir) {
+		if c.Name != "se" && !c.Dev && !c.Optional && c.Remote == "" && c.Path == "" && c.File == "" {
+			out = append(out, c.Name)
 		}
 	}
 	return out
 }
 
 // toolFiles names the tool files that the project uses, each with its version, for the list. The module of the tool files reads them.
-func toolFiles(x sio.IO) []string {
-	if x.Files == nil {
-		return nil
-	}
-	b, err := x.Files.Read(sio.ProjectFile)
-	var doc struct {
-		Components map[string]struct {
-			Source  string `yaml:"source"`
-			Version string `yaml:"version"`
-			File    string `yaml:"sha256"`
-		} `yaml:"components"`
-	}
-	if err != nil || yaml.Unmarshal(b, &doc) != nil {
-		return nil
-	}
-	var out []string
-	for _, n := range slices.Sorted(maps.Keys(doc.Components)) {
-		if c := doc.Components[n]; c.File != "" {
-			out = append(out, strings.TrimSpace(n+" "+c.Version)+", a tool file of this project ("+c.Source+")")
+func toolFiles(x sio.IO) (out []string) {
+	for _, c := range askedIn(x, "") {
+		if c.File != "" {
+			out = append(out, strings.TrimSpace(c.Name+" "+c.Version)+", a tool file of this project ("+c.Source+")")
 		}
 	}
 	return out
@@ -377,7 +370,7 @@ func (s *setup) editable(typed string) cli.Answer {
 		_, _ = s.build()
 		return cli.Refuse(errid.InstallEditable, b.notes[0].Cause, b.notes[0].Remedy)
 	}
-	return b.on(cli.Result(strings.Join(append(b.lines, "this project uses "+name+" from "+written+"; after a change there: "+buildAgain), "\n")))
+	return cli.Result(strings.Join(append(b.lines, "this project uses "+name+" from "+written+"; after a change there: "+buildAgain), "\n")).WarnOf(b.notes...)
 }
 
 // editableSE installs the SE that its own RUNME.cmd has just built, for the whole machine: one SE serves all projects.
@@ -420,7 +413,7 @@ func (s *setup) released(name string) (a cli.Answer, ok bool) {
 	if err != nil {
 		return unkept(err), true
 	}
-	return b.on(cli.Result(strings.Join(append(b.lines, name+" is not editable any more"), "\n"))), true
+	return cli.Result(strings.Join(append(b.lines, name+" is not editable any more"), "\n")).WarnOf(b.notes...), true
 }
 
 // removeEditable is `RUNME setup remove <name>` for an editable component: it names who needs it (Q17.c).

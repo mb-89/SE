@@ -341,6 +341,16 @@ type ownTools interface {
 	Or(other func(name string, args []string, stdin io.Reader, stdout, stderr io.Writer) (int, error)) func(name string, args []string, stdin io.Reader, stdout, stderr io.Writer) (int, error)
 }
 
+// toolsOf gives the tool files of the project of x; nil where nothing reads them.
+func toolsOf(x sio.IO) ownTools {
+	if tools := x.Calls["toolfile.shell"]; tools != nil {
+		if got, err := tools(x, nil); err == nil && got != nil {
+			return got.(ownTools)
+		}
+	}
+	return nil
+}
+
 // commandLine gives the command line generated from the manifests built into se (RG1.2), with the requests that this
 // process answers. The hub knows who answers the others. With files it has the commands of the project's tool files too
 // (TF2): it reads each of them for that.
@@ -354,12 +364,12 @@ func commandLine(x sio.IO, files bool) (cli.Line, error) {
 		return cli.Line{}, err
 	}
 	var project ownTools
-	if tools := x.Calls["toolfile.shell"]; files && tools != nil {
-		if got, err := tools(x, nil); err == nil && got != nil {
-			project = got.(ownTools)
-			if all, err := resolve.New(append(ms, project.Manifests()...)); err == nil {
-				reg = all
-			}
+	if files {
+		project = toolsOf(x)
+	}
+	if project != nil {
+		if all, err := resolve.New(append(ms, project.Manifests()...)); err == nil {
+			reg = all
 		}
 	}
 	l := cli.Line{Tools: reg, Hub: x.Hub, Clock: x.Clock, Here: here(x, "cli"), Own: own(x),
@@ -426,13 +436,9 @@ func other(x sio.IO, args []string, stdin io.Reader, stdout, stderr io.Writer, l
 // caseFix gives the one name of names that is name in another letter case (C43: a tool corrects input only when
 // one reading is certain); none, or more than one, is no correction.
 func caseFix(name string, names []string) (string, bool) {
-	var found []string
-	for _, n := range names {
-		if strings.EqualFold(n, name) && !slices.Contains(found, n) {
-			found = append(found, n)
-		}
-	}
-	if len(found) != 1 {
+	found := slices.DeleteFunc(slices.Clone(names), func(n string) bool { return !strings.EqualFold(n, name) })
+	slices.Sort(found)
+	if found = slices.Compact(found); len(found) != 1 {
 		return "", false
 	}
 	return found[0], true
@@ -456,7 +462,8 @@ func logged(x sio.IO, a cli.Answer, source, cmd string) cli.Answer {
 	if a.Logged || state.Mode(x) != "SE" {
 		return a
 	}
-	found, _ := oplog.Log(x, source, "se "+cmd, results()[a.Kind], a.Details...)
+	is := map[cli.Kind]string{cli.Done: "ok", cli.Refusal: "refused", cli.Critical: "failed", cli.NotBuilt: "not built"}[a.Kind]
+	found, _ := oplog.Log(x, source, "se "+cmd, is, a.Details...)
 	a.Logged = true
 	return a.Report(found...)
 }
@@ -485,11 +492,6 @@ func report(x sio.IO, a cli.Answer) cli.Answer {
 	return a
 }
 
-// results name the kind of an answer in the op log.
-func results() map[cli.Kind]string {
-	return map[cli.Kind]string{cli.Done: "ok", cli.Refusal: "refused", cli.Critical: "failed", cli.NotBuilt: "not built"}
-}
-
 // hook is `se hook <event>`: the harness sends a hook event on stdin (C39). It answers the event, its kind, and
 // the modules of the event's repository.
 func hook(x sio.IO, cmd string, stdin io.Reader) (cli.Answer, string, sio.IO) {
@@ -508,9 +510,7 @@ func hook(x sio.IO, cmd string, stdin io.Reader) (cli.Answer, string, sio.IO) {
 		return a, ev.Kind, x
 	}
 	if ev.Cwd != "" && x.At != nil {
-		y := x.At(ev.Cwd) // the event's folder may be a subfolder, or another repository (C13)
-		y.Calls = x.Calls
-		x = y
+		x = at(x, ev.Cwd) // the event's folder may be a subfolder, or another repository (C13)
 	}
 	if ev.Cwd != "" {
 		x.Dir = ev.Cwd // a relative path of the event is the event's folder's (C29)
@@ -702,8 +702,5 @@ func Suspects(x sio.IO) string {
 
 // version is `se version`: the release, and the day of the commit that the installed SE is of (install.Date).
 func version(x sio.IO) cli.Answer {
-	if d := install.Date(x); d != "" {
-		return cli.Result(releases.This() + ", " + d)
-	}
-	return cli.Result(releases.This())
+	return cli.Result(strings.TrimSuffix(releases.This()+", "+install.Date(x), ", "))
 }

@@ -139,6 +139,6 @@ func lead(x sio.IO, step state.Step) *cli.Answer {
 		a := cannotRead("the README", err, "se "+step.ID)
 		return &a
 	}
-	return notDone(errid.StateStepDocuments, step, readme+" does not name the list of the documents",
+	return NotDone(errid.StateStepDocuments, step, readme+" does not name the list of the documents",
 		"add this line to "+readme+": The documents: ["+manifestPath+"]("+manifestPath+")")
 }

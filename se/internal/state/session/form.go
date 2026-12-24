@@ -103,7 +103,7 @@ func formFaults(x sio.IO, s state.Step) *cli.Answer {
 		a := cannotRead("the form of step "+s.ID, err, "se "+s.ID)
 		return &a
 	case len(refused) > 0:
-		return notDone(errid.StateStepIncomplete, s, strings.Join(refused, "; "), "answer these questions of the form with se doc patch")
+		return NotDone(errid.StateStepIncomplete, s, strings.Join(refused, "; "), "answer these questions of the form with se doc patch")
 	}
 	return nil
 }

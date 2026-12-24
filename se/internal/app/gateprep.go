@@ -81,8 +81,7 @@ func prepared(x sio.IO, s state.Step, model []state.Step, t cli.Term) (done func
 		return same, nil
 	}
 	refuse := func(cause, remedy string) (func(cli.Answer) cli.Answer, *cli.Answer) {
-		a := cli.Refuse(errid.StateStepIncomplete, "step "+s.ID+" is not done; nothing committed: "+cause, remedy+", then se "+s.ID)
-		return nil, &a
+		return nil, session.NotDone(errid.StateStepIncomplete, s, cause, remedy)
 	}
 	text, err := outputOf(x, s)
 	if err != nil {
@@ -114,12 +113,11 @@ func prepared(x sio.IO, s state.Step, model []state.Step, t cli.Term) (done func
 	var list []*msg.Note
 	for _, n := range open {
 		list = append(list, &msg.Note{ID: n.ID, Session: n.Session})
-		i := slices.IndexFunc(r.Entries, func(e notes.Entry) bool { return e.Note == n.ID })
-		if i < 0 {
+		if e, ok := entryOf(r, n.ID); ok {
+			now.Entries = append(now.Entries, e)
+		} else {
 			blank = append(blank, n.ID)
-			continue
 		}
-		now.Entries = append(now.Entries, r.Entries[i])
 	}
 	if len(blank) > 0 {
 		b, err := r.With(file, blank)
@@ -130,20 +128,23 @@ func prepared(x sio.IO, s state.Step, model []state.Step, t cli.Term) (done func
 			return refuse("cannot write "+notesPath(s.ID)+" ("+err.Error()+")", "check the folder")
 		}
 	}
-	unread, err := unreadNotes(x, open)
+	read, err := readNotes(x)
 	if err != nil {
 		return refuse(shownPath+" cannot be read ("+err.Error()+")", "check the folder")
 	}
 	show := slices.DeleteFunc(slices.Clone(open), func(n notes.Open) bool { // what has no answer yet, or is dropped with nobody having read it
-		i := slices.IndexFunc(now.Entries, func(e notes.Entry) bool { return e.Note == n.ID })
-		return !slices.Contains(blank, n.ID) && (!unread[n.ID] || now.Entries[i].Disposition != "" && now.Entries[i].Disposition != dropped)
+		e, answered := entryOf(now, n.ID)
+		return answered && (slices.Contains(read, n.ID) || e.Disposition != "" && e.Disposition != dropped)
 	})
 	switch {
 	case len(show) > 0 && state.OwnTerminal(x, t): // a note is private: an agent gets its name only, as from se retro
 		for _, n := range show {
 			texts = append(texts, n.ID+": "+strings.Join(strings.Fields(n.Text), " "))
+			if !slices.Contains(read, n.ID) {
+				read = append(read, n.ID)
+			}
 		}
-		if err := readNow(x, show); err != nil {
+		if err := x.Files.Write(shownPath, []byte(strings.Join(read, "\n")+"\n"), process.ModuleName); err != nil {
 			return refuse("cannot write "+shownPath+" ("+err.Error()+")", "check the folder")
 		}
 		return refuse(count(len(show), "note")+" open before "+g.ID+": "+strings.Join(texts, "; "), "fill "+notesPath(s.ID))
@@ -152,7 +153,7 @@ func prepared(x sio.IO, s state.Step, model []state.Step, t cli.Term) (done func
 			"the person types se "+s.ID+" in a terminal of their own and reads the texts there; fill "+notesPath(s.ID)+" with them"+state.Caller(x).Below())
 	}
 	for _, e := range now.Entries {
-		if e.Disposition == dropped && unread[e.Note] {
+		if e.Disposition == dropped && !slices.Contains(read, e.Note) {
 			texts = append(texts, e.Note)
 		}
 	}
@@ -199,31 +200,22 @@ const (
 // dropped is the disposition of a note that nobody does anything with (notes.Dispositions).
 const dropped = "dropped"
 
-// unreadNotes gives those of the notes whose text no person has read in a terminal.
-func unreadNotes(x sio.IO, open []notes.Open) (map[string]bool, error) {
+// readNotes gives the names of the notes whose text a person has read in a terminal.
+func readNotes(x sio.IO) ([]string, error) {
 	b, err := x.Files.Read(shownPath)
 	if err != nil && !errors.Is(err, sio.ErrNotFound) {
 		return nil, err
 	}
-	out := map[string]bool{}
-	for _, n := range open {
-		out[n.ID] = !slices.Contains(strings.Fields(string(b)), n.ID)
-	}
-	return out, nil
+	return strings.Fields(string(b)), nil
 }
 
-// readNow keeps that a person gets the texts of the notes to read.
-func readNow(x sio.IO, shown []notes.Open) error {
-	b, err := x.Files.Read(shownPath)
-	if err != nil && !errors.Is(err, sio.ErrNotFound) {
-		return err
+// entryOf gives the entry of the report for the note id; false for none.
+func entryOf(r notes.Report, id string) (notes.Entry, bool) {
+	i := slices.IndexFunc(r.Entries, func(e notes.Entry) bool { return e.Note == id })
+	if i < 0 {
+		return notes.Entry{}, false
 	}
-	for _, n := range shown {
-		if !slices.Contains(strings.Fields(string(b)), n.ID) {
-			b = append(b, n.ID+"\n"...)
-		}
-	}
-	return x.Files.Write(shownPath, b, process.ModuleName)
+	return r.Entries[i], true
 }
 
 // keepSettled adds the text of each note to settledPath, with its answer, who gave it and when.
@@ -238,11 +230,10 @@ func keepSettled(x sio.IO, g state.Step, open []notes.Open, r notes.Report) erro
 	c := x.Harness.Caller(x.Env)
 	by := strings.TrimSpace(c.Said() + " " + c.Chat)
 	for _, n := range open {
-		i := slices.IndexFunc(r.Entries, func(e notes.Entry) bool { return e.Note == n.ID })
-		if i < 0 {
+		e, ok := entryOf(r, n.ID)
+		if !ok {
 			continue
 		}
-		e := r.Entries[i]
 		b = fmt.Appendf(b, "\n## %s\n\n%s\n\n- answer: %s\n- by: %s, before %s, %s\n", n.ID, strings.TrimSpace(n.Text), e.Disposition, by, g.ID, x.Clock.Now().UTC().Format("2006-01-02 15:04"))
 		if why := strings.TrimSpace(e.Fields["reason"]); why != "" {
 			b = append(b, "- why: "+why+"\n"...)
@@ -318,8 +309,7 @@ func unsettled(x sio.IO, g state.Step) *cli.Answer {
 		return nil
 	}
 	refuse := func(cause, remedy string) *cli.Answer {
-		a := cli.Refuse(errid.StateStepIncomplete, "step "+g.ID+" is not done; nothing committed: "+cause, remedy+", then se "+g.ID)
-		return &a
+		return session.NotDone(errid.StateStepIncomplete, g, cause, remedy)
 	}
 	report, err := outputOf(x, g)
 	if err != nil {

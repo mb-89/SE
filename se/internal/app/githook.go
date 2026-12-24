@@ -59,7 +59,7 @@ func gitHook(x sio.IO, args []string, stdin io.Reader, stderr io.Writer) int {
 	}
 	chat := x.Env[chatwords.SessionVar]
 	if len(args) == 4 && args[0] == "sent" { // the remote, the commit that goes out, and the one that the branch has there
-		out, err := takes.PushTakes(x, args[1], args[2], args[3], x.Env[chatwords.SessionVar])
+		out, err := takes.PushTakes(x, args[1], args[2], args[3], chat)
 		if cause, remedy := out.Doubt(); err == nil && cause != "" {
 			fmt.Fprintln(stderr, "se: warning: "+cause+"; remedy: "+remedy)
 		}

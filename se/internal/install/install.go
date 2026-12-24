@@ -347,10 +347,9 @@ func Setup(x sio.IO, args []string, t cli.Term, progress io.Writer, tags Tags) c
 	if err != nil {
 		return cli.Fail(errid.InstallRecord, "cannot read "+x.Install+"/"+lockName+" ("+err.Error()+")", repair)
 	}
-	osName, _, _ := x.OS.Name()
-	s := &setup{x: x, t: t, progress: progress, l: l, tags: tags, source: map[string]string{"windows": "winget"}[osName]}
-	if s.source == "" {
-		s.source = "apt"
+	s := &setup{x: x, t: t, progress: progress, l: l, tags: tags, source: "apt"}
+	if osName, _, _ := x.OS.Name(); osName == "windows" {
+		s.source = "winget"
 	}
 	if i := slices.Index(args, "--editable"); i >= 0 {
 		if args[0] != "install" || len(args) != 3 || i != 1 {
@@ -358,10 +357,7 @@ func Setup(x sio.IO, args []string, t cli.Term, progress io.Writer, tags Tags) c
 		}
 		return s.editable(args[2])
 	}
-	verb, rest := "", []string(nil)
-	if len(args) > 0 {
-		verb, rest = args[0], args[1:]
-	}
+	verb, rest := args[0], args[1:]
 	switch verb {
 	case "install", "upgrade":
 		version, only, err := s.installArgs(rest)
@@ -584,7 +580,7 @@ func (s *setup) install(version, only string, start bool) cli.Answer {
 		if obsErr != nil {
 			a = a.Warn(noObs(obsErr))
 		}
-		return own.on(s.tell(a))
+		return s.tell(a).WarnOf(own.notes...)
 	}
 	if len(found) == 0 {
 		return withWarn(cli.Result(strings.Join(append(lines, "SE "+s.l.SE+" installed; no harness found: SE is not "+
@@ -652,7 +648,6 @@ func (s *setup) installOne(name string) cli.Answer {
 		return s.installObs()
 	}
 	if !slices.Contains(packages(), name) {
-
 		return cli.Refuse(errid.InstallComponentUnknown, "unknown component: "+name, "one of: "+strings.Join(components(), ", ")+"; RUNME setup list says what else there is")
 	}
 	if _, ok := s.l.Components[name]; ok {
@@ -723,7 +718,7 @@ func (s *setup) list() cli.Answer {
 	if s.l.SE != "" {
 		lines = append(lines, s.addable()...)
 	}
-	return builds{notes: notes}.on(cli.Result(strings.Join(append(lines, Updates(s.x)...), "\n")))
+	return cli.Result(strings.Join(append(lines, Updates(s.x)...), "\n")).WarnOf(notes...)
 }
 
 // addable says which components there are beside the installed ones, and how each is added.
@@ -790,10 +785,7 @@ func (s *setup) repair() cli.Answer {
 	if len(fixed) == 0 {
 		a = cli.Result("nothing to repair")
 	}
-	for _, n := range left {
-		a = a.Warn(n.Cause, n.Remedy)
-	}
-	return own.on(s.tell(a))
+	return s.tell(a.WarnOf(left...)).WarnOf(own.notes...)
 }
 
 // neededBy gives the other programs of the machine that the removal of the package name would take along, as far as the

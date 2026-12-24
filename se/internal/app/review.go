@@ -41,8 +41,7 @@ func reviewed(x sio.IO, s state.Step, model []state.Step) (with []late.Gate, ref
 		return nil, nil
 	}
 	refuse := func(cause, remedy string) ([]late.Gate, *cli.Answer) {
-		a := cli.Refuse(errid.StateStepIncomplete, "step "+s.ID+" is not done; nothing committed: "+cause, remedy+", then se "+s.ID)
-		return nil, &a
+		return nil, session.NotDone(errid.StateStepIncomplete, s, cause, remedy)
 	}
 	r, ok, err := reviewOf(x, g)
 	switch {

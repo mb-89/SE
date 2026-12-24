@@ -27,10 +27,6 @@ type part struct {
 // project, and why says why this one. The answer is a refusal when nobody knows which. No parts and no answer: the command
 // works where it stands, as in a project.
 func below(x sio.IO, in string, args []string) (ps []part, alone bool, why string, asks *cli.Answer) {
-	refuse := func(cause string, all []string, remedy string) (ps []part, alone bool, why string, asks *cli.Answer) {
-		a := cli.Refuse(errid.CliProjectWhich, cause+strings.Join(all, ", ")+", and se "+args[0]+" is for one of them", remedy)
-		return nil, false, "", &a
-	}
 	if x.At == nil || x.Files == nil || in == "" && !cli.Placed(args[0]) || state.InRepo(x.VCS) {
 		if in != "" {
 			a := cli.Refuse(errid.CliUsage, cli.InOption+" "+in+" in a folder that is not above projects", "se "+cli.Join(args))
@@ -45,8 +41,9 @@ func below(x sio.IO, in string, args []string) (ps []part, alone bool, why strin
 	}
 	act := cli.ActOf(words, x.Dir, all, "", files.Same)
 	if act.Ask {
-		first := act.Projects[0]
-		return refuse("this folder has the projects ", act.Projects, "cd "+first+" && se "+args[0]+", with the folder of the one you mean")
+		a := cli.Refuse(errid.CliProjectWhich, "this folder has the projects "+strings.Join(act.Projects, ", ")+", and se "+args[0]+" is for one of them",
+			"cd "+act.Projects[0]+" && se "+args[0]+", with the folder of the one you mean")
+		return nil, false, "", &a
 	}
 	for _, c := range all {
 		if slices.Contains(act.Projects, c.Name) {

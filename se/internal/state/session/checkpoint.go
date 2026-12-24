@@ -182,7 +182,7 @@ func says(x sio.IO, model []state.Step, step state.Step) *cli.Answer {
 	if missing = slices.Concat(missing, points, left); len(missing) == 0 {
 		return nil
 	}
-	return notDone(errid.StateStepIncomplete, step, strings.Join(missing, "; "), "write what is missing")
+	return NotDone(errid.StateStepIncomplete, step, strings.Join(missing, "; "), "write what is missing")
 }
 
 // testLines is how many lines of a test run's output an answer shows.
@@ -192,7 +192,7 @@ const testLines = 12
 // build must pass. It gives the trailer that records the run, or the refusal.
 func runTests(x sio.IO, step state.Step) (sio.Trailers, *cli.Answer) {
 	refuse := func(cause, remedy string) (sio.Trailers, *cli.Answer) {
-		return nil, notDone(errid.StateStepTests, step, cause, remedy)
+		return nil, NotDone(errid.StateStepTests, step, cause, remedy)
 	}
 	want, command, err := wstate.TestCommand(step.Holds, x.Files)
 	from := "" // the file that names the command

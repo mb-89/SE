@@ -2,6 +2,7 @@ package install
 
 import (
 	"bytes"
+	"cmp"
 	"crypto/rand"
 	"errors"
 	"fmt"
@@ -91,14 +92,7 @@ func ensureDoor(x sio.IO, renew bool) error {
 	if err == nil && !renew {
 		return nil
 	}
-	user := x.Env["USER"]
-	if user == "" {
-		user = x.Env["USERNAME"]
-	}
-	if user == "" {
-		user = x.Home
-	}
-	port, err := talk.Choose(talk.StartAt(user), func(p int) bool { return p == old.Port || x.Answers != nil && x.Answers(p) })
+	port, err := talk.Choose(talk.StartAt(cmp.Or(x.Env["USER"], x.Env["USERNAME"], x.Home)), func(p int) bool { return p == old.Port || x.Answers != nil && x.Answers(p) })
 	if err != nil {
 		return err
 	}

@@ -197,10 +197,8 @@ func droppable(x sio.IO) []learn.Command {
 	if errors.Join(err, err2) != nil {
 		return nil
 	}
-	if tools := x.Calls["toolfile.shell"]; tools != nil {
-		if got, err := tools(x, nil); err == nil && got != nil {
-			ms = append(ms, got.(ownTools).Manifests()...)
-		}
+	if tools := toolsOf(x); tools != nil {
+		ms = append(ms, tools.Manifests()...)
 	}
 	mine, answered := commands(), here(x, "")
 	var out []learn.Command
