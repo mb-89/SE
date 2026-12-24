@@ -717,7 +717,8 @@ func (s *setup) removeAll(yes bool) cli.Answer {
 	if len(left) > 0 {
 		what += " but " + strings.Join(left, ", ")
 	}
-	lines := []string{what + ", with SE's settings, logs and notes; your project files are unchanged"}
+	lines := []string{what + ", with SE's settings, logs and notes; your project files are unchanged",
+		"a repository where SE worked keeps SE's hooks in .git/hooks: without SE they stop nothing, and you can delete them"}
 	if len(kept) > 0 {
 		lines = append(lines, "kept: "+strings.Join(kept, ", ")+" (installed before SE)")
 	}

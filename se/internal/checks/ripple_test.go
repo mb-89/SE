@@ -333,6 +333,9 @@ func TestWhoSaidThatItFits(t *testing.T) {
 	if a := Fits(x, []string{"R2", "--why", "the first hour has no cap"}); a.Kind != cli.Done {
 		t.Fatalf("%+v", a)
 	}
+	if _, err := x.VCS.CommitEmpty("feat: ordinary work", nil); err != nil {
+		t.Fatal(err)
+	}
 	want := "1 look closed by the agent, with its reasons: R2 still fits UC1 (the first hour has no cap)"
 	if got, err := AgentFits(x); err != nil || got != want {
 		t.Errorf("%q %v; want %q", got, err, want)
