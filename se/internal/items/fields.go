@@ -15,7 +15,6 @@ import (
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/sedoc"
-	"se/internal/settings"
 )
 
 // nameOf gives the template name of a front matter reference: "requirement" or "requirement@708ee71f" give
@@ -57,6 +56,8 @@ func fieldFindings(p, template string, errs []sedoc.Error, line func(field strin
 	return out
 }
 
+const settingsName = "settings/effective"
+
 // union is the writer of findings/items. It holds the findings in parts and writes their union, sorted by
 // id, when the union changed. It writes nothing before the first Set: until then the hub gives the default,
 // unknown. Its calls are safe at the same time.
@@ -71,7 +72,7 @@ type union struct {
 
 func newUnion(p sio.HubPort) *union {
 	r := &union{port: p, parts: map[string][]msg.Finding{}}
-	_, _ = p.Watch(settings.Name, func(sio.Value) { // the person sets a level: the findings follow
+	_, _ = p.Watch(settingsName, func(sio.Value) { // the person sets a level: the findings follow
 		r.mu.Lock()
 		defer r.mu.Unlock()
 		if len(r.parts) > 0 {
@@ -115,7 +116,7 @@ func bounded(ms []msg.Message) ([]msg.Message, []byte, error) {
 
 // write writes the union, at the levels that the person set, when it changed.
 func (r *union) write() error {
-	levels, _ := r.port.Read(settings.Name) // not to be read: the levels as they were found
+	levels, _ := r.port.Read(settingsName) // not to be read: the levels as they were found
 	byID := map[string]msg.Finding{}
 	for _, p := range slices.Sorted(maps.Keys(r.parts)) {
 		for _, f := range api.Leveled(r.parts[p], levels) {
