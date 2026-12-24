@@ -1,52 +1,8 @@
 # The errors that SE drops
 
-SE must not take an error for "all is well". These are the places in the deciding packages that drop one all the same.
-No wrong push, release or check passes by one of them, as far as the code was read.
-The test `silent_test.go` compares both tables with the code. A new place needs a repair or a row here.
-
-## Places that still tell too little
-
-Each of these must say one day that something was not checked.
-
-| Place | What a person would believe | What happens, and what holds meanwhile |
-| --- | --- | --- |
-| `checks/check.go paths: items.AskRecord[Result]` | the owner of the findings knows them | The notice can be lost, and an open finding with it. It is gone for good then. |
-| `checks/findings.go Critical: critical` | no critical finding is open | se state shows none. se push and se release read the same set with its error, and stop. |
-| `checks/ripple.go looksFrom: x.Files.Read` | SE never looked here | The looks begin anew at this commit, and an old open look is gone. The file is of this machine alone. |
-| `checks/suspect.go ExitsRed: Get` | tests.exit is off | A job reads exit 0 where the project wants another one. A failed test gives 1 in any case. |
-| `land/tree.go lock: door.TryLock` | no other push runs | Some disks know no lock, and a push must work there. The answer could say that nothing was locked. |
-| `land/tree.go lock: x.Files.Head` | no other push runs | Some disks know no lock, and a push must work there. The answer could say that nothing was locked. |
-| `land/tree.go putBack: local` | every change is back | The note on changes that are missing is left out. |
-| `process/part/part.go Judge: resolve.OfProject` | the rules of the project hold | A module of the project that does not load brings no rule, and the guard does not say it. |
-| `process/part/sentinel.go Foreign: guard.New` | the call was checked | SE's own rules do not load, so nothing is checked outside a project. A test loads them at each change. |
-| `process/part/sentinel.go Sentinel: Get` | release is the release branch | A project with another name for it has no guard on that branch while its settings do not read. |
-| `process/part/sentinel.go Sentinel: checks.Handovers` | the commit takes no handover and no retro | A commit passes while Git is slow. se push looks for a handover again, and not for a retro. |
-| `process/part/sentinel.go Sentinel: checks.Retros` | the commit takes no handover and no retro | A commit passes while Git is slow. se push looks for a handover again, and not for a retro. |
-| `process/part/steps.go Steps: h.Port` | the steps are those of now | Readers show the steps as unknown, and no line says why. |
-| `process/part/steps.go Steps: p.Watch` | the steps are those of now | Readers show the steps as unknown, and no line says why. |
-| `process/part/steps.go Steps: p.Write` | the steps are those of now | Readers show the steps as unknown, and no line says why. |
-| `state/config.go osSuite: api.Call` | the suites ran on this system | The start does not say that nobody knows it. The release says on which system its suite ran. |
-| `state/config.go osSuite: x.OS.Name` | the suites ran on this system | The start does not say that nobody knows it. The release says on which system its suite ran. |
-| `state/config.go osSuiteKept: api.Call` | the suites ran on this system | The start does not say that nobody knows it. The release says on which system its suite ran. |
-| `state/decided.go decide: keep.Replace` | the file is as before | The commit failed, and the decision stays in the file with no commit. The error of the commit is told. |
-| `state/decided.go decide: x.Files.Read` | the file is as before | The commit failed, and the decision stays in the file with no commit. The error of the commit is told. |
-| `state/decided.go decide: x.Files.Remove` | the file is as before | The commit failed, and the decision stays in the file with no commit. The error of the commit is told. |
-| `state/setting.go Restored: x.Harness.Transcript` | the person set nothing | The settings of the chat are gone after a restart, and no line says so. |
-| `state/status.go ReadStatus: ReadUnderWay` | everything is pushed, and no file is open | se state leaves the line out. se push and se release ask Git themselves, and stop. |
-| `state/status.go ReadStatus: changes` | everything is pushed, and no file is open | se state leaves the line out. se push and se release ask Git themselves, and stop. |
-| `state/status.go unpushed: g.Branch` | everything is pushed, and no file is open | se state leaves the line out. se push and se release ask Git themselves, and stop. |
-| `state/status.go unpushed: g.DefaultBranch` | everything is pushed, and no file is open | se state leaves the line out. se push and se release ask Git themselves, and stop. |
-| `state/status.go unpushed: g.Head` | everything is pushed, and no file is open | se state leaves the line out. se push and se release ask Git themselves, and stop. |
-| `state/status.go unpushed: g.Meet` | everything is pushed, and no file is open | se state leaves the line out. se push and se release ask Git themselves, and stop. |
-| `testsel/again.go KeepFindings: x.Files.Read` | the test file is gone | A test with an open finding does not run. The finding stays open, and stops the push. |
-| `testsel/again.go again: x.Files.Read` | the test file is gone | A test with an open finding does not run. The finding stays open, and stops the push. |
-| `testsel/traced.go runs: ResultsFor` | no run is kept | Where the newest result does not read, an older pass can count for a requirement. The tests of a push run all the same. |
-| `testsel/traced.go runs: f.List` | no run is kept | Where the newest result does not read, an older pass can count for a requirement. The tests of a push run all the same. |
-| `vc/resume.go remote: g.Branch` | no other machine worked on it | The report of a new session does not say that the remote did not answer. |
-| `vc/resume.go remote: g.DefaultBranch` | no other machine worked on it | The report of a new session does not say that the remote did not answer. |
-| `vc/resume.go remote: sio.WithTrailer` | no other machine worked on it | The report of a new session does not say that the remote did not answer. |
-
-## Places that are right as they are
+SE must not take an error for "all is well". These are the places in the deciding packages that drop one all the same, each with
+the reason why it stands. No wrong push, release or check passes by one of them, as far as the code was read.
+The test `silent_test.go` compares the table with the code. A new place needs a repair or a row here.
 
 | Place | What a person would believe | Why it stands |
 | --- | --- | --- |
@@ -78,6 +34,7 @@ Each of these must say one day that something was not checked.
 | `checks/run.go gather: t.read` | nothing wrong | The check of the same file reads it again and says why. |
 | `checks/run.go same: t.x.Files.Read` | nothing wrong | It looks at the past, where another file can have had the ID. |
 | `checks/run.go serves: t.read` | no code serves the use | It is the strict side: the use has a finding. |
+| `checks/suspect.go ExitsRed: Get` | tests.exit is on | It is the strict side: a red run gives a red exit. |
 | `checks/traces.go backlogIn: f.Read` | it is a folder | The list of the folder fails then, and that error is told. |
 | `guard/place.go outside: at.Files.Rel` | the path is outside the project | The question is just that: the error is the answer. |
 | `guard/place.go read: at.Files.Rel` | the path is outside the project | The question is just that: the error is the answer. |
@@ -117,14 +74,22 @@ Each of these must say one day that something was not checked.
 | `process/part/part.go Guard: g.Close` | nothing wrong | It ends a program. |
 | `process/part/part.go Guard: h.Port` | the guard is on | By decision (DEC-U84) each call passes then. Its answer says that it was not checked, and SE counts it. |
 | `process/part/part.go Judge: Read` | the project has no settings | SE's own rules hold. |
+| `process/part/part.go Judge: resolve.OfProject` | the rules of the project hold | Only SE's own rules can fail here. They are in the program, and a test loads them. |
 | `process/part/part.go Run: g.Close` | nothing wrong | It ends a program. |
 | `process/part/part.go answered: p.Call` | SE can do the act | It is the strict side: the rule holds. |
 | `process/part/part.go instead: at.Files.Rel` | nothing wrong | Only the hint of a refusal rests on it. |
+| `process/part/sentinel.go Foreign: guard.New` | the call was checked | Only SE's own rules can fail here. They are in the program, and a test loads them. |
+| `process/part/sentinel.go Sentinel: Get` | release is the release branch | Settings that do not read have a finding of their own, and stop se push and se release. |
+| `process/part/sentinel.go Sentinel: checks.Handovers` | the commit takes no handover and no retro | se push looks for both again, and stops. A guard that refused each commit while Git is slow would do more harm. |
+| `process/part/sentinel.go Sentinel: checks.Retros` | the commit takes no handover and no retro | se push looks for both again, and stops. A guard that refused each commit while Git is slow would do more harm. |
 | `process/part/sentinel.go Sentinel: checks.Views` | nothing wrong | Git does not answer, so the commit fails too. |
 | `process/part/sentinel.go Sentinel: state.Flow` | se-flow does not manage the project | The folder of the call says it instead. |
 | `process/part/sentinel.go Sentinel: x.VCS.Branch` | the call is on no branch of a card | It is the strict side: the rules of the default branch hold. |
 | `process/part/steps.go Steps: f.Read` | the file is gone | The finding on what the output lacks names it. |
+| `process/part/steps.go Steps: h.Port` | the steps are those of now | The hub of the project is going then. A reader shows the steps as unknown, and never as done. |
 | `process/part/steps.go Steps: p.Read` | the levels are those of before | The next change of the settings tells them again. |
+| `process/part/steps.go Steps: p.Watch` | the steps are those of now | The hub of the project is going then. A reader shows the steps as unknown, and never as done. |
+| `process/part/steps.go Steps: p.Write` | the steps are those of now | The hub of the project is going then. A reader shows the steps as unknown, and never as done. |
 | `release/merge.go Run: write` | nothing wrong | The error of the run itself is told. |
 | `state/checkpoint.go CommitStep: dropped` | nothing is in doubt | The same question stopped the step before when it had no answer. |
 | `state/checkpoint.go OnDefault: Flow` | nothing wrong | It is refused in any case. Only its words rest on it. |
@@ -136,6 +101,9 @@ Each of these must say one day that something was not checked.
 | `state/config.go SizeNote: x.Files.Write` | nothing wrong | It is a hint that SE gives once. |
 | `state/config.go Start: ReadUnderWay` | nothing wrong | The start of a session never fails for its report. se state says the same with the error. |
 | `state/config.go Start: learn.Log` | nothing wrong | The start of a session never fails for its report. se state says the same with the error. |
+| `state/config.go osSuite: api.Call` | the suites ran on this system | Nothing is kept, so the next start runs them again. A session never waits for them. |
+| `state/config.go osSuite: x.OS.Name` | the suites ran on this system | Nothing is kept, so the next start runs them again. A session never waits for them. |
+| `state/config.go osSuiteKept: api.Call` | the suites ran on this system | Nothing is kept, so the next start runs them again. A session never waits for them. |
 | `state/form.go ToForm: wstate.Documents` | the step has a document | Only a hint rests on it. |
 | `state/handover.go Handover: x.VCS.Head` | there is no commit | The handover names the commit only for the reader. |
 | `state/handover.go tellShown: keep.Replace` | nothing wrong | The handover is shown once more. |
@@ -145,6 +113,8 @@ Each of these must say one day that something was not checked.
 | `state/setting.go Who: s.schema.value` | the default counts | The reader of the value has the error. |
 | `state/setting.go keyModules: resolve.Load` | nothing wrong | SE's own manifests are in the program, and a test loads them. |
 | `state/setting.go typedChange: cli.ParseCorrected` | the person typed no setting | The question is just that: the error is the answer. |
+| `state/status.go unpushed: g.Branch` | nothing wrong | se push says that there is no branch, and names the way out. |
+| `state/status.go unpushed: g.DefaultBranch` | nothing wrong | se push says that there is no branch, and names the way out. |
 | `state/underway.go Now: ReadUnderWay` | no push is under way | The next push reads the record itself, and stops. |
 | `state/underway.go Now: m.Git.Branch` | no push is under way | The next push reads the record itself, and stops. |
 | `testsel/background.go Minute: b.x.VCS.Changed` | no test waits | The runs in the background decide nothing: the push runs the tests itself. |
@@ -214,6 +184,8 @@ Each of these must say one day that something was not checked.
 | `testsel/tools.go runJest: x.Files.Read` | nothing wrong | Another way to the same tool or name is taken. |
 | `testsel/traced.go HoldsCall: goTests` | nothing wrong | It is the strict side: the tests have no result. |
 | `testsel/traced.go held: x.Files.Read` | the test is gone | Its old pass does not count. |
+| `testsel/traced.go runs: ResultsFor` | no run is kept | An older pass counts for the same code alone. The finding of a test that failed stays open, and stops the push. |
+| `testsel/traced.go runs: f.List` | no run is kept | An older pass counts for the same code alone. The finding of a test that failed stays open, and stops the push. |
 | `testsel/treetests.go cameOrWent: x.Files.Read` | the file is gone | It is the strict side: more tests run. |
 | `vc/behind.go Behind: g.DefaultBranch` | nothing wrong | se push says that there is no default branch. |
 | `vc/create.go Create: v.Branch` | nothing wrong | The question is just that: the error is the answer. |
@@ -222,6 +194,8 @@ Each of these must say one day that something was not checked.
 | `vc/ids.go workingTree: w.Files.Read` | the file is gone | Its text is read from the branch then. |
 | `vc/ids.go workingTree: w.VCS.Files` | nothing wrong | The files are read from the branch then. |
 | `vc/records.go Decide: w.Files.Read` | nothing wrong | It is refused. |
+| `vc/resume.go remote: g.Branch` | nothing wrong | With no default branch or no branch there is nothing to compare. |
+| `vc/resume.go remote: g.DefaultBranch` | nothing wrong | With no default branch or no branch there is nothing to compare. |
 | `vc/serve.go write: v.Branch` | nothing wrong | It is refused, with another cause. |
 | `work/state/flow.go FlowIn: f.List` | se-flow does not manage the project | se push asks Git instead. A release asks the person in a terminal then. |
 | `work/state/holds.go Count: textOf` | there are fewer items | Only a count for the reader rests on it. |

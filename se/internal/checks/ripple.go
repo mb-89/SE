@@ -216,9 +216,11 @@ func looksFrom(x sio.IO, ref, head string) (string, error) {
 			return first.ID, nil
 		}
 	}
-	if b, err := x.Files.Read(lineFile); err == nil {
-		said = append(said, strings.TrimSpace(string(b)))
+	b, err := x.Files.Read(lineFile)
+	if err != nil && !errors.Is(err, sio.ErrNotFound) {
+		return "", err
 	}
+	said = append(said, strings.TrimSpace(string(b)))
 	for _, v := range said {
 		id, err := x.VCS.Tip(v)
 		if v != "" && !errors.Is(err, sio.ErrNotFound) {
