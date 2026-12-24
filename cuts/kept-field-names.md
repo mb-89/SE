@@ -1,0 +1,7 @@
+# CUE is asked once for the fields at a place
+
+- **What is different:** a template keeps the names of the fields at each place that was asked for, at most 1,000 places. Writing a document asked CUE for the same names for each object in it, which took most of the time.
+- **For whom:** a user waits less for a write; the texts are the same.
+- **Does the kept answer follow its inputs?** They are the template and the path. A template never changes after it is loaded, and the path is the key. `TestKeptNamesAreThoseOfTheTemplate` holds
+  both and the bound.
+- **How it comes back:** `order` calls `FieldNames(t.at(p))`.

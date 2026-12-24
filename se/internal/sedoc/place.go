@@ -1,6 +1,7 @@
-// Package place finds a place in a document and in the template of it. A path has the keys and the list indices of a JSON
-// Pointer (RFC 6901): a string for a key, an int for an index. No function changes the document it gets.
-package place
+package sedoc
+
+// A place in a document and in the template of it. A path has the keys and the list indices of a JSON Pointer (RFC 6901): a
+// string for a key, an int for an index. No function changes the document it gets.
 
 import (
 	"encoding/json"
@@ -19,20 +20,20 @@ var (
 	unescapes = strings.NewReplacer("~1", "/", "~0", "~")
 )
 
-// Escape gives a key as a JSON Pointer writes it.
-func Escape(key string) string { return escapes.Replace(key) }
+// EscapeKey gives a key as a JSON Pointer writes it.
+func EscapeKey(key string) string { return escapes.Replace(key) }
 
 // Pointer gives the path p as a JSON Pointer.
 func Pointer(p []any) string {
 	var b strings.Builder
 	for _, s := range p {
-		b.WriteString("/" + Escape(fmt.Sprint(s)))
+		b.WriteString("/" + EscapeKey(fmt.Sprint(s)))
 	}
 	return b.String()
 }
 
-// Names gives the keys and indices of the JSON Pointer ptr.
-func Names(ptr string) []string {
+// SplitPointer gives the keys and indices of the JSON Pointer ptr.
+func SplitPointer(ptr string) []string {
 	if ptr == "" {
 		return nil
 	}
@@ -43,8 +44,8 @@ func Names(ptr string) []string {
 	return ns
 }
 
-// Get gives the value at the path p of v, whose indices may be texts, as Names gives them.
-func Get[S any](v any, p []S) (any, error) {
+// ValueAt gives the value at the path p of v, whose indices may be texts, as SplitPointer gives them.
+func ValueAt[S any](v any, p []S) (any, error) {
 	for _, s := range p {
 		n := fmt.Sprint(s)
 		switch x := v.(type) {
@@ -55,7 +56,7 @@ func Get[S any](v any, p []S) (any, error) {
 			}
 			v = e
 		case []any:
-			i, err := Index(n, len(x), false)
+			i, err := listIndex(n, len(x), false)
 			if err != nil {
 				return nil, err
 			}
@@ -67,8 +68,8 @@ func Get[S any](v any, p []S) (any, error) {
 	return v, nil
 }
 
-// Index reads the index of a list with n entries; for an add, "-" and n are its end.
-func Index(s string, n int, add bool) (int, error) {
+// listIndex reads the index of a list with n entries; for an add, "-" and n are its end.
+func listIndex(s string, n int, add bool) (int, error) {
 	if add && s == "-" {
 		return n, nil
 	}
@@ -82,11 +83,11 @@ func Index(s string, n int, add bool) (int, error) {
 	return i, nil
 }
 
-// In gives the path of doc that names spells: an index where doc has a list.
-func In(doc any, names []string) []any {
+// PathIn gives the path of doc that names spells: an index where doc has a list.
+func PathIn(doc any, names []string) []any {
 	var p []any
 	for _, n := range names {
-		held, _ := Get(doc, p)
+		held, _ := ValueAt(doc, p)
 		if i, err := strconv.Atoi(n); err == nil {
 			if _, ok := held.([]any); ok {
 				p = append(p, i)
@@ -98,8 +99,8 @@ func In(doc any, names []string) []any {
 	return p
 }
 
-// OfError gives the path of doc that a CUE error names: CUE begins with the definition, and quotes a name that is no word.
-func OfError(doc any, names []string) []any {
+// PathOfError gives the path of doc that a CUE error names: CUE begins with the definition, and quotes a name that is no word.
+func PathOfError(doc any, names []string) []any {
 	for len(names) > 0 && strings.HasPrefix(names[0], "#") {
 		names = names[1:]
 	}
@@ -109,7 +110,7 @@ func OfError(doc any, names []string) []any {
 			names[i] = q
 		}
 	}
-	return In(doc, names)
+	return PathIn(doc, names)
 }
 
 // Without gives v without the value at the path p; the rest is shared, not copied. An object in a list leaves {} there, so
@@ -150,8 +151,8 @@ func Without(v any, p []any) any {
 	return v
 }
 
-// Value gives v, read from JSON, as a value of CUE: a number stays an integer.
-func Value(ctx *cue.Context, v any) cue.Value {
+// CUEValue gives v, read from JSON, as a value of CUE: a number stays an integer.
+func CUEValue(ctx *cue.Context, v any) cue.Value {
 	b, err := json.Marshal(v)
 	if err == nil {
 		if x, err := cuejson.Extract("", b); err == nil { // not CompileBytes: a context keeps every source compiled in it
@@ -161,8 +162,8 @@ func Value(ctx *cue.Context, v any) cue.Value {
 	return ctx.CompileString("_|_")
 }
 
-// Fields gives the names of the fields that the struct v has or allows, in the order of the template.
-func Fields(v cue.Value) []string {
+// FieldNames gives the names of the fields that the struct v has or allows, in the order of the template.
+func FieldNames(v cue.Value) []string {
 	var out []string
 	if it, err := v.Fields(cue.Optional(true)); v.Exists() && err == nil {
 		for it.Next() {
@@ -174,8 +175,8 @@ func Fields(v cue.Value) []string {
 	return out
 }
 
-// Field gives the field name of the struct v and its mark: 0, or that it is required or optional.
-func Field(v cue.Value, name string) (cue.Value, cue.SelectorType) {
+// FieldOf gives the field name of the struct v and its mark: 0, or that it is required or optional.
+func FieldOf(v cue.Value, name string) (cue.Value, cue.SelectorType) {
 	s := cue.Str(name)
 	if f := v.LookupPath(cue.MakePath(s)); f.Exists() {
 		return f, 0
@@ -190,13 +191,13 @@ func Field(v cue.Value, name string) (cue.Value, cue.SelectorType) {
 	return v.LookupPath(cue.MakePath(s)), 0
 }
 
-// At gives what the template or the value v has or allows at the path p. Where a list has no entry of that index, it is what
+// FieldAt gives what the template or the value v has or allows at the path p. Where a list has no entry of that index, it is what
 // each entry may be.
-func At(v cue.Value, p []any) cue.Value {
+func FieldAt(v cue.Value, p []any) cue.Value {
 	for _, s := range p {
 		i, ok := s.(int)
 		if !ok {
-			f, _ := Field(v, s.(string))
+			f, _ := FieldOf(v, s.(string))
 			if !f.Exists() { // a name that only a pattern of the template allows, such as the key of a mark
 				f = v.LookupPath(cue.MakePath(cue.Str(s.(string)).Optional()))
 			}

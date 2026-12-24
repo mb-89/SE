@@ -20,7 +20,6 @@ import (
 	"cuelang.org/go/cue/parser"
 
 	"se/internal/errid"
-	"se/internal/sedoc/place"
 )
 
 // The forms of a home (W2).
@@ -260,7 +259,7 @@ func narrows(ctx *cue.Context, name, def string, ancNames []ancestor, anc, own [
 			continue // it refers to a name of its own; unification judges it
 		}
 		for _, a := range ancNames {
-			pv, _ := place.Field(parent.LookupPath(cue.MakePath(cue.Def(a.def))), fname)
+			pv, _ := FieldOf(parent.LookupPath(cue.MakePath(cue.Def(a.def))), fname)
 			if !pv.Exists() {
 				continue
 			}

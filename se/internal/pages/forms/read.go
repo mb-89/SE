@@ -18,7 +18,6 @@ import (
 	"se/internal/msg"
 	"se/internal/pages/forms/widgets"
 	"se/internal/sedoc"
-	"se/internal/sedoc/place"
 	"se/process/pages/form"
 )
 
@@ -225,7 +224,7 @@ func keeps(now, answers map[string]any) []bad {
 }
 
 // tokens gives the keys and indices of a JSON Pointer.
-func tokens(p string) []string { return place.Names(p) }
+func tokens(p string) []string { return sedoc.SplitPointer(p) }
 
 var answersBlock = regexp.MustCompile(`(?s)<script type="application/json" id="se-answers">(.*?)</script>`)
 

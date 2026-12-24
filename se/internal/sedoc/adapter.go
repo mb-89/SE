@@ -17,8 +17,6 @@ import (
 	"strings"
 
 	"cuelang.org/go/cue"
-
-	"se/internal/sedoc/place"
 )
 
 // FieldTable names the field table in a coverage report: the drawing every adapter has (A4).
@@ -129,7 +127,7 @@ func Rows(v any, at string) []Row {
 		switch x := v.(type) {
 		case map[string]any:
 			for _, k := range slices.Sorted(maps.Keys(x)) {
-				visit(x[k], p+"/"+place.Escape(k), append(slices.Clone(label), k))
+				visit(x[k], p+"/"+EscapeKey(k), append(slices.Clone(label), k))
 			}
 		case []any:
 			for i, e := range x {

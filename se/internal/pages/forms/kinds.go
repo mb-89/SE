@@ -12,7 +12,6 @@ import (
 	"se/internal/msg"
 	"se/internal/pages/forms/widgets"
 	"se/internal/sedoc"
-	"se/internal/sedoc/place"
 )
 
 // kind is the template of a form, and the store that keeps its answers: the items keep an item, whose text a person writes,
@@ -127,12 +126,12 @@ func diff(was, now map[string]any) []map[string]any {
 	var ops []map[string]any
 	for _, k := range slices.Sorted(maps.Keys(was)) {
 		if _, ok := now[k]; !ok {
-			ops = append(ops, map[string]any{"op": "remove", "path": "/" + place.Escape(k)})
+			ops = append(ops, map[string]any{"op": "remove", "path": "/" + sedoc.EscapeKey(k)})
 		}
 	}
 	for _, k := range slices.Sorted(maps.Keys(now)) {
 		if old, ok := was[k]; !ok || sedoc.Hash(old) != sedoc.Hash(now[k]) {
-			ops = append(ops, map[string]any{"op": "add", "path": "/" + place.Escape(k), "value": now[k]})
+			ops = append(ops, map[string]any{"op": "add", "path": "/" + sedoc.EscapeKey(k), "value": now[k]})
 		}
 	}
 	return ops

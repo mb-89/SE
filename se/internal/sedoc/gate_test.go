@@ -8,7 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/sedoc/place"
 	"se/std"
 )
 
@@ -147,7 +146,7 @@ func TestKeptNamesAreThoseOfTheTemplate(t *testing.T) {
 	same := func(p ...any) {
 		t.Helper()
 		for range 2 {
-			if got, want := tp.declared(p), place.Fields(tp.at(p)); !slices.Equal(got, want) {
+			if got, want := tp.declared(p), FieldNames(tp.at(p)); !slices.Equal(got, want) {
 				t.Errorf("%v: %v; want %v", p, got, want)
 			}
 		}

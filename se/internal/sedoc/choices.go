@@ -4,8 +4,6 @@ import (
 	"slices"
 
 	"cuelang.org/go/cue"
-
-	"se/internal/sedoc/place"
 )
 
 // Choices are the values that a template lists for one field, for an editor that offers them (CK6.2).
@@ -26,7 +24,7 @@ func choicesOf(v cue.Value, path []string) (c Choices, ok bool) {
 		return c, false
 	}
 	for _, name := range path {
-		if v, _ = place.Field(v, name); !v.Exists() {
+		if v, _ = FieldOf(v, name); !v.Exists() {
 			return c, false
 		}
 	}

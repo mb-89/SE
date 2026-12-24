@@ -14,7 +14,6 @@ import (
 
 	"cuelang.org/go/cue"
 
-	"se/internal/sedoc/place"
 	"se/internal/work/state"
 )
 
@@ -113,7 +112,7 @@ func valueHTML(v any) string {
 }
 
 // IsItem says whether a document of t is one item, such as a spike: it has an ID of its own among its fields.
-func (t *Template) IsItem() bool { return slices.Contains(place.Fields(t.schema), "id") }
+func (t *Template) IsItem() bool { return slices.Contains(FieldNames(t.schema), "id") }
 
 // Questions gives what the template asks, a line for each field at the top: its name, its question and what may stand there.
 // A step shows them when it makes its file.
@@ -137,7 +136,7 @@ func (t *Template) questions(v cue.Value, p []any) []string {
 		may := allowedOf(field)
 		if op, _ := field.Eval().Expr(); op == cue.OrOp {
 			notes = append(notes, "One of "+may+".")
-		} else if x := t.example(at); x != "" && !strings.Contains(strings.Join(notes, " "), strings.Trim(x, `"`)) && (strings.Contains(may, `=~"^`) || strings.HasPrefix(x, "{") && len(place.Fields(field)) == 0) {
+		} else if x := t.example(at); x != "" && !strings.Contains(strings.Join(notes, " "), strings.Trim(x, `"`)) && (strings.Contains(may, `=~"^`) || strings.HasPrefix(x, "{") && len(FieldNames(field)) == 0) {
 			notes = append(notes, "Such as "+x+".") // a pattern says nothing to a reader: an example does
 		}
 		if it.Selector().ConstraintType() == cue.OptionalConstraint {
