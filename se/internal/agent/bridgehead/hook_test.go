@@ -81,6 +81,7 @@ func TestARecordedSessionPassesThrough(t *testing.T) {
 	h := hubkit.New(t, Instance)
 	h.Script(
 		hubkit.Call{Name: "guard/check", Ask: json.RawMessage(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"bash","args":["git status"],"paths":[],"cwd":"/work/proj","session":"s-41"}`), Reply: reply(allow())},
+		hubkit.Call{Name: "guard/check", Ask: json.RawMessage(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"bash","args":["git status"],"paths":[],"cwd":"/work/proj","act":"after the call","session":"s-41"}`), Reply: reply(allow())}, // its end
 		hubkit.Call{Name: "guard/check", Ask: json.RawMessage(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"ToolSearch","args":[],"paths":[],"cwd":"/work/proj","session":"s-41"}`), Reply: reply(allow())},
 		hubkit.Call{Name: "guard/check", Ask: json.RawMessage(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"mcp__se__se_ping","args":[],"paths":[],"cwd":"/work/proj","session":"s-41"}`), Reply: reply(allow())},
 	)

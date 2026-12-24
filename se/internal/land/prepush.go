@@ -2,8 +2,6 @@ package land
 
 import (
 	"cmp"
-	"crypto/sha256"
-	_ "embed"
 	"errors"
 	"fmt"
 	"io"
@@ -14,33 +12,15 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/keep"
-	"se/internal/process"
+	"se/internal/io/vcs"
 	"se/internal/state"
-	"se/internal/work"
 )
 
 // `se pre-push` (PS3.3) says before a push by hand what se push would say: the findings that stop it, and what the private
-// check finds in a push to a public host (WQ4.4). Git asks it through a small script that the project holds. The hook is off
-// until a person switches it on in the clone.
+// check finds in a push to a public host (WQ4.4). SE's hook of Git asks it, once a person switched it on in the clone.
 
-// The script and its folder in the project.
-const (
-	hooksDir = ".githooks"
-	hookPath = hooksDir + "/pre-push"
-)
-
-// olderHook says whether the script b is one that an older SE wrote, by its sha256 with LF line ends. Who changes
-// pre-push.sh adds the sum of the text of before.
-func olderHook(b string) bool {
-	return slices.Contains([]string{
-		"6ab9b6358f14fb3a2d1baa6c9be52ea7a561acb35f15996e9c8254230e2cd612",
-		"897cd645d2e4e0c00ce85d689772da0d2b942f6c1a985dc747e6f872205a3f7a",
-	}, fmt.Sprintf("%x", sha256.Sum256([]byte(b))))
-}
-
-//go:embed pre-push.sh
-var hookScript string
+// OnKey is the setting of Git that switches the check on in a clone; the hook of SE (guard/hook.sh) reads it.
+const OnKey = "se.pre-push"
 
 // PrePushUsage names the forms of se pre-push.
 const PrePushUsage = "se pre-push [<remote>] [--refs -], or se pre-push --on"
@@ -69,7 +49,7 @@ func PrePush(x sio.IO, schema state.Schema, args []string, in io.Reader) cli.Ans
 		return cli.Result("")
 	}
 	if on {
-		return hookOn(x)
+		return hookOn(x, releaseBranch(x, schema))
 	}
 	a := asOne(x, schema, cmp.Or(remote, "origin"), refs, in)
 	if err := state.Read(x, schema, "").Unread(); err != nil && a.Kind == cli.Done { // which branch is the release branch, and what is an error
@@ -289,67 +269,15 @@ func Machinery(x sio.IO) error {
 	return checks.Apply(x, []checks.Finding{f})
 }
 
-// hookOn puts the script into the project when it lacks it, and names its folder to Git in this clone. A clone with hooks
-// of its own stays as it is.
-func hookOn(x sio.IO) cli.Answer {
-	folder, own, err := x.VCS.Hooks()
-	if err != nil {
-		return cli.Fail(errid.LandHookFailed, "cannot read the hooks of this clone ("+err.Error()+")", "se pre-push --on again")
+// hookOn switches the check on in this clone. A clone with hooks of its own stays as it is.
+func hookOn(x sio.IO, release string) cli.Answer {
+	moved := state.AdoptHooks(x, release)
+	if missing := state.SetHooks(x, release); missing != "" {
+		return cli.Refuse(errid.LandHookOther, missing, `call SE from the hook pre-push there: se pre-push "$1" --refs -; exit code 2 stops the push`)
 	}
-	if folder != hooksDir && (folder != "" || own) {
-		where := folder
-		if where == "" {
-			where = ".git/hooks"
-		}
-		return cli.Refuse(errid.LandHookOther, "this clone has hooks of its own in "+where+": SE changes nothing there",
-			`call SE from the hook pre-push there: se pre-push "$1" --refs -; exit code 2 stops the push`)
+	if err := x.VCS.SetConfig(OnKey, "true"); err != nil {
+		return cli.Fail(errid.LandHookFailed, "cannot switch the check on ("+vcs.Line(err)+")", "se pre-push --on again")
 	}
-	var wrote []string
-	put := func(p, text, owner string) error {
-		if err := x.Files.Write(p, []byte(text), owner); err != nil {
-			return err
-		}
-		wrote = append(wrote, p)
-		return nil
-	}
-	b, err := x.Files.Read(hookPath)
-	if err != nil && !errors.Is(err, sio.ErrNotFound) {
-		return cli.Fail(errid.LandHookFailed, "cannot read "+hookPath+" ("+err.Error()+")", "se pre-push --on again")
-	}
-	if now := keep.LF(string(b)); now != "" && now != hookScript && !olderHook(now) {
-		return cli.Refuse(errid.LandHookOther, hookPath+" is not the script of SE: SE changes nothing there",
-			`call SE from it: se pre-push "$1" --refs -; exit code 2 stops the push. Then git config core.hooksPath `+hooksDir)
-	}
-	if string(b) != hookScript {
-		if err := put(hookPath, hookScript, process.ModuleName); err != nil {
-			return cli.Fail(errid.LandHookFailed, "cannot write "+hookPath+" ("+err.Error()+")", "se pre-push --on again")
-		}
-	}
-	attr, err := x.Files.Read(attributes)
-	if err != nil && !errors.Is(err, sio.ErrNotFound) {
-		return cli.Fail(errid.LandHookFailed, "cannot read "+attributes+" ("+err.Error()+")", "se pre-push --on again")
-	}
-	if !strings.Contains(string(attr), hookLine) {
-		text := string(attr)
-		if text != "" && !strings.HasSuffix(text, "\n") {
-			text += "\n"
-		}
-		if err := put(attributes, text+"# sh breaks on a CR\n"+hookLine+"\n", work.ModuleName); err != nil {
-			return cli.Fail(errid.LandHookFailed, "cannot write "+attributes+" ("+err.Error()+")", "se pre-push --on again")
-		}
-	}
-	if err := x.VCS.SetHooks(hooksDir); err != nil {
-		return cli.Fail(errid.LandHookFailed, "cannot switch the hook on ("+err.Error()+")", "se pre-push --on again")
-	}
-	said := "SE switched on " + hooksDir + " in this clone: a push by hand to the default branch or the release branch is checked, and each push to a public host is read for private data. Off again: git config --unset core.hooksPath"
-	if len(wrote) > 0 {
-		said += "\nwrote " + strings.Join(wrote, ", ") + "; commit them, and each other clone needs only se pre-push --on"
-	}
-	return cli.Result(said)
+	return cli.Result(strings.TrimPrefix(moved+"\n", "\n") + "SE checks each push by hand from this clone: one to the default branch or the release branch for open errors, and one to a public host for private data. " +
+		"Off again: git config --unset " + OnKey)
 }
-
-// attributes is Git's file of the attributes of files, and hookLine keeps the script with LF line ends.
-const (
-	attributes = ".gitattributes"
-	hookLine   = hooksDir + "/* text eol=lf"
-)

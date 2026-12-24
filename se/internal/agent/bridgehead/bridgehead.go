@@ -105,6 +105,12 @@ func RunAt(stdin []byte, env map[string]string, p Place) (int, string, string) {
 		return ad.Answer(a)
 	}
 	if ev.Kind == "post-tool" {
+		if a, ok := doors.Ended(ev); ok { // the sentinel looks at what the call left; no answer: the next look finds it
+			if v, err := check(h, a); p.project() && err == nil && !v.Allow {
+				r := refusal(ev, v)
+				return 0, "[SE] refused after the call: " + r.Reason + "; remedy: " + r.Remedy, ""
+			}
+		}
 		return ad.Answer(p.work(ev, env))
 	}
 	a, ok := Action(ev)

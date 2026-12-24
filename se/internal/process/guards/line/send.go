@@ -1,6 +1,7 @@
 package line
 
 import (
+	"cmp"
 	"regexp"
 	"slices"
 	"strings"
@@ -26,6 +27,7 @@ type Ran struct {
 type Push struct {
 	Remote    string
 	Refs      []string
+	To        []string // the names that the refs get there, HEAD for the branch that is checked out
 	All, Tags bool
 	Unread    string
 }
@@ -39,7 +41,7 @@ func (r Ran) Pushed() (Push, bool) {
 	if sub != "push" {
 		return Push{}, false
 	}
-	c := landGrammar(sub).read(rest)
+	c := grammar{short: "o", long: "push-option repo receive-pack exec"}.read(rest)
 	if c.has("d", "delete", "n", "dry-run") {
 		return Push{}, false
 	}
@@ -55,7 +57,7 @@ func (r Ran) Pushed() (Push, bool) {
 		switch {
 		case src == "tag" && !refspec && i+1 < len(plain): // git push origin tag v1
 			i++
-			p.Refs = append(p.Refs, "refs/tags/"+plain[i])
+			p.Refs, p.To = append(p.Refs, "refs/tags/"+plain[i]), append(p.To, "refs/tags/"+plain[i])
 		case src == "" && dst != "": // it deletes the branch there
 			if len(plain) == 1 {
 				return Push{}, false
@@ -63,11 +65,11 @@ func (r Ran) Pushed() (Push, bool) {
 		case src == "" || strings.Contains(src, "*"): // the matching branches, or a pattern
 			p.All = true
 		default:
-			p.Refs = append(p.Refs, src)
+			p.Refs, p.To = append(p.Refs, src), append(p.To, cmp.Or(dst, src))
 		}
 	}
 	if len(plain) == 0 && !p.All && !c.has("tags") {
-		p.Refs = []string{"HEAD"}
+		p.Refs, p.To = []string{"HEAD"}, []string{"HEAD"}
 	}
 	if n := len(p.Refs); n > 0 {
 		p.Refs = slices.DeleteFunc(p.Refs, func(r string) bool { return !isKnown(r) })
@@ -94,8 +96,8 @@ func (r Ran) Makes() bool {
 		return false
 	}
 	sub, rest, _ := gitSub(r.Args[1:])
-	return oneOf("commit am rebase commit-tree update-ref fast-import filter-branch", sub) || len(landed(sub, rest)) > 0 && sub != "push" && sub != "fetch" ||
-		sub == "tag" && gitWritesIn(r.Args)
+	return oneOf("commit am rebase commit-tree update-ref fast-import filter-branch merge cherry-pick revert pull reset", sub) ||
+		oneOf("branch checkout switch tag", sub) && gitWritesIn(r.Args) && len(rest) > 0
 }
 
 // Said is one text that a command sends: its words, or the file that holds them ("-" for standard input), and the name of the
@@ -191,4 +193,41 @@ func (r Ran) Says() (host string, texts []Said, ok bool) {
 		}
 	}
 	return host, texts, true
+}
+
+// Commits says whether the command is a git commit.
+func (r Ran) Commits() bool {
+	sub, _, _ := gitSub(r.Args[1:])
+	return shell.Program(r.Args[0]) == "git" && sub == "commit"
+}
+
+// Branch gives the branch that is checked out after the command, where on was before it. is says whether a branch is there. A
+// branch that the guard cannot read is dev, the default branch.
+func (r Ran) Branch(on, dev string, is func(string) bool) string {
+	if shell.Program(r.Args[0]) != "git" {
+		return on
+	}
+	sub, rest, _ := gitSub(r.Args[1:])
+	c := grammar{short: "bBcC", long: "orphan create force-create conflict pathspec-from-file"}.read(rest)
+	switch {
+	case sub == "symbolic-ref" && len(c.plain) > 1:
+		return strings.TrimPrefix(c.plain[1], "refs/heads/")
+	case sub != "checkout" && sub != "switch":
+		return on
+	}
+	to := cmp.Or(c.last("b", "c", "orphan", "create"), c.last("B", "C", "force-create"))
+	switch {
+	case to != "" && isKnown(to):
+		if !c.has("B", "C", "force-create") && is(to) { // it is there, so Git refuses to make it
+			return on
+		}
+		return to
+	case to == "" && (len(c.plain) != 1 || c.dashed): // the files of a branch, or nothing
+		return on
+	case to != "" || c.plain[0] == "-" || !isKnown(c.plain[0]):
+		return dev
+	case c.plain[0] == dev || is(c.plain[0]):
+		return c.plain[0]
+	}
+	return on // a file, or a commit
 }

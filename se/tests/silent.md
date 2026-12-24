@@ -78,6 +78,12 @@ Each of these must say one day that something was not checked.
 | `checks/run.go same: t.x.Files.Read` | nothing wrong | It looks at the past, where another file can have had the ID. |
 | `checks/run.go serves: t.read` | no code serves the use | It is the strict side: the use has a finding. |
 | `checks/traces.go backlogIn: f.Read` | it is a folder | The list of the folder fails then, and that error is told. |
+| `guard/acts.go acts: at.VCS.DefaultBranch` | main and master are no default branch | It is the strict side: each of the two counts as it. |
+| `guard/acts.go unhooked: at.VCS.DefaultBranch` | there is no default branch | It is the strict side: main counts as it. |
+| `guard/acts.go unhooked: at.VCS.Head` | the branch is not there | The question is just that. The branch of before counts then. |
+| `guard/acts.go unhooked: at.VCS.Tags` | the word names no tag | It counts as a branch then. This is the second net, for a repository with hooks of its own. |
+| `guard/look.go after: at.VCS.Show` | Git did not bring the file | It is the strict side: the change is told. |
+| `guard/look.go named: shell.Split` | the line names no file | The rule shell.unparsed refused the same line before the call. |
 | `guard/place.go outside: at.Files.Rel` | the path is outside the project | The question is just that: the error is the answer. |
 | `guard/place.go read: at.Files.Rel` | the path is outside the project | The question is just that: the error is the answer. |
 | `guard/send.go pushes: g.DefaultBranch` | Git names no default branch | The first remote counts then, and its own error stops the push. |
@@ -137,6 +143,9 @@ Each of these must say one day that something was not checked.
 | `state/config.go Start: ReadUnderWay` | nothing wrong | The start of a session never fails for its report. se state says the same with the error. |
 | `state/config.go Start: learn.Log` | nothing wrong | The start of a session never fails for its report. se state says the same with the error. |
 | `state/form.go ToForm: wstate.Documents` | the step has a document | Only a hint rests on it. |
+| `state/githooks.go AdoptHooks: x.Files.Read` | the folder is the person's | It stays as it is then, and SetHooks says that no hook of SE stands. |
+| `state/githooks.go AdoptHooks: x.VCS.SetHook` | nothing is to move | SetHooks makes the same call right after it, and tells the error. |
+| `state/githooks.go script: x.VCS.DefaultBranch` | main is the default branch | The hook asks SE about main and master in any case. The next call writes it anew. |
 | `state/handover.go Handover: x.VCS.Head` | there is no commit | The handover names the commit only for the reader. |
 | `state/handover.go tellShown: keep.Replace` | nothing wrong | The handover is shown once more. |
 | `state/mode.go Flow: g.DefaultBranch` | nothing wrong | HEAD answers alone then. se push refuses without a default branch. |

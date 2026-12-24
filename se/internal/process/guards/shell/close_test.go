@@ -59,7 +59,7 @@ func TestCloses(t *testing.T) {
 		{"gh issue", false},
 		{"node flow.html push 7 card.md", false},
 	} {
-		runs, err := Runs(c.line, Bash, nil)
+		runs, err := Runs(c.line, false, nil)
 		if err != nil {
 			t.Fatalf("%s: %v", c.line, err)
 		}
