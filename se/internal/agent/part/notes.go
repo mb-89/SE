@@ -1,6 +1,8 @@
 package part
 
 import (
+	"fmt"
+	"strconv"
 	"sync"
 	"time"
 
@@ -86,11 +88,8 @@ func readNotes(x sio.IO, kept *keptNotes) statusbar.Notes {
 	every := 20 // the default of the manifest of learn
 	p, _ := settings.ParseProject(b)
 	if e := p["learn.retro_every"]; e.Module == learn.ModuleName { // at the top of the file it does not apply
-		switch v := e.Value.(type) {
-		case int:
-			every = v
-		case float64:
-			every = int(v)
+		if n, err := strconv.Atoi(fmt.Sprint(e.Value)); err == nil {
+			every = n
 		}
 	}
 	due, _ := kept.pushes.RetroDue(x, every)

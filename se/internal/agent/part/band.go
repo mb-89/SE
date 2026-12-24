@@ -131,12 +131,19 @@ func feeder(c sio.Clock, notes func(top string) func() statusbar.Notes, files fu
 			n = notes(top)
 		}
 		wake, done := make(chan struct{}, 1), make(chan struct{})
-		unwatch := onWrite(h, statusbar.Names(), func() {
-			select {
-			case wake <- struct{}{}:
-			default: // it will look anyway
+		var stops []func()
+		if p, err := h.Port(statusbar.Instance); err == nil {
+			for _, name := range statusbar.Names() {
+				if s, err := p.Watch(name, func(sio.Value) {
+					select {
+					case wake <- struct{}{}:
+					default: // it will look anyway
+					}
+				}); err == nil { // a name that the hub does not let the band watch now waits for the slow look
+					stops = append(stops, s)
+				}
 			}
-		})
+		}
 		go func() {
 			for {
 				rest, look := c.After(Rest), c.After(Look) // asked first: the time of a look counts
@@ -162,24 +169,11 @@ func feeder(c sio.Clock, notes func(top string) func() statusbar.Notes, files fu
 				}
 			}
 		}()
-		return func() { unwatch(); close(done) }
-	}
-}
-
-// onWrite calls fn after each write of one of the names, until stop. A name that the hub does not let the band watch now
-// waits for the slow look.
-func onWrite(h sio.Hub, names []string, fn func()) (stop func()) {
-	var stops []func()
-	if p, err := h.Port(statusbar.Instance); err == nil {
-		for _, name := range names {
-			if s, err := p.Watch(name, func(sio.Value) { fn() }); err == nil {
-				stops = append(stops, s)
+		return func() {
+			for _, stop := range stops {
+				stop()
 			}
-		}
-	}
-	return func() {
-		for _, s := range stops {
-			s()
+			close(done)
 		}
 	}
 }
