@@ -396,7 +396,7 @@ help:
     see: [next]
   - topic: gate review
     kind: term
-    text: At a gate, you review the outputs of the steps before it and bless them, or send them back with a note.
+    text: "At a gate, you review the outputs of the steps before it and bless them, or send them back with a note. The gate is one small issue. It holds the report of a reviewer who had not seen the work, in short lines: the verdict, each fix, each finding and each open point. One question asks whether the backlog is as you want it. Answer `it stays`, or name what goes into the work. No other review shows you what is in the backlog."
     see: [cockpit]
   - topic: reserved act
     kind: term

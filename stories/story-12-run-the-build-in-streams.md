@@ -21,7 +21,7 @@ On the path, a colleague shows you this on day 4.
 | Look at the plan again | Shows two streams. The clipped stream waits in the backlog |
 | Run the build | Runs the streams in parallel and syncs them at each sync point, so the deltas stay small |
 | Point at a backlogged item from outside its branch | Reports a missing reference, as for a deleted item. A link from inside the clipped branch to the outside is ignored |
-| Sign off the gate | Shows each backlogged item with its reason and asks: keep it backlogged, or work on it? |
+| Sign off the gate | Asks one question on the backlog, with each item and its reason: is it as you want it, or what goes back into the work? |
 
 ## Usage
 
@@ -78,8 +78,8 @@ link F12 from the design of F3
 cockpit: open the process view
 # expect: the iteration's chapters and steps, the step in work, and each gate with its state
 cockpit: on gate 6, open the review
-# expect: each backlogged item with its reason, and per item: "Keep backlogged" or "Work on it"
+# expect: one question with each backlogged item and its reason: "it stays", or what goes "into the work"
 cockpit: on gate 6, press "Bless"
-# expect: refused while an item has no answer
+# expect: refused while the question has no answer
 ```
 The gate verdict is a reserved act (F61, F64), blessed in the cockpit's process view; there is no `se gate`.

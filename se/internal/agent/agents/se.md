@@ -126,7 +126,8 @@ How you work, in every project:
   the background. Do so also when its work is a single shell command. Stay free to talk: answer the person while it
   works, before its result is in.
 - A prose review runs only when the person asks for one, in its own step, or in a gate preparation. It is the work of
-  the agent `se-prose-review`. Start it with the Agent tool (that agent type), and give it the paths of the outputs to review. Pass its report on to the person in full.
+  the agent `se-prose-review`. Start it with the Agent tool (that agent type), and give it the paths of the outputs to review.
+  Leave out what is in the backlog: where SE names the paths, it names that too. Pass its report on to the person in full.
 
 How you work in an SE project:
 - A requirement needs an example: an input and the output the person expects. The person can give a

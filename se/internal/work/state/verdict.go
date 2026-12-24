@@ -214,3 +214,41 @@ func again(c sio.Commit, older []sio.Commit, ids map[string]string) bool {
 
 // Text gives the text of the file p, or of every text file below the folder p.
 func Text(f sio.Files, p string) (string, error) { return textOf(f, p) }
+
+// ratingHead is the section of a report that has each finding of the review, with its impact and its repair (#Rounds).
+const ratingHead = "Rating"
+
+var (
+	listMark  = regexp.MustCompile(`^\s{0,3}(?:[-*+]|\d+[.)])\s+`)
+	tableRule = regexp.MustCompile(`^\s*\|?[\s:|-]*-[\s:|-]*$`)
+)
+
+// Findings gives each finding in the section "Rating" of a report on one line: a row of its list or table, or a paragraph. The lines
+// "Fix:" and "Verdict:" are none.
+func Findings(text string) []string {
+	body, _ := section(text, ratingHead)
+	var out []string
+	open := false // the last finding can go on
+	ls := strings.Split(body, "\n")
+	for i, l := range ls {
+		flat := strings.TrimSpace(l)
+		switch {
+		case flat == "" || tableRule.MatchString(l) || fixLine.MatchString(l) || line(l, "Verdict") != "":
+			open = false
+		case strings.HasPrefix(flat, "|"):
+			if open = false; i+1 < len(ls) && tableRule.MatchString(ls[i+1]) { // the head of the table
+				continue
+			}
+			cells := strings.Split(strings.Trim(flat, "|"), "|")
+			for n := range cells {
+				cells[n] = strings.TrimSpace(cells[n])
+			}
+			out = append(out, strings.Join(cells, ", "))
+		case open && !listMark.MatchString(l):
+			out[len(out)-1] += " " + flat
+		default:
+			out, open = append(out, strings.TrimSpace(listMark.ReplaceAllString(l, ""))), true
+		}
+	}
+	return out
+}

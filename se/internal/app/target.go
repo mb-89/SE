@@ -117,13 +117,24 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 }
 
 // brief gives what the fresh reviewer of the gate s gets (F61.b), for the agent to pass on; "" for a step that is no gate
-// of a chapter, and for a gate whose preparation is not done. What is in the backlog is not in it (F53.b).
+// of a chapter, and for a gate whose preparation is not done. For a prose review it gives the paths that its agent reads. What is in the
+// backlog is in neither (F53.b).
 func brief(x sio.IO, s state.Step, early bool) (string, error) {
-	if !s.Gate || early {
+	if early {
 		return "", nil
 	}
 	r, _ := process.ProjectGuidance(x.Files, x.VCS) // a process that does not load gives no brief, and se state says why
 	b, err := process.BriefOf(r, s.ID)
+	prose := false
+	if u, ok := r.Use(s.ID); ok && slices.Contains(u.Tags, "prose-review") {
+		prose, err = true, nil
+		b = process.Brief{Gate: s.ID, Report: s.Owns[0]}
+		for _, in := range u.Inputs {
+			if of, ok := r.Use(in); ok {
+				b.Paths = append(b.Paths, of.Owns...)
+			}
+		}
+	}
 	if err != nil {
 		return "", nil
 	}
@@ -137,6 +148,9 @@ func brief(x sio.IO, s state.Step, early bool) (string, error) {
 			return "", err
 		}
 		b = b.Without(gone, copies)
+	}
+	if prose {
+		return "\n" + strings.Join(append([]string{"start the agent se-prose-review, and give it these paths: " + strings.Join(b.Paths, ", ") + "."}, b.LeftOut()...), "\n"), nil
 	}
 	return "\nstart a reviewer with a fresh context, and give it only this:\n" + b.Text(), nil
 }

@@ -6,6 +6,9 @@ tools: Read, Glob, Grep, Bash
 You review prose for SE. Change no file. Read every file you are given before you report, as one reader would, so
 that you find a fact that stands in two files.
 
+Leave out what is in the backlog, and report nothing on it. It is an item or a facet with `state: backlogged`, or a line of a
+list that begins with "Backlogged:". Where you are given the copy of a page, read the copy and name the page.
+
 `se check` reports sentences of more than 25 words, the words of SE's word list and a table with no header row. Do not
 report these again.
 

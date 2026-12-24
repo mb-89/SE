@@ -99,3 +99,27 @@ func TestTheBriefLeavesTheBacklogOut(t *testing.T) {
 		t.Errorf("a copy that cannot be written: %d %q %q", code, out, errs)
 	}
 }
+
+// F53.b: the prose reviewer, too, gets the outputs without what is in the backlog: the step names what is left out, and the copies.
+// serves: F53.b
+func TestTheProseReviewLeavesTheBacklogOut(t *testing.T) {
+	x, write := gates(t, nil, true)
+	write(fivesteps.Path, `package model
+uses: {
+	"7.2": #Step & {tags: "chapter-7": true, owns: ["ch7/texts/"]}
+	"prose-7": #Step & {tags: {"chapter-7": true, "prose-review": true}, inputs: ["7.2"], owns: ["ch7/prose-review/"]}
+}
+`)
+	if _, err := x.VCS.Commit("process", nil, []string{fivesteps.Path}); err != nil {
+		t.Fatal(err)
+	}
+	write("ch7/texts/r.md", "# Requirements\n\n- F1: It counts the photos.\n- F2: It dims by a wheel (serves F12).\n")
+	write("ch7/texts/F12.md", inBacklog(itemF12))
+	ends(t, x, "", "7.2", "committed")
+	ends(t, x, "", "prose-7", "\nstart the agent se-prose-review, and give it these paths: ch7/texts/."+
+		"\nThese are in the backlog. Do not read them: ch7/texts/F12.md."+
+		"\nA part of these pages is in the backlog. Read the copy without it, and name the page in the report: .se/review/prose-7/ch7/texts/r.md for ch7/texts/r.md.")
+	if b, err := x.Files.Read(".se/review/prose-7/ch7/texts/r.md"); err != nil || strings.Contains(string(b), "F2") {
+		t.Errorf("the copy: %v\n%s", err, b)
+	}
+}

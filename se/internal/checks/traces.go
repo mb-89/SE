@@ -2,7 +2,7 @@ package checks
 
 import (
 	"errors"
-	"strings"
+	"path"
 
 	sio "se/internal/io"
 	"se/internal/items"
@@ -56,38 +56,28 @@ func Clipped(x sio.IO) (ids []string, cut func(p string, b []byte) (out []byte, 
 	return g.clipped, func(p string, b []byte) ([]byte, bool) { return items.Without(p, b, g.clipped, needs...) }, nil
 }
 
-// Backlog gives the items in the backlog that the Markdown files below the folders dirs hold: the front matter of each names
-// its id, its title and the reason. A missing folder holds none.
-func Backlog(f sio.Files, dirs []string) ([]state.Item, error) {
-	var out []state.Item
-	for _, d := range dirs {
-		got, err := backlogIn(f, strings.TrimSuffix(d, "/"))
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, got...)
-	}
-	return out, nil
-}
-
-func backlogIn(f sio.Files, p string) ([]state.Item, error) {
-	if b, err := f.Read(p); err == nil {
-		keys, _ := wstate.FrontMatter(b)
-		if !strings.HasSuffix(p, ".md") || keys["id"] == "" || keys["state"] != "backlogged" {
-			return nil, nil
-		}
-		return []state.Item{{ID: keys["id"], Path: p, Title: keys["title"], Reason: keys["reason"]}}, nil
-	}
-	names, err := f.List(p)
-	if errors.Is(err, sio.ErrNotFound) {
-		return nil, nil
-	}
+// Backlog gives all that is in the backlog of the project, by path: each item, each facet and each line of a list, with its title and its
+// reason. It reads every Markdown file of the tree, for a project keeps its requirements where it likes.
+func Backlog(x sio.IO) ([]state.Item, error) {
+	files, err := Tree(x.VCS)
 	if err != nil {
 		return nil, err
 	}
-	dirs := make([]string, len(names))
-	for i, n := range names {
-		dirs[i] = p + "/" + n
+	var out []state.Item
+	for _, p := range files {
+		if path.Ext(p) != ".md" {
+			continue
+		}
+		b, err := x.Files.Read(p)
+		if errors.Is(err, sio.ErrNotFound) {
+			continue // a file that is gone, but not committed yet
+		}
+		if err != nil {
+			return nil, err
+		}
+		for _, w := range items.Waits(p, b) {
+			out = append(out, state.Item{ID: w.ID, Path: p, Title: w.Title, Reason: w.Reason})
+		}
 	}
-	return Backlog(f, dirs)
+	return out, nil
 }

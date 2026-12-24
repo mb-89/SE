@@ -13,6 +13,7 @@ import (
 	"se/internal/state"
 	"se/internal/testkit/fivesteps"
 	"se/internal/testkit/outputs"
+	wstate "se/internal/work/state"
 )
 
 // twoGates is a process of two chapters, each a step with its gate preparation and its gate.
@@ -76,19 +77,23 @@ func blesses(t *testing.T, x sio.IO, gate string) {
 }
 
 // serves: F61.d, F53.d
-// The text of the issue has all that the person decides on: what the reviewer says, a choice for each open point with its place,
-// and a question for each backlogged item. The flow tool takes it (se-flow, template step).
+// The text of the issue has all that the person decides on: the report of the reviewer in short lines, a choice for each open point with its
+// place, and one question on the whole backlog, wherever its pages are. The flow tool takes it (se-flow, template step).
 func TestTheIssueOfAGate(t *testing.T) {
 	x, write := gates(t, nil, true)
 	write("docs/f12.md", "---\nid: F12\ntitle: Cold start\nstate: backlogged\nreason: no customer asks\n---\nIt starts below zero.\n")
-	if _, err := x.VCS.Commit("items", nil, []string{"docs/f12.md"}); err != nil {
+	write("requirements/F47.md", "---\nid: F47\ntitle: Rigor\ntemplate: requirement\nstate: backlogged\nstatement: It shall be strict.\n---\n")
+	write("requirements/F64.md", "---\nid: F64\ntitle: Acts\ntemplate: requirement\nstatement: It shall ask.\nfacets:\n  - letter: a\n    name: Yes\n    text: a yes.\n  - letter: b\n    name: Rung\n    text: a rung.\n    state: backlogged\n---\n")
+	if _, err := x.VCS.Commit("items", nil, []string{"docs/f12.md", "requirements/F47.md", "requirements/F64.md"}); err != nil {
 		t.Fatal(err)
 	}
 	write("ch5/a/a.md", "the text of the chapter")
 	ends(t, x, "", "5.1", "committed")
 	write("ch5/gate-prep/p.md", "the chapter is handed over")
 	ends(t, x, "", "5.2", "committed")
-	write("ch5/gate/r.md", review("passed", "who pays | when?", "chapter 6"))
+	token := "ghp_" + strings.Repeat("a1B2", 9)
+	write("ch5/gate/r.md", strings.Replace(review("passed", "who pays | when?", "chapter 6"), "## Open points",
+		"## Rating\n\n1. Impact H, difficulty M: the pump\n   is loud. Take <b>another</b> one.\n- The key "+token+" is in the text.\n\n| Finding | Impact |\n|---|---|\n| no unit | L |\n\n## Open points", 1))
 	for _, in := range []string{"", "y\n"} { // no answer in the terminal passes a gate
 		ends(t, x, in, "gate-5", ":work/gate-5, then new step .se/issues/gate-5.md with the flow tool")
 	}
@@ -97,11 +102,15 @@ func TestTheIssueOfAGate(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, w := range []string{"---\ntemplate: step\nid: gate-5\nstep: gate-5\nestimate_min: 15\n---\n# gate-5 ", "| the reviewer says passed; the report is in ch5/gate/ |",
-		`| CH1 | point OP1 of the report goes to chapter 6: who pays \| when? | settle it before this gate |`, "| OP1 | F12 Cold start is in the backlog (docs/f12.md) | no customer asks | decision | `it stays` or `into the work` | it stays |  |",
+		"\n### Report\n\n- Verdict: passed, by the reviewer\n- Impact H, difficulty M: the pump is loud. Take &lt;b>another&lt;/b> one.\n- The key &lt;secret> is in the text.\n- no unit, L\n- OP1, medium: this\n\n### Choices",
+		`| CH1 | point OP1 of the report goes to chapter 6: who pays \| when? | settle it before this gate |`, "| OP1 | Is the backlog as you want it? It holds 3: F12 Cold start (no customer asks); F47 Rigor (no reason given); F64.b Rung (no reason given) | what stays there is out of the work and out of each review | decision | `it stays` or `into the work`, with the ID of each that goes back | it stays |  |",
 		"Bottom line: the reviewer says passed. A small fix can wait: bless with the line \"forward to #12: the fix\""} {
 		if !strings.Contains(string(b), w) {
 			t.Errorf("the text lacks %q:\n%s", w, b)
 		}
+	}
+	if strings.Contains(string(b), token) || strings.Contains(string(b), "| OP2 |") {
+		t.Errorf("a secret, or a second question on the backlog:\n%s", b)
 	}
 	if st, err := state.ReadStatus(x); err != nil || st.Gate["gate-5"] != "open" || len(st.Open) > 0 {
 		t.Errorf("the gate is %q, open steps %v, %v; want it to wait, and the text to be no change", st.Gate["gate-5"], st.Open, err)
@@ -165,7 +174,8 @@ func TestAGateWithoutIssues(t *testing.T) {
 	gate("a pipe", "open")
 	p.Headless = false
 	write("docs/f12.md", "---\nid: F12\ntitle: Cold start\nstate: backlogged\n---\nIt starts below zero.\n")
-	ends(t, x, "n\n", "gate-5", "in the backlog, and it stays there: F12 Cold start, no reason given\nBless this gate? [y/N] no bless: gate-5 waits")
+	write("requirements/F47.md", "---\nid: F47\ntitle: Rigor\nstate: backlogged\nreason: no customer asks\n---\n")
+	ends(t, x, "n\n", "gate-5", "\nIs the backlog as you want it? It holds 2:\n  F12 Cold start (no reason given)\n  F47 Rigor (no customer asks)\nBless this gate? [y/N] no bless: gate-5 waits")
 	gate("a no", "open")
 	g.NoIdentity()
 	if code, _, errs := run(x, "y\n", "gate-5"); code != 2 || !strings.Contains(errs, "Git has no name of you") {
@@ -211,7 +221,7 @@ uses: {
 `
 
 // serves: F61.d, F8.d
-// The issue of a gate lists each thing that the person decided in the chapter, with their words, and only the bless of that issue
+// The issue of a gate names in one row the files with what the person decided in the chapter, and only the bless of that issue
 // passes the gate: a yes that an agent wrote down does not. After the chapter of the setting, a step with a real choice is an
 // issue of its own.
 func TestTheGateListsEachDecision(t *testing.T) {
@@ -241,10 +251,13 @@ func TestTheGateListsEachDecision(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, w := range []string{`| CH1 | 1.1 Vision: the vision | another answer: send back, and name it | "good, take it" (session:`, `| CH2 | 1.2 Gate preparation: the chapter is ready |`} {
+	for _, w := range []string{"| CH1 | the 2 decisions of the chapter stay: docs/gates/decided-1.1.md, docs/gates/decided-1.2.md | another answer: send back, and name it |"} {
 		if !strings.Contains(string(b), w) {
 			t.Errorf("the text lacks %q:\n%s", w, b)
 		}
+	}
+	if d, err := x.Files.Read("docs/gates/decided-1.1.md"); err != nil || !strings.Contains(string(d), "good, take it") || strings.Contains(string(b), "good, take it") {
+		t.Errorf("the words of the person stand in the file that the issue names: %v\n%s", err, d)
 	}
 	if st, _ := state.ReadStatus(x); st.Gate["gate-1"] != "open" {
 		t.Errorf("the gate is %q with a yes that an agent wrote down", st.Gate["gate-1"])
@@ -284,5 +297,27 @@ func TestStepDoneNeedsTheYesToThisText(t *testing.T) {
 	}
 	if code, errs := done(); code != 2 || !strings.Contains(errs, "waits for the yes of the person") {
 		t.Errorf("another text: %d %q", code, errs)
+	}
+}
+
+// F61.d: the issue of a gate stays small. A long report is cut, a long line of it too, and the issue names the place of the whole.
+// serves: F61.d
+func TestTheIssueOfAGateStaysSmall(t *testing.T) {
+	var long strings.Builder
+	for i := range 90 {
+		fmt.Fprintf(&long, "- finding %d %s\n", i+1, strings.Repeat("and more ", 90))
+	}
+	said := wstate.Said{Word: "passed with fixes", By: "the reviewer", Fixes: []string{"name the unit"}}
+	got := reportLines(said, "## Rating\n\n"+long.String(), "ch5/gate/")
+	if len(got) != reportMost+1 || got[1] != "Fix: name the unit" || got[reportMost] != "53 more lines: the whole report is in ch5/gate/" {
+		t.Errorf("%d lines, the last %q", len(got), got[len(got)-1])
+	}
+	for _, l := range got {
+		if n := len([]rune(l)); n > lineMost+1 {
+			t.Errorf("a line of %d signs", n)
+		}
+	}
+	if got := reportLines(said, "The review.\n", "ch5/gate/"); len(got) != 2 {
+		t.Errorf("a report with no findings: %q", got)
 	}
 }

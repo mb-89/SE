@@ -150,6 +150,18 @@ func (b Brief) Without(gone []string, copies []Copy) Brief {
 // Text gives the brief as the task of the reviewer.
 func (b Brief) Text() string {
 	lines := []string{"Review " + b.Gate + ". Read only these files of the chapter: " + strings.Join(b.Paths, ", ") + "."}
+	lines = append(lines, b.LeftOut()...)
+	for _, n := range b.Method {
+		if n.Text != "" {
+			lines = append(lines, "", n.Name, strings.TrimSpace(n.Text))
+		}
+	}
+	end := "Write the report into " + b.Report + ", and change nothing else."
+	return strings.Join(append(lines, "", end), "\n")
+}
+
+// LeftOut says what of the files a reviewer does not read, for it is in the backlog; nothing where none is.
+func (b Brief) LeftOut() (lines []string) {
 	if len(b.Gone) > 0 {
 		lines = append(lines, "These are in the backlog. Do not read them: "+strings.Join(b.Gone, ", ")+".")
 	}
@@ -160,13 +172,7 @@ func (b Brief) Text() string {
 		}
 		lines = append(lines, "A part of these pages is in the backlog. Read the copy without it, and name the page in the report: "+strings.Join(cs, ", ")+".")
 	}
-	for _, n := range b.Method {
-		if n.Text != "" {
-			lines = append(lines, "", n.Name, strings.TrimSpace(n.Text))
-		}
-	}
-	end := "Write the report into " + b.Report + ", and change nothing else."
-	return strings.Join(append(lines, "", end), "\n")
+	return lines
 }
 
 // BriefOf gives the brief of the gate. The caller reads the files as the gate preparation handed them over.

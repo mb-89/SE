@@ -19,7 +19,7 @@ func TestADecisionKeepsTheTextOfAPerson(t *testing.T) {
 		"no row yet":     decidedHead + "\nMy words.\n",
 	} {
 		x, tree, _ := project(t, "work")
-		p := decidedPath(s)
+		p := DecidedPath(s)
 		_ = tree.Seed(p, []byte(old))
 		_, undo, err := decide(x, s, Ending{Said: []Decision{{What: "two", Words: "yes"}}})
 		if err != nil {

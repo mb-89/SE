@@ -27,6 +27,7 @@ type facet struct {
 	Name   string   `yaml:"name"`
 	Text   string   `yaml:"text"`
 	Traces []string `yaml:"traces"`
+	State  string   `yaml:"state"`
 }
 
 // unitsOf gives the statement and the facets of the front matter head of a requirement item; none for any other item and for

@@ -35,12 +35,12 @@ const (
 	decidedRow  = "| "
 )
 
-// decidedPath is the file of the decisions of the step s, beside the notes of its gate: SE writes no file of an output.
-func decidedPath(s Step) string { return GateNotes + "decided-" + s.ID + ".md" }
+// DecidedPath is the file of the decisions of the step s, beside the notes of its gate: SE writes no file of an output.
+func DecidedPath(s Step) string { return GateNotes + "decided-" + s.ID + ".md" }
 
 // Decided gives what the person decided with the step s, oldest first.
 func Decided(x sio.IO, s Step) ([]Decision, error) {
-	b, err := x.Files.Read(decidedPath(s))
+	b, err := x.Files.Read(DecidedPath(s))
 	if errors.Is(err, sio.ErrNotFound) {
 		return nil, nil
 	}
@@ -114,7 +114,7 @@ func decide(x sio.IO, s Step, with Ending) (p string, undo func() error, err err
 	if s.End != process.EndYes {
 		return "", undo, nil
 	}
-	p = decidedPath(s)
+	p = DecidedPath(s)
 	was, err := x.Files.Read(p)
 	if err != nil && !errors.Is(err, sio.ErrNotFound) {
 		return "", undo, err

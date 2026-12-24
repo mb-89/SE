@@ -1,6 +1,7 @@
 package items
 
 import (
+	"regexp"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
@@ -33,3 +34,33 @@ func Backlog(b []byte) (reason string, in bool) {
 	}
 	return reason, true
 }
+
+// Waiting is one thing in the backlog: an item, a facet of one ("F64.b"), or a line of a list.
+type Waiting struct{ ID, Title, Reason string }
+
+// Waits gives what the page p with the text b holds of the backlog: the item that it is, with all that stands in it, else its facets
+// and its lines that wait.
+func Waits(p string, b []byte) (out []Waiting) {
+	if Planted(p) || !anyBacklog.Match(b) {
+		return nil
+	}
+	id, _, _, title, _ := itemHead(b)
+	if reason, in := Backlog(b); in {
+		return []Waiting{{id, title, reason}}
+	}
+	_, fs := unitsOf(headOf(b))
+	for _, f := range fs {
+		if f.State == backlogged {
+			out = append(out, Waiting{id + "." + f.Letter, f.Name, ""})
+		}
+	}
+	for _, d := range Definitions(p, b) {
+		if d.Later && !d.Own {
+			out = append(out, Waiting{d.ID, d.Title, strings.TrimSpace(later.ReplaceAllString(d.Text, ""))})
+		}
+	}
+	return out
+}
+
+// anyBacklog is a quick look for a page that holds none of the backlog, as most do.
+var anyBacklog = regexp.MustCompile(`(?i)backlogged`)

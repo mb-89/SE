@@ -10,6 +10,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/learn"
 	"se/internal/process"
 	"se/internal/state"
 	"se/internal/vc"
@@ -51,6 +52,9 @@ func handIn(x sio.IO, s state.Step, flow bool, t cli.Term) cli.Answer {
 	if err == nil {
 		text, err = issueOf(x, s, id)
 	}
+	if err == nil { // everybody may read an issue: what the report and the backlog say goes through the private check (F54.d)
+		text, err = learn.Scrubbed(x, text)
+	}
 	if err == nil {
 		err = x.Files.Write(vc.AskPath(id), []byte(text), process.ModuleName)
 	}
@@ -85,7 +89,7 @@ func blessHere(x sio.IO, s state.Step, t cli.Term) cli.Answer {
 	if !ownTerminal(x, t) {
 		return cli.Result(says).Warn("only the person passes "+s.ID, "the person reads the report and types se "+s.ID+" in a terminal of their own"+state.Caller(x).Below())
 	}
-	items, err := backlogged(x)
+	items, err := checks.Backlog(x)
 	if err != nil {
 		return cli.Fail(errid.StateRead, "cannot read the backlog ("+err.Error()+")", "se "+s.ID+" again")
 	}
@@ -96,8 +100,8 @@ func blessHere(x sio.IO, s state.Step, t cli.Term) cli.Answer {
 	for _, d := range ds {
 		says += "\ndecided with " + d.step + ": " + d.What + `, "` + d.Words + `" (` + d.By + ")"
 	}
-	for _, it := range items {
-		says += "\nin the backlog, and it stays there: " + strings.TrimSpace(it.ID+" "+it.Title) + ", " + cmp.Or(it.Reason, "no reason given")
+	if len(items) > 0 {
+		says += "\n" + backlogAsk + strconv.Itoa(len(items)) + ":\n  " + strings.Join(withReasons(items), "\n  ")
 	}
 	if !t.Confirm(says + "\nBless this gate?") {
 		return cli.Result("no bless: " + s.ID + " waits; tell the agent what to change")
@@ -105,9 +109,9 @@ func blessHere(x sio.IO, s state.Step, t cli.Term) cli.Answer {
 	return state.BlessStep(x, s.ID)
 }
 
-// issueOf gives the text of the issue id of the step s, in the form "step" of the flow tool. That of a gate has what the reviewer
-// says, a choice for each thing that the person decided in the chapter (F61.d) and for each open point that has its place, and a
-// question for each backlogged item (F53.d). That of another step has its output, and the agent adds its choices.
+// issueOf gives the text of the issue id of the step s, in the form "step" of the flow tool. That of a gate is
+// small (F61.d): the report in short lines, one choice for all that the person decided in the chapter and one for each open point that has
+// its place, and one question on the whole backlog (F53.d). That of another step has its output, and the agent adds its choices.
 func issueOf(x sio.IO, s state.Step, id string) (string, error) {
 	ask := vc.Ask{ID: id, Step: s.ID, Name: cmp.Or(s.Name, "The gate of the chapter"), Event: "the result of " + s.ID,
 		Outcome: s.Label() + " is done, and the next step may start.",
@@ -133,27 +137,80 @@ func issueOf(x sio.IO, s state.Step, id string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	for _, d := range ds {
-		ask.Choices = append(ask.Choices, [3]string{d.step + ": " + d.What, "another answer: send back, and name it", `"` + d.Words + `" (` + d.By + ", " + d.At + ")"})
+	clean, err := learn.Scrubbed(x, report) // before a line is cut: no list knows half a token
+	if err != nil {
+		return "", err
+	}
+	ask.Lines = reportLines(said, clean, state.Places(s))
+	if len(ds) > 0 {
+		var in []string
+		for _, d := range ds {
+			in = append(in, d.path)
+		}
+		ask.Choices = append(ask.Choices, [3]string{"the " + count(len(ds), "decision") + " of the chapter stay: " + strings.Join(slices.Compact(in), ", "),
+			"another answer: send back, and name it", "you gave each one with its step, and your words stand there"})
 	}
 	points, _ := wstate.Points(report)
 	for _, p := range points {
 		ask.Choices = append(ask.Choices, [3]string{"point " + p.ID + " of the report goes to " + p.Disposition + ": " + p.Point, "settle it before this gate", cmp.Or(p.Problem, p.Proposal)})
 	}
-	items, err := backlogged(x)
+	items, err := checks.Backlog(x)
 	if err != nil {
 		return "", err
 	}
-	for _, it := range items {
-		ask.Points = append(ask.Points, [4]string{it.ID + " " + it.Title + " is in the backlog (" + it.Path + ")", cmp.Or(it.Reason, "no reason given"), "`it stays` or `into the work`", "it stays"})
+	if len(items) > 0 {
+		ask.Points = [][4]string{{backlogAsk + strconv.Itoa(len(items)) + ": " + strings.Join(withReasons(items), "; "), "what stays there is out of the work and out of each review",
+			"`it stays` or `into the work`, with the ID of each that goes back", "it stays"}}
 	}
 	return ask.Text(x.Clock.Now()), nil
 }
 
-// decision is a decision of the person with the step that it ended.
+// The length of a report in an issue: so many lines, each of so many signs. The rest stands in its file.
+const (
+	reportMost = 39
+	lineMost   = 300
+)
+
+// reportLines gives the report in the folder at as the issue of the gate has it: the verdict, then one line for each fix, each finding
+// and each open point, whose text stands in its choice. A long one is cut, and says where the whole is.
+func reportLines(said wstate.Said, report, at string) []string {
+	out := []string{"Verdict: " + said.Word + ", by " + said.By}
+	for _, f := range said.Fixes {
+		out = append(out, "Fix: "+f)
+	}
+	out = append(out, wstate.Findings(report)...)
+	points, _ := wstate.Points(report)
+	for _, p := range points {
+		out = append(out, p.ID+", "+p.Criticality+": "+p.Proposal)
+	}
+	if left := len(out) - reportMost; left > 0 {
+		out = append(out[:reportMost], strconv.Itoa(left)+" more lines: the whole report is in "+at)
+	}
+	for i, l := range out {
+		if r := []rune(l); len(r) > lineMost {
+			l = string(r[:lineMost]) + "…"
+		}
+		out[i] = strings.ReplaceAll(l, "<", "&lt;") // a tag would fold or hide what comes after it
+	}
+	return out
+}
+
+// backlogAsk begins the one question on the backlog. After it comes how much it holds.
+const backlogAsk = "Is the backlog as you want it? It holds "
+
+// withReasons gives each thing in the backlog with its title and its reason.
+func withReasons(items []state.Item) []string {
+	var out []string
+	for _, it := range items {
+		out = append(out, strings.TrimSpace(it.ID+" "+it.Title)+" ("+cmp.Or(it.Reason, "no reason given")+")")
+	}
+	return out
+}
+
+// decision is a decision of the person with the step that it ended, and the file that has it.
 type decision struct {
 	state.Decision
-	step string
+	step, path string
 }
 
 // decidedIn gives what the person decided in the chapter of the gate g, in the order of the steps.
@@ -172,7 +229,7 @@ func decidedIn(x sio.IO, g state.Step) ([]decision, error) {
 			return nil, err
 		}
 		for _, d := range ds {
-			out = append(out, decision{d, s.Label()})
+			out = append(out, decision{d, s.Label(), state.DecidedPath(s)})
 		}
 	}
 	return out, nil
@@ -181,27 +238,6 @@ func decidedIn(x sio.IO, g state.Step) ([]decision, error) {
 // smallFix tells the person that a bless with changes is a bless, and a fix that the flow tool brings to another issue. It
 // stands in the bottom line, which the page shows at the top; a chapter is folded there.
 const smallFix = `A small fix can wait: bless with the line "forward to #12: the fix", and it becomes an open point of issue 12.`
-
-// backlogged gives the items of the project that are in the backlog.
-func backlogged(x sio.IO) ([]state.Item, error) {
-	model, err := state.Model(x.Files, x.VCS)
-	if err != nil {
-		return nil, err
-	}
-	dirs := []string{"docs"}
-	for _, s := range model {
-		dirs = append(dirs, s.Owns...)
-	}
-	all, err := checks.Backlog(wstate.InGit(x.VCS, x.Files), dirs)
-	seen := map[string]bool{}
-	return slices.DeleteFunc(all, func(it state.Item) bool {
-		if seen[it.Path] {
-			return true
-		}
-		seen[it.Path] = true
-		return false
-	}), err
-}
 
 // outputOf gives the text of what the step wrote.
 func outputOf(x sio.IO, s state.Step) (string, error) {
