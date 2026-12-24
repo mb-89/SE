@@ -24,15 +24,12 @@ const Thinking = "the agent thinks and writes"
 // the whole time that the sessions waited for a message.
 func Shares(chats []Chat) (shares []Share, wait float64) {
 	by := map[string]*Share{}
-	var work, waited time.Duration
 	add := func(what string, d time.Duration) *Share {
 		s := at(by, what)
 		s.What, s.Part = what, s.Part+float64(d)
 		return s
 	}
 	for _, c := range chats {
-		work += c.Work()
-		waited += c.Wait
 		if c.Think > 0 {
 			add(Thinking, c.Think)
 		}
@@ -44,15 +41,24 @@ func Shares(chats []Chat) (shares []Share, wait float64) {
 			}
 		}
 	}
+	work, waited := sum(chats, Chat.Work), sum(chats, func(c Chat) time.Duration { return c.Wait })
 	for _, s := range by {
 		s.Part /= float64(max(work, 1))
 	}
 	shares = ranked(by, func(a, b Share) int { return cmp.Or(cmp.Compare(b.Part, a.Part), b.Runs-a.Runs) })
-	if work+waited > 0 {
-		wait = float64(waited) / float64(work+waited)
-	}
-	return shares, wait
+	return shares, share(waited, work+waited)
 }
+
+// sum adds up the time that f gives for each x.
+func sum[T any](xs []T, f func(T) time.Duration) (all time.Duration) {
+	for _, x := range xs {
+		all += f(x)
+	}
+	return all
+}
+
+// share gives the part of all that d is, 0 to 1.
+func share(d, all time.Duration) float64 { return float64(d) / float64(max(all, 1)) }
 
 // at gives what by holds for the key, a new one the first time.
 func at[T any](by map[string]*T, key string) *T {
@@ -79,21 +85,16 @@ type Slow struct {
 // Slowest gives the n calls that took longest, the slowest first. A call that took no time is none.
 func Slowest(chats []Chat, n int) []Slow {
 	var all []Slow
-	var work time.Duration
+	work := sum(chats, Chat.Work)
 	for _, c := range chats {
-		work += c.Work()
 		for _, k := range c.Calls {
 			if k.Took > 0 {
-				all = append(all, Slow{k, c.ID, float64(k.Share)})
+				all = append(all, Slow{k, c.ID, share(k.Share, work)})
 			}
 		}
 	}
 	slices.SortStableFunc(all, func(a, b Slow) int { return cmp.Compare(b.Took, a.Took) })
-	all = all[:min(n, len(all))]
-	for i := range all {
-		all[i].Part /= float64(max(work, 1))
-	}
-	return all
+	return first(n, all)
 }
 
 // Again is one command that ran several times in the same words.
@@ -106,10 +107,9 @@ type Again struct {
 // Repeats gives the shell commands that ran at least atLeast times in the same words within one chat, the costliest
 // first, and the sequences of steps that repeat.
 func Repeats(chats []Chat, atLeast int) (same []Again, seqs []Sequence) {
-	var work time.Duration
+	work := sum(chats, Chat.Work)
 	var verbs [][]string
 	for _, c := range chats {
-		work += c.Work()
 		var vs []string
 		by := map[string]*Again{}
 		var order []string

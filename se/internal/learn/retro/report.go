@@ -169,13 +169,8 @@ type book struct {
 	issues bool // the project has issues, so a finding without one says so
 }
 
-func bluf(first string, more ...string) string {
-	out := "> [!bluf]\n> " + first + "\n"
-	for _, m := range more {
-		out += ">\n> " + m + "\n"
-	}
-	return out + "\n"
-}
+// bluf is the bottom line of a chapter.
+func bluf(says string) string { return "> [!bluf]\n> " + says + "\n\n" }
 
 // BottomLine gives the sentences that open the report: what went badly, and what changes.
 func BottomLine(r Report) string { return withCount(Facts(r), Classes(r), !r.NoIssues) }
@@ -189,12 +184,7 @@ func withCount(facts string, cs []Class, issues bool) string {
 func Count(cs []Class, issues bool) string {
 	n, open := 0, 0
 	for _, c := range cs {
-		n += len(c.Findings)
-		for _, f := range c.Findings {
-			if f.decision() {
-				open++
-			}
-		}
+		n, open = n+len(c.Findings), open+len(Those(c.Findings, Finding.decision))
 		if asks(c) {
 			open++ // one decision for all of them
 		}
@@ -393,16 +383,13 @@ func (b *book) time(r Report) note {
 	s.WriteString(b.list("No step has a start and an end.", "", []string{"Step", "Time", "Share", "Session"}, rows))
 	if len(r.Steps) > 0 {
 		s.WriteString("\n## The steps of the process\n\n")
-		var all time.Duration
-		for _, m := range r.Steps {
-			all += m.Duration
-		}
+		all := sum(r.Steps, func(m StepMeasure) time.Duration { return m.Duration })
 		rows = Each(r.Steps, func(m StepMeasure) []string {
 			tokens := "?"
 			if m.Tokens >= 0 {
 				tokens = fmt.Sprint(m.Tokens)
 			}
-			return []string{m.Step, percent(float64(m.Duration) / float64(max(all, 1))), fmt.Sprint(m.Runs), tokens}
+			return []string{m.Step, percent(share(m.Duration, all)), fmt.Sprint(m.Runs), tokens}
 		})
 		s.WriteString(b.table("steps", []string{"Step", "Share", "Runs", "Tokens"}, rows))
 	}
@@ -489,12 +476,9 @@ func (b *book) sessions(r Report) note {
 	s.WriteString(bluf(fmt.Sprintf("This report read %s. %s missing.", sources(r), sentenceStart(count(len(r.Missing), "source is", "sources are")))))
 	s.WriteString("It read from " + from + ".\n\n")
 	if len(r.Chats) > 0 {
-		var work time.Duration
-		for _, c := range r.Chats {
-			work += c.Work()
-		}
+		work := sum(r.Chats, Chat.Work)
 		rows := Each(r.Chats, func(c Chat) []string {
-			return []string{c.ID, percent(float64(c.Work()) / float64(max(work, 1))), fmt.Sprint(len(c.Calls)), fmt.Sprint(c.Entries), cmp.Or(c.Version, "?")}
+			return []string{c.ID, percent(share(c.Work(), work)), fmt.Sprint(len(c.Calls)), fmt.Sprint(c.Entries), cmp.Or(c.Version, "?")}
 		})
 		s.WriteString("## Sessions\n\n" + b.table("sessions", []string{"Session", "Share of the working time", "Calls", "Lines", "Harness"}, rows) + "\n")
 	}

@@ -139,19 +139,13 @@ func Start(stream string, want Wanted) Test {
 	var faults []string
 	fault := func(f string, a ...any) { faults = append(faults, fmt.Sprintf(f, a...)) }
 
-	status := "missing"
+	status, call, answered := "missing", "", false
 	for _, e := range es {
 		for _, s := range e.Servers {
 			if s.Name == want.Server {
 				status = s.Status
 			}
 		}
-	}
-	if status != "connected" && status != "pending" {
-		fault("the server %s is %s", want.Server, status)
-	}
-	call, answered := "", false
-	for _, e := range es {
 		for _, b := range e.blocks() {
 			switch {
 			case b.Type == "tool_use" && strings.HasSuffix(b.Name, want.HelpTool):
@@ -160,6 +154,9 @@ func Start(stream string, want Wanted) Test {
 				answered = true
 			}
 		}
+	}
+	if status != "connected" && status != "pending" {
+		fault("the server %s is %s", want.Server, status)
 	}
 	if !answered {
 		fault("the tool %s gave no answer", want.HelpTool)

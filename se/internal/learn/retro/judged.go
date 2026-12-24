@@ -76,10 +76,8 @@ func (f Finding) decision() bool { return strings.HasPrefix(f.Action, choiceMark
 func Unfiled(cs []Class) int {
 	n := 0
 	for _, c := range cs {
-		for _, f := range c.Findings {
-			if f.Issue == 0 && !f.decision() && !here(c.Name) && !waits(c.Name) {
-				n++
-			}
+		if !here(c.Name) && !waits(c.Name) {
+			n += len(Those(c.Findings, func(f Finding) bool { return f.Issue == 0 && !f.decision() }))
 		}
 	}
 	return n

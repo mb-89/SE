@@ -136,11 +136,10 @@ func Sessions(port sio.HubPort, since time.Time) ([]StepMeasure, error) {
 // MostTime names the step with the most time across ms, with its share (C31 use 1): "most time: 3.2 (62 %)".
 func MostTime(ms []StepMeasure) string {
 	per := map[string]time.Duration{}
-	var all time.Duration
 	for _, m := range ms {
 		per[m.Step] += m.Duration
-		all += m.Duration
 	}
+	all := sum(ms, func(m StepMeasure) time.Duration { return m.Duration })
 	if all <= 0 {
 		return "most time: no step measured"
 	}
