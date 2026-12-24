@@ -78,12 +78,11 @@ func (o *offers) complete(uri, text string, at position) ([]item, error) {
 // that has a fault elsewhere, counts as a project with no change: the fault is no reason to offer nothing here.
 func (o *offers) others(text, key string) resolve.Project {
 	p, err := resolve.ReadProject([]byte(text))
-	if err != nil {
-		return resolve.Project{}
+	if err == nil {
+		delete(p.Connect, key)
+		if _, errs := resolve.Check(p, o.names, o.modules); len(errs) == 0 {
+			return p
+		}
 	}
-	delete(p.Connect, key)
-	if _, errs := resolve.Check(p, o.names, o.modules); len(errs) > 0 {
-		return resolve.Project{}
-	}
-	return p
+	return resolve.Project{}
 }
