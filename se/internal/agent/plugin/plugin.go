@@ -39,7 +39,7 @@ type Input struct {
 	Exe     string            // the suffix of an installed program's file: .exe on Windows, else "" (CI1.2)
 }
 
-// Door is the port and token of SE's local door (localdoor.Config, H3).
+// Door is the port and token of SE's local door (terms.Config, H3).
 type Door struct {
 	Port  int
 	Token string
@@ -138,7 +138,7 @@ type entry struct {
 
 // HooksFile gives hooks.json of the table: per event, one entry per row, in the table's order. Each entry is built
 // from a Go struct and checked before it is given (H13): a known event; for HTTP, an event that takes it, the
-// door's literal loopback URL with a port of the range, a token of 64 hex, a timeout (localdoor.Wait); for a command, a command. A failed check gives the error errid.AgentHookInvalid and no file. The band's mod is the hooks module (AB5).
+// door's literal loopback URL with a port of the range, a token of 64 hex, a timeout (terms.Wait); for a command, a command. A failed check gives the error errid.AgentHookInvalid and no file. The band's mod is the hooks module (AB5).
 func HooksFile(table []Hook, d Door) ([]byte, error) {
 	type group struct {
 		Matcher string  `json:"matcher,omitempty"`

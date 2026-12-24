@@ -106,7 +106,7 @@ type Bridge struct {
 func pass() []byte { return []byte(`{}`) }
 
 // answerWait is how long a hook waits for the route: a little less than the harness waits for the answer
-// (localdoor.Wait, AB1.5 H14), so that it always gets one that says what happened. The work goes on after it.
+// (terms.Wait, AB1.5 H14), so that it always gets one that says what happened. The work goes on after it.
 func answerWait(event string) time.Duration { return terms.Wait(event) - 200*time.Millisecond }
 
 // Route answers one hook post of the harness (route). A tool call whose answer does not come, because something in
