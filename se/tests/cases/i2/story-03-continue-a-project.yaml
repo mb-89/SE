@@ -217,10 +217,10 @@
     look:
       - ran: 10
   want:
-    stdout_contains: ['the push to main stops: 1 error', is the ID of docs/a.md too, it stopped]
+    stdout_contains: ['the push to main stops: 1 error', is the ID of docs/a.md too, 'git push --no-verify', it stopped]
     stdout_not_contains: [it went]
   status: ready
-  note: With the check of a push by hand switched on in the clone (se pre-push --on).
+  note: Nobody switched the check on; SE did, in this project that it leads.
 - id: S3.u7.e2
   source: stories/story-03-continue-a-project.md
   text: 'shell: git push origin main # expect: with none open, the push goes through'

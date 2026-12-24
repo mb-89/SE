@@ -23,7 +23,7 @@ import (
 )
 
 // site is a real repository with a real remote and SE's hooks of Git. The program se of it writes what it is asked into a file, and
-// ends as the test wants.
+// ends as the test wants. The check of a push (se pre-push) finds nothing there: land has its tests.
 type site struct {
 	t    *testing.T
 	dir  string // the work tree, on the branch work
@@ -50,7 +50,7 @@ func newSite(t *testing.T) site {
 			t.Fatal(err)
 		}
 	}
-	write(filepath.Join(bin, "se"), "#!/bin/sh\nif [ \"$3\" = sent ]; then echo $3 $4 $5 $6 >> '"+s.log+".sent'; elif [ \"$3\" = files ]; then { echo \"$3 $(($#-3))\"; tr '\\000' '\\n'; } >> '"+s.log+".files'; else echo \"$*\" >> '"+s.log+"'; fi\nexit $(cat '"+s.exit+"')\n", 0o755)
+	write(filepath.Join(bin, "se"), "#!/bin/sh\nif [ \"$1\" = pre-push ]; then exit 0; fi\nif [ \"$3\" = sent ]; then echo $3 $4 $5 $6 >> '"+s.log+".sent'; elif [ \"$3\" = files ]; then { echo \"$3 $(($#-3))\"; tr '\\000' '\\n'; } >> '"+s.log+".files'; else echo \"$*\" >> '"+s.log+"'; fi\nexit $(cat '"+s.exit+"')\n", 0o755)
 	s.answers("0")
 	s.git(root, "init", "-q", "--bare", "-b", "main", "origin.git")
 	s.git(root, "init", "-q", "-b", "main", "proj")

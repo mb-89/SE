@@ -115,8 +115,9 @@ push it
 # expect: the agent calls `se push` once, with no script around it
 # expect: a raw `git push` by the agent is refused and names `se push`
 ```
-SE's Git hook applies the same rules to every push in a managed folder, by a person or an agent (F26.d). `se push` is
-a tool for the agent only, answered by the Work queue (DEC-U24); the shell has no `se push`.
+SE's Git hook applies the same rules to every push in a managed folder, by a person or an agent (F26.d). SE switches it on
+by itself. A warning stops nothing. You can go past a refusal with `git push --no-verify`, which it names; an agent cannot.
+In the shell, `se push` checks the work, merges it and pushes it.
 
 ### Read what SE says
 Every answer ends with "Needs you:" and one thing, or "Needs you: nothing".

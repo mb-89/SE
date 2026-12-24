@@ -465,7 +465,7 @@ help:
     see: [cfg set]
   - topic: rules
     kind: topic
-    text: "Each rule of SE has one setting, rule.<id>.level. You set it, and no agent can. off - the rule does not look. info - SE keeps a line that you can ask for. warning - SE tells the agent and you, and all goes on. error - the same, and the push stops until it is repaired. critical - the same, and SE names it first. block - SE refuses the act, such as an edit that brings a new long sentence, and nothing is written. A rule that sees a thing only after it is done takes no block, and SE says so. For this chat, type /se:cfg set rule.<id>.level <level>; for the project, add --project --why \"<why>\" to the line. A release counts only the settings of the project. se cfg get 'rule.*' lists all rules with their level, and se help <id> says what one is for."
+    text: "Each rule of SE has one setting, rule.<id>.level. You set it, and no agent can. off - the rule does not look. info - SE keeps a line that you can ask for. warning - SE tells the agent and you, and all goes on. error - the same, and the push stops until it is repaired, also a push of yours; you go past it with git push --no-verify. critical - the same, and SE names it first. block - SE refuses the act, such as an edit that brings a new long sentence, and nothing is written. A rule that sees a thing only after it is done takes no block, and SE says so. For this chat, type /se:cfg set rule.<id>.level <level>; for the project, add --project --why \"<why>\" to the line. A release counts only the settings of the project. se cfg get 'rule.*' lists all rules with their level, and se help <id> says what one is for."
     see: [cfg set, cfg get]
   - topic: add component
     kind: topic

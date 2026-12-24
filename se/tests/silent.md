@@ -155,6 +155,7 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `state/new.go Choice: Model` | nothing wrong | Only a name or a hint rests on it. |
 | `state/new.go empty: f.List` | nothing wrong | Only a name or a hint rests on it. |
 | `state/new.go projectName: x.Files.Rel` | nothing wrong | Only a name or a hint rests on it. |
+| `state/new.go withHooks: Get` | release is the release branch | The next command of the person, or the next session, writes the hook again with the branch of the settings. |
 | `state/setting.go Restored: x.Files.Read` | the settings of the chat are there | Their reader says why they do not read. |
 | `state/setting.go Who: s.schema.value` | the default counts | The reader of the value has the error. |
 | `state/setting.go keyModules: resolve.Load` | nothing wrong | SE's own manifests are in the program, and a test loads them. |

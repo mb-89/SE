@@ -32,7 +32,7 @@ type Starter func(f sio.Files) ([]string, error)
 // New is `se new <name>` (F4): a new SE project with that name: a repository with a se.yaml that names it, a .gitignore that lists the
 // machine-local files of C41's table, the files of the starters, and a first commit with the `SE-Version:` trailer. In
 // an empty folder the project is made there, so an open session stays in its project; from any other folder it is made in
-// the new folder <name>. It needs no server: the answer offers a remote. With no name, in a repository (an SE project or
+// the new folder <name>. It needs no server: the answer offers a remote. The hooks of Git are SE's from then on, so that a push is checked with no session too. With no name, in a repository (an SE project or
 // a foreign one), it writes only what is missing of an SE project there and commits nothing (CR-8 H2): the default
 // branch takes no commit but the first (C02), so the person commits it. The agent may run it too: it passes on the
 // person's ask (Q3, CR-9 K3).
@@ -130,13 +130,29 @@ func create(x sio.IO, name string, here bool, goal string, starters []Starter) c
 	if !here {
 		where, next = "in the new folder "+name, "; next: cd "+name
 	}
+	inside := !here && InRepo(x.VCS)
+	x.VCS, x.Files = g, fs
 	a := cli.Result("new SE project " + name + " " + where + ": " + strings.Join(paths, ", ") + ", first commit " + id[:min(7, len(id))] +
 		next + says + "\n" + Choice(fs, g) + "\nThe work stays on this machine; " + RemoteOffer)
-	if !here && InRepo(x.VCS) {
+	if inside {
 		a = a.Warn(name+" is a repository inside this one, which does not hold its files", "add "+name+"/ to .gitignore here, or move it out")
+	}
+	return withHooks(x, a)
+}
+
+// withHooks makes the hooks of Git in the project of x, and warns where the repository has its own.
+func withHooks(x sio.IO, a cli.Answer) cli.Answer {
+	v, _ := Read(x, Schema{releaseKey: "release"}, "").Get(releaseKey)
+	branch, _ := v.Value.(string)
+	if missing := SetHooks(x, branch); missing != "" {
+		cause, remedy, _ := strings.Cut(missing, hooksRemedy)
+		a = a.Warn(cause, remedy)
 	}
 	return a
 }
+
+// releaseKey is the setting with the name of the release branch.
+const releaseKey = "release.branch"
 
 // LookLine is the commit trailer that records from where a project looks again at what rests on a changed text (chk-027):
 // a commit, or Here for the commit that says it. Git keeps the first one, so a later one moves nothing.
@@ -185,7 +201,7 @@ func here(x sio.IO, starters []Starter) cli.Answer {
 		}
 		a.Result = "SE project: wrote " + strings.Join(paths, ", ") + "; commit " + them + "\n" + Choice(x.Files, x.VCS)
 	}
-	return a
+	return withHooks(x, a)
 }
 
 // projectName gives the name of the repository's top folder, from the folder of the call and its path in the repository. A

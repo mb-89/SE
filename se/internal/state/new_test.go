@@ -137,3 +137,49 @@ func TestANewProjectNamesItsSE(t *testing.T) {
 		t.Errorf("se.yaml %q", b)
 	}
 }
+
+// The hooks of Git are SE's from se new on, in a new folder, in this one and in a repository that is there, so a push is checked with no
+// session of an agent. A repository with hooks of its own keeps them, and the answer says so.
+//
+// serves: F26.d
+func TestNewBringsTheHooks(t *testing.T) {
+	for name, c := range map[string]struct {
+		args []string
+		repo bool
+		own  string // the folder of the hooks that the repository has
+	}{
+		"in a new folder": {args: []string{"p"}}, "in this folder": {}, "in a repository": {repo: true}, "with hooks of its own": {repo: true, own: ".husky"},
+	} {
+		fs := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
+		g := vcs.NewFake(fs)
+		if c.repo {
+			_ = g.Init("main")
+			_ = fs.Seed("a.txt", []byte("a\n"))
+		}
+		_ = g.SetConfig("core.hooksPath", c.own)
+		in := &news{Fake: g}
+		a := New(sio.IO{Files: fs, VCS: in, Install: "/h/.se", Dir: "/w/p"}, c.args)
+		at := g
+		if in.made != nil {
+			at = in.made
+		}
+		if set := strings.Contains(at.Config("hook.pre-push"), "se.pre-push"); a.Kind != cli.Done || set != (c.own == "") {
+			t.Errorf("%s: the hook is there: %v, %+v", name, set, a)
+		}
+		if told := len(a.Warnings) == 1 && strings.Contains(a.Warnings[0].Cause, "its own hooks of Git (.husky)") && strings.Contains(a.Warnings[0].Remedy, "se push"); told != (c.own != "") {
+			t.Errorf("%s: %+v", name, a.Warnings)
+		}
+	}
+}
+
+// news is a Git that keeps the repository that it made in a new folder.
+type news struct {
+	*vcs.Fake
+	made *vcs.Fake
+}
+
+func (n *news) New(dir string) (sio.VersionControl, error) {
+	g, err := n.Fake.New(dir)
+	n.made, _ = g.(*vcs.Fake)
+	return g, err
+}

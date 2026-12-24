@@ -66,7 +66,17 @@ func TestRead(t *testing.T) {
 		{"git config core.hooksPath", "allow"},
 		{"git config --get core.hooksPath", "allow"},
 		{"git config --unset core.hooksPath", "allow"},
-		// PS3.3: only a person switches the hook of a clone on.
+		// PS3.3: only a person switches the check of a push on or off.
+		{"git config se.pre-push false", "refuse git.hooks-path"},
+		{"git config --local se.pre-push true", "refuse git.hooks-path"},
+		{"git config set se.pre-push false", "refuse git.hooks-path"},
+		{"git config --unset se.pre-push", "refuse git.hooks-path"},
+		{"git config --unset-all se.pre-push", "refuse git.hooks-path"},
+		{"git config unset se.pre-push", "refuse git.hooks-path"},
+		{"git -c se.pre-push=false push origin work", "refuse git.hooks-path"},
+		{"GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=se.pre-push GIT_CONFIG_VALUE_0=false git push", "refuse git.hooks-path"},
+		{"git config --get se.pre-push", "allow"},
+		{"git config se.pre-push", "allow"},
 		{"se pre-push --on", "refuse acts.reserved"},
 		{`bash -c "cd sub && /usr/local/bin/se pre-push --on"`, "refuse acts.reserved"},
 		{"se pre-push", "allow"},

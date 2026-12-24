@@ -1,16 +1,20 @@
 #!/bin/sh
-# This hook is SE's: SE writes it at the start of a session, and only where the repository has none of its own.
-# It judges the act of an agent where Git does it. A normal act ends here with no start of a program, but for a push that
-# moves a branch of the remote: it asks Git whether it overwrites one. A person's push is checked where they switched that on: se pre-push --on
+# This hook is SE's: SE writes it by itself in each project that it leads, and only where the repository has none of its own.
+# It asks SE before each push, whoever pushes: an open error stops it, and a warning stops nothing. A person goes past it with git push
+# --no-verify, and switches it off with git config se.pre-push false. The other acts it judges for an agent alone, and ends for a person at once.
 name=${0##*/} se=@se@
 agent=$CLAUDE_CODE_SESSION_ID$CLAUDE_CODE_CHILD_SESSION # not CLAUDECODE: the terminal of an editor has it too
 [ -n "$SE_PUSH" ] && [ -z "$agent" ] && exit 0 # SE pushes, and has checked
 if [ "$name" = pre-push ]; then refs=$(cat); fi
-if [ "$name" = pre-push ] && [ -z "$SE_PUSH" ] && [ "$(git config --get se.pre-push)" = true ]; then
+checked() { # a SE that is broken or gone stops no push
+  [ -n "$refs" ] && [ -z "$SE_PUSH" ] && [ "$(git config --bool --get se.pre-push 2>/dev/null)" != false ] || return 0
   printf '%s\n' "$refs" | "$se" pre-push "$1" --refs -
   case $? in 0) ;; 2) exit 1 ;; *) echo "se: pre-push: SE gave no answer; the push goes unchecked" >&2 ;; esac
+}
+if [ -z "$agent" ]; then # the person's own terminal, and SE's own Git
+  [ "$name" != pre-push ] || checked "$1"
+  exit 0
 fi
-[ -n "$agent" ] || exit 0 # the person's own terminal, and SE's own Git
 ask() { # the sentinel of SE knows the rules and their levels; 1 is its refusal
   [ -x "$se" ] || { echo "se: not checked: SE is not there ($se), so git goes on; remedy: RUNME setup install" >&2; [ "$1" != files ] || cat > /dev/null; return 0; } # else git diff breaks off
   unset SE_HUB_OFF
@@ -51,6 +55,6 @@ pre-push)
   done <<REFS
 $refs
 REFS
-  ;;
+  checked "$1" ;; # after the sentinel, which names the tool of the agent
 esac
 exit 0

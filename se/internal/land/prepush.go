@@ -17,9 +17,9 @@ import (
 )
 
 // `se pre-push` (PS3.3) says before a push by hand what se push would say: the findings that stop it, and what the private
-// check finds in a push to a public host (WQ4.4). SE's hook of Git asks it, once a person switched it on in the clone.
+// check finds in a push to a public host (WQ4.4). SE's hook of Git asks it before each push, whoever pushes.
 
-// OnKey is the setting of Git that switches the check on in a clone; the hook of SE (state/githook.sh) reads it.
+// OnKey is the setting of Git with which a person switches the check off in a clone: false. The hook of SE (state/githook.sh) reads it.
 const OnKey = "se.pre-push"
 
 // PrePushUsage names the forms of se pre-push.
@@ -30,8 +30,14 @@ const refsLimit = 1 << 20
 
 // PrePush is `se pre-push`. With --refs - the lines of Git's hook come on in: "<local ref> <commit> <remote ref> <commit>"
 // each. Without it the commit that is checked out is judged against the default branch of the remote. --on switches the
-// hook on in this clone. Only a refusal stops a push: a verdict that SE cannot give is a warning.
-func PrePush(x sio.IO, schema state.Schema, args []string, in io.Reader) cli.Answer {
+// hook on again in this clone. Only a refusal stops a push: a verdict that SE cannot give, also as it breaks, is a warning. A refusal names to a
+// person the word that goes past it, and never to an agent (prc-017).
+func PrePush(x sio.IO, schema state.Schema, args []string, in io.Reader) (a cli.Answer) {
+	defer func() {
+		if p := recover(); p != nil {
+			a = unchecked(fmt.Errorf("SE broke: %v", p))
+		}
+	}()
 	remote, refs, on := "", false, false
 	for i := 0; i < len(args); i++ {
 		switch a := args[i]; {
@@ -51,7 +57,10 @@ func PrePush(x sio.IO, schema state.Schema, args []string, in io.Reader) cli.Ans
 	if on {
 		return hookOn(x, releaseBranch(x, schema))
 	}
-	a := asOne(x, schema, cmp.Or(remote, "origin"), refs, in)
+	a = asOne(x, schema, cmp.Or(remote, "origin"), refs, in)
+	if a.Kind == cli.Refusal && state.ByPerson(x) {
+		a.Note.Remedy += "; to push it all the same: git push --no-verify"
+	}
 	if err := state.Read(x, schema, "").Unread(); err != nil && a.Kind == cli.Done { // which branch is the release branch, and what is an error
 		a = a.Warn("pre-push: the settings of the project do not read ("+err.Error()+"); the push was checked with the defaults", "repair the file that the line names, then push")
 	}
@@ -112,7 +121,7 @@ func unchecked(err error) cli.Answer {
 // judge gives the verdict on the lines of a push to the remote: the first refusal, or nothing. What each line sends is read for
 // private data, and the findings count for the branches main and release.
 func judge(x sio.IO, remote, main, release string, lines []string) cli.Answer {
-	said := cli.Result("")
+	said, chat := cli.Result(""), x.Harness.Caller(x.Env).Chat
 	for _, l := range lines {
 		f := strings.Fields(l)
 		if len(f) != 4 {
@@ -130,11 +139,11 @@ func judge(x sio.IO, remote, main, release string, lines []string) cli.Answer {
 		}
 		branch, isBranch := strings.CutPrefix(f[2], "refs/heads/")
 		if isBranch {
-			sends, err := checks.PushTakes(x, remote, f[1], f[3], "")
+			sends, err := checks.PushTakes(x, remote, f[1], f[3], chat)
 			if err != nil {
 				return unchecked(err)
 			}
-			stop, warns := goesOut(x, sends, "", "; then push again")
+			stop, warns := goesOut(x, sends, chat, "; then push again")
 			if len(stop) > 0 {
 				return cli.RefuseAll(errid.LandPushBlocked, "stop the push", "fix each one below, then push again", stop)
 			}
@@ -297,7 +306,7 @@ func Machinery(x sio.IO) error {
 	return checks.Apply(x, []checks.Finding{f})
 }
 
-// hookOn switches the check on in this clone. A clone with hooks of its own stays as it is.
+// hookOn switches the check on again in this clone. A clone with hooks of its own stays as it is.
 func hookOn(x sio.IO, release string) cli.Answer {
 	moved, missing := state.StartHooks(x, release)
 	if missing != "" {
@@ -307,5 +316,5 @@ func hookOn(x sio.IO, release string) cli.Answer {
 		return cli.Fail(errid.LandHookFailed, "cannot switch the check on ("+gitwords.Line(err)+")", "se pre-push --on again")
 	}
 	return cli.Result(strings.TrimPrefix(moved+"\n", "\n") + "SE checks each push by hand from this clone: one to the default branch or the release branch for open errors, and one to a public host for private data. " +
-		"Off again: git config --unset " + OnKey)
+		"It does so by itself in each project that it leads. Past it once: git push --no-verify. Off: git config " + OnKey + " false")
 }

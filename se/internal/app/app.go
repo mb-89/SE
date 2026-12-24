@@ -302,6 +302,7 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 			return at
 		}
 	}
+	hooksAtHand(x, args[0])
 	if code, ok := line.Run(args, stdout, stderr); ok { // a command of the manifests (RG1.2)
 		return code
 	}

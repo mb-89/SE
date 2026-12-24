@@ -233,7 +233,7 @@ commands:
   - name: pre-push
     purpose: say whether a push by hand may go
     replaces: ["check your work before a push by hand"]
-    help: With --on Git asks SE before each push of this clone. Only a person switches it on.
+    help: Git asks SE before each push, whoever pushes, in each project that SE leads. An open error stops the push, and a warning stops nothing. You go past it once with git push --no-verify. You switch it off in a clone with git config se.pre-push false, and on again with --on. An agent can do none of these.
     by-hand: {free: "Git runs it at each push"}
     places:
       shell: prints what stops the push, or nothing

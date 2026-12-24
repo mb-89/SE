@@ -15,7 +15,7 @@ import (
 
 // SE_REAL=1: the daemon, the hooks of Git and a session together. The first call of a session brings the hooks into the project. An
 // agent's push of the release branch is then stopped where Git does it, from a script that no line shows; a rule at warn lets a
-// commit on main through and tells why; the project's setting switches the stop off; the person's own terminal is not asked; and without the
+// commit on main through and tells why; the project's setting switches the stop off; the sentinel judges nothing in the person's own terminal; and without the
 // daemon the hook finds one again.
 func TestRealAnActOfGitIsJudgedWhereItHappens(t *testing.T) {
 	r := newFaultRig(t)
@@ -76,6 +76,7 @@ func TestRealAnActOfGitIsJudgedWhereItHappens(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(r.proj, "se.yaml"), []byte("project:\n  name: proj\nrule.chk-118.level: {value: \"off\", why: a test}\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	must("git commit -q -m 'the rule is off' se.yaml") // the check of a push reads the files of the commit
 	if out, ok := sh("1", "sh .git/x.sh"); !ok {
 		t.Errorf("the rule is off: %s", out)
 	}

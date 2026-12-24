@@ -37,6 +37,16 @@ func setHooks(x sio.IO, chat string) string {
 	return strings.Trim(moved+"\n"+missing, "\n")
 }
 
+// hooksAtHand makes SE's hooks of Git with a command that a person types in an SE project: they work there with no session of an agent, as
+// after a clone. A repository with hooks of its own keeps them; the start of a session and se new say so.
+func hooksAtHand(x sio.IO, command string) {
+	if _, internal := internalStarts()[command]; internal || command == "pre-push" || x.Install == "" || x.VCS == nil || !state.ByPerson(x) || state.Mode(x) != "SE" {
+		return
+	}
+	x = gate.For("vc", x)
+	_ = state.SetHooks(x, releaseBranch(x, schema(), ""))
+}
+
 // IsGitHook says whether args are the call of a hook of Git: se hook <name> <act>.
 func IsGitHook(args []string) bool {
 	return len(args) > 1 && args[0] == "hook" && state.GitHooks()[args[1]] != ""

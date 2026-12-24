@@ -204,15 +204,61 @@ func TestSeededPushByHandRefused(t *testing.T) {
 	}
 }
 
-// The check is off until a person switches it on: then the hook of SE asks it in this clone. A clone with hooks of its own stays as it is.
-func TestTheHookIsSwitchedOnByAPerson(t *testing.T) {
+// A person who is refused hears the word that goes past it, also of a commit that is not checked out. An agent never hears it, and a push
+// that goes names it to nobody.
+//
+// serves: F26.d
+func TestOnlyAPersonHearsTheWordThatGoesPast(t *testing.T) {
+	const word = "git push --no-verify"
+	broken := api.Finding{Rule: "chk-034", Path: "a.md", Line: 1, Severity: "error", Cause: "TestA failed", Remedy: "fix it, then se test"}
+	for name, c := range map[string]struct {
+		env   map[string]string
+		error bool
+		kind  cli.Kind
+		hears bool
+	}{
+		"a person":                           {nil, true, cli.Refusal, true},
+		"an agent":                           {map[string]string{"SE_CHAT": "c1"}, true, cli.Refusal, false},
+		"a script in a session":              {map[string]string{"CLAUDE_CODE_SESSION_ID": "s"}, true, cli.Refusal, false},
+		"a person, and nothing is open":      {nil, false, cli.Done, false},
+		"an agent, and nothing stops a push": {map[string]string{"SE_CHAT": "c1"}, false, cli.Done, false},
+	} {
+		x, _, _ := world(t)
+		if c.error {
+			given(t, x, broken)
+		}
+		x.Env = c.env
+		if a := asked(x, lineTo(t, x, "main", none)); a.Kind != c.kind || strings.Contains(a.Note.Cause+a.Note.Remedy+a.Result, word) != c.hears {
+			t.Errorf("%s: %+v", name, a)
+		}
+	}
+}
+
+// An SE that breaks on the way stops no push: it says that the push goes unchecked.
+//
+// serves: F26.d
+func TestABrokenSEStopsNoPush(t *testing.T) {
+	x, _, _ := world(t)
+	line := lineTo(t, x, "main", none)
+	x.VCS = breaks{x.VCS}
+	if a := asked(x, line); a.Kind != cli.Done || len(a.Warnings) != 1 || !strings.Contains(a.Warnings[0].Cause, "SE broke: no such branch") {
+		t.Errorf("%+v", a)
+	}
+}
+
+// breaks is a Git with a fault of SE in it.
+type breaks struct{ sio.VersionControl }
+
+func (breaks) DefaultBranch() (string, string, error) { panic("no such branch") }
+
+// The hook of SE asks the check by itself. A person who switched it off switches it on again. A clone with hooks of its own stays as it is.
+func TestTheHookIsSwitchedOnAgainByAPerson(t *testing.T) {
 	x, _, g := world(t)
 	x.Install = "/se"
-	asked(x, lineTo(t, x, "main", none))
-	if g.Config(OnKey) != "" {
-		t.Fatal("switched on by itself")
+	if err := g.SetConfig(OnKey, "false"); err != nil {
+		t.Fatal(err)
 	}
-	if a := PrePush(x, schema(), []string{"--on"}, nil); a.Kind != cli.Done || g.Config(OnKey) != "true" || !strings.Contains(g.Config("hook.pre-push"), OnKey) {
+	if a := PrePush(x, schema(), []string{"--on"}, nil); a.Kind != cli.Done || !strings.Contains(a.Result, "Off: git config se.pre-push false") || g.Config(OnKey) != "true" || !strings.Contains(g.Config("hook.pre-push"), OnKey) {
 		t.Errorf("%+v", a)
 	}
 	if a := PrePush(x, schema(), []string{"--on"}, nil); a.Kind != cli.Done || strings.Contains(a.Result, "wrote") {
@@ -251,8 +297,8 @@ func TestMachineryBeforeThePush(t *testing.T) {
 	}
 }
 
-// F26.d: Git itself runs the hook. In a person's terminal it asks nobody before the switch. After it, a refusal of se (exit code 2) stops the
-// push; a fault of se, a missing se and SE's own push do not. The lines of Git reach se.
+// F26.d: Git itself runs the hook, and nobody switches it on. A refusal of se (exit code 2) stops the push of a person and of an agent; a
+// fault of se, a missing se, SE's own push, the word --no-verify and the switch false do not. The lines of Git reach se.
 func TestHookOfARealPush(t *testing.T) {
 	if os.Getenv("SE_REAL") != "1" {
 		t.Skip("real git: SE_REAL=1")
@@ -289,11 +335,18 @@ func TestHookOfARealPush(t *testing.T) {
 	if missing := state.SetHooks(x, "release"); missing != "" {
 		t.Fatal(missing)
 	}
-	if out, err := run(nil, "git", "push", "-q", "origin", "main:before"); err != nil {
-		t.Errorf("before the switch: %s", out)
+	for _, off := range []string{"false", "no", "0"} {
+		if out, err := run(nil, "git", "-c", OnKey+"="+off, "push", "-q", "origin", "main:off"+off); err != nil {
+			t.Errorf("switched off with %s: %s", off, out)
+		}
 	}
-	if a := hookOn(x, "release"); a.Kind != cli.Done {
-		t.Fatalf("%+v", a)
+	if out, err := run(nil, "git", "push", "-q", "--no-verify", "origin", "main:past"); err != nil {
+		t.Errorf("past it: %s", out)
+	}
+	for _, on := range []string{"true", "a slip"} {
+		if out, err := run(nil, "git", "-c", OnKey+"="+on, "push", "-q", "origin", "main"); err == nil || !strings.Contains(out, "se: refused") {
+			t.Errorf("a refusal, with the switch at %q: %v %s", on, err, out)
+		}
 	}
 	if out, err := run(nil, "git", "push", "-q", "origin", "main"); err == nil || !strings.Contains(out, "se: refused") {
 		t.Errorf("a refusal: %v %s", err, out)

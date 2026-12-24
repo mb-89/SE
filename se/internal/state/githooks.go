@@ -44,7 +44,7 @@ func script(x sio.IO, release string) string {
 // olderDir is the folder of hooks that se pre-push --on of an older SE named to Git.
 const olderDir = ".githooks"
 
-// StartHooks is SetHooks at the start of a session, and where the person switches the check of their pushes on. moved says in one line
+// StartHooks is SetHooks at the start of a session, and where the person switches the check of their pushes on again. moved says in one line
 // that the check of an older SE stood in olderDir, and stands in SE's hook now; or that nobody knows whose that folder is.
 func StartHooks(x sio.IO, release string) (moved, missing string) {
 	names, why, others := setHooks(x, release)
@@ -102,8 +102,11 @@ func lacks(names []string, why string) string {
 		acts = append(acts, GitHooks()[n])
 	}
 	return why + ": no hook of SE judges " + strings.Join(acts, "; ") +
-		"; remedy: do these acts through se push and se release"
+		hooksRemedy + "do these acts through se push and se release"
 }
+
+// hooksRemedy stands between what is missing and what helps.
+const hooksRemedy = "; remedy: "
 
 // MissingHooks is SetHooks, with the names of the hooks that are missing.
 func MissingHooks(x sio.IO, release string) []string {

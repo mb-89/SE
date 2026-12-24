@@ -151,7 +151,12 @@ rules:
       - {pattern: git config set core.hooksPath *, cause: git config set core.hooksPath moves the hooks and skips the pre-push checks}
       - {pattern: git CLAUDE_CODE_SESSION_ID=, cause: without the marks of its session the hooks take the agent for the person and judge nothing}
       - {pattern: git CLAUDE_CODE_CHILD_SESSION=, cause: without the marks of its session the hooks take the agent for the person and judge nothing}
-      - {pattern: git config se.pre-push *, cause: only the person switches the check of their own pushes}
+      - {pattern: git config se.pre-push *, cause: &pushes only the person switches the check of a push on or off}
+      - {pattern: git config set se.pre-push *, cause: *pushes}
+      - {pattern: git config --unset se.pre-push, cause: *pushes}
+      - {pattern: git config --unset-all se.pre-push, cause: *pushes}
+      - {pattern: git config unset se.pre-push, cause: *pushes}
+      - {pattern: git -c se.pre-push, cause: *pushes}
       - {pattern: git send-pack, cause: git send-pack pushes past the pre-push hook}
     writes:
       - {pattern: .git/hooks/, cause: SE's hooks of Git stand there and judge a commit and a push}
@@ -284,7 +289,7 @@ rules:
     description: Some acts are the person's alone, such as a bless, a release, the backlog or the close of an issue.
     level: block
     match:
-      - {pattern: se pre-push --on, cause: only the person switches the check of a push by hand on, remedy: "the person does it: se pre-push --on in a terminal, in the folder of the project"}
+      - {pattern: se pre-push --on, cause: only the person switches the check of a push on or off, remedy: "the person does it: se pre-push --on in a terminal, in the folder of the project"}
     expects: only a person does a reserved act (F64)
     remedy: the person does it
   - id: prc-035
