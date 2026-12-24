@@ -30,14 +30,11 @@ func TestNoteMidStepRecordedWithSource(t *testing.T) {
 	h.Done()
 }
 
-// A-2: the note goes to notes/local with the hash id, and with the file that it is on: a comment of a review names it.
+// A-2: the note goes to notes/local with the hash id.
 func TestKeptLocallyOnly(t *testing.T) {
 	h := learnOn(t)
 	ask := askOf(t, examplesAsk)
-	ask.Args["path"] = "docs/need.md"
-	calls := keepCalls("s-41", textOf(ask))
-	calls[0].Ask, _ = json.Marshal(map[string]any{"op": "keep", "id": ID("s-41", textOf(ask)), "path": "docs/need.md"})
-	h.Script(calls...)
+	h.Script(keepCalls("s-41", textOf(ask))...)
 	if _, err := h.Ask(AddName, ask); err != nil {
 		t.Fatalf("Ask: %v", err)
 	}

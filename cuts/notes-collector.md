@@ -19,8 +19,7 @@ list of the store at each write. The lock beside it guarded that list; two adds 
 **The filled report** (`Render`, `Points`): SE only writes the draft. `msg.PointTable`, which only tests use now, moved into the test kit `msg/kit`.
 The private check of a retro goes through `private.Check` as a finding, and no longer through `Scrub`: the same check, and its refusal of a raw note keeps its caller.
 
-**One thing gets better, and somebody can see it:** a comment of a review names its file (`path` of `notes/add`). The old `Local.Keep` left the file out, so the
-line "comments wait" of a file never came. Now the store gets the file. `TestKeptLocallyOnly` holds it.
+**A fault of before stays as it was:** a note does not keep the file that it is on (`path` of `notes/add`). See `for-the-owner.md`.
 
 **How it comes back:** revert this commit.
 

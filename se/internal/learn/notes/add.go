@@ -126,9 +126,8 @@ func Add(port sio.HubPort, ask msg.Message) ([]msg.Message, error) {
 		return nil, msg.Refuse(errid.NotesNoSession, "the note comes from no session", "a note with its session",
 			"send the note from a session: /se:note in the agent, or se note in a session's shell")
 	}
-	on, _ := r.Args["path"].(string)
 	id := ID(session, text)
-	a, err := port.Call(LocalName, &msg.Note{Op: "keep", ID: id, Session: session, Path: on, Text: text})
+	a, err := port.Call(LocalName, &msg.Note{Op: "keep", ID: id, Session: session, Text: text})
 	if err == nil {
 		err = kept(noteOf(a))
 	}
