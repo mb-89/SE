@@ -132,7 +132,8 @@ title: "Tool files"
 io: # each outside thing that the module reads or changes, and what for
   project-files read-only: the tool files that se.yaml names
   se-yaml read-only: which tool files the project names
-  installation: the skill of a tool file, which it adds to the plugin of SE
+  home-folder: the plugin of SE in the harness, where it puts the skill of a tool file
+  installation read-only: which modules the user installed beside SE
 ports:
   manifests: {port: out item, name: registry/manifests}
   findings: {port: out finding, name: findings/toolfile}

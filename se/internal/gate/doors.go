@@ -2,6 +2,7 @@ package gate
 
 import (
 	"io"
+	"path"
 	"time"
 
 	sio "se/internal/io"
@@ -62,6 +63,8 @@ func (g git) Upstream(b string) (string, string, error) {
 func (g git) Search(ref string, line string, most int) ([]sio.Commit, error) {
 	return ask(g.may, past("Search"), func() ([]sio.Commit, error) { return g.VersionControl.Search(ref, line, most) })
 }
+
+// one commit: where two states part
 func (g git) Meet(a string, b string) (string, error) {
 	return ask(g.may, reads("Meet"), func() (string, error) { return g.VersionControl.Meet(a, b) })
 }
@@ -71,11 +74,8 @@ func (g git) Head(ref string) (sio.Commit, error) {
 func (g git) Tip(ref string) (string, error) {
 	return ask(g.may, reads("Tip"), func() (string, error) { return g.VersionControl.Tip(ref) })
 }
-func (g git) RemoteTips(remote string) (map[string]string, error) {
-	return ask(g.may, reads("RemoteTips"), func() (map[string]string, error) { return g.VersionControl.RemoteTips(remote) })
-}
-func (g git) Joins(ref, remote string) ([]sio.Join, error) {
-	return ask(g.may, past("Joins"), func() ([]sio.Join, error) { return g.VersionControl.Joins(ref, remote) })
+func (g git) Joins(from, to, remote string, names sio.Names) ([]sio.Join, error) {
+	return ask(g.may, past("Joins"), func() ([]sio.Join, error) { return g.VersionControl.Joins(from, to, remote, names) })
 }
 func (g git) Deepen(remote string, by int, cut []string) error {
 	return do(g.may, past("Deepen"), func() error { return g.VersionControl.Deepen(remote, by, cut) })
@@ -132,55 +132,6 @@ func (g git) BranchDelete(name string) error {
 func (g git) Merge(ref string, message string, trailers sio.Trailers) (string, []string, error) {
 	return ask2(g.may, writes("Merge"), func() (string, []string, error) { return g.VersionControl.Merge(ref, message, trailers) })
 }
-func (g git) SameContent(base string, branch string) (bool, error) {
-	return ask(g.may, reads("SameContent"), func() (bool, error) { return g.VersionControl.SameContent(base, branch) })
-}
-func (g git) FastForward(branch string, id string) error {
-	return do(g.may, writes("FastForward"), func() error { return g.VersionControl.FastForward(branch, id) })
-}
-func (g git) Remotes() ([]sio.Remote, error) {
-	return ask(g.may, reads("Remotes"), g.VersionControl.Remotes)
-}
-func (g git) Fetch(remote string, branch string) error {
-	return do(g.may, writes("Fetch"), func() error { return g.VersionControl.Fetch(remote, branch) })
-}
-func (g git) Push(remote string, ref string) error {
-	return do(g.may, writes("Push"), func() error { return g.VersionControl.Push(remote, ref) })
-}
-func (g git) PushWithLease(remote string, branch string, expect string) error {
-	return do(g.may, writes("PushWithLease"), func() error { return g.VersionControl.PushWithLease(remote, branch, expect) })
-}
-func (g git) Annotations(remote string, name string, ref string, n int) ([]string, error) {
-	return ask(g.may, reads("Annotations"), func() ([]string, error) { return g.VersionControl.Annotations(remote, name, ref, n) })
-}
-func (g git) Annotate(remote string, name string, id string, text string) error {
-	return do(g.may, writes("Annotate"), func() error { return g.VersionControl.Annotate(remote, name, id, text) })
-}
-func (g git) Tags() ([]sio.Tag, error) { return ask(g.may, reads("Tags"), g.VersionControl.Tags) }
-func (g git) Tag(name string, message string) error {
-	return do(g.may, writes("Tag"), func() error { return g.VersionControl.Tag(name, message) })
-}
-func (g git) RemoteTags(url string) ([]sio.Tag, error) {
-	return ask(g.may, reads("RemoteTags"), func() ([]sio.Tag, error) { return g.VersionControl.RemoteTags(url) })
-}
-func (g git) ShowRemote(url string, tag string, path string) ([]byte, error) {
-	return ask(g.may, reads("ShowRemote"), func() ([]byte, error) { return g.VersionControl.ShowRemote(url, tag, path) })
-}
-func (g git) Tracked(path string) (bool, error) {
-	return ask(g.may, reads("Tracked"), func() (bool, error) { return g.VersionControl.Tracked(path) })
-}
-func (g git) Init(branch string) error {
-	return do(g.may, writes("Init"), func() error { return g.VersionControl.Init(branch) })
-}
-func (g git) AddRemote(name string, url string) error {
-	return do(g.may, writes("AddRemote"), func() error { return g.VersionControl.AddRemote(name, url) })
-}
-func (g git) Hooks() (string, bool, error) {
-	return ask2(g.may, reads("Hooks"), g.VersionControl.Hooks)
-}
-func (g git) SetHooks(dir string) error {
-	return do(g.may, writes("SetHooks"), func() error { return g.VersionControl.SetHooks(dir) })
-}
 
 type files struct {
 	sio.Files
@@ -188,32 +139,45 @@ type files struct {
 	at  place
 }
 
-func (g files) Read(path string) ([]byte, error) {
-	return ask(g.may, Call{g.at.thing(path), "Read", false}, func() ([]byte, error) { return g.Files.Read(path) })
+// thing gives the outside thing of the path p. A project mostly lies in the home folder, so an absolute path of the project is
+// told first; a door that stands on the home folder itself has no project. It asks the disk only where the answer can differ.
+func (g files) thing(p string) string {
+	if at := g.at.thing(p); at != home && (at != project || path.Base(p) != sio.ProjectFile) || !path.IsAbs(p) && !sio.Drive(p) {
+		return at
+	}
+	if _, err := g.Files.Rel(g.at.home); g.at.home == "" || err != nil {
+		if in, err := g.Files.Rel(p); err == nil {
+			p = in
+		}
+	}
+	return g.at.thing(p)
 }
-func (g files) Write(path string, data []byte, by string) error {
-	return do(g.may, Call{g.at.thing(path), "Write", true}, func() error { return g.Files.Write(path, data, by) })
+func (g files) Read(p string) ([]byte, error) {
+	return ask(g.may, Call{g.thing(p), "Read", false}, func() ([]byte, error) { return g.Files.Read(p) })
 }
-func (g files) Update(path, by string, change func(old []byte) ([]byte, error)) error {
-	return do(g.may, Call{g.at.thing(path), "Update", true}, func() error { return g.Files.Update(path, by, change) })
+func (g files) Write(p string, data []byte, by string) error {
+	return do(g.may, Call{g.thing(p), "Write", true}, func() error { return g.Files.Write(p, data, by) })
 }
-func (g files) Append(path string, line string, by string) error {
-	return do(g.may, Call{g.at.thing(path), "Append", true}, func() error { return g.Files.Append(path, line, by) })
+func (g files) Update(p, by string, change func(old []byte) ([]byte, error)) error {
+	return do(g.may, Call{g.thing(p), "Update", true}, func() error { return g.Files.Update(p, by, change) })
 }
-func (g files) Head(path string, first string, by string) (string, error) {
-	return ask(g.may, Call{g.at.thing(path), "Head", true}, func() (string, error) { return g.Files.Head(path, first, by) })
+func (g files) Append(p string, line string, by string) error {
+	return do(g.may, Call{g.thing(p), "Append", true}, func() error { return g.Files.Append(p, line, by) })
 }
-func (g files) List(path string) ([]string, error) {
-	return ask(g.may, Call{g.at.thing(path), "List", false}, func() ([]string, error) { return g.Files.List(path) })
+func (g files) Head(p string, first string, by string) (string, error) {
+	return ask(g.may, Call{g.thing(p), "Head", true}, func() (string, error) { return g.Files.Head(p, first, by) })
 }
-func (g files) Remove(path string, by string) error {
-	return do(g.may, Call{g.at.thing(path), "Remove", true}, func() error { return g.Files.Remove(path, by) })
+func (g files) List(p string) ([]string, error) {
+	return ask(g.may, Call{g.thing(p), "List", false}, func() ([]string, error) { return g.Files.List(p) })
 }
-func (g files) Look(path string, most int) (int64, []byte, error) {
-	return ask2(g.may, Call{g.at.thing(path), "Look", false}, func() (int64, []byte, error) { return g.Files.Look(path, most) })
+func (g files) Remove(p string, by string) error {
+	return do(g.may, Call{g.thing(p), "Remove", true}, func() error { return g.Files.Remove(p, by) })
+}
+func (g files) Look(p string, most int) (int64, []byte, error) {
+	return ask2(g.may, Call{g.thing(p), "Look", false}, func() (int64, []byte, error) { return g.Files.Look(p, most) })
 }
 func (g files) RemoveAll(dir, by string) error {
-	return do(g.may, Call{g.at.thing(dir), "RemoveAll", true}, func() error { return g.Files.RemoveAll(dir, by) })
+	return do(g.may, Call{g.thing(dir), "RemoveAll", true}, func() error { return g.Files.RemoveAll(dir, by) })
 }
 
 // In gives the folder behind the same gate.

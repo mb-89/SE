@@ -350,6 +350,10 @@ func (r *Real) Uncommitted() (untracked, changed []string, err error) {
 	if untracked, err = r.Untracked(); err != nil {
 		return nil, nil, err
 	}
+	if _, no := r.tip("HEAD"); errors.Is(no, errMissing) { // no commit yet: what is staged is all that differs
+		changed, err = r.Staged()
+		return untracked, changed, err
+	}
 	changed, err = r.Changed("HEAD")
 	return untracked, slices.DeleteFunc(changed, func(p string) bool { return slices.Contains(untracked, p) }), err
 }

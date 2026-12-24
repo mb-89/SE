@@ -82,7 +82,8 @@ type Fake struct {
 	mu        *sync.Mutex // held by each call of the port and of the test, shared by the machines of one graph
 	identity  *[2]string
 	graph     *graph
-	cut       string // SetCut
+	cut       string            // SetCut
+	solved    map[string]string // SolveJoin
 	repo      bool
 	head      string              // the current branch, or "HEAD" when detached: the ref "HEAD" then holds the commit
 	refs      map[string]string   // full ref name -> commit
@@ -665,6 +666,9 @@ func (f *Fake) Tip(ref string) (string, error) {
 func (f *Fake) Uncommitted() (untracked, changed []string, err error) {
 	if untracked, err = f.Untracked(); err != nil {
 		return nil, nil, err
+	}
+	if _, no := f.Tip("HEAD"); no != nil { // no commit yet
+		return untracked, nil, nil
 	}
 	changed, err = f.Changed("HEAD")
 	return untracked, slices.DeleteFunc(changed, func(p string) bool { return slices.Contains(untracked, p) }), err

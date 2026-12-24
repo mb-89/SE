@@ -57,7 +57,7 @@
  },
  {
   "Key": "guard.git.big-files",
-  "Value": "warn",
+  "Value": "block",
   "Source": "default",
   "By": "se",
   "Why": ""
@@ -100,6 +100,13 @@
  {
   "Key": "guard.git.hooks-path",
   "Value": "block",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "guard.git.many-binaries",
+  "Value": "warn",
   "Source": "default",
   "By": "se",
   "Why": ""
@@ -331,6 +338,13 @@
  {
   "Key": "process.file-limit-kb",
   "Value": 1024,
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "process.large-files",
+  "Value": "",
   "Source": "default",
   "By": "se",
   "Why": ""
@@ -882,13 +896,6 @@
   "Why": ""
  },
  {
-  "Key": "rule.chk-117.level",
-  "Value": "error",
-  "Source": "default",
-  "By": "se",
-  "Why": ""
- },
- {
   "Key": "rule.doc-101.level",
   "Value": "error",
   "Source": "default",
@@ -1194,13 +1201,6 @@
   "Value": "on",
   "Source": "project",
   "By": "project",
-  "Why": ""
- },
- {
-  "Key": "tests.baseline",
-  "Value": "off",
-  "Source": "default",
-  "By": "se",
   "Why": ""
  },
  {

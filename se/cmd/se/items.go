@@ -43,8 +43,8 @@ func indexFolder(env map[string]string, top string) (string, error) {
 const memoryFile = "files.gob"
 
 // remembers gives each part of a process the memory mem, and keeps that over a restart: the parts open a project file
-// only when the file changed (files.Keep).
-func remembers(mem *files.Memory) func(module.Part) module.Part {
+// only when the file changed (files.Keep). name is the file: two programs never write one.
+func remembers(mem *files.Memory, name string) func(module.Part) module.Part {
 	var mu sync.Mutex
 	stops := map[string]func(){} // by the top folder
 	return func(p module.Part) module.Part {
@@ -58,7 +58,7 @@ func remembers(mem *files.Memory) func(module.Part) module.Part {
 				}
 				if folder, err := indexFolder(h.Env, top); err == nil {
 					if _, err := statedir.Open(folder, top); err == nil {
-						stops[top] = mem.Keep(folder, memoryFile, top, resolve.BuiltinTable().Local, clock.Real{})
+						stops[top] = mem.Keep(folder, name, top, resolve.BuiltinTable().Local, clock.Real{})
 					}
 				}
 				if stop := stops[top]; stop != nil && !sio.IsProject(disk(items.ModuleName, mem, h.Env, top)) { // the se.yaml of another tool
@@ -95,7 +95,7 @@ func startItems(mem *files.Memory, env map[string]string, top string, h sio.Hub,
 	}
 	table, tree := resolve.BuiltinTable(), world.Disk(mem, env, top)
 	maps.Copy(tree.Rules.Owners, table.Items) // items/put writes these for their modules, and no other part does
-	fs, local := gate.For(items.ModuleName, sio.IO{Files: files.Patient(tree)}).Files, table.Local
+	fs, local := gate.For(items.ModuleName, sio.IO{Env: env, Files: files.Patient(tree)}).Files, table.Local
 	owned, stopSteps := followSteps(p)
 	o := items.KeepOptions{Options: items.Options{Port: p, Tree: fs, Store: &lateStore{dir: folder, repo: top}, Root: top}, Clock: clock.Real{},
 		Also: func(p string) bool { return process.ModelFile(p) || owned(p) || p == state.UnderWayPath },

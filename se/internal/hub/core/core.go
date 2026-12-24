@@ -77,7 +77,8 @@ func Serve(p Program) int {
 	doors.Procs = door
 	mem := files.NewMemory()
 	doors.Folder = func(top string) string { return folderStamp(mem, top) }
-	doors.ModuleHost = append([]string{start, HostCommand}, resolve.BuiltinTable().Parts...)
+	table := resolve.BuiltinTable()
+	doors.ModuleHost, doors.Apart = append([]string{start, HostCommand}, table.Parts...), table.Apart
 	err := hub.Serve(p.Dir, idle, done, doors, record)
 	if hub.HandsOver(err) { // another daemon takes over, with the lock now free
 		next := left.InEnv(osdoor.Real{}.Environ())
@@ -165,11 +166,13 @@ func (n *nextHub) Spawn() error {
 // Revive gives what starts the hub again after a crash: with only hooks open, nothing else would, and each call would pass with
 // no check. Its values are gone (DEC-U73): stand says what it had open, so the new hub opens it and the writers derive
 // their values again. A client that starts one at the same moment is no matter: one hub gets the lock.
-func Revive(se string) func(stand []byte) {
+//
+// door is the socket of the local door in this program: the new hub gets it, so the calls that come meanwhile wait there.
+func Revive(se string, door *localdoor.Socket) func(stand []byte) {
 	return func(stand []byte) {
 		if env, ok := hub.AgainEnv(osdoor.Real{}.Environ(), "it crashed; its values are derived again", clock.Real{}.Now()); ok {
 			exe, args := programs.HubOf(se)
-			_ = programs.Process{}.Successor(exe, args, env, stand, nil, nil)
+			_ = programs.Process{}.Successor(exe, args, env, stand, door.File, nil)
 		}
 	}
 }

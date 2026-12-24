@@ -37,13 +37,11 @@ type Target interface {
 	Name() string
 	// Has says whether the place has the whole release of the version.
 	Has(version string) (bool, error)
-	// Takes says why the place cannot take the release, or nil. It is asked before the person is, and changes nothing there.
-	Takes(r Release) error
-	// Put makes files the ones of SE in the folder dir of the place, in place of those of the release before. It touches nothing
-	// that SE did not write.
-	Put(dir string, files Files) error
-	// Finish puts the last file, and everything that Put took is where people find it.
-	Finish(file string, body []byte, version string) error
+	// Takes says why the place cannot take the release, or nil. It is asked before the person is, and changes nothing there. changed are the
+	// folders there that the release makes anew, and that somebody changed since SE wrote them.
+	Takes(r Release) (changed []string, err error)
+	// Send makes the folders of the release anew at the place, the notes last. A second try leaves the same place.
+	Send(r Release) error
 }
 
 // artifactsOf is the folder of the files of a version at a place.
@@ -88,40 +86,13 @@ func (r Release) Check() error {
 	return nil
 }
 
-// StepError is the error of one step of Publish.
-type StepError struct {
-	Step string
-	Err  error
-}
-
-func (e *StepError) Error() string { return e.Step + ": " + e.Err.Error() }
-func (e *StepError) Unwrap() error { return e.Err }
-
-// Publish sends the release to the target, when that can take all of it: the files, the pages of the version, the pages of the version in work, then the
-// notes. It stops at the first error and names the step. A second try does each step again, and leaves the same place.
+// Publish sends the release to the target, when that can take all of it.
 func Publish(t Target, r Release) error {
 	if err := r.Check(); err != nil {
 		return err
 	}
-	if err := t.Takes(r); err != nil {
+	if _, err := t.Takes(r); err != nil {
 		return err
 	}
-	step := func(name string, err error) error {
-		if err != nil {
-			return &StepError{name, err}
-		}
-		return nil
-	}
-	if err := step("the files", t.Put(artifactsOf(r.Version), r.Artifacts)); err != nil {
-		return err
-	}
-	if r.WithPages {
-		if err := step("the pages of "+r.Version, t.Put(r.Version, r.Pages)); err != nil {
-			return err
-		}
-		if err := step("the pages of the version in work", t.Put(DevPages, r.Dev)); err != nil {
-			return err
-		}
-	}
-	return step("the notes", t.Finish(artifactsOf(r.Version)+"/"+NotesFile, []byte(r.Notes), r.Version))
+	return t.Send(r)
 }

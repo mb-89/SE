@@ -60,7 +60,7 @@ type Manifest struct {
 	// The module's place in the wiring (MOD1.2): its title, its outside things and proofs, and its ports.
 	Title   string             `yaml:"title,omitempty" json:"title,omitempty"`
 	Note    string             `yaml:"note,omitempty" json:"note,omitempty"`
-	IO      map[string]string  `yaml:"io,omitempty" json:"io,omitempty"` // each outside thing that it touches, and what for (gate)
+	IO      Things             `yaml:"io,omitempty" json:"io,omitempty"` // each outside thing that it touches, and what for (gate)
 	Proof   []string           `yaml:"proof,omitempty" json:"proof,omitempty"`
 	Outside map[string]Outside `yaml:"outside,omitempty" json:"outside,omitempty"`
 	Ports   map[string]Port    `yaml:"ports,omitempty" json:"ports,omitempty"`
@@ -74,6 +74,8 @@ type Manifest struct {
 	Agents []string `yaml:"agents,omitempty" json:"agents,omitempty"`
 	// Part says that the module has a part, Run(h module.Host), which the module host runs (MOD1.9.2).
 	Part bool `yaml:"part,omitempty" json:"part,omitempty"`
+	// Apart are the names of more parts of the module. Each runs in a program of its own, so no fault of another part holds it.
+	Apart []string `yaml:"apart,omitempty" json:"apart,omitempty"`
 
 	// Shows are the places whose commands the module offers to a person or an agent: it may ask the request of each command
 	// that any module declares there (MOD1.15).
@@ -81,6 +83,23 @@ type Manifest struct {
 
 	path string // the file's path in the repository
 	hash string // the first 12 hex digits of the SHA-256 of the file
+}
+
+// Things are the outside things of a module, each with what it is for. A module of before gives a list, with no reason.
+type Things map[string]string
+
+// UnmarshalYAML reads the things with their reasons, or the list.
+func (t *Things) UnmarshalYAML(v *yaml.Node) error {
+	if v.Kind != yaml.SequenceNode {
+		return v.Decode((*map[string]string)(t))
+	}
+	var l []string
+	err := v.Decode(&l)
+	*t = Things{}
+	for _, thing := range l {
+		(*t)[thing] = "the module gives no reason"
+	}
+	return err
 }
 
 // Outside is an outside thing the module touches (AT1.5): what it is, and the

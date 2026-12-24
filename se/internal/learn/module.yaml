@@ -270,7 +270,7 @@ help:
     see: [retro]
   - topic: scratch
     kind: term
-    text: The scratch folder .se/scratch/ is the place for a one-off script and its output. Git ignores it. SE commits at the push what is in it, under docs/scripts/, so that you can find later what made a result. A file with private data stays where it is, and a warning at the push names it. The next retro proposes for each one whether it becomes a tool, stays as evidence or goes. It proposes a tool for each other script too that ran three times or more, when no file of the project names it. It waits for your yes.
+    text: The scratch folder .se/scratch/ is the place for a script that you run once and need no more. Git ignores it. A script that made a result of a step goes with its output into docs/scripts/<branch>/ and is committed like each other file, so that you can find later what made the result. The next retro proposes for each of those whether it becomes a tool, stays as evidence or goes. It proposes a tool for each other script too that ran three times or more, when no file of the project names it. It waits for your yes.
     see: [push]
 
 # The guard rules of the sentinel (ST1.1): the setting guard.<name> switches each one.
@@ -293,12 +293,12 @@ agents: [agents/se-retro.md]
 title: "Learn"
 io: # each outside thing that the module reads or changes, and what for
   project-files: the logs of the sessions and the last retros; it writes the report of a retro
-  se-yaml read-only: whether this is a project of SE, and its settings
-  harness read-only: what the agent did in the chats since the last retro, and how long it took
+  se-yaml: whether this is a project of SE, and its settings; the live tests of se bench write those of a project of their own
+  harness: what the agent did in the chats since the last retro, and how long it took; se bench starts one
   vcs: the state of the work for a report; se bench times a commit in a folder of its own
   history read-only: the commits since the last retro, for what was built and changed again
   installation read-only: the names of the persons and hosts that a report must not hold
-  state-folder read-only: the words of the person that must not leave the machine
+  home-folder read-only: the words of the person that must not leave the machine
   go: the size of the packages of the project, for the overhaul
   programs: obs, which makes the page of a report; a check that a finding of the retro names
 ports:
@@ -327,7 +327,6 @@ owns:
   - {path: "docs/raid.md", format: raid/1}
   - {path: ".se/retros/", format: retro/1, local: true}
   - {path: ".se/scratch/", local: true}
-  - {path: "docs/scripts/", format: scripts/1}
   - {path: ".se/retros/", items: true} # what the retro says of the notes
   - {path: "docs/findings/", items: true, remedy: "write the field report under docs/findings/"}
 

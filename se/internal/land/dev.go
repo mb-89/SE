@@ -231,18 +231,9 @@ func pushDev(x sio.IO, schema state.Schema, work string, to target, untracked []
 	if no := to.publish(x, id); no != nil {
 		return *no
 	}
-	a = shared(x, a, to.remote, id, id)
 	if err := x.VCS.FastForward(to.main, id); err != nil { // the remote has it: this is no refusal
 		no := stuck(to.main, err, "se push")
 		a = a.Warn(to.main+" here stays behind "+to.remote+"/"+to.main+": "+no.Note.Cause, no.Note.Remedy)
-	}
-	return a
-}
-
-// shared writes the passed tests of the trees beside the commit id, which is on the remote now.
-func shared(x sio.IO, a cli.Answer, remote, id string, trees ...string) cli.Answer {
-	if n := testsel.Share(x, remote, id, trees...); n != nil {
-		a = a.Warn(n.Cause, n.Remedy)
 	}
 	return a
 }
@@ -296,6 +287,10 @@ func checked(x sio.IO, work string, to target, id string, untracked []string) (c
 	}
 	if cause, remedy := derived.Home(x.Files, changed); cause != "" { // PS2.4: a commit that no guard saw
 		stop = append(stop, cli.Note{Cause: cause, Remedy: remedy + "; commit, then se push"})
+	}
+	chat := x.Harness.Caller(x.Env).Chat
+	if big, _ := checks.Big(x, changed, base, checks.AllowedIn(x, chat)); big.Cause != "" && checks.Stops(x, chat) { // DEC-U60: a commit that no guard saw
+		stop = append(stop, cli.Note{Cause: big.Cause, Remedy: big.Remedy + "; commit, then se push"})
 	}
 	lost, unseen, err := checks.LostInJoins(x, checks.Span{Remote: to.remote, From: base, To: id})
 	if err != nil {

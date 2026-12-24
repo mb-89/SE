@@ -4,6 +4,8 @@
 package gate
 
 import (
+	"cmp"
+	"errors"
 	"path"
 	"strings"
 
@@ -24,7 +26,7 @@ type May func(Call) error
 
 // Through gives x with each of its doors behind may.
 func Through(x sio.IO, may May) sio.IO {
-	at := place{x.Install, x.Home}
+	at := placeOf(x)
 	if x.Files != nil {
 		x.Files = files{x.Files, may, at}
 	}
@@ -58,20 +60,32 @@ func Through(x sio.IO, may May) sio.IO {
 	return x
 }
 
-// Of gives the gate of the module with the names of its io:. A name that ends with " read-only" lets nothing change.
-func Of(module string, names map[string]string) May {
+// Of gives the gate of the module with the names of its io:. A name that ends with " read-only" lets nothing change. told, when
+// given, hears each refusal: the code behind may take one for "nothing is there".
+func Of(module string, names map[string]string, told ...func(error)) May {
 	return func(c Call) error {
-		if names[c.Thing] != "" || !c.Changes && names[c.Thing+ReadOnly] != "" {
+		_, all := names[c.Thing]
+		if _, reads := names[c.Thing+ReadOnly]; all || reads && !c.Changes {
 			return nil
 		}
 		does := map[bool]string{false: "reads", true: "changes"}[c.Changes]
-		return msg.Refuse(errid.ModuleDoorUnnamed, "the module "+module+" "+does+" "+c.Thing+" ("+c.Name+"), and its manifest does not name it",
+		no := msg.Refuse(errid.ModuleDoorUnnamed, "the module "+module+" "+does+" "+c.Thing+" ("+c.Name+"), and its manifest does not name it",
 			"a module names each outside thing that it reads or changes", "report it: this is a fault of SE")
+		for _, f := range told {
+			f(no)
+		}
+		return no
 	}
 }
 
+// Refused says whether err is the refusal of a gate, and not what the door itself says.
+func Refused(err error) bool {
+	var r *msg.Refusal
+	return errors.As(err, &r) && r.ID == errid.ModuleDoorUnnamed
+}
+
 // For gives the module of SE the doors of x that its manifest names.
-func For(module string, x sio.IO) sio.IO {
+func For(module string, x sio.IO, told ...func(error)) sio.IO {
 	ms, _ := resolve.Load(resolve.Builtin()) // none: the module gets no door
 	var names map[string]string
 	for _, m := range ms {
@@ -79,11 +93,13 @@ func For(module string, x sio.IO) sio.IO {
 			names = m.IO
 		}
 	}
-	return Through(x, Of(module, names))
+	return Through(x, Of(module, names, told...))
 }
 
-// Files gives the module of SE the files f, as far as its manifest names them.
-func Files(module string, f sio.Files) sio.Files { return For(module, sio.IO{Files: f}).Files }
+// Files gives the module of SE the files f of the user of env, as far as its manifest names them.
+func Files(module string, env map[string]string, f sio.Files) sio.Files {
+	return For(module, sio.IO{Env: env, Files: f}).Files
+}
 
 // As gives the ability T that only the door of the real machine has, such as a lock that does not wait: through the gate, where
 // the module may make the call c, and of a door with no gate too. ok is false where the door has none.
@@ -109,11 +125,20 @@ const ReadOnly = " read-only"
 const (
 	project      = "project-files"
 	installation = "installation"
-	state        = "state-folder"
+	home         = "home-folder"
 )
 
-// place are the folders of SE on the machine.
-type place struct{ install, home string }
+// place are the folders that tell what an absolute path is of.
+type place struct{ install, home, temp string }
+
+// placeOf takes them of x, or else of its environment.
+func placeOf(x sio.IO) place {
+	at := place{install: x.Install, home: cmp.Or(x.Home, sio.Home(x.Env)), temp: path.Clean(strings.ReplaceAll(cmp.Or(x.Temp, sio.Temp(x.Env)), `\`, "/"))}
+	if at.install == "" && at.home != "" {
+		at.install = at.home + "/.se"
+	}
+	return at
+}
 
 // thing gives the outside thing of the path p.
 func (at place) thing(p string) string {
@@ -122,8 +147,10 @@ func (at place) thing(p string) string {
 		return "se-yaml"
 	case at.install != "" && (p == at.install || strings.HasPrefix(p, at.install+"/")):
 		return installation
+	case strings.HasPrefix(p, at.temp+"/"): // on Windows it is in the home folder
+		return project
 	case at.home != "" && strings.HasPrefix(p, at.home+"/"):
-		return state
+		return home
 	}
 	return project
 }

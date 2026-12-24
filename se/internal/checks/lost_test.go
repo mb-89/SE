@@ -1,7 +1,6 @@
 package checks
 
 import (
-	"errors"
 	"strings"
 	"testing"
 
@@ -12,20 +11,6 @@ import (
 )
 
 const ruleOf = "template: manifest/1\nelement: a\nsentinel:\n  - name: git.one\n"
-
-// solved is Git with one join, whose content is that of the commit as: the fake solves no conflict by hand.
-type solved struct {
-	*vcs.Fake
-	as string
-}
-
-func (s solved) Joins(ref, remote string) ([]sio.Join, error) {
-	js, err := s.Fake.Joins(ref, remote)
-	for i := range js {
-		js[i].ID = s.as
-	}
-	return js, err
-}
 
 // joined is a project whose commit j joins two sides: each side changes files, and result is what the join has of them.
 // A file with the text "-" is not there. later is the message of a commit after the join, "" for none.
@@ -66,8 +51,7 @@ func joined(t *testing.T, ours, theirs, result map[string]string, message, later
 		t.Fatalf("%v %v", conflicts, err)
 	}
 	if len(result) > 0 { // the join itself, as a person solves it by hand
-		id = put("solve", result)
-		x.VCS = solved{g, id}
+		g.SolveJoin(id, put("solve", result))
 	}
 	if later != "" {
 		put(later, nil)
@@ -88,7 +72,13 @@ func TestAJoinThatLosesWork(t *testing.T) {
 	}{
 		"nothing is lost":         {theirs: map[string]string{"a_test.go": added}, want: ""},
 		"a test":                  {theirs: map[string]string{"a_test.go": added}, result: map[string]string{"a_test.go": old}, want: "test TestNew"},
-		"a guard rule":            {theirs: map[string]string{"se/a/module.yaml": two}, result: map[string]string{"se/a/module.yaml": ruleOf}, want: "guard rule git.two"},
+		"a guard rule":            {theirs: map[string]string{"se/a/module.yaml": two}, result: map[string]string{"se/a/module.yaml": ruleOf}, want: "entry git.two"},
+		"a test of Python":        {theirs: map[string]string{"tests/test_a.py": "def test_new():\n    pass\n"}, result: map[string]string{"tests/test_a.py": "x = 1\n"}, want: "test test_new"},
+		"a test of JavaScript":    {theirs: map[string]string{"a.test.js": "it('is new', () => {})\n"}, result: map[string]string{"a.test.js": "x()\n"}, want: "test is new"},
+		"a request on one line":   {theirs: map[string]string{"se/a/module.yaml": ruleOf + "ports:\n  p: {port: answer, name: a/ask}\n"}, result: map[string]string{"se/a/module.yaml": ruleOf}, want: "entry a/ask"},
+		"an item with its facets": {theirs: map[string]string{"docs/F1.md": "---\nid: F1\nfacets:\n  - letter: a\n---\n"}, result: map[string]string{"docs/F1.md": "-"}, want: "item F1"},
+		"a facet":                 {theirs: map[string]string{"docs/F1.md": "---\nid: F1\nfacets:\n  - letter: a\n---\n"}, result: map[string]string{"docs/F1.md": "---\nid: F1\n---\n"}, want: "facet F1.a"},
+		"a text that names it":    {theirs: map[string]string{"a_test.go": added}, result: map[string]string{"a_test.go": old, "notes.md": "TestNew is a good test\n"}, want: "test TestNew"},
 		"what both had":           {result: map[string]string{"a_test.go": "-"}, want: "test TestOld"},
 		"one side took it away":   {ours: map[string]string{"a_test.go": "-"}, want: ""},
 		"it moved":                {theirs: map[string]string{"a_test.go": added}, result: map[string]string{"a_test.go": old, "b_test.go": "package a\n\nfunc TestNew(t *testing.T) {}\n"}, want: ""},
@@ -118,7 +108,7 @@ func TestAJoinInAShallowClone(t *testing.T) {
 	const added = "package a\n\nfunc TestOld(t *testing.T) {}\n\nfunc TestNew(t *testing.T) {}\n"
 	for remote, want := range map[string]int{"origin": 0, "": 1, "gone": 1} {
 		x, base := joined(t, nil, map[string]string{"a_test.go": added}, map[string]string{"a_test.go": "package a\n\nfunc TestOld(t *testing.T) {}\n"}, "Join side", "")
-		g := x.VCS.(solved)
+		g := x.VCS.(*vcs.Fake)
 		side, err := g.Head("side")
 		if err != nil {
 			t.Fatal(err)
@@ -133,126 +123,3 @@ func TestAJoinInAShallowClone(t *testing.T) {
 		}
 	}
 }
-
-// counted is Git that counts the files read of commits.
-type counted struct {
-	solved
-	shows *int
-}
-
-func (c counted) Show(ref, p string) ([]byte, error) {
-	*c.shows++
-	return c.solved.Show(ref, p)
-}
-
-// A join that a push of this machine found whole is not read again by the next one; one that lost something is, until it is whole.
-func TestAJoinIsComparedOnce(t *testing.T) {
-	const added = "package a\n\nfunc TestOld(t *testing.T) {}\n\nfunc TestNew(t *testing.T) {}\n"
-	for name, c := range map[string]struct {
-		result map[string]string
-		lost   int
-	}{"whole": {map[string]string{"a_test.go": added}, 0}, "with a loss": {map[string]string{"a_test.go": "package a\n\nfunc TestOld(t *testing.T) {}\n"}, 1}} {
-		x, base := joined(t, nil, map[string]string{"a_test.go": added, "b_test.go": "package a\n"}, map[string]string{"c.txt": "c"}, "Join side", "")
-		if c.lost > 0 {
-			x, base = joined(t, nil, map[string]string{"a_test.go": added}, c.result, "Join side", "")
-		}
-		shows := 0
-		x.VCS, x.Hub = counted{x.VCS.(solved), &shows}, kvHub(t)
-		var reads []int
-		for range 2 {
-			shows = 0
-			fs, _, err := LostInJoins(x, Span{From: base, To: "HEAD"})
-			if err != nil || len(fs) != c.lost {
-				t.Fatalf("%s: %+v %v", name, fs, err)
-			}
-			reads = append(reads, shows)
-		}
-		if reads[0] == 0 || (reads[1] == 0) != (c.lost == 0) {
-			t.Errorf("%s: %d files read, then %d", name, reads[0], reads[1])
-		}
-		if ids := wholeJoins(x); len(ids) != 1-c.lost {
-			t.Errorf("%s: the hub has %v", name, ids)
-		}
-	}
-}
-
-// serves: F26.a
-// Two branches take the same next number, and Git joins both entries: the finding names both places and a number that is free here and
-// on the branches of the remote. A number that one side gave, or that has another one later, is none.
-func TestANumberThatEachSideTook(t *testing.T) {
-	manifest := func(errs ...string) string {
-		s := "template: manifest/1\nelement: a\nerrors:\n"
-		for _, e := range errs {
-			id, name, _ := strings.Cut(e, " ")
-			s += "  - id: " + id + "\n    name: " + name + "\n"
-		}
-		return s
-	}
-	const p = "se/a/module.yaml"
-	for name, c := range map[string]struct {
-		theirs, result, later string
-		want                  string
-	}{
-		"each side":      {manifest("a-001 x.one", "a-002 x.theirs"), manifest("a-001 x.one", "a-002 x.ours", "a-002 x.theirs"), "", "a-002 twice: at " + p + ":6 (x.ours) and at " + p + ":8 (x.theirs)"},
-		"one side":       {manifest("a-001 x.one", "a-002 x.theirs"), manifest("a-001 x.one", "a-002 x.theirs", "a-003 x.ours"), "", ""},
-		"repaired later": {manifest("a-001 x.one", "a-002 x.theirs"), manifest("a-001 x.one", "a-002 x.ours", "a-002 x.theirs"), manifest("a-001 x.one", "a-002 x.ours", "a-003 x.theirs"), ""},
-	} {
-		x, tree, base := numbered(t, p, manifest("a-001 x.one"), manifest("a-001 x.one", "a-002 x.ours"), c.theirs, c.result)
-		g := x.VCS.(told)
-		if c.later != "" {
-			_ = tree.Seed(p, []byte(c.later))
-			if _, err := g.Commit("another number", nil, []string{p}); err != nil {
-				t.Fatal(err)
-			}
-		}
-		fs, _, err := LostInJoins(x, Span{Remote: "origin", From: base, To: "HEAD"})
-		if err != nil || len(fs) != min(1, len(c.want)) || c.want != "" && (!strings.Contains(fs[0].Cause, c.want) || fs[0].Rule != NumberRule) {
-			t.Fatalf("%s: %+v %v; want %q", name, fs, err, c.want)
-		}
-		if c.want != "" && !strings.Contains(fs[0].Remedy, "give x.theirs the number a-005") { // the branch far of origin has a-004
-			t.Errorf("%s: %q", name, fs[0].Remedy)
-		}
-	}
-}
-
-// numbered is a project in which the file p has the text base, then each side has its own, and the join has result. A branch of origin
-// that is not in the join has a-004.
-func numbered(t *testing.T, p, base, ours, theirs, result string) (sio.IO, *files.Fake, string) {
-	t.Helper()
-	tree := files.NewFake(files.Rules{Owners: files.Owners{files.Root: ModuleName}})
-	g := vcs.NewFake(tree)
-	g.Init("main")
-	put := func(text string) string {
-		t.Helper()
-		_ = tree.Seed(p, []byte(text))
-		id, err := g.Commit("x", nil, []string{p})
-		if err != nil {
-			t.Fatal(err)
-		}
-		return id
-	}
-	from := put(base)
-	g.InitBare("/far.git")
-	if err := errors.Join(g.AddRemote("origin", "/far.git"), g.CheckoutNew("far")); err != nil {
-		t.Fatal(err)
-	}
-	put(strings.Replace(base, "a-001", "a-004", 1))
-	if err := errors.Join(g.Push("origin", "far"), g.Checkout("main"), g.CheckoutNew("side")); err != nil {
-		t.Fatal(err)
-	}
-	right := put(theirs)
-	if err := g.Checkout("main"); err != nil {
-		t.Fatal(err)
-	}
-	left := put(ours)
-	j := sio.Join{ID: put(result), Message: "Join side", Parents: []string{left, right}, Bases: []string{from}}
-	return sio.IO{Files: tree, VCS: told{g, j}, Harness: harness.NewFake(nil)}, tree, from
-}
-
-// told is Git that tells of one join, which the fake cannot make: both sides changed the same lines.
-type told struct {
-	*vcs.Fake
-	join sio.Join
-}
-
-func (g told) Joins(string, string) ([]sio.Join, error) { return []sio.Join{g.join}, nil }

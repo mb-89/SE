@@ -11,11 +11,13 @@ import (
 	"time"
 
 	"se/internal/errid"
+	"se/internal/gate"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/programs"
 	"se/internal/msg"
+	"se/internal/pages"
 	"se/internal/pages/data"
 	"se/internal/pages/forms/widgets"
 	"se/internal/pages/frame"
@@ -108,6 +110,24 @@ func TestAPageNeedsObs(t *testing.T) {
 	}
 	if s := sio.ObsStyle(map[string]string{"HOME": "/h"}); s != "/h/.se/obs-style" {
 		t.Errorf("the style is %s", s)
+	}
+}
+
+// The style lies in the installation (sio.ObsStyle). When SE may not read there, the page says so, and not that there is no style.
+func TestARefusedStyleIsNoMissingStyle(t *testing.T) {
+	env := map[string]string{"HOME": "/h"}
+	tree := files.NewFake(files.Rules{Install: "/h/.se", Home: "/h", Temp: "/tmp"})
+	for _, name := range []string{"style.css", "assets.json"} {
+		if err := tree.Seed(sio.ObsStyle(env)+"/"+name, []byte("x")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := frame.CheckStyle(gate.Files(pages.ModuleName, env, tree), sio.ObsStyle(env)); err != nil {
+		t.Errorf("the pages cannot read their style: %v", err)
+	}
+	_, err := builder(frame.Frame{Files: gate.Files("log", env, tree), Style: sio.ObsStyle(env)}, func(string) bool { return true })(frame.Page{})
+	if !gate.Refused(err) {
+		t.Errorf("a refused style: %v", err)
 	}
 }
 

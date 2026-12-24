@@ -246,11 +246,6 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 		}
 		// A link in the repository to a folder outside it leads outside.
 		link(t, f, r.Repo+"/out", path.Dir(r.Repo)+"/elsewhere")
-		for p, want := range map[string]bool{"out": true, r.Repo + "/out": true, "out/a.md": false, "nosuch": false, r.Repo: false} {
-			if got := f.Linked(p); got != want {
-				t.Errorf("Linked(%q) = %v", p, got)
-			}
-		}
 		if _, err := f.Rel(r.Repo + "/out/a.md"); err == nil || err.Error() != r.Repo+"/out/a.md is outside the repository" {
 			t.Errorf("Rel through a link to outside: %v", err)
 		}
@@ -271,6 +266,18 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 			}
 			if _, _, err := f.Look("docs", most); err == nil {
 				t.Error("a folder has a size")
+			}
+		}
+	})
+	t.Run("look: a link is no file", func(t *testing.T) {
+		f, r := make(t)
+		if err := f.Write("docs/decisions/0001-a.md", []byte("abcdef"), "process"); err != nil {
+			t.Fatal(err)
+		}
+		link(t, f, r.Repo+"/l", r.Repo+"/docs/decisions/0001-a.md")
+		for _, most := range []int{0, 3} {
+			if size, _, err := f.Look("l", most); err == nil {
+				t.Errorf("Look(%d) of a link: %d; want a refusal", most, size)
 			}
 		}
 	})

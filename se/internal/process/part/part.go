@@ -17,20 +17,27 @@ import (
 	"se/internal/msg"
 	"se/internal/process"
 	"se/internal/resolve"
-	"se/internal/settings"
+	"se/internal/state"
 	"se/internal/testsel"
 )
 
-// Run is the part of the Process module: it writes steps/resolved (PS1.5) and then starts the sentinel (PS3.7).
+// Run is the part of the Process module: it writes steps/resolved (PS1.5).
 func Run(h module.Host) (func(), error) {
 	h.Each(func(top string, hb sio.Hub) func() {
 		g := world.Git(h.Memory, top)
-		x := gate.For(process.ModuleName, sio.IO{Files: world.Disk(h.Memory, h.Env, top), VCS: g})
+		x := gate.For(process.ModuleName, sio.IO{Env: h.Env, Files: world.Disk(h.Memory, h.Env, top), VCS: g})
 		steps := Steps(x.Files, x.VCS, hb)
-		project, _ := x.Files.Read(sio.ProjectFile) // none: SE's own
+		return func() { steps(); _ = g.Close() }
+	})
+	return func() {}, nil
+}
+
+// Judge is the part of the Process module that runs in a program of its own (module.yaml apart): the sentinel (PS3.7).
+func Judge(h module.Host) (func(), error) {
+	h.Each(func(top string, hb sio.Hub) func() {
+		project, _ := gate.Files(process.ModuleName, h.Env, world.Disk(h.Memory, h.Env, top)).Read(sio.ProjectFile) // none: SE's own
 		ms, _, _ := resolve.OfProject(world.Modules(h.Env), project)
-		sentinel := Guard(h.Memory, h.Env, top, hb, ms)
-		return func() { sentinel(); steps(); _ = g.Close() }
+		return Guard(h.Memory, h.Env, top, hb, ms)
 	})
 	return func() {}, nil
 }
@@ -47,26 +54,30 @@ func Guard(mem *files.Memory, env map[string]string, top string, h sio.Hub, ms [
 	g := &vcs.Real{Dir: top, Memory: mem, Hurry: true} // one for all calls: it knows the repository, and ends its process when nothing is read
 	x.VCS = g
 	x = gate.For(process.ModuleName, x)
-	e, err := Sentinel(p, ms, func(cwd string) (sio.IO, func()) {
+	go state.Flow(x.VCS) // a push needs what it asks, and a tool call waits 1.8 s: git tells it before
+	o, quiet := besideOthers(p)
+	e, err := Sentinel(o, ms, func(cwd string) (sio.IO, func()) {
 		y := x
 		y.Dir = cwd
 		return y, func() {}
 	})
 	if err != nil {
+		quiet()
 		return func() {}
 	}
 	tests := x // what se test needs to say whether it can run the tests here
 	tests.VCS, tests.Programs = world.Git(mem, top), programs.Real{Dir: top}
 	tests = gate.For(process.ModuleName, tests)
-	stop, err := e.WithSettings(func() error { return settings.Look(p) }).
+	stop, err := e.WithSettings(o.look).
 		Unless(func(s guard.Step, at guard.Place) string {
 			return HandWay(tests, s, at, func(request string) bool { return answered(p, request) })
 		}).
 		Instead(func(rule string, words []string, at guard.Place) string { return instead(tests, rule, words, at) }).Serve()
 	if err != nil {
+		quiet()
 		return func() {}
 	}
-	return func() { stop(); _ = g.Close() }
+	return func() { stop(); quiet(); _ = g.Close() }
 }
 
 // instead gives the line of se test for a test command by hand, which the call at runs in its folder.

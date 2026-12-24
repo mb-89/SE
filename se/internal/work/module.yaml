@@ -105,7 +105,7 @@ io: # each outside thing that the module reads or changes, and what for
   vcs: what a push brings; it merges, commits and pushes
   history read-only: the commits that a push brings, and what a join may have lost
   installation read-only: whether the installed SE is whole, before a push
-  state-folder read-only: the words of the person that must not leave the machine, the port of the local door, and the queue that se-flow saved
+  home-folder read-only: the words of the person that must not leave the machine, the port of the local door, and the queue that se-flow saved
   go: the tests that a push needs
   programs: the tests that a push needs and that are no Go tests
 ports:

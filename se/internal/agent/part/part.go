@@ -29,6 +29,8 @@ type Commands struct {
 	Prompt func(open func() sio.IO, chat, prompt string) (string, bool)
 	// Used writes into the op log that the command name came in from source.
 	Used func(x sio.IO, source, name string)
+	// Passed writes into the op log that n tool calls passed with no verdict of the sentinel, because of cause.
+	Passed func(x sio.IO, n int, cause string)
 	// Foreign gives the judge of a call from a folder of no SE project.
 	Foreign func(x sio.IO) func(a *msg.Action) *msg.Verdict
 	// ReleaseDue gives, for one workspace, the question whether a release is due there (F7.e). It keeps what it read.
@@ -53,8 +55,8 @@ func Run(c Commands, socket *localdoor.Socket) module.Part {
 		h.Last(func() (func(), error) {
 			notes := c.bandNotes(h.Memory, h.Env, clock.Real{}, socket.Port)
 			stop, err := c.openDoor(h, socket, above, notes)
-			band(h, notes, above)                        // after the door: the feed names the one that opened
-			return func() { stop(); socket.Free() }, err // the hub holds the socket; one that this part opened itself is free then
+			band(h, notes, above) // after the door: the feed names the one that opened
+			return stop, err      // the socket stays open: after a crash of the hub the next one gets it (core.Revive)
 		})
 		return func() {}, nil
 	}

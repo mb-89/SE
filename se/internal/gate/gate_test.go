@@ -2,6 +2,7 @@ package gate
 
 import (
 	"errors"
+	"io"
 	"reflect"
 	"strings"
 	"testing"
@@ -22,8 +23,8 @@ func TestEachMethodOfADoorAsksTheGate(t *testing.T) {
 		door any
 		free string // the methods that ask nothing
 	}{
-		{git{struct{ sio.VersionControl }{}, may}, ""},
-		{files{nil, may, at}, "Folder Holder In Linked Owner Rel Within"},
+		{git{struct{ sio.VersionControl }{}, may}, "Close"},
+		{files{nil, may, at}, "Folder Holder In Owner Rel Within"},
 		{system{struct{ sio.OS }{}, may}, "Abs Env Join Lines Lock Name Start Users"},
 		{programs{nil, may}, "Detach File OnPath Terminal Tool Where"},
 		{chats{nil, may}, "Answer Caller Door Event Folders Path SpawnDepth Starter Version WorkFolders"},
@@ -74,6 +75,48 @@ func TestAModuleGetsTheDoorsThatItNames(t *testing.T) {
 		if !errors.As(err, &r) || r.ID != errid.ModuleDoorUnnamed || !strings.Contains(r.Cause, "the module demo ") || !strings.Contains(r.Cause, thing) {
 			t.Errorf("%s, which the manifest does not name: %v", thing, err)
 		}
+	}
+}
+
+// What an absolute path is of: the temp folder can be below the home folder, as on Windows, and a module that gets the files alone
+// has the folders of its environment.
+func TestWhatAPathIsOf(t *testing.T) {
+	at := placeOf(sio.IO{Env: map[string]string{"HOME": "/h", "TMPDIR": "/h/AppData/Local/Temp"}})
+	for p, want := range map[string]string{"a/b.md": "project-files", "se.yaml": "se-yaml", "/h/.se/lock": "installation", "/h/.se": "installation",
+		"/h/.claude/x": "home-folder", "/h/AppData/Local/Temp/se/x": "project-files", `/h/.se\bin`: "installation", "/other/x": "project-files"} {
+		if got := at.thing(p); got != want {
+			t.Errorf("%s is of %s, want %s", p, got, want)
+		}
+	}
+	inHome := files{disk.NewFake(disk.Rules{Repo: "/h/work/proj"}), nil, at}
+	for p, want := range map[string]string{"/h/work/proj/a.md": "project-files", "/h/work/proj/se.yaml": "se-yaml", "/h/work/other/a.md": "home-folder", "/h/.se/lock": "installation"} {
+		if got := inHome.thing(p); got != want {
+			t.Errorf("a project in the home folder: %s is of %s, want %s", p, got, want)
+		}
+	}
+	fs := disk.NewFake(disk.Rules{Install: "/h/.se", Home: "/h"})
+	if err := fs.Seed("/h/.se/lock", nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Files("log", map[string]string{"HOME": "/h"}, fs).Read("/h/.se/lock"); !Refused(err) {
+		t.Errorf("the log reads the installation: %v", err)
+	}
+}
+
+// closer is a Git that has something to end.
+type closer struct {
+	sio.VersionControl
+	ended *bool
+}
+
+func (c closer) Close() error { *c.ended = true; return nil }
+
+// Who ends a Git that he opened ends the one behind the gate.
+func TestCloseReachesTheGitBehindTheGate(t *testing.T) {
+	ended := false
+	g := Through(sio.IO{Repository: func(string) sio.VersionControl { return closer{nil, &ended} }}, Of("demo", nil)).Repository("/x")
+	if err := g.(io.Closer).Close(); err != nil || !ended {
+		t.Errorf("%v, ended %v", err, ended)
 	}
 }
 
