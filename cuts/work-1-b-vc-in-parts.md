@@ -16,3 +16,4 @@ A user notices nothing. A developer finds some names at another place, and an im
 - **The tests:** `TestBehindIsSaidFromTheLastFetch` and `TestMarksOfASquash` stand in `vc/trail`. `TestIDInputCaseInsensitive`, `TestItemIDOfAPage` and `TestAnItemWithWindowsLineEnds`
   stand in `vc/idform`.
 - **How it comes back:** move the files back into `vc` and put `vc.` before the names.
+- **What stays as wide as it was:** the connections. Each caller names as many words of `vc` and `work` as before, at a narrower place.
