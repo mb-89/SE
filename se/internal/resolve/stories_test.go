@@ -35,7 +35,7 @@ var fence = regexp.MustCompile("(?s)```(\\w*)\n(.*?)```")
 // removed names the story commands that SE does not offer; the stories are not this package's to change. Remove an
 // entry once the story follows (UN1 Open), or once the command works.
 var removed = map[string]string{"se tool undo": "DEC-U83",
-	"se benchmark": "nothing answers session/start", "/se:benchmark": "nothing answers session/start"}
+	"se benchmark": "cli.Gone says what to do in its place", "/se:benchmark": "cli.Gone says what to do in its place"}
 
 // isRemoved says whether the line calls a removed command.
 func isRemoved(line string) bool {

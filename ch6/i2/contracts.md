@@ -2,9 +2,9 @@
 
 Generated from the contracts that SE runs: `se/internal/msg/contracts.cue`, and the `examples.cue` and `module.yaml` of each module. Do not edit it: run `go run ./tests/contracts/write` in `se/`. A value has one writer and any number of readers; a request has any number of callers and one responder. Every message crosses the hub; no element names another. Each contract test runs in the element's own suite with the kit of MSG1, against the CUE contract of its name. No test needs judgement: each line below comes from a fixed rule per port direction (contract-language-research.md section 5).
 
-Check: 0 errors, 8 known errors, 14 warnings. 26 values, 48 requests, 15 types, 18 instances, 15 outside things.
+Check: 0 errors, 2 known errors, 14 warnings. 25 values, 46 requests, 15 types, 17 instances, 15 outside things.
 
-Counts: 119 examples, 24 error cases, 760 generated tests (176 responder, 284 caller, 57 writer, 243 reader), and 142 checks that are always on.
+Counts: 112 examples, 24 error cases, 720 generated tests (168 responder, 266 caller, 55 writer, 231 reader), and 133 checks that are always on.
 
 ## Check
 
@@ -26,12 +26,6 @@ A known error stood there before this page read the contracts that SE runs. A ne
 - warning: the command "services" (hub/services) is in no story
 - warning: the command "snapshot" (pages/snapshot) is in no story
 - warning: the command "trust" (doc/trust) is in no story
-- known error: benchmark/history example "the history": from "se benchmark history" (story-09-develop-and-release-se) is no story line that reaches benchmark/history
-- known error: benchmark/history example "the last three runs": from "se benchmark history --head 3" (story-09-develop-and-release-se) is no story line that reaches benchmark/history
-- known error: benchmark/history example "a filter": from "se benchmark history status: released and model: opus*" (story-09-develop-and-release-se) is no story line that reaches benchmark/history
-- known error: benchmark/run example "se benchmark run": from "se benchmark run" (story-09-develop-and-release-se) is no story line that reaches benchmark/run
-- known error: benchmark/run example "se benchmark run --no-ask": from "se benchmark run --no-ask" (story-09-develop-and-release-se) is no story line that reaches benchmark/run
-- known error: benchmark/run example "/se:benchmark": from "/se:benchmark" (story-09-develop-and-release-se) is no story line that reaches benchmark/run
 
 ## The rules
 
@@ -59,12 +53,11 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 - Shapes: trace links and suspects per requirement, orphans and clipped as lists. result.duration is in seconds. state.values of release are phase, passes and fails. state.values of status are Q N S I W E C, project and step. item.fields of the manifests and the install record.
 - Request args: as in each `assume`, from the story lines, names.yaml and the command line.
 - Calls: the order in each example is the contract.
-- items/put owners: learn writes docs/findings/ and .se/retros/. benchmark writes tools/benchmark/history/. process writes the rest of docs/. pages writes only the answer fields of a returned form.
+- items/put owners: learn writes docs/findings/ and .se/retros/. process writes the rest of docs/. pages writes only the answer fields of a returned form.
 - vc/read gives its result as an item: `fields` hold the log, the files or the remotes.
 - An error case may end in an answer, not a refusal. This holds for main moved (fetch, merge, retest) and for a form answer the template does not allow (a finding).
 - log/append: the fake hub answers it for every caller; a listed log/append call must happen.
 - A chat setting from the shell is outside assume (a session setting needs a session), so the shell does not send it.
-- benchmark/run without --no-ask answers with needs_person and the question "Run the benchmark on 0.4.0?".
 - "Needs you:" at the end of each answer is the agent's prose, not a contract.
 - Test data: the session/events example names its harness; fixture files are written by the owning packages.
 
@@ -72,9 +65,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 
 | Name | Kind | Type | Writer or responder | Readers or callers | Examples | Error cases |
 |---|---|---|---|---|---|---|
-| `benchmark/advice` | value | answer | benchmark | agent, pages, shell | 1 | 0 |
-| `benchmark/history` | request | request → answer | benchmark | agent, shell | 3 | 0 |
-| `benchmark/run` | request | request → answer | benchmark | agent, shell | 3 | 0 |
 | `cfg/get` | request | request → settings | settings | agent, pages, process, shell | 2 | 0 |
 | `cfg/reset` | request (act) | request → settings | settings | agent, shell | 2 | 0 |
 | `cfg/set` | request (act) | request → settings | settings | agent, pages, shell | 7 | 3 |
@@ -104,12 +94,12 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `items/changed` | value | item | items | checks, pages, process, work | 1 | 0 |
 | `items/get` | request | request → item | items | pages | 4 | 0 |
 | `items/ids` | request | request → item | items | checks, vc | 2 | 0 |
-| `items/put` | request | request → item | items | benchmark, learn, pages, process | 1 | 2 |
-| `items/query` | request | request → item | items | benchmark, checks, help, pages, process, work | 1 | 0 |
+| `items/put` | request | request → item | items | learn, pages, process | 1 | 2 |
+| `items/query` | request | request → item | items | checks, help, pages, process, work | 1 | 0 |
 | `items/requirements` | request | request → answer | items | shell | 1 | 0 |
 | `joins/compared` | value | state | checks | checks | 1 | 0 |
-| `log/append` | request | log → answer | log | agent, benchmark, checks, items, learn, pages, process, settings, vc, work | 1 | 0 |
-| `log/read` | request | request → log | log | benchmark, learn | 1 | 0 |
+| `log/append` | request | log → answer | log | agent, checks, items, learn, pages, process, settings, vc, work | 1 | 0 |
+| `log/read` | request | request → log | log | learn | 1 | 0 |
 | `next/get` | request | request → answer | work | agent, shell | 3 | 0 |
 | `notes/add` | request | request → answer | learn | agent, pages, shell | 2 | 0 |
 | `notes/collect` | request | request → answer | learn | process, work | 1 | 0 |
@@ -129,7 +119,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `registry/manifests` | value | item | toolfile | agent, help, settings, shell | 1 | 0 |
 | `release/confirm` | request (act) | request → verdict | checks | pages, shell | 2 | 0 |
 | `release/start` | request | request → answer | checks | agent, shell | 3 | 0 |
-| `release/status` | value | state | checks | agent, benchmark, pages, shell | 1 | 0 |
+| `release/status` | value | state | checks | agent, pages, shell | 1 | 0 |
 | `results/tests` | value | result | checks | pages, work | 1 | 0 |
 | `retro/decide` | request | request → answer | learn | agent | 1 | 0 |
 | `retro/run` | request | request → answer | learn | agent, shell | 1 | 0 |
@@ -149,22 +139,8 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 
 ## Contract tests per instance
 
-### agent (Agent binding): 107 tests
+### agent (Agent binding): 98 tests
 
-- `benchmark/advice`
-  - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
-  - Reads example "advice at the release of 0.4.0" (MSG1 `Expects`)
-  - Refuses a newer major version: the example message with v: 2; a refusal with Q5
-- `benchmark/history`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Takes the answer of example "the history": the fake responder gives it; the caller does not fail
-  - Takes the answer of example "the last three runs": the fake responder gives it; the caller does not fail
-  - Takes the answer of example "a filter": the fake responder gives it; the caller does not fail
-- `benchmark/run`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Takes the answer of example "se benchmark run": the fake responder gives it; the caller does not fail
-  - Takes the answer of example "se benchmark run --no-ask": the fake responder gives it; the caller does not fail
-  - Takes the answer of example "/se:benchmark": the fake responder gives it; the caller does not fail
 - `cfg/get`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "one key": the fake responder gives it; the caller does not fail
@@ -441,22 +417,8 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Passes on the refusal of error case "the repository name is taken": its cause, expectation and remedy reach the output unchanged (Q5)
   - Passes on the refusal of error case "the remote moved": its cause, expectation and remedy reach the output unchanged (Q5)
 
-### shell (Command line): 101 tests
+### shell (Command line): 92 tests
 
-- `benchmark/advice`
-  - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
-  - Reads example "advice at the release of 0.4.0" (MSG1 `Expects`)
-  - Refuses a newer major version: the example message with v: 2; a refusal with Q5
-- `benchmark/history`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Takes the answer of example "the history": the fake responder gives it; the caller does not fail
-  - Takes the answer of example "the last three runs": the fake responder gives it; the caller does not fail
-  - Takes the answer of example "a filter": the fake responder gives it; the caller does not fail
-- `benchmark/run`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Takes the answer of example "se benchmark run": the fake responder gives it; the caller does not fail
-  - Takes the answer of example "se benchmark run --no-ask": the fake responder gives it; the caller does not fail
-  - Takes the answer of example "/se:benchmark": the fake responder gives it; the caller does not fail
 - `cfg/get`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "one key": the fake responder gives it; the caller does not fail
@@ -789,12 +751,8 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Answers example "a note is kept": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 
-### pages (Pages): 107 tests
+### pages (Pages): 104 tests
 
-- `benchmark/advice`
-  - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
-  - Reads example "advice at the release of 0.4.0" (MSG1 `Expects`)
-  - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 - `cfg/get`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "one key": the fake responder gives it; the caller does not fail
@@ -1321,41 +1279,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Writes the default: with only the inputs of the default, the value equals the default
   - Writes within the invariant: the kit checks every message the instance writes
 
-### benchmark (Benchmark): 19 tests
-
-- `benchmark/advice`
-  - Writes example "advice at the release of 0.4.0": the value holds a message that meets then and the invariant
-  - Writes the default: with only the inputs of the default, the value equals the default
-  - Writes within the invariant: the kit checks every message the instance writes
-- `benchmark/history`
-  - Answers example "the history": the answer meets guarantee and the example; the calls are the scripted ones, in order
-  - Answers example "the last three runs": the answer meets guarantee and the example; the calls are the scripted ones, in order
-  - Answers example "a filter": the answer meets guarantee and the example; the calls are the scripted ones, in order
-  - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
-- `benchmark/run`
-  - Answers example "se benchmark run": the answer meets guarantee and the example; the calls are the scripted ones, in order
-  - Answers example "se benchmark run --no-ask": the answer meets guarantee and the example; the calls are the scripted ones, in order
-  - Answers example "/se:benchmark": the answer meets guarantee and the example; the calls are the scripted ones, in order
-  - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
-- `items/put`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Takes the answer of example "a field report without an issue": the fake responder gives it; the caller does not fail
-  - Passes on the refusal of error case "a path the caller does not own": its cause, expectation and remedy reach the output unchanged (Q5)
-  - Takes the answer of error case "an answer the template does not allow"
-- `items/query`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Takes the answer of example "the interface requirements": the fake responder gives it; the caller does not fail
-- `log/append`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Takes the answer of example "an operation": the fake responder gives it; the caller does not fail
-- `log/read`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Takes the answer of example "the overrides since the last retro": the fake responder gives it; the caller does not fail
-- `release/status`
-  - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
-  - Reads example "a failing release" (MSG1 `Expects`)
-  - Refuses a newer major version: the example message with v: 2; a refusal with Q5
-
 ## Fixtures
 
 The examples name 35 fixture files (MSG1 D4). They are written with the kit.
@@ -1402,7 +1325,6 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 
 | From | To | Names |
 |---|---|---|
-| Agent binding | Benchmark | benchmark/history, benchmark/run |
 | Agent binding | Checks | release/start |
 | Agent binding | Documents | doc/create, doc/get, doc/patch, doc/render |
 | Agent binding | Help | help/ask |
@@ -1415,13 +1337,7 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Agent binding | Tool files | tool/run |
 | Agent binding | Version control | ids/take |
 | Agent binding | Work queue | next/get, push/package, session/events, session/start (answer) |
-| Benchmark | Agent binding | benchmark/advice, benchmark/history (answer), benchmark/run (answer) |
-| Benchmark | Command line | benchmark/advice, benchmark/history (answer), benchmark/run (answer) |
-| Benchmark | Items | items/put, items/query |
-| Benchmark | Log | log/append, log/read |
-| Benchmark | Pages | benchmark/advice |
 | Checks | Agent binding | findings/checks, findings/se, release/start (answer), release/status |
-| Checks | Benchmark | release/status |
 | Checks | Command line | checks/run (answer), findings/checks, findings/se, release/confirm (answer), release/start (answer), release/status |
 | Checks | Items | files/since, items/ids, items/query |
 | Checks | Log | log/append |
@@ -1431,7 +1347,6 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Checks | Work queue | findings/checks, findings/se, results/tests, trace/current |
 | Clock | Checks | clock/minute |
 | Clock | Work queue | clock/minute |
-| Command line | Benchmark | benchmark/history, benchmark/run |
 | Command line | Checks | checks/run, release/confirm, release/start |
 | Command line | Documents | doc/create, doc/get, doc/patch, doc/render, doc/trust |
 | Command line | Help | help/ask |
@@ -1467,7 +1382,6 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Installation | Version control | vc/read |
 | Installation | Work queue | findings/install |
 | Items | Agent binding | findings/items |
-| Items | Benchmark | items/put (answer), items/query (answer) |
 | Items | Checks | files/changed, files/since (answer), findings/items, items/changed, items/ids (answer), items/query (answer) |
 | Items | Command line | findings/items, items/requirements (answer) |
 | Items | Help | items/query (answer) |
@@ -1488,7 +1402,6 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Learn | Version control | host/issues |
 | Learn | Work queue | notes/collect (answer), notes/open |
 | Log | Agent binding | log/append (answer) |
-| Log | Benchmark | log/append (answer), log/read (answer) |
 | Log | Checks | log/append (answer) |
 | Log | Items | log/append (answer) |
 | Log | Learn | log/append (answer), log/read (answer), notes/local (answer) |
@@ -1556,18 +1469,17 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Work queue | Process steps | guard/check, work/state |
 | Work queue | Version control | host/issues, vc/read, vc/write |
 
-New against 5.5 (74), from each element to the elements listed:
+New against 5.5 (69), from each element to the elements listed:
 
 - Agent binding to Documents, Hub, Tool files
-- Benchmark to Command line, Items
-- Checks to Benchmark, Command line, Log
+- Checks to Command line, Log
 - Clock to Checks, Work queue
-- Command line to Benchmark, Checks, Documents, Help, Hub, Items, Learn, Pages, Process steps, Settings, Tool files, Version control, Work queue
+- Command line to Checks, Documents, Help, Hub, Items, Learn, Pages, Process steps, Settings, Tool files, Version control, Work queue
 - Documents to Agent binding, Command line, Pages, Settings, Version control
 - Help to Command line, Items
 - Hub to Agent binding, Checks, Command line, Pages, Process steps, Work queue
 - Installation to Command line, Settings, Version control
-- Items to Benchmark, Command line, Learn, Log, Settings, Tool files
+- Items to Command line, Learn, Log, Settings, Tool files
 - Learn to Command line, Log
 - Log to Settings
 - Pages to Command line, Documents
@@ -1577,15 +1489,15 @@ New against 5.5 (74), from each element to the elements listed:
 - Version control to Agent binding, Command line, Documents, Installation, Learn, Log
 - Work queue to Command line
 
-Dropped against 5.5 (40), from each element to the elements listed:
+Dropped against 5.5 (45), from each element to the elements listed:
 
-- Agent binding to Installation, Items, Undo
-- Benchmark to Learn, Work queue
+- Agent binding to Benchmark, Installation, Items, Undo
+- Benchmark to Agent binding, Learn, Log, Pages, Work queue
 - Checks to Help, Undo
 - Help to Pages, Work queue
 - Items to Undo
 - Learn to Checks, Help, Undo
-- Log to Help, Undo
+- Log to Benchmark, Help, Undo
 - Pages to Benchmark, Help, Installation, Process steps, Undo, Version control
 - Process steps to Benchmark
 - Settings to Undo, Version control

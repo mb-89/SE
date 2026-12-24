@@ -1,20 +1,4 @@
 {
-  "benchmark/advice": {
-    "Kind": "value",
-    "Type": "answer",
-    "Answers": "",
-    "Default": {}
-  },
-  "benchmark/history": {
-    "Kind": "request",
-    "Type": "request",
-    "Answers": "answer"
-  },
-  "benchmark/run": {
-    "Kind": "request",
-    "Type": "request",
-    "Answers": "answer"
-  },
   "cfg/get": {
     "Kind": "request",
     "Type": "request",

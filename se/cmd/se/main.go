@@ -205,7 +205,7 @@ func seHub(env map[string]string, top string, static *hub.Static, mem *files.Mem
 				return nil, err
 			}
 		}
-		if hub.Off(env) { // the benchmark's run with the hub off (HUB1.3): route inside this process
+		if hub.Off(env) { // a run with the hub off (HUB1.3): route inside this process
 			b, err := hub.OpenSE(nil, clock.Real{}, env, top, c, hub.Options{Static: static})
 			if err == nil { // no daemon: this process runs the daemon's parts of one workspace itself (PS1.5)
 				startSettings(disk(mem, env, top), b, clock.Real{})

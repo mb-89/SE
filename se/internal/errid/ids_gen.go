@@ -25,24 +25,6 @@ const (
 	AppShowcaseAgent known = "cli-015"
 	// AppShowcaseFolder: SE cannot make the folder for the showcase.
 	AppShowcaseFolder known = "cli-016"
-	// BenchmarkBadAsk: A part of SE asked for a benchmark in a form that does not work.
-	BenchmarkBadAsk known = "bmk-001"
-	// BenchmarkEmptySuite: The benchmark has no tasks.
-	BenchmarkEmptySuite known = "bmk-003"
-	// BenchmarkHarnessFault: The same fault of the agent hit three jobs of the benchmark, so SE stopped the run. The fault is not in the tasks.
-	BenchmarkHarnessFault known = "bmk-009"
-	// BenchmarkNoOutcomes: This copy of SE cannot tell whether a task was solved.
-	BenchmarkNoOutcomes known = "bmk-005"
-	// BenchmarkNoSession: The benchmark could not start a session of the agent.
-	BenchmarkNoSession known = "bmk-006"
-	// BenchmarkRecording: The recording of a session is not complete, so SE cannot play it again.
-	BenchmarkRecording known = "bmk-007"
-	// BenchmarkReplay: SE could not play the recording of a session.
-	BenchmarkReplay known = "bmk-008"
-	// BenchmarkSuiteUnreadable: SE cannot read the tasks of the benchmark.
-	BenchmarkSuiteUnreadable known = "bmk-002"
-	// BenchmarkTaskChanged: A task changed while the benchmark ran, so its numbers mean nothing.
-	BenchmarkTaskChanged known = "bmk-004"
 	// BoundaryGit: Only the version control port se/internal/io/vcs and the named doors run git. So every Git operation of SE goes through one port and its tests (DEC28). A finding names the file and line that runs git elsewhere.
 	BoundaryGit known = "chk-006"
 	// BoundaryImport: Only a door in se/internal/io reaches the outside world (files, programs, the network, the system, a model, the clock). The hub and the modules go through the doors (DEC-U63). A main only wires doors. Only test code imports test support. A finding names the file and line and the door to use.
@@ -1038,15 +1020,6 @@ func Errors() []Entry {
 		{ID: AgentTranscriptHarness, Name: "agent.transcript.harness", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: McpArgsInvalid, Name: "mcp.args.invalid", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: McpFailed, Name: "mcp.failed", Level: "error", Fixed: "the part that answers cannot go on"},
-		{ID: BenchmarkBadAsk, Name: "benchmark.bad-ask", Level: "error", Fixed: "the request lacks what SE needs to do it"},
-		{ID: BenchmarkSuiteUnreadable, Name: "benchmark.suite-unreadable", Level: "error", Fixed: "SE cannot read what it needs"},
-		{ID: BenchmarkEmptySuite, Name: "benchmark.empty-suite", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
-		{ID: BenchmarkTaskChanged, Name: "benchmark.task-changed", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
-		{ID: BenchmarkNoOutcomes, Name: "benchmark.no-outcomes", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
-		{ID: BenchmarkNoSession, Name: "benchmark.no-session", Level: "error", Fixed: "the request lacks what SE needs to do it"},
-		{ID: BenchmarkRecording, Name: "benchmark.recording", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
-		{ID: BenchmarkReplay, Name: "benchmark.replay", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
-		{ID: BenchmarkHarnessFault, Name: "benchmark.harness-fault", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: SettingsNoProject, Name: "settings.no-project", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: SettingsNoChat, Name: "settings.no-chat", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: SettingsNoReason, Name: "settings.no-reason", Level: "error", Fixed: "the request lacks what SE needs to do it"},

@@ -164,14 +164,14 @@ func TestABadEntryIsRefused(t *testing.T) {
 		{"a file outside", "greeter", "source: ../a.html\n    version: 1.2.0\n    sha256: " + hash, errid.ToolfileEntry, "no path inside the project"},
 		{"no file", "greeter", "source: tools/none.html\n    version: 1.2.0\n    sha256: " + hash, errid.ToolfileMissing, "cannot be read"},
 		{"a command of SE", "note", "source: tools/a.html\n    version: 1.2.0\n    sha256: " + hash, errid.ToolfileName, "the command se note"},
-		{"a tool of SE", "benchmark", "source: tools/a.html\n    version: 1.2.0\n    sha256: " + hash, errid.ToolfileName, "a tool of SE's own"},
+		{"a tool of SE", "undo", "source: tools/a.html\n    version: 1.2.0\n    sha256: " + hash, errid.ToolfileName, "a tool of SE's own"},
 		{"a name that leaves its folder", `"../x"`, "source: tools/a.html\n    version: 1.2.0\n    sha256: " + hash, errid.ToolfileEntry, "is no command word"},
 	} {
 		t.Run(c.what, func(t *testing.T) {
 			f := files.NewFake(files.Rules{})
 			_ = f.Seed("tools/a.html", []byte(text))
 			_ = f.Seed("se.yaml", []byte("components:\n  "+c.name+":\n    "+c.yaml+"\n"))
-			l := Load(f, func(n string) bool { return n == "benchmark" })
+			l := Load(f, func(n string) bool { return n == "undo" })
 			if len(l.Tools) != 0 || len(l.Refused) != 1 {
 				t.Fatalf("%+v; want one refusal", l)
 			}

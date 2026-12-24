@@ -298,7 +298,7 @@ func (s *Server) owner(source, p string, hasBody bool) (string, error) {
 		o := s.items.Owner(p) // a form may make a new item too (PG2.2)
 		if o == "" {
 			return "", refuse(errid.ItemsOwner, "pages does not own "+p, "a form lies in a path that an element owns",
-				"answer a form under docs/ or tools/benchmark/history/")
+				"answer a form under docs/")
 		}
 		return o, nil
 	}
@@ -306,7 +306,7 @@ func (s *Server) owner(source, p string, hasBody bool) (string, error) {
 	if who == "" {
 		who = "an ask with no source"
 	}
-	return "", refuse(errid.ItemsOwner, who+" is no writer of items/put", "learn, pages, process and benchmark write items",
+	return "", refuse(errid.ItemsOwner, who+" is no writer of items/put", "learn, pages and process write items",
 		"put through the element that owns the path")
 }
 

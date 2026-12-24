@@ -172,7 +172,6 @@ ports:
   findings: {port: in finding, name: "findings/*"}
   settings: {port: in settings, name: settings/effective}
   release: {port: in state, name: release/status}
-  advice: {port: in answer, name: benchmark/advice}
   next: {port: call request answer, name: next/get}
   cfg-get: {port: call request settings, name: cfg/get}
   cfg-set: {port: call request settings, name: cfg/set}
@@ -185,8 +184,6 @@ ports:
   notes-done: {port: call request answer, name: notes/done}
   release-start: {port: call request answer, name: release/start}
   confirm: {port: call request verdict, name: release/confirm}
-  benchmark: {port: call request answer, name: benchmark/run}
-  history: {port: call request answer, name: benchmark/history}
   retro: {port: call request answer, name: retro/run}
   cockpit: {port: call request answer, name: pages/open}
   services: {port: call request answer, name: hub/services}
