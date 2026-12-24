@@ -1,9 +1,10 @@
-package sedoc
+package templates
 
 import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	. "se/internal/sedoc"
 	"strings"
 	"testing"
 
@@ -12,12 +13,12 @@ import (
 	"se/std"
 )
 
-// company makes the test company module (M8): a copy of testdata/company in a temporary folder, which the test's
+// company makes the test company module (M8): a copy of ../testdata/company in a temporary folder, which the test's
 // Fetcher gives as the module at its tag v1.0.0. The test run is sealed from Git, so no repository is made.
 func company(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
-	if err := os.CopyFS(dir, os.DirFS("testdata/company")); err != nil {
+	if err := os.CopyFS(dir, os.DirFS("../testdata/company")); err != nil {
 		t.Fatal(err)
 	}
 	return dir
@@ -61,7 +62,7 @@ func TestCompanyTightens(t *testing.T) {
 		t.Fatal(err)
 	}
 	base := pugh(t)
-	inst := clone(base.Valid["two-options.json"]) // a weight of 5
+	inst := any(copyOf(t, base.Valid["two-options.json"])) // a weight of 5
 	if errs := base.Check(inst, Complete); len(errs) != 0 {
 		t.Fatalf("se-std/pugh refuses the example: %+v", errs)
 	}
@@ -149,7 +150,7 @@ func TestDevFetch(t *testing.T) {
 	if r := refusal(t, err, "doc-106"); !strings.Contains(r.Cause, "no checkout of a remote tag") {
 		t.Fatalf("%+v", r)
 	}
-	r = &Registry{Std: std.FS, Components: map[string]Component{"acme": {Dev: true, Path: "testdata/company", Version: "v1.0.0"}}}
+	r = &Registry{Std: std.FS, Components: map[string]Component{"acme": {Dev: true, Path: "../testdata/company", Version: "v1.0.0"}}}
 	if _, err := r.Template("acme", "risk"); err != nil {
 		t.Fatal(err)
 	}
@@ -179,7 +180,7 @@ func TestCompanyTightensAChildTemplate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	inst := clone(base.Valid["package-card.json"]) // 120 minutes
+	inst := any(copyOf(t, base.Valid["package-card.json"])) // 120 minutes
 	if errs := base.Check(inst, Complete); len(errs) != 0 {
 		t.Fatalf("se-std/item/card refuses its example: %+v", errs)
 	}

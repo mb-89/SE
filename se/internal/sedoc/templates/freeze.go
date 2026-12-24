@@ -1,4 +1,4 @@
-package sedoc
+package templates
 
 // The frozen versions of the templates (PS2.3, F44.b). A document names the version of its template, and it stays on
 // that version until a person writes another one into it. The first write of a document keeps the text of its
@@ -19,6 +19,7 @@ import (
 
 	"se/internal/errid"
 	"se/internal/msg"
+	"se/internal/sedoc"
 )
 
 // FrozenDir is the folder of the archive in the project.
@@ -31,21 +32,6 @@ const versionsFile = "versions.yaml"
 type versions struct {
 	Template string   `yaml:"template"`
 	Files    []string `yaml:"files"`
-}
-
-// recorder reads the files of a module and keeps the ones that make a template: all that load reads but the examples.
-type recorder struct {
-	fs.FS
-	mod string
-	got map[string][]byte // <module>/<path> -> its bytes
-}
-
-func (r recorder) ReadFile(p string) ([]byte, error) {
-	b, err := fs.ReadFile(r.FS, p)
-	if err == nil && !strings.Contains(p, "/examples/") {
-		r.got[r.mod+"/"+p] = b
-	}
-	return b, err
 }
 
 // lines gives b with the line ends of Linux: Git on Windows can check a file out with others.
@@ -61,12 +47,12 @@ func folderName(set fstest.MapFS) (string, error) {
 }
 
 // KeepVersion writes the files of t to the archive, unless a folder of it holds this version. wrote are the files.
-func (s *Service) KeepVersion(t *Template) (wrote []string, err error) {
+func (s *Service) KeepVersion(t *sedoc.Template) (wrote []string, err error) {
 	if t.Version == "" || len(s.folders(t.Ref())) > 0 { // a module in development can have no version
 		return nil, nil
 	}
 	set := fstest.MapFS{}
-	for p, b := range t.files {
+	for p, b := range t.Files() {
 		set[p] = &fstest.MapFile{Data: lines(b)}
 	}
 	v := versions{Template: t.Ref(), Files: slices.Sorted(maps.Keys(set))}
@@ -81,7 +67,7 @@ func (s *Service) KeepVersion(t *Template) (wrote []string, err error) {
 	}
 	for _, p := range append(v.Files, versionsFile) {
 		q := path.Join(FrozenDir, dir, p)
-		if err := s.Files.Write(q, set[p].Data, ModuleName); err != nil {
+		if err := s.Files.Write(q, set[p].Data, sedoc.ModuleName); err != nil {
 			return nil, msg.Refuse(errid.DocWrite, "the version "+t.Ref()+" cannot be kept: "+err.Error(),
 				"SE keeps the template that a document started with", "check the folder "+FrozenDir)
 		}
@@ -129,13 +115,13 @@ func (s *Service) find(ref string) (set fstest.MapFS, edited []string) {
 
 // load gives the template of the version ref as the archive holds it, or nil. A page looks up the templates of its widgets in
 // the se-std of now.
-func (s *Service) load(ref string) *Template {
+func (s *Service) load(ref string) *sedoc.Template {
 	set, _ := s.find(ref)
 	if set == nil {
 		return nil
 	}
-	mod, name, version := splitRef(ref)
-	std, err := fs.Sub(set, Module)
+	mod, name, version := sedoc.SplitRef(ref)
+	std, err := fs.Sub(set, sedoc.Module)
 	src, no := fs.Sub(set, mod)
 	if err != nil || no != nil {
 		return nil
@@ -144,7 +130,8 @@ func (s *Service) load(ref string) *Template {
 	if err != nil {
 		return nil
 	}
-	t.Version, t.std = version, s.Std
+	t.Version = version
+	t.WidgetsOf(s.Std)
 	return t
 }
 
@@ -164,7 +151,7 @@ type Version struct {
 
 // Standing says where the version in the template reference ref of a document stands.
 func (s *Service) Standing(ref string) Version {
-	mod, name, version := splitRef(ref)
+	mod, name, version := sedoc.SplitRef(ref)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := ""
@@ -177,7 +164,7 @@ func (s *Service) Standing(ref string) Version {
 	v := Version{State: VersionMissing, Now: ref0(mod, name) + "@" + now}
 	set, edited := s.find(ref0(mod, name) + "@" + version)
 	v.Edited = edited
-	if set != nil || mod == Module && older(name, version, s.Std) != nil {
+	if set != nil || mod == sedoc.Module && older(name, version, s.Std) != nil {
 		v.State = VersionOld
 		if newerThan(version, now) {
 			v.State = VersionCurrent // written by a newer SE: there is nothing to move to
@@ -188,7 +175,7 @@ func (s *Service) Standing(ref string) Version {
 
 // now gives the version that the template name of the module mod has now, or "" when SE knows none. It holds s.mu.
 func (s *Service) now(mod, name string) string {
-	if mod == Module || mod == ProjectSet {
+	if mod == sedoc.Module || mod == sedoc.ProjectSet {
 		if t, err := s.latest(mod, name); err == nil {
 			return t.Version
 		}
@@ -226,11 +213,11 @@ func Pin(old, asked string) string {
 // otherVersion refuses a document of the template ref, when SE has the version now: the way out is another one for a document
 // of an older SE than for one of a newer.
 func otherVersion(ref, now string) error {
-	mod, name, version := splitRef(ref)
+	mod, name, version := sedoc.SplitRef(ref)
 	remedy := "make the document anew with se doc create, and take its answers over"
 	if newerThan(version, now) {
 		from := "SE"
-		if mod != Module && mod != ProjectSet {
+		if mod != sedoc.Module && mod != sedoc.ProjectSet {
 			from = "the module " + mod + " in se.yaml"
 		}
 		remedy = "update " + from + ": the document is of a newer one"

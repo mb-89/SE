@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	. "se/internal/sedoc"
+	"se/internal/sedoc/templates"
 	"strings"
 	"testing"
 	"time"
@@ -19,8 +20,8 @@ import (
 
 func service(t *testing.T) (*Documents, *files.Fake) {
 	t.Helper()
-	fs := files.NewFake(files.Rules{Owners: Owners(files.Owners{"docs/decisions/": "E3 Guidance", FrozenDir + "/": ModuleName})})
-	return &Documents{Service: Service{Files: fs, Std: std.FS}, Clock: clock.NewFake(time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC))}, fs
+	fs := files.NewFake(files.Rules{Owners: Owners(files.Owners{"docs/decisions/": "E3 Guidance", templates.FrozenDir + "/": ModuleName})})
+	return &Documents{Service: templates.Service{Files: fs, Std: std.FS}, Clock: clock.NewFake(time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC))}, fs
 }
 
 func req(kind string, a map[string]any) *msg.Request {

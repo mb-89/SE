@@ -22,6 +22,7 @@ import (
 	"se/internal/resolve"
 	"se/internal/sedoc"
 	sedocpart "se/internal/sedoc/part"
+	"se/internal/sedoc/templates"
 	"se/internal/testkit/hubkit"
 	"se/internal/testkit/itemindex"
 	"se/std"
@@ -71,7 +72,7 @@ func newWorld(t *testing.T, project map[string]string) *world {
 		}
 		return p
 	}
-	stop, err := (&sedocpart.Documents{Service: sedoc.Service{Files: tree, Std: std.FS}, Clock: now}).Serve(port(sedoc.ModuleName))
+	stop, err := (&sedocpart.Documents{Service: templates.Service{Files: tree, Std: std.FS}, Clock: now}).Serve(port(sedoc.ModuleName))
 	if err != nil {
 		t.Fatal(err)
 	}

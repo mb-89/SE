@@ -18,6 +18,7 @@ import (
 	"se/internal/msg"
 	"se/internal/pages/forms/widgets"
 	"se/internal/sedoc"
+	"se/internal/sedoc/templates"
 	"se/internal/sedoc/value"
 	"se/process/pages/form"
 )
@@ -25,7 +26,7 @@ import (
 // Module reads returned forms in one workspace.
 type Module struct {
 	Call func(name string, args map[string]any) (msg.Message, error) // an ask of the hub, for the person of the form
-	Docs *sedoc.Service                                              // the templates of SE and of the project
+	Docs *templates.Service                                          // the templates of SE and of the project
 }
 
 // What a returned page may hold: more is no form that a person filled.

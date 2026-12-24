@@ -11,7 +11,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/process"
-	"se/internal/sedoc"
+	"se/internal/sedoc/templates"
 	"se/internal/settings"
 	wstate "se/internal/work/state"
 	"se/std"
@@ -26,7 +26,7 @@ func Steps(f sio.Files, g wstate.Git, h sio.Hub) func() {
 	if err != nil {
 		return func() {}
 	}
-	docs := &sedoc.Service{Std: std.FS, Files: f}
+	docs := &templates.Service{Std: std.FS, Files: f}
 	made := func(p, want string) (string, bool) {
 		b, err := f.Read(p)
 		if err != nil {

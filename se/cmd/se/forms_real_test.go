@@ -13,6 +13,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/programs"
 	"se/internal/sedoc"
+	"se/internal/sedoc/templates"
 	"se/internal/testkit/real"
 	"se/std"
 )
@@ -42,7 +43,7 @@ func TestRealFormIntoAnItem(t *testing.T) {
 	if out, err := git.CombinedOutput(); err != nil {
 		t.Fatalf("git init: %v %s", err, out)
 	}
-	requirement, err := (&sedoc.Service{Std: std.FS}).ItemTemplate("requirement")
+	requirement, err := (&templates.Service{Std: std.FS}).ItemTemplate("requirement")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -208,7 +208,7 @@ func oneLine(v cue.Value) string {
 	return s
 }
 
-// Templates are the templates that an item can name, by the name in lower case (sedoc.Service.ItemTemplates): help has no
+// Templates are the templates that an item can name, by the name in lower case (templates.Service.ItemTemplates): help has no
 // template path of its own.
 type Templates map[string]*sedoc.Template
 

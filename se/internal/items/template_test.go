@@ -11,6 +11,7 @@ import (
 	"testing/fstest"
 
 	"se/internal/sedoc"
+	"se/internal/sedoc/templates"
 	"se/std"
 )
 
@@ -38,7 +39,7 @@ func withTemplate(t *testing.T, rep *Reporter, name, content string) {
 		}
 		data[p] = &fstest.MapFile{Data: b}
 	}
-	rep.docs = &sedoc.Service{Std: data}
+	rep.docs = &templates.Service{Std: data}
 	if _, err := rep.docs.ItemTemplate(name); err != nil {
 		t.Fatal(err)
 	}
@@ -109,7 +110,7 @@ func TestUnknownTemplate(t *testing.T) {
 func TestATemplateOfAnotherTool(t *testing.T) {
 	for name, want := range map[string]string{"work-item": "", "finding": "", "decision": "", "home.html": "", "layouts/page": "",
 		"requirment": "write template: requirement in docs/a.md", "se-std/item/none": "fix template: in docs/a.md"} {
-		fs := CheckText("docs/a.md", []byte("---\ntemplate: "+name+"\ntitle: One\n---\nText.\n"), &sedoc.Service{Std: std.FS})
+		fs := CheckText("docs/a.md", []byte("---\ntemplate: "+name+"\ntitle: One\n---\nText.\n"), &templates.Service{Std: std.FS})
 		if want == "" && len(fs) != 0 || want != "" && (len(fs) != 1 || fs[0].Rule != RuleTemplateUnknown || !strings.HasPrefix(fs[0].Remedy, want)) {
 			t.Errorf("%s has the findings %+v; want %q", name, fs, want)
 		}
@@ -119,7 +120,7 @@ func TestATemplateOfAnotherTool(t *testing.T) {
 // What SE itself writes passes: each valid example of each item template, whole and as a draft, and a draft with nothing in it. With a wrong
 // field more, the remedy leaves a document that SE reads, and with no finding.
 func TestWhatSEWritesPasses(t *testing.T) {
-	docs := &sedoc.Service{Std: std.FS}
+	docs := &templates.Service{Std: std.FS}
 	n := 0
 	for name, tp := range docs.ItemTemplates() {
 		instances := map[string]any{"an empty draft": map[string]any{}}

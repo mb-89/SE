@@ -13,6 +13,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"se/internal/sedoc/value"
 )
 
 // natives are the renderers of the page, by the ID of the template.
@@ -225,7 +227,7 @@ func drawMatrix(b *bytes.Buffer, n Node, inst any) {
 	}
 	var reasons, judged []map[string]any
 	add := func(to *[]map[string]any, key, label string, row map[string]any) {
-		if row, some := filled(row).(map[string]any); some {
+		if row, some := value.Filled(row).(map[string]any); some {
 			row[key] = label
 			*to = append(*to, row)
 		}

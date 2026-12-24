@@ -1,7 +1,7 @@
 package items
 
 // This file gives the findings on the fields of an item (PS2.2, F44.d) and holds the writer of findings/items. The gate of
-// the documents finds what is wrong (sedoc.Service.CheckItem, SET1.5).
+// the documents finds what is wrong (templates.Service.CheckItem, SET1.5).
 
 import (
 	"encoding/json"

@@ -1,10 +1,11 @@
-package sedoc
+package templates
 
 import (
 	"io/fs"
 	"maps"
 	"os"
 	"path"
+	. "se/internal/sedoc"
 	"slices"
 	"testing"
 	"testing/fstest"
@@ -16,7 +17,7 @@ import (
 )
 
 // recorded holds each version of each template of se-std with the hash of its files. A row never changes.
-const recorded = "testdata/versions.yaml"
+const recorded = "../testdata/versions.yaml"
 
 // unraised gives what is wrong with the versions of the templates of data against the rows known: a template whose
 // files changed and whose version did not, and one whose version has no row yet. now has the rows of today.
@@ -48,7 +49,7 @@ func unraised(t *testing.T, data fs.FS, known map[string]string) (changed []stri
 func setHash(t *testing.T, tp *Template) string {
 	t.Helper()
 	set := fstest.MapFS{}
-	for q, b := range tp.files {
+	for q, b := range tp.Files() {
 		set[q] = &fstest.MapFile{Data: lines(b)}
 	}
 	h, err := folderName(set)
@@ -116,7 +117,7 @@ func TestSEHasEachEarlierVersion(t *testing.T) {
 		if now[ref] != "" {
 			continue
 		}
-		_, name, version := splitRef(ref)
+		_, name, version := SplitRef(ref)
 		tp := older(name, version, std.FS)
 		if tp == nil {
 			t.Errorf("SE has no %s any more; remedy: put its content.cue and layout.cue of before the change into se/std/was/%s@%s/", ref, name, version)

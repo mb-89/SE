@@ -11,6 +11,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"se/internal/sedoc"
+	"se/internal/sedoc/templates"
 	"se/std"
 )
 
@@ -63,7 +64,7 @@ func requirements(t *testing.T) (items map[string]map[string]any, ids map[string
 //
 // Serves: F31.a, F44.c, F44.d
 func TestTheRequirementsAreItems(t *testing.T) {
-	docs := &sedoc.Service{Std: std.FS}
+	docs := &templates.Service{Std: std.FS}
 	tmpl, err := docs.ItemTemplate("requirement")
 	if err != nil {
 		t.Fatal(err)

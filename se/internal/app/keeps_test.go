@@ -22,6 +22,7 @@ import (
 	"se/internal/resolve"
 	"se/internal/sedoc"
 	sedocpart "se/internal/sedoc/part"
+	"se/internal/sedoc/templates"
 	"se/internal/settings"
 	"se/internal/testkit/fivesteps"
 	"se/internal/testkit/itemindex"
@@ -68,7 +69,7 @@ func said(a cli.Answer) error {
 
 func patch(p, field string, v any) func(x sio.IO) error {
 	return func(x sio.IO) error {
-		s := &sedocpart.Documents{Service: sedoc.Service{Files: x.Files, Std: std.FS}, Clock: x.Clock}
+		s := &sedocpart.Documents{Service: templates.Service{Files: x.Files, Std: std.FS}, Clock: x.Clock}
 		_, err := s.Patch(&msg.Request{Kind: sedoc.PatchName, Actor: "agent", Args: map[string]any{"path": p,
 			"patch": []any{map[string]any{"op": "replace", "path": field, "value": v}}}})
 		return err

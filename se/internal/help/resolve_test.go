@@ -10,6 +10,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/msg"
 	"se/internal/sedoc"
+	"se/internal/sedoc/templates"
 	"se/internal/testkit/hubkit"
 	"se/std"
 )
@@ -153,7 +154,7 @@ func of(t *testing.T, tree map[string]string) Templates {
 			t.Fatal(err)
 		}
 	}
-	ts := (&sedoc.Service{Std: std.FS, Files: f}).ItemTemplates()
+	ts := (&templates.Service{Std: std.FS, Files: f}).ItemTemplates()
 	if len(ts) < 7 {
 		t.Fatalf("%d templates: %v", len(ts), Templates(ts).Names())
 	}

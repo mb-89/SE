@@ -181,7 +181,7 @@ func readList(data []byte, where string) ([]Spec, []*msg.Refusal) {
 		for _, f := range slices.Sorted(maps.Keys(raw.Components[name])) {
 			switch f {
 			case "version", "optional", "dev":
-			case "remote", "path", "trust": // of a module with templates (sedoc.Component)
+			case "remote", "path", "trust": // of a module with templates (templates.Component)
 			case "editable":
 				ok = false
 				probs = append(probs, msg.Refuse(errid.SettingsLocalEditable,

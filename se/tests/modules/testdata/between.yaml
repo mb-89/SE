@@ -18,6 +18,7 @@ imports:
   help:
     - internal/cli
     - internal/sedoc
+    - internal/sedoc/templates
     - internal/settings
     - std
   install:
@@ -27,6 +28,7 @@ imports:
     - internal/cli
   items:
     - internal/sedoc
+    - internal/sedoc/templates
     - internal/settings
     - internal/vc
     - std
@@ -39,10 +41,11 @@ imports:
     - internal/help
     - internal/process
     - internal/sedoc
+    - internal/sedoc/templates
     - internal/sedoc/value
     - std
   process:
-    - internal/sedoc
+    - internal/sedoc/templates
     - internal/settings
     - internal/vc
     - internal/work/state
@@ -62,6 +65,7 @@ imports:
     - internal/private
     - internal/process
     - internal/sedoc
+    - internal/sedoc/templates
     - internal/settings
     - internal/state
     - internal/vc

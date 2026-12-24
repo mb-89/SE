@@ -21,6 +21,7 @@ import (
 	"se/internal/keep"
 	"se/internal/msg"
 	"se/internal/sedoc"
+	"se/internal/sedoc/templates"
 	"se/internal/work/state"
 )
 
@@ -39,8 +40,8 @@ func Owners(def files.Owners) files.Owners {
 
 // Documents answers the requests for the project whose files it reaches.
 type Documents struct {
-	sedoc.Service // the templates, and the files of the project
-	Clock         sio.Clock
+	templates.Service // the templates, and the files of the project
+	Clock             sio.Clock
 	// Changed gives the files that differ from the last commit, new ones too, as Git sees them; nil: there is no Git.
 	Changed func() ([]string, error)
 	// Permit asks the sentinel for an action, and gives its refusal; nil: nobody asks here.
@@ -485,6 +486,6 @@ func (s *Documents) Trust(r *msg.Request) (*msg.Answer, error) {
 			"a trust for the version of the module's entry", "se trust "+a.Module+"@"+m.Component.Version)
 	}
 	text := "trust " + a.Module + "@" + a.Version + " " + m.Hash
-	rec, _ := json.Marshal(sedoc.Trust{Version: a.Version, Hash: m.Hash})
+	rec, _ := json.Marshal(templates.Trust{Version: a.Version, Hash: m.Hash})
 	return &msg.Answer{Text: text, Lines: []string{string(rec)}}, nil
 }

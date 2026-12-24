@@ -19,6 +19,7 @@ import (
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/sedoc"
+	"se/internal/sedoc/templates"
 	"se/std"
 )
 
@@ -64,7 +65,7 @@ type Reporter struct {
 	tmu     sync.Mutex             // the template check: one at a time
 	cache   map[string]checkedItem // the template findings by path; a restart loses it (C8)
 	checked int                    // the items checked so far, for the tests
-	docs    *sedoc.Service         // the templates of the documents, and their kept versions (SET1.4, PS2.3)
+	docs    *templates.Service     // the templates of the documents, and their kept versions (SET1.4, PS2.3)
 }
 
 // checkedItem is the template check of one item: its key (the file's hash and the template's version) and its
@@ -76,16 +77,16 @@ type checkedItem struct {
 
 // NewReporter gives the writer of findings/items on the port of the instance items. It writes nothing until the
 // first Set: the hub gives the default, unknown, until then. Each report checks every item that names a
-// template through the gate of the documents (sedoc.Service), against the templates of se-std and those of the project (SET1.5).
+// template through the gate of the documents (templates.Service), against the templates of se-std and those of the project (SET1.5).
 // An item is checked again only when its file or its template changed.
 func NewReporter(p sio.HubPort) *Reporter {
-	return &Reporter{union: newUnion(p), docs: &sedoc.Service{Std: std.FS}}
+	return &Reporter{union: newUnion(p), docs: &templates.Service{Std: std.FS}}
 }
 
 // Tree gives the reporter the files of the project: the kept versions of the templates are there (PS2.3).
 func (r *Reporter) Tree(f sio.Files) {
 	r.tmu.Lock()
-	r.docs = &sedoc.Service{Std: std.FS, Files: f}
+	r.docs = &templates.Service{Std: std.FS, Files: f}
 	r.tmu.Unlock()
 }
 
@@ -104,7 +105,7 @@ func (r *Reporter) Index(x *Index) error {
 // templatesRestOn says whether the findings on the templates rest on the file p: it holds the versions of the project's
 // modules, or it is a template of the project or a kept version of one.
 func templatesRestOn(p string) bool {
-	return p == sio.ProjectFile || strings.HasPrefix(p, sedoc.FrozenDir+"/") || strings.HasPrefix(p, sedoc.ProjectDir+"/")
+	return p == sio.ProjectFile || strings.HasPrefix(p, templates.FrozenDir+"/") || strings.HasPrefix(p, templates.ProjectDir+"/")
 }
 
 // versionFindings gives the items whose template has another version now, and the kept versions that somebody edited
@@ -113,7 +114,7 @@ func (r *Reporter) versionFindings(x *Index) []msg.Finding {
 	r.tmu.Lock()
 	defer r.tmu.Unlock()
 	var out []msg.Finding
-	asked := map[string]sedoc.Version{}
+	asked := map[string]templates.Version{}
 	for _, e := range x.All() {
 		ref, line := e.Template, e.Lines["template"]
 		if head, ok := e.Fields["se"].(map[string]any); ok && ref == "" { // the head of a document (sedoc.ReadHome)
@@ -136,13 +137,13 @@ func (r *Reporter) versionFindings(x *Index) []msg.Finding {
 		var f msg.Finding
 		move := "set template: " + v.Now + " in " + e.Path + " to move it"
 		switch v.State {
-		case sedoc.VersionOld:
+		case templates.VersionOld:
 			f = finding(RuleTemplateOld, RuleTemplateOld+"@"+e.Path, e.Path, e.Path+" is on "+ref+"; the template is now "+v.Now,
 				"a person moves an item to the new version of its template", move)
 			f.Severity = "warning"
-		case sedoc.VersionMissing:
+		case templates.VersionMissing:
 			f = finding(RuleTemplateVersionMissing, RuleTemplateVersionMissing+"@"+e.Path, e.Path,
-				e.Path+" is on "+ref+", which neither SE nor "+sedoc.FrozenDir+" has; the template is now "+v.Now,
+				e.Path+" is on "+ref+", which neither SE nor "+templates.FrozenDir+" has; the template is now "+v.Now,
 				"SE has the version of the template that an item names", move)
 		default:
 			continue
@@ -198,7 +199,7 @@ func TextRules() []string {
 
 // CheckText gives the findings of one item from its text alone, for an editor whose text is not saved yet (CK6.1): front
 // matter that is no YAML, and what the template check of the Reporter finds with the templates that docs has.
-func CheckText(p string, text []byte, docs *sedoc.Service) []msg.Finding {
+func CheckText(p string, text []byte, docs *templates.Service) []msg.Finding {
 	e := parse(p, text)
 	if e.Problem != "" {
 		return []msg.Finding{unreadable(p, e.Problem)}
@@ -218,7 +219,7 @@ func unreadable(p, problem string) msg.Finding {
 
 // meant gives the template that an item means with a name that no template has: one of SE or of the project that is a slip of the hand
 // away; "" for none. Other tools have a field template too, with names of their own.
-func meant(docs *sedoc.Service, ref string) string {
+func meant(docs *templates.Service, ref string) string {
 	name := strings.ToLower(nameOf(ref))
 	most := 1
 	if len(name) > 5 {
@@ -245,13 +246,13 @@ func asMade(t *sedoc.Template, e Entry) (fields map[string]any, draft bool) {
 
 // checkItem gives the template findings of one entry under its template t of docs, in the words of the findings on fields; err
 // says why it has none.
-func checkItem(docs *sedoc.Service, e Entry, t *sedoc.Template, err error) []msg.Finding {
+func checkItem(docs *templates.Service, e Entry, t *sedoc.Template, err error) []msg.Finding {
 	if err != nil {
-		if docs.Standing(e.Template).State == sedoc.VersionMissing {
+		if docs.Standing(e.Template).State == templates.VersionMissing {
 			return nil // versionFindings says it
 		}
 		name, near := nameOf(e.Template), meant(docs, e.Template)
-		if errors.Is(err, sedoc.ErrNoTemplate) && near == "" && !strings.HasPrefix(e.Template, sedoc.Module+"/") {
+		if errors.Is(err, templates.ErrNoTemplate) && near == "" && !strings.HasPrefix(e.Template, sedoc.Module+"/") {
 			return nil // another tool's
 		}
 		f := finding(RuleTemplateUnknown, RuleTemplateUnknown+"@"+e.Path, e.Path,
@@ -261,7 +262,7 @@ func checkItem(docs *sedoc.Service, e Entry, t *sedoc.Template, err error) []msg
 		if near != "" {
 			f.Remedy = "write template: " + near + " in " + e.Path + ", or add the template " + name
 		}
-		if !errors.Is(err, sedoc.ErrNoTemplate) {
+		if !errors.Is(err, templates.ErrNoTemplate) {
 			f.Cause = "the template " + e.Template + " of " + e.Path + " cannot be used: " + err.Error()
 		}
 		f.Line = e.Lines["template"]

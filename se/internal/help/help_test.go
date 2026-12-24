@@ -10,7 +10,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/resolve"
-	"se/internal/sedoc"
+	"se/internal/sedoc/templates"
 	"se/std"
 )
 
@@ -195,7 +195,7 @@ func TestRuleEntryIsFound(t *testing.T) {
 // ER1.0 T6, new 6.5 sentence: se help cli-002 shows the error's description and remedy. The question goes past
 // the settings and the templates, as in Ask.
 func TestHelpShowsAnError(t *testing.T) {
-	ts := Templates((&sedoc.Service{Std: std.FS}).ItemTemplates())
+	ts := Templates((&templates.Service{Std: std.FS}).ItemTemplates())
 	items, err := resolve.Value(resolve.Builtin())
 	if err != nil {
 		t.Fatal(err)

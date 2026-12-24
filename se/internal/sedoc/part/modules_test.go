@@ -4,6 +4,7 @@ import (
 	"io/fs"
 	"os"
 	. "se/internal/sedoc"
+	"se/internal/sedoc/templates"
 	"strings"
 	"testing"
 	"time"
@@ -26,7 +27,7 @@ func company(t *testing.T) string {
 }
 
 // checkout is the Fetcher of the tests: the module is the folder that its remote names.
-func checkout(name string, c Component) (fs.FS, error) { return files.Folder(c.Remote), nil }
+func checkout(name string, c templates.Component) (fs.FS, error) { return files.Folder(c.Remote), nil }
 
 func refusal(t *testing.T, err error, id string) *msg.Refusal {
 	t.Helper()
@@ -42,12 +43,12 @@ func refusal(t *testing.T, err error, id string) *msg.Refusal {
 
 func companyService(t *testing.T, dir string, tr string) *Documents {
 	t.Helper()
-	fs := files.NewFake(files.Rules{Owners: Owners(files.Owners{FrozenDir + "/": ModuleName})})
+	fs := files.NewFake(files.Rules{Owners: Owners(files.Owners{templates.FrozenDir + "/": ModuleName})})
 	se := "components:\n  acme:\n    remote: " + dir + "\n    version: v1.0.0\n" + tr
 	if err := fs.Write("se.yaml", []byte(se), Owner); err != nil {
 		t.Fatal(err)
 	}
-	return &Documents{Service: Service{Files: fs, Std: std.FS, Fetch: checkout}, Clock: clock.NewFake(time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC))}
+	return &Documents{Service: templates.Service{Files: fs, Std: std.FS, Fetch: checkout}, Clock: clock.NewFake(time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC))}
 }
 
 // T1 (SET1.3): a company module adds acme/risk with no se-std ancestor; an instance is created and rendered.

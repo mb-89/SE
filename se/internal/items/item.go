@@ -21,7 +21,7 @@ import (
 	"se/internal/keep"
 	"se/internal/msg"
 	"se/internal/resolve"
-	"se/internal/sedoc"
+	"se/internal/sedoc/templates"
 )
 
 // The names this file answers, and the value it writes.
@@ -327,7 +327,7 @@ func merge(p string, old []byte, source, template string, fields map[string]any,
 		Template string `yaml:"template"`
 	}
 	_ = m.Decode(&was) // an item that names no template, or no text, has no version to keep
-	_ = setKey(m, "template", sedoc.Pin(was.Template, template))
+	_ = setKey(m, "template", templates.Pin(was.Template, template))
 	h, err := keep.YAML([]byte(head), doc)
 	var lost keep.Lost
 	if errors.As(err, &lost) {

@@ -3,6 +3,7 @@
 package part
 
 import (
+	"encoding/json"
 	"errors"
 
 	"se/internal/errid"
@@ -14,6 +15,7 @@ import (
 	"se/internal/module/world"
 	"se/internal/msg"
 	"se/internal/sedoc"
+	"se/internal/sedoc/templates"
 	"se/std"
 )
 
@@ -30,7 +32,7 @@ func start(mem *files.Memory, env map[string]string, top string, h sio.Hub, told
 	if err != nil {
 		return func() {}
 	}
-	stop, err := (&Documents{Service: sedoc.Service{Files: gate.Files(sedoc.ModuleName, env, writer(world.Disk(mem, env, top)), told), Top: top, Std: std.FS}, Clock: clock.Real{},
+	stop, err := (&Documents{Service: templates.Service{Files: gate.Files(sedoc.ModuleName, env, writer(world.Disk(mem, env, top)), told), Top: top, Std: std.FS}, Clock: clock.Real{},
 		Changed: func() ([]string, error) { return changed(p) }, Permit: func(a *msg.Action) error { return permitted(p, a) }}).Serve(p)
 	if err != nil {
 		return func() {}
@@ -69,16 +71,10 @@ func changed(p sio.HubPort) ([]string, error) {
 	}
 	if len(ms) == 1 {
 		if it, ok := ms[0].(*msg.Item); ok {
-			if all, ok := it.Fields["changed"].([]any); ok {
-				out := make([]string, 0, len(all))
-				for _, f := range all {
-					s, _ := f.(string)
-					out = append(out, s)
-				}
-				return out, nil
-			}
-			if all, ok := it.Fields["changed"].([]string); ok {
-				return all, nil
+			if all, has := it.Fields["changed"]; has {
+				var out []string
+				b, _ := json.Marshal(all) // over the hub it is a list of any
+				return out, json.Unmarshal(b, &out)
 			}
 		}
 	}

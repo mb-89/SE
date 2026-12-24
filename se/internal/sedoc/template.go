@@ -19,6 +19,8 @@ import (
 	"cuelang.org/go/cue/parser"
 
 	"se/internal/sedoc/value"
+
+	"se/std"
 )
 
 // Module is the name of the data module that holds the templates (SET1.1, D2; the name is a proposal, SE#2744).
@@ -27,7 +29,7 @@ const Module = "se-std"
 // Template is one template of se-std: its content schema, its layout and its examples.
 type Template struct {
 	Name, Version string
-	Mod           string    // the module that holds it: se-std, or a company module (SET1.3); "" is se-std
+	Mod           string    // the module that holds it: se-std, or a company module (SET1.3)
 	schema        cue.Value // the content definition, #<Name>
 	ctx           *cue.Context
 	Layout        Node                // the layout tree
@@ -48,7 +50,7 @@ type Template struct {
 }
 
 // Ref gives the template reference of a home: se-std/<name>@<version>.
-func (t *Template) Ref() string { return t.module() + "/" + t.Name + "@" + t.Version }
+func (t *Template) Ref() string { return t.Mod + "/" + t.Name + "@" + t.Version }
 
 // Def gives the name of the definition of t, such as StepItem.
 func (t *Template) Def() string { return t.def }
@@ -81,14 +83,6 @@ func textOf(doc []*ast.CommentGroup) string {
 	return strings.Join(out, " ")
 }
 
-// module gives the module of t.
-func (t *Template) module() string {
-	if t.Mod == "" {
-		return Module
-	}
-	return t.Mod
-}
-
 // Node is a node of the layout vocabulary (se-std/structure, D12).
 type Node struct {
 	Node     string `json:"node"`
@@ -104,16 +98,34 @@ type Node struct {
 	Children []Node `json:"children,omitempty"`
 }
 
+// Standard gives a template of se-std as SE has it now.
+func Standard(name string) (*Template, error) { return Load(std.FS, name) }
+
 // Load reads the template name from the data module std: its content (content.cue), its layout (layout.cue on the
 // vocabulary structure/structure.cue), the style tokens and the valid examples.
 func Load(std fs.FS, name string) (*Template, error) {
-	return load(std, std, Module, name, nil)
+	return LoadFrom(std, std, Module, name, nil)
 }
 
-// load reads the template name of the module mod, whose files are in src. The vocabulary and the style tokens come
+// recorder reads the files of a module and keeps the ones that make a template: all that load reads but the examples.
+type recorder struct {
+	fs.FS
+	mod string
+	got map[string][]byte // <module>/<path> -> its bytes
+}
+
+func (r recorder) ReadFile(p string) ([]byte, error) {
+	b, err := fs.ReadFile(r.FS, p)
+	if err == nil && !strings.Contains(p, "/examples/") {
+		r.got[r.mod+"/"+p] = b
+	}
+	return b, err
+}
+
+// LoadFrom reads the template name of the module mod, whose files are in src. The vocabulary and the style tokens come
 // from std. A company template that names a base in its template.extends is unified with it: the base is in the
 // scope of the company's content.cue as `base` (SET1.3, M5).
-func load(std, src fs.FS, mod, name string, base *Template) (*Template, error) {
+func LoadFrom(std, src fs.FS, mod, name string, base *Template) (*Template, error) {
 	whole, got := std, map[string][]byte{}
 	if base != nil {
 		maps.Copy(got, base.files)
@@ -261,6 +273,12 @@ func (t *Template) header(v cue.Value) (uses []string, err error) {
 	}
 	return uses, nil
 }
+
+// Files gives the files that make t, as <module>/<path>, for the archive (PS2.3).
+func (t *Template) Files() map[string][]byte { return t.files }
+
+// WidgetsOf says that a page of t looks up the templates of its widgets in std: those of now, for an older version.
+func (t *Template) WidgetsOf(std fs.FS) { t.std = std }
 
 // decode reads JSON as the gate holds an instance: maps, lists, strings, float64 numbers, bools and nil.
 func decode(b []byte) (any, error) {

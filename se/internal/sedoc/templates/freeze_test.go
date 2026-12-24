@@ -1,7 +1,8 @@
-package sedoc
+package templates
 
 import (
 	"io/fs"
+	. "se/internal/sedoc"
 	"slices"
 	"strings"
 	"testing"

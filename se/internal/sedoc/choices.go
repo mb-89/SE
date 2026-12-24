@@ -24,7 +24,7 @@ func choicesOf(v cue.Value, path []string) (c Choices, ok bool) {
 		return c, false
 	}
 	for _, name := range path {
-		if v = constraint(v, cue.MakePath(cue.Str(name))); !v.Exists() {
+		if v = fieldAt(v, name); !v.Exists() {
 			return c, false
 		}
 	}
@@ -47,16 +47,4 @@ func choicesOf(v cue.Value, path []string) (c Choices, ok bool) {
 		}
 	}
 	return c, len(c.Values) > 0
-}
-
-// Choices gives the values that the template ref of an item lists for the field at the path (CK6.2); ok is false when it
-// lists none, or when there is no such template.
-func (s *Service) Choices(ref string, path []string) (Choices, bool) {
-	t, err := s.ItemTemplate(ref)
-	if err != nil {
-		return Choices{}, false
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock() // CUE's context is not safe for use by several goroutines
-	return t.Choices(path...)
 }

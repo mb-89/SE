@@ -36,6 +36,14 @@ func (e *ConflictError) Error() string {
 		errid.DocTemplateConflict, Module, e.Template, e.Field, e.Ancestor, e.Detail)
 }
 
+// ContradictionError is a company template that contradicts the template it extends (M5).
+type ContradictionError struct {
+	Base, Company string
+	Err           error
+}
+
+func (e *ContradictionError) Error() string { return "conflict: " + e.Err.Error() }
+
 // defName gives the name of the definition of the template name in the declarations of its file: item/card gives Card, and
 // form/prior-art gives PriorArt. The file writes the name with its large letters: item/stepitem gives StepItem.
 func defName(decls []ast.Decl, name string) string {
@@ -53,15 +61,6 @@ func defName(decls []ast.Decl, name string) string {
 		}
 	}
 	return strings.Join(words, "")
-}
-
-// parsed reads the CUE file p of the module.
-func parsed(std fs.FS, p string) (*ast.File, error) {
-	b, err := fs.ReadFile(std, p)
-	if err != nil {
-		return nil, err
-	}
-	return parser.ParseFile(p, b, parser.ParseComments)
 }
 
 // metaOf gives the template field of f and the other declarations.
@@ -105,7 +104,11 @@ func compile(std fs.FS, t *Template) (cue.Value, error) {
 		if !ok {
 			return "", nil, fmt.Errorf("%s/%s: the %s %s is no template of %s", Module, name, what, id, Module)
 		}
-		f, err := parsed(std, dir+"/content.cue")
+		b, err := fs.ReadFile(std, dir+"/content.cue")
+		var f *ast.File
+		if err == nil {
+			f, err = parser.ParseFile(dir+"/content.cue", b, parser.ParseComments)
+		}
 		if err != nil {
 			return "", nil, fmt.Errorf("%s/%s: the %s %s: %w", Module, name, what, id, err)
 		}
@@ -252,7 +255,7 @@ func narrows(ctx *cue.Context, name, def string, ancNames []ancestor, anc, own [
 			continue // it refers to a name of its own; unification judges it
 		}
 		for _, a := range ancNames {
-			pv := constraint(parent.LookupPath(cue.MakePath(cue.Def(a.def))), cue.MakePath(cue.Str(fname)))
+			pv := fieldAt(parent.LookupPath(cue.MakePath(cue.Def(a.def))), fname)
 			if !pv.Exists() {
 				continue
 			}

@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"se/internal/io/files"
-	"se/internal/sedoc"
+	"se/internal/sedoc/templates"
 	"se/std"
 )
 
@@ -31,7 +31,7 @@ func projectTemplates(t *testing.T) *files.Fake {
 	layout := "layout: #Document & {node: \"document\", title: \"/id\", children: []}\n"
 	for p, text := range map[string]string{"module.yaml": "templates:\n  data: [pump, work]\n", "work/content.cue": workItem, "work/layout.cue": layout,
 		"pump/content.cue": pumpItem, "pump/layout.cue": layout} {
-		if err := tree.Seed(sedoc.ProjectDir+"/"+p, []byte(text)); err != nil {
+		if err := tree.Seed(templates.ProjectDir+"/"+p, []byte(text)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -54,7 +54,7 @@ func put(text string, i item) string {
 
 // F44.e, T1 to T7 of CK6.2: what is offered at the cursor, and the line after the first offer is taken.
 func TestAFieldIsOfferedTheValuesOfItsTemplate(t *testing.T) {
-	ask := (&sedoc.Service{Std: std.FS, Files: projectTemplates(t)}).Choices
+	ask := (&templates.Service{Std: std.FS, Files: projectTemplates(t)}).Choices
 	for _, c := range []struct{ in, want, line string }{
 		{written("kind: |"), "spike feature port", "kind: spike"},
 		{written("kind:   | # why"), "spike feature port", "kind:   spike # why"},
@@ -115,7 +115,7 @@ func TestAFieldIsOfferedTheValuesOfItsTemplate(t *testing.T) {
 
 // The editor shows what the template says of the field, keeps the order of the template, and compares a quoted text.
 func TestHowAnOfferLooks(t *testing.T) {
-	ask := (&sedoc.Service{Std: std.FS, Files: projectTemplates(t)}).Choices
+	ask := (&templates.Service{Std: std.FS, Files: projectTemplates(t)}).Choices
 	look := func(in string) string {
 		text, at := place(written(in))
 		i := completeField(text, at, ask)[0]
@@ -135,7 +135,7 @@ func TestHowAnOfferLooks(t *testing.T) {
 
 // A template of a document of SE's own module lists its values too.
 func TestATemplateOfSEsModuleIsOffered(t *testing.T) {
-	docs := &sedoc.Service{Std: std.FS}
+	docs := &templates.Service{Std: std.FS}
 	for in, want := range map[string]string{
 		"kind: s|":  "spike",
 		"status: |": "draft review done",

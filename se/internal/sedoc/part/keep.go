@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"se/internal/keep"
-	"se/internal/sedoc"
+	"se/internal/sedoc/templates"
 )
 
 // ignoreFile is the file of the project that says what Git leaves out.
@@ -15,7 +15,7 @@ const ignoreFile = ".gitignore"
 // exceptions gives the lines that bring the archive into Git, the fewest first. Git does not look into a folder that
 // a line leaves out whole, so the second set opens .se/ first and leaves out what is in it.
 func exceptions() [][]string {
-	open := []string{"!/" + sedoc.FrozenDir + "/", "!/" + sedoc.FrozenDir + "/**"}
+	open := []string{"!/" + templates.FrozenDir + "/", "!/" + templates.FrozenDir + "/**"}
 	return [][]string{open, append([]string{"!/.se/", "/.se/*"}, open...)}
 }
 
@@ -62,6 +62,6 @@ func (s *Documents) keep(f *file) error {
 	} else if is, err := s.Files.Read(ignoreFile); err == nil && bytes.Equal(is, now) {
 		_ = s.Files.Remove(ignoreFile, by)
 	}
-	f.note = "; Git ignores " + sedoc.FrozenDir + "/, which other computers need: add the line " + exceptions()[0][1] + " where Git ignores it"
+	f.note = "; Git ignores " + templates.FrozenDir + "/, which other computers need: add the line " + exceptions()[0][1] + " where Git ignores it"
 	return nil
 }

@@ -11,6 +11,8 @@ import (
 	"strings"
 
 	"cuelang.org/go/cue"
+
+	"se/internal/sedoc/value"
 )
 
 // drawContext draws the product in the middle, what gives on the left and what gets on the right, with an arrow for each
@@ -42,7 +44,7 @@ func drawContext(b *bytes.Buffer, _ *Template, _ Node, inst any) {
 		}
 		row := map[string]any{"outside": n.Name}
 		for k, v := range map[string]any{"gives": ways[0], "gets": ways[1], "stories": n.Stories} {
-			if v = filled(v); v != nil {
+			if v = value.Filled(v); v != nil {
 				row[k] = v
 			}
 		}

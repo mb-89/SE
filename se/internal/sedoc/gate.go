@@ -312,7 +312,7 @@ func (t *Template) at(p []any) cue.Value {
 			v = v.LookupPath(cue.MakePath(cue.AnyIndex))
 			continue
 		}
-		v = constraint(v, cue.MakePath(cue.Str(s.(string))))
+		v = fieldAt(v, s.(string))
 	}
 	return v
 }
@@ -392,6 +392,9 @@ func constraint(u cue.Value, p cue.Path) cue.Value {
 	}
 	return u.LookupPath(p)
 }
+
+// fieldAt gives what the template allows in the field name of v.
+func fieldAt(v cue.Value, name string) cue.Value { return constraint(v, cue.MakePath(cue.Str(name))) }
 
 // allowedOf gives what a value allows, short: the choices of a disjunction, separated by commas.
 func allowedOf(f cue.Value) string {

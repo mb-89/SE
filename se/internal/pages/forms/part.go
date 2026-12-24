@@ -24,6 +24,7 @@ import (
 	"se/internal/pages/review"
 	"se/internal/resolve"
 	"se/internal/sedoc"
+	"se/internal/sedoc/templates"
 	"se/process/pages/form"
 	"se/std"
 )
@@ -73,9 +74,9 @@ type Workspace struct {
 	Clock sio.Clock
 	Build func(frame.Page) ([]byte, error) // makes the file of a page of notes
 
-	mu    sync.Mutex     // one form at a time: a template of CUE is not for several goroutines at once
-	in    form.Input     // the templates of documents
-	items *sedoc.Service // the templates of items
+	mu    sync.Mutex         // one form at a time: a template of CUE is not for several goroutines at once
+	in    form.Input         // the templates of documents
+	items *templates.Service // the templates of items
 }
 
 // Serve answers pages/snapshot and pages/form until stop. The templates load at the first of them, so a workspace that
@@ -116,7 +117,7 @@ func (w *Workspace) load() error {
 		if err != nil {
 			return err
 		}
-		w.in, w.items = in, &sedoc.Service{Std: std.FS, Files: w.Files}
+		w.in, w.items = in, &templates.Service{Std: std.FS, Files: w.Files}
 	}
 	w.in.Items = w.items.ItemTemplates()
 	return nil
@@ -124,7 +125,7 @@ func (w *Workspace) load() error {
 
 // Shipped gives the templates that SE ships: each folder of se-std with a content.cue, and the ones of items.
 func Shipped() (form.Input, error) {
-	in := form.Input{Items: (&sedoc.Service{Std: std.FS}).ItemTemplates()}
+	in := form.Input{Items: (&templates.Service{Std: std.FS}).ItemTemplates()}
 	err := fs.WalkDir(std.FS, ".", func(p string, _ fs.DirEntry, err error) error {
 		if _, item := sedoc.ItemName(sedoc.Module + "/" + path.Dir(p)); err != nil || path.Base(p) != "content.cue" || item {
 			return err

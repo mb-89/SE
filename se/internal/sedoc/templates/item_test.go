@@ -1,4 +1,4 @@
-package sedoc
+package templates
 
 import (
 	"encoding/json"
@@ -9,6 +9,7 @@ import (
 	"path"
 	"path/filepath"
 	"runtime"
+	. "se/internal/sedoc"
 	"slices"
 	"strings"
 	"testing"
@@ -46,11 +47,11 @@ func copyOf(t *testing.T, v any) map[string]any {
 	if err != nil {
 		t.Fatal(err)
 	}
-	x, err := decode(b)
-	if err != nil {
+	var x map[string]any
+	if err := json.Unmarshal(b, &x); err != nil {
 		t.Fatal(err)
 	}
-	return x.(map[string]any)
+	return x
 }
 
 // TestItemTemplatesOfSeStd (SET1.5, F44.d): each item template of se-std takes its own examples; a wrong type, an unknown
@@ -95,7 +96,7 @@ func TestPreliminaryInputsNameWhatIsMissing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	fs, _ := filepath.Glob("../../../prelim/design-input/*.md")
+	fs, _ := filepath.Glob("../../../../prelim/design-input/*.md")
 	if len(fs) == 0 {
 		t.Fatal("no preliminary design inputs found")
 	}
@@ -115,7 +116,7 @@ func TestPreliminaryInputsNameWhatIsMissing(t *testing.T) {
 
 // TestOldTemplatePlaceIsEmpty (SET1.5): se/process/templates holds no template; se-std is the one place.
 func TestOldTemplatePlaceIsEmpty(t *testing.T) {
-	err := fs.WalkDir(os.DirFS("../../process"), ".", func(p string, _ fs.DirEntry, err error) error {
+	err := fs.WalkDir(os.DirFS("../../../process"), ".", func(p string, _ fs.DirEntry, err error) error {
 		if strings.HasPrefix(p, "templates/") && path.Ext(p) == ".cue" {
 			t.Errorf("se/process/%s is a template outside se/std", p)
 		}
@@ -216,7 +217,7 @@ func TestProjectTemplateComesLast(t *testing.T) {
 // again, and the kind of item that the project had is unknown.
 func TestProjectSetRemoved(t *testing.T) {
 	s, f := itemsOf(t, own())
-	if tp, err := s.ItemTemplate("requirement"); err != nil || tp.module() != ProjectSet {
+	if tp, err := s.ItemTemplate("requirement"); err != nil || tp.Mod != ProjectSet {
 		t.Fatalf("the project's template: %v", err)
 	}
 	f.Delete("templates/module.yaml")
@@ -286,10 +287,10 @@ func TestMadeFrom(t *testing.T) {
 
 // SET1.6: SE has one template system: the loader with its own way to derive a template does not come back.
 func TestNoSecondTemplateSystem(t *testing.T) {
-	if _, err := os.Stat("../templates"); err == nil {
+	if _, err := os.Stat("../../templates"); err == nil {
 		t.Error("se/internal/templates is back; the templates are in se/std, and sedoc reads them")
 	}
-	for _, root := range []string{"../../std", "../../internal", "../../process"} {
+	for _, root := range []string{"../../../std", "../../../internal", "../../../process"} {
 		err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
 			if err != nil || d.IsDir() || filepath.Ext(p) != ".cue" {
 				return err
@@ -304,4 +305,59 @@ func TestNoSecondTemplateSystem(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+}
+
+// T5 (SET1.4): CheckItem gives the gate's errors for a template and an instance without writing; a card of the
+// kind a person wrote by hand is checked the same.
+func TestCheckWithoutWriting(t *testing.T) {
+	s, _ := itemsOf(t, nil)
+	bad := okCard(t)
+	bad["kind"] = "story"
+	check := func(ref string, inst map[string]any) ([]Error, error) {
+		t, err := s.ItemTemplate(ref)
+		if err != nil {
+			return nil, err
+		}
+		return s.CheckItem(t, inst, ""), nil
+	}
+	errs, err := check("se-std/item/card@2.0.0", bad)
+	if err != nil || len(errs) != 1 || errs[0].Path != "/kind" || errs[0].Rule != RuleValue {
+		t.Fatalf("a wrong kind: %+v %v", errs, err)
+	}
+	if errs, err := check("se-std/item/card@2.0.0", okCard(t)); err != nil || len(errs) != 0 {
+		t.Errorf("a right card: %+v %v", errs, err)
+	}
+	if _, err := check("se-std/item/nothing@1.0.0", bad); err == nil {
+		t.Error("an unknown template gave no error")
+	}
+	if _, err := check("se-std/item/card@9.0.0", bad); err == nil {
+		t.Error("another version gave no error")
+	}
+}
+
+func pugh(t *testing.T) *Template {
+	t.Helper()
+	tp, err := Load(std.FS, "pugh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return tp
+}
+
+func card(t *testing.T) *Template {
+	t.Helper()
+	tp, err := Load(std.FS, "item/card")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return tp
+}
+
+func okCard(t *testing.T) map[string]any {
+	t.Helper()
+	m, ok := card(t).Valid["package-card.json"].(map[string]any)
+	if !ok {
+		t.Fatal("se-std/item/card has no valid example package-card.json")
+	}
+	return m
 }

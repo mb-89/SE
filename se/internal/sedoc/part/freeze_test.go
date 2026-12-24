@@ -4,6 +4,7 @@ import (
 	"io/fs"
 	"path"
 	. "se/internal/sedoc"
+	"se/internal/sedoc/templates"
 	"slices"
 	"strings"
 	"testing"
@@ -78,7 +79,7 @@ func archived(t *testing.T, f *files.Fake) []string {
 			walk(p)
 		}
 	}
-	walk(FrozenDir)
+	walk(templates.FrozenDir)
 	return out
 }
 
@@ -87,7 +88,7 @@ func archived(t *testing.T, f *files.Fake) []string {
 func TestFrozenUntilMoved(t *testing.T) {
 	s1, f := service(t)
 	create(t, s1, "pugh", matrix, transport(t))
-	s2 := &Documents{Service: Service{Files: f, Std: newer(t)}, Clock: s1.Clock}
+	s2 := &Documents{Service: templates.Service{Files: f, Std: newer(t)}, Clock: s1.Clock}
 	if err := reweigh(s2, matrix, 4); err != nil {
 		t.Fatalf("a patch that version 1.1.0 allows: %v", err)
 	}
@@ -101,7 +102,7 @@ func TestFrozenUntilMoved(t *testing.T) {
 	if !strings.Contains(string(home), "template: se-std/pugh@1.1.0\n") {
 		t.Fatalf("the patch moved the document:\n%s", home)
 	}
-	if v := s2.Standing("se-std/pugh@1.1.0"); v.State != VersionOld || v.Now != "se-std/pugh@1.2.0" {
+	if v := s2.Standing("se-std/pugh@1.1.0"); v.State != templates.VersionOld || v.Now != "se-std/pugh@1.2.0" {
 		t.Fatalf("standing %+v", v)
 	}
 	// A new document starts on the version of now.
@@ -125,14 +126,14 @@ func TestCompanyVersionFrozen(t *testing.T) {
 	if err := s.Files.Write("se.yaml", []byte(strings.Replace(string(se), "v1.0.0", "v2.0.0", 1)), Owner); err != nil {
 		t.Fatal(err)
 	}
-	for _, again := range []*Documents{s, {Service: Service{Files: s.Files, Std: newer(t), Fetch: checkout}, Clock: s.Clock}} {
+	for _, again := range []*Documents{s, {Service: templates.Service{Files: s.Files, Std: newer(t), Fetch: checkout}, Clock: s.Clock}} {
 		if err := reweigh(again, "docs/rigs.md", 2); err != nil {
 			t.Fatalf("a document on acme/pugh@1.0.0: %v", err)
 		}
 		if err := reweigh(again, "docs/rigs.md", 4); err == nil {
 			t.Fatal("the rule of the company module is gone")
 		}
-		if v := again.Standing("acme/pugh@1.0.0"); v.State != VersionOld || v.Now != "acme/pugh@2.0.0" {
+		if v := again.Standing("acme/pugh@1.0.0"); v.State != templates.VersionOld || v.Now != "acme/pugh@2.0.0" {
 			t.Fatalf("standing %+v", v)
 		}
 	}
@@ -162,7 +163,7 @@ func TestAFileOfAnOlderProject(t *testing.T) {
 	was.Std = then
 	create(t, was, "pugh", matrix, transport(t))
 	for p := range f.Snapshot() {
-		if strings.HasPrefix(p, FrozenDir+"/") {
+		if strings.HasPrefix(p, templates.FrozenDir+"/") {
 			f.Delete(p)
 		}
 	}
@@ -170,8 +171,8 @@ func TestAFileOfAnOlderProject(t *testing.T) {
 	if !strings.Contains(first, "template: se-std/pugh@1.0.0\n") {
 		t.Fatalf("the file of the older SE:\n%s", first)
 	}
-	s := &Documents{Service: Service{Files: f, Std: std.FS}, Clock: was.Clock}
-	if v := s.Standing("se-std/pugh@1.0.0"); v.State != VersionOld || v.Now != "se-std/pugh@1.1.0" {
+	s := &Documents{Service: templates.Service{Files: f, Std: std.FS}, Clock: was.Clock}
+	if v := s.Standing("se-std/pugh@1.0.0"); v.State != templates.VersionOld || v.Now != "se-std/pugh@1.1.0" {
 		t.Errorf("standing %+v", v)
 	}
 	if _, err := s.Get(req(GetName, map[string]any{"path": matrix})); err != nil || text(t, f, matrix) != first {
@@ -199,7 +200,7 @@ func TestAFileOfAnOlderProject(t *testing.T) {
 // PS2.3: the archive of an SE that is newer serves an older SE, which then has nothing to move to.
 func TestFrozenByANewerSE(t *testing.T) {
 	s1, f := service(t)
-	s2 := &Documents{Service: Service{Files: f, Std: newer(t)}, Clock: s1.Clock}
+	s2 := &Documents{Service: templates.Service{Files: f, Std: newer(t)}, Clock: s1.Clock}
 	inst := transport(t).(map[string]any)
 	for _, c := range inst["criteria"].([]any) {
 		c.(map[string]any)["weight"] = "high"
@@ -208,7 +209,7 @@ func TestFrozenByANewerSE(t *testing.T) {
 	if err := reweigh(s1, matrix, "low"); err != nil {
 		t.Fatal(err)
 	}
-	if v := s1.Standing("se-std/pugh@1.2.0"); v.State != VersionCurrent {
+	if v := s1.Standing("se-std/pugh@1.2.0"); v.State != templates.VersionCurrent {
 		t.Fatalf("standing %+v; want no move back", v)
 	}
 }
@@ -217,7 +218,7 @@ func TestFrozenByANewerSE(t *testing.T) {
 func TestFrozenEdited(t *testing.T) {
 	s1, f := service(t)
 	create(t, s1, "pugh", matrix, transport(t))
-	s2 := &Documents{Service: Service{Files: f, Std: newer(t)}, Clock: s1.Clock}
+	s2 := &Documents{Service: templates.Service{Files: f, Std: newer(t)}, Clock: s1.Clock}
 	var p string
 	for _, q := range archived(t, f) {
 		if strings.HasSuffix(q, "pugh/content.cue") {
@@ -236,7 +237,7 @@ func TestFrozenEdited(t *testing.T) {
 	_ = f.Seed(p, []byte(strings.Replace(string(b), "<=5", "<=9", 1)))
 	refusal(t, reweigh(s2, matrix, 5), "doc-106")
 	v := s2.Standing("se-std/pugh@1.1.0")
-	if v.State != VersionMissing || !slices.Equal(v.Edited, []string{strings.TrimSuffix(p, "/se-std/pugh/content.cue")}) {
+	if v.State != templates.VersionMissing || !slices.Equal(v.Edited, []string{strings.TrimSuffix(p, "/se-std/pugh/content.cue")}) {
 		t.Fatalf("standing %+v", v)
 	}
 }

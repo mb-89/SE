@@ -12,6 +12,7 @@ import (
 	"se/internal/msg"
 	"se/internal/sedoc"
 	sedocpart "se/internal/sedoc/part"
+	"se/internal/sedoc/templates"
 	"se/internal/state"
 	"se/internal/testkit/outputs"
 	"se/std"
@@ -33,7 +34,7 @@ func formed(t *testing.T) (x sio.IO, seed func(p, text string), ask func(name st
 		}
 	}
 	seed("se.yaml", "project: {}\ncomponents: {se: {config: {process: {process.size: full}}}}\n")
-	docs := &sedocpart.Documents{Service: sedoc.Service{Files: tree, Std: std.FS}, Clock: x.Clock}
+	docs := &sedocpart.Documents{Service: templates.Service{Files: tree, Std: std.FS}, Clock: x.Clock}
 	p, err := busOf(t, x).Port(sedoc.ModuleName)
 	if err != nil {
 		t.Fatal(err)

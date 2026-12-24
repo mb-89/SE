@@ -1,4 +1,4 @@
-package sedoc
+package templates
 
 // The templates of items (SET1.5): those of se-std below item, and the project's own set, which is the folder templates/
 // of the project in the form of a company's module: a module.yaml with templates.data, and a folder for each template.
@@ -15,15 +15,13 @@ import (
 
 	"se/internal/errid"
 	"se/internal/msg"
+	"se/internal/sedoc"
+	"se/internal/sedoc/value"
 )
 
 const (
-	// ProjectSet is the name of the project's own set, as the module of its templates. No component has the name.
-	ProjectSet = "project"
 	// ProjectDir is the folder of the project's own set.
 	ProjectDir = "templates"
-	// itemDir is where se-std has the templates of items.
-	itemDir = "item"
 )
 
 // ErrNoTemplate says that neither the project's set nor se-std has the template of an item.
@@ -59,7 +57,7 @@ func (s *Service) readOwn() string {
 		s.own.mod, s.own.err = s.loadOwn()
 	}
 	if hash() != was {
-		s.forget(func(mod string) bool { return mod == ProjectSet })
+		s.forget(func(mod string) bool { return mod == sedoc.ProjectSet })
 	}
 	return hash()
 }
@@ -97,7 +95,7 @@ func (s *Service) loadOwn() (*Mod, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Mod{Name: ProjectSet, FS: set, Templates: man, Hash: h}, nil
+	return &Mod{Name: sedoc.ProjectSet, FS: set, Templates: man, Hash: h}, nil
 }
 
 // ownRegistry gives the registry that holds the project's set, for its template name. It holds s.mu.
@@ -107,22 +105,22 @@ func (s *Service) ownRegistry(name string) (*Registry, error) {
 	}
 	if reg, err := s.registry(); err != nil {
 		return nil, err
-	} else if _, taken := reg.Components[ProjectSet]; taken {
-		return nil, msg.Refuse(errid.DocTemplate, "se.yaml has a component with the name "+ProjectSet,
-			"the name "+ProjectSet+" is that of the project's own templates, the folder "+ProjectDir+"/", "give the component another name in se.yaml")
+	} else if _, taken := reg.Components[sedoc.ProjectSet]; taken {
+		return nil, msg.Refuse(errid.DocTemplate, "se.yaml has a component with the name "+sedoc.ProjectSet,
+			"the name "+sedoc.ProjectSet+" is that of the project's own templates, the folder "+ProjectDir+"/", "give the component another name in se.yaml")
 	}
-	switch twin := path.Join(itemDir, name); {
+	switch twin := path.Join(sedoc.ItemDir, name); {
 	case s.own.err != nil:
 		return nil, s.own.err
 	case !s.own.has(name):
 		return nil, msg.Refuse(errid.DocTemplate, "the project has no template "+name, "a template that "+ProjectDir+"/module.yaml lists",
 			"add "+name+" to templates.data in "+ProjectDir+"/module.yaml, with its folder")
-	case s.standing(twin) && extends(s.own.mod.FS, name) != ref0(Module, twin):
+	case s.standing(twin) && extends(s.own.mod.FS, name) != ref0(sedoc.Module, twin):
 		return nil, msg.Refuse(errid.DocTemplateConflict, ProjectDir+"/"+name+"/content.cue has the name of a template of SE and does not start from it",
 			"a template of the project adds to the template of SE or makes it stricter",
-			`write extends: "`+ref0(Module, twin)+`" in its header, or give it another name`)
+			`write extends: "`+ref0(sedoc.Module, twin)+`" in its header, or give it another name`)
 	}
-	return &Registry{Std: s.Std, mods: map[string]*Mod{ProjectSet: s.own.mod}}, nil
+	return &Registry{Std: s.Std, mods: map[string]*Mod{sedoc.ProjectSet: s.own.mod}}, nil
 }
 
 // standing says whether se-std has the template name.
@@ -131,26 +129,12 @@ func (s *Service) standing(name string) bool {
 	return err == nil
 }
 
-// ItemName gives the bare name of the template that an item names, such as requirement for requirement@708ee71f and for
-// se-std/item/requirement@1.0.0; false for a template of a document.
-func ItemName(ref string) (string, bool) {
-	name, _, _ := strings.Cut(strings.TrimSpace(ref), "@")
-	name = strings.ToLower(strings.TrimSpace(name))
-	if name == Module+"/"+itemDir {
-		return itemDir, true
-	}
-	for _, set := range []string{Module + "/" + itemDir + "/", ProjectSet + "/"} {
-		name = strings.TrimPrefix(name, set)
-	}
-	return name, name != "" && !strings.Contains(name, "/")
-}
-
 // ItemTemplate gives the template that an item names in its field template. A bare name, such as requirement, is the
 // project's template of that name, else se-std/item/requirement; the old version mark behind it, as in
 // requirement@708ee71f, says nothing. A full name is one of se-std or of the project. ErrNoTemplate: there is none.
-func (s *Service) ItemTemplate(ref string) (*Template, error) {
+func (s *Service) ItemTemplate(ref string) (*sedoc.Template, error) {
 	ref = strings.TrimSpace(ref)
-	if strings.HasPrefix(ref, Module+"/") || strings.HasPrefix(ref, ProjectSet+"/") {
+	if strings.HasPrefix(ref, sedoc.Module+"/") || strings.HasPrefix(ref, sedoc.ProjectSet+"/") {
 		return s.Template(ref)
 	}
 	name, _, _ := strings.Cut(ref, "@")
@@ -164,14 +148,14 @@ func (s *Service) ItemTemplate(ref string) (*Template, error) {
 		s.readOwn()
 	}
 	if s.own.has(name) {
-		return s.latest(ProjectSet, name)
+		return s.latest(sedoc.ProjectSet, name)
 	}
-	full := path.Join(itemDir, name)
-	if name == itemDir {
-		full = itemDir
+	full := path.Join(sedoc.ItemDir, name)
+	if name == sedoc.ItemDir {
+		full = sedoc.ItemDir
 	}
 	if s.standing(full) {
-		return s.latest(Module, full)
+		return s.latest(sedoc.Module, full)
 	}
 	if s.own.err != nil { // the set may have it
 		return nil, s.own.err
@@ -181,12 +165,12 @@ func (s *Service) ItemTemplate(ref string) (*Template, error) {
 
 // ItemTemplates gives the templates that an item can name by its bare name, by that name. A template that does not load
 // is left out: the check of the items that name it tells why.
-func (s *Service) ItemTemplates() map[string]*Template {
+func (s *Service) ItemTemplates() map[string]*sedoc.Template {
 	s.mu.Lock()
-	names := []string{itemDir}
-	es, _ := fs.ReadDir(s.Std, itemDir)
+	names := []string{sedoc.ItemDir}
+	es, _ := fs.ReadDir(s.Std, sedoc.ItemDir)
 	for _, e := range es {
-		if s.standing(path.Join(itemDir, e.Name())) {
+		if s.standing(path.Join(sedoc.ItemDir, e.Name())) {
 			names = append(names, e.Name())
 		}
 	}
@@ -195,7 +179,7 @@ func (s *Service) ItemTemplates() map[string]*Template {
 		names = append(names, s.own.mod.Templates.Data...)
 	}
 	s.mu.Unlock()
-	out := map[string]*Template{}
+	out := map[string]*sedoc.Template{}
 	for _, n := range names {
 		if t, err := s.ItemTemplate(n); err == nil {
 			out[n] = t
@@ -205,47 +189,21 @@ func (s *Service) ItemTemplates() map[string]*Template {
 }
 
 // CheckItem gives the errors of an item under t: its fields, and its body as parts where the template has a body.
-func (s *Service) CheckItem(t *Template, fields map[string]any, body string) []Error {
-	return s.checkAs(t, fields, body, Complete)
+func (s *Service) CheckItem(t *sedoc.Template, fields map[string]any, body string) []sedoc.Error {
+	return s.checkAs(t, fields, body, sedoc.Complete)
 }
 
 // CheckDraft is CheckItem for a draft: what is missing or still empty is no error.
-func (s *Service) CheckDraft(t *Template, fields map[string]any, body string) []Error {
-	some, _ := filled(fields).(map[string]any)
-	return s.checkAs(t, some, body, Draft)
+func (s *Service) CheckDraft(t *sedoc.Template, fields map[string]any, body string) []sedoc.Error {
+	some, _ := value.Filled(fields).(map[string]any)
+	return s.checkAs(t, some, body, sedoc.Draft)
 }
 
-// filled gives v without its empty texts, lists and maps.
-func filled(v any) any {
-	switch x := v.(type) {
-	case map[string]any:
-		out := map[string]any{}
-		for k, e := range x {
-			if e = filled(e); e != nil {
-				out[k] = e
-			}
-		}
-		if len(out) > 0 {
-			return out
-		}
-		return nil
-	case []any:
-		if len(x) == 0 {
-			return nil
-		}
-	case string:
-		if strings.TrimSpace(x) == "" {
-			return nil
-		}
-	}
-	return v
-}
-
-func (s *Service) checkAs(t *Template, fields map[string]any, body, state string) []Error {
+func (s *Service) checkAs(t *sedoc.Template, fields map[string]any, body, state string) []sedoc.Error {
 	inst := map[string]any{}
 	maps.Copy(inst, fields)
-	if t.Has(BodyField) && (state == Complete || strings.TrimSpace(body) != "") {
-		inst[BodyField] = Parts(body)
+	if t.Has(sedoc.BodyField) && (state == sedoc.Complete || strings.TrimSpace(body) != "") {
+		inst[sedoc.BodyField] = sedoc.Parts(body)
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock() // CUE's context is not safe for use by several goroutines
@@ -259,7 +217,7 @@ func (s *Service) MadeFrom(b []byte, want string) (got string, ok bool) {
 	if err != nil {
 		return "", true
 	}
-	d, err := ReadHome(b)
+	d, err := sedoc.ReadHome(b)
 	if err != nil {
 		return "", false
 	}
@@ -267,9 +225,18 @@ func (s *Service) MadeFrom(b []byte, want string) (got string, ok bool) {
 	if err != nil {
 		return d.Template, false
 	}
-	full := func(t *Template) string { return ref0(t.module(), t.Name) }
-	return d.Template, full(is) == full(t) || slices.ContainsFunc(is.Ancestry, func(a string) bool {
-		name, _, _ := strings.Cut(a, "@")
-		return name == full(t)
-	})
+	bare := func(ref string) string { name, _, _ := strings.Cut(ref, "@"); return name }
+	return d.Template, slices.ContainsFunc(append([]string{is.Ref()}, is.Ancestry...), func(a string) bool { return bare(a) == bare(t.Ref()) })
+}
+
+// Choices gives the values that the template ref of an item lists for the field at the path (CK6.2); ok is false when it
+// lists none, or when there is no such template.
+func (s *Service) Choices(ref string, path []string) (sedoc.Choices, bool) {
+	t, err := s.ItemTemplate(ref)
+	if err != nil {
+		return sedoc.Choices{}, false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock() // CUE's context is not safe for use by several goroutines
+	return t.Choices(path...)
 }

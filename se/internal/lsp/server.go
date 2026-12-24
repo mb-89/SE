@@ -16,7 +16,7 @@ import (
 	"se/internal/items"
 	"se/internal/msg"
 	"se/internal/resolve"
-	"se/internal/sedoc"
+	"se/internal/sedoc/templates"
 	"se/std"
 )
 
@@ -189,7 +189,7 @@ func (s *Server) show(ses *session, p Place) *space {
 	fresh := sp == nil
 	if fresh {
 		sp = &space{s: s, place: p, shows: map[*session]bool{}, by: map[string][]msg.Finding{}, wake: make(chan struct{}, 1),
-			end: make(chan struct{}), docs: &sedoc.Service{Std: std.FS, Files: p.Files}}
+			end: make(chan struct{}), docs: &templates.Service{Std: std.FS, Files: p.Files}}
 		s.spaces[p.Top] = sp
 	}
 	sp.shows[ses] = true
@@ -205,7 +205,7 @@ func (s *Server) show(ses *session, p Place) *space {
 type space struct {
 	s     *Server
 	place Place
-	docs  *sedoc.Service
+	docs  *templates.Service
 	shows map[*session]bool // guarded by the server
 	wake  chan struct{}
 	end   chan struct{}

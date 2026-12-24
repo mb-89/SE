@@ -39,7 +39,7 @@ func Hash(inst any) string {
 
 // TemplateName gives the template name of a reference: se-std/pugh@1.0.0 gives pugh.
 func TemplateName(ref string) string {
-	_, name, _ := splitRef(ref)
+	_, name, _ := SplitRef(ref)
 	return name
 }
 
@@ -310,4 +310,17 @@ func (t *Template) Seal(d *Doc) {
 	if id, ok := m["id"].(string); ok {
 		d.ID = id
 	}
+}
+
+// mapValue gives the value of the key in the mapping m, or nil.
+func mapValue(m *yaml.Node, key string) *yaml.Node {
+	if m == nil || m.Kind != yaml.MappingNode {
+		return nil
+	}
+	for i := 0; i+1 < len(m.Content); i += 2 {
+		if m.Content[i].Value == key {
+			return m.Content[i+1]
+		}
+	}
+	return nil
 }

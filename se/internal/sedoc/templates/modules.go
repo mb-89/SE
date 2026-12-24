@@ -1,4 +1,4 @@
-package sedoc
+package templates
 
 // Template modules on remotes (SET1.3). The registry reads the components of se.yaml (MOD1 D4); for each, the
 // module's folder comes from its remote: a Git repository checked out at a tag, or a local folder in development.
@@ -19,6 +19,7 @@ import (
 	"se/internal/errid"
 	"se/internal/io/files"
 	"se/internal/msg"
+	"se/internal/sedoc"
 )
 
 // Trust is the person's record that a module version may bring code: its version and the hash of its tree (M6).
@@ -210,18 +211,10 @@ func (r *Registry) Code(name string) ([]CodePart, error) {
 	return m.Templates.Code, nil
 }
 
-// ContradictionError is a company template that contradicts the template it extends (M5).
-type ContradictionError struct {
-	Base, Company string
-	Err           error
-}
-
-func (e *ContradictionError) Error() string { return "conflict: " + e.Err.Error() }
-
 // Template loads the template name of se-std, or of a module that components names. Its version is then the module's tag.
-func (r *Registry) Template(mod, name string) (*Template, error) {
-	if mod == Module {
-		return Load(r.Std, name)
+func (r *Registry) Template(mod, name string) (*sedoc.Template, error) {
+	if mod == sedoc.Module {
+		return sedoc.Load(r.Std, name)
 	}
 	m, err := r.Module(mod)
 	if err != nil {
@@ -231,19 +224,19 @@ func (r *Registry) Template(mod, name string) (*Template, error) {
 		return nil, msg.Refuse(errid.DocTemplate, "the module "+mod+" has no template "+name,
 			"a data path that the templates.data of "+mod+"/module.yaml lists", "name one of "+strings.Join(m.Templates.Data, ", "))
 	}
-	var base *Template
+	var base *sedoc.Template
 	if ext := extends(m.FS, name); ext != "" {
 		bm, bn, _ := strings.Cut(ext, "/")
-		if bm != Module {
-			return nil, msg.Refuse(errid.DocTemplate, mod+"/"+name+" extends "+ext, "a template extends one of "+Module,
-				"extend a template of "+Module)
+		if bm != sedoc.Module {
+			return nil, msg.Refuse(errid.DocTemplate, mod+"/"+name+" extends "+ext, "a template extends one of "+sedoc.Module,
+				"extend a template of "+sedoc.Module)
 		}
-		if base, err = Load(r.Std, bn); err != nil {
-			return nil, msg.Refuse(errid.DocTemplate, "no template "+ext+": "+err.Error(), "an existing template of "+Module, "check template.extends")
+		if base, err = sedoc.Load(r.Std, bn); err != nil {
+			return nil, msg.Refuse(errid.DocTemplate, "no template "+ext+": "+err.Error(), "an existing template of "+sedoc.Module, "check template.extends")
 		}
 	}
-	t, err := load(r.Std, m.FS, mod, name, base)
-	var ce *ContradictionError
+	t, err := sedoc.LoadFrom(r.Std, m.FS, mod, name, base)
+	var ce *sedoc.ContradictionError
 	if errors.As(err, &ce) {
 		return nil, msg.Refuse(errid.DocTemplateConflict, mod+"/"+name+" contradicts "+ce.Base+" in "+ce.Company+": "+ce.Err.Error(),
 			"a company template tightens the template it extends and never contradicts it",
@@ -253,7 +246,7 @@ func (r *Registry) Template(mod, name string) (*Template, error) {
 		return nil, msg.Refuse(errid.DocTemplate, "no template "+mod+"/"+name+": "+err.Error(), "a template of the module "+mod,
 			"repair the module's "+name+" folder")
 	}
-	if mod != ProjectSet { // the project's own template has the version of its header
+	if mod != sedoc.ProjectSet { // the project's own template has the version of its header
 		t.Version = strings.TrimPrefix(m.Component.Version, "v")
 	}
 	return t, nil
@@ -272,15 +265,3 @@ func extends(fsys fs.FS, name string) string {
 }
 
 var extendsRe = regexp.MustCompile(`(?m)\bextends:\s*"([^"]+)"`)
-
-func mapValue(m *yaml.Node, key string) *yaml.Node {
-	if m == nil || m.Kind != yaml.MappingNode {
-		return nil
-	}
-	for i := 0; i+1 < len(m.Content); i += 2 {
-		if m.Content[i].Value == key {
-			return m.Content[i+1]
-		}
-	}
-	return nil
-}

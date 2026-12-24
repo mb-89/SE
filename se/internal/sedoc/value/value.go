@@ -171,3 +171,29 @@ func Names(v cue.Value) []string {
 	}
 	return out
 }
+
+// Filled gives v without its empty texts, lists and maps.
+func Filled(v any) any {
+	switch x := v.(type) {
+	case map[string]any:
+		out := map[string]any{}
+		for k, e := range x {
+			if e = Filled(e); e != nil {
+				out[k] = e
+			}
+		}
+		if len(out) > 0 {
+			return out
+		}
+		return nil
+	case []any:
+		if len(x) == 0 {
+			return nil
+		}
+	case string:
+		if strings.TrimSpace(x) == "" {
+			return nil
+		}
+	}
+	return v
+}

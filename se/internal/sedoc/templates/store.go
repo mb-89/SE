@@ -1,4 +1,6 @@
-package sedoc
+// Package templates gives the templates of a project (SET1.3, SET1.5, PS2.3): those of SE, of the project and of its components, each in the
+// version that a document names.
+package templates
 
 import (
 	"bytes"
@@ -10,21 +12,13 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
+	"se/internal/sedoc"
 	"se/internal/settings"
 )
 
 // ownRecord is the record that a setup writes after it built the editable components of this clone: only then a change of
 // their templates counts.
 const ownRecord = ".se/modules/components.json"
-
-// The names of the requests that the package part answers.
-const (
-	CreateName = "doc/create"
-	PatchName  = "doc/patch"
-	GetName    = "doc/get"
-	RenderName = "doc/render"
-	TrustName  = "doc/trust"
-)
 
 // Service gives the templates to the project whose files it reaches: those of SE, of the project and of its components, each
 // in the version that a document names. It writes only the kept versions (KeepVersion).
@@ -35,33 +29,33 @@ type Service struct {
 	Fetch Fetcher // fetches a module of se.yaml's components; GitFetch when nil (SET1.3)
 
 	mu        sync.Mutex
-	templates map[string]*Template // loaded, by <module>/<name>
-	own       *ownSet              // the project's own templates; nil: not read yet (SET1.5)
-	reg       *Registry            // the registry of the se.yaml read last
+	templates map[string]*sedoc.Template // loaded, by <module>/<name>
+	own       *ownSet                    // the project's own templates; nil: not read yet (SET1.5)
+	reg       *Registry                  // the registry of the se.yaml read last
 	regSrc    string
 }
 
 // Template gives the template named by ref: pugh, se-std/pugh, se-std/pugh@1.0.0, or acme/risk@1.0.0 of a module that
 // the components of se.yaml name (SET1.3).
-func (s *Service) Template(ref string) (*Template, error) {
-	mod, name, version := splitRef(ref)
+func (s *Service) Template(ref string) (*sedoc.Template, error) {
+	mod, name, version := sedoc.SplitRef(ref)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if mod == ProjectSet {
+	if mod == sedoc.ProjectSet {
 		s.readOwn()
 	}
 	if version != "" && version != s.now(mod, name) { // a document stays on the version it started with (PS2.3)
 		if t := s.load(ref0(mod, name) + "@" + version); t != nil {
 			return t, nil
 		}
-		if t := older(name, version, s.Std); t != nil && mod == Module {
+		if t := older(name, version, s.Std); t != nil && mod == sedoc.Module {
 			return t, nil
 		}
 	}
 	t, err := s.latest(mod, name)
-	if err != nil && mod == Module {
+	if err != nil && mod == sedoc.Module {
 		return nil, msg.Refuse(errid.DocTemplate, "no template "+ref+": "+err.Error(),
-			"a template of "+Module+", such as pugh", "name the template pugh")
+			"a template of "+sedoc.Module+", such as pugh", "name the template pugh")
 	}
 	if err != nil {
 		return nil, err
@@ -73,14 +67,14 @@ func (s *Service) Template(ref string) (*Template, error) {
 }
 
 // latest gives the template name of the module mod as it is now, loaded on first use. It holds s.mu.
-func (s *Service) latest(mod, name string) (t *Template, err error) {
+func (s *Service) latest(mod, name string) (t *sedoc.Template, err error) {
 	reg := &Registry{Std: s.Std}
 	switch {
-	case mod == ProjectSet:
+	case mod == sedoc.ProjectSet:
 		if reg, err = s.ownRegistry(name); err != nil {
 			return nil, err
 		}
-	case mod != Module:
+	case mod != sedoc.Module:
 		if reg, err = s.registry(); err != nil {
 			return nil, err
 		}
@@ -93,7 +87,7 @@ func (s *Service) latest(mod, name string) (t *Template, err error) {
 		return nil, err
 	}
 	if s.templates == nil {
-		s.templates = map[string]*Template{}
+		s.templates = map[string]*sedoc.Template{}
 	}
 	s.templates[key] = t
 	return t, nil
@@ -109,16 +103,6 @@ func (s *Service) forget(gone func(mod string) bool) {
 }
 
 func ref0(mod, name string) string { return mod + "/" + name }
-
-// splitRef splits a template reference into module, path and version; a bare name is a template of se-std.
-func splitRef(ref string) (mod, name, version string) {
-	ref, version, _ = strings.Cut(ref, "@")
-	mod, name, ok := strings.Cut(ref, "/")
-	if !ok {
-		return Module, ref, version
-	}
-	return mod, name, version
-}
 
 // Module gives the module name that the components of se.yaml name.
 func (s *Service) Module(name string) (*Mod, error) {
@@ -159,7 +143,7 @@ func (s *Service) registry() (*Registry, error) {
 			}
 		}
 	}
-	s.forget(func(mod string) bool { return mod != Module && mod != ProjectSet })
+	s.forget(func(mod string) bool { return mod != sedoc.Module && mod != sedoc.ProjectSet })
 	s.reg, s.regSrc = &Registry{Std: s.Std, Components: cs, Fetch: s.Fetch}, src
 	return s.reg, nil
 }
@@ -174,10 +158,10 @@ func (s *Service) Patches(p string) bool {
 	if err != nil || !bytes.Contains(b, []byte("\n```se:")) {
 		return false
 	}
-	d, err := ReadHome(b)
+	d, err := sedoc.ReadHome(b)
 	if err != nil {
 		return false
 	}
 	t, err := s.Template(d.Template)
-	return err == nil && t.HomeForm != HomeFrontMatter && len(t.Check(d.Instance, d.State)) == 0
+	return err == nil && t.HomeForm != sedoc.HomeFrontMatter && len(t.Check(d.Instance, d.State)) == 0
 }

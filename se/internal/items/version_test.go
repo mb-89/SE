@@ -10,6 +10,7 @@ import (
 	"se/internal/resolve"
 	"se/internal/sedoc"
 	sedocpart "se/internal/sedoc/part"
+	"se/internal/sedoc/templates"
 	"se/std"
 )
 
@@ -24,7 +25,7 @@ func moduleAt(v string) string {
 func TestVersionFindings(t *testing.T) {
 	w := newWorldWith(t, sedocpart.Owners(files.Owners(resolve.BuiltinTable().Owners)))
 	w.seed("se.yaml", moduleAt("v1.0.0"))
-	docs := &sedocpart.Documents{Service: sedoc.Service{Files: w.tree, Std: std.FS}}
+	docs := &sedocpart.Documents{Service: templates.Service{Files: w.tree, Std: std.FS}}
 	_, err := docs.Create(&msg.Request{Kind: sedoc.CreateName, Args: map[string]any{"template": "acme/risk", "path": "docs/risk.md", "state": "complete",
 		"instance": map[string]any{"title": "Supplier fails", "level": "high"}}})
 	if err != nil {
@@ -66,11 +67,11 @@ func TestVersionFindings(t *testing.T) {
 		t.Fatalf("after the move: %v", ids(fs))
 	}
 
-	names, err := w.tree.List(sedoc.FrozenDir)
+	names, err := w.tree.List(templates.FrozenDir)
 	if err != nil || len(names) != 1 {
 		t.Fatalf("the archive: %v %v", names, err)
 	}
-	dir := sedoc.FrozenDir + "/" + names[0]
+	dir := templates.FrozenDir + "/" + names[0]
 	w.seed(dir+"/acme/risk/content.cue", "edited\n")
 	r.edit("docs/risk.md", string(b))
 	r.burst()

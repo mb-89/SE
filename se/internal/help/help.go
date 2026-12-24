@@ -15,7 +15,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/resolve"
-	"se/internal/sedoc"
+	"se/internal/sedoc/templates"
 	"se/std"
 )
 
@@ -104,7 +104,7 @@ func manifestsOf(v sio.Value) ([]resolve.Manifest, error) {
 // Serve answers help/ask on the port of the instance help until stop. The templates are those of se-std and those of the
 // project, whose files f reaches; they load at the first ask, and the project's again when they change.
 func Serve(p sio.HubPort, f sio.Files) (stop func(), err error) {
-	docs := &sedoc.Service{Std: std.FS, Files: f}
+	docs := &templates.Service{Std: std.FS, Files: f}
 	return p.Answer(Name, func(ask msg.Message) ([]msg.Message, error) { return Ask(p, docs.ItemTemplates(), ask) })
 }
 
