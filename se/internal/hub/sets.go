@@ -45,7 +45,7 @@ func grouped(name string, n wiring.Name) error {
 	if n.Group != "" {
 		return nil
 	}
-	return refused(errid.HubSetWhole, name+" is no set in groups", "a set whose contract in "+msg.Contracts+" names a group",
+	return refused(errid.HubSetWhole, name+" is no set in groups", "a set whose contract in "+msg.NamesIn+" names a group",
 		"read or write the whole value")
 }
 

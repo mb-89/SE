@@ -104,10 +104,10 @@ func joined(in resolve.Installed) (Contracts, error) {
 	var files []contract.File
 	for _, m := range in.Modules {
 		if src, ok := in.Contracts[m.Element]; ok {
-			files = append(files, contract.File{Name: m.Element + "/contract.cue", Src: "\n" + src})
+			files = append(files, contract.File{Name: m.Element + "/contract.cue", Src: src})
 		}
 	}
-	c, err := contract.CompileWith(msg.ContractsCUE, files)
+	c, err := contract.CompileWith(msg.ContractsCUE, append(contract.Own(), files...))
 	if err != nil {
 		return Contracts{}, err
 	}
@@ -315,8 +315,8 @@ func (b *Bus) Wiring() *wiring.Wiring { return b.wiring }
 func (b *Bus) Raw(name string, data []byte) ([]byte, error) {
 	n, ok := b.names[name]
 	if !ok || n.Kind != wiring.KindRequest {
-		return nil, refused(errid.HubNameUnknown, "no standard request "+name, "a request of "+msg.Contracts,
-			"use a request that contracts.cue defines")
+		return nil, refused(errid.HubNameUnknown, "no standard request "+name, "a request of "+msg.NamesIn,
+			"use a request that a contract.cue defines")
 	}
 	subject, err := Subject(b.workspace, name)
 	if err != nil {
@@ -352,8 +352,8 @@ type port struct {
 func (p *port) role(name, kind string, lead bool) (wiring.Name, string, error) {
 	n, ok := p.b.names.Of(name)
 	if !ok {
-		return n, "", refused(errid.HubNameUnknown, "no standard name "+name, "a name of "+msg.Contracts,
-			"use a name that contracts.cue defines")
+		return n, "", refused(errid.HubNameUnknown, "no standard name "+name, "a name of "+msg.NamesIn,
+			"use a name that a contract.cue defines")
 	}
 	if n.Kind != kind {
 		return n, "", refused(errid.HubNameKind, name+" is a "+n.Kind+", not a "+kind, "a "+kind+" name for this operation",
@@ -567,7 +567,7 @@ func (p *port) value(name string, n wiring.Name, groups ...string) (sio.Value, e
 	data, _, err := p.b.values.Get(name)
 	if errors.Is(err, sio.ErrNoKey) {
 		return sio.Value{}, refused(errid.HubValuesNone, "the hub's bucket holds no entry of "+name,
-			"the bus seeds every value of "+msg.Contracts+" when it opens",
+			"the bus seeds every value of "+msg.NamesIn+" when it opens",
 			"run the command again: a newer se may have reset the values")
 	}
 	if err != nil {
@@ -832,7 +832,7 @@ func brokenReply(name string, err error) *msg.Refusal {
 // brokenDefault is the refusal of a value of the contracts that does not read.
 func brokenDefault(name string, err error) *msg.Refusal {
 	return refused(errid.HubDefaultBroken, "the default of "+name+" does not read: "+err.Error(),
-		"a default of "+msg.Contracts+" that its type takes", "update se")
+		"a default of "+msg.NamesIn+" that its type takes", "update se")
 }
 
 // reply reads a reply (#Reply) on name whose answer has type typ: one message or a list.

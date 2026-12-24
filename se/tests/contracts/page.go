@@ -41,7 +41,7 @@ func Page(s Source, cs []Case, faults []Fault, known []string) string {
 		}
 	}
 	md := []string{"# 6.3 Contracts between elements", "",
-		"Generated from the contracts that SE runs: `" + ContractsSource + "`, and the `examples.cue` and `module.yaml` of each module. " +
+		"Generated from the contracts that SE runs: `" + ContractsSource + "`, and the `contract.cue`, `examples.cue` and `module.yaml` of each module. " +
 			"Do not edit it: run `go run ./tests/contracts/write contracts.md` in `se/`. A value has one writer and any number of readers; a request has any number of " +
 			"callers and one responder. Every message crosses the hub; no element names another. Each contract test runs in " +
 			"the element's own suite with the kit of MSG1, against the CUE contract of its name. No test needs judgement: " +

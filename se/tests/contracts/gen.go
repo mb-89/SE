@@ -1,4 +1,4 @@
-// Package contracts reads the contracts from their one source (MSG2): the catalog, each module's examples.cue, and the
+// Package contracts reads the contracts from their one source (MSG2): the catalog, each module's contract.cue and examples.cue, and the
 // modules' ports in module.yaml. It generates the contract tests that each element owes the others (AT1.4): per port
 // direction (responder, caller, writer, reader) a fixed rule gives the cases, and a reader port that relies on a field no
 // example carries gives one failing case (Q11.c). It makes the page of the contracts on demand, and checks
@@ -30,7 +30,7 @@ import (
 )
 
 // The places of the sources, from the root of the repository. The sources are in se/ (MOD1.4):
-// the catalog, each module's examples.cue, and the ports in each module.yaml.
+// the catalog, each module's contract.cue and examples.cue, and the ports in each module.yaml.
 const (
 	// ContractsSource is the source each case names: the catalog.
 	ContractsSource = "se/internal/msg/contracts.cue"
@@ -39,8 +39,8 @@ const (
 	PairsMD    = "ch5/i2/elements/interfaces.md"
 )
 
-// exampleDirs are the folders, from the root of the repository, whose subfolders hold the examples.cue files: the
-// patterns of examples.Files.
+// exampleDirs are the folders, from the root of the repository, whose subfolders hold the contract.cue and the examples.cue files: the
+// patterns of contract.Own and examples.Files.
 func exampleDirs() []string { return []string{"se/internal", "se/internal/io"} }
 
 // Reader reads the sources; files.Real and files.Fake fit it.
@@ -157,7 +157,7 @@ func Load(r Reader) (Source, error) {
 	if err != nil {
 		return Source{}, fmt.Errorf("%s: %w", ContractsSource, err)
 	}
-	var ex, mods []contract.File
+	var own, ex, mods []contract.File
 	for _, d := range exampleDirs() {
 		es, err := r.List(d)
 		if err != nil {
@@ -170,7 +170,7 @@ func Load(r Reader) (Source, error) {
 			for _, f := range []struct {
 				name string
 				to   *[]contract.File
-			}{{"examples.cue", &ex}, {"module.yaml", &mods}} {
+			}{{"contract.cue", &own}, {"examples.cue", &ex}, {"module.yaml", &mods}} {
 				p := d + "/" + e + "/" + f.name
 				x, err := r.Read(p)
 				if errors.Is(err, sio.ErrNotFound) {
@@ -183,6 +183,7 @@ func Load(r Reader) (Source, error) {
 			}
 		}
 	}
+	ex = append(own, ex...)
 	for i := range ex {
 		ex[i].Name = strings.TrimPrefix(ex[i].Name, "se/")
 	}
@@ -212,11 +213,11 @@ func Load(r Reader) (Source, error) {
 	return s, nil
 }
 
-// Parse reads the contracts from the catalog and the examples (compiled with CUE, as SE does: MSG1.4) and the
+// Parse reads the contracts from the catalog, with the contracts and the examples of the modules (compiled with CUE, as SE does: MSG1.4) and the
 // wiring from the modules' module.yaml, checked by the resolver for a project with no port changes (MOD1.2). An
 // error of the check is an error here too.
-func Parse(contractsCUE []byte, modules []contract.File, examples ...contract.File) (Source, error) {
-	c, err := contract.CompileWith(string(contractsCUE), examples)
+func Parse(contractsCUE []byte, modules []contract.File, more ...contract.File) (Source, error) {
+	c, err := contract.CompileWith(string(contractsCUE), more)
 	if err != nil {
 		return Source{}, err
 	}
@@ -259,7 +260,7 @@ func Parse(contractsCUE []byte, modules []contract.File, examples ...contract.Fi
 		return Source{}, err
 	}
 	s.src = contract.Join("", string(contractsCUE))
-	for _, f := range examples {
+	for _, f := range more {
 		s.src += "\n" + contract.Join(f.Name, f.Src)
 	}
 	for n, c := range doc.Values {

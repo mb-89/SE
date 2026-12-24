@@ -70,7 +70,7 @@ func TestValuesComeOver(t *testing.T) {
 func otherShape(t *testing.T) Contracts {
 	t.Helper()
 	c := embedded(t)
-	ck, err := contract.Compile(msg.ContractsCUE + "\n#OnlyInThisBuild: string\n")
+	ck, err := contract.Compile(contract.Source(msg.ContractsCUE, contract.Own()) + "\n#OnlyInThisBuild: string\n")
 	if err != nil {
 		t.Fatal(err)
 	}

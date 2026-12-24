@@ -1,5 +1,5 @@
-// The examples, error cases and story lists of the names that clock answers or writes (MOD1.4). The catalog
-// se/internal/msg/contracts.cue holds their meaning and types; se/internal/msg/examples.cue their shape.
+// The examples, error cases and story lists of the names that clock answers or writes (MOD1.4).
+// Their meaning and types are in contract.cue beside this file; se/internal/msg/examples.cue holds the shape.
 package msg
 
 #values: "clock/minute": {

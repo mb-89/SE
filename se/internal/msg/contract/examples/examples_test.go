@@ -30,7 +30,7 @@ func replies(t *testing.T) map[string]string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	it, err := cuecontext.New().CompileString(contract.Source(msg.ContractsCUE, files)).LookupPath(cue.ParsePath("#requests")).Fields(cue.Definitions(true))
+	it, err := cuecontext.New().CompileString(contract.Source(msg.ContractsCUE, append(contract.Own(), files...))).LookupPath(cue.ParsePath("#requests")).Fields(cue.Definitions(true))
 	if err != nil {
 		t.Fatal(err)
 	}

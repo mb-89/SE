@@ -9,14 +9,17 @@ import (
 	"cuelang.org/go/cmd/cue/cmd"
 
 	"se/internal/msg"
+	"se/internal/msg/contract"
 )
 
-// T2 of MOD1.4 (was K-6): the catalog SE is built with holds no example, error case or story list of a name.
+// T2 of MOD1.4 (was K-6): no contract that SE is built with holds an example, error case or story list of a name.
 func TestCatalogHoldsNoExample(t *testing.T) {
-	for _, f := range []string{"examples:", "errors:", "commands:", "actions:"} {
-		for i, l := range strings.Split(msg.ContractsCUE, "\n") {
-			if strings.HasPrefix(strings.TrimSpace(l), f) && !strings.Contains(l, "?:") {
-				t.Errorf("contracts.cue:%d: %s; want it in the examples.cue of the name's module", i+1, strings.TrimSpace(l))
+	for _, c := range append(contract.Own(), contract.File{Name: msg.Contracts, Src: msg.ContractsCUE}) {
+		for i, l := range strings.Split(c.Src, "\n") {
+			for _, f := range []string{"examples:", "errors:", "commands:", "actions:"} {
+				if strings.HasPrefix(strings.TrimSpace(l), f) && !strings.Contains(l, "?:") {
+					t.Errorf("%s:%d: %s; want it in the examples.cue of the name's module", c.Name, i+1, strings.TrimSpace(l))
+				}
 			}
 		}
 	}
