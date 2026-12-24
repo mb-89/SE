@@ -112,44 +112,40 @@ type watcher struct {
 	key    string
 	mu     sync.Mutex
 	queue  []jetstream.KeyValueEntry
-	more   chan struct{} // holds a word when the queue got an entry or the watch ended
+	more   sync.Cond // wakes take when the queue got an entry or the watch ended
 	closed bool
 	done   atomic.Uint64 // the revision that the function came back from last, or that the key had at the start
 }
 
-func (w *watcher) tell() {
-	select {
-	case w.more <- struct{}{}:
-	default:
-	}
+func newWatcher(key string) *watcher {
+	w := &watcher{key: key}
+	w.more.L = &w.mu
+	return w
 }
 
 func (w *watcher) put(e jetstream.KeyValueEntry) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	w.queue = append(w.queue, e)
-	w.tell()
+	w.more.Signal()
 }
 
 func (w *watcher) end() {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	w.closed = true
-	w.tell()
+	w.more.Signal()
 }
 
 // take waits for entries and gives them; ok is false once the watch ended.
 func (w *watcher) take() (es []jetstream.KeyValueEntry, ok bool) {
-	for {
-		w.mu.Lock()
-		es, w.queue = w.queue, nil
-		closed := w.closed
-		w.mu.Unlock()
-		if closed || len(es) > 0 {
-			return es, !closed
-		}
-		<-w.more
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	for len(w.queue) == 0 && !w.closed {
+		w.more.Wait()
 	}
+	es, w.queue = w.queue, nil
+	return es, !w.closed
 }
 
 // Watch watches key for the puts after the watch began (V7, HUB1.13). The watch takes the updates first, then notes the
@@ -157,7 +153,7 @@ func (w *watcher) take() (es []jetstream.KeyValueEntry, ok bool) {
 // value from before the watch is not delivered. Puts reach fn in order, from one goroutine; writes close together may
 // reach it as one, the last. A delete or a purge does not reach it.
 func (b jsBucket) Watch(key string, fn func([]byte)) (func(), error) {
-	w := &watcher{key: key, more: make(chan struct{}, 1)}
+	w := newWatcher(key)
 	if err := b.watches.add(w); err != nil {
 		return nil, closed(err)
 	}

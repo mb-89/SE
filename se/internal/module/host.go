@@ -248,9 +248,9 @@ func (r *remote) workspace(top string) (sio.Hub, bool) {
 	if top == "" {
 		return nil, false
 	}
-	b, err := r.l.Request(OpenSubject, mustJSON(Opened{Top: top}), HostWait)
-	var o Opened
-	if err != nil || json.Unmarshal(b, &o) != nil || o.Workspace == "" {
+	b, _ := r.l.Request(OpenSubject, mustJSON(Opened{Top: top}), HostWait)
+	o := From[Opened](b)
+	if o.Workspace == "" {
 		return nil, false
 	}
 	return remoteHub{r: r, ws: o}, true
@@ -270,18 +270,12 @@ func (r *remote) each(start func(top string, h sio.Hub) func()) {
 	}
 	r.once.Do(func() {
 		_, _ = r.l.Subscribe(WorkspacesSubject, func(b []byte) []byte {
-			var o Opened
-			if json.Unmarshal(b, &o) == nil {
-				r.opened(o)
-			}
+			r.opened(From[Opened](b))
 			return []byte("{}")
 		})
-		b, err := r.l.Request(ListSubject, nil, HostWait)
-		var os []Opened
-		if err == nil && json.Unmarshal(b, &os) == nil {
-			for _, o := range os {
-				wg.Go(func() { r.opened(o) })
-			}
+		b, _ := r.l.Request(ListSubject, nil, HostWait)
+		for _, o := range From[[]Opened](b) {
+			wg.Go(func() { r.opened(o) })
 		}
 	})
 }

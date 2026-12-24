@@ -6,11 +6,12 @@ package hub
 // account hears each disconnect and drops that client's claims (C4).
 
 import (
-	"encoding/json"
 	"fmt"
 
 	"github.com/nats-io/nats-server/v2/server"
 	"github.com/nats-io/nats.go"
+
+	"se/internal/module"
 )
 
 // disconnects is the subject of the server's disconnect events, for every account.
@@ -63,20 +64,11 @@ func serveClaims(s *server.Server, nc *nats.Conn, sys string) (stop func(), err 
 			stop()
 		}
 	}()
-	t := newTally()
-	publish := func(c counted) { _ = nc.Publish(c.subject, c.data) }
+	t := newTally(func(subject string, data []byte) { _ = nc.Publish(subject, data) })
 	for _, subj := range claimSubjects() {
 		x, err := nc.Subscribe(subj, func(m *nats.Msg) {
-			var who server.ClientInfo
-			holder := ""
-			if m.Header != nil && json.Unmarshal([]byte(m.Header.Get(server.ClientInfoHdr)), &who) == nil {
-				holder = holderOf(&who)
-			}
-			reply, changed := t.answer(m.Subject, m.Data, holder)
-			_ = m.Respond(reply)
-			if changed != nil {
-				publish(*changed)
-			}
+			who := module.From[server.ClientInfo]([]byte(m.Header.Get(server.ClientInfoHdr)))
+			_ = m.Respond(t.answer(m.Subject, m.Data, holderOf(&who)))
 		})
 		if err != nil {
 			return nil, err
@@ -89,13 +81,8 @@ func serveClaims(s *server.Server, nc *nats.Conn, sys string) (stop func(), err 
 	}
 	ends = append(ends, sc.Close)
 	if _, err := sc.Subscribe(disconnects, func(m *nats.Msg) {
-		var e server.DisconnectEventMsg
-		if json.Unmarshal(m.Data, &e) != nil {
-			return
-		}
-		for _, c := range t.drop(holderOf(&e.Client)) {
-			publish(c)
-		}
+		e := module.From[server.DisconnectEventMsg](m.Data)
+		t.drop(holderOf(&e.Client))
 	}); err != nil {
 		return nil, err
 	}

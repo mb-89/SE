@@ -9,6 +9,7 @@ import (
 	"sync"
 
 	"se/internal/errid"
+	"se/internal/module"
 	"se/internal/msg"
 )
 
@@ -18,11 +19,10 @@ type book map[string]string
 
 // loadBook reads a book; an empty book when b is empty or broken.
 func loadBook(b []byte) book {
-	k := book{}
-	if json.Unmarshal(b, &k) != nil || k == nil {
-		return book{}
+	if k := module.From[book](b); k != nil {
+		return k
 	}
-	return k
+	return book{}
 }
 
 // bytes gives the book as JSON.
@@ -52,17 +52,12 @@ type registerAsk struct {
 	Wait      string `json:"wait,omitempty"`    // how long the client can wait for the module host
 }
 
-// askOf reads an ask on hub.register. What does not read stays empty.
-func askOf(ask []byte) (a registerAsk) {
-	_ = json.Unmarshal(ask, &a)
-	return a
-}
+// askOf reads an ask on hub.register; an empty one when it does not read.
+func askOf(ask []byte) registerAsk { return module.From[registerAsk](ask) }
 
 // tokenIn gives the token in a reply on hub.register; "" for a refusal.
 func tokenIn(reply []byte) string {
-	var r msg.Reply
-	_ = json.Unmarshal(reply, &r)
-	token, _ := r.Answer.(string)
+	token, _ := module.From[msg.Reply](reply).Answer.(string)
 	return token
 }
 
@@ -71,7 +66,7 @@ func tokenIn(reply []byte) string {
 func (k book) register(ask []byte, newToken func() string) (reply []byte, changed bool) {
 	ws := askOf(ask).Workspace
 	if ws == "" {
-		return refusedReply(refused(errid.HubAskInvalid, "the ask on "+registerSubject+" names no workspace",
+		return refusedReply(msg.Refuse(errid.HubAskInvalid, "the ask on "+registerSubject+" names no workspace",
 			`an ask {"workspace": "<the workspace's folder>"}`, "send the workspace's folder")), false
 	}
 	t, ok := k[ws]

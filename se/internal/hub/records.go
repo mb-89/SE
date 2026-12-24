@@ -8,6 +8,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/module"
+	"se/internal/msg"
 )
 
 // The hub's side of the records of a workspace (sio.Recorder, LOG1.4): only the daemon reaches the disk of JetStream, so a
@@ -16,7 +17,7 @@ import (
 // Bucket opens the bucket of n on the disk of the workspace.
 func (k keptBus) Bucket(_ string, n sio.RecordNames) (sio.Bucket, error) {
 	if strings.HasPrefix(n.Bucket, BucketName("")) {
-		return nil, refused(errid.HubNameUnbound, "a module asked for the bucket "+n.Bucket+" of the values", "a module keeps its records in a bucket of its own",
+		return nil, msg.Refuse(errid.HubNameUnbound, "a module asked for the bucket "+n.Bucket+" of the values", "a module keeps its records in a bucket of its own",
 			"write a value through its port")
 	}
 	return k.b.conn.Bucket(n.Bucket, File)

@@ -116,16 +116,14 @@ func newForward(conn Conn, h Host, modules []string) (*forward, error) {
 			return nil
 		},
 		module.FindingSubject: func(b []byte) []byte {
-			var x msg.Finding
-			if json.Unmarshal(b, &x) == nil && x.ID != "" {
+			if x := module.From[msg.Finding](b); x.ID != "" {
 				h.Finding(x)
 			}
 			return nil
 		},
 		module.ClearSubject: func(b []byte) []byte { h.Clear(string(b)); return nil },
 		module.SessionSubject: func(b []byte) []byte {
-			var s module.Session
-			if json.Unmarshal(b, &s) == nil && s.ID != "" {
+			if s := module.From[module.Session](b); s.ID != "" {
 				h.Session(s.ID, s.Open)
 			}
 			return []byte("{}")
@@ -159,15 +157,11 @@ func (f *forward) list() []module.Opened {
 
 // openTop opens the workspace of the top folder the ask names.
 func (f *forward) openTop(b []byte) []byte {
-	var o module.Opened
-	if json.Unmarshal(b, &o) != nil || o.Top == "" {
-		return mustJSON(module.Opened{})
+	top := module.From[module.Opened](b).Top
+	if h, ok := f.host.Workspace(top); ok && top != "" {
+		return mustJSON((&place{top: top, h: h}).opened())
 	}
-	h, ok := f.host.Workspace(o.Top)
-	if !ok {
-		return mustJSON(module.Opened{})
-	}
-	return mustJSON((&place{top: o.Top, h: h}).opened())
+	return mustJSON(module.Opened{})
 }
 
 // opened names the workspace to the module host, with the requests of its contracts that wait longer or run beside each other.
@@ -253,7 +247,7 @@ func (f *forward) do(op, ws string, o module.Op, h sio.Hub) (r module.OpReply, e
 		// Whoever asked may take the refusal for "no answer", so the person hears of the fault too.
 		f.host.Finding(faultFinding(string(errid.HubModuleOther), o.Instance, "warning",
 			"a part of the module host asked for "+o.Name+" as the module "+o.Instance+", which does not run there"))
-		return r, refused(errid.HubModuleOther, "the module host runs no module "+o.Instance,
+		return r, msg.Refuse(errid.HubModuleOther, "the module host runs no module "+o.Instance,
 			"a forwarded operation acts as a module of the module host: "+strings.Join(f.modules, ", "),
 			"open the port of a module that the module host runs, or give the module a part (module.yaml part: true)")
 	}

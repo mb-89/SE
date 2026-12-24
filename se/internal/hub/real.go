@@ -230,9 +230,7 @@ func (r Real) Dial(url, token string) (Conn, error) {
 }
 
 func dial(url, token string, o ...nats.Option) (Conn, error) {
-	ended := make(chan struct{})
-	nc, err := nats.Connect(url, append(o, nats.Token(token), nats.NoReconnect(),
-		nats.ClosedHandler(func(*nats.Conn) { close(ended) }))...)
+	nc, ended, err := module.Connect(url, token, o...)
 	if err != nil {
 		if errors.Is(err, nats.ErrAuthorization) || strings.Contains(strings.ToLower(err.Error()), "authorization") {
 			return nil, ErrUnknownToken

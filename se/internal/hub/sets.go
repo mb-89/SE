@@ -16,6 +16,7 @@ import (
 
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/module"
 	"se/internal/msg"
 )
 
@@ -44,7 +45,7 @@ func grouped(name string, n msg.Name) error {
 	if n.Group != "" {
 		return nil
 	}
-	return refused(errid.HubSetWhole, name+" is no set in groups", "a set whose contract in "+msg.Contracts+" names a group",
+	return msg.Refuse(errid.HubSetWhole, name+" is no set in groups", "a set whose contract in "+msg.Contracts+" names a group",
 		"read or write the whole value")
 }
 
@@ -91,7 +92,7 @@ func (p *port) untilWritten(name string, write func(h head, rev uint64) error) e
 			last, same = rev, 1
 		}
 		if same == sameTries {
-			return refused(errid.HubValuesWrite, "the hub refuses each write of "+name+", which nobody else writes",
+			return msg.Refuse(errid.HubValuesWrite, "the hub refuses each write of "+name+", which nobody else writes",
 				"the hub takes a write of a set that is as its writer read it",
 				"run the command again; if the refusal stays, report this text as a fault of SE")
 		}
@@ -113,7 +114,7 @@ func (p *port) changeOnce(name string, n msg.Name, groups []string, fn func([]ms
 	for _, m := range ms {
 		g := msg.Field(m, n.Group)
 		if len(next[g]) == 0 && len(groups) > 0 && !slices.Contains(groups, g) {
-			return refused(errid.HubSetGroup, fmt.Sprintf("a change of %s gives a member of the group %q, which it did not name", name, g),
+			return msg.Refuse(errid.HubSetGroup, fmt.Sprintf("a change of %s gives a member of the group %q, which it did not name", name, g),
 				"a change gives members of the groups it names only", "name the group in the change")
 		}
 		next[g] = append(next[g], m)
@@ -251,11 +252,7 @@ func (p *port) tally(name string, n msg.Name) (map[string]int, error) {
 }
 
 // headIn gives the head in the entry data; one with no counts for a seed entry.
-func headIn(data []byte) head {
-	var h head
-	_ = json.Unmarshal(data, &h) // no head: no writer
-	return h
-}
+func headIn(data []byte) head { return module.From[head](data) }
 
 // members gives the members of the set name by group: of the groups given, or of every group for none.
 func (p *port) members(name string, n msg.Name, groups []string) (map[string][]msg.Message, error) {

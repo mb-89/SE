@@ -12,7 +12,6 @@ package hub
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"slices"
 	"sync"
@@ -22,6 +21,7 @@ import (
 
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/module"
 	"se/internal/msg"
 )
 
@@ -37,7 +37,7 @@ var (
 
 // leavesReply is the reply of a hub that leaves.
 func leavesReply() []byte {
-	return refusedReply(refused(errid.HubLeaves, "the hub leaves its place to a new one", "the new hub answers in a moment",
+	return refusedReply(msg.Refuse(errid.HubLeaves, "the hub leaves its place to a new one", "the new hub answers in a moment",
 		"run the command again"))
 }
 
@@ -46,8 +46,8 @@ func leaves(raw []byte) bool {
 	if !bytes.Contains(raw, []byte(errid.HubLeaves.String())) {
 		return false
 	}
-	var r msg.Reply
-	return json.Unmarshal(raw, &r) == nil && r.Refused != nil && r.Refused.ID == errid.HubLeaves
+	r := module.From[msg.Reply](raw)
+	return r.Refused != nil && r.Refused.ID == errid.HubLeaves
 }
 
 // leaveWait is how long a hub that leaves works on the asks it took: a hook waits 2 s in all.

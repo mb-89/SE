@@ -25,6 +25,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/module"
 	"se/internal/msg"
 	"se/internal/msg/contract"
 	"se/internal/resolve"
@@ -79,7 +80,7 @@ func With(in resolve.Installed) (Contracts, error) {
 		try := good
 		try.Modules = append(slices.Clone(good.Modules), m)
 		if _, err := joined(try); err != nil {
-			good = good.Without(m.Element, refused(errid.HubModuleUnfit, "the module "+m.Element+" does not fit: "+why(err),
+			good = good.Without(m.Element, msg.Refuse(errid.HubModuleUnfit, "the module "+m.Element+" does not fit: "+why(err),
 				"the contract.cue and the ports of a module fit SE and the other modules", "correct the module, or remove its folder; until then SE runs without it"))
 			continue
 		}
@@ -262,7 +263,7 @@ func prepare(clock sio.Clock, workspace string, c Contracts, o Options) (*Bus, e
 		lacks = "compiled contracts"
 	}
 	if c.Checker == nil || w == nil {
-		return nil, refused(errid.HubContractsNone, "the bus has no "+lacks,
+		return nil, msg.Refuse(errid.HubContractsNone, "the bus has no "+lacks,
 			"every bus is opened with the contracts of hub.Embedded", "open the bus with hub.Embedded()")
 	}
 	names, err := c.Checker.Names()
@@ -297,7 +298,7 @@ func (b *Bus) connect(conn Conn) (*Bus, error) {
 	}
 	if err != nil {
 		conn.Close()
-		return nil, refused(errid.HubValuesClosed, "the hub's value bucket of "+b.workspace+" cannot be opened: "+err.Error(),
+		return nil, msg.Refuse(errid.HubValuesClosed, "the hub's value bucket of "+b.workspace+" cannot be opened: "+err.Error(),
 			"the hub keeps the values of each workspace in a bucket", "run the command again: se starts or joins the hub")
 	}
 	b.conn, b.values = conn, bk
@@ -329,7 +330,7 @@ func (b *Bus) Workspace() string { return b.workspace }
 func (b *Bus) Raw(name string, data []byte) ([]byte, error) {
 	n, ok := b.names[name]
 	if !ok || n.Kind != msg.KindRequest {
-		return nil, refused(errid.HubNameUnknown, "no standard request "+name, "a request of "+msg.Contracts,
+		return nil, msg.Refuse(errid.HubNameUnknown, "no standard request "+name, "a request of "+msg.Contracts,
 			"use a request that contracts.cue defines")
 	}
 	subject, err := Subject(b.workspace, name)
@@ -348,7 +349,7 @@ func (b *Bus) Close() {
 // Port gives the port of instance, a module of the plan.
 func (b *Bus) Port(instance string) (sio.HubPort, error) {
 	if !slices.Contains(b.wiring.Instances(), instance) {
-		return nil, refused(errid.HubModuleUnknown, "no instance "+instance+" in the wiring",
+		return nil, msg.Refuse(errid.HubModuleUnknown, "no instance "+instance+" in the wiring",
 			"an element opens its port by its module name: "+strings.Join(b.wiring.Instances(), ", "),
 			"use the module name of the element, or add the module to the project")
 	}
@@ -366,11 +367,11 @@ type port struct {
 func (p *port) role(name, kind string, lead bool) (msg.Name, string, error) {
 	n, ok := p.b.names.Of(name)
 	if !ok {
-		return n, "", refused(errid.HubNameUnknown, "no standard name "+name, "a name of "+msg.Contracts,
+		return n, "", msg.Refuse(errid.HubNameUnknown, "no standard name "+name, "a name of "+msg.Contracts,
 			"use a name that contracts.cue defines")
 	}
 	if n.Kind != kind {
-		return n, "", refused(errid.HubNameKind, name+" is a "+n.Kind+", not a "+kind, "a "+kind+" name for this operation",
+		return n, "", msg.Refuse(errid.HubNameKind, name+" is a "+n.Kind+", not a "+kind, "a "+kind+" name for this operation",
 			"use the operation of a "+n.Kind)
 	}
 	leads, follows := "writes", "reads"
@@ -379,7 +380,7 @@ func (p *port) role(name, kind string, lead bool) (msg.Name, string, error) {
 	}
 	family, subject := msg.IsFamily(name), ""
 	if family && lead {
-		return n, "", refused(errid.HubNameFamily, p.instance+" writes the family "+name, "a writer writes one member of a family",
+		return n, "", msg.Refuse(errid.HubNameFamily, p.instance+" writes the family "+name, "a writer writes one member of a family",
 			"write the member of "+name+" that its module.yaml binds to "+p.instance)
 	}
 	if !family { // a family has no subject: its members have
@@ -390,7 +391,7 @@ func (p *port) role(name, kind string, lead bool) (msg.Name, string, error) {
 		l, _ := p.b.wiring.Lead(name)
 		switch {
 		case lead && l.Instance != p.instance:
-			return n, "", refused(errid.HubNameLead, p.instance+" "+leads+" "+name+", but the wiring names "+l.Instance,
+			return n, "", msg.Refuse(errid.HubNameLead, p.instance+" "+leads+" "+name+", but the wiring names "+l.Instance,
 				"only "+l.Instance+" "+leads+" "+name+" (one lead per name)",
 				"bind a port of "+p.instance+" to "+name+" in its module.yaml in place of "+l.String())
 		case lead, kind == msg.KindValue && l.Instance == p.instance: // a writer reads its own value back: a set is read, merged and written (CK1.5)
@@ -398,7 +399,7 @@ func (p *port) role(name, kind string, lead bool) (msg.Name, string, error) {
 		}
 	}
 	if !slices.ContainsFunc(p.b.wiring.Readers(name), func(r msg.PortRef) bool { return r.Instance == p.instance }) {
-		return n, "", refused(errid.HubNameUnbound, p.instance+" "+follows+" "+name+", but no port of "+p.instance+" is bound to it",
+		return n, "", msg.Refuse(errid.HubNameUnbound, p.instance+" "+follows+" "+name+", but no port of "+p.instance+" is bound to it",
 			"an instance "+follows+" only the names its ports are bound to in its module.yaml",
 			"bind a port of "+p.instance+" to "+name+" in its module.yaml")
 	}
@@ -430,7 +431,7 @@ func (p *port) list(name, typ string, ms []msg.Message, single, answer bool) ([]
 	parts := make([][]byte, 0, len(ms))
 	for _, m := range ms {
 		if got := msg.NameOf(m); got != typ {
-			return nil, refused(errid.HubMessageType, fmt.Sprintf("%s sends a %s message on %s", p.instance, got, name),
+			return nil, msg.Refuse(errid.HubMessageType, fmt.Sprintf("%s sends a %s message on %s", p.instance, got, name),
 				fmt.Sprintf("%s carries %s messages", name, typ), "send a "+typ+" message on "+name)
 		}
 		b, err := p.stamp(m, answer)
@@ -444,7 +445,7 @@ func (p *port) list(name, typ string, ms []msg.Message, single, answer bool) ([]
 		out = parts[0]
 	}
 	if len(out) > maxBody {
-		return nil, refused(errid.HubMessageSize, fmt.Sprintf("the message on %s has %d bytes", name, len(out)),
+		return nil, msg.Refuse(errid.HubMessageSize, fmt.Sprintf("the message on %s has %d bytes", name, len(out)),
 			fmt.Sprintf("a message of at most %d bytes", maxBody), "send less on "+name+", or split the value")
 	}
 	return out, nil
@@ -577,7 +578,7 @@ func (p *port) each(name string, one func(member string) (sio.Value, error)) (si
 func (p *port) value(name string, n msg.Name, groups ...string) (sio.Value, error) {
 	data, _, err := p.b.values.Get(name)
 	if errors.Is(err, sio.ErrNoKey) {
-		return sio.Value{}, refused(errid.HubValuesNone, "the hub's bucket holds no entry of "+name,
+		return sio.Value{}, msg.Refuse(errid.HubValuesNone, "the hub's bucket holds no entry of "+name,
 			"the bus seeds every value of "+msg.Contracts+" when it opens",
 			"run the command again: a newer se may have reset the values")
 	}
@@ -598,7 +599,7 @@ func (p *port) value(name string, n msg.Name, groups ...string) (sio.Value, erro
 			Default json.RawMessage `json:"default"`
 		}
 		if err := json.Unmarshal(data, &e); err != nil {
-			return sio.Value{}, refused(errid.HubValuesBroken, "the hub's entry of "+name+" is no value: "+err.Error(),
+			return sio.Value{}, msg.Refuse(errid.HubValuesBroken, "the hub's entry of "+name+" is no value: "+err.Error(),
 				"a written list of messages or a seeded default", "run the command again with the same se on both sides")
 		}
 		return p.b.defaultValue(name, n.Type, e.Default)
@@ -694,7 +695,7 @@ func (p *port) Call(name string, ask msg.Message) ([]msg.Message, error) {
 			cause = "the responder of " + name + " did not answer: " + err.Error() + "; it may still do the request"
 			first = "look whether the change is there; if not, "
 		}
-		return nil, refused(errid.HubUnanswered, cause, lead.Instance+" answers "+name+" while se runs",
+		return nil, msg.Refuse(errid.HubUnanswered, cause, lead.Instance+" answers "+name+" while se runs",
 			first+"run the command again; if it fails again, run RUNME setup install, which starts a new hub")
 	}
 	return p.b.reply(name, n.Answers, raw)
@@ -727,7 +728,7 @@ func (p *port) Answer(name string, fn func(ask msg.Message) ([]msg.Message, erro
 	}
 	b.mu.Unlock()
 	if twice {
-		return nil, refused(errid.HubResponderTwice, p.instance+" answers "+name+" twice", "one responder per request",
+		return nil, msg.Refuse(errid.HubResponderTwice, p.instance+" answers "+name+" twice", "one responder per request",
 			"stop the first responder before a second one answers")
 	}
 	var one sync.Mutex // the asks of this process come one after the other, as those of the hub do
@@ -750,7 +751,7 @@ func (p *port) Answer(name string, fn func(ask msg.Message) ([]msg.Message, erro
 	if err != nil {
 		forget()
 		if errors.Is(err, errNoServer) {
-			return nil, refused(errid.HubNameClient, "the hub does not let this connection answer "+name,
+			return nil, msg.Refuse(errid.HubNameClient, "the hub does not let this connection answer "+name,
 				"the hub answers for the modules that it runs; a command only asks",
 				"answer "+name+" in a part of the module "+p.instance)
 		}
@@ -789,15 +790,15 @@ func (p *port) respond(name string, n msg.Name, fn func(msg.Message) ([]msg.Mess
 
 // lost is the refusal when the connection to the hub fails. A client then starts or joins the hub again (H9).
 func (p *port) lost(err error) error {
-	return refused(errid.HubConnection, "the connection to the hub failed: "+err.Error(), "the hub answers while se runs",
+	return msg.Refuse(errid.HubConnection, "the connection to the hub failed: "+err.Error(), "the hub answers while se runs",
 		"run the command again: se starts or joins the hub")
 }
 
 // defaultValue gives the value of a seed entry: the default raw of contracts.json, not provided (HUB1.2 R3).
 func (b *Bus) defaultValue(name, typ string, raw json.RawMessage) (sio.Value, error) {
 	v := sio.Value{Name: name}
-	var shape map[string]json.RawMessage
-	if err := json.Unmarshal(raw, &shape); err != nil || len(shape) == 0 {
+	shape := module.From[map[string]json.RawMessage](raw)
+	if len(shape) == 0 {
 		return v, nil // #Empty, or no default
 	}
 	if v.Unknown = unknown(raw); v.Unknown {
@@ -824,19 +825,19 @@ func (b *Bus) defaultValue(name, typ string, raw json.RawMessage) (sio.Value, er
 
 // unknown says whether the default raw of a value is #Unknown.
 func unknown(raw json.RawMessage) bool {
-	var u map[string]bool
-	return json.Unmarshal(raw, &u) == nil && len(u) == 1 && u["unknown"]
+	u := module.From[map[string]bool](raw)
+	return len(u) == 1 && u["unknown"]
 }
 
 // brokenReply is the refusal of a reply on name that does not read.
 func brokenReply(name string, err error) *msg.Refusal {
-	return refused(errid.HubReplyBroken, "the reply on "+name+" is not a reply: "+err.Error(),
+	return msg.Refuse(errid.HubReplyBroken, "the reply on "+name+" is not a reply: "+err.Error(),
 		`{"answer": …} or {"refused": …}`, "update se on both sides")
 }
 
 // brokenDefault is the refusal of a value of the contracts that does not read.
 func brokenDefault(name string, err error) *msg.Refusal {
-	return refused(errid.HubDefaultBroken, "the default of "+name+" does not read: "+err.Error(),
+	return msg.Refuse(errid.HubDefaultBroken, "the default of "+name+" does not read: "+err.Error(),
 		"a default of "+msg.Contracts+" that its type takes", "update se")
 }
 
@@ -909,7 +910,7 @@ func asRefusal(err error, name, instance string) *msg.Refusal {
 	if errors.As(err, &r) {
 		return r
 	}
-	return refused(errid.HubResponderFailed, instance+" failed to answer "+name+": "+err.Error(),
+	return msg.Refuse(errid.HubResponderFailed, instance+" failed to answer "+name+": "+err.Error(),
 		"the responder of "+name+" answers, or refuses with cause, expectation and remedy",
 		"fix the fault the cause names, then ask again")
 }
@@ -994,7 +995,7 @@ func OpenSE(m Machine, clock sio.Clock, env map[string]string, top string, c Con
 	}
 	ws := cmp.Or(env[WorkspaceEnv], Workspace(top))
 	if _, err := Subject(ws, "a/b"); err != nil {
-		return nil, refused(errid.HubWorkspaceInvalid, "the workspace in "+WorkspaceEnv+" is not a workspace: "+err.Error(),
+		return nil, msg.Refuse(errid.HubWorkspaceInvalid, "the workspace in "+WorkspaceEnv+" is not a workspace: "+err.Error(),
 			"se gives its programs the workspace name and its token", "start this program from se")
 	}
 	if Off(env) {

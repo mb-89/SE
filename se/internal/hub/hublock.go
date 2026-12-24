@@ -22,11 +22,11 @@ type TryLock func(path string) (unlock func(), held bool, err error)
 func lockHub(try TryLock, dir string) (func(), error) {
 	unlock, held, err := try(filepath.Join(dir, lockFile))
 	if held {
-		return nil, refused(errid.HubRuns, "another hub runs in "+dir, "one hub per machine and runtime folder",
+		return nil, msg.Refuse(errid.HubRuns, "another hub runs in "+dir, "one hub per machine and runtime folder",
 			"use the hub that runs; stop its process first to start a new one")
 	}
 	if err != nil {
-		return nil, refused(errid.HubLock, "the hub lock in "+dir+" cannot be taken: "+err.Error(),
+		return nil, msg.Refuse(errid.HubLock, "the hub lock in "+dir+" cannot be taken: "+err.Error(),
 			"se can write its runtime folder", "check that the runtime folder of se belongs to you and has room")
 	}
 	return unlock, nil

@@ -205,7 +205,7 @@ func (s *Supervisor) start(m *mod) {
 	p, err := s.c.Procs.Start(m.comp.Program, m.comp.Args, env, func(code int, text string) { s.exited(m, r, code, text) })
 	if err != nil {
 		m.run = nil
-		m.refusal = refused(errid.HubModuleStart, m.comp.Name+" "+m.comp.Version+" does not start: "+err.Error(),
+		m.refusal = msg.Refuse(errid.HubModuleStart, m.comp.Name+" "+m.comp.Version+" does not start: "+err.Error(),
 			"the program of each installed module runs", "run the installer again to repair "+m.comp.Name)
 		r.settled()
 		close(r.gone)
@@ -270,7 +270,7 @@ func (s *Supervisor) hello(m *mod, b []byte) {
 	if err != nil {
 		said = "a hello the hub cannot read (" + err.Error() + ")"
 	}
-	m.refusal = refused(errid.HubModuleHello, fmt.Sprintf("%s %s said hello with %s; the hub speaks protocol %d and the install "+
+	m.refusal = msg.Refuse(errid.HubModuleHello, fmt.Sprintf("%s %s said hello with %s; the hub speaks protocol %d and the install "+
 		"record names %s", m.comp.Name, m.comp.Version, said, module.Protocol, strings.Join(want, ", ")),
 		"a module program says the protocol of the hub and the names of its entry in "+RecordFile,
 		"run the installer again to repair "+m.comp.Name)
@@ -348,7 +348,7 @@ func (s *Supervisor) Register(workspace, account, modules string) error {
 		if record, err = s.c.Read(filepath.Join(modules, RecordFile)); errors.Is(err, fs.ErrNotExist) || errors.Is(err, sio.ErrNotFound) {
 			record = nil
 		} else if err != nil {
-			return refused(errid.HubModulesNone, "the record of the workspace's module folder "+modules+" cannot be read: "+err.Error(),
+			return msg.Refuse(errid.HubModulesNone, "the record of the workspace's module folder "+modules+" cannot be read: "+err.Error(),
 				"a workspace in editable mode names a folder with the install record of its own builds",
 				"RUNME setup install in the project builds its modules again")
 		}
@@ -374,7 +374,7 @@ func (s *Supervisor) Register(workspace, account, modules string) error {
 	if len(record) > 0 {
 		own, err := ReadRecord(record)
 		if err != nil {
-			return refused(errid.HubModulesBroken, "the record of "+modules+" is broken: "+err.Error(),
+			return msg.Refuse(errid.HubModulesBroken, "the record of "+modules+" is broken: "+err.Error(),
 				"an install record as the installer writes it", "RUNME setup install in the project builds its modules again")
 		}
 		for _, c := range own.Components {
@@ -494,7 +494,7 @@ func (s *Supervisor) unused(old *wsState) (out []*mod) {
 // module is disabled, starting, broken, or stopped while it answered (S5, S11, S12, S13).
 func (s *Supervisor) forward(workspace, name string, comp Component, m *mod, ask []byte) []byte {
 	if m == nil {
-		return refusedReply(refused(errid.HubModuleDisabled, comp.Name+" is disabled", "an installed, enabled module answers its names",
+		return refusedReply(msg.Refuse(errid.HubModuleDisabled, comp.Name+" is disabled", "an installed, enabled module answers its names",
 			"enable "+comp.Name+", or install it"))
 	}
 	r, no := s.running(m)
@@ -531,7 +531,7 @@ func (s *Supervisor) running(m *mod) (*run, *msg.Refusal) {
 	case m.refusal != nil:
 		return nil, m.refusal
 	case m.broken && s.c.Clock.Now().Before(m.next):
-		return nil, refused(errid.HubModuleBroken, fmt.Sprintf("%s is broken: it failed %d times within a minute; last exit: %s", m.comp.Name,
+		return nil, msg.Refuse(errid.HubModuleBroken, fmt.Sprintf("%s is broken: it failed %d times within a minute; last exit: %s", m.comp.Name,
 			len(m.faults), m.lastExit), "a module runs until the hub stops it",
 			"ask again in a minute; if it fails again, run the installer again to repair "+m.comp.Name)
 	case m.run == nil:
@@ -553,13 +553,13 @@ func (s *Supervisor) greeted(m *mod, r *run) *msg.Refusal {
 // starting is the refusal of a module that has not said hello: ask again in its last start time, rounded up (s.mu held).
 func (m *mod) starting() *msg.Refusal {
 	n := max(int(math.Ceil(m.lastStart.Seconds())), 1)
-	return refused(errid.HubModuleStarting, fmt.Sprintf("%s is starting, ask again in %d s", m.comp.Name, n),
+	return msg.Refuse(errid.HubModuleStarting, fmt.Sprintf("%s is starting, ask again in %d s", m.comp.Name, n),
 		"the hub answers at once; a module answers once it has said hello", fmt.Sprintf("ask again in %d s", n))
 }
 
 // stoppedRefusal is the refusal of a module whose process ended with an ask that it had.
 func stoppedRefusal(who string) *msg.Refusal {
-	return refused(errid.HubModuleStopped, who+" stopped while it answered; ask again", "a module answers each ask it takes",
+	return msg.Refuse(errid.HubModuleStopped, who+" stopped while it answered; ask again", "a module answers each ask it takes",
 		"ask again; the hub starts "+who+" again")
 }
 

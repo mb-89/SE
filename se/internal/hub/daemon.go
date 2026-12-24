@@ -37,7 +37,7 @@ const hostVersion = "1.0.0"
 func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record string, parts ...Part) (end error) {
 	defer func() { // what stops the hub reaches the person as an error of SE, and not as a word of Go
 		if r := (*msg.Refusal)(nil); end != nil && !HandsOver(end) && !errors.As(end, &r) {
-			end = refused(errid.HubStartFailed, "the hub does not run: "+end.Error(), "the hub of this machine runs while se is used",
+			end = msg.Refuse(errid.HubStartFailed, "the hub does not run: "+end.Error(), "the hub of this machine runs while se is used",
 				"do what the cause says; se status starts the hub again")
 		}
 	}()
@@ -173,16 +173,14 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	}
 	sup.Start()
 	ph.register = func(data []byte) []byte {
-		return a.register(data, func(changed bool) error {
+		return a.register(data, func(changed bool) (err error) {
 			if changed {
-				if err := files.Write(bookFile, a.book.bytes(), owner); err != nil {
-					return err
-				}
+				err = files.Write(bookFile, a.book.bytes(), owner)
 			}
-			if ws := askOf(data).Workspace; ws != "" {
-				return a.values(ws)
+			if ws := askOf(data).Workspace; ws != "" && err == nil {
+				err = a.values(ws)
 			}
-			return nil
+			return err
 		}, sup)
 	}
 	ph.starts.each(servicesPart(d.Version, sup))

@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"se/internal/errid"
+	"se/internal/module"
 	"se/internal/msg"
 )
 
@@ -54,75 +55,64 @@ type countAnswer struct {
 
 // tally is the count of every resource: resource -> holders. The hub keeps it; one tally per hub.
 type tally struct {
+	tell func(subject string, data []byte) // publishes a count that changed
 	mu   sync.Mutex
 	held map[string]map[string]bool
 }
 
-func newTally() *tally { return &tally{held: map[string]map[string]bool{}} }
-
-// counted is a count to publish: the resource's CountSubject and the message on it.
-type counted struct {
-	subject string
-	data    []byte
+func newTally(tell func(subject string, data []byte)) *tally {
+	return &tally{tell: tell, held: map[string]map[string]bool{}}
 }
 
-// countOf gives the count c to publish on its resource's CountSubject.
-func countOf(c countAnswer) counted { return counted{CountSubject(c.Resource), mustJSON(c)} }
-
-// answer answers one request of the claims from holder. It gives the reply and, when the count changed, the count
-// to publish.
-func (t *tally) answer(subject string, data []byte, holder string) (reply []byte, changed *counted) {
-	var a claimAsk
-	if err := json.Unmarshal(data, &a); err != nil || a.Resource == "" {
-		return refusedReply(refused(errid.HubAskInvalid, "the ask on "+subject+" names no resource",
-			`an ask {"resource": "<the resource>", "by": "<the instance>"}`, "send the resource that you use")), nil
+// answer answers one request of the claims from holder.
+func (t *tally) answer(subject string, data []byte, holder string) []byte {
+	resource := module.From[claimAsk](data).Resource
+	if resource == "" {
+		return refusedReply(msg.Refuse(errid.HubAskInvalid, "the ask on "+subject+" names no resource",
+			`an ask {"resource": "<the resource>", "by": "<the instance>"}`, "send the resource that you use"))
 	}
 	if holder == "" {
-		return refusedReply(refused(errid.HubClaimUnknown, "the hub cannot tell who asks on "+subject,
-			"a claim comes from a workspace connection, which the hub knows", "claim from a workspace connection")), nil
+		return refusedReply(msg.Refuse(errid.HubClaimUnknown, "the hub cannot tell who asks on "+subject,
+			"a claim comes from a workspace connection, which the hub knows", "claim from a workspace connection"))
 	}
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	hs := t.held[a.Resource]
-	before := len(hs)
-	switch subject {
-	case claimSubject:
-		if hs == nil {
-			hs = map[string]bool{}
-			t.held[a.Resource] = hs
+	return mustJSON(msg.Reply{Answer: t.change(resource, func(holders map[string]bool) {
+		switch subject {
+		case claimSubject:
+			holders[holder] = true
+		case releaseSubject:
+			delete(holders, holder)
 		}
-		hs[holder] = true
-	case releaseSubject:
-		delete(hs, holder)
-		if len(hs) == 0 {
-			delete(t.held, a.Resource)
-		}
-	}
-	c := countAnswer{Resource: a.Resource, Count: len(t.held[a.Resource])}
-	reply = mustJSON(msg.Reply{Answer: c})
-	if c.Count != before {
-		x := countOf(c)
-		changed = &x
-	}
-	return reply, changed
+	})})
 }
 
-// drop removes every claim of holder, as when its connection ends. It gives the counts to publish.
-func (t *tally) drop(holder string) []counted {
+// change lets fn change the holders of resource, and tells their count when it is another one then.
+func (t *tally) change(resource string, fn func(holders map[string]bool)) countAnswer {
 	t.mu.Lock()
-	defer t.mu.Unlock()
-	var out []counted
-	for r, hs := range t.held {
-		if !hs[holder] {
-			continue
-		}
-		delete(hs, holder)
-		if len(hs) == 0 {
-			delete(t.held, r)
-		}
-		out = append(out, countOf(countAnswer{Resource: r, Count: len(hs)}))
+	holders := t.held[resource]
+	if holders == nil {
+		holders = map[string]bool{}
 	}
-	return out
+	before := len(holders)
+	fn(holders)
+	if t.held[resource] = holders; len(holders) == 0 {
+		delete(t.held, resource)
+	}
+	c := countAnswer{Resource: resource, Count: len(holders)}
+	t.mu.Unlock()
+	if c.Count != before {
+		t.tell(CountSubject(resource), mustJSON(c))
+	}
+	return c
+}
+
+// drop removes every claim of holder, as when its connection ends.
+func (t *tally) drop(holder string) {
+	t.mu.Lock()
+	resources := slices.Sorted(maps.Keys(t.held))
+	t.mu.Unlock()
+	for _, resource := range resources {
+		t.change(resource, func(holders map[string]bool) { delete(holders, holder) })
+	}
 }
 
 // Claims is the claims client of one connection. It keeps the resources it holds, so that it can claim them again
@@ -179,8 +169,7 @@ func (c *Claims) Count(resource string) (int, error) { return c.ask(countSubject
 // for 0 (HUB1.4's drain of an old module version).
 func (c *Claims) Watch(resource string, fn func(count int)) (stop func(), err error) {
 	stop, err = c.conn.Subscribe(CountSubject(resource), func(data []byte) []byte {
-		var a countAnswer
-		if json.Unmarshal(data, &a) == nil && a.Resource == resource {
+		if a := module.From[countAnswer](data); a.Resource == resource {
 			fn(a.Count)
 		}
 		return nil
@@ -209,7 +198,7 @@ func (c *Claims) again() {
 func (c *Claims) ask(subject, resource string) (int, error) {
 	data, err := c.conn.Request(subject, mustJSON(claimAsk{Resource: resource, By: c.by}), c.wait)
 	if err != nil {
-		return 0, refused(errid.HubClaimUnanswered, "the hub did not answer "+subject+" for "+resource+": "+err.Error(),
+		return 0, msg.Refuse(errid.HubClaimUnanswered, "the hub did not answer "+subject+" for "+resource+": "+err.Error(),
 			"the machine's hub counts the users of each resource while se runs", "run the command again: se starts a new hub")
 	}
 	var r struct {

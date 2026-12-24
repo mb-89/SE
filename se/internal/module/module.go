@@ -133,6 +133,14 @@ func workspaceOf(subject string) string {
 	return workspace
 }
 
+// From reads b as JSON; what does not read is the zero value.
+func From[T any](b []byte) (v T) {
+	if json.Unmarshal(b, &v) != nil {
+		return *new(T)
+	}
+	return v
+}
+
 // mustJSON gives v as JSON; v is a plain struct.
 func mustJSON(v any) []byte {
 	b, _ := json.Marshal(v)

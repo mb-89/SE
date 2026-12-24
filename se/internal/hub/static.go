@@ -41,7 +41,9 @@ var errStaticClosed = errors.New("the connection to the static router is closed"
 // no door, DEC-U63). se's main makes one per process and gives it to every bus in Options.Static (S3); a test
 // makes one per case.
 func NewStatic(c sio.Clock) *Static {
-	return &Static{clock: c, subs: map[string][]*sub{}, claims: newTally()}
+	s := &Static{clock: c, subs: map[string][]*sub{}}
+	s.claims = newTally(s.send)
+	return s
 }
 
 // Conn gives a new connection to the router.
@@ -111,12 +113,12 @@ func (c *memConn) subscribe(subject string, s *sub) (func(), error) {
 	if strings.ContainsAny(subject, " *>") {
 		return nil, fmt.Errorf("the static router takes no wildcard subject: %q", subject)
 	}
-	if _, err := c.subs(subject); err != nil {
-		return nil, err
-	}
 	c.r.mu.Lock()
+	defer c.r.mu.Unlock()
+	if c.closed {
+		return nil, errStaticClosed
+	}
 	c.r.subs[subject] = append(c.r.subs[subject], s)
-	c.r.mu.Unlock()
 	return func() {
 		c.r.mu.Lock()
 		defer c.r.mu.Unlock()
@@ -130,11 +132,7 @@ func (c *memConn) Request(subject string, data []byte, timeout time.Duration) ([
 		return nil, err
 	}
 	if isClaim(subject) { // the hub answers the claims, with the connection as holder
-		reply, changed := c.r.claims.answer(subject, data, c.holder())
-		if changed != nil {
-			c.r.send(changed.subject, changed.data)
-		}
-		return reply, nil
+		return c.r.claims.answer(subject, data, c.holder()), nil
 	}
 	got := make(chan []byte, 1)
 	go func() { // every subscriber gets the request, as on the real hub, and one responder
@@ -173,11 +171,7 @@ func (c *memConn) holder() string { return fmt.Sprintf("%p", c) }
 // Close ends the connection and removes its subscriptions, as the real hub does. The hub drops its claims, as on the
 // server's disconnect event.
 func (c *memConn) Close() {
-	defer func() {
-		for _, x := range c.r.claims.drop(c.holder()) {
-			c.r.send(x.subject, x.data)
-		}
-	}()
+	defer c.r.claims.drop(c.holder())
 	c.r.mu.Lock()
 	defer c.r.mu.Unlock()
 	c.closed = true

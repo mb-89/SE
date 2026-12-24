@@ -40,12 +40,18 @@ func Vars(environ []string) map[string]string {
 	return env
 }
 
+// Connect connects to the hub at url with token and with no reconnect. closed closes with the connection.
+func Connect(url, token string, o ...nats.Option) (nc *nats.Conn, closed chan struct{}, err error) {
+	closed = make(chan struct{})
+	nc, err = nats.Connect(url, append(o, nats.Token(token), nats.NoReconnect(),
+		nats.ClosedHandler(func(*nats.Conn) { close(closed) }))...)
+	return nc, closed, err
+}
+
 // Dial connects to the hub with no reconnect: the module ends when its connection closes (S15). Its names are
 // the endpoints of one micro service (S9).
 func Dial(url, token, service, version string, o ...nats.Option) (Endpoints, error) {
-	closed := make(chan struct{})
-	nc, err := nats.Connect(url, append(o, nats.Token(token), nats.NoReconnect(),
-		nats.ClosedHandler(func(*nats.Conn) { close(closed) }))...)
+	nc, closed, err := Connect(url, token, o...)
 	if err != nil {
 		return nil, err
 	}
