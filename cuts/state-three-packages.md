@@ -17,3 +17,4 @@
   `state/place` and `state/hooks` beside `state` now. No module imports a module that it did not import before, and `agent` and `work` import the small package only.
 - **`silent_test.go` looks at the two new packages too,** so no dropped error went out of its sight.
 - **How it comes back:** move the files of the two folders up, and rename the package in the callers.
+- **`pending.yaml` of `app` has the two new packages too,** in the row of the commands that name them.

@@ -130,3 +130,21 @@ func TestTheListHasEachDocumentOnce(t *testing.T) {
 		}
 	}
 }
+
+// A manifest that somebody emptied stays theirs: it gets the lines of the documents, and no head. One that is not there gets the head too.
+func TestAnEmptiedListGetsNoHead(t *testing.T) {
+	step := place.Step{Step: wstate.Step{ID: "need", Owns: []string{"docs/need.md"}}, Name: "Need and checks"}
+	for name, there := range map[string]bool{"emptied": true, "not there": false} {
+		x, tree, _ := project(t, "work")
+		_ = tree.Seed("docs/need.md", []byte("x"))
+		if there {
+			_ = tree.Seed(manifestPath, nil)
+		}
+		if _, err := list(x, []place.Step{step}, step, nil); err != nil {
+			t.Fatal(err)
+		}
+		if b, _ := tree.Read(manifestPath); strings.Contains(string(b), "title:") == there || !strings.Contains(string(b), "[[need|") {
+			t.Errorf("%s: %q", name, b)
+		}
+	}
+}

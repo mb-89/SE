@@ -231,22 +231,7 @@ func missing(f sio.Files, name string, starters []Starter, fresh bool) ([]string
 	if err != nil && !errors.Is(err, sio.ErrNotFound) {
 		return nil, err
 	}
-	have := strings.Split(keep.LF(string(old)), "\n")
-	var lack []string
-	for _, l := range resolve.BuiltinTable().Local { // the local paths of the modules' owns: (MOD1.5)
-		if !slices.Contains(have, l) {
-			lack = append(lack, l)
-		}
-	}
-	if len(lack) > 0 {
-		text := string(old)
-		if text != "" && !strings.HasSuffix(text, "\n") {
-			text += "\n"
-		}
-		text += "# files SE keeps on this machine only; do not commit them\n" + strings.Join(lack, "\n") + "\n"
-		if fresh { // a new project: no test run of it may stand in the way of a checkpoint
-			text += "# files that a build or a test run makes\n" + strings.Join(wstate.Junk(), "/\n") + "/\n"
-		}
+	if text := ignoring(string(old), resolve.BuiltinTable().Local, fresh); text != string(old) { // the local paths of the modules' owns: (MOD1.5)
 		if err := keep.Replace(f, ".gitignore", owner, old, []byte(text)); err != nil {
 			return nil, err
 		}
@@ -260,6 +245,23 @@ func missing(f sio.Files, name string, starters []Starter, fresh bool) ([]string
 		paths = append(paths, p...)
 	}
 	return paths, nil
+}
+
+// ignoring gives the .gitignore old with the lines of local that it lacks, and in a fresh project with what a test run makes too.
+func ignoring(old string, local []string, fresh bool) string {
+	have := strings.Split(keep.LF(old), "\n")
+	lack := slices.DeleteFunc(slices.Clone(local), func(l string) bool { return slices.Contains(have, l) })
+	if len(lack) == 0 {
+		return old
+	}
+	if old != "" && !strings.HasSuffix(old, "\n") {
+		old += "\n"
+	}
+	old += "# files SE keeps on this machine only; do not commit them\n" + strings.Join(lack, "\n") + "\n"
+	if fresh { // no test run of a new project may stand in the way of a checkpoint
+		old += "# files that a build or a test run makes\n" + strings.Join(wstate.Junk(), "/\n") + "/\n"
+	}
+	return old
 }
 
 // ids gives the ids of the steps.
