@@ -133,10 +133,7 @@ func numbers(ps []sio.Pull) string {
 // stagedIn reads what git diff --cached --raw -z says: ":<mode> <mode> <blob> <blob> <letter>", a NUL, the path and a NUL for each file.
 func stagedIn(raw string) (out []takes.Staged, err error) {
 	words := strings.Split(strings.TrimSuffix(raw, "\x00"), "\x00")
-	if raw == "" {
-		return nil, nil
-	}
-	for i := 0; i < len(words); i += 2 {
+	for i := 0; i < len(words) && raw != ""; i += 2 {
 		f := strings.Fields(words[i])
 		if len(f) != 5 || f[0][0] != ':' || i+1 == len(words) {
 			return nil, fmt.Errorf("git named the files of the commit in a form that SE does not know: %q", words[i])
@@ -163,18 +160,12 @@ func eachTaken(x sio.IO, taken []takes.Taken, err error, stderr io.Writer) int {
 		return 2
 	}
 	code := 0
-	for _, no := range taken {
-		code = worse(code, judged(x, []string{"files", no.Rule, no.Cause, no.Remedy}, stderr))
+	for _, no := range taken { // a refusal counts most, then an act that nobody judged
+		if got := judged(x, []string{"files", no.Rule, no.Cause, no.Remedy}, stderr); code != 1 && got != 0 {
+			code = got
+		}
 	}
 	return code
-}
-
-// worse gives the answer that counts of two of gitHook: a refusal, then an act that nobody judged.
-func worse(a, b int) int {
-	if a == 1 || b == 1 {
-		return 1
-	}
-	return max(a, b)
 }
 
 // judged asks the sentinel about the act in args.

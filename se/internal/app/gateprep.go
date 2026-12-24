@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"se/internal/checks/say"
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
@@ -26,11 +27,12 @@ import (
 
 // gateOf gives the gate that the step prepares, or false.
 func gateOf(model []state.Step, s state.Step) (state.Step, bool) {
-	i := slices.IndexFunc(model, func(g state.Step) bool { return g.Gate && slices.Contains(g.Inputs, s.ID) && chapterOf(g) != "" })
-	if i < 0 {
-		return state.Step{}, false
+	for _, g := range model {
+		if g.Gate && slices.Contains(g.Inputs, s.ID) && chapterOf(g) != "" {
+			return g, true
+		}
 	}
-	return model[i], true
+	return state.Step{}, false
 }
 
 var gateID = regexp.MustCompile(`^gate-([0-9]+)$`)
@@ -147,9 +149,9 @@ func prepared(x sio.IO, s state.Step, model []state.Step, t cli.Term) (done func
 		if err := x.Files.Write(shownPath, []byte(strings.Join(read, "\n")+"\n"), process.ModuleName); err != nil {
 			return refuse("cannot write "+shownPath+" ("+err.Error()+")", "check the folder")
 		}
-		return refuse(count(len(show), "note")+" open before "+g.ID+": "+strings.Join(texts, "; "), "fill "+notesPath(s.ID))
+		return refuse(say.Counted(len(show), "note", "notes")+" open before "+g.ID+": "+strings.Join(texts, "; "), "fill "+notesPath(s.ID))
 	case len(blank) > 0:
-		return refuse(count(len(blank), "note")+" open before "+g.ID+": "+strings.Join(blank, "; "),
+		return refuse(say.Counted(len(blank), "note", "notes")+" open before "+g.ID+": "+strings.Join(blank, "; "),
 			"the person types se "+s.ID+" in a terminal of their own and reads the texts there; fill "+notesPath(s.ID)+" with them"+state.Caller(x).Below())
 	}
 	for _, e := range now.Entries {
@@ -184,7 +186,7 @@ func prepared(x sio.IO, s state.Step, model []state.Step, t cli.Term) (done func
 		if err := settle(); err != nil {
 			return a.Warn("cannot close the settled notes ("+err.Error()+")", "se "+s.ID+" names them again at the next preparation")
 		}
-		a.Result += "\n" + count(len(open), "note") + " settled, " + count(len(asks), "open question") + " for " + g.ID +
+		a.Result += "\n" + say.Counted(len(open), "note", "notes") + " settled, " + say.Counted(len(asks), "open question", "open questions") + " for " + g.ID +
 			"; what they said stays on this machine, in " + settledPath
 		return a
 	}, nil
@@ -264,14 +266,6 @@ func why(err error) string {
 		return r.Cause
 	}
 	return err.Error()
-}
-
-// count gives "1 note" or "3 notes".
-func count(n int, what string) string {
-	if n == 1 {
-		return "1 " + what
-	}
-	return fmt.Sprintf("%d %ss", n, what)
 }
 
 // stateWord is what became of a point.

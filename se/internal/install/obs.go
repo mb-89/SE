@@ -223,7 +223,7 @@ func (s *setup) uv(run func(string, ...string) error) (string, error) {
 
 // lastLine gives the last line that names a cause: uv can put hints below it.
 func lastLine(text string) string {
-	for _, l := range slices.Backward(strings.Split(strings.TrimSpace(text), "\n")) {
+	for _, l := range slices.Backward(strings.Split(text, "\n")) {
 		if l = strings.TrimSpace(l); l != "" && !strings.HasPrefix(l, "hint:") {
 			return l
 		}

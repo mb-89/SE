@@ -149,7 +149,8 @@ func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
 		return l.Here[t.Request](in, term).Write("se "+strings.Join(args, " "), stdout, stderr), true
 	case t.Request == "":
 		fmt.Fprint(stdout, Help(t))
-		return notBuilt(stderr, t), true
+		fmt.Fprintln(stderr, NotBuiltLine(t))
+		return NotBuilt.exit(), true // its element is not built yet (C43 use 6)
 	}
 	if l.Hub == nil {
 		return refuse(stderr, noHub(t.Name)), true
@@ -412,6 +413,20 @@ func parse(t resolve.Tool, words []string, src *Input) (map[string]any, []resolv
 	bad := func(cause string) error {
 		return msg.Refuse(errid.CliUsage, cause, usage, "se "+t.Name+" -h gives the inputs")
 	}
+	take := func(in resolve.Input, label, word string, whole bool) (err error) { // whole: the word is the whole value (F1)
+		if whole && takesText(in) {
+			if word, err = src.text(label, word); err != nil {
+				return err
+			}
+		}
+		v, fix, err := Corrected(in, label, word)
+		if err != nil {
+			return bad(label + " " + err.Error())
+		}
+		fixes = append(fixes, fix...)
+		args[Key(in)] = v
+		return nil
+	}
 	var loose []string
 	last := "" // the flag after which each positional input has its word already: more words were meant for the flag
 	for i := 0; i < len(words); i++ {
@@ -449,46 +464,25 @@ func parse(t resolve.Tool, words []string, src *Input) (map[string]any, []resolv
 			return nil, nil, bad(w + " needs a value")
 		}
 		i++
-		word := words[i]
-		if takesText(in) {
-			txt, err := src.text(w, word)
-			if err != nil {
-				return nil, nil, err
-			}
-			word = txt
-			if len(loose) >= len(pos) {
-				last = w
-			}
+		if takesText(in) && len(loose) >= len(pos) {
+			last = w
 		}
-		v, fix, err := Corrected(in, w, word)
-		if err != nil {
-			return nil, nil, bad(w + " " + err.Error())
+		if err := take(in, w, words[i], true); err != nil {
+			return nil, nil, err
 		}
-		fixes = append(fixes, fix...)
-		args[Key(in)] = v
 	}
 	for i, in := range pos {
 		if len(loose) == 0 {
 			break
 		}
-		word := loose[0]
-		loose = loose[1:]
-		if takesText(in) && (len(loose) == 0 || i < len(pos)-1) { // the whole value: one word (F1)
-			txt, err := src.text("<"+in.Name+">", word)
-			if err != nil {
-				return nil, nil, err
-			}
-			word = txt
-		} else if i == len(pos)-1 && in.Type == "text" {
-			word = strings.Join(append([]string{word}, loose...), " ")
-			loose = nil
+		n := 1
+		if i == len(pos)-1 && in.Type == "text" {
+			n = len(loose)
 		}
-		v, fix, err := Corrected(in, "<"+in.Name+">", word)
-		if err != nil {
-			return nil, nil, bad("<" + in.Name + "> " + err.Error())
+		if err := take(in, "<"+in.Name+">", strings.Join(loose[:n], " "), n == 1); err != nil {
+			return nil, nil, err
 		}
-		fixes = append(fixes, fix...)
-		args[Key(in)] = v
+		loose = loose[n:]
 	}
 	if len(loose) > 0 {
 		return nil, nil, bad("se " + t.Name + " does not take " + strings.Join(loose, " "))
@@ -583,12 +577,6 @@ func elsewhere(t resolve.Tool) *msg.Refusal {
 		strings.Join(where, "; or "))
 }
 
-// notBuilt writes the refusal of a command whose element is not built yet, and gives exit 3 (C43 use 6).
-func notBuilt(stderr io.Writer, t resolve.Tool) int {
-	fmt.Fprintln(stderr, NotBuiltLine(t))
-	return NotBuilt.exit()
-}
-
 // side runs the side tool of the command t with the words after the command, and gives its exit code. A tool with
 // no source, and a run with no launcher, print the help, then "not built yet", exit 3 (L7 of RG1.2, TL1.1 L8).
 func (l Line) side(t resolve.Tool, rest []string, stdout, stderr io.Writer) int {
@@ -681,9 +669,11 @@ func (l Line) status(f string, stdout, stderr io.Writer) int {
 	if l.Clock != nil {
 		age, _ = tally.QueueAge(s, l.Clock.Now())
 	}
-	if n, err := l.guardsOff(p); err != nil {
+	n, err := l.guardsOff(p)
+	if err != nil {
 		return refuse(stderr, err)
-	} else if n > 0 {
+	}
+	if n > 0 {
 		what := map[bool]string{true: " rule", false: " rules"}[n == 1] + " off for this chat"
 		age = strings.TrimPrefix(age+"; the sentinel has "+strconv.Itoa(n)+what, "; ")
 	}
@@ -964,15 +954,10 @@ func (l Line) inChat(p sio.HubPort, s *msg.State) error {
 
 // place gives where a finding is: its file and line, else the writer it came from, else "this machine".
 func place(x msg.Finding) string {
-	switch {
-	case x.Path != "" && x.Line > 0:
+	if x.Path != "" && x.Line > 0 {
 		return fmt.Sprintf("%s:%d", x.Path, x.Line)
-	case x.Path != "":
-		return x.Path
-	case x.Source != "":
-		return x.Source
 	}
-	return "this machine"
+	return cmp.Or(x.Path, x.Source, "this machine")
 }
 
 // badFilter is the refusal of a filter that cannot be read.
