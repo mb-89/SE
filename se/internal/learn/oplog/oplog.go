@@ -135,7 +135,7 @@ func write(x sio.IO, add ...[]string) error {
 	}
 	for _, fields := range add {
 		for i, f := range fields {
-			fields[i] = flat.Replace(f)
+			fields[i] = flat.Replace(sio.NoLogin(f)) // git gives a hook the whole address of a push
 		}
 		if err := x.Files.Append(Path, strings.Join(fields, "\t"), ModuleName); err != nil {
 			return err

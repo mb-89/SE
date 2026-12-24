@@ -33,3 +33,16 @@ func TestLogFormatLineOnce(t *testing.T) {
 		t.Fatalf("%d lines:\n%s", len(ls), b)
 	}
 }
+
+// F54.d: an address in the log has no sign-in, whoever writes the line: git gives SE the whole address of a push.
+func TestTheLogKeepsNoSignIn(t *testing.T) {
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
+	x := sio.IO{Files: tree, Clock: clock.NewFake(time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC))}
+	if _, err := Log(x, "shell", "se pre-push https://ann:s3cr3tword@example.invalid/far.git --refs -", "done", "ssh://git:s3cr3tword@example.invalid/x"); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := tree.Read(Path)
+	if s := string(b); strings.Contains(s, "s3cr3tword") || !strings.Contains(s, "se pre-push https://example.invalid/far.git --refs -") {
+		t.Errorf("the log: %s", s)
+	}
+}

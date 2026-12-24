@@ -233,9 +233,8 @@ func TestRealOffersAnswer(t *testing.T) {
 		}
 		check(o, d.run(string(ev), hook, "--harness", "claude"))
 	}
-	// The note of the shell and the one that the person typed are open: the retro only shows a note, and closes none. The one of the
-	// agent's tool is a third where a session started this test; else it is that of the shell again.
-	if got := d.run("", d.se, "status"); !strings.Contains(got, " N 2 ") && !strings.Contains(got, " N 3 ") {
+	// The note that the person typed is open. The retro of the agent's tools took the notes of the shell and of the tool, which came before it.
+	if got := d.run("", d.se, "status"); !strings.Contains(got, " N 1 ") {
 		t.Errorf("se note answers and se status does not count it: %q", got)
 	}
 	d.proj = t.TempDir() // se new makes a project of an empty folder, and refuses a project
