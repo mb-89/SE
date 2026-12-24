@@ -62,6 +62,8 @@ type selection struct {
 	passed                       map[pass]bool
 	walk                         map[string]bool // the test files that walk a folder in which a changed file came or went (treeTests)
 	loose, whole                 string          // the hashes of the tree (treeHashes); "" in a dry run
+	tree                         map[string]bool // the paths that these hashes hold
+	differ                       []string        // the paths that differed from HEAD then
 	progress                     io.Writer       // the progress lines of a long run (C43 use 8); nil: none
 	kept                         *Kept           // the answers of go list to use again; nil: go is asked
 	extra
@@ -71,6 +73,7 @@ type selection struct {
 // number reused, the suite-only tests it found, and each known test that was not selected, with its reason. skipped
 // holds the reason of each selected test, or case of one, that skipped itself.
 type ran struct {
+	started       bool // a test or a build ran
 	total, reused int
 	tests         []Result
 	suiteOnly     []string
@@ -92,6 +95,7 @@ func (r *ran) add(o ran) {
 	if r.left == nil {
 		r.left, r.skipped = map[string]string{}, map[string]string{}
 	}
+	r.started = r.started || o.started
 	maps.Copy(r.left, o.left)
 	maps.Copy(r.skipped, o.skipped)
 }
@@ -243,11 +247,6 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 	}
 	if len(langs) == 0 {
 		return o, keepResults(x, o.Results)
-	}
-	if slices.Contains(langs, "go") {
-		if n := readBaseline(x); n != nil {
-			o.Notes = append(o.Notes, *n)
-		}
 	}
 	if slices.ContainsFunc(langs, func(l string) bool { return l != "go" }) { // a Go test has the hash of its inputs instead
 		code, err := Code(x)
@@ -616,16 +615,36 @@ func effectiveMode(x sio.IO) Mode {
 }
 
 // pending gives the findings of the Go tests that the changed file p affects and that have no pass kept for their
-// inputs (F27): the PostToolUse hook reports them. None outside an SE project, and with the error when go does not run.
+// inputs (F27): the PostToolUse hook reports them. None outside an SE project, and with the error when go does not run. A test
+// that the work adds has none until it ran once: whoever writes it can have no pass yet. se push runs it in any case.
 func (k *Kept) pending(x sio.IO, p string) ([]api.Finding, error) {
 	if language(p) != "go" || state.Mode(x) != "SE" {
 		return nil, nil
 	}
-	r, err := goTests(x, selection{changed: []string{p}, fresh: true, work: true, dry: true, passed: passed(x.Files), kept: k})
+	last := runs(x.Files)
+	s := selection{changed: []string{p}, fresh: true, work: true, dry: true, passed: passedIn(last), kept: k}
+	y := x
+	y.Files = k.view(x, p)
+	r, err := goTests(y, s)
 	if err != nil {
 		return nil, err
 	}
+	r.tests = slices.DeleteFunc(r.tests, func(t Result) bool { return !ranIn(last, t.ID) && added(x, t.ID) })
 	return slices.DeleteFunc(leveled(x, findings(r.tests)), func(f api.Finding) bool { return f.Severity == "" }), nil
+}
+
+// ranIn says whether one of the runs has a result of the test id.
+func ranIn(kept []Results, id string) bool {
+	return slices.ContainsFunc(kept, func(r Results) bool {
+		return slices.ContainsFunc(r.Tests, func(t Result) bool { return t.ID == id })
+	})
+}
+
+// added says whether the last commit has no test id. Where Git does not say it, the test counts as an old one.
+func added(x sio.IO, id string) bool {
+	file, name, _ := strings.Cut(id, "::")
+	b, err := x.VCS.Show("HEAD", file)
+	return errors.Is(err, sio.ErrNotFound) || err == nil && !strings.Contains(string(b), "\nfunc "+name+"(")
 }
 
 // Line gives the results of a run that ran tests: "; 34 passed in 9 s", with the failed ones; "" for none.

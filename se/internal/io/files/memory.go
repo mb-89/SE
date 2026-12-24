@@ -126,6 +126,17 @@ func Patient(f sio.Files) sio.Files {
 	return r
 }
 
+// Hurried gives the files f for a reader in whose place an agent or a person waits, as after an edit: it opens a file that
+// changed just now, and the next reader opens it once more.
+func Hurried(f sio.Files) sio.Files {
+	r, ok := f.(Real)
+	if !ok {
+		return f
+	}
+	r.patient = false
+	return r
+}
+
 // place is where the memory of one project is kept.
 type place struct {
 	box            sio.Files
@@ -362,9 +373,9 @@ func (m *Memory) of(p place, end <-chan struct{}) (now kept, ok bool) {
 
 // save writes what the memory holds of the project of p to its place, with what another process kept there. It writes
 // nothing when that is there already, or when end closed. It holds the lock of the file for the write only: the look at
-// each file can take long.
+// each file can take long. Where others write all the time it gives up after a few tries: the memory only spares reads.
 func (m *Memory) save(p place, end <-chan struct{}) error {
-	for again := true; again; {
+	for again, tries := true, 3; again && tries > 0; tries-- {
 		b, err := p.box.Read(p.name)
 		if err != nil && !errors.Is(err, sio.ErrNotFound) {
 			return err

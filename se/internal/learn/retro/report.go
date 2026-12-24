@@ -34,6 +34,7 @@ type Report struct {
 	OpLog    bool // the operation log was there
 	Steps    []StepMeasure
 	Commits  int
+	Repo     Repo
 	Notes    int     // the open notes; -1: not known
 	Noted    []Noted // the open notes that this report takes
 
@@ -50,6 +51,14 @@ type Report struct {
 	Unused      []Unused    // of an overhaul: the commands that nobody ran for a long time
 	Overhaul    *Overhaul   // nil: this retro is no overhaul
 	Live        []live.Test // the live tests of an overhaul
+}
+
+// Repo is the size of the repository: what Git holds packed (0: not known), the bytes of the files that came since the last
+// retro, and the largest of them.
+type Repo struct {
+	Packed, Grown int64
+	Largest       string
+	Size          int64 // of Largest
 }
 
 // Missing is something the retro could not read or check: what, why, and what makes it work next time.
@@ -243,6 +252,9 @@ func Facts(r Report) string {
 		} else {
 			out = append(out, fmt.Sprintf("%d guards refused %s, first of all %s.", len(refusals), calls, code(refusals[0].Name)))
 		}
+	}
+	if times, calls := Passed(r.Ops); calls > 0 {
+		out = append(out, fmt.Sprintf("%s passed with no check of the guard, at %s.", sentenceStart(count(calls, "tool call", "tool calls")), count(len(times), "time", "times")))
 	}
 	switch {
 	case len(r.Chats) == 0:
@@ -602,6 +614,14 @@ func (b *book) guards(r Report) note {
 		s.WriteString(b.table("refusal-cost", []string{"Guard", "Refused", "Time lost", "Ran later unchanged", "Refused again at once"}, rows) + "\n")
 	}
 	list("Overrides", "overrides", "Guard", "The operation log holds no override.", overrides)
+	if times, calls := Passed(r.Ops); calls > 0 {
+		s.WriteString("## Calls that passed with no check\n\nThe guard was down, or gave no verdict in time. Read what these calls did.\n\n")
+		var rows [][]string
+		for _, l := range times {
+			rows = append(rows, []string{l.At.Format(time.DateTime), l.Details[0], l.Details[1]})
+		}
+		s.WriteString(b.table("unchecked", []string{"Seen at", "Calls", "Why"}, rows) + "\n")
+	}
 	list("Calls that the guard could not read", "unread", "Program", "The guard read every call.", unseen)
 	n.body = s.String()
 	return n
@@ -631,9 +651,26 @@ func (b *book) sessions(r Report) note {
 		}
 		s.WriteString("## Sessions\n\n" + b.table("sessions", []string{"Session", "Share of the working time", "Calls", "Lines", "Harness"}, rows) + "\n")
 	}
+	s.WriteString(repository(r.Repo))
 	s.WriteString("## Missing\n\n" + b.missing(r.Missing, "No log is missing."))
 	n.body = s.String()
 	return n
+}
+
+// repository says how large the repository is, and what made it grow most.
+func repository(r Repo) string {
+	mb := func(n int64) string { return fmt.Sprintf("%.1f MB", float64(n)/(1<<20)) }
+	var says []string
+	if r.Packed > 0 {
+		says = append(says, "Git holds "+mb(r.Packed)+" packed.")
+	}
+	if r.Grown > 0 {
+		says = append(says, "The files that came since then have "+mb(r.Grown)+", the largest "+code(r.Largest)+" with "+mb(r.Size)+".")
+	}
+	if len(says) == 0 {
+		return ""
+	}
+	return "## The size of the repository\n\n" + strings.Join(says, " ") + "\n\n"
 }
 
 func (b *book) missing(ms []Missing, none string) string {

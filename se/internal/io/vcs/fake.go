@@ -82,7 +82,8 @@ type Fake struct {
 	mu        *sync.Mutex // held by each call of the port and of the test, shared by the machines of one graph
 	identity  *[2]string
 	graph     *graph
-	cut       string // SetCut
+	cut       string            // SetCut
+	solved    map[string]string // SolveJoin
 	repo      bool
 	head      string              // the current branch, or "HEAD" when detached: the ref "HEAD" then holds the commit
 	refs      map[string]string   // full ref name -> commit
@@ -838,6 +839,15 @@ func (f *Fake) parents(id string) []string {
 	return f.graph.commits[id].parents
 }
 
+// Upstream: see sio.VersionControl.
+func (f *Fake) Upstream(b string) (string, string, error) {
+	defer f.lock()()
+	if !f.repo {
+		return "", "", ErrNoRepo
+	}
+	return f.config["branch."+b+".remote"], strings.TrimPrefix(f.config["branch."+b+".merge"], "refs/heads/"), nil
+}
+
 // DefaultBranch: see sio.VersionControl.
 func (f *Fake) DefaultBranch() (string, string, error) {
 	defer f.lock()()
@@ -1201,7 +1211,7 @@ func (f *Fake) Clone(url string, tree *files.Fake) (*Fake, error) {
 		c.refs["refs/remotes/origin/"+branch] = at
 	}
 	c.refs["refs/heads/main"] = id
-	c.config["branch.main.remote"] = "origin"
+	c.config["branch.main.remote"], c.config["branch.main.merge"] = "origin", "refs/heads/main"
 	for p, data := range c.treeOf(id) {
 		if err := tree.Seed(p, data); err != nil {
 			return nil, err

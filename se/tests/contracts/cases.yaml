@@ -2526,86 +2526,6 @@
       written: true
   status: ready
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: CT.checks.joins/compared.1
-  source: se/internal/msg/contracts.cue
-  text: 'checks joins/compared: Writes example "a push that brought one join": the value holds a message that meets then and the invariant'
-  serves: [Q11.b]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: CT.checks.joins/compared.1
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: CT.checks.joins/compared.2
-  source: se/internal/msg/contracts.cue
-  text: 'checks joins/compared: Writes the default: with only the inputs of the default, the value equals the default'
-  serves: [Q11.b]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: CT.checks.joins/compared.2
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: CT.checks.joins/compared.3
-  source: se/internal/msg/contracts.cue
-  text: 'checks joins/compared: Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail'
-  serves: [Q11.b]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: CT.checks.joins/compared.3
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: CT.checks.joins/compared.4
-  source: se/internal/msg/contracts.cue
-  text: 'checks joins/compared: Reads example "a push that brought one join" (MSG1 `Expects`)'
-  serves: [Q11.b]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: CT.checks.joins/compared.4
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: CT.checks.joins/compared.5
-  source: se/internal/msg/contracts.cue
-  text: 'checks joins/compared: Refuses a newer major version: the example message with v: 2; a refusal with Q5'
-  serves: [Q11.b]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: CT.checks.joins/compared.5
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.checks.log/append.1
   source: se/internal/msg/contracts.cue
   text: 'checks log/append: Takes the answer of example "an operation": the fake responder gives it; the caller does not fail'
@@ -2616,86 +2536,6 @@
   run:
     args:
       case: CT.checks.log/append.1
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: CT.checks.release/confirm.1
-  source: se/internal/msg/contracts.cue
-  text: 'checks release/confirm: Answers example "press Release 1.2.0": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes release/status'
-  serves: [Q11.b]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: CT.checks.release/confirm.1
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: CT.checks.release/confirm.2
-  source: se/internal/msg/contracts.cue
-  text: 'checks release/confirm: Answers example "y at the shell prompt": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes release/status'
-  serves: [Q11.b]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: CT.checks.release/confirm.2
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: CT.checks.release/confirm.3
-  source: se/internal/msg/contracts.cue
-  text: 'checks release/confirm: Refuses an agent (F64): example "press Release 1.2.0" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "press "Release". Nothing is written'
-  serves: [Q11.b]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: CT.checks.release/confirm.3
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: CT.checks.release/confirm.4
-  source: se/internal/msg/contracts.cue
-  text: 'checks release/confirm: Refuses an agent (F64): example "y at the shell prompt" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "press "Release". Nothing is written'
-  serves: [Q11.b]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: CT.checks.release/confirm.4
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: CT.checks.release/confirm.5
-  source: se/internal/msg/contracts.cue
-  text: 'checks release/confirm: Refuses a newer major version: the first example''s ask with v: 2; a refusal with Q5 (MSG1 G2)'
-  serves: [Q11.b]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: CT.checks.release/confirm.5
     call: pending
   want:
     result:
@@ -4440,54 +4280,6 @@
   run:
     args:
       case: CT.shell.registry/manifests.3
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: CT.shell.release/confirm.1
-  source: se/internal/msg/contracts.cue
-  text: 'shell release/confirm: Sends proof for an act: an ask that meets act carries proof (shell prompt, typed command)'
-  serves: [Q11.b]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: CT.shell.release/confirm.1
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: CT.shell.release/confirm.2
-  source: se/internal/msg/contracts.cue
-  text: 'shell release/confirm: Takes the answer of example "press Release 1.2.0": the fake responder gives it; the caller does not fail'
-  serves: [Q11.b]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: CT.shell.release/confirm.2
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: CT.shell.release/confirm.3
-  source: se/internal/msg/contracts.cue
-  text: 'shell release/confirm: Takes the answer of example "y at the shell prompt": the fake responder gives it; the caller does not fail'
-  serves: [Q11.b]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: CT.shell.release/confirm.3
     call: pending
   want:
     result:
@@ -7550,54 +7342,6 @@
       written: true
   status: ready
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: CT.pages.release/confirm.1
-  source: se/internal/msg/contracts.cue
-  text: 'pages release/confirm: Sends proof for an act: an ask that meets act carries proof (page button)'
-  serves: [Q11.b]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: CT.pages.release/confirm.1
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: CT.pages.release/confirm.2
-  source: se/internal/msg/contracts.cue
-  text: 'pages release/confirm: Takes the answer of example "press Release 1.2.0": the fake responder gives it; the caller does not fail'
-  serves: [Q11.b]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: CT.pages.release/confirm.2
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: CT.pages.release/confirm.3
-  source: se/internal/msg/contracts.cue
-  text: 'pages release/confirm: Takes the answer of example "y at the shell prompt": the fake responder gives it; the caller does not fail'
-  serves: [Q11.b]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: CT.pages.release/confirm.3
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.pages.release/status.1
   source: se/internal/msg/contracts.cue
   text: 'pages release/status: Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail'
@@ -9208,6 +8952,70 @@
   run:
     args:
       case: CT.sedoc.doc/trust.3
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: CT.sedoc.guard/check.1
+  source: se/internal/msg/contracts.cue
+  text: 'sedoc guard/check: Takes the answer of example "a force push by the agent": the fake responder gives it; the caller does not fail'
+  serves: [Q11.b]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: CT.sedoc.guard/check.1
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: CT.sedoc.guard/check.2
+  source: se/internal/msg/contracts.cue
+  text: 'sedoc guard/check: Takes the answer of example "a bless by the agent": the fake responder gives it; the caller does not fail'
+  serves: [Q11.b]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: CT.sedoc.guard/check.2
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: CT.sedoc.guard/check.3
+  source: se/internal/msg/contracts.cue
+  text: 'sedoc guard/check: Passes on the refusal of error case "an unknown actor or a missing proof": its cause, expectation and remedy reach the output unchanged (Q5)'
+  serves: [Q11.b]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: CT.sedoc.guard/check.3
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: CT.sedoc.guard/check.4
+  source: se/internal/msg/contracts.cue
+  text: 'sedoc guard/check: Passes on the refusal of error case "a missing proof": its cause, expectation and remedy reach the output unchanged (Q5)'
+  serves: [Q11.b]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: CT.sedoc.guard/check.4
     call: pending
   want:
     result:

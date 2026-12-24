@@ -153,11 +153,11 @@ func (t *checkRun) past() (*checkRun, error) {
 		t.headID = head
 	}
 	if t.pushedAt != t.headID {
-		rev, sure, err := lastPush(t.x.VCS)
+		rev, doubt, err := lastPush(t.x)
 		if err != nil {
 			return nil, err
 		}
-		if !sure {
+		if t.doubt = doubt; doubt != nil {
 			rev = ""
 		}
 		t.pushed, t.pushedAt = rev, t.headID

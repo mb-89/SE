@@ -25,6 +25,8 @@ type Importer struct {
 	Today func(name string) (Page, error)
 	// Read reads a file through the files door.
 	Read func(path string) ([]byte, error)
+	// Number gives the function that says the number of the open note with a text, "" for none that is open. nil: nobody knows.
+	Number func() (func(note string) string, error)
 }
 
 // Serve answers pages/import on the port of the instance pages until stop.
@@ -163,6 +165,9 @@ func (m *Importer) Answer(ask msg.Message) ([]msg.Message, error) {
 	lines = append(lines, fmt.Sprintf("added %d, changed %d, same %d", rep.Added, rep.Changed, rep.Same))
 	lines = append(lines, rep.Said...)
 	for _, p := range rep.Moved {
+		if p.Quote == p.Near {
+			continue // the words are the same: there is nothing to look at
+		}
 		lines = append(lines, fmt.Sprintf("moved, the comment of %s on %q: it stands now at %q", p.Author, p.Quote, p.Near))
 	}
 	for _, p := range rep.Gone {
@@ -172,8 +177,27 @@ func (m *Importer) Answer(ask msg.Message) ([]msg.Message, error) {
 		}
 		lines = append(lines, fmt.Sprintf("place gone, of the comment of %s on %q; the nearest place is %s", p.Author, p.Quote, near))
 	}
-	if len(rep.Said) > 0 {
-		lines = append(lines, `Each number is an open note. Work the comment in, with the person's word where it needs one; then: se note done <number> --why "<what became of it>". The next copy shows it as resolved.`)
+	waiting := len(rep.Said) > 0
+	if m.Number != nil {
+		number, err := m.Number()
+		if err != nil {
+			return nil, err
+		}
+		var open []Waiting
+		if number != nil {
+			if open, err = m.Intake.Open(page, number); err != nil {
+				return nil, err
+			}
+		}
+		said := strings.Join(lines, "\n")
+		for _, o := range open {
+			if !strings.Contains(said, o.ID) { // the ones of this copy stand above
+				lines, waiting = append(lines, "still open, "+o.ID+": "+o.Text), true
+			}
+		}
+	}
+	if waiting {
+		lines = append(lines, `Each number is an open note, also where a reader resolved the comment. Work the comment in, with the person's word where it needs one; then: se note done <number> --why "<what became of it>". The next copy shows it as resolved.`)
 	}
 	text := fmt.Sprintf("took %d of %d copies of %s; authors: %s", took, len(all), name, strings.Join(authors, ", "))
 	return []msg.Message{&msg.Answer{Text: text, Lines: lines}}, nil

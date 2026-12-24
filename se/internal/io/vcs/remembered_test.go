@@ -87,8 +87,8 @@ func TestRealHistoryIsKept(t *testing.T) {
 		t.Helper()
 		g := keptAt(top, kept)
 		cs, err := g.Log("HEAD")
-		if _, herr := g.Head("HEAD"); err != nil || herr != nil {
-			t.Fatal(err, herr)
+		if err != nil {
+			t.Fatal(err)
 		}
 		return cs[0].Message, len(cs)
 	}
@@ -104,6 +104,32 @@ func TestRealHistoryIsKept(t *testing.T) {
 			t.Errorf("the next program: %q and %d commits; want %q and %d", got, m, want, n)
 		}
 	})
+	// Where two commits meet, and the project file of a commit, too: each command asks both.
+	run(t, top, "add", "se.yaml")
+	run(t, top, "commit", "-q", "-m", "a project")
+	run(t, top, "branch", "side", "HEAD~1")
+	push := func() (string, string) {
+		t.Helper()
+		g := keptAt(top, kept)
+		defer g.Close()
+		at, err := g.Meet("refs/heads/side", "HEAD")
+		if err != nil {
+			t.Fatal(err)
+		}
+		tip, _ := g.Tip("HEAD")
+		b, err := g.Show(tip, "se.yaml")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return at, string(b)
+	}
+	meet, file := push()
+	quiet(func() {
+		if at, b := push(); at != meet || b != file {
+			t.Errorf("the next program: %s and %q; want %s and %q", at, b, meet, file)
+		}
+	})
+	want, n = log()
 	// The settings, too. A setting that can hold a password is copied nowhere.
 	t.Setenv("GIT_CONFIG_COUNT", "")
 	remotes := func() int { t.Helper(); rs, _ := keptAt(top, kept).Remotes(); return len(rs) }

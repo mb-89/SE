@@ -38,6 +38,7 @@ const TraceName = "trace/current"
 const (
 	passBatch = 32                     // the files that the owner checks before it lets an ask in
 	allWait   = 500 * time.Millisecond // the time that an ask for every file takes before the next ask gets in
+	lookWait  = 100 * time.Millisecond // the time that an ask for the open looks takes at most to check files: a prompt waits for it
 )
 
 // Owner computes the findings of one workspace, once (IT1.6). It follows no file itself: it asks the item index what
@@ -74,6 +75,7 @@ type Owner struct {
 	besides sync.Mutex   // guards theirs
 	theirs  []string     // the files whose findings a run beside the owner kept
 	heard   atomic.Value // the mark that files/changed told last
+	begun   atomic.Bool  // the owner checked every file once, and knows the open looks
 	wake    chan struct{}
 }
 
@@ -201,7 +203,9 @@ func (o *Owner) step(news bool) (more bool, err error) {
 	if len(batch) > 0 {
 		err = o.check(batch)
 	} else {
-		err = cmp.Or(o.leave(), o.look())
+		if err = cmp.Or(o.leave(), o.look()); err == nil {
+			o.begun.Store(true)
+		}
 	}
 	o.tell(cmp.Or(err, o.failure()))
 	if len(batch) == 0 && news && o.told != nil {
@@ -272,7 +276,7 @@ func (o *Owner) judge() error {
 }
 
 // look keeps the open looks as findings and writes the trace, when no file is due and what they rest on changed: a node, a
-// commit, what the dev branch has, or a run of the tests. It reads no file of the tree. The caller holds o.mu.
+// commit, or what the dev branch has. It reads no file of the tree. The caller holds o.mu.
 func (o *Owner) look() error {
 	if len(o.due) > 0 || len(o.bad) > 0 {
 		return nil
@@ -283,18 +287,13 @@ func (o *Owner) look() error {
 	if err := o.judge(); err != nil {
 		return err
 	}
-	base, err := settled(o.x)
+	base, _, err := lastPush(o.x)
 	if err != nil {
 		return err
 	}
 	head, _ := o.x.VCS.Tip("HEAD")
-	h := &past{x: o.x}
 	revs := base + " " + head
-	at := revs
-	if rs := h.runs(); len(rs) > 0 {
-		at += " " + rs[0].Time.String()
-	}
-	if at == o.looked {
+	if revs == o.looked {
 		return nil
 	}
 	g := o.trace
@@ -329,7 +328,7 @@ func (o *Owner) look() error {
 		err = publishTrace(o.x, g, open)
 	}
 	if err == nil {
-		o.open, o.looked = open, at
+		o.open, o.looked = open, revs
 	}
 	return err
 }
@@ -692,6 +691,7 @@ func (o *Owner) answer(ask msg.Message) ([]msg.Message, error) {
 	all, _ := r.Args["all"].(bool)
 	trace, _ := r.Args["trace"].(bool)
 	open, _ := r.Args["looks"].(bool)
+	more, _ := r.Args["more"].(bool)
 	var ps []string
 	list, _ := r.Args["paths"].([]any)
 	for _, v := range list {
@@ -710,11 +710,25 @@ func (o *Owner) answer(ask msg.Message) ([]msg.Message, error) {
 		return nil, msg.Refuse(errid.ChecksAsk, "the ask names no file", "paths: at least one path of the repository",
 			"name the files to check")
 	}
+	wait := allWait
+	if open {
+		if !o.begun.Load() { // a prompt does not wait for the first check of the project
+			return items.Record(RunName, Result{Due: 1})
+		}
+		wait = lookWait
+	}
 	o.mu.Lock()
 	defer o.mu.Unlock()
+	if !all && !trace { // a hook waits, after an edit or with a prompt
+		fs := o.x.Files
+		o.x.Files = files.Hurried(fs)
+		defer func() { o.x.Files = fs }()
+	}
 	o.after()
-	if err := o.pull(); err != nil { // what changed before the ask counts
-		return nil, err
+	if !more || o.mark == "" { // what changed before the ask counts; for one that goes on, what changed before its first ask
+		if err := o.pull(); err != nil {
+			return nil, err
+		}
 	}
 	defer func() {
 		if len(o.due) > 0 { // the files that the changes alter
@@ -722,7 +736,7 @@ func (o *Owner) answer(ask msg.Message) ([]msg.Message, error) {
 		}
 	}()
 	if all || trace || open {
-		until := o.x.Clock.Now().Add(allWait)
+		until := o.x.Clock.Now().Add(wait)
 		for len(o.due) > 0 {
 			if !o.x.Clock.Now().Before(until) {
 				return items.Record(RunName, Result{Due: len(o.due)})
@@ -743,6 +757,7 @@ func (o *Owner) answer(ask msg.Message) ([]msg.Message, error) {
 		if err := o.look(); err != nil {
 			return nil, err
 		}
+		o.begun.Store(true)
 		if open {
 			return items.Record(RunName, Result{Looks: o.open})
 		}
@@ -819,12 +834,26 @@ func asked(x sio.IO, chat string, ps []string, whole bool) (res Result, ok bool)
 	return askOwner(x, chat, args)
 }
 
-// askOwner asks the owner until it checked every file that the answer needs.
+// stillFor is how long a command asks an owner that comes no further. One ask takes allWait, and a batch of files on a slow
+// disk some seconds.
+const stillFor = 20 * time.Second
+
+// askOwner asks the owner until it checked every file that the answer needs. Only the first ask takes in what changed: else
+// an index that follows no file would make each changed file due again at each ask, and on a slow disk there would be no end.
+// ok is false for an owner that comes no further: the caller then checks the files itself.
 func askOwner(x sio.IO, chat string, args map[string]any) (Result, bool) {
+	args = maps.Clone(args)
+	least, at := -1, time.Time{} // the fewest files that were due, and since when
 	for {
 		res, err := items.AskRecord[Result](x.Hub, cli.ModuleName, chat, RunName, args)
 		if err != nil || res.Due == 0 || args["trace"] != nil || args["looks"] != nil {
 			return res, err == nil && res.Due == 0
 		}
+		if now := x.Clock.Now(); least < 0 || res.Due < least {
+			least, at = res.Due, now
+		} else if now.Sub(at) >= stillFor {
+			return Result{}, false
+		}
+		args["more"] = true
 	}
 }

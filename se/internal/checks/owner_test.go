@@ -195,6 +195,36 @@ func TestOwnerWokenForNothing(t *testing.T) {
 	}
 }
 
+// A prompt does not wait for the first check of the project: until the owner ended it, nobody tells of the open looks. After it
+// each prompt does. Before, the first prompt of a session waited until every file was checked.
+func TestAPromptDoesNotWaitForTheFirstCheck(t *testing.T) {
+	const text, test = "- R1: a day costs at most 15 euros\n", "# serves: R1\ndef test_max():\n    assert fee(24) == 15\n"
+	w := unowned(t, map[string]string{"docs/requirements.md": text, "tests/test_fee.py": test}, watch.NewFake())
+	if err := w.disk().Seed("docs/requirements.md", []byte("- R1: a day costs at most 20 euros\n")); err != nil {
+		t.Fatal(err)
+	}
+	w.start(w.x)
+	w.o.mu.Lock() // the first check runs
+	w.o.begun.Store(false)
+	told := make(chan string, 1)
+	go func() { told <- LookText(w.x) }()
+	select {
+	case got := <-told:
+		if got != "" {
+			t.Errorf("before the end of the first check: %q", got)
+		}
+	case <-time.After(5 * time.Second):
+		t.Error("the prompt waits for the first check")
+	}
+	w.o.mu.Unlock()
+	w.o.nudge()
+	for end := time.Now().Add(5 * time.Second); LookText(w.x) == ""; time.Sleep(time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatal("no prompt after the first check tells of the open look")
+		}
+	}
+}
+
 // chk-027: while each text is what it was, no look can be open, so an edit of a test compares nothing with Git. A change
 // of a text does, and so does each edit until the text is settled.
 func TestOwnerComparesForAChangedText(t *testing.T) {

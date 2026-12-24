@@ -108,7 +108,7 @@ package msg
 #State: {
 	#Stamp...
 	type:   "state"
-	kind:   "status" | "release" | "clock" | "files" | "joins"
+	kind:   "status" | "release" | "clock" | "files"
 	values: {...}
 }
 
@@ -489,16 +489,6 @@ package msg
 	default: {type: "state", v: 1, kind: "release", values: {}} // no release in work
 }
 
-#values: "joins/compared": {
-	type:  "state"
-	holds: "the joins that a push of this machine compared with what they join and found whole, the newest last, and the version of SE that did it"
-	invariant: #State & {kind: "joins", values: {
-		by?:    #Text
-		whole?: [...#Text]
-	}}
-	default: {type: "state", v: 1, kind: "joins", values: {}} // none: each join of a push is compared
-}
-
 #values: "work/packages": {
 	type:      "package"
 	many:      "set"
@@ -747,7 +737,7 @@ package msg
 	asks:     "request"
 	answers:  "answer"
 	does:     "records a note with its source in the notes store and returns at once"
-	assume: args: close({text: #Text})
+	assume: args: close({text: #Text, path?: #Text}) // path: the file that the note is on, such as the document of a review
 	guarantee: #Answer
 }
 
@@ -796,8 +786,8 @@ package msg
 #requests: "checks/run": {
 	asks:     "request"
 	answers:  "item"
-	does:     "gives the findings of the named files, or with all of every file of the project, as the files are now; the owner of the workspace's findings checks only what changed since it last checked. With all, due counts the files that it did not check yet: ask again. With trace, nodes holds what each file gives to the trace instead. With kept, a process that checked the files itself says that it kept their findings: the owner checks them again, soon, and the answer has none. The session is the chat whose rule levels count"
-	assume: args: close({paths: [#Text, ...#Text], kept?: true} | {all: true} | {trace: true})
+	does:     "gives the findings of the named files, or with all of every file of the project, as the files are now; the owner of the workspace's findings checks only what changed since it last checked. With all, due counts the files that it did not check yet: ask again, with more, which takes in no change that came after the first ask. With trace, nodes holds what each file gives to the trace instead. With kept, a process that checked the files itself says that it kept their findings: the owner checks them again, soon, and the answer has none. The session is the chat whose rule levels count"
+	assume: args: close({paths: [#Text, ...#Text], kept?: true} | {all: true, more?: true} | {trace: true})
 	guarantee: #Item & {fields: {read: int, due: int, found: _, missed: _, nodes?: _}}
 }
 
@@ -807,16 +797,6 @@ package msg
 	does:     "merges into the release branch, runs the release suite and every monitor at full strictness, in the background; the result comes as release/status"
 	assume: args: close({})
 	guarantee: #Answer
-}
-
-#requests: "release/confirm": {
-	asks:     "request"
-	answers:  "verdict"
-	does:     "pushes the release branch and tags it, when no warning, error or critical finding is open"
-	reserved: true
-	act:      {}
-	assume: args: close({version: #Text})
-	guarantee: #Verdict
 }
 
 #requests: "benchmark/run": {
@@ -1104,7 +1084,7 @@ open: []
 
 // ---------------------------------------------------------------------------------------------------------------
 // The concrete view of the catalog, as `cue export` writes it. internal/msg/examples.cue adds each name's examples to it
-// for the tests. cut64.py and verify65.py of chapter 6 read it (tests/contracts/write -view).
+// for the tests. verify65.py of chapter 6 reads it (tests/contracts/write -view).
 
 types: {for t, _ in #types {(t): v: 1}}
 

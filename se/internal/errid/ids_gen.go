@@ -97,6 +97,8 @@ const (
 	CliNotBuilt known = "cli-008"
 	// CliPlace: The command exists, but not in this place. Some commands work only in the shell, some only in the chat.
 	CliPlace known = "cli-007"
+	// CliProjectWhich: You are in a folder above several projects, and the command is for one of them. SE does not know which.
+	CliProjectWhich known = "cli-017"
 	// CliTerminal: Only a person may do this, and SE can ask you for your yes only in a terminal.
 	CliTerminal known = "cli-009"
 	// CliUsage: SE does not understand the words after the command.
@@ -347,10 +349,8 @@ const (
 	ItemsUnknown known = "itm-017"
 	// ItemsUnreadable: The front matter of every item is YAML; SE cannot read the fields of an item that breaks it.
 	ItemsUnreadable known = "itm-003"
-	// JoinLost: A join keeps what both sides brought. When a conflict is solved by hand, an item, a test, a case or an entry of a module can go without a word, and its tests go with it. A push compares each of its joins with the parents.
+	// JoinLost: A join keeps what both sides brought. When a conflict is solved by hand, an item, a test, a case or an entry of a module can go without a word, and its tests go with it. A push asks Git what the hand took out of each of its joins.
 	JoinLost known = "chk-115"
-	// JoinNumber: Each number of a register, such as that of an error or of a requirement, means one thing. Two branches can take the same next number while they are apart, and Git joins both without a conflict. A push looks at each of its joins for that.
-	JoinNumber known = "chk-117"
 	// LandApart: Your branch and the one on the remote both have commits that the other lacks.
 	LandApart known = "chk-050"
 	// LandBranchCard: This project works with cards, and the work of a card is pushed from its own branch.
@@ -479,6 +479,8 @@ const (
 	MsgVersion known = "hub-067"
 	// NotesBadId: The number of the note holds a character that no number of a note has.
 	NotesBadId known = "log-007"
+	// NotesElsewhere: This SE is a build beside the installed one. It keeps no note, for its records go with its file.
+	NotesElsewhere known = "log-014"
 	// NotesNoContent: A note came without its text or without its session, so SE does not keep it.
 	NotesNoContent known = "log-002"
 	// NotesNoId: The part of SE that keeps the notes gave no answer that names the note. The note may be lost.
@@ -779,7 +781,7 @@ const (
 	TestFlaky known = "chk-004"
 	// TestMissing: A test names each contract use and each error of the project, so that no promise is untested.
 	TestMissing known = "chk-035"
-	// TestNotRun: A check needed test results, and the tests did not run. A test that measures says here what it lacks on this machine. The finding closes when the test ran and measured, and a release waits for it.
+	// TestNotRun: A check needed test results, and the tests did not run. A test that measures says here, as an information, what it lacks on this machine; no release waits for that one. The finding closes when the test ran and measured.
 	TestNotRun known = "chk-042"
 	// TestOs: The tests of the system door pass on this machine, so that locks, folders and links work here as SE expects.
 	TestOs known = "chk-044"
@@ -851,7 +853,7 @@ const (
 	ToolsNotBuilt known = "cli-002"
 	// TraceClipped: What is in the backlog is out of the work, and so is all that serves it alone. The finding names a link into the backlog from work that goes on.
 	TraceClipped known = "chk-047"
-	// TraceLook: What rests on a use case, a requirement or a design fits the text it has now. A finding says that this text changed since the last push, and that the named item, code or test was not changed after it.
+	// TraceLook: What rests on a story, a use case or a requirement fits the text it has now. A finding says that this text changed since the last push, and that the named use case, requirement or test is still the one of then.
 	TraceLook known = "chk-027"
 	// TraceNothing: Every item, code file and test traces to an item, so that a change of a requirement shows all that it touches.
 	TraceNothing known = "chk-028"
@@ -1014,7 +1016,6 @@ func Rules() []Entry {
 		{ID: TestBudget, Name: "test.budget", Level: "info", Expects: "each operation with a budget of cost stays within it"},
 		{ID: JoinLost, Name: "join.lost", Level: "error", Expects: "a join has what each parent added, or a message of the push names what goes"},
 		{ID: StoredEntry, Name: "stored.entry", Level: "error", Expects: "each entry of a stored file holds what its template allows"},
-		{ID: JoinNumber, Name: "join.number", Level: "error", Expects: "each registered number stands for one thing"},
 		{ID: DocValue, Name: "doc.value", Level: "error"},
 		{ID: DocUnknown, Name: "doc.unknown", Level: "error"},
 		{ID: DocMissing, Name: "doc.missing", Level: "error"},
@@ -1201,6 +1202,7 @@ func Errors() []Entry {
 		{ID: AppReleasePlace, Name: "app.release.place", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: AppShowcaseAgent, Name: "app.showcase.agent", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: AppShowcaseFolder, Name: "app.showcase.folder", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: CliProjectWhich, Name: "cli.project.which", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: DocRefused, Name: "doc.refused", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: DocTemplate, Name: "doc.template", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: DocTemplateConflict, Name: "doc.template.conflict", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
@@ -1332,6 +1334,7 @@ func Errors() []Entry {
 		{ID: LogNotFound, Name: "log.not-found", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: LogBadSession, Name: "log.bad-session", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: LogFilter, Name: "log.filter", Level: "error", Fixed: "SE cannot read what it needs"},
+		{ID: NotesElsewhere, Name: "notes.elsewhere", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: NotesNoText, Name: "notes.no-text", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: NotesNoSession, Name: "notes.no-session", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: NotesNoProject, Name: "notes.no-project", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},

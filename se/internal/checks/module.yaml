@@ -72,7 +72,7 @@ parameters:
   - key: release.places
     schema: 'string | *""'
     project: true
-    help: where the files and the pages of a release go after your yes, separated by commas - a folder outside the project, or a branch of a Git remote as <remote>#<branch>, such as origin#pages, ../downloads, but never the default branch or the release branch; SE changes and removes there only the files of its own list se-published.yaml; empty for nowhere
+    help: where the files and the pages of a release go after your yes, separated by commas - a folder outside the project, or a branch of a Git remote as <remote>#<branch>, such as origin#pages, ../downloads, but never the default branch or the release branch; the place is for the releases alone - it is empty at first, then it holds the mark of SE, se-published.yaml, and all in it is SE's; empty for nowhere
   - key: release.version-file
     schema: 'string | *""'
     project: true
@@ -99,10 +99,6 @@ parameters:
   - key: tests.exit
     schema: '*"off" | "on"'
     help: whether the exit code tells also that tests did not run, for a CI job. off - se test ends with 1 for a failed test only, and se check --trace with 0 and a warning. on - se test ends with 5 for tests that did not run, and se check --trace with 1 for a requirement that is not fine
-  - key: tests.baseline
-    schema: '*"off" | "on"'
-    project: true
-    help: whether passed tests travel with the history, so a new checkout runs only what changed. on - se push writes them as Git notes (refs/notes/se-results) beside the pushed commit, and se test reads the notes of its history
 sentinel:
   - name: git.push-release
     help: The release branch and the tags move only through se release, which checks everything first and asks the person. A tag that you push yourself in your own terminal passes.
@@ -293,7 +289,7 @@ errors:
     was: ids-002
   - id: chk-027
     name: trace.look
-    description: What rests on a use case, a requirement or a design fits the text it has now. A finding says that this text changed since the last push, and that the named item, code or test was not changed after it.
+    description: What rests on a story, a use case or a requirement fits the text it has now. A finding says that this text changed since the last push, and that the named use case, requirement or test is still the one of then.
     remedy: change what the finding names; when it fits as it is, se fits <id> --why "<reason>"; when a person must decide the new text, put it into an issue, then se fits <id> --issue <number>. The word of an agent waits for the yes of the person, se fits --yes
     level: error
     expects: what rests on a text was looked at after the text changed
@@ -398,7 +394,7 @@ errors:
     was: se-006
   - id: chk-042
     name: test.not-run
-    description: A check needed test results, and the tests did not run. A test that measures says here what it lacks on this machine. The finding closes when the test ran and measured, and a release waits for it.
+    description: A check needed test results, and the tests did not run. A test that measures says here, as an information, what it lacks on this machine; no release waits for that one. The finding closes when the test ran and measured.
     remedy: run se test
     level: warning
     expects: the tests run when a check needs their results
@@ -829,7 +825,7 @@ errors:
     expects: a research report opens with its answer and asks at most three questions
   - id: chk-115
     name: join.lost
-    description: A join keeps what both sides brought. When a conflict is solved by hand, an item, a test, a case or an entry of a module can go without a word, and its tests go with it. A push compares each of its joins with the parents.
+    description: A join keeps what both sides brought. When a conflict is solved by hand, an item, a test, a case or an entry of a module can go without a word, and its tests go with it. A push asks Git what the hand took out of each of its joins.
     remedy: bring back what the finding names; or say why it goes, with its name, in the message of a commit
     level: error
     expects: "a join has what each parent added, or a message of the push names what goes"
@@ -839,12 +835,6 @@ errors:
     remedy: correct the entry as the finding says, or let se raid write it
     level: error
     expects: each entry of a stored file holds what its template allows
-  - id: chk-117
-    name: join.number
-    description: Each number of a register, such as that of an error or of a requirement, means one thing. Two branches can take the same next number while they are apart, and Git joins both without a conflict. A push looks at each of its joins for that.
-    remedy: give one of the two things the free number that the finding names
-    level: error
-    expects: "each registered number stands for one thing"
 help:
   - topic: finding
     kind: term
@@ -883,8 +873,6 @@ ports:
   trace: {port: out trace, name: trace/current}
   results: {port: out result, name: results/tests}
   release: {port: out state, name: release/status}
-  compared: {port: out state, name: joins/compared}
-  whole: {port: in state, name: joins/compared}
   items: {port: in item, name: items/changed}
   settings: {port: in settings, name: settings/effective}
   clock: {port: in state, name: clock/minute}
@@ -892,7 +880,6 @@ ports:
   files: {port: in state, name: files/changed}
   since: {port: call request item, name: files/since}
   start: {port: answer request answer, name: release/start}
-  confirm: {port: answer request verdict, name: release/confirm}
   guard: {port: call action verdict, name: guard/check}
   query: {port: call request item, name: items/query}
   ids: {port: call request item, name: items/ids}

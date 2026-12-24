@@ -182,18 +182,11 @@ func (g git) Tip(ref string) (r0 string, err error) {
 	return g.VersionControl.Tip(ref)
 }
 
-func (g git) RemoteTips(remote string) (r0 map[string]string, err error) {
-	if err = g.d.fails("RemoteTips"); err != nil {
-		return
-	}
-	return g.VersionControl.RemoteTips(remote)
-}
-
-func (g git) Joins(ref, remote string) (r0 []sio.Join, err error) {
+func (g git) Joins(from, to, remote string, names sio.Names) (r0 []sio.Join, err error) {
 	if err = g.d.fails("Joins"); err != nil {
 		return
 	}
-	return g.VersionControl.Joins(ref, remote)
+	return g.VersionControl.Joins(from, to, remote, names)
 }
 
 func (g git) Deepen(remote string, by int, cut []string) (err error) {
@@ -215,6 +208,20 @@ func (g git) Trailed(ref string, key string) (r0 []sio.Commit, r1 []string, err 
 		return
 	}
 	return g.VersionControl.Trailed(ref, key)
+}
+
+func (g git) Search(ref string, line string, most int) (r0 []sio.Commit, err error) {
+	if err = g.d.fails("Search"); err != nil {
+		return
+	}
+	return g.VersionControl.Search(ref, line, most)
+}
+
+func (g git) Meet(a string, b string) (r0 string, err error) {
+	if err = g.d.fails("Meet"); err != nil {
+		return
+	}
+	return g.VersionControl.Meet(a, b)
 }
 
 func (g git) Show(ref string, path string) (r0 []byte, err error) {
@@ -299,6 +306,13 @@ func (g git) DefaultBranch() (r0 string, r1 string, err error) {
 		return
 	}
 	return g.VersionControl.DefaultBranch()
+}
+
+func (g git) Upstream(b string) (r0 string, r1 string, err error) {
+	if err = g.d.fails("Upstream"); err != nil {
+		return
+	}
+	return g.VersionControl.Upstream(b)
 }
 
 func (g git) Shallow() (r0 bool, err error) {
@@ -390,20 +404,6 @@ func (g git) PushWithLease(remote string, branch string, expect string) (err err
 		return
 	}
 	return g.VersionControl.PushWithLease(remote, branch, expect)
-}
-
-func (g git) Annotations(remote string, name string, ref string, n int) (r0 []string, err error) {
-	if err = g.d.fails("Annotations"); err != nil {
-		return
-	}
-	return g.VersionControl.Annotations(remote, name, ref, n)
-}
-
-func (g git) Annotate(remote string, name string, id string, text string) (err error) {
-	if err = g.d.fails("Annotate"); err != nil {
-		return
-	}
-	return g.VersionControl.Annotate(remote, name, id, text)
 }
 
 func (g git) Tags() (r0 []sio.Tag, err error) {

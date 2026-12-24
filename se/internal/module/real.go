@@ -1,7 +1,7 @@
 package module
 
 import (
-	"errors"
+	"regexp"
 	"strings"
 	"time"
 
@@ -43,7 +43,7 @@ func Dial(url, token, service, version string, o ...nats.Option) (Endpoints, err
 	if err != nil {
 		return nil, err
 	}
-	srv, err := AddService(nc, micro.Config{Name: service, Version: version})
+	srv, err := micro.AddService(nc, micro.Config{Name: service, Version: Semantic(version)})
 	if err != nil {
 		nc.Close()
 		return nil, err
@@ -51,14 +51,20 @@ func Dial(url, token, service, version string, o ...nats.Option) (Endpoints, err
 	return &natsEnds{nc: nc, srv: srv, closed: closed}, nil
 }
 
-// AddService adds the micro service c to nc. When the connection ends in the middle of it, the library cleans up a subscription that it never
-// had and panics (nats.go v1.45.0, service.Stop): here that is an error, as any other end of the connection.
-func AddService(nc *nats.Conn, c micro.Config) (srv micro.Service, err error) {
-	if broke := Caught(func() { srv, err = micro.AddService(nc, c) }); broke != nil {
-		return nil, errors.Join(nats.ErrConnectionClosed, broke)
+// Semantic gives version as NATS takes it for a service, as in 1.2.3-word+build: it refuses any other, and the program could then not
+// join. A version with no such beginning, as editable+5c7b7d8b of a component from a folder, goes behind 0.0.0.
+func Semantic(version string) string {
+	if semantic.MatchString(version) {
+		return version
 	}
-	return srv, err
+	if v := "0.0.0-" + version; semantic.MatchString(v) {
+		return v
+	}
+	return "0.0.0"
 }
+
+// semantic is the form of semver.org, by which NATS checks a version.
+var semantic = regexp.MustCompile(`^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-(0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(\.(0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*)?(\+[0-9a-zA-Z-]+(\.[0-9a-zA-Z-]+)*)?$`)
 
 // natsEnds is Endpoints over a NATS connection and its micro service.
 type natsEnds struct {

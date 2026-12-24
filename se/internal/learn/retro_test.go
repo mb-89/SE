@@ -91,6 +91,27 @@ func TestRetroChangesNothing(t *testing.T) {
 	}
 }
 
+// F22.b: the retro says how large the repository is and which new file made it grow most. A file that is gone does not count.
+func TestRetroSaysHowLargeTheRepositoryIs(t *testing.T) {
+	x, tree, g, h, _ := retroWorld(t)
+	h.Chats["c1"] = []string{`{"type":"user","timestamp":"2026-01-08T08:00:00Z"}`}
+	for p, size := range map[string]int{"big.bin": 3 << 20, "small.md": 10, "gone.bin": 9 << 20} {
+		_ = tree.Seed(p, make([]byte, size))
+	}
+	if _, err := g.CommitAll("add files", false); err != nil {
+		t.Fatal(err)
+	}
+	tree.Delete("gone.bin")
+	_ = tree.Seed(".git/objects/pack/a.pack", make([]byte, 2<<20))
+	_ = tree.Seed(".git/objects/pack/a.idx", make([]byte, 5<<20))
+	r := mustRetro(t, x, Ask{})
+	b, _ := tree.Read(r.Dir + "/sessions.md")
+	if got := r.Report.Repo; got.Packed != 2<<20 || got.Largest != "big.bin" || got.Size != 3<<20 || got.Grown < 3<<20+10 || got.Grown > 4<<20 ||
+		!strings.Contains(string(b), "Git holds 2.0 MB packed.") || !strings.Contains(string(b), "the largest `big.bin` with 3.0 MB") {
+		t.Errorf("%+v in %s", got, b)
+	}
+}
+
 // F22.f: a branch that was merged by squash is a leftover, though main lacks its commits; one with its own content is not.
 func TestRetroListsABranchMergedBySquash(t *testing.T) {
 	x, tree, g, _, _ := retroWorld(t)
@@ -211,15 +232,15 @@ func TestRetroDue(t *testing.T) {
 	}
 }
 
-// logCount counts the reads of a log.
+// logCount counts the searches of the log.
 type logCount struct {
 	sio.VersionControl
 	n int
 }
 
-func (l *logCount) LogSince(ref string, since time.Time) ([]sio.Commit, error) {
+func (l *logCount) Search(ref, line string, most int) ([]sio.Commit, error) {
 	l.n++
-	return l.VersionControl.LogSince(ref, since)
+	return l.VersionControl.Search(ref, line, most)
 }
 
 // F22.h: the sessions that the commits name and this machine does not hold are missing logs.
@@ -305,6 +326,20 @@ func TestOverhaulInAShallowClone(t *testing.T) {
 		if r := mustRetro(t, x, Ask{Overhaul: true}).Report; names(r.NotChecked, "the whole churn") != on {
 			t.Errorf("shallow %v: not checked: %+v", on, r.NotChecked)
 		}
+	}
+}
+
+// F22.g: a project with no Go code gets no word on the Go tool: its files have no packages, and nothing is missing.
+//
+// serves: F22.g
+func TestOverhaulOfAProjectWithoutGo(t *testing.T) {
+	x, tree, g, _, _ := retroWorld(t)
+	_ = tree.Seed("src/tide.py", []byte("print(1)\n"))
+	if _, err := g.CommitAll("tide", false); err != nil {
+		t.Fatal(err)
+	}
+	if r := mustRetro(t, x, Ask{Overhaul: true}).Report; names(r.NotChecked, "the reach of the files") {
+		t.Errorf("%+v", r.NotChecked)
 	}
 }
 
@@ -605,11 +640,10 @@ func TestRetroGivesEachScriptADisposition(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	list := "---\nformat: scripts/1\n---\n\n# Scripts\n"
-	commit("before the first retro", map[string]string{"work-A-1/old.py": "o\n", "work-A-1/count.py": "c\n", "work-A-1/scripts.md": list})
+	commit("before the first retro", map[string]string{"work-A-1/old.py": "o\n", "work-A-1/count.py": "c\n"})
 	clk.Advance(time.Hour)
 	mustRetro(t, x, Ask{})
-	commit("since then", map[string]string{"work-A-2/count.py": "c2\n", "work-A-2/sum.py": "s\n", "work-A-2/sum.txt": "3\n", "work-A-2/look.sh": "ls\n", "work-A-2/gone.py": "g\n", "work-A-2/scripts.md": list})
+	commit("since then", map[string]string{"work-A-2/count.py": "c2\n", "work-A-2/sum.py": "s\n", "work-A-2/sum.txt": "3\n", "work-A-2/look.sh": "ls\n", "work-A-2/gone.py": "g\n"})
 	tree.Delete("docs/scripts/work-A-2/gone.py")
 	commit("one goes", nil)
 	clk.Advance(time.Hour)

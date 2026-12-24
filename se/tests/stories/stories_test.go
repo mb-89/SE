@@ -11,7 +11,6 @@ import (
 	"runtime"
 	"slices"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -26,6 +25,7 @@ import (
 	"se/internal/io/vcs"
 	"se/internal/resolve"
 	"se/internal/runme"
+	kit "se/internal/testkit/real"
 )
 
 // folder gives a new empty folder with a short name, as a person makes one for their idea.
@@ -38,9 +38,6 @@ func folder(t *testing.T, m *Machine, name string) string {
 	return dir
 }
 
-// setups lets one setup run at a time.
-var setups sync.Mutex
-
 // installed gives a machine on which the person ran the line of the README and gave Git a name and an email.
 func installed(t *testing.T) *Machine {
 	t.Helper()
@@ -49,28 +46,37 @@ func installed(t *testing.T) *Machine {
 	return m
 }
 
-// setUp installs SE on m and starts its hub. The machines share the ports of this computer: a setup takes the first one on which
-// nobody listens. So the next setup waits until the door of this one listens; else both take one port, and when the walk of one
-// ends, the other finds no door.
+// setUp installs SE on m and starts its hub.
 func setUp(t *testing.T, m *Machine) {
 	t.Helper()
-	setups.Lock()
-	defer setups.Unlock()
-	out, code := m.Setup(t, "install", "--git-name", "Test Person", "--git-email", "person@example.com")
-	if code != 0 || !strings.Contains(out, "installed for claude") {
-		t.Fatalf("RUNME setup install: %d\n%s", code, out)
-	}
-	m.Run(t, m.Home, "", "se", "status")
-	b, err := os.ReadFile(localdoor.ConfigPath(map[string]string{"XDG_CONFIG_HOME": m.env("XDG_CONFIG_HOME")}, runtime.GOOS, m.Home))
-	door, no := localdoor.Decode(b)
-	if err := errors.Join(err, no); err != nil {
-		t.Fatal(err)
-	}
-	for end := time.Now().Add(30 * time.Second); !localdoor.Answers(door.Port); time.Sleep(20 * time.Millisecond) {
-		if time.Now().After(end) {
-			t.Fatalf("the door does not listen on port %d", door.Port)
+	kit.Setup(t, func() string {
+		out, code := m.Setup(t, "install", "--git-name", "Test Person", "--git-email", "person@example.com")
+		if code != 0 || !strings.Contains(out, "installed for claude") {
+			t.Fatalf("RUNME setup install: %d\n%s", code, out)
 		}
-	}
+		m.Run(t, m.Home, "", "se", "status")
+		return m.door()
+	})
+}
+
+// newHub ends the hub of m and starts another one, which has the environment of m as it is now. While no hub of m runs, its port
+// is free: the install of another home would take it, and that home gets no door when the hub of m comes back. The hub opens no
+// project yet: it starts from an empty folder, for se status opens the projects below its folder too.
+func (m *Machine) newHub(t testing.TB) {
+	t.Helper()
+	empty := t.TempDir()
+	kit.Setup(t, func() string {
+		m.stopHub()
+		if out, code := m.Run(t, empty, "", "se", "status"); code != 0 {
+			t.Fatalf("se status: %d %s", code, out)
+		}
+		return m.door()
+	})
+}
+
+// door is the path of the hook.json of the machine.
+func (m *Machine) door() string {
+	return localdoor.ConfigPath(map[string]string{"XDG_CONFIG_HOME": m.env("XDG_CONFIG_HOME")}, runtime.GOOS, m.Home)
 }
 
 // Story 2: a new user, an empty folder, a small working tool.
@@ -146,9 +152,8 @@ func TestStory1FirstRun(t *testing.T) {
 			t.Fatal(out)
 		}
 	}
-	setups.Lock()
-	defer setups.Unlock()
-	a := Walk(t, m, m.Home, "story-01-first-run")
+	var a Agent
+	kit.Setup(t, func() string { a = Walk(t, m, m.Home, "story-01-first-run"); return m.door() })
 	if p := showcase.FindStringSubmatch(a.Log()[0].Text); p != nil && strings.Contains(p[1], "se-showcase-") {
 		_ = os.RemoveAll(strings.TrimSpace(p[1]))
 	}
@@ -349,12 +354,15 @@ func TestStory8ReadTheWorkWithoutSE(t *testing.T) {
 func TestHelpAnswersWithNoHub(t *testing.T) {
 	t.Parallel()
 	m := installed(t)
-	if m.stopHub(); m.stopHub() {
-		t.Fatal("a hub still runs")
-	}
-	if out, code := m.Run(t, m.Home, "", "se", "help", "status", "bar"); code != 0 || !strings.Contains(out, "the open notes (N)") {
-		t.Errorf("se help with no hub: %d %s", code, out)
-	}
+	kit.Setup(t, func() string {
+		if m.stopHub(); m.stopHub() {
+			t.Fatal("a hub still runs")
+		}
+		if out, code := m.Run(t, m.Home, "", "se", "help", "status", "bar"); code != 0 || !strings.Contains(out, "the open notes (N)") {
+			t.Errorf("se help with no hub: %d %s", code, out)
+		}
+		return m.door()
+	})
 }
 
 // "Start here" of the learning path works as written (Q4.b): each command is one of SE, in the form of the README, and each

@@ -207,7 +207,7 @@ Used enough, and as intended:
 | valgrind | yes, as a dev tool on Linux | keep; it never ships | | none |
 | Claude Code hooks and plugin | yes, as intended | keep | | none |
 | MCP server (own JSON-RPC, `mcp/server.go`, 363 lines) | yes | keep own: the official Go SDK would add a dependency to save a few hundred lines | | none |
-| Python scripts (`contracts63.py`, `cut64.py`, ...) | design-time only, not SE's runtime | the CUE export step of `contracts63.py` goes with MSG1.4; the rest stays as design tooling | MSG1.4 | none |
+| Python scripts (`contracts63.py`, ...) | design-time only, not SE's runtime | the CUE export step of `contracts63.py` goes with MSG1.4; the rest stays as design tooling | MSG1.4 | none |
 
 ## Proposed changes to `ch6/i2/packages.yaml`
 

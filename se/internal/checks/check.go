@@ -101,7 +101,7 @@ func Check(x sio.IO, args []string) cli.Answer {
 	var err error
 	switch {
 	case changed:
-		paths, err = sinceCheckpoint(x.VCS)
+		paths, err = sinceCheckpoint(x)
 	case all:
 		paths, err = Tree(x.VCS)
 	}
@@ -120,9 +120,14 @@ func Check(x sio.IO, args []string) cli.Answer {
 	if len(paths) > 0 || all { // no path stands for every path
 		res, err = run(x, chat, paths)
 	}
+	if err == nil && len(paths) > 0 && !all && !changed { // named files: what the rules of the whole trace find in them too
+		var more []Finding
+		more, err = onTrace(x, chat, paths)
+		res.Found = append(slices.Clone(res.Found), more...)
+	}
 	var nw state.Newer
 	switch {
-	case errors.Is(err, sio.ErrNotImplemented) || err == nil && !all && len(args) == 1 && len(paths) == 1 && res.Read == 0 && exists(x.Files, paths[0]):
+	case errors.Is(err, sio.ErrNotImplemented) || err == nil && !all && !changed && len(args) == 1 && len(paths) == 1 && res.Read == 0 && exists(x.Files, paths[0]):
 		return cli.Stub()
 	case errors.As(err, &nw):
 		id, cause, remedy := nw.Refusal()
@@ -136,6 +141,9 @@ func Check(x sio.IO, args []string) cli.Answer {
 	a := cli.Result(res.summary())
 	if changed || all || folder {
 		a = cli.Result(fmt.Sprintf("checked %d files: ", res.Read) + res.summary())
+	}
+	if unread := slices.DeleteFunc(slices.Clone(rules), func(id string) bool { return all || !slices.Contains(graphIDs(), id) }); len(unread) > 0 {
+		a.Result += "\nnot checked here, for it reads the whole project: " + strings.Join(unread, ", ") + "; se check " + strings.Join(unread, " ") + " does"
 	}
 	if all && len(rules) == 0 {
 		fs, err := beside(x)
@@ -237,18 +245,23 @@ func exists(f sio.Files, p string) bool {
 	return !errors.Is(err, sio.ErrNotFound)
 }
 
-// sinceCheckpoint gives the files changed since the last checkpoint: the newest commit with an `SE-Step:` trailer
-// (C02), else the first commit.
-func sinceCheckpoint(g sio.VersionControl) ([]string, error) {
-	log, err := g.Log("HEAD")
+// sinceCheckpoint gives the files changed since the last checkpoint: the newest commit with an `SE-Step:` trailer (C02). With none,
+// it gives those changed since the last push.
+func sinceCheckpoint(x sio.IO) ([]string, error) {
+	cs, err := sio.WithTrailer(x.VCS, "HEAD", "SE-Step", 1)
 	if err != nil {
 		return nil, err
 	}
-	base := log[len(log)-1].ID
-	if i := slices.IndexFunc(log, func(c sio.Commit) bool { return c.Trailers.Get("SE-Step") != "" }); i >= 0 {
-		base = log[i].ID
+	base := ""
+	if len(cs) > 0 {
+		base = cs[0].ID
+	} else if base, _, err = lastPush(x); err != nil {
+		return nil, err
 	}
-	return g.Changed(base)
+	if base == "" { // no commit yet
+		return Tree(x.VCS)
+	}
+	return x.VCS.Changed(base)
 }
 
 // Result is what a run of the checks found: Read counts the paths a check read, and Missed names the rules that did not
@@ -368,19 +381,10 @@ func unfolded(x sio.IO, chat string, ps []string, tree, whole bool) (Result, err
 // looked adds the open looks and the findings of the rules of the graph to those of a check of the whole tree, and gives
 // what to keep of them: those of each file, and none of a file that had one.
 func (t *checkRun) looked(chat string, res *Result) ([]keptFile, error) {
-	in, rules := t.layers(chat), append(graphIDs(), lookRule)
-	now := []Finding{}
-	if slices.ContainsFunc(rules, func(id string) bool { _, on := level(in, id, ""); return on }) {
-		g := t.graph()
-		g.inModule = t.inModule
-		if _, on := level(in, lookRule, ""); on {
-			open, _, err := looks(t, g)
-			if err != nil {
-				return nil, err
-			}
-			now = lookFound(open)
-		}
-		now = atLevel(in, append(now, g.judged()...))
+	rules := append(graphIDs(), lookRule)
+	now, err := t.onTrace(chat, rules)
+	if err != nil {
+		return nil, err
 	}
 	fs, err := graphChanges(t.x, rules, now)
 	if err != nil {
@@ -388,6 +392,34 @@ func (t *checkRun) looked(chat string, res *Result) ([]keptFile, error) {
 	}
 	res.Found = append(res.Found, now...)
 	return keptGraph(rules, fs)
+}
+
+// onTrace gives the open looks and the findings of the rules of the graph, at the levels in force in the chat.
+func (t *checkRun) onTrace(chat string, rules []string) ([]Finding, error) {
+	in, now := t.layers(chat), []Finding{}
+	if !slices.ContainsFunc(rules, func(id string) bool { _, on := level(in, id, ""); return on }) {
+		return now, nil
+	}
+	g := t.graph()
+	g.inModule = t.inModule
+	if _, on := level(in, lookRule, ""); on {
+		open, _, err := looks(t, g)
+		if err != nil {
+			return nil, err
+		}
+		now = lookFound(open)
+	}
+	return atLevel(in, append(now, g.judged()...)), nil
+}
+
+// onTrace gives what looked finds in the files ps, and keeps nothing: a check of these files alone does not see the whole trace.
+func onTrace(x sio.IO, chat string, ps []string) ([]Finding, error) {
+	t := newRun(x)
+	if !t.se() {
+		return nil, nil
+	}
+	fs, err := t.onTrace(chat, append(graphIDs(), lookRule))
+	return slices.DeleteFunc(fs, func(f Finding) bool { return !slices.Contains(ps, f.Path) }), err
 }
 
 // checkAll runs the checks of ps, and keeps nothing before a flush.

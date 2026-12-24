@@ -143,9 +143,7 @@ parameters:
     core: true
     schema: 'string | *""'
     help: the version of SE that the files of the project fit; se new writes it, when it brought the project to the SE that is here
-  - key: component.release-notes
-    schema: '*"on" | "off"'
-    help: whether the installed component release-notes loads; off keeps it installed but unused. Each installed component has such a key.
+
 sentinel:
   - name: settings.files
     help: Only se cfg changes the settings files, so that each change is the person's and is logged (C04).
@@ -153,7 +151,7 @@ sentinel:
       - {pattern: se.yaml, cause: only se cfg changes the settings (C04)}
       - {pattern: .se/sessions/, cause: only se cfg changes the settings (C04)}
     expectation: a settings file changes only through se cfg
-    remedy: tell the person to type /se:cfg set <key> <value> --why "<why>"
+    remedy: "for a setting, tell the person to type /se:cfg set <key> <value> --why \"<why>\"; any other line of se.yaml, such as a component, the person writes in an editor: give them the line"
   - name: settings.agent-change
     help: Only the person changes settings, by a typed command. An agent's call cannot pass as one.
     match:
@@ -485,7 +483,9 @@ help:
     see: [cfg set]
   - topic: add component
     kind: topic
-    text: "SE has no catalogue of components. Those that came with it are there already: se/RUNME.cmd setup list names them, and se cfg set component.<name> off --project --why \"<why>\" switches one off for the project. What you can add is a tool: a tool file such as se-flow, with an entry under components in se.yaml. se help tool file says how, and what the file must hold."
+    text: "SE has no catalogue of components. To add a tool of your own, make a tool file: one HTML file, such as se-flow, with an entry under components in se.yaml. se help tool file says how, with a whole example. You write an entry in se.yaml yourself, in an editor: SE lets no agent change that file, but an agent can give you the line. A component in a folder is for a program that lives in the hub: it runs beside SE for this one project. It adds no command to se and no tool to the agent. The folder is on this machine, and Git holds it. The hub of SE starts it only when its module.yaml names a request that it answers, such as ports: {ask: {port: answer request answer, name: mine/ask}}, under template: manifest/1 and element: mine; the program then speaks the protocol of the hub, NATS. The folder se/internal/module/testdata/endpoints in the repository of SE is a small one.
+      The folder has component.yaml with the line name: <name>, a copy of the file RUNME.cmd of SE, and a se.yaml with the section runme:. need: names the programs it needs, prepare: builds it, and run: starts it, as in run: $here/tool serve. The values take no quotes, and the head of RUNME.cmd says more.
+      Name it in se.yaml of your project, components: {<name>: {version: \"^1.0\"}}, then run se/RUNME.cmd setup install --editable <folder>, and after each change there se/RUNME.cmd setup install. se/RUNME.cmd setup list names what the project uses, and whether each runs. To take one away, take its line out of se.yaml, then se/RUNME.cmd setup remove <name>. se cfg set component.<name> off --project --why \"<why>\", and then setup install, switches it off. A tool file has no switch: take its entry out of se.yaml."
     see: [cfg set]
   - topic: change setting
     kind: topic
@@ -499,9 +499,13 @@ help:
     kind: term
     text: A change request is an idea that belongs to an earlier step. SE keeps it at once, and the work goes on. You say whether it goes in now or at the next gate. What rests on the changed text is then out of date, and only that is worked on again.
     see: [change]
+  - topic: backlog
+    kind: topic
+    text: "What waits for later is in the backlog: a feature, a requirement or another item that you postpone. Only you put it there, never an agent. In a project with the flow tool, ask an agent to do it on the branch of an issue: your bless of that issue is the yes. In another project, write two lines into the front matter of the item yourself: state: backlogged and reason: <why>. SE then leaves the item and all below it out of the trace, the reviews and the next steps. A link to it from the work is an error (chk-047). A gate asks you of each: keep it there, or work on it? se requirements \"state: backlogged\" lists the requirements that wait. To take an item back, take both lines out."
+    see: [requirements]
   - topic: component
     kind: term
-    text: A component adds commands, steps or checks to SE. se/RUNME setup installs or removes it, never a session. An installed component is on; cfg set component.<name> off switches it off.
+    text: "A component is a part that one project adds to SE, by an entry under components: in its se.yaml: a tool file, or, for a program that lives in the hub, a folder of this machine. You write the entry yourself: SE lets no agent change that file. se help add component says how you add one, switch it off and take it away."
     see: [cfg set]
 
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml

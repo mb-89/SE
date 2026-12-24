@@ -68,10 +68,7 @@ func (s *services) answer(nc *nats.Conn, e Endpoint, fn func([]byte) []byte) (st
 	v := s.of[e.Service]
 	if v == nil {
 		v = &service{ends: map[string]*endpoint{}}
-		// Micro stops a whole service when one of its subscriptions loses a message to a slow responder. The connection's
-		// own handler stays, so only the message is lost and the service answers on.
-		defer nc.SetErrorHandler(nc.ErrorHandler())
-		if v.srv, err = module.AddService(nc, micro.Config{Name: e.Service, Version: semantic(s.version),
+		if v.srv, err = micro.AddService(nc, micro.Config{Name: e.Service, Version: module.Semantic(s.version),
 			Description: "a module of SE", StatsHandler: v.counted}); err != nil {
 			return nil, err
 		}
@@ -132,14 +129,6 @@ func (e *endpoint) Handle(r micro.Request) {
 
 // refusedStart begins the reply of a refusal (refusedReply).
 const refusedStart = `{"refused":`
-
-// semantic gives version as micro takes it.
-func semantic(version string) string {
-	if v := strings.Split(version, "."); len(v) == 3 && !strings.ContainsFunc(version, func(r rune) bool { return r != '.' && (r < '0' || r > '9') }) {
-		return version
-	}
-	return "0.0.0"
-}
 
 // Served is what a module did for one request since the hub started: the asks it answered, those it refused, and the time
 // it took for all. It counts also the asks of the hub's own parts, which take no way over the hub.

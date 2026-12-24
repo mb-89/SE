@@ -24,22 +24,15 @@ func content(t *testing.T, f sio.Files) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	delete(fs, ListFile)
+	delete(fs, MarkFile)
 	return listed(fs)
 }
 
-// F15.f: a folder gets the release. A file that the new pages do not have goes, an older version stays, and so does a file
-// that no release brought.
+// F15.f: a folder gets the release, and an older version stays.
 func TestAFolderGetsTheRelease(t *testing.T) {
 	at := fakeFolder()
-	for p, b := range map[string]string{"v0.1.0/index.html": "1", "mine.txt": "mine"} {
-		_ = at.Seed(p, []byte(b))
-	}
-	f, err := OpenFolder("../down", at)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := f.Put(DevPages, Files{"old/x.html": []byte("x")}); err != nil { // of the release before
+	f := &Folder{"../down", at}
+	if err := Publish(f, sample("v0.1.0")); err != nil {
 		t.Fatal(err)
 	}
 	if there, err := f.Has("v0.2.0"); there || err != nil {
@@ -49,7 +42,7 @@ func TestAFolderGetsTheRelease(t *testing.T) {
 		if err := Publish(f, sample("v0.2.0")); err != nil {
 			t.Fatal(err)
 		}
-		if got := content(t, at); got != strings.Replace(whole, " v0.2.0/a", " mine.txt=mine v0.1.0/index.html=1 v0.2.0/a", 1) {
+		if got := content(t, at); !strings.Contains(got, "artifacts/v0.1.0/se.zip=zip v0.1.0") || !strings.Contains(got, "v0.1.0/index.html=pages v0.1.0") || !strings.HasSuffix(got, "v0.2.0/a/b.html=b v0.2.0/index.html=pages v0.2.0") {
 			t.Errorf("the folder has %s", got)
 		}
 	}
@@ -68,7 +61,11 @@ func far(t *testing.T, url string, pages ...string) (*vcs.Fake, *vcs.Bare) {
 		t.Fatal(err)
 	}
 	for _, p := range pages {
-		_ = tree.Seed(p, []byte("old"))
+		text := []byte("old")
+		if p == MarkFile {
+			text = []byte("\n")
+		}
+		_ = tree.Seed(p, text)
 		if _, err := g.Commit("pages: "+p, nil, []string{p}); err != nil {
 			t.Fatal(err)
 		}
@@ -88,7 +85,6 @@ func reads(t *testing.T, g *vcs.Fake, url string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tree.Delete(marker)
 	return content(t, b.At)
 }
 
@@ -96,7 +92,7 @@ func reads(t *testing.T, g *vcs.Fake, url string) string {
 // lacks is made. The same release again makes no commit.
 func TestABranchGetsTheRelease(t *testing.T) {
 	const url = "/far.git"
-	for _, old := range [][]string{nil, {"v0.1.0/index.html", "a.html"}} {
+	for _, old := range [][]string{nil, {MarkFile, "v0.1.0/index.html", "a.html"}} {
 		g, bare := far(t, url, old...)
 		was := bare.Refs["pages"]
 		tip := ""
@@ -146,12 +142,25 @@ func (m *moving) Push(remote, ref string) error {
 	return m.Fake.Push(remote, ref)
 }
 
+// F15.f: a branch with files and no mark of SE takes no release.
+func TestABranchOfAPersonStays(t *testing.T) {
+	g, bare := far(t, "/far.git", "index.html")
+	was, tree := bare.Refs["pages"], fakeFolder()
+	b, err := OpenBranch("origin#pages", "/far.git", "pages", tree, g.Beside(tree))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Publish(b, sample("v0.2.0")); err == nil || !strings.Contains(err.Error(), "it holds index.html, and no mark of SE") || bare.Refs["pages"] != was {
+		t.Errorf("%v; the branch moved: %v", err, bare.Refs["pages"] != was)
+	}
+}
+
 // F15.f: a branch that moved meanwhile gets the release on top of what came, never by force; after three times SE says so. A
 // push that the remote refuses is told in its own words.
 func TestABranchThatMovedGetsTheRelease(t *testing.T) {
 	const url = "/far.git"
 	for moves, want := range map[int]string{1: "", 2: "", 9: "moved 3 times"} {
-		g, _ := far(t, url, "a.html")
+		g, _ := far(t, url, MarkFile)
 		i := 0
 		other := func() {
 			i++
@@ -192,7 +201,7 @@ func TestABranchThatMovedGetsTheRelease(t *testing.T) {
 		t.Fatal(err)
 	}
 	bare.Refuse("the branch is protected")
-	if err := Publish(b, sample("v0.2.0")); err == nil || !strings.Contains(err.Error(), "the notes: remote: the branch is protected") {
+	if err := Publish(b, sample("v0.2.0")); err == nil || !strings.Contains(err.Error(), "remote: the branch is protected") {
 		t.Errorf("a refused push: %v", err)
 	}
 	if _, err := OpenBranch("origin#pages", "/nowhere.git", "pages", fakeFolder(), g.Beside(fakeFolder())); err == nil {
@@ -209,10 +218,7 @@ func TestRealPlaces(t *testing.T) {
 	port := func(dir string) sio.Files {
 		return files.Real{Root: dir, Rules: files.Rules{Owners: files.Owners{files.Root: Owner}}, Clock: clock.Real{}}
 	}
-	folder, err := OpenFolder("down", port(filepath.Join(top, "down")))
-	if err != nil {
-		t.Fatal(err)
-	}
+	folder := &Folder{"down", port(filepath.Join(top, "down"))}
 	url := filepath.Join(top, "far.git")
 	if out, err := exec.Command("git", "init", "-q", "--bare", url).CombinedOutput(); err != nil {
 		t.Fatalf("%v %s", err, out)
@@ -240,15 +246,12 @@ func TestRealPlaces(t *testing.T) {
 		}
 	}
 	last := open("last")
-	if err := last.At.Remove(marker, Owner); err != nil {
-		t.Fatal(err)
-	}
 	got, err := Tree(last.At, ".")
 	if err != nil {
 		t.Fatal(err)
 	}
 	for p := range got {
-		if strings.HasPrefix(p, ".git/") || p == ListFile {
+		if strings.HasPrefix(p, ".git/") || p == MarkFile {
 			delete(got, p)
 		}
 	}

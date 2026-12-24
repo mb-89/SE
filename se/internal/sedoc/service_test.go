@@ -3,11 +3,13 @@ package sedoc
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
 	"time"
 
+	"se/internal/errid"
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/msg"
@@ -70,6 +72,58 @@ func TestPatchAllOrNothing(t *testing.T) {
 		map[string]any{"op": "replace", "path": "/title", "value": "New title"}}
 	if _, err := s.Patch(req(PatchName, map[string]any{"path": "docs/transport.md", "patch": ok})); err != nil {
 		t.Errorf("a patch on the right base: %v", err)
+	}
+}
+
+// F53.a: a request that puts an item into the backlog, or takes it out, needs the word of the sentinel; the writes beside that do not.
+//
+// serves: F53.a
+func TestAPatchMovesNoMarkOfTheBacklog(t *testing.T) {
+	s, fs := service(t)
+	var asked []*msg.Action
+	no := msg.Refuse(errid.ProcessPersonOnly, "item/backlog is a reserved act", "a person", "ask the person")
+	allow := false
+	s.Permit = func(a *msg.Action) error {
+		if asked = append(asked, a); allow {
+			return nil
+		}
+		return no
+	}
+	item := map[string]any{"id": "F12", "title": "Lamp", "status": "review", "statement": "The rig shall have a lamp:", "kind": "functional", "phases": []any{"1"},
+		"why": "to see", "facets": []any{map[string]any{"letter": "a", "name": "On", "text": "it shines.", "verification": map[string]any{"methods": []any{"test"}, "pass": "it shines"}}}}
+	create := func(p string) error {
+		_, err := s.Create(req(CreateName, map[string]any{"template": "se-std/item/requirement", "path": p, "instance": item}))
+		return err
+	}
+	patch := func(op, field string, v any) error {
+		o := map[string]any{"op": op, "path": "/" + field}
+		if v != nil {
+			o["value"] = v
+		}
+		_, err := s.Patch(req(PatchName, map[string]any{"path": "docs/F12.md", "patch": []any{o}}))
+		return err
+	}
+	if err := errors.Join(create("docs/F12.md"), patch("replace", "title", "Lamp 2")); err != nil || len(asked) != 0 {
+		t.Fatalf("other writes: %v, asked %d", err, len(asked))
+	}
+	before, _ := fs.Read("docs/F12.md")
+	if err := patch("add", "state", "backlogged"); !errors.Is(err, error(no)) || len(asked) != 1 || asked[0].Act != moveMark || asked[0].Actor != "agent" {
+		t.Errorf("into the backlog: %v, %+v", err, asked)
+	}
+	if after, _ := fs.Read("docs/F12.md"); !bytes.Equal(before, after) {
+		t.Error("the refused patch changed the file")
+	}
+	allow = true
+	if err := patch("add", "state", "backlogged"); err != nil {
+		t.Fatal(err)
+	}
+	allow = false
+	if err := patch("remove", "state", nil); err == nil {
+		t.Error("an agent takes it out")
+	}
+	item["state"] = "backlogged"
+	if err := create("docs/F13.md"); err == nil {
+		t.Error("an agent makes one that is in the backlog")
 	}
 }
 

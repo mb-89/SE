@@ -10,7 +10,9 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -115,7 +117,8 @@ func (a *Acts) Run(dir string, env []string, in, name string, args ...string) (o
 	if err := c.Start(); err != nil {
 		a.t.Fatal(err)
 	}
-	go func() { _ = c.Wait() }()
+	over := make(chan struct{}) // strace ends when the program and all that it left have ended
+	go func() { _ = c.Wait(); close(over) }()
 	a.logs = append(a.logs, l)
 	for end := time.Now().Add(2 * time.Minute); time.Now().Before(end); time.Sleep(5 * time.Millisecond) {
 		b, _ := os.ReadFile(l.file)
@@ -126,7 +129,20 @@ func (a *Acts) Run(dir string, env []string, in, name string, args ...string) (o
 			return string(text), len(m[1]) > 0
 		}
 	}
-	a.t.Fatalf("%s %v did not end", name, args)
+	b, _ := os.ReadFile(l.file)
+	first, _, _ := bytes.Cut(b, []byte(" "))
+	if pid, err := strconv.Atoi(string(first)); err == nil {
+		_ = syscall.Kill(pid, syscall.SIGQUIT) // a program of Go says where it waits
+		time.Sleep(time.Second)
+	}
+	text, _ := os.ReadFile(l.file + ".out")
+	ended := false
+	select {
+	case <-over:
+		ended = true
+	default:
+	}
+	a.t.Fatalf("%s %v did not end in its time; strace ended: %v; its last calls:\n%s\nit says:\n%s", name, args, ended, b[max(0, len(b)-1500):], text)
 	return "", false
 }
 
@@ -230,8 +246,10 @@ func (a *Acts) parse(l *actLog, text string) Cost {
 			switch {
 			case failed:
 				a.count(c.Stats, file)
-			case strings.Contains(rest, "O_DIRECTORY") || strings.Contains(rest, "O_PATH"):
+			case strings.Contains(rest, "O_DIRECTORY") || strings.Contains(rest, "O_PATH") || folder(file):
 				a.count(c.Lists, file)
+			case guards(file):
+				a.count(c.Stats, file)
 			case strings.Contains(rest, "O_WRONLY") || strings.Contains(rest, "O_RDWR"):
 				a.count(c.Writes, file)
 			default:
@@ -242,6 +260,12 @@ func (a *Acts) parse(l *actLog, text string) Cost {
 		}
 	}
 	return c
+}
+
+// folder says whether p is a folder: Go opens one with no word that it is one, and a virus scanner looks at files only.
+func folder(p string) bool {
+	fi, err := os.Stat(p)
+	return err == nil && fi.IsDir()
 }
 
 // count counts the file at p when it is below one of the folders of Acts.

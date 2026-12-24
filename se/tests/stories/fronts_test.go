@@ -32,6 +32,6 @@ func TestStory11BuildOnTwoFronts(t *testing.T) {
 	if out, code := m.Run(t, dir, "", "git", "remote", "set-url", "origin", "https://github.com/mb-89/rig.git"); code != 0 {
 		t.Fatalf("git remote: %d\n%s", code, out)
 	}
-	m.stopHub() // the next one sees the origin at once
+	m.newHub(t) // it sees the origin at once
 	Walk(t, m, dir, "story-11-build-your-product-on-two-fronts")
 }

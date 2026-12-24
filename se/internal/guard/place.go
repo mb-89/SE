@@ -35,6 +35,9 @@ func (e *Element) read(a *msg.Action, at Place) []line.Entry {
 		return nil
 	}
 	var out []line.Entry
+	if rd.Unread {
+		out = append(out, line.Entry{Rule: unparsed, Cause: "the line has too much to read", Remedy: plainer})
+	}
 	release := ""
 	if len(rd.Hits) > 0 && at.Release != nil {
 		release = at.Release()
@@ -61,13 +64,14 @@ func (e *Element) read(a *msg.Action, at Place) []line.Entry {
 	}
 	for _, t := range slices.Concat(rd.Targets, rd.Folders) { // git's own changes in the repository stay allowed
 		if x := e.outside(at, at.Path(t), slices.Contains(rd.Gone, t)); x != nil {
+			x.Hint = rd.Hints[t]
 			out = append(out, *x)
 		}
 	}
 	for _, l := range rd.Links { // E6: a link in the repository to outside it
 		_, in := rel(l[0])
 		if _, to := rel(l[1]); in && !to {
-			out = append(out, line.Entry{Rule: link, Cause: l[0] + " would be a link to " + at.Path(l[1]) + ", outside the repository"})
+			out = append(out, line.Entry{Rule: link, Cause: l[0] + " would be a link to " + at.Path(l[1]) + ", outside the repository", Hint: rd.Hints[l[0]]})
 		}
 	}
 	return out
@@ -127,6 +131,21 @@ func (e *Element) held(at Place, h sio.Holder, gone bool) *line.Entry {
 	return &y
 }
 
+// Calls gives the calls of se in the shell line of a, each with its folder absolute, with the environment env. there says
+// whether an absolute path is a folder; nil: each is.
+func Calls(a *msg.Action, env map[string]string, there func(abs string) bool) []line.Call {
+	l, ok := line.Of(a)
+	if !ok {
+		return nil
+	}
+	x := sio.IO{Dir: a.Cwd}
+	cs := line.Calls(l, env, func(t string) bool { return there == nil || there(x.Path(cmp.Or(t, "."))) })
+	for i := range cs {
+		cs[i].Dir = x.Path(cmp.Or(cs[i].Dir, "."))
+	}
+	return cs
+}
+
 // Where gives the folders and files, absolute, that the action a works in or writes, with the environment env. The project
 // that holds one of them judges the action. there says whether an absolute path is a folder; nil: each is.
 func Where(a *msg.Action, env map[string]string, there func(abs string) bool) []string {
@@ -150,6 +169,11 @@ func Where(a *msg.Action, env map[string]string, there func(abs string) bool) []
 // action writes guards it (#2943), so its settings stay the person's; and nothing private goes to a public host (WQ4.4). The
 // folder has no rules of its own, so any other call passes and nothing is logged (C13). A refusal here has no level: no project of the call could set one.
 func (e *Element) Foreign(a *msg.Action, at Place) *msg.Verdict {
+	if x := personAct(a, simple(a, at.Env), at); x != nil { // the flow tool and gh work from any folder, also for another repository
+		v := e.refusal(*x, at)
+		v.Override = ""
+		return v
+	}
 	var writes, gone []string
 	switch l, sh := line.Of(a); {
 	case sh:

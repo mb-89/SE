@@ -12,6 +12,7 @@ import (
 
 	"se/internal/agent/bridgehead"
 	"se/internal/checks"
+	"se/internal/cli"
 	"se/internal/guard"
 	sio "se/internal/io"
 	"se/internal/io/harness"
@@ -356,6 +357,9 @@ func TestPromptTellsTheSuspects(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(stop)
+	if a := checks.Check(o, []string{"--all"}); a.Kind != cli.Done { // the first check of the project: no prompt waits for it
+		t.Fatalf("%+v", a)
+	}
 	ask := func() string { return Suspects(x) }
 	// quiet says that a prompt gives want, and that nothing compared the files for it.
 	quiet := func(what, want string) {
@@ -370,7 +374,7 @@ func TestPromptTellsTheSuspects(t *testing.T) {
 	quiet("code of no requirement", "")
 	_ = tree.Seed("docs/requirements.md", []byte("- R1: a day costs at most 15 euros\n- R2: no test\n"))
 	_ = tree.Seed("tests/test_fee.py", []byte("# serves: R1\ndef test_max():\n    assert fee(24) == 15\n"))
-	if _, err := x.VCS.Commit("fees", nil, []string{"."}); err != nil {
+	if _, err := x.VCS.Commit("fees", sio.Trailers{{Key: "SE-Push-Dev", Value: "1"}}, []string{"."}); err != nil { // what is pushed is settled
 		t.Fatal(err)
 	}
 	if got := ask(); got != "" {

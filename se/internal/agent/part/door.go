@@ -100,6 +100,7 @@ func (c Commands) openDoor(h module.Host, socket *localdoor.Socket, above *statu
 		p.Hub, p.Notes, p.Clock, p.Feed = hb, stateNotes(env, top), clock.Real{}, &statusbar.Writer{Files: fs, Clock: clock.Real{}, Notes: notes(top), Took: func(f statusbar.Feed) { _ = above.Take(top, f) }}
 		p.Guide = &agent.Guide{}
 		p.Prompt = func(chat, prompt string) (string, bool) { return c.Prompt(x, chat, prompt) }
+		p.Passed = func(n int, cause string) { c.Passed(x(), n, cause) }
 		p.Used = func(name string) { c.Used(x(), "typed", name) }
 		p.Tools = func() (*resolve.Registry, error) {
 			project, _ := fs.Read(sio.ProjectFile) // none: SE's own
@@ -110,7 +111,12 @@ func (c Commands) openDoor(h module.Host, socket *localdoor.Socket, above *statu
 		mu.Unlock()
 		return p, true
 	}
-	b := bridgehead.Bridge{Env: env, Clock: clock.Real{}, Session: h.Session, Paths: new(sync.Map), Seen: below(h, above),
+	w := &worked{}
+	b := bridgehead.Bridge{Env: env, Scans: above.OfSE,
+		Above: &bridgehead.Above{Take: w.Take, Last: w.Last, Same: files.Same, Below: func(folder string) []sio.Checkout {
+			return sio.ProjectsBelow(files.Real{Root: folder, Memory: h.Memory})
+		}},
+		Clock: clock.Real{}, Session: h.Session, Paths: new(sync.Map), Seen: below(h, above),
 		Missed: &bridgehead.Missed{Read: harness.Unanswered, Tell: func(n int) { h.Finding(unanswered(n)) }},
 		Holder: world.Disk(h.Memory, env, "").Holder, Folder: world.Disk(h.Memory, env, "").Folder, At: at}
 	editors := languageServer(h)

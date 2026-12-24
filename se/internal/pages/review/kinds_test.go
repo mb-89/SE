@@ -196,7 +196,7 @@ n-2: Ana Lima on queue, at "Third": C
 n-3: Ben Ray on queue, at "second paragraph": B
 moved, the comment of Ben Ray on "second paragraph": it stands now at "The second paragraph is new."
 place gone, of the comment of Ana Lima on "Third"; the nearest place is "First paragraph."
-Each number is an open note.`
+Each number is an open note, also where a reader resolved the comment. `
 	if got := read(one); !strings.HasPrefix(got, want) {
 		t.Errorf("%s\nwant %s", got, want)
 	}

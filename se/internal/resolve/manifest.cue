@@ -49,6 +49,8 @@ import (
 	hooks?:  [...#Hook]
 	agents?: [...string]
 	part?:   bool
+	// The names of its parts that run in a program of their own each.
+	apart?: [...string]
 	// The places whose commands it offers, so that it may ask their requests (MOD1.15).
 	shows?: [..."shell" | "session" | "tool"]
 

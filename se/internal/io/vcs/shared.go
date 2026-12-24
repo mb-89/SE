@@ -18,18 +18,19 @@ import (
 
 // facts are what git said of one repository.
 type facts struct {
-	mu     sync.Mutex
-	home   home
-	seen   time.Time     // when the folder of home was looked at last
-	disk   *files.Memory // git's own files, as SE read them last. The memory of the project keeps none of .git
-	config config
-	heads  map[string]sio.Commit // the commit that Head gave last for a ref
-	told   []answer              // the last answers of history, the newest last
-	asks   map[string]*ask       // what a part asks git now
-	files  map[string]listed     // what Files gave last, by the part of a tree that it read and the local paths that it leaves out
-	looks  map[string]*looking   // the looks at the working tree, by the paths that they leave out
-	last   map[string]*seenTree  // the last look of each kind (follow.go)
-	watch  *follower             // the watcher of the working tree; nil: none
+	mu      sync.Mutex
+	home    home
+	seen    time.Time     // when the folder of home was looked at last
+	disk    *files.Memory // git's own files, as SE read them last. The memory of the project keeps none of .git
+	config  config
+	objects map[string]object     // the commits that the kept process gave, by their IDs
+	heads   map[string]sio.Commit // the commit that Head gave last for a ref
+	told    []answer              // the last answers of history, the newest last
+	asks    map[string]*ask       // what a part asks git now
+	files   map[string]listed     // what Files gave last, by the part of a tree that it read and the local paths that it leaves out
+	looks   map[string]*looking   // the looks at the working tree, by the paths that they leave out
+	last    map[string]*seenTree  // the last look of each kind (follow.go)
+	watch   *follower             // the watcher of the working tree; nil: none
 }
 
 // listed are the files of the commit id, or of a part of it, as Files gave them last. err says that it has no such part.

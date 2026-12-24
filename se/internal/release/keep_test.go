@@ -1,9 +1,11 @@
 package release
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -13,65 +15,97 @@ import (
 	"se/internal/io/vcs"
 )
 
-// Nothing that SE did not write is ever deleted at a place, or written over (F15.f): a person's folder dev/ in the home folder
-// stops the release, and stays.
-func TestAPersonsFolderStays(t *testing.T) {
-	at := fakeFolder()
-	_ = at.Seed("dev/thesis/chapter.md", []byte("years of work"))
-	f, err := OpenFolder("~/", at)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := Publish(f, sample("v0.2.0")); err == nil || !strings.Contains(err.Error(), "dev/") {
+// kept looks at a place that holds things of a person and no mark of SE: the release stops, names one of them, and every file stays.
+// Then the person gives a folder of its own.
+func kept(t *testing.T, at, own sio.Files, held string) {
+	t.Helper()
+	before := content(t, at)
+	if err := Publish(&Folder{"~/", at}, sample("v0.2.0")); err == nil || !strings.Contains(err.Error(), "it holds "+held+", and no mark of SE") || !strings.Contains(err.Error(), MarkFile) {
 		t.Errorf("published into the folder of a person: %v", err)
 	}
-	if got := content(t, at); got != "dev/thesis/chapter.md=years of work" {
-		t.Errorf("the place has %s", got)
+	if _, err := at.Read(MarkFile); err == nil || content(t, at) != before {
+		t.Errorf("the place has %s; want %s", content(t, at), before)
+	}
+	if err := Publish(&Folder{"~/down", own}, sample("v0.2.0")); err != nil || content(t, own) != whole {
+		t.Errorf("a folder of its own: %v, %s", err, content(t, own))
 	}
 }
 
-// F15.f: in a folder dev/ of SE, a file that a person put there stays, and so does a page of SE that they changed; a page that they
-// did not change goes when the new release does not have it. A new page never goes over a file of theirs.
-func TestAForeignFileStaysInAFolderOfSE(t *testing.T) {
+// Nothing of a person is ever deleted at a place, or written over (F15.f): a folder dev/ in the home folder stops the release, and stays.
+func TestAPersonsFolderStays(t *testing.T) {
 	at := fakeFolder()
-	f, err := OpenFolder("../down", at)
-	if err != nil {
+	_ = at.Seed("dev/thesis/chapter.md", []byte("years of work"))
+	kept(t, at, fakeFolder(), "dev")
+}
+
+// SE_REAL=1: the same on the disk, with a link in the folder of the person, and with a link that they put into the folder of SE: what lies
+// behind it stays.
+func TestRealAPersonsFolderStays(t *testing.T) {
+	if os.Getenv("SE_REAL") != "1" {
+		t.Skip("real files: SE_REAL=1")
+	}
+	home := t.TempDir()
+	work := filepath.Join(home, "dev", "thesis")
+	if err := errors.Join(os.MkdirAll(work, 0o700), os.WriteFile(filepath.Join(work, "chapter.md"), []byte("years of work"), 0o600)); err != nil {
 		t.Fatal(err)
 	}
+	port := func(dir string) sio.Files {
+		return files.Real{Root: dir, Rules: files.Rules{Owners: files.Owners{files.Root: Owner}}, Clock: clock.Real{}}
+	}
+	down := filepath.Join(t.TempDir(), "down")
+	kept(t, port(home), port(down), "dev")
+	if err := os.Symlink(filepath.Join(home, "dev"), filepath.Join(down, DevPages, "mine")); err != nil {
+		t.Skip("this machine makes no link: " + err.Error())
+	}
+	if err := Publish(&Folder{"~/down", port(down)}, sample("v0.3.0")); err != nil {
+		t.Error(err)
+	}
+	if b, err := os.ReadFile(filepath.Join(work, "chapter.md")); err != nil || string(b) != "years of work" {
+		t.Errorf("behind the link: %q %v", b, err)
+	}
+	if _, err := os.Lstat(filepath.Join(down, DevPages, "mine")); err == nil {
+		t.Error("the link stays among the pages")
+	}
+}
+
+// F15.f: in a place of SE a release makes its folders anew. It says before which of them somebody changed. A person gives a folder with
+// something in it to SE with an empty mark.
+func TestAChangedPageIsToldBeforeItGoes(t *testing.T) {
+	at := fakeFolder()
+	f := &Folder{"../down", at}
+	_ = at.Seed("CNAME", []byte("pages.example.com"))
+	_ = at.Seed(MarkFile, nil)
 	first := sample("v0.1.0")
-	first.Dev = Files{"index.html": []byte("dev"), "gone/a.html": []byte("a"), "edited.html": []byte("b")}
+	first.Dev = Files{"index.html": []byte("dev"), "gone/a.html": []byte("a")}
 	if err := Publish(f, first); err != nil {
 		t.Fatal(err)
 	}
-	_ = at.Seed("dev/mine.txt", []byte("mine"))
-	_ = at.Seed("dev/edited.html", []byte("b, and a note"))
+	if changed, err := f.Takes(sample("v0.2.0")); err != nil || len(changed) > 0 {
+		t.Errorf("nobody changed a page: %v %v", changed, err)
+	}
+	_ = at.Seed("dev/index.html", []byte("dev, and a note"))
+	if changed, err := f.Takes(sample("v0.2.0")); err != nil || !slices.Equal(changed, []string{"dev/"}) {
+		t.Errorf("a changed page: %v %v", changed, err)
+	}
 	if err := Publish(f, sample("v0.2.0")); err != nil {
 		t.Fatal(err)
 	}
 	got := content(t, at)
-	for p, want := range map[string]bool{"dev/mine.txt=mine": true, "dev/edited.html=b, and a note": true, "dev/gone/": false, "dev/index.html=dev ": true} {
+	for p, want := range map[string]bool{"CNAME=pages": true, "dev/index.html=dev v": true, "dev/gone/": false, "v0.1.0/index.html=": true} {
 		if strings.Contains(got, p) != want {
 			t.Errorf("%s: %v; the folder has %s", p, !want, got)
 		}
 	}
-	r := sample("v0.3.0")
-	r.Dev = Files{"mine.txt": []byte("a page")}
-	if err := Publish(f, r); err == nil || !strings.Contains(err.Error(), "dev/mine.txt") || content(t, at) != got {
-		t.Errorf("over a file of a person: %v; the folder has %s", err, content(t, at))
-	}
-	_ = at.Seed(ListFile, []byte("my own notes"))
-	if err := Publish(f, sample("v0.3.0")); err == nil || !strings.Contains(err.Error(), ListFile) {
-		t.Errorf("a list that SE did not write: %v", err)
+	_ = at.Seed(MarkFile, []byte("my own notes"))
+	if err := Publish(f, sample("v0.3.0")); err == nil || !strings.Contains(err.Error(), MarkFile) || content(t, at) != got {
+		t.Errorf("a mark that does not read: %v", err)
 	}
 }
 
 // F15.f: a page can take the place of a folder of pages of the release before, and the other way round.
 func TestAPageBecomesAFolder(t *testing.T) {
 	at := fakeFolder()
-	f, err := OpenFolder("../down", at)
-	if err != nil {
-		t.Fatal(err)
-	}
+	f := &Folder{"../down", at}
 	for _, fs := range []Files{{"guide": []byte("1")}, {"guide/a": []byte("2")}, {"guide": []byte("3")}} {
 		r := sample("v0.2.0")
 		r.Dev = fs
@@ -103,10 +137,7 @@ func (f folded) Remove(p, by string) error                 { return f.Files.Remo
 // F15.f: a page whose name changes only in its case arrives, also on a disk that ignores the case.
 func TestAPageChangesTheCaseOfItsName(t *testing.T) {
 	at := fakeFolder()
-	f, err := OpenFolder("../down", folded{at})
-	if err != nil {
-		t.Fatal(err)
-	}
+	f := &Folder{"../down", folded{at}}
 	for _, p := range []string{"Readme.html", "readme.html"} {
 		r := sample("v0.2.0")
 		r.Dev = Files{p: []byte("page")}
@@ -156,6 +187,9 @@ func TestRealAnIgnoredFileStopsTheRelease(t *testing.T) {
 		git(top, "init", "-q", "--bare", url)
 		git(top, "init", "-q", "-b", "pages", seed)
 		if err := os.WriteFile(filepath.Join(seed, c.file), []byte(c.text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(seed, MarkFile), nil, 0o600); err != nil {
 			t.Fatal(err)
 		}
 		git(seed, "add", "-A")

@@ -25,7 +25,6 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/releases"
 	"se/internal/io/statedir"
-	"se/internal/resolve"
 )
 
 // release holds the files of the SE release: what the se component and each package component install (a package
@@ -325,7 +324,8 @@ commands:
   upgrade [<component>]                        bring SE and its components to the newest release here
   list                                         show SE and each installed component with its version
   repair                                       put back the files of SE that are missing or changed
-  remove [--yes] [<component>]                 remove SE with its settings, logs and notes, or one component; it asks first
+  remove [--yes]                               remove SE with its settings, logs and notes; it asks first
+  remove <component>                           remove one component; it asks nothing
   install --editable <folder>                  let this project alone use a component from its folder on this machine
 inputs of install and upgrade:
   --git-name <name> --git-email <email>  the identity Git gets, when it has none
@@ -367,13 +367,15 @@ func Setup(x sio.IO, args []string, t cli.Term, progress io.Writer, tags Tags) c
 	case "repair":
 		return s.repair()
 	case "remove":
-		if len(rest) > 1 {
-			return cli.Refuse(errid.CliUsage, "RUNME setup remove takes one component at most", "RUNME setup remove")
-		}
-		if len(rest) == 0 || rest[0] == "--yes" || rest[0] == "--all" {
+		yes := func(w string) bool { return w == "--yes" || w == "--all" }
+		names := slices.DeleteFunc(slices.Clone(rest), yes)
+		switch len(names) {
+		case 0:
 			return s.removeAll(len(rest) > 0)
+		case 1:
+			return s.remove(names[0])
 		}
-		return s.remove(rest[0])
+		return cli.Refuse(errid.CliUsage, "RUNME setup remove takes one component at most", "RUNME setup remove")
 	}
 	return cli.Refuse(errid.CliUsage, "unknown setup command: "+strings.Join(args, " "), "RUNME setup install, upgrade, list, repair or remove")
 }
@@ -626,10 +628,7 @@ func (s *setup) installOne(name string) cli.Answer {
 		return a
 	}
 	if !slices.Contains(packages(), name) {
-		own, _ := shipped()
-		if slices.Contains(own, name) {
-			return cli.Refuse(errid.InstallComponentUnknown, name+" came with SE: there is nothing to install", "the person switches it: se cfg set component."+name+" on --project --why \"<why>\"")
-		}
+
 		return cli.Refuse(errid.InstallComponentUnknown, "unknown component: "+name, "one of: "+strings.Join(packages(), ", ")+"; RUNME setup list says what else there is")
 	}
 	if _, ok := s.l.Components[name]; ok {
@@ -696,29 +695,14 @@ func (s *setup) list() cli.Answer {
 		}
 		lines = append(lines, line)
 	}
-	lines = append(lines, own...)
+	lines = append(append(lines, own...), toolFiles(s.x)...)
 	if s.l.SE != "" {
 		lines = append(lines, s.addable()...)
 	}
 	return builds{notes: notes}.on(cli.Result(strings.Join(append(lines, Updates(s.x)...), "\n")))
 }
 
-// shipped gives the components that came with SE: each has a switch, and none is installed on its own.
-func shipped() ([]string, error) {
-	ms, err := resolve.Load(resolve.Builtin())
-	var out []string
-	for _, m := range ms {
-		for _, p := range m.Parameters {
-			if name, ok := strings.CutPrefix(p.Key, "component."); ok {
-				out = append(out, name)
-			}
-		}
-	}
-	slices.Sort(out)
-	return out, err
-}
-
-// addable says which components there are beside the installed ones, and how each is added or switched.
+// addable says which components there are beside the installed ones, and how each is added.
 func (s *setup) addable() []string {
 	var out []string
 	for _, p := range packages() {
@@ -726,10 +710,7 @@ func (s *setup) addable() []string {
 			out = append(out, "to add: "+p+" (RUNME setup install "+p+")")
 		}
 	}
-	if own, err := shipped(); err == nil && len(own) > 0 {
-		out = append(out, "came with SE: "+strings.Join(own, ", ")+" (a project switches one: se cfg set component.<name> off --project --why \"<why>\"; on brings it back)")
-	}
-	return append(out, "of a project: each tool file that its se.yaml names under components: (se help tool file)")
+	return append(out, "to add to a project: a tool file (se help tool file), or a folder of your own (se help add component)")
 }
 
 // repair writes again each installed file that differs from the lockfile, and the harness registration (C21).
@@ -827,7 +808,7 @@ func (s *setup) remove(name string) cli.Answer {
 		return a
 	}
 	if !slices.Contains(packages(), name) {
-		return cli.Refuse(errid.InstallComponentUnknown, "unknown component: "+name, "one of: "+strings.Join(packages(), ", ")+"; RUNME setup remove removes all of SE")
+		return cli.Refuse(errid.InstallComponentUnknown, "unknown component: "+name, "one of: "+strings.Join(packages(), ", ")+"; RUNME setup list names what is here")
 	}
 	if _, ok := s.l.Components[name]; !ok {
 		return cli.Refuse(errid.InstallComponentNone, name+" is not installed", "RUNME setup list")

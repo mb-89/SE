@@ -136,6 +136,9 @@ func TestADocumentGoesOutAndItsCommentsComeBack(t *testing.T) {
 	var from msg.Request // who asked for the last note
 	stop, err := w.learn.Answer("notes/add", func(ask msg.Message) ([]msg.Message, error) {
 		from = *ask.(*msg.Request)
+		if p := from.Args["path"]; p != "docs/shape.md" && from.Actor == "agent" { // the comment of a form is on no document
+			t.Errorf("a comment names the file %v", p)
+		}
 		notes = append(notes, fmt.Sprint(from.Args["text"]))
 		return []msg.Message{&msg.Answer{Text: "noted as n-1a"}}, nil
 	})
@@ -158,6 +161,9 @@ func TestADocumentGoesOutAndItsCommentsComeBack(t *testing.T) {
 	sent := ask(data.SnapshotName, map[string]any{"page": "docs/shape.md"}).Link
 	b, _ := w.tree.Read(sent)
 	page := string(b)
+	if !strings.Contains(page, `"tableRowsOneLine":false`) {
+		t.Error("the copy cuts the cells of a table")
+	}
 	if !strings.HasPrefix(sent, "review/docs-shape-") || !strings.Contains(page, "It answers the need.") || strings.Contains(page, "need.md") {
 		t.Fatalf("the copy %s:\n%s", sent, page)
 	}
@@ -198,7 +204,8 @@ func TestADocumentGoesOutAndItsCommentsComeBack(t *testing.T) {
 	kim := strings.Replace(commented(t, page, "The store", "Kim", "Fine."), `"decisions":[]`, `"decisions":[],"states":[{"id":"s-kim","author":"Kim","created":"2026-12-22T11:00:00Z","state":"resolved","target":"c-ann"}]`, 1)
 	kim = strings.Replace(kim, `"comments":[`, `"comments":[`+annComment(t, commented(t, page, "The store", "Ann", "What does it hide?"))+",", 1)
 	_ = w.tree.Seed("back/kim.html", []byte(kim))
-	if s := strings.Join(ask(Name, map[string]any{"file": "back/kim.html"}).Lines, "\n"); !strings.Contains(s, `Kim resolved a comment on docs/shape.md, at "The store keeps the notes.": What does it hide?`) || len(notes) != 3 {
+	if s := strings.Join(ask(Name, map[string]any{"file": "back/kim.html"}).Lines, "\n"); !strings.Contains(s, `Kim resolved a comment on docs/shape.md, at "The store keeps the notes.": What does it hide?`) || len(notes) != 3 ||
+		!strings.Contains(s, "still open, "+api.NoteID("s-1", notes[0])+`: Ann on docs/shape.md, at "The store keeps the notes.": What does it hide?`) {
 		t.Errorf("Kim resolves a comment, and has one of their own: %q %q", s, notes)
 	}
 	_ = w.tree.Seed("back/lee.html", []byte(commented(t, page, "The store", "Lee", "And now?")))

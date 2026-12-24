@@ -49,13 +49,6 @@ package msg
 	}
 }
 
-#values: "joins/compared": {
-	examples: "a push that brought one join": {
-		given: "items/changed": #Fixture & {fixture: "item/f12-with-two-suspects.yaml"}
-		then: {kind: "joins", values: whole: [_]}
-	}
-}
-
 #requests: "checks/run": {
 	examples: "a link to a file that is not there": {
 		outside: "project-files": {"docs/plan.md": "See [the budget](budget.md)."}
@@ -100,29 +93,3 @@ package msg
 	}
 }
 
-#requests: "release/confirm": {
-	actions:  ["press \"Release"]
-	examples: "press Release 1.2.0": {
-		from: {story: "story-05-deliver", line: "release confirmation: press \"Release 1.2.0\""}
-		given: "items/changed": #Fixture & {fixture: "item/clean-tree.yaml"}
-		calls: [
-			{name: "vc/write", ask: {args: {op: "push", branch: "release"}}, reply: answer: {text: "", needs_person: false}},
-			{name: "vc/write", ask: {args: {op: "tag", name: "v1.2.0"}}, reply: answer: {text: "", needs_person: false}},
-		]
-		ask:  {args: version: "1.2.0", actor: "person", proof: "page button"}
-		acts: true
-		answer: allow: true
-		writes: "release/status": values: phase: "shipped"
-	}
-	examples: "y at the shell prompt": {
-		given: "items/changed": #Fixture & {fixture: "item/clean-tree.yaml"}
-		calls: [
-			{name: "vc/write", ask: {args: {op: "push", branch: "release"}}, reply: answer: {text: "", needs_person: false}},
-			{name: "vc/write", ask: {args: {op: "tag", name: "v1.2.0"}}, reply: answer: {text: "", needs_person: false}},
-		]
-		ask:  {args: version: "1.2.0", actor: "person", proof: "shell prompt"}
-		acts: true
-		answer: allow: true
-		writes: "release/status": values: phase: "shipped"
-	}
-}

@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -187,12 +188,98 @@ func TestRealTheStatusAboveProjects(t *testing.T) {
 			t.Errorf("se %v: %s; want the lines of proj and rig", args, got)
 		}
 		for _, l := range strings.Split(strings.TrimSpace(got), "\n") {
-			if !strings.HasPrefix(l, "rig: ") && !strings.HasPrefix(l, "proj: ") {
+			flow := strings.HasPrefix(l, "theirs: ") && slices.Contains(args, "status") // the one that only se-flow manages
+			if !strings.HasPrefix(l, "rig: ") && !strings.HasPrefix(l, "proj: ") && !flow {
 				t.Errorf("se %v: the line %q names no project", args, l)
 			}
 		}
 	}
 	if got := in(r.proj, "status"); strings.HasPrefix(got, "proj: proj") || !strings.HasPrefix(got, "proj") {
 		t.Errorf("in the project: %s", got)
+	}
+}
+
+// SE_REAL=1: a session in the folder above its projects works on the one that it is in: the hook decides which, the guard of
+// that project judges the call, and se in the shell and the agent's tools do what the hook wrote into the call. Before any
+// work each asks by the names. An agent cannot switch a guard of a project off from there.
+func TestRealAnActAboveProjects(t *testing.T) {
+	r, folder := aboveRig(t)
+	in := func(stdin, line string) string { // as the shell of the agent runs it
+		c := exec.Command("sh", "-c", line)
+		c.Dir, c.Env, c.Stdin = folder, append(slices.Clone(r.env), "CLAUDE_CODE_SESSION_ID=s-1", "PATH="+filepath.Dir(r.se)+string(os.PathListSeparator)+os.Getenv("PATH")), strings.NewReader(stdin)
+		out, _ := c.CombinedOutput()
+		return string(out)
+	}
+	call := func(tool, key string, input map[string]any) (string, bool) { // the input that the hook sends the tool with
+		got := r.post(folder, "PreToolUse", tool, input)
+		var a struct {
+			Spec struct {
+				Input map[string]any `json:"updatedInput"`
+			} `json:"hookSpecificOutput"`
+		}
+		if _ = json.Unmarshal([]byte(got), &a); a.Spec.Input != nil {
+			input = a.Spec.Input
+		}
+		s, _ := input[key].(string)
+		return s, got != "deny"
+	}
+	bash := func(line string) string {
+		sent, ok := call("Bash", "command", map[string]any{"command": line})
+		if !ok {
+			return "deny"
+		}
+		return in("", sent)
+	}
+	tool := func() string {
+		project, _ := call("mcp__plugin_se_se__se_next", "project", map[string]any{})
+		return in(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"se_next","arguments":{"project":"`+project+`"}}}`+"\n", "se mcp")
+	}
+	const names, off = "proj, rig, theirs", "se cfg set guard.git.force-push off --project --why "
+	r.post(folder, "PreToolUse", "Bash", map[string]any{"command": "cd other && ls"}) // the rig worked in proj; other is no project
+	for what, got := range map[string]string{"se next": bash("se next"), "the tool se_next": tool()} {
+		if !strings.Contains(got, "se-flow manages these checkouts in this folder: theirs") {
+			t.Errorf("%s with no project known: %s; want the word of the flow", what, got)
+		}
+	}
+	for _, line := range []string{off + "proj", "se note a gap"} {
+		if got := bash(line); !strings.Contains(got, names) {
+			t.Errorf("%s with no project known: %s; want the choices", line, got)
+		}
+	}
+	bash("cd rig && ls")
+	for what, got := range map[string]string{"se next": bash("se next"), "the tool se_next": tool()} {
+		if !strings.Contains(got, "in rig") || strings.Contains(got, "refused") {
+			t.Errorf("%s after work in rig: %s", what, got)
+		}
+	}
+	for _, line := range []string{off + "proj", "se --in proj cfg set guard.git.force-push off --project --why x", "sh -c '" + off + "rig'"} {
+		if got := bash(line); got != "deny" && !strings.Contains(got, names) {
+			t.Errorf("%s: %s; want a refusal", line, got)
+		}
+	}
+	for _, n := range []string{"proj", "rig"} {
+		if b, _ := os.ReadFile(filepath.Join(folder, n, "se.yaml")); strings.Contains(string(b), "force-push") {
+			t.Errorf("a guard of %s is off: %s", n, b)
+		}
+	}
+	r.until("the prompt has the step of rig", 20*time.Second, func() bool {
+		bash("cd rig && ls")
+		return strings.Contains(r.post(folder, "UserPromptSubmit", "", nil), "the project rig")
+	})
+	if err := os.WriteFile(filepath.Join(r.proj, "b.md"), []byte("---\nid: REQ-BBBBB\nkind: requirement\ntraces: REQ-CCCCC\n---\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := bash("se check proj/b.md"); !strings.Contains(got, "REQ-CCCCC") {
+		t.Errorf("se check of a file of proj: %s; want its finding", got)
+	}
+	bash("se doc create pugh proj/docs/x.md")
+	if _, err := os.Stat(filepath.Join(r.proj, "proj")); err == nil {
+		t.Error("a document of proj stands in proj/proj")
+	}
+	if got := in("", "se status"); !strings.Contains(got, "theirs: se-flow manages it") {
+		t.Errorf("se status: %s; want a line of theirs", got)
+	}
+	if _, err := os.Stat(filepath.Join(folder, ".se")); err == nil {
+		t.Error("SE wrote in the folder above the projects")
 	}
 }

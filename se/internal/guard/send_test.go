@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -182,7 +183,7 @@ func TestCreateSendsAsGiven(t *testing.T) {
 func TestFlowTextChecked(t *testing.T) {
 	x, tree, _ := sending(t, public, false)
 	_ = tree.Seed("card.md", []byte("# A card\nby Jane Roe\n"))
-	for _, line := range []string{"node .flow/flow.html push 7 card.md", "node /x/flow.html new work-item card.md", `node .flow/flow.html send-back 7 --text="Jane Roe"`} {
+	for _, line := range []string{"node .flow/flow.html push 7 card.md", "node /x/flow.html new work-item card.md", `node .flow/flow.html release 7 --text="Jane Roe"`} {
 		refusedSend(t, line, call(t, x, line))
 	}
 	refusedSend(t, "the tool", Guard(t, x, sio.Event{Kind: "pre-tool", Name: "mcp__flow__push", Cwd: "/w/proj", Args: `{"card":"7","file":"card.md"}`}), "card.md")
@@ -198,6 +199,11 @@ func TestCommitAndPushInOneLine(t *testing.T) {
 	commit(t, tree, g, "a.md", "fine\n", "Fix")
 	refusedSend(t, "commit and push", call(t, x, "git commit -qam more && git push origin work"), "second call")
 	refusedSend(t, "merge and push", call(t, x, "git merge other; git push"), "second call")
+	far := ""
+	for i := range 10 + 1 {
+		far += "git -C /w/r" + strconv.Itoa(i) + " push origin work; "
+	}
+	refusedSend(t, "many folders", call(t, x, far), "fewer folders")
 	refusedSend(t, "a variable", call(t, x, `git push "$REMOTE" work`), "with no variable")
 	refusedSend(t, "a folder", call(t, x, `cd "$(mktemp -d)" && git push origin work`), "git -C")
 	refusedSend(t, "an address of the call", call(t, x, "git -c remote.origin.pushurl=https://github.com/o/r push origin work"), "no setting of an address")

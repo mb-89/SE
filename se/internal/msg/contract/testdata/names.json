@@ -154,17 +154,6 @@
     "Type": "request",
     "Answers": "item"
   },
-  "joins/compared": {
-    "Kind": "value",
-    "Type": "state",
-    "Answers": "",
-    "Default": {
-      "type": "state",
-      "kind": "joins",
-      "v": 1,
-      "values": {}
-    }
-  },
   "items/requirements": {
     "Kind": "request",
     "Type": "request",
@@ -284,11 +273,6 @@
     "Default": {
       "fixture": "item/manifests-built-into-se.yaml"
     }
-  },
-  "release/confirm": {
-    "Kind": "request",
-    "Type": "request",
-    "Answers": "verdict"
   },
   "release/start": {
     "Kind": "request",

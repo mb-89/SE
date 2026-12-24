@@ -2,42 +2,92 @@ package app
 
 import (
 	"bytes"
+	"fmt"
 	"io"
 	"slices"
 	"strings"
 
 	"se/internal/cli"
+	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/files"
 	"se/internal/state"
+	"se/internal/work"
 )
 
-// below gives the SE projects one folder down that answer the command args, by their folder: none when the call stands in
-// a repository, when the command names a file or a step, whose project is another question, and for every other command.
-func below(x sio.IO, args []string) []string {
-	named := slices.ContainsFunc(args[1:], func(a string) bool { return !strings.HasPrefix(a, "-") })
-	reads := args[0] == "status" || slices.Contains([]string{"check", "findings"}, args[0]) && !named
-	if !reads || x.At == nil || x.Files == nil || slices.ContainsFunc(args, cli.HelpWord) || state.InRepo(x.VCS) {
-		return nil
-	}
-	return sio.Below(x.Files, func(n string) bool {
-		names, err := x.Files.List(n)
-		return err == nil && slices.Contains(names, sio.ProjectFile) && state.Mode(x.At(x.Path(n))) == "SE"
-	})
+// part is what one project below the folder of the call does of a command.
+type part struct {
+	project sio.Checkout
+	args    []string
 }
 
-// each runs the command args in each of the projects ps, with the name of the project on each line of its answer. It
-// gives the highest exit code.
-func each(args []string, ps []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int {
+// below gives the projects one folder down that answer the command args, in a folder that is no repository: a session with
+// several repositories starts there (cli.ActOf). in names the project, as the hook of the agent wrote it after the guard of
+// that project judged the call. The words of a project are its own: a path counts from its top. alone: the command is for one
+// project, and why says why this one. The answer is a refusal when nobody knows which. No parts and no answer: the command
+// works where it stands, as in a project.
+func below(x sio.IO, in string, args []string) (ps []part, alone bool, why string, asks *cli.Answer) {
+	refuse := func(cause string, all []string, remedy string) (ps []part, alone bool, why string, asks *cli.Answer) {
+		a := cli.Refuse(errid.CliProjectWhich, cause+strings.Join(all, ", ")+", and se "+args[0]+" is for one of them", remedy)
+		return nil, false, "", &a
+	}
+	if x.At == nil || x.Files == nil || in == "" && !cli.Placed(args[0]) || state.InRepo(x.VCS) {
+		if in != "" {
+			a := cli.Refuse(errid.CliUsage, cli.InOption+" "+in+" in a folder that is not above projects", "se "+cli.Join(args))
+			return nil, false, "", &a
+		}
+		return nil, false, "", nil
+	}
+	all := sio.ProjectsBelow(x.Files)
+	words := args
+	if in != "" {
+		words = slices.Concat([]string{cli.InOption, in}, args)
+	}
+	act := cli.ActOf(words, x.Dir, all, "", files.Same)
+	if act.Ask {
+		first := act.Projects[0]
+		return refuse("this folder has the projects ", act.Projects, "cd "+first+" && se "+args[0]+", with the folder of the one you mean")
+	}
+	for _, c := range all {
+		if slices.Contains(act.Projects, c.Name) {
+			ps = append(ps, part{c, cli.Within(args, x.Dir, c.Name, all)})
+		}
+	}
+	alone = in != "" || act.Why != "" || len(ps) == 1 && args[0] != "status"
+	return ps, alone, act.Why, nil
+}
+
+// each runs the parts ps, with the name of the project on each line of the answer, but for one alone. It gives the highest
+// exit code.
+func each(ps []part, stdin io.Reader, stdout, stderr io.Writer, x sio.IO, alone bool) int {
 	code := 0
 	for _, p := range ps {
-		y := x.At(x.Path(p))
+		out, errs := stdout, stderr
+		end := func() {}
+		if !alone {
+			o, e := &lines{to: stdout, name: p.project.Name + ": "}, &lines{to: stderr, name: p.project.Name + ": "}
+			out, errs, end = o, e, func() { o.end(); e.end() }
+		}
+		if !p.project.SE && p.args[0] == "status" {
+			fmt.Fprintln(out, flowLine(work.SavedQueue(nil, x.Env, x.Path(p.project.Name))()))
+			end()
+			continue
+		}
+		y := x.At(x.Path(p.project.Name))
 		y.Env = x.Env // with the chat of the call
-		out, errs := &lines{to: stdout, name: p + ": "}, &lines{to: stderr, name: p + ": "}
-		code = max(code, Run(args, stdin, out, errs, y))
-		out.end()
-		errs.end()
+		code = max(code, Run(p.args, stdin, out, errs, y))
+		end()
 	}
 	return code
+}
+
+// flowLine is the status of a project that only se-flow manages, whose queue is w.
+func flowLine(w work.Waiting) string {
+	line := "se-flow manages it"
+	if w.Read.IsZero() {
+		return line + "; how much waits for you is not known here"
+	}
+	return fmt.Sprintf("%s; Q %d wait for you", line, len(w.Packages))
 }
 
 // lines writes each line to the writer to, with the name before it.
@@ -54,7 +104,11 @@ func (l *lines) Write(b []byte) (int, error) {
 		if i < 0 {
 			return len(b), nil
 		}
-		if _, err := io.WriteString(l.to, l.name+string(l.rest[:i+1])); err != nil {
+		line := string(l.rest[:i+1])
+		if !strings.HasPrefix(line, l.name) { // se status names the project itself, mostly as its folder
+			line = l.name + line
+		}
+		if _, err := io.WriteString(l.to, line); err != nil {
 			return 0, err
 		}
 		l.rest = l.rest[i+1:]

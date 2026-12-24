@@ -29,7 +29,11 @@ type Table struct {
 	// Parts are the modules with a part: the module host runs them (MOD1.9.2). A module comes after those whose requests it
 	// asks, as it may ask them at its start.
 	Parts []string
+	Apart []Apart // the parts that run in a program of their own each
 }
+
+// Apart is a part Name of the module Module that runs in a program of its own.
+type Apart struct{ Name, Module string }
 
 // Owns merges the modules' owns:, door: and outside: entries. A path owned twice gives a refusal that names both
 // modules; the table then holds the first.
@@ -82,6 +86,11 @@ func Owns(ms []*Manifest) (Table, []*msg.Refusal) {
 	}
 	slices.Sort(t.Local)
 	t.Parts = partsInOrder(ms)
+	for _, m := range ms {
+		for _, name := range m.Apart {
+			t.Apart = append(t.Apart, Apart{name, m.Element})
+		}
+	}
 	return t, errs
 }
 

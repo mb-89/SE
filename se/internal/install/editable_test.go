@@ -90,7 +90,7 @@ const echoList = "  echo: {version: \"^1.0\"}\n"
 // F11.j: the entry of the record comes from the folder: its program with the words of run:, the requests of its module.yaml,
 // its needs, and a version of its content. The list shows the folder.
 func TestEntryFromTheFolder(t *testing.T) {
-	p := editableWorld(t, echoList+"  tool: {version: \"^1.0\"}\n")
+	p := editableWorld(t, echoList+"  tool: {version: \"^1.0\"}\n  page: {source: tools/page.html, version: 1.0.0, sha256: ab}\n") // a tool file is no missing component
 	p.write("/h/echo/se.yaml", "components:\n  tool: {version: \"^1.0\"}\n  lint: {version: \"^1.0\", dev: true}\nrunme:\n  need: go\n  run: $here/.build/echo serve $here/data\n")
 	a := p.done("install", "--editable", "../h/echo")
 	r := p.record()
@@ -102,10 +102,10 @@ func TestEntryFromTheFolder(t *testing.T) {
 		!slices.Equal(c.Names, []string{"echo/ask"}) || !slices.Equal(c.Dependencies, []string{"tool"}) || !strings.HasPrefix(c.Version, "editable+") || len(c.Version) != len("editable+")+8 {
 		t.Errorf("the entry: %+v", c)
 	}
-	if !warned(a, "tool is missing", "this project and echo needs it", "--editable") {
+	if !warned(a, "tool is missing", "this project and echo needs it", "--editable") || warned(a, "page is missing") {
 		t.Errorf("what is missing is not named with both: %+v", a.Warnings)
 	}
-	if a := p.done("list"); !strings.Contains(a.Result, "echo editable, from ../h/echo ("+c.Version+")") {
+	if a := p.done("list"); !strings.Contains(a.Result, "echo editable, from ../h/echo ("+c.Version+")") || !strings.Contains(a.Result, "page 1.0.0, a tool file of this project (tools/page.html)") {
 		t.Errorf("the list: %+v", a)
 	}
 	p.write("/h/echo/se.yaml", "runme:\n  run: $HOME/echo\n")
@@ -132,7 +132,7 @@ func TestUnchangedFolderKeepsItsVersion(t *testing.T) {
 	if a := p.done("upgrade"); p.record().Components[0].Version == first || !strings.Contains(a.Result, "echo editable+") {
 		t.Errorf("after a change: %s; %+v", p.record().Components[0].Version, a)
 	}
-	p.write("/w/se.yaml", "component.echo: \"off\"\ncomponents:\n"+echoList)
+	p.write("/w/se.yaml", "component.echo: \"off\"\ncomponents:\n"+echoList) // as se cfg set writes it (settings, TestAComponentOfTheProjectHasItsSwitch)
 	if p.done("upgrade"); p.record().Components[0].Enabled {
 		t.Error("component.echo off: it is enabled")
 	}
@@ -202,7 +202,7 @@ func TestTagDroppedCleansUp(t *testing.T) {
 func TestEditableRefusals(t *testing.T) {
 	p := editableWorld(t, "")
 	p.write("/h/nothing/x", "x")
-	for args, want := range map[string]string{"/h/nothing": "/h/nothing holds no component.yaml", "/h/echo": "no components list of the tree names echo", "/h/none": "holds no component.yaml"} {
+	for args, want := range map[string]string{"/h/nothing": "/h/nothing holds no component.yaml", "/h/echo": "se.yaml does not name echo", "/h/none": "holds no component.yaml"} {
 		a, _ := run(p.x, "", "install", "--editable", args)
 		if a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, want) || a.Note.Remedy == "" {
 			t.Errorf("%s: %+v; want %q", args, a, want)
@@ -326,4 +326,37 @@ func (h held) RemoveAll(dir, by string) error {
 		return errors.New("hub.log is open in another program")
 	}
 	return h.Files.RemoveAll(dir, by)
+}
+
+// F11.j: the list and the setup say what does not run, and why: a component that is off, one that answers no request, and one that the
+// project names and that is not here, also where nothing else is.
+//
+// serves: F11.j
+func TestTheListSaysWhatDoesNotRun(t *testing.T) {
+	p := editableWorld(t, echoList)
+	if a := p.done("install"); !warned(a, "echo is missing, and this project needs it") {
+		t.Errorf("the setup, named and not here: %+v", a)
+	}
+	if a := p.done("list"); !warned(a, "echo is missing, and this project needs it") {
+		t.Errorf("the list, named and not here: %+v", a)
+	}
+	p.write("/h/echo/module.yaml", "template: manifest/1\nelement: echo\n")
+	if a := p.done("install", "--editable", "/h/echo"); !warned(a, "echo "+idle, "se help add component") {
+		t.Errorf("no request: %+v", a)
+	}
+	if a := p.done("list"); !strings.Contains(a.Result, "): "+idle) {
+		t.Errorf("the list: %s", a.Result)
+	}
+	p.write("/h/echo/module.yaml", echoModule)
+	if a := p.done("upgrade"); warned(a, idle) {
+		t.Errorf("with a request: %+v", a)
+	}
+	p.write("/w/se.yaml", "component.echo: \"off\"\ncomponents:\n"+echoList)
+	if a := p.done("list"); !strings.Contains(a.Result, "): off (component.echo), from the next RUNME setup install on") {
+		t.Errorf("off, and not yet: %s", a.Result)
+	}
+	p.done("upgrade")
+	if a := p.done("list"); !strings.Contains(a.Result, "): off (component.echo)\n") {
+		t.Errorf("off: %s", a.Result)
+	}
 }

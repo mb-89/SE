@@ -2,6 +2,7 @@ package land
 
 import (
 	"fmt"
+	"maps"
 	"se/internal/resolve"
 	"se/internal/testkit/hubkit"
 	"slices"
@@ -386,7 +387,10 @@ func TestPushTellsEveryErrorAtOnce(t *testing.T) {
 	x, tree, g := world(t)
 	_ = tree.Seed("docs/use-cases.md", []byte("- UC1: a day costs at most 15 euros\n"))
 	_ = tree.Seed("docs/requirements.md", []byte("- R1: the fee stops at 15 euros (serves UC1)\n"))
-	if _, err := g.CommitAll("work: a use case", false); err != nil {
+	if _, err := g.CommitAll("a use case", false); err != nil {
+		t.Fatal(err)
+	}
+	if head, err := g.Tip("HEAD"); err != nil || g.FastForward("main", head) != nil { // pushed before: what is new in the same work opens nothing
 		t.Fatal(err)
 	}
 	_ = tree.Seed("docs/use-cases.md", []byte("- UC1: a day costs at most 20 euros\n"))
@@ -479,8 +483,9 @@ func TestPushComparesTheMergeOnce(t *testing.T) {
 	if a := Push(x, schema(), ""); a.Kind != cli.Done {
 		t.Fatalf("%+v", a)
 	}
-	if c.n[at.ID] != 1 {
-		t.Errorf("compared %d times; want once: %v", c.n[at.ID], c.n)
+	// Two commits are compared by their IDs, which Git answers once (vcs.Real): the working tree is not compared again.
+	if between := slices.ContainsFunc(slices.Collect(maps.Keys(c.n)), func(k string) bool { return strings.HasPrefix(k, at.ID+"..") }); c.n[at.ID] != 0 || !between {
+		t.Errorf("the working tree is compared %d times with the dev branch; want none, and the merge: %v", c.n[at.ID], c.n)
 	}
 }
 

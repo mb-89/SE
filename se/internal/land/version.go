@@ -120,25 +120,11 @@ func versionStart(g sio.VersionControl, work, base, p string) (string, error) {
 			return c.ID, nil
 		}
 	}
-	onMain, err := g.Log(base)
-	if err != nil {
-		return "", err
+	at, err := g.Meet(base, work)
+	if errors.Is(err, sio.ErrNotFound) { // a clone that holds only the newest commits
+		return base, nil
 	}
-	mine, err := g.Log(work)
-	if err != nil {
-		return "", err
-	}
-	if i := leaves(mine, onMain); i >= 0 {
-		return mine[i].ID, nil
-	}
-	return base, nil // a clone that holds only the newest commits
-}
-
-// leaves gives the place in mine of the newest commit that onMain holds too, -1 for none.
-func leaves(mine, onMain []sio.Commit) int {
-	return slices.IndexFunc(mine, func(c sio.Commit) bool {
-		return slices.ContainsFunc(onMain, func(m sio.Commit) bool { return m.ID == c.ID })
-	})
+	return at, err
 }
 
 // unreadable refuses a version file with no number at the commit ref.

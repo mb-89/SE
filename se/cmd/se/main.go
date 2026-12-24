@@ -49,11 +49,17 @@ func main() {
 		dir = "."
 	}
 	env := environ()
+	statedir.Settle(env, self())
 	if len(os.Args) == 2 && os.Args[1] == "hub" { // the hub daemon that the first se call spawns (HUB1.1)
 		os.Exit(core.Serve(coreProgram(env)))
 	}
 	if len(os.Args) >= 2 && os.Args[1] == core.HostCommand { // the module host that the hub starts (MOD1.9.2)
-		os.Exit(module.MainHost(hostParts(&localdoor.Socket{File: programs.Process{}.Door()}), os.Args[2:], core.Revive(self())))
+		door := &localdoor.Socket{File: programs.Process{}.Door()}
+		revive := core.Revive(self(), door)
+		if env[module.NameEnv] != module.HostName { // the module host does it, which knows what was open
+			revive = nil
+		}
+		os.Exit(module.MainHost(hostParts(door), os.Args[2:], revive))
 	}
 	if isLSP(os.Args[1:]) { // the editor starts it, and it stays as long as the editor
 		os.Exit(serveLSP(env))

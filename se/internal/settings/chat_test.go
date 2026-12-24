@@ -23,6 +23,8 @@ func TestASettingOfTheProjectOnlyIsRefusedInAChat(t *testing.T) {
 	if got := x.file(ChatFile("s-1")); got != "" {
 		t.Errorf("a refused set wrote %q", got)
 	}
+	_, err = x.h.Ask(SetName, &msg.Request{Kind: SetName, Args: session("release.branch", "live"), Actor: "agent", Session: "s-1"}) // the way that the agent gives works
+	refused(t, err, `ask the person to type se cfg set release.branch live --project --why "<why>" in the shell`)
 	if ss, err := x.ask("s-2", GetName, map[string]any{"query": "release.branch"}); err != nil || ss[0].Value != "release" {
 		t.Errorf("the value of a chat applies: %v %v", ss, err)
 	}
@@ -62,5 +64,27 @@ func TestASourceIsNamedAsTheHelpNamesIt(t *testing.T) {
 		if got := strings.Join(keys, " "); err != nil || !strings.HasPrefix(got, want) || want == "" && got != "" {
 			t.Errorf("%s: %q %v; want %q", query, got, err, want)
 		}
+	}
+}
+
+// F11: each component that se.yaml names has its switch, for the project: the setup reads it. A tool file has none, and neither has a
+// component that nobody named.
+//
+// serves: F11.b
+func TestAComponentOfTheProjectHasItsSwitch(t *testing.T) {
+	x := owner(t, map[string]string{ProjectFile: "components:\n  echo: {version: \"^1.0\"}\n  page: {source: p.html, version: 1.0.0, sha256: ab}\n"})
+	x.serve(t)
+	_, err := x.ask("s-1", SetName, session("component.echo", "off"))
+	refused(t, err, "--project")
+	for _, none := range []string{"component.page", "component.nonsense"} {
+		_, err := x.ask("s-1", SetName, toProject(none, "off"))
+		refused(t, err, "the project uses no component "+strings.TrimPrefix(none, "component.")+" that has a switch")
+	}
+	if ss, err := x.ask("s-1", SetName, toProject("component.echo", "off")); err != nil || ss[0].Value != "off" {
+		t.Fatalf("%v %v", ss, err)
+	}
+	es, _ := ParseProject([]byte(x.file(ProjectFile)))
+	if es["component.echo"].Value != "off" {
+		t.Errorf("the project file:\n%s", x.file(ProjectFile))
 	}
 }

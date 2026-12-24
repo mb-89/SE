@@ -140,7 +140,8 @@ const NoAnswer = "SE does not answer yet: until it does, the sentinel checks no 
 // NoDoor is the notice of a SessionStart with no hook.json, which holds the port and the token of the hooks.
 const NoDoor = "the hooks of SE reach nothing, for hook.json is missing: the sentinel checks no tool call; remedy: RUNME setup repair"
 
-// withNotice gives the answer out to a SessionStart, a JSON object or a plain text, with the notice for the agent.
+// withNotice gives the answer out to a SessionStart, a JSON object or a plain text, with the notice for the agent and for
+// the person: neither can see otherwise that no call is checked.
 func withNotice(out, notice string) string {
 	m := map[string]any{}
 	if json.Unmarshal([]byte(out), &m) != nil {
@@ -149,6 +150,8 @@ func withNotice(out, notice string) string {
 	spec, _ := m["hookSpecificOutput"].(map[string]any)
 	context, _ := spec["additionalContext"].(string)
 	m["hookSpecificOutput"] = map[string]any{"hookEventName": "SessionStart", "additionalContext": strings.TrimSpace(strings.TrimSpace(context) + "\n" + notice)}
+	person, _ := m["systemMessage"].(string)
+	m["systemMessage"] = strings.TrimSpace(person + "\n" + notice)
 	b, _ := json.Marshal(m)
 	return string(b) + "\n"
 }
