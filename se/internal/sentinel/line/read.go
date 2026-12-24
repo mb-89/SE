@@ -275,32 +275,33 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 				}
 			}
 		}
-		gitAt, moved := gitFolder(at, args)
+		git := gitOf(args)
+		gitAt := git.folder(at)
 		if len(args) > 1 && slices.Contains([]string{"git", "gh", "node"}, shell.Program(args[0])) {
 			rd.Ran = append(rd.Ran, Ran{Args: args, Dir: gitAt, Astray: gitAt == unknownDir, Host: vars["GH_HOST"], Line: line})
 		}
 		if len(args) > 0 && shell.Program(args[0]) == "git" {
-			writesIn := gitWritesIn(args)
-			if moved && gitAt != unknownDir && writesIn {
+			writesIn := git.writesIn()
+			if len(git.chdirs) > 0 && gitAt != unknownDir && writesIn {
 				rd.Folders = append(rd.Folders, gitAt)
 			}
-			for _, p := range gitPlaces(args, vars) {
+			for _, p := range git.named(vars) {
 				if writesIn && isKnown(p) && (isAbs(p) || gitAt != unknownDir) {
 					rd.Folders = append(rd.Folders, join(gitAt, p))
 				}
 			}
-			add(gitAt, gitTargets(args, vars))
+			add(gitAt, git.targets(vars))
 			_, in := rd.rel(gitAt)
 			if elsewhere := gitAt == unknownDir && at != unknownDir; in && !elsewhere { // a git command in this repository
 				rd.git(gitAt, args, vars)
-				rd.adds(gitAt, args)
+				rd.adds(gitAt, git)
 			}
-			if at != unknownDir && gitEmpties(args) { // the untracked files git stash --all and git clean -dx take
+			if at != unknownDir && git.empties() { // the untracked files git stash --all and git clean -dx take
 				trees = append(trees, tree{dir: gitAt, untracked: true})
 			}
 		}
 		var back []string
-		for _, t := range gitWrites(args) { // the settings check only: git's own changes elsewhere stay allowed
+		for _, t := range git.writes() { // the settings check only: git's own changes elsewhere stay allowed
 			if gitAt != unknownDir {
 				back = append(back, join(gitAt, t))
 			}
@@ -470,7 +471,7 @@ func with(line string, at map[int][]string, option string) string {
 	return string(rs)
 }
 
-// git reads a git command in the repository: the entries with {dev} or {release} it matches, and whether it commits.
+// git reads a git command in the repository: the entries with {dev} or {release} it matches.
 // In a folder at that nobody knows the push may be of a new repository (mktemp -d): the hook of Git knows it.
 func (rd *Reading) git(at string, args []string, vars map[string]string) {
 	for _, e := range rd.commands {
@@ -478,26 +479,24 @@ func (rd *Reading) git(at string, args []string, vars map[string]string) {
 			rd.Hits = append(rd.Hits, Hit{Entry: e, words: args, target: target})
 		}
 	}
-	sub, _, _ := gitSub(args[1:])
-	rd.Commits = rd.Commits || sub == "commit"
 }
 
-// adds keeps what a git add or a git commit takes beside what is staged already: the paths it names, from the folder at,
+// adds says whether the command commits, and keeps what a git add or a git commit takes beside what is staged already: the paths it names, from the folder at,
 // or all with --all and no path. A path that the sentinel cannot read is left out.
-func (rd *Reading) adds(at string, args []string) {
-	sub, rest, _ := gitSub(args[1:])
+func (rd *Reading) adds(at string, git gitCall) {
 	to, g, all := &rd.Adds, shell.Grammar{Long: "chmod pathspec-from-file"}, []string{"A", "all"}
-	switch sub {
+	switch git.sub {
 	case "add", "stage":
-		if g.Read(rest).Has("u", "update") {
+		if g.Read(git.rest).Has("u", "update") {
 			to, all = &rd.Updates, []string{"u", "update"}
 		}
 	case "commit":
+		rd.Commits = true
 		to, g, all = &rd.Updates, shell.Grammar{Short: "mFCct", Long: "message file reuse-message reedit-message template author date fixup squash cleanup"}, []string{"a", "all"}
 	default:
 		return
 	}
-	c := g.Read(rest)
+	c := g.Read(git.rest)
 	if len(c.Plain) == 0 && c.Has(all...) {
 		*to = append(*to, ".")
 	}

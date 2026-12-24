@@ -32,10 +32,12 @@ type gitCall struct {
 	rest, configs, chdirs, places []string
 }
 
-// gitOf reads the arguments of git (git itself left out).
-func gitOf(args []string) gitCall {
-	var g gitCall
-	for i := 0; i < len(args); i++ {
+// gitOf reads the command args of git. Any other command has no subcommand.
+func gitOf(args []string) (g gitCall) {
+	if len(args) == 0 || shell.Program(args[0]) != "git" {
+		return g
+	}
+	for i := 1; i < len(args); i++ {
 		a := args[i]
 		name, v, inline := strings.Cut(a, "=")
 		switch {
@@ -63,75 +65,61 @@ func gitOf(args []string) gitCall {
 	return g
 }
 
-// gitSub gives the subcommand of git, the arguments after it, and the settings that -c and --config-env give.
-func gitSub(args []string) (sub string, rest, configs []string) {
-	g := gitOf(args)
-	return g.sub, g.rest, g.configs
-}
-
-// gitFolder gives the folder a git command works in: at, moved by each `git -C <dir>`; moved says it was.
-func gitFolder(at string, args []string) (dir string, moved bool) {
-	if len(args) == 0 || shell.Program(args[0]) != "git" {
-		return at, false
-	}
-	g := gitOf(args[1:])
+// folder gives the folder that the command works in: at, moved by each `git -C <dir>`.
+func (g gitCall) folder(at string) string {
 	for _, d := range g.chdirs {
 		at = cd(at, []string{d}, "")
 	}
-	return at, len(g.chdirs) > 0
+	return at
 }
 
-// gitPlaces gives the work tree and the Git folder a git command names (--work-tree, --git-dir, GIT_WORK_TREE,
+// named gives the work tree and the Git folder a git command names (--work-tree, --git-dir, GIT_WORK_TREE,
 // GIT_DIR), as given: relative to the folder git works in.
-func gitPlaces(args []string, vars map[string]string) []string {
+func (g gitCall) named(vars map[string]string) []string {
 	var out []string
 	for _, n := range []string{"GIT_WORK_TREE", "GIT_DIR"} {
 		if v := vars[n]; v != "" {
 			out = append(out, v)
 		}
 	}
-	return append(out, gitOf(args[1:]).places...)
+	return append(out, g.places...)
 }
 
-// gitTargets gives the files and folders a git command writes through its arguments, as given (relative to the
+// targets gives the files and folders a git command writes through its arguments, as given (relative to the
 // folder git works in): the folder of git init and its --separate-git-dir, the file git config changes
 // (--global, --system, --file), the file of --output (diff, log, show).
-func gitTargets(args []string, vars map[string]string) []string {
-	sub, rest, _ := gitSub(args[1:])
-	g := shell.Grammar{Long: "output"}
-	switch sub {
+func (g gitCall) targets(vars map[string]string) []string {
+	form := shell.Grammar{Long: "output"}
+	switch g.sub {
 	case "init":
-		g = shell.Grammar{Short: "b", Long: "output separate-git-dir template object-format ref-format initial-branch"}
+		form = shell.Grammar{Short: "b", Long: "output separate-git-dir template object-format ref-format initial-branch"}
 	case "config":
-		g = shell.Grammar{Short: "f", Long: "output file blob type default comment value"}
+		form = shell.Grammar{Short: "f", Long: "output file blob type default comment value"}
 	}
-	c := g.Read(rest)
+	c := form.Read(g.rest)
 	targets := c.Values("output")
-	if sub == "config" {
-		targets = append(targets, c.Values("f", "file")...)
-	}
 	switch {
-	case sub == "init":
-		targets = append(targets, c.Values("separate-git-dir")...)
-		if len(c.Plain) > 0 {
-			targets = append(targets, c.Plain[0])
-		}
-	case sub == "config" && !configWrites(rest):
-		targets = nil
-	case sub == "config" && c.Has("global"):
-		if f := cmp.Or(vars["GIT_CONFIG_GLOBAL"], path.Join(vars["HOME"], ".gitconfig")); isAbs(f) {
-			targets = append(targets, f)
-		}
-	case sub == "config" && c.Has("system"):
+	case g.sub == "init":
+		return slices.Concat(targets, c.Values("separate-git-dir"), c.Plain[:min(1, len(c.Plain))])
+	case g.sub != "config":
+		return targets
+	case !configWrites(g.rest):
+		return nil
+	}
+	targets = append(targets, c.Values("f", "file")...)
+	switch f := cmp.Or(vars["GIT_CONFIG_GLOBAL"], path.Join(vars["HOME"], ".gitconfig")); {
+	case c.Has("global") && isAbs(f):
+		targets = append(targets, f)
+	case !c.Has("global") && c.Has("system"):
 		targets = append(targets, cmp.Or(vars["GIT_CONFIG_SYSTEM"], "/etc/gitconfig"))
 	}
 	return targets
 }
 
-// gitWritesIn says whether a git command may write in the folder it works in: any subcommand but those that only
+// writesIn says whether a git command may write in the folder it works in: any subcommand but those that only
 // read, and the forms of branch, tag, remote, config and stash that list or read.
-func gitWritesIn(args []string) bool {
-	sub, rest, _ := gitSub(args[1:])
+func (g gitCall) writesIn() bool {
+	sub, rest := g.sub, g.rest
 	switch {
 	case gitReads(sub):
 		return false
@@ -201,31 +189,23 @@ func configWrites(rest []string) bool {
 	return len(plain) > 1
 }
 
-// gitWrites gives the files a git command writes in the working tree from Git's store (C04 error 3): the paths of
+// writes gives the files a git command writes in the working tree from Git's store (C04 error 3): the paths of
 // git checkout (a lone name too: a branch name is no settings file), git restore (not --staged alone), git rm (not
 // --cached) and git mv. A ref's change of the whole tree (switch, merge, pull, reset) is not a write of SE's
 // settings outside se config (C04: a pull of a committed se.yaml is not flagged).
-func gitWrites(args []string) []string {
-	if len(args) == 0 || shell.Program(args[0]) != "git" {
-		return nil
-	}
-	sub, rest, _ := gitSub(args[1:])
-	short, ok := map[string]string{"checkout": "bB", "restore": "s", "rm": "", "mv": ""}[sub]
-	if !ok {
-		return nil
-	}
-	c := shell.Grammar{Short: short, Long: "source orphan"}.Read(rest)
-	if sub == "restore" && c.Has("S", "staged") && !c.Has("W", "worktree") || sub == "rm" && c.Has("cached") {
+func (g gitCall) writes() []string {
+	short, ok := map[string]string{"checkout": "bB", "restore": "s", "rm": "", "mv": ""}[g.sub]
+	c := shell.Grammar{Short: short, Long: "source orphan"}.Read(g.rest)
+	if !ok || g.sub == "restore" && c.Has("S", "staged") && !c.Has("W", "worktree") || g.sub == "rm" && c.Has("cached") {
 		return nil
 	}
 	return c.Plain
 }
 
-// gitEmpties says whether a git command takes the untracked files of its folder: git stash --all, git clean -d
+// empties says whether a git command takes the untracked files of its folder: git stash --all, git clean -d
 // with -x or -X (not --dry-run).
-func gitEmpties(args []string) bool {
-	sub, rest, _ := gitSub(args[1:])
-	c := shell.Grammar{}.Read(rest)
-	stash := sub == "stash" && (len(rest) == 0 || shell.OneOf("push save", rest[0]) || strings.HasPrefix(rest[0], "-"))
-	return stash && c.Has("a", "all") || sub == "clean" && c.Has("d") && c.Has("x", "X") && !c.Has("n", "dry-run")
+func (g gitCall) empties() bool {
+	c := shell.Grammar{}.Read(g.rest)
+	stash := g.sub == "stash" && (len(g.rest) == 0 || shell.OneOf("push save", g.rest[0]) || strings.HasPrefix(g.rest[0], "-"))
+	return stash && c.Has("a", "all") || g.sub == "clean" && c.Has("d") && c.Has("x", "X") && !c.Has("n", "dry-run")
 }

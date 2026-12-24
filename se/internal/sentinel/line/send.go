@@ -34,14 +34,11 @@ type Push struct {
 
 // Pushed reads the command as a git push; false: it is none, or it sends nothing (--delete, --dry-run).
 func (r Ran) Pushed() (Push, bool) {
-	if shell.Program(r.Args[0]) != "git" {
+	g := gitOf(r.Args)
+	if g.sub != "push" {
 		return Push{}, false
 	}
-	sub, rest, configs := gitSub(r.Args[1:])
-	if sub != "push" {
-		return Push{}, false
-	}
-	c := shell.Grammar{Short: "o", Long: "push-option repo receive-pack exec"}.Read(rest)
+	c := shell.Grammar{Short: "o", Long: "push-option repo receive-pack exec"}.Read(g.rest)
 	if c.Has("d", "delete", "n", "dry-run") {
 		return Push{}, false
 	}
@@ -77,12 +74,12 @@ func (r Ran) Pushed() (Push, bool) {
 			p.Refs, p.All = append(p.Refs, "HEAD"), true
 		}
 	}
-	for _, w := range append([]string{p.Remote}, configs...) {
+	for _, w := range append([]string{p.Remote}, g.configs...) {
 		if !isKnown(w) {
 			p.Unread = shown(w)
 		}
 	}
-	for _, s := range configs { // the address that a setting of this call gives is not that of the remote
+	for _, s := range g.configs { // the address that a setting of this call gives is not that of the remote
 		if k := strings.ToLower(s); strings.HasPrefix(k, "remote.") || strings.HasPrefix(k, "url.") {
 			p.Unread = "-c " + shown(s)
 		}
@@ -92,12 +89,9 @@ func (r Ran) Pushed() (Push, bool) {
 
 // Makes says whether the command makes a commit or moves a branch or a tag: what a push after it sends is not there yet.
 func (r Ran) Makes() bool {
-	if shell.Program(r.Args[0]) != "git" {
-		return false
-	}
-	sub, rest, _ := gitSub(r.Args[1:])
-	return shell.OneOf("commit am rebase commit-tree update-ref fast-import filter-branch merge cherry-pick revert pull reset", sub) ||
-		shell.OneOf("branch checkout switch tag", sub) && gitWritesIn(r.Args) && len(rest) > 0
+	g := gitOf(r.Args)
+	return shell.OneOf("commit am rebase commit-tree update-ref fast-import filter-branch merge cherry-pick revert pull reset", g.sub) ||
+		shell.OneOf("branch checkout switch tag", g.sub) && g.writesIn() && len(g.rest) > 0
 }
 
 // Said is one text that a command sends: its words, or the file that holds them ("-" for standard input), and the name of the
@@ -196,23 +190,17 @@ func (r Ran) Says() (host string, texts []Said, ok bool) {
 }
 
 // Commits says whether the command is a git commit.
-func (r Ran) Commits() bool {
-	sub, _, _ := gitSub(r.Args[1:])
-	return shell.Program(r.Args[0]) == "git" && sub == "commit"
-}
+func (r Ran) Commits() bool { return gitOf(r.Args).sub == "commit" }
 
 // Branch gives the branch that is checked out after the command, where on was before it. is says whether a branch is there. A
 // branch that the sentinel cannot read is dev, the default branch.
 func (r Ran) Branch(on, dev string, is func(string) bool) string {
-	if shell.Program(r.Args[0]) != "git" {
-		return on
-	}
-	sub, rest, _ := gitSub(r.Args[1:])
-	c := shell.Grammar{Short: "bBcC", Long: "orphan create force-create conflict pathspec-from-file"}.Read(rest)
+	g := gitOf(r.Args)
+	c := shell.Grammar{Short: "bBcC", Long: "orphan create force-create conflict pathspec-from-file"}.Read(g.rest)
 	switch {
-	case sub == "symbolic-ref" && len(c.Plain) > 1:
+	case g.sub == "symbolic-ref" && len(c.Plain) > 1:
 		return strings.TrimPrefix(c.Plain[1], "refs/heads/")
-	case sub != "checkout" && sub != "switch":
+	case g.sub != "checkout" && g.sub != "switch":
 		return on
 	}
 	to := cmp.Or(c.Last("b", "c", "orphan", "create"), c.Last("B", "C", "force-create"))
