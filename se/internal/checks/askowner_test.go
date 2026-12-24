@@ -1,6 +1,7 @@
 package checks
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -124,12 +125,17 @@ func TestBegunWaitsForTheFirstLook(t *testing.T) {
 	for _, c := range []struct {
 		name  string
 		due   func(ask int) int // nil: nobody answers
+		lost  func(ask int) string
 		begun bool
+		why   string
+		most  time.Duration
 	}{
-		{"soon", func(n int) int { return max(3-n, 0) }, true},
-		{"at once", func(int) int { return 0 }, true},
-		{"never", func(int) int { return 1 }, false},
-		{"nobody", nil, false},
+		{"soon", func(n int) int { return max(3-n, 0) }, nil, true, "", time.Second},
+		{"at once", func(int) int { return 0 }, nil, true, "", time.Second},
+		{"never", func(int) int { return 1 }, nil, false, "SE still checks the project", begunMost + begunPause},
+		{"nobody", nil, nil, false, "", 0},
+		{"it fails", func(int) int { return 1 }, func(int) string { return "no Git repository" }, false, "SE cannot check the project (no Git repository)", time.Second},
+		{"it fails once", func(n int) int { return max(9-n, 0) }, func(n int) string { return strings.Repeat("the index starts", max(3-n, 0)) }, true, "", time.Second},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			x := ruleWorld(t, map[string]string{"docs/a.md": "a\n"})
@@ -142,7 +148,11 @@ func TestBegunWaitsForTheFirstLook(t *testing.T) {
 				}
 				stop, err := p.Answer(RunName, func(msg.Message) ([]msg.Message, error) {
 					n++
-					return items.Record(RunName, Result{Due: c.due(n)})
+					res := Result{Due: c.due(n)}
+					if c.lost != nil {
+						res.Lost = c.lost(n)
+					}
+					return items.Record(RunName, res)
 				})
 				if err != nil {
 					t.Fatal(err)
@@ -150,12 +160,27 @@ func TestBegunWaitsForTheFirstLook(t *testing.T) {
 				defer stop()
 			}
 			from := x.Clock.Now()
-			if got := Begun(x); got != c.begun {
-				t.Errorf("begun: %v after %d asks; want %v", got, n, c.begun)
+			if got, why := Begun(x); got != c.begun || !strings.HasPrefix(why, c.why) || (why == "") != (c.why == "") {
+				t.Errorf("begun: %v, %q after %d asks; want %v, %q", got, why, n, c.begun, c.why)
 			}
-			if took := x.Clock.Now().Sub(from); took > begunMost+begunPause || c.begun && took > time.Second || c.due == nil && took > 0 {
+			if took := x.Clock.Now().Sub(from); took > c.most {
 				t.Errorf("it waited %v", took)
 			}
 		})
+	}
+}
+
+// The reason of a failed look is told in a few words: the innermost cause, with no word on what was expected.
+func TestTheCauseOfAFailedLook(t *testing.T) {
+	for said, want := range map[string]string{
+		"refused: itm-024: the item index did not start: refused: vc-007: changed failed: no git repository here. Expected: changed works on this repository. Remedy: fix the cause, then ask again.. Expected: an index. Remedy: ask again": "changed failed: no git repository here",
+		"items: read docs/loop.md: too many levels of symbolic links": "items: read docs/loop.md: too many levels of symbolic links",
+	} {
+		if got := causeOf(errors.New(said)); got != want {
+			t.Errorf("%q; want %q", got, want)
+		}
+	}
+	if got := causeOf(nil); got != "" {
+		t.Errorf("no error: %q", got)
 	}
 }

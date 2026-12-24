@@ -362,7 +362,7 @@ func TestStoppedTestShowsItsOutput(t *testing.T) {
 // names it, and does not say "all".
 // serves: F29.a
 func TestABareNameRunsOnACleanTree(t *testing.T) {
-	x, _, p, _ := goWorld(t)
+	x, tree, p, _ := goWorld(t)
 	var runs []string
 	p.TeachProgram("go", goPasses(&runs, nil))
 	for range 2 {
@@ -376,7 +376,19 @@ func TestABareNameRunsOnACleanTree(t *testing.T) {
 	if a := Test(x, []string{"TestA2", "--dry-run"}, nil); !strings.HasPrefix(a.Result, "1 Go test would run") {
 		t.Errorf("the dry run: %+v", a)
 	}
-	if a := Test(x, []string{"TestNone"}, nil); a.Kind != cli.Refusal || a.Note.Cause != "no test matches TestNone" {
-		t.Errorf("a name that no test has: %+v", a)
+	none := func(what string) {
+		t.Helper()
+		if a := Test(x, []string{"TestNone"}, nil); a.Kind != cli.Refusal || a.Note.Cause != "no test matches TestNone" || len(a.Warnings) > 0 {
+			t.Errorf("a name that no test has, %s: %+v", what, a)
+		}
+	}
+	none("in a project of Go alone")
+	if a := Test(x, []string{"TestA2", "TestNone"}, nil); a.Kind != cli.Done || len(a.Warnings) != 1 || a.Warnings[0].Cause != "not run: no test matches TestNone" {
+		t.Errorf("a name that no test has beside one: %+v", a)
+	}
+	_ = tree.Seed("tests/test_y.py", []byte("def test_f(): pass\n"))
+	none("with a Python test beside it")
+	if a := Test(x, []string{"TestA2"}, nil); a.Kind != cli.Done || len(a.Warnings) > 0 {
+		t.Errorf("a right name with a Python test beside it: %+v; want no word of pytest", a)
 	}
 }

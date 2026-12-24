@@ -50,9 +50,9 @@ type Line struct {
 	Path func(path string) string
 	// Theirs says whether the call stands in a repository of somebody else (state.Theirs). nil: it does not.
 	Theirs func() bool
-	// Begun waits until the checks have looked at the project once since the hub started, and says whether they have. It
-	// says false at once where nobody checks. nil: nobody waits.
-	Begun func() bool
+	// Begun waits until the checks have looked at the project once since the hub started, and says whether they have; else why
+	// is what to tell. It says false at once, with nothing to tell, where nobody checks. nil: nobody waits.
+	Begun func() (begun bool, why string)
 	// Side runs a side tool (TL1.1): the command tool <name> [words] runs the tool name with the words after it and
 	// gives its exit code. An error that is sio.ErrNotImplemented is "not built yet". nil: this run has no launcher.
 	Side func(name string, args []string, stdin io.Reader, stdout, stderr io.Writer) (int, error)
@@ -715,17 +715,17 @@ func (l Line) workState(p sio.HubPort, stderr io.Writer) (sio.Value, *msg.State,
 		return v, s, err
 	}
 	v, s, err := read()
-	if err != nil || l.Clock == nil || l.Begun == nil || s.Values["foreign"] != nil || !toCome(s) || l.Theirs != nil && l.Theirs() {
+	// With no value the part that writes it does not run, and the hub has waited for it: the checks would not answer either.
+	if err != nil || !v.Provided || l.Clock == nil || l.Begun == nil || s.Values["foreign"] != nil || !toCome(s) || l.Theirs != nil && l.Theirs() {
 		return v, s, err
 	}
-	begun, told := false, false
+	begun, why := false, ""
 	_ = resolve.Progress(l.Clock, func(time.Duration) {
-		told = true
 		fmt.Fprintln(stderr, "se: progress: SE has just started and checks the project first")
-	}, func() error { begun = l.Begun(); return nil })
+	}, func() error { begun, why = l.Begun(); return nil })
 	if !begun {
-		if told {
-			fmt.Fprintln(stderr, "se: SE still checks the project, so ? marks what is not known yet; remedy: run se status again in a moment")
+		if why != "" {
+			fmt.Fprintln(stderr, "se: warning: ? marks what is not known: "+why)
 		}
 		return v, s, err
 	}

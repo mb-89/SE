@@ -30,8 +30,8 @@ const (
 	// compilers on its four processors, 11 of 140 took over 4 s, the longest 7.1 s, and each came. It stays below
 	// claimStale: else a slow start counts as left behind. A hook waits less (Options.Until).
 	startWait = 10 * time.Second
-	// hostUpWait is how long a client waits at most for the module host that starts. It is less than startWait: a client
-	// whose module host hangs still gets its answer.
+	// hostUpWait is how long after its start clients wait for the module host at most. It is less than startWait: a client
+	// whose module host hangs still gets its answer, and a later one waits no more.
 	hostUpWait = 5 * time.Second
 	// poll is the pause between two looks for the hub.
 	poll = time.Millisecond
@@ -113,6 +113,9 @@ func startAt(m Machine, c sio.Clock, workspace, modules, top string, until time.
 	}
 	if top != "" {
 		a["top"] = top
+	}
+	if !until.IsZero() { // half of what is left: the call that comes after it needs the rest
+		a["wait"] = max(until.Sub(c.Now())/2, 0).String()
 	}
 	ask, _ := json.Marshal(a)
 	b, err := admin.Request(registerSubject, ask, startWait)
