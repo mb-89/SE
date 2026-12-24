@@ -19,7 +19,6 @@ func Gone() []GoneCommand {
 	return []GoneCommand{
 		{"cfg renew", "write the new key into se.yaml by hand, in place of the old one: se status W names each old key and its new place"},
 		{"config", "se cfg get '*' shows the settings, se cfg set <key> <value> and se cfg reset <key> change one; in a chat, /se:cfg in place of se cfg"},
-		{"raid", "write the risk into a file of its own, such as raid/R1.md; se help raid template shows its fields"},
 	}
 }
 

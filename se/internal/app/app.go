@@ -46,7 +46,10 @@ func commands() map[string]command {
 		"bench": func(x sio.IO, args []string, _ cli.Term) cli.Answer {
 			return learn.Bench(x, args, foreign(x), benchUses(), liveAsk(x))
 		},
-		"change":   func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.Change(x, args, checks.Items) },
+		"change": func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.Change(x, args, checks.Items) },
+		"raid": func(x sio.IO, args []string, _ cli.Term) cli.Answer {
+			return learn.Raid(x, args, foreign(x), checks.RaidGate)
+		},
 		"pre-push": func(x sio.IO, args []string, t cli.Term) cli.Answer { return land.PrePush(x, schema(), args, t.In) },
 		"update":   func(x sio.IO, args []string, t cli.Term) cli.Answer { return install.Update(x, args, t.Err) },
 		"trace":    func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Trace(x, args) },

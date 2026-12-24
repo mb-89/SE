@@ -455,7 +455,7 @@ func readProject(x sio.IO, ask Ask, r *retro.Report) {
 	if entries, err := loadRaid(x.Files); err != nil {
 		not("the risks that came true", err.Error(), "do what the reason says")
 	} else if entries == nil {
-		not("the risks that came true", "there is no entry in "+raidFolder+"/", "write one there by hand")
+		not("the risks that came true", "there is no entry in "+raidFolder+"/", "se raid add")
 	} else {
 		came, err := cameTrue(x, entries)
 		r.CameTrue = came

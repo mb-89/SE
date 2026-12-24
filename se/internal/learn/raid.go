@@ -28,6 +28,7 @@ const (
 type entry struct {
 	ID, Type, Probability, Impact, Tripwire, Check, State, Template string
 
+	Path   string `yaml:"-"`
 	Text   string `yaml:"-"`
 	Closed bool   `yaml:"-"`
 }
@@ -93,7 +94,7 @@ func loadRaid(f sio.Files) ([]entry, error) {
 		if err := yaml.Unmarshal([]byte(c.Head), &e); err != nil {
 			return nil, wrongRegister(p+": "+err.Error(), "correct the front matter of "+p)
 		}
-		e.ID = cmp.Or(e.ID, id)
+		e.ID, e.Path = cmp.Or(e.ID, id), p
 		text, _, _ := strings.Cut(strings.TrimSpace(keep.LF(c.Body)), "\n\n")
 		e.Text = strings.Join(strings.Fields(text), " ")
 		e.Closed = e.State != "" && e.State != "open" && e.State != "accepted"

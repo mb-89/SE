@@ -51,8 +51,16 @@ func isEntry(p string) bool { return path.Dir(p) == "raid" && path.Ext(p) == ".m
 // entryName is the name of a file that is an entry by its name alone, with no template line: raid/R1.md.
 var entryName = regexp.MustCompile(`^raid/[A-Z]+-?[0-9]+\.md$`)
 
-// wrongEntry is chk-116: what the template se-std/item/raid does not allow in an entry of the register, which a person writes by
-// hand. A file with another template is none, and one with no template is an entry by its name. A draft can lack what the template
+// RaidGate gives the first thing that the template does not allow in the text of the entry at p (learn.Gate).
+func RaidGate(p, text string) (cause, remedy string) {
+	for _, f := range wrongEntry(sio.IO{}, nil, p, []byte(text)) {
+		return f.Cause, f.Remedy
+	}
+	return "", ""
+}
+
+// wrongEntry is chk-116: what the template se-std/item/raid does not allow in an entry of the register, which se raid or a person
+// writes. A file with another template is none, and one with no template is an entry by its name. A draft can lack what the template
 // asks for. A template that SE cannot read is a finding too: the entry is not checked then.
 func wrongEntry(_ sio.IO, _ *checkRun, p string, b []byte) []Finding {
 	f, ok := keep.Cut(b)

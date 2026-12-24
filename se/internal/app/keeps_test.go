@@ -10,6 +10,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"se/internal/checks"
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -117,6 +118,7 @@ func writers(t *testing.T) []writer {
 		run: patch("cards/"+id+".md", "/estimate_min", 77)})
 
 	const change = "---\n# from the talk\nformat: change/1\nid: CR-1\nenters: s2\nchanges: [ F1, F2 ]\nstate: open\nmine: 'x'\n---\n\n\n  An idea.\n\nMore.\n\n\n"
+	const risk = "---\nid: R1\n# asked for\ntype: risk\nprobability:   2\nimpact: 3   # days\nstate: 'open'\n---\n\n\nIt is late.\n\nMore.\n\n\n"
 	const item = "---\nid: F1\n\n# asked for\ntemplate: finding   # its form\nlist: [a,b]\nstate:   'open'\n---\nBody.  \n\n\n\ttabs\n"
 	const config = "# mine\nproject: {name: rig}\n\nlearn.x:   3   # three\n\n\n# the end\n"
 	const trust = "# mine\nproject: {name: rig}\n\ncomponents:\n  acme:\n    remote:   r   # ours\n    version: v1.0.0\n\n# the end\n"
@@ -128,6 +130,9 @@ func writers(t *testing.T) []writer {
 	}
 	add("se change drop", "docs/changes/CR-1.md", change, "state: open\n", "state: closed\nreason: not needed\n", func(x sio.IO) error {
 		return said(state.Change(x, []string{"drop", "CR-1", "--reason", "not needed"}, nil))
+	})
+	add("se raid close", "raid/R1.md", risk, "state: 'open'\n", "state: 'closed: over'\n", func(x sio.IO) error {
+		return said(learn.Raid(x, []string{"close", "R1", "--reason", "over"}, "", checks.RaidGate))
 	})
 	add("items/put", "docs/findings/F1.md", item, "state:   'open'", "state: 'done'", func(x sio.IO) error {
 		x.Hub = testHub(t, clock.NewFake(time.Date(2026, 12, 23, 10, 0, 0, 0, time.UTC)))

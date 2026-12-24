@@ -218,6 +218,9 @@ const LandVersionTagged known = "chk-105"
 const LandVersionUnreadable known = "chk-104"
 const LanguageNew known = "chk-109"
 const LearnBenchFailed known = "lrn-012"
+const LearnRaidClosed known = "lrn-015"
+const LearnRaidEntry known = "lrn-013"
+const LearnRaidUnknown known = "lrn-014"
 const LearnRaidUnread known = "lrn-024"
 const LearnReportIncomplete known = "lrn-001"
 const LearnRetroAnswer known = "lrn-019"
@@ -926,6 +929,9 @@ func Errors() []Entry {
 		{ID: NotesReportForm, Name: "notes.report.form", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: NotesReportIncomplete, Name: "notes.report.incomplete", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: LearnBenchFailed, Name: "learn.bench.failed", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: LearnRaidEntry, Name: "learn.raid.entry", Level: "error", Fixed: "the request lacks what SE needs to do it"},
+		{ID: LearnRaidUnknown, Name: "learn.raid.unknown", Level: "error", Fixed: "what the command needs is not there"},
+		{ID: LearnRaidClosed, Name: "learn.raid.closed", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: LearnRetroFailed, Name: "learn.retro.failed", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: LearnRetroNone, Name: "learn.retro.none", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: LearnRetroDecision, Name: "learn.retro.decision", Level: "error", Fixed: "what the command needs is not there"},

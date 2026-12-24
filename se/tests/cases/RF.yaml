@@ -1886,34 +1886,10 @@
         path: trip.txt
         text: |
           the tripwire fired
-    - file:
-        path: raid/R1.md
-        text: |
-          ---
-          template: se-std/item/raid
-          type: risk
-          probability: 3
-          impact: 3
-          tripwire: trip.txt exists
-          check: test -f trip.txt
-          ---
-
-          APM changes its manifest
-    - file:
-        path: raid/R2.md
-        text: |
-          ---
-          template: se-std/item/raid
-          type: risk
-          probability: 2
-          impact: 2
-          tripwire: never
-          check: test -f none.txt
-          ---
-
-          Git drops a flag
   run:
     steps:
+      - cmd: se raid add risk "APM changes its manifest" --p 3 --i 3 --tripwire "trip.txt exists" --check "test -f trip.txt"
+      - cmd: se raid add risk "Git drops a flag" --p 2 --i 2 --tripwire "never" --check "test -f none.txt"
       - cmd: se retro
         stdin: |
           n
@@ -1924,7 +1900,7 @@
     files_not_contains:
       .se/retros/retro-1/what-we-change.md: R2
   status: ready
-  note: 'The programs fake runs the check lines (test -f) against the fake files (the sh_test step, CR-13 #836).'
+  note: 'The programs fake runs the check lines (test -f) against the fake files (the sh_test step, CR-13 #836). The ids R1 and R2 assume a new register numbers from 1.'
   wave: 3
 - id: F22.ve
   source: F22.v

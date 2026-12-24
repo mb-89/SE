@@ -64,6 +64,13 @@ commands:
         type: text
         help: "findings that an agent judged; they join the newest report, and no retro runs. A YAML list, each with class, what, evidence and action, such as - {class: Slow work, what: the tests take long, evidence: 31 % of the time, action: run the changed ones}. One that answers a note also has note: and its number. - {note: n-1a2b3c4d5e6f, what: it was a slip} closes a note that needs no finding"
     needs-agent: true # AB6 T1: the typed /se:retro needs the agent's judgement or context
+  - name: raid
+    purpose: add or close an entry of the register of risks, a file such as raid/R1.md
+    by-hand: {free: "it adds and closes an entry, and only an edit changes the words of one"}
+    places:
+      shell: writes the entry
+    words: 'add <risk|assumption|issue|dependency> <entry> [--p 1-5 --i 1-5] [--tripwire <sign>] | close <id> --reason <why>'
+    replaces: ["look for the next number of a risk, and write its file by hand"]
   - name: bench
     purpose: time SE's overhead per use against its limits
     by-hand: {free: "it only measures"}
@@ -114,7 +121,7 @@ parameters:
     help: the paths that the overhaul does not measure, such as docs/**, with commas between them
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
-gone: [11, 13, 14, 15, 22]
+gone: [11, 22]
 rules:
   - id: lrn-001
     name: learn.report-incomplete
@@ -179,6 +186,24 @@ rules:
     name: learn.bench.failed
     description: The benchmark could not time its task with the agent.
     remedy: check that the agent runs by itself, then run se bench --agent again
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: lrn-013
+    name: learn.raid.entry
+    description: The entry for the register of risks lacks something, or has a wrong value.
+    remedy: add what the line names; the line shows the form
+    level: error
+    fixed: the request lacks what SE needs to do it
+  - id: lrn-014
+    name: learn.raid.unknown
+    description: The register of risks has no entry of this number.
+    remedy: use the number that the line proposes; the folder raid/ has them
+    level: error
+    fixed: what the command needs is not there
+  - id: lrn-015
+    name: learn.raid.closed
+    description: This entry of the register of risks is closed already.
+    remedy: nothing to do
     level: error
     fixed: the command stopped here, and nothing after it ran
   - id: lrn-016
@@ -295,6 +320,7 @@ owns:
   - {path: ".se/op.log", format: op-log/1, local: true}
   - {path: ".se/retros/", format: retro/1, local: true}
   - {path: ".se/scratch/", local: true}
+  - {path: "raid/"}
   - {path: ".se/retros/", items: true} # what the retro says of the notes
   - {path: "docs/findings/", items: true, remedy: "write the field report under docs/findings/"}
 

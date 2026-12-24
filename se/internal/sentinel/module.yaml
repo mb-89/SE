@@ -753,7 +753,7 @@ rules:
   - id: chk-116
     name: stored.entry
     doors: [write]
-    description: An entry of the register of risks, a file such as raid/R1.md, holds what its template allows. A person writes it by hand, and the release and the retro read it. A finding names what is wrong in it.
+    description: An entry of the register of risks, a file such as raid/R1.md, holds what its template allows. se raid writes it, or a person by hand, and the release and the retro read it. A finding names what is wrong in it.
     remedy: correct the entry as the finding says
     level: error
     expects: each entry of the register of risks holds what its template allows
