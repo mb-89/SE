@@ -26,7 +26,7 @@ import (
 	"se/internal/io/statedir/where"
 	"se/internal/items"
 	"se/internal/msg"
-	"se/internal/vc"
+	"se/internal/vc/idform"
 )
 
 // Entry is one indexed Markdown file.
@@ -296,7 +296,7 @@ func refusedWith(err error, id errid.ID) bool {
 func (x *Index) names(ps []string) {
 	for _, p := range ps {
 		if !markdown(p) {
-			x.name(vc.NameID(p))
+			x.name(idform.NameID(p))
 		}
 	}
 }
@@ -400,7 +400,7 @@ func (x *Index) keys(e *Entry, do func(l lookup, key string)) {
 		do(x.kinds, items.Letters(id))
 	}
 	if names(e) {
-		do(x.items, vc.NormalID(e.Named))
+		do(x.items, idform.NormalID(e.Named))
 	}
 }
 
@@ -431,9 +431,9 @@ func (x *Index) put(e *Entry) {
 	x.entries[e.Path] = e
 	x.keys(e, func(l lookup, key string) { l.add(key, e.Path) })
 	if e.Named != "" {
-		x.use(vc.NormalID(e.Named))
+		x.use(idform.NormalID(e.Named))
 	}
-	x.use(vc.NameID(e.Path))
+	x.use(idform.NameID(e.Path))
 }
 
 // drop takes the entry of p out of the index and its lookups. The caller holds the write lock.

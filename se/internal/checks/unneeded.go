@@ -6,7 +6,8 @@ import (
 	"strings"
 
 	"se/internal/items"
-	"se/internal/vc"
+	"se/internal/keep"
+	"se/internal/vc/idform"
 	wstate "se/internal/work/state"
 )
 
@@ -28,7 +29,7 @@ type Unneeded struct {
 func (t *checkRun) gone(ids []string) []string {
 	var out []string
 	for _, id := range ids {
-		if vc.ItemForm(id) && !contractUse.MatchString(id) && !slices.Contains(out, id) {
+		if idform.ItemForm(id) && !contractUse.MatchString(id) && !slices.Contains(out, id) {
 			out = append(out, id)
 		}
 	}
@@ -59,7 +60,7 @@ func (t *checkRun) marks(p string, b []byte, ns []Node) {
 			continue
 		}
 		gone := t.gone(n.names())
-		if len(gone) > 0 && isCode(p) {
+		if len(gone) > 0 && keep.IsCode(p) {
 			if _, ok := t.shaped(p, b); ok {
 				continue
 			}
@@ -140,7 +141,7 @@ func unneeded(g *graph) []Unneeded {
 	listed, own := map[string]int{}, map[string]bool{} // of a page, the item that it is must be in the list too: a page has more than its rows
 	for _, u := range in {
 		listed[u.Node.Path]++
-		own[u.Node.Path] = own[u.Node.Path] || u.Node.Own || isCode(u.Node.Path)
+		own[u.Node.Path] = own[u.Node.Path] || u.Node.Own || keep.IsCode(u.Node.Path)
 	}
 	var out []Unneeded
 	for i := range g.nodes {

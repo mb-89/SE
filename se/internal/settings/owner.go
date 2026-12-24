@@ -69,7 +69,7 @@ const (
 // filesName tells of each change of a project file. A hand edit reaches the owner with it.
 const filesName = "files/changed"
 
-// prefixes starts the keys of the project's own ID prefixes, which are no settings (vc.PrefixKeys).
+// prefixes starts the keys of the project's own ID prefixes, which are no settings (idform.PrefixKeys).
 const prefixes = "ids.prefixes."
 
 // Pace is how often the owner looks at the settings files with no word of a change: where nothing follows the files, and

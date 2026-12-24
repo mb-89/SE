@@ -1,4 +1,4 @@
-package vc
+package trail
 
 import (
 	"errors"
@@ -13,7 +13,11 @@ const TrailerPush = "SE-Push-Dev"
 
 // Behind says that the default branch of the remote has commits that HEAD lacks, as this machine knows it from the last fetch;
 // "" for none, and where there is no remote. It asks no remote.
-func Behind(g Git) (string, error) {
+func Behind(g interface {
+	DefaultBranch() (branch, remote string, err error)
+	Head(ref string) (sio.Commit, error)
+	Log(ref string) ([]sio.Commit, error)
+}) (string, error) {
 	main, remote, err := g.DefaultBranch()
 	if err != nil || remote == "" {
 		return "", nil // no default branch: se push says so

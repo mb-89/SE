@@ -8,7 +8,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/vc"
+	"se/internal/vc/trail"
 )
 
 // BlessStep records the bless of the person on the step id in a project without issues: a commit with the lines that the merge
@@ -33,8 +33,8 @@ func BlessStep(x sio.IO, id string) cli.Answer {
 	if err != nil {
 		return cli.Fail(errid.StateRead, "cannot read the files of step "+id+" ("+err.Error()+")", "run se "+id+" again")
 	}
-	lines := sio.Trailers{{Key: vc.TrailerIssue, Value: NoIssue}, {Key: vc.TrailerBlessed, Value: name + " " + x.Clock.Now().UTC().Format(time.RFC3339)}}
-	for _, k := range []string{vc.TrailerStep, vc.TrailerInputs, vc.TrailerOutput} {
+	lines := sio.Trailers{{Key: trail.TrailerIssue, Value: NoIssue}, {Key: trail.TrailerBlessed, Value: name + " " + x.Clock.Now().UTC().Format(time.RFC3339)}}
+	for _, k := range []string{trail.TrailerStep, trail.TrailerInputs, trail.TrailerOutput} {
 		lines = append(lines, sio.Trailer{Key: k, Value: ts.Get(k)})
 	}
 	if err := KeepYes(x, lines); err != nil {
