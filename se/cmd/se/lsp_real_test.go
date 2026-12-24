@@ -34,8 +34,7 @@ func TestRealTheLanguageServer(t *testing.T) {
 	r.commit()
 	write("docs/a.md", "See [the plan](plan.md).\n")
 
-	real.StopHub(r.pid())
-	r.until("the hub ends", 10*time.Second, func() bool { return r.pid() == 0 })
+	real.StopHub(r.pid()) // it waits for the end; on Windows it kills, and the word of a killed hub that it stands stays
 
 	c := exec.Command(r.se, "lsp", "--stdio")
 	c.Env, c.Dir, c.Stderr = r.env, r.proj, os.Stderr
