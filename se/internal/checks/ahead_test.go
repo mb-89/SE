@@ -60,7 +60,7 @@ func TestATextThatChangesAfterItWasReadAhead(t *testing.T) {
 	x := ruleWorld(t, map[string]string{p: "---\nid: A\nkind: note\n---\n\nWe leverage it.\n"})
 	r := newRun(x)
 	r.early = r.ahead([]string{p}, r.needs())
-	if r.early[p] == nil || len(r.early[p].prose) == 0 || len(r.early[p].nodes) == 0 {
+	if r.early[p] == nil || len(r.early[p].prose()) == 0 || len(r.early[p].nodes) == 0 {
 		t.Fatalf("read ahead: %+v; want a finding and a node", r.early[p])
 	}
 	early := r.early

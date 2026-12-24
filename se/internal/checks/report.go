@@ -47,11 +47,7 @@ func (r *Result) fold() {
 	if one == nil {
 		return
 	}
-	files := "1 code file"
-	if n > 1 {
-		files = fmt.Sprintf("%d code files", n)
-	}
-	one.Cause = fmt.Sprintf("the project has no item, so nothing says what its code is for: %s with no serves line, such as %s", files, one.Cause)
+	one.Cause = fmt.Sprintf("the project has no item, so nothing says what its code is for: %s with no serves line, such as %s", counted(n, "code file", "code files"), one.Cause)
 	r.Found = append(r.Found, *one)
 }
 
@@ -105,13 +101,10 @@ func grouped(found []Finding) string {
 		}
 		if most := folders(fs); len(most) > 1 {
 			var each []string
-			for _, m := range most[:min(len(most), maxFolders)] {
+			for _, m := range most {
 				each = append(each, fmt.Sprintf("%s %d", m.path, m.n))
 			}
-			if n := len(most) - maxFolders; n > 0 {
-				each = append(each, fmt.Sprintf("and %d more places", n))
-			}
-			out = append(out, "  where: "+strings.Join(each, ", "))
+			out = append(out, "  where: "+strings.Join(atMost(each, maxFolders, "and %d more places"), ", "))
 			if next == "" {
 				next = id + " " + most[len(most)-1].path // the smallest place of the most frequent rule: a start that ends soon
 			}

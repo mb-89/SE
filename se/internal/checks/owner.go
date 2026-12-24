@@ -309,15 +309,7 @@ func (o *Owner) judge() error {
 	found := g.judged()
 	now := atLevel(o.layers(), found)
 	if o.kept == nil || !slices.Equal(o.kept, now) {
-		fs, err := graphChanges(o.x, graphIDs(), now)
-		if err != nil {
-			return err
-		}
-		ks, err := keptGraph(graphIDs(), fs)
-		if err == nil && len(ks) > 0 {
-			err = keepAll(o.x, ks, false)
-		}
-		if err != nil {
+		if err := keepGraph(o.x, graphIDs(), now); err != nil {
 			return err
 		}
 	}
@@ -366,15 +358,7 @@ func (o *Owner) look() error {
 			open = nil
 		}
 	}
-	fs, err := graphChanges(o.x, []string{lookRule}, now)
-	if err != nil {
-		return err
-	}
-	ks, err := keptGraph([]string{lookRule}, fs)
-	if err == nil && len(ks) > 0 {
-		err = keepAll(o.x, ks, false)
-	}
-	if err == nil {
+	if err = keepGraph(o.x, []string{lookRule}, now); err == nil {
 		err = publishTrace(o.x, g, open)
 	}
 	if err == nil {
@@ -688,7 +672,7 @@ func (o *Owner) check(ps []string) error {
 		if held && !slices.Equal(was.serves, f.serves) {
 			o.dueWhere(func(f followed) bool { return f.rests.uses })
 		}
-		if isGo(p) && o.doorsChanged(p, t.doorsOf(p, t.texts[p])) {
+		if isGo(p) && o.doorsChanged(p, t.told(p, t.texts[p]).doors()) {
 			o.dueWhere(func(f followed) bool { return f.rests.doors == path.Dir(p) })
 		}
 		if !reflect.DeepEqual(was.nodes, f.nodes) || was.res.bare() != f.res.bare() {

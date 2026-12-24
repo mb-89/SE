@@ -62,6 +62,22 @@ func textHash(text string) string { return hashOf(plain(text))[:12] }
 
 func itoa(n int) string { return strconv.Itoa(n) }
 
+// counted gives a number with the word for one or for more: "1 look", "3 looks".
+func counted(n int, one, more string) string {
+	if n == 1 {
+		return "1 " + one
+	}
+	return itoa(n) + " " + more
+}
+
+// atMost gives the first most of all, and a last one that counts the rest in the words rest: "%d more".
+func atMost(all []string, most int, rest string) []string {
+	if n := len(all) - most; n > 0 {
+		return append(slices.Clone(all[:most]), fmt.Sprintf(rest, n))
+	}
+	return all
+}
+
 // Looks gives the open looks of the project now, in the order of work; none outside an SE project (C13).
 func Looks(x sio.IO) ([]Look, error) {
 	_, ls, err := looksIn(x)
@@ -519,11 +535,7 @@ func (l Look) finding() Finding {
 	if l.At.Kind == kindTest {
 		name = l.At.Name
 	}
-	why := "serves"
-	if l.Why != "serves" {
-		why = l.Why
-	}
-	on := l.On.name()
+	why, on := l.Why, l.On.name()
 	if l.Prepared != "" {
 		return Finding{Rule: lookRule, Path: l.At.Path, Line: l.At.Line, Severity: "info",
 			Cause:  fmt.Sprintf("%s waits for the yes of the person: %s %s, whose text changed from %q to %q; the agent says: %s", name, why, on, was, now, l.Prepared),
@@ -613,21 +625,14 @@ func (g *graph) told(i int, part string) string {
 	}
 	lines := []string{head}
 	up := g.reach(i, above)
-	slices.Reverse(up)
 	if len(up) == 0 {
 		lines = append(lines, "rests on: nothing")
 	} else {
-		slices.SortStableFunc(up, func(a, b int) int { return stage(g.nodes[b].Kind) - stage(g.nodes[a].Kind) })
-		slices.SortStableFunc(up, func(a, b int) int {
-			if d := stage(g.nodes[b].Kind) - stage(g.nodes[a].Kind); d != 0 {
-				return d
-			}
-			return a - b
-		})
+		slices.SortFunc(up, func(a, b int) int { return cmp.Or(stage(g.nodes[b].Kind)-stage(g.nodes[a].Kind), a-b) })
 		lines = append(lines, fmt.Sprintf("rests on %d, the nearest first:", len(up)))
 		in := append(slices.Clone(up), i)
 		for _, u := range up {
-			lines = append(lines, g.row(u)+": "+g.because(g.below[u], in, u, true))
+			lines = append(lines, g.row(u)+": "+g.because(g.below[u], in, true))
 		}
 	}
 	down := g.reach(i, below)
@@ -651,7 +656,7 @@ func (g *graph) told(i int, part string) string {
 				lines = append(lines, fmt.Sprintf("  %-11s %d more: %s", kindName(kind), n-k, g.shorts(down[k:n])))
 				break
 			}
-			lines = append(lines, g.row(d)+": "+g.because(g.above[d], in, d, false))
+			lines = append(lines, g.row(d)+": "+g.because(g.above[d], in, false))
 		}
 		down = down[n:]
 	}
@@ -675,15 +680,11 @@ const shownRows = 8
 
 // shorts names the nodes, the first 30 of them.
 func (g *graph) shorts(is []int) string {
-	var names []string
+	names := make([]string, len(is))
 	for k, i := range is {
-		if k == 30 {
-			names = append(names, fmt.Sprintf("and %d more", len(is)-k))
-			break
-		}
-		names = append(names, g.short(i))
+		names[k] = g.short(i)
 	}
-	return strings.Join(names, ", ")
+	return strings.Join(atMost(names, 30, "and %d more"), ", ")
 }
 
 // short is the name of a node inside a line.
@@ -696,7 +697,7 @@ func (g *graph) short(i int) string {
 
 // because gives the reason of the links es of a line, of those that stay among the nodes in: "serves R1, R2", or from the
 // other side "R1, R2 serve it".
-func (g *graph) because(es []edge, in []int, _ int, other bool) string {
+func (g *graph) because(es []edge, in []int, other bool) string {
 	by := map[string][]string{}
 	var whys []string
 	for _, e := range es {
@@ -841,14 +842,19 @@ func Fits(x sio.IO, args []string) cli.Answer {
 			rows = append(rows, rowMark+what)
 		}
 	}
-	tr = append(tr, sio.Trailer{Key: SaidBy, Value: by})
 	what := strings.Join(said, ", ")
 	head := what
 	if len(said) > 2 {
 		head = fmt.Sprintf("%d places looked at", len(said))
 	}
-	if _, err := x.VCS.CommitEmpty(head+"\n\n"+strings.Join(rows, "\n"), tr); err != nil {
-		return cli.Fail(errid.VcGit, "cannot commit it ("+err.Error()+")", fitsUsage)
+	return answered(x, open, what, head+"\n\n"+strings.Join(rows, "\n"), tr, by, fitsUsage)
+}
+
+// answered commits what somebody, by, said of the looks open, and tells what in the answer, with what is open now. again is the remedy of a
+// commit that fails.
+func answered(x sio.IO, open []Look, what, message string, tr sio.Trailers, by, again string) cli.Answer {
+	if _, err := x.VCS.CommitEmpty(message, append(tr, sio.Trailer{Key: SaidBy, Value: by})); err != nil {
+		return cli.Fail(errid.VcGit, "cannot commit it ("+err.Error()+")", again)
 	}
 	g, left, err := looksIn(x)
 	if err == nil {
@@ -857,17 +863,13 @@ func Fits(x sio.IO, args []string) cli.Answer {
 	if err != nil {
 		return cli.Fail(errid.ChecksTraceUnread, "cannot read the open looks ("+err.Error()+")", "se check --trace")
 	}
-	if by == "agent" {
-		return cli.Result(what + ": prepared for the person; " + openLine(left)).Report(lookFindings(left, slices.Concat(open, left))...)
+	done := "prepared for the person"
+	if by != "agent" {
+		done = counted(len(slices.DeleteFunc(slices.Clone(open), func(o Look) bool {
+			return slices.ContainsFunc(left, func(l Look) bool { return l.At.ID == o.At.ID && l.On.ID == o.On.ID })
+		})), "look closed", "looks closed")
 	}
-	return cli.Result(what + ": " + looksOf(closedOf(open, left)) + " closed; " + openLine(left)).Report(lookFindings(left, slices.Concat(open, left))...)
-}
-
-// closedOf gives how many looks of open are not in left.
-func closedOf(open, left []Look) int {
-	return len(slices.DeleteFunc(slices.Clone(open), func(o Look) bool {
-		return slices.ContainsFunc(left, func(l Look) bool { return l.At.ID == o.At.ID && l.On.ID == o.On.ID })
-	}))
+	return cli.Result(what + ": " + done + "; " + openLine(left)).Report(lookFindings(left, lookFound(open))...)
 }
 
 // yesOption is the option of se fits with which the person takes what an agent prepared.
@@ -912,18 +914,8 @@ func sayYes(x sio.IO, names []string) cli.Answer {
 	if len(tr) == 0 {
 		return cli.Refuse(errid.ChecksFitsNothingOpen, "nothing waits for your yes", "se check --trace names the open looks")
 	}
-	head := "the person says yes to " + looksOf(len(tr))
-	if _, err := x.VCS.CommitEmpty(head+"\n\n"+strings.Join(slices.Compact(rows), "\n"), append(tr, sio.Trailer{Key: SaidBy, Value: "person"})); err != nil {
-		return cli.Fail(errid.VcGit, "cannot commit it ("+err.Error()+")", "se fits "+yesOption+" again")
-	}
-	g, left, err := looksIn(x)
-	if err == nil {
-		err = publishTrace(x, g, left)
-	}
-	if err != nil {
-		return cli.Fail(errid.ChecksTraceUnread, "cannot read the open looks ("+err.Error()+")", "se check --trace")
-	}
-	return cli.Result(head + ": " + looksOf(closedOf(open, left)) + " closed; " + openLine(left)).Report(lookFindings(left, slices.Concat(open, left))...)
+	head := "the person says yes to " + counted(len(tr), "look", "looks")
+	return answered(x, open, head, head+"\n\n"+strings.Join(slices.Compact(rows), "\n"), tr, "person", "se fits "+yesOption+" again")
 }
 
 // preparedOf gives the looks that wait for the yes of the person; todo gives the others.
@@ -937,14 +929,11 @@ func todo(ls []Look) []Look {
 
 // waitLine says how many looks wait for the yes of the person; "" for none.
 func waitLine(ls []Look) string {
-	switch n := len(preparedOf(ls)); n {
-	case 0:
+	n := len(preparedOf(ls))
+	if n == 0 {
 		return ""
-	case 1:
-		return "1 look waits for the yes of the person"
-	default:
-		return fmt.Sprintf("%d looks wait for the yes of the person", n)
 	}
+	return counted(n, "look waits", "looks wait") + " for the yes of the person"
 }
 
 // close gives what the part says of the place n, and the trailers that close the open looks at it.
@@ -992,13 +981,6 @@ func (p fitsPart) close(n string, open []Look, by string) (what string, tr sio.T
 // rowMark begins the line of one place in the message of the commit.
 const rowMark = "- "
 
-func looksOf(n int) string {
-	if n == 1 {
-		return "1 look"
-	}
-	return fmt.Sprintf("%d looks", n)
-}
-
 // preparedLines gives the looks that wait for the yes of the person: how many, and what the agent says of each, with its reason or
 // its issue. No line for none.
 func preparedLines(ls []Look) (head string, rows []string) {
@@ -1023,15 +1005,17 @@ func openLine(all []Look) string {
 	return fmt.Sprintf("%d open, next: %s; remedy: %s", len(ls), f.Cause, f.Remedy) + waits
 }
 
-// lookFindings closes the rule on each file of was, and opens a finding for each look of now.
-func lookFindings(now, was []Look) []Finding {
+// lookFindings gives what to report so that the rule has the looks now and no other: it closes the rule on each file of these and of the
+// findings was, and opens a finding for each look.
+func lookFindings(now []Look, was []Finding) []Finding {
 	var out []Finding
-	for _, l := range was {
-		if !slices.ContainsFunc(out, func(f Finding) bool { return f.Path == l.At.Path }) {
-			out = append(out, api.Closed(lookRule, l.At.Path))
+	found := lookFound(now)
+	for _, f := range slices.Concat(was, found) {
+		if f.Rule == lookRule && !slices.ContainsFunc(out, func(o Finding) bool { return o.Path == f.Path }) {
+			out = append(out, api.Closed(lookRule, f.Path))
 		}
 	}
-	return append(out, lookFound(now)...)
+	return append(out, found...)
 }
 
 // lookFound gives the finding of each look.

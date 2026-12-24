@@ -2,7 +2,6 @@
 package checks
 
 import (
-	"bytes"
 	"cmp"
 	"encoding/json"
 	"errors"
@@ -400,12 +399,8 @@ func (t *checkRun) looked(chat string, res *Result) ([]keptFile, error) {
 	if err != nil {
 		return nil, err
 	}
-	fs, err := graphChanges(t.x, rules, now)
-	if err != nil {
-		return nil, err
-	}
 	res.Found = append(res.Found, now...)
-	return keptGraph(rules, fs)
+	return keptGraph(t.x, rules, now)
 }
 
 // onTrace gives the open looks and the findings of the rules of the graph, at the levels in force in the chat.
@@ -591,12 +586,7 @@ func (t *checkRun) prose(chat, p string) ([]Finding, error) {
 	}
 	in := t.layers(chat)
 	found := []Finding{}
-	for _, f := range t.costs.timed(proseGroup(), func() []Finding {
-		if a := t.told(p, b); a != nil {
-			return a.prose
-		}
-		return Prose(b)
-	}) {
+	for _, f := range t.costs.timed(proseGroup(), t.told(p, b).prose) {
 		if severity, on := level(in, f.Rule, ""); on {
 			f.Path, f.Severity = p, severity
 			found = append(found, f)
@@ -751,17 +741,8 @@ func (t *checkRun) checkFile(chat, p string, tree bool) (found []Finding, ok boo
 // issueRefs is the rule of the package issuerefs (VC3.3, IF6): the findings of one of its rules for the Markdown
 // file p. The package reads no issue and no forge.
 func issueRefs(rule string) func(x sio.IO, _ *checkRun, p string, b []byte) []Finding {
-	return func(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
-		if t.refs.path != p || !bytes.Equal(t.refs.text, b) { // the two rules read the file in one go
-			t.refs.path, t.refs.text = p, b
-			if a := t.told(p, b); a != nil {
-				t.refs.found = a.refs
-			} else {
-				t.refs.found = issuerefs.Check(p, b)
-			}
-		}
-		var out []Finding
-		for _, f := range t.refs.found {
+	return func(_ sio.IO, t *checkRun, p string, b []byte) (out []Finding) {
+		for _, f := range t.told(p, b).refs() {
 			if f.Rule == rule {
 				out = append(out, Finding{Line: f.Line, Cause: f.Cause, Remedy: f.Remedy})
 			}
@@ -819,22 +800,15 @@ func (r Result) summary() string {
 
 // leftOut gives what a count of findings adds when n rules did not run; "" for none.
 func leftOut(n int) string {
-	switch n {
-	case 0:
+	if n == 0 {
 		return ""
-	case 1:
-		return ", 1 rule not checked"
 	}
-	return fmt.Sprintf(", %d rules not checked", n)
+	return ", " + counted(n, "rule", "rules") + " not checked"
 }
 
 // summary is the answer of a check (C17): the count, then one line per finding with its remedy.
 func summary(found []Finding) string {
-	head := fmt.Sprintf("%d findings", len(found))
-	if len(found) == 1 {
-		head = "1 finding"
-	}
-	return strings.Join(append([]string{head}, lines(found)...), "\n")
+	return strings.Join(append([]string{counted(len(found), "finding", "findings")}, lines(found)...), "\n")
 }
 
 // lines gives one line per finding with its remedy.

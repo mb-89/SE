@@ -102,15 +102,14 @@ func Serving(x sio.IO) (tests map[string]string, serves map[string][]string, err
 // has. The results are the ones that hold for the files as they are now (E7.holds).
 func Requirements(x sio.IO) ([]ReqVerdict, []Look, []string, error) {
 	t := newRun(x)
-	g := t.graph()
-	if t.broken != nil {
-		return nil, nil, nil, t.broken
-	}
-	return t.requirements(g)
+	return t.requirements(t.graph())
 }
 
 // requirements is Requirements in the trace g.
 func (t *checkRun) requirements(g *graph) ([]ReqVerdict, []Look, []string, error) {
+	if t.broken != nil {
+		return nil, nil, nil, t.broken
+	}
 	x := t.x
 	var open []Look
 	var err error
@@ -205,11 +204,7 @@ func (t *checkRun) nameless(g *graph) []string {
 	}
 	var out []string
 	for _, id := range slices.Sorted(maps.Keys(by)) {
-		word := "1 test names"
-		if n := len(by[id]); n > 1 {
-			word = fmt.Sprintf("%d tests name", n)
-		}
-		out = append(out, fmt.Sprintf("%s %s, which nothing in the project defines: %s", word, id, few(by[id])))
+		out = append(out, fmt.Sprintf("%s %s, which nothing in the project defines: %s", counted(len(by[id]), "test names", "tests name"), id, few(by[id])))
 	}
 	return out
 }
@@ -236,12 +231,9 @@ func headOf(vs []ReqVerdict) string {
 	for _, v := range vs {
 		count[v.State]++
 	}
-	word := "requirements"
-	if len(vs) == 1 {
-		word = "requirement"
-	}
+	of := counted(len(vs), "requirement", "requirements")
 	if count[StateFine] == len(vs) {
-		return fmt.Sprintf("fine: %d %s, each with a test that fits its text and passed", len(vs), word)
+		return "fine: " + of + ", each with a test that fits its text and passed"
 	}
 	var parts []string
 	for _, s := range reqStates() {
@@ -249,7 +241,7 @@ func headOf(vs []ReqVerdict) string {
 			parts = append(parts, fmt.Sprintf("%d %s", count[s], s))
 		}
 	}
-	return fmt.Sprintf("NOT fine: %d of %d %s (%s)", len(vs)-count[StateFine], len(vs), word, strings.Join(parts, ", "))
+	return fmt.Sprintf("NOT fine: %d of %s (%s)", len(vs)-count[StateFine], of, strings.Join(parts, ", "))
 }
 
 // shownReqs is the number of requirements of one state up to which se check --trace names each.
@@ -268,9 +260,6 @@ func traceCheck(x sio.IO, args []string) cli.Answer {
 	}
 	t := newRun(x)
 	g := t.graph()
-	if t.broken != nil {
-		return cli.Fail(errid.ChecksTraceUnread, "cannot check the requirements ("+t.broken.Error()+")", "se check --trace")
-	}
 	all, open, strange, err := t.requirements(g)
 	if err != nil {
 		return cli.Fail(errid.ChecksTraceUnread, "cannot check the requirements ("+err.Error()+")", "se check --trace")
@@ -303,25 +292,17 @@ func traceCheck(x sio.IO, args []string) cli.Answer {
 		lines = append(lines, headOf(vs))
 	}
 	for _, s := range append(reqStates(), StateFine) {
-		n := 0
+		var of []string
 		for _, v := range vs {
-			if v.State != s {
-				continue
-			}
-			if n++; n <= shownReqs {
-				lines = append(lines, v.lines()...)
+			if v.State == s {
+				of = append(of, strings.Join(v.lines(), "\n"))
 			}
 		}
-		if n > shownReqs {
-			lines = append(lines, fmt.Sprintf("%d more %s", n-shownReqs, s))
-		}
+		lines = append(lines, atMost(of, shownReqs, "%d more "+s)...)
 	}
 	if len(names) == 0 {
 		lines = append(lines, free...)
-		lines = append(lines, strange[:min(len(strange), shownReqs)]...)
-		if n := len(strange) - shownReqs; n > 0 {
-			lines = append(lines, fmt.Sprintf("%d more IDs that tests name and nothing defines", n))
-		}
+		lines = append(lines, atMost(strange, shownReqs, "%d more IDs that tests name and nothing defines")...)
 		if state.Mode(x) == "SE" {
 			head, rows := preparedLines(open)
 			if len(rows) > 0 {
@@ -354,11 +335,7 @@ func parts(x sio.IO, g *graph) ([]string, error) {
 		if len(all) == 0 {
 			return nil
 		}
-		out := append([]string{head}, all[:min(len(all), shownReqs)]...)
-		if n := len(all) - shownReqs; n > 0 {
-			out = append(out, fmt.Sprintf("  %d more", n))
-		}
-		return out
+		return append([]string{head}, atMost(all, shownReqs, "  %d more")...)
 	}
 	var design, free, bare []string
 	for i, n := range g.nodes {
@@ -504,7 +481,8 @@ func AfterTests(x sio.IO) (lines []string, fs []Finding, err error) {
 
 // lookChanges gives the findings to keep and to close so that the rule chk-027 has the open looks and no other.
 func lookChanges(x sio.IO, open []Look) ([]Finding, error) {
-	return graphChanges(x, []string{lookRule}, lookFound(open))
+	o, err := openAt(x, lookRule)
+	return lookFindings(open, o.Findings), err
 }
 
 // LookText is what SE tells the agent of the open looks with the person's prompt; "" for none. The owner of the findings

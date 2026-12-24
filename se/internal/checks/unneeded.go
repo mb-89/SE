@@ -1,7 +1,6 @@
 package checks
 
 import (
-	"fmt"
 	"slices"
 	"strings"
 
@@ -208,10 +207,7 @@ func unneededLines(us []Unneeded) []string {
 	if len(out) == 0 {
 		return nil
 	}
-	if n := len(out) - shownReqs; n > 0 {
-		out = append(out[:shownReqs], fmt.Sprintf("  %d more", n))
-	}
-	return append([]string{"no requirement needs any more:"}, out...)
+	return append([]string{"no requirement needs any more:"}, atMost(out, shownReqs, "  %d more")...)
 }
 
 // once gives each of ids once, in their order.

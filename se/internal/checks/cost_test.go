@@ -83,12 +83,12 @@ func TestIssueReferencesAreReadOnce(t *testing.T) {
 	defers, bare := issueRefs("issuerefs.defers"), issueRefs("issuerefs.bare")
 	text := []byte("See #12.\n")
 	defers(sio.IO{}, run, "a.md", text)
-	first := run.refs.found
+	first := run.last.refs()
 	bare(sio.IO{}, run, "a.md", text)
-	if len(first) == 0 || &run.refs.found[0] != &first[0] {
-		t.Errorf("the second rule read the file again: %+v, %+v", first, run.refs.found)
+	if len(first) == 0 || &run.last.refs()[0] != &first[0] {
+		t.Errorf("the second rule read the file again: %+v, %+v", first, run.last.refs())
 	}
-	if bare(sio.IO{}, run, "a.md", []byte("This has words of its own.\n")); len(run.refs.found) != 0 {
-		t.Errorf("the text of before the edit counts: %+v", run.refs.found)
+	if bare(sio.IO{}, run, "a.md", []byte("This has words of its own.\n")); len(run.last.refs()) != 0 {
+		t.Errorf("the text of before the edit counts: %+v", run.last.refs())
 	}
 }
