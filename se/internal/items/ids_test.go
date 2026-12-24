@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/watch"
@@ -364,6 +365,67 @@ func TestKeepStartsAgain(t *testing.T) {
 	failing.err = nil
 	if err := ask(); err != nil {
 		t.Errorf("the ask after the cause is gone: %v", err)
+	}
+}
+
+// The part that asks Git can start after the index: on a busy machine it did, and the index of a clean clone was empty for
+// good. The index waits for the answer, and tells its findings with no ask. A change of the project's templates counts too.
+func TestTheIndexWaitsForGit(t *testing.T) {
+	w := newWorld(t)
+	w.seed("docs/a.md", "---\nid: A\n---\n[[gone]]\n")
+	w.seed("docs/p.md", "---\nid: P1\ntemplate: pump\n---\n")
+	w.commit()
+	git := func(err error) {
+		w.mu.Lock()
+		defer w.mu.Unlock()
+		w.fail = err
+	}
+	git(msg.Refuse(errid.HubUnanswered, "no responder answers vc/read", "vc answers vc/read", "run the command again"))
+	src := watch.NewFake()
+	stop, err := Keep(KeepOptions{Options: w.opts(), Clock: clock.Real{}, Now: true, Source: func() (sio.Watcher, error) { return src, nil }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stop()
+	until := func(what string, ok func() bool) {
+		t.Helper()
+		for end := time.Now().Add(5 * time.Second); !ok(); time.Sleep(5 * time.Millisecond) {
+			if time.Now().After(end) {
+				t.Fatal(what)
+			}
+		}
+	}
+	reader, err := w.bus.Port("pages")
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := func(want ...string) func() bool {
+		return func() bool {
+			v, err := reader.Read(FindingsName)
+			return err == nil && slices.Equal(findingIDs(v), want)
+		}
+	}
+	until("the index does not ask Git again", func() bool { return len(w.ops()) >= 2 })
+	if v, err := reader.Read(FindingsName); err != nil || !v.Unknown {
+		t.Errorf("Git does not answer, and the findings are %v (%v); want unknown", findingIDs(v), err)
+	}
+	git(nil)
+	until("the findings do not come once Git answers", found("itm-001@docs/a.md#gone", "itm-004@docs/p.md"))
+	w.seed("templates/pump/content.cue", "template: {name: \"pump\", version: \"1.0.0\", home: \"front-matter\"}\n\n#Pump: {...}\n")
+	w.seed("templates/pump/layout.cue", "layout: #Document & {node: \"document\", title: \"/id\", children: []}\n")
+	w.seed("templates/module.yaml", "templates:\n  data: [pump]\n")
+	src.Write("templates/module.yaml")
+	until("the new template does not count", found("itm-001@docs/a.md#gone"))
+}
+
+// Git that fails is no repository without a commit: the start says it, in place of an index with no item.
+func TestAStartWithNoAnswerOfGitFails(t *testing.T) {
+	w := newWorld(t)
+	w.seed("docs/a.md", named("A", ""))
+	w.commit()
+	w.fail = msg.Refuse(errid.VcAsk, "git hangs", "git answers", "look at git")
+	if x, _, err := Start(w.opts()); err == nil || !strings.Contains(err.Error(), "git hangs") {
+		t.Errorf("the start gives %v, %v; want the cause", x, err)
 	}
 }
 

@@ -58,7 +58,7 @@ func Keep(o KeepOptions) (stop func(), err error) {
 		return nil, err
 	}
 	if o.Now {
-		k.start()
+		go k.again()
 	}
 	return func() { stopAnswers(); k.close() }, nil
 }
@@ -108,7 +108,7 @@ func (k *keeper) open(r *run) error {
 		}
 		return err
 	}
-	x, _, err := Start(k.o.Options)
+	x, err := k.index()
 	if err != nil {
 		return fail(err)
 	}
@@ -122,6 +122,21 @@ func (k *keeper) open(r *run) error {
 	srv.Fresh = w.Fresh
 	r.w, r.s = w, srv
 	return nil
+}
+
+// index builds or loads the index. The part that asks Git can come after this one: the start waits until it answers.
+func (k *keeper) index() (*Index, error) {
+	for wait := 50 * time.Millisecond; ; wait = min(2*wait, time.Second) {
+		x, _, err := Start(k.o.Options)
+		if !refusedWith(err, errid.HubUnanswered) {
+			return x, err
+		}
+		select {
+		case <-k.end:
+			return nil, err
+		case <-k.o.Clock.After(wait):
+		}
+	}
 }
 
 // again starts the index for the folder that is at the path now. It tries until one starts: the folder can be missing yet.

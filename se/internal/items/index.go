@@ -27,6 +27,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/statedir"
 	"se/internal/keep"
@@ -264,8 +265,10 @@ func (c *client) build(s *Stats) (*Index, error) {
 	x := newIndex()
 	base, err := c.head()
 	var all []string
-	if err != nil { // no commit yet: every file of the working tree is a change, and no index is saved
+	if refusedWith(err, errid.VcRefUnknown) { // no commit yet: every file of the working tree is a change, and no index is saved
 		s.Reason = join(s.Reason, "no commit to index: "+err.Error())
+	} else if err != nil { // Git did not answer: without its files the index would be empty and look right
+		return nil, err
 	} else if all, err = c.list("files", base); err != nil {
 		return nil, err
 	}
@@ -283,6 +286,12 @@ func (c *client) build(s *Stats) (*Index, error) {
 		s.Read++
 	}
 	return x, nil
+}
+
+// refusedWith says whether err is the refusal id.
+func refusedWith(err error, id errid.ID) bool {
+	var no *msg.Refusal
+	return errors.As(err, &no) && no.ID == id
 }
 
 // names notes the IDs in the names of those of ps that are no Markdown.
