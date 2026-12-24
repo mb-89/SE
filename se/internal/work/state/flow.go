@@ -45,7 +45,7 @@ func FlowBelow(f lister) string {
 
 // HasFlow says whether the working tree has the tool of the flow, so that a session here has the server flow. It asks the
 // folder and starts no git: a hook may ask it. Whether a push or a merge belongs to the flow is another question, which the
-// history answers (se/internal/state, Flow).
+// history answers (se/internal/state/place, Flow).
 func HasFlow(f lister) bool { return f != nil && FlowIn(f, ".") }
 
 // FlowIn is HasFlow for the folder dir of f.

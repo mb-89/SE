@@ -1,6 +1,6 @@
 // Package settings is the element Settings (ST1). This file resolves each registered parameter to its effective
 // value and its source: the session over the project (se.yaml) over the registered default (F11.e, DEC-U13). The
-// order is old SE's (state/setting.go, Layers.Get); the walk of a dotted key through nested maps is quack5's
+// order is old SE's (state/place/layers.go, Layers.Get); the walk of a dotted key through nested maps is quack5's
 // (src/q/layers.go, Filed).
 package settings
 
@@ -304,7 +304,7 @@ func unknown(keys []string, es []register.Entry, key, where string) *msg.Refusal
 }
 
 // Closest gives the keys near to name: those with name as their dotted start or end, else those that a slip of the hand
-// makes of it (spelling.Near); none when no key is near. Ported from old SE (state/setting.go, Schema.closest).
+// makes of it (spelling.Near); none when no key is near. Ported from old SE (state/place/layers.go, Schema.closest).
 func Closest(keys []string, name string) []string {
 	var near []string
 	for _, k := range keys {

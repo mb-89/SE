@@ -154,7 +154,7 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `state/setting.go Restored: x.Files.Read` | the settings of the chat are there | Their reader says why they do not read. |
 | `state/place/layers.go Who: s.find` | the default counts | The reader of the value has the error. |
 | `state/place/layers.go OffDefault: schema.offDefault` | no setting of the project is off its default | A release reads the same file for its branch before, and stops there. |
-| `state/place/layers.go Text: Get` | the layer below counts | The value is the one in force. se push and se release say why a file does not read (Unread), and se cfg does too. |
+| `state/place/layers.go Text: Get` | the layer below counts: release is the release branch, the project names no language, and a rule has its usual level | se push and se release stop at settings that do not read, and se pre-push warns. A large file stops a push then, and many small ones warn. |
 | `state/place/layers.go moduleKeys: resolve.Load` | nothing wrong | SE's own manifests are in the program, and a test loads them. |
 | `state/setting.go typedChange: cli.ParseCorrected` | the person typed no setting | The question is just that: the error is the answer. |
 | `state/status.go ReadStatus: g.Head` | nothing wrong | se push says that there is no branch, or the next question to Git fails and is told. |

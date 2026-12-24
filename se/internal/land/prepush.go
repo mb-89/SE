@@ -21,7 +21,7 @@ import (
 // `se pre-push` (PS3.3) says before a push by hand what se push would say: the findings that stop it, and what the private
 // check finds in a push to a public host (WQ4.4). SE's hook of Git asks it, once a person switched it on in the clone.
 
-// OnKey is the setting of Git that switches the check on in a clone; the hook of SE (state/githook.sh) reads it.
+// OnKey is the setting of Git that switches the check on in a clone; the hook of SE (state/hooks/githook.sh) reads it.
 const OnKey = "se.pre-push"
 
 // PrePushUsage names the forms of se pre-push.
