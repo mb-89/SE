@@ -1,0 +1,49 @@
+// The examples, error cases and story lists of the names that benchmark answers or writes (MOD1.4). The catalog
+// se/internal/msg/contracts.cue holds their meaning and types; se/internal/msg/examples.cue their shape.
+package msg
+
+#requests: "benchmark/run": {
+	examples: "se benchmark run": {
+		from: {story: "story-09-develop-and-release-se", line: "se benchmark run"}
+		ask:    {args: {}, actor: "person", proof: "typed command"}
+		answer: {needs_person: true, text: =~"Run the benchmark on 0\\.4\\.0"}
+	}
+	examples: "se benchmark run --no-ask": {
+		from: {story: "story-09-develop-and-release-se", line: "se benchmark run --no-ask"}
+		// BM1.2: the earlier runs of the model, then the record; the sessions in between are the program's own (BM1.3)
+		calls: [
+			{name: "items/query", ask: {args: template: "benchmark-run"}, reply: answer: {}},
+			{name: "items/put", ask: {source: "benchmark", args: template: "benchmark-run"}, reply: answer: {path: "tools/benchmark/history/0.4.0-opus-4-1a2b3c4d.md", template: "benchmark-run", hash: "b1", fields: {}, body: ""}},
+		]
+		ask: {args: no_ask: true, actor: "person", proof: "typed command"}
+		answer: text: =~"tools/benchmark/history/"
+	}
+	examples: "/se:benchmark": {
+		from: {story: "story-09-develop-and-release-se", line: "/se:benchmark"}
+		// BM1.2: the earlier runs of the model, then the record; the sessions in between are the program's own (BM1.3)
+		calls: [
+			{name: "items/query", ask: {args: template: "benchmark-run"}, reply: answer: {}},
+			{name: "items/put", ask: {source: "benchmark", args: template: "benchmark-run"}, reply: answer: {path: "tools/benchmark/history/0.4.0-opus-4-1a2b3c4d.md", template: "benchmark-run", hash: "b1", fields: {}, body: ""}},
+		]
+		ask: {args: no_ask: true, actor: "agent", session: "s-41"}
+		answer: text: =~"tools/benchmark/history/"
+	}
+}
+
+#requests: "benchmark/history": {
+	examples: "the history": {
+		from:  {story: "story-09-develop-and-release-se", line: "se benchmark history"}
+		calls: [{name: "items/query", ask: {args: {}}, reply: answer: {}}]
+		ask:   {args: {}, actor: "person", proof: "typed command"}
+	}
+	examples: "the last three runs": {
+		from:  {story: "story-09-develop-and-release-se", line: "se benchmark history --head 3"}
+		calls: [{name: "items/query", ask: {args: {}}, reply: answer: {}}]
+		ask:   {args: head: 3, actor: "person", proof: "typed command"}
+	}
+	examples: "a filter": {
+		from:  {story: "story-09-develop-and-release-se", line: "se benchmark history status: released and model: opus*"}
+		calls: [{name: "items/query", ask: {args: filter: "status: released and model: opus*"}, reply: answer: {}}]
+		ask:   {args: filter: "status: released and model: opus*", actor: "person", proof: "typed command"}
+	}
+}

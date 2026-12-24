@@ -137,7 +137,7 @@ func prepared(x sio.IO, s state.Step, model []state.Step, t cli.Term) (done func
 		return !slices.Contains(blank, n.ID) && (!unread[n.ID] || now.Entries[i].Disposition != "" && now.Entries[i].Disposition != dropped)
 	})
 	switch {
-	case len(show) > 0 && ownTerminal(x, t): // a note is private: an agent gets its name only, as from se retro
+	case len(show) > 0 && state.OwnTerminal(x, t): // a note is private: an agent gets its name only, as from se retro
 		for _, n := range show {
 			texts = append(texts, n.ID+": "+strings.Join(strings.Fields(n.Text), " "))
 		}

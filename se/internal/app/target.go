@@ -52,11 +52,15 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 		if a := unsettled(x, s); a != nil {
 			return *a
 		}
+		late, refused := reviewed(x, s, model)
+		if refused != nil {
+			return *refused
+		}
 		code, err := codeOf(x, s)
 		if err != nil {
 			return cli.Fail(errid.StateRead, "cannot read the code of the project ("+err.Error()+")", "se "+s.ID+" again")
 		}
-		a := done(checked(x, passed(x, s, code, state.CommitStep(x, s.ID, state.Ending{Said: said, Own: ownTerminal(x, t)}))))
+		a := done(checked(x, passed(x, s, code, state.CommitStep(x, s.ID, state.Ending{Late: late, Said: said, Own: state.OwnTerminal(x, t)}))))
 		if st, err := state.ReadStatus(x); a.Kind == cli.Done && err == nil && slices.Contains(st.HandIn, s.ID) {
 			v := handIn(x, s, st.Flow, t)
 			v.Warnings = append(a.Warnings, v.Warnings...)
@@ -74,6 +78,11 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 	}
 	if v, _, err := wstate.Proposal(s.Holds, x.Files); err == nil && len(v.Unanswered()) > 0 && st.Gate[s.ID] == wstate.GateOpen {
 		return cli.Result(s.Label() + ": " + st.Waits[s.ID] + "; then se " + s.ID)
+	}
+	if st.Gate[s.ID] == "open" { // a gate that was passed before, after a preparation that did not say its review
+		if a := onlyChecks(x, s, model); a != nil {
+			return *a
+		}
 	}
 	var paths, waiting []string
 	for _, in := range s.Inputs {
@@ -132,6 +141,17 @@ func brief(x sio.IO, s state.Step, early bool) (string, error) {
 	clipped, cut, err := checks.Clipped(x)
 	if err != nil {
 		return "", err
+	}
+	if r, ok, err := reviewOf(x, s); ok && err == nil && r.Size == state.SizeDelta {
+		var changed []process.Changed
+		for _, e := range r.Edits {
+			was, _ := cut(e.Path, []byte(e.Was)) // nothing for a page that is in the backlog as a whole
+			now, _ := cut(e.Path, []byte(e.Now))
+			if !slices.Contains(clipped, e.ID) && (len(clipped) == 0 || !bytes.Equal(was, now)) {
+				changed = append(changed, process.Changed{Name: e.ID, Was: string(was), Now: string(now)})
+			}
+		}
+		b = b.ForChange(r.Base, r.Part(), r.Paths, changed)
 	}
 	if len(clipped) > 0 {
 		gone, copies, err := withoutBacklog(x, b, clipped, cut)

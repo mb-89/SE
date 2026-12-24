@@ -24,7 +24,7 @@ package msg
 	}
 	errors: [string]: {
 		#Case
-		ask: {type: #types[#requests[N].asks].type, v: 1, ...}
+		ask: {type: #requests[N].asks, v: 1, ...}
 		if #requests[N].asks == "request" {ask: kind: N...}
 		outside_assume: bool // true: the ask breaks `assume`; CUE checks the mark
 		if outside_assume {ask: matchN(0, [#requests[N].assume])}

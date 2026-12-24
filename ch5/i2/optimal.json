@@ -1,0 +1,348 @@
+{
+ "missing": [],
+ "total": 176,
+ "datum_total": 0,
+ "line": {
+  "3a": "R3.22 Generated from SE's registry",
+  "3b": "R3.11 Thin hub client",
+  "3c": "R3.13 SE drives the agent (ACP)",
+  "3d": "R3.16 MCP gateway",
+  "3e": "R3.17 Model API proxy",
+  "6a": "R6.18 CUE",
+  "6b": "R6.33 Pinned resolution per use",
+  "6e": "R6.32 Tagged guidance on steps",
+  "7a": "A8 Settings as items",
+  "7b": "B2 Re-stated at compaction",
+  "7c": "C4 Act on an SE page",
+  "7d": "D1 Pre-tool hook to the hub",
+  "7e": "E1 Tracked pre-push hook",
+  "7f": "F2 Time-boxed",
+  "10a": "N5 Hub note",
+  "10b": "R8 Empty session, no report",
+  "10c": "R5 Pattern scrub",
+  "10d": "M5 Hub log",
+  "10e": "A6 Exceedance per step",
+  "10f": "B2 Ordinary work item",
+  "2a": "O1 Go template, one self-contained file",
+  "2b": "O3 Save in place (File System Access)",
+  "2c": "O26 Own widget per field type, from the template",
+  "2d": "O22 Git notes",
+  "2e": "O29 Ticket rail",
+  "4a": "R4.40 Published on change",
+  "6c": "R6.19 Input hashes at checkpoints",
+  "6d": "R6.16 Worklist per role",
+  "8a": "8.4 CUE",
+  "8b": "8.7 Own language server",
+  "8c": "8.8 Vale with SE style",
+  "8d": "8.14 Daemon with watcher",
+  "8e": "8.26 Derived from what exists",
+  "8f": "8.40 Go test cache",
+  "8g": "8.45 Contract layer on the cache",
+  "9f": "R6 git-cliff",
+  "4b": "R4.1 Commit on the work branch",
+  "4c": "R4.31 The checkpoint commit",
+  "4d": "R4.18 Operation log (jj)",
+  "9a": "L3 Merge train",
+  "9b": "L9 Output content hash",
+  "9c": "T1 Branch push",
+  "9d": "Separate dispatcher",
+  "9e": "S2 Person as the drum",
+  "4e": "R4.22 Answers file",
+  "10g": "X3 Every task with and without",
+  "6f": "R6.31 Source on every value"
+ },
+ "changed_from_best": {},
+ "conflicts_in_best": [],
+ "close": [
+  "3d",
+  "3e",
+  "6e",
+  "7a",
+  "7e",
+  "10f",
+  "2a",
+  "2b",
+  "2d",
+  "8a",
+  "4d"
+ ],
+ "ties": [
+  "10c",
+  "10e",
+  "9d",
+  "4e"
+ ],
+ "scores": {
+  "3a": {
+   "R3.4 One manifest, packager per harness (APM)": -3,
+   "R3.2 Harness plugin": 0,
+   "R3.5 Generator from one folder": 0,
+   "R3.22 Generated from SE's registry": 5,
+   "R3.25 Install script registers": -3
+  },
+  "3b": {
+   "R3.11 Thin hub client": 7,
+   "R3.10 HTTP hook to SE": 1,
+   "R3.1 Shell scripts (old SE)": 0
+  },
+  "3c": {
+   "Agent calls SE (MCP, hooks)": 0,
+   "R3.13 SE drives the agent (ACP)": 10,
+   "R3.14 SE drives the SDK": 7,
+   "R3.15 SE launches the harness": 2
+  },
+  "3d": {
+   "MCP beside native tools": 0,
+   "R3.9 Cage: SE tools only": 3,
+   "R3.16 MCP gateway": 4
+  },
+  "3e": {
+   "R3.18 Transcript reader": 0,
+   "R3.19 OpenTelemetry receiver": 3,
+   "R3.17 Model API proxy": 4
+  },
+  "6a": {
+   "R6.5 Nested steps with evidence (v5)": 0,
+   "R6.4 SIPOC activities (v4)": -3,
+   "R6.30 Linear step list": -8,
+   "R6.18 CUE": 2
+  },
+  "6b": {
+   "R6.17 Typed parameters, set at each use": 0,
+   "R6.33 Pinned resolution per use": 6,
+   "R6.18 CUE unification": -3
+  },
+  "6e": {
+   "R6.32 Tagged guidance on steps": 3,
+   "R6.26 Skill names only": 2,
+   "R6.1 Tags (old SE)": 0
+  },
+  "7a": {
+   "A3 Scoped YAML files": 0,
+   "A5 Files true, hub KV a projection": 1,
+   "A4 Hub KV only": -1,
+   "A8 Settings as items": 2,
+   "A7 Event-sourced": 1
+  },
+  "7b": {
+   "B1 File keyed by session": 0,
+   "B2 Re-stated at compaction": 6,
+   "B3 Rebuilt from the transcript": -2
+  },
+  "7c": {
+   "C1 Typed command caught before the model": 2,
+   "C3 Terminal command": 0,
+   "C4 Act on an SE page": 9,
+   "C7 Harness ask": -1,
+   "C5 OS user": 2,
+   "C6 Signed act": 0
+  },
+  "7d": {
+   "D1 Pre-tool hook to the hub": 0,
+   "D3 MCP cage": -5,
+   "D2 OS sandbox": -5
+  },
+  "7e": {
+   "E1 Tracked pre-push hook": 1,
+   "E2 Local gate remote": 0,
+   "E3 Hook by RUNME": 0
+  },
+  "7f": {
+   "F3 One action": 0,
+   "F2 Time-boxed": 3,
+   "F4 Lowered level": 0,
+   "F1 Tag": -1
+  },
+  "10a": {
+   "N3 One file per note, outside the repo": 0,
+   "N4 Session artifact": -1,
+   "N5 Hub note": 4,
+   "N7 Marker in the transcript": 1
+  },
+  "10b": {
+   "R2 Session-end hook": 0,
+   "N8 Digest at checkpoints": -1,
+   "R8 Empty session, no report": 6
+  },
+  "10c": {
+   "R5 Pattern scrub": 0,
+   "R7 Pattern scrub plus the person reads": 0,
+   "R6 gitleaks": -1
+  },
+  "10d": {
+   "M1 Transcript adapters": 0,
+   "M5 Hub log": 3,
+   "M3 OpenTelemetry": -1,
+   "M4 ccusage": -1
+  },
+  "10e": {
+   "A6 Exceedance per step": 6,
+   "A3 Repeated sequences": 6,
+   "A4 Model induction": -1,
+   "A8 Micro-retro at close": 0
+  },
+  "10f": {
+   "B2 Ordinary work item": 0,
+   "B3 Made once by a strong model": -2,
+   "B4 Skill evaluated with and without": -1
+  },
+  "2a": {
+   "O1 Go template, one self-contained file": 1,
+   "O12 Local page served by SE (htmx)": 0,
+   "O14 Page inside the harness (MCP Apps)": -6,
+   "O17 PDF form": -4,
+   "O16 Word round trip": -7
+  },
+  "2b": {
+   "O2 Save as download": 0,
+   "O3 Save in place (File System Access)": 2,
+   "O4 Feedback server named in the page": 1,
+   "O34 File only": 0,
+   "O28 Mail link": -6,
+   "O21 Phone lane": 0
+  },
+  "2c": {
+   "O26 Own widget per field type, from the template": 0,
+   "O10 JSON Schema form library": -3,
+   "O13 MCP elicitation": -9
+  },
+  "2d": {
+   "O8 Annotation island in the file": 0,
+   "O9 Anchoring library inlined": -1,
+   "O22 Git notes": 1,
+   "O16 Word comments": -5
+  },
+  "2e": {
+   "O29 Ticket rail": 5,
+   "O7 Decision deck": 0,
+   "O5 Local review server": 0,
+   "O15 Agent platform page store": -2
+  },
+  "4a": {
+   "R4.3 Warm index, derived on read": 2,
+   "R4.24 Input hashes in checkpoint trailers": 0,
+   "R4.9 Lock file of hashes": -6,
+   "R4.40 Published on change": 6
+  },
+  "6c": {
+   "R6.19 Input hashes at checkpoints": 0,
+   "R6.7 Task checksums": -3,
+   "R6.8 Lock file (DVC)": -4,
+   "R6.10 Red-green, early cutoff": -2
+  },
+  "6d": {
+   "R6.22 From position, never stored": 0,
+   "R6.16 Worklist per role": 9,
+   "R6.35 Toward a goal": 3
+  },
+  "8a": {
+   "8.3 JSON Schema in Go": 0,
+   "8.4 CUE": 1,
+   "8.5 Typed records (TRLC)": -3
+  },
+  "8b": {
+   "8.6 YAML language server": 0,
+   "8.7 Own language server": 4
+  },
+  "8c": {
+   "8.8 Vale with SE style": 0,
+   "8.10 STE linter": -5,
+   "8.11 Review agent per rule": -13
+  },
+  "8d": {
+   "8.13 Post-tool hooks": 0,
+   "8.14 Daemon with watcher": 4
+  },
+  "8e": {
+   "8.26 Derived from what exists": 10,
+   "8.28 Git trailers": -7,
+   "8.20 Suspect fields (quack)": 0,
+   "8.21 Doorstop": -4,
+   "8.22 OpenFastTrace": -1
+  },
+  "8f": {
+   "8.40 Go test cache": 6,
+   "8.41 Affected packages": 3,
+   "8.43 File deps per test": -2,
+   "8.42 Old test door": 0
+  },
+  "8g": {
+   "8.45 Contract layer on the cache": 2,
+   "Whole suite on change": 0
+  },
+  "9f": {
+   "R2 Kind from trailers": 0,
+   "R9 Process content": -1,
+   "R5 Change files": 1,
+   "R4 GoReleaser locally": -2,
+   "R6 git-cliff": 4
+  },
+  "4b": {
+   "R4.1 Commit on the work branch": 0,
+   "R4.25 Side ref, gates on the line": -5,
+   "R4.15 Event log in refs": -6,
+   "R4.17 Event file, union merge": -2
+  },
+  "4c": {
+   "R4.31 The checkpoint commit": 7,
+   "R4.2 Local file": 0,
+   "R4.37 Git note": 2
+  },
+  "4d": {
+   "R4.26 Forward commit (revert)": 0,
+   "R4.21 Shadow repository": 0,
+   "R4.18 Operation log (jj)": 1
+  },
+  "9a": {
+   "L2 Serial on the merged result": 9,
+   "L3 Merge train": 12,
+   "L4 Batch with bisection": 9,
+   "L12 Land then test, auto undo": 1,
+   "L1 Integrator verdict (old SE)": 0
+  },
+  "9b": {
+   "L9 Output content hash": 6,
+   "L11 Exact tree, fast-forward": 0
+  },
+  "9c": {
+   "T1 Branch push": 0,
+   "T3 Hub key-value": -5,
+   "T4 Hub work queue": -5,
+   "T5 Ready list (beads)": -2,
+   "T7 Local ref": -5
+  },
+  "9d": {
+   "T10 Integrator dispatches": 0,
+   "Separate dispatcher": 1,
+   "T8 Issues as a projection": 1
+  },
+  "9e": {
+   "S1 WIP cap": 3,
+   "S2 Person as the drum": 6,
+   "S7 One stream until needed": 0
+  },
+  "4e": {
+   "R4.32 Installation lockfile": 0,
+   "R4.22 Answers file": 1,
+   "R4.23 Version line, auto switch": 1
+  },
+  "10g": {
+   "X3 Every task with and without": 3,
+   "X6 Replay for overhead": 0,
+   "X2 Harbor dataset": 0,
+   "X1 Rewind (old SE)": 0
+  },
+  "6f": {
+   "R6.31 Source on every value": 3,
+   "R6.25 Link resolver": -2,
+   "R6.34 Fixed read-only queries": 0
+  }
+ },
+ "lines": {
+  "A Baseline: old SE on the hub": 0,
+  "B Files first": 74,
+  "C Hub-centred, live": 98,
+  "D SE drives the agent": 47,
+  "E Borrowed tools": 22
+ }
+}

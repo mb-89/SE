@@ -14,7 +14,7 @@ import (
 // shape of all of them in internal/msg. The patterns name no module (DEC-U88).
 func Files(root fs.FS) ([]contract.File, error) {
 	var names []string
-	for _, p := range []string{"internal/*/examples.cue", "internal/io/*/examples.cue"} {
+	for _, p := range []string{"internal/*/examples.cue", "internal/io/*/examples.cue", "tools/*/examples.cue"} {
 		m, _ := fs.Glob(root, p) // the patterns are valid, so Glob cannot fail
 		names = append(names, m...)
 	}
