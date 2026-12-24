@@ -230,8 +230,11 @@ func pushDev(x sio.IO, schema state.Schema, work string, to target, untracked []
 	if a.Kind != cli.Done {
 		return a
 	}
-	if _, dirty, err := local(x.VCS); err != nil || len(dirty) > 0 { // the push sends id; a release checks all of it again
-		a = a.Warn(cmp.Or(testsel.Brief(dirty), "a file")+" can have changed while the push ran, so its tests can speak of that change", "se test, then se push it")
+	switch _, dirty, err := local(x.VCS); { // the push sends id; a release checks all of it again
+	case err != nil:
+		a = a.Warn("cannot see whether a file changed while the push ran ("+gitwords.Line(err)+")", "se test")
+	case len(dirty) > 0:
+		a = a.Warn(testsel.Brief(dirty)+" changed while the push ran, so its tests can speak of that change", "se test, then se push it")
 	}
 	if to.remote == "" {
 		if err := x.VCS.FastForward(to.main, id); err != nil {

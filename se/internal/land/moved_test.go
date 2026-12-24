@@ -100,7 +100,7 @@ func TestAPushTellsWhatMakesItsTestsUnsure(t *testing.T) {
 	for _, w := range a.Warnings {
 		said.WriteString(w.Cause + "\n")
 	}
-	if a.Kind != cli.Done || !strings.Contains(said.String(), "a.md can have changed while the push ran") || !strings.Contains(said.String(), "PYTEST_ADDOPTS=-k ok can leave tests out") {
+	if a.Kind != cli.Done || !strings.Contains(said.String(), "a.md changed while the push ran") || !strings.Contains(said.String(), "PYTEST_ADDOPTS=-k ok can leave tests out") {
 		t.Errorf("%+v", a)
 	}
 	if b, err := g.Show("main", "a.md"); err != nil || string(b) != "a\n" {

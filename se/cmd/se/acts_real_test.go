@@ -222,8 +222,8 @@ func TestRealNothingRedGetsOut(t *testing.T) {
 		{"a red test command", add, map[string]string{"se.yaml": settings + "components: {se: {config: {sentinel: {tests.command: \"sh check.sh\"}}}}\n", "check.sh": "echo it says no; exit 1\n"}, release, "sh check.sh ended with exit 1: it says no"},
 		{"a red test that no runner takes", add, map[string]string{"test/lib.js": "require('node:test')('a', () => { throw 1 });\nit('b', () => {});\n"}, release, "no runner of SE takes test/lib.js"},
 		{"code beside the commit", ":", map[string]string{"helper.go": "package m\n"}, release, "the release would lack 1 file of code"},
-		{"a red commit while it runs", add, map[string]string{"a_test.go": test(" time.Sleep(4 * time.Second) ")},
-			release + " > .git/out 2>&1 & sleep 1; until git log -1 --format=%d | grep -q HEAD,; do sleep 0.1; done; sleep 2; echo 'package m' > c_test.go; git add c_test.go; git commit -q -m red; wait $!; n=$?; cat .git/out; exit $n", "HEAD moved while the release ran"},
+		{"a red commit while it runs", add, map[string]string{"a_test.go": test(" time.Sleep(6 * time.Second) ")},
+			release + " > .git/out 2>&1 & sleep 3; echo 'package m' > c_test.go; git add c_test.go; git commit -q -m red; wait $!; n=$?; cat .git/out; exit $n", "HEAD moved while the release ran"},
 		{"work that is not on main", "git checkout -q -b w && git add b.txt && git commit -q -m x", map[string]string{"b.txt": "b\n"}, release, "not on main"},
 		{"settings that do not read", add, map[string]string{"se.yaml": "release: [\n"}, release, "cannot read the settings"},
 		{"a slip in the setting", add, map[string]string{"se.yaml": settings + "release.brunch: live\n"}, release, "release.brunch"},
@@ -236,7 +236,7 @@ func TestRealNothingRedGetsOut(t *testing.T) {
 		if out, ok := sh("1", c.run); ok || !strings.Contains(out, c.says) {
 			t.Errorf("%s: it worked: %v: %s", c.name, ok, out)
 		}
-		must("git checkout -q -f main && git reset -q --hard base && git clean -fdq && git push -q -f origin main && { git tag -d v9.0.0 2>&1 || true; }")
+		must("git checkout -q -f main && git reset -q --hard base && git clean -fdq && git push -q -f origin main && { git tag -d v9.0.0 2>&1; git branch -D release 2>&1 || true; }")
 	}
 	if out, ok := sh("1", release); !ok || !strings.Contains(out, "needs the yes of a person") || !strings.Contains(out, "tests for another system or a build tag, not run: b_windows_test.go") {
 		t.Errorf("all is green: %v: %s", ok, out)

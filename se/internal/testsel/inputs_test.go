@@ -252,3 +252,27 @@ func TestRunnerFailsWithNoTest(t *testing.T) {
 		t.Errorf("pytest: %v", err)
 	}
 }
+
+// A module changes, and the suite of its contract stays green: a release runs the tests of its users all the same, for the contract does not
+// say all that they rest on.
+//
+// serves: F15.b
+func TestAReleaseTakesNoContractForTheCode(t *testing.T) {
+	x, tree, p := contractWorld(t)
+	b := "pass"
+	p.TeachProgram("go", func([]string, string) sio.Result {
+		return sio.Result{Stdout: `{"Action":"pass","Package":"m/c","Test":"TestContract"}` + "\n" + `{"Action":"` + b + `","Package":"m/b","Test":"TestB"}`}
+	})
+	files, _ := x.VCS.Files("HEAD")
+	if o, err := All(x, files, "t1"); err != nil || o.Passed != 2 {
+		t.Fatalf("%+v %v", o, err)
+	}
+	if o, err := All(x, files, "t1"); err != nil || o.Reused != 2 {
+		t.Errorf("a second release of the same tree reuses %d results, %v; want 2", o.Reused, err)
+	}
+	_ = tree.Seed("c/c.go", []byte("package c\n\n// It does another thing.\n"))
+	b = "fail"
+	if o, err := All(x, files, "t2"); err != nil || !slices.Equal(o.FailedIDs(), []string{"b/b_test.go::TestB"}) {
+		t.Errorf("the failed tests are %q, %v; want the one of the user", o.FailedIDs(), err)
+	}
+}
