@@ -104,11 +104,11 @@ func questionOf(body, version, branch string, lines []string) (from string, whol
 // confirmed gives who blessed on GitHub the release of the version, for the content that the dev branch has at the commit dev: the
 // answer of the owner. The merge of the issue is a commit of its own, so the content counts and not the commit. It halts where a
 // named issue is no yes. nil: no issue is named, or the content or the report (lines) is another one now, so the person is asked.
-func confirmed(x sio.IO, version, branch, dev, repo string, lines []string) *work.SavedComment {
+func confirmed(end ender, x sio.IO, version, branch, dev, repo string, lines []string) *work.SavedComment {
 	const terminal = "a person runs se release in a terminal"
 	step := vc.AskRelease + version
 	cs, _, err := x.VCS.Trailed(dev, vc.TrailerIssue)
-	must(err, cli.Refuse, errid.VcGit, "no tag: cannot read the issue of "+step, "se release again")
+	end.must(err, cli.Refuse, errid.VcGit, "no tag: cannot read the issue of "+step, "se release again")
 	marks := vc.Marks(cs)
 	i := slices.IndexFunc(marks, func(c sio.Commit) bool {
 		return c.Trailers.Get(vc.TrailerStep) == step && c.Trailers.Get(vc.TrailerIssue) != ""
@@ -117,17 +117,17 @@ func confirmed(x sio.IO, version, branch, dev, repo string, lines []string) *wor
 		return nil
 	}
 	issue, err := work.AskIssue(x, repo, marks[i].Trailers.Get(vc.TrailerIssue))
-	must(err, cli.Refuse, errid.LandRemoteSilent, "no tag: GitHub did not say who blessed "+version, "se release again when it answers, or "+terminal)
+	end.must(err, cli.Refuse, errid.LandRemoteSilent, "no tag: GitHub did not say who blessed "+version, "se release again when it answers, or "+terminal)
 	from, whole, now := questionOf(issue.Body, version, branch, lines)
-	when(!whole, cli.Refuse(errid.ProcessPersonOnly, fmt.Sprintf("no tag: the text of issue #%d is not the question of %s as SE writes it", issue.Number, step), terminal))
+	end.when(!whole, cli.Refuse(errid.ProcessPersonOnly, fmt.Sprintf("no tag: the text of issue #%d is not the question of %s as SE writes it", issue.Number, step), terminal))
 	said, err := issue.Blessed()
 	if err != nil {
-		halt(cli.Refuse(errid.ProcessPersonOnly, "no tag: "+err.Error(), "the owner blesses the issue on its page, or runs se release in a terminal"))
+		end.halt(cli.Refuse(errid.ProcessPersonOnly, "no tag: "+err.Error(), "the owner blesses the issue on its page, or runs se release in a terminal"))
 	}
 	_, err = x.VCS.Head(from) // a commit that is not here: nobody knows what the person saw
-	must(err, cli.Refuse, errid.ProcessPersonOnly, fmt.Sprintf("no tag: issue #%d is about the commit %.7s, which is not here", issue.Number, from), "git fetch, then se release")
+	end.must(err, cli.Refuse, errid.ProcessPersonOnly, fmt.Sprintf("no tag: issue #%d is about the commit %.7s, which is not here", issue.Number, from), "git fetch, then se release")
 	changed, err := x.VCS.Changed(from + ".." + dev)
-	must(err, cli.Refuse, errid.VcGit, "no tag: cannot compare "+dev+" with what the person saw", "se release again")
+	end.must(err, cli.Refuse, errid.VcGit, "no tag: cannot compare "+dev+" with what the person saw", "se release again")
 	if len(changed) > 0 || !now {
 		return nil
 	}
@@ -137,23 +137,23 @@ func confirmed(x sio.IO, version, branch, dev, repo string, lines []string) *wor
 // ask brings the release to the person: it writes the text of the issue, and makes the commit that its branch holds. The
 // commit has no file: its lines say which content was checked. Nothing is pushed. way is the record of the release under way: it names
 // the commit, which belongs to no branch here, so that putBack does not take it for work that is lost.
-func ask(x sio.IO, version, branch, dev, remote string, items []string, way state.UnderWay) cli.Answer {
+func ask(end ender, x sio.IO, version, branch, dev, remote string, items []string, way state.UnderWay) cli.Answer {
 	const again = "se release"
 	step := vc.AskRelease + version
 	id, err := askID(x.Files, step, dev)
-	must(err, cli.Fail, errid.StateRead, "cannot read the issues of "+step, "se release again")
+	end.must(err, cli.Fail, errid.StateRead, "cannot read the issues of "+step, "se release again")
 	q := question(version, branch, dev)
 	q.ID, q.Lines = id, items
-	wrote(x.Files.Write(vc.AskPath(id), []byte(q.Text(x.Clock.Now())), process.ModuleName), vc.AskPath(id), again)
+	end.wrote(x.Files.Write(vc.AskPath(id), []byte(q.Text(x.Clock.Now())), process.ModuleName), vc.AskPath(id), again)
 	way.At = dev
-	wrote(mark(x, way), state.UnderWayPath, again)
-	git(x.VCS.Checkout(dev), "check out "+dev, again)
+	end.wrote(mark(x, way), state.UnderWayPath, again)
+	end.git(x.VCS.Checkout(dev), "check out "+dev, again)
 	way.Making = "release " + version + ": every check passed"
-	wrote(mark(x, way), state.UnderWayPath, again)
+	end.wrote(mark(x, way), state.UnderWayPath, again)
 	sum := sha256.Sum256([]byte(strings.Join(items, "\n")))
 	c, err := x.VCS.CommitEmpty(way.Making, sio.Trailers{{Key: vc.TrailerStep, Value: step},
 		{Key: vc.TrailerInputs, Value: dev}, {Key: vc.TrailerOutput, Value: hex.EncodeToString(sum[:])[:12]}})
-	git(err, "commit the question of "+step, again)
+	end.git(err, "commit the question of "+step, again)
 	return cli.Result("no push, no tag: " + version + " waits for the bless of the person, as an issue; its text is in " + vc.AskPath(id) + "\n" +
 		"when it is not handed in yet: git push " + cmp.Or(remote, "origin") + " " + c + ":refs/heads/work/" + id + ", then new step " + vc.AskPath(id) + " with the flow tool\n" +
 		"after the bless: git pull, then se release")

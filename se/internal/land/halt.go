@@ -13,11 +13,14 @@ import (
 // step between the two can overlook it, and none after it runs.
 type halted struct{ cli.Answer }
 
+// ender ends a command. answered makes the only one and hands it on, so a function that has none cannot halt where nobody takes the answer.
+type ender struct{}
+
 // halt ends the command with the answer a.
-func halt(a cli.Answer) { panic(halted{a}) }
+func (end ender) halt(a cli.Answer) { panic(halted{a}) }
 
 // answered runs do and gives its answer, or the one that a step halted with. Every other panic goes on: it is a fault of SE.
-func answered(do func() cli.Answer) (a cli.Answer) {
+func answered(do func(end ender) cli.Answer) (a cli.Answer) {
 	defer func() {
 		if r := recover(); r != nil {
 			h, ok := r.(halted)
@@ -27,19 +30,19 @@ func answered(do func() cli.Answer) (a cli.Answer) {
 			a = h.Answer
 		}
 	}()
-	return do()
+	return do(ender{})
 }
 
 // when halts with the answer a where yes holds.
-func when(yes bool, a cli.Answer) {
+func (end ender) when(yes bool, a cli.Answer) {
 	if yes {
-		halt(a)
+		end.halt(a)
 	}
 }
 
 // must halts at an error with the answer that as makes, cli.Refuse or cli.Fail: "<what> (<the error in one line>)". With no
 // what the error says it alone.
-func must(err error, as func(id errid.ID, cause, remedy string) cli.Answer, id errid.ID, what, remedy string) {
+func (end ender) must(err error, as func(id errid.ID, cause, remedy string) cli.Answer, id errid.ID, what, remedy string) {
 	if err == nil {
 		return
 	}
@@ -47,22 +50,22 @@ func must(err error, as func(id errid.ID, cause, remedy string) cli.Answer, id e
 	if what != "" {
 		cause = what + " (" + cause + ")"
 	}
-	halt(as(id, cause, remedy))
+	end.halt(as(id, cause, remedy))
 }
 
 // git halts where Git could not do what. again is the command to run then.
-func git(err error, what, again string) {
-	must(err, cli.Fail, errid.VcGit, "cannot "+what, again+" again")
+func (end ender) git(err error, what, again string) {
+	end.must(err, cli.Fail, errid.VcGit, "cannot "+what, again+" again")
 }
 
 // wrote halts where SE could not write the file p.
-func wrote(err error, p, again string) {
-	must(err, cli.Fail, errid.StateWrite, "cannot write "+p, again+" again")
+func (end ender) wrote(err error, p, again string) {
+	end.must(err, cli.Fail, errid.StateWrite, "cannot write "+p, again+" again")
 }
 
 // silent halts where the branch of the remote, or of this repository, could not be read.
-func silent(err error, branch, of, again string) {
-	must(err, cli.Refuse, errid.LandRemoteSilent, "cannot read "+branch+" of "+of, "make it answer, then "+again)
+func (end ender) silent(err error, branch, of, again string) {
+	end.must(err, cli.Refuse, errid.LandRemoteSilent, "cannot read "+branch+" of "+of, "make it answer, then "+again)
 }
 
 // found gives err, and nil where it only says that the thing is not there.

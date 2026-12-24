@@ -1,13 +1,16 @@
 package land
 
 import (
+	"errors"
 	"fmt"
 	"maps"
+	"os"
 	"se/internal/resolve"
-	"se/internal/testkit/hubkit"
 	"se/internal/testkit/itemindex"
 	"slices"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -77,20 +80,48 @@ func withIndex(t *testing.T, x sio.IO) sio.IO {
 	return x
 }
 
+// contracts are those of every hub of these tests. A program compiles them once, at its start.
+var contracts = sync.OnceValues(hub.Embedded)
+
+// oneMachine is the machine of every hub of these tests, and worlds counts the workspaces on it. Each world has a workspace of its own, which
+// shares nothing with another. A machine for each world compiled the contracts again, and that was two thirds of the time of these tests.
+var (
+	oneMachine = sync.OnceValues(func() (*hub.Local, error) {
+		store, err := os.MkdirTemp("", "land")
+		return hub.NewLocal(clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)), store), err
+	})
+	worlds atomic.Int64
+)
+
+// TestMain ends that machine after the last test.
+func TestMain(m *testing.M) {
+	code := m.Run()
+	if on, err := oneMachine(); err == nil {
+		on.Close()
+		_ = os.RemoveAll(on.Store)
+	}
+	os.Exit(code)
+}
+
 // indexHub is testHub with the item index of the project of tree and g, as the daemon runs it: a push asks it.
 func indexHub(t *testing.T, tree sio.Files, g sio.VersionControl) sio.Hub {
 	t.Helper()
 	c := clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))
-	m := hubkit.Machine(t, c)
+	m, no := oneMachine()
+	k, err := contracts()
+	if err = errors.Join(no, err); err != nil {
+		t.Fatal(err)
+	}
+	ws := fmt.Sprint("test-", worlds.Add(1))
 	if tree != nil {
-		b, err := m.Own(c, "test", hubkit.Contracts(t), hub.Options{})
+		b, err := m.Own(c, ws, k, hub.Options{})
 		if err != nil {
 			t.Fatal(err)
 		}
 		t.Cleanup(b.Close)
 		itemindex.Serve(t, b, tree, g)
 	}
-	h := hub.NewLazy(func() (*hub.Bus, error) { return hubkit.Open(t, m, c) })
+	h := hub.NewLazy(func() (*hub.Bus, error) { return hub.Open(m, c, ws, k, hub.Options{}) })
 	t.Cleanup(h.Close)
 	return h
 }

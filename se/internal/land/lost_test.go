@@ -59,13 +59,6 @@ func TestAPushStopsAtAJoinThatLostWork(t *testing.T) {
 	if a := Push(x, schema(), ""); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, want) {
 		t.Errorf("se push: %+v", a)
 	}
-	tree := x.Files.(*files.Fake)
-	was, _ := tree.Read("se.yaml")
-	_ = tree.Seed("se.yaml", []byte(string(was)+"rule."+checks.LostRule+".level: block\n"))
-	if a := asked(x, lineTo(t, x, "work", main)); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, want) {
-		t.Errorf("by hand, at the highest level: %+v", a)
-	}
-	_ = tree.Seed("se.yaml", was)
 	if _, err := g.CommitEmpty("F1 goes: UC1 says it already", nil); err != nil {
 		t.Fatal(err)
 	}
@@ -74,5 +67,18 @@ func TestAPushStopsAtAJoinThatLostWork(t *testing.T) {
 	}
 	if a := Push(x, schema(), ""); a.Kind != cli.Done {
 		t.Errorf("se push, with a message that names it: %+v", a)
+	}
+}
+
+// The highest level of the rule stops a push by hand too: it is stricter than an error.
+//
+// serves: F26.a
+func TestALostJoinAtTheLevelBlockStopsAPushByHand(t *testing.T) {
+	x, tree, g := world(t)
+	main := lostJoin(t, x, g)
+	_ = tree.Seed("se.yaml", []byte("rule."+checks.LostRule+".level: block\n"))
+	x.Hub = indexHub(t, x.Files, g)
+	if a := asked(x, lineTo(t, x, "work", main)); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "critical "+checks.LostRule) {
+		t.Errorf("%+v", a)
 	}
 }

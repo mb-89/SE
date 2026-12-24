@@ -49,22 +49,22 @@ func Release(x sio.IO, schema state.Schema, t cli.Term) cli.Answer {
 	if state.Mode(x) != "SE" {
 		return state.Foreign(x, "SE does not release here", "tag with git")
 	}
-	return answered(func() cli.Answer {
+	return answered(func(end ender) cli.Answer {
 		main, remote, err := x.VCS.DefaultBranch()
-		must(err, cli.Refuse, errid.VcDefaultNone, "", state.NameDefault+", then se release")
-		branch := ofProject(state.Read(x, schema, ""), schema, "release.branch", "se release")
-		return inTree(x, "se release", func() cli.Answer { return toRelease(x, schema, t, main, branch, remote) })
+		end.must(err, cli.Refuse, errid.VcDefaultNone, "", state.NameDefault+", then se release")
+		branch := ofProject(end, state.Read(x, schema, ""), schema, "release.branch", "se release")
+		return inTree(x, "se release", func(end ender) cli.Answer { return toRelease(end, x, schema, t, main, branch, remote) })
 	})
 }
 
 // ofProject gives the text of the setting key, from the project or the default, never a chat's. It halts when the settings do not read:
 // on the defaults alone a release would go to another branch, get another number, or miss its places.
-func ofProject(ls state.Layers, schema state.Schema, key, again string) string {
+func ofProject(end ender, ls state.Layers, schema state.Schema, key, again string) string {
 	if _, known := schema[key]; !known {
 		return ""
 	}
 	v, err := ls.Get(key)
-	must(err, cli.Refuse, errid.SettingsFileUnreadable, "cannot read the settings of the project", "repair what the cause names, then "+again)
+	end.must(err, cli.Refuse, errid.SettingsFileUnreadable, "cannot read the settings of the project", "repair what the cause names, then "+again)
 	s, _ := v.Value.(string)
 	return strings.TrimSpace(s)
 }
@@ -94,56 +94,56 @@ func unmade(x sio.IO, untracked, dirty []string) (u, d []string, err error) {
 
 // toRelease does the push to release from the branch of the call. It leaves the release tree checked out: inTree checks
 // that branch out again.
-func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote string) cli.Answer {
+func toRelease(end ender, x sio.IO, schema state.Schema, t cli.Term, main, branch, remote string) cli.Answer {
 	const again = "se release"
-	must(Machinery(x), cli.Fail, errid.ChecksFailed, "cannot keep what SE found of its own files", "se release again")
+	end.must(Machinery(x), cli.Fail, errid.ChecksFailed, "cannot keep what SE found of its own files", "se release again")
 	// every refusal that needs no check comes first: it changes nothing
 	untracked, dirty, err := local(x.VCS)
-	git(err, "list the local changes", again)
+	end.git(err, "list the local changes", again)
 	untracked, dirty, err = unmade(x, untracked, dirty)
-	must(err, cli.Fail, errid.LandPutBack, "cannot take out the record of a release that was ended", "se release again")
-	when(len(dirty) > 0, cli.Refuse(errid.LandUncommitted, fmt.Sprintf("uncommitted changes in %d files (%s)", len(dirty), testsel.Brief(dirty)),
+	end.must(err, cli.Fail, errid.LandPutBack, "cannot take out the record of a release that was ended", "se release again")
+	end.when(len(dirty) > 0, cli.Refuse(errid.LandUncommitted, fmt.Sprintf("uncommitted changes in %d files (%s)", len(dirty), testsel.Brief(dirty)),
 		"commit them and se push, or stash them, then se release"))
-	drafts := unkept(x, untracked) // the release tree does not show them
+	drafts := unkept(end, x, untracked) // the release tree does not show them
 	start, err := x.VCS.Branch()
-	must(err, cli.Refuse, errid.VcBranchNone, "", "check out a branch, then se release")
+	end.must(err, cli.Refuse, errid.VcBranchNone, "", "check out a branch, then se release")
 	dev, err := x.VCS.Head(main)
-	git(err, "read "+main, again)
+	end.git(err, "read "+main, again)
 	if start != main && start != branch && !wstate.HasFlow(x.Files) { // the branches of the cards are no work of the person's
 		mine, err := x.VCS.Log(main + "..HEAD")
-		git(err, "read "+start, again)
+		end.git(err, "read "+start, again)
 		n, are := len(mine), " are"
 		if n == 1 {
 			are = " is"
 		}
-		when(n > 0, cli.Refuse(errid.LandUncommitted, counted(n, "commit", "commits")+" of "+start+are+" not on "+main+", so the release would lack them",
+		end.when(n > 0, cli.Refuse(errid.LandUncommitted, counted(n, "commit", "commits")+" of "+start+are+" not on "+main+", so the release would lack them",
 			"se push, then se release; to release without them: git checkout "+main+", then se release"))
 	}
 	base, far, apart, err := level(x.VCS, branch, remote)
-	silent(err, branch, cmp.Or(remote, "this repository"), again)
-	when(apart, cli.Refuse(errid.LandApart, fmt.Sprintf("%s and %s/%s each have commits that the other lacks", branch, remote, branch),
+	end.silent(err, branch, cmp.Or(remote, "this repository"), again)
+	end.when(apart, cli.Refuse(errid.LandApart, fmt.Sprintf("%s and %s/%s each have commits that the other lacks", branch, remote, branch),
 		fmt.Sprintf("git checkout %s, git merge %s/%s, git checkout %s, then se release", branch, remote, branch, start)))
 	tip := cmp.Or(base, dev.ID) // no release branch yet: it starts from the dev branch
 	way := state.UnderWay{Branch: start, At: tip, Making: "push " + main + " to " + branch}
-	wrote(mark(x, way), state.UnderWayPath, again)
-	must(x.VCS.Checkout(tip), cli.Refuse, errid.LandCheckout, "cannot check out "+branch,
+	end.wrote(mark(x, way), state.UnderWayPath, again)
+	end.must(x.VCS.Checkout(tip), cli.Refuse, errid.LandCheckout, "cannot check out "+branch,
 		"move the untracked files that "+branch+" also holds out of the way, then se release")
 	merged, err := holds(x.VCS, tip, dev.ID)
-	git(err, "read "+branch, again)
+	end.git(err, "read "+branch, again)
 	if !merged {
 		var conflicts []string
 		tip, conflicts, err = x.VCS.Merge(main, way.Making, nil)
-		git(err, "merge "+main+" into "+branch, again)
-		when(len(conflicts) > 0, cli.Refuse(errid.VcConflict, "merge conflict between "+main+" and "+branch+" in "+strings.Join(conflicts, ", "),
+		end.git(err, "merge "+main+" into "+branch, again)
+		end.when(len(conflicts) > 0, cli.Refuse(errid.VcConflict, "merge conflict between "+main+" and "+branch+" in "+strings.Join(conflicts, ", "),
 			"merge "+main+" into "+branch+" by hand, solve the conflicts, then se release"))
 	}
 	log, err := x.VCS.Log("HEAD")
-	git(err, "read "+branch, again)
+	end.git(err, "read "+branch, again)
 	tags, err := x.VCS.Tags()
-	git(err, "read the tags", again)
+	end.git(err, "read the tags", again)
 	last, since := lastTag(tags, log)
 	if last != "" && len(since) == 0 {
-		if a := publishAgain(x, schema, t, remote, last, log, tags, dev.ID, log[0].ID, way); a != nil { // a place lacks it
+		if a := publishAgain(end, x, schema, t, remote, last, log, tags, dev.ID, log[0].ID, way); a != nil { // a place lacks it
 			return *a
 		}
 		fix := "se push, then se release"
@@ -153,25 +153,25 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		return cli.Refuse(errid.LandReleaseNothing, "nothing to release: no commit since "+last, fix)
 	}
 	version, kind := nextVersion(last, since)
-	if file := ofProject(state.Read(x, schema, ""), schema, VersionKey, again); file != "" { // the project's own number
-		own := versionAt(x.VCS, tip, file, again)
+	if file := ofProject(end, state.Read(x, schema, ""), schema, VersionKey, again); file != "" { // the project's own number
+		own := versionAt(end, x.VCS, tip, file, again)
 		version, kind = format(own), "first release"
-		untagged(tags, version)
+		untagged(end, tags, version)
 		if last != "" {
 			kind = bump(mustSemver(last), own)
 		}
 	}
 	files, err := x.VCS.Files(tip)
-	git(err, "list the release tree", again)
+	end.git(err, "list the release tree", again)
 	// the project settings and the defaults only (Q9); the findings of files that are gone close
 	run, err := checks.Release(x)
-	able(err, "check the release tree")
+	end.able(err, "check the release tree")
 	suite, err := testsel.All(x, files, tip)
-	able(err, "run the release suite")
+	end.able(err, "run the release suite")
 	settings := state.OffDefault(x, schema)
-	open := openNow(x, files, suite.Found)
+	open := openNow(end, x, files, suite.Found)
 	risks, err := raid.HighRisks(x.Files)
-	able(err, "read the RAID register")
+	end.able(err, "read the RAID register")
 	items := report(version, kind, branch, main, since, suite, settings, risks, open)
 	if x.OS != nil { // the operating system the suites ran on (F40)
 		name, _, err := x.OS.Name()
@@ -184,7 +184,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		items = append(items, strings.Join(m.Rules, ", ")+" "+m.Error())
 	}
 	left, err := undone(x)
-	able(err, "read the steps of the project")
+	end.able(err, "read the steps of the project")
 	if len(left) > 0 {
 		items = slices.Insert(items, 1, "steps not done: "+strings.Join(left, ", ")+"; the release may not do what the need says") // before what passes
 	}
@@ -192,19 +192,19 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		items = append(items, "not in it, for no step has ended with it: "+testsel.Brief(drafts))
 	}
 	promised, err := wants(x, last)
-	able(err, "read what the release promises")
+	end.able(err, "read what the release promises")
 	for _, l := range promised { // the person reads what the release will promise before the question
 		fmt.Fprintln(t.Out, l)
 	}
 	fmt.Fprintln(t.Out, strings.Join(items, "\n")) // what passes and what does not, also when it stops (S5)
 	no := refuseRelease(open, suite)
-	when(no.Kind != cli.Done, no)
+	end.when(no.Kind != cli.Done, no)
 	if _, _, wrong := checkedRecord(version, branch, items); wrong != nil { // before the branch moves and the person is asked
 		return *wrong
 	}
 	a := testsel.Tell(cli.Result(""), suite)
-	forward(x, branch, tip, again) // the release branch is prepared, also for a no (F15)
-	out, places := declared(x, schema)
+	forward(end, x, branch, tip, again) // the release branch is prepared, also for a no (F15)
+	out, places := declared(end, x, schema)
 	by := ""         // who said yes, for the record: a release cannot be taken back
 	if t.In == nil { // an agent or a pipe: the yes is a person's. In a terminal they get the question.
 		repo := repoOf(x, remote)
@@ -213,9 +213,9 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 			return a
 		}
 		lines := askedLines(items, places) // the bless is the yes for the places too
-		yes := confirmed(x, version, branch, dev.ID, repo, lines)
+		yes := confirmed(end, x, version, branch, dev.ID, repo, lines)
 		if yes == nil {
-			b := ask(x, version, branch, dev.ID, remote, lines, way)
+			b := ask(end, x, version, branch, dev.ID, remote, lines, way)
 			b.Warnings = append(a.Warnings, b.Warnings...)
 			return b
 		}
@@ -226,8 +226,8 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	if out != nil {
 		out.agent = t.In == nil
 		defer out.close()
-		out.open(places)
-		out.make(name, told(name, notes(since, promised), items), dev.ID, tip, way)
+		out.open(end, places)
+		out.make(end, name, told(name, notes(since, promised), items), dev.ID, tip, way)
 		fmt.Fprintln(t.Out, out.line())
 	}
 	if by == "" {
@@ -245,19 +245,19 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	id := tip
 	if b, err := x.VCS.Show("HEAD", p); err != nil || !bytes.Equal(b, rec) { // else a release that was ended made it
 		way.At, way.Making = tip, "release "+version
-		wrote(errors.Join(mark(x, way), x.Files.Write(p, rec, owner)), p, again)
+		end.wrote(errors.Join(mark(x, way), x.Files.Write(p, rec, owner)), p, again)
 		id, err = x.VCS.Commit(way.Making, nil, []string{p})
-		git(err, "commit "+p, again)
+		end.git(err, "commit "+p, again)
 	}
 	message := "release " + version + "\n\n" + notes(since, promised) + strings.Join(items, "\n") + "\n"
 	if remote != "" { // the branch here follows the remote's: a refused push moves nothing
-		kept(x, remote, id, again, private.Text{At: "the message of the tag " + name, Body: message})
+		kept(end, x, remote, id, again, private.Text{At: "the message of the tag " + name, Body: message})
 		cause, moved := publish(x.VCS, remote, branch, id, far)
-		when(moved, cli.Refuse(errid.LandRemoteMoved, "no tag: "+branch+" not pushed: "+cause, "se release"))
-		when(cause != "", cli.Refuse(errid.LandRemoteRefused, "no tag: "+branch+" not pushed: "+cause, "se release, once the remote takes the push"))
+		end.when(moved, cli.Refuse(errid.LandRemoteMoved, "no tag: "+branch+" not pushed: "+cause, "se release"))
+		end.when(cause != "", cli.Refuse(errid.LandRemoteRefused, "no tag: "+branch+" not pushed: "+cause, "se release, once the remote takes the push"))
 	}
-	forward(x, branch, id, again)
-	git(x.VCS.Tag(name, message), "tag "+name, again)
+	forward(end, x, branch, id, again)
+	end.git(x.VCS.Tag(name, message), "tag "+name, again)
 	a.Result = fmt.Sprintf("pushed %s %.6s; tagged %s on %s", branch, id, name, branch)
 	if remote == "" {
 		a.Result = fmt.Sprintf("tagged %s on %s; not pushed: no remote", name, branch)
@@ -277,24 +277,24 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 }
 
 // openNow keeps what the suite found and gives the findings that stop a release of files: each one that is open and no info.
-func openNow(x sio.IO, files []string, suite []api.Finding) []checks.Finding {
+func openNow(end ender, x sio.IO, files []string, suite []api.Finding) []checks.Finding {
 	var found []api.Finding
 	o, err := checks.Open(x)
-	able(err, "read the open findings")
+	end.able(err, "read the open findings")
 	for _, f := range o.Findings { // the tests that did not run now: their findings replace the open ones (C32 error 2)
 		if f.Rule == testsel.NotRunRule {
 			found = append(found, api.Closed(f.Rule, f.Path))
 		}
 	}
-	must(checks.Apply(x, append(found, suite...)), cli.Fail, errid.ChecksFindings, "cannot keep the findings of the settings", "se release again")
+	end.must(checks.Apply(x, append(found, suite...)), cli.Fail, errid.ChecksFindings, "cannot keep the findings of the settings", "se release again")
 	o, err = checks.Open(x)
-	able(err, "read the open findings")
+	end.able(err, "read the open findings")
 	open := slices.DeleteFunc(o.Findings, func(f checks.Finding) bool {
 		own := f.Rule == checks.FailRule && f.Path == "se push" // closes when this push answers
 		return f.Severity == "info" || own
 	})
 	others, err := checks.Beside(x) // such as a setting that SE does not know: the project meant something, and the release would not do it
-	able(err, "read the open findings")
+	end.able(err, "read the open findings")
 	for _, f := range others { // one that names no file is of this machine
 		if f.Severity != "info" && slices.Contains(files, f.Path) {
 			open = append(open, f)
@@ -305,12 +305,12 @@ func openNow(x sio.IO, files []string, suite []api.Finding) []checks.Finding {
 
 // unkept gives the untracked files that a step of the process wrote and that its end would commit. They stop no release: a
 // draft can wait. The person reads them before the question.
-func unkept(x sio.IO, untracked []string) (out []string) {
+func unkept(end ender, x sio.IO, untracked []string) (out []string) {
 	if len(untracked) == 0 {
 		return nil
 	}
 	st, err := state.ReadStatus(x)
-	able(err, "read the steps of the project")
+	end.able(err, "read the steps of the project")
 	for _, id := range st.Open {
 		for _, p := range st.Changed[id] {
 			if slices.Contains(untracked, p) {
@@ -338,12 +338,12 @@ func (h noChat) Caller(env map[string]string) sio.Caller {
 
 // able halts a release that could not do the step what: a part not built, a newer stored format, or SE's
 // own failure.
-func able(err error, what string) {
-	when(errors.Is(err, sio.ErrNotImplemented), cli.Stub())
+func (end ender) able(err error, what string) {
+	end.when(errors.Is(err, sio.ErrNotImplemented), cli.Stub())
 	if id, cause, remedy, ok := api.AsRefusal(err); ok {
-		halt(cli.Refuse(id, cause, remedy))
+		end.halt(cli.Refuse(id, cause, remedy))
 	}
-	must(err, cli.Fail, errid.LandReleaseFailed, "cannot "+what, "se release again")
+	end.must(err, cli.Fail, errid.LandReleaseFailed, "cannot "+what, "se release again")
 }
 
 // lastTag gives the newest version tag ("v1.2.3" or "1.2.3") on HEAD's history and the commits since it, newest

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"os"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -216,6 +217,11 @@ func TestAPushByHandSaysWhatWasNotChecked(t *testing.T) {
 				if branch == "main" {
 					if a := PrePush(d.Wrap(x), schema(), nil, nil); a.Kind == cli.Done && len(a.Warnings) == 0 {
 						t.Errorf("%s, asked by a person: %s fails, and the push may go", name, d.Last)
+					} else if a.Kind == cli.Done && d.Last != "" {
+						unknown := regexp.MustCompile("(DefaultBranch|Head HEAD|Head refs/remotes/origin/main)$").MatchString(d.Last) // what goes, and to which branch
+						if says := a.Result == "a push of this commit to main may go"; says == unknown || !says && a.Result != "" {
+							t.Errorf("%s, asked by a person: %s fails, and it says %q", name, d.Last, a.Result)
+						}
 					}
 				}
 			})
