@@ -9,6 +9,7 @@ import (
 	"maps"
 	"path"
 	"reflect"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -76,6 +77,7 @@ type Owner struct {
 	theirs  []string     // the files whose findings a run beside the owner kept
 	heard   atomic.Value // the mark that files/changed told last
 	begun   atomic.Bool  // the owner checked every file once, and knows the open looks
+	lost    atomic.Value // why its last look at the project failed, a string; "" when it did not
 	wake    chan struct{}
 }
 
@@ -124,7 +126,9 @@ func own(o *Owner, p sio.HubPort) (func(), error) {
 			case <-o.wake:
 			case <-again:
 			}
-			if again = nil; !o.work(stop) {
+			err := o.work(stop)
+			o.lost.Store(causeOf(err))
+			if again = nil; err != nil {
 				again = o.x.Clock.After(time.Minute)
 			}
 		}
@@ -145,9 +149,26 @@ func (o *Owner) nudge() {
 	}
 }
 
-// work takes the changes in and checks what is due, a batch at a time, until nothing is due. ok is false when it must be
+// refusedIn is the start of a refusal inside the text of another one: "refused: vc-007: ".
+var refusedIn = regexp.MustCompile(`refused: [a-z]+-\d+: `)
+
+// causeOf gives the reason of err in a few words, "" for none: of a refusal that holds another one, the cause of the inner one, and
+// not what each of them expects.
+func causeOf(err error) string {
+	if err == nil {
+		return ""
+	}
+	parts := refusedIn.Split(err.Error(), -1)
+	last := parts[len(parts)-1]
+	for _, end := range []string{". Expected: ", "; expected: ", "; remedy: "} {
+		last, _, _ = strings.Cut(last, end)
+	}
+	return cmp.Or(last, err.Error())
+}
+
+// work takes the changes in and checks what is due, a batch at a time, until nothing is due. With an error it must be
 // tried again.
-func (o *Owner) work(stop <-chan struct{}) (ok bool) {
+func (o *Owner) work(stop <-chan struct{}) error {
 	o.mu.Lock()
 	o.after()
 	var err error
@@ -158,19 +179,19 @@ func (o *Owner) work(stop <-chan struct{}) (ok bool) {
 	news := o.mark != was || len(o.due) > 0 // the start wakes the owner twice: the second wake brings nothing
 	o.mu.Unlock()
 	if err != nil {
-		return false // the index starts, and files/changed tells when it runs; or it cannot, and the ask of a command says why
+		return err // the index starts, and files/changed tells when it runs; or it cannot, and the ask of a command says why
 	}
 	for more := true; more && err == nil; {
 		select {
 		case <-stop:
-			return true
+			return nil
 		default:
 		}
 		o.mu.Lock() // an ask gets in between two batches
 		more, err = o.step(news)
 		o.mu.Unlock()
 	}
-	return err == nil
+	return err
 }
 
 // after makes the files due whose findings a run beside the owner kept, and what the owner keeps of the whole tree: that
@@ -713,7 +734,8 @@ func (o *Owner) answer(ask msg.Message) ([]msg.Message, error) {
 	wait := allWait
 	if open {
 		if !o.begun.Load() { // a prompt does not wait for the first check of the project
-			return items.Record(RunName, Result{Due: 1})
+			lost, _ := o.lost.Load().(string)
+			return items.Record(RunName, Result{Due: 1, Lost: lost})
 		}
 		wait = lookWait
 	}
@@ -832,6 +854,42 @@ func asked(x sio.IO, chat string, ps []string, whole bool) (res Result, ok bool)
 		args = map[string]any{"all": true}
 	}
 	return askOwner(x, chat, args)
+}
+
+// The times of Begun: how long a command waits at most for the first look at a project, how long that look may fail before the
+// command says so (a part that has just started may fail once), and the pause between two asks.
+const (
+	begunMost  = 10 * time.Second
+	begunLost  = 300 * time.Millisecond
+	begunPause = 20 * time.Millisecond
+)
+
+// Begun waits until the owner has looked at the whole project once since the hub started, and says whether it has. Else why
+// says what to tell: the look failed, or it goes on. It comes back at once, with nothing to tell, in a project that nobody checks
+// (checks.background off, or no project of SE).
+func Begun(x sio.IO) (begun bool, why string) {
+	if x.Hub == nil || x.Clock == nil {
+		return false, ""
+	}
+	from := x.Clock.Now()
+	var lost time.Time // since when each answer says that the look failed
+	for ; ; x.Clock.Sleep(begunPause) {
+		res, err := items.AskRecord[Result](x.Hub, cli.ModuleName, "", RunName, map[string]any{"looks": true})
+		now := x.Clock.Now()
+		switch {
+		case err != nil || res.Due == 0:
+			return err == nil, ""
+		case res.Lost == "":
+			lost = time.Time{}
+		case lost.IsZero():
+			lost = now
+		case now.Sub(lost) >= begunLost:
+			return false, "SE cannot check the project (" + res.Lost + "); remedy: se check --all"
+		}
+		if now.Sub(from) >= begunMost {
+			return false, "SE still checks the project; remedy: ask again in a moment"
+		}
+	}
 }
 
 // stillFor is how long a command asks an owner that comes no further. One ask takes allWait, and a batch of files on a slow

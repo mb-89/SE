@@ -246,6 +246,31 @@ func (s *Supervisor) start(m *mod) {
 	r.proc = p
 }
 
+// Await waits until the process of the module name that starts now serves, or cannot start: at most until it runs for up, and
+// at most for most. It does not wait for one that nobody starts.
+func (s *Supervisor) Await(name string, up, most time.Duration) {
+	var starting []chan struct{}
+	left := time.Duration(0)
+	s.mu.Lock()
+	for _, m := range s.mods {
+		if m.comp.Name == name && m.run != nil && !m.run.done {
+			starting, left = append(starting, m.run.ready), max(left, up-s.c.Clock.Now().Sub(m.run.started))
+		}
+	}
+	s.mu.Unlock()
+	if left = min(left, most); left <= 0 {
+		return
+	}
+	limit := s.c.Clock.After(left)
+	for _, ready := range starting {
+		select {
+		case <-ready:
+		case <-limit:
+			return
+		}
+	}
+}
+
 // tellRefused tells that m stays down until the installer repairs it (s.mu held, so the word goes by itself).
 func (s *Supervisor) tellRefused(m *mod) {
 	if s.c.Down != nil {

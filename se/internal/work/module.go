@@ -136,7 +136,7 @@ func (m *Module) Run() (stop func(), err error) {
 		stopAll()
 		return nil, err
 	}
-	go m.takeQueue() // a project opens without a wait for it
+	m.takeQueue() // before the project is open, so that the first reader of work/state gets Q
 	return stopAll, nil
 }
 
