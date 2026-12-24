@@ -32,8 +32,9 @@ the rig also needs a cold start test
 # expect: the status bar's N count goes up; a click on it opens the open notes
 ```
 Recording a change request is plain words; the agent writes the CR. There is no `se idea`: an idea for later is a note. A note is
-the quick, mechanical dump for later: `/se:note` in a session, `se note` in the shell. It is picked up in a later
-session, and a gate does not pass while a note has no disposition.
+the quick, mechanical dump for later: `/se:note` in a session, `se note` in the shell. The next
+retro or gate takes it, whichever comes first. A retro takes the note into its report. A gate does not pass while an open note has no answer.
+An idea that must reach the work is a CR, for no retro takes that.
 
 ### Agree to feed it forward, now or at the next gate
 ```session
