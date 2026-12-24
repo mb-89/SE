@@ -23,24 +23,25 @@ func Part(open func(env map[string]string) func(top string, n int)) module.Part 
 }
 
 func run(host module.Host, told func(top string, n int), elsewhere string) (func(), error) {
-	host.Each(Starter(told, elsewhere, func(top string, h sio.Hub) (sio.Bucket, bool) {
+	records := func(top string, h sio.Hub) (sio.Recorder, bool) {
 		r, ok := h.(sio.Recorder)
-		if !ok || !host.IsProject(top) {
+		return r, ok && host.IsProject(top)
+	}
+	host.Each(Starter(told, elsewhere, func(top string, h sio.Hub) (sio.Bucket, bool) {
+		r, ok := records(top, h)
+		if !ok {
 			return nil, false
 		}
 		b, err := r.Bucket(ModuleName, Records(hub.Workspace(top)))
 		return b, err == nil
 	}))
 	host.Each(func(top string, h sio.Hub) func() {
-		r, ok := h.(sio.Recorder)
-		if !ok || !host.IsProject(top) {
-			return func() {}
+		if r, ok := records(top, h); ok {
+			if s, err := r.Stream(ModuleName, Records(hub.Workspace(top))); err == nil {
+				return serveLog(h, s)
+			}
 		}
-		s, err := r.Stream(ModuleName, Records(hub.Workspace(top)))
-		if err != nil {
-			return func() {}
-		}
-		return serveLog(h, s)
+		return func() {}
 	})
 	return func() {}, nil
 }
@@ -48,15 +49,12 @@ func run(host module.Host, told func(top string, n int), elsewhere string) (func
 // serveLog answers log/append and log/read on h, over the log stream s of the workspace (LOG1.4), and gives the stop. A
 // stream that does not open leaves them unanswered: the caller of a line is told so.
 func serveLog(h sio.Hub, s sio.Stream) func() {
-	p, err := h.Port(ModuleName)
-	if err != nil {
-		return func() {}
+	if p, err := h.Port(ModuleName); err == nil {
+		if stop, err := New(s, clock.Real{}).Serve(p); err == nil {
+			return stop
+		}
 	}
-	stop, err := New(s, clock.Real{}).Serve(p)
-	if err != nil {
-		return func() {}
-	}
-	return stop
+	return func() {}
 }
 
 // Starter gives the starter of the notes store: in the workspace at top, where open gives a bucket, it answers

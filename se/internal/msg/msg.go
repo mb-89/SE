@@ -163,15 +163,21 @@ func head(data []byte) (string, error) {
 			fmt.Sprintf("v is %d", want),
 			fmt.Sprintf("the sender must stamp v %d; send the message with msg.Encode", want)).See(Contracts)
 	}
-	if got := int(v); got != want {
-		age, remedy := "newer", "update se on this machine, so that every process on the hub reads the same versions"
-		if got < want {
-			age, remedy = "older", "update se for the sender, so that it stamps v "+fmt.Sprint(want)
-		}
-		return "", Refuse(errid.MsgVersion, fmt.Sprintf("%s v%d is %s than this se reads (v%d)", name, got, age, want),
-			fmt.Sprintf("%s with v %d", name, want), remedy).See(Contracts)
+	return name, CheckVersion(name, int(v))
+}
+
+// CheckVersion refuses a version of the type name that this build does not read.
+func CheckVersion(name string, v int) error {
+	want := Version(name)
+	if v == want {
+		return nil
 	}
-	return name, nil
+	age, remedy := "newer", "update se on this machine, so that every process on the hub reads the same versions"
+	if v < want {
+		age, remedy = "older", "update se for the sender, so that it stamps v "+fmt.Sprint(want)
+	}
+	return Refuse(errid.MsgVersion, fmt.Sprintf("%s v%d is %s than this se reads (v%d)", name, v, age, want),
+		fmt.Sprintf("%s with v %d", name, want), remedy).See(Contracts)
 }
 
 func orNone(b json.RawMessage) string {
