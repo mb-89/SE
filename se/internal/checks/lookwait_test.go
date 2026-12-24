@@ -137,3 +137,22 @@ func TestALookAtOldFilesIsNotKept(t *testing.T) {
 		t.Errorf("the open findings are %v; want none, for the test followed", got)
 	}
 }
+
+// A look that breaks runs beside the asks, so it must end nothing but itself: the owner goes on to answer, and looks again.
+func TestALookThatBreaksEndsNothing(t *testing.T) {
+	w, goOn, _ := looking(t)
+	broken := make(chan struct{}, 100)
+	hold := func() { broken <- struct{}{}; panic("planted") }
+	w.git.hold.Store(&hold)
+	goOn() // the look goes on to its next question to Git
+	_ = w.disk().Seed("docs/requirements.md", []byte("- R1: a day costs at most 25 euros\n"))
+	w.src.Emit("docs/requirements.md")
+	w.until("a look breaks", func() bool { return len(broken) > 0 })
+	if _, ok := asked(w.x, "", []string{"docs/requirements.md"}, false); !ok {
+		t.Error("the owner gives no answer after a look that broke")
+	}
+	w.git.hold.Store(nil)
+	_ = w.disk().Seed("docs/requirements.md", []byte("- R1: a day costs at most 30 euros\n"))
+	w.src.Emit("docs/requirements.md")
+	w.until("the owner looks again", func() bool { return slices.Contains(w.open(), theLook) })
+}

@@ -22,6 +22,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/items"
+	"se/internal/module/host"
 	"se/internal/msg"
 	"se/internal/sentinel/sentinelname"
 	"se/internal/state"
@@ -394,7 +395,11 @@ func (o *Owner) look() (*looker, error) {
 	o.looking = l
 	go func() {
 		defer close(l.done)
-		s, err := t.sight(g, looked, still)
+		var s sight
+		var err error
+		if broke := host.Caught(func() { s, err = t.sight(g, looked, still) }); broke != nil { // it ends this look, and no other part of the program
+			err = broke
+		}
 		o.mu.Lock()
 		defer o.mu.Unlock()
 		o.looking = nil
