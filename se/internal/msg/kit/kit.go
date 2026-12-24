@@ -35,22 +35,17 @@ type T interface {
 // `at` and `source` are not compared: the hub sets them.
 func Sends(t T, sent any, fixture string) {
 	t.Helper()
-	var data []byte
-	switch s := sent.(type) {
-	case msg.Message:
+	data, ok := sent.([]byte)
+	if s, is := sent.(msg.Message); is {
 		b, err := msg.Encode(s)
 		if err != nil {
 			t.Errorf("kit: the element sends a message that msg.Encode refuses: %v", err)
 			return
 		}
-		data = b
-	case []byte:
-		data = s
-	case json.RawMessage:
-		data = s
-	default:
+		data, ok = b, true
+	}
+	if !ok {
 		t.Fatalf("kit: Sends takes a msg.Message or JSON bytes, not %T", sent)
-		return
 	}
 	m, err := msg.Decode(data)
 	if err == nil {

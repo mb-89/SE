@@ -300,21 +300,15 @@ func checkWire(key, n string, p Port, names Names, fault func(FaultKind, string,
 
 // ParsePort reads a port spec and the fields a reader relies on. It gives a cause on a fault.
 func ParsePort(spec string, relies []string) (Port, string) {
-	f := strings.Fields(spec)
-	var p Port
-	switch {
-	case len(f) == 2 && (f[0] == "out" || f[0] == "in"):
-		p = Port{Dir: Dir(f[0]), Type: f[1]}
-	case len(f) == 3 && (f[0] == "answer" || f[0] == "call"):
-		p = Port{Dir: Dir(f[0]), Type: f[1], Answers: f[2]}
-	default:
+	f := append(strings.Fields(spec), "", "", "") // so that each of the three is there
+	p := Port{Dir: Dir(f[0]), Type: f[1], Answers: f[2], Relies: relies}
+	if want := map[Dir]int{DirOut: 2, DirIn: 2, DirAnswer: 3, DirCall: 3}[p.Dir]; want == 0 || len(f) != want+3 {
 		return Port{}, fmt.Sprintf("bad spec %q", spec)
 	}
 	if len(relies) > 0 && p.Dir != DirIn {
 		return Port{}, "only a reader port names the fields it relies on"
 	}
-	p.Relies = relies
-	for _, t := range []string{p.Type, p.Answers} {
+	for _, t := range f[1:3] {
 		if t != "" && Version(t) == 0 {
 			return Port{}, "no message type " + t
 		}
