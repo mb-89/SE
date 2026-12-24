@@ -165,6 +165,17 @@ This is what depends on what. In the tournament each group of folders goes throu
   58 MB, is counted apart. Taking it out needs a force push, new names for all commits, and new clones for everybody. Agents
   can clone only the newest state: 6 MB.
 
+## 9. Narrow connections
+
+The challenge of the owner, for this overhaul where a wave has room, and for each later one: "Module changes need to stay local. Every connection that has many elements: reduce."
+
+- **Number:** the elements that cross from one module into another, by `wide.py`: functions, methods, types, fields and values that the first one names. At the start 1,689 over 172 connections between
+  two modules, and 3,760 into the kit that all share. The widest: `app` to `state` with 77, `app` to `learn` with 71, `state` to `work` with 55.
+- **Goal:** half of each of the ten widest.
+- **Allowed:** one question in place of many reads, one value that says what the other side needs, a part that moves to the side that uses it.
+- **Not allowed:** one type that carries everything, a call by a text that hides a name, a copy of a rule on both sides.
+- **Wins:** the fewest elements over the widest connections. Then 3 of 10 changes from the history are done again: how many modules does each touch?
+
 ## 8. A new look
 
 - **Number:** none. The owner sees and chooses.

@@ -9,6 +9,7 @@
 | 3 | Two "still fits" looks, on the use cases UC2 and UC7 | Stay open: they need a word of a person | - |
 | 4 | Decisions 2 and 3 of `unfinished.md`: the words for what is gone, and for what the flow tool does | Left alone, nothing changed | 9 of the 24 entries that no open issue holds leave the count with an answer |
 | 5 | May a test press Bless and Send back, or type a setting for the project, on stand-ins only? | No such test was written | A yes closes 4 entries (`cards/unfinished-2.md` on contest-wins) |
+| 6 | Five cases of story 15 rest on tests in `tools/call-listener`, and the check on GitHub runs only the tests in `se/` | `se test` runs them here; the workflow is not touched | One entry in `.github/checks.yaml` lets GitHub run them too |
 
 ## Finds beside the contests, not checked yet
 

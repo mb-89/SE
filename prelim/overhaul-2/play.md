@@ -33,9 +33,17 @@ All files named here lie in `prelim/overhaul-2` on `origin/provisional/overhaul-
 - **No feature goes.** The features that nobody needs went before the contests (`features.md`). What a user, an agent or a later developer can do
   today, they can do after you, with the same words. You win by a simpler way to the same: what stands twice, what no program reaches, a layer that only
   hands on, three ways where one is enough, fewer starts of programs, fewer functions that touch the world, less time of tests.
+- **The ten features of `gone.md` come back:** the owner said no to taking them out. A branch brings them back later. So no entry wins lines with one of them, and none
+  removes what only they would use without naming it. Their lines are counted apart.
+- **Narrow connections.** The owner's word: a change in a module stays in it, and a connection between two modules with many elements shrinks. `wide.py` counts them: the
+  different functions, types, fields and values of the one that the other names. Look at the widest connections of your folders first, and halve them where one question or
+  one value can replace many. It counts between two entries that are close, and the hand-in names it before and after. A bag that carries all in one type is a trick.
 - You found a feature that should go? One paragraph for the list of the owner. Leave it in.
 - **What must follow in other folders and in the shared lists** stands in one last commit, "What follows". So only the whole branch has to be green
   everywhere, and each other commit builds and is green in your folders.
+- **What judges found in the first groups,** so that nobody repeats it: a check that got weaker and was not named; old wording put back so that Git sees a file as moved; lines
+  that only moved into tests; a reason of a person that no page shows any more; a table that is not read any more; a goroutine that reads what its caller writes. The race
+  detector does not run through `se test`, so read each change of a lock twice. What an open issue names as planned stays.
 - **How it is counted:** lines of code are all lines, comments and empty ones too, as the tab Statistics counts. A moved file keeps its old commits for the
   reach, and a deleted one drops out. You may split a package when its callers then need less.
 - **Never cut these. Write them on your list for the owner:**
