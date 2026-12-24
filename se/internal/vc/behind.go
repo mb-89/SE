@@ -36,5 +36,5 @@ func Behind(g sio.VersionControl) (string, error) {
 	if len(more) == 1 {
 		has = "1 commit that is"
 	}
-	return fmt.Sprintf("behind: %s/%s has %s not here, as the last git fetch saw it; git merge %s/%s brings them in", remote, main, has, remote, main), nil
+	return fmt.Sprintf("behind: %s/%s has %s not here, as the last git fetch saw it; git merge %s brings them in", remote, main, has, sio.Word(remote+"/"+main)), nil
 }

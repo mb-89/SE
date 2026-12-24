@@ -162,11 +162,7 @@ func Home(files sio.Files, paths []string) (cause, remedy string) {
 			continue
 		}
 		if from, ok := From(p, b); ok {
-			shown := p
-			if strings.Contains(p, " ") {
-				shown = `"` + p + `"` // the remedy is a command
-			}
-			found = append(found, shown)
+			found = append(found, sio.PathWord(p)) // the remedy is a command
 			named = append(named, p+" (from "+from+")")
 		}
 	}

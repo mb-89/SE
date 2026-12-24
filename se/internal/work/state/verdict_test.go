@@ -1,6 +1,7 @@
 package state
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -24,5 +25,15 @@ func TestBlessIn(t *testing.T) {
 		if b, ok := BlessIn(sio.Commit{Trailers: ts}); ok {
 			t.Errorf("%v: %+v", ts, b)
 		}
+	}
+}
+
+// Each form in which people write the line of a fix is one.
+func TestEachFormOfAFixIsRead(t *testing.T) {
+	const text = "Verdict: passed with fixes, by the reviewer\n\nFix: a\n- Fix: b\n1. Fix: c\n2) **Fix:** d\n- [x] Fix: e\n* [ ] Fix: f\n| Fix: g | |\n- Fix 1: h\n> Fix 2: i\n  which goes on\n" +
+		"- another remark\nA Fix: in a sentence is none.\nFixed: neither\n"
+	v, ok := proposal(text)
+	if got := strings.Join(v.Fixes, ";"); !ok || got != "a;b;c;d;e;f;g;h;i which goes on" {
+		t.Errorf("%q", got)
 	}
 }

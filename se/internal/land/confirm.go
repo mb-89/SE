@@ -184,7 +184,7 @@ func ask(x sio.IO, version, branch, dev, remote string, items []string, way stat
 		return cli.Fail(errid.VcGit, "cannot commit the question of "+step+" ("+gitwords.Line(err)+")", "se release again")
 	}
 	return cli.Result("no push, no tag: " + version + " waits for the bless of the person, as an issue; its text is in " + vc.AskPath(id) + "\n" +
-		"when it is not handed in yet: git push " + cmp.Or(remote, "origin") + " " + c + ":refs/heads/work/" + id + ", then new step " + vc.AskPath(id) + " with the flow tool\n" +
+		"when it is not handed in yet: git push " + sio.Word(cmp.Or(remote, "origin")) + " " + c + ":refs/heads/work/" + id + ", then new step " + vc.AskPath(id) + " with the flow tool\n" +
 		"after the bless: git pull, then se release")
 }
 

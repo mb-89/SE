@@ -318,7 +318,7 @@ func (w *mutateWorld) breakPackage(ip string, ask Ask, until time.Time, out *Mut
 		kept, err := w.try(ip, u, files, all, todo, until)
 		if err != nil {
 			out.Notes = append(out.Notes, cli.Note{Cause: "the breaks of " + ip + " not tried on the tests of " + u + ": " + err.Error(),
-				Remedy: "se test " + w.dirs[u] + ", then se test --mutate " + w.dirs[ip]})
+				Remedy: "se test " + sio.PathWord(w.dirs[u]) + ", then se test --mutate " + sio.PathWord(w.dirs[ip])})
 			for _, b := range todo {
 				later[b.n] = true
 			}
@@ -341,7 +341,7 @@ func (w *mutateWorld) breakPackage(ip string, ask Ask, until time.Time, out *Mut
 		if len(alone) > 0 {
 			slices.Sort(alone)
 			out.Notes = append(out.Notes, cli.Note{Cause: fmt.Sprintf("%d %s of %s left out, for they do not pass with no break in a copy of the tree (it keeps no file modes): %s",
-				len(alone), plural(len(alone), "test"), u, Brief(alone)), Remedy: "se test " + w.dirs[u]})
+				len(alone), plural(len(alone), "test"), u, Brief(alone)), Remedy: "se test " + sio.PathWord(w.dirs[u])})
 		}
 		todo = slices.DeleteFunc(todo, func(b Break) bool {
 			if slices.Contains(kept.Unbuilt, b.id) {

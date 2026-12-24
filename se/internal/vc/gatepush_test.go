@@ -209,3 +209,16 @@ func TestFindingIsDerived(t *testing.T) {
 		t.Fatalf("after a later push: %+v", *fd)
 	}
 }
+
+// The line that repairs a push holds the branch as one word: a branch that came with a fetch can have a name that a shell runs.
+func TestTheRemedyOfAPushQuotesTheBranch(t *testing.T) {
+	a, _ := machine(t)
+	const name = "a;touch${IFS}pwned"
+	if err := a.CheckoutNew(name); err != nil {
+		t.Fatal(err)
+	}
+	fd := GateFinding(a, "G1", "HEAD")
+	if fd == nil || !strings.Contains(fd.Remedy, "git push origin '"+name+"'") || !strings.Contains(fd.Remedy, "fetch and merge origin/") {
+		t.Errorf("%+v", fd)
+	}
+}

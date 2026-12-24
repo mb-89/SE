@@ -59,10 +59,10 @@ func New(x sio.IO, t cli.Term, yes bool, args []string, starters ...Starter) cli
 	}
 	mark, err := x.Files.Read(sio.ProjectFile)
 	if err != nil && !errors.Is(err, sio.ErrNotFound) {
-		return cli.Fail(errid.StateRead, "cannot tell whether this folder is an SE project ("+err.Error()+")", "se new "+args[0]+" again")
+		return cli.Fail(errid.StateRead, "cannot tell whether this folder is an SE project ("+err.Error()+")", "se new "+sio.Word(args[0])+" again")
 	}
 	if err == nil && inRepo && sio.MarkOf(mark) != sio.Foreign {
-		return cli.Refuse(errid.StateNewAlready, "this folder is an SE project already", "go on with se next; for another project, se new "+args[0]+" in another folder")
+		return cli.Refuse(errid.StateNewAlready, "this folder is an SE project already", "go on with se next; for another project, se new "+sio.Word(args[0])+" in another folder")
 	}
 	return Make(x, args[0], !inRepo && empty(x.Files), starters...)
 }
@@ -83,11 +83,11 @@ func create(x sio.IO, name string, here bool, goal string, starters []Starter) c
 	if x.Identity != nil { // before anything is written: a project with no first commit helps nobody
 		who, mail, err := x.Identity.Identity()
 		if err != nil {
-			return cli.Fail(errid.VcGit, "cannot read who you are from Git ("+err.Error()+")", "se new "+name+" again")
+			return cli.Fail(errid.VcGit, "cannot read who you are from Git ("+err.Error()+")", "se new "+sio.Word(name)+" again")
 		}
 		if who == "" || mail == "" {
 			return cli.Refuse(errid.StateNewWho, "Git does not know who you are, so it cannot commit",
-				`git config --global user.name "<your name>"; git config --global user.email "<your email>"; then se new `+name)
+				`git config --global user.name "<your name>"; git config --global user.email "<your email>"; then se new `+sio.Word(name))
 		}
 	}
 	var (
@@ -108,20 +108,20 @@ func create(x sio.IO, name string, here bool, goal string, starters []Starter) c
 			if errors.Is(file, sio.ErrNotFound) {
 				why = folder
 			}
-			return cli.Fail(errid.StateRead, "cannot tell whether "+name+" exists ("+why.Error()+")", "se new "+name+" again")
+			return cli.Fail(errid.StateRead, "cannot tell whether "+name+" exists ("+why.Error()+")", "se new "+sio.Word(name)+" again")
 		}
 		if g, err = x.VCS.New(name); err == nil {
 			fs, err = x.Files.In(name)
 		}
 	}
 	if err != nil {
-		return cli.Fail(errid.VcGit, "cannot make the repository of "+name+" ("+err.Error()+")", "se new "+name+" again")
+		return cli.Fail(errid.VcGit, "cannot make the repository of "+name+" ("+err.Error()+")", "se new "+sio.Word(name)+" again")
 	}
 	paths, err := missing(fs, name, starters, true)
 	if err != nil {
 		return cli.Fail(errid.StateWrite, "cannot write the files of "+name+" ("+err.Error()+")", "se new, which writes what is missing")
 	}
-	message, says := "se new "+name, ""
+	message, says := "se new "+sio.Word(name), ""
 	if goal != "" {
 		message += "\n\nThe goal: " + goal
 		says = "\nThe goal: " + goal + ". It goes into the need."
@@ -132,7 +132,7 @@ func create(x sio.IO, name string, here bool, goal string, starters []Starter) c
 	}
 	where, next := "in this folder", ""
 	if !here {
-		where, next = "in the new folder "+name, "; next: cd "+name
+		where, next = "in the new folder "+name, "; next: cd "+sio.PathWord(name)
 	}
 	a := cli.Result("new SE project " + name + " " + where + ": " + strings.Join(paths, ", ") + ", first commit " + id[:min(7, len(id))] +
 		next + says + "\n" + Choice(fs, g) + "\nThe work stays on this machine; " + RemoteOffer)

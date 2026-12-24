@@ -36,6 +36,7 @@ type Status struct {
 	Early     []string            // "5.3 done before its input 5.2"
 	Missing   map[string][]string // what the output of a step does not say (the holds of the step)
 	Waits     map[string]string   // what a step waits for: the bless of its issue, a report or a repair (PS5.2)
+	Unlogged  map[string][]string // the fixes of the review of a gate that do not say what became of them
 	HandIn    []string            // the gates whose report is ready for the person
 	Blessed   map[string]wstate.Bless
 	Gate      map[string]string // the state of each gate
@@ -69,7 +70,7 @@ func ReadStatus(x sio.IO) (Status, error) {
 	if i := slices.IndexFunc(model, func(s Step) bool { return s.ID == ws.Next }); ws.Next != "" && i >= 0 && !st.Flow {
 		st.Next = &st.Model[i]
 	}
-	st.Missing, st.Waits, st.HandIn, st.Blessed, st.Gate = ws.Missing, ws.Waits, ws.HandIn, ws.Blessed, ws.Gate
+	st.Missing, st.Waits, st.Unlogged, st.HandIn, st.Blessed, st.Gate = ws.Missing, ws.Waits, ws.Unlogged, ws.HandIn, ws.Blessed, ws.Gate
 	st.Size = process.SizeOf(x.Files, x.VCS)
 	for _, e := range ws.Early {
 		st.Early = append(st.Early, e.Step+" done before its input "+e.Input+`; if its output still holds: se step done `+e.Step+` --reason "<why>"`)

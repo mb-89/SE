@@ -1,11 +1,14 @@
 package state
 
 import (
+	"errors"
 	"fmt"
 	"regexp"
 	"slices"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	sio "se/internal/io"
 	"se/internal/msg"
@@ -109,8 +112,34 @@ type Said struct {
 // verdictForm is the value of a line "Verdict:".
 var verdictForm = regexp.MustCompile(`(?i)^[\s*]*(passed with fixes|passed|failed)\b[\s,;.:*-]*(?:by\b)?\s*(.*?)[\s*.]*$`)
 
-// fixLine is a line "Fix:" of a report, also in a list.
-var fixLine = regexp.MustCompile(`(?im)^[\s>#*-]*Fix\**\s*:\**[ \t]*(\S.*?)\s*$`)
+var (
+	// fixLine is a line "Fix:" of a report: also in a list, with a number or a box, and in a table.
+	fixLine = regexp.MustCompile(`(?i)^[\s>#*+|-]*(?:\d+[.)]\s*)?(?:\[[ x]?\]\s*)?[*_]*Fix(?: ?\d+)?[*_]*\s*:[*_]*[ \t]*(\S.*?)[\s|]*$`)
+	// goesOn is a line that goes on with the fix above it.
+	goesOn = regexp.MustCompile(`(?i)^(?:[ \t]+\S|[>*+→_ -]*(?:not )?done\b)`)
+	// said is what became of a fix, with its proof or its reason, in the words behind those of the reviewer.
+	said = regexp.MustCompile(`(?i)\bdone\b[^\pL\pN:]*:(.*)`)
+	// blank is the place of a proof or a reason in the form that SE gives (LogFixes).
+	blank = regexp.MustCompile(`<[^>]*>`)
+)
+
+// fixesIn gives the fixes of a report. What a line below goes on with, further in or with "Done:", belongs to the fix.
+func fixesIn(text string) (out []string) {
+	in := false
+	for l := range strings.Lines(text) {
+		m := fixLine.FindStringSubmatch(l)
+		switch {
+		case m != nil:
+			out, in = append(out, m[1]), true
+		case strings.TrimSpace(l) == "":
+		case in && goesOn.MatchString(l):
+			out[len(out)-1] += " " + strings.TrimSpace(l)
+		default:
+			in = false
+		}
+	}
+	return out
+}
 
 // Proposal gives what the report of a gate says; false when it has no word of a verdict, or no name.
 func Proposal(holds []msg.Hold, f sio.Files) (Said, bool, error) {
@@ -127,12 +156,97 @@ func Proposal(holds []msg.Hold, f sio.Files) (Said, bool, error) {
 	return Said{}, false, nil
 }
 
-// answered is what the author writes behind a fix: what became of it, with its proof or its reason.
-var answered = regexp.MustCompile(`\b(?:Done|Not done):\s*\S`)
+// behind gives what stands in the fix now behind the words was of the reviewer; false when now does not begin with them. The mark at their end
+// can be another one.
+func behind(was, now string) (string, bool) {
+	was, now = strings.TrimRight(strings.Join(strings.Fields(was), " "), ".;:,!?*_)| "), strings.Join(strings.Fields(now), " ")
+	rest, ok := strings.CutPrefix(now, was)
+	r, _ := utf8.DecodeRuneInString(rest)
+	return rest, ok && was != "" && !unicode.IsLetter(r) && !unicode.IsDigit(r)
+}
 
-// Unanswered gives the fixes of the report that do not say yet what became of them.
-func (v Said) Unanswered() []string {
-	return slices.DeleteFunc(slices.Clone(v.Fixes), answered.MatchString)
+// answers says whether the words of the author say what became of the fix.
+func answers(words string) bool {
+	m := said.FindStringSubmatch(words)
+	return m != nil && strings.ContainsFunc(blank.ReplaceAllString(m[1], ""), func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) })
+}
+
+// unlogged gives the fixes of the report p of the gate s that do not say yet what became of them. The words of the reviewer are those of the oldest
+// checkpoint of the gate that has them, and what stands behind them is the author's: so no sign and no quote matters, and a "Done:" that the
+// reviewer cites answers nothing. repaired says that the gate was prepared again after the review, so the author is at the log.
+func unlogged(s Step, p Said, marks []sio.Commit, ids map[string]string, g Git) (open []string, repaired bool, err error) {
+	if p.Word != WithFixes {
+		return nil, false, nil
+	}
+	was := make([]string, len(p.Fixes)) // the words of the reviewer
+	seen, prepared := false, false
+	for _, c := range marks {
+		id := ids[c.Trailers.Get(vc.TrailerStep)]
+		if slices.Contains(s.Inputs, id) {
+			prepared = true
+			repaired = repaired || !seen
+			continue
+		}
+		if id != s.ID || c.Trailers.Get(TrailerReview) != "" {
+			continue
+		}
+		old, _, err := Proposal(s.Holds, at{g: g, id: c.ID})
+		if err != nil && !errors.Is(err, sio.ErrNotFound) {
+			return nil, false, err
+		}
+		if old.Word != WithFixes {
+			break
+		}
+		found := false
+		for i, now := range p.Fixes {
+			best := ""
+			for _, o := range old.Fixes {
+				if _, ok := behind(o, now); ok && len(o) > len(best) {
+					best = o
+				}
+			}
+			if best != "" {
+				was[i], found = best, true
+			}
+		}
+		repaired = repaired || prepared && seen && (found || slices.ContainsFunc(p.Fixes, said.MatchString)) // also behind changed words
+		if !found && prepared {                                                                              // another review
+			break
+		}
+		if found { // else the author wrote other words in between
+			seen, prepared = true, false
+		}
+	}
+	for i, now := range p.Fixes {
+		if rest, ok := behind(was[i], now); !ok || !answers(rest) {
+			open = append(open, now)
+		}
+	}
+	return open, repaired, nil
+}
+
+// at is the files of a commit, for a report that is read as it was.
+type at struct {
+	sio.Files
+	g  Git
+	id string
+}
+
+func (a at) Read(p string) ([]byte, error) { return a.g.Show(a.id, p) }
+
+func (a at) List(p string) ([]string, error) {
+	ps, err := a.g.Files(a.id + ":" + p)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, q := range ps {
+		n, _, _ := strings.Cut(strings.TrimPrefix(q, p+"/"), "/")
+		if !slices.Contains(out, n) {
+			out = append(out, n)
+		}
+	}
+	return out, nil
 }
 
 // Words gives the verdict for the person, with each fix and what became of it.
@@ -141,7 +255,7 @@ func (v Said) Words() string {
 }
 
 // LogFixes says how the author logs the fixes of a review. Nobody reviews them again: the person comes next.
-const LogFixes = `write behind each line "Fix:" of the report "Done: <proof>" or "Not done: <reason>"`
+const LogFixes = `write behind the words of the reviewer in each line "Fix:" of the report "Done: <proof>" or "Not done: <reason>", and leave those words as they are`
 
 func proposal(text string) (Said, bool) {
 	m := verdictForm.FindStringSubmatch(line(text, "Verdict"))
@@ -150,9 +264,7 @@ func proposal(text string) (Said, bool) {
 	}
 	v := Said{Word: strings.ToLower(m[1]), By: m[2]}
 	if v.Word == WithFixes {
-		for _, m := range fixLine.FindAllStringSubmatch(text, -1) {
-			v.Fixes = append(v.Fixes, m[1])
-		}
+		v.Fixes = fixesIn(text)
 	}
 	return v, true
 }
@@ -181,7 +293,7 @@ func (s Step) Judged() bool {
 // blessed steps, newest first, and ids gives the step of a trailer. A bless counts while neither the report nor the gate
 // preparation has a newer checkpoint with other evidence: it is on the text that the person saw. A checkpoint of the gate that says that SE's
 // checks were enough lets the older word stand.
-func (st *States) judge(steps []Step, marks []sio.Commit, ids map[string]string, f sio.Files, done map[string]bool) error {
+func (st *States) judge(steps []Step, marks []sio.Commit, ids map[string]string, g Git, f sio.Files, done map[string]bool) error {
 	for _, s := range steps {
 		if !s.Judged() || !done[s.ID] {
 			continue
@@ -211,16 +323,24 @@ func (st *States) judge(steps []Step, marks []sio.Commit, ids map[string]string,
 			continue
 		}
 		p, _, err := Proposal(s.Holds, f)
-		switch {
-		case err != nil:
+		if err != nil {
 			return err
+		}
+		open, repaired, err := unlogged(s, p, marks, ids, g)
+		if err != nil {
+			return fmt.Errorf("the review of %s could not be read as it was: %w", s.ID, err)
+		}
+		if len(open) > 0 {
+			st.Unlogged[s.ID] = open
+		}
+		switch {
 		case newer != s.ID && review != "": // it was blessed before
 			st.Waits[s.ID] = review
-		case len(p.Unanswered()) > 0 && (newer != s.ID || len(p.Unanswered()) < len(p.Fixes)): // repaired, or logged in part
-			st.Waits[s.ID] = "the fixes of its review are not logged: " + strings.Join(p.Unanswered(), "; ") + ": " + LogFixes
+		case len(open) > 0 && (repaired || len(open) < len(p.Fixes)): // repaired, or logged in part
+			st.Waits[s.ID] = "the fixes of its review are not logged: " + strings.Join(open, "; ") + ": " + LogFixes
 		case newer != s.ID:
 			st.Waits[s.ID] = "its report is older than the gate preparation: a reviewer with a fresh context writes a new one"
-		case p.Word == Passed, p.Word == WithFixes && len(p.Unanswered()) == 0:
+		case p.Word == Passed, p.Word == WithFixes && len(open) == 0:
 			st.HandIn = append(st.HandIn, s.ID)
 			st.Waits[s.ID] = "waits for the bless of the person"
 		default: // the reviewer found something: the agents repair it before the person sees the gate

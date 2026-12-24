@@ -7,6 +7,8 @@ import (
 	"path"
 	"slices"
 	"strings"
+
+	sio "se/internal/io"
 )
 
 // The answer of a check with more findings than a reader takes in: a count for each rule in place of a list. A project that
@@ -113,7 +115,7 @@ func grouped(found []Finding) string {
 			}
 			out = append(out, "  where: "+strings.Join(each, ", "))
 			if next == "" {
-				next = id + " " + most[len(most)-1].path // the smallest place of the most frequent rule: a start that ends soon
+				next = id + " " + sio.PathWord(most[len(most)-1].path) // the smallest place of the most frequent rule: a start that ends soon
 			}
 		}
 	}

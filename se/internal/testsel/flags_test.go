@@ -146,6 +146,13 @@ func TestTheLineInsteadOfARunByHand(t *testing.T) {
 		"pytest -k f tests":                       "se test tests -- -k f",
 		"npx jest web/a.test.js -t a --coverage":  "se test web/a.test.js -- -t a --coverage",
 		"go build ./...":                          "",
+		// a word that nobody but the shell of the agent can read stays open for it; another one is one word
+		"go test -run $T ./a":                  `se test a -- -run "$T"`,
+		"go test -run ${T}x ./a":               `se test a -- -run "${T}x"`,
+		"go test -run `x` ./a":                 "se test a -- -run \"`x`\"",
+		"go test -cpuprofile ~/cpu.out ./a":    "se test a -- -cpuprofile ~/cpu.out",
+		"go test -run Tes|Two$ ./a":            "se test a -- -run 'Tes|Two$'",
+		"go test -run ^(Tes)$ ./a -timeout=5m": "se test a -- -run '^(Tes)$' -timeout=5m",
 	} {
 		if got := Instead(x, "", strings.Fields(hand)); got != want {
 			t.Errorf("%s: %q; want %q", hand, got, want)

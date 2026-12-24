@@ -225,7 +225,7 @@ func (r ReqVerdict) lines() []string {
 	case StateFailed:
 		return []string{head + "; remedy: fix the code, or the test, then se test"}
 	case StateNotRun:
-		return []string{head + "; remedy: se test " + strings.Join(r.again, " ")}
+		return []string{head + "; remedy: se test " + sio.Words(r.again)}
 	}
 	return []string{head + "; remedy: add a test with the comment line serves: " + r.Req.ID}
 }
@@ -281,7 +281,7 @@ func traceCheck(x sio.IO, args []string) cli.Answer {
 		for _, n := range names {
 			i := slices.IndexFunc(all, func(v ReqVerdict) bool { return v.Req.ID == n })
 			if i < 0 {
-				return cli.Refuse(errid.ChecksTraceUnknown, "no requirement "+n, "se check --trace names the requirements; se trace "+n+" tells of any other item")
+				return cli.Refuse(errid.ChecksTraceUnknown, "no requirement "+n, "se check --trace names the requirements; se trace "+sio.Word(n)+" tells of any other item")
 			}
 			vs = append(vs, all[i])
 		}
@@ -429,8 +429,8 @@ func lookLines(ls []Look, shown int) []string {
 	if len(ls) > shown {
 		var on []string
 		for _, l := range ls {
-			if !slices.Contains(on, quoted(l.On.ID)) {
-				on = append(on, quoted(l.On.ID))
+			if !slices.Contains(on, sio.Word(l.On.ID)) {
+				on = append(on, sio.Word(l.On.ID))
 			}
 		}
 		slices.Sort(on)
@@ -445,7 +445,7 @@ func lookLines(ls []Look, shown int) []string {
 		f := l.finding()
 		out = append(out, fmt.Sprintf("  %s (%s): %s; remedy: %s", kindName(l.At.Kind), place(f), strings.TrimPrefix(f.Cause, "look again at "), f.Remedy))
 	}
-	return append(out, fmt.Sprintf(`  if only the wording of %s changed, the person can close all that rests on it: se fits %s --why "<reason>"`, ls[0].On.ID, quoted(ls[0].On.ID)))
+	return append(out, fmt.Sprintf(`  if only the wording of %s changed, the person can close all that rests on it: se fits %s --why "<reason>"`, ls[0].On.ID, sio.Word(ls[0].On.ID)))
 }
 
 func place(f Finding) string {
