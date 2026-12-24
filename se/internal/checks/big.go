@@ -63,10 +63,16 @@ func (a Allowed) has(p string) bool {
 	})
 }
 
-// Stops says whether the project lets GuardBig stop a push, as it does when nobody lowered it.
-func Stops(x sio.IO, chat string) bool {
-	v, _ := state.Read(x, state.Schema{"guard." + GuardBig: "block"}, chat).Get("guard." + GuardBig)
-	return v.Value == "block"
+// AtPush gives what an entry of Takes does to a push: "block", "warn" or "off". The project can lower the two rules on heavy files; a
+// private or a derived file never goes out.
+func AtPush(x sio.IO, rule, chat string) string {
+	given := map[string]string{GuardBig: "block", GuardMany: "warn"}[rule]
+	if given == "" {
+		return "block"
+	}
+	v, _ := state.Read(x, state.Schema{"guard." + rule: given}, chat).Get("guard." + rule)
+	level, _ := v.Value.(string)
+	return level
 }
 
 // Heavy is one finding of Big; no cause: there is none.

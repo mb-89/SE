@@ -10,7 +10,9 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/harness"
+	"se/internal/io/vcs"
 	"se/internal/msg"
+	"se/internal/process/guards/line"
 	"se/internal/release"
 	"se/internal/state"
 )
@@ -36,10 +38,15 @@ func setHooks(x sio.IO, chat string) string {
 // judged it, and Git goes on.
 //
 // The act files is the look at what a commit takes: the paths come on stdin, with a NUL after each. This process looks, and the
-// sentinel hears only of what no commit takes: it knows the levels of the rules.
+// sentinel hears only of what no commit takes: it knows the levels of the rules. The act sent is the same look at what a push sends.
 func gitHook(x sio.IO, args []string, stdin io.Reader, stderr io.Writer) int {
 	if state.Mode(x) != "SE" {
 		return 0
+	}
+	chat := x.Env[harness.SessionVar]
+	if len(args) == 4 && args[0] == "sent" { // the remote, the commit, and the one that the branch has there
+		no, err := checks.PushTakes(x, args[2], checks.RemoteHas(x, args[1], args[3]), chat)
+		return eachTaken(x, no, err, stderr)
 	}
 	if len(args) == 0 || args[0] != "files" {
 		return judged(x, args, stderr)
@@ -50,8 +57,18 @@ func gitHook(x sio.IO, args []string, stdin io.Reader, stderr io.Writer) int {
 		return 2
 	}
 	files := strings.FieldsFunc(string(b), func(r rune) bool { return r == 0 })
+	no, err := checks.CommitTakes(x, files, len(args) > 1 && args[1] == "merge", chat)
+	return eachTaken(x, no, err, stderr)
+}
+
+// eachTaken asks the sentinel about each entry of a look at files; err: Git did not say which files there are.
+func eachTaken(x sio.IO, taken []line.Entry, err error, stderr io.Writer) int {
+	if err != nil {
+		fmt.Fprintln(stderr, "se: SE did not look at the files ("+vcs.Line(err)+")")
+		return 2
+	}
 	code := 0
-	for _, no := range checks.CommitTakes(x, files, len(args) > 1 && args[1] == "merge", x.Env[harness.SessionVar]) {
+	for _, no := range taken {
 		code = worse(code, judged(x, []string{"files", no.Rule, no.Cause, no.Remedy}, stderr))
 	}
 	return code

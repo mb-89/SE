@@ -70,6 +70,10 @@ func Sentinel(port sio.HubPort, ms []*resolve.Manifest, at func(cwd string) (sio
 				}
 				return checks.LineTakes(x, o.untracked, o.changed, rd, a.Session)
 			}
+			p.Sends = func() []line.Entry {
+				taken, _ := checks.PushTakes(x, "HEAD", checks.RemoteHas(x, "origin", ""), a.Session) // Git that does not answer stops the push itself
+				return taken
+			}
 			p.Home = func(rd line.Reading) (cause, remedy string) {
 				o, err := uncommitted()
 				if err != nil {

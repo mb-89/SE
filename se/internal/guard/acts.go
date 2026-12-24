@@ -83,6 +83,7 @@ func (e *Element) unhooked(rd line.Reading, rel func(string) (string, bool), at 
 	var out []line.Entry
 	act := func(what, ref string) { out = append(out, e.acts(&msg.Action{Args: []string{what, ref}}, at)...) }
 	on, _ := at.VCS.Branch()
+	sends := false
 	if rd.Commits {
 		act("commit", "refs/heads/"+on)
 	}
@@ -91,6 +92,7 @@ func (e *Element) unhooked(rd line.Reading, rel func(string) (string, bool), at 
 		if _, in := rel(cmpDot(r.Dir)); !ok || !in || r.Astray {
 			continue
 		}
+		sends = true
 		tags, _ := at.VCS.Tags()
 		if p.Tags && len(tags) > 0 {
 			act("push", "refs/tags/"+tags[0].Name)
@@ -112,6 +114,9 @@ func (e *Element) unhooked(rd line.Reading, rel func(string) (string, bool), at 
 			}
 			act("push", to)
 		}
+	}
+	if sends && at.Sends != nil {
+		out = append(out, at.Sends()...)
 	}
 	return out
 }

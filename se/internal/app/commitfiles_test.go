@@ -137,6 +137,42 @@ func TestTheHookOfACommitLooksAtItsFiles(t *testing.T) {
 	}
 }
 
+// The hook of a push stops what a commit took where nobody looked, by the levels of the project; and where the project has its own hooks,
+// the sentinel looks before the call.
+func TestAPushByTheAgentLooksAtItsFiles(t *testing.T) {
+	x, tree, git, _ := guarded(t, "{}\n")
+	_ = tree.Seed("handover.md", []byte("# H\n"))
+	id, err := git.CommitAll("a commit that no hook saw", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var said strings.Builder
+	if code := gitHook(x, []string{"sent", "origin", id, strings.Repeat("0", 40)}, strings.NewReader(""), &said); code != 1 || !strings.Contains(said.String(), "git.handover: ") {
+		t.Errorf("a handover goes out: %d %q", code, said.String())
+	}
+	said.Reset()
+	if code := gitHook(x, []string{"sent", "origin", id, id}, strings.NewReader(""), &said); code != 0 || said.Len() > 0 {
+		t.Errorf("the remote has it: %d %q", code, said.String())
+	}
+	if code := gitHook(x, []string{"sent", "origin", "nothing", ""}, strings.NewReader(""), &said); code != 2 {
+		t.Errorf("a commit that Git does not know: %d; want 2, so the hook says that nobody judged it", code)
+	}
+	push := func() *msg.Verdict {
+		v, err := askSentinel(x, &msg.Action{Type: "action", V: 1, Actor: "agent", Via: "hook", Tool: "bash", Args: []string{"git push origin work"}, Paths: []string{}, Cwd: "/r", Session: "c1"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	if v := push(); !v.Allow {
+		t.Errorf("the hook looks, and the sentinel too: %+v", v)
+	}
+	git.SetConfig("core.hooksPath", ".husky")
+	if v := push(); v.Allow || v.Guard != checks.GuardHandover {
+		t.Errorf("no hook of SE stands: %+v; want the refusal of the sentinel", v)
+	}
+}
+
 type breaks struct{}
 
 func (breaks) Read([]byte) (int, error) { return 0, errors.New("the pipe broke") }
