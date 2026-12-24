@@ -98,9 +98,10 @@ func (k keptListing) write(x sio.IO, m string) {
 // outsideModule finds a module that go.mod or go.work takes from another folder: no hash of this tree holds it. Two slashes are a comment.
 var outsideModule = regexp.MustCompile(`(?m)(?:=>|^\s*use|^\s*)\s*"?(?:\.\.[/\\]|/[^/]|[A-Za-z]:[/\\])`)
 
-// fromOutside says whether the module in the folder m builds from a folder outside.
+// fromOutside says whether the module in the folder m builds from a folder outside, or by a go.work outside: go takes one of the folders above
+// too.
 func fromOutside(x sio.IO, m string) bool {
-	return slices.ContainsFunc(moduleFiles(m), func(p string) bool {
+	return x.Files.Above("go.work") || slices.ContainsFunc(moduleFiles(m), func(p string) bool {
 		b, err := x.Files.Read(p)
 		return path.Ext(p) != ".sum" && !errors.Is(err, sio.ErrNotFound) && (err != nil || outsideModule.Match(b)) // one that does not read may name one
 	})

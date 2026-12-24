@@ -578,7 +578,12 @@ func (t *checkRun) prose(chat, p string) ([]Finding, error) {
 	}
 	in := t.layers(chat)
 	found := []Finding{}
-	for _, f := range t.costs.timed(proseGroup(), func() []Finding { return Prose(b) }) {
+	for _, f := range t.costs.timed(proseGroup(), func() []Finding {
+		if a := t.told(p, b); a != nil {
+			return a.prose
+		}
+		return Prose(b)
+	}) {
 		if severity, on := level(in, f.Rule, ""); on {
 			f.Path, f.Severity = p, severity
 			found = append(found, f)
@@ -728,7 +733,12 @@ func (t *checkRun) checkFile(chat, p string, tree bool) (found []Finding, ok boo
 func issueRefs(rule string) func(x sio.IO, _ *checkRun, p string, b []byte) []Finding {
 	return func(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
 		if t.refs.path != p || !bytes.Equal(t.refs.text, b) { // the two rules read the file in one go
-			t.refs.path, t.refs.text, t.refs.found = p, b, issuerefs.Check(p, b)
+			t.refs.path, t.refs.text = p, b
+			if a := t.told(p, b); a != nil {
+				t.refs.found = a.refs
+			} else {
+				t.refs.found = issuerefs.Check(p, b)
+			}
 		}
 		var out []Finding
 		for _, f := range t.refs.found {

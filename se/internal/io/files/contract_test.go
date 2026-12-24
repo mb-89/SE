@@ -478,6 +478,23 @@ func TestRealPrivateModes(t *testing.T) {
 	}
 }
 
+// SE_REAL=1: a file above the repository is seen in each folder above it, and one in the repository, or a folder, is none.
+func TestRealAbove(t *testing.T) {
+	if os.Getenv("SE_REAL") != "1" {
+		t.Skip("real module: set SE_REAL=1")
+	}
+	top := t.TempDir()
+	root := filepath.Join(top, "a", "b")
+	if err := errors.Join(os.MkdirAll(root, 0o755), os.WriteFile(filepath.Join(top, "x.work"), nil, 0o600), os.WriteFile(filepath.Join(root, "y.work"), nil, 0o600), os.Mkdir(filepath.Join(top, "z.work"), 0o755)); err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]bool{"x.work": true, "y.work": false, "z.work": false, "none.work": false} {
+		if got := (Real{Root: root}).Above(name); got != want {
+			t.Errorf("%s above: %v; want %v", name, got, want)
+		}
+	}
+}
+
 // The fake has folders too: a write where a folder is fails, as on the disk.
 func TestFakeFolder(t *testing.T) {
 	f := NewFake(Rules{Owners: owned()})

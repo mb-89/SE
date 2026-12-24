@@ -85,6 +85,8 @@ type Files interface {
 	Holder(p string) (r Holder, ok bool)
 	// Folder says whether the absolute path p is a folder now, in this repository or not. It tells nothing of what is in it.
 	Folder(p string) bool
+	// Above says whether a file of the name stands in a folder above this repository: some tools take their settings from there.
+	Above(name string) bool
 }
 
 // Holder is a Git repository that holds a path outside this repository (Files.Holder).

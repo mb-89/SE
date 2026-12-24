@@ -185,6 +185,13 @@ func TestEachPartOfTheKeyOfAKeptList(t *testing.T) {
 			t.Errorf("%d starts of go list; want 2: the first answer has an import that is gone", starts)
 		}
 	})
+	t.Run("a go.work above the repository", func(t *testing.T) {
+		_, tree, run := commands(t)
+		tree.Over = []string{"go.work"}
+		if run() != 1 || run() != 1 {
+			t.Error("the list of before is taken: no file here tells of a change there")
+		}
+	})
 	t.Run("two modules whose lists lie in one file", func(t *testing.T) {
 		x, _, _, _ := goWorld(t)
 		starts := 0

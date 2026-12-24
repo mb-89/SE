@@ -51,6 +51,7 @@ type checkRun struct {
 	listed  []string                                // the files of the project (tree)
 	refs    issueRefsOf                             // what issuerefs found in the last file
 	levels  func(rule, given string) (string, bool) // of the settings, read once (level)
+	early   map[string]*early                       // what the texts alone say, by the file (ahead)
 	costs   *costs                                  // what each rule costs; nil: nobody asked (se check --cost)
 }
 
@@ -205,7 +206,7 @@ func (t *checkRun) read(p string) ([]byte, error) {
 }
 
 // gather reads those files of ps that name an ID and asks the index for all their IDs at once, so that a run of many
-// files makes few asks.
+// files makes few asks. Then it reads them ahead.
 func (t *checkRun) gather(ps []string) {
 	var ids []string
 	for _, p := range ps {
@@ -225,6 +226,9 @@ func (t *checkRun) gather(ps []string) {
 		ids = append(append(ids, traceIDs(to)...), wholeIDs(to)...)
 	}
 	t.look(ids)
+	if t.early == nil && t.costs == nil && len(ps) > 1 { // se check --cost asks for the time of each rule
+		t.early = t.ahead(ps, t.needs())
+	}
 }
 
 // batch is the most IDs of one ask: the answer stays far under the largest message of the hub.

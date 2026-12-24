@@ -10,6 +10,7 @@ Each of these must say one day that something was not checked.
 
 | Place | What a person would believe | What happens, and what holds meanwhile |
 | --- | --- | --- |
+| `checks/ahead.go ahead: t.x.Files.Read` | it was not read ahead | The check of the file reads it in its turn, and tells the error. |
 | `checks/check.go paths: items.AskRecord[Result]` | the owner of the findings knows them | The notice can be lost, and an open finding with it. It is gone for good then. |
 | `checks/findings.go Critical: critical` | no critical finding is open | se state shows none. se push and se release read the same set with its error, and stop. |
 | `checks/ripple.go looksFrom: x.Files.Read` | SE never looked here | The looks begin anew at this commit, and an old open look is gone. The file is of this machine alone. |
