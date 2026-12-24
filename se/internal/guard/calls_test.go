@@ -1102,18 +1102,19 @@ func TestNestedShellIsRefusedFirst(t *testing.T) {
 	}
 }
 
-// A commit that adds a compiled program passes with a warning that names it, and is refused where the project sets the rule to
-// block. The size from which a file is large is a setting.
+// DEC-U60: a commit that adds a compiled program or a file over 1 MB is refused, with its name and the way out; it passes with a
+// warning where the project lowered the rule. The size is a setting.
 func TestACommitWithABigFile(t *testing.T) {
 	for _, c := range []struct {
 		settings, file string
 		kind           cli.Kind
 		warns          bool
 	}{
-		{"", "\x7fELF\x02", cli.Done, true},
-		{level("git.big-files", "block"), "\x7fELF\x02", cli.Refusal, false},
+		{"", "\x7fELF\x02", cli.Refusal, false},
+		{level("git.big-files", "warn"), "\x7fELF\x02", cli.Done, true},
+		{"", strings.Repeat("a", 1<<20+1), cli.Refusal, false},
 		{"", strings.Repeat("a", 5000), cli.Done, false},
-		{"components:\n  se:\n    config:\n      process:\n        process.file-limit-kb: {value: 4, why: a test}\n", strings.Repeat("a", 5000), cli.Done, true},
+		{"components:\n  se:\n    config:\n      process:\n        process.file-limit-kb: {value: 4, why: a test}\n", strings.Repeat("a", 5000), cli.Refusal, false},
 	} {
 		x := flowProject(t, "work", c.settings, true)
 		_ = x.Files.(*files.Fake).Seed("bin/se", []byte(c.file))
@@ -1121,8 +1122,32 @@ func TestACommitWithABigFile(t *testing.T) {
 		warns := slices.ContainsFunc(a.Warnings, func(n cli.Note) bool {
 			return strings.Contains(n.Cause, "git.big-files") && strings.Contains(n.Cause, "bin/se") && strings.Contains(n.Remedy, ".gitignore")
 		})
-		if a.Kind != c.kind || warns != c.warns || c.kind == cli.Refusal && !strings.Contains(a.Note.Cause, "git.big-files") {
+		if a.Kind != c.kind || warns != c.warns || c.kind == cli.Refusal && !(strings.Contains(a.Note.Cause, "git.big-files") && strings.Contains(a.Note.Remedy, ".gitignore")) {
 			t.Errorf("%.8q with %q: %+v", c.file, c.settings, a)
 		}
+	}
+}
+
+// DEC-U60: a project gets the tool of se-flow, one file over 1 MB, at its setup and with each update. Any other large file needs an
+// entry in the settings of the project, and the refusal gives the command for it.
+func TestTheFlowToolIsNoBigFile(t *testing.T) {
+	x := flowProject(t, "work", "", false)
+	tree := x.Files.(*files.Fake)
+	for _, what := range []string{"first setup", "update"} {
+		_ = tree.Seed(sio.FlowTool, []byte(what+strings.Repeat("a", 1<<20)))
+		if a := call(t, x, "git add -A && git commit -m x"); a.Kind != cli.Done || len(a.Warnings) > 0 {
+			t.Errorf("%s: %+v", what, a)
+		}
+		if _, err := x.VCS.(*vcs.Fake).CommitAll(what, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_ = tree.Seed("box.png", []byte(strings.Repeat("a", 1<<20+1)))
+	if a := call(t, x, "git add -A && git commit -m x"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Remedy, `se cfg set process.large-files box.png --project --why "<why>"`) {
+		t.Errorf("a large picture: %+v", a)
+	}
+	_ = tree.Seed("se.yaml", []byte("components:\n  se:\n    config:\n      process:\n        process.large-files: {value: box.png, why: a test}\n"))
+	if a := call(t, x, "git add box.png && git commit -m x"); a.Kind != cli.Done {
+		t.Errorf("a picture that the project allows: %+v", a)
 	}
 }
