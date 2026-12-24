@@ -38,6 +38,11 @@ func TestTheAction(t *testing.T) {
 		{"mcp__gh__issue_write", map[string]any{"state": "closed", "status": nil, "body": "a text", "issue_number": 7}, "mcp__gh__issue_write", "state=closed|text body=a text|text state=closed", ""},
 		{"mcp__gh__issue_write", map[string]any{"state": 7}, "mcp__gh__issue_write", "", ""},
 		{"mcp__x__push_files", map[string]any{"branch": "main", "ref": "", "message": "a text"}, "mcp__x__push_files", "branch=main|text branch=main|text message=a text|text ref=", ""},
+		// A server may read the names of the inputs in any case, so the sentinel hears each of them.
+		{"mcp__gh__issue_write", map[string]any{"State": "closed", "STATUS": "done", "Method": "update"}, "mcp__gh__issue_write", "method=update|state=closed|status=done|text Method=update|text STATUS=done|text State=closed", ""},
+		{"mcp__x__push_files", map[string]any{"Branch": "main", "Owner": "o", "Repo": "r", "REF": "v"}, "mcp__x__push_files", "branch=main|owner=o|ref=v|repo=r|text Branch=main|text Owner=o|text REF=v|text Repo=r", ""},
+		{"mcp__flow__push", map[string]any{"File": "cards/a.md"}, "mcp__flow__push", "text File=cards/a.md", "cards/a.md"},
+		{"Write", map[string]any{"File_Path": "/work/proj/a.md"}, "Write", "", "/work/proj/a.md"},
 		{"mcp__se__se_ping", map[string]any{}, "mcp__se__se_ping", "", ""},
 	} {
 		a, ok := Action(pre(t, c.tool, c.in))

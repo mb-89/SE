@@ -42,17 +42,20 @@ func languageServer(h host.Host) *lsp.Server {
 	return lsp.New(lsp.Options{Version: releases.This(), Clock: clock.Real{}, Pause: readPause, Catalog: func() (msg.Names, []*resolve.Manifest, error) { return catalog(world.Modules(h.Env)) },
 		At: func(dir string) (lsp.Place, bool, bool) {
 			at := vcs.At(dir)
-			if !at.Known() { // git did not say in time
-				return lsp.Place{}, false, true
-			}
-			if at.Dir == "" {
-				return lsp.Place{}, false, false
-			}
-			fs := gate.Files(agent.ModuleName, h.Env, world.Disk(files.Of(files.Of(h.Memory)), h.Env, at.Dir), h.Refused)
-			if !sio.IsProject(fs) { // SE keeps no findings there (C13)
-				return lsp.Place{}, false, false
-			}
-			hb, ok := h.Workspace(at.Dir)
-			return lsp.Place{Top: at.Dir, Hub: hb, Files: fs}, ok, true
+			return placeAt(h, at.Dir, at.Known())
 		}})
+}
+
+// placeAt gives the workspace of a folder of the editor as lsp.Options.At does: top is what git says of it, and known whether git said it
+// in time.
+func placeAt(h host.Host, top string, known bool) (p lsp.Place, ok, again bool) {
+	if !known || top == "" {
+		return p, false, !known
+	}
+	fs := gate.Files(agent.ModuleName, h.Env, world.Disk(files.Of(h.Memory), h.Env, top), h.Refused)
+	if !sio.IsProject(fs) { // SE keeps no findings there (C13)
+		return p, false, false
+	}
+	hb, ok := h.Workspace(top)
+	return lsp.Place{Top: top, Hub: hb, Files: fs}, ok, true
 }

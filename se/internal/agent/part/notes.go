@@ -31,7 +31,12 @@ func (c Commands) bandNotes(mem *files.Memory, env map[string]string, now sio.Cl
 		one.Lock()
 		defer one.Unlock()
 		if tops[top] == nil {
-			tops[top] = c.notesOf(now, door, func() (sio.IO, bool) { return notesIO(mem, env, top, told) })
+			tops[top] = c.notesOf(now, door, func() (sio.IO, bool) {
+				x, ok := world.IO(mem, env, top)
+				x.Home = sio.Home(env)
+				x.Install, x.Refused = x.Home+"/.se", told
+				return gate.For(agent.ModuleName, x), ok
+			})
 		}
 		return tops[top]
 	}
@@ -42,7 +47,8 @@ func (c Commands) notesOf(now sio.Clock, door func() int, open func() (sio.IO, b
 	var mu sync.Mutex
 	var at time.Time
 	var n statusbar.Notes
-	kept := keptNotes{release: c.ReleaseDue()}
+	var pushes learn.Pushes // the history is read after a new commit only
+	releaseDue := c.ReleaseDue()
 	var x sio.IO // one for all reads: its git module knows the repository
 	var known bool
 	return func() statusbar.Notes {
@@ -52,7 +58,7 @@ func (c Commands) notesOf(now sio.Clock, door func() int, open func() (sio.IO, b
 			if !known {
 				x, known = open()
 			}
-			n, at = readNotes(x, &kept), now.Now()
+			n, at = readNotes(x, &pushes, releaseDue), now.Now()
 		}
 		out := n
 		out.Door = door()
@@ -60,22 +66,8 @@ func (c Commands) notesOf(now sio.Clock, door func() int, open func() (sio.IO, b
 	}
 }
 
-// notesIO gives the I/O modules that readNotes needs of the workspace at top; false for a foreign project.
-func notesIO(mem *files.Memory, env map[string]string, top string, told func(error)) (sio.IO, bool) {
-	x, ok := world.IO(mem, env, top)
-	home := sio.Home(env)
-	x.Home, x.Install, x.Refused = home, home+"/.se", told
-	return gate.For(agent.ModuleName, x), ok
-}
-
-// keptNotes is what the last read of the notes keeps for the next one: the history is read after a new commit only.
-type keptNotes struct {
-	pushes  learn.Pushes
-	release func(x sio.IO) (bool, error)
-}
-
-// readNotes reads the notes of the workspace of x; kept is what its last call kept.
-func readNotes(x sio.IO, kept *keptNotes) statusbar.Notes {
+// readNotes reads the notes of the workspace of x. pushes and releaseDue keep what they read for the next time.
+func readNotes(x sio.IO, pushes *learn.Pushes, releaseDue func(x sio.IO) (bool, error)) statusbar.Notes {
 	if x.Files == nil {
 		return statusbar.Notes{}
 	}
@@ -93,7 +85,7 @@ func readNotes(x sio.IO, kept *keptNotes) statusbar.Notes {
 			every = int(v)
 		}
 	}
-	due, _ := kept.pushes.RetroDue(x, every)
-	release, _ := kept.release(x)
+	due, _ := pushes.RetroDue(x, every)
+	release, _ := releaseDue(x)
 	return statusbar.Notes{RetroDue: due, ReleaseDue: release, Date: install.Date(x)}
 }

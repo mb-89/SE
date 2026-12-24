@@ -3,7 +3,7 @@
 //   line 2  STATE <state text>                                              [?]
 //   [+]     one separator line, then one line per item: what it is and the slash command for more.
 // It reads the feed .se/status.json, which SE's daemon writes when what it shows changes, from work/state and
-// install/record (statusbar.Refresh), and asks the door that the feed names whether the daemon runs (AB5.4). No answer:
+// install/record (statusbar.Writer.Refresh), and asks the door that the feed names whether the daemon runs (AB5.4). No answer:
 // C!! and the hub down on line 2. A folder that is no SE project has no feed: the band shows the version, ?? in each
 // count, and that no project is here yet; above projects it
 // shows the sum of their counts, and the state of each in its turn; in a repository, that it found no marker of SE (sio.MarkOf). The sign that SE is there is this band: the agent does

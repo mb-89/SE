@@ -7,6 +7,8 @@ import (
 	"testing/fstest"
 
 	"se/internal/hub"
+	sio "se/internal/io"
+	"se/internal/module/host"
 	"se/internal/resolve"
 )
 
@@ -44,5 +46,16 @@ func TestTheEditorIsOfferedInstalledModules(t *testing.T) {
 	}
 	if _, ms, err := catalog(fstest.MapFS{}); err != nil || slices.ContainsFunc(ms, func(m *resolve.Manifest) bool { return m.Element == "echo" }) {
 		t.Errorf("with no such module: %v", err)
+	}
+}
+
+// The editor asks again for a folder of which git did not say in time where its repository is, and not for one that has none: with one slow
+// start of git the editor would show no finding until it opens the file again.
+func TestTheEditorAsksAgainWhenGitWasLate(t *testing.T) {
+	h := host.Host{Workspace: func(string) (sio.Hub, bool) { t.Error("a workspace with no folder"); return nil, false }}
+	for known, again := range map[bool]bool{false: true, true: false} {
+		if p, ok, got := placeAt(h, "", known); ok || got != again || p.Top != "" {
+			t.Errorf("git knows: %v; %+v, ok %v, again %v; want again %v", known, p, ok, got, again)
+		}
 	}
 }

@@ -4,7 +4,6 @@
 package mcp
 
 import (
-	"bufio"
 	"bytes"
 	"encoding/json"
 	"fmt"
@@ -97,29 +96,21 @@ func (s Server) above(t resolve.Tool, given map[string]any) (Server, map[string]
 // Serve reads the client's messages from in, one per line (MCP stdio transport), and writes the answers to out,
 // until in ends. A method the server does not know gets -32601, and the session goes on (M6, SP12).
 func (s Server) Serve(in io.Reader, out io.Writer) error {
-	scan := bufio.NewScanner(in)
-	scan.Buffer(make([]byte, 0, 64*1024), 16<<20)
 	enc := json.NewEncoder(out)
 	enc.SetEscapeHTML(false)
-	for scan.Scan() {
-		line := bytes.TrimSpace(scan.Bytes())
-		if len(line) == 0 {
-			continue
-		}
+	err := lines(in, maxLine, func(line []byte) error {
 		m, answer, e := readRPC(line)
 		if !answer {
-			continue
+			return nil
 		}
 		var result any
 		if e == nil {
-			result, e = s.serve(m, func(n any) error { return enc.Encode(n) })
+			result, e = s.serve(m, enc.Encode)
 		}
-		if err := enc.Encode(reply(m.ID, result, e)); err != nil {
-			return fmt.Errorf("cannot answer the MCP client: %w", err)
-		}
-	}
-	if err := scan.Err(); err != nil {
-		return fmt.Errorf("cannot read from the MCP client: %w", err)
+		return enc.Encode(reply{e, m.ID, "2.0", result})
+	})
+	if err != nil {
+		return fmt.Errorf("the connection to the MCP client broke: %w", err)
 	}
 	return nil
 }
@@ -133,12 +124,11 @@ func (s Server) serve(m rpc, notify func(any) error) (any, *rpcError) {
 			Version string `json:"protocolVersion"`
 		}
 		_ = json.Unmarshal(m.Params, &p) // no version asked: the newest
-		v := Versions()[0]
-		if slices.Contains(Versions(), p.Version) {
-			v = p.Version
+		if !slices.Contains(Versions(), p.Version) {
+			p.Version = Versions()[0]
 		}
 		return map[string]any{
-			"protocolVersion": v,
+			"protocolVersion": p.Version,
 			"capabilities":    map[string]any{"tools": map[string]any{"listChanged": true}},
 			"serverInfo":      map[string]any{"name": "se", "version": s.Version},
 		}, nil
@@ -172,7 +162,11 @@ func (s Server) serve(m rpc, notify func(any) error) (any, *rpcError) {
 		}
 		t, ok := s.Tools.Agent(*p.Name)
 		if !ok || !t.In(resolve.PlaceTool) {
-			return nil, &rpcError{-32602, "Unknown tool: " + *p.Name + "; the tools are " + strings.Join(s.names(), ", ")}
+			var names []string
+			for _, t := range s.Tools.In(resolve.PlaceTool) {
+				names = append(names, t.AgentName())
+			}
+			return nil, &rpcError{-32602, "Unknown tool: " + *p.Name + "; the tools are " + strings.Join(names, ", ")}
 		}
 		report := func(time.Duration) {}
 		if tok := p.Meta.ProgressToken; tok != nil { // MCP: progress only for a call that gave a token (RG1.5)
@@ -181,29 +175,24 @@ func (s Server) serve(m rpc, notify func(any) error) (any, *rpcError) {
 					"progressToken": tok, "progress": d.Seconds(), "message": fmt.Sprintf("%s, %d s", t.AgentName(), int(d.Seconds()))}})
 			}
 		}
-		return s.call(t, args, report), nil
+		text, refused, err := s.call(t, args, report)
+		if err != nil { // a refusal or a failure of the tool is a result with isError, not a protocol error (MCP)
+			text, refused = cli.RefusedLine(err), true
+		}
+		return map[string]any{"content": []map[string]any{{"type": "text", "text": text}}, "isError": refused}, nil
 	}
 	return nil, &rpcError{-32601, "method not found: " + m.Method}
 }
 
-// names gives the agent names of the tools.
-func (s Server) names() []string {
-	var out []string
-	for _, t := range s.Tools.In(resolve.PlaceTool) {
-		out = append(out, t.AgentName())
-	}
-	return out
-}
-
-// call runs a tools/call: it checks the arguments, sends the request as the agent and gives the answer (M3 to M5).
-func (s Server) call(t resolve.Tool, given map[string]any, report func(time.Duration)) map[string]any {
+// call runs a tools/call: it checks the arguments, sends the request as the agent and gives the text of the answer, and whether the tool refused (M3 to M5).
+func (s Server) call(t resolve.Tool, given map[string]any, report func(time.Duration)) (string, bool, error) {
 	s, given, in, err := s.above(t, given)
 	if err != nil {
-		return result(cli.RefusedLine(err), true)
+		return "", true, err
 	}
 	args, fixes, err := Args(t, given)
 	if err != nil {
-		return result(cli.RefusedLine(err), true)
+		return "", true, err
 	}
 	var lines []string
 	if in != "" {
@@ -218,22 +207,22 @@ func (s Server) call(t resolve.Tool, given map[string]any, report func(time.Dura
 		var a cli.Answer
 		_ = resolve.Progress(s.Clock, report, func() error { a = here(args, cli.Term{Out: &out}); return nil })
 		a.Write(t.AgentName(), &out, &out)
-		return result(strings.Join(append(lines, strings.TrimSuffix(out.String(), "\n")), "\n"), a.Kind != cli.Done)
+		return strings.Join(append(lines, strings.TrimSuffix(out.String(), "\n")), "\n"), a.Kind != cli.Done, nil
 	}
 	if t.Request == "" {
-		return result(cli.NotBuiltLine(t), true)
+		return cli.NotBuiltLine(t), true, nil
 	}
 	if s.Used != nil {
 		s.Used(t.Name)
 	}
 	if s.Hub == nil {
-		return result(cli.RefusedLine(msg.Refuse(errid.HubNone, "no hub in this run",
+		return "", true, msg.Refuse(errid.HubNone, "no hub in this run",
 			"the tool "+t.AgentName()+" asks the hub of the machine",
-			"start se mcp from the se binary, which starts the hub")), true)
+			"start se mcp from the se binary, which starts the hub")
 	}
 	p, err := s.Hub.Port(Instance)
 	if err != nil {
-		return result(cli.RefusedLine(err), true)
+		return "", true, err
 	}
 	var ms []msg.Message
 	err = resolve.Progress(s.Clock, report, func() (err error) {
@@ -241,55 +230,45 @@ func (s Server) call(t resolve.Tool, given map[string]any, report func(time.Dura
 		return err
 	})
 	if err != nil {
-		return result(cli.RefusedLine(err), true)
+		return "", true, err
 	}
-	refused := false
-	ms, more := cli.Fold(ms)
-	for _, m := range ms {
-		if v, ok := m.(*msg.Verdict); ok && cli.Warning(v) != "" { // the call went through: the text says why to take care (PS3.6 V2)
-			lines = append(lines, cli.Warning(v))
-			continue
-		}
-		if v, ok := m.(*msg.Verdict); ok && !v.Allow {
-			refused = true
-			lines = append(lines, cli.VerdictLine(v))
-			continue
-		}
-		if txt := cli.Show(m); txt != "" {
-			lines = append(lines, txt)
-		}
-	}
-	if more != "" {
-		lines = append(lines, more)
-	}
-	return result(strings.Join(lines, "\n"), refused)
-}
-
-// result is the result of a tools/call: the text, and whether it is a tool error (MCP: a refusal or a failure of
-// the tool is a result with isError, not a protocol error).
-func result(text string, isError bool) map[string]any {
-	return map[string]any{"content": []map[string]any{{"type": "text", "text": text}}, "isError": isError}
+	out, warnings, refusals := cli.Lines(ms)
+	return strings.Join(slices.Concat(lines, warnings, out, refusals), "\n"), len(refusals) > 0, nil
 }
 
 // Description gives the MCP description of a tool: its purpose, its help, and what it does for the agent.
 func Description(t resolve.Tool) string {
-	parts := []string{t.Purpose + "."}
+	out := t.Purpose + "."
 	if t.Help != "" {
-		parts = append(parts, t.Help)
+		out += " " + t.Help
 	}
 	if s := t.Places[resolve.PlaceTool]; s != "" {
-		parts = append(parts, "For the agent: "+s+".")
+		out += " For the agent: " + s + "."
 	}
-	return strings.Join(parts, " ")
+	return out
 }
 
-// key gives the args key of an input: its name with _ for - (RG1.2 L4).
-func key(in resolve.Input) string { return strings.ReplaceAll(in.Name, "-", "_") }
-
-// jsonTypes give the JSON schema type of each input type; any has none.
-func jsonTypes() map[string]string {
-	return map[string]string{"text": "string", "int": "integer", "number": "number", "bool": "boolean", "list": "array"}
+// kind is what an input type is in JSON: the type in the schema, the values that it takes, in words, and whether v is one.
+type kind struct {
+	schema, takes string
+	is            func(v any) bool
 }
+
+// kinds give the kind of each input type; any has none.
+func kinds() map[string]kind {
+	return map[string]kind{
+		"text":   {"string", "a text", is[string]},
+		"int":    {"integer", "a whole number", func(v any) bool { n, ok := v.(float64); return ok && n == math.Trunc(n) }},
+		"number": {"number", "a number", is[float64]},
+		"bool":   {"boolean", "true or false", is[bool]},
+		"list": {"array", "a list of texts", func(v any) bool {
+			l, ok := v.([]any)
+			return ok && !slices.ContainsFunc(l, func(x any) bool { return !is[string](x) })
+		}},
+	}
+}
+
+func is[T any](v any) bool { _, ok := v.(T); return ok }
 
 // Schema gives the MCP input schema of a tool, generated from its inputs (M2): one property per input, by its args
 // key, with its type, its values, its default and its help.
@@ -298,8 +277,8 @@ func Schema(t resolve.Tool) map[string]any {
 	var required []string
 	for _, in := range t.Inputs {
 		p := map[string]any{"description": in.Help}
-		if typ, ok := jsonTypes()[in.Type]; ok {
-			p["type"] = typ
+		if k, ok := kinds()[in.Type]; ok {
+			p["type"] = k.schema
 		}
 		if in.Type == "list" {
 			p["items"] = map[string]any{"type": "string"}
@@ -310,9 +289,9 @@ func Schema(t resolve.Tool) map[string]any {
 		if in.Default != nil {
 			p["default"] = in.Default
 		}
-		props[key(in)] = p
+		props[cli.Key(in)] = p
 		if in.Required {
-			required = append(required, key(in))
+			required = append(required, cli.Key(in))
 		}
 	}
 	s := map[string]any{"type": "object", "properties": props, "additionalProperties": false}
@@ -333,106 +312,52 @@ func Args(t resolve.Tool, given map[string]any) (map[string]any, []resolve.Corre
 	}
 	byKey := map[string]resolve.Input{}
 	for _, in := range t.Inputs {
-		byKey[key(in)] = in
+		byKey[cli.Key(in)] = in
 	}
-	names := slices.Sorted(maps.Keys(given))
 	keys := slices.Sorted(maps.Keys(byKey))
 	args := map[string]any{}
 	var fixes []resolve.Correction
-	for _, k := range names {
-		v := given[k]
-		in, ok := byKey[k]
-		if !ok {
-			found := resolve.Readings(k, keys)
-			if len(found) > 1 {
+	for _, k := range slices.Sorted(maps.Keys(given)) {
+		v, to := given[k], k
+		if _, ok := byKey[k]; !ok {
+			switch found := resolve.Readings(k, keys); len(found) {
+			case 0:
+				return nil, nil, bad(t.AgentName() + " has no input " + k)
+			case 1:
+				to = found[0]
+			default:
 				return nil, nil, bad(k + " " + resolve.Ambiguous(found) + "; write it in full")
 			}
-			if in, ok = byKey[first(found)]; !ok {
-				return nil, nil, bad(t.AgentName() + " has no input " + k)
+			if _, twice := given[to]; twice {
+				return nil, nil, bad(k + " and " + to + " are the same input")
 			}
-			if _, twice := given[key(in)]; twice {
-				return nil, nil, bad(k + " and " + key(in) + " are the same input")
+			fixes = append(fixes, resolve.Correction{From: k, To: to})
+		}
+		in := byKey[to]
+		if kind, ok := kinds()[in.Type]; ok && !kind.is(v) {
+			return nil, nil, bad(fmt.Sprintf("%s takes %s, not %v", to, kind.takes, v))
+		}
+		if in.Type == "text" && len(in.Values) > 0 {
+			s, fix, err := cli.Corrected(in, to, v.(string))
+			if err != nil {
+				return nil, nil, bad(to + " " + err.Error())
 			}
-			fixes = append(fixes, resolve.Correction{From: k, To: key(in)})
+			v, fixes = s, append(fixes, fix...)
 		}
-		if s, ok := v.(string); ok && in.Type == "text" && len(in.Values) > 0 {
-			switch found := resolve.Readings(s, in.Values); {
-			case len(found) > 1:
-				return nil, nil, bad(fmt.Sprintf("%s %q %s; write it in full", key(in), s, resolve.Ambiguous(found)))
-			case len(found) == 1 && found[0] != s:
-				fixes = append(fixes, resolve.Correction{Input: key(in), From: s, To: found[0]})
-				v = found[0]
-			}
+		if in.Type == "int" {
+			v = int(v.(float64))
 		}
-		v, err := value(in, v)
-		if err != nil {
-			return nil, nil, bad(key(in) + " " + err.Error())
-		}
-		args[key(in)] = v
+		args[to] = v
 	}
 	for _, in := range t.Inputs {
-		_, ok := args[key(in)]
-		switch {
-		case !ok && in.Default != nil:
-			args[key(in)] = in.Default
-		case !ok && in.Required:
-			return nil, nil, bad(t.AgentName() + " needs " + key(in))
+		if _, ok := args[cli.Key(in)]; ok {
+			continue
+		}
+		if in.Default != nil {
+			args[cli.Key(in)] = in.Default
+		} else if in.Required {
+			return nil, nil, bad(t.AgentName() + " needs " + cli.Key(in))
 		}
 	}
 	return args, fixes, nil
-}
-
-// first gives the first word, or "".
-func first(words []string) string {
-	if len(words) == 0 {
-		return ""
-	}
-	return words[0]
-}
-
-// value checks one argument against its input's type and values.
-func value(in resolve.Input, v any) (any, error) {
-	switch in.Type {
-	case "text":
-		s, ok := v.(string)
-		if !ok {
-			return nil, fmt.Errorf("takes a text, not %v", v)
-		}
-		if len(in.Values) > 0 && !slices.Contains(in.Values, s) {
-			return nil, fmt.Errorf("takes one of %s, not %q", strings.Join(in.Values, ", "), s)
-		}
-		return s, nil
-	case "int":
-		n, ok := v.(float64)
-		if !ok || n != math.Trunc(n) {
-			return nil, fmt.Errorf("takes a whole number, not %v", v)
-		}
-		return int(n), nil
-	case "number":
-		n, ok := v.(float64)
-		if !ok {
-			return nil, fmt.Errorf("takes a number, not %v", v)
-		}
-		return n, nil
-	case "bool":
-		b, ok := v.(bool)
-		if !ok {
-			return nil, fmt.Errorf("takes true or false, not %v", v)
-		}
-		return b, nil
-	case "list":
-		l, ok := v.([]any)
-		if ok {
-			for _, x := range l {
-				if _, ok = x.(string); !ok {
-					break
-				}
-			}
-		}
-		if !ok {
-			return nil, fmt.Errorf("takes a list of texts, not %v", v)
-		}
-		return l, nil
-	}
-	return v, nil
 }

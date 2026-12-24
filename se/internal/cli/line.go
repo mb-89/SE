@@ -185,27 +185,43 @@ func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
 		}
 		return refuse(stderr, err), true
 	}
+	out, warnings, refusals := Lines(ms)
+	for _, w := range warnings { // a warning is no result: standard error, exit unchanged (PS3.6 V3)
+		fmt.Fprintln(stderr, "se: "+w)
+	}
+	for _, s := range out {
+		fmt.Fprintln(stdout, s)
+	}
+	for _, r := range refusals {
+		fmt.Fprintln(stderr, r)
+	}
+	if len(refusals) > 0 {
+		return Refusal.exit(), true
+	}
+	return 0, true
+}
+
+// Lines gives what the answers of a request say: the lines of the result, the warnings of the verdicts that let the call through,
+// and the lines of those that refuse it. The shell, the tools of the agent and the typed commands show the same.
+func Lines(ms []msg.Message) (out, warnings, refusals []string) {
 	if len(ms) == 0 { // a list with nothing in it
-		fmt.Fprintln(stdout, "none")
+		return []string{"none"}, nil, nil
 	}
 	ms, more := Fold(ms)
 	for _, m := range ms {
-		if v, ok := m.(*msg.Verdict); ok && Warning(v) != "" { // a warning is no result: standard error, exit unchanged (PS3.6 V3)
-			fmt.Fprintln(stderr, "se: "+Warning(v))
-			continue
-		}
-		if v, ok := m.(*msg.Verdict); ok && !v.Allow {
-			fmt.Fprintln(stderr, VerdictLine(v))
-			return Refusal.exit(), true
-		}
-		if s := Show(m); s != "" {
-			fmt.Fprintln(stdout, s)
+		v, _ := m.(*msg.Verdict)
+		if w := Warning(v); w != "" {
+			warnings = append(warnings, w)
+		} else if v != nil && !v.Allow {
+			refusals = append(refusals, VerdictLine(v))
+		} else if s := Show(m); s != "" {
+			out = append(out, s)
 		}
 	}
 	if more != "" {
-		fmt.Fprintln(stdout, more)
+		out = append(out, more)
 	}
-	return 0, true
+	return out, warnings, refusals
 }
 
 // Fold takes the levels of the rules that nobody set out of a list of settings that has other ones too: there is one for each rule, and
@@ -445,12 +461,12 @@ func parse(t resolve.Tool, words []string, src *Input) (map[string]any, []resolv
 			if at < 0 {
 				return nil, nil, bad("se " + t.Name + " has no input " + w)
 			}
-			args[key(t.Inputs[at])] = flag
+			args[Key(t.Inputs[at])] = flag
 			continue
 		}
 		in := t.Inputs[at]
 		if in.Type == "bool" {
-			args[key(in)] = true
+			args[Key(in)] = true
 			continue
 		}
 		if i+1 >= len(words) {
@@ -468,12 +484,12 @@ func parse(t resolve.Tool, words []string, src *Input) (map[string]any, []resolv
 				last = w
 			}
 		}
-		v, fix, err := corrected(in, w, word)
+		v, fix, err := Corrected(in, w, word)
 		if err != nil {
 			return nil, nil, bad(w + " " + err.Error())
 		}
 		fixes = append(fixes, fix...)
-		args[key(in)] = v
+		args[Key(in)] = v
 	}
 	for i, in := range pos {
 		if len(loose) == 0 {
@@ -491,25 +507,25 @@ func parse(t resolve.Tool, words []string, src *Input) (map[string]any, []resolv
 			word = strings.Join(append([]string{word}, loose...), " ")
 			loose = nil
 		}
-		v, fix, err := corrected(in, "<"+in.Name+">", word)
+		v, fix, err := Corrected(in, "<"+in.Name+">", word)
 		if err != nil {
 			return nil, nil, bad("<" + in.Name + "> " + err.Error())
 		}
 		fixes = append(fixes, fix...)
-		args[key(in)] = v
+		args[Key(in)] = v
 	}
 	if len(loose) > 0 {
 		return nil, nil, bad("se " + t.Name + " does not take " + strings.Join(loose, " "))
 	}
 	for _, in := range t.Inputs {
-		_, given := args[key(in)]
+		_, given := args[Key(in)]
 		switch {
 		case !given && in.Default != nil:
-			args[key(in)] = in.Default
+			args[Key(in)] = in.Default
 		case !given && in.Required:
 			return nil, nil, bad("se " + t.Name + " needs <" + in.Name + ">")
 		case given && in.Path && src != nil && src.Path != nil:
-			args[key(in)] = src.Path(args[key(in)].(string))
+			args[Key(in)] = src.Path(args[Key(in)].(string))
 		}
 	}
 	return args, fixes, nil
@@ -530,9 +546,9 @@ func flags(t resolve.Tool) []string {
 	return out
 }
 
-// corrected reads a word as the input's value, and first corrects it to one of the input's values (RG1.4): one
+// Corrected reads a word as the input's value, and first corrects it to one of the input's values (RG1.4): one
 // certain reading is taken, two or more are refused, none leaves the word to value.
-func corrected(in resolve.Input, label, word string) (any, []resolve.Correction, error) {
+func Corrected(in resolve.Input, label, word string) (any, []resolve.Correction, error) {
 	var fixes []resolve.Correction
 	if len(in.Values) > 0 {
 		switch found := resolve.Readings(word, in.Values); {
@@ -547,8 +563,8 @@ func corrected(in resolve.Input, label, word string) (any, []resolve.Correction,
 	return v, fixes, err
 }
 
-// key gives the args key of an input: its name with _ for -.
-func key(in resolve.Input) string { return strings.ReplaceAll(in.Name, "-", "_") }
+// Key gives the args key of an input: its name with _ for -.
+func Key(in resolve.Input) string { return strings.ReplaceAll(in.Name, "-", "_") }
 
 // value reads a word as the input's type and checks it against the input's values.
 func value(in resolve.Input, word string) (any, error) {
@@ -721,14 +737,8 @@ const (
 // them are not known for a moment: it waits for them, and shows ? only for what nobody can say.
 func (l Line) workState(p sio.HubPort, stderr io.Writer) (sio.Value, *msg.State, error) {
 	read := func() (sio.Value, *msg.State, error) {
-		s := &msg.State{Values: map[string]any{}}
 		v, err := p.Read(tally.Name)
-		for _, m := range v.Messages {
-			if st, ok := m.(*msg.State); ok {
-				s = st
-			}
-		}
-		return v, s, err
+		return v, cmp.Or(tally.StateOf(v), &msg.State{Values: map[string]any{}}), err
 	}
 	v, s, err := read()
 	// With no value the part that writes it does not run, and the hub has waited for it: the checks would not answer either.
@@ -1019,7 +1029,7 @@ func badFilter(f string, err error) *msg.Refusal {
 	return r
 }
 
-// Show gives an answer as the shell prints it; the MCP tools give the same text.
+// Show gives one message of an answer as the shell prints it.
 func Show(m msg.Message) string {
 	switch a := m.(type) {
 	case *msg.Answer:
