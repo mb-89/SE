@@ -117,3 +117,26 @@ func steps(f sio.Files, m *process.Model) []Step {
 	}
 	return out
 }
+
+// Work gives the steps as the Work queue's derivation takes them.
+func Work(model []Step) []wstate.Step {
+	out := make([]wstate.Step, len(model))
+	for i, s := range model {
+		out[i] = s.Step
+	}
+	return out
+}
+
+// States gives the steps of the process, and what the Work queue derives of each from the checkpoints in g and the files now (WQ1.1). g nil
+// is a project that is not SE's: it has no checkpoints. With an error the steps are there when they could be read.
+func States(x sio.IO, g wstate.Git) ([]Step, wstate.States, error) {
+	model, err := Model(x.Files, x.VCS)
+	if err != nil {
+		return nil, wstate.States{}, err
+	}
+	st, err := wstate.Read(Work(model), g, x.Files)
+	if err != nil {
+		return model, wstate.States{}, err
+	}
+	return model, st, nil
+}

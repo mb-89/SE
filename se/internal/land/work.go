@@ -11,7 +11,6 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/state"
-	"se/internal/state/session"
 	"se/internal/testsel"
 )
 
@@ -44,7 +43,7 @@ func PushWork(x sio.IO, schema state.Schema, bump string) cli.Answer {
 		return cli.Refuse(errid.VcBranchDefault, "on "+main+": the version rises on a work branch only", "git switch -c <name>, then se push --bump "+bump)
 	}
 	if remote == "" {
-		return cli.Refuse(errid.LandRemoteNone, "the project has no remote: the work is committed on this machine only", session.RemoteOffer)
+		return cli.Refuse(errid.LandRemoteNone, "the project has no remote: the work is committed on this machine only", state.RemoteOffer)
 	}
 	head, err := x.VCS.Head("HEAD")
 	if err != nil {

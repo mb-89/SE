@@ -38,21 +38,16 @@ type Status struct {
 // ReadStatus reads the project state. A foreign project has no state: SE starts from nothing there (F13). A trailer that names a step
 // the model does not know is not counted, and Found holds the warning finding that names it. It writes nothing.
 func ReadStatus(x sio.IO) (Status, error) {
-	model, err := state.Model(x.Files, x.VCS)
-	if err != nil {
-		return Status{}, err
-	}
-	st := Status{Model: model}
+	var st Status
 	var g sio.VersionControl
 	if state.Mode(x) == "SE" {
 		g, st.Flow = x.VCS, wstate.HasFlow(x.Files)
 	}
-	ws, err := wstate.Read(workSteps(model), g, x.Files)
-	if err != nil {
+	var err error
+	if st.Model, st.States, err = state.States(x, g); err != nil {
 		return st, err
 	}
-	st.States = ws
-	if next, ok := state.Find(model, ws.Next); ok && !st.Flow {
+	if next, ok := state.Find(st.Model, st.States.Next); ok && !st.Flow {
 		st.Next = &next
 	}
 	st.Size = process.SizeOf(x.Files, x.VCS)
@@ -64,7 +59,7 @@ func ReadStatus(x sio.IO) (Status, error) {
 		if err != nil {
 			return st, err
 		}
-		for _, s := range model {
+		for _, s := range st.Model {
 			if mine := slices.DeleteFunc(slices.Clone(ps), func(p string) bool { return !s.Owned(p) }); len(mine) > 0 {
 				st.Open, st.Changed[s.ID] = append(st.Open, s.ID), mine
 			}
@@ -82,23 +77,14 @@ func ReadStatus(x sio.IO) (Status, error) {
 		cause, fix := u.Said()
 		st.Local = cause + "; remedy: " + fix
 	}
-	st.Found = append([]api.Finding{unknownFinding(ws.Strange)}, outputFindings(st)...)
+	st.Found = append([]api.Finding{unknownFinding(st.Strange)}, outputFindings(st)...)
 	return st, nil
-}
-
-// workSteps gives the steps as the Work queue's derivation takes them.
-func workSteps(model []state.Step) []wstate.Step {
-	out := make([]wstate.Step, len(model))
-	for i, s := range model {
-		out[i] = s.Step
-	}
-	return out
 }
 
 // Inputs gives the inputs of step s and the hash that its checkpoint records as SE-Inputs (WQ1.1: the Work queue's
 // InputHash, which covers the step's definition hash too).
 func Inputs(f sio.Files, model []state.Step, s state.Step) (paths []string, hash string, err error) {
-	return wstate.InputHash(workSteps(model), s.Step, f)
+	return wstate.InputHash(state.Work(model), s.Step, f)
 }
 
 // held says whether HEAD holds an owned path of the step (C42).

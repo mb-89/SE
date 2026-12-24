@@ -11,7 +11,6 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/state"
-	"se/internal/state/session"
 )
 
 // pushCard is se push in a project that se-flow manages. It checks the merge of the card's branch with the remote's
@@ -24,7 +23,7 @@ func pushCard(x sio.IO, schema state.Schema, work, main, remote, bump string) cl
 			state.ToCard+", then se push")
 
 	case remote == "":
-		return cli.Refuse(errid.LandRemoteNone, "the project has no remote: the work is committed on this machine only", session.RemoteOffer)
+		return cli.Refuse(errid.LandRemoteNone, "the project has no remote: the work is committed on this machine only", state.RemoteOffer)
 	}
 	unread := func(branch string, err error) cli.Answer {
 		return cli.Refuse(errid.LandRemoteSilent, "cannot read "+branch+" of "+remote+" ("+gitwords.Line(err)+")", "make it answer, then se push")

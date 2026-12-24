@@ -23,9 +23,6 @@ import (
 	wstate "se/internal/work/state"
 )
 
-// RemoteOffer says how the person puts the project on a server: SE needs none, and makes none by itself.
-const RemoteOffer = "to keep a copy on GitHub: gh repo create --private --source . --remote origin; or git remote add origin <address>; then se push"
-
 // Starter writes the files of another element that an SE project lacks, in the project's folder, and gives the
 // paths it wrote (CR-8 H2; none since Vale went, CR-13 #829).
 type Starter func(f sio.Files) ([]string, error)
@@ -126,7 +123,7 @@ func Make(x sio.IO, name string, here bool, goal string, starters ...Starter) cl
 		where, next = "in the new folder "+name, "; next: cd "+name
 	}
 	a := cli.Result("new SE project " + name + " " + where + ": " + strings.Join(paths, ", ") + ", first commit " + id[:min(7, len(id))] +
-		next + says + "\n" + Choice(fs, g) + "\nThe work stays on this machine; " + RemoteOffer)
+		next + says + "\n" + Choice(fs, g) + "\nThe work stays on this machine; " + state.RemoteOffer)
 	if !here && state.InRepo(x.VCS) {
 		a = a.Warn(name+" is a repository inside this one, which does not hold its files", "add "+name+"/ to .gitignore here, or move it out")
 	}

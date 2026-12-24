@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"encoding/json"
 	"se/internal/state"
+	"se/internal/state/machinery"
 	"slices"
 	"strings"
 
@@ -47,7 +48,7 @@ func Start(x sio.IO, schema state.Schema, ev sio.Event) cli.Answer {
 		}
 		return a
 	}
-	lines, own := Machinery(x)
+	lines, own := machinery.Check(x)
 	lines = append(lines, shell...)
 	if cause, fix, ok := OnDefault(x.VCS); ok { // the sentinel tells it only with the commit, and se push takes none from there
 		lines = append(lines, cause+": before the first commit, "+fix)
@@ -138,25 +139,6 @@ func agentShell(x sio.IO) []string {
 	}
 	return []string{"critical: se does not run in the agent's shell (not on its PATH); remedy: add " + bin + " to the PATH"}
 }
-
-// Machinery checks SE's own machinery (C25 use 3): the installation against its lockfile and the shell door in each
-// harness (C01 installed.verify). It gives the critical lines, said before everything, and the finding chk-043 that
-// keeps them, or the closed finding when the check passes.
-func Machinery(x sio.IO) ([]string, api.Finding) {
-	causes := install.Verify(x)
-	if len(causes) == 0 {
-		return nil, api.Closed(machineryRule, "installed SE")
-	}
-	var lines []string
-	for _, c := range causes {
-		lines = append(lines, "critical: "+c+"; remedy: RUNME setup repair")
-	}
-	return lines, api.Finding{Rule: machineryRule, Path: "installed SE", Severity: "critical",
-		Cause: strings.Join(causes, "; "), Remedy: "RUNME setup repair"}
-}
-
-// machineryRule is SE's rule of its own machinery not in force (C05 chk-043).
-const machineryRule = string(errid.SetupBroken)
 
 // osSuite runs the OS door's suite (E7) on an operating system the installed release was not tested on and gives
 // its finding chk-044 (C25 use 4, F40); none on a tested one, when its result is kept (E6 keeps the finding), or

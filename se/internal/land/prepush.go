@@ -14,7 +14,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/state"
-	"se/internal/state/session"
+	"se/internal/state/machinery"
 )
 
 // `se pre-push` (PS3.3) says before a push by hand what se push would say: the findings that stop it, and what the private
@@ -288,7 +288,7 @@ func counts(fs []checks.Finding) string {
 // Machinery looks at the installed SE now, not only at the start of a session, and keeps what it finds (F10.b): a push
 // stops while a file of SE was changed or is gone.
 func Machinery(x sio.IO) error {
-	_, f := session.Machinery(x)
+	_, f := machinery.Check(x)
 	return checks.Apply(x, []checks.Finding{f})
 }
 

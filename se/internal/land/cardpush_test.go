@@ -11,7 +11,6 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/vcs"
 	"se/internal/state"
-	"se/internal/state/session"
 	"se/internal/testkit/faults"
 )
 
@@ -110,7 +109,7 @@ func TestWhereAPushGoes(t *testing.T) {
 			put(t, tree, g, state.FlowTool, "the flow tool\n")
 			mustDo(t, g.CheckoutNew("work/12"))
 			return &clone{x, tree, g, &vcs.Bare{}}
-		}, nil, false, "the project has no remote", session.RemoteOffer},
+		}, nil, false, "the project has no remote", state.RemoteOffer},
 		"main":                      {onMain, nil, true, "pushed ", " to origin/main: no open error\norigin/main holds every commit of main; you are on main; every file is committed"},
 		"main, to an empty remote":  {onMain, func(_ *testing.T, c *clone) { delete(c.at.Refs, "main"); c.g.DropRef("origin/main") }, true, "pushed ", done},
 		"main with no news":         {onMain, again, true, "nothing to push\n", done},
@@ -122,7 +121,7 @@ func TestWhereAPushGoes(t *testing.T) {
 			x, tree, g := world(t)
 			mustDo(t, g.Checkout("main"))
 			return &clone{x, tree, g, &vcs.Bare{}}
-		}, nil, false, "the project has no remote", session.RemoteOffer},
+		}, nil, false, "the project has no remote", state.RemoteOffer},
 	} {
 		w := c.from(t)
 		if c.does != nil {

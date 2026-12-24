@@ -76,6 +76,13 @@ const (
 	HandIn = "hand the card in with the flow's push: the tool mcp__flow__push, or node " + FlowTool + " push <card> <file>"
 )
 
+// NameDefault is the first half of the remedy where no default branch is known. Git's setting counts for a branch that is
+// here.
+const NameDefault = "name a branch that is here with git config init.defaultBranch <branch> (git fetch origin <branch>:<branch> brings one)"
+
+// RemoteOffer says how the person puts the project on a server: SE needs none, and makes none by itself.
+const RemoteOffer = "to keep a copy on GitHub: gh repo create --private --source . --remote origin; or git remote add origin <address>; then se push"
+
 // NewRemedy is the se new that makes the place of a call outside an SE project one (CR-9 K1 to K3): in a
 // repository se new with no name adds SE's missing files to it; with no repository se new <name> makes a new one.
 func NewRemedy(g sio.VersionControl) string {

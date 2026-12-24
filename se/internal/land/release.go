@@ -22,7 +22,6 @@ import (
 	"se/internal/learn"
 	"se/internal/private"
 	"se/internal/state"
-	"se/internal/state/session"
 	"se/internal/testsel"
 	wstate "se/internal/work/state"
 )
@@ -52,7 +51,7 @@ func Release(x sio.IO, schema state.Schema, t cli.Term) cli.Answer {
 	}
 	main, remote, err := x.VCS.DefaultBranch()
 	if err != nil {
-		return cli.Refuse(errid.VcDefaultNone, gitwords.Line(err), session.NameDefault+", then se release")
+		return cli.Refuse(errid.VcDefaultNone, gitwords.Line(err), state.NameDefault+", then se release")
 	}
 	branch, err := ofProject(state.Read(x, schema, ""), schema, "release.branch")
 	if err != nil {
@@ -412,7 +411,7 @@ func unkept(x sio.IO, untracked []string) ([]string, error) {
 	if len(untracked) == 0 {
 		return nil, nil
 	}
-	st, err := session.ReadStatus(x)
+	_, st, err := state.States(x, x.VCS)
 	if err != nil {
 		return nil, err
 	}

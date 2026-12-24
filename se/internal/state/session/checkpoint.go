@@ -325,10 +325,6 @@ func stepFor(x sio.IO, id, again string) ([]state.Step, state.Step, *cli.Answer)
 	return model, step, nil
 }
 
-// NameDefault is the first half of the remedy where no default branch is known. Git's setting counts for a branch that is
-// here.
-const NameDefault = "name a branch that is here with git config init.defaultBranch <branch> (git fetch origin <branch>:<branch> brings one)"
-
 // OnDefault gives the cause of the refusal of an E2 commit that is not on a work branch (C02 error 4): only E8
 // writes the default branch, or the merge of the flow in a project that se-flow manages. A commit with no branch checked out, or with no default branch known, is refused as
 // well, as se push refuses it. The one exception is the first commit of a new project, in a repository with no
@@ -348,7 +344,7 @@ func OnDefault(g sio.VersionControl) (cause, fix string, ok bool) {
 	def, remote, err := g.DefaultBranch()
 	switch {
 	case err != nil:
-		return gitwords.Line(err), NameDefault, true
+		return gitwords.Line(err), state.NameDefault, true
 	case remote == "" && cur == def:
 		return "", "", false // no remote: nobody else works on it, so the default branch is the work branch
 	case cur == def:

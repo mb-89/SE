@@ -62,6 +62,7 @@ imports:
     - internal/settings
     - internal/state
     - internal/state/githook
+    - internal/state/machinery
     - internal/vc
     - internal/work
     - internal/work/state

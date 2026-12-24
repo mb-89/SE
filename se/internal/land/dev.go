@@ -18,7 +18,6 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/state"
-	"se/internal/state/session"
 	"se/internal/testsel"
 )
 
@@ -54,7 +53,7 @@ func push(x sio.IO, schema state.Schema, bump string) cli.Answer {
 	flow, no := state.Flow(x.VCS)
 	switch {
 	case err != nil:
-		return cli.Refuse(errid.VcDefaultNone, gitwords.Line(err), session.NameDefault+", then se push")
+		return cli.Refuse(errid.VcDefaultNone, gitwords.Line(err), state.NameDefault+", then se push")
 	case no != nil:
 		return noFlow(no)
 	case flow:
