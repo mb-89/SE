@@ -304,6 +304,25 @@ func TestReleaseIgnoresTheChat(t *testing.T) {
 	}
 }
 
+// A project whose settings do not read has no release: on the default alone it would go to the branch release, and the project may
+// name another one.
+//
+// serves: F15
+func TestNoReleaseOnSettingsThatDoNotRead(t *testing.T) {
+	x, tree, g, _ := releaseWorld(t)
+	commit(t, tree, g, "notes/a.txt", "feat: a")
+	_ = tree.Seed("se.yaml", []byte("release: [\n"))
+	if _, err := g.Commit("setting", nil, []string{"se.yaml"}); err != nil {
+		t.Fatal(err)
+	}
+	was, _ := g.Head("release")
+	a, out := release(x, "y\n")
+	if now, _ := g.Head("release"); a.Kind != cli.Refusal || out != "" || now.ID != was.ID ||
+		!strings.HasPrefix(a.Note.Cause, "cannot read the settings of the project (") {
+		t.Fatalf("got %+v\n%q; release was %s, is %s", a, out, was.ID, now.ID)
+	}
+}
+
 // C32 use 5 (F15, F25): a release stopped by failed suite-only tests logs them as suite-only=<ids>, which E9 reads
 // for the overhaul; other failed tests are not named there.
 func TestSuiteOnlyFailed(t *testing.T) {

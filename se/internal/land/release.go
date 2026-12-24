@@ -50,7 +50,10 @@ func Release(x sio.IO, schema state.Schema, t cli.Term) cli.Answer {
 	if err != nil {
 		return cli.Refuse(errid.VcDefaultNone, vcs.Line(err), state.NameDefault+", then se release")
 	}
-	v, _ := state.Read(x, schema, "").Get("release.branch")
+	v, err := state.Read(x, schema, "").Get("release.branch")
+	if _, known := schema["release.branch"]; known && err != nil { // the default alone could be another branch than the project's
+		return cli.Refuse(errid.SettingsFileUnreadable, "cannot read the settings of the project ("+err.Error()+")", "repair what the cause names, then se release")
+	}
 	branch, _ := v.Value.(string)
 	return inTree(x, "se release", func() cli.Answer { return toRelease(x, schema, t, main, branch, remote) })
 }
