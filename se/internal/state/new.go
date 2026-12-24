@@ -15,7 +15,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/releases"
-	"se/internal/io/vcs"
+	"se/internal/io/vcs/gitwords"
 	"se/internal/keep"
 	"se/internal/process"
 	"se/internal/resolve"
@@ -187,7 +187,7 @@ func here(x sio.IO, t cli.Term, yes bool, starters []Starter) cli.Answer {
 			return cli.Fail(errid.StateRead, "cannot read the settings of the project ("+err.Error()+")", "se new again")
 		}
 		if docs, err = documents(x); err != nil {
-			return cli.Fail(errid.VcGit, "cannot list the files of the project ("+vcs.Line(err)+")", "se new again")
+			return cli.Fail(errid.VcGit, "cannot list the files of the project ("+gitwords.Line(err)+")", "se new again")
 		}
 	}
 	moves, silent := move(x, docs, false)
@@ -304,7 +304,7 @@ func projectName(x sio.IO) string {
 	if rel, err := x.Files.Rel(x.Dir); err == nil && rel != "." {
 		top = strings.TrimSuffix(top, "/"+rel)
 	}
-	common, linked := vcs.Common(top, x.Files.Read)
+	common, linked := gitwords.Common(top, x.Files.Read)
 	if !linked {
 		return path.Base(top)
 	}

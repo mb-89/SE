@@ -14,6 +14,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/keep"
+	"se/internal/resolve/spelling"
 )
 
 const (
@@ -95,7 +96,7 @@ func parseRaid(x sio.IO, args []string) (kind, text string, fields []field, a cl
 		return refuse("se raid add needs a type and an entry")
 	}
 	if prefix(args[0]) == "" {
-		near := cli.Closest(args[0], []string{"assumption", "dependency", "issue", "risk"})
+		near := spelling.Closest(args[0], []string{"assumption", "dependency", "issue", "risk"})
 		return "", "", nil, cli.Refuse(errid.LearnRaidEntry, "se raid adds no "+args[0], "use "+strings.Join(near, " or "))
 	}
 	keys := map[string]string{"--p": "probability", "--i": "impact", "--tripwire": "tripwire", "--fallback": "fallback", "--source": "from", "--check": "check"}
@@ -177,7 +178,7 @@ func closeRaid(x sio.IO, args []string) cli.Answer {
 		if len(ids) == 0 {
 			return cli.Refuse(errid.LearnRaidUnknown, "no entry "+id+" in "+raidFolder+"/", "add it with se raid add")
 		}
-		return cli.Refuse(errid.LearnRaidUnknown, "no entry "+id+" in "+raidFolder+"/", "use "+strings.Join(cli.Closest(id, ids), " or "))
+		return cli.Refuse(errid.LearnRaidUnknown, "no entry "+id+" in "+raidFolder+"/", "use "+strings.Join(spelling.Closest(id, ids), " or "))
 	}
 	if entries[i].Closed {
 		return cli.Refuse(errid.LearnRaidClosed, id+" is closed already", "nothing to do")

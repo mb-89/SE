@@ -1,28 +1,46 @@
-# What went before the overhaul
+# What went before the overhaul, and came back
 
-**Bottom line.** Ten features are out of SE, each in a commit of its own. To take one back, revert its commit. The words of the requirements and
-stories are unchanged. The owner decides for each: the words follow, or the feature comes back.
+**Bottom line.** Ten features were out of SE. The owner said no to that, so all ten are back, each in a commit of its own on `provisional/features-back`.
+The words of the requirements and stories hold again. To take one out, revert its commit. Nothing of the ten is left out, but one ability of
+feature 3: SE takes no project back to an older SE. The owner does not need older versions.
 
 ## The ten
 
-The numbers are those of the first version of `features.md`, as the commits have them. The commits are "Gone, <number> of 12".
+The numbers are those of the first version of `features.md`. The commits are "Back, <number> of 12".
 
-| Number | Feature | What the owner sees | Taken back with |
-|---|---|---|---|
-| 1 | Table of old refusals | Nothing | Its commit |
-| 2 | Scripts and records of the old plan | A push checks the trace in place of the plan | Its commit |
-| 3 | Moving a project to a newer SE | An old project opens as it is; an old setting is a finding | Its commit |
-| 5 | Principles measured by a command | The overhaul has no chapter on the principles | Its commit |
-| 6 | Notes in an artifact | Nothing: no program used it | Its commit; tried once, two small conflicts |
-| 7 | Risks by a command | A risk is a file in `raid/`, written by hand | Two commits, the second part first |
-| 8 | Late ideas by a command | A late idea is a note or an issue | Its commit |
-| 10 | Named values | A value in several documents is changed in each | Its commit |
-| 11 | Benchmark of SE | No numbers of SE on whether SE helps | Two commits, the second part first |
-| 12, in part | Smaller review of a late change | A changed chapter is reviewed as a whole | Its commit |
+| Number | Feature | Commit | What the owner sees again | To take it out again |
+|---|---|---|---|---|
+| 1 | Table of old refusals | 34dccee5e | Nothing | Revert |
+| 2 | Scripts and records of the old plan | 9b9c35e01 | A push that changes the old plan checks it, in 4 seconds | Revert |
+| 3 | Moving a project to a newer SE | 7029b79d6 | `se new` brings an old project along. Its settings change only in your own terminal or by `/se:cfg renew` | Revert |
+| 5 | Principles measured by a command | c34ddc264 | The overhaul has its chapter on the principles | Revert |
+| 6 | Notes in an artifact | df5d73d03 | Nothing yet: no program uses it before #2662 | Revert |
+| 7 | Risks by a command | a3514b1c6 | `se raid` writes the files in `raid/` | Revert |
+| 8 | Late ideas by a command | 54c5df269 | `se change` keeps a late idea as a change request in Git | Revert; five lists need a hand |
+| 10 | Named values | 944234586 | A value in several documents is changed in one place | Revert; two lists need a hand |
+| 11 | Benchmark of SE | 888f61a64 | Story 9 names the benchmark again. No command starts it before #2632 | Revert; two lists need a hand |
+| 12, in part | Smaller review of a late change | 57b897d6a | A late change in a chapter gets a small review, not a whole one | 8 needs it: take 8 out first |
 
-A command that is gone says what to do in its place. The one list for this is `se/internal/cli/gone.go`.
+Each revert was tried alone. The lists are those of `se/internal/app/testdata/pending.yaml`, of the modules and of the commands. 7 and 8 share one function,
+in the commit dbe453ae0; it stays while one of them does. After a revert, renew the generated files: run the test that is red with
+`se test --update <test>`.
 
-After a feature came back, the generated files are written anew: run the test that is red with `se test --update <test>`.
+## Where something had come in its place
+
+One way is kept in each case.
+
+| Number | Kept | Not kept |
+|---|---|---|
+| 2 | `ch6/i2/trace.py` writes the trace, as the flow tool needs it | `tools/requirements.py`, a second copy |
+| 2 | The pages that the scripts write stand not in Git: `ch6/i2/integration.md`, `red.md` and `verification.md`, `prelim/plan.md` and `reuse.md`, and the picture of the schedule | The copies in Git |
+| 2 | `ch6/i2/plan.md` with the table that a test reads | The whole page. `plan67.py` stops with an error, now as before it went |
+| 3 | An old setting is known by the name of its rule | The old rule numbers |
+| 7 | One file for each entry in `raid/` | The one file `docs/raid.md` |
+| 8 | A late idea is a change request | A late idea as a note, or as an issue |
+| 11 | The advice to run or to skip stands in the issue that asks for a run | A second page for it |
+| 12 | The small review of a late change | Always the whole chapter |
+
+A command that is gone says what to do in its place. The one list for this is `se/internal/cli/gone.go`; only `config` is on it now.
 
 ## Code that only tests called
 
@@ -37,32 +55,3 @@ No program called these parts, so nobody sees a change. The commits are on `prov
 
 One part stays in the code though only tests call it: four functions of `internal/vc`, with which work goes on after a stop. The open issue on
 rewriting version control (#2804) decides.
-
-## Sentences that no longer hold
-
-| Where | The sentence, or what of it | Since |
-|---|---|---|
-| Q6 | "SE shall bring every SE project to that version without manual migration" | 3 |
-| IT6 in `ch6/i2/integration.yaml` | "after the upgrade, se.yaml records 0.4.1" | 3 |
-| `PRINCIPLES.md` | "the overhaul checks them", and "The overhaul reports ..." in all but the last principle | 5 |
-| F54.b, with its test | "in one private notes artifact per project where the harness offers artifacts"; "a retro on another machine collects it" | 6 |
-| IF1 | "SE keeps notes in a session artifact where the harness offers one" | 6 |
-| Story 7, UC9 | "in a notes artifact" | 6 |
-| F37.a, F37.g | "record it as a change request at once"; "keeps its change request, closed or open" | 8 |
-| F37.f | "name each chapter the traces do not reach, and ask the person" | 8 |
-| Story 3.2 | Each line with CR-4, and "the agent writes the CR" | 8 |
-| UC11 | "the change request stays"; the two failures | 8 |
-| Chapters 6 and 7 in `se/process/chapters` | "a gap is a change request"; "a change request (story 3.2)" | 8 |
-| F63 | All of it | 10 |
-| C11 | "every other value is stored as its derivation from named values (F63)" | 10 |
-| F55, IF7, UC13 | All of each | 11 |
-| Q1 | Its proof by benchmark runs; the goal stays | 11 |
-| F22.g | "Where the benchmark component is installed, ..." | 11 |
-| IF4.c, IT22 | "the benchmark ask" | 11 |
-| Story 9 | "Run the benchmark on 0.4.0?" and each line with `benchmark` | 11 |
-| `RULES.md` | "SE and its benchmark" | 11 |
-| F37.e, F61.f | "give each gate it crosses a delta review"; "a late change gets a delta review" | 12 |
-| Story 3.2, UC11 | "a delta review"; "only what changed since the last review there" | 12 |
-| Chapters 5 and 6 in `se/process/chapters` | The tools `facets.py`, `dl55.py`, `trace56.py` and `plan67.py` | 2 |
-
-F63, C11, F55 and IF7 have no test any more. They stand with that reason in `se/internal/checks/own_test.go`.

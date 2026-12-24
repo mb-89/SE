@@ -9,7 +9,7 @@ import (
 	"se/internal/testkit/hubkit"
 )
 
-// The contract tests of findings/sentinel for its writer, the instance checks (verification.md, CK1.1).
+// The contract tests of findings/sentinel for its writer, the instance checks (CK1.1).
 
 // publish writes fs as findings/sentinel, as change does.
 func publish(p sio.HubPort, fs []msg.Finding) error {

@@ -3,12 +3,11 @@
 **Preliminary.** Everything in this folder was written without the walk with the person. It is a starting point for
 chapters 5.6, 6 and 7, not a decision. Those chapters replace it, and anything here may be dropped or rewritten.
 
-- [plan.yaml](plan.yaml): the work packages, one card each (the source). [plan.md](plan.md) and
-  [schedule.svg](schedule.svg) are generated from it by [plan.py](plan.py), which also checks the cards and the
-  coverage of the requirements and the 5.4 decisions.
+- [plan.yaml](plan.yaml): the work packages, one card each. [plan.py](plan.py) checks the cards and the coverage of the requirements and the 5.4
+  decisions, and writes the page `plan.md` and the picture `schedule.svg`. Neither stands in Git.
 - [reuse.yaml](reuse.yaml): what each package builds on in quackitect v1 to v5, the old SE components and iteration 1's
-  `se/`. It has the open points where the earlier code chose differently. [reuse.md](reuse.md) and the "Builds on"
-  section of every design input are generated from it by [reuse.py](reuse.py). The plan holds no time estimates
+  `se/`. It has the open points where the earlier code chose differently. [reuse.py](reuse.py) writes `reuse.md`, which stands not in Git, and
+  the "Builds on" section of every design input from it. The plan holds no time estimates
   (DEC-U26); work packages are measured, and the times stay private.
 - [design-input/](design-input/): design input for the packages whose design could be settled without the walk; each lists its open points. Spikes have the spike
   shape of step 5.2 (claim, prediction, what refutes it, budget). Every other package has the design input shape below.

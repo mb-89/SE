@@ -1,11 +1,11 @@
 package app
 
 import (
+	"se/internal/api/phrase"
 	sio "se/internal/io"
 	"strings"
 	"testing"
 
-	"se/internal/api"
 	"se/internal/pages/data"
 )
 
@@ -38,7 +38,7 @@ func TestCockpitWithoutOrigin(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := data.CockpitLink(repo); got != api.Cockpit {
-		t.Errorf("the link: %q; want %q", got, api.Cockpit)
+	if got := data.CockpitLink(repo); got != phrase.Cockpit {
+		t.Errorf("the link: %q; want %q", got, phrase.Cockpit)
 	}
 }

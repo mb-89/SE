@@ -65,16 +65,6 @@ func TestRefusalLineHasID(t *testing.T) {
 	}
 }
 
-// Finding 58 of the prose review: a close name is named, a far one is not.
-func TestNear(t *testing.T) {
-	names := []string{".gitignore", "goals.md", "se.yaml"}
-	for name, want := range map[string]string{"goal.md": "goals.md", "se.yam": "se.yaml", "nofile.md": "", "x": ""} {
-		if got := strings.Join(Near(name, names), " "); got != want {
-			t.Errorf("%s: %q, want %q", name, got, want)
-		}
-	}
-}
-
 // C43 use 7: the stand-in before the build answers "se: not implemented: <command>", exit 3 (chapter 7).
 func TestStub(t *testing.T) {
 	var out, errb strings.Builder

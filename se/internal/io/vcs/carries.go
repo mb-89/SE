@@ -10,6 +10,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/vcs/gitwords"
 )
 
 // change is one file that a commit has otherwise than each of its parents.
@@ -108,7 +109,7 @@ func (r *Real) Carries(remote, id, far string, most int) (c sio.Cargo, err error
 	if err != nil {
 		return c, err
 	}
-	c.Files = elsewhere(c.Files, lines(nowhere))
+	c.Files = elsewhere(c.Files, gitwords.Lines(nowhere))
 	return c, nil
 }
 

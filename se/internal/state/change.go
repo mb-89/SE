@@ -12,6 +12,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/keep"
+	"se/internal/resolve/spelling"
 	wstate "se/internal/work/state"
 )
 
@@ -101,7 +102,7 @@ func earliest(model []Step, ids []string, items Items, x sio.IO, idea string) (S
 				known = append(known, it.ID)
 			}
 			fix := again
-			if near := cli.Closest(id, known); len(near) > 0 {
+			if near := spelling.Closest(id, known); len(near) > 0 {
 				fix = "use " + strings.Join(near, " or ") + ", or give the step: " + again
 			}
 			return no(cli.Refuse(errid.ChecksTraceUnknown, "nothing has the ID "+id, fix))
@@ -260,7 +261,7 @@ func readChange(f sio.Files, id string) (wstate.Request, []byte, cli.Answer, boo
 		if len(known) == 0 {
 			return c, nil, cli.Refuse(errid.StateChangeUnknown, "no change request "+id, `se change add "<idea>" --enters <step> keeps one`), false
 		}
-		return c, nil, cli.Refuse(errid.StateChangeUnknown, "no change request "+id, "use "+strings.Join(cli.Closest(id, known), " or ")), false
+		return c, nil, cli.Refuse(errid.StateChangeUnknown, "no change request "+id, "use "+strings.Join(spelling.Closest(id, known), " or ")), false
 	}
 	if err != nil {
 		return c, nil, cli.Fail(errid.StateRead, "cannot read "+c.Path()+" ("+err.Error()+")", "run the command again"), false

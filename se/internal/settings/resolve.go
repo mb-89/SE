@@ -17,11 +17,12 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"se/internal/api"
-	"se/internal/cli"
+	"se/internal/api/phrase"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/resolve"
+	"se/internal/resolve/spelling"
 )
 
 // Name is the value this package writes.
@@ -189,7 +190,7 @@ func parse(name string, data []byte) (map[string]Entry, []*msg.Refusal) {
 	var top map[string]any
 	if err := yaml.Unmarshal(data, &top); err != nil {
 		return out, []*msg.Refusal{msg.Refuse(errid.SettingsFileForm,
-			name+" is no YAML map: "+api.YAMLCause(err),
+			name+" is no YAML map: "+phrase.YAMLCause(err),
 			name+" holds settings as key-value pairs in YAML (DEC-U13)",
 			"fix the line the cause names in "+name+"; until then the defaults apply")}
 	}
@@ -445,7 +446,7 @@ func unknown(keys []string, es []errid.Entry, key, where string) *msg.Refusal {
 }
 
 // Closest gives the keys near to name: those with name as their dotted start or end, else those that a slip of the hand
-// makes of it (cli.Near); none when no key is near. Ported from old SE (state/setting.go, Schema.closest).
+// makes of it (spelling.Near); none when no key is near. Ported from old SE (state/setting.go, Schema.closest).
 func Closest(keys []string, name string) []string {
 	var near []string
 	for _, k := range keys {
@@ -456,7 +457,7 @@ func Closest(keys []string, name string) []string {
 	if len(near) > 0 {
 		return near
 	}
-	return cli.Near(name, keys)
+	return spelling.Near(name, keys)
 }
 
 // setCommand is where a value comes from that a person sets with the command.

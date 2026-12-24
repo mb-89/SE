@@ -80,11 +80,9 @@ waiting:
       - internal/io/forge.notFound
       - internal/io/forge.owner
       - internal/io/forge.releaseOf
-  # From the packages that only this branch holds.
-  - card: "none yet"
+  # Code of a template module runs once a person trusts the module. The issue says that nothing writes that record yet (its DV3).
+  - card: "SET1.3 #2744"
     parts:
-      - internal/msg.Wiring.NamesOf
-      - internal/msg.Wiring.Port
       - internal/sedoc.Registry.Code
       - internal/sedoc.SetTrust
       - internal/sedoc.Template.Accepts
