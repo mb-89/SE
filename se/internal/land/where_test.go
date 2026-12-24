@@ -20,13 +20,14 @@ import (
 // serves: F15.f, F54.d
 func TestWhereTheFilesOfAReleaseGo(t *testing.T) {
 	const zip, page, pages = "artifacts/v0.1.0/se.zip", "v0.1.0/index.html", "pages v0.1.0 and dev, to "
+	srv := filepath.VolumeName(t.TempDir()) + "/srv/down" // with the drive, where a path without one is not absolute
 	for name, c := range map[string]struct {
 		places, old, now string // release.places, and another setting that is changed
 		says             string // what goes where, or why nothing does
 		at, holds        string // the folder, or the branch of the other remote, that gets it, and what of the two files
 	}{
 		"the home folder":               {"~/down", "", "", "3 files, " + pages + "~/down\n", "/home/u/down", zip + page},
-		"an absolute folder":            {"/srv/down", "", "", pages + "/srv/down\n", "/srv/down", zip + page},
+		"an absolute folder":            {srv, "", "", pages + srv + "\n", srv, zip + page},
 		"one place, named twice":        {"../down, ,../down", "", "", pages + "../down\n", "/w/down", zip + page},
 		"no pages":                      {"../down", "pages: site", `pages: ""`, "publishes: 3 files to ../down\n", "/w/down", zip},
 		"pages alone":                   {"../down", "artifacts: dist", `artifacts: ""`, "publishes: 0 files, " + pages, "/w/down", page},

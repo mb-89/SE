@@ -221,7 +221,7 @@ func TestNoFaultLetsAPrivateTextOut(t *testing.T) {
 			return Guard(t, x, sio.Event{Kind: "pre-tool", Name: "mcp__flow__push", Cwd: "/w/proj", Args: `{"card":"7","file":"card.md"}`})
 		},
 	} {
-		faults.Lasting(t, func(d *faults.Doors) {
+		faults.Lasting(t, func(t *testing.T, d *faults.Doors) {
 			x, tree, g := sending(t, public, false)
 			commit(t, tree, g, "a.md", "by Jane Roe\n", "Fix")
 			_ = tree.Seed("card.md", []byte("# A card\nby Jane Roe\n"))

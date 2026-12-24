@@ -48,8 +48,12 @@ func noFormat(formats map[string]string, p string, b []byte) []Finding {
 // isEntry says whether p can be an entry of the RAID register, a file of its own such as raid/R1.md.
 func isEntry(p string) bool { return path.Dir(p) == "raid" && path.Ext(p) == ".md" }
 
+// entryName is the name of a file that is an entry by its name alone, with no template line: raid/R1.md.
+var entryName = regexp.MustCompile(`^raid/[A-Z]+-?[0-9]+\.md$`)
+
 // wrongEntry is chk-116: what the template se-std/item/raid does not allow in an entry of the register, which a person writes by
-// hand. A file with no such template is none. A template that SE cannot read is a finding too: the entry is not checked then.
+// hand. A file with another template is none, and one with no template is an entry by its name. A draft can lack what the template
+// asks for. A template that SE cannot read is a finding too: the entry is not checked then.
 func wrongEntry(_ sio.IO, _ *checkRun, p string, b []byte) []Finding {
 	f, ok := keep.Cut(b)
 	var fields map[string]any
@@ -57,16 +61,23 @@ func wrongEntry(_ sio.IO, _ *checkRun, p string, b []byte) []Finding {
 		return nil
 	}
 	ref, _ := fields["template"].(string)
-	if name, _ := sedoc.ItemName(ref); name != "raid" {
+	if name, _ := sedoc.ItemName(ref); name != "raid" && (ref != "" || !entryName.MatchString(p)) {
 		return nil
 	}
+	state := sedoc.Complete
+	if fields[sedoc.StateKey] == sedoc.Draft {
+		state = sedoc.Draft
+	}
+	delete(fields, sedoc.StateKey) // the writer of a document puts it there; it is no field of the entry
 	t, err := sedoc.Load(std.FS, "item/raid")
 	if err != nil {
 		return []Finding{{Line: 1, Cause: "SE cannot check the entry: " + err.Error(), Remedy: "RUNME setup repair"}}
 	}
-	fields["body"] = sedoc.Parts(keep.LF(f.Body))
+	if body := keep.LF(f.Body); state == sedoc.Complete || strings.TrimSpace(body) != "" {
+		fields["body"] = sedoc.Parts(body)
+	}
 	var out []Finding
-	for _, e := range t.Check(fields, sedoc.Complete) {
+	for _, e := range t.Check(fields, state) {
 		field, _, _ := strings.Cut(strings.TrimPrefix(e.Path, "/"), "/")
 		found := Finding{Line: max(1, lineOf(b, "\n"+field+":")+1), Cause: "the field " + field + " is " + e.Observed, Remedy: "the template allows " + e.Allowed}
 		if e.Rule == sedoc.RuleMissing {
