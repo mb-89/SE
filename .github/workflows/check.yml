@@ -1,6 +1,7 @@
 # The check that main requires (the ruleset of main names the status check "check").
-# The job "work" runs the same gate as each merge: gofmt, go vet on Linux and Windows, the full go test, and the
-# plan check verify65.py. The job "real" runs the tests that meet the real modules (SE_REAL=1) on Linux and Windows.
+# The job "work" runs the same gate as each merge: gofmt, go vet on Linux and Windows, the full go test, the tests of
+# the call listener, and the plan check verify65.py. The job "real" runs the tests that meet the real modules
+# (SE_REAL=1) on Linux and Windows.
 # The job "check" passes only when "work" and the Linux part of "real" ran and passed.
 # It runs on each push to main, on each pull request and by hand.
 name: check
@@ -42,6 +43,10 @@ jobs:
       - name: Tests
         working-directory: se
         run: go test -count=1 ./...
+      # A side tool is a Go module of its own, so go test in se/ does not see it.
+      - name: The call listener builds for Windows and its tests pass
+        working-directory: tools/call-listener
+        run: GOOS=windows go vet ./... && GOOS=windows go build -o /dev/null ./... && go test -count=1 ./...
       - name: Each offer of the built se with its daemon has an answer
         working-directory: se
         env:

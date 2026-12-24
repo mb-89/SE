@@ -1,8 +1,8 @@
 # Call listener
 
-Your dictation app hears both sides of a call with it, so an agent can follow the call. It runs on Windows. It writes no
-file, sends nothing and changes no audio setting. The computer needs one way that brings what it plays into a recording
-device:
+`check` names the ways that let your dictation app hear both sides of a call on this computer, so that an agent can follow
+the call. The sound itself comes with the next part of the tool. It runs on Windows. It writes no file, sends nothing and
+changes no audio setting. The computer needs one way that brings what it plays into a recording device:
 
 | Way | What it is |
 |---|---|

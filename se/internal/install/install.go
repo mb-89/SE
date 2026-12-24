@@ -224,7 +224,8 @@ func write(x sio.IO, p string) ([]byte, error) {
 // put writes the release files of a component into the installation and records them in the lock.
 func put(x sio.IO, l *lock, name string) error {
 	ps := owned(x, name)
-	if _, err := sideTools(x); name == "se" && err == nil { // a file that a side tool has no more would be built with it
+	// a file that a side tool has no more would be built with it; an install that knows no clone, or cannot read it, keeps all
+	if _, err := sideTools(x); name == "se" && err == nil && x.Env["here"] != "" {
 		if err := dropTools(x, l, ps); err != nil {
 			return err
 		}

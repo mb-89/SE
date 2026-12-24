@@ -85,7 +85,7 @@ func TestCheckNamesRoutes(t *testing.T) {
 		"an empty jack": {[]device{in("Stereo Mix (Realtek(R) Audio)", isOn), out("Speakers (Realtek(R) Audio)", unplugged)}, 1, []string{`not ready: its playback device "Speakers (Realtek(R) Audio)" is not plugged in; plug a headphone or a speaker in there`}},
 		"the whole one": {[]device{in("CABLE-A Output (VB-Audio Cable A)", isOn), in("CABLE-B Output (VB-Audio Cable B)", isOn), out("CABLE-B Input (VB-Audio Cable B)", isOn)}, 0, []string{"ready (CABLE-B Output (VB-Audio Cable B))"}},
 		"in Polish": {[]device{in("Miks stereo (Realtek(R) Audio)", isOn), speaker}, 1, []string{"not on this computer under a name that SE knows (English, German, French, Spanish and Italian)",
-			`if one of these records what the computer plays, it is this way: "Miks stereo (Realtek(R) Audio)"`, "name its devices yourself, as with a loop cable"}},
+			`the recording devices here are "Miks stereo (Realtek(R) Audio)"; if one of them is Stereo Mix, SE cannot use it under this name: use a virtual cable`}},
 		"nothing": {nil, 1, []string{"this sound card offers none", "Loop cable"}},
 	} {
 		s := &fake{ds: c.ds}

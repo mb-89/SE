@@ -19,24 +19,25 @@ const pugh = `{"title":"Which pump?"}`
 // fails the test: whoever adds a command says how it answers.
 func shellSmoke() map[string][]string {
 	return map[string][]string{
-		"cfg get":    {"process.size"},
-		"cfg renew":  {},
-		"cfg set":    {"tests.quiet", "6", "--project"},
-		"cockpit":    {},
-		"doc create": {"pugh", "docs/pump.md", "--draft", "--instance", pugh},
-		"doc get":    {"docs/pump.md"},
-		"doc patch":  {"docs/pump.md", "--patch", `[{"op":"replace","path":"/title","value":"Which pump of the two?"}]`},
-		"doc render": {"docs/pump.md"},
-		"help":       {"step"},
-		"id":         {"REQ"},
-		"new":        {}, // in a repository with no name: the files that an SE project lacks
-		"next":       {},
-		"note":       {"the pump is loud"},
-		"push":       {},
-		"retro":      {},
-		"release":    {},
-		"status":     {},
-		"trust":      {"acme@v1.0.0"},
+		"cfg get":                  {"process.size"},
+		"cfg renew":                {},
+		"cfg set":                  {"tests.quiet", "6", "--project"},
+		"cockpit":                  {},
+		"doc create":               {"pugh", "docs/pump.md", "--draft", "--instance", pugh},
+		"doc get":                  {"docs/pump.md"},
+		"doc patch":                {"docs/pump.md", "--patch", `[{"op":"replace","path":"/title","value":"Which pump of the two?"}]`},
+		"doc render":               {"docs/pump.md"},
+		"help":                     {"step"},
+		"id":                       {"REQ"},
+		"new":                      {}, // in a repository with no name: the files that an SE project lacks
+		"next":                     {},
+		"note":                     {"the pump is loud"},
+		"push":                     {},
+		"retro":                    {},
+		"release":                  {},
+		"status":                   {},
+		"tool call-listener check": {},
+		"trust":                    {"acme@v1.0.0"},
 	}
 }
 
@@ -67,7 +68,8 @@ func toolSmoke() map[string]map[string]any {
 // refusals are the refusals that are the right answer here, by command or tool. A release takes no warning, and the
 // documents of this test trace to nothing.
 func refusals() map[string]string {
-	return map[string]string{"se_cfg_set": "/se:cfg set", "se_release": "no tag: ", "release": "no tag: "}
+	const windows = "call-listener.unsupported-system" // these walks run on Linux alone
+	return map[string]string{"tool call-listener check": windows, "se_cfg_set": "/se:cfg set", "se_release": "no tag: ", "release": "no tag: "}
 }
 
 // dead says that nobody answers.
