@@ -23,12 +23,10 @@ func atTerminalOnly() map[string]string {
 		"in a project without se-flow they type se <gate> in a terminal of their": "it names the cockpit first",
 		// the bless on the page is the other place, and these texts stand where the project has none, or name it
 		"or in a terminal, and commit that":                              "it names the page on GitHub first",
-		"it asks for your yes in a terminal, then pushes":                "it goes on with the issue that asks an agent's person",
+		"internal/land/release.go: in a terminal":                        "a record of who said yes",
 		"or runs se release in a terminal":                               "it names the bless first",
 		"a person runs se release in a terminal":                         "the release has no issue there",
-		"the person runs se release in a terminal":                       "the project has no flow tool, so no issue asks",
 		", then se release in a terminal":                                "Git needs a person's push first",
-		"a person in a terminal":                                         "a record of who said yes",
 		"in a terminal of their own or with their bless":                 "it names the bless too",
 		" in a terminal of their own; se check --trace":                  "a look has no typed command; the bless of the work closes it too",
 		"runs se fits --yes in a terminal of their own":                  "a look has no typed command; the bless of the work closes it too",

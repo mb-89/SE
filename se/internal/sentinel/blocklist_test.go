@@ -331,7 +331,7 @@ func releases(t *testing.T, x sio.IO, g *vcs.Fake, schema state.Schema) {
 		t.Fatal(err)
 	}
 	var out strings.Builder
-	a := land.Release(x, schema, cli.Term{In: strings.NewReader("y\n"), Out: &out})
+	a := land.Release(x, schema, cli.Term{In: strings.NewReader("y\n"), Out: &out}, false)
 	done(t, a)
 	if _, err := g.Head("origin/release"); err != nil || !strings.Contains(a.Result, "pushed release") {
 		t.Fatalf("%+v, %v\n%s", a, err, out.String())

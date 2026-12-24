@@ -109,12 +109,12 @@ func (s *shop) at(p string) string {
 	return string(b)
 }
 
-// F15.f: se release with a yes sends to the places that the settings name; with a no, or for an agent, it sends nothing.
+// F15.f: se release with a yes sends to the places that the settings name; with a no, or with no answer, it sends nothing.
 func TestReleasePublishes(t *testing.T) {
 	s := newShop(t, "origin#pages, ../down")
 	var out bytes.Buffer
-	if a := Release(s.x, schema(), cli.Term{Out: &out}); a.Kind != cli.Done || s.builds > 0 {
-		t.Fatalf("an agent: %+v, %d builds", a, s.builds)
+	if a := Release(s.x, schema(), cli.Term{Out: &out}, false); a.Kind != cli.Done || s.builds > 0 {
+		t.Fatalf("no answer: %+v, %d builds", a, s.builds)
 	}
 	a, said := s.release("n\n")
 	if a.Kind != cli.Done || a.Result != "no push, no tag" || !strings.HasSuffix(said, "\npublishes: 1 file, pages v0.1.0 and dev, to origin#pages, ../down\nPush and tag? [y/N] ") {

@@ -22,7 +22,7 @@ sedoc|trust|trust the code of a template module, by its version and content hash
 sentinel|check|check files|shell=prints the findings of the files, or what a requirement stands at
 sentinel|findings|list the open findings|shell=prints each open finding with its remedy
 sentinel|fits|say that what rests on a changed text still fits it, or waits in an issue|shell=keeps your reason; the word of a person closes the look, the word of an agent prepares it
-sentinel|release|start a release - run every check at full strictness, then ask to release|session=runs the release and lists what passes and what fails;shell=runs the release; it is refused while anything fails, then asks y/N;tool=runs the release for the agent up to the person's yes
+sentinel|release|start a release - run every check at full strictness, then ask to release|session=runs the release and lists what passes and what fails;shell=runs the release; it is refused while anything fails, then asks y/N, or takes --yes;tool=runs the release for the agent; with yes it pushes and tags when nothing is red
 sentinel|test|run the tests|shell=runs the tests, and prints what failed and what did not run
 sentinel|trace|tell what an item, a code file or a test rests on, and what a change of it touches|shell=prints both lists
 settings|cfg get|show settings with their value and source|session=prints the settings of this chat and their sources;shell=prints the project's settings and their sources;tool=gives the agent the settings of its chat

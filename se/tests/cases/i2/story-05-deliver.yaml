@@ -10,9 +10,9 @@
     look:
       - told: 3
   want:
-    stdout_contains: ['passes: all checks', 'a release needs the yes of a person']
+    stdout_contains: ['passes: all checks', 'no push, no tag yet: nothing is red']
   status: ready
-  note: 'The agent reads the report and cannot say yes.'
+  note: 'The agent reads the report, and how to say yes.'
 - id: S5.u1.e2
   source: stories/story-05-deliver.md
   text: 'shell: se release # expect: the same; exit 1 while anything fails'

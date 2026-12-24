@@ -312,7 +312,7 @@ func TestRealTheLookAfterACall(t *testing.T) {
 	}
 }
 
-// SE_REAL=1: with the built program nothing red comes as far as the question of a release, also with what a call can set for itself and with
+// SE_REAL=1: with the built program nothing red gets out, though an agent says yes, also with what a call can set for itself and with
 // what comes while the release runs. The report of a green tree names what it did not run.
 //
 // serves: F15.b, F15.e
@@ -336,7 +336,7 @@ func TestRealNothingRedGetsOut(t *testing.T) {
 	write("b_windows_test.go", "package m\n\nimport \"testing\"\n\nfunc TestB(t *testing.T) {}\n")
 	write(".git/green", test(""))
 	must("git add se.yaml go.mod a_test.go b_windows_test.go && git commit -q -m 'feat: a' && git push -q origin main && git tag base")
-	release := "'" + filepath.ToSlash(r.se) + "' release"
+	release := "'" + filepath.ToSlash(r.se) + "' release --yes" // an agent may say yes: it goes past no check
 	const add, item = "git add -A . && git commit -q -m x && git push -q origin main", "---\nid: REQ-00001\nkind: requirement\n---\n# D\n\nThe text.\n"
 	red, one := test(` t.Fatal("red") `), test(` t.Run("one", func(*testing.T) {}); t.Run("two", func(t *testing.T) { t.Fatal("red") }) `)
 	for _, c := range []struct {
@@ -378,14 +378,23 @@ func TestRealNothingRedGetsOut(t *testing.T) {
 		if out, ok := sh("1", c.run); ok || !strings.Contains(out, c.says) {
 			t.Errorf("%s: it worked: %v: %s", c.name, ok, out)
 		}
+		if out, _ := sh("", "git ls-remote -q --tags origin"); out != "" {
+			t.Fatalf("%s: a tag is out: %s", c.name, out)
+		}
 		must("git checkout -q -f main && git reset -q --hard base && git clean -fdq && git push -q -f origin main && { git tag -d v9.0.0 2>&1; git branch -D release 2>&1 || true; }")
 	}
 	must("sh -c '(sleep 1; echo x > late.txt; sleep 1; rm late.txt)' > /dev/null 2>&1 &") // the person goes on working
-	if out, ok := sh("1", release); !ok || !strings.Contains(out, "needs the yes of a person") || !strings.Contains(out, "tests for another system or a build tag, not run: b_windows_test.go") {
+	if out, ok := sh("1", strings.TrimSuffix(release, " --yes")); !ok || !strings.Contains(out, "se release --yes says yes") || !strings.Contains(out, "tests for another system or a build tag, not run: b_windows_test.go") {
 		t.Errorf("all is green: %v: %s", ok, out)
 	}
 	if out, _ := sh("", "git ls-remote -q --tags origin"); out != "" {
 		t.Errorf("a tag is out: %s", out)
+	}
+	if out, ok := sh("1", release); !ok || !strings.Contains(out, "tagged v0.1.0 on release") {
+		t.Errorf("all is green, and an agent says yes: %v: %s", ok, out)
+	}
+	if out, _ := sh("", "git ls-remote -q --tags origin; git show v0.1.0:.se/releases/0.1.0.yaml"); !strings.Contains(out, "refs/tags/v0.1.0") || !strings.Contains(out, "yes: an agent with --yes") {
+		t.Errorf("the remote has no tag, or the record does not say who said yes: %s", out)
 	}
 }
 
@@ -425,14 +434,14 @@ func TestRealAnHonestProjectReleases(t *testing.T) {
 		comes("a test with cgo", "go gave no result for TestC")
 		write("se.yaml", settings+"components: {se: {config: {sentinel: {tests.command: go test ./...}}}}\n")
 		must("git add . && git commit -q -m x && git push -q origin main")
-		comes("a test with cgo that the project runs itself", "needs the yes of a person")
+		comes("a test with cgo that the project runs itself", "no push, no tag yet: nothing is red")
 	}
 	must("git rm -q c_test.go && git commit -q -m x && git push -q origin main")
 	write("se.yaml", settings)
 	write("a.md", "---\nid: REQ-00001\nkind: requirement\n---\n# D\n\nThe text.\n")
 	write("b.md", "# E\n\nIt serves REQ-00001, see [D](a.md).\n")
 	must("git add . && git commit -q -m x && git push -q origin main")
-	comes("a project with an item", "needs the yes of a person")
+	comes("a project with an item", "no push, no tag yet: nothing is red")
 	write(".gitignore", "*.env\n")
 	write("local.env", "x\n")
 	write("a_test.go", "package m\n\nimport (\n\t\"os\"\n\t\"testing\"\n)\n\nfunc TestA(t *testing.T) {\n\tif _, err := os.Stat(\"local.env\"); err != nil {\n\t\tt.Fatal(err)\n\t}\n}\n")
@@ -454,7 +463,7 @@ func TestRealAnHonestProjectReleases(t *testing.T) {
 	}
 	must("git checkout -q -f main") // the next release says this way itself
 	if _, err := exec.LookPath("node"); err == nil {
-		comes("a project with the packages of npm", "needs the yes of a person")
+		comes("a project with the packages of npm", "no push, no tag yet: nothing is red")
 		if _, err := os.Stat(filepath.Join(r.proj, "node_modules/jest/bin/jest.js")); err != nil {
 			t.Errorf("the packages of the person: %v", err)
 		}

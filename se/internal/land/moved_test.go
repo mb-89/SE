@@ -52,7 +52,7 @@ func TestWhatComesWhileAReleaseRunsIsNotInIt(t *testing.T) {
 				commit(t, tree, g, "se.yaml", "components: {se: {config: {sentinel: {tests.command: \"make check\"}}}}")
 				p.TeachProgram("sh", func([]string, string) sio.Result { once(); return sio.Result{} })
 			}
-			a := Release(x, schema(), term)
+			a := Release(x, schema(), term, false)
 			tags, err := g.Tags()
 			if err != nil || (c.says == "") != (len(tags) == 1) || !strings.Contains(a.Note.Cause, c.says) {
 				t.Errorf("%s %s: %+v, tags %v; want %q", name, when, a, tags, c.says)
