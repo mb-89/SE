@@ -52,7 +52,6 @@ func readers() map[string]string {
 		"internal/app/handin.go issueID Trailed":                "the end of a gate: which issues it had",
 		"internal/state/decided.go decidedThis WithTrailer":     "se step done; " + search,
 		"internal/state/dropped.go goneItems Trailed":           "the end of a step: what its output had before",
-		"internal/state/review.go Base Trailed":                 "a gate: where it was last reviewed",
 		"internal/vc/behind.go Behind Log":                      "by itself, in the status: the commits of the last git fetch that are not here, none in a clone that is not behind; it counts them",
 		"internal/state/status.go unpushed Meet":                "by itself: " + meet,
 		"internal/process/steps.go GoesOn Trailed":              steps,
