@@ -137,8 +137,11 @@ func TestBook(t *testing.T) {
 	if again := loadBook(k.bytes()); again["/home/u/proj"] != tokenOf(r1) {
 		t.Errorf("the book did not survive a write and a read: %v", again)
 	}
-	if len(loadBook([]byte("broken"))) != 0 {
-		t.Error("a broken book is not empty")
+	for _, broken := range []string{"broken", "null", "[]", ""} {
+		again := loadBook([]byte(broken))
+		if _, changed := again.register(ask, next); len(again) != 1 || !changed {
+			t.Errorf("the broken book %q takes no workspace", broken)
+		}
 	}
 	for _, bad := range []string{`{}`, `not json`, `{"workspace":""}`} {
 		r, changed := k.register([]byte(bad), next)

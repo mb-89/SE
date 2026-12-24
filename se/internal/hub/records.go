@@ -2,6 +2,7 @@ package hub
 
 import (
 	"errors"
+	"maps"
 	"strings"
 	"sync"
 
@@ -32,6 +33,15 @@ type openRecords struct {
 	mu      sync.Mutex
 	buckets map[string]sio.Bucket
 	streams map[string]sio.Stream
+}
+
+// drop forgets what is open in the workspace ws: its connection ends with it.
+func (r *openRecords) drop(ws string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	of := func(key string) bool { return strings.HasPrefix(key, ws+" ") }
+	maps.DeleteFunc(r.buckets, func(key string, _ sio.Bucket) bool { return of(key) })
+	maps.DeleteFunc(r.streams, func(key string, _ sio.Stream) bool { return of(key) })
 }
 
 // linesSize is about how many bytes of lines one message of a read has.

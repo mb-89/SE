@@ -40,7 +40,7 @@ func (t *checkRun) old(r rule, severity, p string, b []byte, found []Finding) []
 			unread = unread || run == t && !errors.Is(err, sio.ErrNotFound)
 			return
 		}
-		for _, k := range r.places(run, p, b, r.find(run.x, run, p, b)) {
+		for _, k := range r.places(run, p, b, run.find(r, p, b)) {
 			n[k] += by
 		}
 	}

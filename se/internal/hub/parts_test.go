@@ -3,6 +3,7 @@ package hub
 import (
 	"encoding/json"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -22,13 +23,13 @@ func (nilHub) Close()                           {}
 // and one opened after; each stop runs when the daemon ends.
 func TestEachRunsForEveryWorkspace(t *testing.T) {
 	var s starts
-	s.opened("/w/a", nilHub{"a"})
+	s.opened("/w/a", nilHub{"a"}, nil)
 	var started, stopped []string
 	s.each(func(top string, h sio.Hub) func() {
 		started = append(started, top+"="+h.(nilHub).name)
 		return func() { stopped = append(stopped, top) }
 	})
-	s.opened("/w/b", nilHub{"b"})
+	s.opened("/w/b", nilHub{"b"}, nil)
 	if want := []string{"/w/a=a", "/w/b=b"}; !slices.Equal(started, want) {
 		t.Fatalf("started %v; want %v", started, want)
 	}
@@ -197,6 +198,33 @@ func TestAResetStartsTheWritersAgain(t *testing.T) {
 	}
 }
 
+// A project whose folder stays away is closed: a machine has many worktrees in its time. The next ask opens it again.
+func TestAProjectThatStaysAwayIsClosed(t *testing.T) {
+	r := newMachineRig(t)
+	stamp, gone := "project", 0
+	r.ph.starts.folder = func(string) string { return stamp }
+	r.ph.starts.gone = func(top string) {
+		gone++
+		r.ph.buses, r.ph.begun = map[string]*Bus{}, map[string]chan struct{}{}
+	}
+	r.findings(t, "/w/a")
+	stamp = ""
+	for range awayLooks - 1 {
+		r.ph.starts.renew("/w/a")
+	}
+	if n := len(r.ph.starts.tops()); gone != 0 || n != 1 {
+		t.Errorf("a folder that went a moment ago: closed %d times, %d open; want it open", gone, n)
+	}
+	r.ph.starts.renew("/w/a")
+	if n := len(r.ph.starts.tops()); gone != 1 || n != 0 {
+		t.Errorf("a folder that stays away: closed %d times, %d open; want it closed once", gone, n)
+	}
+	stamp = "project"
+	if r.findings(t, "/w/a"); r.starts("/w/a") != 2 {
+		t.Errorf("the project is back: its parts started %d times; want 2", r.starts("/w/a"))
+	}
+}
+
 // A part looks at the folder of its workspace when it starts. So the parts start again when the folder is another one
 // or becomes an SE project, and none runs while it is gone.
 func TestAnotherFolderStartsThePartsAgain(t *testing.T) {
@@ -317,5 +345,31 @@ func TestMachineFindingsFollowTheLevel(t *testing.T) {
 	}
 	if got := r.findings(t, "/w/b"); len(got) != 1 {
 		t.Errorf("another project holds %v; want the finding", got)
+	}
+}
+
+// A starter or a stop of a part that panics when the parts of a workspace start again ends no hub, and holds no later start: it is
+// told, and the other parts of the workspace start.
+func TestAPanicOfAStarterEndsNoHub(t *testing.T) {
+	r := newMachineRig(t)
+	stamp := "one"
+	r.ph.starts.folder = func(string) string { return stamp }
+	bad := func(string, sio.Hub) func() { return func() { panic("planted stop") } }
+	r.ph.starts.each(func(top string, h sio.Hub) func() {
+		if stamp == "two" {
+			panic("planted start")
+		}
+		return bad(top, h)
+	})
+	last := 0
+	r.ph.starts.each(func(string, sio.Hub) func() { last++; return nil })
+	for i, s := range []string{"one", "two", "three"} {
+		stamp = s
+		if _, ok := r.ph.workspace("/w/a"); !ok || last != i+1 {
+			t.Fatalf("folder %s: opens %v, and the part behind the broken one started %d times; want %d", s, ok, last, i+1)
+		}
+	}
+	if got := r.findings(t, "/w/a"); len(got) != 1 || !strings.HasPrefix(got[0], "hub-001@the project /w/a") {
+		t.Errorf("the machine findings are %q; want the panic of the project's part", got)
 	}
 }

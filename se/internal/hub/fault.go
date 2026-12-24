@@ -31,6 +31,10 @@ const slowMost = time.Hour
 // contract declares for its callers, and then its own time. So nothing is stuck while a caller may still wait for it.
 func stuckAfter(n msg.Name) time.Duration { return n.Wait + cmp.Or(n.Stuck, stuckWait) }
 
+// pauses is into how many waits the limit of a part is cut. A machine that slept, or a daemon that was stopped, finds one of them over when it
+// goes on: a part that did nothing wrong has the time of the others.
+const pauses = 4
+
 // tend runs fn, which serves name, and gives a panic of it as an error. The bus's Fault hears of the panic, and of
 // an fn that has not come back within its limit. Go cannot end a goroutine, so Fault decides what ends with it.
 // A part that works is not stuck: who ends it only makes it begin again. It gets its time once more, as often as it takes. A name
@@ -40,29 +44,36 @@ func (b *Bus) tend(name string, n msg.Name, fn func()) error {
 		limit, from := stuckAfter(n), b.clock.Now()
 		done := make(chan struct{})
 		defer close(done)
-		late := b.clock.After(limit)
+		over := b.clock.After(limit / pauses)
 		go func() {
-			for told := false; ; {
-				select {
-				case <-done:
-					return
-				case <-late:
+			var waited time.Duration
+			for wait, told := limit/pauses, false; ; {
+				for n := range pauses { // the first wait ends at once after a pause of the machine, and the part did not run then
+					select {
+					case <-done:
+						return
+					case <-over:
+						waited += wait
+					}
+					if n < pauses-1 {
+						over = b.clock.After(wait)
+					}
 				}
 				select {
-				case <-done: // it came back at the same moment, as after a pause of the machine
+				case <-done: // it came back at the same moment
 					return
 				default:
 				}
-				took := b.clock.Now().Sub(from).Round(time.Second)
-				if n.Stuck > 0 || took >= slowMost || b.o.Works == nil || !b.o.Works(name, stuckWait) {
-					b.o.Fault(Fault{Name: name, Stuck: true, Back: done, From: from, Cause: "it did not come back within " + took.String()})
+				if n.Stuck > 0 || waited >= slowMost || b.o.Works == nil || !b.o.Works(name, stuckWait) {
+					b.o.Fault(Fault{Name: name, Stuck: true, Back: done, From: from, Cause: "it did not come back within " + waited.String()})
 					return
 				}
 				if !told {
 					told = true
-					b.o.Fault(Fault{Name: name, Slow: true, Back: done, From: from, Cause: "it still works after " + took.String()})
+					b.o.Fault(Fault{Name: name, Slow: true, Back: done, From: from, Cause: "it still works after " + waited.String()})
 				}
-				late = b.clock.After(stuckWait)
+				wait = stuckWait / pauses
+				over = b.clock.After(wait)
 			}
 		}()
 	}

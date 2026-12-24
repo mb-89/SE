@@ -519,3 +519,15 @@ func fiftyThousand(n int) []Entry {
 	}
 	return es
 }
+
+// The system can tell of a mark twice, as after a folder moved. The second word holds nobody: no Fresh takes it any more.
+func TestAMarkThatComesTwiceHoldsNobody(t *testing.T) {
+	w := &Watcher{waits: map[uint64]chan error{1: make(chan error, 1)}}
+	done := make(chan struct{})
+	go func() { defer close(done); w.reached(1, nil); w.reached(1, nil) }()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second): // a hang guard only
+		t.Error("the second word of the mark still waits, and holds each Fresh")
+	}
+}

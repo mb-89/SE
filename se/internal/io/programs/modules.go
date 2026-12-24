@@ -6,7 +6,6 @@ import (
 	"os"
 	"os/exec"
 	"strconv"
-	"strings"
 	"sync"
 
 	sio "se/internal/io"
@@ -46,7 +45,11 @@ func (m Modules) Start(program string, args []string, env map[string]string, exi
 		if err != nil {
 			code = -1
 		}
-		exited(code, tail.last())
+		text := tail.last()
+		if s := cmd.ProcessState; text == "" && s != nil && code == -1 {
+			text = s.String() // signal: killed
+		}
+		exited(code, text)
 	}()
 	return realProc{cmd.Process}, nil
 }
@@ -66,32 +69,50 @@ type realProc struct{ p *os.Process }
 
 func (r realProc) Kill() { _ = r.p.Kill() }
 
-// tailBuffer keeps the last 4 KB a process wrote to its error stream.
+// tailBuffer keeps the last 4 KB that a process wrote to its error stream, and the first 4 KB from the headline of a crash on: the trace
+// after it can be much longer.
 type tailBuffer struct {
-	mu sync.Mutex
-	b  []byte
+	mu    sync.Mutex
+	b     []byte
+	crash []byte
 }
+
+// kept is how much of each it keeps.
+const kept = 4096
 
 func (t *tailBuffer) Write(p []byte) (int, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.b = append(t.b, p...)
-	if len(t.b) > 4096 {
-		t.b = t.b[len(t.b)-4096:]
+	if t.crash != nil {
+		t.crash = append(t.crash, p[:min(len(p), max(0, kept-len(t.crash)))]...)
+	} else if at := crashIn(t.b); at >= 0 {
+		t.crash = bytes.Clone(t.b[at:min(len(t.b), at+kept)])
+	}
+	if len(t.b) > kept {
+		t.b = t.b[len(t.b)-kept:]
 	}
 	return len(p), nil
 }
 
-// last gives what the program said at its end: the line of a panic or a fatal error, else the last line that is not
-// empty.
+// crashIn gives where the headline of a crash begins in b, -1 for nowhere.
+func crashIn(b []byte) int {
+	at := 0
+	for l := range bytes.Lines(b) {
+		if headline(l) {
+			return at
+		}
+		at += len(l)
+	}
+	return -1
+}
+
+// last gives what the program said at its end.
 func (t *tailBuffer) last() string {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	lines := bytes.Split(bytes.TrimSpace(t.b), []byte("\n"))
-	for _, l := range lines {
-		if bytes.HasPrefix(l, []byte("panic: ")) || bytes.HasPrefix(l, []byte("fatal error: ")) {
-			return strings.TrimSpace(string(l))
-		}
+	if t.crash != nil {
+		return lastWords(t.crash)
 	}
-	return strings.TrimSpace(string(lines[len(lines)-1]))
+	return lastWords(t.b)
 }

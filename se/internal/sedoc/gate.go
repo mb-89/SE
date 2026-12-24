@@ -57,6 +57,9 @@ func (e Error) Field() string {
 // rounds bounds the gate's passes.
 const rounds = 6
 
+// mostErrors is how many wrong places one check names: for each, CUE reads the whole instance again.
+const mostErrors = 200
+
 // Check gives the errors of the instance inst under t in the state state, sorted by path. A draft gives no error
 // for a missing required value: only a complete instance is validated as concrete.
 func (t *Template) Check(inst any, state string) []Error {
@@ -75,8 +78,9 @@ func (t *Template) Check(inst any, state string) []Error {
 	seen, clean := map[string]bool{}, any(root)
 	out := []Error{}
 	var bad [][]any
+	full := func() bool { return len(out) >= mostErrors }
 	add := func(e Error) {
-		if !seen[e.Path] {
+		if !seen[e.Path] && !full() {
 			seen[e.Path] = true
 			out = append(out, e)
 		}
@@ -90,6 +94,9 @@ func (t *Template) Check(inst any, state string) []Error {
 			if seen[at] || strings.HasPrefix(at, "/_") {
 				continue // a disjunction gives one error per choice; a hidden field follows from a wrong one
 			}
+			if full() {
+				break
+			}
 			v, _ := docpath.Get(root, p)
 			for _, w := range t.inside(p, v, e.Error()) {
 				add(t.errorAt(root, clean, w.at, w.msg, err))
@@ -102,6 +109,9 @@ func (t *Template) Check(inst any, state string) []Error {
 		for _, p := range bad[before:] {
 			clean = docpath.Without(clean, p)
 		}
+		if full() {
+			break
+		}
 	}
 	if len(bad) == 0 { // the common case, and no field is unknown
 		if state == Complete {
@@ -111,7 +121,15 @@ func (t *Template) Check(inst any, state string) []Error {
 	}
 	// CUE leaves out a field whose place a wrong value took away (the marks of a wrong criterion key): the gate
 	// names each such field as unknown, read against the instance without every wrong field found.
-	t.unknown(root, clean, nil, add)
+	if !full() {
+		right := t.unify(clean).Validate(cue.All()) == nil
+		t.unknown(root, clean, nil, func(p []any) bool { // CUE is not asked anew for a field of what is right that the template has whatever the instance holds
+			_, held := docpath.Get(clean, p)
+			k, _ := p[len(p)-1].(string)
+			return !right || !held || !docpath.At(t.schema, p[:len(p)-1]).Allows(cue.Str(k))
+		}, add)
+	}
+	more := full()
 	out = slices.DeleteFunc(out, func(e Error) bool { // CUE names a list beside its wrong entry
 		v, _ := docpath.Under(root, e.Path)
 		_, isList := v.([]any)
@@ -131,6 +149,10 @@ func (t *Template) Check(inst any, state string) []Error {
 		out = append(out, t.broken(root, clean, out)...)
 	}
 	slices.SortStableFunc(out, func(a, b Error) int { return strings.Compare(a.Path, b.Path) })
+	if more {
+		out = append(out, Error{Rule: RuleValue, Observed: "wrong in more places than these", Allowed: "what " + t.Ref() + " allows",
+			Constraint: "no wrong place", Remedy: "mend these " + strconv.Itoa(len(out)) + " places first; SE then names the others"})
+	}
 	return out
 }
 
@@ -192,27 +214,29 @@ func (t *Template) broken(root map[string]any, clean any, found []Error) []Error
 }
 
 // unknown walks v, the instance at the path p, and gives each field that the template, unified with clean without
-// that field, does not allow there.
-func (t *Template) unknown(v, clean any, p []any, add func(Error)) {
+// that field, does not allow there. may says whether that can be.
+func (t *Template) unknown(v, clean any, p []any, may func([]any) bool, add func(Error)) {
 	switch x := v.(type) {
 	case map[string]any:
 		for _, k := range slices.Sorted(maps.Keys(x)) {
 			kp := append(slices.Clone(p), any(k))
-			rest := docpath.Without(clean, kp)
-			parent := docpath.At(t.unify(rest), p)
-			if _, held := docpath.Get(rest, p); held && !parent.Allows(cue.Str(k)) {
-				b, _ := json.Marshal(x[k])
-				add(t.noField(kp, string(b), docpath.Names(parent), clean))
-				continue
+			if may(kp) {
+				rest := docpath.Without(clean, kp)
+				parent := docpath.At(t.unify(rest), p)
+				if _, held := docpath.Get(rest, p); held && !parent.Allows(cue.Str(k)) {
+					b, _ := json.Marshal(x[k])
+					add(t.noField(kp, string(b), docpath.Names(parent), clean))
+					continue
+				}
 			}
 			if f := docpath.At(t.schema, kp); f.Exists() && f.IncompleteKind() == cue.TopKind {
 				continue // an open place of the template (...): it says nothing about what is in there
 			}
-			t.unknown(x[k], clean, kp, add)
+			t.unknown(x[k], clean, kp, may, add)
 		}
 	case []any:
 		for i, e := range x {
-			t.unknown(e, clean, append(slices.Clone(p), any(i)), add)
+			t.unknown(e, clean, append(slices.Clone(p), any(i)), may, add)
 		}
 	}
 }

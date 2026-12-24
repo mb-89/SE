@@ -26,16 +26,19 @@ type Reviver struct {
 	Removed func() bool
 }
 
-// crashed is why a hub starts again after a crash.
-const crashed = "it crashed; its values are derived again"
+// crashed is why a hub starts again after a crash. It begins with crashedWord.
+const (
+	crashedWord = "it crashed"
+	crashed     = crashedWord + "; its values are derived again"
+)
 
 // reviveLook is the pause between two looks while the Reviver waits: shorter than a hub waits for the port of its door.
 const reviveLook = time.Second
 
 // Run starts the hub, or waits until it may, and ends once a hub stands. stand is what the last hub had open (Left).
 func (r Reviver) Run(stand []byte) {
-	left := LeftOf(stand, nil)
-	if r.again() {
+	left, from := LeftOf(stand, nil), r.Clock.Now()
+	if r.again(crashed) {
 		return
 	}
 	back := r.Away()
@@ -44,7 +47,7 @@ func (r Reviver) Run(stand []byte) {
 		<-r.Clock.After(reviveLook)
 		if r.stands() {
 			back()
-			_ = r.Start(append(r.Env, WhyEnv+"="+crashed), true)
+			_ = r.Start(append(r.Env, WhyEnv+"="+r.since(from)), true)
 			return
 		}
 		if removed++; !r.Removed() {
@@ -63,7 +66,7 @@ func (r Reviver) Run(stand []byte) {
 		if _, may := AgainEnv(r.Env, crashed, r.Clock.Now()); !may {
 			continue
 		}
-		if back(); r.again() {
+		if back(); r.again(r.since(from)) {
 			back = func() {}
 			return
 		}
@@ -72,8 +75,8 @@ func (r Reviver) Run(stand []byte) {
 }
 
 // again starts the hub, when it may start now, and says whether it stands. A start that fails counts too.
-func (r *Reviver) again() bool {
-	env, may := AgainEnv(r.Env, crashed, r.Clock.Now())
+func (r *Reviver) again(why string) bool {
+	env, may := AgainEnv(r.Env, why, r.Clock.Now())
 	r.Env = env
 	if !may || r.Start(env, false) != nil {
 		return false
@@ -84,6 +87,11 @@ func (r *Reviver) again() bool {
 		}
 	}
 	return false
+}
+
+// since is crashed for a hub that was away since from: the person reads for how long no call was checked.
+func (r *Reviver) since(from time.Time) string {
+	return crashed + "; no call was checked for " + r.Clock.Now().Sub(from).Round(time.Second).String()
 }
 
 // stands says whether a hub answers.

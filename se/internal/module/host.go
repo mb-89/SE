@@ -150,12 +150,13 @@ type OpReply struct {
 }
 
 // Opened names a workspace: its top folder and its name. Run counts the starts of its parts: a higher one starts them
-// again, as the folder or the values of the workspace are new. Waits are the waits that the contracts declare for the
+// again, as the folder or the values of the workspace are new. Gone: they stop, and none starts. Waits are the waits that the contracts declare for the
 // requests of the workspace, by name; a request that declares none is not in it.
 type Opened struct {
 	Top       string                   `json:"top"`
 	Workspace string                   `json:"workspace"`
 	Run       int                      `json:"run,omitempty"`
+	Gone      bool                     `json:"gone,omitempty"`
 	Waits     map[string]time.Duration `json:"waits,omitempty"`
 	Each      []string                 `json:"each,omitempty"` // the requests whose asks run beside each other
 }
@@ -246,11 +247,12 @@ func ReadReply(b []byte) (r OpReply, err error) {
 func Remote(l Link, env map[string]string) Host {
 	b := make([]byte, 4)
 	_, _ = rand.Read(b)
-	r := &remote{l: l, opens: map[string]*openPlace{}, prefix: hex.EncodeToString(b)}
+	finding := func(f msg.Finding) { b, _ := json.Marshal(f); _ = l.Publish(FindingSubject, b) }
+	r := &remote{l: l, broke: Host{Finding: finding}.Broke, opens: map[string]*openPlace{}, few: make(chan struct{}, startsAtOnce), prefix: hex.EncodeToString(b)}
 	return Host{
 		Workspace: r.workspace,
 		Touch:     func() { _ = l.Publish(TouchSubject, nil) },
-		Finding:   func(f msg.Finding) { b, _ := json.Marshal(f); _ = l.Publish(FindingSubject, b) },
+		Finding:   finding,
 		Clear:     func(id string) { _ = l.Publish(ClearSubject, []byte(id)) },
 		Session: func(id string, open bool) { // with an answer: a hub that ends knows of it before the parts have stopped
 			_, _ = l.Request(SessionSubject, mustJSON(Session{ID: id, Open: open}), HostWait)
@@ -263,9 +265,11 @@ func Remote(l Link, env map[string]string) Host {
 // remote is the module host's side of Host.
 type remote struct {
 	l      Link
-	mu     sync.Mutex // held for a moment only: no starter runs under it
+	broke  func(what string, err error) // Host.Broke
+	mu     sync.Mutex                   // held for a moment only: no starter runs under it
 	starts []Starter
 	opens  map[string]*openPlace // the workspaces open now, by name
+	few    chan struct{}         // startsAtOnce
 	once   sync.Once
 	prefix string       // makes the ids of this process unique on the machine
 	ids    atomic.Int64 // numbers the watches and responders
@@ -284,23 +288,33 @@ func (r *remote) workspace(top string) (sio.Hub, bool) {
 	if err != nil || json.Unmarshal(b, &o) != nil || o.Workspace == "" {
 		return nil, false
 	}
+	r.opened(o) // its parts here can still start: with many projects the others come behind it
 	return remoteHub{r: r, ws: o}, true
 }
 
+// startsAtOnce is how many of the workspaces that are open already start at the same time: a call opens its own beside them, and gets its verdict
+// before the other projects are there.
+const startsAtOnce = 3
+
 // each adds start and runs it for each workspace open now and later. The first call listens for the
-// workspaces, then asks for those open already.
+// workspaces, then asks for those open already. It waits for none of them: a door that opens after all parts would wait for all projects.
 func (r *remote) each(start func(top string, h sio.Hub) func()) {
 	r.mu.Lock()
 	r.starts = append(r.starts, start)
 	opens := slices.Collect(maps.Values(r.opens))
 	r.mu.Unlock()
-	var wg sync.WaitGroup // beside each other: a start with many projects takes no longer than with one
-	defer wg.Wait()
+	behind := func(start func()) {
+		go func() {
+			r.few <- struct{}{}
+			defer func() { <-r.few }()
+			start()
+		}()
+	}
 	for _, w := range opens {
-		wg.Go(func() { r.start(w) })
+		behind(func() { r.start(w) })
 	}
 	r.once.Do(func() {
-		_, _ = r.l.Subscribe(WorkspacesSubject, func(b []byte) []byte {
+		_, _ = SubscribeEach(r.l, WorkspacesSubject, func(b []byte) []byte {
 			var o Opened
 			if json.Unmarshal(b, &o) == nil {
 				r.opened(o)
@@ -311,7 +325,7 @@ func (r *remote) each(start func(top string, h sio.Hub) func()) {
 		var os []Opened
 		if err == nil && json.Unmarshal(b, &os) == nil {
 			for _, o := range os {
-				wg.Go(func() { r.opened(o) })
+				behind(func() { r.opened(o) })
 			}
 		}
 	})
@@ -325,16 +339,16 @@ type openPlace struct {
 	started Started
 }
 
-// opened runs every starter for the workspace o, once for each run of it.
+// opened runs every starter for the workspace o, once for each run of it, and comes back when they ran, whoever began them.
 func (r *remote) opened(o Opened) {
 	r.mu.Lock()
 	w := r.opens[o.Workspace]
-	if o.Workspace == "" || w != nil && o.Run <= w.now.Run {
+	if o.Workspace == "" || w != nil && o.Run < w.now.Run {
 		r.mu.Unlock()
 		return
 	}
 	if w == nil {
-		w = &openPlace{}
+		w = &openPlace{started: Started{Broke: func(err error) { r.broke("a start or a stop of a part in "+o.Top, err) }}}
 		r.opens[o.Workspace] = w
 	}
 	w.now = o
@@ -355,8 +369,18 @@ func (r *remote) start(w *openPlace) {
 			w.started.Stop()
 			w.run = o.Run
 		}
+		if o.Gone {
+			return
+		}
 		w.started.Run(starts, o.Top, remoteHub{r: r, ws: o})
 	})
+}
+
+// caught runs fn, the work what of one part: a panic of it ends no part of another module or project, and is told.
+func (r *remote) caught(what string, fn func()) {
+	if err := host.Caught(fn); err != nil {
+		r.broke(what, err)
+	}
 }
 
 // remoteHub is a workspace's hub through the forwarded subjects.
@@ -451,7 +475,7 @@ func (p remotePort) Watch(name string, fn func(sio.Value)) (func(), error) {
 		var r OpReply
 		if json.Unmarshal(b, &r) == nil {
 			if v, err := valueOf(name, r); err == nil {
-				fn(v)
+				p.r.caught("a reader of "+name+" in "+p.ws.Top, func() { fn(v) })
 			}
 		}
 		return nil

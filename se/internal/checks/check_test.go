@@ -147,6 +147,8 @@ func TestARiskAgainstItsTemplate(t *testing.T) {
 		{"---\ntemplate: page\ntype: rsk\n---\n\nMine\n", ""},
 		{"---\ntemplate: se-std/item/raid\ntype: risk\nse-state: draft\n---\n\nIt breaks\n", ""},
 		{"# Mine\n", ""},
+		{"---\n---\n\nMine\n", "raid/R1.md:1: chk-116 error (the entry has no type)"},
+		{"---\n# later\n---\n\nMine\n", "raid/R1.md:1: chk-116 error (the entry has no type)"},
 	} {
 		_ = tree.Seed("raid/R1.md", []byte(c.text))
 		a := Check(x, []string{"raid/R1.md"})

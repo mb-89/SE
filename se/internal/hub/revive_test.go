@@ -20,7 +20,7 @@ func reviver(t *testing.T, sessions map[string]time.Time) (r *Reviver, l *Local,
 		Away: func() func() { note("away"); return func() { note("back") } }, Yield: func() { note("yield") }, Starting: func() bool { return false },
 		Start: func(env []string, alone bool) error {
 			note(map[bool]string{false: "start", true: "tell"}[alone])
-			if !slices.Contains(env, WhyEnv+"="+crashed) {
+			if !slices.ContainsFunc(env, func(kv string) bool { return strings.HasPrefix(kv, WhyEnv+"="+crashed) }) {
 				t.Errorf("a hub starts with %q; want one that hears why", env)
 			}
 			if alone {
@@ -45,6 +45,15 @@ func TestAHubThatCrashesAgainAndAgainComesBack(t *testing.T) {
 		t.Error(got)
 	}
 	r, _, run := reviver(t, nil)
+	start := r.Start
+	r.Start = func(env []string, alone bool) error {
+		if !slices.Contains(env, WhyEnv+"="+crashed+"; no call was checked for 1m0s") {
+			t.Errorf("the next hub hears %q; want for how long no call was checked", env)
+		}
+		return start(env, alone)
+	}
+	run()
+	r, _, run = reviver(t, nil)
 	r.Env = nil
 	if got := run(); got != "start 0s" {
 		t.Errorf("the first crash: %s", got)
@@ -140,5 +149,24 @@ func TestAClockThatWasSetBackHoldsNoHub(t *testing.T) {
 	}
 	if _, may := AgainEnv(env, crashed, now); !may {
 		t.Error("the starts of an hour ahead count")
+	}
+}
+
+// The finding of a hub that comes after a crash has the last words of the one before, or says that there are none.
+func TestTheNextHubSaysWhyTheLastOneEnded(t *testing.T) {
+	const words = "panic: planted at se/internal/hub/x.go:1"
+	for _, c := range []struct{ why, words, want string }{
+		{"", "", ""},
+		{crashed, words, "it crashed (" + words + "); its values are derived again"},
+		{"", words, "it crashed (" + words + ")"}, // a command started this one
+		{"none ran while a session was open", words, "it crashed (" + words + "); none ran while a session was open"},
+		{"a part of the hub is stuck: doc/get", "", "a part of the hub is stuck: doc/get"},
+	} {
+		if got := (Doors{}).noted(c.why, c.words); got != c.want {
+			t.Errorf("%q, %q: %q; want %q", c.why, c.words, got, c.want)
+		}
+	}
+	if got := (Doors{}).noted(crashed, ""); !strings.Contains(got, "left no word") || !strings.HasSuffix(got, "; its values are derived again") {
+		t.Errorf("no words: %q", got)
 	}
 }

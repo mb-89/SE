@@ -664,3 +664,51 @@ func TestAProjectChangesItsOwnBuild(t *testing.T) {
 		t.Errorf("the machine's build has %d processes", r.procs.Live(echoBin))
 	}
 }
+
+// flushed is a connection that tells of each Flush.
+type flushed struct {
+	Conn
+	tell func()
+}
+
+func (c flushed) Flush() error { c.tell(); return c.Conn.Flush() }
+
+// Two worktrees can have the same build. One gives it up in the moment in which the other one registers with it: the other one still
+// gets a build that runs, and not the one that ended.
+func TestABuildThatEndsWhileAWorkspaceRegisters(t *testing.T) {
+	own := Record{Components: []Component{{Name: "echo", Version: ownV, Program: ownBin, Hub: true, Names: []string{"echo/ask"}, Enabled: true}}}
+	r := newRig(t, testRecord(), map[string]Record{filepath.Join("/ws/b/build", RecordFile): own, filepath.Join("/ws/c/build", RecordFile): own})
+	var gives func()
+	r.tune = func(c *SuperviseConfig) {
+		dial := c.Dial
+		c.Dial = func(account string) (Conn, error) {
+			conn, err := dial(account)
+			if err != nil || account != accountOf("ws-b") {
+				return conn, err
+			}
+			return flushed{conn, func() {
+				if give := gives; give != nil {
+					gives = nil
+					give()
+				}
+			}}, nil
+		}
+	}
+	r.start()
+	c := r.client("ws-c", "/ws/c/build")
+	gives = func() {
+		if err := r.sup.Register("ws-c", accountOf("ws-c"), ""); err != nil {
+			t.Error(err)
+		}
+	}
+	b := r.client("ws-b", "/ws/b/build")
+	if eb := answered(t, b, "ws-b", "echo/ask", `1`); !strings.HasPrefix(eb, "echo "+ownV) {
+		t.Errorf("b %q; want its own build", eb)
+	}
+	if ec := answered(t, c, "ws-c", "echo/ask", `1`); !strings.HasPrefix(ec, "echo "+echoV) {
+		t.Errorf("c %q; want the machine's build", ec)
+	}
+	if n := r.procs.Live(ownBin); n != 1 {
+		t.Errorf("%d processes of the own build; want 1", n)
+	}
+}

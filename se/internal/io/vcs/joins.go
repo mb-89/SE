@@ -31,8 +31,11 @@ func (r *Real) Joins(from, to, remote string, names sio.Names) ([]sio.Join, erro
 		return nil, err
 	}
 	var js []sio.Join
-	for _, rec := range strings.Split("\n"+out, "\n\x1e")[1:] {
+	for _, rec := range recordsOf(out) {
 		f := strings.SplitN(rec, "\x1f", 4)
+		if len(f) < 4 {
+			return nil, errors.New("git log gave the commit " + f[0] + " with no message")
+		}
 		j, parents := sio.Join{ID: f[0], Message: strings.TrimSpace(f[2])}, strings.Fields(f[1])
 		bases, err := r.bases(parents...)
 		if err != nil {

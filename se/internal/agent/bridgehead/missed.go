@@ -1,6 +1,10 @@
 package bridgehead
 
-import "sync"
+import (
+	"sync"
+
+	"se/internal/module/host"
+)
 
 // Missed counts the tool calls that passed with no verdict (DEC-U84: SE never stalls the agent), so that the person
 // sees them. The bridgehead adds a call whose ask got no answer. A call made while no daemon ran is only in the
@@ -12,6 +16,8 @@ type Missed struct {
 	// Read counts the calls of a transcript from an offset on, and gives the files edited with no answer and the next
 	// offset (harness.Unanswered).
 	Read func(path string, from int64) (n int, edited []string, next int64, err error)
+	// Broke gets a panic of the work what, which no hook waits for (host.Host.Broke); nil: nobody.
+	Broke func(what string, err error)
 
 	mu    sync.Mutex // one count at a time, so that Tell gets the largest last
 	n     int
@@ -53,7 +59,10 @@ func (m *Missed) scan(transcript, event string, passed func(n int), edit func(fi
 	}
 	m.read[transcript] = reading
 	m.scans.Go(func() {
-		n, edited, next, err := m.Read(transcript, from)
+		n, edited, next, err := 0, []string(nil), from, error(nil)
+		if broke := m.caught("the read of a transcript", func() { n, edited, next, err = m.Read(transcript, from) }); broke != nil {
+			err = broke
+		}
 		if err != nil {
 			next = from
 		}
@@ -66,8 +75,17 @@ func (m *Missed) scan(transcript, event string, passed func(n int), edit func(fi
 				passed(n)
 			}
 			for _, f := range edited {
-				edit(f)
+				_ = m.caught("the check of an edit that no hook told", func() { edit(f) })
 			}
 		}
 	})
+}
+
+// caught runs fn, the work what beside the hooks: a panic of it does not end the door, and Broke gets it.
+func (m *Missed) caught(what string, fn func()) error {
+	err := host.Caught(fn)
+	if err != nil && m != nil && m.Broke != nil {
+		m.Broke(what, err)
+	}
+	return err
 }

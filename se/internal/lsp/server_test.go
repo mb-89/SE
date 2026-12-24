@@ -343,3 +343,26 @@ func TestBelow(t *testing.T) {
 		}
 	}
 }
+
+// The daemon ends while editors leave: the end reads no list that another post changes, for Go can end the process then. The race
+// detector sees it; without it the test can pass.
+func TestCloseWhileEditorsLeave(t *testing.T) {
+	w := newWorld(t)
+	var es []*session
+	for i := range 20000 {
+		es = append(es, w.s.session(fmt.Sprint(i), true))
+	}
+	some, left := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(left)
+		for i, ses := range es {
+			if i == 100 {
+				close(some)
+			}
+			w.s.drop(ses)
+		}
+	}()
+	<-some
+	w.s.Close()
+	<-left
+}

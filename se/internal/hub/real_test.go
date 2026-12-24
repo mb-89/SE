@@ -93,6 +93,10 @@ func TestRealClaimIsExclusive(t *testing.T) {
 	if ok, err := r.Claim(); !ok || err != nil {
 		t.Errorf("a stale claim: %v, %v; want taken", ok, err)
 	}
+	r.Clock = clock.NewFake(c.Now().Add(-time.Hour)) // the clock of the machine was wrong, and is right now
+	if ok, err := r.Claim(); !ok || err != nil {
+		t.Errorf("a claim of an hour from now: %v, %v; want taken", ok, err)
+	}
 	r.Release()
 	if _, err := os.Stat(filepath.Join(r.Dir, "hub.starting")); !os.IsNotExist(err) {
 		t.Errorf("the claim stays after its release: %v", err)

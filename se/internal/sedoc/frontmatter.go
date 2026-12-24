@@ -298,14 +298,16 @@ func cutParts(lines []string, level int) cutLines {
 	mark := strings.Repeat("#", level) + " "
 	c := cutLines{heads: map[string]string{}, under: map[string][]string{}}
 	cur, fence := "", keep.Fence{}
+	last := map[string]int{} // the number that a repeated heading got last
 	for _, l := range lines {
 		if !fence.In(l) && level <= 6 && strings.HasPrefix(l, mark) && strings.TrimSpace(l[len(mark):]) != "" {
 			cur = strings.TrimSpace(l[len(mark):])
-			base, n := cur, 1
+			base, n := cur, max(last[cur], 1)
 			for _, seen := c.under[cur]; seen; _, seen = c.under[cur] {
 				n++
 				cur = base + " (" + strconv.Itoa(n) + ")"
 			}
+			last[base] = n
 			c.names = append(c.names, cur)
 			c.heads[cur], c.under[cur] = l, []string{}
 			continue
@@ -333,8 +335,12 @@ func renderParts(p map[string]any, level int) (string, error) {
 	if outline != "" {
 		names = strings.Split(outline, "\n")
 	}
+	named := map[string]bool{}
+	for _, n := range names {
+		named[n] = true
+	}
 	for _, k := range slices.Sorted(maps.Keys(secs)) {
-		if !slices.Contains(names, k) {
+		if !named[k] {
 			return "", fmt.Errorf("the part %q is not in the outline", k)
 		}
 	}

@@ -165,7 +165,7 @@ func (b Bridge) toolActs(ev sio.Event, words []string, project string) ([]string
 // withInput gives the event with the value for the key of its tool's input.
 func withInput(ev sio.Event, key, value string) sio.Event {
 	in := map[string]any{}
-	if json.Unmarshal([]byte(ev.Args), &in) != nil || in[key] == value {
+	if json.Unmarshal([]byte(ev.Args), &in) != nil || in == nil || in[key] == value { // null: the tool refuses it
 		return ev
 	}
 	in[key] = value

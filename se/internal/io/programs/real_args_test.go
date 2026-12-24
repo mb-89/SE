@@ -30,6 +30,9 @@ func TestMain(m *testing.M) {
 		fmt.Print(string(b))
 		os.Exit(0)
 	}
+	if how := os.Getenv(crashEnv); how != "" {
+		crashNow(how)
+	}
 	if os.Getenv(toolEnv) == "1" {
 		l, _ := bufio.NewReader(os.Stdin).ReadString('\n')
 		fmt.Print(strings.Join(os.Args[1:], "|") + "|")

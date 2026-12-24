@@ -14,6 +14,7 @@ import (
 	"se/internal/io/osdoor"
 	"se/internal/io/programs"
 	"se/internal/io/statedir"
+	"se/internal/io/vcs"
 	"se/internal/io/watch"
 	"se/internal/items"
 	"se/internal/items/index"
@@ -48,14 +49,27 @@ const memoryFile = "files.gob"
 func remembers(mem *files.Memory, name string) func(host.Part) host.Part {
 	var mu sync.Mutex
 	stops := map[string]func(){} // by the top folder
+	forget := func(top string) { // when a workspace stops: its folder can be gone for good, as a worktree is after its work
+		if programs.StampOf(top) != "" {
+			return
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		if stop := stops[top]; stop != nil {
+			stop()
+			delete(stops, top)
+		}
+		vcs.Forget(mem, top)
+	}
 	return func(p host.Part) host.Part {
 		return func(h host.Host) (func(), error) {
 			h.Memory = mem
 			h.Each(func(top string, _ sio.Hub) func() {
 				mu.Lock()
 				defer mu.Unlock()
+				gone := func() { forget(top) }
 				if stops[top] != nil || programs.StampOf(filepath.Join(top, sio.ProjectFile)) == "" {
-					return nil // SE keeps nothing of a folder that is no SE project
+					return gone // SE keeps nothing of a folder that is no SE project
 				}
 				if folder, err := indexFolder(h.Env, top); err == nil {
 					if _, err := statedir.Open(folder, top); err == nil {
@@ -66,7 +80,7 @@ func remembers(mem *files.Memory, name string) func(host.Part) host.Part {
 					stop()
 					delete(stops, top)
 				}
-				return nil
+				return gone
 			})
 			end, err := p(h)
 			return func() {

@@ -2,7 +2,6 @@ package hub
 
 import (
 	"strings"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -129,6 +128,16 @@ func TestAPanicOfAResponderIsARefusal(t *testing.T) {
 	}
 }
 
+// waits comes back when the watch over a part waits.
+func waits(t *testing.T, c waitClock) {
+	t.Helper()
+	select {
+	case <-c.made:
+	case <-time.After(5 * time.Second): // a hang guard only
+		t.Fatal("nothing watches the responder")
+	}
+}
+
 // A responder that does not come back is told as stuck once its limit is over, and not before: the guard after 3 s,
 // for a hook waits 2 s, any other name after 30 s more than its callers wait.
 func TestAStuckResponderIsTold(t *testing.T) {
@@ -160,16 +169,15 @@ func TestAStuckResponderIsTold(t *testing.T) {
 	if _, err := portOf(t, b, "agent").Call("ids/take", takeID()); err == nil {
 		t.Error("a stuck responder answered")
 	}
-	select {
-	case <-c.made:
-	case <-time.After(5 * time.Second): // a hang guard only
-		t.Fatal("nothing watches the responder")
+	waits(t, c)
+	c.Advance(time.Hour) // the machine slept: that is one of the waits, and the part did not run
+	for range pauses - 1 {
+		waits(t, c)
+		if len(told) != 0 {
+			t.Error("told as stuck before its limit")
+		}
+		c.Advance(30 * time.Second / pauses)
 	}
-	c.Advance(29 * time.Second)
-	if len(told) != 0 {
-		t.Error("told as stuck before its limit")
-	}
-	c.Advance(2 * time.Second)
 	if f := fault(t, told); f.Name != "ids/take" || !f.Stuck {
 		t.Errorf("told %+v; want ids/take stuck", f)
 	}
@@ -181,12 +189,11 @@ func TestAStuckResponderIsTold(t *testing.T) {
 //
 // serves: Q17.g
 func TestAPartThatWorksIsNotStuck(t *testing.T) {
-	works := func(t *testing.T, name string, m msg.Message, instance, asks string) (waitClock, chan Fault, *atomic.Bool) {
+	works := func(t *testing.T, name string, m msg.Message, instance, asks string) (waitClock, chan Fault, chan bool) {
 		c := waitClock{Fake: clock.NewFake(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)), made: make(chan time.Duration, 8)}
-		told, at := make(chan Fault, 4), new(atomic.Bool)
-		at.Store(true)
+		told, say := make(chan Fault, 4), make(chan bool, 1) // what the part says when the hub asks
 		b, err := OpenStatic(NewStatic(clock.Real{}), c, "test", embedded(t), Options{Wait: 50 * time.Millisecond, Fault: func(f Fault) { told <- f },
-			Works: func(of string, within time.Duration) bool { return of == name && within == stuckWait && at.Load() }})
+			Works: func(of string, within time.Duration) bool { return <-say && of == name && within == stuckWait }})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -196,17 +203,19 @@ func TestAPartThatWorksIsNotStuck(t *testing.T) {
 		if _, err := portOf(t, b, instance).Answer(name, func(msg.Message) ([]msg.Message, error) { <-never; return nil, nil }); err != nil {
 			t.Fatal(err)
 		}
-		_, _ = portOf(t, b, asks).Call(name, m)
-		return c, told, at
+		if _, err := portOf(t, b, asks).Call(name, m); err == nil || !strings.Contains(err.Error(), "no answer within") {
+			t.Fatalf("the ask: %v", err)
+		}
+		return c, told, say
 	}
-	next := func(t *testing.T, c waitClock, limit time.Duration) {
+	next := func(t *testing.T, c waitClock, limit time.Duration) { // the whole limit, in its parts
 		t.Helper()
-		for {
+		for left := pauses; left > 0; {
 			select {
 			case d := <-c.made:
-				if d == limit { // else it is a wait of the bus
+				if d == limit/pauses { // else it is a wait of the bus
 					c.Advance(d)
-					return
+					left--
 				}
 			case <-time.After(5 * time.Second): // a hang guard only
 				t.Fatal("nothing watches the responder")
@@ -214,31 +223,34 @@ func TestAPartThatWorksIsNotStuck(t *testing.T) {
 		}
 	}
 	t.Run("it works, and then not", func(t *testing.T) {
-		c, told, at := works(t, "ids/take", takeID(), "vc", "agent")
+		c, told, say := works(t, "ids/take", takeID(), "vc", "agent")
 		next(t, c, stuckWait)
+		say <- true
 		if f := fault(t, told); !f.Slow || f.Stuck || !strings.Contains(f.Cause, "still works after 30s") {
 			t.Errorf("told %+v; want that it takes long", f)
 		}
-		for range 20 {
+		for i := range 21 {
 			next(t, c, stuckWait)
+			say <- i < 20
 		}
-		at.Store(false)
-		next(t, c, stuckWait)
 		if f := fault(t, told); !f.Stuck || f.Cause != "it did not come back within 11m0s" {
 			t.Errorf("told %+v; want it stuck after its last work", f)
 		}
 	})
 	t.Run("it works for ever", func(t *testing.T) {
-		c, told, _ := works(t, "ids/take", takeID(), "vc", "agent")
-		for range slowMost / stuckWait {
+		c, told, say := works(t, "ids/take", takeID(), "vc", "agent")
+		for i := range slowMost / stuckWait {
 			next(t, c, stuckWait)
+			if i < slowMost/stuckWait-1 { // it is not asked the last time
+				say <- true
+			}
 		}
 		if a, b := fault(t, told), fault(t, told); !a.Slow || !b.Stuck || !strings.Contains(b.Cause, slowMost.String()) {
 			t.Errorf("told %+v and %+v; want it slow, and stuck after %s", a, b, slowMost)
 		}
 	})
 	t.Run("the sentinel", func(t *testing.T) {
-		a := &msg.Action{Actor: "agent", Via: "tool", Tool: "Bash", Args: []string{}, Paths: []string{}, Session: "s-41"}
+		a := &msg.Action{Actor: "agent", Via: "hook", Tool: "Bash", Args: []string{}, Paths: []string{}, Session: "s-41"}
 		c, told, _ := works(t, "sentinel/check", a, "sentinel", "agent")
 		next(t, c, 3*time.Second)
 		if f := fault(t, told); !f.Stuck || !strings.Contains(f.Cause, "3s") {
@@ -455,7 +467,9 @@ func TestOneHangIsOneFault(t *testing.T) {
 	r := newRig(t, testRecord(), nil)
 	const name = "echo"
 	up := make(chan string, 4)
+	said := make(chan string, 4)
 	r.tune = func(c *SuperviseConfig) {
+		c.Down = func(_, text string, _ bool) { said <- text }
 		c.Up = func(n string) {
 			if n == name { // the record holds another module too
 				up <- n
@@ -471,5 +485,8 @@ func TestOneHangIsOneFault(t *testing.T) {
 	r.sup.End(name, held.Add(-time.Second), func() { told++ })
 	if n := r.sup.Faults(name, testRecord().Components[0].Version); told != 1 || n != 1 {
 		t.Errorf("told %d times, %d faults; want one of each", told, n)
+	}
+	if got := <-said; got != "SE ended it, for a part of it did not come back" {
+		t.Errorf("the end says %q; want that SE did it", got)
 	}
 }

@@ -26,10 +26,12 @@ type hostRig struct {
 	bus    *Bus
 	got    chan sio.Hub
 	fwd    *forward
+	stop   func()      // of the workspace at top
 	orphan chan []byte // the last stand, when the hub ended and left the module host
 	// stopped gets a value at each stop of the part in a workspace.
 	stopped chan struct{}
-	order   chan string // the starts and stops of the part and its door
+	order   chan string      // the starts and stops of the part and its door
+	found   chan msg.Finding // of the machine
 }
 
 // newHostRig starts the module host through the supervisor, as Serve does (H3), and opens the workspace at top.
@@ -37,7 +39,7 @@ func newHostRig(t *testing.T) *hostRig {
 	rec := Record{Components: []Component{{Name: module.HostName, Version: hostVersion, Program: hostBin,
 		Args: []string{"modules", "probe"}, Hub: true, Enabled: true}}}
 	h := &hostRig{rig: newRig(t, rec, nil), top: "/work/a", got: make(chan sio.Hub, 4),
-		orphan: make(chan []byte, 1), stopped: make(chan struct{}, 4), order: make(chan string, 8)}
+		orphan: make(chan []byte, 1), stopped: make(chan struct{}, 4), order: make(chan string, 8), found: make(chan msg.Finding, 8)}
 	parts := map[string]module.Part{"probe": func(host module.Host) (func(), error) {
 		host.Each(func(_ string, hb sio.Hub) func() { h.got <- hb; return func() { h.stopped <- struct{}{} } })
 		host.Last(func() (func(), error) { h.order <- "door opens"; return func() { h.order <- "door closes" }, nil })
@@ -55,13 +57,14 @@ func newHostRig(t *testing.T) *hostRig {
 		t.Fatal(err)
 	}
 	f, err := newForward(conn, Host{Workspace: func(string) (sio.Hub, bool) { return keptBus{h.bus}, true },
-		Touch: func() {}, Finding: func(msg.Finding) {}, Clear: func(string) {}, Session: func(string, bool) {}}, []string{"probe", "clock", "sentinel", "vc", "agent"})
+		Touch: func() {}, Finding: func(f msg.Finding) { h.found <- f }, Clear: func(string) {}, Session: func(string, bool) {}}, []string{"probe", "clock", "sentinel", "vc", "agent"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(f.close)
 	h.fwd = f
-	t.Cleanup(f.starter(h.top, keptBus{h.bus}))
+	h.stop = f.starter(h.top, keptBus{h.bus})
+	t.Cleanup(func() { h.stop() })
 	return h
 }
 
@@ -125,6 +128,21 @@ func TestThePartsOfTheModuleHostStartAgain(t *testing.T) {
 	case <-time.After(5 * time.Second): // a hang guard only
 		t.Error("the parts started again and the first ones were not stopped")
 	}
+}
+
+// When the folder of a project goes, as a worktree does after its work, its parts in the module host stop too: each would keep what it
+// knows of the project for as long as the machine runs. They start again when the folder is back.
+func TestThePartsOfAProjectThatIsGoneStop(t *testing.T) {
+	h := newHostRig(t)
+	h.part()
+	h.stop()
+	select {
+	case <-h.stopped:
+	case <-time.After(5 * time.Second): // a hang guard only
+		t.Fatal("the parts of the project did not stop")
+	}
+	h.stop = h.fwd.starter(h.top, keptBus{h.bus})
+	h.part()
 }
 
 // T1 (MOD1.9.2): through the forwarded subjects, the part in the module host writes its value, reads, watches,
@@ -417,5 +435,44 @@ func TestTheRegisterSaysHowLongTheClientCanWait(t *testing.T) {
 		if got := waitIn([]byte(ask)); got != want {
 			t.Errorf("%s: %v; want %v", ask, got, want)
 		}
+	}
+}
+
+// A panic of a watcher in the module host ends neither the process nor the watch: the next value comes, and a finding of the machine tells it.
+func TestAPanicOfAWatcherInTheModuleHostIsTold(t *testing.T) {
+	h := newHostRig(t)
+	p, err := h.part().Port("sentinel")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := make(chan int, 2)
+	n := 0
+	if _, err := p.Watch(clock.Name, func(sio.Value) {
+		n++
+		got <- n
+		if n == 1 {
+			panic("planted")
+		}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	at := time.Date(2026, 1, 1, 9, 30, 0, 0, time.UTC)
+	for i := range 2 {
+		if err := h.port("clock").Write(clock.Name, clock.Message(at.Add(time.Duration(i)*time.Minute))); err != nil {
+			t.Fatal(err)
+		}
+		select {
+		case <-got:
+		case <-time.After(5 * time.Second): // a hang guard only
+			t.Fatalf("the value %d did not come", i+1)
+		}
+	}
+	select {
+	case f := <-h.found:
+		if f.Rule != string(errid.HubPartPanic) || !strings.Contains(f.Cause, "planted") {
+			t.Errorf("the finding %+v; want the panic", f)
+		}
+	case <-time.After(5 * time.Second): // a hang guard only
+		t.Error("nobody told of the panic")
 	}
 }

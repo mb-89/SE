@@ -6,7 +6,6 @@ package hub
 
 import (
 	"bytes"
-	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -122,6 +121,7 @@ type run struct {
 	hello    bool
 	done     bool // ready is closed
 	stopping bool // the hub stops it: its exit is no fault
+	stuck    bool // the hub ended it, for a part of it did not come back
 }
 
 // wsState is one registered workspace: its account, its own module folder and the hub's connection into it.
@@ -305,8 +305,13 @@ func (s *Supervisor) exited(m *mod, r *run, code int, text string) {
 		s.mu.Unlock()
 		return
 	}
-	m.lastExit = cmp.Or(text, "exit code "+strconv.Itoa(code))
-	text = m.lastExit
+	switch {
+	case r.stuck:
+		text = "SE ended it, for a part of it did not come back"
+	case text == "":
+		text = "exit code " + strconv.Itoa(code)
+	}
+	m.lastExit = text
 	m.faults = append(recent(m.faults, now), now)
 	broken := m.broken()
 	if broken {
@@ -325,6 +330,7 @@ func (s *Supervisor) End(name string, held time.Time, first func()) {
 	var runs []*run
 	for _, m := range s.mods {
 		if m.comp.Name == name && m.run != nil && !m.run.started.After(held) {
+			m.run.stuck = true
 			runs = append(runs, m.run)
 		}
 	}
@@ -432,6 +438,13 @@ func (s *Supervisor) Register(workspace, account, modules string) (err error) {
 		return err
 	}
 	s.mu.Lock()
+	for _, p := range w.names {
+		if p.m != nil && s.mods[p.m.comp.Key()] != p.m { // another workspace gave this build up meanwhile, and it ended
+			s.mu.Unlock()
+			conn.Close()
+			return s.Register(workspace, account, modules)
+		}
+	}
 	old = s.wss[workspace]
 	s.wss[workspace] = w
 	unused := s.unused(old)

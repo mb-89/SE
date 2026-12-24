@@ -152,6 +152,7 @@ func definitions(p string, b []byte, h head, needs ...string) (out []Requirement
 	open := -1                      // the requirement whose text goes on, an index of out
 	level, indent := 0, 0           // of the open one: its heading level (0: a line), and the indent of its line
 	gap := false                    // a blank line came after the open one's text
+	more := map[int][]string{}      // an index of out -> the lines of its text below the first one
 	var above sections              // the headings in force
 	own := 0                        // how many IDs the front matter names
 	fence, item := keep.Fence{}, -1 // the blocks of code; the item itself, an index of out
@@ -295,7 +296,7 @@ func definitions(p string, b []byte, h head, needs ...string) (out []Requirement
 		if m := restLine.FindStringSubmatch(l); m != nil {
 			out[at].On = append(out[at].On, restsOn(m[2])...)
 		} else if !asideLine.MatchString(l) {
-			out[at].Text += " " + l
+			more[at] = append(more[at], l)
 		}
 	}
 	if item == 0 { // what the requirement itself rests on holds for each facet that names nothing of its own
@@ -307,12 +308,15 @@ func definitions(p string, b []byte, h head, needs ...string) (out []Requirement
 		}
 	}
 	for i := range out {
-		for _, m := range restIn.FindAllStringSubmatch(out[i].Text, -1) { // "... (serves UC1)"
-			if on := restsOn(m[1]); slices.ContainsFunc(on, anID.MatchString) {
-				out[i].On = append(out[i].On, on...)
-				out[i].Text = strings.Replace(out[i].Text, m[0], "", 1)
+		out[i].Text = strings.Join(append([]string{out[i].Text}, more[i]...), " ")
+		out[i].Text = restIn.ReplaceAllStringFunc(out[i].Text, func(s string) string { // "... (serves UC1)"
+			on := restsOn(restIn.FindStringSubmatch(s)[1])
+			if !slices.ContainsFunc(on, anID.MatchString) {
+				return s
 			}
-		}
+			out[i].On = append(out[i].On, on...)
+			return ""
+		})
 		out[i].Text = plain(out[i].Text)
 		out[i].Later = h.state == Backlogged || later.MatchString(out[i].Text)
 		if out[i].Own { // with no text below its front matter, its line is behind the last one

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -50,7 +51,7 @@ func (r *faultRig) projects(n int) []string {
 
 // The attack: tool calls come without a pause, from three sessions at once, while something of SE dies, hangs or is replaced in the middle
 // of a call. A call waits for its verdict as long as the hook has time. What then passes, the agent hears of (DEC-U84): the call that a
-// session has in hand, and with many projects the next one.
+// session has in hand.
 func TestRealACallWaitsForItsVerdict(t *testing.T) { attack(t, 1) }
 
 // The same with many projects.
@@ -81,9 +82,9 @@ func attack(t *testing.T, n int) {
 	ends := func(of func() int) func() {
 		return func() { crash(of()); time.Sleep(5 * time.Second) }
 	}
-	next := 0 // more for many projects: they start again before the door opens
+	busy := 0 // with many projects a hang can take a second call before SE sees it, and a new build one
 	if n > 1 {
-		next = 1
+		busy = 1
 	}
 	for _, x := range []struct {
 		name string
@@ -92,11 +93,11 @@ func attack(t *testing.T, n int) {
 	}{
 		{"nothing", 0, func() { time.Sleep(time.Second) }},
 		{"the sentinel crashes", 0, ends(sentinel)},
-		{"the sentinel hangs", 1 + next, hang(sentinel)},
-		{"the other parts crash", 1 + next, ends(parts)},
-		{"the other parts hang", 1 + next, hang(parts)},
-		{"a new build comes in its place", next, func() { r.install(); time.Sleep(6 * time.Second) }},
-		{"the hub crashes", 1 + next, ends(r.pid)},
+		{"the sentinel hangs", 1 + busy, hang(sentinel)},
+		{"the other parts crash", 1, ends(parts)},
+		{"the other parts hang", 1 + busy, hang(parts)},
+		{"a new build comes in its place", busy, func() { r.install(); time.Sleep(6 * time.Second) }},
+		{"the hub crashes", 1, ends(r.pid)},
 	} {
 		var mu sync.Mutex
 		var calls, passed, most int
@@ -133,7 +134,7 @@ func attack(t *testing.T, n int) {
 		if most > x.most || calls == 0 {
 			say = t.Errorf
 		}
-		say("%d projects, %s: %d of %d calls passed with no verdict, %d in a row; their answers: %.900v", n, x.name, passed, calls, most, said)
+		say("%d projects, %s: %d of %d calls passed with no verdict, %d in a row; their answers: %.900s", n, x.name, passed, calls, most, fmt.Sprint(said))
 		r.until("the calls are judged again after: "+x.name, 90*time.Second, func() bool { return r.force(tops[0]) })
 	}
 }

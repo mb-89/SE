@@ -65,6 +65,10 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		return err
 	}
 	defer unlock()
+	words := ""
+	if d.Ends != nil { // under the lock: a hub that finds another one takes no word from it
+		words = d.Ends.Crashed()
+	}
 	b, _ := files.Read(bookFile)
 	a := &auth{accounts: newAccounts(loadBook(b)), sys: newToken(), version: d.Version, imported: map[string]bool{}}
 	// JetStream keeps the values in memory and the records (the log, the local notes) on disk (HUB1.5, LOG1.4 L5). The
@@ -117,6 +121,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		return err
 	}
 	ph := &partHost{s: s, a: a, c: contracts, buses: map[string]*Bus{}, again: make(chan stuck, 1), starts: starts{folder: d.Folder}}
+	ph.starts.gone = ph.forget
 	defer func() { // after every part has ended, and before the server does
 		if d.Left != nil && HandsOver(end) {
 			dropClients(s) // the standing file is gone: they wait for the next hub, and write no value that is lost
@@ -155,7 +160,12 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		URL: url(), Locks: dir, Read: d.read,
 		Dial: into, Grant: a.grant, Wait: ph.waitOf,
 		Gone: fwd.reset,
-		Down: ph.down,
+		Down: func(name, text string, broken bool) {
+			if d.Ends != nil {
+				d.Ends.Note(c.Now(), name, text)
+			}
+			ph.down(name, text, broken)
+		},
 		Up: func(name string) {
 			ph.up(name)
 			if name == module.HostName {
@@ -187,7 +197,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		}
 		ph.finding(faultFinding(string(errid.HubAgain), ModuleName, "warning", "SE's hub started again by itself: "+why))
 	}
-	if why := d.Env[WhyEnv]; why != "" {
+	if why := d.noted(d.Env[WhyEnv], words); why != "" {
 		again(why, known)
 	}
 	ph.starts.each(servicesPart(d.Version, sup))
@@ -202,6 +212,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 			// The parts of the module host write most values. A call waits for them, and a read of a value does not: a client
 			// that came first after a start would read the defaults.
 			sup.Await(module.HostName, hostUpWait, waitIn(ask))
+			fwd.await(readRegister(ask).Workspace, min(waitIn(ask), module.HostWait))
 		}
 		return reply
 	}); err != nil {
@@ -216,7 +227,11 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		k.take(values)
 		ph.sessions.take(k.Sessions)
 		if k.Why != "" {
-			again(k.Why, k.Sessions != nil)
+			why := k.Why
+			if words == "" { // else this hub told it at its start
+				why = d.noted(why, "")
+			}
+			again(why, k.Sessions != nil)
 		}
 		go ph.reopen(k.Open, there)
 		return []byte("{}")
@@ -291,6 +306,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	if err := files.Write(standingFile, mustJSON(me), owner); err != nil {
 		return err
 	}
+	lost := m.loses(me)
 	m.Release() // of the last daemon, or of a hook that waited no longer: a hub stands, so none is starting
 	go ph.reopen(reopen, there)
 	tick := min(max(idle/10, 10*time.Millisecond), time.Second)
@@ -320,6 +336,9 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 			}
 			if d.Modules.now() != modules {
 				return ErrReplaced
+			}
+			if lost() {
+				return ErrLost
 			}
 		}
 		broken = slices.DeleteFunc(broken, stuck.recovered)
@@ -477,6 +496,19 @@ func (a *auth) values(ws string) error {
 	// The limits: memory for the values; up to MaxStore on disk for the records (HUB1.5 V2, LOG1.4 L5).
 	return acc.EnableJetStream(map[string]server.JetStreamAccountLimits{"": {MaxMemory: -1, MaxStore: MaxStore,
 		MaxStreams: -1, MaxConsumers: -1}})
+}
+
+// rest frees what the server holds for the workspace ws, unless a client is still there. Its records stay on the disk, and values
+// brings it back.
+func (a *auth) rest(ws string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if slices.Contains(users(a.srv), accountOf(ws)) {
+		return
+	}
+	if acc, err := a.srv.LookupAccount(accountOf(ws)); err == nil && acc.JetStreamEnabled() {
+		_ = acc.DisableJetStream()
+	}
 }
 
 // mustJSON gives v as JSON; v is a plain struct.

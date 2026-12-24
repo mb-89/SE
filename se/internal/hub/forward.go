@@ -46,6 +46,20 @@ func (s *forwards) reset(name string) {
 	}
 }
 
+// await waits until the parts of each program started in the workspace ws, at most for most: a program that just came says hello before that.
+func (s *forwards) await(ws string, most time.Duration) {
+	var wg sync.WaitGroup
+	for _, f := range s.all() {
+		f.mu.Lock()
+		o, open := f.wss[ws]
+		f.mu.Unlock()
+		if open && most > 0 {
+			wg.Go(func() { _, _ = f.conn.Request(module.WorkspacesSubject, mustJSON(o), most) })
+		}
+	}
+	wg.Wait()
+}
+
 // serves gives the component that answers name in the workspace ws, "" for none of them.
 func (s *forwards) serves(ws, name string) string {
 	for _, f := range s.all() {
@@ -105,6 +119,7 @@ type forward struct {
 	kept    map[string]keeping       // the watches and the responders, by id
 	records openRecords
 	gone    chan struct{} // closed when the module host's process ended
+	ended   bool          // the module host was asked to stop its parts
 }
 
 // keeping is a watch or a responder of the module host: its stop, and the workspace and the name of a responder.
@@ -148,6 +163,9 @@ func newForward(conn Conn, h Host, modules []string) (*forward, error) {
 
 // stopParts asks the module host to stop its parts, and waits at most limit for it. With no module host the ask ends at once.
 func (f *forward) stopParts(limit time.Duration) {
+	f.mu.Lock()
+	f.ended = true
+	f.mu.Unlock()
 	_, _ = f.conn.Request(module.StopSubject, nil, limit)
 }
 
@@ -163,7 +181,11 @@ func (f *forward) openTop(b []byte) []byte {
 	var o module.Opened
 	if json.Unmarshal(b, &o) == nil && o.Top != "" {
 		if h, ok := f.host.Workspace(o.Top); ok {
-			return mustJSON(openedAt(o.Top, h))
+			at := openedAt(o.Top, h)
+			f.mu.Lock()
+			at.Run = f.runs[at.Workspace]
+			f.mu.Unlock()
+			return mustJSON(at)
 		}
 	}
 	return mustJSON(module.Opened{})
@@ -186,7 +208,8 @@ func openedAt(top string, h sio.Hub) module.Opened {
 }
 
 // starter serves the operations of the workspace of top on its bus h, then names the workspace to the module host
-// and waits for its starters. With no module host the ask ends at once.
+// and waits for its starters. With no module host the ask ends at once. The stop stops the parts there too: a folder that is gone, as a
+// worktree is after its work, may not come back.
 func (f *forward) starter(top string, h sio.Hub) func() {
 	if f.wants != nil && !f.wants(top) {
 		return nil
@@ -215,11 +238,19 @@ func (f *forward) starter(top string, h sio.Hub) func() {
 	_, _ = f.conn.Request(module.WorkspacesSubject, mustJSON(o), module.HostWait)
 	return func() {
 		f.mu.Lock()
+		f.runs[ws]++
+		gone, ended := module.Opened{Top: top, Workspace: ws, Run: f.runs[ws], Gone: true}, f.ended
+		f.mu.Unlock()
+		if !ended { // first: the parts end their watches and responders through these subjects
+			_, _ = f.conn.Request(module.WorkspacesSubject, mustJSON(gone), module.HostWait)
+		}
+		f.mu.Lock()
 		delete(f.wss, ws)
 		f.mu.Unlock()
 		for _, s := range stops {
 			s()
 		}
+		f.records.drop(ws)
 	}
 }
 

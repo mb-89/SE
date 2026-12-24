@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"se/internal/keep"
+	"se/internal/testkit/wild"
 )
 
 // texts gives "<id>@<line>=<text>" of each requirement of the page.
@@ -161,5 +162,15 @@ func TestAnItemWithNoTextBelow(t *testing.T) {
 		if len(ds) != 1 || ds[0].ID != "F1" || !ds[0].Own {
 			t.Errorf("%q: %+v", end, ds)
 		}
+	}
+}
+
+// The text of an item is read once: a page of a megabyte takes no gigabytes, for the watcher of the items reads it at each change.
+func TestALongItemIsReadOnce(t *testing.T) {
+	text := []byte("---\nid: F31\n---\n" + strings.Repeat("a line of a text that is long (serves UC1)\n", 20000))
+	var got []Requirement
+	mb := wild.Takes(func() { got = Definitions("docs/F31.md", text) })
+	if mb > 200 || len(got) != 1 || len(got[0].Text) < 20000*29 || len(got[0].On) != 20000 || strings.Contains(got[0].Text, "UC1") {
+		t.Errorf("%d MB for %d things; want 200 MB at most, and one with its whole text", mb, len(got))
 	}
 }

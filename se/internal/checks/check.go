@@ -22,6 +22,7 @@ import (
 	"se/internal/io/vcs/gitwords"
 	"se/internal/items"
 	"se/internal/learn/retro/tracked"
+	"se/internal/module/host"
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/resolve/spelling"
@@ -732,7 +733,7 @@ func (t *checkRun) checkFile(chat, p string, tree bool) (found []Finding, ok boo
 		if !on {
 			continue
 		}
-		fs := t.costs.timed(r.id, func() []Finding { return r.find(t.x, t, p, b) })
+		fs := t.costs.timed(r.id, func() []Finding { return t.find(r, p, b) })
 		old := t.old(r, severity, p, b, fs)
 		for i, f := range fs {
 			f.Rule, f.Path, f.Severity = r.id, p, severity
@@ -746,6 +747,16 @@ func (t *checkRun) checkFile(chat, p string, tree bool) (found []Finding, ok boo
 		err = t.keep(p, slices.DeleteFunc(ids, t.didNot), alone(found))
 	}
 	return found, true, err
+}
+
+// find gives the findings of the rule for the file. A rule that breaks at a file did not check it, and ends no program: the owner of the
+// findings would start again and meet the same file.
+func (t *checkRun) find(r rule, p string, b []byte) (fs []Finding) {
+	if broke := host.Caught(func() { fs = r.find(t.x, t, p, b) }); broke != nil {
+		t.leave(r.id, sio.NotChecked{Input: "the word of SE on " + p + ", at which it broke (" + broke.Error() + "),", Remedy: "look at " + p + " by hand, and report this text as a fault of SE"})
+		return nil
+	}
+	return fs
 }
 
 // issueRefs is the rule of the package issuerefs (VC3.3, IF6): the findings of one of its rules for the Markdown

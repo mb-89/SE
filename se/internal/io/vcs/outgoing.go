@@ -144,9 +144,9 @@ var hunkHead = regexp.MustCompile(`^(@@+) .*\+(\d+)(?:,\d+)? @@`)
 // sentOf reads the output of git log in sentFormat with its patches.
 func sentOf(log string) []sio.Sent {
 	var out []sio.Sent
-	for i, rec := range strings.Split("\n"+log, "\n\x1e") {
+	for _, rec := range recordsOf(log) {
 		f := strings.SplitN(rec, "\x1f", 5)
-		if i == 0 || len(f) < 5 {
+		if len(f) < 5 {
 			continue
 		}
 		date, _ := time.Parse(time.RFC3339, f[1])

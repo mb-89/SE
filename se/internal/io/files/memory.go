@@ -115,6 +115,16 @@ func (m *Memory) Beside(name string, make func() any) any {
 	return m.other[name]
 }
 
+// Forget drops what the process remembers of the project at top, whose folder is gone, and what other doors keep of it: beside says
+// of a name that they gave (Beside) whether it is of the project.
+func (m *Memory) Forget(top string, beside func(name string) bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	delete(m.loads, top)
+	maps.DeleteFunc(m.files, func(full string, _ Known) bool { return strings.HasPrefix(full, top+string(filepath.Separator)) })
+	maps.DeleteFunc(m.other, func(name string, _ any) bool { return beside(name) })
+}
+
 // Patient gives the files f for a reader that has time: it rather waits a moment than opens a file for nothing. It waits
 // for the kept memory at a start, and for a file that changed just now.
 func Patient(f sio.Files) sio.Files {

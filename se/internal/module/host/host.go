@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"se/internal/api"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/msg"
@@ -49,6 +50,17 @@ func (h Host) Refused(err error) {
 	}
 	what, _, _ := strings.Cut(r.Cause, ", ")
 	h.Finding(FindingOf(r.ID.String(), strings.ReplaceAll(what, " ", "-"), r))
+}
+
+// Broke keeps the panic err of the work what, which no ask waits for, as a finding of the machine: the part goes on with its next work.
+func (h Host) Broke(what string, err error) {
+	if h.Finding == nil {
+		return
+	}
+	id := errid.HubPartPanic.String()
+	h.Finding(msg.Finding{ID: id + "@" + what, Rule: id, Severity: "warning", Cause: what + " broke: " + err.Error(),
+		Expectation: "each part of SE serves while SE runs, and no work of one ends another", Remedy: "report this text as a fault of SE; if it stays, run RUNME setup repair",
+		Link: "se help " + id})
 }
 
 // FindingOf gives the refusal r as a warning of rule about what.

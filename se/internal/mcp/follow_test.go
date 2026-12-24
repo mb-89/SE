@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"se/internal/io/clock"
@@ -83,4 +84,24 @@ func TestAnOpenSessionGetsTheServerOfTheNewSE(t *testing.T) {
 	if err != nil || strings.Join(last, " ") != "new1 new3" {
 		t.Errorf("the session ended: %v, and %q stopped; want new1 and new3", err, last)
 	}
+}
+
+// slowOut is a client that takes its time to read a line.
+type slowOut struct{ strings.Builder }
+
+func (o *slowOut) Write(b []byte) (int, error) { time.Sleep(time.Second); return o.Builder.Write(b) }
+
+// The process of the server ends with Serve. So the last answer is with the client before it comes back, also when the client closed its
+// side at once, as `echo '<a call>' | se mcp` does.
+func TestTheLastAnswerIsNotLost(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := Follow{Runs: "a", Stamp: func() string { return "a" }, Every: time.Hour, Clock: clock.Real{}}
+		var out slowOut
+		if err := f.Serve(strings.NewReader("last\n"), &out, echo("own", make(chan string, 1))); err != nil {
+			t.Fatal(err)
+		}
+		if got := out.String(); got != "own last\n" {
+			t.Errorf("the client got %q; want the answer of its last line", got)
+		}
+	})
 }

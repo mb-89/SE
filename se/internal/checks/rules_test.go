@@ -266,3 +266,23 @@ func TestRulesTakeWindowsLineEnds(t *testing.T) {
 		t.Errorf("another checkout makes the finding a new one: %q and %q", a, b)
 	}
 }
+
+// planted breaks at one path.
+type planted struct{ sio.Files }
+
+func (f planted) Read(p string) ([]byte, error) {
+	if p == "docs/gone.md" {
+		panic("planted")
+	}
+	return f.Files.Read(p)
+}
+
+// A rule that breaks at a file did not check it, says so, and ends no program: the other rules look at the file all the same.
+func TestARuleThatBreaksEndsNoCheck(t *testing.T) {
+	x, _ := proseWorld(t, "", "# A\n\nThis text leverages the tool. See [b](gone.md).\n")
+	x.Files = planted{x.Files}
+	a := Check(x, []string{"docs/a.md"})
+	if !strings.Contains(a.Result, "1 finding, 1 rule not checked") || len(a.Warnings) != 1 || !strings.Contains(a.Warnings[0].Cause, "planted") {
+		t.Errorf("%+v; want the finding of the prose, and that one rule broke", a)
+	}
+}

@@ -68,6 +68,9 @@ func wrongEntry(_ sio.IO, _ *checkRun, p string, b []byte) []Finding {
 	if !ok || yaml.Unmarshal([]byte(f.Head), &fields) != nil {
 		return nil
 	}
+	if fields == nil { // a front matter with no field
+		fields = map[string]any{}
+	}
 	ref, _ := fields["template"].(string)
 	if name, _ := sedoc.ItemName(ref); name != "raid" && (ref != "" || !entryName.MatchString(p)) {
 		return nil

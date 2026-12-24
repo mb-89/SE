@@ -193,18 +193,27 @@ func (p *partHost) session(id string, open bool, now time.Time) {
 	}
 }
 
-// reopen opens the workspaces of the hub before this one whose folder is still there. One on a disk that does not
-// answer holds no other.
+// reopenAtOnce is how many workspaces of the hub before this one open at the same time.
+const reopenAtOnce = 2
+
+// reopen opens the workspaces of the hub before this one whose folder is still there, a few at a time: a call opens its own project at once,
+// and with many projects it would else wait for the start of all of them. One on a disk that does not answer holds its place for PartWait.
 func (p *partHost) reopen(tops []string, there func(top string) bool) {
-	var wg sync.WaitGroup
+	free := make(chan struct{}, reopenAtOnce)
 	for _, top := range tops {
-		wg.Go(func() {
-			if there(top) {
-				_, _ = p.workspace(top)
-			}
-		})
+		free <- struct{}{}
+		go func() {
+			defer func() { <-free }()
+			host.AtMost(PartWait, func() {
+				if there(top) {
+					_, _ = p.workspace(top)
+				}
+			})
+		}()
 	}
-	wg.Wait()
+	for range reopenAtOnce {
+		free <- struct{}{}
+	}
 }
 
 // drop closes the bus of each workspace with a part that is still stuck: the asks that wait for the part get their
@@ -283,12 +292,24 @@ func (p *partHost) begin(ws, top string, ready chan struct{}) {
 	}
 	p.buses[ws] = b
 	p.mu.Unlock()
-	if err := host.Caught(func() { p.starts.opened(top, keptBus{b}) }); err != nil {
-		p.fault(ws)(Fault{Name: "the project " + top, Cause: err.Error()})
-	}
+	p.starts.opened(top, keptBus{b}, func(err error) { p.fault(ws)(Fault{Name: "the project " + top, Cause: err.Error()}) })
 	b.onReset(func() { p.starts.again(top) })
 	p.stands()
 	_ = b.conn.Flush() // a client asks on another connection: its first ask finds the responders
+}
+
+// forget closes the workspace of top, whose folder is gone. The next ask for it opens it again.
+func (p *partHost) forget(top string) {
+	ws := Workspace(top)
+	p.mu.Lock()
+	b := p.buses[ws]
+	delete(p.buses, ws)
+	delete(p.begun, ws)
+	p.mu.Unlock()
+	if b != nil {
+		b.Close()
+	}
+	p.a.rest(ws)
 }
 
 // late tells of the project at top when it is not ready at limit, until it is.
@@ -307,6 +328,12 @@ func (p *partHost) late(top string, ready <-chan struct{}, limit <-chan time.Tim
 
 // dial opens the daemon's own bus into the account of the workspace ws of the folder top, on the in-process server.
 func (p *partHost) dial(ws, top string) (*Bus, error) {
+	p.a.mu.Lock()
+	err := p.a.values(ws) // it may rest
+	p.a.mu.Unlock()
+	if err != nil {
+		return nil, err
+	}
 	conn, err := into(p.s, p.a, accountOf(ws))
 	if err != nil {
 		return nil, err
@@ -441,6 +468,7 @@ type starts struct {
 	fns    []module.Starter
 	opens  []*opened
 	folder func(top string) string // Doors.Folder; nil: the folder is not followed
+	gone   func(top string)        // hears of a workspace whose folder is gone, once its starters have stopped; nil: nobody
 }
 
 // opened is a workspace bus the daemon opened: its top folder, its hub and the stops of its starters.
@@ -449,6 +477,7 @@ type opened struct {
 	h     sio.Hub
 	mu    sync.Mutex // held while the folder is read, and while its starters or its stops run
 	stamp string     // the stamp of the top folder that the starters saw
+	away  int        // the looks in a row that found no folder
 	module.Started
 }
 
@@ -490,8 +519,8 @@ func (s *starts) of(top string) []*opened {
 }
 
 // opened runs every starter for the new workspace bus h of top.
-func (s *starts) opened(top string, h sio.Hub) {
-	o := &opened{top: top, h: h}
+func (s *starts) opened(top string, h sio.Hub, broke func(err error)) {
+	o := &opened{top: top, h: h, Started: module.Started{Broke: broke}}
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	s.mu.Lock()
@@ -528,15 +557,29 @@ func (s *starts) renewAll() {
 	}
 }
 
+// awayLooks are the looks, one each second, after which a workspace whose folder is gone is closed. Before, it may be a disk that comes
+// back.
+const awayLooks = 30
+
 // follow is renew for o, or always again (o.mu held).
 func (s *starts) follow(o *opened, always bool) {
 	now := s.stampOf(o.top)
-	if now == o.stamp && !always {
+	if now == o.stamp && now != "" && !always {
 		return
 	}
-	o.Stop()
-	if o.stamp = now; now != "" || always {
+	if now != o.stamp || always {
+		o.Stop()
+		o.stamp, o.away = now, 0
+	}
+	if now != "" || always {
 		s.run(o)
+		return
+	}
+	if o.away++; o.away == awayLooks && s.gone != nil { // else each worktree that ever was keeps its workspace
+		s.mu.Lock()
+		s.opens = slices.DeleteFunc(s.opens, func(x *opened) bool { return x == o })
+		s.mu.Unlock()
+		s.gone(o.top)
 	}
 }
 

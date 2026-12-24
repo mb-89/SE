@@ -3,6 +3,7 @@ package vcs
 import (
 	"errors"
 	"fmt"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -69,9 +70,20 @@ func newFacts() *facts {
 	return &facts{disk: files.NewMemory(), heads: map[string]sio.Commit{}, asks: map[string]*ask{}, files: map[string]listed{}, looks: map[string]*looking{}, last: map[string]*seenTree{}}
 }
 
+// Forget drops what the process remembers of the project at top, whose folder is gone, with what git said of it.
+func Forget(mem *files.Memory, top string) {
+	mem.Forget(top, func(name string) bool {
+		dir, _, _ := strings.Cut(strings.TrimPrefix(name, placeMark), "\x00")
+		return strings.HasPrefix(name, placeMark) && (dir == top || strings.HasPrefix(dir, top+string(filepath.Separator)))
+	})
+}
+
+// placeMark begins each name of place.
+const placeMark = "git "
+
 // place names the repository of r in a Memory: its folder, and the variables that can change what git says.
 func (r *Real) place() string {
-	return "git " + strings.Join(append([]string{r.Dir}, r.Env...), "\x00")
+	return placeMark + strings.Join(append([]string{r.Dir}, r.Env...), "\x00")
 }
 
 // shared gives the answer of fn to the question what. While another part asks the same, it takes that answer. An error is

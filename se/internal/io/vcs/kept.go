@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"os/exec"
 	"path"
@@ -211,14 +212,15 @@ func (k *kept) once(verb, obj string) (id, typ string, body []byte, err error) {
 	}
 	if verb == "contents" {
 		n, cerr := strconv.Atoi(f[2])
-		if cerr != nil {
+		if cerr != nil || n < 0 || n == math.MaxInt {
 			return "", "", nil, fmt.Errorf("%w: %s: %s", errAnswer, obj, strings.TrimSpace(h))
 		}
-		body = make([]byte, n+1) // the object and its line break
-		if _, err = io.ReadFull(k.out, body); err != nil {
+		var b bytes.Buffer
+		b.Grow(min(n+1, 1<<20) + bytes.MinRead)                   // what the line says is no reason to take more memory than comes
+		if _, err = io.CopyN(&b, k.out, int64(n)+1); err != nil { // the object and its line break
 			return
 		}
-		body = body[:n]
+		body = b.Bytes()[:n]
 	}
 	return
 }
