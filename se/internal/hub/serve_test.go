@@ -372,7 +372,8 @@ func TestRealTheHubWithTheHandoverComesFirst(t *testing.T) {
 		t.Fatalf("the claim: %v %v", ok, err)
 	}
 	gap := make(chan error, 1)
-	go func() { gap <- Serve(dir, time.Second, nil, d, "") }()
+	first := d // d changes below, while this hub runs
+	go func() { gap <- Serve(dir, time.Second, nil, first, "") }()
 	time.Sleep(300 * time.Millisecond)
 	d.Left = &Left{Handed: true}
 	r, done, end := served(t, dir, time.Second, d)
