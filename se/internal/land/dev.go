@@ -13,6 +13,7 @@ import (
 	"se/internal/api"
 	"se/internal/checks"
 	"se/internal/checks/intogit"
+	"se/internal/checks/joins"
 	"se/internal/cli"
 	"se/internal/errid"
 	doors "se/internal/gate"
@@ -344,7 +345,7 @@ func checked(x sio.IO, work string, to target, id string, untracked []string) (c
 	}
 	refused, warns := goesOut(x, look, chat, "; then se push")
 	stop = append(stop, refused...)
-	lost, unseen, err := checks.LostInJoins(x, checks.Span{Remote: to.remote, From: base, To: id})
+	lost, unseen, err := joins.LostInJoins(x, joins.Span{Remote: to.remote, From: base, To: id})
 	if err != nil {
 		return cli.Fail(errid.VcGit, "cannot compare the joins of "+work+" with their parents ("+gitwords.Line(err)+")", "se push again"), ""
 	}
@@ -364,7 +365,7 @@ func checked(x sio.IO, work string, to target, id string, untracked []string) (c
 	notes = append(notes, warns...)
 	stop = append(stop, blocking(lost)...)
 	if unseen > 0 {
-		cause, remedy := checks.NotCompared(unseen, to.remote)
+		cause, remedy := joins.NotCompared(unseen, to.remote)
 		notes = append(notes, cli.Note{Cause: cause, Remedy: remedy})
 	}
 	if r.Blocking, err = still(x, r.Blocking); err != nil {

@@ -35,27 +35,10 @@ func hashOf(s string) string {
 }
 
 var (
-	goTestAt = regexp.MustCompile(`^()func (Test\w*)\(\w+ \*testing\.T\)`)
-	pyTestAt = regexp.MustCompile(`^(\s*)(?:async\s+)?def\s+(test\w*)\s*\(`)
-	jsTestAt = regexp.MustCompile("^(\\s*)(?:test|it)(?:\\.\\w+)*(?:\\(.*\\))?\\s*\\(\\s*(?:'([^']*)'|\"([^\"]*)\"|`([^`]*)`)")
-	pyClass  = regexp.MustCompile(`^class\s+(\w+)`)
-	defined  = regexp.MustCompile(`^(?:export\s+)?(?:async\s+)?(?:def|class|func|function|type|var|const|let)\s+(\w+)|^(\w+)\s*(?::[^=]+)?=[^=]|^\s+(\w+)\s*(?:\w+\s*)?=[^=]`)
-	word     = regexp.MustCompile(`\w+`)
+	pyClass = regexp.MustCompile(`^class\s+(\w+)`)
+	defined = regexp.MustCompile(`^(?:export\s+)?(?:async\s+)?(?:def|class|func|function|type|var|const|let)\s+(\w+)|^(\w+)\s*(?::[^=]+)?=[^=]|^\s+(\w+)\s*(?:\w+\s*)?=[^=]`)
+	word    = regexp.MustCompile(`\w+`)
 )
-
-// testAt gives the reading of a test's first line for the language of p: the indent and the name; nil for a language
-// whose tests SE cannot tell apart.
-func testAt(p string) *regexp.Regexp {
-	switch path.Ext(p) {
-	case ".go":
-		return goTestAt
-	case ".py":
-		return pyTestAt
-	case ".js", ".jsx", ".ts", ".tsx":
-		return jsTestAt
-	}
-	return nil
-}
 
 // span is a part of a file: its lines from to end (not in it).
 type span struct {
@@ -76,7 +59,7 @@ func testsIn(p string, b []byte) []ServingTest {
 			marked[i] = append(marked[i], ids(v)...)
 		}
 	}
-	at := testAt(p)
+	at := codefile.TestAt(p)
 	var tests []span
 	for i := 0; at != nil && i < len(lines); i++ {
 		if m := at.FindStringSubmatch(lines[i]); m != nil {
@@ -253,7 +236,7 @@ func (t Node) ran(id string) bool {
 		return true
 	}
 	name, ok := strings.CutPrefix(id, t.Path+"::")
-	if !ok || testAt(t.Path) != jsTestAt {
+	if !ok || codefile.TestAt(t.Path) != codefile.JSTestAt {
 		return ok && t.Name == "" // a file that is one test: each result of the file
 	}
 	if name == t.Name || strings.HasSuffix(name, " "+t.Name) {

@@ -428,9 +428,6 @@ func servedBy(b []byte) []string {
 	return out
 }
 
-// manifestName is the file name of an element's manifest (manifest/1).
-const manifestName = "module.yaml"
-
 // element gives the modules of the manifest at p: one for its own folder, and one for each folder of its code:, which
 // counts from the folder that holds the module's own code folder. It notes the errors that the manifest declares. A file that is no
 // manifest gives none. It reads these fields only: a manifest of a newer SE, with a key that this SE does not know, still
@@ -469,7 +466,7 @@ func (t *checkRun) elements() []Module {
 	if !t.built {
 		t.built = true
 		for _, p := range t.tree() {
-			if path.Base(p) == manifestName {
+			if path.Base(p) == codefile.Manifest {
 				t.mods = append(t.mods, t.element(p)...)
 			}
 		}

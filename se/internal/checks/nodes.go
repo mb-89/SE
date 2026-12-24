@@ -175,7 +175,7 @@ const planFile = "packages.yaml"
 
 // hasNodes says whether the file p can give nodes to the trace.
 func hasNodes(p string) bool {
-	return path.Ext(p) == ".md" || codefile.Is(p) || holdsCases(p) || path.Base(p) == planFile
+	return path.Ext(p) == ".md" || codefile.Is(p) || codefile.HoldsCases(p) || path.Base(p) == planFile
 }
 
 // planOf gives the plan at p as a node that serves the requirements that every package meets; none for a file with no such
@@ -244,7 +244,7 @@ func nodesOf(p string, b []byte, needs []string) []Node {
 		}
 		return out
 	}
-	if holdsCases(p) {
+	if codefile.HoldsCases(p) {
 		return casesIn(p, b)
 	}
 	if path.Base(p) == planFile {
@@ -264,7 +264,7 @@ func nodesOf(p string, b []byte, needs []string) []Node {
 			for _, id := range s.Serves {
 				n.rests(id, whyServes)
 			}
-			if len(n.On) > 0 || n.Name != "" || testAt(p) == nil { // a file with no test in it, such as a helper, is none
+			if len(n.On) > 0 || n.Name != "" || codefile.TestAt(p) == nil { // a file with no test in it, such as a helper, is none
 				out = append(out, n)
 			}
 		}

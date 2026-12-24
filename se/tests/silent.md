@@ -7,7 +7,7 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | Place | What a person would believe | Why it stands |
 | --- | --- | --- |
 | `checks/ahead.go ahead: t.x.Files.Read` | it was not read ahead | The check of the file reads it in its turn, and tells the error. |
-| `checks/before.go NewIn: x.Files.Read` | the file has no break yet | It is the strict side: each break of the new text counts as new. |
+| `checks/atwrite/atwrite.go NewIn: x.Files.Read` | the file has no break yet | It is the strict side: each break of the new text counts as new. |
 | `checks/intogit/big.go AllowedIn: ls.Get, 2 times` | the default size counts | The default is the usual one, and se push stops at settings that do not read. |
 | `checks/intogit/big.go AtPush: Get` | the rule has its usual level | A large file stops the push then, and many small ones warn. |
 | `checks/intogit/big.go filtered: x.Files.Read` | Git keeps the content itself | It is the strict side: a large file is refused. |

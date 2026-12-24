@@ -630,6 +630,26 @@ type rule struct {
 // before says whether the rule can look at a text before it is written.
 func (r rule) before() bool { return !r.tree && !r.whole && !r.late }
 
+// Breaks gives what runs those of the rules that can look before a write (rule.before) on a text of the file p. It keeps nothing.
+func Breaks(x sio.IO, p string, rules []string) func(b []byte) []Finding {
+	t := newRun(x)
+	return func(b []byte) (out []Finding) {
+		if isProse(x, p) {
+			out = slices.DeleteFunc(Prose(b), func(f Finding) bool { return !slices.Contains(rules, f.Rule) })
+		}
+		for _, r := range fileRules(t.formats) {
+			if !r.before() || !slices.Contains(rules, r.id) || !r.reads(p) {
+				continue
+			}
+			for _, f := range r.find(t.x, t, p, b) {
+				f.Rule = r.id
+				out = append(out, f)
+			}
+		}
+		return out
+	}
+}
+
 // fileRules are the rules that read one file: the checks built so far.
 func fileRules(formats map[string]string) []rule {
 	contracts := func(p string) bool { return path.Base(p) == "contracts.json" }
