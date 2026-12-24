@@ -4,6 +4,7 @@
   its type. The resolved uses are one list in place of a list of names and a table. SE's own logic of the guidance is read in one way.
 - **What somebody can see:** nothing. The finding "SE's guidance logic cannot be read ... install SE again" is gone. No user could get it: the file is part of the program, and the
   other reader of the same file ends SE when it is not there, as it did before.
+- **Two notes of one name** are found by their names in Go alone. Before, CUE said that there are some, and Go looked for them again. The finding is the same.
 - **The harm it prevents:** a process file with an error gives steps that nobody wrote. Each check stays.
 - **The one rule:** the type says the fields, and nothing says them again.
 - **What is lost:** nothing.

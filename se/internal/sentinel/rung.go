@@ -66,58 +66,45 @@ const Reserved = "acts.reserved"
 // Permit says whether the actor may do the reserved act: nil, or the refusal with the place where the person does it.
 // The rung comes first: a proof makes no agent a person.
 func Permit(actor, proof, act string) *msg.Refusal {
-	if r := below(actor, act); r != nil {
-		return r
+	place := ""
+	for _, a := range Acts() {
+		if a.Name == act {
+			place = a.Place
+		}
 	}
-	if proof == "" {
+	switch rung := Defaults()[actor]; {
+	case rung != Top:
+		remedy := "the person does it"
+		if place != "" {
+			remedy += ": " + place
+		}
+		return msg.Refuse(errid.ProcessPersonOnly, act+" is a reserved act, and the "+actor+" is at the rung "+rung.String()+
+			", below "+Top.String(), "only a person does a reserved act (F64)", remedy)
+	case proof == "":
 		return msg.Refuse(errid.ProcessPersonOnly, "a reserved act without the proof of a person",
 			"a reserved act carries a page button, a shell prompt or a typed command",
 			"press the button on the page, or answer the shell prompt")
-	}
-	if place(act) == "" {
+	case place == "":
 		return msg.Refuse(errid.ProcessAct, act+" is no reserved act", "the act of an action is a reserved act",
 			"send the name of a reserved request as the act")
 	}
 	return nil
 }
 
-// below gives the refusal of an actor below the top rung; nil for one at the top.
-func below(actor, act string) *msg.Refusal {
-	rung := Defaults()[actor]
-	if rung == Top {
-		return nil
-	}
-	remedy := "the person does it"
-	if p := place(act); p != "" {
-		remedy += ": " + p
-	}
-	return msg.Refuse(errid.ProcessPersonOnly, act+" is a reserved act, and the "+actor+" is at the rung "+rung.String()+
-		", below "+Top.String(), "only a person does a reserved act (F64)", remedy)
-}
-
-// place gives the place where the person does the act; "" for no reserved act.
-func place(act string) string {
-	for _, a := range Acts() {
-		if a.Name == act {
-			return a.Place
-		}
-	}
-	return ""
-}
-
 // reserved gives the entry of the rule Reserved that the action a breaks: by the act it names, or by the close of an issue
 // that one of its commands does. nil: it has none, or the act applies. A person's act without a proof is a refusal
 // of the ask.
 func reserved(a *msg.Action, runs []shell.Run, at Place) (*line.Entry, error) {
+	person := Defaults()[a.Actor] == Top
 	var r *msg.Refusal
 	switch {
 	case a.Act == MoveMark && at.card():
 	case a.Act != "":
-		if r = Permit(a.Actor, a.Proof, a.Act); r != nil && a.Proof == "" && below(a.Actor, a.Act) == nil {
+		if r = Permit(a.Actor, a.Proof, a.Act); r != nil && person && a.Proof == "" {
 			return nil, r
 		}
-	case closes(runs, at):
-		r = below(a.Actor, CloseIssue)
+	case !person && closes(runs, at): // the person closes an issue by hand as they like
+		r = Permit(a.Actor, "", CloseIssue)
 	}
 	if r == nil {
 		return nil, nil

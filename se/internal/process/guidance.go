@@ -89,9 +89,9 @@ func Resolve(m *Model, fsys fs.FS) (*Resolution, []msg.Finding) {
 	}
 	notes, out := readNotes(ctx, fsys)
 	v := fillNotes(base, notes)
-	if dups := duplicates(v, notes); len(dups) > 0 {
+	if dups := duplicates(notes); len(dups) > 0 {
 		for _, dup := range dups {
-			out = append(out, finding(ruleGuidance, dup, 1, "two notes are named "+notes[dup].name(v),
+			out = append(out, finding(ruleGuidance, dup, 1, "two notes are named "+notes[dup].name(),
 				"each note has its own name", "rename one of the notes"))
 			delete(notes, dup)
 		}
@@ -140,7 +140,7 @@ func Resolve(m *Model, fsys fs.FS) (*Resolution, []msg.Finding) {
 		for set.Next() {
 			ts = append(ts, set.Selector().Unquoted())
 		}
-		f := finding(ruleGuidance, o, 1, "the note "+notes[o].name(v)+" reaches no step; its tags: "+
+		f := finding(ruleGuidance, o, 1, "the note "+notes[o].name()+" reaches no step; its tags: "+
 			strings.Join(ts, ", "), "each note reaches a step that has all of its tags",
 			"fix the note's tags, or delete the note")
 		f.Severity = "warning"
@@ -156,7 +156,7 @@ type noteFile struct {
 }
 
 // name gives the note's name as CUE has it.
-func (n noteFile) name(v cue.Value) string {
+func (n noteFile) name() string {
 	s, _ := n.front.LookupPath(cue.ParsePath("name")).String()
 	return s
 }
@@ -182,12 +182,13 @@ func readNotes(ctx *cue.Context, fsys fs.FS) (map[string]noteFile, []msg.Finding
 			bad(rel, "cannot be read: "+err.Error())
 			return nil
 		}
-		front, body, ok := splitFront(string(b))
+		at, ok := keep.Cut(b)
 		if !ok {
 			bad(rel, "has no front matter")
 			return nil
 		}
-		f, err := yaml.Extract(p, front)
+		body := strings.TrimLeft(keep.LF(at.Body), "\n") // without the blank lines before it
+		f, err := yaml.Extract(p, strings.TrimSuffix(keep.LF(at.Head), "\n"))
 		if err != nil {
 			bad(rel, "has front matter that is no YAML: "+first(err))
 			return nil
@@ -219,32 +220,18 @@ func fillNotes(base cue.Value, notes map[string]noteFile) cue.Value {
 	return base.FillPath(cue.ParsePath("notes"), all)
 }
 
-// duplicates gives the files of the notes whose name another note has too: CUE's `names` conflicts there.
-func duplicates(v cue.Value, notes map[string]noteFile) []string {
-	if err := v.LookupPath(cue.ParsePath("names")).Validate(cue.Concrete(true)); err == nil {
-		return nil
+// duplicates gives the files of the notes whose name another note has too, sorted.
+func duplicates(notes map[string]noteFile) (out []string) {
+	by := map[string]int{}
+	for _, n := range notes {
+		by[n.name()]++
 	}
-	by := map[string][]string{}
 	for _, rel := range slices.Sorted(maps.Keys(notes)) {
-		by[notes[rel].name(v)] = append(by[notes[rel].name(v)], rel)
-	}
-	var out []string
-	for _, files := range by {
-		if len(files) > 1 {
-			out = append(out, files...)
+		if by[notes[rel].name()] > 1 {
+			out = append(out, rel)
 		}
 	}
-	slices.Sort(out)
 	return out
-}
-
-// splitFront splits a note into its YAML front matter and its body, with the blank lines before the body dropped.
-func splitFront(s string) (front, body string, ok bool) {
-	f, ok := keep.Cut([]byte(s))
-	if !ok {
-		return "", "", false
-	}
-	return strings.TrimSuffix(keep.LF(f.Head), "\n"), strings.TrimLeft(keep.LF(f.Body), "\n"), true
 }
 
 // mustRead gives an embedded file of the schema; the build embeds it, so a miss is a broken build.
