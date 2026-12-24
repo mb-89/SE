@@ -1,7 +1,7 @@
 package sentinel
 
 import (
-	"se/internal/api"
+	"se/internal/api/phrase"
 	"se/internal/errid"
 	"se/internal/msg"
 	"se/internal/sentinel/line"
@@ -44,7 +44,7 @@ const CloseIssue = "issue/close"
 const MoveMark = "item/backlog"
 
 // cockpit is where the person decides on the items of the project.
-const cockpit = "in the cockpit (" + api.Cockpit + "), "
+const cockpit = "in the cockpit (" + phrase.Cockpit + "), "
 
 // Acts gives the reserved acts: each reserved request of contracts.cue by its name, the move of the mark of the backlog, and
 // the close of an issue.

@@ -10,6 +10,7 @@ import (
 	"se/internal/io/vcs"
 	"se/internal/msg"
 	"se/internal/resolve"
+	"se/internal/tally"
 	"se/internal/work/state"
 )
 
@@ -193,7 +194,7 @@ func TestNoStepOfSEInAProjectOfTheFlow(t *testing.T) {
 		}
 		x.resolved()
 		x.start()
-		v, err := x.shell.Read(state.Name)
+		v, err := x.shell.Read(tally.Name)
 		if err != nil || len(v.Messages) != 1 {
 			t.Fatal(v, err)
 		}

@@ -16,7 +16,7 @@ import (
 	"se/internal/testkit/hubkit"
 )
 
-// The element tests of CK3.4 (ch7/i2/packages/CK3.4.md, "Tests"). chk-034 failed, chk-003 affected with no pass,
+// The element tests of CK3.4. chk-034 failed, chk-003 affected with no pass,
 // chk-004 flaky: a note (the change at bless).
 
 // sequence answers each `go test -json` of TestB with the next action of actions, and records each run.
@@ -293,7 +293,7 @@ func TestResultsWithNoInputsAreLeftOut(t *testing.T) {
 	}
 }
 
-// The contract tests of results/tests for its writer, the instance checks (verification.md, CK3.4: results/tests 3).
+// The contract tests of results/tests for its writer, the instance checks (CK3.4: results/tests 3).
 
 // Writes example "row 4 of story 3 passes": the value holds a message that meets then and the invariant.
 func TestContractResultsWritesExample(t *testing.T) {

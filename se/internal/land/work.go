@@ -9,7 +9,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/io/vcs"
+	"se/internal/io/vcs/gitwords"
 	"se/internal/state"
 	"se/internal/testsel"
 )
@@ -24,7 +24,7 @@ func PushWork(x sio.IO, schema state.Schema, bump string) cli.Answer {
 	}
 	main, remote, err := x.VCS.DefaultBranch()
 	if err != nil {
-		return cli.Refuse(errid.VcDefaultNone, vcs.Line(err), "name it with git config init.defaultBranch <branch>, then se push")
+		return cli.Refuse(errid.VcDefaultNone, gitwords.Line(err), "name it with git config init.defaultBranch <branch>, then se push")
 	}
 	work, err := x.VCS.Branch()
 	flow, no := state.Flow(x.VCS)
@@ -47,11 +47,11 @@ func PushWork(x sio.IO, schema state.Schema, bump string) cli.Answer {
 	}
 	head, err := x.VCS.Head("HEAD")
 	if err != nil {
-		return cli.Refuse(errid.LandNothing, "no commit to push ("+vcs.Line(err)+")", "end a step with se <step>, then se push")
+		return cli.Refuse(errid.LandNothing, "no commit to push ("+gitwords.Line(err)+")", "end a step with se <step>, then se push")
 	}
 	far, err := x.VCS.Head(remote + "/" + main)
 	if err != nil && !errors.Is(err, sio.ErrNotFound) {
-		return cli.Fail(errid.VcGit, "cannot read "+remote+"/"+main+" ("+vcs.Line(err)+")", "se push again")
+		return cli.Fail(errid.VcGit, "cannot read "+remote+"/"+main+" ("+gitwords.Line(err)+")", "se push again")
 	}
 	if far.ID == head.ID {
 		return left(x, cli.Result("nothing to push"), remote, main, done)
@@ -64,7 +64,7 @@ func PushWork(x sio.IO, schema state.Schema, bump string) cli.Answer {
 		paths, err = x.VCS.Changed(far.ID)
 	}
 	if err != nil {
-		return cli.Fail(errid.VcGit, "cannot list the files to push ("+vcs.Line(err)+")", "se push again")
+		return cli.Fail(errid.VcGit, "cannot list the files to push ("+gitwords.Line(err)+")", "se push again")
 	}
 	if err := checks.First(x, 0); err != nil {
 		return cli.Fail(errid.ChecksFailed, "cannot check the project ("+err.Error()+")", "se check --all, then se push")
@@ -81,7 +81,7 @@ func PushWork(x sio.IO, schema state.Schema, bump string) cli.Answer {
 		var lost []checks.Finding
 		lost, unseen, err = checks.LostInJoins(x, checks.Span{Remote: remote, From: far.ID, To: head.ID})
 		if err != nil {
-			return cli.Fail(errid.VcGit, "cannot compare the joins of "+main+" with their parents ("+vcs.Line(err)+")", "se push again")
+			return cli.Fail(errid.VcGit, "cannot compare the joins of "+main+" with their parents ("+gitwords.Line(err)+")", "se push again")
 		}
 		r.Blocking = append(r.Blocking, lost...)
 	}
@@ -92,7 +92,7 @@ func PushWork(x sio.IO, schema state.Schema, bump string) cli.Answer {
 		return *no
 	}
 	if err := x.VCS.Push(remote, main); err != nil {
-		return cli.Refuse(errid.LandRemoteRefused, fmt.Sprintf("%s does not take %s: %s", remote, main, vcs.Line(err)), "fix what the remote names, then se push")
+		return cli.Refuse(errid.LandRemoteRefused, fmt.Sprintf("%s does not take %s: %s", remote, main, gitwords.Line(err)), "fix what the remote names, then se push")
 	}
 	a := cli.Result(fmt.Sprintf("pushed %.7s to %s/%s: no open error", head.ID, remote, main))
 	if unseen > 0 {
@@ -103,7 +103,7 @@ func PushWork(x sio.IO, schema state.Schema, bump string) cli.Answer {
 
 // noFlow answers that nobody knows whether se-flow manages the project: then nobody knows which branch a push may write.
 func noFlow(err error) cli.Answer {
-	return cli.Fail(errid.VcGit, "cannot read whether se-flow manages this project ("+vcs.Line(err)+")", "se push again")
+	return cli.Fail(errid.VcGit, "cannot read whether se-flow manages this project ("+gitwords.Line(err)+")", "se push again")
 }
 
 // unread refuses an act that counts on the settings in force when one of their files does not read: the defaults would count then, and

@@ -18,11 +18,12 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/io/vcs"
+	"se/internal/io/vcs/gitwords"
 	"se/internal/items"
 	"se/internal/learn/retro"
 	"se/internal/msg"
 	"se/internal/resolve"
+	"se/internal/resolve/spelling"
 	"se/internal/state"
 )
 
@@ -78,7 +79,7 @@ func Check(x sio.IO, args []string) cli.Answer {
 		if isDir(x.Files, p) {
 			tree, err := Tree(x.VCS)
 			if err != nil {
-				return cli.Fail(errid.VcGit, "cannot list the files to check ("+vcs.Line(err)+")", "se check <path>")
+				return cli.Fail(errid.VcGit, "cannot list the files to check ("+gitwords.Line(err)+")", "se check <path>")
 			}
 			folder = true
 			paths = slices.DeleteFunc(paths, func(q string) bool { return q == p })
@@ -108,7 +109,7 @@ func Check(x sio.IO, args []string) cli.Answer {
 		paths, err = Tree(x.VCS)
 	}
 	if err != nil {
-		return cli.Fail(errid.VcGit, "cannot list the files to check ("+vcs.Line(err)+")", "se check <path>")
+		return cli.Fail(errid.VcGit, "cannot list the files to check ("+gitwords.Line(err)+")", "se check <path>")
 	}
 	chat := x.Harness.Caller(x.Env).Chat
 	if release {
@@ -182,7 +183,7 @@ func nearest(x sio.IO, p, usage string) string {
 	if err != nil {
 		cwd = "."
 	}
-	near := cli.Near(path.Base(p), names)
+	near := spelling.Near(path.Base(p), names)
 	if len(near) == 0 {
 		return usage
 	}
@@ -221,7 +222,7 @@ func sinceHead(g sio.VersionControl) (changed []string, first bool, err error) {
 		changed, none = g.Untracked()
 		err = none
 	}
-	if errors.Is(none, vcs.ErrNoRepo) {
+	if errors.Is(none, gitwords.ErrNoRepo) {
 		err = sio.NotChecked{Input: "the Git repository", Remedy: "git init makes this folder a repository"}
 	}
 	return changed, first, err
@@ -296,7 +297,7 @@ func (r *Result) add(more Result) {
 }
 
 // TreePath is the path of the notes that a check of the whole tree leaves in the open findings: one per rule that it left
-// out, with the reason. The status counts them (state.Part).
+// out, with the reason. The status counts them (tally.Part).
 const TreePath = "the whole tree"
 
 // left gives the rules that a check of the whole tree left out, in place of those of the check before.

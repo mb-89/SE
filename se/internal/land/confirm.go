@@ -15,7 +15,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/io/vcs"
+	"se/internal/io/vcs/gitwords"
 	"se/internal/process"
 	"se/internal/state"
 	"se/internal/vc"
@@ -114,7 +114,7 @@ func confirmed(x sio.IO, version, branch, dev, repo string, lines []string) (yes
 	step := vc.AskRelease + version
 	cs, _, err := x.VCS.Trailed(dev, vc.TrailerIssue)
 	if err != nil {
-		return refuse(errid.VcGit, "cannot read the issue of "+step+" ("+vcs.Line(err)+")", "se release again")
+		return refuse(errid.VcGit, "cannot read the issue of "+step+" ("+gitwords.Line(err)+")", "se release again")
 	}
 	marks := vc.Marks(cs)
 	i := slices.IndexFunc(marks, func(c sio.Commit) bool {
@@ -136,11 +136,11 @@ func confirmed(x sio.IO, version, branch, dev, repo string, lines []string) (yes
 		return refuse(errid.ProcessPersonOnly, err.Error(), "the owner blesses the issue on its page, or runs se release in a terminal")
 	}
 	if _, err := x.VCS.Head(from); err != nil { // a commit that is not here: nobody knows what the person saw
-		return refuse(errid.ProcessPersonOnly, fmt.Sprintf("issue #%d is about the commit %.7s, which is not here (%s)", issue.Number, from, vcs.Line(err)), "git fetch, then se release")
+		return refuse(errid.ProcessPersonOnly, fmt.Sprintf("issue #%d is about the commit %.7s, which is not here (%s)", issue.Number, from, gitwords.Line(err)), "git fetch, then se release")
 	}
 	changed, err := x.VCS.Changed(from + ".." + dev)
 	if err != nil {
-		return refuse(errid.VcGit, "cannot compare "+dev+" with what the person saw ("+vcs.Line(err)+")", "se release again")
+		return refuse(errid.VcGit, "cannot compare "+dev+" with what the person saw ("+gitwords.Line(err)+")", "se release again")
 	}
 	if len(changed) > 0 || !now {
 		return nil, nil
@@ -171,7 +171,7 @@ func ask(x sio.IO, version, branch, dev, remote string, items []string, way stat
 		return unwritten(err)
 	}
 	if err := x.VCS.Checkout(dev); err != nil {
-		return cli.Fail(errid.VcGit, "cannot check out "+dev+" ("+vcs.Line(err)+")", "se release again")
+		return cli.Fail(errid.VcGit, "cannot check out "+dev+" ("+gitwords.Line(err)+")", "se release again")
 	}
 	way.Making = "release " + version + ": every check passed"
 	if err := mark(x, way); err != nil {
@@ -181,7 +181,7 @@ func ask(x sio.IO, version, branch, dev, remote string, items []string, way stat
 	c, err := x.VCS.CommitEmpty(way.Making, sio.Trailers{{Key: vc.TrailerStep, Value: step},
 		{Key: vc.TrailerInputs, Value: dev}, {Key: vc.TrailerOutput, Value: hex.EncodeToString(sum[:])[:12]}})
 	if err != nil {
-		return cli.Fail(errid.VcGit, "cannot commit the question of "+step+" ("+vcs.Line(err)+")", "se release again")
+		return cli.Fail(errid.VcGit, "cannot commit the question of "+step+" ("+gitwords.Line(err)+")", "se release again")
 	}
 	return cli.Result("no push, no tag: " + version + " waits for the bless of the person, as an issue; its text is in " + vc.AskPath(id) + "\n" +
 		"when it is not handed in yet: git push " + cmp.Or(remote, "origin") + " " + c + ":refs/heads/work/" + id + ", then new step " + vc.AskPath(id) + " with the flow tool\n" +

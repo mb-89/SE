@@ -7,7 +7,7 @@ import (
 	"sync"
 
 	sio "se/internal/io"
-	"se/internal/io/vcs"
+	"se/internal/io/vcs/gitwords"
 	"se/internal/msg"
 	"se/internal/sentinel/line"
 	"se/internal/vc"
@@ -97,7 +97,7 @@ func (e *Element) unhooked(rd line.Reading, rel func(string) (string, bool), at 
 	}
 	on, err := at.VCS.Branch()
 	switch {
-	case vcs.None(err): // git sends nothing
+	case gitwords.None(err): // git sends nothing
 		return nil
 	case err != nil: // it can be the default branch
 		on = dev

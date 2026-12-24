@@ -17,7 +17,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
-	"se/internal/resolve"
+	"se/internal/resolve/spelling"
 	"se/internal/sedoc"
 	"se/std"
 )
@@ -225,7 +225,7 @@ func meant(docs *sedoc.Service, ref string) string {
 		most = 2
 	}
 	for _, n := range slices.Sorted(maps.Keys(docs.ItemTemplates())) {
-		if resolve.Distance(name, n) <= most {
+		if spelling.Distance(name, n) <= most {
 			return n
 		}
 	}
