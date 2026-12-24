@@ -17,6 +17,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/learn/notes"
+	"se/internal/learn/retro"
 	"se/internal/log"
 	"se/internal/msg"
 	"se/internal/sedoc"
@@ -283,6 +284,68 @@ func fits(t *testing.T, x sio.IO, dir string) {
 	if errs := tmpl.Check(doc, sedoc.Complete); err != nil || len(errs) > 0 {
 		t.Errorf("the document of the retro: %v %+v", err, errs)
 	}
+}
+
+// F54.b, F54.c: the report leaves private data out, and the note is deleted, so the words that it leaves out stay whole in a file beside
+// it, which Git ignores. A retro whose notes hold nothing private makes no such file.
+// serves: F54.b, F54.c
+func TestAPrivateNoteKeepsItsWords(t *testing.T) {
+	x, b, _ := noteWorld(t)
+	x.Home = "/root"
+	private := "ask kim@acme-pumps.com why /root/plans/budget.ods is not read,\nthen buy tea"
+	for _, text := range []string{private, "the examples took long"} {
+		if err := take(t, b, "s-1", text); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r := mustRetro(t, x, Ask{})
+	openIs(t, b, 0)
+	words, err := x.Files.Read(r.Dir + "/" + retro.WordsFile)
+	if err != nil || !strings.Contains(string(words), private) || !strings.Contains(string(words), notes.ID("s-1", private)) || strings.Contains(string(words), "examples") {
+		t.Errorf("the words of the note: %v\n%s", err, words)
+	}
+	if !strings.Contains(r.Text, "1 note held private words") || !strings.Contains(r.Text, r.Dir+"/"+retro.WordsFile) || strings.Contains(r.Text, "acme") {
+		t.Errorf("the answer: %q", r.Text)
+	}
+	page, _ := x.Files.Read(r.Dir + "/notes.md")
+	doc, _ := x.Files.Read(r.Dir + "/" + recordFile)
+	if strings.Contains(string(page)+string(doc), "acme") || !strings.Contains(string(page), retro.WordsFile) {
+		t.Errorf("the chapter of the notes:\n%s\n%s", page, doc)
+	}
+	if err := take(t, b, "s-1", "nothing private"); err != nil {
+		t.Fatal(err)
+	}
+	next := mustRetro(t, x, Ask{})
+	if _, err := x.Files.Read(next.Dir + "/" + retro.WordsFile); err == nil || strings.Contains(next.Text, retro.WordsFile) {
+		t.Errorf("nothing private was there: %v %q", err, next.Text)
+	}
+}
+
+// stuck is a project where one file cannot be written.
+type stuck struct {
+	sio.Files
+	at string
+}
+
+func (s stuck) Write(p string, b []byte, by string) error {
+	if strings.HasSuffix(p, s.at) {
+		return errors.New("the disk is full")
+	}
+	return s.Files.Write(p, b, by)
+}
+
+// No note goes before its words are safe.
+// serves: F54.c
+func TestARetroThatCannotKeepTheWordsDeletesNoNote(t *testing.T) {
+	x, b, _ := noteWorld(t)
+	if err := take(t, b, "s-1", "ask kim@acme-pumps.com"); err != nil {
+		t.Fatal(err)
+	}
+	x.Files = stuck{x.Files, retro.WordsFile}
+	if _, err := RunRetro(x, Ask{}); err == nil {
+		t.Error("no error of the full disk")
+	}
+	openIs(t, b, 1)
 }
 
 // failing is a project where no report can be written.

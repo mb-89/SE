@@ -286,6 +286,9 @@ func (b *book) live(ts []live.Test) note {
 		b.table("", []string{"Test", "Result", "Measured", "Limit", "Cause", "Record"}, rows)}
 }
 
+// WordsFile has the notes whose private words the report leaves out, as they were. It is no chapter: nobody hands it on with the report.
+const WordsFile = "your-words.txt"
+
 // noted is the chapter of the notes. The retro deletes each note once it stands here (F54.c), so the chapter holds each one whole.
 func (b *book) noted(ns []Noted) note {
 	var rows [][]string
@@ -298,7 +301,8 @@ func (b *book) noted(ns []Noted) note {
 		says = fmt.Sprintf(" here, and this report is the one place that keeps them. Nothing says yet what became of %d.", open)
 	}
 	return note{slug: "notes", title: "Your notes", body: bluf(sentenceStart(count(len(rows), "note is", "notes are"))+says) +
-		b.table("", []string{"No.", "Note", "What became of it", "Session", "ID"}, rows)}
+		b.table("", []string{"No.", "Note", "What became of it", "Session", "ID"}, rows) +
+		"\nPrivate words are left out here. A note that held some stands whole in `" + WordsFile + "`, in the folder of this report.\n"}
 }
 
 func (b *book) actions(facts string, cs []Class) note {

@@ -242,7 +242,7 @@ func RunRetro(x sio.IO, ask Ask) (Retro, error) {
 	}
 	r := retro.Report{Number: last.Retro + 1, Since: last.At, Notes: -1, NoIssues: !sio.HasFlow(x.Files)}
 	r.Skip("the field reports", "each one stands in the issue of its work, and SE does not read GitHub", "read the last chapter of each issue that is done")
-	readNotes(x, &r, clean)
+	private := readNotes(x, &r, clean)
 	for _, p := range bad {
 		r.Miss("the record "+p, "it cannot be read", "remove the folder of that retro")
 	}
@@ -288,7 +288,7 @@ func RunRetro(x sio.IO, ask Ask) (Retro, error) {
 			r.Skip("the files, the copies and the principles", noPaths.Error(), "make a first commit")
 		}
 	}
-	out, err := store(x, r, now, clean)
+	out, err := store(x, r, private, now, clean)
 	if err != nil || len(r.Noted) == 0 {
 		return out, err
 	}
@@ -304,6 +304,9 @@ func RunRetro(x sio.IO, ask Ask) (Retro, error) {
 		out.Text += "\nthe report holds " + count(len(took), "note", "notes") + ", and SE could not delete each of them, so the next retro may show them again: " + cause(err)
 	} else {
 		out.Text += "\n" + count(len(took), "note is", "notes are") + " in the report now and open no longer"
+	}
+	if len(private) > 0 {
+		out.Text += "\n" + count(len(private), "note", "notes") + " held private words, which the report leaves out; " + out.Dir + "/" + retro.WordsFile + " has each one whole, for the person alone"
 	}
 	out.Text += "\n" + unanswered(r.Noted)
 	return out, nil
@@ -518,8 +521,9 @@ func loose(f sio.Files) (out []string, err error) {
 	return out, nil
 }
 
-// readNotes puts the open notes into r, without private data. The comment of a review is none of them: it waits for the next step.
-func readNotes(x sio.IO, r *retro.Report, clean func(string) string) {
+// readNotes puts the open notes into r, without private data, and gives those that held some, with their words as they are. The comment
+// of a review is no note of the retro: it waits for the next step.
+func readNotes(x sio.IO, r *retro.Report, clean func(string) string) (private []notes.Open) {
 	var open []notes.Open
 	var unread map[string]error
 	p, err := learnPort(x)
@@ -528,7 +532,7 @@ func readNotes(x sio.IO, r *retro.Report, clean func(string) string) {
 	}
 	if err != nil {
 		r.Skip("the open notes", cause(err), "run se retro again; se status N counts them")
-		return
+		return nil
 	}
 	open = slices.DeleteFunc(open, func(n notes.Open) bool { return n.Path != "" })
 	r.Notes = len(open) + len(unread)
@@ -536,8 +540,13 @@ func readNotes(x sio.IO, r *retro.Report, clean func(string) string) {
 		r.Skip("the note "+id, cause(cmp.Or(unread[id], errors.New("it has no text"))), "repair or remove its file; it stays open")
 	}
 	for _, n := range open {
-		r.Noted = append(r.Noted, retro.Noted{ID: n.ID, Session: n.Session, Text: clean(n.Text)})
+		said := clean(n.Text)
+		r.Noted = append(r.Noted, retro.Noted{ID: n.ID, Session: n.Session, Text: said})
+		if said != n.Text {
+			private = append(private, n)
+		}
 	}
+	return private
 }
 
 // settle writes into ns what became of each note, and gives those notes, for an earlier retro could not delete each. A note that the retro does not have is refused.
@@ -909,8 +918,8 @@ func modulesAbove(p string) []string {
 }
 
 // store scrubs the vault with the private check, writes it, lets obs build its page, and writes the record last:
-// a retro that did not finish is no retro.
-func store(x sio.IO, r retro.Report, now time.Time, clean func(string) string) (Retro, error) {
+// a retro that did not finish is no retro. The notes private stay whole in a file of their own (F54.b): the store deletes them after this.
+func store(x sio.IO, r retro.Report, private []notes.Open, now time.Time, clean func(string) string) (Retro, error) {
 	out := Retro{Report: r, Dir: folder(r.Number)}
 	files := retro.Vault(r)
 	// the folder ignores itself: a report holds the person's notes, and a project may lack the line of its .gitignore
@@ -922,6 +931,15 @@ func store(x sio.IO, r retro.Report, now time.Time, clean func(string) string) (
 	}
 	if err := writeAll(x.Files, out.Dir, files); err != nil {
 		return Retro{}, err
+	}
+	if len(private) > 0 {
+		words := "The notes of which the report leaves out private words, as they were. They stand here alone, on this machine.\n"
+		for _, n := range private {
+			words += "\n## " + n.ID + " (" + n.Session + ")\n\n" + n.Text + "\n"
+		}
+		if err := writeAll(x.Files, out.Dir, map[string]string{retro.WordsFile: words}); err != nil {
+			return Retro{}, err
+		}
 	}
 	page, how := buildPage(x, out.Dir)
 	out.Page = page
