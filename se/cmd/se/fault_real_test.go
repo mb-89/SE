@@ -102,7 +102,7 @@ func (r *faultRig) commit() {
 	r.t.Helper()
 	for _, a := range [][]string{{"add", "-A"}, {"-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", "a"}} {
 		c := exec.Command("git", a...)
-		c.Dir = r.proj
+		c.Dir, c.Env = r.proj, r.env // of the rig: the hook of Git would start a hub of another home for an agent that runs the test
 		if out, err := c.CombinedOutput(); err != nil {
 			r.t.Fatalf("git %v: %v %s", a, err, out)
 		}

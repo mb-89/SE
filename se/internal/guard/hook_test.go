@@ -1,6 +1,7 @@
 package guard
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -336,5 +337,41 @@ func TestTheLookLeavesThePersonsEdit(t *testing.T) {
 	call("", "python3 set.py se.yaml")
 	if v := call(After, "python3 set.py se.yaml"); !v.Allow {
 		t.Errorf("an edit before the call: %+v", v)
+	}
+}
+
+// unreadable are files of which one does not read for a while.
+type unreadable struct {
+	*files.Fake
+	p *string
+}
+
+func (u unreadable) Read(p string) ([]byte, error) {
+	if p == *u.p {
+		return nil, errors.New("the disk is busy")
+	}
+	return u.Fake.Read(p)
+}
+
+// A guarded file that did not read before the call is not taken for a new one: SE does not remove it after the call.
+func TestTheLookRemovesNoFileThatDidNotRead(t *testing.T) {
+	_, tree := watched(t)
+	busy := "se.yaml"
+	x := table{place: Place{IO: sio.IO{Files: unreadable{tree, &busy}, Harness: nobody{}, Dir: "/w/proj", Env: map[string]string{}}}}
+	e, err := New(hubkit.New(t, "process").Port(), "s-guard")
+	if err != nil {
+		t.Fatal(err)
+	}
+	x.e = e
+	a := action("agent", "hook", "bash", "python3 set.py se.yaml")
+	a.Session = "c1"
+	x.verdict(t, a)
+	busy = ""
+	a.Act = After
+	if v := x.verdict(t, a); !v.Allow {
+		t.Errorf("%+v; want no word on a file that nobody can compare", v)
+	}
+	if b, _ := tree.Read("se.yaml"); string(b) != "a: 1\n" {
+		t.Errorf("se.yaml is %q", b)
 	}
 }

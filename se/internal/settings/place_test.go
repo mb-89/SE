@@ -57,3 +57,20 @@ func TestOldPlaceRefused(t *testing.T) {
 		t.Errorf("project.name: %+v; want demo", s)
 	}
 }
+
+// An update leaves se.yaml as the person wrote it, and a warning names each key of an older SE that no longer counts. So a rule that
+// the project made stricter does not fall back in silence.
+func TestAnOldKeyIsNamed(t *testing.T) {
+	x := owner(t, map[string]string{ProjectFile: "guard.git.dev-branch: block\nrule.chk-009.level: block\n"})
+	x.h.Given("registry/manifests", "item/manifests-built-into-se.yaml")
+	if err := x.s.Follow(); err != nil {
+		t.Fatal(err)
+	}
+	fs := x.h.Read(FindingsName).Messages
+	if len(fs) != 1 {
+		t.Fatalf("%d findings; want one, on the old key", len(fs))
+	}
+	if f := fs[0].(*msg.Finding); f.Severity != "warning" || !strings.Contains(f.Cause, "se.yaml sets guard.git.dev-branch, which no element registers") {
+		t.Errorf("%+v; want a warning that names the old key", f)
+	}
+}
