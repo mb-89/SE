@@ -338,12 +338,12 @@ type Program func(args []string, stdin string) sio.Result
 // Fake answers from what the test taught it. It behaves like Real for the list and for a missing program. Sealed
 // answers as Run does and keeps its command line in SealedLines; Detach keeps its arguments in Detached.
 type Fake struct {
-	Over         []map[string]string // the variables of the programs above (Above)
-	List         []string            // nil: the default List
-	Headless     bool                // Terminal answers false: no terminal (a benchmark)
-	SealedLines  []string            // the command lines run sealed
-	Interactives []string            // the command lines run with the terminal handed over
-	sealing      int                 // the Sealed calls that run: a taught program reads it with InSealed
+	Over         []sio.Running // the programs above (Above)
+	List         []string      // nil: the default List
+	Headless     bool          // Terminal answers false: no terminal (a benchmark)
+	SealedLines  []string      // the command lines run sealed
+	Interactives []string      // the command lines run with the terminal handed over
+	sealing      int           // the Sealed calls that run: a taught program reads it with InSealed
 	Detached     [][]string
 	// Tools is the cache of built side tools: Tool runs only a program inside it. ToolLines are the command lines
 	// Tool ran (the path, then the arguments).
@@ -467,7 +467,7 @@ func (f *Fake) Tool(path string, args []string, _ io.Reader, stdout, stderr io.W
 }
 
 // Above answers Over.
-func (f *Fake) Above() []map[string]string { return f.Over }
+func (f *Fake) Above() []sio.Running { return f.Over }
 
 // Terminal answers true but for a headless fake.
 func (f *Fake) Terminal(io.Reader) bool { return !f.Headless }

@@ -5,29 +5,34 @@ import (
 	"os"
 	"strconv"
 	"strings"
+
+	sio "se/internal/io"
 )
 
 // maxAbove bounds the way up: a table of programs that changes meanwhile could lead in a circle.
 const maxAbove = 64
 
-// Above: see sio.Programs. The files of /proc tell it. A program of another user keeps its variables to itself, and is left out.
-func (Real) Above() []map[string]string {
-	var out []map[string]string
-	for pid, n := os.Getppid(), 0; pid > 1 && n < maxAbove; n++ {
-		if b, err := os.ReadFile(fmt.Sprintf("/proc/%d/environ", pid)); err == nil {
-			env := map[string]string{}
-			for _, kv := range strings.Split(string(b), "\x00") {
-				if k, v, ok := strings.Cut(kv, "="); ok {
-					env[k] = v
-				}
-			}
-			out = append(out, env)
-		}
-		b, err := os.ReadFile(fmt.Sprintf("/proc/%d/stat", pid))
-		if err != nil {
+// Above: see sio.Programs. The files of /proc tell it. A program of another user keeps its variables to itself.
+func (Real) Above() []sio.Running {
+	var out []sio.Running
+	for pid := os.Getppid(); pid > 1 && len(out) < maxAbove; {
+		b, err := os.ReadFile(fmt.Sprintf("/proc/%d/stat", pid)) // 12 (name) S 11 ...: the name can hold anything
+		text := string(b)
+		open, end := strings.Index(text, "("), strings.LastIndex(text, ")")
+		if err != nil || open < 0 || end < open {
 			break
 		}
-		fs := strings.Fields(string(b)[strings.LastIndex(string(b), ")")+1:]) // the name in brackets can hold anything
+		p := sio.Running{PID: pid, Name: text[open+1 : end]}
+		if b, err := os.ReadFile(fmt.Sprintf("/proc/%d/environ", pid)); err == nil {
+			p.Env = map[string]string{}
+			for _, kv := range strings.Split(string(b), "\x00") {
+				if k, v, ok := strings.Cut(kv, "="); ok {
+					p.Env[k] = v
+				}
+			}
+		}
+		out = append(out, p)
+		fs := strings.Fields(text[end+1:])
 		if len(fs) < 2 {
 			break
 		}

@@ -206,7 +206,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		return stuck(branch, err, "se release")
 	}
 	if t.In == nil { // an agent or a pipe: the yes is a person's
-		a.Result = "no push, no tag: a release needs the yes of a person; the person runs se release in a terminal of their own"
+		a.Result = "no push, no tag: a release needs the yes of a person; the person runs se release in a terminal of their own" + state.Caller(x).Below()
 		return a
 	}
 	if !t.Confirm("Push and tag?") {

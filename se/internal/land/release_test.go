@@ -407,9 +407,9 @@ func TestAnAgentReleasesNothing(t *testing.T) {
 	mark := map[string]string{"CLAUDE_CODE_SESSION_ID": "s"}
 	for name, c := range map[string]struct {
 		own    map[string]string
-		above  []map[string]string
+		above  []sio.Running
 		person bool
-	}{"the marks": {mark, nil, false}, "the marks taken away": {nil, []map[string]string{{}, mark}, false}, "the person": {nil, []map[string]string{{"TERM": "xterm"}}, true}} {
+	}{"the marks": {mark, nil, false}, "the marks taken away": {nil, []sio.Running{{Name: "script"}, {Name: "sh", Env: mark}}, false}, "the shell gone": {nil, []sio.Running{{Name: "script"}, {Name: "claude"}}, false}, "the person": {nil, []sio.Running{{Name: "sh"}}, true}} {
 		x, tree, g, p := releaseWorld(t)
 		commit(t, tree, g, "notes/a.txt", "feat: a")
 		x.Env, p.Over = c.own, c.above
