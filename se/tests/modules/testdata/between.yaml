@@ -97,7 +97,7 @@ imports:
     - internal/process
     - internal/process/part
     - internal/release
-    - internal/sedoc
+    - internal/sedoc/part
     - internal/sentinel/part
     - internal/settings
     - internal/state
