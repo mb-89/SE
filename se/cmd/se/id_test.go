@@ -37,3 +37,14 @@ func TestNoDaemonStillTakes(t *testing.T) {
 		t.Fatalf("se id RSK with the hub off: %d %q %q", code, out.String(), errs.String())
 	}
 }
+
+// The checks ask the tests by calls that the program hands in. With one missing they would find less, and say nothing.
+func TestTheProgramHandsInTheCallsOfTheTests(t *testing.T) {
+	var opened []*vcs.Real
+	x := modules(t.TempDir(), map[string]string{hub.OffEnv: "1"}, &opened, hub.NewStatic(clock.Real{}), nil, time.Time{})
+	for _, name := range []string{"E7.holds", "E7.io_stale", "E7.os_suite"} {
+		if x.Calls[name] == nil {
+			t.Errorf("%s is missing", name)
+		}
+	}
+}

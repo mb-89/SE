@@ -1,6 +1,7 @@
 package testsel
 
 import (
+	"bytes"
 	"cmp"
 	"encoding/json"
 	"errors"
@@ -696,8 +697,8 @@ func goTestNames(x sio.IO, pkg, dir string, files []string, kinds ...string) (ou
 			if !ok || fn.Recv != nil || len(fn.Type.Params.List) != 1 {
 				continue
 			}
-			if fn.Name.Name == "TestMain" && takesM(fn) {
-				continue
+			if in := b[fset.Position(fn.Type.Params.Pos()).Offset:fset.Position(fn.Type.Params.End()).Offset]; fn.Name.Name == "TestMain" && bytes.HasSuffix(in, []byte(".M)")) {
+				continue // it takes a *testing.M: no test
 			}
 			for _, k := range append([]string{"Test", "Fuzz"}, kinds...) {
 				rest, test := strings.CutPrefix(fn.Name.Name, k)
@@ -714,16 +715,6 @@ func goTestNames(x sio.IO, pkg, dir string, files []string, kinds ...string) (ou
 	}
 	slices.SortFunc(out, func(a, b goTest) int { return strings.Compare(a.name, b.name) })
 	return out, leaves, nil
-}
-
-// takesM says whether the function takes a *testing.M: the TestMain of its package, no test.
-func takesM(fn *ast.FuncDecl) bool {
-	p, _ := fn.Type.Params.List[0].Type.(*ast.StarExpr)
-	if p == nil {
-		return false
-	}
-	sel, ok := p.X.(*ast.SelectorExpr)
-	return ok && sel.Sel.Name == "M"
 }
 
 // suiteOnly is the line that marks a test file suite-only (C6).

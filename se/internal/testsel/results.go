@@ -136,15 +136,6 @@ func keepOutput(x sio.IO, r Results) (string, error) {
 	return p, x.Files.Write(p, []byte(b.String()), owner)
 }
 
-// ResultsCall is the call E7.results_for {tree} (C10).
-func ResultsCall(x sio.IO, args json.RawMessage) (any, error) {
-	var a struct{ Tree string }
-	if err := json.Unmarshal(args, &a); err != nil || a.Tree == "" {
-		return nil, fmt.Errorf("results_for needs a tree")
-	}
-	return ResultsFor(x.Files, a.Tree)
-}
-
 // pass is the pass of a test for its inputs, and with rest for the rest of the tree too.
 type pass struct{ id, inputs, rest string }
 

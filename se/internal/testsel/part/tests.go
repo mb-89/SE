@@ -178,7 +178,7 @@ func (Tests) Edits() (after func(x sio.IO, chat, p string) ([]api.Finding, strin
 
 // Calls are the calls that the tests offer the other elements (package api).
 func Calls() sio.Calls {
-	return sio.Calls{"E7.results_for": testsel.ResultsCall, "E7.io_stale": testsel.IOStaleCall, "E7.holds": testsel.HoldsCall, "E7.os_suite": testsel.OSSuiteCall}
+	return sio.Calls{"E7.io_stale": testsel.IOStaleCall, "E7.holds": testsel.HoldsCall, "E7.os_suite": testsel.OSSuiteCall}
 }
 
 // What the command line and the sentinel ask beside that, as their interfaces say it.

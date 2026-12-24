@@ -48,13 +48,11 @@ type keptListing struct {
 // toKeep gives the part of l that is kept: the packages of go itself are most of them, and nobody asks for them.
 func (l listing) toKeep() keptListing {
 	k := keptListing{Plain: map[string]goPackage{}, Mains: map[string]goPackage{}, Dirs: l.dirs}
-	own := func(ds []string) (out []string) {
-		for _, d := range ds {
-			if ip, _, _ := strings.Cut(d, " "); l.dirs[ip] != "" {
-				out = append(out, d)
-			}
-		}
-		return out
+	own := func(ds []string) []string {
+		return slices.DeleteFunc(slices.Clone(ds), func(d string) bool {
+			ip, _, _ := strings.Cut(d, " ")
+			return l.dirs[ip] == ""
+		})
 	}
 	for ip, p := range l.plain {
 		p.Deps = own(p.Deps)

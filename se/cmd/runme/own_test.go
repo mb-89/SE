@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	sio "se/internal/io"
+	"se/internal/io/vcs"
 )
 
 // A removal deletes the folders that own names: they are SE's alone, each called se in a folder of the person, and the installation is
@@ -33,5 +34,16 @@ func TestTheFoldersThatARemovalTakes(t *testing.T) {
 	}
 	if got := own(map[string]string{sio.HubDirEnv: home}, home); len(got) > 0 {
 		t.Errorf("beside a development hub: %q", got)
+	}
+}
+
+// se check behind RUNME asks the tests as se itself does.
+func TestRunmeHandsInTheCallsOfTheTests(t *testing.T) {
+	var opened []*vcs.Real
+	x := modules(t.TempDir(), map[string]string{}, &opened)
+	for _, name := range []string{"E7.holds", "E7.io_stale", "E7.os_suite"} {
+		if x.Calls[name] == nil {
+			t.Errorf("%s is missing", name)
+		}
 	}
 }
