@@ -1,7 +1,6 @@
 # 6.6 Integration tests: one per verification sentence that packages with no order between them serve (6.5,
-# ch6/i2/verification.md) and no story acceptance test checks in full. A script, now gone, wrote
-# integration.md. Each test runs with no person, in the release suite or the work suite (C6), against the sandbox
-# repository (SB1) and the fakes of the I/O modules unless it says otherwise.
+# "verification" in the files of requirements/) and no story acceptance test checks in full. Each test runs with no person,
+# in the release suite or the work suite (C6), against the sandbox repository (SB1) and the fakes of the I/O modules unless it says otherwise.
 #
 # Fields: serves (the sentence), given / when / then (the test), needs (packages beyond the sentence's owners,
 # which are not named), kind (test, suite test or judged). A judged test also has fixture, rubric, pass and

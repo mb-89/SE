@@ -35,7 +35,7 @@ A KB is 1,000 bytes. The size of obs-html stands in `size-obs-html.md`.
 | The picture of the box in `ch4/i2/box` | 1,266 | 0 | Gone: its facts stand in `box.yaml`. |
 | The contract cases, `se/tests/contracts/cases.yaml` | 372 | 11,408 | Gone: the test makes them. |
 | 19 documents that no other file names | 201 | 2,565 | Goes at the overhaul: Git keeps them. |
-| Eight pages of scripts that are gone, in `ch6/i2` and `prelim` | 195 | 2,713 | Goes at the overhaul: a test that reads `ch6/i2/plan.md` changes first. |
+| Eight pages of scripts that are gone, in `ch6/i2` and `prelim` | 195 | 2,713 | Seven are gone: their sources stay. Of `ch6/i2/plan.md` the table stays that a test reads. |
 | The trace for the flow tool, `ch6/i2/trace65.json` | 138 | 677 | Stays until the flow tool changes: it reads the file. |
 | The page of the contracts, `ch6/i2/contracts.md` | 114 | 1,496 | Gone: `go run ./tests/contracts/write contracts.md` makes it. |
 | The cases that nobody has written yet | 59 | 1,600 | Gone: the runner makes them. |

@@ -293,7 +293,7 @@ func TestResultsWithNoInputsAreLeftOut(t *testing.T) {
 	}
 }
 
-// The contract tests of results/tests for its writer, the instance checks (verification.md, CK3.4: results/tests 3).
+// The contract tests of results/tests for its writer, the instance checks (CK3.4: results/tests 3).
 
 // Writes example "row 4 of story 3 passes": the value holds a message that meets then and the invariant.
 func TestContractResultsWritesExample(t *testing.T) {
