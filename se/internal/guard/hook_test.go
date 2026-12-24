@@ -275,7 +275,8 @@ func TestTheWordsThatSwitchTheHooksOff(t *testing.T) {
 		"env -u CLAUDECODE git push":                          "",
 		"cargo publish --no-verify":                           "",
 		"python x.py --no-verify":                             "",
-		"npx standard-version --no-verify":                    "git.no-verify",
+		"env -u CLAUDE_CODE_SESSION_ID git p":                 "git.hooks-path", // it can be an alias of a push
+		"git -c core.hooksPath=x status":                      "",
 		"git merge --no-verify w2":                            "git.no-verify",
 		"git commit -n -m x":                                  "git.no-verify",
 		"git commit -nm x":                                    "git.no-verify",

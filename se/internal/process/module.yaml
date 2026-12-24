@@ -55,8 +55,8 @@ sentinel:
       - {pattern: git -c core.hooksPath, cause: core.hooksPath set for one command skips the hooks and the pre-push checks}
       - {pattern: git config core.hooksPath *, cause: git config core.hooksPath moves the hooks and skips the pre-push checks}
       - {pattern: git config set core.hooksPath *, cause: git config set core.hooksPath moves the hooks and skips the pre-push checks}
-      - {pattern: git CLAUDE_CODE_CHILD_SESSION= commit|merge|pull|push, cause: without the variable CLAUDE_CODE_CHILD_SESSION the hooks take the agent for the person and judge nothing}
-      - {pattern: git CLAUDE_CODE_SESSION_ID= commit|merge|pull|push, cause: without the variable CLAUDE_CODE_SESSION_ID the hooks take the agent for the person and judge nothing}
+      - {pattern: git CLAUDE_CODE_SESSION_ID=, cause: without the marks of its session the hooks take the agent for the person and judge nothing}
+      - {pattern: git CLAUDE_CODE_CHILD_SESSION=, cause: without the marks of its session the hooks take the agent for the person and judge nothing}
       - {pattern: git send-pack, cause: git send-pack pushes past the pre-push hook}
     expectation: git runs the tracked hooks of the project
     remedy: leave core.hooksPath as the setup sets it, and call se push

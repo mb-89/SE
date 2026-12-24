@@ -629,10 +629,9 @@ type Value struct {
 	Fixture string
 }
 
-// AgentVars are the variables of which Claude Code sets one at least in the shell of the agent: the first from 2.1.172 on, the second in
-// older ones too. A terminal of an editor has none of them, for the person types there; CLAUDECODE it has. SE's hooks of Git judge only
-// where one is set.
-func AgentVars() []string { return []string{"CLAUDE_CODE_CHILD_SESSION", "CLAUDE_CODE_SESSION_ID"} }
+// Marks are the variables that Claude Code sets in what a tool call or a hook starts, and nowhere else. CLAUDECODE is none of them: an
+// extension of an editor sets it in the terminal of the person too (code.claude.com/docs/en/env-vars).
+func Marks() []string { return []string{"CLAUDE_CODE_SESSION_ID", "CLAUDE_CODE_CHILD_SESSION"} }
 
 // SameText says whether a and b are one text. Git gives a file other ends of lines than its commit has, where core.autocrlf says so.
 func SameText(a, b []byte) bool {

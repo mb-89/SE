@@ -299,7 +299,7 @@ func TestWhereTheLooksBegin(t *testing.T) {
 func TestAScriptInASessionIsNoPerson(t *testing.T) {
 	x, write, _ := chain(t)
 	write("docs/use-cases.md", strings.Replace(useCases, "at most 15 euros", "at most 20 euros", 1))
-	x.Env = map[string]string{"CLAUDECODE": "1"}
+	x.Env = map[string]string{"CLAUDE_CODE_CHILD_SESSION": "1"}
 	if a := Fits(x, []string{"R1", "--why", "the cap is the same"}); a.Kind != cli.Done {
 		t.Fatalf("%+v", a)
 	}
