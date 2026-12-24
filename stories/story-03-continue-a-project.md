@@ -33,7 +33,7 @@ git clone https://github.com/<owner>/<project>.git && cd <project> && claude
 ```
 The status bar above the prompt shows that SE runs; there is no start report. From left to right:
 - `SE 0`: SE and its major version, in every folder, as one link: a click prints the versions of SE and of each installed
-  component, as `se/RUNME setup list` does. Behind the version of SE stands the day of the installed code. A `*` behind it
+  component, as `se/RUNME.cmd setup list` does. Behind the version of SE stands the day of the installed code. A `*` behind it
   marks an update, and the list then shows what is new. Ask for it in your words: the agent runs `se update`, and the
   session goes on with the new version.
 - `Q3`: the items that wait for you, only while the work has a queue for you.

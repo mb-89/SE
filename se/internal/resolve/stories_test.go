@@ -32,7 +32,7 @@ func (l storyLine) String() string {
 
 var fence = regexp.MustCompile("(?s)```(\\w*)\n(.*?)```")
 
-// storyLines gives the lines of the stories that call se, and the lines that call se/RUNME.
+// storyLines gives the lines of the stories that call se, and the lines that call se/RUNME.cmd.
 func storyLines(t *testing.T) (se, runme []storyLine) {
 	t.Helper()
 	files, err := filepath.Glob(storiesDir + "story-*.md")
@@ -65,6 +65,8 @@ func storyLines(t *testing.T) (se, runme []storyLine) {
 				words := split(line)
 				switch {
 				case m[1] == "shell" && len(words) > 0 && words[0] == "se/RUNME":
+					t.Errorf("%s: %s: the repository has no file se/RUNME; write se/RUNME.cmd", story, line)
+				case m[1] == "shell" && len(words) > 0 && words[0] == "se/RUNME.cmd":
 					runme = append(runme, storyLine{story, "shell", words[1:]})
 				case m[1] == "shell" && len(words) > 0 && words[0] == "se":
 					se = append(se, storyLine{story, "shell", words[1:]})
@@ -177,10 +179,10 @@ func TestStoryCommandsAreInOneManifest(t *testing.T) {
 			}
 		}
 	}
-	// se/RUNME runs before the se binary exists; its commands are not in a manifest (MF1.2 D7). Only setup is known.
+	// se/RUNME.cmd runs before the se binary exists; its commands are not in a manifest (MF1.2 D7). Only setup is known.
 	for _, l := range runme {
 		if len(l.words) == 0 || l.words[0] != "setup" {
-			t.Errorf("%s: se/RUNME has no command %q; only setup is known outside the manifests", l, strings.Join(l.words, " "))
+			t.Errorf("%s: se/RUNME.cmd has no command %q; only setup is known outside the manifests", l, strings.Join(l.words, " "))
 		}
 	}
 }

@@ -18,7 +18,7 @@ As a user, I want to remove SE completely with one command, so that nothing of i
 
 ### Run SE's uninstall command, the counterpart of the line that installed it
 ```shell
-se/RUNME setup remove
+se/RUNME.cmd setup remove
 # expect: exit 0
 # expect: nothing of SE is left on the machine; the harnesses no longer list SE
 # expect: the projects keep every file

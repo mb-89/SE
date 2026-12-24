@@ -1,6 +1,6 @@
 - id: S9.u1.e1
   source: stories/story-09-develop-and-release-se.md
-  text: 'shell: git clone https://github.com/<owner>/<repository> se && cd se / se/RUNME setup install --editable . # expect: SE is built from this working tree; `se/RUNME setup list` shows SE as "editable, from ."'
+  text: 'shell: git clone https://github.com/<owner>/<repository> se && cd se / se/RUNME.cmd setup install --editable . # expect: SE is built from this working tree; `se/RUNME.cmd setup list` shows SE as "editable, from ."'
   serves: [S9.r1]
   level: system
   kind: cli

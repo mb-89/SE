@@ -82,9 +82,9 @@ The help entry **tool file** holds a whole one to start from. To take it away, t
 
 A component in a folder, as `cad` below, is for a program that lives in the hub: it runs beside SE and answers requests.
 ```shell
-se/RUNME setup install cad
+se/RUNME.cmd setup install cad
 # expect: installs the component cad, built if it needs a build, with one progress line
-se/RUNME setup list
+se/RUNME.cmd setup list
 # expect: SE and each installed component with its version; cad is in it
 ```
 ```shell

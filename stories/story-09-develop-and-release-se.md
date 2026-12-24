@@ -21,14 +21,14 @@ As the developer of SE, I want to change SE and release it. The goal is that SE 
 ### Open SE's own repository and describe new work
 ```shell
 git clone https://github.com/<owner>/<repository> se && cd se
-se/RUNME setup install --editable .
-# expect: SE is built from this working tree; `se/RUNME setup list` shows SE as "editable, from ."
+se/RUNME.cmd setup install --editable .
+# expect: SE is built from this working tree; `se/RUNME.cmd setup list` shows SE as "editable, from ."
 claude
 # expect: SE starts as in any SE project; the status bar shows the project "se" and the step in work
 ```
 In editable mode every project of the machine runs the SE of the working tree. After a change of the source, run
-`se/RUNME setup install` again: SE never builds during a session. If the tree is broken, that build fails and the
-installed SE stays. To go back to a release, check out its tag with Git and run `se/RUNME setup install se`.
+`se/RUNME.cmd setup install` again: SE never builds during a session. If the tree is broken, that build fails and the
+installed SE stays. To go back to a release, check out its tag with Git and run `se/RUNME.cmd setup install se`.
 
 ### Start a release
 ```shell

@@ -1,6 +1,6 @@
 - id: S1.u2.e1
   source: stories/story-01-first-run.md
-  text: 'shell: git clone --branch release https://github.com/<owner>/<repository>.git se && se/RUNME showcase # expect: installs what is missing, one progress line each'
+  text: 'shell: git clone --branch release https://github.com/<owner>/<repository>.git se && se/RUNME.cmd showcase # expect: installs what is missing, one progress line each'
   serves: [S1.r2]
   level: system
   kind: installed
@@ -15,7 +15,7 @@
   note: The machine has Git and Go; that RUNME installs them is the case of the operating system's fake (C21).
 - id: S1.u2.e2
   source: stories/story-01-first-run.md
-  text: 'shell: git clone --branch release https://github.com/<owner>/<repository>.git se && se/RUNME showcase # expect: says "showcase project: <folder>"'
+  text: 'shell: git clone --branch release https://github.com/<owner>/<repository>.git se && se/RUNME.cmd showcase # expect: says "showcase project: <folder>"'
   serves: [S1.r2]
   level: system
   kind: installed
@@ -29,7 +29,7 @@
   status: ready
 - id: S1.u2.e3
   source: stories/story-01-first-run.md
-  text: 'shell: git clone --branch release https://github.com/<owner>/<repository>.git se && se/RUNME showcase # expect: starts your agent with SE on the showcase prompt'
+  text: 'shell: git clone --branch release https://github.com/<owner>/<repository>.git se && se/RUNME.cmd showcase # expect: starts your agent with SE on the showcase prompt'
   serves: [S1.r2]
   level: system
   kind: installed
@@ -44,7 +44,7 @@
   note: 'The agent needs a terminal: a program in its place records how it is started.'
 - id: S1.u3.e1
   source: stories/story-01-first-run.md
-  text: 'shell: se/RUNME setup install # expect: no output for what is installed; one progress line per missing part'
+  text: 'shell: se/RUNME.cmd setup install # expect: no output for what is installed; one progress line per missing part'
   serves: [S1.r3]
   level: system
   kind: installed
@@ -60,7 +60,7 @@
   note: One line says what is there; there is no progress line, as nothing is missing.
 - id: S1.u3.e2
   source: stories/story-01-first-run.md
-  text: 'shell: se/RUNME setup install # expect: when older parts are found: lists the upgrades and asks "Upgrade? [y/N]"'
+  text: 'shell: se/RUNME.cmd setup install # expect: when older parts are found: lists the upgrades and asks "Upgrade? [y/N]"'
   serves: [S1.r3]
   level: system
   kind: installed
@@ -75,7 +75,7 @@
   note: The question is "Go on?"; with no answer, SE stays as it is.
 - id: S1.u3.e3
   source: stories/story-01-first-run.md
-  text: 'shell: se/RUNME setup install --version 0.2.0 # expect: installs nothing; names the commands that bring this folder to 0.2.0'
+  text: 'shell: se/RUNME.cmd setup install --version 0.2.0 # expect: installs nothing; names the commands that bring this folder to 0.2.0'
   serves: [S1.r3]
   level: system
   kind: installed
@@ -89,7 +89,7 @@
   status: ready
 - id: S1.u3.e4
   source: stories/story-01-first-run.md
-  text: 'shell: se/RUNME setup -h # expect: prints the help of setup and its commands'
+  text: 'shell: se/RUNME.cmd setup -h # expect: prints the help of setup and its commands'
   serves: [S1.r3]
   level: system
   kind: installed
