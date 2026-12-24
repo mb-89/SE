@@ -357,3 +357,26 @@ func TestStoppedTestShowsItsOutput(t *testing.T) {
 		t.Errorf("%+v", a)
 	}
 }
+
+// A test by its bare name runs on a tree with no change, as one by its file does, and again when it passed before. The answer
+// names it, and does not say "all".
+// serves: F29.a
+func TestABareNameRunsOnACleanTree(t *testing.T) {
+	x, _, p, _ := goWorld(t)
+	var runs []string
+	p.TeachProgram("go", goPasses(&runs, nil))
+	for range 2 {
+		if a := Test(x, []string{"TestA2"}, nil); !strings.Contains(a.Result, "1 selected") || !strings.Contains(a.Result, "asked: TestA2;") {
+			t.Errorf("se test TestA2: %+v", a)
+		}
+	}
+	if want := "test -json -count=1 -run ^(TestA2)$ m/a"; !slices.Equal(runs, []string{want, want}) {
+		t.Errorf("%q; want twice %q", runs, want)
+	}
+	if a := Test(x, []string{"TestA2", "--dry-run"}, nil); !strings.HasPrefix(a.Result, "1 Go test would run") {
+		t.Errorf("the dry run: %+v", a)
+	}
+	if a := Test(x, []string{"TestNone"}, nil); a.Kind != cli.Refusal || a.Note.Cause != "no test matches TestNone" {
+		t.Errorf("a name that no test has: %+v", a)
+	}
+}

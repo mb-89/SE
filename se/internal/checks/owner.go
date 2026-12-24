@@ -831,6 +831,29 @@ func asked(x sio.IO, chat string, ps []string, whole bool) (res Result, ok bool)
 	return askOwner(x, chat, args)
 }
 
+// The times of Begun: how long a command waits at most for the first look at a project, and the pause between two asks.
+const (
+	begunMost  = 10 * time.Second
+	begunPause = 20 * time.Millisecond
+)
+
+// Begun waits until the owner has looked at the whole project once since the hub started, and says whether it has. It
+// comes back at once in a project that nobody checks (checks.background off, or no project of SE).
+func Begun(x sio.IO) bool {
+	if x.Hub == nil || x.Clock == nil {
+		return false
+	}
+	for until := x.Clock.Now().Add(begunMost); ; x.Clock.Sleep(begunPause) {
+		res, err := items.AskRecord[Result](x.Hub, cli.ModuleName, "", RunName, map[string]any{"looks": true})
+		if err != nil || res.Due == 0 {
+			return err == nil
+		}
+		if !x.Clock.Now().Before(until) {
+			return false
+		}
+	}
+}
+
 // stillFor is how long a command asks an owner that comes no further. One ask takes allWait, and a batch of files on a slow
 // disk some seconds.
 const stillFor = 20 * time.Second

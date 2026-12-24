@@ -880,3 +880,39 @@ func TestStatusCountsAtTheLevelsOfTheChat(t *testing.T) {
 		}
 	}
 }
+
+// The first se status after a start of the hub: the counts that the checks make are not there yet, so it waits for them and
+// shows no ?. Where nobody checks it waits for nothing, and where the checks take too long it says so.
+func TestTheFirstStatusWaitsForTheCounts(t *testing.T) {
+	counts := func(n any) *msg.State {
+		return &msg.State{Kind: "status", Values: map[string]any{"project": "rig", "Q": "?", "N": 1, "S": n, "I": n, "W": n, "E": n, "C": n}}
+	}
+	for _, c := range []struct {
+		name, out, errs string
+		first           any
+		begun           bool
+		slow            time.Duration
+		asks            int
+	}{
+		{name: "they come", first: "?", begun: true, asks: 1, out: "rig: Q ? N 1 S 0 I 0 W 0 E 0 C 0\n"},
+		{name: "they are there", first: 2, begun: true, out: "rig: Q ? N 1 S 2 I 2 W 2 E 2 C 2\n"},
+		{name: "nobody checks", first: "?", asks: 1, out: "rig: Q ? N 1 S ? I ? W ? E ? C ?\n"},
+		{name: "they take too long", first: "?", slow: 10 * time.Second, asks: 1, out: "rig: Q ? N 1 S ? I ? W ? E ? C ?\n",
+			errs: "se: progress: SE has just started and checks the project first\nse: SE still checks the project, so ? marks what is not known yet; remedy: run se status again in a moment\n"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			h, now, asks := hubkit.New(t, "shell"), clock.NewFake(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)), 0
+			h.GivenMessages("work/state", counts(c.first))
+			l := cli.Line{Tools: tools(t), Hub: h.Hub(), Clock: now, Begun: func() bool {
+				asks++
+				if now.Advance(c.slow); c.begun {
+					h.GivenMessages("work/state", counts(0))
+				}
+				return c.begun
+			}}
+			if code, out, errs := run(l, "status"); code != 0 || out != c.out || errs != c.errs || asks != c.asks {
+				t.Errorf("%d %q %q after %d asks; want %q %q after %d", code, out, errs, asks, c.out, c.errs, c.asks)
+			}
+		})
+	}
+}

@@ -203,6 +203,9 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 			// A client's workspace opens with no hook (HUB1.9 F4), before the reply: the client's first ask finds
 			// the responders of the parts (SET1.1).
 			opens(ask, reply, ph.workspace)
+			// The parts of the module host write most values. A call waits for them, and a read of a value does not: a client
+			// that came first after a start would read the defaults.
+			sup.Await(module.HostName, hostUpWait)
 		}
 		return reply
 	}); err != nil {

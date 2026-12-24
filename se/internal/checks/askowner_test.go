@@ -117,3 +117,45 @@ func TestNoIndexGivesNoFindingOfEachCodeFile(t *testing.T) {
 		t.Errorf("se check --all with no index: %+v; want chk-028 not checked", a)
 	}
 }
+
+// The first command after a start of the hub waits until the owner has looked at the project. It asks nobody twice where
+// nobody checks, and leaves an owner that comes to no end.
+func TestBegunWaitsForTheFirstLook(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		due   func(ask int) int // nil: nobody answers
+		begun bool
+	}{
+		{"soon", func(n int) int { return max(3-n, 0) }, true},
+		{"at once", func(int) int { return 0 }, true},
+		{"never", func(int) int { return 1 }, false},
+		{"nobody", nil, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			x := ruleWorld(t, map[string]string{"docs/a.md": "a\n"})
+			x.Hub = kvHub(t)
+			n := 0
+			if c.due != nil {
+				p, err := daemonOf(x.Hub).Port(Instance)
+				if err != nil {
+					t.Fatal(err)
+				}
+				stop, err := p.Answer(RunName, func(msg.Message) ([]msg.Message, error) {
+					n++
+					return items.Record(RunName, Result{Due: c.due(n)})
+				})
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer stop()
+			}
+			from := x.Clock.Now()
+			if got := Begun(x); got != c.begun {
+				t.Errorf("begun: %v after %d asks; want %v", got, n, c.begun)
+			}
+			if took := x.Clock.Now().Sub(from); took > begunMost+begunPause || c.begun && took > time.Second || c.due == nil && took > 0 {
+				t.Errorf("it waited %v", took)
+			}
+		})
+	}
+}

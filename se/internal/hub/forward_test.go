@@ -336,3 +336,65 @@ func TestForwardRefusesAnotherInstance(t *testing.T) {
 		t.Errorf("the refused write came through: %+v %v", v.Counts, err)
 	}
 }
+
+// A client that comes while the module host still starts, as the first command after the hub ended, reads what its parts
+// write at their start: the hub gives it the workspace only then. A call waits for the parts by itself, and a read does not.
+func TestTheFirstReadAfterAStartFindsTheParts(t *testing.T) {
+	r := newRig(t, Record{}, nil)
+	r.f.ModuleHost = []string{hostBin, module.HostName, "clock"}
+	at := time.Date(2026, 1, 1, 9, 30, 0, 0, time.UTC)
+	parts := map[string]module.Part{"clock": func(host module.Host) (func(), error) {
+		host.Each(func(_ string, h sio.Hub) func() {
+			if p, err := h.Port("clock"); err != nil || p.Write(clock.Name, clock.Message(at)) != nil {
+				t.Error("the part cannot write its value")
+			}
+			return func() {}
+		})
+		return func() {}, nil
+	}}
+	gate, asked := make(chan struct{}), make(chan struct{})
+	r.procs.Program(hostBin, func(p *FakeProc) int {
+		<-gate
+		return module.RunHost(p.Sys(), parts, p.Args[1:], nil)
+	})
+	go func() { // the program is there only when the client has asked for its workspace
+		<-asked
+		time.Sleep(50 * time.Millisecond)
+		close(gate)
+	}()
+	r.start()
+	close(asked)
+	b, err := open(r.f, r.c, Workspace("/work/a"), "/work/a", embedded(t), Options{Wait: time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	hub, _ := r.f.running()
+	defer func() { // the end in order: a hub that is killed waits for its parts
+		b.Close()
+		hub.killing.Do(func() { close(hub.done) })
+		<-hub.ended
+	}()
+	if v, err := portOf(t, b, "checks").Read(clock.Name); err != nil || !v.Provided {
+		t.Errorf("the first read: %+v %v; want the value that the part wrote at its start", v, err)
+	}
+}
+
+// A module host that hangs at its start holds a client for a while, and not for ever.
+func TestAModuleHostThatHangsHoldsNoClientForEver(t *testing.T) {
+	r := newRig(t, testRecord(), nil)
+	r.gate = make(chan struct{})
+	r.start()
+	from, waited := r.c.Now(), make(chan time.Duration, 1)
+	go func() { r.sup.Await("echo", hostUpWait); waited <- r.c.Now().Sub(from) }()
+	for took := time.Duration(-1); took < 0; {
+		select {
+		case took = <-waited:
+			if took < hostUpWait {
+				t.Errorf("it waited %v for a module that starts; want %v", took, hostUpWait)
+			}
+		case <-time.After(time.Millisecond): // the wait may not have begun yet
+			r.c.Advance(time.Second)
+		}
+	}
+	r.sup.Await("nobody", hostUpWait) // a name that nobody starts: no wait, for no one moves the clock now
+}

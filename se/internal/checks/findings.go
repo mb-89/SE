@@ -322,6 +322,11 @@ func Findings(x sio.IO, args []string) cli.Answer {
 	if err != nil {
 		return cli.Fail(errid.ChecksFindings, "cannot read the findings ("+err.Error()+")", "run se findings --open again: se starts the hub")
 	}
+	if !o.Known && Begun(x) { // the first command after a start of the hub
+		if o, err = Open(x); err != nil {
+			return cli.Fail(errid.ChecksFindings, "cannot read the findings ("+err.Error()+")", "run se findings --open again: se starts the hub")
+		}
+	}
 	in, off := split(x, o.Findings)
 	o.Findings = in
 	head := fmt.Sprintf("%d open", len(o.Findings))
