@@ -817,8 +817,8 @@ groups:
     element: Call listener
     review: person
     packages:
-      TL2.1: {title: Call listener as a side tool, kind: port, serves: [F60.b, F60.d, IF8.a], in: [TL1.2], estimate_min: 45, do: "Move the call listener into tools, declared Windows only.", out: call listener tool, where: [tools/call-listener/], test: "its unit tests pass on Linux; on Linux it says Windows only"}
-      TL2.2: {title: Call microphone, kind: feature, serves: [F60.a, F60.c, IF8.b], in: [TL2.1], estimate_min: 90, do: "Offer one device with both sides; restore every default.", out: call microphone, where: [tools/call-listener/tee/], test: "both sides arrive in dictation; defaults are back after a killed process"}
+      TL2.1: {title: Call listener as a side tool, kind: port, serves: [F60.b, F60.d], in: [TL1.2], estimate_min: 45, do: "Move the call listener into tools, declared Windows only.", out: call listener tool, where: [tools/call-listener/], test: "its unit tests pass on Linux; on Linux it says Windows only"}
+      TL2.2: {title: Call microphone, kind: feature, serves: [F60.a, F60.c, IF8.a, IF8.b], in: [TL2.1], estimate_min: 90, do: "Offer one device with both sides; restore every default.", out: call microphone, where: [tools/call-listener/tee/], test: "both sides arrive in dictation; defaults are back after a killed process"}
       TL2.3: {title: Control and work-in, kind: feature, serves: [F60.e, F60.f], in: [TL2.2], estimate_min: 90, do: "Start and stop from the editor; map what was said to open items.", out: call control, where: [tools/call-listener/control/], test: "a recorded transcript gives proposed answers"}
 
   UN1:
