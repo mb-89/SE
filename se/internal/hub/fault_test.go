@@ -125,6 +125,16 @@ func TestAPanicOfAResponderIsARefusal(t *testing.T) {
 	}
 }
 
+// waits comes back when the watch over a part waits.
+func waits(t *testing.T, c waitClock) {
+	t.Helper()
+	select {
+	case <-c.made:
+	case <-time.After(5 * time.Second): // a hang guard only
+		t.Fatal("nothing watches the responder")
+	}
+}
+
 // A responder that does not come back is told as stuck once its limit is over, and not before: the guard after 3 s,
 // for a hook waits 2 s, any other name after 30 s more than its callers wait.
 func TestAStuckResponderIsTold(t *testing.T) {
@@ -156,16 +166,15 @@ func TestAStuckResponderIsTold(t *testing.T) {
 	if _, err := portOf(t, b, "agent").Call("ids/take", takeID()); err == nil {
 		t.Error("a stuck responder answered")
 	}
-	select {
-	case <-c.made:
-	case <-time.After(5 * time.Second): // a hang guard only
-		t.Fatal("nothing watches the responder")
+	waits(t, c)
+	c.Advance(time.Hour) // the machine slept: that is one of the waits, and the part did not run
+	for range pauses - 1 {
+		waits(t, c)
+		if len(told) != 0 {
+			t.Error("told as stuck before its limit")
+		}
+		c.Advance(30 * time.Second / pauses)
 	}
-	c.Advance(29 * time.Second)
-	if len(told) != 0 {
-		t.Error("told as stuck before its limit")
-	}
-	c.Advance(2 * time.Second)
 	if f := fault(t, told); f.Name != "ids/take" || !f.Stuck {
 		t.Errorf("told %+v; want ids/take stuck", f)
 	}
