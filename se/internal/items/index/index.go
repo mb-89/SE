@@ -100,6 +100,7 @@ type Index struct {
 	gen     uint64          // the number of changes, for the tests
 	now     *derived        // what the queries made of the index since its last change
 	texts   sync.Map        // *Entry to its lower-case text, which a search reads; it goes with the entry
+	bare    bareFiles       // the files that are no Markdown, which a link can name (bare.go)
 	journal journal         // what changed since the start (since.go)
 }
 
@@ -166,6 +167,7 @@ func Start(o Options) (*Index, Stats, error) {
 	if err != nil {
 		return nil, s, err
 	}
+	x.bare.ask = c.bareFiles
 	x.changed()
 	s.Items = len(x.entries)
 	if x.base != "" && (s.Rebuilt || s.Read > 0) {
@@ -504,7 +506,7 @@ func (x *Index) All() []Entry {
 
 // targets gives what a link can reach in the index.
 func (x *Index) targets() items.Targets {
-	return items.Targets{Is: func(p string) bool { _, ok := x.entries[p]; return ok }, ByID: x.byID, ByName: x.byName}
+	return items.Targets{Is: func(p string) bool { _, ok := x.entries[p]; return ok }, ByID: x.byID, ByName: x.byName, Bare: x.bare.named}
 }
 
 // resolve gives the path a link target reaches, "" for none (items.Targets).

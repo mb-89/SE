@@ -29,6 +29,26 @@ func LinkName(target string) string {
 type Targets struct {
 	Is           func(p string) bool
 	ByID, ByName map[string][]string
+	Bare         func(name string) []string // the files that are no Markdown with this path, or else this file name; nil: there are none
+}
+
+// Bare gives Targets.Bare for the files at paths.
+func Bare(paths []string) func(name string) []string {
+	is := map[string][]string{} // by the name of the file, and by its path
+	for _, p := range paths {
+		if strings.HasSuffix(p, ".md") {
+			continue
+		}
+		if name := path.Base(p); name != p {
+			is[name] = append(is[name], p)
+		}
+	}
+	for _, p := range paths { // the path as written comes first
+		if !strings.HasSuffix(p, ".md") {
+			is[p] = []string{p}
+		}
+	}
+	return func(name string) []string { return is[name] }
 }
 
 // Resolve gives the path a link target reaches: the path as written, the path with .md, an id, then a file name
@@ -57,7 +77,7 @@ func (x Targets) Resolve(target string) string {
 func ofATool(p string) bool { return strings.HasPrefix(p, ".") && strings.Contains(p, "/") }
 
 // Findings gives the findings of e that need no template: an unreadable front matter, and each link target that reaches no item
-// (missing or ambiguous). Two links to one target give one ID.
+// (missing or ambiguous). A link can name any other file too, such as a picture. Two links to one target give one ID.
 func (x Targets) Findings(e Entry) (out []msg.Finding) {
 	p := e.Path
 	if e.Problem != "" && !ofATool(p) {
@@ -68,7 +88,13 @@ func (x Targets) Findings(e Entry) (out []msg.Finding) {
 		if name == "" || x.Resolve(t) != "" {
 			continue
 		}
-		if files := x.ByName[strings.TrimSuffix(name, ".md")]; len(files) > 1 {
+		files := x.ByName[strings.TrimSuffix(name, ".md")]
+		if len(files) == 0 && x.Bare != nil { // a picture, or another file that is no item
+			if files = x.Bare(name); len(files) == 1 {
+				continue
+			}
+		}
+		if len(files) > 1 {
 			out = append(out, Finding(errid.ItemsLinkAmbiguous, p+"#"+t, p,
 				"link [["+t+"]] names more than one item: "+strings.Join(files, ", "), "every link names exactly one item",
 				"write the link with the folder, for example [["+strings.TrimSuffix(files[0], ".md")+"]]"))
@@ -155,7 +181,7 @@ func Wrong(tree sio.Files, all, changed []string) ([]msg.Finding, error) {
 			return nil, err
 		}
 		there := map[string]bool{}
-		x := Targets{Is: func(p string) bool { return there[p] }, ByID: map[string][]string{}, ByName: map[string][]string{}}
+		x := Targets{Is: func(p string) bool { return there[p] }, ByID: map[string][]string{}, ByName: map[string][]string{}, Bare: Bare(all)}
 		for _, e := range every {
 			there[e.Path] = true
 			name := strings.TrimSuffix(path.Base(e.Path), ".md")

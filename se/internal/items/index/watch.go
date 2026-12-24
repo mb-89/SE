@@ -377,6 +377,10 @@ func (w *Watcher) flush(pending map[string]bool, lost, waited bool) Burst {
 	w.x.apply(apply, b.Gone)
 	w.x.mu.Lock()
 	w.x.names(others)
+	bare := w.x.bare.moved(others, lost)
+	if bare {
+		w.x.changed()
+	}
 	if w.o.Local != nil {
 		others = slices.DeleteFunc(others, w.o.Local)
 	}
@@ -388,7 +392,7 @@ func (w *Watcher) flush(pending map[string]bool, lost, waited bool) Burst {
 	if was != nil {
 		news = append(news, w.shown(&b, was)...)
 	}
-	if w.o.Reporter != nil && (w.untold || len(apply) > 0 || len(b.Gone) > 0 || slices.ContainsFunc(others, templatesRestOn)) {
+	if w.o.Reporter != nil && (w.untold || bare || len(apply) > 0 || len(b.Gone) > 0 || slices.ContainsFunc(others, templatesRestOn)) {
 		err := w.o.Reporter.Index(w.x)
 		if w.untold = err != nil; w.untold {
 			fail(fmt.Errorf("items: write %s: %w", items.FindingsName, err))

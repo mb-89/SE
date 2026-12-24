@@ -52,10 +52,14 @@ func TestAWrongDocumentStopsItsPush(t *testing.T) {
 		"a link to nothing":    {map[string]string{"docs/a.md": "See [[F9]].\n"}, "{}\n", "itm-001"},
 		"a link to an ID":      {map[string]string{"docs/a.md": "See [[F2]].\n"}, "{}\n", ""},
 		"a link to a name":     {map[string]string{"docs/a.md": "See [[second]].\n"}, "{}\n", ""},
+		"a picture beside it":  {map[string]string{"docs/a.md": "![[docs/pic.png]] and ![[pic.png|200]].\n", "docs/pic.png": "P"}, "{}\n", ""},
+		"an older file":        {map[string]string{"docs/a.md": "See [[plan.pdf#page=2]].\n"}, "{}\n", ""},
+		"no such picture":      {map[string]string{"docs/a.md": "![[gone.png]]\n"}, "{}\n", "itm-001"},
+		"two of that name":     {map[string]string{"docs/a.md": "![[pic.png]]\n", "docs/pic.png": "P", "notes/pic.png": "Q"}, "{}\n", "itm-002"},
 		"no front matter read": {map[string]string{"docs/a.md": "---\nid: [\n---\n"}, "{}\n", "itm-003"},
 		"of a tool":            {map[string]string{".claude/a.md": "---\nid: [\n---\n"}, "{}\n", ""},
 	} {
-		at := map[string]string{"docs/second.md": strings.Replace(good, "F1", "F2", 1), "docs/F3.md": strings.Replace(bad, "F1", "F3", 1)}
+		at := map[string]string{"docs/second.md": strings.Replace(good, "F1", "F2", 1), "docs/F3.md": strings.Replace(bad, "F1", "F3", 1), "docs/plan.pdf": "%PDF"}
 		maps.Copy(at, c.files)
 		at["se.yaml"] = c.se
 		x := ruleWorld(t, at)

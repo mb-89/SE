@@ -519,3 +519,38 @@ func fiftyThousand(n int) []Entry {
 	}
 	return es
 }
+
+// A link can name a file that is no Markdown, as a picture. The finding goes when the file comes, and is there again when it goes; also with an
+// index that was read from before. A file that Git ignores does not go out, so a link to it reaches nothing.
+//
+// serves: F44.d
+func TestALinkToAPicture(t *testing.T) {
+	w := newWorld(t)
+	w.seed("docs/a.md", "![[pic.png]]\n")
+	w.seed("docs/b.md", "[[docs/plan.pdf]] and [[nowhere]]\n")
+	w.seed("docs/plan.pdf", "P")
+	w.commit()
+	r := newRig(t, w)
+	says := func(when string, want ...string) {
+		t.Helper()
+		var got []string
+		for _, f := range r.x.Findings() {
+			got = append(got, f.Cause)
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("%s: %q; want %q", when, got, want)
+		}
+	}
+	const pic, none = "link [[pic.png]] names no item", "link [[nowhere]] names no item"
+	says("no picture", pic, none)
+	r.edit("docs/pic.png", "P")
+	r.burst()
+	says("the picture came", none)
+	if to := r.x.Links("docs/a.md"); len(to) != 1 || to[0].To != "" {
+		t.Errorf("the picture is no item: %+v", to)
+	}
+	w.tree.Delete("docs/pic.png")
+	r.src.Write("docs/pic.png")
+	r.burst()
+	says("the picture went", pic, none)
+}
