@@ -8,6 +8,7 @@ package filter
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -70,15 +71,17 @@ func quote(s string) string {
 	return `"` + r.Replace(s) + `"`
 }
 
-// walk visits n and each node under it, parents first.
-func walk(n *Node, visit func(*Node)) {
-	if n == nil {
-		return
+// first gives the first refusal of n and each node under it, parents first.
+func first(n *Node, refuse func(*Node) *Error) error {
+	if err := refuse(n); err != nil {
+		return err
 	}
-	visit(n)
 	for _, k := range n.Kids {
-		walk(k, visit)
+		if err := first(k, refuse); err != nil {
+			return err
+		}
 	}
+	return nil
 }
 
 // The functions of the official Bases pages (help.obsidian.md/bases/functions) that SE does not run (IT3.2 Q4):
@@ -90,65 +93,49 @@ const (
 	unrunFields  = "mtime ctime size embeds"
 )
 
-func listed(words, w string) bool {
-	for _, x := range strings.Fields(words) {
-		if x == w {
-			return true
-		}
-	}
-	return false
-}
+func listed(words, w string) bool { return slices.Contains(strings.Fields(words), w) }
 
 // known refuses a call of a function that the Bases pages do not list: what SE runs, and what it does not run.
-func known(n *Node) error {
-	var err error
-	walk(n, func(n *Node) {
-		if n.Kind != "call" || err != nil {
-			return
-		}
-		f := n.Kids[0]
-		switch {
-		case f.Kind == "ident" && !listed(unrunGlobals, f.Text) && !runs("", f.Text):
-			err = fail(f.At, "Bases has no function "+quote(f.Text), "a global function of Bases, such as "+
-				"list(), date() or now()", "use a Bases function; SE runs no plugin functions")
-		case f.Kind == "member" && !listed(unrunMethods, f.Text) && !runs("any", f.Text):
-			err = fail(f.At, "Bases has no method "+quote(f.Text), "a method of Bases, such as contains(), "+
-				"lower() or hasTag()", "use a Bases method; SE runs no plugin functions")
-		case f.Kind != "ident" && f.Kind != "member":
-			err = fail(n.At, "only a function name can be called", "a name before the bracket",
-				"write a function name before the bracket")
-		}
-	})
-	return err
+func known(n *Node) *Error {
+	if n.Kind != "call" {
+		return nil
+	}
+	f := n.Kids[0]
+	switch {
+	case f.Kind == "ident" && !listed(unrunGlobals, f.Text) && !runs("", f.Text):
+		return fail(f.At, "Bases has no function "+quote(f.Text), "a global function of Bases, such as "+
+			"list(), date() or now()", "use a Bases function; SE runs no plugin functions")
+	case f.Kind == "member" && !listed(unrunMethods, f.Text) && !runs("any", f.Text):
+		return fail(f.At, "Bases has no method "+quote(f.Text), "a method of Bases, such as contains(), "+
+			"lower() or hasTag()", "use a Bases method; SE runs no plugin functions")
+	case f.Kind != "ident" && f.Kind != "member":
+		return fail(n.At, "only a function name can be called", "a name before the bracket",
+			"write a function name before the bracket")
+	}
+	return nil
 }
 
 // Check refuses a tree that calls a function or reads a field that SE does not run, with its place.
-func Check(n *Node) error {
-	var err error
-	walk(n, func(n *Node) {
-		var head *Node
-		if len(n.Kids) > 0 {
-			head = n.Kids[0]
-		}
-		switch {
-		case err != nil:
-		case n.Kind == "call" && head.Kind == "ident" && listed(unrunGlobals, head.Text):
-			err = fail(head.At, "SE does not run the function "+quote(head.Text+"()"),
-				"a filter over what the index holds: properties, file names, folders, tags and links",
-				"leave "+head.Text+"() out; SE's index holds no file times")
-		case n.Kind == "call" && head.Kind == "member" && listed(unrunMethods, head.Text):
-			err = fail(head.At, "SE does not run the method "+quote(head.Text+"()"),
-				"a filter over what the index holds: texts, numbers, lists and links",
-				"leave "+head.Text+"() out, or compare the date as a text")
-		case n.Kind == "member" && isIdent(head, "file") && listed(unrunFields, n.Text):
-			err = fail(n.At, "SE's index holds no file."+n.Text, "a file field that SE gives: name, "+
-				"basename, path, folder, ext, tags, links, backlinks, properties", "leave file."+n.Text+" out")
-		case n.Kind == "ident" && (n.Text == "this" || n.Text == "formula"):
-			err = fail(n.At, "SE has no "+quote(n.Text)+" in a filter", "a property, file, note or se",
-				"leave "+n.Text+" out; SE runs filters without a view")
-		}
-	})
-	return err
-}
+func Check(n *Node) error { return first(n, unrun) }
 
-func isIdent(n *Node, name string) bool { return n.Kind == "ident" && n.Text == name }
+func unrun(n *Node) *Error {
+	switch {
+	case n.Kind == "call" && n.Kids[0].Kind == "ident" && listed(unrunGlobals, n.Kids[0].Text):
+		f := n.Kids[0]
+		return fail(f.At, "SE does not run the function "+quote(f.Text+"()"),
+			"a filter over what the index holds: properties, file names, folders, tags and links",
+			"leave "+f.Text+"() out; SE's index holds no file times")
+	case n.Kind == "call" && n.Kids[0].Kind == "member" && listed(unrunMethods, n.Kids[0].Text):
+		f := n.Kids[0]
+		return fail(f.At, "SE does not run the method "+quote(f.Text+"()"),
+			"a filter over what the index holds: texts, numbers, lists and links",
+			"leave "+f.Text+"() out, or compare the date as a text")
+	case n.Kind == "member" && n.Kids[0].Kind == "ident" && n.Kids[0].Text == "file" && listed(unrunFields, n.Text):
+		return fail(n.At, "SE's index holds no file."+n.Text, "a file field that SE gives: name, "+
+			"basename, path, folder, ext, tags, links, backlinks, properties", "leave file."+n.Text+" out")
+	case n.Kind == "ident" && (n.Text == "this" || n.Text == "formula"):
+		return fail(n.At, "SE has no "+quote(n.Text)+" in a filter", "a property, file, note or se",
+			"leave "+n.Text+" out; SE runs filters without a view")
+	}
+	return nil
+}

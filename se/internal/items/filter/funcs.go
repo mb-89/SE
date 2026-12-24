@@ -73,23 +73,17 @@ func functions() map[key]function {
 		{"string", "endsWith"}:    {1, 1, holds(true, textHas(strings.HasSuffix))},
 		{"string", "containsAll"}: {0, -1, holds(true, textHas(strings.Contains))},
 		{"string", "containsAny"}: {0, -1, holds(false, textHas(strings.Contains))},
-		{"string", "lower"}: {0, 0, func(e *env, x any, a []any) (any, error) {
-			return strings.ToLower(x.(string)), nil // a text in lower case already is not copied
-		}},
-		{"string", "trim"}: {0, 0, func(e *env, x any, a []any) (any, error) { return strings.TrimSpace(x.(string)), nil }},
-		{"string", "title"}: {0, 0, func(e *env, x any, a []any) (any, error) {
-			words := strings.Fields(x.(string))
+		{"string", "lower"}:       on(strings.ToLower), // a text in lower case already is not copied
+		{"string", "trim"}:        on(strings.TrimSpace),
+		{"string", "title"}: on(func(s string) string {
+			words := strings.Fields(s)
 			for i, w := range words {
 				r, n := utf8.DecodeRuneInString(w)
 				words[i] = strings.ToUpper(string(r)) + w[n:]
 			}
-			return strings.Join(words, " "), nil
-		}},
-		{"string", "reverse"}: {0, 0, func(e *env, x any, a []any) (any, error) {
-			rs := []rune(x.(string))
-			slices.Reverse(rs)
-			return string(rs), nil
-		}},
+			return strings.Join(words, " ")
+		}),
+		{"string", "reverse"}: on(func(s string) string { return string(reversed([]rune(s))) }),
 		{"string", "repeat"}: {0, 1, func(e *env, x any, a []any) (any, error) {
 			return strings.Repeat(x.(string), max(0, intArg(a, 0, 0))), nil
 		}},
@@ -123,9 +117,9 @@ func functions() map[key]function {
 		}},
 
 		// Numbers.
-		{"number", "abs"}:   {0, 0, func(e *env, x any, a []any) (any, error) { return math.Abs(x.(float64)), nil }},
-		{"number", "ceil"}:  {0, 0, func(e *env, x any, a []any) (any, error) { return math.Ceil(x.(float64)), nil }},
-		{"number", "floor"}: {0, 0, func(e *env, x any, a []any) (any, error) { return math.Floor(x.(float64)), nil }},
+		{"number", "abs"}:   on(math.Abs),
+		{"number", "ceil"}:  on(math.Ceil),
+		{"number", "floor"}: on(math.Floor),
 		{"number", "round"}: {0, 1, func(e *env, x any, a []any) (any, error) {
 			p := math.Pow(10, float64(intArg(a, 0, 0)))
 			return math.Round(x.(float64)*p) / p, nil
@@ -138,17 +132,17 @@ func functions() map[key]function {
 		{"list", "contains"}:    {1, 1, holds(true, (*env).has)},
 		{"list", "containsAll"}: {0, -1, holds(true, (*env).has)},
 		{"list", "containsAny"}: {0, -1, holds(false, (*env).has)},
-		{"list", "flat"}: {0, 0, func(e *env, x any, a []any) (any, error) {
+		{"list", "flat"}: on(func(l []any) any {
 			out := []any{}
-			for _, v := range x.([]any) {
+			for _, v := range l {
 				if inner, ok := v.([]any); ok {
 					out = append(out, inner...)
 				} else {
 					out = append(out, v)
 				}
 			}
-			return out, nil
-		}},
+			return out
+		}),
 		{"list", "join"}: {0, 1, func(e *env, x any, a []any) (any, error) {
 			sep := ","
 			if len(a) > 0 {
@@ -156,11 +150,7 @@ func functions() map[key]function {
 			}
 			return strings.Join(texts(x.([]any)), sep), nil
 		}},
-		{"list", "reverse"}: {0, 0, func(e *env, x any, a []any) (any, error) {
-			out := slices.Clone(x.([]any))
-			slices.Reverse(out)
-			return out, nil
-		}},
+		{"list", "reverse"}: on(reversed[any]),
 		{"list", "slice"}: {0, 2, func(e *env, x any, a []any) (any, error) {
 			i, j := slice(len(x.([]any)), a)
 			return append([]any{}, x.([]any)[i:j]...), nil
@@ -191,17 +181,14 @@ func functions() map[key]function {
 		}},
 
 		// Objects, regular expressions and links.
-		{"object", "keys"}: {0, 0, func(e *env, x any, a []any) (any, error) {
-			return anys(slices.Sorted(maps.Keys(x.(map[string]any)))), nil
-		}},
-		{"object", "values"}: {0, 0, func(e *env, x any, a []any) (any, error) {
-			m := x.(map[string]any)
+		{"object", "keys"}: on(func(m map[string]any) any { return anys(slices.Sorted(maps.Keys(m))) }),
+		{"object", "values"}: on(func(m map[string]any) any {
 			out := []any{}
 			for _, k := range slices.Sorted(maps.Keys(m)) {
 				out = append(out, m[k])
 			}
-			return out, nil
-		}},
+			return out
+		}),
 		{"regexp", "matches"}: {1, 1, func(e *env, x any, a []any) (any, error) {
 			return x.(*regexp.Regexp).MatchString(toString(a[0])), nil
 		}},
@@ -247,6 +234,17 @@ func functions() map[key]function {
 		{"file", "asLink"}:         {0, 1, asLink},
 		{"another file", "asLink"}: {0, 1, asLink},
 	}
+}
+
+// on makes a function of the receiver alone a method with no args.
+func on[T, R any](f func(T) R) function {
+	return function{0, 0, func(_ *env, x any, _ []any) (any, error) { return f(x.(T)), nil }}
+}
+
+func reversed[T any](l []T) []T {
+	out := slices.Clone(l)
+	slices.Reverse(out)
+	return out
 }
 
 // holds runs has(x, w) for each arg w: true when all hold (all) or when one holds (not all).
