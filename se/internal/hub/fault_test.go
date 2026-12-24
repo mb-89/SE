@@ -328,10 +328,17 @@ func TestAFindingEndsWithItsFault(t *testing.T) {
 // started, so they leave that one alone. Else three projects would take the module away for a minute.
 func TestOneHangIsOneFault(t *testing.T) {
 	r := newRig(t, testRecord(), nil)
+	const name = "echo"
 	up := make(chan string, 4)
-	r.tune = func(c *SuperviseConfig) { c.Up = func(name string) { up <- name } }
+	r.tune = func(c *SuperviseConfig) {
+		c.Up = func(n string) {
+			if n == name { // the record holds another module too
+				up <- n
+			}
+		}
+	}
 	r.start()
-	name := <-up
+	<-up
 	held, told := r.c.Now(), 0
 	r.sup.End(name, held, func() { told++ })
 	<-up

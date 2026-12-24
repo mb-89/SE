@@ -52,6 +52,7 @@ func busy() map[string]struct {
 func TestAModuleThatNobodyUsesDoesNothing(t *testing.T) {
 	all := func() map[string]module.Part { return hostParts(new(localdoor.Socket)) }
 	t.Setenv(sio.HubDirEnv, t.TempDir()) // what SE keeps goes there
+	t.Setenv("PATH", "")                 // the clock that jumps waits for a real git, which SE keeps for a minute
 	contracts := hubkit.Contracts(t)
 	for _, name := range slices.Sorted(maps.Keys(all())) {
 		t.Run(name, func(t *testing.T) {

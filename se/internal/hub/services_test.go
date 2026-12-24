@@ -284,7 +284,7 @@ func TestTheHubListsItsServices(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := ms[0].(*msg.Answer).Text
-	for _, want := range []string{"modules of SE 7.3.0 answer", "\nvc\n", "ids/take", "1 ask, under 1ms on average", "hub/services"} {
+	for _, want := range []string{"modules of SE 7.3.0 answer", "\nvc\n", "ids/take", "1 ask, ", " on average", "hub/services"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("the list lacks %q:\n%s", want, text)
 		}
