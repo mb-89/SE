@@ -545,7 +545,7 @@ func Rules() []Entry {
 		{ID: ItemsTooMany, Name: "items.too-many", Level: "warning"},
 		{ID: LearnReportIncomplete, Name: "learn.report-incomplete", Level: "error"},
 		{ID: StepOutputSays, Name: "step.output-says", Level: "error", Expects: "the output of a finished step says what the step must hold", Was: "step.output-says"},
-		{ID: ProcessModel, Name: "process.model", Level: "error"},
+		{ID: ProcessModel, Name: "process.model", Level: "error", Expects: "the files of the process model load"},
 		{ID: ProcessParam, Name: "process.param", Level: "error"},
 		{ID: ProcessGuidance, Name: "process.guidance", Level: "error"},
 		{ID: ProcessPin, Name: "process.pin", Level: "warning"},

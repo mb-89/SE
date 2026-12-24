@@ -15,10 +15,11 @@ import (
 	"se/internal/resolve"
 )
 
-// Call is one call of a door: the outside thing that it is for, its name, and whether it changes the thing.
+// Call is one call of a door: the outside thing that it is for, its name, whether it changes the thing, and what it is of, such as a path.
 type Call struct {
 	Thing, Name string
 	Changes     bool
+	Of          []string
 }
 
 // May says why a call may not be made, or nil.

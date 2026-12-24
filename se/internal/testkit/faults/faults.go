@@ -26,15 +26,26 @@ type Doors struct {
 	At   int
 	mu   sync.Mutex // a command may call its doors from more than one goroutine
 	seen []string   // the calls so far
+	asks []string   // what they asked, each with its arguments
+	ask  string     // each call that asks this fails (Lasting)
 	in   string     // a package: line has the line of it that each call comes from, "" for none
 	line []string
 	Last string // the call that failed
 }
 
-func (d *Doors) fails(name string) error {
+func (d *Doors) fails(name string, of ...string) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.seen, d.line = append(d.seen, name), append(d.line, caller(d.in))
+	ask := strings.Join(append([]string{name}, of...), " ")
+	d.asks = append(d.asks, ask)
+	if d.ask != "" {
+		if ask != d.ask {
+			return nil
+		}
+		d.Last = "each " + ask
+		return Err
+	}
 	if len(d.seen) != d.At {
 		return nil
 	}
@@ -61,7 +72,11 @@ func caller(in string) string {
 
 // Wrap gives x with its files, its Git, its operating system, its programs and its hub behind d.
 func (d *Doors) Wrap(x sio.IO) sio.IO {
-	x = gate.Through(x, func(c gate.Call) error { return d.fails(c.Name) })
+	starts := x.Programs
+	x = gate.Through(x, func(c gate.Call) error { return d.fails(c.Name, c.Of...) })
+	if starts != nil {
+		x.Programs = programs{starts, d}
+	}
 	if x.Hub != nil {
 		x.Hub = hub{x.Hub, d}
 	}
@@ -87,6 +102,24 @@ func Each(t *testing.T, run func(d *Doors), in ...string) {
 		slots <- struct{}{}
 		all.Go(func() {
 			run(&Doors{At: i + 1})
+			<-slots
+		})
+	}
+	all.Wait()
+}
+
+// Lasting runs the command with no fault, and then once for each thing that it asks a door, with every call that asks it failing: a
+// file that stays closed, a branch that Git cannot read. A second try heals a call that fails once, and not this.
+func Lasting(t *testing.T, run func(d *Doors)) {
+	t.Helper()
+	var good Doors
+	run(&good)
+	slots := make(chan struct{}, runtime.GOMAXPROCS(0))
+	var all sync.WaitGroup
+	for _, ask := range slices.Compact(slices.Sorted(slices.Values(good.asks))) {
+		slots <- struct{}{}
+		all.Go(func() {
+			run(&Doors{ask: ask})
 			<-slots
 		})
 	}
@@ -119,6 +152,26 @@ func Command(t *testing.T, world func() (x sio.IO, check func(a cli.Answer) erro
 			t.Errorf("%s failed: %v\nfirst %+v\nthen %+v", d.Last, err, a, again)
 		}
 	}, in...)
+}
+
+// programs is the door of the programs: one that starts and then breaks ends with exit 2 and its error on stderr.
+type programs struct {
+	sio.Programs
+	d *Doors
+}
+
+func (g programs) Run(name string, args []string, stdin string) (sio.Result, error) {
+	if err := g.d.fails("Run of " + name); err != nil {
+		return sio.Result{Exit: 2, Stderr: name + ": " + err.Error() + "\n"}, nil
+	}
+	return g.Programs.Run(name, args, stdin)
+}
+
+func (g programs) Sealed(name string, args []string, stdin string) (sio.Result, error) {
+	if err := g.d.fails("Run of " + name); err != nil {
+		return sio.Result{Exit: 2, Stderr: name + ": " + err.Error() + "\n"}, nil
+	}
+	return g.Programs.Sealed(name, args, stdin)
 }
 
 // hub is the hub of the machine: each use of a port can fail.

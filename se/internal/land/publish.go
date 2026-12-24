@@ -417,10 +417,16 @@ func publishAgain(x sio.IO, schema state.Schema, t cli.Term, remote, last string
 	var rec struct {
 		Report []string `yaml:"report"`
 	}
-	if b, err := x.VCS.Show("HEAD", releases+format(mustSemver(last))+".yaml"); err == nil {
-		_ = yaml.Unmarshal(b, &rec) // a tag that a person made has no record: its notes are those of its commits
+	b, err := x.VCS.Show("HEAD", releases+format(mustSemver(last))+".yaml")
+	if errors.Is(err, sio.ErrNotFound) { // a tag that a person made has no record: its notes are those of its commits
+		err = nil
 	}
-	if no := o.make(last, told(last, notes(since, wants(x, before)), rec.Report), dev, tip, way); no != nil {
+	promised, no := wants(x, before)
+	if err = errors.Join(err, yaml.Unmarshal(b, &rec), no); err != nil {
+		a := stopped(err, "read what "+last+" says")
+		return &a
+	}
+	if no := o.make(last, told(last, notes(since, promised), rec.Report), dev, tip, way); no != nil {
 		return no
 	}
 	fmt.Fprintln(t.Out, last+" is released; "+o.line())

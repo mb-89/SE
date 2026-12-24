@@ -1,6 +1,7 @@
 package testsel
 
 import (
+	"errors"
 	"maps"
 	"path"
 	"regexp"
@@ -70,13 +71,13 @@ func foldersRead(pkg map[string][]byte) map[string][]string {
 }
 
 // cameOrWent gives those of the changed files that the commit base does not have, or that are gone since.
-func cameOrWent(x sio.IO, base string, changed []string) []string {
+func cameOrWent(x sio.IO, base string, changed []string) ([]string, error) {
 	if len(changed) == 0 {
-		return nil
+		return nil, nil
 	}
 	had, err := x.VCS.Files(base)
 	if err != nil {
-		return nil
+		return nil, err
 	}
 	was := map[string]bool{}
 	for _, p := range had {
@@ -85,26 +86,33 @@ func cameOrWent(x sio.IO, base string, changed []string) []string {
 	return slices.DeleteFunc(slices.Clone(changed), func(p string) bool {
 		_, err := x.Files.Read(p)
 		return was[p] && err == nil
-	})
+	}), nil
 }
 
 // walked gives the Go test files that the changed files reach though no build says so: those that walk a folder in which one came
 // or went, and those that the list of the project names.
-func walked(x sio.IO, base string, changed []string) map[string]bool {
-	out := treeTests(x, cameOrWent(x, base, changed))
+func walked(x sio.IO, base string, changed []string) (map[string]bool, error) {
+	moved, err := cameOrWent(x, base, changed)
+	if err != nil {
+		return nil, err
+	}
+	out, err := treeTests(x, moved)
+	if err != nil {
+		return nil, err
+	}
 	maps.Copy(out, readers(x, changed))
-	return out
+	return out, nil
 }
 
 // treeTests gives the Go test files that walk a folder in which one of the files came or went.
-func treeTests(x sio.IO, moved []string) map[string]bool {
+func treeTests(x sio.IO, moved []string) (map[string]bool, error) {
 	out := map[string]bool{}
 	if len(moved) == 0 {
-		return out
+		return out, nil
 	}
 	files, err := inTree(x, moved)
 	if err != nil {
-		return out
+		return nil, err
 	}
 	pkgs := map[string]map[string][]byte{}
 	for _, p := range files {
@@ -112,8 +120,11 @@ func treeTests(x sio.IO, moved []string) map[string]bool {
 			continue
 		}
 		b, err := x.Files.Read(p)
-		if err != nil {
+		if errors.Is(err, sio.ErrNotFound) {
 			continue
+		}
+		if err != nil {
+			return nil, err
 		}
 		d := path.Dir(p)
 		if pkgs[d] == nil {
@@ -133,5 +144,5 @@ func treeTests(x sio.IO, moved []string) map[string]bool {
 			}
 		}
 	}
-	return out
+	return out, nil
 }

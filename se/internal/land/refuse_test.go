@@ -339,7 +339,7 @@ func TestReleaseStopsAtAFailedTest(t *testing.T) {
 func TestWhatTheRemoteGetsOfARelease(t *testing.T) {
 	x, tree, g, _ := releaseWorld(t)
 	result := "PASSED"
-	x = pyWorld(t, x, func(p, s string) { put(t, tree, g, p, s) }, &result)
+	x = indexed(t, pyWorld(t, x, func(p, s string) { put(t, tree, g, p, s) }, &result))
 	put(t, tree, g, "raid/R7.md", "---\nid: R7\ntemplate: se-std/item/raid\ntype: risk\nprobability: 2\nimpact: 5\ntripwire: wet\nstate: open\n---\n\nIt rains\n")
 	b := far(t, g)
 	mustDo(t, g.Push("origin", "release"))

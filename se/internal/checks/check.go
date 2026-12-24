@@ -569,6 +569,7 @@ func fileRules(formats map[string]string) []rule {
 		{id: string(errid.StoredEntry), reads: isEntry, find: wrongEntry, places: byCause},
 		{id: string(errid.LinkBroken), reads: md, find: brokenLinks},
 		{id: string(errid.StepHeading), reads: md, find: templateGap},
+		{id: string(errid.ProcessModel), reads: isModel, find: modelFault, places: byCause},
 		{id: string(errid.ModuleBlock), reads: isCode, find: blockUse, places: byText},
 		{id: string(errid.TestRealOld), reads: isCode, find: staleSuite, places: byFile},
 		{id: string(errid.TraceNothing), reads: func(p string) bool { return md(p) || isCode(p) }, find: untraced, tree: true},

@@ -108,7 +108,11 @@ func Mutate(x sio.IO, ask Ask, changed []string) (out Mutation, err error) {
 func mutate(x sio.IO, ask Ask, changed []string) (Mutation, error) {
 	out := Mutation{NotAsked: map[string]bool{}}
 	start := x.Clock.Now()
-	for _, m := range goModules(x, changed) {
+	mods, err := goModules(x, changed)
+	if err != nil {
+		return out, err
+	}
+	for _, m := range mods {
 		w, err := mutateWorldOf(x, m, changed)
 		if err != nil {
 			return out, err
@@ -184,8 +188,13 @@ func mutateWorldOf(x sio.IO, m string, changed []string) (*mutateWorld, error) {
 	w := &mutateWorld{x: x, m: m, changed: changed, plain: plain, dirs: dirs, modules: modules,
 		disk: disk, deps: map[string][]string{}, built: map[string][]string{}, tests: map[string][]goTest{}, only: map[string][]goTest{},
 		copied: map[string][]byte{}}
-	data := testdata(x, selection{changed: changed}, dirs)
-	w.loose, _, _, _ = treeHashes(x)
+	data, err := testdata(x, selection{changed: changed}, dirs)
+	if err != nil {
+		return nil, err
+	}
+	if w.loose, _, _, _, err = treeHashes(x); err != nil {
+		return nil, err
+	}
 	files, err := inTree(x, changed)
 	if err != nil {
 		return nil, err
