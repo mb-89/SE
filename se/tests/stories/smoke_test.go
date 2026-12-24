@@ -127,7 +127,11 @@ func TestEachCommandAndToolAnswers(t *testing.T) {
 		}
 	}
 
-	for name, text := range map[string]string{"items.json": `[{"id": "R1", "text": "The pump is quiet."}]`, "call.txt": "The pump should be quiet.\n"} {
+	for name, text := range map[string]string{"items.json": `[{"id": "R1", "text": "The pump is quiet."}]`, "call.txt": "The pump should be quiet.\n",
+		"raid/R1.md": "---\nid: R1\ntemplate: se-std/item/raid\ntype: risk\nprobability: 2\nimpact: 3\n---\n\nThe pump is late\n"} {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, name)), 0o755); err != nil {
+			t.Fatal(err)
+		}
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644); err != nil {
 			t.Fatal(err)
 		}
