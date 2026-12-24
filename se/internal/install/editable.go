@@ -86,6 +86,7 @@ func (s *setup) build() (out builds, err error) {
 	}
 	tags, _ := s.tags.Read(x)
 	if len(tags) == 0 && !had {
+		out.notes = append(out.notes, missing(x, old)...)
 		return out, nil
 	}
 	folders, refused := s.tags.Folders(x, root(x))
@@ -112,6 +113,9 @@ func (s *setup) build() (out builds, err error) {
 			continue
 		}
 		now.Components = append(now.Components, c)
+		if c.Program != "" && !c.Hub {
+			out.notes = append(out.notes, cli.Note{Cause: it.Name + " " + idle, Remedy: "se help add component says what it needs; a tool file needs none of it"})
+		}
 		if !there || before.Version != c.Version {
 			out.lines = append(out.lines, it.Name+" "+c.Version+", from "+it.Path)
 		}
@@ -167,6 +171,9 @@ func (s *setup) ready(it Folder) (hub.Component, *msg.Refusal) {
 	c.Version = editableWord + "+" + sum[:8]
 	return c, nil
 }
+
+// idle says why the hub starts no program of a component: it starts what answers a request.
+const idle = "does not run: its module.yaml names no request that it answers"
 
 // buildAgain is the command that gets the editable components of the project ready again.
 const buildAgain = "RUNME setup install"
@@ -458,7 +465,7 @@ func (s *setup) editables() (lines []string, notes []cli.Note) {
 	for _, b := range bad {
 		notes = append(notes, cli.Note{Cause: b.Cause, Remedy: b.Remedy})
 	}
-	rec, there, _ := readRecord(x)
+	rec, _, _ := readRecord(x)
 	for _, n := range slices.Sorted(maps.Keys(tags)) {
 		l := n + " editable, from " + tags[n]
 		i := slices.IndexFunc(rec.Components, func(c hub.Component) bool { return c.Name == n })
@@ -469,13 +476,18 @@ func (s *setup) editables() (lines []string, notes []cli.Note) {
 			l += " (not built: " + buildAgain + ")"
 		default:
 			l += " (" + rec.Components[i].Version + ")"
+			if c := rec.Components[i]; !s.tags.On(x, n) {
+				l += ": off (component." + n + ")"
+				if c.Enabled {
+					l += ", from the next " + buildAgain + " on"
+				}
+			} else if c.Program != "" && !c.Hub {
+				l += ": " + idle
+			}
 		}
 		lines = append(lines, l)
 	}
-	if there {
-		notes = append(notes, missing(x, rec)...)
-	}
-	return lines, notes
+	return lines, append(notes, missing(x, rec)...)
 }
 
 // lastLines gives the last n lines that r wrote, in one line.

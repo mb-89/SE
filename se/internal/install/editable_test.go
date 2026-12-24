@@ -327,3 +327,33 @@ func (h held) RemoveAll(dir, by string) error {
 	}
 	return h.Files.RemoveAll(dir, by)
 }
+
+// F11.j: the list and the setup say what does not run, and why: a component that is off, one that answers no request, and one that the
+// project names and that is not here, also where nothing else is.
+//
+// serves: F11.j
+func TestTheListSaysWhatDoesNotRun(t *testing.T) {
+	p := editableWorld(t, echoList)
+	if a := p.done("list"); !warned(a, "echo is missing, and this project needs it") {
+		t.Errorf("named and not here: %+v", a)
+	}
+	p.write("/h/echo/module.yaml", "template: manifest/1\nelement: echo\n")
+	if a := p.done("install", "--editable", "/h/echo"); !warned(a, "echo "+idle, "se help add component") {
+		t.Errorf("no request: %+v", a)
+	}
+	if a := p.done("list"); !strings.Contains(a.Result, "): "+idle) {
+		t.Errorf("the list: %s", a.Result)
+	}
+	p.write("/h/echo/module.yaml", echoModule)
+	if a := p.done("upgrade"); warned(a, idle) {
+		t.Errorf("with a request: %+v", a)
+	}
+	p.write("/w/se.yaml", "component.echo: \"off\"\ncomponents:\n"+echoList)
+	if a := p.done("list"); !strings.Contains(a.Result, "): off (component.echo), from the next RUNME setup install on") {
+		t.Errorf("off, and not yet: %s", a.Result)
+	}
+	p.done("upgrade")
+	if a := p.done("list"); !strings.HasSuffix(strings.Split(a.Result, "\n")[0], "): off (component.echo)") {
+		t.Errorf("off: %s", a.Result)
+	}
+}
