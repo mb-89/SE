@@ -26,7 +26,7 @@ func TestAPlaceWithAFault(t *testing.T) {
 	first := sample("v0.1.0")
 	first.Dev = Files{"index.html": []byte("the dev before"), "gone/a.html": []byte("a")}
 	for _, branch := range []bool{false, true} {
-		faults.Each(t, func(d *faults.Doors) {
+		faults.Each(t, func(t *testing.T, d *faults.Doors) {
 			at := fakeFolder()
 			g, bare := far(t, url)
 			open := func(wrap func(sio.IO) sio.IO) (Target, error) {

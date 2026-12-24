@@ -20,7 +20,7 @@ import (
 // tree holds, and none that the take did not write down.
 func TestNoFaultGivesAnIDTwice(t *testing.T) {
 	inUse := []string{"REQ-AAAAA", "REQ-BBBBB", "REQ-CCCCC"}
-	faults.Each(t, func(d *faults.Doors) {
+	faults.Each(t, func(t *testing.T, d *faults.Doors) {
 		o := files.Owners(resolve.BuiltinTable().Owners)
 		o["docs/decisions/"] = "work"
 		tree := files.NewFake(files.Rules{Owners: o, Local: resolve.BuiltinTable().Local})
