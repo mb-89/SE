@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"se/internal/install"
+	"se/internal/io/harness/chatwords"
 	"se/internal/msg"
 	kit "se/internal/testkit/real"
 	"se/tests/runner"
@@ -426,7 +426,7 @@ func (r *replay) shell(line string) string {
 	dir, args, _ := strings.Cut(string(b), "\n")
 	words := strings.Split(strings.TrimSuffix(args, "\x00"), "\x00")
 	r.session = &real{m: r.m, dir: dir}
-	r.asSE = r.asSE || slices.ContainsFunc(words, func(w string) bool { return w == "se" || w == install.Agent("claude") })
+	r.asSE = r.asSE || slices.ContainsFunc(words, func(w string) bool { return w == "se" || w == chatwords.Agent("claude") })
 	out += "\nClaude Code opened in " + dir + "\n" + r.bar()
 	if first := prompt(words); first != "" {
 		return "$ " + line + "\n" + out + "\n> " + first + "\n" + r.say(first)

@@ -30,7 +30,6 @@ imports:
     - std
   learn:
     - internal/cli
-    - internal/install
     - internal/private
   pages:
     - internal/help

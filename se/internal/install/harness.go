@@ -19,14 +19,6 @@ import (
 	"se/internal/resolve"
 )
 
-// Agent gives the name of SE's agent in the harness h: Claude Code names an agent of a plugin <plugin>:<agent>.
-func Agent(h string) string {
-	if h == "claude" {
-		return plugin.Name + ":se"
-	}
-	return "se"
-}
-
 // pluginDir gives the folder of SE's plugin for Claude Code: se in the skills folder of its config folder
 // (CLAUDE_CONFIG_DIR, else ~/.claude). Claude Code loads a plugin there at user scope as se@skills-dir, on a
 // machine and in a cloud session alike (AB1.1), with no settings to write.
