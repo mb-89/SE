@@ -12,3 +12,16 @@ open(p,'w').write(t)
 p=sys.argv[1]+'/flow/github.js'; t=open(p).read()
 f("if (/^(git|branches|compare|pulls)\\b/.test(p)) return git(repo, method, p);","if (p === 'commits') return git(repo, method, p, url.searchParams.get('sha'));\n  if (/^(git|branches|compare|pulls)\\b/.test(p)) return git(repo, method, p);")
 open(p,'w').write(t)
+
+# A new issue: the stand-in answered yes and made none, so the agent of the owner's day told of an issue that nobody could find.
+hub = sys.argv[1] + '/flow/github.js'
+text = open(hub).read()
+at = "    if (method === 'PATCH' && /^issues"
+assert text.count(at) == 1
+open(hub, 'w').write(text.replace(at, """    if (method === 'POST' && p === 'issues') {
+      const issue = { ...OWNER, number: Math.max(0, ...repo.issues.map((i) => i.number)) + 1, title: body.title, body: body.body || '', state: 'open',
+        labels: (body.labels || []).map((l) => ({ name: l.name || l })), created_at: now(), updated_at: now(), repository_url: repo.url, waits_on: [] };
+      repo.issues.push(issue); save(hub);
+      return { ...issue, id: 1000 + issue.number, html_url: `https://github.com/${name}/issues/${issue.number}` };
+    }
+""" + at))
