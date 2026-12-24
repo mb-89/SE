@@ -14,6 +14,8 @@ A user would not notice any of them. Each answer, exit code and help is the same
 - **`programs.Variables`** makes names and values of an environment. Four programs and the door had it each.
 - **The version that the setup takes** is chosen in one switch, and the newest one is named once.
 - **`WarnOf`** adds a list of warnings to an answer, in place of four loops.
+- **`filter.Row`** is a row of a list for the filter. The counts of `se status` and the settings of `se cfg get` had a type each with the same five functions.
+- **`msg.CauseOf`** gives the cause of an error alone. The check of a gate and the retro had it each.
 - **The state folder of the item index** is opened once by `sync.OnceValues`.
 - **The IDs that were given** are kept from the start of the program on, not from the start of the part. The part starts once.
 - **Helpers with one caller** stand where they are used: `releaseBranch`, `manifestSettings`, `holdText`, `takesFiles`, `worse`, `letter`, `version`.
