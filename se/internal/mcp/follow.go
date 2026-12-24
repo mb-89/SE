@@ -30,7 +30,7 @@ const ready = 20 * time.Second
 type behind struct {
 	in    *io.PipeWriter
 	first chan []byte // the answer to the client's initialize when it is sent again; nil: every line goes to the client
-	ended chan error
+	ended chan error  // its end, once its last answer is with the client
 }
 
 // Serve serves the client on in and out until in ends. own is the server of this process.
@@ -48,13 +48,16 @@ func (f Follow) Serve(in io.Reader, out io.Writer, own func(in io.Reader, out io
 		if again {
 			b.first = make(chan []byte, 1)
 		}
+		said := make(chan struct{})
 		go func() {
 			err := serve(inR, outW)
 			_ = inR.CloseWithError(io.ErrClosedPipe) // a write to a server that ended does not wait
 			_ = outW.CloseWithError(io.EOF)
+			<-said // this process ends after it, and an answer on its way would be lost
 			b.ended <- err
 		}()
 		go func() {
+			defer close(said)
 			for r, held := bufio.NewReader(outR), again; ; {
 				line, err := r.ReadBytes('\n')
 				if line = bytes.TrimSpace(line); len(line) > 0 {
