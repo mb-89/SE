@@ -113,14 +113,8 @@ func ParseList(text string) (*List, error) {
 		}
 		terms = append(terms, pattern{label: LabelPrivate, re: re})
 	}
-	l := &List{hosts: hosts}
-	for _, p := range pub {
-		if !off[p.label] {
-			l.patterns = append(l.patterns, p)
-		}
-	}
-	l.patterns = append(l.patterns, terms...)
-	return l, nil
+	pub = slices.DeleteFunc(pub, func(p pattern) bool { return off[p.label] })
+	return &List{patterns: append(pub, terms...), hosts: hosts}, nil
 }
 
 // listRefusal refuses a line of the private list. It names the line, never its text.

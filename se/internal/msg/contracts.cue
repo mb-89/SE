@@ -552,7 +552,6 @@ package msg
 	answers:   "verdict"
 	does:      "the sentinel verdict for any actor: block list, rules as settings (a rule switched off lets its actions through), the F64 rung and its proof for reserved acts"
 	stuck:     3 // a tool call waits 2 s for it (AB1.5 H14)
-	assume:    #Action
 	guarantee: #Verdict
 }
 
@@ -823,7 +822,6 @@ package msg
 #requests: "log/append": {
 	asks:      "log"
 	does:      "appends an operation, finding, override or note to the session's log"
-	assume:    #Log
 }
 
 #requests: "log/read": {

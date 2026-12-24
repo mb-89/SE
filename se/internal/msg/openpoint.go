@@ -36,11 +36,10 @@ func (p OpenPoint) Settled() bool { return p.Disposition != "" && p.Disposition 
 
 // Chapter gives the number of the later chapter that the point goes to, or "".
 func (p OpenPoint) Chapter() string {
-	n, ok := strings.CutPrefix(p.Disposition, "chapter ")
-	if !ok {
-		return ""
+	if n, ok := strings.CutPrefix(p.Disposition, "chapter "); ok {
+		return n
 	}
-	return n
+	return ""
 }
 
 // Faults gives what is wrong with the point, one text each, such as "has no proposal".

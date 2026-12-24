@@ -126,21 +126,15 @@ func (c *Checker) check(data []byte) error {
 	}
 	plain := c.root.LookupPath(cue.MakePath(cue.Def(title(typ))))
 	fields, optional := fieldsOf(plain)
-	if def.Unify(whole).Validate(cue.Concrete(true)) == nil && allGiven(fields, optional, raw) {
+	// CUE takes a missing list or map as an empty one; a message carries each regular field of its type, as msg.Encode writes it.
+	missing := slices.ContainsFunc(fields, func(f string) bool {
+		_, given := raw[f]
+		return !given && !optional[f]
+	})
+	if !missing && def.Unify(whole).Validate(cue.Concrete(true)) == nil {
 		return nil
 	}
 	return c.explain(typ, def, plain, fields, optional, raw)
-}
-
-// allGiven says whether every regular field is in the message. CUE takes a missing list or map as an empty one;
-// a message carries each regular field of its type, as msg.Encode writes it.
-func allGiven(fields []string, optional map[string]bool, raw map[string]json.RawMessage) bool {
-	for _, f := range fields {
-		if _, ok := raw[f]; !ok && !optional[f] {
-			return false
-		}
-	}
-	return true
 }
 
 // explain finds the first field, in the order of the definition, that breaks a rule. A field is judged by its
@@ -209,7 +203,7 @@ func (c *Checker) describe(typ, f string, eff cue.Value, val json.RawMessage, pr
 	}
 	switch k := eff.IncompleteKind(); {
 	case k == cue.StringKind:
-		if vs := c.enum(eff); vs != nil {
+		if vs := c.enum(eff); len(vs) > 0 {
 			var s string
 			_ = json.Unmarshal(val, &s)
 			return fail(errid.MsgRuleEnum, fmt.Sprintf("is %q", s), fmt.Sprintf("one of %q", vs))
@@ -266,16 +260,10 @@ func fieldsOf(def cue.Value) ([]string, map[string]bool) {
 	return names, optional
 }
 
-// enum gives the values v takes, in the order of its widest disjunction of strings, or nil. A rule of #types
+// enum gives the values v takes, in the order of its widest disjunction of strings. A rule of #types
 // that narrows a field (a step's state by its kind) leaves out the values it refuses.
 func (c *Checker) enum(v cue.Value) []string {
-	var out []string
-	for _, s := range widest(v) {
-		if !c.refuses(v, strconv.Quote(s)) {
-			out = append(out, s)
-		}
-	}
-	return out
+	return slices.DeleteFunc(widest(v), func(s string) bool { return c.refuses(v, strconv.Quote(s)) })
 }
 
 // widest gives the values of the widest disjunction of strings in the expression of v.
