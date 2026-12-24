@@ -19,7 +19,7 @@ import (
 	"se/internal/module/host"
 	"se/internal/pages/forms"
 	processpart "se/internal/process/part"
-	"se/internal/sedoc"
+	sedocpart "se/internal/sedoc/part"
 	"se/internal/testsel/part"
 	"se/internal/work"
 )
@@ -31,7 +31,7 @@ func hostParts(door *localdoor.Socket) map[string]host.Part {
 	vcs.Tidy(mem, clock.Real{}.Now())
 	keeps := remembers(mem, memoryFile)
 	parts := map[string]host.Part{"agent": agentpart.Run(agentCommands(), door), "sentinel": part.Run, "help": answers(helpAnswers()), "install": func(h host.Host) (func(), error) { return updatesPart(h, door.News) },
-		"items": itemsPart, "learn": learn.Run, "log": log.Part(openCount), "pages": both(answers(pagesAnswers()), forms.Run), "process": processpart.Run, "sedoc": sedoc.Run,
+		"items": itemsPart, "learn": learn.Run, "log": log.Part(openCount), "pages": both(answers(pagesAnswers()), forms.Run), "process": processpart.Run, "sedoc": sedocpart.Run,
 		"settings": settingsPart, "shell": answers(app.Answerers()...), "toolfile": toolFiles(), "vc": vcPart, "work": work.Run}
 	for name, p := range parts {
 		parts[name] = keeps(p)

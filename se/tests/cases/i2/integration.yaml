@@ -78,7 +78,7 @@
   serves: [IT11, F53.a]
   proof:
     - internal/agent/doors::TestAnAgentCannotSetTheMark
-    - internal/sedoc::TestAPatchMovesNoMarkOfTheBacklog
+    - internal/sedoc/part::TestAPatchMovesNoMarkOfTheBacklog
     - internal/checks::TestClipRemovesBranch
   note: 'the mark by the person goes through an issue (#2985); no button is tested'
 - id: IT20

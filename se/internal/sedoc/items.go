@@ -7,6 +7,7 @@ package sedoc
 import (
 	"errors"
 	"io/fs"
+	"maps"
 	"path"
 	"slices"
 	"strings"
@@ -15,6 +16,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"se/internal/errid"
+	"se/internal/msg"
 )
 
 const (
@@ -29,9 +31,9 @@ const (
 // ErrNoTemplate says that neither the project's set nor se-std has the template of an item.
 var ErrNoTemplate = errors.New("no such template")
 
-// ownSet is the project's set as it was read last; mod is nil for a project that has none.
+// ownSet is the project's set as it was read last; its hash is "" for a project that has none.
 type ownSet struct {
-	mod *Mod
+	Mod
 	err error // why the set does not read
 }
 
@@ -43,44 +45,33 @@ func (s *Service) Own() string {
 }
 
 func (s *Service) readOwn() string {
-	was := ""
-	if s.own != nil && s.own.mod != nil {
-		was = s.own.mod.Hash
-	}
-	s.own = &ownSet{}
+	own := &ownSet{}
 	if s.Files != nil {
-		s.own.mod, s.own.err = s.loadOwn()
+		own.Mod, own.err = s.loadOwn()
 	}
-	now := ""
-	if s.own.mod != nil {
-		now = s.own.mod.Hash
+	if s.own != nil && s.own.Hash != own.Hash {
+		maps.DeleteFunc(s.templates, func(k string, _ *Template) bool { return strings.HasPrefix(k, ProjectSet+"/") })
 	}
-	if now != was {
-		for k := range s.templates {
-			if strings.HasPrefix(k, ProjectSet+"/") {
-				delete(s.templates, k)
-			}
-		}
-	}
-	return now
+	s.own = own
+	return own.Hash
 }
 
 // loadOwn reads the files of the project's set that its module.yaml lists. A folder with no module.yaml, or with one
 // that lists no template, is no set: templates/ can hold other files.
-func (s *Service) loadOwn() (*Mod, error) {
+func (s *Service) loadOwn() (own Mod, err error) {
 	b, err := s.Files.Read(ProjectDir + "/module.yaml")
 	if err != nil {
-		return nil, nil
+		return own, nil
 	}
 	var man struct {
 		Templates Templates `yaml:"templates"`
 	}
 	if err := yaml.Unmarshal(b, &man); err != nil {
-		return nil, refuse(errid.DocTemplate, ProjectDir+"/module.yaml: "+err.Error(), "a module.yaml with templates: {data}",
+		return own, msg.Refuse(errid.DocTemplate, ProjectDir+"/module.yaml: "+err.Error(), "a module.yaml with templates: {data}",
 			"repair "+ProjectDir+"/module.yaml")
 	}
 	if len(man.Templates.Data) == 0 {
-		return nil, nil
+		return own, nil
 	}
 	set := fstest.MapFS{"module.yaml": {Data: b}}
 	read := func(p string) {
@@ -98,9 +89,9 @@ func (s *Service) loadOwn() (*Mod, error) {
 	}
 	h, err := TreeHash(set)
 	if err != nil {
-		return nil, err
+		return own, err
 	}
-	return &Mod{Name: ProjectSet, FS: set, Templates: man.Templates, Hash: h}, nil
+	return Mod{Name: ProjectSet, FS: set, Templates: man.Templates, Hash: h}, nil
 }
 
 // ownTemplate gives the template name of the project's set. It holds s.mu.
@@ -111,31 +102,24 @@ func (s *Service) ownTemplate(name string) (*Template, error) {
 	if reg, err := s.registry(); err != nil {
 		return nil, err
 	} else if _, taken := reg.Components[ProjectSet]; taken {
-		return nil, refuse(errid.DocTemplate, "se.yaml has a component with the name "+ProjectSet,
+		return nil, msg.Refuse(errid.DocTemplate, "se.yaml has a component with the name "+ProjectSet,
 			"the name "+ProjectSet+" is that of the project's own templates, the folder "+ProjectDir+"/", "give the component another name in se.yaml")
 	}
 	switch {
 	case s.own.err != nil:
 		return nil, s.own.err
-	case s.own.mod == nil || !slices.Contains(s.own.mod.Templates.Data, name):
-		return nil, refuse(errid.DocTemplate, "the project has no template "+name, "a template that "+ProjectDir+"/module.yaml lists",
+	case !slices.Contains(s.own.Templates.Data, name):
+		return nil, msg.Refuse(errid.DocTemplate, "the project has no template "+name, "a template that "+ProjectDir+"/module.yaml lists",
 			"add "+name+" to templates.data in "+ProjectDir+"/module.yaml, with its folder")
 	}
-	key := ref0(ProjectSet, name)
-	if t, ok := s.templates[key]; ok {
-		return t, nil
-	}
-	if twin := path.Join(itemDir, name); s.standing(twin) && extends(s.own.mod.FS, name) != ref0(Module, twin) {
-		return nil, refuse(errid.DocTemplateConflict, ProjectDir+"/"+name+"/content.cue has the name of a template of SE and does not start from it",
+	if twin := path.Join(itemDir, name); s.standing(twin) && extends(s.own.FS, name) != ref0(Module, twin) {
+		return nil, msg.Refuse(errid.DocTemplateConflict, ProjectDir+"/"+name+"/content.cue has the name of a template of SE and does not start from it",
 			"a template of the project adds to the template of SE or makes it stricter",
 			`write extends: "`+ref0(Module, twin)+`" in its header, or give it another name`)
 	}
-	t, err := (&Registry{Std: s.Std, mods: map[string]*Mod{ProjectSet: s.own.mod}}).Template(ProjectSet, name, "")
-	if err != nil {
-		return nil, err
-	}
-	s.keepLoaded(key, t)
-	return t, nil
+	return s.loaded(ref0(ProjectSet, name), func() (*Template, error) {
+		return (&Registry{Std: s.Std, mods: map[string]*Mod{ProjectSet: &s.own.Mod}}).Template(ProjectSet, name, "")
+	})
 }
 
 // standing says whether se-std has the template name.
@@ -164,11 +148,10 @@ func ItemName(ref string) (string, bool) {
 func (s *Service) ItemTemplate(ref string) (*Template, error) {
 	ref = strings.TrimSpace(ref)
 	if strings.HasPrefix(ref, Module+"/") || strings.HasPrefix(ref, ProjectSet+"/") {
-		return s.template(ref)
+		return s.Template(ref)
 	}
-	name, _, _ := strings.Cut(ref, "@")
-	name = strings.ToLower(strings.TrimSpace(name))
-	if name == "" || strings.Contains(name, "/") {
+	name, ok := ItemName(ref)
+	if whole, _, _ := strings.Cut(ref, "@"); !ok || strings.Contains(whole, "/") {
 		return nil, ErrNoTemplate
 	}
 	s.mu.Lock()
@@ -176,16 +159,16 @@ func (s *Service) ItemTemplate(ref string) (*Template, error) {
 	if s.own == nil {
 		s.readOwn()
 	}
-	if s.own.mod != nil && slices.Contains(s.own.mod.Templates.Data, name) {
+	full := itemDir
+	if name != itemDir {
+		full = path.Join(itemDir, name)
+	}
+	switch {
+	case slices.Contains(s.own.Templates.Data, name):
 		return s.ownTemplate(name)
-	}
-	if full := path.Join(itemDir, name); name != itemDir && s.standing(full) {
+	case s.standing(full):
 		return s.standard(full)
-	}
-	if name == itemDir && s.standing(itemDir) {
-		return s.standard(itemDir)
-	}
-	if s.own.err != nil { // the set may have it
+	case s.own.err != nil: // the set may have it
 		return nil, s.own.err
 	}
 	return nil, ErrNoTemplate
@@ -203,9 +186,7 @@ func (s *Service) ItemTemplates() map[string]*Template {
 		}
 	}
 	s.readOwn()
-	if s.own.mod != nil {
-		names = append(names, s.own.mod.Templates.Data...)
-	}
+	names = append(names, s.own.Templates.Data...)
 	s.mu.Unlock()
 	out := map[string]*Template{}
 	for _, n := range names {
@@ -254,9 +235,9 @@ func filled(v any) any {
 }
 
 func (s *Service) checkAs(t *Template, fields map[string]any, body, state string) []Error {
-	inst := make(map[string]any, len(fields)+1)
-	for k, v := range fields {
-		inst[k] = v
+	inst := maps.Clone(fields)
+	if inst == nil {
+		inst = map[string]any{}
 	}
 	if t.Has(BodyField) && (state == Complete || strings.TrimSpace(body) != "") {
 		inst[BodyField] = Parts(body)
@@ -281,7 +262,7 @@ func (s *Service) MadeFrom(b []byte, want string) (got string, ok bool) {
 	if err != nil {
 		return d.Template, false
 	}
-	full := func(t *Template) string { return ref0(t.module(), t.Name) }
+	full := func(t *Template) string { return ref0(t.Mod, t.Name) }
 	return d.Template, full(is) == full(t) || slices.ContainsFunc(is.Ancestry, func(a string) bool {
 		name, _, _ := strings.Cut(a, "@")
 		return name == full(t)

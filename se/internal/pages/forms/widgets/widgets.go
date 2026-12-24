@@ -123,7 +123,7 @@ func Allowed(schema cue.Value, inst any, at []string) (map[string]string, error)
 func nodeAt(ns []*node, p string) *node {
 	for _, n := range ns {
 		switch {
-		case n.Pointer == p && n.kind != gone:
+		case n.Pointer == p && n.Kind != gone:
 			return n
 		case strings.HasPrefix(p, n.Pointer+"/"):
 			return nodeAt(n.sub, p)
@@ -212,7 +212,7 @@ func read(schema cue.Value, inst any, problems []Problem) (*reader, error) {
 func fieldsOf(ns []*node) []Field {
 	var out []Field
 	for _, n := range ns {
-		if n.kind == gone {
+		if n.Kind == gone {
 			continue
 		}
 		f := n.Field

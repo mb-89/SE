@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"se/internal/docpath"
 	"se/internal/pages/forms/widgets"
 	"se/internal/sedoc"
 )
@@ -74,8 +75,7 @@ func back(now, old any, ts []string) any {
 	}
 	switch x := now.(type) {
 	case map[string]any:
-		k := strings.NewReplacer("~1", "/", "~0", "~").Replace(ts[0])
-		out := maps.Clone(x)
+		k, out := ts[0], maps.Clone(x)
 		if v := back(under(x, k), under(old, k), ts[1:]); v == any(none{}) {
 			delete(out, k)
 		} else {
@@ -112,44 +112,8 @@ func back(now, old any, ts []string) any {
 // follows says that now holds nothing but the document was, as it went out, and answers of the form: nobody else changed
 // it. So a form comes back again, after SE took its good answers and the person corrected the others.
 func follows(now, was, answers any) bool {
-	if alike(now, was) || alike(now, answers) {
-		return true
-	}
-	switch x := now.(type) {
-	case none:
-		return false
-	case map[string]any:
-		m, ok := answers.(map[string]any)
-		if !ok {
-			return false
-		}
-		w, _ := was.(map[string]any)
-		for _, keys := range []map[string]any{x, m, w} {
-			for k := range keys {
-				if !follows(under(x, k), under(w, k), under(m, k)) {
-					return false
-				}
-			}
-		}
-		return true
-	case []any:
-		m, _ := answers.([]any)
-		w, _ := was.([]any)
-		if len(m) != len(x) {
-			return false
-		}
-		for i := range x {
-			before := any(none{})
-			if j, found, _ := place(m, w, i); found {
-				before = w[j]
-			}
-			if !follows(x[i], before, m[i]) {
-				return false
-			}
-		}
-		return true
-	}
-	return false
+	var lost []widgets.Problem
+	return alike(join(was, now, answers, "", &lost), answers) && len(lost) == 0
 }
 
 // join brings the answers of a form into now, which somebody changed since the form went out as was. Each value that only one
@@ -167,7 +131,7 @@ func join(was, now, answers any, at string, lost *[]widgets.Problem) any {
 			maps.Copy(keys, a)
 			out := map[string]any{}
 			for _, k := range slices.Sorted(maps.Keys(keys)) {
-				v := join(under(was, k), under(x, k), under(a, k), at+"/"+strings.NewReplacer("~", "~0", "/", "~1").Replace(k), lost)
+				v := join(under(was, k), under(x, k), under(a, k), at+"/"+docpath.Escape(k), lost)
 				if v != any(none{}) {
 					out[k] = v
 				}
@@ -178,6 +142,17 @@ func join(was, now, answers any, at string, lost *[]widgets.Problem) any {
 	if x, ok := now.([]any); ok {
 		if a, ok := answers.([]any); ok {
 			w, _ := was.([]any)
+			same := len(a) == len(x)
+			for i := 0; same && i < len(a); i++ { // each row at its place, also one without a name
+				before := any(none{})
+				if j, found, _ := place(a, w, i); found {
+					before = w[j]
+				}
+				same = follows(x[i], before, a[i])
+			}
+			if same {
+				return answers
+			}
 			if out, ok := joinRows(w, x, a, at, lost); ok {
 				return out
 			}
@@ -257,11 +232,7 @@ func size(v any) int {
 
 // shown gives s as a line may show it: words of a page are of anybody. What no line can hold is quoted, and a long text cut.
 func shown(s string) string {
-	r := []rune(s)
-	if len(r) > 80 {
-		s = string(r[:80]) + "…"
-	}
-	if strings.ContainsFunc(s, func(c rune) bool { return !strconv.IsPrint(c) }) {
+	if s = cut(s, 80); strings.ContainsFunc(s, func(c rune) bool { return !strconv.IsPrint(c) }) {
 		return strconv.Quote(s)
 	}
 	return s

@@ -268,12 +268,11 @@ func (w *Workspace) take(r *msg.Request) ([]msg.Message, error) {
 // answer never gets into the project, so it is no open finding.
 func (r Result) Answer() *msg.Answer {
 	a := &msg.Answer{Text: r.Text(), Link: r.Item}
-	for i, p := range r.Problems {
-		if i == maxShown {
-			a.Lines = append(a.Lines, strconv.Itoa(len(r.Problems)-i)+" more")
-			break
-		}
+	for _, p := range r.Problems[:min(maxShown, len(r.Problems))] {
 		a.Lines = append(a.Lines, errid.PagesFormAnswer.String()+" "+shown(strings.TrimPrefix(p.Pointer, "/"))+": "+p.Text)
+	}
+	if more := len(r.Problems) - maxShown; more > 0 {
+		a.Lines = append(a.Lines, strconv.Itoa(more)+" more")
 	}
 	return a
 }

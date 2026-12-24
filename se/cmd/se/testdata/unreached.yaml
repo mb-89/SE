@@ -40,9 +40,6 @@ waiting:
   - card: "RD1.6 #2805"
     parts:
       - internal/process.Resolution.Pins
-  - card: "RD1.8 #2807"
-    parts:
-      - internal/sedoc.Template.Render
   - {card: "HUB1.6 #2651", parts: [internal/module.Main]}
   - {card: "MOD2 #2863", parts: [internal/module.MainPart]}
   - card: "MOD2 #2863"
