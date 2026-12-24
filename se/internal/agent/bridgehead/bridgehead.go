@@ -135,7 +135,7 @@ func (p Place) session(ev sio.Event, env map[string]string) sio.Answer {
 
 // judge gives the verdict of the sentinel on a tool call.
 func (p Place) judge(ev sio.Event, env map[string]string) sio.Answer {
-	a, _ := Action(ev)
+	a, _ := doors.Action(ev)
 	if !p.project() { // the rules of SE judge no call of a foreign project (C13); an SE project it writes to guards itself
 		if p.Foreign != nil {
 			if v := p.Foreign(a); v != nil {
@@ -374,6 +374,3 @@ func session(ev sio.Event, env map[string]string) (*msg.Session, bool) {
 	return &msg.Session{Type: "session", V: 1, Event: event, Session: ev.Chat, Role: role,
 		Package: env["SE_PACKAGE"], Harness: ev.Dialect}, true
 }
-
-// Action gives the action of a PreToolUse event, or false (A4): the door's (AB4.1).
-func Action(ev sio.Event) (*msg.Action, bool) { return doors.Action(ev) }

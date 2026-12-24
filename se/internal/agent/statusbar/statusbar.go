@@ -10,7 +10,9 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"math"
+	"slices"
 	"strings"
 	"time"
 
@@ -69,25 +71,31 @@ type Files interface {
 	Write(p string, data []byte, by string) error
 }
 
-// Render gives the feed of the values work/state and install/record. A work/state of a newer major version is
-// refused (Q5); the feed then says so and shows no count.
-func Render(state, record sio.Value) (Feed, error) {
-	f := Feed{V: 1, Version: releases.This(), Counts: map[string]int{}}
-	if record.Provided {
-		for _, m := range record.Messages {
-			if it, ok := m.(*msg.Item); ok {
-				if v, ok := it.Fields["version"].(string); ok && v != "" {
-					f.Version = v
-				}
-			}
-		}
-	}
-	var s *msg.State
-	for _, m := range state.Messages {
+// add puts text behind the state text.
+func (f *Feed) add(text string) { f.Step = strings.TrimPrefix(f.Step+"; "+text, "; ") }
+
+// stateOf gives the last state message of work/state; nil for none.
+func stateOf(v sio.Value) (s *msg.State) {
+	for _, m := range v.Messages {
 		if st, ok := m.(*msg.State); ok {
 			s = st
 		}
 	}
+	return s
+}
+
+// Render gives the feed of the values work/state and install/record. A work/state of a newer major version is
+// refused (Q5); the feed then says so and shows no count.
+func Render(state, record sio.Value) (Feed, error) {
+	f := Feed{V: 1, Version: releases.This(), Counts: map[string]int{}}
+	for _, m := range record.Messages {
+		if it, ok := m.(*msg.Item); ok && record.Provided {
+			if v, ok := it.Fields["version"].(string); ok && v != "" {
+				f.Version = v
+			}
+		}
+	}
+	s := stateOf(state)
 	if s == nil || !state.Provided {
 		return f, nil
 	}
@@ -102,45 +110,34 @@ func Render(state, record sio.Value) (Feed, error) {
 		f.Step = msg.NoMarker
 		return f, nil
 	}
+	b, err := json.Marshal(s.Values) // as its writer made them, or as JSON gives them: one form for both
+	if err != nil {
+		return f, err
+	}
+	values := map[string]any{}
+	_ = json.Unmarshal(b, &values)
 	for _, k := range Letters() {
-		if n, ok := count(s.Values[k]); ok {
-			f.Counts[k] = n
+		if n, ok := values[k].(float64); ok && n >= 0 && n == math.Trunc(n) { // "?" is not known
+			f.Counts[k] = int(n)
 		}
 	}
-	_, f.Part = s.Values["part"]
-	if s.Values["flow"] == true {
+	_, f.Part = values["part"]
+	steps, _ := values["steps"].(map[string]any)
+	if step, ok := values["step"]; values["flow"] == true {
 		f.Step = Flow
-	} else if step, ok := s.Values["step"]; ok {
+	} else if ok {
 		f.Step = fmt.Sprint(step)
-	} else if allGreen(s.Values["steps"]) {
+	} else if len(steps) > 0 && !slices.ContainsFunc(slices.Collect(maps.Values(steps)), func(s any) bool { return s != "green" }) {
 		f.Step = "every step is green"
 	}
-	if old := texts(s.Values["out_of_date"]); len(old) > 0 {
-		f.Step = strings.TrimPrefix(f.Step+"; out of date: "+strings.Join(old, ", "), "; ")
+	if old, _ := values["out_of_date"].([]any); len(old) > 0 {
+		texts := make([]string, len(old))
+		for i, x := range old {
+			texts[i] = fmt.Sprint(x)
+		}
+		f.add("out of date: " + strings.Join(texts, ", "))
 	}
 	return f, nil
-}
-
-// allGreen says whether v, the state of each step, has steps and each is green. The value is read as JSON gives it, or
-// as its writer made it.
-func allGreen(v any) bool {
-	switch m := v.(type) {
-	case map[string]string:
-		for _, s := range m {
-			if s != "green" {
-				return false
-			}
-		}
-		return len(m) > 0
-	case map[string]any:
-		for _, s := range m {
-			if s != "green" {
-				return false
-			}
-		}
-		return len(m) > 0
-	}
-	return false
 }
 
 // Notes are what the band shows beside the values (AB5.7): a retro or a release is due. The daemon's part
@@ -159,13 +156,11 @@ func (n Notes) apply(f *Feed) {
 	if f.Step == msg.NoMarker {
 		return
 	}
-	for _, due := range []struct {
-		on   bool
-		what string
-	}{{n.ReleaseDue, "release due"}, {n.RetroDue, "retro due"}} {
-		if due.on {
-			f.Step = strings.TrimPrefix(f.Step+"; "+due.what, "; ")
-		}
+	if n.ReleaseDue {
+		f.add("release due")
+	}
+	if n.RetroDue {
+		f.add("retro due")
 	}
 }
 
@@ -176,39 +171,31 @@ func (n Notes) apply(f *Feed) {
 func Refresh(h sio.Hub, fs Files, now time.Time, n Notes) (Feed, error) {
 	var state, record sio.Value
 	var errs []error
+	failed := func(err error) { errs = append(errs, err) }
 	if h == nil {
-		errs = append(errs, errors.New("no hub"))
+		failed(errors.New("no hub"))
 	} else if p, err := h.Port(Instance); err != nil {
-		errs = append(errs, err)
+		failed(err)
 	} else {
-		if state, err = p.Read(StateName); err != nil {
-			errs = append(errs, err)
+		state, err = p.Read(StateName)
+		failed(err)
+		if s := stateOf(state); s != nil {
+			failed(tally.Critical(p, s))
 		}
-		for _, m := range state.Messages {
-			if s, ok := m.(*msg.State); ok {
-				errs = append(errs, tally.Critical(p, s))
-			}
-		}
-		if record, err = p.Read(RecordName); err != nil {
-			errs = append(errs, err)
-		}
+		record, err = p.Read(RecordName)
+		failed(err)
 	}
 	f, err := Render(state, record)
+	failed(err)
 	n.apply(&f)
-	for _, m := range state.Messages {
-		if s, ok := m.(*msg.State); ok {
-			if text, age := tally.QueueAge(s, now); age >= oldQueue {
-				f.Step = strings.TrimPrefix(f.Step+"; "+text, "; ")
-			}
+	if s := stateOf(state); s != nil {
+		if text, age := tally.QueueAge(s, now); age >= oldQueue {
+			f.add(text)
 		}
 	}
-	errs = append(errs, err)
 	b, _ := json.Marshal(f)
-	if old, err := fs.Read(File); err == nil && bytes.Equal(old, b) {
-		return f, errors.Join(errs...)
-	}
-	if err := fs.Write(File, b, Owner); err != nil {
-		errs = append(errs, err)
+	if old, err := fs.Read(File); err != nil || !bytes.Equal(old, b) {
+		failed(fs.Write(File, b, Owner))
 	}
 	return f, errors.Join(errs...)
 }
@@ -233,33 +220,6 @@ func (w *Writer) Refresh(h sio.Hub) error {
 		w.Took(f)
 	}
 	return err
-}
-
-// count gives a count of work/state as a number; "?" or anything else is not known.
-func count(v any) (int, bool) {
-	switch n := v.(type) {
-	case int:
-		return n, n >= 0
-	case int64:
-		return int(n), n >= 0
-	case float64:
-		return int(n), n >= 0 && n == math.Trunc(n)
-	}
-	return 0, false
-}
-
-// texts gives a list value as texts.
-func texts(v any) []string {
-	var out []string
-	switch l := v.(type) {
-	case []string:
-		out = l
-	case []any:
-		for _, x := range l {
-			out = append(out, fmt.Sprint(x))
-		}
-	}
-	return out
 }
 
 //go:embed mod/hooks mod/types

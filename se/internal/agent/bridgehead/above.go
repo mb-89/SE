@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"se/internal/agent/doors"
 	"se/internal/agent/typed"
 	"se/internal/cli"
 	"se/internal/errid"
@@ -68,7 +69,7 @@ func (b Bridge) acts(ev sio.Event, env map[string]string) (tops []string, out si
 	if words, project, ok := toolOf(ev); ok {
 		return b.toolActs(ev, words, project)
 	}
-	a, ok := Action(ev)
+	a, ok := doors.Action(ev)
 	if !ok {
 		return nil, ev
 	}

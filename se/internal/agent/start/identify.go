@@ -45,22 +45,15 @@ func BarShows(dialect string, env map[string]string, fs Reader) bool {
 		return false
 	}
 	dir := config(env) + "/skills/" + plugin + "/"
-	var manifest struct {
-		Name string `json:"name"`
+	read := func(file string, into any) bool {
+		b, err := fs.Read(dir + file)
+		return err == nil && (into == nil || json.Unmarshal(b, into) == nil)
 	}
-	if b, err := fs.Read(dir + ".claude-plugin/plugin.json"); err != nil || json.Unmarshal(b, &manifest) != nil ||
-		manifest.Name != plugin {
-		return false
-	}
-	var hooks struct {
-		Modules []string `json:"modules"`
-	}
-	if b, err := fs.Read(dir + "hooks/hooks.json"); err != nil || json.Unmarshal(b, &hooks) != nil ||
-		!slices.Contains(hooks.Modules, module) {
-		return false
-	}
-	_, err := fs.Read(dir + "hooks/" + strings.TrimPrefix(module, "./"))
-	return err == nil
+	var manifest struct{ Name string }
+	var hooks struct{ Modules []string }
+	return read(".claude-plugin/plugin.json", &manifest) && manifest.Name == plugin &&
+		read("hooks/hooks.json", &hooks) && slices.Contains(hooks.Modules, module) &&
+		read("hooks/"+strings.TrimPrefix(module, "./"), nil)
 }
 
 // config gives Claude Code's config folder: CLAUDE_CONFIG_DIR, else .claude in the home folder.

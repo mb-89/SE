@@ -55,19 +55,17 @@ func (m *Missed) scan(transcript, event string, passed func(n int), edit func(fi
 	m.scans.Go(func() {
 		n, edited, next, err := m.Read(transcript, from)
 		if err != nil {
-			next = from
+			n, edited, next = 0, nil, from
 		}
 		m.reads.Lock()
 		m.read[transcript] = next
 		m.reads.Unlock()
-		if err == nil {
+		if n > 0 {
 			m.add(n)
-			if n > 0 {
-				passed(n)
-			}
-			for _, f := range edited {
-				edit(f)
-			}
+			passed(n)
+		}
+		for _, f := range edited {
+			edit(f)
 		}
 	})
 }

@@ -320,7 +320,7 @@ func (b Bridge) places(ev sio.Event, env map[string]string, p Place) []Place {
 		return []Place{p}
 	}
 	ev.Kind = "pre-tool"
-	a, ok := Action(ev)
+	a, ok := doors.Action(ev)
 	if !ok {
 		return []Place{p}
 	}
