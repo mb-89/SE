@@ -13,7 +13,7 @@ import (
 
 const stepFixture = "step/step-6.3-in-work.yaml"
 
-// within checks every message against the invariant #Steps: one step per id, each meeting #Step.
+// within checks every message against the invariant of steps/resolved: one step per id, each meeting #Step.
 func within(t *testing.T, steps []msg.Step) {
 	t.Helper()
 	seen := map[string]bool{}

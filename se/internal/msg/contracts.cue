@@ -345,6 +345,7 @@ package msg
 	count?:    string // the field whose values the hub counts: who needs the numbers reads no member
 	event?:    true   // each write is news: the hub publishes an equal one too
 	invariant: _
+	if many == "set" {invariant: {[string]~(K,_): #types[type] & {(key): K}}}
 	default:   #Fixture | #Unknown | *#Empty | invariant // * : an empty set meets #Empty and the invariant alike (CUE v0.18)
 	// The examples, error cases and story lists of a name: in its module's examples.cue (MOD1.4), shaped by
 	// se/internal/msg/examples.cue.
@@ -359,13 +360,8 @@ package msg
 #values: {[string]: #ValueContract} @go(-)
 
 // Sets keyed by their ID field (open point 2).
-#Sessions:    {[string]~(K,_): #Session & {session: K}} @go(-)
 #Items:       {[string]~(K,_): #Item & {path: K}} @go(-)
 #SettingsSet: {[string]~(K,_): #Settings & {key: K}} @go(-)
-#Steps:       {[string]~(K,_): #Step & {id: K}} @go(-)
-#Results:     {[string]~(K,_): #Result & {test: K}} @go(-)
-#Packages:    {[string]~(K,_): #Package & {id: K}} @go(-)
-#Notes:       {[string]~(K,_): #Note & {id: K}} @go(-)
 
 // ---------------------------------------------------------------------------------------------------------------
 // Values (17: one of them the family findings/*)
@@ -376,7 +372,6 @@ package msg
 	key:       "session"
 	event:     true
 	holds:     "start, resume, compaction and end of each agent session, with its id, role (main or worker) and package"
-	invariant: #Sessions
 	default:   #Empty // no session
 }
 
@@ -386,7 +381,6 @@ package msg
 	key:       "path"
 	event:     true
 	holds:     "each item that changed on disk or whose shown values changed, with its path, template version and hash; and each file of the process that changed or is gone, whatever its kind: the model and the paths that the steps own (a file that is gone has the hash of no bytes)"
-	invariant: #Items
 	default:   #Empty // no change
 }
 
@@ -423,7 +417,6 @@ package msg
 	many:      "set"
 	key:       "id"
 	holds:     "each step of the process as it is defined: guidance, tools, parameters, template versions, inputs, owned paths and definition hash; no state (WQ1.1)"
-	invariant: #Steps
 	default:   #Empty // no step in work
 }
 
@@ -432,12 +425,11 @@ package msg
 	many:      "set"
 	key:       "id"
 	holds:     "each gate of steps/resolved as it is defined: what it reads, the folder of its report, and its rounds; its state stands in work/state (PS5.1)"
-	invariant: #Steps & {[string]: {kind: "gate"}}
+	invariant: {[string]: {kind: "gate"}}
 	default:   #Empty // no process in work
 }
 
 #Q5Finding: {rule: _, severity: _, cause: _, expectation: _, remedy: _, link: _, ...} @go(-)
-#Findings:  {[string]~(K,_): #Finding & {id: K}} @go(-)
 
 // A family (MOD1 D13): each writer writes the member findings/<its module>; a reader of findings/* gets every
 // member that is present. Each member's example is in its writer's examples.cue and names the member.
@@ -448,7 +440,6 @@ package msg
 	group:     "path"
 	count:     "severity"
 	holds:     "the open findings of one module: of the monitors, the prose check and the tests (checks); the items that cannot be read (items); of the process (process); of the installation (install); of the machine that the hub daemon runs on with (hub); the tool files that SE does not take (toolfile)"
-	invariant: #Findings
 	default:   #Unknown // shown as "?", never as no findings
 }
 
@@ -464,7 +455,6 @@ package msg
 	many:      "set"
 	key:       "test"
 	holds:     "each test result for its inputs' hash, with the green points it serves"
-	invariant: #Results
 	default:   #Empty // no result: every test counts as not run
 }
 
@@ -484,7 +474,6 @@ package msg
 	many:      "set"
 	key:       "id"
 	holds:     "the work packages that wait for the person, each with its state (input waiting, output waiting) and its issue, as se-flow read them last"
-	invariant: #Packages
 	default:   #Empty // no package
 }
 
@@ -493,7 +482,6 @@ package msg
 	many:      "set"
 	key:       "id"
 	holds:     "the plan: each package with its stream, reviewer, start and end, the sync points and green points, and the projection against the deadline (F58.b, PL1)"
-	invariant: #Packages
 	default:   #Empty // no plan
 }
 
@@ -526,7 +514,7 @@ package msg
 	many:      "set"
 	key:       "id"
 	holds:     "the open notes the collectors can reach, with their count; never the text outside the private store"
-	invariant: #Notes & {[string]: {text?: _|_, op?: _|_, disposition?: _|_}} // never the text; an open note has no disposition
+	invariant: {[string]: {text?: _|_, op?: _|_, disposition?: _|_}} // never the text; an open note has no disposition
 	default:   #Unknown                                                       // shown as "N?"
 }
 
