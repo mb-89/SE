@@ -10,6 +10,8 @@ A user notices nothing. A developer finds some names at another place, and an im
 
 - **The harm that it prevents:** a change of the checkpoints or of `se id` could break 45 % of SE. Now it reaches the program alone.
 - **The one rule:** who only reads a word of a commit or of an ID imports no service.
+- **A list grew:** `se/tests/modules/testdata/between.yaml` (and `se/internal/app/testdata/pending.yaml`) names each package that a module imports from another one. It names the small packages now, so it has more lines, and no
+  module imports a module that it did not import before.
 - **What is lost:** nothing. `se/tests/silent_test.go` looks into the new folders too.
 - **The tests:** `TestBehindIsSaidFromTheLastFetch` and `TestMarksOfASquash` stand in `vc/trail`. `TestIDInputCaseInsensitive`, `TestItemIDOfAPage` and `TestAnItemWithWindowsLineEnds`
   stand in `vc/idform`.

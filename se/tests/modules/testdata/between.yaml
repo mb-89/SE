@@ -28,7 +28,7 @@ imports:
   items:
     - internal/sedoc
     - internal/settings
-    - internal/vc
+    - internal/vc/idform
     - std
   learn:
     - internal/cli
@@ -43,12 +43,13 @@ imports:
   process:
     - internal/sedoc
     - internal/settings
-    - internal/vc
+    - internal/vc/trail
+    - internal/work/output
     - internal/work/state
     - std
   sedoc:
     - internal/settings
-    - internal/work/state
+    - internal/work/output
   sentinel:
     - internal/agent
     - internal/agent/bridgehead
@@ -64,7 +65,10 @@ imports:
     - internal/settings
     - internal/state
     - internal/vc
+    - internal/vc/idform
+    - internal/vc/trail
     - internal/work
+    - internal/work/output
     - internal/work/state
     - std
   settings:
@@ -75,7 +79,8 @@ imports:
     - internal/process
     - internal/process/foreign
     - internal/sedoc
-    - internal/vc
+    - internal/vc/trail
+    - internal/work/output
     - internal/work/state
   shell:
     - internal/agent/part
@@ -105,10 +110,12 @@ imports:
     - internal/testsel/part
     - internal/toolfile
     - internal/vc
+    - internal/vc/trail
     - internal/work
+    - internal/work/output
     - internal/work/state
   work:
     - internal/checks
     - internal/process
     - internal/state
-    - internal/vc
+    - internal/vc/trail
