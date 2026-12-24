@@ -96,7 +96,8 @@ func TestOverhaulRunsTheLiveTests(t *testing.T) {
 			t.Errorf("no %q in the chapter: %v\n%s", want, err, b)
 		}
 	}
-	if names(r.NotChecked, "sunset") || names(r.NotChecked, "a retro runs no tests") || !names(r.NotChecked, "an overhaul runs only the live tests") {
+	if names(r.NotChecked, "sunset") || names(r.NotChecked, "a retro runs no tests") || !names(r.NotChecked, "an overhaul runs only the live tests") ||
+		names(r.NotChecked, "no retro spends") || !names(r.NotChecked, "an overhaul spends tokens on its two small tasks only") {
 		t.Errorf("not checked: %+v", r.NotChecked)
 	}
 	kept, _ := tree.List(".se/bench")

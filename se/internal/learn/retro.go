@@ -682,7 +682,7 @@ func overhaul(x sio.IO, ask Ask, why string, now time.Time, r *retro.Report) *re
 	if early > 0 {
 		not("whether somebody uses "+count(early, "command", "commands"), fmt.Sprintf("the operation log names their runs, or the project has them, for less than %d days", idleDays), "the next overhaul after that time")
 	}
-	not("the speed of SE and of the agent", "a measurement of time costs tokens, and no retro spends them", "se bench")
+	not("the speed of SE and of the agent", "a measurement of time costs tokens, and an overhaul spends tokens on its two small tasks only", "se bench")
 	not("the full test suite", "an overhaul runs only the live tests", "se test --all")
 	not("the guidance that nobody loads", "SE keeps only the newest step of a session", "read the guidance of the steps by hand")
 	tests, err := Live(x, ask.Live)

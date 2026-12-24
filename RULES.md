@@ -5,7 +5,8 @@ session and each worker. To add or change a rule, edit it here: there is no seco
 
 - **End every turn with the one thing.** In an interactive session, always say whether you need something from the person. If you do, name exactly one thing: the decision with the most impact. Give the point, and explain more when they ask.
 - **Memory first.** Every case runs in memory. Only doors (I/O modules) meet the real world, once, through their I/O suites. Real runs are only agent runs and time measurements. No test runs twice, in two modes or to find flaky tests.
-- **Test tiers.** Work tests always; time measurements only at overhauls; agent runs and judged tests only at releases.
+- **Test tiers.** Work tests always; time measurements only at overhauls; agent runs and judged tests only at releases. An overhaul
+  also runs two small tasks with the agent.
 - **Gate conditions block.** Every condition of a gate is fixed before further work. A non-blocking condition needs a stated, good reason. No gate passes with tests that fail for the wrong reason.
 - **The bare host.** The only thing SE can rely on is the package manager (winget, apt). RUNME installs everything else, Git included. People who use Git know Git: the setup asks for the Git name and email only when Git has none.
 - **The README is the front page.** No inside baseball: no Go, no build talk. The person owns its text.
