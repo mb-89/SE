@@ -174,12 +174,13 @@ type OpReply struct {
 }
 
 // Opened names a workspace: its top folder and its name. Run counts the starts of its parts: a higher one starts them
-// again, as the folder or the values of the workspace are new. Waits are the waits that the contracts declare for the
+// again, as the folder or the values of the workspace are new. Gone: they stop, and none starts. Waits are the waits that the contracts declare for the
 // requests of the workspace, by name; a request that declares none is not in it.
 type Opened struct {
 	Top       string                   `json:"top"`
 	Workspace string                   `json:"workspace"`
 	Run       int                      `json:"run,omitempty"`
+	Gone      bool                     `json:"gone,omitempty"`
 	Waits     map[string]time.Duration `json:"waits,omitempty"`
 	Each      []string                 `json:"each,omitempty"` // the requests whose asks run beside each other
 }
@@ -372,6 +373,9 @@ func (r *remote) start(w *openPlace) {
 				stop()
 			}
 			w.stops, w.ran, w.run = nil, 0, o.Run
+		}
+		if o.Gone {
+			return
 		}
 		for ; w.ran < len(starts); w.ran++ {
 			if stop := starts[w.ran](o.Top, remoteHub{r: r, ws: o}); stop != nil {

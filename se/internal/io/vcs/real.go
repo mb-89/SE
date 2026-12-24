@@ -555,7 +555,7 @@ func (r *Real) within(ref string, args []string) (string, bool) {
 	}
 	parts, line, parents := strings.Split(all, "\x1e"), map[string]string{}, map[string][]string{}
 	for _, part := range parts {
-		if f := strings.Split(strings.TrimSpace(part), "\x1f"); len(f) >= 4 {
+		if f := strings.Split(strings.TrimSpace(part), "\x1f"); len(f) >= 4 && f[0] != "" {
 			line[f[0][1:]], parents[f[0][1:]] = part, strings.Fields(f[1])
 		}
 	}
@@ -596,7 +596,7 @@ func trailed(out, ref, key string) (cs []sio.Commit, from []string, err error) {
 	oldest := ""
 	for _, part := range strings.Split(out, "\x1e") {
 		f := strings.Split(strings.TrimSpace(part), "\x1f")
-		if len(f) < 4 {
+		if len(f) < 4 || f[0] == "" { // git was cut off in it
 			continue
 		}
 		id, outside := f[0][1:], f[0][0] == '-'
