@@ -57,6 +57,10 @@ type Service struct {
 
 	mu   sync.Mutex
 	last string // the files of the last write; "" writes at the next look
+
+	once   sync.Once // the manifests built into se (builtin)
+	own    []*msg.Item
+	ownErr error
 }
 
 // layers are the settings of the workspace as its files hold them now.
@@ -209,8 +213,11 @@ func (o *Service) files() []file {
 }
 
 // builtin gives the manifests built into se. They do not change, and a call of the sentinel waits for the owner's read:
-// so a process loads them once.
-var builtin = sync.OnceValues(func() ([]*msg.Item, error) { return resolve.Value(resolve.Builtin()) })
+// so it loads them once.
+func (o *Service) builtin() ([]*msg.Item, error) {
+	o.once.Do(func() { o.own, o.ownErr = resolve.Value(resolve.Builtin()) })
+	return o.own, o.ownErr
+}
 
 // layers reads the registered parameters and the values of the files.
 func (o *Service) layers(files []file) (layers, error) {
@@ -220,7 +227,7 @@ func (o *Service) layers(files []file) (layers, error) {
 		return l, err
 	}
 	if !manifests.Provided { // no component adds a manifest: SE's own hold every parameter
-		items, err := builtin()
+		items, err := o.builtin()
 		if err != nil {
 			return l, err
 		}
