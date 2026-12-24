@@ -279,6 +279,41 @@ class Repo:
                 have.remove(d)
         return have, []
 
+    def brings(self, i, got, needs, way):
+        """Says whether the issue i changes anything on what it needs."""
+        below = self.full(set(got), needs) - {i}
+        with_i, without = self.apply(below | {i}, way)[0], self.apply(below, way)[0] if below else self.base
+        tree = lambda c: self.git('rev-parse', c + '^{tree}')
+        return with_i is not None and (without is None or tree(with_i) != tree(without))
+
+    def left_out(self, i, at):
+        """The files of which at, the state that goes over, lacks lines that the commits of i added: later repairs that this way does not take. A line
+        that a later commit of i took back does not count, nor do a few lines of a file that main words in another way."""
+        out = []
+        for f in sorted(self.files_of(i)):
+            if MADE.search(f):
+                continue
+            last = next(h for h in reversed(self.own[i]) if f in self.touched[h])
+            mine = run(['git', '-C', self.path, 'show', last + ':' + f])
+            here = run(['git', '-C', self.path, 'show', at + ':' + f])
+            if mine.returncode:  # the piece took the file away
+                continue
+            kept = set(map(str.strip, mine.stdout.split('\n')))
+            add = {l[1:].strip() for h in self.own[i] if f in self.touched[h] for l in self.git('show', '--format=', h, '--', f).split('\n') if l.startswith('+') and not l.startswith('+++')}
+            text = set(map(str.strip, here.stdout.split('\n')))
+            lost = sum(len(l) > 12 and l in kept and l not in text for l in add)
+            if lost > 9 or lost and here.returncode:  # a few lines read otherwise on main; a file that is not there, or ten lines, are work that is missing
+                out.append(f)
+        return out
+
+    def files_of(self, i):
+        if not hasattr(self, 'touched'):
+            self.touched = {}
+        for h in self.own[i]:
+            if h not in self.touched:
+                self.touched[h] = set(self.git('show', '--format=', '--name-only', '--no-renames', h).split('\n')) - {''}
+        return set().union(*(self.touched[h] for h in self.own[i])) if self.own[i] else set()
+
     def stack(self, base):
         """For each issue what it needs, by git alone, and the way it is taken; None where nothing below it helps."""
         self.base = base
@@ -293,6 +328,8 @@ class Repo:
                 for b, h in w:
                     self.files[i] |= set(self.git('diff', '--name-only', '--no-renames', b, h).split('\n')) - {''} if how == 'branch' else set()
                 got, bad = self.smallest(i, needs, {**way, i: w}, self.also.get(i, ()))
+                if got is not None and not self.brings(i, got, needs, {**way, i: w}):  # an empty join is no join: its tests would be those of main
+                    got, bad = None, ['nothing of ' + i + ' arrives by ' + how]
                 size = (got is None, len(self.full(got or (), needs)), len(bad))
                 if best is None or size < best[0]:
                     best = size, how, w, got, bad
@@ -425,7 +462,7 @@ def facts(d, r):
     needs, way, stuck = r.stack(r.main)
     for e in r.items:
         i = e['id']
-        for k in ('commits', 'work', 'tree', 'applies', 'needs', 'at_most', 'conflicts'):
+        for k in ('commits', 'work', 'tree', 'how', 'left_out', 'applies', 'needs', 'at_most', 'conflicts'):
             e.pop(k, None)
         if i not in way:
             continue
@@ -437,6 +474,9 @@ def facts(d, r):
             at = r.apply(r.full({i}, needs), way)[0]
             if at:
                 e['tree'] = r.git('rev-parse', at + '^{tree}').strip()[:12]
+                e['how'] = r.how.get(i, 'as it stands')
+                if lacks := r.left_out(i, at):
+                    e['left_out'] = lacks
             if i in r.whole and i not in r.hand:
                 e['at_most'] = True  # the branch as it stands; a smaller set can be enough
         else:
@@ -502,7 +542,9 @@ def table(d):
         t = e.get('tried') or {}
         if e['applies'] in ('alone', 'after others'):
             seen = 'not tested on this main' if not fresh(e) else 'does not build' if t['build'] != 'ok' else f"{len(t['fail'])} red test{'s' if len(t['fail']) > 1 else ''}" if t['fail'] else f"{t['pass']} tests green"
-            return e['applies'] + (', at most these' if e.get('at_most') and e['needs'] else '') + '; ' + seen
+            lacks = f"; an older state: its later work in {len(e['left_out'])} file{'s' if len(e['left_out']) > 1 else ''} is not in it" if e.get('left_out') else ''
+            lacks += '' if e['commits'] else '; it has no commit of its own'
+            return e['applies'] + (', at most these' if e.get('at_most') and e['needs'] else '') + '; ' + seen + lacks
         n = len(e['conflicts'])
         return f"by hand: {n} file{'s' if n != 1 else ''} collide" + ('s' if n == 1 else '')
     rank = {'alone': 0, 'after others': 1, 'by hand': 2, 'by hand, after others': 3}
@@ -526,7 +568,7 @@ def table(d):
            f'Main is {here}, the trial branch is {d["heads"]["mb-89/SE"]["provisional"].get("dev-next", "")[:9]}. way-to-main.py writes this page; way-to-main.yaml has the commits, the files that collide and the decisions of each.', '',
            '- **alone**: its commits go on main by themselves. **after others**: the pieces in the column Needs go first. **by hand**: some files collide on main, and an agent solves them.',
            '- **Links on GitHub** are the open "blocked by" ones, with what each holds; the reasons stand at the end. The flow holds a piece for each of them. **Frees**: so many pieces wait for this one, directly or through others.',
-           '- A piece is as its own branch has it. Repairs that came later in another piece are not in it.', '']
+           '- A piece is as its own branch has it. Where the row says "an older state", later repairs of the piece are not in what was tested: left_out in the yaml names the files.', '']
     for title, says, st in parts:
         rows = sorted(n(*st), key=key)
         if not rows:
@@ -596,7 +638,7 @@ def order(d):
             es[i]['stack'] = s
     d['order'] = done
     ds = [x for e in d['issues'] for x in e.get('decisions', [])]
-    ok = lambda e: fresh(e) and e['tried']['build'] == 'ok' and not e['tried']['fail']
+    ok = lambda e: fresh(e) and e['tried']['build'] == 'ok' and not e['tried']['fail'] and not e.get('left_out') and e['commits']
     d['numbers'] = {
         'issues': len(es),
         'alone, built and tested': sum(e['applies'] == 'alone' and ok(e) for e in es.values()),

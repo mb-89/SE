@@ -40,8 +40,9 @@ issues:
   applies: alone
   needs: []
   tree: ec44338f239e
+  how: commits
   state: design blessed
-  place: 39
+  place: 37
 - id: BD1.1
   issue: 2635
   title: Requirements as items
@@ -90,7 +91,7 @@ issues:
   - se/internal/items/requirements_test.go
   - se/process/templates/requirement/requirement.cue
   state: your yes to the design
-  place: 114
+  place: 113
 - id: BD1.2
   issue: 2636
   title: RAID as items
@@ -207,8 +208,9 @@ issues:
   applies: alone
   needs: []
   tree: b2f231888272
+  how: commits
   state: design blessed
-  place: 25
+  place: 24
 - id: BM1.3
   issue: 2632
   title: Fault stop and hub off
@@ -249,8 +251,9 @@ issues:
   applies: alone
   needs: []
   tree: 10abe2ccc521
+  how: commits
   state: your yes to the design
-  place: 45
+  place: 43
 - id: CK2.6
   issue: 2528
   title: Late ideas into chapters
@@ -293,8 +296,9 @@ issues:
   applies: alone
   needs: []
   tree: 8e624fb84689
+  how: commits
   state: your yes to the design
-  place: 48
+  place: 46
 - id: CK3.5
   issue: 2915
   title: Rules and gates cost less than they save
@@ -347,8 +351,9 @@ issues:
   applies: alone
   needs: []
   tree: a842f29b6acf
+  how: commits
   state: your yes to the design
-  place: 53
+  place: 51
 - id: CK5.6
   issue: 2541
   title: Publish
@@ -435,6 +440,7 @@ issues:
   applies: alone
   needs: []
   tree: 508ec1dc8516
+  how: commits
   state: your yes to the result
   place: 3
 - id: CK5.8
@@ -460,8 +466,9 @@ issues:
   applies: alone
   needs: []
   tree: 045b65d133e7
+  how: commits
   state: in the backlog
-  place: 21
+  place: 20
   stack: S1
 - id: CK6.1
   issue: 2542
@@ -495,7 +502,7 @@ issues:
   - se/internal/lsp/server.go
   - se/internal/lsp/server_test.go
   state: closed
-  place: 110
+  place: 109
 - id: CK6.2
   issue: 2543
   title: Completion per field
@@ -529,8 +536,11 @@ issues:
   applies: alone
   needs: []
   tree: 7262eeca8b76
+  how: joins
+  left_out:
+  - se/tests/contracts/cases.json
   state: your yes to the result
-  place: 50
+  place: 48
 - id: CP1.14
   issue: 2917
   title: A red run on main reaches the person
@@ -550,8 +560,9 @@ issues:
   applies: alone
   needs: []
   tree: 4e822b1dbcc9
+  how: joins
   state: your yes to the design
-  place: 11
+  place: 10
 - id: CI1.6
   issue: 2918
   title: A platform leg runs only when its module or contract changed
@@ -568,6 +579,7 @@ issues:
   applies: alone
   needs: []
   tree: 19f2ce318105
+  how: joins
   state: your yes to the result
   place: 2
 - id: DOC1.2
@@ -594,8 +606,9 @@ issues:
   applies: alone
   needs: []
   tree: 5b09624f07e0
+  how: joins
   state: your yes to the design
-  place: 23
+  place: 22
 - id: HUB1.6
   issue: 2651
   title: Modules as micro services
@@ -738,8 +751,9 @@ issues:
   applies: alone
   needs: []
   tree: cd0e0e22e8ee
+  how: commits
   state: your yes to the design
-  place: 52
+  place: 50
 - id: LN1.5
   issue: 2610
   title: Scripts committed
@@ -764,12 +778,13 @@ issues:
   - cd05a1ffc
   - b2068cf6e
   - 85b26ceb8
-  applies: after others
-  needs:
-  - LN2.7
-  tree: a5a5c189795f
+  applies: by hand
+  needs: []
+  conflicts:
+  - ch6/i2/contracts.md
+  - se/internal/process/module.yaml
   state: your yes to the design
-  place: 145
+  place: 102
   stack: S8
 - id: LN2.4
   issue: 2614
@@ -804,7 +819,7 @@ issues:
   - ch6/i2/contracts.md
   - se/internal/learn/retro/findings.go
   state: design blessed
-  place: 66
+  place: 64
 - id: LN2.7
   issue: 2617
   title: Scripts at the retro
@@ -842,6 +857,7 @@ issues:
   needs:
   - LN1.5
   tree: a5a5c189795f
+  how: as it stands
   at_most: true
   state: your yes to the design
   place: 144
@@ -893,7 +909,7 @@ issues:
   - se/std/retro/examples/valid/answered.json
   - se/std/retro/layout.cue
   state: your yes to the design
-  place: 112
+  place: 111
 - id: LN2.13
   issue: 2906
   title: The overhaul runs the live tests
@@ -929,8 +945,11 @@ issues:
   applies: alone
   needs: []
   tree: ccb8f193a2a9
+  how: branch
+  left_out:
+  - se/internal/sedoc/move_test.go
   state: your yes to the design
-  place: 37
+  place: 36
 - id: MOD1.9
   issue: 2757
   title: Command line as a module
@@ -959,10 +978,11 @@ issues:
   - 7764c786c
   applies: by hand
   needs: []
+  at_most: true
   conflicts:
   - se/internal/app/testdata/pending.yaml
   state: sent back by you
-  place: 105
+  place: 148
 - id: MOD1.12
   issue: 2760
   title: Hook door as a module
@@ -1009,7 +1029,7 @@ issues:
   conflicts:
   - se/cmd/se/door.go
   state: design blessed
-  place: 120
+  place: 119
   stack: S2
 - id: MOD1.15
   issue: 2794
@@ -1094,8 +1114,9 @@ issues:
   applies: alone
   needs: []
   tree: 80ca05dfb34f
+  how: joins
   state: your yes to the design
-  place: 12
+  place: 11
 - id: MOD2
   issue: 2863
   title: A bare core; every module builds and runs on its own
@@ -1187,7 +1208,7 @@ issues:
   - ch6/i2/verification.md
   - se/internal/msg/contract/contract.go
   state: your yes to the result
-  place: 107
+  place: 106
 - id: MSG2.1
   issue: 3000
   title: No example of a finding that no writer writes
@@ -1212,8 +1233,9 @@ issues:
   applies: alone
   needs: []
   tree: 89f44b03c9b4
+  how: commits
   state: open, with no label of a step
-  place: 17
+  place: 16
 - id: PG2.1
   issue: 2558
   title: Widgets per field type
@@ -1238,8 +1260,9 @@ issues:
   applies: alone
   needs: []
   tree: e5ce9446e135
+  how: commits
   state: sent back by you
-  place: 18
+  place: 17
 - id: PG2.2
   issue: 2559
   title: Returned form checked
@@ -1400,8 +1423,15 @@ issues:
   applies: alone
   needs: []
   tree: 7b4422bd643d
+  how: branch
+  left_out:
+  - prelim/overhaul-2/gone.md
+  - se/internal/pages/frame/filter_real_test.go
+  - se/internal/pages/frame/testdata/filter.cjs
+  - se/process/pages/form/form.go
+  - se/process/pages/form/form_test.go
   state: your yes to the design
-  place: 44
+  place: 42
 - id: PG7
   issue: 2567
   title: Progress map
@@ -1436,7 +1466,7 @@ issues:
   conflicts:
   - .flow/flow.html
   state: your yes to the design
-  place: 118
+  place: 117
 - id: PG8
   issue: 2568
   title: Process view
@@ -1619,7 +1649,7 @@ issues:
   conflicts:
   - .flow/flow.html
   state: your yes to the design
-  place: 70
+  place: 68
 - id: PS2.7
   issue: 2643
   title: Requirement template
@@ -1652,8 +1682,9 @@ issues:
   applies: alone
   needs: []
   tree: 94d179124950
+  how: branch
   state: your yes to the design
-  place: 113
+  place: 112
 - id: PS2.12
   issue: 2816
   title: Every open point has a criticality and a disposition
@@ -1687,11 +1718,12 @@ issues:
   commits: 1
   work:
   - 1780c833d
-  applies: alone
+  applies: by hand
   needs: []
-  tree: 9438949a2d22
+  conflicts:
+  - nothing of PS2.12 arrives by joins
   state: your yes to the design
-  place: 38
+  place: 121
 - id: PS2.14
   issue: 2975
   title: The last JSON files that people edit become YAML
@@ -1722,7 +1754,7 @@ issues:
   conflicts:
   - se/tests/cases/i2/story-03.3-let-the-flow-go-on.json
   state: in the backlog
-  place: 115
+  place: 114
 - id: PS3.3
   issue: 2510
   title: Tracked pre-push hook
@@ -1750,7 +1782,7 @@ issues:
   conflicts:
   - se/internal/state/config.go
   state: your yes to the design
-  place: 111
+  place: 110
 - id: PS3.4
   issue: 2511
   title: Tools first
@@ -1771,8 +1803,9 @@ issues:
   applies: alone
   needs: []
   tree: deb9ff045d49
+  how: joins
   state: sent back by you
-  place: 72
+  place: 70
   stack: S8
 - id: PS3.8
   issue: 2730
@@ -1825,8 +1858,9 @@ issues:
   - PS3.4
   - WQ4.4
   tree: 8559d5eb0ca3
+  how: commits
   state: design blessed
-  place: 147
+  place: 146
   stack: S8
 - id: PS5.1
   issue: 2515
@@ -1860,8 +1894,9 @@ issues:
   applies: alone
   needs: []
   tree: 1c1cc8fcad8c
+  how: as it stands
   state: your yes to the design
-  place: 117
+  place: 116
   stack: S9
 - id: PS5.2
   issue: 2516
@@ -1916,6 +1951,24 @@ issues:
   needs:
   - PS5.1
   tree: 15d1153643a0
+  how: branch
+  left_out:
+  - se/internal/app/gate.go
+  - se/internal/app/small_test.go
+  - se/internal/guard/flow_test.go
+  - se/internal/guard/rung_test.go
+  - se/internal/guard/send_test.go
+  - se/internal/guard/verdict.go
+  - se/internal/io/vcs/message_test.go
+  - se/internal/private/tool.go
+  - se/internal/process/guards/line/github.go
+  - se/internal/process/guards/line/github_test.go
+  - se/internal/process/guards/line/record.go
+  - se/internal/process/guards/line/record_test.go
+  - se/internal/state/verdict.go
+  - se/internal/work/state/state.go
+  - se/internal/work/state/verdict.go
+  - se/tests/memory_test.go
   state: your yes to the design
   place: 141
   stack: S9
@@ -1961,7 +2014,14 @@ issues:
   - PS5.1
   - PS5.2
   tree: 71efe61e5063
+  how: as it stands
   at_most: true
+  left_out:
+  - se/internal/app/gate.go
+  - se/internal/app/gateprep.go
+  - se/internal/app/gateprep_test.go
+  - se/internal/work/module.go
+  - se/internal/work/state/verdict.go
   state: your yes to the design
   place: 155
   stack: S9
@@ -2013,11 +2073,19 @@ issues:
   - PS5.1
   - PS5.2
   - PS5.3
-  - PS5.5
-  - TPL1.34
-  tree: 76be18c33ac0
+  tree: 5f52a8472876
+  how: as it stands
+  at_most: true
+  left_out:
+  - se/internal/app/gateprep.go
+  - se/internal/app/gateprep_test.go
+  - se/internal/app/handin_test.go
+  - se/internal/app/review_test.go
+  - se/internal/state/base_test.go
+  - se/internal/state/checkpoint.go
+  - se/internal/state/decided.go
   state: your yes to the design
-  place: 159
+  place: 157
   stack: S9
 - id: PS5.5
   issue: 2519
@@ -2055,12 +2123,11 @@ issues:
   - PS5.2
   - PS5.3
   - PS5.4
-  - TPL1.34
-  tree: 76be18c33ac0
+  tree: 7b0498f24fa1
+  how: as it stands
   at_most: true
   state: your yes to the design
-  place: 157
-  stack: S9
+  place: 159
 - id: PS7
   issue: 2521
   title: Ask and lead with the point
@@ -2081,8 +2148,9 @@ issues:
   applies: alone
   needs: []
   tree: 960cfdc0f9b0
+  how: commits
   state: your yes to the design
-  place: 13
+  place: 12
 - id: PS7.1
   issue: 2914
   title: SE does its own work and owns its output
@@ -2101,6 +2169,7 @@ issues:
   applies: alone
   needs: []
   tree: 3c48dd9c1791
+  how: commits
   state: your yes to the result
   place: 4
 - id: RG1.8
@@ -2129,7 +2198,7 @@ issues:
   conflicts:
   - se/internal/app/old.go
   state: your yes to the design
-  place: 119
+  place: 118
 - id: ST1.7
   issue: 2500
   title: Editable mode
@@ -2182,8 +2251,9 @@ issues:
   applies: alone
   needs: []
   tree: 10a82826ca6b
+  how: commits
   state: your yes to the design
-  place: 51
+  place: 49
 - id: TF2
   issue: 2936
   title: 'Tool files as modules: one wrapper'
@@ -2205,7 +2275,7 @@ issues:
   - se/internal/hub/route.go
   - se/internal/hub/supervise.go
   state: your yes to the design
-  place: 75
+  place: 73
 - id: TL2.1
   issue: 2626
   title: Call listener as a side tool
@@ -2239,8 +2309,9 @@ issues:
   applies: alone
   needs: []
   tree: 547da3c6c525
+  how: commits
   state: your yes to the design
-  place: 32
+  place: 31
   stack: S4
 - id: TL2.2
   issue: 2627
@@ -2280,6 +2351,7 @@ issues:
   needs:
   - TL2.1
   tree: c5960e8af52a
+  how: commits
   state: your yes to the design
   place: 138
   stack: S4
@@ -2322,6 +2394,7 @@ issues:
   - TL2.1
   - TL2.2
   tree: f2b06f284e5d
+  how: commits
   state: your yes to the design
   place: 143
   stack: S4
@@ -2620,8 +2693,9 @@ issues:
   applies: by hand
   needs: []
   conflicts:
+  - se/internal/pages/forms/widgets/draw.go
+  - se/internal/pages/forms/widgets/shape.go
   - se/internal/pages/forms/widgets/widgets_test.go
-  - se/std/std.go
   state: open, with no label of a step
   place: 136
 - id: TPL1.34
@@ -2664,10 +2738,10 @@ issues:
   - PS5.4
   - PS5.5
   tree: 76be18c33ac0
+  how: as it stands
   at_most: true
   state: your yes to the design
-  place: 158
-  stack: S9
+  place: 160
 - id: VC2.8
   issue: 2911
   title: No pushed fix goes without a pull request
@@ -2687,8 +2761,9 @@ issues:
   applies: alone
   needs: []
   tree: 84d2b1340fd2
+  how: commits
   state: your yes to the design
-  place: 14
+  place: 13
 - id: WQ1.4
   issue: 2579
   title: The one thing
@@ -2708,8 +2783,9 @@ issues:
   applies: alone
   needs: []
   tree: 779791950f72
+  how: commits
   state: your yes to the design
-  place: 15
+  place: 14
 - id: WQ4.4
   issue: 2902
   title: A push to a public host is always checked
@@ -2748,8 +2824,14 @@ issues:
   - LN1.5
   - LN2.7
   tree: ea8f3841a6fd
+  how: joins
+  left_out:
+  - .githooks/pre-push
+  - se/internal/land/pre-push.sh
+  - se/internal/land/prepush.go
+  - se/internal/land/prepush_test.go
   state: your yes to the design
-  place: 146
+  place: 145
   stack: S8
 - id: WQ7.2
   issue: 2601
@@ -2834,8 +2916,9 @@ issues:
   applies: alone
   needs: []
   tree: 6bf00a138e77
+  how: commits
   state: open, with no label of a step
-  place: 33
+  place: 32
 - id: '1823'
   issue: 1823
   title: raw-filing-blocked-by-hook
@@ -2866,8 +2949,9 @@ issues:
   applies: alone
   needs: []
   tree: d34bc8f70136
+  how: commits
   state: open, with no label of a step
-  place: 34
+  place: 33
 - id: '1833'
   issue: 1833
   title: template-fill-guides-each-field
@@ -2896,8 +2980,9 @@ issues:
   applies: alone
   needs: []
   tree: 57ba89984a7a
+  how: commits
   state: open, with no label of a step
-  place: 29
+  place: 28
 - id: '1990'
   issue: 1990
   title: lists-derived-not-stored
@@ -2920,8 +3005,9 @@ issues:
   applies: alone
   needs: []
   tree: 5ba7ca04aac2
+  how: commits
   state: open, with no label of a step
-  place: 22
+  place: 21
 - id: '2024'
   issue: 2024
   title: testable-code-patterns
@@ -2952,8 +3038,9 @@ issues:
   applies: alone
   needs: []
   tree: 47a4e2efeacf
+  how: commits
   state: open, with no label of a step
-  place: 42
+  place: 40
 - id: '2031'
   issue: 2031
   title: obs-environment-rest
@@ -2975,8 +3062,9 @@ issues:
   applies: alone
   needs: []
   tree: fdc0ae69187d
+  how: commits
   state: open, with no label of a step
-  place: 16
+  place: 15
 - id: '2356'
   issue: 2356
   title: canonical-form-for-writers
@@ -3013,8 +3101,9 @@ issues:
   applies: alone
   needs: []
   tree: 360dfdccfb65
+  how: commits
   state: open, with no label of a step
-  place: 49
+  place: 47
 - id: '2359'
   issue: 2359
   title: suite-options-for-workers
@@ -3047,6 +3136,7 @@ issues:
   - '2990'
   - '2993'
   tree: d1c0a08f60a7
+  how: commits
   state: open, with no label of a step
   place: 151
   stack: S7
@@ -3078,8 +3168,9 @@ issues:
   applies: alone
   needs: []
   tree: 2b721826a67e
+  how: commits
   state: open, with no label of a step
-  place: 121
+  place: 120
 - id: '2382'
   issue: 2382
   title: work-after-design-agreement
@@ -3122,8 +3213,9 @@ issues:
   applies: alone
   needs: []
   tree: 857a5d71c5bb
+  how: commits
   state: open, with no label of a step
-  place: 41
+  place: 39
 - id: '2573'
   issue: 2573
   title: PG13 Benchmark ask page
@@ -3192,8 +3284,9 @@ issues:
   applies: alone
   needs: []
   tree: d2dd7107aa90
+  how: commits
   state: your yes to the design
-  place: 31
+  place: 30
 - id: '2903'
   issue: 2903
   title: LN2.12 Retros stay out of version control
@@ -3233,8 +3326,9 @@ issues:
   applies: alone
   needs: []
   tree: 99e0b73e28a9
+  how: commits
   state: your yes to the design
-  place: 46
+  place: 44
 - id: '2960'
   issue: 2960
   title: MOD1.18 The command line reads the installed modules
@@ -3270,6 +3364,7 @@ issues:
   applies: alone
   needs: []
   tree: 10e70b63f56e
+  how: commits
   state: in the backlog
 - id: '2962'
   issue: 2962
@@ -3316,7 +3411,7 @@ issues:
   - requirements/Q1.md
   - se/tests/cases/i2/integration.yaml
   state: open, with no label of a step
-  place: 106
+  place: 105
 - id: '2979'
   issue: 2979
   title: PS2.5a A new file selects the tests that read the whole tree
@@ -3351,6 +3446,7 @@ issues:
   - '2990'
   - '2993'
   tree: c0c05b2ff9ec
+  how: as it stands
   at_most: true
   state: in the backlog
   place: 150
@@ -3402,11 +3498,10 @@ issues:
   - PS5.2
   - PS5.3
   - PS5.4
-  - PS5.5
-  - TPL1.34
-  tree: b499983caa2d
+  tree: 85c9055229ae
+  how: commits
   state: your yes to the design
-  place: 160
+  place: 158
   stack: S9
 - id: '2988'
   issue: 2988
@@ -3434,7 +3529,7 @@ issues:
   conflicts:
   - se/internal/pages/data/cockpit.go
   state: in the backlog
-  place: 109
+  place: 108
 - id: '2989'
   issue: 2989
   title: The status bar shows a new project at once
@@ -3466,8 +3561,13 @@ issues:
   applies: alone
   needs: []
   tree: fb94d46c8d46
+  how: joins
+  left_out:
+  - se/cmd/se/band.go
+  - se/internal/agent/statusbar/above.go
+  - se/internal/agent/statusbar/above_test.go
   state: in the backlog
-  place: 35
+  place: 34
 - id: '2990'
   issue: 2990
   title: The tests of se build count for the trace
@@ -3496,8 +3596,9 @@ issues:
   applies: alone
   needs: []
   tree: fd43ff97565f
+  how: commits
   state: in the backlog
-  place: 36
+  place: 35
   stack: S7
 - id: '2991'
   issue: 2991
@@ -3523,8 +3624,9 @@ issues:
   applies: alone
   needs: []
   tree: 0361137b70d1
+  how: commits
   state: in the backlog
-  place: 20
+  place: 19
 - id: '2992'
   issue: 2992
   title: showcase -h shows its help and installs nothing
@@ -3548,8 +3650,9 @@ issues:
   applies: alone
   needs: []
   tree: f44091f49843
+  how: commits
   state: in the backlog
-  place: 26
+  place: 25
 - id: '2993'
   issue: 2993
   title: The trace finds the tests that SE has
@@ -3614,8 +3717,24 @@ issues:
   applies: alone
   needs: []
   tree: 07049cc552d6
+  how: branch
+  left_out:
+  - se/internal/app/review.go
+  - se/internal/app/target.go
+  - se/internal/cli/line_test.go
+  - se/internal/items/requirements_test.go
+  - se/internal/testsel/cases_test.go
+  - se/internal/testsel/command.go
+  - se/internal/testsel/findings.go
+  - se/internal/testsel/tables.go
+  - se/internal/testsel/traced.go
+  - se/internal/testsel/traced_test.go
+  - se/internal/testsel/treetests.go
+  - se/internal/testsel/treetests_test.go
+  - se/internal/tools/toolfile_test.go
+  - se/tests/stories/smoke_test.go
   state: in the backlog
-  place: 47
+  place: 45
   stack: S7
 - id: '2994'
   issue: 2994
@@ -3685,8 +3804,30 @@ issues:
   applies: alone
   needs: []
   tree: ef27cd343977
+  how: branch
+  left_out:
+  - se/internal/agent/doors/mark.go
+  - se/internal/app/sentinel.go
+  - se/internal/checks/document.go
+  - se/internal/checks/module.yaml
+  - se/internal/guard/blocklist_test.go
+  - se/internal/guard/calls_test.go
+  - se/internal/guard/pwsh_test.go
+  - se/internal/guard/scratch_test.go
+  - se/internal/guard/send_test.go
+  - se/internal/guard/verdict.go
+  - se/internal/guard/verdict_test.go
+  - se/internal/land/byhand.go
+  - se/internal/learn/live/live_test.go
+  - se/internal/learn/live/testdata/start.jsonl
+  - se/internal/learn/livetests_test.go
+  - se/internal/process/guards/line/read.go
+  - se/internal/process/part/sentinel.go
+  - se/internal/testsel/canrun.go
+  - se/internal/testsel/canrun_test.go
+  - se/internal/work/module.yaml
   state: in the backlog
-  place: 54
+  place: 52
 - id: '2996'
   issue: 2996
   title: An agent does the look, you see only what does not fit
@@ -3756,6 +3897,7 @@ issues:
   applies: alone
   needs: []
   tree: fd904c3fcbf1
+  how: commits
   state: in the backlog
   place: 131
 - id: '3002'
@@ -3781,8 +3923,9 @@ issues:
   applies: alone
   needs: []
   tree: 93baf1d8ff1e
+  how: commits
   state: in the backlog
-  place: 27
+  place: 26
 - id: CK2.1
   title: One maker of the trace on the hub
   names:
@@ -3821,6 +3964,7 @@ issues:
   needs:
   - CK5.8
   tree: 3021d181336c
+  how: commits
   place: 137
   stack: S1
 - id: live-settings
@@ -3847,7 +3991,8 @@ issues:
   applies: alone
   needs: []
   tree: b4bfb98e0331
-  place: 30
+  how: commits
+  place: 29
 - id: review-1
   title: 'Repairs from a review of #2991, #2988, #2819 and #2903'
   takes:
@@ -3876,7 +4021,7 @@ issues:
   - se/internal/guard/verdict.go
   - se/internal/state/handover_test.go
   - se/internal/work/module.yaml
-  place: 116
+  place: 115
 - id: red-tests
   title: 'Two red tests: the number of SE in a recording, and the wall clock in a normal test'
   names:
@@ -3917,7 +4062,32 @@ issues:
   applies: alone
   needs: []
   tree: f353803d8441
-  place: 19
+  how: branch
+  left_out:
+  - .flow/flow.html
+  - se/internal/app/review_test.go
+  - se/internal/guard/blocklist_test.go
+  - se/internal/guard/calls_test.go
+  - se/internal/guard/scratch_test.go
+  - se/internal/guard/send_test.go
+  - se/internal/hub/local.go
+  - se/internal/install/install_test.go
+  - se/internal/io/vcs/fakegit_test.go
+  - se/internal/learn/live/live_test.go
+  - se/internal/learn/live/testdata/start.jsonl
+  - se/internal/learn/livetests_test.go
+  - se/internal/learn/retro/decisions.go
+  - se/internal/learn/retro/issue.go
+  - se/internal/module/world/world.go
+  - se/internal/pages/forms/again_test.go
+  - se/internal/pages/forms/part.go
+  - se/internal/process/part/part.go
+  - se/internal/process/part/sentinel.go
+  - se/internal/process/steps.go
+  - se/internal/testkit/toolcall/toolcall.go
+  - se/tests/stories/machine_test.go
+  - se/tests/stories/stories_test.go
+  place: 18
 - id: stories
   title: What a new user met in the stories
   names:
@@ -4018,7 +4188,8 @@ issues:
   applies: alone
   needs: []
   tree: aa8d83eab494
-  place: 6
+  how: commits
+  place: 5
 - id: hub-rig
   title: The test rig of the hub starts its hub first
   takes:
@@ -4043,7 +4214,7 @@ issues:
   - 'HUB1.8: se/internal/hub/route_test.go'
   - 'HUB1.8: se/internal/io/clock/part/part_test.go'
   - 'HUB1.8: se/internal/testkit/hubkit/hubkit.go'
-  place: 87
+  place: 85
 - id: flow-47
   repo: mb-89/se-flow
   title: Rows of a table on one line
@@ -4072,7 +4243,7 @@ issues:
   conflicts:
   - src/acts.js
   place: 153
-  stack: S6
+  stack: S5
 - id: flow-51
   repo: mb-89/se-flow
   title: A step of the process stands before its result
@@ -4145,7 +4316,7 @@ issues:
   commits: 2
   applies: alone
   needs: []
-  place: 40
+  place: 38
   stack: S3
 - id: flow-CK2.6
   repo: mb-89/se-flow
@@ -4215,7 +4386,7 @@ issues:
   needs:
   - flow-2917
   at_most: true
-  place: 148
+  place: 147
 - id: flow-PS2.11
   repo: mb-89/se-flow
   issue: 2815
@@ -4269,7 +4440,7 @@ issues:
   - src/acts.js
   - src/commands/new.js
   place: 152
-  stack: S6
+  stack: S5
 - id: flow-1820
   repo: mb-89/se-flow
   issue: 1820
@@ -4321,7 +4492,7 @@ issues:
   commits: 4
   applies: alone
   needs: []
-  place: 28
+  place: 27
 - id: flow-2357
   repo: mb-89/se-flow
   issue: 2357
@@ -4342,7 +4513,7 @@ issues:
   commits: 1
   applies: alone
   needs: []
-  place: 108
+  place: 107
 - id: flow-T97
   repo: mb-89/se-flow
   title: Page tests that wait for what happens
@@ -4362,7 +4533,7 @@ issues:
   conflicts:
   - test/page/run.cjs
   place: 154
-  stack: S6
+  stack: S5
 - id: flow-WQ5.2
   repo: mb-89/se-flow
   issue: 2593
@@ -4395,7 +4566,7 @@ issues:
   commits: 1
   applies: alone
   needs: []
-  place: 43
+  place: 41
 - id: flow-WQ5.6
   repo: mb-89/se-flow
   issue: 2597
@@ -4409,7 +4580,7 @@ issues:
   - src/page/cockpit.js
   - src/template/checks.js
   - test/page/run.cjs
-  place: 84
+  place: 82
 - id: flow-2917
   repo: mb-89/se-flow
   issue: 2917
@@ -4422,7 +4593,7 @@ issues:
   conflicts:
   - src/page/repo-setup.js
   - test/copy.test.js
-  place: 83
+  place: 81
 - id: flow-mechanism
   repo: mb-89/se-flow
   title: Build before the bless, on one shared branch
@@ -4451,7 +4622,7 @@ issues:
   commits: 1
   applies: alone
   needs: []
-  place: 24
+  place: 23
 - id: PG14
   issue: 2574
   title: Release confirmation page
@@ -4477,7 +4648,7 @@ issues:
   - ch6/i2/verification.md
   - se/internal/checks/module.yaml
   state: your yes to the design
-  place: 69
+  place: 67
 - id: LN2.9
   issue: 2866
   title: A design names the records it touches
@@ -4493,7 +4664,7 @@ issues:
   conflicts:
   - .flow/flow.html
   state: your yes to the design
-  place: 67
+  place: 65
 - id: PS2.8
   issue: 2644
   title: RAID template
@@ -4506,7 +4677,7 @@ issues:
   conflicts:
   - se/internal/learn/raid_test.go
   state: your yes to the design
-  place: 71
+  place: 69
 - id: SET1.5
   issue: 2768
   title: Item templates through the gate
@@ -4525,7 +4696,7 @@ issues:
   - se/internal/sedoc/testdata/items/Q13.md
   - se/internal/templates/requirement_test.go
   state: your yes to the design
-  place: 73
+  place: 71
 - id: SET1.6
   issue: 2769
   title: Remove PS2's template loader
@@ -4548,7 +4719,7 @@ issues:
   - se/internal/learn/retro/judged.go
   - se/internal/learn/retro/report.go
   state: your yes to the design
-  place: 74
+  place: 72
 - id: MOD1.14
   issue: 2762
   title: Completion of connect values
@@ -4564,7 +4735,7 @@ issues:
   - se/cmd/se/lsp_test.go
   - se/internal/agent/part/lsp.go
   state: your yes to the design
-  place: 68
+  place: 66
 - id: CK2.2
   issue: 2524
   title: Test branch
@@ -4582,7 +4753,7 @@ issues:
   - se/internal/checks/trace/contract_test.go
   - se/tests/cases/RF.yaml
   state: your yes to the result
-  place: 62
+  place: 60
 - id: CK2.4
   issue: 2526
   title: Backlog clip
@@ -4619,7 +4790,7 @@ issues:
   - se/internal/checks/owner.go
   - se/internal/items/requirements.go
   state: your yes to the design
-  place: 64
+  place: 62
 - id: CK2.5
   issue: 2527
   title: Suspects and pruning
@@ -4641,7 +4812,7 @@ issues:
   - se/internal/checks/trace_contract_test.go
   - se/tests/cases/S3.2.yaml
   state: your yes to the design
-  place: 65
+  place: 63
 - id: '3012'
   issue: 3012
   title: What you set in a chat or a project shows in the bar and in the log
@@ -4657,7 +4828,7 @@ issues:
   - cards/unfinished-cases-03.md
   - se/internal/settings/cfg.go
   state: in the backlog
-  place: 60
+  place: 58
 - id: '3011'
   issue: 3011
   title: A function says that it is pure, and SE checks it
@@ -4674,7 +4845,7 @@ issues:
   conflicts:
   - se/internal/process/steps.go
   state: in the backlog
-  place: 59
+  place: 57
 - id: '3006'
   issue: 3006
   title: A join never loses work silently
@@ -4698,7 +4869,7 @@ issues:
   conflicts:
   - se/internal/land/prepush.go
   state: in the backlog
-  place: 55
+  place: 53
 - id: '3007'
   issue: 3007
   title: A hub answers its own version of SE only
@@ -4719,7 +4890,7 @@ issues:
   - se/internal/log/part.go
   - se/internal/log/part_test.go
   state: in the backlog
-  place: 56
+  place: 54
 - id: '3008'
   issue: 3008
   title: You list the requirements by value, kind and phase
@@ -4736,7 +4907,7 @@ issues:
   - ch6/i2/verification.md
   - se/tests/contracts/cases.yaml
   state: in the backlog
-  place: 57
+  place: 55
 - id: '3009'
   issue: 3009
   title: The retro shows what was done twice
@@ -4763,7 +4934,7 @@ issues:
   - se/tests/cases/i2/story-03-continue-a-project.yaml
   - se/tests/stories/smoke_test.go
   state: in the backlog
-  place: 58
+  place: 56
 - id: '3010'
   issue: 3010
   title: The overhaul proposes to drop what nobody uses
@@ -4787,7 +4958,7 @@ issues:
   - se/internal/hub/services.go
   - se/internal/hub/services_test.go
   state: in the backlog
-  place: 61
+  place: 59
 - id: VC2.9
   issue: 3030
   title: Safer push and release
@@ -4867,11 +5038,15 @@ issues:
   - 8260d01e8
   - 2050b9136
   - bb38e1816
-  applies: alone
-  needs: []
+  applies: after others
+  needs:
+  - keep-hand
+  - sentinel
+  tree: 63156ee83b76
+  how: as it stands
   state: your yes to the design
-  place: 5
-  stack: S5
+  place: 142
+  stack: S6
 - id: '3028'
   issue: 3028
   title: No two test homes take one port
@@ -4884,6 +5059,7 @@ issues:
   applies: alone
   needs: []
   tree: 46d2e46ad6e9
+  how: commits
   state: your yes to the design
   place: 1
 - id: dev-hooks
@@ -4947,7 +5123,7 @@ issues:
   - se/internal/resolve/owns_golden_test.go
   - se/internal/testkit/faults/faults.go
   - se/tests/cases/S3.yaml
-  place: 80
+  place: 78
 - id: commit-hook
   title: Git's hook looks at the files of a commit
   note: 'In issue 3030 (VC2.9) in part: main-second has its port.'
@@ -4969,7 +5145,7 @@ issues:
   - se/internal/process/part/sentinel.go
   - se/internal/state/githook.sh
   - se/internal/state/githooks.go
-  place: 78
+  place: 76
 - id: push-looks
   title: A push looks at what each of its commits brings
   commits: 2
@@ -4989,7 +5165,7 @@ issues:
   - se/internal/land/taken_test.go
   - se/internal/state/githook.sh
   - se/internal/state/githooks.go
-  place: 95
+  place: 93
 - id: yes-proof
   title: The prompt for your yes opens to you alone, and an agent pushes no yes that SE does not know
   note: 'In issue 3030 (VC2.9) in part: main-second has its port.'
@@ -5012,7 +5188,7 @@ issues:
   - se/internal/resolve/owns_golden_test.go
   - se/internal/state/verdict.go
   - se/tests/silent.md
-  place: 102
+  place: 101
 - id: no-silent-pass
   title: SE takes no error for a yes
   names:
@@ -5060,7 +5236,7 @@ issues:
   - se/internal/testsel/treetests.go
   - se/internal/testsel/treetests_test.go
   - se/internal/work/state/holds.go
-  place: 92
+  place: 90
 - id: three-repairs
   title: A release stops at each open warning, and the finds in the tests of pages, land and app
   note: 'In issue 3030 (VC2.9) in part: main-second has its port.'
@@ -5088,7 +5264,7 @@ issues:
   - se/internal/release/arrive_test.go
   - se/internal/sedoc/any_test.go
   - se/internal/sedoc/inside.go
-  place: 98
+  place: 97
 - id: nohang
   title: se check ends, and no push passes on a check that got no answer
   names:
@@ -5107,7 +5283,7 @@ issues:
   conflicts:
   - se/internal/checks/run.go
   - se/internal/settings/fresh.go
-  place: 93
+  place: 91
 - id: above-projects
   title: The guard above several projects
   names:
@@ -5146,7 +5322,7 @@ issues:
   - se/cmd/se/worked.go
   - se/cmd/se/worked_test.go
   - se/internal/agent/part/door.go
-  place: 76
+  place: 74
 - id: keep-hand
   title: Text and comments that you wrote by hand stay
   names:
@@ -5177,8 +5353,39 @@ issues:
   applies: alone
   needs: []
   tree: d1dc938c70b7
-  place: 8
-  stack: S5
+  how: branch
+  left_out:
+  - se/internal/atonce/atonce.go
+  - se/internal/atonce/atonce_test.go
+  - se/internal/checks/ripple.go
+  - se/internal/checks/then_test.go
+  - se/internal/items/any_test.go
+  - se/internal/items/requirements.go
+  - se/internal/items/requirements_test.go
+  - se/internal/keep/keep.go
+  - se/internal/keep/keep_test.go
+  - se/internal/keep/tree_test.go
+  - se/internal/keep/yaml.go
+  - se/internal/learn/any_test.go
+  - se/internal/learn/raid.go
+  - se/internal/sedoc/any_test.go
+  - se/internal/sedoc/frontmatter.go
+  - se/internal/sedoc/home.go
+  - se/internal/sedoc/service_test.go
+  - se/internal/settings/any_test.go
+  - se/internal/settings/renew.go
+  - se/internal/settings/renew_test.go
+  - se/internal/state/any_test.go
+  - se/internal/state/change.go
+  - se/internal/state/change_test.go
+  - se/internal/state/handover.go
+  - se/internal/state/handover_test.go
+  - se/internal/state/manifest_test.go
+  - se/internal/state/tree_test.go
+  - se/internal/testkit/wild/wild.go
+  - se/internal/testsel/golang.go
+  place: 7
+  stack: S6
 - id: sentinel
   title: Guard and checks are one module with one name, sentinel, and one list of rules
   names:
@@ -5259,13 +5466,16 @@ issues:
   - b6ea46966
   - d27bffb59
   - d2e8ae25b
-  applies: after others
-  needs:
-  - VC2.9
-  - keep-hand
-  tree: 63156ee83b76
-  place: 142
-  stack: S5
+  applies: by hand
+  needs: []
+  conflicts:
+  - se/internal/guard/place.go
+  - se/internal/guard/where_test.go
+  - se/internal/process/guards/line/git.go
+  - se/internal/process/guards/line/read.go
+  - se/internal/process/guards/shell/lex.go
+  place: 94
+  stack: S6
 - id: declared-reads
   title: A module reaches only what its manifest names
   commits: 11
@@ -5313,7 +5523,7 @@ issues:
   - se/tests/contracts/check.go
   - se/tests/contracts/gen.go
   - se/tests/contracts/source_test.go
-  place: 79
+  place: 77
 - id: fewer-reads
   title: Release in the background goes, and one helper lists the files of the tree
   names:
@@ -5351,7 +5561,7 @@ issues:
   - se/internal/testsel/rannothing.go
   - se/internal/testsel/treetests.go
   - se/tests/silent.md
-  place: 82
+  place: 80
 - id: slow-laptop
   title: A slow laptop waits less, and a push asks go which packages there are
   names:
@@ -5376,7 +5586,7 @@ issues:
   - se/internal/release/arrive_test.go
   - se/internal/testkit/faults/faults.go
   - se/internal/testsel/faults_test.go
-  place: 97
+  place: 96
 - id: one-look
   title: A run of tests looks at the working tree once, and a release looks at each file anew
   commits: 6
@@ -5397,7 +5607,7 @@ issues:
   - se/internal/testsel/listkept.go
   - se/internal/testsel/sure_test.go
   - se/tests/silent.md
-  place: 94
+  place: 92
 - id: speed
   title: 'What a day costs: fewer programs, reads and asks'
   names:
@@ -5505,7 +5715,115 @@ issues:
   applies: alone
   needs: []
   tree: 845a414a9eb0
-  place: 10
+  how: branch
+  left_out:
+  - .github/checks.yaml
+  - .github/workflows/check.yml
+  - .github/workflows/windows-try.yml
+  - prelim/overhaul-2/gone.md
+  - se/cmd/se/costs_real_test.go
+  - se/cmd/se/overhaul_test.go
+  - se/internal/agent/part/band.go
+  - se/internal/agent/part/door.go
+  - se/internal/agent/part/notes.go
+  - se/internal/agent/part/notes_test.go
+  - se/internal/agent/part/part.go
+  - se/internal/checks/askowner_test.go
+  - se/internal/checks/owner.go
+  - se/internal/checks/owner_test.go
+  - se/internal/cli/line.go
+  - se/internal/cli/line_test.go
+  - se/internal/components/components.go
+  - se/internal/components/components_test.go
+  - se/internal/components/editable.go
+  - se/internal/components/values.go
+  - se/internal/guard/blocklist_test.go
+  - se/internal/guard/scratch_test.go
+  - se/internal/guard/send_test.go
+  - se/internal/guard/verdict_test.go
+  - se/internal/hub/forward_test.go
+  - se/internal/hub/supervise.go
+  - se/internal/install/editable.go
+  - se/internal/install/editable_test.go
+  - se/internal/io/files/memory_test.go
+  - se/internal/io/files/number.go
+  - se/internal/io/releases/due.go
+  - se/internal/io/releases/next.go
+  - se/internal/io/still.go
+  - se/internal/io/vcs/address_test.go
+  - se/internal/io/vcs/follow.go
+  - se/internal/io/vcs/follow_test.go
+  - se/internal/io/vcs/history.go
+  - se/internal/io/vcs/joins.go
+  - se/internal/io/vcs/kept.go
+  - se/internal/io/vcs/object.go
+  - se/internal/io/vcs/object_test.go
+  - se/internal/io/vcs/outgoing.go
+  - se/internal/io/vcs/over.go
+  - se/internal/io/vcs/over_test.go
+  - se/internal/io/vcs/plain.go
+  - se/internal/io/vcs/pushaddresses_test.go
+  - se/internal/io/vcs/real.go
+  - se/internal/io/vcs/remembered.go
+  - se/internal/io/vcs/remembered_test.go
+  - se/internal/io/vcs/shared.go
+  - se/internal/items/findings.go
+  - se/internal/items/template_test.go
+  - se/internal/items/watch.go
+  - se/internal/land/dev.go
+  - se/internal/land/due_test.go
+  - se/internal/land/prepush.go
+  - se/internal/land/prepush_test.go
+  - se/internal/land/publish.go
+  - se/internal/land/refuse_test.go
+  - se/internal/land/tree.go
+  - se/internal/land/version.go
+  - se/internal/module/world/world.go
+  - se/internal/pages/forms/obs.go
+  - se/internal/pages/forms/part.go
+  - se/internal/pages/forms/part_test.go
+  - se/internal/process/part/part.go
+  - se/internal/process/part/sentinel.go
+  - se/internal/process/part/sentinel_test.go
+  - se/internal/resolve/manifest_test.go
+  - se/internal/sedoc/items.go
+  - se/internal/settings/resolve.go
+  - se/internal/testkit/parts/cmd/main.go
+  - se/internal/testkit/parts/parts.go
+  - se/internal/testkit/parts/parts_test.go
+  - se/internal/testkit/real/agent.go
+  - se/internal/testkit/real/cpu_linux.go
+  - se/internal/testkit/real/locks.go
+  - se/internal/testkit/real/locks_test.go
+  - se/internal/testkit/real/named/named.go
+  - se/internal/testkit/real/named/named_test.go
+  - se/internal/testkit/real/setup.go
+  - se/internal/testsel/flags.go
+  - se/internal/testsel/flags_test.go
+  - se/internal/testsel/golang.go
+  - se/internal/testsel/golisted.go
+  - se/internal/testsel/golisted_real_test.go
+  - se/internal/testsel/golisted_test.go
+  - se/internal/testsel/green_test.go
+  - se/internal/testsel/leg_test.go
+  - se/internal/testsel/list.go
+  - se/internal/testsel/list_test.go
+  - se/internal/testsel/listkept.go
+  - se/internal/testsel/preview.go
+  - se/internal/testsel/select.go
+  - se/internal/testsel/testsel.go
+  - se/internal/testsel/tools.go
+  - se/internal/testsel/traced.go
+  - se/internal/testsel/treetests.go
+  - se/internal/testsel/truth_test.go
+  - se/internal/toolfile/run_test.go
+  - se/internal/work/queue_test.go
+  - se/internal/work/state/ingit.go
+  - se/internal/work/state/ingitlist_test.go
+  - se/tests/cases/RF.yaml
+  - se/tests/paid_test.go
+  - se/tests/workflows_test.go
+  place: 9
 - id: no-history
   title: SE reads no Git history by itself
   names:
@@ -5540,7 +5858,7 @@ issues:
   - se/internal/testsel/results.go
   - se/internal/testsel/traced.go
   - se/internal/testsel/traced_test.go
-  place: 91
+  place: 89
 - id: big-files
   title: A commit and a push of a large file stop
   names:
@@ -5567,7 +5885,7 @@ issues:
   - se/internal/guard/forms_test.go
   - se/internal/process/part/sentinel.go
   - se/internal/testsel/green.go
-  place: 77
+  place: 75
 - id: go-test
   title: A go test by hand is refused with the ready line
   names:
@@ -5582,7 +5900,7 @@ issues:
   conflicts:
   - se/internal/agent/agents/se.md
   - se/internal/testsel/testsel.go
-  place: 86
+  place: 84
 - id: looks
   title: Looks only from stories to use cases, requirements and their tests
   names:
@@ -5599,7 +5917,7 @@ issues:
   conflicts:
   - requirements/F22.md
   - requirements/F54.md
-  place: 90
+  place: 88
 - id: settings-command
   title: One command for the settings
   names:
@@ -5617,7 +5935,7 @@ issues:
   conflicts:
   - ch6/i2/trace65.json
   - requirements/Q17.md
-  place: 96
+  place: 95
 - id: owner-texts
   title: The remedies for the person say what they type
   names:
@@ -5635,7 +5953,25 @@ issues:
   applies: alone
   needs: []
   tree: 6c9b60ac6876
-  place: 9
+  how: branch
+  left_out:
+  - se/internal/agent/agents/se.md
+  - se/internal/app/terminal_test.go
+  - se/internal/checks/big.go
+  - se/internal/checks/big_test.go
+  - se/internal/checks/check.go
+  - se/internal/checks/ends_test.go
+  - se/internal/checks/existing_test.go
+  - se/internal/checks/rules.go
+  - se/internal/land/version.go
+  - se/internal/settings/chat_test.go
+  - se/process/pages/process/process.go
+  - se/tests/cases/C21.yaml
+  - se/tests/cases/i2/story-03-continue-a-project.yaml
+  - se/tests/stories/walks/story-02-start-a-project.yaml
+  - se/tests/stories/walks/story-03-continue-a-project.yaml
+  - se/tests/stories/walks/story-04-work-on-a-foreign-project.yaml
+  place: 8
 - id: faults-seen
   title: SE says which fault it met
   commits: 4
@@ -5678,7 +6014,7 @@ issues:
   - se/internal/state/change.go
   - se/tests/cases/RF.yaml
   - se/tests/contracts/cases.yaml
-  place: 81
+  place: 79
 - id: form-phone
   title: A form fits on a phone
   commits: 5
@@ -5692,7 +6028,7 @@ issues:
   needs: []
   conflicts:
   - se/internal/keep/yaml.go
-  place: 85
+  place: 83
 - id: less-tests
   title: Less test code for the same checks
   names:
@@ -5741,7 +6077,7 @@ issues:
   conflicts:
   - se/internal/install/install.go
   - se/internal/runme/runme_test.go
-  place: 89
+  place: 87
 - id: untested
   title: Tests name the requirements that they verify
   commits: 2
@@ -5756,7 +6092,7 @@ issues:
   - se/internal/toolfile/load_test.go
   - se/internal/toolfile/run_test.go
   - tools/call-listener/tee_test.go
-  place: 100
+  place: 99
 - id: unfinished
   title: 'What is begun and not done: cases, functions and texts'
   names:
@@ -5835,7 +6171,7 @@ issues:
   needs: []
   conflicts:
   - se/tests/cases/i2/story-07-se-learns-from-its-own-work.yaml
-  place: 99
+  place: 98
 - id: contests
   title: 'The winners of the contests: small names leave the large packages, and a smaller repository'
   names:
@@ -5912,7 +6248,98 @@ issues:
   applies: alone
   needs: []
   tree: 9247be247711
-  place: 7
+  how: branch
+  left_out:
+  - .github/checks.yaml
+  - cards/size.md
+  - ch6/i2/contracts.md
+  - ch6/i2/packages.md
+  - ch6/i2/test_trace.py
+  - ch6/i2/trace.py
+  - prelim/design-input/TF2.md
+  - prelim/overhaul-2/baseline.md
+  - prelim/overhaul-2/gone.md
+  - prelim/overhaul-2/reach.go.txt
+  - prelim/overhaul-2/size.md
+  - se/cmd/se/testdata/unreached.counts
+  - se/internal/agent/agentname/name.go
+  - se/internal/api/phrase/phrase.go
+  - se/internal/app/above_test.go
+  - se/internal/app/githook.go
+  - se/internal/app/review_test.go
+  - se/internal/checks/check_test.go
+  - se/internal/checks/cost.go
+  - se/internal/checks/formats.go
+  - se/internal/checks/olds_test.go
+  - se/internal/checks/own_test.go
+  - se/internal/checks/trace_contract_test.go
+  - se/internal/cli/above.go
+  - se/internal/cli/gone.go
+  - se/internal/cli/gone_test.go
+  - se/internal/io/vcs/fakegit_test.go
+  - se/internal/io/vcs/gitwords/common.go
+  - se/internal/io/vcs/gitwords/words.go
+  - se/internal/io/vcs/hooks.go
+  - se/internal/io/vcs/nogit_test.go
+  - se/internal/io/vcs/objects.go
+  - se/internal/io/vcs/outgoing.go
+  - se/internal/io/vcs/real.go
+  - se/internal/keep/keep.go
+  - se/internal/keep/tree_test.go
+  - se/internal/land/confirm.go
+  - se/internal/land/dev.go
+  - se/internal/land/prepush.go
+  - se/internal/land/prepush_test.go
+  - se/internal/land/publish.go
+  - se/internal/land/release.go
+  - se/internal/land/send.go
+  - se/internal/land/version.go
+  - se/internal/learn/raid.go
+  - se/internal/learn/raid_test.go
+  - se/internal/learn/retro.go
+  - se/internal/learn/retro/judged.go
+  - se/internal/process/part/steps.go
+  - se/internal/process/processname/name.go
+  - se/internal/release/place.go
+  - se/internal/resolve/spelling/closest.go
+  - se/internal/resolve/spelling/closest_test.go
+  - se/internal/sentinel/acts.go
+  - se/internal/sentinel/contract_test.go
+  - se/internal/sentinel/name.go
+  - se/internal/sentinel/part/sentinel.go
+  - se/internal/sentinel/rung.go
+  - se/internal/sentinel/send.go
+  - se/internal/sentinel/sentinelname/name.go
+  - se/internal/sentinel/shell/card.go
+  - se/internal/sentinel/together_test.go
+  - se/internal/settings/levels.go
+  - se/internal/state/any_test.go
+  - se/internal/state/docs.go
+  - se/internal/state/new_test.go
+  - se/internal/state/trace.go
+  - se/internal/tally/contract_test.go
+  - se/internal/tally/findings_test.go
+  - se/internal/tally/tally.go
+  - se/internal/testkit/hubkit/hubkit_test.go
+  - se/internal/testkit/outputs/blessed.go
+  - se/internal/toolfile/load.go
+  - se/internal/toolfile/load_test.go
+  - se/internal/vc/ask.go
+  - se/internal/work/onething.go
+  - se/internal/work/onething_test.go
+  - se/internal/work/state/frontmatter.go
+  - se/internal/work/state/frontmatter_test.go
+  - se/internal/work/state/verdict.go
+  - se/process/pages/docs/docs.go
+  - se/process/pages/process/process.go
+  - se/tests/cases/RF.yaml
+  - se/tests/cases/RQ.yaml
+  - se/tests/cases/i2/integration.yaml
+  - se/tests/cases/i2/story-03.2-feed-forward-a-late-idea.yaml
+  - se/tests/contracts/cases.yaml
+  - se/tests/modules/testdata/between.yaml
+  - se/tests/stories/walks/story-03.2-feed-forward-a-late-idea.yaml
+  place: 6
 - id: win-finds
   title: What the Windows run found
   commits: 11
@@ -5932,7 +6359,7 @@ issues:
   needs: []
   conflicts:
   - se/internal/settings/components_test.go
-  place: 101
+  place: 100
 - id: keeper
   title: Repairs at the joins of the trial branch
   takes:
@@ -5979,7 +6406,7 @@ issues:
   - se/internal/learn/livetests_test.go
   - se/internal/sedoc/move_test.go
   - se/internal/state/renew_test.go
-  place: 88
+  place: 86
 - id: CK2.3
   issue: 2525
   title: The trace says what serves only one requirement, and what nothing needs
@@ -6008,7 +6435,7 @@ issues:
   conflicts:
   - se/internal/checks/graphrules_test.go
   state: closed
-  place: 63
+  place: 61
 joins:
 - is: The tests of the project version (IN1.6) read the version of the template pugh, and the live tests have a made-up version
   instead_of: the numbers of today, which each new version breaks
@@ -6029,18 +6456,38 @@ joins:
 since:
   mb-89/SE:
     new branches:
+    - MOD1.12-on-main
+    - MOD1.15-on-main
+    - branch-judgement
+    - check-time
     - contest-next
+    - features-back
+    - obs-draws
     - ovh-agent-1-a
     - ovh-agent-1-b
+    - ovh-circle
+    - ovh-git-door-1-a
+    - ovh-git-door-1-b
+    - ovh-git-door-1-c
+    - ovh-land-1-a
+    - ovh-land-1-b
+    - ovh-sentinel-1-a
+    - ovh-sentinel-1-b
+    - ovh-sentinel-1-c
     - ovh-state-1-a
     - ovh-state-1-b
     - ovh-testsel-1-a
     - ovh-testsel-1-b
     - ovh-testsel-1-c
     - ovh-work-1-b
+    - release-no-red
+    - web-server
+    - what-we-lose
     branches that moved:
     - contest-wins
+    - day-rig
     - dev-next
+    - lector
     - main-second
     - overhaul-2
     - ovh-checks-1-a
@@ -6050,6 +6497,8 @@ since:
     - ovh-doors-1-c
     - ovh-learn-1-a
     - ovh-work-1-a
+    - push-cost
+    - walk-over
     - way-to-main
   mb-89/se-flow:
     new branches:
@@ -6079,13 +6528,13 @@ stacks:
   - TL2.2
   - TL2.3
   S5:
-  - VC2.9
-  - keep-hand
-  - sentinel
-  S6:
   - flow-1817
   - flow-47
   - flow-T97
+  S6:
+  - keep-hand
+  - sentinel
+  - VC2.9
   S7:
   - '2990'
   - '2993'
@@ -6093,16 +6542,14 @@ stacks:
   - '2359'
   S8:
   - PS3.4
-  - LN2.7
   - LN1.5
+  - LN2.7
   - WQ4.4
   - PS3.8
   S9:
   - PS5.1
   - PS5.2
   - PS5.3
-  - PS5.5
-  - TPL1.34
   - PS5.4
   - '2985'
 order:
@@ -6110,7 +6557,6 @@ order:
 - CI1.6
 - CK5.7
 - PS7.1
-- VC2.9
 - cd-guard
 - contests
 - keep-hand
@@ -6143,7 +6589,6 @@ order:
 - '2989'
 - '2990'
 - LN2.13
-- PS2.12
 - AB5.6
 - flow-52
 - '2382'
@@ -6201,6 +6646,7 @@ order:
 - nohang
 - one-look
 - push-looks
+- sentinel
 - settings-command
 - slow-laptop
 - three-repairs
@@ -6208,9 +6654,9 @@ order:
 - untested
 - win-finds
 - yes-proof
+- LN1.5
 - CK2.1
 - HUB1.8
-- MOD1.9
 - '2962'
 - MSG2
 - flow-2357
@@ -6227,6 +6673,7 @@ order:
 - RG1.8
 - MOD1.12
 - '2368'
+- PS2.12
 - flow-PS2.11
 - HUB1.6
 - MOD2
@@ -6247,13 +6694,13 @@ order:
 - flow-1820
 - MOD1.15
 - PS5.2
-- sentinel
+- VC2.9
 - TL2.3
 - LN2.7
-- LN1.5
 - WQ4.4
 - PS3.8
 - flow-PG7
+- MOD1.9
 - flow-51
 - '2979'
 - '2359'
@@ -6262,23 +6709,23 @@ order:
 - flow-T97
 - PS5.3
 - flow-CK2.6
-- PS5.5
-- TPL1.34
 - PS5.4
 - '2985'
+- PS5.5
+- TPL1.34
 numbers:
   issues: 161
-  alone, built and tested: 22
-  alone, but red: 2
-  alone, not tested on this main: 37
-  after others, built and tested: 3
-  after others, but red: 8
-  after others, not tested on this main: 7
-  a conflict to solve by hand: 82
-  'of these, with files in conflict: at most three': 49
-  where only an upper bound of the needs is known: 9
+  alone, built and tested: 38
+  alone, but red: 4
+  alone, not tested on this main: 36
+  after others, built and tested: 1
+  after others, but red: 6
+  after others, not tested on this main: 10
+  a conflict to solve by hand: 85
+  'of these, with files in conflict: at most three': 51
+  where only an upper bound of the needs is known: 11
   stacks: 9
-  issues in the biggest stack: 7
+  issues in the biggest stack: 5
   decisions: 528
   decisions that somebody sees: 331
   decisions that touch a word of the owner: 84
@@ -6839,11 +7286,8 @@ frees:
   - 2962
   - 2985
   2519:
-  - 2518
   - 2712
   - 2718
-  - 2962
-  - 2985
   2524:
   - 2526
   - 2527
@@ -6870,7 +7314,6 @@ frees:
   - 2913
   2617:
   - 2541
-  - 2610
   - 2730
   - 2902
   2626:
@@ -6953,11 +7396,7 @@ frees:
   2711:
   - 2718
   2712:
-  - 2518
-  - 2519
   - 2718
-  - 2962
-  - 2985
   2714:
   - 2718
   2717:
