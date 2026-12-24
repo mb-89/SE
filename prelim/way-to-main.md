@@ -42,7 +42,7 @@ Each goes over as soon as you bless its design.
 | #2510 PS3.3 | Tracked pre-push hook | by hand: 1 file collides | - | #2511 unclear | 3 | 3 |
 | #2626 TL2.1 | Call listener as a side tool | alone; 98 tests green | - | - | 2 | 3 |
 | #2643 PS2.7 | Requirement template | alone; does not build | - | #2558 left over | 2 | 2 |
-| #2902 WQ4.4 | A push to a public host is always checked | after others; 3 red tests | #2610 (no yes yet), #2617 (no yes yet) | #2510 needed | 2 | 7 |
+| #2902 WQ4.4 | A push to a public host is always checked | after others; 3 red tests (its note in the yaml says why) | #2610 (no yes yet), #2617 (no yes yet) | #2510 needed | 2 | 7 |
 | #2644 PS2.8 | RAID template | by hand: 1 file collides | - | - | 2 | 1 |
 | #2527 CK2.5 | Suspects and pruning | by hand: 6 files collide | - | #2524 needed | 2 | 2 |
 | #2917 CP1.14 | A red run on main reaches the person | alone; 283 tests green | - | - | 1 | 1 |
@@ -196,7 +196,7 @@ Look whether something of it is left.
 | Piece | What | Goes over | Needs | Links on GitHub | Frees | Commits |
 | --- | --- | --- | --- | --- | --- | --- |
 | #2525 CK2.3 | The trace says what serves only one requirement, and what nothing needs | by hand: 1 file collides | - | - | - | 8 |
-| #2542 CK6.1 | Language server | by hand: 3 files collide | - | - | - | 1 |
+| #2542 CK6.1 | Language server | by hand: 3 files collide (its note in the yaml says why) | - | - | - | 1 |
 
 ## Does not go over (1)
 

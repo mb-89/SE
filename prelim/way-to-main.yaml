@@ -2717,8 +2717,11 @@ issues:
   decisions:
   - is: 'The build goes in before the owner blessed the design of #2902'
     instead_of: waiting
-  note: 'On main the test TestGuardPushTag is red: the guard cannot read the private list there, so it stops pushes that may go. An agent has
-    to look at that.'
+  note: 'The three red tests on main are lists and one test world, and no fault of the program. TestGuardPushTag came into main after this work
+    was built: it asks only about the push of a tag and switches the other rules off, but not yet the new rule private.send, which finds no private
+    list and no Git in that sealed test. Repair: private.send in the list of the rules that it switches off. The other two: private in the packages
+    of the command hook (pending.yaml), and one function less without a caller (unreached.yaml). prelim/WQ4.4-on-main.patch has all three, with
+    these tests green. The other tests of the piece ran without the patch: 389 passed.'
   tried:
     tree: ea8f3841a6fd
     build: ok

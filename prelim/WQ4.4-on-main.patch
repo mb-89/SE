@@ -1,0 +1,38 @@
+diff --git a/se/cmd/se/testdata/unreached.yaml b/se/cmd/se/testdata/unreached.yaml
+index 9e8b5b29f..e10aa6b68 100644
+--- a/se/cmd/se/testdata/unreached.yaml
++++ b/se/cmd/se/testdata/unreached.yaml
+@@ -67,6 +67,7 @@ waiting:
+       - internal/hub.Claims.Release
+       - internal/hub.Claims.Watch
+   - {card: "CK6.1 #2542", more: -1}
++  - {card: "WQ4.4 #2902", more: -1}
+   - {card: "ST1.7 #2500", parts: [internal/hub.VersionOf, internal/settings.Pin]}
+   - card: "IT1.6 #2655"
+     parts:
+diff --git a/se/internal/app/testdata/pending.yaml b/se/internal/app/testdata/pending.yaml
+index 7a657216f..3c342f538 100644
+--- a/se/internal/app/testdata/pending.yaml
++++ b/se/internal/app/testdata/pending.yaml
+@@ -8,7 +8,7 @@ most: 27
+ pending:
+   - card: "MOD1.12 #2760" # the hook door
+     commands: [hook]
+-    packages: [checks, guard, learn, process/guards/line, release, state, testsel]
++    packages: [checks, guard, learn, private, process/guards/line, release, state, testsel]
+   - card: "MOD2 #2863" # they act on the folder, the chat or the terminal of the caller (cli.Here); a module has none of the three
+     commands: [new, push, release, retro]
+     packages: [checks, land, learn, process, state]
+diff --git a/se/internal/guard/calls_test.go b/se/internal/guard/calls_test.go
+index 4271196d4..1b04a8155 100644
+--- a/se/internal/guard/calls_test.go
++++ b/se/internal/guard/calls_test.go
+@@ -804,7 +804,7 @@ func TestGuardPushTag(t *testing.T) {
+ 	} {
+ 		for _, lvl := range []string{"block", "warn"} {
+ 			tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
+-			_ = tree.Seed("se.yaml", []byte(level("process", "git.push-release", lvl, "git.force-push", "off", "git.dev-branch", "off", "shell.nested", "off")))
++			_ = tree.Seed("se.yaml", []byte(level("process", "git.push-release", lvl, "git.force-push", "off", "git.dev-branch", "off", "shell.nested", "off", "private.send", "off")))
+ 			g := vcs.NewFake(tree)
+ 			g.Init("main")
+ 			if _, err := g.CommitAll("first", true); err != nil {

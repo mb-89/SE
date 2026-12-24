@@ -534,7 +534,7 @@ def table(d):
         out += [f'## {title} ({len(rows)})', '', *([says, ''] if says else []), '| Piece | What | Goes over | Needs | Links on GitHub | Frees | Commits |', '| --- | --- | --- | --- | --- | --- | --- |']
         for e in rows:
             name = f"#{e['issue']} {e['id']}" if e.get('issue') and str(e['issue']) != e['id'] else word[e['id']]
-            out.append(f"| {name} | {e['title'].replace('|', '/')} | {how(e)} | {needs(e)} | {'all templates' if e['id'] == 'TPL1' else '<br>'.join('#%s %s' % (l['on'], l['holds']) for l in e.get('links', [])[:6]) or '-'} | {free(e) or '-'} | {e['commits']} |")
+            out.append(f"| {name} | {e['title'].replace('|', '/')} | {how(e)}{' (its note in the yaml says why)' if e.get('note') and (e.get('tried') or {}).get('fail') else ''} | {needs(e)} | {'all templates' if e['id'] == 'TPL1' else '<br>'.join('#%s %s' % (l['on'], l['holds']) for l in e.get('links', [])[:6]) or '-'} | {free(e) or '-'} | {e['commits']} |")
         out.append('')
     kept = [e for e in d['issues'] if e.get('stays_out')]
     if kept:
