@@ -42,7 +42,7 @@ type Module struct {
 	Files sio.Files   // the working tree: the input files of the steps, and the items that the person marks (Backlog)
 	// Folder is the base name of the repository's top folder: the name of a foreign project (WQ1.6).
 	Folder string
-	// Queue reads the person's queue; nil: not  It is one read of a small file (savedQueue).
+	// Queue reads the person's queue; nil: not known. It is one read of a small file (savedQueue).
 	Queue func() Waiting
 	// Behind gives what the remote's default branch had more at the last fetch; nil: not asked.
 	Behind func() (string, error)
