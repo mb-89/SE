@@ -14,13 +14,6 @@
   "Why": ""
  },
  {
-  "Key": "guard.acts.flow",
-  "Value": "block",
-  "Source": "default",
-  "By": "se",
-  "Why": ""
- },
- {
   "Key": "guard.acts.reserved",
   "Value": "block",
   "Source": "default",
