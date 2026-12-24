@@ -157,6 +157,6 @@ func TestPublishWithAFault(t *testing.T) {
 			if lacks := all(); lacks != "" || s.bare.Tags["v0.1.0"] == "" || len(s.bare.Tags) != 1 {
 				t.Errorf("%s failed: after the next release a place lacks %q, the remote has the tags %v: %+v", d.Last, lacks, s.bare.Tags, a)
 			}
-		}, inLand)
+		}, inLand, inTests)
 	}
 }

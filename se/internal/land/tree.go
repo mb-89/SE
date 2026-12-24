@@ -15,7 +15,7 @@ import (
 	"se/internal/io/vcs"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/state"
-	"se/internal/testsel"
+	"se/internal/testsel/words"
 )
 
 // A push and a release check a merged tree in the person's own working tree. Each can be ended at any moment, so the
@@ -148,7 +148,7 @@ func putBack(x sio.IO, again string) (told string, left []cli.Note, no *cli.Answ
 				return refuse(cli.Fail(errid.VcGit, "cannot list the local changes ("+gitwords.Line(err)+")", again))
 			}
 			if len(gone) > 0 {
-				left = append(left, cli.Note{Cause: testsel.Brief(gone) + " had uncommitted changes that this folder does not show, nor a stash that SE made here",
+				left = append(left, cli.Note{Cause: words.Brief(gone) + " had uncommitted changes that this folder does not show, nor a stash that SE made here",
 					Remedy: "git stash list, when you miss them"})
 			}
 		}
@@ -185,9 +185,9 @@ func backWith(x sio.IO, u state.UnderWay, again string) (left []cli.Note, no *cl
 	}
 	keep := func() {
 		if id, err := x.VCS.Commit("changed while "+again+" ran", nil, dirty); err != nil {
-			left = append(left, cli.Note{Cause: testsel.Brief(dirty) + " changed while the push ran, and no commit holds that change (" + gitwords.Line(err) + ")", Remedy: "look at them with git status"})
+			left = append(left, cli.Note{Cause: words.Brief(dirty) + " changed while the push ran, and no commit holds that change (" + gitwords.Line(err) + ")", Remedy: "look at them with git status"})
 		} else {
-			left = append(left, cli.Note{Cause: testsel.Brief(dirty) + " changed while the push ran; the tree is as before it, and the commit " + id[:7] + " holds that change",
+			left = append(left, cli.Note{Cause: words.Brief(dirty) + " changed while the push ran; the tree is as before it, and the commit " + id[:7] + " holds that change",
 				Remedy: "git show " + id[:7] + ", and git checkout " + id[:7] + " -- <file> to take a file from it"})
 		}
 	}

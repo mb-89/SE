@@ -28,7 +28,7 @@ type Doors struct {
 	seen []string   // the calls so far
 	asks []string   // what they asked, each with its arguments
 	ask  string     // each call that asks this fails (Lasting)
-	in   string     // a package: line has the line of it that each call comes from, "" for none
+	in   []string   // packages: line has the line of one of them that each call comes from, "" for none
 	line []string
 	Last string // the call that failed
 }
@@ -54,14 +54,14 @@ func (d *Doors) fails(name string, of ...string) error {
 }
 
 // caller gives the innermost line of the package in that waits for this call.
-func caller(in string) string {
-	if in == "" {
+func caller(in []string) string {
+	if len(in) == 0 {
 		return ""
 	}
 	pcs := make([]uintptr, 64)
 	for frames := runtime.CallersFrames(pcs[:runtime.Callers(3, pcs)]); ; {
 		f, more := frames.Next()
-		if strings.HasPrefix(f.Function, in+".") && !strings.HasSuffix(f.File, "_test.go") {
+		if slices.ContainsFunc(in, func(p string) bool { return strings.HasPrefix(f.Function, p+".") }) && !strings.HasSuffix(f.File, "_test.go") {
 			return fmt.Sprint(f.File, ":", f.Line)
 		}
 		if !more {
@@ -94,11 +94,11 @@ func (d *Doors) Wrap(x sio.IO) sio.IO {
 
 // Each runs the command with no fault, and then once for each call that it makes, with that call failing. Every run needs
 // a world of its own: some run at once. That takes time, so a run without SE_REAL=1 takes the last call of each kind only. With the
-// package in, "se/internal/land" say, it takes the last call that each line of that package waits for too, and no more with SE_REAL=1.
+// packages in, "se/internal/land" say, it takes the last call that each line of them waits for too, and no more with SE_REAL=1.
 // Each run is a test of its own, which closes its world at its end: a hundred open hubs take gigabytes.
 func Each(t *testing.T, run func(t *testing.T, d *Doors), in ...string) {
 	t.Helper()
-	good := Doors{in: strings.Join(in, "")}
+	good := Doors{in: in}
 	run(t, &good)
 	if len(good.seen) < 2 {
 		t.Fatal("the command makes one call at most: it does not use these doors")
