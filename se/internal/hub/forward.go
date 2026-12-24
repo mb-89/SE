@@ -46,6 +46,20 @@ func (s *forwards) reset(name string) {
 	}
 }
 
+// await waits until the parts of each program started in the workspace ws, at most for most: a program that just came says hello before that.
+func (s *forwards) await(ws string, most time.Duration) {
+	var wg sync.WaitGroup
+	for _, f := range s.all() {
+		f.mu.Lock()
+		o, open := f.wss[ws]
+		f.mu.Unlock()
+		if open && most > 0 {
+			wg.Go(func() { _, _ = f.conn.Request(module.WorkspacesSubject, mustJSON(o), most) })
+		}
+	}
+	wg.Wait()
+}
+
 // serves gives the component that answers name in the workspace ws, "" for none of them.
 func (s *forwards) serves(ws, name string) string {
 	for _, f := range s.all() {

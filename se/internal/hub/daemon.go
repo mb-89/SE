@@ -212,6 +212,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 			// The parts of the module host write most values. A call waits for them, and a read of a value does not: a client
 			// that came first after a start would read the defaults.
 			sup.Await(module.HostName, hostUpWait, waitIn(ask))
+			fwd.await(readRegister(ask).Workspace, min(waitIn(ask), module.HostWait))
 		}
 		return reply
 	}); err != nil {

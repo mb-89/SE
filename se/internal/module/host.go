@@ -295,7 +295,7 @@ func (r *remote) each(start func(top string, h sio.Hub) func()) {
 		behind(func() { r.start(w) })
 	}
 	r.once.Do(func() {
-		_, _ = r.l.Subscribe(WorkspacesSubject, func(b []byte) []byte {
+		_, _ = SubscribeEach(r.l, WorkspacesSubject, func(b []byte) []byte {
 			var o Opened
 			if json.Unmarshal(b, &o) == nil {
 				r.opened(o)
