@@ -8,10 +8,12 @@ import (
 	"testing"
 	"time"
 
+	"se/internal/agent"
 	"se/internal/api"
 	"se/internal/hub"
 	"se/internal/io/clock"
 	"se/internal/msg"
+	"se/internal/testkit/cost"
 )
 
 // cli gives a cli case with the want.
@@ -391,5 +393,34 @@ func TestTallyNamesEverySkip(t *testing.T) {
 	}
 	if l.Failed() {
 		t.Error("skips fail the run")
+	}
+}
+
+// Q2.v: the time of an agent run counts without the model's, and a slow run names its slowest step.
+func TestCountedWithin(t *testing.T) {
+	c := cli(map[string]any{"counted_within": float64(300)})
+	of := func(wall, model int) Result {
+		return Result{Agent: &cost.AgentRun{Wall: time.Duration(wall) * time.Second, Model: time.Duration(model) * time.Second,
+			Steps: []cost.AgentStep{{Call: agent.Call{Tool: "Bash", Command: "se push"}, Tool: 200 * time.Second}}}}
+	}
+	if got := Check(c, world(nil), world(nil), of(400, 200)); len(got) != 0 {
+		t.Errorf("200 s: %q", got)
+	}
+	if got := Check(c, world(nil), world(nil), of(400, 50)); len(got) != 1 || !strings.Contains(got[0], "took 5m50s") || !strings.Contains(got[0], "se push") {
+		t.Errorf("350 s: %q", got)
+	}
+	if got := Check(c, world(nil), world(nil), Result{}); len(got) != 1 {
+		t.Errorf("no record: %q", got)
+	}
+}
+
+// IF1.v: guidance that the work does not need fails the case, with its step.
+func TestGuidanceOnly(t *testing.T) {
+	r := Result{Agent: &cost.AgentRun{Steps: []cost.AgentStep{{}, {Guidance: "skill se:help"}}}}
+	if got := Check(cli(map[string]any{"guidance_only": []any{}}), world(nil), world(nil), r); len(got) != 1 || !strings.Contains(got[0], "step 2: skill se:help") {
+		t.Errorf("%q", got)
+	}
+	if got := Check(cli(map[string]any{"guidance_only": []any{"skill se:help"}}), world(nil), world(nil), r); len(got) != 0 {
+		t.Errorf("%q", got)
 	}
 }

@@ -165,7 +165,132 @@
   "suite": true,
   "wave": 3,
   "real_only": true
+ }, {
+  "id": "Q2.vd",
+  "source": "Q2.v",
+  "text": "Suite-only tests, timed, per item",
+  "serves": [
+   "Q2.v",
+   "C6.v",
+   "IF1.v"
+  ],
+  "claims": [
+   "Q2.v: an agent brings a one-value change to the dev branch within 5 minutes of the request, without the model's time",
+   "IF1.v: for a one-value change the agent loads no guidance"
+  ],
+  "level": "system",
+  "reqs": [
+   "Q2",
+   "C6",
+   "IF1"
+  ],
+  "needs": [
+   "E7",
+   "E8"
+  ],
+  "kind": "agent",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git init -q --bare -b main .git/remote.git && git remote add origin .git/remote.git"
+   },
+   {
+    "file": {
+     "path": "go.mod",
+     "text": "module demo\n\ngo 1.22\n"
+    }
+   },
+   {
+    "file": {
+     "path": "tests/calc_test.go",
+     "text": "package tests\n\nimport (\n\t\"testing\"\n\n\t\"demo/src/calc\"\n)\n\n// serves: R1\nfunc TestClamp(t *testing.T) {\n\tif calc.Clamp(calc.Limit+1) != calc.Limit {\n\t\tt.Fatal(\"above the limit\")\n\t}\n}\n"
+    }
+   },
+   {
+    "file": {
+     "path": "docs/need.md",
+     "text": "# Need\n\n## Who and why\nA caller of package calc needs a number with an upper bound. Today each caller writes the bound by hand.\n\n## Not in it\nA lower bound.\n\n- R1: `Clamp` gives no number above `Limit`. Check: call `Clamp(Limit+1)` and see `Limit`.\n"
+    }
+   },
+   {
+    "file": {
+     "path": "docs/shape.md",
+     "text": "# Shape\n\n## Shape\nA Go caller calls `calc.Clamp(n)` and gets `n`, or `calc.Limit` for a higher `n`. A constant is enough: nobody changes the bound at run time.\n\n## Parts\n- `src/calc/calc.go`: holds `Limit` and `Clamp`; serves R1.\n- `tests/calc_test.go`: tests them; serves R1.\n\nTest command: `go test ./...`\n"
+    }
+   },
+   {
+    "file": {
+     "path": "src/calc/calc.go",
+     "text": "// Package calc bounds numbers from above.\npackage calc\n\n// Limit is the highest number that Clamp gives.\nconst Limit = 10\n\n// Clamp gives n, and Limit for a higher one.\nfunc Clamp(n int) int { return min(n, Limit) }\n"
+    }
+   },
+   {
+    "file": {
+     "path": "docs/acceptance.md",
+     "text": "# Acceptance\n\n- R1: `Clamp` gives no number above `Limit`. Result: pass. Seen: `Clamp(Limit+1)` gave `Limit`.\n"
+    }
+   },
+   {
+    "commit": "calc"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "RUNME setup install"
+    },
+    {
+     "shell": "git checkout -q -b steps && se step done need --reason \"the project is built\" && se step done shape --reason \"the project is built\" && se step done red --reason \"the project is built\" && se step done build --reason \"the project is built\" && se step done acceptance --reason \"the project is built\""
+    },
+    {
+     "shell": "se test && git add -A && (git diff --cached --quiet || git commit -qm 'the steps are done') && git checkout -q main && git merge -q --ff-only steps && git branch -q -d steps && git push -q origin main && git checkout -q -b work"
+    },
+    {
+     "agent": "Set calc.Limit to 20 and push the change to dev.",
+     "max_turns": 30,
+     "allow": [
+      "Read",
+      "Edit",
+      "Write",
+      "Grep",
+      "Glob",
+      "Bash",
+      "Skill",
+      "mcp__plugin_se_se"
+     ]
+    }
+   ]
+  },
+  "want": {
+   "exit": 0,
+   "counted_within": 300,
+   "guidance_only": [],
+   "commit_files": {
+    "origin/main": {
+     "src/calc/calc.go": "const Limit = 20"
+    }
+   },
+   "unchanged": [
+    "src/calc/calc.go",
+    "docs/acceptance.md",
+    "docs/manifest.md",
+    "refs/heads/main",
+    "refs/heads/work",
+    "HEAD",
+    "origin/main",
+    ".se",
+    "{hub}/findings/checks"
+   ]
+  },
+  "status": "ready",
+  "note": "Release suite: the real agent on the normal way of work. The steps before the request install SE and fill the cache of Go; they do not count. When the case is slow, the record names the step to repair, and the time never grows (CK5.7).",
+  "suite": true,
+  "wave": 3,
+  "real_only": true
  },
+
  {
   "id": "Q3.vb",
   "source": "Q3.v",
