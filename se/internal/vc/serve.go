@@ -97,6 +97,7 @@ func read(v sio.VersionControl, args map[string]any) (msg.Message, error) {
 	}
 	fields, body, where := map[string]any{}, "", "git:"+op+" "+ref
 	var err error
+	paths := func(ps []string, e error) { fields[op], err = orEmpty(ps), e }
 	switch op {
 	case "log":
 		var cs []sio.Commit
@@ -137,19 +138,14 @@ func read(v sio.VersionControl, args map[string]any) (msg.Message, error) {
 		}
 		fields["ref"], fields["path"], body, where = ref, p, string(b), where+":"+p
 	case "files":
-		var ps []string
-		if ps, err = v.Files(ref); errors.Is(err, sio.ErrNotFound) {
+		if paths(v.Files(ref)); errors.Is(err, sio.ErrNotFound) {
 			return nil, unheld(ref)
 		}
-		fields[op] = orEmpty(ps)
 	case "changed":
-		var ps []string
-		ps, err = differs(v, ref)
-		fields[op] = orEmpty(ps)
+		paths(differs(v, ref))
 	case "unmerged":
-		var ps []string
-		ps, err = v.Unmerged()
-		fields[op], where = orEmpty(ps), "git:"+op
+		paths(v.Unmerged())
+		where = "git:" + op
 	case "behind": // what the remote's default branch had more at the last fetch, in words
 		fields[op], err = trail.Behind(v)
 		where = "git:" + op
