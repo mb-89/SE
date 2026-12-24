@@ -149,10 +149,10 @@ func TestAStartWithNoDaemonIsAnswered(t *testing.T) {
 		t.Errorf("hub off: stdout %q, %d starts, %d posts; want the state, no start, one post", out, r.spawned, r.posts)
 	}
 	for direct, want := range map[string]string{
-		"the state\n": `{"hookSpecificOutput":{"additionalContext":"the state\n` + NoDoor + `","hookEventName":"SessionStart"}}`,
+		"the state\n": `{"hookSpecificOutput":{"additionalContext":"the state\n` + NoDoor + `","hookEventName":"SessionStart"},"systemMessage":"` + NoDoor + `"}`,
 		`{"systemMessage":"m","hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"the state"}}`: `{"hookSpecificOutput":{"additionalContext":"the state\n` +
-			NoDoor + `","hookEventName":"SessionStart"},"systemMessage":"m"}`,
-		"": `{"hookSpecificOutput":{"additionalContext":"` + NoDoor + `","hookEventName":"SessionStart"}}`,
+			NoDoor + `","hookEventName":"SessionStart"},"systemMessage":"m\n` + NoDoor + `"}`,
+		"": `{"hookSpecificOutput":{"additionalContext":"` + NoDoor + `","hookEventName":"SessionStart"},"systemMessage":"` + NoDoor + `"}`,
 	} {
 		r := &rig{direct: direct}
 		if out := r.run("claude", startEv, nil); out != want+"\n" || r.spawned != 0 {

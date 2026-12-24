@@ -4,8 +4,7 @@ Generated from the contracts that SE runs: `se/internal/msg/contracts.cue`, and 
 
 Check: 0 errors, 8 known errors, 15 warnings. 27 values, 50 requests, 15 types, 18 instances, 15 outside things.
 
-Counts: 125 examples, 25 error cases, 789 generated tests (185 responder, 294 caller, 60 writer, 250 reader), and 147 checks that are always on.
-Counts: 123 examples, 25 error cases, 774 generated tests (180 responder, 284 caller, 60 writer, 250 reader), and 144 checks that are always on.
+Counts: 123 examples, 25 error cases, 778 generated tests (180 responder, 288 caller, 60 writer, 250 reader), and 145 checks that are always on.
 
 ## Check
 
