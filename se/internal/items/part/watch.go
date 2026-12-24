@@ -29,26 +29,17 @@ const ChangedName = "items/changed"
 // one derive, and leaves the rest of Q21.d's second for the read and the derive.
 const Window = 100 * time.Millisecond
 
-// WatchOptions are what the watcher needs.
+// WatchOptions are what the watcher needs. Its Source opens another watcher door a minute after one ended or did not open. What
+// changed in between counts.
 type WatchOptions struct {
-	Port    sio.HubPort // the port of the instance items: vc/read, and the writer of items/changed
-	Tree    sio.Files   // the working tree, read only
-	Session string      // the session of the asks; "" gives "se"
-	Source  sio.Watcher // the file watcher door; nil: no watcher, and each Fresh reads what Git says changed
-	// Open, when set, gives another watcher door a minute after one ended or did not open. What changed in between counts.
-	Open func() (sio.Watcher, error)
+	KeepOptions
+	Door sio.Watcher // the watcher door that is open; nil with no Source: no watcher, and each Fresh reads what Git says changed
 	// Moved, when set, is called when the folder at the path of the tree is another one than the watched one. The index is
 	// then of a folder that is gone, and the watcher ends.
 	Moved func()
-	Clock sio.Clock // the clock port: the timer of a burst
 	// Reporter, when set, reports the findings of the index at start and after each burst that changed it (IT1.5), or that
 	// changed what they rest on (templatesRestOn).
 	Reporter *Reporter
-	// Also, when set, says of a file that is no Markdown, or is gone, whether items/changed names it too: a reader
-	// follows it.
-	Also func(p string) bool
-	// Local, when set, says of a path that SE keeps it on this machine only: its change is no change of the project.
-	Local func(p string) bool
 	// OnBurst, when set, is called after each burst, in the watcher's goroutine.
 	OnBurst func(Burst)
 
@@ -95,8 +86,8 @@ func Watch(x *Index, o WatchOptions) (*Watcher, error) {
 	if x == nil || o.Port == nil || o.Tree == nil || o.Clock == nil {
 		return nil, errors.New("items: Watch needs an index, a port, the working tree and a clock")
 	}
-	w := &Watcher{x: x, o: o, c: &client{o: Options{Port: o.Port, Tree: o.Tree, Session: o.Session}},
-		src: o.Source, seen: map[string]string{}, waits: map[uint64]chan error{}, stop: make(chan struct{}), done: make(chan struct{})}
+	w := &Watcher{x: x, o: o, c: &client{o: o.Options},
+		src: o.Door, seen: map[string]string{}, waits: map[uint64]chan error{}, stop: make(chan struct{}), done: make(chan struct{})}
 	x.mu.RLock()
 	for p, e := range x.entries {
 		w.seen[p] = e.Hash
@@ -111,7 +102,7 @@ func Watch(x *Index, o WatchOptions) (*Watcher, error) {
 	if err := w.tell(); err != nil {
 		return nil, err
 	}
-	if o.Source == nil && o.Open == nil {
+	if o.Door == nil && o.Source == nil {
 		close(w.done)
 		return w, nil
 	}
@@ -158,7 +149,7 @@ func (w *Watcher) reached(n uint64, err error) {
 	}
 }
 
-// Close stops the watcher and waits for its goroutine. It closes the watcher door only with Open set.
+// Close stops the watcher and waits for its goroutine. It closes the watcher door only with Source set.
 func (w *Watcher) Close() {
 	w.once.Do(func() { close(w.stop) })
 	<-w.done
@@ -167,7 +158,7 @@ func (w *Watcher) Close() {
 // run follows the files until Close. When the watcher door ends, it opens another one, and reads what Git says changed.
 func (w *Watcher) run() {
 	defer close(w.done)
-	src := w.o.Source
+	src := w.o.Door
 	for {
 		if src != nil {
 			w.follow(src)
@@ -179,7 +170,7 @@ func (w *Watcher) run() {
 				return
 			}
 		}
-		if w.o.Open == nil {
+		if w.o.Source == nil {
 			return
 		}
 		w.use(nil)
@@ -191,7 +182,7 @@ func (w *Watcher) run() {
 			return
 		case <-w.o.Clock.After(openWait):
 		}
-		src = opened(w.o.Open)
+		src = opened(w.o.Source)
 		w.use(src)
 		if b := w.flush(nil, true, false); w.o.OnBurst != nil {
 			w.o.OnBurst(b)

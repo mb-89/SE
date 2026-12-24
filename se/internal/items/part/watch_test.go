@@ -57,9 +57,8 @@ func watchAgain(t *testing.T, w *world, x *Index, rep *Reporter, open func() (si
 	if r.reader, err = w.bus.Port("sentinel"); err != nil {
 		t.Fatal(err)
 	}
-	r.w, err = Watch(x, WatchOptions{Port: w.port, Tree: w.tree, Session: "s-41", Source: r.src, Open: open, Clock: r.clock,
-		Reporter: rep, OnBurst: func(b Burst) { r.bursts <- b }, armed: r.armed,
-		Local: func(p string) bool { return strings.HasPrefix(p, ".se/") }})
+	r.w, err = Watch(x, WatchOptions{KeepOptions: KeepOptions{Options: w.opts(), Source: open, Clock: r.clock,
+		Local: func(p string) bool { return strings.HasPrefix(p, ".se/") }}, Door: r.src, Reporter: rep, OnBurst: func(b Burst) { r.bursts <- b }, armed: r.armed})
 	if err != nil {
 		t.Fatalf("Watch: %v", err)
 	}

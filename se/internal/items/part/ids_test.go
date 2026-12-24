@@ -126,10 +126,10 @@ func TestFreshSeesTheLastWrite(t *testing.T) {
 		w.seed("docs/a.md", named("A", ""))
 		w.commit()
 		x, _ := w.start()
-		o := WatchOptions{Port: w.port, Tree: w.tree, Clock: clockAt()}
+		o := WatchOptions{KeepOptions: KeepOptions{Options: w.opts(), Clock: clockAt()}}
 		src := watch.NewFake()
 		if watched {
-			o.Source = src
+			o.Door = src
 		}
 		wt, err := Watch(x, o)
 		if err != nil {
@@ -159,7 +159,7 @@ func TestNoCommitYet(t *testing.T) {
 	w := newWorld(t)
 	w.seed("docs/a.md", named("A", ""))
 	x, _ := w.start()
-	wt, err := Watch(x, WatchOptions{Port: w.port, Tree: w.tree, Clock: clockAt()})
+	wt, err := Watch(x, WatchOptions{KeepOptions: KeepOptions{Options: w.opts(), Clock: clockAt()}})
 	if err != nil {
 		t.Fatal(err)
 	}

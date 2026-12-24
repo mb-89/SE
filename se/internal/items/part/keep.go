@@ -19,9 +19,9 @@ type KeepOptions struct {
 	Clock sio.Clock
 	// Source opens the file watcher door. nil, or an error of it: no watcher, and each ask reads what Git says changed.
 	Source func() (sio.Watcher, error)
-	// Also says of a file that is no Markdown, or is gone, whether items/changed names it too (WatchOptions.Also).
+	// Also, when set, says of a file that is no Markdown, or is gone, whether items/changed names it too: a reader follows it.
 	Also func(p string) bool
-	// Local says of a path that SE keeps it on this machine only (WatchOptions.Local).
+	// Local, when set, says of a path that SE keeps it on this machine only: its change is no change of the project.
 	Local func(p string) bool
 	// Now starts the index at once, not at the first ask.
 	Now bool
@@ -114,8 +114,7 @@ func (k *keeper) open(r *run) (err error) {
 	srv := NewServer(x, k.o.Tree)
 	srv.rep = NewReporter(k.o.Port)
 	srv.rep.Tree(k.o.Tree)
-	w, err := Watch(x, WatchOptions{Port: k.o.Port, Tree: k.o.Tree, Session: k.o.Session, Source: src, Open: k.o.Source, Clock: k.o.Clock,
-		Reporter: srv.rep, Also: k.o.Also, Local: k.o.Local, Moved: func() { k.try(openWait, true) }})
+	w, err := Watch(x, WatchOptions{KeepOptions: k.o, Door: src, Reporter: srv.rep, Moved: func() { k.try(openWait, true) }})
 	if err != nil {
 		return err
 	}
