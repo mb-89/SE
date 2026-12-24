@@ -29,11 +29,6 @@ func company(t *testing.T) string {
 // checkout is the Fetcher of the tests: the module is the folder that its remote names.
 func checkout(name string, c sedoc.Component) (fs.FS, error) { return files.Folder(c.Remote), nil }
 
-func registry(dir string, tr *sedoc.Trust) *sedoc.Registry {
-	return &sedoc.Registry{Std: std.FS, Fetch: checkout, Components: map[string]sedoc.Component{
-		"acme": {Remote: dir, Version: "v1.0.0", Trust: tr}}}
-}
-
 func refusal(t *testing.T, err error, id string) *msg.Refusal {
 	t.Helper()
 	r, ok := err.(*msg.Refusal)
@@ -84,7 +79,7 @@ func TestCompanyNewTemplate(t *testing.T) {
 func TestTrustAnswersTheHash(t *testing.T) {
 	dir := company(t)
 	s := companyService(t, dir, "")
-	m, _ := registry(dir, nil).Module("acme")
+	m, _ := s.Module("acme")
 	a, err := s.Trust(req(sedoc.TrustName, map[string]any{"module": "acme@v1.0.0"}))
 	if err != nil || a.Text != "trust acme@v1.0.0 "+m.Hash {
 		t.Fatalf("%+v %v", a, err)

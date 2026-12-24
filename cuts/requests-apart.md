@@ -6,5 +6,8 @@
   `Owner`, `Owners`, `HistoryPath` and `Snapshot` moved with it. A user and an agent notice nothing: names, texts and files are the same.
 - **The harm that the old way prevented:** none; the two parts grew in one folder.
 - **The one rule that does:** what answers on the hub stands in `part`, as in process, sentinel, agent and testsel.
-- **What is lost:** nothing. The tests of the requests moved with them, word for word where the names allow it.
+- **What is lost:** nothing. The tests of the requests moved with them.
+- **Where the case of a test is:** each keeps its name. What asks for a document stands in `part/`, in a file of the same name as before: the 8 tests on frozen versions, 9 of `service_test.go`,
+  `TestRequestsOnTheHub`, `TestPullPushOnlyRefused`, `TestCardThroughTheGate`, `TestCheckWithoutWriting`, `TestCompanyNewTemplate`, `TestTrustAnswersTheHash` and
+  `TestAnEditableFolderHasTheTemplates`. Five names are gone, and `adapter-manifests.md` and `unreached-functions.md` say why.
 - **How it comes back:** move the files of `part` up again.

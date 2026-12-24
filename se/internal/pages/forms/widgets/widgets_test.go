@@ -381,3 +381,16 @@ func TestErrorsHaveIDs(t *testing.T) {
 		}
 	}
 }
+
+// One wrong entry in a list takes nothing away from the good ones beside it: each keeps its fields.
+func TestAWrongEntryLeavesTheOthersTheirFields(t *testing.T) {
+	schema := cuecontext.New().CompileString(`#D: close({rows!: [...close({name!: string & !="", size?: int})]})`).LookupPath(cue.ParsePath("#D"))
+	d := form(t, schema, map[string]any{"rows": []any{map[string]any{"name": "a"}, "b", map[string]any{"size": 3}}})
+	if n := strings.Count(d.HTML, `data-n="name" data-k="text"`); n != 3 || strings.Count(d.HTML, `data-k="gone"`) != 1 { // two rows and the next one
+		t.Errorf("%d fields for a name:\n%s", n, d.HTML)
+	}
+	said, err := Allowed(schema, map[string]any{"rows": []any{map[string]any{}, "b"}}, []string{"/rows/0/name"})
+	if err != nil || said["/rows/0/name"] != "some text" {
+		t.Errorf("what the name takes: %v %v", said, err)
+	}
+}

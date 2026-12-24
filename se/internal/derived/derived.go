@@ -1,11 +1,8 @@
 // Package derived keeps each item at one home (PS2.4, F44.c): the mark in a view that SE derives from an item, and the commit that
-// takes no file with it.
+// takes no file with it. Only the mark counts, never the name of the file.
 //
 // serves: F44.c
 package derived
-
-// This file keeps each item at one home (PS2.4, F44.c). SE writes a mark into each view that it derives from an item,
-// and a commit takes no file with that mark. Only the mark counts, never the name of the file.
 
 import (
 	"bytes"
