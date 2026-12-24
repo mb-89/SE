@@ -98,7 +98,9 @@ func CommitStep(x sio.IO, stepID string, with ...Ending) cli.Answer {
 	ts = append(ts, ran...)
 	id, err := x.VCS.Commit("step "+step.ID, ts, changed)
 	if err != nil {
-		undo()
+		if no := undo(); no != nil {
+			return cli.Fail(errid.VcGit, "checkpoint commit failed ("+err.Error()+"), and "+file+" keeps the decision of it ("+no.Error()+")", "take its last row out, then run se "+step.ID+" again")
+		}
 		return cli.Fail(errid.VcGit, "checkpoint commit failed ("+err.Error()+")", "run se "+step.ID+" again")
 	}
 	n := fmt.Sprintf("%d files", len(changed))

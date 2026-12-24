@@ -126,3 +126,27 @@ func TestNoFaultLetsAStepWriteTheDefaultBranch(t *testing.T) {
 		}
 	})
 }
+
+// Work that no remote has is never told as pushed: when Git does not say it, se state fails or says that nobody knows.
+func TestNoFaultTellsThatAllIsPushed(t *testing.T) {
+	faults.Lasting(t, func(d *faults.Doors) {
+		x, tree, g := project(t, "work")
+		g.InitBare("/far")
+		if err := errors.Join(g.AddRemote("origin", "/far"), g.Push("origin", "main")); err != nil {
+			t.Fatal(err)
+		}
+		_ = tree.Seed("ch6/goals.md", []byte("# Goals\n"))
+		if _, err := g.CommitAll("work", false); err != nil {
+			t.Fatal(err)
+		}
+		_ = tree.Seed(UnderWayPath, []byte("branch: work\n"))
+		st, err := ReadStatus(d.Wrap(x))
+		if _, _, broken := ReadUnderWay(d.Wrap(x).Files); err == nil && (st.Local == "" || broken != nil && !strings.Contains(st.Local, faults.Err.Error())) {
+			t.Errorf("%s fails, and the state says %q of the push", d.Last, st.Local)
+		}
+		tree.Delete(UnderWayPath)
+		if st, err := ReadStatus(d.Wrap(x)); err == nil && st.Local == "" && !strings.HasSuffix(d.Last, "Branch") {
+			t.Errorf("%s fails, and the state says nothing of the push", d.Last)
+		}
+	})
+}

@@ -109,8 +109,8 @@ func WithYou(s Step) string {
 
 // decide adds the decisions to the file of the step and gives its path; "" for a step that the person does not end. undo puts the
 // file back when the commit fails.
-func decide(x sio.IO, s Step, with Ending) (p string, undo func(), err error) {
-	undo = func() {}
+func decide(x sio.IO, s Step, with Ending) (p string, undo func() error, err error) {
+	undo = func() error { return nil }
 	if s.End != process.EndYes {
 		return "", undo, nil
 	}
@@ -136,12 +136,15 @@ func decide(x sio.IO, s Step, with Ending) (p string, undo func(), err error) {
 	if err := keep.Replace(x.Files, p, process.ModuleName, was, now); err != nil {
 		return "", undo, err
 	}
-	return p, func() { // where another hand wrote since then, its text stays
+	return p, func() error { // where another hand wrote since then, its text stays
 		if was != nil {
-			_ = keep.Replace(x.Files, p, process.ModuleName, now, was)
-		} else if is, err := x.Files.Read(p); err == nil && bytes.Equal(is, now) {
-			_ = x.Files.Remove(p, process.ModuleName)
+			return keep.Replace(x.Files, p, process.ModuleName, now, was)
 		}
+		is, err := x.Files.Read(p)
+		if err != nil || !bytes.Equal(is, now) {
+			return err
+		}
+		return x.Files.Remove(p, process.ModuleName)
 	}, nil
 }
 

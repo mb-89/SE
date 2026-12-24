@@ -261,9 +261,9 @@ func TestPushWaitsForAnother(t *testing.T) {
 	if a := Push(x, schema(), ""); a.Kind != cli.Done {
 		t.Fatalf("%+v", a)
 	}
-	free, held := lock(x)
-	if held {
-		t.Fatal("the lock stays after the push")
+	free, held, why := lock(x)
+	if held || why != nil {
+		t.Fatal("the lock stays after the push, or there is none: ", why)
 	}
 	defer free()
 	before, _ := g.Head("HEAD")

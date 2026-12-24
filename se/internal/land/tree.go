@@ -23,7 +23,7 @@ import (
 // inTree runs do, which has the working tree for itself, for the command again: it puts back what a command before it
 // left half way, and at the end what do moved.
 func inTree(x sio.IO, again string, do func() cli.Answer) cli.Answer {
-	free, held := lock(x)
+	free, held, why := lock(x)
 	if held {
 		return cli.Refuse(errid.LandBusy, "another se push or se release works in this folder", "wait until it ends, then "+again)
 	}
@@ -43,6 +43,9 @@ func inTree(x sio.IO, again string, do func() cli.Answer) cli.Answer {
 		a.Result = told + "; " + a.Result
 	} else if told != "" {
 		a.Note.Cause = told + "; " + a.Note.Cause
+	}
+	if why != nil {
+		left = append(left, cli.Note{Cause: "nothing keeps another se push or se release out of this folder meanwhile (" + why.Error() + ")", Remedy: "run one at a time here"})
 	}
 	return tell(a, left)
 }
@@ -68,24 +71,24 @@ func topOf(x sio.IO) string {
 }
 
 // lock takes the working tree for this process; the system gives it free when the process ends, however it ends. With no
-// door, or on a disk with no locks, it takes nothing.
-func lock(x sio.IO) (free func(), held bool) {
+// door it takes nothing. On a disk with no locks it does not either, and why says it.
+func lock(x sio.IO) (free func(), held bool, why error) {
 	free = func() {}
 	door, ok := doors.As[interface {
 		TryLock(path string) (unlock func(), held bool, err error)
 	}](x.OS, doors.Call{Thing: "project-files", Name: "TryLock", Changes: true})
 	if !ok || x.Dir == "" {
-		return free, false
+		return free, false, nil
 	}
 	const p = state.UnderWayPath + ".lock"
 	if _, err := x.Files.Head(p, "the lock of se push and se release", owner); err != nil {
-		return free, false
+		return free, false, err
 	}
 	unlock, held, err := door.TryLock(filepath.Join(topOf(x), filepath.FromSlash(p)))
 	if held || err != nil {
-		return free, held
+		return free, held, err
 	}
-	return unlock, false
+	return unlock, false, nil
 }
 
 // mark writes the record.
@@ -140,7 +143,10 @@ func putBack(x sio.IO, again string) (told string, left []cli.Note, no *cli.Answ
 		default: // they never left, or the person took them back, or the folder has another name now
 			_, dirty, err := local(x.VCS)
 			gone := slices.DeleteFunc(slices.Clone(u.Aside), func(p string) bool { return slices.Contains(dirty, p) })
-			if err == nil && len(gone) > 0 {
+			if err != nil {
+				return refuse(cli.Fail(errid.VcGit, "cannot list the local changes ("+vcs.Line(err)+")", again))
+			}
+			if len(gone) > 0 {
 				left = append(left, cli.Note{Cause: testsel.Brief(gone) + " had uncommitted changes that this folder does not show, nor a stash that SE made here",
 					Remedy: "git stash list, when you miss them"})
 			}
