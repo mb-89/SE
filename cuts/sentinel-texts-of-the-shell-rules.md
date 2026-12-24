@@ -6,5 +6,5 @@
   point. In `shell.nested` and `card.direct-write` it is a longer sentence that says the same. The cause, the expectation and the remedy are the same letter by letter. A refusal shows these three to an agent, and not the reason.
 - **The harm** that the second copy prevented: none. A test held two of the rules to the manifest.
 - **The one rule:** a rule has its texts in its manifest, as every other rule.
-- **What is lost:** nothing.
+- **What is lost:** nothing. `TestAFormHasTheTextsOfItsManifest` (taken from entry c) holds each rule of the shell and of a card to its manifest, and says it when one has no text or no line in the test.
 - **How it comes back:** put `texts` and `cardTexts` back into `shell.go` and `card.go`.
