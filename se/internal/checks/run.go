@@ -33,13 +33,12 @@ type checkRun struct {
 	ledger  map[string]bool
 	changed map[string]bool
 	idRead  bool
-	was     map[string]*checkRun                    // the project at a commit of its past, by the commit (past)
-	before  *before                                 // the files of the commit that this run is on; nil: those of now
-	headID  string                                  // the head commit, once past asked for it
-	last    *early                                  // what the text of the last file says (told)
-	levels  func(rule, given string) (string, bool) // of the settings, read once (level)
-	early   map[string]*early                       // what the texts alone say, by the file (ahead)
-	costs   *costs                                  // what each rule costs; nil: nobody asked (se check --cost)
+	was     map[string]*checkRun // the project at a commit of its past, by the commit (past)
+	before  *before              // the files of the commit that this run is on; nil: those of now
+	headID  string               // the head commit, once past asked for it
+	last    *early               // what the text of the last file says (told)
+	early   map[string]*early    // what the texts alone say, by the file (ahead)
+	costs   *costs               // what each rule costs; nil: nobody asked (se check --cost)
 }
 
 // project is what the rules need of the project, each part read at its first use. The owner of the findings keeps it from run to run,

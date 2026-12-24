@@ -32,12 +32,3 @@ func noExample(x sio.IO, t *checkRun, p string, b []byte) []store.Finding {
 	}
 	return out
 }
-
-// level gives the level of the rule in the settings of the project (rule.<id>.level), else the given one, and false for off. The
-// run reads the settings once.
-func (t *checkRun) level(rule, given string) (string, bool) {
-	if t.levels == nil {
-		t.levels = store.LevelsOf(t.X)
-	}
-	return t.levels(rule, given)
-}

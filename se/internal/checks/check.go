@@ -13,7 +13,6 @@ import (
 	"strings"
 
 	"se/internal/checks/issuerefs"
-	"se/internal/checks/prose"
 	"se/internal/checks/store"
 	"se/internal/checks/testfile"
 	"se/internal/checks/trace"
@@ -400,25 +399,16 @@ func (t *checkRun) checkAll(chat string, ps []string, tree bool) (res Result, er
 // check runs the rules that read p, and notes in t.Rests what their findings rest on.
 func (t *checkRun) check(chat, p string, tree bool) (res Result, err error) {
 	t.Missed, t.Rests = nil, trace.Rests{}
-	prosed := isProse(t.X, p)
-	if prosed {
-		res.Found, err = t.prose(chat, p)
-	}
-	ok := false
-	if err == nil {
-		var more []store.Finding
-		more, ok, err = t.checkFile(chat, p, tree)
-		res.Found = append(res.Found, more...)
-	}
+	found, ok, err := t.checkFile(chat, p, tree)
 	switch {
 	case errors.Is(err, sio.ErrNotFound):
 		return Result{}, nil
 	case err != nil || t.Broken != nil:
 		return Result{}, cmp.Or(err, t.Broken)
-	case ok || prosed:
+	case ok:
 		res.Read = 1
 	}
-	res.Missed = t.Missed
+	res.Found, res.Missed = found, t.Missed
 	return res, nil
 }
 
@@ -512,39 +502,11 @@ func Late(x sio.IO, chat, p string, fs []store.Finding, line string) (tell func(
 	}
 }
 
-// prose runs the prose rules on the person's Markdown file in the chat (E6, F32, CR-13 #829): each break is a
-// finding of its rule at the level in force (warnings now). They replace the file's earlier findings of these rules, and
-// of chk-037 (Vale's, CR-13 #829: no tool runs); a deleted file's findings are removed, and the error is
-// sio.ErrNotFound. Only an SE project keeps them (C13).
-func (t *checkRun) prose(chat, p string) ([]store.Finding, error) {
-	b, err := t.Read(p)
-	if err != nil {
-		if errors.Is(err, sio.ErrNotFound) && t.IsSE() {
-			err = cmp.Or(t.keep(p, nil, nil), err) // a deleted file has no findings
-		}
-		return nil, err
-	}
-	in := t.layers(chat)
-	found := []store.Finding{}
-	for _, f := range t.costs.timed(proseGroup(), t.told(p, b).prose) {
-		if severity, on := store.Level(in, f.Rule, ""); on {
-			f.Path, f.Severity = p, severity
-			found = append(found, f)
-		}
-	}
-	if t.IsSE() {
-		if err := t.keep(p, append(prose.Rules(), store.ToolRule), found); err != nil {
-			return nil, fmt.Errorf("cannot keep the findings of %s (%w)", p, err)
-		}
-	}
-	return found, nil
-}
-
 // rule is a check of one kind of file. Its level in force comes from C04. A tree rule asks about the project too:
 // it does not run after a tool call (Q1: hook 0.2 s, trace check 2 s). checkFile sets the rule, the path and the severity
 // of what find gives.
 type rule struct {
-	id    string
+	id    string // several with a space between them, for rules that read a text in one go: each finding says its own then
 	reads func(p string) bool
 	find  func(x sio.IO, t *checkRun, p string, b []byte) []store.Finding
 	tree  bool // it asks the item index, or reads the tree
@@ -556,6 +518,9 @@ type rule struct {
 	late  bool // it needs another module, or looks at the commit: it cannot look before the write
 }
 
+// ids gives each ID of the rule.
+func (r rule) ids() []string { return strings.Fields(r.id) }
+
 // before says whether the rule can look at a text before it is written.
 func (r rule) before() bool { return !r.tree && !r.late }
 
@@ -564,6 +529,7 @@ func fileRules(formats map[string]string) []rule {
 	contracts := func(p string) bool { return path.Base(p) == "contracts.json" }
 	md := func(p string) bool { return path.Ext(p) == ".md" }
 	return []rule{
+		{id: proseGroup(), reads: md, find: badProse},
 		{id: string(errid.ContractUnused), reads: contracts, find: noUsers, place: byCause},
 		{id: string(errid.FormatMissing), reads: func(p string) bool { return formatOf(formats, p) != "" },
 			find: func(_ sio.IO, _ *checkRun, p string, b []byte) []store.Finding { return noFormat(formats, p, b) }, place: byCause},
@@ -597,7 +563,7 @@ func (t *checkRun) checkFile(chat, p string, tree bool) (found []store.Finding, 
 	var ids []string
 	for _, r := range fileRules(t.formats) {
 		if r.reads(p) && !items.Planted(p) && (tree || !r.tree) {
-			rules, ids = append(rules, r), append(ids, r.id)
+			rules, ids = append(rules, r), append(ids, r.ids()...)
 		}
 	}
 	if len(rules) == 0 {
@@ -605,6 +571,11 @@ func (t *checkRun) checkFile(chat, p string, tree bool) (found []store.Finding, 
 	}
 	in := t.layers(chat)
 	b, err := t.Read(p)
+	if isProse(t.X, p) {
+		if ids = append(ids, store.ToolRule); err != nil {
+			ids = nil // a deleted page has no findings at all
+		}
+	}
 	if errors.Is(err, sio.ErrNotFound) && t.IsSE() {
 		err = cmp.Or(t.keep(p, ids, nil), err)
 	}
@@ -612,17 +583,22 @@ func (t *checkRun) checkFile(chat, p string, tree bool) (found []store.Finding, 
 		return nil, true, err
 	}
 	for _, r := range rules {
-		severity, on := store.Level(in, r.id, "")
-		if on && r.id == ExampleRule {
-			severity, on = t.level(r.id, severity)
+		levels := map[string]string{} // of those of its IDs that are on
+		for _, id := range r.ids() {
+			if severity, on := store.Level(in, id, ""); on {
+				levels[id] = severity
+			}
 		}
-		if !on {
+		if len(levels) == 0 {
 			continue
 		}
 		fs := t.costs.timed(r.id, func() []store.Finding { return r.find(t.X, t, p, b) })
-		old := t.old(r, severity, p, b, fs)
+		old := t.old(r, levels[r.id], p, b, fs)
 		for i, f := range fs {
-			f.Rule, f.Path, f.Severity = r.id, p, severity
+			f.Rule, f.Path = cmp.Or(f.Rule, r.id), p
+			if f.Severity = levels[f.Rule]; f.Severity == "" {
+				continue
+			}
 			if old != nil && old[i] {
 				f.Severity, _ = store.Level(in, r.id, "warning") // a level that the person set stands
 			}
@@ -633,6 +609,15 @@ func (t *checkRun) checkFile(chat, p string, tree bool) (found []store.Finding, 
 		err = t.keep(p, slices.DeleteFunc(ids, t.didNot), alone(found))
 	}
 	return found, true, err
+}
+
+// badProse are the prose rules on the person's Markdown file (E6, F32, CR-13 #829): each break is a finding of its rule. The check keeps
+// them in place of those of chk-037 too (Vale's, CR-13 #829: no tool runs).
+func badProse(x sio.IO, t *checkRun, p string, b []byte) []store.Finding {
+	if !isProse(x, p) {
+		return nil
+	}
+	return t.told(p, b).prose()
 }
 
 // issueRefs is the rule of the package issuerefs (VC3.3, IF6): the findings of one of its rules for the Markdown

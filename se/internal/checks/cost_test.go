@@ -57,12 +57,13 @@ func (p readingPort) Read(name string, keys ...string) (sio.Value, error) {
 	return p.HubPort.Read(name, keys...)
 }
 
-// A run reads the settings once, whatever the number of its files: with a question to the hub for each file, the first look at a
+// A run reads the settings once, whatever the number of its files: with a question for each file, the first look at a
 // project of 2,000 files took a third longer.
 func TestARunReadsTheSettingsOnce(t *testing.T) {
 	reads := func(files int) (n int) {
 		x, tree := proseWorld(t, "", "# A\n")
-		x.Hub = reading{x.Hub, &n}
+		read := &countingFiles{Files: x.Files, reads: map[string]int{}}
+		x.Hub, x.Files = reading{x.Hub, &n}, read
 		run := newRun(x)
 		for i := range files {
 			p := fmt.Sprintf("docs/n%d.md", i)
@@ -71,7 +72,7 @@ func TestARunReadsTheSettingsOnce(t *testing.T) {
 				t.Fatalf("%s: %+v, %v", p, res, err)
 			}
 		}
-		return n
+		return n + read.reads["se.yaml"]
 	}
 	if one, many := reads(1), reads(20); one == 0 || many != one {
 		t.Errorf("%d reads for one file and %d for 20", one, many)
