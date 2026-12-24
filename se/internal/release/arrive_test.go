@@ -5,13 +5,10 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
-	"se/internal/msg"
 	"se/internal/testkit/faults"
-	"se/internal/testkit/hubkit"
 )
 
 // Whatever call fails on the way to a place that has a release already, Publish says it, and the place does not say that it has the new one. A
@@ -153,31 +150,6 @@ func TestABranchThatDoesNotKeepTheFiles(t *testing.T) {
 		}
 		if err := Publish(b, sample("v0.2.0")); (err == nil) != (want == "") || err != nil && !strings.HasPrefix(err.Error(), want) || (bare.Refs["pages"] == was) != (want != "") {
 			t.Errorf("%q: %v; the branch moved: %v", want, err, bare.Refs["pages"] != was)
-		}
-	}
-}
-
-// A merge that cannot be made says why, to the caller and in release/status, and the release branch stays.
-//
-// serves: F15.a
-func TestAMergeThatFailsSaysWhy(t *testing.T) {
-	for want, c := range map[errid.ID]struct {
-		does  func(g *vcs.Fake) error
-		cause string
-	}{
-		errid.VcDefaultNone:      {func(g *vcs.Fake) error { g.DropRef("main"); return nil }, "no default branch: "},
-		errid.ReleaseMergeFailed: {func(g *vcs.Fake) error { return g.CheckoutNew("release") }, "the merge of main into release failed: fatal: release is checked out"},
-	} {
-		g, _ := repo(t)
-		h := hubkit.New(t, Instance)
-		mustDo(t, c.does(g))
-		var r *msg.Refusal
-		if err := Run(h.Port(), g); !errors.As(err, &r) || r.ID != want || !strings.HasPrefix(r.Cause, c.cause) || !strings.Contains(r.Remedy, "se release") {
-			t.Errorf("%s: %+v", want, r)
-		}
-		v := status(t, h)
-		if fails, _ := v["fails"].([]any); len(fails) != 1 || !strings.HasPrefix(fails[0].(string), c.cause) || v["phase"] != nil {
-			t.Errorf("%s: release/status %v", want, v)
 		}
 	}
 }

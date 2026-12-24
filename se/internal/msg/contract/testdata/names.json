@@ -220,17 +220,6 @@
     "Type": "request",
     "Answers": "answer"
   },
-  "release/status": {
-    "Kind": "value",
-    "Type": "state",
-    "Answers": "",
-    "Default": {
-      "type": "state",
-      "kind": "release",
-      "v": 1,
-      "values": {}
-    }
-  },
   "results/tests": {
     "Kind": "value",
     "Type": "result",
