@@ -8,3 +8,4 @@
 - **Lost:** nothing. `module.Host`, `module.Part`, `hub.Workspace` and `hub.Record` are still there, for a program that needs the whole package.
   `module.Turn`, `module.Caught` and `module.AtMost` are now `host.Turn`, `host.Caught` and `host.AtMost`.
 - **Back:** take the commit back. It moves code and changes none.
+- **A test changed with it:** `TestRouterHasNoElements` lets the hub import these two packages too. They are its own words and those of the module SDK.
