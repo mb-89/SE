@@ -8,12 +8,11 @@ package filter
 
 import (
 	"fmt"
-	"regexp"
 	"strings"
 )
 
-// Pos is the place of a node or an error: the line (0 for a one-line text) and the column, in characters from 1.
-type Pos struct{ Line, Column int }
+// Pos is the place of a node or an error: the column, in characters from 1.
+type Pos struct{ Column int }
 
 // Node is one node of a Bases expression tree. Kind tells what it is, and what Text and Kids hold:
 //
@@ -45,22 +44,18 @@ func call(at Pos, x *Node, method string, args ...*Node) *Node {
 
 // Error is a filter that cannot be read: its place, and cause, expectation and remedy (Q5).
 type Error struct {
-	Line, Column int // Line 0 is a one-line text
-	Cause        string
-	Expectation  string
-	Remedy       string
+	Column      int
+	Cause       string
+	Expectation string
+	Remedy      string
 }
 
 func (e *Error) Error() string {
-	place := fmt.Sprintf("column %d", e.Column)
-	if e.Line > 0 {
-		place = fmt.Sprintf("line %d, column %d", e.Line, e.Column)
-	}
-	return fmt.Sprintf("%s: %s; expected %s; %s", place, e.Cause, e.Expectation, e.Remedy)
+	return fmt.Sprintf("column %d: %s; expected %s; %s", e.Column, e.Cause, e.Expectation, e.Remedy)
 }
 
 func fail(at Pos, cause, expectation, remedy string) *Error {
-	return &Error{Line: at.Line, Column: at.Column, Cause: cause, Expectation: expectation, Remedy: remedy}
+	return &Error{Column: at.Column, Cause: cause, Expectation: expectation, Remedy: remedy}
 }
 
 // bindings gives the binding strength of each binary operator, as in JavaScript.
@@ -69,90 +64,10 @@ func bindings() map[string]int {
 		"*": 6, "/": 6, "%": 6}
 }
 
-const (
-	unaryStrength   = 7
-	postfixStrength = 8
-)
-
-// String prints the tree as one Bases statement. A nil tree is true: it keeps every item.
-func String(n *Node) string {
-	var b strings.Builder
-	write(&b, n, bindings())
-	return b.String()
-}
-
-func write(b *strings.Builder, n *Node, binds map[string]int) {
-	// inner writes a kid, in brackets when it binds weaker than min.
-	inner := func(k *Node, min int) {
-		strength := postfixStrength
-		switch k.Kind {
-		case "binary":
-			strength = binds[k.Text]
-		case "unary":
-			strength = unaryStrength
-		}
-		if strength < min {
-			b.WriteString("(")
-			defer b.WriteString(")")
-		}
-		write(b, k, binds)
-	}
-	list := func(open string, kids []*Node, close string) {
-		b.WriteString(open)
-		for i, k := range kids {
-			if i > 0 {
-				b.WriteString(", ")
-			}
-			write(b, k, binds)
-		}
-		b.WriteString(close)
-	}
-	if n == nil {
-		b.WriteString("true")
-		return
-	}
-	switch n.Kind {
-	case "string":
-		b.WriteString(quote(n.Text))
-	case "regexp":
-		b.WriteString("/" + slashed(n.Text) + "/" + n.Flags)
-	case "member":
-		inner(n.Kids[0], postfixStrength)
-		b.WriteString("." + n.Text)
-	case "index":
-		inner(n.Kids[0], postfixStrength)
-		list("[", n.Kids[1:], "]")
-	case "call":
-		inner(n.Kids[0], postfixStrength)
-		list("(", n.Kids[1:], ")")
-	case "list":
-		list("[", n.Kids, "]")
-	case "unary":
-		b.WriteString(n.Text)
-		inner(n.Kids[0], unaryStrength)
-	case "binary":
-		inner(n.Kids[0], binds[n.Text])
-		b.WriteString(" " + n.Text + " ")
-		inner(n.Kids[1], binds[n.Text]+1) // left to right: a right operand of the same strength needs brackets
-	default:
-		b.WriteString(n.Text)
-	}
-}
-
 // quote prints s as a double-quoted Bases string.
 func quote(s string) string {
 	r := strings.NewReplacer(`\`, `\\`, `"`, `\"`, "\n", `\n`, "\t", `\t`)
 	return `"` + r.Replace(s) + `"`
-}
-
-// slashed escapes each / of a pattern that is not escaped yet, so that the pattern prints between slashes.
-func slashed(p string) string {
-	return regexp.MustCompile(`(?s)\\.|/`).ReplaceAllStringFunc(p, func(m string) string {
-		if m == "/" {
-			return `\/`
-		}
-		return m
-	})
 }
 
 // walk visits n and each node under it, parents first.

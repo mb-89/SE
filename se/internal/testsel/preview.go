@@ -20,8 +20,8 @@ import (
 // preview is `se test --dry-run`: the tests that the same call without it would run, and it runs none. It knows the Go tests
 // alone; the other languages tell their selection only when they run.
 func preview(x sio.IO, ask Ask, changed []string) cli.Answer {
-	s := selection{ask: ask, all: ask.Every || len(ask.Names) > 0, base: "HEAD", changed: changed, work: true, dry: true}
-	if s.fresh = len(ask.Names) == 0; s.fresh {
+	s := selection{ask: ask, all: ask.Every || ask.named(), base: "HEAD", changed: changed, work: true, dry: true}
+	if s.fresh = !ask.named(); s.fresh {
 		s.passed = passed(x.Files)
 	}
 	if !s.all {

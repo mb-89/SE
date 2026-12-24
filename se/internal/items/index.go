@@ -27,6 +27,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/statedir"
 	"se/internal/keep"
@@ -118,10 +119,8 @@ type Index struct {
 	used    map[string]bool // each ID in its normal form that an item or a file name uses, or used since the start (ids.go)
 	counts  map[string]int  // the number of used by prefix
 	others  map[string]bool // the IDs in the names of files that are no Markdown
-	valued  map[string]bool // the paths with a link to a value (values.go)
 	gen     uint64          // the number of changes: a kept state of another generation is old (watch.go)
 	states  map[string]kept // the kept derived states, by key (watch.go)
-	kept    keptValues      // the computed derived values and compiled calculations (derive.go)
 	lazy    lazy            // what a query makes on first use (lazy.go)
 	journal journal         // what changed since the start (since.go)
 }
@@ -266,8 +265,10 @@ func (c *client) build(s *Stats) (*Index, error) {
 	x := newIndex()
 	base, err := c.head()
 	var all []string
-	if err != nil { // no commit yet: every file of the working tree is a change, and no index is saved
+	if refusedWith(err, errid.VcRefUnknown) { // no commit yet: every file of the working tree is a change, and no index is saved
 		s.Reason = join(s.Reason, "no commit to index: "+err.Error())
+	} else if err != nil { // Git did not answer: without its files the index would be empty and look right
+		return nil, err
 	} else if all, err = c.list("files", base); err != nil {
 		return nil, err
 	}
@@ -285,6 +286,12 @@ func (c *client) build(s *Stats) (*Index, error) {
 		s.Read++
 	}
 	return x, nil
+}
+
+// refusedWith says whether err is the refusal id.
+func refusedWith(err error, id errid.ID) bool {
+	var no *msg.Refusal
+	return errors.As(err, &no) && no.ID == id
 }
 
 // names notes the IDs in the names of those of ps that are no Markdown.
@@ -571,9 +578,6 @@ func (x *Index) put(e *Entry) {
 		x.use(vc.NormalID(e.Named))
 	}
 	x.use(vc.NameID(e.Path))
-	if slices.ContainsFunc(e.Links, func(t string) bool { return valueName(anchor(t)) != "" }) {
-		x.valued[e.Path] = true
-	}
 }
 
 // drop takes the entry of p out of the index and its lookups. The caller holds the write lock.
@@ -583,7 +587,6 @@ func (x *Index) drop(p string) {
 		return
 	}
 	x.keys(e, func(l lookup, key string) { l.drop(key, p) })
-	delete(x.valued, p)
 	delete(x.entries, p)
 }
 
@@ -592,7 +595,7 @@ func (x *Index) derive() {
 	x.mu.Lock()
 	defer x.mu.Unlock()
 	x.gen++
-	x.byID, x.byName, x.ids, x.kinds, x.items, x.valued = lookup{}, lookup{}, lookup{}, lookup{}, lookup{}, map[string]bool{}
+	x.byID, x.byName, x.ids, x.kinds, x.items = lookup{}, lookup{}, lookup{}, lookup{}, lookup{}
 	es := x.entries
 	x.entries = make(map[string]*Entry, len(es))
 	for _, p := range slices.Sorted(maps.Keys(es)) {
@@ -618,17 +621,6 @@ func (x *Index) Get(p string) (Entry, bool) {
 	return *e, true
 }
 
-// ByID gives the item with the id.
-func (x *Index) ByID(id string) (Entry, bool) {
-	x.mu.RLock()
-	ps := x.byID[id]
-	x.mu.RUnlock()
-	if len(ps) == 0 {
-		return Entry{}, false
-	}
-	return x.Get(ps[0])
-}
-
 // All gives every item, sorted by path.
 func (x *Index) All() []Entry {
 	x.mu.RLock()
@@ -645,21 +637,6 @@ func (x *Index) All() []Entry {
 func (x *Index) Hash(p string) (string, bool) {
 	e, ok := x.Get(p)
 	return e.Hash, ok
-}
-
-// Links gives the wiki links of the item at path, each with the path it reaches.
-func (x *Index) Links(p string) []Link {
-	x.mu.RLock()
-	defer x.mu.RUnlock()
-	e, ok := x.entries[p]
-	if !ok {
-		return nil
-	}
-	out := make([]Link, 0, len(e.Links))
-	for _, t := range e.Links {
-		out = append(out, Link{From: p, Target: t, To: x.resolve(t)})
-	}
-	return out
 }
 
 // resolve gives the path a link target reaches: the path as written, the path with .md, an id, then a file name
@@ -681,32 +658,4 @@ func (x *Index) resolve(target string) string {
 		return ps[0]
 	}
 	return ""
-}
-
-// Broken gives every link that reaches no item, sorted by item.
-func (x *Index) Broken() []Link {
-	var out []Link
-	for _, e := range x.All() {
-		for _, l := range x.Links(e.Path) {
-			if l.To == "" {
-				out = append(out, l)
-			}
-		}
-	}
-	return out
-}
-
-// Search gives the paths of the items whose id, fields or body hold text, case ignored, sorted.
-func (x *Index) Search(text string) []string {
-	want := strings.ToLower(text)
-	x.mu.RLock()
-	defer x.mu.RUnlock()
-	var out []string
-	for p, e := range x.entries {
-		if strings.Contains(x.lower(e), want) {
-			out = append(out, p)
-		}
-	}
-	sort.Strings(out)
-	return out
 }

@@ -43,7 +43,7 @@ func PushWork(x sio.IO, schema state.Schema, bump string) cli.Answer {
 	}
 	head, err := x.VCS.Head("HEAD")
 	if err != nil {
-		return cli.Refuse(errid.LandNothing, "no commit to push", "end a step with se <step>, then se push")
+		return cli.Refuse(errid.LandNothing, "no commit to push ("+vcs.Line(err)+")", "end a step with se <step>, then se push")
 	}
 	far, err := x.VCS.Head(remote + "/" + main)
 	if err == nil && far.ID == head.ID {

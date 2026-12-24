@@ -57,6 +57,9 @@ func (e *Element) acts(a *msg.Action, at Place) []line.Entry {
 		switch tag, isTag := strings.CutPrefix(ref, "refs/tags/"); {
 		case onDev:
 			add("git.push-dev", "a push writes "+branch+", the default branch, by hand", "")
+			if len(a.Args) > 2 { // the remote: se push goes to one, and the act by hand is the way to another (Unless)
+				out[len(out)-1].Line = "git push " + a.Args[2] + " HEAD:" + branch
+			}
 			add("git.flow-merge", "a push into "+branch+", the default branch, past the flow", "")
 		case isTag:
 			add(relRule, "a push of the tag "+tag+" by hand", "")

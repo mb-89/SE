@@ -259,7 +259,9 @@ func (e *Element) Check(ask msg.Message) (out []msg.Message, err error) {
 	if a.Tool == sio.GitHook {
 		var found []*msg.Verdict
 		for _, x := range e.acts(a, at) {
-			found = append(found, e.refusal(x, at))
+			if x.Line == "" || !e.free(x, a, at) {
+				found = append(found, e.refusal(x, at))
+			}
 		}
 		return e.answer(a, found, at), nil
 	}

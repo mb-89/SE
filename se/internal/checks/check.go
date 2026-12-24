@@ -271,6 +271,7 @@ type Result struct {
 	Read   int       `json:"read"`
 	Missed []Missed  `json:"missed"`
 	Due    int       `json:"due"`             // the files that the owner did not check yet: ask again
+	Lost   string    `json:"lost,omitempty"`  // why the first look of the owner at the project failed, for an ask with looks
 	Nodes  []Node    `json:"nodes,omitempty"` // the trace of the project, for an ask with trace
 	Looks  []Look    `json:"looks,omitempty"` // its open looks, for an ask with looks
 }
@@ -566,7 +567,7 @@ func fileRules(formats map[string]string) []rule {
 		{id: string(errid.LanguageNew), reads: func(p string) bool { return len(languagesOf(p)) > 0 }, find: newLanguage, places: byFile},
 		{id: string(errid.ReleaseRecord), reads: func(p string) bool { return strings.HasPrefix(p, ".se/releases/") },
 			find: func(_ sio.IO, _ *checkRun, p string, b []byte) []Finding { return ReleaseProblems(p, b) }, places: byCause},
-		{id: string(errid.StoredEntry), reads: func(p string) bool { return stored()[p] != nil }, find: wrongStored, places: byText},
+		{id: string(errid.StoredEntry), reads: isEntry, find: wrongEntry, places: byCause},
 		{id: string(errid.LinkBroken), reads: md, find: brokenLinks},
 		{id: string(errid.StepHeading), reads: md, find: templateGap},
 		{id: string(errid.ModuleBlock), reads: isCode, find: blockUse, places: byText},
@@ -662,8 +663,8 @@ func (t *checkRun) checkFile(chat, p string, tree bool) (found []Finding, ok boo
 			found = append(found, f)
 		}
 	}
-	if t.se() {
-		err = t.keep(p, ids, alone(found))
+	if t.se() { // what a rule that did not check found before stays open
+		err = t.keep(p, slices.DeleteFunc(ids, t.didNot), alone(found))
 	}
 	return found, true, err
 }

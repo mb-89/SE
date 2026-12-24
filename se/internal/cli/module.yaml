@@ -172,7 +172,6 @@ ports:
   findings: {port: in finding, name: "findings/*"}
   settings: {port: in settings, name: settings/effective}
   release: {port: in state, name: release/status}
-  advice: {port: in answer, name: benchmark/advice}
   next: {port: call request answer, name: next/get}
   cfg-get: {port: call request settings, name: cfg/get}
   cfg-set: {port: call request settings, name: cfg/set}
@@ -184,19 +183,15 @@ ports:
   notes-list: {port: call request note, name: notes/list}
   notes-done: {port: call request answer, name: notes/done}
   release-start: {port: call request answer, name: release/start}
-  benchmark: {port: call request answer, name: benchmark/run}
-  history: {port: call request answer, name: benchmark/history}
   retro: {port: call request answer, name: retro/run}
   cockpit: {port: call request answer, name: pages/open}
   services: {port: call request answer, name: hub/services}
   tool-run: {port: call request answer, name: tool/run}
   snapshot: {port: call request answer, name: pages/snapshot}
-  review-import: {port: call request answer, name: pages/import}
   doc-create: {port: call request answer, name: doc/create}
   doc-patch: {port: call request answer, name: doc/patch}
   doc-get: {port: call request answer, name: doc/get}
   doc-render: {port: call request answer, name: doc/render}
-  cfg-renew: {port: call request answer, name: cfg/renew}
   form: {port: call request answer, name: pages/form}
   doc-trust: {port: call request answer, name: doc/trust}
   id: {port: call request answer, name: ids/take}

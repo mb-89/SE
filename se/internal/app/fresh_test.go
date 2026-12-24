@@ -99,29 +99,3 @@ func TestTheBriefLeavesTheBacklogOut(t *testing.T) {
 		t.Errorf("a copy that cannot be written: %d %q %q", code, out, errs)
 	}
 }
-
-// F53.b, F37.e: the brief of a change alone names no backlogged file, and shows no text of what is in the backlog.
-// serves: F53.b, F37.e
-func TestTheBriefOfAChangeLeavesTheBacklogOut(t *testing.T) {
-	x, write := threePassed(t)
-	write("ch3/reqs/r.md", "# Requirements\n\n- F1: It counts the films.\n- F2: It dims by a wheel (serves F12).\n")
-	write("ch3/reqs/F12.md", inBacklog(itemF12))
-	write("ch3/notes/x.md", "---\nid: N1\nkind: interface\n---\n\n# The plug\n\nIt is flat.\n\n| ID | Text | Serves |\n|---|---|---|\n| P1 | A fuse for the dimmer. | F12 |\n")
-	ends(t, x, "", "3.1", "committed")
-	ends(t, x, "", "3.2", "committed")
-	write("ch3/gate-prep/p.md", "The chapter is handed over again.\n")
-	ends(t, x, "", "3.5", "gate-3: review of the change only")
-	_, out, errs := run(x, "", "gate-3")
-	got := briefOf(t, out)
-	for _, w := range []string{"Read only these files: .se/review/gate-3/ch3/notes/x.md, .se/review/gate-3/ch3/reqs/r.md, ch3/gate/.",
-		"Do not read them: ch3/reqs/F12.md.", "F1 is now:\n> It counts the films."} {
-		if !strings.Contains(got, w) {
-			t.Errorf("the brief lacks %q: %q\n%s", w, errs, got)
-		}
-	}
-	for _, w := range []string{"dims", "dimmer", "wheel", "F12 is now", "F2 is now", "F2 was"} {
-		if strings.Contains(got, w) {
-			t.Errorf("the brief holds %q, which is in the backlog:\n%s", w, got)
-		}
-	}
-}

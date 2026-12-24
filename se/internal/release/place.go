@@ -159,12 +159,13 @@ func (s site) put(r Release) error {
 
 // clear removes p with all that is in it. It follows no link: a link goes itself.
 func (s site) clear(p string) error {
-	if err := s.at.Remove(p, Owner); err == nil || errors.Is(err, sio.ErrNotFound) {
+	no := s.at.Remove(p, Owner)
+	if no == nil || errors.Is(no, sio.ErrNotFound) {
 		return nil
 	}
 	names, err := s.at.List(p)
-	if err != nil {
-		return err
+	if err != nil { // a file that does not go, or a folder that does not read
+		return errors.Join(no, err)
 	}
 	for _, n := range names {
 		if err := s.clear(path.Join(p, n)); err != nil {
@@ -223,13 +224,20 @@ func OpenBranch(place, url, branch string, at sio.Files, git sio.VersionControl)
 	if err != nil {
 		return nil, err
 	}
-	return b, git.Checkout(b.far())
+	id, err := b.far()
+	if err != nil {
+		return nil, err
+	}
+	return b, git.Checkout(id)
 }
 
 // far gives the commit of the branch as the remote was last read, "" for none.
-func (b *OnBranch) far() string {
-	id, _ := b.Git.Tip("refs/remotes/" + origin + "/" + b.Branch)
-	return id
+func (b *OnBranch) far() (string, error) {
+	id, err := b.Git.Tip("refs/remotes/" + origin + "/" + b.Branch)
+	if errors.Is(err, sio.ErrNotFound) {
+		return "", nil
+	}
+	return id, err
 }
 
 func (b *OnBranch) Name() string                     { return b.Place }
@@ -252,7 +260,10 @@ func (b *OnBranch) Send(r Release) error {
 		if err != nil {
 			return err
 		}
-		was := b.far()
+		was, err := b.far()
+		if err != nil {
+			return err
+		}
 		if id == was { // the branch has all of it
 			return nil
 		}
@@ -262,7 +273,10 @@ func (b *OnBranch) Send(r Release) error {
 		if b.Git.Fetch(origin, b.Branch) != nil {
 			return err
 		}
-		switch now := b.far(); {
+		now, no := b.far()
+		switch {
+		case no != nil:
+			return no
 		case now == id: // the remote took it, and only its answer was lost
 			return nil
 		case now == was: // it did not move: the remote refuses the push itself
@@ -300,7 +314,11 @@ func (b *OnBranch) commit(r Release) (string, error) {
 	}
 	for _, dir := range slices.Sorted(maps.Keys(parts)) {
 		for _, p := range slices.Sorted(maps.Keys(parts[dir])) {
-			if got, err := b.Git.Show("HEAD", path.Join(dir, p)); err != nil || !bytes.Equal(got, parts[dir][p]) {
+			got, err := b.Git.Show("HEAD", path.Join(dir, p))
+			if err != nil && !errors.Is(err, sio.ErrNotFound) {
+				return "", err
+			}
+			if err != nil || !bytes.Equal(got, parts[dir][p]) {
 				return "", fmt.Errorf("Git leaves out or changes %s; take the line that does it out of .gitignore or .gitattributes of the branch %s, or name another place%s", path.Join(dir, p), b.Branch, said)
 			}
 		}

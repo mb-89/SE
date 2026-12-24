@@ -53,6 +53,7 @@ commands:
         path: true
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
+gone: [5]
 errors:
   - id: pag-001
     name: pages.unknown
@@ -78,12 +79,6 @@ errors:
     remedy: make a copy of another page
     level: error
     fixed: what the command needs is not there
-  - id: pag-005
-    name: pages.snapshot.broken
-    description: The file is not the copy of the page that SE made.
-    remedy: give the file as you got it back, not a copy that the browser saved
-    level: error
-    fixed: SE cannot read what it needs
   - id: pag-006
     name: pages.snapshot.loads
     description: The copy of the page would load something from the network, and a copy must work without it.
@@ -176,14 +171,12 @@ ports:
   status: {port: in state, name: work/state}
   release: {port: in state, name: release/status}
   notes: {port: in note, name: notes/open}
-  advice: {port: in answer, name: benchmark/advice}
   open: {port: answer request answer, name: pages/open}
   snapshot: {port: answer request answer, name: pages/snapshot}
   form: {port: answer request answer, name: pages/form}
   doc-get: {port: call request answer, name: doc/get}
   doc-create: {port: call request answer, name: doc/create}
   doc-patch: {port: call request answer, name: doc/patch}
-  review-import: {port: answer request answer, name: pages/import}
   note: {port: call request answer, name: notes/add}
   query: {port: call request item, name: items/query}
   get: {port: call request item, name: items/get}

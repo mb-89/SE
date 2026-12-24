@@ -49,7 +49,7 @@ commands:
   - name: retro
     purpose: run the retro, and the overhaul first when one is due
     replaces: ["read the logs and the chats of the sessions"]
-    help: Measures the sessions since the last retro and writes the report. The report says what to change, where the time went, what repeated, what guards refused, and what it could not check. It counts the files that were corrected twice or changed back and forth, with the commits, and asks you only about those that cost a further piece of work. It proposes for each one-off script since then whether it becomes a tool, stays as evidence or goes. Every third retro is an overhaul, which also measures central files, copies, old names and the design principles. It proposes to drop each command that nobody ran for 90 days. An overhaul runs your agent twice in a scratch project, to see that SE starts cleanly and that a small change lands within 5 minutes. That costs the tokens of two small runs. A retro changes nothing in the project. The report stays in .se/retros/, which Git ignores.
+    help: Measures the sessions since the last retro and writes the report. The report says what to change, where the time went, what repeated, what guards refused, and what it could not check. It counts the files that were corrected twice or changed back and forth, with the commits, and asks you only about those that cost a further piece of work. It proposes for each one-off script since then whether it becomes a tool, stays as evidence or goes. Every third retro is an overhaul, which also measures central files, copies and old names. It proposes to drop each command that nobody ran for 90 days. An overhaul runs your agent twice in a scratch project, to see that SE starts cleanly and that a small change lands within 5 minutes. That costs the tokens of two small runs. A retro changes nothing in the project. The report stays in .se/retros/, which Git ignores.
     by-hand: {free: "it only reads the logs, and the report is new"}
     places:
       shell: writes the report and prints its bottom line and its place
@@ -72,13 +72,6 @@ commands:
     help: Times each use of SE. With --agent it times a fixed task of your agent. With --live your agent runs twice in a scratch project, as an overhaul does - a clean start, and a small change that lands. That costs the tokens of two small runs.
     words: '[--agent | --live]'
     replaces: ["time SE with a clock"]
-  - name: raid
-    purpose: add or close an entry of the RAID register docs/raid.md
-    by-hand: {free: "it adds and closes an entry, and only an edit changes the words of one"}
-    places:
-      shell: writes the entry
-    words: 'add <risk|assumption|issue|dependency> <entry> [--p 1-5 --i 1-5] [--tripwire <sign>] | close <id> --reason <why>'
-    replaces: ["edit the list of risks by hand"]
   - name: retro answer
     purpose: write the person's answers into the report of the retro
     replaces: ["copy the answers of the person into the report of the retro"]
@@ -121,6 +114,7 @@ parameters:
     help: the paths that the overhaul does not measure, such as docs/**, with commas between them
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
+gone: [13, 14, 15, 22]
 errors:
   - id: lrn-001
     name: learn.report-incomplete
@@ -193,24 +187,6 @@ errors:
     remedy: check that the agent runs by itself, then run se bench --agent again
     level: error
     fixed: the command stopped here, and nothing after it ran
-  - id: lrn-013
-    name: learn.raid.entry
-    description: The entry for the list of risks lacks something, or has a wrong value.
-    remedy: add what the line names; the line shows the form
-    level: error
-    fixed: the request lacks what SE needs to do it
-  - id: lrn-014
-    name: learn.raid.unknown
-    description: The list of risks has no entry of this number.
-    remedy: use the number that the line proposes; docs/raid.md has the list
-    level: error
-    fixed: what the command needs is not there
-  - id: lrn-015
-    name: learn.raid.closed
-    description: This entry of the list of risks is closed already.
-    remedy: nothing to do
-    level: error
-    fixed: the command stopped here, and nothing after it ran
   - id: lrn-016
     name: learn.retro.failed
     description: The retro could not finish.
@@ -247,18 +223,18 @@ errors:
     remedy: repair each one that the line names, then hand all of them in again
     level: error
     fixed: the command stopped here, and nothing after it ran
-  - id: lrn-022
-    name: learn.raid.template
-    description: SE cannot read its own form of an entry for the list of risks.
-    remedy: run RUNME setup repair
-    level: error
-    fixed: SE cannot read what it needs
   - id: lrn-023
     name: notes.unknown
     description: No open note has the number that you gave, or nothing says what became of it.
     remedy: give the number of an open note, and say in one sentence what became of it
     level: error
     fixed: the command stopped here, and nothing after it ran
+  - id: lrn-024
+    name: learn.raid.unread
+    description: SE cannot read an entry of the register of risks, a file such as raid/R1.md. A release reads the high risks back to you, so it stops when it could miss one.
+    remedy: correct the entry that the line names
+    level: error
+    fixed: SE cannot read what it needs
 help:
   - topic: note
     kind: term
@@ -294,7 +270,6 @@ title: "Learn"
 io: []
 ports:
   notes: {port: out note, name: notes/open}
-  mirror: {port: in note, name: notes/mirror}
   settings: {port: in settings, name: settings/effective}
   sessions: {port: in session, name: session/events}
   add: {port: answer request answer, name: notes/add}
@@ -303,7 +278,6 @@ ports:
   collect: {port: answer request answer, name: notes/collect}
   retro: {port: answer request answer, name: retro/run}
   decide: {port: answer request answer, name: retro/decide}
-  store-best: {port: call note note, name: notes/artifact}
   store-local: {port: call note note, name: notes/local}
   read-log: {port: call request log, name: log/read}
   issues: {port: call request item, name: host/issues}
@@ -315,7 +289,6 @@ ports:
 owns:
   - {path: ".se/bench/", format: bench/1, local: true}
   - {path: ".se/op.log", format: op-log/1, local: true}
-  - {path: "docs/raid.md", format: raid/1}
   - {path: ".se/retros/", format: retro/1, local: true}
   - {path: ".se/scratch/", local: true}
   - {path: ".se/retros/", items: true} # what the retro says of the notes

@@ -5,6 +5,7 @@ import (
 	"maps"
 	"se/internal/resolve"
 	"se/internal/testkit/hubkit"
+	"se/internal/testkit/itemindex"
 	"slices"
 	"strings"
 	"testing"
@@ -58,7 +59,7 @@ func world(t *testing.T) (sio.IO, *files.Fake, *vcs.Fake) {
 		t.Fatal(err)
 	}
 	x := sio.IO{Files: tree, VCS: g, Programs: programs.NewFake(), Harness: harness.NewFake(nil), Env: map[string]string{},
-		Hub: testHub(t)}
+		Hub: indexHub(t, tree, g)}
 	if _, err := checks.Whole(x, "", nil); err != nil { // the whole tree was checked: the open findings are known
 		t.Fatal(err)
 	}
@@ -66,10 +67,21 @@ func world(t *testing.T) (sio.IO, *files.Fake, *vcs.Fake) {
 }
 
 // testHub gives a hub on a local machine: the open findings live in it (CK1.5).
-func testHub(t *testing.T) sio.Hub {
+func testHub(t *testing.T) sio.Hub { return indexHub(t, nil, nil) }
+
+// indexHub is testHub with the item index of the project of tree and g, as the daemon runs it: a push asks it.
+func indexHub(t *testing.T, tree sio.Files, g sio.VersionControl) sio.Hub {
 	t.Helper()
 	c := clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))
 	m := hubkit.Machine(t, c)
+	if tree != nil {
+		b, err := m.Own(c, "test", hubkit.Contracts(t), hub.Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(b.Close)
+		itemindex.Serve(t, b, tree, g)
+	}
 	h := hub.NewLazy(func() (*hub.Bus, error) { return hubkit.Open(t, m, c) })
 	t.Cleanup(h.Close)
 	return h

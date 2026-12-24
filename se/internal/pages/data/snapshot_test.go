@@ -182,3 +182,34 @@ func TestSnapshotGoesToReviewOutOfGit(t *testing.T) {
 		t.Errorf(".git/info/exclude: %v; want review/ once", w.git.lines)
 	}
 }
+
+// The file of a page is the page as it was drawn, whole, with the marker in its head, its line at the end of what is read, and the
+// dictation. Two pages of one time have two files, and each is drawn for the workspace and the choices of the ask.
+//
+// serves: F59.a, IF4.g
+func TestAFileIsThePageWithItsMarker(t *testing.T) {
+	const meta = `<meta name="se-snapshot" content="page=docs/a.md; rule=holds-all; id=ID; made=2026-12-14T09:00:00Z">`
+	const line, script = "<p class=\"marker\">Static snapshot of docs/a.md, 2026-12-14 09:00 UTC</p>\n", "<script id=\"se-dictate\">\n</script>\n"
+	for page, want := range map[string]string{
+		"<!doctype html><HEAD lang=en><b></HEAD><body><main>x</main></body>": "<!doctype html><HEAD lang=en>" + meta + "<b></HEAD><body><main>x" + line + "</main>" + script + "</body>",
+		"x": meta + "x" + line + script,
+	} {
+		w := newWorld(t)
+		must(t, w.list.Register(Page{Name: "docs/a.md", Kind: Ready, Rule: HoldsAll{}, Bytes: func(a Ask, c map[string]string) ([]byte, error) {
+			return []byte(a.Workspace[len("ws"):] + page + c["more"]), nil
+		}}))
+		m := &Module{List: w.list, Workspace: "ws", Snap: w.doors()}
+		link := func(choices string) string {
+			ms, err := m.Snapshot(&msg.Request{Kind: SnapshotName, Args: map[string]any{"page": "docs/a.md", "choices": choices}})
+			return answer(t, ms, err).Link
+		}
+		first := link("")
+		id := strings.TrimSuffix(strings.TrimPrefix(first, "review/docs-a-"), ".html")
+		if file := strings.Replace(string(w.files[first]), dictation, "", 1); file != strings.Replace(want, "id=ID", "id="+id, 1) || !strings.HasPrefix(id, "20261214T090000Z-") {
+			t.Errorf("%s: %s\n%s\nwant %s", page, first, file, want)
+		}
+		if link(" more = y ,") == first || len(w.files) != 2 {
+			t.Errorf("another page of the same time: %v", w.reviewFiles())
+		}
+	}
+}

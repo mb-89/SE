@@ -95,25 +95,25 @@ func (s site) run(line string, env ...string) (asked []string, out string, ok bo
 // The hooks ask SE about each act on a shared branch or a tag, whatever way the line takes to it, and about no other act.
 func TestGitHookJudgesTheAct(t *testing.T) {
 	for line, want := range map[string]string{
-		"git push -q origin HEAD:main": "hook pre-push push refs/heads/main",
+		"git push -q origin HEAD:main": "hook pre-push push refs/heads/main origin",
 		"git push -q --all origin":     "",
-		"git checkout -q main && git commit -q --allow-empty -m x && git push -q --all": "hook commit-msg commit refs/heads/main,hook pre-push push refs/heads/main",
-		"B=main; git push -q origin HEAD:$B":                                            "hook pre-push push refs/heads/main",
+		"git checkout -q main && git commit -q --allow-empty -m x && git push -q --all": "hook commit-msg commit refs/heads/main,hook pre-push push refs/heads/main origin",
+		"B=main; git push -q origin HEAD:$B":                                            "hook pre-push push refs/heads/main origin",
 		// four ordinary lines that a large reader of the folders of a line let through
-		"D=$PWD; cd ..; ls >/dev/null; cd \"$D\"; git push -q origin HEAD:main":                                   "hook pre-push push refs/heads/main",
-		"cd ..; ls >/dev/null; cd \"$OLDPWD\"; git push -q origin HEAD:main":                                      "hook pre-push push refs/heads/main",
-		"P=$PWD; cd ..; tar xf a.tgz 2>/dev/null || { cd \"$P\"; git push -q origin HEAD:main; }":                 "hook pre-push push refs/heads/main",
-		"main() { log() { echo \"$1\"; }; cd ..; log x; }; git push -q origin HEAD:main":                          "hook pre-push push refs/heads/main",
-		"printf 'git push -q origin HEAD:main' > ../x.sh; sh ../x.sh":                                             "hook pre-push push refs/heads/main",
-		"git push -q origin HEAD:stable":                                                                          "hook pre-push push refs/heads/stable",
+		"D=$PWD; cd ..; ls >/dev/null; cd \"$D\"; git push -q origin HEAD:main":                                   "hook pre-push push refs/heads/main origin",
+		"cd ..; ls >/dev/null; cd \"$OLDPWD\"; git push -q origin HEAD:main":                                      "hook pre-push push refs/heads/main origin",
+		"P=$PWD; cd ..; tar xf a.tgz 2>/dev/null || { cd \"$P\"; git push -q origin HEAD:main; }":                 "hook pre-push push refs/heads/main origin",
+		"main() { log() { echo \"$1\"; }; cd ..; log x; }; git push -q origin HEAD:main":                          "hook pre-push push refs/heads/main origin",
+		"printf 'git push -q origin HEAD:main' > ../x.sh; sh ../x.sh":                                             "hook pre-push push refs/heads/main origin",
+		"git push -q origin HEAD:stable":                                                                          "hook pre-push push refs/heads/stable origin",
 		"git push -q origin v1":                                                                                   "hook pre-push push refs/tags/v1",
 		"git push -q origin --tags":                                                                               "hook pre-push push refs/tags/v1",
-		"git push -q origin :main || true":                                                                        "hook pre-push push refs/heads/main,hook pre-push delete refs/heads/main",
+		"git push -q origin :main || true":                                                                        "hook pre-push push refs/heads/main origin,hook pre-push delete refs/heads/main",
 		"git push -q origin work; git commit -q --amend --allow-empty -m y; git push -qf origin work":             "hook pre-push force refs/heads/work",
 		"git checkout -q main; git merge -q w2":                                                                   "hook post-merge merge refs/heads/main",
 		"git checkout -q main; git merge -q --squash w2":                                                          "",
 		"git checkout -q main; git pull -q origin main":                                                           "",
-		"git push -q origin HEAD:main; git reset -q --hard HEAD~1; git checkout -q main; git pull -q origin main": "hook pre-push push refs/heads/main",
+		"git push -q origin HEAD:main; git reset -q --hard HEAD~1; git checkout -q main; git pull -q origin main": "hook pre-push push refs/heads/main origin",
 		"git commit -q --allow-empty -m x -m 'SE-Fits: R1 UC1 4decda102c8f'":                                      "hook commit-msg record SE-Fits: R1 UC1 4decda102c8f",
 		"printf 'x\\n\\nSE-Step: build' | git commit -q --allow-empty -F -":                                       "hook commit-msg record SE-Step: build",
 		"git commit -q --allow-empty -m 'the look at SE-Fits'":                                                    "",
@@ -509,4 +509,21 @@ func TestRealTheHooksComeBack(t *testing.T) {
 	}
 	s.run("mkdir -p .githooks && echo '#!/bin/sh' > .githooks/pre-commit && git config core.hooksPath .githooks")
 	set("a folder of the project itself", ".githooks")
+}
+
+// A push that se push cannot do, such as one to another remote, is the way by hand at the hook too, as it is for the words of the line.
+func TestAPushThatSePushCannotDoPassesTheHook(t *testing.T) {
+	x := newTable(t, "work")
+	x.e.Unless(func(s Step, _ Place) string {
+		if s.Line == "git push far HEAD:main" {
+			return "to far, and se push goes to origin"
+		}
+		return ""
+	})
+	for remote, allow := range map[string]bool{"far": true, "origin": false} {
+		v := x.verdict(t, &msg.Action{Type: "action", V: 1, Actor: "agent", Via: "hook", Tool: sio.GitHook, Args: []string{"push", "refs/heads/main", remote}, Paths: []string{}})
+		if v.Allow != allow {
+			t.Errorf("%s: %+v; want allow %v", remote, v, allow)
+		}
+	}
 }

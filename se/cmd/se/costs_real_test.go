@@ -42,9 +42,10 @@ func TestRealCostOfADay(t *testing.T) {
 		"the first shell call":     {0, 3, 2, 95},
 		"the first edit of a text": {0, 6, 2, 235},
 		// The look at a fresh clone can fall in here, when git did not see each file at the start.
-		"the first edit of a Go file":  {5, 1400, 8, 16500},
-		"the first se status":          {2, 13, 2, 75},
-		"the first se check of a file": {2, 25, 3, 145},
+		"the first edit of a Go file": {5, 1400, 8, 16500},
+		"the first se status":         {2, 13, 2, 75},
+		// The lasting reader of Git rests after a minute with no ask, and its new start, with 11 reads, can fall in here.
+		"the first se check of a file": {2, 30, 3, 165},
 		"the first se check --all":     {5, 500, 4, 2200},
 		"the first se test":            {17, 858, 19, 19323},
 		"the first git commit":         {6, 110, 7, 1700},
