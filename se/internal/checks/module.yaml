@@ -892,7 +892,6 @@ ports:
   files: {port: in state, name: files/changed}
   since: {port: call request item, name: files/since}
   start: {port: answer request answer, name: release/start}
-  confirm: {port: answer request verdict, name: release/confirm}
   guard: {port: call action verdict, name: guard/check}
   query: {port: call request item, name: items/query}
   ids: {port: call request item, name: items/ids}
