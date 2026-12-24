@@ -11,25 +11,23 @@ import (
 	"se/internal/sentinel/shell"
 )
 
-// committedScripts gives the scripts of docs/scripts/<branch>/ that the commits of the log brought and that are there still (F54.e), a
-// name once: with each folder that has a script of this name, and whether an output, such as count.txt for count.py, stands beside one.
-func committedScripts(g sio.VersionControl, log []sio.Commit) ([]Script, error) {
-	brought := map[string]bool{}
+// committed gives the files of docs/scripts/ that the commits of the log touched.
+func committed(log []sio.Commit) map[string]bool {
+	out := map[string]bool{}
 	for _, c := range log {
 		for _, p := range c.Files {
 			if strings.HasPrefix(p, sio.ScriptsDir) {
-				brought[p] = true
+				out[p] = true
 			}
 		}
 	}
-	if len(brought) == 0 {
-		return nil, nil
-	}
-	all, err := g.Files("HEAD")
-	if err != nil {
-		return nil, err
-	}
-	all = slices.DeleteFunc(all, func(p string) bool { return !strings.HasPrefix(p, sio.ScriptsDir) })
+	return out
+}
+
+// keptScripts gives the scripts of docs/scripts/<branch>/ among the committed files whose name one of brought has (F54.e), a
+// name once: with each folder that has a script of this name, and whether an output, such as count.txt for count.py, stands beside one.
+func keptScripts(files []string, brought map[string]bool) []Script {
+	all := where(files, func(p string) bool { return strings.HasPrefix(p, sio.ScriptsDir) })
 	slices.Sort(all)
 	by, fresh := map[string]*Script{}, map[string]bool{}
 	for _, p := range all {
@@ -51,20 +49,18 @@ func committedScripts(g sio.VersionControl, log []sio.Commit) ([]Script, error) 
 			out = append(out, *by[name])
 		}
 	}
-	return out, nil
+	return out
 }
 
 // withRuns adds to scripts how often the chats ran each one, and each other script that they ran again and again (F22.i). A script
 // that a file of the project names, and a test, are the project's own program: the retro proposes nothing for them. A script
-// outside the project counts too, for it goes with the machine.
-func withRuns(x sio.IO, scripts []Script, chats []Chat, isTest func(string) bool) []Script {
-	all, _ := x.VCS.Files("HEAD") // with no commit, only a path that names the file counts
+// outside the project counts too, for it goes with the machine. all are the committed files; with none, only a path that names the file counts.
+func withRuns(x sio.IO, scripts []Script, all []string, chats []Chat, isTest func(string) bool) []Script {
 	ran := map[string]int{}
 	for p, n := range Ran(chats) {
 		p = strings.TrimPrefix(p, strings.TrimSuffix(strings.ReplaceAll(x.Dir, `\`, "/"), "/")+"/")
 		if !strings.Contains(p, "/") { // the call named only the program
-			at := slices.DeleteFunc(slices.Clone(all), func(f string) bool { return path.Base(f) != p })
-			if len(at) == 1 {
+			if at := where(all, func(f string) bool { return path.Base(f) == p }); len(at) == 1 {
 				p = at[0]
 			}
 		}

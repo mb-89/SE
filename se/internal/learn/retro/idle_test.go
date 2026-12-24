@@ -32,10 +32,11 @@ func TestOverhaulProposesToDropWhatNobodyUses(t *testing.T) {
 		day(20)+"\tcli\tse services\tasked\n"+
 		day(10)+"\tcli\tse retro answer 7\tok\n"+
 		day(5)+"\tcli\tse check a.md\tok\n"))
-	ask := Ask{Commands: []Command{{Name: "trace"}, {Name: "raid"}, {Name: "check"}, {Name: "retro"}, {Name: "retro answer"}, {Name: "services", Sent: true}, {Name: "cockpit", Sent: true}, {Name: "fresh"}}}
+	ask := Ask{Commands: []Command{{Name: "trace"}, {Name: "raid"}, {Name: "check"}, {Name: "retro"}, {Name: "retro answer"}, {Name: "services", Sent: true}, {Name: "cockpit", Sent: true}, {Name: "fresh"}, {Name: "tool"}}}
 	for i, c := range ask.Commands {
 		ask.Commands[i].Source, ask.Commands[i].Since = "m/module.yaml", "name: "+c.Name+"\n"
 	}
+	ask.Commands[8].Source, ask.Commands[8].Since = "tools/new.yaml", "" // its file came later, and no text says so
 	if r := mustRetro(t, x, ask); len(r.Report.Unused) != 0 {
 		t.Errorf("no overhaul, and it asks: %+v", r.Report.Unused)
 	}
@@ -48,7 +49,7 @@ func TestOverhaulProposesToDropWhatNobodyUses(t *testing.T) {
 	if strings.Join(got, ", ") != "raid, retro, trace" { // se retro answer is no run of se retro
 		t.Errorf("unused: %v", got)
 	}
-	if !names(r.Report.NotChecked, "2 commands", "less than 90 days") { // the cockpit, whose kind the log names for 20 days, and the new one
+	if !names(r.Report.NotChecked, "3 commands", "less than 90 days") { // the cockpit, whose kind the log names for 20 days, and the two new ones
 		t.Errorf("not checked: %+v", r.Report.NotChecked)
 	}
 	b, _ = tree.Read(r.Dir + "/decision-01.md")

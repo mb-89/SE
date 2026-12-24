@@ -60,6 +60,12 @@ type record struct {
 	Notes     []Noted    `yaml:"notes,omitempty"` // the notes that were open, each with what became of it
 }
 
+// file gives the document as a file of the folder of its retro.
+func (r record) file() map[string]string {
+	b, _ := yaml.Marshal(r) // plain data always has a YAML text
+	return map[string]string{learn.RecordFile: string(b)}
+}
+
 // newest gives the document of the newest retro that can be read.
 func newest(f sio.Files) (int, record, error) {
 	all, err := learn.Retros[record](f)
@@ -109,7 +115,9 @@ func RunRetro(x sio.IO, ask Ask) (Retro, error) {
 	for _, p := range bad {
 		r.Lack("the record "+p, "it cannot be read", "remove the folder of that retro")
 	}
-	chats := readLogs(x, &r, clean)
+	lines, noLog := learn.LogLines(x) // the log and the names of the files are read once, for all that asks
+	files, noCommit := x.VCS.Files("HEAD")
+	chats := readLogs(x, &r, clean, lines, noLog)
 	from := last.At
 	if from.IsZero() {
 		from = now.AddDate(0, 0, -windowDays)
@@ -133,12 +141,13 @@ func RunRetro(x sio.IO, ask Ask) (Retro, error) {
 	}
 	r.Repo = sizes(x, log)
 	readProject(x, ask, &r)
-	if r.Scripts, err = committedScripts(x.VCS, log); err != nil {
-		r.Skip("the ad hoc scripts", err.Error(), "make a first commit")
+	brought := committed(log)
+	if len(brought) > 0 && noCommit != nil {
+		r.Skip("the ad hoc scripts", noCommit.Error(), "make a first commit")
 	}
-	r.Scripts = withRuns(x, r.Scripts, r.Chats, ask.IsTest)
+	r.Scripts = withRuns(x, keptScripts(files, brought), files, r.Chats, ask.IsTest)
 	if why := overhaulWhy(ask, since, r.Ops); why != "" {
-		r.Overhaul = overhaul(x, ask, why, now, &r)
+		r.Overhaul = overhaul(x, ask, why, now, &r, lines, files, noCommit)
 	}
 	out, err := store(x, r, now, clean)
 	if err == nil && len(r.Noted) > 0 {
@@ -214,22 +223,19 @@ func commitsSince(g sio.VersionControl, from time.Time) (log []sio.Commit, whole
 }
 
 // readLogs reads the sessions' transcripts, the operation log and the step measures since the last retro. Each log
-// that is not there is named in r. It gives the transcripts, by chat. clean takes the private data out of a text.
-func readLogs(x sio.IO, r *Report, clean func(string) string) map[string][]string {
-	lines, err := learn.LogLines(x)
+// that is not there is named in r. It gives the transcripts, by chat. clean takes the private data out of a text. lines are those of
+// the operation log, and noLog says why it cannot be read.
+func readLogs(x sio.IO, r *Report, clean func(string) string, lines []string, noLog error) map[string][]string {
 	switch {
-	case err != nil:
-		r.Lack("the operation log "+learn.OpLog, err.Error(), "update SE, or move the log away")
+	case noLog != nil:
+		r.Lack("the operation log "+learn.OpLog, noLog.Error(), "update SE, or move the log away")
 	case len(lines) == 0:
 		r.Lack("the operation log "+learn.OpLog, "there is none", "SE writes it with its first command")
 	}
 	r.OpLog = len(lines) > 0
-	for i, l := range lines {
-		lines[i] = clean(l)
-	}
-	r.Ops = OpLines(lines, r.Since)
+	r.Ops = OpLines(each(lines, clean), r.Since)
 
-	chats, err := x.Harness.Transcripts(r.Since, learn.Transcript(x))
+	chats, err := x.Harness.Transcripts(r.Since, learn.Transcript(lines))
 	switch {
 	case err != nil && r.Since.IsZero():
 		r.Lack("the session logs of this machine", err.Error(), "turn on the session log of the harness")
@@ -445,13 +451,12 @@ func switchedOff(x sio.IO, rules []string) []string {
 
 // neverFired gives the rules on in the project that have no refusal in the op log and no open finding: what an
 // overhaul proposes to switch off (F25, Q10).
-func neverFired(x sio.IO, rules []string) []string {
-	ls, _ := learn.LogLines(x)
+func neverFired(x sio.IO, rules, lines []string) []string {
 	open := openFindings(x, "")
 	return slices.DeleteFunc(slices.Clone(rules), func(id string) bool {
 		v, _ := learn.Setting(x, api.LevelKey(id))
 		return v == "off" || slices.ContainsFunc(open, func(f struct{ Rule, Path, Cause string }) bool { return f.Rule == id }) ||
-			slices.ContainsFunc(ls, func(l string) bool { return strings.Contains(l, "\trule="+id) })
+			slices.ContainsFunc(lines, func(l string) bool { return strings.Contains(l, "\trule="+id) })
 	})
 }
 
@@ -493,12 +498,12 @@ func missed(x sio.IO) []string {
 }
 
 // overhaul measures what an overhaul adds (F22.g): the live tests, the hotspots and the rules that never
-// fired, which are the ones that are due to end. It reads the committed files once, for both measures.
-func overhaul(x sio.IO, ask Ask, why string, now time.Time, r *Report) *Overhaul {
-	o := &Overhaul{Why: why, Limits: limits(x), NeverFired: neverFired(x, ask.Rules), OverBudget: overBudget(x)}
-	unused, early := idle(x, ask.Commands, now)
-	r.Unused = unused
-	if early > 0 {
+// fired, which are the ones that are due to end. It reads the committed files once, for both measures. lines are those of the operation
+// log, and paths the committed files, or noCommit says why there are none.
+func overhaul(x sio.IO, ask Ask, why string, now time.Time, r *Report, lines, paths []string, noCommit error) *Overhaul {
+	o := &Overhaul{Why: why, Limits: limits(x), NeverFired: neverFired(x, ask.Rules, lines), OverBudget: overBudget(x)}
+	var early int
+	if r.Unused, early = idle(x, ask.Commands, now, lines); early > 0 {
 		r.Skip("whether somebody uses "+learn.Count(early, "command", "commands"), fmt.Sprintf("the operation log names their runs, or the project has them, for less than %d days", idleDays), "the next overhaul after that time")
 	}
 	r.Skip("the speed of SE and of the agent", "a measurement of time costs tokens, and no retro spends them", "se bench")
@@ -514,9 +519,8 @@ func overhaul(x sio.IO, ask Ask, why string, now time.Time, r *Report) *Overhaul
 		}
 	}
 	r.Live = tests
-	paths, err := x.VCS.Files("HEAD")
-	if err != nil {
-		r.Skip("the files and the copies", err.Error(), "make a first commit")
+	if noCommit != nil {
+		r.Skip("the files and the copies", noCommit.Error(), "make a first commit")
 		return o
 	}
 	log, err := x.VCS.LogSince("HEAD", now.AddDate(0, 0, -o.Limits.Days))
@@ -687,7 +691,7 @@ func store(x sio.IO, r Report, now time.Time, clean func(string) string) (Retro,
 	for _, d := range Decisions(r) {
 		doc.Decisions = append(doc.Decisions, d.Each(clean))
 	}
-	if err := writeRecord(x.Files, out.Dir, doc); err != nil {
+	if err := writeAll(x.Files, out.Dir, doc.file()); err != nil {
 		return Retro{}, err
 	}
 	next := Blessed(x)
@@ -813,7 +817,7 @@ func TakeAnswers(x sio.IO, by, body string, said []Said) (out []Outcome, page st
 // page again. Then it closes the notes that have their answer there: only then a note goes. open says why one stays.
 func renew(x sio.IO, n int, doc record, files map[string]string, closing []notes.Open) (page, how string, open, err error) {
 	dir := learn.FolderOf(n)
-	if err := writeRecord(x.Files, dir, doc); err != nil {
+	if err := writeAll(x.Files, dir, doc.file()); err != nil {
 		return "", "", nil, err
 	}
 	if len(doc.Notes) > 0 {
@@ -894,17 +898,6 @@ func unfiled(f sio.Files, n int) (out []string) {
 		}
 	}
 	return out
-}
-
-func writeRecord(f sio.Files, dir string, r record) error {
-	b, err := yaml.Marshal(r)
-	if err == nil {
-		err = f.Write(dir+"/"+learn.RecordFile, b, learn.ModuleName)
-	}
-	if err != nil {
-		return fmt.Errorf("%s/%s cannot be written: %w", dir, learn.RecordFile, err)
-	}
-	return nil
 }
 
 // Blessed gives what the session needs for each decision of the retros on this machine that is blessed and not built: no

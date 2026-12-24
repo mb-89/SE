@@ -41,7 +41,7 @@ func readers() map[string]string {
 		"internal/land/due.go majorSince Search":               "by itself, once for each new commit, from the last release on; " + search,
 		"internal/land/confirm.go confirmed Trailed":           "se release: the issue of the release",
 		"internal/land/release.go toRelease Log":               "se release: the release notes, and what the release would lack",
-		"internal/learn/retro/idle.go there LogSince":          retro,
+		"internal/learn/retro/idle.go since LogSince":          retro,
 		"internal/learn/retro/retro.go commitsSince LogSince":  retro,
 		"internal/learn/retro/retro.go overhaul LogSince":      retro,
 		"internal/learn/retro/retro.go leftover Unpushed":      retro,

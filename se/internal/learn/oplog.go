@@ -165,9 +165,8 @@ const transcript = "transcript="
 // TranscriptDetail is the detail of a session start line that names the chat's transcript p.
 func TranscriptDetail(p string) string { return transcript + p }
 
-// Transcript gives the transcript the last session start logged, or "".
-func Transcript(x sio.IO) string {
-	lines, _ := LogLines(x)
+// Transcript gives the transcript that the last session start in the lines of the log names, or "".
+func Transcript(lines []string) string {
 	for i := len(lines) - 1; i >= 0; i-- {
 		for _, f := range strings.Split(lines[i], "\t") {
 			if p, ok := strings.CutPrefix(f, transcript); ok {
