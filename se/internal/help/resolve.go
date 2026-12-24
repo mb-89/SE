@@ -69,7 +69,12 @@ func SettingsOf(v sio.Value, chat string) ([]*msg.Settings, error) {
 // is a setting; a help entry's topic is that entry; a first part that names a template of ts is a field; a first part
 // of a setting key is a mistyped setting; else the near keys and fields, if any.
 func Resolve(ss []*msg.Settings, es []Entry, ts Templates, question string) (*msg.Answer, bool) {
-	ws := slices.DeleteFunc(tokens(question), func(w string) bool { return !dotted.MatchString(w) })
+	var ws []string
+	for _, f := range strings.Fields(strings.ToLower(question)) {
+		if w := strings.Trim(f, "`'\"?!,;:.()"); dotted.MatchString(w) { // without quotes and end marks
+			ws = append(ws, w)
+		}
+	}
 	for _, w := range ws {
 		if i := slices.IndexFunc(ss, func(s *msg.Settings) bool { return s.Key == w }); i >= 0 {
 			return value(ss[i], es), true
@@ -215,8 +220,7 @@ func TemplateEntries(ts Templates) []Entry {
 			}
 		}
 		var fields []string
-		for _, f := range fieldsOf(t) {
-			f = strings.TrimPrefix(f, name+".")
+		for _, f := range t.Fields() {
 			if src := t.Source(f); src != "" && src != t.Def() {
 				f += " (from " + src + ")"
 			}
@@ -243,8 +247,7 @@ func FieldEntries(ts Templates) []Entry {
 		for _, e := range t.Check(map[string]any{}, sedoc.Complete) {
 			must[e.Field()] = true // an empty item lacks what every item must have
 		}
-		for _, topic := range fieldsOf(t) {
-			f := topic[strings.Index(topic, ".")+1:]
+		for _, f := range t.Fields() {
 			var parts []string
 			c, listed := t.Choices(f)
 			if c.Doc != "" {
@@ -263,19 +266,8 @@ func FieldEntries(ts Templates) []Entry {
 			if src := t.Source(f); src != "" && src != t.Def() {
 				parts = append(parts, "From the template "+src+".")
 			}
-			out = append(out, Entry{Topic: topic, Kind: "field", Text: strings.Join(parts, " "),
+			out = append(out, Entry{Topic: strings.ToLower(t.Def()) + "." + f, Kind: "field", Text: strings.Join(parts, " "),
 				See: []string{strings.ToLower(n) + " template"}})
-		}
-	}
-	return out
-}
-
-// tokens gives the words of a question in lower case, with quotes and end marks cut off.
-func tokens(q string) []string {
-	var out []string
-	for _, f := range strings.Fields(strings.ToLower(q)) {
-		if w := strings.Trim(f, "`'\"?!,;:.()"); w != "" {
-			out = append(out, w)
 		}
 	}
 	return out
