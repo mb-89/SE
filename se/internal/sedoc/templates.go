@@ -39,11 +39,12 @@ type Service struct {
 	Top   string  // the project's top folder, absolute: a relative editable tag begins there
 	Fetch Fetcher // fetches a module of se.yaml's components; DevFetch when nil (SET1.3)
 
-	mu        sync.Mutex
-	templates map[string]*Template
-	own       *ownSet   // the project's own templates; nil: not read yet (SET1.5)
-	reg       *Registry // the registry of the se.yaml read last
-	regSrc    string
+	mu     sync.Mutex
+	std    *Registry // of se-std alone
+	own    *Registry // of the project's own set as it was read last (SET1.5)
+	ownErr error     // why the set does not read
+	reg    *Registry // of the se.yaml read last
+	regSrc string
 }
 
 // Template gives the template named by ref: pugh, se-std/pugh, se-std/pugh@1.0.0, or acme/risk@1.0.0 of a module that
@@ -74,35 +75,22 @@ func (s *Service) Template(ref string) (*Template, error) {
 	return t, err
 }
 
-// loaded gives the template name of the module mod as it is now, loaded on first use. It holds s.mu.
-func (s *Service) loaded(mod, name string) (t *Template, err error) {
-	reg, key := &Registry{}, ref0(mod, name)
-	if mod != Module {
-		if reg, err = s.registry(); err != nil { // a changed se.yaml forgets what was loaded
-			return nil, err
+// loaded gives the template name of the module mod as it is now. It holds s.mu.
+func (s *Service) loaded(mod, name string) (*Template, error) {
+	if mod == Module {
+		if s.std == nil {
+			s.std = &Registry{Std: s.Std}
 		}
+		return s.std.Template(mod, name)
 	}
-	if mod == ProjectSet {
-		if reg, err = s.ownRegistry(reg, name); err != nil {
-			return nil, err
-		}
-	}
-	if t, ok := s.templates[key]; ok {
-		return t, nil
-	}
-	if mod != Module {
-		t, err = reg.Template(mod, name)
-	} else if t, err = Load(s.Std, name); err != nil {
-		err = msg.Refuse(errid.DocTemplate, "no template "+key+": "+err.Error(), "a template of "+Module+", such as pugh", "name the template pugh")
+	reg, err := s.registry()
+	if err == nil && mod == ProjectSet {
+		reg, err = s.ownRegistry(reg, name)
 	}
 	if err != nil {
 		return nil, err
 	}
-	if s.templates == nil {
-		s.templates = map[string]*Template{}
-	}
-	s.templates[key] = t
-	return t, nil
+	return reg.Template(mod, name)
 }
 
 func ref0(mod, name string) string { return mod + "/" + name }
@@ -143,11 +131,6 @@ func (s *Service) registry() (*Registry, error) {
 				c.Dev, c.Path = true, p
 				cs[name] = c
 			}
-		}
-	}
-	for k := range s.templates {
-		if !strings.HasPrefix(k, Module+"/") && !strings.HasPrefix(k, ProjectSet+"/") {
-			delete(s.templates, k)
 		}
 	}
 	s.reg, s.regSrc = &Registry{Std: s.Std, Components: cs, Fetch: s.Fetch}, src

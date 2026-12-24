@@ -127,7 +127,8 @@ type Registry struct {
 	Components map[string]Component
 	Fetch      Fetcher // DevFetch when nil
 
-	mods map[string]*Mod
+	mods      map[string]*Mod
+	templates map[string]*Template // those loaded, by <module>/<name>
 }
 
 // Mod is one loaded module: its files, its manifest, its tree hash.
@@ -213,8 +214,28 @@ type ContradictionError struct {
 
 func (e *ContradictionError) Error() string { return "conflict: " + e.Err.Error() }
 
-// Template loads the template name of the module mod, which components names. Its version is the module's tag.
-func (r *Registry) Template(mod, name string) (*Template, error) {
+// Template gives the template name of se-std, or of a module mod that components names, loaded on first use.
+func (r *Registry) Template(mod, name string) (t *Template, err error) {
+	if t, ok := r.templates[ref0(mod, name)]; ok {
+		return t, nil
+	}
+	if mod != Module {
+		t, err = r.load(mod, name)
+	} else if t, err = Load(r.Std, name); err != nil {
+		err = msg.Refuse(errid.DocTemplate, "no template "+ref0(mod, name)+": "+err.Error(), "a template of "+Module+", such as pugh", "name the template pugh")
+	}
+	if err != nil {
+		return nil, err
+	}
+	if r.templates == nil {
+		r.templates = map[string]*Template{}
+	}
+	r.templates[ref0(mod, name)] = t
+	return t, nil
+}
+
+// load loads the template name of the module mod, which components names. Its version is the module's tag.
+func (r *Registry) load(mod, name string) (*Template, error) {
 	m, err := r.Module(mod)
 	if err != nil {
 		return nil, err

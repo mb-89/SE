@@ -196,7 +196,11 @@ func At(v cue.Value, p []any) cue.Value {
 	for _, s := range p {
 		i, ok := s.(int)
 		if !ok {
-			v, _ = Field(v, s.(string))
+			f, _ := Field(v, s.(string))
+			if !f.Exists() { // a name that only a pattern of the template allows, such as the key of a mark
+				f = v.LookupPath(cue.MakePath(cue.Str(s.(string)).Optional()))
+			}
+			v = f
 		} else if e := v.LookupPath(cue.MakePath(cue.Index(i))); e.Exists() {
 			v = e
 		} else {

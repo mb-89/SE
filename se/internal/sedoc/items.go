@@ -30,17 +30,6 @@ const (
 // ErrNoTemplate says that neither the project's set nor se-std has the template of an item.
 var ErrNoTemplate = errors.New("no such template")
 
-// ownSet is the project's set as it was read last; mod is nil for a project that has none.
-type ownSet struct {
-	mod *Mod
-	err error // why the set does not read
-}
-
-// has says whether the set lists the template name.
-func (o *ownSet) has(name string) bool {
-	return o.mod != nil && slices.Contains(o.mod.Templates.Data, name)
-}
-
 // Own reads the project's set again and gives its hash, "" for none: a changed file counts from the next call on.
 func (s *Service) Own() string {
 	s.mu.Lock()
@@ -48,45 +37,43 @@ func (s *Service) Own() string {
 	return s.readOwn()
 }
 
+// readOwn reads the project's set; as long as it is the same, its templates stay loaded. It holds s.mu.
 func (s *Service) readOwn() string {
-	was := ""
-	if s.own != nil && s.own.mod != nil {
-		was = s.own.mod.Hash
+	mod, err := s.loadOwn()
+	if s.ownErr = err; s.own == nil || s.own.mods[ProjectSet].Hash != mod.Hash {
+		s.own = &Registry{Std: s.Std, mods: map[string]*Mod{ProjectSet: mod}}
 	}
-	s.own = &ownSet{}
-	if s.Files != nil {
-		s.own.mod, s.own.err = s.loadOwn()
+	return mod.Hash
+}
+
+// owns says whether the project's set lists the template name. It holds s.mu.
+func (s *Service) owns(name string) bool {
+	if s.own == nil {
+		s.readOwn()
 	}
-	now := ""
-	if s.own.mod != nil {
-		now = s.own.mod.Hash
-	}
-	if now != was {
-		for k := range s.templates {
-			if strings.HasPrefix(k, ProjectSet+"/") {
-				delete(s.templates, k)
-			}
-		}
-	}
-	return now
+	return slices.Contains(s.own.mods[ProjectSet].Templates.Data, name)
 }
 
 // loadOwn reads the files of the project's set that its module.yaml lists. A folder with no module.yaml, or with one
-// that lists no template, is no set: templates/ can hold other files.
+// that lists no template, is no set, and has no hash: templates/ can hold other files.
 func (s *Service) loadOwn() (*Mod, error) {
+	none := &Mod{Name: ProjectSet}
+	if s.Files == nil {
+		return none, nil
+	}
 	b, err := s.Files.Read(ProjectDir + "/module.yaml")
 	if err != nil {
-		return nil, nil
+		return none, nil
 	}
 	var man struct {
 		Templates Templates `yaml:"templates"`
 	}
 	if err := yaml.Unmarshal(b, &man); err != nil {
-		return nil, msg.Refuse(errid.DocTemplate, ProjectDir+"/module.yaml: "+err.Error(), "a module.yaml with templates: {data}",
+		return none, msg.Refuse(errid.DocTemplate, ProjectDir+"/module.yaml: "+err.Error(), "a module.yaml with templates: {data}",
 			"repair "+ProjectDir+"/module.yaml")
 	}
 	if len(man.Templates.Data) == 0 {
-		return nil, nil
+		return none, nil
 	}
 	set := fstest.MapFS{"module.yaml": {Data: b}}
 	read := func(p string) {
@@ -104,33 +91,31 @@ func (s *Service) loadOwn() (*Mod, error) {
 	}
 	h, err := TreeHash(set)
 	if err != nil {
-		return nil, err
+		return none, err
 	}
 	return &Mod{Name: ProjectSet, FS: set, Templates: man.Templates, Hash: h}, nil
 }
 
 // ownRegistry gives the project's set as a registry, for its template name. reg has the components of se.yaml. It holds s.mu.
 func (s *Service) ownRegistry(reg *Registry, name string) (*Registry, error) {
-	if s.own == nil {
-		s.readOwn()
-	}
+	has := s.owns(name)
 	if _, taken := reg.Components[ProjectSet]; taken {
 		return nil, msg.Refuse(errid.DocTemplate, "se.yaml has a component with the name "+ProjectSet,
 			"the name "+ProjectSet+" is that of the project's own templates, the folder "+ProjectDir+"/", "give the component another name in se.yaml")
 	}
-	switch {
-	case s.own.err != nil:
-		return nil, s.own.err
-	case !s.own.has(name):
+	if s.ownErr != nil {
+		return nil, s.ownErr
+	}
+	if !has {
 		return nil, msg.Refuse(errid.DocTemplate, "the project has no template "+name, "a template that "+ProjectDir+"/module.yaml lists",
 			"add "+name+" to templates.data in "+ProjectDir+"/module.yaml, with its folder")
 	}
-	if twin := path.Join(itemDir, name); s.standing(twin) && extends(s.own.mod.FS, name) != ref0(Module, twin) {
+	if twin := path.Join(itemDir, name); s.standing(twin) && extends(s.own.mods[ProjectSet].FS, name) != ref0(Module, twin) {
 		return nil, msg.Refuse(errid.DocTemplateConflict, ProjectDir+"/"+name+"/content.cue has the name of a template of SE and does not start from it",
 			"a template of the project adds to the template of SE or makes it stricter",
 			`write extends: "`+ref0(Module, twin)+`" in its header, or give it another name`)
 	}
-	return &Registry{Std: s.Std, mods: map[string]*Mod{ProjectSet: s.own.mod}}, nil
+	return s.own, nil
 }
 
 // standing says whether se-std has the template name.
@@ -161,17 +146,13 @@ func (s *Service) ItemTemplate(ref string) (*Template, error) {
 	if strings.HasPrefix(ref, Module+"/") || strings.HasPrefix(ref, ProjectSet+"/") {
 		return s.Template(ref)
 	}
-	name, _, _ := strings.Cut(ref, "@")
-	name = strings.ToLower(strings.TrimSpace(name))
-	if name == "" || strings.Contains(name, "/") {
+	name, ok := ItemName(ref)
+	if !ok {
 		return nil, ErrNoTemplate
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.own == nil {
-		s.readOwn()
-	}
-	if s.own.has(name) {
+	if s.owns(name) {
 		return s.loaded(ProjectSet, name)
 	}
 	full := path.Join(itemDir, name)
@@ -181,8 +162,8 @@ func (s *Service) ItemTemplate(ref string) (*Template, error) {
 	if s.standing(full) {
 		return s.loaded(Module, full)
 	}
-	if s.own.err != nil { // the set may have it
-		return nil, s.own.err
+	if s.ownErr != nil { // the set may have it
+		return nil, s.ownErr
 	}
 	return nil, ErrNoTemplate
 }
@@ -199,9 +180,7 @@ func (s *Service) ItemTemplates() map[string]*Template {
 		}
 	}
 	s.readOwn()
-	if s.own.mod != nil {
-		names = append(names, s.own.mod.Templates.Data...)
-	}
+	names = append(names, s.own.mods[ProjectSet].Templates.Data...)
 	s.mu.Unlock()
 	out := map[string]*Template{}
 	for _, n := range names {
