@@ -16,7 +16,7 @@ that fits:
 import collections, os, re, subprocess, sys, yaml
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-MADE = re.compile(r'^se/tests/contracts/cases\.yaml$|msg/contract/testdata/replies\.json$|settings/testdata/same-values\.json$|fixtures/settings/all-defaults-from-manifests\.yaml$|\.golden(\.json|\.yaml)?$|ids_gen\.go$|process/pins\.cue$|^board-export/|^\.flow/flow\.html$|^ch\d/.*\.json$|go\.sum$|uv\.lock$|package-lock\.json$|\.svg$')
+MADE = re.compile(r'^se/tests/contracts/cases\.yaml$|msg/contract/(examples/)?testdata/replies\.json$|settings/testdata/same-values\.json$|fixtures/settings/all-defaults-from-manifests\.yaml$|\.golden(\.json|\.yaml)?$|(ids|entries)_gen\.go$|process/pins\.cue$|^board-export/|^\.flow/flow\.html$|^ch\d/.*\.json$|go\.sum$|uv\.lock$|package-lock\.json$|\.svg$')
 TESTS = re.compile(r'_test\.go$|/testdata/|/testkit/|^se/tests/|^test/|(^|/)test_\w+\.py$|/examples/')
 PROCESS = re.compile(r'^se/process/|^se/std/|/module\.yaml$|\.cue$|^flow\.json$|^\.flow/')
 PROGRAM = re.compile(r'\.(go|c?js|mjs|css|html|py|sh|ps1|cmd|conf)$')
