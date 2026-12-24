@@ -303,26 +303,22 @@ func next(ds []Decision) int {
 // pugh gives the decision matrix of d for obs: today is the datum, each option a candidate.
 func pugh(d Decision) string {
 	type criterion struct {
-		Key    string `yaml:"key"`
-		Label  string `yaml:"label"`
-		Weight int    `yaml:"weight"`
-		Better string `yaml:"better"`
-		Kind   string `yaml:"kind"`
+		Criterion    `yaml:",inline"`
+		Better, Kind string
 	}
 	type candidate struct {
-		Key   string         `yaml:"key"`
-		Label string         `yaml:"label"`
-		Marks map[string]int `yaml:"marks"`
+		Key, Label string
+		Marks      map[string]int
 	}
 	m := struct {
-		Title      string              `yaml:"title"`
-		Criteria   []criterion         `yaml:"criteria"`
-		Datum      map[string][]string `yaml:"datum"`
-		Candidates []candidate         `yaml:"candidates"`
+		Title      string
+		Criteria   []criterion
+		Datum      map[string][]string
+		Candidates []candidate
 	}{Title: d.Title, Datum: map[string][]string{"prefer": {"today"}}}
 	none := map[string]int{}
 	for _, k := range d.Criteria {
-		m.Criteria = append(m.Criteria, criterion{k.Key, k.Label, k.Weight, "higher", "judged"})
+		m.Criteria = append(m.Criteria, criterion{k, "higher", "judged"})
 		none[k.Key] = 0
 	}
 	m.Candidates = []candidate{{"today", "Today: " + d.Today, none}}

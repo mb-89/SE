@@ -42,27 +42,20 @@ func (c Chat) Work() time.Duration {
 
 // entry is what the measure reads of one transcript line (Claude Code, JSONL).
 type entry struct {
-	Type      string    `json:"type"`
-	Timestamp time.Time `json:"timestamp"`
-	Version   string    `json:"version"`
-	Meta      bool      `json:"isMeta"`
-	UUID      string    `json:"uuid"`
-	From      struct {  // a forked session starts with the entries of the first session, under their ids
+	Type, Version, UUID string
+	Timestamp           time.Time
+	Meta                bool     `json:"isMeta"`
+	From                struct { // a forked session starts with the entries of the first session, under their ids
 		Entry string `json:"messageUuid"`
 	} `json:"forkedFrom"`
-	Message struct {
-		Content json.RawMessage `json:"content"`
-	} `json:"message"`
+	Message struct{ Content json.RawMessage }
 }
 
 type block struct {
-	Type    string          `json:"type"`
-	ID      string          `json:"id"`
-	Name    string          `json:"name"`
-	Input   json.RawMessage `json:"input"`
-	For     string          `json:"tool_use_id"`
-	Error   bool            `json:"is_error"`
-	Content json.RawMessage `json:"content"`
+	Type, ID, Name string
+	Input, Content json.RawMessage
+	For            string `json:"tool_use_id"`
+	Error          bool   `json:"is_error"`
 }
 
 // The kinds of a moment of a session.

@@ -102,17 +102,23 @@ func Bench(x sio.IO, args []string, foreign string, uses []Use, ask LiveAsk) cli
 		}
 		record.Uses = append(record.Uses, t)
 	}
-	p := benchDir + "/" + start.UTC().Format("20060102T150405Z") + ".json"
-	b, err := json.MarshalIndent(record, "", " ")
-	if err == nil {
-		err = x.Files.Write(p, append(b, '\n'), ModuleName)
-	}
-	if err != nil {
+	stamp := start.UTC().Format("20060102T150405Z")
+	p := benchDir + "/" + stamp + ".json"
+	if err := keepRun(x, stamp, record); err != nil {
 		return cli.Fail(errid.StateWrite, "cannot keep the bench in "+p+" ("+err.Error()+")", "check "+benchDir+", then se bench again")
 	}
 	a.Result = "overhead per use (limit): " + strings.Join(parts, ", ") +
 		fmt.Sprintf("\nreference task %.2f s, scaled to %g s; kept in %s", ref, referenceTime, p)
 	return a
+}
+
+// keepRun keeps the record of a run in .se/bench/, for the retro.
+func keepRun(x sio.IO, name string, record any) error {
+	b, err := json.MarshalIndent(record, "", " ")
+	if err != nil {
+		return err
+	}
+	return x.Files.Write(benchDir+"/"+name+".json", append(b, '\n'), ModuleName)
 }
 
 // referenceTask is the prompt of the agent bench: fixed work that reads the project and changes nothing.
