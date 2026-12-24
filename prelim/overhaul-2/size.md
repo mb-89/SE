@@ -24,6 +24,9 @@ of the flow tool, and the trace that this tool reads.
 | The listener of tool calls, a side tool | 23 | 2,904 | 2,904 | 100 | 100 |
 | Rules, settings and workflows | 27 | 1,514 | 1,510 | 77 | 77 |
 
+The contest for the size came after this table. It took 1.67 MB of documents and the picture, so 13.8 MB are left. Of these, 8.7 MB are Go, and 1.5 MB are
+the copy of the flow tool. `cards/size.md` has what only the owner can let go.
+
 "Before" is the state before the cuts. "Now" is the head that joins the cuts with MOD2, own-hub-2 and smaller-rules, so it is not the cuts alone.
 A KB is 1,000 bytes. The size of obs-html stands in `size-obs-html.md`.
 
