@@ -59,7 +59,7 @@ type Owner struct {
 	outside map[string]bool              // files that Git ignores
 	se      bool                         // the tree is an SE project (C13)
 	suites  map[string]bool              // the I/O modules, by name: whether the suite of each is stale
-	head    string                       // the commit at which findings that rest on the history were made
+	head    string                       // the commit, and the tips of the dev branch, at which findings that rest on the history were made
 	due     map[string]bool              // the files to check: true also when their bytes are the same
 	left    []keptFile                   // the rules that the tree leaves out, as kept last; nil: a check of the whole tree goes
 	bad     map[string]error             // the files whose last check failed
@@ -70,6 +70,8 @@ type Owner struct {
 	open    []Look                       // the open looks of trace, as kept last
 	looked  string                       // the commits and the runs that open rests on; "" for looks that are to be made
 	still   string                       // the commits and the texts with which no look is open, whatever else changes; "" for none
+
+	looking *looker // the look that runs beside the lock; nil: none does
 
 	early map[string]*early // what the texts that are due say alone (ahead)
 
@@ -90,6 +92,14 @@ type followed struct {
 	rests  rests
 	serves []string // the contract uses that a code file names in `serves:` lines
 	nodes  []Node   // what the file gives to the trace
+}
+
+// looker is one look. done closes at its end, and then kept says whether what it saw holds for the files as they are; err is why it
+// failed.
+type looker struct {
+	done chan struct{}
+	kept bool
+	err  error
 }
 
 // Own starts the owner of the workspace of x on the port p of the checks. It returns at once: the owner checks the tree
@@ -140,6 +150,12 @@ func own(o *Owner, p sio.HubPort) (func(), error) {
 		unanswer()
 		close(stop)
 		<-done
+		o.mu.Lock()
+		l := o.looking // one that an ask began
+		o.mu.Unlock()
+		if l != nil {
+			<-l.done
+		}
 	}, nil
 }
 
@@ -239,7 +255,7 @@ func (o *Owner) after() {
 }
 
 // step checks a batch of the files that are due, and says whether more can be due. news says whether the work it ends
-// had something to take in. The caller holds o.mu.
+// had something to take in. The caller holds o.mu, and does not hold it while a look runs.
 func (o *Owner) step(news bool) (more bool, err error) {
 	batch := make([]string, 0, passBatch)
 	for p := range o.due {
@@ -250,7 +266,11 @@ func (o *Owner) step(news bool) (more bool, err error) {
 	if len(batch) > 0 {
 		err = o.check(batch)
 	} else {
-		if err = cmp.Or(o.leave(), o.look()); err == nil {
+		var known bool
+		if err = o.leave(); err == nil {
+			known, err = o.looks(nil)
+		}
+		if known {
 			o.begun.Store(true)
 			o.early = nil
 		}
@@ -323,45 +343,109 @@ func (o *Owner) judge() error {
 	return nil
 }
 
-// look keeps the open looks as findings and writes the trace, when no file is due and what they rest on changed: a node, a
-// commit, or what the dev branch has. It reads no file of the tree. The caller holds o.mu.
-func (o *Owner) look() error {
-	if len(o.due) > 0 || len(o.bad) > 0 {
-		return nil
-	}
-	if !o.se || o.merges.Now() { // the push looks at its merge itself
-		return nil
-	}
-	if err := o.judge(); err != nil {
-		return err
-	}
-	base, _, err := lastPush(o.x)
-	if err != nil {
-		return err
-	}
-	head, _ := o.x.VCS.Tip("HEAD")
-	revs := base + " " + head
-	if revs == o.looked {
-		return nil
-	}
-	g := o.trace
-	wants, _ := json.Marshal(slices.DeleteFunc(slices.Clone(g.nodes), func(n Node) bool { return !n.wants() }))
-	texts := revs + " " + hashOf(string(wants))
-	open, still := []Look(nil), true
-	if o.still != texts {
-		t := newRun(o.x)
-		t.project = o.project
-		if open, still, err = looks(t, g); err != nil {
-			return err
+// looks makes the open looks known, and waits for that until limit; nil: to the end of the look. A look that ran before can have read the
+// history before a commit that the caller comes after: one more follows it, which costs nothing where nothing changed. known is false
+// while the looks are not known. The caller holds o.mu, and does not hold it during the wait.
+func (o *Owner) looks(limit <-chan time.Time) (known bool, err error) {
+	for {
+		before := o.looking != nil
+		l, err := o.look()
+		if l == nil {
+			return err == nil && len(o.due) == 0, err
+		}
+		ended := false
+		o.mu.Unlock()
+		select {
+		case <-l.done:
+			ended = true
+		case <-limit:
+		}
+		o.mu.Lock()
+		if !ended {
+			return false, nil
+		}
+		if !before {
+			return l.kept, l.err
 		}
 	}
-	if o.still = ""; still {
-		o.still = texts
+}
+
+// look looks at what rests on a changed text, when no file is due. It reads no file of the tree, but Git can be slow: so it runs beside the
+// lock, and no ask waits for it. One runs at a time, and look gives that one; nil: there is nothing to look at now. The caller holds o.mu.
+func (o *Owner) look() (*looker, error) {
+	if o.looking != nil {
+		return o.looking, nil
 	}
+	if len(o.due) > 0 || len(o.bad) > 0 {
+		return nil, nil
+	}
+	if !o.se || o.merges.Now() { // the push looks at its merge itself
+		return nil, nil
+	}
+	if err := o.judge(); err != nil {
+		return nil, err
+	}
+	t := newRun(o.x)
+	t.project = o.project
+	t.needs() // the look reads no more of the project than this, and what it reads is its own
+	own := *o.project
+	t.project = &own
+	l, g, looked, still := &looker{done: make(chan struct{})}, o.trace, o.looked, o.still
+	o.looking = l
+	go func() {
+		defer close(l.done)
+		s, err := t.sight(g, looked, still)
+		o.mu.Lock()
+		defer o.mu.Unlock()
+		o.looking = nil
+		if o.trace != g || o.merges.Now() { // the look is of files that are not there any more
+			o.nudge()
+			return
+		}
+		if err == nil && s.at != looked {
+			err = o.see(s)
+		}
+		l.kept, l.err = err == nil, err
+	}()
+	return l, nil
+}
+
+// sight is what a look saw: the open looks, and what they rest on, as Owner.looked and Owner.still say it.
+type sight struct {
+	open      []Look
+	at, still string
+}
+
+// sight looks at the graph g, unless nothing changed since the look that was at looked, with the texts still: a commit, or what the dev
+// branch has.
+func (t *checkRun) sight(g *graph, looked, still string) (s sight, err error) {
+	base, _, err := lastPush(t.x)
+	if err != nil {
+		return s, err
+	}
+	head, _ := t.x.VCS.Tip("HEAD")
+	if s.at = base + " " + head; s.at == looked {
+		return s, nil
+	}
+	wants, _ := json.Marshal(slices.DeleteFunc(slices.Clone(g.nodes), func(n Node) bool { return !n.wants() }))
+	texts, same := s.at+" "+hashOf(string(wants)), true
+	if still != texts {
+		if s.open, same, err = looks(t, g); err != nil {
+			return s, err
+		}
+	}
+	if same {
+		s.still = texts
+	}
+	return s, nil
+}
+
+// see keeps what a look at o.trace saw as findings, and writes the trace. The caller holds o.mu.
+func (o *Owner) see(s sight) error {
 	var now []Finding
-	if len(open) > 0 {
-		if now = atLevel(o.layers(), lookFound(open)); len(now) == 0 {
-			open = nil
+	if len(s.open) > 0 {
+		if now = atLevel(o.layers(), lookFound(s.open)); len(now) == 0 {
+			s.open = nil
 		}
 	}
 	fs, err := graphChanges(o.x, []string{lookRule}, now)
@@ -373,10 +457,10 @@ func (o *Owner) look() error {
 		err = keepAll(o.x, ks, false)
 	}
 	if err == nil {
-		err = publishTrace(o.x, g, open)
+		err = publishTrace(o.x, o.trace, s.open)
 	}
 	if err == nil {
-		o.open, o.looked = open, revs
+		o.open, o.looked, o.still = s.open, s.at, s.still
 	}
 	return err
 }
@@ -572,12 +656,22 @@ func (o *Owner) sum(p string) [sha256.Size]byte {
 	return sha256.Sum256(b)
 }
 
-// history gives the head commit when findings rest on the history, else the one noted last.
+// history gives the head commit, and what the dev branch has here and at the remote, when findings rest on the history, else those noted
+// last. After a push alone, with no new commit, the project forgets which push it knew. It asks for the tips only: the common commit
+// can take Git long, and an ask waits here.
 func (o *Owner) history() string {
 	for _, f := range o.files {
 		if f.rests.git {
-			id, _ := o.x.VCS.Tip("HEAD")
-			return id
+			now, _ := o.x.VCS.Tip("HEAD")
+			main, remote, _ := o.x.VCS.DefaultBranch()
+			for _, dev := range []string{"refs/remotes/" + remote + "/" + main, "refs/heads/" + main} {
+				id, _ := o.x.VCS.Tip(dev)
+				now += " " + id
+			}
+			if now != o.head {
+				o.pushedAt = ""
+			}
+			return now
 		}
 	}
 	return o.head
@@ -778,8 +872,8 @@ func (o *Owner) answer(ask msg.Message) ([]msg.Message, error) {
 	}
 	o.mu.Lock()
 	defer o.mu.Unlock()
+	fs := o.x.Files
 	if !all && !trace { // a hook waits, after an edit or with a prompt
-		fs := o.x.Files
 		o.x.Files = files.Hurried(fs)
 		defer func() { o.x.Files = fs }()
 	}
@@ -813,8 +907,12 @@ func (o *Owner) answer(ask msg.Message) ([]msg.Message, error) {
 			}
 			return items.Record(RunName, Result{Nodes: o.nodes()})
 		}
-		if err := o.look(); err != nil {
+		o.x.Files = fs // the look reads on when this ask is over, and the lock is free meanwhile
+		switch known, err := o.looks(o.x.Clock.After(wait)); {
+		case err != nil:
 			return nil, err
+		case !known: // no file is due, and the looks are: ask again
+			return items.Record(RunName, Result{Due: max(1, len(o.due))})
 		}
 		o.begun.Store(true)
 		if open {

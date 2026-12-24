@@ -1,6 +1,7 @@
 package checks
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"slices"
@@ -71,12 +72,16 @@ func unowned(t *testing.T, fs map[string]string, src *watch.Fake) *owned {
 // comparing counts the compares of the files with an older commit: each starts programs.
 type comparing struct {
 	sio.VersionControl
-	n atomic.Int32
+	n    atomic.Int32
+	hold atomic.Pointer[func()] // called at each such compare; nil: nothing
 }
 
 func (g *comparing) Changed(base string) ([]string, error) {
 	if base != "HEAD" {
 		g.n.Add(1)
+		if hold := g.hold.Load(); hold != nil {
+			(*hold)()
+		}
 	}
 	return g.VersionControl.Changed(base)
 }
@@ -421,6 +426,40 @@ func TestOwnerFollowsTheHistory(t *testing.T) {
 	}
 	if a := Check(w.x, []string{"--all"}); !strings.HasSuffix(a.Result, "0 findings") {
 		t.Errorf("after the commit: %+v", a)
+	}
+}
+
+// A push alone, with no new commit, makes a place old: its finding stops no push any more, so its level goes down at the next ask.
+func TestOwnerFollowsThePush(t *testing.T) {
+	const p = "s/s.go"
+	w := newOwned(t, map[string]string{p: "package s\n", "modules.yaml": blocked})
+	g := w.git.VersionControl.(*vcs.Fake)
+	g.InitBare("/far")
+	if err := cmp.Or(g.AddRemote("origin", "/far"), g.Push("origin", "main"), g.CheckoutNew("work")); err != nil {
+		t.Fatal(err)
+	}
+	level := func() string {
+		res, ok := asked(w.x, "", []string{p}, false)
+		if !ok {
+			t.Fatal("no answer")
+		}
+		for _, f := range res.Found {
+			if f.Rule == "chk-033" {
+				return f.Severity
+			}
+		}
+		return "none"
+	}
+	w.edit(p, "package s\nimport \"net/http\"\n")
+	if _, err := g.CommitAll("work", true); err != nil {
+		t.Fatal(err)
+	}
+	if got := level(); got != "error" {
+		t.Fatalf("a new place: %s; want an error", got)
+	}
+	pushed(t, w.x)
+	if got := level(); got != "warning" {
+		t.Errorf("after the push: %s; want a warning, for the place is old now", got)
 	}
 }
 
