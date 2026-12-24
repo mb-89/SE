@@ -13,7 +13,6 @@ import (
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/files"
-	"se/internal/io/port"
 	"se/internal/io/vcs"
 	"se/internal/tally"
 	"se/internal/testkit/cost"
@@ -149,7 +148,7 @@ func TestTheRepairOfATestClosesItsFinding(t *testing.T) {
 type missing struct{ sio.Programs }
 
 func (missing) Run(name string, _ []string, _ string) (sio.Result, error) {
-	return sio.Result{}, fmt.Errorf("%s %w", name, port.ErrNotInstalled)
+	return sio.Result{}, fmt.Errorf("%s %w", name, sio.ErrNotInstalled)
 }
 
 func (m missing) Sealed(name string, args []string, in string) (sio.Result, error) {

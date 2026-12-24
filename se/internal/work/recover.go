@@ -10,7 +10,6 @@ import (
 
 	"se/internal/checks"
 	sio "se/internal/io"
-	"se/internal/io/port"
 	"se/internal/keep"
 	"se/internal/process"
 	"se/internal/vc"
@@ -63,7 +62,7 @@ func lastChange(g History, f sio.Files, faults []Fault) []Fault {
 	old, err := g.Head(back)
 	if err == nil {
 		ref = old.ID + "..HEAD"
-	} else if !errors.Is(err, port.ErrNotFound) {
+	} else if !errors.Is(err, sio.ErrNotFound) {
 		return faults
 	}
 	log, err := g.Log(ref)

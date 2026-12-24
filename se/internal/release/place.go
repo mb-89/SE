@@ -14,7 +14,6 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	sio "se/internal/io"
-	"se/internal/io/port"
 )
 
 // The two kinds of place (CK5.6): a folder, and a branch of a Git remote, such as the one that a website is made from. SE writes only
@@ -43,7 +42,7 @@ func Tree(f sio.Files, dir string) (Files, error) {
 		}
 		below, no := f.List(path.Join(dir, p))
 		if no != nil { // no folder: a file that does not read; or a folder that does not
-			if errors.Is(err, port.ErrNotFound) {
+			if errors.Is(err, sio.ErrNotFound) {
 				err = no
 			}
 			return nil, err
@@ -69,7 +68,7 @@ type site struct{ at sio.Files }
 // mark reads the mark; nil: there is none.
 func (s site) mark() (map[string]string, error) {
 	b, err := s.at.Read(MarkFile)
-	if errors.Is(err, port.ErrNotFound) {
+	if errors.Is(err, sio.ErrNotFound) {
 		return nil, nil
 	}
 	m := map[string]string{}
@@ -89,7 +88,7 @@ func (s site) has(version string) (bool, error) {
 		return false, err
 	}
 	_, err = s.at.Read(artifactsOf(version) + "/" + NotesFile)
-	if errors.Is(err, port.ErrNotFound) {
+	if errors.Is(err, sio.ErrNotFound) {
 		return false, nil
 	}
 	return err == nil, err
@@ -104,7 +103,7 @@ func (s site) takes(r Release) (changed []string, err error) {
 	}
 	if m == nil {
 		names, err := s.at.List(".")
-		if err != nil && !errors.Is(err, port.ErrNotFound) {
+		if err != nil && !errors.Is(err, sio.ErrNotFound) {
 			return nil, err
 		}
 		if names = slices.DeleteFunc(names, func(n string) bool { return n == ".git" }); len(names) > 0 {
@@ -114,7 +113,7 @@ func (s site) takes(r Release) (changed []string, err error) {
 	}
 	for _, dir := range slices.Sorted(maps.Keys(r.parts())) {
 		there, err := Tree(s.at, dir)
-		if err != nil && !errors.Is(err, port.ErrNotFound) {
+		if err != nil && !errors.Is(err, sio.ErrNotFound) {
 			return nil, err
 		}
 		if len(there) > 0 && there.hash() != m[dir] {
@@ -164,7 +163,7 @@ func (s site) put(r Release) error {
 // clear removes p with all that is in it. It follows no link: a link goes itself.
 func (s site) clear(p string) error {
 	no := s.at.Remove(p, Owner)
-	if no == nil || errors.Is(no, port.ErrNotFound) {
+	if no == nil || errors.Is(no, sio.ErrNotFound) {
 		return nil
 	}
 	names, err := s.at.List(p)
@@ -176,7 +175,7 @@ func (s site) clear(p string) error {
 			return err
 		}
 	}
-	if err := s.at.Remove(p, Owner); err != nil && !errors.Is(err, port.ErrNotFound) {
+	if err := s.at.Remove(p, Owner); err != nil && !errors.Is(err, sio.ErrNotFound) {
 		return err
 	}
 	return nil
@@ -222,7 +221,7 @@ func OpenBranch(place, url, branch string, at sio.Files, git sio.VersionControl)
 		return nil, err
 	}
 	err := git.Fetch(origin, branch)
-	if errors.Is(err, port.ErrNotFound) {
+	if errors.Is(err, sio.ErrNotFound) {
 		return b, nil // the first commit makes it
 	}
 	if err != nil {
@@ -238,7 +237,7 @@ func OpenBranch(place, url, branch string, at sio.Files, git sio.VersionControl)
 // far gives the commit of the branch as the remote was last read, "" for none.
 func (b *OnBranch) far() (string, error) {
 	id, err := b.Git.Tip("refs/remotes/" + origin + "/" + b.Branch)
-	if errors.Is(err, port.ErrNotFound) {
+	if errors.Is(err, sio.ErrNotFound) {
 		return "", nil
 	}
 	return id, err
@@ -302,7 +301,7 @@ func (b *OnBranch) commit(r Release) (string, error) {
 	}
 	parts := r.parts()
 	_, err := b.Git.Tip("HEAD")
-	differs := errors.Is(err, port.ErrNotFound)
+	differs := errors.Is(err, sio.ErrNotFound)
 	if !differs {
 		untracked, changed, err := b.Git.Uncommitted()
 		if err != nil {
@@ -319,7 +318,7 @@ func (b *OnBranch) commit(r Release) (string, error) {
 	for _, dir := range slices.Sorted(maps.Keys(parts)) {
 		for _, p := range slices.Sorted(maps.Keys(parts[dir])) {
 			got, err := b.Git.Show("HEAD", path.Join(dir, p))
-			if err != nil && !errors.Is(err, port.ErrNotFound) {
+			if err != nil && !errors.Is(err, sio.ErrNotFound) {
 				return "", err
 			}
 			if err != nil || !bytes.Equal(got, parts[dir][p]) {

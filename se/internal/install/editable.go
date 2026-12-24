@@ -18,7 +18,6 @@ import (
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/files"
-	"se/internal/io/port"
 	"se/internal/msg"
 	"se/internal/resolve"
 )
@@ -220,7 +219,7 @@ func contentOf(x sio.IO, dir string) (string, error) {
 // no repository.
 func tracked(y sio.IO, dir string) ([]string, bool) {
 	ps, err := y.VCS.Files("HEAD")
-	if err != nil && !errors.Is(err, port.ErrNotFound) {
+	if err != nil && !errors.Is(err, sio.ErrNotFound) {
 		return nil, false
 	}
 	more, err := y.VCS.Changed("HEAD")
@@ -240,7 +239,7 @@ func tracked(y sio.IO, dir string) ([]string, bool) {
 			return true
 		}
 		_, err := y.Files.Read(p)
-		return errors.Is(err, port.ErrNotFound) || strings.HasSuffix(p, "/")
+		return errors.Is(err, sio.ErrNotFound) || strings.HasSuffix(p, "/")
 	}), true
 }
 
@@ -321,7 +320,7 @@ func missing(x sio.IO, rec hub.Record) []cli.Note {
 
 func readRecord(x sio.IO) (r hub.Record, there bool, err error) {
 	b, err := x.Files.Read(recordPath)
-	if errors.Is(err, port.ErrNotFound) {
+	if errors.Is(err, sio.ErrNotFound) {
 		return r, false, nil
 	}
 	if err == nil {
@@ -334,7 +333,7 @@ func readRecord(x sio.IO) (r hub.Record, there bool, err error) {
 func writeRecord(x sio.IO, r hub.Record) error {
 	old, err := x.Files.Read(recordPath)
 	if len(r.Components) == 0 {
-		if errors.Is(err, port.ErrNotFound) {
+		if errors.Is(err, sio.ErrNotFound) {
 			return nil
 		}
 		return x.Files.Remove(recordPath, files.Installer)

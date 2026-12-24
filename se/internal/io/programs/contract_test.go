@@ -15,7 +15,6 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/harness"
-	"se/internal/io/port"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
 	"se/internal/testsel"
@@ -136,7 +135,7 @@ func TestRealInteractiveStdin(t *testing.T) {
 
 func TestFakeNotTaught(t *testing.T) {
 	_, err := NewFake().Run("go", []string{"build"}, "")
-	if err == nil || err.Error() != "not taught: go build" || !errors.Is(err, port.ErrNotImplemented) {
+	if err == nil || err.Error() != "not taught: go build" || !errors.Is(err, sio.ErrNotImplemented) {
 		t.Fatalf("got %v", err)
 	}
 }

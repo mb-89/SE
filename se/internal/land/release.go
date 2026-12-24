@@ -19,7 +19,6 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/io/port"
 	"se/internal/learn"
 	"se/internal/private"
 	"se/internal/state"
@@ -83,7 +82,7 @@ func unmade(x sio.IO, untracked, dirty []string) (u, d []string, err error) {
 			version, record := strings.CutSuffix(name, ".yaml")
 			if _, number := semver(version); in && record && number {
 				_, no := x.VCS.Show("HEAD", p)
-				if errors.Is(no, port.ErrNotFound) {
+				if errors.Is(no, sio.ErrNotFound) {
 					no = errors.Join(x.VCS.Unstage([]string{p}), x.Files.Remove(p, owner))
 					err = errors.Join(err, no)
 					continue
@@ -396,7 +395,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 func notesAt(x sio.IO, remote, tag string) string {
 	rs, _ := x.VCS.Remotes()
 	for _, r := range rs {
-		if repo, ok := port.RepoOf(r.URL); ok && r.Name == remote {
+		if repo, ok := sio.RepoOf(r.URL); ok && r.Name == remote {
 			return "; its notes: https://github.com/" + repo + "/releases/tag/" + tag
 		}
 	}
@@ -442,7 +441,7 @@ func (h noChat) Caller(env map[string]string) sio.Caller {
 // stopped answers a release that could not do the step what: a part not built, a newer stored format, or SE's
 // own failure.
 func stopped(err error, what string) cli.Answer {
-	if errors.Is(err, port.ErrNotImplemented) {
+	if errors.Is(err, sio.ErrNotImplemented) {
 		return cli.Stub()
 	}
 	if id, cause, remedy, ok := api.AsRefusal(err); ok {

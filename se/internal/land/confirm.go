@@ -15,7 +15,6 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/io/port"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/process"
 	"se/internal/state"
@@ -195,7 +194,7 @@ func askID(f sio.Files, step, dev string) (string, error) {
 	for n, id := 2, step; ; n, id = n+1, fmt.Sprintf("%s.%d", step, n) {
 		b, err := f.Read(vc.AskPath(id))
 		if err != nil || strings.Contains(string(b), dev) {
-			if err != nil && !errors.Is(err, port.ErrNotFound) {
+			if err != nil && !errors.Is(err, sio.ErrNotFound) {
 				return "", err
 			}
 			return id, nil
@@ -213,7 +212,7 @@ func repoOf(x sio.IO, remote string) string {
 		return ""
 	}
 	for _, r := range rs {
-		if repo, ok := port.RepoOf(r.URL); ok && r.Name == remote {
+		if repo, ok := sio.RepoOf(r.URL); ok && r.Name == remote {
 			return repo
 		}
 	}

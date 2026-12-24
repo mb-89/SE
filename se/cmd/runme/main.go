@@ -15,7 +15,6 @@ import (
 	"se/internal/io/localdoor"
 	"se/internal/io/localdoor/terms"
 	"se/internal/io/osdoor"
-	"se/internal/io/port"
 	"se/internal/io/programs"
 	"se/internal/io/releases"
 	"se/internal/io/statedir"
@@ -59,7 +58,7 @@ func environment() map[string]string {
 // modules are the real modules of the repository that holds the folder dir, rooted at its top folder, as se main
 // builds them. The installed SE is ~/.se (C01).
 func modules(dir string, env map[string]string, opened *[]*vcs.Real) sio.IO {
-	home := port.Home(env)
+	home := sio.Home(env)
 	vc := vcs.At(dir)
 	install, top, own := home+"/.se", vc.Dir, own(env, home)
 	owned := resolve.BuiltinTable() // the owned and local paths of the modules (MOD1.5)

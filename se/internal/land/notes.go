@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	sio "se/internal/io"
-	"se/internal/io/port"
 	"se/internal/process"
 	"se/internal/state"
 	wstate "se/internal/work/state"
@@ -45,7 +44,7 @@ func asChanged(g sio.VersionControl, model []state.Step, last string) (out []str
 			at := func(ref string) (ids []string, texts map[string]string) {
 				texts = map[string]string{}
 				b, no := g.Show(ref, h.In)
-				if no != nil && !errors.Is(no, port.ErrNotFound) { // none there: every requirement is new
+				if no != nil && !errors.Is(no, sio.ErrNotFound) { // none there: every requirement is new
 					err = cmp.Or(err, no)
 				}
 				for _, i := range wstate.ItemTexts(h, string(b)) {

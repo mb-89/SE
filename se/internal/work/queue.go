@@ -9,9 +9,9 @@ import (
 	"sync"
 	"time"
 
+	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
-	"se/internal/io/port"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
 	"se/internal/io/vcs/gitwords"
@@ -54,7 +54,7 @@ func waitingIn(data []byte) Waiting {
 func originOf(mem *files.Memory, top string) (string, error) {
 	g := &vcs.Real{Dir: top, Memory: mem}
 	defer func() { _ = g.Close() }()
-	return port.Origin(g)
+	return sio.Origin(g)
 }
 
 // gitSettings gives a mark of the repository's own Git settings at top, which hold its remotes: each change of them
@@ -117,7 +117,7 @@ func copyFolder(env map[string]string, goos string) string {
 	default:
 		return c
 	}
-	home := port.HomeOn(goos, env)
+	home := sio.HomeOn(goos, env)
 	if home != "" {
 		home = filepath.Join(home, ".cache")
 	}

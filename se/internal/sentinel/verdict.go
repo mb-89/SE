@@ -21,7 +21,6 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/io/port"
 	"se/internal/msg"
 	"se/internal/private"
 	"se/internal/resolve"
@@ -135,7 +134,7 @@ func (p Place) card() bool { return p.Card != nil && p.Card() }
 // file reads the file that a command names.
 func (p Place) file(name string) ([]byte, error) {
 	if p.Files == nil {
-		return nil, port.ErrNotFound
+		return nil, sio.ErrNotFound
 	}
 	return p.Files.Read(p.Path(name))
 }

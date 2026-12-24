@@ -10,7 +10,6 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/files"
-	"se/internal/io/port"
 	"se/internal/io/vcs"
 	"se/internal/msg"
 	"se/internal/process"
@@ -58,7 +57,7 @@ func TestModuleRepository(t *testing.T) {
 			t.Errorf("%s in the first commit: %q, %v", p, c, err)
 		}
 	}
-	if port.MarkOf(got["se.yaml"]) != sio.Marked {
+	if sio.MarkOf(got["se.yaml"]) != sio.Marked {
 		t.Error("a module is no SE project")
 	}
 }

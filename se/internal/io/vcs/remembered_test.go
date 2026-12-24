@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
+	sio "se/internal/io"
 	"se/internal/io/files"
-	"se/internal/io/port"
 )
 
 // kept gives a git with a memory of its own, as the next program has it: what one program heard from git stands in home.
@@ -216,7 +216,7 @@ func TestRealAnAnswerEndsWithTheHistoryItIsOf(t *testing.T) {
 		time.Sleep(glance) // a program that asks without a pause looks once
 		for name, g := range map[string]*Real{"the next program": keptAt(top, kept), "the one that runs": running} {
 			at, err := g.Meet(one, other)
-			if meet && (err != nil || at != base) || !meet && !errors.Is(err, port.ErrNotFound) {
+			if meet && (err != nil || at != base) || !meet && !errors.Is(err, sio.ErrNotFound) {
 				t.Errorf("%s, %s: %q %v; meet: %v", what, name, at, err, meet)
 			}
 			if _, err := g.Show(one+"~1", "a.md"); (err == nil) != meet {
@@ -272,7 +272,7 @@ func TestRealAnIDThatIsNotThereMeetsNothing(t *testing.T) {
 	tip, tag := strings.TrimSpace(gitOut(t, r.Dir, "rev-parse", "HEAD")), strings.TrimSpace(gitOut(t, r.Dir, "rev-parse", "v1"))
 	tree := strings.TrimSpace(gitOut(t, r.Dir, "rev-parse", "HEAD^{tree}"))
 	for id, want := range map[string]string{tip: tip, tag: tip, tree: "", strings.Repeat("ab", 20): ""} {
-		if at, err := r.Meet(id, id); at != want || (want == "") != errors.Is(err, port.ErrNotFound) {
+		if at, err := r.Meet(id, id); at != want || (want == "") != errors.Is(err, sio.ErrNotFound) {
 			t.Errorf("%s with itself: %q %v; want %q", id, at, err, want)
 		}
 	}

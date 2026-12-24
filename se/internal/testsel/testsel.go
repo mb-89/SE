@@ -21,7 +21,6 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/io/port"
 	"se/internal/state"
 )
 
@@ -288,21 +287,21 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 			return r.again(x, s, l)
 		})
 		switch {
-		case errors.Is(err, port.ErrNotImplemented):
+		case errors.Is(err, sio.ErrNotImplemented):
 			return o, err
 		case err != nil && !hasTests(x, s, l) && !(s.all && s.ask.All && o.files(x, s.changed, l)):
 			continue
 		case err != nil:
 			cause, remedy, ok := strings.Cut(err.Error(), "; remedy: ") // the form of the programs door
 			switch {
-			case tools()[l] != "" && errors.Is(err, port.ErrNotInstalled) && strings.HasPrefix(cause, tools()[l]+" "): // a tool of the project, which SE does not bring
+			case tools()[l] != "" && errors.Is(err, sio.ErrNotInstalled) && strings.HasPrefix(cause, tools()[l]+" "): // a tool of the project, which SE does not bring
 				remedy = "install " + tools()[l] + ", or name the command that runs the project's tests: " + SetCommand
 			case !ok:
 				remedy = "RUNME setup repair"
 			}
 			o.Notes = append(o.Notes, cli.Note{Cause: l + " tests not run: " + cause, Remedy: remedy + ", then se test"})
 			o.failed = append(o.failed, skip{l, cause, remedy})
-			if !errors.Is(err, port.ErrNotInstalled) {
+			if !errors.Is(err, sio.ErrNotInstalled) {
 				o.Stopped = append(o.Stopped, l+" tests not run: "+cause)
 			}
 			all.add(r) // what it ran before it stopped
@@ -422,7 +421,7 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	}
 	changed, err := x.VCS.Changed("HEAD")
 	if err != nil {
-		if _, none := x.VCS.Tip("HEAD"); errors.Is(none, port.ErrNotFound) && state.InRepo(x.VCS) {
+		if _, none := x.VCS.Tip("HEAD"); errors.Is(none, sio.ErrNotFound) && state.InRepo(x.VCS) {
 			return cli.Refuse(errid.TestselNoCommit, "the repository has no commit yet, and se test compares with the last one", "make the first commit, then se test")
 		}
 		return cli.Refuse(errid.VcNoRepository, err.Error(), "run se test in a Git repository with a commit")
@@ -467,7 +466,7 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	}
 	o, err := selectTests(x, ask, "HEAD", changed, again, tree, progress, more)
 	switch {
-	case errors.Is(err, port.ErrNotImplemented):
+	case errors.Is(err, sio.ErrNotImplemented):
 		return cli.Stub()
 	case err != nil:
 		return cli.Fail(errid.TestselResultsUnkept, "cannot run the tests, or keep their results ("+err.Error()+")", "se test")
@@ -668,7 +667,7 @@ func ranIn(kept []Results, id string) bool {
 func added(x sio.IO, id string) bool {
 	file, name, _ := strings.Cut(id, "::")
 	b, err := x.VCS.Show("HEAD", file)
-	return errors.Is(err, port.ErrNotFound) || err == nil && !strings.Contains(string(b), "\nfunc "+name+"(")
+	return errors.Is(err, sio.ErrNotFound) || err == nil && !strings.Contains(string(b), "\nfunc "+name+"(")
 }
 
 // Line gives the results of a run that ran tests: "; 34 passed in 9 s", with the failed ones; "" for none.
@@ -763,7 +762,7 @@ func filesHash(f sio.Files, paths []string) (string, error) {
 		var data []byte
 		if !strings.HasSuffix(p, "/") {
 			var err error
-			if data, err = f.Read(p); err != nil && !errors.Is(err, port.ErrNotFound) {
+			if data, err = f.Read(p); err != nil && !errors.Is(err, sio.ErrNotFound) {
 				return "", err
 			}
 		}

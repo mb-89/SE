@@ -9,7 +9,6 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/io/port"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/state"
 )
@@ -117,14 +116,14 @@ func versionStart(g sio.VersionControl, work, base, p string) (string, error) {
 	for _, c := range slices.Backward(own) {
 		if slices.Contains(c.Files, p) {
 			_, err := g.Show(c.ID+"~1", p)
-			if errors.Is(err, port.ErrNotFound) { // the commit made the file
+			if errors.Is(err, sio.ErrNotFound) { // the commit made the file
 				return c.ID, nil
 			}
 			return c.ID + "~1", err
 		}
 	}
 	at, err := g.Meet(base, work)
-	if errors.Is(err, port.ErrNotFound) { // a clone that holds only the newest commits
+	if errors.Is(err, sio.ErrNotFound) { // a clone that holds only the newest commits
 		return base, nil
 	}
 	return at, err
@@ -133,7 +132,7 @@ func versionStart(g sio.VersionControl, work, base, p string) (string, error) {
 // unreadable refuses a version file with no number at the commit ref.
 func unreadable(p, ref string, err error, again string) cli.Answer {
 	why := err.Error()
-	if errors.Is(err, port.ErrNotFound) {
+	if errors.Is(err, sio.ErrNotFound) {
 		why = "it is not there"
 	}
 	return cli.Refuse(errid.LandVersionUnreadable, fmt.Sprintf("cannot read the version in %s at the commit %.9s: %s", p, ref, why),

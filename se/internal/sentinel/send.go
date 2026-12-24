@@ -11,7 +11,6 @@ import (
 
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/io/port"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/msg"
 	"se/internal/private"
@@ -72,7 +71,7 @@ func (e *Element) sends(a *msg.Action, at Place) *line.Entry {
 			switch b, err := at.Files.Read(at.Path(p)); {
 			case err == nil:
 				texts = append(texts, private.Text{At: p, Body: string(b)})
-			case !errors.Is(err, port.ErrNotFound): // the tool can read what the sentinel cannot
+			case !errors.Is(err, sio.ErrNotFound): // the tool can read what the sentinel cannot
 				return refuse(msg.Refuse(errid.PrivateUnread, "the sentinel cannot read the file "+p+", which goes to "+github, readable,
 					"make the file readable, then send it again"))
 			}

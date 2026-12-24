@@ -7,7 +7,6 @@ import (
 	"strconv"
 
 	sio "se/internal/io"
-	"se/internal/io/port"
 )
 
 // Search: see sio.VersionControl. One git log with --grep, which reads no tree.
@@ -57,5 +56,5 @@ func (f *Fake) Meet(a, b string) (string, error) {
 			return c, nil
 		}
 	}
-	return "", fmt.Errorf("%s and %s: %w", a, b, port.ErrNotFound)
+	return "", fmt.Errorf("%s and %s: %w", a, b, sio.ErrNotFound)
 }

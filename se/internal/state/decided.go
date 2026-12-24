@@ -10,7 +10,6 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/io/port"
 	"se/internal/keep"
 	"se/internal/process"
 	"se/internal/vc"
@@ -42,7 +41,7 @@ func decidedPath(s Step) string { return GateNotes + "decided-" + s.ID + ".md" }
 // Decided gives what the person decided with the step s, oldest first.
 func Decided(x sio.IO, s Step) ([]Decision, error) {
 	b, err := x.Files.Read(decidedPath(s))
-	if errors.Is(err, port.ErrNotFound) {
+	if errors.Is(err, sio.ErrNotFound) {
 		return nil, nil
 	}
 	if err != nil {
@@ -71,7 +70,7 @@ func decidedThis(x sio.IO, s Step) (bool, error) {
 	if ds, err := Decided(x, s); err != nil || len(ds) == 0 {
 		return false, err
 	}
-	ends, err := port.WithTrailer(x.VCS, "HEAD", vc.TrailerStep, 0)
+	ends, err := sio.WithTrailer(x.VCS, "HEAD", vc.TrailerStep, 0)
 	if err != nil {
 		return false, err
 	}
@@ -117,7 +116,7 @@ func decide(x sio.IO, s Step, with Ending) (p string, undo func() error, err err
 	}
 	p = decidedPath(s)
 	was, err := x.Files.Read(p)
-	if err != nil && !errors.Is(err, port.ErrNotFound) {
+	if err != nil && !errors.Is(err, sio.ErrNotFound) {
 		return "", undo, err
 	}
 	by, said := "session:"+x.Harness.Caller(x.Env).Chat, with.Said

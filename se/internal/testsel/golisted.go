@@ -13,7 +13,6 @@ import (
 	"time"
 
 	sio "se/internal/io"
-	"se/internal/io/port"
 	"se/internal/items"
 	"se/internal/module"
 )
@@ -44,12 +43,12 @@ func (k *Kept) view(x sio.IO, p string) sio.Files {
 	c, err := since(x, k.mark)
 	if err != nil {
 		k.seen, k.mark = nil, ""
-		return port.Still(x.Files)
+		return sio.Still(x.Files)
 	}
 	if k.seen == nil || c.New || c.All {
-		k.seen = port.Still(x.Files)
+		k.seen = sio.Still(x.Files)
 	} else {
-		port.Forget(k.seen, append(c.Paths, p)...)
+		sio.Forget(k.seen, append(c.Paths, p)...)
 	}
 	k.mark = c.Mark
 	return k.seen
@@ -113,7 +112,7 @@ func (k *Kept) packages(x sio.IO, m string, edited []string) (plain, mains map[s
 // since asks the index of the workspace what changed after mark.
 func since(x sio.IO, mark string) (items.Changes, error) {
 	if x.Hub == nil {
-		return items.Changes{}, port.ErrNotFound
+		return items.Changes{}, sio.ErrNotFound
 	}
 	return items.AskRecord[items.Changes](x.Hub, sentinelname.ModuleName, "", items.SinceName, map[string]any{items.FieldMark: mark})
 }

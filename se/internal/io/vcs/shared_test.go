@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
+	sio "se/internal/io"
 	"se/internal/io/files"
-	"se/internal/io/port"
 )
 
 // One git status says what git diff and git ls-files say, in each state that a file can have. byTwo is a name of HEAD
@@ -357,7 +357,7 @@ func TestWhatIsKnownStartsNoGit(t *testing.T) {
 	if err := r.FastForward("dev", apart); err == nil || !strings.Contains(err.Error(), "not a fast-forward") {
 		t.Errorf("a commit that does not go on from the branch: %v", err)
 	}
-	if _, err := r.Meet("dev", apart); !errors.Is(err, port.ErrNotFound) {
+	if _, err := r.Meet("dev", apart); !errors.Is(err, sio.ErrNotFound) {
 		t.Errorf("two histories: %v", err)
 	}
 	for _, a := range r.facts().told { // a git that another program ends can say the same
@@ -383,7 +383,7 @@ func TestAPartOfATreeIsReadOnce(t *testing.T) {
 	run(t, r.Dir, "commit", "-qm", "a folder")
 	same := func(q *Real, ref string, want ...string) {
 		t.Helper()
-		if ps, err := q.Files(ref); !slices.Equal(ps, want) || (err == nil) != (len(want) > 0) || err != nil && !errors.Is(err, port.ErrNotFound) {
+		if ps, err := q.Files(ref); !slices.Equal(ps, want) || (err == nil) != (len(want) > 0) || err != nil && !errors.Is(err, sio.ErrNotFound) {
 			t.Errorf("%s: %q %v; want %q", ref, ps, err, want)
 		}
 	}

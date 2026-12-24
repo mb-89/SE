@@ -13,7 +13,6 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
-	"se/internal/io/port"
 	"se/internal/io/vcs"
 	"se/internal/module"
 	"se/internal/module/world"
@@ -63,7 +62,7 @@ func below(h module.Host, above *statusbar.Above) func(event, cwd string) {
 		list := gate.Files(agent.ModuleName, h.Env, files.Real{Root: folder, Memory: h.Memory}, h.Refused)
 		var ps []statusbar.Below
 		var se []string
-		all := port.Below(list, func(string) bool { return true })
+		all := sio.Below(list, func(string) bool { return true })
 		fresh := all
 		if !look && own == "" {
 			if fresh = above.New(folder, all); len(fresh) == 0 {
@@ -111,7 +110,7 @@ func below(h module.Host, above *statusbar.Above) func(event, cwd string) {
 func feedOf(fs sio.Files, gone func(top string)) func(top string) (statusbar.Files, bool) {
 	left := false // the feed was taken away already
 	return func(top string) (statusbar.Files, bool) {
-		if port.IsProject(fs) {
+		if sio.IsProject(fs) {
 			left = false
 			return fs, true
 		}

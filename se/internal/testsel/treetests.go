@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	sio "se/internal/io"
-	"se/internal/io/port"
 )
 
 // A test that walks a folder outside its own package reads files that no build names, so its result can change when a file
@@ -121,7 +120,7 @@ func treeTests(x sio.IO, moved []string) (map[string]bool, error) {
 			continue
 		}
 		b, err := x.Files.Read(p)
-		if errors.Is(err, port.ErrNotFound) {
+		if errors.Is(err, sio.ErrNotFound) {
 			continue
 		}
 		if err != nil {

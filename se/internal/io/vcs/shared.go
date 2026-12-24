@@ -10,7 +10,6 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/files"
-	"se/internal/io/port"
 )
 
 // This file shares what git said of a repository between the parts of one process: each has a Real of its own, and each
@@ -160,7 +159,7 @@ func (f *facts) filesOf(id, asked, below string, local []string) (listed, bool) 
 		}
 		fs := slices.DeleteFunc(slices.Clone(l.files), func(p string) bool { return p != below && !strings.HasPrefix(p, below+"/") })
 		if len(fs) == 0 {
-			return listed{id, nil, fmt.Errorf("%s: %w", asked, port.ErrNotFound)}, true
+			return listed{id, nil, fmt.Errorf("%s: %w", asked, sio.ErrNotFound)}, true
 		}
 		return listed{id, fs, nil}, true
 	}

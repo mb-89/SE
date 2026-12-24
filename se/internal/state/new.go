@@ -13,7 +13,6 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/io/port"
 	"se/internal/io/releases"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/keep"
@@ -55,10 +54,10 @@ func New(x sio.IO, args []string, starters ...Starter) cli.Answer {
 		return create(x, projectName(x), true, args[0], starters)
 	}
 	mark, err := x.Files.Read(sio.ProjectFile)
-	if err != nil && !errors.Is(err, port.ErrNotFound) {
+	if err != nil && !errors.Is(err, sio.ErrNotFound) {
 		return cli.Fail(errid.StateRead, "cannot tell whether this folder is an SE project ("+err.Error()+")", "se new "+args[0]+" again")
 	}
-	if err == nil && inRepo && port.MarkOf(mark) != sio.Foreign {
+	if err == nil && inRepo && sio.MarkOf(mark) != sio.Foreign {
 		return cli.Refuse(errid.StateNewAlready, "this folder is an SE project already", "go on with se next; for another project, se new "+args[0]+" in another folder")
 	}
 	return Make(x, args[0], !inRepo && empty(x.Files), starters...)
@@ -100,9 +99,9 @@ func create(x sio.IO, name string, here bool, goal string, starters []Starter) c
 		switch {
 		case file == nil || folder == nil:
 			return cli.Refuse(errid.StateNewTaken, name+" exists", "se new <name> with a new name")
-		case !errors.Is(file, port.ErrNotFound) || !errors.Is(folder, port.ErrNotFound):
+		case !errors.Is(file, sio.ErrNotFound) || !errors.Is(folder, sio.ErrNotFound):
 			why := file
-			if errors.Is(file, port.ErrNotFound) {
+			if errors.Is(file, sio.ErrNotFound) {
 				why = folder
 			}
 			return cli.Fail(errid.StateRead, "cannot tell whether "+name+" exists ("+why.Error()+")", "se new "+name+" again")
@@ -150,7 +149,7 @@ const (
 // folder.
 func empty(f sio.Files) bool {
 	names, err := f.List(".")
-	return errors.Is(err, port.ErrNotFound) || err == nil && !slices.ContainsFunc(names, func(n string) bool { return !strings.HasPrefix(n, ".") })
+	return errors.Is(err, sio.ErrNotFound) || err == nil && !slices.ContainsFunc(names, func(n string) bool { return !strings.HasPrefix(n, ".") })
 }
 
 // Choice says in one sentence which process the project has, and when the larger one comes.
@@ -173,7 +172,7 @@ func here(x sio.IO, starters []Starter) cli.Answer {
 	name := projectName(x)
 	paths, err := missing(x.Files, name, starters, false)
 	switch {
-	case errors.Is(err, port.ErrNoPlace):
+	case errors.Is(err, sio.ErrNoPlace):
 		return cli.Refuse(errid.StateNewMark, "se new cannot add the key project: to se.yaml: "+err.Error(), "add the key project: to se.yaml by hand, and in it name: "+name)
 	case err != nil:
 		return cli.Fail(errid.StateWrite, "cannot write the files of the project ("+err.Error()+")", "se new again")
@@ -214,7 +213,7 @@ func marked(old []byte, name string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	return port.AddKeys(old, "project:\n  name: "+string(v)+"  se: "+releases.This()+"\n")
+	return sio.AddKeys(old, "project:\n  name: "+string(v)+"  se: "+releases.This()+"\n")
 }
 
 // missing writes what the project name in f lacks: the key project: of se.yaml, the .gitignore with the machine-local
@@ -222,7 +221,7 @@ func marked(old []byte, name string) ([]byte, error) {
 // ignores what a test run makes too. It gives the paths it wrote.
 func missing(f sio.Files, name string, starters []Starter, fresh bool) ([]string, error) {
 	var paths []string
-	if b, err := f.Read(projectFile); err == nil && port.MarkOf(b) != sio.Marked || errors.Is(err, port.ErrNotFound) {
+	if b, err := f.Read(projectFile); err == nil && sio.MarkOf(b) != sio.Marked || errors.Is(err, sio.ErrNotFound) {
 		now, err := marked(b, name)
 		if err == nil {
 			err = keep.Replace(f, projectFile, settings.ModuleName, b, now)
@@ -236,7 +235,7 @@ func missing(f sio.Files, name string, starters []Starter, fresh bool) ([]string
 	}
 	var junk []string
 	old, err := f.Read(".gitignore")
-	if err != nil && !errors.Is(err, port.ErrNotFound) {
+	if err != nil && !errors.Is(err, sio.ErrNotFound) {
 		return nil, err
 	}
 	have := strings.Split(strings.ReplaceAll(string(old), "\r\n", "\n"), "\n")

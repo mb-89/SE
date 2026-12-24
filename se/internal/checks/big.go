@@ -12,7 +12,6 @@ import (
 
 	"se/internal/api"
 	sio "se/internal/io"
-	"se/internal/io/port"
 	"se/internal/io/port/shellword"
 	"se/internal/state"
 )
@@ -123,7 +122,7 @@ func Big(x sio.IO, files, bases []string, allowed Allowed) (big, many Heavy) {
 	var all []file
 	for _, p := range files {
 		size, _, err := x.Files.Look(p, 0)
-		if none := (*sio.Refused)(nil); errors.Is(err, port.ErrNotFound) || errors.As(err, &none) { // it is gone, or no file: Git keeps the text of a link
+		if none := (*sio.Refused)(nil); errors.Is(err, sio.ErrNotFound) || errors.As(err, &none) { // it is gone, or no file: Git keeps the text of a link
 			continue
 		}
 		f := file{path: p, size: size}
@@ -144,7 +143,7 @@ func Big(x sio.IO, files, bases []string, allowed Allowed) (big, many Heavy) {
 		opened := !allowed.Quick || i < mostOpened
 		if opened {
 			var err error
-			if _, start, err = x.Files.Look(f.path, 1000); err != nil && !errors.Is(err, port.ErrNotFound) {
+			if _, start, err = x.Files.Look(f.path, 1000); err != nil && !errors.Is(err, sio.ErrNotFound) {
 				f.what, f.shut = unread(err), true
 			}
 		}
@@ -249,7 +248,7 @@ func (h *holding) holds(p string, size, over int64) bool {
 	if !h.read {
 		h.read = true
 		for _, q := range h.files {
-			if _, _, err := h.x.Files.Look(q, 0); errors.Is(err, port.ErrNotFound) && len(h.gone) < mostOpened {
+			if _, _, err := h.x.Files.Look(q, 0); errors.Is(err, sio.ErrNotFound) && len(h.gone) < mostOpened {
 				for _, base := range h.bases {
 					if b, err := h.x.VCS.Show(base, q); err == nil {
 						h.gone = append(h.gone, b)

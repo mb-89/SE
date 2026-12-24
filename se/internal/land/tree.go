@@ -12,7 +12,6 @@ import (
 	"se/internal/errid"
 	doors "se/internal/gate"
 	sio "se/internal/io"
-	"se/internal/io/port"
 	"se/internal/io/vcs"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/state"
@@ -139,7 +138,7 @@ func putBack(x sio.IO, again string) (told string, left []cli.Note, no *cli.Answ
 		switch err := x.VCS.Unstash(); {
 		case err == nil:
 			told += ", and the uncommitted changes of " + u.Branch + " are back"
-		case !errors.Is(err, port.ErrNotFound):
+		case !errors.Is(err, sio.ErrNotFound):
 			return refuse(cli.Fail(errid.LandPutBack, "cannot give back the uncommitted changes of "+u.Branch+" ("+gitwords.Line(err)+")",
 				"commit the changed files, then git stash pop; after a conflict solve it, commit, then git stash drop; then "+again))
 		default: // they never left, or the person took them back, or the folder has another name now
@@ -213,7 +212,7 @@ func backWith(x sio.IO, u state.UnderWay, again string) (left []cli.Note, no *cl
 // apart: each side has commits that the other lacks.
 func level(g sio.VersionControl, branch, remote string) (base, far string, apart bool, err error) {
 	near, err := g.Tip("refs/heads/" + branch)
-	if err != nil && !errors.Is(err, port.ErrNotFound) {
+	if err != nil && !errors.Is(err, sio.ErrNotFound) {
 		return "", "", false, err
 	}
 	rs, err := g.Remotes()
@@ -234,7 +233,7 @@ func level(g sio.VersionControl, branch, remote string) (base, far string, apart
 // fetched reads the remote's branch and gives its commit; "" when the remote has no such branch.
 func fetched(g sio.VersionControl, branch, remote string) (string, error) {
 	err := g.Fetch(remote, branch)
-	if errors.Is(err, port.ErrNotFound) {
+	if errors.Is(err, sio.ErrNotFound) {
 		return "", nil
 	}
 	if err != nil {
@@ -249,7 +248,7 @@ func holds(g sio.VersionControl, tip, id string) (bool, error) {
 		return false, nil
 	}
 	at, err := g.Meet(tip, id)
-	if errors.Is(err, port.ErrNotFound) {
+	if errors.Is(err, sio.ErrNotFound) {
 		return false, nil
 	}
 	return at == id, err

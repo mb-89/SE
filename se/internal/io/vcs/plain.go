@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
+	sio "se/internal/io"
 	"se/internal/io/files"
-	"se/internal/io/port"
 )
 
 // This file answers from Git's own files what needs no git program: where the repository is, the branch, the commit of a
@@ -250,7 +250,7 @@ func (r *Real) environment() map[string]string {
 }
 
 // person is the home folder as git takes it: HOME first, on each system.
-func (r *Real) person() string { return port.HomeOn("", r.environment()) }
+func (r *Real) person() string { return sio.HomeOn("", r.environment()) }
 
 // settingsFiles gives the files that can hold the person's settings and those of the machine, also those that are not there.
 func (r *Real) settingsFiles() []string {
@@ -279,7 +279,7 @@ func (r *Real) settingsFiles() []string {
 func (r *Real) configNow() (config, error) {
 	person := r.person()
 	kept := r.keptFile()
-	if kept != "" && r.environment()["GIT_CONFIG_COUNT"] == "" && port.IsProject(files.Real{Root: r.Dir, Memory: r.Memory}) {
+	if kept != "" && r.environment()["GIT_CONFIG_COUNT"] == "" && sio.IsProject(files.Real{Root: r.Dir, Memory: r.Memory}) {
 		kept = strings.TrimSuffix(kept, ".json") + configEnding
 		if c, ok := recalledConfig(kept); ok {
 			r.keepConfig(c)

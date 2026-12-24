@@ -8,7 +8,6 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	sio "se/internal/io"
-	"se/internal/io/port"
 )
 
 // UnderWayPath is the record of the se push or se release that has the working tree: it checks out commits of its own and
@@ -28,7 +27,7 @@ type UnderWay struct {
 // changes may be put aside.
 func ReadUnderWay(f sio.Files) (u UnderWay, ok bool, err error) {
 	b, err := f.Read(UnderWayPath)
-	if errors.Is(err, port.ErrNotFound) {
+	if errors.Is(err, sio.ErrNotFound) {
 		return u, false, nil
 	}
 	if err == nil {

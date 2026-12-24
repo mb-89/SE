@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"se/internal/io/port"
+	sio "se/internal/io"
 )
 
 // SE_REAL=1: a shallow clone says at which commits it cuts the history of a join, and Deepen brings only what is missing until the
@@ -45,7 +45,7 @@ func TestRealAJoinInAShallowClone(t *testing.T) {
 	git(top, "clone", "-q", "--depth", "3", "--no-single-branch", "file://"+filepath.ToSlash(far), near)
 	git(near, "merge", "-q", "--allow-unrelated-histories", "-m", "join", "origin/side")
 	r := real(t, &Real{Dir: near, Env: author})
-	if id, err := r.Meet("refs/remotes/origin/main", "refs/remotes/origin/side"); !errors.Is(err, port.ErrNotFound) {
+	if id, err := r.Meet("refs/remotes/origin/main", "refs/remotes/origin/side"); !errors.Is(err, sio.ErrNotFound) {
 		t.Errorf("they meet at %s %v; the clone does not have that commit", id, err)
 	}
 	js, err := r.Joins("origin/main", "HEAD", "", line)

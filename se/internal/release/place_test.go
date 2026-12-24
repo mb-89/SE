@@ -12,7 +12,6 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
-	"se/internal/io/port"
 	"se/internal/io/vcs"
 )
 
@@ -279,7 +278,7 @@ func (s shut) List(p string) ([]string, error) {
 func TestAFolderThatDoesNotReadIsNotEmpty(t *testing.T) {
 	f := files.NewFake(files.Rules{})
 	_ = f.Seed("out/docs/a.md", []byte("theirs\n"))
-	if got, err := Tree(shut{f}, "out"); err == nil || errors.Is(err, port.ErrNotFound) {
+	if got, err := Tree(shut{f}, "out"); err == nil || errors.Is(err, sio.ErrNotFound) {
 		t.Errorf("%v %v; want why it does not read", got, err)
 	}
 }

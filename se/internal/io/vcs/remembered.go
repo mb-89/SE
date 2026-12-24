@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
+	sio "se/internal/io"
 	"se/internal/io/files"
-	"se/internal/io/port"
 )
 
 // This file keeps answers of git over the end of a program: where a repository is, its settings, and what the history says of
@@ -128,7 +128,7 @@ func (r *Real) remember(file string, h home) {
 	var ok, yes bool
 	k.At, ok = keptPlaceOf(h.at)
 	k.Tree, yes = keptPlaceOf(h.tree)
-	if !ok || !yes || h.top == "" || !between(k.Dir, k.Top) || !port.IsProject(files.Real{Root: h.top, Memory: r.Memory}) {
+	if !ok || !yes || h.top == "" || !between(k.Dir, k.Top) || !sio.IsProject(files.Real{Root: h.top, Memory: r.Memory}) {
 		return
 	}
 	if b, err := json.Marshal(k); err == nil {
@@ -177,7 +177,7 @@ func (c config) remember(file string) {
 // toldFile gives the file of the answer to asked (asking); "" where nothing is kept: with no memory, and of a folder that is
 // no SE project.
 func (r *Real) toldFile(asked string) string {
-	if r.Memory == nil || !port.IsProject(files.Real{Root: r.Dir, Memory: r.Memory}) {
+	if r.Memory == nil || !sio.IsProject(files.Real{Root: r.Dir, Memory: r.Memory}) {
 		return ""
 	}
 	home := r.keptFile() // it is of this repository, and of the variables with settings

@@ -15,7 +15,6 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/io/port"
 	"se/internal/items"
 	"se/internal/resolve/spelling"
 	"se/internal/state"
@@ -110,7 +109,7 @@ func (t *checkRun) graph() *graph {
 		}
 	})
 	for i, p := range ps {
-		if !errors.Is(errs[i], port.ErrNotFound) {
+		if !errors.Is(errs[i], sio.ErrNotFound) {
 			t.miss("", errs[i])
 		}
 		if texts[i] != nil {
@@ -143,7 +142,7 @@ type past struct {
 func lastPush(x sio.IO) (id string, doubt, err error) {
 	g := x.VCS
 	head, err := g.Tip("HEAD")
-	if errors.Is(err, port.ErrNotFound) {
+	if errors.Is(err, sio.ErrNotFound) {
 		return "", nil, nil
 	}
 	if err != nil {
@@ -162,7 +161,7 @@ func lastPush(x sio.IO) (id string, doubt, err error) {
 	for _, dev := range devs {
 		far, err := g.Tip(dev)
 		if err != nil {
-			if !errors.Is(err, port.ErrNotFound) {
+			if !errors.Is(err, sio.ErrNotFound) {
 				doubt = cmp.Or(doubt, err)
 			}
 			continue
@@ -171,7 +170,7 @@ func lastPush(x sio.IO) (id string, doubt, err error) {
 			doubt = noBranch // no branch is checked out, as while se push checks its merge, or this is the dev branch and Git did not say so
 		}
 		base, err := g.Meet(far, head)
-		if errors.Is(err, port.ErrNotFound) { // a shallow clone without it: the oldest commit of the work that it has
+		if errors.Is(err, sio.ErrNotFound) { // a shallow clone without it: the oldest commit of the work that it has
 			_, from, no := g.Trailed(dev+"..HEAD", FitsTrailer)
 			if no != nil || len(from) == 0 {
 				return head, err, no
@@ -188,7 +187,7 @@ func lastPush(x sio.IO) (id string, doubt, err error) {
 		id, err := looksFrom(x, base+"..HEAD", head)
 		return id, doubt, err
 	}
-	if cs, err := port.WithTrailer(g, "HEAD", "SE-Push-Dev", 1); err != nil || len(cs) > 0 {
+	if cs, err := sio.WithTrailer(g, "HEAD", "SE-Push-Dev", 1); err != nil || len(cs) > 0 {
 		if err != nil {
 			return "", nil, err
 		}
@@ -205,7 +204,7 @@ const lineFile = ".se/results/looks-from.txt"
 // that of se new does, else the one at which SE first looked here. What changed before it opens nothing, and nobody moves it with
 // a later commit. A commit that Git has no more, as after a rebase, counts as not said: SE looks from now on.
 func looksFrom(x sio.IO, ref, head string) (string, error) {
-	cs, err := port.WithTrailer(x.VCS, ref, state.LookLine, 0)
+	cs, err := sio.WithTrailer(x.VCS, ref, state.LookLine, 0)
 	if err != nil {
 		return "", err
 	}
@@ -219,13 +218,13 @@ func looksFrom(x sio.IO, ref, head string) (string, error) {
 		}
 	}
 	b, err := x.Files.Read(lineFile)
-	if err != nil && !errors.Is(err, port.ErrNotFound) {
+	if err != nil && !errors.Is(err, sio.ErrNotFound) {
 		return "", err
 	}
 	said = append(said, strings.TrimSpace(string(b)))
 	for _, v := range said {
 		id, err := x.VCS.Tip(v)
-		if v != "" && !errors.Is(err, port.ErrNotFound) {
+		if v != "" && !errors.Is(err, sio.ErrNotFound) {
 			return id, err
 		}
 	}
@@ -235,10 +234,10 @@ func looksFrom(x sio.IO, ref, head string) (string, error) {
 // had says whether the project was an SE project at the commit.
 func had(g sio.VersionControl, rev string) (bool, error) {
 	b, err := g.Show(rev, sio.ProjectFile)
-	if errors.Is(err, port.ErrNotFound) {
+	if errors.Is(err, sio.ErrNotFound) {
 		return false, nil
 	}
-	return err == nil && port.MarkOf(b) != sio.Foreign, err
+	return err == nil && sio.MarkOf(b) != sio.Foreign, err
 }
 
 // looks gives the open looks of the graph g. still says that no text of the graph is another one than before: then no
@@ -278,7 +277,7 @@ func (t *checkRun) at(base string) (*past, error) {
 	nodes := func(p string) []Node {
 		b, err := t.x.VCS.Show(base, p)
 		if err != nil { // the file came since
-			if !errors.Is(err, port.ErrNotFound) {
+			if !errors.Is(err, sio.ErrNotFound) {
 				t.miss("", err)
 			}
 			return nil
@@ -311,7 +310,7 @@ func (t *checkRun) at(base string) (*past, error) {
 		}
 		return out
 	})
-	h.words = sync.OnceValues(func() ([]sio.Commit, error) { return port.WithTrailer(t.x.VCS, base+"..HEAD", FitsTrailer, 0) })
+	h.words = sync.OnceValues(func() ([]sio.Commit, error) { return sio.WithTrailer(t.x.VCS, base+"..HEAD", FitsTrailer, 0) })
 	return h, nil
 }
 

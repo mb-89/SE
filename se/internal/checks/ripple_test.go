@@ -10,7 +10,6 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/files"
-	"se/internal/io/port"
 	"se/internal/io/vcs"
 	"se/internal/msg"
 	"se/internal/msg/kit"
@@ -742,7 +741,7 @@ func TestTheLastPushIsNotInTheClone(t *testing.T) {
 	write("docs/use-cases.md", strings.Replace(useCases, "at most 15 euros", "at most 20 euros", 1))
 	commit("the price")
 	wantOpen(t, x, "after it", "R1<UC1 R2<UC1")
-	if _, doubt, err := lastPush(x); err != nil || !errors.Is(doubt, port.ErrNotFound) {
+	if _, doubt, err := lastPush(x); err != nil || !errors.Is(doubt, sio.ErrNotFound) {
 		t.Errorf("SE is sure of the last push: %v %v", doubt, err)
 	}
 }

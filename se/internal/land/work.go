@@ -9,7 +9,6 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/io/port"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/state"
 	"se/internal/testsel"
@@ -51,7 +50,7 @@ func PushWork(x sio.IO, schema state.Schema, bump string) cli.Answer {
 		return cli.Refuse(errid.LandNothing, "no commit to push ("+gitwords.Line(err)+")", "end a step with se <step>, then se push")
 	}
 	far, err := x.VCS.Head(remote + "/" + main)
-	if err != nil && !errors.Is(err, port.ErrNotFound) {
+	if err != nil && !errors.Is(err, sio.ErrNotFound) {
 		return cli.Fail(errid.VcGit, "cannot read "+remote+"/"+main+" ("+gitwords.Line(err)+")", "se push again")
 	}
 	if far.ID == head.ID {

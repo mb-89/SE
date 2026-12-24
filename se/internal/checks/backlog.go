@@ -5,7 +5,6 @@ import (
 	"strings"
 
 	sio "se/internal/io"
-	"se/internal/io/port"
 	"se/internal/items"
 	"se/internal/vc"
 )
@@ -24,11 +23,11 @@ func BacklogMoves(x sio.IO, from, work string) ([]string, error) {
 			continue
 		}
 		old, err := x.VCS.Show(from, p)
-		if err != nil && !errors.Is(err, port.ErrNotFound) { // none: a new file
+		if err != nil && !errors.Is(err, sio.ErrNotFound) { // none: a new file
 			return nil, err
 		}
 		now, err := x.VCS.Show(work, p)
-		if err != nil && !errors.Is(err, port.ErrNotFound) { // none: a file that is gone
+		if err != nil && !errors.Is(err, sio.ErrNotFound) { // none: a file that is gone
 			return nil, err
 		}
 		was, before := items.Backlog(old)

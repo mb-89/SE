@@ -22,7 +22,6 @@ import (
 	"se/internal/atonce"
 	"se/internal/checks"
 	sio "se/internal/io"
-	"se/internal/io/port"
 )
 
 // goPackage is one package as `go list -json` gives it.
@@ -79,7 +78,7 @@ func goModules(x sio.IO, changed []string) ([]string, error) {
 		if path.Base(p) != "go.mod" || slices.ContainsFunc(strings.Split(p, "/"), func(e string) bool { return e == "vendor" || e == "testdata" }) {
 			continue
 		}
-		if _, err := x.Files.Read(p); !errors.Is(err, port.ErrNotFound) { // go says why it cannot read one
+		if _, err := x.Files.Read(p); !errors.Is(err, sio.ErrNotFound) { // go says why it cannot read one
 			dirs = append(dirs, path.Dir(p))
 		}
 	}
@@ -111,7 +110,7 @@ func moduleFiles(m string) []string {
 func goTests(x sio.IO, s selection) (ran, error) {
 	var out ran
 	if s.kept == nil { // else it is the view of an edit already
-		x.Files = port.Still(x.Files) // each package builds from hundreds of files, and most of them share these
+		x.Files = sio.Still(x.Files) // each package builds from hundreds of files, and most of them share these
 	}
 	if !s.dry {
 		var err error
@@ -123,7 +122,7 @@ func goTests(x sio.IO, s selection) (ran, error) {
 				return // no program ran since: the tree of before is that of now
 			}
 			after := x
-			after.Files = port.Still(x.Files)
+			after.Files = sio.Still(x.Files)
 			loose, whole, _, _, err := treeHashes(after)
 			for i, r := range out.tests {
 				if err != nil || r.Rest != loose && r.Rest != whole {
@@ -156,7 +155,7 @@ func goTests(x sio.IO, s selection) (ran, error) {
 		}
 		r, err := goModuleTests(x, s, m, lists[i])
 		if r.started {
-			x.Files = port.Still(x.Files) // the tests of the module ran meanwhile
+			x.Files = sio.Still(x.Files) // the tests of the module ran meanwhile
 		}
 		out.add(r)
 		if err != nil {
@@ -174,7 +173,7 @@ func goReach(x sio.IO, changed []string) (bool, error) {
 		return false, err
 	}
 	for _, m := range mods {
-		if _, err := x.Files.Read(path.Join(m, "go.mod")); errors.Is(err, port.ErrNotFound) {
+		if _, err := x.Files.Read(path.Join(m, "go.mod")); errors.Is(err, sio.ErrNotFound) {
 			continue
 		} else if err != nil {
 			return false, err
@@ -265,7 +264,7 @@ func goneFiles(x sio.IO, changed []string, dirs map[string]string) map[string]st
 	folders := slices.Collect(maps.Values(dirs))
 	out := map[string]string{}
 	for _, c := range changed {
-		if _, err := x.Files.Read(c); !errors.Is(err, port.ErrNotFound) {
+		if _, err := x.Files.Read(c); !errors.Is(err, sio.ErrNotFound) {
 			continue
 		}
 		d := path.Dir(c)
@@ -291,7 +290,7 @@ func goModuleTests(x sio.IO, s selection, m string, list func() (listing, error)
 		return slices.Contains(moduleFiles(m), c)
 	})
 	modules, err := checks.Modules(x.Files) // for the order of the runs: with no list, all at once
-	if err != nil && !errors.Is(err, port.ErrNotFound) {
+	if err != nil && !errors.Is(err, sio.ErrNotFound) {
 		return ran{}, err
 	}
 	data, err := testdata(x, s, dirs)
@@ -442,7 +441,7 @@ func goModuleTests(x sio.IO, s selection, m string, list func() (listing, error)
 		out.started = out.started || len(sel) > 0 && !s.dry
 		report, err := goRun(x, s, m, sel, modules)
 		if len(sel) > 0 && !s.dry {
-			x.Files = port.Still(x.Files) // a file can have changed while the tests ran
+			x.Files = sio.Still(x.Files) // a file can have changed while the tests ran
 		}
 		if err != nil {
 			return ran{}, err
@@ -805,7 +804,7 @@ func treeHashes(x sio.IO) (loose, whole string, tree map[string]bool, differ []s
 			continue
 		}
 		data, err := x.Files.Read(p)
-		if errors.Is(err, port.ErrNotFound) {
+		if errors.Is(err, sio.ErrNotFound) {
 			continue
 		}
 		tree[p] = true
@@ -847,7 +846,7 @@ func testdata(x sio.IO, s selection, dirs map[string]string) (map[string][]strin
 			if slices.Contains(out[ip], f) {
 				continue
 			}
-			if _, err := x.Files.Read(f); !errors.Is(err, port.ErrNotFound) { // the hash of the inputs says why one does not read
+			if _, err := x.Files.Read(f); !errors.Is(err, sio.ErrNotFound) { // the hash of the inputs says why one does not read
 				out[ip] = append(out[ip], f)
 			}
 		}
@@ -861,7 +860,7 @@ const maxDepth = 10
 // below gives the paths of the files in the folder dir and in its folders, down to depth; none for no such folder.
 func below(f sio.Files, dir string, depth int) ([]string, error) {
 	names, err := f.List(dir)
-	if errors.Is(err, port.ErrNotFound) || depth == 0 {
+	if errors.Is(err, sio.ErrNotFound) || depth == 0 {
 		return nil, nil
 	}
 	if err != nil {

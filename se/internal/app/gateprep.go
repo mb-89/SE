@@ -10,7 +10,6 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/io/port"
 	"se/internal/keep"
 	"se/internal/learn"
 	"se/internal/learn/notes"
@@ -48,7 +47,7 @@ func notesPath(prep string) string { return state.GateNotes + "notes-" + prep + 
 // settled gives the report of the notes at the preparation prep, with its file; an empty one when there is none.
 func settled(x sio.IO, prep string) (notes.Report, []byte, error) {
 	b, err := x.Files.Read(notesPath(prep))
-	if errors.Is(err, port.ErrNotFound) {
+	if errors.Is(err, sio.ErrNotFound) {
 		return notes.Report{At: prep}, nil, nil
 	}
 	if err != nil {
@@ -201,7 +200,7 @@ const dropped = "dropped"
 // unreadNotes gives those of the notes whose text no person has read in a terminal.
 func unreadNotes(x sio.IO, open []notes.Open) (map[string]bool, error) {
 	b, err := x.Files.Read(shownPath)
-	if err != nil && !errors.Is(err, port.ErrNotFound) {
+	if err != nil && !errors.Is(err, sio.ErrNotFound) {
 		return nil, err
 	}
 	out := map[string]bool{}
@@ -214,7 +213,7 @@ func unreadNotes(x sio.IO, open []notes.Open) (map[string]bool, error) {
 // readNow keeps that a person gets the texts of the notes to read.
 func readNow(x sio.IO, shown []notes.Open) error {
 	b, err := x.Files.Read(shownPath)
-	if err != nil && !errors.Is(err, port.ErrNotFound) {
+	if err != nil && !errors.Is(err, sio.ErrNotFound) {
 		return err
 	}
 	for _, n := range shown {
@@ -228,7 +227,7 @@ func readNow(x sio.IO, shown []notes.Open) error {
 // keepSettled adds the text of each note to settledPath, with its answer, who gave it and when.
 func keepSettled(x sio.IO, g state.Step, open []notes.Open, r notes.Report) error {
 	b, err := x.Files.Read(settledPath)
-	if errors.Is(err, port.ErrNotFound) {
+	if errors.Is(err, sio.ErrNotFound) {
 		b, err = []byte("# What the settled notes said\n\nOnly on this machine. The newest is the last.\n"), nil
 	}
 	if err != nil {

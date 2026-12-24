@@ -11,7 +11,6 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/io/port"
 	"se/internal/io/releases"
 	"se/internal/msg"
 	"se/internal/process"
@@ -78,7 +77,7 @@ func ReadStatus(x sio.IO) (Status, error) {
 	if g == nil {
 		return st, nil
 	}
-	if _, err := g.Head("HEAD"); errors.Is(err, port.ErrNotFound) { // before the first commit nothing is compared: what is there is written
+	if _, err := g.Head("HEAD"); errors.Is(err, sio.ErrNotFound) { // before the first commit nothing is compared: what is there is written
 		ps, err := changes(g)
 		if err != nil {
 			return st, err
@@ -128,7 +127,7 @@ func Inputs(f sio.Files, model []Step, s Step) (paths []string, hash string, err
 // held says whether HEAD holds an owned path of the step (C42).
 func held(g sio.VersionControl, s Step) (bool, error) {
 	c, err := g.Head("HEAD")
-	if errors.Is(err, port.ErrNotFound) { // no commit yet
+	if errors.Is(err, sio.ErrNotFound) { // no commit yet
 		return false, nil
 	}
 	if err != nil {
@@ -142,13 +141,13 @@ func unpushed(g sio.VersionControl) string {
 	branch, noBranch := g.Branch()
 	main, remote, noMain := g.DefaultBranch()
 	near, err := g.Head("HEAD")
-	if noBranch != nil || noMain != nil || remote == "" || errors.Is(err, port.ErrNotFound) {
+	if noBranch != nil || noMain != nil || remote == "" || errors.Is(err, sio.ErrNotFound) {
 		return "" // nothing that a remote could have
 	}
 	far, no := g.Head("refs/remotes/" + remote + "/" + branch)
 	at, none := g.Meet("refs/remotes/"+remote+"/"+main, "HEAD") // se push brings the commits of a work branch into the default branch
 	for _, e := range []error{err, no, none} {
-		if e != nil && !errors.Is(e, port.ErrNotFound) {
+		if e != nil && !errors.Is(e, sio.ErrNotFound) {
 			return "nobody knows whether all is pushed: Git does not say it (" + e.Error() + ")"
 		}
 	}

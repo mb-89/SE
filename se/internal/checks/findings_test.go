@@ -11,7 +11,6 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/harness"
-	"se/internal/io/port"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
@@ -33,7 +32,7 @@ func TestDeletedFileHasNoFindings(t *testing.T) {
 		t.Fatal(err)
 	}
 	run := newRun(x)
-	if _, ok, err := run.checkFile("", "ch6/contracts.json", true); !ok || !errors.Is(err, port.ErrNotFound) {
+	if _, ok, err := run.checkFile("", "ch6/contracts.json", true); !ok || !errors.Is(err, sio.ErrNotFound) {
 		t.Fatalf("%v %v", ok, err)
 	}
 	if err := run.flush(false); err != nil {

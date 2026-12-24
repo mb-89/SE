@@ -18,7 +18,6 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/io/port"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/items"
 	"se/internal/learn/retro"
@@ -91,7 +90,7 @@ func Check(x sio.IO, args []string) cli.Answer {
 			}
 			continue
 		}
-		if !errors.Is(unread, port.ErrNotFound) {
+		if !errors.Is(unread, sio.ErrNotFound) {
 			continue
 		}
 		o, err := openAt(x, "", p)
@@ -131,7 +130,7 @@ func Check(x sio.IO, args []string) cli.Answer {
 	}
 	var nw state.Newer
 	switch {
-	case errors.Is(err, port.ErrNotImplemented) || err == nil && !all && !changed && len(args) == 1 && len(paths) == 1 && res.Read == 0 && exists(x.Files, paths[0]):
+	case errors.Is(err, sio.ErrNotImplemented) || err == nil && !all && !changed && len(args) == 1 && len(paths) == 1 && res.Read == 0 && exists(x.Files, paths[0]):
 		return cli.Stub()
 	case errors.As(err, &nw):
 		id, cause, remedy := nw.Refusal()
@@ -218,7 +217,7 @@ func sinceHead(g sio.VersionControl) (changed []string, first bool, err error) {
 		return changed, false, nil
 	}
 	_, none := g.Tip("HEAD")
-	if errors.Is(none, port.ErrNotFound) {
+	if errors.Is(none, sio.ErrNotFound) {
 		first = true
 		changed, none = g.Untracked()
 		err = none
@@ -236,7 +235,7 @@ func gone(x sio.IO, paths []string) ([]string, error) {
 	open, err := Open(x)
 	var out []string
 	for _, f := range open.Findings {
-		if _, err := x.Files.Read(f.Path); errors.Is(err, port.ErrNotFound) && !slices.Contains(paths, f.Path) && !slices.Contains(out, f.Path) {
+		if _, err := x.Files.Read(f.Path); errors.Is(err, sio.ErrNotFound) && !slices.Contains(paths, f.Path) && !slices.Contains(out, f.Path) {
 			out = append(out, f.Path)
 		}
 	}
@@ -246,13 +245,13 @@ func gone(x sio.IO, paths []string) ([]string, error) {
 // exists says whether the file p is there.
 func exists(f sio.Files, p string) bool {
 	_, err := f.Read(p)
-	return !errors.Is(err, port.ErrNotFound)
+	return !errors.Is(err, sio.ErrNotFound)
 }
 
 // sinceCheckpoint gives the files changed since the last checkpoint: the newest commit with an `SE-Step:` trailer (C02). With none,
 // it gives those changed since the last push.
 func sinceCheckpoint(x sio.IO) ([]string, error) {
-	cs, err := port.WithTrailer(x.VCS, "HEAD", "SE-Step", 1)
+	cs, err := sio.WithTrailer(x.VCS, "HEAD", "SE-Step", 1)
 	if err != nil {
 		return nil, err
 	}
@@ -460,7 +459,7 @@ func (t *checkRun) check(chat, p string, tree bool) (res Result, err error) {
 		res.Found = append(res.Found, more...)
 	}
 	switch {
-	case errors.Is(err, port.ErrNotFound):
+	case errors.Is(err, sio.ErrNotFound):
 		return Result{}, nil
 	case err != nil || t.broken != nil:
 		return Result{}, cmp.Or(err, t.broken)
@@ -536,7 +535,7 @@ func After(x sio.IO, ev sio.Event, said *Said, more func(x sio.IO, chat, p strin
 func (t *checkRun) prose(chat, p string) ([]Finding, error) {
 	b, err := t.read(p)
 	if err != nil {
-		if errors.Is(err, port.ErrNotFound) && t.se() {
+		if errors.Is(err, sio.ErrNotFound) && t.se() {
 			err = cmp.Or(t.keep(p, nil, nil), err) // a deleted file has no findings
 		}
 		return nil, err
@@ -665,7 +664,7 @@ func (t *checkRun) checkFile(chat, p string, tree bool) (found []Finding, ok boo
 	}
 	in := t.layers(chat)
 	b, err := t.read(p)
-	if errors.Is(err, port.ErrNotFound) && t.se() {
+	if errors.Is(err, sio.ErrNotFound) && t.se() {
 		err = cmp.Or(t.keep(p, ids, nil), err)
 	}
 	if err != nil {

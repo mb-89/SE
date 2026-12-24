@@ -16,7 +16,6 @@ import (
 	"se/internal/api"
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/io/port"
 	"se/internal/items"
 	"se/internal/state"
 	"se/internal/vc"
@@ -352,7 +351,7 @@ func templateGap(x sio.IO, t *checkRun, p string, b []byte) []Finding {
 	tp := templatesDir + s.Template + ".md"
 	template, err := x.Files.Read(tp)
 	if err != nil {
-		if !errors.Is(err, port.ErrNotFound) {
+		if !errors.Is(err, sio.ErrNotFound) {
 			t.miss(string(errid.StepHeading), err)
 		}
 		return nil

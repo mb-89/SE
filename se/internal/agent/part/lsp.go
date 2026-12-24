@@ -7,8 +7,8 @@ import (
 	"se/internal/agent"
 	"se/internal/gate"
 	"se/internal/hub"
+	sio "se/internal/io"
 	"se/internal/io/clock"
-	"se/internal/io/port"
 	"se/internal/io/releases"
 	"se/internal/io/vcs"
 	"se/internal/lsp"
@@ -48,7 +48,7 @@ func languageServer(h module.Host) *lsp.Server {
 				return lsp.Place{}, false, false
 			}
 			fs := gate.Files(agent.ModuleName, h.Env, world.Disk(h.Memory, h.Env, at.Dir), h.Refused)
-			if !port.IsProject(fs) { // SE keeps no findings there (C13)
+			if !sio.IsProject(fs) { // SE keeps no findings there (C13)
 				return lsp.Place{}, false, false
 			}
 			hb, ok := h.Workspace(at.Dir)

@@ -7,7 +7,6 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/files"
-	"se/internal/io/port"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
 	st "se/internal/settings"
@@ -54,7 +53,7 @@ func TestNewWritesSeYaml(t *testing.T) {
 	if a := New(x, []string{"p"}); a.Kind != cli.Done {
 		t.Fatalf("se new: %+v", a)
 	}
-	if b, err := fs.Read("se.yaml"); err != nil || port.MarkOf(b) != sio.Marked || !strings.Contains(string(b), "  name: p\n") { // an empty folder: the project is made there
+	if b, err := fs.Read("se.yaml"); err != nil || sio.MarkOf(b) != sio.Marked || !strings.Contains(string(b), "  name: p\n") { // an empty folder: the project is made there
 		t.Fatalf("se.yaml %q %v; want the key project: with the name", b, err)
 	}
 	if _, err := fs.Read("se.toml"); err == nil {
@@ -76,7 +75,7 @@ func TestNewMarksASeYaml(t *testing.T) {
 		}
 		b, _ := tree.Read("se.yaml")
 		got, probs := st.ParseProject(b)
-		if port.MarkOf(b) != sio.Marked || got["project.name"].Value != "Demo: x" || len(probs) > 0 ||
+		if sio.MarkOf(b) != sio.Marked || got["project.name"].Value != "Demo: x" || len(probs) > 0 ||
 			!strings.Contains(old, "}") && !strings.HasPrefix(string(b), old) || strings.Count(string(b), "#") != strings.Count(old, "#") {
 			t.Errorf("%q: se.yaml %q %v", old, b, probs)
 		}

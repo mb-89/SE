@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	sio "se/internal/io"
-	"se/internal/io/port"
 	"se/internal/io/vcs/gitwords"
 )
 
@@ -109,7 +108,7 @@ func TestUnstashTakesItsOwn(t *testing.T) {
 	if b, _ := os.ReadFile(filepath.Join(r.Dir, "a.md")); string(b) != "from work\n" {
 		t.Errorf("the work tree has %q", b)
 	}
-	if err := r.Unstash(); !errors.Is(err, port.ErrNotFound) {
+	if err := r.Unstash(); !errors.Is(err, sio.ErrNotFound) {
 		t.Errorf("nothing of its own is left: %v", err)
 	}
 	// a change in the way: the refusal names the entry, which stays

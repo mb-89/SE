@@ -16,7 +16,6 @@ import (
 	"se/internal/errid"
 	doors "se/internal/gate"
 	sio "se/internal/io"
-	"se/internal/io/port"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/state"
 	"se/internal/testsel"
@@ -111,7 +110,7 @@ func (to *target) leave(g sio.VersionControl, work string) (none bool, no *cli.A
 	if err == nil {
 		at, err = g.Meet(to.base, tip)
 	}
-	if err != nil && !errors.Is(err, port.ErrNotFound) {
+	if err != nil && !errors.Is(err, sio.ErrNotFound) {
 		a := cli.Fail(errid.VcGit, "cannot read "+work+" ("+gitwords.Line(err)+")", "se push again")
 		return false, &a
 	}
@@ -200,7 +199,7 @@ func stuck(branch string, err error, again string) cli.Answer {
 // tracked change. It answers the push's answer and the merge commit, and leaves that commit checked out: inTree puts the
 // work branch back.
 func merged(x sio.IO, schema state.Schema, work string, to target, untracked []string) (cli.Answer, string) {
-	pushes, err := port.WithTrailer(x.VCS, to.base, "SE-Push-Dev", 0)
+	pushes, err := sio.WithTrailer(x.VCS, to.base, "SE-Push-Dev", 0)
 	if err != nil {
 		return cli.Fail(errid.VcGit, "cannot read the pushes to "+to.main+" ("+gitwords.Line(err)+")", "se push again"), ""
 	}
@@ -458,7 +457,7 @@ func tested(x sio.IO, main, work, base, id string, changed []string) (said strin
 	}
 	run, err := testsel.Select(x, base, changed, id)
 	switch {
-	case errors.Is(err, port.ErrNotImplemented):
+	case errors.Is(err, sio.ErrNotImplemented):
 		return stop(cli.Stub())
 	case err != nil:
 		return stop(cli.Fail(errid.TestselFailed, "cannot run the tests of the merged tree ("+err.Error()+")", "se push again"))

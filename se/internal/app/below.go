@@ -11,7 +11,6 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/files"
-	"se/internal/io/port"
 	"se/internal/state"
 	"se/internal/work"
 )
@@ -39,7 +38,7 @@ func below(x sio.IO, in string, args []string) (ps []part, alone bool, why strin
 		}
 		return nil, false, "", nil
 	}
-	all := port.ProjectsBelow(x.Files)
+	all := sio.ProjectsBelow(x.Files)
 	words := args
 	if in != "" {
 		words = slices.Concat([]string{cli.InOption, in}, args)

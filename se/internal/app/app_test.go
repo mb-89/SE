@@ -25,7 +25,6 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/osdoor"
-	"se/internal/io/port"
 	"se/internal/io/programs"
 	"se/internal/io/releases"
 	"se/internal/io/vcs"
@@ -763,7 +762,7 @@ func TestLiveTestsGetAScratchProject(t *testing.T) {
 	if err != nil || folder != "/tmp/se-live-1" {
 		t.Fatalf("%q %v", folder, err)
 	}
-	if b, err := y.Files.Read("settings.ini"); err != nil || string(b) != "retries = 3\n" || !port.IsProject(y.Files) {
+	if b, err := y.Files.Read("settings.ini"); err != nil || string(b) != "retries = 3\n" || !sio.IsProject(y.Files) {
 		t.Errorf("the project: %q %v", b, err)
 	}
 	if read(tree, "se-live-1/settings.ini") == "" {

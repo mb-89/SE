@@ -5,7 +5,6 @@ package port
 
 import (
 	"encoding/json"
-	"errors"
 	stdio "io"
 	"path"
 	"path/filepath"
@@ -15,18 +14,23 @@ import (
 	"se/internal/msg"
 )
 
-var (
-	ErrNotFound       = errors.New("not found")
-	ErrNotImplemented = errors.New("not implemented")
-	ErrNotInstalled   = errors.New("is not installed")
+// Err is an error that is nothing but its text. It is a constant, so nothing can put another one in its place.
+type Err string
+
+func (e Err) Error() string { return string(e) }
+
+const (
+	ErrNotFound       = Err("not found")
+	ErrNotImplemented = Err("not implemented")
+	ErrNotInstalled   = Err("is not installed")
 	// ErrNoRewrite: the harness dialect cannot rewrite the agent's shell call (C39 door); the agent gets no shell
 	// and runs SE's commands through the tools of `se mcp` (C29).
-	ErrNoRewrite = errors.New("this harness cannot rewrite a shell call")
+	ErrNoRewrite = Err("this harness cannot rewrite a shell call")
 	// ErrNoTranscript: the chat has no transcript (C31).
-	ErrNoTranscript = errors.New("no session log; check the harness log setting")
+	ErrNoTranscript = Err("no session log; check the harness log setting")
 	// ErrNotMerged: a push with a lease whose expected id is not in the local branch. The push would overwrite
 	// that commit on the remote (SP10), so it does not start: fetch, merge, retest (VC1.2).
-	ErrNotMerged = errors.New("the branch does not hold the remote's commit: fetch and merge first")
+	ErrNotMerged = Err("the branch does not hold the remote's commit: fetch and merge first")
 )
 
 // The folders of the one-off scripts of a session (F54.e). ScratchDir is where a session writes and runs them, with their
@@ -307,7 +311,7 @@ type Harness interface {
 }
 
 // ErrNoEnvFile: the harness gives no file for the variables of the agent's shell (Harness.Path).
-var ErrNoEnvFile = errors.New("the harness gives no file for the variables of the agent's shell")
+const ErrNoEnvFile = Err("the harness gives no file for the variables of the agent's shell")
 
 // Clock (C40). Every wait and every timing of SE goes through it, so a test with the fake never waits.
 type Clock interface {
@@ -480,7 +484,7 @@ type Stream interface {
 }
 
 // ErrNoKey is the error of Bucket.Get for a key that the bucket does not hold.
-var ErrNoKey = errors.New("the bucket holds no such key")
+const ErrNoKey = Err("the bucket holds no such key")
 
 // HubPort is one element instance's port on the hub. It works by standard name (contracts.cue); the wiring decides
 // what the instance may do with each name. Every refusal is a *msg.Refusal.

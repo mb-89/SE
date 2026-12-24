@@ -21,7 +21,6 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/files"
-	"se/internal/io/port"
 	"se/internal/items"
 	"se/internal/msg"
 	"se/internal/sentinel/sentinelname"
@@ -557,7 +556,7 @@ func (o *Owner) again(tree map[string]bool) error {
 	if err != nil {
 		return err
 	}
-	o.project, o.se = newProject(), port.IsProject(o.x.Files)
+	o.project, o.se = newProject(), sio.IsProject(o.x.Files)
 	o.project.whole = true
 	o.files, o.inputs, o.outside = map[string]followed{}, map[string][sha256.Size]byte{}, map[string]bool{}
 	o.suites, o.due, o.bad, o.left, o.trace, o.kept = map[string]bool{}, map[string]bool{}, map[string]error{}, nil, nil, nil
@@ -603,7 +602,7 @@ func (o *Owner) check(ps []string) error {
 		was, held := o.files[p]
 		b, err := o.x.Files.Read(p)
 		delete(o.bad, p)
-		if err != nil && !errors.Is(err, port.ErrNotFound) {
+		if err != nil && !errors.Is(err, sio.ErrNotFound) {
 			o.bad[p] = err
 			delete(o.files, p)
 			o.trace = nil

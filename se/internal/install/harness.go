@@ -16,7 +16,6 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/localdoor/terms"
-	"se/internal/io/port"
 	"se/internal/resolve"
 )
 
@@ -175,13 +174,13 @@ func register(x sio.IO, h string, l lock) error {
 func unregister(x sio.IO, h string) error {
 	if h != "claude" {
 		for name := range agents() {
-			if err := x.Files.Remove(x.Home+agentDir(h)+name, files.Installer); err != nil && !errors.Is(err, port.ErrNotFound) {
+			if err := x.Files.Remove(x.Home+agentDir(h)+name, files.Installer); err != nil && !errors.Is(err, sio.ErrNotFound) {
 				return err
 			}
 		}
 		return nil
 	}
-	if err := x.Files.Remove(doorPath(x), files.Installer); err != nil && !errors.Is(err, port.ErrNotFound) {
+	if err := x.Files.Remove(doorPath(x), files.Installer); err != nil && !errors.Is(err, sio.ErrNotFound) {
 		return err
 	}
 	return x.Files.RemoveAll(strings.TrimSuffix(pluginDir(x), "/"), files.Installer)
@@ -235,7 +234,7 @@ func below(x sio.IO, dir string) ([]string, error) {
 		return nil
 	}
 	_, err := x.Files.List(dir)
-	if errors.Is(err, port.ErrNotFound) {
+	if errors.Is(err, sio.ErrNotFound) {
 		return nil, nil
 	}
 	if err == nil {
@@ -256,7 +255,7 @@ func ToolSkill(x sio.IO, name string) error {
 	if isolated(x) {
 		return nil
 	}
-	if _, err := x.Files.Read(pluginDir(x) + ".claude-plugin/plugin.json"); errors.Is(err, port.ErrNotFound) {
+	if _, err := x.Files.Read(pluginDir(x) + ".claude-plugin/plugin.json"); errors.Is(err, sio.ErrNotFound) {
 		return nil // no plugin: the install makes it, and the next start of the hub writes the command
 	}
 	p, text := plugin.ToolSkill(name)

@@ -6,7 +6,6 @@ import (
 	"time"
 
 	sio "se/internal/io"
-	"se/internal/io/port"
 )
 
 // do, ask and ask2 make the call c of a door where may lets it through.
@@ -204,7 +203,7 @@ type files struct {
 // thing gives the outside thing of the path p. A project mostly lies in the home folder, so an absolute path of the project is
 // told first; a door that stands on the home folder itself has no project. It asks the disk only where the answer can differ.
 func (g files) thing(p string) string {
-	if at := g.at.thing(p); at != home && (at != project || path.Base(p) != sio.ProjectFile) || !path.IsAbs(p) && !port.Drive(p) {
+	if at := g.at.thing(p); at != home && (at != project || path.Base(p) != sio.ProjectFile) || !path.IsAbs(p) && !sio.Drive(p) {
 		return at
 	}
 	if _, err := g.Files.Rel(g.at.home); g.at.home == "" || err != nil {

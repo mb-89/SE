@@ -14,7 +14,6 @@ import (
 	"se/internal/api"
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/io/port"
 	"se/internal/msg"
 	pstate "se/internal/state"
 	"se/internal/tally"
@@ -258,7 +257,7 @@ func (m *Module) refresh(derive bool) error {
 
 // foreign says whether the working tree is a foreign project: no se.yaml at its top marks an SE project (C13).
 func (m *Module) foreign() bool {
-	return m.Files != nil && !port.IsProject(m.Files)
+	return m.Files != nil && !sio.IsProject(m.Files)
 }
 
 // flow says whether se-flow manages the project: then it has the next step, and SE proposes none.
@@ -285,7 +284,7 @@ type tip struct{ head, cut string }
 
 func (h HubGit) tip() (tip, error) {
 	c, cut, err := h.newest("HEAD")
-	if errors.Is(err, port.ErrNotFound) {
+	if errors.Is(err, sio.ErrNotFound) {
 		return tip{}, nil
 	}
 	return tip{c.ID, cut}, err
@@ -340,7 +339,7 @@ func (g readGit) upTo(h HubGit, now tip) (marks []sio.Commit, from []string, hel
 
 func (g readGit) Head(string) (sio.Commit, error) {
 	if g.head == "" {
-		return sio.Commit{}, port.ErrNotFound
+		return sio.Commit{}, sio.ErrNotFound
 	}
 	return sio.Commit{ID: g.head}, nil
 }
@@ -355,7 +354,7 @@ func (g readGit) Files(ref string) ([]string, error) {
 	}
 	err, known := g.held[ref]
 	if !known {
-		if _, err = g.HubGit.Files(ref); err == nil || errors.Is(err, port.ErrNotFound) {
+		if _, err = g.HubGit.Files(ref); err == nil || errors.Is(err, sio.ErrNotFound) {
 			g.held[ref] = err
 		}
 	}
@@ -488,7 +487,7 @@ func (m *Module) unneededText(names []string) string {
 		says += fmt.Sprintf(" and %d more", n)
 	}
 	way := "ask the person, and remove them only on their yes"
-	if m.Files != nil && port.HasFlow(m.Files) {
+	if m.Files != nil && sio.HasFlow(m.Files) {
 		way = "remove them on the branch of the issue that made them so, and name each in its hand-in"
 	}
 	return "no requirement needs any more: " + says + "; " + way + "; se check --trace says why"

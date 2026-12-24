@@ -23,7 +23,6 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/io/port"
 	"se/internal/state"
 )
 
@@ -183,7 +182,7 @@ func mutateWorldOf(x sio.IO, m string, changed []string) (*mutateWorld, error) {
 		return nil, err
 	}
 	modules, err := checks.Modules(x.Files)
-	if err != nil && !errors.Is(err, port.ErrNotFound) {
+	if err != nil && !errors.Is(err, sio.ErrNotFound) {
 		return nil, err
 	}
 	w := &mutateWorld{x: x, m: m, changed: changed, plain: plain, dirs: dirs, modules: modules,
@@ -552,7 +551,7 @@ func mutateAnswer(x sio.IO, ask Ask, update bool, changed []string, progress io.
 		return err
 	})
 	switch {
-	case errors.Is(err, port.ErrNotImplemented):
+	case errors.Is(err, sio.ErrNotImplemented):
 		return cli.Stub()
 	case err != nil:
 		return cli.Fail(errid.TestselFailed, "cannot try the breaks ("+err.Error()+")", "se test, then se test --mutate")

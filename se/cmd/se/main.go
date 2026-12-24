@@ -31,7 +31,6 @@ import (
 	"se/internal/io/harness"
 	"se/internal/io/localdoor"
 	"se/internal/io/osdoor"
-	"se/internal/io/port"
 	"se/internal/io/programs"
 	"se/internal/io/releases"
 	"se/internal/io/statedir"
@@ -162,7 +161,7 @@ func hookEnd(args []string, now time.Time) time.Time {
 func modules(dir string, env map[string]string, opened *[]*vcs.Real, static *hub.Static, mem *files.Memory, until time.Time) sio.IO {
 	vc := vcs.In(mem, dir)
 	top := vc.Dir
-	home := port.Home(env)
+	home := sio.Home(env)
 	install := home + "/.se"
 	copyDir := seCopy()
 	owned := resolve.BuiltinTable() // the owned and local paths of the modules (MOD1.5)

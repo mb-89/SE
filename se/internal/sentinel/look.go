@@ -10,7 +10,6 @@ import (
 	"sync"
 
 	sio "se/internal/io"
-	"se/internal/io/port"
 	"se/internal/io/port/shellword"
 	"se/internal/msg"
 	"se/internal/sentinel/line"
@@ -102,7 +101,7 @@ func texts(f sio.Files, w line.Entry) map[string][]byte {
 	if strings.HasSuffix(w.Match, "/") {
 		ns, err := f.List(path.Clean(w.Match))
 		if err != nil {
-			if !errors.Is(err, port.ErrNotFound) {
+			if !errors.Is(err, sio.ErrNotFound) {
 				out[w.Match] = nil
 			}
 			return out
@@ -116,7 +115,7 @@ func texts(f sio.Files, w line.Entry) map[string][]byte {
 		switch b, err := f.Read(p); {
 		case err == nil:
 			out[p] = append([]byte{}, b...)
-		case !errors.Is(err, port.ErrNotFound):
+		case !errors.Is(err, sio.ErrNotFound):
 			out[p] = nil
 		}
 	}

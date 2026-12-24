@@ -5,7 +5,6 @@ import (
 	"strings"
 
 	sio "se/internal/io"
-	"se/internal/io/port"
 	"se/internal/io/vcs/gitwords"
 )
 
@@ -26,7 +25,7 @@ func (r *Real) PushWithLease(remote, branch, expect string) error {
 			if err == gitwords.ErrNoRepo {
 				return err
 			}
-			return fmt.Errorf("push %s to %s: %s is not in %s: %w", branch, remote, expect, branch, port.ErrNotMerged)
+			return fmt.Errorf("push %s to %s: %s is not in %s: %w", branch, remote, expect, branch, sio.ErrNotMerged)
 		}
 	}
 	ref := "refs/heads/" + branch

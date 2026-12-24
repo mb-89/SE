@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	sio "se/internal/io"
-	"se/internal/io/port"
 	"se/internal/state"
 )
 
@@ -67,7 +66,7 @@ type Results struct {
 func ResultsFor(f sio.Files, tree string) (Results, error) {
 	p := resultsDir + tree + ".json"
 	b, err := f.Read(p)
-	if errors.Is(err, port.ErrNotFound) {
+	if errors.Is(err, sio.ErrNotFound) {
 		return Results{}, fmt.Errorf("no results for %s; run se test", tree)
 	}
 	if err != nil {
