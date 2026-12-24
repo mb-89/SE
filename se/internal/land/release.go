@@ -60,7 +60,7 @@ func Release(x sio.IO, schema state.Schema, t cli.Term) cli.Answer {
 	b, _ := x.Files.Read("se.yaml")
 	set, _ := settings.ParseProject(b)
 	for _, key := range slices.Sorted(maps.Keys(set)) { // a slip here would send the release to the default branch with no word
-		if at, err := in.Get(key); strings.HasPrefix(key, "release.") && (err != nil || at.Scope != "project") {
+		if at, err := in.Get(key); (strings.HasPrefix(key, "release.") || key == "release" || key == "branch") && (err != nil || at.Scope != "project" || key == "release.branch" && at.Value == "") {
 			return cli.Refuse(errid.SettingsKeyUnknown, "se.yaml sets "+key+", and SE does not take it: the release would go to "+fmt.Sprint(v.Value),
 				"write release.branch: <branch> under components.se.config.checks, or take "+key+" out; then se release")
 		}

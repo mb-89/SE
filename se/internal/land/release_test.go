@@ -334,6 +334,10 @@ func TestNoReleaseOnASettingThatSEDoesNotTake(t *testing.T) {
 		fmt.Sprintf(nested, "release.brunch: live"):         "release.brunch",
 		fmt.Sprintf(nested, "release.branch: {valu: live}"): "release.branch.valu",
 		fmt.Sprintf(nested, "release.branch: "):             "release.branch",
+		fmt.Sprintf(nested, `release.branch: ""`):           "release.branch",
+		fmt.Sprintf(nested, "release: {branch: live}"):      "",
+		fmt.Sprintf(nested, "release: live"):                "release",
+		fmt.Sprintf(nested, "branch: live"):                 "branch",
 		"release.branch: live\n":                            "release.branch", // at the top a key of a module does not count
 		fmt.Sprintf(nested, "rule.chk-031.on: false"):       "",
 		fmt.Sprintf(nested, "release.branch: release"):      "",

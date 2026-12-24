@@ -302,3 +302,23 @@ func TestANoteInTheFormOfSEStays(t *testing.T) {
 		}
 	}
 }
+
+// The note of a SE from before the marks is SE's when it has no more than its three lines: the first note after an update does not repeat
+// the old state as the words of somebody. Words of a person beside them stay.
+func TestTheNoteOfAnOlderSEIsNotKept(t *testing.T) {
+	const front = "---\nformat: handover/1\nhead: 4decda102c8f4decda102c8f4decda102c8f4dec\n---\n\n"
+	for text, kept := range map[string]bool{
+		"Open step: none.\nDone: need to shape.\nNext: red.\n":                         false,
+		"Open step: shape (changed: docs/a.md, docs/b.md).\nDone: need.\nNext: red.\n": false,
+		"Open step: none.\r\nDone: none.\r\nNext: the flow has it.\r\n":                false,
+		"Open step: none.\nDone: need.\nNext: red.\n\nCall before the pump test.\n":    true,
+		"Open step: the pump test, half done.\nDone: need.\nNext: red.\n":              true,
+	} {
+		x, tree, _ := project(t, "work")
+		_ = tree.Seed(handoverPath, []byte(front+text))
+		Handover(x)
+		if b, _ := tree.Read(handoverPath); strings.Contains(string(b), before) != kept {
+			t.Errorf("%q: kept is not %v:\n%s", text, kept, b)
+		}
+	}
+}

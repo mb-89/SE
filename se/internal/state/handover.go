@@ -78,6 +78,9 @@ const shownLine = shown + ": a start gave it to a session"
 // ownKeys are the lines of the front matter of a note as SE writes them, and their marks.
 var ownKeys = regexp.MustCompile(`^(?:format: handover/1|head: [0-9a-f]{40,64}|(sum|state): ([0-9a-f]{8})|(shown): a start gave it to a session|---|)$`)
 
+// older is the whole text of a note that a SE from before the marks (sum) wrote.
+var older = regexp.MustCompile(`^Open step: (?:none|\S+ \(changed: .+\))\.\nDone: .+\.\nNext: .+\.$`)
+
 // byHand gives the text that the next note keeps of the note b: all of it when it is not as SE wrote it (sum), else the text that it
 // keeps itself and no start has shown. A line of the front matter that is none of SE's comes with it.
 func byHand(b []byte) string {
@@ -95,6 +98,8 @@ func byHand(b []byte) string {
 		if _, body, _ = strings.Cut(body, "\n"+before+"\n"); seen {
 			body = ""
 		}
+	} else if marks["sum"]+marks["state"] == "" && f.Head != "" && len(own) == 0 && older.MatchString(body) {
+		body = ""
 	} else if lines := strings.SplitAfterN(body, "\n", 4); len(lines) == 4 && marks["state"] == sumOf(strings.TrimSpace(strings.Join(lines[:3], ""))) {
 		body = strings.TrimPrefix(strings.Trim(lines[3], "\n"), before+"\n") // somebody added to it: the lines of SE come anew
 	}
