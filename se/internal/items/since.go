@@ -12,7 +12,7 @@ import (
 	"strconv"
 	"strings"
 
-	"se/internal/io/files"
+	sio "se/internal/io/port"
 	"se/internal/msg"
 	"se/internal/vc"
 )
@@ -37,7 +37,7 @@ type Changes struct {
 	Twice []string `json:"twice"`           // the IDs, in their normal form, whose items changed while two or more name them
 	All   bool     `json:"all"`             // the paths are too many to name: each file may have changed
 	New   bool     `json:"new"`             // the index does not know the mark: nothing that was known before holds
-	Files []byte   `json:"files,omitempty"` // the bytes of these files, for files.Learn: the asker opens none of them again
+	Files []byte   `json:"files,omitempty"` // the bytes of these files, for sio.Learn: the asker opens none of them again
 }
 
 // journal notes for each path and ID the number of its last change since the index started.
@@ -145,8 +145,8 @@ func (s *Server) since(r *msg.Request) ([]msg.Message, error) {
 	ch := s.x.Since(mark)
 	ps := ch.Paths
 	if ch.New { // each file may have changed: what this process had to open, it changed since the last run
-		ps = files.Opened(s.tree)
+		ps = sio.Opened(s.tree)
 	}
-	ch.Files = files.Share(s.tree, ps)
+	ch.Files = sio.Share(s.tree, ps)
 	return Record(SinceName, ch)
 }

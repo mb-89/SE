@@ -19,7 +19,7 @@ import (
 	"se/internal/api"
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/io/harness"
+	"se/internal/io/harness/chatwords"
 	"se/internal/learn/live"
 	"se/internal/learn/notes"
 	"se/internal/learn/retro"
@@ -1143,7 +1143,7 @@ func cleaner(x sio.IO) (func(string) string, error) {
 	}
 	home := func(text string) string { return text }
 	if len(x.Home) > 1 { // obs refuses a page that names it; a project folder of a harness names it with hyphens
-		h := regexp.MustCompile(`(?:` + regexp.QuoteMeta(x.Home) + `|(/)` + regexp.QuoteMeta(harness.ProjectFolder(x.Home)) + `)\b`)
+		h := regexp.MustCompile(`(?:` + regexp.QuoteMeta(x.Home) + `|(/)` + regexp.QuoteMeta(chatwords.ProjectFolder(x.Home)) + `)\b`)
 		home = func(text string) string { return h.ReplaceAllString(text, "$1~") }
 	}
 	return func(text string) string {

@@ -25,7 +25,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/releases"
-	"se/internal/io/statedir"
+	"se/internal/io/statedir/where"
 )
 
 // release holds the files of the SE release: what the se component and each package component install (a package
@@ -924,7 +924,7 @@ func (s *setup) goes() string {
 	for _, dir := range s.x.Own {
 		names, _ := s.x.Files.List(dir)
 		for _, n := range names {
-			if b, err := s.x.Files.Read(dir + "/" + n + "/" + statedir.OpenNotes); err == nil {
+			if b, err := s.x.Files.Read(dir + "/" + n + "/" + where.OpenNotes); err == nil {
 				k, _ := strconv.Atoi(strings.TrimSpace(string(b)))
 				notes += k
 			}

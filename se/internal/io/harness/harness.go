@@ -13,21 +13,19 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"se/internal/io/harness/chatwords"
 	sio "se/internal/io/port"
 )
 
 var (
 	// ErrUnknown: the payload is in no dialect SE reads. The caller allows and logs it (C29).
 	ErrUnknown = errors.New("unknown hook payload")
-	// ErrNoTranscript: the chat has no transcript (C31).
-	ErrNoTranscript = errors.New("no session log; check the harness log setting")
 	// ErrNoExport: Copilot writes no OpenTelemetry file export (C31, C39 error 2).
 	ErrNoExport = errors.New("no session log: no Copilot OpenTelemetry file export (" + exportVar + " names no file); check the harness log setting")
 )
@@ -144,10 +142,6 @@ func encode(v any) string {
 	return out.String()
 }
 
-// chatVar names the chat of a call of se: se sets it from its option --chat, which the door puts after each se in
-// a shell call of the agent (C39 caller, CR-13 #815); a call without it is the person's.
-const chatVar = "SE_CHAT"
-
 // door gives the input of the agent's shell call of a pre-tool Bash event with the command cmd in place of its own,
 // the other fields as they are. No chat, not a shell call, or cmd the call's own command: "" (no rewrite). The
 // answer sets no permission decision: the person's rules of the harness stay in force. Copilot's preToolUse hook
@@ -170,22 +164,8 @@ func door(ev sio.Event, cmd string) (string, error) {
 	return strings.TrimSpace(encode(in)), nil
 }
 
-// WithChat gives env with the chat named: a call of se in it is the agent's.
-func WithChat(env map[string]string, chat string) map[string]string {
-	out := map[string]string{chatVar: chat}
-	for k, v := range env {
-		if k != chatVar {
-			out[k] = v
-		}
-	}
-	return out
-}
-
 // depthVar is the Claude Code setting of the subagent spawn depth; unset counts as 1 (C39).
 const depthVar = "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH"
-
-// SessionVar names the session to a program that Claude Code starts, such as the MCP server.
-const SessionVar = "CLAUDE_CODE_SESSION_ID"
 
 // AgentEnv gives env as a program has it that an agent of the session starts: it asks its environment who acts, and never
 // takes the agent for the person (TF2).
@@ -201,7 +181,7 @@ const withinVar = "CLAUDECODE"
 // caller gives who made a CLI call: a call with the chat variable is the agent's, any other the person's. One that a
 // session started with no chat says so (Within).
 func caller(env map[string]string) sio.Caller {
-	if c := env[chatVar]; c != "" {
+	if c := env[chatwords.ChatVar]; c != "" {
 		return sio.Caller{Chat: c, By: "agent"}
 	}
 	return sio.Caller{By: "person", Within: env[SessionVar] != "" || env[withinVar] != ""}
@@ -243,13 +223,22 @@ func folders(env map[string]string) []string {
 	return out
 }
 
+// The words of package chatwords, for who reads this package too.
+const SessionVar = chatwords.SessionVar
+
+var (
+	ErrNoTranscript = chatwords.ErrNoTranscript
+	WithChat        = chatwords.WithChat
+	ProjectFolder   = chatwords.ProjectFolder
+)
+
 // dialect holds the calls that Real and Fake answer alike, through the Claude Code adapter.
 type dialect struct{}
 
 func (dialect) Event(stdin []byte) (sio.Event, error)   { return parse(stdin) }
 func (dialect) Caller(env map[string]string) sio.Caller { return caller(env) }
 func (dialect) Starter(env map[string]string) string {
-	return cmp.Or(env[chatVar], env[SessionVar])
+	return cmp.Or(env[chatwords.ChatVar], env[SessionVar])
 }
 func (dialect) Door(ev sio.Event, cmd string) (string, error)  { return door(ev, cmd) }
 func (dialect) SpawnDepth(env map[string]string) (int, string) { return spawnDepth(env) }
@@ -270,12 +259,6 @@ func NewReal(root string, env map[string]string) Real {
 	}
 	return Real{Root: root, Config: c}
 }
-
-// unsafe are the characters Claude Code replaces with "-" when it names the folder of a project.
-var unsafe = regexp.MustCompile(`[^a-zA-Z0-9]`)
-
-// ProjectFolder is the folder name Claude Code gives the transcripts of the project in the folder root.
-func ProjectFolder(root string) string { return unsafe.ReplaceAllString(root, "-") }
 
 // folders are the folders that hold the project's transcripts: the folder of the transcript a hook event named,
 // and the project's folder under Config.

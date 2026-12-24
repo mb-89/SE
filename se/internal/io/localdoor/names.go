@@ -2,9 +2,8 @@ package localdoor
 
 import (
 	"se/internal/io/inprocess"
-	sio "se/internal/io/port"
-
 	"se/internal/io/localdoor/talk"
+	sio "se/internal/io/port"
 )
 
 // The words of package talk, for who opens the door or posts to it, and so reads this package too.

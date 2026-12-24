@@ -4,10 +4,11 @@ import (
 	"path/filepath"
 
 	sio "se/internal/io/port"
+	"se/internal/io/statedir/where"
 )
 
-// OpenNotes is the file in the state folder of a workspace that holds the number of its open notes.
-const OpenNotes = "notes-open"
+// OpenNotes is where.OpenNotes.
+const OpenNotes = where.OpenNotes
 
 // Run is the runtime folder of the hub: SE_HUB_DIR, else $XDG_RUNTIME_DIR/se, else %LOCALAPPDATA%\se on Windows, else the
 // user cache folder's se/run, else the temporary folder temp's se/run. A main gives cache and temp (os.UserCacheDir,
