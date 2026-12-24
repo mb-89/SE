@@ -1003,6 +1003,7 @@ func TestABigFileInEachForm(t *testing.T) {
 	tree := x.Files.(*files.Fake)
 	g := vcs.NewFake(tree)
 	_ = g.Init("main")
+	g.SetConfig("hook.commit-msg", "#!/bin/sh\nnpx commitlint\n") // no hook of SE looks
 	x.VCS = g
 	_ = tree.Seed("a.zip", []byte("PK"))
 	if a := call(t, x, "git add -A && git commit -m x"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "git.big-files") {

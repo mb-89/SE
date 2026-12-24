@@ -85,7 +85,8 @@ type Place struct {
 	Release func() string
 	// Adds gives the private files that the commit of the shell line rd adds: a handover (HND1), a retro (F57.h).
 	Adds func(rd line.Reading) []line.Entry
-	// Home gives the cause and the remedy when the commit of the shell line rd takes a file which SE derived (PS2.4), or "".
+	// Home gives the cause and the remedy when the commit of the shell line rd takes a file which SE derived (PS2.4), or "". Both are
+	// nil where the hook of a commit looks at its files.
 	Home func(rd line.Reading) (cause, remedy string)
 	// Document says whether the file p of the SE project at top ("": the project of the call) is a document of SE that se doc
 	// patch can change; nil: none is.

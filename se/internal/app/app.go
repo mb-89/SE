@@ -227,7 +227,7 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 		return each(ps, stdin, stdout, stderr, x, alone)
 	}
 	if IsGitHook(args) {
-		return gitHook(x, args[2:], stderr)
+		return gitHook(x, args[2:], stdin, stderr)
 	}
 	if args[0] == "hook" {
 		a, kind, y := hook(x, cmd, stdin)

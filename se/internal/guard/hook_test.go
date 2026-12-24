@@ -46,7 +46,7 @@ func newSite(t *testing.T) site {
 			t.Fatal(err)
 		}
 	}
-	write(filepath.Join(bin, "se"), "#!/bin/sh\necho \"$*\" >> '"+s.log+"'\nexit $(cat '"+s.exit+"')\n", 0o755)
+	write(filepath.Join(bin, "se"), "#!/bin/sh\nif [ \"$3\" = files ]; then { echo \"$3 $4\"; tr '\\000' '\\n'; } >> '"+s.log+".files'; else echo \"$*\" >> '"+s.log+"'; fi\nexit $(cat '"+s.exit+"')\n", 0o755)
 	s.answers("0")
 	s.git(root, "init", "-q", "--bare", "-b", "main", "origin.git")
 	s.git(root, "init", "-q", "-b", "main", "proj")
@@ -91,6 +91,52 @@ func (s site) run(line string, env ...string) (asked []string, out string, ok bo
 	b, err := c.CombinedOutput()
 	log, _ := os.ReadFile(s.log)
 	return strings.Split(strings.TrimSpace(string(log)), "\n"), string(b), err == nil
+}
+
+// takes runs a line, and gives what the hook of a commit says of the files that each commit of it takes.
+func (s site) takes(line string) (files, out string, ok bool) {
+	s.t.Helper()
+	_ = os.Remove(s.log + ".files")
+	_, out, ok = s.run(line)
+	b, _ := os.ReadFile(s.log + ".files")
+	return strings.ReplaceAll(strings.TrimSpace(string(b)), "\n", ","), out, ok
+}
+
+// The hook of a commit names the files that the commit takes, and no other: Git says it, whatever the line looks like. A person's commit
+// is not looked at, and SE stops the one that it refuses.
+func TestTheHookOfACommitNamesItsFiles(t *testing.T) {
+	const two = "echo a > a.txt; echo b > b.txt; "
+	for line, want := range map[string]string{
+		two + "git add a.txt; git commit -qm x":                                                                               "files ,a.txt",
+		two + "git add -A && git commit -qm x":                                                                                "files ,a.txt,b.txt",
+		two + "git add -A; git commit -qm x b.txt":                                                                            "files ,b.txt",
+		"echo a > 'a b.txt'; git add .; git commit -qm x":                                                                     "files ,a b.txt",
+		two + "git add -A; git commit -qm x; echo c >> a.txt; git commit -qam y":                                              "files ,a.txt,b.txt,files ,a.txt",
+		two + "git add -A; git commit -qm x; git rm -q a.txt; git commit -qm y":                                               "files ,a.txt,b.txt,files",
+		two + "printf 'git add a.txt\\ngit commit -qm x\\n' > ../x.sh; sh ../x.sh":                                            "files ,a.txt",
+		two + "git add a.txt; git commit -qm x; git add b.txt; git commit -q --amend --no-edit":                               "files ,a.txt,files ,b.txt",
+		"mkdir -p d; cd d; echo a > a.txt; git add .; git commit -qm x":                                                       "files ,d/a.txt",
+		"git worktree add -q ../two -b two; cd ../two; echo a > a.txt; git add .; git commit -qm x":                           "files ,a.txt",
+		"echo a > .gitignore; git add .; git commit -qm x; echo a > a; git add -f a; git commit -qm y":                        "files ,.gitignore,files ,a",
+		"git checkout -q w2; echo a > a.txt; git add .; git commit -qm x; git checkout -q work; git merge -q --no-ff -m y w2": "files ,a.txt,files merge,a.txt",
+		two + "git add a.txt; CLAUDECODE= git commit -qm x":                                                                   "",
+		two + "git add a.txt; git stash -q; git stash pop -q; git log -1 >/dev/null":                                          "",
+	} {
+		s := newSite(t)
+		if got, out, ok := s.takes(line); got != want || !ok {
+			t.Errorf("%s:\nthe files %q, want %q; it worked: %v\n%s", line, got, want, ok, out)
+		}
+	}
+	s := newSite(t)
+	was := s.git(s.dir, "rev-parse", "HEAD")
+	s.answers("1")
+	if _, out, ok := s.takes(two + "git add -A; git commit -qm x"); ok || s.git(s.dir, "rev-parse", "HEAD") != was {
+		t.Errorf("a refused commit is there: %s", out)
+	}
+	s.answers("2")
+	if _, out, ok := s.takes("git commit -qm x"); !ok || !strings.Contains(out, "not checked") {
+		t.Errorf("with no answer of SE: it worked: %v, and says %q; want the commit, and that nobody looked", ok, out)
+	}
 }
 
 // The hooks ask SE about each act on a shared branch or a tag, whatever way the line takes to it, and about no other act.

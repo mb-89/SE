@@ -53,49 +53,11 @@ func Sentinel(port sio.HubPort, ms []*resolve.Manifest, at func(cwd string) (sio
 			is, err := state.Flow(x.VCS)
 			return is || err != nil && wstate.HasFlow(x.Files) // where Git does not say it, the folder does
 		})
-		return guard.Place{IO: x, Unhooked: unhooked,
+		p := guard.Place{IO: x, Unhooked: unhooked,
 			Release: func() string {
 				v, _ := state.Read(x, keys, a.Session).Get(release.BranchKey)
 				branch, _ := v.Value.(string)
 				return branch
-			},
-			Adds: func(rd line.Reading) (out []line.Entry) {
-				o, err := uncommitted()
-				if err != nil {
-					return nil
-				}
-				// what the commit can take: a file that Git does not track only when the line adds it; the others are staged or known
-				all := slices.Concat(slices.DeleteFunc(slices.Clone(o.untracked), func(p string) bool { return !line.Takes(rd.Adds, p) }), o.changed)
-				if ps, err := checks.Handovers(x, all, "HEAD"); err == nil && len(ps) > 0 {
-					cause, _ := checks.HandoverRefusal(ps)
-					out = append(out, line.Entry{Rule: checks.GuardHandover, Cause: cause})
-				}
-				if ps, err := checks.Retros(x, all, "HEAD"); err == nil && len(ps) > 0 {
-					cause, _ := checks.RetroRefusal(ps)
-					out = append(out, line.Entry{Rule: checks.GuardRetro, Cause: cause})
-				}
-				takes := slices.DeleteFunc(slices.Clone(o.untracked), func(p string) bool { return !line.Takes(rd.Adds, p) })
-				named := slices.DeleteFunc(slices.Clone(rd.Forced), func(p string) bool { // git add -f takes a file that Git ignores
-					return slices.Contains(o.untracked, p) || slices.Contains(o.changed, p)
-				})
-				allowed := checks.AllowedIn(x, a.Session)
-				allowed.Quick = true
-				big, many := checks.Big(x, slices.Concat(takes, o.changed, named), "HEAD", allowed)
-				if big.Cause != "" {
-					out = append(out, line.Entry{Rule: checks.GuardBig, Cause: big.Cause, Remedy: big.Remedy})
-				}
-				if many.Cause != "" {
-					out = append(out, line.Entry{Rule: checks.GuardMany, Cause: many.Cause, Remedy: many.Remedy})
-				}
-				return out
-			},
-			Home: func(rd line.Reading) (cause, remedy string) {
-				o, err := uncommitted()
-				if err != nil {
-					return "", ""
-				}
-				cause, remedy, _ = checks.Views(x, o.untracked, o.changed, rd) // Git that does not answer stops the commit itself
-				return cause, remedy
 			},
 			Private: sync.OnceValues(func() (*private.List, error) { return learn.PrivateList(x) }), Repo: repo(x),
 			Document: documents(x),
@@ -104,7 +66,26 @@ func Sentinel(port sio.HubPort, ms []*resolve.Manifest, at func(cwd string) (sio
 			Card: func() bool {
 				branch, err := x.VCS.Branch()
 				return err == nil && state.CardBranch(branch) && flow()
-			}}, done
+			}}
+		if unhooked || x.Install == "" { // with no SE installed no hook finds one
+			// Else the hook of a commit looks at its files. A look here walks the whole tree before each commit, and guesses what the line takes.
+			p.Adds = func(rd line.Reading) []line.Entry {
+				o, err := uncommitted()
+				if err != nil {
+					return nil
+				}
+				return checks.LineTakes(x, o.untracked, o.changed, rd, a.Session)
+			}
+			p.Home = func(rd line.Reading) (cause, remedy string) {
+				o, err := uncommitted()
+				if err != nil {
+					return "", ""
+				}
+				cause, remedy, _ = checks.Views(x, o.untracked, o.changed, rd) // Git that does not answer stops the commit itself
+				return cause, remedy
+			}
+		}
+		return p, done
 	}), nil
 }
 

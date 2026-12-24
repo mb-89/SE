@@ -59,6 +59,12 @@ func TestRealAnActOfGitIsJudgedWhereItHappens(t *testing.T) {
 	if out, ok := sh("1", "git commit -q --allow-empty -m x -m 'SE-Fits: R1'"); ok || !strings.Contains(out, "git.record") {
 		t.Errorf("a record by hand: it worked: %v: %s", ok, out)
 	}
+	if out, ok := sh("1", "echo x > handover.md && git add handover.md && git commit -q -m x"); ok || !strings.Contains(out, "git.handover") {
+		t.Errorf("a commit of a handover: it worked: %v: %s", ok, out)
+	}
+	if out, ok := sh("1", "git rm -q --cached handover.md && rm handover.md && echo y > y.txt && git add y.txt && git commit -q -m x"); !ok || strings.Contains(out, "se: ") {
+		t.Errorf("a commit of a text: it worked: %v: %s", ok, out)
+	}
 	if out, ok := sh("", "sh .git/x.sh && git push -q origin :refs/heads/release"); !ok || strings.Contains(out, "se: ") {
 		t.Errorf("the person's push: it worked: %v: %s", ok, out)
 	}
@@ -90,6 +96,9 @@ func TestRealGitStopsWhatADeadSentinelLetsPass(t *testing.T) {
 		"' && git push -q origin main main:refs/heads/release && git checkout -q -b work && git commit -q --allow-empty -m one && git push -q origin work && git commit -q --amend --allow-empty -m two"); !ok {
 		t.Fatal(out)
 	}
+	if out, ok := sh("", "mkdir docs && echo a > docs/handover.md && git add docs"); !ok {
+		t.Fatal(out)
+	}
 	refs := func() string { out, _ := sh("", "git ls-remote '"+filepath.ToSlash(far)+"'"); return out }
 	was, end, ended := refs(), make(chan struct{}), make(chan struct{})
 	hub := r.pid()
@@ -108,7 +117,7 @@ func TestRealGitStopsWhatADeadSentinelLetsPass(t *testing.T) {
 	defer func() { close(end); <-ended }()
 	time.Sleep(100 * time.Millisecond)
 	for line, rule := range map[string]string{"git push -q origin HEAD:main": "git.push-dev", "git push -q -f origin work": "git.force-push", "git push -q origin :release": "git.push-release",
-		"git push -q origin --delete work": "git.force-push"} {
+		"git push -q origin --delete work": "git.force-push", "git commit -q -m handover": "git.handover"} {
 		if got := r.post(r.proj, "PreToolUse", "Bash", map[string]any{"command": line}); !strings.Contains(got, "not checked") {
 			t.Errorf("%s with a dead sentinel: %.300s; want it to pass with the word that nobody checked it", line, got)
 		}

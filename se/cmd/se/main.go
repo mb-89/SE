@@ -3,6 +3,7 @@
 package main
 
 import (
+	"bytes"
 	"fmt"
 	"io"
 	"os"
@@ -81,11 +82,17 @@ func main() {
 			code = 1
 		}
 	} else {
-		_ = run(os.Stdin, os.Stdout)
-		if code == app.NoVerdict && !hub.Off(env) && app.IsGitHook(os.Args[1:]) { // this process judges the act of Git by itself, with no hub
+		var in io.Reader = os.Stdin
+		var read bytes.Buffer // what a hook of Git gives on stdin, for its second run
+		ofGit := app.IsGitHook(os.Args[1:])
+		if ofGit {
+			in = io.TeeReader(in, &read)
+		}
+		_ = run(in, os.Stdout)
+		if code == app.NoVerdict && !hub.Off(env) && ofGit { // this process judges the act of Git by itself, with no hub
 			env[hub.OffEnv] = "1"
 			x = modules(dir, env, &opened, hub.NewStatic(clock.Real{}), mem, time.Time{})
-			_ = run(strings.NewReader(""), os.Stdout)
+			_ = run(&read, os.Stdout)
 		}
 	}
 	mem.End()
