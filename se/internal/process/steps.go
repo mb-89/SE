@@ -224,10 +224,5 @@ func ModelFiles(f sio.Files) (fstest.MapFS, error) {
 }
 
 func hasError(fs []msg.Finding) bool {
-	for _, f := range fs {
-		if f.Severity == "error" || f.Severity == "critical" {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(fs, func(f msg.Finding) bool { return f.Severity == "error" || f.Severity == "critical" })
 }

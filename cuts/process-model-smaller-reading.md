@@ -1,0 +1,11 @@
+# The process model: a use is decoded once, and its rows are named once
+
+- **What is different, for a developer:** a use is decoded into its own type, and no longer into a second one with the same eleven fields. The rows of the step model come from the names in
+  its type. The resolved uses are one list in place of a list of names and a table. SE's own logic of the guidance is read in one way.
+- **What somebody can see:** nothing. The finding "SE's guidance logic cannot be read ... install SE again" is gone. No user could get it: the file is part of the program, and the
+  other reader of the same file ends SE when it is not there, as it did before.
+- **The harm it prevents:** a process file with an error gives steps that nobody wrote. Each check stays.
+- **The one rule:** the type says the fields, and nothing says them again.
+- **What is lost:** nothing.
+- **The trace:** no requirement, story or use case loses a design or a test.
+- **How it comes back:** revert this commit.

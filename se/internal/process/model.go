@@ -4,6 +4,7 @@ package process
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"io/fs"
 	"maps"
@@ -70,17 +71,10 @@ type StepModel struct {
 
 // Rows gives the step model by row name, the rows with no lines left out; nil for no step model.
 func (m *StepModel) Rows() map[string][]string {
-	if m == nil {
-		return nil
-	}
-	out := map[string][]string{}
-	for k, v := range map[string][]string{"suppliers": m.Suppliers, "inputs": m.Inputs, "process": m.Process,
-		"outputs": m.Outputs, "customers": m.Customers, "enablers": m.Enablers, "why": m.Why, "skip": m.Skip} {
-		if len(v) > 0 {
-			out[k] = v
-		}
-	}
-	if len(out) == 0 {
+	var out map[string][]string
+	b, _ := json.Marshal(m) // the names of the rows stand once, in the type
+	_ = json.Unmarshal(b, &out)
+	if maps.DeleteFunc(out, func(_ string, lines []string) bool { return len(lines) == 0 }); len(out) == 0 {
 		return nil
 	}
 	return out
@@ -236,12 +230,10 @@ func load(files []file) (*Model, []msg.Finding) {
 	}
 	m := &Model{}
 	defHash := map[string]string{}
-	seen := map[string]bool{}
-	for _, s := range sites {
-		if seen[s.id] {
+	for i, s := range sites {
+		if slices.IndexFunc(sites, func(o useSite) bool { return o.id == s.id }) < i {
 			continue // a use written in parts: its first place stands for it
 		}
-		seen[s.id] = true
 		v := root.LookupPath(cue.MakePath(cue.Str("uses"), cue.Str(s.id)))
 		if err := v.Validate(cue.Concrete(true), cue.All()); err != nil {
 			out = append(out, useFindings(root, s, err)...)
@@ -363,17 +355,8 @@ func stepOf(e ast.Expr) string {
 // resolve decodes a concrete use.
 func resolve(v cue.Value, s useSite) (Use, error) {
 	var r struct {
-		Kind        string          `json:"kind"`
-		Name        string          `json:"name"`
-		With        map[string]any  `json:"with"`
-		Tags        map[string]bool `json:"tags"`
-		Owns        []string        `json:"owns"`
-		Inputs      []string        `json:"inputs"`
-		Repeatable  bool            `json:"repeatable"`
-		RenamedFrom []string        `json:"renamed_from"`
-		Template    string          `json:"template"`
-		Holds       []msg.Hold      `json:"holds"`
-		Model       *StepModel      `json:"model"`
+		Use
+		Tags map[string]bool `json:"tags"`
 	}
 	if err := v.Decode(&r); err != nil {
 		return Use{}, err
@@ -382,16 +365,18 @@ func resolve(v cue.Value, s useSite) (Use, error) {
 	if err != nil {
 		return Use{}, err
 	}
-	tags := slices.Sorted(maps.Keys(r.Tags))
-	if len(r.Holds) == 0 {
-		r.Holds = nil
+	u := r.Use
+	u.ID, u.Step, u.Pos, u.ResHash = s.id, s.step, s.pos, hash(b)
+	u.Tags = nonNil(slices.Sorted(maps.Keys(r.Tags)))
+	u.Chapter = chapterOf(u.Tags)
+	u.Owns, u.Inputs, u.RenamedFrom = nonNil(u.Owns), nonNil(u.Inputs), nonNil(u.RenamedFrom)
+	if len(u.Holds) == 0 {
+		u.Holds = nil
 	}
-	if r.With == nil {
-		r.With = map[string]any{}
+	if u.With == nil {
+		u.With = map[string]any{}
 	}
-	return Use{ID: s.id, Step: s.step, Kind: r.Kind, Name: r.Name, With: r.With, Tags: nonNil(tags),
-		Owns: nonNil(r.Owns), Inputs: nonNil(r.Inputs), Repeatable: r.Repeatable, RenamedFrom: nonNil(r.RenamedFrom),
-		Template: r.Template, Holds: r.Holds, Chapter: chapterOf(tags), Model: r.Model, ResHash: hash(b), Pos: s.pos}, nil
+	return u, nil
 }
 
 func nonNil(s []string) []string {
