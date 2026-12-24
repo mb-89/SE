@@ -10,7 +10,7 @@ import (
 	"slices"
 	"strings"
 
-	"se"
+	"se/internal"
 	"se/internal/agent/plugin"
 	"se/internal/agent/statusbar"
 	sio "se/internal/io"
@@ -32,10 +32,9 @@ func agentDir(h string) string { return "/." + h + "/agents/" }
 // agents gives SE's agent files (E5) by name: the SE agent and the agents it hands work to, each from the folder of
 // its module (agents: in its module.yaml, MOD1.7).
 func agents() map[string][]byte {
-	mods := se.Modules()
 	out := map[string][]byte{}
 	for name, p := range resolve.BuiltinTable().Agents {
-		out[name], _ = fs.ReadFile(mods, p)
+		out[name], _ = fs.ReadFile(internal.Agents(), strings.TrimPrefix(p, "internal/"))
 	}
 	return out
 }

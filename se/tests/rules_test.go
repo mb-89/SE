@@ -1,7 +1,9 @@
 package tests
 
 import (
+	"io/fs"
 	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -42,5 +44,41 @@ func TestTheRulesLoadIntoEachPrompt(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// No build says that a test reads the text of an agent from the disk, so .github/checks.yaml names each such test: a changed sentence
+// runs them, and not each test of SE. This test finds the ones that name a text. One that walks a folder must be put there by hand.
+// serves: C10
+func TestTheListNamesEachReaderOfAnAgentText(t *testing.T) {
+	list, err := os.ReadFile("../../.github/checks.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := regexp.MustCompile("[\"`]((?:\\.\\./)*agents|(?:\\.\\./)+[a-z/]+/agents)/[a-z-]+\\.md[\"`]")
+	built := "se/internal/install/" // its build holds the texts
+	found := 0
+	err = filepath.WalkDir("..", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || !strings.HasSuffix(p, "_test.go") {
+			return err
+		}
+		b, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		name := "se" + strings.TrimPrefix(filepath.ToSlash(p), "..")
+		for _, m := range text.FindAllString(string(b), -1) {
+			if _, err := os.Stat(filepath.Join(filepath.Dir(p), strings.Trim(m, "\"`"))); err != nil {
+				continue // the path of another tree
+			}
+			found++
+			if !strings.Contains(string(list), "- "+name+"\n") && !strings.HasPrefix(name, built) {
+				t.Errorf("%s reads %s; name it at the check \"texts of the agents\" in .github/checks.yaml", name, m)
+			}
+		}
+		return nil
+	})
+	if err != nil || found < 5 {
+		t.Fatalf("%d readers found, %v", found, err)
 	}
 }

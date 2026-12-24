@@ -176,7 +176,7 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `testsel/byhand/instead.go testNamed: x.Files.Read` | the word names no file | The word is a name then, and the run says that no test matches. |
 | `testsel/flags.go with: x.Files.List` | the word names no file | The word is a name then, and the run says that no test matches. |
 | `testsel/golang.go below: f.List` | it is a file | The read of it fails then, and that error is told. |
-| `testsel/golang.go goModuleTests: goInputs` | nothing wrong | The result says nothing of the files then, so nothing is kept. |
+| `testsel/golang.go goModuleTests: g.inputs` | nothing wrong | The result says nothing of the files then, so nothing is kept. |
 | `testsel/golang.go goModuleTests: x.Files.Read` | the file is there | It is the strict side: go reads it itself, and says why it cannot. |
 | `testsel/golang.go goModules: x.Files.Read` | the file is there | It is the strict side: go reads it itself, and says why it cannot. |
 | `testsel/golang.go goPackages: x.Files.Rel` | nothing wrong | The package is outside the project. |
@@ -260,7 +260,7 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `testsel/traced.go held: x.Files.Read` | the test is gone | Its old pass does not count. |
 | `testsel/traced.go runs: ResultsFor` | no run is kept | An older pass counts for the same code alone. The finding of a test that failed stays open, and stops the push. |
 | `testsel/traced.go runs: f.List` | no run is kept | An older pass counts for the same code alone. The finding of a test that failed stays open, and stops the push. |
-| `testsel/treetests.go cameOrWent: x.Files.Read` | the file is gone | It is the strict side: more tests run. |
+| `testsel/treetests.go walked: x.Files.Read` | the file is gone | It is the strict side: more tests run. |
 | `vc/trail/behind.go Behind: g.DefaultBranch` | nothing wrong | se push says that there is no default branch. |
 | `vc/trail/behind.go Behind: g.Head` | nothing wrong | se push says that there is no default branch. |
 | `vc/create.go Create: v.Branch` | nothing wrong | The question is just that: the error is the answer. |

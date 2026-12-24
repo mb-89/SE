@@ -37,6 +37,23 @@ checks:
     run: cd se && go test -count=1 ./tests/stories/
     touches: ["*.go", module.yaml, se/tests/cases/, stories/, .flow/]
     within: tests
+  # A text of an agent reaches the setup by its build; these tests read it from the disk, or walk a folder that holds it.
+  - name: texts of the agents
+    run: cd se && go test -count=1 ./internal/agent/start ./internal/checks/... ./internal/io/releases ./internal/items ./internal/keep ./internal/learn ./process ./tests ./tests/modules
+    tests:
+      - se/internal/agent/start/identify_test.go
+      - se/internal/checks/own_test.go
+      - se/internal/checks/datalang/datalang_test.go
+      - se/internal/io/releases/version_test.go
+      - se/internal/items/requirements_test.go
+      - se/internal/keep/tree_test.go
+      - se/internal/learn/part_test.go
+      - se/process/prose_review_test.go
+      - se/tests/modules/core_test.go
+      - se/tests/modules/echo_test.go
+      - se/tests/rules_test.go
+    touches: ["se/internal/*/agents/*.md"]
+    within: tests
   # The check writes the trace: one that it changes was not current.
   - name: trace
     run: >-
