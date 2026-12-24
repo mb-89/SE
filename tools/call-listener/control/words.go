@@ -16,6 +16,11 @@ func referenceWords() []string { return []string{"comment", "item", "point", "ko
 // issueWords stand before the number of an issue. That is an ID, and no place in the list.
 func issueWords() []string { return []string{"issue", "ticket"} }
 
+// refers says whether the word stands before the name of an item.
+func refers(w string) bool {
+	return slices.Contains(referenceWords(), w) || slices.Contains(issueWords(), w)
+}
+
 // isPoint says whether the word is "point": it stands before the number of an item, and in a number that is spoken.
 func isPoint(w string) bool { return w == "point" || w == "punkt" }
 
