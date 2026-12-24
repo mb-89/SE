@@ -110,7 +110,9 @@ This is what depends on what. In the tournament each group of folders goes throu
 ## 3. Half the reach of a change
 
 - **Number:** `reach_pct`, over the 200 commits before the start. The list stays the same for all entries. At the start 39 in SE,
-  37 in the flow tool.
+  37 in the flow tool. Two heads compare only over the same commits: 16 of 115 commits make a third of the number, so another window gives another number.
+- **The goal is half.** Ten known cuts bring a third (`reach.md`, simulated, two of them tried). Half needs a change of the shape, such as parting `sio.IO`: `ports.md`
+  has what that brings and costs. So an entry is rated by the points it gains, and not by whether it reaches half.
 - **Allowed:** cut an import that is not needed, turn one round, split what changes often from what everybody needs, join two
   modules that always change together.
 - **Not allowed:** a call by a text that hides the import, one module that hands everything to everybody, code that leaves the

@@ -1,14 +1,15 @@
 # The reach of a change: what causes it, and the ten cuts
 
-**Bottom line.** Half is out of reach. Ten cuts bring the reach from 42.5 % to about 29 %, a third less. The first two are tried: they gave 38.6 %, and the
+**Bottom line.** Half is out of reach for cuts of imports alone. Ten of them bring the reach from 42.5 % to about 29 %, a third less. The first two are tried: they gave 38.6 %, and the
 simulation had said 38.4. If no module imported the ports of the doors at all, 24 % would still stand.
 
-What we propose:
+What holds:
 
-1. **The goal of this contest is a third less, not half.** At the head of the sentinel: 29 %. At a head with less-weight in it: 28 %, from 38.5.
-2. **One session makes cuts 1 and 2 before the contests.** They change about 160 files in all folders, and only names move. In the contests they would meet each group's work.
+1. **The goal stays half.** An entry is rated by the points that it gains. Half needs a change of the shape: `ports.md` looks at one.
+2. **One session makes cuts 1 and 2 before the contests**, once the sentinel is in dev. They change about 160 files in all folders, and only names move. In the contests they would
+   meet each group's work.
 3. **Cuts 3 to 5 bring most after that**, and need thought: the facts are handed in. They are where entries can differ.
-4. **Nobody splits the ports of the doors (`se/internal/io`).** It is the largest cause, and a split alone brings 0.7 points for a change in 67 packages.
+4. **Parting the ports of the doors (`se/internal/io`) is the largest cause and the dearest cut.** In a package of its own, the port of Git brings 1 point.
 
 ## The cause in one sentence
 
@@ -36,7 +37,7 @@ each. "Far" is how much of SE a change of it reaches. "After" is the reach with 
 | 10 | `settings` | 2.1 | 44 % | Names of files and requests, and one parser, stand beside the service | The words in a package of their own | 29.4 | 1.2 |
 
 **The largest cause has no small cut: `se/internal/io`, share 5.7, far 93 %.** `sio.IO` carries every port, so 67 packages import it, and 6 of its 12 changes were
-about Git. A package for the port of Git brings 0.7 points alone and 1.3 after the ten. It only works when `sio.IO` no longer carries Git, so each
+about Git. A package for the port of Git brings 1.1 points alone and 1.3 after the ten. It only works when `sio.IO` no longer carries Git, so each
 module that asks Git changes. A test kit is no cause: the kits count as tests. The registry (`resolve`) is a small one, 0.7.
 
 ## What the two tried cuts showed
