@@ -101,7 +101,8 @@ func startItems(mem *files.Memory, env map[string]string, top string, h sio.Hub,
 	maps.Copy(tree.Rules.Owners, table.Items) // items/put writes these for their modules, and no other part does
 	fs, local := gate.For(items.ModuleName, sio.IO{Env: env, Refused: told, Files: sio.Patient(tree)}).Files, table.Local
 	owned, stopSteps := followSteps(p)
-	o := index.KeepOptions{Options: index.Options{Port: p, Tree: fs, Store: &lateStore{dir: folder, repo: top}, Root: top}, Clock: clock.Real{},
+	store := lateStore(sync.OnceValues(func() (*statedir.Real, error) { return statedir.Open(folder, top) }))
+	o := index.KeepOptions{Options: index.Options{Port: p, Tree: fs, Store: store, Root: top}, Clock: clock.Real{},
 		Also: func(p string) bool { return process.ModelFile(p) || owned(p) || p == state.UnderWayPath },
 		// The record of a se push tells the parts that wait for its end.
 		Local: func(p string) bool { return p != state.UnderWayPath && owns.IsLocal(local, p) || owns.IsTemp(p) }}
@@ -147,29 +148,21 @@ func followSteps(p sio.HubPort) (owned func(path string) bool, stop func()) {
 	return func(path string) bool { return owners.Load().Owner(path) != "" }, stop
 }
 
-// lateStore is the state folder dir, made at the first read or write: a process that never asks the index makes none.
-type lateStore struct {
-	dir, repo string
-	once      sync.Once
-	r         *statedir.Real
-	err       error
-}
+// lateStore gives a state folder that is made at the first read or write: a process that never asks the index makes none.
+type lateStore func() (*statedir.Real, error)
 
-func (s *lateStore) open() error {
-	s.once.Do(func() { s.r, s.err = statedir.Open(s.dir, s.repo) })
-	return s.err
-}
-
-func (s *lateStore) Read(name string) ([]byte, error) {
-	if err := s.open(); err != nil {
+func (open lateStore) Read(name string) ([]byte, error) {
+	r, err := open()
+	if err != nil {
 		return nil, err
 	}
-	return s.r.Read(name)
+	return r.Read(name)
 }
 
-func (s *lateStore) Write(name string, data []byte) error {
-	if err := s.open(); err != nil {
+func (open lateStore) Write(name string, data []byte) error {
+	r, err := open()
+	if err != nil {
 		return err
 	}
-	return s.r.Write(name, data)
+	return r.Write(name, data)
 }

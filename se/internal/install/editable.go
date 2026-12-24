@@ -87,16 +87,12 @@ func (s *setup) build() (out builds, err error) {
 	for _, p := range refused {
 		out.say(p)
 	}
-	was := map[string]known.Component{}
-	for _, c := range old.Components {
-		was[c.Name] = c
-	}
 	var now known.Record
 	for _, it := range folders { // sorted by name
 		if it.Name == "se" { // one SE serves the machine: its RUNME.cmd installs it
 			continue
 		}
-		before, there := was[it.Name]
+		before, there := builtOf(old, it.Name)
 		c, bad := s.ready(it)
 		if bad != nil {
 			if there {
@@ -290,9 +286,6 @@ func toolFiles(x sio.IO) (out []string) {
 // missing names each component that the project or one of its editable ones asks for and that is not here, with the one that
 // needs it (Q17.c). SE installs no released component yet, so the way out is a folder.
 func missing(x sio.IO, rec known.Record) []cli.Note {
-	have := func(n string) bool {
-		return slices.ContainsFunc(rec.Components, func(c known.Component) bool { return c.Name == n })
-	}
 	users := map[string][]string{}
 	for _, n := range needs(x, "") {
 		users[n] = append(users[n], "this project")
@@ -304,12 +297,21 @@ func missing(x sio.IO, rec known.Record) []cli.Note {
 	}
 	var out []cli.Note
 	for _, n := range slices.Sorted(maps.Keys(users)) {
-		if !have(n) {
+		if _, have := builtOf(rec, n); !have {
 			out = append(out, cli.Note{Cause: n + " is missing, and " + strings.Join(users[n], " and ") + " needs it",
 				Remedy: "RUNME setup install --editable <the folder of " + n + ">; SE cannot fetch a released component yet"})
 		}
 	}
 	return out
+}
+
+// builtOf gives the entry of the component name in the record; false for none.
+func builtOf(r known.Record, name string) (known.Component, bool) {
+	i := slices.IndexFunc(r.Components, func(c known.Component) bool { return c.Name == name })
+	if i < 0 {
+		return known.Component{}, false
+	}
+	return r.Components[i], true
 }
 
 func readRecord(x sio.IO) (r known.Record, there bool, err error) {
@@ -362,7 +364,7 @@ func (s *setup) editable(typed string) cli.Answer {
 		return unkept(err)
 	}
 	rec, _, _ := readRecord(x)
-	if !slices.ContainsFunc(rec.Components, func(c known.Component) bool { return c.Name == name }) { // its first build failed
+	if _, built := builtOf(rec, name); !built { // its first build failed
 		_, _ = s.tags.Drop(x, name)
 		_, _ = s.build()
 		return cli.Refuse(errid.InstallEditable, b.notes[0].Cause, b.notes[0].Remedy)
@@ -459,21 +461,21 @@ func (s *setup) editables() (lines []string, notes []cli.Note) {
 	rec, _, _ := readRecord(x)
 	for _, n := range slices.Sorted(maps.Keys(tags)) {
 		l := n + " editable, from " + tags[n]
-		i := slices.IndexFunc(rec.Components, func(c known.Component) bool { return c.Name == n })
+		c, built := builtOf(rec, n)
 		switch {
 		case n == "se":
 			l += " (for every project of this machine)"
-		case i < 0:
+		case !built:
 			l += " (not built: " + buildAgain + ")"
-		default:
-			l += " (" + rec.Components[i].Version + ")"
-			if c := rec.Components[i]; !s.tags.On(x, n) {
-				l += ": off (component." + n + ")"
-				if c.Enabled {
-					l += ", from the next " + buildAgain + " on"
-				}
-			} else if c.Program != "" && !c.Hub {
+		case s.tags.On(x, n):
+			l += " (" + c.Version + ")"
+			if c.Program != "" && !c.Hub {
 				l += ": " + idle
+			}
+		default:
+			l += " (" + c.Version + "): off (component." + n + ")"
+			if c.Enabled {
+				l += ", from the next " + buildAgain + " on"
 			}
 		}
 		lines = append(lines, l)

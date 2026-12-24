@@ -427,31 +427,26 @@ func (s *setup) install(version, only string, start bool) cli.Answer {
 	if err != nil || len(offered) == 0 {
 		return cli.Fail(errid.InstallSource, fmt.Sprintf("cannot read SE's releases (%v)", err), again)
 	}
-	target := offered[len(offered)-1]
-	if version != "" {
-		if !slices.Contains(offered, version) {
-			return cli.Refuse(errid.InstallReleaseUnknown, "this folder holds SE "+strings.Join(offered, ", ")+", not "+version,
-				"take that version in the clone of SE: git switch --detach v"+version+", then RUNME setup install in a terminal; git switch - goes back")
-		}
-		target = version
+	newest := offered[len(offered)-1]
+	target := cmp.Or(version, newest)
+	if !slices.Contains(offered, target) {
+		return cli.Refuse(errid.InstallReleaseUnknown, "this folder holds SE "+strings.Join(offered, ", ")+", not "+version,
+			"take that version in the clone of SE: git switch --detach v"+version+", then RUNME setup install in a terminal; git switch - goes back")
 	}
 	var lines, ups []string
-	moveSE := s.l.SE == "" || version != "" && version != s.l.SE
-	if version != "" && s.l.SE != "" && releases.Compare(version, s.l.SE) < 0 {
+	moveSE := target != s.l.SE
+	switch older := s.l.SE != "" && releases.Compare(target, s.l.SE) < 0; {
+	case older && version != "":
 		moveSE = s.t.Confirm(version + " is older than " + s.l.SE + ": a fallback from a broken newer release. Go on?")
-	}
-	if newest := offered[len(offered)-1]; version == "" && s.l.SE != "" && releases.Compare(newest, s.l.SE) < 0 { // this folder stands on an older SE
+	case older: // this folder stands on an older SE
 		if !s.t.Confirm("This folder has SE " + newest + ", older than the installed " + s.l.SE + ": a fallback from a broken newer release. Go on?") {
 			return cli.Result("SE "+s.l.SE+" stays; nothing changed").Warn("this folder has the older SE "+newest, "RUNME.cmd update takes the newest one; to go back to "+newest+", run RUNME setup install in a terminal and answer yes")
 		}
-		target, moveSE = newest, true
-	} else if version == "" && s.l.SE != "" && !start { // RUNME setup upgrade: the person asked for it
-		moveSE = moveSE || target != s.l.SE
-	} else if version == "" && s.l.SE != "" {
-		target = s.l.SE
-		if releases.Compare(offered[len(offered)-1], s.l.SE) > 0 {
-			ups = append(ups, "se "+s.l.SE+" -> "+offered[len(offered)-1])
+	case start && version == "" && s.l.SE != "": // RUNME setup upgrade has no question: the person asked for it
+		if releases.Compare(newest, s.l.SE) > 0 {
+			ups = append(ups, "se "+s.l.SE+" -> "+newest)
 		}
+		target, moveSE = s.l.SE, false
 	}
 	machine, err := s.x.OS.Packages()
 	if err != nil {
@@ -482,7 +477,7 @@ func (s *setup) install(version, only string, start bool) cli.Answer {
 		if s.t.Confirm(fmt.Sprintf("%d %s: %s. Go on?", len(ups), word, strings.Join(ups, ", "))) {
 			missing = append(missing, older...)
 			if version == "" && s.l.SE != "" {
-				target, moveSE = offered[len(offered)-1], true
+				target, moveSE = newest, true
 			}
 		}
 	}

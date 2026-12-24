@@ -49,12 +49,8 @@ func skillsOf(x sio.IO, l lock, taken map[string][]byte) skills {
 		leave := func(cause, remedy string) {
 			out.warned = append(out.warned, cli.Note{Cause: "the skill " + skill + " of " + comp + " is left out: " + cause, Remedy: remedy})
 		}
-		mine := false
-		for p := range taken {
-			mine = mine || strings.HasPrefix(p, to)
-		}
 		switch {
-		case mine:
+		case holds(taken, to):
 			leave("/se:"+skill+" is a command of SE", "give the skill another name in "+comp)
 			continue
 		case owner[skill] != "":
@@ -130,18 +126,22 @@ func foreign(x sio.IO, p string) bool {
 func emptied(x sio.IO, dir string, gone []string, want map[string][]byte) error {
 	for _, p := range gone {
 		f := strings.SplitN(p, "/", 3)
-		if len(f) < 3 || f[0] != "skills" {
+		if len(f) < 3 || f[0] != "skills" || holds(want, "skills/"+f[1]+"/") {
 			continue
 		}
-		top, used := f[0]+"/"+f[1]+"/", false
-		for w := range want {
-			used = used || strings.HasPrefix(w, top)
-		}
-		if !used {
-			if err := x.Files.RemoveAll(dir+strings.TrimSuffix(top, "/"), owns.Installer); err != nil {
-				return err
-			}
+		if err := x.Files.RemoveAll(dir+"skills/"+f[1], owns.Installer); err != nil {
+			return err
 		}
 	}
 	return nil
+}
+
+// holds says whether one of the files is below the folder dir.
+func holds(files map[string][]byte, dir string) bool {
+	for p := range files {
+		if strings.HasPrefix(p, dir) {
+			return true
+		}
+	}
+	return false
 }
