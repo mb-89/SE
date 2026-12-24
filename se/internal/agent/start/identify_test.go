@@ -244,6 +244,7 @@ func TestTheAgentLeadsWithThePoint(t *testing.T) {
 	for _, want := range []string{
 		"The first sentence of each answer is its point: the answer, the result or the verdict",
 		"Explain nothing that the person did not ask for",
+		"Explain more when they ask",
 		"Short is the answer, not the check",
 		"What does not fit, or what you did not check, the person always needs",
 		"Do not ask what a file or a record answers, or what you can decide",
@@ -291,6 +292,9 @@ func TestTheAgentOwnsItsWork(t *testing.T) {
 		"write nothing that depends on it until the person answers",
 		"When the person corrects you, follow it for the rest of the session",
 		"Keep a correction of the person at once with `se note",
+		"Finish the work in hand, unless the person says otherwise",
+		"A correction or a stop counts at once",
+		"A remark for the notes you keep: \"noted\" is answer enough",
 		"name exactly one thing",
 	} {
 		if n := strings.Count(flat(string(b)), want); n != 1 {

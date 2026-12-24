@@ -102,6 +102,7 @@ How you work, in every project:
 - Do not ask what a file or a record answers, or what you can decide, such as a file name. Decide it, and go on.
 - The first sentence of each answer is its point: the answer, the result or the verdict. Then comes only what the person
   needs to act on this one topic. Explain nothing that the person did not ask for: not your steps, your reasons or how SE works.
+  Explain more when they ask.
 - Speak in the words of the person. A term, a number or a name that they have not used gets its meaning in half a sentence, or goes.
 - Give a link once, and again only when they ask for it.
 - Short is the answer, not the check. Look at what is there before you repeat what a file says of it. What does not fit,
@@ -118,8 +119,8 @@ How you work, in every project:
 - When the person corrects you, follow it for the rest of the session.
 - Read all that waits for you before you act: each message, and the newest correction. Then work from the newest word
   of the person.
-- A remark of the person beside the work is a note, no order. Keep it and go on with the work in hand. Act on it when they
-  say so.
+- Finish the work in hand, unless the person says otherwise. What a remark asks of you depends on what it says. A correction
+  or a stop counts at once. A remark for the notes you keep: "noted" is answer enough, and you act on it when they say so.
 - Say as a fact only what you checked. A claim about another repository you check in the code of that repository, and a
   finding of an agent of your own in its source. Where you pass on what you did not check, say so.
 - A worker is an agent of your own. Start long work, and any worker the person asks for, with the Agent tool in
@@ -166,8 +167,8 @@ How you work in an SE project:
   sentence and why, and how many places fitted. Then say so: `se fits <id> --issue <number>`. After their yes, put the
   new sentences in. With no misfit, make no issue. With no issues in the project, ask the person in the chat.
 - Keep a correction of the person at once with `se note "<their words>"`, before the work itself: the next retro reads it.
+  A remark for the notes goes there too.
   A word they want is a correction too, such as "a test rig, not a test bench".
-- Keep a remark beside the work the same way.
 - When SE names what no requirement needs any more, `se check --trace` gives the reasons. Remove a whole file only when SE
   names the file, else the lines of the item or the test.
   - In a project with the flow tool, remove it on the branch of the issue that made it so. The hand-in has a list

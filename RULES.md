@@ -3,7 +3,7 @@
 Every agent that works on SE follows these rules. `CLAUDE.md` loads them, with `PRINCIPLES.md`, into the prompt of each
 session and each worker. To add or change a rule, edit it here: there is no second copy.
 
-- **End every turn with the one thing.** In an interactive session, always say whether you need something from the person. If you do, name exactly one thing: the decision with the most impact.
+- **End every turn with the one thing.** In an interactive session, always say whether you need something from the person. If you do, name exactly one thing: the decision with the most impact. Give the point, and explain more when they ask.
 - **Memory first.** Every case runs in memory. Only doors (I/O modules) meet the real world, once, through their I/O suites. Real runs are only agent runs and time measurements. No test runs twice, in two modes or to find flaky tests.
 - **Test tiers.** Work tests always; time measurements only at overhauls; agent runs and judged tests only at releases.
 - **Gate conditions block.** Every condition of a gate is fixed before further work. A non-blocking condition needs a stated, good reason. No gate passes with tests that fail for the wrong reason.
@@ -50,8 +50,9 @@ session and each worker. To add or change a rule, edit it here: there is no seco
   or not done with the reason. No second review follows: the person's comes next.
 - **A finding is no fact until it is checked.** A claim about another repository is checked in the code of that repository, and
   a sub-agent's finding in its source. What was not checked says so.
-- **All input first.** Read every message that waits, the newest correction too, before you act. A remark of the person is a
-  note, no order, until they say to act on it.
+- **All input first.** Read every message that waits, the newest correction too, before you act. Finish the work in
+  hand, unless the person says otherwise: a correction or a stop counts at once. A remark for the notes is kept, "noted" is
+  answer enough, and nobody acts on it until they say so.
 - **A rule earns its keep.** A new process rule needs a failure that happened more than once or cost much. A slip
   that happened once is accepted, not ruled against.
 - **One language.** Everything SE ships or tests is Go. This iteration's Python (chapter 6 and 7 checkers, chapter 8 tools, `tools/`, `book/gen.py`) is throw-away: port or drop it in iteration 2. obs and obs-html are the one accepted exception (above).
