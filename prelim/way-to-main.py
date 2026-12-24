@@ -6,14 +6,16 @@ Reads way-to-main.yaml next to this file. A person or an agent writes the fields
 needless, note, also_needs (what git does not see) and way (commits, branch, joins or as it stands: which one is whole) there.
 This script writes all the rest. Where only an upper bound of the needs is known (at_most), the files in conflict say more.
 
-It also writes walk-over.md, the two pages for the owner.
+It also writes way-to-main.md, the table of all pieces, and walk-over.md, the two pages for the owner.
 
-Usage: way-to-main.py [--flow <checkout of se-flow>] [--fresh] [--try [<jobs>]] [<id>...]
+Usage: way-to-main.py [--flow <checkout of se-flow>] [--issues <file>] [--fresh] [--try [<jobs>]] [<id>...]
+  --page: writes the page anew from the file, and asks git nothing
   without --try: the commits of each issue, and what each stands on, by git alone and in memory
+  --issues: the open issues of SE, one JSON object in a line with number, title and labels: the page way-to-main.md says what each waits for
   --fresh: takes the branches as they are now; without it, the heads that stand in the file
   --try: also builds each issue on main with what it needs and runs its tests, in worktrees that go again
 """
-import concurrent.futures as cf, os, re, shutil, subprocess, sys, tempfile, threading, yaml
+import concurrent.futures as cf, json, os, re, shutil, subprocess, sys, tempfile, threading, yaml
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FILE = os.path.join(HERE, 'way-to-main.yaml')
@@ -62,25 +64,34 @@ class Repo:
         tips, work = self.heads('provisional'), self.heads('work')
         for n in ['way-to-main', *self.old]:
             tips.pop(n, None)
-        self.tips, self.dev = {n: h for n, h in tips.items() if n != 'dev'}, tips['dev']
+        self.dev = tips.get('dev-next', tips['dev'])
+        trunk = {'dev', 'dev-next', 'dev-tested', 'contest-start'}
+        known = {str(n) for i in self.items for n in [i['id'], *i.get('names', []), i.get('issue')]}
+        # a branch that is in nothing yet counts only when an entry names it: else each try of a contest would count
+        self.tips = {n: h for n, h in tips.items() if n not in trunk and (n in known or run(['git', '-C', self.path, 'merge-base', '--is-ancestor', h, self.dev]).returncode == 0)}
         names = {}
         for i in self.items:
             for n in [i['id'], *i.get('names', [])] + ([f"#{i['issue']}", i['issue']] if i.get('issue') else []):
                 names[str(n)] = i['id']
-        every = [l.split('|', 3) for l in self.git('log', '--topo-order', '--reverse', '--no-merges', '--format=%H|%T|%P|%s', *tips.values(), '^' + self.main).splitlines()]
+        every = [l.split('|', 3) for l in self.git('log', '--topo-order', '--reverse', '--no-merges', '--format=%H|%T|%P|%s', *self.tips.values(), self.dev, '^' + self.main).splitlines()]
         trees = dict(zip([e[2] for e in every], self.git('rev-parse', *[(e[2] or '4b825dc642cb6eb9a060e54bf8d69288fbee4904') + '^{tree}' for e in every]).split()))
         inside = {n: set(self.git('rev-list', h, '^' + self.main).split()) for n, h in {**self.tips, **{'work/' + n: h for n, h in work.items()}}.items()}
+        # the session that wrote a commit stands in its last lines; that of a branch is the one of its newest commit
+        said = dict(l.split('|', 1) for l in self.git('log', '--no-merges', '--format=%H|%(trailers:key=Claude-Session,valueonly,separator=%x2C)', *self.tips.values(), self.dev, '^' + self.main).splitlines())
+        writer = {n: said.get(self.git('rev-list', '-1', '--no-merges', h).strip()) for n, h in {**self.tips, **{'work/' + n: h for n, h in work.items()}}.items()}
         taken = {str(t): i['id'] for i in self.items for t in i.get('takes', [])}
         self.own, self.subject, self.nobody, self.order = {i['id']: [] for i in self.items}, {}, [], {}
         for n, (h, tree, up, subject) in enumerate(every):
             self.subject[h], self.order[h] = subject, n
             if trees[up] == tree:
                 continue  # words only, such as "C1 means what it did"
-            who = next((taken[t] for t in taken if h.startswith(t)), None) or next((names[m] for m in NAME.findall(subject) if m in names), None)
+            mine = re.match(r'Provisional ([\w.-]+)', subject)
+            who = next((taken[t] for t in taken if h.startswith(t)), None) or names.get(mine[1] if mine else None) or next((names[m] for m in NAME.findall(subject) if m in names), None)
             if not who:
                 on = [b for b in inside if h in inside[b]]
                 low = [b.replace('work/', '') for b in on if not any(inside[c] < inside[b] for c in on)]
-                who = next((names[b] for b in low if b in names), None) if len(low) < 3 else None
+                same = [b for b in low if said.get(h) and writer['work/' + b if 'work/' + b in writer and b not in self.tips else b] == said[h] and b in names]
+                who = names[min(same, key=lambda b: (len(inside.get(b) or inside['work/' + b]), b))] if same else next((names[b] for b in low if b in names), None) if len(low) < 3 else None
             if who:
                 self.own[who].append(h)
             else:
@@ -213,7 +224,9 @@ class Repo:
         cur, lists = self.base, set()
         inside = {j for i in ids for j in self.whole.get(i, ())}  # they come with a branch that goes as it stands
         for i in sorted(set(ids) - inside, key=self.place):
-            for base, h in way[i]:
+            for base, h in way.get(i, [(None, None)]):
+                if h is None:  # its own turn comes later
+                    return None, (i, ['the work of ' + i]), lists
                 new, bad, more = self.pick(cur, base, h)
                 if bad:
                     return None, (i, bad), lists
@@ -286,6 +299,8 @@ class Repo:
                 for t in self.of.get(i, []):
                     b = self.git('merge-base', self.base, t).strip()
                     has = {self.owner[h] for h in self.git('rev-list', t, '^' + self.main).split() if h in self.owner} - {i}
+                    if len(has) > 30:  # that is no set that goes first, it is the trial branch: the files in conflict say more
+                        continue
                     if not self.pick(self.base, b, t)[1] and (best is None or best[3] is None or len(has) < len(best[3])):
                         best = 0, 'as it stands', [(b, t)], has, []
                         self.whole[i] = has
@@ -409,14 +424,18 @@ def facts(d, r):
     needs, way, stuck = r.stack(r.main)
     for e in r.items:
         i = e['id']
-        for k in ('commits', 'applies', 'needs', 'at_most', 'conflicts'):
+        for k in ('commits', 'work', 'tree', 'applies', 'needs', 'at_most', 'conflicts'):
             e.pop(k, None)
         if i not in way:
             continue
         e['commits'] = len(r.own[i])
+        e['work'] = [h[:9] for h in r.own[i]]
         if needs[i] is not None:
             e['applies'] = 'alone' if not needs[i] else 'after others'
             e['needs'] = sorted(r.full({i}, needs) - {i})
+            at = r.apply(r.full({i}, needs), way)[0]
+            if at:
+                e['tree'] = r.git('rev-parse', at + '^{tree}').strip()[:12]
             if i in r.whole and i not in r.hand:
                 e['at_most'] = True  # the branch as it stands; a smaller set can be enough
         else:
@@ -427,6 +446,70 @@ def facts(d, r):
                 e['at_most'] = True
             e['conflicts'] = sorted(alone[1] if alone else stuck[i])
     return needs, way
+
+
+def fresh(e):
+    """Says whether the test result is of the tree that goes over now: main or the work can have moved since."""
+    return bool(e.get('tried')) and e['tried'].get('tree') == e.get('tree')
+
+
+STATES = [('se:output-blessed', 'result blessed'), ('se:wait-output', 'your yes to the result'), ('se:sent-back', 'sent back by you'), ('se:input-blessed', 'design blessed'),
+          ('se:build', 'in the build'), ('se:wait-input', 'your yes to the design'), ('se:parked', 'parked'), ('se:backlog', 'in the backlog')]
+
+
+def states(d, file):
+    """Writes what GitHub says of each issue, from a file with one JSON object in a line: number, title, labels, for each open issue."""
+    with open(file, encoding='utf-8') as f:
+        there = {x['number']: x for x in map(json.loads, f)}
+    for e in d['issues']:
+        e.pop('state', None)
+        if e.get('issue') and e.get('repo', 'mb-89/SE') == 'mb-89/SE':
+            x = there.get(int(e['issue']))
+            e['state'] = 'closed' if not x else next((w for l, w in STATES if l in x['labels']), 'open, with no label of a step')
+
+
+def table(d):
+    """The short table for a person and for the integrator: way-to-main.md. What can go over at once comes first."""
+    es = [e for e in d['issues'] if 'applies' in e and e.get('repo', 'mb-89/SE') == 'mb-89/SE']
+    word = {e['id']: f"#{e['issue']}" if e.get('issue') else e['id'] for e in d['issues']}
+
+    def how(e):
+        t = e.get('tried') or {}
+        if e['applies'] in ('alone', 'after others'):
+            seen = 'not tested on this main' if not fresh(e) else 'does not build' if t['build'] != 'ok' else f"{len(t['fail'])} tests red" if t['fail'] else f"{t['pass']} tests green"
+            return e['applies'] + (', at most these' if e.get('at_most') and e['needs'] else '') + '; ' + seen
+        n = len(e['conflicts'])
+        return f"by hand: {n} file{'s' if n != 1 else ''} collide" + ('s' if n == 1 else '')
+    rank = {'alone': 0, 'after others': 1, 'by hand': 2, 'by hand, after others': 3}
+    key = lambda e: (rank[e['applies']], not fresh(e), len(e.get('conflicts', [])), len(e['needs']), e.get('place', 999))
+    here = d['main']['mb-89/SE']
+    parts = [('Design blessed', 'These can go over with no further yes, but for what the column Needs says.', ('design blessed', 'in the build', 'result blessed')),
+             ('Waits for your yes to the design', 'Each goes over as soon as you bless its design.', ('your yes to the design',)),
+             ('Waits for your yes to the result', 'Your yes to the design is there.', ('your yes to the result',)),
+             ('Sent back or parked by you', '', ('sent back by you', 'parked')),
+             ('In the backlog, or with no step yet', 'Each needs its design first.', ('in the backlog', 'open, with no label of a step')),
+             ('Has no issue: needs one', '', (None,)),
+             ('Its issue is closed', 'Look whether something of it is left.', ('closed',))]
+    n = lambda *st: [e for e in es if e.get('state') in st]
+    yes = {e['id'] for e in n('design blessed', 'in the build', 'result blessed', 'your yes to the result')}
+    needs = lambda e: ', '.join(word[x] + ('' if x in yes else ' (no yes yet)') for x in e['needs']) or '-'
+    now = [e for e in n('design blessed', 'in the build', 'result blessed') if 'conflicts' not in e and set(e['needs']) <= yes]
+    out = ['# How each piece gets into main', '', f"{len(es)} pieces of SE. {len(n('design blessed', 'in the build', 'result blessed'))} have a blessed design, and {len(now)} of these go over with no file to solve and nothing to wait for. {len(n('your yes to the design'))} wait for your yes to the design, "
+           f"{len(n('your yes to the result'))} for your yes to the result, and {len(n(None))} have no issue.", '',
+           f'Main is {here}, the trial branch is {d["heads"]["mb-89/SE"]["provisional"].get("dev-next", "")[:9]}. way-to-main.py writes this page; way-to-main.yaml has the commits, the files that collide and the decisions of each.', '',
+           '- **alone**: its commits go on main by themselves. **after others**: the pieces in the column Needs go first. **by hand**: some files collide on main, and an agent solves them.',
+           '- A piece is as its own branch has it. Repairs that came later in another piece are not in it.', '']
+    for title, says, st in parts:
+        rows = sorted(n(*st), key=key)
+        if not rows:
+            continue
+        out += [f'## {title} ({len(rows)})', '', *([says, ''] if says else []), '| Piece | What | Goes over | Needs | Commits |', '| --- | --- | --- | --- | --- |']
+        for e in rows:
+            name = f"#{e['issue']} {e['id']}" if e.get('issue') and str(e['issue']) != e['id'] else word[e['id']]
+            out.append(f"| {name} | {e['title'].replace('|', '/')} | {how(e)} | {needs(e)} | {e['commits']} |")
+        out.append('')
+    with open(os.path.join(HERE, 'way-to-main.md'), 'w', encoding='utf-8') as f:
+        f.write('\n'.join(out))
 
 
 def order(d):
@@ -471,13 +554,15 @@ def order(d):
             es[i]['stack'] = s
     d['order'] = done
     ds = [x for e in d['issues'] for x in e.get('decisions', [])]
-    ok = lambda e: (e.get('tried') or {}).get('build') == 'ok' and not e['tried']['fail']
+    ok = lambda e: fresh(e) and e['tried']['build'] == 'ok' and not e['tried']['fail']
     d['numbers'] = {
         'issues': len(es),
         'alone, built and tested': sum(e['applies'] == 'alone' and ok(e) for e in es.values()),
-        'alone, but red': sum(e['applies'] == 'alone' and not ok(e) for e in es.values()),
+        'alone, but red': sum(e['applies'] == 'alone' and fresh(e) and not ok(e) for e in es.values()),
+        'alone, not tested on this main': sum(e['applies'] == 'alone' and not fresh(e) for e in es.values()),
         'after others, built and tested': sum(e['applies'] == 'after others' and ok(e) for e in es.values()),
-        'after others, but red': sum(e['applies'] == 'after others' and not ok(e) for e in es.values()),
+        'after others, but red': sum(e['applies'] == 'after others' and fresh(e) and not ok(e) for e in es.values()),
+        'after others, not tested on this main': sum(e['applies'] == 'after others' and not fresh(e) for e in es.values()),
         'a conflict to solve by hand': sum('conflicts' in e for e in es.values()),
         'of these, with files in conflict: at most three': sum('conflicts' in e and len(e['conflicts']) < 4 for e in es.values()),
         'where only an upper bound of the needs is known': sum(bool(e.get('at_most')) for e in es.values()),
@@ -515,6 +600,12 @@ def walk(d):
 
 def main(a):
     d = load()
+    if '--page' in a:  # the page alone, from what the file says
+        if '--issues' in a:
+            states(d, a[a.index('--issues') + 1])
+        order(d)
+        save(d)
+        return table(d)
     if '--fresh' in a:
         d.pop('heads', None)
     flow = a[a.index('--flow') + 1] if '--flow' in a else None
@@ -562,6 +653,10 @@ def main(a):
         save(d)
     for k, v in d['numbers'].items():
         print(k + ':', v)
+    if '--issues' in a:
+        states(d, a[a.index('--issues') + 1])
+        save(d)
+    table(d)
     if d.get('walk'):
         walk(d)
 

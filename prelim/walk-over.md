@@ -70,10 +70,10 @@ Yours to say: a clear win at 80 % of the tokens, a clear failure at 150 % (both 
 - **Cockpit and status bar** (46): a change comes back as "does it still hold?"; steps stand in the list before they are done; the Plan has streams.
 - **Texts and process** (100): a gate is one small issue; four chapters go step by step with you; a late idea asks "now, or at the next gate?".
 - **Forms and pages** (79): 17 forms with the bike light; a form is one file with Save; one filter language.
-- **Guard** (26): what SE can do, no agent does by hand; a raw push or issue is refused; a remark waits for your go.
-- **Release and push** (33): your bless on an issue releases; a release without your newest work is refused; --bump raises the version.
+- **Guard** (30): what SE can do, no agent does by hand; a raw push or issue is refused; a remark waits for your go.
+- **Release and push** (38): your bless on an issue releases; a release without your newest work is refused; --bump raises the version.
 - **Setup and modules** (47): one folder and one line for a new module; the call listener; a component from your own folder.
 
 ## The rest
 
-197 decisions change nothing that you see. The file way-to-main.yaml has each one with its alternative.
+188 decisions change nothing that you see. The file way-to-main.yaml has each one with its alternative.
