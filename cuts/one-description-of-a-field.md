@@ -7,6 +7,7 @@
 - Also: a wrong value under a name with a hyphen or a blank is now found by the widgets as the gate finds it, for CUE quotes such a name.
 - **The harm that the old way prevented:** none; it was a copy.
 - **The one rule that does:** where a list has no entry of an index, its place is what each entry may be.
-- **What is lost:** nothing. All templates of se-std were drawn, checked and written at the start and here: each example, and up to 60 faults of it. The text of the forms above is the only difference.
+- **What is lost:** nothing. All templates of se-std were drawn, checked, written and read at the start and here: each example, and up to 60 faults of it, 1,760 documents. The 5,072 lines of the gate are the same. The forms above differ,
+  and the empty cell that `one-header-and-one-write.md` names.
 - **How it comes back:** each side gets its own functions again.
 - **Why it stands below `derived`:** two modules need it, sedoc and pages. The list of the imports between modules may only get shorter (`se/tests/modules/testdata/between.yaml`), so a package that both use is of no module.
