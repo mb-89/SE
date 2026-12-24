@@ -72,6 +72,11 @@ func questions(r notes.Report) []string {
 	return out
 }
 
+// undone refuses the end of the step s: its output, or what it prepares, is not whole.
+func undone(s state.Step, cause, remedy string) *cli.Answer {
+	return session.NotDone(errid.StateStepIncomplete, s, cause, remedy)
+}
+
 // prepared checks the end of the step s when it prepares a gate: each open note has its answer (F61.g), and each point of an
 // earlier gate for this chapter its state (F61.e). It names all that is missing at once, and shows the text of a note only to a
 // person. done deletes the notes that have their answer, once the step is committed: before that a refusal would lose them.
@@ -81,12 +86,9 @@ func prepared(x sio.IO, s state.Step, model []state.Step, t cli.Term) (done func
 	if !ok || state.Mode(x) != "SE" {
 		return same, nil
 	}
-	refuse := func(cause, remedy string) (func(cli.Answer) cli.Answer, *cli.Answer) {
-		return nil, session.NotDone(errid.StateStepIncomplete, s, cause, remedy)
-	}
 	text, err := outputOf(x, s)
 	if err != nil {
-		return refuse("its output cannot be read ("+err.Error()+")", "check "+session.Places(s))
+		return nil, undone(s, "its output cannot be read ("+err.Error()+")", "check "+session.Places(s))
 	}
 	unseen, a := followed(x, s, g, model, text)
 	if a != nil {
@@ -96,18 +98,18 @@ func prepared(x sio.IO, s state.Step, model []state.Step, t cli.Term) (done func
 		same = func(a cli.Answer) cli.Answer { return a.Warn(unseen.Cause, unseen.Remedy) }
 	}
 	if lack, err := earlier(x, model, chapterOf(g), text); err != nil {
-		return refuse("the reports of the earlier gates cannot be read ("+err.Error()+")", "check their folders")
+		return nil, undone(s, "the reports of the earlier gates cannot be read ("+err.Error()+")", "check their folders")
 	} else if len(lack) > 0 {
-		return refuse(session.Places(s)+" says nothing of these points for chapter "+chapterOf(g)+": "+strings.Join(lack, "; "),
+		return nil, undone(s, session.Places(s)+" says nothing of these points for chapter "+chapterOf(g)+": "+strings.Join(lack, "; "),
 			`write each into a section "Points from earlier chapters", with done, dropped or open and where one sees it`)
 	}
 	open, settle, err := learn.OpenNotes(x)
 	if err != nil {
-		return refuse("the open notes cannot be read ("+err.Error()+")", "se status starts SE")
+		return nil, undone(s, "the open notes cannot be read ("+err.Error()+")", "se status starts SE")
 	}
 	r, file, err := settled(x, s.ID)
 	if err != nil {
-		return refuse(notesPath(s.ID)+" cannot be read: "+msg.CauseOf(err), "write it as SE drafted it")
+		return nil, undone(s, notesPath(s.ID)+" cannot be read: "+msg.CauseOf(err), "write it as SE drafted it")
 	}
 	var blank, texts []string
 	var now notes.Report // the entries of the open notes: those of an earlier preparation stand in the file and count no more
@@ -126,12 +128,12 @@ func prepared(x sio.IO, s state.Step, model []state.Step, t cli.Term) (done func
 			err = keep.Replace(x.Files, notesPath(s.ID), process.ModuleName, file, b)
 		}
 		if err != nil {
-			return refuse("cannot write "+notesPath(s.ID)+" ("+err.Error()+")", "check the folder")
+			return nil, undone(s, "cannot write "+notesPath(s.ID)+" ("+err.Error()+")", "check the folder")
 		}
 	}
 	read, err := readNotes(x)
 	if err != nil {
-		return refuse(shownPath+" cannot be read ("+err.Error()+")", "check the folder")
+		return nil, undone(s, shownPath+" cannot be read ("+err.Error()+")", "check the folder")
 	}
 	show := slices.DeleteFunc(slices.Clone(open), func(n notes.Open) bool { // what has no answer yet, or is dropped with nobody having read it
 		e, answered := entryOf(now, n.ID)
@@ -146,11 +148,11 @@ func prepared(x sio.IO, s state.Step, model []state.Step, t cli.Term) (done func
 			}
 		}
 		if err := x.Files.Write(shownPath, []byte(strings.Join(read, "\n")+"\n"), process.ModuleName); err != nil {
-			return refuse("cannot write "+shownPath+" ("+err.Error()+")", "check the folder")
+			return nil, undone(s, "cannot write "+shownPath+" ("+err.Error()+")", "check the folder")
 		}
-		return refuse(count(len(show), "note")+" open before "+g.ID+": "+strings.Join(texts, "; "), "fill "+notesPath(s.ID))
+		return nil, undone(s, count(len(show), "note")+" open before "+g.ID+": "+strings.Join(texts, "; "), "fill "+notesPath(s.ID))
 	case len(blank) > 0:
-		return refuse(count(len(blank), "note")+" open before "+g.ID+": "+strings.Join(blank, "; "),
+		return nil, undone(s, count(len(blank), "note")+" open before "+g.ID+": "+strings.Join(blank, "; "),
 			"the person types se "+s.ID+" in a terminal of their own and reads the texts there; fill "+notesPath(s.ID)+" with them"+state.Caller(x).Below())
 	}
 	for _, e := range now.Entries {
@@ -159,18 +161,19 @@ func prepared(x sio.IO, s state.Step, model []state.Step, t cli.Term) (done func
 		}
 	}
 	if len(texts) > 0 {
-		return refuse(strings.Join(texts, ", ")+" is dropped, and nobody read its text", "the person types se "+s.ID+" in a terminal of their own and reads it there; then drop it, or give it another answer"+state.Caller(x).Below())
+		return nil, undone(s, strings.Join(texts, ", ")+" is dropped, and nobody read its text",
+			"the person types se "+s.ID+" in a terminal of their own and reads it there; then drop it, or give it another answer"+state.Caller(x).Below())
 	}
 	if fs := notes.Check(now, list); len(fs) > 0 {
 		var causes []string
 		for _, f := range fs {
 			causes = append(causes, f.Cause)
 		}
-		return refuse("the notes before "+g.ID+": "+strings.Join(causes, "; "), "fill "+notesPath(s.ID))
+		return nil, undone(s, "the notes before "+g.ID+": "+strings.Join(causes, "; "), "fill "+notesPath(s.ID))
 	}
 	asks := questions(r)
 	if lack := slices.DeleteFunc(slices.Clone(asks), func(id string) bool { return strings.Contains(text, id) }); len(lack) > 0 {
-		return refuse(session.Places(s)+" does not hand over the open questions "+strings.Join(lack, ", "), "name each in the section Handover")
+		return nil, undone(s, session.Places(s)+" does not hand over the open questions "+strings.Join(lack, ", "), "name each in the section Handover")
 	}
 	if len(open) == 0 {
 		return same, nil
@@ -300,18 +303,15 @@ func unsettled(x sio.IO, g state.Step) *cli.Answer {
 	if p, _, _ := wstate.Proposal(g.Holds, x.Files); !g.Gate || p.Word == wstate.Failed {
 		return nil
 	}
-	refuse := func(cause, remedy string) *cli.Answer {
-		return session.NotDone(errid.StateStepIncomplete, g, cause, remedy)
-	}
 	report, err := outputOf(x, g)
 	if err != nil {
-		return refuse("its report cannot be read ("+err.Error()+")", "check "+session.Places(g))
+		return undone(g, "its report cannot be read ("+err.Error()+")", "check "+session.Places(g))
 	}
 	var lack []string
 	for _, in := range g.Inputs {
 		r, _, err := settled(x, in)
 		if err != nil {
-			return refuse(notesPath(in)+" cannot be read: "+msg.CauseOf(err), "write it as SE drafted it")
+			return undone(g, notesPath(in)+" cannot be read: "+msg.CauseOf(err), "write it as SE drafted it")
 		}
 		for _, id := range questions(r) {
 			if !strings.Contains(report, id) {
@@ -320,7 +320,7 @@ func unsettled(x sio.IO, g state.Step) *cli.Answer {
 		}
 	}
 	if len(lack) > 0 {
-		return refuse(session.Places(g)+" does not name the open questions "+strings.Join(lack, ", "),
+		return undone(g, session.Places(g)+" does not name the open questions "+strings.Join(lack, ", "),
 			`write each into the table "Open points" with the name of its note, and an issue, a later chapter or backlog as its Disposition; ask the person where one says person`)
 	}
 	return nil

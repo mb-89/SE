@@ -25,7 +25,8 @@ func sorted[V any](m map[string]V) []string { return slices.Sorted(maps.Keys(m))
 
 // row is one setting as a record of the filter.
 func row(s *msg.Settings) filter.Row {
-	return filter.Row{Fields: map[string]any{"key": s.Key, "value": s.Value, "source": s.Source, "by": s.By, "why": s.Why}, Text: fmt.Sprint(s.Key, " ", s.Value)}
+	return filter.Row{Text: fmt.Sprint(s.Key, " ", s.Value),
+		Fields: map[string]any{"key": s.Key, "value": s.Value, "source": s.Source, "by": s.By, "why": s.Why}}
 }
 
 // keyChars finds a text that holds only the characters of a key and *.

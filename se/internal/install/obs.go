@@ -59,9 +59,6 @@ get "$1$at.tar.gz" "$0/tgz" "$sum"
 tar -xzf "$0/tgz" -C "$0" --strip-components 1
 rm "$0/tgz"`
 
-// optional are the components that SE installs beside the packages, and lives without.
-func optional() []string { return []string{obs} }
-
 // obsMark is the file in the folder of obs that names the version there. It is written last, so a part of an install has none.
 func obsMark(x sio.IO) string { return port.ObsIn(x.Install) + "/version" }
 

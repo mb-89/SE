@@ -57,8 +57,9 @@ func TreeHash(read func(p string) ([]byte, error), paths []string) (string, erro
 	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
-// Below gives the files below the folder dir, which ends in /, relative to it; none for no folder.
-func Below(f port.Tree, dir string) (out []string, err error) {
+// Below gives the files below the folder dir, which ends in /, relative to it; none for no folder. A name that is neither a file nor a
+// folder that can be read, such as a link to nothing, is an error, or skip passes over it.
+func Below(f port.Tree, dir string, skip bool) (out []string, err error) {
 	var walk func(rel string) error
 	walk = func(rel string) error {
 		names, err := f.List(dir + rel)
@@ -69,8 +70,14 @@ func Below(f port.Tree, dir string) (out []string, err error) {
 			_, file := f.Read(dir + rel + n)
 			if file == nil {
 				out = append(out, rel+n)
-			} else if folder := walk(rel + n + "/"); folder != nil { // neither can be read
-				return fmt.Errorf("%v; %v", file, folder)
+				continue
+			}
+			switch folder := walk(rel + n + "/"); {
+			case folder == nil || skip && errors.Is(folder, port.ErrNotFound):
+			case skip:
+				return folder
+			default:
+				return fmt.Errorf("%w; %w", file, folder)
 			}
 		}
 		return nil

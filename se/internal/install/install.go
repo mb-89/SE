@@ -44,7 +44,7 @@ func harnesses() []string { return []string{"claude", "copilot"} }
 func packages() []string { return []string{"git"} }
 
 // components are the packages and the optional components, in the order of the report.
-func components() []string { return append(packages(), optional()...) }
+func components() []string { return append(packages(), obs) }
 
 // usedBy names the elements that use each package, and what a removal breaks (C21).
 func usedBy() map[string]string {
@@ -108,6 +108,9 @@ func readLock(x sio.IO) (lock, error) {
 	if err == nil {
 		err = json.Unmarshal(b, &l)
 	}
+	if l.Files == nil { // the file says null
+		l.Files = map[string]string{}
+	}
 	return l, err
 }
 
@@ -131,7 +134,8 @@ func owned(x sio.IO, name string) []string {
 	var out []string
 	_ = fs.WalkDir(release, "release", func(p string, d fs.DirEntry, err error) error {
 		rel := strings.TrimPrefix(p, "release/")
-		if of := strings.HasPrefix(rel, componentsDir); err == nil && !d.IsDir() && (name == "se" && !of || strings.HasPrefix(rel, componentsDir+name+"/")) {
+		mine := strings.HasPrefix(rel, componentsDir+name+"/") || name == "se" && !strings.HasPrefix(rel, componentsDir)
+		if err == nil && !d.IsDir() && mine {
 			out = append(out, rel)
 		}
 		return nil
@@ -230,7 +234,10 @@ func put(x sio.IO, l *lock, name string) error {
 		if _, err := sideTools(x); err != nil {
 			return err
 		}
-		if err := forget(x, l, func(p string) bool { return strings.HasPrefix(p, toolsDir) && !slices.Contains(ps, p) }); err != nil {
+		old := slices.DeleteFunc(slices.Sorted(maps.Keys(l.Files)), func(p string) bool {
+			return !strings.HasPrefix(p, toolsDir) || slices.Contains(ps, p)
+		})
+		if err := taken(x, l, old); err != nil {
 			return err
 		}
 	}
@@ -259,30 +266,27 @@ func rebuilt(x sio.IO, l lock) ([]string, error) {
 	return out, nil
 }
 
-// forget removes the files of the lock that gone says yes to, from the installation and the lock.
-func forget(x sio.IO, l *lock, gone func(p string) bool) error {
+// drop removes the files of a component from the installation and the lock: those of the release, and what the component
+// brought itself, which no release of SE holds.
+func drop(x sio.IO, l *lock, name string) error {
+	ps := owned(x, name)
 	for _, p := range slices.Sorted(maps.Keys(l.Files)) {
-		if !gone(p) {
-			continue
+		if strings.HasPrefix(p, componentsDir+name+"/") || name == "se" && strings.HasPrefix(p, toolsDir) {
+			ps = append(ps, p)
 		}
+	}
+	return taken(x, l, ps)
+}
+
+// taken removes the files ps from the installation and the lock. A missing file is no error (files.Real.Remove).
+func taken(x sio.IO, l *lock, ps []string) error {
+	for _, p := range ps {
 		if err := x.Files.Remove(x.Install+"/"+p, owns.Installer); err != nil {
 			return err
 		}
 		delete(l.Files, p)
 	}
 	return nil
-}
-
-// drop removes the files of a component from the installation and the lock: those of SE's release, also where the lock does not name
-// them, and those that the component brought itself.
-func drop(x sio.IO, l *lock, name string) error {
-	mine := owned(x, name)
-	for _, p := range mine {
-		l.Files[p] = ""
-	}
-	return forget(x, l, func(p string) bool {
-		return slices.Contains(mine, p) || strings.HasPrefix(p, componentsDir+name+"/") || name == "se" && strings.HasPrefix(p, toolsDir)
-	})
 }
 
 // setup is one run of `RUNME setup`: the modules, the terminal and the stream for progress lines.

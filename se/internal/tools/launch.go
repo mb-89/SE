@@ -98,7 +98,7 @@ func (l Launcher) abs(p string) string { return path.Join(filepath.ToSlash(l.Cop
 
 // source gives a hash over the sorted relative paths and contents of the files below src (L4).
 func (l Launcher) source(src string) (string, error) {
-	files, err := owns.Below(l.Files, src+"/")
+	files, err := owns.Below(l.Files, src+"/", true) // an editor leaves links to nothing beside a file that it has open
 	if err != nil {
 		return "", err
 	}

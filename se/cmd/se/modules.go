@@ -41,8 +41,10 @@ func hostParts(door *localdoor.Socket) map[string]host.Part {
 	vcs.Sweep(clock.Real{}.Now())
 	keeps := remembers(mem, memoryFile)
 	parts := map[string]host.Part{"agent": agentpart.Run(agentCommands(), install.Installed, install.Date, door), "sentinel": part.Run, "help": answers(helpAnswers()), "install": func(h host.Host) (func(), error) { return updatesPart(h, door.News) },
-		"items": itemsPart(), "learn": learn.Run, "log": log.Part(openCount), "pages": both(answers(pagesAnswers()), forms.Run), "process": processpart.Run, "sedoc": sedocpart.Run,
-		"settings": settingsPart(), "shell": answers(app.Answerers()...), "toolfile": toolFiles(), "vc": vcPart(), "work": work.Part(process.Source{}, plainGit, merges)}
+		"items": itemsPart(), "learn": learn.Run, "log": log.Part(openCount), "pages": both(answers(pagesAnswers()), forms.Run),
+		"process": processpart.Run, "sedoc": sedocpart.Run,
+		"settings": settingsPart(), "shell": answers(app.Answerers()...), "toolfile": toolFiles(), "vc": vcPart(),
+		"work": work.Part(process.Source{}, plainGit, merges)}
 	for name, p := range parts {
 		parts[name] = keeps(p)
 	}

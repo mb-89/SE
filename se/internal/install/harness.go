@@ -40,14 +40,17 @@ func agents() map[string][]byte {
 	return out
 }
 
-// generated gives SE's plugin for Claude Code: SE's own files, and the skills of the components in the lock (MOD1.17).
-func generated(x sio.IO, l lock) (map[string][]byte, error) {
-	out, err := own(x, l.SE)
-	if err != nil {
-		return nil, err
+// filesFor gives the files of SE, as the lock l has it, for the harness h, by their path in the folder dir: for Claude Code
+// the plugin, which is SE's own files and the skills of the components in the lock (MOD1.17), for Copilot the agent files.
+func filesFor(x sio.IO, h string, l lock) (want map[string][]byte, dir string, err error) {
+	if h != "claude" {
+		return agents(), x.Home + agentDir(h), nil
 	}
-	maps.Copy(out, skillsOf(x, l, out).files)
-	return out, nil
+	want, err = own(x, l.SE)
+	if err == nil {
+		maps.Copy(want, skillsOf(x, l, want).files)
+	}
+	return want, pluginDir(x), err
 }
 
 // own gives the files of the plugin that SE itself makes, generated from the registry (DEC-3a), with the door of hook.json.
@@ -91,7 +94,8 @@ func ensureDoor(x sio.IO, renew bool) error {
 	if err == nil && !renew {
 		return nil
 	}
-	port, err := talk.Choose(talk.StartAt(cmp.Or(x.Env["USER"], x.Env["USERNAME"], x.Home)), func(p int) bool { return p == old.Port || x.Answers != nil && x.Answers(p) })
+	user := cmp.Or(x.Env["USER"], x.Env["USERNAME"], x.Home)
+	port, err := talk.Choose(talk.StartAt(user), func(p int) bool { return p == old.Port || x.Answers != nil && x.Answers(p) })
 	if err != nil {
 		return err
 	}
@@ -115,43 +119,36 @@ func isolated(x sio.IO) bool { return x.Env[sio.HubDirEnv] != "" }
 // register writes the files of SE, as the lock l has it, for the harness h: for Claude Code the plugin, whole, and no file
 // of an older plugin; for Copilot the agent files.
 func register(x sio.IO, h string, l lock) error {
-	if h != "claude" {
-		return writeAll(x, x.Home+agentDir(h), agents())
-	}
-	want, err := generated(x, l)
+	want, dir, err := filesFor(x, h, l)
 	if err != nil {
 		return err
 	}
-	dir := pluginDir(x)
-	there, err := below(x, dir)
-	if err != nil {
-		return err
-	}
-	var gone []string
-	for _, p := range there {
-		if _, keep := want[p]; !keep && !toolSkill(x, p) {
-			if err := x.Files.Remove(dir+p, owns.Installer); err != nil {
-				return err
-			}
-			gone = append(gone, p)
+	var there []string
+	if h == "claude" {
+		if there, err = below(x, dir); err != nil {
+			return err
 		}
 	}
-	if err := emptied(x, dir, gone, want); err != nil {
-		return err
+	for _, p := range there {
+		if _, keep := want[p]; keep || toolSkill(x, p) {
+			continue
+		}
+		if err := x.Files.Remove(dir+p, owns.Installer); err != nil {
+			return err
+		}
+		if f := strings.SplitN(p, "/", 3); len(f) == 3 && f[0] == "skills" && !holds(want, "skills/"+f[1]+"/") { // a skill that is no more
+			if err := x.Files.RemoveAll(dir+"skills/"+f[1], owns.Installer); err != nil {
+				return err
+			}
+		}
 	}
-	err = writeAll(x, dir, want)
-	if err == nil && x.OS != nil { // the hooks file holds the door's token: only the user reads it (H5)
-		err = x.OS.Mode(dir+"hooks/hooks.json", 0o600)
-	}
-	return err
-}
-
-// writeAll writes the files into the folder dir.
-func writeAll(x sio.IO, dir string, files map[string][]byte) error {
-	for p, b := range files {
+	for p, b := range want {
 		if err := x.Files.Write(dir+p, b, owns.Installer); err != nil {
 			return err
 		}
+	}
+	if h == "claude" && x.OS != nil { // the hooks file holds the door's token: only the user reads it (H5)
+		return x.OS.Mode(dir+"hooks/hooks.json", 0o600)
 	}
 	return nil
 }
@@ -175,28 +172,24 @@ func unregister(x sio.IO, h string) error {
 // registered says whether SE's files for the harness h are in force: for Claude Code each file of the plugin as it
 // is generated, and no other file.
 func registered(x sio.IO, h string, l lock) bool {
-	if h != "claude" {
-		for name := range agents() {
-			if _, err := x.Files.Read(x.Home + agentDir(h) + name); err != nil {
-				return false
-			}
-		}
-		return true
-	}
-	want, err := generated(x, l)
+	want, dir, err := filesFor(x, h, l)
 	if err != nil {
 		return false
 	}
-	have, err := below(x, pluginDir(x))
-	have = slices.DeleteFunc(have, func(p string) bool { return want[p] == nil && toolSkill(x, p) })
-	return err == nil && len(have) == len(want) && !slices.ContainsFunc(have, func(p string) bool {
-		b, err := x.Files.Read(pluginDir(x) + p)
-		return err != nil || !bytes.Equal(b, want[p])
-	})
+	for p, b := range want {
+		if got, err := x.Files.Read(dir + p); err != nil || h == "claude" && !bytes.Equal(got, b) {
+			return false
+		}
+	}
+	if h != "claude" { // the other files there are the person's
+		return true
+	}
+	have, err := below(x, dir)
+	return err == nil && !slices.ContainsFunc(have, func(p string) bool { _, in := want[p]; return !in && !toolSkill(x, p) })
 }
 
 // below gives the files below dir, relative to it; none for no folder.
-func below(x sio.IO, dir string) ([]string, error) { return owns.Below(x.Files, dir) }
+func below(x sio.IO, dir string) ([]string, error) { return owns.Below(x.Files, dir, false) }
 
 // toolSkill says whether the file p of the plugin is the session command of a tool file: the module toolfile writes it, and
 // the install leaves it.

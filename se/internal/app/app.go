@@ -129,18 +129,18 @@ func spoken(run func(told func(error)) cli.Answer) cli.Answer {
 func own(x sio.IO) map[string]cli.Own {
 	out, handed := map[string]cli.Own{}, doors(x)
 	for name, run := range commands() {
-		run := func(_ sio.IO, words []string, t cli.Term) cli.Answer {
-			return spoken(func(told func(error)) cli.Answer { return run(handed(name, told), words, t) })
+		out[name] = func(words []string, t cli.Term) cli.Answer {
+			a := spoken(func(told func(error)) cli.Answer { return run(handed(name, told), words, t) })
+			return ended(x, a, name, words, name == "step")
 		}
-		out[name] = func(words []string, t cli.Term) cli.Answer { return ended(x, run, name, words, t, name == "step") }
 	}
 	return out
 }
 
-// ended runs one command with its words: it logs the line, asks for the step states again when the command may have ended
-// a step, and reports the findings.
-func ended(x sio.IO, run command, name string, words []string, t cli.Term, step bool) cli.Answer {
-	a := logged(x, run(x, words, t), "cli", strings.Join(append([]string{name}, words...), " "))
+// ended takes the answer a of one command with its words: it logs the line, asks for the step states again when the command
+// may have ended a step, and reports the findings.
+func ended(x sio.IO, a cli.Answer, name string, words []string, step bool) cli.Answer {
+	a = logged(x, a, "cli", strings.Join(append([]string{name}, words...), " "))
 	if a.Kind == cli.Done && step {
 		derived(x)
 	}
@@ -157,7 +157,8 @@ func internalStarts() map[string]internalStart {
 	return map[string]internalStart{
 		// with words: the program itself serves the one with none (cmd/se/lsp.go)
 		"lsp": {"show SE's findings in an editor; the editor starts it as a language server (se help lsp)", func(sio.IO, []string, cli.Term) cli.Answer {
-			return cli.Refuse(errid.CliUsage, "se lsp takes no arguments", "se lsp, started by the editor as a language server; se help lsp gives its settings")
+			return cli.Refuse(errid.CliUsage, "se lsp takes no arguments",
+				"se lsp, started by the editor as a language server; se help lsp gives its settings")
 		}},
 		"mcp": {"serve the agent tools to the agent over MCP on stdin and stdout; the harness starts it", serveMCP},
 	}
@@ -391,7 +392,7 @@ func other(x sio.IO, args []string, stdin io.Reader, stdout, stderr io.Writer, l
 		if asks {
 			return cli.Result("usage: se "+args[0]+"\n"+s.purpose).Write(cmd, stdout, stderr)
 		}
-		return ended(x, s.run, args[0], args[1:], t, false).Write(cmd, stdout, stderr)
+		return ended(x, s.run(x, args[1:], t), args[0], args[1:], false).Write(cmd, stdout, stderr)
 	}
 	model, _ := state.Model(x.Files, x.VCS) // a model it cannot read has no steps to name
 	var steps []string
@@ -425,8 +426,7 @@ func other(x sio.IO, args []string, stdin io.Reader, stdout, stderr io.Writer, l
 	if asks {
 		return cli.Result("usage: se "+s.ID+"\nstep "+s.Label()+": write "+strings.Join(s.Owns, ", ")+", then se "+s.ID).Write(cmd, stdout, stderr)
 	}
-	run := func(x sio.IO, args []string, t cli.Term) cli.Answer { return target(x, s, model, args, t) }
-	return ended(x, run, s.ID, args[1:], t, true).Write(cmd, stdout, stderr)
+	return ended(x, target(x, s, model, args[1:], t), s.ID, args[1:], true).Write(cmd, stdout, stderr)
 }
 
 // caseFix gives the one name of names that is name in another letter case (C43: a tool corrects input only when

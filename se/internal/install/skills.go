@@ -11,7 +11,6 @@ import (
 
 	"se/internal/cli"
 	sio "se/internal/io"
-	"se/internal/io/files/owns"
 )
 
 // A component brings a skill as skills/<skill>/SKILL.md in its folder of the installation, with more files beside it. SE's
@@ -115,20 +114,6 @@ func (s *setup) tell(a cli.Answer) cli.Answer {
 func foreign(x sio.IO, p string) bool {
 	_, err := content(x, p)
 	return strings.HasPrefix(p, componentsDir) && errors.Is(err, fs.ErrNotExist)
-}
-
-// emptied removes the folder of each skill in the plugin dir that no file of want is in. gone are the files that went.
-func emptied(x sio.IO, dir string, gone []string, want map[string][]byte) error {
-	for _, p := range gone {
-		f := strings.SplitN(p, "/", 3)
-		if len(f) < 3 || f[0] != "skills" || holds(want, "skills/"+f[1]+"/") {
-			continue
-		}
-		if err := x.Files.RemoveAll(dir+"skills/"+f[1], owns.Installer); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 // holds says whether one of the files is below the folder dir.

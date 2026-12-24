@@ -548,3 +548,78 @@ func TestTheSkillOfAToolFileReachesThePlugin(t *testing.T) {
 		t.Error("a refused plugin looks like none")
 	}
 }
+
+// busy is a disk where a program runs from the file path, as Windows then refuses its removal.
+type busy struct {
+	sio.Files
+	path string
+}
+
+func (b busy) Remove(p, by string) error {
+	if p == b.path {
+		return errors.New("a program uses it")
+	}
+	return b.Files.Remove(p, by)
+}
+
+// The hub goes first: while its program cannot be removed, the other programs stay, and SE works on.
+//
+// serves: F17
+func TestAHubThatStaysKeepsTheOtherPrograms(t *testing.T) {
+	x, _ := machine(t)
+	run(x, "", "install")
+	x.Files = busy{x.Files, "/h/.se/bin/se-hub"}
+	if a, _ := run(x, "", "remove", "--yes"); a.Kind != cli.Critical || !strings.Contains(a.Note.Cause, "a program uses it") {
+		t.Errorf("%+v", a)
+	}
+	for _, n := range programNames() {
+		if _, err := x.Files.Read("/h/.se/bin/" + n); err != nil {
+			t.Errorf("%s: %v; want it there", n, err)
+		}
+	}
+}
+
+// A lockfile that names no files, with the word null, stops no command of the setup.
+//
+// serves: F17
+func TestALockfileWithNoFiles(t *testing.T) {
+	for _, verb := range []string{"remove --yes", "install", "repair"} {
+		x, _ := machine(t)
+		run(x, "", "install")
+		if err := x.Files.Write("/h/.se/"+lockName, []byte(`{"format": "apm-lock/1", "se": "0.0.1", "components": {}, "files": null}`), "install"); err != nil {
+			t.Fatal(err)
+		}
+		if a, _ := run(x, "", strings.Fields(verb)...); a.Kind != cli.Done {
+			t.Errorf("%s: %+v", verb, a)
+		}
+	}
+}
+
+// A clone whose side tool has a name that is neither a file nor a folder is refused: an installation with a part of a tool would not build.
+//
+// serves: F62
+func TestASideToolThatDoesNotReadStopsTheInstall(t *testing.T) {
+	x, _ := machine(t)
+	x.Env = map[string]string{"here": "/c"}
+	fs := x.Files.(*files.Fake)
+	for p, b := range map[string]string{"/c/tools/demo/go.mod": "module demo\n", "/c/tools/demo/main.go": "package main\n"} {
+		if err := fs.Seed(p, []byte(b)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	x.Files = linkedClone{x.Files}
+	if a, _ := run(x, "", "install"); a.Kind != cli.Critical || !strings.Contains(a.Note.Cause, "cannot write the installation") {
+		t.Errorf("%+v; want a refusal", a)
+	}
+}
+
+// linkedClone is a clone with a link to nothing beside main.go.
+type linkedClone struct{ sio.Files }
+
+func (l linkedClone) List(dir string) ([]string, error) {
+	names, err := l.Files.List(dir)
+	if strings.TrimSuffix(dir, "/") == "/c/tools/demo" {
+		names = append(names, ".#main.go")
+	}
+	return names, err
+}

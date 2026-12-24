@@ -356,3 +356,60 @@ func TestLaunchCost(t *testing.T) {
 		}
 	})
 }
+
+// linked is a folder of a tool with a link to nothing in it, as Emacs leaves beside a file that it has open: the folder lists the name, and
+// it is neither a file nor a folder.
+type linked struct{ sio.Files }
+
+func (l linked) List(dir string) ([]string, error) {
+	names, err := l.Files.List(dir)
+	if strings.TrimSuffix(dir, "/") == "tools/demo/sub" || strings.TrimSuffix(dir, "/") == "tools/demo" {
+		names = append([]string{".#main.go"}, names...)
+	}
+	return names, err
+}
+
+// closed is a file of a tool that this user may not read.
+type closed struct{ linked }
+
+func (c closed) Read(p string) ([]byte, error) {
+	if strings.HasSuffix(p, ".#main.go") {
+		return nil, os.ErrPermission
+	}
+	return c.linked.Read(p)
+}
+
+// serves: F62
+func TestANameThatIsNoFileStopsNoTool(t *testing.T) {
+	for what, over := range map[string]func(sio.Files) sio.Files{
+		"a link to nothing":          func(f sio.Files) sio.Files { return linked{f} },
+		"a file that cannot be read": func(f sio.Files) sio.Files { return closed{linked{f}} },
+	} {
+		r := newRig(t)
+		r.l.Files = over(r.files)
+		if code, out, _, err := r.launch(t, "demo", "a"); code != 0 || out != "demo:a" || err != nil {
+			t.Errorf("%s: %d %q %v; want the tool to run", what, code, out, err)
+		}
+	}
+}
+
+// deaf is a folder that does not list, for a cause of its own.
+type deaf struct{ sio.Files }
+
+var errDisk = errors.New("the disk does not answer")
+
+func (d deaf) List(dir string) ([]string, error) {
+	if strings.TrimSuffix(dir, "/") == "tools/demo/sub" {
+		return nil, errDisk
+	}
+	return d.Files.List(dir)
+}
+
+// serves: F62
+func TestAFolderThatDoesNotListKeepsItsCause(t *testing.T) {
+	r := newRig(t)
+	r.l.Files = deaf{r.files}
+	if _, _, _, err := r.launch(t, "demo"); !errors.Is(err, errDisk) {
+		t.Errorf("%v; want the cause %v", err, errDisk)
+	}
+}

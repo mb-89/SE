@@ -61,7 +61,10 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 		if refused != nil {
 			return *refused
 		}
-		code, err := codeOf(x, s)
+		code := "" // the hash of the code, for passed; a step that runs no tests needs none
+		if needsGreen(s) {
+			code, err = testsel.Code(x)
+		}
 		if err != nil {
 			return cli.Fail(errid.StateRead, "cannot read the code of the project ("+err.Error()+")", "se "+s.ID+" again")
 		}
@@ -262,14 +265,6 @@ func passed(x sio.IO, s state.Step, code string, a cli.Answer) cli.Answer {
 // needsGreen says whether the end of the step runs the tests, and needs them to pass.
 func needsGreen(s state.Step) bool {
 	return slices.ContainsFunc(s.Holds, func(h msg.Hold) bool { return h.Tests == "pass" })
-}
-
-// codeOf gives the hash of the code for passed; "" for a step that runs no tests.
-func codeOf(x sio.IO, s state.Step) (string, error) {
-	if !needsGreen(s) {
-		return "", nil
-	}
-	return testsel.Code(x)
 }
 
 // namedFindings is how many findings the answer of a step names.

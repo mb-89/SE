@@ -7,7 +7,6 @@ import (
 
 	"se/internal/checks/itemlist"
 	"se/internal/cli"
-	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/state"
 	"se/internal/state/session"
@@ -21,12 +20,9 @@ import (
 // the chapter is needed by nothing and the preparation text does not say why it stays. It names all of them at once.
 // unseen says that the trace could not be read, so that the second question has no answer.
 func followed(x sio.IO, s, g state.Step, model []state.Step, text string) (unseen *cli.Note, refused *cli.Answer) {
-	refuse := func(cause, remedy string) (*cli.Note, *cli.Answer) {
-		return nil, session.NotDone(errid.StateStepIncomplete, s, cause, remedy)
-	}
 	st, err := session.ReadStatus(x)
 	if err != nil {
-		return refuse("the states of the steps cannot be read ("+err.Error()+")", "se state")
+		return nil, undone(s, "the states of the steps cannot be read ("+err.Error()+")", "se state")
 	}
 	steps := state.ChapterSteps(model, g)
 	var lack []string
@@ -36,7 +32,7 @@ func followed(x sio.IO, s, g state.Step, model []state.Step, text string) (unsee
 		}
 	}
 	if len(lack) > 0 {
-		return refuse("these steps of the chapter are not done: "+strings.Join(lack, "; "), "end each with se and its name")
+		return nil, undone(s, "these steps of the chapter are not done: "+strings.Join(lack, "; "), "end each with se and its name")
 	}
 	free, err := unneeded(x)
 	if err != nil {
@@ -49,7 +45,7 @@ func followed(x sio.IO, s, g state.Step, model []state.Step, text string) (unsee
 		}
 	}
 	if len(left) > 0 {
-		return refuse("no requirement needs these any more: "+strings.Join(left, "; "),
+		return nil, undone(s, "no requirement needs these any more: "+strings.Join(left, "; "),
 			"se check --trace says why; ask the person, and remove them on their yes, or write in the section Pruning why each one stays")
 	}
 	return nil, nil

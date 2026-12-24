@@ -40,26 +40,23 @@ func reviewed(x sio.IO, s state.Step, model []state.Step) (with []late.Gate, ref
 	} else if !prepares {
 		return nil, nil
 	}
-	refuse := func(cause, remedy string) ([]late.Gate, *cli.Answer) {
-		return nil, session.NotDone(errid.StateStepIncomplete, s, cause, remedy)
-	}
 	r, ok, err := reviewOf(x, g)
 	switch {
 	case err != nil:
-		return refuse("the change since the last review of "+g.ID+" cannot be read ("+err.Error()+")", "check the files that the cause names")
+		return nil, undone(s, "the change since the last review of "+g.ID+" cannot be read ("+err.Error()+")", "check the files that the cause names")
 	case !ok:
 		return nil, nil
 	case prepares && r.Size == late.SizeTools:
 		if cause, remedy := failing(x, g, model, r); cause != "" {
-			return refuse(g.ID+" needs only SE's checks, and they find: "+cause, remedy)
+			return nil, undone(s, g.ID+" needs only SE's checks, and they find: "+cause, remedy)
 		}
 	case !prepares && r.Size == late.SizeDelta:
 		report, err := outputOf(x, s)
 		if err != nil {
-			return refuse("its report cannot be read ("+err.Error()+")", "check "+session.Places(s))
+			return nil, undone(s, "its report cannot be read ("+err.Error()+")", "check "+session.Places(s))
 		}
 		if !hasPart(report, r.Part()) {
-			return refuse(session.Places(s)+" has no part \""+r.Part()+"\" on the change alone: "+r.Why, "write it with the findings on the change")
+			return nil, undone(s, session.Places(s)+" has no part \""+r.Part()+"\" on the change alone: "+r.Why, "write it with the findings on the change")
 		}
 	}
 	if !prepares {

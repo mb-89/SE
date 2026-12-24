@@ -2,6 +2,7 @@ package install
 
 import (
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -359,5 +360,34 @@ func TestTheListSaysWhatDoesNotRun(t *testing.T) {
 	p.done("upgrade")
 	if a := p.done("list"); !strings.Contains(a.Result, "): off (component.echo)\n") {
 		t.Errorf("off: %s", a.Result)
+	}
+}
+
+// A wrong type in one key of an entry hides nothing from a reader that does not ask for that key: who needs a component, and which
+// tool files there are.
+//
+// serves: F11.j
+func TestAWrongTypeHidesNoOtherKey(t *testing.T) {
+	const wrong = "  %s: {version: [1]}\n"
+	p := editableWorld(t, echoList)
+	p.write("/h/echo/se.yaml", "components:\n"+fmt.Sprintf(wrong, "tool")+"runme:\n  run: $here/.build/echo\n")
+	p.done("install", "--editable", "/h/echo")
+	if c, _ := builtOf(p.record(), "echo"); !slices.Equal(c.Dependencies, []string{"tool"}) {
+		t.Errorf("the record: echo needs %v; want tool", c.Dependencies)
+	}
+	p = editableWorld(t, fmt.Sprintf(wrong, "lamp"))
+	for _, args := range [][]string{{"upgrade"}, {"list"}} {
+		if a := p.done(args...); !warned(a, "lamp is missing, and this project needs it") {
+			t.Errorf("%v: %+v", args, a.Warnings)
+		}
+	}
+	p = editableWorld(t, fmt.Sprintf(wrong, "echo"))
+	p.done("install", "--editable", "/h/echo")
+	if a := p.done("remove", "echo"); !warned(a, "echo is missing now, and this project needs it") {
+		t.Errorf("the removal: %+v", a)
+	}
+	p = editableWorld(t, "  lamp: {dev: [1], sha256: ab, source: tools/lamp, version: \"1\"}\n")
+	if a := p.done("list"); !strings.Contains(a.Result, "lamp 1, a tool file of this project (tools/lamp)") {
+		t.Errorf("the list: %+v", a)
 	}
 }
