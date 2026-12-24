@@ -75,6 +75,9 @@ type Doors struct {
 	// Left is what the last daemon left to this one, and at a handover what this one leaves to the next (HandsOver).
 	// nil: the daemon takes and leaves nothing.
 	Left *Left
+	// Yield closes the port of the door that this daemon got from the last one, when another daemon stands or starts: that one waits for it. nil:
+	// it got none.
+	Yield func()
 	// Ends keeps why the hub and its programs ended (programs.Ends); nil: nothing is kept.
 	Ends Ends
 	// inside is the daemon of a Local, in the process of its clients: its server opens no port. nil: a daemon of its own.
@@ -202,6 +205,21 @@ func (r Real) Standing() (Standing, error) {
 	}
 	err = json.Unmarshal(b, &s)
 	return s, err
+}
+
+// yieldAfter is how long a daemon waits for the lock before it gives the port of the door away. A look of a client (Starting) holds the lock for
+// less.
+const yieldAfter = time.Second
+
+// youngHub is how old a hub is at most of which only its standing file tells that it was ended: until its module host knows what is open,
+// nobody starts it again but the next client. The file of an older one can be from before a restart of the machine.
+const youngHub = time.Minute
+
+// diedYoung says whether the hub before this one was ended soon after its start: one that ends by itself takes its standing file away. The
+// caller holds the lock, so no hub runs.
+func (r Real) diedYoung() bool {
+	st, err := r.Standing()
+	return err == nil && r.Clock.Now().Sub(time.Unix(st.Since, 0)).Abs() < youngHub
 }
 
 // Claim takes the claim file, whose one line is the claimer's time by the clock and a new token. A claim older

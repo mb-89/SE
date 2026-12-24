@@ -54,6 +54,29 @@ func TestRealAHubWhoseFolderGoesStaysTheOneHub(t *testing.T) {
 	}
 }
 
+// A client that comes at once after the runtime folder went starts a second hub. The first one gives it the port that the open sessions ask, and
+// ends: each call is checked again, and the port in hook.json is the one of before.
+func TestRealTheSecondHubGetsThePortOfTheFirst(t *testing.T) {
+	r := newFaultRig(t)
+	conf := filepath.Join(filepath.Dir(r.proj), "cfg", "se", "hook.json")
+	was, err := os.ReadFile(conf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		old := r.pid()
+		if err := os.RemoveAll(r.hub.Dir); err != nil {
+			t.Skip("this system removes no open file: ", err)
+		}
+		r.run("status")
+		r.until("one other hub stands", 20*time.Second, func() bool { p := r.pid(); return p != 0 && p != old })
+		r.until("a hook is checked on the same port", 15*time.Second, func() bool { return r.hook() == "deny" })
+		if now, err := os.ReadFile(conf); err != nil || string(now) != string(was) {
+			t.Errorf("hook.json was %s and is %s, %v", was, now, err)
+		}
+	}
+}
+
 // A project whose folder goes is closed, so that a machine with many worktrees in its time keeps none of them. When the folder is back,
 // the project works as before, with its notes.
 func TestRealAProjectThatGoesAndComesBack(t *testing.T) {
@@ -76,10 +99,10 @@ func TestRealAProjectThatGoesAndComesBack(t *testing.T) {
 		if err := os.Rename(top+"-away", top); err != nil {
 			t.Fatal(err)
 		}
+		r.until("a call in it is checked", 5*time.Second, func() bool { return r.force(top) }) // first: a command would open the project again
 		if out := in("status"); !strings.Contains(out, "N 1") {
 			t.Errorf("status of the project that is back: %s; want its note", out)
 		}
-		r.until("a call in it is checked", 5*time.Second, func() bool { return r.force(top) })
 	}
 	if out := in("note", "the second"); !strings.Contains(out, "noted") || !strings.Contains(in("status"), "N 2") {
 		t.Errorf("a note in the project that is back: %s", out)

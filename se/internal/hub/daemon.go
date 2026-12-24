@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -54,12 +55,21 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 			return d.Lock(path)
 		}
 	}
+	yield := func() {}
+	if d.Yield != nil {
+		yield = sync.OnceFunc(d.Yield)
+	}
+	from := c.Now()
 	unlock, err := waitLock(try, dir, c, func() bool { // before the port opens: one hub per machine (S1)
+		if c.Now().Sub(from) >= yieldAfter { // the hub that has the lock waits for the port, before it stands
+			yield()
+		}
 		_, err := m.Standing()
 		return err == nil
 	})
 	if err != nil {
 		if why := d.Env[WhyEnv]; HubRuns(err) && d.Left != nil && (why != "" || d.Left.Handed) {
+			yield()
 			m.tell(crash{Why: why, Left: *d.Left})
 		}
 		return err
@@ -68,6 +78,11 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	words := ""
 	if d.Ends != nil { // under the lock: a hub that finds another one takes no word from it
 		words = d.Ends.Crashed()
+	}
+	why := d.Env[WhyEnv]
+	young := why == "" && m.diedYoung()
+	if young {
+		why = crashed
 	}
 	b, _ := files.Read(bookFile)
 	a := &auth{accounts: newAccounts(loadBook(b)), sys: newToken(), version: d.Version, imported: map[string]bool{}}
@@ -197,7 +212,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		}
 		ph.finding(faultFinding(string(errid.HubAgain), ModuleName, "warning", "SE's hub started again by itself: "+why))
 	}
-	if why := d.noted(d.Env[WhyEnv], words); why != "" {
+	if why = d.noted(why, words); why != "" {
 		again(why, known)
 	}
 	ph.starts.each(servicesPart(d.Version, sup))
@@ -228,7 +243,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		ph.sessions.take(k.Sessions)
 		if k.Why != "" {
 			why := k.Why
-			if words == "" { // else this hub told it at its start
+			if words == "" && !young { // else this hub told it at its start
 				why = d.noted(why, "")
 			}
 			again(why, k.Sessions != nil)
@@ -241,7 +256,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	if err := nc.Flush(); err != nil {
 		return err
 	}
-	me := Standing{URL: url(), Pid: d.Process.Pid(), Admin: a.admin}
+	me := Standing{URL: url(), Pid: d.Process.Pid(), Admin: a.admin, Since: c.Now().Unix()}
 	defer func() { // remove the standing file only while it is still this hub's
 		if st, err := m.Standing(); err == nil && st == me {
 			_ = files.Remove(standingFile, owner)

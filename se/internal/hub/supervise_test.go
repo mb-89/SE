@@ -712,3 +712,40 @@ func TestABuildThatEndsWhileAWorkspaceRegisters(t *testing.T) {
 		t.Errorf("%d processes of the own build; want 1", n)
 	}
 }
+
+// A module that lives for longer than a third of a minute and dies each time is no better: three ends within an hour make it wait, and each wait
+// is twice as long as the one before, up to half an hour. It was started again at once, for ever.
+func TestAModuleThatDiesLateIsNotStartedForEver(t *testing.T) {
+	r := newRig(t, testRecord(), nil)
+	told := make(chan bool, 1)
+	r.tune = func(c *SuperviseConfig) {
+		c.Down = func(name, _ string, broken bool) {
+			if name == "echo" {
+				told <- broken
+			}
+		}
+	}
+	r.start()
+	starts := func() int { return r.procs.Started(echoBin) }
+	var waits []time.Duration
+	for range 9 {
+		r.c.Advance(30 * time.Second) // it dies half a minute after its start
+		n := starts()
+		r.procs.Last(echoBin).Crash(2, "out of memory")
+		broken, wait := <-told, time.Duration(0)
+		for ; starts() == n; wait += 30 * time.Second {
+			if wait > 2*time.Hour {
+				t.Fatal("it never starts again")
+			}
+			r.c.Advance(30 * time.Second)
+			r.sup.Tick()
+		}
+		if waits = append(waits, wait); broken != (wait > 0) {
+			t.Errorf("a wait of %v is told broken %v", wait, broken)
+		}
+	}
+	m := time.Minute
+	if want := []time.Duration{0, 0, m, 2 * m, 4 * m, 8 * m, 16 * m, 30 * m, 30 * m}; !slices.Equal(waits, want) {
+		t.Errorf("the waits before the next start: %v; want %v", waits, want)
+	}
+}

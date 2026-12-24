@@ -753,7 +753,7 @@ func (t *checkRun) checkFile(chat, p string, tree bool) (found []Finding, ok boo
 // findings would start again and meet the same file.
 func (t *checkRun) find(r rule, p string, b []byte) (fs []Finding) {
 	if broke := host.Caught(func() { fs = r.find(t.x, t, p, b) }); broke != nil {
-		t.leave(r.id, sio.NotChecked{Input: "the word of SE on " + p + ", at which it broke (" + broke.Error() + "),", Remedy: "look at " + p + " by hand, and report this text as a fault of SE"})
+		t.leave(r.id, sio.NotChecked{Input: "the word of SE on " + p + ", at which it broke (" + broke.Error() + ")", Broke: true, Remedy: "look at " + p + " by hand, and report this text as a fault of SE"})
 		return nil
 	}
 	return fs

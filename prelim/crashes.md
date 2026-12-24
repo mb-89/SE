@@ -44,6 +44,7 @@ end for want of memory.
 
 ## Still open
 
+- A hub that crashes at each start is started three times a minute for as long as a session is open, with the same open folders.
 - Git that takes 45 s, or hangs: SE ends the part that waits for it.
 - A Markdown file of 200 MB takes 2.6 to 4.1 GB, and the part is ended at 30 s, again and again.
 - Git output without an end filled 9.7 GB in a test.

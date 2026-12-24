@@ -286,3 +286,23 @@ func TestARuleThatBreaksEndsNoCheck(t *testing.T) {
 		t.Errorf("%+v; want the finding of the prose, and that one rule broke", a)
 	}
 }
+
+// A push and a release stop at once at a rule that counts and broke: it breaks again at the next try. One that stops nothing holds nothing.
+func TestAGateStopsAtARuleThatBroke(t *testing.T) {
+	const text = "# A\n\nSee [b](gone.md).\n"
+	for level, stops := range map[string][2]bool{"error": {true, true}, "warning": {false, true}, "info": {false, false}} {
+		x := ruleWorld(t, map[string]string{"docs/a.md": text, "se.yaml": "rule.chk-030.level: {value: " + level + ", why: a test}\n"})
+		c := x.Clock.Now()
+		x.Files = planted{x.Files}
+		_, push := Blocking(x, []string{"docs/a.md"})
+		_, release := Release(x)
+		for i, err := range []error{push, release} {
+			if (err != nil) != stops[i] || err != nil && (!strings.Contains(err.Error(), "chk-030") || !strings.Contains(err.Error(), "planted")) {
+				t.Errorf("%s, gate %d: %v; want a stop: %v", level, i, err, stops[i])
+			}
+		}
+		if took := x.Clock.Now().Sub(c); took > time.Second {
+			t.Errorf("%s: the gates waited %v for a rule that breaks each time", level, took)
+		}
+	}
+}
