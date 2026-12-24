@@ -35,7 +35,9 @@ The words of the person that this card follows:
 
 - "The guard is one of the modules. It loads after the start. I guess it's its own process. That's fine. But that's it."
 - "The monitor creates the error and warning signals and stuff like this, and the sentinel blocks stuff that is on block lists. I guess, to be honest, maybe this can be one mechanism."
-- "Maybe the monitor can do anything, can do all of it, and then I would call the monitor the sentinel, and then blocking would be the harshest option we have. Like we have information, warning, error, critical. Those are all informational and don't block instantly, and then we have blocking."
+- "Maybe the monitor can do anything, can do all of it, and then I would call the monitor the sentinel [...]"
+- "[...] and then blocking would be the harshest option we have."
+- "Like we have information, warning, error, critical. Those are all informational and don't block instantly, and then we have blocking."
 - "It needs to be built in a way that it does that, right? We have hooks that it can use for that. I mean, we already have all these mechanisms, right?"
 
 Outcome: each rule of SE stands in one list, and one setting gives its level. The levels are off, info, warning, error, critical and block.
