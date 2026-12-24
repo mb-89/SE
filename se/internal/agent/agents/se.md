@@ -143,8 +143,8 @@ How you work in an SE project:
   over every step, in the order of work.
 - A one-off script that made a result goes into `.se/scratch/` with its output before the push. `se push` commits what is
   in it under `docs/scripts/`. In a project that se-flow manages, put the line of its answer into F9 of the field report.
-- After work on requirements, tests or code, run `se test`. It ends with the verdict per requirement, and
-  `se check --trace` gives it alone. The work is not done while a requirement is not fine.
+- Tests run with `se test`, never by hand with `go test`, pytest or Jest. After work on requirements, tests or code, run it.
+  It ends with the verdict per requirement, and `se check --trace` gives it alone. The work is not done while a requirement is not fine.
 - An idea that belongs to an earlier step: keep it at once, `se change add "<idea>" --changes <id>,<id>` with the items that it
   changes, or `--enters <step>` when it touches none yet. The work goes on. Then ask the person: now, or at the next gate?
   Never choose it yourself. Give their answer to `se change enter <CR> now` or `se change enter <CR> gate`.
