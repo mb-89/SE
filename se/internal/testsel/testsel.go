@@ -160,7 +160,7 @@ func Select(x sio.IO, base string, changed []string, tree string) (Outcome, erro
 // test that passed before on the same inputs does not run (S4); nor does a user of a module whose contract suite passes (S8). An ask for every test, or by name, does not look at
 // the change: it takes the languages of the whole tree. The tests open run too.
 func selectTests(x sio.IO, ask Ask, base string, changed, open []string, tree string, progress io.Writer, more extra) (Outcome, error) {
-	files, all := changed, ask.Every || len(ask.Names) > 0
+	files, all := changed, ask.Every || ask.named()
 	if all {
 		committed, err := x.VCS.Files("HEAD")
 		if err != nil {
@@ -177,8 +177,8 @@ func selectTests(x sio.IO, ask Ask, base string, changed, open []string, tree st
 		langs = append(langs, "go")
 	}
 	o, err := run(x, langs, selection{ask: ask, all: all, base: base, changed: changed, open: open, walk: walk, work: true,
-		fresh: len(ask.Names) == 0 && more.proves(), progress: progress, extra: more}, tree)
-	if len(ask.Names) == 0 {
+		fresh: !ask.named() && more.proves(), progress: progress, extra: more}, tree)
+	if !ask.named() {
 		o.Notes, o.none = append(o.Notes, noRunner(none)...), none
 	}
 	return o, err
@@ -407,7 +407,7 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	case dry && (update || mutate):
 		return cli.Refuse(errid.CliUsage, "--dry-run runs nothing, so it does not go with --update or --mutate", Usage)
 	}
-	if update && len(ask.Names) == 0 {
+	if update && !ask.named() {
 		return cli.Refuse(errid.CliUsage, "--update with no test named", "se test --update <golden test>...")
 	}
 	changed, err := x.VCS.Changed("HEAD")
@@ -497,7 +497,7 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 		lines = append(lines, left)
 	}
 	var listed Checked
-	if len(ask.Names) == 0 && more.proves() {
+	if !ask.named() && more.proves() {
 		if listed, err = Checks(x, changed, WithChange); err != nil {
 			listed.Red = []cli.Note{{Cause: "cannot run the checks of the project (" + err.Error() + ")", Remedy: "correct " + ListPath}}
 		}
@@ -518,7 +518,7 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	var traced []string // last: the test command of the project gives results too
 	switch {
 	case !more.proves():
-	case len(ask.Names) > 0 && !ask.Every:
+	case ask.named() && !ask.Every:
 		traced = o.servedLines()
 	default:
 		if traced, err = traceLines(x); err != nil {
