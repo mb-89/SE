@@ -13,6 +13,7 @@
 | The listener of NATS | In the hub and in the module kit | `module.Listen` |
 | The findings of a module at the levels of the person | In the hub and in the tool files | `sdk.WriteFindings`, `sdk.FindingOf` |
 | Joining a hub and going on with the next one | In `open` and in `OpenSE` | `Bus.join` |
+| A bus with the hub off | In `OpenStatic` and in `OpenSE` | `OpenStatic` |
 | A watch of a value and one of a set | Two loops | `port.watch` |
 | The start of a hub that a module waits for | A flag and a channel | One context |
 

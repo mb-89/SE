@@ -8,6 +8,7 @@ package hub
 
 import (
 	"bytes"
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -253,9 +254,6 @@ func NewBus(conn Conn, clock sio.Clock, workspace string, c Contracts, o Options
 	return b.connect(conn)
 }
 
-// badWorkspace is the error of prepare for a workspace that is no subject part.
-type badWorkspace struct{ error }
-
 // prepare gives the bus of workspace with the names, the defaults and the wiring of the compiled contracts of c, not
 // yet connected. It refuses a wiring with a fault, then a workspace that is no subject part.
 func prepare(clock sio.Clock, workspace string, c Contracts, o Options) (*Bus, error) {
@@ -281,7 +279,7 @@ func prepare(clock sio.Clock, workspace string, c Contracts, o Options) (*Bus, e
 		}
 	}
 	if _, err := Subject(workspace, "a/b"); err != nil {
-		return nil, badWorkspace{err}
+		return nil, err
 	}
 	if o.Wait == 0 {
 		o.Wait = wait
@@ -994,25 +992,17 @@ func OpenSE(m Machine, clock sio.Clock, env map[string]string, top string, c Con
 	if !Off(env) && env[TokenEnv] == "" {
 		return open(m, clock, Workspace(top), top, c, o)
 	}
-	ws := env[WorkspaceEnv]
-	if ws == "" {
-		ws = Workspace(top)
-	}
-	b, err := prepare(clock, ws, c, o)
-	if bad := (badWorkspace{}); errors.As(err, &bad) {
-		return nil, refused(errid.HubWorkspaceInvalid, "the workspace in "+WorkspaceEnv+" is not a workspace: "+bad.Error(),
+	ws := cmp.Or(env[WorkspaceEnv], Workspace(top))
+	if _, err := Subject(ws, "a/b"); err != nil {
+		return nil, refused(errid.HubWorkspaceInvalid, "the workspace in "+WorkspaceEnv+" is not a workspace: "+err.Error(),
 			"se gives its programs the workspace name and its token", "start this program from se")
 	}
+	if Off(env) {
+		return OpenStatic(cmp.Or(o.Static, NewStatic(clock)), clock, ws, c, o)
+	}
+	b, err := prepare(clock, ws, c, o)
 	if err != nil {
 		return nil, err
-	}
-	if Off(env) {
-		r := o.Static
-		if r == nil {
-			r = NewStatic(clock)
-		}
-		b.off = true
-		return b.connect(r.Conn())
 	}
 	b.token = env[TokenEnv]
 	return b.join(m, func(until time.Time) (Conn, error) { return Join(m, clock, env, until) })
