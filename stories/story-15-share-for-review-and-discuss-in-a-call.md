@@ -83,4 +83,4 @@ yes to all three
 my last change breaks the build: go one step back
 # expect: the file is as it was before the change; nothing is pushed
 ```
-There is no `se undo`: Git has the state before (DEC-U83). For a project state that is broken or in conflict, SE recovers on your yes (F4.e, Story 9).
+Git has the state before (DEC-U83). For a project state that is broken or in conflict, SE recovers on your yes (F4.e, Story 9).
