@@ -24,11 +24,14 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/state"
+	"se/internal/testsel/breaks"
 	"se/internal/testsel/words"
 )
 
 const (
-	mutateDir = resultsDir + "breaks/"
+	// mutateVersion is part of the key of each kept try: a change of the breaks or of the driver makes it a new one.
+	mutateVersion = "mutate/4"
+	mutateDir     = resultsDir + "breaks/"
 	// mutateWork holds the files of the run that goes; a run that was stopped leaves them, and the next one takes them.
 	mutateWork = mutateDir + "work/"
 	mutateTree = mutateWork + "tree/" // the copy of the tree
@@ -77,7 +80,7 @@ type mutateKept struct {
 
 // Survivor is a break that no test sees. Reached is the number of tests that reach it.
 type Survivor struct {
-	Break
+	breaks.Break
 	Reached int
 }
 
@@ -247,18 +250,18 @@ func (w *mutateWorld) copyTree() error {
 }
 
 // chosen gives the breaks that the ask names; with no name, those in a function that differs from HEAD.
-func (w *mutateWorld) chosen(all []Break, files map[string][]byte, ask Ask) []Break {
+func (w *mutateWorld) chosen(all []breaks.Break, files map[string][]byte, ask Ask) []breaks.Break {
 	if len(ask.Names) > 0 || ask.Every {
-		return slices.DeleteFunc(slices.Clone(all), func(b Break) bool { return !ask.Wants(b.File + "::" + b.Func) })
+		return slices.DeleteFunc(slices.Clone(all), func(b breaks.Break) bool { return !ask.Wants(b.File + "::" + b.Func) })
 	}
 	touched := map[string]bool{}
 	for p, now := range files {
 		if slices.Contains(w.changed, p) {
 			before, _ := w.x.VCS.Show("HEAD", p) // a new file has none: all its functions are new
-			maps.Copy(touched, touchedFuncs(p, before, now))
+			maps.Copy(touched, breaks.Touched(p, before, now))
 		}
 	}
-	return slices.DeleteFunc(slices.Clone(all), func(b Break) bool { return !touched[b.File+"::"+b.Func] })
+	return slices.DeleteFunc(slices.Clone(all), func(b breaks.Break) bool { return !touched[b.File+"::"+b.Func] })
 }
 
 // breakPackage tries the chosen breaks of the package ip on the tests of each package that builds from it, the
@@ -273,7 +276,7 @@ func (w *mutateWorld) breakPackage(ip string, ask Ask, until time.Time, out *Mut
 		}
 		files[p] = b
 	}
-	all, _, err := breaksOf(files, nil)
+	all, _, err := breaks.Of(files, nil)
 	if err != nil {
 		return err
 	}
@@ -321,7 +324,7 @@ func (w *mutateWorld) breakPackage(ip string, ask Ask, until time.Time, out *Mut
 			out.Notes = append(out.Notes, cli.Note{Cause: "the breaks of " + ip + " not tried on the tests of " + u + ": " + err.Error(),
 				Remedy: "se test " + w.dirs[u] + ", then se test --mutate " + w.dirs[ip]})
 			for _, b := range todo {
-				later[b.n] = true
+				later[b.N] = true
 			}
 			continue
 		}
@@ -344,25 +347,25 @@ func (w *mutateWorld) breakPackage(ip string, ask Ask, until time.Time, out *Mut
 			out.Notes = append(out.Notes, cli.Note{Cause: fmt.Sprintf("%d %s of %s left out, for they do not pass with no break in a copy of the tree (it keeps no file modes): %s",
 				len(alone), plural(len(alone), "test"), u, words.Brief(alone)), Remedy: "se test " + w.dirs[u]})
 		}
-		todo = slices.DeleteFunc(todo, func(b Break) bool {
-			if slices.Contains(kept.Unbuilt, b.id) {
+		todo = slices.DeleteFunc(todo, func(b breaks.Break) bool {
+			if slices.Contains(kept.Unbuilt, b.ID) {
 				out.Unbuilt++
 				return true
 			}
-			caught, tried := kept.Tried[strconv.Itoa(b.n)]
+			caught, tried := kept.Tried[strconv.Itoa(b.N)]
 			if caught != "" {
 				out.Caught++
 				return true
 			}
-			later[b.n] = later[b.n] || !tried
+			later[b.N] = later[b.N] || !tried
 			return false
 		})
 	}
 	for _, b := range todo {
-		if later[b.n] {
+		if later[b.N] {
 			out.Later++
 		} else {
-			out.Survivors = append(out.Survivors, Survivor{b, reached[b.n]})
+			out.Survivors = append(out.Survivors, Survivor{b, reached[b.N]})
 			maps.Copy(out.NotAsked, notAsked)
 		}
 	}
@@ -371,7 +374,7 @@ func (w *mutateWorld) breakPackage(ip string, ask Ask, until time.Time, out *Mut
 
 // try runs the breaks todo of the package ip on the tests of the package u, but those with a kept try, and keeps what
 // it finds.
-func (w *mutateWorld) try(ip, u string, files map[string][]byte, all, todo []Break, until time.Time) (mutateKept, error) {
+func (w *mutateWorld) try(ip, u string, files map[string][]byte, all, todo []breaks.Break, until time.Time) (mutateKept, error) {
 	sum, _, err := goInputs(w.x, w.m, w.dirs[u], w.built[u], nil, nil)
 	if err != nil {
 		return mutateKept{}, err
@@ -396,15 +399,15 @@ func (w *mutateWorld) try(ip, u string, files map[string][]byte, all, todo []Bre
 	}
 	var numbers []int
 	for _, b := range todo {
-		n := strconv.Itoa(b.n)
-		if _, done := kept.Tried[n]; done || slices.Contains(kept.Unbuilt, b.id) {
+		n := strconv.Itoa(b.N)
+		if _, done := kept.Tried[n]; done || slices.Contains(kept.Unbuilt, b.ID) {
 			continue
 		}
-		if seen && !hit[b.n] { // no test of u reaches it
+		if seen && !hit[b.N] { // no test of u reaches it
 			kept.Tried[n] = ""
 			continue
 		}
-		numbers = append(numbers, b.n)
+		numbers = append(numbers, b.N)
 	}
 	if len(numbers) == 0 || !w.x.Clock.Now().Before(until) {
 		return kept, nil
@@ -431,7 +434,7 @@ func (w *mutateWorld) try(ip, u string, files map[string][]byte, all, todo []Bre
 // drive builds the tests of the package u with the breaks of the package ip in, and runs the driver with the plan, in a
 // fresh copy of the tree. A break that does not build is left out, and the build is tried again. The broken files lie
 // beside the copy (go's -overlay), so a test that reads the sources finds them as they are.
-func (w *mutateWorld) drive(ip, u string, files map[string][]byte, all []Break, unbuilt []string, plan mutatePlan) (
+func (w *mutateWorld) drive(ip, u string, files map[string][]byte, all []breaks.Break, unbuilt []string, plan mutatePlan) (
 	ran mutateRan, left []string, err error) {
 	if err := w.copyTree(); err != nil {
 		return ran, nil, err
@@ -445,7 +448,7 @@ func (w *mutateWorld) drive(ip, u string, files map[string][]byte, all []Break, 
 	}
 	name, first := "", w.tests[u][0].file
 	for p, b := range files {
-		if name, err = packageName(p, b); err != nil {
+		if name, err = breaks.PackageName(p, b); err != nil {
 			return ran, nil, err
 		}
 	}
@@ -453,7 +456,7 @@ func (w *mutateWorld) drive(ip, u string, files map[string][]byte, all []Break, 
 	if err != nil {
 		return ran, nil, err
 	}
-	testName, err := packageName(first, src)
+	testName, err := breaks.PackageName(first, src)
 	if err != nil {
 		return ran, nil, err
 	}
@@ -461,7 +464,7 @@ func (w *mutateWorld) drive(ip, u string, files map[string][]byte, all []Break, 
 	if err != nil {
 		return ran, nil, err
 	}
-	if err = errors.Join(put(switchFile(w.dirs[ip]), mutateSwitch(name, len(all))), put(driverFile(w.dirs[u]), mutateDriver(testName, text))); err != nil {
+	if err = errors.Join(put(breaks.SwitchFile(w.dirs[ip]), breaks.Switch(name, len(all))), put(breaks.DriverFile(w.dirs[u]), breaks.Driver(testName, text))); err != nil {
 		return ran, nil, err
 	}
 	leaveOut := map[string]bool{}
@@ -470,7 +473,7 @@ func (w *mutateWorld) drive(ip, u string, files map[string][]byte, all []Break, 
 	}
 	var r sio.Result
 	for range mutateRebuilds {
-		_, broken, err := breaksOf(files, leaveOut)
+		_, broken, err := breaks.Of(files, leaveOut)
 		if err != nil {
 			return ran, nil, err
 		}
@@ -485,7 +488,7 @@ func (w *mutateWorld) drive(ip, u string, files map[string][]byte, all []Break, 
 		if r, err = w.goTest(u); err != nil {
 			return ran, nil, err
 		}
-		if _, answer, ok := strings.Cut(r.Stdout, "\n"+mutateMark); ok {
+		if _, answer, ok := strings.Cut(r.Stdout, "\n"+breaks.Mark); ok {
 			answer, _, _ = strings.Cut(answer, "\n")
 			return ran, slices.Sorted(maps.Keys(leaveOut)), json.Unmarshal([]byte(answer), &ran)
 		}
@@ -518,20 +521,20 @@ func (w *mutateWorld) goTest(u string) (sio.Result, error) {
 		run = w.x.Programs.Run
 	}
 	return run("go", inModule(path.Join(mutateTree, w.m), []string{"test", "-overlay", w.root + "/" + mutateWork + "overlay.json",
-		"-vet=off", "-count=1", "-v", "-timeout=0", "-run", "^" + driverTest + "$", u}), "")
+		"-vet=off", "-count=1", "-v", "-timeout=0", "-run", "^" + breaks.DriverTest + "$", u}), "")
 }
 
 // buildError is a place that the compiler names.
 var buildError = regexp.MustCompile(`(?m)^(?:vet: )?(\S+\.go):(\d+):\d+: `)
 
 // unbuildable adds to leaveOut the breaks on the lines that the compiler names; false when there is no new one.
-func unbuildable(out string, all []Break, leaveOut map[string]bool) bool {
+func unbuildable(out string, all []breaks.Break, leaveOut map[string]bool) bool {
 	more := false
 	for _, m := range buildError.FindAllStringSubmatch(out, -1) {
 		line, _ := strconv.Atoi(m[2])
 		for _, b := range all {
-			if b.Line == line && path.Base(b.File) == path.Base(m[1]) && !leaveOut[b.id] {
-				leaveOut[b.id], more = true, true
+			if b.Line == line && path.Base(b.File) == path.Base(m[1]) && !leaveOut[b.ID] {
+				leaveOut[b.ID], more = true, true
 			}
 		}
 	}
@@ -599,7 +602,7 @@ func (o Mutation) lines() []string {
 				tests = fmt.Sprintf("%d tests get there, and all pass", s.Reached)
 			}
 			unseen = append(unseen, fmt.Sprintf("%s:%d %s: %s; %s", s.File, s.Line, s.Func, s.What, tests))
-		case s.id == s.File+" "+s.Func+" nothing 1":
+		case s.ID == s.File+" "+s.Func+" nothing 1":
 			called[at] = false
 			uncalled = append(uncalled, fmt.Sprintf("%s:%d %s: no test calls it", s.File, s.Line, s.Func))
 		default:
@@ -627,7 +630,7 @@ func (o Mutation) lines() []string {
 func unreachedLine(ss []Survivor) string {
 	lines := map[string][]string{}
 	for _, s := range ss {
-		kind := strings.Fields(strings.TrimPrefix(s.id, s.File+" "+s.Func+" "))[0]
+		kind := strings.Fields(strings.TrimPrefix(s.ID, s.File+" "+s.Func+" "))[0]
 		if l := strconv.Itoa(s.Line); !slices.Contains(lines[kind], l) {
 			lines[kind] = append(lines[kind], l)
 		}

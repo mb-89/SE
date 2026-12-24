@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"se/internal/checks"
 	sio "se/internal/io"
 	"se/internal/testsel/words"
 )
@@ -229,4 +230,42 @@ func askedFor(a Ask, lang string) ([]string, bool) {
 		}
 	}
 	return out, len(out) > 0
+}
+
+// Starts gives why se test cannot run the tests of the language in the project of x now; nil when it can. It asks the tool.
+func Starts(x sio.IO, lang string) error {
+	tree, err := checks.Tree(x.VCS)
+	if err != nil {
+		return err
+	}
+	if !slices.ContainsFunc(tree, func(p string) bool { return language(p) == lang && testFile(x, p) }) {
+		return errors.New("the project has no " + lang + " test that se test sees")
+	}
+	switch lang {
+	case "go":
+		mods, err := goModules(x, tree)
+		if err != nil {
+			return err
+		}
+		for _, m := range mods {
+			r, err := x.Programs.Run("go", inModule(m, goListArgs()), "")
+			if err := ended(r, err, "go list"); err != nil {
+				return err
+			}
+		}
+	case "python": // with --version twice pytest reads every option, starts no test and tells its plugins
+		return pytestStopped(x.Programs.Run("pytest", []string{"--testmon", "--version", "--version"}, ""))
+	case "javascript":
+		r, err := runJest(x, "--version")
+		return ended(r, err, "jest")
+	}
+	return nil
+}
+
+// ended is nil for a run that ended with 0, else its error or the first line it printed as an error of what.
+func ended(r sio.Result, err error, what string) error {
+	if err != nil || r.Exit == 0 {
+		return err
+	}
+	return fmt.Errorf("%s: %s", what, firstLine(r.Stderr))
 }

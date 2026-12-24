@@ -13,6 +13,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/testsel"
+	"se/internal/testsel/byhand"
 	"se/internal/testsel/words"
 )
 
@@ -191,9 +192,9 @@ func Calls() sio.Calls {
 }
 
 // ByHand gives why the test command match passes by hand in the project of x now, or "".
-func (Tests) ByHand(x sio.IO, match string) string { return testsel.ByHand(x, match) }
+func (Tests) ByHand(x sio.IO, match string) string { return byhand.Why(x, match) }
 
 // Instead gives the line of se test that does what the test command words does in the folder dir, or "".
 func (Tests) Instead(x sio.IO, dir string, words []string) string {
-	return testsel.Instead(x, dir, words)
+	return byhand.Instead(x, dir, words)
 }

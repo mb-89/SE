@@ -170,13 +170,13 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `testsel/background.go Start: p.Read` | no test waits | The runs in the background decide nothing: the push runs the tests itself. |
 | `testsel/background.go hash: b.x.Files.Read` | no test waits | The runs in the background decide nothing: the push runs the tests itself. |
 | `testsel/background.go open: goTests` | no test waits | The runs in the background decide nothing: the push runs the tests itself. |
-| `testsel/canrun.go CanRun: Get` | the default counts | It is asked for a test command by hand alone. |
-| `testsel/canrun.go CanRun: x.Files.Read` | the default counts | It is asked for a test command by hand alone. |
+| `testsel/byhand/byhand.go strict: Get` | the default counts | It is asked for a test command by hand alone. |
+| `testsel/byhand/byhand.go strict: x.Files.Read` | the default counts | It is asked for a test command by hand alone. |
 | `testsel/command.go RunCommand: x.Files.Read` | nothing wrong | The command runs again. |
 | `testsel/findings.go holdAll: ResultsFor` | no result is kept for this tree | The results are written anew. |
-| `testsel/flags.go stands: x.Files.List` | the word names no file | The word is a name then, and the run says that no test matches. |
-| `testsel/flags.go stands: x.Files.Read` | the word names no file | The word is a name then, and the run says that no test matches. |
-| `testsel/flags.go testNamed: x.Files.Read` | the word names no file | The word is a name then, and the run says that no test matches. |
+| `testsel/byhand/instead.go stands: x.Files.List` | the word names no file | The word is a name then, and the run says that no test matches. |
+| `testsel/byhand/instead.go stands: x.Files.Read` | the word names no file | The word is a name then, and the run says that no test matches. |
+| `testsel/byhand/instead.go testNamed: x.Files.Read` | the word names no file | The word is a name then, and the run says that no test matches. |
 | `testsel/flags.go with: x.Files.List` | the word names no file | The word is a name then, and the run says that no test matches. |
 | `testsel/golang.go below: f.List` | it is a file | The read of it fails then, and that error is told. |
 | `testsel/golang.go goModuleTests: goInputs` | nothing wrong | The result says nothing of the files then, so nothing is kept. |

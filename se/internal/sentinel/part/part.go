@@ -20,7 +20,14 @@ import (
 
 // Judge is the part that runs in a program of its own (module.yaml apart), so that no fault of another part holds it (PS3.7).
 func Judge(ts Tests) host.Part {
-	return func(h host.Host) (func(), error) { return judge(h, ts) }
+	return func(h host.Host) (func(), error) {
+		h.Each(func(top string, hb sio.Hub) func() {
+			project, _ := gate.Files(sentinel.ModuleName, h.Env, world.Disk(h.Memory, h.Env, top), h.Refused).Read(sio.ProjectFile) // none: SE's own
+			ms, _, _ := resolve.OfProject(world.Modules(h.Env), project)
+			return Start(h.Memory, h.Env, top, hb, ms, ts, h.Refused)
+		})
+		return func() {}, nil
+	}
 }
 
 // Tests is what the sentinel asks of the tests; the program hands it in (testsel/part.Tests).
@@ -29,15 +36,6 @@ type Tests interface {
 	ByHand(x sio.IO, match string) string
 	// Instead gives the line of se test that does what the test command words does in the folder dir; "" for none.
 	Instead(x sio.IO, dir string, words []string) string
-}
-
-func judge(h host.Host, ts Tests) (func(), error) {
-	h.Each(func(top string, hb sio.Hub) func() {
-		project, _ := gate.Files(sentinel.ModuleName, h.Env, world.Disk(h.Memory, h.Env, top), h.Refused).Read(sio.ProjectFile) // none: SE's own
-		ms, _, _ := resolve.OfProject(world.Modules(h.Env), project)
-		return Start(h.Memory, h.Env, top, hb, ms, ts, h.Refused)
-	})
-	return func() {}, nil
 }
 
 // Start starts the sentinel on the bus h of the workspace at top, as the module of the wiring, and gives its stop. A

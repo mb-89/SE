@@ -24,6 +24,7 @@ imports:
     - internal/agent/statusbar
     - internal/app
     - internal/cli
+    - internal/testsel/part
   items:
     - internal/sedoc
     - internal/vc
@@ -99,7 +100,6 @@ imports:
     - internal/sentinel/part
     - internal/settings
     - internal/state
-    - internal/testsel
     - internal/testsel/part
     - internal/toolfile
     - internal/vc

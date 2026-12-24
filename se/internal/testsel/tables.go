@@ -52,7 +52,7 @@ func (r reader) reads(test, table string) bool {
 	}
 	from := []string{file}
 	if language(file) == "go" { // the package shares its code
-		from = goFiles(r.x, dir)
+		from = GoFiles(r.x, dir)
 	}
 	for _, p := range from {
 		text, ok := r.texts[p]
@@ -73,8 +73,8 @@ func (r reader) reads(test, table string) bool {
 	return false
 }
 
-// goFiles gives the Go files of the folder.
-func goFiles(x sio.IO, dir string) []string {
+// GoFiles gives the Go files of the folder.
+func GoFiles(x sio.IO, dir string) []string {
 	names, _ := x.Files.List(dir)
 	var out []string
 	for _, n := range names {
