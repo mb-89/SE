@@ -1,6 +1,7 @@
 package vcs
 
 import (
+	"errors"
 	"fmt"
 	"regexp"
 	"slices"
@@ -9,9 +10,15 @@ import (
 	sio "se/internal/io"
 )
 
-// Search: see sio.VersionControl. One git log with --grep, which reads no tree.
+// Search: see sio.VersionControl. One git log with --grep, which reads no tree; any commit has the line "".
 func (r *Real) Search(ref, line string, most int) ([]sio.Commit, error) {
-	args := []string{"log", "--extended-regexp", "--grep=" + line, "--format=%x1e" + format, "-z"}
+	if _, err := r.tip(ref); errors.Is(err, errMissing) {
+		return nil, fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
+	}
+	args := []string{"log", "--format=%x1e" + format, "-z"}
+	if line != "" {
+		args = append(args, "--extended-regexp", "--grep="+line)
+	}
 	if most > 0 {
 		args = append(args, "-"+strconv.Itoa(most))
 	}

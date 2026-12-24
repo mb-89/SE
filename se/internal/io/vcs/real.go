@@ -16,7 +16,6 @@ import (
 	"regexp"
 	"slices"
 	"sort"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -363,9 +362,7 @@ func (r *Real) Log(ref string) ([]sio.Commit, error) { return r.LogSince(ref, ti
 
 // LogSince gives the commits of ref made at since or later (git log --since).
 func (r *Real) LogSince(ref string, since time.Time) ([]sio.Commit, error) {
-	if ref == "" {
-		ref = "HEAD"
-	}
+	ref = cmp.Or(ref, "HEAD")
 	args := []string{"log", "--format=%x1e" + format, "--raw", "--no-abbrev", "--no-renames", "-z"}
 	if !since.IsZero() {
 		args = append(args, "--since="+since.UTC().Format(time.RFC3339))
@@ -381,17 +378,8 @@ func (r *Real) LogSince(ref string, since time.Time) ([]sio.Commit, error) {
 	return cs, err
 }
 
-// Newest: see sio.VersionControl. One git log -<n>, which reads no tree.
-func (r *Real) Newest(ref string, n int) ([]sio.Commit, error) {
-	if _, err := r.tip(ref); errors.Is(err, errMissing) {
-		return nil, fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
-	}
-	cs, err := r.commits(ref, "log", "-"+strconv.Itoa(n), "--format=%x1e"+format, "-z")
-	if err != nil {
-		return nil, noCommit(ref, err)
-	}
-	return cs, nil
-}
+// Newest: see sio.VersionControl. It is a search for any line.
+func (r *Real) Newest(ref string, n int) ([]sio.Commit, error) { return r.Search(ref, "", max(n, 1)) }
 
 // commits gives the commits of ref that the git log command args names: each starts with \x1e, has the fields of format,
 // and then the names of its files, if the command asks for them.
@@ -473,9 +461,8 @@ func (r *Real) Meet(a, b string) (string, error) {
 
 // childOf says whether the commit id has the parent up, as the commit itself says. Where it does not read, nobody knows.
 func (r *Real) childOf(id, up string) bool {
-	_, _, b, err := r.ask("contents", id)
-	head, _, _ := strings.Cut(string(b), "\n\n")
-	return err == nil && slices.Contains(strings.Split(head, "\n"), "parent "+up)
+	o, err := r.stored(id)
+	return err == nil && slices.Contains(o.parents, up)
 }
 
 // bases gives the newest commits that all of ids go on from, the best one first; none where they share none. An answer is kept, so
@@ -607,66 +594,20 @@ func trailed(out, ref, key string) (cs []sio.Commit, from []string, err error) {
 	return cs, from, nil
 }
 
-// Head gives the newest commit of ref, with no file list: one git log -1 (VC1.5). While ref names the commit of the last
-// call, or a branch that is not there, no process starts.
+// Head gives the newest commit of ref, with no file list (VC1.5). A process starts only for a commit that Git alone can read, once.
 func (r *Real) Head(ref string) (sio.Commit, error) {
-	if ref == "" {
-		ref = "HEAD"
-	}
-	k := r.facts()
-	id, err := r.tip(ref)
-	if errors.Is(err, errMissing) {
-		return sio.Commit{}, fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
-	}
-	k.mu.Lock()
-	last, was := k.heads[ref]
-	k.mu.Unlock()
-	if err != nil && was {
-		id, err = r.id(ref)
-	}
+	ref = cmp.Or(ref, "HEAD")
+	id, err := r.Tip(ref)
 	if err == nil {
-		if last.ID == id {
-			return last, nil
-		}
-		return shared(r, "head "+id, func() (sio.Commit, error) {
-			c, ok := k.headOf(id)
-			if !ok {
-				return r.head(ref, id)
-			}
-			k.mu.Lock()
-			defer k.mu.Unlock()
-			k.heads[ref] = c
-			return c, nil
-		})
-	}
-	return r.head(ref, ref)
-}
-
-// Tip: see sio.VersionControl.
-func (r *Real) Tip(ref string) (string, error) {
-	if ref == "" {
-		ref = "HEAD"
-	}
-	id, err := r.id(ref)
-	if errors.Is(err, errMissing) || errors.Is(err, gitwords.ErrNoRepo) {
-		return "", fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
-	}
-	return id, err
-}
-
-// head asks git for the commit that at names, and keeps it for ref.
-func (r *Real) head(ref, at string) (sio.Commit, error) {
-	if isID(at) {
-		if o, err := r.object(at); err == nil && o.sure {
+		o, err := r.object(id)
+		if err == nil && o.sure {
 			o.Trailers = slices.Clone(o.Trailers)
-			k := r.facts()
-			k.mu.Lock()
-			defer k.mu.Unlock()
-			k.heads[ref] = o.Commit
 			return o.Commit, nil
 		}
+	} else if errors.Is(err, sio.ErrNotFound) {
+		return sio.Commit{}, err
 	}
-	out, err := r.said(at, []string{"log", "-1", "--format=" + format}, []string{"--"})
+	out, err := r.said(cmp.Or(id, ref), []string{"log", "-1", "--format=" + format}, []string{"--"})
 	if err != nil {
 		return sio.Commit{}, noCommit(ref, err)
 	}
@@ -676,12 +617,19 @@ func (r *Real) head(ref, at string) (sio.Commit, error) {
 	}
 	c, err := commitOf(f)
 	if err == nil {
-		k := r.facts()
-		k.mu.Lock()
-		defer k.mu.Unlock()
-		k.heads[ref] = c
+		r.facts().keep(c.ID, object{Commit: c, sure: true})
 	}
 	return c, err
+}
+
+// Tip: see sio.VersionControl.
+func (r *Real) Tip(ref string) (string, error) {
+	ref = cmp.Or(ref, "HEAD")
+	id, err := r.id(ref)
+	if errors.Is(err, errMissing) || errors.Is(err, gitwords.ErrNoRepo) {
+		return "", fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
+	}
+	return id, err
 }
 
 // noCommit gives ErrNotFound for the error of a git log that says that ref has no commit; any other error stays.
@@ -771,37 +719,34 @@ func (r *Real) Changed(base string) ([]string, error) {
 	if err != nil {
 		return nil, err // git diff itself would compare two files, with no repository
 	}
+	between := func(ref string) ([]string, error) {
+		d, err := r.said(ref, []string{"diff", "--name-only", "--no-renames", "-z"}, r.all())
+		return names(d), err
+	}
 	if from, to, ok := strings.Cut(base, ".."); ok {
 		if r.sameTree(from, to) { // such as a merge and the work that it merged
 			return nil, nil
 		}
-		d, err := r.said(base, []string{"diff", "--name-only", "--no-renames", "-z"}, r.all())
-		return names(d), err
+		return between(base)
 	}
-	u, free := []string(nil), errAsk
-	if head, no := r.tip("HEAD"); no == nil {
-		n, err := r.look(index) // several parts ask this at the same time
-		switch {
-		case errors.Is(err, ErrLate):
-			return nil, err
-		case err == nil && n.sure && r.isHead(base):
-			out := slices.Concat(n.changed, n.untracked)
-			sort.Strings(out)
-			return slices.Compact(out), nil
-		case err == nil && n.sure && len(n.changed)+len(n.untracked) == 0:
-			// The tree is as in HEAD, so the two commits say it, and what git says of them is kept (said).
-			d, err := r.said(base+".."+head, []string{"diff", "--name-only", "--no-renames", "-z"}, r.all())
-			if now, no := r.tip("HEAD"); err == nil && no == nil && now == head { // else HEAD moved meanwhile
-				out := names(d)
-				sort.Strings(out)
-				return slices.Compact(out), nil
-			}
+	head, _ := r.tip("HEAD")
+	n, seen, err := r.glimpse() // several parts ask this at the same time
+	switch {
+	case err != nil:
+		return nil, err
+	case n.sure && r.isHead(base):
+		return sorted(n.changed, n.untracked), nil
+	case n.sure && len(n.changed)+len(n.untracked) == 0:
+		// The tree is as in HEAD, so the two commits say it, and what git says of them is kept (said).
+		d, err := between(base + ".." + head)
+		if now, no := r.tip("HEAD"); err == nil && no == nil && now == head { // else HEAD moved meanwhile
+			return sorted(d), nil
 		}
-		u, free = n.untracked, err
 	}
 	// A new file goes from the untracked ones to the index and to HEAD, and somebody can add it between two starts of git. SE
 	// asks in the same order: the untracked files, then the index, and Files after Changed. So no list misses it.
-	if free != nil {
+	u := n.untracked
+	if !seen {
 		if u, err = r.Untracked(); err != nil {
 			return nil, err
 		}
@@ -829,9 +774,12 @@ func (r *Real) Changed(base string) ([]string, error) {
 			}
 		} // a file that git cannot read counts as changed
 	}
-	out := append(d, u...)
-	sort.Strings(out)
-	return slices.Compact(out), nil
+	return sorted(d, u), nil
+}
+
+// sorted gives the paths of the lists as one, each once.
+func sorted(lists ...[]string) []string {
+	return slices.Compact(slices.Sorted(slices.Values(slices.Concat(lists...))))
 }
 
 // Tags: an annotated tag names the commit it points to (%(*objectname)), a lightweight one its own object.
@@ -875,12 +823,8 @@ func (r *Real) Untracked() ([]string, error) {
 }
 
 func (r *Real) Staged() ([]string, error) {
-	index, err := r.index()
-	if err != nil {
-		return nil, err // git diff itself would read its arguments as files, with no repository
-	}
-	if n, err := r.look(index); err == nil && n.sure || errors.Is(err, ErrLate) {
-		return n.staged, err
+	if t, _, err := r.glimpse(); err != nil || t.sure {
+		return t.staged, err
 	}
 	d, err := r.git("", append([]string{"diff", "--cached", "--name-only", "--no-renames", "-z"}, r.all()...)...)
 	return names(d), err
@@ -939,15 +883,24 @@ func (r *Real) Shallow() (bool, error) {
 // Cut: see sio.VersionControl. Git keeps the commits at which the history is cut in the file shallow: in a linked
 // worktree, of the main repository.
 func (r *Real) Cut() (string, error) {
-	h, err := r.where()
-	if err != nil {
+	b, err := r.shallow()
+	if len(b) == 0 {
 		return "", err
 	}
-	b, err := r.read(filepath.Join(h.common, "shallow"))
-	if errors.Is(err, os.ErrNotExist) || err == nil && len(b) == 0 {
-		return "", nil
-	}
 	return fmt.Sprintf("%x", sha256.Sum256(b)), err
+}
+
+// shallow gives that file; nothing for a whole repository.
+func (r *Real) shallow() ([]byte, error) {
+	h, err := r.where()
+	if err != nil {
+		return nil, err
+	}
+	b, err := r.read(filepath.Join(h.common, "shallow"))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	return b, err
 }
 
 // seen gives a mark of what makes Git show another history than its commits tell: where a shallow clone is cut, the objects
@@ -1251,7 +1204,7 @@ func (r *Real) FastForward(branch, id string) error {
 	case old == id: // it is there
 		return nil
 	}
-	if !r.parent(old, id) { // the merge of a push has the old commit as a parent
+	if !r.childOf(id, old) { // the merge of a push has the old commit as a parent
 		_, err = r.git("", "merge-base", "--is-ancestor", old, id)
 	} else {
 		err = nil

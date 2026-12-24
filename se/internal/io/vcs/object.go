@@ -18,8 +18,10 @@ const objectsMost = 20000
 
 // object is a commit as Git stores it.
 type object struct {
-	sio.Commit      // with no files
-	sure       bool // its trailers are read as git reads them
+	sio.Commit // with no files
+	tree       string
+	parents    []string
+	sure       bool // git reads it in the same way
 }
 
 // object gives the commit id. What it says never changes, so each is read once in a process.
@@ -31,46 +33,54 @@ func (r *Real) object(id string) (object, error) {
 	if ok {
 		return o, nil
 	}
+	o, err := r.stored(id)
+	if err == nil {
+		k.keep(id, o)
+	}
+	return o, err
+}
+
+func (f *facts) keep(id string, o object) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.objects == nil || len(f.objects) > objectsMost {
+		f.objects = map[string]object{}
+	}
+	f.objects[id] = o
+}
+
+// stored asks the kept process for the commit id: what git shows in its place (git replace) can change its files and its parents.
+func (r *Real) stored(id string) (object, error) {
 	_, typ, b, err := r.ask("contents", id)
+	if err == nil && typ != "commit" {
+		err = errAsk
+	}
 	if err != nil {
 		return object{}, err
 	}
-	if typ != "commit" {
-		return object{}, errAsk
-	}
-	if o, err = objectOf(id, string(b)); err != nil {
-		return object{}, err
-	}
-	k.mu.Lock()
-	defer k.mu.Unlock()
-	if k.objects == nil || len(k.objects) > objectsMost {
-		k.objects = map[string]object{}
-	}
-	k.objects[id] = o
-	return o, nil
+	return objectOf(id, string(b)), nil
 }
 
 // objectOf reads the text of a commit: its headers, a blank line and the message.
-func objectOf(id, text string) (object, error) {
+func objectOf(id, text string) object {
 	head, message, _ := strings.Cut(text, "\n\n")
-	o := object{Commit: sio.Commit{ID: id, Message: strings.TrimSpace(message)}, sure: true}
+	o := object{Commit: sio.Commit{ID: id, Message: strings.TrimSpace(message)}}
+	o.Trailers, o.sure = plainTrailers(message)
 	for _, l := range strings.Split(head, "\n") {
 		name, value, _ := strings.Cut(l, " ")
 		switch name {
+		case "tree":
+			o.tree = value
+		case "parent":
+			o.parents = append(o.parents, value)
 		case "encoding":
-			return o, errAsk // git writes the message in another one
+			o.sure = false // git writes the message in another one
 		case "author":
-			var err error
-			if o.Author, o.Date, err = signed(value); err != nil {
-				return o, err
-			}
+			o.Author, o.Date, _ = signed(value)
 		}
 	}
-	if o.Date.IsZero() {
-		return o, errAsk
-	}
-	o.Trailers, o.sure = plainTrailers(message)
-	return o, nil
+	o.sure = o.sure && !o.Date.IsZero()
+	return o
 }
 
 // signed reads "<name> <<mail>> <seconds> <zone>".

@@ -10,7 +10,6 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/files"
-	"se/internal/io/files/owns"
 )
 
 // This file shares what git said of a repository between the parts of one process: each has a Real of its own, and each
@@ -24,17 +23,16 @@ type facts struct {
 	seen    time.Time     // when the folder of home was looked at last
 	disk    *files.Memory // git's own files, as SE read them last. The memory of the project keeps none of .git
 	config  config
-	objects map[string]object     // the commits that the kept process gave, by their IDs
-	heads   map[string]sio.Commit // the commit that Head gave last for a ref
-	told    []answer              // the last answers of history, the newest last
-	asks    map[string]*ask       // what a part asks git now
-	files   map[string]listed     // what Files gave last, by the part of a tree that it read and the local paths that it leaves out
-	looks   map[string]*looking   // the looks at the working tree, by the paths that they leave out
-	last    map[string]*seenTree  // the last look of each kind (follow.go)
-	watch   *follower             // the watcher of the working tree; nil: none
+	objects map[string]object    // the commits that git gave, by their IDs
+	told    []answer             // the last answers of history, the newest last
+	asks    map[string]*ask      // what a part asks git now
+	files   map[string]listed    // what Files read last, by the part of a tree, "" for a whole one
+	looks   map[string]*looking  // the looks at the working tree, by the paths that they leave out
+	last    map[string]*seenTree // the last look of each kind (follow.go)
+	watch   *follower            // the watcher of the working tree; nil: none
 }
 
-// listed are the files of the commit id, or of a part of it, as Files gave them last. err says that it has no such part.
+// listed are the files of the commit id, or of a part of it, as Files read them last. err says that it has no such part.
 type listed struct {
 	id    string
 	files []string
@@ -67,7 +65,7 @@ func (r *Real) facts() *facts {
 }
 
 func newFacts() *facts {
-	return &facts{disk: files.NewMemory(), heads: map[string]sio.Commit{}, asks: map[string]*ask{}, files: map[string]listed{}, looks: map[string]*looking{}, last: map[string]*seenTree{}}
+	return &facts{disk: files.NewMemory(), asks: map[string]*ask{}, files: map[string]listed{}, looks: map[string]*looking{}, last: map[string]*seenTree{}}
 }
 
 // place names the repository of r in a Memory: its folder, and the variables that can change what git says.
@@ -82,17 +80,10 @@ func shared[T any](r *Real, what string, fn func() (T, error)) (T, error) {
 	f.mu.Lock()
 	if other := f.asks[what]; other != nil {
 		f.mu.Unlock()
-		if r.Hurry {
-			return fn()
-		}
-		late := time.NewTimer(patience)
-		defer late.Stop()
-		select {
-		case <-other.done:
-			if said, ok := other.said.(T); ok && other.err == nil {
+		if !r.Hurry {
+			if said, ok := answerOf[T](other, patience); ok {
 				return said, nil
 			}
-		case <-late.C:
 		}
 		return fn()
 	}
@@ -108,6 +99,19 @@ func shared[T any](r *Real, what string, fn func() (T, error)) (T, error) {
 	said, err := fn()
 	mine.said, mine.err = said, err
 	return said, err
+}
+
+// answerOf waits for the answer that another part asks for, but no longer than limit; false for none, and for an error.
+func answerOf[T any](a *ask, limit time.Duration) (said T, ok bool) {
+	late := time.NewTimer(limit)
+	defer late.Stop()
+	select {
+	case <-a.done:
+		said, ok = a.said.(T)
+		return said, ok && a.err == nil
+	case <-late.C:
+		return said, false
+	}
 }
 
 // In is At with the memory of the process: it asks git nothing where a part of the process knows the folder. It waits for
@@ -133,56 +137,23 @@ func In(mem *files.Memory, dir string) *Real {
 	return top
 }
 
-// headOf gives the commit id when Head gave it before, for any ref.
-func (f *facts) headOf(id string) (sio.Commit, bool) {
+// filesOf gives what Files read last for asked, "" for a whole commit, when that was the commit id. A list of the whole
+// commit tells of the path below, too.
+func (f *facts) filesOf(id, asked, below string) ([]string, error, bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	for _, c := range f.heads {
-		if c.ID == id {
-			return c, true
-		}
+	if l := f.files[asked]; l.id == id {
+		return slices.Clone(l.files), l.err, true
 	}
-	return sio.Commit{}, false
-}
-
-// filesOf gives what Files gave last for asked, "" for a whole commit, when that was the commit id. A list of the whole
-// commit tells of the path below, too, when it leaves out nothing there.
-func (f *facts) filesOf(id, asked, below string, local []string) (listed, bool) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if l := f.files[listKey(asked, local)]; l.id == id {
-		return listed{id, slices.Clone(l.files), l.err}, true
+	whole := f.files[""]
+	if asked == "" || whole.id != id {
+		return nil, nil, false
 	}
-	for key, l := range f.files {
-		whole, ok := strings.CutPrefix(key, listKey("", nil))
-		if !ok || asked == "" || l.id != id || len(local) > 0 || len(about(strings.Split(whole, "\x00"), below)) > 0 {
-			continue
-		}
-		fs := slices.DeleteFunc(slices.Clone(l.files), func(p string) bool { return p != below && !strings.HasPrefix(p, below+"/") })
-		if len(fs) == 0 {
-			return listed{id, nil, fmt.Errorf("%s: %w", asked, sio.ErrNotFound)}, true
-		}
-		return listed{id, fs, nil}, true
+	fs := slices.DeleteFunc(slices.Clone(whole.files), func(p string) bool { return p != below && !strings.HasPrefix(p, below+"/") })
+	if len(fs) == 0 {
+		return nil, fmt.Errorf("%s: %w", asked, sio.ErrNotFound), true
 	}
-	return listed{}, false
-}
-
-func (f *facts) keepFiles(asked string, local []string, l listed) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	l.files = slices.Clone(l.files)
-	f.files[listKey(asked, local)] = l
-}
-
-func listKey(asked string, local []string) string {
-	return asked + "\x00" + strings.Join(local, "\x00")
-}
-
-// about gives those of the local paths that hold the path below or are in it.
-func about(local []string, below string) []string {
-	return slices.DeleteFunc(slices.Clone(local), func(p string) bool {
-		return !owns.IsLocal([]string{p}, below) && !strings.HasPrefix(p, below+"/")
-	})
+	return fs, nil, true
 }
 
 // tree is how the working tree is: the paths that Git tracks and that differ from the commit HEAD, and those that it does
@@ -200,7 +171,7 @@ func (t tree) clone() tree {
 
 // looking are the looks of the parts of a process at one working tree: the one that runs, and the one after it.
 type looking struct {
-	runs chan struct{} // closed when the look that runs is over; nil: none runs
+	runs chan struct{} // full while a look runs
 	next *ask          // the look that starts then; nil: nobody waits for one
 }
 
@@ -231,60 +202,66 @@ func (r *Real) look(index string) (tree, error) {
 	f.mu.Lock()
 	l := f.looks[what]
 	if l == nil {
-		l = &looking{}
+		l = &looking{runs: make(chan struct{}, 1)}
 		f.looks[what] = l
 	}
-	if l.runs != nil && l.next != nil {
-		mine := l.next
+	if other := l.next; other != nil {
 		f.mu.Unlock()
-		late := time.NewTimer(2 * patience)
-		defer late.Stop()
-		select {
-		case <-mine.done:
-			if t, ok := mine.said.(tree); ok && mine.err == nil {
-				return t.clone(), nil
-			}
-		case <-late.C:
+		if t, ok := answerOf[tree](other, 2*patience); ok {
+			return t.clone(), nil
 		}
 		return alone()
 	}
-	var mine *ask
-	if l.runs != nil {
-		mine = &ask{done: make(chan struct{}), err: errAsk}
-		l.next = mine
-		runs := l.runs
-		f.mu.Unlock()
+	mine := &ask{done: make(chan struct{}), err: errAsk}
+	l.next = mine
+	runs := l.runs
+	f.mu.Unlock()
+	waited := false
+	select {
+	case runs <- struct{}{}:
+	default:
+		waited = true
 		late := time.NewTimer(patience)
 		select {
-		case <-runs:
-		case <-late.C:
+		case runs <- struct{}{}:
+		case <-late.C: // the look that hangs holds nobody after this one
+			runs = make(chan struct{}, 1)
+			runs <- struct{}{}
 		}
 		late.Stop()
-		f.mu.Lock()
-		l.next = nil // who comes from here on may have seen an edit that this look misses
 	}
-	runs := make(chan struct{})
-	l.runs = runs
+	f.mu.Lock()
+	l.runs, l.next = runs, nil // who comes from here on may have seen an edit that this look misses
 	f.mu.Unlock()
 	t, ok := tree{}, false
 	var err error
-	if mine != nil { // it waited for a look: often that one is good for it
+	if waited { // often the look that it waited for is good for it
 		t, ok = r.again(index, what)
 	}
 	if !ok {
 		t, err = alone()
 	}
-	f.mu.Lock()
-	if l.runs == runs { // else a look that did not wait took the place
-		l.runs = nil
-	}
-	f.mu.Unlock()
-	close(runs)
-	if mine != nil {
-		mine.said, mine.err = t.clone(), err
-		close(mine.done)
-	}
+	<-runs
+	mine.said, mine.err = t.clone(), err
+	close(mine.done)
 	return t, err
+}
+
+// glimpse gives how the working tree is now where git status tells it in one start: seen says that it did, and sure in t whether
+// that is all. An error is no answer at all.
+func (r *Real) glimpse() (t tree, seen bool, err error) {
+	index, err := r.index()
+	if err != nil {
+		return t, false, err // git diff itself would read its arguments as files, with no repository
+	}
+	if _, no := r.tip("HEAD"); no != nil {
+		return t, false, nil
+	}
+	t, err = r.look(index)
+	if errors.Is(err, ErrLate) {
+		return t, false, err
+	}
+	return t, err == nil, nil
 }
 
 // now looks at the working tree with one start of git.
@@ -338,15 +315,8 @@ func (r *Real) isHead(base string) bool {
 
 // Uncommitted: see sio.VersionControl.
 func (r *Real) Uncommitted() (untracked, changed []string, err error) {
-	index, err := r.index()
-	if err != nil {
-		return nil, nil, err
-	}
-	if r.isHead("HEAD") {
-		n, err := r.look(index)
-		if err == nil && n.sure || errors.Is(err, ErrLate) {
-			return n.untracked, n.changed, err
-		}
+	if t, _, err := r.glimpse(); err != nil || t.sure {
+		return t.untracked, t.changed, err
 	}
 	if untracked, err = r.Untracked(); err != nil {
 		return nil, nil, err
@@ -357,14 +327,4 @@ func (r *Real) Uncommitted() (untracked, changed []string, err error) {
 	}
 	changed, err = r.Changed("HEAD")
 	return untracked, slices.DeleteFunc(changed, func(p string) bool { return slices.Contains(untracked, p) }), err
-}
-
-// parent says whether the commit id names old as a parent of it.
-func (r *Real) parent(old, id string) bool {
-	_, typ, b, err := r.ask("contents", id)
-	if err != nil || typ != "commit" {
-		return false
-	}
-	head, _, _ := strings.Cut(string(b), "\n\n")
-	return slices.Contains(strings.Split(head, "\n"), "parent "+old)
 }

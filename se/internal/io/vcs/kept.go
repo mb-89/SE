@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -286,21 +287,30 @@ func (r *Real) show(ref, p string) ([]byte, error) {
 // Files: see sio.VersionControl. It walks the tree of ref, or of a part of it, through the kept process; a submodule is listed as a
 // path, as `git ls-tree -r` lists it. The list of the last commit is kept, and for a part of a tree the last list of each
 // ref: no process starts for it again.
-func (r *Real) Files(ref string) (out []string, err error) {
+func (r *Real) Files(ref string) ([]string, error) {
+	out, err := r.filesAt(ref)
+	return slices.DeleteFunc(out, func(p string) bool { return owns.IsLocal(r.Local, p) }), err
+}
+
+// filesAt is Files with the local paths.
+func (r *Real) filesAt(ref string) (out []string, err error) {
 	name, below, part := strings.Cut(ref, ":")
 	below = path.Clean(below)
 	part = part && below != "."
-	asked, local := "", r.Local
+	asked := ""
 	if part {
-		asked, local = ref, about(local, below)
+		asked = ref
 	}
 	if id, no := r.tip(name); no == nil {
-		if l, ok := r.facts().filesOf(id, asked, below, local); ok {
-			return l.files, l.err
+		k := r.facts()
+		if fs, err, ok := k.filesOf(id, asked, below); ok {
+			return fs, err
 		}
 		defer func() {
 			if err == nil || errors.Is(err, sio.ErrNotFound) {
-				r.facts().keepFiles(asked, local, listed{id, out, err})
+				k.mu.Lock()
+				defer k.mu.Unlock()
+				k.files[asked] = listed{id, slices.Clone(out), err}
 			}
 		}()
 		name = id
@@ -333,9 +343,7 @@ func (r *Real) Files(ref string) (out []string, err error) {
 				}
 				continue
 			}
-			if p := prefix + name; !owns.IsLocal(r.Local, p) {
-				out = append(out, p)
-			}
+			out = append(out, prefix+name)
 		}
 		return nil
 	}

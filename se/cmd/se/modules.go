@@ -43,7 +43,9 @@ func hostParts(door *localdoor.Socket) map[string]host.Part {
 }
 
 // workGit opens the Git of the workspace at top for the work, which asks it for its merges.
-func workGit(mem *files.Memory, top string) sio.VersionControl { return &vcs.Real{Dir: top, Memory: mem} }
+func workGit(mem *files.Memory, top string) sio.VersionControl {
+	return &vcs.Real{Dir: top, Memory: mem}
+}
 
 // merges says for the work whether a se push has the tree of the project with the files f and the Git g.
 func merges(f sio.Files, g sio.VersionControl) work.Merges { return &state.Merges{Files: f, Git: g} }
