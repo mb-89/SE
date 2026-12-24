@@ -18,13 +18,13 @@ import (
 
 // This file tells what stood in the project at the last push. A new rule finds faults in work that nobody touched: an old
 // place is a warning, a new or changed one is an error. Git tells it, so nobody keeps a list, and the number of the old places
-// can only fall. A rule takes part by its field places.
+// can only fall. A rule takes part by its field place.
 
 // old says of each finding of the rule r in the file p whether the project had its place at the last push. nil: the rule asks
 // no such thing, or its level in force stops no push. A place that moved to another file is old while the changed files hold no
 // more of its kind than they did.
 func (t *checkRun) old(r rule, severity, p string, b []byte, found []store.Finding) []bool {
-	if r.places == nil || len(found) == 0 || !stops(severity) {
+	if r.place == nil || len(found) == 0 || !stops(severity) {
 		return nil
 	}
 	t.Rests.Git = true
@@ -42,15 +42,16 @@ func (t *checkRun) old(r rule, severity, p string, b []byte, found []store.Findi
 			unread = unread || run == t && !errors.Is(err, sio.ErrNotFound)
 			return
 		}
-		for _, k := range r.places(run, p, b, r.find(run.X, run, p, b)) {
-			n[k] += by
+		for _, f := range r.find(run.X, run, p, b) {
+			n[r.place(b, f)] += by
 		}
 	}
 	here := map[string]int{}
 	count(was, p, 1, here)
 	var more map[string]int // what the changed files hold now and did not hold then
 	out := make([]bool, len(found))
-	for i, k := range r.places(t, p, b, found) {
+	for i, f := range found {
+		k := r.place(b, f)
 		if here[k] > 0 {
 			here[k]--
 			out[i] = true
@@ -72,46 +73,25 @@ func (t *checkRun) old(r rule, severity, p string, b []byte, found []store.Findi
 
 var number = regexp.MustCompile(`\d+`)
 
-// byText are the places of a rule whose finding is about one line: the text of the line, and the cause without its numbers, for
+// byText is the place of a rule whose finding is about one line: the text of the line, and the cause without its numbers, for
 // a cause can name another line.
-func byText(_ *checkRun, _ string, b []byte, found []store.Finding) []string {
-	lines := strings.Split(string(b), "\n")
-	out := make([]string, len(found))
-	for i, f := range found {
-		if f.Line > 0 && f.Line <= len(lines) {
-			out[i] = strings.Join(strings.Fields(lines[f.Line-1]), " ")
-		}
-		out[i] += "\x00" + number.ReplaceAllString(f.Cause, "#")
+func byText(b []byte, f store.Finding) string {
+	text := ""
+	if lines := strings.Split(string(b), "\n"); f.Line > 0 && f.Line <= len(lines) {
+		text = strings.Join(strings.Fields(lines[f.Line-1]), " ")
 	}
-	return out
+	return text + "\x00" + number.ReplaceAllString(f.Cause, "#")
 }
 
-// byCause are the places of a rule whose cause names the thing itself, such as an entry of a contract.
-func byCause(_ *checkRun, _ string, _ []byte, found []store.Finding) []string {
-	out := make([]string, len(found))
-	for i, f := range found {
-		out[i] = f.Cause
-	}
-	return out
-}
+// byCause is the place of a rule whose cause names the thing itself, such as an entry of a contract.
+func byCause(_ []byte, f store.Finding) string { return f.Cause }
 
-// byFile is the place of a rule about a whole file: each change of the file makes a new one.
-func byFile(_ *checkRun, _ string, b []byte, found []store.Finding) []string {
-	out := byCause(nil, "", nil, found)
-	for i := range out {
-		out[i] += "\x00" + keep.LF(string(b)) // Git gives the line ends of the system to each checkout
-	}
-	return out
-}
+// byFile is the place of a rule about a whole file: each change of the file makes a new one. Git gives the line ends of the system to
+// each checkout.
+func byFile(b []byte, f store.Finding) string { return f.Cause + "\x00" + keep.LF(string(b)) }
 
 // byItem is the place of a rule about the item in the file: its ID. The cause can name another file, which can move.
-func byItem(_ *checkRun, _ string, b []byte, found []store.Finding) []string {
-	out := make([]string, len(found))
-	for i := range out {
-		out[i] = vc.NormalID(vc.ItemID(b))
-	}
-	return out
-}
+func byItem(b []byte, _ store.Finding) string { return vc.NormalID(vc.ItemID(b)) }
 
 // before gives the files of the project as they were at the commit rev.
 type before struct {

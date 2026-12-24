@@ -548,41 +548,40 @@ type rule struct {
 	reads func(p string) bool
 	find  func(x sio.IO, t *checkRun, p string, b []byte) []store.Finding
 	tree  bool // it asks the item index, or reads the tree
-	whole bool // it reads other files of the project too: it runs with a check of the whole tree only, and its findings stay else
-	// places says what each finding of find is about, in the same order: the place without its line. What stood in the project
+	// place says what the finding f of find in the text b is about: the place without its line. What stood in the project
 	// at the last push is a warning then, and what is new or changed has the level of the rule (olds.go). A rule that comes
 	// into a project with work in it has it: else its first push stops for what nobody touched. nil: each finding has the
 	// level of the rule.
-	places func(t *checkRun, p string, b []byte, found []store.Finding) []string
-	late   bool // it needs another module, or looks at the commit: it cannot look before the write
+	place func(b []byte, f store.Finding) string
+	late  bool // it needs another module, or looks at the commit: it cannot look before the write
 }
 
 // before says whether the rule can look at a text before it is written.
-func (r rule) before() bool { return !r.tree && !r.whole && !r.late }
+func (r rule) before() bool { return !r.tree && !r.late }
 
 // fileRules are the rules that read one file: the checks built so far.
 func fileRules(formats map[string]string) []rule {
 	contracts := func(p string) bool { return path.Base(p) == "contracts.json" }
 	md := func(p string) bool { return path.Ext(p) == ".md" }
 	return []rule{
-		{id: string(errid.ContractUnused), reads: contracts, find: noUsers, places: byCause},
+		{id: string(errid.ContractUnused), reads: contracts, find: noUsers, place: byCause},
 		{id: string(errid.FormatMissing), reads: func(p string) bool { return formatOf(formats, p) != "" },
-			find: func(_ sio.IO, _ *checkRun, p string, b []byte) []store.Finding { return noFormat(formats, p, b) }, places: byCause},
-		{id: string(errid.FileForm), reads: isText, find: otherForm, places: byFile},
-		{id: string(errid.LanguageNew), reads: func(p string) bool { return len(languagesOf(p)) > 0 }, find: newLanguage, places: byFile},
+			find: func(_ sio.IO, _ *checkRun, p string, b []byte) []store.Finding { return noFormat(formats, p, b) }, place: byCause},
+		{id: string(errid.FileForm), reads: isText, find: otherForm, place: byFile},
+		{id: string(errid.LanguageNew), reads: func(p string) bool { return len(languagesOf(p)) > 0 }, find: newLanguage, place: byFile},
 		{id: string(errid.ReleaseRecordForm), reads: func(p string) bool { return strings.HasPrefix(p, ".se/releases/") },
-			find: func(_ sio.IO, _ *checkRun, p string, b []byte) []store.Finding { return ReleaseProblems(p, b) }, places: byCause},
-		{id: string(errid.StoredEntry), reads: isEntry, find: wrongEntry, places: byCause},
+			find: func(_ sio.IO, _ *checkRun, p string, b []byte) []store.Finding { return ReleaseProblems(p, b) }, place: byCause},
+		{id: string(errid.StoredEntry), reads: isEntry, find: wrongEntry, place: byCause},
 		{id: string(errid.LinkBroken), reads: md, find: brokenLinks},
 		{id: string(errid.StepHeading), reads: md, find: templateGap},
-		{id: string(errid.ProcessModel), reads: isModel, find: modelFault, places: byCause, late: true},
-		{id: string(errid.ModuleBlock), reads: testfile.Code, find: blockUse, places: byText},
-		{id: string(errid.TestRealOld), reads: testfile.Code, find: staleSuite, places: byFile, late: true},
+		{id: string(errid.ProcessModel), reads: isModel, find: modelFault, place: byCause, late: true},
+		{id: string(errid.ModuleBlock), reads: testfile.Code, find: blockUse, place: byText},
+		{id: string(errid.TestRealOld), reads: testfile.Code, find: staleSuite, place: byFile, late: true},
 		{id: string(errid.TraceNothing), reads: func(p string) bool { return md(p) || testfile.Code(p) }, find: untraced, tree: true},
-		{id: string(errid.TestMissing), reads: contracts, find: untested, tree: true, places: byCause},
-		{id: string(errid.IdTwice), reads: md, find: duplicateID, tree: true, places: byItem},
+		{id: string(errid.TestMissing), reads: contracts, find: untested, tree: true, place: byCause},
+		{id: string(errid.IdTwice), reads: md, find: duplicateID, tree: true, place: byItem},
 		{id: string(errid.IdByHand), reads: md, find: notTaken, tree: true},
-		{id: string(errid.RetroTracked), reads: retro.IsFile, find: aRetro, places: byCause, late: true},
+		{id: string(errid.RetroTracked), reads: retro.IsFile, find: aRetro, place: byCause, late: true},
 		{id: ExampleRule, reads: md, find: noExample},
 		{id: issuerefs.Defers, reads: md, find: issueRefs(issuerefs.Defers)},
 		{id: issuerefs.Bare, reads: md, find: issueRefs(issuerefs.Bare)},

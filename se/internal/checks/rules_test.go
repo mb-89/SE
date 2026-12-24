@@ -262,8 +262,8 @@ func TestRulesTakeWindowsLineEnds(t *testing.T) {
 	if now, here := itemOf([]byte(win)); !ok || !here || !reflect.DeepEqual(now, was) {
 		t.Errorf("the item is %+v %v; want %+v", now, here, was)
 	}
-	found := []store.Finding{{Cause: "old"}}
-	if a, b := byFile(nil, "", []byte(page), found), byFile(nil, "", []byte(win), found); !slices.Equal(a, b) {
+	found := store.Finding{Cause: "old"}
+	if a, b := byFile([]byte(page), found), byFile([]byte(win), found); a != b {
 		t.Errorf("another checkout makes the finding a new one: %q and %q", a, b)
 	}
 }

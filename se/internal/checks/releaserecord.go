@@ -14,53 +14,45 @@ import (
 
 // ReleaseProblems is chk-106 (F44.d): each place where b, the record of a release at p, is not what its template allows.
 // The version is the name of the file, which the template cannot see.
-func ReleaseProblems(p string, b []byte) []store.Finding {
-	bad := func(cause, remedy string) []store.Finding {
-		return []store.Finding{{Rule: string(errid.ReleaseRecordForm), Path: p, Line: 1, Cause: cause, Remedy: remedy}}
+func ReleaseProblems(p string, b []byte) (out []store.Finding) {
+	add := func(line int, cause, remedy string) {
+		out = append(out, store.Finding{Rule: string(errid.ReleaseRecordForm), Path: p, Line: max(line, 1), Cause: cause, Remedy: remedy})
 	}
 	tp, err := sedoc.Load(std.FS, "release")
 	if err != nil {
-		return bad("the template of a release does not load ("+err.Error()+")", "install SE again")
+		add(1, "the template of a release does not load ("+err.Error()+")", "install SE again")
+		return out
 	}
 	var doc yaml.Node
-	if err := yaml.Unmarshal(b, &doc); err != nil || len(doc.Content) == 0 || doc.Content[0].Kind != yaml.MappingNode {
-		return bad("the record is no YAML with fields", "restore "+p+" from Git")
+	inst, lines := map[string]any{}, map[string]int{}
+	if err = yaml.Unmarshal(b, &doc); err == nil {
+		asTexts(&doc)
+		err = doc.Decode(&inst)
 	}
-	top, inst, lines := doc.Content[0], map[string]any{}, map[string]int{}
-	for i := 0; i+1 < len(top.Content); i += 2 {
-		k, v := top.Content[i], top.Content[i+1]
-		lines[k.Value] = k.Line
-		inst[k.Value] = textsOf(v)
+	if err != nil || len(doc.Content) == 0 {
+		add(1, "the record is no YAML with fields", "restore "+p+" from Git")
+		return out
 	}
-	var out []store.Finding
+	for i := 0; i < len(doc.Content[0].Content); i += 2 { // a field, then its value
+		lines[doc.Content[0].Content[i].Value] = doc.Content[0].Content[i].Line
+	}
 	for _, e := range tp.Check(inst, sedoc.Complete) {
 		field, _, _ := strings.Cut(strings.TrimPrefix(e.Path, "/"), "/")
-		out = append(out, store.Finding{Rule: string(errid.ReleaseRecordForm), Path: p, Line: max(lines[field], 1),
-			Cause: e.Path + " is " + e.Observed + "; the template allows " + e.Allowed, Remedy: e.Remedy})
+		add(lines[field], e.Path+" is "+e.Observed+"; the template allows "+e.Allowed, e.Remedy)
 	}
 	name := strings.TrimSuffix(path.Base(p), path.Ext(p))
 	if v, ok := inst["version"].(string); ok && v != name {
-		out = append(out, store.Finding{Rule: string(errid.ReleaseRecordForm), Path: p, Line: lines["version"],
-			Cause: "the version is " + v + "; the file is named " + name, Remedy: "restore " + p + " from Git"})
+		add(lines["version"], "the version is "+v+"; the file is named "+name, "restore "+p+" from Git")
 	}
 	return out
 }
 
-// textsOf gives the value of n with each scalar as the text that stands there, for YAML reads the version 1.0 as a number.
-func textsOf(n *yaml.Node) any {
-	switch n.Kind {
-	case yaml.SequenceNode:
-		out := []any{}
-		for _, c := range n.Content {
-			out = append(out, textsOf(c))
-		}
-		return out
-	case yaml.MappingNode:
-		out := map[string]any{}
-		for i := 0; i+1 < len(n.Content); i += 2 {
-			out[n.Content[i].Value] = textsOf(n.Content[i+1])
-		}
-		return out
+// asTexts makes each scalar of n the text that stands there, for YAML reads the version 1.0 as a number.
+func asTexts(n *yaml.Node) {
+	if n.Kind == yaml.ScalarNode {
+		n.Tag = "!!str"
 	}
-	return n.Value
+	for _, c := range n.Content {
+		asTexts(c)
+	}
 }

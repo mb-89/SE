@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"unicode"
 	"unicode/utf8"
 
@@ -24,15 +25,6 @@ func Rules() []string {
 
 // maxWords is the most words a sentence has (ASD-STE100).
 const maxWords = 25
-
-// commonWords is SE's word list: a word (a pattern, any case, a whole word) and the common word to use in its place.
-func commonWords() []struct{ re, use string } {
-	return []struct{ re, use string }{
-		{"aforementioned", "this"}, {"notwithstanding", "despite"}, {"leverages?", "use"}, {"utili[sz]es?", "use"},
-		{"consolidated", "joined"}, {"canonical", "standard"}, {"deliberations", "discussions"},
-		{"subsequently", "then"}, {"commence", "start"}, {"facilitates?", "helps"}, {"in order to", "to"},
-	}
-}
 
 var (
 	// proseToken is a word or the end of a sentence. A hyphenated word, a name with an apostrophe and an identifier
@@ -58,20 +50,19 @@ var (
 	quotedText = regexp.MustCompile(`(?m)(^|[\s(\[*_/-])("[^\s"|](?:[^"\n|]*(?:\n[ \t]*(?:[^\s"|*+#>\d-]|\d+[^\s"|\d.)])[^"\n|]*)*[^\s"|])?"|“[^”\n|]+”)`)
 )
 
-type listWord struct {
-	re  *regexp.Regexp
-	use string
-}
-
-// compileWords is commonWords with its patterns compiled. A text asks once, not once for each line: se check --cost shows
-// what that costs.
-func compileWords() []listWord {
-	var out []listWord
-	for _, w := range commonWords() {
-		out = append(out, listWord{regexp.MustCompile(`(?i)\b(?:` + w.re + `)\b`), w.use})
+// commonWords is SE's word list, worked out once, for a pattern costs more than a text: a word (a pattern, any case, a whole word) and the
+// common word to use in its place.
+var commonWords = sync.OnceValue(func() map[string]*regexp.Regexp {
+	out := map[string]*regexp.Regexp{}
+	for use, re := range map[string]string{
+		"this": "aforementioned", "despite": "notwithstanding", "use": "leverages?|utili[sz]es?", "joined": "consolidated",
+		"standard": "canonical", "discussions": "deliberations", "then": "subsequently", "start": "commence", "helps": "facilitates?",
+		"to": "in order to",
+	} {
+		out[use] = regexp.MustCompile(`(?i)\b(?:` + re + `)\b`)
 	}
 	return out
-}
+})
 
 // blank gives s with each match of re replaced by spaces: the columns of the rest stay.
 func blank(re *regexp.Regexp, s string) string {
@@ -129,16 +120,15 @@ type at struct {
 func Find(b []byte) []store.Finding {
 	lines, ok := Codeless(b, true)
 	found := tables(strings.Split(strings.ReplaceAll(string(b), "\r\n", "\n"), "\n"), lines, ok)
-	words := compileWords()
 	for i, l := range lines {
 		l = blank(linkTarget, l)
 		lines[i] = l
-		for _, w := range words {
-			for _, m := range w.re.FindAllStringIndex(l, -1) {
+		for use, re := range commonWords() {
+			for _, m := range re.FindAllStringIndex(l, -1) {
 				match := l[m[0]:m[1]]
 				found = append(found, at{store.Finding{Rule: string(errid.ProseWords), Line: i + 1,
-					Cause:  fmt.Sprintf("SE.Words: Use the common word '%s', not '%s' (ASD-STE100).", w.use, match),
-					Remedy: fmt.Sprintf("replace %q with %q", match, w.use)}, m[0]})
+					Cause:  fmt.Sprintf("SE.Words: Use the common word '%s', not '%s' (ASD-STE100).", use, match),
+					Remedy: fmt.Sprintf("replace %q with %q", match, use)}, m[0]})
 			}
 		}
 	}
