@@ -28,7 +28,7 @@ const Module = "se-std"
 // Template is one template of se-std: its content schema, its layout and its examples.
 type Template struct {
 	Name, Version string
-	Mod           string    // the module that holds it: se-std, or a company module (SET1.3); "" is se-std
+	Mod           string    // the module that holds it: se-std, or a company module (SET1.3)
 	schema        cue.Value // the content definition, #<Name>
 	ctx           *cue.Context
 	Layout        Node                // the layout tree
@@ -49,7 +49,7 @@ type Template struct {
 }
 
 // Ref gives the template reference of a home: se-std/<name>@<version>.
-func (t *Template) Ref() string { return t.module() + "/" + t.Name + "@" + t.Version }
+func (t *Template) Ref() string { return t.Mod + "/" + t.Name + "@" + t.Version }
 
 // Def gives the name of the definition of t, such as StepItem.
 func (t *Template) Def() string { return t.def }
@@ -80,14 +80,6 @@ func textOf(doc []*ast.CommentGroup) string {
 		out = append(out, strings.TrimSpace(d.Text()))
 	}
 	return strings.Join(out, " ")
-}
-
-// module gives the module of t.
-func (t *Template) module() string {
-	if t.Mod == "" {
-		return Module
-	}
-	return t.Mod
 }
 
 // Node is a node of the layout vocabulary (se-std/structure, D12).

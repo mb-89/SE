@@ -356,14 +356,10 @@ func Pull(page []byte) (Doc, error) {
 	if err != nil {
 		return Doc{}, fmt.Errorf("the data block se-instance: %w", err)
 	}
-	meta := map[string]string{}
-	for _, x := range metaTag.FindAllSubmatch(page, -1) {
-		meta[string(x[1])] = html.UnescapeString(string(x[2]))
-	}
-	if h := meta["se-hash"]; h != Hash(inst) {
+	if h := Meta(page, "se-hash"); h != Hash(inst) {
 		return Doc{}, fmt.Errorf("the data block's hash is %s; the page names %s", Hash(inst), h)
 	}
-	return Doc{Template: meta["se-template"], ID: meta["se-id"], State: meta["se-state"], Instance: inst}, nil
+	return Doc{Template: Meta(page, "se-template"), ID: Meta(page, "se-id"), State: Meta(page, "se-state"), Instance: inst}, nil
 }
 
 // Meta gives the head entry name of a page, such as se-home, or "".

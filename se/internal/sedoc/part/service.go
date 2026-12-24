@@ -17,6 +17,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/keep"
+	"se/internal/module"
 	"se/internal/msg"
 	"se/internal/sedoc"
 )
@@ -46,33 +47,18 @@ type Documents struct {
 
 // Serve makes the service the responder of the requests on p, and gives the stop.
 func (s *Documents) Serve(p sio.HubPort) (func(), error) {
-	var stops []func()
-	stop := func() {
-		for i := len(stops) - 1; i >= 0; i-- {
-			stops[i]()
-		}
-	}
+	fns := map[string]func(*msg.Request) ([]msg.Message, error){}
 	for name, fn := range map[string]func(*msg.Request) (*msg.Answer, error){
 		sedoc.CreateName: s.Create, sedoc.PatchName: s.Patch, sedoc.GetName: s.Get, sedoc.RenderName: s.Render, sedoc.TrustName: s.Trust} {
-		st, err := p.Answer(name, func(ask msg.Message) ([]msg.Message, error) {
-			r, ok := ask.(*msg.Request)
-			if !ok {
-				return nil, msg.Refuse(errid.MsgType, name+" got no request", "a request message",
-					"send a request")
-			}
+		fns[name] = func(r *msg.Request) ([]msg.Message, error) {
 			a, err := fn(r)
 			if err != nil {
 				return nil, err
 			}
 			return []msg.Message{a}, nil
-		})
-		if err != nil {
-			stop()
-			return nil, err
 		}
-		stops = append(stops, st)
 	}
-	return stop, nil
+	return module.Answers(p, fns)
 }
 
 // docArgs are the arguments of the four requests; each request reads the ones it takes.

@@ -73,10 +73,7 @@ func (t *Template) Check(inst any, state string) []Error {
 	out := []Error{}
 	var bad [][]any
 	for range rounds {
-		clean := any(root)
-		for _, p := range bad {
-			clean = place.Without(clean, p)
-		}
+		clean := cleared(root, bad)
 		err := t.unify(clean).Validate(cue.Concrete(state == Complete), cue.All())
 		found := false
 		for _, e := range errors.Errors(err) {
@@ -110,10 +107,7 @@ func (t *Template) Check(inst any, state string) []Error {
 	}
 	// CUE leaves out a field whose place a wrong value took away (the marks of a wrong criterion key): the gate
 	// names each such field as unknown, read against the instance without every wrong field found.
-	clean := any(root)
-	for _, p := range bad {
-		clean = place.Without(clean, p)
-	}
+	clean := cleared(root, bad)
 	t.unknown(root, clean, nil, func(p []any, e Error) {
 		if !seen[e.Path] {
 			seen[e.Path] = true
@@ -130,16 +124,21 @@ func (t *Template) Check(inst any, state string) []Error {
 	})
 	out = t.causes(root, bad, out)
 	if state == Complete {
-		clean = root
-		for _, p := range bad {
-			if slices.ContainsFunc(out, func(e Error) bool { return e.Path == place.Pointer(p) }) {
-				clean = place.Without(clean, p)
-			}
-		}
-		out = append(out, t.broken(root, clean, out)...)
+		named := slices.DeleteFunc(bad, func(p []any) bool {
+			return !slices.ContainsFunc(out, func(e Error) bool { return e.Path == place.Pointer(p) })
+		})
+		out = append(out, t.broken(root, cleared(root, named), out)...)
 	}
 	slices.SortStableFunc(out, func(a, b Error) int { return strings.Compare(a.Path, b.Path) })
 	return out
+}
+
+// cleared gives root without the values at the places bad.
+func cleared(root any, bad [][]any) any {
+	for _, p := range bad {
+		root = place.Without(root, p)
+	}
+	return root
 }
 
 // causes leaves out each error that is gone once the other wrong values are, such as a right reference to an item that
@@ -231,7 +230,7 @@ func (t *Template) unknown(v, clean any, p []any, add func([]any, Error)) {
 
 // errorAt gives the error of the place p of root that CUE names with the message msg, found in clean: root
 // without the wrong fields found before.
-func (t *Template) errorAt(root map[string]any, clean any, p []any, msg string, all error) (e Error) {
+func (t *Template) errorAt(root map[string]any, clean any, p []any, msg string, all error) Error {
 	ptr := place.Pointer(p)
 	if len(p) == 0 {
 		return Error{Rule: RuleValue, Observed: "the whole instance", Allowed: firstLine(all),
@@ -243,8 +242,6 @@ func (t *Template) errorAt(root map[string]any, clean any, p []any, msg string, 
 		b, _ := json.Marshal(v)
 		observed = string(b)
 	}
-	c := ""
-	defer func() { e.Constraint = c }()
 	switch {
 	case strings.HasSuffix(msg, "field not allowed"):
 		names := place.Fields(place.At(rest, p[:len(p)-1]))
@@ -252,8 +249,7 @@ func (t *Template) errorAt(root map[string]any, clean any, p []any, msg string, 
 		return Error{Path: ptr, Rule: RuleUnknown, Observed: observed, Allowed: allowed,
 			Remedy: "remove " + ptr + ", or use one of the fields " + t.Ref() + " has there: " + allowed}
 	case strings.HasSuffix(msg, "field is required but not present") || observed == "nothing": // a field with no mark and no value too
-		c = asCUE(t.at(p))
-		return Error{Path: ptr, Rule: RuleMissing, Observed: "nothing", Allowed: allowedOf(place.At(rest, p)),
+		return Error{Constraint: asCUE(t.at(p)), Path: ptr, Rule: RuleMissing, Observed: "nothing", Allowed: allowedOf(place.At(rest, p)),
 			Example: t.example(p), Remedy: "add " + ptr + ": a complete " + t.Ref() + " needs it; or keep the state draft"}
 	}
 	may := place.At(rest, p)
@@ -262,18 +258,13 @@ func (t *Template) errorAt(root map[string]any, clean any, p []any, msg string, 
 		may = place.At(t.unify(place.Without(clean, list)), list).LookupPath(cue.MakePath(cue.AnyIndex))
 	}
 	allowed := allowedOf(may)
-	c = asCUE(t.at(p))
-	return Error{Path: ptr, Rule: RuleValue, Observed: observed, Allowed: allowed, Example: t.example(p),
+	return Error{Constraint: asCUE(t.at(p)), Path: ptr, Rule: RuleValue, Observed: observed, Allowed: allowed, Example: t.example(p),
 		Remedy: "set " + ptr + " to a value " + t.Ref() + " allows: " + allowed}
 }
 
 // hidden says whether p is in a hidden field of the template, such as _keys.
 func hidden(p []any) bool {
-	if len(p) == 0 {
-		return false
-	}
-	k, ok := p[0].(string)
-	return ok && strings.HasPrefix(k, "_")
+	return len(p) > 0 && strings.HasPrefix(fmt.Sprint(p[0]), "_")
 }
 
 // at gives what the template has at the path p, whatever the instance holds.

@@ -43,18 +43,9 @@ func (m *Module) kind(ref string) (kind, error) {
 	case err != nil:
 		return kind{}, msg.Refuse(errid.PagesFormTemplate, "SE has no template "+ref, "a form of a template that SE has", "send a form of a template of SE")
 	case t.Ref() != ref:
-		return kind{}, older(ref, t.Ref())
+		return kind{}, msg.Refuse(errid.PagesFormTemplate, "the form was made from "+ref+"; SE has "+t.Ref(), "a form of the template that SE has now", "send a new form")
 	}
 	return kind{t, item && !t.Has(sedoc.BodyField)}, nil
-}
-
-func older(form, now string) error {
-	return msg.Refuse(errid.PagesFormTemplate, "the form was made from "+form+"; SE has "+now, "a form of the template that SE has now", "send a new form")
-}
-
-func stale(home string) error {
-	return msg.Refuse(errid.PagesFormChanged, home+" changed since the form went out; nothing was written", "a file that is as the form shows it",
-		"send a new form of "+home+", and copy the answers over")
 }
 
 // check gives each problem of the answers.

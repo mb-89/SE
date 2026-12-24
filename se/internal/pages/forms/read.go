@@ -195,7 +195,8 @@ func (m *Module) target(k kind, d sedoc.Doc, home, to string, answers map[string
 	case home != "":
 		now, err := k.now(m, home)
 		if err == nil && !k.fits(now.Template, d.Template) {
-			err = stale(home)
+			err = msg.Refuse(errid.PagesFormChanged, home+" changed since the form went out; nothing was written", "a file that is as the form shows it",
+				"send a new form of "+home+", and copy the answers over")
 		}
 		return home, now, err
 	}

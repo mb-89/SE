@@ -79,32 +79,17 @@ type Workspace struct {
 // Serve answers pages/snapshot and pages/form until stop. The templates load at the first of them, so a workspace that
 // uses no form pays nothing.
 func (w *Workspace) Serve() (stop func(), err error) {
-	var stops []func()
-	stopAll := func() {
-		for _, s := range stops {
-			s()
-		}
-	}
-	for name, answer := range map[string]func(r *msg.Request) ([]msg.Message, error){Name: w.take, data.SnapshotName: w.snapshot} {
-		s, err := w.Port.Answer(name, func(ask msg.Message) ([]msg.Message, error) {
-			r, ok := ask.(*msg.Request)
-			if !ok {
-				return nil, msg.Refuse(errid.MsgType, name+" got a "+msg.NameOf(ask), "a request", "send a request on "+name)
-			}
+	ready := func(answer func(r *msg.Request) ([]msg.Message, error)) func(r *msg.Request) ([]msg.Message, error) {
+		return func(r *msg.Request) ([]msg.Message, error) {
 			w.mu.Lock()
 			defer w.mu.Unlock()
 			if err := w.load(); err != nil {
 				return nil, err
 			}
 			return answer(r)
-		})
-		if err != nil {
-			stopAll()
-			return nil, err
 		}
-		stops = append(stops, s)
 	}
-	return stopAll, nil
+	return module.Answers(w.Port, map[string]func(r *msg.Request) ([]msg.Message, error){Name: ready(w.take), data.SnapshotName: ready(w.snapshot)})
 }
 
 // load reads the templates: those of SE at the first call, and those of the project as they are now.

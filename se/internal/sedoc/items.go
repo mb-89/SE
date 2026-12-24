@@ -256,7 +256,7 @@ func (s *Service) MadeFrom(b []byte, want string) (got string, ok bool) {
 	if err != nil {
 		return d.Template, false
 	}
-	full := func(t *Template) string { return ref0(t.module(), t.Name) }
+	full := func(t *Template) string { return ref0(t.Mod, t.Name) }
 	return d.Template, full(is) == full(t) || slices.ContainsFunc(is.Ancestry, func(a string) bool {
 		name, _, _ := strings.Cut(a, "@")
 		return name == full(t)
