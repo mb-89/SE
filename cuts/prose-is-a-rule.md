@@ -1,7 +1,7 @@
 # The prose rules stand in the list of the rules of a file
 
-**What is different.** A run of the checks had a way of its own for the prose rules: it read the file, asked the levels and kept the findings, beside the way
-of each other rule. Now they are one entry of the list, with four IDs, for one reading of a text gives all four.
+**What is different.** The prose rules had a way of their own beside that of each other rule. It read the file, asked the levels and kept the findings.
+Now they are one entry of the list, with four IDs, for one reading of a text gives all four.
 
 **For whom.** The author of a rule. In `se check --cost` the line of the prose rules counts each Markdown file, also one of an element, on which they do
 nothing. A failed write of the findings names no file any more.

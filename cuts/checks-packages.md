@@ -18,4 +18,16 @@
 - **What is lost:** nothing. Two lists got longer, for they name folders: `se/tests/modules/testdata/between.yaml` (the same modules import the
   same module, by more folders) and `se/internal/app/testdata/pending.yaml`. `se/tests/silent_test.go` looks at the new folders too.
 
+**Where a test of the start went.** Each test stands in its old file under its old name; only `big_test.go` and `sends_test.go` moved, to
+`checks/takes`. An old name has the package before it and a capital letter: `newGraph` is `trace.NewGraph`, `openAt` is `store.OpenAt`. These names
+are other ones:
+
+| Before | Now |
+|---|---|
+| `apply`, `critical`, `keptFile{p, ids, shaped}` | `store.ApplyIn`, `store.AllCritical`, `store.KeptFile{Path, IDs, Shaped}` |
+| `looks`, `unneeded`, `publishTrace`, `traceOf` | `trace.LooksIn`, `trace.NotNeeded`, `trace.Publish`, `trace.Message` |
+| `ServingTest`, `servedBy` | `trace.Node`, `trace.Named` |
+| `Prose`, `itoa` | `prose.Find`, `strconv.Itoa` |
+| `run.refs.found` | `run.last.refs()` |
+
 **How it comes back:** revert the three commits that move the files.
