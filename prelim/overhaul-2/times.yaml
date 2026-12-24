@@ -1,0 +1,150 @@
+# Where the time of the tests goes at the start of the overhaul. times.py writes this file from the logs of one run on GitHub.
+cores: 4
+jobs:
+  real-linux:
+    packages: 42
+    seconds of all packages: 2148
+    over 60 s: 7
+    share of the ten slowest: 89 %
+    tests with a time: 1610
+    seconds of tests with a real program: 976
+    seconds of tests that need none: 1474
+    slowest tests: {'cmd/se::TestRealProgramStarts': 194.47, 'tests::TestCases': 160.72, 'internal/land::TestNoFaultLetsAStoppedPushThrough': 132.58,
+      'internal/testsel::TestNoFalseGreenWithAFault': 108.49, 'cmd/se::TestRealCostOfADay': 96.15, 'internal/land::TestPushWithAFault': 79.63,
+      'internal/pages/forms::TestRealFormKit': 77.8, 'cmd/se::TestRealOpensOfTheProject': 73.52, 'tests::TestRedRun': 42.78, 'cmd/se::TestRealTheIdleHubIsQuiet': 40.95,
+      'internal/land::TestNoFaultLetsAStoppedReleaseThrough': 40.02, 'internal/checks::TestNoFaultHidesAFinding': 35.7, 'internal/app::TestSizeOfAReview': 30.75,
+      'cmd/se::TestRealAnEditWhileTheHubStartsCounts': 30.48, 'internal/install::TestSetupWithAFault': 29.41, 'tests/stories::TestStory33LetTheFlowGoOn': 28.78,
+      'internal/app::TestFullProcessFromVisionToTheLastGate': 27.68, 'tests/stories::TestEachCommandAndToolAnswers': 27.2, 'tests/stories::TestStory3ContinueAProject': 25.77,
+      'internal/land::TestReleaseWithAFault': 25.25, 'cmd/se::TestRealOffersAnswer': 24.77, 'tests/stories::TestStory2StartAProject': 23.99, 'tests/stories::TestStory4WorkOnAForeignProject': 19.93,
+      'cmd/se::TestRealASessionBringsItsHubBack': 19.88, 'internal/pages/forms::TestRealFormOnAPhone': 19.19}
+  real-windows:
+    packages: 42
+    seconds of all packages: 1939
+    over 60 s: 8
+    share of the ten slowest: 89 %
+    tests with a time: 1607
+    seconds of tests with a real program: 972
+    seconds of tests that need none: 995
+    slowest tests: {'cmd/se::TestRealProgramStarts': 194.41, 'tests::TestCases': 99.42, 'internal/pages/forms::TestRealFormKit': 79.41, 'internal/land::TestNoFaultLetsAStoppedPushThrough': 77.68,
+      'internal/testsel::TestNoFalseGreenWithAFault': 66.16, 'cmd/se::TestRealTheIdleHubIsQuiet': 62.86, 'internal/io/vcs::TestAFailingGitIsAnError': 52.1,
+      'internal/land::TestPushWithAFault': 46.95, 'internal/io/vcs::TestReal': 33.82, 'cmd/se::TestRealAnEditWhileTheHubStartsCounts': 31.74,
+      'internal/io/vcs::TestRealUnderSettings': 31.66, 'internal/app::TestFlowDoors': 29.13, 'tests::TestRedRun': 27.21, 'internal/land::TestNoFaultLetsAStoppedReleaseThrough': 24.77,
+      'cmd/se::TestRealOffersAnswer': 23.41, 'cmd/runme::TestRealInstallOverRunningHub': 22.25, 'internal/checks::TestNoFaultHidesAFinding': 22.19,
+      'internal/app::TestSizeOfAReview': 21.96, 'internal/io/vcs::TestARangeFromTheWholeHistory': 21.49, 'cmd/se::TestRealASessionBringsItsHubBack': 21.07,
+      'internal/runme::TestTheSectionStartsSE': 20.89, 'internal/install::TestSetupWithAFault': 19.97, 'internal/app::TestFullProcessFromVisionToTheLastGate': 19.47,
+      'cmd/se::TestRealASlowInstallEndsNoHub': 19.1, 'cmd/se::TestRealACommandOutlastsTheHandover': 18.24}
+  work:
+    packages: 105
+    seconds of all packages: 2756
+    over 60 s: 9
+    share of the ten slowest: 81 %
+    tests with a time: 3
+    seconds of tests with a real program: 0
+    seconds of tests that need none: 92
+    slowest tests: {'tests/stories::TestEachCommandAndToolAnswers': 47.72, 'tests/stories::TestStory3ContinueAProject': 44.43, 'tests/modules::TestTheImportsBetweenModulesOnlyShrink': 0.14}
+packages:
+  cmd/se: {real-linux: 567.703, real-windows: 622.132, work: 40.751}
+  internal/land: {real-linux: 365.927, real-windows: 225.998, work: 375.073}
+  internal/app: {real-linux: 184.216, real-windows: 150.737, work: 412.52}
+  tests: {real-linux: 207.767, real-windows: 128.373, work: 298.865}
+  internal/testsel: {real-linux: 184.357, real-windows: 126.486, work: 191.614}
+  internal/guard: {work: 441.42}
+  internal/checks: {real-linux: 129.97, real-windows: 85.92, work: 222.191}
+  internal/pages/forms: {real-linux: 119.612, real-windows: 110.542, work: 32.412}
+  internal/io/vcs: {real-linux: 49.237, real-windows: 203.302, work: 3.831}
+  tests/stories: {real-linux: 59.049, real-windows: 0.096, work: 98.443}
+  internal/install: {real-linux: 40.247, real-windows: 27.05, work: 59.636}
+  internal/hub: {real-linux: 42.2, real-windows: 39.648, work: 32.746}
+  internal/state: {real-linux: 21.549, real-windows: 14.51, work: 58.493}
+  tests/modules: {real-linux: 33.07, real-windows: 37.846, work: 5.289}
+  internal/help: {work: 69.396}
+  internal/sedoc: {real-linux: 23.217, real-windows: 19.274, work: 20.916}
+  internal/items: {work: 61.126}
+  internal/pages/forms/widgets: {real-linux: 22.442, real-windows: 20.752, work: 6.862}
+  cmd/se-hook: {real-linux: 18.651, real-windows: 26.345, work: 0.014}
+  internal/runme: {real-linux: 16.996, real-windows: 21.136, work: 0.823}
+  tests/pages: {real-linux: 19.559, real-windows: 18.869, work: 0.057}
+  cmd/runme: {real-linux: 15.391, real-windows: 22.266, work: 0.03}
+  internal/msg/kit: {work: 37.257}
+  internal/resolve: {work: 24.155}
+  internal/settings: {work: 22.629}
+  internal/agent/doors: {work: 21.561}
+  internal/work: {work: 19.879}
+  internal/io/programs: {real-linux: 5.293, real-windows: 6.612, work: 6.051}
+  tests/contracts: {work: 13.81}
+  internal/process/guards/line: {work: 13.274}
+  internal/vc: {real-linux: 2.041, real-windows: 3.401, work: 6.424}
+  internal/learn: {work: 11.408}
+  internal/agent/bridgehead: {real-linux: 2.816, real-windows: 1.956, work: 6.466}
+  internal/cli: {work: 10.875}
+  internal/learn/notes: {work: 10.408}
+  cmd/se-hub: {real-linux: 3.979, real-windows: 5.017, work: 0.745}
+  internal/msg/contract: {work: 9.51}
+  internal/release: {real-linux: 1.364, real-windows: 6.038, work: 1.977}
+  internal/mcp: {work: 9.15}
+  internal/templates: {work: 9.065}
+  internal/io/files: {real-linux: 3.302, real-windows: 4.52, work: 0.856}
+  internal/process/part: {work: 6.522}
+  internal/io/clock: {real-linux: 3.09, real-windows: 2.273, work: 1.044}
+  internal/log: {work: 6.381}
+  internal/work/state: {real-linux: 1.301, real-windows: 1.778, work: 3.182}
+  internal/items/values: {work: 6.114}
+  internal/checks/errshape: {work: 5.524}
+  internal/lsp: {work: 5.487}
+  internal/io/localdoor: {work: 5.36}
+  internal/process: {work: 5.321}
+  process/pages/process: {real-linux: 1.206, real-windows: 0.946, work: 2.75}
+  internal/testkit/hubkit: {work: 4.307}
+  tools/benchmark/replay: {work: 3.237}
+  internal/module: {work: 3.12}
+  tools/benchmark/run: {work: 3.05}
+  internal/keep: {work: 2.819}
+  tests/sandbox: {real-linux: 0.339, real-windows: 1.835, work: 0.572}
+  internal/agent/statusbar: {work: 2.496}
+  internal/process/vale: {real-linux: 0.546, real-windows: 0.93, work: 0.741}
+  internal/agent/plugin: {real-linux: 0.428, real-windows: 0.375, work: 1.307}
+  internal/pages/review: {real-linux: 0.355, real-windows: 0.305, work: 1.313}
+  process/pages/form: {work: 1.714}
+  internal/pages/review/comments: {real-linux: 0.264, real-windows: 0.212, work: 1.132}
+  internal/agent/typed: {work: 1.591}
+  internal/pages/data: {work: 1.555}
+  internal/checks/boundary: {work: 1.297}
+  internal/agent: {work: 1.142}
+  internal/io/releases: {work: 1.082}
+  internal/tools: {real-linux: 0.451, real-windows: 0.553, work: 0.035}
+  internal/msg: {work: 1.013}
+  internal/agent/notes: {work: 0.806}
+  process: {work: 0.722}
+  internal/checks/datalang: {work: 0.685}
+  internal/io/clock/part: {work: 0.664}
+  process/pages/docs: {real-linux: 0.118, real-windows: 0.107, work: 0.401}
+  internal/items/filter: {work: 0.606}
+  tests/runner: {work: 0.531}
+  internal/process/guards/shell: {work: 0.474}
+  internal/agent/part: {work: 0.469}
+  internal/learn/retro: {work: 0.388}
+  internal/pages/frame: {real-linux: 0.03, real-windows: 0.278, work: 0.065}
+  internal/io/watch: {real-linux: 0.133, real-windows: 0.175, work: 0.055}
+  tests/cases/casegen: {work: 0.352}
+  internal/io/osdoor: {real-linux: 0.066, real-windows: 0.164, work: 0.08}
+  internal/checks/deps: {work: 0.262}
+  internal/errid: {work: 0.21}
+  internal/io/harness: {real-linux: 0.031, real-windows: 0.08, work: 0.036}
+  internal/pages/view: {real-linux: 0.023, real-windows: 0.05, work: 0.051}
+  internal/io/forge: {real-linux: 0.027, real-windows: 0.057, work: 0.035}
+  internal/io/statedir: {real-linux: 0.011, real-windows: 0.044, work: 0.006}
+  internal/io: {work: 0.028}
+  internal/private: {work: 0.022}
+  internal/testkit/cost: {work: 0.022}
+  tests/red: {work: 0.019}
+  internal/testsel/part: {work: 0.018}
+  internal/agent/start: {work: 0.016}
+  internal/process/foreign: {work: 0.016}
+  internal/learn/principles: {work: 0.015}
+  internal/learn/live: {work: 0.013}
+  internal/delegate: {work: 0.011}
+  internal/api: {work: 0.009}
+  internal/vc/leftover: {work: 0.008}
+  internal/testkit/golden: {work: 0.007}
+  internal/checks/issuerefs: {work: 0.005}
+  internal/issues: {work: 0.004}

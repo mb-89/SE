@@ -8,19 +8,3 @@ package msg
 		then: "s-41":     {event: "compaction", role: "main", harness: "claude-code"}
 	}
 }
-
-#requests: "session/start": {
-	examples: "a worker for WP-12": {
-		outside: harness: "ACP"
-		ask:    {args: {role: "worker", package: "WP-12"}, actor: "agent", session: "s-41"}
-		answer: {role: "worker", package: "WP-12"}
-	}
-}
-
-#requests: "person/ask": {
-	examples: "the retro asks before it builds a tool": {
-		outside: harness: {person_answers: "yes"}
-		ask: {args: {question: "Build the tool of proposal 2?", choices: ["yes", "no"]}, actor: "agent", session: "s-41"}
-		answer: text: "yes"
-	}
-}

@@ -29,6 +29,9 @@ func Known(list []byte) (out []string) {
 	return out
 }
 
+// flowPage is a line on a page of the flow tool: its file, the cockpit, or an issue there. An act on it needs no name of SE.
+var flowPage = regexp.MustCompile(`^(?:flow|cockpit|WP-\d+): `)
+
 // Fault is what a check finds. A warning is told and stops nothing.
 type Fault struct {
 	Text    string
@@ -37,8 +40,7 @@ type Fault struct {
 
 // acts are the reserved acts of F64.a with their requests. The verdict on a gate is the bless of its issue (PS5.2).
 func acts() [][2]string {
-	return [][2]string{{"project setting", "cfg/set"}, {"rule override", "cfg/set"}, {"bless", "work/bless"},
-		{"plan bless", "plan/bless"}}
+	return [][2]string{{"project setting", "cfg/set"}, {"rule override", "cfg/set"}, {"bless", "work/bless"}}
 }
 
 // line is a line of a story: From with an order.
@@ -165,7 +167,9 @@ func listen(s Source) told {
 					}
 				}
 				if best == "" {
-					t.faults = append(t.faults, Fault{Text: fmt.Sprintf("%s.md: the page action %q reaches no name", id, at)})
+					if !flowPage.MatchString(at) {
+						t.faults = append(t.faults, Fault{Text: fmt.Sprintf("%s.md: the page action %q reaches no name", id, at)})
+					}
 					continue
 				}
 				note(t.needs, actions[best], line{id, at})

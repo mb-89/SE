@@ -1,9 +1,0 @@
-# person/ask, example "the retro asks before it builds a tool": the ask. Recorded by PC1.
-type: request
-v: 1
-kind: person/ask
-args:
-  question: Build the tool of proposal 2?
-  choices: [yes, no]
-actor: agent
-session: s-41

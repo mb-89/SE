@@ -2048,67 +2048,6 @@
   status: ready
   note: 'w2 holds a commit that is on no other branch. The retro asked before it deleted such a branch (CR-13 #833); LN2.11 took the question away, so a yes deletes nothing.'
   wave: 3
-- id: F25.vb
-  source: F25.v
-  text: Demonstration
-  serves: [F25.v, C31.u4]
-  claims:
-    - 'F25: the overhaul runs the benchmark (Q1) against a plain agent: the harness is called, and the report gives the benchmark line with its limit'
-  level: system
-  reqs: [F25]
-  needs: [E9]
-  kind: cli
-  setup:
-    - se_project: {}
-    - file:
-        path: se.yaml
-        text: |
-          components: {se: {config: {learn: {learn.retro_every: 1}}}}
-    - commit: 'settings: learn.retro_every = 1'
-    - commit: |-
-        Push to dev 1
-
-        SE-Push-Dev: 1
-    - commit: |-
-        Push to dev 2
-
-        SE-Push-Dev: 2
-    - commit: |-
-        Push to dev 3
-
-        SE-Push-Dev: 3
-    - fake: claude
-    - transcript:
-        chat: c1
-        lines:
-          - '{"type":"assistant","sessionId":"c1","timestamp":"2026-12-08T10:01:00Z","version":"2.1.339","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_01","name":"Bash","input":{"command":"go vet ./..."}}]}}'
-          - '{"type":"assistant","sessionId":"c1","timestamp":"2026-12-08T10:02:00Z","version":"2.1.339","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_02","name":"Bash","input":{"command":"go build ./..."}}]}}'
-          - '{"type":"assistant","sessionId":"c1","timestamp":"2026-12-08T10:03:00Z","version":"2.1.339","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_03","name":"Bash","input":{"command":"git status"}}]}}'
-          - '{"type":"assistant","sessionId":"c1","timestamp":"2026-12-08T10:04:00Z","version":"2.1.339","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_04","name":"Bash","input":{"command":"go vet ./..."}}]}}'
-          - '{"type":"assistant","sessionId":"c1","timestamp":"2026-12-08T10:05:00Z","version":"2.1.339","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_05","name":"Bash","input":{"command":"go build ./..."}}]}}'
-          - '{"type":"assistant","sessionId":"c1","timestamp":"2026-12-08T10:06:00Z","version":"2.1.339","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_06","name":"Bash","input":{"command":"git status"}}]}}'
-          - '{"type":"assistant","sessionId":"c1","timestamp":"2026-12-08T10:07:00Z","version":"2.1.339","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_07","name":"Bash","input":{"command":"go vet ./..."}}]}}'
-          - '{"type":"assistant","sessionId":"c1","timestamp":"2026-12-08T10:08:00Z","version":"2.1.339","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_08","name":"Bash","input":{"command":"go build ./..."}}]}}'
-          - '{"type":"assistant","sessionId":"c1","timestamp":"2026-12-08T10:09:00Z","version":"2.1.339","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_09","name":"Bash","input":{"command":"git status"}}]}}'
-  run:
-    cmd: se retro
-    stdin: |
-      n
-  want:
-    exit: 0
-    stdout_contains: [overhaul, 'reference task with SE: ', limit 80 %]
-    files:
-      .fake/claude.log: ""
-    count:
-      .fake/claude.log:
-        --agent se: 1
-        ? |2+
-
-        : 2
-  status: ready
-  todo: 'LN2: the overhaul does not run the benchmark, because a measurement of time costs tokens; its report names se bench under Not checked. The package that joins the two (BM) ports this case.'
-  note: 'The fixture of S7.r4: the third retro is an overhaul. The fake harness answers at once, so the percentage is not checked; the benchmark itself is timed for real at an overhaul (C31.u4, CR-13 part 2 #37). Two runs of the harness, one with the SE agent and one plain (lookback-1 #39).'
-  wave: 3
 - id: F26.vb
   source: F26.v
   text: 'Test: an error blocks the push; a warning does not'
@@ -3355,7 +3294,7 @@
   text: 'Test: each step and tool has a command; one step runs from start to end with no agent'
   serves: [F34.v, C28.u2]
   claims:
-    - 'F34.v: each step and tool has a command: se --list names the tools and the steps of the project''s process model'
+    - 'F34.v: each step and tool has a command: se state names the steps of the project''s process model'
   level: system
   reqs: [F34]
   needs: [E4]
@@ -3373,13 +3312,13 @@
           }
     - commit: process model
   run:
-    cmd: se --list
+    cmd: se state
   want:
     exit: 0
-    stdout_contains: [state, check, checkpoint, test, push, retro, trace, Step a, Step b]
+    stdout_contains: ['no steps done; to do: a, b; next: a Step a']
     unchanged: [.se]
   status: ready
-  todo: 'RG1.2: se --list went; se -h lists the commands of the manifests and no steps. The package that shows the steps (PS) ports this case.'
+  note: That each tool has a command is TestEachCommandAndToolAnswers in se/tests/stories, on the installed program.
   wave: 3
 - id: F34.vb
   source: F34.v

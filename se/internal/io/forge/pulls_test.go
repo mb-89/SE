@@ -230,16 +230,16 @@ func TestPullClosesItsIssueOnlyWhenMerged(t *testing.T) {
 		if ref.Number < 1 || ref.State != "open" || ref.Merged {
 			t.Fatalf("got %+v", ref)
 		}
-		if got := f.Now(repo, 12).State; got != "open" {
+		if got := f.State(repo, 12); got != "open" {
 			t.Fatalf("issue 12 is %s after the pull request opened", got)
 		}
 		if err := f.Merge(repo, ref.Number); err != nil {
 			t.Fatal(err)
 		}
-		if got := f.Now(repo, 12).State; got != "closed" {
+		if got := f.State(repo, 12); got != "closed" {
 			t.Fatalf("issue 12 is %s after the merge", got)
 		}
-		if got := f.Now(repo, 11).State; got != "open" {
+		if got := f.State(repo, 11); got != "open" {
 			t.Fatalf("issue 11 is %s: the merge closed an issue the body does not name", got)
 		}
 		got, err := p.GetPull(repo, ref.Number)

@@ -267,7 +267,6 @@ outside:
 ports:
   read: {port: answer request item, name: vc/read}
   write: {port: answer request answer, name: vc/write}
-  issues: {port: answer request item, name: host/issues}
   log: {port: call log answer, name: log/append}
   take: {port: answer request answer, name: ids/take}
   ids: {port: call request item, name: items/ids}

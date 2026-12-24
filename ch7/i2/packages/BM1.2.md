@@ -3,7 +3,7 @@ id: BM1.2
 title: Runs on a yes
 group: BM1
 kind: tool
-serves: [F55.a, F55.b, F55.c, IF7.a, IF7.b, DEC19]
+serves: [DEC19]
 in: [BM1.1, MSG1.2]
 do: "Run with and without SE on a yes; keep the history."
 out: benchmark runs

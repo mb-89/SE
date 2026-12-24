@@ -69,6 +69,7 @@ func atModel(t *testing.T) (x *bus, broke, good string) {
 
 // R-T1, R-T3, R-T4 (F4.e): a seeded breaking change is undone. The answer names the commit and the last good checkpoint and
 // changes nothing; after the remedy no fault is left, and the commit is still in the history.
+// serves: F4.e
 func TestABreakingChangeIsUndone(t *testing.T) {
 	x, broke, good := atModel(t)
 	x.start()
@@ -133,6 +134,7 @@ var conflict = regexp.MustCompile(`^broken: conflict marker in (.+) \(step 3\.1\
 
 // R-T2, R-T3, R-T4 (F4.e): a conflicting state goes back to the last good one, committed or not, and also when the newest
 // checkpoint holds a marker. Every earlier commit is still in the history.
+// serves: F4.e
 func TestAConflictGoesBackToTheLastGoodState(t *testing.T) {
 	for name, do := range map[string]func(x *bus){
 		"not committed": func(x *bus) { _ = x.tree.Seed("3.1.md", []byte(marked)) },

@@ -54,7 +54,6 @@ func Acts() []Act {
 		{"cfg/reset", "se cfg reset in a terminal"},
 		{"doc/trust", "se trust in a terminal"},
 		{"work/bless", cockpit + `press "Bless" on the item`},
-		{"plan/bless", cockpit + `press "Bless" on the plan`},
 		{MoveMark, cockpit + `bless the issue that moves the mark on its branch work/<id>; in a project without the flow tool, ` +
 			`write "state: backlogged" and "reason: <why>" into the front matter of the item, or take both lines out`},
 		{CloseIssue, `on the page of the issue on GitHub, press "Close issue"`},

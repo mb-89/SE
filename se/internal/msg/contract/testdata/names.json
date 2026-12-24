@@ -79,11 +79,6 @@
     "Type": "request",
     "Answers": "answer"
   },
-  "host/issues": {
-    "Kind": "request",
-    "Type": "request",
-    "Answers": "item"
-  },
   "hub/services": {
     "Kind": "request",
     "Type": "request",
@@ -196,16 +191,6 @@
     "Type": "request",
     "Answers": "answer"
   },
-  "person/ask": {
-    "Kind": "request",
-    "Type": "request",
-    "Answers": "answer"
-  },
-  "plan/bless": {
-    "Kind": "request",
-    "Type": "request",
-    "Answers": "verdict"
-  },
   "plan/schedule": {
     "Kind": "value",
     "Type": "package",
@@ -268,11 +253,6 @@
     "Answers": "",
     "Default": {}
   },
-  "session/start": {
-    "Kind": "request",
-    "Type": "request",
-    "Answers": "session"
-  },
   "settings/effective": {
     "Kind": "value",
     "Type": "settings",
@@ -326,11 +306,6 @@
     "Type": "package",
     "Answers": "",
     "Default": {}
-  },
-  "work/send-back": {
-    "Kind": "request",
-    "Type": "request",
-    "Answers": "answer"
   },
   "work/state": {
     "Kind": "value",
