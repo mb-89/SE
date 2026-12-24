@@ -24,6 +24,7 @@ import (
 	"se/internal/io/osdoor"
 	"se/internal/io/programs"
 	"se/internal/io/statedir"
+	"se/internal/io/statedir/where"
 	"se/internal/io/vcs"
 	"se/internal/module/host"
 	"se/internal/module/world"
@@ -51,7 +52,7 @@ func (c Commands) openDoor(h host.Host, socket *localdoor.Socket, above *statusb
 	}
 	// The manifests load once, at the first call from a folder of no SE project.
 	foreign := sync.OnceValue(func() func(*msg.Action) *msg.Verdict {
-		return c.Foreign(gate.For(agent.ModuleName, sio.IO{Files: world.Disk(h.Memory, env, ""), Env: env, Refused: h.Refused}))
+		return c.Foreign(gate.For(agent.ModuleName, sio.IO{Files: world.Disk(files.Of(files.Of(h.Memory)), env, ""), Env: env, Refused: h.Refused}))
 	})
 	at := func(cwd string) (bridgehead.Place, bool) {
 		if cwd == "" {
@@ -65,7 +66,7 @@ func (c Commands) openDoor(h host.Host, socket *localdoor.Socket, above *statusb
 			return p, true
 		}
 		if !seen {
-			at := vcs.In(h.Memory, cwd)
+			at := vcs.In(files.Of(files.Of(h.Memory)), cwd)
 			if top, seen = at.Dir, at.Known(); seen {
 				mu.Lock()
 				tops[cwd] = top
@@ -79,9 +80,9 @@ func (c Commands) openDoor(h host.Host, socket *localdoor.Socket, above *statusb
 		if !ok && top == "" {
 			return bridgehead.Place{}, false
 		}
-		fs := gate.Files(agent.ModuleName, env, world.Disk(h.Memory, env, top), h.Refused)
+		fs := gate.Files(agent.ModuleName, env, world.Disk(files.Of(files.Of(h.Memory)), env, top), h.Refused)
 		x := sync.OnceValue(func() sio.IO { // one for all events: its git module ends its process when nothing is read
-			x := c.IO(h.Memory, env, top)
+			x := c.IO(files.Of(files.Of(h.Memory)), env, top)
 			x.Hub, x.Refused = nil, h.Refused
 			if ok {
 				x.Hub = settings.Fresh(hb, agent.ModuleName, clock.Real{})
@@ -119,11 +120,11 @@ func (c Commands) openDoor(h host.Host, socket *localdoor.Socket, above *statusb
 	w := &worked{}
 	b := bridgehead.Bridge{Env: env, Scans: above.OfSE,
 		Above: &bridgehead.Above{Take: w.Take, Last: w.Last, Same: files.Same, Below: func(folder string) []sio.Checkout {
-			return sio.ProjectsBelow(files.Real{Root: folder, Memory: h.Memory})
+			return sio.ProjectsBelow(files.Real{Root: folder, Memory: files.Of(files.Of(h.Memory))})
 		}},
 		Clock: clock.Real{}, Session: h.Session, Paths: new(sync.Map), Seen: below(h, above),
 		Missed: &bridgehead.Missed{Read: harness.Unanswered, Tell: func(n int) { h.Finding(unanswered(n)) }},
-		Holder: world.Disk(h.Memory, env, "").Holder, At: at,
+		Holder: world.Disk(files.Of(h.Memory), env, "").Holder, At: at,
 		Late: func(chat, agent string, every bool) string { // the next call of the chat can be in another project
 			mu.Lock()
 			all := slices.Collect(maps.Values(desks))
@@ -193,7 +194,7 @@ func (o envOS) Env(name string) (string, bool, error) {
 
 // stateNotes opens the state folder of the project at top for the agent's note (AB6 T5); nil when it cannot.
 func stateNotes(env map[string]string, top string) typed.Notes {
-	root, err := statedir.Root(envOS{env: env}, hub.Workspace(top))
+	root, err := where.Root(envOS{env: env}, hub.Workspace(top))
 	if err != nil {
 		return nil
 	}

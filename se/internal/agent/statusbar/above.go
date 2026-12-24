@@ -8,7 +8,7 @@ import (
 	"slices"
 	"sync"
 
-	"se/internal/io/files"
+	"se/internal/io/files/owns"
 	"se/internal/io/releases"
 )
 
@@ -181,7 +181,7 @@ func (a *Above) write() error {
 	if was, _ := json.Marshal(old); err != nil || slices.Equal(was, b) {
 		return err
 	}
-	if err := a.Files.Write(a.Path, b, files.Installer); err != nil {
+	if err := a.Files.Write(a.Path, b, owns.Installer); err != nil {
 		return err // the next write tries again
 	}
 	a.written = all

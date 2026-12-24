@@ -30,14 +30,14 @@ func raw() map[string]string {
 		"internal/process/part/part.go":  "the same",
 		"internal/sedoc/modules.go":      "the folder of a component that the person names (home-folder)",
 		"internal/testsel/part/part.go":  "the files wait for the background first; the gate is in startChecks",
-		"internal/work/queue.go":         "the queue that se-flow saved, and the address of the repository that it is of",
+		"internal/work/known/queue.go":   "the queue that se-flow saved, and the address of the repository that it is of",
 	}
 }
 
 // A module gets the doors through the gate, which lets through what its manifest names (se/internal/gate). So no module opens one
 // by itself: the call stands in a call of the gate, or its file is in raw. The same holds for code that is of no module.
 func TestNoModuleOpensADoorPastTheGate(t *testing.T) {
-	doors := map[string][]string{"files": {"Real", "Folder"}, "vcs": {"Real", "In", "At", "Beside"}, "programs": {"Real"}, "harness": {"NewReal"}, "world": {"Disk", "Git", "IO", "Installation"}}
+	doors := map[string][]string{"files": {"Real", "Folder"}, "owns": {"Folder"}, "vcs": {"Real", "In", "At", "Beside"}, "programs": {"Real"}, "harness": {"NewReal"}, "world": {"Disk", "Git", "IO", "Installation"}}
 	code, open := codeOf(t), raw()
 	root, all := goFiles(t)
 	for _, f := range all {

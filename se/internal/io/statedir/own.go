@@ -6,8 +6,9 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"se/internal/io/statedir/where"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 // The hub of the machine belongs to the installed SE, ~/.se/bin/se. A program se at another path, such as a build in a worktree or
@@ -51,7 +52,7 @@ func owner(dir string) string {
 func Leave(env map[string]string) (all string) {
 	d := env[sio.HubDirEnv]
 	delete(env, sio.HubDirEnv)
-	all = filepath.Join(Run(env, runtime.GOOS, os.UserCacheDir, os.TempDir()), homes)
+	all = filepath.Join(where.Run(env, runtime.GOOS, os.UserCacheDir, os.TempDir()), homes)
 	if d != "" && filepath.Dir(d) != all && owner(d) == "" { // a person or a test set it
 		env[sio.HubDirEnv] = d
 		return all

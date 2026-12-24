@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	sio "se/internal/io"
-	"se/internal/io/files"
+	"se/internal/io/files/owns"
 	"se/internal/io/vcs/gitwords"
 )
 
@@ -78,7 +78,7 @@ func (r *Real) Carries(remote, id, far string, most int) (c sio.Cargo, err error
 					ch.was = append(ch.was, blob)
 				}
 			}
-			if !files.IsLocal(r.Local, ch.path) {
+			if !owns.IsLocal(r.Local, ch.path) {
 				s.changes = append(s.changes, ch)
 			}
 		}

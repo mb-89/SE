@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"se/internal/api"
+	sio "se/internal/io"
 	"se/internal/msg"
 )
 
@@ -74,12 +74,12 @@ const (
 const noResponderCause = "no responder answers "
 
 // RedReason gives the red reason of an answer, or "" for any other answer. "not implemented": the stand-in's exit 3
-// with "se: not implemented" (C43 use 6), api.ErrNotImplemented, or a refusal "not built yet" (internal/cli).
+// with "se: not implemented" (C43 use 6), sio.ErrNoCall, or a refusal "not built yet" (internal/cli).
 // "no responder": the hub's refusal, in the error or in the output.
 func RedReason(r Result) string {
 	var ref *msg.Refusal
 	switch {
-	case r.Exit == 3 && strings.Contains(r.Stderr, "se: not implemented"), errors.Is(r.Err, api.ErrNotImplemented):
+	case r.Exit == 3 && strings.Contains(r.Stderr, "se: not implemented"), errors.Is(r.Err, sio.ErrNoCall):
 		return ReasonNotImplemented
 	case errors.As(r.Err, &ref) && strings.HasPrefix(ref.Cause, "not built yet"):
 		return ReasonNotImplemented

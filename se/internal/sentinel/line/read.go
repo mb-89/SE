@@ -14,7 +14,8 @@ import (
 	"sync"
 
 	"se/internal/cli"
-	sio "se/internal/io"
+	sio "se/internal/io/port"
+	"se/internal/io/programs/quote"
 	"se/internal/msg"
 	"se/internal/sentinel/shell"
 )
@@ -76,7 +77,9 @@ func Of(a *msg.Action) (Line, bool) {
 // Standing gives the hits that stand. One of {dev} or {release} stands when the push names the default branch, or the release branch
 // rel, as its target. In a project that se-flow manages (flow) each usual name of a default branch stands for it. A push that names no branch, and a commit, are judged where they
 // happen, by the hooks of Git.
-func (rd Reading) Standing(g sio.VersionControl, rel string, flow func() bool) []Hit {
+func (rd Reading) Standing(g interface {
+	DefaultBranch() (branch, remote string, err error)
+}, rel string, flow func() bool) []Hit {
 	var out []Hit
 	devs := sync.OnceValue(func() []string { // asked once for all the pushes of the line
 		if d, _, err := g.DefaultBranch(); err == nil {
@@ -464,7 +467,7 @@ func with(line string, at map[int][]string, option string) string {
 	rs := []rune(line)
 	for _, i := range slices.Backward(slices.Sorted(maps.Keys(at))) {
 		if vs := slices.Compact(at[i]); len(vs) == 1 && vs[0] != "" {
-			rs = slices.Insert(rs, i, []rune(option+sio.Quote(vs[0]))...)
+			rs = slices.Insert(rs, i, []rune(option+quote.Word(vs[0]))...)
 		}
 	}
 	return string(rs)

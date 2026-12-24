@@ -9,7 +9,7 @@ import (
 
 	"se/internal/api"
 	"se/internal/errid"
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 	"se/internal/msg"
 )
 
@@ -177,7 +177,9 @@ func (a Answer) Event(event string) sio.Answer {
 
 // Hook prints the answer to a hook event of the kind event: a result, with its warnings on stderr too, or a refusal, in
 // the harness dialect's form (C39); anything else as Write does.
-func (a Answer) Hook(h sio.Harness, event, cmd string, stdout, stderr io.Writer) int {
+func (a Answer) Hook(h interface {
+	Answer(a sio.Answer) (exit int, stdout, stderr string)
+}, event, cmd string, stdout, stderr io.Writer) int {
 	if a.Kind != Done && a.Kind != Refusal {
 		return a.Write(cmd, stdout, stderr)
 	}

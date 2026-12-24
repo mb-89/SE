@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 // A module keeps its records on the disk of the hub (LOG1.4), and a part of another program does each operation as one in

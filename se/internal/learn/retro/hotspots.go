@@ -15,7 +15,7 @@ import (
 	"strings"
 	"unicode"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 // The hotspots of the repository (LN2.8, F22.g): files that one change carries too far, copies and old names, all by

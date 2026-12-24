@@ -10,7 +10,7 @@ import (
 	"se/internal/io/vcs/gitwords"
 	"se/internal/msg"
 	"se/internal/sentinel/line"
-	"se/internal/vc"
+	"se/internal/vc/trail"
 )
 
 // Git runs a hook at the moment of an act, with the branch, the target and the message as facts. A shell line only says what may
@@ -35,7 +35,7 @@ func (e *Element) acts(a *msg.Action, at Place) []line.Entry {
 		switch name, _, _ := strings.Cut(ref, ":"); strings.TrimSpace(name) {
 		case "SE-Decision": // who builds a decision of a retro writes it
 
-		case vc.TrailerBlessed:
+		case trail.TrailerBlessed:
 			add(flowActs, "the message of the commit has "+name+", the yes of the person", "")
 		default:
 			add(record, "the message of the commit has a record of SE: "+ref, "")

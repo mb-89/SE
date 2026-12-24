@@ -5,8 +5,8 @@ import (
 
 	"se/internal/errid"
 	"se/internal/hub/known"
-	sio "se/internal/io"
 	"se/internal/io/clock"
+	sio "se/internal/io/port"
 	"se/internal/io/statedir"
 	"se/internal/module/host"
 	"se/internal/msg"

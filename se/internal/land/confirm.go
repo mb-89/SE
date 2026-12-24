@@ -17,8 +17,9 @@ import (
 	sio "se/internal/io"
 	"se/internal/process"
 	"se/internal/state"
-	"se/internal/vc"
-	"se/internal/work"
+	"se/internal/vc/toperson"
+	"se/internal/vc/trail"
+	"se/internal/work/known"
 	wstate "se/internal/work/state"
 )
 
@@ -26,14 +27,14 @@ import (
 // runs se release; the checks pass, and SE writes the text of the issue. After the bless, se release on the same content
 // releases with no other question. A person in a terminal gets the question there, always.
 //
-// The commits only name the issue. Whether the person said yes stands on GitHub, and SE reads it there (work.AskIssue): an agent
+// The commits only name the issue. Whether the person said yes stands on GitHub, and SE reads it there (known.AskIssue): an agent
 // can write each word of a commit, and each file here.
 
 // question gives the lines of the issue on which the person decides, as SE writes them: which version, of which commit, and what the
 // yes does.
-func question(version, branch, dev string) vc.Ask {
-	step := vc.AskRelease + version
-	return vc.Ask{ID: step, Step: step, Name: "Release " + version, Event: "the release tree passed every check",
+func question(version, branch, dev string) toperson.Issue {
+	step := trail.AskRelease + version
+	return toperson.Issue{ID: step, Step: step, Name: "Release " + version, Event: "the release tree passed every check",
 		Outcome: version + " is on the branch " + branch + " with its tag, and everybody who updates gets it.",
 		Result:  "the content of " + dev + " passed every check and the release suite",
 		Check:   "`se release` ended with no open finding and no failed test",
@@ -104,19 +105,19 @@ func questionOf(body, version, branch string, lines []string) (from string, whol
 // confirmed gives who blessed on GitHub the release of the version, for the content that the dev branch has at the commit dev: the
 // answer of the owner. The merge of the issue is a commit of its own, so the content counts and not the commit. It halts where a
 // named issue is no yes. nil: no issue is named, or the content or the report (lines) is another one now, so the person is asked.
-func confirmed(end ender, x sio.IO, version, branch, dev, repo string, lines []string) *work.SavedComment {
+func confirmed(end ender, x sio.IO, version, branch, dev, repo string, lines []string) *known.SavedComment {
 	const terminal = "a person runs se release in a terminal"
-	step := vc.AskRelease + version
-	cs, _, err := x.VCS.Trailed(dev, vc.TrailerIssue)
+	step := trail.AskRelease + version
+	cs, _, err := x.VCS.Trailed(dev, trail.TrailerIssue)
 	end.must(err, cli.Refuse, errid.VcGit, "no tag: cannot read the issue of "+step, "se release again")
-	marks := vc.Marks(cs)
+	marks := trail.Marks(cs)
 	i := slices.IndexFunc(marks, func(c sio.Commit) bool {
-		return c.Trailers.Get(vc.TrailerStep) == step && c.Trailers.Get(vc.TrailerIssue) != ""
+		return c.Trailers.Get(trail.TrailerStep) == step && c.Trailers.Get(trail.TrailerIssue) != ""
 	})
 	if i < 0 {
 		return nil
 	}
-	issue, err := work.AskIssue(x, repo, marks[i].Trailers.Get(vc.TrailerIssue))
+	issue, err := known.AskIssue(x, repo, marks[i].Trailers.Get(trail.TrailerIssue))
 	end.must(err, cli.Refuse, errid.LandRemoteSilent, "no tag: GitHub did not say who blessed "+version, "se release again when it answers, or "+terminal)
 	from, whole, now := questionOf(issue.Body, version, branch, lines)
 	end.when(!whole, cli.Refuse(errid.ProcessPersonOnly, fmt.Sprintf("no tag: the text of issue #%d is not the question of %s as SE writes it", issue.Number, step), terminal))
@@ -139,23 +140,23 @@ func confirmed(end ender, x sio.IO, version, branch, dev, repo string, lines []s
 // the commit, which belongs to no branch here, so that putBack does not take it for work that is lost.
 func ask(end ender, x sio.IO, version, branch, dev, remote string, items []string, way state.UnderWay) cli.Answer {
 	const again = "se release"
-	step := vc.AskRelease + version
+	step := trail.AskRelease + version
 	id, err := askID(x.Files, step, dev)
 	end.must(err, cli.Fail, errid.StateRead, "cannot read the issues of "+step, "se release again")
 	q := question(version, branch, dev)
 	q.ID, q.Lines = id, items
-	end.wrote(x.Files.Write(vc.AskPath(id), []byte(q.Text(x.Clock.Now())), process.ModuleName), vc.AskPath(id), again)
+	end.wrote(x.Files.Write(toperson.Path(id), []byte(q.Text(x.Clock.Now())), process.ModuleName), toperson.Path(id), again)
 	way.At = dev
 	end.wrote(mark(x, way), state.UnderWayPath, again)
 	end.git(x.VCS.Checkout(dev), "check out "+dev, again)
 	way.Making = "release " + version + ": every check passed"
 	end.wrote(mark(x, way), state.UnderWayPath, again)
 	sum := sha256.Sum256([]byte(strings.Join(items, "\n")))
-	c, err := x.VCS.CommitEmpty(way.Making, sio.Trailers{{Key: vc.TrailerStep, Value: step},
-		{Key: vc.TrailerInputs, Value: dev}, {Key: vc.TrailerOutput, Value: hex.EncodeToString(sum[:])[:12]}})
+	c, err := x.VCS.CommitEmpty(way.Making, sio.Trailers{{Key: trail.TrailerStep, Value: step},
+		{Key: trail.TrailerInputs, Value: dev}, {Key: trail.TrailerOutput, Value: hex.EncodeToString(sum[:])[:12]}})
 	end.git(err, "commit the question of "+step, again)
-	return cli.Result("no push, no tag: " + version + " waits for the bless of the person, as an issue; its text is in " + vc.AskPath(id) + "\n" +
-		"when it is not handed in yet: git push " + cmp.Or(remote, "origin") + " " + c + ":refs/heads/work/" + id + ", then new step " + vc.AskPath(id) + " with the flow tool\n" +
+	return cli.Result("no push, no tag: " + version + " waits for the bless of the person, as an issue; its text is in " + toperson.Path(id) + "\n" +
+		"when it is not handed in yet: git push " + cmp.Or(remote, "origin") + " " + c + ":refs/heads/work/" + id + ", then new step " + toperson.Path(id) + " with the flow tool\n" +
 		"after the bless: git pull, then se release")
 }
 
@@ -163,7 +164,7 @@ func ask(end ender, x sio.IO, version, branch, dev, remote string, items []strin
 // gives each ID to one issue only.
 func askID(f sio.Files, step, dev string) (string, error) {
 	for n, id := 2, step; ; n, id = n+1, fmt.Sprintf("%s.%d", step, n) {
-		b, err := f.Read(vc.AskPath(id))
+		b, err := f.Read(toperson.Path(id))
 		if err != nil || strings.Contains(string(b), dev) {
 			if err != nil && !errors.Is(err, sio.ErrNotFound) {
 				return "", err
@@ -174,7 +175,7 @@ func askID(f sio.Files, step, dev string) (string, error) {
 }
 
 // asks says whether the project can take the yes of the person from an issue of the repository.
-func asks(x sio.IO, repo string) bool { return wstate.HasFlow(x.Files) && work.CanAsk(x, repo) }
+func asks(x sio.IO, repo string) bool { return wstate.HasFlow(x.Files) && known.CanAsk(x, repo) }
 
 // repoOf gives owner/name on GitHub of the remote that a release goes to; "" for none.
 func repoOf(x sio.IO, remote string) string {

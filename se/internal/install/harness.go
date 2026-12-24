@@ -14,8 +14,8 @@ import (
 	"se/internal/agent/plugin"
 	"se/internal/agent/statusbar"
 	sio "se/internal/io"
-	"se/internal/io/files"
-	"se/internal/io/localdoor"
+	"se/internal/io/files/owns"
+	"se/internal/io/localdoor/talk"
 	"se/internal/resolve"
 )
 
@@ -31,7 +31,7 @@ func Agent(h string) string {
 // (CLAUDE_CONFIG_DIR, else ~/.claude). Claude Code loads a plugin there at user scope as se@skills-dir, on a
 // machine and in a cloud session alike (AB1.1), with no settings to write.
 func pluginDir(x sio.IO) string {
-	return strings.TrimSuffix(localdoor.HooksPath(x.Env, x.Home), "hooks/hooks.json")
+	return strings.TrimSuffix(talk.HooksPath(x.Env, x.Home), "hooks/hooks.json")
 }
 
 // agentDir is the folder of the agent files of a harness that has no plugin of SE (Copilot).
@@ -79,16 +79,16 @@ func doorPath(x sio.IO) string {
 	if x.OS != nil {
 		goos, _, _ = x.OS.Name()
 	}
-	return localdoor.ConfigPath(x.Env, goos, x.Home)
+	return talk.ConfigPath(x.Env, goos, x.Home)
 }
 
 // readDoor reads hook.json.
-func readDoor(x sio.IO) (localdoor.Config, error) {
+func readDoor(x sio.IO) (talk.Config, error) {
 	b, err := x.Files.Read(doorPath(x))
 	if err != nil {
-		return localdoor.Config{}, err
+		return talk.Config{}, err
 	}
-	return localdoor.Decode(b)
+	return talk.Decode(b)
 }
 
 // ensureDoor writes hook.json unless a good one is there (H2, H3): the first free port of the range from the
@@ -106,16 +106,16 @@ func ensureDoor(x sio.IO, renew bool) error {
 	if user == "" {
 		user = x.Home
 	}
-	port, err := localdoor.Choose(localdoor.StartAt(user), func(p int) bool { return p == old.Port || x.Answers != nil && x.Answers(p) })
+	port, err := talk.Choose(talk.StartAt(user), func(p int) bool { return p == old.Port || x.Answers != nil && x.Answers(p) })
 	if err != nil {
 		return err
 	}
-	token, err := localdoor.NewToken(rand.Reader)
+	token, err := talk.NewToken(rand.Reader)
 	if err != nil {
 		return err
 	}
 	p := doorPath(x)
-	if err := x.Files.Write(p, localdoor.Config{Port: port, Token: token}.Bytes(), files.Installer); err != nil {
+	if err := x.Files.Write(p, talk.Config{Port: port, Token: token}.Bytes(), owns.Installer); err != nil {
 		return err
 	}
 	if x.OS != nil {
@@ -125,14 +125,14 @@ func ensureDoor(x sio.IO, renew bool) error {
 }
 
 // isolated says whether this is a test or development SE (SE_HUB_DIR set): it writes no harness file (H4).
-func isolated(x sio.IO) bool { return x.Env[localdoor.HubDirEnv] != "" }
+func isolated(x sio.IO) bool { return x.Env[sio.HubDirEnv] != "" }
 
 // register writes the files of SE, as the lock l has it, for the harness h: for Claude Code the plugin, whole, and no file
 // of an older plugin; for Copilot the agent files.
 func register(x sio.IO, h string, l lock) error {
 	if h != "claude" {
 		for name, b := range agents() {
-			if err := x.Files.Write(x.Home+agentDir(h)+name, b, files.Installer); err != nil {
+			if err := x.Files.Write(x.Home+agentDir(h)+name, b, owns.Installer); err != nil {
 				return err
 			}
 		}
@@ -150,7 +150,7 @@ func register(x sio.IO, h string, l lock) error {
 	var gone []string
 	for _, p := range there {
 		if _, keep := want[p]; !keep && !toolSkill(x, p) {
-			if err := x.Files.Remove(dir+p, files.Installer); err != nil {
+			if err := x.Files.Remove(dir+p, owns.Installer); err != nil {
 				return err
 			}
 			gone = append(gone, p)
@@ -160,7 +160,7 @@ func register(x sio.IO, h string, l lock) error {
 		return err
 	}
 	for p, b := range want {
-		if err := x.Files.Write(dir+p, b, files.Installer); err != nil {
+		if err := x.Files.Write(dir+p, b, owns.Installer); err != nil {
 			return err
 		}
 	}
@@ -174,16 +174,16 @@ func register(x sio.IO, h string, l lock) error {
 func unregister(x sio.IO, h string) error {
 	if h != "claude" {
 		for name := range agents() {
-			if err := x.Files.Remove(x.Home+agentDir(h)+name, files.Installer); err != nil && !errors.Is(err, sio.ErrNotFound) {
+			if err := x.Files.Remove(x.Home+agentDir(h)+name, owns.Installer); err != nil && !errors.Is(err, sio.ErrNotFound) {
 				return err
 			}
 		}
 		return nil
 	}
-	if err := x.Files.Remove(doorPath(x), files.Installer); err != nil && !errors.Is(err, sio.ErrNotFound) {
+	if err := x.Files.Remove(doorPath(x), owns.Installer); err != nil && !errors.Is(err, sio.ErrNotFound) {
 		return err
 	}
-	return x.Files.RemoveAll(strings.TrimSuffix(pluginDir(x), "/"), files.Installer)
+	return x.Files.RemoveAll(strings.TrimSuffix(pluginDir(x), "/"), owns.Installer)
 }
 
 // registered says whether SE's files for the harness h are in force: for Claude Code each file of the plugin as it
@@ -262,5 +262,5 @@ func ToolSkill(x sio.IO, name string) error {
 	if b, err := x.Files.Read(pluginDir(x) + p); err == nil && bytes.Equal(b, text) {
 		return nil
 	}
-	return x.Files.Write(pluginDir(x)+p, text, files.Installer)
+	return x.Files.Write(pluginDir(x)+p, text, owns.Installer)
 }

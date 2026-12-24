@@ -4,7 +4,7 @@ import (
 	"cmp"
 	"time"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 	"se/internal/module/host"
 	"se/internal/msg"
 )

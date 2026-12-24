@@ -12,6 +12,7 @@ import (
 
 	"se/internal/io/harness"
 	"se/internal/io/localdoor"
+	"se/internal/io/localdoor/talk"
 	"se/internal/io/programs"
 	"se/internal/io/statedir"
 )
@@ -44,7 +45,7 @@ func direct(in []byte) string {
 		return ""
 	}
 	var out strings.Builder
-	_, _ = programs.Real{Tools: filepath.Dir(exe)}.Tool(exe, []string{"hook", localdoor.Event(in)}, bytes.NewReader(in), &out, os.Stderr)
+	_, _ = programs.Real{Tools: filepath.Dir(exe)}.Tool(exe, []string{"hook", talk.Event(in)}, bytes.NewReader(in), &out, os.Stderr)
 	return out.String()
 }
 
@@ -66,7 +67,7 @@ func main() {
 			dialect = os.Args[i+2]
 		}
 	}
-	in, _ := io.ReadAll(io.LimitReader(os.Stdin, localdoor.MaxBody)) // an unreadable input passes
+	in, _ := io.ReadAll(io.LimitReader(os.Stdin, talk.MaxBody)) // an unreadable input passes
 	env := map[string]string{}
 	for _, kv := range os.Environ() {
 		if k, v, ok := strings.Cut(kv, "="); ok {

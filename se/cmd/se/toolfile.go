@@ -8,9 +8,9 @@ import (
 
 	"se/internal/gate"
 	"se/internal/install"
-	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/harness"
+	sio "se/internal/io/port"
 	"se/internal/io/programs"
 	"se/internal/module/host"
 	"se/internal/module/world"
@@ -24,7 +24,9 @@ const toolIdle = 5 * time.Minute
 // toolFiles is the part of the module toolfile (TF2).
 func toolFiles() host.Part {
 	return toolfile.Part(seHas,
-		func(h host.Host, top string) toolfile.Door { return toolDoor{h.Memory, h.Env, top, h.Refused} })
+		func(h host.Host, top string) toolfile.Door {
+			return toolDoor{files.Of(h.Memory), h.Env, top, h.Refused}
+		})
 }
 
 // seHas says whether this SE has a side tool with the name.

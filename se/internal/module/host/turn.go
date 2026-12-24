@@ -4,7 +4,7 @@ import (
 	"sync"
 	"time"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 // Turn lets callers do one kind of work one after the other, as a lock does. But no caller waits for one that came longer

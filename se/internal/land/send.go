@@ -13,7 +13,7 @@ import (
 	"se/internal/msg"
 	"se/internal/private"
 	"se/internal/state"
-	"se/internal/vc"
+	"se/internal/vc/trail"
 )
 
 // kept halts a push of ref to the remote in which the private check finds something (WQ4.4, F54.d).
@@ -39,7 +39,7 @@ func unproven(end ender, x sio.IO, remote, ref, again string) {
 			from = remote + "/" + dev + ".." + ref
 		}
 	}
-	cs, _, err := x.VCS.Trailed(from, vc.TrailerBlessed)
+	cs, _, err := x.VCS.Trailed(from, trail.TrailerBlessed)
 	if err == nil && len(cs) > 0 {
 		cs, err = state.Unproven(x, cs)
 	}
@@ -51,7 +51,7 @@ func unproven(end ender, x sio.IO, remote, ref, again string) {
 	for _, c := range cs {
 		if slices.ContainsFunc(sent, func(s sio.Sent) bool { return s.ID == c.ID }) {
 			end.halt(cli.Refuse(errid.LandPushBlocked, fmt.Sprintf("commit %.7s says that %s blessed %s, and no prompt of SE took that yes here", c.ID,
-				cmp.Or(c.Trailers.Get(vc.TrailerBlessed), "somebody"), cmp.Or(c.Trailers.Get(vc.TrailerStep), "it")),
+				cmp.Or(c.Trailers.Get(trail.TrailerBlessed), "somebody"), cmp.Or(c.Trailers.Get(trail.TrailerStep), "it")),
 				"is the yes theirs, the person types "+again+" in a terminal of their own; else take the commit out, and ask them"+state.Caller(x).Below()))
 		}
 	}

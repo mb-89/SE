@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 	"se/internal/keep"
 )
 

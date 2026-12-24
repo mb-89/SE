@@ -15,8 +15,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	sio "se/internal/io"
-	"se/internal/io/files"
+	sio "se/internal/io/port"
 	"se/internal/items"
 	"se/internal/msg"
 )
@@ -273,7 +272,7 @@ func (w *Watcher) follow(source sio.Watcher) (ended bool) {
 func (w *Watcher) flush(pending map[string]bool, lost, waited bool) Burst {
 	tree := w.o.Tree
 	if waited {
-		tree = files.Hurried(tree)
+		tree = sio.Hurried(tree)
 	}
 	w.flushing.Lock()
 	defer w.flushing.Unlock()

@@ -20,8 +20,9 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/io/files"
+	"se/internal/io/port"
 	"se/internal/items"
+	"se/internal/keep"
 	"se/internal/msg"
 	"se/internal/sentinel/sentinelname"
 	"se/internal/state"
@@ -453,7 +454,7 @@ func (o *Owner) pull() error {
 	if err != nil {
 		return err
 	}
-	files.Learn(o.x.Files, ch.Files)
+	port.Learn(o.x.Files, ch.Files)
 	var tree map[string]bool // the files of the tree, asked at the first need
 	inTree := func() (map[string]bool, error) {
 		if tree != nil {
@@ -477,7 +478,7 @@ func (o *Owner) pull() error {
 		o.early = nil
 	}
 	if ch.All || ch.New { // it names no file that Git ignores, as the record of a push
-		o.merges.Heard(state.UnderWayPath)
+		o.merges.HeardAny()
 		if _, err := inTree(); err != nil {
 			return err
 		}
@@ -520,7 +521,7 @@ func (o *Owner) pull() error {
 				o.outside[p] = true
 				continue
 			}
-			if isCode(p) {
+			if keep.IsCode(p) {
 				o.dueWhere(func(f followed) bool { return f.rests.uses })
 			}
 		}
@@ -649,7 +650,7 @@ func (o *Owner) check(ps []string) error {
 			if held && !o.due[p] && f.sum == was.sum {
 				continue
 			}
-			if isCode(p) {
+			if keep.IsCode(p) {
 				f.serves = servedBy(b)
 			}
 			t.texts[p], now[p] = b, f
@@ -777,7 +778,7 @@ func (o *Owner) answer(ask msg.Message) ([]msg.Message, error) {
 	defer o.mu.Unlock()
 	if !all && !trace { // a hook waits, after an edit or with a prompt
 		fs := o.x.Files
-		o.x.Files = files.Hurried(fs)
+		o.x.Files = port.Hurried(fs)
 		defer func() { o.x.Files = fs }()
 	}
 	o.after()

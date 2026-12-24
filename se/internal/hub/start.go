@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"se/internal/errid"
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 	"se/internal/module"
 	"se/internal/msg"
 )

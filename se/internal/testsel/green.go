@@ -15,8 +15,10 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/releases"
 	"se/internal/items"
+	"se/internal/keep"
 	"se/internal/msg"
 	"se/internal/state"
+	"se/internal/work/output"
 	wstate "se/internal/work/state"
 )
 
@@ -180,7 +182,7 @@ func GreenPoint(x sio.IO, run Outcome, changed []string, own bool) (found []chec
 		els = append(els, Element{ID: i.ID, Paths: paths(i.Labels["Files"], tree), Uses: usesOf(i.Labels["Uses"], arch.Items.Prefix)})
 	}
 	files := slices.DeleteFunc(slices.Clone(tree), func(p string) bool {
-		return !isCode(p) || checks.IsTest(p) || besides(steps, p) || ofPath(els, p) == nil && generated(x, p)
+		return !isCode(p) || keep.IsTest(p) || besides(steps, p) || ofPath(els, p) == nil && generated(x, p)
 	})
 	uses, err := goUses(x, run.listed, files)
 	if err != nil {
@@ -301,7 +303,7 @@ func isCode(p string) bool {
 // the output of a step that does not build.
 func besides(steps []state.Step, p string) bool {
 	if items.Planted(p) || slices.ContainsFunc(strings.Split(p, "/"), func(d string) bool {
-		return strings.HasPrefix(d, ".") || d == "vendor" || slices.Contains(wstate.Junk(), d)
+		return strings.HasPrefix(d, ".") || d == "vendor" || slices.Contains(output.Junk(), d)
 	}) {
 		return true
 	}
