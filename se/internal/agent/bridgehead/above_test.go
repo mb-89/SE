@@ -214,3 +214,14 @@ func TestTheSentinelOfTheProjectJudgesATool(t *testing.T) {
 		}
 	}
 }
+
+// A call whose input is null is no call that SE breaks at: the sentinel judges it, and the tool refuses it.
+func TestAToolWithNoInputAboveProjects(t *testing.T) {
+	b, last, hubs := three(t)
+	last["s-1"] = "/w/bee"
+	hubs["bee"].Script(hubkit.Call{Name: "sentinel/check", Reply: reply(allow())})
+	got := b.post(t, "PreToolUse", map[string]any{"tool_name": "mcp__se__se_next", "tool_input": nil})
+	if got != "{}" || len(hubs["bee"].Made()) != 1 {
+		t.Errorf("%s after %d questions; want {} after one", got, len(hubs["bee"].Made()))
+	}
+}

@@ -18,7 +18,7 @@ type book map[string]string
 // loadBook reads a book; an empty book when b is empty or broken.
 func loadBook(b []byte) book {
 	k := book{}
-	if json.Unmarshal(b, &k) != nil {
+	if json.Unmarshal(b, &k) != nil || k == nil { // the JSON null
 		return book{}
 	}
 	return k
