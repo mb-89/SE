@@ -14,5 +14,6 @@ A user notices nothing. A change in these folders reached 23.8 % of SE, and reac
   a test found it.
 - **What is lost:** nothing.
 - **Test that is red with its old text:** `TestEachMethodOfADoorAsksTheGate` lists the free methods of a door. `Behind` is one more, for Git and the system. It asks
-  the gate and gives its answer as `false`. The case stands in the same test. `tests/modules/testdata/between.yaml` is one line shorter.
+  the gate and gives its answer as `false`. The case stands in the same test. `tests/modules/testdata/between.yaml` is one line shorter, and two
+  rows of `tests/silent.md` name one place where they named two and three.
 - **How it comes back:** each point alone, by the import and the function of the start.
