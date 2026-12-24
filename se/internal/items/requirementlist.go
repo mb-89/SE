@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"strings"
 
-	"se/internal/errid"
+	"se/internal/items/itemkit"
 	"se/internal/msg"
 )
 
@@ -19,22 +19,19 @@ const RequirementsName = "items/requirements"
 // requirements answers items/requirements: the pages with the template requirement that the filter matches, by the one
 // filter language (IF4.e). A line names a requirement; json gives every field of it.
 func (s *Server) requirements(r *msg.Request) ([]msg.Message, error) {
-	if err := args(r, nil, []string{"filter", "json"}); err != nil {
+	if err := args(r, nil, []string{"filter"}, "json"); err != nil {
 		return nil, err
 	}
-	filter, isText := r.Args["filter"].(string)
-	if v, given := r.Args["filter"]; given && !isText {
-		return nil, refuse(errid.ItemsAsk, fmt.Sprintf("%s has the filter %v, which is no text", RequirementsName, v), "the contract of "+RequirementsName+" takes filter as a text", "give filter as a text")
-	}
-	all, err := s.matches(KindRequirement, "")
+	filter, _ := r.Args["filter"].(string)
+	all, err := s.matches(itemkit.KindRequirement, "")
 	if err != nil {
 		return nil, err
 	}
-	found, err := s.matches(KindRequirement, filter)
+	found, err := s.matches(itemkit.KindRequirement, filter)
 	if err != nil {
 		return nil, err
 	}
-	planted := func(e Entry) bool { return Planted(e.Path) }
+	planted := func(e Entry) bool { return itemkit.Planted(e.Path) }
 	all, found = slices.DeleteFunc(all, planted), slices.DeleteFunc(found, planted)
 	slices.SortStableFunc(found, func(a, b Entry) int { return byID(a.ID, b.ID) })
 	if full, _ := r.Args["json"].(bool); full {
@@ -73,7 +70,7 @@ func listed(all, found []Entry, filtered bool) *msg.Answer {
 	for _, e := range found {
 		title, _ := e.Fields["title"].(string)
 		l := strings.TrimSpace(e.ID + " " + title)
-		if e.Fields["state"] == backlogged {
+		if e.Fields["state"] == itemkit.Backlogged {
 			l += " (in the backlog)"
 		}
 		a.Lines = append(a.Lines, l)

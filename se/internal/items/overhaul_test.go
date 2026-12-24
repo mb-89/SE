@@ -40,7 +40,7 @@ func TestOverhaulQueriesAtFiftyThousand(t *testing.T) {
 func TestOverhaulLinksAtFiftyThousand(t *testing.T) {
 	cost.Overhaul(t)
 	const n, hub = 50000, 5000
-	x := fromEntries(linkEntries(n, hub))
+	x := newIndex(linkEntries(n, hub)...)
 	for _, q := range linkQueries(x, hub) {
 		cost.Turns(t, q.name+" at 50,000 items", 100*time.Millisecond, cost.Same(func() { q.ok() }))
 	}
@@ -50,7 +50,7 @@ func TestOverhaulLinksAtFiftyThousand(t *testing.T) {
 func TestOverhaulBurstAtFiftyThousand(t *testing.T) {
 	cost.Overhaul(t)
 	w := newWorld(t)
-	x := fromEntries(fiftyThousand(50000))
+	x := newIndex(fiftyThousand(50000)...)
 	r := watchOn(t, w, x)
 	turn := 0
 	cost.Turns(t, "one burst at 50,000 items", (time.Second-Window)/2, func() func() {

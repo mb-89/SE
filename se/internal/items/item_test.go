@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"se/internal/io/files"
+	"se/internal/items/itemkit"
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/resolve"
@@ -35,13 +36,13 @@ func newServerOn(t *testing.T, tree *files.Fake, project map[string]string, revi
 		if err := tree.Seed(p, []byte(text)); err != nil {
 			t.Fatal(err)
 		}
-		es = append(es, parse(p, []byte(text)))
+		es = append(es, itemkit.Parse(p, []byte(text)))
 	}
-	x := fromEntries(es)
+	x := newIndex(es...)
 	h := hubkit.New(t, "items")
 	s := NewServer(x, tree)
 	if review {
-		rep := NewReporter(h.Port())
+		rep := NewReporter(h.Port(), tree)
 		withTemplate(t, rep, "review", reviewSrc)
 		s.rep = rep
 	}

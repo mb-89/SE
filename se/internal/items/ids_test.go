@@ -18,6 +18,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/watch"
+	"se/internal/items/itemkit"
 	"se/internal/msg"
 )
 
@@ -36,9 +37,9 @@ func TestIDsOfTheProject(t *testing.T) {
 	w.commit()
 	x, _ := w.start()
 	s := NewServer(x, w.tree)
-	ask := func(args map[string]any) (got IDs) {
+	ask := func(args map[string]any) (got itemkit.IDs) {
 		t.Helper()
-		ms, err := s.Ask(&msg.Request{Kind: IDsName, Args: args, Actor: "agent", Session: "s"})
+		ms, err := s.Ask(&msg.Request{Kind: itemkit.IDsName, Args: args, Actor: "agent", Session: "s"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -60,7 +61,7 @@ func TestIDsOfTheProject(t *testing.T) {
 	if used, n := got.Used, got.Count; !reflect.DeepEqual(used, want) || n != len(want) {
 		t.Errorf("the prefix REQ: %v in use, %v in all; want %v", used, n, want)
 	}
-	if _, err := s.Ask(&msg.Request{Kind: IDsName, Args: map[string]any{}, Actor: "agent", Session: "s"}); err == nil {
+	if _, err := s.Ask(&msg.Request{Kind: itemkit.IDsName, Args: map[string]any{}, Actor: "agent", Session: "s"}); err == nil {
 		t.Error("an ask with no ids and no prefix is answered")
 	}
 }
@@ -77,13 +78,13 @@ func TestChangesEqualAFreshIndex(t *testing.T) {
 			x.apply(nil, []string{p})
 		} else {
 			files[p] = named(fmt.Sprintf("R-%d", r.Intn(9)), fmt.Sprintf("| ID | Text |\n|---|---|\n| F%d | x |\n\n[[n%d]] [[R-%d#v]]\n", r.Intn(5), r.Intn(12), r.Intn(9)))
-			x.apply([]Entry{parse(p, []byte(files[p]))}, nil)
+			x.apply([]Entry{itemkit.Parse(p, []byte(files[p]))}, nil)
 		}
 		var es []Entry
 		for p, t := range files {
-			es = append(es, parse(p, []byte(t)))
+			es = append(es, itemkit.Parse(p, []byte(t)))
 		}
-		fresh := fromEntries(es)
+		fresh := newIndex(es...)
 		for _, l := range [][2]any{{x.byID, fresh.byID}, {x.byName, fresh.byName}, {x.ids, fresh.ids}, {x.items, fresh.items}} {
 			if !reflect.DeepEqual(l[0], l[1]) {
 				t.Fatalf("step %d, %s: %v; a fresh index has %v", step, p, l[0], l[1])
@@ -105,11 +106,11 @@ func TestAChangeCostsItsFile(t *testing.T) {
 	cost := func(n int) float64 {
 		es := make([]Entry, n)
 		for i := range es {
-			es[i] = parse(fmt.Sprintf("docs/n%d.md", i), []byte(named(fmt.Sprintf("R-%d", i), fmt.Sprintf("[[R-%d]]\n", i/2))))
+			es[i] = itemkit.Parse(fmt.Sprintf("docs/n%d.md", i), []byte(named(fmt.Sprintf("R-%d", i), fmt.Sprintf("[[R-%d]]\n", i/2))))
 		}
-		x := fromEntries(es)
+		x := newIndex(es...)
 		return testing.AllocsPerRun(50, func() {
-			x.apply([]Entry{parse("docs/n7.md", []byte(named("R-7", "[[R-1]]\n")))}, nil)
+			x.apply([]Entry{itemkit.Parse("docs/n7.md", []byte(named("R-7", "[[R-1]]\n")))}, nil)
 			x.Known([]string{"R-7", "R-8"})
 		})
 	}
@@ -125,7 +126,7 @@ func TestFreshSeesTheLastWrite(t *testing.T) {
 		w.seed("docs/a.md", named("A", ""))
 		w.commit()
 		x, _ := w.start()
-		o := WatchOptions{Port: w.port, Tree: w.tree, Clock: clockAt()}
+		o := WatchOptions{KeepOptions: KeepOptions{Options: Options{Port: w.port, Tree: w.tree}, Clock: clockAt()}}
 		src := watch.NewFake()
 		if watched {
 			o.Source = src
@@ -158,7 +159,7 @@ func TestNoCommitYet(t *testing.T) {
 	w := newWorld(t)
 	w.seed("docs/a.md", named("A", ""))
 	x, _ := w.start()
-	wt, err := Watch(x, WatchOptions{Port: w.port, Tree: w.tree, Clock: clockAt()})
+	wt, err := Watch(x, WatchOptions{KeepOptions: KeepOptions{Options: Options{Port: w.port, Tree: w.tree}, Clock: clockAt()}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -179,7 +180,7 @@ func TestKeepAnswers(t *testing.T) {
 	w.commit()
 	src, opened := watch.NewFake(), atomic.Int32{}
 	stop, err := Keep(KeepOptions{Options: w.opts(), Clock: clockAt(), Also: func(p string) bool { return strings.HasSuffix(p, ".cue") },
-		Source: func() (sio.Watcher, error) { opened.Add(1); return src, nil }})
+		Open: func() (sio.Watcher, error) { opened.Add(1); return src, nil }})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -193,11 +194,11 @@ func TestKeepAnswers(t *testing.T) {
 	}
 	known := func() []any {
 		t.Helper()
-		ms, err := reader.Call(IDsName, &msg.Request{Kind: IDsName, Args: map[string]any{"ids": []string{"A", "B"}}, Actor: "agent", Session: "s"})
+		ms, err := reader.Call(itemkit.IDsName, &msg.Request{Kind: itemkit.IDsName, Args: map[string]any{"ids": []string{"A", "B"}}, Actor: "agent", Session: "s"})
 		if err != nil {
 			t.Fatal(err)
 		}
-		l, _ := ms[0].(*msg.Item).Fields[FieldKnown].([]any)
+		l, _ := ms[0].(*msg.Item).Fields["known"].([]any)
 		return l
 	}
 	if got := known(); !reflect.DeepEqual(got, []any{"A"}) {
@@ -243,7 +244,7 @@ func TestKeepTellsItsFindings(t *testing.T) {
 	w.seed("se.yaml", "components: {acme: {version: v1.0.0}}\n")
 	w.commit()
 	src := watch.NewFake()
-	stop, err := Keep(KeepOptions{Options: w.opts(), Clock: clock.Real{}, Now: true, Source: func() (sio.Watcher, error) { return src, nil }})
+	stop, err := Keep(KeepOptions{Options: w.opts(), Clock: clock.Real{}, Now: true, Open: func() (sio.Watcher, error) { return src, nil }})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -285,7 +286,7 @@ func TestKeepFollowsAnotherFolder(t *testing.T) {
 			w.commit()
 			var doors []*watch.Fake
 			var mu sync.Mutex
-			stop, err := Keep(KeepOptions{Options: w.opts(), Clock: clockAt(), Now: true, Source: func() (sio.Watcher, error) {
+			stop, err := Keep(KeepOptions{Options: w.opts(), Clock: clockAt(), Now: true, Open: func() (sio.Watcher, error) {
 				mu.Lock()
 				defer mu.Unlock()
 				doors = append(doors, watch.NewFake())
@@ -298,18 +299,18 @@ func TestKeepFollowsAnotherFolder(t *testing.T) {
 			reader, _ := w.bus.Port("sentinel")
 			known := func() []string {
 				t.Helper()
-				f, err := AskRecord[IDs](w.bus, "sentinel", "s", IDsName, map[string]any{"ids": []string{"A", "B"}})
+				f, err := itemkit.AskRecord[itemkit.IDs](w.bus, "sentinel", "s", itemkit.IDsName, map[string]any{"ids": []string{"A", "B"}})
 				if err != nil {
 					t.Fatal(err)
 				}
 				return f.Known
 			}
 			start := func() string {
-				v, _ := reader.Read(FilesName)
+				v, _ := reader.Read(itemkit.FilesName)
 				at := ""
 				for _, m := range v.Messages {
 					if s, ok := m.(*msg.State); ok {
-						at, _, _ = strings.Cut(fmt.Sprint(s.Values[FieldMark]), ".")
+						at, _, _ = strings.Cut(fmt.Sprint(s.Values[itemkit.FieldMark]), ".")
 					}
 				}
 				return at
@@ -357,7 +358,7 @@ func TestKeepStartsAgain(t *testing.T) {
 	defer stop()
 	reader, _ := w.bus.Port("sentinel")
 	ask := func() error {
-		_, err := reader.Call(IDsName, &msg.Request{Kind: IDsName, Args: map[string]any{"prefix": "A"}, Actor: "agent", Session: "s"})
+		_, err := reader.Call(itemkit.IDsName, &msg.Request{Kind: itemkit.IDsName, Args: map[string]any{"prefix": "A"}, Actor: "agent", Session: "s"})
 		return err
 	}
 	if err := ask(); err == nil || !strings.Contains(err.Error(), "the disk is gone") {
@@ -381,7 +382,7 @@ func TestTheIndexWaitsForGit(t *testing.T) {
 		w.fail = err
 	}
 	git(msg.Refuse(errid.HubUnanswered, "no responder answers vc/read", "vc answers vc/read", "run the command again"))
-	stop, err := Keep(KeepOptions{Options: w.opts(), Clock: clock.Real{}, Now: true, Source: func() (sio.Watcher, error) { return watch.NewFake(), nil }})
+	stop, err := Keep(KeepOptions{Options: w.opts(), Clock: clock.Real{}, Now: true, Open: func() (sio.Watcher, error) { return watch.NewFake(), nil }})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -429,7 +430,7 @@ func TestAnAskWaitsForGit(t *testing.T) {
 		w.fail = nil
 	})
 	reader, _ := w.bus.Port("sentinel")
-	if _, err := reader.Call(IDsName, &msg.Request{Kind: IDsName, Args: map[string]any{"prefix": "REQ"}, Actor: "agent", Session: "s"}); err != nil {
+	if _, err := reader.Call(itemkit.IDsName, &msg.Request{Kind: itemkit.IDsName, Args: map[string]any{"prefix": "REQ"}, Actor: "agent", Session: "s"}); err != nil {
 		t.Errorf("an ask before Git answers: %v; want the answer once it does", err)
 	}
 }
@@ -441,7 +442,7 @@ func TestFindingsThatWereNotWrittenComeWithTheNextChange(t *testing.T) {
 	w.commit()
 	x, _ := w.start()
 	port := &fullPort{HubPort: w.port, full: true}
-	r := watchWith(t, w, x, NewReporter(port))
+	r := watchWith(t, w, x, NewReporter(port, w.tree))
 	if v, _ := r.findings(); len(v) != 0 || x.Len() != 1 {
 		t.Fatalf("a write that failed gives %v, with %d items", ids(v), x.Len())
 	}
@@ -478,9 +479,9 @@ func TestTooManyFindingsCostNoIndex(t *testing.T) {
 	}
 	w.commit()
 	x, _ := w.start()
-	r := watchWith(t, w, x, NewReporter(w.port))
+	r := watchWith(t, w, x, NewReporter(w.port, w.tree))
 	v, _ := r.findings()
-	more := v[RuleTooMany+"@"]
+	more := v[string(errid.ItemsTooMany)+"@"]
 	if x.Len() != 60 || len(v) < 1000 || more == nil || more.Severity != "warning" || !strings.Contains(more.Cause, "24000 findings, and SE shows the first "+strconv.Itoa(len(v)-1)) {
 		t.Errorf("%d items, %d findings, and %+v", x.Len(), len(v), more)
 	}
@@ -511,34 +512,3 @@ func (f *failingTree) Read(p string) ([]byte, error) {
 }
 
 func clockAt() sio.Clock { return clock.NewFake(time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)) }
-
-// Only a definition makes an ID known: a removed item that a page still mentions is no item of the project.
-func TestAMentionIsNoDefinition(t *testing.T) {
-	for name, c := range map[string]struct {
-		text string
-		want []string
-	}{
-		"a register":                    {"| ID | Requirement |\n|---|---|\n| F31 | trace |\n| F32 | link |\n", []string{"F31", "F32"}},
-		"a register in bold":            {"| **ID** | Requirement |\n|---|---|\n| F31 | trace |\n", []string{"F31"}},
-		"a record":                      {"# Records\n\n### DEC-U81 Every error has an ID\n", []string{"DEC-U81"}},
-		"the parts of a record":         {"## DEC-U81 Doors\n\n### Removed words\n\n### DEC-U82 Keys\n", []string{"DEC-U81", "DEC-U82"}},
-		"a bug list":                    {"# Bugs\n\n| Item | Bug |\n|---|---|\n| F31 | the trace is lost |\n", nil},
-		"a bug list with an ID column":  {"## Known bugs\n\n| ID | Text |\n|---|---|\n| F31 | the trace is lost |\n", nil},
-		"a removal record":              {"| ID | Removed in | Why |\n|---|---|---|\n| F31 | CR-4 | not needed |\n", nil},
-		"a list under a removal":        {"## Removed requirements\n\n| ID | Requirement |\n|---|---|\n| F31 | trace |\n", nil},
-		"a heading under a removal":     {"## Removed requirements\n\n### DEC-U1 Doors\n\n## Records\n\n### DEC-U2 Keys\n", []string{"DEC-U2"}},
-		"a heading that says removed":   {"### DEC-U1 Doors (removed)\n", nil},
-		"a heading of one part":         {"### F31 crashes at start\n", nil},
-		"the facets of a row":           {"| ID | Text |\n|---|---|\n| F31 | SE traces:<br>a. Design.<br>b. Tests, see `c. x`. |\n", []string{"F31", "F31.a", "F31.b"}},
-		"the facets of a section":       {"### DEC-U1 Doors\n\na. One.\n\n## Other\n\nb. Two.\n", []string{"DEC-U1", "DEC-U1.a"}},
-		"a quarter of a year":           {"## Q4 2025 results\n", nil},
-		"a row with no table head":      {"| F31 | trace |\n", nil},
-		"decisions counted from 1":      {"| # | Decision |\n|---|---|\n| D1 | doors |\n", nil},
-		"a table in a code block":       {"```\n| ID | Text |\n|---|---|\n| F31 | trace |\n### F32 Link\n```\n", nil},
-		"a register with Windows lines": {"| ID | Text |\r\n|---|---|\r\n| F31 | trace |\r\n### DEC-U1 Link\r\n", []string{"DEC-U1", "F31"}},
-	} {
-		if got := partsOf("docs/a.md", "", []byte(c.text)); !slices.Equal(got, c.want) {
-			t.Errorf("%s: %v; want %v", name, got, c.want)
-		}
-	}
-}

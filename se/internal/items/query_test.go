@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"se/internal/items/itemkit"
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/testkit/cost"
@@ -147,7 +148,7 @@ func TestPlainNoteFound(t *testing.T) {
 func TestTemplateMatchesVersions(t *testing.T) {
 	project := requirements()
 	project["docs/x.md"] = "---\ntemplate: requirements\n---\n"
-	x := fromEntries(entries(project))
+	x := newIndex(entries(project)...)
 	es, err := Query(x, "requirement", "")
 	if err != nil {
 		t.Fatal(err)
@@ -182,7 +183,7 @@ func TestBadFilterRefused(t *testing.T) {
 
 // Q-6: the file fields and link methods.
 func TestFileAndLinkFields(t *testing.T) {
-	x := fromEntries(entries(requirements()))
+	x := newIndex(entries(requirements())...)
 	for f, want := range map[string]string{
 		`file.name == "IF4.md"`:                                     "docs/requirements/IF4.md",
 		`file.basename == "n1"`:                                     "notes/n1.md",
@@ -218,7 +219,7 @@ func TestTraceFields(t *testing.T) {
 		"loop1.md": "---\nid: L-1\n---\n[[L-2]]\n",
 		"loop2.md": "---\nid: L-2\n---\n[[L-1]]\n",
 	}
-	x := fromEntries(entries(project))
+	x := newIndex(entries(project)...)
 	for f, want := range map[string]string{
 		"se.downstreamOf: CR-4":              "code.md test.md",
 		"se.upstreamOf: CR-4":                "idea.md uc.md",
@@ -235,20 +236,18 @@ func TestTraceFields(t *testing.T) {
 			t.Errorf("%s: %q; want %q", f, got, want)
 		}
 	}
-	first := traceOf(x)
-	if _, err := Query(x, "", "se.upstreamOf: X"); err != nil {
-		t.Fatal(err)
+	first := x.now
+	first.reached[true]["test.md"] = []any{"kept"}
+	if es, err := Query(x, "", "se.downstreamOf: kept"); err != nil || strings.Join(pathsOf(es), " ") != "test.md" || x.now != first {
+		t.Errorf("two queries with no change between them computed the trace twice: %v %v", pathsOf(es), err)
 	}
-	if traceOf(x) != first {
-		t.Error("two queries with no change between them computed the trace twice")
-	}
-	x.apply([]Entry{parse("new.md", []byte("---\nid: N\n---\nFrom [[C-1]].\n"))}, nil)
+	x.apply([]Entry{itemkit.Parse("new.md", []byte("---\nid: N\n---\nFrom [[C-1]].\n"))}, nil)
 	es, _ := Query(x, "", "se.downstreamOf: I-1")
 	if !slices.Contains(pathsOf(es), "new.md") {
 		t.Errorf("after the put: %v", pathsOf(es))
 	}
-	if now := traceOf(x); now == nil || now == first {
-		t.Error("a put did not compute the trace again")
+	if es, _ := Query(x, "", "se.downstreamOf: kept"); len(es) > 0 {
+		t.Errorf("a put did not compute the trace again: %v", pathsOf(es))
 	}
 }
 
@@ -272,10 +271,10 @@ func TestFiltersAtFiftyThousand(t *testing.T) {
 			more += " The doors open."
 		}
 		text := fmt.Sprintf("---\nid: R%d\ntemplate: requirement\nstatus: %s\n---\n%s\n", i, status, more)
-		es = append(es, parse(fmt.Sprintf("docs/R%d.md", i), []byte(text)))
+		es = append(es, itemkit.Parse(fmt.Sprintf("docs/R%d.md", i), []byte(text)))
 	}
-	es = append(es, parse("docs/hub.md", []byte("---\nid: HUB\n---\nThe hub.\n")))
-	x := fromEntries(es)
+	es = append(es, itemkit.Parse("docs/hub.md", []byte("---\nid: HUB\n---\nThe hub.\n")))
+	x := newIndex(es...)
 	var ops []cost.Op
 	for _, q := range []struct {
 		name, filter string
@@ -294,23 +293,11 @@ func TestFiltersAtFiftyThousand(t *testing.T) {
 	cost.EachAtMost(t, budget/2, ops...)
 }
 
-// traceOf gives the trace that the index keeps for its generation, or nil.
-func traceOf(x *Index) *trace {
-	x.mu.RLock()
-	defer x.mu.RUnlock()
-	k, ok := x.states[traceKey]
-	if !ok || k.gen != x.gen {
-		return nil
-	}
-	tr, _ := k.val.(*trace)
-	return tr
-}
-
 // entries parses a project.
 func entries(project map[string]string) []Entry {
 	var es []Entry
 	for p, text := range project {
-		es = append(es, parse(p, []byte(text)))
+		es = append(es, itemkit.Parse(p, []byte(text)))
 	}
 	return es
 }

@@ -20,6 +20,7 @@ import (
 	"se/internal/io/osdoor"
 	"se/internal/io/statedir"
 	"se/internal/io/vcs"
+	"se/internal/items/itemkit"
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/resolve"
@@ -612,8 +613,8 @@ func costQueries(t *testing.T, budget time.Duration, qs []query) {
 // needleIndex gives the index of 50,000 items where R31337 holds the word quokka.
 func needleIndex() *Index {
 	es := fiftyThousand(50000)
-	es[31337] = parse("docs/R31337.md", []byte(item("R31337", "Requirement", "The needle word is quokka.")))
-	return fromEntries(es)
+	es[31337] = itemkit.Parse("docs/R31337.md", []byte(item("R31337", "Requirement", "The needle word is quokka.")))
+	return newIndex(es...)
 }
 
 // indexQueries are the queries of T11 (TestQueriesAtFiftyThousand, and the overhaul).

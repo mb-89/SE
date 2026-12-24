@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"se/internal/items/itemkit"
 )
 
 // sample is a small project with links of every form IT1.1 resolves.
@@ -19,9 +21,9 @@ func sample() *Index {
 		"docs/c.md":       "---\nid: c2\n---\nA second c, so the name c is not one file's.\n",
 		"notes/lonely.md": "No front matter, no links.\n",
 	} {
-		es = append(es, parse(p, []byte(text)))
+		es = append(es, itemkit.Parse(p, []byte(text)))
 	}
-	return fromEntries(es)
+	return newIndex(es...)
 }
 
 // K1: links both ways on a sample project.
@@ -69,7 +71,7 @@ func norm(ls []Link) []Link {
 // K2: the backlinks follow a change of an item.
 func TestBacklinksFollowAPut(t *testing.T) {
 	x := sample()
-	x.apply([]Entry{parse("docs/a.md", []byte("---\nid: A\n---\nNow only [[B]].\n"))}, nil)
+	x.apply([]Entry{itemkit.Parse("docs/a.md", []byte("---\nid: A\n---\nNow only [[B]].\n"))}, nil)
 	if to := x.Backlinks("docs/sub/c.md"); len(to) != 2 || to[0].From != "docs/b.md" {
 		t.Errorf("links to docs/sub/c.md after the put: %v; want the two of docs/b.md", to)
 	}
@@ -77,7 +79,7 @@ func TestBacklinksFollowAPut(t *testing.T) {
 	if to := x.Backlinks("docs/b.md"); !reflect.DeepEqual(to, want) {
 		t.Errorf("links to docs/b.md after the put: %v; want %v", to, want)
 	}
-	x.apply([]Entry{parse("notes/new.md", []byte("A new note on [[lonely]].\n"))}, nil)
+	x.apply([]Entry{itemkit.Parse("notes/new.md", []byte("A new note on [[lonely]].\n"))}, nil)
 	want = []Link{{From: "docs/b.md", Target: "lonely", To: "notes/lonely.md"},
 		{From: "notes/new.md", Target: "lonely", To: "notes/lonely.md"}}
 	if to := x.Backlinks("notes/lonely.md"); !reflect.DeepEqual(to, want) {
@@ -88,7 +90,7 @@ func TestBacklinksFollowAPut(t *testing.T) {
 // K3: an index made from the saved entries gives the same backlinks.
 func TestBacklinksAfterRestart(t *testing.T) {
 	x := sample()
-	y := fromEntries(x.All())
+	y := newIndex(x.All()...)
 	for _, e := range x.All() {
 		if a, b := x.Backlinks(e.Path), y.Backlinks(e.Path); !reflect.DeepEqual(a, b) {
 			t.Errorf("links to %s: %v before, %v after", e.Path, a, b)
@@ -119,7 +121,7 @@ func TestLinksBothWaysAtFiftyThousand(t *testing.T) {
 	const n, hub = 50000, 5000
 	const budget = 100 * time.Millisecond
 	t.Parallel()
-	costQueries(t, budget/2, linkQueries(fromEntries(linkEntries(n, hub)), hub))
+	costQueries(t, budget/2, linkQueries(newIndex(linkEntries(n, hub)...), hub))
 }
 
 // linkEntries gives n entries with three links each; every n/hub-th entry also links to HUB, entry 0.
@@ -135,7 +137,7 @@ func linkEntries(n, hub int) []Entry {
 		if i == 0 {
 			id = "HUB"
 		}
-		es = append(es, parse(fmt.Sprintf("docs/R%d.md", i), []byte(item(id, "Requirement", text))))
+		es = append(es, itemkit.Parse(fmt.Sprintf("docs/R%d.md", i), []byte(item(id, "Requirement", text))))
 	}
 	return es
 }

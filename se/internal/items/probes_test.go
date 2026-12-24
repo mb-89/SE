@@ -1,6 +1,7 @@
 package items
 
 import (
+	"cmp"
 	"slices"
 	"sort"
 	"strings"
@@ -39,12 +40,41 @@ func (x *Index) Search(text string) []string {
 	return out
 }
 
+// Link is one wiki link of an item: its target as written, and the path it reaches ("" for none).
+type Link struct {
+	From, Target, To string
+}
+
 // Backlinks gives the links that reach the item at path: a copy, sorted by the item they come from, then by
 // target. A link stands once per place in the text, so two links from one item give two.
 func (x *Index) Backlinks(p string) []Link {
 	x.mu.RLock()
 	defer x.mu.RUnlock()
-	return slices.Clone(x.backlinks()[p])
+	var out []Link
+	for _, from := range slices.Compact(slices.Clone(x.now.links().back[p])) {
+		for _, t := range x.entries[from].Links {
+			if x.resolve(t) == p {
+				out = append(out, Link{From: from, Target: t, To: p})
+			}
+		}
+	}
+	slices.SortStableFunc(out, func(a, b Link) int {
+		return cmp.Or(strings.Compare(a.From, b.From), strings.Compare(a.Target, b.Target))
+	})
+	return out
+}
+
+// Known gives those of ids that the project holds, and the items that share one of them.
+func (x *Index) Known(ids []string) (known []string, twice map[string][]string) {
+	got := x.IDs("", ids)
+	return got.Known, got.Twice
+}
+
+// Len gives the number of items.
+func (x *Index) Len() int {
+	x.mu.RLock()
+	defer x.mu.RUnlock()
+	return len(x.entries)
 }
 
 // generation gives the number of derives so far.
@@ -56,14 +86,16 @@ func (x *Index) generation() uint64 {
 
 // checks gives the number of items the template check has checked so far.
 func (r *Reporter) checks() int {
-	r.tmu.Lock()
-	defer r.tmu.Unlock()
+	r.mu.Lock()
+	defer r.mu.Unlock()
 	return r.checked
 }
 
 // Serve answers items/get, items/put, items/query and items/ids on the port of the instance items until stop.
 func (s *Server) Serve(p sio.HubPort) (stop func(), err error) {
-	s.on(p)
+	if s.rep == nil {
+		s.rep = NewReporter(p, s.tree)
+	}
 	return answerAll(p, s.Ask)
 }
 

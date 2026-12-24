@@ -11,9 +11,10 @@ import (
 	"sync"
 	"time"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/localdoor"
-	"se/internal/items"
+	"se/internal/items/itemkit"
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/sedoc"
@@ -634,15 +635,19 @@ func (c *session) publish(sp *space, p string) {
 	}
 	fs := sp.of(p)
 	d := c.docs[uri]
-	if d != nil && strings.HasSuffix(p, ".md") && !items.Planted(p) {
+	if d != nil && strings.HasSuffix(p, ".md") && !itemkit.Planted(p) {
 		sp.docs.Own() // a changed template of the project counts from this text on
-		own := items.CheckText(p, []byte(d.text), sp.docs)
-		// An item can name one that nothing reads yet, and se check does not mark it: the
-		// daemon alone says that a template is unknown.
-		unknown := func(rule string) bool { return rule == items.RuleTemplateUnknown }
-		own = slices.DeleteFunc(own, func(f msg.Finding) bool { return unknown(f.Rule) })
-		rules := slices.DeleteFunc(items.TextRules(), unknown)
-		fs = append(slices.DeleteFunc(slices.Clone(fs), func(f msg.Finding) bool { return slices.Contains(rules, f.Rule) }), own...)
+		// An item can name a template that nothing reads yet, and se check does not mark it: the daemon alone says that a
+		// template is unknown.
+		ofText := func(f msg.Finding) bool {
+			return slices.Contains([]string{string(errid.ItemsUnreadable), string(errid.ItemsFieldValue), string(errid.ItemsFieldUnknown), string(errid.ItemsFieldMissing)}, f.Rule)
+		}
+		fs = slices.DeleteFunc(slices.Clone(fs), ofText)
+		for _, f := range itemkit.CheckText(p, []byte(d.text), sp.docs) {
+			if f.Rule != string(errid.ItemsTemplateUnknown) {
+				fs = append(fs, f)
+			}
+		}
 		slices.SortStableFunc(fs, cmpFinding)
 	}
 	c.tell(uri, d, fs)

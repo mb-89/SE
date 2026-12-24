@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"se/internal/items/itemkit"
 	"se/internal/msg"
 	"se/internal/testkit/wild"
 )
@@ -30,9 +31,9 @@ func TestAnyItemKeepsItsText(t *testing.T) {
 		}
 		text = m.Form(text)
 		put := func(old []byte) ([]byte, error) {
-			return merge("docs/F1.md", old, "", "finding", map[string]any{"state": "done: # now", "list": []any{"a", "b # c"}}, nil, false)
+			return merge("docs/F1.md", old, "", "finding", map[string]any{"state": "done: # now", "list": []any{"a", "b # c"}}, "", false)
 		}
-		_, _ = parse("docs/F1.md", []byte(text)), Definitions("docs/F1.md", []byte(text))
+		_, _ = itemkit.Parse("docs/F1.md", []byte(text)), itemkit.Definitions("docs/F1.md", []byte(text))
 		got, err := put([]byte(text))
 		if err != nil {
 			if r, ok := err.(*msg.Refusal); !broken || !ok {
@@ -40,7 +41,7 @@ func TestAnyItemKeepsItsText(t *testing.T) {
 			}
 			continue
 		}
-		e := parse("docs/F1.md", got)
+		e := itemkit.Parse("docs/F1.md", got)
 		if l, _ := e.Fields["list"].([]any); e.Fields["state"] != "done: # now" || len(l) != 2 || l[1] != "b # c" {
 			t.Fatalf("text %d\n%s\nbecomes\n%s\nand is read as %v", i, text, got, e.Fields)
 		}

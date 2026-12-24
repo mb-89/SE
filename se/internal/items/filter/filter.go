@@ -152,21 +152,3 @@ func Check(n *Node) error {
 }
 
 func isIdent(n *Node, name string) bool { return n.Kind == "ident" && n.Text == name }
-
-// Names tells whether the tree reads the field se.<name>.
-func Names(n *Node, name string) bool {
-	found := false
-	walk(n, func(n *Node) {
-		if (n.Kind == "member" || n.Kind == "index") && isIdent(n.Kids[0], "se") {
-			switch {
-			case n.Kind == "member":
-				found = found || n.Text == name
-			case n.Kids[1].Kind != "string" && n.Kids[1].Kind != "number" && n.Kids[1].Kind != "bool":
-				found = true // a computed key may name it
-			default:
-				found = found || n.Kids[1].Text == name
-			}
-		}
-	})
-	return found
-}

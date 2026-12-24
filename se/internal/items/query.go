@@ -6,24 +6,23 @@ package items
 // se.text, se.downstreamOf and se.upstreamOf.
 
 import (
+	"cmp"
+	"encoding/json"
 	"errors"
+	"fmt"
+	"maps"
 	"regexp"
 	"slices"
-	"sort"
 	"strings"
-	"sync"
 
 	"se/internal/errid"
 	"se/internal/items/filter"
+	"se/internal/items/itemkit"
 	"se/internal/msg"
-	"se/internal/sedoc"
 )
 
 // QueryName is the request that answers the items a filter matches.
 const QueryName = "items/query"
-
-// traceKey is the key of the trace in the kept states of the index (Q21.e).
-const traceKey = "items/query/trace"
 
 // Query gives the items of the template that the filter text matches, sorted by path. The template "x" matches
 // the templates x and x/<version>; "" matches every item. An empty filter matches every item of the template. A
@@ -37,16 +36,12 @@ func Query(x *Index, template, text string) ([]Entry, error) {
 	if err := filter.Check(n); err != nil {
 		return nil, err
 	}
-	var tr *trace
-	if filter.Names(n, "downstreamOf") || filter.Names(n, "upstreamOf") {
-		tr = x.State(traceKey, func() any { return newTrace(x) }).(*trace)
-	}
 	x.mu.RLock()
 	defer x.mu.RUnlock()
 	var out []Entry
-	r := &entryRecord{x: x, tr: tr}
+	r := &entryRecord{x: x}
 	run := filter.NewRunner(n)
-	for _, p := range x.sorted() {
+	for _, p := range x.now.paths() {
 		e := x.entries[p]
 		if !ofTemplate(e.Template, template) {
 			continue
@@ -59,22 +54,15 @@ func Query(x *Index, template, text string) ([]Entry, error) {
 	return out, nil
 }
 
-// ofTemplate tells whether template t is want or a version of want (IT3.2 Q7), also by its full name, as se doc create writes it:
-// se-std/item/requirement@1.0.0 is a requirement.
+// ofTemplate tells whether template t is want or a version of want (IT3.2 Q7).
 func ofTemplate(t, want string) bool {
-	if want == "" || t == want || strings.HasPrefix(t, want+"/") {
-		return true
-	}
-	name, ok := sedoc.ItemName(t)
-	return ok && name == want
+	return want == "" || t == want || strings.HasPrefix(t, want+"/") || itemkit.OfTemplate(t, want)
 }
 
 // entryRecord is an entry as a record of the filter. Its reads run under the index's read lock.
 type entryRecord struct {
-	x      *Index
-	tr     *trace
-	e      *Entry
-	linked map[string]map[string]bool // a path to the items that link to it, filled by HasLink
+	x *Index
+	e *Entry
 }
 
 // Property gives a field of the front matter. The field traces holds what the facets name, too: an item serves what one of
@@ -110,18 +98,14 @@ func (r *entryRecord) File(name string) (any, bool) {
 	case "links":
 		out := make([]any, 0, len(r.e.Links))
 		for _, t := range r.e.Links {
-			to := r.x.resolve(t)
-			if to == "" {
-				to = linkName(t)
-			}
-			out = append(out, filter.Link{Path: to})
+			out = append(out, filter.Link{Path: cmp.Or(r.x.resolve(t), linkName(t))})
 		}
 		return out, true
 	case "backlinks":
-		back := r.x.backlinks()[r.e.Path]
+		back := r.x.now.links().back[r.e.Path]
 		out := make([]any, 0, len(back))
-		for _, l := range back {
-			out = append(out, filter.Link{Path: l.From})
+		for _, p := range back {
+			out = append(out, filter.Link{Path: p})
 		}
 		return out, true
 	case "properties":
@@ -138,53 +122,32 @@ func (r *entryRecord) SE(name string) (any, bool) {
 	case "text":
 		return r.x.lower(r.e), true
 	case "downstreamOf", "upstreamOf":
-		if r.tr == nil {
-			return nil, false
-		}
-		return r.tr.of(r.e.Path, name == "downstreamOf"), true
+		return r.x.reached(r.e.Path, name == "downstreamOf"), true
 	}
 	return nil, false
 }
 
-// HasLink tells whether the entry links to the path p. For an item, the reverse map of the links (IT1.4) gives the
-// items that link to it, as a set built once per query. For no item, a link to p as written counts.
+// HasLink tells whether the entry links to the path p. For no item, a link to p as written counts.
 func (r *entryRecord) HasLink(p string) bool {
 	if _, ok := r.x.entries[p]; ok {
-		from, ok := r.linked[p]
-		if !ok {
-			from = map[string]bool{}
-			for _, l := range r.x.backlinks()[p] {
-				from[l.From] = true
-			}
-			if r.linked == nil {
-				r.linked = map[string]map[string]bool{}
-			}
-			r.linked[p] = from
-		}
-		return from[r.e.Path]
+		return slices.Contains(r.LinksOf(r.e.Path), p)
 	}
-	for _, t := range r.e.Links {
-		if r.x.resolve(t) == "" && linkName(t) == p {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(r.e.Links, func(t string) bool { return linkName(t) == p && r.x.resolve(t) == "" })
 }
 
 func (r *entryRecord) Resolve(target string) string { return r.x.resolve(target) }
 
-func (r *entryRecord) LinksOf(p string) []string {
-	e, ok := r.x.entries[p]
-	if !ok {
-		return nil
+func (r *entryRecord) LinksOf(p string) []string { return r.x.now.links().to[p] }
+
+// lower gives the lower-case text of e, kept with it: its id, its fields and its body. The caller holds the read lock.
+func (x *Index) lower(e *Entry) string {
+	if t, ok := x.texts.Load(e); ok {
+		return t.(string)
 	}
-	out := make([]string, 0, len(e.Links))
-	for _, t := range e.Links {
-		if to := r.x.resolve(t); to != "" {
-			out = append(out, to)
-		}
-	}
-	return out
+	f, _ := json.Marshal(e.Fields)
+	t := strings.ToLower(e.ID + "\n" + string(f) + "\n" + e.Body)
+	x.texts.Store(e, t)
+	return t
 }
 
 // tagPattern is a tag in a body: # and a letter, digit, _, - or /, after a space or at a line's start.
@@ -217,72 +180,38 @@ func tags(e *Entry) []any {
 	return out
 }
 
-// trace gives se.downstreamOf and se.upstreamOf of one generation of the index (IT3.2 Q5, Q6). An item is
-// downstream of every item it reaches by its links, step by step: a later item links to its source. Each list
-// is worked out on first use and kept.
-type trace struct {
-	fwd, rev map[string][]string // the paths each path links to, and the paths that link to it
-	ids      map[string]string   // path to id
-
-	mu   sync.Mutex
-	down map[string][]any // path to se.downstreamOf
-	up   map[string][]any // path to se.upstreamOf
-}
-
-func newTrace(x *Index) *trace {
-	x.mu.RLock()
-	defer x.mu.RUnlock()
-	t := &trace{fwd: map[string][]string{}, rev: map[string][]string{}, ids: map[string]string{},
-		down: map[string][]any{}, up: map[string][]any{}}
-	for p, e := range x.entries {
-		t.ids[p] = e.ID
-		for _, l := range e.Links {
-			if to := x.resolve(l); to != "" && !slices.Contains(t.fwd[p], to) {
-				t.fwd[p] = append(t.fwd[p], to)
-				t.rev[to] = append(t.rev[to], p)
-			}
-		}
+// reached gives se.downstreamOf (down) or se.upstreamOf of the item at p (IT3.2 Q5, Q6): the paths and ids of every item
+// that it reaches by its links, step by step, or that reaches it, sorted by path. A later item links to its source, so an
+// item is downstream of every item it reaches. The caller holds the read lock.
+func (x *Index) reached(p string, down bool) []any {
+	d, l := x.now, x.now.links()
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if out, ok := d.reached[down][p]; ok {
+		return out
 	}
-	return t
-}
-
-// of gives the list of the item at p: the paths and ids of every item it reaches (down) or that reaches it (up),
-// sorted by path.
-func (t *trace) of(p string, down bool) []any {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	kept, edges := t.up, t.rev
+	edges := l.back
 	if down {
-		kept, edges = t.down, t.fwd
-	}
-	if l, ok := kept[p]; ok {
-		return l
+		edges = l.to
 	}
 	seen := map[string]bool{}
-	next := slices.Clone(edges[p])
-	for len(next) > 0 {
+	for next := slices.Clone(edges[p]); len(next) > 0; {
 		q := next[len(next)-1]
 		next = next[:len(next)-1]
-		if seen[q] {
-			continue
-		}
-		seen[q] = true
-		next = append(next, edges[q]...)
-	}
-	reached := make([]string, 0, len(seen))
-	for q := range seen {
-		reached = append(reached, q)
-	}
-	sort.Strings(reached)
-	l := make([]any, 0, 2*len(reached))
-	for _, q := range reached {
-		l = append(l, q)
-		if id := t.ids[q]; id != "" && id != q {
-			l = append(l, id)
+		if !seen[q] {
+			seen[q] = true
+			next = append(next, edges[q]...)
 		}
 	}
-	kept[p] = l
-	return l
+	out := []any{}
+	for _, q := range slices.Sorted(maps.Keys(seen)) {
+		out = append(out, q)
+		if id := x.entries[q].ID; id != "" && id != q {
+			out = append(out, id)
+		}
+	}
+	d.reached[down][p] = out
+	return out
 }
 
 // query answers items/query: the args, the filter, then one item per match, as items/get gives it. A file with no
@@ -291,20 +220,9 @@ func (s *Server) query(r *msg.Request) ([]msg.Message, error) {
 	if err := args(r, nil, []string{"template", "filter"}); err != nil {
 		return nil, err
 	}
-	var texts [2]string
-	for i, k := range []string{"template", "filter"} {
-		v, ok := r.Args[k]
-		if !ok {
-			continue
-		}
-		s, ok := v.(string)
-		if !ok {
-			return nil, refuse(errid.ItemsAsk, QueryName+" has no text "+k, "the contract of "+QueryName+" takes "+k+" as a text",
-				"give "+k+" as a text")
-		}
-		texts[i] = s
-	}
-	es, err := s.matches(texts[0], texts[1])
+	template, _ := r.Args["template"].(string)
+	text, _ := r.Args["filter"].(string)
+	es, err := s.matches(template, text)
 	if err != nil {
 		return nil, err
 	}
@@ -320,16 +238,8 @@ func (s *Server) matches(template, text string) ([]Entry, error) {
 	es, err := Query(s.x, template, text)
 	var fe *filter.Error
 	if errors.As(err, &fe) {
-		return nil, refuse(errid.ItemsFilter, "the filter "+quoted(text)+" cannot be read: "+placeOf(fe)+fe.Cause,
+		return nil, refuse(errid.ItemsFilter, fmt.Sprintf(`the filter "%s" cannot be read: column %d: %s`, text, fe.Column, fe.Cause),
 			"a filter in the short form or in Bases (IF4.e): "+fe.Expectation, fe.Remedy)
 	}
 	return es, err
-}
-
-func quoted(s string) string { return `"` + s + `"` }
-
-// placeOf gives the place of a filter error as "column 4: " or "line 2, column 4: ".
-func placeOf(e *filter.Error) string {
-	p := strings.SplitN(e.Error(), ":", 2)[0]
-	return p + ": "
 }

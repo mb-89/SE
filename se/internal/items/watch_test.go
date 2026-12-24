@@ -12,6 +12,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/watch"
+	"se/internal/items/itemkit"
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/resolve"
@@ -56,9 +57,9 @@ func watchAgain(t *testing.T, w *world, x *Index, rep *Reporter, open func() (si
 	if r.reader, err = w.bus.Port("sentinel"); err != nil {
 		t.Fatal(err)
 	}
-	r.w, err = Watch(x, WatchOptions{Port: w.port, Tree: w.tree, Session: "s-41", Source: r.src, Open: open, Clock: r.clock,
-		Reporter: rep, OnBurst: func(b Burst) { r.bursts <- b }, armed: r.armed,
-		Local: func(p string) bool { return strings.HasPrefix(p, ".se/") }})
+	r.w, err = Watch(x, WatchOptions{KeepOptions: KeepOptions{Options: Options{Port: w.port, Tree: w.tree, Session: "s-41"}, Open: open, Clock: r.clock,
+		Local: func(p string) bool { return strings.HasPrefix(p, ".se/") }},
+		Source: r.src, Reporter: rep, OnBurst: func(b Burst) { r.bursts <- b }, armed: r.armed})
 	if err != nil {
 		t.Fatalf("Watch: %v", err)
 	}
@@ -458,30 +459,23 @@ func TestPutIsPublished(t *testing.T) {
 // serves: Q21.e
 func TestStateComputesOnce(t *testing.T) {
 	w := newWorld(t)
-	w.seed("docs/F12.md", item("F12", "One", ""))
+	w.seed("docs/F12.md", item("F12", "One", "See [[gone]]."))
 	w.commit()
 	r := newRig(t, w)
-	n := 0
-	state := func() any {
-		return r.x.State("step 6.3", func() any { n++; h, _ := r.x.Hash("docs/F12.md"); return h })
-	}
+	state := func() []msg.Finding { return r.x.Findings() }
 	a, b := state(), state()
-	if n != 1 || a != b {
-		t.Errorf("two queries with no change: %d computes; want 1", n)
+	if len(a) != 1 || &a[0] != &b[0] {
+		t.Errorf("two queries with no change: %v and %v; want one compute", a, b)
 	}
 	r.src.Write("docs/F12.md")
 	r.burst()
-	state()
-	if n != 1 {
-		t.Errorf("after a touch: %d computes; want still 1", n)
+	if b := state(); &a[0] != &b[0] {
+		t.Error("after a touch: another compute; want none")
 	}
-	r.edit("docs/F12.md", item("F12", "Two", ""))
+	r.edit("docs/F12.md", item("F12", "Two", "See [[lost]]."))
 	r.burst()
-	if c := state(); n != 2 || c == a {
-		t.Errorf("after an edit: %d computes, value %v; want 2 and the new hash", n, c)
-	}
-	if other := r.x.State("another", func() any { return 7 }); other != 7 {
-		t.Errorf("another key gives %v", other)
+	if c := state(); len(c) != 1 || !strings.Contains(c[0].Cause, "lost") {
+		t.Errorf("after an edit: %v; want the new link", c)
 	}
 }
 
@@ -495,7 +489,7 @@ func TestBurstAtFiftyThousand(t *testing.T) {
 	budget := (time.Second - Window) / 2
 	t.Parallel()
 	w := newWorld(t)
-	x := fromEntries(fiftyThousand(n))
+	x := newIndex(fiftyThousand(n)...)
 	r := watchOn(t, w, x)
 	edit := item("R4242", "Requirement", "The needle word is quokka.")
 	r.edit("docs/R4242.md", edit)
@@ -514,7 +508,7 @@ func TestBurstAtFiftyThousand(t *testing.T) {
 func fiftyThousand(n int) []Entry {
 	es := make([]Entry, 0, n)
 	for i := range n {
-		es = append(es, parse(fmt.Sprintf("docs/R%d.md", i), []byte(item(fmt.Sprintf("R%d", i), "Requirement",
+		es = append(es, itemkit.Parse(fmt.Sprintf("docs/R%d.md", i), []byte(item(fmt.Sprintf("R%d", i), "Requirement",
 			fmt.Sprintf("Traces to [[R%d]]. %s", (i+1)%n, strings.Repeat("Prose of a real item. ", 10))))))
 	}
 	return es

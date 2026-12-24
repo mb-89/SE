@@ -1,70 +1,39 @@
 package items
 
 // This file gives the Items element's own findings (IT1.5, F31.e): a wiki link that reaches no item, a link by a
-// file name that several files have, and front matter that is not YAML. It holds the one writer of findings/items,
-// which also writes the put findings of IT1.3.
-//
-// The findings are msg.Finding, the hub's message. CK1.1 (one finding shape) is to give every check one way to
-// build them; until then this file builds them itself (finding).
+// file name that several files have, front matter that is not YAML, and what the template of each item says (PS2.2, PS2.3). It
+// holds the one writer of findings/items. What the text of one item says is in itemkit (Check).
 
 import (
-	"errors"
+	"encoding/json"
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
 	"sync"
 
+	"se/internal/api"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/items/itemkit"
 	"se/internal/msg"
-	"se/internal/resolve"
 	"se/internal/sedoc"
+	"se/internal/settings"
 	"se/std"
 )
 
-// The rules of the index findings. Each has the severity error.
-const (
-	RuleLinkMissing   = string(errid.ItemsLinkMissing)
-	RuleLinkAmbiguous = string(errid.ItemsLinkAmbiguous)
-	RuleUnreadable    = string(errid.ItemsUnreadable)
-	RuleTooMany       = string(errid.ItemsTooMany) // a warning
-)
-
-// The rules of the template check (PS2.2). Each has the severity error.
-const (
-	RuleFieldValue      = string(errid.ItemsFieldValue)
-	RuleFieldUnknown    = string(errid.ItemsFieldUnknown)
-	RuleFieldMissing    = string(errid.ItemsFieldMissing)
-	RuleTemplateUnknown = string(errid.ItemsTemplateUnknown)
-)
-
-// The rules of the versions of the templates (PS2.3, F44.b).
-const (
-	RuleTemplateOld            = string(errid.ItemsTemplateOld) // a warning
-	RuleTemplateVersionMissing = string(errid.ItemsTemplateVersionMissing)
-	RuleFrozenEdited           = string(errid.TemplatesFrozenEdited)
-)
-
-// The parts of findings/items: the links and front matter of the index (IT1.5), the template check of each item
-// (PS2.2), and the version of its template (PS2.3).
-const (
-	partIndex    = "index"
-	partTemplate = "template"
-	partVersion  = "version"
-)
-
-// stateFindings is the key of the index findings in Index.State.
-const stateFindings = "items: findings"
-
-// Reporter is the one writer of findings/items. It holds the findings in parts and writes their union, sorted by
-// id, when the union changed (union). Its calls are safe at the same time.
+// Reporter is the one writer of findings/items. It writes nothing before the first Index: until then the hub gives the
+// default, unknown. Its calls are safe at the same time.
 type Reporter struct {
-	*union
+	port sio.HubPort
+	docs *sedoc.Service // the templates of the documents, and their kept versions (SET1.4, PS2.3)
 
-	tmu     sync.Mutex             // the template check: one at a time
+	mu      sync.Mutex
+	found   []msg.Finding          // of the last Index; nil before the first
+	last    string                 // what the last write wrote, as JSON; "" before the first write
 	cache   map[string]checkedItem // the template findings by path; a restart loses it (C8)
+	n       int                    // the writes so far, for the tests
 	checked int                    // the items checked so far, for the tests
-	docs    *sedoc.Service         // the templates of the documents, and their kept versions (SET1.4, PS2.3)
 }
 
 // checkedItem is the template check of one item: its key (the file's hash and the template's version) and its
@@ -74,31 +43,76 @@ type checkedItem struct {
 	fs  []msg.Finding
 }
 
-// NewReporter gives the writer of findings/items on the port of the instance items. It writes nothing until the
-// first Set: the hub gives the default, unknown, until then. Each report checks every item that names a
-// template through the gate of the documents (sedoc.Service), against the templates of se-std and those of the project (SET1.5).
-// An item is checked again only when its file or its template changed.
-func NewReporter(p sio.HubPort) *Reporter {
-	return &Reporter{union: newUnion(p), docs: &sedoc.Service{Std: std.FS}}
+// NewReporter gives the writer of findings/items on the port of the instance items. Each report checks every item that names a
+// template through the gate of the documents (sedoc.Service), against the templates of se-std and those of the project (SET1.5):
+// tree has these, and the kept versions of the templates (PS2.3). An item is checked again only when its file or its template
+// changed.
+func NewReporter(p sio.HubPort, tree sio.Files) *Reporter {
+	r := &Reporter{port: p, docs: &sedoc.Service{Std: std.FS, Files: tree}, cache: map[string]checkedItem{}}
+	_, _ = p.Watch(settings.Name, func(sio.Value) { // the person sets a level: the findings follow
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		if r.found != nil {
+			_ = r.write()
+		}
+	})
+	return r
 }
 
-// Tree gives the reporter the files of the project: the kept versions of the templates are there (PS2.3).
-func (r *Reporter) Tree(f sio.Files) {
-	r.tmu.Lock()
-	r.docs = &sedoc.Service{Std: std.FS, Files: f}
-	r.tmu.Unlock()
-}
-
-// Index reports the findings of the index x. They are computed once per change of the index (Index.State).
+// Index reports the findings of the index x: it writes them when they changed. A failed write is written again at the next
+// Index.
 func (r *Reporter) Index(x *Index) error {
-	fs := x.State(stateFindings, func() any { return IndexFindings(x) }).([]msg.Finding)
-	if err := r.Set(partIndex, fs); err != nil {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	all := x.All()
+	r.found = slices.Concat([]msg.Finding{}, x.Findings(), r.versionFindings(all), r.templateFindings(all))
+	return r.write()
+}
+
+// mostFindings is how many bytes of findings a write takes: the hub carries 8 MB in one message, and it adds its stamps to each.
+const mostFindings = 4 << 20
+
+// bounded gives as many of ms as a write takes, and their JSON. Where some are left out, one finding more says so: the
+// items must not go without an index because their findings are too many.
+func bounded(ms []msg.Message) ([]msg.Message, []byte, error) {
+	size, all := 0, len(ms)
+	for i, m := range ms {
+		b, err := json.Marshal(m)
+		if err != nil {
+			return nil, nil, err
+		}
+		if size += len(b) + 1; size > mostFindings {
+			f := itemkit.Finding(errid.ItemsTooMany, "", "", fmt.Sprintf("the items have %d findings, and SE shows the first %d", all, i),
+				"the findings of the items fit into one message", "repair those that are shown; the others come then")
+			f.Severity = "warning"
+			ms = append(ms[:i:i], &f)
+			break
+		}
+	}
+	b, err := json.Marshal(ms)
+	return ms, b, err
+}
+
+// write writes the findings, sorted by id, at the levels that the person set, when that changed. The caller holds r.mu.
+func (r *Reporter) write() error {
+	levels, _ := r.port.Read(settings.Name) // not to be read: the levels as they were found
+	fs := api.Leveled(r.found, levels)
+	slices.SortStableFunc(fs, func(a, b msg.Finding) int { return strings.Compare(a.ID, b.ID) })
+	fs = slices.CompactFunc(fs, func(a, b msg.Finding) bool { return a.ID == b.ID })
+	ms := make([]msg.Message, 0, len(fs))
+	for i := range fs {
+		ms = append(ms, &fs[i])
+	}
+	ms, b, err := bounded(ms)
+	if err != nil || r.last == string(b) {
 		return err
 	}
-	if err := r.Set(partVersion, r.versionFindings(x)); err != nil {
+	if err := r.port.Write(FindingsName, ms...); err != nil {
 		return err
 	}
-	return r.Set(partTemplate, r.templateFindings(x))
+	r.last = string(b)
+	r.n++
+	return nil
 }
 
 // templatesRestOn says whether the findings on the templates rest on the file p: it holds the versions of the project's
@@ -109,12 +123,9 @@ func templatesRestOn(p string) bool {
 
 // versionFindings gives the items whose template has another version now, and the kept versions that somebody edited
 // (PS2.3).
-func (r *Reporter) versionFindings(x *Index) []msg.Finding {
-	r.tmu.Lock()
-	defer r.tmu.Unlock()
-	var out []msg.Finding
+func (r *Reporter) versionFindings(all []Entry) (out []msg.Finding) {
 	asked := map[string]sedoc.Version{}
-	for _, e := range x.All() {
+	for _, e := range all {
 		ref, line := e.Template, e.Lines["template"]
 		if head, ok := e.Fields["se"].(map[string]any); ok && ref == "" { // the head of a document (sedoc.ReadHome)
 			ref, _ = head["template"].(string)
@@ -128,7 +139,7 @@ func (r *Reporter) versionFindings(x *Index) []msg.Finding {
 			v = r.docs.Standing(ref)
 			asked[ref] = v
 			for _, dir := range v.Edited {
-				out = append(out, finding(RuleFrozenEdited, RuleFrozenEdited+"@"+dir, dir,
+				out = append(out, itemkit.Finding(errid.TemplatesFrozenEdited, dir, dir,
 					"a file in "+dir+" is not as SE wrote it; the folder is not used",
 					"the kept version of a template does not change", "restore "+dir+" from Git"))
 			}
@@ -137,11 +148,11 @@ func (r *Reporter) versionFindings(x *Index) []msg.Finding {
 		move := "set template: " + v.Now + " in " + e.Path + " to move it"
 		switch v.State {
 		case sedoc.VersionOld:
-			f = finding(RuleTemplateOld, RuleTemplateOld+"@"+e.Path, e.Path, e.Path+" is on "+ref+"; the template is now "+v.Now,
+			f = itemkit.Finding(errid.ItemsTemplateOld, e.Path, e.Path, e.Path+" is on "+ref+"; the template is now "+v.Now,
 				"a person moves an item to the new version of its template", move)
 			f.Severity = "warning"
 		case sedoc.VersionMissing:
-			f = finding(RuleTemplateVersionMissing, RuleTemplateVersionMissing+"@"+e.Path, e.Path,
+			f = itemkit.Finding(errid.ItemsTemplateVersionMissing, e.Path, e.Path,
 				e.Path+" is on "+ref+", which neither SE nor "+sedoc.FrozenDir+" has; the template is now "+v.Now,
 				"SE has the version of the template that an item names", move)
 		default:
@@ -156,16 +167,10 @@ func (r *Reporter) versionFindings(x *Index) []msg.Finding {
 // templateFindings checks each item of x that names a template against it (PS2.2): one finding per bad field, or
 // one for a template that there is not. A file without `template:` or with unreadable front matter is not
 // checked.
-func (r *Reporter) templateFindings(x *Index) []msg.Finding {
-	r.tmu.Lock()
-	defer r.tmu.Unlock()
-	if r.cache == nil {
-		r.cache = map[string]checkedItem{}
-	}
-	var out []msg.Finding
+func (r *Reporter) templateFindings(all []Entry) (out []msg.Finding) {
 	own := r.docs.Own() // a changed template of the project counts from this report on
 	seen := map[string]bool{}
-	for _, e := range x.All() {
+	for _, e := range all {
 		if e.Template == "" || e.Problem != "" {
 			continue
 		}
@@ -178,162 +183,47 @@ func (r *Reporter) templateFindings(x *Index) []msg.Finding {
 		c, ok := r.cache[e.Path]
 		if !ok || c.key != key {
 			r.checked++
-			c = checkedItem{key: key, fs: checkItem(r.docs, e, t, err)}
+			c = checkedItem{key: key, fs: itemkit.Check(r.docs, e, t, err)}
 			r.cache[e.Path] = c
 		}
 		out = append(out, c.fs...)
 	}
-	for p := range r.cache {
-		if !seen[p] {
-			delete(r.cache, p)
-		}
-	}
+	maps.DeleteFunc(r.cache, func(p string, _ checkedItem) bool { return !seen[p] })
 	return out
-}
-
-// TextRules are the rules of CheckText: what one text says of itself.
-func TextRules() []string {
-	return []string{RuleUnreadable, RuleTemplateUnknown, RuleFieldValue, RuleFieldUnknown, RuleFieldMissing}
-}
-
-// CheckText gives the findings of one item from its text alone, for an editor whose text is not saved yet (CK6.1): front
-// matter that is no YAML, and what the template check of the Reporter finds with the templates that docs has.
-func CheckText(p string, text []byte, docs *sedoc.Service) []msg.Finding {
-	e := parse(p, text)
-	if e.Problem != "" {
-		return []msg.Finding{unreadable(p, e.Problem)}
-	}
-	if e.Template == "" {
-		return nil
-	}
-	t, err := docs.ItemTemplate(e.Template)
-	return checkItem(docs, e, t, err)
-}
-
-// unreadable is the finding of front matter that cannot be read.
-func unreadable(p, problem string) msg.Finding {
-	return finding(RuleUnreadable, RuleUnreadable+"@"+p, p, "the front matter of "+p+" is not YAML: "+problem,
-		"the front matter of every item is YAML", "fix the front matter of "+p)
-}
-
-// meant gives the template that an item means with a name that no template has: one of SE or of the project that is a slip of the hand
-// away; "" for none. Other tools have a field template too, with names of their own.
-func meant(docs *sedoc.Service, ref string) string {
-	name := strings.ToLower(nameOf(ref))
-	most := 1
-	if len(name) > 5 {
-		most = 2
-	}
-	for _, n := range slices.Sorted(maps.Keys(docs.ItemTemplates())) {
-		if resolve.Distance(name, n) <= most {
-			return n
-		}
-	}
-	return ""
-}
-
-// asMade gives the fields of e as the writer of a document takes them, without the marks that it adds itself, and whether e is a draft.
-func asMade(t *sedoc.Template, e Entry) (fields map[string]any, draft bool) {
-	fields = maps.Clone(e.Fields)
-	draft = fields[sedoc.StateKey] == sedoc.Draft
-	delete(fields, sedoc.StateKey)
-	if !t.Has("template") {
-		delete(fields, "template")
-	}
-	return fields, draft
-}
-
-// checkItem gives the template findings of one entry under its template t of docs, in the words of the findings on fields; err
-// says why it has none.
-func checkItem(docs *sedoc.Service, e Entry, t *sedoc.Template, err error) []msg.Finding {
-	if err != nil {
-		if docs.Standing(e.Template).State == sedoc.VersionMissing {
-			return nil // versionFindings says it
-		}
-		name, near := nameOf(e.Template), meant(docs, e.Template)
-		if errors.Is(err, sedoc.ErrNoTemplate) && near == "" && !strings.HasPrefix(e.Template, sedoc.Module+"/") {
-			return nil // another tool's
-		}
-		f := finding(RuleTemplateUnknown, RuleTemplateUnknown+"@"+e.Path, e.Path,
-			"the template "+name+" of "+e.Path+" is not in the project's templates",
-			"every item names a template that the project has",
-			"fix template: in "+e.Path+", or add the template "+name)
-		if near != "" {
-			f.Remedy = "write template: " + near + " in " + e.Path + ", or add the template " + name
-		}
-		if !errors.Is(err, sedoc.ErrNoTemplate) {
-			f.Cause = "the template " + e.Template + " of " + e.Path + " cannot be used: " + err.Error()
-		}
-		f.Line = e.Lines["template"]
-		return []msg.Finding{f}
-	}
-	line := func(field string) int {
-		top, _, _ := strings.Cut(field, ".")
-		if top == "body" {
-			return e.BodyLine
-		}
-		return e.Lines[top]
-	}
-	if IsRaid(e.Template) {
-		return nil // chk-116 says it, and stops a push
-	}
-	fields, draft := asMade(t, e)
-	if !draft {
-		return append(fieldFindings(e.Path, t.Def(), docs.CheckItem(t, fields, e.Body), line), facetFindings(e)...)
-	}
-	fs := fieldFindings(e.Path, t.Def(), docs.CheckDraft(t, fields, e.Body), line)
-	for i := range fs {
-		fs[i].Severity = "warning" // nobody waits for a draft
-	}
-	return fs
-}
-
-// finding builds one finding of the index (Q5: cause, expectation, remedy, link).
-func finding(rule, id, p, cause, expectation, remedy string) msg.Finding {
-	return msg.Finding{ID: id, Rule: rule, Severity: "error", Path: p, Cause: cause, Expectation: expectation,
-		Remedy: remedy, Link: "se help " + rule}
 }
 
 // ofATool says whether p is in a folder that a tool keeps for itself, such as .claude or .github. The tool reads the front
 // matter there by its own rule.
 func ofATool(p string) bool { return strings.HasPrefix(p, ".") && strings.Contains(p, "/") }
 
-// IndexFindings gives the findings of the index, sorted by id: an unreadable front matter, and each link target
-// of an item that reaches no item (missing or ambiguous). Two links to one target in one item give one finding.
-func IndexFindings(x *Index) []msg.Finding {
+// Findings gives the findings of the index, computed once per change of it: an unreadable front matter, and each link target
+// of an item that reaches no item (missing or ambiguous). Two links to one target in one item give one ID.
+func (x *Index) Findings() []msg.Finding {
 	x.mu.RLock()
 	defer x.mu.RUnlock()
-	byID := map[string]msg.Finding{}
-	for p, e := range x.entries {
+	return x.now.findings()
+}
+
+func (x *Index) indexFindings() (out []msg.Finding) {
+	for _, p := range x.now.paths() {
+		e := x.entries[p]
 		if e.Problem != "" && !ofATool(p) {
-			f := unreadable(p, e.Problem)
-			byID[f.ID] = f
+			out = append(out, itemkit.Unreadable(*e))
 		}
 		for _, t := range e.Links {
-			if x.resolve(t) != "" {
-				continue
-			}
 			name := linkName(t)
-			if name == "" {
+			if name == "" || x.resolve(t) != "" {
 				continue
 			}
-			if len(x.byName[strings.TrimSuffix(name, ".md")]) > 1 {
-				files := x.byName[strings.TrimSuffix(name, ".md")]
-				id := RuleLinkAmbiguous + "@" + p + "#" + t // CK1.1, checks.ID
-				byID[id] = finding(RuleLinkAmbiguous, id, p,
-					"link [["+t+"]] names more than one item: "+strings.Join(files, ", "),
-					"every link names exactly one item",
-					"write the link with the folder, for example [["+strings.TrimSuffix(files[0], ".md")+"]]")
-				continue
+			if files := x.byName[strings.TrimSuffix(name, ".md")]; len(files) > 1 {
+				out = append(out, itemkit.Finding(errid.ItemsLinkAmbiguous, p+"#"+t, p,
+					"link [["+t+"]] names more than one item: "+strings.Join(files, ", "), "every link names exactly one item",
+					"write the link with the folder, for example [["+strings.TrimSuffix(files[0], ".md")+"]]"))
+			} else {
+				out = append(out, itemkit.Finding(errid.ItemsLinkMissing, p+"#"+t, p, "link [["+t+"]] names no item",
+					"every link names an existing item", "fix the link or add "+name))
 			}
-			id := RuleLinkMissing + "@" + p + "#" + t // CK1.1, checks.ID
-			byID[id] = finding(RuleLinkMissing, id, p, "link [["+t+"]] names no item",
-				"every link names an existing item", "fix the link or add "+name)
 		}
-	}
-	out := make([]msg.Finding, 0, len(byID))
-	for _, id := range slices.Sorted(maps.Keys(byID)) {
-		out = append(out, byID[id])
 	}
 	return out
 }

@@ -10,13 +10,14 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/watch"
+	"se/internal/items/itemkit"
 	"se/internal/msg"
 )
 
 // since asks files/since as a reader does, for the changes after mark.
-func (r *rig) since(mark string) Changes {
+func (r *rig) since(mark string) itemkit.Changes {
 	r.t.Helper()
-	ch, err := AskRecord[Changes](r.bus, "sentinel", "s-41", SinceName, map[string]any{FieldMark: mark})
+	ch, err := itemkit.AskRecord[itemkit.Changes](r.bus, "sentinel", "s-41", itemkit.SinceName, map[string]any{itemkit.FieldMark: mark})
 	if err != nil {
 		r.t.Fatal(err)
 	}
@@ -26,11 +27,11 @@ func (r *rig) since(mark string) Changes {
 // told gives the mark in files/changed.
 func (r *rig) told() string {
 	r.t.Helper()
-	v, err := r.reader.Read(FilesName)
+	v, err := r.reader.Read(itemkit.FilesName)
 	if err != nil || len(v.Messages) != 1 {
-		r.t.Fatalf("%s: %+v %v; want one mark", FilesName, v, err)
+		r.t.Fatalf("%s: %+v %v; want one mark", itemkit.FilesName, v, err)
 	}
-	mark, _ := v.Messages[0].(*msg.State).Values[FieldMark].(string)
+	mark, _ := v.Messages[0].(*msg.State).Values[itemkit.FieldMark].(string)
 	return mark
 }
 
