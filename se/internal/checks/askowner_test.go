@@ -10,6 +10,7 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/files"
 	"se/internal/items"
 	"se/internal/msg"
 )
@@ -182,5 +183,81 @@ func TestTheCauseOfAFailedLook(t *testing.T) {
 	}
 	if got := causeOf(nil); got != "" {
 		t.Errorf("no error: %q", got)
+	}
+}
+
+// twoOfOneID is a project in which two items have one ID, on a hub on which no index answers.
+func twoOfOneID(t *testing.T) (x sio.IO, serve func()) {
+	t.Helper()
+	const item = "---\nid: REQ-AAAAA\nkind: requirement\n---\n"
+	x = ruleWorld(t, map[string]string{"docs/a.md": item})
+	_ = x.Files.(*files.Fake).Seed("docs/b.md", []byte(item)) // it is new
+	x.Hub = kvHub(t)
+	return x, func() { withIndex(t, x) }
+}
+
+// A rule that did not check says nothing of a file: what it found there before stays open.
+func TestARuleThatDidNotCheckKeepsItsFindings(t *testing.T) {
+	x, _ := twoOfOneID(t)
+	if err := Apply(x, []Finding{{Rule: "chk-025", Path: "docs/b.md", Severity: "error", Cause: "two items have the ID", Remedy: "a new ID"}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Paths(x, "", []string{"docs/b.md"}); err != nil {
+		t.Fatal(err)
+	}
+	if o, err := openAt(x, "chk-025"); err != nil || len(o.Findings) != 1 {
+		t.Errorf("open: %+v %v; want the finding that nobody looked at again", o.Findings, err)
+	}
+}
+
+// laterClock does something when somebody waited for so long.
+type laterClock struct {
+	*clock.Fake
+	at time.Time
+	do func()
+}
+
+func (c *laterClock) Sleep(d time.Duration) {
+	c.Fake.Sleep(d)
+	if c.do != nil && !c.Now().Before(c.at) {
+		do := c.do
+		c.do = nil
+		do()
+	}
+}
+
+// A push does not pass on a rule of the level error that could not check: SE asks again while a part can still come, and then
+// the push is refused. A rule that stops no push does not hold it.
+func TestAPushWaitsForTheRulesThatCanStopIt(t *testing.T) {
+	x, serve := twoOfOneID(t)
+	c := &laterClock{Fake: x.Clock.(*clock.Fake)}
+	x.Clock = c
+	began := c.Now()
+	var not sio.NotChecked
+	if r, err := Blocking(x, []string{"docs/b.md"}); !errors.As(err, &not) || not.Remedy == "" {
+		t.Errorf("no index answers: %+v, %v; want a refusal that says what did not check", r.Blocking, err)
+	}
+	if took := c.Now().Sub(began); took < sureFor || took > 2*sureFor {
+		t.Errorf("it waited %v; want about %v", took, sureFor)
+	}
+	c.at, c.do = c.Now().Add(sureFor/3), serve
+	r, err := Blocking(x, []string{"docs/b.md"})
+	if err != nil || len(r.Blocking) != 1 || r.Blocking[0].Rule != "chk-025" {
+		t.Errorf("the index comes late: %+v, %v; want chk-025 to stop the push", r.Blocking, err)
+	}
+	x, _ = twoOfOneID(t)
+	_ = x.Files.(*files.Fake).Seed("se.yaml", []byte("rule.chk-025.level: \"warning\"\n"))
+	if _, err := Blocking(x, []string{"docs/b.md"}); err != nil {
+		t.Errorf("a rule that stops no push: %v", err)
+	}
+}
+
+// A release rests on every rule: one that got no answer stops it.
+func TestAReleaseWaitsForEveryRule(t *testing.T) {
+	x, _ := twoOfOneID(t)
+	_ = x.Files.(*files.Fake).Seed("se.yaml", []byte("rule.chk-025.level: \"warning\"\n"))
+	var not sio.NotChecked
+	if err := Release(x, []string{"docs/a.md", "docs/b.md"}); !errors.As(err, &not) {
+		t.Errorf("a release with no index: %v; want what did not check", err)
 	}
 }

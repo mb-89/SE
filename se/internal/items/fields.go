@@ -5,6 +5,7 @@ package items
 
 import (
 	"encoding/json"
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -88,6 +89,30 @@ func (r *union) Set(part string, fs []msg.Finding) error {
 	return r.write()
 }
 
+// mostFindings is how many bytes of findings a write takes: the hub carries 8 MB in one message, and it adds its stamps to each.
+const mostFindings = 4 << 20
+
+// bounded gives as many of ms as a write takes, and their JSON. Where some are left out, one finding more says so: the
+// items must not go without an index because their findings are too many.
+func bounded(ms []msg.Message) ([]msg.Message, []byte, error) {
+	size, all := 0, len(ms)
+	for i, m := range ms {
+		b, err := json.Marshal(m)
+		if err != nil {
+			return nil, nil, err
+		}
+		if size += len(b) + 1; size > mostFindings {
+			f := finding(RuleTooMany, RuleTooMany+"@", "", fmt.Sprintf("the items have %d findings, and SE shows the first %d", all, i),
+				"the findings of the items fit into one message", "repair those that are shown; the others come then")
+			f.Severity = "warning"
+			ms = append(ms[:i:i], &f)
+			break
+		}
+	}
+	b, err := json.Marshal(ms)
+	return ms, b, err
+}
+
 // write writes the union, at the levels that the person set, when it changed.
 func (r *union) write() error {
 	levels, _ := r.port.Read(settings.Name) // not to be read: the levels as they were found
@@ -104,7 +129,7 @@ func (r *union) write() error {
 		f := byID[id]
 		ms = append(ms, &f)
 	}
-	b, err := json.Marshal(ms)
+	ms, b, err := bounded(ms)
 	if err != nil {
 		return err
 	}

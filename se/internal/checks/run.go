@@ -251,7 +251,16 @@ func (t *checkRun) noIndex(err error) error {
 		return sio.NotChecked{Input: "the item index of an SE project", Remedy: state.NewRemedy(t.x.VCS)}
 	}
 	cause, _, _ := strings.Cut(err.Error(), "\n")
-	return sio.NotChecked{Input: "the item index (" + cause + ")", Remedy: remedyOf(err)}
+	var r *msg.Refusal
+	if errors.As(err, &r) {
+		cause = r.Cause
+	}
+	return sio.NotChecked{Input: "the item index (" + cause + ")", Remedy: remedyOf(err), Later: true}
+}
+
+// didNot says whether rule did not check the file of now, for an input was not there.
+func (t *checkRun) didNot(rule string) bool {
+	return slices.ContainsFunc(t.missed, func(m Missed) bool { return slices.Contains(m.Rules, rule) })
 }
 
 // remedyOf gives the remedy of a refusal of the hub.
