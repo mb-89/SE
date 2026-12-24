@@ -8,10 +8,10 @@ import (
 	"se/internal/process/foreign"
 )
 
-// The three lines say what a foreign project may get and how its own skills run, in sentences of at most 25 words.
+// The lines say how SE works in a foreign project, what the project may get and how its own skills run, in sentences of at most 25 words.
 func TestOutputLines(t *testing.T) {
 	lines := foreign.Output()
-	want := [][]string{{"obs", "standalone HTML", "never a source vault"}, {"as written", "process wins"}, {"rounds the project names", "go on"}}
+	want := [][]string{{"where the project says nothing else", "none of SE's rules", "CLAUDE.md, AGENTS.md or any other file"}, {"obs", "standalone HTML", "never a source vault"}, {"as written", "process wins"}, {"rounds the project names", "go on"}}
 	if len(lines) != len(want) {
 		t.Fatalf("%d lines, want %d", len(lines), len(want))
 	}
@@ -29,7 +29,7 @@ func TestOutputLines(t *testing.T) {
 	}
 }
 
-// The statement ends with the three lines in their order, after the house rules.
+// The statement ends with these lines in their order, after the house rules.
 func TestStatementHoldsTheOutputLines(t *testing.T) {
 	text := foreign.Rules{Written: []string{"AGENTS.md"}}.Text()
 	house, found := strings.CutSuffix(text, "\n"+strings.Join(foreign.Output(), "\n"))

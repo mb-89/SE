@@ -228,6 +228,9 @@ func looksFrom(x sio.IO, ref, head string) (string, error) {
 			return id, err
 		}
 	}
+	if state.Mode(x) != "SE" { // SE leaves no file in another project
+		return head, nil
+	}
 	return head, x.Files.Write(lineFile, []byte(head+"\n"), owner)
 }
 

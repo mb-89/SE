@@ -661,6 +661,37 @@ func TestForeignWritersNameSeNew(t *testing.T) {
 	}
 }
 
+// F13.a, Q3.v: SE writes none of its rules into another project. The start of a session and every command but se new, which a person asks for,
+// leave each file as it is, the agent files too.
+func TestNothingOfSEStandsInAForeignProject(t *testing.T) {
+	x, tree := world(t, false)
+	_ = tree.Seed("AGENTS.md", []byte("# House rules\n\nName a file in capitals.\n"))
+	_ = tree.Seed("CLAUDE.md", []byte("Read AGENTS.md.\n"))
+	if _, err := x.VCS.(*vcs.Fake).CommitAll("house rules", false); err != nil {
+		t.Fatal(err)
+	}
+	x.Home, x.Install, x.OS = "/h", "/h/.se", osdoor.NewFake("linux")
+	before := tree.Snapshot()
+	same := func(what string) {
+		t.Helper()
+		if after := tree.Snapshot(); !maps.EqualFunc(before, after, bytes.Equal) {
+			t.Errorf("%s changed the files: %v", what, slices.Sorted(maps.Keys(after)))
+			before = after
+		}
+	}
+	run(x, `{"session_id": "c1", "hook_event_name": "SessionStart", "source": "startup"}`, "hook", "SessionStart")
+	same("the start of a session")
+	for name, ends := range eachCommand() {
+		if name == "new" {
+			continue
+		}
+		for _, end := range ends {
+			run(x, "", append(strings.Fields(name), strings.Fields(end)...)...)
+			same("se " + strings.TrimSpace(name+" "+end))
+		}
+	}
+}
+
 // Finding 4 of the CR-9 review (UC6, Story 4, CR-9 K1): outside an SE project a hook event SE does not handle (a
 // compaction, a prompt, a typed command) answers exit 0 with no output, and SE writes no file.
 func TestForeignUnhandledHooks(t *testing.T) {

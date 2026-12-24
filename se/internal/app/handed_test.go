@@ -13,16 +13,21 @@ import (
 	"se/internal/io/osdoor"
 )
 
-// Each command, and each option that changes something else, runs once on the doors that the manifests give. What it answers is the
-// matter of other tests; run refuses an answer with a refused door in it.
-func TestEachCommandHasTheDoorsThatItNeeds(t *testing.T) {
-	lines := map[string][]string{
+// eachCommand gives a call of each command, and of each option that changes something else: what stands behind its name.
+func eachCommand() map[string][]string {
+	return map[string][]string{
 		"bench": {"", "--live", "--agent"}, "change": {`add the pump is louder --enters need`, "suspects", "gates"}, "check": {"a.md", "--changed", "--all"},
 		"findings": {"", "--open"}, "fits": {"F1 --why it.says.the.same"}, "id": {"REQ", "ZZQ --for zebra"}, "mode": {""}, "new": {"rig"}, "next": {""}, "note": {"check the pump"},
 		"pre-push": {"--on", "--off", "origin --refs -"}, "push": {"", "--bump minor"}, "raid": {"add risk late --p 1 --i 1"}, "release": {""}, "retro": {"", "--overhaul"},
 		"showcase": {""}, "state": {""}, "status": {"", "S"}, "step": {"", "done kickoff --reason squashed"}, "test": {"", "--all", "--checks"}, "trace": {"", "F1"}, "update": {""}, "version": {""},
 		"cfg get": {"*"}, "cfg renew": {""}, "form": {"/h/Downloads/form.html"}, "help": {"vc"},
 	}
+}
+
+// Each command, and each option that changes something else, runs once on the doors that the manifests give. What it answers is the
+// matter of other tests; run refuses an answer with a refused door in it.
+func TestEachCommandHasTheDoorsThatItNeeds(t *testing.T) {
+	lines := eachCommand()
 	for name := range commands() {
 		if lines[name] == nil {
 			t.Errorf("se %s has no line here", name)

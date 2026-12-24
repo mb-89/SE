@@ -357,7 +357,7 @@ help:
     see: [form]
   - topic: house rules
     kind: term
-    text: "In a project that is not SE's, the project's own rules come first: its agent files, its guides such as CONTRIBUTING.md or HACKING.md, and what its history shows. SE names them to the agent at the start of a session."
+    text: "In a project that is not SE's, the project's own rules come first: its agent files, its guides such as CONTRIBUTING.md or HACKING.md, and what its history shows. SE names them to the agent at the start of a session. Where the project says nothing, the agent works in SE's way. It writes none of SE's rules into the project, in no CLAUDE.md, AGENTS.md or other file."
     see: [mode]
   - topic: need step
     kind: term

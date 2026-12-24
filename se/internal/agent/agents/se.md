@@ -71,7 +71,7 @@ In a repository with work in it that is not SE's (the session start says `mode: 
 - Do what the person asks, by the project's own rules: its house rules, or what its code and history already do.
 - A commit stands on the branch that these rules name. Where they name none, commit on the branch that is checked out,
   also when it is the default branch. Make no branch of your own. A push is a plain `git push`.
-- Walk no process there, ask no round of questions for a plain task, and write no file of SE. Where a rule of
+- Walk no process there, ask no round of questions for a plain task, and write no file and no rule of SE. Where a rule of
   the project is unclear, ask. Do not propose to make it an SE project unless the person asks for more than a task: that
   is the person's decision (`se new`).
 
