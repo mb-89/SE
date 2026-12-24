@@ -5,25 +5,7 @@ import (
 	"testing"
 
 	"se/internal/cli"
-	sio "se/internal/io"
-	"se/internal/io/vcs"
 )
-
-// handSolved is Git with one join, whose content is that of the commit as: the fake solves no conflict by hand.
-type handSolved struct {
-	*vcs.Fake
-	as string
-}
-
-func (s handSolved) Joins(ref, remote string) ([]sio.Join, error) {
-	js, err := s.Fake.Joins(ref, remote)
-	for i := range js {
-		if strings.HasPrefix(js[i].Message, "join") {
-			js[i].ID = s.as
-		}
-	}
-	return js, err
-}
 
 // serves: F26.a
 // A push that brings a join which lost something stops, by hand to any branch and with se push. It goes once a message
@@ -51,12 +33,13 @@ func TestAPushStopsAtAJoinThatLostWork(t *testing.T) {
 	if err := g.Checkout("work"); err != nil {
 		t.Fatal(err)
 	}
-	if _, conflicts, err := g.Merge("side", "join side", nil); err != nil || len(conflicts) > 0 {
+	join, conflicts, err := g.Merge("side", "join side", nil)
+	if err != nil || len(conflicts) > 0 {
 		t.Fatal(conflicts, err)
 	}
 	tree.Delete(item)
-	x.VCS = handSolved{g, must(g.Commit("solve", nil, []string{item}))}
-	const want = "lost the requirement F1, which its parent "
+	g.SolveJoin(join, must(g.Commit("solve", nil, []string{item})))
+	const want = "lost the item F1, which its parent "
 	if a := asked(x, lineTo(t, x, "work", main.ID)); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, want) {
 		t.Errorf("by hand: %+v", a)
 	}

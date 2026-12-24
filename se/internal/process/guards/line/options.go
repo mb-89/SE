@@ -167,4 +167,11 @@ func (c command) last(names ...string) string {
 }
 
 // oneOf says whether w is one of the words.
-func oneOf(words, w string) bool { return slices.Contains(strings.Fields(words), w) }
+func oneOf(words, w string) bool {
+	for x := range strings.FieldsSeq(words) {
+		if x == w {
+			return true
+		}
+	}
+	return false
+}

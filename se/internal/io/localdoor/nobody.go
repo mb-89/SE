@@ -1,0 +1,65 @@
+package localdoor
+
+import (
+	"encoding/json"
+	"io"
+	"net"
+	"net/http"
+	"os"
+	"strings"
+	"time"
+)
+
+// sayNobody answers each caller that waits in the socket f now, in place of the program that runs the door: that program starts, or
+// does not come back. A call that hears nothing would look like one that SE checked.
+func sayNobody(f *os.File) error {
+	ln, err := Listener(f)
+	if err != nil {
+		return err
+	}
+	defer ln.Close()
+	if l, ok := ln.(*net.TCPListener); ok {
+		_ = l.SetDeadline(time.Now().Add(gather))
+	}
+	all := make(chan struct{})
+	srv := &http.Server{ReadHeaderTimeout: time.Second, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		<-all // no answer before: a session that comes back at once with its next call would be taken again
+		nobody(w, r)
+	})}
+	srv.SetKeepAlivesEnabled(false) // the next call goes to the program again
+	_ = srv.Serve(waiting{ln})
+	close(all)
+	return nil
+}
+
+// gather is how long the callers that wait are taken out of the socket.
+const gather = 5 * time.Millisecond
+
+// waiting gives the callers that wait now, and then an end.
+type waiting struct{ net.Listener }
+
+func (w waiting) Accept() (net.Conn, error) {
+	c, err := w.Listener.Accept()
+	if err != nil {
+		return nil, io.EOF // the server tries again for ever after a time-out
+	}
+	return c, nil
+}
+
+// nobody says to a hook that SE did nothing for it. A tool call passes, and the agent and the person hear it.
+func nobody(w http.ResponseWriter, r *http.Request) {
+	if !strings.HasPrefix(r.URL.Path, "/hook/") {
+		http.Error(w, "SE starts; ask again", http.StatusServiceUnavailable)
+		return
+	}
+	body, _ := io.ReadAll(io.LimitReader(r.Body, 64<<20))
+	event := Event(body)
+	a := map[string]any{"systemMessage": "SE did nothing for the hook " + event + ": its parts start, or do not come back; se status says more"}
+	if event == "PreToolUse" {
+		const text = "SE did not check this call, so it passes: its parts start, or do not come back"
+		a = map[string]any{"systemMessage": text, "hookSpecificOutput": map[string]any{"hookEventName": event,
+			"additionalContext": "[SE] not checked: " + text + ". No rule of SE looked at it; tell the person when it changed something"}}
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(a)
+}

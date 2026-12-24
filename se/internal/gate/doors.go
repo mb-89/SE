@@ -105,18 +105,11 @@ func (g git) Tip(ref string) (r0 string, err error) {
 	return g.VersionControl.Tip(ref)
 }
 
-func (g git) RemoteTips(remote string) (r0 map[string]string, err error) {
-	if err = g.may(Call{"vcs", "RemoteTips", false}); err != nil {
-		return
-	}
-	return g.VersionControl.RemoteTips(remote)
-}
-
-func (g git) Joins(ref, remote string) (r0 []sio.Join, err error) {
+func (g git) Joins(from, to, remote string, names sio.Names) (r0 []sio.Join, err error) {
 	if err = g.may(Call{"history", "Joins", false}); err != nil {
 		return
 	}
-	return g.VersionControl.Joins(ref, remote)
+	return g.VersionControl.Joins(from, to, remote, names)
 }
 
 func (g git) Deepen(remote string, by int, cut []string) (err error) {
@@ -313,20 +306,6 @@ func (g git) PushWithLease(remote string, branch string, expect string) (err err
 		return
 	}
 	return g.VersionControl.PushWithLease(remote, branch, expect)
-}
-
-func (g git) Annotations(remote string, name string, ref string, n int) (r0 []string, err error) {
-	if err = g.may(Call{"vcs", "Annotations", false}); err != nil {
-		return
-	}
-	return g.VersionControl.Annotations(remote, name, ref, n)
-}
-
-func (g git) Annotate(remote string, name string, id string, text string) (err error) {
-	if err = g.may(Call{"vcs", "Annotate", true}); err != nil {
-		return
-	}
-	return g.VersionControl.Annotate(remote, name, id, text)
 }
 
 func (g git) Tags() (r0 []sio.Tag, err error) {

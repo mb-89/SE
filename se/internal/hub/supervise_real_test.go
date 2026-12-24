@@ -46,10 +46,13 @@ func tokenServer(t *testing.T, token string) *server.Server {
 	return s
 }
 
+// echoVersion is the version that the setup gives a component from a folder (F11.j): no number stands before it.
+const echoVersion = "editable+aaaaaaaa"
+
 // echoCmd gives a copy of echo that joins url with token, its lock in locks.
 func echoCmd(bin, url, token, locks string) *exec.Cmd {
 	c := exec.Command(bin)
-	c.Env = append(os.Environ(), module.NameEnv+"=echo", module.VersionEnv+"=1.0.0+aaaaaaaa",
+	c.Env = append(os.Environ(), module.NameEnv+"=echo", module.VersionEnv+"="+echoVersion,
 		module.URLEnv+"="+url, module.TokenEnv+"="+token, module.LocksEnv+"="+locks)
 	return c
 }
@@ -171,8 +174,8 @@ func TestRealMicroInfo(t *testing.T) {
 	if err := json.Unmarshal(m.Data, &info); err != nil {
 		t.Fatal(err)
 	}
-	if info.Version != "1.0.0+aaaaaaaa" || len(info.Endpoints) != 1 || info.Endpoints[0].Subject != "mod.*.echo.ask" {
-		t.Errorf("info %s; want version 1.0.0+aaaaaaaa and the endpoint mod.*.echo.ask", m.Data)
+	if info.Version != module.Semantic(echoVersion) || len(info.Endpoints) != 1 || info.Endpoints[0].Subject != "mod.*.echo.ask" {
+		t.Errorf("info %s; want the version of a folder and the endpoint mod.*.echo.ask", m.Data)
 	}
 	r, err := nc.Request(module.Subject("ws-a", "echo/ask"), []byte(`"hi"`), 2*time.Second)
 	if err != nil || !strings.Contains(string(r.Data), `ws-a \"hi\"`) {

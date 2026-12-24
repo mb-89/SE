@@ -599,13 +599,25 @@ func TestRecordAndVersion(t *testing.T) {
 var _ sio.Clock = waitClock{}
 
 // F11.j (ST1.7): the hub finds the record of a workspace's own builds below its top folder. A record that changed at the
-// same path is read again, one that is gone brings the machine's build back, and the build that nobody uses any more ends.
+// same path is read again, one that is gone brings the machine's build back, and the build that nobody uses any more ends, as does one
+// that the project switched off.
 func TestAProjectChangesItsOwnBuild(t *testing.T) {
 	const next = "1.0.0+ffffffff"
 	path := filepath.Join("/ws/c", filepath.FromSlash(OwnModules), RecordFile)
 	r := newRig(t, testRecord(), nil)
+	enabled := true
 	with := func(version string) {
-		r.seed(path, Record{Components: []Component{{Name: "echo", Version: version, Program: ownBin, Hub: true, Names: []string{"echo/ask"}, Enabled: true}}})
+		r.seed(path, Record{Components: []Component{{Name: "echo", Version: version, Program: ownBin, Hub: true, Names: []string{"echo/ask"}, Enabled: enabled}}})
+	}
+	lives := func(want int) {
+		t.Helper()
+		for range 1000 { // the old process ends beside the test
+			if r.procs.Live(ownBin) == want {
+				return
+			}
+			time.Sleep(time.Millisecond)
+		}
+		t.Errorf("%d processes of the own builds; want %d", r.procs.Live(ownBin), want)
 	}
 	with(ownV)
 	r.start()
@@ -632,17 +644,16 @@ func TestAProjectChangesItsOwnBuild(t *testing.T) {
 	if ec := answered(t, c, "ws-c", "echo/ask", `1`); !strings.HasPrefix(ec, "echo "+next) {
 		t.Errorf("after a new build: %q; want %s, also for a session that is open", ec, next)
 	}
-	for range 1000 { // the old process ends beside the test
-		if r.procs.Live(ownBin) == 1 {
-			break
-		}
-		time.Sleep(time.Millisecond)
+	lives(1)
+	enabled = false // the project switched it off
+	with(next)
+	open("ws-c", "/ws/c")
+	if _, ref := ask(t, c, "ws-c", "echo/ask", `1`); ref == nil || ref.Cause != "echo is disabled" {
+		t.Errorf("off: %+v", ref)
 	}
-	if n := r.procs.Live(ownBin); n != 1 {
-		t.Errorf("%d processes of the own builds; want the new one alone", n)
-	}
-	if r.sup.Faults("echo", ownV) != 0 {
-		t.Error("the end of the old build counts as a fault")
+	lives(0)
+	if r.sup.Faults("echo", ownV)+r.sup.Faults("echo", next) != 0 {
+		t.Error("the end of an old build, or of one that is off, counts as a fault")
 	}
 	r.f.Disk(filepath.Dir(path), nil).Delete(filepath.Base(path))
 	open("ws-c", "/ws/c")

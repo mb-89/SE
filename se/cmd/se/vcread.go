@@ -10,7 +10,6 @@ import (
 	"se/internal/module/world"
 	"se/internal/msg"
 	"se/internal/resolve"
-	"se/internal/state"
 	"se/internal/vc"
 )
 
@@ -21,7 +20,6 @@ func vcPart(h module.Host) (func(), error) {
 	ids := vc.NewIDs()
 	h.Each(func(top string, hb sio.Hub) func() {
 		g := gitOf(h.Memory, top)
-		go state.Flow(g) // the guard of a push needs what it asks, and a tool call waits 1.8 s: git tells it before
 		return startVCRead(g, h.Memory, h.Env, top, hb, ids)
 	})
 	return func() {}, nil

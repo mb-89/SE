@@ -59,6 +59,21 @@ func setUp(t *testing.T, m *Machine) {
 	})
 }
 
+// newHub ends the hub of m and starts another one, which has the environment of m as it is now. While no hub of m runs, its port
+// is free: the install of another home would take it, and that home gets no door when the hub of m comes back. The hub opens no
+// project yet: it starts from an empty folder, for se status opens the projects below its folder too.
+func (m *Machine) newHub(t testing.TB) {
+	t.Helper()
+	empty := t.TempDir()
+	kit.Setup(t, func() string {
+		m.stopHub()
+		if out, code := m.Run(t, empty, "", "se", "status"); code != 0 {
+			t.Fatalf("se status: %d %s", code, out)
+		}
+		return m.door()
+	})
+}
+
 // door is the path of the hook.json of the machine.
 func (m *Machine) door() string {
 	return localdoor.ConfigPath(map[string]string{"XDG_CONFIG_HOME": m.env("XDG_CONFIG_HOME")}, runtime.GOOS, m.Home)
@@ -339,12 +354,15 @@ func TestStory8ReadTheWorkWithoutSE(t *testing.T) {
 func TestHelpAnswersWithNoHub(t *testing.T) {
 	t.Parallel()
 	m := installed(t)
-	if m.stopHub(); m.stopHub() {
-		t.Fatal("a hub still runs")
-	}
-	if out, code := m.Run(t, m.Home, "", "se", "help", "status", "bar"); code != 0 || !strings.Contains(out, "the open notes (N)") {
-		t.Errorf("se help with no hub: %d %s", code, out)
-	}
+	kit.Setup(t, func() string {
+		if m.stopHub(); m.stopHub() {
+			t.Fatal("a hub still runs")
+		}
+		if out, code := m.Run(t, m.Home, "", "se", "help", "status", "bar"); code != 0 || !strings.Contains(out, "the open notes (N)") {
+			t.Errorf("se help with no hub: %d %s", code, out)
+		}
+		return m.door()
+	})
 }
 
 // "Start here" of the learning path works as written (Q4.b): each command is one of SE, in the form of the README, and each
