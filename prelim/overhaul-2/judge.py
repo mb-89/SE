@@ -251,8 +251,10 @@ def made(d, path, only, seen, bare):
         if not bare:
             x.update({'gone': [f for f in mine if f not in there], 'unseen': re.findall(r'(?m)^\S+\.go:\d+ .*', said) or ([] if m else [said[-300:]])})
         w = before.get(n)
-        if w and w['tried'] and (x['caught'] * w['tried'] < w['caught'] * x['tried'] or x['not_tried'] > w['not_tried'] or there and not x['tried']):
-            x['breaks_the_rule'] = f"at the start {w['caught']} of {w['tried']}"
+        # A fault that no test caught, and that one slow test did not answer for in time, is "not tried". So the share is of all faults, on both sides.
+        every = lambda y: y['tried'] + y['not_tried']
+        if w and w['tried'] and (x['caught'] * every(w) < w['caught'] * every(x) or there and not x['tried']):
+            x['breaks_the_rule'] = f"at the start {w['caught']} of {every(w)}"
             bad = 1
         out[n] = x
         print(yaml.safe_dump({n: x}, sort_keys=False, width=200, allow_unicode=True), end='', flush=True)
