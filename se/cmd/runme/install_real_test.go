@@ -160,7 +160,13 @@ func TestRealSetupBringsObs(t *testing.T) {
 		if err != nil {
 			t.Fatalf("RUNME setup %v: %v\n%s", words, err, out)
 		}
-		return strings.TrimSpace(string(out))
+		var said []string
+		for _, l := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+			if !strings.HasPrefix(l, "se: progress: ") { // one for each minute: how many there are is a matter of the network
+				said = append(said, l)
+			}
+		}
+		return strings.Join(said, "\n")
 	}
 	if got := setup("install", "obs"); !strings.HasSuffix(got, "260 MB, once\ninstalled obs, which draws SE's pages") {
 		t.Errorf("%q", got)
