@@ -1001,9 +1001,13 @@ func (r *Real) DefaultBranch() (string, string, error) {
 	if err != nil {
 		return "", "", err
 	}
+	names := []string{c.get("init.defaultbranch"), "main", "master"}
 	exists := func(b string) bool {
+		if b == "" { // no setting: nobody has to look for it
+			return false
+		}
 		_, err := r.id("refs/heads/" + b)
-		return b != "" && err == nil
+		return err == nil
 	}
 	const remotes = "refs/remotes/"
 	far, err := h.ref(remotes+"origin/HEAD", r.read)
@@ -1014,8 +1018,8 @@ func (r *Real) DefaultBranch() (string, string, error) {
 	branch := ""
 	if b, ok := strings.CutPrefix(far, "ref: "+remotes); ok && err == nil {
 		branch = strings.TrimPrefix(strings.TrimSpace(b), "origin/")
-	} else if names := []string{c.get("init.defaultbranch"), "main", "master"}; slices.ContainsFunc(names, exists) {
-		branch = names[slices.IndexFunc(names, exists)]
+	} else if i := slices.IndexFunc(names, exists); i >= 0 {
+		branch = names[i]
 	} else {
 		return "", "", errors.New("no default branch: no origin/HEAD, no init.defaultBranch, no main or master")
 	}
