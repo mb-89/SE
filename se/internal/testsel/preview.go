@@ -23,7 +23,7 @@ import (
 func preview(x sio.IO, ask Ask, changed []string) cli.Answer {
 	s := selection{ask: ask, all: ask.Every || ask.named(), base: "HEAD", changed: changed, work: true, dry: true}
 	if s.fresh = !ask.named(); s.fresh {
-		s.passed = passed(x.Files)
+		s.passed = passedIn(runs(x.Files))
 	}
 	if !s.all {
 		var err error
@@ -35,8 +35,8 @@ func preview(x sio.IO, ask Ask, changed []string) cli.Answer {
 	if err != nil {
 		return cli.Fail(errid.TestselFailed, "cannot select the tests ("+err.Error()+")", "se test")
 	}
-	ids := make([]string, len(r.tests))
-	for i, t := range r.tests {
+	ids := make([]string, len(r.Tests))
+	for i, t := range r.Tests {
 		ids[i] = t.ID
 	}
 	if ask.All { // a test with an open finding runs too, changed or not

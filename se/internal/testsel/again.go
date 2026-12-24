@@ -35,11 +35,11 @@ func idOf(f api.Finding) string {
 // again runs by its name each test of s.open in the language that the run left out: its finding names se test as the
 // remedy, also when nothing changed since HEAD. A test with a kept pass or a passing contract needs no run, and a work
 // run has no suite-only test.
-func (r *ran) again(x sio.IO, s selection, lang string) error {
+func (r *Outcome) again(x sio.IO, s selection, lang string) error {
 	var names []string
 	for _, id := range s.open {
 		file := fileOf(id)
-		if _, err := x.Files.Read(file); errors.Is(err, sio.ErrNotFound) || language(file) != lang || r.has(id) || settled(r.left[id]) {
+		if _, err := x.Files.Read(file); errors.Is(err, sio.ErrNotFound) || language(file) != lang || r.has(id) || settled(r.Left[id]) {
 			continue
 		}
 		if lang != "go" { // pytest stops at a name that is gone, and Jest takes files
@@ -55,20 +55,20 @@ func (r *ran) again(x sio.IO, s selection, lang string) error {
 	if err != nil {
 		return err
 	}
-	o.tests = slices.DeleteFunc(o.tests, func(t Result) bool { return r.has(t.ID) })
-	maps.DeleteFunc(o.left, func(id, _ string) bool { return !slices.Contains(names, id) })
-	o.suiteOnly = nil
-	o.total = max(o.total-r.total, 0) // both know the same tests
+	o.Tests = slices.DeleteFunc(o.Tests, func(t Result) bool { return r.has(t.ID) })
+	maps.DeleteFunc(o.Left, func(id, _ string) bool { return !slices.Contains(names, id) })
+	o.SuiteOnly = nil
+	o.Total = max(o.Total-r.Total, 0) // both know the same tests
 	r.add(o)
-	for _, t := range o.tests {
-		delete(r.left, t.ID)
+	for _, t := range o.Tests {
+		delete(r.Left, t.ID)
 	}
 	r.asked = append(r.asked, names...)
 	return nil
 }
 
-func (r ran) has(id string) bool {
-	return slices.ContainsFunc(r.tests, func(t Result) bool { return t.ID == id })
+func (o Outcome) has(id string) bool {
+	return slices.ContainsFunc(o.Tests, func(t Result) bool { return t.ID == id })
 }
 
 // settled says whether a test that did not run for the reason has no open failure: it holds a pass, or the release

@@ -72,44 +72,10 @@ type selection struct {
 	extra
 }
 
-// ran is what one language's adapter gives: the number of tests it knows, the result of each it ran or reused, the
-// number reused, the suite-only tests it found, and each known test that was not selected, with its reason. skipped
-// holds the reason of each selected test, or case of one, that skipped itself.
-type ran struct {
-	started       bool               // a test or a build ran
-	after         sio.VersionControl // the look of goTests after its tests, for who needs one of then too; nil: none
-	total, reused int
-	tests         []Result
-	suiteOnly     []string
-	left, skipped map[string]string
-	built         []string  // the folders of the packages that were only compiled, and build
-	asked         []string  // what again asked for
-	listed        []listing // what go list said of each Go module
-	overTime      []string  // each package that go stopped at its time limit, with the tests that had not finished
-	printed       string    // all that the runner printed, when the caller wants it (extra.shows)
-}
-
-// add adds what another adapter ran.
-func (r *ran) add(o ran) {
-	r.total, r.reused = r.total+o.total, r.reused+o.reused
-	r.suiteOnly, r.tests, r.built = append(r.suiteOnly, o.suiteOnly...), append(r.tests, o.tests...), append(r.built, o.built...)
-	r.asked, r.overTime = append(r.asked, o.asked...), append(r.overTime, o.overTime...)
-	r.listed = append(r.listed, o.listed...)
-	r.printed += o.printed
-	if r.left == nil {
-		r.left, r.skipped = map[string]string{}, map[string]string{}
-	}
-	r.started = r.started || o.started
-	if o.after != nil {
-		r.after = o.after
-	}
-	maps.Copy(r.left, o.left)
-	maps.Copy(r.skipped, o.skipped)
-}
-
 // adapter runs the tests of one language (C19 standard). An error is a tool that did not run; an error that wraps
-// sio.ErrNotImplemented is a part not built (no answer in the fake world).
-type adapter func(x sio.IO, s selection) (ran, error)
+// sio.ErrNotImplemented is a part not built (no answer in the fake world). The outcome has the tests that the adapter knows, the result of
+// each that it ran or reused, and what it left out.
+type adapter func(x sio.IO, s selection) (Outcome, error)
 
 // adapters are the languages with a selector and a runner (C19 standard: Go, pytest-testmon, Jest).
 func adapters() map[string]adapter {
@@ -151,6 +117,23 @@ type Outcome struct {
 	listed  []listing           // what go list said of each Go module, when the run asked it
 	// skipped holds the reason of each test, or case of one, that skipped itself.
 	skipped map[string]string
+	started bool               // a test or a build of an adapter ran
+	after   sio.VersionControl // the look of goTests after its tests, for who needs one of then too; nil: none
+}
+
+// add adds what another adapter ran.
+func (o *Outcome) add(r Outcome) {
+	o.Total, o.Reused, o.started, o.Printed = o.Total+r.Total, o.Reused+r.Reused, o.started || r.started, o.Printed+r.Printed
+	o.SuiteOnly, o.Tests, o.built = append(o.SuiteOnly, r.SuiteOnly...), append(o.Tests, r.Tests...), append(o.built, r.built...)
+	o.asked, o.OverTime, o.listed = append(o.asked, r.asked...), append(o.OverTime, r.OverTime...), append(o.listed, r.listed...)
+	if o.Left == nil {
+		o.Left, o.skipped = map[string]string{}, map[string]string{}
+	}
+	if r.after != nil {
+		o.after = r.after
+	}
+	maps.Copy(o.Left, r.Left)
+	maps.Copy(o.skipped, r.skipped)
 }
 
 // skip is a language whose tests did not run, and why.
@@ -174,23 +157,18 @@ func inTree(x sio.IO, changed []string) ([]string, error) {
 // test that passed before on the same inputs does not run (S4); nor does a user of a module whose contract suite passes (S8). An ask for every test, or by name, does not look at
 // the change: it takes the languages of the whole tree. The tests open run too.
 func selectTests(x sio.IO, ask Ask, base string, changed, open []string, tree string, progress io.Writer, more extra) (Outcome, error) {
-	files, all := changed, ask.Every || ask.named()
+	files, walk, all, err := changed, map[string]bool{}, ask.Every || ask.named(), error(nil)
 	if all {
-		var err error
-		if files, err = inTree(x, changed); err != nil {
-			return Outcome{}, err
-		}
+		files, err = inTree(x, changed)
+	} else {
+		walk, err = walked(x, base, changed)
+	}
+	if err != nil {
+		return Outcome{}, err
 	}
 	langs, none := split(files)
 	if len(ask.Tests) > 0 { // the names are of Go tests: no other runner is asked, so none can speak for a name that no test has
 		langs = slices.DeleteFunc(langs, func(l string) bool { return l != "go" })
-	}
-	walk := map[string]bool{}
-	if !all {
-		var err error
-		if walk, err = walked(x, base, changed); err != nil {
-			return Outcome{}, err
-		}
 	}
 	if !slices.Contains(langs, "go") {
 		if in, err := goReach(x, files); err != nil {
@@ -286,9 +264,8 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 		s.passed = passedIn(before)
 	}
 	start, now := x.Clock.Now(), x.VCS // now: the repository after the last program that ran
-	var all ran
 	for _, l := range langs {
-		var r ran
+		var r Outcome
 		err := cli.Slow(x.Clock, s.progress, start, l+" tests", func() (err error) {
 			if slices.Contains(touched, l) {
 				r, err = adapters()[l](x, s)
@@ -322,20 +299,18 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 			if !errors.Is(err, sio.ErrNotInstalled) {
 				o.Stopped = append(o.Stopped, l+" tests not run: "+cause)
 			}
-			all.add(r) // what it ran before it stopped
+			o.add(r) // what it ran before it stopped
 			continue
 		}
-		if s.all && l != "go" && r.total == 0 && len(r.tests) == 0 && hasTests(x, s, l) { // a run of every test that ran none
+		if s.all && l != "go" && r.Total == 0 && len(r.Tests) == 0 && hasTests(x, s, l) { // a run of every test that ran none
 			none := skip{l, tools()[l] + " found no test in the project's test files", "check the test files and the settings of " + tools()[l]}
 			o.Notes = append(o.Notes, cli.Note{Cause: l + " tests not run: " + none.cause, Remedy: none.remedy + ", then se test --all"})
 			o.failed = append(o.failed, none)
 			continue
 		}
-		all.add(r)
+		o.add(r)
 	}
-	o.Total, o.Reused, o.SuiteOnly, o.Left, o.Tests = all.total, all.reused, all.suiteOnly, all.left, all.tests
-	o.built, o.asked, o.skipped, o.OverTime, o.listed = all.built, all.asked, all.skipped, all.overTime, all.listed
-	o.Selected, o.Printed = len(o.Tests), all.printed
+	o.Selected = len(o.Tests)
 	if slices.Contains(langs, "python") && !s.all && s.ask.All && len(o.failed) == 0 {
 		o.Held = held(x, o.Tests)
 	}
@@ -349,7 +324,7 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 	}
 	o.Took, x.VCS = x.Clock.Now().Sub(start), now
 	o.SkippedUnaffected = max(o.Total-o.Selected, 0)
-	if o.Skips = skipLine(all.skipped); o.Skips != "" {
+	if o.Skips = skipLine(o.skipped); o.Skips != "" {
 		o.Notes = append(o.Notes, cli.Note{Cause: o.Skips, Remedy: "give each what its reason names, then se test <test>"})
 	}
 	if !s.proves() {
@@ -618,7 +593,7 @@ func renew(x sio.IO, ask Ask, changed []string) (renewed []string, o Outcome, no
 			renewed = append(renewed, p)
 		}
 	}
-	o.Tests = r.tests
+	o.Tests = r.Tests
 	if o.Tree, err = treeOf(x, now); err == nil {
 		o.Output, err = keepOutput(x, o.Results)
 	}
@@ -708,8 +683,8 @@ func (k *Kept) pending(x sio.IO, p string) ([]api.Finding, error) {
 	if err != nil {
 		return nil, err
 	}
-	r.tests = slices.DeleteFunc(r.tests, func(t Result) bool { return !ranIn(last, t.ID) && added(x, t.ID) })
-	return slices.DeleteFunc(leveled(x, findings(r.tests)), func(f api.Finding) bool { return f.Severity == "" }), nil
+	r.Tests = slices.DeleteFunc(r.Tests, func(t Result) bool { return !ranIn(last, t.ID) && added(x, t.ID) })
+	return slices.DeleteFunc(leveled(x, findings(r.Tests)), func(f api.Finding) bool { return f.Severity == "" }), nil
 }
 
 // ranIn says whether one of the runs has a result of the test id.

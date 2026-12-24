@@ -177,7 +177,7 @@ func TestAskNarrowsOtherRunners(t *testing.T) {
 	p.Teach("jest --ci --json --passWithNoTests --changedSince=HEAD src", sio.Result{Stdout: `{"numTotalTests": 0, "testResults": []}`})
 	p.Teach("jest --ci --json --passWithNoTests --changedSince=HEAD src/a.test.js", sio.Result{Stdout: `{"numTotalTests": 0, "testResults": []}`})
 	ask := Ask{Names: []string{"tests/test_y.py::test_f", "src", "a/a_test.go"}} // a folder goes to every runner
-	if r, err := pyTests(x, selection{ask: ask}); err != nil || len(r.tests) != 1 {
+	if r, err := pyTests(x, selection{ask: ask}); err != nil || len(r.Tests) != 1 {
 		t.Errorf("pytest: %+v %v", r, err)
 	}
 	if _, err := jestTests(x, selection{ask: ask, base: "HEAD"}); err != nil {
@@ -186,7 +186,7 @@ func TestAskNarrowsOtherRunners(t *testing.T) {
 	if _, err := jestTests(x, selection{ask: Ask{Names: []string{"src/a.test.js::a adds"}}, base: "HEAD"}); err != nil {
 		t.Errorf("jest file: %v", err)
 	}
-	if r, err := pyTests(x, selection{ask: Ask{Names: []string{"a/a_test.go"}}}); err != nil || r.total != 0 {
+	if r, err := pyTests(x, selection{ask: Ask{Names: []string{"a/a_test.go"}}}); err != nil || r.Total != 0 {
 		t.Errorf("pytest not asked: %+v %v", r, err)
 	}
 }
@@ -374,7 +374,7 @@ func TestKeptScriptsAreNoTests(t *testing.T) {
 		t.Errorf("a kept script changed: %+v %v", o, err)
 	}
 	p.Teach("pytest --testmon -q -rA --ignore=docs/scripts/", sio.Result{Stdout: "PASSED tests/test_y.py::test_f\n1 passed in 0.01s\n"})
-	if r, err := pyTests(x, selection{ask: AskAll()}); err != nil || len(r.tests) != 1 {
+	if r, err := pyTests(x, selection{ask: AskAll()}); err != nil || len(r.Tests) != 1 {
 		t.Errorf("pytest: %+v %v", r, err)
 	}
 }

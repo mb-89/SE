@@ -281,7 +281,7 @@ func TestMissingToolWithNoTest(t *testing.T) {
 		t.Errorf("a test: %+v", a)
 	}
 	r, err := pyTests(x, selection{all: true}) // every test needs no testmon
-	if err != nil || len(r.tests) != 1 {
+	if err != nil || len(r.Tests) != 1 {
 		t.Errorf("%+v %v", r, err)
 	}
 }

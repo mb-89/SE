@@ -108,7 +108,7 @@ func moduleFiles(m string) []string {
 // It runs the selected tests of each module of the repository with `go test -json`, in the module's folder, and keeps
 // per test the hash of the files it builds from. A file that changes meanwhile takes from a result what it says of the
 // files (goModuleTests, and here of the rest of the tree): nobody knows which content the test read.
-func goTests(x sio.IO, s selection) (out ran, err error) {
+func goTests(x sio.IO, s selection) (out Outcome, err error) {
 	if s.kept == nil { // else it is the view of an edit already
 		x.Files = sio.Still(x.Files) // each package builds from hundreds of files, and most of them share these
 	}
@@ -124,9 +124,9 @@ func goTests(x sio.IO, s selection) (out ran, err error) {
 			after.Files, after.VCS = sio.Still(x.Files), sio.OneLook(x.VCS) // a test can write a file that is new
 			out.after = after.VCS
 			loose, whole, _, _, err := treeHashes(after)
-			for i, r := range out.tests {
+			for i, r := range out.Tests {
 				if err != nil || r.Rest != loose && r.Rest != whole {
-					out.tests[i].Rest = ""
+					out.Tests[i].Rest = ""
 				}
 			}
 		}()
@@ -277,25 +277,25 @@ func goneFiles(x sio.IO, changed []string, dirs map[string]string) map[string]st
 // run first: a user of the module builds from its suite's result in place of its code (F29: a change that keeps
 // the suite's result leaves the users closed). A suite that does not run in this call holds by its kept results
 // (CK3.2, keptContracts).
-func goModuleTests(x sio.IO, s selection, m string, l listing) (ran, error) {
+func goModuleTests(x sio.IO, s selection, m string, l listing) (Outcome, error) {
 	plain, mains, dirs := l.plain, l.mains, l.dirs
 	every := s.all || slices.ContainsFunc(s.changed, func(c string) bool {
 		return slices.Contains(moduleFiles(m), c)
 	})
 	modules, err := checks.Modules(x.Files) // for the order of the runs: with no list, all at once
 	if err != nil && !errors.Is(err, sio.ErrNotFound) {
-		return ran{}, err
+		return Outcome{}, err
 	}
 	data, err := testdata(x, s, dirs)
 	if err != nil {
-		return ran{}, err
+		return Outcome{}, err
 	}
 	gone := goneFiles(x, s.changed, dirs)
 	var contracts map[string]string
 	if !s.dry { // the hook after an edit opens no test of a user
 		contracts = contractsOf(x.Files, modules, s.changed)
 	}
-	out := ran{left: map[string]string{}, skipped: map[string]string{}, listed: []listing{{plain: plain, dirs: dirs, kept: l.kept}}}
+	out := Outcome{Left: map[string]string{}, skipped: map[string]string{}, listed: []listing{{plain: plain, dirs: dirs, kept: l.kept}}}
 	var todo []goPkg
 	built := map[string][]string{} // per package with tests: the files of the repository its test binary builds from
 	known := map[string][]goTest{} // per package with tests: its tests
@@ -315,7 +315,7 @@ func goModuleTests(x sio.IO, s selection, m string, l listing) (ran, error) {
 	for i, ip := range ips {
 		p, tests, leaves := plain[ip], names[i].tests, names[i].leaves
 		if err := names[i].err; err != nil {
-			return ran{}, err
+			return Outcome{}, err
 		}
 		deps := goDeps(plain, mains, ip)
 		files := buildFiles(plain, dirs, deps, data[ip])
@@ -362,10 +362,10 @@ func goModuleTests(x sio.IO, s selection, m string, l listing) (ran, error) {
 		for _, t := range tests {
 			byID[t.id()], ids = t, append(ids, t.id())
 			if t.suiteOnly {
-				out.suiteOnly = append(out.suiteOnly, t.id())
+				out.SuiteOnly = append(out.SuiteOnly, t.id())
 			}
 			if !t.suiteOnly || !s.work { // a work run does not know the suite-only tests
-				out.total++
+				out.Total++
 			}
 		}
 		// The AND of the ask and the touched set, then the suite-only filter of a work run (C6).
@@ -375,7 +375,7 @@ func goModuleTests(x sio.IO, s selection, m string, l listing) (ran, error) {
 			}
 			return ""
 		})
-		maps.Copy(out.left, c.Left)
+		maps.Copy(out.Left, c.Left)
 		g := goPkg{ip: ip, deps: deps}
 		for _, id := range c.Run {
 			g.tests = append(g.tests, byID[id])
@@ -396,7 +396,7 @@ func goModuleTests(x sio.IO, s selection, m string, l listing) (ran, error) {
 	}
 	suiteOK := map[string]bool{} // module name -> its suite passes for its inputs now, in this call or kept (absent: not known)
 	if err := keptContracts(x, s, m, modules, todo, known, dirs, built, suiteOK, kept); err != nil {
-		return ran{}, err
+		return Outcome{}, err
 	}
 	for len(todo) > 0 {
 		group := slices.Clone(goReady(todo, modules, dirs)) // DeleteFunc below clears what it removes
@@ -408,7 +408,7 @@ func goModuleTests(x sio.IO, s selection, m string, l listing) (ran, error) {
 		for _, g := range group {
 			sum, contract, err := goInputs(x, m, dirs[g.ip], built[g.ip], modules, suiteOK)
 			if err != nil {
-				return ran{}, err
+				return Outcome{}, err
 			}
 			inputs[g.ip] = sum
 			for _, t := range g.tests {
@@ -421,13 +421,13 @@ func goModuleTests(x sio.IO, s selection, m string, l listing) (ran, error) {
 				case !holds:
 					sel = append(sel, t)
 				case s.reuse:
-					out.tests, out.reused = append(out.tests, pass), out.reused+1
+					out.Tests, out.Reused = append(out.Tests, pass), out.Reused+1
 				case !s.fresh:
 					sel = append(sel, t)
 				case contract: // the ripple stops at a passing contract (DEC-8g, CK3.1 S8)
-					out.left[pass.ID] = ReasonContract
+					out.Left[pass.ID] = ReasonContract
 				default:
-					out.left[pass.ID] = ReasonPassed
+					out.Left[pass.ID] = ReasonPassed
 				}
 			}
 		}
@@ -437,13 +437,13 @@ func goModuleTests(x sio.IO, s selection, m string, l listing) (ran, error) {
 			x.Files = sio.Still(x.Files) // a file can have changed while the tests ran
 		}
 		if err != nil {
-			return ran{}, err
+			return Outcome{}, err
 		}
 		for _, g := range group { // a -run pattern of several packages can match a test that nobody asked for
 			for _, t := range known[g.ip] {
 				if report.At(t.key()).Result == "fail" && !slices.Contains(sel, t) {
 					sel = append(sel, t)
-					delete(out.left, t.id())
+					delete(out.Left, t.id())
 				}
 			}
 		}
@@ -452,14 +452,14 @@ func goModuleTests(x sio.IO, s selection, m string, l listing) (ran, error) {
 			report.Named(t.pkg, t.name)
 			names[t.pkg] = append(names[t.pkg], t.name)
 		}
-		out.printed += report.Printed.String()
+		out.Printed += report.Printed.String()
 		for ip, before := range inputs {
 			if now, _, err := goInputs(x, m, dirs[ip], built[ip], modules, suiteOK); !s.dry && (err != nil || now != before) {
 				inputs[ip] = ""
 			}
 		}
 		for _, ip := range report.Stopped() {
-			out.overTime = append(out.overTime, report.OverTime(ip, dirs[ip], names[ip]))
+			out.OverTime = append(out.OverTime, report.OverTime(ip, dirs[ip], names[ip]))
 		}
 		for _, t := range sel {
 			res, text := report.Of(t.pkg, t.name)
@@ -482,11 +482,11 @@ func goModuleTests(x sio.IO, s selection, m string, l listing) (ran, error) {
 					r.Rest = "" // the pass counts for a change, and never for a run of every test: a release measures
 				}
 			}
-			out.tests = append(out.tests, r)
+			out.Tests = append(out.Tests, r)
 		}
 		for _, md := range modules {
 			if slices.ContainsFunc(group, func(g goPkg) bool { return g.runs(md.Suite) }) {
-				suiteOK[md.Name] = !slices.ContainsFunc(out.tests, func(r Result) bool {
+				suiteOK[md.Name] = !slices.ContainsFunc(out.Tests, func(r Result) bool {
 					return strings.HasPrefix(r.ID, md.Suite+"::") && r.Result != "pass"
 				})
 			}
@@ -502,7 +502,7 @@ func goModuleTests(x sio.IO, s selection, m string, l listing) (ran, error) {
 // goBuild compiles the packages, which no test of this call compiles, and adds to out the folder of each one that
 // builds, and a failed result "<file>::build" for each one that does not. It is sealed as the tests are, so that it
 // shares their build cache.
-func goBuild(x sio.IO, s selection, m string, pkgs []string, plain map[string]goPackage, dirs map[string]string, out *ran) error {
+func goBuild(x sio.IO, s selection, m string, pkgs []string, plain map[string]goPackage, dirs map[string]string, out *Outcome) error {
 	if s.dry || s.update {
 		return nil
 	}
@@ -539,8 +539,8 @@ func goBuild(x sio.IO, s selection, m string, pkgs []string, plain map[string]go
 				file = path.Join(m, at[1])
 				line, _ = strconv.Atoi(at[2])
 			}
-			out.total++
-			out.tests = append(out.tests, Result{ID: file + "::" + buildName, Result: "fail", line: line, out: text})
+			out.Total++
+			out.Tests = append(out.Tests, Result{ID: file + "::" + buildName, Result: "fail", line: line, out: text})
 		}
 	}
 	return nil
@@ -624,7 +624,7 @@ func goRun(x sio.IO, s selection, m string, tests []goTest, modules []checks.Mod
 			size, n := 0, 0
 			for ; n < len(part); n++ {
 				t := part[n]
-				if s.ask.Cases[t.name] != "" && n > 0 { // the pattern of a case is one for the whole command
+				if s.ask.Cases[t.name] != nil && n > 0 { // the pattern of a case is one for the whole command
 					break
 				}
 				if !slices.Contains(pkgs, t.pkg) {
@@ -636,7 +636,7 @@ func goRun(x sio.IO, s selection, m string, tests []goTest, modules []checks.Mod
 				if !slices.Contains(names, t.name) {
 					names, size = append(names, t.name), size+len(t.name)+1
 				}
-				if s.ask.Cases[t.name] != "" {
+				if s.ask.Cases[t.name] != nil {
 					n++
 					break
 				}
@@ -646,8 +646,8 @@ func goRun(x sio.IO, s selection, m string, tests []goTest, modules []checks.Mod
 			if x.Env[RealVar] == "1" && !strings.Contains(x.Env["GOFLAGS"]+strings.Join(s.flags, " "), "-timeout") {
 				args = append(args, "-timeout="+realLimit)
 			}
-			if c := s.ask.Cases[names[0]]; c != "" {
-				args = append(args, "-run", c)
+			if top := "^" + names[0] + "$"; s.ask.Cases[names[0]] != nil {
+				args = append(args, "-run", top+strings.Join(s.ask.Cases[names[0]], "|"+top))
 			} else if s.work || both {
 				args = append(args, "-run", "^("+strings.Join(names, "|")+")$")
 			}

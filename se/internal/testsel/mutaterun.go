@@ -7,6 +7,7 @@ package testsel
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -145,27 +146,9 @@ func tidy(f sio.Files, dir string, keep map[string][]byte) {
 	}
 }
 
-// frozen is the files door with each file as at its first read: the keys and the copy of the tree hold one content,
-// whatever is edited meanwhile.
-type frozen struct {
-	sio.Files
-	read map[string][]byte
-}
-
-func (f frozen) Read(p string) ([]byte, error) {
-	if b, ok := f.read[p]; ok {
-		return b, nil
-	}
-	b, err := f.Files.Read(p)
-	if err == nil {
-		f.read[p] = b
-	}
-	return b, err
-}
-
 // mutateWorld is what a run knows of one Go module of the repository.
 type mutateWorld struct {
-	x           sio.IO    // its files are frozen
+	x           sio.IO    // its files are as at their first read: the keys and the copy of the tree hold one content, whatever is edited meanwhile
 	disk        sio.Files // the files as they are
 	m, root     string    // the module's folder in the repository; the repository's folder, absolute, with "/"
 	changed     []string
@@ -180,7 +163,7 @@ type mutateWorld struct {
 
 func mutateWorldOf(x sio.IO, m string, changed []string) (*mutateWorld, error) {
 	disk := x.Files
-	x.Files = frozen{disk, map[string][]byte{}}
+	x.Files = sio.Still(disk)
 	l, err := goPackages(x, m)
 	if err != nil {
 		return nil, err
@@ -303,10 +286,7 @@ func (w *mutateWorld) breakPackage(ip string, ask Ask, until time.Time, out *Mut
 			}
 			return len(w.deps[u])
 		}
-		if c := rank(a) - rank(b); c != 0 {
-			return c
-		}
-		return strings.Compare(a, b)
+		return cmp.Or(rank(a)-rank(b), strings.Compare(a, b))
 	})
 	reached, later := map[int]int{}, map[int]bool{}
 	notAsked := map[string]bool{}

@@ -139,9 +139,9 @@ func HoldsCall(x sio.IO, args json.RawMessage) (any, error) {
 	if len(open) > 0 { // else go list is not needed: the usual case
 		r, err := goTests(x, selection{all: true, ask: Ask{Names: open}, reuse: true, work: true, dry: true, passed: passedIn(kept)})
 		if err != nil {
-			r.tests = nil // go does not run: its tests have no result
+			r.Tests = nil // go does not run: its tests have no result
 		}
-		for _, t := range r.tests {
+		for _, t := range r.Tests {
 			if _, ok := out[t.ID]; ok || t.Result != "pass" {
 				continue
 			}

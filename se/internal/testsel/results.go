@@ -145,15 +145,12 @@ func ResultsCall(x sio.IO, args json.RawMessage) (any, error) {
 	return ResultsFor(x.Files, a.Tree)
 }
 
-// passed gives the passed results with inputs of every tree kept in .se/results/ (F15: a release suite reuses them),
-// each with its rest and without. A result that failed on the same files counts no pass, and a flaky one neither: the files
-// do not decide it.
-func passed(f sio.Files) map[pass]bool { return passedIn(runs(f)) }
-
 // pass is the pass of a test for its inputs, and with rest for the rest of the tree too.
 type pass struct{ id, inputs, rest string }
 
-// passedIn is passed of the kept runs.
+// passedIn gives the passed results with inputs of the kept runs (F15: a release suite reuses them),
+// each with its rest and without. A result that failed on the same files counts no pass, and a flaky one neither: the files
+// do not decide it.
 func passedIn(kept []Results) map[pass]bool {
 	out := map[pass]bool{}
 	var failed []pass

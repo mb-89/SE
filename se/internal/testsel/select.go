@@ -13,8 +13,8 @@ import (
 type Ask struct {
 	All, Every bool
 	Names      []string
-	Tests      []string          // the names of tests: of the tests that Names wants, only these
-	Cases      map[string]string // the name of a test -> the pattern of go for its cases that are asked for
+	Tests      []string            // the names of tests: of the tests that Names wants, only these
+	Cases      map[string][]string // the name of a test -> its cases that are asked for, each as it was written: "/one"
 }
 
 // fileOf gives the file in the id of a test.
@@ -60,7 +60,7 @@ func (a Ask) String() string {
 	}
 	names := slices.Clone(a.Names)
 	for _, t := range a.Tests {
-		names = append(names, t+strings.Join(a.casesOf(t), ""))
+		names = append(names, t+strings.Join(a.Cases[t], " "+t))
 	}
 	return strings.Join(names, " ")
 }

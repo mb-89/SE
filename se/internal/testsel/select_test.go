@@ -145,11 +145,11 @@ func TestGoAll(t *testing.T) {
 func TestGoModAffectsAll(t *testing.T) {
 	x, _, _, _ := goWorld(t)
 	r, err := goTests(x, selection{changed: []string{"go.mod"}})
-	if !errors.Is(err, sio.ErrNotImplemented) || r.total != 0 { // go test is not taught: it was asked to run
+	if !errors.Is(err, sio.ErrNotImplemented) || r.Total != 0 { // go test is not taught: it was asked to run
 		t.Fatalf("%+v %v", r, err)
 	}
 	r, err = goTests(x, selection{changed: []string{"README.md"}})
-	if err != nil || r.total != 3 || len(r.tests) != 0 {
+	if err != nil || r.Total != 3 || len(r.Tests) != 0 {
 		t.Fatalf("%+v %v", r, err)
 	}
 }
@@ -182,8 +182,8 @@ FAILED tests/test_z.py::test_z - assert 0
 SKIPPED [1] tests/test_s.py:3: no db
 1 failed, 1 passed, 1 skipped, 2 deselected in 0.03s
 `)
-	if r.total != 5 || len(r.tests) != 2 || !reflect.DeepEqual(r.tests[0], Result{ID: "tests/test_y.py::test_f", Result: "pass"}) ||
-		!reflect.DeepEqual(r.tests[1], Result{ID: "tests/test_z.py::test_z", Result: "fail", out: "assert 0"}) ||
+	if r.Total != 5 || len(r.Tests) != 2 || !reflect.DeepEqual(r.Tests[0], Result{ID: "tests/test_y.py::test_f", Result: "pass"}) ||
+		!reflect.DeepEqual(r.Tests[1], Result{ID: "tests/test_z.py::test_z", Result: "fail", out: "assert 0"}) ||
 		r.skipped["tests/test_s.py:3"] != "no db" {
 		t.Fatalf("%+v", r)
 	}
@@ -197,8 +197,8 @@ func TestJest(t *testing.T) {
   {"fullName": "a adds", "status": "passed"}, {"fullName": "a subtracts", "status": "failed"},
   {"fullName": "a later", "status": "todo"}]}]}`})
 	r, err := jestTests(x, selection{base: "HEAD"})
-	if err != nil || r.total != 3 || len(r.tests) != 3 || !reflect.DeepEqual(r.tests[1], Result{ID: "src/a.test.js::a subtracts", Result: "fail"}) ||
-		r.tests[2].Result != "skip" || r.skipped["src/a.test.js::a later"] != "todo in its file" {
+	if err != nil || r.Total != 3 || len(r.Tests) != 3 || !reflect.DeepEqual(r.Tests[1], Result{ID: "src/a.test.js::a subtracts", Result: "fail"}) ||
+		r.Tests[2].Result != "skip" || r.skipped["src/a.test.js::a later"] != "todo in its file" {
 		t.Fatalf("%+v %v", r, err)
 	}
 }
@@ -212,14 +212,14 @@ func TestJestOfTheProject(t *testing.T) {
 	const args = " --ci --json --passWithNoTests --changedSince=HEAD"
 	p.Missing("jest")
 	p.Teach("node node_modules/jest/bin/jest.js"+args, sio.Result{Stdout: report})
-	if r, err := jestTests(x, selection{base: "HEAD"}); err != nil || len(r.tests) != 1 {
+	if r, err := jestTests(x, selection{base: "HEAD"}); err != nil || len(r.Tests) != 1 {
 		t.Errorf("through node: %+v %v", r, err)
 	}
 	p = programs.NewFake()
 	p.Missing("node")
 	p.Teach("jest"+args, sio.Result{Stdout: report})
 	x.Programs = p
-	if r, err := jestTests(x, selection{base: "HEAD"}); err != nil || len(r.tests) != 1 {
+	if r, err := jestTests(x, selection{base: "HEAD"}); err != nil || len(r.Tests) != 1 {
 		t.Errorf("with no node: %+v %v", r, err)
 	}
 }
@@ -244,10 +244,10 @@ func TestGoModuleInASubfolder(t *testing.T) {
 	p.Teach("go -C se test -json -count=1 m/a", sio.Result{Stdout: `{"Action":"pass","Package":"m/a","Test":"TestA"}` + "\n"})
 	x := sio.IO{Files: tree, VCS: g, Programs: p, Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))}
 	r, err := goTests(x, selection{changed: []string{"se/go.mod"}})
-	if err != nil || r.total != 1 || len(r.tests) != 1 || r.tests[0].ID != "se/a/a_test.go::TestA" || r.tests[0].Result != "pass" {
+	if err != nil || r.Total != 1 || len(r.Tests) != 1 || r.Tests[0].ID != "se/a/a_test.go::TestA" || r.Tests[0].Result != "pass" {
 		t.Fatalf("%+v %v", r, err)
 	}
-	if r, err := goTests(x, selection{changed: []string{"go.mod"}}); err != nil || len(r.tests) != 0 {
+	if r, err := goTests(x, selection{changed: []string{"go.mod"}}); err != nil || len(r.Tests) != 0 {
 		t.Fatalf("a go.mod of no module: %+v %v", r, err)
 	}
 }

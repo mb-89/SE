@@ -52,7 +52,7 @@ func TestFlagsReachTheRunner(t *testing.T) {
 		if len(ran) != 1 || ran[0] != c.run || !strings.Contains(a.Result, "1 passed") {
 			t.Errorf("se test %s ran %q; want %q\n%+v", c.args, ran, c.run, a)
 		}
-		if kept := len(passed(x.Files)) > 0; kept != c.proves || strings.Contains(a.Result, "no pass is kept") == c.proves {
+		if kept := len(passedIn(runs(x.Files))) > 0; kept != c.proves || strings.Contains(a.Result, "no pass is kept") == c.proves {
 			t.Errorf("se test %s: a pass is kept: %v; want %v\n%s", c.args, kept, c.proves, a.Result)
 		}
 		if shows := strings.Contains(a.Result, "a_test.go:5: seen"); shows != (!c.proves || strings.Contains(c.args, "-v")) {

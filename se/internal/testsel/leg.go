@@ -177,21 +177,18 @@ func leg(x sio.IO, paths []string, since string) cli.Answer {
 		if err != nil {
 			return cli.Fail(errid.TestselFailed, "cannot say what the leg builds from ("+err.Error()+")", "repair it, or run the leg")
 		}
-		pkgs := map[string]legPackage{}
+		pkgs, gone := map[string]legPackage{}, goneFiles(x, changed, l.dirs) // go names only the files that are there
 		for ip, p := range l.plain {
 			q := legPackage{dir: l.dirs[ip], deps: p.Deps, in: boundOf(x.Files, modules, l.dirs[ip])}
 			for _, f := range p.sources() {
 				q.files = append(q.files, path.Join(q.dir, f))
 			}
-			pkgs[ip] = q
-		}
-		for c, dir := range goneFiles(x, changed, l.dirs) { // go names only the files that are there
-			for ip, p := range pkgs {
-				if p.dir == dir && !strings.HasSuffix(c, "_test.go") {
-					p.files = append(p.files, c)
-					pkgs[ip] = p
+			for c, dir := range gone {
+				if dir == q.dir && !strings.HasSuffix(c, "_test.go") {
+					q.files = append(q.files, c)
 				}
 			}
+			pkgs[ip] = q
 		}
 		why = append(why, legDecide(paths, changed, moduleFiles(m), pkgs, contracts)...)
 	}
