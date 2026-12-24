@@ -48,9 +48,9 @@ func New(breaks Breaks, takes Takes, byHand ByHand, instead Instead) Part {
 // Judge is the part that runs in a program of its own (module.yaml apart), so that no fault of another part holds it (PS3.7).
 func (q Part) Judge(h host.Host) (func(), error) {
 	h.Each(func(top string, hb sio.Hub) func() {
-		project, _ := gate.Files(sentinel.ModuleName, h.Env, world.Disk(files.Of(files.Of(h.Memory)), h.Env, top), h.Refused).Read(sio.ProjectFile) // none: SE's own
+		project, _ := gate.Files(sentinel.ModuleName, h.Env, world.Disk(files.Of(h.Memory), h.Env, top), h.Refused).Read(sio.ProjectFile) // none: SE's own
 		ms, _, _ := resolve.OfProject(world.Modules(h.Env), project)
-		return q.Start(files.Of(files.Of(h.Memory)), h.Env, top, hb, ms, h.Refused)
+		return q.Start(files.Of(h.Memory), h.Env, top, hb, ms, h.Refused)
 	})
 	return func() {}, nil
 }
@@ -70,7 +70,10 @@ func (q Part) Start(mem *files.Memory, env map[string]string, top string, h sio.
 	x = gate.For(sentinel.ModuleName, x)
 	go state.Flow(x.VCS) // a push needs what it asks, and a tool call waits 1.8 s: git tells it before
 	o, quiet := besideOthers(p)
-	e, err := Sentinel(o, ms, q.breaks, q.takes, func(cwd string) (sio.IO, func()) {
+	tests := x // what se test needs to say whether it can run the tests here
+	tests.VCS, tests.Programs = world.Git(mem, top), programs.Real{Dir: top}
+	tests = gate.For(sentinel.ModuleName, tests)
+	stop, err := q.On(o, ms, o.look, tests, func(cwd string) (sio.IO, func()) {
 		y := x
 		y.Dir = cwd
 		return y, func() {}
@@ -79,19 +82,21 @@ func (q Part) Start(mem *files.Memory, env map[string]string, top string, h sio.
 		quiet()
 		return func() {}
 	}
-	tests := x // what se test needs to say whether it can run the tests here
-	tests.VCS, tests.Programs = world.Git(mem, top), programs.Real{Dir: top}
-	tests = gate.For(sentinel.ModuleName, tests)
-	stop, err := e.WithSettings(o.look).
+	return func() { stop(); quiet(); _ = g.Close() }
+}
+
+// On serves the sentinel with the questions of the part on the port p, and gives its stop. look asks the owner of the settings before a
+// verdict. tests are the I/O parts with which se test says whether it can run the tests here, and at gives those of a call (Sentinel).
+func (q Part) On(p sio.HubPort, ms []*resolve.Manifest, look func() error, tests sio.IO, at func(cwd string) (sio.IO, func())) (func(), error) {
+	e, err := Sentinel(p, ms, q.breaks, q.takes, at)
+	if err != nil {
+		return nil, err
+	}
+	return e.WithSettings(look).
 		Unless(func(s sentinel.Step, at sentinel.Place) string {
 			return HandWay(tests, s, at, q.byHand, func(request string) bool { return answered(p, request) })
 		}).
 		Instead(func(rule string, words []string, at sentinel.Place) string { return q.line(tests, rule, words, at) }).Serve()
-	if err != nil {
-		quiet()
-		return func() {}
-	}
-	return func() { stop(); quiet(); _ = g.Close() }
 }
 
 // line gives the line of se test for a test command by hand, which the call at runs in its folder.

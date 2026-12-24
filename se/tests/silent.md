@@ -100,8 +100,7 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `sentinel/part/others.go look: settings.Look` | the settings are those of before | The verdict reads the settings itself, and says so when it cannot. |
 | `sentinel/part/part.go Judge: Read` | the project has no settings | SE's own rules hold. |
 | `sentinel/part/part.go Judge: resolve.OfProject` | the rules of the project hold | Only SE's own rules can fail here. They are in the program, and a test loads them. |
-| `sentinel/part/part.go Start: Sentinel` | the sentinel is on | By decision (DEC-U84) each call passes then. Its answer says that it was not checked, and SE counts it. |
-| `sentinel/part/part.go Start: Serve` | the sentinel is on | By decision (DEC-U84) each call passes then. Its answer says that it was not checked, and SE counts it. |
+| `sentinel/part/part.go Start: q.On` | the sentinel is on | By decision (DEC-U84) each call passes then. Its answer says that it was not checked, and SE counts it. |
 | `sentinel/part/part.go Start: g.Close` | nothing wrong | It ends a program. |
 | `sentinel/part/part.go Start: h.Port` | the sentinel is on | By decision (DEC-U84) each call passes then. Its answer says that it was not checked, and SE counts it. |
 | `sentinel/part/part.go Start: state.Flow` | nothing wrong | It warms the memory of Git. Each call asks again. |
