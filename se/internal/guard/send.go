@@ -62,7 +62,10 @@ func (e *Element) sends(a *msg.Action, at Place) *line.Entry {
 				texts = append(texts, private.Text{At: name, Body: text})
 			}
 		}
-		for _, p := range a.Paths { // a card that the tool of se-flow reads from a file
+		for _, p := range a.Paths {
+			if !strings.HasPrefix(a.Tool, "mcp__flow__") { // se-flow reads a card from a file here; a path of GitHub's tools is one there
+				break
+			}
 			switch b, err := at.Files.Read(at.Path(p)); {
 			case err == nil:
 				texts = append(texts, private.Text{At: p, Body: string(b)})
