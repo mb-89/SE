@@ -267,7 +267,7 @@ const (
 	HubPortConfig known = "hub-050"
 	// HubPortNone: The hooks of SE reach it on one port of this machine. Every port of its range is in use.
 	HubPortNone known = "hub-049"
-	// HubPortTaken: The hooks of SE reach it on one port of this machine. Another program holds the port, so the hooks do not run and SE does not check your work.
+	// HubPortTaken: The hooks of SE reach it on one port of this machine. Another program holds that port, so SE took another one. A session that is open still asks the old port, so SE does not check its calls.
 	HubPortTaken known = "hub-048"
 	// HubRegister: The hub gave no token for this workspace.
 	HubRegister known = "hub-011"
@@ -1373,7 +1373,7 @@ func Errors() []Entry {
 		{ID: HubModuleBroken, Name: "hub.module.broken", Level: "error", Fixed: "SE cannot read what it needs"},
 		{ID: HubModulesNone, Name: "hub.modules.none", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: HubModulesBroken, Name: "hub.modules.broken", Level: "error", Fixed: "SE cannot read what it needs"},
-		{ID: HubPortTaken, Name: "hub.port.taken", Level: "error", Fixed: "the part that answers cannot go on"},
+		{ID: HubPortTaken, Name: "hub.port.taken", Level: "error", Fixed: "the calls of an open session go unchecked"},
 		{ID: HubPortNone, Name: "hub.port.none", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: HubPortConfig, Name: "hub.port.config", Level: "error", Fixed: "the part that answers cannot go on"},
 		{ID: ResolveManifest, Name: "resolve.manifest", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},

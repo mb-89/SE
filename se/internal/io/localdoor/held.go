@@ -2,7 +2,9 @@ package localdoor
 
 import (
 	"cmp"
+	"maps"
 	"os"
+	"strconv"
 	"sync"
 	"time"
 
@@ -24,12 +26,16 @@ type Held struct {
 	mu     sync.Mutex
 	socket Socket
 	again  bool // the door had a socket before: it keeps its port and token
+	was    int  // the port that another program held, so that the door moved; 0: none
 	starts int
 	watch  func()           // ends the look at the queue of the socket; nil: nobody looks
 	serves *served          // the program that runs the door
 	now    func() time.Time // the time; nil: that of the system
 	after  time.Duration    // in place of round; 0: that
 }
+
+// wasEnv tells the program that runs the door which port the door had before it moved.
+const wasEnv = "SE_DOOR_WAS"
 
 // time gives the time now.
 func (h *Held) time() time.Time {
@@ -59,6 +65,10 @@ func (h *Held) Start(program string, args []string, env map[string]string, exite
 		return h.Modules(nil).Start(program, args, env, exited)
 	}
 	f, n := h.open()
+	if h.was != 0 { // the door tells the person
+		env = maps.Clone(env)
+		env[wasEnv] = strconv.Itoa(h.was)
+	}
 	s := &served{from: h.time()}
 	p, err := h.Modules(f).Start(program, args, env, func(code int, text string) {
 		h.mu.Lock()
@@ -128,9 +138,9 @@ func (h *Held) open() (*os.File, int) {
 	if h.starts == 1 || h.socket.File == nil { // at the first start hook.json may name another port than the last hub had
 		x := onMachine(h.Env, &h.socket, h.Write)
 		x.Again = h.again
-		if ln, _, err := x.socket(); err == nil {
+		if ln, cfg, err := x.socket(); err == nil {
 			_ = ln.Close() // its handle stays, as socket.File
-			h.again = true
+			h.again, h.was = true, cmp.Or(cfg.was, h.was)
 		}
 	}
 	h.look()

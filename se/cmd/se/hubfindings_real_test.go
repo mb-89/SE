@@ -108,8 +108,8 @@ func (d daemonWorld) run(stdin, name string, args ...string) string {
 	return string(out)
 }
 
-// HUB1.9 R1 (card, SE_REAL=1): a program holds the port of the person's hook.json; the daemon starts and runs on
-// with no door, and no hook reaches it. se status C in the project counts the critical finding hub.port.taken,
+// HUB1.9 R1 (card, SE_REAL=1): a program holds the port of the person's hook.json; the daemon opens its door on
+// another one, which hook.json names then. se status C in the project counts the critical finding hub.port.taken,
 // once se next has written work/state. se status lists no items yet, so the ID and the remedy show only in the
 // count's value findings/hub (T1). The test's own runtime, config and home folders keep it apart from the
 // person's daemon.
@@ -123,7 +123,10 @@ func TestRealPortTakenShows(t *testing.T) {
 		t.Logf("se next: %s", d.run("", d.se, "next"))
 		out = d.run("", d.se, "status", "C")
 		if strings.Contains(out, "C01") {
-			t.Logf("se status C:\n%s", out)
+			b, _ := os.ReadFile(filepath.Join(d.cfg, "se", "hook.json"))
+			if c, err := localdoor.Decode(b); err != nil || c.Port == port || !localdoor.Answers(c.Port) {
+				t.Errorf("hook.json names the port %d (%v); want another one than %d, where the door answers", c.Port, err, port)
+			}
 			return
 		}
 	}
