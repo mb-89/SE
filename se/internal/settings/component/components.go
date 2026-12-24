@@ -122,18 +122,13 @@ func Pin(x sio.IO, root string) (Plan, error) {
 
 // ReadLock reads se.lock; a missing file is an empty lock.
 func ReadLock(f sio.Files) (Lock, error) {
-	l := Lock{}
+	l := Lock{Components: map[string]Locked{}}
 	b, err := f.Read(LockFile)
 	if err != nil && !errors.Is(err, sio.ErrNotFound) {
 		return l, err
 	}
-	if err == nil {
-		if err := yaml.Unmarshal(b, &l); err != nil {
-			return l, fmt.Errorf("%s is no YAML lock: %s", LockFile, phrase.YAMLCause(err))
-		}
-	}
-	if l.Components == nil {
-		l.Components = map[string]Locked{}
+	if err := yaml.Unmarshal(b, &l); err != nil { // no text: it stays empty
+		return l, fmt.Errorf("%s is no YAML lock: %s", LockFile, phrase.YAMLCause(err))
 	}
 	return l, nil
 }

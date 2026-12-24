@@ -396,11 +396,8 @@ func load(fsys fs.FS, root string) ([]*Manifest, error) {
 		}
 		ms = append(ms, m)
 	}
-	if err := together(ms); err != nil {
-		errs = append(errs, err)
-	}
-	if len(errs) > 0 {
-		return nil, errors.Join(errs...)
+	if err := errors.Join(append(errs, together(ms))...); err != nil {
+		return nil, err
 	}
 	return ms, nil
 }
