@@ -9,6 +9,7 @@ import (
 
 	"se/internal/pages/forms/widgets"
 	"se/internal/sedoc"
+	"se/internal/sedoc/value"
 )
 
 // none stands for a value that is not there.
@@ -74,7 +75,7 @@ func back(now, old any, ts []string) any {
 	}
 	switch x := now.(type) {
 	case map[string]any:
-		k := strings.NewReplacer("~1", "/", "~0", "~").Replace(ts[0])
+		k := ts[0]
 		out := maps.Clone(x)
 		if v := back(under(x, k), under(old, k), ts[1:]); v == any(none{}) {
 			delete(out, k)
@@ -167,7 +168,7 @@ func join(was, now, answers any, at string, lost *[]widgets.Problem) any {
 			maps.Copy(keys, a)
 			out := map[string]any{}
 			for _, k := range slices.Sorted(maps.Keys(keys)) {
-				v := join(under(was, k), under(x, k), under(a, k), at+"/"+strings.NewReplacer("~", "~0", "/", "~1").Replace(k), lost)
+				v := join(under(was, k), under(x, k), under(a, k), at+"/"+value.Escape(k), lost)
 				if v != any(none{}) {
 					out[k] = v
 				}

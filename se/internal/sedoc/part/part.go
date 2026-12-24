@@ -1,4 +1,6 @@
-package sedoc
+// Package part is the part of the module sedoc (MOD1.9.2 H2): the write gate of SE documents as the hub asks it. It is a
+// package of its own, for the other modules use only the templates.
+package part
 
 import (
 	"errors"
@@ -9,13 +11,13 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/module"
+	"se/internal/module/world"
 	"se/internal/msg"
-	"se/internal/resolve"
+	"se/internal/sedoc"
 	"se/std"
 )
 
-// Run is the part of the sedoc module (MOD1.9.2 H2): it makes sedoc, the write gate of SE documents, the responder
-// of doc/create, doc/patch, doc/get and doc/render in each workspace the hub opens (SET1.1, D1).
+// Run makes sedoc the responder of doc/create, doc/patch, doc/get and doc/render in each workspace the hub opens (SET1.1, D1).
 func Run(h module.Host) (func(), error) {
 	env := h.Env
 	h.Each(func(top string, hb sio.Hub) func() { return start(h.Memory, env, top, hb, h.Refused) })
@@ -24,20 +26,22 @@ func Run(h module.Host) (func(), error) {
 
 // start starts sedoc on the bus h of the workspace at top and gives its stop.
 func start(mem *files.Memory, env map[string]string, top string, h sio.Hub, told func(error)) func() {
-	p, err := h.Port(ModuleName)
+	p, err := h.Port(sedoc.ModuleName)
 	if err != nil {
 		return func() {}
 	}
-	home := sio.Home(env)
-	owned := resolve.BuiltinTable() // the owned and local paths of the modules (MOD1.5)
-	fs := gate.Files(ModuleName, env, files.Real{Root: top, Rules: files.Rules{Owners: Owners(files.Owners(owned.Owners)), Local: owned.Local,
-		Temp: sio.Temp(env), Install: home + "/.se", Home: home}, Clock: clock.Real{}, Memory: mem}, told)
-	stop, err := (&Service{Files: fs, Top: top, Clock: clock.Real{}, Std: std.FS, Changed: func() ([]string, error) { return changed(p) },
-		Permit: func(a *msg.Action) error { return permitted(p, a) }}).Serve(p)
+	stop, err := (&Documents{Service: sedoc.Service{Files: gate.Files(sedoc.ModuleName, env, writer(world.Disk(mem, env, top)), told), Top: top, Std: std.FS}, Clock: clock.Real{},
+		Changed: func() ([]string, error) { return changed(p) }, Permit: func(a *msg.Action) error { return permitted(p, a) }}).Serve(p)
 	if err != nil {
 		return func() {}
 	}
 	return stop
+}
+
+// writer gives the files door disk to the writer of the documents (Owners).
+func writer(disk files.Real) files.Real {
+	disk.Rules.Owners = Owners(disk.Rules.Owners)
+	return disk
 }
 
 // permitted asks the sentinel for the action a, and gives its refusal.

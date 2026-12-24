@@ -11,13 +11,14 @@ import (
 	"maps"
 	"path"
 	"slices"
-	"sort"
 	"strings"
 
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/ast"
 	"cuelang.org/go/cue/cuecontext"
 	"cuelang.org/go/cue/parser"
+
+	"se/internal/sedoc/value"
 )
 
 // Module is the name of the data module that holds the templates (SET1.1, D2; the name is a proposal, SE#2744).
@@ -60,7 +61,7 @@ func (t *Template) Source(field string) string { return t.sources[field] }
 // its file writes them.
 func (t *Template) Fields() []string {
 	var out []string
-	for _, n := range append(slices.Clone(t.fields), fieldNames(t.schema)...) { // CUE names none where a rule waits for a value
+	for _, n := range append(slices.Clone(t.fields), value.Names(t.schema)...) { // CUE names none where a rule waits for a value
 		if t.Has(n) && !slices.Contains(out, n) {
 			out = append(out, n)
 		}
@@ -131,10 +132,10 @@ func load(std, src fs.FS, mod, name string, base *Template) (*Template, error) {
 	}
 	ctx := cuecontext.New()
 	file := mod + "/" + name + "/content.cue"
-	t := &Template{Name: name, Mod: mod, ctx: ctx, std: whole, content: content, file: file, files: got}
+	t := &Template{Name: name, Mod: mod, ctx: ctx, std: whole, content: content, file: file, files: got, HomeForm: HomeFenced, sources: map[string]string{}}
 	var c cue.Value
 	if mod == Module { // a template of se-std: its ancestry is in se-std too (SET1.4)
-		c, err = compile(ctx, std, t, name, content)
+		c, err = compile(std, t)
 	} else {
 		c, err = compileCompany(t, base)
 	}
@@ -206,7 +207,6 @@ func load(std, src fs.FS, mod, name string, base *Template) (*Template, error) {
 // template that adds fields (SET1.5). The home has the form of the base unless the template names another.
 func compileCompany(t *Template, base *Template) (cue.Value, error) {
 	opts := []cue.BuildOption{cue.Filename(t.file)}
-	t.HomeForm = HomeFenced
 	if base != nil {
 		all := t.ctx.CompileBytes(base.content, cue.Filename(base.file))
 		scope := t.ctx.CompileString("base: _, open: _").FillPath(cue.ParsePath("base"), all.LookupPath(cue.MakePath(cue.Def(base.def))))
@@ -216,12 +216,11 @@ func compileCompany(t *Template, base *Template) (cue.Value, error) {
 		opts = append(opts, cue.Scope(scope))
 		t.HomeForm = base.HomeForm
 	}
-	where := t.Mod + "/" + t.Name
 	f, err := parser.ParseFile(t.file, t.content, parser.ParseComments)
 	if err != nil {
-		return cue.Value{}, fmt.Errorf("%s: %w", where, err)
+		return cue.Value{}, fmt.Errorf("%s/%s: %w", t.Mod, t.Name, err)
 	}
-	t.def, t.sources = defName(f.Decls, t.Name), map[string]string{}
+	t.def = defName(f.Decls, t.Name)
 	t.fields = fieldsOfDef(t.sources, f.Decls, t.def)
 	if base != nil {
 		t.fields = append(slices.Clone(base.fields), t.fields...)
@@ -237,20 +236,30 @@ func compileCompany(t *Template, base *Template) (cue.Value, error) {
 		return cue.Value{}, &ContradictionError{Base: base.file, Company: t.file, Err: err}
 	}
 	if c.Err() != nil {
-		return cue.Value{}, fmt.Errorf("%s: %w", where, c.Err())
+		return cue.Value{}, fmt.Errorf("%s/%s: %w", t.Mod, t.Name, c.Err())
 	}
-	if err := c.LookupPath(cue.ParsePath("template")).Decode(&struct {
+	_, err = t.header(c.LookupPath(cue.ParsePath("template")))
+	return c, err
+}
+
+// header reads the field template of a content.cue into t. The form of the home stays as it is where the file names none.
+// uses are the templates that stand inside this one.
+func (t *Template) header(v cue.Value) (uses []string, err error) {
+	where := t.Mod + "/" + t.Name
+	if err := v.Decode(&struct {
 		Name     *string   `json:"name"`
 		Version  *string   `json:"version"`
 		Ancestry *[]string `json:"ancestry"`
+		Steps    *[]string `json:"steps"`
 		Home     *string   `json:"home"`
-	}{&t.Name, &t.Version, &t.Ancestry, &t.HomeForm}); err != nil {
-		return cue.Value{}, fmt.Errorf("%s: content.cue names no template version", where)
+		Uses     *[]string `json:"uses"`
+	}{&t.Name, &t.Version, &t.Ancestry, &t.Steps, &t.HomeForm, &uses}); err != nil || t.Mod == Module && t.Version == "" {
+		return nil, fmt.Errorf("%s: content.cue names no template version", where)
 	}
 	if t.HomeForm != HomeFenced && t.HomeForm != HomeFrontMatter {
-		return cue.Value{}, fmt.Errorf("%s: the home form %q is neither %s nor %s", where, t.HomeForm, HomeFenced, HomeFrontMatter)
+		return nil, fmt.Errorf("%s: the home form %q is neither %s nor %s", where, t.HomeForm, HomeFenced, HomeFrontMatter)
 	}
-	return c, nil
+	return uses, nil
 }
 
 // decode reads JSON as the gate holds an instance: maps, lists, strings, float64 numbers, bools and nil.
@@ -264,13 +273,8 @@ func decode(b []byte) (any, error) {
 
 // example gives the value at the pointer p in the first valid example, as JSON, or "".
 func (t *Template) example(p []any) string {
-	names := make([]string, 0, len(t.Valid))
-	for n := range t.Valid {
-		names = append(names, n)
-	}
-	sort.Strings(names)
-	for _, n := range names {
-		if v, err := get(t.Valid[n], pointer(p)); err == nil {
+	for _, n := range slices.Sorted(maps.Keys(t.Valid)) {
+		if v, err := get(t.Valid[n], value.Pointer(p)); err == nil {
 			b, _ := json.Marshal(v)
 			return string(b)
 		}

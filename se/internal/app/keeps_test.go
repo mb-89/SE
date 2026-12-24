@@ -21,6 +21,7 @@ import (
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/sedoc"
+	sedocpart "se/internal/sedoc/part"
 	"se/internal/settings"
 	"se/internal/testkit/fivesteps"
 	"se/internal/testkit/itemindex"
@@ -67,7 +68,7 @@ func said(a cli.Answer) error {
 
 func patch(p, field string, v any) func(x sio.IO) error {
 	return func(x sio.IO) error {
-		s := &sedoc.Service{Files: x.Files, Clock: x.Clock, Std: std.FS}
+		s := &sedocpart.Documents{Service: sedoc.Service{Files: x.Files, Std: std.FS}, Clock: x.Clock}
 		_, err := s.Patch(&msg.Request{Kind: sedoc.PatchName, Actor: "agent", Args: map[string]any{"path": p,
 			"patch": []any{map[string]any{"op": "replace", "path": field, "value": v}}}})
 		return err
@@ -117,7 +118,6 @@ func writers(t *testing.T) []writer {
 
 	const item = "---\nid: F1\n\n# asked for\ntemplate: finding   # its form\nlist: [a,b]\nstate:   'open'\n---\nBody.  \n\n\n\ttabs\n"
 	const config = "# mine\nproject: {name: rig}\n\nlearn.x:   3   # three\n\n\n# the end\n"
-	const trust = "# mine\nproject: {name: rig}\n\ncomponents:\n  acme:\n    remote:   r   # ours\n    version: v1.0.0\n\n# the end\n"
 	one := func(o, n string) (a, b [2]string) { return [2]string{o}, [2]string{n} }
 	add := func(name, p, file, old, now string, run func(x sio.IO) error) {
 		w := writer{name: name, path: p, file: file, run: run}
@@ -139,11 +139,6 @@ func writers(t *testing.T) []writer {
 	add("a setting set", "se.yaml", config, "learn.x:   3   # three\n", "learn.x: 4   # three\n", func(x sio.IO) error {
 		return x.Files.Update("se.yaml", settings.ModuleName, func(b []byte) ([]byte, error) {
 			return settings.SetKey(b, "", "learn.x", &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!int", Value: "4"})
-		})
-	})
-	add("a trust recorded", "se.yaml", trust, "version: v1.0.0\n", "version: v1.0.0\n    trust:\n      version: v1.0.0\n      hash: ab\n", func(x sio.IO) error {
-		return x.Files.Update("se.yaml", settings.ModuleName, func(b []byte) ([]byte, error) {
-			return sedoc.SetTrust(b, "acme", sedoc.Trust{Version: "v1.0.0", Hash: "ab"})
 		})
 	})
 	return ws
@@ -205,7 +200,7 @@ func show(s string) string {
 func writerWorld(t *testing.T, w writer, file string) (sio.IO, *files.Fake) {
 	t.Helper()
 	table := resolve.BuiltinTable()
-	owners := files.Owners{files.Root: sedoc.Owner, "docs/findings/": learn.ModuleName}
+	owners := files.Owners{files.Root: sedocpart.Owner, "docs/findings/": learn.ModuleName}
 	for k, v := range table.Owners {
 		owners[k] = v
 	}

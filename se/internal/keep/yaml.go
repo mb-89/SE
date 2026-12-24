@@ -125,7 +125,7 @@ func canon(n *yaml.Node) (string, error) {
 	if err := n.Decode(&v); err != nil {
 		return "", err
 	}
-	v = jsonable(v)
+	v = JSONable(v)
 	b, err := json.Marshal(v)
 	if err != nil { // .inf and .nan have no JSON
 		return fmt.Sprintf("%#v", v), nil
@@ -138,22 +138,22 @@ func canon(n *yaml.Node) (string, error) {
 	return string(b), err
 }
 
-// jsonable gives a map of any keys as JSON has it.
-func jsonable(v any) any {
+// JSONable gives v, as YAML decodes it, with each map of any keys as JSON has it. It changes v in place.
+func JSONable(v any) any {
 	switch x := v.(type) {
 	case map[string]any:
 		for k, e := range x {
-			x[k] = jsonable(e)
+			x[k] = JSONable(e)
 		}
 	case map[any]any:
 		out := make(map[string]any, len(x))
 		for k, e := range x {
-			out[fmt.Sprint(k)] = jsonable(e)
+			out[fmt.Sprint(k)] = JSONable(e)
 		}
 		return out
 	case []any:
 		for i, e := range x {
-			x[i] = jsonable(e)
+			x[i] = JSONable(e)
 		}
 	}
 	return v

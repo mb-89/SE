@@ -5,6 +5,8 @@ import (
 
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/errors"
+
+	"se/internal/sedoc/value"
 )
 
 // CUE names a list or an object with a wrong value in it as one wrong place. This file goes into it, so that the error
@@ -29,8 +31,8 @@ func (t *Template) inside(p []any, v any) []place {
 		return nil
 	}
 	var out []place
-	walk(tmpl.Unify(t.value(v)), tmpl, p, func(at []any, msg string) {
-		if len(at) > len(p) && !slices.ContainsFunc(out, func(o place) bool { return pointer(o.at) == pointer(at) }) {
+	walk(tmpl.Unify(value.Of(t.schema, v)), tmpl, p, func(at []any, msg string) {
+		if len(at) > len(p) && !slices.ContainsFunc(out, func(o place) bool { return value.Pointer(o.at) == value.Pointer(at) }) {
 			out = append(out, place{at, msg}) // a disjunction gives one message per choice
 		}
 	})

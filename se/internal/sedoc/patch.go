@@ -10,6 +10,8 @@ import (
 	"reflect"
 	"strconv"
 	"strings"
+
+	"se/internal/sedoc/value"
 )
 
 // Op is one operation of a patch.
@@ -61,17 +63,10 @@ func Apply(doc any, ops []Op, hash string) (any, error) {
 
 // tokens splits a JSON Pointer into its reference tokens.
 func tokens(p string) ([]string, error) {
-	if p == "" {
-		return nil, nil
-	}
-	if !strings.HasPrefix(p, "/") {
+	if p != "" && !strings.HasPrefix(p, "/") {
 		return nil, fmt.Errorf("the pointer %q does not start with /", p)
 	}
-	ts := strings.Split(p[1:], "/")
-	for i, t := range ts {
-		ts[i] = strings.ReplaceAll(strings.ReplaceAll(t, "~1", "/"), "~0", "~")
-	}
-	return ts, nil
+	return value.Tokens(p), nil
 }
 
 // get gives the value at the pointer p of doc.

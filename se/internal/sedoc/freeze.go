@@ -18,8 +18,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"se/internal/errid"
-	sio "se/internal/io"
-	"se/internal/keep"
+	"se/internal/msg"
 )
 
 // FrozenDir is the folder of the archive in the project.
@@ -33,9 +32,6 @@ type versions struct {
 	Template string   `yaml:"template"`
 	Files    []string `yaml:"files"`
 }
-
-// archive is the archive of the project whose files it reaches.
-type archive struct{ files sio.Files }
 
 // recorder reads the files of a module and keeps the ones that make a template: all that load reads but the examples.
 type recorder struct {
@@ -64,9 +60,9 @@ func folderName(set fstest.MapFS) (string, error) {
 	return h[:16], nil
 }
 
-// keep writes the files of t to the archive, unless a folder of it holds this version. wrote are the files.
-func (a archive) keep(t *Template) (wrote []string, err error) {
-	if t.Version == "" || len(a.folders(t.Ref())) > 0 { // a module in development can have no version
+// KeepVersion writes the files of t to the archive, unless a folder of it holds this version. wrote are the files.
+func (s *Service) KeepVersion(t *Template) (wrote []string, err error) {
+	if t.Version == "" || len(s.folders(t.Ref())) > 0 { // a module in development can have no version
 		return nil, nil
 	}
 	set := fstest.MapFS{}
@@ -85,8 +81,8 @@ func (a archive) keep(t *Template) (wrote []string, err error) {
 	}
 	for _, p := range append(v.Files, versionsFile) {
 		q := path.Join(FrozenDir, dir, p)
-		if err := a.files.Write(q, set[p].Data, ModuleName); err != nil {
-			return nil, refuse(errid.DocWrite, "the version "+t.Ref()+" cannot be kept: "+err.Error(),
+		if err := s.Files.Write(q, set[p].Data, ModuleName); err != nil {
+			return nil, msg.Refuse(errid.DocWrite, "the version "+t.Ref()+" cannot be kept: "+err.Error(),
 				"SE keeps the template that a document started with", "check the folder "+FrozenDir)
 		}
 		wrote = append(wrote, q)
@@ -94,78 +90,18 @@ func (a archive) keep(t *Template) (wrote []string, err error) {
 	return wrote, nil
 }
 
-// ignoreFile is the file of the project that says what Git leaves out.
-const ignoreFile = ".gitignore"
-
-// exceptions gives the lines that bring the archive into Git, the fewest first. Git does not look into a folder that
-// a line leaves out whole, so the second set opens .se/ first and leaves out what is in it.
-func exceptions() [][]string {
-	open := []string{"!/" + FrozenDir + "/", "!/" + FrozenDir + "/**"}
-	return [][]string{open, append([]string{"!/.se/", "/.se/*"}, open...)}
-}
-
-// keep keeps the version of t for the document d, and sees to it that Git takes the files: on another computer a
-// document needs them. It asks Git only when it wrote a version. What it cannot repair, the answer of d says.
-func (s *Service) keep(t *Template, d *Doc) error {
-	wrote, err := archive{s.Files}.keep(t)
-	if err != nil || len(wrote) == 0 || s.Changed == nil {
-		return err
-	}
-	ignored := func() bool {
-		seen, err := s.Changed()
-		return err == nil && slices.ContainsFunc(wrote, func(p string) bool { return !slices.Contains(seen, p) })
-	}
-	if !ignored() {
-		return nil
-	}
-	by := s.Files.Owner(ignoreFile)
-	var was, now []byte
-	for _, ls := range exceptions() {
-		err := s.Files.Update(ignoreFile, by, func(old []byte) ([]byte, error) {
-			if was == nil {
-				was = append([]byte{}, old...)
-			}
-			text := string(was)
-			if text != "" && !strings.HasSuffix(text, "\n") {
-				text += "\n"
-			}
-			if len(now) > 0 && !bytes.Equal(old, now) {
-				return nil, keep.ErrChanged
-			}
-			now = []byte(text + "# the template versions of the documents belong into Git\n" + strings.Join(ls, "\n") + "\n")
-			return now, nil
-		})
-		if err != nil {
-			break
-		}
-		if !ignored() {
-			return nil
-		}
-	}
-	if len(was) > 0 { // the lines did not help
-		_ = keep.Replace(s.Files, ignoreFile, by, now, was)
-	} else if is, err := s.Files.Read(ignoreFile); err == nil && bytes.Equal(is, now) {
-		_ = s.Files.Remove(ignoreFile, by)
-	}
-	d.note = "; Git ignores " + FrozenDir + "/, which other computers need: add the line " + exceptions()[0][1] + " where Git ignores it"
-	return nil
-}
-
-// folders gives the folders of the archive whose list names ref, each with its list.
-func (a archive) folders(ref string) map[string]versions {
-	out := map[string]versions{}
-	if a.files == nil {
+// folders gives the folders of the archive whose list names ref, each with its files.
+func (s *Service) folders(ref string) map[string][]string {
+	out := map[string][]string{}
+	if s.Files == nil {
 		return out
 	}
-	names, _ := a.files.List(FrozenDir) // no archive yet: no names
+	names, _ := s.Files.List(FrozenDir) // no archive yet: no names
 	for _, n := range names {
-		b, err := a.files.Read(path.Join(FrozenDir, n, versionsFile))
-		if err != nil {
-			continue
-		}
+		b, err := s.Files.Read(path.Join(FrozenDir, n, versionsFile))
 		var v versions
-		if yaml.Unmarshal(b, &v) == nil && v.Template == ref {
-			out[n] = v
+		if err == nil && yaml.Unmarshal(b, &v) == nil && v.Template == ref {
+			out[n] = append(v.Files, versionsFile)
 		}
 	}
 	return out
@@ -173,12 +109,12 @@ func (a archive) folders(ref string) map[string]versions {
 
 // find gives the files that hold the version ref, or nil, and the folders of ref whose files are not the ones that
 // SE wrote. Such a folder is not used.
-func (a archive) find(ref string) (set fstest.MapFS, edited []string) {
-	found := a.folders(ref)
+func (s *Service) find(ref string) (set fstest.MapFS, edited []string) {
+	found := s.folders(ref)
 	for _, n := range slices.Sorted(maps.Keys(found)) {
 		got := fstest.MapFS{}
-		for _, p := range append(found[n].Files, versionsFile) {
-			if b, err := a.files.Read(path.Join(FrozenDir, n, p)); err == nil {
+		for _, p := range found[n] {
+			if b, err := s.Files.Read(path.Join(FrozenDir, n, p)); err == nil {
 				got[p] = &fstest.MapFile{Data: lines(b)}
 			}
 		}
@@ -191,34 +127,25 @@ func (a archive) find(ref string) (set fstest.MapFS, edited []string) {
 	return set, edited
 }
 
-// load gives the template of the version ref as the archive holds it, or nil, and the edited folders (find). std is
-// the se-std of now, where a page looks up the templates of its widgets.
-func (a archive) load(ref string, std fs.FS) (*Template, []string) {
-	set, edited := a.find(ref)
+// load gives the template of the version ref as the archive holds it, or nil. A page looks up the templates of its widgets in
+// the se-std of now.
+func (s *Service) load(ref string) *Template {
+	set, _ := s.find(ref)
 	if set == nil {
-		return nil, edited
+		return nil
 	}
 	mod, name, version := splitRef(ref)
-	old, err := fs.Sub(set, Module)
+	std, err := fs.Sub(set, Module)
+	src, no := fs.Sub(set, mod)
+	if err != nil || no != nil {
+		return nil
+	}
+	t, err := (&Registry{Std: std, mods: map[string]*Mod{mod: {FS: src, Templates: Templates{Data: []string{name}}}}}).Template(mod, name)
 	if err != nil {
-		return nil, edited
+		return nil
 	}
-	src, err := fs.Sub(set, mod)
-	if err != nil {
-		return nil, edited
-	}
-	var base *Template
-	if ext, ok := strings.CutPrefix(extends(src, name), Module+"/"); ok && mod != Module {
-		if base, err = Load(old, ext); err != nil {
-			return nil, edited
-		}
-	}
-	t, err := load(old, src, mod, name, base)
-	if err != nil {
-		return nil, edited
-	}
-	t.Version, t.std = version, std
-	return t, edited
+	t.Version, t.std = version, s.Std
+	return t
 }
 
 // The states of a document's version of its template.
@@ -248,7 +175,7 @@ func (s *Service) Standing(ref string) Version {
 		return Version{State: VersionCurrent}
 	}
 	v := Version{State: VersionMissing, Now: ref0(mod, name) + "@" + now}
-	set, edited := archive{s.Files}.find(ref0(mod, name) + "@" + version)
+	set, edited := s.find(ref0(mod, name) + "@" + version)
 	v.Edited = edited
 	if set != nil || mod == Module && older(name, version, s.Std) != nil {
 		v.State = VersionOld
@@ -261,19 +188,10 @@ func (s *Service) Standing(ref string) Version {
 
 // now gives the version that the template name of the module mod has now, or "" when SE knows none. It holds s.mu.
 func (s *Service) now(mod, name string) string {
-	if mod == Module {
-		if t, err := s.standard(name); err == nil {
+	if mod == Module || mod == ProjectSet {
+		if t, err := s.latest(mod, name); err == nil {
 			return t.Version
 		}
-		return ""
-	}
-	if mod == ProjectSet {
-		if t, err := s.ownTemplate(name); err == nil {
-			return t.Version
-		}
-		return ""
-	}
-	if s.Files == nil {
 		return ""
 	}
 	reg, err := s.registry()
@@ -307,12 +225,16 @@ func Pin(old, asked string) string {
 
 // otherVersion refuses a document of the template ref, when SE has the version now: the way out is another one for a document
 // of an older SE than for one of a newer.
-func otherVersion(ref, now, newer string) error {
+func otherVersion(ref, now string) error {
 	mod, name, version := splitRef(ref)
 	remedy := "make the document anew with se doc create, and take its answers over"
 	if newerThan(version, now) {
-		remedy = newer
+		from := "SE"
+		if mod != Module && mod != ProjectSet {
+			from = "the module " + mod + " in se.yaml"
+		}
+		remedy = "update " + from + ": the document is of a newer one"
 	}
-	return refuse(errid.DocTemplate, "the document needs "+ref+"; SE has "+ref0(mod, name)+"@"+now,
+	return msg.Refuse(errid.DocTemplate, "the document needs "+ref+"; SE has "+ref0(mod, name)+"@"+now,
 		"a document names a version of its template that SE has", remedy)
 }

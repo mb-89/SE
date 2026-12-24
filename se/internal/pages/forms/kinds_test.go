@@ -13,6 +13,7 @@ import (
 	"se/internal/pages/forms/widgets"
 	"se/internal/pages/frame"
 	"se/internal/sedoc"
+	"se/internal/sedoc/value"
 	"se/std"
 )
 
@@ -39,7 +40,7 @@ func TestWhatComesBackForAWrongAnswer(t *testing.T) {
 		{`{"l":[{"v":9,"w":1},{"v":5}]}`, `{"l":[{"v":1,"w":1},{"v":2}]}`, "/l/0/v", `{"l":[{"v":1,"w":1},{"v":5}]}`},
 		{`{"l":[{"v":9,"w":2}]}`, `{"l":[{"v":1,"w":1}]}`, "/l/0/v", `{"l":[{"v":1,"w":1}]}`},
 	} {
-		if got := back(object(t, c[0]), object(t, c[1]), tokens(c[2])); !alike(got, object(t, c[3])) {
+		if got := back(object(t, c[0]), object(t, c[1]), value.Tokens(c[2])); !alike(got, object(t, c[3])) {
 			t.Errorf("%s over %s, wrong at %s: %v; want %s", c[0], c[1], c[2], got, c[3])
 		}
 	}

@@ -29,6 +29,7 @@ import (
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/sedoc"
+	sedocpart "se/internal/sedoc/part"
 	"se/internal/sentinel"
 	"se/internal/settings"
 	"se/internal/state"
@@ -98,7 +99,7 @@ func TestEachModuleStatesItsBlockList(t *testing.T) {
 // blocked is a project on the branch work with one commit that main lacks, a remote, and the parts that the ways need.
 func blocked(t *testing.T) (sio.IO, *files.Fake, *vcs.Fake) {
 	t.Helper()
-	tree := files.NewFake(files.Rules{Owners: sedoc.Owners(files.Owners(resolve.BuiltinTable().Owners)), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Home: "/home/p"})
+	tree := files.NewFake(files.Rules{Owners: sedocpart.Owners(files.Owners(resolve.BuiltinTable().Owners)), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Home: "/home/p"})
 	_ = tree.Seed("se.yaml", []byte("project: {}\n"))
 	g := vcs.NewFake(tree)
 	g.Init("main")
@@ -151,9 +152,9 @@ func done(t *testing.T, a cli.Answer) {
 const matrix = "docs/transport.md"
 
 // document makes a document of SE.
-func document(t *testing.T, x sio.IO) *sedoc.Service {
+func document(t *testing.T, x sio.IO) *sedocpart.Documents {
 	t.Helper()
-	s := &sedoc.Service{Files: x.Files, Clock: x.Clock, Std: std.FS}
+	s := &sedocpart.Documents{Service: sedoc.Service{Files: x.Files, Std: std.FS}, Clock: x.Clock}
 	inst := map[string]any{"title": "Which pump?"}
 	if _, err := s.Create(&msg.Request{Kind: sedoc.CreateName, Actor: "agent",
 		Args: map[string]any{"template": "pugh", "path": matrix, "state": sedoc.Draft, "instance": inst}}); err != nil {
@@ -215,7 +216,7 @@ func TestEachBlockedActHasItsWay(t *testing.T) {
 			holds(t, x, vc.Ledger, ids[0])
 		}},
 		"docs.by-hand": {edit: matrix, way: func(t *testing.T, x sio.IO, _ *vcs.Fake) {
-			if _, err := (&sedoc.Service{Files: x.Files, Clock: x.Clock, Std: std.FS}).Patch(&msg.Request{Kind: sedoc.PatchName, Actor: "agent",
+			if _, err := (&sedocpart.Documents{Service: sedoc.Service{Files: x.Files, Std: std.FS}, Clock: x.Clock}).Patch(&msg.Request{Kind: sedoc.PatchName, Actor: "agent",
 				Args: map[string]any{"path": matrix, "patch": []any{map[string]any{"op": "replace", "path": "/title", "value": "Which pump of the two?"}}}}); err != nil {
 				t.Fatal(err)
 			}

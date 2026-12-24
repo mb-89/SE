@@ -16,6 +16,8 @@ import (
 	"se/internal/work/state"
 	processfiles "se/process"
 	"se/std"
+
+	"se/internal/sedoc/value"
 )
 
 // broken is the example of a form with one fault: the patch that makes it, and the errors that the gate must give.
@@ -175,7 +177,7 @@ func TestARiskHasTheWordsOfTheRegister(t *testing.T) {
 		t.Fatalf("%d holds, %v", len(holds), err)
 	}
 	for _, l := range holds[0].Items.Labels {
-		if !slices.ContainsFunc(fieldNames(raid.schema), func(n string) bool { return state.FieldName(n) == l.Name }) {
+		if !slices.ContainsFunc(value.Names(raid.schema), func(n string) bool { return state.FieldName(n) == l.Name }) {
 			t.Errorf("the register has no field for %q", l.Name)
 		}
 	}
@@ -203,7 +205,7 @@ func TestFormPages(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, c := range report {
-			if c.Level != Native {
+			if c.By == FieldTable {
 				t.Errorf("%s: %s", name, c)
 			}
 		}

@@ -1,6 +1,7 @@
-package sedoc
+package part
 
 import (
+	. "se/internal/sedoc"
 	"strings"
 	"testing"
 

@@ -3,12 +3,11 @@ package sedoc
 import (
 	"bytes"
 	"io/fs"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
 
-	"se/internal/errid"
-	"se/internal/msg"
 	"se/std"
 )
 
@@ -17,7 +16,7 @@ import (
 func testStd(t *testing.T) fs.FS {
 	t.Helper()
 	m := fstest.MapFS{}
-	for _, p := range []string{"structure/structure.cue", "structure/adapter.cue", "style/tokens.json"} {
+	for _, p := range []string{"structure/structure.cue", "style/tokens.json"} {
 		b, err := fs.ReadFile(std.FS, p)
 		if err != nil {
 			t.Fatal(err)
@@ -55,27 +54,20 @@ func memo(t *testing.T) (*Template, Doc) {
 	return tp, Doc{Template: tp.Ref(), ID: "m", State: Draft, Instance: inst}
 }
 
-// testAdapter is an adapter of the tests with the coverage given; its natives write their match.
-func testAdapter(name, direction string, cov ...Entry) *Adapter {
-	a := &Adapter{Manifest: Manifest{Name: name, Output: "html", Direction: direction, Coverage: cov}, Native: map[string]Draw{},
-		Table: func(b *bytes.Buffer, label string, rows []Row) { b.WriteString("[table " + label + "]") },
-		Page:  func(_ *Template, _ Doc, body []byte, _ []Coverage) ([]byte, error) { return body, nil }}
-	for _, e := range cov {
-		match := e.Match
-		a.Native[match] = func(b *bytes.Buffer, _ *Template, n Node, _ any) { b.WriteString("[" + match + " " + n.Node + "]") }
+// marks gives a renderer for each of the templates ids, which writes the name of its template.
+func marks(ids ...string) map[string]Draw {
+	out := map[string]Draw{}
+	for _, id := range ids {
+		out[id] = func(b *bytes.Buffer, _ *Template, n Node, _ any) { b.WriteString("[" + id + " " + n.Node + "]") }
 	}
-	return a
+	return out
 }
 
 // T1 (SET1.2, card): a widget that no adapter covers renders in HTML and in Markdown. HTML shows a table of its
 // fields, and the report names it with fallback and field-table.
 func TestUnknownWidgetFieldTable(t *testing.T) {
 	tp, d := memo(t)
-	as, err := Adapters(std.FS)
-	if err != nil {
-		t.Fatal(err)
-	}
-	page, report, err := tp.RenderWith(d, as["html"])
+	page, report, err := tp.Render(d)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,18 +77,8 @@ func TestUnknownWidgetFieldTable(t *testing.T) {
 			t.Errorf("the page has no %s:\n%s", want, page)
 		}
 	}
-	got := false
-	for _, c := range report {
-		if c.Pointer == "/gizmo" && c.Template == "test/gizmo" && c.Level == Fallback && c.By == FieldTable {
-			got = true
-		}
-	}
-	if !got {
-		t.Errorf("report %+v; want /gizmo as fallback by field-table", report)
-	}
-	md, report, err := tp.RenderWith(d, as["markdown"])
-	if err != nil || len(report) != 0 || !strings.Contains(string(md), "speed: 3") {
-		t.Errorf("markdown: %v, report %+v:\n%s", err, report, md)
+	if !slices.Contains(report, Coverage{"/gizmo", "test/gizmo", FieldTable}) {
+		t.Errorf("report %+v; want /gizmo as a field table", report)
 	}
 }
 
@@ -104,66 +86,24 @@ func TestUnknownWidgetFieldTable(t *testing.T) {
 // the report names the ancestor.
 func TestAncestorFallback(t *testing.T) {
 	tp, d := memo(t)
-	a := testAdapter("t", "both", Entry{"se-std/structure/*", Native}, Entry{"test/card", Native})
-	page, report, _ := tp.RenderWith(d, a)
-	if !strings.Contains(string(page), "[test/card widget]") {
-		t.Errorf("page %s; want the test/card renderer", page)
+	var page bytes.Buffer
+	var report []Coverage
+	tp.host(&page, marks("se-std/structure/document", "test/card"), tp.Layout, d.Instance, &report)
+	if !strings.Contains(page.String(), "[test/card widget]") {
+		t.Errorf("page %s; want the test/card renderer", page.String())
 	}
-	if !containsCoverage(report, Coverage{"/card", "test/card/special", Native, "test/card"}) {
+	if !slices.Contains(report, Coverage{"/card", "test/card/special", "test/card"}) {
 		t.Errorf("report %+v; want /card drawn by test/card", report)
 	}
 }
 
-// T3 (SET1.2): an exact native entry wins over a native pattern, wherever it stands.
-func TestExactBeatsPattern(t *testing.T) {
-	a := testAdapter("t", "both", Entry{"test/card/*", Native}, Entry{"test/card/special", Native})
-	if c := a.pick("test/card/special", []string{"test/card"}); c.by != "test/card/special" || !c.own {
-		t.Errorf("picked %+v; want the exact entry", c)
-	}
-	if c := a.pick("test/card/other", nil); c.by != "test/card/*" || !c.own {
-		t.Errorf("picked %+v; want the pattern", c)
-	}
-	b := testAdapter("t", "both", Entry{"test/card", Native}, Entry{"test/fragment", Native})
-	if c := b.pick("test/card/special", []string{"test/card", "test/fragment"}); c.by != "test/card" {
-		t.Errorf("picked %+v; want the nearest ancestor", c)
-	}
-}
-
-// T4 (SET1.2): a none entry is not applicable; the next entry decides, and the field table last.
-func TestNoneIsNotApplicable(t *testing.T) {
-	a := testAdapter("t", "both", Entry{"test/card/special", None}, Entry{"test/card", Native})
-	if c := a.pick("test/card/special", []string{"test/card"}); c.by != "test/card" || c.level != Native {
-		t.Errorf("picked %+v; want the ancestor after none", c)
-	}
-	b := testAdapter("t", "both", Entry{"test/card/special", None})
-	if c := b.pick("test/card/special", nil); c.by != FieldTable || c.level != Fallback {
-		t.Errorf("picked %+v; want the field table", c)
-	}
-	f := testAdapter("t", "both", Entry{"test/card/*", Fallback}, Entry{"test/card", Native})
-	if c := f.pick("test/card/special", []string{"test/card"}); c.by != FieldTable {
-		t.Errorf("picked %+v; a fallback of the template itself ranks over the ancestor", c)
-	}
-}
-
-// T5 (SET1.2): a pull through a push-only adapter is refused with doc.pull.pushonly; the HTML page pulls.
-func TestPullPushOnlyRefused(t *testing.T) {
-	s, _ := service(t)
-	if _, err := s.Create(req(CreateName, map[string]any{"template": "pugh", "path": "docs/transport.md", "state": Complete, "instance": transport(t)})); err != nil {
-		t.Fatal(err)
-	}
-	a, err := s.Render(req(RenderName, map[string]any{"path": "docs/transport.md", "adapter": "markdown"}))
-	if err != nil || a.Link != "docs/transport.render.md" {
-		t.Fatalf("markdown render: %+v %v", a, err)
-	}
-	_, err = s.Get(req(GetName, map[string]any{"from": "docs/transport.render.md"}))
-	if r, ok := err.(*msg.Refusal); !ok || r.ID != errid.DocPullPushonly || r.Remedy != "edit the home file" {
-		t.Errorf("pull of the markdown render: %v; want doc.pull.pushonly", err)
-	}
-	if _, err := s.Render(req(RenderName, map[string]any{"path": "docs/transport.md"})); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := s.Get(req(GetName, map[string]any{"from": "docs/transport.html"})); err != nil {
-		t.Errorf("pull of the HTML page: %v", err)
+// A2 (SET1.2): the renderer of the template itself wins, then the one of the nearest ancestor; with none it is the field table.
+func TestTheNearestRendererDraws(t *testing.T) {
+	ids := []string{"test/card/special", "test/card", "test/fragment"}
+	for want, have := range map[string][]string{"test/card/special": ids, "test/card": ids[1:], "test/fragment": ids[2:], FieldTable: {"test/other"}} {
+		if draw, by := pick(marks(have...), ids...); by != want || (draw == nil) != (want == FieldTable) {
+			t.Errorf("%v: drawn by %s; want %s", have, by, want)
+		}
 	}
 }
 
@@ -187,37 +127,4 @@ func TestFieldTableRoundTrip(t *testing.T) {
 	if again, _ := tp.Home(back); !bytes.Equal(again, home) {
 		t.Errorf("home to HTML to home differs:\n%s\n---\n%s", home, again)
 	}
-}
-
-// T7 (SET1.2): a manifest with an unknown level or direction is refused at load, with its path.
-func TestManifestChecked(t *testing.T) {
-	for name, src := range map[string]string{
-		"bad level":     `adapter: {name: "x", output: "html", direction: "both", tokens: [], coverage: [{match: "*", level: "partly"}]}`,
-		"bad direction": `adapter: {name: "x", output: "html", direction: "sideways", tokens: [], coverage: []}`,
-		"unknown field": `adapter: {name: "x", output: "html", direction: "push", tokens: [], coverage: [], colour: "red"}`,
-	} {
-		if _, err := LoadManifest(std.FS, "adapters/x.cue", []byte(src)); err == nil || !strings.Contains(err.Error(), "adapters/x.cue") {
-			t.Errorf("%s: %v; want a refusal that names adapters/x.cue", name, err)
-		}
-	}
-	if _, err := LoadManifest(std.FS, "adapters/ok.cue", []byte(`adapter: {name: "x", output: "html", direction: "push", tokens: [], coverage: [{match: "*", level: "native"}]}`)); err != nil {
-		t.Errorf("a right manifest: %v", err)
-	}
-	if err := testAdapter("t", "both").check(); err != nil {
-		t.Errorf("no coverage: %v", err)
-	}
-	a := testAdapter("t", "both", Entry{"x", Native})
-	delete(a.Native, "x")
-	if err := a.check(); err == nil {
-		t.Error("a native entry with no renderer passed")
-	}
-}
-
-func containsCoverage(cs []Coverage, want Coverage) bool {
-	for _, c := range cs {
-		if c == want {
-			return true
-		}
-	}
-	return false
 }

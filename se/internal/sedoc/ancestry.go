@@ -82,8 +82,9 @@ func metaOf(f *ast.File) (*ast.Field, []ast.Decl) {
 
 // compile builds the content of the template name from its own file and the files of its ancestors, fills in the
 // template's header (name, version, ancestry, home) and checks that the child only narrows.
-func compile(ctx *cue.Context, std fs.FS, t *Template, name string, content []byte) (cue.Value, error) {
-	file, err := parser.ParseFile(name+"/content.cue", content, parser.ParseComments)
+func compile(std fs.FS, t *Template) (cue.Value, error) {
+	ctx, name := t.ctx, t.Name
+	file, err := parser.ParseFile(name+"/content.cue", t.content, parser.ParseComments)
 	if err != nil {
 		return cue.Value{}, fmt.Errorf("%s/%s: %w", Module, name, err)
 	}
@@ -91,28 +92,11 @@ func compile(ctx *cue.Context, std fs.FS, t *Template, name string, content []by
 	if meta == nil {
 		return cue.Value{}, fmt.Errorf("%s/%s: content.cue names no template version", Module, name)
 	}
-	hdr := ctx.BuildExpr(meta.Value)
-	var head struct {
-		Name     *string   `json:"name"`
-		Version  *string   `json:"version"`
-		Ancestry *[]string `json:"ancestry"`
-		Steps    *[]string `json:"steps"`
-		Home     string    `json:"home"`
-		Uses     []string  `json:"uses"`
-	}
-	head.Name, head.Version, head.Ancestry, head.Steps = &t.Name, &t.Version, &t.Ancestry, &t.Steps
-	if err := hdr.Decode(&head); err != nil || t.Version == "" {
-		return cue.Value{}, fmt.Errorf("%s/%s: content.cue names no template version", Module, name)
-	}
-	t.HomeForm = head.Home
-	if t.HomeForm == "" {
-		t.HomeForm = HomeFenced
-	}
-	if t.HomeForm != HomeFenced && t.HomeForm != HomeFrontMatter {
-		return cue.Value{}, fmt.Errorf("%s/%s: the home form %q is neither %s nor %s", Module, name, t.HomeForm, HomeFenced, HomeFrontMatter)
+	uses, err := t.header(ctx.BuildExpr(meta.Value))
+	if err != nil {
+		return cue.Value{}, err
 	}
 	t.def = defName(own, name)
-	t.sources = map[string]string{}
 	if t.fields = fieldsBy(t.sources, own, t.def); t.fields == nil { // it has no open shape
 		t.fields = fieldsOfDef(t.sources, own, t.def)
 	}
@@ -145,7 +129,7 @@ func compile(ctx *cue.Context, std fs.FS, t *Template, name string, content []by
 			return cue.Value{}, err
 		}
 	}
-	for _, id := range head.Uses { // a template that stands inside this one: no parent, only a name that this one uses
+	for _, id := range uses { // a template that stands inside this one: no parent, only a name that this one uses
 		_, decls, err := other(id, "used template")
 		if err != nil {
 			return cue.Value{}, err
