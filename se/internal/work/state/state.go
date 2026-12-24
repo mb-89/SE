@@ -252,7 +252,7 @@ func sinceCommit(g Git, steps []Step, cp, head string, tree []string) ([]string,
 // green; else green. A repeatable step never blocks the order: it counts as green for its readers and is never
 // proposed.
 func (st *States) derive(steps []Step, f sio.Files, done map[string]bool) error {
-	green, f := map[string]bool{}, sio.Still(f) // many steps read the same files
+	f = sio.Still(f) // many steps read the same files
 	for _, s := range steps {
 		_, hash, err := InputHash(steps, s, f)
 		if err != nil {
@@ -269,32 +269,32 @@ func (st *States) derive(steps []Step, f sio.Files, done map[string]bool) error 
 		}
 		// A step with no inputs and a checkpoint with no SE-Inputs (a checkpoint made by hand) has nothing to compare.
 		compare := len(s.Inputs) > 0 || s.DefHash != "" && st.Inputs[s.ID] != ""
+		of := Green
 		switch {
 		case !done[s.ID] || len(st.Changed[s.ID]) > 0 || len(st.Missing[s.ID]) > 0 || st.Waits[s.ID] != "" || compare && st.Inputs[s.ID] != hash:
-			if !s.Repeatable {
-				st.OutOfDate = append(st.OutOfDate, s.ID)
-				st.Of[s.ID] = OutOfDate
-				if st.Next == "" {
-					st.Next = s.ID
-				}
-			}
-		case slices.ContainsFunc(s.Inputs, func(in string) bool { return !green[in] && !repeatable(steps, in) }):
-			if !s.Repeatable {
-				st.Unknown = append(st.Unknown, s.ID)
-				st.Of[s.ID] = Unknown
-			}
-		default:
-			green[s.ID] = true
-			st.Green = append(st.Green, s.ID)
-			st.Of[s.ID] = Green
+			of = OutOfDate
+		case slices.ContainsFunc(s.Inputs, func(in string) bool { return st.Of[in] != Green && !repeatable(steps, in) }):
+			of = Unknown
 		}
+		switch {
+		case of == Green:
+			st.Green = append(st.Green, s.ID)
+		case s.Repeatable: // it has no state
+			continue
+		case of == Unknown:
+			st.Unknown = append(st.Unknown, s.ID)
+		default:
+			st.OutOfDate = append(st.OutOfDate, s.ID)
+			st.Next = st.OutOfDate[0]
+		}
+		st.Of[s.ID] = of
 	}
 	st.Gate = st.Gates(steps)
 	for _, s := range steps { // a bless is on what the preparation handed over: with that step not done there is none
 		if i := slices.Index(st.HandIn, s.ID); i >= 0 && st.Gate[s.ID] != GateOpen {
 			st.HandIn = slices.Delete(st.HandIn, i, i+1)
 			for _, in := range s.Inputs {
-				if !green[in] {
+				if st.Of[in] != Green {
 					st.Waits[s.ID] = in + " is not done"
 				}
 			}

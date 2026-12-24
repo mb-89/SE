@@ -5,6 +5,7 @@ package serve
 // all local branches. Two machines that never met can draw one ID; the check chk-025 finds it when they merge.
 
 import (
+	"cmp"
 	"crypto/rand"
 	"errors"
 	"io"
@@ -58,10 +59,7 @@ func Take(w Workspace, prefix string, n int, description string) ([]string, erro
 		return nil, msg.Refuse(errid.VcIdCount, "a take of "+strconv.Itoa(n)+" IDs", "a take gives 1 to "+strconv.Itoa(MaxTake)+" IDs",
 			"ask for 1 to "+strconv.Itoa(MaxTake)+" IDs")
 	}
-	t := w.IDs
-	if t == nil {
-		t = NewIDs() // no IDs handed in: this take alone is atomic
-	}
+	t := cmp.Or(w.IDs, NewIDs()) // with no IDs handed in, this take alone is atomic
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	prefixes, err := vc.ProjectPrefixes(w.Files)
@@ -92,10 +90,7 @@ func Take(w Workspace, prefix string, n int, description string) ([]string, erro
 		}
 	}
 	size := bodyLength(count + n)
-	src := w.Rand
-	if src == nil {
-		src = rand.Reader
-	}
+	src := cmp.Or(w.Rand, rand.Reader)
 	out := make([]string, 0, n)
 	for len(out) < n {
 		var draws []string
@@ -205,10 +200,7 @@ func known(w Workspace) (ids map[string]bool, git bool, err error) {
 		}
 		return nil, true, unread("the branches", err, "check the repository with git branch")
 	}
-	b := w.Branches
-	if b == nil {
-		b = NewBranchIDs()
-	}
+	b := cmp.Or(w.Branches, NewBranchIDs())
 	if err := b.read(w, tips); err != nil {
 		return nil, true, err
 	}
