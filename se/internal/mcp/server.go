@@ -7,6 +7,7 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"maps"
@@ -19,6 +20,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/module"
 	"se/internal/msg"
 	"se/internal/resolve"
 )
@@ -97,31 +99,47 @@ func (s Server) above(t resolve.Tool, given map[string]any) (Server, map[string]
 // Serve reads the client's messages from in, one per line (MCP stdio transport), and writes the answers to out,
 // until in ends. A method the server does not know gets -32601, and the session goes on (M6, SP12).
 func (s Server) Serve(in io.Reader, out io.Writer) error {
-	scan := bufio.NewScanner(in)
-	scan.Buffer(make([]byte, 0, 64*1024), 16<<20)
+	read := bufio.NewReaderSize(in, 64*1024) // no limit for a line: the harness starts the server once, so a long message must not end it
 	enc := json.NewEncoder(out)
 	enc.SetEscapeHTML(false)
-	for scan.Scan() {
-		line := bytes.TrimSpace(scan.Bytes())
-		if len(line) == 0 {
-			continue
+	for {
+		line, err := read.ReadBytes('\n')
+		if line = bytes.TrimSpace(line); len(line) > 0 {
+			if err := s.answer(line, enc); err != nil {
+				return fmt.Errorf("cannot answer the MCP client: %w", err)
+			}
 		}
-		m, answer, e := readRPC(line)
-		if !answer {
-			continue
+		if errors.Is(err, io.EOF) {
+			return nil
 		}
-		var result any
-		if e == nil {
-			result, e = s.serve(m, func(n any) error { return enc.Encode(n) })
-		}
-		if err := enc.Encode(reply(m.ID, result, e)); err != nil {
-			return fmt.Errorf("cannot answer the MCP client: %w", err)
+		if err != nil {
+			return fmt.Errorf("cannot read from the MCP client: %w", err)
 		}
 	}
-	if err := scan.Err(); err != nil {
-		return fmt.Errorf("cannot read from the MCP client: %w", err)
+}
+
+// answer answers one message of the client. A message at which SE breaks gets an error, and the next one its answer.
+func (s Server) answer(line []byte, enc *json.Encoder) error {
+	m, answer, e := readRPC(line)
+	if !answer {
+		return nil
 	}
-	return nil
+	var result any
+	if e == nil {
+		if broke := module.Caught(func() { result, e = s.serve(m, func(n any) error { return enc.Encode(n) }) }); broke != nil {
+			result, e = nil, &rpcError{-32603, "internal error: SE broke at this request: " + broke.Error()}
+		}
+	}
+	return enc.Encode(reply(m.ID, result, e))
+}
+
+// caught runs op, which can run in a goroutine of its own, and gives a panic of it as its error.
+func caught(op func() error) error {
+	var err error
+	if broke := module.Caught(func() { err = op() }); broke != nil {
+		return fmt.Errorf("SE broke at this call: %w", broke)
+	}
+	return err
 }
 
 // serve answers one request.
@@ -216,7 +234,11 @@ func (s Server) call(t resolve.Tool, given map[string]any, report func(time.Dura
 	if here := s.Here[t.Request]; here != nil {
 		var out strings.Builder
 		var a cli.Answer
-		_ = resolve.Progress(s.Clock, report, func() error { a = here(args, cli.Term{Out: &out}); return nil })
+		if err := resolve.Progress(s.Clock, report, func() error {
+			return caught(func() error { a = here(args, cli.Term{Out: &out}); return nil })
+		}); err != nil {
+			return result(cli.RefusedLine(err), true)
+		}
 		a.Write(t.AgentName(), &out, &out)
 		return result(strings.Join(append(lines, strings.TrimSuffix(out.String(), "\n")), "\n"), a.Kind != cli.Done)
 	}

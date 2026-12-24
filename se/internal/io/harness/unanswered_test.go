@@ -3,6 +3,7 @@ package harness
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -71,5 +72,21 @@ func TestUnanswered(t *testing.T) {
 	}
 	if _, _, next, err := Unanswered(p+"x", 7); err == nil || next != 7 {
 		t.Errorf("no file: next %d, %v; want 7 and an error", next, err)
+	}
+}
+
+// The transcript of a long session has hundreds of megabytes. The count holds no more of it than a line.
+func TestUnansweredHoldsNoTranscript(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "s.jsonl")
+	line := `{"type":"user","message":{"content":"` + strings.Repeat("words ", 1<<14) + `"}}` + "\n"
+	if err := os.WriteFile(p, []byte(strings.Repeat(line, 200)+refused+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var was, is runtime.MemStats
+	runtime.ReadMemStats(&was)
+	n, _, next, err := Unanswered(p, 0)
+	runtime.ReadMemStats(&is)
+	if mb := (is.TotalAlloc - was.TotalAlloc) >> 20; n != 1 || next < 16<<20 || err != nil || mb > 2 {
+		t.Errorf("%d calls, next %d, %v, with %d MB; want 1 call, with 2 MB at most", n, next, err, mb)
 	}
 }

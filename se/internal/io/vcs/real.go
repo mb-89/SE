@@ -362,6 +362,31 @@ func (r *Real) CommitEmpty(message string, trailers sio.Trailers) (string, error
 // format is the log format of a commit: id, date, author, message and trailers, each closed by \x1f.
 const format = "%H%x1f%aI%x1f%an <%ae>%x1f%B%x1f%(trailers:only,unfold)%x1f"
 
+// recordAt is where git log begins a commit: a message can hold these marks too, and then no ID stands between them.
+var recordAt = regexp.MustCompile("(?:^|[\\n\\x00])\\x1e(?:[0-9a-f]{64}|[0-9a-f]{40})\\x1f")
+
+// recordsOf cuts an answer of git log whose commits each begin with \x1e.
+func recordsOf(out string) (rs []string) {
+	at := recordAt.FindAllStringIndex(out, -1)
+	for i, a := range at {
+		end := len(out)
+		if i+1 < len(at) {
+			end = at[i+1][0]
+		}
+		rs = append(rs, out[a[0]+strings.IndexByte(out[a[0]:], '\x1e')+1:end])
+	}
+	return rs
+}
+
+// fieldsOf cuts a commit of format at \x1f: the message is what stands between the first three fields and the last two.
+func fieldsOf(part string) []string {
+	f := strings.Split(part, "\x1f")
+	if n := len(f); n > 6 {
+		f = []string{f[0], f[1], f[2], strings.Join(f[3:n-2], "\x1f"), f[n-2], f[n-1]}
+	}
+	return f
+}
+
 // commitOf reads the fields of format, the id first.
 func commitOf(f []string) (sio.Commit, error) {
 	date, err := time.Parse(time.RFC3339, f[1])
@@ -414,8 +439,8 @@ func (r *Real) commits(ref string, args ...string) ([]sio.Commit, error) {
 		return nil, err
 	}
 	var cs []sio.Commit
-	for _, part := range strings.Split(out, "\x1e") {
-		f := strings.Split(part, "\x1f")
+	for _, part := range recordsOf(out) {
+		f := fieldsOf(part)
 		if len(f) < 6 {
 			continue
 		}
@@ -555,7 +580,7 @@ func (r *Real) within(ref string, args []string) (string, bool) {
 	}
 	parts, line, parents := strings.Split(all, "\x1e"), map[string]string{}, map[string][]string{}
 	for _, part := range parts {
-		if f := strings.Split(strings.TrimSpace(part), "\x1f"); len(f) >= 4 && f[0] != "" {
+		if f := rangeFields(part); f != nil {
 			line[f[0][1:]], parents[f[0][1:]] = part, strings.Fields(f[1])
 		}
 	}
@@ -571,12 +596,12 @@ func (r *Real) within(ref string, args []string) (string, bool) {
 	}
 	var out, edge []string
 	for _, part := range parts {
-		id, _, _ := strings.Cut(strings.TrimSpace(part), "\x1f")
-		if id == "" || behind[id[1:]] {
+		f := rangeFields(part)
+		if f == nil || behind[f[0][1:]] {
 			continue
 		}
 		out = append(out, part)
-		for _, p := range parents[id[1:]] {
+		for _, p := range parents[f[0][1:]] {
 			if behind[p] && !slices.Contains(edge, p) {
 				edge = append(edge, p)
 				if line[p] == "" { // a shallow clone names it, and does not have it
@@ -591,12 +616,22 @@ func (r *Real) within(ref string, args []string) (string, bool) {
 	return strings.Join(out, "\x1e"), true
 }
 
+// rangeFields gives the fields of one commit of the answer for Trailed: its mark and ID first; nil for what is no commit, such as the rest of
+// a trailer that holds \x1e.
+func rangeFields(part string) []string {
+	f := strings.Split(strings.TrimSpace(part), "\x1f")
+	if len(f) < 4 || f[0] == "" || !isID(f[0][1:]) {
+		return nil
+	}
+	return f
+}
+
 // trailed reads the answer out of git for Trailed.
 func trailed(out, ref, key string) (cs []sio.Commit, from []string, err error) {
 	oldest := ""
 	for _, part := range strings.Split(out, "\x1e") {
-		f := strings.Split(strings.TrimSpace(part), "\x1f")
-		if len(f) < 4 || f[0] == "" { // git was cut off in it
+		f := rangeFields(part)
+		if f == nil {
 			continue
 		}
 		id, outside := f[0][1:], f[0][0] == '-'
@@ -683,7 +718,7 @@ func (r *Real) head(ref, at string) (sio.Commit, error) {
 	if err != nil {
 		return sio.Commit{}, noCommit(ref, err)
 	}
-	f := strings.Split(out, "\x1f")
+	f := fieldsOf(out)
 	if len(f) < 5 {
 		return sio.Commit{}, fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
 	}

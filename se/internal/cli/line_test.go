@@ -20,6 +20,7 @@ import (
 	"se/internal/msg/kit"
 	"se/internal/resolve"
 	"se/internal/testkit/hubkit"
+	"se/internal/testkit/wild"
 )
 
 // The tests of RG1.2: the se commands generated from the registry.
@@ -914,5 +915,15 @@ func TestTheFirstStatusWaitsForTheCounts(t *testing.T) {
 				t.Errorf("%d %q %q after %d asks; want %q %q after %d", code, out, errs, asks, c.out, c.errs, c.asks)
 			}
 		})
+	}
+}
+
+// Behind a command can stand a long text, such as a log in a note: it is not looked for as the name of a tool.
+func TestTheNameBeforeALongTextIsFound(t *testing.T) {
+	words := append([]string{"cfg", "set"}, slices.Repeat([]string{"word"}, 20000)...)
+	name := ""
+	mb := wild.Takes(func() { name, _ = cli.Line{Tools: tools(t)}.Find(words) })
+	if name != "cfg set" || mb > 100 {
+		t.Errorf("%q with %d MB; want cfg set with 100 MB at most", name, mb)
 	}
 }

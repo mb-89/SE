@@ -263,14 +263,15 @@ func cells(t string, n int) []unit {
 // join makes one unit of the lines of a paragraph.
 func join(b []unit) unit {
 	var u unit
+	texts := make([]string, len(b))
 	for i, x := range b {
 		if i > 0 {
-			u.text += " "
 			u.lines = append(u.lines, x.lines[0])
 		}
-		u.text += x.text
+		texts[i] = x.text
 		u.lines = append(u.lines, x.lines...)
 	}
+	u.text = strings.Join(texts, " ")
 	return u
 }
 
