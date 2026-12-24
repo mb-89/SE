@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/harness"
 	"se/internal/io/statedir"
@@ -156,6 +157,11 @@ func TestRefusalIsShown(t *testing.T) {
 		t.Error("a refused command left a note for the agent")
 	}
 	h.Done()
+	// a verdict that refuses is an answer of the hub and no error: its line is shown as in the shell
+	v := &msg.Verdict{Type: "verdict", V: 1, Allow: false, Rule: "git.no-verify", Cause: "--no-verify skips the pre-push checks",
+		Expectation: "every push runs the pre-push checks", Remedy: "call se push", Reason: "sentinel rule git.no-verify"}
+	a, ok = Hook{Tools: tools(t), Hub: warnHub{answer: v}}.Typed(typedEvent(t, "se:note", "check the chamber"))
+	shown(t, a, ok, cli.VerdictLine(v))
 }
 
 // failing is a hub whose port fails.
