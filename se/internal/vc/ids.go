@@ -53,8 +53,9 @@ func Prefixes() map[string]string {
 	}
 }
 
-// IDs makes the takes that share it atomic: one take at a time, and no ID twice, also before the first taker wrote
-// its ID to a file (U4). The process builds one and hands it to every workspace (no global state).
+// IDs holds what the takes that share it drew: no ID twice, also before the first taker wrote its ID to a file (U4). The
+// process builds one and hands it to every workspace (no global state). Its lock is held for a draw only: reading the
+// branches of one project keeps no other project waiting.
 type IDs struct {
 	mu    sync.Mutex
 	given map[string]bool
@@ -82,20 +83,11 @@ func Take(w Workspace, prefix string, n int, description string) ([]string, erro
 	if t == nil {
 		t = NewIDs() // no IDs handed in: this take alone is atomic
 	}
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	prefixes, err := projectPrefixes(w.Files)
-	if err != nil {
-		return nil, err
+	if w.Branches == nil {
+		w.Branches = NewBranchIDs()
 	}
-	if _, ok := prefixes[prefix]; !ok {
-		if description == "" {
-			return nil, refuse(errid.VcIdNew, "the prefix "+prefix+" is not known", "a new prefix comes with a description",
-				"give a description of what "+prefix+" names, or use one of "+strings.Join(slices.Sorted(maps.Keys(prefixes)), ", "))
-		}
-		if err := addPrefix(w, prefix, description); err != nil {
-			return nil, err
-		}
+	if err := w.Branches.prefix(w, prefix, description); err != nil {
+		return nil, err
 	}
 	seen, git, err := known(w)
 	if err != nil {
@@ -118,15 +110,9 @@ func Take(w Workspace, prefix string, n int, description string) ([]string, erro
 	}
 	out := make([]string, 0, n)
 	for len(out) < n {
-		var draws []string
-		for len(draws) < n-len(out) {
-			body, err := draw(src, size)
-			if err != nil {
-				return nil, refuse(errid.VcIdRandom, "no random source: "+firstLine(err), "an ID is drawn at random", "check the system")
-			}
-			if id := prefix + "-" + body; !seen[id] && !t.given[id] && !slices.Contains(draws, id) {
-				draws = append(draws, id)
-			}
+		draws, err := t.draw(src, prefix, size, n-len(out), seen)
+		if err != nil {
+			return nil, err
 		}
 		if git {
 			used, all, err := w.Used(prefix, draws)
@@ -141,9 +127,6 @@ func Take(w Workspace, prefix string, n int, description string) ([]string, erro
 		}
 		out = append(out, draws...)
 	}
-	for _, id := range out {
-		t.given[id] = true
-	}
 	_, err = w.Files.Head(Ledger, ledgerHead, ModuleName)
 	for i := 0; err == nil && i < len(out); i++ {
 		err = w.Files.Append(Ledger, out[i], ModuleName)
@@ -151,6 +134,25 @@ func Take(w Workspace, prefix string, n int, description string) ([]string, erro
 	if err != nil {
 		return nil, refuse(errid.VcIdLedger, "the ledger "+Ledger+" cannot be written: "+firstLine(err), "Take records each ID it gives",
 			"check the folder .se of the project")
+	}
+	return out, nil
+}
+
+// draw gives n new IDs of the prefix with a body of size characters: none of seen, and none that a take drew before, also
+// where that take did not give it in the end.
+func (t *IDs) draw(src io.Reader, prefix string, size, n int, seen map[string]bool) ([]string, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	var out []string
+	for len(out) < n {
+		body, err := draw(src, size)
+		if err != nil {
+			return nil, refuse(errid.VcIdRandom, "no random source: "+firstLine(err), "an ID is drawn at random", "check the system")
+		}
+		if id := prefix + "-" + body; !seen[id] && !t.given[id] {
+			t.given[id] = true
+			out = append(out, id)
+		}
 	}
 	return out, nil
 }
@@ -257,6 +259,25 @@ func flatten(at string, v any, out map[string]any) {
 	}
 }
 
+// prefix refuses a prefix that the project does not know, and with a description adds it. Of two takes that name one new
+// prefix at once, the first adds it.
+func (b *BranchIDs) prefix(w Workspace, prefix, description string) error {
+	b.adding.Lock()
+	defer b.adding.Unlock()
+	prefixes, err := projectPrefixes(w.Files)
+	if err != nil {
+		return err
+	}
+	if _, ok := prefixes[prefix]; ok {
+		return nil
+	}
+	if description == "" {
+		return refuse(errid.VcIdNew, "the prefix "+prefix+" is not known", "a new prefix comes with a description",
+			"give a description of what "+prefix+" names, or use one of "+strings.Join(slices.Sorted(maps.Keys(prefixes)), ", "))
+	}
+	return addPrefix(w, prefix, description)
+}
+
 // addPrefix adds the dotted key ids.prefixes.<prefix> to the end of se.yaml (U7). The calling step commits it.
 func addPrefix(w Workspace, prefix, description string) error {
 	if !sio.IsProject(w.Files) { // SE writes nothing into the se.yaml of another tool (C13)
@@ -280,10 +301,12 @@ func addPrefix(w Workspace, prefix, description string) error {
 
 // BranchIDs are the IDs that the branches of one repository hold (U3), with the commits they were read at. A branch is
 // read again only when it has a new commit, so a take costs one read of the tips, whatever the size of the project.
-// An ID that was read stays known. The takes that share it run one at a time (IDs).
+// An ID that was read stays known. Of the takes that share it one reads at a time, and the others use what it read.
 type BranchIDs struct {
-	tips map[string]bool // the commits whose trees were read
-	ids  map[string]bool
+	adding sync.Mutex      // held while a take looks for its prefix in se.yaml, and adds it
+	mu     sync.Mutex      // guards what follows; held while the trees are read
+	tips   map[string]bool // the commits whose trees were read
+	ids    map[string]bool
 }
 
 // NewBranchIDs gives the IDs of a repository of which nothing was read.
@@ -311,6 +334,8 @@ func known(w Workspace) (ids map[string]bool, git bool, err error) {
 	if b == nil {
 		b = NewBranchIDs()
 	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
 	if err := b.read(w, tips); err != nil {
 		return nil, true, err
 	}
@@ -319,7 +344,7 @@ func known(w Workspace) (ids map[string]bool, git bool, err error) {
 }
 
 // read reads the trees of the tips that were not read yet: the name of each file, and the front matter id of each
-// Markdown file that the working tree lacks; the item index says the others.
+// Markdown file that the working tree lacks; the item index says the others. The caller holds the lock.
 func (b *BranchIDs) read(w Workspace, tips map[string]string) error {
 	var here map[string]bool
 	for _, br := range slices.Sorted(maps.Keys(tips)) {

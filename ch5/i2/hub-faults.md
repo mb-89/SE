@@ -45,7 +45,8 @@ module host serves. Such an ask got "no responder" at once.
   responder of each name. That was the whole cause of fault a.
 - **Responders and watchers.** The hub's bus catches a panic of a responder and refuses that one ask. It measures how
   long each takes. A part is stuck only after the `wait` that its contract declares, and then 30 s more. The field
-  `stuck` in `contracts.cue` replaces the 30 s: `guard/check` has 3 s. So a retro of 10 minutes is never stuck.
+  `stuck` in `contracts.cue` replaces the 30 s: `guard/check` has 3 s. So a retro of 10 minutes is never stuck. A part that is late and still
+  works is not ended: it gets its time, for one hour at most ([Slow is not dead](../../prelim/slow-is-not-dead.md)).
 - **Stuck.** Go cannot end a goroutine, so the process ends. A part of the module host ends that host. A part of the
   daemon ends the daemon, which hands over to a new one.
 - **Handover.** The old daemon leaves its values, its open sessions and its listening socket to the new one. A hook in

@@ -21,7 +21,6 @@ import (
 	"sync"
 	"time"
 
-	"se/internal/atwork"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/vcs/gitwords"
@@ -197,7 +196,7 @@ func (r *Real) gitTo(o *capped, env, at []string, stdin string, args ...string) 
 	}
 	err := started(c)
 	if err == nil {
-		defer atwork.Program(r.Dir)()
+		defer r.Memory.AtWork().Program(r.Dir)()
 		late := within(limit, c)
 		if err = c.Wait(); late() {
 			return "", fmt.Errorf("git %s: %w", args[0], ErrLate)

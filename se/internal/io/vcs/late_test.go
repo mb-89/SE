@@ -4,11 +4,10 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"se/internal/io/files"
 	"strings"
 	"testing"
 	"time"
-
-	"se/internal/atwork"
 )
 
 // A git that never ends costs one answer: SE ends it, says so, and the next ask starts another one. So nothing in the
@@ -47,24 +46,25 @@ func TestAGitThatHangsIsEnded(t *testing.T) {
 func TestAGitThatWorksIsASignOfLife(t *testing.T) {
 	r := keptRepo(t)
 	dir, _ := testGit(t)
+	mem := files.NewMemory()
 	for command, ask := range map[string]func(r *Real) error{
 		"log":      func(r *Real) error { _, err := r.Log("HEAD"); return err },
 		"cat-file": func(r *Real) error { _, err := r.Show("HEAD", "a.md"); return err },
 	} {
-		q := real(t, &Real{Dir: r.Dir, Env: r.Env, limit: 2 * time.Second})
+		q := real(t, &Real{Dir: r.Dir, Env: r.Env, Memory: mem, limit: 2 * time.Second})
 		if err := os.WriteFile(filepath.Join(dir, "hang"), []byte(" "+command+" "), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		over := make(chan error, 1)
 		go func() { over <- ask(q) }()
 		time.Sleep(time.Second) // git hangs, for the rest of its limit
-		if !atwork.In(r.Dir, 0) {
+		if !mem.AtWork().In(r.Dir, 0) {
 			t.Errorf("no sign of life while git %s works", command)
 		}
 		if err := <-over; !errors.Is(err, ErrLate) {
 			t.Errorf("git %s: %v; want it ended", command, err)
 		}
-		if err := ask(q); err != nil || atwork.In(r.Dir, 0) {
+		if err := ask(q); err != nil || mem.AtWork().In(r.Dir, 0) {
 			t.Errorf("after git %s (%v) the sign of life stays", command, err)
 		}
 	}

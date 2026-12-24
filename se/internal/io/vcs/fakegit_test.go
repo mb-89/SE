@@ -23,6 +23,7 @@ const gitEnv = "SE_TEST_GIT"
 // passes the call on:
 //   - log: it writes the words of the call there, one line for each start;
 //   - hang: it removes the file and hangs, when the words of the call hold the text of the file;
+//   - slow: it takes 4 seconds, when the words of the call hold the text of the file;
 //   - add and commit: at the start with this number it adds all files of the repository that the file repo names, or
 //     commits what is in the index.
 //
@@ -39,6 +40,9 @@ func actAsGit(dir string, args []string) int {
 	words := strings.Join(args, " ")
 	if hang := filepath.Join(dir, "hang"); holds(hang, words) && os.Remove(hang) == nil {
 		time.Sleep(30 * time.Second)
+	}
+	if holds(filepath.Join(dir, "slow"), words) {
+		time.Sleep(4 * time.Second)
 	}
 	if count := os.Getenv("SE_COUNT"); count != "" {
 		b, _ := os.ReadFile(count)

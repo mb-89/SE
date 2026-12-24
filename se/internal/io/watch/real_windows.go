@@ -51,6 +51,12 @@ var shortName = regexp.MustCompile(`~\d`)
 const what = windows.FILE_NOTIFY_CHANGE_FILE_NAME | windows.FILE_NOTIFY_CHANGE_DIR_NAME |
 	windows.FILE_NOTIFY_CHANGE_LAST_WRITE | windows.FILE_NOTIFY_CHANGE_SIZE
 
+// eachFolder: one watch follows the whole tree here, so no limit of watches can be reached.
+const eachFolder = false
+
+// open is Open: the system does not watch folder by folder, so there is none to refuse.
+func open(root string, _ func(dir string) error) (*Real, error) { return Open(root) }
+
 // Open starts a watcher on the tree under root, except .git.
 func Open(root string) (*Real, error) {
 	abs, err := filepath.Abs(root)

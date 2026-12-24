@@ -24,6 +24,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"se/internal/io/atwork"
 	"slices"
 	"strings"
 	"sync"
@@ -84,6 +85,7 @@ type Memory struct {
 	loads map[string]*load // by the top folder: the kept memory that comes in (Keep)
 	born  int64            // when the process started, in nanoseconds
 	other map[string]any   // what another door keeps in this process (Beside)
+	work  atwork.Work      // what the process does now
 }
 
 // load is a kept memory that comes in. Each channel closes when it is there, or when a read waited long enough.
@@ -98,6 +100,14 @@ type load struct {
 // NewMemory gives an empty memory: main makes the one of its process, and gives it to each Real.
 func NewMemory() *Memory {
 	return &Memory{files: map[string]Known{}, loads: map[string]*load{}, born: time.Now().UnixNano()}
+}
+
+// AtWork gives the sign of life of the process; nil for no memory.
+func (m *Memory) AtWork() *atwork.Work {
+	if m == nil {
+		return nil
+	}
+	return &m.work
 }
 
 // Beside gives what another door keeps in this process under name. make makes it the first time; nil: the answer is nil

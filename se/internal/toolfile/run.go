@@ -13,6 +13,7 @@ import (
 
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/clock"
 	"se/internal/module/host"
 	"se/internal/msg"
 	"se/internal/resolve"
@@ -71,6 +72,50 @@ type key struct{ tool, session string }
 type proc struct {
 	sio.Lines
 	hash string
+
+	mu   sync.Mutex    // held for a moment only
+	with string        // the command that it works on
+	done chan struct{} // closes at its end; nil: it works on none
+}
+
+// busy is the error of a command that did not run, for the one named with takes long.
+type busy struct{ with string }
+
+func (b *busy) Error() string { return "it works on " + b.with }
+
+// turnWait is how long a command waits behind one other command, and turnsWait behind all of them: then its caller hears of it, before
+// the hub gives the ask up.
+const (
+	turnWait  = 5 * time.Second
+	turnsWait = 30 * time.Second
+)
+
+// ask gives the line of the command to the process and gives its answer. The process works on one line at a time. A command that has to wait
+// begins its own time at its turn, so the one before it costs it nothing; behind one that takes long it does not run (*busy).
+func (p *proc) ask(command string, line []byte) ([]byte, error) {
+	c := clock.Real{}
+	for last := c.Now().Add(turnsWait); ; {
+		p.mu.Lock()
+		if p.done == nil {
+			p.with, p.done = command, make(chan struct{})
+			p.mu.Unlock()
+			break
+		}
+		with, done := p.with, p.done
+		p.mu.Unlock()
+		select {
+		case <-done:
+		case <-c.After(min(turnWait, last.Sub(c.Now()))):
+			return nil, &busy{with}
+		}
+	}
+	defer func() {
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		close(p.done)
+		p.done = nil
+	}()
+	return p.Ask(line, callLimit)
 }
 
 // Start takes the tool files of the project behind d and answers tool/run on h, until its stop.
@@ -187,7 +232,7 @@ func (x *project) run(m msg.Message) ([]msg.Message, error) {
 		ask["stdin"] = a.Stdin
 	}
 	line, _ := json.Marshal(ask)
-	out, err := x.process(t, r.Session).Ask(line, callLimit)
+	out, err := x.process(t, r.Session).ask(a.Command, line)
 	if err != nil {
 		return nil, x.failed(t, a.Command, err)
 	}
@@ -217,6 +262,10 @@ func (x *project) failed(t *Tool, command string, err error) error {
 	if late := (*sio.Late)(nil); errors.As(err, &late) {
 		return msg.Refuse(errid.ToolfileLate, what+" did not end within "+late.Limit.String()+", so SE ended it; it may have done a part", "a command that ends in 10 minutes",
 			"look what it did, then run it again with less to do")
+	}
+	if other := (*busy)(nil); errors.As(err, &other) {
+		return msg.Refuse(errid.ToolfileBusy, what+" did not run: "+t.Name+" "+other.with+" of the same session takes long", "one command of a tool at a time in a session",
+			"wait for the end of "+t.Name+" "+other.with+", then run it again")
 	}
 	if r := (*msg.Refusal)(nil); errors.As(noNode(t.Name, err), &r) {
 		return r

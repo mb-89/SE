@@ -6,12 +6,15 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 
 	"github.com/fsnotify/fsnotify"
 
@@ -28,9 +31,10 @@ type Real struct {
 	marks string
 	// dirs are the watched folders under the root, by their path. Only run reads and changes them after Open.
 	dirs map[string]bool
-	// blind is set when a folder under the root could not be watched, such as at the system's limit of watches: each
-	// mark then comes after a Lost.
-	blind error
+	// blind are the folders that could not be watched, by their full path, each with the reason, such as the system's limit
+	// of watches. While there is one, each mark comes after a Lost: no event tells what changed there.
+	blind map[string]error
+	place func(w *fsnotify.Watcher, dir string) error // watches one folder
 	out   chan sio.Change
 	done  chan struct{}
 
@@ -40,7 +44,21 @@ type Real struct {
 }
 
 // Open starts a watcher on every folder under root, except .git. A folder made later is watched at once.
-func Open(root string) (*Real, error) {
+func Open(root string) (*Real, error) { return open(root, nil) }
+
+// eachFolder says that each folder has a watch of its own here, so the system's limit of watches can be reached.
+const eachFolder = true
+
+// open is Open where the system refuses to watch a folder with the error of refuse; nil: it refuses none by itself.
+func open(root string, refuse func(dir string) error) (*Real, error) {
+	place := func(w *fsnotify.Watcher, dir string) error {
+		if refuse != nil {
+			if err := refuse(dir); err != nil {
+				return err
+			}
+		}
+		return w.Add(dir)
+	}
 	abs, err := filepath.Abs(root)
 	if err != nil {
 		return nil, err
@@ -49,7 +67,7 @@ func Open(root string) (*Real, error) {
 	if err != nil || !fi.IsDir() {
 		return nil, fmt.Errorf("watch: %s is not a folder", root)
 	}
-	r := &Real{root: abs, was: fi, out: make(chan sio.Change, buffer), done: make(chan struct{})}
+	r := &Real{root: abs, was: fi, place: place, out: make(chan sio.Change, buffer), done: make(chan struct{})}
 	if r.marks, err = os.MkdirTemp("", "se-watch-"); err != nil {
 		return nil, fmt.Errorf("watch: %w", err)
 	}
@@ -65,7 +83,7 @@ func Open(root string) (*Real, error) {
 func (r *Real) watch() error {
 	w, err := fsnotify.NewBufferedWatcher(buffer)
 	if err != nil {
-		return fmt.Errorf("watch: %w", err)
+		return unwatched("the project", err)
 	}
 	r.mu.Lock()
 	old := r.w
@@ -73,7 +91,7 @@ func (r *Real) watch() error {
 		r.mu.Unlock()
 		return errors.Join(os.ErrClosed, w.Close())
 	}
-	r.w, r.dirs, r.blind = w, map[string]bool{}, nil
+	r.w, r.dirs, r.blind = w, map[string]bool{}, map[string]error{}
 	r.mu.Unlock()
 	if old != nil {
 		_ = old.Close()
@@ -114,12 +132,13 @@ func (r *Real) add(dir string, found func(string)) error {
 			return nil // the .git of a linked worktree is a file: SkipDir would skip the rest of its folder
 		}
 		if d.IsDir() {
-			err := r.w.Add(p)
+			err := r.place(r.w, p)
+			delete(r.blind, p)
 			switch {
 			case err == nil:
 				r.dirs[rel] = true
 			case !errors.Is(err, fs.ErrNotExist):
-				r.blind = fmt.Errorf("watch: %s: %w", p, err)
+				r.blind[p] = err
 			}
 			return nil
 		}
@@ -128,6 +147,47 @@ func (r *Real) add(dir string, found func(string)) error {
 		}
 		return nil
 	})
+}
+
+// again tries once more to watch the folders that are not watched, up to the first one that is still over the limit: at the
+// limit it costs one call of the system. It gives why some are still not watched; nil when all are.
+func (r *Real) again() error {
+	for _, p := range slices.Sorted(maps.Keys(r.blind)) {
+		if r.blind[p] == nil {
+			continue // it came with a folder above it, or it went
+		}
+		err := r.place(r.w, p)
+		if err == nil {
+			err = r.add(p, nil) // the folders in it that came meanwhile too
+		}
+		if errors.Is(err, fs.ErrNotExist) {
+			delete(r.blind, p)
+		}
+		if errors.Is(err, syscall.ENOSPC) {
+			break
+		}
+	}
+	for _, p := range slices.Sorted(maps.Keys(r.blind)) {
+		return unwatched(p, r.blind[p])
+	}
+	return nil
+}
+
+// unwatched is the error of a system that does not watch what, with what the person can do.
+func unwatched(what string, err error) error {
+	remedy := "make it a folder that you can read, or remove it"
+	switch {
+	case errors.Is(err, syscall.ENOSPC):
+		remedy = "raise the system's limit of file watches: " + raise("fs.inotify.max_user_watches=1048576")
+	case errors.Is(err, syscall.EMFILE):
+		remedy = "raise the system's limit of programs that watch files: " + raise("fs.inotify.max_user_instances=1024")
+	}
+	return &sio.Unwatched{Err: fmt.Errorf("the system does not tell SE what changes in %s: %w", what, err), Remedy: remedy}
+}
+
+// raise gives the command that sets a limit of Linux, now and at each start.
+func raise(limit string) string {
+	return "echo " + limit + " | sudo tee /etc/sysctl.d/60-se-watches.conf && sudo sysctl --system"
 }
 
 func (r *Real) send(c sio.Change) {
@@ -201,8 +261,12 @@ func (r *Real) marked(name string) {
 		return
 	}
 	_ = os.Remove(filepath.Join(r.marks, name))
-	if r.blind != nil {
-		r.send(sio.Change{Lost: true, Err: r.blind})
+	if len(r.blind) > 0 {
+		err := r.again()
+		if err == nil { // what changed there before now came with no event
+			err = errors.New("watch: folders that were not watched are watched now")
+		}
+		r.send(sio.Change{Lost: true, Err: err})
 	}
 	r.send(sio.Change{Mark: n})
 }

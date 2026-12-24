@@ -18,9 +18,14 @@ import (
 // is its socket.
 const successorEnv = "SE_SUCCESSOR"
 
-// takeWait is how long a successor may take to say that it knows the handover, and then to read what it gets, and how
-// long an older build may take to end. A new build says it as its first act.
-const takeWait = 3 * time.Second
+const (
+	// wordWait is how long a successor may take to say that it knows the handover. A new build says it as its first act, so
+	// this is the time of its start, and it gets as much as any start of a hub (startWait in se/internal/hub). A hub from
+	// before the handover never says it: only a step back to such an old build waits so long, once.
+	wordWait = 10 * time.Second
+	// takeWait is how long each step after the first word may take: the successor reads what it gets, or ends.
+	takeWait = 3 * time.Second
+)
 
 // ErrStopped is Successor's error when a person ended this program before another one took its place.
 var ErrStopped = errors.New("a person ended the program: nothing takes its place")
@@ -31,6 +36,11 @@ var ErrStopped = errors.New("a person ended the program: nothing takes its place
 // handover would hold the socket and answer nobody: it is ended and started with neither. Once stop closes, a person has
 // ended this program, and no program takes its place: a start that is on its way ends too, and the error is ErrStopped.
 func (p Process) Successor(exe string, args, env []string, left []byte, door *os.File, stop <-chan struct{}) error {
+	return p.successor(wordWait, exe, args, env, left, door, stop)
+}
+
+// successor is Successor with the time that the first word may take.
+func (p Process) successor(first time.Duration, exe string, args, env []string, left []byte, door *os.File, stop <-chan struct{}) error {
 	stopped := func() bool {
 		select {
 		case <-stop:
@@ -76,8 +86,8 @@ func (p Process) Successor(exe string, args, env []string, left []byte, door *os
 		_ = cmd.Process.Kill() // at once on Windows, which has no such signal
 		<-ended
 	}
-	err = inTime(func() error { _, err := word.Read(make([]byte, 1)); return err })
-	if errors.Is(err, os.ErrDeadlineExceeded) {
+	err = inTime(first, stop, func() error { _, err := word.Read(make([]byte, 1)); return err })
+	if errors.Is(err, os.ErrDeadlineExceeded) || errors.Is(err, ErrStopped) {
 		finish()
 		if stopped() {
 			return ErrStopped
@@ -90,7 +100,7 @@ func (p Process) Successor(exe string, args, env []string, left []byte, door *os
 	if err != nil { // its end of the pipe is closed, so it has ended
 		return fmt.Errorf("%s ended at once", exe)
 	}
-	err = inTime(func() error { _, err := out.Write(left); return err })
+	err = inTime(takeWait, nil, func() error { _, err := out.Write(left); return err })
 	if stopped() {
 		finish()
 		return ErrStopped
@@ -105,14 +115,16 @@ func (p Process) Successor(exe string, args, env []string, left []byte, door *os
 	return nil
 }
 
-// inTime does do, for at most takeWait: a pipe of Windows has no deadline of its own.
-func inTime(do func() error) error {
+// inTime does do, for at most the time limit, and until stop closes: a pipe of Windows has no deadline of its own.
+func inTime(limit time.Duration, stop <-chan struct{}, do func() error) error {
 	done := make(chan error, 1)
 	go func() { done <- do() }()
 	select {
 	case err := <-done:
 		return err
-	case <-time.After(takeWait):
+	case <-stop:
+		return ErrStopped
+	case <-time.After(limit):
 		return os.ErrDeadlineExceeded
 	}
 }

@@ -5,6 +5,7 @@ package host
 import (
 	"errors"
 	"strings"
+	"time"
 
 	"se/internal/api"
 	"se/internal/errid"
@@ -36,6 +37,8 @@ type Host struct {
 	// Last runs start once every part of the process has started, and its stop before the stop of any part: a door that
 	// takes calls from outside, for the others answer them. nil in the daemon, whose parts take none (MOD1.12).
 	Last func(start func() (stop func(), err error))
+	// AtWork takes the question whether the process works in the project at top, or did within the time (WorksSubject); nil in the daemon.
+	AtWork func(works func(top string, within time.Duration) bool)
 	// Env is the environment of the part's process (MOD1.9.2).
 	Env map[string]string
 	// Memory is what the process remembers of the files of the projects; nil: nothing.

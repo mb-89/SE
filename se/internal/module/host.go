@@ -17,7 +17,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"se/internal/atwork"
 	sio "se/internal/io"
 	"se/internal/module/host"
 	"se/internal/msg"
@@ -54,19 +53,21 @@ const (
 )
 
 // Works is the ask on WorksSubject: whether the program worked in the folder Top within the last time, or a program of it still
-// does (atwork.In). The answer is "yes", and anything else is no.
+// does (atwork.Work). The answer is "yes", and anything else is no.
 type Works struct {
 	Top    string        `json:"top"`
 	Within time.Duration `json:"within"`
 }
 
-// works answers WorksSubject.
-func works(b []byte) []byte {
-	var w Works
-	if json.Unmarshal(b, &w) == nil && atwork.In(w.Top, w.Within) {
-		return []byte("yes")
+// works answers WorksSubject with at (Host.AtWork); nil: nobody knows.
+func works(at func(top string, within time.Duration) bool) func(b []byte) []byte {
+	return func(b []byte) []byte {
+		var w Works
+		if at != nil && json.Unmarshal(b, &w) == nil && at(w.Top, w.Within) {
+			return []byte("yes")
+		}
+		return []byte("no")
 	}
-	return []byte("no")
 }
 
 // The operations on a workspace's bus: host.<op>.<workspace>.
@@ -565,6 +566,8 @@ func RunHost(s Sys, parts map[string]Part, names []string, orphan func(stand []b
 		h := Remote(l, s.Env)
 		var last []func() (func(), error)
 		h.Last = func(start func() (func(), error)) { last = append(last, start) }
+		var at func(top string, within time.Duration) bool
+		h.AtWork = func(works func(top string, within time.Duration) bool) { at = works }
 		var stops []func()
 		stopAll := sync.OnceFunc(func() {
 			for _, stop := range slices.Backward(stops) {
@@ -587,7 +590,7 @@ func RunHost(s Sys, parts map[string]Part, names []string, orphan func(stand []b
 				return nil, err
 			}
 		}
-		if _, err := l.Subscribe(WorksSubject, works); err != nil {
+		if _, err := l.Subscribe(WorksSubject, works(at)); err != nil {
 			return stopAll, err
 		}
 		if _, err := l.Subscribe(StopSubject, func([]byte) []byte { stopAll(); return []byte("{}") }); err != nil {

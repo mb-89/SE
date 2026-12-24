@@ -26,6 +26,8 @@ type Answer struct {
 	// Comments says how many comments of a review wait, and on which documents; "" for none.
 	Comments string
 	Broken   []Fault
+	// Again says that SE reads the step states again now, and that the answer is from the last ones.
+	Again bool
 	// Flow says that se-flow manages the project. It has the next step, so the text names none of SE: only what is broken.
 	Flow bool
 	// Foreign is the folder of a foreign project (no se.yaml marks it, C13): SE keeps no state there (WQ1.7).
@@ -203,6 +205,9 @@ func (a Answer) Text() string { return strings.Join(append(a.lines(), a.Need.Lin
 
 func (a Answer) lines() []string {
 	var lines []string
+	if a.Again && a.Foreign == "" && !a.Flow { // before the states: they can be old
+		lines = append(lines, readsAgain)
+	}
 	if a.Comments != "" && a.Foreign == "" {
 		lines = append(lines, a.Comments)
 	}

@@ -8,7 +8,6 @@ import (
 
 	"github.com/nats-io/nats-server/v2/server"
 
-	"se/internal/atwork"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -114,8 +113,8 @@ func (p *partHost) fault(ws string) func(Fault) {
 	}
 }
 
-// works gives the question whether what answers a name in the workspace ws of the folder top works there: this daemon, or the program
-// that runs the part. One that does not answer does not work.
+// works gives the question whether what answers a name in the workspace ws of the folder top works there: the program
+// that runs the part. One that does not answer does not work, and what this daemon answers itself needs no program and no file.
 func (p *partHost) works(ws, top string) func(name string, within time.Duration) bool {
 	return func(name string, within time.Duration) bool {
 		if p.hosted != nil {
@@ -123,7 +122,7 @@ func (p *partHost) works(ws, top string) func(name string, within time.Duration)
 				return p.asked != nil && p.asked(program, module.Works{Top: top, Within: within})
 			}
 		}
-		return atwork.In(top, within)
+		return false
 	}
 }
 

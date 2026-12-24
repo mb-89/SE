@@ -8,6 +8,7 @@ import (
 	"se/internal/tally"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -32,6 +33,7 @@ type bus struct {
 	vcOps   []string // the op of each vc/read ask (VC1.5)
 	vcRefs  []string // its ref
 	fails   string   // the op of vc/read that fails
+	holds   func()   // when set, called before each comparison of the tree
 	commits bool     // the next comparison of the tree makes a checkpoint of 3.1 first
 	n       int      // the writes of changed and minute: the hub tells no value that is as before
 }
@@ -56,6 +58,9 @@ func newBus(t *testing.T, r *rig) *bus {
 			op, _ := r.Args["op"].(string)
 			ref, _ := r.Args["ref"].(string)
 			x.vcOps, x.vcRefs = append(x.vcOps, op), append(x.vcRefs, ref)
+			if op == "changed" && x.holds != nil {
+				x.holds()
+			}
 			if op == "changed" && x.commits {
 				x.commits = false
 				r := x.rig
@@ -540,6 +545,97 @@ func TestAnAskReadsTheTree(t *testing.T) {
 	_ = r.tree.Seed("3.2.md", []byte("# 3.2 changed\n"))
 	if got := x.ask(); !strings.HasPrefix(got, "next: 3.2: out of date (changed: 3.2.md)") {
 		t.Errorf("after an edit with no news: %q; want 3.2", got)
+	}
+}
+
+// While the states are read from a long history, an ask answers from the last ones and says that they are read again, and a
+// count is written at once. With no states yet the ask says so. Once the reading ends, the next ask has the new states,
+// and asks that came during it began one reading more, not one each.
+func TestAnAskDoesNotWaitForALongReading(t *testing.T) {
+	for _, first := range []bool{true, false} {
+		t.Run(fmt.Sprintf("the first reading %v", first), func(t *testing.T) {
+			r := newRig(t)
+			r.all()
+			x := newBus(t, r)
+			x.resolved()
+			c := newClock()
+			x.m.Clock, x.m.Behind = c, func() (string, error) { return "", nil }
+			if !first {
+				if err := x.m.Refresh(true); err != nil {
+					t.Fatal(err)
+				}
+				_ = r.tree.Seed("3.2.md", []byte("# 3.2 changed\n"))
+			}
+			began, end := make(chan struct{}), make(chan struct{})
+			goOn, begun := sync.OnceFunc(func() { close(end) }), sync.OnceFunc(func() { close(began) })
+			t.Cleanup(goOn)
+			x.holds = func() { begun(); <-end }
+			x.vcOps = nil
+			ask := func() string {
+				t.Helper()
+				got := make(chan string, 1)
+				go func() {
+					ms, err := x.m.Now(&msg.Request{Kind: NextName})
+					if err != nil {
+						got <- err.Error()
+						return
+					}
+					got <- ms[0].(*msg.Answer).Text
+				}()
+				<-began
+				for guard := time.Now().Add(5 * time.Second); ; time.Sleep(time.Millisecond) { // a hang guard only
+					select {
+					case s := <-got:
+						return s
+					default:
+					}
+					if time.Now().After(guard) {
+						t.Fatal("the ask waits for the reading")
+					}
+					c.Advance(time.Second)
+				}
+			}
+			for range 3 {
+				got := ask()
+				if want := "done: every step is green"; !strings.Contains(got, readsAgain) || strings.Contains(got, want) == first {
+					t.Errorf("an ask during the reading: %q; want that it runs, and %q only from known states", got, want)
+				}
+				if first && !strings.Contains(got, notDerived) {
+					t.Errorf("an ask with no states: %q; want %q", got, notDerived)
+				}
+			}
+			counted := make(chan struct{})
+			go func() { defer close(counted); _ = x.m.Refresh(false) }()
+			select {
+			case <-counted:
+			case <-time.After(5 * time.Second): // a hang guard only
+				t.Fatal("a count waits for the reading")
+			}
+			goOn()
+			if err := x.m.Refresh(true); err != nil {
+				t.Fatal(err)
+			}
+			reads := 0
+			for _, op := range x.vcOps { // each reading asks once for the newest commit
+				if op == "head" {
+					reads++
+				}
+			}
+			if reads < 1 || reads > 3 {
+				t.Errorf("%d readings; want the one that ran, one for the asks during it, and at most one for the last", reads)
+			}
+			ms, err := x.m.Now(&msg.Request{Kind: NextName})
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := "next: 3.2: out of date (changed: 3.2.md)"
+			if first {
+				want = "done: every step is green"
+			}
+			if got := ms[0].(*msg.Answer).Text; !strings.HasPrefix(got, want) || strings.Contains(got, readsAgain) {
+				t.Errorf("after the reading: %q; want %q", got, want)
+			}
+		})
 	}
 }
 

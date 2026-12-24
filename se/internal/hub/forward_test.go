@@ -10,6 +10,7 @@ import (
 
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/atwork"
 	"se/internal/io/clock"
 	"se/internal/module"
 	"se/internal/msg"
@@ -23,6 +24,7 @@ const hostBin = "/se/se"
 type hostRig struct {
 	*rig
 	top    string
+	work   atwork.Work // of the module host
 	bus    *Bus
 	got    chan sio.Hub
 	fwd    *forward
@@ -41,6 +43,7 @@ func newHostRig(t *testing.T) *hostRig {
 	h := &hostRig{rig: newRig(t, rec, nil), top: "/work/a", got: make(chan sio.Hub, 4),
 		orphan: make(chan []byte, 1), stopped: make(chan struct{}, 4), order: make(chan string, 8), found: make(chan msg.Finding, 8)}
 	parts := map[string]module.Part{"probe": func(host module.Host) (func(), error) {
+		host.AtWork(h.work.In)
 		host.Each(func(_ string, hb sio.Hub) func() { h.got <- hb; return func() { h.stopped <- struct{}{} } })
 		host.Last(func() (func(), error) { h.order <- "door opens"; return func() { h.order <- "door closes" }, nil })
 		h.order <- "part starts"

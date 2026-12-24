@@ -17,7 +17,6 @@ import (
 	"syscall"
 	"time"
 
-	"se/internal/atwork"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/osdoor"
@@ -162,7 +161,7 @@ func (r Real) Read(p string) ([]byte, error) {
 		return nil, err
 	}
 	full := r.full(q, a)
-	defer atwork.Mark(r.Root)
+	defer r.Memory.AtWork().Mark(r.Root)
 	var b []byte
 	switch {
 	case r.Memory == nil: // the hub's own files are no files of a project

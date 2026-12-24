@@ -38,7 +38,7 @@ func Checker(io func(top string) (sio.IO, bool), start func(top string, x sio.IO
 // project.
 func workspaceIO(mem *files.Memory, env map[string]string, top string, told func(error)) (sio.IO, bool) {
 	x, ok := world.IO(mem, env, top)
-	x.Programs, x.Refused = programs.Real{Dir: top}, told
+	x.Programs, x.Refused = programs.Real{Dir: top, Work: mem.AtWork()}, told
 	x.Calls = sio.Calls{"E7.io_stale": testsel.IOStaleCall}
 	return x, ok
 }

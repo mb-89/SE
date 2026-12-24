@@ -5,15 +5,19 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	sio "se/internal/io"
+	"se/internal/io/clock"
 	"se/internal/io/files"
 )
 
@@ -254,15 +258,83 @@ func TestThePartsOfAProcessShareWhatGitSaid(t *testing.T) {
 	}
 }
 
-// A git that hangs for one part does not hold the others: each asks by itself after a short wait.
-func TestAGitThatHangsHoldsOnePart(t *testing.T) {
+// Who asks what another part asks git already waits as long as that git runs, by its own limit: a slow git gets no second one beside it.
+// When it fails, one of those who wait asks anew for all of them. A git that SE ended twice is ended for them too.
+func TestASlowGitGetsNoSecondOne(t *testing.T) {
+	const parts = 8
+	for name, c := range map[string]struct {
+		says   []error // of each start, the last one for all after it
+		starts int
+		took   time.Duration
+		err    error
+	}{
+		"slow": {[]error{nil}, 1, time.Minute, nil}, "ended once": {[]error{ErrLate, nil}, 2, 2 * time.Minute, nil},
+		"ended twice": {[]error{ErrLate}, 2, 2 * time.Minute, ErrLate}, "no answer for anybody": {[]error{sio.ErrNotFound}, parts, 3 * time.Minute, sio.ErrNotFound},
+	} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				r, starts, bubble := &Real{}, atomic.Int32{}, clock.Real{} // the time in the bubble is fake
+				begin := bubble.Now()
+				ask := func() (string, error) {
+					n := int(starts.Add(1))
+					time.Sleep(time.Minute)
+					return "said", c.says[min(n, len(c.says))-1]
+				}
+				var wg sync.WaitGroup
+				for i := range parts {
+					wg.Go(func() {
+						s, err := shared(r, "what", ask)
+						if first := i == 0 && c.says[0] != nil; !first && (!errors.Is(err, c.err) || c.err == nil && s != "said") {
+							t.Errorf("part %d: %q %v; want %v", i, s, err, c.err)
+						}
+					})
+					synctest.Wait() // the first one asks git
+				}
+				wg.Wait()
+				if n, took := int(starts.Load()), bubble.Now().Sub(begin); n != c.starts || took != c.took {
+					t.Errorf("%d starts of git in %s; want %d in %s", n, took, c.starts, c.took)
+				}
+			})
+		})
+	}
+}
+
+// A look that takes long gets no second one beside it, but the one after it, which all share who came meanwhile.
+func TestASlowLookIsShared(t *testing.T) {
+	r, dir := indexRepo(t)
+	n := counted(t)
+	mem := files.NewMemory()
+	part := func() *Real { return real(t, &Real{Dir: dir, Env: r.Env, Memory: mem}) }
+	if _, err := part().Changed("HEAD"); err != nil {
+		t.Fatal(err)
+	}
+	n()
+	at, _ := exec.LookPath("git")
+	put(t, filepath.Dir(at), "slow", "status")
+	var wg sync.WaitGroup
+	for range 6 {
+		wg.Go(func() {
+			if _, err := part().Changed("HEAD"); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+	if ls := n(); len(ls) > 2 {
+		t.Errorf("%d starts of git for 6 parts:\n%s", len(ls), strings.Join(ls, "\n"))
+	}
+}
+
+// A part in a hurry waits for no git of another part. Who is in none has its answer once the git that hangs is ended.
+func TestAGitThatHangsHoldsNoPartInAHurry(t *testing.T) {
 	r := keptRepo(t)
 	dir, _ := testGit(t)
 	hang := filepath.Join(dir, "hang") // the next start hangs
 	put(t, dir, "hang", "")
 	mem := files.NewMemory()
+	const limit = 5 * time.Second
 	part := func() *Real {
-		return real(t, &Real{Dir: r.Dir, Env: r.Env, Memory: mem, limit: patience + 3*time.Second})
+		return real(t, &Real{Dir: r.Dir, Env: r.Env, Memory: mem, limit: limit})
 	}
 	quick := part()
 	quick.Hurry = true
@@ -274,26 +346,17 @@ func TestAGitThatHangsHoldsOnePart(t *testing.T) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	waited := make(chan struct{})
-	go func() { time.Sleep(patience / 2); close(waited) }()
 	if h, err := quick.where(); err != nil || h.dir == "" {
 		t.Errorf("the part in a hurry: %+v %v; want an answer", h, err)
 	}
-	select {
-	case <-waited:
-		t.Error("the part in a hurry waited for the git of another one")
-	default:
+	if len(hung) > 0 {
+		t.Error("the part in a hurry waited until the git that hangs was ended")
 	}
 	quick.facts().mu.Lock()
 	quick.facts().home = home{} // the next one finds no answer
 	quick.facts().mu.Unlock()
 	if h, err := part().where(); err != nil || h.dir == "" {
 		t.Errorf("the second part: %+v %v; want an answer", h, err)
-	}
-	select {
-	case <-hung:
-		t.Fatal("the second part had its answer only when the git of the first one was ended")
-	default:
 	}
 	if err := <-hung; err == nil {
 		t.Error("the git that hung gave an answer")

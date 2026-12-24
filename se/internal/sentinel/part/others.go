@@ -4,7 +4,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"se/internal/atwork"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -18,7 +17,7 @@ import (
 // line for the log goes there beside the verdict, and the settings are those that were written last.
 type others struct {
 	sio.HubPort
-	top   string // the folder of the project
+	works func() bool // whether a program works for the project now
 	lines chan msg.Message
 	words func(msg.Message) ([]msg.Message, error) // the verdict on an ask by its words alone, with no git; nil: none
 	late  atomic.Int64                             // nobody asks the owner of the settings before this time, in Unix nanoseconds
@@ -33,9 +32,9 @@ const (
 	lateFor   = 5 * time.Second         // how long no verdict asks an owner that did not answer in time
 )
 
-// besideOthers gives the port p of the project at top as others, and its stop.
-func besideOthers(p sio.HubPort, top string) (*others, func()) {
-	o, done := &others{HubPort: p, top: top, lines: make(chan msg.Message, logRoom)}, make(chan struct{})
+// besideOthers gives the port p as others, and its stop; works says whether a program works for the project now.
+func besideOthers(p sio.HubPort, works func() bool) (*others, func()) {
+	o, done := &others{HubPort: p, works: works, lines: make(chan msg.Message, logRoom)}, make(chan struct{})
 	go func() {
 		for {
 			select {
@@ -68,7 +67,7 @@ func (o *others) Answer(name string, fn func(msg.Message) ([]msg.Message, error)
 				}
 				return out, err
 			case <-clock.Real{}.After(wait):
-				if atwork.In(o.top, 0) {
+				if o.works() {
 					if v := o.byWords(ask); v != nil {
 						return []msg.Message{v}, nil
 					}

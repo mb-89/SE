@@ -36,8 +36,9 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `checks/olds.go old: run.read` | the place is new | It is the strict side: a new place has the level of the rule. |
 | `checks/owner.go Begun: items.AskRecord[Result]` | the owner did not begin | se state and se findings show ? and "not known" then, and no number. |
 | `checks/owner.go askOwner: items.AskRecord[Result]` | the owner did not answer | The caller checks the files itself. |
-| `checks/owner.go history: o.x.VCS.Tip` | no commit came | The next look asks again. |
-| `checks/owner.go look: o.x.VCS.Tip` | no commit came | The next look asks again. |
+| `checks/owner.go history: o.x.VCS.DefaultBranch` | nobody pushed | The next look asks again. |
+| `checks/owner.go history: o.x.VCS.Tip, 2 times` | no commit came | The next look asks again. |
+| `checks/owner.go sight: t.x.VCS.Tip` | no commit came | The next look asks again. |
 | `checks/owner.go sum: o.x.Files.Read` | the file is gone | The file is due again, and its check says why it does not read. |
 | `checks/owner.go tell: Apply` | the owner said it | It is tried again with the next change. |
 | `checks/rules.go document: t.read` | the document names no such file | It is the strict side: the file has a finding. |
@@ -57,9 +58,8 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `items/index/query.go Query: run.Match` | the item does not match | The query was read before, and each item has the same fields. |
 | `items/index/values.go usesOf: x.valueAt` | the link shows no value | The rule itm-014 or itm-015 names the value and what stops it. |
 | `items/index/watch.go Fresh: src.Mark` | the index knows each change | The index reads the disk then, or tells it with the next change. |
-| `items/index/watch.go Watch: o.Reporter.Index` | the index knows each change | The index reads the disk then, or tells it with the next change. |
+| `items/index/watch.go unwatched: w.o.Reporter.Unwatched` | the finding is told | The next change or the next ask tells it. |
 | `items/index/watch.go flush: tree.Read` | the index knows each change | The index reads the disk then, or tells it with the next change. |
-| `items/index/watch.go opened: open` | nothing is watched | It is tried again after a wait, and each ask reads the disk meanwhile. |
 | `items/index/watch.go run: src.Close` | nothing wrong | It ends a watch. |
 | `land/byhand.go Beyond: g.DefaultBranch` | se push can do it | It is the strict side: the push by hand is refused. |
 | `land/byhand.go Beyond: g.Remotes` | se push can do it | It is the strict side: the push by hand is refused. |
@@ -103,6 +103,8 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `sentinel/look.go texts: f.List` | the file is not there | Only a file that is not there counts as that. SE cannot say whether an unreadable file changed, and says nothing here. Each command that reads the settings says why they do not read. |
 | `sentinel/look.go texts: f.Read` | the file is not there | Only a file that is not there counts as that. SE cannot say whether an unreadable file changed, and says nothing here. Each command that reads the settings says why they do not read. |
 | `sentinel/part/others.go besideOthers: p.Call` | nothing wrong | A line of the log is lost. A verdict does not wait for it. |
+| `sentinel/part/others.go byWords: host.Caught` | the words forbid nothing | The call says that nobody checked it. |
+| `sentinel/part/others.go byWords: o.words` | the words forbid nothing | The call says that nobody checked it. |
 | `sentinel/part/others.go look: o.Read` | the settings are those of before | The verdict reads the settings itself, and says so when it cannot. |
 | `sentinel/part/others.go look: settings.Look` | the settings are those of before | The verdict reads the settings itself, and says so when it cannot. |
 | `sentinel/part/part.go Judge: Read` | the project has no settings | SE's own rules hold. |
@@ -114,6 +116,7 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `sentinel/part/part.go Start: state.Flow` | nothing wrong | It warms the memory of Git. Each call asks again. |
 | `sentinel/part/part.go answered: p.Call` | SE can do the act | It is the strict side: the rule holds. |
 | `sentinel/part/part.go instead: at.Files.Rel` | nothing wrong | Only the hint of a refusal rests on it. |
+| `sentinel/part/part.go wordsOf: element` | the words forbid nothing | The same rules did not load for the sentinel then, and it does not start. |
 | `sentinel/part/sentinel.go Foreign: sentinel.New` | the call was checked | Only SE's own rules can fail here. They are in the program, and a test loads them. |
 | `sentinel/part/sentinel.go Sentinel: Get, 2 times` | release is the release branch | Settings that do not read have a finding of their own, and stop se push and se release. |
 | `sentinel/part/sentinel.go Sentinel: checks.Views` | nothing wrong | Git does not answer, so the commit fails too. |

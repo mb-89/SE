@@ -64,6 +64,9 @@ func remembers(mem *files.Memory, name string) func(host.Part) host.Part {
 	return func(p host.Part) host.Part {
 		return func(h host.Host) (func(), error) {
 			h.Memory = mem
+			if h.AtWork != nil {
+				h.AtWork(mem.AtWork().In)
+			}
 			h.Each(func(top string, _ sio.Hub) func() {
 				mu.Lock()
 				defer mu.Unlock()

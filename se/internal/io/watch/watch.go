@@ -34,6 +34,7 @@ type Fake struct {
 	out    chan sio.Change
 	closed bool
 	gone   atomic.Bool
+	blind  error
 }
 
 // NewFake gives a fake watcher.
@@ -68,6 +69,9 @@ func (f *Fake) Mark(n uint64) error {
 	if f.closed || f.gone.Load() {
 		return os.ErrClosed
 	}
+	if f.blind != nil {
+		f.out <- sio.Change{Lost: true, Err: f.blind}
+	}
 	f.out <- sio.Change{Mark: n}
 	return nil
 }
@@ -97,6 +101,14 @@ func (f *Fake) Lose(err error) {
 		err = errors.New("events lost")
 	}
 	f.send(sio.Change{Lost: true, Err: err})
+}
+
+// Blind makes the watcher follow a part of the tree only because of err, as at the system's limit of watches: each mark then
+// comes after a Lost. nil: it follows all again.
+func (f *Fake) Blind(err error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.blind = err
 }
 
 // report reports p unless the real watcher would skip it.

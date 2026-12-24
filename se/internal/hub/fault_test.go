@@ -5,7 +5,6 @@ import (
 	"testing"
 	"time"
 
-	"se/internal/atwork"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -17,6 +16,11 @@ import (
 // takeID is an ask of ids/take, which the instance agent calls and vc answers.
 func takeID() msg.Message {
 	return &msg.Request{Kind: "ids/take", Args: map[string]any{"prefix": "REQ"}, Actor: "agent", Session: "s-41"}
+}
+
+// getDoc is an ask of doc/get, which the instance agent calls and sedoc answers. Its contract gives no wait of its own.
+func getDoc() msg.Message {
+	return &msg.Request{Kind: "doc/get", Args: map[string]any{"path": "docs/a.md"}, Actor: "agent", Session: "s-41"}
 }
 
 // line is the answer of a responder that works.
@@ -145,7 +149,7 @@ func TestAStuckResponderIsTold(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for name, want := range map[string]time.Duration{"sentinel/check": 3 * time.Second, "ids/take": 30 * time.Second,
+	for name, want := range map[string]time.Duration{"sentinel/check": 3 * time.Second, "doc/get": 30 * time.Second,
 		"retro/run": 10*time.Minute + 30*time.Second} {
 		if got := stuckAfter(names[name]); got != want {
 			t.Errorf("%s is stuck after %s; want %s", name, got, want)
@@ -163,10 +167,10 @@ func TestAStuckResponderIsTold(t *testing.T) {
 	b, c, told := faultBus(t)
 	never := make(chan struct{})
 	defer close(never)
-	if _, err := portOf(t, b, "vc").Answer("ids/take", func(msg.Message) ([]msg.Message, error) { <-never; return nil, nil }); err != nil {
+	if _, err := portOf(t, b, "sedoc").Answer("doc/get", func(msg.Message) ([]msg.Message, error) { <-never; return nil, nil }); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := portOf(t, b, "agent").Call("ids/take", takeID()); err == nil {
+	if _, err := portOf(t, b, "agent").Call("doc/get", getDoc()); err == nil {
 		t.Error("a stuck responder answered")
 	}
 	waits(t, c)
@@ -178,8 +182,8 @@ func TestAStuckResponderIsTold(t *testing.T) {
 		}
 		c.Advance(30 * time.Second / pauses)
 	}
-	if f := fault(t, told); f.Name != "ids/take" || !f.Stuck {
-		t.Errorf("told %+v; want ids/take stuck", f)
+	if f := fault(t, told); f.Name != "doc/get" || !f.Stuck {
+		t.Errorf("told %+v; want doc/get stuck", f)
 	}
 }
 
@@ -223,7 +227,7 @@ func TestAPartThatWorksIsNotStuck(t *testing.T) {
 		}
 	}
 	t.Run("it works, and then not", func(t *testing.T) {
-		c, told, say := works(t, "ids/take", takeID(), "vc", "agent")
+		c, told, say := works(t, "doc/get", getDoc(), "sedoc", "agent")
 		next(t, c, stuckWait)
 		say <- true
 		if f := fault(t, told); !f.Slow || f.Stuck || !strings.Contains(f.Cause, "still works after 30s") {
@@ -238,7 +242,7 @@ func TestAPartThatWorksIsNotStuck(t *testing.T) {
 		}
 	})
 	t.Run("it works for ever", func(t *testing.T) {
-		c, told, say := works(t, "ids/take", takeID(), "vc", "agent")
+		c, told, say := works(t, "doc/get", getDoc(), "sedoc", "agent")
 		for i := range slowMost / stuckWait {
 			next(t, c, stuckWait)
 			if i < slowMost/stuckWait-1 { // it is not asked the last time
@@ -272,7 +276,7 @@ func TestTheHubAsksWhetherAPartWorks(t *testing.T) {
 	if is(module.HostName, h.top) {
 		t.Error("nothing runs, and the module host works")
 	}
-	ended := atwork.Program(h.top)
+	ended := h.work.Program(h.top)
 	if !is(module.HostName, h.top) || is(module.HostName, "/work/b") || is("other", h.top) {
 		t.Error("a program runs in one project of one component; the answers say something else")
 	}

@@ -101,13 +101,14 @@ func (k *keeper) start() *run {
 // no change falls between the two.
 func (k *keeper) open(r *run) (err error) {
 	var src sio.Watcher
+	var unopened error
 	defer func() {
 		if err != nil && src != nil {
 			_ = src.Close()
 		}
 	}()
 	if k.o.Open != nil {
-		src = opened(k.o.Open) // when it does not open, the watcher tries again
+		src, unopened = opened(k.o.Open) // when it does not open, the watcher tries again
 	}
 	x, _, err := Start(k.o.Options)
 	if err != nil {
@@ -116,7 +117,7 @@ func (k *keeper) open(r *run) (err error) {
 	srv := NewServer(x, k.o.Tree)
 	srv.rep = NewReporter(k.o.Port, k.o.Tree)
 	// The folder at the path now can be missing yet: Moved tries until one starts.
-	w, err := Watch(x, WatchOptions{KeepOptions: k.o, Source: src, Reporter: srv.rep, Moved: func() { k.retry(openWait, math.MaxInt) }})
+	w, err := Watch(x, WatchOptions{KeepOptions: k.o, Source: src, Unopened: unopened, Reporter: srv.rep, Moved: func() { k.retry(openWait, math.MaxInt) }})
 	if err != nil {
 		return err
 	}

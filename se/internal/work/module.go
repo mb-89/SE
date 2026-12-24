@@ -14,6 +14,7 @@ import (
 	"se/internal/api"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/module/host"
 	"se/internal/msg"
 	pstate "se/internal/state"
 	"se/internal/tally"
@@ -32,7 +33,15 @@ const (
 	notDerived   = "the step states are not derived yet: work/state holds none"
 	waitDerived  = "wait until the Work queue has read the repository, then ask again"
 	stepsUnknown = "the step definitions are not known: steps/resolved has no writer yet"
+	readsAgain   = "SE reads the step states again now, which takes longer than usual: this answer is from the last ones; ask again in a minute"
 	stepsNone    = "the process of the project defines no step: a file of process/ does not load"
+)
+
+// How long an ask of next/get waits for the states of now before it answers from the last ones. Both stay below the wait of
+// the contract. With no states yet the ask waits longer, for it has nothing to say before.
+const (
+	askWait   = 5 * time.Second
+	firstWait = 15 * time.Second
 )
 
 // Module is the Work queue's module on the hub (N3, N4). It writes work/state with WQ1.1's writer, now and after
@@ -49,20 +58,37 @@ type Module struct {
 	Behind func() (string, error)
 	// Merges knows whether se push has a commit of its own checked out; nil: it never has.
 	Merges Merges
+	// Clock times how long an ask waits for a reading (Now); nil: it waits until the reading ends.
+	Clock sio.Clock
 	// Base is the branch the push merges into the package; "" means main.
 	Base string
 
 	taking sync.Mutex // one takeQueue at a time: a late one must not write an older queue over a newer one
-	mu     sync.Mutex
-	saved  string         // the file that the queue comes from (Waiting.File)
-	queued time.Time      // when the queue that work/packages holds was read from GitHub; zero: none
-	counts map[string]any // the counts of the values as they came last; nil: none read yet
-	defs   []state.Step   // the step definitions of the last derivation
-	last   *state.States  // the states of the last derivation; nil: none yet
-	fault  *Fault         // why the last derivation failed; nil: it did not
-	past   readGit        // what is known of the history
-	at     tip            // the history that the last derivation read
-	late   atomic.Bool    // a derivation waits for the end of a se push
+	// The states are derived beside mu, for that reads the history and the tree, and can take long. Who holds turn derives.
+	turn chan struct{} // of size 1; made with mu held
+	next *reading      // the derivation that has not begun; nil: nobody waits for one
+
+	mu      sync.Mutex     // guards what follows, and turn and next; never held while the history is read
+	saved   string         // the file that the queue comes from (Waiting.File)
+	queued  time.Time      // when the queue that work/packages holds was read from GitHub; zero: none
+	counts  map[string]any // the counts of the values as they came last; nil: none read yet
+	derived                // what the last derivation gave
+	past    readGit        // what is known of the history; only who holds turn changes it, or reads its maps
+	late    atomic.Bool    // a derivation waits for the end of a se push
+}
+
+// derived is what one derivation gave.
+type derived struct {
+	defs  []state.Step  // the step definitions
+	last  *state.States // the states; nil: none yet
+	fault *Fault        // why the derivation failed; nil: it did not
+	at    tip           // the history that it read
+}
+
+// reading is one derivation of the step states, for all who asked for it before it began.
+type reading struct {
+	done chan struct{} // closed at its end; err is set then
+	err  error
 }
 
 // Merges says whether se push has a commit of its own checked out. It hears of each file that changes (state.Merges).
@@ -170,10 +196,10 @@ func (m *Module) takeQueue() {
 // The watch does not bring this Q when work/packages holds the same as before.
 func (m *Module) setQ(q any, w Waiting) {
 	m.saved, m.queued = w.File, w.Read
-	if m.counts != nil { // else refresh reads them
+	if m.counts != nil { // else write reads them
 		m.counts["Q"] = q
 	}
-	_ = m.refresh(false)
+	_ = m.write()
 }
 
 // count writes work/state with the counts of v, a counted value that changed. It reads no other counted value again.
@@ -188,7 +214,7 @@ func (m *Module) count(v sio.Value) {
 		return // the first refresh reads each value
 	}
 	maps.Copy(m.counts, c)
-	_ = m.refresh(false)
+	_ = m.write()
 }
 
 // touched says whether the files of v, a write of items/changed, can change the state of a step: one of them is owned
@@ -214,15 +240,57 @@ func (m *Module) moved() bool {
 }
 
 // Refresh writes work/state. With derive, it first derives the step states again from steps/resolved, the log and
-// the files (state.Read over vc/read); else it keeps the states of the last derivation.
+// the files (state.Read over vc/read); else it keeps the states of the last derivation. One derivation runs at a time, and those
+// who ask during it share the next one: each gets the states of a reading that began after its call.
 func (m *Module) Refresh(derive bool) error {
+	if !derive || m.foreign() { // a foreign project: SE keeps no state there, so it derives none (WQ1.6)
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		return m.write()
+	}
+	m.mu.Lock()
+	if m.next == nil {
+		m.next = &reading{done: make(chan struct{})}
+	}
+	r, turn := m.next, m.turns()
+	m.mu.Unlock()
+	select {
+	case <-r.done:
+		return r.err
+	case turn <- struct{}{}:
+	}
+	defer func() { <-turn }()
+	select {
+	case <-r.done: // another one that waited for the same reading did it
+		return r.err
+	default:
+	}
+	defer close(r.done)
+	r.err = errors.New("the step states were not read to the end") // for the others, should the reading panic
+	m.mu.Lock()
+	m.next = nil
+	m.mu.Unlock()
+	d, err := m.derive()
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return m.refresh(derive)
+	m.derived = d
+	if err == nil {
+		err = m.write()
+	}
+	r.err = err
+	return err
 }
 
-// refresh is Refresh with the lock held.
-func (m *Module) refresh(derive bool) error {
+// turns gives the channel of the turn. The caller holds the lock.
+func (m *Module) turns() chan struct{} {
+	if m.turn == nil {
+		m.turn = make(chan struct{}, 1)
+	}
+	return m.turn
+}
+
+// write writes work/state with the states of the last derivation. The caller holds the lock.
+func (m *Module) write() error {
 	if m.counts == nil {
 		c, err := tally.ReadCounts(m.Port)
 		if err != nil {
@@ -231,16 +299,11 @@ func (m *Module) refresh(derive bool) error {
 		m.counts = c
 	}
 	w := state.Writer{Port: m.Port, Counts: m.counts, Queued: m.queued}
-	if m.foreign() { // a foreign project: SE keeps no state there, so it derives none (WQ1.6)
+	if m.foreign() {
 		m.last, m.fault = nil, nil
 		w.Foreign = cmp.Or(m.Folder, "this repository")
 		_, err := w.Write()
 		return err
-	}
-	if derive {
-		if err := m.derive(); err != nil {
-			return err
-		}
 	}
 	w.Project, w.Flow = m.project(), m.flow()
 	var err error
@@ -291,7 +354,7 @@ func (h HubGit) tip() (tip, error) {
 }
 
 // history gives version control at the head commit. Of the log it keeps the checkpoints. When the head commit goes on from
-// the last one, only the commits after that one are read. The caller holds the lock.
+// the last one, only the commits after that one are read. The caller holds the turn.
 func (m *Module) history() (readGit, error) {
 	g := HubGit{m.Port}
 	at, err := g.tip()
@@ -307,7 +370,9 @@ func (m *Module) history() (readGit, error) {
 			return readGit{}, err
 		}
 	}
+	m.mu.Lock()
 	m.past = now
+	m.mu.Unlock()
 	return now, nil
 }
 
@@ -372,29 +437,29 @@ func (g readGit) Changed(base string) ([]string, error) {
 	return ps, err
 }
 
-// derive sets the private state: the states, or the fault that stopped the derivation.
-func (m *Module) derive() error {
-	m.defs, m.last, m.fault = nil, nil, nil
+// derive gives the states, or the fault that stopped the derivation. The caller holds the turn, and not the lock.
+func (m *Module) derive() (d derived, err error) {
+	d.at = m.at // only a derivation changes it
 	steps, _, err := m.steps()
 	if err != nil || len(steps) == 0 {
-		return err
+		return d, err
 	}
-	m.defs = steps
+	d.defs = steps
 	g, err := m.history()
 	if err != nil {
-		m.fault = &Fault{Cause: "version control did not answer: " + err.Error(),
+		d.fault = &Fault{Cause: "version control did not answer: " + err.Error(),
 			Remedy: "check that the Version control element runs, then ask again"}
-		return nil
+		return d, nil
 	}
-	m.at = g.tip
+	d.at = g.tip
 	st, err := state.Read(steps, g, m.Files)
 	if err != nil {
-		m.fault = &Fault{Cause: "the step states could not be derived: " + err.Error(),
+		d.fault = &Fault{Cause: "the step states could not be derived: " + err.Error(),
 			Remedy: "fix the cause, then ask again"}
-		return nil
+		return d, nil
 	}
-	m.last = &st
-	return nil
+	d.last = &st
+	return d, nil
 }
 
 // steps reads steps/resolved: the static definitions of the steps (PS1.1). known is false while no writer wrote it.
@@ -421,9 +486,42 @@ func (m *Module) Raw(ask []byte) ([]msg.Message, error) {
 	return m.Ask(a)
 }
 
+// Now answers one ask of next/get from the tree of now: the news of an edit or a commit of a moment ago may be on its way.
+// When the reading of the states takes longer than askWait, it goes on, and the answer is from the last states and says so.
+func (m *Module) Now(ask msg.Message) ([]msg.Message, error) {
+	read := make(chan struct{})
+	go func() {
+		defer close(read)
+		if err := host.Caught(func() { _ = m.Refresh(true) }); err != nil { // its panic is of this ask, and must not end the program
+			m.mu.Lock()
+			defer m.mu.Unlock()
+			m.fault = &Fault{Cause: "the step states could not be derived: " + err.Error(), Remedy: "ask again; when it comes again, tell it with se note"}
+		}
+	}()
+	if m.Clock == nil {
+		<-read
+		return m.Ask(ask)
+	}
+	m.mu.Lock()
+	wait := askWait
+	if m.last == nil && m.fault == nil {
+		wait = firstWait
+	}
+	m.mu.Unlock()
+	select {
+	case <-read:
+		return m.Ask(ask)
+	case <-m.Clock.After(wait):
+		return m.ask(ask, true)
+	}
+}
+
 // Ask answers one ask of next/get (N3). It reads steps/resolved and the states of the last derivation (work/state
 // when this module derived none), and writes nothing. An ask outside assume (args: {}) is refused.
-func (m *Module) Ask(ask msg.Message) ([]msg.Message, error) {
+func (m *Module) Ask(ask msg.Message) ([]msg.Message, error) { return m.ask(ask, false) }
+
+// ask is Ask; again says that the states are being read again.
+func (m *Module) ask(ask msg.Message, again bool) ([]msg.Message, error) {
 	req, ok := ask.(*msg.Request)
 	if !ok || req.Kind != NextName {
 		return nil, msg.Refuse(errid.MsgType, "the ask is not a request of next/get",
@@ -437,7 +535,7 @@ func (m *Module) Ask(ask msg.Message) ([]msg.Message, error) {
 	if err != nil {
 		return nil, err
 	}
-	a.Flow = a.Foreign == "" && m.flow()
+	a.Again, a.Flow = again, a.Foreign == "" && m.flow()
 	if a.Foreign == "" && !a.Flow {
 		a.Handover = m.handover()
 		if m.Behind != nil {
@@ -593,10 +691,8 @@ func (m *Module) handover() string {
 	if head == "" {
 		return HandoverPath
 	}
-	m.mu.Lock()
-	g, err := m.history()
-	m.mu.Unlock()
-	if err != nil {
+	g, ok := m.known()
+	if !ok {
 		return ""
 	}
 	if g.head == head {
@@ -617,6 +713,23 @@ func (m *Module) handover() string {
 		return ""
 	}
 	return HandoverPath
+}
+
+// known gives the history of now, or the last one while a derivation reads: an answer does not wait for it. ok is false when
+// none was read.
+func (m *Module) known() (g readGit, ok bool) {
+	m.mu.Lock()
+	turn := m.turns()
+	g = m.past
+	m.mu.Unlock()
+	select {
+	case turn <- struct{}{}:
+		defer func() { <-turn }()
+		g, err := m.history()
+		return g, err == nil
+	default:
+		return g, g.between != nil
+	}
 }
 
 // noteHead gives the head: line of the note's front matter, or "".

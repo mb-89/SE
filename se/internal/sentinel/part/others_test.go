@@ -6,7 +6,6 @@ import (
 	"testing/synctest"
 	"time"
 
-	"se/internal/atwork"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -62,7 +61,7 @@ func TestTheSettingsStayWhileTheirOwnerIsAway(t *testing.T) {
 func TestAPartThatHangsHoldsNoVerdict(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		a := &away{hung: make(chan struct{}), from: 1}
-		o, stop := besideOthers(a, "")
+		o, stop := besideOthers(a, func() bool { return false })
 		c := clock.Real{}
 		from := c.Now()
 		for range logRoom + 10 {
@@ -92,17 +91,14 @@ func TestAVerdictThatWaitsForGitSaysSo(t *testing.T) {
 	for what, git := range map[string]bool{"git works": true, "the text takes the time": false} {
 		t.Run(what, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
-				a, top := &away{}, t.TempDir()
-				o, stop := besideOthers(a, top)
+				a := &away{}
+				o, stop := besideOthers(a, func() bool { return git })
 				defer stop()
 				o.words = func(ask msg.Message) ([]msg.Message, error) {
 					return []msg.Message{&msg.Verdict{Allow: ask.(*msg.Action).Tool != "forbidden"}}, nil
 				}
 				looked := false
 				if _, err := o.Answer(sentinel.Name, func(msg.Message) ([]msg.Message, error) {
-					if git {
-						defer atwork.Program(top)()
-					}
 					clock.Real{}.Sleep(time.Minute)
 					looked = true
 					return []msg.Message{&msg.Verdict{Allow: true}}, nil
@@ -138,7 +134,7 @@ func TestAVerdictThatWaitsForGitSaysSo(t *testing.T) {
 // A verdict that breaks ends the one ask, not the program of the sentinel.
 func TestAVerdictThatBreaksReachesTheHub(t *testing.T) {
 	a := &away{}
-	o, stop := besideOthers(a, "")
+	o, stop := besideOthers(a, func() bool { return false })
 	defer stop()
 	if _, err := o.Answer(sentinel.Name, func(msg.Message) ([]msg.Message, error) { panic("planted") }); err != nil {
 		t.Fatal(err)
@@ -161,7 +157,7 @@ func TestTheWordsOfACallCountWithNoGit(t *testing.T) {
 		t.Fatal(err)
 	}
 	env := map[string]string{"HOME": "/home/of-no-one"}
-	o := &others{HubPort: p, top: top}
+	o := &others{HubPort: p}
 	check := wordsOf(sio.IO{Files: world.Disk(nil, env, top), Env: env}, o, nil)
 	for line, want := range map[string]string{
 		"git push -f origin main":                    "git.force-push",

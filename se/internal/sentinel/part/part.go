@@ -47,7 +47,7 @@ func Start(mem *files.Memory, env map[string]string, top string, h sio.Hub, ms [
 	x.VCS = g
 	x = gate.For(sentinel.ModuleName, x)
 	go state.Flow(x.VCS) // a push needs what it asks, and a tool call waits 1.8 s: git tells it before
-	o, quiet := besideOthers(p, top)
+	o, quiet := besideOthers(p, func() bool { return mem.AtWork().In(top, 0) })
 	e, err := Sentinel(o, ms, func(cwd string) (sio.IO, func()) {
 		y := x
 		y.Dir = cwd
@@ -59,7 +59,7 @@ func Start(mem *files.Memory, env map[string]string, top string, h sio.Hub, ms [
 	}
 	o.words = wordsOf(x, o, ms)
 	tests := x // what se test needs to say whether it can run the tests here
-	tests.VCS, tests.Programs = world.Git(mem, top), programs.Real{Dir: top}
+	tests.VCS, tests.Programs = world.Git(mem, top), programs.Real{Dir: top, Work: mem.AtWork()}
 	tests = gate.For(sentinel.ModuleName, tests)
 	stop, err := e.WithSettings(o.look).
 		Unless(func(s sentinel.Step, at sentinel.Place) string {

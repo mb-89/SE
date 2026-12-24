@@ -48,10 +48,6 @@ type ask struct {
 	err  error
 }
 
-// patience is how long a part waits for the answer that another part asks git for. Then it asks by itself: a git that
-// hangs costs the others this time, and no more.
-const patience = 3 * time.Second
-
 // facts gives what this process knows of the repository of r: with a Memory, one for each Real of the same folder.
 func (r *Real) facts() *facts {
 	r.once.Do(func() {
@@ -86,26 +82,29 @@ func (r *Real) place() string {
 	return placeMark + strings.Join(append([]string{r.Dir}, r.Env...), "\x00")
 }
 
-// shared gives the answer of fn to the question what. While another part asks the same, it takes that answer. An error is
-// not shared: each asks git by itself then, and so does one that waited for longer than patience, or that is in a hurry.
+// shared gives the answer of fn to the question what. While another part asks the same, it waits for that answer, as long as that
+// git runs: a git that is slow is not dead, and a second one beside it makes both slower. One that hangs is ended by its own limit
+// (limitOf). An error is not shared at first, for the limit of the other part can be shorter: one of those who waited asks anew, for all of
+// them. A git that did not end in time twice is late for them too, and any other error each hears from its own git. One that is in a hurry
+// waits for nobody.
 func shared[T any](r *Real, what string, fn func() (T, error)) (T, error) {
 	f := r.facts()
 	f.mu.Lock()
-	if other := f.asks[what]; other != nil {
+	for waited := 0; f.asks[what] != nil; waited++ {
+		other := f.asks[what]
 		f.mu.Unlock()
 		if r.Hurry {
 			return fn()
 		}
-		late := time.NewTimer(patience)
-		defer late.Stop()
-		select {
-		case <-other.done:
-			if said, ok := other.said.(T); ok && other.err == nil {
-				return said, nil
-			}
-		case <-late.C:
+		<-other.done
+		said, ok := other.said.(T)
+		if ok && other.err == nil || waited == 1 && errors.Is(other.err, ErrLate) {
+			return said, other.err
 		}
-		return fn()
+		if waited == 1 {
+			return fn()
+		}
+		f.mu.Lock()
 	}
 	mine := &ask{done: make(chan struct{}), err: errAsk}
 	f.asks[what] = mine
@@ -216,8 +215,8 @@ type looking struct {
 }
 
 // look gives how the working tree is now. A look that began before the call can miss an edit of just before it. So who
-// comes while one runs waits for the next one, and all who wait share that one: ten at the same time cost two starts. Who
-// waited for longer than patience looks by itself. Where a watcher follows the tree, the last look counts as long as nothing changed.
+// comes while one runs waits for the next one, however long it takes, and all who wait share that one: ten at the same time cost two
+// starts. Where a watcher follows the tree, the last look counts as long as nothing changed.
 func (r *Real) look(index string) (tree, error) {
 	f, what := r.facts(), strings.Join(append([]string{index}, r.Local...), "\x00")
 	alone := func() (tree, error) {
@@ -248,14 +247,9 @@ func (r *Real) look(index string) (tree, error) {
 	if l.runs != nil && l.next != nil {
 		mine := l.next
 		f.mu.Unlock()
-		late := time.NewTimer(2 * patience)
-		defer late.Stop()
-		select {
-		case <-mine.done:
-			if t, ok := mine.said.(tree); ok && mine.err == nil {
-				return t.clone(), nil
-			}
-		case <-late.C:
+		<-mine.done
+		if t, ok := mine.said.(tree); ok && (mine.err == nil || errors.Is(mine.err, ErrLate)) {
+			return t.clone(), mine.err
 		}
 		return alone()
 	}
@@ -265,12 +259,7 @@ func (r *Real) look(index string) (tree, error) {
 		l.next = mine
 		runs := l.runs
 		f.mu.Unlock()
-		late := time.NewTimer(patience)
-		select {
-		case <-runs:
-		case <-late.C:
-		}
-		late.Stop()
+		<-runs
 		f.mu.Lock()
 		l.next = nil // who comes from here on may have seen an edit that this look misses
 	}
@@ -279,21 +268,24 @@ func (r *Real) look(index string) (tree, error) {
 	f.mu.Unlock()
 	t, ok := tree{}, false
 	var err error
+	defer func() { // also after a panic: the others wait for nothing else
+		f.mu.Lock()
+		if l.runs == runs { // else one that came between two looks took the place
+			l.runs = nil
+		}
+		f.mu.Unlock()
+		close(runs)
+		if mine != nil {
+			mine.said, mine.err = t.clone(), err
+			close(mine.done)
+		}
+	}()
 	if mine != nil { // it waited for a look: often that one is good for it
 		t, ok = r.again(index, what)
 	}
 	if !ok {
+		err = errAsk
 		t, err = alone()
-	}
-	f.mu.Lock()
-	if l.runs == runs { // else a look that did not wait took the place
-		l.runs = nil
-	}
-	f.mu.Unlock()
-	close(runs)
-	if mine != nil {
-		mine.said, mine.err = t.clone(), err
-		close(mine.done)
 	}
 	return t, err
 }

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	sio "se/internal/io"
 	"se/internal/io/files"
@@ -304,6 +305,81 @@ func TestASecondTakeReadsNoTree(t *testing.T) {
 	w.Rand = first(append(body("AAAAA"), body("CCCCC")...)...)
 	if ids := take(); ids[0] != "RSK-CCCCC" {
 		t.Errorf("after a commit on another branch the take gave %v; want RSK-CCCCC", ids)
+	}
+}
+
+// heldGit is a Git whose first read of a tree tells that it began, and waits until it may end.
+type heldGit struct {
+	sio.VersionControl
+	hold func()
+}
+
+func (g heldGit) Files(ref string) ([]string, error) {
+	g.hold()
+	return g.VersionControl.Files(ref)
+}
+
+// A take reads the branches of its project, and asks the item index, with no lock that a take of another project needs. A
+// take that comes meanwhile gets its IDs at once, and never one that the first one drew.
+func TestASlowProjectHoldsNoOther(t *testing.T) {
+	for _, at := range []string{"branches", "index"} {
+		t.Run(at, func(t *testing.T) {
+			slow, _, _ := idSpace(t)
+			quick, _, _ := idSpace(t)
+			quick.IDs = slow.IDs
+			began, end := make(chan struct{}), make(chan struct{})
+			hold := sync.OnceFunc(func() { close(began); <-end })
+			if at == "branches" {
+				slow.VCS = heldGit{slow.VCS, hold}
+			} else {
+				used := slow.Used
+				slow.Used = func(prefix string, ids []string) ([]string, int, error) { hold(); return used(prefix, ids) }
+			}
+			slow.Rand = first(append(body("AAAAA"), body("BBBBB")...)...)
+			quick.Rand = first(append(body("AAAAA"), body("CCCCC")...)...)
+			type got struct {
+				ids []string
+				err error
+			}
+			take := func(w Workspace) <-chan got {
+				out := make(chan got, 1)
+				go func() { ids, err := Take(w, "REQ", 1, ""); out <- got{ids, err} }()
+				return out
+			}
+			one := take(slow)
+			<-began
+			two := take(quick)
+			var b got
+			select {
+			case b = <-two:
+				close(end)
+			case <-time.After(5 * time.Second): // a hang guard only
+				t.Error("the take of the other project waits for the slow one")
+				close(end)
+				b = <-two
+			}
+			a := <-one
+			if a.err != nil || b.err != nil || len(a.ids) != 1 || len(b.ids) != 1 || a.ids[0] == b.ids[0] {
+				t.Errorf("the takes gave %v and %v; want two IDs", a, b)
+			}
+		})
+	}
+}
+
+// Two takes of one project that name one new prefix at once add it once, and both get IDs.
+func TestTwoTakersOfANewPrefix(t *testing.T) {
+	w, _, tree := idSpace(t)
+	var wg sync.WaitGroup
+	for range 8 {
+		wg.Go(func() {
+			if _, err := Take(w, "XYZ", 1, "a test bench"); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+	if n := strings.Count(readFile(t, tree, "se.yaml"), "XYZ"); n != 1 {
+		t.Errorf("se.yaml names the prefix %d times", n)
 	}
 }
 

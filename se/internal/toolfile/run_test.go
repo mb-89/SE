@@ -11,10 +11,12 @@ import (
 	"sync"
 	"testing"
 	"testing/fstest"
+	"testing/synctest"
 	"time"
 
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/msg"
 	"se/internal/testkit/hubkit"
@@ -356,4 +358,65 @@ func TestTheProjectFileIsReadOnce(t *testing.T) {
 	if d.reads != 1 || !elements(h)["greeter"] {
 		t.Errorf("%d reads of se.yaml, and the tools of %v; want one read and the tool greeter", d.reads, elements(h))
 	}
+}
+
+// bubble is the clock of a synctest bubble: the time there is fake.
+var bubble clock.Real
+
+// timed is a process that takes some time for each line, and ends one that goes over its limit.
+type timed struct {
+	sio.Lines
+	turn   chan struct{} // holds a word while it works
+	limits []time.Duration
+}
+
+func (l *timed) Ask(line []byte, limit time.Duration) ([]byte, error) {
+	begin := bubble.Now()
+	l.turn <- struct{}{}
+	defer func() { <-l.turn }()
+	l.limits = append(l.limits, limit-bubble.Now().Sub(begin))
+	d, _ := time.ParseDuration(string(line))
+	time.Sleep(d)
+	return line, nil
+}
+
+// A command that has to wait for its turn does not lose the time of its own to the one that runs: after a few seconds behind the
+// same command it hears which one that is, and did nothing. While the commands before it come and go, it waits.
+func TestACommandWaitsForItsTurn(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		l := &timed{turn: make(chan struct{}, 1)}
+		p := &proc{Lines: l}
+		done := make(chan time.Duration, 1)
+		begin := bubble.Now()
+		go func() { _, _ = p.ask("round", []byte("9m")); done <- bubble.Now().Sub(begin) }()
+		synctest.Wait()
+		_, err := p.ask("look", []byte("1s"))
+		var busy *busy
+		if !errors.As(err, &busy) || busy.with != "round" || bubble.Now().Sub(begin) != turnWait {
+			t.Errorf("behind a long command: %v after %s; want busy with round after %s", err, bubble.Now().Sub(begin), turnWait)
+		}
+		if d := <-done; d != 9*time.Minute {
+			t.Errorf("the long command ended after %s", d)
+		}
+		var wg sync.WaitGroup
+		for range 5 {
+			wg.Go(func() {
+				if _, err := p.ask("look", []byte("4s")); err != nil {
+					t.Errorf("behind short commands: %v", err)
+				}
+			})
+		}
+		wg.Wait()
+		for _, d := range l.limits {
+			if d != callLimit {
+				t.Errorf("a command had %s of its own; want %s", d, callLimit)
+			}
+		}
+	})
+}
+
+// A command of a tool that is at work is refused with the name of the other one, and the other one gets its answer.
+func TestABusyToolSaysWithWhat(t *testing.T) {
+	x := &project{}
+	refusal(t, x.failed(&Tool{Entry: Entry{Name: "flow"}}, "look", &busy{"round"}), errid.ToolfileBusy, "flow look did not run", "flow round")
 }
