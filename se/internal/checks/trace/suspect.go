@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 
 	"se/internal/api"
@@ -419,7 +420,7 @@ func lookLines(ls []Look, shown int) []string {
 
 func place(f store.Finding) string {
 	if f.Line > 0 {
-		return f.Path + ":" + Itoa(f.Line)
+		return f.Path + ":" + strconv.Itoa(f.Line)
 	}
 	return f.Path
 }

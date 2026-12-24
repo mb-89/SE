@@ -71,35 +71,25 @@ func Duplicates(gomod []byte) []msg.Finding {
 	return out
 }
 
+// requires is each requirement of a go.mod: the lines of a block, or the one line.
+var requires = regexp.MustCompile(`(?ms)^require \((.*?)^\)|^require ([^(\n]+)`)
+
 // directs gives the modules go.mod requires without "// indirect", in file order.
-func directs(gomod []byte) []string {
-	var out []string
-	inBlock := false
-	for _, l := range strings.Split(string(gomod), "\n") {
-		l = strings.TrimSpace(l)
-		switch {
-		case l == "require (":
-			inBlock = true
-			continue
-		case inBlock && l == ")":
-			inBlock = false
-			continue
-		}
-		if !inBlock {
-			rest, ok := strings.CutPrefix(l, "require ")
-			if !ok || strings.HasPrefix(rest, "(") {
-				continue
+func directs(gomod []byte) (out []string) {
+	for _, m := range requires.FindAllSubmatch(gomod, -1) {
+		for l := range strings.Lines(string(m[1]) + string(m[2])) {
+			if f, indirect := requirement(l); len(f) > 1 && !indirect {
+				out = append(out, f[0])
 			}
-			l = rest
 		}
-		code, comment, _ := strings.Cut(l, "//")
-		f := strings.Fields(code)
-		if len(f) < 2 || strings.HasPrefix(strings.TrimSpace(comment), "indirect") {
-			continue
-		}
-		out = append(out, f[0])
 	}
 	return out
+}
+
+// requirement gives the words of one line of a go.mod, and whether the line is marked "// indirect".
+func requirement(l string) (words []string, indirect bool) {
+	code, comment, _ := strings.Cut(l, "//")
+	return strings.Fields(code), strings.HasPrefix(strings.TrimSpace(comment), "indirect")
 }
 
 // change is what go mod tidy does to the requirement of one module.
@@ -147,8 +137,7 @@ func changes(diff string) []change {
 		if strings.HasPrefix(l, "---") || strings.HasPrefix(l, "+++") || len(l) < 2 || (l[0] != '-' && l[0] != '+') {
 			continue
 		}
-		code, comment, _ := strings.Cut(l[1:], "//")
-		f := strings.Fields(code)
+		f, ind := requirement(l[1:])
 		if len(f) < 2 {
 			continue // a line of go, module, a bracket
 		}
@@ -161,7 +150,6 @@ func changes(diff string) []change {
 			by[f[0]] = c
 			order = append(order, f[0])
 		}
-		ind := strings.HasPrefix(strings.TrimSpace(comment), "indirect")
 		if l[0] == '-' {
 			c.gone = true
 			if !c.added {

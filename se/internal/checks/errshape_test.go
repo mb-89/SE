@@ -1,11 +1,11 @@
 package checks
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 
 	"se/internal/checks/store"
-	"se/internal/checks/trace"
 	"se/internal/resolve"
 )
 
@@ -92,10 +92,10 @@ func TestErrShapeFollowsItsIDs(t *testing.T) {
 func TestGroupedTellsTheErrors(t *testing.T) {
 	var fs []store.Finding
 	for i := range maxListed + 1 {
-		fs = append(fs, store.Finding{Rule: ErrRule, Severity: "warning", Path: "a" + trace.Itoa(i) + ".go"})
+		fs = append(fs, store.Finding{Rule: ErrRule, Severity: "warning", Path: "a" + strconv.Itoa(i) + ".go"})
 	}
 	got := grouped(append(fs, store.Finding{Rule: ErrRule, Severity: "error", Path: "b.go"}))
-	if !strings.Contains(got, trace.Itoa(maxListed+1)+" chk-023 warning") || !strings.Contains(got, "1 chk-023 error") {
+	if !strings.Contains(got, strconv.Itoa(maxListed+1)+" chk-023 warning") || !strings.Contains(got, "1 chk-023 error") {
 		t.Errorf("%s", got)
 	}
 }

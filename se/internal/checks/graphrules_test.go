@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -29,7 +30,7 @@ func graphOf(fs map[string]string) *trace.Graph {
 func foundBy(fs []store.Finding) string {
 	var out []string
 	for _, f := range fs {
-		out = append(out, f.Path+":"+trace.Itoa(f.Line)+" "+f.Cause)
+		out = append(out, f.Path+":"+strconv.Itoa(f.Line)+" "+f.Cause)
 	}
 	return strings.Join(out, "; ")
 }
@@ -169,8 +170,8 @@ func TestEachUnknownIDIsNamed(t *testing.T) {
 		{"R1, C01.u7", ""},
 		{"R1, the pump", ""},
 	} {
-		p := "design/D" + trace.Itoa(i+1) + ".md"
-		seed[p] = "---\nid: D" + trace.Itoa(i+1) + "\nkind: element\nserves: [" + c.serves + "]\n---\n"
+		p := "design/D" + strconv.Itoa(i+1) + ".md"
+		seed[p] = "---\nid: D" + strconv.Itoa(i+1) + "\nkind: element\nserves: [" + c.serves + "]\n---\n"
 		x := ruleWorld(t, seed)
 		want := c.want
 		if want != "" {

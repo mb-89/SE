@@ -47,7 +47,7 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `checks/run.go same: t.X.Files.Read` | nothing wrong | It looks at the past, where another file can have had the ID. |
 | `checks/run.go serves: t.Read` | no code serves the use | It is the strict side: the use has a finding. |
 | `checks/trace/suspect.go ExitsRed: Get` | tests.exit is on | It is the strict side: a red run gives a red exit. |
-| `checks/trace/traces.go backlogIn: f.Read` | it is a folder | The list of the folder fails then, and that error is told. |
+| `checks/trace/traces.go Backlog: f.Read` | it is a folder | The list of the folder fails then, and that error is told. |
 | `items/fields.go newUnion: p.Watch` | the levels are those of before | The next change of an item or a level writes them again. |
 | `items/fields.go newUnion: r.write` | the levels are those of before | The next change of an item or a level writes them again. |
 | `items/fields.go write: r.port.Read` | the levels are those of before | The next change of an item or a level writes them again. |

@@ -61,14 +61,12 @@ type Look struct {
 // textHash is the short hash of a text, as the trailer names it.
 func textHash(text string) string { return HashOf(Plain(text))[:12] }
 
-func Itoa(n int) string { return strconv.Itoa(n) }
-
 // Counted gives a number with the word for one or for more: "1 look", "3 looks".
 func Counted(n int, one, more string) string {
 	if n == 1 {
 		return "1 " + one
 	}
-	return Itoa(n) + " " + more
+	return strconv.Itoa(n) + " " + more
 }
 
 // AtMost gives the first most of all, and a last one that counts the rest in the words rest: "%d more".
@@ -771,7 +769,7 @@ func fitsArgs(args []string) (parts []fitsPart, no *cli.Answer) {
 			if err != nil || n < 1 {
 				return refuse(errid.CliUsage, fmt.Sprintf("%q is no number of an issue", value), "se fits "+quoted(p.names[0])+" --issue <number>")
 			}
-			p.issue = Itoa(n)
+			p.issue = strconv.Itoa(n)
 		}
 		parts, p = append(parts, p), fitsPart{}
 	}

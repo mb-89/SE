@@ -58,36 +58,28 @@ func Clipped(x sio.IO) (ids []string, cut func(p string, b []byte) (out []byte, 
 
 // Backlog gives the items in the backlog that the Markdown files below the folders dirs hold: the front matter of each names
 // its id, its title and the reason. A missing folder holds none.
-func Backlog(f sio.Files, dirs []string) ([]state.Item, error) {
-	var out []state.Item
-	for _, d := range dirs {
-		got, err := backlogIn(f, strings.TrimSuffix(d, "/"))
+func Backlog(f sio.Files, dirs []string) (out []state.Item, err error) {
+	for _, p := range dirs {
+		p = strings.TrimSuffix(p, "/")
+		if b, err := f.Read(p); err == nil {
+			if keys, _ := wstate.FrontMatter(b); strings.HasSuffix(p, ".md") && keys["id"] != "" && keys["state"] == "backlogged" {
+				out = append(out, state.Item{ID: keys["id"], Path: p, Title: keys["title"], Reason: keys["reason"]})
+			}
+			continue
+		}
+		names, err := f.List(p)
+		if err != nil && !errors.Is(err, sio.ErrNotFound) {
+			return nil, err
+		}
+		below := make([]string, len(names))
+		for i, n := range names {
+			below[i] = p + "/" + n
+		}
+		is, err := Backlog(f, below)
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, got...)
+		out = append(out, is...)
 	}
 	return out, nil
-}
-
-func backlogIn(f sio.Files, p string) ([]state.Item, error) {
-	if b, err := f.Read(p); err == nil {
-		keys, _ := wstate.FrontMatter(b)
-		if !strings.HasSuffix(p, ".md") || keys["id"] == "" || keys["state"] != "backlogged" {
-			return nil, nil
-		}
-		return []state.Item{{ID: keys["id"], Path: p, Title: keys["title"], Reason: keys["reason"]}}, nil
-	}
-	names, err := f.List(p)
-	if errors.Is(err, sio.ErrNotFound) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	dirs := make([]string, len(names))
-	for i, n := range names {
-		dirs[i] = p + "/" + n
-	}
-	return Backlog(f, dirs)
 }

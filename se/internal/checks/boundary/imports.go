@@ -115,7 +115,10 @@ func breaks(fset *token.FileSet, f *ast.File, p, module string) []hit {
 	if support || strings.HasPrefix(p, DoorFolder) {
 		return out
 	}
-	main := f.Name.Name == "main"
+	main, wires := f.Name.Name == "main", ""
+	if main {
+		wires = "a main only wires doors; "
+	}
 	names := map[string]string{} // local name -> import path, for the packages whose uses count
 	for _, im := range f.Imports {
 		ip, _ := strconv.Unquote(im.Path.Value)
@@ -123,8 +126,7 @@ func breaks(fset *token.FileSet, f *ast.File, p, module string) []hit {
 		if im.Name != nil {
 			local = im.Name.Name
 		}
-		_, wires := wiring()[ip]
-		if ip == "time" || (main && wires) {
+		if ip == "time" || main && wiring()[ip] != nil {
 			if local == "." || local == "_" {
 				out = append(out, hit{line(im), p + " imports " + strconv.Quote(ip) + " as " + local +
 					", which hides its uses", "the uses of " + ip + " are named, so the check sees them",
@@ -135,12 +137,8 @@ func breaks(fset *token.FileSet, f *ast.File, p, module string) []hit {
 			continue
 		}
 		if what, door, ok := outside(ip); ok {
-			exp := "only a door in se/" + DoorFolder + " reaches the outside world (DEC-U63, AT1.5)"
-			if main {
-				exp = "a main only wires doors; " + exp
-			}
-			out = append(out, hit{line(im), p + " imports " + strconv.Quote(ip) + " and so reaches " + what, exp,
-				"use " + door})
+			out = append(out, hit{line(im), p + " imports " + strconv.Quote(ip) + " and so reaches " + what,
+				wires + "only a door in se/" + DoorFolder + " reaches the outside world (DEC-U63, AT1.5)", "use " + door})
 		}
 	}
 	ast.Inspect(f, func(n ast.Node) bool {
@@ -156,12 +154,8 @@ func breaks(fset *token.FileSet, f *ast.File, p, module string) []hit {
 		switch {
 		case !ok:
 		case ip == "time" && slices.Contains(clockReads(), s.Sel.Name):
-			exp := "only the clock door reads the clock, so tests run on a fake clock (CL1, AT1.5 B2)"
-			if main {
-				exp = "a main only wires doors; " + exp
-			}
-			out = append(out, hit{line(s), p + " reads the system clock with time." + s.Sel.Name, exp,
-				"take a sio.Clock and call it"})
+			out = append(out, hit{line(s), p + " reads the system clock with time." + s.Sel.Name,
+				wires + "only the clock door reads the clock, so tests run on a fake clock (CL1, AT1.5 B2)", "take a sio.Clock and call it"})
 		case ip != "time" && !slices.Contains(wiring()[ip], s.Sel.Name):
 			out = append(out, hit{line(s), p + " uses " + x.Name + "." + s.Sel.Name + " in a main",
 				"a main only wires doors: arguments, standard streams, environment, working folder, signals, exit " +

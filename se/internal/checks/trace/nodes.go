@@ -5,6 +5,7 @@ import (
 	"path"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
@@ -286,7 +287,7 @@ func (n *Node) serves(ids []string) {
 func (n Node) label() string {
 	at := n.Path
 	if n.Line > 0 {
-		at += ":" + Itoa(n.Line)
+		at += ":" + strconv.Itoa(n.Line)
 	}
 	if n.ID == n.Path || n.Kind == KindTest {
 		return n.ID
