@@ -17,6 +17,7 @@ import (
 
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/learn"
 	"se/internal/msg"
 )
 
@@ -126,7 +127,7 @@ func (c *Collector) draft(target Report, notes []*msg.Note) ([]msg.Message, erro
 	}
 	c.drafted[d.Path()] = true
 	return []msg.Message{&msg.Answer{Text: fmt.Sprintf("notes report %s: %s to fill; give each one disposition "+
-		"and its fields, then collect again", d.Path(), count(len(d.Entries), "entry", "entries"))}}, nil
+		"and its fields, then collect again", d.Path(), learn.Count(len(d.Entries), "entry", "entries"))}}, nil
 }
 
 // file reads the filled report, checks it against every open note, files it and deletes the notes. A report that
@@ -137,7 +138,11 @@ func (c *Collector) file(target Report, notes []*msg.Note, data []byte) ([]msg.M
 		return nil, err
 	}
 	r.Package, r.At = target.Package, target.At
-	if fs := Check(r, notes); len(fs) > 0 {
+	fs, err := c.rp.File(r, notes)
+	if err != nil {
+		return nil, err
+	}
+	if len(fs) > 0 {
 		causes := make([]string, 0, len(fs))
 		for _, f := range fs {
 			causes = append(causes, f.Cause)
@@ -145,15 +150,8 @@ func (c *Collector) file(target Report, notes []*msg.Note, data []byte) ([]msg.M
 		return nil, msg.Refuse(errid.NotesReportIncomplete, "the notes report "+r.Path()+" is not complete: "+
 			strings.Join(causes, "; "), fs[0].Expectation, "fill "+r.Path()+", then collect again")
 	}
-	if fs, err := c.rp.File(r, notes); err != nil || len(fs) > 0 {
-		if err == nil {
-			err = msg.Refuse(errid.NotesReportIncomplete, fs[0].Cause, fs[0].Expectation, fs[0].Remedy)
-		}
-		return nil, err
-	}
 	delete(c.drafted, r.Path())
-	return []msg.Message{&msg.Answer{Text: fmt.Sprintf("collected %s into %s",
-		count(len(notes), "note", "notes"), r.Path())}}, nil
+	return []msg.Message{&msg.Answer{Text: fmt.Sprintf("collected %s into %s", learn.Count(len(notes), "note", "notes"), r.Path())}}, nil
 }
 
 // List answers one ask of notes/list: each open note with its text, for a person only (F54, LN1.2).
@@ -162,8 +160,9 @@ func (c *Collector) List(ask msg.Message) ([]msg.Message, error) {
 		return nil, err
 	}
 	var out []msg.Message
-	for _, n := range c.learn.Open() {
-		out = append(out, c.text(n))
+	for _, n := range c.learn.Open() { // unbatched: the store gives one text per ask
+		n.Text, _, _ = textIn(c.rp.Port, n) // a note that does not read comes with no text
+		out = append(out, n)
 	}
 	return out, nil
 }
@@ -238,24 +237,7 @@ func Done(p sio.HubPort, ask msg.Message) ([]msg.Message, error) {
 	for _, n := range closing { // unbatched: one line of the log for each note
 		_, _ = p.Call(LogName, &msg.Log{Session: n.Session, Kind: "note", Text: n.ID + " done: " + strings.Join(strings.Fields(why), " ")})
 	}
-	return []msg.Message{&msg.Answer{Text: count(len(closing), "note is", "notes are") + " done; " + count(len(open)-len(closing), "stays", "stay") + " open"}}, nil
-}
-
-// text gives n with its text from notes/local, else without its text.
-func (c *Collector) text(n *msg.Note) *msg.Note {
-	a, err := c.rp.Port.Call(LocalName, &msg.Note{Op: "return", ID: n.ID, Session: n.Session})
-	if t, ok := answerOf(a).(*msg.Note); err == nil && ok {
-		return &msg.Note{ID: n.ID, Session: n.Session, Step: n.Step, Path: n.Path, Text: t.Text}
-	}
-	return &msg.Note{ID: n.ID, Session: n.Session, Step: n.Step, Path: n.Path}
-}
-
-// count gives "1 entry" or "3 entries".
-func count(n int, one, more string) string {
-	if n == 1 {
-		return "1 " + one
-	}
-	return fmt.Sprintf("%d %s", n, more)
+	return []msg.Message{&msg.Answer{Text: learn.Count(len(closing), "note is", "notes are") + " done; " + learn.Count(len(open)-len(closing), "stays", "stay") + " open"}}, nil
 }
 
 // Open gives the open notes, sorted by id, without their text.

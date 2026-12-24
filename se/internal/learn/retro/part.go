@@ -61,34 +61,27 @@ func Starter(project func(top string) bool) func(string, sio.Hub) func() {
 			}
 		}
 		again()
-		// The learn.ModuleName of the settings writes when se.yaml comes: the counts of the status bar then know the notes.
-		unwatch, err := p.Watch(notes.SettingsName, func(sio.Value) { again() })
-		if err != nil {
-			unwatch = func() {}
+		var stops []func()
+		keep := func(stop func(), err error) {
+			if err == nil {
+				stops = append(stops, stop)
+			}
 		}
-		stop, err := p.Answer(notes.AddName, func(ask msg.Message) ([]msg.Message, error) {
+		// The owner of the settings writes when se.yaml comes: the counts of the status bar then know the notes.
+		keep(p.Watch(notes.SettingsName, func(sio.Value) { again() }))
+		keep(p.Answer(notes.AddName, func(ask msg.Message) ([]msg.Message, error) {
 			if !project(top) {
 				return nil, msg.Refuse(errid.NotesNoProject, "this folder is no SE project, so SE keeps no note here",
 					"a note in an SE project", "se new makes the folder an SE project; then send the note again")
 			}
 			return add(l, ask)
-		})
-		if err != nil {
-			stop = func() {}
-		}
-		stopList, err := p.Answer(notes.ListName, func(ask msg.Message) ([]msg.Message, error) { return notes.ListLocal(p, ask) })
-		if err != nil {
-			stopList = func() {}
-		}
-		stopDone, err := p.Answer(notes.DoneName, func(ask msg.Message) ([]msg.Message, error) { return notes.Done(p, ask) })
-		if err != nil {
-			stopDone = func() {}
-		}
+		}))
+		keep(p.Answer(notes.ListName, func(ask msg.Message) ([]msg.Message, error) { return notes.ListLocal(p, ask) }))
+		keep(p.Answer(notes.DoneName, func(ask msg.Message) ([]msg.Message, error) { return notes.Done(p, ask) }))
 		return func() {
-			unwatch()
-			stop()
-			stopList()
-			stopDone()
+			for _, stop := range stops {
+				stop()
+			}
 			close(done)
 			wg.Wait()
 		}

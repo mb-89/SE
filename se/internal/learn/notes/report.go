@@ -6,6 +6,7 @@ package notes
 // when a forge is there, and its notes are deleted from the note stores and from notes/open.
 
 import (
+	"cmp"
 	"fmt"
 	"maps"
 	"slices"
@@ -102,14 +103,6 @@ func (r Report) notes() []string {
 		ids = append(ids, e.Note)
 	}
 	return ids
-}
-
-// name gives the package or the gate or retro of r, for the title.
-func (r Report) name() string {
-	if r.Package == "" {
-		return r.At
-	}
-	return r.Package
 }
 
 // Draft gives the draft of the report of pkg: one empty entry per note, in note order. With no notes there is no
@@ -218,7 +211,7 @@ type front struct {
 func (r Report) Render() string {
 	fm, _ := yaml.Marshal(front{Package: r.Package, At: r.At, Notes: r.notes()})
 	var b strings.Builder
-	b.WriteString("---\n" + string(fm) + "---\n\n# Notes report of " + r.name() + "\n\n")
+	b.WriteString("---\n" + string(fm) + "---\n\n# Notes report of " + cmp.Or(r.Package, r.At) + "\n\n")
 	b.WriteString("Give each note one disposition and the fields it needs:\n\n")
 	for _, d := range Dispositions() {
 		b.WriteString("- " + d.Name + " (" + d.Says + "): " + strings.Join(d.Needs, ", "))

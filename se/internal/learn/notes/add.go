@@ -92,14 +92,23 @@ func Read(port sio.HubPort) (open []Open, unread map[string]error, err error) {
 	}
 	unread = map[string]error{}
 	for _, n := range list { // unbatched: the store gives one text per ask, and a retro reads few
-		a, err := port.Call(LocalName, &msg.Note{Op: "return", ID: n.ID, Session: n.Session})
-		if t, ok := answerOf(a).(*msg.Note); err == nil && ok {
-			open = append(open, Open{ID: n.ID, Session: n.Session, Text: t.Text})
+		if text, ok, err := textIn(port, n); ok {
+			open = append(open, Open{ID: n.ID, Session: n.Session, Text: text})
 		} else {
 			unread[n.ID] = err
 		}
 	}
 	return open, unread, nil
+}
+
+// textIn gives the text of the note n from notes/local; false when it does not read.
+func textIn(port sio.HubPort, n *msg.Note) (string, bool, error) {
+	a, err := port.Call(LocalName, &msg.Note{Op: "return", ID: n.ID, Session: n.Session})
+	t, ok := answerOf(a).(*msg.Note)
+	if err != nil || !ok {
+		return "", false, err
+	}
+	return t.Text, true, nil
 }
 
 // Taken closes the notes that a retro took into its report: it deletes each from notes/local and writes notes/open.
