@@ -8,6 +8,7 @@ package bridgehead
 import (
 	"encoding/json"
 	"errors"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -24,6 +25,7 @@ import (
 	"se/internal/io/releases"
 	"se/internal/msg"
 	"se/internal/process/guards/line"
+	"se/internal/process/guards/shell"
 	"se/internal/resolve"
 	"se/internal/settings"
 )
@@ -137,6 +139,12 @@ func RunAt(stdin []byte, env map[string]string, p Place) (int, string, string) {
 	case err != nil: // no verdict: the call passes (DEC-U84), says so, and SE counts it
 		out = unchecked(ev.Kind, err.Error(), p.Missed)
 	case !v.Allow:
+		if l := seTest(a, v); l != "" {
+			if in, err := ad.Door(ev, line.WithChat(line.Line{Text: l, Kind: shell.Bash}, env, ev.Chat)); err == nil && in != "" {
+				out.Input, out.Context = in, "SE runs the tests here, so this call is now: "+l+". It runs what the change touches; se test --all runs every test"
+				return ad.Answer(out)
+			}
+		}
 		return ad.Answer(refusal(ev, v))
 	case v.Guard != "" && v.Cause != "": // a sentinel rule at warn (PS3.1): the call passes, the agent learns why
 		out.Context = v.Reason
@@ -148,6 +156,22 @@ func RunAt(stdin []byte, env map[string]string, p Place) (int, string, string) {
 		return 0, "", ""
 	}
 	return ad.Answer(out)
+}
+
+// plainTest is a call that is one go test with packages, -run, -v and -count=1, and nothing that a shell reads.
+var plainTest = regexp.MustCompile(`^go test( +(-v|-count=1|-run[= ][\w/]+|\.[\w./-]*))*$`)
+
+// seTest gives the line of se test that runs in place of the call which v refuses, "" where the refusal stands: v is of another rule,
+// the call is more than one plain go test, or SE knows no line that does the same.
+func seTest(a *msg.Action, v *msg.Verdict) string {
+	l, ok := line.Of(a)
+	if !ok || l.Kind != shell.Bash || v.Guard != "tests.direct" || !plainTest.MatchString(strings.TrimSpace(l.Text)) {
+		return ""
+	}
+	if v.Remedy != "se test" && !strings.HasPrefix(v.Remedy, "se test ") || strings.Contains(v.Remedy, ";") {
+		return ""
+	}
+	return v.Remedy
 }
 
 // work gives the answer of the elements to the event (Place.Work).
