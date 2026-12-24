@@ -94,7 +94,7 @@ func TestContractCfgExamples(t *testing.T) {
 		Refuses bool
 	}
 	causes := map[string]string{ // the export of the contracts says that an ask is refused, not the words
-		"project scope from an agent":   "a project setting is set in the shell",
+		"project scope from an agent":   "only the person sets a project setting",
 		"two matches without --batch":   "the key matches 12 settings and a batch write needs --batch",
 		"a chat setting from the shell": "the shell has no chat; give --project",
 	}
@@ -552,7 +552,7 @@ func TestResetGivesTheLayerBelow(t *testing.T) {
 	_, err = reset("s-1", "agent", map[string]any{"key": key, "scope": "session"})
 	refused(t, err, "/se:cfg reset "+key)
 	_, err = reset("s-1", "agent", map[string]any{"key": key, "scope": "project", "why": "r"})
-	refused(t, err, "with --project")
+	refused(t, err, "the person sends /se:cfg reset "+key+" --project")
 	_, err = reset("", "person", map[string]any{"key": key, "scope": "session"})
 	refused(t, err, "--project")
 	_, err = reset("s-1", "person", map[string]any{"key": "guard.files.outside", "scope": "session"})

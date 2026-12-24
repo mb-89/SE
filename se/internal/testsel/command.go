@@ -128,8 +128,8 @@ func everyTest(x sio.IO, o Outcome) (line string, no *cli.Note, err error) {
 // greenKey is what commandGreen holds.
 func greenKey(code, command string) []byte { return []byte(code + " " + command + "\n") }
 
-// SetCommand is the command with which a person declares it.
-const SetCommand = `se cfg set tests.command "<command>" --project --why "<why>"`
+// SetCommand is the line that the person sends in the chat to declare it.
+const SetCommand = `/se:cfg set tests.command "<command>" --project --why "<why>"`
 
 // Unproven says why a changed code file has no test run behind it: a tool that did not run, a language that SE has no runner
 // for, or no test at all; the project declares no command that would stand for them. "" when the tests ran, or no code

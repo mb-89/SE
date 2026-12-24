@@ -64,7 +64,7 @@ func raise(x sio.IO, schema state.Schema, work, base, word string) (string, *cli
 	p := versionFile(x, schema)
 	if p == "" {
 		return stop(cli.Refuse(errid.LandVersionNone, "no setting names the file with the version of the project",
-			"se cfg set "+VersionKey+" <file> --project --why <reason>; or leave --bump out"))
+			"the person sends /se:cfg set "+VersionKey+" <file> --project --why <reason> in the chat; or leave --bump out"))
 	}
 	from, err := versionStart(x.VCS, work, base, p)
 	if err != nil {

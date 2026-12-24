@@ -60,7 +60,7 @@ func TestBlockedActionHasCauseExpectationRemedy(t *testing.T) {
 		v := verdict(t, h, action("agent", "acp", tool, c.args...))
 		g := registered(t, c.guard)
 		if v.Allow || v.Guard != c.guard || v.Cause == "" || v.Expectation != g.Expectation || v.Remedy != g.Remedy ||
-			v.Reason != g.Help || v.Override != `se cfg set guard.`+c.guard+` off --why "<why>"` {
+			v.Reason != g.Help || v.Override != `/se:cfg set guard.`+c.guard+` off --why "<why>"` {
 			t.Errorf("%s %v: %+v; want refused by %s with the texts of its manifest and the override", tool, c.args, v,
 				c.guard)
 		}
@@ -82,7 +82,7 @@ func TestShellRulesFirst(t *testing.T) {
 	v := verdict(t, h, action("agent", "hook", "bash", `bash -c "git push --force"`))
 	g := registered(t, "shell.nested")
 	if v.Allow || v.Guard != "shell.nested" || v.Expectation != g.Expectation ||
-		v.Override != `se cfg set guard.shell.nested off --why "<why>"` {
+		v.Override != `/se:cfg set guard.shell.nested off --why "<why>"` {
 		t.Errorf("the verdict: %+v; want refused by shell.nested", v)
 	}
 }
@@ -169,7 +169,7 @@ func TestWarnLetsThroughAndTellsWhy(t *testing.T) {
 	r := registered(t, "git.no-verify")
 	if !v.Allow || v.Guard != "git.no-verify" || v.Cause != "--no-verify skips the pre-push checks" ||
 		v.Expectation != r.Expectation || v.Remedy != r.Remedy || !strings.Contains(v.Reason, v.Cause) ||
-		!strings.Contains(v.Reason, r.Remedy) || v.Override != `se cfg set guard.git.no-verify off --why "<why>"` {
+		!strings.Contains(v.Reason, r.Remedy) || v.Override != `/se:cfg set guard.git.no-verify off --why "<why>"` {
 		t.Errorf("the verdict: %+v; want let through by git.no-verify with its cause, expectation and remedy", v)
 	}
 	l := logs(t, h)
