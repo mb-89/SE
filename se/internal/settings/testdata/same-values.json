@@ -882,13 +882,6 @@
   "Why": ""
  },
  {
-  "Key": "rule.chk-117.level",
-  "Value": "error",
-  "Source": "default",
-  "By": "se",
-  "Why": ""
- },
- {
   "Key": "rule.doc-101.level",
   "Value": "error",
   "Source": "default",

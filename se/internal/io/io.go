@@ -126,13 +126,20 @@ type Commit struct {
 // Text names the text that a file had before a commit and has after it, by an ID that two equal texts share; "" is no file.
 type Text struct{ Was, Is string }
 
-// Join is a commit that joins its parents. Bases are the newest commits that its parents have in common; none for histories that
-// never met. Cut are the commits at which this clone cuts the history between the parents and Bases (a shallow clone): with any,
-// Bases can be wrong.
+// Join is a commit that joins its parents. Cut are the commits at which this clone cuts the history between them and where they went
+// apart (a shallow clone): with any, nobody compared the join. Lost are the definitions that it lost.
 type Join struct {
-	ID, Message         string
-	Parents, Bases, Cut []string
+	ID, Message string
+	Cut         []string
+	Lost        []Loss
 }
+
+// Loss is a definition that a join lost: its name, and the file and the parent that have it.
+type Loss struct{ Name, Path, Parent string }
+
+// Names gives the name of what the line of the file at the path defines, such as a test, and words that stand on each such line; "" for a
+// line that defines nothing.
+type Names func(path, line string) (name, words string)
 
 // Sent is a commit of a push with the lines that it adds. Its Files are not read.
 type Sent struct {
@@ -223,9 +230,10 @@ type VersionControl interface {
 	// or whose change a commit of base repeats (a cherry-pick, a rebase), is not counted (git cherry).
 	Unpushed(base, branch string) ([]string, error)
 
-	// Joins gives the commits of ref with more than one parent, newest first, each with its parents and the commits from which
-	// they went apart. ref may be a range "a..b". With a remote, those that one of its branches has here are left out. No file is read.
-	Joins(ref, remote string) ([]Join, error)
+	// Joins gives the joins among the commits of to that from lacks, newest first, each with what it lost: a definition (names) that no file
+	// has in the join or in to, and that one parent added or every parent had. With a remote, the joins that one of its branches has here are
+	// left out.
+	Joins(from, to, remote string, names Names) ([]Join, error)
 	// Deepen brings up to by more commits of the history before each of the commits cut, at which this clone cuts it (Join.Cut).
 	Deepen(remote string, by int, cut []string) error
 
@@ -243,9 +251,6 @@ type VersionControl interface {
 	Branches() ([]string, error)
 	// Tips gives the local branches, each with the id of its newest commit: one read, whatever their number.
 	Tips() (map[string]string, error)
-	// RemoteTips gives the branches of the remote as this clone knows them, each with the id of its newest commit; none for a
-	// remote that it never read.
-	RemoteTips(remote string) (map[string]string, error)
 	// DefaultBranch gives the default branch and its remote: the branch of origin/HEAD when set, else the branch
 	// init.defaultBranch names, else main or master, whichever exists (a named branch must exist). The remote
 	// is the branch's upstream remote, else the only remote, else "".

@@ -182,18 +182,11 @@ func (g git) Tip(ref string) (r0 string, err error) {
 	return g.VersionControl.Tip(ref)
 }
 
-func (g git) RemoteTips(remote string) (r0 map[string]string, err error) {
-	if err = g.d.fails("RemoteTips"); err != nil {
-		return
-	}
-	return g.VersionControl.RemoteTips(remote)
-}
-
-func (g git) Joins(ref, remote string) (r0 []sio.Join, err error) {
+func (g git) Joins(from, to, remote string, names sio.Names) (r0 []sio.Join, err error) {
 	if err = g.d.fails("Joins"); err != nil {
 		return
 	}
-	return g.VersionControl.Joins(ref, remote)
+	return g.VersionControl.Joins(from, to, remote, names)
 }
 
 func (g git) Deepen(remote string, by int, cut []string) (err error) {

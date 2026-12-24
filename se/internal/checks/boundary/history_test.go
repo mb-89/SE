@@ -75,7 +75,7 @@ func readers() map[string]string {
 func TestWhoReadsTheHistory(t *testing.T) {
 	asks := map[string][2]int{ // each question of the door, with the least and the most arguments
 		"Log": {1, 1}, "LogSince": {2, 2}, "Newest": {2, 2}, "Trailed": {2, 2}, "Search": {3, 3}, "WithTrailer": {4, 4},
-		"Joins": {2, 2}, "Outgoing": {4, 6}, "Unpushed": {2, 2}, "Meet": {2, 2},
+		"Joins": {4, 4}, "Outgoing": {4, 6}, "Unpushed": {2, 2}, "Meet": {2, 2},
 	}
 	left := readers()
 	err := walkGo(os.DirFS(module(t)), "the list of who reads the history", func(fset *token.FileSet, p string, f *ast.File) {

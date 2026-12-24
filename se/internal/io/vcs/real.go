@@ -215,6 +215,12 @@ func (r *Real) run(stdin string, args ...string) error {
 	return err
 }
 
+// saysNo says whether git ended with 1 and no word: there is none, as of merge-base and of grep.
+func saysNo(err error) bool {
+	e := (*exec.ExitError)(nil)
+	return errors.As(err, &e) && e.ExitCode() == 1
+}
+
 // Top gives the folder in which r works: for one of At, the top folder.
 func (r *Real) Top() string { return r.Dir }
 
@@ -486,7 +492,7 @@ func (r *Real) bases(ids ...string) ([]string, error) {
 		default:
 			var err error
 			said, err = r.git("", append([]string{"merge-base", "--all"}, ids...)...)
-			if e := (*exec.ExitError)(nil); err != nil && !(errors.As(err, &e) && e.ExitCode() == 1) {
+			if err != nil && !saysNo(err) {
 				return nil, err
 			}
 		}

@@ -1508,7 +1508,7 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			t.Errorf("the reads changed the refs: %v, was %v", after, before)
 		}
 	})
-	t.Run("the joins of a range, each with its parents and where they went apart", func(t *testing.T) {
+	t.Run("the joins of a range: one that Git made alone lost nothing", func(t *testing.T) {
 		r := make(t)
 		commit := func(p string) string {
 			t.Helper()
@@ -1521,25 +1521,25 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		}
 		base := commit("base.md")
 		r.branch("side")
-		side := commit("side.md")
+		commit("side.md")
 		if err := r.g.Checkout("main"); err != nil {
 			t.Fatal(err)
 		}
-		ours := commit("ours.md")
+		commit("ours.md")
 		id, _, err := r.g.Merge("side", "join side\n\nIt takes both.", nil)
 		if err != nil {
 			t.Fatal(err)
 		}
 		last := commit("last.md")
-		js, err := r.g.Joins(base+".."+last, "")
-		if err != nil || len(js) != 1 || js[0].ID != id || js[0].Message != "join side\n\nIt takes both." ||
-			!slices.Equal(js[0].Parents, []string{ours, side}) || !slices.Equal(js[0].Bases, []string{base}) {
-			t.Errorf("%+v %v; want one join of %s and %s, from %s", js, err, ours, side, base)
+		each := func(p, line string) (string, string) { return line, line }
+		js, err := r.g.Joins(base, last, "", each)
+		if err != nil || len(js) != 1 || js[0].ID != id || js[0].Message != "join side\n\nIt takes both." || len(js[0].Lost) != 0 {
+			t.Errorf("%+v %v; want one join that lost nothing", js, err)
 		}
-		if js, err := r.g.Joins(id+".."+last, ""); err != nil || len(js) != 0 {
+		if js, err := r.g.Joins(id, last, "", each); err != nil || len(js) != 0 {
 			t.Errorf("a range with no join: %+v %v", js, err)
 		}
-		if _, err := r.g.Joins("nosuch", ""); err == nil {
+		if _, err := r.g.Joins("nosuch", last, "", each); err == nil {
 			t.Error("a commit that is not there: no error")
 		}
 	})
