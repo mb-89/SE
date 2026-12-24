@@ -250,8 +250,9 @@ func read(x sio.IO, scope, p string) (layer, error) {
 // Restored writes the settings file of the chat when it is gone (a restart of the machine), from the commands that the person typed in
 // the chat, as its transcript has them (F11.b): /se:cfg set and reset, in order, each made as the owner of the settings makes it; a
 // command that was refused then changes nothing now. lost says in one line which of them do not come back, once: the file then is there.
-// With an error nothing is written, and the next call tries again.
-func Restored(x sio.IO, chat string) (lost string, err error) {
+// With an error nothing is written, and the next call tries again. replay is effective.Replay, handed in: so a change of the owner
+// of the settings reaches only those who start it.
+func Restored(x sio.IO, chat string, replay func(sio.HubPort, sio.Files, []*msg.Request) ([]byte, map[int]error, error)) (lost string, err error) {
 	p := settings.ChatFile(chat)
 	if p == "" || Mode(x) != "SE" {
 		return "", nil
@@ -293,7 +294,7 @@ func Restored(x sio.IO, chat string) (lost string, err error) {
 	if err != nil {
 		return "", err
 	}
-	b, refused, err := settings.Replay(port, x.Files, rs)
+	b, refused, err := replay(port, x.Files, rs)
 	if err != nil {
 		return "", err
 	}

@@ -22,6 +22,7 @@ import (
 	"se/internal/resolve"
 	"se/internal/sentinel"
 	"se/internal/settings"
+	"se/internal/settings/effective"
 	"se/internal/state"
 )
 
@@ -88,7 +89,7 @@ func (s *SE) Hook(t testing.TB, x sio.IO, event string) (code int, out, errs str
 	if err != nil {
 		t.Fatal(err)
 	}
-	owner := &settings.Service{Port: op, Files: x.Files}
+	owner := &effective.Service{Port: op, Files: x.Files}
 	stopOwner, err := owner.Serve(clk)
 	if err != nil {
 		t.Fatal(err)

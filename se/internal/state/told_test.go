@@ -8,6 +8,7 @@ import (
 
 	"se/internal/io/harness"
 	"se/internal/settings"
+	"se/internal/settings/effective"
 	"se/internal/testkit/hubkit"
 )
 
@@ -126,7 +127,7 @@ func TestATypedSettingOutlastsTheMachine(t *testing.T) {
 		x, _, _ := project(t, "work")
 		x.Harness.(*harness.Fake).Chats["c1"] = c.log
 		x.Hub = h.Hub()
-		if lost, err := Restored(x, "c1"); lost != "" || err != nil {
+		if lost, err := Restored(x, "c1", effective.Replay); lost != "" || err != nil {
 			t.Errorf("%s: %q %v", name, lost, err)
 		}
 		in := Read(x, schema, "c1")

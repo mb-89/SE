@@ -11,6 +11,7 @@ import (
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/settings"
+	"se/internal/settings/effective"
 )
 
 // root is the top folder of this repository: se/tests is two folders below it.
@@ -37,11 +38,11 @@ func TestThisRepositoryIsAnSEProject(t *testing.T) {
 	for i, it := range items {
 		ms[i] = it
 	}
-	params, err := settings.Params(sio.Value{Name: "registry/manifests", Messages: ms, Provided: true}, sio.Value{})
+	params, err := effective.Params(sio.Value{Name: "registry/manifests", Messages: ms, Provided: true}, sio.Value{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, more := settings.Resolve(params, nil, keys, nil)
+	_, more := effective.Resolve(params, nil, keys, nil)
 	for _, p := range append(probs, more...) {
 		t.Errorf("%s: %s; remedy: %s", settings.ProjectFile, p.Cause, p.Remedy)
 	}

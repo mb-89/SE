@@ -9,7 +9,7 @@ import (
 	"se/internal/module"
 	"se/internal/msg"
 	"se/internal/sentinel"
-	"se/internal/settings"
+	"se/internal/settings/effective"
 )
 
 // others is the port of the sentinel to the parts in the other programs. One of them can be down or hang, and no verdict waits for it: a
@@ -63,7 +63,7 @@ func (o *others) look() error {
 	if from.UnixNano() < o.late.Load() {
 		return nil
 	}
-	ok := module.AtMost(lookWait, func() { _ = settings.Look(o.HubPort) })
+	ok := module.AtMost(lookWait, func() { _ = effective.Look(o.HubPort) })
 	for {
 		if v, err := o.Read(sentinel.SettingsName); err == nil && v.Provided {
 			break

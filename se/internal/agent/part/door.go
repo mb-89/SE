@@ -26,7 +26,7 @@ import (
 	"se/internal/module/world"
 	"se/internal/msg"
 	"se/internal/resolve"
-	"se/internal/settings"
+	"se/internal/settings/effective"
 	"se/internal/state"
 )
 
@@ -81,7 +81,7 @@ func (c Commands) openDoor(h module.Host, socket *localdoor.Socket, above *statu
 			x := c.IO(h.Memory, env, top)
 			x.Hub, x.Refused = nil, h.Refused
 			if ok {
-				x.Hub = settings.Fresh(hb, agent.ModuleName, clock.Real{})
+				x.Hub = effective.Fresh(hb, agent.ModuleName, clock.Real{})
 			}
 			return x
 		})

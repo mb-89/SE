@@ -495,7 +495,7 @@ func TestLockFileShape(t *testing.T) {
 
 // TF2: an entry with a hash is a tool file, which the module toolfile reads: it is no component to install and no fault.
 func TestAToolFileIsNoComponentToInstall(t *testing.T) {
-	list, probs := readList([]byte("components:\n  flow: {source: .flow/flow.html, version: 0.1.0, sha256: ab}\n  a: {version: ^1.0}\n"), ProjectFile)
+	list, probs := ReadList([]byte("components:\n  flow: {source: .flow/flow.html, version: 0.1.0, sha256: ab}\n  a: {version: ^1.0}\n"), ProjectFile)
 	if len(probs) != 0 || len(list) != 1 || list[0].Name != "a" {
 		t.Errorf("%+v %v; want a alone, and no problem", list, probs)
 	}

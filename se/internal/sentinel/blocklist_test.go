@@ -31,6 +31,7 @@ import (
 	"se/internal/sedoc"
 	"se/internal/sentinel"
 	"se/internal/settings"
+	"se/internal/settings/effective"
 	"se/internal/state"
 	"se/internal/testkit/hubkit"
 	"se/internal/vc"
@@ -196,7 +197,7 @@ func TestEachBlockedActHasItsWay(t *testing.T) {
 		}},
 		"settings.files": {edit: "se.yaml", way: func(t *testing.T, x sio.IO, _ *vcs.Fake) { // the person types se cfg set
 			h := hubkit.New(t, settings.ModuleName)
-			stop, err := (&settings.Service{Port: h.Port(), Files: x.Files}).Serve(x.Clock)
+			stop, err := (&effective.Service{Port: h.Port(), Files: x.Files}).Serve(x.Clock)
 			if err != nil {
 				t.Fatal(err)
 			}

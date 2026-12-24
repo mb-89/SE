@@ -1,4 +1,4 @@
-package settings
+package effective
 
 // This file changes one key of a settings file and keeps the rest of it: the comments, the layout and the order.
 

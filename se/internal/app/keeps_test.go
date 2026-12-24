@@ -22,6 +22,7 @@ import (
 	"se/internal/resolve"
 	"se/internal/sedoc"
 	"se/internal/settings"
+	"se/internal/settings/effective"
 	"se/internal/testkit/fivesteps"
 	"se/internal/testkit/itemindex"
 	"se/std"
@@ -138,7 +139,7 @@ func writers(t *testing.T) []writer {
 	})
 	add("a setting set", "se.yaml", config, "learn.x:   3   # three\n", "learn.x: 4   # three\n", func(x sio.IO) error {
 		return x.Files.Update("se.yaml", settings.ModuleName, func(b []byte) ([]byte, error) {
-			return settings.SetKey(b, "", "learn.x", &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!int", Value: "4"})
+			return effective.SetKey(b, "", "learn.x", &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!int", Value: "4"})
 		})
 	})
 	add("a trust recorded", "se.yaml", trust, "version: v1.0.0\n", "version: v1.0.0\n    trust:\n      version: v1.0.0\n      hash: ab\n", func(x sio.IO) error {

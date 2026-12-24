@@ -1,8 +1,7 @@
-package settings_test
+package effective_test
 
 import (
 	"fmt"
-	"se/internal/sentinel"
 	"testing"
 	"time"
 
@@ -11,7 +10,9 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/msg"
+	"se/internal/sentinel"
 	"se/internal/settings"
+	"se/internal/settings/effective"
 	"se/internal/testkit/hubkit"
 )
 
@@ -40,7 +41,7 @@ func TestACommandSeesTheSettingsOfNow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	stop, err := (&settings.Service{Port: owner, Files: fs}).Serve(c)
+	stop, err := (&effective.Service{Port: owner, Files: fs}).Serve(c)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +61,7 @@ func TestACommandSeesTheSettingsOfNow(t *testing.T) {
 		}
 		return fmt.Sprint(in["tests.quiet"].Value)
 	}
-	p, err := settings.Fresh(busHub{b}, "agent", c).Port(sentinel.ModuleName)
+	p, err := effective.Fresh(busHub{b}, "agent", c).Port(sentinel.ModuleName)
 	if err != nil {
 		t.Fatal(err)
 	}

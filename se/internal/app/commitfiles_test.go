@@ -17,6 +17,7 @@ import (
 	"se/internal/resolve"
 	"se/internal/sentinel"
 	"se/internal/settings"
+	"se/internal/settings/effective"
 )
 
 // walks counts the looks at the whole tree.
@@ -68,7 +69,7 @@ func guarded(t *testing.T, yaml string) (x sio.IO, tree *files.Fake, git *vcs.Fa
 	if err != nil {
 		t.Fatal(err)
 	}
-	owner, err := (&settings.Service{Port: sp, Files: tree}).Serve(x.Clock)
+	owner, err := (&effective.Service{Port: sp, Files: tree}).Serve(x.Clock)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,4 +1,4 @@
-package settings
+package effective
 
 import (
 	"errors"
@@ -8,12 +8,13 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
+	"se/internal/settings"
 )
 
 // Look asks the owner of the settings over the port p to look at the settings files: an edit of a moment ago holds then.
 // With no owner the settings stay as they were written last, and a reader of them says that nobody writes them.
 func Look(p sio.HubPort) error {
-	_, err := p.Call(GetName, &msg.Request{Kind: GetName, Args: map[string]any{"query": "project.name"}, Actor: "agent"})
+	_, err := p.Call(settings.GetName, &msg.Request{Kind: settings.GetName, Args: map[string]any{"query": "project.name"}, Actor: "agent"})
 	var r *msg.Refusal
 	if errors.As(err, &r) && r.ID == errid.HubUnanswered {
 		return nil
@@ -66,14 +67,14 @@ type freshPort struct {
 }
 
 func (p freshPort) Call(name string, ask msg.Message) ([]msg.Message, error) {
-	if name != GetName && name != SetName && name != ResetName { // the owner answers these, and looks itself
+	if name != settings.GetName && name != settings.SetName && name != settings.ResetName { // the owner answers these, and looks itself
 		p.f.look()
 	}
 	return p.HubPort.Call(name, ask)
 }
 
 func (p freshPort) Read(name string, groups ...string) (sio.Value, error) {
-	if name == Name {
+	if name == settings.Name {
 		p.f.look()
 	}
 	return p.HubPort.Read(name, groups...)

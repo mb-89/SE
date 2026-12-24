@@ -34,6 +34,7 @@ import (
 	"se/internal/pages/data"
 	"se/internal/runme"
 	"se/internal/settings"
+	"se/internal/settings/effective"
 	sestate "se/internal/state"
 	"se/tests/sandbox"
 )
@@ -61,7 +62,7 @@ type memory struct {
 	// hub is the hub on a local machine: each command closes its bus, the values stay (HUB1.5, CK1.5)
 	hub *hub.Lazy
 	// settings is the owner of settings/effective, on a bus that stays open as the daemon's does
-	settings *settings.Service
+	settings *effective.Service
 	// daemon is that bus, and stops ends the answers that run on it: they follow the variables of each command
 	daemon *hub.Bus
 	stops  []func()
@@ -93,7 +94,7 @@ func newMemory(t *testing.T) *memory {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m.settings, m.daemon = &settings.Service{Port: port, Files: m.files}, daemon
+	m.settings, m.daemon = &effective.Service{Port: port, Files: m.files}, daemon
 	t.Cleanup(m.quiet)
 	itemindex.Serve(t, daemon, m.files, m.git)
 	return m

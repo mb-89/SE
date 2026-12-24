@@ -5,6 +5,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/module"
 	"se/internal/settings"
+	"se/internal/settings/effective"
 )
 
 // settingsPart is the part of the module settings: it starts the owner of the settings in each workspace.
@@ -22,7 +23,7 @@ func startSettings(f sio.Files, h sio.Hub, c sio.Clock) (stop func()) {
 	if err != nil {
 		return func() {}
 	}
-	if stop, err = (&settings.Service{Port: p, Files: f}).Serve(c); err != nil {
+	if stop, err = (&effective.Service{Port: p, Files: f}).Serve(c); err != nil {
 		return func() {}
 	}
 	return stop

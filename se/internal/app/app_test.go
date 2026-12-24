@@ -35,6 +35,7 @@ import (
 	"se/internal/pages/data"
 	"se/internal/process"
 	"se/internal/settings"
+	"se/internal/settings/effective"
 	"se/internal/state"
 	"se/internal/testkit/itemindex"
 	"se/internal/vc"
@@ -167,7 +168,7 @@ func daemon(t *testing.T, x sio.IO) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	owner, err := (&settings.Service{Port: sp, Files: gate.For(settings.ModuleName, x).Files}).Serve(x.Clock)
+	owner, err := (&effective.Service{Port: sp, Files: gate.For(settings.ModuleName, x).Files}).Serve(x.Clock)
 	if err != nil {
 		t.Fatal(err)
 	}

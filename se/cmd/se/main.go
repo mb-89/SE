@@ -41,6 +41,7 @@ import (
 	"se/internal/release"
 	"se/internal/resolve"
 	"se/internal/settings"
+	"se/internal/settings/effective"
 	"se/internal/toolfile"
 	"se/internal/tools"
 	"se/internal/vc"
@@ -195,7 +196,7 @@ func modules(dir string, env map[string]string, opened *[]*vcs.Real, static *hub
 		CopyFiles: files.Real{Root: copyDir, Rules: files.Rules{Owners: files.Owners{tools.Cache: tools.Owner},
 			Temp: os.TempDir()}, Clock: clock.Real{}},
 		Forge:   forge.Ask(forge.API, clock.Real{}.Now),
-		Hub:     settings.Fresh(h, cli.ModuleName, clock.Real{}),
+		Hub:     effective.Fresh(h, cli.ModuleName, clock.Real{}),
 		Answers: localdoor.Answers,
 	}
 }

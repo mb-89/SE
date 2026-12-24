@@ -1,4 +1,4 @@
-package settings
+package effective
 
 import (
 	"encoding/json"
@@ -9,6 +9,7 @@ import (
 
 	"se/internal/msg"
 	"se/internal/msg/kit"
+	"se/internal/settings"
 	"se/internal/testkit/golden"
 )
 
@@ -37,13 +38,13 @@ rule:
       why: the old requirements have no examples yet
 `
 
-const sameValuesGolden = "testdata/same-values.json"
+const sameValuesGolden = "testdata/same-values.golden.json"
 
 // snapshot resolves the built-in manifests with the sample se.yaml and one session setting. It gives what is not at its default; each
 // other value is held to the fixture of the defaults, which has them all.
 func snapshot(t *testing.T) []byte {
 	t.Helper()
-	given, probs := ParseProject([]byte(sampleProject))
+	given, probs := settings.ParseProject([]byte(sampleProject))
 	ss, more := Resolve(builtinParams(t), nil, given, []Override{{Key: "learn.retro_every", Value: 9, By: "person"}})
 	if probs = append(probs, more...); len(probs) > 0 {
 		t.Fatal(probs)

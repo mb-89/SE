@@ -1,4 +1,4 @@
-package settings
+package effective
 
 import (
 	"slices"
@@ -7,13 +7,14 @@ import (
 
 	"se/internal/errid"
 	"se/internal/msg"
+	"se/internal/settings"
 )
 
 // placeOf resolves the se.yaml text with SE's own manifests and gives the settings and the
 // problems.
 func placeOf(t *testing.T, yaml string) ([]*msg.Settings, []*msg.Refusal) {
 	t.Helper()
-	x := owner(t, map[string]string{ProjectFile: yaml})
+	x := owner(t, map[string]string{settings.ProjectFile: yaml})
 	x.h.Given("registry/manifests", "item/manifests-built-into-se.yaml")
 	l, err := x.s.layers(x.s.files())
 	if err != nil {
@@ -70,9 +71,9 @@ func TestOldPlaceRefused(t *testing.T) {
 // An update leaves se.yaml as the person wrote it. So a rule that the project or a chat made stricter must not fall back in silence: an
 // error names the old key and gives the line that repairs it, and that line takes the old key out.
 func TestAnOldKeyIsNamed(t *testing.T) {
-	x := owner(t, map[string]string{ProjectFile: "project:\n  name: a\nrule.chk-009.level: block\ncomponents:\n  se:\n    config:\n" +
+	x := owner(t, map[string]string{settings.ProjectFile: "project:\n  name: a\nrule.chk-009.level: block\ncomponents:\n  se:\n    config:\n" +
 		"      process:\n        guard.git.dev-branch: {value: warn, why: a test}\n      checks:\n        tests.command: make check\n",
-		ChatFile("c1"): "guard.git.many-binaries: {value: block, why: a test}\n"})
+		settings.ChatFile("c1"): "guard.git.many-binaries: {value: block, why: a test}\n"})
 	x.h.Given("registry/manifests", "item/manifests-built-into-se.yaml")
 	if err := x.s.Follow(); err != nil {
 		t.Fatal(err)

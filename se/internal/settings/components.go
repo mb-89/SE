@@ -146,7 +146,7 @@ type Spec struct {
 
 // readList reads the components list of a se.yaml. where names the file in a problem. A field the list does not
 // take is a problem, and the entry is skipped.
-func readList(data []byte, where string) ([]Spec, []*msg.Refusal) {
+func ReadList(data []byte, where string) ([]Spec, []*msg.Refusal) {
 	var raw struct {
 		Components map[string]map[string]any `yaml:"components"`
 	}
@@ -327,7 +327,7 @@ func (r *resolver) run() Plan {
 		return Plan{Refused: []*msg.Refusal{msg.Refuse(errid.SettingsFileUnreadable, ProjectFile+" cannot be read: "+err.Error(),
 			ProjectFile+" at the top of the project is readable", "check the file's rights")}}
 	}
-	list, probs := readList(data, ProjectFile)
+	list, probs := ReadList(data, ProjectFile)
 	for range 20 { // each start again adds a pin to a name, so it ends; 20 is far above a real tree
 		r.chosen, r.plan = map[string]*choice{}, Plan{}
 		if !r.walk(list, []string{r.name}, true) {
@@ -398,7 +398,7 @@ func (r *resolver) walk(list []Spec, via []string, isRoot bool) bool {
 				"the release se.lock or the pin names can be read", "check the remote; or remove "+s.Name+" from "+LockFile)
 			continue
 		}
-		sub, probs := readList(deps, s.Name+" v"+c.item.Version+"'s "+ProjectFile)
+		sub, probs := ReadList(deps, s.Name+" v"+c.item.Version+"'s "+ProjectFile)
 		r.plan.Refused = append(r.plan.Refused, probs...)
 		if r.walk(sub, append(slices.Clone(via), s.Name), false) {
 			return true
@@ -426,7 +426,7 @@ func (r *resolver) fromWorkingCopy(s Spec, u use, written string) bool {
 			"the working copy is readable", "check the folder's rights")
 		return false
 	}
-	sub, probs := readList(data, s.Name+" (editable "+written+")'s "+ProjectFile)
+	sub, probs := ReadList(data, s.Name+" (editable "+written+")'s "+ProjectFile)
 	r.plan.Refused = append(r.plan.Refused, probs...)
 	return r.walk(sub, append(slices.Clone(u.via), s.Name+" (editable "+written+")"), false)
 }

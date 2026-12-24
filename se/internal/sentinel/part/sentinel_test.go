@@ -22,6 +22,7 @@ import (
 	"se/internal/resolve"
 	"se/internal/sentinel"
 	"se/internal/settings"
+	"se/internal/settings/effective"
 	"se/internal/testkit/hubkit"
 )
 
@@ -63,7 +64,7 @@ func liveAt(t *testing.T, f sio.Files, se string) (bridgehead.Bridge, *hub.Bus, 
 		if err != nil {
 			t.Fatal(err)
 		}
-		stop, err := (&settings.Service{Port: p, Files: f}).Serve(c)
+		stop, err := (&effective.Service{Port: p, Files: f}).Serve(c)
 		if err != nil {
 			t.Fatal(err)
 		}

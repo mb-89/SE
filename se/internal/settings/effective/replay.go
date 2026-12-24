@@ -1,4 +1,4 @@
-package settings
+package effective
 
 import (
 	"errors"
@@ -6,6 +6,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/msg"
+	"se/internal/settings"
 )
 
 // Replay gives the settings file of a chat that has none yet, as the changes rs of its session leave it, one after the other: each as
@@ -15,7 +16,7 @@ func Replay(p sio.HubPort, f sio.Files, rs []*msg.Request) (b []byte, refused ma
 	if len(rs) == 0 {
 		return nil, nil, nil
 	}
-	chat := &oneChat{Files: f, path: ChatFile(rs[0].Session)}
+	chat := &oneChat{Files: f, path: settings.ChatFile(rs[0].Session)}
 	o := &Service{Port: silent{p}, Files: chat}
 	if _, err := o.layers(o.files()); err != nil { // the hub has no answer: that says nothing of the changes
 		return nil, nil, err
@@ -53,7 +54,7 @@ func (f *oneChat) Read(p string) ([]byte, error) {
 }
 
 func (f *oneChat) List(dir string) ([]string, error) {
-	if dir != chats {
+	if dir != settings.Chats {
 		return f.Files.List(dir)
 	}
 	return []string{path.Base(f.path)}, nil

@@ -1,8 +1,8 @@
-// Package settings is the element Settings (ST1). This file resolves each registered parameter to its effective
+// Package effective is the owner of settings/effective (ST1). This file resolves each registered parameter to its effective
 // value and its source: the session over the project (se.yaml) over the registered default (F11.e, DEC-U13). The
 // order is old SE's (state/setting.go, Layers.Get); the walk of a dotted key through nested maps is quack5's
 // (src/q/layers.go, Filed).
-package settings
+package effective
 
 import (
 	"cmp"
@@ -12,36 +12,14 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-	"time"
-
-	"go.yaml.in/yaml/v3"
 
 	"se/internal/api"
-	"se/internal/api/phrase"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/resolve"
-	"se/internal/resolve/spelling"
+	"se/internal/settings"
 )
-
-// Name is the value this package writes.
-const Name = "settings/effective"
-
-// ProjectFile is the project's settings file at the top of the project (DEC-U13).
-const ProjectFile = sio.ProjectFile
-
-// The sources of a value (contracts.cue, #Settings.source).
-const (
-	FromDefault = api.FromDefault
-	FromProject = "project"
-	FromSession = "session"
-)
-
-// skipped gives the top keys of se.yaml that are no parameters of this package: per-step overrides (steps:), the
-// template mark, the components list (components.go), the section of the start file RUNME.cmd, and the one that says
-// that the project is a module (PS6.1).
-func skipped() []string { return []string{"steps", "template", "components", "runme", "module"} }
 
 // Param is one registered parameter: its key and its schema, one CUE expression that holds the type, the allowed
 // values, the range and (with the * mark) the default (ST1.8). Go keeps only which layer wins and where a value
@@ -90,16 +68,6 @@ type Override struct {
 	Why   string
 }
 
-// Entry is one value of se.yaml, with the reason and the setter of its long form.
-type Entry struct {
-	Value any
-	Why   string
-	By    string
-	// Module is the module whose entry of se.yaml holds the key, components.se.config.<module> (MOD1.13); "" at
-	// the top of the file.
-	Module string
-}
-
 // Params gives the registered parameters: those of the manifests (parameters, and rule.<id>.level for each rule of the register), then
 // one component.<name> for each installed component that no manifest declares, and for each of own, the components that the project
 // names. The switch of those counts for the project: the setup reads it (On).
@@ -122,16 +90,16 @@ func Params(manifests, install sio.Value, own ...string) ([]Param, error) {
 		}
 		for _, raw := range list(it.Fields["parameters"]) {
 			p, _ := raw.(map[string]any)
-			key := text(p["key"])
+			key := settings.Text(p["key"])
 			if key == "" {
 				continue
 			}
 			core, _ := p["core"].(bool)
 			project, _ := p["project"].(bool)
-			if _, err := schemas.Compile(text(p["schema"])); err != nil {
+			if _, err := schemas.Compile(settings.Text(p["schema"])); err != nil {
 				return nil, schemaRefusal(key, err)
 			}
-			add(Param{Key: key, Schema: text(p["schema"]), Module: text(it.Fields["element"]), Core: core, Project: project})
+			add(Param{Key: key, Schema: settings.Text(p["schema"]), Module: settings.Text(it.Fields["element"]), Core: core, Project: project})
 		}
 	}
 	es, err := register(manifests)
@@ -180,86 +148,9 @@ func item(name string, m msg.Message) (*msg.Item, error) {
 	return it, nil
 }
 
-// ParseProject reads the bytes of se.yaml into dotted keys. A nested map adds its key to the path; a map with the
-// field value is the long form {value, why, by}. Problems are refusals with Q5; what can be read is kept.
-func ParseProject(data []byte) (map[string]Entry, []*msg.Refusal) { return parse(ProjectFile, data) }
-
-// parse is ParseProject for the settings file name.
-func parse(name string, data []byte) (map[string]Entry, []*msg.Refusal) {
-	out := map[string]Entry{}
-	var top map[string]any
-	if err := yaml.Unmarshal(data, &top); err != nil {
-		return out, []*msg.Refusal{msg.Refuse(errid.SettingsFileForm,
-			name+" is no YAML map: "+phrase.YAMLCause(err),
-			name+" holds settings as key-value pairs in YAML (DEC-U13)",
-			"fix the line the cause names in "+name+"; until then the defaults apply")}
-	}
-	var probs []*msg.Refusal
-	module := "" // the module whose entry walk reads; "" at the top
-	var walk func(prefix string, m map[string]any)
-	walk = func(prefix string, m map[string]any) {
-		for _, k := range slices.Sorted(maps.Keys(m)) {
-			key := k
-			if prefix != "" {
-				key = prefix + "." + k
-			}
-			if prefix == "" && slices.Contains(skipped(), k) {
-				continue
-			}
-			v := m[k]
-			if key == "project" && v == nil {
-				continue // the mark alone (sio.MarkOf)
-			}
-			sub, isMap := v.(map[string]any)
-			switch {
-			case isMap && hasValue(sub):
-				e := Entry{Value: sub["value"], Why: text(sub["why"]), By: text(sub["by"]), Module: module}
-				for f := range sub {
-					if f != "value" && f != "why" && f != "by" {
-						probs = append(probs, msg.Refuse(errid.SettingsFileField,
-							fmt.Sprintf("%s: the long form of %s has the field %s", name, key, f),
-							"the long form of a setting has the fields value, why and by",
-							"remove the field "+f+" from "+key+" in "+name))
-					}
-				}
-				put(name, out, key, e, &probs)
-			case isMap:
-				walk(key, sub)
-			default:
-				put(name, out, key, Entry{Value: v, Module: module}, &probs)
-			}
-		}
-	}
-	walk("", top)
-	// each module's settings, under its entry (MOD1.13): components.se.config.<module>: {<key>: <value>}
-	comps, _ := top["components"].(map[string]any)
-	se, _ := comps["se"].(map[string]any)
-	config, _ := se["config"].(map[string]any)
-	for _, m := range slices.Sorted(maps.Keys(config)) {
-		sub, _ := config[m].(map[string]any)
-		module = m
-		walk("", sub)
-	}
-	return out, probs
-}
-
-func hasValue(m map[string]any) bool { _, ok := m["value"]; return ok }
-
-// put adds one entry; a key written twice (nested and dotted) is a problem, and the first one stays.
-func put(name string, out map[string]Entry, key string, e Entry, probs *[]*msg.Refusal) {
-	if _, ok := out[key]; ok {
-		*probs = append(*probs, msg.Refuse(errid.SettingsKeyTwice,
-			name+" sets "+key+" twice",
-			"each key once, nested or dotted",
-			"keep one of the two lines of "+key+" in "+name))
-		return
-	}
-	out[key] = e
-}
-
 // Resolve gives the effective value of each parameter, sorted by key, and the values it could not apply. The first
 // layer that sets a key with a value the parameter takes wins: the session, then the project, then the default.
-func Resolve(params []Param, es []errid.Entry, project map[string]Entry, session []Override) ([]*msg.Settings, []*msg.Refusal) {
+func Resolve(params []Param, es []errid.Entry, project map[string]settings.Entry, session []Override) ([]*msg.Settings, []*msg.Refusal) {
 	var probs []*msg.Refusal
 	byKey := map[string]Param{}
 	schemas := resolve.NewCompiler()
@@ -279,7 +170,7 @@ func Resolve(params []Param, es []errid.Entry, project map[string]Entry, session
 	for _, k := range slices.Sorted(maps.Keys(project)) {
 		p, ok := byKey[k]
 		if !ok {
-			probs = append(probs, cmp.Or(oldLevel(es, k, project[k].Value, ProjectFile, ` --project`), unknown(keys, es, k, ProjectFile)))
+			probs = append(probs, cmp.Or(oldLevel(es, k, project[k].Value, settings.ProjectFile, ` --project`), unknown(keys, es, k, settings.ProjectFile)))
 			continue
 		}
 		if r := placed(p, project[k], modules); r != nil {
@@ -298,7 +189,7 @@ func Resolve(params []Param, es []errid.Entry, project map[string]Entry, session
 	var out []*msg.Settings
 	for _, k := range keys {
 		p := byKey[k]
-		s := &msg.Settings{Key: k, Value: p.compiled.Default(), Source: FromDefault, By: "se"}
+		s := &msg.Settings{Key: k, Value: p.compiled.Default(), Source: settings.FromDefault, By: "se"}
 		// apply takes a layer's value over the one below; a value the parameter does not take leaves that one. With no
 		// word in the file of who set it, the setter is the layer: a program can write the file too
 		apply := func(v any, by, why, where, source string) {
@@ -310,12 +201,12 @@ func Resolve(params []Param, es []errid.Entry, project map[string]Entry, session
 			s = &msg.Settings{Key: k, Value: v, Source: source, By: cmp.Or(by, source), Why: why}
 		}
 		if e, ok := project[k]; ok {
-			apply(e.Value, e.By, e.Why, ProjectFile, FromProject)
+			apply(e.Value, e.By, e.Why, settings.ProjectFile, settings.FromProject)
 		}
 		if o, ok := sess[k]; ok && p.Project {
 			probs = append(probs, projectOnly(k, "the session"))
 		} else if ok {
-			apply(o.Value, o.By, o.Why, "the session", FromSession)
+			apply(o.Value, o.By, o.Why, "the session", settings.FromSession)
 		}
 		out = append(out, s)
 	}
@@ -324,7 +215,7 @@ func Resolve(params []Param, es []errid.Entry, project map[string]Entry, session
 
 // placed checks that the project's key sits where se.yaml keeps it (MOD1.13): a core key at the top, a module's key
 // under components.se.config.<its module>.
-func placed(p Param, e Entry, modules map[string]bool) *msg.Refusal {
+func placed(p Param, e settings.Entry, modules map[string]bool) *msg.Refusal {
 	if p.Module == "" { // a key no module declares (a test's own parameter) sits where it is
 		return nil
 	}
@@ -332,18 +223,18 @@ func placed(p Param, e Entry, modules map[string]bool) *msg.Refusal {
 	there := "take it out there, and write " + p.Key + ": <value> under " + where + ", whole as it is here"
 	switch {
 	case e.Module == "" && !p.Core:
-		return msg.Refuse(errid.SettingsKeyMoved, ProjectFile+" sets "+p.Key+" at the top; it is a key of "+p.Module,
+		return msg.Refuse(errid.SettingsKeyMoved, settings.ProjectFile+" sets "+p.Key+" at the top; it is a key of "+p.Module,
 			"a module's key sits under "+where, there)
 	case e.Module != "" && p.Core:
-		return msg.Refuse(errid.SettingsModuleUnknown, ProjectFile+" sets the core key "+p.Key+" under "+e.Module,
-			"a key of the core sits at the top of "+ProjectFile, "move "+p.Key+" to the top of "+ProjectFile+" by hand")
+		return msg.Refuse(errid.SettingsModuleUnknown, settings.ProjectFile+" sets the core key "+p.Key+" under "+e.Module,
+			"a key of the core sits at the top of "+settings.ProjectFile, "move "+p.Key+" to the top of "+settings.ProjectFile+" by hand")
 	case e.Module == oldModule:
-		return msg.Refuse(errid.SettingsOldName, ProjectFile+" sets "+p.Key+" under components.se.config."+oldModule+", a name of an older SE, so it does not count",
+		return msg.Refuse(errid.SettingsOldName, settings.ProjectFile+" sets "+p.Key+" under components.se.config."+oldModule+", a name of an older SE, so it does not count",
 			"a module's key sits under "+where, fmt.Sprintf(`the person sends /se:cfg set %s '%v' --project --why "<why>" in the chat; that takes the old one out`, p.Key, e.Value))
 	case e.Module != "" && e.Module != p.Module:
-		cause := ProjectFile + " sets " + p.Key + " under " + e.Module + ", which is not its module " + p.Module
+		cause := settings.ProjectFile + " sets " + p.Key + " under " + e.Module + ", which is not its module " + p.Module
 		if !modules[e.Module] {
-			cause = ProjectFile + " sets " + p.Key + " under " + e.Module + ", which is no module of the project"
+			cause = settings.ProjectFile + " sets " + p.Key + " under " + e.Module + ", which is no module of the project"
 		}
 		return msg.Refuse(errid.SettingsModuleUnknown, cause, "a module's key sits under "+where, there)
 	}
@@ -395,7 +286,7 @@ var ruleLevel = regexp.MustCompile(`^rule\.[a-z]{3}-[0-9]{3}\.level$`)
 
 // unknown is the refusal of a key no element registers, with the closest keys (old SE's remedy, C43).
 func unknown(keys []string, es []errid.Entry, key, where string) *msg.Refusal {
-	if r := NoLevel(es, key, where); r != nil {
+	if r := settings.NoLevel(es, key, where); r != nil {
 		return r
 	}
 	remedy := "remove " + key + " from " + where
@@ -403,28 +294,13 @@ func unknown(keys []string, es []errid.Entry, key, where string) *msg.Refusal {
 		return msg.Refuse(errid.SettingsKeyUnknown, where+" sets "+key+", the level of a rule that SE does not have",
 			"the ID of a rule of SE (se help <ID> says what a rule is)", remedy)
 	}
-	if near := Closest(keys, key); len(near) > 0 {
+	if near := settings.Closest(keys, key); len(near) > 0 {
 		remedy = "use " + strings.Join(near, " or ") + ", or " + remedy
 	}
 	return msg.Refuse(errid.SettingsKeyUnknown,
 		where+" sets "+key+", which no element registers",
 		"a key that a manifest declares (se cfg get * lists them)",
 		remedy)
-}
-
-// Closest gives the keys near to name: those with name as their dotted start or end, else those that a slip of the hand
-// makes of it (spelling.Near); none when no key is near. Ported from old SE (state/setting.go, Schema.closest).
-func Closest(keys []string, name string) []string {
-	var near []string
-	for _, k := range keys {
-		if strings.HasPrefix(k, name+".") || strings.HasSuffix(k, "."+name) {
-			near = append(near, k)
-		}
-	}
-	if len(near) > 0 {
-		return near
-	}
-	return spelling.Near(name, keys)
 }
 
 // setCommand is where a value comes from that a person sets with the command.
@@ -447,41 +323,14 @@ func (p Param) take(v any, why, where string) (any, *msg.Refusal) {
 		}
 		return nil, msg.Refuse(errid.SettingsValue, fmt.Sprintf("%s sets %s to %v", where, p.Key, v), p.Key+" takes "+want, remedy)
 	}
-	if NeedsReason(got, sc.Default(), why) {
+	if settings.NeedsReason(got, sc.Default(), why) {
 		return nil, msg.Refuse(errid.SettingsNoReason,
 			where+" sets the sentinel "+p.Key+" to "+fmt.Sprint(got)+" with no reason",
 			"a rule away from its default comes with a reason (why)",
-			"write it as "+p.Key+": {value: "+fmt.Sprint(got)+", why: <the reason>} in "+ProjectFile+
+			"write it as "+p.Key+": {value: "+fmt.Sprint(got)+", why: <the reason>} in "+settings.ProjectFile+
 				", or give --why to se cfg set; until then the sentinel stays "+fmt.Sprint(sc.Default()))
 	}
 	return got, nil
-}
-
-// NeedsReason says whether the value v of a layer does not apply because it has no reason: a rule that blocks by its default def
-// comes with one, when somebody turns it down.
-func NeedsReason(v, def any, why string) bool {
-	return def == resolve.LevelBlock && fmt.Sprint(v) != fmt.Sprint(def) && strings.TrimSpace(why) == ""
-}
-
-// scalar gives a YAML scalar as text: a date as YYYY-MM-DD, a number or a bool as written.
-func scalar(v any) (string, bool) {
-	switch x := v.(type) {
-	case string:
-		return x, true
-	case time.Time:
-		if x.Equal(x.Truncate(24 * time.Hour)) {
-			return x.Format(time.DateOnly), true
-		}
-		return x.Format(time.RFC3339), true
-	case int, float64, bool:
-		return fmt.Sprint(x), true
-	}
-	return "", false
-}
-
-func text(v any) string {
-	s, _ := scalar(v)
-	return s
 }
 
 func list(v any) []any {

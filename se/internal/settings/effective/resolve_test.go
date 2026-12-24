@@ -1,4 +1,4 @@
-package settings
+package effective
 
 import (
 	"strings"
@@ -10,6 +10,7 @@ import (
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/resolve"
+	"se/internal/settings"
 )
 
 // params are made-up parameters for the unit tests.
@@ -34,9 +35,9 @@ func find(t *testing.T, ss []*msg.Settings, key string) *msg.Settings {
 	return nil
 }
 
-func project(t *testing.T, text string) map[string]Entry {
+func project(t *testing.T, text string) map[string]settings.Entry {
 	t.Helper()
-	p, probs := ParseProject([]byte(text))
+	p, probs := settings.ParseProject([]byte(text))
 	if len(probs) > 0 {
 		t.Fatalf("ParseProject: %v", probs)
 	}
@@ -49,7 +50,7 @@ func TestThreeLayersResolveInOrder(t *testing.T) {
 	sess := []Override{{Key: "finding.no-example", Value: "warn", By: "person"}}
 	cases := []struct {
 		name          string
-		proj          map[string]Entry
+		proj          map[string]settings.Entry
 		sess          []Override
 		value, source string
 		by            string
@@ -77,17 +78,17 @@ func TestThreeLayersResolveInOrder(t *testing.T) {
 
 // T2 (card): a hand edit of se.yaml applies at the next read.
 func TestHandEditAppliesAtNextRead(t *testing.T) {
-	h := owner(t, map[string]string{ProjectFile: "project:\nrule:\n  chk-001:\n    level: info\n"})
+	h := owner(t, map[string]string{settings.ProjectFile: "project:\nrule:\n  chk-001:\n    level: info\n"})
 	ss := h.write(t)
 	if s := find(t, ss, "rule.chk-001.level"); s.Value != "info" || s.Source != "project" {
 		t.Fatalf("first read: %v (%s); want info (project)", s.Value, s.Source)
 	}
-	h.put(t, ProjectFile, "project:\nrule:\n  chk-001:\n    level: critical\n")
+	h.put(t, settings.ProjectFile, "project:\nrule:\n  chk-001:\n    level: critical\n")
 	ss = h.write(t)
 	if s := find(t, ss, "rule.chk-001.level"); s.Value != "critical" {
 		t.Errorf("after the hand edit: %v; want critical", s.Value)
 	}
-	if err := h.tree.Remove(ProjectFile, instance); err != nil {
+	if err := h.tree.Remove(settings.ProjectFile, instance); err != nil {
 		t.Fatal(err)
 	}
 	ss = h.write(t)
@@ -98,7 +99,7 @@ func TestHandEditAppliesAtNextRead(t *testing.T) {
 
 // T3: nested and dotted keys both resolve; steps and template are not settings of this package.
 func TestNestedAndDottedKeys(t *testing.T) {
-	p, probs := ParseProject([]byte(`template: settings/1
+	p, probs := settings.ParseProject([]byte(`template: settings/1
 rule:
   links:
     level: warn
@@ -136,7 +137,7 @@ func TestBadValuesAreNotApplied(t *testing.T) {
 		{"wrong type", "workers.cap: many\n", "workers.cap"},
 	}
 	for _, c := range cases {
-		p, probs := ParseProject([]byte(c.yaml))
+		p, probs := settings.ParseProject([]byte(c.yaml))
 		ss, more := Resolve(params(), nil, p, nil)
 		probs = append(probs, more...)
 		if len(probs) != 1 {
@@ -148,14 +149,14 @@ func TestBadValuesAreNotApplied(t *testing.T) {
 			t.Errorf("%s: %s comes from %s; want the default", c.name, c.key, s.Source)
 		}
 	}
-	if r := firstProblem(ParseProject([]byte("finding.no-exampel: warn\n"))); r != nil {
+	if r := firstProblem(settings.ParseProject([]byte("finding.no-exampel: warn\n"))); r != nil {
 		t.Errorf("an unknown key is a problem of Resolve, not of the parse: %v", r)
 	}
 	_, probs := Resolve(params(), nil, project(t, "finding.no-exampel: warn\n"), nil)
 	if len(probs) == 1 && !strings.Contains(probs[0].Remedy, "finding.no-example") {
 		t.Errorf("the remedy of an unknown key names no close key: %s", probs[0].Remedy)
 	}
-	_, probs = ParseProject([]byte("finding: [unclosed\n"))
+	_, probs = settings.ParseProject([]byte("finding: [unclosed\n"))
 	if len(probs) != 1 {
 		t.Fatalf("broken YAML: %d problems, want 1", len(probs))
 	}
@@ -168,7 +169,7 @@ func TestBadValuesAreNotApplied(t *testing.T) {
 	}
 }
 
-func firstProblem(_ map[string]Entry, probs []*msg.Refusal) *msg.Refusal {
+func firstProblem(_ map[string]settings.Entry, probs []*msg.Refusal) *msg.Refusal {
 	if len(probs) == 0 {
 		return nil
 	}
@@ -268,7 +269,7 @@ func TestEveryManifestParameterIsResolved(t *testing.T) {
 
 // ST1.6: the components list of se.yaml is no parameter of this package; the resolver skips it.
 func TestComponentsKeyIsSkipped(t *testing.T) {
-	project, probs := ParseProject([]byte("components:\n  obs: {version: \"^4.0\"}\n"))
+	project, probs := settings.ParseProject([]byte("components:\n  obs: {version: \"^4.0\"}\n"))
 	_, more := Resolve(nil, nil, project, nil)
 	if probs = append(probs, more...); len(probs) != 0 {
 		t.Fatalf("components gives %d problems: %+v", len(probs), probs[0])

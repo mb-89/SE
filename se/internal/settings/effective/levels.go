@@ -1,22 +1,18 @@
-package settings
+package effective
 
 import (
-	"slices"
 	"strconv"
 	"strings"
 
 	"se/internal/api"
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/msg"
 	"se/internal/resolve"
+	"se/internal/settings"
 )
 
 // The level of a finding (ER1.7): each entry of the register that is not fixed has the setting rule.<id>.level, for the modules
 // of SE and for those from outside. The person sets it; the entry gives its default.
-
-// Levels are the values of rule.<id>.level, weakest first: off says nothing, and only block refuses an act.
-func Levels() []string { return []string{"off", "info", "warning", "error", "critical", "block"} }
 
 // register gives the entries of the rules: of the manifests.
 func register(manifests sio.Value) ([]errid.Entry, error) {
@@ -28,10 +24,10 @@ func register(manifests sio.Value) ([]errid.Entry, error) {
 		}
 		for _, raw := range list(it.Fields["rules"]) {
 			e, _ := raw.(map[string]any)
-			if id := text(e["id"]); id != "" {
-				x := errid.Entry{ID: errid.Read(id), Name: text(e["name"]), Level: text(e["level"]), Fixed: text(e["fixed"])}
+			if id := settings.Text(e["id"]); id != "" {
+				x := errid.Entry{ID: errid.Read(id), Name: settings.Text(e["name"]), Level: settings.Text(e["level"]), Fixed: settings.Text(e["fixed"])}
 				for _, d := range list(e["doors"]) {
-					x.Doors = append(x.Doors, text(d))
+					x.Doors = append(x.Doors, settings.Text(d))
 				}
 				out = append(out, x)
 			}
@@ -47,7 +43,7 @@ func levelParams(es []errid.Entry) []Param {
 		if e.Fixed != "" {
 			continue
 		}
-		alts := Levels()
+		alts := settings.Levels()
 		if len(e.Doors) == 0 { // it sees what is done already, so critical is the highest
 			alts = alts[:len(alts)-1]
 		}
@@ -59,15 +55,4 @@ func levelParams(es []errid.Entry) []Param {
 		out = append(out, Param{Key: api.LevelKey(e.ID.String()), Schema: strings.Join(alts, " | "), Core: true, Rule: e.Level == resolve.LevelBlock})
 	}
 	return out
-}
-
-// NoLevel gives the refusal of a key that sets the level of an entry that is fixed, which says why; nil for any other key. where is the
-// place of the key.
-func NoLevel(es []errid.Entry, key, where string) *msg.Refusal {
-	i := slices.IndexFunc(es, func(e errid.Entry) bool { return e.Fixed != "" && key == api.LevelKey(e.ID.String()) })
-	if i < 0 {
-		return nil
-	}
-	return msg.Refuse(errid.SettingsLevelFixed, where+" sets the level of "+es[i].ID.String()+", which is fixed: "+es[i].Fixed,
-		"the level of a rule; an error that stops what you asked has nothing to turn down", "remove "+key+" from "+where)
 }

@@ -1,4 +1,4 @@
-package settings
+package effective
 
 // This file is the card ST1.2: cfg get and cfg set, by key, key pattern or filter.
 
@@ -16,13 +16,7 @@ import (
 	"se/internal/errid"
 	"se/internal/items/filter"
 	"se/internal/msg"
-)
-
-// The requests the owner answers.
-const (
-	GetName   = "cfg/get"
-	SetName   = "cfg/set"
-	ResetName = "cfg/reset"
+	"se/internal/settings"
 )
 
 func sorted[V any](m map[string]V) []string { return slices.Sorted(maps.Keys(m)) }
@@ -93,9 +87,9 @@ func Match(es []errid.Entry, ss []*msg.Settings, query string) ([]*msg.Settings,
 	}
 	n, err := filter.Box(helpSource.ReplaceAllStringFunc(query, func(s string) string {
 		if strings.HasSuffix(strings.ToLower(s), "chat") {
-			return "source: " + FromSession
+			return "source: " + settings.FromSession
 		}
-		return "source: " + FromDefault
+		return "source: " + settings.FromDefault
 	}))
 	if err == nil {
 		err = filter.Check(n)
@@ -113,9 +107,9 @@ func notFound(es []errid.Entry, ss []*msg.Settings, query string, near []*msg.Se
 	const want = "a key that a manifest declares"
 	if name, ok := strings.CutPrefix(query, "component."); ok && keyChars(query) {
 		return msg.Refuse(errid.SettingsKeyUnknown, "no setting has the key "+query+": the project uses no component "+name+" that has a switch", want,
-			"se/RUNME.cmd setup list names what the project uses; a tool file goes off when its entry leaves "+ProjectFile)
+			"se/RUNME.cmd setup list names what the project uses; a tool file goes off when its entry leaves "+settings.ProjectFile)
 	}
-	if r := NoLevel(es, query, "se cfg"); r != nil {
+	if r := settings.NoLevel(es, query, "se cfg"); r != nil {
 		return r
 	}
 	var keys, names []string
@@ -126,7 +120,7 @@ func notFound(es []errid.Entry, ss []*msg.Settings, query string, near []*msg.Se
 		names = append(names, s.Key)
 	}
 	if len(names) == 0 {
-		names = Closest(keys, query)
+		names = settings.Closest(keys, query)
 	}
 	if len(names) > 6 {
 		names = append(names[:6], "others")
@@ -180,7 +174,7 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 		why = strings.TrimSpace(w)
 	}
 	batch, _ := r.Args["batch"].(bool)
-	project, file := r.Args["scope"] == FromProject, ChatFile(r.Session)
+	project, file := r.Args["scope"] == settings.FromProject, settings.ChatFile(r.Session)
 	switch {
 	case project && (r.Actor != "person" || r.Proof == ""):
 		return nil, msg.Refuse(errid.SettingsPersonOnly, "only the person sets a project setting",
@@ -202,10 +196,10 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 	now := o.files()
 	if len(now) == 0 {
 		return nil, msg.Refuse(errid.SettingsNoProject, "this folder is no SE project: SE keeps no settings here",
-			ProjectFile+" at the top of the project, with the key project:", "se new makes it an SE project")
+			settings.ProjectFile+" at the top of the project, with the key project:", "se new makes it an SE project")
 	}
 	for _, f := range now { // an edit of a file that does not read would drop what the person wrote
-		if _, probs := parse(f.path, f.data); f.err != nil || len(probs) > 0 && (f.path == file || project && f.chat == "") {
+		if _, probs := settings.Parse(f.path, f.data); f.err != nil || len(probs) > 0 && (f.path == file || project && f.chat == "") {
 			return nil, msg.Refuse(errid.SettingsFileForm, f.path+" does not read as settings", "a settings file in YAML",
 				"fix "+f.path+" first; se status W names the line")
 		}
@@ -261,9 +255,9 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 		values[i] = Long(values[i], why)
 	}
 	if project {
-		file = ProjectFile
+		file = settings.ProjectFile
 	}
-	err = o.Files.Update(file, ModuleName, func(b []byte) ([]byte, error) {
+	err = o.Files.Update(file, settings.ModuleName, func(b []byte) ([]byte, error) {
 		for i, s := range matched {
 			module := ""
 			if p := params[s.Key]; project && !p.Core {
@@ -305,7 +299,7 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 			continue // it had no value in this layer: nothing was taken back
 		}
 		out = append(out, s)
-		if c := inChat[m.Key]; project && c.Source == FromSession {
+		if c := inChat[m.Key]; project && c.Source == settings.FromSession {
 			hides = append(hides, c) // the value of the chat, which hides the one of the project there
 		}
 	}
@@ -325,7 +319,7 @@ func byKey(l layers, chat string) map[string]*msg.Settings {
 // projectOnly refuses a value of where for a setting that only the project has.
 func projectOnly(key, where string) *msg.Refusal {
 	return msg.Refuse(errid.SettingsProjectOnly, key+" counts for the project only, and "+where+" sets it",
-		"a value in "+ProjectFile, "the person sets it for the project, in the chat: /se:cfg set "+key+` <value> --project --why "<why>"`)
+		"a value in "+settings.ProjectFile, "the person sets it for the project, in the chat: /se:cfg set "+key+` <value> --project --why "<why>"`)
 }
 
 // unkept refuses a change that cannot be written around what a person wrote in the file.

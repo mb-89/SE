@@ -1,4 +1,4 @@
-package settings
+package effective
 
 import (
 	"bytes"
@@ -12,6 +12,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/msg"
 	"se/internal/msg/kit"
+	"se/internal/settings"
 	"se/internal/testkit/golden"
 	"se/internal/testkit/hubkit"
 )
@@ -36,7 +37,7 @@ type harness struct {
 func owner(t *testing.T, given map[string]string) *harness {
 	t.Helper()
 	h := hubkit.New(t, instance)
-	x := &harness{h: h, tree: files.NewFake(files.Rules{Owners: files.Owners{ProjectFile: instance, chats: instance}})}
+	x := &harness{h: h, tree: files.NewFake(files.Rules{Owners: files.Owners{settings.ProjectFile: instance, settings.Chats: instance}})}
 	for p, text := range given {
 		x.put(t, p, text)
 	}
@@ -61,7 +62,7 @@ func (x *harness) write(t *testing.T) []*msg.Settings {
 	if fs := x.h.Read(FindingsName).Messages; len(fs) > 0 {
 		t.Errorf("a value is not in force: %+v", fs[0])
 	}
-	v := x.h.Read(Name)
+	v := x.h.Read(settings.Name)
 	if !v.Provided {
 		t.Fatalf("settings/effective is not provided after Follow")
 	}
@@ -138,7 +139,7 @@ func TestContractManifestsReadsTheExample(t *testing.T) {
 // C7, settings/effective: writes example "a session setting". Here the chat's file holds what the
 // cfg/set of the example writes.
 func TestContractWritesExampleASessionSetting(t *testing.T) {
-	x := owner(t, map[string]string{ProjectFile: "project:\n", ChatFile("s-41"): "rule.chk-001.level: {value: warning, by: person}\n"})
+	x := owner(t, map[string]string{settings.ProjectFile: "project:\n", settings.ChatFile("s-41"): "rule.chk-001.level: {value: warning, by: person}\n"})
 	x.h.Given("registry/manifests", "item/registry-finding-no-example.yaml")
 	ss := x.write(t)
 	s := ss[len(ss)-1]
@@ -168,7 +169,7 @@ func TestContractWritesTheDefault(t *testing.T) {
 
 // C9, settings/effective: the kit checks every message the instance writes, and the invariant holds.
 func TestContractWritesWithinTheInvariant(t *testing.T) {
-	x := owner(t, map[string]string{ChatFile("s-41"): "rule.chk-001.level: {value: warning, by: person}\n", ProjectFile: "project:\nrule.chk-120.level: {value: \"off\", why: old requirements}\ncomponents:\n  se:\n    config:\n      work:\n        plan.deadline: 2027-03-01\n"})
+	x := owner(t, map[string]string{settings.ChatFile("s-41"): "rule.chk-001.level: {value: warning, by: person}\n", settings.ProjectFile: "project:\nrule.chk-120.level: {value: \"off\", why: old requirements}\ncomponents:\n  se:\n    config:\n      work:\n        plan.deadline: 2027-03-01\n"})
 	x.h.Given("registry/manifests", "item/manifests-built-into-se.yaml")
 	ss := x.write(t)
 	invariant(t, ss)
@@ -233,7 +234,7 @@ func writeFixture(t *testing.T, ss []*msg.Settings) {
 	if err := enc.Encode(list); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile("../msg/kit/fixtures/"+defaultFixture, out.Bytes(), 0o644); err != nil {
+	if err := os.WriteFile("../../msg/kit/fixtures/"+defaultFixture, out.Bytes(), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	t.Skipf("wrote %s", defaultFixture)

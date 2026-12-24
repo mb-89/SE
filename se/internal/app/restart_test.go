@@ -15,6 +15,7 @@ import (
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/settings"
+	"se/internal/settings/effective"
 )
 
 // restarts is a chat of the harness in a project whose machine can start again.
@@ -41,7 +42,7 @@ func newRestarts(t *testing.T) *restarts {
 	if err != nil {
 		t.Fatal(err)
 	}
-	stop, err := (&settings.Service{Port: p, Files: x.Files}).Serve(x.Clock)
+	stop, err := (&effective.Service{Port: p, Files: x.Files}).Serve(x.Clock)
 	if err != nil {
 		t.Fatal(err)
 	}

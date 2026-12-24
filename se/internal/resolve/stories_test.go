@@ -195,7 +195,7 @@ func TestStoryParametersAreInOneManifest(t *testing.T) {
 			owners[p.Key] = append(owners[p.Key], m.Element)
 		}
 		for _, e := range m.Rules {
-			if len(e.Doors) > 0 { // a person can name it by its name too (settings.Match)
+			if len(e.Doors) > 0 { // a person can name it by its name too (effective.Match)
 				owners["sentinel."+e.Name[strings.Index(e.Name, ".")+1:]] = []string{m.Element}
 			}
 			if e.Fixed == "" {
@@ -222,7 +222,7 @@ func TestStoryParametersAreInOneManifest(t *testing.T) {
 			continue
 		}
 		if strings.HasPrefix(key, "component.") {
-			continue // the installation gives the key of each installed component (settings.Params)
+			continue // the installation gives the key of each installed component (effective.Params)
 		}
 		if got := owners[key]; len(got) != 1 {
 			t.Errorf("%s: the key %q is declared by %v, want one manifest", l, key, got)
