@@ -52,11 +52,8 @@ func gitHook(x sio.IO, args []string, stdin io.Reader, stderr io.Writer) int {
 		if cause, remedy := out.Doubt(); err == nil && cause != "" {
 			fmt.Fprintln(stderr, "se: warning: "+cause+"; remedy: "+remedy)
 		}
-		if err == nil && !out.Sure { // it can be there already, so nothing is refused
-			for _, e := range out.Taken {
-				fmt.Fprintln(stderr, "se: warning: "+e.Cause+"; remedy: "+e.Remedy)
-			}
-			return 0
+		for _, e := range out.Maybe {
+			fmt.Fprintln(stderr, "se: warning: "+e.Cause+"; remedy: "+e.Remedy)
 		}
 		return eachTaken(x, out.Taken, err, stderr)
 	}

@@ -284,7 +284,7 @@ func inCommits(x sio.IO, work string, to target, taken []checks.Taken, chat stri
 	if err != nil {
 		return s, err
 	}
-	s.Sure = true // the push has just asked the remote
+	s.Taken, s.Maybe = append(s.Taken, s.Maybe...), nil // the push has just asked the remote
 	for _, e := range taken {
 		if !slices.ContainsFunc(s.Taken, func(o checks.Taken) bool { return o.Rule == e.Rule }) {
 			s.Taken = append(s.Taken, e)
@@ -298,10 +298,10 @@ func goesOut(x sio.IO, s checks.Sends, chat, then string) (stop, warns []cli.Not
 	if cause, remedy := s.Doubt(); cause != "" {
 		warns = append(warns, cli.Note{Cause: cause, Remedy: remedy})
 	}
-	for _, e := range s.Taken {
+	for i, e := range slices.Concat(s.Taken, s.Maybe) {
 		n := cli.Note{Cause: e.Cause, Remedy: e.Remedy + then}
 		switch level := checks.AtPush(x, e.Rule, chat); {
-		case level == "block" && s.Sure:
+		case level == "block" && i < len(s.Taken):
 			stop = append(stop, n)
 		case level != "off":
 			warns = append(warns, n)
@@ -332,7 +332,7 @@ func checked(x sio.IO, work string, to target, id string, untracked []string) (c
 	for i := range taken {
 		taken[i].Remedy += "; commit"
 	}
-	look := checks.Sends{Taken: taken, All: true, Sure: true}
+	look := checks.Sends{Taken: taken, All: true}
 	if to.remote != "" { // else nothing goes out
 		if look, err = inCommits(x, work, to, taken, chat); err != nil {
 			return cli.Fail(errid.VcGit, "cannot list the files of the commits ("+vcs.Line(err)+")", "se push again"), ""

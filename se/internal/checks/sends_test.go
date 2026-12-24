@@ -62,7 +62,7 @@ func TestRealTheWayOutOfAPush(t *testing.T) {
 					t.Fatal(err)
 				}
 				s, err := PushTakes(sio.IO{Files: files.Real{Root: filepath.ToSlash(dir)}, VCS: g}, "origin", id, "", "")
-				if err != nil || !s.All || !s.Sure {
+				if err != nil || !s.All || len(s.Maybe) > 0 {
 					t.Fatal(s, err)
 				}
 				return s.Taken

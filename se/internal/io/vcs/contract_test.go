@@ -162,6 +162,9 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			out := []string{fmt.Sprintf("all %v known %v from %s", c.All, c.Known, names[c.From])}
 			for _, f := range c.Files {
 				out = append(out, fmt.Sprintf("%s %s %d<%d %v", names[f.Commit], f.Path, f.Was, f.Size, f.Last))
+				if f.Elsewhere {
+					out[len(out)-1] += " elsewhere"
+				}
 			}
 			return strings.Join(out, "; ")
 		}
@@ -186,7 +189,7 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		if got, want := says("origin", last, "", 2), "all false known true from "; got != want {
 			t.Errorf("with a limit: %s; want %s", got, want)
 		}
-		if got := says("https://github.com/o/r.git", last, "", 100); !strings.HasPrefix(got, "all true known false from ;") || !strings.Contains(got, "first a ü b.md") {
+		if got := says("https://github.com/o/r.git", last, "", 100); !strings.HasPrefix(got, "all true known false from ;") || !strings.Contains(got, "first a ü b.md -1<4 false; ") || !strings.Contains(got, " held.txt -1<21 true elsewhere") {
 			t.Errorf("a place that nobody here knows: %s", got)
 		}
 		r.branch("side")

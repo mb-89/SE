@@ -147,9 +147,9 @@ const mostSent = 1000
 
 // Sends is a look at what a push sends.
 type Sends struct {
-	Taken []Taken
-	All   bool // it read each commit
-	Sure  bool // SE knows what the remote has, so what is in Taken is new there; else it is told, and stops nothing
+	Taken []Taken // what is new there
+	Maybe []Taken // what the place of the push can have already, for this clone does not know what it has: it is told, and stops nothing
+	All   bool    // it read each commit
 }
 
 // Doubt gives what SE did not check, and the way to look by hand; "" for nothing.
@@ -158,8 +158,8 @@ func (s Sends) Doubt() (cause, remedy string) {
 	case !s.All:
 		return fmt.Sprintf("not checked: the push sends more than %d commits, and SE looked for private and large files in the newest %d of them only", mostSent, mostSent),
 			"git log --name-only --diff-filter=A names the files of the others: look there for a handover, a retro and a large file"
-	case !s.Sure && len(s.Taken) > 0:
-		return "not checked: this clone never fetched from the place of the push, so SE does not know what is there already, and stops nothing",
+	case len(s.Maybe) > 0:
+		return "not checked: this clone never fetched from the place of the push, so SE does not know what is there already, and stops only a handover and a retro that no remote has",
 			"git fetch from it; then push again"
 	}
 	return "", ""
@@ -174,7 +174,7 @@ func PushTakes(x sio.IO, remote, id, far, chat string) (Sends, error) {
 	if err != nil {
 		return Sends{}, err
 	}
-	out := Sends{All: c.All, Sure: c.Known}
+	out := Sends{All: c.All}
 	allowed := AllowedIn(x, chat)
 	now := x
 	now.Files = committed{x.Files, x.VCS, id}
@@ -210,22 +210,37 @@ func PushTakes(x sio.IO, remote, id, far, chat string) (Sends, error) {
 		}
 	}
 	for _, rule := range []string{GuardHandover, GuardRetro, GuardBig} {
-		if len(hit[rule]) > 0 {
-			out.Taken = append(out.Taken, inHistory(rule, hit[rule], c.From, allowed))
+		var fresh, maybe []sio.Carried
+		for _, f := range hit[rule] {
+			if c.Known || rule != GuardBig && !f.Elsewhere { // a private text that no remote has is new wherever it goes
+				fresh = append(fresh, f)
+			} else {
+				maybe = append(maybe, f)
+			}
+		}
+		if len(fresh) > 0 {
+			out.Taken = append(out.Taken, inHistory(rule, fresh, c, allowed))
+		}
+		if len(maybe) > 0 {
+			out.Maybe = append(out.Maybe, inHistory(rule, maybe, c, allowed))
 		}
 	}
+	at := &out.Taken
+	if !c.Known {
+		at = &out.Maybe
+	}
 	if _, many := Big(now, fresh, nil, allowed); many.Cause != "" {
-		out.Taken = append(out.Taken, Taken{Rule: GuardMany, Cause: many.Cause, Remedy: many.Remedy})
+		*at = append(*at, Taken{Rule: GuardMany, Cause: many.Cause, Remedy: many.Remedy})
 	}
 	if cause, remedy := derived.Home(now.Files, last); cause != "" {
-		out.Taken = append(out.Taken, Taken{Rule: GuardHome, Cause: cause, Remedy: remedy})
+		*at = append(*at, Taken{Rule: GuardHome, Cause: cause, Remedy: remedy})
 	}
 	return out, nil
 }
 
-// inHistory gives the refusal of the rule for the files fs of the commits of a push, which stand in one line on the commit from of the remote,
-// "" for commits with a join. The way out changes nothing when one of its steps fails.
-func inHistory(rule string, fs []sio.Carried, from string, allowed Allowed) Taken {
+// inHistory gives the refusal of the rule for the files fs of the commits of the push c. It gives a command where they stand in one line on a
+// commit of the remote. The way out changes nothing when one of its steps fails.
+func inHistory(rule string, fs []sio.Carried, c sio.Cargo, allowed Allowed) Taken {
 	what := map[string]string{GuardHandover: "a handover", GuardRetro: "a retro", GuardBig: "a large file"}[rule]
 	var says, paths []string
 	for _, f := range fs {
@@ -238,10 +253,13 @@ func inHistory(rule string, fs []sio.Carried, from string, allowed Allowed) Take
 		says = append(says[:5], fmt.Sprintf("%d more", n))
 	}
 	out := Taken{Rule: rule, Cause: "the push adds " + what + " (" + strings.Join(says, ", ") + "): the remote keeps it for good, also when a later commit takes it out"}
-	if from != "" {
+	switch from := c.From; {
+	case from != "":
 		out.Remedy = "make one commit of these commits without it; what SE wrote into them goes with them: git diff --cached --quiet && git reset -q --soft " + from[:min(12, len(from))] +
 			" && git rm -rq --cached --ignore-unmatch " + strings.Join(paths, " ") + ` && git commit -m "<what the work does>"`
-	} else {
+	case !c.Joins:
+		out.Remedy = "take it out of the commit that brings it, before the push, or ask the person"
+	default:
 		out.Remedy = "take it out of the commit that brings it, before the push; a join of branches stands in between, so make the joins again after it, or ask the person"
 	}
 	if rule == GuardBig {

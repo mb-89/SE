@@ -166,8 +166,16 @@ func TestAPushByTheAgentLooksAtItsFiles(t *testing.T) {
 	if code := gitHook(x, []string{"sent", "origin", id, id}, strings.NewReader(""), &said); code != 0 || said.Len() > 0 {
 		t.Errorf("the remote has it: %d %q", code, said.String())
 	}
-	if code := gitHook(x, []string{"sent", "/elsewhere.git", id, ""}, strings.NewReader(""), &said); code != 0 || !strings.Contains(said.String(), "never fetched") {
-		t.Errorf("nobody knows what is there: %d %q; want a warning", code, said.String())
+	if code := gitHook(x, []string{"sent", "/elsewhere.git", id, ""}, strings.NewReader(""), &said); code != 1 || !strings.Contains(said.String(), "git.handover: ") {
+		t.Errorf("no remote has it, so it is new at any place: %d %q; want a refusal", code, said.String())
+	}
+	on, _ := git.Branch()
+	if err := errors.Join(git.Push("origin", on), git.Fetch("origin", on)); err != nil {
+		t.Fatal(err)
+	}
+	said.Reset()
+	if code := gitHook(x, []string{"sent", "/elsewhere.git", id, ""}, strings.NewReader(""), &said); code != 0 || !strings.Contains(said.String(), "never fetched") || strings.Contains(said.String(), "a join") {
+		t.Errorf("another remote has it, so this place can have it too: %d %q; want a warning", code, said.String())
 	}
 	if code := gitHook(x, []string{"sent", "origin", "nothing", ""}, strings.NewReader(""), &said); code != 2 {
 		t.Errorf("a commit that Git does not know: %d; want 2, so the hook says that nobody judged it", code)

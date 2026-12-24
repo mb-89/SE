@@ -160,6 +160,7 @@ type Carried struct {
 	Size               int64
 	Was                int64 // the size that it had before the commit, the largest of the parents; -1: it was not there
 	Last               bool  // the last commit of the push has it so
+	Elsewhere          bool  // another remote that this clone knows has the commit; looked at only where the Cargo is not Known
 }
 
 // Cargo is what the commits of a push bring.
@@ -167,6 +168,7 @@ type Cargo struct {
 	Files []Carried // from the oldest commit on
 	All   bool      // no commit was left out
 	Known bool      // this clone knows a commit of the remote below them: else nobody here knows what the remote has
+	Joins bool      // a join of branches is among the commits
 	From  string    // the commit of the remote on which they stand, where they are one line with no join; else ""
 }
 
@@ -270,7 +272,8 @@ type VersionControl interface {
 
 	// Carries gives what a push of the commit id to the remote brings, where far is the commit that the branch has there, "" or zeros for
 	// none: the files that the commits change which no branch of the remote has here, and not far. A text that the remote has under another
-	// name is not among them. Of a join these are the files that no parent has so. It reads the newest most commits.
+	// name is not among them. Of a join these are the files that no parent has so. It reads the newest most commits. Where this clone does
+	// not know what the remote has, each file says whether another remote has its commit.
 	Carries(remote, id, far string, most int) (Cargo, error)
 	// Object gives the size of the file that name names, and its first most bytes at most, 0: none: name is the id of its blob, or
 	// "<commit>:<path>". A name that is not there gives ErrNotFound. It reads a file over 16 MB for its size alone.

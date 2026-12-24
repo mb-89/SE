@@ -1,6 +1,7 @@
 package land
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -148,7 +149,7 @@ func TestAPushLooksAtWhatEachCommitBrings(t *testing.T) {
 }
 
 // A push by hand is judged by its commit, not by the folder: another branch can be checked out. Where nobody here knows what the place of the
-// push has, SE warns and stops nothing.
+// push has, SE stops a handover that no remote has, and warns of one that another remote has.
 func TestAPushByHandIsJudgedByItsCommit(t *testing.T) {
 	x, tree, g := world(t)
 	far(t, g)
@@ -167,7 +168,16 @@ func TestAPushByHandIsJudgedByItsCommit(t *testing.T) {
 	if a := asked(x, line(id)); a.Kind != cli.Done || len(a.Warnings) > 0 {
 		t.Errorf("the remote has it: %+v", a)
 	}
-	a := PrePush(x, schema(), []string{"/r/elsewhere.git", "--refs", "-"}, strings.NewReader(line(none)))
+	elsewhere := func() cli.Answer {
+		return PrePush(x, schema(), []string{"/r/elsewhere.git", "--refs", "-"}, strings.NewReader(line(none)))
+	}
+	if a := elsewhere(); a.Kind != cli.Refusal || !strings.Contains(fmt.Sprintf("%+v", a), "the push adds a handover (handover.md in the commit ") || strings.Contains(fmt.Sprintf("%+v", a), "a join") {
+		t.Errorf("no remote has it, so it is new at any place: %+v", a)
+	}
+	if err := errors.Join(g.Push("origin", "work"), g.Fetch("origin", "work")); err != nil {
+		t.Fatal(err)
+	}
+	a := elsewhere()
 	if a.Kind != cli.Done || !strings.Contains(fmt.Sprint(a.Warnings), "never fetched") || !strings.Contains(fmt.Sprint(a.Warnings), "the push adds a handover") {
 		t.Errorf("a place that nobody here knows: %+v", a)
 	}

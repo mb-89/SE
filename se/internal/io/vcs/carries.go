@@ -3,6 +3,7 @@ package vcs
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -92,7 +93,7 @@ func (r *Real) Carries(remote, id, far string, most int) (c sio.Cargo, err error
 			knows = ref != ""
 		}
 	}
-	return cargo(line, there, knows, most, func(name string) (string, int64, error) {
+	c, err = cargo(line, there, knows, most, func(name string) (string, int64, error) {
 		id, typ, n, err := r.ask("info", name)
 		if err != nil || typ != "blob" {
 			return "", 0, err
@@ -100,6 +101,15 @@ func (r *Real) Carries(remote, id, far string, most int) (c sio.Cargo, err error
 		size, err := strconv.ParseInt(string(n), 10, 64)
 		return id, size, err
 	}, id)
+	if err != nil || knows || len(c.Files) == 0 {
+		return c, err
+	}
+	nowhere, err := r.git("", "rev-list", "--not", "--remotes", "--not", "--end-of-options", id, "--")
+	if err != nil {
+		return c, err
+	}
+	c.Files = elsewhere(c.Files, lines(nowhere))
+	return c, nil
 }
 
 // cargo gives what the commits of line bring, newest first, to a remote that has the commits there; knows: this clone knows what it has. about gives the id and the size of the
@@ -107,6 +117,7 @@ func (r *Real) Carries(remote, id, far string, most int) (c sio.Cargo, err error
 func cargo(line []sent, there []string, knows bool, most int, about func(name string) (string, int64, error), id string) (c sio.Cargo, err error) {
 	c.All, c.Known = len(line) <= most, knows
 	line = line[:min(most, len(line))]
+	c.Joins = slices.ContainsFunc(line, func(s sent) bool { return s.parents > 1 })
 	if len(there) == 1 && c.All && !slices.ContainsFunc(line, func(s sent) bool { return s.parents != 1 }) {
 		c.From = there[0]
 	}
@@ -196,12 +207,35 @@ func (f *Fake) Carries(remote, id, far string, most int) (c sio.Cargo, err error
 		}
 		line = append(line, one)
 	}
-	return cargo(line, there, len(line) == 0 || len(there) > 0, most, func(name string) (string, int64, error) {
+	knows := len(line) == 0 || len(there) > 0
+	c, err = cargo(line, there, knows, most, func(name string) (string, int64, error) {
 		if _, p, ok := strings.Cut(name, ":"); ok {
 			name = blob(f.treeOf(at), p)
 		}
 		return name, sizes[name], nil
 	}, id)
+	if err == nil && !knows {
+		nowhere := f.ancestors(at)
+		for _, tip := range f.under("refs/remotes/") {
+			for a := range f.ancestors(tip) {
+				delete(nowhere, a)
+			}
+		}
+		c.Files = elsewhere(c.Files, slices.Collect(maps.Keys(nowhere)))
+	}
+	return c, err
+}
+
+// elsewhere marks those of the files whose commit a remote of this clone has; nowhere are the commits that none has.
+func elsewhere(fs []sio.Carried, nowhere []string) []sio.Carried {
+	none := map[string]bool{}
+	for _, id := range nowhere {
+		none[id] = true
+	}
+	for i, f := range fs {
+		fs[i].Elsewhere = !none[f.Commit]
+	}
+	return fs
 }
 
 // first gives the first of ps, "" for none.
